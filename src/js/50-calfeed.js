@@ -301,7 +301,7 @@ const SBICS = (() => {
     const list = x => Array.isArray(x) ? x : x && typeof x === "object" ? Object.values(x) : [];
     const settings = (data && data.settings) || {};
     const courses = {}; list(data && data.courses).forEach(c => { if (c && c.id) courses[c.id] = c; });
-    const courseOk = id => { const c = id && courses[id]; if (!c) return !hide.has(NONE); return !c.archived && !hide.has(String(c.id)); };
+    const courseOk = id => { const c = id && courses[id]; if (!c) return !hide.has(NONE); return !c.archived && !c.dropped && !hide.has(String(c.id)); };
     const label = c => String(c.code || c.name || "").trim();
     const link = (kind, id) => o.appUrl ? o.appUrl + (o.appUrl.includes("?") ? "&" : "?") + kind + "=" + encodeURIComponent(id) : "";
     const local = (d, t) => d.replace(/-/g, "") + "T" + t.replace(":", "") + "00";
@@ -350,7 +350,7 @@ const SBICS = (() => {
     if (o.classes) {
       const until = o.classesUntil || addD(today, 112);
       Object.values(courses).forEach(c => {
-        if (!c || !c.id || c.archived || hide.has(String(c.id))) return;
+        if (!c || !c.id || c.archived || c.dropped || hide.has(String(c.id))) return;
         const created = typeof c.created === "number" && isFinite(c.created) ? todayIn(tz, c.created) : "";
         const start = o.classesFrom || (created && created > addD(until, -240) ? created : addD(today, -28));
         meetingsOf(c).forEach(m => {
@@ -491,7 +491,7 @@ let csSaveTimer = null;
 // The calendar link uses the HOME zone
 const csTz = () => { try { const h = window.SBTZ && SBTZ.schoolZone(); if (h && SBICS.validTz(h)) return h; const z = Intl.DateTimeFormat().resolvedOptions().timeZone; return SBICS.validTz(z) ? z : "America/Vancouver"; } catch (e) { return "America/Vancouver"; } };
 const csAppUrl = () => /^https?:$/.test(location.protocol) ? location.origin + location.pathname : "";
-const csCourses = () => Object.values(state.courses || {}).filter(c => c && !c.archived && !c.gen).sort((a, b) => courseLabel(a).localeCompare(courseLabel(b)));
+const csCourses = () => Object.values(state.courses || {}).filter(c => c && !c.archived && !c.dropped && !c.gen).sort((a, b) => courseLabel(a).localeCompare(courseLabel(b)));
 const csHasImported = () => Object.values(state.events || {}).some(e => e && e.src === "ics");
 const csStudyList = () => { const s = state.settings || {}; const l = s.studyPlan && typeof s.studyPlan === "object" ? s.studyPlan.sessions : s.studySessions; return Array.isArray(l) ? l : l && typeof l === "object" ? Object.values(l) : []; };
 // A guess at when classes end
@@ -640,7 +640,10 @@ function csSetupSteps(fnOnly){
     <li>Come back here${fnOnly ? " and choose Check Again." : " and choose Turn On Live Calendar."}</li></ol>
     <p class="mini" style="margin:0">Step by step: <b>Calendar Sync</b> in your setup guide (SETUP-GUIDE.md).</p>`;
 }
-function csOptsHtml(o, open){
+// The one "What to Include" for every way out (live link, file, and two-way sync in 99-pro.js); mode "two" leaves out what only a
+// calendar file can carry (completed tasks, class dates, reminders)
+function csOptsHtml(o, open, mode){
+  const two = mode === "two";
   const cs0 = csCourses(), anyNone = Object.values(state.tasks || {}).some(t => t && !courseOf(t.courseId)) || Object.values(state.events || {}).some(e => e && !e.courseId);
   const box = (k, label, on, extra) => `<label class="mi-check"><input type="checkbox" data-cs-opt="${k}" ${on ? "checked" : ""}> <span>${label}${extra ? `<span class="mini cs-sub">${extra}</span>` : ""}</span></label>`;
   const R = [["app", csRemindLabel()], ["none", "No Reminders"], [15, "15 Minutes Before a Deadline"], [60, "1 Hour Before a Deadline"], [180, "3 Hours Before a Deadline"], [1440, "1 Day Before a Deadline"], [2880, "2 Days Before a Deadline"], [10080, "1 Week Before a Deadline"]];
@@ -651,12 +654,13 @@ function csOptsHtml(o, open){
     </div></fieldset>` : ""}
     <fieldset><legend>Include</legend>
       <label class="mi-check"><input type="checkbox" checked disabled> <span>Deadlines, exams and quizzes<span class="mini cs-sub">Tasks with a due date</span></span></label>
-      ${box("done", "Completed tasks", o.done)}
+      ${two ? "" : box("done", "Completed tasks", o.done)}
       ${box("classes", "Class times", o.classes, "Your weekly classes, repeating")}
       ${box("events", "Your events", o.events, "Events you added on the Schedule")}
-      ${csHasImported() ? box("imported", "Events imported from another calendar", o.imported, "Turn off if they show up twice") : ""}
-      ${csStudyList().length ? box("study", "Study sessions", o.study, "From your study plan") : ""}
+      ${csHasImported() && !two ? box("imported", "Events imported from another calendar", o.imported, "Turn off if they show up twice") : ""}
+      ${csStudyList().length || two ? box("study", "Study sessions", o.study, two ? "Exam prep and other study sessions" : "From your study plan") : ""}
     </fieldset>
+    ${two ? `<p class="mini cs-saved" id="csSaved" aria-live="polite">${esc(cs.saved)}</p></div></details>` : ""}${two ? "" : `
     <div class="two cs-dates" ${o.classes ? "" : "hidden"}>
       <label class="f">Classes From<input type="date" data-cs-opt="classesFrom" value="${esc(o.classesFrom || "")}"></label>
       <label class="f">Classes Until<input type="date" data-cs-opt="classesUntil" value="${esc(o.classesUntil || "")}"></label>
@@ -664,8 +668,9 @@ function csOptsHtml(o, open){
     <label class="f">Reminders in Your Calendar<select data-cs-opt="remind">${R.map(([v, l]) => `<option value="${v}" ${String(o.remind) === String(v) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
     <p class="mini" style="margin:0">${csHasRem() ? "Match Studyboard Reminders copies your reminder settings, including before events and classes if you turned those on." : "Reminders go on deadlines, exams and quizzes."} Your calendar app shows these even when Studyboard is closed, so with Studyboard notifications on too, you may get each reminder twice.</p>
     <p class="mini cs-saved" id="csSaved" aria-live="polite">${esc(cs.saved)}</p>
-  </div></details>`;
+  </div></details>`}`;
 }
+window.SBCALOPTS = {get: () => csOpts(), html: mode => csOptsHtml(csOpts(), false, mode), back: () => csBack()};
 function csNote(title, body, warn){ return `<div class="cs-note${warn ? " warn" : ""}">${title ? `<b class="cs-note-t">${title}</b>` : ""}${body}</div>`; }
 function csFnStatus(){
   const r = cs.row, seen = r && r.last_fetched_at ? `Last checked by a calendar app: ${esc(csWhen(r.last_fetched_at))}.` : "No calendar app has checked it yet.";
@@ -743,12 +748,32 @@ function csFilePane(){
       <li><b>Google Calendar:</b> on a computer, open Settings, then Import &amp; export, and choose the file.</li>
       <li>Importing a newer file again updates the same items in Apple Calendar and Outlook. Google Calendar may add copies, so a live link works better there.</li></ul>`;
 }
+/* "Where's your calendar?": Google Calendar and Outlook go two-way (their events come in, so study is planned around them);
+   Apple Calendar or any other app gets the live link; a calendar file is one link below */
+function csChoosePane(){
+  const A = window.SBPRO && SBPRO.calAround ? SBPRO.calAround.state() : null, pro = !A || A.locked ? ` <span class="pro-badge cs-pro">PRO</span>` : "";
+  const st = p => A && A.provs && A.provs.includes(p) ? `<span class="cs-on">Connected</span>` : "";
+  const pick = (attrs, name, sub, extra) => `<button type="button" class="cs-pick" ${attrs}><span class="cs-pick-t"><b>${name}</b>${extra || ""}</span><span class="mini">${sub}</span></button>`;
+  const why = "Two-way. Your classes and shifts come in, so study is never booked over them.";
+  return `<h3 class="cs-q">Where's your calendar?</h3>
+    <div class="cs-choose">
+      ${pick('data-cs-tab="two" data-cs-prov="google"', "Google Calendar", why, st("google") + pro)}
+      ${pick('data-cs-tab="two" data-cs-prov="microsoft"', "Outlook", why, st("microsoft") + pro)}
+      ${pick('data-cs-tab="live"', "Apple Calendar or another app", "A private link your calendar app keeps up to date. Your deadlines, exams and classes show there.", cs.phase === "on" ? `<span class="cs-on">On</span>` : "")}
+    </div>
+    <p class="cs-filelink"><button type="button" class="link-btn" data-cs-tab="files">Import or download a calendar file</button></p>`;
+}
+const csBack = () => `<button type="button" class="link-btn cs-backlink" data-cs-tab="choose">&larr; Where's your calendar?</button>`;
+function csFilesPane(){
+  return `<h3 class="cs-h">Import a Calendar File</h3>${csUploadPane()}<h3 class="cs-h">Download a Calendar File</h3>${csFilePane()}`;
+}
 function csDraw(){
   const root = document.getElementById("csRoot"); if (!root || !dlg.open) return;
   root.querySelectorAll("[data-cs-tab]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.csTab === cs.tab)));
   const pane = root.querySelector("#csPane");
   const same = pane.dataset.csPane === cs.tab, openD = same && pane.querySelector("[data-cs-details]"), wasOpen = openD ? openD.open : null, y = root.scrollTop;
-  pane.innerHTML = cs.tab === "two" && window.SBPRO && SBPRO.calPane ? SBPRO.calPane() : cs.tab === "file" ? csFilePane() : cs.tab === "upload" ? csUploadPane() : csLivePane();
+  pane.innerHTML = cs.tab === "choose" ? csChoosePane() : csBack() + (cs.tab === "two" && window.SBPRO && SBPRO.calPane ? SBPRO.calPane() : cs.tab === "files" ? csFilesPane() : csLivePane());
+  const h = document.querySelector(".cs-sheet .sheet-head h2"); if (h) h.textContent = cs.tab === "two" ? "Calendar Sync: Two-Way" : cs.tab === "live" ? "Calendar Sync: Live Link" : cs.tab === "files" ? "Calendar Sync: Files" : "Calendar Sync";
   pane.dataset.csPane = cs.tab;
   const d = pane.querySelector("[data-cs-details]"); if (d && wasOpen != null) d.open = wasOpen;
   root.scrollTop = y;
@@ -795,16 +820,15 @@ async function csDownload(){
   }
 }
 function calSyncSheet(tab){
-  cs.tab = tab || (cs.phase === "on" || !csWhyNot() ? "live" : cs.tab || "live"); cs.confirm = ""; cs.saved = "";
+  // it opens on the question; "upload" and "file" (older entry points) are the files page
+  cs.tab = tab === "upload" || tab === "file" ? "files" : tab || "choose"; cs.confirm = ""; cs.saved = "";
   openSheet(`<div class="sheet cs-sheet">${head("Calendar Sync")}<div class="sheet-body" id="csRoot">
-    <p style="margin:0">See your deadlines, exams and classes in Apple Calendar, Google Calendar or Outlook.</p>
-    <div class="segb cs-tabs" role="group" aria-label="How to add to your calendar"><button type="button" data-cs-tab="live" aria-pressed="true">Live Link</button>${window.SBPRO && SBPRO.calTab ? SBPRO.calTab() : ""}<button type="button" data-cs-tab="upload" aria-pressed="false" aria-label="Upload a File">Upload<span class="cs-long"> a File</span></button><button type="button" data-cs-tab="file" aria-pressed="false" aria-label="Download a File">Download<span class="cs-long"> a File</span></button></div>
     <div id="csPane" class="cs-pane"></div>
     </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button></div></div>`);
   const root = document.getElementById("csRoot");
   root.addEventListener("click", e => {
     const t = e.target.closest("[data-cs-tab]");
-    if (t) { cs.tab = t.dataset.csTab; cs.confirm = ""; csDraw(); return; }
+    if (t) { if (t.dataset.csProv && window.SBPRO && SBPRO.calAround) SBPRO.calAround.pick(t.dataset.csProv); cs.tab = t.dataset.csTab === "upload" || t.dataset.csTab === "file" ? "files" : t.dataset.csTab; cs.confirm = ""; csDraw(); const r = document.getElementById("csRoot"); if (r) r.scrollTop = 0; return; }
     const b = e.target.closest("[data-cs]"); if (!b) return;
     const a = b.dataset.cs;
     if (a === "copy") { const i = document.getElementById("csUrl"); if (i) { i.select(); csCopy(i.value, "Calendar link copied"); } }
@@ -833,13 +857,14 @@ function calSyncSheet(tab){
 hook("act", act => {
   if (act === "cal-export" || act === "cal-sync") { calSyncSheet(); return true; }
   if (act === "sch-ics") { calSyncSheet("upload"); return true; }
+  if (act === "cal-sync-two") { calSyncSheet("two"); return true; }
   return false;
 });
 const csOrigMenu = menuSheet;
 menuSheet = function(){
   const r = csOrigMenu.apply(this, arguments);
   const b = dlg.querySelector('[data-act="cal-export"]');
-  if (b) b.innerHTML = `<span>Calendar Sync<span class="sub">Put your deadlines and classes in Apple, Google or Outlook Calendar, with a live link or a file</span></span>`;
+  if (b) b.innerHTML = `<span>Calendar Sync<span class="sub">Google Calendar, Outlook, Apple Calendar or a file. With Google or Outlook, your events come in so study is planned around them.</span></span>`;
   return r;
 };
 hook("render", tab => {

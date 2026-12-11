@@ -133,7 +133,7 @@ function remoteQuestions(){
 window.__sbRemote = {of: id => { const t = state.tasks[id]; return t ? Object.assign({can: canDoNow(t)}, remoteOf(t)) : null; }, cands: () => remoteCands(9).map(t => t.id), questions: () => remoteQuestions().map(e => e.tid), auto: () => AUTO.rmt || {}, why: () => AUTO.rmtWhy || {}};
 
 const AUTO_FEATS = [
-  {id: "plan", name: "Smarter Today's Plan", ai: true, core: true, desc: "Chooses Do This Next, estimates hours for tasks that have none, and flags a couple of things you could easily miss.", ex: "Heads up: Bio lab pre-quiz is due Wed, a day before the report.", fb: "Today's Plan still ranks your tasks by deadline, grade weight and effort."},
+  {id: "plan", name: "Smarter Today's Plan", ai: true, core: true, asked: true, desc: "Only when you tap Ask AI on Do This Next: chooses what to do now, estimates hours for tasks that have none, and flags a couple of things you could easily miss. It never runs by itself.", ex: "Heads up: Bio lab pre-quiz is due Wed, a day before the report.", fb: "Today's Plan still ranks your tasks by deadline, grade weight and effort."},
   {id: "sessions", name: "Tune Study Sessions", ai: true, core: true, desc: "Tomorrow's exam-plan sessions get steps that target your weak flashcards, and practice sessions get a practice test.", ex: "20m: redo the 6 cards you missed on glycolysis.", fb: "Sessions keep the steps they were created with."},
   {id: "triage", name: "Fix Vague Tasks", ai: true, cap: 3, desc: "Offers a clearer title, type, hours or course for new tasks that are vague or missing details.", ex: "\u201chw3\u201d \u2192 \u201cHomework 3: Chapter 3 problems\u201d.", fb: "Nothing is offered."},
   {id: "news", name: "Important Announcements", ai: true, cap: 4, desc: "Flags exam, deadline, cancellation and room changes in announcements.", ex: "Midterm moved to Fri Oct 17: add it to your calendar.", fb: "Plain keyword rules still flag the obvious changes."},
@@ -144,7 +144,9 @@ const AUTO_FEATS = [
   {id: "nudge", name: "Crowded Days and Overdue Work", ai: false, desc: "Spots days with 3 or more deadlines, crunch weeks 2 to 6 weeks out, tasks stuck for 5 days and overdue work, and offers to move work to a lighter day.", ex: "Thursday has 3 deadlines (Bio lab, Stats HW, Essay draft)."},
   {id: "grades", name: "Grade Risk Alerts", ai: false, desc: "Warns when a course may miss its pass mark, from the marks you've entered.", ex: "Chemistry is at 52% so far; you'd need 68% on the rest to pass."}
 ];
-const autoPlanOn = () => AUTO_ON && autoFeatOn("plan");
+// What the AI added to the plan (estimates, difficulty, readiness) is used while this is on: with automatic AI, or once the student has
+// asked for it with Ask AI on Do This Next (the only time it is asked now)
+const autoPlanOn = () => autoFeatOn("plan") && (AUTO_ON || !!(AUTO.next && AUTO.next.asked));
 const autoFeatOn = id => !(((state.settings && state.settings.autoFeat) || {})[id] === false);
 const autoFeatUse = id => { AUTO.feat = AUTO.feat || {}; const f = AUTO.feat[id] = AUTO.feat[id] || {}, d = todayISO(); if (f.day !== d) { f.day = d; f.n = 0; } return f; };
 const TRIAGE_SCHEMA = {type: "OBJECT", properties: {items: {type: "ARRAY", items: {type: "OBJECT", properties: {
@@ -379,11 +381,11 @@ function autoPanelSheet(){
   const a = autoState(), sb = !!a.cfg && aiSbMode(a.cfg), lim = a.paid ? 12 : sb ? 24 : 40; autoBudget(a.paid, sb); const used = AUTO.n || 0;
   const row = f => { const u = (AUTO.feat || {})[f.id] || {}, on = autoFeatOn(f.id);
     const snz = Object.keys(INS_FEAT).filter(k => INS_FEAT[k] === f.id && insSnoozed(k)).map(k => AUTO.snz[k]).sort()[0];
-    const last = snz ? `Paused until ${fmtShort(iso(new Date(snz)))} because you dismissed several. Turn it off and on to resume.` : f.core ? (u.at || (f.id === "plan" && AUTO.planAt) ? `Last ran ${agoText(u.at || AUTO.planAt)}` : "Runs when your tasks change") : f.ai ? (u.at ? `Last ran ${agoText(u.at)}${u.day === todayISO() ? `, ${u.n || 0} of ${f.cap} runs today` : ""}${u.err ? `. Last problem: ${u.err}` : ""}` : "Hasn't run yet") : (u.at ? `Last checked ${agoText(u.at)}, uses no AI requests` : "Checks live, uses no AI requests");
+    const last = snz ? `Paused until ${fmtShort(iso(new Date(snz)))} because you dismissed several. Turn it off and on to resume.` : f.core ? (u.at || (f.id === "plan" && AUTO.planAt) ? `Last ran ${agoText(u.at || AUTO.planAt)}` : f.asked ? "Runs when you tap Ask AI" : "Runs when your tasks change") : f.ai ? (u.at ? `Last ran ${agoText(u.at)}${u.day === todayISO() ? `, ${u.n || 0} of ${f.cap} runs today` : ""}${u.err ? `. Last problem: ${u.err}` : ""}` : "Hasn't run yet") : (u.at ? `Last checked ${agoText(u.at)}, uses no AI requests` : "Checks live, uses no AI requests");
     return `<div class="ap-row"><label class="mi-check"><input type="checkbox" data-feat="${f.id}" ${on ? "checked" : ""}> <b>${esc(f.name)}</b> <span class="auto-badge">${f.ai ? "Uses AI" : "No AI"}</span></label><p class="mini" style="margin:2px 0 0 26px">${esc(f.desc)}</p><p class="mini" style="margin:2px 0 0 26px"><i>Example: ${esc(f.ex)}</i>${f.fb ? ` Without AI: ${esc(f.fb)}` : ""}</p><p class="mini ap-last" style="margin:2px 0 0 26px">${esc(on ? last : "Turned off")}</p></div>`; };
   openSheet(`<form class="sheet">${head("What Automatic AI Is Doing")}
     <div class="sheet-body">
-      <p class="mini" style="margin:0">${a.on ? `Automatic AI is on${a.paid ? " (paid model)" : " (free)"}. ${used} of ${lim} automatic requests used today. Nothing changes without a tap.` : a.reason === "confirm" ? "Automatic AI is paused until you confirm paid use." : "Automatic AI is off, so none of these run."} <button type="button" class="link-btn" data-act="ai-setup">AI Settings</button></p>
+      <p class="mini" style="margin:0">${a.on ? `Automatic AI is on${a.paid ? " (paid model)" : " (free)"}. ${used} of ${lim} automatic requests used today. Nothing changes without a tap.` : a.reason === "confirm" ? "Automatic AI is paused until you confirm paid use." : "Automatic AI is off, so none of these run by themselves."} <button type="button" class="link-btn" data-act="ai-setup">AI Settings</button></p>
       ${AUTO_FEATS.map(row).join("")}
     </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></form>`);
   $$("[data-feat]", dlg).forEach(i => i.addEventListener("change", () => {

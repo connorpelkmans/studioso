@@ -785,7 +785,7 @@ Examples:
         // ("push it back" and "later" are later; "move it up", "forward" and "earlier" are earlier)
         const k = (NW[amt] != null ? NW[amt] : Number(amt)) * (/^d/.test(unit) ? 1440 : /^w/.test(unit) ? 10080 : /^(h|hr|hrs|hour|hours)$/.test(unit) ? 60 : 1);
         const delta = (/^(earlier|sooner|before|up|forward|ahead)$/.test(dir) ? -1 : 1) * k;
-        if (k >= 1440) { const dt = new Date(ev.date + "T12:00:00"); dt.setDate(dt.getDate() + Math.round(delta / 1440)); n.date = dt.toISOString().slice(0, 10); }
+        if (k >= 1440) { const dt = new Date(ev.date + "T12:00:00"); dt.setDate(dt.getDate() + Math.round(delta / 1440)); n.date = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`; }   // the local date (noon here is the day before in UTC, in New Zealand's summer)
         else if (ev.start) { const st = mins(ev.start) + delta; n.start = hhmm(st); if (ev.end) n.end = hhmm(mins(ev.end) + delta); }
         else return say(`${ev.title} doesn't have a time yet. What time should it be?`);
         applyChanges([{kind: "event", id: ev.id, after: normEvent(n)}], `${ev.title} moved`); render();
@@ -1266,7 +1266,7 @@ Examples:
     if (!dk) return null;
     if (!(dk.cards || []).length) return `${dk.name} has no cards yet, so there's nothing to quiz you on.`;
     setTimeout(() => { try { quizSheet([dk.id]); } catch (e) {} }, 250);
-    return `Opening Make a Quiz with ${dk.name} chosen (${dk.cards.length} card${dk.cards.length === 1 ? "" : "s"}). Pick the kind of questions, then Start.`;
+    return `Opening Practice Quiz with ${dk.name} chosen (${dk.cards.length} card${dk.cards.length === 1 ? "" : "s"}). Pick the kind of questions, then Start.`;
   }
   const PAGES = {today: "board", home: "board", board: "board", dashboard: "board", calendar: "plan", schedule: "plan", planner: "plan", plan: "plan", week: "plan",
     flashcards: "flashcards", cards: "flashcards", decks: "flashcards", deck: "flashcards", quizzes: "flashcards", notes: "notes", "note boards": "notes", courses: "courses", classes: "courses",
@@ -1316,7 +1316,7 @@ Examples:
     if (nm && /\b(?:put|stick|add|write|make|save|create|leave|jot)\b/i.test(w)) return {preset: {intent: "add_note", text: nm[1].trim()}};
     // flashcards from a quiz: "turn my practice quiz into flashcards", "make cards from the cardiac quiz"
     const fq = /\b(?:flash ?cards?|cards)\b[^]*?\b(?:from|out of|using|of)\s+(?:my\s+|the\s+|that\s+|this\s+|last\s+)*(.*?\b(?:quiz|test|case study|practice questions))\b/i.exec(w) || /\b(?:turn|make|convert)\s+(?:my\s+|the\s+|that\s+|this\s+)?(.*?\b(?:quiz|test|case study))\s+(?:into|to)\s+(?:flash ?)?cards\b/i.exec(w);
-    if (fq) { const hit = quizNamed(fq[1]); return say(hit ? cardsFromQuiz(hit) : "I couldn't find that quiz. Make one in Flashcards (Make a Quiz), then ask again."); }
+    if (fq) { const hit = quizNamed(fq[1]); return say(hit ? cardsFromQuiz(hit) : "I couldn't find that quiz. Make one in Flashcards (Practice Quiz), then ask again."); }
     // a quiz from a deck or a card: "quiz me on my heart deck", "make a quiz from the SA node card"
     const qd = /\b(?:quiz|test)(?:\s+me)?\b[^]*?\b(?:from|on|using|out of|with|over)\s+(?:my\s+|the\s+|this\s+|that\s+)?(.+?)\s*(?:deck|set|cards?|flashcards?)?\s*[.!?]*$/i.exec(w);
     if (qd && /\b(deck|card|cards|flashcards?|set)\b/i.test(w)) { const r = quizFromDeck(qd[1]); if (r) return say(r); }
@@ -1362,7 +1362,11 @@ Careful, these are easy to mix up:
 - join_group when they have a code or say join; new_group only to start a new one.
 "join group ABC123" -> {"intent":"join_group","value":"ABC123"}
 "my friend sent me the code XK7P2M for her study group" -> {"intent":"join_group","value":"XK7P2M"}
-- open_page to go somewhere: "open my calendar" -> {"intent":"open_page","value":"calendar"}`;
+- open_page to go somewhere: "open my calendar" -> {"intent":"open_page","value":"calendar"}
+- find_notes ONLY to find or show notes. What a note says, or a summary of it, is a question.
+"find my notes on the cardiac cycle" -> {"intent":"find_notes","topic":"cardiac cycle"}
+"summarize my defense mechanisms note" -> {"intent":"question"}
+"what does my cardiac cycle note say about systole" -> {"intent":"question"}`;
   // carrying it out: null when it isn't an action (answered as a question or chat instead)
   async function intentAct(q, chat, att, preset){
     const r = await intentAct0(q, chat, att, preset);
@@ -1393,6 +1397,10 @@ Careful, these are easy to mix up:
       // time they have, not an event to add ("i have 4 hours tomorrow" made an event called "Work")
       if (d.intent === "add_event" && /\bi (?:have|got|'ve got|ve got)\s+(?:about\s+|like\s+|maybe\s+)?(?:\d+(?:\.\d+)?|an?|one|two|three|four|five|six|a few|some)\s*(?:hours?|hrs?|h|minutes?|mins?)\b/.test(w) && !/\b(add|put|schedule|book|block|calendar|event|appointment)\b/.test(w)) d.intent = "question";
       if (/^(mark_done|mark_in_progress)$/.test(d.intent) && /\b(delete|remove|cancel(l?ed)?|scratch|drop(ped)?|get rid|trash|no longer|not happening)\b/.test(w)) d.intent = "delete_task";
+      // what a note SAYS, or a summary or explanation of it, is a question answered from the note; find_notes is for finding or showing
+      // notes. A small model picks find_notes whenever "note" is in the message: "summarize my defense mechanisms note" got a clipped
+      // list of notes, and "what does my cardiac cycle note say about systole" got the note quoted back instead of the answer
+      if (d.intent === "find_notes" && /\b(summar(?:y|ies|i[sz]e|i[sz]ing)|sum up|tl;?dr|recap|explain|says?|said|means?|main (?:points?|ideas?)|key (?:points?|ideas?|takeaways?)|what (?:does|do|did|is|are|was|were)|according to|simplif(?:y|ied)|in short|break (?:it |this |that )?down)\b/.test(w) && !/\b(find|show|open|pull up|bring up|look for|search|where (?:is|are|did)|list)\b/.test(w)) d.intent = "question";
       // a concept map only when a map is asked for ("a mnemonic", "a summary", "an acronym" are answers to write, not maps)
       if (d.intent === "make_map" && !/\b(map|mind ?map|diagram|web of)\b/.test(w)) d.intent = "question";
       if ((d.intent === "make_flashcards" || d.intent === "make_quiz") && !/\b(flash ?cards?|cards?|deck|quiz(zes)?|quiz me|test me|practice (questions?|test|exam)|questions)\b/.test(w)) d.intent = "question";
@@ -1605,7 +1613,7 @@ Careful, these are easy to mix up:
             else if (it === "mark_in_progress") n.status = "doing";
             else if (it === "set_priority") n.priority = pr;
             else if (it === "task_course") n.courseId = cc.id;
-            else if (it === "move_task") { if (wh.date) n.due = wh.date; else if (rel && t.due) { const NW = {a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7}, k = (NW[rel[1].toLowerCase()] || Number(rel[1])) * (/week/i.test(rel[2]) ? 7 : 1), x = new Date(t.due + "T12:00:00"); x.setDate(x.getDate() + (/\b(earlier|sooner|forward|up)\b/i.test(q) ? -k : k)); n.due = x.toISOString().slice(0, 10); } if (wh.time) n.time = wh.time; if (n.start && n.due && n.start > n.due) n.start = n.due; }
+            else if (it === "move_task") { if (wh.date) n.due = wh.date; else if (rel && t.due) { const NW = {a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7}, k = (NW[rel[1].toLowerCase()] || Number(rel[1])) * (/week/i.test(rel[2]) ? 7 : 1), x = new Date(t.due + "T12:00:00"); x.setDate(x.getDate() + (/\b(earlier|sooner|forward|up)\b/i.test(q) ? -k : k)); n.due = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; } if (wh.time) n.time = wh.time; if (n.start && n.due && n.start > n.due) n.start = n.due; }
             ch.push({kind: "task", id: t.id, after: n}); });
           if (!ch.length) return say(it === "mark_done" ? "Those are already done." : "Nothing needed changing.");
           const names = ch.map(c => state.tasks[c.id].title), what = {mark_done: "marked done", mark_not_done: "moved back to To Do", mark_in_progress: "moved to In Progress", set_priority: `set to ${({urgent: "urgent", high: "high", med: "medium", low: "low"})[pr]} priority`, task_course: cc ? `moved to ${courseLabel(cc)}` : "", move_task: wh && wh.date ? `moved to ${fmtDate(wh.date)}` : "moved"}[it];
@@ -1646,7 +1654,7 @@ Careful, these are easy to mix up:
         const OWN = /\b(today|tonight|tomorrow|tmrw|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues?|wed|thu|thurs|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|\d{1,2}(?:st|nd|rd|th)|\d{1,2}\/\d{1,2})\b|\bin\s+(?:\d{1,2}|a|an|one|two|three)\s+(?:days?|weeks?)\b/i;
         if (t.due && REL.test(q) && !OWN.test(q) && /\b(up|back|forward|earlier|later|sooner|by|push(?:ed)?|bump(?:ed)?|postpone[d]?|delay(?:ed)?|extend(?:ed)?|moved?)\b/i.test(q)) w.date = "";
         if (!w.date && t.due) { const NW = {a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7}, m2 = REL.exec(q);
-          if (m2) { const n0 = NW[m2[1].toLowerCase()] || Number(m2[1]), days = /week/i.test(m2[2]) ? n0 * 7 : n0, x = new Date(t.due + "T12:00:00"); x.setDate(x.getDate() + (/\b(earlier|sooner|forward|up)\b/i.test(q) ? -days : days)); w.date = x.toISOString().slice(0, 10); } }
+          if (m2) { const n0 = NW[m2[1].toLowerCase()] || Number(m2[1]), days = /week/i.test(m2[2]) ? n0 * 7 : n0, x = new Date(t.due + "T12:00:00"); x.setDate(x.getDate() + (/\b(earlier|sooner|forward|up)\b/i.test(q) ? -days : days)); w.date = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; } }
         if (!w.date && !w.time) return say(`When should ${t.title} be due? For example: move it to Friday.`); if (w.date) { n.due = w.date; if (n.start && n.start > n.due) n.start = n.due; } if (w.time) n.time = w.time; label = `${t.title} moved to ${w.date ? fmtDate(w.date) : ""}${w.time ? (w.date ? " at " : "") + fmtTime(w.time) : ""}`; }
       else if (it === "rename_task") { const nm = clip(String(d.title || "").trim(), 160); if (!nm) return say(`What should ${t.title} be called?`); n.title = nm; label = `Renamed to ${nm}`; }
       else if (it === "task_course") { const cc = courseOfName(d.course); if (!cc) return say("Which course should it be in?"); if (t.courseId === cc.id) return say(`${t.title} is already in ${courseLabel(cc)}.`); n.courseId = cc.id; label = `${t.title} moved to ${courseLabel(cc)}`; }
@@ -2004,6 +2012,9 @@ ANSWERING
       try { const m = MO.indexOf(mo.toLowerCase()); let y = Number(t.slice(0, 4)); let iso = `${y}-${String(m + 1).padStart(2, "0")}-${String(dd).padStart(2, "0")}`; if (iso < addDays(t, -120)) iso = `${y + 1}${iso.slice(4)}`;
         const k = parse(iso).getDay(); if (isNaN(k)) return x; const right = wl ? LONG[k] : LONG[k].slice(0, 3); return right + sp + mo + mo2 + dd; } catch (e) { return x; } });
   }
+  // accessories by kind, and talk about wearing, the wardrobe or what things cost (claudeTurn sends the wardrobe only then)
+  const AG_ACCW = /\b(hat|hats|cap|beanie|toque|crown|tiara|glasses|specs|sunglasses|scarf|tie|bow ?tie|medal|necklace|cape|cloak|badge|star|accessor(?:y|ies)|outfit|everything|shades|goggles|monocle|visor|mask|pearls|lei|boa|collar|bandana|lanyard|headphones|helmet|halo|horns?|beret|ruff|stole|amulet|pendant|backpack|wings|guitar|umbrella|balloon|jetpack|quiver|sword|kite|skateboard|staff|brooch|patch|rosette|pennant)\b/i;
+  const AG_WEARTALK = /\b(wear\w*|put (?:it |them |that |this |one |some )?on(?! (?:my|the|a|an|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun|tomorrow|today|tonight|calendar|board|list|hold)\b)|take (?:it |them |that |this )?off|dress\w*|outfits?|clothes|clothing|accessor(?:y|ies)|wardrobe|credits?|coins?|unlock\w*|buy|bought|price\w*|cost\w*|afford|recolou?r\w*|how do (?:i|you|u) look|festive|holiday look)\b/i;
   const agWords = s => (String(s || "").toLowerCase().match(/[a-z0-9&]{3,}/g) || []).filter(w => !/^(the|and|for|with|from|this|that|deck|card|task|event|class|note|course)$/.test(w));
   const agLabel = t => { let s = ""; try { s = window.SBASSIST.labelOf(t); if (t.kind === "course" || t.kind === "class") { const c = state.courses[t.id]; if (c) s += " " + c.name + " " + (c.code || ""); } } catch (e) {} return s; };
   async function claudeTurn(q, c){
@@ -2026,6 +2037,11 @@ ANSWERING
     const recent = [q].concat(past.slice(-2).map(x => x.q || "")).join(" ");
     const planTalk = /\b(plan|next|now|today|tonight|tomorrow|this week|weekend|should i|first|priorit\w*|focus|free|time|hours?|minutes?|schedule|busy|study|studying|work on|do now|due|behind|catch up|overdue|late|deadline|start|finish|timer|pomodoro|session|after (that|this|dinner|class))\b/i.test(recent);
     let facts = ""; if (planTalk) try { facts = aiPlannerFacts({grades: false, plan: true}) || ""; } catch (e) {}
+    // the wardrobe (what the companion owns, and every other accessory with its price: about 4,000 characters) only when the talk is
+    // about clothes, credits or what it can wear; what it's wearing now always goes, it's short and keeps it from making up a hat
+    const accAll = (() => { try { return SBCOMP.unlockWays ? SBCOMP.unlockWays() : []; } catch (e) { return []; } })();
+    const lastA = past.length && past[past.length - 1].a ? String(past[past.length - 1].a.answer || "") + " " + ((past[past.length - 1].a.log || []).join(" ")) : "";
+    const wardTalk = [recent, lastA].some(s => AG_WEARTALK.test(s) || AG_ACCW.test(s.replace(/\beverything\b/gi, "")) || accAll.some(x => x.name && new RegExp("\\b" + x.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(s)));
     let skins = []; try { skins = (SKINS || []).filter(x => typeof owns !== "function" || owns("skin", x.id)).map(x => x.name).slice(0, 12); } catch (e) {}
     // the other companions they have (a student calls them by those names too: "evening packy", "who's bramble?")
     // every companion in Studyboard, and which the student has ("who's bramble?" when Bramble isn't theirs got "I don't know a Bramble")
@@ -2035,7 +2051,7 @@ ANSWERING
     const guide = A.GUIDE ? "\n\n" + A.GUIDE : "";
     const hist = past.map(x => `Student: ${x.q}\nYou: ${x.a ? clip(x.a.answer, 1500) : "(no reply: " + clip(x.err, 80) + ")"}${x.a && x.a.log && x.a.log.length ? `\n[Studyboard changed: ${x.a.log.join("; ")}]` : ""}`).join("\n\n");
     const CARE = window.SBCARE, careMode = !!CARE && (CARE.distress(q) || past.slice(-4).some(x => x.a && x.a.care)), integ = !!CARE && [q].concat(past.slice(-3).map(x => x.q || "")).some(x => CARE.integrity(x));
-    const system = `You are ${me.name || "a study companion"}${me.kind ? ", a " + me.kind : ""}, the student's friendly study companion living inside their Studyboard planner. Stay in character; if they sincerely ask whether you're an AI, real or alive, say honestly and warmly that you're an AI study companion in Studyboard, with no feelings or life of your own, and carry on in character.${me.bio ? "About you: " + clip(me.bio, 160) + " " : ""}${worn.length ? `RIGHT NOW YOU'RE WEARING: ${worn.join(", ")} (nothing else). ` : "RIGHT NOW YOU'RE WEARING NOTHING: no hat, no accessories at all. "}${owned.length ? `Accessories you've unlocked (in your wardrobe, NOT being worn unless listed as worn just above): ${owned.join(", ")}. ` : ""}Recolouring an accessory doesn't put it on. ${(() => { try { const u = (SBCOMP.unlockWays ? SBCOMP.unlockWays() : []).filter(x => !x.have && x.ways.length); return u.length ? `Accessories you don't have yet are bought in the Wardrobe with Studyboard Credits, gold coins the student earns by studying (focus time, flashcards, practice quizzes, finished tasks, presentation practice; harder work earns more). The student has ${SBCOMP.credits ? SBCOMP.credits() : 0} credits. Prices: ${u.map(x => `${x.name} ${x.price} credits`).join("; ")}. Studyboard Bucks (green bills bought with money) are only for the Style Shop, not accessories. ` : ""; } catch (e) { return ""; } })()}${pals.length ? `The other study companions in Studyboard (the student can switch in Companion settings): ${pals.join(", ")}. If they call you by one of those names, they're greeting you (maybe used to that one): answer warmly as yourself, and if they ask about one, say who it is in a sentence. ` : ""}When they ask your opinion or favourite, pick one and say why, in character.\n\n${AGENT_RULES}${careMode ? CARE.CARE_RULE : ""}${integ ? CARE.INTEGRITY_RULE : ""}`;
+    const system = `You are ${me.name || "a study companion"}${me.kind ? ", a " + me.kind : ""}, the student's friendly study companion living inside their Studyboard planner. Stay in character; if they sincerely ask whether you're an AI, real or alive, say honestly and warmly that you're an AI study companion in Studyboard, with no feelings or life of your own, and carry on in character.${me.bio ? "About you: " + clip(me.bio, 160) + " " : ""}${worn.length ? `RIGHT NOW YOU'RE WEARING: ${worn.join(", ")} (nothing else). ` : "RIGHT NOW YOU'RE WEARING NOTHING: no hat, no accessories at all. "}${!wardTalk ? "Your wardrobe isn't listed here because this message isn't about clothes, so don't say what else you have, haven't unlocked or what anything costs. " : owned.length ? `Accessories you've unlocked (in your wardrobe, NOT being worn unless listed as worn just above): ${owned.join(", ")}. ` : ""}Recolouring an accessory doesn't put it on. ${(() => { try { const u = wardTalk ? accAll.filter(x => !x.have && x.ways.length) : []; return u.length ? `Accessories you don't have yet are bought in the Wardrobe with Studyboard Credits, gold coins the student earns by studying (focus time, flashcards, practice quizzes, finished tasks, presentation practice; harder work earns more). The student has ${SBCOMP.credits ? SBCOMP.credits() : 0} credits. Prices: ${u.map(x => `${x.name} ${x.price} credits`).join("; ")}. Studyboard Bucks (green bills bought with money) are only for the Style Shop, not accessories. ` : ""; } catch (e) { return ""; } })()}${pals.length ? `The other study companions in Studyboard (the student can switch in Companion settings): ${pals.join(", ")}. If they call you by one of those names, they're greeting you (maybe used to that one): answer warmly as yourself, and if they ask about one, say who it is in a sentence. ` : ""}When they ask your opinion or favourite, pick one and say why, in character.\n\n${AGENT_RULES}${careMode ? CARE.CARE_RULE : ""}${integ ? CARE.INTEGRITY_RULE : ""}`;
     const text = `${agCalendar()}\n${agTimer()}\n${agLook()}\nNOTE BOARDS: ${boards}${skins.length ? `\nTHEMES THEY HAVE: ${skins.join(", ")}` : ""}\n\nTHE STUDENT'S PLANNER (everything, with refs):\n${cat.text}${facts ? "\n\n" + facts : ""}${guide}\n\n${hist ? "CONVERSATION SO FAR:\n" + hist + "\n\n" : ""}THE STUDENT'S NEW MESSAGE: ${q}\n\n(Reply to exactly this, as the next line of the conversation. Small talk or feelings: answer them alone, with no tasks, deadlines or plans unless they bring up school. A request: do it in the JSON. A short follow-up ("like what", "guess", "another one", "of me?") continues what you just said: "another one" right after you explained or gave an example of something is another example of that same thing. "Ask me" or "quiz me": ask the question only. Answering a quiz question you asked: first work out the right answer to that exact question, then say right or wrong. A plan: only the days before things are due, about what they asked. Never write ref codes like T3 or N1 in the answer.)`;
     const call = extra => aiCall({quiet: true, task: "agent", system: system + (extra || ""), parts: [{text}], schema: AGENT_SCHEMA, maxTokens: 8000, onStatus: s => { T.status = s; drawStatus(); }});
     // (a dropped connection or a busy moment: tried once more before anything else)
@@ -2146,7 +2162,7 @@ ANSWERING
     // (only an accessory it has: asked for a beanie it hasn't unlocked, it said "Tiny Hat is on")
     // (and the one the student named, in this message or the one before: "put it on then" after asking about the crown is the crown,
     // and "darker" after "make packy purple" is about the companion itself, never the Tiny Hat it reached for instead)
-    const ACCW = /\b(hat|hats|cap|beanie|toque|crown|tiara|glasses|specs|sunglasses|scarf|tie|bow ?tie|medal|necklace|cape|cloak|badge|star|accessor(?:y|ies)|outfit|everything|shades|goggles|monocle|visor|mask|pearls|lei|boa|collar|bandana|lanyard|headphones|helmet|halo|horns?|beret|ruff|stole|amulet|pendant|backpack|wings|guitar|umbrella|balloon|jetpack|quiver|sword|kite|skateboard|staff|brooch|patch|rosette|pennant)\b/i;
+    const ACCW = AG_ACCW;
     const named = [q].concat((past || []).slice(-1).map(x => x.q || "")).map(s => (ACCW.exec(String(s)) || [])[0]).find(Boolean) || "";
     arr("wear").forEach(x => { let it = String(x.item || "").trim(); if (!it || !window.SBCOMP) return;
       if (!named) { extra.push(x.color ? "My own colour can't change, only my accessories' colours. Which one should I change?" : "Which accessory should I put on?"); return; }
@@ -2283,7 +2299,10 @@ ANSWERING
         // ("capital of brazil" then "what about turkey?": the capital of Turkey, not Turkey; "causes of WWI" then "what about WWII")
         const ofP = wa && tp && !/\b(of|in|for|on)\b/i.test(wa[1]) ? /^(.{3,50}?\b(?:of|in|for|on)\s+(?:the\s+)?)(.{2,50})$/i.exec(tp) : null;
         if (ofP && lq.toLowerCase().includes(tp.toLowerCase())) qRef = lq.replace(new RegExp(tp.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), ofP[1] + wa[1]);
-        else if (wa && tp && tp.length < 80 && lq.toLowerCase().includes(tp.toLowerCase())) qRef = lq.replace(new RegExp(tp.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), wa[1]);
+        // (only when the last topic was one word, "what is osmosis" then "what about diffusion?": swapping a longer topic whole lost
+        // its own noun, so "what are the dna bases" then "what about RNA?" was asked as "what are the RNA" and answered with what RNA is.
+        // A longer topic is left as typed: the follow-up step below answers it with the last question and answer in view)
+        else if (wa && tp && tp.length < 80 && !/\s/.test(tp.trim()) && lq.toLowerCase().includes(tp.toLowerCase())) qRef = lq.replace(new RegExp(tp.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), wa[1]);
         else if (tp && tp.length < 60 && /^\s*(?:why|how|how so|why is that|why's that|how come|really)\s*\??\s*$/i.test(q)) qRef = `Why: ${lq.replace(/[?!.]+\s*$/, "")}?`;
         else if (tp && tp.length < 60 && short && /\b(it|its|that|this|they|them|their|those|these)\b/i.test(q) && !ACTY.test(q) && ISQ(q)) qRef = q.replace(/\b(it|that|this|they|them|those|these)\b/i, tp).replace(/\b(its|their)\b/i, `${tp}'s`);
       }
@@ -2346,7 +2365,7 @@ ANSWERING
       // plainly that Pro does these properly, with a button to it, rather than a weak answer (only where Pro can be had)
       if (!made && !quick && !planA && !mathR && !(last && last.a && last.a.math) && dev && !att.length && !ctl && !me0 && !(window.SBCARE && (SBCARE.distress(q) || (SBCARE.risk && SBCARE.risk(q)))) && TR && TR.hard && !ACTX(q2) && !(window.SBASSIST && SBASSIST.appQ && SBASSIST.appQ(q2))) { try {
         const pw = typeof PLAN !== "undefined" && !!PLAN && PLAN.paywall(), kind = pw ? TR.hard(q2) : "";
-        if (kind) { const has = typeof aiProUser === "function" && aiProUser(); made = {answer: TR.hardReply(kind, has), sources: [], followUps: [], actions: [], pro: {kind, setup: has}, know: true}; }
+        if (kind) { const has = typeof aiProUser === "function" && aiProUser(), quiet = !has && !(TR.hardPitch && TR.hardPitch()); made = {answer: TR.hardReply(kind, has, quiet), sources: [], followUps: [], actions: [], pro: {kind, setup: has, quiet}, know: true}; }
       } catch (e) { console.warn("hard question", e); } }
       // "no, I meant the psych midterm" right after a change: that change undone, and the same done to what they meant
       if (fix && last && last.a.did && /^(move_task|mark_done|mark_in_progress|mark_not_done|set_priority|delete_task|rename_task|task_course)$/.test(last.a.did.intent) && window.SBASSIST && SBASSIST.control) {
@@ -2778,9 +2797,14 @@ You can also DO things in Studyboard, but only when the student asks or what the
       // in character, whatever is asked: an opinion gets a pick and why; a game or role-play they start gets your turn
       const PERSONA = `\n\nWhen they ask your opinion, favourite or choice ("which class would you take", "would you rather", "what's your favourite"), pick one and say why in a sentence, as ${me.name || "their companion"}. When they start a game or role-play (20 questions, a riddle, a mock interview, talking like a pirate), play it: take your turn, ask your question, keep score. Never say you are an AI, a language model or a chatbot, or that you have no feelings or preferences.`;
       const system = system0 + PERSONA + CONVO + TALK + (careMode ? CARE.CARE_RULE : "") + (integ ? CARE.INTEGRITY_RULE : "");
+      // a small model follows what it read last: by the question it has ~1,500 tokens of rules behind it, and its habit when the
+      // planner doesn't hold the answer is "that isn't in your planner" ("how long will that take?", "which part is easiest?"). Tested
+      // with Gemma 4 E2B on those: with these lines after the question it gives an estimate or a first step, and still says a mark or
+      // date that isn't in the planner isn't there
+      const nudge = dev && !smallTalk && !careMode && !plan && !actOn ? `\n\n(How to reply: write the next line of this conversation, as their study buddy. Their own dates, marks, tasks and files come only from the planner above, so never guess those. If the planner doesn't hold the answer to anything else, don't tell them it isn't there: help anyway from what you know about this kind of schoolwork, with one specific suggestion or a rough estimate, and say when it's an estimate. Plain sentences, no bold.)` : "";
       // free: no answer format enforced, just asked for (decoded differently, so a placeholder can't come back the same way)
       const call = (fmt, free) => aiCall({quiet: true, onPartial: dev ? t => { T.live = t; drawStatus(); } : undefined, task: att.length ? "tutor" : "chat", maxTokens: dev ? (att.length ? 1200 : 700) : att.length ? 12000 : 6000, schema: free ? null : fmt || format, system: free ? system + FREE_RULE : system, temperature: free ? 0.5 : undefined, onStatus: s => { T.status = s; drawStatus(); },
-        parts: att.map(x => x.part).concat([{text: `THE STUDENT'S PLANNER (only what's relevant):\n${ctx.text}\n\n${cat ? "ITEMS YOU CAN SHOW OR CHANGE (with refs):\n" + cat.text + "\n\n" : ""}${seen ? seen.trim() + "\n\n" : ""}${hist ? "CONVERSATION SO FAR:\n" + hist + "\n\n" : ""}${att.length ? "THE STUDENT ATTACHED: " + att.map(x => x.name + " (" + x.kind + ")").join(", ") + "\n\n" : ""}STUDENT'S QUESTION: ${q}${plan ? "\n\nFirst list the key points in points, then write the answer covering each one in order, with a short concrete example where it helps." : ""}`}])});
+        parts: att.map(x => x.part).concat([{text: `THE STUDENT'S PLANNER (only what's relevant):\n${ctx.text}\n\n${cat ? "ITEMS YOU CAN SHOW OR CHANGE (with refs):\n" + cat.text + "\n\n" : ""}${seen ? seen.trim() + "\n\n" : ""}${hist ? "CONVERSATION SO FAR:\n" + hist + "\n\n" : ""}${att.length ? "THE STUDENT ATTACHED: " + att.map(x => x.name + " (" + x.kind + ")").join(", ") + "\n\n" : ""}STUDENT'S QUESTION: ${q}${nudge}${plan ? "\n\nFirst list the key points in points, then write the answer covering each one in order, with a short concrete example where it helps." : ""}`}])});
       // Always a real answer: the full format, then the simplest one, then a free reply; a moment between tries after an
       // error (busy, slow). If the AI still can't be reached, an answer is made on this device from what was found.
       let r = null, lastErr = null;
@@ -2905,7 +2929,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const adds = m.a && m.a.changes && m.a.changes.length && m.a.changes.every(x => x.t && x.t.kind === "newtask");
     const chg = m.a && m.a.changes && m.a.changes.length ? `<div class="cpt-actions">${adds ? m.a.changes.map(x => `<div class="cpt-action"><span class="cpt-action-t">${esc(x.label)}${x.to ? `<span class="mini cpt-action-d"> · ${esc(x.to)}</span>` : ""}</span></div>`).join("") + `<div class="cpt-action">${m.a.changesDone ? `<span class="mini cpt-done">${esc(m.a.changesDone)}</span>` : `<button type="button" class="btn small primary" data-act="cpt-change" data-m="${esc(String(m.at))}">Add ${m.a.changes.length === 1 ? "Task" : m.a.changes.length + " Tasks"}</button>`}</div>`
       : `<div class="cpt-action"><span class="cpt-action-t">${m.a.changes.length === 1 ? esc(`${m.a.changes[0].what}: ${m.a.changes[0].label}`) : `${m.a.changes.length} changes`}</span>${m.a.changesDone ? `<span class="mini cpt-done">${esc(m.a.changesDone)}</span>` : `<button type="button" class="btn small primary" data-act="cpt-change" data-m="${esc(String(m.at))}">Review ${m.a.changes.length === 1 ? "Change" : "Changes"}</button>`}</div>`}</div>` : "";
-    const proBtn = m.a && m.a.pro ? `<div class="cpt-actions"><div class="cpt-action"><span class="cpt-action-t">Studyboard AI Pro</span>${m.a.pro.setup ? `<button type="button" class="btn small primary" data-act="ai-setup">Open AI Settings</button>` : `<button type="button" class="btn small primary" data-act="pro-peek" data-reason="${esc(PRO_WHY[m.a.pro.kind] || PRO_WHY.reason)}">See Pro</button>`}</div></div>` : "";
+    const proBtn = m.a && m.a.pro && !m.a.pro.quiet ? `<div class="cpt-actions"><div class="cpt-action"><span class="cpt-action-t">Studyboard AI Pro</span>${m.a.pro.setup ? `<button type="button" class="btn small primary" data-act="ai-setup">Open AI Settings</button>` : `<button type="button" class="btn small primary" data-act="pro-peek" data-reason="${esc(PRO_WHY[m.a.pro.kind] || PRO_WHY.reason)}">See Pro</button>`}</div></div>` : "";
     const mapBtn = m.a && m.a.mapOpen ? `<div class="cpt-actions"><div class="cpt-action"><span class="cpt-action-t">Concept map ready</span><button type="button" class="btn small primary" data-act="cpt-open-map" data-m="${esc(String(m.at))}">${esc(m.a.mapOpen.label || "Open Map")}</button></div></div>` : "";
     return `<div class="cpt-q">${esc(m.q)}${m.files && m.files.length ? `<div class="cpt-qf">${m.files.map(f => `<span>${esc(f)}</span>`).join("")}</div>` : ""}</div>
       <div class="cpt-a">${m.err ? errHtml(m) : `${miniMd(m.a.answer)}
@@ -2918,6 +2942,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (!msgs.length && !busy) {
       const me = info() || {};
       return `<div class="cpt-empty"><p><b>${esc(me.name ? "Hi, I'm " + me.name + "!" : "Hi!")}</b> I'm your AI study companion. Ask about your deadlines, courses, notes or anything you're studying.</p>
+        ${window.SBSOLVE && !inPreview() ? `<button type="button" class="btn cpt-solve" data-act="solve-open"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Stuck? Solve a Question From a Photo${SBSOLVE.tag() ? ` <span class="mini">${esc(SBSOLVE.tag())}</span>` : ""}</button>` : ""}
         ${aiOk() ? `<div class="cpt-chips">${starters().map(s => `<button type="button" class="chip" data-act="cpt-ask" data-q="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}</div>`;
     }
     return msgs.map(msgHtml).join("") + (busy ? `<div class="cpt-q">${esc(busy.q)}</div><div class="cpt-a cpt-wait"><p><span class="ai-spin" aria-hidden="true"></span> <span id="cptStatus">${esc(T.status || "Thinking…")}</span></p></div>` : "")
@@ -3066,29 +3091,46 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const ready = aiOk();
     const gate = inPreview() ? `<div class="cpt-gate"><p class="mini" style="margin:0">Chat works in the Studyboard app and on your own Studyboard website. There's nothing to set up in this preview.</p></div>`
       : !ready ? `<div class="cpt-gate"><p style="margin:0"><b>Chat needs AI.</b> ${typeof aiProUser === "function" && aiProUser() ? "Set up AI to chat: Studyboard AI Pro comes with your Pro plan." : typeof aiOwnPaidOk === "function" && aiOwnPaidOk() ? "Set up AI to chat: a free Google Gemini key, Claude, ChatGPT, or Studyboard AI Pro with Pro." : typeof aiGemAllowed === "function" && !aiGemAllowed() ? "Set up AI to chat: the free AI on your computer, or Studyboard AI Pro with Pro." : "Set up AI to chat: a free Google Gemini key, or Studyboard AI Pro with Pro."}</p><button type="button" class="btn primary small" data-act="ai-setup">Set Up AI</button></div>` : "";
-    return `${gate}<div class="cpt-log" id="cptLog">${logHtml()}</div><div class="sr" id="cptSay" aria-live="polite"></div>
+    return `<div class="cpt-main">${gate}<div class="cpt-log" id="cptLog">${logHtml()}</div><div class="sr" id="cptSay" aria-live="polite"></div>
       <div class="cpt-att" id="cptAtt">${attHtml()}</div>
       <form class="cpt-form" data-cpt-form><button type="button" class="btn cpt-attach" data-act="cpt-attach" aria-label="Add attachment" title="Attach slides, a PDF, a document or photos" ${ready ? "" : "disabled"}>${ATT_IC}</button><textarea id="cptIn" rows="1" maxlength="1000" ${(info() || {}).name ? phPh("Ask " + info().name + " anything, or attach slides or photos…", "Ask " + info().name + " anything…") : phPh("Ask anything, or attach slides or photos…", "Ask anything…")} aria-label="Your question" ${ready ? "" : "disabled"}>${esc(T.draft || "")}</textarea><button type="submit" class="btn primary ai-btn cp-ask-go" id="cptGo" ${ready && !T.busy ? "" : "disabled"}>Ask</button></form>
       <input type="file" id="cptFile" multiple accept=".pdf,.pptx,.docx,.xlsx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,.heic,application/pdf,image/*,text/plain" class="sr" tabindex="-1" aria-hidden="true">
-      <p class="mini cpt-priv">${esc((info() || {}).name || "Your companion")} is an AI and can get things wrong. Each question sends only the planner parts it needs, plus attachments, to your AI provider. ${T.id ? `<button type="button" class="link-btn" data-act="cpt-new">New Chat</button>` : ""}</p>`;
+      <p class="mini cpt-priv">${esc((info() || {}).name || "Your companion")} is an AI and can get things wrong. Each question sends only the planner parts it needs, plus attachments, to your AI provider. ${T.id ? `<button type="button" class="link-btn" data-act="cpt-new">New Chat</button>` : ""}${(info() || {}).name ? "" : ` <button type="button" class="link-btn cpt-histlink" data-act="cpt-side" aria-expanded="${!!T.side}">Chat History</button>`}</p></div>${sideHtml()}`;
   }
-  function historyHtml(){
+  /* Chat history, beside the chat on the right (as in the Claude app): New Chat, a search, then Recents, newest first, one line
+     each, the open chat marked. On a phone or tablet it slides in from the right, from the Chat History button */
+  const H_PLUS = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
+  // two rounded bars, one above the other: opens the chats sidebar on phones and tablets
+  const H_TRASH = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>`;
+  const H_MENU = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg>`;
+  const H_FIND = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`;
+  function histItems(){
     const chats = rd();
-    if (!chats.length) return `<div class="empty"><strong>No Chats Yet</strong>Your chats with your companion are kept here, and the newest ones sync to your other devices.<br><button type="button" class="btn primary small" data-act="cpt-tab" data-id="chat" style="margin-top:10px">Start a Chat</button></div>`;
-    return `<ul class="cpt-hist">${chats.map(c => { const last = c.msgs[c.msgs.length - 1], a = last && last.a ? last.a.answer : ""; return `<li class="cpt-h"><button type="button" class="cpt-hmain" data-act="cpt-open" data-id="${esc(c.id)}"><b>${esc(c.title)}</b><span class="mini">${esc(clip(a, 110))}</span><span class="mini">${esc(new Date(c.at).toLocaleDateString(undefined, {month: "short", day: "numeric"}))} · ${c.msgs.length} message${c.msgs.length === 1 ? "" : "s"}</span></button><button type="button" class="icon-btn sm" data-act="cpt-del" data-id="${esc(c.id)}" aria-label="Delete this chat" title="Delete">${CLOSE}</button></li>`; }).join("")}</ul>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn small" data-act="cpt-clear">Delete All Chats</button><span class="mini" style="align-self:center">Chats are kept on this device and the newest ones sync to your other devices.</span></div>`;
+    if (!chats.length) return `<p class="mini cpt-side-none">Your chats show here. The newest ones sync to your other devices.</p>`;
+    return `<ul class="cpt-hist">${chats.map(c => `<li class="cpt-h${c.id === T.id ? " on" : ""}" data-q="${esc(String(c.title || "").toLowerCase())}"><button type="button" class="cpt-hmain" data-act="cpt-open" data-id="${esc(c.id)}"${c.id === T.id ? ` aria-current="true"` : ""} title="${esc(c.title)}">${esc(c.title)}</button><button type="button" class="cpt-hdel" data-act="cpt-del" data-id="${esc(c.id)}" aria-label="Delete the chat ${esc(c.title)}">${CLOSE}</button></li>`).join("")}</ul>`;
+  }
+  function sideHtml(){
+    const n = rd().length;
+    return `<div class="cpt-side-bd" data-act="cpt-side-x" aria-hidden="true"></div><aside class="cpt-side${T.side ? " open" : ""}" id="cptSide" aria-label="Chat history"><div class="cpt-side-in">
+      <div class="cpt-side-hd"><span class="cpt-side-me">${(info() || {}).name ? AI_ICON : ""}<b>${esc((info() || {}).name || "Companion")}</b></span><button type="button" class="cpt-side-x" data-act="cpt-side-x" aria-label="Close chats">${CLOSE}</button></div>
+      ${n ? `<label class="cpt-side-find">${H_FIND}<input type="search" id="cptFind" placeholder="Search chats" aria-label="Search chats" autocomplete="off"></label>` : ""}
+      <div class="cpt-side-top"><button type="button" class="cpt-side-new" data-act="cpt-new">${H_PLUS}<span>New Chat</span></button></div>
+      <div class="cpt-side-h">Recents</div>
+      <div class="cpt-side-list" id="cptSideList">${histItems()}</div>
+      ${n ? `<div class="cpt-side-ft"><button type="button" class="cpt-side-clear" data-act="cpt-clear">${H_TRASH}<span>Delete All Chats</span></button></div>` : ""}
+    </div></aside>`;
   }
   function view(){
-    const me = info(), tab = ["chat", "history", "wardrobe"].includes(T.tab) ? T.tab : "chat";
+    const me = info(), tab = T.tab === "wardrobe" && me ? "wardrobe" : "chat";
     const wc = (SBCOMP.wearColor && SBCOMP.wearColor()) || "#E5604D";
-    const head = me ? `<div class="cpt-head cpt3" style="--c:var(--accent-band,var(--accent))" data-wear="${esc(wc)}"><div class="cpt3-band"><div class="cpt3-acts"><span class="cpt3-wip" title="The companion chat is still being improved">Work in Progress</span><button type="button" class="btn cpt-dress" data-act="comp-change">Change</button></div></div>
+    const head = me ? `<div class="cpt-head cpt3" style="--c:var(--accent-band,var(--accent))" data-wear="${esc(wc)}"><div class="cpt3-band"><div class="cpt3-acts"><button type="button" class="btn cpt-menubtn" data-act="cpt-side" aria-label="Chats" aria-controls="cptSide" aria-expanded="${!!T.side}" title="Chats">${H_MENU}</button><span class="cpt3-wip" title="The companion chat is still being improved">Work in Progress</span><button type="button" class="btn cpt-dress" data-act="comp-change">Change</button></div></div>
         <div class="cpt3-mini sm-skip" aria-hidden="true">${AI_ICON}<b>${esc(me.name)}</b></div>
         <div class="cpt3-ring">${SBCOMP.tab.faceHtml(104)}</div>
         <div class="cpt-id"><h2>${esc(me.name)}</h2>${me.bio ? `<p class="cpt-bio">${esc(me.bio)}</p>` : ""}</div>`
       : `<div class="cpt-head"><div class="cpt-id"><h2>Companion</h2><p class="mini">Your companion is turned off. Turn it on to chat and to see it beside the Add Task button.</p></div><div class="cpt-hbtn"><label class="anim-tog"><input type="checkbox" data-act="comp-set" data-key="on"> On</label></div>`;
-    const tabs = `<div class="cpt3-tabs" role="tablist" aria-label="Companion">${[["chat", "Chat"], ["history", "History"]].concat(me ? [["wardrobe", "Wardrobe"]] : []).map(([k, l]) => `<button type="button" role="tab" data-act="cpt-tab" data-id="${k}" aria-selected="${tab === k}">${l}</button>`).join("")}</div>`;
-    const pane = tab === "chat" ? chatHtml() : tab === "history" ? historyHtml() : `<section class="cpt3-ward">${SBCOMP.wardrobe()}</section>`;
-    return `<section class="cpt" aria-label="Companion">${head}${tabs}</div><div class="cpt-pane">${pane}</div></section>`;
+    const tabs = `<div class="cpt3-tabs" role="tablist" aria-label="Companion">${[["chat", "Chat"]].concat(me ? [["wardrobe", "Wardrobe"]] : []).map(([k, l]) => `<button type="button" role="tab" data-act="cpt-tab" data-id="${k}" aria-selected="${tab === k}">${l}</button>`).join("")}</div>`;
+    const pane = tab === "chat" ? chatHtml() : `<section class="cpt3-ward">${SBCOMP.wardrobe()}</section>`;
+    return `<section class="cpt" aria-label="Companion">${head}${tabs}</div><div class="cpt-pane${tab === "chat" ? " cpt-chat" : ""}">${pane}</div></section>`;
   }
   VIEWS.companion = view;
 
@@ -3103,10 +3145,12 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (typeof e4bWarm === "function") try { e4bWarm(); } catch (e) {}
     const log = $("#cptLog");
     if (!log || T.tab !== "chat") { render(); return; }
-    log.innerHTML = logHtml(); say();
+    log.innerHTML = logHtml(); say(); drawSide();
     const go = $("#cptGo"); if (go) go.disabled = !aiOk() || !!T.busy;
     toLatest(log); requestAnimationFrame(() => { if (log.isConnected) toLatest(log); });
   }
+  function drawSide(){ const l = $("#cptSideList"); if (!l) return; const sig = rd().map(c => c.id + c.title).join("|") + "#" + T.id; if (sig === T.sideSig && l.innerHTML) return; T.sideSig = sig; l.innerHTML = histItems(); findChats(); }
+  function findChats(){ const f = $("#cptFind"), q = f ? f.value.trim().toLowerCase() : ""; document.querySelectorAll("#cptSideList .cpt-h").forEach(li => { li.hidden = !!q && !li.dataset.q.includes(q); }); }
   // Screen readers hear only the newest reply (the chat log itself is redrawn whole, so it can't be a live region)
   function say(){
     const el = $("#cptSay"), c = rd().find(x => x.id === T.id), m = c && c.msgs[c.msgs.length - 1];
@@ -3139,12 +3183,21 @@ You can also DO things in Studyboard, but only when the student asks or what the
       log.addEventListener("scroll", keep, {passive: true});
     }
     const cin = $("#cptIn"); if (cin && cin.value) cptGrow(cin);
+    // the chat history beside the chat: its search, and Escape closes it where it slides in (phones and tablets)
+    const fd = $("#cptFind"); if (fd) fd.addEventListener("input", findChats);
+    // on a computer the chats beside the chat end level with the bottom of the Ask box, not the line under it
+    const mn = document.querySelector(".cpt-main"), fm = document.querySelector(".cpt-form"), pn = document.querySelector(".cpt-pane.cpt-chat");
+    if (mn && fm && pn && window.ResizeObserver) { const foot = () => { pn.style.setProperty("--cpt-foot", Math.max(0, Math.round(mn.getBoundingClientRect().bottom - fm.getBoundingClientRect().bottom)) + "px"); };
+      foot(); if (T.footRO) T.footRO.disconnect(); T.footRO = new ResizeObserver(foot); T.footRO.observe(mn); }
+    const sd = $("#cptSide"); if (sd) { T.sideSig = null; sd.addEventListener("keydown", e => { if (e.key === "Escape" && T.side && getComputedStyle(sd).position === "fixed") { e.stopPropagation(); T.side = false; sd.classList.remove("open"); const b = document.querySelector('[data-act="cpt-side"]'); if (b) { b.setAttribute("aria-expanded", "false"); b.focus(); } } }); }
   });
 
   /* Actions */
   hook("act", (act, el, id) => {
     switch (act) {
-      case "cpt-tab": T.tab = id; render(); return true;
+      case "cpt-tab": T.tab = id; T.side = false; render(); return true;
+      case "cpt-side": T.side = !T.side; { const sd = $("#cptSide"); if (!sd) { T.tab = "chat"; T.side = true; render(); return true; } sd.classList.toggle("open", T.side); document.querySelectorAll('[data-act="cpt-side"]').forEach(b => b.setAttribute("aria-expanded", T.side)); if (T.side) setTimeout(() => { const b = sd.querySelector(".cpt-side-new"); if (b && getComputedStyle(sd).position === "fixed") b.focus(); }, 60); } return true;
+      case "cpt-side-x": T.side = false; { const sd = $("#cptSide"); if (sd) sd.classList.remove("open"); document.querySelectorAll('[data-act="cpt-side"]').forEach(b => b.setAttribute("aria-expanded", "false")); } return true;
       case "cpt-attach": { const f = $("#cptFile"); if (f) f.click(); return true; }
       case "cpt-att-rm": T.att.splice(Number(id), 1); drawAtt(); return true;
       case "cpt-do": runAction(el); return true;
@@ -3167,8 +3220,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
       }
       case "cpt-open-deck": ui.tab = "flashcards"; ui.fc = null; ui.deckId = id; render(); window.scrollTo(0, 0); return true;
       case "cpt-ask": T.tab = "chat"; if (ui.tab === "companion") ask(el.dataset.q); return true;
-      case "cpt-new": T.id = null; T.draft = ""; T.tab = "chat"; render(); setTimeout(() => { const i = $("#cptIn"); if (i) i.focus(); }, 30); return true;
-      case "cpt-open": T.id = id; T.tab = "chat"; render(); return true;
+      case "cpt-new": T.id = null; T.draft = ""; T.tab = "chat"; T.side = false; render(); setTimeout(() => { const i = $("#cptIn"); if (i) i.focus(); }, 30); return true;
+      case "cpt-open": T.id = id; T.tab = "chat"; T.side = false; render(); return true;
       case "cpt-del": { const gone = rd().find(c => c.id === id); if (gone) idbDel(gone.msgs.filter(m => m.files).map(m => String(m.at))); const a = rd().filter(c => c.id !== id); wr(a); if (T.id === id) T.id = null; render(); return true; }
       case "cpt-clear": askBox({title: "Delete All Chats?", text: "All your chats with your companion are deleted. This can't be undone.", yes: "Delete All", danger: true}).then(yes => { if (!yes) return; idbKeys().then(ks => ks && ks.length && idbDel(ks)); wr([]); T.id = null; render(); }); return true;
       case "cpt-note": {
@@ -3200,7 +3253,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
   window.SBCOMPTAB = {intent: (q, att) => intentAct(q, (() => { try { return ui.tab === "companion" || T.busy ? rd().find(x => x.id === T.id) || null : null; } catch (e) { return null; } })(), att || []), self: q => { try { return selfAnswer(q); } catch (e) { return ""; } }, open: q => { try { if (window.SBSEARCH && SBSEARCH.warm) SBSEARCH.warm(); } catch (e) {} ui.tab = "companion"; ui.courseId = null; T.tab = "chat"; render(); window.scrollTo(0, 0); if (q) ask(q); }, chats: rd};
 
   const st = document.createElement("style");
-  st.textContent = `.cpt{display:grid;gap:12px;max-width:860px;margin:0 auto}
+  st.textContent = `.cpt{display:grid;gap:12px}
 .cpt-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .cpt-face{flex:none;width:104px;height:104px;display:grid;place-items:center}
 .cpt-id{flex:1 1 220px;min-width:0;display:grid;gap:3px}
@@ -3223,6 +3276,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt-srcd[open]>summary::after{transform:translateY(1px) rotate(-135deg)}
 .cpt-srcd .cpt-src{margin-top:4px}
 .cpt-chips.fu{margin-top:2px}
+.cpt-solve{display:inline-flex;align-items:center;gap:8px;margin:2px auto 10px}
 .cpt-acts{margin-top:4px;display:flex;gap:16px;flex-wrap:wrap}
 .cpt-empty{display:grid;gap:10px;align-content:center;min-height:220px;text-align:center;justify-items:center}
 .cpt-empty p{margin:0;max-width:44ch}
@@ -3252,10 +3306,75 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt-err{display:grid;gap:8px;font-size:.92rem}
 .cpt-err.cpt-banner{padding:10px 12px;border:1px solid color-mix(in srgb,var(--late) 45%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--late) 9%,var(--surface))}
 .cpt-err.cpt-banner .btn{justify-self:start}
-.cpt-hist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.cpt-h{display:flex;align-items:stretch;gap:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:2px 6px 2px 0}
-.cpt-hmain{flex:1;min-width:0;border:0;background:none;color:var(--ink);text-align:left;display:grid;gap:2px;padding:10px 12px;cursor:pointer}
-.cpt-hmain b{font:700 .95rem var(--display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpt-main{display:grid;gap:10px;min-width:0}
+/* Chat history (sideHtml): on a computer, a column on the right as tall as the chat; on phones and tablets it slides in from the right */
+.cpt-side-in{display:flex;flex-direction:column;gap:2px;min-height:0}
+.cpt-side-hd{display:none}
+.cpt-side-top{display:flex;align-items:center;gap:6px}
+.cpt-side-new{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px;border:0;border-radius:12px;background:none;color:var(--ink);font:700 .95rem var(--display);text-align:left;cursor:pointer}
+.cpt-side-new svg{flex:none;width:28px;height:28px;padding:5px;border-radius:50%;background:var(--accent);color:var(--accent-ink,#fff)}
+@media (hover:hover){.cpt-side-new:hover{background:var(--soft)}}
+.cpt-side-new:active{background:var(--soft)}
+.cpt-side-find{display:flex;align-items:center;gap:10px;margin:2px 0 6px;padding:0 14px;min-height:42px;border:1px solid transparent;border-radius:999px;color:var(--muted);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.cpt-side-find input{flex:1;min-width:0;border:0!important;background:none!important;box-shadow:none!important;padding:6px 0!important;min-height:0!important;color:var(--ink);font-size:.92rem;outline:none}
+.cpt-side-find input::-webkit-search-cancel-button{display:none}
+.cpt-side-find:focus-within{border-color:color-mix(in srgb,var(--accent) 60%,transparent);background:var(--surface)}
+.cpt-side-h{padding:14px 10px 6px;font:600 .78rem var(--display);color:var(--muted)}
+.cpt-side-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.cpt-side-none{margin:0;padding:4px 10px}
+.cpt-hist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.cpt-h{position:relative;display:flex;align-items:center;border-radius:12px}
+.cpt-h[hidden]{display:none}
+@media (hover:hover){.cpt-h:hover{background:var(--soft)}}
+.cpt-h:has(:focus-visible){background:var(--soft)}
+.cpt-h.on{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.cpt-hmain{flex:1;min-width:0;min-height:40px;padding:8px 10px;border:0;background:none;color:color-mix(in srgb,var(--ink) 86%,transparent);text-align:left;font-size:.93rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.cpt-h.on .cpt-hmain{color:var(--ink);font-weight:600}
+.cpt-hdel{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;opacity:0;pointer-events:none}
+.cpt-hdel svg{width:14px;height:14px}
+/* the delete button shows on hover only where there is a mouse: on an iPhone a hover that reveals something makes the first tap
+   only "hover", so a chat took two taps to open. A keyboard user still sees it on the row they reach with Tab */
+@media (hover:hover){
+  .cpt-hdel:hover{color:var(--late,#C62828);background:color-mix(in srgb,var(--late,#C62828) 10%,transparent)}
+  .cpt-h:hover .cpt-hdel{opacity:1;pointer-events:auto}
+  .cpt-h:hover .cpt-hmain{padding-right:40px}
+}
+.cpt-h:has(:focus-visible) .cpt-hdel{opacity:1;pointer-events:auto}
+.cpt-h:has(:focus-visible) .cpt-hmain{padding-right:40px}
+/* on a touch screen only the open chat shows its delete button, so the list stays calm */
+@media (hover:none){.cpt-h.on .cpt-hdel{opacity:.7;pointer-events:auto}.cpt-h.on .cpt-hmain{padding-right:40px}}
+.cpt-side-ft{margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
+.cpt-side-clear{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:6px 10px;border:0;border-radius:12px;background:none;color:var(--muted);font-size:.88rem;font-weight:600;text-align:left;cursor:pointer}
+.cpt-side-clear svg{flex:none;width:18px;height:18px}
+@media (hover:hover){.cpt-side-clear:hover{background:color-mix(in srgb,var(--late,#C62828) 8%,transparent);color:var(--late,#C62828)}}
+/* the chats button in the colour band, round, where Work in Progress shows on a computer */
+.cpt3-band .btn.cpt-menubtn{flex:none;width:38px;min-width:38px;height:38px;padding:0!important;display:grid;place-items:center;border-radius:50%;margin-right:auto}
+.cpt3-band .btn.cpt-menubtn svg{display:block}
+@media (min-width:980px){
+  .cpt-pane.cpt-chat{grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:stretch}
+  .cpt-side{position:relative;min-height:340px;margin-bottom:var(--cpt-foot,0px)}
+  .cpt-side-in{position:absolute;inset:0;padding:10px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+  .cpt-menubtn,.cpt-histlink,.cpt-side-x,.cpt-side-bd{display:none!important}
+}
+@media (max-width:979px){
+  .cpt-main{display:contents}
+  .cpt3-wip{display:none!important}
+  .cpt-side{position:fixed;top:0;left:0;bottom:0;z-index:1000;width:min(84vw,330px);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 14px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);border-radius:0 22px 22px 0;background:linear-gradient(var(--surface),var(--surface)),var(--paper,var(--bg,#fff));background-color:var(--bg,#fff);border-right:1px solid var(--line);box-shadow:16px 0 48px rgba(0,0,0,.22);transform:translateX(-105%);visibility:hidden;transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s linear .3s}
+  .cpt-side.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.32,.72,0,1)}
+  .cpt-side-in{flex:1 1 auto}
+  .cpt-side-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 12px 10px}
+  .cpt-side-me{display:flex;align-items:center;gap:8px;min-width:0}
+  .cpt-side-me > .ai-ic{flex:none;width:34px!important;height:34px!important}
+  .cpt-side-me > .ai-ic svg:not(.ai-ic-orig){width:100%;height:100%;display:block}
+  .cpt-side-hd b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:800 1.35rem/1.2 var(--display);color:var(--ink)}
+  .cpt-side-x{flex:none;width:38px;height:38px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer}
+  .cpt-side-x:active{background:var(--soft)}
+  .cpt-side-x svg{width:20px;height:20px}
+  .cpt-side-bd{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.4);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .3s ease}
+  .cpt-pane:has(.cpt-side.open) .cpt-side-bd{opacity:1;pointer-events:auto}
+  .cpt-hmain{min-height:44px;font-size:.98rem}
+}
+@media (prefers-reduced-motion:reduce){.cpt-side,.cpt-side.open,.cpt-side-bd{transition:none}}
 .cpt-manage{display:grid;gap:10px}
 @media (max-width:600px){.cpt-head{padding:12px}.cpt-face{width:84px;height:84px}.cpt-q,.cpt-a{max-width:96%}.cpt-log{max-height:50vh}}`;
   document.head.appendChild(st);

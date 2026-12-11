@@ -1290,6 +1290,8 @@
     $$("#grpDetail .grp-pane").forEach(p => { p.hidden = p.dataset.pane !== t; });
     newsSeen(g.id, t);
     $$("#grpDetail .grp-tabs [role=tab]").forEach(b => { const on = b.dataset.t === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+    // phones: past the first tab the header folds to a slim title row (103-phone-design.css), so the section starts near the top
+    if (hd) { hd.classList.toggle("grp-sub", t !== tabsOf(g)[0][0]); setTimeout(stickTabs, 0); }
     if (was) hd._html = drawKey(headHtml(g));   // the tab row now matches a fresh draw, so a live update needn't redraw the header for it
     // phones, with the tab row stuck at the top: the new section starts right under it
     const h = $("#grpHead"), tb = h && h.style.getPropertyValue("--grp-stick") && $(".grp-tabs", h), pn = $("#grpPane-" + t);
@@ -1303,7 +1305,7 @@
     if (!(window.matchMedia && matchMedia("(max-width:639px)").matches)) { h.style.removeProperty("--grp-stick"); return; }
     const top = $("header.top"), cs = top && getComputedStyle(top), bar = top && /fixed|sticky/.test(cs.position) ? top.getBoundingClientRect().height : 0;
     const v = Math.round(bar - t.offsetTop) + "px"; if (h.style.getPropertyValue("--grp-stick") !== v) h.style.setProperty("--grp-stick", v);
-    const on = $(".on", t); if (on && !t._seen) { t._seen = 1; on.scrollIntoView({block: "nearest", inline: "nearest"}); }
+    const on = $(".on", t); if (on && !t._seen) { t._seen = 1; const tr = t.getBoundingClientRect(), r = on.getBoundingClientRect(); t.scrollLeft += r.left - tr.left - (tr.width - r.width) / 2; } // a tab further along is brought to the middle, not to the edge where the one before it shows cut in half
   }
   // A part as drawn, less the numbered ids each companion face's SVG gets (98-companion uniqIds), which differ every draw
   const drawKey = html => html.replace(/-u[0-9a-z]+(?=["')])/g, "");
@@ -1319,8 +1321,8 @@
     const ms = S.members[g.id] || [], its = S.items[g.id] || [], proj = isProj(g), n = k => its.filter(x => x.kind === k && (k !== "task" || forGroupCourse(g, x.data))).length;
     const bits = [plural(ms.length, "Member")].concat(proj ? (GTL.isDay(g.project_due) ? ["Due " + fmtShort(g.project_due)] : [])
       : [[n("deck"), "Deck", "Decks"], [n("quiz"), "Quiz", "Quizzes"], [n("qa"), "Question", "Questions"], [n("task"), "Deadline", "Deadlines"]].filter(x => x[0]).map(x => plural(x[0], x[1], x[2])));
-    return `<div class="deck-head grp-head g2-head k-${proj ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}" id="grpHead" style="--c:${esc(grpColor(g))}">
-      <div class="g2-band"><span class="g2-kick">${proj ? "Group Project" : isHub(g) ? "Course Hub" : "Study Group"}</span>
+    return `<div class="deck-head grp-head g2-head k-${proj ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}${curTab(g) !== tabsOf(g)[0][0] ? " grp-sub" : ""}" id="grpHead" style="--c:${esc(grpColor(g))}">
+      <div class="g2-band"><span class="g2-kick">${proj ? `<span class="g2-kick-x">Group </span>Project` /* the first word drops on narrow phones, where the whole label was cut to "Group Proje…" */ : isHub(g) ? "Course Hub" : "Study Group"}</span>
         <div class="row-actions">${proj || !featOn(g, "together") ? "" : `<button class="btn g2-session" data-act="room-start">Study Together Now</button>`}${isHub(g) ? "" : `<button class="btn primary" data-act="grp-invite" data-id="${esc(g.id)}">${proj ? "Invite Teammates" : "Invite Classmates"}</button>`}${isOwner(g) ? `<button class="btn" data-act="grp-edit" data-id="${esc(g.id)}" aria-label="${proj ? "Edit project" : "Edit group"}">Edit</button>` : `<button class="btn" data-act="grp-leave" data-id="${esc(g.id)}" aria-label="Leave group">Leave</button>`}</div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${ringIcon(g)}</span>
         <div class="g2-txt"><h2>${esc(g.name)}</h2>
@@ -1669,7 +1671,7 @@
           <span class="mini grp-rsvp-sum"><b>${yes.length}</b> going${maybe.length ? `, ${maybe.length} maybe` : ""}${yes.length ? ` · ${esc(yes.slice(0, 6).join(", "))}${yes.length > 6 ? ` +${yes.length - 6}` : ""}` : ""}</span></div>
         <div class="grp-item-btns">${isPast ? "" : btn("yes", "I'm In") + btn("maybe", "Maybe") + btn("no", "Can't") + (calCopy(it.id) ? "" : `<button class="btn small" data-act="grp-cal-add" data-id="${esc(it.id)}">Add to My Calendar</button>`)}${mine ? `<button class="btn small" data-act="grp-event-edit" data-id="${esc(it.id)}">Edit</button>` : repBtn(it)}${mine || owner ? `<button class="x-btn" data-act="grp-item-del" data-id="${esc(it.id)}" aria-label="Remove ${esc(it.title)} from the group">${CLOSE}</button>` : ""}</div></li>`;
     };
-    return `<section class="grp-sec" id="grpSessions"><h3 class="fsec">${I_CAL}${isProj(g) ? "Meetings" : "Study Sessions"}<span class="n">${up.length} upcoming</span><span class="spacer"></span>${!isProj(g) && typeof gxOn === "function" && gxOn(g) ? `<button class="btn small" data-act="gx-ft" data-id="${esc(g.id)}">Find a Time</button>` : `<button class="btn small" data-act="grp-event-new" data-id="${esc(g.id)}">Propose a Time</button>`}</h3>
+    return `<section class="grp-sec" id="grpSessions"><h3 class="fsec">${I_CAL}${isProj(g) ? "Meetings" : "Study Sessions"}<span class="n">${up.length} upcoming</span><span class="spacer"></span>${!isProj(g) && typeof gxOn === "function" && gxOn(g) && !featOn(g, "findtime") ? `<button class="btn small" data-act="gx-ft" data-id="${esc(g.id)}">Find a Time</button>` : `<button class="btn small" data-act="grp-event-new" data-id="${esc(g.id)}">Propose a Time</button>`}</h3>
       ${loadingLine(g.id) || (all.length ? `<ul class="grp-list">${up.map(it => row(it, false)).join("")}${past.map(it => row(it, true)).join("")}</ul>` : `<p class="grp-none">Nothing planned. Propose a time, like Thursday at 6 pm, and see who can make it.</p>`)}</section>`;
   }
   /* Sessions you're in, on your own calendar */
@@ -4182,7 +4184,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
       <p style="margin:0">Tasks due later show this date in everyone's planner, so the group finishes early with time to check.</p>
       <label class="f"><span class="lh">Team Deadline</span><input type="date" name="td" value="${esc(teamDue(g) || sug)}" min="${todayISO()}"${real ? ` max="${real}"` : ""}></label>
       ${real ? `<p class="mini" style="margin:0">The real deadline is ${esc(fmtShort(real))}.</p>` : ""}</div>
-      <div class="sheet-foot">${teamDue(g) ? `<button type="button" class="btn" data-act="gx-team-clear">Remove</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, fd => {
+      <div class="sheet-foot">${teamDue(g) ? `<button type="button" class="btn danger" data-act="gx-team-clear">Remove</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, fd => {
       const d = String(fd.get("td") || ""); if (!GTL.isDay(d)) return false;
       gxSetTeam(g, d); return true;
     });
@@ -4559,7 +4561,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     } else if (live) {
       body = `<div class="lq-card"><span class="mini">${esc(live.host || "A member")} is running a live quiz · Question ${live.i + 1} of ${live.n}</span><b class="lq-stem">${esc(live.stem)}</b><div class="lq-opts btns">${(live.options || []).map((o, k) => `<button type="button" class="pr-kind${LQ.mine === k ? " on" : ""}${live.reveal && (live.correct || []).includes(k) ? " right" : live.reveal && LQ.mine === k ? " wrong" : ""}" data-act="gx-lq-ans" data-id="${k}"${live.reveal ? " disabled" : ""}><b>${esc(o)}</b>${live.reveal && live.counts ? `<span>${live.counts[k]} chose this</span>` : ""}</button>`).join("")}</div>${live.reveal ? `<p class="mini" style="margin:0">${LQ.mine == null ? "The answer is shown." : (live.correct || []).includes(LQ.mine) ? "You got it." : "Not this time. It's added to your review."}</p>` : ""}</div>`;
     } else body = quizzes.length ? `<p class="grp-none">Quiz each other live: one person hosts, everyone answers on their own device.</p>` : `<p class="grp-none">Share a quiz with the group first, then run it live here.</p>`;
-    return `<section class="grp-sec" id="gxLive">${secHead(gi('<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>'), "Live Quiz", null, !LQ.host && quizzes.length ? `<button class="btn small" data-act="gx-lq-start" data-id="${esc(g.id)}">Host a Live Quiz</button>` : "")}${LQ.gid === g.id && !LQ.ok && LQ.ch ? `<p class="mini">Connecting…</p>` : ""}${body}</section>`;
+    return `<section class="grp-sec" id="gxLive">${secHead(gi('<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>'), "Live Quiz", null, !LQ.host && quizzes.length ? `<button class="btn small" data-act="gx-lq-start" data-id="${esc(g.id)}" aria-label="Host a Live Quiz">Host a Quiz</button>` : "")}${LQ.gid === g.id && !LQ.ok && LQ.ch ? `<p class="mini">Connecting…</p>` : ""}${body}</section>`;
   }
   const lqDraw = () => { const g = groupOf(LQ.gid); if (g && ui.tab === "groups" && ui.grp === g.id) swapEl("gxLive", lqHtml(g)); };
   function lqStartSheet(g){
@@ -4575,7 +4577,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
   /* Where it all shows */
   function gxPane(g, k){
     const proj0 = isProj(g);
-    const ftSec = (k === "meetings" || (!proj0 && k === "sessions") || (proj0 && k === "overview" && !featOn(g, "meetings"))) ? (() => { const proj = proj0; return featOn(g, "findtime") ? `<section class="grp-sec" id="gxFind">${secHead(gi('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M12 13v3l2 1"/>'), "Find a Time", null, `<button type="button" class="btn small" data-act="gx-ft" data-id="${esc(g.id)}">Find a Time</button>`)}<p class="grp-none">${proj ? "See when every teammate is free and pick a meeting time that works for all of you." : "See when everyone is free and pick a time to study together."}</p></section>` : ""; })() : "";
+    const ftSec = (k === "meetings" || (!proj0 && k === "sessions") || (proj0 && k === "overview" && !featOn(g, "meetings"))) ? (() => { const proj = proj0; return featOn(g, "findtime") ? `<section class="grp-sec gx-find" id="gxFind"><button type="button" class="gx-find-row" data-act="gx-ft" data-id="${esc(g.id)}"><span class="gx-find-ic" aria-hidden="true">${gi('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M12 13v3l2 1"/>')}</span><span class="gx-find-t"><b>Find a Time</b><span class="mini">${proj ? "See when every teammate is free and pick a meeting time that works for all of you." : "See when everyone is free and pick a time to study together."}</span></span><svg class="gx-find-go" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></section>` : ""; })() : "";
     // Group Uploads work in every group project: each file counts in its uploader's own storage
     if (!gxOn(g)) return k === "members" ? `<div id="gxPro">${gxProBox(g)}</div>` : proj0 && k === "files" ? (featOn(g, "uploads") ? gxUploadsHtml(g) : "") : ftSec;
     const proj = isProj(g);

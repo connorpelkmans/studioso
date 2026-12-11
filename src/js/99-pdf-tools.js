@@ -207,7 +207,8 @@ function reviewMemoryStore(){
     const pdfs = Object.values(state.files || {}).filter(f => f && f.kind === "file" && f.revs && f.revs.length && /\.(pdf|docx|pptx|png|jpe?g|webp|gif)$/i.test(curRev(f).name || f.name)).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 300);
     dialogOf("pdtConv", `<div class="sheet">${head("Convert", "PDF to Word or pictures; Word, PowerPoint or pictures to PDF. Done on this device: nothing is uploaded to convert it.")}
       <div class="sheet-body pdt-body">
-        <div class="row-actions"><label class="btn">Choose a File<input type="file" class="sr" data-pdt-in accept=".pdf,.docx,.pptx,image/png,image/jpeg,image/webp,application/pdf" multiple></label>
+        <div class="drop pdt-drop" id="pdtDrop"><p style="margin:0 0 10px"><strong>Choose a PDF, a Word or PowerPoint file, or pictures.</strong><span class="mini">Or drop them here.</span></p>
+          <label class="btn primary">Choose a File<input type="file" class="sr" data-pdt-in accept=".pdf,.docx,.pptx,image/png,image/jpeg,image/webp,application/pdf" multiple></label>
           ${pdfs.length ? `<select data-pdt="pick" aria-label="Or a file in Studyboard"><option value="">Or one of your files…</option>${pdfs.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select>` : ""}</div>
         <div id="pdtConvOpts"></div><p class="mini" id="pdtConvMsg" aria-live="polite"></p>
       </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-pdt="close">Close</button></div></div>`);
@@ -544,6 +545,12 @@ function reviewMemoryStore(){
   }
 
   /* Wiring */
+  // a file dropped on the Convert box goes through the same input as one chosen
+  document.addEventListener("dragover", ev => { const d = ev.target.closest && ev.target.closest("#pdtDrop"); if (!d) return; ev.preventDefault(); d.classList.add("over"); });
+  document.addEventListener("dragleave", ev => { const d = ev.target.closest && ev.target.closest("#pdtDrop"); if (d && !d.contains(ev.relatedTarget)) d.classList.remove("over"); });
+  document.addEventListener("drop", ev => { const d = ev.target.closest && ev.target.closest("#pdtDrop"); if (!d) return; ev.preventDefault(); d.classList.remove("over");
+    const inp = d.querySelector("[data-pdt-in]"), fl = ev.dataTransfer && ev.dataTransfer.files; if (!inp || !fl || !fl.length) return;
+    try { inp.files = fl; } catch { return; } inp.dispatchEvent(new Event("change", {bubbles: true})); });
   document.addEventListener("change", async ev => {
     const t = ev.target; if (!t.closest) return;
     if (t.closest("#pdtConv")) {
@@ -570,21 +577,52 @@ function reviewMemoryStore(){
   document.addEventListener("click", ev => {
     const b = ev.target.closest && ev.target.closest("[data-pdt]"); if (!b || b.tagName === "SELECT" || b.tagName === "INPUT") return;
     const d = b.closest("dialog"), k = b.dataset.pdt;
+    if (k === "tool") { toolGo(b.dataset.id); return; }
     if (k === "close") { if (d && d.dataset.busy) { if (d.id === "pdtConv") { CONV.stop = true; toast("Stopping…"); } else { BATCH.stop = true; toast("Stopping after this file…"); } return; } if (d) d.close(); }
     else if (k === "stop") CONV.stop = true;
     else if (k === "go") convertGo();
     else if (k === "run") batchRun();
     else if (k === "all" || k === "none") d.querySelectorAll("[data-pdt-f]").forEach(x => { x.checked = k === "all"; });
   });
+  /* PDF Tools, in Files: the one way in to everything that changes a file itself. Convert (and Batch) work on any file; the rest
+     work on one PDF, which opens in the Reader with that tool ready (99-pdf-edit.js) */
+  const TOOLS_WHY = "PDF Tools are part of Studyboard Pro: convert files, add page numbers and a header, stamps, a watermark, fillable fields, links, bookmarks and a password, and compare versions. Reading and highlighting are free.";
+  const tIco = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const T_CONV = '<path d="M20 11a8 8 0 0 0-14.9-3.9M4 13a8 8 0 0 0 14.9 3.9"/><path d="M4 4v4h4M20 20v-4h-4"/>', T_TOOLS = '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h4"/><path d="M15 16l2 2 4-4"/>';
+  function toolsOpen(){
+    const free = P.locked(), list = pdfFiles().slice(0, 300), per = window.SBPDE && SBPDE.ptools ? SBPDE.ptools().filter(t => t.id !== "convert") : [];
+    const row = (attrs, icon, label, sub) => `<button type="button" class="pdt-tool" ${attrs}>${tIco(icon)}<span><b>${esc(label)}</b><span class="mini">${esc(sub)}</span></span></button>`;
+    dialogOf("pdtTools", `<div class="sheet">${head("PDF Tools", "")}
+      <div class="sheet-body pdt-body">
+        ${free ? `<p class="pdt-pro" role="note">${typeof PRO_BADGE === "string" ? PRO_BADGE : ""}<span>PDF Tools come with Studyboard Pro. Reading and highlighting a PDF are free.</span></p>` : ""}
+        <h3 class="pdt-h">Any File</h3>
+        <div class="pdt-tools">${row('data-pdt="tool" data-id="convert"', T_CONV, "Convert", "PDF to Word or pictures, and Word, PowerPoint or pictures to PDF")}${PDT_BATCH ? row('data-pdt="tool" data-id="batch"', T_TOOLS, "PDF Batch", "The same change to many PDFs at once") : ""}</div>
+        <h3 class="pdt-h">One PDF</h3>
+        ${list.length ? `<label class="f"><span class="lh">PDF</span><select data-pdt="tfile" id="pdtToolFile" aria-label="The PDF to change">${list.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select></label>
+        <div class="pdt-tools">${per.map(t => row(`data-pdt="tool" data-id="${esc(t.id)}"`, t.icon, t.label, t.sub)).join("")}</div>`
+          : `<p class="mini">Add a PDF to Files first. These tools then open it with page numbers, a stamp, a watermark, fields, links, bookmarks or a password ready to add.</p>`}
+      </div></div>`);
+  }
+  function toolGo(id){
+    const d = document.getElementById("pdtTools"), fid = d && d.querySelector("#pdtToolFile") ? d.querySelector("#pdtToolFile").value : "";
+    if (P.locked()) { if (d && d.open) d.close(); if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(TOOLS_WHY); return; }
+    if (id === "convert" || id === "batch") { if (d && d.open) d.close(); if (!lib()) return; if (id === "convert") convertOpen(); else batchOpen(); return; }
+    if (!fid || !state.files[fid] || !(window.SBPDE && SBPDE.openTool)) return;
+    if (d && d.open) d.close();
+    SBPDE.openTool(fid, id);
+  }
   hook("act", (act) => {
-    if (act !== "pdt-convert" && act !== "pdt-batch") return false;
-    if (P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Convert and PDF Batch are part of Studyboard Pro."); return true; }
+    if (act !== "pdt-convert" && act !== "pdt-batch" && act !== "pdt-tools") return false;
+    // the list of tools opens for everyone (a free plan sees what each does); using one is Pro
+    if (act === "pdt-tools") { if (dlg.open) dlg.close(); toolsOpen(); return true; }
+    if (P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(TOOLS_WHY); return true; }
     if (!lib()) return true;
     if (act === "pdt-convert") convertOpen(); else batchOpen();
     return true;
   });
   SBPDFT = window.SBPDFT = {
-    filesBtns: () => P.locked() || inPreview() ? "" : `<button type="button" class="btn small" data-act="pdt-convert"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3.9M4 13a8 8 0 0 0 14.9 3.9"/><path d="M4 4v4h4M20 20v-4h-4"/></svg>Convert</button>${PDT_BATCH ? `<button type="button" class="btn small" data-act="pdt-batch">PDF Batch</button>` : ""}`,
+    filesBtns: () => inPreview() ? "" : `<button type="button" class="btn small" data-act="pdt-tools">${tIco(T_TOOLS)}PDF Tools${P.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button>`,
+    convert: () => { if (lib()) convertOpen(); },
     review: {on: REVIEW_ON, norm: reviewNorm, merge: reviewMerge, can: reviewCan, key: reviewKey, memoryStore: reviewMemoryStore}
   };
   const css = document.createElement("style");
@@ -595,6 +633,14 @@ function reviewMemoryStore(){
 .pdt-body select{max-width:100%}
 .pdt-files{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .pdt-files li{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pdt-h{margin:4px 0 0;font:600 .95rem var(--display)}
+.pdt-tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.pdt-tool{display:flex;align-items:flex-start;gap:10px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;min-height:56px}
+.pdt-tool:hover,.pdt-tool:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.pdt-tool svg{flex:none;margin-top:2px;color:var(--accent)}
+.pdt-tool > span{display:grid;gap:2px;min-width:0}
+.pdt-tool .mini{color:var(--muted)}
+.pdt-pro{display:flex;align-items:center;gap:8px;margin:0;padding:8px 12px;border-radius:10px;background:var(--soft);font-size:.9rem}
 `;
   document.head.appendChild(css);
 })();

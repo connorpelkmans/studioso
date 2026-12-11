@@ -13,6 +13,7 @@
   /* The nine new scene themes */
   const SCENE_ALIAS = {lavenderfields: "lavender"};
   const sceneOf = id => SCENE_ALIAS[id] || id;
+  L.alias(SCENE_ALIAS);
   const lg = (a, b) => `linear-gradient(180deg,${a},${b})`, lg2 = (a, b) => `linear-gradient(135deg,${a},${b})`;
   const NEW_SKINS = [
     {id: "balloons", name: "Balloon Festival", desc: "Hot-air balloons drifting over soft green hills.",
@@ -249,9 +250,9 @@
   // New scene summaries for the Style Shop (the 37 redrawn themes)
   const TAGS = {"ocean": "Gentle swells roll from a lighthouse island all the way to your feet", "summer": "A sunny beach seen from above, with turquoise water and two soft foam lines", "sunset": "A golden hour beach with the sun sinking into the sea and seashells on the sand", "galaxy": "A dreamy Milky Way with a ringed planet and soft twinkling starlight", "arctic": "Aurora ribbons over snowy peaks, a still lake and a cozy cabin", "winter": "A snowy valley with a cozy cabin, a frozen pond and a friendly snowman", "spring": "Rainbow tulip fields rolling toward a windmill, with butterflies resting on the flowers", "autumn": "A quiet park path through golden trees with maple and oak leaves drifting down", "sakura": "A cherry blossom branch over a calm lake below a snowy mountain", "forest": "Layer after layer of misty pine hills fading into the distance", "lemonade": "A sunny lemon grove with a striped lemonade stand", "mint": "Dreamy mint ice cream hills with fresh mint sprigs", "candy": "Pastel candy hills with lollipop trees and a candy path", "cafe": "A café window counter with steaming cups and coffee beans", "baking": "A sweet bakery with shelves of bread and a pastry case", "bokeh": "An evening meadow seen through a dreamy camera lens, with soft circles of colored light", "neon": "A quiet shop street at dusk, lit by glowing blue and magenta neon signs", "arcade": "The classic retro sunset: a striped sun sinking behind purple mountains over a glowing grid", "xmas": "A snowy village square with a glowing Christmas tree, strings of colored bulbs and a snowman", "newyear": "Colorful fireworks bursting over a quiet city skyline by the river", "cats": "A sunny cat room where an orange tabby bats a ball of yarn across the rug", "music": "A lavender music room with a piano, a guitar and a staff of notes flowing across the floor", "reading": "A book-lined nook with a window seat, an arc lamp and a stack of books with a ribbon bookmark", "knitting": "A sage green knitting corner with yarn cubbies, an armchair and two yarn balls with needles", "painting": "A sunny painter's studio with an easel, a paint palette and art on the walls", "gardening": "A bright greenhouse full of well-kept plants", "photography": "A golden-hour park path with photo prints on a string line", "gaming": "A soft, rounded game world with coins, a star power-up and a heart HUD", "valentines": "Heart balloons drifting up over a rolling rose garden", "easter": "An egg hunt in a spring meadow full of tulips", "stpatricks": "A pastel rainbow and tumbling shamrocks over green hills", "july4": "Fireworks over a lakeside town with a waving flag ribbon", "halloween": "Three jack-o'-lanterns with glowing faces on a moonlit hill", "thanksgiving": "A warm harvest field with a friendly turkey and an overflowing cornucopia", "hanukkah": "A menorah glowing in a snowy window, with a dreidel, gelt and a garland of stars", "diwali": "A rooftop terrace glowing with diyas, brass lanterns and a bright rangoli", "lunarnewyear": "Red lanterns over a misty lake with a plum blossom branch"};
   SKINS.forEach(s => { if (TAGS[s.id] && L.SCENES[s.id]) s.desc = TAGS[s.id] + "."; });
-  NEW_SKINS.forEach(s => { if (L.SCENES[sceneOf(s.id)] && !SKINS.some(x => x.id === s.id)) { SKINS.push(Object.assign({tier: "pro", group: "newscenes"}, s)); THEME_KIT[s.id] = NEW_KITS[s.id]; } });
+  NEW_SKINS.forEach(s => { if (L.SCENES[s.id] && !SKINS.some(x => x.id === s.id)) { SKINS.push(Object.assign({tier: "pro", group: "newscenes"}, s)); THEME_KIT[s.id] = NEW_KITS[s.id]; } });
 
-  const isScene = id => { if (!id || id === "terraces") return false; const s = SKINS.find(x => x.id === id); return !!(s && s.light && !s.plain && L.SCENES[sceneOf(id)]); };
+  const isScene = id => { if (!id || id === "terraces") return false; const s = SKINS.find(x => x.id === id); return !!(s && s.light && !s.plain && L.SCENES[id]); };
 
   /* Style Shop: a "New Scenes" section above the other Pro scenes */
   const origShop = styleShop;
@@ -306,7 +307,8 @@
     const on = {
       init(m){
         self.devicePixelRatio = m.dpr;
-        try { self.importScripts(m.url); L = self.SCN20_LIB; } catch (e) { L = null; }
+        // the pack's script ran ahead of this (it's in the worker's own blob) and handed over its library
+        L = self.__PACK_LIB || null;
         postMessage({t: "init", ok: !!(L && L.ENGINES && typeof OffscreenCanvas === "function"), raf: typeof requestAnimationFrame === "function"});
       },
       build(m){
@@ -329,7 +331,7 @@
     onmessage = e => { const m = e.data, f = m && on[m.t]; if (f) f(m); };
   }
   const WK = (() => {
-    let w = null, dead = false, gen = 0;
+    let w = null, dead = false, gen = 0, wsc = "";
     const can = () => !dead && !window.__SB_SCENE_MAIN && typeof Worker === "function" && typeof OffscreenCanvas === "function" && typeof structuredClone === "function"
       && !!(window.HTMLCanvasElement && HTMLCanvasElement.prototype.transferControlToOffscreen);
     // the worker couldn't start, load the library or keep frame time: every scene draws here again
@@ -341,18 +343,25 @@
       if (m.t === "ready") { c.has.pointer = m.pointer; shown(c); }
       else if (m.t === "broken") { console.warn("scene engine " + c.sc, m.err); broken.add(c.sc); const id = c.id; cur = null; build(id); }
     }
-    function start(){
-      if (w || !can()) return w;
+    // One worker for the scene on screen: its blob holds that scene's pack script (already checked, 20-packs.js) and the drawing
+    // loop, so it needs no other script (the page's policy lets workers start from a blob: and nothing else load in them)
+    function start(sc){
+      if (!can()) return null;
+      if (w && wsc === sc) return w;
+      const js = L.js(sc); if (!js) return null;
+      if (w) { try { w.terminate(); } catch (e) {} w = null; }
       try {
-        const u = URL.createObjectURL(new Blob(["(" + sceneWorker + ")()"], {type: "text/javascript"}));
-        w = new Worker(u); setTimeout(() => URL.revokeObjectURL(u), 60e3);
+        const u = URL.createObjectURL(new Blob(["self.SBPACK_REG=function(id,f){self.__PACK_LIB=f();};\n", js, "\n;(" + sceneWorker + ")()"], {type: "text/javascript"}));
+        w = new Worker(u); wsc = sc; setTimeout(() => URL.revokeObjectURL(u), 60e3);
         w.onmessage = onMsg; w.onerror = e => { if (e && e.preventDefault) e.preventDefault(); fail(); };
-        w.postMessage({t: "init", url: new URL(L.url, document.baseURI).href, dpr: window.devicePixelRatio || 1});
+        w.postMessage({t: "init", dpr: window.devicePixelRatio || 1});
       } catch (e) { w = null; dead = true; }
       return w;
     }
+    // the pack went (Pro ended, another account): its worker goes too
+    function stop(){ if (w) { try { w.terminate(); } catch (e) {} } w = null; wsc = ""; }
     const post = (m, tr) => { if (w) w.postMessage(m, tr || []); };
-    return {can, start, post, next: () => ++gen};
+    return {can, start, stop, post, next: () => ++gen};
   })();
   // A new scene drawn by the worker shows once its first frame is in, over the old one until then (no blank moment on a
   // resize or a dark-mode switch)
@@ -414,10 +423,11 @@
   }
 
   function makeScene(id, dk, g){
-    if (!L.ready()) return null;
-    const sc = sceneOf(id), wantEng = !!L.ENGINES[sc] && !broken.has(sc);
+    const sc = sceneOf(id);
+    if (!L.ready(sc)) return null;
+    const wantEng = !!L.ENGINES[sc] && !broken.has(sc);
     let A = null, v = null, eng = null;
-    if (wantEng && WK.start()) {
+    if (wantEng && WK.start(sc)) {
       // the worker builds the engine from a copy of the same scene data; data that can't be copied keeps it here
       try { A = {}; L.setAnim(A); v = L.buildSceneAt(sc, dk, g.bw, g.bh, g.desk); L.setAnim(null); structuredClone([A, v]); return {v, eng: {remote: true}, sc, A}; }
       catch (e) { L.setAnim(null); v = null; }
@@ -527,7 +537,7 @@
   hook("skinart", () => {
     const id = document.documentElement.dataset.skin;
     if (!isScene(id)) { teardown(); return false; }
-    if (!L.ready()) { L.load().then(ok => { if (ok && document.documentElement.dataset.skin === id) { if (L.ENGINES[sceneOf(id)]) WK.start(); renderSkinArt(); } }); teardown(); return false; }
+    if (!L.ready(sceneOf(id))) { L.load(sceneOf(id)).then(ok => { if (ok && document.documentElement.dataset.skin === id) renderSkinArt(); }); teardown(); WK.stop(); return false; }
     const dk = isDarkNow(), g = geometry(), sig = sigOf(id, dk, g);
     if (!cur || cur.id !== id) return build(id) || (teardown(), false);
     if (cur.sig !== sig) {
@@ -605,7 +615,6 @@
   document.documentElement.addEventListener("pointerleave", () => { const c = cur; if (!c || !c.eng) return; if (c.wk) { if (c.has.pointer) WK.post({t: "ptr", p: null}); } else if (c.eng.pointer) safe(() => c.eng.pointer(null)); });
 
   /* Style Shop previews */
-  const TH_W = 640, TH_H = 400, thumbs = new Map();
   function splitTop(s){ const out = []; let d = 0, st = 0; for (let i = 0; i < s.length; i++) { const ch = s[i]; if (ch === "(") d++; else if (ch === ")") d--; else if (ch === "," && !d) { out.push(s.slice(st, i).trim()); st = i + 1; } } out.push(s.slice(st).trim()); return out; }
   // CSS gradient (as the scenes write them) -> SVG defs + rect
   function cssToSvg(css, x, y, w, h, uidp){
@@ -649,31 +658,17 @@
     });
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TH_W} ${TH_H}" preserveAspectRatio="xMidYMid slice"><defs>${defs}</defs>${body}</svg>`;
   }
-  function thumbUrl(id, dark){
-    const key = id + (dark ? ":d" : ":l");
-    if (!thumbs.has(key)) {
-      const svg = thumbSvg(id, dark);
-      let url; try { url = URL.createObjectURL(new Blob([svg], {type: "image/svg+xml"})); } catch (e) { url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); }
-      thumbs.set(key, url);
-    }
-    return thumbs.get(key);
-  }
-  // Style Shop previews before the library is here
-  function fillThumbs(){
-    document.querySelectorAll("img[data-scn-thumb]").forEach(im => {
-      const [id, dk] = im.dataset.scnThumb.split("|"); im.removeAttribute("data-scn-thumb");
-      try { im.src = thumbUrl(id, dk === "1"); } catch (e) { console.warn("scene thumb " + id, e); }
-    });
-  }
-  // A theme's scene as a picture of any size (the calculator's faceplate, 99-calculator.js); null when it has none
-  window.SBSCENE = {has: isScene, load: () => L.ready() ? Promise.resolve(true) : L.load(), svg: (id, dark, w, h) => isScene(id) && L.ready() ? thumbSvg(id, !!dark, w, h) : null};
+  // A theme's scene as a picture of any size (the calculator's faceplate, 99-calculator.js); null until its pack is here
+  window.SBSCENE = {has: isScene, load: id => L.load(sceneOf(id || document.documentElement.dataset.skin || "")), svg: (id, dark, w, h) => isScene(id) && L.ready(sceneOf(id)) ? thumbSvg(id, !!dark, w, h) : null};
   // a preview's picture that has loaded is marked, so the preview drops its own background under it (00-base.css)
   document.addEventListener("load", e => { const im = e.target; if (im && im.tagName === "IMG" && im.parentNode && im.parentNode.classList && im.parentNode.classList.contains("sc-thumb")) im.parentNode.classList.add("sp-in"); }, true);
+  // a preview picture that doesn't load is taken away, so the theme's own colours show rather than a broken image
+  document.addEventListener("error", e => { const im = e.target; if (!im || im.tagName !== "IMG" || !im.dataset || !im.dataset.scn) return; im.removeAttribute("src"); im.style.display = "none"; }, true);
+  // Style Shop previews are still pictures made when the app is built (stills/scene/, scripts/theme-stills.js), for everyone: a
+  // preview never needs the theme's pack
   hook("thumb", (id, dark) => {
     if (!isScene(id)) return;
-    if (!L.ready()) { L.load().then(ok => { if (ok) fillThumbs(); }); return `<span class="sp-art sc-thumb"><img alt="" decoding="async" data-scn-thumb="${esc(id)}|${dark ? 1 : 0}"></span>`; }
-    try { return `<span class="sp-art sc-thumb"><img alt="" decoding="async" src="${thumbUrl(id, !!dark)}"></span>`; }
-    catch (e) { console.warn("scene thumb " + id, e); return; }
+    return `<span class="sp-art sc-thumb"><img alt="" decoding="async" loading="lazy" data-scn="${esc(id)}|${dark ? 1 : 0}" src="stills/scene/${esc(id)}-${dark ? "d" : "l"}.webp"></span>`;
   });
 })();
 

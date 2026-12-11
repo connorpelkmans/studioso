@@ -75,7 +75,7 @@ async function until(page, fn, ms){ const end = Date.now() + (ms || 10000); whil
       ok(/On a phone\?/.test(await page.evaluate(() => document.querySelector("dialog[open] .bs-how").textContent)), "and it says the Canvas phone app doesn't show it");
       await page.click("dialog[open] [data-act=cv-acct]");
       await page.waitForSelector("dialog[open] form.sb-acct[data-mode=signup]", {timeout: 10000});
-      ok(/Create Your Studyboard Account/.test(await text(page)), "Create a Free Account opens account creation (not Sign In)");
+      ok(/Create Your Account/.test(await text(page)), "Create a Free Account opens account creation (not Sign In)");
       await page.fill("dialog[open] [name=bday]", "2005-03-04").catch(() => {});
       await page.fill("dialog[open] [name=email]", "sam@example.com");
       await page.fill("dialog[open] [name=password]", "Correct-Horse-9-Battery");
@@ -89,7 +89,7 @@ async function until(page, fn, ms){ const end = Date.now() + (ms || 10000); whil
       ok(await until(page, () => !!document.querySelector("dialog[open] .ob-tally")), "back in the welcome setup's courses step");
       const t2 = await text(page);
       ok(/3 items found/.test(t2), "with the Canvas due dates counted");
-      ok(/Canvas connected/.test(t2) && /Connect Another/.test(t2), "and the school site card says Canvas is connected");
+      ok(/Canvas Connected/.test(t2) && /Connect Another/.test(t2), "and the school site card says Canvas is connected");
       ok(!errs.length, "no page errors " + errs.join(" | "));
       await ctx.close();
     }

@@ -22,13 +22,23 @@ function plan(m = manifest()){
   return out;
 }
 const srcFiles = (m = manifest()) => [].concat(...Object.values(plan(m)));
+// The Pro companions' art never goes into app.js (it's in their themes' packs, scripts/theme-packs.js): the companion files
+// (src/js/98-comp-*.js, but the wardrobe and its Signature Sets) are replaced by what theme-packs makes of them, at the first one's place
+const COMP_PART = /^src\/js\/98-comp-(?!(?:acc|sets)\.js$)[^/]+\.js$/;
+function partText(p, read, parts){
+  if (!COMP_PART.test(p)) return read(p);
+  return parts.find(x => COMP_PART.test(x)) === p ? require("./theme-packs").compBundle() : "";
+}
 function built(name, read = readRoot, m = manifest()){
-  const body = plan(m)[name].map(read).join("");
+  const parts = plan(m)[name], body = parts.map(p => partText(p, read, parts)).join("");
   return name === "app.js" ? APP_HEAD + body + APP_TAIL : body;
 }
 function build(){
   const changed = [], m = manifest();
   fs.mkdirSync(path.join(ROOT, "bundle"), {recursive: true});
+  // the Pro packs, in theme-packs/ (not part of the app)
+  const packs = require("./theme-packs").build();
+  if (packs.length) console.log("theme-packs: wrote " + packs.length + " packs to theme-packs/");
   for (const name of Object.keys(plan(m))) {
     const f = path.join(ROOT, "bundle", name), text = built(name, readRoot, m);
     if (!fs.existsSync(f) || fs.readFileSync(f, "utf8") !== text) { fs.writeFileSync(f, text); changed.push(name); }
@@ -37,20 +47,9 @@ function build(){
   return changed;
 }
 const refs = html => [...new Set([...String(html).matchAll(REF)].map(x => x[1]))];
-// The scene names index.html's start-up script lists (/*SCENE-IDS*/"..."): every scene in bundle/scenes.js, plus the theme ids that draw one
-// of them under another name (SCENE_ALIAS in 20-scenes.js)
-const idCache = new Map();
-function sceneIds(read = readRoot){
-  const lib = read("bundle/scenes.js"), key = hash(lib) + hash(read("bundle/app.js"));
-  if (idCache.has(key)) return idCache.get(key);
-  const vm = require("vm"), ctx = {Path2D: function () {}, Math, console: {log(){}, warn(){}, error(){}}};
-  vm.createContext(ctx);
-  vm.runInContext(lib + "\n;globalThis.__ids = Object.keys(SCN20_LIB.SCENES);", ctx, {filename: "bundle/scenes.js"});
-  const alias = ((/const SCENE_ALIAS = \{([^}]*)\}/.exec(read("bundle/app.js")) || [])[1] || "").match(/[A-Za-z0-9_]+(?=\s*:)/g) || [];
-  const ids = [...new Set([...ctx.__ids].concat(alias))].sort().join(" ");
-  idCache.set(key, ids);
-  return ids;
-}
+// What index.html's start-up script lists (/*SCENE-IDS*/"..."): each Pro pack as "id.sha.js" (scripts/theme-packs.js). The app
+// asks for a pack by its id and sha and runs it only when it matches; scripts/csp.js adds each pack's js hash to the page's policy.
+function sceneIds(){ return require("./theme-packs").manifestString(); }
 function stamp(html, read = readRoot){
   let out = String(html).replace(REF, (all, name) => "bundle/" + name + "?v=" + hash(read("bundle/" + name)));
   if (out.includes("/*SCENE-IDS*/")) out = out.replace(/\/\*SCENE-IDS\*\/"[^"]*"/, () => '/*SCENE-IDS*/"' + sceneIds(read) + '"');
@@ -75,8 +74,9 @@ function fileWith(text){
 // bundle/<name> line N (1-based) -> {path
 function where(name, line, read = readRoot){
   let at = name === "app.js" ? APP_HEAD.split("\n").length : 1;
-  for (const p of plan()[name] || []) {
-    const n = read(p).split("\n").length - 1;
+  const parts = plan()[name] || [];
+  for (const p of parts) {
+    const n = partText(p, read, parts).split("\n").length - 1;
     if (line < at + n) return {path: p, line: line - at + 1};
     at += n;
   }
@@ -92,8 +92,9 @@ function problems(html = readRoot("index.html")){
   }
   for (const n of refs(html)) if (!plan(m)[n]) out.push("index.html names bundle/" + n + ", which src/app.json doesn't make");
   try { if (require("./csp").stale(html)) out.push("index.html's CSP script fingerprints are stale. Run: node scripts/app-files.js"); } catch (e) { out.push("csp: " + e.message); }
-  for (const [n, parts] of Object.entries(m.lazy || {})) if (n === "scenes.js" && !parts.some(p => /\bvar SCN20_LIB = \(function/.test(readRoot("src/js/" + p))))
-    out.push("src/js/" + parts[0] + " must define var SCN20_LIB (it's loaded on its own; the app reaches it through SCN20 in 20-scenes-load.js). A regenerated library starting with const SCN20 = needs that one line changed back");
+  // Pro content is never part of the app (THEME-PACKS.md)
+  for (const p of srcFiles(m)) if (p === require("./theme-packs").LIB) out.push(p + " is Pro content: it goes into the theme packs (scripts/theme-packs.js), never into bundle/");
+  try { require("./theme-packs").splitLib(); } catch (e) { out.push(e.message); }
   if (!out.length && stamp(html) !== html) out.push("index.html's ?v= hashes are stale. Run: node scripts/csp.js");
   return out;
 }

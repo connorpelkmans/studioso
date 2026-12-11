@@ -28,6 +28,8 @@ copy("vendor");
 copy("locales");
 // Sound effects and timer alarms (public-domain recordings, sounds/CREDITS.md)
 copy("sounds");
+// Still pictures of the Pro themes and companions (scripts/theme-stills.js): their packs come from the server (THEME-PACKS.md)
+copy("stills");
 // The website, minus its notes and the copy of the headers kept for other hosts
 fs.cpSync(path.join(ROOT, "website"), path.join(OUT, "website"), {recursive: true,
   filter: src => !/\.md$/i.test(src) && path.relative(path.join(ROOT, "website"), src) !== "_headers"});
@@ -61,13 +63,10 @@ copy("icon.ico", "favicon.ico");
 }
 // Fresh script hashes in the page's own policy
 {
-  const crypto = require("crypto"), file = path.join(OUT, "index.html");
+  const file = path.join(OUT, "index.html");
   const html = require("./csp").apply(fs.readFileSync(file, "utf8"));
   fs.writeFileSync(file, html);
-  const all = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => "'sha256-" + crypto.createHash("sha256").update(m[1], "utf8").digest("base64") + "'");
-  const base = fs.readFileSync(path.join(ROOT, "_headers"), "utf8");
-  const strict = base.replace(/script-src 'self' 'unsafe-inline'(?: https:\/\/cdn\.jsdelivr\.net)?/, "script-src 'self' " + all.join(" "));
-  if (strict === base) throw new Error("build-site: couldn't find script-src in _headers");
+  const strict = require("./csp").strictHeaders(html, fs.readFileSync(path.join(ROOT, "_headers"), "utf8"));
   fs.writeFileSync(path.join(OUT, "_headers"), strict);
 }
 

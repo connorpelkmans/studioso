@@ -1,11 +1,13 @@
 /* ===== module: 99-feature-intros.js ===== */
 /* New for you: once a week, starting a week after someone starts using Studyboard, a short popup introduces one feature
    they haven't tried yet: the Focus Timer, then Whiteboards, then Concept Maps. One a week at most, never over another
-   sheet, one intro a visit (the Discord invite counts), never within two minutes of the daily quote, never before the welcome setup is done, and a feature they already use is skipped. Try It opens the feature. */
+   sheet, one intro a visit (the Discord invite counts), never within two minutes of the daily quote, never before the welcome setup is done, and a feature they already use is skipped. Try It opens the feature, with its New sheet open (New Whiteboard, New Concept Map; the Focus Timer itself). */
 (() => {
   const K_START = "studyboard:introAt", K_SEEN = "studyboard:introSeen", WEEK = 7 * 864e5;
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; };
   const seen = () => { try { return JSON.parse(ls(K_SEEN) || "{}") || {}; } catch (e) { return {}; } };
+  // presses one of the app's own buttons by its action
+  const press = (act, data) => { const b = document.createElement("button"); b.dataset.act = act; Object.assign(b.dataset, data || {}); b.hidden = true; document.body.appendChild(b); try { b.click(); } finally { b.remove(); } };
   const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const FEATURES = [
     {id: "focus", color: "#E5533D", title: "Meet the Focus Timer",
@@ -21,14 +23,16 @@
       points: ["Draw out a problem, a diagram or a study plan", "Start blank or from a template, one board per course or topic", "Share with your study group"],
       // ever made a whiteboard and drawn on it
       used: () => { try { return Object.values(state.notes || {}).some(n => n && n.wb && ((n.wbInk || []).length || (n.wbItems || []).length)); } catch (e) { return false; } },
-      go: () => { ui.tab = "notes"; ui.notesView = "wb"; try { localStorage.setItem("studyboard:notesView", "wb"); } catch (e) {} render(); window.scrollTo(0, 0); }},
+      // the Whiteboards page, with New Whiteboard open over it
+      go: () => { ui.tab = "notes"; ui.notesView = "wb"; try { localStorage.setItem("studyboard:notesView", "wb"); } catch (e) {} render(); window.scrollTo(0, 0); setTimeout(() => press("wb-new"), 120); }},
     {id: "maps", need: "decks", color: "#7C3AED", title: "See It All With Concept Maps",
       icon: () => svg('<rect x="2.5" y="10" width="7" height="5" rx="2.5"/><rect x="14.5" y="4" width="7" height="5" rx="2.5"/><rect x="14.5" y="15" width="7" height="5" rx="2.5"/><path d="M9.5 12.5c2.5 0 2.5-6 5-6M9.5 12.5c2.5 0 2.5 5 5 5"/>'),
       lead: "Map how a course fits together, from the notes, decks and exam topics you've already linked.",
       points: ["Studyboard builds a first map for you, ready to rearrange", "Link ideas to cards, notes and lecture moments", "Quiz yourself by hiding labels and filling them back in"],
       // ever made a concept map or added an idea to one
       used: () => { try { const has = x => !!x && typeof x === "object" && ((x.add || []).length > 0); return Object.values(state.courses || {}).some(c => c && ((Array.isArray(c.maps) && c.maps.length) || has(c.cmap))) || Object.values(state.tasks || {}).some(t => t && has(t.cmap)); } catch (e) { return false; } },
-      go: () => { ui.tab = "flashcards"; ui.rvView = "maps"; render(); window.scrollTo(0, 0); }}
+      // the Concept Maps page, with New Concept Map open over it
+      go: () => { ui.tab = "flashcards"; ui.rvView = "maps"; render(); window.scrollTo(0, 0); setTimeout(() => press("cm-new"), 120); }}
   ];
   // The one due now: week n after the start brings the nth feature not seen yet (skipping ones already in use)
   function due(now){

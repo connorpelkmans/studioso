@@ -458,7 +458,7 @@ async function deskChooseFolder(){
 async function deskBoot(){
   caps.assets = deskAssets;
   document.body.classList.add("desk"); document.documentElement.classList.add("desk");
-  if (DESK.platform === "darwin") document.body.classList.add("mac");
+  if (DESK.platform === "darwin") { document.body.classList.add("mac"); document.documentElement.classList.add("mac"); }
   if (DESK.onFullscreen) DESK.onFullscreen(on => { document.body.classList.toggle("fs", on); deskTint(); const b = dlg.open && dlg.querySelector('[data-act="sbw-fs"]'); if (b) b.textContent = on ? "Exit Full Screen" : "Full Screen"; });
   window.addEventListener("focus", async () => { try { const w = await DESK.dataDir(); if (w && FSB.where && w !== FSB.where) { FSB.where = w; scheduleRender(); } } catch(e) {} });
   let has = false; try { has = !!localStorage.getItem(LS2) || spillMarked(); } catch(e) {}

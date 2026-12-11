@@ -91,6 +91,8 @@ function open(id, back){
     const cur = state.tasks[id]; if (!cur) return;
     const n = clone(cur);
     n.wrap = {at: Date.now(), methods: fd.getAll("m").map(String).filter(k => METHODS.some(x => x[0] === k)), start: String(fd.get("st") || ""), next: String(fd.get("next") || "").trim().slice(0, 200), felt: s.felt, measured: s.measured, mark};
+    // the Exam Day Forecast it had when it happened, kept with the reflection so the next exam can say "Last time: forecast 81%, you got 84%"
+    if (cur.readySnap && isNum(cur.readySnap.forecast)) n.wrap.forecast = Math.round(Number(cur.readySnap.forecast));
     saveAsk();
     dlg.close();
     applyChanges([{kind: "task", id, after: n}], "Reflection saved. You'll see it before your next exam.");
@@ -198,10 +200,16 @@ function linkChange(examId, deckId, cardId, on){
 // the "Counts Toward" list for the Edit Card and Edit Deck sheets (empty with no upcoming exams)
 function countsHtml(d, cardId){
   const xs = upcomingExams(d.courseId); if (!xs.length) return "";
-  return `<fieldset class="f xr-for"><legend class="lh">Counts Toward <span class="hint">exams that ${cardId ? "this card" : "this deck"} helps you get ready for</span></legend>${xs.map(t => { const s = countsFor(t, d.id, cardId), c = courseOf(t.courseId), on = !!s && s !== "some";
+  const row = t => { const s = countsFor(t, d.id, cardId), c = courseOf(t.courseId), on = !!s && s !== "some", own = t.courseId === d.courseId;
     // a deck with only some of its cards picked: unticked, with how many (ticking it makes the whole deck count)
     const some = s === "some" ? (n => ` · ${n} of ${d.cards.filter(x => !x.draft).length} cards count`)((t.readyCards[d.id] || []).length) : "";
-    return `<label class="mi-check"><input type="checkbox" name="xrFor" value="${esc(t.id)}" data-was="${on ? 1 : 0}"${on ? " checked" : ""}> <span>${esc(t.title)} <span class="mini">${esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""}${s === "auto" ? " · picked automatically" : ""}${some}</span></span></label>`; }).join("")}</fieldset>`;
+    // the date and the rest go on their own quiet line under the exam's name; this deck's own course goes unsaid
+    return {on, html: `<label class="mi-check"><input type="checkbox" name="xrFor" value="${esc(t.id)}" data-was="${on ? 1 : 0}"${on ? " checked" : ""}><span>${esc(t.title)}<span class="sub">${esc(fmtDate(t.due))}${c && !own ? " · " + esc(courseLabel(c)) : ""}${s === "auto" ? " · picked automatically" : ""}${some}</span></span></label>`}; };
+  // this deck's course first; every other course's exams fold away (open if one of them is already ticked)
+  const mine = xs.filter(t => t.courseId === d.courseId || !d.courseId).map(row), rest = xs.filter(t => d.courseId && t.courseId !== d.courseId).map(row);
+  const restOn = rest.some(r => r.on);
+  const more = rest.length ? (mine.length ? `<details class="xr-more"${restOn ? " open" : ""}><summary>Other Courses' Exams <span class="n">${rest.length}</span></summary>${rest.map(r => r.html).join("")}</details>` : rest.map(r => r.html).join("")) : "";
+  return `<fieldset class="f xr-for"><legend class="lh">Counts Toward <span class="hint">exams that ${cardId ? "this card" : "this deck"} helps you get ready for</span></legend>${mine.map(r => r.html).join("")}${more}</fieldset>`;
 }
 // the changes from that list, as the sheet is saved
 function countsChanges(form, deckId, cardId){
@@ -257,11 +265,19 @@ function pending(){
   return Object.values(state.tasks || {}).filter(t => isExam(t) && !t.wrap && !skip[t.id] && markOf(t) != null && (t.due || "") >= from && (t.status === "done" || (t.due || "") <= todayISO()))
     .sort((a, b) => (b.due || "").localeCompare(a.due || ""));
 }
+// Heads Up asks once a mark is in, for 3 days from the first day it asked (studyboard:wrapSeen, exam id -> that day); after that
+// the question stays in the exam's details, not on Today's Plan, so old "How did it go?" rows don't pile up.
+const SEEN_LS = "studyboard:wrapSeen", ASK_DAYS = 3;
+function fresh(t){
+  const seen = lsGet(SEEN_LS, {}), today = todayISO();
+  if (!seen[t.id]) { seen[t.id] = today; Object.keys(seen).forEach(k => { if (seen[k] < addDays(today, -60)) delete seen[k]; }); lsSet(SEEN_LS, seen); }
+  return seen[t.id] > addDays(today, -ASK_DAYS);
+}
 const skip = id => { const k = lsGet(SKIP_LS, {}); k[id] = Date.now(); lsSet(SKIP_LS, k); };
 hook("act", (act, el, id) => {
   if (act === "ewr-open") { if (dlg.open) dlg.close(); setTimeout(() => open(id), 30); return true; }
   if (act === "xr-decks") { if (dlg.open) dlg.close(); setTimeout(() => decksSheet(id), 30); return true; }
   if (act === "ewr-skip") { skip(id); scheduleRender(); toast("Skipped. You can still reflect from the exam's details."); return true; }
 });
-window.SBWRAP = {open, should, viewHtml, lastWrap, patternsOf, readOf, tipOf, pending, markOf, METHODS};
+window.SBWRAP = {open, should, viewHtml, lastWrap, patternsOf, readOf, tipOf, pending, fresh, markOf, METHODS};
 })();

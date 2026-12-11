@@ -56,15 +56,26 @@ const SEED = ([avail, free]) => {
     const s = await smart(p);
     ok(s.length === 1 && s[0].title === "Policy Brief" && s[0].taskId === "t1", "one smart reminder, for the tight task only: " + JSON.stringify(s));
     ok(s[0].day === 2 && s[0].hm === 12 * 60, "at the start of the next free window (today 12:00 PM)");
-    ok(/^You have 1h free this afternoon and this needs about \d+h( \d+m)? by Thursday at 1:00\s?PM, more than your free time until then\. Start now\?$/.test(s[0].body), "message names the window, the work left and the due time: " + s[0].body);
+    ok(/^Tight on time: needs about \d+h( \d+m)?, about \d+h( \d+m)? free before Thursday at 1:00\s?PM\. You have 1h free this afternoon\. Start now\?$/.test(s[0].body), "message names the window, the work left and the due time: " + s[0].body);
     ok(await p.evaluate(() => JSON.parse(localStorage.getItem("studyboard:smartSent") || "{}")["t1|2026-11-02"] > 0), "the plan is remembered so it only goes out once");
+
+    // Today's Plan: the same calculation as a chip on the task's row, with Plan Time and Start Focus
+    const chip = (await p.locator(".pr-tight").first().textContent() || "").replace(/\s+/g, " ");
+    ok(/^Tight on time\. Needs about \d+h( \d+m)?, about \d+h( \d+m)? free before Thursday at 1:00\s?PM\./.test(chip.trim()) && s[0].body.includes(chip.trim().replace(/^Tight on time\. Needs about \d+h( \d+m)?, about \d+h( \d+m)? free/, "").split(".")[0]), "the chip on Policy Brief's row uses the same sentence: " + chip);
+    ok(await p.locator('.pr-tight [data-act="smr-plan"]').count() === 1 && await p.locator('.pr-tight [data-act="smr-focus"]').count() === 1, "with Plan Time and Start Focus");
+    const nT = await p.evaluate(() => Object.keys(window.__sbBreakdown.state().tasks).length);
+    await p.click('.pr-tight [data-act="smr-plan"]'); await p.clock.runFor(600);
+    const booked = await p.evaluate(() => Object.values(window.__sbBreakdown.state().tasks).filter(t => t.breakdownOf === "t1"));
+    ok(booked.length >= 1 && booked.every(k => k.due >= "2026-11-02" && k.due <= "2026-11-04" && k.hours > 0) && /^Booked .* for Policy Brief/.test(await p.locator("#toastMsg").textContent()), "Plan Time books work sessions before it's due: " + booked.map(k => k.due + " " + k.hours + "h").join(", ") + " / " + await p.locator("#toastMsg").textContent());
+    await p.click("#toastUndo"); await p.clock.runFor(400);
+    ok(await p.evaluate(n => Object.keys(window.__sbBreakdown.state().tasks).length === n && !window.__sbBreakdown.state().tasks.t1.breakdownParent, nT), "and Undo takes them back");
 
     // The settings row, in Reminders and Notifications
     await act(p, "rm-open"); await p.waitForSelector("dialog[open] .rm-sheet");
     ok(await p.locator('.rm-sheet input[data-rm="smart"]').isChecked(), "Smart Reminders row is on by default");
     ok(await p.locator('.rm-sheet [data-act="smr-pro"]').count() === 0 && await p.locator(".rm-sheet .pro-badge").count() === 0, "no Pro upsell when unlocked");
     const coming = (await p.locator("#rmComing").textContent()).replace(/\s+/g, " ");
-    ok(/Today, 12:00\s?PM/.test(coming) && /Policy Brief/.test(coming) && /You have 1h free this afternoon/.test(coming), "it shows in Coming Up with its time: " + coming.slice(0, 160));
+    ok(/Today, 12:00\s?PM/.test(coming) && /Policy Brief/.test(coming) && /You have 1h free this afternoon/.test(coming) && /Tight on Time/.test(coming), "it shows in Coming Up with its time, labelled Tight on Time: " + coming.slice(0, 160));
     ok(await overflow(p) <= 0, "no horizontal overflow at 390px");
     await p.setViewportSize({width: 1280, height: 900}); await p.waitForTimeout(200);
     ok(await overflow(p) <= 0, "no horizontal overflow at 1280px");
@@ -81,7 +92,7 @@ const SEED = ([avail, free]) => {
     const left = await p.evaluate(() => new Date("2026-11-02T12:00:30-05:00").getTime() - Date.now());
     await p.clock.fastForward(left); await p.clock.runFor(1000); await p.waitForTimeout(300);
     const toast = (await p.locator("#toastMsg").textContent()) || "";
-    ok(/^Policy Brief: You have 1h free this afternoon/.test(toast), "the reminder shows at 12:00: " + toast);
+    ok(/^Policy Brief: Tight on time: needs about .* You have 1h free this afternoon/.test(toast), "the reminder shows at 12:00: " + toast);
     ok(await p.locator("#toastExtra").textContent() === "Start Focus" && await p.locator("#toastExtra2").textContent() === "Open", "with Start Focus and Open");
     await p.click("#toastExtra"); await p.waitForTimeout(400);
     ok(await p.evaluate(() => typeof pomo !== "undefined" ? pomo.taskId : null) === "t1" || await p.evaluate(() => { const d = document.querySelector("#pomoDlg"); return !!(d && d.open && /Policy Brief/.test(d.textContent)); }), "Start Focus opens the timer on the task");
@@ -93,21 +104,33 @@ const SEED = ([avail, free]) => {
     const d = await open({avail: false});
     const ds = await smart(d);
     ok(ds.length === 1 && ds[0].title === "Essay Draft" && ds[0].day === 2 && ds[0].hm === 10 * 60 + 15, "falls back to daily hours, at the next free time: " + JSON.stringify(ds));
-    ok(/^This needs about \d+h( \d+m)? by Wednesday, and your plan has about \d+h( \d+m)? of study time until then\. Start now\?$/.test(ds[0].body), "daily-hours message: " + ds[0].body);
+    ok(/^Tight on time: needs about \d+h( \d+m)?, about \d+h( \d+m)? free before Wednesday\. Start now\?$/.test(ds[0].body), "daily-hours message: " + ds[0].body);
     ok(!d.errs.length, "no console errors (daily hours): " + d.errs.join(" | "));
 
-    // Free plan with the paywall on: no smart reminders, a PRO row that opens the Pro sheet
+    // Free plan with the paywall on: nothing planned until the two-week trial is started
     const f = await open({free: true});
-    ok((await smart(f)).length === 0, "locked: nothing is planned");
+    ok((await smart(f)).length === 0, "locked: nothing is planned before the trial");
     await act(f, "rm-open"); await f.waitForSelector("dialog[open] .rm-sheet");
-    ok(await f.locator('.rm-sheet input[data-rm="smart"]').count() === 0 && await f.locator('.rm-sheet [data-act="smr-pro"] .pro-badge').count() === 1, "locked: a Smart Reminders row with a PRO badge");
-    ok(await overflow(f) <= 0, "locked: no horizontal overflow at 390px");
+    ok(await f.locator('.rm-sheet input[data-rm="smart"]').count() === 0 && await f.locator('.rm-sheet [data-act="smr-trial"]').count() === 1, "free: a Try Free for 2 Weeks button, no switch yet");
+    ok(/Free for two weeks, then part of Studyboard Pro/.test(await f.locator(".rm-sheet").innerText()), "free: says what the trial is");
+    ok(await overflow(f) <= 0, "free: no horizontal overflow at 390px");
+    await f.click('.rm-sheet [data-act="smr-trial"]'); await f.waitForTimeout(400); await f.clock.runFor(600);
+    ok(await f.locator('.rm-sheet input[data-rm="smart"]:checked').count() === 1, "trial: the switch is on");
+    ok(/Free trial until Sun, Nov 15/.test(await f.locator(".rm-sheet").innerText()), "trial: says when it ends: " + (await f.locator(".rm-sheet .mini").allInnerTexts()).join(" / "));
+    ok(await f.evaluate(() => window.__sbProStudy.state().settings.smartTrial) === "2026-11-02", "trial: the start day is kept in settings (it follows the account)");
+    const fs1 = await smart(f);
+    ok(fs1.length === 1 && fs1[0].taskId === "t1", "trial: smart reminders are planned: " + JSON.stringify(fs1));
+    await f.evaluate(() => { const T = window.__sbProStudy; if (T.dlg().open) T.dlg().close(); T.state().settings.smartTrial = "2026-10-18"; window.studyboardReminders.refresh(); });
+    ok((await smart(f)).length === 0, "after two weeks: nothing is planned");
+    await act(f, "rm-open"); await f.waitForSelector("dialog[open] .rm-sheet");
+    ok(await f.locator('.rm-sheet [data-act="smr-trial"]').count() === 0 && await f.locator('.rm-sheet [data-act="smr-pro"] .pro-badge').count() === 1, "after two weeks: a PRO row, and no second trial");
+    ok(/your free two weeks are over/.test(await f.locator('.rm-sheet [data-act="smr-pro"]').innerText()), "after two weeks: says the trial is over");
     await f.click('.rm-sheet [data-act="smr-pro"]'); await f.waitForTimeout(400);
-    ok(await f.locator("dialog[open] .plan-sheet").count() === 1, "locked: tapping it opens the Pro sheet");
-    ok(!f.errs.length, "no console errors (locked): " + f.errs.join(" | "));
+    ok(await f.locator("dialog[open] .plan-sheet").count() === 1, "after two weeks: tapping it opens the Pro sheet");
+    ok(!f.errs.length, "no console errors (free): " + f.errs.join(" | "));
 
     // Listed under Studyboard Pro
-    ok(await p.evaluate(() => /Smart Reminders/.test(window.SBPRO.sheetHtml(false))), "listed under Show All Pro Features");
+    ok(await p.evaluate(() => /Tight on Time/.test(window.SBPRO.sheetHtml(false))), "listed under Show All Pro Features");
     console.log("\nsmart-remind.e2e: " + n + " checks passed");
   } finally { await browser.close(); server.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

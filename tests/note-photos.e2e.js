@@ -92,13 +92,18 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     {
       const {ctx, page} = await mk(true);
       await edit(page);
-      ok(await page.evaluate(() => { const [add, link] = document.querySelectorAll(".note.editing .np-bar .btn"); return !!add && !add.querySelector(".pro-badge") && !!link && !!link.querySelector(".pro-badge"); }), "a free account: Add Photo is free, Link a File carries the Pro badge");
+      ok(await page.evaluate(() => { const [add, link] = document.querySelectorAll(".note.editing .np-bar .btn"); return !!add && !add.querySelector(".pro-badge") && !!link && !link.querySelector(".pro-badge"); }), "a free account: Add Photo and Link a File are both free, with no Pro badge");
       await page.evaluate(async () => { await window.__sbNotePhotos.addPhotos("n1", [await window.__png("#E8743B", "whiteboard.png")]); });
       await page.waitForTimeout(400);
       ok(await page.evaluate(() => !document.querySelector("#dlg .plan-sheet") && (state.notes.n1.photos || []).length === 1), "free: a photo is added to the note (the free storage limit is the only limit)");
-      await page.click('.note.editing [data-act="np-link"]'); await page.waitForTimeout(300);
-      ok(await page.evaluate(() => !!document.querySelector("#dlg .plan-sheet")), "free: Link a File opens the Pro sheet");
-      await page.evaluate(() => document.querySelector("#dlg").close());
+      // Link a File is free: typing [[ already links any file, so the button is the same thing with a picker
+      await page.evaluate(() => { const t = document.querySelector("#noteText"); t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
+      await page.click('.note.editing [data-act="np-link"]'); await page.waitForSelector("#dlg .np-link-sheet #npList .np-opt");
+      ok(await page.evaluate(() => !document.querySelector("#dlg .plan-sheet") && document.querySelectorAll("#npList .np-opt").length === 3), "free: Link a File opens the file picker, not the Pro sheet");
+      await page.fill("#npQ", "slides"); await page.waitForTimeout(80);
+      await page.click("#npList .np-opt"); await page.waitForTimeout(200);
+      ok(/\[\[Lecture 4 slides\.pdf\]\]/.test(await page.evaluate(() => document.querySelector("#noteText").value)) && await page.evaluate(() => !document.querySelector("#dlg .plan-sheet")), "free: the picked file is linked in the note");
+      ok(await page.evaluate(() => !(window.SBPRO.sheetHtml(false, "") || "").includes("Files in Notes")), "the Pro list no longer claims Files in Notes");
       ok(!page.errs.length, "no page errors " + page.errs.join(" | "));
       await ctx.close();
     }

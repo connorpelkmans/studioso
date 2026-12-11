@@ -135,7 +135,17 @@ const fakeChrome = () => {
     const R2 = await open({apple: [{text: "Wtr mvs acrss mbrn twrd", confidence: 0.22, x: 0, y: 0, width: 500, height: 30}, {text: "sde wth mre slte nd nds", confidence: 0.28, x: 0, y: 40, width: 500, height: 30}]});
     const msg = await R2.p.evaluate(async () => { try { await window.__sbDevAI.call({system: "x", parts: [{inline_data: {mime_type: "image/png", data: "iVBORw0KGgo="}}, {text: "Make notes."}]}); return ""; } catch (e) { return e.code + ": " + e.message; } });
     ok(/^device-unreadable/.test(msg), "a photo too hard to read is refused plainly: " + msg);
-    await R2.ctx.close(); }
+    await R2.ctx.close();
+    // a clear photo of equations: Vision reads it right but gives its low 0.3 (they aren't dictionary words), and the lines are
+    // mostly signs. It used to be refused as "too hard to read"; now it goes to the AI as text
+    const eq = ["x + y + z = 1", "x² + y² + z² = 2", "x³ + y³ + z³ = 3", "x⁵ + y⁵ + z⁵ = ?"].map((t, i) => ({text: t, confidence: 0.3, x: 80, y: 40 + i * 90, width: 600, height: 60}));
+    const R3 = await open({apple: eq});
+    const r3 = await R3.p.evaluate(async () => { const cv = document.createElement("canvas"); cv.width = 800; cv.height = 600; const x = await window.SBOCR.readImage(cv);
+      let err = ""; try { await window.__sbDevAI.call({system: "x", parts: [{inline_data: {mime_type: "image/png", data: "iVBORw0KGgo="}}, {text: "Solve it."}]}); } catch (e) { err = e.code || String(e); }
+      return {text: x.text, err}; });
+    ok(/x \+ y \+ z = 1/.test(r3.text) && /x⁵ \+ y⁵ \+ z⁵ = \?/.test(r3.text), "every equation line is kept as text: " + JSON.stringify(r3.text));
+    ok(r3.err !== "device-unreadable", "a clear photo of equations isn't called too hard to read" + (r3.err ? " (" + r3.err + ")" : ""));
+    await R3.ctx.close(); }
 
   await b.close(); server.close();
   console.log(fails ? `ocr.e2e: ${fails} of ${n} FAILED` : `ocr.e2e: ${n} checks passed`);

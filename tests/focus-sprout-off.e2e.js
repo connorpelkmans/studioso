@@ -38,9 +38,10 @@ const act = (page, a) => page.evaluate(a => { const b = document.createElement("
       if (on) ok(f.dial && f.garden && f.strict && f.block, `${tag}: the Focus timer has the sprout, the garden, Strict Sprout and Block Distracting Apps: ` + JSON.stringify(f));
       else ok(!f.dial && !f.garden && !f.strict && !f.block, `${tag}: the Focus timer is as it was before the sprout (no sprout, garden or their settings): ` + JSON.stringify(f));
       await page.keyboard.press("Escape"); await page.waitForTimeout(300);
-      await act(page, "pro-ins-open"); await page.waitForSelector(".pro-ins-body", {timeout: 5000}).catch(() => {}); await page.waitForTimeout(500);
-      const g = await page.evaluate(() => !!document.querySelector(".pro-ins-body .sp-garden"));
-      ok(on ? g : !g, `${tag}: Insights ${on ? "shows" : "has no"} Focus Garden`);
+      // Insights is retired (Coach lives in the Weekly Review): the garden's one home is the Focus sheet, checked above
+      await act(page, "pro-ins-open"); await page.waitForSelector("#dlg .wkr-sheet", {timeout: 5000}).catch(() => {}); await page.waitForTimeout(500);
+      const g = await page.evaluate(() => ({review: !!document.querySelector("#dlg .wkr-sheet"), garden: !!document.querySelector("#dlg .sp-garden"), ins: !!document.querySelector(".pro-ins-body")}));
+      ok(g.review && !g.garden && !g.ins, `${tag}: the old Insights button opens the Weekly Review, with no Focus Garden duplicate: ` + JSON.stringify(g));
       ok(!errs.length, `${tag}: no page errors ` + errs.join(" | "));
       await ctx.close();
     }

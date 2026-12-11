@@ -53,14 +53,14 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
       await new Promise(r => setTimeout(r, 1200));
       try { route.fulfill(gem(/url_context/.test(body) ? "```json\n" + JSON.stringify({status: "unreachable", reason: "The page didn't load."}) + "\n```" : /small, cute study companion/.test(body) ? JSON.stringify({line: "hi"}) : JSON.stringify(CARDS))); } catch (e) {}
     });
-    await ctx.addInitScript(seed => { window.__SB_TEST = true; try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
+    await ctx.addInitScript(seed => { window.__SB_TEST = true; window.__SB_ADULT = true; try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
       localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } } catch (e) {} }, SEED);
     const page = await ctx.newPage(); const errs = []; page.on("pageerror", e => errs.push(e.message));
     await page.goto(base); await page.waitForFunction(() => window.__sbSync && window.SBLINKCARDS && window.SBCOMP); await page.waitForTimeout(500);
     await page.evaluate(() => SBCOMP.open()); await page.waitForSelector("dialog[open] .cp-tile"); await page.click('dialog[open] .cp-tile [data-act="comp-pick"]'); await page.waitForTimeout(400); await page.keyboard.press("Escape"); await page.waitForTimeout(500);
     await page.evaluate(() => { window.__cpSaid = []; new MutationObserver(() => { const t = document.querySelector(".cp-bubble.on .cp-b-t"); if (t && t.textContent && window.__cpSaid[window.__cpSaid.length - 1] !== t.textContent) window.__cpSaid.push(t.textContent); }).observe(document.body, {subtree: true, childList: true, characterData: true}); });
     await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "fc-ai"; document.body.appendChild(b); b.click(); b.remove(); }); await page.waitForSelector("#aiGo");
-    if (!(await page.evaluate(() => document.getElementById("aiLinkD").open))) await page.click("#aiLinkD summary");
+    await page.click('[data-mk-tab="link"]');
     await page.fill("#aiLink", "https://www.example-school.edu/biology/osmosis-notes");
     await page.evaluate(() => { const b = document.getElementById("aiQuiz"); if (b && !b.checked) b.click(); document.querySelector("#dlg .sheet-body").scrollTop = 0; });
     await page.click("#aiGo");
@@ -76,12 +76,12 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
     // never sends the video anywhere
     { const c2 = await browser.newContext({viewport: {width: 1381, height: 961}, serviceWorkers: "block"}); const sent = [];
       await c2.route(/generativelanguage\.googleapis\.com/, route => { const body = route.request().postData() || ""; sent.push(body); route.fulfill(gem(JSON.stringify(/The student pasted its transcript/.test(body) ? VIDEO_NOTES : /small, cute study companion/.test(body) ? {line: "hi"} : CARDS))); });
-      await c2.addInitScript(seed => { window.__SB_TEST = true; try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1");
+      await c2.addInitScript(seed => { window.__SB_TEST = true; window.__SB_ADULT = true; try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1");
         localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } } catch (e) {} }, SEED);
       const p2 = await c2.newPage(); const e2 = []; p2.on("pageerror", e => e2.push(e.message));
       await p2.goto(base); await p2.waitForFunction(() => window.__sbSync && window.SBLINKCARDS);
       await p2.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "fc-ai"; document.body.appendChild(b); b.click(); b.remove(); }); await p2.waitForSelector("#aiGo");
-      if (!(await p2.evaluate(() => document.getElementById("aiLinkD").open))) await p2.click("#aiLinkD summary");
+      await p2.click('[data-mk-tab="link"]');
       await p2.fill("#aiLink", "https://www.youtube.com/watch?v=ESABTN4VtrA"); await p2.click("#aiGo"); await p2.waitForTimeout(300);
       ok(/Paste the video's transcript first/.test(await p2.textContent("#aiStatus")) && !sent.length, "a YouTube link asks for its transcript, and nothing is sent");
       await p2.fill("#aiYtTr", TRANSCRIPT); await p2.click("#aiGo"); await p2.waitForSelector("#arSave", {timeout: 15000});

@@ -25,6 +25,13 @@ Mac builds can only be made on macOS, so everything is built by GitHub Actions (
    `https://github.com/connorpelkmans/installers/releases/latest/download/Studyboard-mac-universal.dmg`, which always serves the newest signed DMG
    (unsigned test builds are published as pre-releases, so they never become *latest*). The website only needs deploying once, for this link change.
 
+4. **Installed copies update themselves.** The release also carries `latest-mac.yml` with the Mac `.zip`, and `latest.yml` with the Windows
+   installer. A website-downloaded app checks these about once a day (`electron-updater`, set up by `build.publish` in `package.json`),
+   downloads the new version in the background, checks it against the release's checksum and the app's code signature, and offers
+   **Restart to Update** (Settings, Widgets and Desktop, and a notice in the app); it also goes in the next time the app is quit.
+   Only signed releases can update this way. A release without those files (or the store builds, which the stores update) falls back to
+   the notification that opens the download. Don't delete the `.yml`, `.zip` or `.blockmap` files from a release.
+
 Before the automatic links, each release changed the links by hand (still how the Windows `.exe` link works, if Windows signing is set up):
 
 ```js

@@ -21,6 +21,9 @@
   #view .rv-hero .goal-btn{grid-area:g;margin-top:10px;align-self:center;justify-self:start}
   #view .rv-hero .rv-cacts{grid-area:a;margin-top:10px;justify-content:flex-end}
   #view .rv-hero .rv-cacts .rv-go{flex:1 1 auto}
+  /* Listen (beside Start Review on a computer) takes its own line under it, so the goal ring keeps its room */
+  #view .rv-hero .rv-cacts{flex-wrap:wrap;row-gap:8px}
+  #view .rv-hero .rv-cacts .rv-listen{order:3;flex:1 1 100%;justify-content:center;min-height:44px}
 }
 
 /* Why the card is back, and a run of known cards */
@@ -107,4 +110,18 @@
 :root:not([data-theme="light"]) .sd-tile.gold{border-color:color-mix(in srgb,#E9C46A 70%,var(--line));background:color-mix(in srgb,#F5B700 12%,var(--surface))}
 :root:not([data-theme="light"]) .sd-tile.gold b{color:#FFD36B}
 :root:not([data-theme="light"]) .sd-tile.gold span{color:color-mix(in srgb,#FFE7A8 55%,var(--muted))}
+}
+
+/* (.flip-cs is the study card itself. It is named outright: a :has() that asks for "any class containing cs-" made the
+   browser restyle the whole page on every class change anywhere, several times per redraw; tests/css-has-scope.test.js) */
+/* A study session reads as one column: the header, progress, card, its buttons and the companion all share the card's width,
+   so the eye goes straight down the middle. On phones the card grows into the free space, keeping Show Answer and the
+   rating buttons low on the screen, where the thumb is, and the card the same size on both sides so nothing jumps on a flip. */
+#view:has(> .flip-cs) > :is(.sess-head,.progress,.mini,.fc-chips,.fc-chip,.rate,.fc-buddy,.hint-line){max-width:680px;margin-inline:auto}
+#view:has(> .flip-cs) > .sess-head{width:100%}
+#view:has(> .flip-cs) > .hint-line{text-align:center}
+@media (max-width:639px){
+  #view > .flip[class*="cs-"]:not(.has-img){aspect-ratio:auto;height:clamp(214px,calc(100dvh - 514px),460px)}
+  #view:has(> .flip-cs) > .rate{margin-top:14px}
+  #view:has(> .flip-cs) > .rate .rate-btn{min-height:62px}
 }

@@ -7,7 +7,7 @@
 .ui-shop-bar .shop-tabs button{white-space:nowrap;min-height:36px}
 .ui-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 1px}
 .ui-chips::-webkit-scrollbar{display:none}
-.ui-chip{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:99px;padding:5px 13px;min-height:34px;font:600 .82rem var(--display);cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}
+.ui-chip{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:99px;padding:5px 13px;min-height:34px;font:600 .82rem var(--display);cursor:pointer;transition:background var(--mo-2) var(--mo-ease),color var(--mo-2) var(--mo-ease),box-shadow var(--mo-2) var(--mo-ease)}
 .ui-chip:hover{color:var(--ink);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
 .ui-chip[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 13%,var(--surface));border-color:color-mix(in srgb,var(--accent) 50%,var(--line));color:var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 10%,transparent)}
 .ui-chip:focus-visible,.ui-sec-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -19,7 +19,7 @@
 .ui-sec-btn:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .ui-sec-t{display:flex;align-items:center;gap:6px;flex:1;min-width:0}
 .ui-n{font:600 .74rem var(--display);color:var(--muted);background:var(--field,var(--bg));border:1px solid var(--line);border-radius:99px;padding:1px 9px;min-width:26px;text-align:center}
-.ui-chev{width:18px;height:18px;color:var(--muted);flex:none;transition:transform .2s}
+.ui-chev{width:18px;height:18px;color:var(--muted);flex:none;transition:transform var(--mo-3) var(--mo-ease)}
 .ui-sec.shut .ui-chev{transform:rotate(-90deg)}
 .ui-sec.shut > .ui-sec-b{display:none}
 .ui-sec-b{display:grid;gap:10px}

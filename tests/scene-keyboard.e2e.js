@@ -3,15 +3,18 @@
 // Now the keyboard just covers the scene's lower part, and it's the same when the keyboard goes.
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
+const PS = require("./pack-server"), ENT = require("./ent-token-fixture");
 const root = path.join(__dirname, "..");
 const MIME = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webp": "image/webp", ".jpg": "image/jpeg"};
-const server = http.createServer((req, res) => { let p = decodeURIComponent(new URL(req.url, "http://x").pathname); if (p === "/") p = "/index.html"; const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end("no"); return; } res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(res); });
+const server = http.createServer((req, res) => { let p = decodeURIComponent(new URL(req.url, "http://x").pathname); if (p === "/") p = "/index.html"; const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end("no"); return; } res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); if (f === path.join(root, "bundle", "app.js")) { res.end(ENT.patchApp(fs.readFileSync(f, "utf8"))); return; } fs.createReadStream(f).pipe(res); });
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 (async () => {
   await new Promise(r => server.listen(0, r));
   const b = await chromium.launch({executablePath});
   try {
     const ctx = await b.newContext({viewport: {width: 402, height: 874}, isMobile: true, hasTouch: true, serviceWorkers: "block"});
+    // Ocean's scene comes as a server pack (THEME-PACKS.md), from the test pack server; its grant is signed with the tests' key
+    await PS.route(ctx, () => ({kind: "session", ttl: 3600}));
     await ctx.addInitScript(() => { window.__SB_TEST = true; try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("coursework:v2", JSON.stringify({v: 2, updated: 1, settings: {}, courses: [], tasks: [], notes: []})); } } catch (e) {} });
     const page = await ctx.newPage(); const errs = []; page.on("pageerror", e => errs.push(e.message));
     await page.goto("http://localhost:" + server.address().port + "/"); await page.waitForFunction(() => window.__sbSync); await page.waitForTimeout(1200);
@@ -29,7 +32,8 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     await page.setViewportSize({width: 402, height: 874}); await page.evaluate(() => document.documentElement.classList.remove("kb-open")); await page.waitForTimeout(900);
     const down = await look();
     ok(down.h === before.h && down.sig === before.sig, "keyboard down: still the same scene");
-    // switching tabs: the new page shows at once, fully drawn; no copy of the old page and no fade, and the scene stays live
+    // switching tabs: the new page is there at once (its contents ease in over 150 ms, 99-feel.js); no copy of the old page is
+    // left over it, the page's own box never goes see-through, and the scene stays live
     await page.waitForTimeout(400);
     await page.tap('nav.tabs [data-tab="notes"]');
     const vt = await page.evaluate(() => new Promise(res => requestAnimationFrame(() => {

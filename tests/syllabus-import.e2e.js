@@ -32,7 +32,7 @@ const SEED = {v: 2, updated: 1, settings: {}, files: [], events: [], decks: [], 
     await ctx.routeWebSocket(/supabase\.co/, ws => ws.close());
     await ctx.route(/supabase\.co/, r => r.abort());
     await ctx.addInitScript(seed => {
-      window.__SB_TEST = true;
+      window.__SB_TEST = true; window.__SB_ADULT = true;
       try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
         localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } } catch (e) {}
     }, SEED);

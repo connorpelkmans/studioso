@@ -380,14 +380,21 @@ A: x = 4.
   // each [[expression]] becomes its value (a model that nests brackets, "[[1/6]*[1/6]]" or "[[120+60]/2]]", means parentheses)
   const fill = a => {
     let bad = 0, out = "", s = String(a || ""), i = 0;
-    const calc = (e, money) => { try { const v = evaluate(e.replace(/,(?=\d{3})/g, "").replace(/\$/g, "")); if (!isFinite(v)) throw 0; return money ? (Math.round(v * 100) / 100).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}) : fmt(v); } catch (x) { bad++; return e.replace(/[()]/g, ""); } };
+    // ("6.022e23": e-notation is a power of ten, never the letter e, which the evaluator would otherwise misread)
+    const clean = e => e.replace(/,(?=\d{3})/g, "").replace(/\$/g, "").replace(/(\d(?:\.\d+)?)[eE]([+-]?\d{1,3})(?![\d.])/g, "($1*10^($2))");
+    const calc = (e, money) => { try { const v = evaluate(clean(e)); if (!isFinite(v)) throw 0; return money ? (Math.round(v * 100) / 100).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2}) : fmt(v); } catch (x) { bad++; return e.replace(/[()]/g, ""); } };
+    const sig = (e, n) => { n = Math.min(12, Math.max(1, n)); const b0 = bad, v0 = calc(e); if (bad > b0) return v0; const v = evaluate(clean(e)), a = Math.abs(v);
+      if (!a) return fmt(v); const p = v.toPrecision(n); if (a < 1e-4 || a >= 1e9) return fmt(Number(p)); return /e/.test(p) ? fmt(Number(p)) : p; };
     // from each "[[" to where its brackets balance, every [ ] read as ( )
     while (i < s.length) {
       const j = s.indexOf("[[", i); if (j < 0) { out += s.slice(i); break; }
       out += s.slice(i, j); let d = 0, k = j;
       for (; k < s.length; k++) { if (s[k] === "[") d++; else if (s[k] === "]") { d--; if (!d) break; } }
-      const body = s.slice(j, Math.min(k + 1, s.length)).replace(/\[/g, "(").replace(/\]/g, ")") + ")".repeat(Math.max(0, d));
-      out += calc(body, /\$\s*$/.test(out)); i = k + 1; while (s[i] === "]") i++;
+      let raw = s.slice(j, Math.min(k + 1, s.length));
+      // "[[0.215*0.0821*300/2.50|3]]": that many significant figures, trailing zeros kept (0.300), as science answers are marked
+      const sf = /\|\s*(\d{1,2})\s*\]+$/.exec(raw); if (sf) raw = raw.slice(0, sf.index) + "]]";
+      const body = raw.replace(/\[/g, "(").replace(/\]/g, ")") + ")".repeat(Math.max(0, d));
+      out += sf ? sig(body, Number(sf[1])) : calc(body, /\$\s*$/.test(out)); i = k + 1; while (s[i] === "]") i++;
     }
     // "3 = 3 = 3", "90 = 90 miles": a value said twice once filled in
     out = out.replace(/(-?\$?[\d,]*\.?\d+)(?:\s*=\s*\1)+(?!\d|\.\d)/g, "$1").replace(/(\d)\$(?=[\s.,]|$)/g, "$1").replace(/\$\s+(?=\d)/g, "$");

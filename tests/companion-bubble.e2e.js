@@ -11,7 +11,8 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(res);
 });
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
-const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); localStorage.setItem("coursework:v2", JSON.stringify({v: 2, courses: [], tasks: [], decks: [{id: "d1", name: "Cell Biology", courseId: "", created: 1, cards: []}], notes: [], files: [], events: [], settings: {}, updated: 1})); };
+const seed = () => { { const d = new Date(), p = n => String(n).padStart(2, "0"); localStorage.setItem("studyboard:comp:helloDay", d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate())); }   // today's hello already said: these checks are about taps
+  localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); window.__SB_TEST = true; window.__SB_ADULT = true; localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); localStorage.setItem("coursework:v2", JSON.stringify({v: 2, courses: [], tasks: [], decks: [{id: "d1", name: "Cell Biology", courseId: "", created: 1, cards: []}], notes: [], files: [], events: [], settings: {}, updated: 1})); };
 (async () => {
   await new Promise(r => server.listen(0, r)); const url = "http://localhost:" + server.address().port + "/";
   const browser = await chromium.launch({executablePath});

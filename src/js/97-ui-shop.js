@@ -53,15 +53,16 @@
   const sharp = b => !!b && (b.px === Infinity || b.px >= needPx());
   const BMP = new Map();
   const LIVE = new Map();
-  const IDB_KEY = "studyboard:stkBitmaps:v1";
+  const IDB_KEY = "studyboard:stkBitmaps:v2";   // bytes, not Blobs (see TH_KEY below); v1 is cleared
   let loaded = null, queue = [], pumping = false, dirty = false, saveT = 0, readyRes = null;
   const ready = new Promise(r => { readyRes = r; });
   const esc1 = k => (window.CSS && CSS.escape) ? CSS.escape(k) : String(k).replace(/"/g, '\\"');
   function load(){
     if (!loaded) loaded = (async () => {
       let st = null; try { st = await cacheGet(IDB_KEY); } catch (e) {}
+      try { cacheSet("studyboard:stkBitmaps:v1", null).catch(() => {}); } catch (e) {}
       const px = needPx();
-      if (st && typeof st === "object") Object.entries(st).forEach(([k, v]) => { if (STICKERS[k] && v && v.blob && v.px >= px && v.h === hashOf(k) && !BMP.has(k)) { BMP.set(k, Object.assign({url: URL.createObjectURL(v.blob)}, v)); swap(k); } });
+      if (st && typeof st === "object") Object.entries(st).forEach(([k, v]) => { if (STICKERS[k] && v && v.buf && v.px >= px && v.h === hashOf(k) && !BMP.has(k)) { BMP.set(k, {px: v.px, h: v.h, buf: v.buf, own: true, url: URL.createObjectURL(new Blob([v.buf], {type: "image/png"}))}); swap(k); } });
     })();
     return loaded;
   }
@@ -82,14 +83,17 @@
   async function finish(k, c, px){
     const blob = await new Promise(r => c.toBlob(r, "image/png"));
     if (!blob) return;
-    const old = BMP.get(k); if (old && old.url && old.blob) setTimeout(() => { try { URL.revokeObjectURL(old.url); } catch (e) {} }, 4000);
-    BMP.set(k, {px, h: hashOf(k), blob, url: URL.createObjectURL(blob)});
+    const old = BMP.get(k); if (old && old.url && old.own) setTimeout(() => { try { URL.revokeObjectURL(old.url); } catch (e) {} }, 4000);
+    let buf = null; try { buf = await blob.arrayBuffer(); } catch (e) {}
+    BMP.set(k, {px, h: hashOf(k), buf, own: true, url: URL.createObjectURL(blob)});
     dirty = true; swap(k);
   }
   const fail = k => { BMP.set(k, {px: Infinity, url: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(stkSvg(k, "o"))}); swap(k); };
+  // a sticker picture that doesn't load (a picture kept from an earlier visit that Safari can't open): drawn from the sticker itself
+  document.addEventListener("error", e => { const im = e.target; if (!im || im.tagName !== "IMG" || !im.dataset || !im.dataset.stk) return; const k = im.dataset.stk, b = BMP.get(k); if (STICKERS[k] && !(b && b.px === Infinity)) fail(k); }, true);
   function persist(){
     clearTimeout(saveT);
-    saveT = setTimeout(() => { if (!dirty) return; dirty = false; const o = {}; BMP.forEach((v, k) => { o[k] = {px: v.px, h: v.h, blob: v.blob}; }); cacheSet(IDB_KEY, o).catch(() => {}); }, queue.length ? 8000 : 1500);
+    saveT = setTimeout(() => { if (!dirty) return; dirty = false; const o = {}; BMP.forEach((v, k) => { if (v.buf) o[k] = {px: v.px, h: v.h, buf: v.buf}; }); cacheSet(IDB_KEY, o).catch(() => {}); }, queue.length ? 8000 : 1500);
   }
   function want(keys, front){
     const todo = keys.filter(k => STICKERS[k] && !isText(k) && !sharp(BMP.get(k)) && (front || !queue.includes(k)));
@@ -180,25 +184,28 @@
   window.SBUI = Object.assign(window.SBUI, {stkCell, stkGrid, stkKeys: () => Object.keys(STICKERS), stkInner: k => STICKERS[k] ? STICKERS[k].svg : "", stkOriginal: k => stickerSvg(k), stkReady: () => (want(Object.keys(STICKERS)), ready), stkBitmaps: () => BMP.size});
 
   /* Theme previews as cached bitmaps Scene previews in the shop are big SVG pictures */
-  const TH_KEY = "studyboard:thumbBitmaps:v1", TH = new Map();
+  // (v2 keeps the pictures as bytes, not Blobs: Safari on iOS can lose a Blob kept in IndexedDB once the app is opened again, and the
+  // preview then shows a "?" or only its colours; v1 is cleared)
+  const TH_KEY = "studyboard:thumbBitmaps:v2", TH = new Map();
   let thLoaded = null, thQueue = [], thPumping = false, thDirty = false, thSaveT = 0;
   const thPx = () => Math.min(640, Math.round(320 * Math.min(3, Math.max(1, window.devicePixelRatio || 1))));
   const hashText = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (Math.imul(h, 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + ":" + t.length; };
   const thSrc = new Map();
   function thLoad(){
-    if (!thLoaded) thLoaded = (async () => { let st = null; try { st = await cacheGet(TH_KEY); } catch (e) {} thLoaded.store = st && typeof st === "object" ? st : {}; })();
+    if (!thLoaded) thLoaded = (async () => { let st = null; try { st = await cacheGet(TH_KEY); } catch (e) {} thLoaded.store = st && typeof st === "object" ? st : {}; try { cacheSet("studyboard:thumbBitmaps:v1", null).catch(() => {}); } catch (e) {} })();
     return thLoaded;
   }
   async function thRaster(key){
     const src = thSrc.get(key); if (!src || TH.has(key)) return;
     let text = ""; try { text = await (await fetch(src.url)).text(); } catch (e) {}
     const h = text ? hashText(text) : "", px = thPx(), saved = (thLoaded && thLoaded.store || {})[key];
-    if (h && saved && saved.blob && saved.h === h && saved.px >= px) { TH.set(key, Object.assign({url: URL.createObjectURL(saved.blob)}, saved)); thSwap(key); return; }
+    if (h && saved && saved.buf && saved.h === h && saved.px >= px) { const blob = new Blob([saved.buf], {type: "image/png"}); TH.set(key, {px: saved.px, h, buf: saved.buf, url: URL.createObjectURL(blob)}); thSwap(key); return; }
     const img = new Image(); img.src = src.url; await img.decode();
     const c = document.createElement("canvas"); c.width = px; c.height = Math.round(px * (img.naturalHeight || 400) / (img.naturalWidth || 640));
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     const blob = await new Promise(r => c.toBlob(r, "image/png")); if (!blob) return;
-    TH.set(key, {px, h, blob, url: URL.createObjectURL(blob)}); thDirty = true; thSwap(key);
+    let buf = null; try { buf = await blob.arrayBuffer(); } catch (e) {}
+    TH.set(key, {px, h, buf, url: URL.createObjectURL(blob)}); thDirty = true; thSwap(key);
   }
   const thSwap = key => { const t = TH.get(key), src = thSrc.get(key); if (t && src) document.querySelectorAll(`img[src="${esc1(src.url)}"]`).forEach(i => { i.src = t.url; }); };
   // One preview per idle moment, and only while the Style Shop is open
@@ -213,7 +220,7 @@
         if (!shopOpen()) break;
         const k = thQueue.shift(); if (!k) break;
         try { await thRaster(k); } catch (e) { TH.set(k, {px: 0, url: thSrc.get(k).url}); }
-        clearTimeout(thSaveT); thSaveT = setTimeout(() => { if (!thDirty) return; thDirty = false; const o = {}; TH.forEach((v, k) => { if (v.blob) o[k] = {px: v.px, h: v.h, blob: v.blob}; }); cacheSet(TH_KEY, o).catch(() => {}); }, thQueue.length ? 8000 : 2000);
+        clearTimeout(thSaveT); thSaveT = setTimeout(() => { if (!thDirty) return; thDirty = false; const o = {}; TH.forEach((v, k) => { if (v.buf) o[k] = {px: v.px, h: v.h, buf: v.buf}; }); cacheSet(TH_KEY, o).catch(() => {}); }, thQueue.length ? 8000 : 2000);
       }
     } finally { thPumping = false; }
   }

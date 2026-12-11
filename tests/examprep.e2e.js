@@ -132,7 +132,7 @@ const dlgScroll = page => page.evaluate(() => { const d = document.querySelector
       const days = await page.evaluate(() => [...document.querySelectorAll(".pp-day")].map(d => d.querySelector(".ep-day-head b").innerText));
       ok(days.length >= 5 && new Set(days).size === days.length, "agenda grouped by day: " + days.length + " days");
       ok(await vis(page, ".pp-day.is-today"), "today is highlighted");
-      ok((await page.evaluate(() => document.querySelectorAll(".pp-cov").length)) >= 6, "per-topic coverage bars");
+      ok((await page.evaluate(() => document.querySelectorAll(".tm-row").length)) >= 6, "a row for every topic on the topic map");
       // the linked Cardiac Drugs cards were already reviewed (and missed): that is evidence, so a low readiness shows before any session
       ok(/0 of \d+ sessions done · readiness \d+%/.test(await txt(page, ".pp-line")) && Number((/readiness (\d+)%/.exec(await txt(page, ".pp-line")) || [])[1]) < 30, "flashcards already reviewed on a topic count as evidence: a low readiness shows before any session");
       ok(await noHScroll(page) && await dlgScroll(page), "agenda fits the width");
@@ -155,11 +155,11 @@ const dlgScroll = page => page.evaluate(() => { const d = document.querySelector
       await page.screenshot({path: path.join(OUT, `study-${tag}.png`)});
       await act(page, "exam-plan", "ex1"); await page.waitForTimeout(300); await auto(page);
       const firstDone = await page.evaluate(() => document.querySelector(".pp-day .pp-check").dataset.id);
-      const covBefore = await page.evaluate(() => [...document.querySelectorAll(".pp-cov-top .mini:last-child")].map(e => e.innerText).join("|"));
+      const covBefore = await page.evaluate(() => document.querySelector(".pp-line").innerText);
       await page.click(`.pp-check[data-id="${firstDone}"]`); await page.waitForTimeout(400);
       ok(await page.evaluate(id => document.querySelector(`.pp-check[data-id="${id}"]`).closest(".pp-sess").classList.contains("is-done"), firstDone), "Mark done ticks the session");
-      const covAfter = await page.evaluate(() => [...document.querySelectorAll(".pp-cov-top .mini:last-child")].map(e => e.innerText).join("|"));
-      ok(covAfter !== covBefore, "topic coverage changed");
+      const covAfter = await page.evaluate(() => document.querySelector(".pp-line").innerText);
+      ok(covAfter !== covBefore, "the plan's progress changed");
       ok(/1 of \d+ sessions done/.test(await txt(page, ".pp-line")) && /readiness \d+%/.test(await txt(page, ".pp-line")), "readiness appears once there is evidence: " + (await txt(page, ".pp-line")));
       const r1 = Number((await txt(page, ".pp-line")).match(/readiness (\d+)%/)[1]);
       const second = await page.evaluate(() => document.querySelectorAll(".pp-day .pp-check")[1].dataset.id);
@@ -216,7 +216,7 @@ const dlgScroll = page => page.evaluate(() => { const d = document.querySelector
       const s3 = await sessions(page, "ex3"); ok(s3.length >= 4 && ctx.aiCalls.length === nAi, "offline: plan made with no AI call");
       ok(s3.every(t => t.notes && t.notes.length > 10), "with a one-line instruction on each");
       await act(page, "exam-plan", "ex3"); await page.waitForTimeout(300); await auto(page);
-      await page.click(".pp-cov [data-pp=gen]"); await page.waitForTimeout(500);
+      await page.click(".tm-row [data-pp=gen]"); await page.waitForTimeout(500);
       ok(!(await vis(page, "#ppBody")) && /Create|Flashcards|study set|Make/i.test(await page.evaluate(() => document.body.innerText)), "the offer opens the existing card generator (no automatic spend)");
       ok(ctx.aiCalls.length === nAi, "and made no AI call");
       await page.keyboard.press("Escape");
@@ -233,11 +233,12 @@ const dlgScroll = page => page.evaluate(() => { const d = document.querySelector
       const first = await page.evaluate(() => [...document.querySelectorAll("[data-pn]")].map(i => i.value));
       ctx.aiReply = {sessions: []};
       const plan = await page.evaluate(() => ({sessions: SBPREP._state().out.sessions}));
-      ctx.aiReply = {sessions: plan.sessions.slice(0, 2).map((s, i) => ({id: s.id, text: i ? "Do not change this: " : "Sketch the cardiac cycle from memory, then label each drug's site of action."})).map((x, i) => i ? {id: x.id, text: "Stay organized and keep up the good work!"} : x)};
+      ctx.aiReply = {sessions: plan.sessions.slice(0, 2).map((s, i) => ({id: i ? s.id : "S1", text: i ? "Do not change this: " : "Sketch the cardiac cycle from memory, then label each drug's site of action."})).map((x, i) => i ? {id: x.id, text: "Stay organized and keep up the good work!"} : x)};
       const before = plan.sessions[0];
       await page.click("#ppCreate"); await page.waitForTimeout(1000);
       ok(ctx.aiCalls.length === 1 && /examplan|Sessions \(id/.test(JSON.stringify(ctx.aiCalls[0])), "one AI call, for wording only");
       ok(/never change them/.test(JSON.stringify(ctx.aiCalls[0].systemInstruction)), "the prompt tells the model the dates, lengths and material are fixed");
+      ok(/\\nS1 \| /.test(JSON.stringify(ctx.aiCalls[0])) && !JSON.stringify(ctx.aiCalls[0]).includes(before.id + " |"), "sessions go to the AI as short ids (S1, S2…), so an id with \"|\" in it can't come back cut");
       const ss = await sessions(page); const first1 = ss.find(t => t.due === before.date && t.kind === before.kind && t.topicId === (before.topicIds[0]));
       ok(first1 && /Sketch the cardiac cycle/.test(first1.notes) && Math.round(first1.hours * 60) === before.min && first1.due === before.date, "AI wording replaces the instruction but never the date or the minutes");
       ok(ss.filter(t => /Stay organized/.test(t.notes)).length === 0, "generic AI filler is rejected and the standard line kept");

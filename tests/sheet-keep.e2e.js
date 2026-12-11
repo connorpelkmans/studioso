@@ -31,7 +31,7 @@ const SEED = {v: 2, updated: 1, tasks: [], files: [], notes: [], settings: {}, c
       try { await route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify(CARDS)}]}, finishReason: "STOP"}]})}); } catch (e) {}
     });
     await ctx.addInitScript(seed => {
-      window.__SB_TEST = true;
+      window.__SB_TEST = true; window.__SB_ADULT = true;
       try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
         localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } } catch (e) {}
     }, SEED);
@@ -46,7 +46,7 @@ const SEED = {v: 2, updated: 1, tasks: [], files: [], notes: [], settings: {}, c
     /* Create: the sheet closes and the set is built in its own deck, in view (tests/ai-live-set.e2e.js covers that in full);
        there's no job left in a sheet to set aside */
     await openCreate(); await page.waitForSelector("#aiGo");
-    if (!(await page.evaluate(() => document.getElementById("aiPasteD").open))) await page.click("#aiPasteD summary");
+    await page.click('[data-mk-tab="paste"]');
     await page.fill("#aiPaste", TEXT); await page.selectOption("#aiCourse", "c1");
     await page.click("#aiGo"); await page.waitForTimeout(300);
     ok(!(await isOpen()) && !!(await page.$(".ai-live-bar")), "Create closes the sheet and the set is built in its deck");
@@ -59,7 +59,7 @@ const SEED = {v: 2, updated: 1, tasks: [], files: [], notes: [], settings: {}, c
     await away(); await openCreate(); await page.waitForSelector("#aiGo");
     ok(await page.inputValue("#aiPaste") === "", "an empty sheet just closes");
     /* Typed text alone is kept, even with no job */
-    if (!(await page.evaluate(() => document.getElementById("aiPasteD").open))) await page.click("#aiPasteD summary");
+    await page.click('[data-mk-tab="paste"]');
     await page.fill("#aiPaste", "half-written notes"); await page.click('#dlg .sheet-head [data-act="close"]'); await page.waitForTimeout(250);
     await openCreate(); await page.waitForTimeout(250);
     ok(await page.inputValue("#aiPaste") === "half-written notes", "✕ keeps typed text too");

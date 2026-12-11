@@ -79,6 +79,7 @@ const FOUNDER = {on: true, founders: 10, supporters: 100, foundersLeft: 7, suppo
     await act(page, "plan-open"); await page.waitForTimeout(400);
     let t = await sheet(page);
     ok(/Become a Founder/.test(t) && /7 of 10 places left/.test(t) && /80 left/.test(t), "the Pro sheet shows the Founder offer and the places left: " + t.slice(0, 240));
+    ok(/first 10 people on a Yearly plan/.test(t) && !/Quarterly or Yearly/.test(t), "the Founder offer is for Yearly plans only");
     ok(!errs.length, "no page errors: " + errs.join("; "));
     await ctx.close();
 

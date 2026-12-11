@@ -24,7 +24,7 @@ function fakeChrome(opts){
   window.LanguageModel = {
     availability: async () => status,
     create: async o => {
-      log.creates.push({system: ((o.initialPrompts || [])[0] || {}).content || "", activation: !!(navigator.userActivation && navigator.userActivation.isActive), monitor: !!o.monitor});
+      log.creates.push({system: ((o.initialPrompts || [])[0] || {}).content || "", activation: !!(navigator.userActivation && navigator.userActivation.isActive), monitor: !!o.monitor, mode: o.samplingMode || ""});
       if (status !== "available") { const m = new EventTarget(); if (o.monitor) o.monitor(m); for (const x of [0.25, 0.5, 1]) { await new Promise(r => setTimeout(r, 120)); const e = new Event("downloadprogress"); e.loaded = x; m.dispatchEvent(e); } status = "available"; }
       const system = ((o.initialPrompts || [])[0] || {}).content || "";
       return {contextWindow: opts.ctx || 6000, contextUsage: Math.ceil(system.length / 4), destroy(){},
@@ -55,7 +55,7 @@ function fakeChrome(opts){
   const open = async ({status = "available", ctx: cw, key, optIn = true, had} = {}) => {
     const ctx = await b.newContext({viewport: {width: 1100, height: 900}, serviceWorkers: "block"}), net = [];
     await ctx.route(/generativelanguage\.googleapis\.com|anthropic|openai/, r => { net.push(r.request().url()); r.abort(); });
-    await ctx.addInitScript(([o, fake]) => { window.__SB_TEST = true; window.__SB_DEV16 = true; if (o.optIn) window.__SB_DEVICE_AI_TEST = true; (0, eval)(`(${fake})`)(o);
+    await ctx.addInitScript(([o, fake]) => { window.__SB_TEST = true; window.__SB_ADULT = true; window.__SB_DEV16 = true; if (o.optIn) window.__SB_DEVICE_AI_TEST = true; (0, eval)(`(${fake})`)(o);
       localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"}));
       localStorage.setItem("coursework:v2", JSON.stringify({v: 2, updated: 1, tasks: [], files: [], notes: [], events: [], decks: [], settings: {}, courses: [{id: "c1", name: "Biology", code: "BIO 110", color: "#3B6FE0"}]}));
       if (o.had) localStorage.setItem("studyboard:devAIHad", "2026-11-01");
@@ -85,7 +85,7 @@ function fakeChrome(opts){
   { const R = await open();
     const c = await R.p.evaluate(() => { const c = window.__sbDevAI.cfg(); return {provider: c.provider, model: c.model, key: c.key}; });
     ok(c.provider === "device" && c.model === "chrome" && c.key === "device", "no key: the AI built into Chrome is the engine: " + JSON.stringify(c));
-    await R.p.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-setup"; document.body.appendChild(x); x.click(); x.remove(); });
+    await R.p.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-settings"; document.body.appendChild(x); x.click(); x.remove(); });
     await R.p.waitForTimeout(300);
     const sheet = await R.p.evaluate(() => (document.querySelector("dialog[open]") || {}).innerText || "");
     ok(/AI is ready on this computer, no setup needed/.test(sheet) && /Studyboard AI Free 8GB \(Google's Gemini Nano\) runs right here/.test(sheet), "AI Features says it's ready, with nothing to set up");
@@ -98,6 +98,10 @@ function fakeChrome(opts){
     const sch = await R.p.evaluate(() => window.__devLog.prompts[0].schema);
     ok(/"type":"object"/.test(sch) && /"answer"/.test(sch), "the answer's shape is enforced with Chrome's responseConstraint (as JSON Schema)");
     ok(await R.p.evaluate(() => /suitable for a school student/.test(window.__devLog.creates[0].system)), "the instructions keep it suitable for a school student");
+    // Chrome's own setting for how settled the wording is: asked for on the first session; this stand-in browser doesn't have it
+    // (its sessions report no samplingMode), so it's left off from then on
+    const modes = await R.p.evaluate(async () => { await window.__sbDevAI.call({system: "Another.", parts: [{text: "y"}], temperature: 0, schema: {type: "OBJECT", properties: {answer: {type: "STRING"}}}}); return window.__devLog.creates.map(c => c.mode); });
+    ok(modes[0] === "predictable" && modes[modes.length - 1] === "", "the browser is asked for predictable wording, and not again once it shows it has no such setting: " + JSON.stringify(modes));
     const web = await R.p.evaluate(async () => { try { await window.__sbDevAI.call({system: "x", parts: [{text: "y"}], search: true}); return ""; } catch (e) { return e.code + ": " + e.message; } });
     ok(/^device-web/.test(web) && /couldn't find anything on the web/.test(web), "a web lookup that finds nothing says so plainly (no made-up answer): " + web);
     const pdf = await R.p.evaluate(async () => { try { await window.__sbDevAI.call({system: "x", parts: [{inline_data: {mime_type: "application/pdf", data: "JVBERg=="}}]}); return ""; } catch (e) { return e.code; } });
@@ -152,7 +156,14 @@ function fakeChrome(opts){
   { const R = await open({ctx: 1400});
     const r = await R.p.evaluate(async t => { const x = await window.__sbDevAI.call({system: "Summarize.", parts: [{text: t}], schema: {type: "OBJECT", properties: {answer: {type: "STRING"}}}}); return {truncated: x.truncated, len: window.__devLog.prompts[0].text.length}; }, NOTES.repeat(3));
     ok(r.truncated && r.len < NOTES.length, `long material is shortened to fit the model's context (${r.len} of ${NOTES.length * 3} characters) and marked as cut`);
-    ok(await R.p.evaluate(() => /the rest was left out to fit/.test(window.__devLog.prompts[0].text)), "the model is told the rest was left out");
+    ok(await R.p.evaluate(() => /part of this was left out to fit/.test(window.__devLog.prompts[0].text)), "the model is told part was left out");
+    await R.ctx.close(); }
+  // 4b. What's cut comes out of the middle: the request at the end of a long part (the question, "make 6 cards") always arrives
+  { const R = await open({ctx: 1400});
+    const r = await R.p.evaluate(async t => { await window.__sbDevAI.call({system: "Answer the student.", parts: [{text: "THE STUDENT'S PLANNER:\n" + t + "\n\nCONVERSATION SO FAR:\nStudent: hi\nCompanion: Hello!\n\nSTUDENT'S QUESTION: when is my chemistry lab due?"}], schema: {type: "OBJECT", properties: {answer: {type: "STRING"}}}}); return window.__devLog.prompts[0].text; }, NOTES.repeat(3));
+    ok(/STUDENT'S QUESTION: when is my chemistry lab due\?$/.test(r) && /^THE STUDENT'S PLANNER:/.test(r) && /part of this was left out to fit/.test(r), "a long request keeps its start and its question; the middle is what's left out: …" + r.slice(-120).replace(/\n/g, " "));
+    const f = await R.p.evaluate(() => { const jp = "細胞呼吸はグルコースを分解してATPを作る過程である。".repeat(120), parts = [{text: jp + "\n\nこのノートからカードを6枚作ってください。"}]; const cut = window.__sbDevAI.fit(parts, 700); return {cut, len: parts[0].text.length, end: parts[0].text.slice(-12)}; });
+    ok(f.cut && f.len < 900 && /作ってください。$/.test(f.end), `Japanese notes are counted a token a character, so they're cut to really fit (${f.len} characters), request kept`);
     await R.ctx.close(); }
 
   // 5. A student with their own key keeps using it; and in tests the device AI is off unless asked for (other tests stay as they were)
@@ -166,7 +177,7 @@ function fakeChrome(opts){
   // 6. The iPhone app: Apple's on-device model through the StudyboardOnDeviceAI plugin (stood in for here). The page sends a
   //    complete request with the schema's field order spelled out, and retries shorter when the model's context is full
   { const ctx = await b.newContext({viewport: {width: 390, height: 844}, serviceWorkers: "block"});
-    await ctx.addInitScript(() => { window.__SB_TEST = true; window.__SB_DEV16 = true; window.__SB_DEVICE_AI_TEST = true;
+    await ctx.addInitScript(() => { window.__SB_TEST = true; window.__SB_ADULT = true; window.__SB_DEV16 = true; window.__SB_DEVICE_AI_TEST = true;
       const log = window.__appleLog = {calls: []}; let full = true;
       const plugin = {availability: async () => ({status: "available", contextSize: 4096, images: false}),
         generate: async o => { log.calls.push(o); if (full && o.prompt.length > 3000) { full = false; throw Object.assign(new Error("context"), {code: "context"}); } return {json: JSON.stringify({answer: "from Apple", n: o.prompt.length})}; }};
@@ -191,7 +202,7 @@ function fakeChrome(opts){
   //     Apple's cloud model only when the build may use it and the apple_cloud switch is on (the phone's own model when the day's
   //     allowance runs out)
   { const ctx = await b.newContext({viewport: {width: 390, height: 844}, serviceWorkers: "block"});
-    await ctx.addInitScript(() => { window.__SB_TEST = true; window.__SB_DEV16 = true; window.__SB_DEVICE_AI_TEST = true;
+    await ctx.addInitScript(() => { window.__SB_TEST = true; window.__SB_ADULT = true; window.__SB_DEV16 = true; window.__SB_DEVICE_AI_TEST = true;
       const log = window.__appleLog = {calls: [], warm: 0, cancel: [], subs: 0}; const L = {};
       window.__appleQuota = "ok";
       const plugin = {availability: async () => ({status: "available", contextSize: 8192, images: true, api: 2, os: 27, cloud: {status: "available", contextSize: 32768, quota: "ok"}}),
@@ -231,7 +242,7 @@ function fakeChrome(opts){
 
   // 7. Telling the student why Chrome's built-in AI isn't there: removed to free disk space (it downloads again on next use, or can't
   //    until there's room), or this computer can't run it
-  const sheetText = async p => { await p.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-setup"; document.body.appendChild(x); x.click(); x.remove(); }); await p.waitForTimeout(300); const t = await p.evaluate(() => (document.querySelector("dialog[open]") || {}).innerText || ""); await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); return t; };
+  const sheetText = async p => { await p.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "ai-settings"; document.body.appendChild(x); x.click(); x.remove(); }); await p.waitForTimeout(300); const t = await p.evaluate(() => (document.querySelector("dialog[open]") || {}).innerText || ""); await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); return t; };
   const toastText = p => p.evaluate(() => [...document.querySelectorAll(".toast, [role=status], .tst")].map(x => x.innerText).join(" | "));
   { const R = await open({status: "available"});
     ok(await R.p.evaluate(() => !!localStorage.getItem("studyboard:devAIHad")), "when it's ready, Studyboard remembers it was");

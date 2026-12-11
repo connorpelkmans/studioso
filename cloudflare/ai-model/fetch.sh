@@ -1,6 +1,6 @@
 #!/bin/bash
 # Gets Gemma 4 E4B from Hugging Face straight into 16 MiB files in ./public/e4b/<first 8 of its sha256>/, checks the whole
-# download against Google's published sha256 (any mismatch: nothing is kept and the build fails), and adds the headers file.
+# download against the sha256 the app expects, the one Hugging Face lists for the file (any mismatch: nothing is kept and the build fails), and adds the headers file.
 # Run by Cloudflare's build for the "studyboard-ai-model" Worker (build command: bash fetch.sh; deploy: npx wrangler deploy).
 set -euo pipefail
 cd "$(dirname "$0")"

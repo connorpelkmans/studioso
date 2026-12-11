@@ -473,7 +473,7 @@ function SEED(){
     await ctxD.close();
   }
 
-  /* Free plan: maps for everyone; styles beyond the plain colours, embeds, pictures, any colour, PDF and lecture links, Colour by Knowledge are Pro */
+  /* Free plan: maps for everyone; styles beyond the plain colours, embeds, pictures, any colour, PDF and lecture links are Pro (Colour by Knowledge is free) */
   {
     const fctx = await mkCtx(null, {free: true}), fp = await open(fctx), sheet = async () => (await fp.locator("#dlg[open] .plan-sheet").count()) ? await fp.textContent("#dlg[open]") : "";
     const reopen = async () => { await fp.keyboard.press("Escape"); await fp.waitForTimeout(200); if (!(await fp.locator(".cm-node").count())) { await act(fp, "cm-open", "c2", {kind: "course", map: "m1"}); await fp.waitForSelector(".cm-node"); } };
@@ -494,8 +494,8 @@ function SEED(){
     ok(await fp.getAttribute(".cm-canvas", "data-pk") === "t_lavender", "and the map keeps its free style");
     // Colour by Knowledge
     await fp.click('.cm-tools [data-cm="know"]'); await fp.waitForTimeout(300);
-    ok(/Colour by Knowledge is part of Studyboard Pro/.test(await sheet()), "free: Colour by Knowledge opens the Pro sheet");
-    await reopen();
+    ok(!(await sheet()) && await fp.evaluate(() => SBCMAP.state().know) && await fp.locator(".cm-legend").count() >= 1, "free: Colour by Knowledge is free, and turns on with its key");
+    await fp.click('.cm-tools [data-cm="know"]'); await fp.waitForTimeout(200);
     // an idea's Attach menu: everything there is Pro
     await tap(fp, "idea:a"); await fp.click('.cm-panel [data-cm="menu"][data-v="attach"]'); await fp.waitForSelector(".cm-menu");
     ok(await fp.locator(".cm-menu .pro-badge").count() === 5, "free: Attach's Flashcards and Questions, PDF Page, Lecture Moment, Picture and Video are marked Pro");

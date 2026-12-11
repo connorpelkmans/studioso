@@ -301,7 +301,7 @@ const SBICS = (() => {
     const list = x => Array.isArray(x) ? x : x && typeof x === "object" ? Object.values(x) : [];
     const settings = (data && data.settings) || {};
     const courses = {}; list(data && data.courses).forEach(c => { if (c && c.id) courses[c.id] = c; });
-    const courseOk = id => { const c = id && courses[id]; if (!c) return !hide.has(NONE); return !c.archived && !hide.has(String(c.id)); };
+    const courseOk = id => { const c = id && courses[id]; if (!c) return !hide.has(NONE); return !c.archived && !c.dropped && !hide.has(String(c.id)); };
     const label = c => String(c.code || c.name || "").trim();
     const link = (kind, id) => o.appUrl ? o.appUrl + (o.appUrl.includes("?") ? "&" : "?") + kind + "=" + encodeURIComponent(id) : "";
     const local = (d, t) => d.replace(/-/g, "") + "T" + t.replace(":", "") + "00";
@@ -350,7 +350,7 @@ const SBICS = (() => {
     if (o.classes) {
       const until = o.classesUntil || addD(today, 112);
       Object.values(courses).forEach(c => {
-        if (!c || !c.id || c.archived || hide.has(String(c.id))) return;
+        if (!c || !c.id || c.archived || c.dropped || hide.has(String(c.id))) return;
         const created = typeof c.created === "number" && isFinite(c.created) ? todayIn(tz, c.created) : "";
         const start = o.classesFrom || (created && created > addD(until, -240) ? created : addD(today, -28));
         meetingsOf(c).forEach(m => {

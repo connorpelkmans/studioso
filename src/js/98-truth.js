@@ -405,7 +405,7 @@ window.SBTRUTH = (() => {
     const st0 = styleOf(q);
     // never about their own things ("who wrote my bio syllabus?", "what's in my notes"): only their data can answer that
     if (/\b(my|mine|our|i|i'm|i've)\b/i.test(q) && !/\b(how (do|can|should) i|can i|should i|i don'?t (get|understand)|explain)\b/i.test(q)) return null;
-    const prevTxt = o.prev && o.prev.q ? `EARLIER IN THIS CHAT the student asked "${clip(o.prev.q, 200)}" and was told "${clip(o.prev.a, 500)}". The new question follows on from that: answer the new question itself (an example, a name, a list, the next part), and never repeat the earlier answer.\n\n` : "";
+    const prevTxt = o.prev && o.prev.q ? `EARLIER IN THIS CHAT the student asked "${clip(o.prev.q, 200)}" and was told "${clip(o.prev.a, 500)}". The new question follows on from that. When it only names something new ("what about X?", "and Y?"), it is the earlier question asked about that instead: answer it just as fully, with the actual facts. Otherwise answer the new question itself (an example, a name, a list, the next part). Never repeat the earlier answer.\n\n` : "";
     const r = await aiCall({task: "assist", fast: true, maxTokens: st0 ? Math.max(450, st0.tokens) : 450, temperature: 0, quiet: true, signal: o.signal, onPartial: o.onPartial, schema: {type: "OBJECT", properties: {answer: {type: "STRING"}, sure: {type: "BOOLEAN"}}, required: ["answer", "sure"]},
       system: "You answer a student's school question from your own knowledge, like a good teacher. The first sentence answers exactly what they asked. Then add 1 to 3 sentences with the most useful detail, or list every item when they ask for several things (types, stages, examples, each one). Only state facts you are certain of. If you are not sure, set sure to false. Plain text, no markdown." + (st0 ? st0.say : level || ""),
       parts: [{text: `${prevTxt}THE STUDENT ASKS: ${q}`}]});
@@ -510,7 +510,7 @@ window.SBTRUTH = (() => {
     // (filler isn't the topic: "whats MAIN again" looked up "again" and found the film Singham Again)
     const keys = (low(q).replace(/\b(again|still|now|exactly|anyway|tho|though|remind me|real quick|quickly|pls|please)\b/g, " ").replace(/\b(ww ?(1|i)|world war (1|i|one))\b/g, "wwi").replace(/\b(ww ?(2|ii)|world war (2|ii|two))\b/g, "wwii").match(/[a-z0-9]+/g) || []).filter(w => !QSTOP.has(w) && (w.length > 2 || /^(id|ego)$/.test(w)));
     // a follow-up ("in feet?", "who wrote it?", "give an example of each"): looked up with the earlier question's topic
-    const look = o.search || q, prevTxt = o.prev && o.prev.q ? `EARLIER IN THIS CHAT the student asked "${clip(o.prev.q, 200)}" and was told "${clip(o.prev.a, 500)}". The new question follows on from that: answer the new question itself (an example, a name, a list, the next part), and never repeat the earlier answer.\n\n` : "";
+    const look = o.search || q, prevTxt = o.prev && o.prev.q ? `EARLIER IN THIS CHAT the student asked "${clip(o.prev.q, 200)}" and was told "${clip(o.prev.a, 500)}". The new question follows on from that. When it only names something new ("what about X?", "and Y?"), it is the earlier question asked about that instead: answer it just as fully, with the actual facts. Otherwise answer the new question itself (an example, a name, a list, the next part). Never repeat the earlier answer.\n\n` : "";
     const mine = window.SBSEARCH ? await SBSEARCH.retrieve(look, Object.assign({max: 5, chars: 900, wait: 800, readWait: 2, semWait: 2500}, typeof DEVAI !== "undefined" && DEVAI.kind === "litert" ? {max: 8, chars: 1500} : {})).catch(() => null) : null;
     // (the search finding nothing on it, or not the note that has it: their notes read directly, a word spelled a little differently
     // counting, "countertransfrence", "peplau's phases", "my freud notes")
@@ -719,14 +719,26 @@ window.SBTRUTH = (() => {
     if ((s.match(/\?/g) || []).length >= 3 || s.split(/\s+/).length > 60) return "reason";
     return "";
   }
-  // what to say instead (pro: they have Pro but chose Free on the device, so it's a switch in AI Settings, not a plan)
-  function hardReply(kind, pro){
+  // Pro is named, with its button, at most once every 7 days on a device, and never within a day of a Pro sheet or while the app is
+  // keeping quiet after a limit or the free weeks ending (reviewQuiet in 01-helpers.js). In between, the reply only says the question
+  // is too much for the model on the device. The chat and Ask share the one count. True when Pro may be named now (and counts it).
+  const PITCH_KEY = "studyboard:hardPitchAt", PITCH_EVERY = 7 * 864e5;
+  function hardPitch(){
+    try { const n = k => Number(localStorage.getItem(k)) || 0, now = Date.now(), last = n(PITCH_KEY);
+      if ((last <= now && now - last < PITCH_EVERY) || Math.abs(now - n("studyboard:proShownAt")) < 864e5 || now < n("studyboard:reviewQuietUntil")) return false;
+      localStorage.setItem(PITCH_KEY, String(now)); return true;
+    } catch (e) { return false; }
+  }
+  // what to say instead (pro: they have Pro but chose Free on the device, so it's a switch in AI Settings, not a plan;
+  // quiet: Pro isn't named this time, see hardPitch)
+  function hardReply(kind, pro, quiet){
     const what = {work: "Worked problems like this need careful step-by-step working, and Studyboard AI Free on your device often gets a step wrong.",
       reason: "This one takes several steps of reasoning, and Studyboard AI Free on your device can't do that reliably.",
       long: "A full, detailed explanation is more than Studyboard AI Free on your device does well: it tends to repeat itself or get details wrong."}[kind] || "";
+    if (quiet && !pro) return `${what} So I won't give you a weak answer.\n\nA shorter question on the same topic, like what something means, is one I can answer here.`;
     const pro2 = kind === "work" ? "works it through properly and shows each step" : kind === "long" ? "writes the full explanation properly, from your own material" : "works through it properly";
     return `${what} So rather than give you a weak answer, I'll point you to Studyboard AI Pro, which ${pro2}.${pro ? " You have Pro, so switch to it in AI Settings." : ""}\n\nA shorter question on the same topic, like what something means, is one I can answer here.`;
   }
 
-  return {norm, nonAnswer, knowledge, hard, hardReply, range, facts, followUp, afterThat, courseIn, steps, specifics, unsupported, web, webText, general, research, openAlex, wiktionary, courseNamed};
+  return {norm, nonAnswer, knowledge, hard, hardReply, hardPitch, range, facts, followUp, afterThat, courseIn, steps, specifics, unsupported, web, webText, general, research, openAlex, wiktionary, courseNamed};
 })();

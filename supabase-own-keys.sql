@@ -1,6 +1,7 @@
--- Studyboard: which accounts may use their own paid AI key (Claude, ChatGPT)
--- Everyone else uses a free Gemini key or Studyboard AI with Pro. The app reads this when signed in
--- (src/js/01-ai.js, AI_OWNKEYS) and remembers the answer on the device.
+-- Studyboard: which accounts may use an AI key of their own: a free Gemini key or a Claude API key
+-- Nobody else can add a key (ChatGPT keys are never used, for anyone); they use the free AI on their computer, the free trial, or
+-- Studyboard AI Pro with Pro. The app reads this when signed in (src/js/01-ai.js, AI_OWNKEYS, aiGemAllowed) and remembers the
+-- answer on the device. A Gemini key also needs the account to be 18 or older (Google's terms).
 --   Allow:  select public.studyboard_grant_own_keys('student@example.com', 'why');
 --   Revoke: select public.studyboard_revoke_own_keys('student@example.com');
 
@@ -29,7 +30,7 @@ begin
   insert into public.studyboard_own_key_access as a (user_id, allowed, note, updated_at)
   values (uid, true, left(p_note, 500), now())
   on conflict (user_id) do update set allowed = true, note = coalesce(excluded.note, a.note), updated_at = now();
-  return 'Own paid AI keys are allowed for ' || trim(p_email);
+  return 'Gemini and Claude keys of their own are allowed for ' || trim(p_email);
 end $$;
 
 create or replace function public.studyboard_revoke_own_keys(p_email text) returns text
@@ -42,7 +43,7 @@ begin
   select u.id into uid from auth.users u where lower(u.email) = lower(trim(p_email));
   if not found then return 'No account has that email'; end if;
   update public.studyboard_own_key_access set allowed = false, updated_at = now() where user_id = uid;
-  return 'Own paid AI keys are off again for ' || trim(p_email);
+  return 'Keys of their own are off again for ' || trim(p_email);
 end $$;
 
 -- Only you (SQL Editor) or the service role can run these

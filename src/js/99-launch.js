@@ -7,7 +7,11 @@
       and sync after the update) and asks to update; older than "nudge" gets a gentle, dismissible "An update is ready".
    3. Invite rewards. Your invite links carry your code (?ref=); a new account that opens one records who invited it. 3 friends who
       join and come back on another day = a month of Pro's features (no Studyboard AI Pro, the free plan's storage), up to 6 a year.
-   4. What's New: after an update, one short card of the 2 or 3 biggest changes, once, when the student isn't busy. */
+   4. What's New: after an update, one short card of the 2 or 3 biggest changes, once, when the student isn't busy.
+   5. Anonymous usage totals (Settings, Share Anonymous Usage Totals; off with Do Not Track or Global Privacy Control). During the day
+      the device notes which parts of Studyboard were used (a list of names like "flashcards" or "focus", no counts per part), how
+      many focus minutes and how many flashcard reviews, and how long the day's first opening took (a range, like "1 to 2 seconds"). The next day it sends that once, with the browser's language (two letters),
+      and forgets it. The server adds each to that day's totals. No account id, device id, content, times or IP address is sent or kept. */
 (() => {
   const DAY_KEY = "studyboard:checkinDay", POL_KEY = "studyboard:versionPolicy", REF_KEY = "studyboard:ref", MYREF_KEY = "studyboard:myRef",
     REW_KEY = "studyboard:refRewards", NEW_KEY = "studyboard:whatsNew", NUDGE_KEY = "studyboard:nudgeSeen";
@@ -114,10 +118,87 @@
       }
     } catch (e) {} finally { busy = false; }
     claim();
+    sendUsage();
   }
   setTimeout(() => checkin(), 3000);
   setInterval(() => checkin(), 30 * 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) checkin(); });
+
+  /* ---------- anonymous usage totals ---------- */
+  const USE_KEY = "studyboard:usage", USE_SEND = "studyboard:usageSend", USE_PREF = "studyboard:usageTotals";
+  const useOn = () => {
+    const s = ls.get(USE_PREF); if (s === "on") return true; if (s === "off") return false;
+    try { if (navigator.globalPrivacyControl === true || navigator.doNotTrack === "1" || navigator.doNotTrack === "yes" || window.doNotTrack === "1" || navigator.msDoNotTrack === "1") return false; } catch (e) {}
+    return true;
+  };
+  const useKey = k => String(k || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24);
+  // the day's tally; a tally from an earlier day waits in USE_SEND (only the newest one) until it's sent
+  function tally(){
+    const today = todayISO(); let t = ls.json(USE_KEY);
+    if (t && t.day !== today) { if (/^\d{4}-\d{2}-\d{2}$/.test(t.day) && Object.keys(t.f || {}).length) ls.set(USE_SEND, JSON.stringify(t)); t = null; }
+    return t && typeof t === "object" ? t : {day: today, f: {}, focus: 0, cards: 0};
+  }
+  function mark(key, more){
+    if (!useOn() || quiet()) return;
+    const k = useKey(key); if (!k) return;
+    const t = tally(); let changed = !t.f[k];
+    t.f[k] = 1;
+    if (more && more.focus > 0) { t.focus = Math.min(1440, (Number(t.focus) || 0) + Math.round(more.focus)); changed = true; }
+    if (more && more.cards > 0) { t.cards = Math.min(20000, (Number(t.cards) || 0) + more.cards); changed = true; }
+    if (changed || ls.get(USE_KEY) === null) ls.set(USE_KEY, JSON.stringify(t));
+  }
+  let sending = false;
+  async function sendUsage(){
+    if (sending || quiet()) return;
+    tally();   // a finished day moves to the outbox
+    const t = ls.json(USE_SEND); if (!t) return;
+    if (!useOn() || !(Date.parse(todayISO()) - Date.parse(t.day) <= 3 * 864e5)) { ls.del(USE_SEND); return; }   // too old: dropped, not sent late
+    const c = cfg(); if (!c || !c.url || !c.key) return;
+    const lang = String((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase().split("-")[0];
+    const args = {p_day: t.day, p_features: Object.keys(t.f || {}).slice(0, 40), p_lang: /^[a-z]{2,3}$/.test(lang) ? lang : "", p_focus: Number(t.focus) || 0, p_cards: Number(t.cards) || 0, p_load: typeof t.load === "string" ? t.load : ""};
+    sending = true;
+    try {
+      let okd = false;
+      if (signedIn()) { const {error} = await sb.rpc("studyboard_usage_report", args); okd = !error || /PGRST202|not find the function|404/i.test(String(error.code || "") + " " + String(error.message || "")); }
+      else {
+        const r = await fetch(c.url.replace(/\/$/, "") + "/rest/v1/rpc/studyboard_usage_report", {method: "POST", cache: "no-store",
+          headers: {apikey: c.key, Authorization: "Bearer " + c.key, "Content-Type": "application/json"}, body: JSON.stringify(args)});
+        okd = r.ok || r.status === 404;
+      }
+      if (okd) ls.del(USE_SEND);   // sent (or the server doesn't take reports yet): either way, never sent twice
+    } catch (e) {} finally { sending = false; }
+  }
+  // what counts as using a part of Studyboard: opening its tab, or one of its buttons (by the start of the button's action name)
+  hook("render", tab => { if (typeof tab === "string" && tab) mark("tab_" + tab); noteLoad(); });
+  // how long the app took to open, the day's first opening, as a range (a tab opened in the background is slow for its own reasons)
+  const shownAtStart = document.visibilityState === "visible";
+  let loadNoted = false;
+  function noteLoad(){
+    if (loadNoted) return; loadNoted = true;
+    if (!shownAtStart || !useOn() || quiet()) return;
+    try {
+      const t = tally(); if (t.load) return;
+      const ms = performance.now();
+      t.load = ms < 1000 ? "under_1s" : ms < 2000 ? "1_2s" : ms < 4000 ? "2_4s" : ms < 8000 ? "4_8s" : "over_8s";
+      ls.set(USE_KEY, JSON.stringify(t));
+    } catch (e) {}
+  }
+  hook("lms-connect", () => { mark("school_sync"); });
+  hook("fc-rated", () => mark("study_cards", {cards: 1}));
+  hook("stats-focus", e => { if (e && e.minutes > 0) mark("focus", {focus: Number(e.minutes) || 0}); });
+  hook("room", e => { if (e && e.type === "join") mark("study_room"); });
+  const ACTS = [[/^lrn-/, "learn"], [/^mt-/, "match"], [/^(exam-|prep-)/, "exam_prep"], [/^ws-/, "writing_studio"], [/^cm-/, "concept_map"],
+    [/^wb-/, "whiteboard"], [/^pr-/, "presentations"], [/^bd-/, "breakdown"], [/^xs-/, "exam_sheet"], [/^tb-/, "teach_back"], [/^pdt-/, "pdf_tools"],
+    [/^invite-friends$/, "invites"]];
+  document.addEventListener("click", e => {
+    try { const a = e.target && e.target.closest && e.target.closest("[data-act]"), act = a && a.getAttribute("data-act"); if (!act) return;
+      const hit = ACTS.find(x => x[0].test(act)); if (hit) mark(hit[1]); } catch (x) {}
+  }, true);
+  try { if (typeof aiCall === "function") { const orig = aiCall; aiCall = async function(o){ const r = await orig.apply(this, arguments); try { if (!(o && o.auto)) mark("ai"); } catch (e) {} return r; }; } } catch (e) {}
+  hook("menu", () => {
+    const on = useOn();
+    return `<button data-act="usage-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Share Anonymous Usage Totals<span class="sub">${on ? "On. Once a day, adds one to the totals for the parts of Studyboard you used (like Flashcards or Focus), with no account, device or content. Tap to turn off." : "Off. Nothing about how you use Studyboard is sent. Tap to turn on and help us see what to improve."}</span></span></button>`;
+  });
 
   /* ---------- invite rewards ---------- */
   // ?ref=CODE on the link someone shared: kept for 14 days, until there's an account to record it on
@@ -192,6 +273,7 @@
   }
   // links other parts of the app share (group invites, decks) carry your code once you've opened Invite Friends
   window.SBINVITE = {open: inviteSheet, myCode: () => ls.get(MYREF_KEY) || "", checkin: () => checkin(true), claim, verdict, cmp};
+  window.SBUSE = {mark, on: useOn, send: sendUsage, tally: () => ls.json(USE_KEY)};
   // fetch your code quietly once signed in, so the first group invite already carries it
   setTimeout(async () => { if (!ls.get(MYREF_KEY) && signedIn() && !quiet()) { try { const {data} = await sb.rpc("studyboard_my_invites", {p_device: devId()}); if (data && data.code) ls.set(MYREF_KEY, data.code); } catch (e) {} } }, 8000);
 
@@ -221,7 +303,7 @@
     return notes;
   }
   function whatsNew(notes){
-    ls.set(NEW_KEY, JSON.stringify({v: ver()}));
+    ls.set(NEW_KEY, JSON.stringify({v: ver()})); window.__sbWhatsNewShown = true;   // one card a visit: the survey (99-pmf.js) waits
     openSheet(`<form class="sheet wn-sheet">${head("What's New in Studyboard")}<div class="sheet-body"><ul class="wn-list">${notes.map(n => `<li><b>${esc(n[0])}</b><span>${esc(n[1])}</span>${n[2] ? `<button type="button" class="link-btn" data-act="${esc(n[2].act)}">${esc(n[2].label)}</button>` : ""}</li>`).join("")}</ul>
       <p class="mini">Version ${esc(ver())}</p></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Got It</button></div></form>`);
     const done = () => { dlg.removeEventListener("close", done); setTimeout(() => fire("good-moment", "whats-new"), 600); };
@@ -242,6 +324,12 @@
 
   hook("act", act => {
     if (act === "sb-update") { doUpdate(); return true; }
+    if (act === "usage-toggle") {
+      const on = !useOn(); ls.set(USE_PREF, on ? "on" : "off");
+      if (!on) { ls.del(USE_KEY); ls.del(USE_SEND); }
+      toast(on ? "Anonymous usage totals are on" : "Anonymous usage totals are off");
+      setTimeout(menuSheet, 40); return true;
+    }
     if (act === "invite-friends") { const go = () => inviteSheet(); if (dlg.open) { dlg.close(); setTimeout(go, 40); } else go(); return true; }
     return false;
   });

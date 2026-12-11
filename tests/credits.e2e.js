@@ -231,7 +231,8 @@ const CFG = {rows: {paywall: true, item_purchases: true, plus_plan: true, prices
     await page.waitForSelector(".plan-sheet .plan-plus", {timeout: 5000});
     const plusTxt = await page.textContent(".plan-sheet .plan-plus");
     ok(/\$2\.99/.test(plusTxt) && /Studyboard AI Pro/.test(plusTxt), "the Pro sheet offers Studyboard Plus at $2.99 without Studyboard AI Pro");
-    ok(/Not in Plus/.test(await page.textContent(".plan-compare")), "the comparison says Studyboard AI Pro isn't in Plus");
+    // (E1: the comparison table is gone from the Pro sheet; the Plus offer itself says it comes without Studyboard AI Pro)
+    ok(await page.locator(".plan-sheet .plan-compare").count() === 0 && /except the built-in Studyboard AI Pro/.test(plusTxt), "the Plus offer says Studyboard AI Pro isn't in Plus: " + plusTxt);
 
     // A balance that changed on the server (a refund taking credits back) shows when the shop opens, not the remembered one
     const stale = await page.evaluate(async () => {

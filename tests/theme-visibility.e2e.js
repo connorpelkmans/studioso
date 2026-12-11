@@ -1,12 +1,16 @@
 // node tests/theme-visibility.e2e.js (Playwright + Chromium) Hidden themes
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
+const PS = require("./pack-server"), ENT = require("./ent-token-fixture");
 const root = path.join(__dirname, "..");
 const MIME = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2"};
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, "http://x"); let p = decodeURIComponent(u.pathname); if (p === "/") p = "/index.html";
   const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end("no"); return; }
-  res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(res);
+  res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"});
+  // a Pro theme comes as a server pack (THEME-PACKS.md); its grant is signed with the tests' key (tests/ent-token-fixture.js)
+  if (f === path.join(root, "bundle", "app.js")) { res.end(ENT.patchApp(fs.readFileSync(f, "utf8"))); return; }
+  fs.createReadStream(f).pipe(res);
 });
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 const VISIBLE = {
@@ -25,6 +29,7 @@ const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
   const browser = await chromium.launch({executablePath});
   try {
     const ctx = await browser.newContext({serviceWorkers: "block"});
+    await PS.route(ctx, () => ({kind: "session", ttl: 3600}));   // the theme-pack server (here the paywall is off: every pack)
     await ctx.addInitScript(() => { try { window.__SB_TEST = true; localStorage.setItem("sb:onboarded", "1"); } catch (e) {} });
     const page = await ctx.newPage(); const errs = []; page.on("pageerror", e => errs.push(e.message));
     await page.goto(base); await page.waitForFunction(() => window.SBThemes && window.SBTP && window.StudyboardSounds && window.__sbCollPreview, null, {timeout: 40000});
@@ -62,7 +67,7 @@ const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
     ok(JSON.stringify(await page.evaluate(() => window.__asked[0])) === JSON.stringify(["studyboard_theme_access", "user_id", "u1"]), "it reads the signed-in account's own row");
     ok(hidden.every(id => l.some(s => s.id === id)), "with access, every hidden theme is back");
     ok(g.season.length === 4 && g.world.length === 11 && g.majors.length === 19, "with access, the whole of Seasons, World and Fields show");
-    ok(await page.evaluate(() => { const C = __sbCollPreview; if (!C.owns("skin", "venice")) C.start("venice"); const on = C.shown() === "venice"; C.end(); return on; }), "with access, a hidden theme can be used again");
+    ok(await page.evaluate(async () => { const C = __sbCollPreview; await SBPACKS.want("venice"); if (!C.owns("skin", "venice")) await C.start("venice"); const on = C.shown() === "venice"; C.end(); return on; }), "with access, a hidden theme can be used again (its pack from the server)");
     ok(/"on":true/.test(await page.evaluate(() => localStorage.getItem("studyboard:theme-access"))), "access is remembered for the next start");
 
     await page.evaluate(() => SBThemes.fake(null, null));

@@ -1556,12 +1556,14 @@ const owns = (kind, id) => {
 /* The theme from last time is painted before any script runs (the snippet in <head>) */
 const SKIN_HOLD = (() => { try { return localStorage.getItem("studyboard:skin") || ""; } catch (e) { return ""; } })(), SKIN_HOLD_UNTIL = Date.now() + 10000;
 const skinHeld = id => !!SKIN_HOLD && id === SKIN_HOLD && Date.now() < SKIN_HOLD_UNTIL && typeof PLAN !== "undefined" && !!PLAN && typeof PLAN.settled === "function" && !PLAN.settled();
-const skinOk = id => owns("skin", id) || skinHeld(id);
+// A Pro theme shows only once its pack is here (20-packs.js): until then, or if it can't come, the plain theme does
+const packOk = id => typeof SBPACKS === "undefined" || !SBPACKS.usable || SBPACKS.usable(id);
+const skinOk = id => (owns("skin", id) || skinHeld(id)) && packOk(id);
 if (SKIN_HOLD) setTimeout(() => { try { if (document.documentElement.dataset.skin === SKIN_HOLD && !owns("skin", SKIN_HOLD)) applySkin(); } catch (e) {} }, 10050);
 // The theme actually on screen
 // Test handle (only when a test page sets window.__SB_TEST)
 if (window.__SB_TEST) window.__sbOwns = (kind, id) => owns(kind, id);
-const effSkinId = () => { const id = ((state.settings && state.settings.style) || {}).skin || "classic"; return SKINS.some(x => x.id === id) && owns("skin", id) ? id : "classic"; };
+const effSkinId = () => { const id = ((state.settings && state.settings.style) || {}).skin || "classic"; return SKINS.some(x => x.id === id) && owns("skin", id) && packOk(id) ? id : "classic"; };
 const styleCfg = () => Object.assign({skin: "classic", card: "index", note: "classic", pin: "pin"}, (state.settings && state.settings.style) || {});
 
 const CP_MAX = 3, CP_MS = 5 * 60000, CP_KEYS = ["skin", "skinAt", "card", "cardAuto", "pin", "pinAuto", "pinPicked", "note", "noteAuto", "notePicked"];
@@ -1573,7 +1575,11 @@ function cpState(){
 }
 function cpActive(){ const a = cpState().active; return a && a.until > Date.now() ? a : null; }
 function cpIsPro(){ return !STORE.paywall || (typeof PLAN !== "undefined" && !!PLAN && PLAN.isPro()); }
-function cpLeft(){ return Math.max(0, CP_MAX - cpState().used.length); }
+// (the server counts previews: what it said last is the most there can be)
+function cpLeft(){ const c = state && state.settings && state.settings.collPreview, srv = c && Number.isInteger(c.left) ? c.left : CP_MAX; return Math.max(0, Math.min(srv, CP_MAX - cpState().used.length)); }
+// A Pro collection's theme comes in its pack (20-packs.js): the server hands it out for a preview and counts it
+const cpPack = id => typeof SBPACKS !== "undefined" && SBPACKS.has && SBPACKS.has(id);
+let cpBusy = false, cpResume = null;
 function cpItems(id){
   const out = {skin: [id], card: [], pin: [], sticker: []};
   try { const r = window.SBTP && window.SBTP.rec ? window.SBTP.rec(id) : null; if (r) { if (r.pack) out.sticker.push(r.pack); (r.pins || []).forEach(x => out.pin.push(x)); if (r.card) out.card.push(r.card); } } catch (e) {}
@@ -1585,7 +1591,7 @@ function cpBtn(id){ return cpCanStart(id) ? `<button type="button" class="btn sm
 function cpNote(){
   if (cpIsPro()) return "";
   const a = cpActive(), n = cpLeft();
-  return `<p class="mini cp-note">${a ? "A preview is running." : n ? `Free previews left: <b>${n} of ${CP_MAX}</b>. Try a Pro collection for 5 minutes, once each.` : `You've used all ${CP_MAX} free previews. Go Pro to use any collection.`}</p>`;
+  return `<p class="mini cp-note">${a ? "A preview is running." : n ? `<b>${n} free ${n === 1 ? "preview" : "previews"} left.</b> Try a Pro collection for 5 minutes, once each.` : `You've used all ${CP_MAX} free previews. Go Pro to use any collection.`}</p>`;
 }
 function cpBanner(){
   let el = document.getElementById("cpBanner"); const a = cpActive();
@@ -1599,31 +1605,74 @@ function cpBanner(){
   const t = el.querySelector(".cp-txt"), txt = `Previewing ${name}: ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} left`;
   if (t && t.textContent !== txt) t.textContent = txt;
 }
-function cpStart(id){
+async function cpStart(id){
   if (!cpCanStart(id)) {
     toast(cpActive() ? "Finish your current preview first." : cpState().used.includes(id) ? "You already previewed that collection." : cpLeft() ? "This collection is part of Studyboard Pro." : `You've used all ${CP_MAX} free previews. Go Pro to use any collection.`);
     return;
   }
+  if (cpBusy) return;
+  let ms = CP_MS, left = null;
+  if (cpPack(id)) {
+    cpBusy = true;
+    let r; try { SBPACKS.hold(id, true); r = await SBPACKS.preview(id); } finally { cpBusy = false; }
+    if (!r.ok) {
+      SBPACKS.hold(id, false);
+      const why = (r.info && r.info.why) || r.why;
+      if (why === "none") { cpSetLeft(0); toast(`You've used all ${CP_MAX} free previews. Go Pro to use any collection.`); }
+      else if (why === "used") toast("You already previewed that collection.");
+      else if (r.why === "offline" || r.why === "timeout") toast("Previews need an internet connection. Try again when you're online.");
+      else if (r.why === "busy") toast("Too many previews at once. Try again in a few minutes.");
+      else toast("The preview couldn't start right now. Try again in a moment.");
+      try { if (document.querySelector(".sheet.ui-shop")) styleShop(); } catch (e) {}
+      return;
+    }
+    if (r.kind === "preview") ms = Math.max(0, Math.min(CP_MS + 60000, r.ms));
+    if (Number.isInteger(r.left)) left = r.left;
+    if (!cpCanStart(id)) { SBPACKS.endPreview(id); SBPACKS.hold(id, false); return; }
+  }
   const raw = (state.settings && state.settings.style) || {}, prev = {};
   CP_KEYS.forEach(k => { if (k in raw) prev[k] = raw[k]; });
-  state.settings = Object.assign({}, state.settings, {collPreview: {used: cpState().used.concat(id), active: {id, until: Date.now() + CP_MS, prev}}});
+  const cp = {used: cpState().used.concat(id), active: {id, until: Date.now() + ms, prev}};
+  if (left != null) cp.left = left;
+  state.settings = Object.assign({}, state.settings, {collPreview: cp});
   saveStyle({skin: id});
   try { applySkin(); render(); } catch (e) { console.warn(e); }
   cpBanner();
   toast(`Previewing ${(skinOf(id) || {}).name || "the collection"} for 5 minutes. ${cpLeft()} of ${CP_MAX} previews left.`);
   try { if (document.querySelector(".sheet.ui-shop")) styleShop(); } catch (e) {}
 }
+function cpSetLeft(n){ const c = state.settings && state.settings.collPreview; state.settings = Object.assign({}, state.settings, {collPreview: Object.assign({used: [], active: null}, c, {left: n})}); try { saveSettings(); } catch (e) {} }
 function cpEnd(auto){
   const c = cpState(), a = c.active; if (!a) return;
   const style = Object.assign({}, (state.settings && state.settings.style) || {}), prev = a.prev && typeof a.prev === "object" ? a.prev : {};
   if (!cpIsPro()) CP_KEYS.forEach(k => { if (k in prev) style[k] = prev[k]; else delete style[k]; });
-  state.settings = Object.assign({}, state.settings, {style, collPreview: {used: c.used, active: null}}); saveSettings();
+  state.settings = Object.assign({}, state.settings, {style, collPreview: Object.assign({}, state.settings.collPreview, {used: c.used, active: null})}); saveSettings();
+  // the preview's pack goes with it
+  if (cpPack(a.id)) { SBPACKS.endPreview(a.id); SBPACKS.endPreview("sfx"); SBPACKS.hold(a.id, false); }
   try { applySkin(); render(); } catch (e) { console.warn(e); }
   cpBanner();
   toast(cpIsPro() ? "Preview ended." : auto ? "Your preview ended. Your theme is back." : "Preview ended. Your theme is back.");
   try { if (document.querySelector(".sheet.ui-shop")) styleShop(); } catch (e) {}
 }
-function cpTick(){ try { const c = cpState(); if (c.active && c.active.until <= Date.now()) cpEnd(true); else cpBanner(); } catch (e) {} }
+function cpTick(){
+  try {
+    const c = cpState(), a = c.active;
+    if (a && a.until <= Date.now()) { cpEnd(true); return; }
+    // a preview's pack is only ever in memory: after a reload (or if the server's clock says it's over) the server is asked again,
+    // and it decides whether any of the preview is left
+    if (a && cpPack(a.id) && !SBPACKS.ready(a.id) && !cpBusy && !cpResume) {
+      SBPACKS.hold(a.id, true);
+      cpResume = SBPACKS.preview(a.id).then(r => {
+        cpResume = null;
+        const cur = cpState().active; if (!cur || cur.id !== a.id) { SBPACKS.endPreview(a.id); return; }
+        if (!r.ok || r.kind !== "preview" || r.ms <= 1000) { cpEnd(true); return; }
+        cur.until = Math.min(cur.until, Date.now() + r.ms); saveSettings();
+        try { applySkin(); } catch (e) {}
+      });
+    }
+    cpBanner();
+  } catch (e) {}
+}
 setInterval(cpTick, 1000);
 document.addEventListener("visibilitychange", cpTick);
 window.__sbCollPreview = {get state(){ return state; }, start: cpStart, end: cpEnd, tick: cpTick, canStart: cpCanStart, left: cpLeft, status: cpState, items: cpItems, shown: effSkinId, owns};
@@ -2092,6 +2141,7 @@ const AI_ACTS = {
   "nu-skip": el => { nuSkips().ids.push(el.dataset.id); nuSkipSave(); if (!/^study:/.test(el.dataset.id)) nufbAdd("skip", state.tasks[el.dataset.id]); render(); },
   "nu-more": el => { ui.nuMore = !ui.nuMore; const c = el.closest(".next-up"); if (c) c.classList.toggle("nu-open", ui.nuMore); el.setAttribute("aria-expanded", String(!!ui.nuMore)); },
   "nu-enough": el => { const t = state.tasks[el.dataset.id]; if (!t) return; const n = clone(t); n.history = (n.history || []).concat({at: Date.now(), text: "Enough for today"}).slice(-30); const inv = applyChanges([{kind: "task", id: t.id, after: n}], ""); toast(t.due === todayISO() && t.status !== "done" ? `Okay, moving on from “${t.title}” for today. It's still due today${t.time ? " at " + fmtTime(t.time) : ""}.` : `Okay, moving on from “${t.title}” for today. It stays on your list.`, inv ? () => { applyChanges(inv, null); toast("Undone"); } : undefined); render(); },
+  "nu-ai": () => { nuAskAi(); },
   "nu-back": () => { const id = nuSkips().ids.pop(); nuSkipSave(); ui.nuLast = null; if (id && !/^study:/.test(id)) nufbDrop("skip", id); render(); },
   "heads-hide": el => { let h = {}; try { h = JSON.parse(localStorage.getItem(HEADS_HIDE) || "{}") || {}; } catch(e) {} Object.keys(h).forEach(k => { if (Date.now() - h[k] > 8 * 864e5 || h[k] === 1) delete h[k]; }); h[el.dataset.id] = Date.now(); try { localStorage.setItem(HEADS_HIDE, JSON.stringify(h)); } catch(e) {} render(); },
   "ai-explain": el => runExplain(el.dataset.key, el.dataset.given),

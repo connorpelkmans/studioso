@@ -16,7 +16,7 @@
   // an older Auto or Reduced choice becomes "no choice".
   let pref = ls(KEY); if (pref !== "off" && pref !== "full") { if (pref) ls(KEY, null); pref = ""; }
   let battery = null, saveData = false, desk = {onBattery: false, thermal: "unknown", locked: false};
-  let blurred = false, idle = false, covered = false, lastInput = Date.now(), lastSig = "";
+  let blurred = false, idle = false, covered = false, held = false, lastInput = Date.now(), lastSig = "";
   // Nothing lowers the picture on its own any more: Auto is full motion except on a low battery
   let gov = 0;
   const IDLE_MS = 5 * 60000;
@@ -28,12 +28,12 @@
   const lowPower = () => batLow() || nativeLow;
   const effPref = () => pref || (reduceSys() ? "off" : "full");
   function level(){ return effPref() === "off" ? "static" : "full"; }
-  const live = () => level() !== "static" && !blurred && !idle && !covered && !desk.locked && !document.hidden;
+  const live = () => level() !== "static" && !held && !blurred && !idle && !covered && !desk.locked && !document.hidden;
   // Scenes draw on every screen refresh: 60 on most phones, 120 on ProMotion iPhones and high-refresh Android (the 4 ms floor only ignores duplicate callbacks).
   const frameMs = () => 4;
   const dprScale = () => 1;
   const noParticles = () => level() !== "full";
-  const pauseWhy = () => document.hidden ? "the tab is hidden" : blurred ? "the window isn't in front" : idle ? "no activity for a few minutes" : covered ? "a full-screen sheet is open" : "";
+  const pauseWhy = () => held ? "you paused it" : document.hidden ? "the tab is hidden" : blurred ? "the window isn't in front" : idle ? "no activity for a few minutes" : covered ? "a full-screen sheet is open" : "";
   function why(){
     const r = [];
     if (reduceSys()) r.push("your device's Reduce Motion is on");
@@ -110,7 +110,9 @@
     const cs = Object.values(state.courses).filter(c => c && c.color && !c.gen).slice(0, 6); if (!cs.length) return "";
     return "conic-gradient(" + cs.map((c, i, a) => c.color + " " + Math.round(i / a.length * 100) + "% " + Math.round((i + 1) / a.length * 100) + "%").join(",") + ")";
   };
-  window.SBMotion = {level, live, frameMs, dprScale, noParticles, frameCost, warm, flash, pref: effPref, setPref, setPower, status: statusText, gov: () => gov, why: pauseWhy};
+  // The study session's pause button: the background scene and the companion stand still until it's pressed again (this visit only)
+  const hold = on => { held = !!on; root.classList.toggle("sb-held", held); emit(true); };
+  window.SBMotion = {hold, held: () => held, level, live, frameMs, dprScale, noParticles, frameCost, warm, flash, pref: effPref, setPref, setPower, status: statusText, gov: () => gov, why: pauseWhy};
   emit(true);
 
   /* ================= Text size and contrast ================= */
@@ -337,7 +339,7 @@
   function trashSheet(kind, fromSettings){
     if (kind !== undefined) { S.kind = TB.isSub(kind) ? kind : kind || ""; S.q = ""; S.back = !!fromSettings; }
     openSheet(`<div class="sheet">${head("Recently Deleted")}<div class="sheet-body">
-      <p class="status-msg" id="trSum" style="margin:0"></p>
+      <div class="status-msg" id="trSum" style="margin:0"></div>
       <input type="search" id="trQ" placeholder="Search deleted items" aria-label="Search deleted items" data-noenter value="${esc(S.q)}">
       <div class="tr-chips" id="trChips"></div>
       <div id="trList" class="tr-list"></div></div>
@@ -367,9 +369,13 @@
     if (S.kind && !kinds.includes(S.kind)) S.kind = "";
     const list = all.filter(e => (!S.kind || e.kind === S.kind) && (!S.q || hay(e).includes(S.q)));
     const nItems = all.reduce((n, e) => n + e.items.length, 0);
-    $("#trSum").textContent = all.length ? `${all.length} deleted ${all.length === 1 ? "entry" : "entries"} (${nItems} item${nItems === 1 ? "" : "s"}). Each is kept for ${TB.KEEP_DAYS} days, then removed for good.` : `Nothing here. Anything you delete waits here for ${TB.KEEP_DAYS} days so you can get it back.`;
+    // empty: the app's empty-state box (a bin, a title, the one line) instead of a lone sentence
+    $("#trSum").innerHTML = all.length ? esc(`${all.length} deleted ${all.length === 1 ? "entry" : "entries"} (${nItems} item${nItems === 1 ? "" : "s"}). Each is kept for ${TB.KEEP_DAYS} days, then removed for good.`)
+      : `<div class="empty fc-arch-empty"><span class="fc-arch-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></span><strong>Nothing Here</strong>Anything you delete waits here for ${TB.KEEP_DAYS} days so you can get it back.</div>`;
     $("#trChips").innerHTML = kinds.length > 1 ? [["", "All"], ...kinds.map(k => [k, TB.KIND_TITLE[k]])].map(([k, l]) => `<button type="button" class="chip${S.kind === k ? " on" : ""}" data-k="${k}" aria-pressed="${S.kind === k}">${esc(l)}${k ? ` (${all.filter(e => e.kind === k).length})` : ""}</button>`).join("") : "";
     $("#trEmpty").innerHTML = all.length ? `<button type="button" class="btn small danger" data-em="ask">Empty Bin</button>` : "";
+    // nothing deleted: no search box with nothing to search
+    $("#trQ").hidden = !all.length;
     const groups = TB.KINDS.filter(k => list.some(e => e.kind === k));
     $("#trList").innerHTML = groups.map(k => `<section class="tr-group" aria-label="${esc(TB.KIND_TITLE[k])}"><h3 class="tr-h">${esc(TB.KIND_TITLE[k])} <span class="n">${list.filter(e => e.kind === k).length}</span></h3>${list.filter(e => e.kind === k).map(rowHtml).join("")}</section>`).join("")
       || (all.length ? `<p class="status-msg">No deleted items match.</p>` : "");
@@ -487,7 +493,8 @@
 /* Board notices */
 (() => {
   let more = false;
-  const KEEP = ["bn-more", "fgs-strip", "sem-card-b", "gs-card"];
+  // kept out of the fold: the free plan's one offer card (99-offers.js) shows without opening Notices
+  const KEEP = ["bn-more", "fgs-strip", "sem-card-b", "gs-card", "offer-card"];
   const PRI = ["wkr-card", "rw-banner", "crunch-card", "sem-card-b", "nudge", "fgs-intro"];
   const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   function mergeWeek(v){

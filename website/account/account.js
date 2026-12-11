@@ -14,7 +14,9 @@
     forms.forEach(function (x) { $(x).hidden = x !== f; });
     var tabs = { "form-signin": "tab-signin", "form-signup": "tab-signup", "form-reset": "tab-reset" };
     ["tab-signin", "tab-signup", "tab-reset"].forEach(function (t) {
-      var on = tabs[f] === t; $(t).setAttribute("aria-selected", String(on)); $(t).tabIndex = on ? 0 : -1;
+      var on = tabs[f] === t; $(t).setAttribute("aria-selected", String(on));
+      // the tab row stays reachable by keyboard while the code form (no tab of its own) is showing
+      $(t).tabIndex = on || (!tabs[f] && t === "tab-signin") ? 0 : -1;
     });
     $("auth-msg").hidden = true; $("link-expired").hidden = true;
     if ($("oauth")) $("oauth").hidden = !(f === "form-signin" || f === "form-signup");
@@ -206,7 +208,7 @@
   function field(form, name) { return form.elements[name].value; }
   function busy(form, on) { var b = form.querySelector("button[type=submit]"); if (b) b.disabled = on; }
   function redirectBack() {
-    var q = new URLSearchParams(); if (PLANS.indexOf(qs.get("plan")) >= 0) q.set("plan", qs.get("plan")); if (fromApp) q.set("src", "app");
+    var q = new URLSearchParams(); if (PLANS.indexOf(qPlan) >= 0) q.set("plan", qPlan); if (fromApp) q.set("src", "app");
     return location.origin + location.pathname + (q.toString() ? "?" + q.toString() : "");
   }
   function toCode(mode, email, intro) {
@@ -251,17 +253,31 @@
       fn("delete-account", { confirm: "DELETE", password: field(f, "password") || undefined, ack_store_subscription: false }).then(function (r) {
         state.busy = false; busy(f, false);
         if (r.status === 200 && r.body && r.body.ok) {
-          f.reset(); state.sb.auth.signOut({ scope: "local" }).catch(function () {});
-          show("v-auth"); showForm("form-signin");
-          return msg($("auth-msg"), "Your account and its online data were deleted. Payment records stay with Stripe or Apple as the law requires, and encrypted backups clear within 30 days.", "ok");
+          f.reset();
+          // after sign-out settles: its SIGNED_OUT event resets the form, which would hide this message
+          return state.sb.auth.signOut({ scope: "local" }).catch(function () {}).then(function () {
+            show("v-auth"); showForm("form-signin");
+            msg($("auth-msg"), "Your account and its online data were deleted. Payment records stay with Stripe or Apple as the law requires, and encrypted backups clear within 30 days.", "ok");
+          });
         }
         var b = r.body || {};
-        msg($("acct-msg"), r.status === 404 ? "Account deletion isn't switched on yet. Use the app (Settings, Delete My Account and Data) or email support." : typeof b.message === "string" ? b.message : "Something went wrong. Please try again.", "error");
+        msg($("acct-msg"), r.status === 404 ? "Account deletion isn't switched on yet. Use the app (Settings, Account, Delete My Account and Data) or email support." : typeof b.message === "string" ? b.message : "Something went wrong. Please try again.", "error");
       }, function () { state.busy = false; busy(f, false); msg($("acct-msg"), "Couldn't reach Studyboard. Check your connection and try again.", "error"); });
     });
     $("tab-signin").addEventListener("click", function () { showForm("form-signin"); });
     $("tab-signup").addEventListener("click", function () { showForm("form-signup"); });
     $("tab-reset").addEventListener("click", function () { showForm("form-reset"); });
+    // Arrow keys, Home and End move between the tabs (the standard tab pattern)
+    var tabIds = ["tab-signin", "tab-signup", "tab-reset"];
+    tabIds.forEach(function (t, i) {
+      $(t).addEventListener("keydown", function (e) {
+        var j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabIds.length - 1 : null;
+        if (j === null) return;
+        e.preventDefault();
+        var next = tabIds[(j + tabIds.length) % tabIds.length];
+        showForm(next.replace("tab-", "form-")); $(next).focus();
+      });
+    });
     $("code-back").addEventListener("click", function () { showForm("form-signin"); });
     $("btn-signout").addEventListener("click", function () { state.sb.auth.signOut().then(function () { state.session = null; show("v-auth"); showForm("form-signin"); }); });
     $("buy-monthly").addEventListener("click", function () { startCheckout("monthly"); });
@@ -309,7 +325,7 @@
         busy(f, false);
         if (r.error) {
           if (/email not confirmed/i.test(r.error.message || "")) {
-            state.sb.auth.resend({ type: "signup", email: email });
+            state.sb.auth.resend({ type: "signup", email: email, options: { emailRedirectTo: redirectBack() } }).catch(function () {});
             return toCode("signup", email, "Please confirm your email first. We sent a 6-digit code to " + email + ".");
           }
           msg($("auth-msg"), words(r.error), "error");
@@ -389,7 +405,7 @@
     if (/getting user email|email.*(missing|not (found|provided|available))|no email/i.test(d)) return name + " didn't share your email address, which Studyboard needs for your account.";
     if (/exchange external code|invalid_client|AADSTS7000215|AADSTS7000218|client secret|unauthorized_client/i.test(d)) return name + " didn't accept Studyboard's sign-in settings, so the sign-in couldn't finish. Try again later, or use your email.";
     if (/AADSTS65001|AADSTS90094|admin approval|admin consent/i.test(d)) return "Your school or work account needs its IT admin to allow Studyboard first. Try a personal account, Google, or your email instead.";
-    if (/access_denied|cancel+ed|user denied|consent/i.test(d)) return "The sign-in with " + name + " was cancelled. Try again whenever you're ready.";
+    if (/access_denied|cancel+ed|user denied|consent/i.test(d)) return "The sign-in with " + name + " was canceled. Try again whenever you're ready.";
     if (/already (registered|exists)|identity.*already/i.test(d)) return "There's already a Studyboard account with that email. Sign in with your email and password first.";
     return "Signing in with " + name + " didn't finish: " + d.slice(0, 200) + ". Try again, or use your email.";
   }
@@ -431,7 +447,7 @@
         show("v-auth"); showForm("form-signin");
         if (oauthErr) msg($("auth-msg"), oauthErr, "error");
         else if (hashErr) { msg($("auth-msg"), "That link has expired or was already used. Links in Studyboard emails work once, for 1 hour.", "error"); $("link-expired").hidden = false; }
-        if (wantPlan) { var b = $("plan-intent"); b.hidden = false; b.textContent = "Sign in or create a free account to start your Studyboard Pro " + wantPlan + " plan. Every new account starts with 7 days of Pro free."; }
+        if (wantPlan) { var b = $("plan-intent"); b.hidden = false; b.textContent = "Sign in or create a free account to start your " + (wantPlan === "plus" ? "Studyboard Plus" : "Studyboard Pro " + wantPlan) + " plan. Every new account starts with two free weeks of Pro, no card needed."; }
       }
     });
   }

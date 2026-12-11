@@ -60,12 +60,12 @@ const fake = () => {
     const p = await ctx.newPage(); p.errs = []; p.on("pageerror", e => p.errs.push(e.message));
     await p.goto(`http://127.0.0.1:${port}/index.html`); await p.waitForFunction(() => window.__sbSync && window.SBLINKCARDS, null, {timeout: 30000}); await p.waitForTimeout(500);
     await p.evaluate(() => { const S = window.__sbSync; S.ui.filter = "c1"; S.ui.tab = "flashcards"; S.render(); const x = document.createElement("button"); x.dataset.act = "fc-ai-cards"; document.body.appendChild(x); x.click(); x.remove(); });
-    await p.waitForSelector("#aiGo"); await p.click("#aiLinkD summary");
+    await p.waitForSelector("#aiGo"); await p.click('[data-mk-tab="link"]');
     return {ctx, p};
   };
   // back to an empty Create with AI sheet, link section open
   const reopen = async p => { await p.evaluate(() => { const d = window.__sbSync.dlg; if (d && d.open) d.close(); document.querySelectorAll("dialog[open]").forEach(x => x.close()); const x = document.createElement("button"); x.dataset.act = "fc-ai-cards"; document.body.appendChild(x); x.click(); x.remove(); });
-    await p.waitForSelector("#aiGo"); if (!(await p.evaluate(() => document.getElementById("aiLinkD").open))) await p.click("#aiLinkD summary"); };
+    await p.waitForSelector("#aiGo"); await p.click('[data-mk-tab="link"]'); };
   const go = async (p, url) => { await p.fill("#aiLink", url); await p.click("#aiGo");
     await p.waitForFunction(() => document.querySelector("#arSave") || (document.querySelector("#aiGo") && !document.querySelector("#aiGo").disabled && !document.querySelector("#aiGo").classList.contains("busy")), null, {timeout: 60000, polling: 300});
     return p.evaluate(() => ({cards: document.querySelectorAll("#arCards li").length, status: (document.querySelector("#aiStatus") || {}).textContent || "", log: window.__devLog})); };
@@ -141,7 +141,7 @@ const fake = () => {
     const p = await ctx.newPage(); const errs = []; p.on("pageerror", e => errs.push(e.message));
     await p.goto(`http://127.0.0.1:${port}/index.html`); await p.waitForFunction(() => window.__sbSync && window.SBLINKCARDS, null, {timeout: 30000}); await p.waitForTimeout(500);
     await p.evaluate(() => { const S = window.__sbSync; S.ui.filter = "c1"; S.ui.tab = "flashcards"; S.render(); const x = document.createElement("button"); x.dataset.act = "fc-ai-cards"; document.body.appendChild(x); x.click(); x.remove(); });
-    await p.waitForSelector("#aiGo"); await p.click("#aiLinkD summary");
+    await p.waitForSelector("#aiGo"); await p.click('[data-mk-tab="link"]');
     await p.fill("#aiLink", "https://openstax.org/books/bio/5-3"); await p.click("#aiGo");
     await p.waitForFunction(() => document.querySelector("#arSave") || (document.querySelector("#aiGo") && !document.querySelector("#aiGo").disabled && !document.querySelector("#aiGo").classList.contains("busy")), null, {timeout: 60000, polling: 300});
     const r = await p.evaluate(() => ({reads: window.__reads, gens: window.__gens, dbg: window.__gens.map(g => g.slice(0, 120)), cards: document.querySelectorAll("#arCards li").length, status: (document.querySelector("#aiStatus") || {}).textContent || ""}));

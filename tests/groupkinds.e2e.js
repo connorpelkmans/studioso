@@ -115,7 +115,7 @@ async function boot(browser, w, opts){
   page.on("pageerror", e => errs.push("pageerror: " + e.message));
   page.on("console", c => { if (c.type() === "error" && !/net::ERR|CORS|Failed to load resource|supabase-js/.test(c.text())) errs.push("console: " + c.text().slice(0, 200)); });
   await page.addInitScript(stubInit, Object.assign({seed: SEED}, opts));
-  await page.addInitScript(() => { try { localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } catch (e) {} });
+  await page.addInitScript(() => { try { window.__SB_TEST = true; window.__SB_ADULT = true; localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } catch (e) {} });
   await ctx.route(/generativelanguage\.googleapis\.com/, route => route.fulfill({status: 200, contentType: "application/json",
     body: JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify(ctx.aiReply || {tasks: []})}]}, finishReason: "STOP"}]})}));
   await page.goto("file://" + file); await page.waitForTimeout(1500);
@@ -305,7 +305,7 @@ async function projectGroup(browser, w){
   const tag = "project " + w + "px", {ctx, page, errs} = await boot(browser, w, {me: "u1"});
   await openGroup(page, "g2");
   eq(await tabs(page), ["Overview", "Tasks", "Chat", "Files", "Meetings", "Shared", "Members"], tag + " tabs");
-  ok(await page.$("#grpHead.k-project") !== null && /group project/i.test(await txt(page, "#grpHead")) && /Invite Teammates/.test(await txt(page, "#grpHead")), tag + " header says Group Project");
+  ok(await page.$("#grpHead.k-project") !== null && /\bproject\b/i.test(await txt(page, "#grpHead")) && /Invite Teammates/.test(await txt(page, "#grpHead")), tag + " header says (Group) Project");
   ok(await page.evaluate(() => getComputedStyle(document.querySelector("#grpDetail")).getPropertyValue("--gk").trim()) === "#C9702B", tag + " the project has its own accent colour");
   ok(/10 days left/.test(await txt(page, "#grpOverview .gk-hero")), tag + " countdown: " + await txt(page, "#grpOverview .gk-hero"));
   ok(await page.isVisible("#grpOverview") && !(await page.isVisible("#grpDecks")) , tag + " Overview is the first tab");

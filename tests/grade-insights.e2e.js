@@ -147,7 +147,7 @@ const txt = async loc => ((await loc.textContent()) || "").replace(/\s+/g, " ");
       page.on("pageerror", e => errs.push(e.message));
       await page.goto(base); await page.waitForSelector("#view", {state: "attached"}); await page.waitForTimeout(900);
       await page.evaluate(() => { const x = document.createElement("button"); x.dataset.act = "pro-recap-open"; x.hidden = true; document.body.appendChild(x); x.click(); x.remove(); }); await page.waitForTimeout(400);
-      const ks = []; for (let i = 0; i < 12; i++) { const k = await page.locator(".prc-k").textContent().catch(() => null); if (!k || ks.includes(k)) break; ks.push(k); await page.click("#proRcNext"); await page.waitForTimeout(120); }
+      const ks = []; for (let i = 0; i < 30; i++) { const k = await page.locator(".prc-k").textContent().catch(() => null); if (!k || ks.includes(k)) break; ks.push(k); await page.click("#proRcNext"); await page.waitForTimeout(120); }
       ok(ks.includes("Term GPA") && ks.includes("Best Mark") && ks.includes("What Worked"), "the Term Recap shows the grade cards after the planner's: " + ks.join(", "));
       ok(!errs.length, "no errors in the recap: " + errs.join(" | "));
       await ctx.close();
