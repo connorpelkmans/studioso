@@ -63,44 +63,54 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
     b += ms.map(([dx, dy, r], i) => AN("s-glint", P(sparkle(mx + dx, my + dy, r), "#FFFFFF"), `animation-delay:${n1(i * .9 - ms.length * .9)}s;animation-duration:${MT}s`)).join(""); }
   // upper fall from the mouth into the basin, then the wide cascade to the river
   const F1 = K.waterfall({id: id + "f1", x: mx, top: my + 30, bot: 486, w0: 30, w1: 40, n: 8, back: c.fallBack, mid: c.fallMid, front: c.fallFront, foam: c.foam, speed: 1.1});
-  const F2 = K.waterfall({id: id + "f2", x: mx, top: 518, bot: 628, w0: 154, w1: 176, n: 22, back: c.fallBack, mid: c.fallMid, front: c.fallFront, foam: c.foam, mist: c.mist, strands: [[-.72, .26], [-.2, .3], [.3, .26], [.76, .22]]});
+  const F2 = K.waterfall({id: id + "f2", x: mx, top: 534, bot: 628, w0: 170, w1: 190, n: 22, back: c.fallBack, mid: c.fallMid, front: c.fallFront, foam: c.foam, mist: c.mist, strands: [[-.72, .26], [-.2, .3], [.3, .26], [.76, .22]]});
   defs += F1.defs + F2.defs;
   // the rock shelf the basin stands on: a slab of pale stone that juts out of the cliff. Its top catches the light, its ragged front
   // face is in shade with cracks, moss and ferns grow where it meets the cliff, and the lower falls pour over its front lip,
   // so the basin rests on the mountain instead of hanging in the air
-  { const X = d => n1(mx + d), lipD = `M${X(-196)} 504Q${X(-120)} 520 ${X(0)} 522Q${X(120)} 520 ${X(196)} 502`;
-    const bot = [[200, 512], [190, 532], [172, 542], [158, 560], [134, 568], [108, 582], [80, 588], [40, 594], [0, 596], [-40, 594], [-80, 588], [-108, 580], [-132, 570], [-156, 556], [-176, 544], [-192, 530], [-204, 514]];
+  { const X = d => n1(mx + d), lipD = `M${X(-196)} 504Q${X(-120)} 538 ${X(0)} 540Q${X(120)} 538 ${X(196)} 502`;
+    const bot = [[200, 512], [190, 534], [172, 548], [158, 566], [134, 576], [108, 592], [80, 600], [40, 608], [0, 610], [-40, 608], [-80, 600], [-108, 590], [-132, 578], [-156, 562], [-176, 550], [-192, 532], [-204, 514]];
     const path = pts => pts.map(([d, y]) => `L${X(d)} ${y}`).join("");
     const face = lipD + `L${X(200)} 512` + path(bot) + "Z";
-    const top = `M${X(-196)} 504Q${X(-150)} 482 ${X(-60)} 478Q${X(0)} 476 ${X(60)} 478Q${X(150)} 482 ${X(196)} 502Q${X(120)} 520 ${X(0)} 522Q${X(-120)} 520 ${X(-196)} 504Z`;
+    const top = `M${X(-196)} 504Q${X(-150)} 482 ${X(-60)} 478Q${X(0)} 476 ${X(60)} 478Q${X(150)} 482 ${X(196)} 502Q${X(120)} 538 ${X(0)} 540Q${X(-120)} 538 ${X(-196)} 504Z`;
     b += P(`M${X(-206)} 520` + path(bot.slice().reverse().map(([d, y]) => [d * 1.05, y + 16])) + `L${X(204)} 516Z`, c.cliffDk, `opacity=".6"`); // its shadow on the cliff below
-    b += P(face, c.rock) + P(`M${X(30)} 522Q${X(120)} 520 ${X(196)} 502L${X(200)} 512` + path(bot.slice(0, 8)) + "Z", c.rockSh);
-    b += P(`M${X(-204)} 514L${X(-196)} 504Q${X(-120)} 520 ${X(0)} 522L${X(0)} 530Q${X(-120)} 528 ${X(-204)} 514Z`, c.rockTop, `opacity=".35"`); // light on the lip's edge
-    b += Sk(`M${X(-172)} 520L${X(-160)} 534L${X(-164)} 552M${X(-120)} 526L${X(-128)} 548L${X(-118)} 566M${X(-60)} 530L${X(-66)} 556M${X(118)} 524L${X(110)} 546L${X(120)} 566M${X(168)} 514L${X(176)} 532M${X(-186)} 528H${X(-168)}M${X(140)} 540L${X(158)} 536`, c.rockDk, 2, `opacity=".75"`);
+    b += P(face, c.rock) + P(`M${X(30)} 540Q${X(120)} 538 ${X(196)} 502L${X(200)} 512` + path(bot.slice(0, 8)) + "Z", c.rockSh);
+    b += P(`M${X(-204)} 514L${X(-196)} 504Q${X(-120)} 538 ${X(0)} 540L${X(0)} 548Q${X(-120)} 546 ${X(-204)} 514Z`, c.rockTop, `opacity=".35"`); // light on the lip's edge
+    b += Sk(`M${X(-172)} 522L${X(-160)} 538L${X(-164)} 556M${X(-120)} 538L${X(-128)} 560L${X(-118)} 578M${X(-60)} 546L${X(-66)} 572M${X(118)} 536L${X(110)} 558L${X(120)} 578M${X(168)} 516L${X(176)} 534M${X(-186)} 530H${X(-168)}M${X(140)} 550L${X(158)} 546`, c.rockDk, 2, `opacity=".75"`);
     b += P(top, c.rockTop) + Sk(lipD, "#FFFFFF", 1.6, `opacity="${dk ? .12 : .35}"`);
     b += P(`M${X(-60)} 478Q${X(0)} 476 ${X(60)} 478Q${X(150)} 482 ${X(196)} 502Q${X(150)} 492 ${X(60)} 488Q${X(0)} 486 ${X(-60)} 488Q${X(-150)} 492 ${X(-196)} 504Q${X(-150)} 482 ${X(-60)} 478Z`, c.rockSh, `opacity=".75"`); // where the slab goes into the cliff
     // moss and ferns at both ends, and trailing over the lip
-    b += P(ell(X(-178), 500, 22, 9) + ell(X(-150), 494, 14, 7) + ell(X(176), 496, 20, 9) + ell(X(150), 490, 13, 6) + ell(X(-198), 520, 8, 12) + ell(X(200), 516, 7, 11) + ell(X(-150), 524, 10, 5) + ell(X(158), 520, 9, 5), c.jungle)
+    b += P(ell(X(-178), 500, 22, 9) + ell(X(-150), 494, 14, 7) + ell(X(176), 496, 20, 9) + ell(X(150), 490, 13, 6) + ell(X(-198), 520, 8, 12) + ell(X(200), 516, 7, 11) + ell(X(-150), 532, 10, 5) + ell(X(158), 528, 9, 5), c.jungle)
        + P(ell(X(-180), 496, 12, 4) + ell(X(174), 492, 11, 4) + ell(X(-150), 491, 7, 3), c.jungleHi, `opacity=".85"`);
-    b += Sk(`M${X(-152)} 526q-2 10 2 18M${X(-144)} 526q2 8 -1 14M${X(156)} 522q2 10 -2 18M${X(164)} 522q-2 8 1 13`, c.jungle, 2.2);
+    b += Sk(`M${X(-152)} 534q-2 10 2 18M${X(-144)} 534q2 8 -1 14M${X(156)} 530q2 10 -2 18M${X(164)} 530q-2 8 1 13`, c.jungle, 2.2);
     // stone joints and pebbles on the top, a few leaves fallen on it
     b += Sk(`M${X(-176)} 500Q${X(-158)} 506 ${X(-140)} 504M${X(-124)} 494L${X(-112)} 508M${X(124)} 492L${X(114)} 506M${X(140)} 502Q${X(160)} 506 ${X(178)} 498`, c.rockSh, 1.6, `opacity=".8"`)
-       + P(ell(X(-132), 512, 4, 2) + ell(X(-108), 516, 3, 1.6) + ell(X(132), 510, 4, 2) + ell(X(184), 506, 3, 1.5), c.rockSh); }
+       + P(ell(X(-132), 518, 4, 2) + ell(X(-108), 526, 3, 1.6) + ell(X(132), 516, 4, 2) + ell(X(184), 506, 3, 1.5), c.rockSh); }
 
   // the grass runs on under the foot of the falls to the river's edge (laid before the falls, so their foam stays on top)
   b += P(poly([[940, 556], [1000, 612], [1014, 646], [840, 660], [840, 652]]), c.grass);
   b += F2.body;
+  // the basin stands on the shelf: its shadow on the stone round its foot, and the water it spills runs across the shelf top in a
+  // shallow sheet and pours over the front lip into the lower falls
+  b += P(ell(mx, 510, 108, 9), c.rockDk, `opacity="${dk ? .6 : .38}"`) + P(ell(mx, 511, 96, 6), c.rockDk, `opacity="${dk ? .4 : .25}"`);
+  { const L = mx - 79, Rt = mx + 79;
+    // the sheet spreads a little as it comes forward; ripples run across it, and the stone either side is dark where it's wet
+    b += P(`M${L - 6} 507Q${mx} 516 ${Rt + 6} 507L${mx + 87} 532Q${mx} 545 ${mx - 87} 532Z`, c.rockDk, `opacity="${dk ? .5 : .3}"`)
+      + P(`M${L} 507Q${mx} 515 ${Rt} 507L${mx + 84} 533Q${mx} 544 ${mx - 84} 533Z`, c.fallMid)
+      + P(`M${L + 10} 512Q${mx} 519 ${Rt - 10} 512L${mx + 60} 526Q${mx} 534 ${mx - 60} 526Z`, c.fallFront, `opacity=".4"`)
+      + Sk([[514, 58], [520, 66], [527, 74], [534, 80]].map(([y, w], i) => `M${mx - w + (i % 2) * 14} ${y + w / 30}Q${mx} ${y + 4 + w / 30} ${mx + w - (i % 2 ? 0 : 14)} ${y + w / 30}`).join(""), "#FFFFFF", 1.2, `opacity="${dk ? .25 : .45}"`)
+      + Sk(`M${mx - 84} 533Q${mx} 544 ${mx + 84} 533`, c.foam, 3, `opacity=".9"`); }
   // the gold basin
   b += P(`M${mx - 96} 486H${mx + 96}L${mx + 88} 500Q${mx} 516 ${mx - 88} 500Z`, c.gold) + P(`M${mx - 96} 486H${mx + 96}L${mx + 92} 494H${mx - 92}Z`, c.goldHi) + P(`M${mx + 20} 494H${mx + 92}L${mx + 88} 500Q${mx + 50} 510 ${mx + 20} 512Z`, c.goldSh);
   b += P([-70, -40, -10, 20, 50, 80].map(x => rect(mx + x - 4, 497, 8, 6)).join(""), c.goldDk, `opacity=".6"`) + P(ell(mx, 486, 92, 5), c.fallMid);
-  // the pool overflows: a sheet of water spills over the basin's whole front rim and runs straight down into the lower falls,
-  // so the basin pours into them instead of sitting above them
+  // the pool overflows: a sheet of water spills over the basin's whole front rim and runs down onto the shelf,
+  // where it carries on over the stone to the lip
   { const L = mx - 79, Rt = mx + 79;
-    b += P(`M${L} 495Q${mx} 503 ${Rt} 495L${Rt - 1} 522Q${mx} 527 ${L + 1} 522Z`, c.fallMid, `opacity=".92"`)
+    b += P(`M${L} 495Q${mx} 503 ${Rt} 495L${Rt - 1} 510Q${mx} 517 ${L + 1} 510Z`, c.fallMid, `opacity=".92"`)
       + P(`M${L} 495Q${mx} 503 ${Rt} 495L${Rt - 1} 503Q${mx} 509 ${L + 1} 503Z`, c.fallFront, `opacity=".55"`)
       + Sk([-66, -44, -24, -6, 14, 34, 52, 70].map((d, i) => `M${mx + d} ${499 + (i % 2) * 2}V${515 + (i % 3) * 3}`).join(""), c.fallFront, 1.6, `opacity=".85"`)
       + Sk(`M${L} 495Q${mx} 503 ${Rt} 495`, c.foam, 2.6, `opacity=".9"`)
-      + Sk(`M${L - 1} 500V520M${Rt + 1} 500V520`, c.fallBack, 1.4, `opacity=".6"`); }
+      + Sk(`M${L - 1} 500V510M${Rt + 1} 500V510`, c.fallBack, 1.4, `opacity=".6"`); }
   b += F1.body;
   // a rainbow in the mist (by day)
   if (!dk) b += AN("s-glow", ["#FF8A8A", "#FFC46A", "#FFF07A", "#8AE0A0", "#8AB8FF", "#B88AFF"].map((col, i) => Sk(`M${mx - 150 + i * 5} 640A${150 - i * 5} ${120 - i * 4} 0 0 1 ${mx + 150 - i * 5} 640`, col, 5, `opacity=".38"`)).join(""), "--lo:.4;animation-duration:6s");
