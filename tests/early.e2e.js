@@ -87,6 +87,17 @@ const FOUNDER = {on: true, founders: 10, supporters: 100, foundersLeft: 7, suppo
     ok(!errs.length, "no page errors: " + errs.join("; "));
     await ctx.close();
 
+    // Every Founder place taken: the Early Supporter ticket, for any plan (it leaves the picked plan as it is)
+    ({ctx, page, errs} = await open(browser, {on: true, founders: 10, supporters: 100, foundersLeft: 0, supportersLeft: 80, member: false}));
+    await closeAll(page);
+    await act(page, "plan-open"); await page.waitForTimeout(400);
+    const es = await page.evaluate(() => { const b = document.querySelector("dialog[open] .founder-claim.es"); return b ? b.getAttribute("aria-label") : ""; });
+    ok(/On any plan, claim Early Supporter number 21/.test(es) && /80 of 100 left/.test(es) && !(await page.$("dialog[open] .early-offer")), "with the Founder places gone, the Early Supporter ticket shows instead: " + es);
+    await page.click('dialog[open] [data-act="plan-pick"][data-id="monthly"]'); await page.click("dialog[open] .founder-claim.es"); await page.waitForTimeout(200);
+    ok(await page.evaluate(() => document.querySelector('dialog[open] [data-act="plan-pick"][data-id="monthly"]').getAttribute("aria-checked") === "true"), "tapping the Early Supporter ticket keeps the picked plan");
+    ok(!errs.length, "no page errors: " + errs.join("; "));
+    await ctx.close();
+
     // Program off: nothing is shown
     ({ctx, page, errs} = await open(browser, {on: false, member: false}));
     await closeAll(page);

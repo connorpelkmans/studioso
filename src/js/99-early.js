@@ -102,7 +102,7 @@ var SBEARLY = null;
     if (!st.on || !paywall() || paid()) return "";
     const fl = +st.foundersLeft || 0, sl = +st.supportersLeft || 0;
     // (while Founder places are left, the Claim Founder ticket under the prices tells it: ticketHtml)
-    if (fl || !sl) return "";
+    if (fl || sl) return "";
     return `<section class="early-offer">${fl ? ROSETTE(34) : SEEDLING(30)}<div>
       ${fl ? `<b>Become a Founder</b><span>The first ${esc(st.founders)} people on a Yearly plan get a Founder badge in groups and suggest a theme that's built into Studyboard, theirs to keep. <b>${fl} of ${esc(st.founders)} places left.</b></span>` : ""}
       ${sl ? `<span>${fl ? "Then the" : "The"} first ${esc(st.supporters)} on any plan get an Early Supporter badge and a month of Pro for ${(st.friendCodes || 3) === 1 ? "a friend" : "friends"}. <b>${sl} left.</b></span>` : ""}
@@ -172,16 +172,27 @@ var SBEARLY = null;
     const st = status();
     if (!st.on || !paywall() || paid()) return "";
     const of = +st.founders || 0, left = +st.foundersLeft || 0;
-    if (!of || left <= 0) return "";
+    if (!of || left <= 0) return supporterTicket(st);
     const n = Math.max(1, of - left + 1);
     return `<button type="button" class="founder-claim" data-act="early-claim" aria-label="With Yearly, claim Founder number ${n}, and City of Gold, yours to keep. ${left} of ${of} left.">
       <span class="fc-t" aria-hidden="true">${SUN}<span><span class="fc-eb">With Yearly</span><span class="fc-ti">Claim Founder #${n}</span><span class="fc-sub">and City of Gold, <span class="fc-br">yours to keep</span></span></span></span>
       <span class="fc-stub" aria-hidden="true"><b>${left}</b>of ${of}<br>left</span></button>`;
   }
+  /* Once every Founder place is taken: the Early Supporter ticket, in jade, with a view of its two themes (Dragon's Peak and
+     Atlantis), for any plan, so tapping it picks nothing and only points at Get Pro */
+  function supporterTicket(st){
+    const of = +st.supporters || 0, left = +st.supportersLeft || 0;
+    if (!of || left <= 0) return "";
+    const n = Math.max(1, of - left + 1);
+    return `<button type="button" class="founder-claim es" data-act="early-claim" data-id="any" aria-label="On any plan, claim Early Supporter number ${n}, and Dragon's Peak and Atlantis, yours to keep. ${left} of ${of} left.">
+      <span class="fc-t" aria-hidden="true">${SEEDLING(40).replace("<svg ", '<svg class="fc-sun" ')}<span><span class="fc-eb">On Any Plan</span><span class="fc-ti">Claim Early Supporter #${n}</span><span class="fc-sub">and Dragon's Peak and Atlantis, <span class="fc-br">yours to keep</span></span></span></span>
+      <span class="fc-pic" aria-hidden="true"><i></i><span class="fc-at"><i></i></span></span>
+      <span class="fc-stub" aria-hidden="true"><b>${left}</b>of ${of}<br>left</span></button>`;
+  }
   function claim(el){
     const box = el.closest(".plan-sheet") || document;
     const y = box.querySelector('[data-act="plan-pick"][data-id="yearly"]');
-    if (y && y.getAttribute("aria-checked") !== "true") y.click();
+    if (y && el.dataset.id !== "any" && y.getAttribute("aria-checked") !== "true") y.click();
     const go = box.querySelector(".plan-go");
     if (go) { go.focus(); go.classList.remove("fc-nudge"); void go.offsetWidth; go.classList.add("fc-nudge"); }
   }
@@ -258,6 +269,24 @@ var SBEARLY = null;
 @media (max-width:370px){.founder-claim{background-position:left 176px top 50%}
   .founder-claim::before{background:linear-gradient(90deg,#FFF6DE 0,#FFF6DE 186px,rgba(255,246,222,.6) 194px,rgba(255,246,222,0) 202px)}
   :root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0,#2A1E0A 186px,rgba(42,30,10,.6) 194px,rgba(42,30,10,0) 202px)}}
+.founder-claim.es{background:#EAF7F2;border-color:#5DBFA8;box-shadow:0 1px 0 #fff inset,0 6px 16px rgba(20,110,95,.16)}
+.founder-claim.es::before{display:none}
+.es .fc-pic{position:relative;align-self:stretch;flex:1;min-width:90px;overflow:hidden}
+.es .fc-pic i{position:absolute;top:0;bottom:0;left:0;width:62%;background:url(stills/scene/dragonpeak-l.webp) 52% 22%/cover no-repeat}
+.es .fc-at{position:absolute;inset:0;filter:drop-shadow(-2px 0 0 rgba(255,255,255,.95))}
+.es .fc-at i{left:auto;right:0;background-image:url(stills/scene/atlantis-l.webp);background-position:50% 40%;clip-path:polygon(29% 0,100% 0,100% 100%,10% 100%)}
+.es .fc-pic::after{content:"";position:absolute;inset:0 auto 0 0;width:44px;background:linear-gradient(90deg,#EAF7F2,rgba(234,247,242,0))}
+.es .fc-t{flex:0 0 auto;padding-right:8px}.es .fc-br{display:block}
+.es .fc-eb{color:#12806E}.es .fc-ti{color:#0E3B35;font-size:1.2rem;white-space:nowrap}.es .fc-sub{color:#2F6B60}
+.es .fc-stub{border-left-color:rgba(214,255,243,.9);background:linear-gradient(180deg,#1FA58F,#0E6B5E);color:#D6FFF3}
+.es .fc-stub b{color:#F0FFFA}
+:root[data-theme="dark"] .founder-claim.es{background:#0F2A27;border-color:#2F8F7E;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+:root[data-theme="dark"] .es .fc-pic>i{background-image:url(stills/scene/dragonpeak-d.webp)}
+:root[data-theme="dark"] .es .fc-at i{background-image:url(stills/scene/atlantis-d.webp)}
+:root[data-theme="dark"] .es .fc-pic::after{background:linear-gradient(90deg,#0F2A27,rgba(15,42,39,0))}
+:root[data-theme="dark"] .es .fc-eb{color:#5FD6BE}:root[data-theme="dark"] .es .fc-ti{color:#CFF5EC}:root[data-theme="dark"] .es .fc-sub{color:#9FD8CC}
+:root[data-theme="dark"] .es .fc-stub{background:linear-gradient(180deg,#167A6A,#0A2E29)}
+@media (max-width:480px){.es .fc-pic{min-width:70px}.es .fc-ti{font-size:.95rem;white-space:normal}.es .fc-t{max-width:min(196px,calc(100% - 136px))}.es .fc-pic{min-width:64px}.es .fc-sub{font-size:.66rem}.es .fc-br{display:inline}.es .fc-pic::after{width:24px}.es .fc-stub{width:66px;font-size:.62rem}}
 .plan-go.fc-nudge{animation:fcNudge .5s ease}
 @keyframes fcNudge{40%{transform:scale(1.03)}}
 @media (prefers-reduced-motion:reduce){.founder-claim::after{animation:none;display:none}.plan-go.fc-nudge{animation:none}}
