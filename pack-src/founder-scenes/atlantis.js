@@ -155,8 +155,23 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
     // (no rock in front: the octopus sits on the sand, its lower arms curled out under it)
     b += `<g transform="translate(${ox} ${oy})">${Sk("M-14 0C-18 12 -26 16 -32 12C-36 8 -32 4 -28 7M-5 2C-6 14 -10 20 -16 20C-20 20 -20 16 -17 15M5 2C6 14 10 20 16 20C20 20 20 16 17 15M14 0C18 12 26 16 32 12C36 8 32 4 28 7", c.octo, 6)}${P(circ(-22, 13, 1.3) + circ(-9, 14, 1.2) + circ(9, 14, 1.2) + circ(22, 13, 1.3), c.octoHi, `opacity=".8"`)}</g>`;
     b += `<g transform="translate(${ox} ${oy})">${AN("s-sway", Sk("M-26 -4C-44 -2 -50 12 -42 20C-36 26 -28 20 -32 14", c.octo, 7) + Sk("M-38 2l0 0M-44 10l0 0", c.octoHi, 3), "--a:10deg;animation-duration:2.6s;transform-origin:100% 0%")}${AN("s-sway", Sk("M26 -4C44 0 48 14 40 22C34 26 28 20 32 14", c.octo, 7), "--a:-10deg;animation-duration:3s;transform-origin:0% 0%")}</g>`; }
-  // a crab scuttling on the sand
-  b += AN("s-cloudx", `<g transform="translate(700 740)">${Sk("M-14 2L-22 10M-12 4L-18 12M-10 5L-14 13M14 2L22 10M12 4L18 12M10 5L14 13", c.crab, 2.2)}${P("M-16 0C-16 -12 16 -12 16 0C12 6 -12 6 -16 0Z", c.crab)}${Sk("M-12 -6L-20 -16M12 -6L20 -16", c.crab, 2.6)}${P(circ(-22, -18, 5) + circ(22, -18, 5), c.crab)}${Sk(seg(-5, -8, -5, -14) + seg(5, -8, 5, -14), c.crab, 1.6)}${P(circ(-5, -15, 2.2) + circ(5, -15, 2.2), "#FFFFFF")}${P(circ(-5, -15, 1.1) + circ(5, -15, 1.1), "#1A2A3A")}</g>`, "animation-duration:6s");
+  // a crab scuttling sideways on the sand: it walks a few steps, stops to snap its claws, then walks back. Its legs step in
+  // alternating pairs and its body rocks only while it walks (one 9s cycle shared by every part, so they stay in step).
+  { const cyc = "animation-duration:9s", piv = "transform-box:view-box;transform-origin:0 0";
+    const dark = "#3A0A10", leg = (sx, ax, ay, k) => AN("s-crabl", Sk(`M0 0L${sx * 9} -6L${sx * 15} 9`, c.crab, 3.2) + Sk(`M${sx * 15} 9l${sx * 1.5} 3`, dark, 2, `opacity=".35"`),
+      `${cyc};${piv};--l:${k % 2 ? -14 : 14}deg`, `translate(${sx * ax} ${ay})`);
+    const claw = sx => `<g transform="scale(${sx} 1)">${Sk("M15 -6L23 -14L25 -24", c.crab, 4.2)}${P(circ(23, -14, 2.6), c.crab)}
+      <g transform="translate(25 -26) rotate(-12)">${P("M-7 0C-8 -8 -2 -12 3 -11C8 -10 9 -3 6 2C3 6 -6 5 -7 0Z", c.crab)}${P("M-5 -1C-5 -7 -1 -9 2 -9C-1 -7 -3 -4 -5 -1Z", "#FFFFFF", `opacity=".3"`)}
+        ${P("M2 -10C5 -16 5 -21 1 -24C2 -19 0 -15 -2 -11Z", c.crab)}${AN("s-pinch", P("M-4 -9C-9 -14 -8 -20 -4 -22C-5 -17 -3 -13 -1 -10Z", c.crab), `${cyc};${piv}`, "translate(0 0)")}</g></g>`;
+    let legs = ""; [[13, 1], [16, -2], [18, -5]].forEach(([ax, ay], k) => { legs += leg(-1, ax, ay, k) + leg(1, ax, ay, k + 1); });
+    const body = P("M-21 0C-23 -11 -12 -18 0 -18C12 -18 23 -11 21 0C17 6 -17 6 -21 0Z", c.crab)
+      + P("M-19 -1C-12 3 12 3 19 -1C16 5 -16 5 -19 -1Z", dark, `opacity=".22"`)
+      + P("M-14 -10C-10 -15 -2 -16 4 -15C-3 -13 -9 -11 -14 -10Z", "#FFFFFF", `opacity=".32"`)
+      + P(circ(-9, -6, 1.6) + circ(9, -7, 1.4) + circ(0, -10, 1.2) + circ(14, -3, 1.1) + circ(-14, -3, 1.1), dark, `opacity=".2"`)
+      + Sk("M-4 -4Q0 -1 4 -4", dark, 1.3, `opacity=".7"`)
+      + Sk("M-5 -16L-6 -25M5 -16L6 -25", c.crab, 2.4)
+      + AN("s-blink", P(circ(-6, -27, 3.6) + circ(6, -27, 3.6), "#FFFFFF") + P(circ(-5.6, -26.6, 2) + circ(6.4, -26.6, 2), "#14202E") + P(circ(-5, -27.4, .7) + circ(7, -27.4, .7), "#FFFFFF"), "animation-duration:5s;transform-origin:50% 50%");
+    b += AN("s-crab", `<g transform="translate(648 744) scale(1.2)">${P(ell(0, 12, 26, 3.5), "#000", `opacity=".14"`)}${AN("s-craby", legs + claw(-1) + claw(1) + body, cyc)}</g>`, `${cyc};--cx:30px`); }
   // ---------- schools of fish ----------
   // Each fish swims on its own inside its school: a tail that beats at its own pace, and a slow wander of its own (surging ahead,
   // dropping back, rising and dipping with its nose turning the way it goes), while the school as a whole meanders across.
