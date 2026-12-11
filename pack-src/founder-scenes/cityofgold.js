@@ -165,11 +165,14 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   return P(gardens, c.jungle) + P(gflow, c.flower) + P(walls, c.wall) + P(wsh, c.wallSh) + P(trims, c.goldSh) + P(wins, dk ? c.winLit : c.win, dk ? "" : `opacity=".8"`) + P(domes, c.gold) + P(dsh, c.goldSh) + Sk(spires, c.goldDk, 2.4); };
   const blj = bl.map((r, j) => r.concat(j));
   b += row(blj.slice(0, 7)) + row(blj.slice(7));
+  // more of the city to the left of the pyramid: towers climbing the hill behind it, and houses at the plaza's back edge
+  const blL = [[14, 590, 40, 74, 2, 2], [62, 586, 44, 98, 3, 2], [112, 584, 38, 66, 1, 5], [-8, 610, 44, 42, 1, 9], [38, 610, 48, 54, 0, 3], [90, 608, 40, 38, 1, 1]];
+  b += row(blL.slice(0, 3)) + row(blL.slice(3));
   // a gold sky-bridge between two towers, and banners on the towers
   b += P(`M660 468Q697 452 734 468V474Q697 460 660 474Z`, c.gold) + Sk(`M660 462Q697 446 734 462`, c.goldDk, 1.6);   // (high enough to pass over the dome between them)
   const flag = (x, y, col, d) => Sk(seg(x, y, x, y - 30), c.goldDk, 2) + AN("s-sway", P(`M${x} ${y - 30}h20l-5 6l5 6h-20Z`, col), `--a:6deg;animation-duration:1.8s;animation-delay:${d}s;transform-origin:0% 50%`);
   b += flag(752, n1(536 - 104 - 36 * 1.1 - 8), c.banner1, 0) + flag(640, 548 - 84 - 40, c.banner2, -.6) + flag(858, 552 - 76 - 44, c.banner1, -1.1);
-  if (dk) b += AN("s-glow", P(bl.map(([x, yb, w, h]) => circ(x, yb - h * .5, w * .7)).join(""), `url(#${id}lamp)`, `opacity=".35"`), "--lo:.25;animation-duration:4s");
+  if (dk) b += AN("s-glow", P(bl.concat(blL).map(([x, yb, w, h]) => circ(x, yb - h * .5, w * .7)).join(""), `url(#${id}lamp)`, `opacity=".35"`), "--lo:.25;animation-duration:4s");
   // glints on the gold roofs: one spot on each roof (a dome's shoulder, a spire's slope, an onion's belly, a parapet), never the tip,
   // and only one lit at a time, hopping round the city (s-glint is dark for all but a short flash of its cycle)
   const gsp = bl.map(([x, yb, w, h, kind], j) => { const s = j % 2 ? 1 : -1, top = yb - h;
