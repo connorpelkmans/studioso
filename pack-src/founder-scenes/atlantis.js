@@ -69,6 +69,11 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   let cols = "", caps = "", arches = ""; for (let i = 0; i < 8; i++) { const x = cx - 133 + i * 38; cols += rect(x - 7, hb - 140, 14, 128); caps += rect(x - 10, hb - 146, 20, 6) + rect(x - 10, hb - 16, 20, 6); if (i < 7) arches += `M${x + 8} ${hb - 16}V${hb - 96}A11 11 0 0 1 ${x + 30} ${hb - 96}V${hb - 16}Z`; }
   b += P(arches, c.win, dk ? `opacity=".9"` : `opacity=".75"`) + P(cols, c.marble) + P(caps, c.marbleDk);
   let flute = ""; for (let i = 0; i < 8; i++) { const x = cx - 133 + i * 38; flute += seg(x - 3, hb - 138, x - 3, hb - 18) + seg(x + 3, hb - 138, x + 3, hb - 18); } b += Sk(flute, c.marbleSh, 1.2);
+  // the attic behind the pediment: a stepped marble block the dome's drum stands on, down to the hall's cornice
+  { const ay = hb - 222, at = hb - 162;
+    b += P(rect(cx - 124, at - 26, 248, 26), c.marbleDk) + P(rect(cx - 110, ay, 220, at - 26 - ay), c.marble) + P(rect(cx + 40, ay, 70, at - 26 - ay), c.marbleSh)
+      + P(rect(cx - 128, at - 30, 256, 6), c.marbleSh) + P(rect(cx - 128, at - 24, 256, 2), c.gold);
+    let pl = ""; [-96, -64, 64, 96].forEach(o => { pl += rect(cx + o - 5, ay + 4, 10, at - 34 - ay); }); b += P(pl, c.marbleSh, `opacity=".8"`); }
   // pediment with a trident and waves in relief
   b += P(poly([[cx - 172, hb - 162], [cx, hb - 222], [cx + 172, hb - 162]]), c.marble) + P(poly([[cx, hb - 222], [cx + 172, hb - 162], [cx + 30, hb - 162]]), c.marbleSh) + Sk(poly([[cx - 150, hb - 166], [cx, hb - 214], [cx + 150, hb - 166]]), c.marbleDk, 2);
   b += Sk(`M${cx} ${hb - 168}V${hb - 206}M${cx - 12} ${hb - 196}V${hb - 186}Q${cx - 12} ${hb - 180} ${cx} ${hb - 180}Q${cx + 12} ${hb - 180} ${cx + 12} ${hb - 186}V${hb - 196}`, c.gold, 3) + P(`M${cx} ${hb - 212}l-4 8h8Z M${cx - 12} ${hb - 202}l-3 7h6Z M${cx + 12} ${hb - 202}l-3 7h6Z`, c.gold);
@@ -76,7 +81,7 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   b += P(circ(cx - 172, hb - 160, 5) + circ(cx + 172, hb - 160, 5), c.gold);
   // ---------- the great dome ----------
   const dy = hb - 222;
-  b += P(rect(cx - 96, dy - 46, 192, 50), c.marble) + P(rect(cx + 34, dy - 46, 62, 50), c.marbleSh) + P(rect(cx - 102, dy - 6, 204, 8), c.marbleDk);
+  b += P(rect(cx - 96, dy - 46, 192, 50), c.marble) + P(rect(cx + 34, dy - 46, 62, 50), c.marbleSh) + P(rect(cx - 114, dy - 6, 228, 10), c.marbleDk) + P(rect(cx - 114, dy + 2, 228, 2), c.gold);
   let dw = ""; for (let i = 0; i < 6; i++) { const x = cx - 75 + i * 30; dw += `M${x - 7} ${dy - 8}V${dy - 28}A7 7 0 0 1 ${x + 7} ${dy - 28}V${dy - 8}Z`; } b += P(dw, c.win);
   b += P(`M${cx - 112} ${dy - 44}A112 104 0 0 1 ${cx + 112} ${dy - 44}Z`, `url(#${id}dome)`);
   b += P(`M${cx - 70} ${dy - 110}Q${cx - 40} ${dy - 140} ${cx} ${dy - 146}Q${cx - 50} ${dy - 126} ${cx - 82} ${dy - 80}Z`, "#FFFFFF", `opacity="${dk ? .1 : .35}"`);
