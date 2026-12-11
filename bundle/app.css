@@ -13213,6 +13213,8 @@ body:has(#prStage) #toast.toast{z-index:1001}
 .pr-check li.moved svg{color:#1D6B3D}
 .pr-check li.part em{color:#93370D;background:#FEF0C7}
 .pr-chk-tag{margin-inline-start:auto;flex:none;font:700 .72rem var(--display);color:#1D6B3D;background:#E3F4EA;border:0;padding:2px 8px;border-radius:999px;cursor:pointer}
+/* The "Ready When You Are" popup and its Plan scroll up and down only: on iPad a sideways drag slid their content left and right */
+.pr-ready,.pr-card,.pr-plan{overflow-x:hidden;overscroll-behavior-x:none;touch-action:pan-y pinch-zoom}
 /* ===== module: 99-shop-home.css ===== */
 /* The Style Shop's front: Shop home, Yours, Build Your Look, and the way back from a See All page */
 .sheet.shop.sbh-on .shop-rail{display:none}
