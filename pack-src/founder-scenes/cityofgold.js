@@ -114,6 +114,20 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
         slab += d; if (h === 2 || h === 7) lite += d; else if (h === 5) dark += d; lip += seg(x + 2, y0 + 1.6, x + tw - 2, y0 + 1.6); } }
     grout = poly(PZ);
     b += `<clipPath id="${id}plz"><path d="${poly(PZ)}"/></clipPath><g clip-path="url(#${id}plz)">${P(grout, c.plazaLn)}${P(slab, c.plaza)}${P(lite, "#FFFFFF", `opacity="${dk ? .06 : .22}"`)}${P(dark, c.plazaLn, `opacity=".35"`)}${Sk(lip, "#FFFFFF", 1, `opacity="${dk ? .1 : .4}"`)}</g>`;
+    // an edging course of dressed stones frames the paving on both sides and along the front, so every row of slabs ends
+    // cleanly under it (no slab is left cut off at a slant), with a squared corner stone at each front corner
+    const IN = [[71, 612], [599, 612], [626, 658], [420, 663], [200, 665], [50, 661]];
+    const kerb = `M${PZ.map(p => p.join(" ")).join("L")}Z M${IN.slice().reverse().map(p => p.join(" ")).join("L")}Z`;
+    const lerp = (a, b2, t) => [a[0] + (b2[0] - a[0]) * t, a[1] + (b2[1] - a[1]) * t];
+    let kj = "";
+    const sides = [[PZ[5], PZ[0], IN[5], IN[0], 5], [PZ[1], PZ[2], IN[1], IN[2], 5], [PZ[2], PZ[3], IN[2], IN[3], 7], [PZ[3], PZ[4], IN[3], IN[4], 7], [PZ[4], PZ[5], IN[4], IN[5], 6]];
+    sides.forEach(([a, b2, ia, ib, n]) => { for (let k = 1; k < n; k++) { const t = k / n, o = lerp(a, b2, t), q = lerp(ia, ib, t); kj += `M${n1(o[0])} ${n1(o[1])}L${n1(q[0])} ${n1(q[1])}`; } });
+    b += P(kerb, c.plazaLn) + P(kerb, "#000000", `fill-opacity="${dk ? .12 : .06}" fill-rule="evenodd"`)
+      + Sk(kj, c.goldSh, 1.2, `opacity=".55"`)
+      + Sk(`M${IN.map(p => p.join(" ")).join("L")}Z`, "#000000", 1.4, `opacity="${dk ? .3 : .16}"`)
+      + Sk(`M${PZ[5].join(" ")}L${PZ[0].join(" ")}M${PZ[1].join(" ")}L${PZ[2].join(" ")}`, "#FFFFFF", 1.2, `opacity="${dk ? .12 : .5}"`)
+      + P(rect(34, 659, 22, 13) + rect(624, 655, 22, 13), c.plazaLn) + P(rect(34, 659, 22, 3) + rect(624, 655, 22, 3), "#FFFFFF", `opacity="${dk ? .1 : .45}"`)
+      + Sk(rect(34, 659, 22, 13) + rect(624, 655, 22, 13), c.goldSh, 1.2, `opacity=".7"`);
     b += Sk("M610 612L640 664L420 670L200 672L40 668", c.goldSh, 2.6, `opacity="${dk ? .7 : .8}"`); }
   // ---------- the city of domes and towers ----------
   const bl = [[588, 560, 46, 64, 1], [640, 548, 40, 84, 3], [694, 562, 56, 56, 1], [752, 536, 36, 104, 2], [800, 560, 58, 54, 1], [858, 552, 44, 76, 3], [910, 566, 40, 48, 1],
