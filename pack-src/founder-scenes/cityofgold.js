@@ -6,12 +6,12 @@ const {W, H, poly, rect, circ, ell, seg, seed, R, ridge, below, yAt, smooth, can
 const C = {
   L: {sky: [["0", "#FFF3CF"], [".45", "#FFDF94"], ["1", "#FFC266"]], sun: "#FFF4C2", sunGlow: "#FFE08A", far: "#C6D6A6", far2: "#A2C190", farGold: "#F2D488", hazeA: "#FFE7A6", jungle: "#5E9E6E", jungleHi: "#7DBA7E", jungleD: "#3F7A52",
     gold: "#F2C14E", goldHi: "#FFE58A", goldSh: "#D39A2C", goldDk: "#A8701A", stair: "#FFE07A", door: "#6A4416", wall: "#FFF0C8", wallSh: "#F0D48E", wallFar: "#F8E4B4", win: "#8A5A1C", winLit: "#8A5A1C",
-    water: [["0", "#F5C04E"], ["1", "#DE9428"]], rockTop: "#C9BE96", rock: "#9C9470", rockSh: "#7A7456", rockDk: "#57533C", cliff: "#6E8C62", cliffSh: "#53704C", cliffDk: "#46603F", grass: "#7DBA6A", plaza: "#F6E3AE", plazaLn: "#E2C47A", bank: "#4E8F58", leaf: "#2F7A4A", leaf2: "#3E9A58", leafHi: "#5DB874",
+    water: [["0", "#F5C04E"], ["1", "#DE9428"]], rockTop: "#C9BE96", rock: "#9C9470", rockSh: "#7A7456", rockDk: "#57533C", bankFace: "#C7A05A", bankFaceSh: "#9C7638", bankHi: "#74B46C", bankDk: "#3C7446", reed: "#4A8A4E", stone: "#B8AE94", cliff: "#6E8C62", cliffSh: "#53704C", cliffDk: "#46603F", grass: "#7DBA6A", plaza: "#F6E3AE", plazaLn: "#E2C47A", bank: "#4E8F58", leaf: "#2F7A4A", leaf2: "#3E9A58", leafHi: "#5DB874",
     cloud: "#FFF6DC", cloudSh: "#FFE6A8", star: "rgba(0,0,0,0)", dust: "#FFF2B0", bird1: "#E4513B", bird2: "#3A78C8", emerald: "#2FBF8A", ruby: "#E4513B", sapph: "#3A78C8", flower: "#FF7A9A", flower2: "#FFB03A",
     fallBack: "#E8A630", fallMid: "#FFD45E", fallFront: "#FFF3C4", foam: "#FFF6D8", mist: "#FFF6DC", banner1: "#E4513B", banner2: "#2FA67A", wood: "#8A5A2C"},
   D: {sky: [["0", "#0B1630"], [".55", "#1C2A4E"], ["1", "#5A4A4A"]], sun: "#FFF1C8", sunGlow: "#FFCF6A", far: "#213A44", far2: "#1A3038", farGold: "#5A4A2A", hazeA: "#7A6A40", jungle: "#17352E", jungleHi: "#22483A", jungleD: "#0F2622",
     gold: "#D9A53A", goldHi: "#FFD86A", goldSh: "#9E6E1E", goldDk: "#6E4A12", stair: "#F2C85A", door: "#2A1A08", wall: "#B89A5E", wallSh: "#8E7444", wallFar: "#6A5A3E", win: "#3A2A14", winLit: "#FFD86A",
-    water: [["0", "#FFE48A"], ["1", "#C98A24"]], rockTop: "#4A5442", rock: "#343E32", rockSh: "#262E25", rockDk: "#181E18", cliff: "#24382E", cliffSh: "#182A22", cliffDk: "#12201A", grass: "#21402E", plaza: "#8A7448", plazaLn: "#6E5A34", bank: "#162E22", leaf: "#0E2A1C", leaf2: "#143A26", leafHi: "#1E4A30",
+    water: [["0", "#FFE48A"], ["1", "#C98A24"]], rockTop: "#4A5442", rock: "#343E32", rockSh: "#262E25", rockDk: "#181E18", bankFace: "#5E4A26", bankFaceSh: "#3E3018", bankHi: "#24462F", bankDk: "#0C1C14", reed: "#1A3A26", stone: "#4A4E44", cliff: "#24382E", cliffSh: "#182A22", cliffDk: "#12201A", grass: "#21402E", plaza: "#8A7448", plazaLn: "#6E5A34", bank: "#162E22", leaf: "#0E2A1C", leaf2: "#143A26", leafHi: "#1E4A30",
     cloud: "#2A3A60", cloudSh: "#33466E", star: "#FFF6DE", dust: "#FFE27A", bird1: "#C8443A", bird2: "#3A6AB0", emerald: "#3AE0A0", ruby: "#FF6A5A", sapph: "#5A9AF0", flower: "#C85A78", flower2: "#C8862E",
     fallBack: "#C8861E", fallMid: "#FFCB4A", fallFront: "#FFF0B0", foam: "#FFE9A8", mist: "#FFE9A8", banner1: "#A8382E", banner2: "#1E7A58", wood: "#4A3018"}};
 
@@ -192,6 +192,22 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   defs += `<clipPath id="${id}rc"><path d="${river}"/></clipPath>`;
   b += P(river, `url(#${id}wat)`);
   b += `<g clip-path="url(#${id}rc)"><g opacity="${dk ? .3 : .28}" transform="translate(0 ${2 * 640}) scale(1 -1)">${pyrStatic}</g>${P(rect(mx - 90, 640, 180, 60), c.fallFront, `opacity=".3"`)}</g>`;
+  // depth in the water: darker toward both banks, clearest in the middle
+  defs += lin(id + "deep", [[0, dk ? "#000000" : "#7A4A08", dk ? .35 : .15], [.3, "#000000", 0], [.78, "#000000", 0], [1, dk ? "#000000" : "#7A4A08", dk ? .28 : .16]]);
+  b += P(river, `url(#${id}deep)`);
+  // the far bank has a face: an earth bank (a cut stone quay below the plaza) dropping into the water, the water dark in its
+  // shadow; it thins out by the falls, which pour straight into the river
+  { const ex = x => { const q = top.slice().sort((a, b2) => a[0] - b2[0]); for (let k = 1; k < q.length; k++) if (x <= q[k][0]) { const [x0, y0] = q[k - 1], [x1, y1] = q[k]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } return q[q.length - 1][1]; };
+    const fall = x => Math.min(1, Math.max(0, (Math.abs(x - mx) - 96) / 30)), hh = x => (x < 650 ? 13 : 10) * fall(x);
+    const xs = []; for (let x = -20; x <= 1300; x += 10) xs.push(x);
+    const band = (f, add) => `M-20 ${n1(ex(-20) - 30)}` + xs.map(x => `L${x} ${n1(ex(x) + f(x) + add)}`).join("") + `L1300 ${n1(ex(1300) - 30)}Z`;
+    let quay = "", qj = ""; for (let x = 40; x < 640; x += 22) { const y = ex(x); quay += `M${x} ${n1(y - 4)}V${n1(y + 13)}`; } for (let x = 51; x < 640; x += 44) qj += `M${x} ${n1(ex(x) + 6)}h22`;
+    b += `<g clip-path="url(#${id}rc)">${P(band(hh, 14), "#000000", `opacity="${dk ? .3 : .14}"`)}${P(band(hh, 0), c.bankFace)}`
+      + `<g clip-path="url(#${id}rcq)">${P(band(hh, 0), c.plazaLn)}${Sk(quay + qj, c.bankFaceSh, 1.4, `opacity=".7"`)}</g>`
+      + P(band(x => hh(x) * .45, 0), "#FFFFFF", `opacity="${dk ? .05 : .16}"`) + Sk(xs.map((x, i) => (i ? "L" : "M") + x + " " + n1(ex(x) + hh(x))).join(""), c.bankFaceSh, 1.6, `opacity=".8"`) + `</g>`;
+    defs += `<clipPath id="${id}rcq"><rect x="40" y="560" width="600" height="160"/></clipPath>`; }
+  // wakes round the boats
+  b += Sk(ell(712, 712, 74, 6) + ell(712, 716, 92, 8) + ell(540, 736, 44, 4) + ell(540, 739, 56, 5), "#FFFFFF", 1.6, `opacity="${dk ? .25 : .55}"`);
   let sh = ""; for (let i = 0; i < 40; i++) { const x = R(20, 1200), yt = yAt(top.slice().reverse(), x) + 6, yb2 = yAt(bot, x) - 6; if (yb2 > yt) { const y = R(yt, yb2), l = R(18, 52); sh += AN("s-shim", Sk(seg(x, y, x + l, y), "#FFFFFF", 2.4, `opacity=".9"`), `animation-delay:${n1(-R(0, 4))}s;--sx:${n1(R(6, 16))}px`); } }
   b += sh;
   // steps from the plaza down into the water
@@ -210,7 +226,26 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   const lotus = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${P(ell(0, 4, 26, 7), dk ? "#1E4A30" : "#5DA86A")}${P("M0 -2C-6 -14 -4 -24 0 -30C4 -24 6 -14 0 -2Z", c.goldHi)}${P("M-2 0C-14 -6 -20 -16 -20 -22C-12 -20 -4 -12 -2 0ZM2 0C14 -6 20 -16 20 -22C12 -20 4 -12 2 0Z", c.gold)}${P("M-2 2C-16 2 -24 -4 -28 -10C-18 -10 -8 -6 -2 2ZM2 2C16 2 24 -4 28 -10C18 -10 8 -6 2 2Z", c.goldSh)}</g>`;
   b += [[120, 712, .9], [250, 730, .7], [430, 734, .8], [630, 716, .6], [930, 694, .7], [1190, 676, .6]].map(([x, y, s2], i) => AN("s-bob", lotus(x, y, s2), `--b:-3px;animation-duration:${n1(5 + i * .7)}s;animation-delay:${-i}s`)).join("");
   // ---------- the near bank ----------
-  b += P(smooth(bot, false) + `L1300 820L-20 820Z`, c.bank);
+  // the near bank: lit grass along its rim, a dark wet line where it meets the water, stones at the waterline, grass blades
+  // and reeds leaning out over the river, and the ground darkening toward the front
+  { const bank = smooth(bot, false) + `L1300 820L-20 820Z`;
+    defs += `<clipPath id="${id}bk"><path d="${bank}"/></clipPath>` + lin(id + "bankg", [[0, c.bankHi], [.18, c.bank], [1, c.bankDk]]);
+    let q = 11; const rr = (a, z) => a + (z - a) * ((q = q * 16807 % 2147483647) / 2147483647);
+    const ey = x => { for (let k = 1; k < bot.length; k++) if (x <= bot[k][0]) { const [x0, y0] = bot[k - 1], [x1, y1] = bot[k]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } return bot[bot.length - 1][1]; };
+    b += P(bank, `url(#${id}bankg)`) + `<g clip-path="url(#${id}bk)">${Sk(smooth(bot, false), c.bankHi, 9)}${Sk(smooth(bot.map(([x, y]) => [x, y + 6]), false), c.bank, 3, `opacity=".6"`)}</g>`;
+    let st = "", stH = "", bl = "", rd = "";
+    for (let x = 0; x < 1290; x += rr(26, 48)) { const y = ey(x); if (x > 900 && x < 1020) continue;
+      if (rr(0, 1) < .45) { const w = rr(5, 10); st += ell(x, y + 1, w, w * .5); stH += ell(x - w * .25, y - w * .1, w * .5, w * .2); }
+      for (let k = 0; k < 3; k++) { const bx = x + rr(-8, 8), h = rr(7, 14), lean = rr(-5, 5); bl += `M${n1(bx - 1.6)} ${n1(y + 3)}Q${n1(bx + lean * .3)} ${n1(y - h * .6)} ${n1(bx + lean)} ${n1(y - h)}Q${n1(bx + lean * .2 + .8)} ${n1(y - h * .5)} ${n1(bx + 1.6)} ${n1(y + 3)}Z`; } }
+    [[70, 1], [380, -1], [600, 1], [836, -1]].forEach(([x, s2]) => { const y = ey(x); for (let k = 0; k < 6; k++) { const bx = x + k * 4 - 10, h = 26 + (k % 3) * 9; rd += `M${bx} ${n1(y + 4)}Q${n1(bx + s2 * 3)} ${n1(y - h * .6)} ${n1(bx + s2 * (6 + k))} ${n1(y - h)}`; } });
+    b += Sk(smooth(bot, false), c.bankDk, 2.4, `opacity=".7"`) + P(st, c.stone) + P(stH, "#FFFFFF", `opacity="${dk ? .12 : .4}"`)
+      + AN("s-swayb", Sk(rd, c.reed, 2.2) + P([[70, 1], [380, -1], [600, 1], [836, -1]].map(([x, s2]) => ell(x + s2 * 14, ey(x) - 34, 2.6, 7)).join(""), c.wood), "--a:3deg;animation-duration:4.6s")
+      + P(bl, c.bankHi);
+    // texture on the ground itself: soft light and shade patches, and tufts thinning out toward the front
+    let pl = "", pd = "", tf = ""; for (let i = 0; i < 46; i++) { const x = rr(10, 1270), y = rr(ey(x) + 16, 800); if (x > 890 && x < 1030 && y > 650) continue;
+      if (i % 3 === 0) pl += ell(x, y, rr(30, 70), rr(5, 9)); else if (i % 3 === 1) pd += ell(x, y, rr(26, 60), rr(4, 8));
+      for (let k = 0; k < 3; k++) { const bx = x + k * 4 - 4, h = rr(5, 10) * (1 - (y - 680) / 260); tf += `M${n1(bx - 1.2)} ${n1(y)}Q${n1(bx)} ${n1(y - h * .6)} ${n1(bx + (k - 1) * 2)} ${n1(y - h)}Q${n1(bx + .4)} ${n1(y - h * .4)} ${n1(bx + 1.2)} ${n1(y)}Z`; } }
+    b += `<g clip-path="url(#${id}bk)">${P(pl, c.bankHi, `opacity=".35"`)}${P(pd, c.bankDk, `opacity=".3"`)}${P(tf, c.bankHi, `opacity=".7"`)}</g>`; }
   // the founder stela: a tall gold tablet with an emerald and a border
   b += `<g transform="translate(960 778)">${P("M-48 4V-96Q-48 -118 0 -122Q48 -118 48 -96V4Z", c.goldDk)}${P("M-42 0V-94Q-42 -112 0 -116Q42 -112 42 -94V0Z", c.gold)}${P("M8 0V-115Q42 -110 42 -94V0Z", c.goldSh)}
     ${Sk("M-34 -6V-90Q-34 -104 0 -108Q34 -104 34 -90V-6Z", c.goldDk, 1.6, `opacity=".6"`)}${P(circ(0, -94, 9), c.goldHi)}${P(circ(0, -94, 4.4), c.emerald)}
@@ -246,5 +281,8 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   let dust = ""; for (let i = 0; i < 48; i++) { const x = R(120, 1200), y = R(420, 660); dust += AN("s-rise", P(circ(x, y, R(1.2, 3)), c.dust), `animation-delay:${n1(-R(0, 9))}s;animation-duration:${n1(R(7, 11))}s;--h:${n1(-R(140, 300))}px`); }
   b += dust;
   if (dk) { let ff = ""; for (let i = 0; i < 22; i++) ff += AN("s-glow", P(circ(R(40, 1240), R(560, 790), 2.6), "#FFE27A"), `animation-delay:${n1(-R(0, 3))}s`); b += ff; }
+  // a soft vignette that settles the eye on the middle
+  defs += rad(id + "vig", [[.55, "#000000", 0], [1, dk ? "#000000" : "#6A3A06", dk ? .38 : .16]], ` cx=".5" cy=".46" r=".75"`);
+  b += `<rect width="${W}" height="${H}" fill="url(#${id}vig)" pointer-events="none"/>`;
   return svg(b, defs, "City of Gold: a golden pyramid, a waterfall from a golden mask, and a city of gold in the jungle");
 };
