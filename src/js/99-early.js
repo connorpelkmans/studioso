@@ -163,12 +163,35 @@ var SBEARLY = null;
     try { if (window.SBSCENE && SBSCENE.load) Promise.resolve(SBSCENE.load(id)).then(ok => { if (ok && styleCfg().skin === id) applySkin(); }); } catch (e) {}
   }
 
+  /* Claim Founder: a gold ticket with a view of City of Gold, just under the Pro prices, while Founder places are left.
+     It names the next Founder's number, and tapping it picks Yearly (the plan a Founder place comes with). */
+  const SUN = `<svg class="fc-sun" viewBox="-20 -20 40 40" width="40" height="40" aria-hidden="true">${[...Array(12)].map((_, i) => { const a = i * Math.PI / 6, p = (r, d) => `${(Math.cos(a + d) * r).toFixed(1)} ${(Math.sin(a + d) * r).toFixed(1)}`; return `<path d="M${p(10, -.14)}L${p(18, 0)}L${p(10, .14)}Z" fill="#E0A93A"/>`; }).join("")}<circle r="10.5" fill="#FFE58A"/><circle r="7.5" fill="#E0A93A"/><circle r="3.6" fill="#2FBF8A"/><circle cx="-1.2" cy="-1.4" r="1.2" fill="#fff" opacity=".85"/></svg>`;
+  function ticketHtml(){
+    if (mine()) return "";
+    const st = status();
+    if (!st.on || !paywall() || paid()) return "";
+    const of = +st.founders || 0, left = +st.foundersLeft || 0;
+    if (!of || left <= 0) return "";
+    const n = Math.max(1, of - left + 1);
+    return `<button type="button" class="founder-claim" data-act="early-claim" aria-label="With Yearly, claim Founder number ${n}, and City of Gold, yours to keep. ${left} of ${of} left.">
+      <span class="fc-t" aria-hidden="true">${SUN}<span><span class="fc-eb">With Yearly</span><span class="fc-ti">Claim Founder #${n}</span><span class="fc-sub">and City of Gold, yours to keep</span></span></span>
+      <span class="fc-stub" aria-hidden="true"><b>${left}</b>of ${of}<br>left</span></button>`;
+  }
+  function claim(el){
+    const box = el.closest(".plan-sheet") || document;
+    const y = box.querySelector('[data-act="plan-pick"][data-id="yearly"]');
+    if (y && y.getAttribute("aria-checked") !== "true") y.click();
+    const go = box.querySelector(".plan-go");
+    if (go) { go.focus(); go.classList.remove("fc-nudge"); void go.offsetWidth; go.classList.add("fc-nudge"); }
+  }
+
   async function copy(code){
     try { await navigator.clipboard.writeText(code); toast("Code copied. Send it to a friend!"); }
     catch (e) { toast(code); }
   }
   hook("act", (act, el, id) => {
     switch (act) {
+      case "early-claim": claim(el); return true;
       case "early-copy": copy(id); return true;
       case "early-share": navigator.share({title: "A month of Studyboard Pro", text: `Here's a month of Studyboard Pro on me. In Studyboard, open Settings, Studyboard Pro, Redeem a Code, and type ${id}`}).catch(() => {}); return true;
       case "early-themes": themesSheet(); return true;
@@ -200,6 +223,36 @@ var SBEARLY = null;
 .ec-codes{list-style:none;margin:0;padding:0;display:grid;gap:6px;width:100%}
 .ec-codes li{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ec-codes code{font:600 .95rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;background:var(--soft);border-radius:6px;padding:3px 8px;flex:1;min-width:0}
+.founder-claim{position:relative;display:flex;align-items:center;width:100%;margin:12px 0 2px;padding:0;min-height:92px;text-align:left;font:inherit;color:inherit;cursor:pointer;border-radius:14px;overflow:hidden;border:1.5px solid #E0B04A;
+  background:#FFF6DE url(stills/scene/cityofgold-l.webp) right 0 top 60%/auto 215% no-repeat;box-shadow:0 1px 0 #fff inset,0 6px 16px rgba(168,112,26,.18);
+  -webkit-mask:radial-gradient(circle 9px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 9px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat;
+  mask:radial-gradient(circle 9px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 9px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat}
+.founder-claim::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#FFF6DE 0%,#FFF6DE 46%,rgba(255,246,222,.7) 53%,rgba(255,246,222,.25) 61%,rgba(255,246,222,0) 68%)}
+.founder-claim::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.6) 48%,transparent 60%);transform:translateX(-100%);animation:fcSheen 4.5s ease-in-out infinite;pointer-events:none}
+@keyframes fcSheen{0%,55%{transform:translateX(-100%)}80%,100%{transform:translateX(100%)}}
+.founder-claim:hover{box-shadow:0 1px 0 #fff inset,0 8px 20px rgba(168,112,26,.28)}
+.founder-claim:focus-visible{outline:none;border-color:#A06A08;box-shadow:0 0 0 3px color-mix(in srgb,#E0A93A 55%,transparent)}
+.fc-t{position:relative;display:flex;align-items:center;gap:12px;padding:12px 14px 12px 20px;flex:1;min-width:0}
+.fc-sun{flex:none}
+.fc-t>span{display:grid;gap:4px;min-width:0}
+.fc-eb{font:800 .66rem/1 system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#8E5A06}
+.fc-ti{font:800 1.35rem/1.1 Georgia,"Times New Roman",serif;color:#4A2E06}
+.fc-sub{font:600 .76rem/1.3 system-ui,sans-serif;color:#6E4E14}
+.fc-stub{position:relative;align-self:stretch;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 20px 0 16px;border-left:2px dashed rgba(255,236,170,.9);
+  background:linear-gradient(180deg,rgba(42,29,6,.35),rgba(42,29,6,.7));color:#FFE58A;text-align:center;font:700 .7rem/1.2 system-ui,sans-serif}
+.fc-stub b{display:block;font:800 1.5rem/1 Georgia,serif;color:#FFF2C4}
+:root[data-theme="dark"] .founder-claim{background-color:#2A1E0A;background-image:url(stills/scene/cityofgold-d.webp);border-color:#9A7024;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+:root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0%,#2A1E0A 46%,rgba(42,30,10,.7) 53%,rgba(42,30,10,.25) 61%,rgba(42,30,10,0) 68%)}
+:root[data-theme="dark"] .founder-claim::after{background:linear-gradient(105deg,transparent 35%,rgba(255,228,150,.18) 48%,transparent 60%)}
+:root[data-theme="dark"] .fc-eb{color:#F2C14E}
+:root[data-theme="dark"] .fc-ti{color:#FFE9B0}
+:root[data-theme="dark"] .fc-sub{color:#E8CF94}
+@media (max-width:480px){.fc-ti{font-size:1.15rem}.fc-sub{font-size:.72rem}.fc-t{gap:9px;padding:12px 10px 12px 16px}.fc-sun{width:32px;height:32px}.fc-stub{padding:0 16px 0 12px}
+  .founder-claim::before{background:linear-gradient(90deg,#FFF6DE 0%,#FFF6DE 58%,rgba(255,246,222,.7) 64%,rgba(255,246,222,.2) 71%,rgba(255,246,222,0) 76%)}
+  :root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0%,#2A1E0A 58%,rgba(42,30,10,.7) 64%,rgba(42,30,10,.2) 71%,rgba(42,30,10,0) 76%)}}
+.plan-go.fc-nudge{animation:fcNudge .5s ease}
+@keyframes fcNudge{40%{transform:scale(1.03)}}
+@media (prefers-reduced-motion:reduce){.founder-claim::after{animation:none;display:none}.plan-go.fc-nudge{animation:none}}
 .early-offer{display:flex;gap:12px;align-items:flex-start;border-radius:12px;padding:12px 14px;margin:0;background:linear-gradient(135deg,color-mix(in srgb,#F5B82E 14%,var(--surface)),color-mix(in srgb,#8B5CF6 10%,var(--surface)));border:1px solid color-mix(in srgb,#C9971E 35%,var(--line))}
 .early-offer svg{flex:none}
 .early-offer>div{display:grid;gap:4px;font-size:.92rem;line-height:1.4}
@@ -209,6 +262,6 @@ var SBEARLY = null;
 `;
   document.head.appendChild(css);
 
-  SBEARLY = {kind, keeps, has, plaque, ready, status, mine, sheetHtml, themesSheet, refresh: () => load(true)};
+  SBEARLY = {kind, keeps, has, plaque, ready, status, mine, sheetHtml, ticketHtml, themesSheet, refresh: () => load(true)};
   window.SBEARLY = SBEARLY;
 })();
