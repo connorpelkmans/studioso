@@ -212,13 +212,6 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   b += [[120, 712, .9], [250, 730, .7], [430, 734, .8], [630, 716, .6], [930, 694, .7], [1190, 676, .6]].map(([x, y, s2], i) => AN("s-bob", lotus(x, y, s2), `--b:-3px;animation-duration:${n1(5 + i * .7)}s;animation-delay:${-i}s`)).join("");
   // ---------- the near bank ----------
   b += P(smooth(bot, false) + `L1300 820L-20 820Z`, c.bank);
-  b += `<g transform="translate(250 776)">${P("M-44 0V-34H44V0Z", c.wood)}${P(rect(-44, -34, 88, 6) + rect(-44, -6, 88, 6) + rect(-6, -34, 12, 34), c.gold)}
-    ${P("M-46 -36C-44 -62 44 -62 46 -36L40 -40C36 -56 -36 -56 -40 -40Z", c.goldSh)}${P("M-40 -40C-36 -50 36 -50 40 -40Z", "#3A2208")}
-    ${P("M-40 -40C-30 -54 -6 -58 0 -50C10 -60 32 -54 40 -40Z", c.gold)}${P(circ(-20, -50, 7) + circ(-2, -56, 7) + circ(16, -52, 7) + circ(30, -46, 6) + circ(-32, -44, 6), c.goldHi)}${P(circ(-20, -50, 3) + circ(16, -52, 3), c.goldSh)}
-    ${P("M8 -60L14 -54L8 -48L2 -54Z", c.ruby)}${P("M-12 -60L-7 -55L-12 -50L-17 -55Z", c.emerald)}${P(rect(-5, -22, 10, 10), c.goldDk)}
-    ${P(ell(-58, 4, 12, 4) + ell(-44, 6, 10, 3.6) + ell(56, 4, 12, 4) + ell(62, 0, 9, 3.4), c.gold)}${Sk(ell(-58, 4, 12, 4) + ell(56, 4, 12, 4), c.goldDk, 1)}</g>`;
-  b += [[244, 718], [266, 712], [228, 726]].map(([x, y], i) => AN("s-tw", P(sparkle(x, y, 7), "#FFFFFF"), `animation-delay:${n1(-i * 1.1)}s;animation-duration:2.8s`)).join("");
-  if (dk) b += AN("s-glow", P(circ(250, 720, 50), `url(#${id}lamp)`), "--lo:.4");
   // the founder stela: a tall gold tablet with an emerald and a border
   b += `<g transform="translate(960 778)">${P("M-48 4V-96Q-48 -118 0 -122Q48 -118 48 -96V4Z", c.goldDk)}${P("M-42 0V-94Q-42 -112 0 -116Q42 -112 42 -94V0Z", c.gold)}${P("M8 0V-115Q42 -110 42 -94V0Z", c.goldSh)}
     ${Sk("M-34 -6V-90Q-34 -104 0 -108Q34 -104 34 -90V-6Z", c.goldDk, 1.6, `opacity=".6"`)}${P(circ(0, -94, 9), c.goldHi)}${P(circ(0, -94, 4.4), c.emerald)}
