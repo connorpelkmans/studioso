@@ -32,12 +32,9 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   else b += P(circ(sx, sy, 90), c.sun) + P(circ(sx, sy, 76), "#FFFBE6", `opacity=".6"`);
   const cl = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${P("M-80 0C-82 -18 -60 -28 -44 -20C-38 -40 -8 -46 8 -30C20 -44 50 -40 54 -20C72 -24 88 -10 80 0Z", c.cloud, `opacity="${dk ? .8 : .95}"`)}${P("M-80 0C-68 -7 -46 -7 -34 -2C-18 -9 22 -9 38 -2C54 -9 74 -7 80 0Z", c.cloudSh)}${dk ? "" : Sk("M-44 -20C-38 -40 -8 -46 8 -30C20 -44 50 -40 54 -20", "#FFFFFF", 3, `opacity=".9"`)}</g>`;
   b += AN("s-drift", cl(0, 96, 1.2), "animation-duration:150s;animation-delay:-30s") + AN("s-drift", cl(0, 170, .8), "animation-duration:120s;animation-delay:-80s") + AN("s-drift", cl(0, 60, .9), "animation-duration:170s;animation-delay:-125s");
-  // ---------- far range with distant golden ziggurats ----------
+  // ---------- far range (only the great pyramid stands in this city) ----------
   const r1 = ridge(392, [[26, 120, .4], [14, 46, 1.3]], 8), r2 = ridge(446, [[30, 160, 2.1], [12, 38, .2]], 8);
   b += P(below(r1), c.far);
-  const zig = (x, y, s) => { let d = ""; for (let i = 0; i < 4; i++) d += rect(x - (40 - i * 9) * s, y - (i + 1) * 9 * s, (80 - i * 18) * s, 9 * s); return d + rect(x - 6 * s, y - 46 * s, 12 * s, 10 * s); };
-  b += P(zig(620, 388, 1) + zig(760, 372, .7) + zig(190, 386, .6), c.farGold, `opacity="${dk ? .7 : .9}"`);
-  b += [[620, 342], [760, 340]].map(([x, y], i) => AN("s-tw", P(sparkle(x, y, 6), "#FFFFFF"), `animation-delay:${-i * 1.6}s;animation-duration:4s`)).join("");
   b += P(below(r2), c.far2);
   let bumps = ""; r2.forEach((p, i) => { if (i % 2 === 0) bumps += circ(p[0], p[1] + 6, R(10, 18)); }); b += P(bumps, c.far2);
   b += `<rect x="0" y="320" width="${W}" height="220" fill="url(#${id}haze)"/>`;
