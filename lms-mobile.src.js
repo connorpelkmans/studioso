@@ -139,5 +139,15 @@
     return !r.error;
   }
   // No `feed`: calendar links on a phone go through Studyboard's server
-  window.studiosoLms = { mobile: true, connect: connect, sync: sync, file: file, mail: mail, signOut: signOut, ping: ping, prefs: prefs };
+  // A page on a school site you sync (a course's home page): opened in the app's own sign-in for that site, so you're already
+  // signed in and land on the page itself. false when no synced site has that address (the caller opens it the usual way).
+  async function openPage(url) {
+    var u; try { u = new URL(String(url || "")); } catch (e) { return false; }
+    if (u.protocol !== "https:") return false;
+    var id = Object.keys(S.providers).find(function (k) { return recall(k) === u.origin; });
+    if (!id) return false;
+    var r = await call("openPage", { id: id, origin: u.origin, url: u.href });
+    return !r.error;
+  }
+  window.studiosoLms = { mobile: true, connect: connect, sync: sync, file: file, mail: mail, signOut: signOut, ping: ping, prefs: prefs, openPage: openPage };
 })();
