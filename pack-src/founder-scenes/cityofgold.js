@@ -251,7 +251,7 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   // reflections: what stands on the far bank is mirrored about the water's level beneath it (the plaza and the city stand about
   // 13 above the water, so their mirror line is just below their feet, at 626), faint and fading with depth; the bank's own
   // face is mirrored under the waterline further down, and covers the foot of these
-  defs += lin(id + "rfade", [[0, "#FFFFFF", 1], [1, "#FFFFFF", .35]]) + `<mask id="${id}rfm"><rect x="0" y="640" width="${W}" height="130" fill="url(#${id}rfade)"/></mask>`;
+  defs += lin(id + "rfade", [[0, "#FFFFFF", 1], [1, "#FFFFFF", .35]]);   // (the mask itself is made with the bank below: it starts under the bank's mirrored face)
   b += `<g clip-path="url(#${id}rc)"><g mask="url(#${id}rfm)"><g opacity="${dk ? .3 : .3}" transform="translate(0 ${2 * 626}) scale(1 -1)">${cityRefl}${pyrStatic}</g></g>${P(rect(mx - 90, 640, 180, 60), c.fallFront, `opacity=".3"`)}</g>`;
   // depth in the water: darker toward both banks, clearest in the middle
   defs += lin(id + "deep", [[0, dk ? "#000000" : "#7A4A08", dk ? .35 : .15], [.3, "#000000", 0], [.78, "#000000", 0], [1, dk ? "#000000" : "#7A4A08", dk ? .28 : .16]]);
@@ -264,6 +264,8 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
     const band = (f, add) => `M-20 ${n1(ex(-20) - 30)}` + xs.map(x => `L${x} ${n1(ex(x) + f(x) + add)}`).join("") + `L1300 ${n1(ex(1300) - 30)}Z`;
     let quay = "", qj = ""; for (let x = 40; x < 640; x += 22) { const y = ex(x); quay += `M${x} ${n1(y - 4)}V${n1(y + 13)}`; } for (let x = 51; x < 640; x += 44) qj += `M${x} ${n1(ex(x) + 6)}h22`;
     // the bank's face upside down in the water, just under the waterline
+    // the reflections show only in the open water below that mirrored face, never on the bank or its mirror
+    defs += `<mask id="${id}rfm"><path d="M-20 ${n1(ex(-20) + 2 * hh(-20) + 2)}${xs.map(x => `L${x} ${n1(ex(x) + 2 * hh(x) + 2)}`).join("")}L1300 780L-20 780Z" fill="url(#${id}rfade)"/></mask>`;
     const mirror = `M-20 ${n1(ex(-20) + hh(-20))}` + xs.map(x => `L${x} ${n1(ex(x) + hh(x))}`).join("") + xs.slice().reverse().map(x => `L${x} ${n1(ex(x) + 2 * hh(x) + 1)}`).join("") + "Z";
     b += `<g clip-path="url(#${id}rc)">${P(mirror, c.bankFace, `opacity=".55"`)}<g clip-path="url(#${id}rcq)">${P(mirror, c.plazaLn, `opacity=".6"`)}</g>${P(band(x => hh(x) + 14 * fall(x), 0), "#000000", `opacity="${dk ? .22 : .1}"`)}${P(band(hh, 0), c.bankFace)}`
       + `<g clip-path="url(#${id}rcq)">${P(band(hh, 0), c.plazaLn)}${Sk(quay + qj, c.bankFaceSh, 1.4, `opacity=".7"`)}</g>`
