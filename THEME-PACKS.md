@@ -10,7 +10,7 @@ in the app. Anything new that is Pro-only goes into a pack the same way: add it 
 
 | Pack | Contents | Made from |
 |---|---|---|
-| `<theme>` (one per Pro theme, 101) | the theme's scene code (the part of the scene library it needs), its companions' art and lines, its completion sound | `src/js/20-scenes-lib.js`, `src/js/98-comp-*.js`, `pack-src/sounds/theme/` |
+| `<theme>` (one per Pro theme, 104) | the theme's scene code (the part of the scene library it needs), its companions' art and lines, its completion sound | `src/js/20-scenes-lib.js`, `src/js/98-comp-*.js`, `pack-src/sounds/theme/` |
 | `sfx` | the animation event sounds every Pro scene uses | `pack-src/sounds/ev/` |
 
 `node scripts/theme-packs.js` (also run by `node scripts/csp.js`) writes them to `theme-packs/<id>/<sha256>.json` with a
@@ -85,3 +85,7 @@ with a note, and Pro themes come back once the packs are there.
 - `supabase-functions/theme-pack/index.ts`, `supabase-theme-packs.sql`
 - Tests: `tests/theme-packs-bundle.test.js`, `tests/theme-packs-split.test.js`, `tests/theme-packs-sql.test.js` (needs a local
   Postgres), `tests/theme-packs.e2e.js`, `supabase-functions/tools/test-functions.mjs` (the theme-pack cases)
+
+### Founder and Early Supporter themes
+
+City of Gold, Dragon's Peak and Atlantis are packs like the others, marked `exclusive` (`"founder"` or `"early"`) in `manifest.json`. The theme-pack function gives them only to accounts `studyboard_exclusive_ok` says are members (`supabase-founder-themes.sql`), never for Pro, a preview, a guest or with the paywall off. Their scenes are SVG drawn at build time with the member's number filled in when the scene is drawn (`SBEARLY.plaque`). They come from `pack-src/founder-scenes/` through `scripts/founder-scenes.js`.

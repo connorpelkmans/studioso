@@ -12,7 +12,7 @@
 
   const CHEV = `<svg class="ui-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
   // The order of the filters and of the sections under them (Your Photos and Free come first)
-  const GROUPS = [["scenes", "Scenes"], ["majors", "Fields"], ["holidays", "Holidays"], ["seasons", "Seasons"], ["world", "World"], ["hobby", "Hobbies"], ["ideas", "New Ideas"]].concat(SKINS.some(s => s.group === "founders") ? [["founders", "Founders"]] : []);
+  const GROUPS = [["scenes", "Scenes"], ["majors", "Fields"], ["holidays", "Holidays"], ["seasons", "Seasons"], ["world", "World"], ["hobby", "Hobbies"], ["ideas", "New Ideas"]].concat(SKINS.some(s => s.group === "founders") || typeof FOUNDER_EXCLUSIVE !== "undefined" ? [["founders", "Founders"]] : []);
   const CHIPS = {
     themes: [["all", "All"], ["free", "Free"]].concat(GROUPS),
     collections: [["all", "All"]].concat(GROUPS),
@@ -500,7 +500,7 @@
       const what = bits.length > 1 ? bits.slice(0, -1).join(", ") + " and " + bits[bits.length - 1] : bits[0] || "";
       return `<div class="shop-tile ui-col${cur ? " on" : ""}" data-theme="${th}" data-f="${skinGroup(s)}">
         <div class="ui-col-prev">${skinPreview(s, dark)}</div>
-        <div class="shop-name"><b>${esc(s.name)}</b>${s.tier === "pro" ? PRO_BADGE : FREE_BADGE}${cur ? `<span class="tp-now">Your Theme</span>` : ""}</div>
+        <div class="shop-name"><b>${esc(s.name)}</b>${s.exclusive ? EX_BADGE(s.exclusive) : s.tier === "pro" ? PRO_BADGE : FREE_BADGE}${cur ? `<span class="tp-now">Your Theme</span>` : ""}</div>
         ${keys.length ? `<div class="ui-col-stk" aria-hidden="true" data-stks="${esc(keys.slice(0, 5).join(" "))}"></div>` : ""}
         <p class="mini">${esc(what ? `Comes with ${what}.` : "")}</p>
         <div class="ui-col-act">${useBtn("skin", th, cur)}<button type="button" class="btn small ui-col-more" aria-expanded="false">See All</button></div>

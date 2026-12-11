@@ -193,6 +193,12 @@ function hiddenThemes(){
   const t = (/const HIDDEN_THEMES = \[([\s\S]*?)\];/.exec(readRoot("src/js/20-scenes-visible.js")) || [])[1] || "";
   return [...t.matchAll(/"([a-z0-9-]+)"/g)].map(m => m[1]);
 }
+// Founder and Early Supporter themes: who each one's pack is for (the theme-pack function gives them to those members only)
+function exclusiveThemes(){
+  const f = path.join(ROOT, "src/js/20-scenes-maj-founders.js");
+  const t = fs.existsSync(f) ? (/const FOUNDER_EXCLUSIVE = \{([^}]*)\}/.exec(fs.readFileSync(f, "utf8")) || [])[1] || "" : "";
+  return Object.fromEntries([...t.matchAll(/([a-z0-9-]+): "(founder|early)"/g)].map(m => [m[1], m[2]]));
+}
 function themeSounds(){ const d = path.join(SOUNDS, "theme"); return fs.existsSync(d) ? fs.readdirSync(d).filter(f => /\.mp3$/.test(f)).map(f => f.slice(0, -4)) : []; }
 function proThemes(){
   const free = freeSkins(), al = aliases(), L = splitLib();
@@ -232,9 +238,9 @@ function all(){
   return packs;
 }
 function manifest(){
-  const hidden = new Set(hiddenThemes());
+  const hidden = new Set(hiddenThemes()), ex = exclusiveThemes();
   const packs = {};
-  all().forEach(p => { packs[p.id] = {sha: p.sha, js: p.js, bytes: p.bytes, hidden: hidden.has(p.id)}; });
+  all().forEach(p => { packs[p.id] = Object.assign({sha: p.sha, js: p.js, bytes: p.bytes, hidden: hidden.has(p.id)}, ex[p.id] ? {exclusive: ex[p.id]} : {}); });
   return {v: PACK_V, packs};
 }
 // For index.html's start-up script (/*SCENE-IDS*/"..."): "id.sha.js" for each pack
@@ -272,7 +278,7 @@ function showcaseComps(){
     + "var COMP_DATA = " + JSON.stringify(data) + ";\nvar COMP_EXTRA = [];\n";
 }
 
-module.exports = {splitLib, sceneBody, aliases, companions, compBundle, stubOf, proThemes, hiddenThemes, freeSkins, packOf, sfxPack, seal, all, manifest, manifestString, build, showcaseLib, showcaseComps, SHOWCASE, OUT, SOUNDS, LIB};
+module.exports = {splitLib, sceneBody, aliases, companions, compBundle, stubOf, proThemes, hiddenThemes, exclusiveThemes, freeSkins, packOf, sfxPack, seal, all, manifest, manifestString, build, showcaseLib, showcaseComps, SHOWCASE, OUT, SOUNDS, LIB};
 
 if (require.main === module) {
   const a = process.argv.slice(2);

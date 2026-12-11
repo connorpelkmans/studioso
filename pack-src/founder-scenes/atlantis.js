@@ -1,0 +1,180 @@
+/* Atlantis: a sunken city on the seabed under shafts of sunlight. A terraced palace with a great gold-ribbed dome and a glowing
+   crystal on top, towers, a grand stair guarded by seahorse statues, glowing crystal pillars, ruined colonnades and a far skyline.
+   A reef of brain coral, fan coral, sponges and anemones; a sea turtle, a manta, an octopus, a crab, clownfish, jellyfish and
+   schools of fish. By night the windows, crystals and the whole reef glow. */
+const K = require("./kit.js");
+const {W, H, poly, rect, circ, ell, seg, seed, R, ridge, below, smooth, P, Sk, lin, rad, AN, sparkle, svg, n1, PT} = K;
+const C = {
+  L: {sea: [["0", "#9BEAEA"], [".35", "#4FC2D4"], [".75", "#2A8EB4"], ["1", "#226E9C"]], surf: "#D8FBF6", ray: "#FFFFFF", far: "#6CBCD2", far2: "#52A8C4", farWin: "#9ADCE8", rock: "#3E7E9A", rockHi: "#5A9AB4", rockSh: "#2E6684",
+    marble: "#F4F8F2", marbleSh: "#CFE4E4", marbleDk: "#A8CCD2", dome: "#4FD0C4", domeSh: "#34AAA6", gold: "#F2C14E", goldSh: "#D39A2C", win: "#2E6E8E", orb: "#FFFFFF", crystal: "#A8F4F0", crystalSh: "#6ADAD8",
+    sand: "#F2DEB0", sandSh: "#E0C690", sandDk: "#CDB07A", kelp: "#4E9A6A", kelpHi: "#6CB87E", c1: "#FF7A8A", c2: "#FFA45A", c3: "#B88AE8", c4: "#FF6AA8", c5: "#FFD36A", c6: "#5AC8A8",
+    fish1: "#FFB04A", fish2: "#FFE27A", fish3: "#7AD8FF", turtle: "#7CC08A", turtleSp: "#A8DCA8", shell: "#8A6A4A", shellHi: "#B08A5A", shellLn: "#6A4E36", belly: "#F2E2B0",
+    manta: "#2E6A8E", mantaHi: "#4A8AAE", jelly: "#FFB8E0", bub: "#FFFFFF", glow: "rgba(0,0,0,0)", tab: "#B8CED0", tabDk: "#7E9AA0", octo: "#E8786A", octoHi: "#FF9A8A", crab: "#E8604E", urchin: "#4A3A6A", clown: "#FF8A3D", caust: "#FFFFFF"},
+  D: {sea: [["0", "#0E3A5A"], [".35", "#0A2A4A"], [".75", "#071E3A"], ["1", "#06162E"]], surf: "#3A7AA0", ray: "#8AD8FF", far: "#0E2E4E", far2: "#0C2846", farWin: "#5AE0F0", rock: "#123452", rockHi: "#1A4262", rockSh: "#0C2842",
+    marble: "#B8C8D8", marbleSh: "#8EA4BC", marbleDk: "#6E86A2", dome: "#2E8E9A", domeSh: "#1E6A7A", gold: "#E8B444", goldSh: "#A8782A", win: "#7AF6FF", orb: "#BFFAFF", crystal: "#7AF6FF", crystalSh: "#3AC8D8",
+    sand: "#3A4A66", sandSh: "#2E3C56", sandDk: "#243046", kelp: "#1E4A4A", kelpHi: "#2A6058", c1: "#FF5AA8", c2: "#FF9A4A", c3: "#B87AFF", c4: "#5AF0E0", c5: "#FFE27A", c6: "#3AE0B0",
+    fish1: "#5AE0FF", fish2: "#A8FFE8", fish3: "#FF8AD8", turtle: "#3A7A5A", turtleSp: "#4E946E", shell: "#4A3A2E", shellHi: "#5E4A38", shellLn: "#2E2218", belly: "#8A8A6A",
+    manta: "#0E3050", mantaHi: "#1A4468", jelly: "#9AF8FF", bub: "#BFFAFF", glow: "#7AF6FF", tab: "#7488A0", tabDk: "#4E627C", octo: "#B85A8A", octoHi: "#D87AAA", crab: "#C84A3E", urchin: "#2A2048", clown: "#FF8A3D", caust: "#7AF6FF"}};
+
+module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIND = o.kind || "FOUNDER"; const c = C[dk ? "D" : "L"], id = "at" + (dk ? "d" : "l"); seed(31);
+  let defs = lin(id + "sea", c.sea) + lin(id + "ray", [[0, c.ray, dk ? .2 : .45], [1, c.ray, 0]]) + rad(id + "g", [[0, c.glow, .8], [1, c.glow, 0]]) + rad(id + "orb", [[0, c.orb, .95], [.4, c.orb, .4], [1, c.orb, 0]])
+    + rad(id + "jg", [[0, c.jelly, .7], [1, c.jelly, 0]]) + lin(id + "dome", [[0, c.dome], [1, c.domeSh]], 1, 0) + lin(id + "cry", [[0, c.crystal], [1, c.crystalSh]], 1, 0)
+    + lin(id + "haze", [[0, dk ? "#0A2A4A" : "#4FC2D4", 0], [1, dk ? "#0A2A4A" : "#4FC2D4", .7]]);
+  let b = `<rect width="${W}" height="${H}" fill="url(#${id}sea)"/>`;
+  // ---------- the surface ----------
+  let surf = ""; for (let i = 0; i < 22; i++) { const x = i * 62 + R(-10, 10); surf += ell(x, R(14, 40), R(22, 40), R(3, 6)); }
+  b += AN("s-shim", P(surf, c.surf, `opacity=".7"`), "--sx:16px;animation-duration:5s");
+  b += P(ridge(0, [[8, 50, 0], [4, 17, 1]], 10).map(([x, y]) => [x, y + 6]).reduce((d, p, i) => d + (i ? "L" : "M") + PT(p[0], p[1]), "") + "V-20H-40Z", c.surf, `opacity=".5"`);
+  b += [[90, 70, 0], [300, 110, -2], [560, 80, -4], [820, 120, -6], [1080, 90, -3]].map(([x, w, d]) => AN("s-ray", P(poly([[x, -10], [x + w, -10], [x + w + 120, 820], [x - 60, 820]]), `url(#${id}ray)`), `animation-delay:${d}s`)).join("");
+  // ---------- a manta gliding far off ----------
+  const manta = `${P("M0 -12C14 -14 34 -10 76 -30C66 -8 46 10 22 16C12 18 6 22 0 24C-6 22 -12 18 -22 16C-46 10 -66 -8 -76 -30C-34 -10 -14 -14 0 -12Z", c.manta, `opacity=".8"`)}${P("M-6 -12C-8 -20 -4 -24 -2 -22L-1 -12ZM6 -12C8 -20 4 -24 2 -22L1 -12Z", c.manta, `opacity=".8"`)}${P("M0 -8C10 -8 26 -6 40 -14C30 -4 16 4 0 6C-16 4 -30 -4 -40 -14C-26 -6 -10 -8 0 -8Z", c.mantaHi, `opacity=".5"`)}${Sk("M0 24C2 44 -4 62 0 80", c.manta, 2, `opacity=".8"`)}`;
+  b += AN("s-swim", `<g transform="translate(0 150) rotate(90) scale(.7)"><g transform="rotate(-90)">${AN("s-bob", manta, "--b:-6px;animation-duration:3s")}</g></g>`, "animation-duration:80s;animation-delay:-20s");
+  // ---------- far skyline of the sunken city ----------
+  let fr = "", fw = "";
+  [[70, 520, 34, 210, 1], [150, 540, 24, 150, 0], [240, 520, 40, 120, 2], [1040, 520, 40, 120, 2], [1120, 520, 30, 220, 1], [1210, 540, 24, 160, 0], [960, 556, 20, 110, 0], [330, 560, 18, 100, 0]].forEach(([x, y, w, h, k]) => {
+    fr += rect(x - w / 2, y - h, w, h); if (k === 1) fr += `M${x - w / 2 - 4} ${y - h}Q${x - w / 2} ${y - h - w * 1.1} ${x} ${y - h - w * 1.6}Q${x + w / 2} ${y - h - w * 1.1} ${x + w / 2 + 4} ${y - h}Z`; else if (k === 2) fr += `M${x - w / 2 - 6} ${y - h}A${w / 2 + 6} ${w / 2 + 6} 0 0 1 ${x + w / 2 + 6} ${y - h}Z`; else fr += poly([[x - w / 2 - 4, y - h], [x, y - h - w * 1.6], [x + w / 2 + 4, y - h]]);
+    for (let r = 0; r < Math.floor(h / 40); r++) fw += rect(x - 3, y - h + 16 + r * 40, 6, 12); });
+  fr += `M300 560V476A50 50 0 0 1 400 476V560H380V486A30 30 0 0 0 320 486V560Z M880 560V486A44 44 0 0 1 968 486V560H950V496A26 26 0 0 0 898 496V560Z`;
+  let aq = ""; for (let i = 0; i < 7; i++) { const x = 0 + i * 46; aq += `M${x} 470H${x + 46}V560H${x + 38}V500A15 15 0 0 0 ${x + 8} 500V560H${x}Z`; } fr += aq + rect(0, 460, 322, 12);
+  b += P(fr, c.far, `opacity=".85"`) + P(fw, c.farWin, `opacity="${dk ? .9 : .5}"`);
+  b += P(below(ridge(566, [[18, 90, .4], [8, 30, 1]], 10)), c.far2);
+  b += `<rect x="0" y="380" width="${W}" height="200" fill="url(#${id}haze)"/>`;
+  // ---------- the palace rock ----------
+  const cx = 640, base = 556;
+  b += P(smooth([[cx - 410, 680], [cx - 384, base + 44], [cx - 330, base + 2], [cx, base - 4], [cx + 330, base + 2], [cx + 384, base + 44], [cx + 410, 680]], false) + "Z", c.rock);
+  b += P(smooth([[cx + 40, base - 2], [cx + 330, base + 2], [cx + 384, base + 44], [cx + 410, 680], [cx + 120, 680]], false) + "Z", c.rockSh);
+  let rl = ""; for (let i = 0; i < 9; i++) { const x = cx - 340 + R(0, 620), y = R(base + 30, 650); rl += `M${PT(x, y)}q${n1(R(20, 40))} ${n1(R(-6, 4))} ${n1(R(50, 90))} ${n1(R(-2, 6))}`; } b += Sk(rl, c.rockSh, 3, `opacity=".7"`);
+  b += P(smooth([[cx - 384, base + 44], [cx - 330, base + 2], [cx - 120, base], [cx - 220, base + 16], [cx - 350, base + 50]], false) + "Z", c.rockHi, `opacity=".6"`);
+  // the lower terrace wall with arches and gold trim
+  b += P(rect(cx - 300, base - 40, 600, 44), c.marbleSh) + P(rect(cx + 90, base - 40, 210, 44), c.marbleDk, `opacity=".5"`) + P(rect(cx - 306, base - 46, 612, 8), c.marble) + P(rect(cx - 306, base - 40, 612, 3), c.gold);
+  let ta = ""; for (let x = cx - 284; x < cx + 290; x += 36) { if (Math.abs(x + 10 - cx) < 90) continue; ta += `M${x} ${base}V${base - 20}A10 10 0 0 1 ${x + 20} ${base - 20}V${base}Z`; } b += P(ta, dk ? c.win : c.win, `opacity="${dk ? .9 : .7}"`);
+  // crystal pillars on the terrace ends
+  const crystal = (x, y, h, w) => P(poly([[x - w, y], [x - w, y - h * .8], [x, y - h], [x + w, y - h * .8], [x + w, y]]), `url(#${id}cry)`) + P(poly([[x, y], [x, y - h], [x + w, y - h * .8], [x + w, y]]), c.crystalSh, `opacity=".6"`) + P(poly([[x - w * .6, y - h * .2], [x - w * .6, y - h * .75], [x - w * .2, y - h * .85], [x - w * .2, y - h * .25]]), "#FFFFFF", `opacity=".55"`);
+  [[cx - 292, 92, 11], [cx - 270, 66, 8], [cx + 292, 92, 11], [cx + 270, 66, 8]].forEach(([x, h, w], i) => { if (dk) b += AN("s-glow", P(circ(x, base - 46 - h * .5, h * .9), `url(#${id}g)`, `opacity=".6"`), `--lo:.4;animation-delay:${-i * .7}s`); b += crystal(x, base - 46, h, w); });
+  // towers
+  const tower = (x, yb, h, w) => { let o = P(rect(x - w / 2, yb - h, w, h), c.marble) + P(rect(x + w * .14, yb - h, w * .36, h), c.marbleSh);
+    for (let k = 0; k < 4; k++) { const y = yb - h + 26 + k * 46; if (y < yb - 34) o += P(`M${x - 8} ${y + 24}V${y + 8}A8 8 0 0 1 ${x + 8} ${y + 8}V${y + 24}Z`, c.win); }
+    o += P(rect(x - w / 2 - 6, yb - h - 10, w + 12, 12), c.marbleDk) + P(rect(x - w / 2 - 6, yb - h - 2, w + 12, 3), c.gold);
+    o += P(rect(x - w / 2 - 4, yb - h - 26, w + 8, 16), c.marble) + P([-1, 0, 1].map(k => rect(x + k * w * .3 - 3, yb - h - 24, 6, 12)).join(""), c.win);
+    o += P(`M${x - w / 2 - 2} ${yb - h - 26}Q${x - w / 2 - 2} ${yb - h - 26 - w * 1.0} ${x} ${yb - h - 26 - w * 1.5}Q${x + w / 2 + 2} ${yb - h - 26 - w * 1.0} ${x + w / 2 + 2} ${yb - h - 26}Z`, `url(#${id}dome)`);
+    o += Sk(`M${x} ${yb - h - 26 - w * 1.5}Q${x - w * .2} ${yb - h - 26 - w * .7} ${x - w * .3} ${yb - h - 26}M${x} ${yb - h - 26 - w * 1.5}Q${x + w * .2} ${yb - h - 26 - w * .7} ${x + w * .3} ${yb - h - 26}`, c.gold, 1.6, `opacity=".8"`);
+    o += Sk(seg(x, yb - h - 26 - w * 1.5, x, yb - h - 26 - w * 1.5 - 24), c.gold, 3) + P(circ(x, yb - h - 26 - w * 1.5 - 28, 5), c.gold); return o; };
+  b += tower(cx - 250, base - 46, 200, 52) + tower(cx + 250, base - 46, 200, 52) + tower(cx - 175, base - 46, 140, 42) + tower(cx + 175, base - 46, 140, 42);
+  // banners on the tall towers
+  [cx - 250, cx + 250].forEach((x, i) => { b += AN("s-sway", P(`M${x - 10} ${base - 206}h20v40l-10 -8l-10 8Z`, i ? c.c3 : c.c6) + P(rect(x - 10, base - 206, 20, 4), c.gold) + P(circ(x, base - 186, 4), c.gold), `--a:4deg;animation-duration:${3.4 + i * .5}s`); });
+  // ---------- the central hall ----------
+  const hb = base - 46;
+  b += P(rect(cx - 150, hb - 150, 300, 150), c.marble) + P(rect(cx + 56, hb - 150, 94, 150), c.marbleSh);
+  b += P(rect(cx - 160, hb - 162, 320, 14), c.marbleDk) + P(rect(cx - 160, hb - 150, 320, 3), c.gold) + P(rect(cx - 160, hb - 12, 320, 12), c.marbleDk);
+  let cols = "", caps = "", arches = ""; for (let i = 0; i < 8; i++) { const x = cx - 133 + i * 38; cols += rect(x - 7, hb - 140, 14, 128); caps += rect(x - 10, hb - 146, 20, 6) + rect(x - 10, hb - 16, 20, 6); if (i < 7) arches += `M${x + 8} ${hb - 16}V${hb - 96}A11 11 0 0 1 ${x + 30} ${hb - 96}V${hb - 16}Z`; }
+  b += P(arches, c.win, dk ? `opacity=".9"` : `opacity=".75"`) + P(cols, c.marble) + P(caps, c.marbleDk);
+  let flute = ""; for (let i = 0; i < 8; i++) { const x = cx - 133 + i * 38; flute += seg(x - 3, hb - 138, x - 3, hb - 18) + seg(x + 3, hb - 138, x + 3, hb - 18); } b += Sk(flute, c.marbleSh, 1.2);
+  // pediment with a trident and waves in relief
+  b += P(poly([[cx - 172, hb - 162], [cx, hb - 222], [cx + 172, hb - 162]]), c.marble) + P(poly([[cx, hb - 222], [cx + 172, hb - 162], [cx + 30, hb - 162]]), c.marbleSh) + Sk(poly([[cx - 150, hb - 166], [cx, hb - 214], [cx + 150, hb - 166]]), c.marbleDk, 2);
+  b += Sk(`M${cx} ${hb - 168}V${hb - 206}M${cx - 12} ${hb - 196}V${hb - 186}Q${cx - 12} ${hb - 180} ${cx} ${hb - 180}Q${cx + 12} ${hb - 180} ${cx + 12} ${hb - 186}V${hb - 196}`, c.gold, 3) + P(`M${cx} ${hb - 212}l-4 8h8Z M${cx - 12} ${hb - 202}l-3 7h6Z M${cx + 12} ${hb - 202}l-3 7h6Z`, c.gold);
+  b += Sk(`M${cx - 110} ${hb - 172}q10 -8 20 0q10 8 20 0q10 -8 20 0M${cx + 50} ${hb - 172}q10 -8 20 0q10 8 20 0q10 -8 20 0`, c.marbleDk, 2);
+  b += P(circ(cx - 172, hb - 160, 5) + circ(cx + 172, hb - 160, 5), c.gold);
+  // ---------- the great dome ----------
+  const dy = hb - 222;
+  b += P(rect(cx - 96, dy - 46, 192, 50), c.marble) + P(rect(cx + 34, dy - 46, 62, 50), c.marbleSh) + P(rect(cx - 102, dy - 6, 204, 8), c.marbleDk);
+  let dw = ""; for (let i = 0; i < 6; i++) { const x = cx - 75 + i * 30; dw += `M${x - 7} ${dy - 8}V${dy - 28}A7 7 0 0 1 ${x + 7} ${dy - 28}V${dy - 8}Z`; } b += P(dw, c.win);
+  b += P(`M${cx - 112} ${dy - 44}A112 104 0 0 1 ${cx + 112} ${dy - 44}Z`, `url(#${id}dome)`);
+  b += P(`M${cx - 70} ${dy - 110}Q${cx - 40} ${dy - 140} ${cx} ${dy - 146}Q${cx - 50} ${dy - 126} ${cx - 82} ${dy - 80}Z`, "#FFFFFF", `opacity="${dk ? .1 : .35}"`);
+  let ribs = ""; [-.72, -.36, 0, .36, .72].forEach(t => { ribs += `M${cx + t * 112} ${dy - 44}Q${cx + t * 70} ${dy - 118} ${cx} ${dy - 148}`; }); b += Sk(ribs, c.gold, 3, `opacity=".9"`);
+  let scale = ""; for (let r = 0; r < 3; r++) for (let k = -4; k <= 4; k++) { const x = cx + k * 22 + (r % 2) * 11, y = dy - 62 - r * 26; if (Math.abs(x - cx) < 100 - r * 26) scale += `M${x - 9} ${y}q9 9 18 0`; } b += Sk(scale, c.domeSh, 1.6, `opacity=".6"`);
+  b += P(rect(cx - 118, dy - 48, 236, 8), c.gold) + P(rect(cx - 118, dy - 42, 236, 2), c.goldSh);
+  // lantern cupola with the crystal on top
+  b += P(rect(cx - 18, dy - 176, 36, 30), c.marble) + P(rect(cx - 10, dy - 172, 6, 22) + rect(cx + 4, dy - 172, 6, 22), c.win) + P(`M${cx - 24} ${dy - 176}Q${cx} ${dy - 204} ${cx + 24} ${dy - 176}Z`, c.gold) + P(rect(cx - 22, dy - 150, 44, 5), c.gold);
+  b += AN("s-pulse", `<circle cx="${cx}" cy="${dy - 236}" r="66" fill="url(#${id}orb)"/>`, "animation-duration:4s");
+  b += AN("s-bob", crystal(cx, dy - 206, 54, 13) + P(circ(cx, dy - 236, 5), "#FFFFFF", `opacity=".8"`), "--b:-6px;animation-duration:4s");
+  b += AN("s-tw", P(sparkle(cx + 30, dy - 262, 9), "#FFFFFF"), "animation-duration:3s") + AN("s-tw", P(sparkle(cx - 34, dy - 222, 6), "#FFFFFF"), "animation-duration:3.4s;animation-delay:-1.4s");
+  if (dk) b += AN("s-glow", P(circ(cx, hb - 70, 170), `url(#${id}g)`, `opacity=".35"`), "--lo:.4;animation-duration:4s");
+  // ---------- the grand stair, guarded by seahorse statues ----------
+  for (let i = 0; i < 15; i++) { const w = 170 + i * 26, y = base - 40 + i * 12; b += P(rect(cx - w / 2, y, w, 12), i % 2 ? c.marbleSh : c.marble) + P(rect(cx - w / 2, y + 10, w, 2), c.marbleDk, `opacity=".6"`); }
+  const statue = (x, flip) => `<g transform="translate(${x} ${base + 56}) scale(${flip ? -1 : 1} 1)">${P(rect(-24, -20, 48, 20), c.marbleSh)}${P(rect(-28, -26, 56, 8), c.marble)}${P(rect(-24, -20, 48, 3), c.gold)}
+    ${P("M-4 -100C10 -108 22 -98 18 -86C26 -84 28 -74 20 -70C18 -56 12 -42 6 -34C2 -28 8 -26 12 -30C16 -24 4 -20 -2 -26C-8 -34 -2 -46 0 -58C-8 -64 -10 -76 -4 -86C-10 -86 -18 -88 -20 -84C-22 -92 -12 -100 -4 -100Z", c.marble)}
+    ${P("M4 -86C14 -86 20 -78 18 -70C12 -60 10 -50 6 -42L4 -58C10 -64 10 -76 4 -86Z", c.marbleSh)}${Sk("M-2 -104L2 -112M6 -104L10 -110M10 -100L16 -104", c.marble, 2.4)}${P(circ(6, -92, 2.2), c.marbleDk)}${P("M-2 -72C-12 -70 -14 -60 -8 -56Z", c.marbleSh)}</g>`;
+  b += statue(cx - 150, false) + statue(cx + 150, true);
+  // ---------- ruined colonnade on the right and broken columns on the left ----------
+  const col = (x, yb, h, broken) => P(rect(x - 9, yb - h, 18, h), c.marbleSh) + P(rect(x + 3, yb - h, 6, h), c.marbleDk, `opacity=".5"`) + P(rect(x - 13, yb - 6, 26, 6), c.marbleDk) + (broken ? P(poly([[x - 9, yb - h], [x - 3, yb - h - 8], [x + 2, yb - h - 2], [x + 9, yb - h - 10], [x + 9, yb - h]]), c.marbleSh) : P(rect(x - 13, yb - h - 6, 26, 6), c.marbleDk));
+  b += col(1040, 664, 120, false) + col(1100, 660, 120, false) + col(1160, 664, 74, true) + P(rect(1028, 538, 84, 12), c.marbleDk) + P(rect(1028, 538, 84, 3), c.goldSh);
+  b += P(`M1180 668l18 -12l36 4l4 10Z`, c.marbleSh) + Sk(`M1040 560q4 20 -2 40M1100 556q-6 24 2 44`, c.kelp, 3);
+  b += col(240, 668, 90, true) + col(196, 672, 56, true) + P(`M150 676l12 -16l40 2l6 14Z`, c.marbleSh);
+  // ---------- kelp forests at both sides ----------
+  const kelp = (x, h, s, dl) => { const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push([x + Math.sin(t * 5 + x) * 14, 820 - t * h]); }
+    let leaves = ""; pts.forEach(([px, py], i) => { if (i > 0 && i < 10) { const d = i % 2 ? 1 : -1; leaves += `M${PT(px, py)}C${PT(px + d * 20, py - 10)} ${PT(px + d * 34, py - 30)} ${PT(px + d * 30, py - 44)}C${PT(px + d * 18, py - 36)} ${PT(px + d * 6, py - 18)} ${PT(px, py)}Z`; } });
+    return AN("s-swayb", Sk(smooth(pts, false), c.kelp, 6 * s) + P(leaves, c.kelp) + Sk(leaves.replace(/Z/g, ""), c.kelpHi, 1.4, `opacity=".6"`) + P(pts.filter((p, i) => i % 3 === 1).map(([px, py]) => circ(px, py, 5)).join(""), c.c5, `opacity=".9"`), `--a:4deg;animation-duration:${4 + s}s;animation-delay:${dl}s`); };
+  b += kelp(40, 560, 1, 0) + kelp(100, 460, .9, -1) + kelp(1190, 540, 1, -.4) + kelp(1250, 470, .9, -2.4);
+  // ---------- seabed ----------
+  const sb = ridge(660, [[12, 140, .2], [6, 50, 1.1]], 10); b += P(below(sb), c.sand);
+  let caust = ""; for (let i = 0; i < 26; i++) { const x = R(0, 1260), y = R(690, 790), w = R(30, 60); caust += AN("s-shim", Sk(`M${n1(x)} ${n1(y)}q${n1(w * .25)} -8 ${n1(w * .5)} 0q${n1(w * .25)} 8 ${n1(w * .5)} 0M${n1(x + w * .2)} ${n1(y + 8)}q${n1(w * .2)} -6 ${n1(w * .4)} 0`, c.caust, 2, `opacity="${dk ? .35 : .55}"`), `animation-delay:${n1(-R(0, 4))}s;--sx:${n1(R(6, 14))}px;animation-duration:${n1(R(3, 5))}s`); } b += caust;
+  let rip = ""; for (let i = 0; i < 18; i++) { const x = R(0, 1240), y = R(690, 790); rip += `M${n1(x)} ${n1(y)}q20 -6 40 0q20 6 40 0`; } b += Sk(rip, c.sandSh, 2.4, `opacity=".7"`);
+  // the founder tablet, carved and half-buried, with an anchor and an amphora beside it
+  b += `<g transform="translate(300 742) rotate(-6)">${P("M-52 10V-78Q-52 -96 0 -100Q52 -96 52 -78V10Z", c.tabDk)}${P("M-46 6V-74Q-46 -90 0 -94Q46 -90 46 -74V6Z", c.tab)}${P("M10 6V-93Q46 -88 46 -74V6Z", c.tabDk, `opacity=".35"`)}
+    ${Sk("M-38 -4V-72Q-38 -84 0 -88Q38 -84 38 -72V-4Z", c.tabDk, 1.4, `opacity=".6"`)}<text x="0" y="-62" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="700" font-size="${KIND.length > 9 ? 6.6 : 10}" letter-spacing="${KIND.length > 9 ? .6 : 2}" fill="${dk ? "#2A3A50" : "#4E6A72"}">${KIND}</text><text x="0" y="-32" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="800" font-size="${NO.length > 2 ? 21 : 26}" fill="${dk ? "#2A3A50" : "#4E6A72"}">Nº ${NO}</text><text x="0" y="-17" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="700" font-size="9" letter-spacing="1.5" fill="${dk ? "#2A3A50" : "#4E6A72"}">OF ${OF}</text>${Sk("M-30 -9H30", c.tabDk, 2)}${P("M-40 4C-30 -6 -20 -2 -10 6Z", c.c6, `opacity=".8"`)}${P(circ(36, -80, 5), c.c1)}${P(circ(30, -86, 3), c.c5)}</g>`;
+  b += P(ell(300, 750, 74, 12), c.sand);
+  b += `<g transform="translate(400 760) rotate(18)">${Sk("M0 -60V0M-14 -48H14M-24 -14C-20 2 20 2 24 -14", c.tabDk, 5)}${Sk(circ(0, -66, 6), c.tabDk, 4)}${P("M-28 -18L-22 -10L-18 -18ZM28 -18L22 -10L18 -18Z", c.tabDk)}</g>`;
+  b += `<g transform="translate(196 770) rotate(-70)">${P("M-10 -34C-16 -30 -18 -16 -16 -6C-14 6 -6 12 0 12C6 12 14 6 16 -6C18 -16 16 -30 10 -34Z", c.c2)}${P(rect(-6, -42, 12, 9), c.c2)}${Sk("M-6 -38C-14 -38 -16 -28 -12 -24M6 -38C14 -38 16 -28 12 -24", c.c2, 3)}${Sk("M-16 -12H16M-15 -4H15", "#FFFFFF", 2, `opacity=".4"`)}</g>`;
+  // ---------- the reef ----------
+  if (dk) b += [[90, 760, 90], [470, 770, 70], [860, 770, 80], [1140, 760, 90], [640, 770, 70]].map(([x, y, r]) => P(circ(x, y - 30, r), `url(#${id}g)`, `opacity=".45"`)).join("");
+  const branch = (x, y, s, col) => { let d = ""; const arm = (x0, y0, a, L, k) => { if (k === 0 || L < 6) return; const x1 = x0 + Math.cos(a) * L, y1 = y0 + Math.sin(a) * L; d += seg(x0, y0, x1, y1); arm(x1, y1, a - .42, L * .72, k - 1); arm(x1, y1, a + .42, L * .72, k - 1); };
+    arm(x, y, -Math.PI / 2, 44 * s, 4); return Sk(d, col, 7 * s) + Sk(d, "#FFFFFF", 2 * s, `opacity=".25" transform="translate(-1.5 -1)"`); };
+  const fan = (x, y, s, col) => { let d = "", net = ""; for (let i = 0; i < 11; i++) { const a = -Math.PI / 2 + (i - 5) * .16; d += `M${x} ${y}Q${PT(x + Math.cos(a) * 40 * s, y + Math.sin(a) * 40 * s - 6)} ${PT(x + Math.cos(a) * 72 * s, y + Math.sin(a) * 72 * s)}`; }
+    for (let r = 1; r < 5; r++) net += `M${PT(x + Math.cos(-Math.PI / 2 - .8) * r * 15 * s, y + Math.sin(-Math.PI / 2 - .8) * r * 15 * s)}A${n1(r * 15 * s)} ${n1(r * 15 * s)} 0 0 1 ${PT(x + Math.cos(-Math.PI / 2 + .8) * r * 15 * s, y + Math.sin(-Math.PI / 2 + .8) * r * 15 * s)}`;
+    const f = `M${x} ${y}L${PT(x + Math.cos(-Math.PI / 2 - .86) * 72 * s, y + Math.sin(-Math.PI / 2 - .86) * 72 * s)}A${n1(72 * s)} ${n1(72 * s)} 0 0 1 ${PT(x + Math.cos(-Math.PI / 2 + .86) * 72 * s, y + Math.sin(-Math.PI / 2 + .86) * 72 * s)}Z`;
+    return AN("s-swayb", P(f, col, `opacity=".5"`) + Sk(d, col, 2.4 * s) + Sk(net, col, 1.2, `opacity=".8"`), `--a:3deg;animation-duration:${3.6 + s}s`); };
+  let bi = 0; const brain = (x, y, r, col) => { const cid = `${id}br${bi++}`, dome = `M${x - r} ${y}C${x - r} ${y - r * .95} ${x + r} ${y - r * .95} ${x + r} ${y}Z`;
+    defs += `<clipPath id="${cid}"><path d="${dome}"/></clipPath>`; let g = ""; for (let k = 1; k <= 5; k++) { const rr = r * (1.05 - k * .18); let pth = ""; for (let t = 0; t <= 24; t++) { const a = Math.PI + t / 24 * Math.PI, w = 1 + .08 * Math.sin(t * 2.2 + k); pth += (t ? "L" : "M") + PT(x + Math.cos(a) * rr * w, y + Math.sin(a) * rr * w * .72); } g += pth; }
+    return P(dome, col) + `<g clip-path="url(#${cid})">${Sk(g, "#000", 2.4, `opacity=".16"`)}${Sk(g, "#FFFFFF", 1.2, `opacity=".25" transform="translate(-1 -2)"`)}${P(ell(x - r * .3, y - r * .55, r * .35, r * .14), "#FFFFFF", `opacity=".25"`)}</g>` + P(ell(x, y, r, 4), "#000", `opacity=".12"`); };
+  const anem = (x, y, s, col) => { let d = ""; for (let i = 0; i < 11; i++) { const a = -Math.PI / 2 + (i - 5) * .24; d += `M${x} ${y}Q${PT(x + Math.cos(a) * 20 * s, y + Math.sin(a) * 30 * s)} ${PT(x + Math.cos(a) * 30 * s, y + Math.sin(a) * 44 * s)}`; } return AN("s-swayb", Sk(d, col, 5 * s) + Sk(d, "#FFFFFF", 1.4 * s, `opacity=".3"`) + P(ell(x, y, 16 * s, 8 * s), col), `--a:6deg;animation-duration:${2.6 + s}s`); };
+  const sponge = (x, y, s, col) => { let o = ""; [[-12, 52], [0, 70], [13, 44]].forEach(([dx, h]) => { const xx = x + dx * s, hh = h * s, w = 8 * s; o += P(`M${xx - w} ${y}V${y - hh + w}Q${xx - w} ${y - hh} ${xx} ${y - hh}Q${xx + w} ${y - hh} ${xx + w} ${y - hh + w}V${y}Z`, col) + P(ell(xx, y - hh + 2 * s, w * .7, 3 * s), "#000", `opacity=".3"`) + P(rect(xx - w + 2, y - hh + 8 * s, 3 * s, hh - 10 * s), "#FFFFFF", `opacity=".25"`); }); return o; };
+  const urchin = (x, y, r) => { let sp = ""; for (let i = 0; i < 18; i++) { const a = Math.PI + i / 17 * Math.PI; sp += seg(x, y - r * .4, x + Math.cos(a) * r * 1.8, y - r * .4 + Math.sin(a) * r * 1.8); } return Sk(sp, c.urchin, 1.6) + P(`M${x - r} ${y}A${r} ${r} 0 0 1 ${x + r} ${y}Z`, c.urchin) + P(circ(x - r * .3, y - r * .6, r * .2), "#FFFFFF", `opacity=".3"`); };
+  const grass = (x, y, n, col) => { let d = ""; for (let i = 0; i < n; i++) { const dx = (i - n / 2) * 5, h = R(22, 40); d += `M${n1(x + dx)} ${y}q${n1(R(-6, 6))} ${n1(-h / 2)} ${n1(R(-8, 8))} ${n1(-h)}q2 ${n1(h / 2)} 4 ${n1(h)}Z`; } return AN("s-swayb", P(d, col), `--a:5deg;animation-duration:${n1(R(3, 4.4))}s`); };
+  b += grass(470, 690, 7, c.kelp) + grass(820, 688, 6, c.kelpHi) + grass(1000, 694, 8, c.kelp);
+  b += fan(60, 770, 1.4, c.c3) + branch(140, 790, 1.4, c.c1) + brain(206, 788, 44, c.c2) + anem(262, 784, 1, c.c4);
+  b += sponge(500, 796, 1, c.c3) + branch(560, 796, 1.1, c.c2) + urchin(600, 790, 10) + brain(440, 794, 30, c.c6);
+  b += fan(880, 790, 1.1, c.c1) + branch(950, 800, 1.2, c.c3) + brain(1016, 794, 36, c.c4) + anem(1080, 794, 1, c.c5) + sponge(1124, 800, .9, c.c2) + branch(1170, 796, 1.5, c.c4) + fan(1246, 786, 1.3, c.c2) + urchin(840, 796, 8);
+  // clownfish in the anemones
+  const clown = (x, y, d) => AN("s-bob", `<g transform="translate(${x} ${y})">${P("M-12 0C-6 -9 8 -9 12 0C8 9 -6 9 -12 0Z", c.clown)}${P("M-12 0L-18 -6V6Z", c.clown)}${P("M-4 -7C-2 -2 -2 2 -4 7H-1C1 2 1 -2 -1 -7Z M5 -6C6 -2 6 2 5 6H7.5C8.4 2 8.4 -2 7.5 -6Z", "#FFFFFF")}${P(circ(9, -1.6, 1.4), "#1A2A3A")}</g>`, `--b:-10px;animation-duration:${2.4 + d}s;animation-delay:${-d}s`);
+  b += clown(262, 730, 0) + clown(1086, 740, .8) + clown(1062, 752, 1.4);
+  // the clam with a glowing pearl
+  b += `<g transform="translate(760 772)">${P("M-34 0C-30 -30 30 -30 34 0Z", c.marbleDk)}${P("M-34 0C-26 12 26 12 34 0Z", c.marbleSh)}${Sk("M-24 4L-28 -10M-12 6L-14 -14M0 6V-16M12 6L14 -14M24 4L28 -10", c.marbleDk, 1.6, `opacity=".7"`)}${AN("s-pulse", P(circ(0, -6, 18), `url(#${id}orb)`) + P(circ(0, -6, 8), c.orb), "animation-duration:3s")}${P("M-34 0C-30 -14 -20 -40 0 -44C20 -40 30 -14 34 0C26 -16 14 -32 0 -32C-14 -32 -26 -16 -34 0Z", c.marble, `transform="rotate(-18 -34 0)"`)}</g>`;
+  // starfish and shells
+  const star = (x, y, r, col) => { let d = ""; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .42 : r; d += (i ? "L" : "M") + PT(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } return P(d + "Z", col) + P(circ(x, y, r * .2), "#FFFFFF", `opacity=".5"`); };
+  b += star(360, 772, 14, c.c2) + star(1060, 776, 12, c.c1) + star(660, 792, 11, c.c5);
+  const shellP = (x, y, s, col) => `<g transform="translate(${x} ${y}) scale(${s})">${P("M0 0L-12 -4C-14 -14 -6 -20 0 -20C6 -20 14 -14 12 -4Z", col)}${Sk("M0 0L-8 -16M0 0V-20M0 0L8 -16", "#FFFFFF", 1, `opacity=".5"`)}</g>`;
+  b += shellP(700, 782, 1, c.c4) + shellP(1210, 790, .8, c.c5) + shellP(560, 768, .7, c.c1);
+  // an octopus peeking out from behind a rock on the right
+  { const ox = 1000, oy = 684;
+    b += `<g transform="translate(${ox} ${oy})">${P("M-24 4C-28 -26 -14 -40 0 -40C14 -40 28 -26 24 4Z", c.octo)}${P("M-14 -30C-10 -36 -2 -38 4 -36C-4 -32 -10 -28 -14 -24Z", c.octoHi, `opacity=".7"`)}${P(circ(-9, -16, 6.5) + circ(9, -16, 6.5), "#FFFFFF")}${P(circ(-8, -15, 3.4) + circ(10, -15, 3.4), "#1A2A3A")}${P(circ(-6.6, -16.6, 1.1) + circ(11.4, -16.6, 1.1), "#FFFFFF")}${P(circ(-17, -6, 3) + circ(17, -6, 3), c.c4, `opacity=".6"`)}</g>`;
+    b += P(smooth([[ox - 50, oy + 16], [ox - 36, oy - 2], [ox, oy - 6], [ox + 36, oy - 2], [ox + 52, oy + 16]], false) + "Z", c.rockSh) + P(ell(ox - 10, oy - 2, 22, 4), c.rockHi, `opacity=".5"`);
+    b += `<g transform="translate(${ox} ${oy})">${AN("s-sway", Sk("M-26 -4C-44 -2 -50 12 -42 20C-36 26 -28 20 -32 14", c.octo, 7) + Sk("M-38 2l0 0M-44 10l0 0", c.octoHi, 3), "--a:10deg;animation-duration:2.6s;transform-origin:100% 0%")}${AN("s-sway", Sk("M26 -4C44 0 48 14 40 22C34 26 28 20 32 14", c.octo, 7), "--a:-10deg;animation-duration:3s;transform-origin:0% 0%")}</g>`; }
+  // a crab scuttling on the sand
+  b += AN("s-cloudx", `<g transform="translate(700 740)">${Sk("M-14 2L-22 10M-12 4L-18 12M-10 5L-14 13M14 2L22 10M12 4L18 12M10 5L14 13", c.crab, 2.2)}${P("M-16 0C-16 -12 16 -12 16 0C12 6 -12 6 -16 0Z", c.crab)}${Sk("M-12 -6L-20 -16M12 -6L20 -16", c.crab, 2.6)}${P(circ(-22, -18, 5) + circ(22, -18, 5), c.crab)}${Sk(seg(-5, -8, -5, -14) + seg(5, -8, 5, -14), c.crab, 1.6)}${P(circ(-5, -15, 2.2) + circ(5, -15, 2.2), "#FFFFFF")}${P(circ(-5, -15, 1.1) + circ(5, -15, 1.1), "#1A2A3A")}</g>`, "animation-duration:6s");
+  // ---------- schools of fish ----------
+  const fish = (col, s) => `<g transform="scale(${s})">${P("M0 0C6 -8 18 -8 24 0C18 8 6 8 0 0Z", col)}${P("M0 0L-8 -6V6Z", col)}${P("M8 -5C10 -1 10 1 8 5", "none")}${Sk("M9 -5Q11 0 9 5", "#FFFFFF", 1, `opacity=".5"`)}${P(circ(18, -1.4, 1.6), "#1A2A3A")}</g>`;
+  const school = (y, col, n, dur, dl, dir) => { let g = ""; for (let i = 0; i < n; i++) g += `<g transform="translate(${n1(i % 4 * 26 + R(-6, 6))} ${n1(Math.floor(i / 4) * 16 + (i % 2) * 8)})">${fish(col, R(.8, 1.1))}</g>`;
+    return AN(dir > 0 ? "s-swimr" : "s-swim", `<g transform="translate(0 ${y})${dir > 0 ? "" : " scale(-1 1)"}">${g}</g>`, `animation-duration:${dur}s;animation-delay:${dl}s`); };
+  b += school(250, c.fish1, 12, 36, -6, 1) + school(400, c.fish3, 8, 44, -26, -1) + school(150, c.fish2, 10, 40, -14, -1);
+  // ---------- the sea turtle ----------
+  const turtle = `${AN("s-sway", P("M18 4C10 14 -6 30 -26 38C-20 26 -8 12 4 4Z", c.turtle) + P("M10 10C2 18 -10 28 -20 33", "none"), "--a:16deg;animation-duration:1.8s;transform-origin:100% 0%")}
+    ${P("M-30 6L-46 14L-30 12Z", c.turtle)}
+    ${P("M-36 6C-34 -22 -8 -32 14 -30C34 -28 46 -12 42 6C30 12 -24 12 -36 6Z", c.shell)}
+    ${P("M-36 6C-24 14 30 14 42 6C34 16 -24 18 -36 6Z", c.belly)}
+    ${Sk("M-18 -2L-6 -18L12 -18L22 -4L8 6L-10 6Z", c.shellLn, 1.6)}${P("M-16 -3L-6 -15L10 -15L19 -4L7 4L-9 4Z", c.shellHi)}${Sk("M-6 -18L-12 -26M12 -18L16 -27M22 -4L36 -6M-18 -2L-30 0M8 6L10 10M-10 6L-14 10", c.shellLn, 1.6)}
+    ${P("M40 -2C48 -12 62 -12 68 -4C72 2 64 8 54 6C48 6 42 4 40 -2Z", c.turtle)}${P(circ(58, -5, 2.2), "#1A2A3A")}${P(circ(58.6, -5.6, .7), "#FFFFFF")}${Sk("M62 1Q65 2 67 0", "#1A2A3A", 1.2)}${P(circ(48, -6, 2) + circ(52, 2, 1.6) + circ(46, 2, 1.4), c.turtleSp)}
+    ${AN("s-sway", P("M22 -4C30 -14 30 -34 18 -46C14 -32 12 -18 14 -6Z", c.turtle) + P(circ(22, -24, 1.8) + circ(20, -34, 1.6), c.turtleSp), "--a:-16deg;animation-duration:1.8s;transform-origin:50% 100%")}`;
+  b += AN("s-swimr", `<g transform="translate(0 330) scale(1.25)">${AN("s-bob", turtle, "--b:-8px;animation-duration:3.6s")}</g>`, "animation-duration:52s;animation-delay:-14s");
+  // jellyfish
+  const jelly = (x, y, s, dl) => AN("s-bob", `<g transform="translate(${x} ${y}) scale(${s})">${dk ? `<circle cx="0" cy="0" r="46" fill="url(#${id}jg)"/>` : ""}${AN("s-pulse", P("M-22 0C-22 -26 22 -26 22 0C16 4 10 0 6 4C2 0 -2 0 -6 4C-10 0 -16 4 -22 0Z", c.jelly, `opacity=".85"`) + P("M-14 -6C-12 -16 0 -20 8 -16C0 -14 -8 -10 -14 -6Z", "#FFFFFF", `opacity=".5"`), "animation-duration:2.4s")}${AN("s-sway", Sk("M-14 2C-16 16 -10 26 -14 40M-5 4C-7 20 -2 30 -6 48M5 4C3 20 8 30 4 46M14 2C12 16 18 26 14 38", c.jelly, 2, `opacity=".8"`), "--a:6deg;animation-duration:2.4s")}</g>`, `--b:-22px;animation-duration:6s;animation-delay:${dl}s`);
+  b += jelly(250, 280, 1, 0) + jelly(1010, 220, .8, -3) + jelly(900, 410, .6, -5) + jelly(420, 170, .55, -2);
+  // a seahorse by the right kelp
+  b += AN("s-bob", `<g transform="translate(1150 470) scale(1.1)">${P("M0 -30C10 -34 18 -26 14 -18C20 -16 22 -8 16 -4C14 6 10 16 4 24C0 30 6 36 10 32C12 38 2 42 -2 34C-6 26 0 16 2 6C-4 0 -6 -10 -2 -18C-6 -18 -12 -20 -14 -16C-16 -22 -8 -28 0 -30Z", c.c5)}${P(circ(4, -24, 1.8), "#1A2A3A")}${Sk("M-2 -32L2 -38M6 -32L10 -36", c.c5, 2)}${P("M-2 -6C-10 -4 -12 4 -6 8Z", c.c2)}</g>`, "--b:-16px;animation-duration:5s");
+  // bubbles rising from the reef, the vents and the palace
+  let bub = ""; for (let i = 0; i < 38; i++) { const x = [140, 262, 500, 760, 1016, 1170, 640, 380, 900][i % 9] + R(-14, 14), y = R(640, 780), r = R(2, 6);
+    bub += AN("s-rise", Sk(circ(x, y, r), c.bub, 1.4, `opacity=".9"`) + P(circ(x - r * .35, y - r * .35, r * .3), c.bub), `animation-delay:${n1(-R(0, 10))}s;animation-duration:${n1(R(7, 12))}s;--h:${n1(-R(400, 700))}px`); }
+  b += bub;
+  let sn = ""; for (let i = 0; i < 44; i++) sn += AN(dk ? "s-glow" : "s-tw", P(circ(R(0, W), R(60, 640), R(1, 2.2)), dk ? c.glow : "#FFFFFF", `opacity=".7"`), `animation-delay:${n1(-R(0, 4))}s;animation-duration:${n1(R(2.5, 5))}s`);
+  b += sn;
+  return svg(b, defs, "Atlantis: a sunken city with a domed palace, towers, statues and glowing crystals, on a coral reef with a sea turtle, fish and an octopus");
+};

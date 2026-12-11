@@ -178,7 +178,7 @@
     // the art for the wardrobe's tile and the new-prop reveal (a face item is drawn for eyes 22 apart)
     ACC_ART[a.id] = a.slot === "face" ? a.art(faceFit({lx: -11, rx: 11, y: 0, r: 4.4})) : a.slot === "neck" ? (a.back ? a.back(21) : "") + a.art(21) + (a.over ? a.over(21) : "") : a.art();
     // a prize-wheel-only item (wheel: true) is never sold and stays hidden until won, like a gift
-    ACC.push({id: a.id, name: a.name, rarity: a.rarity, slot: a.slot, gift: !!a.gift || !!a.wheel, wheel: !!a.wheel, vip: !!a.vip, giftNote: a.vip ? "a special gift" : a.wheel ? "only won on the prize wheel (when the wheel's Legendary comes up, there's a 1 in 100 chance a Mythical takes its place, and this is it)" : a.giftNote});
+    ACC.push({id: a.id, name: a.name, rarity: a.rarity, slot: a.slot, gift: !!a.gift || !!a.wheel, wheel: !!a.wheel, vip: !!a.vip, early: a.early || "", giftNote: a.early ? (a.early === "founder" ? "only for Studyboard's Founders, with City of Gold" : "only for Studyboard's Founders and Early Supporters, with their theme") : a.vip ? "a special gift" : a.wheel ? "only won on the prize wheel (when the wheel's Legendary comes up, there's a 1 in 100 chance a Mythical takes its place, and this is it)" : a.giftNote});
   });
   // every prop is priced by its rarity, bought with earned credits, never Pro
   ACC.forEach(a => { a.price = PRICE[RARITY.includes(a.rarity) ? a.rarity : "common"]; });
@@ -493,7 +493,9 @@
   // the Gifted Set is owned only when the server says so (studyboard_owned_items, kind "acc", given from the SQL Editor):
   // never from the synced settings, which the student's own device writes
   const vipOwns = id => { try { return !!(window.SBCREDITS && SBCREDITS.owns("acc", id)); } catch (e) { return false; } };
-  const isEarned = a => !!a && (a.vip ? vipOwns(a.id) : a.set ? setOwnedId(a.set) : !!(SC() && SC().owns(a.id)));
+  // a Founder or Early Supporter piece (98-acc-founders.js) is theirs while they are one (99-early.js)
+  const earlyOwns = k => { try { return !!(window.SBEARLY && SBEARLY.has && SBEARLY.has(k)); } catch (e) { return false; } };
+  const isEarned = a => !!a && (a.early ? earlyOwns(a.early) : a.vip ? vipOwns(a.id) : a.set ? setOwnedId(a.set) : !!(SC() && SC().owns(a.id)));
   // a set is yours with Pro, once bought with Bucks, or while there's no paywall (owns() in 01-style-shop.js)
   const setOwnedId = id => { try { return typeof owns === "function" && owns("aset", id); } catch (e) { return false; } };
   // the Festive Beanie is on sale between Dec 1 and Jan 6
@@ -2848,7 +2850,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const keep = Object.keys(earned).filter(id => { const v = Number(earned[id]) || 0; return ORIGINAL.includes(id) && ACC.some(a => a.id === id) && (v === 1 || (v > 1 && v < CREDITS_FROM)); });
       keep.forEach(id => SC().grant(id));
       const wear = {};
-      Object.entries(c.wear || {}).forEach(([cid, list]) => { wear[cid] = wornList(list).filter(id => { const a = ACC.find(x => x.id === id); return !!a && (a.vip || canWear(a)); }); });   // a gifted piece stays put: the server says whether it shows
+      Object.entries(c.wear || {}).forEach(([cid, list]) => { wear[cid] = wornList(list).filter(id => { const a = ACC.find(x => x.id === id); return !!a && (a.vip || a.early || canWear(a)); }); });   // a gifted piece stays put: the server says whether it shows
       const next = Object.assign({}, c, {wear}); delete next.earned;
       state.settings = Object.assign({}, state.settings, {comp: next}); saveSettings();
       curSig = ""; build(); try { refreshPicker(); } catch (e) {}

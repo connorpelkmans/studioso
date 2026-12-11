@@ -28,9 +28,11 @@ const MIME = {".html": "text/html", ".js": "text/javascript", ".json": "applicat
   let scenes = 0, comps = 0;
   try {
     const ctx = await browser.newContext({viewport: {width: 1200, height: 800}});
-    await ctx.addInitScript(() => { window.__SB_TEST = true; try { localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studyboard:theme-access", JSON.stringify({on: true})); } catch (e) {} });
+    await ctx.addInitScript(() => { window.__SB_TEST = true; try { localStorage.setItem("studyboard:early", JSON.stringify({uid: null, d: {member: true, founder: true}, at: 0})); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studyboard:theme-access", JSON.stringify({on: true})); } catch (e) {} });
     await ctx.route(/supabase\.co\/(?!functions\/v1\/theme-pack|storage)/, r => r.abort());
     await PS.route(ctx, () => ({kind: "session", ttl: 3600}));
+    // (the Founder and Early Supporter themes are in the app only for their members: this page is shown them, as one,
+    // with their sample numbers in the scenes, 20-scenes-visible.js)
     const page = await ctx.newPage();
     await page.goto(`http://localhost:${server.address().port}/`);
     await page.waitForFunction(() => window.SBPACKS && window.SBSCENE && window.__sbComp, null, {timeout: 30000});

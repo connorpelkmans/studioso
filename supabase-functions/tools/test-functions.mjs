@@ -1489,11 +1489,12 @@ function packDeps(o = {}) {
     if (url.endsWith("/auth/v1/user")) return o.badAuth ? new Response("{}", { status: 401 }) : new Response(JSON.stringify({ id: UID }));
     if (url.includes("rpc/studyboard_plan_rate_hit")) return new Response(JSON.stringify(o.limited ? false : true));
     if (url.includes("rpc/studyboard_paywall")) return new Response(JSON.stringify(o.paywallOff ? false : true));
-    if (url.endsWith("/storage/v1/object/theme-packs/manifest.json")) return new Response(JSON.stringify({ v: 1, packs: { ocean: { sha: SHA_A }, galaxy: { sha: SHA_A }, forest: { sha: SHA_A }, sakura: { sha: SHA_A }, secret: { sha: SHA_A, hidden: true }, sfx: { sha: SHA_S } } }));
+    if (url.endsWith("/storage/v1/object/theme-packs/manifest.json")) return new Response(JSON.stringify({ v: 1, packs: { ocean: { sha: SHA_A }, galaxy: { sha: SHA_A }, forest: { sha: SHA_A }, sakura: { sha: SHA_A }, secret: { sha: SHA_A, hidden: true }, cityofgold: { sha: SHA_A, exclusive: "founder" }, atlantis: { sha: SHA_A, exclusive: "early" }, sfx: { sha: SHA_S } } }));
     if (url.includes("/studyboard_entitlements?")) return new Response(JSON.stringify(o.row ? [o.row] : []));
     if (url.includes("/studyboard_owned_items?")) return new Response(JSON.stringify((o.owned || []).filter(i => !/item_id=eq\./.test(url) || url.includes(`item_id=eq.${i}&`)).map(i => ({ item_id: i }))));
     if (url.includes("/studyboard_founder_themes?")) return new Response(JSON.stringify((o.founder || []).filter(i => !/theme_id=eq\./.test(url) || url.includes(`theme_id=eq.${i}&`)).map(i => ({ theme_id: i }))));
     if (url.includes("/studyboard_theme_access?")) return new Response(JSON.stringify(o.allThemes ? [{ user_id: UID }] : []));
+    if (url.includes("rpc/studyboard_exclusive_ok")) { const b = JSON.parse(init.body); return new Response(JSON.stringify(o.member === "founder" || (o.member === "early" && b.p_theme !== "cityofgold"))); }
     if (url.includes("rpc/studyboard_theme_preview_running")) return new Response(JSON.stringify(pv.running));
     if (url.includes("rpc/studyboard_theme_preview")) {
       const b = JSON.parse(init.body); pv.args = b;
@@ -1567,6 +1568,18 @@ await test("theme-pack: hidden themes need studyboard_theme_access (Pro alone is
   assert.equal((await ask({ row: pro, allThemes: true }, body)).status, 200);
   assert.equal((await ask({ allThemes: true }, body)).status, 403, "the grant shows hidden themes, it doesn't give Pro");
   assert.equal((await ask({ founder: ["secret"] }, body)).status, 200, "a Founder's own hidden theme");
+});
+await test("theme-pack: Founder and Early Supporter themes: only their members, with or without Pro; never Pro, previews, guests or the paywall off", async () => {
+  const gold = { id: "cityofgold", sha: SHA_A }, sea = { id: "atlantis", sha: SHA_A };
+  assert.equal((await ask({ member: "founder" }, gold)).j.grant.kind, "full", "a Founder without Pro: City of Gold");
+  assert.equal((await ask({ member: "founder" }, sea)).j.grant.kind, "full", "a Founder: Atlantis");
+  assert.equal((await ask({ member: "early" }, sea)).j.grant.kind, "full", "an Early Supporter: Atlantis");
+  const r = await ask({ member: "early", row: { plan: "pro" } }, gold); assert.equal(r.status, 403, "an Early Supporter: not City of Gold"); assert.equal(r.j.why, "exclusive");
+  assert.equal((await ask({ row: { plan: "pro" }, allThemes: true }, sea)).status, 403, "Pro and every theme: not a member's theme");
+  assert.equal((await ask({ owned: ["atlantis"] }, sea)).status, 403, "bought: no");
+  assert.equal((await ask({}, { ...sea, preview: true })).status, 403, "no preview");
+  assert.equal((await ask({ paywallOff: true }, sea)).status, 403, "the paywall off: still only members");
+  assert.equal((await ask({ paywallOff: true }, sea, jwt("anon"))).status, 403, "a guest: no");
 });
 await test("theme-pack: the paywall off: everyone, guests too (for this session)", async () => {
   assert.equal((await ask({ paywallOff: true })).j.grant.kind, "full");
