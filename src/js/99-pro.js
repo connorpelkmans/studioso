@@ -778,7 +778,9 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 .prc-chain{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
 .prc-chain i{width:18px;height:18px;border-radius:50%;background:var(--rca);display:grid;place-items:center;font-size:15px;font-style:normal;animation:prcPop .4s cubic-bezier(.2,1.6,.4,1) calc(.7s + var(--i) * .04s) both}
 /* stamp: the verdict, inked */
-.prc-stamp{align-self:flex-start;font:900 clamp(2.6rem,13vw,4.2rem)/1 var(--display);text-transform:uppercase;letter-spacing:.02em;color:var(--rca);border:6px solid var(--rca);border-radius:14px;padding:10px 18px;transform:rotate(-7deg);animation:prcStamp .5s cubic-bezier(.3,1.6,.5,1) .35s both !important;mix-blend-mode:screen}
+/* (turned 7deg, a wide stamp reaches past its box by half its width x sin 7deg, about 6% of its width, above and below: as much
+   room, in % of the card's width (its widest), keeps it off the line under it and the sticker over it) */
+.prc-stamp{align-self:flex-start;margin-block:6.5% !important;font:900 clamp(2.6rem,13vw,4.2rem)/1 var(--display);text-transform:uppercase;letter-spacing:.02em;color:var(--rca);border:6px solid var(--rca);border-radius:14px;padding:10px 18px;transform:rotate(-7deg);animation:prcStamp .5s cubic-bezier(.3,1.6,.5,1) .35s both !important;mix-blend-mode:screen}
 @keyframes prcStamp{from{opacity:0;transform:scale(2.2) rotate(-14deg)}}
 /* digital: a glowing bedside clock */
 .prc-digital{align-self:flex-start;display:flex;align-items:baseline;gap:10px;padding:14px 22px;border-radius:18px;background:rgba(0,0,0,.45);box-shadow:inset 0 0 0 2px rgba(255,255,255,.12);font:700 clamp(3.4rem,17vw,5rem)/1 ui-monospace,"SF Mono",Menlo,monospace;color:var(--rca);text-shadow:0 0 18px var(--rca)}
