@@ -79,8 +79,16 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   const top = [[1300, 618], [1150, 624], [1000, 632], [840, 650], [640, 662], [420, 668], [200, 670], [-20, 664]], bot = [[-20, 744], [220, 748], [460, 742], [700, 726], [900, 704], [1060, 680], [1200, 664], [1300, 662]];
   const river = smooth(top, false) + "L" + smooth(bot, false).slice(1) + "Z";
   b += P(poly([[500, 556], [940, 556], [1000, 616], [840, 652], [640, 666], [420, 672], [200, 676], [-20, 670], [-20, 600], [120, 590]]), c.grass);
-  b += P(poly([[60, 612], [610, 612], [640, 664], [420, 670], [200, 672], [40, 668]]), c.plaza);
-  let pl = ""; for (let y = 624; y < 670; y += 12) pl += seg(50, y, 640, y); for (let x = 80; x < 640; x += 36) pl += seg(x, 612, x - 8, 670); b += Sk(pl, c.plazaLn, 1.4, `opacity=".7"`);
+  // the temple's paved plaza: stone slabs laid in staggered courses, deeper toward the front, each with a lit top edge and a
+  // few lighter or darker; all of it clipped to the plaza, so no joint runs out onto the grass, and a stone kerb along its edge
+  const PZ = [[60, 612], [610, 612], [640, 664], [420, 670], [200, 672], [40, 668]];
+  { const ys = [612, 620, 629, 639, 650, 662, 676]; let grout = "", slab = "", lite = "", dark = "", lip = "";
+    for (let r = 0; r < ys.length - 1; r++) { const y0 = ys[r], y1 = ys[r + 1], tw = 30 + r * 5, off = r % 2 ? tw / 2 : 0;
+      for (let x = 30 - off, k = 0; x < 660; x += tw, k++) { const d = rect(x + .9, y0 + .9, tw - 1.8, y1 - y0 - 1.8), h = (k * 7 + r * 13) % 11;
+        slab += d; if (h === 2 || h === 7) lite += d; else if (h === 5) dark += d; lip += seg(x + 2, y0 + 1.6, x + tw - 2, y0 + 1.6); } }
+    grout = poly(PZ);
+    b += `<clipPath id="${id}plz"><path d="${poly(PZ)}"/></clipPath><g clip-path="url(#${id}plz)">${P(grout, c.plazaLn)}${P(slab, c.plaza)}${P(lite, "#FFFFFF", `opacity="${dk ? .06 : .22}"`)}${P(dark, c.plazaLn, `opacity=".35"`)}${Sk(lip, "#FFFFFF", 1, `opacity="${dk ? .1 : .4}"`)}</g>`;
+    b += Sk("M610 612L640 664L420 670L200 672L40 668", c.goldSh, 2.6, `opacity="${dk ? .7 : .8}"`); }
   // ---------- the city of domes and towers ----------
   const bl = [[588, 560, 46, 64, 1], [640, 548, 40, 84, 3], [694, 562, 56, 56, 1], [752, 536, 36, 104, 2], [800, 560, 58, 54, 1], [858, 552, 44, 76, 3], [910, 566, 40, 48, 1],
     [570, 604, 52, 46, 0], [628, 608, 60, 42, 1], [690, 600, 46, 62, 2], [748, 612, 58, 40, 0], [812, 606, 54, 52, 1], [872, 612, 50, 40, 0], [930, 614, 40, 36, 1]];
