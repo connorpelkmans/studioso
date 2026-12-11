@@ -36591,6 +36591,8 @@ var MAJ_THEMES = [];
 // who each one is for: "founder" (the first 10 on Yearly) or "early" (Founders and the first 100 Pro members)
 const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis: "early"};
 (() => {
+  // City of Gold's sidebar: a rich gold with a metallic sheen (soft light bands down and across it, like polished gold leaf)
+  const GOLD_SPINE = (a, b, c, k) => `linear-gradient(100deg,rgba(255,236,160,0) 8%,rgba(255,236,160,${k}) 34%,rgba(255,236,160,0) 52%,rgba(255,220,120,${(k * .7).toFixed(2)}) 78%,rgba(255,220,120,0) 96%),radial-gradient(120% 40% at 30% 0%,rgba(255,240,190,${(k * .9).toFixed(2)}),transparent 70%),linear-gradient(180deg,${a},${b} 55%,${c})`;
   const lg = (a, b) => `linear-gradient(180deg,${a},${b})`, lg2 = (a, b) => `linear-gradient(135deg,${a},${b})`;
   const fillP = (g, c, d) => { g.fillStyle = c; g.fill(new Path2D(d)); };
   const disc = r => `M${-r} 0a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
@@ -36618,10 +36620,10 @@ const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis:
   MAJ_THEMES.push({
     exclusive: "founder",
     skin: {id: "cityofgold", name: "City of Gold", group: "founders", exclusive: "founder", desc: "A lost golden city in the jungle, with a stepped pyramid and your Founder number carved on a stela.",
-      light: ["#FBF4E2", "rgba(201,142,34,.12)", "#FFFFFF", "#2A1D06", "#6E5A32", "#EADBB4", "#F6EBCF", "#FFFBF0", "#C98E22", "#E0A93A", "#FFFFFF", "#7A4E10", "#5A3A08", "#F4E2B8", "#FFE58A"],
-      dark: ["#16110A", "rgba(242,193,78,.08)", "#211A10", "#FFF6DE", "#D8C49A", "#3A2E1A", "#2A2214", "#1A140C", "#F2C14E", "#FFE58A", "#2A1D06", "#7A5A20", "#120E08", "#EADBB4", "#6A4A16"],
+      light: ["#FBF4E2", "rgba(201,142,34,.12)", "#FFFFFF", "#2A1D06", "#6E5A32", "#EADBB4", "#F6EBCF", "#FFFBF0", "#C98E22", "#E0A93A", "#3A2508", "#A06A08", "#8E5A06", "#FFFFFF", "#FFE58A"],
+      dark: ["#16110A", "rgba(242,193,78,.08)", "#211A10", "#FFF6DE", "#D8C49A", "#3A2E1A", "#2A2214", "#1A140C", "#F2C14E", "#FFE58A", "#2A1D06", "#7A5A20", "#2A1C06", "#FFE9B0", "#6A4A16"],
       glow: ["linear-gradient(180deg,#F6E2B4,#FBF0D2 45%,#E8C77A)", "linear-gradient(180deg,#1A1430,#2A2010 55%,#4A3410)"],
-      spine: [lg("#C98E22", "#8E5C12"), lg("#3A2A10", "#1A1208")], btn: [lg2("#C98E22", "#F2C14E"), lg2("#F2C14E", "#FFE58A")]},
+      spine: [GOLD_SPINE("#A66C08", "#8E5A06", "#764A04", .30), GOLD_SPINE("#4A3410", "#33240A", "#1E1506", .16)], btn: [lg2("#E0A93A", "#F6CF5E"), lg2("#F2C14E", "#FFE58A")]},
     kit: {motif: "fdcoin", card: ["#FFFBF0", "#F6EBCF"], ink: "#2A1D06", bd: "#E2CC92", mc: "#C98E22", r: 14, notes: ["#FFF0C2", "#FCE3B0", "#E6F0D2", "#D6E6FF", "#FFD9C8", "#EBD9FF"], shape: "classic", pin: "gold", fab: "999px", btn: "12px"},
     fx: FX.cityofgold,
     tag: "A lost golden city in the jungle: a stepped pyramid, a waterfall, gold glinting everywhere and your Founder number carved on a stela"
