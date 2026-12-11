@@ -104737,12 +104737,15 @@ var SBEARLY = null;
 :root[data-theme="dark"] .fc-eb{color:#F2C14E}
 :root[data-theme="dark"] .fc-ti{color:#FFE9B0}
 :root[data-theme="dark"] .fc-sub{color:#E8CF94}
-@media (max-width:480px){.founder-claim{min-height:100px;background-position:left 172px top 50%;background-size:auto 122%}
-  .fc-sun{width:30px;height:30px}.fc-t{flex:0 0 auto;gap:8px;padding:12px 6px 12px 16px}.fc-t>span{gap:4px}
-  .fc-eb{font-size:.6rem}.fc-ti{font-size:1rem}.fc-sub{font-size:.7rem;line-height:1.25}.fc-br{display:block}
+@media (max-width:480px){.founder-claim{min-height:100px;background-position:left 190px top 50%;background-size:auto 122%}
+  .fc-sun{width:26px;height:26px}.fc-t{flex:0 0 auto;gap:7px;padding:12px 6px 12px 14px}.fc-t>span{gap:4px}
+  .fc-eb{font-size:.6rem}.fc-ti{font-size:.95rem}.fc-sub{font-size:.7rem;line-height:1.25}.fc-br{display:block}
   .fc-stub{width:58px;margin-left:auto;font-size:.66rem}.fc-stub b{font-size:1.35rem}
-  .founder-claim::before{background:linear-gradient(90deg,#FFF6DE 0,#FFF6DE 180px,rgba(255,246,222,.6) 190px,rgba(255,246,222,0) 202px)}
-  :root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0,#2A1E0A 180px,rgba(42,30,10,.6) 190px,rgba(42,30,10,0) 202px)}}
+  .founder-claim::before{background:linear-gradient(90deg,#FFF6DE 0,#FFF6DE 198px,rgba(255,246,222,.6) 207px,rgba(255,246,222,0) 216px)}
+  :root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0,#2A1E0A 198px,rgba(42,30,10,.6) 207px,rgba(42,30,10,0) 216px)}}
+@media (max-width:370px){.founder-claim{background-position:left 176px top 50%}
+  .founder-claim::before{background:linear-gradient(90deg,#FFF6DE 0,#FFF6DE 186px,rgba(255,246,222,.6) 194px,rgba(255,246,222,0) 202px)}
+  :root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0,#2A1E0A 186px,rgba(42,30,10,.6) 194px,rgba(42,30,10,0) 202px)}}
 .plan-go.fc-nudge{animation:fcNudge .5s ease}
 @keyframes fcNudge{40%{transform:scale(1.03)}}
 @media (prefers-reduced-motion:reduce){.founder-claim::after{animation:none;display:none}.plan-go.fc-nudge{animation:none}}
