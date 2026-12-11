@@ -2815,6 +2815,8 @@ html.board-max .nb-wrap{display:flex;align-items:stretch;gap:12px;padding:max(10
 html.board-max .nb-main{display:flex;flex-direction:column;min-height:0;padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
 html.board-max .nb-scroll{flex:1;height:auto!important;min-height:0}
 html.board-max .env{max-height:none}
+/* full screen, beside the board: as tall as the board, top and bottom level with it (not the page's height under the header) */
+@media (min-width:701px){html.board-max .nb-wrap > .env:not(.closed){align-self:stretch;height:auto!important;margin-top:0!important}}
 html.board-max .wb-host{height:auto!important;min-height:0}
 html.board-max .wb-stage{border-radius:0;padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
 @media (max-width:700px){
