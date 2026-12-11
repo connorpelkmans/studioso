@@ -79,8 +79,11 @@ const FOUNDER = {on: true, founders: 10, supporters: 100, foundersLeft: 7, suppo
     await closeAll(page);
     await act(page, "plan-open"); await page.waitForTimeout(400);
     let t = await sheet(page);
-    ok(/Become a Founder/.test(t) && /7 of 10 places left/.test(t) && /80 left/.test(t), "the Pro sheet shows the Founder offer and the places left: " + t.slice(0, 240));
-    ok(/first 10 people on a Yearly plan/.test(t) && !/Quarterly or Yearly/.test(t), "the Founder offer is for Yearly plans only");
+    const tk = await page.evaluate(() => { const b = document.querySelector("dialog[open] .founder-claim"); return b ? b.getAttribute("aria-label") : ""; });
+    ok(/With Yearly, claim Founder number 4/.test(tk) && /7 of 10 left/.test(tk), "the Pro sheet shows the Claim Founder ticket with the next number and the places left: " + tk);
+    ok(!/Become a Founder/.test(t) && !(await page.$("dialog[open] .early-offer")), "the old Founder offer box is gone while the ticket shows");
+    await page.click('dialog[open] [data-act="plan-pick"][data-id="monthly"]'); await page.click("dialog[open] .founder-claim"); await page.waitForTimeout(200);
+    ok(await page.evaluate(() => document.querySelector('dialog[open] [data-act="plan-pick"][data-id="yearly"]').getAttribute("aria-checked") === "true"), "tapping the ticket picks Yearly");
     ok(!errs.length, "no page errors: " + errs.join("; "));
     await ctx.close();
 

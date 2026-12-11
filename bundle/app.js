@@ -104590,7 +104590,8 @@ var SBEARLY = null;
     }
     if (!st.on || !paywall() || paid()) return "";
     const fl = +st.foundersLeft || 0, sl = +st.supportersLeft || 0;
-    if (!fl && !sl) return "";
+    // (while Founder places are left, the Claim Founder ticket under the prices tells it: ticketHtml)
+    if (fl || !sl) return "";
     return `<section class="early-offer">${fl ? ROSETTE(34) : SEEDLING(30)}<div>
       ${fl ? `<b>Become a Founder</b><span>The first ${esc(st.founders)} people on a Yearly plan get a Founder badge in groups and suggest a theme that's built into Studyboard, theirs to keep. <b>${fl} of ${esc(st.founders)} places left.</b></span>` : ""}
       ${sl ? `<span>${fl ? "Then the" : "The"} first ${esc(st.supporters)} on any plan get an Early Supporter badge and a month of Pro for ${(st.friendCodes || 3) === 1 ? "a friend" : "friends"}. <b>${sl} left.</b></span>` : ""}
