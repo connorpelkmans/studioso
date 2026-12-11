@@ -303,6 +303,9 @@
   /* Courses and Grades: Coach on the left of its line, Term Recap and the rest at the right */
   #view > .pg-rwrap.pg-below > .pg-right:has(> :is([data-act="pro-ins-open"],[data-act="pro-coach-grades"])){width:100%}
   #view > .pg-rwrap.pg-below > .pg-right > :is([data-act="pro-ins-open"],[data-act="pro-coach-grades"]){margin-inline-end:auto}
+  /* the course filter, moved up to the start of the buttons' line (pgLead): at the left, its row under it gone */
+  #view > .pg-rwrap.pg-below > .pg-right > .cf-pick.pg-lead{margin:0 auto 0 0;align-self:center}
+  #view > .cf-row.pg-lead-home{display:none}
 }
 #view .tl-controls.tl-tools > :not(.pro-tab-btn) + .pro-tab-btn{margin-inline-start:auto}
 /* Task Board: the tab line runs the full width, Group By sits on it like the other page buttons */
