@@ -57,7 +57,10 @@ const waterfall = o => { const {id, x, top, bot, w0, w1} = o, sp = o.speed || 1,
     fm += AN("s-pulse", P(circ(fx, bot - 3 + R(-3, 3), r), o.foam), `animation-duration:${n1(R(1.1, 2))}s;animation-delay:${n1(-R(0, 2))}s`); }
   body += P(ell(x, bot + 4, fw + 12, 9), o.foam, `opacity=".9"`) + fm;
   for (let i = 0; i < 6; i++) { const dx = R(-fw, fw); body += AN("s-spout", P(circ(x + dx, bot - 18 - R(0, 10), R(2, 3.4)), o.foam), `animation-duration:${n1(R(1.2, 1.8))}s;animation-delay:${n1(-R(0, 2))}s`); }
-  if (o.mist) for (let i = 0; i < 7; i++) body += AN("s-rise", P(circ(x + R(-fw, fw), bot - 6, R(10, 20)), o.mist, `opacity=".5"`), `animation-duration:${n1(R(3.5, 5.5))}s;animation-delay:${n1(-R(0, 5))}s;--h:-${n1(R(40, 90))}px`);
+  // mist puffs rise in front of the falling water, each kept wholly inside the falls' sides so it never drifts over (and gets
+  // cut off by) the scenery beside them
+  if (o.mist) for (let i = 0; i < 7; i++) { const u = (R(-fw, fw) + fw) / (2 * fw), r = R(10, 20), mx = x + (u * 2 - 1) * Math.max(0, hw(1) * .92 - r);
+    body += AN("s-rise", P(circ(mx, bot - 6, r), o.mist, `opacity=".5"`), `animation-duration:${n1(R(3.5, 5.5))}s;animation-delay:${n1(-R(0, 5))}s;--h:-${n1(R(40, 90))}px`); }
   return {defs, body}; };
 
 const SCENE_CSS = `
