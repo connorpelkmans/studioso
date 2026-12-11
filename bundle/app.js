@@ -111854,7 +111854,7 @@ var SBWB = null;
   const PTR = new Map();
   const local = e => { const r = frame.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top + LV]; };
   const toW = s => [(s[0] - cam.x) / cam.z, (s[1] - cam.y) / cam.z];
-  function cancelDraw(){ if (!D) return; clearTimeout(D.snapT); clearTimeout(D.grabT); if (D.kind === "erase") opEnd(); if (D.kind === "move" || D.kind === "scale") { SEL.k = 1; SEL.dx = SEL.dy = 0; SEL.drag = false; itemsDraw(); } D = null; dirty(); }
+  function cancelDraw(){ if (!D) return; clearTimeout(D.lostT); clearTimeout(D.snapT); clearTimeout(D.grabT); if (D.kind === "erase") opEnd(); if (D.kind === "move" || D.kind === "scale") { SEL.k = 1; SEL.dx = SEL.dy = 0; SEL.drag = false; itemsDraw(); } D = null; dirty(); }
   function touchPts(){ return [...PTR.values()].filter(p => p.type === "touch"); }
   function gestStart(){
     const [a, b] = touchPts(); const r = frame.getBoundingClientRect();
@@ -111890,6 +111890,8 @@ var SBWB = null;
       // screen, and is ignored; and the pencil always wins over a hand that landed first
       if (e.pointerType === "touch" && penSeen && (penOn !== null || Date.now() - penUpAt < 700)) { e.preventDefault(); return; }
       if (e.pointerType === "pen") {
+        // a stroke still waiting on a cancelled pencil (its lift never came) is done: this is a new one
+        if (D && D.lost) { clearTimeout(D.lostT); finish(e, local(e)); }
         penSeen = true; penOn = e.pointerId;
         if (GEST) GEST = null;
         if (D && (PTR.get(D.id) || {}).type === "touch") { if (D.kind === "pan") { if (D.moved) camSave(); D = null; frame.classList.remove("panning"); } else cancelDraw(); }
@@ -111919,6 +111921,13 @@ var SBWB = null;
       if (D && D.kind === "erase") dirty(true);
     });
     const up = e => {
+      // iPadOS cancels the pencil when a resting hand starts a gesture of its own: the stroke so far is kept, and it goes on from
+      // the pencil's touch events (below) until the pencil lifts; with none of those, what was drawn is kept as it is
+      if (e.type === "pointercancel" && e.pointerType === "pen" && D && D.id === e.pointerId && (D.kind === "pen" || D.kind === "hl")) {
+        PTR.delete(e.pointerId); D.lost = true; clearTimeout(D.snapT); clearTimeout(D.grabT); const d = D;
+        d.lostT = setTimeout(() => { if (D === d && !d.viaTouch) { penOn = null; penUpAt = Date.now(); finish(e, local(e)); } }, 300);
+        return;
+      }
       if (e.pointerId === penOn) { penOn = null; penUpAt = Date.now(); }
       PTR.delete(e.pointerId);
       if (GEST) { if (touchPts().length < 2) GEST = null; return; }
@@ -111926,6 +111935,23 @@ var SBWB = null;
       if (e.type === "pointercancel") cancelDraw(); else finish(e, local(e));
     };
     frame.addEventListener("pointerup", up); frame.addEventListener("pointercancel", up);
+    // While the pencil writes (or was just lifted), a hand on the screen anywhere does nothing: no scrolling or zooming the page,
+    // which on iPad cancels the pencil mid-stroke and left gaps in the writing
+    const stylus = t => t && t.touchType === "stylus", penBusy = () => penSeen && (penOn !== null || Date.now() - penUpAt < 700);
+    const palm = e => { if (!frame.isConnected || !penBusy()) return; if ([...e.changedTouches].some(t => !stylus(t)) && e.cancelable) e.preventDefault(); };
+    const penTouch = e => {
+      const d = D; if (!d || !d.lost || !frame.isConnected) return;
+      const t = [...e.changedTouches].find(stylus); if (!t) return;
+      d.viaTouch = true; clearTimeout(d.lostT); if (e.cancelable) e.preventDefault();
+      const ev = {clientX: t.clientX, clientY: t.clientY, shiftKey: false, pointerId: d.id, pointerType: "pen"};
+      if (e.type === "touchmove") { HOV = toW(local(ev)); drag(ev, local(ev)); }
+      else { penOn = null; penUpAt = Date.now(); finish(ev, local(ev)); }
+    };
+    if (!document.__wbPalm) { document.__wbPalm = true;
+      document.addEventListener("touchstart", palm, {capture: true, passive: false});
+      document.addEventListener("touchmove", e => { penTouch(e); palm(e); }, {capture: true, passive: false});
+      document.addEventListener("touchend", penTouch, {capture: true, passive: false});
+      document.addEventListener("touchcancel", penTouch, {capture: true, passive: false}); }
     frame.addEventListener("pointerleave", e => { if (e.pointerType !== "touch" && !D) { HOV = null; dirty(true); } });
     frame.addEventListener("dblclick", e => {
       if (e.target.closest && e.target.closest(".wb-ta")) return;
@@ -111941,7 +111967,7 @@ var SBWB = null;
     }, {passive: false});
     let g0 = 1;
     frame.addEventListener("gesturestart", e => { e.preventDefault(); g0 = cam.z; });
-    frame.addEventListener("gesturechange", e => { e.preventDefault(); const s = local(e); zoomAt(g0 * e.scale, s[0], s[1]); });
+    frame.addEventListener("gesturechange", e => { e.preventDefault(); if (penSeen && (penOn !== null || Date.now() - penUpAt < 700)) { g0 = cam.z / (e.scale || 1); return; } const s = local(e); zoomAt(g0 * e.scale, s[0], s[1]); });
   }
   // Moving things without switching to Select
   function grabAt(w){ const it = hitItem(w); if (it) return "i" + it.id; const st = hitStroke(w); return st ? "s" + st.id : ""; }
