@@ -60,9 +60,15 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
     b += P(rect(cx - 318, base + 2, 636, 20), c.marbleDk) + Sk(fj + seg(cx - 318, base + 12.5, cx + 318, base + 12.5), c.rockSh, 1.4, `opacity=".7"`)
       + P(rect(cx - 318, base + 2, 636, 2), "#FFFFFF", `opacity=".25"`) + P(smooth([[cx - 322, base + 22], [cx, base + 30], [cx + 322, base + 22]], false) + "Z", "#000", `opacity=".25"`); }
   // sea grass tufts and coral clumps growing on the rock, and (at night) glowing crystal shards and specks in it
-  let tuft = ""; [[cx - 350, 600], [cx - 250, 592], [cx - 140, 600], [cx + 150, 598], [cx + 260, 594], [cx + 352, 604]].forEach(([x, y]) => { for (let k = -2; k <= 2; k++) tuft += `M${x + k * 3} ${y}q${k * 2 - 1} -8 ${k * 4} ${-R(10, 16)}`; });
-  b += AN("s-swayb", Sk(tuft, c.kelp, 2.4), "--a:4deg;animation-duration:4s");
-  b += [[cx - 300, 606, c.c4], [cx - 196, 618, c.c2], [cx + 196, 616, c.c3], [cx + 316, 612, c.c1]].map(([x, y, col]) => P(circ(x, y, 6) + circ(x + 7, y - 3, 5) + circ(x - 6, y - 4, 4.5), col, `opacity=".9"`) + P(circ(x - 1, y - 3, 1.6) + circ(x + 6, y - 5, 1.4), "#FFFFFF", `opacity=".5"`)).join("");
+  // each tuft and coral clump grows out of a little mound of rock (drawn over their roots), so none floats on the rock face
+  const mound = (x, y, w) => P(`M${x - w} ${y + 4}Q${x - w * .6} ${y - 6} ${x} ${y - 6}Q${x + w * .6} ${y - 6} ${x + w} ${y + 4}Z`, c.rock)
+    + Sk(`M${x - w * .7} ${y - 1}Q${x - w * .3} ${y - 6} ${x + w * .2} ${y - 5.5}`, c.rockHi, 2.2, `opacity=".9"`) + P(`M${x - w} ${y + 4}Q${x} ${y + 9} ${x + w} ${y + 4}Z`, c.rockSh, `opacity=".7"`);
+  const tufts = [[cx - 352, 616], [cx - 262, 622], [cx - 142, 632], [cx + 148, 630], [cx + 262, 624], [cx + 350, 618]];
+  // (each tuft sways on its own about its own root: one group for all of them would pivot about the middle of the rock and
+  // lift the far ones off it)
+  b += tufts.map(([x, y], i) => { let t = ""; for (let k = -2; k <= 2; k++) t += `M${x + k * 3} ${y}q${k * 2 - 1} -8 ${k * 4} ${-R(12, 18)}`;
+    return AN("s-swayb", Sk(t, c.kelp, 2.4), `--a:6deg;animation-duration:${n1(3.6 + i * .3)}s;animation-delay:${n1(-i * .7)}s`) + mound(x, y - 2, 13); }).join("");
+  b += [[cx - 300, 640, c.c4], [cx - 196, 648, c.c2], [cx + 196, 646, c.c3], [cx + 316, 642, c.c1]].map(([x, y, col]) => P(circ(x, y, 6) + circ(x + 7, y - 3, 5) + circ(x - 6, y - 4, 4.5), col) + P(circ(x - 1, y - 3, 1.6) + circ(x + 6, y - 5, 1.4), "#FFFFFF", `opacity=".5"`) + mound(x + 1, y + 10, 14)).join("");
   if (dk) { b += [[cx - 250, 626, 14, 5], [cx - 230, 630, 9, 3.5], [cx + 240, 628, 16, 5.5], [cx + 262, 632, 10, 4]].map(([x, y, h, w], i) => AN("s-glow", P(circ(x, y - h * .5, h * 1.4), `url(#${id}g)`, `opacity=".7"`), `--lo:.35;animation-delay:${-i * .9}s`) + crystal0(x, y, h, w)).join("");
     let sp = ""; for (let i = 0; i < 16; i++) sp += AN("s-glow", P(circ(cx - 360 + R(0, 720), R(base + 30, 650), R(1, 1.8)), c.glow), `--lo:.15;animation-delay:${n1(-R(0, 3))}s;animation-duration:${n1(R(2.4, 4))}s`); b += sp; }
   // the lower terrace wall with arches and gold trim
