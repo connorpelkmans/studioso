@@ -18,6 +18,7 @@ const iso = d => { const x = new Date(); x.setDate(x.getDate() + d); return x.ge
 const SEED = {v: 2, updated: 1, tasks: [{id: "t1", title: "Final Presentation", courseId: "c1", due: iso(2), status: "todo", est: 2, created: 1}], files: [], notes: [], events: [], decks: [], settings: {},
   courses: [{id: "c1", name: "Composition", code: "ENGL 102", color: "#7A4FD6"}]};
 const USERS = {u1: "Maya", u2: "Sam"};
+const FILES = new Map();
 const DB = {groups: [{id: "g1", name: "Sleep Project", kind: "project"}], items: [], n: 0};
 function db(user, q){
   const now = new Date(Date.now() + (DB.n++)).toISOString();
@@ -39,7 +40,12 @@ const FAKE = me => {
     select(){ return o; }, insert(b){ q.op = "insert"; q.body = b; return o; }, update(b){ q.op = "update"; q.body = b; return o; },
     eq(k, v){ q.f.push(["eq", k, v]); return o; }, in(k, v){ q.f.push(["in", k, v]); return o; }, gte(k, v){ q.f.push(["gte", k, v]); return o; }, order(){ return o; }, limit(){ return o; }, single(){ q.single = true; return o; },
     then(res, rej){ return window.__db(JSON.stringify(q)).then(x => JSON.parse(x)).then(res, rej); }}; return o; };
-  window.__fakeCli = {from: B, storage: {from: () => ({upload: async () => ({error: {message: "SB_GROUP_PRO: uploads need a Pro group"}})})}};
+  // file storage: the slides are refused (a free group); rehearsal recordings are kept, shared between the two people
+  const b64 = async blob => { const u = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+  window.__fakeCli = {from: B, storage: {from: () => ({
+    upload: async (path, blob, o) => /\/rec-/.test(path) ? (await window.__file("put", path, await b64(blob), (o && o.contentType) || blob.type || ""), {data: {path}, error: null}) : ({error: {message: "SB_GROUP_PRO: uploads need a Pro group"}}),
+    download: async path => { const f = await window.__file("get", path); if (!f) return {data: null, error: {message: "Object not found", statusCode: "404"}}; return {data: new Blob([Uint8Array.from(atob(f.d), c => c.charCodeAt(0))], {type: f.t}), error: null}; },
+    remove: async paths => { for (const x of paths) await window.__file("del", x); return {data: [], error: null}; }})}};
   window.__installFake = () => Object.assign(window.SBGROUPS.share, {online: () => true, cli: () => window.__fakeCli, myId: () => window.__me, myName: () => ({u1: "Maya", u2: "Sam"})[window.__me],
     loadMembers: async () => true, members: () => [{id: "u1", name: "Maya", color: "#E07A2E"}, {id: "u2", name: "Sam", color: "#1E9E74"}].concat(window.__priya ? [{id: "u3", name: "Priya", color: "#2F6FE4"}] : []), avatar: () => "", matchCourse: () => "c1"});
 };
@@ -52,6 +58,8 @@ const FAKE = me => {
   async function person(me){
     const ctx = await b.newContext({viewport: {width: 1280, height: 800}, serviceWorkers: "block", permissions: ["microphone"]});
     await ctx.exposeFunction("__db", s => JSON.stringify(db(me, JSON.parse(s))));
+    // each person may only write in their own folder, as the real storage rules say
+    await ctx.exposeFunction("__file", (op, path, d, t) => { if (op === "put") { if (!path.startsWith(me + "/")) throw new Error("not your folder"); FILES.set(path, {d, t}); return null; } if (op === "del") { if (path.startsWith(me + "/")) FILES.delete(path); return null; } return FILES.get(path) || null; });
     await ctx.addInitScript(FAKE, me);
     // the live rehearsal's realtime channel: relayed between the two people here, since a websocket may not reach the server from a test box
     await ctx.exposeFunction("__rtSend", (name, ev, payload) => { PAGES.forEach(q => { if (q.me !== me) q.p.evaluate(a => window.__rtRecv && window.__rtRecv(a[0], a[1], a[2]), [name, ev, payload]).catch(() => {}); }); });
@@ -168,6 +176,20 @@ const FAKE = me => {
   ok(bRuns.length === 1 && bRuns[0].live && bRuns[0].ledBy === "Maya", "Sam gets the run in his history: " + JSON.stringify(bRuns));
   ok(DB.items.some(i => i.kind === "preslive" && i.data.ended), "ending the run ends the live rehearsal");
   ok(DB.items.some(i => i.kind === "presrun" && i.user_id === "u2" && i.data.live), "Sam's part of the rehearsal goes to the team's progress");
+  // each device shares its recording with the group, and everyone's review plays each slide from its own speaker's recording
+  await A.waitForTimeout(1500);
+  const recs = [...FILES.keys()].filter(k => /\/g\/g1\/rec-/.test(k)).sort();
+  ok(recs.some(k => /^u1\/.+\.audio$/.test(k)) && recs.some(k => /^u1\/.+\.json$/.test(k)) && recs.some(k => /^u2\/.+\.audio$/.test(k)), "Maya's and Sam's recordings of the rehearsal are shared with the group: " + recs.join(", "));
+  const sRev = await Bp.waitForFunction(() => { const R = window.SBPRESENT.px.review(); return R && R.clips && R.clips.some(c => c.id === "u1") ? true : null; }, null, {timeout: 20000}).then(() => true).catch(() => false);
+  ok(sRev, "Sam's review gets Maya's recording");
+  const pickd = await Bp.evaluate(() => { const R = window.SBPRESENT.px.review(), by = R.run.sp.by, mi = by.indexOf("u1"), si = by.indexOf("u2"); const btn = i => document.querySelector(`#prStage .pr-rrow[data-i="${i}"]`);
+    btn(mi).click(); const a = {maya: R.clip && R.clip.id, from: (document.querySelector("#prStage .pr-from") || {}).textContent || "", player: !!document.querySelector("#prStage .pr-player")};
+    btn(si).click(); a.sam = R.clip === R.own ? "own" : R.clip && R.clip.id; return a; });
+  ok(pickd.maya === "u1" && /From Maya's recording/.test(pickd.from) && pickd.player && pickd.sam === "own", "Maya's slides play from her recording on Sam's review, his from his own: " + JSON.stringify(pickd));
+  await Bp.screenshot({path: OUT + "-review-clips.png"});
+  const aRev = await A.waitForFunction(() => { const R = window.SBPRESENT.px.review(); return R && R.clips && R.clips.some(c => c.id === "u2") ? true : null; }, null, {timeout: 20000}).then(() => true).catch(() => false);
+  const aPick = aRev && await A.evaluate(() => { const R = window.SBPRESENT.px.review(), si = R.run.sp.by.indexOf("u2"); document.querySelector(`#prStage .pr-rrow[data-i="${si}"]`).click(); return R.clip && R.clip.id; });
+  ok(aRev && aPick === "u2", "and Maya, who led it, hears Sam's slides from his recording: " + aPick);
 
   // a group project's Shared tab: a Presentations card with the team's progress; the section with something shared goes on top
   const gs = await A.evaluate(async () => { const G = window.SBPRESENT._groups; await G.load(true); const h = G.secBody("g1"); const d = document.createElement("div"); d.innerHTML = h;

@@ -267,6 +267,52 @@
       if (row) { C.items = [row].concat(C.items.filter(i => i.id !== row.id)); }
     } catch (e) {}
   });
+  /* ---------- Rehearse Together recordings: each device shares the recording it made with the group, so everyone can play back
+     every slide in its own speaker's voice. Stored in the uploader's own folder for the group (<uid>/g/<gid>/), which every member
+     can read, as rec-<presentation>-<run start>: the audio, then a little JSON (its start in the rehearsal and the transcript). ---------- */
+  const recBase = (uidx, gid, iid, at) => `${uidx}/g/${gid}/rec-${iid}-${Math.round(Number(at) || 0)}`;
+  hook("pr-finish", async (p, run) => {
+    if (!run || !run.live || !run.audio || !p || !p.share || !p.share.iid || !p.share.gid || !online() || !me()) return;
+    try {
+      const c = cli(); if (!c || !c.storage) return;
+      const blob = await X.get("audio:" + run.id); if (!blob || blob.size > 60 * 1048576) return;
+      const off = Math.max(0, Math.round(Number(run.recOff) || 0)), type = blob.type || run.mime || "audio/webm", base = recBase(me(), p.share.gid, p.share.iid, run.at);
+      // the transcript in the rehearsal's own time (this device's times start when its recording did)
+      const meta = {v: 1, off, mime: type, tr: (run.tr || []).slice(0, 4000).map(t => ({t: Math.round(Number(t.t) + off), e: Math.round(Number(t.e) + off), s: str(t.s, 400)}))};
+      let r = await c.storage.from(SB_BUCKET).upload(base + ".audio", blob, {contentType: type, upsert: true}); if (r.error) throw r.error;
+      r = await c.storage.from(SB_BUCKET).upload(base + ".json", new Blob([JSON.stringify(meta)], {type: "application/json"}), {contentType: "application/json", upsert: true}); if (r.error) throw r.error;
+      run.shared = true; X.save();
+    } catch (e) {
+      const m = String((e && e.message) || e);
+      if (/SB_STORAGE_LIMIT|SB_GROUP_STORAGE/.test(m)) toast("Your recording wasn't shared with the group: there's no room left in your storage. It's still on this device.");
+    }
+  });
+  // deleting the run from your history takes your shared recording of it away from the group too
+  hook("pr-run-del", (p, run) => {
+    if (!run || !run.shared || !p || !p.share || !p.share.gid || !p.share.iid || !online() || !me()) return;
+    const base = recBase(me(), p.share.gid, p.share.iid, run.at);
+    try { cli().storage.from(SB_BUCKET).remove([base + ".audio", base + ".json"]).catch(() => {}); } catch (e) {}
+  });
+  // everyone else's shared recordings of a run (99-present.js plays each slide from its speaker's)
+  const clipCache = new Map();
+  hook("pr-clips", async (p, run) => {
+    if (!run || !run.live || !run.sp || !p || !p.share || !p.share.gid || !p.share.iid || !online()) return [];
+    const c = cli(); if (!c || !c.storage) return [];
+    const ids = [...new Set(run.sp.sp.map(x => x.id).concat(run.ledId ? [run.ledId] : []))].filter(id => id && id !== me());
+    const out = await Promise.all(ids.map(async id => {
+      const base = recBase(id, p.share.gid, p.share.iid, run.at);
+      if (clipCache.has(base)) return clipCache.get(base);
+      try {
+        const j = await c.storage.from(SB_BUCKET).download(base + ".json"); if (j.error || !j.data) return null;
+        const meta = JSON.parse(await j.data.text());
+        const a = await c.storage.from(SB_BUCKET).download(base + ".audio"); if (a.error || !a.data) return null;
+        const clip = {id, off: Math.max(0, Number(meta.off) || 0), tr: Array.isArray(meta.tr) ? meta.tr.slice(0, 4000) : [], blob: a.data};
+        if (clipCache.size > 12) clipCache.delete(clipCache.keys().next().value);
+        clipCache.set(base, clip); return clip;
+      } catch (e) { return null; }
+    }));
+    return out.filter(Boolean);
+  });
   function teamRows(p, gid){
     const iid = p.share ? p.share.iid : "", g = X.grp(p); if (!g) return [];
     const runs = runsOf(iid), live = liveOf(iid);

@@ -51,7 +51,7 @@
     if (!base.qa && base.sb != null) {
       var st = slideNow(), r = base.sb ? st / base.sb : 0, b = $("bar");
       $("st").textContent = fmt(st) + " of " + fmt(base.sb);
-      b.style.width = Math.min(100, r * 100) + "%"; b.className = r > 1.5 ? "over" : r > 1 ? "warn" : "";
+      b.style.width = Math.min(100, r * 100) + "%"; b.className = r > 1 ? "over" : r >= 0.8 ? "warn" : "";
       document.body.classList.toggle("long", base.go && r > 1 && r <= 1.5); document.body.classList.toggle("vlong", base.go && r > 1.5);
     }
   }

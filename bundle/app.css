@@ -12597,6 +12597,8 @@ p.pr-wait{flex-direction:row}
 .pr-th-bar i{display:block;height:100%;width:0;background:#5FD49A}
 .pr-th-bar i.t-warn{background:#F5B94A}.pr-th-bar i.t-over{background:#FF6B6B}
 .pr-th.on .pr-th-bar i.t-ok{background:#B9A3EE}
+/* the slide being presented: its time turns yellow in the last fifth of its target, red once it's over */
+.pr-th-t.t-warn{color:#F5B94A}.pr-th-t.t-over{color:#FF6B6B}
 .pr-th-t{font:600 .72rem var(--display);color:#9AA7C2;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pr-th.on .pr-th-t{color:#fff}
 /* before the clock starts */
@@ -12727,6 +12729,7 @@ p.pr-wait{flex-direction:row}
 .pr-secname{font-weight:500;color:#9AA7C2}
 .pr-spk{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:color-mix(in srgb,var(--sp) 22%,transparent);border:1px solid color-mix(in srgb,var(--sp) 60%,transparent);font-size:.85rem;white-space:nowrap}
 .pr-spk.pop{animation:pr-pop .5s ease}
+.pr-spk.t-warn{border-color:#F5B94A;box-shadow:0 0 0 2px rgba(245,185,74,.35)}.pr-spk.t-over{border-color:#FF6B6B;background:color-mix(in srgb,#FF6B6B 26%,transparent);box-shadow:0 0 0 2px rgba(255,107,107,.4)}
 @keyframes pr-pop{40%{transform:scale(1.12)}}
 .pr-ib{width:40px;height:40px;flex:none;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer}
 .pr-th{--sp:transparent}
