@@ -23,7 +23,7 @@ create table if not exists public.studyboard_credit_packs (
   updated_at timestamptz not null default now()
 );
 create table if not exists public.studyboard_credit_item_prices (
-  kind text primary key check (kind in ('skin', 'sticker', 'card', 'pin', 'note', 'cm')),
+  kind text primary key check (kind in ('skin', 'sticker', 'card', 'pin', 'note', 'cm', 'aset')),
   credits integer not null check (credits > 0 and credits <= 100000),
   updated_at timestamptz not null default now()
 );
@@ -58,7 +58,7 @@ create table if not exists public.studyboard_credit_ledger (
 create index if not exists studyboard_credit_ledger_user on public.studyboard_credit_ledger (user_id, created_at desc);
 create table if not exists public.studyboard_owned_items (
   user_id uuid not null references auth.users(id) on delete cascade,
-  kind text not null check (kind in ('skin', 'sticker', 'card', 'pin', 'note', 'cm', 'acc')),
+  kind text not null check (kind in ('skin', 'sticker', 'card', 'pin', 'note', 'cm', 'acc', 'aset')),
   item_id text not null check (item_id ~ '^[A-Za-z0-9_-]{1,64}$'),
   credits integer not null default 0,
   source text not null default 'credits',
@@ -81,9 +81,9 @@ create table if not exists public.studyboard_credit_orders (
 
 -- Databases made before note shapes and concept map styles could be bought: widen the kind checks
 alter table public.studyboard_credit_item_prices drop constraint if exists studyboard_credit_item_prices_kind_check;
-alter table public.studyboard_credit_item_prices add constraint studyboard_credit_item_prices_kind_check check (kind in ('skin', 'sticker', 'card', 'pin', 'note', 'cm'));
+alter table public.studyboard_credit_item_prices add constraint studyboard_credit_item_prices_kind_check check (kind in ('skin', 'sticker', 'card', 'pin', 'note', 'cm', 'aset'));
 alter table public.studyboard_owned_items drop constraint if exists studyboard_owned_items_kind_check;
-alter table public.studyboard_owned_items add constraint studyboard_owned_items_kind_check check (kind in ('skin', 'sticker', 'card', 'pin', 'note', 'cm', 'acc'));
+alter table public.studyboard_owned_items add constraint studyboard_owned_items_kind_check check (kind in ('skin', 'sticker', 'card', 'pin', 'note', 'cm', 'acc', 'aset'));
 insert into public.studyboard_credit_item_prices (kind, credits) values ('skin', 300), ('sticker', 100), ('card', 100), ('pin', 50), ('note', 100), ('cm', 100)
 on conflict (kind) do nothing;
 

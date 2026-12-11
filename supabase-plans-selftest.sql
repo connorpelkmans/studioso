@@ -916,16 +916,29 @@ begin
     execute format(pay, 'sbt-early-m1', m1, 'cus_sbt_m1', 'true', 'monthly');
     execute format(pay, 'sbt-early-f1', f1, 'cus_sbt_f1', 'true', 'yearly');
     perform public.sbt_ok(public.plans_early_kind(m1) = 'early' and public.plans_early_kind(f1) = 'founder', 'monthly made an Early Supporter and yearly a Founder');
+    perform public.sbt_ok((select founder_no from public.studyboard_early_supporters where user_id = f1) = 1, 'the first Founder isn''t Founder No. 1');
     execute format(pay, 'sbt-early-f1b', f1, 'cus_sbt_f1', 'true', 'yearly');
     perform public.sbt_ok((select count(*) from public.studyboard_early_supporters where user_id = f1) = 1 and (select count(*) from public.studyboard_early_codes where user_id = f1) = 2,
                           'a renewal took a second place or more friend codes');
     perform public.sbt_ok((select bool_and(p.owner_id = f1 and p.kind = 'month' and p.max_uses = 1) from public.studyboard_early_codes c join public.studyboard_promo_codes p on p.id = c.code_id where c.user_id = f1),
                           'friend codes are single-use one-month codes owned by their supporter');
+    -- Only a yearly plan leads to a Founder place: quarterly doesn't
+    execute format(pay, 'sbt-early-m1q', m1, 'cus_sbt_m1', 'true', 'quarterly');
+    perform public.sbt_ok(public.plans_early_kind(m1) = 'early' and (select founder_no is null and long_at is null from public.studyboard_early_supporters where user_id = m1),
+                          'a quarterly plan made a Founder (Founders are yearly only)');
     -- An Early Supporter who moves to yearly becomes a Founder while a Founder place is left
-    execute format(pay, 'sbt-early-m1y', m1, 'cus_sbt_m1', 'true', 'quarterly');
-    perform public.sbt_ok(public.plans_early_kind(m1) = 'founder', 'an Early Supporter on a quarterly plan didn''t become a Founder');
+    execute format(pay, 'sbt-early-m1y', m1, 'cus_sbt_m1', 'true', 'yearly');
+    perform public.sbt_ok(public.plans_early_kind(m1) = 'founder', 'an Early Supporter on a yearly plan didn''t become a Founder');
+    perform public.sbt_ok((select founder_no from public.studyboard_early_supporters where user_id = m1) = 2, 'the second Founder isn''t Founder No. 2');
     execute format(pay, 'sbt-early-f2', f2, 'cus_sbt_f2', 'true', 'yearly');
     perform public.sbt_ok(public.plans_early_kind(f2) = 'early', 'a 3rd yearly payment became a Founder past the limit of 2');
+    perform public.sbt_ok((select founder_no is null from public.studyboard_early_supporters where user_id = f2), 'someone past the limit got a Founder number');
+    -- Numbers can't be doubled or set on someone who isn't a Founder, even directly
+    r := public.sbt_try(format('update public.studyboard_early_supporters set founder_no = 1 where user_id = %L', m1));
+    perform public.sbt_ok(r like 'err:%', 'two Founders could share a number');
+    r := public.sbt_try(format('update public.studyboard_early_supporters set founder_no = 3 where user_id = %L', f2));
+    perform public.sbt_ok(r like 'err:%', 'a number was set on someone who isn''t a Founder');
+    perform public.sbt_ok(not public.plans_early_make_founder(f2) and public.plans_early_kind(f2) = 'early', 'a Founder place was given past the limit');
     execute format(pay, 'sbt-early-x1', x1, 'cus_sbt_x1', 'true', 'monthly');
     perform public.sbt_ok(public.plans_early_kind(x1) is null, 'a 4th payment took an Early Supporter place past the limit of 3');
     perform public.sbt_ok((select waiting from public.studyboard_early_supporters where user_id = x1), 'a 4th payment didn''t join the line');
@@ -940,7 +953,7 @@ begin
     execute 'set local role authenticated';
     j := public.studyboard_my_early();
     execute 'reset role';
-    perform public.sbt_ok((j ->> 'member')::boolean and (j ->> 'founder')::boolean and (j ->> 'number')::int = 2 and (j ->> 'founderNumber')::int = 1
+    perform public.sbt_ok((j ->> 'member')::boolean and (j ->> 'founder')::boolean and (j ->> 'number')::int = 2 and (j ->> 'founderNumber')::int = 1 and (j ->> 'founders')::int = 2
                           and jsonb_array_length(j -> 'codes') = 2, 'studyboard_my_early is wrong for a Founder: ' || j::text);
     code1 := j -> 'codes' -> 0 ->> 'code';
     execute 'set local role authenticated';
@@ -1038,6 +1051,11 @@ begin
                             'a refund didn''t stop the unused friend codes (or stopped a used one)');
       -- The next in line: f2 (an Early Supporter on yearly) becomes a Founder, and x1 (waiting) gets f2's... the freed Early Supporter place
       perform public.sbt_ok(public.plans_early_kind(f2) = 'founder', 'the freed Founder place didn''t go to the Early Supporter next in line');
+      -- Numbers stay put: the next Founder takes the freed No. 1, and No. 2 keeps theirs
+      perform public.sbt_ok((select founder_no from public.studyboard_early_supporters where user_id = f2) = 1
+                            and (select founder_no from public.studyboard_early_supporters where user_id = m1) = 2
+                            and (select founder_no is null from public.studyboard_early_supporters where user_id = f1),
+                            'Founder numbers moved after a refund (the freed number should go to the next Founder, others keep theirs)');
       perform public.sbt_ok((select badge_kind = 'founder' from public.group_members where user_id = f2 and group_id = g13), 'the promoted Founder''s badge didn''t change');
       perform public.sbt_ok(public.plans_early_kind(x1) = 'early', 'the freed Early Supporter place didn''t go to the first person waiting');
       perform public.sbt_ok((select count(*) from public.studyboard_early_codes where user_id = x1) = 2 and (select badge_kind = 'early' from public.group_members where user_id = x1 and group_id = g13),
@@ -1053,9 +1071,14 @@ begin
     end if;
 
     -- By hand
-    perform public.sbt_ok(public.studyboard_early_add('sbt-early-fr-' || tag || '@example.invalid', true) like '%is a Founder', 'studyboard_early_add didn''t add a Founder past the limit');
+    perform public.sbt_ok(public.studyboard_early_add('sbt-early-fr-' || tag || '@example.invalid', true) like 'Every Founder place is taken%', 'studyboard_early_add added a Founder past the limit');
+    perform public.sbt_ok(public.plans_early_kind(fr) is null, 'studyboard_early_add gave a place when every Founder place was taken');
+    update public.studyboard_config set value = value || '{"founders": 3}' where key = 'early_program';
+    perform public.sbt_ok(public.studyboard_early_add('sbt-early-fr-' || tag || '@example.invalid', true) like '%is Founder No. 3', 'studyboard_early_add didn''t add a Founder with the next number');
     perform public.sbt_ok(public.studyboard_early_remove('sbt-early-fr-' || tag || '@example.invalid') like 'Removed%', 'studyboard_early_remove didn''t answer');
     perform public.sbt_ok(public.plans_early_kind(fr) is null, 'studyboard_early_remove didn''t remove');
+    perform public.sbt_ok((select count(*) from public.studyboard_early_supporters where founder) <= 3
+                          and (select count(*) = count(distinct founder_no) from public.studyboard_early_supporters where founder), 'more Founders than places, or two with the same number');
     perform public.sbt_ok((select count(*) from public.studyboard_early_list() where email like 'sbt-early-%' || tag || '%') >= 5, 'studyboard_early_list doesn''t list everyone');
     perform public.studyboard_early_program(false);
     perform public.sbt_ok(public.plans_early_kind(m1) = 'founder', 'switching the program off took places away');
