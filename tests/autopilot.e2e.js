@@ -180,6 +180,9 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
     ok(await p.locator(".cr-sheet .ap-dayrow button").textContent() === "Undo Day Off", "the day sheet shows it as a day off");
     const draftRow = await p.locator(".cr-sheet .cr-items li", {hasText: "Write the first draft"}).allTextContents();
     ok(draftRow.every(r => !/due Sat, Nov 7/.test(r)), "the redrawn day sheet shows the milestone's new date: " + draftRow.map(r => r.replace(/\s+/g, " ").slice(0, 80)).join(" | "));
+    const offSheet = (await p.textContent(".cr-sheet")).replace(/\s+/g, " ");
+    ok(/Day off/.test(offSheet) && !/On This Day/.test(offSheet) && !/Crunch ·|Heavy ·|Busy ·/.test(offSheet) && /No study time is planned on this day off/.test(offSheet), "the day sheet says it's a day off and lists only what's still due: " + offSheet.slice(0, 220));
+    ok(await p.locator(".cr-sheet .cr-items li").evaluateAll(ls => ls.every(l => !/\bprep\b|building/i.test(l.className))), "nothing building up is listed on the day off");
     ok(await p.evaluate(() => window.SBCRUNCH ? true : true) && await overflow(p) <= 0, "no horizontal overflow at 390px (Calendar day)");
     ok(!p.errs.length, "no console errors (day off): " + p.errs.join(" | "));
 

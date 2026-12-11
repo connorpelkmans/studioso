@@ -516,16 +516,19 @@ function aiConsentAsk(provider){
   const W = AI_WHO[provider]; if (!W) return Promise.resolve(false);
   if (aiConsented(provider)) return Promise.resolve(true);
   if (aiAsking && aiAsking.provider === provider) return aiAsking.promise;
+  // Studyboard's own AI without Pro is Starter AI (a new account's first months): it isn't called Pro
+  let pro = true; try { pro = provider !== "studyboard" || aiProAvail(); } catch(e) {}
+  const product = provider === "studyboard" && !pro ? "Studyboard AI" : W.product;
   const d = document.createElement("dialog"); d.className = "ai-consent"; d.setAttribute("aria-labelledby", "aiConsentTitle");
   d.innerHTML = `<div class="sheet"><div class="sheet-head"><h2 id="aiConsentTitle">Send Your Content to ${esc(W.company)}?</h2></div>
     <div class="sheet-body">
-      ${provider === "studyboard" ? `<p style="margin:0">Studyboard AI Pro comes with your Pro plan. It runs on <b>Anthropic's Claude</b>. To answer, the content of each request goes from this device to Studyboard's AI server (<b>${esc(W.host)}</b>, run on Cloudflare), which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store what you send or keep logs of it, and Anthropic doesn't use it to train its models.</p>`
+      ${provider === "studyboard" ? `<p style="margin:0">${pro ? "Studyboard AI Pro comes with your Pro plan." : "Your first months on Studyboard include some Studyboard AI for Pro tools, so you can try them without Pro or a key of your own."} It runs on <b>Anthropic's Claude</b>. To answer, the content of each request goes from this device to Studyboard's AI server (<b>${esc(W.host)}</b>, run on Cloudflare), which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store what you send or keep logs of it, and Anthropic doesn't use it to train its models.</p>`
         : `<p style="margin:0">Studyboard's AI features use <b>${esc(W.company)} ${esc(W.product)}</b> with the API key you added. To answer, they send the content of each request directly from this device to <b>${esc(W.host)}</b>. Studyboard's own servers are not involved.</p>`}
       <p style="margin:0"><b>What is sent:</b> what you type into an AI window, plus the material for that job, such as the task, note, flashcards, file, slides or photo you choose, and your course names, deadlines and progress when you ask about your schedule or plan. If Automatic AI is on, short summaries of your tasks and deadlines are also sent in the background.</p>
       <p style="margin:0"><b>What is not sent:</b> your Studyboard password, your email address, or anything when you aren't using an AI feature.</p>
       <p class="mini" style="margin:0">${esc(W.company)} handles it under its own terms and <a href="${esc(W.policy)}" target="_blank" rel="noopener noreferrer">privacy policy</a>${provider === "gemini" ? ". On Google's free tier, Google may use what you send to improve its products" : ""}. Don't send anything private, such as health records or other people's personal details. You can turn AI off at any time in Settings, AI Features.</p>
     </div>
-    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-no>Not Now</button><button type="button" class="btn primary" data-yes>I Agree, Use ${esc(W.product)}</button></div></div>`;
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-no>Not Now</button><button type="button" class="btn primary" data-yes>I Agree, Use ${esc(product)}</button></div></div>`;
   let done;
   const promise = new Promise(res => { done = res; });
   const finish = ok => { if (!aiAsking || aiAsking.d !== d) return; if (ok) aiConsentSet(provider); aiAsking = null; try { d.close(); } catch(e) {} d.remove(); done(ok); if (ok) { try { scheduleRender(); } catch(e) {} } };
@@ -1126,13 +1129,14 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
   // Starter AI turned this job away (this week's share, all of it, a saved share, the 2 months over, this device, the pool): the
   // student's own key or this device's AI takes over when there is one (aiCall), otherwise the limit moment (01-ai-starter.js)
   if (starter && !own && (res.status === 402 || res.status === 413 || j.starter || (res.status === 403 && j.error === "not_pro" && j.on))) {
-    const sw = j.starter || (["week", "used_up", "reserve", "ended", "device", "pool", "runs"].includes(j.error) ? j.error : j.error === "today" ? "week" : res.status === 413 ? "too_long" : "used_up");
+    // not_pro here: Starter AI doesn't run this job (an AI server older than the app): nothing is used up, nothing to offer
+    const sw = j.starter || (["week", "used_up", "reserve", "ended", "device", "pool", "runs"].includes(j.error) ? j.error : j.error === "not_pro" ? "task" : j.error === "today" ? "week" : res.status === 413 ? "too_long" : "used_up");
     const W = aiStarterWords()[sw] || aiStarterWords().used_up;
-    if (sw !== "too_long" && sw !== "runs") { const s = aiStarter(); if (s) { if (sw === "week") s.weekLeft = 0; else if (sw === "reserve") s[(starter.tool === "paper" ? "paper" : "exam") + "Left"] = 0; else if (sw === "ended") s.ended = true; else if (sw === "used_up") s.sharedLeft = 0; try { const t = aiProGet(); t.st = s; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} } }
+    if (sw !== "too_long" && sw !== "runs" && sw !== "task") { const s = aiStarter(); if (s) { if (sw === "week") s.weekLeft = 0; else if (sw === "reserve") s[(starter.tool === "paper" ? "paper" : "exam") + "Left"] = 0; else if (sw === "ended") s.ended = true; else if (sw === "used_up") s.sharedLeft = 0; try { const t = aiProGet(); t.st = s; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} } }
     const quiet = !!aiProBackup(aiHeldKeys()) || aiDevReady() || (typeof devUsable === "function" && devUsable());
-    if (!auto && sw !== "too_long" && sw !== "runs") aiStarterOut(sw, quiet);
+    if (!auto && sw !== "too_long" && sw !== "runs" && sw !== "task") aiStarterOut(sw, quiet);
     try { scheduleRender(); } catch(e) {}
-    throw Object.assign(aiErr(sw === "too_long" ? "pro-too_long" : "limit", W.err), {starter: sw});
+    throw Object.assign(aiErr(sw === "too_long" ? "pro-too_long" : "limit", sw === "task" ? "Your free AI for Pro tools doesn't cover this yet." : W.err), {starter: sw});
   }
   const why = res.status === 413 ? "too_long" : aiProWords()[j.error] && j.error !== "files" && j.error !== "search" ? j.error : "";
   const out = why === "used_up" || why === "today" || why === "device" || why === "pool";

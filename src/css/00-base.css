@@ -1790,6 +1790,8 @@ body.cap-drag::after{content:"Drop a photo to capture its tasks";position:fixed;
 .qa-ic{flex:none;font:700 1.2rem var(--display);color:var(--muted);display:grid;place-items:center;width:20px}
 .qa-ic:has(.cp-ai-face){margin-inline-start:-6px}
 .qa-bar input{flex:1;min-width:0;border:0!important;background:transparent!important;box-shadow:none!important;outline:0!important;padding:8px 2px;font-size:1rem}
+/* the companion's face spills past its 20px slot: the example text and the caret start a little further right, clear of it */
+.qa-ic:has(.cp-ai-face) + input{padding-inline-start:5px}
 .qa-preview{margin-top:8px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:8px;box-shadow:var(--shadow)}
 .qa-preview>p{margin:0}
 .qa-live{margin:6px 6px 0;color:var(--muted)}
@@ -2514,6 +2516,10 @@ body.stk-dragging,body.stk-dragging *{cursor:grabbing!important;user-select:none
   .env.closed .env-title,.env.closed .env-caret{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;opacity:0}
   .env.closed .env-head::after{display:none}
   .env.closed .env-ic{opacity:1}
+  /* the button is exactly the circle (touch screens' 40px minimum made it taller than its 36px circle, so the star sat off
+     center), and the star is centered by the button itself, with no offsets to drift */
+  .env.closed .env-head{min-height:0;align-items:center}
+  .env.closed .env-ic{position:static;margin:0;flex:none}
   .nb-wrap:has(> .env.closed) > .nb-main > .nb-max{right:58px}
   .nb-wrap:has(> .env.closed) > .nb-main > .nb-targets{right:102px}
   html.board-max .env.closed{top:calc(max(10px,env(safe-area-inset-top,0px)) + 14px);right:calc(max(10px,env(safe-area-inset-right,0px)) + 14px)}
@@ -2809,6 +2815,8 @@ html.board-max .nb-wrap{display:flex;align-items:stretch;gap:12px;padding:max(10
 html.board-max .nb-main{display:flex;flex-direction:column;min-height:0;padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
 html.board-max .nb-scroll{flex:1;height:auto!important;min-height:0}
 html.board-max .env{max-height:none}
+/* full screen, beside the board: as tall as the board, top and bottom level with it (not the page's height under the header) */
+@media (min-width:701px){html.board-max .nb-wrap > .env:not(.closed){align-self:stretch;height:auto!important;margin-top:0!important}}
 html.board-max .wb-host{height:auto!important;min-height:0}
 html.board-max .wb-stage{border-radius:0;padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
 @media (max-width:700px){

@@ -128,3 +128,14 @@
 .cls-e-t{flex:1;min-width:0;display:grid;gap:1px}
 .cls-e-t b{font:700 .95rem/1.25 var(--display)}
 .cls-earlier[open] > summary{margin-bottom:4px}
+/* A class's name, with Rename beside it (or Add a Name), and the box to type it in */
+.cls-name-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:28px;margin:0 0 2px}
+.cls-name-row .cls-name{margin:0}
+.cls-name-ed{width:32px;height:32px;flex:none;color:var(--muted)}
+.cls-name-ed:hover{color:var(--ink)}
+.cls-name-add{display:inline-flex;align-items:center;gap:5px;font-size:.85rem}
+.cls-rename{display:grid;gap:8px;margin:2px 0 6px}
+.cls-name-in{width:100%;box-sizing:border-box;font:700 1rem var(--body,inherit);padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.cls-name-in:focus-visible{outline:2px solid var(--c,var(--accent));outline-offset:1px}
+.cls-rename-b{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lf-t .lf-nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

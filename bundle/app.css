@@ -1790,6 +1790,8 @@ body.cap-drag::after{content:"Drop a photo to capture its tasks";position:fixed;
 .qa-ic{flex:none;font:700 1.2rem var(--display);color:var(--muted);display:grid;place-items:center;width:20px}
 .qa-ic:has(.cp-ai-face){margin-inline-start:-6px}
 .qa-bar input{flex:1;min-width:0;border:0!important;background:transparent!important;box-shadow:none!important;outline:0!important;padding:8px 2px;font-size:1rem}
+/* the companion's face spills past its 20px slot: the example text and the caret start a little further right, clear of it */
+.qa-ic:has(.cp-ai-face) + input{padding-inline-start:5px}
 .qa-preview{margin-top:8px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:8px;box-shadow:var(--shadow)}
 .qa-preview>p{margin:0}
 .qa-live{margin:6px 6px 0;color:var(--muted)}
@@ -2514,6 +2516,10 @@ body.stk-dragging,body.stk-dragging *{cursor:grabbing!important;user-select:none
   .env.closed .env-title,.env.closed .env-caret{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;opacity:0}
   .env.closed .env-head::after{display:none}
   .env.closed .env-ic{opacity:1}
+  /* the button is exactly the circle (touch screens' 40px minimum made it taller than its 36px circle, so the star sat off
+     center), and the star is centered by the button itself, with no offsets to drift */
+  .env.closed .env-head{min-height:0;align-items:center}
+  .env.closed .env-ic{position:static;margin:0;flex:none}
   .nb-wrap:has(> .env.closed) > .nb-main > .nb-max{right:58px}
   .nb-wrap:has(> .env.closed) > .nb-main > .nb-targets{right:102px}
   html.board-max .env.closed{top:calc(max(10px,env(safe-area-inset-top,0px)) + 14px);right:calc(max(10px,env(safe-area-inset-right,0px)) + 14px)}
@@ -2809,6 +2815,8 @@ html.board-max .nb-wrap{display:flex;align-items:stretch;gap:12px;padding:max(10
 html.board-max .nb-main{display:flex;flex-direction:column;min-height:0;padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
 html.board-max .nb-scroll{flex:1;height:auto!important;min-height:0}
 html.board-max .env{max-height:none}
+/* full screen, beside the board: as tall as the board, top and bottom level with it (not the page's height under the header) */
+@media (min-width:701px){html.board-max .nb-wrap > .env:not(.closed){align-self:stretch;height:auto!important;margin-top:0!important}}
 html.board-max .wb-host{height:auto!important;min-height:0}
 html.board-max .wb-stage{border-radius:0;padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
 @media (max-width:700px){
@@ -5072,6 +5080,11 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 .gr-stakes b{white-space:nowrap}
 /* Dropped courses: W in place of a letter */
 .gp-w{font-weight:700}
+/* Course Credits: Fill From a Screenshot (90-credit-shot.js) */
+.gp-cr-shot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 4px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;background:var(--soft)}
+.gp-cr-shot .mini{flex:1 1 220px;margin:0}
+.gp-cr-busy .gp-cr-shot [data-cr-shot]{opacity:.6}
+.gp-cr-row input.gp-cr-auto{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent);background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
 /* ===== module: 92-estimates.css ===== */
 /* Estimate Times */
 .est-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:0}
@@ -5558,6 +5571,7 @@ nav.tabs[data-pill="slim"] .in .nav-focus.active:not(.run) .nf-l::before{content
 }
 /* What you're using reads the same on every tab (and for companions): a soft "✓ In Use" badge, not a faded button */
 .btn.shop-inuse:disabled,.cp-chosen.shop-inuse{opacity:1;cursor:default;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:color-mix(in srgb,var(--accent) 78%,var(--ink));font-weight:700;box-shadow:none}
+.ui-shop .shop-tile:has(> .btn[data-act="shop-use"]),.ui-shop .shop-tile:has(> .btn[data-act="shop-unlock"]){cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* ===== module: 97-credits.css ===== */
 /* Studyboard Bucks (green bills; the server calls them credits): the balance in the Style Shop, the buy sheet and the packs */
 .sbc-coin{flex:none;width:1.6em;height:1em;vertical-align:-.15em;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
@@ -9499,6 +9513,18 @@ html .fhead.g2-head .g2-low{margin-top:0;padding:16px 18px;align-items:center;ga
 html .fhead.g2-head .g2-low > .g2-ring{margin-top:0}
 html .fhead.g2-head .g2-txt{padding-top:0;flex:1 1 12em}
 .fhead .fh-acts{margin:0 0 0 auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+/* The folder link in the path is a button: its words line up on the left like the rest of the title when it wraps (a button
+   centres them by default) */
+.fcrumb .fc-up{text-align:start}
+/* A narrow Files pane on a wide screen (an iPad, a small window, the folder list beside it): the buttons beside the title squeezed
+   it to a few words a line, so below 720px of header they go on their own row under the title, lined up with it, as on a phone */
+.fhead.g2-head{container:fhead / inline-size}
+@media (min-width:720px){
+  @container fhead (max-width:719px){
+    html .fhead.g2-head .g2-txt{flex-basis:calc(100% - 80px)}
+    .fhead .fh-acts{flex-basis:100%;justify-content:flex-start;margin:0 0 0 80px}
+  }
+}
 @media (max-width:719px){
   html .fhead.g2-head .g2-low{padding:12px 14px;gap:12px}
   .fhead .fh-acts{flex-basis:100%;justify-content:flex-start;margin-left:0}
@@ -9603,6 +9629,21 @@ html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:
 .cr2-col{container-type:inline-size}
 .cr2-hs{display:none}
 @container (max-width:64px){.cr2-h .cr2-hl{display:none}.cr2-h .cr2-hs{display:inline}}
+/* A course's header on an iPad: its buttons in one row, with Edit Course and Import Syllabus in a More menu (elsewhere they sit in
+   the row, and the menu isn't there) */
+.c2-more{display:none}
+@media (min-width:701px) and (pointer:coarse){
+  .c2-head .g2-band > .row-actions{flex-wrap:nowrap}
+  .c2-head .row-actions > .c2-xtra{display:none}
+  .c2-head .c2-more{display:block;position:relative;flex:none;margin:0;align-self:center}
+  .c2-head .c2-more[open]{z-index:30}
+  .c2-more > summary{list-style:none;display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:40px;box-sizing:border-box}
+  .c2-more > summary::-webkit-details-marker{display:none}
+  .c2-more > summary svg{width:14px;height:14px;transition:transform var(--mo-2) var(--mo-ease)}
+  .c2-more[open] > summary svg{transform:rotate(180deg)}
+  .c2-more .ph-menu{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:8;display:grid;gap:4px;min-width:200px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+  .c2-more .ph-menu .btn{justify-content:flex-start;width:100%;min-height:44px;border:0;box-shadow:none;background:transparent;border-radius:10px;text-align:start;color:var(--ink)}
+}
 /* ===== module: 101-phone-v2.css ===== */
 /* a file row's ⋯ menu is for phones; computers keep the row's own buttons */
 .fr-more{display:none}
@@ -9900,6 +9941,20 @@ html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:
   #view > .pg-rwrap + *{margin-top:0!important}
   #view > .pg-rwrap.pg-below{height:auto;margin:-4px 0 12px!important}
   #view > .pg-rwrap.pg-below > .pg-right{position:static;justify-content:flex-end;flex-wrap:wrap}
+}
+/* Files on iPad only: on their own line, Scan to PDF, PDF Tools and Cloud start at the left; the Newest / Name sort stays at the right */
+@media (min-width:701px) and (pointer:coarse){
+  #view > .pg-rwrap.pg-below:has(+ .fwrap) > .pg-right{justify-content:flex-start}
+  #view > .pg-rwrap.pg-below:has(+ .fwrap) > .pg-right > .segb{margin-inline-start:auto}
+  /* Courses and Grades: Coach on the left of its line, Term Recap and the rest at the right */
+  #view > .pg-rwrap.pg-below > .pg-right:has(> :is([data-act="pro-ins-open"],[data-act="pro-coach-grades"])){width:100%}
+  #view > .pg-rwrap.pg-below > .pg-right > :is([data-act="pro-ins-open"],[data-act="pro-coach-grades"]){margin-inline-end:auto}
+  /* the course filter, moved up to the start of the buttons' line (pgLead): at the left, its row under it gone */
+  #view > .pg-rwrap.pg-below > .pg-right > .cf-pick.pg-lead{margin:0 auto 0 0;align-self:center}
+  #view > .cf-row.pg-lead-home{display:none}
+  /* Flashcards and Quizzes: Explore at the left of the line (after the course filter when it's there), the rest at the right */
+  #view > .pg-rwrap.pg-below > .pg-right > [data-act="pub-explore"]{margin-inline-end:auto}
+  #view > .pg-rwrap.pg-below > .pg-right:has(> [data-act="pub-explore"]) > .cf-pick.pg-lead{margin-inline-end:0}
 }
 #view .tl-controls.tl-tools > :not(.pro-tab-btn) + .pro-tab-btn{margin-inline-start:auto}
 /* Task Board: the tab line runs the full width, Group By sits on it like the other page buttons */
@@ -12034,6 +12089,17 @@ dialog:has(.sheet.ofv-sheet){width:min(1240px,calc(100% - 24px))}
 .cls-e-t{flex:1;min-width:0;display:grid;gap:1px}
 .cls-e-t b{font:700 .95rem/1.25 var(--display)}
 .cls-earlier[open] > summary{margin-bottom:4px}
+/* A class's name, with Rename beside it (or Add a Name), and the box to type it in */
+.cls-name-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:28px;margin:0 0 2px}
+.cls-name-row .cls-name{margin:0}
+.cls-name-ed{width:32px;height:32px;flex:none;color:var(--muted)}
+.cls-name-ed:hover{color:var(--ink)}
+.cls-name-add{display:inline-flex;align-items:center;gap:5px;font-size:.85rem}
+.cls-rename{display:grid;gap:8px;margin:2px 0 6px}
+.cls-name-in{width:100%;box-sizing:border-box;font:700 1rem var(--body,inherit);padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.cls-name-in:focus-visible{outline:2px solid var(--c,var(--accent));outline-offset:1px}
+.cls-rename-b{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lf-t .lf-nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ===== Lecture Replay (99-replay.js): the player, times on lines, the playing line, the pill ===== */
 .rp-slot:empty{display:none}
 .rp-slot{border-top:1px solid var(--line);padding:8px 14px;background:var(--surface)}
@@ -12589,6 +12655,8 @@ p.pr-wait{flex-direction:row}
 .pr-th-bar i{display:block;height:100%;width:0;background:#5FD49A}
 .pr-th-bar i.t-warn{background:#F5B94A}.pr-th-bar i.t-over{background:#FF6B6B}
 .pr-th.on .pr-th-bar i.t-ok{background:#B9A3EE}
+/* the slide being presented: its time turns yellow in the last fifth of its target, red once it's over */
+.pr-th-t.t-warn{color:#F5B94A}.pr-th-t.t-over{color:#FF6B6B}
 .pr-th-t{font:600 .72rem var(--display);color:#9AA7C2;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pr-th.on .pr-th-t{color:#fff}
 /* before the clock starts */
@@ -12612,6 +12680,9 @@ p.pr-wait{flex-direction:row}
 .pr-tog{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);cursor:pointer}
 .pr-tog>span{flex:1;display:flex;flex-direction:column;gap:2px;font-size:.9rem}
 .pr-tog>span>b{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pr-micline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-2px 0 2px;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,currentColor 5%,transparent);font-size:.85rem}
+.pr-micline>span{flex:1;min-width:180px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.pr-micline svg{flex:none}
+.pr-micline.on{background:color-mix(in srgb,#7A4FD6 16%,transparent)}.pr-micline.warn{background:color-mix(in srgb,#F5B94A 24%,transparent)}
 .pr-tog em{font-style:normal;font-size:.76rem;color:#9AA7C2}
 .pr-tog input{width:20px;height:20px;accent-color:var(--pc,var(--pc,var(--accent,#7A4FD6)));flex:none}
 .pr-free-tag{display:inline-block;font:700 .68rem/1.2 var(--body);letter-spacing:0;text-transform:none;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 22%,transparent);color:inherit;white-space:nowrap;vertical-align:middle}
@@ -12719,6 +12790,7 @@ p.pr-wait{flex-direction:row}
 .pr-secname{font-weight:500;color:#9AA7C2}
 .pr-spk{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:color-mix(in srgb,var(--sp) 22%,transparent);border:1px solid color-mix(in srgb,var(--sp) 60%,transparent);font-size:.85rem;white-space:nowrap}
 .pr-spk.pop{animation:pr-pop .5s ease}
+.pr-spk.t-warn{border-color:#F5B94A;box-shadow:0 0 0 2px rgba(245,185,74,.35)}.pr-spk.t-over{border-color:#FF6B6B;background:color-mix(in srgb,#FF6B6B 26%,transparent);box-shadow:0 0 0 2px rgba(255,107,107,.4)}
 @keyframes pr-pop{40%{transform:scale(1.12)}}
 .pr-ib{width:40px;height:40px;flex:none;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer}
 .pr-th{--sp:transparent}
@@ -12727,6 +12799,10 @@ p.pr-wait{flex-direction:row}
 .pr-long .pr-mid .pr-slide .pr-frame{box-shadow:0 0 0 4px #F5B94A,0 0 46px rgba(245,185,74,.55)}
 .pr-vlong .pr-mid .pr-slide .pr-frame{box-shadow:0 0 0 4px #FF6B6B,0 0 56px rgba(255,107,107,.6)}
 .pr-wrapup{position:absolute;left:50%;top:76px;translate:-50% 0;z-index:3;padding:12px 20px;border-radius:14px;background:#F5B94A;color:#2A1A00;font:700 1rem var(--display);box-shadow:0 12px 30px rgba(0,0,0,.35);animation:pr-drop .35s ease}
+.pr-wrapup.pr-nextup{background:#7A4FD6;color:#fff}
+.pr-wrapup:not([hidden]) ~ .pr-wrapup.pr-nextup{top:122px}
+.pr-wrapup.pr-nextup.go{background:#1E9E74}
+.pr-fmine b{font-weight:800}
 @keyframes pr-drop{from{opacity:0;translate:-50% -12px}}
 .pr-qa[hidden]{display:none}
 .pr-qa{width:min(760px,100%);display:flex;flex-direction:column;align-items:center;gap:16px;padding:28px;border-radius:22px;background:#1A2340;border:1px solid rgba(255,255,255,.12);text-align:center}
@@ -13119,6 +13195,26 @@ body:has(#prStage) #toast.toast{z-index:1001}
 .pr-lk-t{font-size:.78rem;color:var(--muted);text-align:center}
 .pr-freenote{display:flex;gap:6px;align-items:flex-start;color:var(--accent)}
 .pr-freenote svg{flex:none;width:16px;height:16px;margin-top:2px}
+/* someone started a live rehearsal: an invitation in the corner, wherever you are in the app */
+.prg-livepop{position:fixed;z-index:9000;right:16px;top:calc(16px + env(safe-area-inset-top,0px));width:min(380px,calc(100vw - 32px));display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;padding:14px 16px;border-radius:16px;background:var(--surface,#fff);color:var(--ink,#1C2130);border:1px solid rgba(217,58,66,.35);box-shadow:0 18px 44px rgba(0,0,0,.25);animation:prg-lp-in .35s ease}
+@keyframes prg-lp-in{from{opacity:0;transform:translateY(-12px)}}
+.prg-lp-t{flex:1 1 200px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.prg-lp-t .mini{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prg-lp-a{display:flex;gap:8px;margin-left:auto}
+@media (max-width:639px){.prg-livepop{left:12px;right:12px;width:auto;top:calc(12px + env(safe-area-inset-top,0px))}}
+@media (prefers-reduced-motion:reduce){.prg-livepop{animation:none}}
+/* the notes check: how it was checked, partly made, made on another slide */
+.pr-check-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pr-check-h .mini{display:inline-flex;align-items:center;gap:5px}
+.pr-check-h .mini svg{width:13px;height:13px}
+.pr-check li > span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pr-check li small{font-size:.8rem;color:var(--muted);line-height:1.35}
+.pr-check li.part svg{color:#B54708}
+.pr-check li.moved svg{color:#1D6B3D}
+.pr-check li.part em{color:#93370D;background:#FEF0C7}
+.pr-chk-tag{margin-inline-start:auto;flex:none;font:700 .72rem var(--display);color:#1D6B3D;background:#E3F4EA;border:0;padding:2px 8px;border-radius:999px;cursor:pointer}
+/* The "Ready When You Are" popup and its Plan scroll up and down only: on iPad a sideways drag slid their content left and right */
+.pr-ready,.pr-card,.pr-plan{overflow-x:hidden;overscroll-behavior-x:none;touch-action:pan-y pinch-zoom}
 /* ===== module: 99-shop-home.css ===== */
 /* The Style Shop's front: Shop home, Yours, Build Your Look, and the way back from a See All page */
 .sheet.shop.sbh-on .shop-rail{display:none}
@@ -13197,7 +13293,8 @@ body:has(#prStage) #toast.toast{z-index:1001}
 
 /* The pictures, each kind sized to its box */
 .sbh-pic{position:relative;display:grid;place-items:center;height:92px;border-radius:11px;overflow:hidden;background:linear-gradient(180deg,var(--soft),color-mix(in srgb,var(--soft) 60%,var(--surface)))}
-.sbh-pic .skin-prev{width:100%;height:100%;border-radius:0}
+/* the preview fills the box by its edges: as a 100%-wide grid item, Safari sized it to its narrowest content first (a thin strip on iPad) */
+.sbh-pic .skin-prev{position:absolute;inset:0;width:auto;height:auto;border-radius:0}
 .sbh-pic .cs-demo,.sbh-opt .cs-demo{position:absolute;left:50%;top:50%;width:150px;margin:0;transform:translate(-50%,-50%) scale(var(--s,.62))}
 .sbh-pic .ns-demo{position:absolute;left:50%;top:50%;width:200px;height:170px;margin:0;transform:translate(-50%,-50%) scale(var(--s,.5));background:none;border-radius:0}
 .sbh-stage .sp-mode,.sbh-opt .sp-mode,.sbh-slot-h .sp-mode,.sbh-now-i .sp-mode,.sbh-mini .sp-mode{display:none}
@@ -13418,6 +13515,27 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 /* Build Your Look: a theme's recorded animation over its still (99-shop-home.js loopFor), faded in once it's playing */
 .sbh-stage .sp-art video.sc-loop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s ease;pointer-events:none}
 .sbh-stage .sp-art video.sc-loop.on{opacity:1}
+/* A theme's preview looks like the board on this device: below 980px the app has a tab bar along the bottom (iPad, phones),
+   not a sidebar; on a phone, Build Your Look's preview is a phone's screen, upright */
+@media (max-width:979px){
+  .skin-prev{flex-direction:column}
+  .skin-prev .sp-spine{order:2;width:auto;height:12px;flex-direction:row;justify-content:space-evenly;align-items:center;gap:0;padding:0}
+  .skin-prev .sp-spine i{width:7px;height:5px;border-radius:2px}
+  .skin-prev .sp-main{flex:1}
+  .skin-prev .sp-art,.sheet.shop .skin-prev .sp-art,.sbh-stage .skin-prev .sp-art{inset:-1px -1px 11px -1px!important}
+  .sbh-stage{aspect-ratio:4/3}
+  .sbh-stage-in,.sbh-stage-in .skin-prev{height:240px}
+}
+@media (max-width:639px){
+  .sbh-stage{aspect-ratio:3/4;width:min(100%,340px);align-self:center}
+  .sbh-stage-in,.sbh-stage-in .skin-prev{width:240px;height:320px}
+  .sbh-stage .sp-spine{height:22px}
+  .sbh-stage .sp-spine i{width:12px;height:9px}
+  .sbh-stage .sp-art{inset:-1px -1px 21px -1px!important}
+  .sbh-st-note{left:6%;bottom:30%}
+  .sbh-st-card{left:44%;bottom:34%}
+  .sbh-st-comp{width:30%;bottom:12%}
+}
 /* ===== module: 99-settings.css ===== */
 /* Settings, rebuilt: each category is one page of headed groups (no tabs to hunt behind), each group one rounded card
    of rows split by hairlines, a compact page title instead of the banner, and a colour per category */

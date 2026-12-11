@@ -1144,7 +1144,7 @@ function arrowFor(e){
 }
 /* A connection's own thickness and Solid / Dashed / Dotted, on a map style's line (each style draws its line its own way).
    Thickness scales the line's strokes and its decorations (beads, flowers, coins, notes); Dashed and Dotted break up the line itself and
-   its other line strokes (a staff's five lines, a film strip's edges). A style made only of decorations gets a line under them to dash. */
+   its other line strokes (a staff's five lines, a film strip's edges); a wide band with strokes of its own keeps the band whole. A style made only of decorations gets a line under them to dash. */
 const PK_K = {1: 0.6, 2: 1, 3: 1.45, 4: 1.9};
 function lineTune(L, e, pk){
   const k = PK_K[e.w] || 1, dash = e.line === "dashed" || e.line === "dotted" ? e.line : "";
@@ -1170,7 +1170,10 @@ function lineTune(L, e, pk){
   if (dash) {
     // a style drawn only with decorations: a line in its colour, under them, to show Dashed or Dotted
     if (hidden && !lines) st = st.replace(/stroke:\s*transparent/, `stroke:${pk.arrow || pk.col || "#888"}`).replace(/opacity:\s*\.0\d/, "opacity:.8") + (wm ? "" : `;stroke-width:${fx(2 * k)}`);
-    if (!hidden || !lines) st = st.replace(/;?stroke-dasharray:[^;]*/g, "").replace(/;?stroke-linecap:[^;]*/g, "") + `;stroke-dasharray:${dashOf(wm ? w0 * k : 2 * k)}${dash === "dotted" ? ";stroke-linecap:round" : ""}`;
+    // a wide band with line strokes of its own (a film strip's edges, a road's lane marks) stays whole: broken into pieces, a gap would
+    // look like the line stopping short of its words; those strokes show Dashed or Dotted instead
+    const band = !hidden && lines && w0 * k >= 6;
+    if (!band && (!hidden || !lines)) st = st.replace(/;?stroke-dasharray:[^;]*/g, "").replace(/;?stroke-linecap:[^;]*/g, "") + `;stroke-dasharray:${dashOf(wm ? w0 * k : 2 * k)}${dash === "dotted" ? ";stroke-linecap:round" : ""}`;
   }
   return Object.assign({}, L, {st, pre: tune(L.pre), post: tune(L.post)});
 }
