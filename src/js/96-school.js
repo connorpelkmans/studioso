@@ -55,7 +55,7 @@
           <p class="mini sd-why">Classes show on your Schedule between these days only, so finals week and the break stay clear.</p>
           <div class="two"><label class="f"><span class="lh">First Class</span><input type="date" name="sdTermFrom" value="${esc(t0.from)}"></label><label class="f"><span class="lh">Last Class</span><input type="date" name="sdTermUntil" value="${esc(t0.until)}"></label></div>
         </section>` : "";
-    openSheet(`<form class="sheet sd-sheet">${head("School Days")}
+    openSheet(`<form class="sheet sd-sheet sst-sheet">${head("Schedule Settings")}${typeof schSetTabs === "function" ? schSetTabs("school") : ""}
       <div class="sheet-body">
         ${termHtml}
         <section class="sd-sec"><h3 class="fsec">Days Off</h3>
@@ -97,6 +97,7 @@
       save({off, cycle, pub, ans}, tch.length ? "" : "School days saved");
       if (tch.length) applyChanges(tch, tf ? `School days saved. Classes run ${fmtShort(tf)} to ${fmtShort(tu)}.` : "School days saved. Term dates cleared.");
     });
+    if (typeof schSetWire === "function") schSetWire();
     const f = dlg.querySelector(".sd-sheet"), $f = q => f.querySelector(q);
     const drawK = () => { const sel = $f("#sdK"); k = Math.min(k, draft.n); sel.innerHTML = Array.from({length: draft.n}, (_, i) => `<option value="${i + 1}"${i + 1 === k ? " selected" : ""}>${esc(cycName(draft.names, i + 1))}</option>`).join(""); $f("#sdRefL").textContent = refText(); };
     const drawOff = () => { $f("#sdList").innerHTML = offRows(); $f("#sdToday").hidden = !isSchoolToday(); $f("#sdRefL").textContent = refText(); };

@@ -304,6 +304,13 @@ const SBPOLICY = (() => {
       const x0 = gs[g] || (gs[g] = {jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0, tasks: {}}), x = platform ? platRow(x0, platform) : x0;
       x[field] = (x[field] || 0) + 1; await this.s.put("t", t); return true;
     }); }
+    // Starter AI's counts (the Worker's starterNote): t.starter[kind][key] = {n, cost}. Counts and cost only, never content or ids
+    starter(kind, key, n = 1, cost = 0){ return this.one(async () => {
+      if (!["job", "event", "students", "pct", "cohort"].includes(kind)) return false;
+      const t = (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}}, st = t.starter || (t.starter = {}), g = st[kind] || (st[kind] = {}), k = String(key).slice(0, 40);
+      const x = g[k] || (g[k] = {n: 0, cost: 0}); x.n += Math.max(0, Number(n) || 0); x.cost += Math.max(0, Number(cost) || 0);
+      await this.s.put("t", t); return true;
+    }); }
     async _add(kind, task, usage, cost, group, platform){
       const t = (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}};
       const n = k => Math.max(0, Number(usage && usage[k]) || 0);
@@ -328,7 +335,8 @@ const SBPOLICY = (() => {
 
   /* One Claude job, start to finish: check it, pick the model and thinking, count it, charge its worst case, run it, settle.
      job: what the app sends ({task, system, content, schema, search, urlContext}).
-     ctx: {meter, lim, claude: {create(req), count(req)}, defer(promise)?}. Returns {status, body}: the Worker sends it as is,
+     ctx: {meter, lim, claude: {create(req), count(req)}, defer(promise)?, refundErrors? (a failed call costs the student nothing,
+     Starter AI)}. Returns {status, body}: the Worker sends it as is,
      and the app reads it the same way for a student's own key. */
   async function runJob(job, ctx){
     const {meter, lim, claude} = ctx, view = async () => meter.status(lim);
@@ -375,12 +383,12 @@ const SBPOLICY = (() => {
       let msg = null, cost = reserve;
       try { msg = await claude.create(req); cost = msg && msg.usage ? costOf(msg.usage) : reserve; }
       catch (e) {
-        cost = refusedEarly(e) ? 0 : reserve; msg = {error: e};
+        cost = refusedEarly(e) || ctx.refundErrors ? 0 : reserve; msg = {error: e};
         // An answer shape the API won't compile: once more, with the shape written into the instructions instead
         if (!onWeb && e && e.status === 400 && schema) {
           const plain = buildRequest({system: `${system}\n\nReply with one JSON object only, no other text. It must match this JSON Schema:\n${JSON.stringify(schema)}`, blocks: read.blocks, schema: null, task, cacheMedia});
           try { msg = await claude.create(plain); cost = msg && msg.usage ? costOf(msg.usage) : reserve; }
-          catch (e2) { cost = refusedEarly(e2) ? 0 : reserve; msg = {error: e2}; }
+          catch (e2) { cost = refusedEarly(e2) || ctx.refundErrors ? 0 : reserve; msg = {error: e2}; }
         }
       }
       await meter.settle(got.id, cost);

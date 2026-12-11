@@ -43,6 +43,8 @@
     Array.prototype.forEach.call(f.querySelectorAll("select"), function (s) { s.disabled = !s.value; });
     f.submit();
   });
+  // back from the results page (the browser's cache keeps the page as it was): the empty filters were switched off to submit
+  window.addEventListener("pageshow", function () { Array.prototype.forEach.call(box.querySelectorAll("select"), function (s) { s.disabled = false; }); });
 })();
 
 // Math and chemistry in cards and questions: the page has a readable version; KaTeX (the app's copy) draws it properly
@@ -72,7 +74,7 @@
     var text = "Study " + title + " free on Studyboard";
     var said = function (t) { var s = b.querySelector("span"); if (!s) return; var was = s.getAttribute("data-was") || s.textContent; s.setAttribute("data-was", was); s.textContent = t; setTimeout(function () { s.textContent = was; }, 1800); };
     if (navigator.share) { navigator.share({title: title, text: text, url: url}).catch(function () {}); return; }
-    var copy = function () { var a = document.createElement("textarea"); a.value = url; a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); said("Link Copied"); } catch (x) { said("Copy the address bar"); } a.remove(); };
+    var copy = function () { var a = document.createElement("textarea"); a.value = url; a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (x) { } said(ok ? "Link Copied" : "Copy the address bar"); a.remove(); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function () { said("Link Copied"); }, copy); else copy();
   });
 })();

@@ -497,7 +497,10 @@ function expandNew(task){
 const BD_SCHEMA = {type: "OBJECT", properties: {kind: {type: "STRING", enum: BD.ORDER}, stages: {type: "ARRAY", items: {type: "OBJECT", properties: {
   title: {type: "STRING", description: "Specific verb phrase under 60 characters"}, steps: {type: "ARRAY", items: {type: "STRING"}}, done: {type: "STRING", description: "How the student knows this step is finished"},
   weight: {type: "NUMBER", description: "Relative share of the total effort"}, kind: {type: "STRING", enum: ["reading", "project"]}}, required: ["title", "weight"]}}}, required: ["kind", "stages"]};
-async function aiStages(S, onStatus){
+// the AI's steps for the same assignment text, kept while the app is open: the sheet opened again (or kept, then reopened) shows
+// the same plan again rather than asking (and paying) for a new one. Asked for again by hand, it's a new one
+const BD_MEMO = new Map();
+async function aiStages(S, onStatus, fresh){
   const text = String(S.text || "").slice(0, 6000), hours = S.hoursEff, n = BD.nFor(hours), c = courseOf(S.courseId);
   const system = `You split ONE big college assignment into ordered milestones for a student planner. Return JSON only.
 Rules:
@@ -507,14 +510,18 @@ Rules:
 - weight: the relative share of the total effort for each milestone (any positive numbers).
 - NEVER output dates or deadlines. The app picks them.
 - Do not invent requirements. Only mention a number of sources, pages, sections or slides if the assignment text states it.
+- A lab report, write-up or reflection is written after the lab or event: its data and observations already exist, so the steps work with them (organise, analyse, explain) and never redo the experiment or collect the data again.
 - kind: one of ${BD.ORDER.join(", ")}.
 Return JSON only.`;
   const prompt = `Assignment title: ${S.title}\nCourse: ${c ? c.name : "not given"}\nType: ${S.type}\nEstimated total effort: ${hours} hours\nLikely kind: ${S.kind || "unknown"}\n\nAssignment text:\n"""\n${text || "(no text was given, only the title)"}\n"""`;
+  const mk = system + "\n" + prompt;
+  if (!fresh && BD_MEMO.has(mk)) return JSON.parse(BD_MEMO.get(mk));
   return await aiRetry(async () => {
     const r = await aiCall({task: "breakdown", maxTokens: 4000, temperature: 0.3, onStatus, signal: S.ac ? S.ac.signal : undefined, schema: BD_SCHEMA, system, parts: [{text: prompt}]});
     const v = BD.vetAi(r.data, {text, title: S.title, kind: S.kind, hours});
     if (!v.ok) { const e = new Error("The AI's plan wasn't usable, so the simple template is used."); e.code = "bad"; e.vet = v; throw e; }
-    return v;
+    if (BD_MEMO.size >= 30) BD_MEMO.delete(BD_MEMO.keys().next().value);
+    BD_MEMO.set(mk, JSON.stringify(v)); return v;
   });
 }
 const aiOkNow = () => { try { return aiReady() && aiConsented(aiCfg().provider); } catch (e) { return false; } };
@@ -728,7 +735,7 @@ async function runAi(S, manual){
   S.ac = typeof AbortController === "function" ? new AbortController() : null;
   msg.textContent = "Making the steps specific to your assignment…";
   try {
-    const v = await aiStages(S, m => { if (msg) msg.textContent = m; });
+    const v = await aiStages(S, m => { if (msg) msg.textContent = m; }, manual);
     if (S.dropped) return;
     // finished while set aside: used when the sheet comes back, and a toast says so
     if (CUR !== S || !dlg.open || !dlg.contains(S.root)) { if (sheetKept(S.key)) { S.pendingAi = {v, manual}; S.aiBusy = false; sheetReady(S.key, null, `AI steps for ${S.title || "your assignment"} are ready`); } return; }
@@ -927,7 +934,8 @@ function offerHtml(t){
   return BD.isBig(t) && !bdNo(t.id) && !started ? `<div class="bd-panel offer"><div><b>This looks big.</b><span class="mini" style="display:block">Split it into milestones, scheduled backward from the due date.</span></div><button type="button" class="btn small primary" data-act="bd-open" data-id="${esc(t.id)}">Break It Down</button><button type="button" class="icon-btn sm bd-x" data-act="bd-no" data-id="${esc(t.id)}" aria-label="Don't suggest this for ${esc(t.title)}" title="Don't suggest this again">${CLOSE}</button></div>`
     : "";
 }
-const bdLink = id => `<p class="mini bd-new-link"><button type="button" class="link-btn" data-act="bd-open" data-id="${esc(id)}">Break It Down</button></p>`;
+// a row that says what it does, not a lone blue link at the top of the form
+const bdLink = id => `<div class="bd-new-link"><button type="button" class="bd-row" data-act="bd-open" data-id="${esc(id)}"><span class="bd-row-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M8 12h12M12 18h8"/><circle cx="4" cy="12" r=".6" fill="currentColor"/><circle cx="8" cy="18" r=".6" fill="currentColor"/></svg></span><span class="bd-row-t"><b>Break It Down</b><span class="mini">Split it into steps, each with its own date</span></span><svg class="bd-row-go" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>`;
 // Tasks whose Break It Down suggestion was waved off
 const bdNo = id => !!((bdMem().no || {})[id]);
 function bdNoSet(id){

@@ -65,7 +65,7 @@ const FAKE = me => {
 
   // 5: the task sheet offers presentation practice for a presentation task
   const taskBtn = await A.evaluate(() => window.SBPRESENT.taskHtml(window.__sbSync.state.tasks.t1));
-  ok(/Practice It/.test(taskBtn), "the task sheet offers to practice a presentation task");
+  ok(/Rehearse It/.test(taskBtn), "the task sheet offers to practice a presentation task");
   await A.evaluate(() => { const S = window.__sbSync; S.ui.tab = "flashcards"; S.ui.rvView = "present"; S.render(); });
   await A.waitForTimeout(400);
   await A.evaluate(() => { const d = document.createElement("button"); d.dataset.act = "prg-task-new"; d.dataset.id = "t1"; d.id = "__tb"; document.body.appendChild(d); });
@@ -94,6 +94,8 @@ const FAKE = me => {
   await A.click('#prStage [data-act="pr-play"]'); await A.waitForTimeout(1200);
   for (let k = 0; k < 2; k++) { await A.keyboard.press("ArrowRight"); await A.waitForTimeout(600); }
   await A.click('#prStage .pr-th[data-i="5"]'); await A.waitForTimeout(300);
+  // a test run is seconds long: under a quarter of the real target it wouldn't count, so the target is made small first
+  await A.evaluate(() => { const s = window.SBPRESENT.px.stage(); if (s) s.tgt = 1000; });
   await A.click('#prStage [data-act="pr-end"]'); await A.waitForTimeout(1500);
   const run1 = DB.items.find(i => i.kind === "presrun" && i.user_id === "u1");
   ok(run1 && run1.data.b === 195000 && run1.data.t > 1000, "Maya's practice of her part goes to the group: " + (run1 && JSON.stringify(run1.data)));
@@ -114,7 +116,7 @@ const FAKE = me => {
   ok(/Shared in Sleep Project/.test(await Bp.textContent("#prStage .pr-ready")), "his Ready card says the plan comes from the group");
   await Bp.screenshot({path: OUT + "-team.png"});
   const todayB = await Bp.evaluate(() => window.SBPRESENT.todayHtml());
-  ok(/Practice <b>Teen Sleep Talk<\/b>, due/.test(todayB) && /not practiced yet/.test(todayB), "Today's Plan suggests Sam practice before it's due: " + todayB.replace(/<[^>]+>/g, "").trim());
+  ok(/Rehearse <b>Teen Sleep Talk<\/b>, due/.test(todayB) && /not rehearsed yet/.test(todayB), "Today's Plan suggests Sam practice before it's due: " + todayB.replace(/<[^>]+>/g, "").trim());
   await Bp.keyboard.press("Escape"); await Bp.waitForTimeout(500);
 
   // 4: live rehearsal: Maya leads, Sam joins and moves the slides
@@ -135,6 +137,7 @@ const FAKE = me => {
   await Bp.screenshot({path: OUT + "-follow.png"});
   await A.keyboard.press("ArrowRight"); await A.waitForTimeout(1200);
   await A.click('#prStage .pr-th[data-i="5"]'); await A.waitForTimeout(800);
+  await A.evaluate(() => { const s = window.SBPRESENT.px.stage(); if (s) s.tgt = 1000; });
   await A.click('#prStage [data-act="pr-end"]'); await A.waitForTimeout(3500);
   const bRuns = await Bp.evaluate(() => (window.SBPRESENT.list()[0].runs || []).map(r => ({live: r.live, ledBy: r.ledBy, n: r.times.length})));
   ok(bRuns.length === 1 && bRuns[0].live && bRuns[0].ledBy === "Maya", "Sam gets the run in his history: " + JSON.stringify(bRuns));

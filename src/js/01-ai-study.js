@@ -313,27 +313,34 @@ const PHOTO_SCHEMA = {type: "OBJECT", properties: {
 // A phone or tablet (a touch screen as the main pointer)
 const phoneLike = () => { try { return window.matchMedia("(pointer:coarse)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ""); } catch (e) { return false; } };
 // Tapping outside the sheet sets it aside with its photos (and a note being read, or read and not saved) until Save or Cancel
-function photoNoteSheet(file){
-  if (!aiReady()) { aiSetupSheet(true, {feature: "Photo to Note"}); return; }
-  const KK = "photo-note";
+// The free plan has 3 a month (PLAN.takeRun("photo"), counted on the server when the photos are sent)
+const PN_WHY = "Photo to Note turns photos of the whiteboard, slides and handwritten notes into typed notes, with any dates as tasks.";
+const pnLocked = () => !!(window.SBPRO && SBPRO.locked()) && typeof PLAN !== "undefined" && !!PLAN;
+// o (Capture This Class, 99-pro.js): {courseId, title, gate: async () => ok (its own free use, instead of Photo to Note's),
+// save: (text, courseId, files) => the class is saved from the note's text, in place of a note on the board}
+function photoNoteSheet(file, o){
+  o = o && typeof o === "object" && !(o instanceof Event) ? o : null;
+  if (!aiReady(o ? "capture" : "photo")) { aiSetupSheet(true, {feature: "Photo to Note"}); return; }
+  if (!o && pnLocked() && !(PLAN.runsLeft("photo") > 0)) { PLAN.runsGone("photo", PN_WHY); return; }
+  const KK = o ? "photo-class" : "photo-note";
   if (file) sheetDrop(KK); else if (sheetResume(KK)) return;
   const S = {srcs: [], files: [], urls: [], result: null, busy: false, ac: null, dropped: false, phone: null};
   // like Scan to PDF: on a computer, Take Photos shows a QR code for your phone (PHONE_CAM); on a phone or tablet it opens the camera
   const qr = typeof PHONE_CAM !== "undefined" && PHONE_CAM.can(), cam = !qr && phoneLike();
   const CAM_IC = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>`;
   const IMG_IC = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg>`;
-  openSheet(`<form class="sheet ai-sheet">${head("Photo to Note")}
+  openSheet(`<form class="sheet ai-sheet">${head(o && o.title ? o.title : "Photo to Note")}
     <div class="sheet-body pnote-intake" id="pnBody">
-      <p class="mini" style="margin:0">Take or choose photos of the whiteboard, a slide, or handwritten notes. They become clean, typed notes on your board, and dates written in them can be added as tasks.${qr ? " Photos from your phone come here locked, through Studyboard's relay." : ""}</p>
+      <p class="mini" style="margin:0">${o ? "Take or choose photos of the whiteboard, the slides, or your handwritten notes. They become this class's notes, then its summary, study notes and cards." : "Take or choose photos of the whiteboard, a slide, or handwritten notes. They become clean, typed notes on your board, and dates written in them can be added as tasks."}${pnLocked() ? ` <b>${esc(PLAN.freeLabel(o ? "lecture" : "photo", {as: "line"}))}</b>` : ""}${qr ? " Photos from your phone come here locked, through Studyboard's relay." : ""}</p>
       <div class="row-actions pnote-acts">${qr ? `<button type="button" class="btn primary" id="pnPhone" aria-pressed="false">${CAM_IC}Take Photos</button>` : cam ? `<button type="button" class="btn primary" id="pnTake">${CAM_IC}Take Photo</button>` : ""}<button type="button" class="btn${qr || cam ? "" : " primary"}" id="pnPick">${IMG_IC}Choose Photos</button></div>
       <input type="file" id="pnFile" accept="image/*,application/pdf" multiple class="sr" tabindex="-1">${cam ? `<input type="file" id="pnCam" accept="image/*" capture="environment" class="sr" tabindex="-1">` : ""}
       <div id="pnPhoneP"></div>
-      <div class="drop pnote-drop" id="pnDrop"><ol class="pnote-thumbs" id="pnSrcs"></ol><p class="pnote-empty" id="pnEmpty">No photos yet${cam ? "" : `<span class="mini">You can also drop photos here.</span>`}</p></div>
-      <label class="f">Course<select id="pnCourse">${courseSelectHtml(ui.filter !== "all" ? ui.filter : "")}</select></label>
+      <div class="drop pnote-drop" id="pnDrop"><ol class="pnote-thumbs" id="pnSrcs"></ol><p class="pnote-empty" id="pnEmpty"><span class="pnote-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/></svg></span><b>No photos yet</b><span class="mini">${cam ? "Your photos show up here, in order." : "Your photos show up here, in order. You can also drop them here."}</span></p></div>
+      <label class="f">Course<select id="pnCourse">${courseSelectHtml(o && o.courseId ? o.courseId : ui.filter !== "all" ? ui.filter : "")}</select></label>
       <details class="pnote-adv"><summary>Advanced</summary>${aiModelBar()}</details>
       <p class="status-msg" id="pnStatus" style="margin:0" aria-live="polite"></p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close" id="pnCancel">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="pnGo">${AI_ICON} Make Note</button></div></form>`);
+    <div class="sheet-foot"><button type="button" class="btn" data-act="close" id="pnCancel">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="pnGo">${AI_ICON} ${o ? "Read Photos" : "Make Note"}</button></div></form>`);
   // queries stay inside this sheet, so a note that's read while it's set aside lands in the right one
   const form = dlg.querySelector("form.ai-sheet"), $ = q => form.querySelector(q);
   // the phone: its session ends when the sheet closes, is set aside, or starts reading the photos
@@ -382,11 +389,15 @@ function photoNoteSheet(file){
     const go = $("#pnGo");
     if (!S.srcs.length) { fail("Add a photo first."); return; }
     if (S.srcs.reduce((s, x) => s + aiSourceBytes(x), 0) > AI_LIMIT_BYTES) { fail("Those photos are too big to send at once. Try fewer."); return; }
+    // the free plan's free one is taken on the server before the photos are sent; a failed one is given back only by the AI Worker
+    let took = false;
+    if (o && o.gate && !aiStarterTakes("capture")) { if (S.busy) return; S.busy = true; const ok = await o.gate(); S.busy = false; if (!ok) return; S.gated = true; }
+    else if (!(o && o.gate) && pnLocked() && !aiStarterTakes(o ? "capture" : "photo")) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("photo", null, {why: PN_WHY}); S.busy = false; if (!ok) return; took = true; }
     phoneStop(); go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading your photos…`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
       const today = todayISO(), courses = coursesArr().map(c => c.code || c.name).join("; ") || "none";
-      const r = await aiCall({task: "photo", maxTokens: 8000, schema: PHOTO_SCHEMA, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts: S.srcs.map(s => s.part).concat({text: `Today is ${today}. Courses: ${courses}. Turn these class photos into study notes.${aiOnDevice() ? " Keep the notes short: at most 200 words, as bullet points of the key points." : ""}`}),
+      const r = await aiCall({task: "photo", tool: o ? "capture" : "photo", maxTokens: 8000, schema: PHOTO_SCHEMA, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts: S.srcs.map(s => s.part).concat({text: `Today is ${today}. Courses: ${courses}. Turn these class photos into study notes.${aiOnDevice() ? " Keep the notes short: at most 200 words, as bullet points of the key points." : ""}`}),
         system: "You turn photos of whiteboards, lecture slides and handwritten notes into clean, organized typed study notes. The student's own handwriting and whiteboard writing may be transcribed as written; anything printed (slides, handouts, textbook pages) becomes concise notes in its own wording: keep its terms, definitions and key sentences as written. Cover everything that matters, fix obvious typos, expand cryptic abbreviations only when you're sure, keep formulas and numbers exactly, and organize with short headings and bullets. If something is unreadable, write [unclear]. Describe diagrams briefly in words. List any due dates or exam dates you see, resolving them relative to today. Return JSON only."});
       const d = r.data, cSel = $("#pnCourse").value, guess = coursesArr().find(c => (c.code || c.name).toLowerCase() === String(d.course || "").toLowerCase());
       S.result = {title: String(d.title || "").trim(), notes: String(d.notes || "").trim(), courseId: cSel || (guess ? guess.id : ""), dates: (d.dates || []).filter(x => x && x.title && isDate(x.due)).map(x => ({title: String(x.title), type: TYPES.includes(x.type) ? x.type : "Assignment", due: x.due, time: /^\d\d:\d\d$/.test(x.time || "") ? x.time : "", on: true}))};
@@ -394,6 +405,8 @@ function photoNoteSheet(file){
       S.busy = false; if (S.dropped) return;
       review(); sheetReady(KK, null, "Your note from the photos is ready to check");
     } catch(e) {
+      // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+      if (S.gated) { S.gated = false; if (o.refund) o.refund(); }
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
       if (sheetKept(KK)) toast("Couldn't read those photos. Open Photo to Note again to see why.", null, {label: "Open", fn: () => sheetResume(KK)}, {error: true});
@@ -405,7 +418,7 @@ function photoNoteSheet(file){
       <label class="f">Course<select id="pnCourse2">${courseSelectHtml(R.courseId)}</select></label>
       ${R.dates.length ? `<fieldset><legend>Dates Found in the Photos</legend>${R.dates.map((x, i) => `<label class="mi-check"><input type="checkbox" data-pd="${i}" checked> ${esc(x.title)} <span class="mini">${esc(x.type)}, ${esc(fmtDate(x.due))}${x.time ? " " + esc(fmtTime(x.time)) : ""}</span></label>`).join("")}</fieldset>` : ""}
       ${caps.assets ? `<label class="mi-check"><input type="checkbox" id="pnKeep" checked> Also save the photos in the course's Lecture Notes folder</label>` : ""}`;
-    $(".sheet-foot").innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="pnSave">Save Note${R.dates.length ? " and Tasks" : ""}</button>`;
+    $(".sheet-foot").innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="pnSave">${o ? "Save Class" : "Save Note"}${R.dates.length ? " and Tasks" : ""}</button>`;
     $("#pnText").addEventListener("input", e => { R.text = e.target.value; });
     $("#pnCourse2").addEventListener("change", e => { R.courseId = e.target.value; });
     $("#pnSave").addEventListener("click", async () => {
@@ -414,8 +427,10 @@ function photoNoteSheet(file){
       const tasks = R.dates.filter((x, i) => { const cb = $(`[data-pd="${i}"]`); return cb && cb.checked; });
       const keep = $("#pnKeep") && $("#pnKeep").checked;
       dlg.close();
-      addNoteText(text, cid, "yellow");
+      if (o && o.save) { o.save(text, cid, keep ? S.files : []); }
+      else addNoteText(text, cid, "yellow");
       if (tasks.length) applyChanges(tasks.map(x => { const t = newTask({title: x.title, type: x.type, courseId: cid, due: x.due, time: x.time, start: MILESTONE(x.type) ? x.due : addDays(x.due, -(SPAN[x.type] ?? 3)) < todayISO() ? todayISO() : addDays(x.due, -(SPAN[x.type] ?? 3)), priority: x.type === "Exam" ? "high" : "med"}); return {kind: "task", id: t.id, after: t}; }), `Added ${tasks.length} task${tasks.length === 1 ? "" : "s"} from your photos`);
+      if (o && o.save) { if (tasks.length) toast(`Class saved, and ${tasks.length} task${tasks.length === 1 ? "" : "s"} added`); return; }
       ui.tab = "notes"; render();
       toast(tasks.length ? `Note saved, and ${tasks.length} task${tasks.length === 1 ? "" : "s"} added` : "Note saved to your board");
       if (keep) uploadFiles(S.files, {courseId: cid, folderId: "notes"});

@@ -60,7 +60,7 @@ const DOC = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     });
     await ctx.addInitScript(seed => {
       try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "1");
-        localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } } catch (e) {}
+        window.__SB_TEST = true; window.__SB_ADULT = true; localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } } catch (e) {}
       // a stand-in voice that says each sentence at once
       window.__said = [];
       const fake = {speaking: false, paused: false, cancel(){}, pause(){}, resume(){}, getVoices: () => [{name: "Test Voice", lang: "en-US", voiceURI: "test", default: true}],
@@ -73,7 +73,7 @@ const DOC = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     await page.evaluate(() => { const T = window.__sbProStudy; Object.defineProperty(window, "state", {get: () => T.state(), configurable: true}); });
     await page.waitForTimeout(500);
     const shot = async name => { if (SHOTS) { fs.mkdirSync(SHOTS, {recursive: true}); await page.screenshot({path: path.join(SHOTS, name + ".png")}); } };
-    const tool = async id => { if (await page.locator(`.pde-tools > .pde-tool[data-id="${id}"]`).count()) await page.click(`.pde-tools > .pde-tool[data-id="${id}"]`); else { await page.click('[data-act="pde-more"]'); await page.click(`.pde-mi[data-id="${id}"]`); } await page.waitForTimeout(200); };
+    const tool = async id => { if (await page.locator(`.pde-tools > .pde-tool[data-id="${id}"]`).count()) await page.click(`.pde-tools > .pde-tool[data-id="${id}"]`); else { await page.click('[data-act="pde-more"]'); if (await page.locator(`.pde-menu .pde-mi[data-id="${id}"]`).count()) await page.click(`.pde-menu .pde-mi[data-id="${id}"]`); else { await page.click('.pde-menu [data-act="pde-ptools"]'); await page.click(`.pde-ptl[data-id="${id}"]`); } }  /* a PDF Tool: More, then PDF Tools */ await page.waitForTimeout(200); };
     await page.evaluate(async files => { for (const [k, b] of files) await window.__sbProStudy.idbSet("pdf:" + k, new Blob([new Uint8Array(b)])); }, [["a-lab", [...lab]], ["a-lab1", [...lab2]], ["a-scan", [...scanPdf]], ["a-form", [...formPdf]]]);
     // file storage: a stand-in that keeps uploads (and the reader's copy) on this device
     const fakeStore = () => page.evaluate(() => { window.__ups = []; window.__sbProStudy.caps.assets = {upload: async (file, o) => { const id = "up-" + (window.__ups.length + 1), b = new Uint8Array(await file.arrayBuffer()); window.__ups.push({id, name: file.name, size: b.length}); await window.__sbProStudy.idbSet("pdf:" + id, new Blob([b])); return {id, sizeBytes: b.length, contentType: o.type}; }}; });
@@ -113,7 +113,7 @@ const DOC = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     await select("swell"); await page.waitForTimeout(200);
     await page.click('.pdr-pop [data-act="pdr-sel-cm"]'); await page.waitForSelector("#pdrCm");
     await page.fill("#pdrCm", "Is this true for plant cells too?"); await page.click('.pdr-cmf button[type="submit"]'); await page.waitForTimeout(200);
-    await page.click('[data-act="pdr-mode"][data-id="mark"]'); await page.click("#pdrCmBtn");
+    await page.click("#pdrCmBtn");
     const nm = await wordAt("Student name");
     await page.mouse.click(nm.r + 260, nm.y); await page.waitForSelector("#pdrCm");
     await page.fill("#pdrCm", "Write it neatly"); await page.keyboard.press("Control+Enter"); await page.waitForTimeout(250);
@@ -148,7 +148,8 @@ const DOC = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     ok(await page.locator(".pde-saybar").count() === 0 && await page.locator(".pde-saybox").count() === 0, "Stop ends it");
 
     /* Compare versions */
-    await page.click('[data-act="pde-cmp"]'); await page.waitForSelector('[data-act="pde-cmp-go"]');
+    // Compare Versions is a PDF Tool (the reader's More)
+    await page.click('[data-act="pde-dlmenu"]'); await page.click('.pdr-dlmenu [data-act="pde-ptools"]'); await page.click('.pde-ptl[data-id="cmp"]'); await page.waitForSelector('[data-act="pde-cmp-go"]');
     await page.click('[data-act="pde-cmp-go"]'); await page.waitForSelector(".pde-diff li", {timeout: 15000});
     const diffText = await page.locator(".pde-diff").textContent();
     ok(/2 changes/.test(await page.locator("#pdeCmpOut").textContent()) && await page.locator(".pde-diff ins", {hasText: "more solute."}).count() === 1 && await page.locator(".pde-diff del", {hasText: "less water."}).count() === 1, "Compare shows what changed between versions, word by word: " + diffText.slice(0, 120));

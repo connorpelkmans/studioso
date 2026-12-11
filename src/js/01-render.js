@@ -25,7 +25,7 @@ function popDone(el){
 // The big button at the bottom right does the main "add" for the page you're on
 function fabConfig(){
   if ((VIEWS[ui.tab] && ui.tab !== "groups") || ui.tab === "archive") return null;
-  if (ui.tab === "courses" && ui.courseId && ui.courseTab === "lectures" && ui.courseTabFor === ui.courseId && window.SBLEC && SBLEC.canAdd()) return {act: "fab-lecture", label: "Add Lecture"};
+  if (ui.tab === "courses" && ui.courseId && ui.courseTab === "lectures" && ui.courseTabFor === ui.courseId && window.SBLEC && SBLEC.canAdd()) return {act: "fab-lecture", label: "Add a Class"};
   // a course's Overview adds a task to that course (the page had no other way to add one)
   if (ui.tab === "courses" && ui.courseId) return (ui.courseTab === "grades" || ui.courseTab === "lectures") && ui.courseTabFor === ui.courseId ? null : {act: "new-task", label: "Add Task"};
   if (ui.tab === "courses") return ui.courseId || ui.courseTab === "grades" || ui.courseTab === "writing" ? null : {act: "fab-course", label: "Add Course"};
@@ -63,9 +63,11 @@ function renderNow(){
   remoteStoreSoon();
   // the date, and what today is at school (Day 3, B Day, or a day off)
   const sdT = (() => { try { return schoolDayText(todayISO()); } catch (e) { return ""; } })();
-  { const nd = new Date(); $("#navDate").innerHTML = esc(nd.toLocaleDateString(undefined, {weekday:"short", month:"short", day:"numeric"})) + (sdT ? `<span class="nd-sd">${esc(sdT)}</span>` : ""); }
-  { const sk = streakOf(); $("#todayLabel").innerHTML = `<span class="wd">${esc(new Date().toLocaleDateString(undefined, {weekday:"long"}))}</span> <span class="md">${esc(new Date().toLocaleDateString(undefined, {month:"long", day:"numeric"}))}</span>${sdT ? ` <span class="nd-sd">· ${esc(sdT)}</span>` : ""}${sk.cur >= 2 && !STREAK_HIDDEN && !(window.SBSTREAK && SBSTREAK.on()) ? `<button class="streak-chip" data-act="daily-quote" title="${esc(streakLine())}">🔥 ${sk.cur}</button>` : ""}`; }
-  todayFit();
+  // The header's date is only written (and fitted, which measures the page) when what it says changes: writing it on every
+  // redraw made the browser lay out the page it was about to replace
+  { const nd = new Date(), h = esc(nd.toLocaleDateString(undefined, {weekday:"short", month:"short", day:"numeric"})) + (sdT ? `<span class="nd-sd">${esc(sdT)}</span>` : ""); const el = $("#navDate"); if (el.__h !== h) { el.__h = h; el.innerHTML = h; } }
+  { const sk = streakOf(), tl = $("#todayLabel"), h = `<span class="wd">${esc(new Date().toLocaleDateString(undefined, {weekday:"long"}))}</span> <span class="md">${esc(new Date().toLocaleDateString(undefined, {month:"long", day:"numeric"}))}</span>${sdT ? ` <span class="nd-sd">· ${esc(sdT)}</span>` : ""}${sk.cur >= 2 && !STREAK_HIDDEN && !(window.SBSTREAK && SBSTREAK.on()) ? `<button class="streak-chip" data-act="daily-quote" title="${esc(streakLine())}">🔥 ${sk.cur}</button>` : ""}`;
+    if (tl.__h !== h || !tl.firstChild) { tl.__h = h; tl.innerHTML = h; todayFit(); } }
   if (ui.tab === "plan" || ui.tab === "calendar") ui.tab = ui.planView;
   if (isPlanTab(ui.tab)) planViewSet(ui.tab);
   // Schedule's Week / Month stays as the student last chose it; a week opened from the month (See Week) is just a look,
@@ -80,6 +82,8 @@ function renderNow(){
   const nbs = $("#nbScroll"), nbPos = nbs ? [nbs.scrollLeft, nbs.scrollTop] : null;
   const bds = $$(".board").map(b => b.scrollLeft);
   const fk = focusKeep(v);
+  // where the rows are now, so they can slide to where they land (99-feel.js)
+  const feel = window.SBFEEL ? SBFEEL.before(v) : null;
   v.innerHTML = (isPlanTab(ui.tab) ? planHeadHtml() + planSwitchHtml() : isCfTab(ui.tab) && !(ui.tab === "courses" && ui.courseId) ? cfSwitchHtml() : "") + (VIEWS[ui.tab] ? VIEWS[ui.tab]() : ui.tab === "archive" ? viewArchive() : ui.tab === "schedule" ? viewSchedule() : ui.tab === "timeline" ? viewTimeline() : ui.tab === "courses" ? viewCourses() : ui.tab === "files" ? viewFiles() : ui.tab === "notes" ? viewNotes() : ui.tab === "flashcards" ? viewFlashcards() : viewBoard());
   pageHeadUp(v);
   refreshFab();
@@ -108,6 +112,7 @@ function renderNow(){
   fire("render", ui.tab);
   focusBack(v, fk);
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
+  if (window.SBFEEL) SBFEEL.after(v, feel);
 }
 // Keyboard focus survives a redraw: the same control, or the nearest one after it, or the page itself
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
@@ -419,7 +424,18 @@ function fitSheetTitle(){
     h.style.fontSize = ""; const base = parseFloat(getComputedStyle(h).fontSize) || 20;
     for (let f = base; h.scrollWidth > h.clientWidth + 1 && f > base * 0.7; ) { f -= 1; h.style.fontSize = f + "px"; }
   };
-  fit(); requestAnimationFrame(() => requestAnimationFrame(fit));
+  // a plain sheet title that only just wraps ("Notifications and Widgets" on a phone) steps down a little to fit one
+  // line; one that would need to shrink more keeps its size and wraps
+  const fit2 = () => {
+    const h = dlg.open && dlg.querySelector(".sheet-head:not(.g2-sheet-head) > h2"); if (!h || !h.clientWidth) return;
+    const key = h.clientWidth + "|" + h.textContent; if (h.dataset.fit === key) return; h.dataset.fit = key;
+    h.style.fontSize = ""; const cs = getComputedStyle(h), base = parseFloat(cs.fontSize) || 20;
+    const lines = () => Math.round(h.getBoundingClientRect().height / ((parseFloat(getComputedStyle(h).lineHeight) || base * 1.2)));
+    if (lines() < 2) return;
+    let f = base; while (lines() > 1 && f > base * 0.8) { f -= 1; h.style.fontSize = f + "px"; }
+    if (lines() > 1) h.style.fontSize = "";
+  };
+  fit(); fit2(); requestAnimationFrame(() => requestAnimationFrame(() => { fit(); fit2(); }));
 }
 function openSheet(html, onSubmit){
   // another sheet opening over one with work in it sets that one aside; one just closed in code (its close event still to come) is let go
@@ -548,12 +564,16 @@ function taskView(t0){
     const url = cfg.link && t.link ? safeUrl(t.link) : "";
     if (url) rows.push([I.link, `<button type="button" class="link-btn" data-act="lms-go" data-url="${esc(url)}">Open in ${esc(lmsSite(t) || "browser")}</button>`, esc(cfg.link)]);
     if (window.SBDOCS) DOCLINK.norm(t.docs).forEach(d => rows.push([SBDOCS.badge(d.app), `<button type="button" class="link-btn" data-act="dl-url" data-url="${esc(d.url)}">${esc(DOCLINK.shown(d))}</button>`, esc(DOCLINK.label(d.app))]));
+    // a paper's stage in Writing Studio ("Draft: 820 of 1,500 words"), a way in on that stage
+    { const wr = window.SBWRITE && SBWRITE.sheetRow ? SBWRITE.sheetRow(t) : null; if (wr) rows.push(wr); }
+    // a talk: how rehearsing it is going (Rehearse, 99-present.js)
+    { const rr = window.SBPRESENT && SBPRESENT.sheetRow ? SBPRESENT.sheetRow(t) : null; if (rr) rows.push(rr); }
     const bl = blockers(t); if (bl.length && !done) rows.push([I.lock, esc(bl.map(x => x.title).join(", ")), "Finish first"]);
     if (t.seriesId) rows.push([I.rep, "Repeats", "Part of a repeating series"]);
     if (t.notes && t.notes.trim()) rows.push([I.note, `<span class="occv-notes">${esc(t.notes.trim())}</span>`, esc(cfg.notes)]);
     const late = !done && t.due && t.due < today;
     const tags = [`<span class="occv-tag">${esc(t.type || "Task")}</span>`, `<span class="occv-tag${done ? " ok" : ""}">${esc(statusLabels(t.type)[t.status] || t.status)}</span>`,
-      t.priority && t.priority !== "med" ? `<span class="occv-tag${t.priority === "urgent" || t.priority === "high" ? " warn" : ""}">${esc((ms ? "Importance: " : "") + PRIO[t.priority])}</span>` : "", late ? `<span class="occv-tag warn">Late</span>` : ""].join("");
+      t.priority && t.priority !== "med" ? `<span class="occv-tag${t.priority === "urgent" || t.priority === "high" ? " warn" : ""}">${esc(PRIO[t.priority] + (ms ? " Importance" : " Priority"))}</span>` : "", late ? `<span class="occv-tag warn">Late</span>` : ""].join("");
     const band = c ? `<span class="occv-ic" aria-hidden="true">${courseRingHtml(c)}</span><b>${esc(courseLabel(c))}</b>` : `<span class="occv-ic" aria-hidden="true">${typeIcon(t.type)}</span><b>${esc(t.type || "Task")}</b>`;
     const hint = !drag ? (p.ms ? `Progress comes from its milestones: ${p.done} of ${p.total} done.` : `Progress comes from the checklist: ${items.filter(i => i.done).length} of ${items.length} done.`)
       : "";
@@ -569,18 +589,22 @@ function taskView(t0){
       ${hint ? `<p class="mini tv-hint">${esc(hint)}</p>` : ""}</div>`;
     const cl = items.length ? `<div class="tv-cl"><h3>${esc(cfg.checklist || "Checklist")} <span class="mini">${items.filter(i => i.done).length}/${items.length}</span></h3><ul>${items.map((i, k) => `<li class="${i.done ? "done" : ""}"><label><input type="checkbox" data-tv-cl="${k}" ${i.done ? "checked" : ""}><span>${esc(i.text)}</span></label></li>`).join("")}</ul></div>` : "";
     const prepBtn = ms && t.due > today && !done ? (ps => `<button type="button" class="btn" data-act="exam-plan" data-id="${esc(id)}">${ps.length ? `Prep Plan (${ps.filter(x => x.status === "done").length}/${ps.length})` : "Plan My Prep"}</button>`)(planSessions(id)) : "";
+    // a task with its reading attached opens it from here: the sheet's one primary button (Edit steps back)
+    const readGo = (window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "sheet") : "") || (window.SBPRESENT && SBPRESENT.sheetBtn ? SBPRESENT.sheetBtn(t) : "");
     const keep = document.activeElement && document.activeElement.id === "tvBar" && dlg.contains(document.activeElement), sc = dlg.querySelector(".occv-body"), top = sc ? sc.scrollTop : 0;
     openSheet(`<div class="sheet occv tv" style="--c:${esc(colorOf(t.courseId))}">
       <div class="occv-band">${band}${(off => off ? `<button type="button" class="icon-btn occv-x occv-resync" data-act="lms-resync" data-id="${esc(id)}" aria-label="Resync with ${esc(off.site)}" title="You moved this, so ${esc(off.site)} no longer updates it. Resync puts it back to ${esc(statusLabels(t.type)[off.ss] || off.ss)} and keeps it in step.">${RESYNC_IC}</button>` : "")(window.SBLMS_OFF ? SBLMS_OFF(t) : null)}<button type="button" class="icon-btn occv-x" data-act="close" aria-label="Close">${CLOSE}</button></div>
       <div class="sheet-body occv-body">
         <h2 class="occv-title">${esc(t.title)}</h2>
         <div class="occv-tags">${tags}</div>
+        ${readGo ? `<div class="tv-next">${readGo}</div>` : ""}
         <ul class="occv-rows">${rows.map(([i, a, b]) => `<li><span class="occv-ri">${i}</span><div><b>${a}</b>${b ? `<span>${b}</span>` : ""}</div></li>`).join("")}</ul>
         ${window.SBBREAK && SBBREAK.offerHtml ? SBBREAK.offerHtml(t) : ""}
+        ${window.SBGRADES && SBGRADES.stakesHtml ? SBGRADES.stakesHtml(t) : ""}
         ${cl}
         ${prog}
       </div>
-      ${(tools => `<div class="sheet-foot tv-foot">${tools ? `<div class="tv-row tv-tools">${tools}</div>` : ""}<div class="tv-row"><button type="button" class="btn" id="tvDone">${done ? "Mark Not Done" : "Mark Done"}</button><button type="button" class="btn primary" id="tvEdit">Edit</button></div></div>`)(`${!done && canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(id)}">${TOMATO}Focus</button>` : ""}${prepBtn}${window.SBWRITE ? SBWRITE.taskBtn(t) : ""}`)}
+      ${(tools => `<div class="sheet-foot tv-foot">${tools ? `<div class="tv-row tv-tools">${tools}</div>` : ""}<div class="tv-row"><button type="button" class="btn" id="tvDone">${done ? "Mark Not Done" : "Mark Done"}</button><button type="button" class="btn${readGo && !done ? "" : " primary"}" id="tvEdit">Edit</button></div></div>`)(`${!done && canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(id)}">${TOMATO}Focus</button>` : ""}${prepBtn}${window.SBWRITE ? SBWRITE.taskBtn(t) : ""}${window.SBRUBRIC && SBRUBRIC.taskBtn ? SBRUBRIC.taskBtn(t) : ""}${window.SBSOLVE && SBSOLVE.taskBtn ? SBSOLVE.taskBtn(t) : ""}`)}
     </div>`);
     const sc2 = dlg.querySelector(".occv-body"); if (sc2) sc2.scrollTop = top;
     $("#tvEdit").addEventListener("click", () => { const x = state.tasks[id]; if (x) taskForm(x); });
@@ -610,7 +634,8 @@ function taskView(t0){
   };
   const commit = v => {
     const x = state.tasks[id]; if (!x || !dlg.open || v === Math.round(Number(x.pct) || 0)) return;
-    const n = clone(x); n.pct = v;
+    // (when it was set by hand: a paper's draft only sets the progress again once the draft changes after this)
+    const n = clone(x); n.pct = v; n.pctAt = Date.now();
     let finished = false;
     if (!MILESTONE(x.type)) {
       const s = v >= 100 ? "done" : v > 0 ? "doing" : "todo";
@@ -643,10 +668,12 @@ function taskForm(t, preset = {}){
         <label class="f">Course<select name="courseId">${courseOpts}</select></label>
       </div>
       <label class="f" data-fld="reading"><span class="lbl">What to Read</span><input type="text" name="reading" maxlength="200" value="${esc(t.reading)}" placeholder="e.g. Ch. 4, pp. 101–130"></label>
+      <p class="tf-sec" aria-hidden="true">When</p>
       <div class="two">
         <label class="f"><span><span class="lbl" id="dueLbl">Due Date</span> <span class="req" id="dueReq" aria-hidden="true" hidden>*</span></span><input type="date" name="due" value="${esc(t.due)}"></label>
         <label class="f" data-fld="time"><span class="lbl">Due Time</span><input type="time" name="time" value="${esc(t.time)}"></label>
       </div>
+      <p class="tf-sec" aria-hidden="true">Planning and Grade</p>
       <div class="two">
         <label class="f" data-fld="start"><span class="lbl">Start Date</span><input type="date" name="start" value="${esc(isNew ? t.start : (t.start || startOf(t) || ""))}"></label>
         ${canRepeat ? `<label class="f" id="repeatWrap">Repeat<select name="repeat"><option value="">Doesn't repeat</option><option value="1">Every day</option><option value="7">Every week</option><option value="14">Every 2 weeks</option><option value="m">Every month</option></select></label>` : ""}
@@ -661,6 +688,7 @@ function taskForm(t, preset = {}){
       <label class="f" id="pctWrap" ${isNew ? "hidden" : ""}><span><span class="lbl" id="pctLbl">Progress</span> <span class="hint" id="pctOut">${t.pct}%</span></span><input type="range" name="pct" min="0" max="100" step="10" value="${t.pct}"><span class="mini" id="pctHint"></span></label>
       <p class="mini" id="pctFromCl" hidden style="margin:0"></p>
       ${!isNew && window.SBPREP ? SBPREP.formHtml(t) : ""}${!isNew && window.SBPRESENT && SBPRESENT.taskHtml ? SBPRESENT.taskHtml(t) : ""}
+      <p class="tf-sec" aria-hidden="true">Notes and Files</p>
       <label class="f"><span class="lbl" id="notesLbl">Notes</span><textarea name="notes" maxlength="5000">${esc(t.notes)}</textarea></label>
       ${window.SBDOCS ? SBDOCS.formHtml(t) : ""}
       ${!isNew && window.SBLMS_TASK ? SBLMS_TASK(t) : ""}
@@ -736,6 +764,7 @@ function taskForm(t, preset = {}){
       const rv = String(fd.get("remote") || "");
       if (rv !== rxInit) { if (rv === "yes" || rv === "no") Object.assign(data, {remote: rv, remoteSrc: "user", remoteWhy: "You set this", remoteAt: Date.now(), remoteSig: ""}); else Object.assign(data, {remote: "", remoteSrc: "", remoteWhy: "", remoteAt: 0, remoteSig: ""}); }
     }
+    if (!isNew && data.pct !== Math.round(Number(t.pct) || 0)) data.pctAt = Date.now();
     if (cfg.single && !due) { toast(`Pick the ${type.toLowerCase()} date`); dlg.querySelector("input[name=due]").focus(); return false; }
     const pendNote = $("#tfNoteNew").value.trim(); if (pendNote) newNotes.push(pendNote);
     const noteChanges = notesArr().filter(n => noteSet.has(n.id) !== (n.taskId === t.id)).map(n => ({kind:"note", id: n.id, after: Object.assign(clone(n), {taskId: noteSet.has(n.id) ? t.id : ""})}));
@@ -1085,7 +1114,7 @@ function courseForm(c){
         <label class="f"><span class="lh">Room <span class="hint">default for class times</span></span><input type="text" name="room" maxlength="80" value="${esc(c.room)}"></label>
         <label class="f"><span class="lh">Office Hours <span class="hint">notes</span></span><input type="text" name="office" maxlength="120" value="${esc(c.office || "")}"></label>
       </div>
-      <fieldset><legend>Color</legend><div class="swatches cc-sw">${COURSE_COLORS.map((x, i) => `<label title="${esc(COURSE_COLOR_NAMES[i] || "")}"><input type="radio" name="color" value="${x}" ${x.toLowerCase() === String(c.color || "").toLowerCase() ? "checked" : ""} aria-label="${esc(COURSE_COLOR_NAMES[i] || "Color " + (i + 1))}"><span style="--c:${x}"></span></label>`).join("")}${(cv => `<label class="cc-custom${anyColorLocked() ? " locked" : ""}" title="${anyColorLocked() ? "Any color (Pro)" : "Any color"}"><input type="radio" name="color" id="ccRadio" value="${esc(cv)}" ${COURSE_COLORS.some(x => x.toLowerCase() === String(c.color || "").toLowerCase()) ? "" : "checked"} aria-label="${anyColorLocked() ? "Custom color, part of Studyboard Pro" : "Custom color"}"><span style="--c:${esc(cv)}"></span><input type="color" id="ccPick" value="${esc(cv)}" aria-label="Pick any color" tabindex="-1"${anyColorLocked() ? " disabled" : ""}>${anyColorLocked() ? `<i class="pro-badge">PRO</i>` : ""}</label>`)(/^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : "#7C3AED")}</div></fieldset>
+      <fieldset><legend>Color</legend><div class="swatches cc-sw">${COURSE_COLORS.map((x, i) => `<label title="${esc(COURSE_COLOR_NAMES[i] || "")}"><input type="radio" name="color" value="${x}" ${x.toLowerCase() === String(c.color || "").toLowerCase() ? "checked" : ""} aria-label="${esc(COURSE_COLOR_NAMES[i] || "Color " + (i + 1))}"><span style="--c:${x}"></span></label>`).join("")}${(cv => `<label class="cc-custom" title="Any color"><input type="radio" name="color" id="ccRadio" value="${esc(cv)}" ${COURSE_COLORS.some(x => x.toLowerCase() === String(c.color || "").toLowerCase()) ? "" : "checked"} aria-label="Custom color"><span style="--c:${esc(cv)}"></span><input type="color" id="ccPick" value="${esc(cv)}" aria-label="Pick any color" tabindex="-1"></label>`)(/^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : "#7C3AED")}</div></fieldset>
       <fieldset class="ci-fs"><legend>Icon <span class="hint">shown in the course's circle</span></legend><div class="ci-grid" id="ciGrid" style="--c:${esc(c.color)}" data-picked="${COURSE_ICONS[c.icon] || customIcon(c.icon) ? "1" : ""}">
         ${Object.keys(COURSE_ICONS).map(k => `<label title="${esc(COURSE_ICONS[k][0])}"><input type="radio" name="icon" value="${k}" ${courseIconKey(c) === k ? "checked" : ""} aria-label="${esc(COURSE_ICONS[k][0])}"><span>${courseIconSvg(k)}</span></label>`).join("")}${customIcons().map(x => `<label title="${esc(x.name)} (made with AI)"><input type="radio" name="icon" value="x:${esc(x.id)}" ${courseIconKey(c) === "x:" + x.id ? "checked" : ""} aria-label="${esc(x.name)}"><span>${courseIconSvg("x:" + x.id)}</span></label>`).join("")}<button type="button" class="ci-ai-btn" data-act="ci-ai" title="Describe an icon and get one that matches your description, in this style">${AI_ICON}<span>Create</span>${typeof PLAN !== "undefined" && PLAN && PLAN.paywall() && (!PLAN.isPro() || tagPro()) ? `<i class="pro-badge">PRO</i>` : ""}</button></div>
         <div class="ci-ai" id="ciAi" hidden><label class="f"><span class="lh">Describe the Icon<span class="beta-pill" title="Beta: still being improved">Beta</span> <span class="hint">e.g. "a stethoscope with a heart" or "a hockey stick and puck"</span></span><input type="text" id="ciAiQ" maxlength="120" autocomplete="off"></label>
@@ -1093,7 +1122,7 @@ function courseForm(c){
       <label class="f"><span class="lh">Links <span class="hint">one per line, optionally "Label | url"</span></span><textarea name="links" placeholder="Syllabus | https://…&#10;Canvas | https://…">${esc(linksText)}</textarea></label>
       <label class="f">Notes<textarea name="notes" maxlength="10000" placeholder="Grading breakdown, exam dates, TA contact…">${esc(c.notes)}</textarea></label>
     </div>
-    <div class="sheet-foot">${isNew ? "" : `<button type="button" class="btn danger" data-act="delete-course" data-id="${esc(c.id)}">Delete</button>`}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>${isNew ? "Add Course" : "Save Course"}</button></div>
+    <div class="sheet-foot">${isNew ? "" : `<button type="button" class="btn danger" data-act="delete-course" data-id="${esc(c.id)}">Delete</button>${c.dropped ? `<button type="button" class="btn" data-act="course-undrop" data-id="${esc(c.id)}">Restore Course</button>` : `<button type="button" class="btn" data-act="drop-course" data-id="${esc(c.id)}" title="Keeps its tasks and marks, shown as Dropped (W) on Grades">Drop Course</button>`}`}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>${isNew ? "Add Course" : "Save Course"}</button></div>
   </form>`, fd => {
     const name = String(fd.get("name") || "").trim();
     if (!name) return false;
@@ -1116,9 +1145,8 @@ function courseForm(c){
   });
   dlg.querySelectorAll('input[name="color"]').forEach(r => r.addEventListener("change", () => { const g = $("#ciGrid"); if (g) g.style.setProperty("--c", r.value); }));
   { const pk = $("#ccPick"), rd = $("#ccRadio");
-    // On the free plan the rainbow opens the Pro sheet instead (a colour chosen before stays as it is)
-    if (pk && rd && anyColorLocked()) rd.addEventListener("click", e => { e.preventDefault(); anyColorPro("course"); });
-    else if (pk && rd) { pk.addEventListener("input", () => { rd.value = pk.value; rd.nextElementSibling.style.setProperty("--c", pk.value); rd.checked = true; rd.dispatchEvent(new Event("change", {bubbles: true})); });
+    // Any course colour is free on every plan
+    if (pk && rd) { pk.addEventListener("input", () => { rd.value = pk.value; rd.nextElementSibling.style.setProperty("--c", pk.value); rd.checked = true; rd.dispatchEvent(new Event("change", {bubbles: true})); });
       rd.addEventListener("click", () => { try { pk.showPicker ? pk.showPicker() : pk.click(); } catch (e) { pk.click(); } });
       // iPhone and iPad: the tap lands on the colour box itself (laid over the rainbow), which opens Apple's colour picker; it picks the rainbow too
       pk.addEventListener("click", () => { if (!rd.checked) { rd.checked = true; rd.dispatchEvent(new Event("change", {bubbles: true})); } }); } }
@@ -1177,18 +1205,20 @@ function askBox(o){
   return new Promise(res => {
     let d = document.getElementById("askDlg");
     if (!d) { d = document.createElement("dialog"); d.id = "askDlg"; d.className = "ask-dlg"; document.body.appendChild(d); }
-    const inp = o.input ? `<label class="f"><span class="lh">${esc(o.input.label || "")}</span><input type="text" id="askIn" maxlength="${Number(o.input.max) || 200}" value="${esc(o.input.value || "")}" autocomplete="off"></label>` : "";
+    const inp = o.input ? `<label class="f"><span class="lh">${esc(o.input.label || "")}</span><input type="${o.input.type === "date" ? "date" : "text"}" id="askIn" maxlength="${Number(o.input.max) || 200}" value="${esc(o.input.value || "")}" autocomplete="off"></label>` : "";
     d.innerHTML = `<form class="sheet ask-sheet"><div class="sheet-head"><h2>${esc(o.title || "Are you sure?")}</h2></div><div class="sheet-body">${o.text ? `<p style="margin:0">${esc(o.text)}</p>` : ""}${inp}</div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" id="askNo">${esc(o.no || "Cancel")}</button>${o.alt ? `<button type="button" class="btn" id="askAlt">${esc(o.alt)}</button>` : ""}<button type="submit" class="btn ${o.danger ? "danger" : "primary"}" id="askYes">${esc(o.yes || "OK")}</button></div></form>`;
     let done = false;
     const fin = v => { if (done) return; done = true; try { d.close(); } catch (e) {} res(v); };
     const nope = () => fin(o.input ? null : false);
+    // o.dismiss: what Escape or a tap outside resolves, when the "no" button is a real answer (e.g. "It's a Different Talk")
+    const away = () => "dismiss" in o ? fin(o.dismiss) : nope();
     d.querySelector("#askNo").addEventListener("click", nope);
     const alt = d.querySelector("#askAlt"); if (alt) alt.addEventListener("click", () => fin("alt"));   // a second choice (askBox then resolves "alt")
     d.querySelector("form").addEventListener("submit", e => { e.preventDefault(); fin(o.input ? String(d.querySelector("#askIn").value) : true); });
-    d.oncancel = e => { e.preventDefault(); nope(); };
-    d.onclick = e => { if (e.target === d) nope(); };
-    d.onkeydown = e => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); nope(); } };
+    d.oncancel = e => { e.preventDefault(); away(); };
+    d.onclick = e => { if (e.target === d) away(); };
+    d.onkeydown = e => { e.stopPropagation(); if (e.key === "Escape") { e.preventDefault(); away(); } };
     try { d.showModal(); } catch (e) { d.setAttribute("open", ""); }
     // A destructive choice (Discard, Delete) is never the one Enter picks by default: the safe one has the focus
     setTimeout(() => { const f = d.querySelector(o.input ? "#askIn" : o.danger ? "#askNo" : "#askYes"); if (f) { f.focus(); if (o.input) f.select(); } }, 30);

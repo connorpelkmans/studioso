@@ -72,7 +72,7 @@
         nodes.forEach((b, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = "\u2003".repeat(depth(b)) + nm(b) + (cnt(b) ? ` (${cnt(b)})` : ""); if (b.dataset.c && b.dataset.c !== "all") o.dataset.course = b.dataset.c; if (b === cur) o.selected = true; sel.appendChild(o); });
         sel.addEventListener("change", () => { const b = nodes[Number(sel.value)]; if (b) b.click(); });
         // Scan to PDF and Convert don't fit beside the folder and sort on one line: with Cloud and Recently Deleted they go in a ⋯ More menu
-        const extra = ft ? [...ft.children].filter(c => c.matches(".pde-scan-btn, [data-act='pdt-convert'], [data-act='pdt-batch']")) : [];
+        const extra = ft ? [...ft.children].filter(c => c.matches(".pde-scan-btn, [data-act='pdt-tools'], [data-act='pdt-convert'], [data-act='pdt-batch']")) : [];
         if (ft) [...ft.children].filter(c => c.matches(".cl-btn, [data-act='trash-open'], .trash-btn")).forEach(c => {
           if (extra.length) { if (c.matches(".trash-btn")) { const l = document.createElement("span"); l.textContent = "Recently Deleted"; c.insertBefore(l, c.querySelector("span")); } extra.push(c); return; }
           c.classList.add("ph-ic"); row.appendChild(c);
@@ -136,8 +136,10 @@
   // Phones: iOS paints the strip behind the clock and battery in the page's theme colour
   function barTint(){
     const m = document.querySelector('meta[name="theme-color"]'); if (!m) return;
-    const probe = document.createElement("i"); probe.style.cssText = "position:absolute;width:0;height:0;color:var(" + (isPhone() ? "--paper" : "--spine") + ")";
-    document.body.appendChild(probe); const c = getComputedStyle(probe).color; probe.remove();
+    // one probe kept in the page (hidden, out of the layout): adding and removing one each time made the browser lay the page out again
+    let probe = barTint.probe; if (!probe || !probe.isConnected) { probe = barTint.probe = document.createElement("i"); probe.setAttribute("aria-hidden", "true"); probe.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;contain:strict"; document.body.appendChild(probe); }
+    const want = "var(" + (isPhone() ? "--paper" : "--spine") + ")"; if (probe.style.color !== want) probe.style.color = want;
+    const c = getComputedStyle(probe).color;
     if (c && m.getAttribute("content") !== c) m.setAttribute("content", c);
   }
   // Course pickers: a small flat coloured dot and just the course code, in a menu of our own (the phone's own picker

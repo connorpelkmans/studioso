@@ -3,12 +3,16 @@
 // Run: node tests/calculator-themes.e2e.js [screenshot folder]   (with a folder: a picture of the calculator in each theme)
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
+const PS = require("./pack-server"), ENT = require("./ent-token-fixture");
 const root = path.join(__dirname, ".."), SHOTS = process.argv[2] || "";
 const MIME = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp"};
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, "http://x"); let p = decodeURIComponent(u.pathname); if (p === "/") p = "/index.html";
   const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end("no"); return; }
-  res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(res);
+  res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"});
+  // Pro themes come as server packs (THEME-PACKS.md); their grants are signed with the tests' key (tests/ent-token-fixture.js)
+  if (f === path.join(root, "bundle", "app.js")) { res.end(ENT.patchApp(fs.readFileSync(f, "utf8"))); return; }
+  fs.createReadStream(f).pipe(res);
 });
 let n = 0; const ok = (c, m) => { n++; assert(c, m); };
 const hex = c => { c = String(c).trim().replace(/^#/, ""); if (c.length === 3) c = c.split("").map(x => x + x).join(""); return /^[0-9a-f]{6}$/i.test(c) ? [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16) / 255) : null; };
@@ -23,7 +27,8 @@ const PAIRS = [["fnink", ["fn1", "fn2"], "function keys"], ["fnink", ["md1", "md
   await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/";
   const browser = await chromium.launch({executablePath});
   const ctx = await browser.newContext({viewport: {width: 1280, height: 900}, deviceScaleFactor: SHOTS ? 2 : 1});
-  await ctx.addInitScript(() => { try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); localStorage.setItem("coursework:v2", JSON.stringify({v: 2, courses: [], tasks: [], decks: [], notes: [], files: [], events: [], settings: {}, updated: 1})); } } catch (e) {} });
+  await PS.route(ctx, () => ({kind: "session", ttl: 3600}));   // the theme-pack server: every pack is allowed here
+  await ctx.addInitScript(() => { try { window.__SB_TEST = true; if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); localStorage.setItem("coursework:v2", JSON.stringify({v: 2, courses: [], tasks: [], decks: [], notes: [], files: [], events: [], settings: {}, updated: 1})); } } catch (e) {} });
   const page = await ctx.newPage(), errs = [];
   page.on("pageerror", e => errs.push(e.message));
   await page.goto(base); await page.waitForTimeout(1200);
@@ -34,6 +39,7 @@ const PAIRS = [["fnink", ["fn1", "fn2"], "function keys"], ["fnink", ["md1", "md
   await page.evaluate(() => window.SBCALC.open()); await page.waitForTimeout(300);
   const failures = [];
   for (const id of ids) {
+    await page.evaluate(id => window.SBPACKS.want(id), id);
     const r = await page.evaluate(id => {
       // choose the theme the way the Style Shop does: the saved setting, then a redraw applies it
       const st = window.__sbProStudy.state(); st.settings = Object.assign({}, st.settings, {style: Object.assign({}, st.settings.style, {skin: id})}); window.__sbProStudy.render();

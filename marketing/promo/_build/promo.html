@@ -1,0 +1,406 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Lexend;font-weight:600;src:url(ROOT/website/assets/fonts/lexend-latin-600-normal.woff2)}
+@font-face{font-family:Lexend;font-weight:700;src:url(ROOT/website/assets/fonts/lexend-latin-700-normal.woff2)}
+@font-face{font-family:Lexend;font-weight:800;src:url(ROOT/website/assets/fonts/lexend-latin-800-normal.woff2)}
+@font-face{font-family:Atkinson;font-weight:400;src:url(ROOT/website/assets/fonts/atkinson-hyperlegible-next-latin-400-normal.woff2)}
+@font-face{font-family:Atkinson;font-weight:700;src:url(ROOT/website/assets/fonts/atkinson-hyperlegible-next-latin-700-normal.woff2)}
+COMPCSS
+:root{--navy:#0E2A56;--blue:#1F6FEB;--blue2:#3988FE;--yel:#FFE45C;--paper:#F2F5FA;--ink:#0F1F3D;--muted:#5A6A86;
+  --leaf:#1E9E74;--tomato:#E4513B;--plum:#7A4FD6;--amber:#B86A00}
+*{box-sizing:border-box}
+html,body{margin:0}
+.cp-svg{width:100%;height:100%;overflow:visible;display:block}
+#art{position:relative;overflow:hidden;font-family:Atkinson;color:var(--ink)}
+.paper{background-color:var(--paper);background-image:linear-gradient(rgba(31,111,235,.07) 2px,transparent 2px),linear-gradient(90deg,rgba(31,111,235,.07) 2px,transparent 2px);background-size:54px 54px}
+#art.navy{background:var(--navy);color:#fff}
+.navy.grid{background-image:linear-gradient(rgba(255,255,255,.045) 2px,transparent 2px),linear-gradient(90deg,rgba(255,255,255,.045) 2px,transparent 2px);background-size:54px 54px}
+.pad{position:absolute;inset:0;padding:84px 80px;display:flex;flex-direction:column}
+.eyebrow{font-family:Lexend;font-weight:700;font-size:28px;letter-spacing:.16em;text-transform:uppercase;color:var(--blue)}
+.navy .eyebrow{color:#8FB4F5}
+h1{font-family:Lexend;font-weight:800;font-size:92px;line-height:1.04;letter-spacing:-.02em;margin:18px 0 0}
+.sub{font-family:Atkinson;font-size:36px;line-height:1.35;color:var(--muted);margin-top:22px}
+.navy .sub{color:#B9C9E6}
+.hl{background:linear-gradient(transparent 12%,var(--yel) 12%,var(--yel) 88%,transparent 88%);padding:0 .12em;margin:0 -.04em;box-decoration-break:clone;-webkit-box-decoration-break:clone;color:var(--ink)}
+.navy .hl{background:none;color:var(--yel);padding:0;margin:0}
+.c{position:relative;flex:none}
+.c>svg{position:absolute;inset:0}
+.card{background:#fff;border-radius:22px;box-shadow:0 10px 30px rgba(14,42,86,.12),0 2px 4px rgba(14,42,86,.06);padding:22px 26px;position:relative;color:var(--ink)}
+.card .t{font-family:Lexend;font-weight:700;font-size:30px;line-height:1.2}
+.card .m{font-family:Atkinson;font-size:24px;color:var(--muted);margin-top:8px;display:flex;align-items:center;gap:10px}
+.chip{display:inline-flex;align-items:center;gap:8px;font-family:Lexend;font-weight:600;font-size:20px;padding:5px 14px;border-radius:999px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.pill{display:inline-flex;align-items:center;gap:12px;font-family:Lexend;font-weight:700;border-radius:999px}
+.foot{position:absolute;left:80px;right:80px;bottom:70px;display:flex;align-items:center;justify-content:space-between}
+.lock{display:flex;align-items:center;gap:18px;font-family:Lexend;font-weight:800;font-size:40px;letter-spacing:-.01em}
+.lock img{width:66px;height:66px;border-radius:16px}
+.url{font-family:Lexend;font-weight:700;font-size:26px;padding:14px 28px;border-radius:999px;background:var(--blue);color:#fff}
+.bubble{position:absolute;white-space:nowrap;font-family:Lexend;font-weight:700;font-size:30px;color:var(--navy);background:#fff;padding:16px 26px;border-radius:26px;box-shadow:0 8px 24px rgba(14,42,86,.15)}
+.bubble::after{content:"";position:absolute;width:28px;height:28px;background:#fff;transform:rotate(45deg);border-radius:4px;bottom:-12px;left:var(--tail,50%);margin-left:-14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;font-family:Lexend;font-weight:700;border-radius:16px;padding:16px 26px;font-size:26px}
+.tick{width:34px;height:34px;border-radius:10px;border:3px solid #C5D0E2;flex:none;display:flex;align-items:center;justify-content:center}
+.tick.on{background:var(--leaf);border-color:var(--leaf)}
+.tick.on::after{content:"";width:9px;height:17px;border:solid #fff;border-width:0 4px 4px 0;transform:rotate(45deg) translate(-1px,-2px)}
+</style></head>
+<body>
+<div id="art"></div>
+<script>
+const COMP = COMPJSON;
+const ICON = 'ROOT/icon-512.png', LOGO_W = 'ROOT/build-resources/brand/studyboard-logo-white.png';
+const SIZES = {feed: [1080, 1350], story: [1080, 1920], wide: [1920, 1080], header: [1500, 500]};
+const C = {leaf: '#1E9E74', tomato: '#E4513B', plum: '#7A4FD6', blue: '#1F6FEB', amber: '#B86A00'};
+
+function comp(id, size, o = {}) {
+  let s = COMP[id].svg.replace(/data-m="[a-z]+"/, `data-m="${o.mouth || 'smile'}"`);
+  if (o.eyes) s = s.replace(/data-e="[a-z]+"/, `data-e="${o.eyes}"`);
+  const st = `width:${size}px;height:${size}px;${o.flip ? 'transform:scaleX(-1);' : ''}${o.style || ''}`;
+  return `<div class="c" style="${st}">${s}</div>`;
+}
+const pos = (html, css) => `<div style="position:absolute;${css}">${html}</div>`;
+const hl = t => `<span class="hl">${t}</span>`;
+const foot = (dark, url = true) => `<div class="foot"><div class="lock" style="color:${dark ? '#fff' : 'var(--navy)'}"><img src="${ICON}">Studyboard</div>${url ? `<div class="url" style="${dark ? 'background:#fff;color:var(--navy)' : ''}">studyboardapp.com</div>` : ''}</div>`;
+const card = (t, m, col, extra = '') => `<div class="card" style="border-left:10px solid ${col};${extra}"><div class="t">${t}</div><div class="m"><span class="dot" style="background:${col}"></span>${m}</div></div>`;
+const bubble = (text, css, tail) => `<div class="bubble" style="${css};${tail ? `--tail:${tail}` : ''}">${text}</div>`;
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+// A sprout in a pot, stage 1-5
+function sprout(stage, w, pot = '#C97B4A', rim = '#B3683A') {
+  const h = w * 1.3, L = '#1E9E74', D = '#167A5A';
+  const stem = [0, 10, 30, 48, 62, 70][stage];
+  const top = 78 - stem;
+  let leaves = '';
+  if (stage === 1) leaves = `<ellipse cx="50" cy="76" rx="9" ry="5" fill="#8A5A3B"/>`;
+  if (stage >= 2) leaves += `<path d="M50 ${top + 6} q-16 -14 -22 -2 q10 10 22 2z" fill="${L}"/><path d="M50 ${top + 6} q16 -14 22 -2 q-10 10 -22 2z" fill="${L}"/>`;
+  if (stage >= 3) leaves += `<path d="M50 ${top + 26} q-22 -10 -30 4 q14 10 30 -4z" fill="${D}"/><path d="M50 ${top + 26} q22 -10 30 4 q-14 10 -30 -4z" fill="${D}"/>`;
+  if (stage >= 4) leaves += `<path d="M50 ${top + 44} q-20 -6 -26 6 q12 8 26 -6z" fill="${L}"/><path d="M50 ${top + 44} q20 -6 26 6 q-12 8 -26 -6z" fill="${L}"/>`;
+  if (stage >= 5) leaves += [0, 72, 144, 216, 288].map(a => `<ellipse cx="50" cy="${top - 7}" rx="6" ry="9" fill="#FFE45C" transform="rotate(${a} 50 ${top})"/>`).join('') + `<circle cx="50" cy="${top}" r="6" fill="#B86A00"/>`;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 100 130" style="overflow:visible;display:block">
+    ${stage >= 2 ? `<path d="M50 80 L50 ${top}" stroke="${D}" stroke-width="5" stroke-linecap="round"/>` : ''}${leaves}
+    <path d="M22 84 h56 l-7 42 h-42z" fill="${pot}"/><rect x="16" y="76" width="68" height="14" rx="5" fill="${rim}"/></svg>`;
+}
+
+const S = {};
+
+// 1 Hero: the whole semester on one board
+S[1] = {size: 'feed', cls: 'navy grid', title: 'Hero: your whole semester on one board', html: () => {
+  const col = (name, cards, x) => `<div style="position:absolute;left:${x}px;top:0;width:290px;background:rgba(255,255,255,.08);border-radius:26px;padding:20px 16px;height:520px">
+    <div style="font-family:Lexend;font-weight:700;font-size:24px;color:#B9C9E6;margin:0 6px 16px">${name}</div>
+    <div style="display:flex;flex-direction:column;gap:14px">${cards.join('')}</div></div>`;
+  const mc = (t, m, c, done) => `<div class="card" style="padding:16px 18px;border-left:8px solid ${c};${done ? 'opacity:.75' : ''}"><div class="t" style="font-size:23px;${done ? 'text-decoration:line-through;text-decoration-color:#9AA8BF' : ''}">${t}</div><div class="m" style="font-size:19px;margin-top:6px"><span class="dot" style="background:${c};width:10px;height:10px"></span>${m}</div></div>`;
+  return `<div class="pad"><div class="eyebrow">Studyboard</div><h1 style="font-size:96px">Your whole semester on ${hl('one board.')}</h1></div>
+  <div style="position:absolute;left:70px;top:620px;width:940px;height:520px">
+    ${col('To do', [mc('Essay outline', 'English · Fri', C.plum), mc('Problem set 6', 'Calculus · Mon', C.blue), mc('Read ch. 4', 'History · 30 pages', C.amber)], 0)}
+    ${col('Doing', [mc('Lab report', 'Biology · Thu', C.leaf), mc('Flashcards: unit 3', 'Spanish · 40 cards', C.tomato)], 325)}
+    ${col('Done', [mc('Quiz 2 prep', 'Chemistry', C.leaf, 1), mc('Reading notes', 'History', C.amber, 1)], 650)}
+  </div>
+  ${pos(comp('plain-packy', 150, {eyes: 'happy'}), 'left:150px;top:488px')}
+  ${pos(comp('plain-mochi', 130), 'left:480px;top:506px')}
+  ${pos(comp('plain-owl', 150, {eyes: 'happy'}), 'left:800px;top:488px')}
+  ${foot(true)}`;
+}};
+
+// 2 Quick add
+S[2] = {size: 'feed', cls: 'paper', title: 'Quick add: type it like you would say it', html: () => `
+  <div class="pad"><div class="eyebrow">Quick add</div><h1>Type it like ${hl("you'd say it.")}</h1>
+  <div class="sub">Dates, repeats and courses, found for you.</div></div>
+  <div style="position:absolute;left:80px;right:80px;top:560px">
+    <div class="card" style="display:flex;align-items:center;gap:20px;padding:30px 32px;border:4px solid var(--blue);border-radius:26px">
+      <svg width="40" height="40" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="#1F6FEB" stroke-width="3" stroke-linecap="round"/></svg>
+      <div style="font-family:Lexend;font-weight:600;font-size:40px">math homework every monday<span style="display:inline-block;width:4px;height:44px;background:var(--blue);vertical-align:-8px;margin-left:4px"></span></div>
+    </div>
+    <div style="display:flex;gap:14px;margin:26px 0 0 6px">
+      <span class="chip" style="background:#DCE8FF;color:var(--blue)"><span class="dot" style="background:var(--blue)"></span>Calculus</span>
+      <span class="chip" style="background:#FFF4C2;color:#7A5A00">Every Monday</span>
+      <span class="chip" style="background:#E3F5EE;color:#137155">Homework</span>
+    </div>
+    <div style="margin-top:60px;display:flex;align-items:center;justify-content:space-between;background:var(--navy);color:#fff;border-radius:22px;padding:24px 30px;width:760px">
+      <div style="font-family:Lexend;font-weight:600;font-size:28px">Added: repeats every Monday</div>
+      <div style="font-family:Lexend;font-weight:700;font-size:28px;color:var(--yel)">Undo</div>
+    </div>
+  </div>
+  ${pos(comp('plain-mochi', 190, {eyes: 'happy'}), 'right:70px;top:890px')}
+  ${foot(false)}`};
+
+// 3 Do This Next
+S[3] = {size: 'feed', cls: 'paper', title: 'Do This Next: always knows what is next', html: () => `
+  <div class="pad"><div class="eyebrow">Today's Plan</div><h1>Always knows ${hl("what's next.")}</h1></div>
+  <div style="position:absolute;left:80px;width:640px;top:470px">
+    <div class="card" style="padding:34px 36px;border-radius:28px">
+      <div class="eyebrow" style="font-size:22px">Do this next</div>
+      <div style="font-family:Lexend;font-weight:800;font-size:44px;line-height:1.15;margin-top:12px">Lab report: methods section</div>
+      <div class="m" style="font-size:26px;margin-top:14px"><span class="dot" style="background:${C.leaf}"></span>Biology · 45 min · due Thursday</div>
+      <div class="btn" style="background:var(--blue);color:#fff;margin-top:28px">Start focus</div>
+    </div>
+    <div style="margin-top:26px;display:flex;flex-direction:column;gap:16px;opacity:.9">
+      ${card('Problem set 6', 'Calculus · 1 h · Monday', C.blue)}
+      ${card('Read ch. 4', 'History · 30 pages · about 1 h 30 m', C.amber)}
+    </div>
+  </div>
+  ${pos(comp('plain-owl', 260, {eyes: 'happy'}), 'right:50px;top:640px')}
+  ${bubble('This one first.', 'right:70px;top:540px', '70%')}
+  ${foot(false)}`};
+
+// 4 Exam Prep Planner
+S[4] = {size: 'feed', cls: 'navy grid', title: 'Exam Prep Planner: spaced review before an exam', html: () => {
+  const days = [['Mon', 'Learn', C.blue], ['Tue', 'Review', C.leaf], ['Wed', '', ''], ['Thu', 'Review', C.leaf], ['Fri', '', ''], ['Sat', 'Practice', C.plum], ['Sun', 'Review', C.leaf], ['Mon', 'Recap', C.amber], ['Tue', 'Light review', C.amber]];
+  const tile = ([d, s, c], i) => `<div style="width:96px;display:flex;flex-direction:column;align-items:center;gap:12px">
+    <div style="font-family:Lexend;font-weight:600;font-size:22px;color:#8FB4F5">${d}</div>
+    <div style="width:96px;height:300px;border-radius:20px;background:rgba(255,255,255,.07);position:relative;display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px">
+      ${s ? `<div style="position:absolute;left:10px;right:10px;top:${30 + (i % 3) * 40}px;height:${s === 'Practice' ? 130 : 90}px;border-radius:14px;background:${c}"></div>` : ''}
+    </div>
+    <div style="font-family:Lexend;font-weight:600;font-size:18px;color:#fff;text-align:center;height:46px;line-height:1.2">${s}</div></div>`;
+  return `<div class="pad"><div class="eyebrow">Exam Prep Planner</div><h1>Exam in 10 days? ${hl("Here's the plan.")}</h1>
+    <div class="sub">Spaced review that fits your free time.</div></div>
+    <div style="position:absolute;left:70px;right:70px;top:600px;display:flex;gap:10px;justify-content:space-between">${days.map(tile).join('')}</div>
+    <div style="position:absolute;left:70px;right:70px;top:1010px;display:flex;justify-content:flex-end;align-items:center;gap:16px">
+      <span class="chip" style="background:var(--yel);color:var(--navy);font-size:24px;padding:10px 20px">Exam: Wednesday</span></div>
+    ${pos(comp('plain-packy', 150, {eyes: 'happy'}), 'left:80px;top:1000px')}
+    ${foot(true)}`;
+}};
+
+// 5 Crunch Forecast
+S[5] = {size: 'feed', cls: 'navy', title: 'Crunch Forecast: see the heavy weeks coming', html: () => {
+  const load = [1, 1, 2, 2, 3, 5, 6, 3, 2, 3, 4, 6, 8, 9, 7];
+  const ramp = ['#2F6BD8', '#3C86E0', '#5BA3D9', '#E8C14A', '#F0A23A', '#EE7B35', '#E4513B', '#C93A33', '#A82C2E'];
+  const bars = load.map((l, i) => `<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:10px">
+    <div style="width:100%;height:${80 + l * 52}px;background:${ramp[l - 1]};border-radius:14px 14px 6px 6px"></div>
+    <div style="font-family:Lexend;font-weight:600;font-size:18px;color:#8FB4F5">${i + 1}</div></div>`).join('');
+  return `<div class="pad"><div class="eyebrow">Crunch Forecast</div><h1>See the crunch ${hl('weeks ahead.')}</h1>
+    <div class="sub">Every week of term, from calm to crunch.</div></div>
+    <div style="position:absolute;left:80px;right:80px;top:560px;height:620px;display:flex;gap:10px;align-items:flex-end">${bars}</div>
+    ${pos(`<span class="chip" style="background:#fff;color:var(--navy);font-size:22px">Midterms</span>`, 'left:330px;top:720px')}
+    ${pos(`<span class="chip" style="background:var(--yel);color:var(--navy);font-size:22px">Finals</span>`, 'left:790px;top:560px')}
+    ${pos(comp('plain-owl', 120), 'left:96px;top:808px')}
+    ${foot(true)}`;
+}};
+
+// 6 Study Heatmap
+S[6] = {size: 'feed', cls: 'paper', title: 'Study Heatmap: a year of study days', html: () => {
+  seed = 11; const shades = ['#E4EAF3', '#C3D7F7', '#8DB5F2', '#4D8BEA', '#1F5FC8'];
+  let cells = '';
+  for (let w = 0; w < 26; w++) for (let d = 0; d < 7; d++) {
+    const p = 0.25 + w / 26 * 0.7, r = rnd();
+    const lvl = r > p ? 0 : Math.min(4, 1 + Math.floor(rnd() * (1 + w / 7)));
+    cells += `<div style="grid-column:${w + 1};grid-row:${d + 1};background:${shades[lvl]};border-radius:6px"></div>`;
+  }
+  return `<div class="pad"><div class="eyebrow">Study Heatmap</div><h1>Every study day ${hl('adds up.')}</h1>
+    <div class="sub">Rest days don't break your run.</div></div>
+    <div class="card" style="position:absolute;left:80px;right:80px;top:560px;padding:36px">
+      <div style="display:grid;grid-template-columns:repeat(26,1fr);grid-template-rows:repeat(7,28px);gap:6px">${cells}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:28px;font-family:Lexend;font-weight:600;font-size:22px;color:var(--muted)">
+        <span>September</span><span style="display:flex;gap:6px;align-items:center">Less ${shades.map(s => `<span style="width:22px;height:22px;border-radius:5px;background:${s}"></span>`).join('')} More</span><span>February</span></div>
+    </div>
+    ${pos(comp('plain-mochi', 170, {eyes: 'happy'}), 'left:120px;top:930px')}
+    ${bubble('Keep it going.', 'left:300px;top:960px', '12%')}
+    ${foot(false)}`;
+}};
+
+// 7 Focus Sprout
+S[7] = {size: 'feed', cls: 'paper', title: 'Focus Sprout: grows while you focus', html: () => `
+  <div class="pad"><div class="eyebrow">Focus timer</div><h1>It grows ${hl('while you focus.')}</h1>
+  <div class="sub">Leave the app and your sprout waits for you.</div></div>
+  <div style="position:absolute;left:60px;right:60px;top:700px;display:flex;justify-content:space-between;align-items:flex-end">
+    ${[1, 2, 3, 4, 5].map(s => `<div style="display:flex;flex-direction:column;align-items:center;gap:18px">${sprout(s, 150)}<div style="font-family:Lexend;font-weight:700;font-size:24px;color:var(--muted)">${[0, 5, 10, 15, 20, 25][s]} min</div></div>`).join('')}
+  </div>
+  <div style="position:absolute;left:80px;right:80px;top:968px;height:8px;border-radius:4px;background:#D7E0EE"></div>
+  ${pos(`<div class="pill" style="background:var(--navy);color:#fff;font-size:44px;padding:18px 36px">25:00</div>`, 'left:50%;transform:translateX(-50%);top:1060px')}
+  ${foot(false)}`};
+
+// 8 Focus Garden
+S[8] = {size: 'feed', cls: 'navy grid', title: 'Focus Garden: a week of focus on one shelf', html: () => {
+  const pots = [[C.blue, 5, 'Mon'], [C.leaf, 3, 'Tue'], [C.plum, 5, 'Wed'], [C.tomato, 4, 'Thu'], [C.amber, 2, 'Fri'], [C.blue, 5, 'Sat'], [C.leaf, 4, 'Sun']];
+  return `<div class="pad"><div class="eyebrow">Focus Garden</div><h1>A week of focus, ${hl('on one shelf.')}</h1>
+    <div class="sub">Every session grows a plant in its course colour.</div></div>
+    <div style="position:absolute;left:70px;right:70px;top:700px;display:flex;justify-content:space-around;align-items:flex-end">
+      ${pots.map(([c, s]) => sprout(s, 120, c, c)).join('')}</div>
+    <div style="position:absolute;left:50px;right:50px;top:860px;height:34px;border-radius:8px;background:#C9925E;box-shadow:0 14px 0 #9E6C3F"></div>
+    <div style="position:absolute;left:70px;right:70px;top:920px;display:flex;justify-content:space-around">
+      ${pots.map(p => `<div style="width:120px;text-align:center;font-family:Lexend;font-weight:600;font-size:22px;color:#8FB4F5">${p[2]}</div>`).join('')}</div>
+    ${pos(comp('plain-mochi', 150, {eyes: 'happy'}), 'right:90px;top:1000px')}
+    ${foot(true)}`;
+}};
+
+// 9 Time Cushion
+S[9] = {size: 'feed', cls: 'paper', title: 'Time Cushion: ahead or behind at a glance', html: () => {
+  const p = (bg, ink, dot, t) => `<div class="pill" style="background:${bg};color:${ink};font-size:40px;padding:24px 40px"><span class="dot" style="background:${dot};width:22px;height:22px"></span>${t}</div>`;
+  return `<div class="pad"><div class="eyebrow">Time Cushion</div><h1>Ahead or behind? ${hl('Now you know.')}</h1>
+    <div class="sub">Your next 14 days, in one line.</div></div>
+    <div style="position:absolute;left:80px;top:600px;display:flex;flex-direction:column;gap:30px;align-items:flex-start">
+      ${p('#E3F5EE', '#0F6B4F', C.leaf, '2h 30m to spare')}
+      ${p('#FFF4C2', '#6E4F00', '#E0A800', 'Tight: 20m spare by Tue')}
+      ${p('#FDE5E1', '#A3301F', C.tomato, '45m short by Tue')}
+    </div>
+    ${pos(comp('plain-packy', 220, {eyes: 'happy'}), 'right:70px;top:880px')}
+    ${foot(false)}`;
+}};
+
+// 10 Wrap Up Today (story)
+S[10] = {size: 'story', cls: 'paper', title: 'Wrap Up Today: end the day lighter (story)', html: () => {
+  const done = t => `<div style="display:flex;align-items:center;gap:18px;font-size:30px;padding:10px 0"><span class="tick on"></span><span style="text-decoration:line-through;color:var(--muted)">${t}</span></div>`;
+  return `<div class="pad" style="padding-top:150px"><div class="eyebrow">Wrap Up Today</div><h1 style="font-size:104px">End the day ${hl('lighter.')}</h1></div>
+    <div class="card" style="position:absolute;left:80px;right:80px;top:560px;padding:44px;border-radius:32px">
+      <div class="eyebrow" style="font-size:22px;color:var(--leaf)">Done today</div>
+      <div style="margin-top:14px">${done('Problem set 6')}${done('Flashcards: unit 3')}${done('Read ch. 4')}</div>
+      <div style="height:2px;background:#E4EAF3;margin:30px 0"></div>
+      <div class="eyebrow" style="font-size:22px">Not finished</div>
+      <div style="font-family:Lexend;font-weight:700;font-size:34px;margin-top:16px">Essay outline</div>
+      <div style="display:flex;gap:14px;margin-top:22px">
+        <div class="btn" style="background:#EEF3FB;color:var(--navy);font-size:24px">Tomorrow</div>
+        <div class="btn" style="background:#EEF3FB;color:var(--navy);font-size:24px">Pick a Day</div>
+        <div class="btn" style="background:var(--yel);color:var(--navy);font-size:24px">Let It Go</div>
+      </div>
+      <div style="height:2px;background:#E4EAF3;margin:34px 0 30px"></div>
+      <div class="eyebrow" style="font-size:22px">Tomorrow starts with</div>
+      <div style="font-family:Lexend;font-weight:700;font-size:34px;margin-top:16px">Lab report: methods section</div>
+    </div>
+    ${pos(comp('plain-mochi', 230, {eyes: 'happy'}), 'left:50%;margin-left:-115px;top:1450px')}
+    ${foot(false)}`;
+}};
+
+// 11 Works offline
+S[11] = {size: 'feed', cls: '', title: 'Works offline: no Wi-Fi, still planned', html: () => {
+  seed = 3; let stars = '';
+  for (let i = 0; i < 70; i++) stars += `<circle cx="${rnd() * 1080}" cy="${rnd() * 700}" r="${1 + rnd() * 2.4}" fill="#fff" opacity="${.35 + rnd() * .6}"/>`;
+  return `<div style="position:absolute;inset:0;background:linear-gradient(#071833,#0E2A56 60%,#17407A)"></div>
+    <svg width="1080" height="1350" style="position:absolute;inset:0">${stars}
+      <circle cx="880" cy="200" r="54" fill="#FFF3B0"/><circle cx="905" cy="185" r="50" fill="#0B2148"/>
+      <path d="M0 1000 L230 700 L380 860 L560 620 L780 900 L900 780 L1080 950 V1350 H0z" fill="#1A3D72"/>
+      <path d="M0 1080 L200 900 L420 1040 L640 880 L860 1060 L1080 960 V1350 H0z" fill="#12305C"/>
+      <path d="M520 1100 L640 940 L760 1100z" fill="#FFE45C"/><path d="M640 940 L640 1100 L600 1100z" fill="#E0B800"/>
+      <ellipse cx="380" cy="1080" rx="160" ry="40" fill="#FFE45C" opacity=".14"/></svg>
+    <div class="pad" style="color:#fff"><div class="eyebrow" style="color:#8FB4F5">Works offline</div><h1>No Wi-Fi.<br><span style="color:var(--yel)">Still planned.</span></h1>
+      <div class="sub" style="color:#B9C9E6">Your board, plan and flashcards work anywhere.</div></div>
+    ${pos(`<svg width="70" height="100" viewBox="0 0 70 100"><circle cx="35" cy="58" r="44" fill="#FFE45C" opacity=".25"/><rect x="18" y="34" width="34" height="46" rx="8" fill="#FFE45C"/><rect x="14" y="28" width="42" height="9" rx="4" fill="#2B2233"/><rect x="14" y="78" width="42" height="9" rx="4" fill="#2B2233"/><path d="M24 28 q11 -22 22 0" stroke="#2B2233" stroke-width="5" fill="none"/></svg>`, 'left:440px;top:920px')}
+    ${pos(comp('plain-owl', 190, {eyes: 'happy'}), 'left:260px;top:900px')}
+    ${foot(true)}`;
+}};
+
+// 12 Meet the companions (wide)
+S[12] = {size: 'wide', cls: 'paper', title: 'Meet the study buddies, 16 by 9', html: () => {
+  const b = (id, name, line) => `<div style="display:flex;flex-direction:column;align-items:center;width:360px">${comp(id, 260, {eyes: 'happy'})}
+    <div style="font-family:Lexend;font-weight:800;font-size:48px;margin-top:20px;color:var(--navy)">${name}</div>
+    <div style="font-size:30px;color:var(--muted);margin-top:6px">${line}</div></div>`;
+  return `<div style="position:absolute;left:0;right:0;top:110px;text-align:center"><div class="eyebrow">Studyboard companions</div><h1 style="font-size:96px">Meet your ${hl('study buddies.')}</h1></div>
+    <div style="position:absolute;left:80px;right:80px;top:410px;display:flex;justify-content:space-between">
+      ${b('plain-packy', 'Packy', 'Keeps it organized')}${b('plain-mochi', 'Mochi', 'Grows when you focus')}${b('plain-owl', 'Hoot', "Knows what's next")}${b('plain-inky', 'Inky', 'Loves a good note')}
+    </div>${foot(false)}`;
+}};
+
+// 13 Match game
+S[13] = {size: 'feed', cls: 'paper', title: 'Match game: race the clock', html: () => {
+  const items = [['Mitosis', 0, 1], ['Makes proteins', 0, 0], ['Osmosis', 0, 0], ['Cell division', 0, 1], ['Ribosome', 0, 0], ['Speeds up reactions', 0, 0], ['Enzyme', 0, 0], ['Water crosses a membrane', 0, 0], ['ATP', 0, 0], ['Light into sugar', 0, 0], ['Photosynthesis', 1, 0], ['Energy for the cell', 0, 0]];
+  const tile = ([t, sel, ok]) => `<div class="card" style="height:150px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;font-family:Lexend;font-weight:700;font-size:${t.length > 14 ? 25 : 30}px;
+    ${ok ? 'background:#E3F5EE;color:#0F6B4F;box-shadow:none;opacity:.7' : ''}${sel ? 'outline:5px solid var(--blue)' : ''}">${t}</div>`;
+  return `<div class="pad"><div class="eyebrow">Match game</div><h1>Race the clock. ${hl('Learn the terms.')}</h1></div>
+    <div style="position:absolute;left:80px;right:80px;top:470px;display:grid;grid-template-columns:repeat(3,1fr);gap:20px">${items.map(tile).join('')}</div>
+    ${pos(`<div class="pill" style="background:var(--navy);color:#fff;font-size:34px;padding:14px 28px">0:18.4</div>`, 'right:80px;top:1112px')}
+    ${pos(comp('plain-inky', 140, {eyes: 'happy'}), 'left:470px;top:1165px')}
+    ${foot(false, false)}`;
+}};
+
+// 14 Back to school (story)
+S[14] = {size: 'story', cls: 'navy grid', title: 'New term, new board (story)', html: () => `
+  <div class="pad" style="padding-top:170px;text-align:center;align-items:center"><div class="eyebrow">Week 1</div>
+    <h1 style="font-size:124px">New term.<br>${hl('New board.')}</h1>
+    <div class="sub" style="max-width:800px">Add your courses, drop in a syllabus, and see the whole semester.</div></div>
+  <div style="position:absolute;left:90px;right:90px;top:960px;display:flex;flex-direction:column;gap:20px">
+    ${card('Biology 101', 'Mon, Wed, Fri · 9:00', C.leaf)}${card('Calculus I', 'Tue, Thu · 11:00', C.blue)}${card('English Composition', 'Mon, Wed · 2:00', C.plum)}
+  </div>
+  <div style="position:absolute;left:0;right:0;top:1440px;display:flex;justify-content:center;align-items:flex-end;gap:20px">
+    ${comp('plain-packy__cap', 200, {eyes: 'happy'})}${comp('plain-mochi__scarf', 170)}${comp('plain-owl__glasses', 200, {eyes: 'happy'})}</div>
+  ${foot(true)}`};
+
+// 15 Exam Mode (story)
+S[15] = {size: 'story', cls: 'navy grid', title: 'Exam Mode: countdown and readiness (story)', html: () => `
+  <div class="pad" style="padding-top:150px"><div class="eyebrow">Exam Mode</div><h1 style="font-size:110px">Exam soon?<br>${hl('Your plan knows.')}</h1></div>
+  <div class="card" style="position:absolute;left:80px;right:80px;top:640px;padding:48px;border-radius:34px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <span class="chip" style="background:#FDE5E1;color:#A3301F;font-size:24px;padding:8px 18px">Exam in 3 days</span>
+      <span style="font-family:Lexend;font-weight:600;font-size:24px;color:var(--muted)">Friday · 10:00</span></div>
+    <div style="font-family:Lexend;font-weight:800;font-size:56px;margin-top:26px">Organic Chemistry midterm</div>
+    <div style="margin-top:34px;font-family:Lexend;font-weight:600;font-size:24px;color:var(--muted);display:flex;justify-content:space-between"><span>Readiness</span><span>6 of 8 topics OK or Strong</span></div>
+    <div style="height:22px;border-radius:11px;background:#E4EAF3;margin-top:12px;overflow:hidden"><div style="width:75%;height:100%;background:var(--leaf);border-radius:11px"></div></div>
+    <div class="btn" style="background:var(--blue);color:#fff;margin-top:36px;width:100%;font-size:32px;padding:22px">Study for It</div>
+    <div style="height:2px;background:#E4EAF3;margin:36px 0 26px"></div>
+    <div class="eyebrow" style="font-size:20px">Also due</div>
+    <div class="m" style="font-size:28px;margin-top:12px;color:var(--ink)"><span class="dot" style="background:${C.leaf}"></span>Lab report · Thursday</div>
+  </div>
+  ${pos(comp('plain-owl__glasses', 260, {eyes: 'happy'}), 'left:50%;margin-left:-130px;top:1440px')}
+  ${foot(true)}`};
+
+// 16 Winter (seasonal)
+S[16] = {size: 'feed', cls: '', title: 'Winter break: study cozy (seasonal)', html: () => {
+  seed = 5; let snow = '';
+  for (let i = 0; i < 90; i++) snow += `<circle cx="${rnd() * 1080}" cy="${rnd() * 1350}" r="${2 + rnd() * 5}" fill="#fff" opacity="${.3 + rnd() * .6}"/>`;
+  return `<div style="position:absolute;inset:0;background:linear-gradient(#0E2A56,#214C8C)"></div>
+    <svg width="1080" height="1350" style="position:absolute;inset:0">${snow}<path d="M0 1050 Q270 980 540 1040 T1080 1020 V1350 H0z" fill="#EAF1FB"/></svg>
+    <div class="pad" style="color:#fff;text-align:center;align-items:center"><div class="eyebrow" style="color:#BFD5FA">Winter theme</div><h1>Study cozy<br><span style="color:var(--yel)">this winter.</span></h1>
+      <div class="sub" style="color:#C9D8F0">New themes and companions in the Style Shop.</div></div>
+    <div style="position:absolute;left:0;right:0;top:770px;display:flex;justify-content:center;align-items:flex-end;gap:30px">
+      ${comp('winter-penguin', 260, {eyes: 'happy'})}${comp('winter-sprite', 220)}${comp('winter-bunny', 260, {eyes: 'happy'})}</div>
+    <div class="foot"><div class="lock" style="color:var(--navy)"><img src="${ICON}">Studyboard</div><div class="url">studyboardapp.com</div></div>`;
+}};
+
+// 17 Syllabus import
+S[17] = {size: 'feed', cls: 'paper', title: 'Syllabus import: a PDF becomes a semester', html: () => {
+  const line = (w, b) => `<div style="height:12px;border-radius:6px;background:${b || '#DCE3EE'};width:${w}%;margin:12px 0"></div>`;
+  return `<div class="pad"><div class="eyebrow">Syllabus import</div><h1>Drop in a syllabus. ${hl('Get a semester.')}</h1></div>
+    <div class="card" style="position:absolute;left:80px;top:560px;width:360px;height:470px;padding:34px;border-radius:14px;transform:rotate(-3deg)">
+      <div style="font-family:Lexend;font-weight:800;font-size:30px">BIO 101</div><div style="font-size:22px;color:var(--muted)">Course syllabus</div>
+      ${line(90)}${line(75)}${line(85)}
+      <div style="font-family:Lexend;font-weight:700;font-size:20px;margin-top:22px">Grading</div>
+      <div style="font-size:21px;line-height:1.6;margin-top:6px">Quizzes 20%<br>Lab reports 30%<br>Midterm 20%<br>Final exam 30%</div>
+      ${pos(`<span class="chip" style="background:var(--tomato);color:#fff;font-size:18px">PDF</span>`, 'right:24px;top:24px')}
+    </div>
+    <svg width="120" height="60" style="position:absolute;left:470px;top:760px"><path d="M6 30 H96 M76 10 L104 30 L76 50" stroke="#1F6FEB" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div style="position:absolute;left:610px;right:80px;top:540px;display:flex;flex-direction:column;gap:16px">
+      ${[['Quiz 1', 'Sep 12 · 5%', C.leaf], ['Lab report 1', 'Sep 26 · 10%', C.leaf], ['Midterm', 'Oct 17 · 20%', C.leaf], ['Lab report 2', 'Nov 7 · 10%', C.leaf], ['Final exam', 'Dec 12 · 30%', C.leaf]].map(([t, m, c]) =>
+        `<div class="card" style="padding:16px 20px;border-left:8px solid ${c}"><div class="t" style="font-size:25px">${t}</div><div class="m" style="font-size:20px;margin-top:4px">${m}</div></div>`).join('')}
+    </div>
+    ${pos(comp('plain-packy', 150, {eyes: 'happy'}), 'left:200px;top:1060px')}
+    ${foot(false)}`;
+}};
+
+// 18 School sync
+S[18] = {size: 'feed', cls: 'navy grid', title: 'School sync: Canvas, Brightspace, Blackboard', html: () => `
+  <div class="pad"><div class="eyebrow">School sync</div><h1>Your school site, ${hl('synced in.')}</h1>
+  <div class="sub">Canvas, Brightspace and Blackboard, read only, in the desktop and phone apps.</div></div>
+  <div style="position:absolute;left:80px;top:690px;display:flex;flex-direction:column;gap:26px">
+    ${['Canvas', 'Brightspace', 'Blackboard'].map(n => `<div class="pill" style="background:rgba(255,255,255,.1);color:#fff;font-size:32px;padding:20px 32px;border:2px solid rgba(255,255,255,.2)">${n}</div>`).join('')}</div>
+  <svg width="130" height="60" style="position:absolute;left:420px;top:808px"><path d="M6 30 H106 M86 10 L114 30 L86 50" stroke="#FFE45C" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <div style="position:absolute;left:580px;right:80px;top:660px;display:flex;flex-direction:column;gap:16px">
+    ${card('Discussion post', 'History · due Tue', C.amber)}${card('Quiz 4', 'Chemistry · due Wed', C.leaf)}${card('Essay draft', 'English · due Fri', C.plum)}
+  </div>
+  ${pos(comp('plain-owl', 140, {eyes: 'happy'}), 'right:90px;top:1060px')}
+  ${foot(true)}`};
+
+// 19 Header banner
+S[19] = {size: 'header', cls: 'navy grid', title: 'Header banner, 3 by 1, for socials and the website', html: () => `
+  <img src="${LOGO_W}" style="position:absolute;left:90px;top:120px;width:560px">
+  <div style="position:absolute;left:94px;top:290px;font-family:Lexend;font-weight:800;font-size:40px;color:var(--yel)">Plan your semester. Calmly.</div>
+  <div style="position:absolute;left:94px;top:360px;font-family:Lexend;font-weight:700;font-size:26px;color:#8FB4F5">Free · no account needed · studyboardapp.com</div>
+  <div style="position:absolute;right:80px;bottom:30px;display:flex;align-items:flex-end;gap:6px">
+    ${comp('plain-packy', 170, {eyes: 'happy'})}${comp('plain-mochi', 150)}${comp('plain-owl', 170, {eyes: 'happy'})}${comp('plain-inky', 140)}</div>`};
+
+// 20 Call to action end card
+S[20] = {size: 'feed', cls: 'navy grid', title: 'End card: free, no account needed', html: () => `
+  <div style="position:absolute;left:0;right:0;top:150px;display:flex;flex-direction:column;align-items:center;text-align:center">
+    <img src="${ICON}" style="width:200px;height:200px;border-radius:46px;box-shadow:0 20px 50px rgba(0,0,0,.3)">
+    <div style="font-family:Lexend;font-weight:800;font-size:110px;margin-top:40px;letter-spacing:-.02em">Studyboard</div>
+    <div style="font-family:Lexend;font-weight:700;font-size:40px;color:var(--yel);margin-top:14px">Free · no account needed</div>
+    <div style="font-size:32px;color:#B9C9E6;margin-top:18px">Works in any browser, on your phone and on your computer.</div>
+    <div class="url" style="font-size:40px;padding:22px 46px;margin-top:50px;background:#fff;color:var(--navy)">studyboardapp.com</div>
+  </div>
+  <div style="position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;align-items:flex-end;gap:16px">
+    ${comp('plain-packy', 200, {eyes: 'happy', style: 'margin-bottom:-30px'})}${comp('plain-mochi', 180, {style: 'margin-bottom:-30px'})}${comp('plain-owl', 200, {eyes: 'happy', style: 'margin-bottom:-30px'})}${comp('plain-inky', 170, {style: 'margin-bottom:-30px'})}</div>`};
+
+const q = new URLSearchParams(location.search), d = +q.get('d') || 1, sc = S[d];
+const [W, H] = SIZES[sc.size];
+const art = document.getElementById('art');
+art.style.width = W + 'px'; art.style.height = H + 'px'; art.className = sc.cls;
+art.innerHTML = sc.html();
+window.SCENES = Object.fromEntries(Object.entries(S).map(([k, v]) => [k, {size: v.size, title: v.title}]));
+window.READY = Promise.all([document.fonts.ready, ...[...document.images].map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; }))]);
+</script>
+</body></html>

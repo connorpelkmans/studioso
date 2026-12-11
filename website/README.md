@@ -31,7 +31,9 @@ The home page shows real screens from the app (`assets/screens/`, light and dark
 ## Live theme tiles and companions (home page)
 
 The nine theme tiles run the app's own scenes, and the companions are the app's own art and animation code. The files `assets/scenes-lib.js`, `assets/companions-data.js` and
-`assets/companions-engine.js` are copies made from `index.html`. After the app's scenes or companions change, run `python3 tools/make-website-assets.py` from the repo root
+`assets/companions-engine.js` are copies made from the app's source. They carry only the nine showcased themes' scenes (`SHOWCASE` in `scripts/theme-packs.js`) and only the
+companions the page shows (`data-comp` in `index.html`): every other Pro scene and companion ships only as a server pack (THEME-PACKS.md in the repo root). To showcase another
+theme, add it to `SHOWCASE` and its tile here. After the app's scenes or companions change, run `python3 tools/make-website-assets.py` from the repo root
 and publish the new files. `assets/scenes.js` and `assets/companions.js` are the website's own code. They load the big files only when a tile or companion comes near the
 screen, stop when it is off screen or the tab is hidden, and respect "reduce motion" (no movement, but companions still say a line now and then).
 

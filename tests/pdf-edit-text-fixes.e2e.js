@@ -55,7 +55,7 @@ const SYL = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     await page.evaluate(() => { const m = document.getElementById("toastMsg"); new MutationObserver(() => window.__toast(m.textContent)).observe(m, {childList: true, characterData: true, subtree: true}); });
     const lastToast = () => toasts[toasts.length - 1] || "";
     const shot = async name => { if (SHOTS) { fs.mkdirSync(SHOTS, {recursive: true}); await page.screenshot({path: path.join(SHOTS, name + ".png")}); } };
-    const tool = async id => { if (await page.locator(`.pde-tools > .pde-tool[data-id="${id}"]`).count()) await page.click(`.pde-tools > .pde-tool[data-id="${id}"]`); else { await page.click('[data-act="pde-more"]'); await page.click(`.pde-mi[data-id="${id}"]`); } await page.waitForTimeout(250); };
+    const tool = async id => { if (await page.locator(`.pde-tools > .pde-tool[data-id="${id}"]`).count()) await page.click(`.pde-tools > .pde-tool[data-id="${id}"]`); else { await page.click('[data-act="pde-more"]'); if (await page.locator(`.pde-menu .pde-mi[data-id="${id}"]`).count()) await page.click(`.pde-menu .pde-mi[data-id="${id}"]`); else { await page.click('.pde-menu [data-act="pde-ptools"]'); await page.click(`.pde-ptl[data-id="${id}"]`); } }  /* a PDF Tool: More, then PDF Tools */ await page.waitForTimeout(250); };
     const wordAt = word => page.evaluate(word => {
       const span = [...document.querySelectorAll(".pdr-page .textLayer span")].find(s => s.textContent.includes(word)); if (!span) return null;
       span.scrollIntoView({block: "center"});

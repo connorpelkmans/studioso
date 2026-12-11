@@ -19,7 +19,7 @@ function pomoLoad(){
 }
 let pomo = pomoLoad(), pomoTimer = null;
 // The course this focus time counts for: the task's course, or the course picked with No particular task (studying for the
-// course in general). Focus events carry it, so Insights' focus log and the Study Days heatmap count the time for that course
+// course in general). Focus events carry it, so the focus log (Coach, Focus History) and the Study Days heatmap count the time for that course
 function pomoCourse(){
   const t = pomo.taskId && state.tasks[pomo.taskId];
   if (t) return t.courseId || "";
@@ -432,7 +432,7 @@ function renderPomo(){
   const openTasks = (FOCUS ? FOCUS.ranked.map(x => x.t).filter(t => !t.xs) : []).concat(tasksArr().filter(t => t.status !== "done").sort(sortTasks)).filter((t, i, a) => a.indexOf(t) === i && t.status !== "done" && (canDoNow(t) || t.id === pomo.taskId));
   // first the course, then that course's tasks (No particular task logs the time for the course in general)
   const curCourse = pomoCourse(), pomoTasks = curCourse ? openTasks.filter(t => t.courseId === curCourse) : openTasks;
-  const pomoCourses = allCourses().filter(c => !c.archived || c.id === curCourse);
+  const pomoCourses = allCourses().filter(c => (!c.archived && !c.dropped) || c.id === curCourse);
   const every = Number(cfg.every) || 4, inCycle = pomo.cycle % every;
   const fa = d.contains(document.activeElement) ? document.activeElement : null;
   const keep = !fa ? "" : fa.closest(".pomo-ctl .big") ? ".pomo-ctl .big" : fa.id ? "#" + fa.id : fa.dataset.act ? `[data-act="${fa.dataset.act}"]${fa.dataset.id ? `[data-id="${fa.dataset.id}"]` : ""}` : "";

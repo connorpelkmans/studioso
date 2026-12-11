@@ -15,3 +15,27 @@
 .ap-offday .ap-due{flex:1 1 100%;display:grid;gap:2px;min-width:0}
 .ap-offday .ap-due ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:2px 14px}
 .ap-offday .ap-due li{min-width:0;overflow-wrap:anywhere}
+/* What Changed: one card per exam or assignment */
+.ap-card{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px 12px;margin:0 0 10px;display:grid;gap:6px;min-width:0}
+.ap-card.undone{opacity:.75}
+.ap-card h3{margin:0;font-size:1rem;min-width:0;overflow-wrap:anywhere}
+.ap-card-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ap-sum{margin:0}
+.ap-short{margin:0;color:var(--late,var(--ink))}
+.ap-row{display:flex;gap:8px;flex-wrap:wrap}
+.ap-days{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.ap-days li{display:grid;grid-template-columns:4.5rem minmax(0,1fr) auto;align-items:center;gap:8px;font-size:.85rem}
+.ap-dn{color:var(--muted)}
+.ap-bars{display:grid;gap:2px;min-width:0}
+.ap-bars i{display:block;height:5px;border-radius:3px;min-width:2px}
+.ap-bars i.b{background:var(--line)}
+.ap-bars i.a{background:var(--accent)}
+.ap-ba{white-space:nowrap;color:var(--muted)}
+.ap-ba b{color:var(--ink);font-weight:600}
+.ap-more summary{cursor:pointer;color:var(--muted);font-size:.85rem;padding:2px 0}
+.ap-more .ap-list{margin:6px 0 0}
+.ap-ask .btn.small{white-space:nowrap}
+.ap-pain .pro-badge{margin-left:-2px}
+.ap-pain{position:relative;padding-right:44px}
+.ap-pain .ap-x{position:absolute;top:7px;right:6px}
+.ap-askme{display:flex;margin-top:6px;font-weight:400}

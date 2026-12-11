@@ -284,7 +284,7 @@ function normTask(t){
   }
   if (t.readySnap != null) {
     const r = t.readySnap, num = v => isNum(v) && Number(v) >= 0 && Number(v) <= 100 ? Math.round(Number(v)) : null;
-    if (!r || typeof r !== "object" || !(Number(r.at) > 0)) delete t.readySnap; else t.readySnap = {felt: num(r.felt), measured: num(r.measured), at: Number(r.at)};
+    if (!r || typeof r !== "object" || !(Number(r.at) > 0)) delete t.readySnap; else { t.readySnap = {felt: num(r.felt), measured: num(r.measured), at: Number(r.at)}; if (num(r.forecast) != null) t.readySnap.forecast = num(r.forecast); }
   }
   // a reading's page count (its time comes from the pages and the course's reading pace when it has no hours of its own)
   if (t.pages !== undefined) { const n = Math.round(Number(t.pages)); if (n >= 1 && n <= 5000) t.pages = n; else delete t.pages; }
@@ -296,6 +296,8 @@ function normTask(t){
   if (!Array.isArray(t.dependsOn)) t.dependsOn = [];
   if (!Array.isArray(t.history)) t.history = [];
   t.pct = Math.max(0, Math.min(100, Number(t.pct) || 0));
+  // hours needed can't be negative or not a number (the form's box has no lower limit of its own once typed past)
+  if (t.hours !== null && t.hours !== undefined) { const h = Number(t.hours); t.hours = t.hours !== "" && Number.isFinite(h) && h >= 0 ? h : null; }
   if (!STATUS_LABEL[t.status]) t.status = "todo";
   if (!PRIO[t.priority]) t.priority = "med";
   if (!Array.isArray(t.checklist)) t.checklist = [];

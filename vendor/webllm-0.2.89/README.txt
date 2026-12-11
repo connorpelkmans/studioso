@@ -10,3 +10,5 @@ Used by src/js/01-ai-device.js as the AI on the device where Chrome's built-in A
 (prepare.js copies it); not the phone apps. The worker needs 'wasm-unsafe-eval' and the model host, which _headers allows for this
 folder only. To update: npm pack @mlc-ai/web-llm, copy lib/index.js to web-llm.js, fetch the matching libs for its modelVersion,
 rename the folder, and update WEBLLM_DIR in src/js/01-ai-device.js and the path in _headers.
+Then run node scripts/ai-model-sums.js and paste its WEB_SUMS over the one in src/js/01-ai-device.js: every engine and model
+file is checked against those SHA-256s (and each model is pinned to the Hugging Face commit named there), so they must match.

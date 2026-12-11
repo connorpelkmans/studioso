@@ -100,11 +100,11 @@
   Referrer-Policy: no-referrer
 
 # Gemma 4 E4B, the stronger on-device AI (LiteRT-LM, vendor/litertlm-0.19.0, src/js/01-ai-device.js). Its worker loads LiteRT-LM's
-# WebAssembly from jsDelivr (pinned to 0.19.0; at 23 to 36 MB it's too big to host here), and gets the model from the page as a file
-# already downloaded, so it fetches nothing else.
+# WebAssembly from this folder (Studyboard's own copy of the JSPI builds, about 24 MB each: no other site), and gets the model from the
+# page as a file already downloaded, so it fetches nothing else.
 /vendor/litertlm-0.19.0/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob:; worker-src 'self' blob:
   Cache-Control: public, max-age=2592000, immutable
 
 # The AI on the device where Chrome's built-in AI isn't available (WebLLM, vendor/webllm-0.2.89, src/js/01-ai-device.js). Its worker
@@ -116,3 +116,17 @@
   Cache-Control: public, max-age=2592000, immutable
   ! Referrer-Policy
   Referrer-Policy: no-referrer
+
+# Files that rarely change (fonts, sounds, still pictures, icons, the website's styles, scripts and pictures): a browser that has
+# one uses it for an hour without asking, and after that shows the copy it has while it fetches the new one in the background.
+# Kept short on purpose: an address with no file behind it answers with the app page, so a long life could keep a wrong answer.
+/vendor/fonts/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/sounds/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/stills/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/icons/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/website/assets/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800

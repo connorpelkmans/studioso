@@ -987,8 +987,8 @@ function cleanFile(r) {
   /* Matching the platform courses to yours */
   function autoMatch(bc, not){
     const code = bc.code || codeOf(bc.name);
-    // your active courses first; an archived one before ever making a second copy of a course you already have
-    for (const cs0 of [coursesArr(), allCourses().filter(c => c.archived)]) {
+    // your active courses first; an archived or dropped one before ever making a second copy of a course you already have
+    for (const cs0 of [coursesArr(), allCourses().filter(c => c.archived || c.dropped)]) {
       const cs = not ? cs0.filter(c => c.id !== not) : cs0;
       if (code) { const k = codeKey(code); const c = cs.find(c => c.code && codeKey(c.code) === k) || cs.find(c => codeKey(c.name).includes(k) || (c.code && codeKey(c.code).includes(k))); if (c) return c.id; }
       const nm = courseName(bc.name, code).toLowerCase();
@@ -3247,7 +3247,7 @@ body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(sa
     const on = ALL().filter(L => L.connected());
     const imp = `<button class="btn small" data-act="import-syllabus">Import a Syllabus</button></div>`;
     if (!coursesArr().length) return html.includes('data-act="lms-open"') ? html : html.replace(imp, m => m.replace("</div>", ` <button class="btn small" data-act="lms-open">Connect a School Site</button></div>`));
-    // after Insights, so Insights sits first on the left like on Grades, and the school site button joins the group on the right
+    // after Coach, so Coach sits first on the left like on Grades, and the school site button joins the group on the right
     if (on.length) return html.replace(html.includes("<!--sites-->") ? "<!--sites-->" : "<h2>Your Courses</h2>", m => m + `<button class="btn small" data-act="${on.length === 1 ? on[0].P.k + "-open" : "lms-open"}">${esc(on.length === 1 ? on[0].P.name : "School Sites")}</button>`);
     return html.replace(`<!--term-->`, m => `<div class="term-bar lms-bar"><span title="Brings in your courses, due dates and grades"><b>Connect Canvas, Brightspace or Blackboard</b></span><button class="btn small" data-act="lms-open">Connect</button></div>` + m);
   };
@@ -3263,7 +3263,10 @@ body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(sa
     if ((ui.courseTab === "grades" || ui.courseTab === "lectures") && ui.courseTabFor === c.id) return html;
     let cards = "", staff = "";
     ALL().forEach(L => { try { cards += L.courseCard(c); staff += L.staffHtml(c); } catch(e) { console.warn(L.P.id + ": card", e); } });
-    const html2 = staff ? html.replace(/<!--team-->[\s\S]*?<!--\/team-->/, () => courseTeamHtml(c, staff)) : html;
+    let html2 = staff ? html.replace(/<!--team-->[\s\S]*?<!--\/team-->/, () => courseTeamHtml(c, staff)) : html;
+    // the header's teaching team line names the school site's staff too
+    if (staff) { const ppl = [...staff.matchAll(/<b>([^<]*)<\/b><span class="mini">([^<]*)<\/span>/g)].map(m => ({name: m[1].replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"'), role: m[2]}));
+      if (ppl.length) html2 = html2.replace(/<!--team-head-->[\s\S]*?<!--\/team-head-->/, () => courseTeamLine(ppl)); }
     if (!cards) return html2;
     html = html2;
     // at the end of the main column, under the course's own work

@@ -139,7 +139,7 @@ Guideline 4.8: an app that offers a third-party or social login must also offer 
 > **Account deletion:** Settings > Account > Delete Account.
 > **Data:** no tracking, no advertising, no analytics SDKs.
 
-Also provide: screenshots for each device size you claim (6.9" and 6.5" iPhone, 13" iPad if universal; Mac 2880 x 1800), an app preview video (optional), description, keywords, promotional text, "What's New", copyright, and the support, marketing and privacy URLs.
+Also provide: screenshots for each device size you claim (6.9" and 6.5" iPhone, 13" iPad if universal; Mac 2880 x 1800), an app preview video (optional), description, keywords, promotional text, "What's New", copyright, and the support, marketing and privacy URLs. The name, subtitle, promotional text, keywords and description to paste are in `build-resources/mac-listing/LISTING.md` (the same text serves the iPhone and iPad version), led by the positioning in `POSITIONING.md`.
 
 ### 5b. Siri, App Intents, share extension and App Groups (only if the quick-capture sources in `ios-wrapper/native/` are shipped)
 

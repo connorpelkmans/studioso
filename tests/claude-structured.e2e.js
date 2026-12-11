@@ -45,7 +45,7 @@ const SEED = {v: 2, updated: 1, tasks: [], files: [], notes: [], settings: {}, c
     await page.goto(base); await page.waitForFunction(() => window.__sbSync); await page.waitForTimeout(500);
     await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "fc-ai-cards"; document.body.appendChild(b); b.click(); b.remove(); });
     await page.waitForSelector("#aiGo");
-    if (!(await page.evaluate(() => { const d = document.getElementById("aiPasteD"); return !d || d.open; }))) await page.click("#aiPasteD summary");
+    await page.click('[data-mk-tab="paste"]');
     await page.fill("#aiPaste", TEXT);
     if (await page.locator("#aiCourse").count()) await page.selectOption("#aiCourse", "c1");
     await page.click("#aiGo");

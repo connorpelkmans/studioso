@@ -197,12 +197,28 @@ const SFX = (() => {
   let DEC = null;
   // decoded with an offline context: it needs no sound output, so loading never wakes the device's audio
   const decoder = () => { if (DEC) return DEC; try { const C = window.OfflineAudioContext || window.webkitOfflineAudioContext; DEC = C ? new C(1, 1, 44100) : null; } catch (e) { DEC = null; } return DEC; };
+  // A sound from a pack: the theme's own one is in the theme's pack (here whenever the theme is), the event sounds in the "sfx"
+  // pack, asked for the same way the theme was (the account's own, or alongside a preview, which the server doesn't count again)
+  async function packFile(name){
+    const P = window.SBPACKS;
+    let ab = P.file(name);
+    if (!ab && /^ev\//.test(name)) {
+      const r = P.rec(document.documentElement.dataset.skin || "");
+      if (r) { if (r.kind === "preview") await P.preview("sfx"); else await P.want("sfx"); }
+      ab = P.file(name);
+    }
+    if (!ab) throw new Error("sfx: no pack for " + name);
+    return ab;
+  }
   function load(file){
     if (BUF.has(file)) return Promise.resolve(BUF.get(file));
     if (LOADING.has(file)) return LOADING.get(file);
     // (a page opened straight from a file can't fetch anything: the Web Audio versions play there instead, with no errors)
     const d = decoder(); if (!d || typeof fetch !== "function" || location.protocol === "file:") return Promise.resolve(null);
-    const p = fetch(DIR + file + ".mp3").then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error("sfx " + r.status)))
+    // a Pro theme's own sound and its animation's event sounds come in packs (20-packs.js, THEME-PACKS.md), not from sounds/
+    const packed = /^(theme|ev)\//.test(file);
+    if (packed && !window.SBPACKS) return Promise.resolve(null);
+    const p = (packed ? packFile(file + ".mp3") : fetch(DIR + file + ".mp3").then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error("sfx " + r.status))))
       .then(ab => new Promise((res, rej) => { const q = d.decodeAudioData(ab, res, rej); if (q && typeof q.then === "function") q.then(res, rej); }))
       .then(b => { BUF.set(file, b); LOADING.delete(file); return b; }, () => { LOADING.delete(file); return null; });
     LOADING.set(file, p); return p;

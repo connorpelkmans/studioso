@@ -6,3 +6,6 @@
 *.css  text eol=lf
 *.json text eol=lf
 *.md   text eol=lf
+
+# LiteRT-LM's WebAssembly and its loaders are kept byte for byte as published (their SHA-256s are checked: tests/ai-e4b.e2e.js)
+vendor/litertlm-0.19.0/wasm/* -text

@@ -93,6 +93,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(StudyboardFocusActivityPlugin::class.java) // Focus notification (section 9)
         registerPlugin(StudyboardFocusGuardPlugin::class.java)   // Do Not Disturb during Focus (section 10)
         registerPlugin(StudyboardNotifActionsPlugin::class.java) // Mark Done / Snooze on reminders (section 11)
+        registerPlugin(StudyboardAttestPlugin::class.java)       // Play Integrity app check for Studyboard AI (section "App check")
         super.onCreate(savedInstanceState)
     }
 }
@@ -245,6 +246,17 @@ receive reminders but not show them: Android push was off until now (`PUSH_READY
 
 Check on a device: send a test reminder for a task, press Mark Done with the app closed, open the app (the task is done); press Snooze
 in airplane mode (it comes back an hour later); repeat both from a paired Wear OS watch.
+
+## 12. App check for Studyboard AI: Play Integrity (UNTESTED on a device)
+
+`app/src/main/java/com/studyboardapp/studyboard/attest/StudyboardAttestPlugin.kt` (the Capacitor plugin `StudyboardAttest`) gets a
+Play Integrity token (standard request) over a one-time challenge from Studyboard's AI server, so modified apps, emulators, rooted
+phones and scripts can't use the free AI (`cloudflare/ai-pro/README.md`, "App check"). `npm run android:build` copies it, registers it
+in `MainActivity` and adds `com.google.android.play:integrity:1.4.0` (check for a newer 1.x). No manifest change or permission.
+1. Google Cloud: enable the **Google Play Integrity API** in a project; Play Console > App integrity: link that project. The server
+   sends the project's number to the app with each challenge (`ATTEST_GCP_PROJECT_NUMBER`), so nothing is hard-coded here.
+2. Test: Play Integrity only says `PLAY_RECOGNIZED` for an install from Google Play (internal testing track is fine), not a debug
+   build from Android Studio, which is reported `app_not_recognized` in the Worker's counts.
 
 ## Optional later: Gemini AppFunctions
 

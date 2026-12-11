@@ -27,9 +27,9 @@
 /* the line being said now */
 .rp-on{background:color-mix(in srgb,var(--accent) 14%,transparent);border-radius:8px;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 14%,transparent)}
 .rp-chip.rp-on{background:var(--accent);color:var(--accent-ink,#fff);box-shadow:none}
-.rp-doc .rp-para,.rp-doc li{transition:background-color .2s}
+.rp-doc .rp-para,.rp-doc li{transition:background-color var(--mo-3) var(--mo-ease)}
 /* each sentence of the transcript plays from its moment */
-.rp-sent{cursor:pointer;border-radius:4px;transition:background-color .2s}
+.rp-sent{cursor:pointer;border-radius:4px;transition:background-color var(--mo-3) var(--mo-ease)}
 .rp-sent:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .rp-sent:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .rp-sent.rp-on{box-shadow:none;border-radius:4px}
@@ -42,7 +42,7 @@
 .rp-ihead .btn{flex:none;display:inline-flex;align-items:center;gap:6px}
 .rp-fixhint{margin:0 0 8px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
 .rp-lines{list-style:none;margin:0;padding:0;display:grid;gap:2px}
-.rp-line{display:flex;align-items:flex-start;gap:8px;padding:6px 6px;line-height:1.45;transition:background-color .2s}
+.rp-line{display:flex;align-items:flex-start;gap:8px;padding:6px 6px;line-height:1.45;transition:background-color var(--mo-3) var(--mo-ease)}
 .rp-line .rp-chip{flex:none;margin-top:1px}
 .rp-line .rp-txt{min-width:0;overflow-wrap:anywhere}
 .rp-line.untimed .rp-txt{color:var(--muted)}

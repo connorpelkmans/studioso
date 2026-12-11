@@ -207,7 +207,10 @@
     if (dlg.open && dlg.querySelector(`[data-id="${CSS.escape(id)}"]`)) return;
     taskForm(t);
   }
+  // Desktop app: the new version is downloaded; the app saves, closes, and opens again as the new one
+  function updateNow(){ try { toast("Restarting to update…"); DESK.setDesktopSetting("installUpdate", true); } catch (e) {} }
   function doAction(a, arg){
+    if (a === "update-ready") { if (DESK_OK && /^\d+\.\d+\.\d+$/.test(String(arg))) toast("Studyboard " + arg + " is ready", null, {label: "Restart to Update", fn: updateNow}, {close: true}); return; }
     if (WV && !["toggle", "done", "task"].includes(a)) { location.href = location.pathname + (a === "task" ? "?task=" + encodeURIComponent(arg) : "?action=" + encodeURIComponent(a)); return; }
     switch (a) {
       case "quickadd":
@@ -292,12 +295,17 @@
     const paused = c.pausedUntil && c.pausedUntil > Date.now();
     const fsRow = DESK.fullscreen ? `<div class="cap-row"><span style="flex:1;font-weight:600">Full Screen<span class="sub">Fill the whole screen with Studyboard. Press ${mac ? "Ctrl+Cmd+F" : "F11"} to switch any time.</span></span><button class="btn small" data-act="sbw-fs">${document.body.classList.contains("fs") ? "Exit Full Screen" : "Full Screen"}</button></div>` : "";
     const up = c.update && c.update.version ? `<div class="cap-row"><span style="flex:1;font-weight:600">Update Available<span class="sub">Version ${esc(c.update.version)} is out (you have ${esc(c.update.current || "")}). Download it and open it to update; your things stay where they are.</span></span><button class="btn small" data-act="sbw-update">Download</button></div>` : "";
-    return `${up}${fsRow}<div class="cap-row"><span style="flex:1;font-weight:600">Keep Running in the Background<span class="sub">${c.tray === false ? "The tray icon isn't available on this computer, so closing the window closes Studyboard." : `Closing the window keeps Studyboard in the ${where}, so reminders and the Today widget keep working. Choose Quit Studyboard from its icon to close it all the way.`}</span></span>${c.tray === false ? "" : tog("background", c.background !== false, "Keep Running in the Background")}</div>
+    if (c.update && c.update.version && c.update.ready) return upReady(c.update) + rest();
+    return up + rest();
+    function upReady(u){ return `<div class="cap-row"><span style="flex:1;font-weight:600">Update Ready<span class="sub">Version ${esc(u.version)} is downloaded (you have ${esc(u.current || "")}). Restart Studyboard to finish; your things stay where they are.</span></span><button class="btn small primary" data-act="sbw-update-now">Restart to Update</button></div>`; }
+    function rest(){
+    return `${fsRow}<div class="cap-row"><span style="flex:1;font-weight:600">Keep Running in the Background<span class="sub">${c.tray === false ? "The tray icon isn't available on this computer, so closing the window closes Studyboard." : `Closing the window keeps Studyboard in the ${where}, so reminders and the Today widget keep working. Choose Quit Studyboard from its icon to close it all the way.`}</span></span>${c.tray === false ? "" : tog("background", c.background !== false, "Keep Running in the Background")}</div>
       ${c.canLogin ? `<div class="cap-row"><span style="flex:1;font-weight:600">Start When I Sign In to My Computer<span class="sub">Studyboard starts quietly in the ${where}, ready with your reminders.</span></span>${tog("openAtLogin", !!c.openAtLogin, "Start When I Sign In to My Computer")}</div>` : ""}
       ${c.startupSettings && DESK.openStartupSettings ? `<div class="cap-row"><span style="flex:1;font-weight:600">Start When I Sign In to My Computer<span class="sub">Windows decides this for apps from the Microsoft Store. Turn Studyboard on under Settings, Apps, Startup.</span></span><button class="btn small" data-act="sbw-startup">Open Startup Settings</button></div>` : ""}
       <div class="cap-row"><span style="flex:1;font-weight:600">Today Widget<span class="sub">A small window with Do This Next, today's list, flashcards due and your streak. Drag it by the top, resize it from the edges.</span></span>${tog("widget", !!c.widget, "Show Today Widget")}</div>
       <div class="cap-row"><span style="flex:1;font-weight:600">Keep the Widget on Top<span class="sub">The widget stays above other windows.</span></span>${tog("widgetPinned", !!c.widgetPinned, "Keep the Widget on Top")}</div>
       <div class="cap-row"><span style="flex:1;font-weight:600">Reminders<span class="sub">${paused ? `Paused until ${esc(new Date(c.pausedUntil).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}))}. Reminders that come up meanwhile are shown when the pause ends.` : c.notifications === false ? "This computer doesn't allow notifications from Studyboard. Turn them on in your system settings." : `Shown as ${mac ? "Mac" : "Windows"} notifications, even with the window closed. You can pause them for an hour from the ${where} icon.`}</span></span>${paused ? `<button class="btn small" data-act="sbw-resume">Resume</button>` : `<button class="btn small" data-act="sbw-pause">Pause 1 Hour</button>`}</div>`;
+    }
   }
   // Inside the App Store / Google Play apps (Capacitor) the web-only steps
   const NATIVE_APP = (() => { try { const C = window.Capacitor; return !!(C && typeof C.isNativePlatform === "function" && C.isNativePlatform()); } catch (e) { return false; } })();
@@ -346,6 +354,7 @@
     if (act === "sbw-resume") { setDesk("pauseReminders", 0); toast("Reminders are back on"); return true; }
     if (act === "sbw-startup") { try { DESK.openStartupSettings(); } catch (e) {} return true; }
     if (act === "sbw-fs") { try { DESK.fullscreen(); } catch (e) {} return true; }
+    if (act === "sbw-update-now") { updateNow(); return true; }
     if (act === "sbw-update") { const u = deskCfg && deskCfg.update; if (u && u.url) window.open(u.url, "_blank"); return true; }
     return false;
   });

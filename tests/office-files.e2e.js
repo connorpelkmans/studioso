@@ -52,7 +52,7 @@ const cachePut = (page, list) => page.evaluate(list => new Promise((res, rej) =>
 
     /* Free plan */
     const {ctx, page} = await open(free);
-    ok(await page.locator('.frow[data-fid="fd"] .ficon.k-doc').count() === 1 && await page.locator('.frow[data-fid="fp"] .ficon.k-slides').count() === 1, "Word and PowerPoint files get their own icons");
+    ok(await page.locator('.frow[data-fid="fd"] .ficon.k-app img[src^="data:image/svg+xml"]').count() === 1 && await page.locator('.frow[data-fid="fp"] .ficon.k-slides').count() === 1, "Word files show Word's own icon, PowerPoint files their own tile");
     // reading (and highlighting) Office files is free, so the row offers the reader; the plain Preview is still drawn the same way
     ok(await page.locator('.frow[data-fid="fd"] [data-act="pdr-open"]').count() >= 1, "a Word file can be read on the free plan");
     // the plain Preview shows where the reader isn't available: stand that in by hiding canRead while it opens
@@ -98,7 +98,6 @@ const cachePut = (page, list) => page.evaluate(list => new Promise((res, rej) =>
     ok(rd.pages >= 1 && /of \d/.test(rd.of) && /Slide 1/.test(rd.label), "the reader shows the slides: " + JSON.stringify(rd));
     ok(!rd.edit && !rd.dl, "PDF-only tools (Edit, Download PDF) aren't offered for slides");
     // Highlight a word on the slide
-    await pp.click('[data-act="pdr-mode"][data-id="mark"]'); await pp.waitForTimeout(150);
     const sel = await pp.evaluate(() => {
       const w = document.createTreeWalker(document.querySelector(".pdr-page .pdr-office"), NodeFilter.SHOW_TEXT); let t;
       while ((t = w.nextNode())) if (t.data.trim().length > 3) break;

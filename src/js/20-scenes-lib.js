@@ -7689,7 +7689,8 @@ SCENES.volcano = function (W, H, dk, rnd) {
   add(mid, 'e', rk, dk ? '#160E16' : '#2A2426'); add(mid, 'f', rkh, dk ? '#3A2630' : '#5A5052'); add(mid, 'g', vine, dk ? '#22382A' : '#4E9A4E'); add(mid, 'h', vfl, dk ? '#B88AD8' : '#E9A8F0');
   var palms = ph ? [[0.02, 0.12, 0.42, 30], [0.98, 0.84, 0.5, -26]] : [[0.05, 0.15, 0.36, 46], [-0.01, 0.05, 0.5, 22], [0.98, 0.9, 0.42, -34]], tr = '', rings = '', crowns = [];
   palms.forEach(function (q) { var x0 = W * q[0], x1 = W * q[1], y1 = H * q[2], T = n1_trunk(x0, H + 20, x1, y1, q[3] * S, (ph ? 9 : 14) * S, (ph ? 5 : 8) * S); tr += T.d; rings += T.rings; crowns.push({x: x1, y: y1, L: (ph ? 70 : 120) * S, ph: rnd() * 6.28}); });
-  add(near, 'a', tr, dk ? '#4A3036' : '#9A7452'); stk(near, 's', rings, dk ? 'rgba(20,10,16,0.5)' : 'rgba(90,60,40,0.45)', ph ? 1.2 : 2);
+  // on the layer behind the bushes: its ring lines are strokes, and strokes paint after every fill of their layer, so on the bushes' layer they crossed the flowers
+  add(mid, 'i', tr, dk ? '#4A3036' : '#9A7452'); stk(mid, 's', rings, dk ? 'rgba(20,10,16,0.5)' : 'rgba(90,60,40,0.45)', ph ? 1.2 : 2);
   var bl = '', bl2 = '', fl = '', fc = '';
   function bush(x, y, s) { for (var k = 0; k < 9; k++) { var a = -170 + k * 20 + (rnd() - 0.5) * 12; var lf = n1_leaf(x + (rnd() - 0.5) * 10 * s, y, (30 + rnd() * 18) * s, 9 * s, a); if (k % 2) bl += lf; else bl2 += lf; } for (k = 0; k < 3; k++) { var fx = x + (k - 1) * 22 * s + (rnd() - 0.5) * 8, fy = y - (22 + rnd() * 16) * s, fr = 8 * s; for (var m = 0; m < 5; m++) { var b = m / 5 * 6.283 + rnd(); fl += n1_C(fx + Math.cos(b) * fr * 0.6, fy + Math.sin(b) * fr * 0.6, fr * 0.6); } fc += n1_C(fx, fy, fr * 0.28); } }
   (ph ? [[0.1, 1.0, 1.1], [0.5, 1.03, 0.8], [0.9, 1.0, 1.1]] : [[0.08, 1.0, 1.7], [0.22, 1.02, 1.2], [0.4, 1.04, 0.9], [0.62, 1.04, 1.0], [0.8, 1.02, 1.3], [0.95, 1.0, 1.6]]).forEach(function (q) { bush(W * q[0], H * q[1], q[2] * S); });

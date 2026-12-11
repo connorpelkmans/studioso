@@ -3,6 +3,9 @@
 # browser tests are left out on purpose: almost every run of them is cancelled by the next push, so waiting on them would mean
 # nothing ever merges.)
 #
+# It runs when a Tests run ends, when a pull request is opened (or reopened, marked ready, or loses the "no-auto-merge" label), and
+# every 15 minutes as a fallback (GitHub often skips scheduled runs, so that one can't be relied on).
+#
 # To keep a pull request from merging by itself, give it the "no-auto-merge" label (or make it a draft).
 #
 # A merge made with this workflow's token doesn't start the workflows that a push to main normally starts, so after merging this
@@ -13,6 +16,11 @@ on:
   workflow_run:
     workflows: [Tests]
     types: [completed]
+  # a pull request opened after its branch's tests already passed: no Tests run ends after it opens, so check it straight away.
+  # (pull_request_target runs this file from main with main's token; nothing from the pull request is checked out or run)
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, ready_for_review, unlabeled]
   schedule:
     - cron: "*/15 * * * *"   # in case a run's ending was missed
   workflow_dispatch:

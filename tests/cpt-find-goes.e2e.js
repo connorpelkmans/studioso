@@ -18,7 +18,7 @@ const SEED = {v: 2, updated: 1, courses: [], tasks: [], files: [], events: [], d
   try {
     for (const [w, h, label] of [[390, 844, "phone"], [1280, 900, "computer"]]) {
       const ctx = await browser.newContext(w < 700 ? {serviceWorkers: "block", viewport: {width: w, height: h}, hasTouch: true, isMobile: true} : {serviceWorkers: "block", viewport: {width: w, height: h}});
-      await ctx.addInitScript(s => { window.__SB_TEST = true; try { localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1");
+      await ctx.addInitScript(s => { window.__SB_TEST = true; window.__SB_ADULT = true; try { localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1");
         if (!localStorage.getItem("coursework:v2")) localStorage.setItem("coursework:v2", JSON.stringify(s));
         localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } catch (e) {} }, SEED);
       await ctx.route(/generativelanguage\.googleapis\.com/, route => route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify({intent: "find_notes", topic: "group meeting on discord", answer: "Here it is."})}]}, finishReason: "STOP"}]})}));

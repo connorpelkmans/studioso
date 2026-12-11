@@ -10,6 +10,9 @@
   const SUBS = {themes: "Plain colors, scenes and seasons for your whole board", collections: "A theme with everything that matches it", cards: "How your cards look while you study", notes: "The shape of your sticky notes", pins: "What holds your notes to the board", stickers: "Drag them onto your sticky notes", companions: "They live on your board and cheer you on", maps: "A look for your concept maps: background, boxes and lines"};
   const KEEP = {};
   let VIEW = "home", Q = "", LOOK = null, OPEN = "", LDARK = null;
+  // Build Your Look: the slots whose whole list is showing (See All opens it here, so you keep your place in the look)
+  const MORE = {};
+  let LOOK0 = null;
 
   /* ---------- What's in the shop ---------- */
   const T = () => window.SBTP || null;
@@ -210,6 +213,7 @@
       const c = cfg(), r = rec(c.skin);
       LOOK = {skin: c.skin, comp: curComp(), card: cardStyleOf(null), note: noteShapeOf(null), pin: notePinOf(null), cm: CM() ? CM().current() : ""};
       if (LOOK.card === "theme") LOOK.card = (r && r.card) || "index";
+      LOOK0 = Object.assign({}, LOOK);   // as it was on the board, so Done only puts on what was changed
     }
     if (kind === "skin") matchTo(id);
     else if (kind === "comp") { const c = allComps().find(x => x.id === id); if (c && c.theme && c.theme !== "plain" && SKINS.some(s => s.id === c.theme) && c.theme !== LOOK.skin) matchTo(c.theme); LOOK.comp = id; }
@@ -267,8 +271,8 @@
         <button type="button" class="sbh-slot-h" data-act="sbh-slot" data-id="${slot}" aria-expanded="${open}"><span class="sbh-pic sbh-k-${kind}">${id ? pic(kind, id, 1) : ""}</span><span class="sbh-slot-t"><em>${label}</em><b>${n ? esc(n) : "None"}</b></span>${!id ? "" : kind === "comp" || (tp.length && !has("pin", id)) ? themeTag : tag(kind, id)}</button>
         ${open && cs.length > 1 ? `<p class="mini sbh-opt-note">All ${cs.length} come with the ${esc(ths ? ths.name : "")} theme. Pick the one on your board:</p>` : ""}
         ${open && tp.length > 1 ? `<p class="mini sbh-opt-note">All ${tp.length} come with the ${esc(ths ? ths.name : "")} theme. Pick the one your notes use, or any other pin:</p>` : ""}
-        ${open ? `<div class="sbh-opts">${slot === "comp" && !opts.length ? `<p class="mini">This theme has no companions of its own.</p>` : ""}${opts.slice(0, 30).map(o => `<button type="button" class="sbh-opt sbh-k-${kind}${o === id ? " on" : ""}" data-act="sbh-pick" data-slot="${slot}" data-id="${esc(o)}" aria-pressed="${o === id}" title="${esc(nameOf(kind, o))}" aria-label="${esc(nameOf(kind, o))}">${pic(kind, o, 1)}</button>`).join("")}</div>
-          ${opts.length > 30 && slot !== "cm" ? `<button type="button" class="link-btn sbh-more" data-act="sbh-go" data-id="${({skin: "themes", card: "cards", comp: "companions", note: "notes", pin: "pins"})[slot] || "themes"}">See All ${NAMES[({skin: "themes", card: "cards", comp: "companions", note: "notes", pin: "pins"})[slot] || "themes"]}</button>` : ""}` : ""}
+        ${open ? `<div class="sbh-opts${MORE[slot] ? " all" : ""}">${slot === "comp" && !opts.length ? `<p class="mini">This theme has no companions of its own.</p>` : ""}${opts.slice(0, MORE[slot] ? opts.length : 30).map(o => `<button type="button" class="sbh-opt sbh-k-${kind}${o === id ? " on" : ""}" data-act="sbh-pick" data-slot="${slot}" data-id="${esc(o)}" aria-pressed="${o === id}" title="${esc(nameOf(kind, o))}" aria-label="${esc(nameOf(kind, o))}">${pic(kind, o, 1)}</button>`).join("")}</div>
+          ${opts.length > 30 && slot !== "cm" ? `<button type="button" class="link-btn sbh-more" data-act="sbh-more" data-id="${slot}" aria-expanded="${!!MORE[slot]}">${MORE[slot] ? "Show Fewer" : `See All ${opts.length} ${esc(NAMES[({skin: "themes", card: "cards", comp: "companions", note: "notes", pin: "pins"})[slot] || "themes"])}`}</button>` : ""}` : ""}
       </div>`;
     }).join("");
     // A bundle: the theme (with its whole Collection) plus the flashcard style, note shape and pin picked, for one Collection price
@@ -301,7 +305,8 @@
       <div class="sbh-look-r">${slots}<div class="sbh-spacer"></div>${sum}${acts}</div></div>`;
   }
   // Wear: every piece the student has goes on; the rest is left as it was
-  function wear(){
+  // quiet: Done in Build Your Look puts on what you built (the pieces that are yours) as it closes, with no toast or redraw when nothing changed
+  function wear(quiet){
     const c = cfg(), patch = {};
     const skinOk = owns("skin", LOOK.skin);
     if (skinOk && c.skin !== LOOK.skin) patch.skin = LOOK.skin;
@@ -309,12 +314,22 @@
     if (LOOK.note && owns("note", LOOK.note)) { patch.note = LOOK.note; patch.noteAuto = false; patch.notePicked = true; }
     if (LOOK.pin && owns("pin", LOOK.pin)) { patch.pin = LOOK.pin; patch.pinAuto = false; patch.pinPicked = true; }
     if (LOOK.cm && cmOwns(LOOK.cm)) patch.cmPack = LOOK.cm;
+    if (quiet && LOOK0) { [["skin", ["skin"]], ["card", ["card", "cardAuto"]], ["note", ["note", "noteAuto", "notePicked"]], ["pin", ["pin", "pinAuto", "pinPicked"]], ["cm", ["cmPack"]]].forEach(([k, ks]) => { if (LOOK[k] === LOOK0[k]) ks.forEach(x => delete patch[x]); }); }
+    const slot0 = compsOf(LOOK.skin).indexOf(LOOK.comp), compGo = skinOk && LOOK.comp && slot0 >= 0 && owns("comp", LOOK.comp) && !(quiet && LOOK0 && LOOK.comp === LOOK0.comp && LOOK.skin === LOOK0.skin);
+    if (quiet && !Object.keys(patch).length && !compGo) return false;
     if (Object.keys(patch).length) { saveStyle(patch); if (patch.skin) try { applySkin(); } catch (e) {} }
-    const slot = compsOf(LOOK.skin).indexOf(LOOK.comp);
-    if (skinOk && LOOK.comp && slot >= 0 && owns("comp", LOOK.comp)) run("comp-theme", {skin: LOOK.skin, slot: String(slot)});
+    if (compGo) run("comp-theme", {skin: LOOK.skin, slot: String(slot0)});
+    LOOK0 = Object.assign({}, LOOK);
     render(); toast("Your new look is on");
-    draw();
+    if (!quiet) draw();
+    return true;
   }
+  // Done (the shop's footer button) while building a look: what you built goes on as the shop closes. The X still just closes.
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest('[data-act="close"]');
+    if (!b || VIEW !== "look" || !LOOK || b.closest(".sheet-head") || !b.closest("dialog") || !b.closest("dialog").querySelector(".sbh-look-l")) return;
+    try { wear(true); } catch (x) { console.warn("look", x); }
+  }, true);
   const run = (act, data) => { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = act; Object.assign(b.dataset, data || {}); document.body.appendChild(b); try { b.click(); } finally { b.remove(); } };
 
   /* ---------- Putting it on the sheet ---------- */
@@ -460,6 +475,10 @@
     if (act === "shop-use" && el.dataset.kind === "sticker" && el.closest(".sheet.shop.sbh-on") && owns("sticker", el.dataset.id)) { stkPeek(el.dataset.id, el); return true; }
     if (act === "sbh-stk-x") { stkPeek(null); return true; }
     if (act === "sbh-stk-notes") { stkPeek(null); if (dlg.open) dlg.close(); ui.tab = "notes"; try { ui.envOpen = true; localStorage.setItem("studyboard:env", "1"); } catch (e) {} render(); return true; }
+    // See All in Build Your Look: the whole list opens in place; Show Fewer folds it back to where the button was
+    if (act === "sbh-more") { const k = el.dataset.id; MORE[k] = !MORE[k]; const top = el.getBoundingClientRect().top; draw();
+      if (!MORE[k]) { const b = document.querySelector(`.sbh-more[data-id="${k}"]`); if (b) { const sc = b.closest(".sheet-body, .sbh-look-l, dialog") || document.scrollingElement; try { sc.scrollTop += b.getBoundingClientRect().top - top; } catch (e) {} } }
+      return true; }
     if (act === "sbh-slot") { OPEN = OPEN === el.dataset.id ? "" : el.dataset.id; draw(); return true; }
     if (act === "sbh-pick") { const s = el.dataset.slot, id = el.dataset.id; if (s === "skin") matchTo(id); else LOOK[s] = id; draw(); return true; }
     if (act === "sbh-dark") { LDARK = el.dataset.id === "1"; draw(); return true; }

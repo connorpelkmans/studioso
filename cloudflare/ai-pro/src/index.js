@@ -2,11 +2,25 @@
 import { DurableObject } from "cloudflare:workers";
 import Anthropic from "@anthropic-ai/sdk";
 import { FreeAllowance, FIRST_DECK_MODEL } from "./first-deck.js";
-import { Meter, Totals, Seen, handle, verifyUser, planOf, trialEndOf, ageOf, studentCapOf, WHISPER_MODEL, EMBED_MODEL, YT } from "./pro.js";
+import { Meter, Totals, Seen, Starter, handle, verifyUser, planOf, trialEndOf, ageOf, studentCapOf, setupOf, starterKeyOf, takeRunOf, starterCohort, WHISPER_MODEL, EMBED_MODEL, YT } from "./pro.js";
+import { AttestStore, attestRoute, attestDeps, withAttestCors } from "./attest.js";
 
 // One per student, named by their Supabase user id
 export class StudentMeter extends DurableObject {
-  constructor(ctx, env) { super(ctx, env); this.m = new Meter(ctx.storage); }
+  constructor(ctx, env) { super(ctx, env); this.m = new Meter(ctx.storage); this.st = new Starter(ctx.storage); }
+  // Starter AI's ledger, in the same storage (key "starter"; Delete My Account's "gone" closes it too)
+  starterReserve(cost, bucket, lim) { return this.st.reserve(cost, bucket, lim); }
+  starterSettle(id, actual) { return this.st.settle(id, actual); }
+  starterStatus(lim) { return this.st.status(lim); }
+  starterTouch(lim) { return this.st.touch(lim); }
+  starterBonus() { return this.st.hasBonus(); }
+  starterBorn(created) { return this.st.bornAt(created); }
+  starterClaimed() { return this.st.isClaimed(); }
+  starterSetClaimed() { return this.st.setClaimed(); }
+  starterFacts() { return this.st.facts(); }
+  starterPaid() { return this.st.paid(); }
+  // the window's end (set at the first spend): the student is counted, once, in the owner's conversion figures (counts only)
+  async alarm() { const c = await this.st.ended(); if (c) await starterCohort(deps0(this.env), c, "ended"); }
   reserve(cost, lim) { return this.m.reserve(cost, lim); }
   settle(id, actual) { return this.m.settle(id, actual); }
   status(lim) { return this.m.status(lim); }
@@ -20,9 +34,15 @@ export class StudentMeter extends DurableObject {
 
 // One per UTC day: the owner's usage totals (counts only). Under the name "s:<day>", that day's seen-students hashes instead (Seen),
 // which delete themselves two days later (alarm), leaving only the counts in the day's totals.
+// The owner's Starter AI figures go to the day's totals and, with SUPABASE_SERVICE_KEY set, to studyboard_starter_daily
+// (supabase-starter-analytics.sql) through studyboard_starter_add, which only the service role may call
+const starterDb = env => env.SUPABASE_SERVICE_KEY ? async rows => { await fetch(String(env.SUPABASE_URL).replace(/\/+$/, "") + "/rest/v1/rpc/studyboard_starter_add",
+  { method: "POST", headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ p_rows: rows }) }).catch(() => {}); } : null;
+const deps0 = env => ({ totals: day => env.TOTALS.getByName("t:" + day), starterDb: starterDb(env), now: () => Date.now() });
 export class DayTotals extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.t = new Totals(ctx.storage); this.a = new FreeAllowance(ctx.storage, () => this.t.read()); this.seenSet = new Seen(ctx.storage); }
   add(kind, task, usage, cost, group, platform) { return this.t.add(kind, task, usage, cost, group, platform); }
+  starter(kind, key, n, cost) { return this.t.starter(kind, key, n, cost); }
   tally(group, field, platform) { return this.t.tally(group, field, platform); }
   mark(group, h, platform) { return this.seenSet.mark(group, h, platform); }
   read() { return this.t.read(); }
@@ -38,6 +58,20 @@ export class DayTotals extends DurableObject {
   async alarm() { await this.ctx.storage.deleteAll(); }
 }
 
+// The app check (attest.js): one per student ("u:<id>": App Attest keys, one-time challenges) and one per UTC day ("log:<day>": counts only)
+export class AttestKeys extends DurableObject {
+  constructor(ctx, env) { super(ctx, env); this.a = new AttestStore(ctx.storage); }
+  newChallenge(now) { return this.a.newChallenge(now); }
+  takeChallenge(c, now) { return this.a.takeChallenge(c, now); }
+  attempt(day, max) { return this.a.attempt(day, max); }
+  getKey(id) { return this.a.getKey(id); }
+  putKey(id, rec) { return this.a.putKey(id, rec); }
+  bump(id, counter) { return this.a.bump(id, counter); }
+  forget() { return this.a.forget(); }
+  count(kind, platform, reason) { return this.a.count(kind, platform, reason); }
+  read() { return this.a.read(); }
+}
+
 const b64 = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
 // AI Gateway, paid with Cloudflare's Unified Billing: Cloudflare's own provider keys, billed to this Cloudflare account's
 // credits. The request carries only the gateway token: with no x-api-key, the gateway uses Unified Billing.
@@ -46,17 +80,28 @@ const gatewayBase = env => env.AI_GATEWAY_BASE || `https://gateway.ai.cloudflare
 export default {
   async fetch(request, env, ctx) {
     try {
+      // The app check's own endpoints (/v1/attest/*, /v1/owner/attest); null for everything else
+      const att = await attestRoute(request, env, attestDeps(env, { user: token => verifyUser(token, env), defer: p => ctx.waitUntil(p.catch(() => {})) }));
+      if (att) return att;
       const on = env.CF_ACCOUNT_ID && env.AI_GATEWAY_ID && env.CF_AIG_TOKEN;
       // No retries inside the SDK: a retried request could be billed twice without being charged twice
       const client = on ? new Anthropic({ apiKey: "unified-billing", baseURL: `${gatewayBase(env)}/anthropic`, maxRetries: 0, timeout: 170000,
         defaultHeaders: { "cf-aig-authorization": `Bearer ${env.CF_AIG_TOKEN}`, "x-api-key": null, Authorization: null } }) : null;
-      return await handle(request, env, {
+      return withAttestCors(await handle(request, env, {
         user: token => verifyUser(token, env),
         plan: (token, uid) => planOf(token, uid, env),
         trialEnd: async token => trialEndOf(token),
         age: token => ageOf(token, env),
         cap: token => studentCapOf(token, env),
         meter: id => env.STUDENT.getByName("u:" + id),
+        // Starter AI's ledger: one a person, in its own meter named by the key studyboard_starter_claim gives (the account's
+        // first email, hashed), not the account's: Delete My Account closes the account's meter, and the person's budget stays spent
+        starter: key => { const s = env.STUDENT.getByName("s:" + key); return { reserve: (c, b, l) => s.starterReserve(c, b, l), settle: (i, a) => s.starterSettle(i, a), status: l => s.starterStatus(l),
+          touch: l => s.starterTouch(l), hasBonus: () => s.starterBonus(), bornAt: c => s.starterBorn(c), isClaimed: () => s.starterClaimed(), setClaimed: () => s.starterSetClaimed(), facts: () => s.starterFacts(), paid: () => s.starterPaid() }; },
+        setup: token => setupOf(token, env),
+        claim: (token, uid, peek) => starterKeyOf(token, uid, env, fetch, Date.now(), !!peek),
+        takeRun: (token, uid, kind, o) => takeRunOf(env, token, uid, kind, o || {}),
+        starterDb: starterDb(env),
         totals: day => env.TOTALS.getByName("t:" + day),
         seen: day => env.TOTALS.getByName("s:" + day),
         allowance: name => env.TOTALS.getByName(name),
@@ -78,7 +123,7 @@ export default {
           try { const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: f }); const j = await r.json(); return !!j.success && (!j.hostname || /(^|\.)studyboardapp\.com$/.test(j.hostname) || j.hostname === "localhost"); } catch (e) { return false; }
         } : null,
         defer: p => ctx.waitUntil(p.catch(() => {}))
-      });
+      }));
     } catch (e) {
       return new Response(JSON.stringify({ error: "server" }), { status: 500, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" } });
     }

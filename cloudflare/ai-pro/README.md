@@ -94,6 +94,53 @@ Without the secret the check is off; without the site key the app can't get toke
 
 To see how much of the free weeks could move to Apple's models, read `total.groups.trial.platforms["iphone-ai"]`: its `costPct` is that share of the free weeks' cost, and `students` its student-days. A student on two kinds of device in a day counts in both rows (once in the group).
 
+## Starter AI: a new account's first 2 months
+
+With `STARTER_AI` set to `"1"` (off unless set; any other value, `"true"` included, is off, and nothing in tests or the defaults turns it on), every signed-in account that isn't paid Pro and has a **confirmed email** gets tier `starter` instead of the free weeks' taste: some Studyboard AI for the **AI steps of the Pro tools** only (Mock Exam, Prep Plan, Rubric Check, Rehearse, Capture This Class, Photo to Note, Solve, Teach It Back...: `STARTER_TASKS` in `src/pro.js`). Chat, the companion's Ask, anything automatic and every other job are refused (`403 {on: true, tier: "starter", error: "not_pro"}`). Transcription, YouTube and search by meaning stay Pro. Anonymous accounts, unconfirmed emails and phone-only sign-ins get none. App Store and Google Play free trials count as not paid (their billing webhook sends `ai: false`, and `tierOf` never calls a trialing store subscription paid), so they get Starter AI, never paid Pro's.
+
+The owner's decisions live in one place: `starterConfig` in `src/pro.js` (the app has none of the amounts; it shows whole percentages only, never money).
+
+| Setting | Default | What it is |
+| --- | --- | --- |
+| `STARTER_AI` | off | `"1"` turns it on |
+| `STARTER_DAYS` | 60 | The window, at most 120 |
+| `STARTER_BASE_USD` | 0.06 | The budget without setup, for good (never resets) |
+| `STARTER_BONUS_USD` | 0.04 | Added once the student has any course or task in their synced data (a synced school site, a syllabus, a calendar import); checked here with their own sign-in, kept once earned |
+| `STARTER_TOTAL_USD` | 0.10 | The most it can be |
+| `STARTER_EXAM_USD` | 0.025 | Saved for the exam (Mock Exam, its marking, the Prep Plan), inside the budget |
+| `STARTER_PAPER_USD` | 0.015 | Saved for the paper (Rubric Check), inside the budget |
+| `STARTER_WEEK_USD` | 0.015 | The shared part's weekly allowance |
+| `STARTER_FIRST_WEEK_USD` | 0.025 | The first week's |
+| `STARTER_WEEK_CAP_USD` | 0.045 | Unused weeks roll over, but a week never has more than this |
+| `STARTER_DEVICE_USD` | 0.10 | Per device, a calendar month, across accounts |
+| `STARTER_MONTH_USD` | 20 | All Starter students together, a calendar month (UTC), with the alerts at 50%, 80% and 100% (`ALERT_WEBHOOK_URL`) |
+| `STARTER_POOL_USD` | none | Optionally, all Starter students together per day |
+| `SUPABASE_SERVICE_KEY` | none | A secret (`npx wrangler secret put SUPABASE_SERVICE_KEY`): lets the Worker add the owner's daily Starter figures to `studyboard_starter_daily`, and give back a free use its own Starter job took when that job fails (`studyboard_refund_run_for`). Without it, those figures stay in the owner summary only and a failed job's free use isn't given back |
+
+**How it works.**
+- **The window** starts at the later of the term's start (the app sends its earliest First Class date as `X-Studyboard-Term-Start`; held between the account's creation and 120 days after it) and the first Pro-tool AI use; it is fixed at the first spend and can't be moved after. Using it before the term starts is fine; the 60 days just don't tick until then. Nothing is given more than 180 days after the first account was made.
+- **The saved shares** (exam, paper) are spent first by their own tools, then the shared part; other tools never touch them, and they don't count toward the week. The first exam (or paper) a share is used for is the only one it is for (`X-Studyboard-Item`, checked server-side). A saved share outlives the window until the day after its item's date (`X-Studyboard-Item-Due`), never past 180 days.
+- **The week**: the shared part's allowance, with rollover up to the cap. A job starts while the week has room; one that takes it past is carried into the next week.
+- **One budget a person**: the ledger is keyed on the person (`studyboard_starter_claim` in `supabase-starter.sql` answers `e:<hash>`: the account's stable owner from `studyboard_run_owner(uuid)` when `supabase-free-runs-hardening.sql` is applied, otherwise a hash of the account's first email). Signed out, an invalid or expired token, an anonymous session or an unconfirmed email: no Starter AI at all, refused before any meter or model (`/v1/status` says `on: false`). An account deleted and made again, or changed to an email that had it, continues the same budget and window. Before that SQL is applied, each account has its own (logged once); if the key can't be read the request is refused as busy, never given a fresh budget. Delete My Account closes the account's own meter; the person's Starter ledger holds only amounts under a one-way hash and stays spent.
+- **Every limit is the server's.** The app's headers only choose among allowed options (unknown tool: the shared part; bad dates: ignored or clamped); jobs reserve their worst case first and settle once (concurrent jobs can't overspend; at most 2 at once and 10 a minute); a missing device id gets nothing; a new device id only adds a device meter, while the person's ledger, the monthly ceiling and Turnstile (`TURNSTILE_SECRET`) stay the backstops.
+- **Free uses** (a photo's notes, the week's plan, a lecture from photos): a Starter job of one of those kinds has the Worker take the account's server count before the model runs (`studyboard_take_run`, asked with the student's own sign-in, so it counts only for them) and give it back only on a failure it saw (`studyboard_refund_run_for`, service role, naming that use); the app doesn't take these itself when the job runs on Starter AI. More photos of the same class within the hour ride on the first take. None left: `402 {error: "runs"}`.
+- **When things go wrong**: a failed AI call costs a Starter student nothing (`refundErrors` in `runJob`) and gives its free use back once; the app sends one `X-Studyboard-Request` id per job, and the same id while it is still running is refused (`409 {error: "dup"}`), so a double tap or retry is never run twice; a Worker that dies mid-job leaves its hold charged at most what was held, and frees the slot after 15 minutes. With `ATTEST_MODE` `enforce-starter`, a Starter job from the iPhone or Android app needs a valid app session (`attest.js`), checked before anything is held.
+- `GET /v1/status` for a Starter account answers `tier: "starter"` and, as whole percentages of the student's own amounts: `totalUsed`, `totalLeft`, `sharedUsed`, `sharedLeft`, `weekLeft`, `examUsed`, `examLeft`, `paperUsed`, `paperLeft`, plus `started`, `windowStarts`, `windowEnds`, `weekResets`, `ended` and `bonus`. A refused job answers `402` with `error` `week`, `used_up`, `reserve`, `ended`, `device` or `pool`.
+
+**The owner's figures (`starter` in `/v1/owner/usage`).** Counts and cost only, per UTC day: no prompt, no course or task name, no student or device id. Students are counted once a day with a one-way hash of the day and their id, deleted after two days. Any count under 5 shows as `"<5"`.
+
+| Field | What it is |
+| --- | --- |
+| `on` | `STARTER_AI` is on |
+| `ceiling`, `usedPct` | `STARTER_MONTH_USD`, and how much of this month's is used |
+| `jobs` | Jobs and cost, by `tool:<tool>` (the app's `X-Studyboard-Tool`: exam, paper, present, capture, photo, tutor, solve, teach, quiz, cards, notes, week; anything else `other`, none `none`), `task:<task>`, `bucket:<exam|paper|shared>` and `platform:<kind>` |
+| `events` | Limit moments by tool: `week:<tool>` (this week's share used), `total:<tool>` (all used), `reserve:<tool>` (a saved share ran out, or used up and the shared part paid the rest), `ended:<tool>` (the window was over), `refused:<tool>` (a job Starter AI doesn't run), `runs:<tool>` (no free uses left) |
+| `studentDays` | Students who used it, a day each: `all`, spend bands `band:b0` (nothing), `b2` (under 2 cents), `b4`, `b6`, `b8`, `b10` (8 to 10), `bonus:yes|no`, `why:term|first` (what started their window), `rolled` (used rolled-over room that week) |
+| `avgUsedPct` | The average share of their budget those students had used |
+| `cohorts` | Conversion, by the week windows ended: `<group>:ended` and `<group>:paid` (became paid Pro within the window or 14 days after it), for `all`, `band:<band>`, `bonus:yes|no`, `exam:yes|no` and `paper:yes|no` (used that saved share) |
+
+With `SUPABASE_SERVICE_KEY`, the same rows go to `public.studyboard_starter_daily` (`supabase-starter-analytics.sql`: not applied automatically; run it in the SQL editor), and the website's stats page (`website/stats/`, for `stats_viewers`) shows a Starter AI section from `studyboard_starter_stats(p_days)`: students on it now, the average budget used, the share with the bonus, conversion within 14 days, use and cost by tool, limit moments by tool, spend bands, and conversion by band, bonus and saved share. Groups under 5 are hidden there too.
+
 ## Students under 18
 
 Anthropic allows products used by minors when they add safeguards ([guidelines for organizations serving minors](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors)). The Worker reads the student's age with their own sign-in (`my_age`, from the birthday asked at sign-up). When they're under 18, or no birthday is on record, `MINOR_SAFETY` in `src/pro.js` goes first in every request's instructions. It keeps content age-appropriate, refuses harmful instructions, and on any mention of self-harm, abuse or danger points the student to a trusted adult and a crisis line. Schoolwork is unchanged. Adults' requests are exactly as the app sends them. The app can't add or remove the rules (they're added here, outside the app's own instructions). Redeploy the Worker after changing them.
@@ -209,6 +256,94 @@ Students with no key and no Studyboard AI use the AI on their own device. Their 
 
 The one thing it can't see is Workers AI you run outside this Worker (for example, trying models in the Cloudflare dashboard): that draws on the same free allowance. Studyboard doesn't do that anywhere else; if you ever do, lower `FIRST_DECK_NEURONS` to match. On the Workers Free plan, Workers AI past the free allowance is refused rather than billed anyway.
 
+## App check: only the real app spends the free AI (App Attest, Play Integrity)
+
+The free AI (the free weeks' taste, and the Starter AI) costs you money per job, so a modified app or a script shouldn't be able to
+use it. In the App Store and Google Play apps, the Worker can confirm that a request comes from the genuine, unmodified app on a real
+device: **Apple App Attest** on the iPhone and iPad, **Google Play Integrity** on Android. Code: `src/attest.js` (Worker),
+`src/js/01-attest.js` (the app, `window.SBATTEST`), `ios-wrapper/native/StudyboardAttest.swift`,
+`android-wrapper/app/src/main/java/com/studyboardapp/studyboard/attest/StudyboardAttestPlugin.kt`.
+
+How it works: the app asks for a one-time challenge (`POST /v1/attest/challenge`, 5 minutes), has Apple or Google vouch for it, and
+sends that to `POST /v1/attest/session`. The Worker checks it (Apple: the certificate chain up to Apple's App Attest root CA, the
+challenge, your Team ID + bundle id, the key and its counter; Google: package name, signing certificate, `PLAY_RECOGNIZED`,
+`MEETS_DEVICE_INTEGRITY`, the challenge, a fresh timestamp) and answers with a signed session for an hour, which the app sends as
+`X-Studyboard-Attest` with each AI job. Apple and Google are asked at most about once an hour per student (at most 40 times a day).
+
+**The honest gap: the website and the desktop app can't be checked.** There's no App Attest for a browser. For them the protections
+stay what they are: Cloudflare Turnstile once a day, the per-device meter, the free weeks' lifetime total and the shared monthly
+ceiling. A script can always say it's a browser and get exactly that, never more. If the numbers ever show abuse through the website,
+the Starter AI could be made app-only later (a one-line policy change).
+
+### The setting: `ATTEST_MODE` (off unless set)
+
+| Value | What happens |
+|---|---|
+| `""` / `off` | Nothing is checked. The default. |
+| `log` | Every check is made and counted, nothing is refused. Start here. |
+| `enforce-starter` | A free job (Starter AI, free weeks) from the iPhone or Android app needs a valid session. The website is unaffected. **Paid Pro is never refused.** |
+| `enforce-all` | The same for paid Pro too. Only if you ever need it. |
+
+Under the enforce modes a request that says it's from the app (`X-Studyboard-Platform` iphone/ipad/android) without a valid session,
+or with a forged, expired or other account's session, is refused for free jobs (403 `{"error":"attest","reason":...}`); the app then
+gets a new session and sends the job once more, and if that fails shows a clear note (offline, a rooted phone, an unsupported device,
+Apple or Google not answering). If `ATTEST_SECRET` isn't set, or a platform isn't set up (no `ATTEST_IOS_APP_ID`; no package or `GOOGLE_SERVICE_ACCOUNT`), the check never refuses that platform (reason `unconfigured`), so a missing setting can't lock students out.
+
+What students see, case by case (all covered by `tests/ai-attest.test.js` and `tests/ai-attest-app.test.js`):
+
+| Case | Paid Pro | Free AI under `enforce-starter` |
+|---|---|---|
+| First launch offline | works as before | "needs the internet": checked again as soon as the phone is online |
+| App reinstalled, or restored to a new iPhone (the key is gone) | works | the app makes and registers a new key by itself |
+| Two checks at once (counters out of order) | works | the retry passes; a key whose counter keeps failing is replaced |
+| Google over quota or down, Apple's server down | works | refused with "try again in a few minutes"; students with a session from the last hour carry on. `log` is unaffected |
+| Session runs out during use | works | the app renews 5 minutes before; a refused job is renewed and sent once more |
+| Phone clock wrong | works | sessions are timed by the server and by the phone's own clock from when they came, so the wrong date doesn't matter |
+| Rooted phone, emulator, Simulator, re-signed app | works | refused, with a note that Pro still works |
+| App update | works | the app id doesn't change; on Android list both certificates in `ATTEST_ANDROID_CERT_SHA256` during a signing key change |
+| Sign out, another account | works | sessions are bound to the account; each account has its own key |
+| Website | works | unaffected (Turnstile and limits) |
+
+### Set up, in this order
+
+**Apple (iPhone and iPad)**
+1. Your Team ID: developer.apple.com > Account > Membership details (10 characters, e.g. `ABCDE12345`). The bundle id is `com.studyboardapp.studyboard`.
+2. Certificates, Identifiers & Profiles > Identifiers > the app's App ID > tick **App Attest** > Save. Regenerate the provisioning profiles (Xcode's automatic signing does this).
+3. Xcode > App target > Signing & Capabilities > **+ Capability > App Attest** (adds `com.apple.developer.devicecheck.appattest-environment`; set it to `production`, as in `ios-wrapper/App.entitlements.template.plist`).
+4. `npm run ios:stage` puts `native/StudyboardAttest.swift` into the App target and connects the plugin. Build, then archive a new version.
+
+**Google (Android)**
+1. Google Cloud console: create a project (or use the one Play Console links), and note its **project number** (Dashboard).
+2. APIs & Services > Library > **Google Play Integrity API** > Enable.
+3. Play Console > Test and release > App integrity > Play Integrity API: **Link** that Cloud project. On the same page, App signing: copy the **App signing key certificate SHA-256**.
+4. Cloud console > IAM > Service accounts > Create (e.g. `studyboard-integrity`, no roles needed) > Keys > Add key > JSON. Keep the file safe and delete it after step 6.
+5. `npm run android:build` adds the plugin and `com.google.android.play:integrity`; release a new version.
+
+**The Worker** (in `cloudflare/ai-pro`)
+6. Secrets:
+   ```
+   npx wrangler secret put ATTEST_SECRET            # 32+ random characters (e.g. openssl rand -base64 36); signs the sessions
+   npx wrangler secret put GOOGLE_SERVICE_ACCOUNT   # paste the whole JSON key file from step 4
+   ```
+7. In `wrangler.jsonc` vars: `ATTEST_IOS_APP_ID` = `<Team ID>.com.studyboardapp.studyboard`, `ATTEST_ANDROID_CERT_SHA256` = the SHA-256 from step 3 (hex with colons is fine; comma-separate two during a key change), `ATTEST_GCP_PROJECT_NUMBER` = the number from step 1. `ATTEST_ANDROID_PACKAGE` is already `com.studyboardapp.studyboard`. Optional: `ATTEST_SESSION_MINUTES` (60; at most 240), `ATTEST_IOS_ENV` = `development` while testing Xcode builds (it also accepts their development keys).
+8. `ATTEST_MODE` = `"log"`, then `npx wrangler deploy` (the first deploy with this adds the `AttestKeys` Durable Object, migration `v2-attest`).
+
+### Rollout
+
+1. **`log` first**, with the new app versions out for a week or two. Nothing is refused.
+2. **Check the numbers:** `curl -H "Authorization: Bearer <OWNER_TOKEN>" "https://ai.studyboardapp.com/v1/owner/attest?days=14"`. It has counts only, by day, platform (`ios`, `android`, `web`, `desktop`, `unknown`) and reason; no account or device ids.
+   - `check.ios.valid` / `check.android.valid` should be most of the apps' jobs. `missing` from the apps is mostly older app versions (and students offline); it should fall as people update.
+   - `session.*`: `issued`, and why checks failed: `device_integrity` (rooted phones, emulators), `app_not_recognized` / `wrong_cert` (modified or sideloaded apps), `wrong_app` (check `ATTEST_IOS_APP_ID` / the package), `google_unavailable`, `unconfigured` (a setting missing).
+   - If `wrong_app`, `wrong_cert` or `bad_chain` are large for real students, a setting is wrong: fix it before enforcing.
+3. **`enforce-starter`** once nearly all app jobs are `valid`. `blocked` then counts what was refused.
+4. To undo at once: `ATTEST_MODE` = `"log"` (or `""`) and deploy. No app release needed.
+
+Wiring (for whoever finishes the Starter AI in `src/pro.js`): `index.js` already routes the endpoints and adds the header to the CORS
+preflight. `pro.js` calls `attestCheck(request, env, { ...deps, uid: user.id, tier })` before any free job is reserved and answers
+`403 {error: "attest", reason}` when `ok` is false (snippet at the top of `src/attest.js`). The app's `aiCall` adds
+`await SBATTEST.header()` to the Studyboard AI request headers and, on `403 attest`, sends once more with `await SBATTEST.renew()`,
+then shows `SBATTEST.note(reason)`.
+
 ## Endpoints
 
 All but `/v1/first-deck` need the student's Supabase access token as `Authorization: Bearer …`.
@@ -221,7 +356,10 @@ All but `/v1/first-deck` need the student's Supabase access token as `Authorizat
 | `POST /v1/transcribe` | raw audio (up to 20 MB), `Content-Type: audio/*` → `{text}` |
 | `POST /v1/youtube` | `{url}` → `{title, transcript, onScreen}` |
 | `POST /v1/first-deck` | No sign-in. `{text, course, count, device}` → `{cards, deckTitle}`; `409` `used`, `429` `full` or `busy`, `403` another site |
-| `DELETE /v1/me` | Delete My Account |
+| `DELETE /v1/me` | Delete My Account (also forgets the app check's keys) |
+| `POST /v1/attest/challenge` | App check: `{challenge, expiresIn, projectNumber?}` (see "App check") |
+| `POST /v1/attest/session` | App check: `{platform, challenge, keyId + attestation or assertion, or token}` → `{session, expiresAt, expiresIn}`; `403 {error: "attest", reason}` |
+| `GET /v1/owner/attest?days=30` | The app check's counts (needs `OWNER_TOKEN`) |
 | `GET /v1/owner/usage?days=30` | Your usage summary (needs `OWNER_TOKEN`, not a student's sign-in); `?user=<id>` for one student |
 
 Errors: `402` `used_up` or `today`; `429` `rate`; `413` `too_long`; `403` `not_pro` or `unconfirmed`; `422` `refused` or `video`; `503` `busy` or `off`.
@@ -229,5 +367,7 @@ Errors: `402` `used_up` or `today`; `429` `rate`; `413` `too_long`; `403` `not_p
 ## Tests
 
 - `node tests/ai-pro.test.js`: every limit, and the ways around them we could think of.
+- `node tests/ai-attest.test.js`: the app check, with a test CA and keys in Apple's shapes and Google's answers mocked: valid, wrong app id, replayed challenge, counter not increasing, expired and forged sessions, a forged platform header, every `ATTEST_MODE`.
+- `node tests/ai-attest-app.test.js`: `SBATTEST` on the website (no header) and with a mocked plugin: first launch offline, lost keys, account switch, a wrong clock, Google down.
 - `node tests/ai-first-deck.test.js`: the free first deck never goes past the cap (with Pro jobs running, and a rush of decks at once), once per device, a few per network.
 - `node tests/ai-pro.e2e.js`: the app against the Worker's logic, and Studyboard AI Mode on a Claude key.
