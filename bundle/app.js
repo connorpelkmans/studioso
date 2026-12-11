@@ -104663,7 +104663,7 @@ var SBEARLY = null;
     if (!of || left <= 0) return "";
     const n = Math.max(1, of - left + 1);
     return `<button type="button" class="founder-claim" data-act="early-claim" aria-label="With Yearly, claim Founder number ${n}, and City of Gold, yours to keep. ${left} of ${of} left.">
-      <span class="fc-t" aria-hidden="true">${SUN}<span><span class="fc-eb">With Yearly</span><span class="fc-ti">Claim Founder #${n}</span><span class="fc-sub">and City of Gold, yours to keep</span></span></span>
+      <span class="fc-t" aria-hidden="true">${SUN}<span><span class="fc-eb">With Yearly</span><span class="fc-ti">Claim Founder #${n}</span><span class="fc-sub">and City of Gold, <span class="fc-br">yours to keep</span></span></span></span>
       <span class="fc-stub" aria-hidden="true"><b>${left}</b>of ${of}<br>left</span></button>`;
   }
   function claim(el){
@@ -104737,9 +104737,11 @@ var SBEARLY = null;
 :root[data-theme="dark"] .fc-eb{color:#F2C14E}
 :root[data-theme="dark"] .fc-ti{color:#FFE9B0}
 :root[data-theme="dark"] .fc-sub{color:#E8CF94}
-@media (max-width:480px){.fc-ti{font-size:1.15rem}.fc-sub{font-size:.68rem}.fc-t{gap:9px;padding:12px 10px 12px 16px}.fc-sun{width:32px;height:32px}.fc-stub{width:66px}.founder-claim{background-position:right -59px top 46%}
-  .founder-claim::before{background:linear-gradient(90deg,#FFF6DE 0%,#FFF6DE 62%,rgba(255,246,222,.6) 65%,rgba(255,246,222,0) 68%)}
-  :root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0%,#2A1E0A 62%,rgba(42,30,10,.6) 65%,rgba(42,30,10,0) 68%)}}
+@media (max-width:480px){.founder-claim{min-height:104px;background-position:right -41px top 45%}
+  .fc-sun{display:none}.fc-t{flex:0 0 auto;max-width:54%;padding:12px 6px 12px 22px}.fc-t>span{gap:5px}
+  .fc-ti{font-size:1.12rem}.fc-sub{font-size:.74rem;line-height:1.25}.fc-stub{width:62px;margin-left:auto}.fc-br{display:block}.fc-stub b{font-size:1.4rem}
+  .founder-claim::before{background:linear-gradient(90deg,#FFF6DE 0%,#FFF6DE 50%,rgba(255,246,222,.6) 53%,rgba(255,246,222,0) 57%)}
+  :root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0%,#2A1E0A 50%,rgba(42,30,10,.6) 53%,rgba(42,30,10,0) 57%)}}
 .plan-go.fc-nudge{animation:fcNudge .5s ease}
 @keyframes fcNudge{40%{transform:scale(1.03)}}
 @media (prefers-reduced-motion:reduce){.founder-claim::after{animation:none;display:none}.plan-go.fc-nudge{animation:none}}
