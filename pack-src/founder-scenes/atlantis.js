@@ -30,12 +30,13 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   const manta = `${P("M0 -12C14 -14 34 -10 76 -30C66 -8 46 10 22 16C12 18 6 22 0 24C-6 22 -12 18 -22 16C-46 10 -66 -8 -76 -30C-34 -10 -14 -14 0 -12Z", c.manta, `opacity=".8"`)}${P("M-6 -12C-8 -20 -4 -24 -2 -22L-1 -12ZM6 -12C8 -20 4 -24 2 -22L1 -12Z", c.manta, `opacity=".8"`)}${P("M0 -8C10 -8 26 -6 40 -14C30 -4 16 4 0 6C-16 4 -30 -4 -40 -14C-26 -6 -10 -8 0 -8Z", c.mantaHi, `opacity=".5"`)}${Sk("M0 24C2 44 -4 62 0 80", c.manta, 2, `opacity=".8"`)}`;
   b += AN("s-swim", `<g transform="translate(0 150) rotate(90) scale(.7)"><g transform="rotate(-90)">${AN("s-bob", manta, "--b:-6px;animation-duration:3s")}</g></g>`, "animation-duration:80s;animation-delay:-20s");
   // ---------- far skyline of the sunken city ----------
+  // (every building runs down to 610, under the seabed ridge in front of it, so none floats where the ridge dips)
   let fr = "", fw = "";
   [[70, 520, 34, 210, 1], [150, 540, 24, 150, 0], [240, 520, 40, 120, 2], [1040, 520, 40, 120, 2], [1120, 520, 30, 220, 1], [1210, 540, 24, 160, 0], [960, 556, 20, 110, 0], [330, 560, 18, 100, 0]].forEach(([x, y, w, h, k]) => {
-    fr += rect(x - w / 2, y - h, w, h); if (k === 1) fr += `M${x - w / 2 - 4} ${y - h}Q${x - w / 2} ${y - h - w * 1.1} ${x} ${y - h - w * 1.6}Q${x + w / 2} ${y - h - w * 1.1} ${x + w / 2 + 4} ${y - h}Z`; else if (k === 2) fr += `M${x - w / 2 - 6} ${y - h}A${w / 2 + 6} ${w / 2 + 6} 0 0 1 ${x + w / 2 + 6} ${y - h}Z`; else fr += poly([[x - w / 2 - 4, y - h], [x, y - h - w * 1.6], [x + w / 2 + 4, y - h]]);
+    fr += rect(x - w / 2, y - h, w, h + (610 - y)); if (k === 1) fr += `M${x - w / 2 - 4} ${y - h}Q${x - w / 2} ${y - h - w * 1.1} ${x} ${y - h - w * 1.6}Q${x + w / 2} ${y - h - w * 1.1} ${x + w / 2 + 4} ${y - h}Z`; else if (k === 2) fr += `M${x - w / 2 - 6} ${y - h}A${w / 2 + 6} ${w / 2 + 6} 0 0 1 ${x + w / 2 + 6} ${y - h}Z`; else fr += poly([[x - w / 2 - 4, y - h], [x, y - h - w * 1.6], [x + w / 2 + 4, y - h]]);
     for (let r = 0; r < Math.floor(h / 40); r++) fw += rect(x - 3, y - h + 16 + r * 40, 6, 12); });
-  fr += `M300 560V476A50 50 0 0 1 400 476V560H380V486A30 30 0 0 0 320 486V560Z M880 560V486A44 44 0 0 1 968 486V560H950V496A26 26 0 0 0 898 496V560Z`;
-  let aq = ""; for (let i = 0; i < 7; i++) { const x = 0 + i * 46; aq += `M${x} 470H${x + 46}V560H${x + 38}V500A15 15 0 0 0 ${x + 8} 500V560H${x}Z`; } fr += aq + rect(0, 460, 322, 12);
+  fr += `M300 610V476A50 50 0 0 1 400 476V610H380V486A30 30 0 0 0 320 486V610Z M880 610V486A44 44 0 0 1 968 486V610H950V496A26 26 0 0 0 898 496V610Z`;
+  let aq = ""; for (let i = 0; i < 7; i++) { const x = 0 + i * 46; aq += `M${x} 470H${x + 46}V610H${x + 38}V500A15 15 0 0 0 ${x + 8} 500V610H${x}Z`; } fr += aq + rect(0, 460, 322, 12);
   b += P(fr, c.far, `opacity=".85"`) + P(fw, c.farWin, `opacity="${dk ? .9 : .5}"`);
   b += P(below(ridge(566, [[18, 90, .4], [8, 30, 1]], 10)), c.far2);
   b += `<rect x="0" y="380" width="${W}" height="200" fill="url(#${id}haze)"/>`;
