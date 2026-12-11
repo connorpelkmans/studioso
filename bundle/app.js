@@ -4653,12 +4653,14 @@ const aiProUsedUp = () => { const t = aiProGet(); return !!t && (t.usedPct >= 10
 const aiProBackup = keys => keys.gemini ? "gemini" : keys.anthropic ? "anthropic" : keys.openai ? "openai" : "";
 // The student turned it off to use their own key instead (Settings, AI Features)
 const aiProDeclined = () => { try { return !!((state.settings && state.settings.ai) || {}).ownKey; } catch(e) { return false; } };
-let aiProChecking = null, aiProTried = 0;
+let aiProChecking = null, aiProTried = 0, aiTasteEndAsked = 0;
 function aiProAvail(){
   if (!AI_PRO || !sbUser || sbUser.is_anonymous || inPreview()) return false;
   let t = aiProGet();
-  // the free weeks' taste ends with the free weeks (the app knows the moment; the server says so on its next check)
-  if (t && t.on && t.tier === "trial" && !aiTasteAhead()) { aiProSet({on: false}); t = aiProGet(); if (!aiProChecking) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} }); }
+  // the free weeks' taste ends with the free weeks (the app knows the moment; the server says so on its next check). If the server
+  // still says "trial" (its plan and this device's disagree, e.g. the plan hasn't loaded), its answer stands for 10 minutes: asking
+  // again on every render called it many times a second and redrew the page without end
+  if (t && t.on && t.tier === "trial" && !aiTasteAhead() && Date.now() - aiTasteEndAsked > 10 * 60000) { aiTasteEndAsked = Date.now(); aiProSet({on: false}); t = aiProGet(); if (!aiProChecking) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} }); }
   // Checked again in the background every half hour, so a new or ended plan shows up; when it doesn't answer, tried again after 10 minutes
   if ((!t || Date.now() - (t.at || 0) > 30 * 60000) && !aiProChecking && Date.now() - aiProTried > 10 * 60000) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} });
   // (Starter AI is only for the Pro tools' AI steps: aiCfg(tool))
@@ -78747,7 +78749,7 @@ Careful, these are easy to mix up:
       if (!t) return nm0 && !/^(it|that|this|the (one|grade|mark))$/i.test(nm0) ? say(`I don't see "${nm0}" in your planner, so I didn't save that mark anywhere. Say "add ${nm0} as a task" and I'll save the mark on it.`, {noAwait: true}) : say("Which assignment was the mark for?");
       // the task their own words name best wins over the model's pick ("i got 88 on my psych paper" is Psych Paper 1, not Psych Midterm)
       { const ws = (String(q).toLowerCase().match(/[a-z0-9&]{3,}/g) || []).filter(x => !/^(got|get|the|and|for|out|mark|marks|grade|score|scored|on|my|was|just|back|came|percent|points|actually|regraded)$/.test(x));
-        const sc = x => ws.filter(w2 => String(x.title).toLowerCase().includes(w2)).length, all = tasksArr().filter(x => x && x.title);
+        const sc = x => ws.filter(w2 => String(x.title).toLowerCase().includes(w2)).length, all = Object.values(state.tasks || {}).filter(x => x && x.title); // (finished and filed away ones too)
         const best = all.map(x => ({x, s: sc(x)})).sort((a, b) => b.s - a.s)[0];
         if (best && best.x.id !== t.id && best.s >= 2 && best.s > sc(t)) t = best.x; }
       const v = String(d.value || "").trim(), fr = /^(\d+(?:\.\d+)?)\s*(?:\/|out of)\s*(\d+(?:\.\d+)?)$/i.exec(v), pc = /^(\d+(?:\.\d+)?)\s*%?$/.exec(v);

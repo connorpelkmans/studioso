@@ -61,8 +61,10 @@ function fake(){ window.LanguageModel = {availability: async () => "available", 
   lee = (await tasks()).find(t => t.title === "Email Dr. Lee");
   ok(lee.due === tmr && (await tasks()).find(t => t.title === "Bio lab report").due === lab.due, "and nothing was moved behind the student's back");
   // 8. Ordinary answers are left alone
-  r = await ask("what should I study first?", {answer: "Let's start with your bio quiz: review the cards first.", show: [], changes: [], newTasks: []});
-  ok(r.answer === "Let's start with your bio quiz: review the cards first." || /Today's Plan says/.test(r.answer), "advice that isn't a claim is untouched: " + r.answer);
+  // (study advice in general is answered from the planner now, without the AI, 98-advice.js; and the on-device AI's words must come
+  // from the student's own Studyboard, 98-assist.js unsupported: so advice about their own two tasks)
+  r = await ask("should I do the bio lab report before emailing Dr. Lee?", {answer: "Do the Bio lab report first, then email Dr. Lee.", show: [], changes: [], newTasks: []});
+  ok(r.answer === "Do the Bio lab report first, then email Dr. Lee.", "advice that isn't a claim is untouched: " + r.answer);
   ok(!errs.length, "no page errors: " + errs.join(" | "));
   await b.close(); server.close();
   console.log(`\n${n - fails}/${n} passed`); process.exit(fails ? 1 : 0);

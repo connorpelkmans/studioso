@@ -49,6 +49,8 @@ function fake(o){
 
   { const R = await open({status: "available"});
     await sheet(R.p); await R.p.waitForSelector("#dlg[open] #aiGo"); await R.p.waitForTimeout(500);
+    // (the Model row is under Customise, with how many and which kind)
+    await R.p.click("#dlg[open] #mkCust summary"); await R.p.waitForSelector("#dlg[open] .ai-model-bar");
     const bar = await R.p.evaluate(() => { const b = document.querySelector("#dlg[open] .ai-model-bar"); return {text: b ? b.innerText : "", select: !!(b && b.querySelector("select"))}; });
     ok(/Studyboard AI Free 8GB, runs on your computer/.test(bar.text) && !bar.select, "the Model row names the AI on this computer, with no empty menu: " + bar.text.replace(/\n/g, " "));
     const warm = await R.p.evaluate(() => window.__log.creates.filter(c => /^You make flashcards/.test(c.system)).length);

@@ -186,7 +186,7 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
   ok(!/not able to do that from the chat/.test(a), "\"make me laugh\" is never \"I'm not able to do that\": " + a);
   // marks: the task their words name; one already saved is said, never saved again; a different one is asked about, not overwritten
   await p.evaluate(() => { const S = window.__sbSync.state, T = (id, title, extra) => { S.tasks[id] = Object.assign({id, title, courseId: "c1", due: "2026-11-20", status: "done", type: "assignment", created: 1, updated: 1}, extra || {}); };
-    T("tpp", "Psych Paper 1", {mark: {got: 88, outOf: 100}}); T("tpm", "Psych Midterm", {status: "todo", due: "2026-12-04"}); T("tlab", "A&P Lab 1", {mark: {got: 30, outOf: 50}}); });
+    T("tpp", "Psych Paper 1", {mark: {got: 88, outOf: 100}}); T("tpm", "Psych Midterm", {status: "todo", due: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)}); /* (still to come, whatever today is) */ T("tlab", "A&P Lab 1", {mark: {got: 30, outOf: 50}}); });
   await p.evaluate(() => { window.__stubIntent = {intent: "add_mark", task: "Psych Midterm", value: "88"}; });
   a = await chat("i got 88 on my psych paper!!");
   ok(/already saved: 88\/100 for Psych Paper 1/.test(a) && await p.evaluate(() => !window.__sbSync.state.tasks.tpm.mark), "a mark already saved, on the task the words name, isn't put on the midterm: " + a);
