@@ -148,10 +148,13 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
     <g transform="translate(0 -36) scale(${flip ? 1.3 : -1.3} 1.3) translate(4 -44)"><g transform="translate(${flip ? 2.4 : -2.4} 1.6)" opacity=".75">${seahorse({col: c.rockSh, sh: c.rockSh, fin: c.rockSh, live: false})}</g>${seahorse({col: c.marble, sh: c.marbleDk, fin: c.marbleSh, live: false})}</g></g>`;
   b += statue(cx - 150, false) + statue(cx + 150, true);
   // ---------- ruined colonnade on the right and broken columns on the left ----------
-  const col = (x, yb, h, broken) => P(rect(x - 9, yb - h, 18, h), c.marbleSh) + P(rect(x + 3, yb - h, 6, h), c.marbleDk, `opacity=".5"`) + P(rect(x - 13, yb - 6, 26, 6), c.marbleDk) + (broken ? P(poly([[x - 9, yb - h], [x - 3, yb - h - 8], [x + 2, yb - h - 2], [x + 9, yb - h - 10], [x + 9, yb - h]]), c.marbleSh) : P(rect(x - 13, yb - h - 6, 26, 6), c.marbleDk));
+  // each column stands just inside the sand where it is (the sand in front is wavy), its top where it was drawn
+  const sandAt = x => K.yAt(ridge(660, [[12, 140, .2], [6, 50, 1.1]], 10), x);
+  const col = (x, yb0, h0, broken) => { const yb = sandAt(x) + 7, h = h0 + yb - yb0; return col0(x, yb, h, broken); };
+  const col0 = (x, yb, h, broken) => P(rect(x - 9, yb - h, 18, h), c.marbleSh) + P(rect(x + 3, yb - h, 6, h), c.marbleDk, `opacity=".5"`) + P(rect(x - 13, yb - 6, 26, 6), c.marbleDk) + (broken ? P(poly([[x - 9, yb - h], [x - 3, yb - h - 8], [x + 2, yb - h - 2], [x + 9, yb - h - 10], [x + 9, yb - h]]), c.marbleSh) : P(rect(x - 13, yb - h - 6, 26, 6), c.marbleDk));
   b += col(1040, 664, 120, false) + col(1100, 660, 120, false) + col(1160, 664, 74, true) + P(rect(1028, 538, 84, 12), c.marbleDk) + P(rect(1028, 538, 84, 3), c.goldSh);
-  b += P(`M1180 668l18 -12l36 4l4 10Z`, c.marbleSh) + Sk(`M1040 560q4 20 -2 40M1100 556q-6 24 2 44`, c.kelp, 3);
-  b += col(240, 668, 90, true) + col(196, 672, 56, true) + P(`M150 676l12 -16l40 2l6 14Z`, c.marbleSh);
+  b += P(`M1180 ${n1(sandAt(1200) + 8)}l18 -12l36 4l4 10Z`, c.marbleSh) + Sk(`M1040 560q4 20 -2 40M1100 556q-6 24 2 44`, c.kelp, 3);
+  b += col(240, 668, 90, true) + col(196, 672, 56, true) + P(`M150 ${n1(sandAt(170) + 8)}l12 -16l40 2l6 14Z`, c.marbleSh);
   // ---------- kelp forests at both sides ----------
   const kelp = (x, h, s, dl) => { const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push([x + Math.sin(t * 5 + x) * 14, 820 - t * h]); }
     let leaves = ""; pts.forEach(([px, py], i) => { if (i > 0 && i < 10) { const d = i % 2 ? 1 : -1; leaves += `M${PT(px, py)}C${PT(px + d * 20, py - 10)} ${PT(px + d * 34, py - 30)} ${PT(px + d * 30, py - 44)}C${PT(px + d * 18, py - 36)} ${PT(px + d * 6, py - 18)} ${PT(px, py)}Z`; } });
