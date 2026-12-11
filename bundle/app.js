@@ -15113,7 +15113,11 @@ function lmsCourseLink(c){
 }
 // Opens in a new tab, or in the computer's own browser in the desktop app
 function openOutside(u){ u = safeUrl(u); if (!u) return; try { window.open(u, "_blank", "noopener,noreferrer"); } catch(e) { location.href = u; } }
-hook("act", (act, el) => { if (act !== "lms-go") return false; openOutside(el.dataset.url); return true; });
+// In the iPhone and iPad app a school-site link opens in the app's own sign-in for that site (the one Sync uses), so it lands
+// on the page itself: the in-app browser doesn't share that sign-in and only showed the school's sign-in page
+hook("act", (act, el) => { if (act !== "lms-go") return false; const u = el.dataset.url, L = window.studiosoLms;
+  if (L && L.mobile && typeof L.openPage === "function") Promise.resolve(L.openPage(u)).then(ok => { if (!ok) openOutside(u); }, () => openOutside(u)); else openOutside(u);
+  return true; });
 
 /* Workload */
 function workloadByDay(ts){
