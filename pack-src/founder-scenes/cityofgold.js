@@ -137,6 +137,7 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
       + Sk(rect(34, 659, 22, 13) + rect(624, 655, 22, 13), c.goldSh, 1.2, `opacity=".7"`);
     b += Sk("M610 612L640 664L420 670L200 672L40 668", c.goldSh, 2.6, `opacity="${dk ? .7 : .8}"`); }
   // ---------- the city of domes and towers ----------
+  const cityAt = b.length;   // (the city, its palms and all, is mirrored in the river below)
   const bl = [[588, 560, 46, 64, 1], [640, 548, 40, 84, 3], [694, 562, 56, 56, 1], [752, 536, 36, 104, 2], [800, 560, 58, 54, 1], [858, 552, 44, 76, 3], [910, 566, 40, 48, 1],
     [570, 604, 52, 46, 0], [628, 608, 60, 42, 1], [690, 600, 46, 62, 2], [748, 612, 58, 40, 0], [812, 606, 54, 52, 1], [872, 612, 50, 40, 0], [930, 614, 40, 36, 1]];
   // each row is drawn whole, its bushes with it, back row first: a front building then covers what's behind it
@@ -172,6 +173,7 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
       fr += `M${tx} ${ty}Q${n1((tx + ex) / 2)} ${n1((ty + ey) / 2 - L * .3)} ${n1(ex)} ${n1(ey)}Q${n1((tx + ex) / 2 + 4)} ${n1((ty + ey) / 2 - L * .12)} ${tx} ${ty + 4}Z`; }
     return Sk(`M${x} ${y}Q${x + lean * .2} ${y - h * .6} ${tx} ${ty}`, c.goldDk, 5) + AN("s-swayb", P(fr, c.jungle) + P(circ(tx, ty + 3, 4) + circ(tx + 5, ty + 5, 3.4), c.goldSh), `--a:3deg;animation-duration:${n1(4 + h / 40)}s`); };
   b += [[548, 616, 84, 10], [664, 620, 70, -8], [784, 624, 76, 12], [968, 622, 84, -12]].map(q => palm(...q)).join("");
+  const cityRefl = b.slice(cityAt);
   // ---------- the great pyramid ----------
   const px = 320, pyB = 612, tiers = 7, th = 44; let pyr = "", pyrStatic = "", pclip = "";
   { let riser = "", ledge = "", shade = "", under = "", frieze = "", fret = "", gemE = "", gemR = "";
@@ -212,7 +214,11 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   // ---------- the river ----------
   defs += `<clipPath id="${id}rc"><path d="${river}"/></clipPath>`;
   b += P(river, `url(#${id}wat)`);
-  b += `<g clip-path="url(#${id}rc)"><g opacity="${dk ? .3 : .28}" transform="translate(0 ${2 * 640}) scale(1 -1)">${pyrStatic}</g>${P(rect(mx - 90, 640, 180, 60), c.fallFront, `opacity=".3"`)}</g>`;
+  // reflections: what stands on the far bank is mirrored about the water's level beneath it (the plaza and the city stand about
+  // 13 above the water, so their mirror line is just below their feet, at 626), faint and fading with depth; the bank's own
+  // face is mirrored under the waterline further down, and covers the foot of these
+  defs += lin(id + "rfade", [[0, "#FFFFFF", 1], [1, "#FFFFFF", .35]]) + `<mask id="${id}rfm"><rect x="0" y="640" width="${W}" height="130" fill="url(#${id}rfade)"/></mask>`;
+  b += `<g clip-path="url(#${id}rc)"><g mask="url(#${id}rfm)"><g opacity="${dk ? .3 : .3}" transform="translate(0 ${2 * 626}) scale(1 -1)">${cityRefl}${pyrStatic}</g></g>${P(rect(mx - 90, 640, 180, 60), c.fallFront, `opacity=".3"`)}</g>`;
   // depth in the water: darker toward both banks, clearest in the middle
   defs += lin(id + "deep", [[0, dk ? "#000000" : "#7A4A08", dk ? .35 : .15], [.3, "#000000", 0], [.78, "#000000", 0], [1, dk ? "#000000" : "#7A4A08", dk ? .28 : .16]]);
   b += P(river, `url(#${id}deep)`);
@@ -223,7 +229,9 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
     const xs = []; for (let x = -20; x <= 1300; x += 10) xs.push(x);
     const band = (f, add) => `M-20 ${n1(ex(-20) - 30)}` + xs.map(x => `L${x} ${n1(ex(x) + f(x) + add)}`).join("") + `L1300 ${n1(ex(1300) - 30)}Z`;
     let quay = "", qj = ""; for (let x = 40; x < 640; x += 22) { const y = ex(x); quay += `M${x} ${n1(y - 4)}V${n1(y + 13)}`; } for (let x = 51; x < 640; x += 44) qj += `M${x} ${n1(ex(x) + 6)}h22`;
-    b += `<g clip-path="url(#${id}rc)">${P(band(hh, 14), "#000000", `opacity="${dk ? .3 : .14}"`)}${P(band(hh, 0), c.bankFace)}`
+    // the bank's face upside down in the water, just under the waterline
+    const mirror = `M-20 ${n1(ex(-20) + hh(-20))}` + xs.map(x => `L${x} ${n1(ex(x) + hh(x))}`).join("") + xs.slice().reverse().map(x => `L${x} ${n1(ex(x) + 2 * hh(x) + 1)}`).join("") + "Z";
+    b += `<g clip-path="url(#${id}rc)">${P(mirror, c.bankFace, `opacity=".55"`)}<g clip-path="url(#${id}rcq)">${P(mirror, c.plazaLn, `opacity=".6"`)}</g>${P(band(hh, 14), "#000000", `opacity="${dk ? .22 : .1}"`)}${P(band(hh, 0), c.bankFace)}`
       + `<g clip-path="url(#${id}rcq)">${P(band(hh, 0), c.plazaLn)}${Sk(quay + qj, c.bankFaceSh, 1.4, `opacity=".7"`)}</g>`
       + P(band(x => hh(x) * .45, 0), "#FFFFFF", `opacity="${dk ? .05 : .16}"`) + Sk(xs.map((x, i) => (i ? "L" : "M") + x + " " + n1(ex(x) + hh(x))).join(""), c.bankFaceSh, 1.6, `opacity=".8"`) + `</g>`;
     defs += `<clipPath id="${id}rcq"><rect x="40" y="560" width="600" height="160"/></clipPath>`; }
@@ -231,17 +239,29 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   b += Sk(ell(712, 712, 74, 6) + ell(712, 716, 92, 8) + ell(540, 736, 44, 4) + ell(540, 739, 56, 5), "#FFFFFF", 1.6, `opacity="${dk ? .25 : .55}"`);
   let sh = ""; for (let i = 0; i < 40; i++) { const x = R(20, 1200), yt = yAt(top.slice().reverse(), x) + 6, yb2 = yAt(bot, x) - 6; if (yb2 > yt) { const y = R(yt, yb2), l = R(18, 52); sh += AN("s-shim", Sk(seg(x, y, x + l, y), "#FFFFFF", 2.4, `opacity=".9"`), `animation-delay:${n1(-R(0, 4))}s;--sx:${n1(R(6, 16))}px`); } }
   b += sh;
-  // steps from the plaza down into the water
-  let gh = ""; for (let k = 0; k < 4; k++) gh += rect(px - 80 + k * 6, 664 + k * 7, 160 - k * 12, 7); b += P(gh, c.gold) + Sk(gh, c.goldDk, 1, `opacity=".4"`);
+  // stone steps from the plaza down into the water: they stand out in front of the quay, each a lit tread and a shaded riser,
+  // between two stone side walls, the lowest step going under the water (which laps at it) and mirrored below
+  { const L = px - 62, Wd = 124, top0 = 671, st = 6, n = 5, wl = top0 + 4 * st;   // the water meets the stair's front at wl
+    const wat = dk ? "#E2B254" : "#EAA83A";
+    let tr = "", ri = "", rr = "";
+    for (let k = 0; k < n; k++) { const y = top0 + k * st; tr += rect(L, y, Wd, 2.6); ri += rect(L, y + 2.6, Wd, st - 2.6); }
+    for (let k = 0; k < 3; k++) rr += rect(L, wl + 2 + k * st, Wd, st - 2.6);   // the risers' reflections, upside down under the water
+    const cheek = x0 => P(rect(x0, top0 - 4, 12, wl - top0 + 6), c.plaza) + P(rect(x0, wl - 4, 12, 6), c.plazaLn) + P(rect(x0 + 8, top0 - 4, 4, wl - top0 + 6), c.plazaLn, `opacity=".7"`) + P(rect(x0, top0 - 4, 12, 2), "#FFFFFF", `opacity="${dk ? .1 : .5}"`);
+    b += `<g clip-path="url(#${id}rc)">${P(rr, c.plazaLn, `opacity=".3"`)}</g>`;
+    b += P(ri, c.plazaLn) + P(tr, c.plaza) + P(tr, "#FFFFFF", `opacity="${dk ? .06 : .3}"`) + Sk(seg(L, top0 - .5, L + Wd, top0 - .5), c.goldSh, 1.2, `opacity=".6"`);
+    b += P(rect(L, wl + 1.5, Wd, 4), wat, `opacity=".85"`) + Sk(seg(L - 12, wl + 1.5, L + Wd + 12, wl + 1.5), "#FFFFFF", 1.4, `opacity="${dk ? .35 : .7}"`);
+    b += cheek(L - 12) + cheek(L + Wd); }
   // floating lanterns on the river, drawn before the boats (they go behind them) and kept clear of both boats and the lotuses
-  // in open water between the lotuses, clear of both boats (the big one at 740, the small one at 540); the same random draws as before, so nothing else moves
-  const LANT = [190, 345, 872, 1052, 1250, 40, 1128];
+  // in open water between the lotuses, clear of both boats (the big one at 712, the small one at 540) and the steps; the same random draws as before, so nothing else moves
+  const LANT = [190, 470, 872, 1052, 1250, 40, 1128];
   // a height on the river at x: t of the way from its far edge (top) to its near edge (bot)
   const edge = (pts, x) => { const q = pts.slice().sort((a, b) => a[0] - b[0]); for (let k = 1; k < q.length; k++) if (x <= q[k][0]) { const [x0, y0] = q[k - 1], [x1, y1] = q[k]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } return q[q.length - 1][1]; };
   const riverY = (x, t) => edge(top, x) + (edge(bot, x) - edge(top, x)) * t;
   if (dk) { let fl = ""; for (let i = 0; i < 7; i++) { R(80, 1180); const x = LANT[i], y = riverY(x, .45 + (R(690, 736) - 690) / 46 * .3); fl += AN("s-bob", P(circ(x, y - 6, 22), `url(#${id}lamp)`) + P(`M${n1(x - 7)} ${n1(y)}h14l-2 -12h-10Z`, "#FFD86A") + P(rect(x - 8, y, 16, 3), c.goldDk), `--b:-4px;animation-duration:${n1(R(4, 6))}s;animation-delay:${n1(-R(0, 4))}s`); } b += fl; }
   // boats
   const boat = (x, y, s, sail) => `<g transform="translate(${x} ${y}) scale(${s})">${P("M-62 -6H62C52 12 30 18 0 18C-30 18 -52 12 -62 -6Z", c.goldDk)}${P("M-62 -6H62C58 0 54 4 48 6H-48C-54 4 -58 0 -62 -6Z", c.goldHi)}${P("M58 -6C66 -16 72 -26 70 -34C64 -26 58 -18 50 -6Z", c.gold)}${P("M-58 -6C-66 -16 -72 -26 -70 -34C-64 -26 -58 -18 -50 -6Z", c.gold)}${sail ? `${Sk("M0 -6V-92", c.goldDk, 3.4)}${P("M4 -88C34 -70 44 -40 40 -14H4Z", dk ? "#E8C46A" : "#FFF3CF")}${P("M-4 -80C-26 -62 -34 -38 -30 -14H-4Z", dk ? "#D9B05A" : "#FFE6A8")}${P(circ(22, -46, 9), c.gold)}${P("M3 -92L22 -86L3 -80Z", c.banner1)}` : `${P(rect(-24, -24, 48, 18), c.banner1)}${P(poly([[-30, -24], [0, -40], [30, -24]]), c.gold)}`}${P(circ(-30, -1, 3) + circ(-10, -1, 3) + circ(10, -1, 3) + circ(30, -1, 3), c.goldSh)}</g>`;
+  // each boat upside down under it in the water, bobbing the other way
+  b += `<g clip-path="url(#${id}rc)" opacity="${dk ? .22 : .25}">` + AN("s-bob", `<g transform="translate(0 ${2 * 710}) scale(1 -1)">${boat(712, 692, 1, true)}</g>`, "--b:5px;animation-duration:4.5s") + AN("s-bob", `<g transform="translate(0 ${2 * 734.8}) scale(1 -1)">${boat(540, 724, .6, false)}</g>`, "--b:4px;animation-duration:5.2s;animation-delay:-2s") + `</g>`;
   b += AN("s-bob", boat(712, 692, 1, true), "--b:-5px;animation-duration:4.5s") + AN("s-bob", boat(540, 724, .6, false), "--b:-4px;animation-duration:5.2s;animation-delay:-2s");
   b += AN("s-tw", P(sparkle(758, 640, 9), "#FFFFFF"), "animation-duration:3s;animation-delay:-1s");
   const lotus = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${P(ell(0, 4, 26, 7), dk ? "#1E4A30" : "#5DA86A")}${P("M0 -2C-6 -14 -4 -24 0 -30C4 -24 6 -14 0 -2Z", c.goldHi)}${P("M-2 0C-14 -6 -20 -16 -20 -22C-12 -20 -4 -12 -2 0ZM2 0C14 -6 20 -16 20 -22C12 -20 4 -12 2 0Z", c.gold)}${P("M-2 2C-16 2 -24 -4 -28 -10C-18 -10 -8 -6 -2 2ZM2 2C16 2 24 -4 28 -10C18 -10 8 -6 2 2Z", c.goldSh)}</g>`;
