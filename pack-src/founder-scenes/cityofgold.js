@@ -87,6 +87,8 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
     b += Sk(`M${X(-176)} 500Q${X(-158)} 506 ${X(-140)} 504M${X(-124)} 494L${X(-112)} 508M${X(124)} 492L${X(114)} 506M${X(140)} 502Q${X(160)} 506 ${X(178)} 498`, c.rockSh, 1.6, `opacity=".8"`)
        + P(ell(X(-132), 512, 4, 2) + ell(X(-108), 516, 3, 1.6) + ell(X(132), 510, 4, 2) + ell(X(184), 506, 3, 1.5), c.rockSh); }
 
+  // the grass runs on under the foot of the falls to the river's edge (laid before the falls, so their foam stays on top)
+  b += P(poly([[940, 556], [1000, 612], [1014, 646], [840, 660], [840, 652]]), c.grass);
   b += F2.body;
   // the gold basin
   b += P(`M${mx - 96} 486H${mx + 96}L${mx + 88} 500Q${mx} 516 ${mx - 88} 500Z`, c.gold) + P(`M${mx - 96} 486H${mx + 96}L${mx + 92} 494H${mx - 92}Z`, c.goldHi) + P(`M${mx + 20} 494H${mx + 92}L${mx + 88} 500Q${mx + 50} 510 ${mx + 20} 512Z`, c.goldSh);
