@@ -2558,6 +2558,9 @@ dialog:has(.sheet.shop){width:min(960px,calc(100% - 24px))}
 .shop-tile>.btn{justify-self:start}
 .shop-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .pro-badge{font:800 .62rem var(--display);letter-spacing:.08em;background:linear-gradient(135deg,#FFB443,#FF5C8A);color:#fff!important;border-radius:6px;padding:2px 6px}
+/* A free count beside a feature's name ("1 free this term"): one look everywhere, the small green tag Print has, sized like PRO */
+.free-tag{display:inline-block;font:800 .6rem/1.3 var(--display)!important;letter-spacing:.06em;text-transform:uppercase;background:#DDF3E4!important;color:#1F6B3A!important;border-radius:6px;padding:1px 6px!important;white-space:nowrap;vertical-align:middle;opacity:1}
+.free-tag b,.free-tag span{color:inherit;font:inherit}
 /* Beta: a feature still being improved (blue pill, white bold BETA, light ring) */
 .beta-pill{display:inline-block;font:800 .62rem/1.15 var(--display);letter-spacing:.08em;text-transform:uppercase;background:#2C55D6;color:#fff!important;border:1.5px solid #C9D7FF;box-shadow:0 0 0 1.5px #2C55D6;border-radius:999px;padding:2px 7px;margin-left:6px;vertical-align:2px;white-space:nowrap}
 /* The badge always keeps white text, even inside chips whose small text is grey */
@@ -9368,11 +9371,19 @@ ol.qzd-opts li{color:var(--ink)}
 :has(> .fc-arch-btn) > .btn.small{align-self:center;height:2.3rem;min-height:0;display:inline-flex;align-items:center}
 :has(> .fc-arch-btn) > .btn.small.trash-btn:not(:has(> span)){width:2.3rem;padding:0;justify-content:center}
 /* Deck page, Direction 1 */
-.dk2 .deck-stats{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.dk2 .deck-stats > span{display:inline-flex;align-items:baseline;gap:4px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--soft) 70%,var(--surface));color:var(--muted);font-size:.8rem}
-.dk2 .deck-stats b{color:var(--ink);font-weight:800}
-.dk2 .deck-stats .due{border-color:color-mix(in srgb,var(--c) 45%,transparent);background:color-mix(in srgb,var(--c) 12%,var(--surface))}
-.dk2 .deck-stats .ok b{color:var(--ok,#1E9E74)}
+/* the header's figures: one strip, each number big with what it counts beneath, thin lines between (not a row of pills) */
+.dk2 .deck-stats.ds-strip{display:inline-grid;grid-auto-flow:column;grid-auto-columns:minmax(4.6rem,auto);gap:0;margin:8px 0 2px;padding:11px 2px 12px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--soft) 55%,var(--surface));max-width:100%}
+.dk2 .ds{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 14px;min-width:0;text-align:center}
+.dk2 .ds + .ds::before{content:"";position:absolute;left:0;top:15%;bottom:15%;width:1px;background:var(--line)}
+.dk2 .ds b{font:800 1.18rem/1.1 var(--display);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dk2 .ds small{font-size:.72rem;font-weight:600;letter-spacing:.02em;color:var(--muted);white-space:nowrap}
+.dk2 .ds.due b{color:var(--c)}
+.dk2 .ds.ok b{color:var(--ok,#1E9E74)}
+/* % known: a thin bar under the label, filled to how much is known */
+.dk2 .ds-known small{position:relative}
+.dk2 .ds-known small::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--ok,#1E9E74) var(--k,0%),color-mix(in srgb,var(--muted) 25%,transparent) var(--k,0%))}
+.dk2 .deck-src{margin:2px 0 0;color:var(--muted);font-size:.86rem;overflow-wrap:anywhere}
+.dk2 .deck-src b{color:var(--ink);font-weight:700}
 .dk2 h2{margin:0}
 .deck-head.dk2{margin-top:14px;padding:0;border:1px solid var(--line);border-radius:18px!important;box-shadow:0 2px 8px rgba(14,42,86,.08);background:var(--surface);overflow:hidden}
 [data-fc-deck] ~ .fc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:14px 0 0;padding:0;list-style:none;border:0!important;background:none!important;box-shadow:none!important;border-radius:0}
@@ -9903,7 +9914,8 @@ html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:
 @media (max-width:639px){dialog:is(:has(.sheet.shop),:has(.sheet.mt-sheet),:has(.plan-sheet),:has(.sheet.ob),:has(.ph-sheet)){width:100%}}
 /* Courses: the school site button on the left, Insights and the bin on the right */
 @media (max-width:639px){#view .view-head > h2 + .btn[data-act$="-open"]{margin-right:auto}}
-@media (max-width:639px){:is(#view > .view-head,#view > section > .view-head).ph-btns .btn.small[data-act$="-open"]:first-of-type,:is(#view > .view-head,#view > section > .view-head).ph-btns > h2 + .btn.small[data-act$="-open"]{margin-right:auto!important}}
+@media (max-width:639px){:is(#view > .view-head,#view > section > .view-head).ph-btns .btn.small[data-act$="-open"]:first-of-type,:is(#view > .view-head,#view > section > .view-head).ph-btns > h2 + .btn.small[data-act$="-open"],
+  /* (Grades: Coach on the left too, as on Courses) */ :is(#view > .view-head,#view > section > .view-head).ph-btns > .btn.small[data-act="pro-coach-grades"]{margin-right:auto!important}}
 
 /* One rhythm on every tab: tab bar, 12px, the page's buttons, 14px, the content */
 @media (max-width:639px){
@@ -11098,7 +11110,9 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
 @media (max-width:480px){.tv-tools > .btn:not(.focus-btn):has(> .free-tag, > .ws-step) > :is(svg, .ai-ic, .ws-ic, img):first-child + span{grid-column:1 / -1;justify-self:center}}
 /* a note in two lengths is short enough to size its button like a name does */
 .tv-tools > .btn > .free-tag:has(> .ft-l){width:auto;min-width:0}
-.tv-tools > .btn > :is(.free-tag, .ws-step){width:0;min-width:100%;grid-column:1 / -1;grid-row:2;justify-self:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:.72rem;line-height:1.15;padding:0;background:none}
+.tv-tools > .btn > .ws-step{width:0;min-width:100%;grid-column:1 / -1;grid-row:2;justify-self:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:.72rem;line-height:1.15;padding:0;background:none}
+/* (a free count is the green tag, centred under the name) */
+.tv-tools > .btn > .free-tag{grid-column:1 / -1;grid-row:2;justify-self:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 
 /* ===== One dropdown arrow everywhere =====
    Every folding section (details > summary) gets the same thin chevron after its title: same size, line, colour and turn
@@ -11187,6 +11201,16 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   #view .next-up .nu-title{grid-column:2 / -1;padding-right:0}
   #view .next-up .nu-body > :not(.nu-title){grid-column:2 / -1}
   #view .next-up .nu-acts{grid-column:1 / -1}
+  /* a paper's Writing Studio stage: as wide as the Focus button below it, on one line, the stage on the left and its button
+     (Start Research) on the right; a long stage is cut short rather than pushing the button to a second line */
+  #view .next-up .nu-body > .nu-ws{grid-column:1 / -1;margin-top:8px}
+  #view .next-up .nu-ws > .ws-chip-stage{display:flex;width:100%;flex-wrap:nowrap;align-items:center;gap:6px;padding:7px 14px 7px 12px;font-size:.82rem;white-space:nowrap}
+  #view .next-up .nu-ws > .ws-chip-stage > span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left}
+  #view .next-up .nu-ws > .ws-chip-stage > .ws-chip-go{flex:none;margin-left:auto}
+  /* (its button already names the stage, "Start Research", so the line just says where it's at: "No sources yet") */
+  #view .next-up .nu-ws .ws-chip-k{display:none}
+  #view .next-up .nu-ws .ws-chip-v{display:inline-block}
+  #view .next-up .nu-ws .ws-chip-v::first-letter{text-transform:uppercase}
 }
 
 /* Do This Next on computers and iPads held sideways: Start a Focus sits above Log Time and Enough for Today (as on phones), so
@@ -11450,7 +11474,10 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   /* the name sits level with the bottom of the course ring, but a long one (two or three lines) can't climb into the colored band
      above: the row starts 26px up inside the band, so 32px on top keeps the name 6px below it */
   .dk2 .g2-low > .g2-txt > h2{flex:1 1 0;min-width:0;align-self:flex-end;margin-bottom:6px;margin-top:32px}
-  .dk2 .g2-low > .g2-txt > .deck-stats{flex:1 1 100%;gap:6px;margin:3px 0 11px}
+  .dk2 .g2-low > .g2-txt > .deck-stats{flex:1 1 100%;margin:3px 0 11px}
+  /* (the strip fills the width on a phone, each figure an equal share) */
+  .dk2 .g2-low > .g2-txt > .deck-stats.ds-strip{display:grid;grid-auto-columns:1fr}
+  .dk2 .ds{padding:0 4px}
   .dk2 .g2-low > .g2-txt > :not(h2):not(.deck-stats){flex:1 1 100%}
 }
 /* course page, Upcoming Exams: each exam is one row, its name and date on the left and Plan My Prep on the right */

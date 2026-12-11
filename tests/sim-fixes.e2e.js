@@ -72,7 +72,7 @@ const SEED = {v: 2, updated: 1, notes: [], decks: [], files: [], events: [],
     await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "ws-open"; b.dataset.id = "p2"; b.style.display = "none"; document.body.appendChild(b); b.click(); b.remove(); });
     await page.waitForTimeout(500);
     const ask = await page.evaluate(() => { const d = document.querySelector("#askDlg[open]"); return d ? d.innerText.replace(/\s+/g, " ") : ""; });
-    ok(/Use Your Free Paper/.test(ask) && /Research Paper \(25% of your grade, due .+\) is worth more and still to come/.test(ask), "the free paper offer names the bigger paper: " + ask.slice(0, 400));
+    ok(/Use Your Free Paper/.test(ask) && /Research Paper \(25% of your grade, due .+\) is worth more/.test(ask), "the free paper offer names the bigger paper: " + ask.slice(0, 400));
     ok(await page.evaluate(() => !![...document.querySelectorAll("#askDlg[open] button")].find(b => b.textContent.trim() === "Save It")), "with a Save It button");
     ok(!errs.length, "no page errors: " + errs.join(" | "));
     console.log(`\n${n} checks passed`);

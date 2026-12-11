@@ -22,7 +22,7 @@ const go = async (page, t) => {
   await page.evaluate(() => { const b = document.querySelector('nav.tabs [data-tab="courses"]'); if (b) b.click(); }); await page.waitForTimeout(250);
   await page.evaluate(() => { const b = document.querySelector('[data-act="cf-view"][data-id="grades"]'); if (b) b.click(); }); await page.waitForTimeout(350);
 };
-const tabPrint = page => page.evaluate(() => [...document.querySelectorAll('#view [data-act="pro-pr-open"]')].map(b => ({id: b.dataset.id, text: b.textContent.replace(/\s+/g, " ").trim(), badge: !!b.querySelector(".pro-badge")})));
+const tabPrint = page => page.evaluate(() => [...document.querySelectorAll('#view [data-act="pro-pr-open"]')].map(b => ({id: b.dataset.id, text: (c => (c.querySelectorAll(".pr-ft-s").forEach(x => x.remove()), c.textContent))(b.cloneNode(true)).replace(/\s+/g, " ").trim(), badge: !!b.querySelector(".pro-badge")})));
 
 (async () => {
   const browser = await chromium.launch({executablePath});
@@ -74,7 +74,7 @@ const tabPrint = page => page.evaluate(() => [...document.querySelectorAll('#vie
       }
       ok(await F.noHScroll(page), "390px: Grades with Print doesn't scroll sideways");
       await F.act(page, "prep-plan", "ex1"); await page.waitForSelector("#dlg .pp-sec-print");
-      ok(/^Print\s*1 free this term$/.test((await page.textContent('#dlg .pp-sec-print [data-act="pro-pr-open"]')).trim()), "free: the Prep Plan's Print says what's left");
+      ok(/^Print\s*1 free this term$/.test((await page.$eval('#dlg .pp-sec-print [data-act="pro-pr-open"]', b => (c => (c.querySelectorAll(".pr-ft-s").forEach(x => x.remove()), c.textContent))(b.cloneNode(true)))).trim()), "free: the Prep Plan's Print says what's left");
       await page.click('#dlg .pp-sec-print [data-act="pro-pr-open"]'); await page.waitForSelector("#dlg .pr-prev .pp-plan");
       ok(/1 free print left this term/.test(await page.textContent("#dlg .pr-free")), "free: the sheet says one print is left");
       await page.waitForTimeout(600);   // the sheet slides up
