@@ -300,6 +300,9 @@
 @media (min-width:701px) and (pointer:coarse){
   #view > .pg-rwrap.pg-below:has(+ .fwrap) > .pg-right{justify-content:flex-start}
   #view > .pg-rwrap.pg-below:has(+ .fwrap) > .pg-right > .segb{margin-inline-start:auto}
+  /* Courses and Grades: Coach on the left of its line, Term Recap and the rest at the right */
+  #view > .pg-rwrap.pg-below > .pg-right:has(> :is([data-act="pro-ins-open"],[data-act="pro-coach-grades"])){width:100%}
+  #view > .pg-rwrap.pg-below > .pg-right > :is([data-act="pro-ins-open"],[data-act="pro-coach-grades"]){margin-inline-end:auto}
 }
 #view .tl-controls.tl-tools > :not(.pro-tab-btn) + .pro-tab-btn{margin-inline-start:auto}
 /* Task Board: the tab line runs the full width, Group By sits on it like the other page buttons */

@@ -97590,6 +97590,8 @@ var SBPRO = null;
     MORE_RUNS.forEach(k => { const c = cell(k), n = name(k); if (c && n && !rows.some(r => r[0] === n)) rows.push([n, c, "Unlimited"]); });
     return rows;
   };
+  // Term Recap's icon: a term (a calendar) with its highlight (a star)
+  const RECAP_ICON = '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M12 11.6l1.2 2.4 2.6.4-1.9 1.85.45 2.6L12 17.6l-2.35 1.25.45-2.6-1.9-1.85 2.6-.4z"/>';
   // The same features as buttons on the tabs they belong to
   function tabBtns(where){
     const b = (act, id, label, icon, tip, tag) => `<button type="button" class="btn small pro-tab-btn" data-act="${act}"${id ? ` data-id="${id}"` : ""} title="${esc(tip)}" aria-label="${esc(label)}">${ico(icon)}<span>${esc(label)}</span>${tag ? PRO_BADGE : ""}</button>`;
@@ -97600,10 +97602,10 @@ var SBPRO = null;
     // Coach (was Insights): from Courses it opens the Weekly Review's moves, from Grades the Your Patterns section. Free users see
     // it tagged PRO and get the first move in full; Term Recap is free (the rest of these stay Pro only)
     const coach = (where, tag) => where === "grades" ? b("pro-coach-grades", "", "Coach", f("insights"), "Your Patterns: what went with your better marks, with moves to apply", tag) : b("pro-ins-open", "", "Coach", f("insights"), "Moves for next week from your own study time, grades and focus", tag);
-    if (locked() || !isPro()) return where === "courses" || where === "grades" ? coach(where, true) + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" ? print("grades") : "")
+    if (locked() || !isPro()) return where === "courses" || where === "grades" ? coach(where, true) + (recap ? b("pro-recap-open", "", "Term Recap", RECAP_ICON, "Your term, wrapped") : "") + (where === "grades" ? print("grades") : "")
       : where === "timeline" ? print("term") : where === "schedule" ? print("week") : "";
     switch (where) {
-      case "courses": case "grades": return coach(where) + (recap ? b("pro-recap-open", "", "Term Recap", f("recap"), "Your term, wrapped") : "") + (where === "grades" ? print("grades") : "");
+      case "courses": case "grades": return coach(where) + (recap ? b("pro-recap-open", "", "Term Recap", RECAP_ICON, "Your term, wrapped") : "") + (where === "grades" ? print("grades") : "");
       case "timeline": return print("term");
       case "schedule": return print("week");
     }
