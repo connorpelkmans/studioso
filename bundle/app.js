@@ -24713,7 +24713,10 @@ function fcPulls(){
   });
   FC_PULL = {k, m}; return m;
 }
-const cardDueOn = c => { const p = fcPulls()[c.id]; return p && (!c.due || p < c.due) ? p : c.due; };
+// A due date more than a year after the card's last review (saved before Smart Review's one-year limit) counts as a year after it
+const DUE_MAX = 365;
+const dueHeld = c => { const due = c.due; if (!due || !c.last) return due; const mx = addDays(c.last, DUE_MAX); return due > mx ? mx : due; };
+const cardDueOn = c => { const p = fcPulls()[c.id], due = dueHeld(c); return p && (!due || p < due) ? p : due; };
 /* Exam-aware review: a deck an exam's Prep Plan topic links counts toward that exam, so each of its cards comes due at least once
    before it. The next review is never later than the day before the exam (when that is still to come). */
 let FC_TOPIC_EX = {k: "", m: {}};
@@ -24972,7 +24975,7 @@ function reviewHeroHtml(){
     const fx = Object.values(forEx).sort((a, b) => a.e.due < b.e.due ? -1 : 1)[0];
     if (fx && n.due) { title = `${n.due} due today, ${Math.min(fx.n, n.due)} for ${fx.e.title}`; if (n.fresh) sub.splice(1, 0, `plus ${n.fresh} new`); }
   } else {
-    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && c.seen > 0 && c.due && c.due > todayISO() && (!mm || c.due < mm) ? c.due : mm, m), "");
+    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && c.seen > 0 && dueHeld(c) && dueHeld(c) > todayISO() && (!mm || dueHeld(c) < mm) ? dueHeld(c) : mm, m), "");
     const nd = next ? dayDiff(todayISO(), next) : 0;
     title = "All caught up";
     sub = [next ? `Next review ${nd === 1 ? "tomorrow" : nd < 7 ? parse(next).toLocaleDateString(undefined, {weekday: "long"}) : fmtShort(next)}` : "Nothing is due", exWords];
@@ -97975,7 +97978,10 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const DECAY = -0.5, FACTOR = 19 / 81, G = {again: 1, hard: 2, good: 3, easy: 4};
     const clampD = d => Math.min(10, Math.max(1, d));
     const R = (t, s) => Math.pow(1 + FACTOR * t / s, DECAY);
-    const interval = (s, r) => Math.min(3650, Math.max(1, Math.round(s / FACTOR * (Math.pow(r, 1 / DECAY) - 1))));
+    // At most a year between reviews. FSRS would go to 10 years, but a student's cards serve a course and its exams, a year is
+    // already past the next school year's start, and anything longer is an extrapolation far beyond what the card has shown
+    const MAX = 365;
+    const interval = (s, r) => Math.min(MAX, Math.max(1, Math.round(s / FACTOR * (Math.pow(r, 1 / DECAY) - 1))));
     const BOXS = [0.6, 1.2, 3, 7, 14, 30];
     function seed(c){
       if (c.fs && c.fs.s > 0 && c.fs.d >= 1) return {s: Number(c.fs.s), d: Number(c.fs.d)};
@@ -98003,11 +98009,18 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     // Days for each rating from one state, kept Hard < Good < Easy so the choice always matters
     function spread(prev, elapsed, retention){
       const n = k => days(next(prev, k, elapsed), k, retention);
-      const good0 = n("good"), hard = Math.min(n("hard"), good0), good = Math.max(good0, hard + 1);
-      return {again: 0, hard, good, easy: Math.max(n("easy"), good + 1)};
+      let h = n("hard"), g = n("good"), e = n("easy");
+      // Reviewed before it was due (Review Ahead, or a deck studied again with nothing due): the card was only tested over the
+      // days since its last review, so FSRS keeps nearly all of its stability, and Hard would still say months. A Hard there means
+      // it was only just remembered after those few days, so it comes back a little after them: 1.2 times the gap actually tested,
+      // as SM-2 and Anki do with Hard (at least a day). On time, 1.2 times the gap is above what FSRS gives, so this never bites.
+      if (prev && elapsed != null && elapsed < interval(prev.s, retention)) h = Math.min(h, Math.max(1, Math.round(elapsed * 1.2)));
+      // Hard < Good < Easy, all within the year
+      e = Math.max(3, Math.min(MAX, e)); g = Math.max(2, Math.min(g, e - 1)); h = Math.max(1, Math.min(h, g - 1));
+      return {again: 0, hard: h, good: g, easy: e};
     }
     const boxFor = n => n <= 0 ? 0 : n <= 1 ? 1 : n <= 3 ? 2 : n <= 8 ? 3 : n <= 20 ? 4 : 5;
-    return {W, R, interval, seed, next, days, spread, boxFor};
+    return {W, R, MAX, interval, seed, next, days, spread, boxFor};
   })();
   /*FSRS-END*/
   // Smart Review: with Pro every deck reviews on Smart scheduling (FSRS), unless Settings, Study Plan, Flashcards, Review Timing says

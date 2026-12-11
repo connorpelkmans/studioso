@@ -80,7 +80,10 @@ function fcPulls(){
   });
   FC_PULL = {k, m}; return m;
 }
-const cardDueOn = c => { const p = fcPulls()[c.id]; return p && (!c.due || p < c.due) ? p : c.due; };
+// A due date more than a year after the card's last review (saved before Smart Review's one-year limit) counts as a year after it
+const DUE_MAX = 365;
+const dueHeld = c => { const due = c.due; if (!due || !c.last) return due; const mx = addDays(c.last, DUE_MAX); return due > mx ? mx : due; };
+const cardDueOn = c => { const p = fcPulls()[c.id], due = dueHeld(c); return p && (!due || p < due) ? p : due; };
 /* Exam-aware review: a deck an exam's Prep Plan topic links counts toward that exam, so each of its cards comes due at least once
    before it. The next review is never later than the day before the exam (when that is still to come). */
 let FC_TOPIC_EX = {k: "", m: {}};
@@ -339,7 +342,7 @@ function reviewHeroHtml(){
     const fx = Object.values(forEx).sort((a, b) => a.e.due < b.e.due ? -1 : 1)[0];
     if (fx && n.due) { title = `${n.due} due today, ${Math.min(fx.n, n.due)} for ${fx.e.title}`; if (n.fresh) sub.splice(1, 0, `plus ${n.fresh} new`); }
   } else {
-    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && c.seen > 0 && c.due && c.due > todayISO() && (!mm || c.due < mm) ? c.due : mm, m), "");
+    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && c.seen > 0 && dueHeld(c) && dueHeld(c) > todayISO() && (!mm || dueHeld(c) < mm) ? dueHeld(c) : mm, m), "");
     const nd = next ? dayDiff(todayISO(), next) : 0;
     title = "All caught up";
     sub = [next ? `Next review ${nd === 1 ? "tomorrow" : nd < 7 ? parse(next).toLocaleDateString(undefined, {weekday: "long"}) : fmtShort(next)}` : "Nothing is due", exWords];
