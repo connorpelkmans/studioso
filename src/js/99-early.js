@@ -224,10 +224,10 @@ var SBEARLY = null;
 .ec-codes li{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ec-codes code{font:600 .95rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;background:var(--soft);border-radius:6px;padding:3px 8px;flex:1;min-width:0}
 .founder-claim{position:relative;display:flex;align-items:center;width:100%;margin:12px 0 2px;padding:0;min-height:92px;text-align:left;font:inherit;color:inherit;cursor:pointer;border-radius:14px;overflow:hidden;border:1.5px solid #E0B04A;
-  background:#FFF6DE url(stills/scene/cityofgold-l.webp) right 0 top 34%/auto 180% no-repeat;box-shadow:0 1px 0 #fff inset,0 6px 16px rgba(168,112,26,.18);
+  background:#FFF6DE url(stills/scene/cityofgold-l.webp) right 78px top 46%/auto 140% no-repeat;box-shadow:0 1px 0 #fff inset,0 6px 16px rgba(168,112,26,.18);
   -webkit-mask:radial-gradient(circle 9px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 9px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat;
   mask:radial-gradient(circle 9px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 9px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat}
-.founder-claim::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#FFF6DE 0%,#FFF6DE 54%,rgba(255,246,222,.6) 58%,rgba(255,246,222,0) 62%)}
+.founder-claim::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#FFF6DE 0%,#FFF6DE 49%,rgba(255,246,222,.6) 52%,rgba(255,246,222,0) 56%)}
 .founder-claim::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.6) 48%,transparent 60%);transform:translateX(-100%);animation:fcSheen 4.5s ease-in-out infinite;pointer-events:none}
 @keyframes fcSheen{0%,55%{transform:translateX(-100%)}80%,100%{transform:translateX(100%)}}
 .founder-claim:hover{box-shadow:0 1px 0 #fff inset,0 8px 20px rgba(168,112,26,.28)}
@@ -238,16 +238,17 @@ var SBEARLY = null;
 .fc-eb{font:800 .66rem/1 system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#8E5A06}
 .fc-ti{font:800 1.35rem/1.1 Georgia,"Times New Roman",serif;color:#4A2E06}
 .fc-sub{font:600 .76rem/1.3 system-ui,sans-serif;color:#6E4E14}
-.fc-stub{position:relative;align-self:stretch;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 20px 0 16px;border-left:2px dashed rgba(255,236,170,.9);
-  background:linear-gradient(180deg,rgba(42,29,6,.35),rgba(42,29,6,.7));color:#FFE58A;text-align:center;font:700 .7rem/1.2 system-ui,sans-serif}
+.fc-stub{position:relative;align-self:stretch;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;width:78px;box-sizing:border-box;padding:0 4px 0 0;border-left:2px dashed rgba(255,236,170,.9);
+  background:linear-gradient(180deg,#9A6A10,#5E3F07);color:#FFE58A;text-align:center;font:700 .7rem/1.2 system-ui,sans-serif}
 .fc-stub b{display:block;font:800 1.5rem/1 Georgia,serif;color:#FFF2C4}
 :root[data-theme="dark"] .founder-claim{background-color:#2A1E0A;background-image:url(stills/scene/cityofgold-d.webp);border-color:#9A7024;box-shadow:0 6px 16px rgba(0,0,0,.35)}
-:root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0%,#2A1E0A 54%,rgba(42,30,10,.6) 58%,rgba(42,30,10,0) 62%)}
+:root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0%,#2A1E0A 49%,rgba(42,30,10,.6) 52%,rgba(42,30,10,0) 56%)}
 :root[data-theme="dark"] .founder-claim::after{background:linear-gradient(105deg,transparent 35%,rgba(255,228,150,.18) 48%,transparent 60%)}
+:root[data-theme="dark"] .fc-stub{background:linear-gradient(180deg,#4A3410,#1E1506)}
 :root[data-theme="dark"] .fc-eb{color:#F2C14E}
 :root[data-theme="dark"] .fc-ti{color:#FFE9B0}
 :root[data-theme="dark"] .fc-sub{color:#E8CF94}
-@media (max-width:480px){.fc-ti{font-size:1.15rem}.fc-sub{font-size:.68rem}.fc-t{gap:9px;padding:12px 10px 12px 16px}.fc-sun{width:32px;height:32px}.fc-stub{padding:0 16px 0 12px}.founder-claim{background-position:right -66px top 46%;background-size:auto 140%}
+@media (max-width:480px){.fc-ti{font-size:1.15rem}.fc-sub{font-size:.68rem}.fc-t{gap:9px;padding:12px 10px 12px 16px}.fc-sun{width:32px;height:32px}.fc-stub{width:66px}.founder-claim{background-position:right -59px top 46%}
   .founder-claim::before{background:linear-gradient(90deg,#FFF6DE 0%,#FFF6DE 62%,rgba(255,246,222,.6) 65%,rgba(255,246,222,0) 68%)}
   :root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0%,#2A1E0A 62%,rgba(42,30,10,.6) 65%,rgba(42,30,10,0) 68%)}}
 .plan-go.fc-nudge{animation:fcNudge .5s ease}
