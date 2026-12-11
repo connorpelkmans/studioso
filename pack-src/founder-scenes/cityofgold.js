@@ -178,7 +178,6 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
     pyr += `<g clip-path="url(#${id}pc)">${AN("s-shine", P(`M${px - 40} ${pyB + 20}L${px + 20} ${pyB + 20}L${px + 120} ${ty - 200}L${px + 60} ${ty - 200}Z`, `url(#${id}shine)`))}</g>`;
     pyr += [[px - 233, pyB - 22], [px + 233, pyB - 22], [px - 177, pyB - 110], [px + 177, pyB - 154], [px - 121, pyB - 198], [px + 93, pyB - 242]].map(([x, y], i) => AN("s-tw", P(sparkle(x, y, 8), "#FFFFFF"), `animation-delay:${-i * .7}s;animation-duration:3.4s`)).join("");
     [[-70, c.banner1], [60, c.banner2]].forEach(([dx, col], i) => { pyr += AN("s-sway", P(`M${px + dx} ${ty - 72}h10v40l-5 -6l-5 6Z`, col) + P(rect(px + dx, ty - 72, 10, 4), c.goldHi), `--a:4deg;animation-duration:3s;animation-delay:${-i}s`); });
-    pyr += [0, -2.4, -4.8].map(d => AN("s-rise", P(circ(px, ty - 128, 7) + circ(px + 6, ty - 134, 5), dk ? "#8A86B8" : "#FFFFFF", `opacity=".5"`), `animation-delay:${d}s;animation-duration:7.2s;--h:-110px`)).join("");
     if (dk) pyr += AN("s-glow", P(circ(px, ty - 30, 50), `url(#${id}lamp)`), "--lo:.5");
   }
   b += pyr;
