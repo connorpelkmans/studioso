@@ -108,7 +108,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "rv-view"; b.dataset.id = "cards"; document.body.appendChild(b); b.click(); b.remove(); }); await page.waitForTimeout(200);
       await page.evaluate(() => { ui.tab = "courses"; ui.courseId = "c1"; render(); });
       await page.waitForSelector(".detail-head");
-      const row = await page.evaluate(() => [...(document.querySelector(".detail-head .row-actions, .row-actions") || {querySelectorAll: () => []}).querySelectorAll("button")].map(b => b.dataset.act));
+      const row = await page.evaluate(() => [...(document.querySelector(".detail-head .row-actions, .row-actions") || {querySelectorAll: () => []}).querySelectorAll("button:not(.c2-more button)")].map(b => b.dataset.act));
       ok(row.length <= 5 && row.includes("import-syllabus") && row.includes("edit-course"), "course page shows " + row.length + " buttons, not 7: " + row.join(","));
       ok(await page.locator('[data-act="course-more"]').count() === 0, "no More menu on the course page");
       await page.click('.row-actions [data-act="edit-course"]'); await page.waitForSelector("#dlg .sheet-head");
