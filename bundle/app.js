@@ -122861,7 +122861,7 @@ function taskBtn(t){
 // A small chip on Board cards and Do This Next, only for a paper that already has something in Writing Studio (cards stay uncluttered)
 function chip(t, o){
   // in Do This Next (the time Today's Plan gives a paper): the paper's stage, and a way into Writing Studio on it
-  if (o && o.stage && t && t.status !== "done") { const L = stageLine(t); if (L && L.go) return `<button type="button" class="ws-chip ws-chip-stage" data-act="ws-open" data-id="${esc(t.id)}" data-ws-to="${L.tab}" aria-label="${esc(L.line)}. ${esc(L.go)} in Writing Studio">${ICON}<span>${esc(L.line)}</span><b class="ws-chip-go">${esc(L.go)}</b></button>`; }
+  if (o && o.stage && t && t.status !== "done") { const L = stageLine(t); if (L && L.go) return `<button type="button" class="ws-chip ws-chip-stage" data-act="ws-open" data-id="${esc(t.id)}" data-ws-to="${L.tab}" aria-label="${esc(L.line)}. ${esc(L.go)} in Writing Studio">${ICON}<span>${(m => m ? `<span class="ws-chip-k">${esc(m[1])}: </span><span class="ws-chip-v">${esc(m[2])}</span>` : esc(L.line))(/^([^:]{1,24}): (.+)$/.exec(L.line))}</span><b class="ws-chip-go">${esc(L.go)}</b></button>`; }
   if (!t || inPreview() || !window.SBPRO || t.status === "done" || !hasData(t) || !eligible(t)) return "";
   const w = wsOf(t), c = w.chk && w.draft && w.chk.h === w.draft.h ? w.chk : null;
   const tip = [`${w.src.length} source${w.src.length === 1 ? "" : "s"}`, `${w.q.length} quote${w.q.length === 1 ? "" : "s"}`, c ? (c.err ? `${c.err} to fix` : "citations checked") : ""].filter(Boolean).join(" · ");

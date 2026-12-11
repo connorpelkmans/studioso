@@ -417,6 +417,16 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   #view .next-up .nu-title{grid-column:2 / -1;padding-right:0}
   #view .next-up .nu-body > :not(.nu-title){grid-column:2 / -1}
   #view .next-up .nu-acts{grid-column:1 / -1}
+  /* a paper's Writing Studio stage: as wide as the Focus button below it, on one line, the stage on the left and its button
+     (Start Research) on the right; a long stage is cut short rather than pushing the button to a second line */
+  #view .next-up .nu-body > .nu-ws{grid-column:1 / -1;margin-top:8px}
+  #view .next-up .nu-ws > .ws-chip-stage{display:flex;width:100%;flex-wrap:nowrap;align-items:center;gap:6px;padding:7px 14px 7px 12px;font-size:.82rem;white-space:nowrap}
+  #view .next-up .nu-ws > .ws-chip-stage > span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left}
+  #view .next-up .nu-ws > .ws-chip-stage > .ws-chip-go{flex:none;margin-left:auto}
+  /* (its button already names the stage, "Start Research", so the line just says where it's at: "No sources yet") */
+  #view .next-up .nu-ws .ws-chip-k{display:none}
+  #view .next-up .nu-ws .ws-chip-v{display:inline-block}
+  #view .next-up .nu-ws .ws-chip-v::first-letter{text-transform:uppercase}
 }
 
 /* Do This Next on computers and iPads held sideways: Start a Focus sits above Log Time and Enough for Today (as on phones), so
