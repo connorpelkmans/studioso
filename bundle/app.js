@@ -111096,7 +111096,9 @@ var SBWB = null;
     redo: SV('<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>'),
     trash: SV('<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/>'),
     copy: SV('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
-    fit: SV('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')
+    fit: SV('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+    // fold the tools away: two arrows pointing in to the corner, as Notes does
+    fold: SV('<path d="M4 4l6 6M10 5v5H5"/><path d="M20 20l-6-6M14 19v-5h5"/>')
   };
   const CHEV = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   const SHAPES = [["line", "Line", '<path d="M5 19L19 5"/>'], ["arrow", "Arrow", '<path d="M5 19L19 5"/><path d="M10 5h9v9"/>'], ["double", "Double Arrow", '<path d="M5 19L19 5"/><path d="M12.5 5H19v6.5"/><path d="M11.5 19H5v-6.5"/>'],
@@ -111539,10 +111541,11 @@ var SBWB = null;
         ${boardMaxBtn("wb-max")}
         <div class="wb-zoom" role="group" aria-label="Zoom"><button type="button" data-wb="zoom-out" aria-label="Zoom out">−</button><button type="button" class="wbz-pct" data-wb="zoom-reset" aria-label="Zoom to 100%">100%</button><button type="button" data-wb="zoom-in" aria-label="Zoom in">+</button><button type="button" class="wbz-theme" data-wb="theme" aria-label="Dark board" title="Dark Board"></button><button type="button" data-wb="fit" aria-label="Fit the drawing on screen" title="Fit to Screen">${IC.fit}</button></div>
       </div>
-      <div class="wb-tray" role="toolbar" aria-label="Whiteboard tools"></div>`;
+      <div class="wb-tray" role="toolbar" aria-label="Whiteboard tools"></div>
+      <button type="button" class="wb-mini" data-wb="unfold" aria-expanded="false" tabindex="-1"></button>`;
     frame = STAGE.querySelector(".wb-frame"); back = STAGE.querySelector(".wb-back"); front = STAGE.querySelector(".wb-front"); texts = STAGE.querySelector(".wb-texts");
     cvH = STAGE.querySelector(".wb-hl"); cvI = STAGE.querySelector(".wb-ink"); cvL = STAGE.querySelector(".wb-live");
-    tray = STAGE.querySelector(".wb-tray"); STAGE.classList.toggle("wb-dk", DK); setTimeout(themeBtn, 0); selbar = STAGE.querySelector(".wb-selbar"); zoomEl = STAGE.querySelector(".wbz-pct");
+    tray = STAGE.querySelector(".wb-tray"); STAGE.classList.toggle("wb-dk", DK); STAGE.classList.toggle("wb-folded", !!T.fold); setTimeout(themeBtn, 0); selbar = STAGE.querySelector(".wb-selbar"); zoomEl = STAGE.querySelector(".wbz-pct");
     trayDraw(); bindPointer(); bindKeys();
     STAGE.addEventListener("click", onStageClick);
     if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(frame);
@@ -112121,9 +112124,36 @@ var SBWB = null;
     // the head only shows on the side panel (wide screens)
     tray.innerHTML = `<div class="wb-tray-head" aria-hidden="true">${esc(tn)}</div><div class="wb-tools" role="group" aria-label="Tools">${TOOLS.map(x => b("tool", x[0], x[1] + " (" + x[2] + ")", IC[x[0]], x[0] === t0, ` class="wb-tool${x[0] === t0 ? " on" : ""}"`)).join("")}${fire("wb-tools").filter(Boolean).join("")}</div>
       <div class="wb-hist" role="group" aria-label="Undo and redo">${b("undo", "", "Undo (Ctrl+Z)", IC.undo, false, ' class="wb-u"')}${b("redo", "", "Redo (Ctrl+Shift+Z)", IC.redo, false, ' class="wb-r"')}</div>
+      <button type="button" class="wb-fold" data-wb="fold" aria-label="Hide tools" title="Hide Tools" aria-expanded="true">${IC.fold}</button>
       <div class="wb-opts">${opts}</div>`;
     frame.dataset.tool = t0;
+    miniDraw(t0);
     trayState();
+  }
+  // Folding the side panel away (wide screens): it shrinks into a round button in the board's corner that shows the tool in use
+  // and its color, as Notes does; tapping that brings the panel back. The panel leaves the layout at once (the board widens in
+  // one step, so its canvases are sized once, not on every frame of the animation) and the animation is only the panel's own.
+  function miniDraw(t0){
+    const m = STAGE && STAGE.querySelector(".wb-mini"); if (!m) return;
+    const t = t0 || T.tool, nm = (TOOLS.find(x => x[0] === t) || [0, "Tools"])[1];
+    const ink = t === "hl" ? hlHex(T.hl) : t === "pen" || t === "shape" || t === "text" ? penHex(T.pen) : "";
+    const html = `${IC[t] || IC.pen}${ink ? `<span class="wb-mini-ink" style="--mk:${ink}"></span>` : ""}`;
+    if (m.dataset.k !== t + ink) { m.dataset.k = t + ink; m.innerHTML = html; }
+    m.setAttribute("aria-label", "Show tools (" + nm + ")"); m.title = "Show Tools";
+  }
+  function fold(on){
+    on = !!on; if (!STAGE || !!T.fold === on) return;
+    fontMenu(false); closePicker();
+    T.fold = on; saveT();
+    // lifted out of the layout exactly where it stands (the stage's padding differs on full screen and with the iPad's safe areas)
+    if (on && tray) { const sr = STAGE.getBoundingClientRect(), tr = tray.getBoundingClientRect();
+      if (tr.width) [["--ft", tr.top - sr.top], ["--fr", sr.right - tr.right], ["--fb", sr.bottom - tr.bottom]].forEach(([k, v]) => tray.style.setProperty(k, Math.round(v * 10) / 10 + "px")); }
+    STAGE.classList.toggle("wb-folded", on);
+    const m = STAGE.querySelector(".wb-mini"), fb = tray && tray.querySelector(".wb-fold");
+    if (m) { m.setAttribute("aria-expanded", String(!on)); m.tabIndex = on ? 0 : -1; }
+    // keyboard focus follows the control that brings it back
+    const had = document.activeElement && (STAGE.contains(document.activeElement) && document.activeElement !== frame);
+    if (had) (on ? m : fb) && (on ? m : fb).focus({preventScroll: true});
   }
   // A writing style
   let FM = null;
@@ -112230,6 +112260,8 @@ var SBWB = null;
       case "erase": T.erase = id === "whole" ? "whole" : "part"; saveT(); trayDraw(); break;
       case "eh": T.eh = clamp(Number(id) || 0, 0, 2); saveT(); trayDraw(); break;
       case "undo": undo(); break;
+      case "fold": fold(true); break;
+      case "unfold": fold(false); break;
       case "redo": redo(); break;
       case "sel-all": selectIn([-1, -1, BW + 1, BH + 1]); break;
       case "sel-del": selDelete(); break;
@@ -112627,14 +112659,39 @@ html:has(#wbHost) body :is(input,textarea,[contenteditable="true"]){-webkit-user
 /* wide screens: the tools stand in a panel on the right of the board, like the sticker envelope on Notes
    (an iPad held upright keeps them in a bar along the top, so the board gets the full width) */
 .wb-tray-head{display:none}
+.wb-fold,.wb-mini{display:none}
 @media (min-width:640px) and (orientation:landscape), (min-width:1101px), (min-width:640px) and (pointer:fine){
   .wb-stage{flex-direction:row}
-  .wb-tray{order:1;width:190px;height:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;align-items:stretch;gap:10px 0;padding:0 0 12px;border-radius:14px;overflow:hidden auto;scrollbar-width:thin}
+  .wb-tray{order:1;width:190px;height:auto;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-content:start;align-items:stretch;gap:10px 0;padding:0 0 12px;border-radius:14px;overflow:hidden auto;scrollbar-width:thin}
   .wb-tray>*{grid-column:1/-1}
   /* the head names the tool in use, with undo and redo beside it */
   .wb-tray-head,.wb-tray>.wb-hist{grid-row:1;background:linear-gradient(180deg,#E3E8EE,#CDD4DC);box-shadow:inset 0 -1px 0 rgba(0,0,0,.1)}
   .wb-tray-head{grid-column:1;display:flex;align-items:center;min-width:0;padding:0 4px 0 12px;font:800 .95rem var(--display);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .wb-tray>.wb-hist{grid-column:2;padding:4px 6px 4px 0;border-right:0;gap:0}
+  .wb-tray>.wb-hist{grid-column:2;padding:4px 0;border-right:0;gap:0}
+  /* Hide Tools, at the end of the head */
+  .wb-tray>.wb-fold{grid-row:1;grid-column:3;display:inline-flex;align-items:center;justify-content:center;width:34px;height:auto;align-self:stretch;margin:0;padding:0 6px 0 0;border:0;cursor:pointer;color:inherit;background:linear-gradient(180deg,#E3E8EE,#CDD4DC);box-shadow:inset 0 -1px 0 rgba(0,0,0,.1)}
+  .wb-tray>.wb-fold svg{width:18px;height:18px;padding:5px;box-sizing:content-box;border-radius:9px}
+  .wb-tray>.wb-fold:hover svg{background:rgba(0,0,0,.07)}
+  .wb-tray>.wb-fold:focus-visible{outline:none}
+  .wb-tray>.wb-fold:focus-visible svg{outline:2px solid var(--accent)}
+  .wb-dk .wb-tray>.wb-fold{background:linear-gradient(180deg,#535B66,#454C56);box-shadow:inset 0 -1px 0 rgba(255,255,255,.1)}
+  .wb-dk .wb-tray>.wb-fold:hover svg{background:rgba(255,255,255,.1)}
+  /* Folding: the panel is lifted out of the layout where it stands (the same box, so nothing jumps), then shrinks and fades
+     into the corner, where the round tool button takes its place. Opening runs the other way. */
+  .wb-tray{transform-origin:100% 100%;transition:transform .32s cubic-bezier(.2,.85,.25,1),opacity .22s ease,visibility 0s linear 0s}
+  .wb-folded .wb-tray{position:absolute;top:var(--ft,10px);right:var(--fr,10px);bottom:var(--fb,8px);max-height:none;z-index:5;transform:scale(.16);opacity:0;visibility:hidden;pointer-events:none;transition:transform .3s cubic-bezier(.4,0,.6,1),opacity .2s ease .08s,visibility 0s linear .3s}
+  .wb-mini{display:inline-flex;position:absolute;right:max(20px,calc(env(safe-area-inset-right,0px) + 12px));bottom:max(18px,calc(env(safe-area-inset-bottom,0px) + 10px));z-index:5;width:54px;height:54px;padding:0;border-radius:50%;align-items:center;justify-content:center;cursor:pointer;color:#22262D;border:1px solid rgba(0,0,0,.1);background:linear-gradient(180deg,#F7F8FA,#DCE1E7);box-shadow:inset 0 1px 0 #fff,0 4px 14px rgba(20,30,45,.22);
+    opacity:0;transform:scale(.4);visibility:hidden;pointer-events:none;transition:transform .2s cubic-bezier(.4,0,.6,1),opacity .14s ease,visibility 0s linear .2s}
+  .wb-folded .wb-mini{opacity:1;transform:none;visibility:visible;pointer-events:auto;transition:transform .34s cubic-bezier(.2,1.4,.4,1) .16s,opacity .18s ease .16s,visibility 0s linear 0s}
+  .wb-mini svg{width:24px;height:24px}
+  .wb-mini:hover{background:linear-gradient(180deg,#fff,#E4E8ED)}
+  .wb-mini:active{transform:scale(.94)}
+  .wb-mini:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  /* the ink in use, as a dot under the tool */
+  .wb-mini-ink{position:absolute;right:9px;bottom:9px;width:12px;height:12px;border-radius:50%;background:var(--mk);box-shadow:0 0 0 2px #F3F5F7,0 0 0 3px rgba(0,0,0,.14)}
+  .wb-dk .wb-mini{background:linear-gradient(180deg,#4A515B,#3A4048);color:#EEF1F4;border-color:rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 14px rgba(0,0,0,.4)}
+  @media (prefers-reduced-motion:reduce){.wb-tray,.wb-folded .wb-tray,.wb-mini,.wb-folded .wb-mini{transition:none!important}}
+  .wb-dk .wb-mini-ink{box-shadow:0 0 0 2px #3F4650,0 0 0 3px rgba(255,255,255,.18)}
   .wb-dk .wb-tray-head,.wb-dk .wb-tray>.wb-hist{background:linear-gradient(180deg,#535B66,#454C56);box-shadow:inset 0 -1px 0 rgba(255,255,255,.1)}
   .wb-tools{display:grid;grid-template-columns:repeat(4,38px);justify-content:space-between;gap:4px 0;margin:0 10px;padding:0 0 10px;border-right:0;border-bottom:1px solid rgba(0,0,0,.12)}
   .wb-dk .wb-tools{border-bottom-color:rgba(255,255,255,.14)}
