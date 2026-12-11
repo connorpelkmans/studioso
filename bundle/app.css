@@ -13786,7 +13786,7 @@ html[data-motion="static"] :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:non
 #view:has(> .flip-cs) > .sess-head{width:100%}
 #view:has(> .flip-cs) > .hint-line{text-align:center}
 @media (max-width:639px){
-  #view > .flip[class*="cs-"]:not(.has-img){aspect-ratio:auto;height:clamp(214px,calc(100dvh - 514px),460px)}
+  #view > .flip[class*="cs-"]:not(.has-img){aspect-ratio:auto;height:clamp(180px,calc(100dvh - 600px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),460px)}
   #view:has(> .flip-cs) > .rate{margin-top:14px}
   #view:has(> .flip-cs) > .rate .rate-btn{min-height:62px}
 }
