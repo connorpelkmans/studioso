@@ -1790,6 +1790,8 @@ body.cap-drag::after{content:"Drop a photo to capture its tasks";position:fixed;
 .qa-ic{flex:none;font:700 1.2rem var(--display);color:var(--muted);display:grid;place-items:center;width:20px}
 .qa-ic:has(.cp-ai-face){margin-inline-start:-6px}
 .qa-bar input{flex:1;min-width:0;border:0!important;background:transparent!important;box-shadow:none!important;outline:0!important;padding:8px 2px;font-size:1rem}
+/* the companion's face spills past its 20px slot: the example text and the caret start a little further right, clear of it */
+.qa-ic:has(.cp-ai-face) + input{padding-inline-start:5px}
 .qa-preview{margin-top:8px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:8px;box-shadow:var(--shadow)}
 .qa-preview>p{margin:0}
 .qa-live{margin:6px 6px 0;color:var(--muted)}
