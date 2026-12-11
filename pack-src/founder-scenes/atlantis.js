@@ -179,14 +179,32 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
     return AN(dir > 0 ? "s-swimr" : "s-swim", `<g transform="translate(0 ${y})">${body}</g>`, `animation-duration:${dur}s;animation-delay:${dl}s`); };
   b += school(250, c.fish1, 14, 36, -6, 1) + school(400, c.fish3, 9, 44, -26, -1) + school(150, c.fish2, 11, 40, -14, -1);
   // ---------- the sea turtle ----------
-  const turtle = `${AN("s-sway", P("M18 4C10 14 -6 30 -26 38C-20 26 -8 12 4 4Z", c.turtle) + P("M10 10C2 18 -10 28 -20 33", "none"), "--a:16deg;animation-duration:1.8s;transform-origin:100% 0%")}
-    ${P("M-30 6L-46 14L-30 12Z", c.turtle)}
-    ${P("M-36 6C-34 -22 -8 -32 14 -30C34 -28 46 -12 42 6C30 12 -24 12 -36 6Z", c.shell)}
-    ${P("M-36 6C-24 14 30 14 42 6C34 16 -24 18 -36 6Z", c.belly)}
-    ${Sk("M-18 -2L-6 -18L12 -18L22 -4L8 6L-10 6Z", c.shellLn, 1.6)}${P("M-16 -3L-6 -15L10 -15L19 -4L7 4L-9 4Z", c.shellHi)}${Sk("M-6 -18L-12 -26M12 -18L16 -27M22 -4L36 -6M-18 -2L-30 0M8 6L10 10M-10 6L-14 10", c.shellLn, 1.6)}
-    ${P("M40 -2C48 -12 62 -12 68 -4C72 2 64 8 54 6C48 6 42 4 40 -2Z", c.turtle)}${P(circ(58, -5, 2.2), "#1A2A3A")}${P(circ(58.6, -5.6, .7), "#FFFFFF")}${Sk("M62 1Q65 2 67 0", "#1A2A3A", 1.2)}${P(circ(48, -6, 2) + circ(52, 2, 1.6) + circ(46, 2, 1.4), c.turtleSp)}
-    ${AN("s-sway", P("M22 -4C30 -14 30 -34 18 -46C14 -32 12 -18 14 -6Z", c.turtle) + P(circ(22, -24, 1.8) + circ(20, -34, 1.6), c.turtleSp), "--a:-16deg;animation-duration:1.8s;transform-origin:50% 100%")}`;
-  b += AN("s-swimr", `<g transform="translate(0 330) scale(1.25)">${AN("s-bob", turtle, "--b:-8px;animation-duration:3.6s")}</g>`, "animation-duration:52s;animation-delay:-14s");
+  // Side on, swimming right: a domed, shaded shell with its scutes and a scalloped rim, a head on a short neck, long swept-back
+  // front flippers that sweep down and back from the shoulder (the far one darker, behind the shell), and small rear flippers.
+  defs += lin(id + "tsh", [[0, c.shellHi], [.55, c.shell], [1, c.shellLn]]) + `<clipPath id="${id}tcl"><path d="M-44 4C-42 -20 -20 -33 4 -33C30 -33 46 -18 46 2C32 9 -30 9 -44 4Z"/></clipPath>`;
+  const flip = (dark) => P("M0 0C-4 10 -18 24 -44 32C-50 34 -54 30 -48 26C-32 16 -18 6 -10 -4C-6 -6 -2 -4 0 0Z", c.turtle)
+    + (dark ? P("M0 0C-4 10 -18 24 -44 32C-50 34 -54 30 -48 26C-32 16 -18 6 -10 -4C-6 -6 -2 -4 0 0Z", "#06182A", `opacity=".3"`)
+      : P("M-6 2C-12 12 -26 22 -42 28C-28 18 -16 10 -8 0Z", "#FFFFFF", `opacity=".14"`) + P(circ(-14, 12, 1.8) + circ(-24, 18, 1.6) + circ(-34, 24, 1.3) + circ(-8, 6, 1.5), c.turtleSp))
+    + Sk("M-46 30C-30 21 -16 11 -4 -2", "#06182A", 1, `opacity=".18"`);
+  const rear = (dark) => P("M0 0C-4 6 -14 12 -24 12C-28 12 -28 8 -24 6C-16 4 -8 0 -4 -4Z", c.turtle) + (dark ? P("M0 0C-4 6 -14 12 -24 12C-28 12 -28 8 -24 6C-16 4 -8 0 -4 -4Z", "#06182A", `opacity=".3"`) : P(circ(-12, 6, 1.4), c.turtleSp));
+  const stroke = "animation-duration:2.2s;transform-origin:100% 0%";
+  const turtle = `${AN("s-sway", rear(true), "--a:12deg;animation-duration:2.2s;transform-origin:100% 0%", "translate(-30 6)")}
+    ${AN("s-sway", flip(true), `--a:22deg;${stroke};animation-delay:-.25s`, "translate(30 2)")}
+    ${P("M-44 2L-56 8L-44 9Z", c.turtle)}
+    ${P("M44 -4C50 -9 56 -12 64 -12C74 -12 80 -6 80 0C80 6 72 9 64 8C56 7 50 6 44 6Z", c.turtle)}
+    ${P("M48 4C56 6 66 8 76 4C72 8 64 9 56 8C52 7 50 6 48 4Z", c.belly, `opacity=".55"`)}
+    ${P("M58 -10l4 -1l2 3l-3 3l-4 -1Z M68 -10l3 1l0 3l-3 1l-2 -3Z M54 -4l3 -1l2 3l-3 2Z", c.turtleSp)}
+    ${P(circ(68, -3, 2.8), "#FFFFFF")}${P(circ(68.8, -3, 1.9), "#14202E")}${P(circ(69.4, -3.8, .6), "#FFFFFF")}${Sk("M73 3Q76 4 79 1.6", "#14202E", 1.2)}
+    ${P("M-44 4C-30 12 32 12 46 2C44 10 32 15 0 15C-30 15 -42 11 -44 4Z", c.belly)}${Sk("M-36 9C-20 13 20 13 38 8", c.shellLn, 1, `opacity=".25"`)}
+    ${P("M-44 4C-42 -20 -20 -33 4 -33C30 -33 46 -18 46 2C32 9 -30 9 -44 4Z", `url(#${id}tsh)`)}
+    <g clip-path="url(#${id}tcl)">${P("M-12 -32L-4 -18L14 -18L22 -32Z M-24 -2L-14 -16L-4 -18L-12 -32L-30 -24Z M38 -2L28 -16L14 -18L22 -32L40 -22Z", "#FFFFFF", `opacity=".08"`)}
+      ${Sk("M-4 -18L14 -18L22 -4L12 6L-10 6L-18 -4Z M-4 -18L-12 -34M14 -18L22 -34M22 -4L48 -8M-18 -4L-46 -6M12 6L16 12M-10 6L-14 12M-30 -24L-28 -4M38 -22L36 -6", c.shellLn, 1.6, `opacity=".85"`)}
+      ${P("M-2 -16L12 -16L19 -4L11 4L-8 4L-15 -4Z", c.shellHi, `opacity=".55"`)}
+      ${Sk("M-40 2Q-36 -2 -32 4Q-28 -1 -24 5Q-20 0 -16 6Q-12 1 -8 6Q-4 1 0 6Q4 1 8 6Q12 1 16 6Q20 0 24 5Q28 -1 32 4Q36 -2 40 2", c.shellLn, 1.2, `opacity=".5"`)}
+      ${P("M-30 -18C-22 -28 -6 -31 6 -30C-8 -26 -20 -22 -30 -18Z", "#FFFFFF", `opacity="${dk ? .1 : .22}"`)}</g>
+    ${AN("s-sway", rear(false), "--a:12deg;animation-duration:2.2s;transform-origin:100% 0%;animation-delay:-1.1s", "translate(-28 9)")}
+    ${AN("s-sway", flip(false), `--a:22deg;${stroke}`, "translate(34 6)")}`;
+  b += AN("s-swimr", `<g transform="translate(0 330) scale(1.25)">${AN("s-bob", AN("s-sway", turtle, "--a:2.5deg;animation-duration:2.2s;transform-origin:50% 50%"), "--b:-8px;animation-duration:3.6s")}</g>`, "animation-duration:52s;animation-delay:-14s");
   // jellyfish
   const jelly = (x, y, s, dl) => AN("s-bob", `<g transform="translate(${x} ${y}) scale(${s})">${dk ? `<circle cx="0" cy="0" r="46" fill="url(#${id}jg)"/>` : ""}${AN("s-pulse", P("M-22 0C-22 -26 22 -26 22 0C16 4 10 0 6 4C2 0 -2 0 -6 4C-10 0 -16 4 -22 0Z", c.jelly, `opacity=".85"`) + P("M-14 -6C-12 -16 0 -20 8 -16C0 -14 -8 -10 -14 -6Z", "#FFFFFF", `opacity=".5"`), "animation-duration:2.4s")}${AN("s-sway", Sk("M-14 2C-16 16 -10 26 -14 40M-5 4C-7 20 -2 30 -6 48M5 4C3 20 8 30 4 46M14 2C12 16 18 26 14 38", c.jelly, 2, `opacity=".8"`), "--a:6deg;animation-duration:2.4s")}</g>`, `--b:-22px;animation-duration:6s;animation-delay:${dl}s`);
   b += jelly(250, 280, 1, 0) + jelly(1010, 220, .8, -3) + jelly(900, 410, .6, -5) + jelly(420, 170, .55, -2);
