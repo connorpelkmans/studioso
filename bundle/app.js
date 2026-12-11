@@ -4833,16 +4833,19 @@ function aiConsentAsk(provider){
   const W = AI_WHO[provider]; if (!W) return Promise.resolve(false);
   if (aiConsented(provider)) return Promise.resolve(true);
   if (aiAsking && aiAsking.provider === provider) return aiAsking.promise;
+  // Studyboard's own AI without Pro is Starter AI (a new account's first months): it isn't called Pro
+  let pro = true; try { pro = provider !== "studyboard" || aiProAvail(); } catch(e) {}
+  const product = provider === "studyboard" && !pro ? "Studyboard AI" : W.product;
   const d = document.createElement("dialog"); d.className = "ai-consent"; d.setAttribute("aria-labelledby", "aiConsentTitle");
   d.innerHTML = `<div class="sheet"><div class="sheet-head"><h2 id="aiConsentTitle">Send Your Content to ${esc(W.company)}?</h2></div>
     <div class="sheet-body">
-      ${provider === "studyboard" ? `<p style="margin:0">Studyboard AI Pro comes with your Pro plan. It runs on <b>Anthropic's Claude</b>. To answer, the content of each request goes from this device to Studyboard's AI server (<b>${esc(W.host)}</b>, run on Cloudflare), which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store what you send or keep logs of it, and Anthropic doesn't use it to train its models.</p>`
+      ${provider === "studyboard" ? `<p style="margin:0">${pro ? "Studyboard AI Pro comes with your Pro plan." : "Your first months on Studyboard include some Studyboard AI for Pro tools, so you can try them without Pro or a key of your own."} It runs on <b>Anthropic's Claude</b>. To answer, the content of each request goes from this device to Studyboard's AI server (<b>${esc(W.host)}</b>, run on Cloudflare), which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store what you send or keep logs of it, and Anthropic doesn't use it to train its models.</p>`
         : `<p style="margin:0">Studyboard's AI features use <b>${esc(W.company)} ${esc(W.product)}</b> with the API key you added. To answer, they send the content of each request directly from this device to <b>${esc(W.host)}</b>. Studyboard's own servers are not involved.</p>`}
       <p style="margin:0"><b>What is sent:</b> what you type into an AI window, plus the material for that job, such as the task, note, flashcards, file, slides or photo you choose, and your course names, deadlines and progress when you ask about your schedule or plan. If Automatic AI is on, short summaries of your tasks and deadlines are also sent in the background.</p>
       <p style="margin:0"><b>What is not sent:</b> your Studyboard password, your email address, or anything when you aren't using an AI feature.</p>
       <p class="mini" style="margin:0">${esc(W.company)} handles it under its own terms and <a href="${esc(W.policy)}" target="_blank" rel="noopener noreferrer">privacy policy</a>${provider === "gemini" ? ". On Google's free tier, Google may use what you send to improve its products" : ""}. Don't send anything private, such as health records or other people's personal details. You can turn AI off at any time in Settings, AI Features.</p>
     </div>
-    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-no>Not Now</button><button type="button" class="btn primary" data-yes>I Agree, Use ${esc(W.product)}</button></div></div>`;
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-no>Not Now</button><button type="button" class="btn primary" data-yes>I Agree, Use ${esc(product)}</button></div></div>`;
   let done;
   const promise = new Promise(res => { done = res; });
   const finish = ok => { if (!aiAsking || aiAsking.d !== d) return; if (ok) aiConsentSet(provider); aiAsking = null; try { d.close(); } catch(e) {} d.remove(); done(ok); if (ok) { try { scheduleRender(); } catch(e) {} } };
@@ -44182,8 +44185,10 @@ hook("boot", boot);
         ch.on("postgres_changes", {event: "DELETE", schema: "public", table: t}, p => cb(t, p, true));
       });
       ch.on("postgres_changes", {event: "*", schema: "public", table: "study_groups", filter: "id=eq." + gid}, p => cb("study_groups", p));
-      try { ch.subscribe(); } catch(e) {}
-      return () => { try { c.removeChannel(ch); } catch(e) {} };
+      const ctl = {up: false, stop: () => { try { c.removeChannel(ch); } catch(e) {} }};
+      try { ch.subscribe(st => { const was = ctl.up; ctl.up = st === "SUBSCRIBED"; if (ctl.up && !was) cb("joined"); else if (!ctl.up && was) cb("dropped"); }); } catch(e) {}
+      const stop = () => ctl.stop(); stop.ctl = ctl;
+      return stop;
     },
     ptLists: gid => q(cli().from("group_task_lists").select("*").eq("group_id", gid).order("created_at")),
     ptTasks: gid => q(cli().from("group_tasks").select("*").eq("group_id", gid).eq("deleted", false).order("position").limit(3000)),
@@ -45094,7 +45099,8 @@ hook("boot", boot);
     return Object.values(ch).reduce((a, b) => a + b, 0);
   }
   async function loadGroup(gid){
-    if (S.loadingG[gid] || !online()) return;
+    if (!online()) return;
+    if (S.loadingG[gid]) { S.againG = S.againG || {}; S.againG[gid] = true; return; }   // read again once this load ends (a message sent mid-load)
     S.loadingG[gid] = true;
     try {
       const [g, items, msgs, ms] = await Promise.all([api.group(gid), api.items(gid), api.messages(gid), api.members([gid]), loadBlocks()]);
@@ -45109,7 +45115,8 @@ hook("boot", boot);
         S.seenAt = Date.now(); saveSnap();
       }
     } catch(e) { if (netErr(e) && (S.items[gid] || (useSnap() && S.items[gid]))) goOffline(); else S.errG[gid] = e.message; }
-    S.loadingG[gid] = false;
+    S.loadingG[gid] = false; S.lastLoadG = S.lastLoadG || {}; S.lastLoadG[gid] = Date.now();
+    if (S.againG && S.againG[gid]) { delete S.againG[gid]; setTimeout(() => loadGroup(gid), 0); }
     if (ui.tab === "groups" && ui.grp === gid && $("#grpDetail") && S.items[gid]) patch(gid); else if (ui.tab === "groups") render();
     if (S.items[gid]) { loadExtras(gid); loadPT(gid); loadMisses(gid); }
   }
@@ -45119,6 +45126,8 @@ hook("boot", boot);
     unsubscribe();
     S.subGid = gid;
     S.unsub = api.listen(gid, (table, p, anyDelete) => {
+      if (table === "dropped") return;
+      if (table === "joined") { if (S.lastLoadG && Date.now() - (S.lastLoadG[gid] || 0) > 3000) { clearTimeout(refreshT); refreshT = setTimeout(() => loadGroup(gid), 350); } return; }   // (re)connected: catch up on what came while it was down
       if (anyDelete) {
         const old = (p && p.old) || {};
         const hit = table === "group_members" ? old.group_id === gid : (table === "group_items" ? S.items[gid] || [] : S.msgs[gid] || []).some(x => x.id === old.id);
@@ -45129,6 +45138,14 @@ hook("boot", boot);
     if (extOf(gid)) subscribeExtras(gid);
     if (ptX(gid)) subscribePT(gid);
   }
+  // A safety net under the live channel: while a group is open, its chat and items are read again every 10 seconds if the channel
+  // isn't connected (a blocked socket, a phone that slept), and every minute even when it is, so nothing waits for the next change
+  setInterval(() => {
+    const gid = S.subGid; if (!gid || ui.tab !== "groups" || ui.grp !== gid || document.hidden || !online() || navigator.onLine === false) return;
+    const up = !!(S.unsub && S.unsub.ctl && S.unsub.ctl.up), last = (S.lastLoadG || {})[gid] || 0;
+    if (Date.now() - last > (up ? 60000 : 10000)) loadGroup(gid);
+  }, 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && S.subGid && ui.tab === "groups" && ui.grp === S.subGid && online()) loadGroup(S.subGid); });
   function unsubscribe(){ if (S.unsub) S.unsub(); S.unsub = null; S.subGid = null; if (S.unsubX) S.unsubX(); S.unsubX = null; S.subX = null; if (S.unsubT) S.unsubT(); S.unsubT = null; S.subT = null; }
   function subscribeExtras(gid){
     if (S.subX === gid || S.subGid !== gid) return;
@@ -48195,7 +48212,10 @@ ${kindPreview("study")}${kindPreview("project")}`;
     // also kept on your profile, so friends you share no group with see it: sent once per change, even with no groups
     const PK = "studyboard:faceSent:" + myId(), prof = (() => { try { return localStorage.getItem(PK); } catch(e) { return null; } })();
     const groupsOk = !mine.length || !mine.some(m => "face" in m) || mine.every(m => (m.face || "") === cur);
-    if (faceSent === cur || (groupsOk && prof === cur)) return;
+    // (a group joined since it was last sent starts without it: sent again, even if it was sent earlier this session)
+    if (groupsOk && (faceSent === cur || prof === cur)) return;
+    if (!groupsOk && faceSent === cur && Date.now() - (syncMyFace.at || 0) < 60000) return;
+    syncMyFace.at = Date.now();
     faceSent = cur;
     api.setFace(cur).then(() => { mine.forEach(m => { m.face = cur || null; }); try { localStorage.setItem(PK, cur); } catch(e) {} }).catch(() => { faceSent = null; });
   }
@@ -129691,7 +129711,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     if (STG !== S) return;
     if (S.d.n !== p.slides) { p.slides = S.d.n; p.custom = null; save(); }
     if (S.sec) S.i = S.sec[0];
-    if (S.follow) { S.rec = false; S.qaOn = false; S.sec = null; }
+    if (S.follow) { S.qaOn = false; S.sec = null; }   // (Record Me stays as you set it: someone following records their own slides)
     if (p.vfit) { const v = Object.keys(p.vids || {}).filter(k => vidSecs(p, k) > 0).map(k => `slide ${Number(k) + 1}`); S.note = `The plan gives ${v.join(", ")} time for ${v.length === 1 ? "its video" : "their videos"}.`; delete p.vfit; save(); }
     plan(S); textsOf(S.d).then(() => { if (STG === S && !S.started) paintPlan(); }).catch(() => {});
     stageBuild();
@@ -129726,6 +129746,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       <div class="pr-cap" id="prCap" hidden></div>
       <div class="pr-strip" id="prStrip">${idx.map(i => { const sp = spOf(p, i); return `<button type="button" class="pr-th" data-act="pr-go" data-i="${i}" aria-label="Slide ${i + 1}${sp ? ", " + esc(sp.name) : ""}"${sp ? ` style="--sp:${esc(sp.c)}"` : ""}><span class="pr-th-pic" data-th="${i}"></span><span class="pr-th-bar"><i></i></span><span class="pr-th-t">${fmt(S.b[i])}</span></button>`; }).join("")}</div>
       <div class="pr-wrapup" id="prWrap" hidden role="status"></div>
+      <div class="pr-wrapup pr-nextup" id="prNext" hidden role="status"></div>
       <div class="pr-remote" id="prRemote" hidden></div>
       <p class="sr" id="prLive" aria-live="polite"></p>
       <div class="pr-ready" id="prReady"></div>`;
@@ -129740,8 +129761,13 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       box.hidden = false;
       box.innerHTML = `<button type="button" class="pr-ready-x" data-act="pr-close" aria-label="Leave" title="Leave"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="pr-ready-in"><div class="pr-card" role="group" aria-label="Rehearsing together"><b class="pr-card-h">Rehearsing Together</b>
         <p class="pr-card-sub">${esc(S.follow.host || "Someone in your group")} is leading. The slides and the clock follow them, and you can move the slides when it's your turn.</p>
+        ${(() => { const mine = meId(), g = grp(S.p), ks = mine && g ? Array.from({length: S.d.n}, (_, i) => i).filter(i => (spOf(S.p, i) || {}).id === mine) : [];
+          if (!ks.length) return "";
+          const canRec = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof window.MediaRecorder === "function") && !locked();
+          return `<p class="pr-card-note mini pr-fmine">You present ${ks.length === 1 ? "slide" : "slides"} <b>${esc(spans(ks))}</b>. You'll get a heads-up the slide before yours.</p>${canRec ? `<label class="pr-tog"><span><b>Record My Slides</b><em>Your microphone records only while your slides are on</em></span><input type="checkbox" id="prFRec" ${S.rec ? "checked" : ""}></label>` : ""}`; })()}
         <p class="pr-card-note mini" id="prFollowState">${S.fSeen ? "Waiting for the rehearsal to start…" : "Connecting…"}</p>
         <div class="pr-card-go"><button type="button" class="pr-play" data-act="pr-play" aria-label="Start the rehearsal for everyone">${IC.play}</button><span class="pr-card-sub">Anyone can start it.</span></div></div></div>`;
+      const fr = box.querySelector("#prFRec"); if (fr) fr.addEventListener("change", () => { S.rec = fr.checked; S.p.rec = fr.checked; save(); });
       return;
     }
     const p = S.p, lk = locked(), canRec = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof window.MediaRecorder === "function");
@@ -129826,7 +129852,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     return `<div class="pr-plan-vids">${rows.length ? `<ul>${rows.map(({i, v}) => `<li>${IC.film}<span><b>Slide ${i + 1}</b> · ${esc(kindTxt(v))}</span>${v.kind === "file" && v.dur > 0 ? `<b class="pr-vlen-f">${fmt(v.dur * 1000)}</b>` : `<input class="pr-vlen" data-vid="${esc(v.id)}" value="${v.dur > 0 ? fmt(v.dur * 1000) : ""}" placeholder="m:ss" inputmode="numeric" aria-label="Length of the video on slide ${i + 1}">`}${v.kind === "manual" ? `<button type="button" class="pr-x" data-act="pr-vdel" data-id="${esc(v.id)}" aria-label="Remove the video on slide ${i + 1}">×</button>` : ""}</li>`).join("")}</ul>` : ""}
       <details class="pr-vadd"><summary>${rows.length ? "Add Another Video" : "Does Your Talk Play a Video? Add It"}</summary><div class="pr-vadd-in"><label><span class="mini">Slide</span><select id="prVSlide">${opt}</select></label><label><span class="mini">Length</span><input id="prVLen" placeholder="1:30" inputmode="numeric" maxlength="8"></label><button type="button" class="btn small" data-act="pr-vadd">Add</button></div><p class="mini">During practice you can play it or skip it, and its length still counts.</p></details></div>`;
   }
-  function refreshPlan(){ const S = STG; if (!S) return; fire("pr-plan-changed", S.p); plan(S); paintReady(); paint(); S.el.querySelectorAll(".pr-th").forEach(b => { const i = Number(b.dataset.i), sp = spOf(S.p, i); if (sp) b.style.setProperty("--sp", sp.c); else b.style.removeProperty("--sp"); }); const top = S.el.querySelector(".pr-clock span"); if (top) top.textContent = "of " + fmt(S.tgt); }
+  function refreshPlan(quiet){ const S = STG; if (!S) return; if (!quiet) fire("pr-plan-changed", S.p); if (!S.started) { plan(S); paintReady(); } paint(); S.el.querySelectorAll(".pr-th").forEach(b => { const i = Number(b.dataset.i), sp = spOf(S.p, i); if (sp) { b.style.setProperty("--sp", sp.c); b.setAttribute("aria-label", `Slide ${i + 1}, ${sp.name}`); } else b.style.removeProperty("--sp"); }); const top = S.el.querySelector(".pr-clock span"); if (top) top.textContent = "of " + fmt(S.tgt); }
 
   function slideBox(){ const S = STG, el = S && S.el.querySelector("#prSlide"); if (!el) return 0; const wrap = el.parentElement, mid = S.el.querySelector(".pr-mid"); const W = wrap.clientWidth, H = mid.clientHeight - (S.showNotes && S.d.notes[S.i] ? 92 : 0); return Math.max(120, Math.min(W, H * S.d.ratio)); }
   function drawCur(){
@@ -129890,7 +129916,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
         S.lastSp = sp.id;
       }
     }
-    const rec = S.el.querySelector("#prRec"); if (rec) { rec.hidden = !(S.started && S.recOn); rec.classList.toggle("paused", !S.running); rec.lastChild.textContent = S.running ? "Recording" : "Paused"; }
+    nextUp(S, sp); micGate(S, sp);
+    const rec = S.el.querySelector("#prRec"); if (rec) { rec.hidden = !(S.started && S.recOn); rec.classList.toggle("paused", !S.running || !!S.micOff); rec.lastChild.textContent = !S.running ? "Paused" : S.micOff ? `${sp ? sp.name.split(" ")[0] : "Their"}'s device is recording` : "Recording"; }
     const cap = S.el.querySelector("#prCap"); if (cap) { const line = S.interim || (S.tr.length ? S.tr[S.tr.length - 1].s : ""); cap.hidden = !(S.recOn && S.srOn && line); cap.textContent = line; }
     if (S.qa) paintQA();
     if (S.vp || S.started) vchipPaint(S);
@@ -129899,6 +129926,40 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     if (S.lv && !S.follow && ++S.lvTick % 2 === 0) liveSend(S);
   }
   const buzz = pat => { try { if (navigator.vibrate) navigator.vibrate(pat); } catch (e) {} };
+  // slide numbers as runs: [1,3,4,5] -> "2, 4 to 6"
+  const spans = ks => { const out = []; ks.forEach(i => { const L = out[out.length - 1]; if (L && L[1] === i - 1) L[1] = i; else out.push([i, i]); }); return out.map(([a, b]) => a === b ? String(a + 1) : `${a + 1} to ${b + 1}`).join(", "); };
+  // who you are in the group (a speaker's id is their account's), "" when signed out
+  const meId = () => { try { const G = window.SBGROUPS && SBGROUPS.share; return G && G.online && G.online() && G.myId ? String(G.myId() || "") : ""; } catch (e) { return ""; } };
+  // Rehearsing together: a speaker is told a slide before their slides come ("You're up next"), and again when they start
+  function nextUp(S, sp){
+    const box = S.el.querySelector("#prNext"); if (!box) return;
+    const mine = S.lv && S.started && !S.qa && sp ? meId() : "";
+    if (!mine) { if (!box.hidden && !S.lv) box.hidden = true; return; }
+    const hi = S.sec ? S.sec[1] : S.d.n - 1, lo = S.sec ? S.sec[0] : 0;
+    const nsp = S.i < hi ? spOf(S.p, S.i + 1) : null, psp = S.i > lo ? spOf(S.p, S.i - 1) : null;
+    const key = sp.id !== mine && nsp && nsp.id === mine ? "next" + S.i : sp.id === mine && psp && psp.id !== mine ? "go" + S.i : "";
+    if (!key || S.nxKey === key) return;
+    S.nxKey = key;
+    const first = (nsp && nsp.id === mine ? nsp : sp).name.split(" ")[0];
+    box.textContent = key[0] === "n" ? `You're up next, ${first}: your slides start after this one.` : `Your turn, ${first}.`;
+    box.hidden = false; box.classList.remove("go"); box.classList.toggle("go", key[0] === "g");
+    buzz(key[0] === "n" ? [80, 60, 80] : [160]);
+    const live = S.el.querySelector("#prLive"); if (live) live.textContent = box.textContent;
+    clearTimeout(S.nxT); S.nxT = setTimeout(() => { if (box.isConnected) box.hidden = true; }, key[0] === "n" ? 7000 : 3000);
+  }
+  // Rehearsing together, each speaker's own device records their slides: on someone else's slide your microphone is muted (the
+  // recording keeps going silently, so it lines up with the run) and the transcript pauses. The leader keeps recording a slide
+  // whose speaker isn't following along on their own device; someone following records only their own slides.
+  function micGate(S, sp){
+    if (!S.recOn || !S.stream) return;
+    let off = false;
+    const mine = S.lv && grp(S.p) ? meId() : "";
+    if (mine && sp && sp.id !== mine && !S.qa) off = S.follow ? true : !!(S.lv.ids && Date.now() - (S.lv.ids.get(sp.id) || 0) < 15000);
+    if (off === !!S.micOff) return;
+    S.micOff = off;
+    try { S.stream.getAudioTracks().forEach(t => { t.enabled = !off; }); } catch (e) {}
+    if (off) srStop(S); else if (S.running) srRun(S);
+  }
   let tick = 0, remTick = 0;
   const loop = () => { clearInterval(tick); tick = setInterval(() => { if (!STG || !STG.el.isConnected) { clearInterval(tick); return; } paint(); srKeep(STG); if (++remTick % 4 === 0) remoteSend(); }, 250); };
   async function play(){
@@ -130131,7 +130192,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     }
   }
   function srRun(S){
-    if (!S.recOn || !SRC() || S.sr) return;
+    if (!S.recOn || !SRC() || S.sr || S.micOff) return;
     let sr; try { sr = new (SRC())(); } catch (e) { S.srOn = false; return; }
     sr.continuous = true; sr.interimResults = true; sr.lang = (navigator.language || "en-US");
     let at = null;
@@ -130159,7 +130220,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     try { sr.start(); } catch (e) { S.sr = null; }
   }
   // a watchdog (from the clock's tick): if the transcript isn't running when it should be, start it again
-  function srKeep(S){ if (S && S.running && S.recOn && S.srOn && !S.sr && Date.now() - (S.srAt || 0) > 2500) srRun(S); }
+  function srKeep(S){ if (S && S.running && S.recOn && S.srOn && !S.sr && !S.micOff && Date.now() - (S.srAt || 0) > 2500) srRun(S); }
   function srStop(S){ const sr = S.sr; S.sr = null; S.interim = ""; if (sr) try { sr.stop(); } catch (e) {} }
   function recStop(S){
     return new Promise(res => {
@@ -130262,12 +130323,13 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   // the host starts it (from the Ready card, with the secret its group item holds)
   async function liveHost(secret, meta){
     const S = STG; if (!S || S.follow || S.lv) return;
-    const L = S.lv = {people: new Map(), meta: meta || {}}; S.lvTick = 0;
+    const L = S.lv = {people: new Map(), ids: new Map(), meta: meta || {}}; S.lvTick = 0;
     try {
       L.C = await chanOpen("sb-live", secret, (ev, x) => {
         if (STG !== S || S.lv !== L) return;
         if (ev !== "c") return;
         if (x.who) L.people.set(String(x.who).slice(0, 60), Date.now());
+        if (x.id) L.ids.set(String(x.id).slice(0, 60), Date.now());
         if (x.cmd === "next") next(); else if (x.cmd === "prev") prev(); else if (x.cmd === "start") { if (!S.started) play(); else if (!S.running) play(); } else if (x.cmd === "pp") { if (S.running) pause(); else play(); }
         liveSend(S, true); paint();
       });
@@ -130277,7 +130339,9 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   }
   function liveSend(S, now2){
     const L = S && S.lv; if (!L || !L.C || S.follow) return;
-    L.C.send("s", {v: 1, host: myName(), i: S.i, k: S.k, n: S.d.n, el: Math.round(clockMs(S)), run: S.running, go: S.started, times: slideTimes(S).map(Math.round), tg: Math.round(S.tgt), qa: S.qa ? S.qa.qs[S.qa.i] : ""});
+    // the leader's speakers and who presents each slide (one digit a slide), so everyone following sees the same plan
+    const g = grp(S.p), spk = g ? {sp: g.sp.map(s => ({id: s.id, name: s.name, c: s.c})), by: Array.from({length: S.d.n}, (_, i) => Math.max(0, g.sp.indexOf(spOf(S.p, i)))).join("")} : null;
+    L.C.send("s", Object.assign({v: 1, host: myName(), i: S.i, k: S.k, n: S.d.n, el: Math.round(clockMs(S)), run: S.running, go: S.started, times: slideTimes(S).map(Math.round), tg: Math.round(S.tgt), qa: S.qa ? S.qa.qs[S.qa.i] : ""}, spk ? {sp: spk.sp, by: spk.by} : {}));
   }
   function liveEnd(S, run){
     const L = S && S.lv; if (!L || !L.C || S.follow) return;
@@ -130288,7 +130352,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     fire("pr-live-end", S.p, L.meta);
   }
   function liveClose(S){ const L = S && S.lv; if (!L) return; S.lv = null; setTimeout(() => { if (L.C) L.C.close(); }, S.follow ? 600 : 3500); }
-  function liveCmd(S, cmd){ const L = S && S.lv; if (L && L.C) L.C.send("c", {cmd, who: myName()}); }
+  function liveCmd(S, cmd){ const L = S && S.lv; if (L && L.C) L.C.send("c", {cmd, who: myName(), id: meId()}); }
   // someone in the group follows along on their own copy of the slides
   async function follow(pid, secret, host){
     await stageOpen(pid, {follow: {secret, host}});
@@ -130301,8 +130365,10 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
           const first = !S.fSeen; S.fSeen = true;
           S.fEl = Number(x.el) || 0; S.fRun = !!x.run; S.fAt = now(); S.fTimes = Array.isArray(x.times) ? x.times.slice(0, 500) : []; S.fGo = !!x.go; S.fTg = Number(x.tg) || S.tgt;
           if (x.host) S.follow.host = String(x.host).slice(0, 60);
+          followPlan(S, x);
           const i = clamp(Number(x.i) || 0, 0, S.d.n - 1), moved = i !== S.i, k = clamp(Number(x.k) || 0, 0, 60), kch = k !== S.k; S.i = i;
-          if (S.fGo && !S.started) { S.started = true; S.running = true; paintReady(); loop(); }
+          if (S.fGo && !S.started) { S.started = true; S.running = true; paintReady(); loop(); followRec(S); }
+          if (S.running !== S.fRun && S.mr) { try { if (S.fRun && S.mr.state === "paused") S.mr.resume(); else if (!S.fRun && S.mr.state === "recording") S.mr.pause(); } catch (e) {} if (S.fRun) srRun(S); else srStop(S); }
           S.running = S.fRun; setPlayBtn();
           if (moved || first) { S.k = k; drawCur(); } else if (kch) stepTo(S, k);
           const st = S.el.querySelector("#prFollowState"); if (st) st.textContent = S.fGo ? "" : "Waiting for the rehearsal to start…";
@@ -130313,21 +130379,46 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
           followDone(S, x);
         }
       });
-      L.C.onUp = () => L.C.send("c", {cmd: "hi", who: myName()});
-      L.hb = setInterval(() => { if (STG !== S) { clearInterval(L.hb); return; } L.C.send("c", {cmd: "hi", who: myName()}); }, 5000);
+      L.C.onUp = () => L.C.send("c", {cmd: "hi", who: myName(), id: meId()});
+      L.hb = setInterval(() => { if (STG !== S) { clearInterval(L.hb); return; } L.C.send("c", {cmd: "hi", who: myName(), id: meId()}); }, 5000);
     } catch (e) { toast("Couldn't join the rehearsal. Check your connection."); }
   }
+  // the leader's speakers and who presents each slide, as they send it: your copy shows the same (and keeps it)
+  function followPlan(S, x){
+    if (!Array.isArray(x.sp) || !x.sp.length || typeof x.by !== "string") return;
+    const sp = x.sp.slice(0, 6).map((s, k) => ({id: String((s && s.id) || "").slice(0, 60), name: String((s && s.name) || "Speaker " + (k + 1)).slice(0, 40), c: /^#[0-9A-F]{6}$/i.test(String(s && s.c)) ? s.c : SP_COLORS[k % 6]})).filter(s => s.id);
+    if (!sp.length || x.by.length !== S.d.n || !/^[0-5]*$/.test(x.by)) return;
+    const by = Array.from(x.by, ch => (sp[Number(ch)] || sp[0]).id);
+    const g = S.p.group, same = g && g.on && JSON.stringify(g.sp) === JSON.stringify(sp) && JSON.stringify(g.by) === JSON.stringify(by);
+    if (same) return;
+    S.p.group = Object.assign({}, g || {}, {on: true, sp, by}); save(); refreshPlan(true);
+  }
+  // someone following who presents some of the slides records them on their own device (when Record Me is on)
+  async function followRec(S){
+    const mine = meId(), g = grp(S.p);
+    if (!S.rec || locked() || !mine || !g || !g.sp.some(s => s.id === mine) || S.recOn) return;
+    await recStart(S);
+    if (STG !== S || !S.recOn) return;
+    S.recAt = clockMs(S);
+    if (!S.running && S.mr && S.mr.state === "recording") try { S.mr.pause(); } catch (e) {}
+    paint();
+  }
   // the host finished: the run goes in your own history too (its times; the recording, if any, stays on the host's device)
-  function followDone(S, x){
+  async function followDone(S, x){
+    if (S.fDone) return; S.fDone = true;
+    const blob = S.recOn ? await recStop(S) : null, off = Math.round(S.recAt || 0);
     const p = S.p, n = S.d.n, num = a => Array.from({length: n}, (_, k) => Math.round(Number((a || [])[k]) || 0));
     const run = {id: uid(), at: Number(x.at) || Date.now(), total: Math.round(Number(x.total) || 0), times: num(x.times), budgets: num(x.budgets), target: Math.round(Number(x.target) || p.target),
       seg: (Array.isArray(x.seg) ? x.seg : []).slice(0, 2000).filter(g => Array.isArray(g) && g.length === 3).map(g => [clamp(Number(g[0]) || 0, 0, n - 1), Math.round(Number(g[1]) || 0), Math.round(Number(g[2]) || 0)]),
-      tr: [], audio: false, mime: "", sec: null, live: true, ledBy: S.follow.host || "",
+      tr: blob ? (S.tr || []).map(t => ({t: Math.max(0, t.t - off), e: Math.max(0, t.e - off), s: t.s})) : [], audio: false, mime: blob ? blob.type : "", sec: null, live: true, ledBy: S.follow.host || "",
       sp: grp(p) ? {sp: grp(p).sp.map(s2 => ({id: s2.id, name: s2.name, c: s2.c})), by: (grp(p).by || []).slice()} : null, qa: null};
     if (S.lv && S.lv.hb) clearInterval(S.lv.hb);
     liveClose(S);
     // the leader ended early: everyone sees the summary, nobody keeps it
-    if (x.early) { run.early = true; STG = null; clearInterval(tick); wake(false); reviewOpen(p.id, run.id, S.el, {run, blob: null}); return; }
+    // your recording started when the rehearsal reached you: its times are moved to line up with it
+    if (blob && off) run.seg = run.seg.map(g => [g[0], Math.max(0, g[1] - off), Math.max(0, g[2] - off)]);
+    if (x.early) { run.early = true; STG = null; clearInterval(tick); wake(false); reviewOpen(p.id, run.id, S.el, {run, blob}); return; }
+    if (blob) { try { await put("audio:" + run.id, blob); run.audio = true; } catch (e) { toast("There wasn't room on this device for the recording. Your times are saved.", null, null, {error: true}); } }
     p.runs = [run].concat(p.runs || []).slice(0, 30); p.updated = Date.now(); save();
     fire("pr-finish", p, run);
     STG = null; clearInterval(tick); wake(false);
@@ -130900,7 +130991,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     // the free plan's free talk (tests and PLAN): this term's claims, whether a talk is it, its window, the same-talk score
     free: {claims, isFree: id => isFree(byId(id)), canClaim: id => canClaim(byId(id)), open: id => pOpen(byId(id)), windowEnd, windowEndOf, sameTalkScore},
     // for 99-present-groups.js
-    px: {byId, all: () => LIST, save, refreshPlan: () => { if (STG) refreshPlan(); }, get, put, del, fmt, IC, tone, baseSecs, spOf, grp, splitEvenly, openDeck, createFrom, stageOpen, reviewOpen, historyOpen, newSheet, follow, liveHost, stage: () => STG, review: () => RV, refreshReady: () => { if (STG && !STG.started) { plan(STG); paintReady(); paint(); } }, rerenderList: () => { if (ui.tab === "flashcards" && ui.rvView === "present") render(); }, kindOfName, titleOf, textsOf, deckFor},
+    px: {byId, all: () => LIST, save, refreshPlan: quiet => { if (STG) refreshPlan(quiet); }, get, put, del, fmt, IC, tone, baseSecs, spOf, grp, splitEvenly, openDeck, createFrom, stageOpen, reviewOpen, historyOpen, newSheet, follow, liveHost, stage: () => STG, review: () => RV, refreshReady: () => { if (STG && !STG.started) { plan(STG); paintReady(); paint(); } }, rerenderList: () => { if (ui.tab === "flashcards" && ui.rvView === "present") render(); }, kindOfName, titleOf, textsOf, deckFor},
     _: {notesCheck, fillers, baseSecs, setSlideSecs, talkLimit, bookDays, bookInfo}};
 })();
 /* ===== module: 99-present-groups.js ===== */
@@ -130955,16 +131046,29 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     fillSecs();   // always: the group's Shared tab says "Loading…" until the first load ends, even when it found nothing
     return changed;
   }
-  // a linked copy follows the group's plan, speakers and name (unless it's your own)
+  // a linked copy follows the group's plan, speakers and name. Anyone in the group can change the plan (sbg_pres_plan), so the
+  // person who shared it follows the others' changes too; the slides themselves are still theirs.
   function syncLinked(){
     let any = false;
     X.all().forEach(p => {
-      const s = p.share; if (!s || s.own) return;
+      const s = p.share; if (!s) return;
       const it = pres().find(i => i.id === s.iid); if (!it) return;
-      const ver = String(it.updated_at || ""); if (ver && ver === s.ver) return;
-      applyItem(p, it); s.ver = ver; any = true;
+      const ver = String(it.updated_at || ""); if (!ver || ver === s.ver) return;
+      if (s.own) { const d = it.data || {}; planOf(p, d); }
+      else applyItem(p, it);
+      s.ver = ver; any = true;
+      // the practice screen is open on it (not started): it shows who presents each slide now
+      const S = X.stage(); if (S && S.p === p && !S.started) X.refreshPlan(true);
     });
     if (any) X.save();
+  }
+  // the plan alone (the target, the speakers and who presents each slide), for the copy that shared it
+  function planOf(p, d){
+    const n = p.slides;
+    if (d.plan && typeof d.plan === "object") { const T = Number(d.plan.target); if (T >= 30 && T <= 7200) p.target = Math.round(T); p.split = d.plan.split === "notes" ? "notes" : d.plan.split === "custom" ? "custom" : "even"; p.custom = Array.isArray(d.plan.custom) && d.plan.custom.length === n ? d.plan.custom.map(x => Math.max(5, Math.min(1800, Math.round(Number(x) || 60)))) : null; if (p.split === "custom" && !p.custom) p.split = "even"; }
+    const sp = (Array.isArray(d.sp) ? d.sp : []).slice(0, 6).map((x, k) => ({id: str(x.id, 60), name: str(x.name, 40) || "Speaker " + (k + 1), c: okColor(x.c) || SP_COLORS[k % 6]})).filter(x => x.id);
+    const by = (Array.isArray(d.by) ? d.by : []).slice(0, n).map(x => str(x, 60));
+    if (sp.length && by.length === n) p.group = {on: true, sp, by: by.map(id => sp.some(s2 => s2.id === id) ? id : sp[0].id)};
   }
   function applyItem(p, it){
     const d = it.data, n = p.slides;
@@ -131077,10 +131181,18 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   }
   // the owner's plan changes reach the group (a moment after the last one)
   let upT = 0;
+  // anyone else's plan changes (who presents which slide, the target) reach the group too, through sbg_pres_plan (only the plan
+  // changes: the slides, notes and name stay the sharer's)
   hook("pr-plan-changed", p => {
-    if (!p || !p.share || !p.share.own || !p.share.iid || !online()) return;
+    if (!p || !p.share || !p.share.iid || !online()) return;
     clearTimeout(upT); upT = setTimeout(async () => {
-      try { const row = await q(cli().from("group_items").update({title: str(p.name, 300) || "Presentation", data: itemData(p)}).eq("id", p.share.iid).select().single()); if (row) { p.share.ver = String(row.updated_at || ""); const k = C.items.findIndex(i => i.id === row.id); if (k >= 0) C.items[k] = row; X.save(); } } catch (e) {}
+      try {
+        if (p.share.own) { const row = await q(cli().from("group_items").update({title: str(p.name, 300) || "Presentation", data: itemData(p)}).eq("id", p.share.iid).select().single()); if (row) { p.share.ver = String(row.updated_at || ""); const k = C.items.findIndex(i => i.id === row.id); if (k >= 0) C.items[k] = row; X.save(); } return; }
+        const d = itemData(p), it0 = C.items.find(i => i.id === p.share.iid), cur = it0 && it0.data;
+        if (cur && JSON.stringify([cur.plan, cur.sp, cur.by]) === JSON.stringify([d.plan, d.sp, d.by])) return;   // nothing of the plan changed
+        const at = await q(cli().rpc("sbg_pres_plan", {p_item: p.share.iid, p_plan: d.plan, p_sp: d.sp, p_by: d.by}));
+        if (at) { p.share.ver = String(at); const it = C.items.find(i => i.id === p.share.iid); if (it) { it.data = Object.assign({}, it.data, {plan: d.plan, sp: d.sp, by: d.by}); it.updated_at = String(at); } X.save(); }
+      } catch (e) { if (/sbg_pres_plan|function|schema cache/i.test(String(e && e.message))) toast("Only the person who shared this presentation can change its speakers until the server is updated."); }
     }, 1500);
   });
   hook("pr-open", p => { if (p && p.share && online()) return load(true).catch(() => {}); });
@@ -131162,7 +131274,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   /* ---------- speakers from the group: members who joined later, and Add a Speaker ---------- */
   // the group's members who aren't presenting yet (the list is asked for again now and then: people join)
   const memAsked = {};
-  function freshMembers(gid){ if (!gid || !online() || Date.now() - (memAsked[gid] || 0) < 30000) return; memAsked[gid] = Date.now(); G().loadMembers(gid, true).then(ch => { if (ch) { X.refreshReady(); X.refreshPlan(); if (X.review()) X.rerenderReview && X.rerenderReview(); } }).catch(() => {}); }
+  function freshMembers(gid){ if (!gid || !online() || Date.now() - (memAsked[gid] || 0) < 30000) return; memAsked[gid] = Date.now(); G().loadMembers(gid, true).then(ch => { if (ch) { X.refreshReady(); X.refreshPlan(true); if (X.review()) X.rerenderReview && X.rerenderReview(); } }).catch(() => {}); }
   function nonSpeakers(p){
     const gid = p.share && p.share.gid; if (!gid) return [];
     let ms = []; try { ms = G().members(gid) || []; } catch (e) {}
@@ -131365,7 +131477,51 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     }
     return false;
   });
-  if (window.__SB_TEST) PS._groups = {secBody, orderShared, load, items: () => C.items, slimPptx, mediaBytes};
+  /* ---------- someone starts a live rehearsal: everyone else in the group is asked to join, wherever they are in the app ---------- */
+  const LVSEEN = "studyboard:prgLiveSeen";
+  const seenLv = (() => { try { return new Set(JSON.parse(sessionStorage.getItem(LVSEEN) || "[]")); } catch (e) { return new Set(); } })();
+  const keepSeen = () => { try { sessionStorage.setItem(LVSEEN, JSON.stringify([...seenLv].slice(-40))); } catch (e) {} };
+  let inGroups = {at: 0, yes: null}, watching = false;
+  async function hasGroups(){
+    const k = window.SBGROUPS && SBGROUPS.known ? SBGROUPS.known() : null;
+    if (k != null) return k > 0;
+    if (C.at) return C.groups.length > 0;
+    if (Date.now() - inGroups.at < 600000) return !!inGroups.yes;
+    try { inGroups = {at: Date.now(), yes: ((await q(cli().from("study_groups").select("id").limit(1))) || []).length > 0}; } catch (e) { inGroups = {at: Date.now(), yes: false}; }
+    return inGroups.yes;
+  }
+  async function liveWatch(){
+    if (watching || document.hidden || !online()) return;
+    const S = X.stage(); if (S && (S.lv || S.started)) return;   // rehearsing already, or practicing: not now
+    watching = true;
+    try {
+      if (!(await hasGroups())) return;
+      const rows = (await q(cli().from("group_items").select("id,group_id,user_id,author_name,kind,ref_id,title,data,updated_at,created_at").eq("kind", "preslive").gte("created_at", new Date(Date.now() - LIVE_MS).toISOString()).order("created_at", {ascending: false}).limit(5))) || [];
+      rows.forEach(r => { const k = C.items.findIndex(i => i.id === r.id); if (k >= 0) C.items[k] = r; else C.items.unshift(r); });
+      const lv = rows.find(r => r.user_id !== me() && r.data && !r.data.ended && Date.now() - (Number(r.data.at) || 0) < 20 * 60000 && !seenLv.has(r.id));
+      if (!lv) return;
+      seenLv.add(lv.id); keepSeen();
+      livePop(lv);
+    } catch (e) {} finally { watching = false; }
+  }
+  function livePop(lv){
+    const old = document.getElementById("prgLivePop"); if (old) old.remove();
+    const groups = (G() && G().groups ? G().groups() : []).concat(C.groups), gn = (groups.find(g => g.id === lv.group_id) || {}).name || "your group";
+    const box = document.createElement("div"); box.id = "prgLivePop"; box.className = "prg-livepop"; box.setAttribute("role", "alertdialog"); box.setAttribute("aria-labelledby", "prgLivePopT");
+    box.innerHTML = `<span class="prg-dot" aria-hidden="true"></span><div class="prg-lp-t"><b id="prgLivePopT">${esc(lv.author_name || "Someone")} started a live rehearsal</b><span class="mini">${esc(lv.title || "A presentation")} · ${esc(gn)}</span></div>
+      <div class="prg-lp-a"><button type="button" class="btn small" data-lp="no">Not Now</button><button type="button" class="btn small primary" data-lp="go">Join</button></div>`;
+    document.body.appendChild(box);
+    try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) {}
+    const close = () => { clearTimeout(box._t); box.remove(); };
+    box.addEventListener("click", e => { const b = e.target.closest("[data-lp]"); if (!b) return; close(); if (b.dataset.lp === "go") join(lv.id); });
+    box._t = setTimeout(close, 120000);
+    setTimeout(() => { const b = box.querySelector('[data-lp="go"]'); if (b && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) b.focus({preventScroll: true}); }, 50);
+  }
+  setInterval(liveWatch, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(liveWatch, 800); });
+  setTimeout(liveWatch, 8000);
+
+  if (window.__SB_TEST) PS._groups = {secBody, orderShared, load, items: () => C.items, slimPptx, mediaBytes, liveWatch, livePop};
   setInterval(() => {
     if (document.hidden || !online()) return;
     const onList = ui.tab === "flashcards" && ui.rvView === "present", onGroups = ui.tab === "groups" && !!document.querySelector(".prg-gsec"), ready = X.stage() && !X.stage().started && X.stage().p.share;

@@ -23,7 +23,7 @@ function db(user, q){
   const now = new Date(Date.now() + (DB.n++)).toISOString();
   if (q.table === "study_groups") return {data: DB.groups, error: null};
   let rows = DB.items;
-  const match = r => (q.f || []).every(([op, k, v]) => op === "eq" ? r[k] === v : op === "in" ? v.includes(r[k]) : true);
+  const match = r => (q.f || []).every(([op, k, v]) => op === "eq" ? r[k] === v : op === "in" ? v.includes(r[k]) : op === "gte" ? String(r[k] || "") >= v : true);
   if (q.op === "select") { rows = rows.filter(match).sort((a, b) => b.updated_at.localeCompare(a.updated_at)); return {data: q.single ? rows[0] || null : rows, error: null}; }
   if (q.op === "insert") { const r = Object.assign({id: "i" + (DB.n++), user_id: user, author_name: USERS[user], created_at: now, updated_at: now}, q.body); DB.items.push(r); return {data: q.single ? r : [r], error: null}; }
   if (q.op === "update") { const hit = rows.filter(match).filter(r => r.user_id === user); hit.forEach(r => Object.assign(r, q.body, {updated_at: now})); return {data: q.single ? hit[0] || null : hit, error: null}; }
@@ -37,7 +37,7 @@ const FAKE = me => {
   localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1");
   const B = (table) => { const q = {table, op: "select", f: []}; const o = {
     select(){ return o; }, insert(b){ q.op = "insert"; q.body = b; return o; }, update(b){ q.op = "update"; q.body = b; return o; },
-    eq(k, v){ q.f.push(["eq", k, v]); return o; }, in(k, v){ q.f.push(["in", k, v]); return o; }, order(){ return o; }, limit(){ return o; }, single(){ q.single = true; return o; },
+    eq(k, v){ q.f.push(["eq", k, v]); return o; }, in(k, v){ q.f.push(["in", k, v]); return o; }, gte(k, v){ q.f.push(["gte", k, v]); return o; }, order(){ return o; }, limit(){ return o; }, single(){ q.single = true; return o; },
     then(res, rej){ return window.__db(JSON.stringify(q)).then(x => JSON.parse(x)).then(res, rej); }}; return o; };
   window.__fakeCli = {from: B, storage: {from: () => ({upload: async () => ({error: {message: "SB_GROUP_PRO: uploads need a Pro group"}})})}};
   window.__installFake = () => Object.assign(window.SBGROUPS.share, {online: () => true, cli: () => window.__fakeCli, myId: () => window.__me, myName: () => ({u1: "Maya", u2: "Sam"})[window.__me],
@@ -48,12 +48,23 @@ const FAKE = me => {
   const port = server.address().port;
   const b = await chromium.launch({executablePath, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"]});
   const errs = [];
+  const PAGES = [];
   async function person(me){
     const ctx = await b.newContext({viewport: {width: 1280, height: 800}, serviceWorkers: "block", permissions: ["microphone"]});
     await ctx.exposeFunction("__db", s => JSON.stringify(db(me, JSON.parse(s))));
     await ctx.addInitScript(FAKE, me);
+    // the live rehearsal's realtime channel: relayed between the two people here, since a websocket may not reach the server from a test box
+    await ctx.exposeFunction("__rtSend", (name, ev, payload) => { PAGES.forEach(q => { if (q.me !== me) q.p.evaluate(a => window.__rtRecv && window.__rtRecv(a[0], a[1], a[2]), [name, ev, payload]).catch(() => {}); }); });
+    await ctx.addInitScript(() => {
+      const chans = new Map();
+      window.__rtRecv = (name, ev, payload) => { const c = chans.get(name); if (c) (c.h[ev] || []).forEach(f => f({payload})); };
+      const fake = () => ({channel: name => { const c = {h: {}, on: (t, f, cb) => { (c.h[f.event] = c.h[f.event] || []).push(cb); return c; },
+        subscribe: cb => { chans.set(name, c); setTimeout(() => cb && cb("SUBSCRIBED"), 50); return c; }, send: m => { window.__rtSend(name, m.event, m.payload); return Promise.resolve("ok"); }}; return c; },
+        removeChannel: c => { chans.forEach((v, k) => { if (v === c) chans.delete(k); }); }});
+      let lib; Object.defineProperty(window, "supabase", {configurable: true, get: () => lib, set: v => { lib = v && Object.assign({}, v, {createClient: (u, k, o) => (o && o.auth && o.auth.storageKey === "sb-present-rt") ? fake() : v.createClient(u, k, o)}); }});
+    });
     await ctx.addInitScript(s => { if (!localStorage.getItem("coursework:v2")) localStorage.setItem("coursework:v2", JSON.stringify(s)); }, SEED);
-    const p = await ctx.newPage();
+    const p = await ctx.newPage(); PAGES.push({me, p});
     p.on("pageerror", e => errs.push(me + ": " + e.message)); p.on("console", m => { if (m.type() === "error" && !/Failed to load resource|WebSocket|realtime|supabase/i.test(m.text())) errs.push(me + ": " + m.text()); });
     await p.goto("http://127.0.0.1:" + port + "/index.html");
     await p.waitForFunction(() => window.__sbSync && window.SBPRESENT && window.SBGROUPS && window.SBGROUPS.share && document.readyState === "complete", null, {timeout: 20000});
@@ -126,16 +137,30 @@ const FAKE = me => {
   await goPresent(Bp); await Bp.waitForTimeout(400);
   await Bp.evaluate(() => { const S = window.__sbSync; S.render(); }); await Bp.waitForSelector('.prg-livebar [data-act="prg-join"]', {timeout: 25000});
   await Bp.screenshot({path: OUT + "-livebar.png"});
-  await Bp.click('.prg-livebar [data-act="prg-join"]'); await Bp.waitForSelector("#prStage", {timeout: 10000}); await Bp.waitForTimeout(3500);
+  // his copy's plan has gone stale (every slide Maya's): following along brings Maya's plan
+  await Bp.evaluate(() => { const x = window.SBPRESENT.list()[0]; x.group.by = x.group.by.map(() => "u1"); });
+  // a pop-up tells him the rehearsal started, with Join
+  await Bp.evaluate(() => { sessionStorage.removeItem("studyboard:prgLiveSeen"); return window.SBPRESENT._groups.liveWatch(); }); await Bp.waitForSelector("#prgLivePop", {timeout: 8000});
+  ok(/Maya started a live rehearsal/.test(await Bp.textContent("#prgLivePop")) && /Teen Sleep Talk/.test(await Bp.textContent("#prgLivePop")), "a pop-up tells Sam that Maya started a live rehearsal");
+  await Bp.waitForTimeout(500); await Bp.screenshot({path: OUT + "-livepop.png"});
+  await Bp.evaluate(() => { window.__nx = []; new MutationObserver(() => { const e = document.getElementById("prNext"); if (e && !e.hidden && !window.__nx.includes(e.textContent)) window.__nx.push(e.textContent); }).observe(document.body, {subtree: true, childList: true, characterData: true, attributes: true}); });
+  await Bp.click('#prgLivePop [data-lp="go"]'); await Bp.waitForSelector("#prStage", {timeout: 10000}); await Bp.waitForTimeout(3500);
+  ok(!(await Bp.$("#prgLivePop")), "Join closes the pop-up");
   ok(/Leave/.test(await Bp.textContent("#prStage .pr-end")), "Sam follows along (Leave instead of End)");
   await A.click('#prStage [data-act="pr-play"]'); await A.waitForTimeout(3000);
   const sClock = await Bp.textContent("#prStage .pr-clock b, #prStage #prClock").catch(() => "");
   ok(await Bp.evaluate(() => window.SBPRESENT.px.stage() && window.SBPRESENT.px.stage().started), "Sam's stage starts when Maya presses play " + sClock);
+  const byA = DB.items.find(i => i.kind === "pres").data.by.join(), byB = await Bp.evaluate(() => window.SBPRESENT.list()[0].group.by.join());
+  ok(byA === byB && /u2/.test(byB), "Sam's slides show as his once he follows Maya's rehearsal: " + byB);
   await Bp.keyboard.press("ArrowRight"); await A.waitForTimeout(2000);
   ok(await A.evaluate(() => window.SBPRESENT.px.stage().i) === 1, "Sam moving to the next slide moves Maya's");
   ok(await Bp.evaluate(() => window.SBPRESENT.px.stage().i) === 1, "and his own follows");
   await Bp.screenshot({path: OUT + "-follow.png"});
   await A.keyboard.press("ArrowRight"); await A.waitForTimeout(1200);
+  await A.keyboard.press("ArrowRight"); await A.waitForTimeout(1500);
+  const nx = await Bp.evaluate(() => window.__nx);
+  ok(nx.some(t => /You're up next, Sam/.test(t)) && nx.some(t => /Your turn, Sam/.test(t)), "Sam is told his slides are coming, then that it's his turn: " + nx.join(" | "));
+  await Bp.screenshot({path: OUT + "-nextup.png"});
   await A.click('#prStage .pr-th[data-i="5"]'); await A.waitForTimeout(800);
   await A.evaluate(() => { const s = window.SBPRESENT.px.stage(); if (s) s.tgt = 1000; });
   await A.click('#prStage [data-act="pr-end"]'); await A.waitForTimeout(3500);

@@ -50,16 +50,29 @@
     fillSecs();   // always: the group's Shared tab says "Loading…" until the first load ends, even when it found nothing
     return changed;
   }
-  // a linked copy follows the group's plan, speakers and name (unless it's your own)
+  // a linked copy follows the group's plan, speakers and name. Anyone in the group can change the plan (sbg_pres_plan), so the
+  // person who shared it follows the others' changes too; the slides themselves are still theirs.
   function syncLinked(){
     let any = false;
     X.all().forEach(p => {
-      const s = p.share; if (!s || s.own) return;
+      const s = p.share; if (!s) return;
       const it = pres().find(i => i.id === s.iid); if (!it) return;
-      const ver = String(it.updated_at || ""); if (ver && ver === s.ver) return;
-      applyItem(p, it); s.ver = ver; any = true;
+      const ver = String(it.updated_at || ""); if (!ver || ver === s.ver) return;
+      if (s.own) { const d = it.data || {}; planOf(p, d); }
+      else applyItem(p, it);
+      s.ver = ver; any = true;
+      // the practice screen is open on it (not started): it shows who presents each slide now
+      const S = X.stage(); if (S && S.p === p && !S.started) X.refreshPlan(true);
     });
     if (any) X.save();
+  }
+  // the plan alone (the target, the speakers and who presents each slide), for the copy that shared it
+  function planOf(p, d){
+    const n = p.slides;
+    if (d.plan && typeof d.plan === "object") { const T = Number(d.plan.target); if (T >= 30 && T <= 7200) p.target = Math.round(T); p.split = d.plan.split === "notes" ? "notes" : d.plan.split === "custom" ? "custom" : "even"; p.custom = Array.isArray(d.plan.custom) && d.plan.custom.length === n ? d.plan.custom.map(x => Math.max(5, Math.min(1800, Math.round(Number(x) || 60)))) : null; if (p.split === "custom" && !p.custom) p.split = "even"; }
+    const sp = (Array.isArray(d.sp) ? d.sp : []).slice(0, 6).map((x, k) => ({id: str(x.id, 60), name: str(x.name, 40) || "Speaker " + (k + 1), c: okColor(x.c) || SP_COLORS[k % 6]})).filter(x => x.id);
+    const by = (Array.isArray(d.by) ? d.by : []).slice(0, n).map(x => str(x, 60));
+    if (sp.length && by.length === n) p.group = {on: true, sp, by: by.map(id => sp.some(s2 => s2.id === id) ? id : sp[0].id)};
   }
   function applyItem(p, it){
     const d = it.data, n = p.slides;
@@ -172,10 +185,18 @@
   }
   // the owner's plan changes reach the group (a moment after the last one)
   let upT = 0;
+  // anyone else's plan changes (who presents which slide, the target) reach the group too, through sbg_pres_plan (only the plan
+  // changes: the slides, notes and name stay the sharer's)
   hook("pr-plan-changed", p => {
-    if (!p || !p.share || !p.share.own || !p.share.iid || !online()) return;
+    if (!p || !p.share || !p.share.iid || !online()) return;
     clearTimeout(upT); upT = setTimeout(async () => {
-      try { const row = await q(cli().from("group_items").update({title: str(p.name, 300) || "Presentation", data: itemData(p)}).eq("id", p.share.iid).select().single()); if (row) { p.share.ver = String(row.updated_at || ""); const k = C.items.findIndex(i => i.id === row.id); if (k >= 0) C.items[k] = row; X.save(); } } catch (e) {}
+      try {
+        if (p.share.own) { const row = await q(cli().from("group_items").update({title: str(p.name, 300) || "Presentation", data: itemData(p)}).eq("id", p.share.iid).select().single()); if (row) { p.share.ver = String(row.updated_at || ""); const k = C.items.findIndex(i => i.id === row.id); if (k >= 0) C.items[k] = row; X.save(); } return; }
+        const d = itemData(p), it0 = C.items.find(i => i.id === p.share.iid), cur = it0 && it0.data;
+        if (cur && JSON.stringify([cur.plan, cur.sp, cur.by]) === JSON.stringify([d.plan, d.sp, d.by])) return;   // nothing of the plan changed
+        const at = await q(cli().rpc("sbg_pres_plan", {p_item: p.share.iid, p_plan: d.plan, p_sp: d.sp, p_by: d.by}));
+        if (at) { p.share.ver = String(at); const it = C.items.find(i => i.id === p.share.iid); if (it) { it.data = Object.assign({}, it.data, {plan: d.plan, sp: d.sp, by: d.by}); it.updated_at = String(at); } X.save(); }
+      } catch (e) { if (/sbg_pres_plan|function|schema cache/i.test(String(e && e.message))) toast("Only the person who shared this presentation can change its speakers until the server is updated."); }
     }, 1500);
   });
   hook("pr-open", p => { if (p && p.share && online()) return load(true).catch(() => {}); });
@@ -257,7 +278,7 @@
   /* ---------- speakers from the group: members who joined later, and Add a Speaker ---------- */
   // the group's members who aren't presenting yet (the list is asked for again now and then: people join)
   const memAsked = {};
-  function freshMembers(gid){ if (!gid || !online() || Date.now() - (memAsked[gid] || 0) < 30000) return; memAsked[gid] = Date.now(); G().loadMembers(gid, true).then(ch => { if (ch) { X.refreshReady(); X.refreshPlan(); if (X.review()) X.rerenderReview && X.rerenderReview(); } }).catch(() => {}); }
+  function freshMembers(gid){ if (!gid || !online() || Date.now() - (memAsked[gid] || 0) < 30000) return; memAsked[gid] = Date.now(); G().loadMembers(gid, true).then(ch => { if (ch) { X.refreshReady(); X.refreshPlan(true); if (X.review()) X.rerenderReview && X.rerenderReview(); } }).catch(() => {}); }
   function nonSpeakers(p){
     const gid = p.share && p.share.gid; if (!gid) return [];
     let ms = []; try { ms = G().members(gid) || []; } catch (e) {}
@@ -460,7 +481,51 @@
     }
     return false;
   });
-  if (window.__SB_TEST) PS._groups = {secBody, orderShared, load, items: () => C.items, slimPptx, mediaBytes};
+  /* ---------- someone starts a live rehearsal: everyone else in the group is asked to join, wherever they are in the app ---------- */
+  const LVSEEN = "studyboard:prgLiveSeen";
+  const seenLv = (() => { try { return new Set(JSON.parse(sessionStorage.getItem(LVSEEN) || "[]")); } catch (e) { return new Set(); } })();
+  const keepSeen = () => { try { sessionStorage.setItem(LVSEEN, JSON.stringify([...seenLv].slice(-40))); } catch (e) {} };
+  let inGroups = {at: 0, yes: null}, watching = false;
+  async function hasGroups(){
+    const k = window.SBGROUPS && SBGROUPS.known ? SBGROUPS.known() : null;
+    if (k != null) return k > 0;
+    if (C.at) return C.groups.length > 0;
+    if (Date.now() - inGroups.at < 600000) return !!inGroups.yes;
+    try { inGroups = {at: Date.now(), yes: ((await q(cli().from("study_groups").select("id").limit(1))) || []).length > 0}; } catch (e) { inGroups = {at: Date.now(), yes: false}; }
+    return inGroups.yes;
+  }
+  async function liveWatch(){
+    if (watching || document.hidden || !online()) return;
+    const S = X.stage(); if (S && (S.lv || S.started)) return;   // rehearsing already, or practicing: not now
+    watching = true;
+    try {
+      if (!(await hasGroups())) return;
+      const rows = (await q(cli().from("group_items").select("id,group_id,user_id,author_name,kind,ref_id,title,data,updated_at,created_at").eq("kind", "preslive").gte("created_at", new Date(Date.now() - LIVE_MS).toISOString()).order("created_at", {ascending: false}).limit(5))) || [];
+      rows.forEach(r => { const k = C.items.findIndex(i => i.id === r.id); if (k >= 0) C.items[k] = r; else C.items.unshift(r); });
+      const lv = rows.find(r => r.user_id !== me() && r.data && !r.data.ended && Date.now() - (Number(r.data.at) || 0) < 20 * 60000 && !seenLv.has(r.id));
+      if (!lv) return;
+      seenLv.add(lv.id); keepSeen();
+      livePop(lv);
+    } catch (e) {} finally { watching = false; }
+  }
+  function livePop(lv){
+    const old = document.getElementById("prgLivePop"); if (old) old.remove();
+    const groups = (G() && G().groups ? G().groups() : []).concat(C.groups), gn = (groups.find(g => g.id === lv.group_id) || {}).name || "your group";
+    const box = document.createElement("div"); box.id = "prgLivePop"; box.className = "prg-livepop"; box.setAttribute("role", "alertdialog"); box.setAttribute("aria-labelledby", "prgLivePopT");
+    box.innerHTML = `<span class="prg-dot" aria-hidden="true"></span><div class="prg-lp-t"><b id="prgLivePopT">${esc(lv.author_name || "Someone")} started a live rehearsal</b><span class="mini">${esc(lv.title || "A presentation")} · ${esc(gn)}</span></div>
+      <div class="prg-lp-a"><button type="button" class="btn small" data-lp="no">Not Now</button><button type="button" class="btn small primary" data-lp="go">Join</button></div>`;
+    document.body.appendChild(box);
+    try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) {}
+    const close = () => { clearTimeout(box._t); box.remove(); };
+    box.addEventListener("click", e => { const b = e.target.closest("[data-lp]"); if (!b) return; close(); if (b.dataset.lp === "go") join(lv.id); });
+    box._t = setTimeout(close, 120000);
+    setTimeout(() => { const b = box.querySelector('[data-lp="go"]'); if (b && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) b.focus({preventScroll: true}); }, 50);
+  }
+  setInterval(liveWatch, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(liveWatch, 800); });
+  setTimeout(liveWatch, 8000);
+
+  if (window.__SB_TEST) PS._groups = {secBody, orderShared, load, items: () => C.items, slimPptx, mediaBytes, liveWatch, livePop};
   setInterval(() => {
     if (document.hidden || !online()) return;
     const onList = ui.tab === "flashcards" && ui.rvView === "present", onGroups = ui.tab === "groups" && !!document.querySelector(".prg-gsec"), ready = X.stage() && !X.stage().started && X.stage().p.share;
