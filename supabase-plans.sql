@@ -1294,8 +1294,10 @@ end $$;
 -- Off until you run: select public.studyboard_early_program(true);
 -- While on, the first paid Pro sign-ups (not trials, codes or gifts) are numbered:
 --   * the first 100 (any plan) are Early Supporters: a badge in groups and one-month Pro codes for friends;
---   * the first 10 on a quarterly or yearly plan are Founders: a Founder badge, and they suggest up to 3 themes,
+--   * the first 10 on a yearly plan are Founders: a Founder badge, and they suggest up to 3 themes,
 --     you build one into Studyboard for every Pro user, and its Founder keeps it even after their Pro ends.
+--     Each Founder has a number from 1 to 10 (founder_no) that never changes while they hold the place. A refund frees
+--     the number, and the next Founder in line takes the lowest free one, so there are never more than 10 or two alike.
 -- A refund or a disputed payment takes the place away and gives it to the next person in line (who paid while the places
 -- were full, and still pays). Cancelling without a refund doesn't: the badge and the theme stay.
 insert into public.studyboard_config (key, value) values
@@ -1311,10 +1313,28 @@ create table if not exists public.studyboard_early_supporters (
   founder_at timestamptz,
   revoked_at timestamptz,                         -- refunded or removed: the place went to the next in line
   waiting boolean not null default false,         -- paid while every place was taken: next in line, in joined_at order
-  long_at timestamptz                             -- first paid for a quarterly or yearly plan (the line for a Founder place)
+  long_at timestamptz,                            -- first paid for a yearly plan (the line for a Founder place)
+  founder_no smallint                             -- the Founder's number, 1 to 10, while they hold a Founder place
 );
 alter table public.studyboard_early_supporters add column if not exists waiting boolean not null default false;
 alter table public.studyboard_early_supporters add column if not exists long_at timestamptz;
+alter table public.studyboard_early_supporters add column if not exists founder_no smallint;
+-- Founder numbers: 1 or more, only on a Founder, and never two Founders with the same one
+update public.studyboard_early_supporters set founder_no = null where founder_no is not null and (not founder or revoked_at is not null or waiting);
+with n as (select user_id, row_number() over (order by founder_at, user_id) as k from public.studyboard_early_supporters
+           where founder and revoked_at is null and not waiting)
+update public.studyboard_early_supporters s set founder_no = n.k from n where s.user_id = n.user_id and s.founder_no is null;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conrelid = 'public.studyboard_early_supporters'::regclass and conname = 'studyboard_early_supporters_founder_no_check') then
+    alter table public.studyboard_early_supporters add constraint studyboard_early_supporters_founder_no_check
+      check (founder_no is null or founder_no >= 1);
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid = 'public.studyboard_early_supporters'::regclass and conname = 'studyboard_early_supporters_founder_has_no') then
+    alter table public.studyboard_early_supporters add constraint studyboard_early_supporters_founder_has_no
+      check ((founder and revoked_at is null and not waiting) = (founder_no is not null));
+  end if;
+end $$;
+create unique index if not exists studyboard_early_supporters_founder_no_idx on public.studyboard_early_supporters (founder_no) where founder_no is not null;
 -- The semester plan became the quarterly plan
 do $$ declare c text; begin
   for c in select conname from pg_constraint where conrelid = 'public.studyboard_early_supporters'::regclass and contype = 'c'
@@ -1417,7 +1437,23 @@ language sql stable security definer set search_path = public, pg_temp as $$
                  and (e.plan = 'lifetime' or (e.plan = 'pro' and (e.pro_until is null or e.pro_until > now()))))
 $$;
 
--- Gives open places to the next in line: a Founder place to the first Early Supporter (or waiting person) on a quarterly or
+-- Makes someone a Founder with the lowest free number from 1 to the cap (10). False, and nothing changes, when all are taken.
+-- Every Founder place is given here, under the same lock, so the cap and the numbers always hold.
+create or replace function public.plans_early_make_founder(p_uid uuid) returns boolean
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare cap int := least(greatest(coalesce((public.plans_early_cfg() ->> 'founders')::int, 10), 0), 100); n int;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('sb-early', 0));
+  if exists (select 1 from public.studyboard_early_supporters where user_id = p_uid and founder and revoked_at is null and not waiting) then return true; end if;
+  select k into n from generate_series(1, cap) k
+    where not exists (select 1 from public.studyboard_early_supporters s where s.founder_no = k) order by k limit 1;
+  if n is null then return false; end if;
+  update public.studyboard_early_supporters set founder = true, founder_no = n, founder_at = clock_timestamp(), waiting = false
+    where user_id = p_uid and revoked_at is null;
+  return found;
+end $$;
+
+-- Gives open places to the next in line: a Founder place to the first Early Supporter (or waiting person) on a
 -- yearly plan, by when they first paid for one; an Early Supporter place to the first person waiting, by when they paid
 create or replace function public.plans_early_fill() returns integer
 language plpgsql security definer set search_path = public, pg_temp as $$
@@ -1430,7 +1466,7 @@ begin
       where s.revoked_at is null and not s.founder and s.long_at is not null and public.plans_early_paying(s.user_id)
       order by s.long_at, s.joined_at, s.user_id limit 1 for update;
     exit when not found;
-    update public.studyboard_early_supporters set founder = true, founder_at = clock_timestamp(), waiting = false where user_id = r.user_id;
+    exit when not public.plans_early_make_founder(r.user_id);
     if r.waiting then perform public.plans_early_codes(r.user_id); end if;
     perform public.plans_early_badges(r.user_id);
     moved := moved + 1;
@@ -1456,21 +1492,23 @@ declare cfg jsonb := public.plans_early_cfg(); r public.studyboard_early_support
 begin
   if p_uid is null or not (p_force or coalesce((cfg ->> 'on')::boolean, false)) then return 'off'; end if;
   perform pg_advisory_xact_lock(hashtextextended('sb-early', 0));   -- two payments at once can't both take the last place
-  -- "semester" (the old 4-month plan) counts as quarterly
+  -- "semester" (the old 4-month plan) counts as quarterly. Only a yearly plan leads to a Founder place.
   t := case when p_term = 'semester' then 'quarterly' when p_term in ('monthly', 'quarterly', 'yearly') then p_term end;
-  long := t in ('quarterly', 'yearly');
+  long := t = 'yearly';
   select count(*) filter (where founder), count(*) into nf, ns from public.studyboard_early_supporters where revoked_at is null and not waiting;
   select * into r from public.studyboard_early_supporters where user_id = p_uid for update;
   was := found and r.revoked_at is null;
   if was and not r.waiting then
-    -- Already in: an Early Supporter who moves to a quarterly or yearly plan becomes a Founder if a place is left
+    -- Already in: an Early Supporter who moves to a yearly plan becomes a Founder if a place is left
     if long and r.long_at is null then update public.studyboard_early_supporters set long_at = clock_timestamp() where user_id = p_uid; end if;
-    if r.founder or not coalesce(p_founder, long) or (not p_force and nf >= (cfg ->> 'founders')::int) then return 'kept'; end if;
-    update public.studyboard_early_supporters set founder = true, founder_at = clock_timestamp(), term = coalesce(t, term) where user_id = p_uid;
+    if r.founder or not coalesce(p_founder, long) then return 'kept'; end if;
+    if not public.plans_early_make_founder(p_uid) then return 'kept'; end if;
+    update public.studyboard_early_supporters set term = coalesce(t, term) where user_id = p_uid;
     perform public.plans_early_badges(p_uid);
     return 'founder';
   end if;
-  f := coalesce(p_founder, long and nf < (cfg ->> 'founders')::int);
+  -- Founder places are capped for everyone, by hand too (plans_early_make_founder below gives the number)
+  f := coalesce(p_founder, long) and nf < (cfg ->> 'founders')::int;
   if not p_force and not f and ns >= (cfg ->> 'supporters')::int then
     -- Every place is taken: wait in line (a renewal keeps their spot in it)
     if was then
@@ -1478,20 +1516,21 @@ begin
     else
       insert into public.studyboard_early_supporters as s (user_id, founder, term, source, joined_at, long_at, revoked_at, waiting)
       values (p_uid, false, t, left(p_source, 20), clock_timestamp(), case when long then clock_timestamp() end, null, true)
-      on conflict (user_id) do update set founder = false, term = excluded.term, source = excluded.source, joined_at = excluded.joined_at,
+      on conflict (user_id) do update set founder = false, founder_no = null, term = excluded.term, source = excluded.source, joined_at = excluded.joined_at,
         long_at = excluded.long_at, founder_at = null, revoked_at = null, waiting = true;
     end if;
     return 'waiting';
   end if;
   if was then   -- from the line straight into a place
-    update public.studyboard_early_supporters set waiting = false, founder = f, founder_at = case when f then clock_timestamp() end, term = coalesce(t, term),
+    update public.studyboard_early_supporters set waiting = false, founder = false, founder_no = null, founder_at = null, term = coalesce(t, term),
       long_at = coalesce(long_at, case when long then clock_timestamp() end) where user_id = p_uid;
   else
-    insert into public.studyboard_early_supporters as s (user_id, founder, term, source, joined_at, founder_at, long_at, revoked_at, waiting)
-    values (p_uid, f, t, left(p_source, 20), clock_timestamp(), case when f then clock_timestamp() end, case when long then clock_timestamp() end, null, false)
-    on conflict (user_id) do update set founder = excluded.founder, term = excluded.term, source = excluded.source, joined_at = excluded.joined_at,
-      founder_at = excluded.founder_at, long_at = excluded.long_at, revoked_at = null, waiting = false;
+    insert into public.studyboard_early_supporters as s (user_id, founder, term, source, joined_at, founder_at, long_at, revoked_at, waiting, founder_no)
+    values (p_uid, false, t, left(p_source, 20), clock_timestamp(), null, case when long then clock_timestamp() end, null, false, null)
+    on conflict (user_id) do update set founder = false, founder_no = null, term = excluded.term, source = excluded.source, joined_at = excluded.joined_at,
+      founder_at = null, long_at = excluded.long_at, revoked_at = null, waiting = false;
   end if;
+  if f then f := public.plans_early_make_founder(p_uid); end if;
   perform public.plans_early_codes(p_uid);
   perform public.plans_early_badges(p_uid);
   return case when f then 'founder' else 'supporter' end;
@@ -1502,7 +1541,7 @@ end $$;
 create or replace function public.plans_early_revoke(p_uid uuid) returns text
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
-  update public.studyboard_early_supporters set revoked_at = now(), founder = false, waiting = false where user_id = p_uid and revoked_at is null;
+  update public.studyboard_early_supporters set revoked_at = now(), founder = false, founder_no = null, waiting = false where user_id = p_uid and revoked_at is null;
   if not found then return 'not in'; end if;
   update public.studyboard_promo_codes p set disabled = true from public.studyboard_early_codes c where c.code_id = p.id and c.user_id = p_uid and p.uses = 0;
   perform public.plans_early_badges(p_uid);
@@ -1530,8 +1569,7 @@ begin
   if not found then return st || jsonb_build_object('member', false); end if;
   return st || jsonb_build_object('member', true, 'founder', r.founder, 'term', r.term, 'since', r.joined_at,
     'number', (select count(*) from public.studyboard_early_supporters s where s.revoked_at is null and not s.waiting and (s.joined_at, s.user_id) <= (r.joined_at, r.user_id)),
-    'founderNumber', case when r.founder then (select count(*) from public.studyboard_early_supporters s where s.revoked_at is null and not s.waiting and s.founder
-                                                  and (s.founder_at, s.user_id) <= (r.founder_at, r.user_id)) end,
+    'founderNumber', case when r.founder then r.founder_no end,
     'codes', coalesce((select jsonb_agg(jsonb_build_object('code', c.code, 'used', p.uses >= coalesce(p.max_uses, 1), 'off', p.disabled,
                                                            'until', p.valid_until) order by c.created_at, c.code_id)
                        from public.studyboard_early_codes c join public.studyboard_promo_codes p on p.id = c.code_id where c.user_id = me), '[]'::jsonb),
@@ -1586,7 +1624,7 @@ begin
   return query
     select case when s.revoked_at is null and not s.waiting then row_number() over (partition by s.revoked_at is null and not s.waiting order by s.joined_at, s.user_id) end,
            u.email::text, s.founder,
-           case when s.founder and s.revoked_at is null and not s.waiting then row_number() over (partition by s.founder and s.revoked_at is null and not s.waiting order by s.founder_at, s.user_id) end,
+           s.founder_no::bigint,
            s.waiting and s.revoked_at is null, s.term, s.source, s.joined_at, s.revoked_at,
            (select count(*) from public.studyboard_early_codes c join public.studyboard_promo_codes p on p.id = c.code_id where c.user_id = s.user_id and p.uses > 0),
            (select count(*) from public.studyboard_early_codes c where c.user_id = s.user_id)
@@ -1602,8 +1640,14 @@ begin
   perform public.plans_deny_clients();
   select id into uid from auth.users where lower(email) = lower(btrim(p_email));
   if uid is null then return 'No account uses ' || coalesce(p_email, '(nothing)'); end if;
+  if coalesce(p_founder, false) and (select count(*) from public.studyboard_early_supporters where founder and revoked_at is null and not waiting)
+     >= (public.plans_early_cfg() ->> 'founders')::int
+     and not exists (select 1 from public.studyboard_early_supporters where user_id = uid and founder and revoked_at is null and not waiting) then
+    return 'Every Founder place is taken, so ' || p_email || ' was not added. Remove a Founder first to free a number.';
+  end if;
   r := public.plans_early_claim(uid, null, 'manual', true, coalesce(p_founder, false));
-  return case r when 'founder' then p_email || ' is a Founder' when 'supporter' then p_email || ' is an Early Supporter' else p_email || ' already has a place' end;
+  return case r when 'founder' then p_email || ' is Founder No. ' || (select founder_no from public.studyboard_early_supporters where user_id = uid)
+    when 'supporter' then p_email || ' is an Early Supporter' else p_email || ' already has a place' end;
 end $$;
 
 create or replace function public.studyboard_early_remove(p_email text) returns text
@@ -1622,12 +1666,12 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   perform public.plans_deny_clients();
   return query
-    select t.id, (select count(*) from public.studyboard_early_supporters s2 where s2.revoked_at is null and not s2.waiting and s2.founder and (s2.founder_at, s2.user_id) <= (s.founder_at, s.user_id)),
+    select t.id, s.founder_no::bigint,
            u.email::text, t.slot, t.name, t.description, t.status, t.theme_id, t.updated_at
     from public.studyboard_founder_themes t join public.studyboard_early_supporters s on s.user_id = t.user_id
     left join auth.users u on u.id = t.user_id
     where s.revoked_at is null and not s.waiting and s.founder
-    order by s.founder_at, t.slot;
+    order by s.founder_no, t.slot;
 end $$;
 
 -- Pick one suggestion (by its id from studyboard_founder_themes()) and name the theme id you'll give it in the app

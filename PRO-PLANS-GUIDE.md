@@ -378,7 +378,7 @@ update public.studyboard_config set value = to_jsonb('https://studyboardapp.com/
   1. App Store Connect: in the Pro subscription group, add an **Auto-Renewable Subscription** with Product ID `studyboard_pro_quarterly`, duration **3 months**, price $11.99. Google Play: a subscription base plan with a 3-month billing period.
   2. RevenueCat: add the product to the `pro` entitlement, and in the current offering add a **3 Month** package (`$rc_three_month`) holding it.
   3. Show it in the app (**SQL Editor**), with your price: `update public.studyboard_config set value = value || '{"storeQuarterly": "$11.99"}' where key = 'prices';` Remove `storeQuarterly` to hide it again.
-  The server reads the plan's length from the period paid for (anything from 80 days up to a year counts as quarterly for Founders).
+  The server reads the plan's length from the period paid for (80 to 299 days counts as quarterly, 300 or more as yearly). Only yearly counts for Founders.
 - RevenueCat **Integrations > Webhooks**: URL `https://YOUR-PROJECT.supabase.co/functions/v1/billing-webhook/revenuecat`, **Authorization header value** = the `REVENUECAT_WEBHOOK_AUTH` secret. **Send Test Event** should say delivered. Sandbox purchases are ignored unless you set `RC_ALLOW_SANDBOX=1`.
 - A store refund (RevenueCat's `CANCELLATION` with reason `CUSTOMER_SUPPORT`) switches Pro off at once. A subscription from one store never cancels one from another (for example, a Stripe cancel can't end an App Store subscription), and none of them ever touches a gift from you.
 - **United States App Store accounts buy on the website.** The iPhone app reads the App Store country of the person's Apple account when it opens (`StudyboardStorePlugin` in `MainViewController.swift`). For a **United States** account it sets `StudyboardNative.externalPurchase`. The Pro sheet then sends Buy to the website checkout (Stripe), says so above the prices, shows the website's renewal terms, and the bridge lets the Stripe page open. This is what App Store Review Guidelines 3.1.1(a) and 3.1.3 allow on the United States storefront. Every other country uses in-app purchase through RevenueCat, and payment pages stay closed. Android always uses Google Play billing.
@@ -488,11 +488,12 @@ A thank-you for the first people who pay. It is **off** until you switch it on, 
 
 | | Who | What they get |
 |---|---|---|
-| **Founder** | The first **10** people who pay for a **Quarterly or Yearly** plan | A holographic **Founder** badge beside their name in groups, **3** one-month Pro codes for friends, and up to **3 theme suggestions**: you build one into Studyboard for every Pro user, and its Founder **keeps that theme for good**, even after their Pro ends |
+| **Founder** | The first **10** people who pay for a **Yearly** plan (Quarterly and Monthly don't count) | A holographic **Founder** badge beside their name in groups, **3** one-month Pro codes for friends, and up to **3 theme suggestions**: you build one into Studyboard for every Pro user, and its Founder **keeps that theme for good**, even after their Pro ends |
 | **Early Supporter** | The first **100** people who pay for **any** plan (Founders count too) | An **Early Supporter** badge in groups and **3** one-month Pro codes for friends |
 
 - **Cancelling without a refund keeps everything.** The badge, the codes and a picked theme stay.
-- **A refund (or a disputed payment) takes the place away**: the badge goes, the friend codes nobody used stop working, and the place goes **to the next person in line**. A Founder place goes to the Early Supporter who has been on a Quarterly or Yearly plan the longest; an Early Supporter place goes to the first person who paid while every place was taken. Only people still paying move up. Deleting an account frees its place the same way.
+- **A refund (or a disputed payment) takes the place away**: the badge goes, the friend codes nobody used stop working, and the place goes **to the next person in line**. A Founder place goes to the Early Supporter who has been on a Yearly plan the longest; an Early Supporter place goes to the first person who paid while every place was taken. Only people still paying move up. Deleting an account frees its place the same way.
+- **Every Founder has a number from 1 to 10** (Founder No. 1, No. 2 and so on), given in the order they paid. It never changes while they hold the place. When a refund frees a place, its number goes to the next Founder in line, so the numbers are always 1 to 10 with none doubled, and there can never be more than 10 Founders (even when you add someone by hand).
 - People see their place in **Settings > Studyboard Pro** (badge switch, friend codes with Copy and Share, and for Founders, **Suggest Themes**), with a one-time welcome when they get it. Before they buy, the same sheet shows how many places are left while any are.
 - A friend code is a normal single-use month code (valid for a year) that can't be redeemed by the person it was given to.
 
@@ -507,8 +508,8 @@ update public.studyboard_config set value = value || '{"founders": 10, "supporte
 ```
 **See and manage places:**
 ```sql
-select * from public.studyboard_early_list();                          -- everyone, in order, with who's waiting and how many codes were used
-select public.studyboard_early_add('someone@school.edu', true);         -- add by hand (true = Founder), e.g. a payment made before you switched it on
+select * from public.studyboard_early_list();                          -- everyone, in order, with each Founder's number (founder_place), who's waiting and how many codes were used
+select public.studyboard_early_add('someone@school.edu', true);         -- add by hand (true = Founder, with the next free number; refused if all 10 are taken)
 select public.studyboard_early_remove('someone@school.edu');            -- take a place away; it goes to the next in line
 ```
 **Founder themes:**

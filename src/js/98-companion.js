@@ -176,12 +176,20 @@
     // patterns are for fabric: never on glasses (the face) or a pin, where stripes or dots look wrong
     if (a.pat && a.slot !== "face" && a.at !== "pin") PAT_PROPS.push(a.id);
     // the art for the wardrobe's tile and the new-prop reveal (a face item is drawn for eyes 22 apart)
-    ACC_ART[a.id] = a.slot === "face" ? a.art(faceFit({lx: -11, rx: 11, y: 0, r: 4.4})) : a.slot === "neck" ? a.art(21) : a.art();
+    ACC_ART[a.id] = a.slot === "face" ? a.art(faceFit({lx: -11, rx: 11, y: 0, r: 4.4})) : a.slot === "neck" ? (a.back ? a.back(21) : "") + a.art(21) + (a.over ? a.over(21) : "") : a.art();
     // a prize-wheel-only item (wheel: true) is never sold and stays hidden until won, like a gift
-    ACC.push({id: a.id, name: a.name, rarity: a.rarity, slot: a.slot, gift: !!a.gift || !!a.wheel, wheel: !!a.wheel, vip: !!a.vip, giftNote: a.vip ? "a special gift" : a.wheel ? "only won on the prize wheel (when the wheel's Legendary comes up, there's a 1 in 100 chance a Mythical takes its place, and this is it)" : undefined});
+    ACC.push({id: a.id, name: a.name, rarity: a.rarity, slot: a.slot, gift: !!a.gift || !!a.wheel, wheel: !!a.wheel, vip: !!a.vip, giftNote: a.vip ? "a special gift" : a.wheel ? "only won on the prize wheel (when the wheel's Legendary comes up, there's a 1 in 100 chance a Mythical takes its place, and this is it)" : a.giftNote});
   });
   // every prop is priced by its rarity, bought with earned credits, never Pro
   ACC.forEach(a => { a.price = PRICE[RARITY.includes(a.rarity) ? a.rarity : "common"]; });
+  /* Signature Sets (98-comp-sets.js): a hat, eyewear, neckwear and often a chest piece made to go together. They're never bought
+     with Studyboard Credits: a set comes free with Studyboard Pro, or is kept for good for Studyboard Bucks (kind "aset", priced by
+     the server, 100 Bucks; supabase-credits-sets.sql). Registered in STYLE_LISTS as Pro items, so owns("aset", id) says yes with
+     Pro, once bought, or when the paywall is off. Its pieces are worn only while the set is owned */
+  const SETS = (typeof COMP_SETS !== "undefined" && Array.isArray(COMP_SETS) ? COMP_SETS : []).map(st => ({id: st.id, name: st.name, theme: st.theme, blurb: st.blurb, pieces: st.pieces.filter(id => ACC.some(a => a.id === id))})).filter(st => st.pieces.length);
+  STYLE_LISTS.aset = SETS.map(st => ({id: st.id, name: st.name + " Set", tier: "pro"}));
+  ACC.forEach(a => { const st = SETS.find(x => x.pieces.includes(a.id)); if (st) a.set = st.id; });
+  const SET_BY = {}; SETS.forEach(st => { SET_BY[st.id] = st; });
   ACC.forEach(a => { if (!STYLE_LISTS.prop.some(x => x.id === a.id)) STYLE_LISTS.prop.push({id: a.id, name: a.name, get tier(){ return "free"; }}); });
   const rarityOf = a => a && RARITY.includes(a.rarity) ? a.rarity : "common";
   const rarityTag = a => `<span class="cp-rar cp-rar-${rarityOf(a)}">${RARITY_NAME[rarityOf(a)]}</span>`;
@@ -260,7 +268,22 @@
     const hands = pt(A.hands) ? A.hands : [60, 92];
     // the blush stays inside the face's outline (never over wings, arms, ears or the outline itself)
     // and goes under anything worn on the body (its shape is cut out of the blush), while a beak or snout stays in front of a scarf
-    const bodyWear = `${capePart(wrapW ? collarArt(collarAt(capeA[2])) : ACC_ART.capeCollar)}${acc("scarf", A.neck, wrapW ? scarfArt(hwAt(ns)) : "")}${MORE.filter(a => a.slot === "neck" && worn.includes(a.id)).map(a => acc(a.id, A.neck, a.art(wrapW ? hwAt(ns) : 21))).join("")}${acc("star", chestA)}${acc("medal", medalA)}${MORE.filter(a => a.slot === "chest" && worn.includes(a.id)).map(a => acc(a.id, a.at === "mid" ? medalA : chestA)).join("")}${acc("bowtie", bowA)}`;
+    // a neck item's back (back(hw)): drawn behind the body at the neck, like the stethoscope's tube round the back of the neck
+    // lift: {companionId: dy}, a neck item's own nudge up (negative) or down on one companion
+    const lifted = (a, art) => a.lift && num(a.lift[c.id]) ? `<g transform="translate(0 ${a.lift[c.id]})">${art}</g>` : art;
+    // pinScale: a side-pinned chest item worn with it is that much smaller, so the two sit side by side
+    const pinK = MORE.filter(a => a.slot === "neck" && num(a.pinScale) && worn.includes(a.id)).reduce((k, a) => Math.min(k, a.pinScale), 1);
+    const pinA = pt(chestA) && pinK < 1 ? [chestA[0], chestA[1], f1(chestA[2] * pinK)].concat(chestA.slice(3)) : chestA;
+    // where that pinned item sits, as a box in a neck item's own drawing (box: [x1, y1, x2, y2] on the chest item, else about 16 square),
+    // so a neck item can keep clear of it (the stethoscope's chest piece moves aside rather than cover the badge or hide under it)
+    const pinItem = MORE.find(a => a.slot === "chest" && a.at !== "mid" && worn.includes(a.id));
+    const clearFor = a => { if (!pinItem || !pt(pinA)) return null; const b = Array.isArray(pinItem.box) ? pinItem.box : [-8, -8, 8, 8], k = (num(pinA[2]) ? pinA[2] : 1) / ns, dy = a.lift && num(a.lift[c.id]) ? a.lift[c.id] : 0;
+      const X = (pinA[0] - na[0]) / ns, Y = (pinA[1] - na[1]) / ns - dy; return {x1: X + b[0] * k, y1: Y + b[1] * k, x2: X + b[2] * k, y2: Y + b[3] * k}; };
+    const neckArt = (a, part) => lifted(a, a[part](wrapW ? hwAt(ns) : 21, clearFor(a)));
+    const neckBack = MORE.filter(a => a.slot === "neck" && a.back && worn.includes(a.id)).map(a => acc(a.id, A.neck, neckArt(a, "back"))).join("");
+    // a neck item's front (over(hw)): drawn after the chest items, so a pinned badge never covers it (the stethoscope's chest piece)
+    const neckOver = MORE.filter(a => a.slot === "neck" && a.over && worn.includes(a.id)).map(a => acc(a.id, A.neck, neckArt(a, "over"))).join("");
+    const bodyWear = `${capePart(wrapW ? collarArt(collarAt(capeA[2])) : ACC_ART.capeCollar)}${acc("scarf", A.neck, wrapW ? scarfArt(hwAt(ns)) : "")}${MORE.filter(a => a.slot === "neck" && worn.includes(a.id)).map(a => acc(a.id, A.neck, neckArt(a, "art"))).join("")}${acc("star", chestA)}${acc("medal", medalA)}${MORE.filter(a => a.slot === "chest" && worn.includes(a.id)).map(a => acc(a.id, a.at === "mid" ? medalA : pinA)).join("")}${neckOver}${acc("bowtie", bowA)}`;
     // the blush's mask only needs the face's shape (its filter paints it white), so the copy drops the colour gradients:
     // otherwise every gradient id appeared twice in the drawing, once in the mask
     // (clip paths stay, so the shape is exact, under ids of their own)
@@ -274,7 +297,7 @@
     const cheeks = ck && skin ? `<mask id="cpck" maskUnits="userSpaceOnUse" ${R}><g filter="url(#cpckf)">${skin}</g>${bodyWear ? `<g filter="url(#cpckb)">${bodyWear}</g>` : ""}</mask><filter id="cpckf" filterUnits="userSpaceOnUse" ${R}><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/><feMorphology operator="erode" radius="1.7"/></filter><filter id="cpckb" filterUnits="userSpaceOnUse" ${R}><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/></filter><g mask="url(#cpck)">${ck}</g>` : ck;
     const face = `${g("face")}${cheeks}${eyesSvg(c.eyes)}${mouthSvg(c)}${worn.includes("glasses") ? glassesSvg(c.eyes, tintOf("glasses")) : ""}${MORE.filter(a => a.slot === "face" && worn.includes(a.id)).map(a => `<g class="cp-acc cp-acc-${a.id}${a.anim ? " cp-legend" : ""}" style="--cp-wear:${tintOf(a.id) || ACC_DEF[a.id] || colOf(a.id)}">${a.art(faceFit(c.eyes, c))}</g>`).join("")}${vipOn.filter(a => a.face).map(a => acc(a.id, [0, 0, 1], a.face(vipG))).join("")}`;
     const svg = `<svg class="cp-svg" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="${o.eyes || "open"}" data-m="${o.mouth || "neutral"}" data-prop="${o.prop || ""}">
-      <g class="cp-rig">${capeBack}${vipBack}${g("back")}${g("tail")}${g("wingL")}${g("wingR")}${hasHead ? "" : g("earL") + g("earR")}${g("feet")}
+      <g class="cp-rig">${capeBack}${vipBack}${neckBack}${g("back")}${g("tail")}${g("wingL")}${g("wingR")}${hasHead ? "" : g("earL") + g("earR")}${g("feet")}
         <g class="cp-bodyg">${g("body")}${c.wearOnHead || c.scarfOverArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${c.scarfOverArms && !c.wearOnHead ? bodyWear : ""}</g>
         <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => a.fit ? acc(a.id, [0, 0, 1], a.fit(vipG)) : acc(a.id, A.top)).join("")}
           <g class="cp-zs"><text x="${f1((c.eyes.rx || 72) + 14)}" y="${f1((c.eyes.y || 60) - 12)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="11" fill="#8C87A8" stroke="#fff" stroke-width="3" paint-order="stroke">z</text><text x="${f1((c.eyes.rx || 72) + 22)}" y="${f1((c.eyes.y || 60) - 22)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="8" fill="#8C87A8" stroke="#fff" stroke-width="2.5" paint-order="stroke">z</text></g>
@@ -470,7 +493,9 @@
   // the Gifted Set is owned only when the server says so (studyboard_owned_items, kind "acc", given from the SQL Editor):
   // never from the synced settings, which the student's own device writes
   const vipOwns = id => { try { return !!(window.SBCREDITS && SBCREDITS.owns("acc", id)); } catch (e) { return false; } };
-  const isEarned = a => !!a && (a.vip ? vipOwns(a.id) : !!(SC() && SC().owns(a.id)));
+  const isEarned = a => !!a && (a.vip ? vipOwns(a.id) : a.set ? setOwnedId(a.set) : !!(SC() && SC().owns(a.id)));
+  // a set is yours with Pro, once bought with Bucks, or while there's no paywall (owns() in 01-style-shop.js)
+  const setOwnedId = id => { try { return typeof owns === "function" && owns("aset", id); } catch (e) { return false; } };
   // the Festive Beanie is on sale between Dec 1 and Jan 6
   const inSeason = () => { const d = new Date(), m = d.getMonth(); return m === 11 || (m === 0 && d.getDate() <= 6); };
   // a gift (from a holiday present: the Santa Hat and the 2027 holidays') is never sold
@@ -3206,6 +3231,13 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       return `<button type="button" class="cp-acc-tile cp-r-${rarityOf(a)}${on ? " on" : ""}${got ? "" : " off"}${!got && afford ? " can-buy" : ""}" data-act="comp-wear" data-acc="${a.id}" ${got ? `aria-pressed="${on}"` : `aria-label="${esc(a.name)}: ${sale ? `buy for ${creditsTxt(a.price)}` : "on sale again Dec 1"}"`}>
         ${rarityTag(a)}<span class="cp-acc-ic"${hexOk(tints[a.id]) || ACC_DEF[a.id] ? ` style="--cp-wear:${colOf(a.id)}"` : ""}>${icon}</span><span class="cp-acc-n">${esc(a.name)}</span><span class="mini cp-acc-p">${sub}</span></button>`;
     };
+    const setTile = (st, wear, tints) => {
+      const got = setOwned(st), on = got && st.pieces.every(id => wear.includes(id));
+      const sub = got ? `<span class="cp-set-own">${on ? "✓ Wearing" : "Wear Set"}</span>` : `<span class="cp-set-bucks">${bucksBill()}<b>${setPrice()}</b></span><span class="cp-set-pro">Free with ${PRO_BADGE}</span>`;
+      return `<button type="button" class="cp-set-tile${on ? " on" : ""}${got ? " got" : ""}" data-act="comp-set" data-set="${esc(st.id)}" ${got ? `aria-pressed="${on}"` : `aria-label="${esc(st.name)} set: ${setPrice()} Studyboard Bucks, or free with Studyboard Pro"`}>
+        <span class="cp-set-ics" aria-hidden="true">${st.pieces.map(id => { const a = ACC.find(x => x.id === id); return `<span class="cp-acc-ic" style="--cp-wear:${hexOk(tints[id]) ? tints[id] : ACC_DEF[id] || wearColor(c || {})}">${propIcon(a, tints)}</span>`; }).join("")}</span>
+        <span class="cp-set-t"><b>${esc(st.name)}</b><span class="mini">${esc(st.theme)} · ${st.pieces.length} pieces</span></span><span class="cp-set-foot">${sub}</span></button>`;
+    };
     const patRow = (id, a, col) => { const curP = (cfg().pat || {})[id] || "", on = pro(), tryP = on ? "" : PAT_TRY[id] || "";
       const sw = (k, label) => { const pid = `cpq-${id}-${k}`, sel = on ? curP === k : tryP === k;
         return `<button type="button" class="cp-pat${sel ? " on" : ""}" data-act="comp-pat" data-acc="${id}" data-pat="${k}" aria-pressed="${sel}" aria-label="${esc(label)}" title="${esc(label)}"><svg viewBox="0 0 20 20" aria-hidden="true">${k ? `<defs>${patDef(pid, k, col)}</defs><circle cx="10" cy="10" r="9" fill="url(#${pid})"/>` : `<circle cx="10" cy="10" r="9" fill="${col}"/>`}</svg></button>`; };
@@ -3219,10 +3251,12 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       ${(() => {
         // one tab per place it's worn (Hats, Eyewear, Neckwear, Chest), so you don't scroll past every hat to reach the scarves;
         // each tab's items are all in the page (only the chosen one shows), so switching is instant
-        const groups = ACC_GROUPS.map(([label, slots], gi) => ({label, gi, list: ACC.filter(a => slots.includes(slotOf(a.id)) && (!a.gift || isEarned(a))).sort((x, y) => RARITY.indexOf(rarityOf(x)) - RARITY.indexOf(rarityOf(y)))})).filter(g => g.list.length);
+        const groups = ACC_GROUPS.map(([label, slots], gi) => ({label, gi, list: ACC.filter(a => slots.includes(slotOf(a.id)) && (!a.gift || isEarned(a)) && (!a.set || isEarned(a))).sort((x, y) => RARITY.indexOf(rarityOf(x)) - RARITY.indexOf(rarityOf(y)))})).filter(g => g.list.length);
+        if (SETS.length) groups.push({label: "Sets", gi: ACC_GROUPS.length, sets: true, list: []});
         if (!groups.some(g => g.gi === ACC_TAB)) ACC_TAB = groups.length ? groups[0].gi : 0;
         return `<div class="cp-acc-tabs" role="tablist" aria-label="Accessories">${groups.map(g => `<button type="button" role="tab" class="cp-acc-tab" id="cpat-${g.gi}" data-acc-tab="${g.gi}" aria-controls="cpap-${g.gi}" aria-selected="${g.gi === ACC_TAB}">${esc(g.label)}</button>`).join("")}</div>
           ${groups.map(g => {
+            if (g.sets) return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}><p class="mini" style="margin:0">Signature Sets are made to be worn together. Every set comes free with Studyboard Pro, or keep one for good for ${setPrice()} Studyboard Bucks. Once a set is yours, each piece is in its own tab too.</p><div class="cp-sets">${SETS.map(st => setTile(st, wear, tints)).join("")}</div></div>`;
             // the colour and pattern of what's worn from this tab's group sit at the top of its tab (only this tab's)
             const w = g.list.filter(a => wear.includes(a.id)).map(a => a.id), pw = w.filter(id => PAT_PROPS.includes(id));
             const cust = w.length ? `<div class="cp-acc-cust"><h3 class="fsec">Color</h3><div class="cp-tints">${w.map(tintRow).join("")}</div>${pw.length ? `<h3 class="fsec">Pattern${pro() && !tagPro() ? "" : " " + PRO_BADGE}</h3><div class="cp-tints">${pw.map(id => patRow(id, ACC.find(x => x.id === id), colOf(id))).join("")}</div>${!pro() && patTry() ? `<p class="cp-pat-try" role="status"><span>Previewing a pattern. Keep it with Pro.</span><button type="button" class="btn small primary" data-act="comp-pat-pro">Get Pro</button></p>` : ""}` : ""}</div>` : "";
@@ -3285,6 +3319,41 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (dlg.open) dlg.close();
     try { refreshPicker(); } catch (e) {}
     if (!revealQ.some(x => x.id === a.id)) { revealQ.push(Object.assign({}, a, {paid: a.price, after: back})); clearTimeout(revealT); revealT = setTimeout(revealSoon, 300); }
+  }
+  const setOwned = st => !!st && setOwnedId(st.id);
+  const BUCKS = () => window.SBCREDITS || null;
+  const setPrice = () => { const b = BUCKS(); return (b && b.priceOf("aset", SETS[0] ? SETS[0].id : "")) || 100; };
+  const bucksBill = () => { const b = BUCKS(); return b && b.bill ? b.bill() : ""; };
+  /* A set's sheet: the companion wearing all of it, what's in it, then Get Pro (every set free) or Buy for Bucks */
+  function buySet(st){
+    if (!st) return;
+    if (!dlg.open) { const se = document.scrollingElement; buyKeep = keepHold = {se, top: se ? se.scrollTop : 0, el: document.querySelector(`.cp-set-tile[data-set="${CSS.escape(st.id)}"]`) || document.activeElement}; }
+    if (!(dlg.open && dlg.querySelector(".cp-buy"))) buyBack = dlg.open && dlg.querySelector(".cp-pickbody") ? "picker" : dlg.open && dlg.querySelector(".sheet.shop .cp-shop") ? "shop" : "";
+    stopPreviews();
+    const c = current(), slots = st.pieces.map(slotOf), b = BUCKS(), sell = !!(b && b.enabled()), cost = setPrice();
+    const wear = c ? wearOf(c).filter(x => !slots.includes(slotOf(x))).concat(st.pieces) : [];
+    const slotName = {head: "Hat", face: "Eyewear", neck: "Neckwear", chest: "Chest"};
+    const signed = sell && b.signedIn(), bal = signed ? b.balance() : 0, enough = bal >= cost;
+    const wallet = !sell ? "" : !signed ? `<p class="mini" style="margin:0">Bucks belong to your account, so sign in to buy with them.</p>`
+      : `<div class="cp-buy-wallet" role="status"><span>Your Bucks</span><b>${bucksBill()}${bal.toLocaleString()}</b>${enough ? `<span class="cp-buy-chip ok">${(bal - cost).toLocaleString()} left after</span>` : `<span class="cp-buy-chip">${(cost - bal).toLocaleString()} more needed</span>`}</div>`;
+    const go = !sell ? "" : !signed ? `<button type="button" class="btn" data-act="sbc-signin">Sign In to Buy</button>`
+      : enough ? `<button type="button" class="btn cp-buy-go" data-act="sbc-buy" data-kind="aset" data-id="${esc(st.id)}">Buy for ${bucksBill()}${cost}</button>` : `<button type="button" class="btn" data-act="sbc-packs">Get Bucks</button>`;
+    openSheet(`<div class="sheet cp-buy cp-buy-set" data-set="${esc(st.id)}">${head(st.name)}<div class="sheet-body">
+      <div class="cp-buy-stage" aria-hidden="true">${c ? previewHtml(c, wear, 150) : ""}</div>
+      <p style="margin:0">${esc(st.blurb)}</p>
+      <ul class="cp-set-list">${st.pieces.map(id => { const a = ACC.find(x => x.id === id); return `<li><span class="cp-acc-ic" aria-hidden="true"${ACC_DEF[id] ? ` style="--cp-wear:${ACC_DEF[id]}"` : ""}>${propIcon(a)}</span><span><b>${esc(a.name)}</b><span class="mini">${slotName[slotOf(id)] || ""}</span></span></li>`; }).join("")}</ul>
+      <div class="cp-buy-price cp-set-price">${PRO_BADGE}<span><b>Free with Studyboard Pro</b><span>Every Signature Set, while you're subscribed${sell ? `, or keep this one for good for ${cost} Studyboard Bucks` : ""}</span></span></div>
+      ${wallet}
+    </div><div class="sheet-foot"><button type="button" class="btn" data-act="comp-buy-back">${buyBack ? "Back" : "Not Now"}</button><span class="spacer"></span>${go}<button type="button" class="btn primary" data-act="plan-open" data-reason="Every Signature Set for your companion comes with Pro.">Get Pro</button></div></div>`);
+    if (!dlg.open) try { dlg.showModal(); } catch (e) {}
+  }
+  // Puts a set on (or, when it's all on already, takes it off)
+  function wearSet(st, off){
+    const c = current(); if (!c || !st) return;
+    const slots = st.pieces.map(slotOf), now = wearOf(c);
+    const next = off ? now.filter(x => !st.pieces.includes(x)) : now.filter(x => !slots.includes(slotOf(x))).concat(st.pieces);
+    setCfg({wear: {[c.id]: next}}); curSig = ""; build(); refreshPicker();
+    if (!off && act) { act.motion("bounce"); spawnFx("sparkle", 3); }
   }
   function smartRow(){
     const on = autoOn(), u = aiUsage(), paid = on && smartOn() && u.mode === "paid";
@@ -3377,12 +3446,16 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     }
     if (a === "comp-wear") {
       const id = el.dataset.acc || "", acc = ACC.find(x => x.id === id), c = current(); if (!c) return true;
+      if (id && acc && acc.set && !isEarned(acc)) { buySet(SET_BY[acc.set]); return true; }
       if (id && !isEarned(acc)) { buyProp(acc); return true; }
       const now = wearOf(c), next = !id ? [] : now.includes(id) ? now.filter(x => x !== id) : now.filter(x => slotOf(x) !== slotOf(id)).concat(id);
       setCfg({wear: {[c.id]: next}}); curSig = ""; build(); refreshPicker();
       if (id && next.includes(id) && act) { act.motion("bounce"); spawnFx("sparkle", 2); }
       return true;
     }
+    if (a === "comp-set") { const st = SET_BY[el.dataset.set]; if (!st) return true;
+      if (!setOwned(st)) { buySet(st); return true; }
+      const c = current(); wearSet(st, !!c && st.pieces.every(id => wearOf(c).includes(id))); return true; }
     if (a === "comp-buy-c") { compBuy(el.dataset.id); return true; }
     if (a === "comp-buy") { buyNow(ACC.find(x => x.id === el.dataset.acc), el); return true; }
     if (a === "comp-buy-back") { const b = buyBack; buyBack = ""; if (b === "picker") openPicker(); else if (b === "shop") styleShop("companions"); else if (dlg.open) dlg.close(); return true; }
@@ -3744,6 +3817,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   const quietNow2 = () => !isOn() || !talkOn() || !cur || !box || box.hidden || document.hidden;
 
   window.SBCOMP = {
+    // a Signature Set on the companion in use, for the Bucks buy sheet (97-credits.js)
+    setArt: id => { const st = SET_BY[id], c = current(); if (!st) return ""; const slots = st.pieces.map(slotOf); return c ? previewHtml(c, wearOf(c).filter(x => !slots.includes(slotOf(x))).concat(st.pieces), 150) : st.pieces.map(x => `<span class="cp-acc-ic">${propIcon(ACC.find(a => a.id === x))}</span>`).join(""); },
+    sets: () => SETS.map(st => ({id: st.id, name: st.name, owned: setOwned(st), pieces: st.pieces.slice()})),
     // how an accessory is got, in words ("how do i get the little crown"): its price in Studyboard Credits and how credits are earned;
     // null for no such accessory (whole words only: "what do i have tomorrow" has "hat" inside "what", and isn't about the Tiny Hat)
     earnInfo: name => { try { const n = String(name || "").toLowerCase(), wd = s => new RegExp("\\b" + String(s).toLowerCase().replace(/[^a-z ]/g, "") + "s?\\b").test(n); const a = ACC.find(x => (!x.vip || isEarned(x)) && (wd(x.name) || wd(x.name.split(" ").pop()) || wd(x.id))); if (!a) return null;
@@ -3752,6 +3828,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const bal = credits();
       return `The ${a.name} costs ${creditsTxt(a.price)} (Studyboard Credits, the gold coins you earn by studying)${a.festive ? ", and it's only sold between Dec 1 and Jan 6" : ""}. You have ${creditsTxt(bal)}${bal >= a.price ? ", so you can buy it now" : `, so ${(a.price - bal).toLocaleString()} to go`}. Credits come from focus time, flashcards, practice quizzes, finished tasks and presentation practice, more for harder work. Open Companion, then Wardrobe, to buy it.`; } catch (e) { return null; } },
     accessoryNames: () => ACC.filter(x => !x.vip || canWear(x)).map(x => x.name),
+    // where each accessory is worn (head, face, neck, chest), for the wear review tool
+    slots: () => Object.fromEntries(ACC.map(a => [a.id, slotOf(a.id)])),
     // a holiday present's wrapping, drawn (for previews and tests): its SVG
     giftBox: wrap => giftBox(wrap), gifts: () => GIFTS.map(g => Object.assign({}, g)),
     // an accessory's picture and rarity, for the credits reward screens (98-0study-credits.js)

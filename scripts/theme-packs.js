@@ -148,7 +148,7 @@ function aliases(){
 }
 
 /* ---------------- Companions ---------------- */
-const compFiles = () => JSON.parse(readRoot("src/app.json")).js.filter(f => /^98-comp-/.test(f) && f !== "98-comp-acc.js");
+const compFiles = () => JSON.parse(readRoot("src/app.json")).js.filter(f => /^98-comp-/.test(f) && f !== "98-comp-acc.js" && f !== "98-comp-sets.js");
 let compCache = null;
 function companions(){
   const files = compFiles(), key = files.map(f => crypto.createHash("sha1").update(readRoot("src/js/" + f)).digest("hex")).join("");

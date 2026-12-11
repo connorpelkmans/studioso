@@ -19,7 +19,7 @@
 
 -- owned items may now be accessories (kind 'acc'); prices stay as they were, so none can be bought
 alter table public.studyboard_owned_items drop constraint if exists studyboard_owned_items_kind_check;
-alter table public.studyboard_owned_items add constraint studyboard_owned_items_kind_check check (kind in ('skin', 'sticker', 'card', 'pin', 'note', 'cm', 'acc'));
+alter table public.studyboard_owned_items add constraint studyboard_owned_items_kind_check check (kind in ('skin', 'sticker', 'card', 'pin', 'note', 'cm', 'acc', 'aset'));
 
 create or replace function public.studyboard_gifted_set() returns text[]
 language sql immutable set search_path = '' as $$
