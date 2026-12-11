@@ -54,6 +54,20 @@ const server = http.createServer((req, res) => {
     await act("sbh-slot", {id: "card"}); await page.waitForTimeout(400);
     ok(same && await page.evaluate(() => { const e = document.querySelector(".sbh-stage .sc-live"); return !e || e === window.__lv; }), "opening a slot doesn't build the scene again");
 
+    // the recorded loop playing when the pack arrives: the live scene fades in over it (run on as far as the recording), no hard cut
+    const sw = await page.evaluate(async () => {
+      const box = document.querySelector(".sbh-stage .sp-art"); SBSCENE.liveStop(); box.querySelectorAll(".sc-live").forEach(x => x.remove());
+      const v = document.createElement("video"); v.className = "sc-loop on"; Object.defineProperty(v, "paused", {get: () => false}); box.appendChild(v);
+      const dk = document.documentElement.dataset.theme === "dark" || matchMedia("(prefers-color-scheme: dark)").matches;
+      SBSCENE.live(box, "ocean", dk);
+      const el = box.querySelector(".sc-live"), o0 = el && el.style.opacity, v0 = v.isConnected;
+      await new Promise(r => setTimeout(r, 250)); const mid = getComputedStyle(el).opacity, vMid = v.isConnected;
+      await new Promise(r => setTimeout(r, 900));
+      return {o0, v0, mid: +mid, vMid, end: getComputedStyle(el).opacity, vEnd: v.isConnected};
+    });
+    ok(sw.o0 === "0" && sw.v0 && sw.vMid && sw.mid > 0 && sw.mid < 1, "taking over from the recorded loop, the live scene fades in over it: " + JSON.stringify(sw));
+    ok(sw.end === "1" && !sw.vEnd, "then the recording is gone: " + JSON.stringify(sw));
+
     // its companion: drawn big and alive, sharp (its own drawing once the pack is here, else the large still)
     await act("sbh-try", {kind: "comp", id: "ocean-otter"}); await page.waitForTimeout(800);
     const cp = await page.evaluate(() => { const c = document.querySelector(".sbh-st-comp"); if (!c) return null; const b = c.querySelector(".cp-breathe"), im = c.querySelector("img");
