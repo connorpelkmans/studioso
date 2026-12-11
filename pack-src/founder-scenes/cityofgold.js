@@ -153,16 +153,35 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   const bl = [[588, 560, 46, 64, 1], [640, 548, 40, 84, 3], [694, 562, 56, 56, 1], [752, 536, 36, 104, 2], [800, 560, 58, 54, 1], [858, 552, 44, 76, 3], [910, 566, 40, 48, 1],
     [570, 604, 52, 46, 0], [628, 608, 60, 42, 1], [690, 600, 50, 52, 0], [748, 612, 58, 40, 0], [812, 606, 54, 52, 1], [872, 612, 50, 40, 0], [930, 614, 40, 36, 1]];
   // each row is drawn whole, its bushes with it, back row first: a front building then covers what's behind it
+  // each building stands on the ground: a stone footing a little wider than its walls, a soft shadow cast to the right on the
+  // grass, and a door at street level; the walls have a lit left edge, the windows sills, the roofline a moulding, the domes
+  // light on their left and gold finials
   const row = list => { let walls = "", wsh = "", wins = "", domes = "", dsh = "", spires = "", trims = "", gardens = "", gflow = "";
+    let shad = "", foot = "", footHi = "", doors = "", doorF = "", sills = "", wlit = "", mould = "", dhi = "", fin = "";
   list.forEach(([x, yb, w, h, kind, j]) => { walls += rect(x - w / 2, yb - h, w, h); wsh += rect(x + w * .22, yb - h, w * .28, h); trims += rect(x - w / 2 - 2, yb - h, w + 4, 4);
-    for (let r = 0; r < Math.floor((h - 14) / 18); r++) for (let k = -1; k <= 1; k += 2) { const wx = x + k * w * .2 - 4, wy = yb - h + 10 + r * 18; wins += `M${n1(wx)} ${n1(wy + 10)}V${n1(wy + 4)}Q${n1(wx)} ${n1(wy)} ${n1(wx + 4)} ${n1(wy)}Q${n1(wx + 8)} ${n1(wy)} ${n1(wx + 8)} ${n1(wy + 4)}V${n1(wy + 10)}Z`; }
+    shad += `M${n1(x - w / 2 - 2)} ${yb}L${n1(x + w / 2 + 3)} ${yb}L${n1(x + w / 2 + 16)} ${yb + 5}L${n1(x - w / 2 + 8)} ${yb + 5}Z`;
+    foot += rect(x - w / 2 - 2.5, yb - 6, w + 5, 6.5); footHi += rect(x - w / 2 - 2.5, yb - 6, w + 5, 1.4);
+    wlit += rect(x - w / 2, yb - h + 4, 2.2, h - 10); mould += rect(x - w / 2 - 1, yb - h + 4, w + 2, 1.6);
+    const rows = Math.floor((h - 14) / 18), door = h >= 36;
+    for (let r = 0; r < rows; r++) for (let k = -1; k <= 1; k += 2) { const wx = x + k * w * .2 - 4, wy = yb - h + 10 + r * 18; if (door && wy + 10 > yb - 18 && Math.abs(wx + 4 - x) < 10) continue;
+      wins += `M${n1(wx)} ${n1(wy + 10)}V${n1(wy + 4)}Q${n1(wx)} ${n1(wy)} ${n1(wx + 4)} ${n1(wy)}Q${n1(wx + 8)} ${n1(wy)} ${n1(wx + 8)} ${n1(wy + 4)}V${n1(wy + 10)}Z`; sills += rect(wx - 1, wy + 10, 10, 1.6); }
+    if (door) { const dw = Math.min(10, w * .22), dh = Math.min(16, h * .3); doors += `M${n1(x - dw / 2)} ${yb - 6}V${n1(yb - dh + dw / 2)}A${n1(dw / 2)} ${n1(dw / 2)} 0 0 1 ${n1(x + dw / 2)} ${n1(yb - dh + dw / 2)}V${yb - 6}Z`;
+      doorF += `M${n1(x - dw / 2 - 1.6)} ${yb - 6}V${n1(yb - dh + dw / 2)}A${n1(dw / 2 + 1.6)} ${n1(dw / 2 + 1.6)} 0 0 1 ${n1(x + dw / 2 + 1.6)} ${n1(yb - dh + dw / 2)}V${yb - 6}Z`; }
+    if (kind === 1) { dhi += `M${n1(x - w * .36)} ${yb - h}A${n1(w * .36)} ${n1(w * .36)} 0 0 1 ${n1(x - w * .1)} ${n1(yb - h - w * .35)}Q${n1(x - w * .3)} ${n1(yb - h - w * .2)} ${n1(x - w * .26)} ${yb - h}Z`; fin += circ(x, yb - h - w * .44 - 13, 2.4); }
+    else if (kind === 2) { dhi += poly([[x - w * .5, yb - h], [x - w * .34, yb - h], [x - w * .04, yb - h - w * 1.02], [x, yb - h - w * 1.1]]); fin += circ(x, yb - h - w * 1.1 - 11, 2.2); }
+    else if (kind === 3) { dhi += `M${n1(x - w * .42)} ${yb - h}C${n1(x - w * .42)} ${n1(yb - h - w * .4)} ${n1(x - w * .14)} ${n1(yb - h - w * .55)} ${n1(x - w * .04)} ${n1(yb - h - w * .85)}C${n1(x - w * .2)} ${n1(yb - h - w * .5)} ${n1(x - w * .3)} ${n1(yb - h - w * .35)} ${n1(x - w * .28)} ${yb - h}Z`; fin += circ(x, yb - h - w * 1.0 - 2, 2.4); }
     if (kind === 1) { domes += `M${x - w * .44} ${yb - h}A${w * .44} ${w * .44} 0 0 1 ${x + w * .44} ${yb - h}Z`; dsh += `M${x + w * .1} ${yb - h}A${w * .44} ${w * .44} 0 0 0 ${x + w * .44} ${yb - h}A${w * .44} ${w * .44} 0 0 0 ${x + w * .1} ${yb - h - w * .42}Z`; spires += seg(x, yb - h - w * .44, x, yb - h - w * .44 - 12); }
     else if (kind === 2) { domes += poly([[x - w * .5, yb - h], [x + w * .5, yb - h], [x, yb - h - w * 1.1]]); dsh += poly([[x, yb - h - w * 1.1], [x + w * .5, yb - h], [x + w * .1, yb - h]]); spires += seg(x, yb - h - w * 1.1, x, yb - h - w * 1.1 - 10); }
     else if (kind === 3) { domes += `M${x - w * .5} ${yb - h}C${x - w * .5} ${yb - h - w * .5} ${x - w * .1} ${yb - h - w * .6} ${x} ${yb - h - w * 1.0}C${x + w * .1} ${yb - h - w * .6} ${x + w * .5} ${yb - h - w * .5} ${x + w * .5} ${yb - h}Z`; dsh += `M${x + w * .12} ${yb - h}C${x + w * .3} ${yb - h - w * .4} ${x + w * .1} ${yb - h - w * .6} ${x} ${yb - h - w * 1.0}C${x + w * .1} ${yb - h - w * .6} ${x + w * .5} ${yb - h - w * .5} ${x + w * .5} ${yb - h}Z`; }
     else { domes += rect(x - w / 2 - 3, yb - h - 8, w + 6, 8) + rect(x - w / 2 + 2, yb - h - 15, 8, 7) + rect(x - 4, yb - h - 15, 8, 7) + rect(x + w / 2 - 10, yb - h - 15, 8, 7); gardens += ell(x - w * .3, yb - h - 8, 9, 6) + ell(x + w * .25, yb - h - 9, 10, 6); gflow += circ(x - w * .32, yb - h - 12, 2.2) + circ(x + w * .3, yb - h - 13, 2.2); }
     // flowering bushes on the ground at the foot of the walls (they used to sit halfway up them, in the air)
     if (j % 4 === 1) { gardens += ell(x - w / 2 - 3, yb - 3, 9, 5.5) + ell(x + w / 2 + 3, yb - 3, 8, 5); gflow += circ(x - w / 2 - 4, yb - 6, 2) + circ(x + w / 2 + 3, yb - 6, 2); } });
-  return P(gardens, c.jungle) + P(gflow, c.flower) + P(walls, c.wall) + P(wsh, c.wallSh) + P(trims, c.goldSh) + P(wins, dk ? c.winLit : c.win, dk ? "" : `opacity=".8"`) + P(domes, c.gold) + P(dsh, c.goldSh) + Sk(spires, c.goldDk, 2.4); };
+  return P(shad, "#000000", `opacity="${dk ? .3 : .14}"`) + P(walls, c.wall) + P(wsh, c.wallSh) + P(wlit, "#FFFFFF", `opacity="${dk ? .08 : .4}"`) + P(mould, c.wallSh)
+      + P(trims, c.goldSh) + P(sills, c.wallSh) + P(wins, dk ? c.winLit : c.win, dk ? "" : `opacity=".8"`)
+      + P(doorF, c.goldSh) + P(doors, dk ? c.winLit : c.door, dk ? `opacity=".85"` : "")
+      + P(foot, c.plazaLn) + P(footHi, "#FFFFFF", `opacity="${dk ? .1 : .45}"`)
+      + P(gardens, c.jungle) + P(gflow, c.flower)
+      + P(domes, c.gold) + P(dsh, c.goldSh) + P(dhi, c.goldHi, `opacity=".75"`) + Sk(spires, c.goldDk, 2.4) + P(fin, c.goldHi); };
   const blj = bl.map((r, j) => r.concat(j));
   b += row(blj.slice(0, 7)) + row(blj.slice(7));
   // more of the city to the left of the pyramid: towers climbing the hill behind it, and houses at the plaza's back edge
