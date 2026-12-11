@@ -519,6 +519,9 @@ function cleanFile(r) {
     };
   };
   const titleKey = s => String(s || "").toLowerCase().replace(/\b[a-z]{3,5}[\s_-]?\d{4}[a-z]?\b/g, "").replace(/[^a-z0-9]/g, "");
+  // A name nearly every course has ("Final Exam", "Quiz 3", "Assignment 2"): no sign on its own of which course an item is in
+  const genericTitle = s => !String(s || "").toLowerCase().replace(/\b[a-z]{2,5}[\s_-]?\d{3,4}[a-z]?\b/g, " ")
+    .replace(/\b(final|finals|midterm|midterms|mid-term|term|exam|exams|examination|quiz|quizzes|test|tests|assignment|assignments|assessment|lab|labs|project|paper|essay|homework|hw|discussion|post|reading|readings|week|wk|module|unit|part|chapter|ch|section|lecture|tutorial|practice|review|reflection|journal|presentation|report|problem|set|worksheet|activity|participation|in-class|online|the|and|of|for|a|no|number|#|\d+[a-z]?)\b/g, " ").replace(/[^a-z]/g, "");
   const words = s => new Set(String(s || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(w => w.length > 1));
   const sim = (a, b) => { const A = words(a), B = words(b); if (!A.size || !B.size) return 0; let n = 0; A.forEach(w => { if (B.has(w)) n++; }); return n / Math.max(A.size, B.size); };
   const localDT = s => {
@@ -1128,9 +1131,17 @@ function cleanFile(r) {
         const L = t[F]; if (!L || !L.key || !t.courseId || !state.courses[t.courseId] || t.breakdownOf || t.prepFor || L.gradeOnly) return;
         if (L.last && L.last.courseId && L.last.courseId !== t.courseId) return;
         let to = null, r0 = null, why = "";
-        if (data.src === "api" && syncedOus.has(L.ou) && !readKeys.has(L.key)) {
+        // A course code in the task's name settles it: one of its own course's codes keeps it there, and another course's code
+        // can only send it to that course (below, why "code"), never somewhere else
+        const own0 = state.courses[t.courseId], ownCodes = new Set([up(own0.code), up(own0.name)].concat(data.courses.filter(bc => cidOf(bc.ou) === t.courseId).map(bc => up(bc.code) || up(bc.name))).filter(Boolean));
+        const nmT = named(t.title);
+        if (nmT.some(k => ownCodes.has(k))) return;
+        if (data.src === "api" && syncedOus.has(L.ou) && !readKeys.has(L.key) && !nmT.length && !genericTitle(t.title)) {
           const tk = titleKey(t.title), kk = kTitle(L.key);
-          const hits = data.recs.filter(r => r.ou !== L.ou && titleKey(r.title) && (titleKey(r.title) === tk || titleKey(r.title) === kk) && cidOf(r.ou) && cidOf(r.ou) !== t.courseId && (!t.due || !r.due || Math.abs(dayDiff(t.due, r.due)) <= 1));
+          // the same item moved: the same name (a name every course has, like "Final Exam", isn't enough), close to the same date,
+          // and not an item that is its own task already
+          const hits = data.recs.filter(r => r.ou !== L.ou && titleKey(r.title) && (titleKey(r.title) === tk || titleKey(r.title) === kk) && !named(r.title).length && cidOf(r.ou) && cidOf(r.ou) !== t.courseId
+            && t.due && r.due && Math.abs(dayDiff(t.due, r.due)) <= 1 && !tasks.some(x => x !== t && x[F] && (x[F].key === recKey(r) || (r.aka || []).includes(x[F].key))));
           const tos = [...new Set(hits.map(r => cidOf(r.ou)))];
           if (tos.length === 1) { to = tos[0]; r0 = hits.length === 1 ? hits[0] : null; why = "read"; }
         }
