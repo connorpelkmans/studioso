@@ -288,8 +288,11 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
     return flap(W, col, tip, "opacity:.55;animation-delay:-.22s")
       + P("M-1 -1C-9 0 -19 2.4 -31 7.6C-21 1.2 -11 -2 -1 -2.4Z", col) + P("M-1 .6C-9 2.6 -17 5.8 -26 11C-18 4.2 -10 1.2 -1 -.6Z", wing)
       + P("M-3 -.6C1 -5 10 -6 15 -3.4C18 -1.6 18 1.8 15 3C10 5 1 4 -3 .8Z", col) + P("M1 1.6C5 3.4 11 3.6 15 2.4C11 4.6 4 4.2 1 1.6Z", "#000", `opacity=".14"`)
-      + P(circ(15, -1.2, 3.6), col) + P(ell(16.6, -1.3, 2, 1.7), "#FFF4EC") + P(circ(17, -1.4, .75), "#2B2233")
-      + P("M18.2 -3C21.4 -3.2 22.8 -.4 21.2 2.4C20.8 .8 20 -.2 18.4 -.2Z", "#2B2233") + P("M18.3 -.3L20.6 .2L18.6 1.4Z", "#E8DCC4")
+      + P(circ(15, -1.2, 3.6), col)
+      // the beak, under the face patch and eye: the lower jaw rooted in the face and tucked under the hooked upper beak, which overlaps it
+      + P("M17 -.4C18.4 -.6 19.8 0 20.7 1.2C20.2 2.2 19.2 2.8 18 2.7C17.2 2.6 16.8 1.6 17 -.4Z", "#4A3C48")
+      + P("M17.2 -3.2C21.4 -3.6 23 -.4 21.2 2.4C20.8 .8 20 -.2 17.4 .2Z", "#2B2233") + P("M17.8 -2.6C19.4 -2.9 20.6 -2.5 21.4 -1.6", "none", `stroke="#FFFFFF" stroke-opacity=".25" stroke-width=".5" stroke-linecap="round"`)
+      + P(ell(16.6, -1.3, 2, 1.7), "#FFF4EC") + P(circ(17, -1.4, .75), "#2B2233")
       + flap(W, wing, tip, ""); };
   b += [[150, 0, 1.8, c.bird1, "#FFC83D", "#3A78C8"], [110, -12, 1.4, c.bird2, "#FFE27A", "#2FA67A"], [200, -24, 1.6, c.bird1, "#3A78C8", "#FFC83D"]].map(([y, d, s, col, wg, tp], i) => AN("s-fly", `<g transform="translate(0 ${y}) scale(${s})">${macaw(col, wg, tp)}</g>`, `animation-delay:${d}s;animation-duration:${30 + i * 6}s`)).join("");
   let dust = ""; for (let i = 0; i < 48; i++) { const x = R(120, 1200), y = R(420, 660); dust += AN("s-rise", P(circ(x, y, R(1.2, 3)), c.dust), `animation-delay:${n1(-R(0, 9))}s;animation-duration:${n1(R(7, 11))}s;--h:${n1(-R(140, 300))}px`); }
