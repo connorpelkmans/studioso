@@ -89,9 +89,16 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
 
   b += F2.body;
   // the gold basin
-  b += P(ell(mx, 512, 90, 6), c.rockDk, `opacity=".3"`);
   b += P(`M${mx - 96} 486H${mx + 96}L${mx + 88} 500Q${mx} 516 ${mx - 88} 500Z`, c.gold) + P(`M${mx - 96} 486H${mx + 96}L${mx + 92} 494H${mx - 92}Z`, c.goldHi) + P(`M${mx + 20} 494H${mx + 92}L${mx + 88} 500Q${mx + 50} 510 ${mx + 20} 512Z`, c.goldSh);
   b += P([-70, -40, -10, 20, 50, 80].map(x => rect(mx + x - 4, 497, 8, 6)).join(""), c.goldDk, `opacity=".6"`) + P(ell(mx, 486, 92, 5), c.fallMid);
+  // the pool overflows: a sheet of water spills over the basin's whole front rim and runs straight down into the lower falls,
+  // so the basin pours into them instead of sitting above them
+  { const L = mx - 79, Rt = mx + 79;
+    b += P(`M${L} 495Q${mx} 503 ${Rt} 495L${Rt - 1} 522Q${mx} 527 ${L + 1} 522Z`, c.fallMid, `opacity=".92"`)
+      + P(`M${L} 495Q${mx} 503 ${Rt} 495L${Rt - 1} 503Q${mx} 509 ${L + 1} 503Z`, c.fallFront, `opacity=".55"`)
+      + Sk([-66, -44, -24, -6, 14, 34, 52, 70].map((d, i) => `M${mx + d} ${499 + (i % 2) * 2}V${515 + (i % 3) * 3}`).join(""), c.fallFront, 1.6, `opacity=".85"`)
+      + Sk(`M${L} 495Q${mx} 503 ${Rt} 495`, c.foam, 2.6, `opacity=".9"`)
+      + Sk(`M${L - 1} 500V520M${Rt + 1} 500V520`, c.fallBack, 1.4, `opacity=".6"`); }
   b += F1.body;
   // a rainbow in the mist (by day)
   if (!dk) b += AN("s-glow", ["#FF8A8A", "#FFC46A", "#FFF07A", "#8AE0A0", "#8AB8FF", "#B88AFF"].map((col, i) => Sk(`M${mx - 150 + i * 5} 640A${150 - i * 5} ${120 - i * 4} 0 0 1 ${mx + 150 - i * 5} 640`, col, 5, `opacity=".38"`)).join(""), "--lo:.4;animation-duration:6s");
