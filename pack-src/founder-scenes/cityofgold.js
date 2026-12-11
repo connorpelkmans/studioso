@@ -215,9 +215,28 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   const GT = n1(gsp.length * .85);
   b += gsp.map((_, k) => gsp[(k * 7) % gsp.length]).map(([x, y], i) => AN("s-glint", P(sparkle(n1(x), n1(y), 7), "#FFFFFF"), `animation-delay:${n1(i * .85 - gsp.length * .85)}s;animation-duration:${GT}s`)).join("");
   // palms
-  const palm = (x, y, h, lean) => { const tx = x + lean, ty = y - h; let fr = ""; for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * .48, L = h * .5, ex = tx + Math.cos(a) * L, ey = ty + Math.sin(a) * L * .6 + L * .25;
-      fr += `M${tx} ${ty}Q${n1((tx + ex) / 2)} ${n1((ty + ey) / 2 - L * .3)} ${n1(ex)} ${n1(ey)}Q${n1((tx + ex) / 2 + 4)} ${n1((ty + ey) / 2 - L * .12)} ${tx} ${ty + 4}Z`; }
-    return Sk(`M${x} ${y}Q${x + lean * .2} ${y - h * .6} ${tx} ${ty}`, c.goldDk, 5) + AN("s-swayb", P(fr, c.jungle) + P(circ(tx, ty + 3, 4) + circ(tx + 5, ty + 5, 3.4), c.goldSh), `--a:3deg;animation-duration:${n1(4 + h / 40)}s`); };
+  // a palm: a tapering trunk that curves up to the crown, ringed where old fronds fell, lit on its left; a crown of feathery
+  // fronds (a midrib with leaflets down both sides, drooping toward the tips), the ones behind darker, and coconuts under it
+  const palm = (x, y, h, lean) => { const tx = x + lean, ty = y - h, cx = x + lean * .2, cyy = y - h * .6;
+    const at = t => { const u = 1 - t; return [u * u * x + 2 * u * t * cx + t * t * tx, u * u * y + 2 * u * t * cyy + t * t * ty]; };
+    const nT = t => { const u = 1 - t, dx = 2 * u * (cx - x) + 2 * t * (tx - cx), dy = 2 * u * (cyy - y) + 2 * t * (ty - cyy), l = Math.hypot(dx, dy); return [-dy / l, dx / l]; };
+    const tw = t => 3.6 - 1.6 * t, Lp = [], Rp = []; for (let i = 0; i <= 10; i++) { const t = i / 10, [px2, py2] = at(t), [nx, ny] = nT(t); Lp.push([px2 - nx * tw(t), py2 - ny * tw(t)]); Rp.push([px2 + nx * tw(t), py2 + ny * tw(t)]); }
+    let rings = ""; for (let t = .1; t < .95; t += .085) { const [px2, py2] = at(t), [nx, ny] = nT(t), w2 = tw(t); rings += `M${n1(px2 - nx * w2)} ${n1(py2 - ny * w2)}Q${n1(px2 + 1.4)} ${n1(py2 + 1.6)} ${n1(px2 + nx * w2)} ${n1(py2 + ny * w2)}`; }
+    const trunk = poly(Lp.concat(Rp.slice().reverse())), lit = poly(Lp.concat(Lp.map(([px2, py2], i) => { const [mx2, my2] = at(i / 10); return [(px2 + mx2) / 2, (py2 + my2) / 2]; }).reverse()));
+    const frond = (a, L) => { const ex = tx + Math.cos(a) * L, ey = ty + Math.sin(a) * L * .5 + L * .42, qx = (tx + ex) / 2, qy = (ty + ey) / 2 - L * .34;
+      const pt = t => { const u = 1 - t; return [u * u * tx + 2 * u * t * qx + t * t * ex, u * u * ty + 2 * u * t * qy + t * t * ey]; };
+      // a broad leaf along the midrib, its upper edge smooth, its lower edge cut into pointed fingers (as palm fronds split)
+      const A = [], B = [], N = 14, side = ex < tx ? -1 : 1; for (let i = 1; i < N; i++) { const t = i / N, [px2, py2] = pt(t), [px1, py1] = pt(t - .02), dx = px2 - px1, dy = py2 - py1, l = Math.hypot(dx, dy) || 1;
+        let nx = -dy / l, ny = dx / l; if (ny > 0) { nx = -nx; ny = -ny; }   // n points up, off the midrib
+        const W = L * .2 * Math.pow(Math.sin(Math.PI * t), .8), up = L * .05 * Math.sin(Math.PI * t), f = i % 2 ? 1 : .35;
+        A.push([px2 + nx * up, py2 + ny * up]); B.push([px2 - nx * W * f + dx / l * W * .5 * f * side * 0, py2 - ny * W * f + W * .25 * f]); }
+      return {d: poly([[tx, ty]].concat(A, [[ex, ey]], B.reverse())), hi: poly([[tx, ty]].concat(A, [[ex, ey]], A.slice().reverse().map(([u, v], i2) => [u, v + 1.4]))), rib: `M${tx} ${ty}Q${n1(qx)} ${n1(qy)} ${n1(ex)} ${n1(ey)}`}; };
+    const back = [-2.85, -2.32, -1.82, -1.32, -.82, -.28].map(a => frond(a, h * .5)), front = [-2.6, -2.05, -1.57, -1.05, -.5].map(a => frond(a, h * .58));
+    const crown = P(back.map(f => f.d).join(""), c.jungleD) + Sk(back.map(f => f.rib).join(""), c.jungleD, 1.4)
+      + P(front.map(f => f.d).join(""), c.jungle) + P(front.map(f => f.hi).join(""), c.jungleHi, `opacity=".8"`) + Sk(front.map(f => f.rib).join(""), c.jungleD, 1, `opacity=".6"`)
+      + P(circ(tx - 3, ty + 4, 3.6) + circ(tx + 3, ty + 5, 3.4) + circ(tx, ty + 8, 3.2), c.goldDk) + P(circ(tx - 4, ty + 3, 1.2) + circ(tx + 2, ty + 4, 1.1), c.goldHi, `opacity=".8"`);
+    return P(ell(x + 5, y + .5, 11, 2.4), "#000000", `opacity="${dk ? .3 : .14}"`) + P(trunk, c.goldDk) + P(lit, c.goldSh, `opacity=".8"`) + Sk(rings, "#000000", 1, `opacity="${dk ? .35 : .22}"`)
+      + AN("s-swayb", crown, `--a:3deg;animation-duration:${n1(4 + h / 40)}s;transform-origin:50% 40%`); };
   b += [[548, 616, 84, 10], [664, 620, 70, -8], [784, 624, 76, 12], [968, 622, 84, -12]].map(q => palm(...q)).join("");
   const cityRefl = b.slice(cityAt);
   // ---------- the great pyramid ----------
@@ -318,7 +337,16 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   b += `<g clip-path="url(#${id}rc)" opacity="${dk ? .22 : .25}">` + AN("s-bob", `<g transform="translate(0 ${2 * 710}) scale(1 -1)">${boat(712, 692, 1, true)}</g>`, "--b:5px;animation-duration:4.5s") + AN("s-bob", `<g transform="translate(0 ${2 * 734.8}) scale(1 -1)">${boat(540, 724, .6, false)}</g>`, "--b:4px;animation-duration:5.2s;animation-delay:-2s") + `</g>`;
   b += AN("s-bob", boat(712, 692, 1, true), "--b:-5px;animation-duration:4.5s") + AN("s-bob", boat(540, 724, .6, false), "--b:-4px;animation-duration:5.2s;animation-delay:-2s");
   b += AN("s-tw", P(sparkle(758, 640, 9), "#FFFFFF"), "animation-duration:3s;animation-delay:-1s");
-  const lotus = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${P(ell(0, 4, 26, 7), dk ? "#1E4A30" : "#5DA86A")}${P("M0 -2C-6 -14 -4 -24 0 -30C4 -24 6 -14 0 -2Z", c.goldHi)}${P("M-2 0C-14 -6 -20 -16 -20 -22C-12 -20 -4 -12 -2 0ZM2 0C14 -6 20 -16 20 -22C12 -20 4 -12 2 0Z", c.gold)}${P("M-2 2C-16 2 -24 -4 -28 -10C-18 -10 -8 -6 -2 2ZM2 2C16 2 24 -4 28 -10C18 -10 8 -6 2 2Z", c.goldSh)}</g>`;
+  // a water lily: a round pad with its notch, veins and a lighter middle, and a gold flower opening on it in three rings of
+  // petals (deep behind, bright in front) round a glowing heart
+  const lotus = (x, y, s) => { const pad = [[0, 4]]; for (let i = 0; i <= 24; i++) { const t = .32 + i / 24 * (Math.PI * 2 - .5); pad.push([n1(26 * Math.cos(t)), n1(4 + 7 * Math.sin(t))]); }
+    let vein = ""; for (let i = 0; i < 9; i++) { const t = .7 + i * .62; vein += `M0 4L${n1(22 * Math.cos(t))} ${n1(4 + 5.8 * Math.sin(t))}`; }
+    const pet = (a, L, w, dy) => { const ca = Math.cos(a), sa = Math.sin(a), tip = [L * sa, dy - L * ca], l1 = [w * ca - L * .5 * -sa * 0 + L * .45 * sa, dy - L * .45 * ca + w * sa], r1 = [-w * ca + L * .45 * sa, dy - L * .45 * ca - w * sa];
+      return `M0 ${dy}Q${n1(l1[0])} ${n1(l1[1])} ${n1(tip[0])} ${n1(tip[1])}Q${n1(r1[0])} ${n1(r1[1])} 0 ${dy}Z`; };
+    const ring = (as, L, w, dy) => as.map(a => pet(a, L, w, dy)).join("");
+    return `<g transform="translate(${x} ${y}) scale(${s})">${P(poly(pad), dk ? "#1E4A30" : "#4E9A5E")}${P(ell(-3, 3.4, 15, 3.6), dk ? "#2A5A3A" : "#6CB878", `opacity=".8"`)}${Sk(vein, dk ? "#2E6440" : "#8ACB90", .8, `opacity=".8"`)}`
+      + P(ring([-1.35, -.7, 0, .7, 1.35], 20, 7, 0), c.goldSh) + P(ring([-1, -.34, .34, 1], 22, 7, 1), c.gold) + P(ring([-.5, 0, .5], 18, 6, 3), c.goldHi)
+      + Sk(ring([-.5, 0, .5], 12, 2, 3), "#FFFFFF", .8, `opacity="${dk ? .25 : .5}"`) + P(ell(0, -.6, 4.4, 2.4), "#FFD24A") + P([-3.4, -2, -.7, .7, 2, 3.4].map((d, i) => circ(d, n1(-1.4 - (i % 2) * 1.2 - (1 - Math.abs(d) / 4) * .8), .7)).join(""), c.goldDk) + `</g>`; };
   b += [[120, 712, .9], [250, 730, .7], [430, 734, .8], [630, 716, .6], [930, 694, .7], [1190, 676, .6]].map(([x, y, s2], i) => AN("s-bob", lotus(x, y, s2), `--b:-3px;animation-duration:${n1(5 + i * .7)}s;animation-delay:${-i}s`)).join("");
   // ---------- the near bank ----------
   // the near bank: lit grass along its rim, a dark wet line where it meets the water, stones at the waterline, grass blades
@@ -332,9 +360,12 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
     for (let x = 0; x < 1290; x += rr(26, 48)) { const y = ey(x); if (x > 900 && x < 1020) continue;
       if (rr(0, 1) < .45) { const w = rr(5, 10); st += ell(x, y + 1, w, w * .5); stH += ell(x - w * .25, y - w * .1, w * .5, w * .2); }
       for (let k = 0; k < 3; k++) { const bx = x + rr(-8, 8), h = rr(7, 14), lean = rr(-5, 5); bl += `M${n1(bx - 1.6)} ${n1(y + 3)}Q${n1(bx + lean * .3)} ${n1(y - h * .6)} ${n1(bx + lean)} ${n1(y - h)}Q${n1(bx + lean * .2 + .8)} ${n1(y - h * .5)} ${n1(bx + 1.6)} ${n1(y + 3)}Z`; } }
-    [[70, 1], [380, -1], [600, 1], [836, -1]].forEach(([x, s2]) => { const y = ey(x); for (let k = 0; k < 6; k++) { const bx = x + k * 4 - 10, h = 26 + (k % 3) * 9; rd += `M${bx} ${n1(y + 4)}Q${n1(bx + s2 * 3)} ${n1(y - h * .6)} ${n1(bx + s2 * (6 + k))} ${n1(y - h)}`; } });
+    [[70, 1], [380, -1], [600, 1], [836, -1]].forEach(([x, s2]) => { const y = ey(x); for (let k = 0; k < 6; k++) { const bx = x + k * 4 - 10, h = 26 + (k % 3) * 9; rd += `M${bx - 1.6} ${n1(y + 4)}Q${n1(bx + s2 * 3 - 1)} ${n1(y - h * .6)} ${n1(bx + s2 * (6 + k))} ${n1(y - h)}Q${n1(bx + s2 * 3 + 1)} ${n1(y - h * .55)} ${bx + 1.6} ${n1(y + 4)}Z`; } });
     b += Sk(smooth(bot, false), c.bankDk, 2.4, `opacity=".7"`) + P(st, c.stone) + P(stH, "#FFFFFF", `opacity="${dk ? .12 : .4}"`)
-      + AN("s-swayb", Sk(rd, c.reed, 2.2) + P([[70, 1], [380, -1], [600, 1], [836, -1]].map(([x, s2]) => ell(x + s2 * 14, ey(x) - 34, 2.6, 7)).join(""), c.wood), "--a:3deg;animation-duration:4.6s")
+      + AN("s-swayb", P(rd, c.reed) + Sk(rd, c.jungleD, .6, `opacity=".5"`)
+        // cattails: a stalk standing out of each clump, a brown head with a lit edge and a thin spike on top
+        + Sk([[70, 1], [380, -1], [600, 1], [836, -1]].map(([x, s2]) => `M${x + s2 * 4} ${n1(ey(x) + 2)}Q${x + s2 * 8} ${n1(ey(x) - 22)} ${x + s2 * 13} ${n1(ey(x) - 46)}`).join(""), c.reed, 1.6)
+        + [[70, 1], [380, -1], [600, 1], [836, -1]].map(([x, s2]) => `<g transform="rotate(${s2 * 12} ${x + s2 * 12} ${n1(ey(x) - 36)})">${P(ell(x + s2 * 12, n1(ey(x) - 36), 2.9, 8), c.wood)}${P(ell(x + s2 * 12 - 1, n1(ey(x) - 37), 1, 5.6), "#FFFFFF", `opacity="${dk ? .12 : .3}"`)}${Sk(seg(x + s2 * 12, n1(ey(x) - 44), x + s2 * 12, n1(ey(x) - 51)), c.wood, 1.2)}</g>`).join(""), "--a:3deg;animation-duration:4.6s")
       + P(bl, c.bankHi);
     // texture on the ground itself: soft light and shade patches, and tufts thinning out toward the front
     let pl = "", pd = "", tf = ""; for (let i = 0; i < 46; i++) { const x = rr(10, 1270), y = rr(ey(x) + 16, 800); if (x > 890 && x < 1030 && y > 650) continue;
@@ -385,7 +416,9 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   // ---------- jungle framing ----------
   const leaf = (x, y, L, w, a, col, hi) => { const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12, ww = w * Math.sin(Math.PI * Math.pow(t, .75)); pts.push([t * L, -ww]); } for (let i = 11; i > 0; i--) { const t = i / 12, ww = w * Math.sin(Math.PI * Math.pow(t, .75)); pts.push([t * L, ww]); }
     const ca = Math.cos(a), sa = Math.sin(a), tr = pts.map(([u, v]) => [x + u * ca - v * sa, y + u * sa + v * ca]); let vein = ""; for (let i = 1; i < 6; i++) { const t = i / 6, u = t * L, ww = w * Math.sin(Math.PI * Math.pow(t, .75)) * .8; vein += seg(x + u * ca, y + u * sa, x + (u + ww * .5) * ca - ww * sa, y + (u + ww * .5) * sa + ww * ca) + seg(x + u * ca, y + u * sa, x + (u + ww * .5) * ca + ww * sa, y + (u + ww * .5) * sa - ww * ca); }
-    return P(poly(tr), col) + Sk(seg(x, y, x + L * ca, y + L * sa) + vein, hi, 2, `opacity=".6"`); };
+    // one half of the leaf catches the light (it folds along the midrib), and a darker edge rims it
+    const half = poly(tr.slice(0, 13).concat([[x + L * ca, y + L * sa], [x, y]]));
+    return P(poly(tr), col) + P(half, hi, `opacity="${dk ? .1 : .22}"`) + Sk(poly(tr), "#000000", 1.2, `opacity="${dk ? .25 : .12}"`) + Sk(seg(x, y, x + L * ca, y + L * sa), hi, 2.6, `opacity=".7"`) + Sk(vein, hi, 1.6, `opacity=".5"`); };
   b += AN("s-swayb", leaf(-20, 820, 230, 50, -1.1, c.leaf, c.leafHi) + leaf(-10, 830, 260, 56, -.62, c.leaf2, c.leafHi) + leaf(30, 830, 190, 42, -.22, c.leaf, c.leafHi), "--a:2deg;animation-duration:5s");
   b += AN("s-swayb", leaf(1300, 830, 240, 52, -2.1, c.leaf2, c.leafHi) + leaf(1290, 830, 260, 54, -2.55, c.leaf, c.leafHi) + leaf(1270, 840, 180, 38, -2.95, c.leaf2, c.leafHi), "--a:2deg;animation-duration:6s;animation-delay:-2s");
   // leaves and flowers sit on the stem where it actually is: it bows out (up to 6) toward its middle, so each one follows that curve,
