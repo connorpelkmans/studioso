@@ -152,10 +152,27 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   // a crab scuttling on the sand
   b += AN("s-cloudx", `<g transform="translate(700 740)">${Sk("M-14 2L-22 10M-12 4L-18 12M-10 5L-14 13M14 2L22 10M12 4L18 12M10 5L14 13", c.crab, 2.2)}${P("M-16 0C-16 -12 16 -12 16 0C12 6 -12 6 -16 0Z", c.crab)}${Sk("M-12 -6L-20 -16M12 -6L20 -16", c.crab, 2.6)}${P(circ(-22, -18, 5) + circ(22, -18, 5), c.crab)}${Sk(seg(-5, -8, -5, -14) + seg(5, -8, 5, -14), c.crab, 1.6)}${P(circ(-5, -15, 2.2) + circ(5, -15, 2.2), "#FFFFFF")}${P(circ(-5, -15, 1.1) + circ(5, -15, 1.1), "#1A2A3A")}</g>`, "animation-duration:6s");
   // ---------- schools of fish ----------
-  const fish = (col, s) => `<g transform="scale(${s})">${P("M0 0C6 -8 18 -8 24 0C18 8 6 8 0 0Z", col)}${P("M0 0L-8 -6V6Z", col)}${P("M8 -5C10 -1 10 1 8 5", "none")}${Sk("M9 -5Q11 0 9 5", "#FFFFFF", 1, `opacity=".5"`)}${P(circ(18, -1.4, 1.6), "#1A2A3A")}</g>`;
-  const school = (y, col, n, dur, dl, dir) => { let g = ""; for (let i = 0; i < n; i++) g += `<g transform="translate(${n1(i % 4 * 26 + R(-6, 6))} ${n1(Math.floor(i / 4) * 16 + (i % 2) * 8)})">${fish(col, R(.8, 1.1))}</g>`;
-    return AN(dir > 0 ? "s-swimr" : "s-swim", `<g transform="translate(0 ${y})${dir > 0 ? "" : " scale(-1 1)"}">${g}</g>`, `animation-duration:${dur}s;animation-delay:${dl}s`); };
-  b += school(250, c.fish1, 12, 36, -6, 1) + school(400, c.fish3, 8, 44, -26, -1) + school(150, c.fish2, 10, 40, -14, -1);
+  // Each fish swims on its own inside its school: a tail that beats at its own pace, and a slow wander of its own (surging ahead,
+  // dropping back, rising and dipping with its nose turning the way it goes), while the school as a whole meanders across.
+  const fish = (col, s) => { const tb = n1(R(.32, .5)), ta = n1(R(14, 22));
+    return `<g transform="scale(${s})">${AN("s-sway", P("M3 0L-9 -7.5Q-5.5 0 -9 7.5Z", col) + P("M1 0L-6 -4.5Q-4 0 -6 4.5Z", "#FFFFFF", `opacity=".18"`), `--a:${ta}deg;transform-origin:100% 50%;animation-duration:${tb}s`)}`
+      + P("M8 -6.4Q12 -12.5 18.5 -7.2Z", col) + P("M10 6Q13 9.5 16 6.8Z", col, `opacity=".85"`)
+      + P("M0 0C4 -8.6 17 -9.6 26.5 -1.4Q27.6 0 26.5 1.4C17 9.6 4 8.6 0 0Z", col)
+      + P("M1.5 -1.2C6 -7.6 17 -8.6 25.6 -2.2C17 -5 7 -4.4 1.5 -1.2Z", dk ? "#04182E" : "#0E3A5A", `opacity="${dk ? .32 : .22}"`)
+      + P("M2 1.4C7 6.4 17 7 24.6 2.6C17 4.2 8 4 2 1.4Z", "#FFFFFF", `opacity=".42"`)
+      + Sk("M8 -.6H22", "#FFFFFF", 1, `opacity=".28"`) + Sk("M18.4 -4.6Q16.6 0 18.4 4.6", dk ? "#04182E" : "#0E3A5A", 1, `opacity=".3"`)
+      + AN("s-sway", P("M15.5 1.6Q11.5 5.8 9.6 4.6Q11.6 2.6 15.5 1.6Z", "#FFFFFF", `opacity=".55"`), `--a:${n1(R(14, 24))}deg;transform-origin:100% 0%;animation-duration:${n1(tb * 1.6)}s`)
+      + P(circ(21.6, -1.6, 2.3), "#FFFFFF") + P(circ(22, -1.6, 1.35), "#14202E") + P(circ(22.4, -2.1, .45), "#FFFFFF") + `</g>`; };
+  // a loose, rounded cloud of fish (not a grid): spread over an ellipse, no two too close, the small far ones dimmer and drawn first
+  const school = (y, col, n, dur, dl, dir) => { const rx = 34 + n * 4.6, ry = 16 + n * 1.9, pts = [];
+    for (let t = 0; pts.length < n && t < 600; t++) { const a = R(0, Math.PI * 2), r = Math.sqrt(R(0, 1)), x = Math.cos(a) * rx * r, yy = Math.sin(a) * ry * r;
+      if (pts.every(q => Math.hypot((q.x - x) / 1.7, q.y - yy) > 13)) pts.push({x, y: yy, s: R(.72, 1.08)}); }
+    pts.sort((p1, p2) => p1.s - p2.s);
+    let g = ""; pts.forEach(q => { const mx = n1(R(5, 14)), my = n1(R(3, 9));
+      g += `<g transform="translate(${n1(q.x + rx)} ${n1(q.y)})"${q.s < .84 ? ` opacity=".82"` : ""}>${AN("s-mill", fish(col, n1(q.s)), `--mx:${mx}px;--my:${my}px;animation-duration:${n1(R(5, 9.5))}s;animation-delay:${n1(-R(0, 9))}s`)}</g>`; });
+    const body = AN("s-bob", `<g transform="${dir > 0 ? "" : "scale(-1 1)"}">${g}</g>`, `--b:${n1(R(18, 34) * (R(0, 1) < .5 ? -1 : 1))}px;animation-duration:${n1(R(8, 13))}s;animation-delay:${n1(-R(0, 8))}s`);
+    return AN(dir > 0 ? "s-swimr" : "s-swim", `<g transform="translate(0 ${y})">${body}</g>`, `animation-duration:${dur}s;animation-delay:${dl}s`); };
+  b += school(250, c.fish1, 14, 36, -6, 1) + school(400, c.fish3, 9, 44, -26, -1) + school(150, c.fish2, 11, 40, -14, -1);
   // ---------- the sea turtle ----------
   const turtle = `${AN("s-sway", P("M18 4C10 14 -6 30 -26 38C-20 26 -8 12 4 4Z", c.turtle) + P("M10 10C2 18 -10 28 -20 33", "none"), "--a:16deg;animation-duration:1.8s;transform-origin:100% 0%")}
     ${P("M-30 6L-46 14L-30 12Z", c.turtle)}

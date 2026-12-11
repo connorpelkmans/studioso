@@ -33,6 +33,7 @@ html.sc-on #view :is(.hint-line,.sch-legend,.tl-legend,.term-bar){width:fit-cont
 .fz-ray{transform-origin:50% 0;animation:fz-ray 9s ease-in-out infinite alternate}@keyframes fz-ray{from{transform:skewX(-4deg);opacity:.5}to{transform:skewX(4deg);opacity:1}}
 .fz-swim{animation:fz-swim 40s linear infinite}@keyframes fz-swim{0%{transform:translateX(1500px)}100%{transform:translateX(-300px)}}
 .fz-swimr{animation:fz-swimr 46s linear infinite}@keyframes fz-swimr{0%{transform:translateX(-300px)}100%{transform:translateX(1500px)}}
+.fz-mill{transform-origin:50% 50%;animation:fz-mill 7s ease-in-out infinite}@keyframes fz-mill{0%,100%{transform:translate(0,0) rotate(0)}22%{transform:translate(var(--mx,8px),calc(var(--my,5px) * -1)) rotate(-7deg)}46%{transform:translate(calc(var(--mx,8px) * -.4),calc(var(--my,5px) * -.3)) rotate(4deg)}70%{transform:translate(calc(var(--mx,8px) * -1),var(--my,5px)) rotate(6deg)}86%{transform:translate(calc(var(--mx,8px) * -.5),calc(var(--my,5px) * .3)) rotate(-5deg)}}
 .fz-pulse{transform-origin:50% 50%;animation:fz-pulse 3.6s ease-in-out infinite}@keyframes fz-pulse{50%{transform:scale(1.08)}}
 .fz-updown{animation:fz-updown 9s ease-in-out infinite}@keyframes fz-updown{0%,15%{transform:translateY(0)}50%,65%{transform:translateY(var(--u,-120px))}100%{transform:translateY(0)}}
 .fz-spout{transform-origin:50% 100%;animation:fz-spout 7s ease-out infinite}@keyframes fz-spout{0%,62%{transform:scale(.2,0);opacity:0}70%{transform:scale(1,1);opacity:1}90%{opacity:.6}100%{transform:scale(1.1,1.05);opacity:0}}
