@@ -139,7 +139,7 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   // ---------- the city of domes and towers ----------
   const cityAt = b.length;   // (the city, its palms and all, is mirrored in the river below)
   const bl = [[588, 560, 46, 64, 1], [640, 548, 40, 84, 3], [694, 562, 56, 56, 1], [752, 536, 36, 104, 2], [800, 560, 58, 54, 1], [858, 552, 44, 76, 3], [910, 566, 40, 48, 1],
-    [570, 604, 52, 46, 0], [628, 608, 60, 42, 1], [690, 600, 46, 62, 2], [748, 612, 58, 40, 0], [812, 606, 54, 52, 1], [872, 612, 50, 40, 0], [930, 614, 40, 36, 1]];
+    [570, 604, 52, 46, 0], [628, 608, 60, 42, 1], [690, 600, 50, 52, 0], [748, 612, 58, 40, 0], [812, 606, 54, 52, 1], [872, 612, 50, 40, 0], [930, 614, 40, 36, 1]];
   // each row is drawn whole, its bushes with it, back row first: a front building then covers what's behind it
   const row = list => { let walls = "", wsh = "", wins = "", domes = "", dsh = "", spires = "", trims = "", gardens = "", gflow = "";
   list.forEach(([x, yb, w, h, kind, j]) => { walls += rect(x - w / 2, yb - h, w, h); wsh += rect(x + w * .22, yb - h, w * .28, h); trims += rect(x - w / 2 - 2, yb - h, w + 4, 4);
@@ -154,7 +154,7 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   const blj = bl.map((r, j) => r.concat(j));
   b += row(blj.slice(0, 7)) + row(blj.slice(7));
   // a gold sky-bridge between two towers, and banners on the towers
-  b += P(`M660 500Q697 482 734 500V506Q697 490 660 506Z`, c.gold) + Sk(`M660 494Q697 476 734 494`, c.goldDk, 1.6);
+  b += P(`M660 468Q697 452 734 468V474Q697 460 660 474Z`, c.gold) + Sk(`M660 462Q697 446 734 462`, c.goldDk, 1.6);   // (high enough to pass over the dome between them)
   const flag = (x, y, col, d) => Sk(seg(x, y, x, y - 30), c.goldDk, 2) + AN("s-sway", P(`M${x} ${y - 30}h20l-5 6l5 6h-20Z`, col), `--a:6deg;animation-duration:1.8s;animation-delay:${d}s;transform-origin:0% 50%`);
   b += flag(752, n1(536 - 104 - 36 * 1.1 - 8), c.banner1, 0) + flag(640, 548 - 84 - 40, c.banner2, -.6) + flag(858, 552 - 76 - 44, c.banner1, -1.1);
   if (dk) b += AN("s-glow", P(bl.map(([x, yb, w, h]) => circ(x, yb - h * .5, w * .7)).join(""), `url(#${id}lamp)`, `opacity=".35"`), "--lo:.25;animation-duration:4s");
@@ -165,7 +165,7 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
     if (kind === 2) return [x + s * w * .5 * .45 * .55, top - w * 1.1 * .45];
     if (kind === 3) return [x + s * w * .24, top - w * .32];
     return [x + s * w * .22, top - 4]; });
-  gsp.push([697, 497]); // the sky-bridge
+  gsp.push([697, 462]); // the sky-bridge
   const GT = n1(gsp.length * .85);
   b += gsp.map((_, k) => gsp[(k * 7) % gsp.length]).map(([x, y], i) => AN("s-glint", P(sparkle(n1(x), n1(y), 7), "#FFFFFF"), `animation-delay:${n1(i * .85 - gsp.length * .85)}s;animation-duration:${GT}s`)).join("");
   // palms
