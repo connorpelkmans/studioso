@@ -2516,6 +2516,10 @@ body.stk-dragging,body.stk-dragging *{cursor:grabbing!important;user-select:none
   .env.closed .env-title,.env.closed .env-caret{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;opacity:0}
   .env.closed .env-head::after{display:none}
   .env.closed .env-ic{opacity:1}
+  /* the button is exactly the circle (touch screens' 40px minimum made it taller than its 36px circle, so the star sat off
+     center), and the star is centered by the button itself, with no offsets to drift */
+  .env.closed .env-head{min-height:0;align-items:center}
+  .env.closed .env-ic{position:static;margin:0;flex:none}
   .nb-wrap:has(> .env.closed) > .nb-main > .nb-max{right:58px}
   .nb-wrap:has(> .env.closed) > .nb-main > .nb-targets{right:102px}
   html.board-max .env.closed{top:calc(max(10px,env(safe-area-inset-top,0px)) + 14px);right:calc(max(10px,env(safe-area-inset-right,0px)) + 14px)}
