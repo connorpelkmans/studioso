@@ -672,7 +672,7 @@
   // while the box is on screen and the Shop is open, at the app's frame rate, and stops by itself once the box is gone.
   // laid out at a board-like size and scaled down to the box: laid out at 480 by 300, the pumpkins, turkey and other
   // things drawn at their board size crowded and merged into each other
-  const LV_W = 960, LV_H = 600;
+  const LV_W = 960, LV_H = 600, LV_WARM = 2;   // (LV_WARM: as scripts/theme-loops.js's WARM)
   // (its own test, not the board's: a phone pauses the board's scene under any sheet, the Shop included)
   const lvOK = () => styleCfg().motion !== false && (!MO() || MO().level() !== "static") && !document.hidden;
   let lv = null;
@@ -705,9 +705,14 @@
       + (eng ? '<canvas class="sc-cv sc-a"></canvas>' : "") + layerHtml(v.near, false, v, 1) + (eng && eng.stat ? '<canvas class="sc-cv sc-s"></canvas>' : "") + (eng ? '<canvas class="sc-cv sc-b"></canvas>' : "");
     el.querySelectorAll(".sc-l, .sc-cv").forEach(x => { x.style.position = "absolute"; });
     el.querySelectorAll(".sc-cv").forEach(x => { x.style.cssText += `;left:0;top:0;width:${LV_W}px;height:${LV_H}px`; });
+    // the recorded loop (shown while the pack was on its way) gives way to the real thing without a jump: the scene is run on as far
+    // as the recording was (scripts/theme-loops.js runs it 2 s before it records, so what drifts in is there), then faded in over it
+    const loops = [...box.querySelectorAll("video.sc-loop")], swap = !opts.manual && loops.some(x => x.classList.contains("on") && !x.paused);
+    if (swap) { el.style.opacity = "0"; el.style.transition = "opacity .6s ease"; }
     box.appendChild(el); box.classList.add("sc-lv-on");
-    // the recorded loop (shown while this couldn't be drawn) gives way to the real thing
-    box.querySelectorAll("video.sc-loop").forEach(v => v.remove());
+    const dropLoops = () => loops.forEach(x => { try { x.pause(); } catch (e) {} x.remove(); });
+    if (!swap) dropLoops();
+    else { requestAnimationFrame(() => requestAnimationFrame(() => { el.style.opacity = "1"; setTimeout(dropLoops, 650); })); }
     const me = lv = {sig, box, el, eng, T: 0, last: 0, raf: 0, to: 0, s: 1, ctx: [], on: true, manual: !!opts.manual};
     // covered like the still (its middle kept), at the box's size on screen: the canvases are made for that many pixels
     me.fit = () => {
@@ -743,7 +748,11 @@
     };
     me.fit();
     if (eng) {
-      try { eng.step(1 / 30, 0, F_BAL); me.T = 1 / 30; draw1(); } catch (e) { broken.add(sc); }
+      try {
+        if (swap) { for (let i = 0; i < LV_WARM * 24; i++) { me.T += 1 / 24; eng.step(1 / 24, me.T, F_BAL); } }
+        else { eng.step(1 / 30, 0, F_BAL); me.T = 1 / 30; }
+        draw1();
+      } catch (e) { broken.add(sc); }
       if (opts.manual) { me.step = dt => { me.T += dt; eng.step(dt, me.T, F_BAL); draw1(); }; return true; }
       // scrolled out of view: it rests
       if (window.IntersectionObserver) { me.io = new IntersectionObserver(es => { me.on = es.some(x => x.isIntersecting); }); me.io.observe(box); }
