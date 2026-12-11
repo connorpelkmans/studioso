@@ -276,9 +276,10 @@
     try {
       const c = cli(); if (!c || !c.storage) return;
       const blob = await X.get("audio:" + run.id); if (!blob || blob.size > 60 * 1048576) return;
-      const off = Math.max(0, Math.round(Number(run.recOff) || 0)), type = blob.type || run.mime || "audio/webm", base = recBase(me(), p.share.gid, p.share.iid, run.at);
-      // the transcript in the rehearsal's own time (this device's times start when its recording did)
-      const meta = {v: 1, off, mime: type, tr: (run.tr || []).slice(0, 4000).map(t => ({t: Math.round(Number(t.t) + off), e: Math.round(Number(t.e) + off), s: str(t.s, 400)}))};
+      const ro = Math.max(0, Math.round(Number(run.recOff) || 0)), off = ro + Math.max(0, Math.round(Number(run.aOff) || 0)), type = blob.type || run.mime || "audio/webm", base = recBase(me(), p.share.gid, p.share.iid, run.at);
+      // off: where the audio starts in the rehearsal's time; the transcript in the rehearsal's time too (this device's run times
+      // start when its recording did, recOff; a phone's recording starts a moment into that, aOff)
+      const meta = {v: 1, off, mime: type, tr: (run.tr || []).slice(0, 4000).map(t => ({t: Math.round(Number(t.t) + ro), e: Math.round(Number(t.e) + ro), s: str(t.s, 400)}))};
       let r = await c.storage.from(SB_BUCKET).upload(base + ".audio", blob, {contentType: type, upsert: true}); if (r.error) throw r.error;
       r = await c.storage.from(SB_BUCKET).upload(base + ".json", new Blob([JSON.stringify(meta)], {type: "application/json"}), {contentType: "application/json", upsert: true}); if (r.error) throw r.error;
       run.shared = true; X.save();

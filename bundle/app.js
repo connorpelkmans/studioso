@@ -129860,6 +129860,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     if (p.vfit) { const v = Object.keys(p.vids || {}).filter(k => vidSecs(p, k) > 0).map(k => `slide ${Number(k) + 1}`); S.note = `The plan gives ${v.join(", ")} time for ${v.length === 1 ? "its video" : "their videos"}.`; delete p.vfit; save(); }
     plan(S); textsOf(S.d).then(() => { if (STG === S && !S.started) paintPlan(); }).catch(() => {});
     stageBuild();
+    // no microphone here (a desktop without one): Record Me offers the phone instead
+    try { navigator.mediaDevices.enumerateDevices().then(ds => { if (STG !== S || S.started) return; const no = !ds.some(d => d.kind === "audioinput"); if (no !== !!S.noMic) { S.noMic = no; if (no && S.rec && !locked()) S.phoneMic = true; paintReady(); } }).catch(() => {}); } catch (e) {}
   }
   const prDark = () => { try { return typeof isDark === "function" ? !!isDark() : document.documentElement.dataset.theme === "dark"; } catch (e) { return true; } };
   // (the theme changed while practicing: the stage follows)
@@ -129928,6 +129930,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
         <div class="pr-card-pair"><button type="button" class="btn small pr-plan-btn" data-act="pr-remote">${IC.phone} Use Your Phone as the Remote</button><button type="button" class="btn small pr-plan-btn" data-act="pr-friend">${IC.users} Rehearse With a Friend</button></div>
         ${S.sec ? "" : bookHtml(p, "ready")}
         <label class="pr-tog"><span><b>Record Me${lk ? extrasTag() : ""}</b><em>Listen back, read what you said, and get feedback</em></span><input type="checkbox" id="prRecOn" ${S.rec ? "checked" : ""} ${canRec ? "" : "disabled"}></label>
+        ${S.rec && canRec && !S.follow ? micLine(S) : ""}
         <label class="pr-tog"><span><b>Speaker Notes</b><em>${hasNotes ? "Below each slide, only for you" : "These slides have none"}</em></span><input type="checkbox" id="prNotesOn" ${S.showNotes && hasNotes ? "checked" : ""} ${hasNotes ? "" : "disabled"}></label>
         <label class="pr-tog"><span><b>Pace Nudges</b><em>A glow when a slide runs long, and a wrap-up warning</em></span><input type="checkbox" id="prNudgeOn" ${S.nudge ? "checked" : ""}></label>
         ${S.sec ? "" : `<label class="pr-tog"><span><b>Q&amp;A After the Last Slide</b><em>Your companion asks 3 questions an audience might</em></span><input type="checkbox" id="prQaOn" ${S.qaOn ? "checked" : ""}></label>`}
@@ -130132,7 +130135,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   }
   // the first press of play: the recording starts, the run is marked started (false: it was closed)
   async function begin(S){
-    if (S.rec && !locked()) await recStart(S);
+    if (S.rec && !locked()) { if (S.phoneMic) phoneRec(S); else await recStart(S); }
     if (STG !== S) return false;
     S.started = true; S.startedAt = Date.now(); paintReady();
     S.open = {i: S.i, a: 0};
@@ -130344,11 +130347,12 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       if (!SRC()) toast("Recording. This browser can't make a transcript, so you'll have the audio only.");
     } catch (e) {
       S.recOn = false;
+      if (e && (e.name === "NotFoundError" || e.name === "OverconstrainedError")) { S.noMic = true; toast("There's no microphone on this device, so this run isn't recorded yet.", null, {label: "Use My Phone", fn: () => phoneMicOn(S)}); return; }
       toast(e && e.name === "NotAllowedError" ? "Studyboard isn't allowed to use the microphone, so this run isn't recorded. Allow it in your browser or device settings." : "Couldn't start the microphone, so this run isn't recorded.");
     }
   }
   function srRun(S){
-    if (!S.recOn || !SRC() || S.sr || S.micOff) return;
+    if (!S.recOn || !SRC() || S.sr || S.micOff || S.pm) return;
     let sr; try { sr = new (SRC())(); } catch (e) { S.srOn = false; return; }
     sr.continuous = true; sr.interimResults = true; sr.lang = (navigator.language || "en-US");
     let at = null;
@@ -130379,12 +130383,62 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   function srKeep(S){ if (S && S.running && S.recOn && S.srOn && !S.sr && !S.micOff && Date.now() - (S.srAt || 0) > 2500) srRun(S); }
   function srStop(S){ const sr = S.sr; S.sr = null; S.interim = ""; if (sr) try { sr.stop(); } catch (e) {} }
   function recStop(S){
+    if (S.pm) return phoneRecStop(S);
     return new Promise(res => {
       srStop(S);
       const mr = S.mr, done = () => { if (S.stream) S.stream.getTracks().forEach(t => t.stop()); res(S.chunks && S.chunks.length ? new Blob(S.chunks, {type: S.mime}) : null); };
       if (!mr || mr.state === "inactive") { done(); return; }
       mr.onstop = done; try { mr.stop(); } catch (e) { done(); }
     });
+  }
+
+  /* ---------- your phone as the microphone: it records through the phone remote's encrypted link (present-remote.js), a piece a
+     second, with its transcript; the pieces become this run's recording ---------- */
+  function phoneMicOn(S){
+    if (!S || STG !== S) return;
+    S.phoneMic = true;
+    if (!RM || RM.friend) remoteStart(); else { RM.hide = false; remotePanel(); remoteSend(); }
+    if (S.started && S.rec && !S.recOn && !locked()) phoneRec(S);
+    if (!S.started) paintReady();
+  }
+  function phoneMicOff(S){ if (!S || S.started) return; S.phoneMic = false; remoteSend(); remotePanel(); paintReady(); }
+  function phoneRec(S){ S.pm = {parts: [], n: -1, mime: "", at: null}; Object.assign(S, {recOn: true, srOn: false, chunks: []}); remoteSend(); }
+  const unb64 = d => { const s = atob(d); const u = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) u[k] = s.charCodeAt(k); return u; };
+  function micMsg(R, x){
+    R.mic = {on: !!x.on, sr: !!x.sr, err: String(x.err || "").slice(0, 200)};
+    if (!R.linked) { R.linked = true; toast("Your phone is connected"); }
+    const S = STG;
+    if (S && S.pm) { if (x.start && S.pm.at == null) S.pm.at = clockMs(S); if (x.sr) S.srOn = true; }
+    remotePanel(); if (S && !S.started) paintReady();
+  }
+  function micPart(x){
+    const S = STG, P = S && S.pm; if (!P || typeof x.q !== "number" || x.q < 0 || x.q > 20000) return;
+    if (x.mime) P.mime = String(x.mime).slice(0, 60);
+    if (x.d) { try { P.parts[x.q] = unb64(String(x.d)); } catch (e) {} }
+    if (x.last) P.n = x.d ? Math.max(P.n, x.q + 1) : x.q;
+    if (P.at == null) P.at = Math.max(0, clockMs(S) - 1000 * (x.q + 1));
+    if (P.wait) P.wait();
+  }
+  function micWords(x){
+    const S = STG, P = S && S.pm; if (!P) return;
+    const s = String(x.s || "").trim().slice(0, 600); if (!s) return;
+    if (x.i) { S.interim = s; return; }
+    const at = P.at || 0; S.tr.push({t: Math.round(at + (Number(x.t) || 0)), e: Math.round(at + (Number(x.e) || 0)), s}); S.interim = "";
+  }
+  // the run has ended: the phone sends its last piece; any that went missing on the way are asked for again
+  function phoneRecStop(S){
+    return new Promise(res => {
+      const P = S.pm; let asked = 0, over = false;
+      const fin = () => { if (over) return; over = true; clearTimeout(P.tt); P.wait = null; const n = P.n >= 0 ? P.n : P.parts.length, parts = []; for (let k = 0; k < n; k++) if (P.parts[k]) parts.push(P.parts[k]); res(parts.length ? new Blob(parts, {type: P.mime || "audio/webm"}) : null); };
+      const check = () => { if (P.n < 0) return; const miss = []; for (let k = 0; k < P.n; k++) if (!P.parts[k]) miss.push(k); if (!miss.length) fin(); else if (asked++ < 3) remoteSend({need: miss.slice(0, 200)}); };
+      P.wait = check; P.tt = setTimeout(fin, 9000); check();
+    });
+  }
+  function micLine(S){
+    const R = RM && !RM.friend ? RM : null, ph = R && R.mic;
+    if (S.phoneMic) return `<div class="pr-micline on"><span>${IC.phone} <b>Recording through your phone.</b> ${ph && ph.on ? "Its mic is on." : ph && ph.err ? esc(ph.err) : R && R.linked ? "Tap Turn On the Mic on your phone." : "Scan the code with your phone, then turn on its mic."}</span>${!R ? `<button type="button" class="btn small" data-act="pr-mic-phone">${IC.phone} Connect Your Phone</button>` : ""}${S.noMic ? "" : `<button type="button" class="link-btn" data-act="pr-mic-here">Use This Device's Mic</button>`}</div>`;
+    return S.noMic ? `<div class="pr-micline warn"><span>No microphone found on this device.</span><button type="button" class="btn small" data-act="pr-mic-phone">${IC.phone} Use Your Phone as the Mic</button></div>`
+      : `<div class="pr-micline"><span>Recording with this device's mic.</span><button type="button" class="link-btn" data-act="pr-mic-phone">Use Your Phone as the Mic</button></div>`;
   }
 
   /* ---------- finishing a run ---------- */
@@ -130416,6 +130470,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       sp: g ? {sp: g.sp.map(s => ({id: s.id, name: s.name, c: s.c})), by: (g.by || []).slice()} : null,
       qa: S.qa ? {qs: S.qa.qs.slice(), seg: S.qa.seg.map(x => [x.q, Math.round(x.a), Math.round(x.b == null ? S.acc : x.b)])} : null,
       vskip: S.vskip.length ? S.vskip.slice(0, 100) : null, early: early || undefined, short: short || undefined};
+    // recorded on the phone: its recording began a moment into the run
+    if (S.pm && blob) { run.aOff = Math.round(S.pm.at || 0); run.phoneMic = true; }
     if (early) {
       if (S.lv) run.live = true;
       liveEnd(S, run);
@@ -130611,6 +130667,11 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       R.client = await rtClient();
       const ch = R.ch = R.client.channel(R.topic, {config: {broadcast: {self: false, ack: false}}});
       ch.on("broadcast", {event: "c"}, async m => { if (RM !== R) return; const c = await unseal(R.key, (m && m.payload) || {}); if (!c) return; remoteCmd(c); });
+      if (!friend) {
+        ch.on("broadcast", {event: "m"}, async m => { if (RM !== R) return; const x = await unseal(R.key, (m && m.payload) || {}); if (x) micMsg(R, x); });
+        ch.on("broadcast", {event: "a"}, async m => { if (RM !== R) return; const x = await unseal(R.key, (m && m.payload) || {}); if (x) micPart(x); });
+        ch.on("broadcast", {event: "w"}, async m => { if (RM !== R) return; const x = await unseal(R.key, (m && m.payload) || {}); if (x) micWords(x); });
+      }
       ch.subscribe(st => { if (RM !== R) return; if (st === "SUBSCRIBED") { R.ready = true; remotePanel(); remoteSend(); } else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT") { R.err = "Couldn't open the link. Check your connection and try again."; remotePanel(); } });
     } catch (e) { if (RM === R) { R.err = String((e && e.message) || "Couldn't set up the remote.").slice(0, 160); remotePanel(); } }
   }
@@ -130627,11 +130688,14 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     else if (c.cmd === "vskip" || c.cmd === "vplay") { const j = vidsOf(S.p, S.i).findIndex(v => !S.vdone[v.id]); if (j >= 0) { if (c.cmd === "vskip") vSkip(S, j); else vPlay(S, j); } }
     remoteSend();
   }
-  let rmLast = 0;
+  let rmLast = 0, rmT = 0;
   async function remoteSend(extra){
     const R = RM, S = STG; if (!R || !R.ready || !R.ch) return;
-    const nowT = Date.now(); if (!extra && nowT - rmLast < 300) return; rmLast = nowT;
+    // too soon after the last one: it goes a moment later instead (a phone that has just said hello must hear back)
+    const nowT = Date.now(); if (!extra && nowT - rmLast < 300) { clearTimeout(rmT); rmT = setTimeout(() => remoteSend(), 320 - (nowT - rmLast)); return; } rmLast = nowT;
     const msg = {v: 1, done: !!(extra && extra.done), buzz: (extra && extra.buzz) || ""};
+    if (S && S.phoneMic && S.rec && !locked() && !R.friend) msg.mic = 1;
+    if (extra && Array.isArray(extra.need)) msg.need = extra.need;
     if (S && S.d) {
       const texts = S.d.texts || [], t = slideTimes(S), hi = S.sec ? S.sec[1] : S.d.n - 1, sp = spOf(S.p, S.i);
       Object.assign(msg, {name: S.p.name, i: S.i, n: S.d.n, t: titleOf(texts[S.i]) || `Slide ${S.i + 1}`, nx: S.i < hi ? (titleOf(texts[S.i + 1]) || `Slide ${S.i + 2}`) + (() => { const n2 = spOf(S.p, S.i + 1); return n2 && sp && n2.id !== sp.id ? ` · ${n2.name.split(" ")[0]} is up` : ""; })() : (S.qaOn && !S.sec ? "Q&A" : "The end"),
@@ -130674,8 +130738,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     }
     box.innerHTML = `<div class="pr-rm-card"><button type="button" class="pr-x pr-rm-x" data-act="pr-remote-hide" aria-label="Hide">×</button>
       <b>Phone Remote</b>
-      ${R.err ? `<p class="pr-err">${esc(R.err)}</p>` : R.linked ? `<p class="pr-rm-ok">${IC.check} Your phone is connected. Use it to move through your slides.</p><button type="button" class="btn small pr-rm-off" data-act="pr-remote-off">Disconnect</button>`
-        : R.url ? `<p class="mini">Scan this with your phone's camera. It shows the clock, your notes and the next slide.</p><div class="pr-rm-qr" data-link="${esc(R.url)}">${QR.svg(R.url, "QR code to use your phone as the remote")}</div><p class="mini">${R.ready ? "Waiting for your phone…" : "Setting up the link…"}</p>`
+      ${R.err ? `<p class="pr-err">${esc(R.err)}</p>` : R.linked ? `<p class="pr-rm-ok">${IC.check} Your phone is connected. ${S.phoneMic ? (R.mic && R.mic.on ? "It's your remote and your mic." : "Tap Turn On the Mic on it to record through it.") : "Use it to move through your slides."}</p><button type="button" class="btn small pr-rm-off" data-act="pr-remote-off">Disconnect</button>`
+        : R.url ? `<p class="mini">Scan this with your phone's camera. It shows the clock, your notes and the next slide${S.phoneMic ? ", and records you" : ""}.</p><div class="pr-rm-qr" data-link="${esc(R.url)}">${QR.svg(R.url, "QR code to use your phone as the remote")}</div><p class="mini">${R.ready ? "Waiting for your phone…" : "Setting up the link…"}</p>`
         : `<p class="pr-busy"><span class="ai-spin" aria-hidden="true"></span>Setting up…</p>`}</div>`;
   }
   function remoteEnd(){ const R = RM; RM = null; if (!R) return; try { if (R.ch) R.client.removeChannel(R.ch); } catch (e) {} }
@@ -130742,7 +130806,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   }
   // a shared recording counts time from the start of the rehearsal; this run's own times from when this device began recording
   const clipWho = (R, id) => { const sp = R.run.sp && R.run.sp.sp.find(x => x.id === id); return sp ? sp.name.split(" ")[0] : id && id === R.run.ledId && R.run.ledBy ? R.run.ledBy.split(" ")[0] : "the leader"; };
-  const clipShift = R => R.clip && R.clip !== R.own ? (Number(R.run.recOff) || 0) - R.clip.off : 0;
+  const clipShift = R => !R.clip ? 0 : R.clip === R.own ? -(Number(R.run.aOff) || 0) : (Number(R.run.recOff) || 0) - R.clip.off;
   // what was said on a slide: from its speaker's transcript when their recording is the one playing
   function saidFor(R, i){
     const own = wordsIn(R.run, segsOf(R.run, i)).map(x => x.s).join(" ");
@@ -130896,7 +130960,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     paintAudio();
   }
   // what's playing: the selected slide's stretch of the run (every visit to it), or one Q&A answer
-  const playSegs = R => { if (R.qi >= 0) return R.run.qa.seg.filter(x => x[0] === R.qi).map(x => [0, x[1], x[2]]); const d = clipShift(R); return segsOf(R.run, R.i).map(g => [g[0], Math.max(0, g[1] + d), Math.max(0, g[2] + d)]); };
+  const playSegs = R => { const d = clipShift(R); if (R.qi >= 0) return R.run.qa.seg.filter(x => x[0] === R.qi).map(x => [0, Math.max(0, x[1] + d), Math.max(0, x[2] + d)]); return segsOf(R.run, R.i).map(g => [g[0], Math.max(0, g[1] + d), Math.max(0, g[2] + d)]); };
   const playLen = R => playSegs(R).reduce((a, g) => a + (g[2] - g[1]), 0) || 1;
   function slidePos(R){ const segs = playSegs(R); if (!R.audio) return 0; const ct = R.audio.currentTime * 1000; let pos = 0; for (const g of segs) { if (ct >= g[2]) pos += g[2] - g[1]; else { if (ct > g[1]) pos += ct - g[1]; break; } } return pos; }
   function audioTick(){
@@ -131154,6 +131218,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       case "pr-coach": coach(); return true;
       case "pr-pro-stats": extrasLocked("Pace and filler words: words a minute and every um, like and so, slide by slide."); return true;
       case "pr-remote": remoteStart(); return true;
+      case "pr-mic-phone": phoneMicOn(STG); return true;
+      case "pr-mic-here": phoneMicOff(STG); return true;
       case "pr-friend": remoteStart("friend"); return true;
       case "pr-join-code": { const w = window.open(SITE() + "/present-remote.html", "_blank", "noopener"); if (!w) location.href = SITE() + "/present-remote.html"; return true; }
       case "pr-fr-copy": if (RM && RM.url) { try { navigator.clipboard.writeText(`Join my presentation rehearsal: ${RM.url} (code ${RM.code})`).then(() => toast("Link copied"), () => toast("Couldn't copy it. The code is " + RM.code)); } catch (e) { toast("The code is " + RM.code); } } return true;
@@ -131477,9 +131543,10 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     try {
       const c = cli(); if (!c || !c.storage) return;
       const blob = await X.get("audio:" + run.id); if (!blob || blob.size > 60 * 1048576) return;
-      const off = Math.max(0, Math.round(Number(run.recOff) || 0)), type = blob.type || run.mime || "audio/webm", base = recBase(me(), p.share.gid, p.share.iid, run.at);
-      // the transcript in the rehearsal's own time (this device's times start when its recording did)
-      const meta = {v: 1, off, mime: type, tr: (run.tr || []).slice(0, 4000).map(t => ({t: Math.round(Number(t.t) + off), e: Math.round(Number(t.e) + off), s: str(t.s, 400)}))};
+      const ro = Math.max(0, Math.round(Number(run.recOff) || 0)), off = ro + Math.max(0, Math.round(Number(run.aOff) || 0)), type = blob.type || run.mime || "audio/webm", base = recBase(me(), p.share.gid, p.share.iid, run.at);
+      // off: where the audio starts in the rehearsal's time; the transcript in the rehearsal's time too (this device's run times
+      // start when its recording did, recOff; a phone's recording starts a moment into that, aOff)
+      const meta = {v: 1, off, mime: type, tr: (run.tr || []).slice(0, 4000).map(t => ({t: Math.round(Number(t.t) + ro), e: Math.round(Number(t.e) + ro), s: str(t.s, 400)}))};
       let r = await c.storage.from(SB_BUCKET).upload(base + ".audio", blob, {contentType: type, upsert: true}); if (r.error) throw r.error;
       r = await c.storage.from(SB_BUCKET).upload(base + ".json", new Blob([JSON.stringify(meta)], {type: "application/json"}), {contentType: "application/json", upsert: true}); if (r.error) throw r.error;
       run.shared = true; X.save();
