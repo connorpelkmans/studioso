@@ -6,12 +6,12 @@ const {W, H, poly, rect, circ, ell, seg, seed, R, ridge, below, yAt, smooth, can
 const C = {
   L: {sky: [["0", "#FFF3CF"], [".45", "#FFDF94"], ["1", "#FFC266"]], sun: "#FFF4C2", sunGlow: "#FFE08A", far: "#C6D6A6", far2: "#A2C190", farGold: "#F2D488", hazeA: "#FFE7A6", jungle: "#5E9E6E", jungleHi: "#7DBA7E", jungleD: "#3F7A52",
     gold: "#F2C14E", goldHi: "#FFE58A", goldSh: "#D39A2C", goldDk: "#A8701A", stair: "#FFE07A", door: "#6A4416", wall: "#FFF0C8", wallSh: "#F0D48E", wallFar: "#F8E4B4", win: "#8A5A1C", winLit: "#8A5A1C",
-    water: [["0", "#F5C04E"], ["1", "#DE9428"]], cliff: "#6E8C62", cliffSh: "#53704C", cliffDk: "#46603F", grass: "#7DBA6A", plaza: "#F6E3AE", plazaLn: "#E2C47A", bank: "#4E8F58", leaf: "#2F7A4A", leaf2: "#3E9A58", leafHi: "#5DB874",
+    water: [["0", "#F5C04E"], ["1", "#DE9428"]], rockTop: "#C9BE96", rock: "#9C9470", rockSh: "#7A7456", rockDk: "#57533C", cliff: "#6E8C62", cliffSh: "#53704C", cliffDk: "#46603F", grass: "#7DBA6A", plaza: "#F6E3AE", plazaLn: "#E2C47A", bank: "#4E8F58", leaf: "#2F7A4A", leaf2: "#3E9A58", leafHi: "#5DB874",
     cloud: "#FFF6DC", cloudSh: "#FFE6A8", star: "rgba(0,0,0,0)", dust: "#FFF2B0", bird1: "#E4513B", bird2: "#3A78C8", emerald: "#2FBF8A", ruby: "#E4513B", sapph: "#3A78C8", flower: "#FF7A9A", flower2: "#FFB03A",
     fallBack: "#E8A630", fallMid: "#FFD45E", fallFront: "#FFF3C4", foam: "#FFF6D8", mist: "#FFF6DC", banner1: "#E4513B", banner2: "#2FA67A", wood: "#8A5A2C"},
   D: {sky: [["0", "#0B1630"], [".55", "#1C2A4E"], ["1", "#5A4A4A"]], sun: "#FFF1C8", sunGlow: "#FFCF6A", far: "#213A44", far2: "#1A3038", farGold: "#5A4A2A", hazeA: "#7A6A40", jungle: "#17352E", jungleHi: "#22483A", jungleD: "#0F2622",
     gold: "#D9A53A", goldHi: "#FFD86A", goldSh: "#9E6E1E", goldDk: "#6E4A12", stair: "#F2C85A", door: "#2A1A08", wall: "#B89A5E", wallSh: "#8E7444", wallFar: "#6A5A3E", win: "#3A2A14", winLit: "#FFD86A",
-    water: [["0", "#FFE48A"], ["1", "#C98A24"]], cliff: "#24382E", cliffSh: "#182A22", cliffDk: "#12201A", grass: "#21402E", plaza: "#8A7448", plazaLn: "#6E5A34", bank: "#162E22", leaf: "#0E2A1C", leaf2: "#143A26", leafHi: "#1E4A30",
+    water: [["0", "#FFE48A"], ["1", "#C98A24"]], rockTop: "#4A5442", rock: "#343E32", rockSh: "#262E25", rockDk: "#181E18", cliff: "#24382E", cliffSh: "#182A22", cliffDk: "#12201A", grass: "#21402E", plaza: "#8A7448", plazaLn: "#6E5A34", bank: "#162E22", leaf: "#0E2A1C", leaf2: "#143A26", leafHi: "#1E4A30",
     cloud: "#2A3A60", cloudSh: "#33466E", star: "#FFF6DE", dust: "#FFE27A", bird1: "#C8443A", bird2: "#3A6AB0", emerald: "#3AE0A0", ruby: "#FF6A5A", sapph: "#5A9AF0", flower: "#C85A78", flower2: "#C8862E",
     fallBack: "#C8861E", fallMid: "#FFCB4A", fallFront: "#FFF0B0", foam: "#FFE9A8", mist: "#FFE9A8", banner1: "#A8382E", banner2: "#1E7A58", wood: "#4A3018"}};
 
@@ -60,10 +60,33 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   b += AN("s-tw", P(sparkle(mx + 44, my - 46, 10), "#FFFFFF"), "animation-duration:3.6s");
   // upper fall from the mouth into the basin, then the wide cascade to the river
   const F1 = K.waterfall({id: id + "f1", x: mx, top: my + 30, bot: 486, w0: 30, w1: 40, n: 8, back: c.fallBack, mid: c.fallMid, front: c.fallFront, foam: c.foam, speed: 1.1});
-  const F2 = K.waterfall({id: id + "f2", x: mx, top: 506, bot: 628, w0: 150, w1: 176, n: 22, back: c.fallBack, mid: c.fallMid, front: c.fallFront, foam: c.foam, mist: c.mist, strands: [[-.72, .26], [-.2, .3], [.3, .26], [.76, .22]]});
+  const F2 = K.waterfall({id: id + "f2", x: mx, top: 518, bot: 628, w0: 154, w1: 176, n: 22, back: c.fallBack, mid: c.fallMid, front: c.fallFront, foam: c.foam, mist: c.mist, strands: [[-.72, .26], [-.2, .3], [.3, .26], [.76, .22]]});
   defs += F1.defs + F2.defs;
+  // the rock shelf the basin stands on: a slab of pale stone that juts out of the cliff. Its top catches the light, its ragged front
+  // face is in shade with cracks, moss and ferns grow where it meets the cliff, and the lower falls pour over its front lip,
+  // so the basin rests on the mountain instead of hanging in the air
+  { const X = d => n1(mx + d), lipD = `M${X(-196)} 504Q${X(-120)} 520 ${X(0)} 522Q${X(120)} 520 ${X(196)} 502`;
+    const bot = [[200, 512], [190, 532], [172, 542], [158, 560], [134, 568], [108, 582], [80, 588], [40, 594], [0, 596], [-40, 594], [-80, 588], [-108, 580], [-132, 570], [-156, 556], [-176, 544], [-192, 530], [-204, 514]];
+    const path = pts => pts.map(([d, y]) => `L${X(d)} ${y}`).join("");
+    const face = lipD + `L${X(200)} 512` + path(bot) + "Z";
+    const top = `M${X(-196)} 504Q${X(-150)} 482 ${X(-60)} 478Q${X(0)} 476 ${X(60)} 478Q${X(150)} 482 ${X(196)} 502Q${X(120)} 520 ${X(0)} 522Q${X(-120)} 520 ${X(-196)} 504Z`;
+    b += P(`M${X(-206)} 520` + path(bot.slice().reverse().map(([d, y]) => [d * 1.05, y + 16])) + `L${X(204)} 516Z`, c.cliffDk, `opacity=".6"`); // its shadow on the cliff below
+    b += P(face, c.rock) + P(`M${X(30)} 522Q${X(120)} 520 ${X(196)} 502L${X(200)} 512` + path(bot.slice(0, 8)) + "Z", c.rockSh);
+    b += P(`M${X(-204)} 514L${X(-196)} 504Q${X(-120)} 520 ${X(0)} 522L${X(0)} 530Q${X(-120)} 528 ${X(-204)} 514Z`, c.rockTop, `opacity=".35"`); // light on the lip's edge
+    b += Sk(`M${X(-172)} 520L${X(-160)} 534L${X(-164)} 552M${X(-120)} 526L${X(-128)} 548L${X(-118)} 566M${X(-60)} 530L${X(-66)} 556M${X(118)} 524L${X(110)} 546L${X(120)} 566M${X(168)} 514L${X(176)} 532M${X(-186)} 528H${X(-168)}M${X(140)} 540L${X(158)} 536`, c.rockDk, 2, `opacity=".75"`);
+    b += P(top, c.rockTop) + Sk(lipD, "#FFFFFF", 1.6, `opacity="${dk ? .12 : .35}"`);
+    b += P(`M${X(-60)} 478Q${X(0)} 476 ${X(60)} 478Q${X(150)} 482 ${X(196)} 502Q${X(150)} 492 ${X(60)} 488Q${X(0)} 486 ${X(-60)} 488Q${X(-150)} 492 ${X(-196)} 504Q${X(-150)} 482 ${X(-60)} 478Z`, c.rockSh, `opacity=".75"`); // where the slab goes into the cliff
+    // moss and ferns at both ends, and trailing over the lip
+    b += P(ell(X(-178), 500, 22, 9) + ell(X(-150), 494, 14, 7) + ell(X(176), 496, 20, 9) + ell(X(150), 490, 13, 6) + ell(X(-198), 520, 8, 12) + ell(X(200), 516, 7, 11) + ell(X(-150), 524, 10, 5) + ell(X(158), 520, 9, 5), c.jungle)
+       + P(ell(X(-180), 496, 12, 4) + ell(X(174), 492, 11, 4) + ell(X(-150), 491, 7, 3), c.jungleHi, `opacity=".85"`);
+    b += Sk(`M${X(-152)} 526q-2 10 2 18M${X(-144)} 526q2 8 -1 14M${X(156)} 522q2 10 -2 18M${X(164)} 522q-2 8 1 13`, c.jungle, 2.2);
+    // stone joints and pebbles on the top, a few leaves fallen on it
+    b += Sk(`M${X(-176)} 500Q${X(-158)} 506 ${X(-140)} 504M${X(-124)} 494L${X(-112)} 508M${X(124)} 492L${X(114)} 506M${X(140)} 502Q${X(160)} 506 ${X(178)} 498`, c.rockSh, 1.6, `opacity=".8"`)
+       + P(ell(X(-132), 512, 4, 2) + ell(X(-108), 516, 3, 1.6) + ell(X(132), 510, 4, 2) + ell(X(184), 506, 3, 1.5), c.rockSh); }
+
   b += F2.body;
   // the gold basin
+  b += P(ell(mx, 512, 90, 6), c.rockDk, `opacity=".3"`);
   b += P(`M${mx - 96} 486H${mx + 96}L${mx + 88} 500Q${mx} 516 ${mx - 88} 500Z`, c.gold) + P(`M${mx - 96} 486H${mx + 96}L${mx + 92} 494H${mx - 92}Z`, c.goldHi) + P(`M${mx + 20} 494H${mx + 92}L${mx + 88} 500Q${mx + 50} 510 ${mx + 20} 512Z`, c.goldSh);
   b += P([-70, -40, -10, 20, 50, 80].map(x => rect(mx + x - 4, 497, 8, 6)).join(""), c.goldDk, `opacity=".6"`) + P(ell(mx, 486, 92, 5), c.fallMid);
   b += F1.body;
