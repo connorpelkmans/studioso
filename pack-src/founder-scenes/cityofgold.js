@@ -84,15 +84,19 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   // ---------- the city of domes and towers ----------
   const bl = [[588, 560, 46, 64, 1], [640, 548, 40, 84, 3], [694, 562, 56, 56, 1], [752, 536, 36, 104, 2], [800, 560, 58, 54, 1], [858, 552, 44, 76, 3], [910, 566, 40, 48, 1],
     [570, 604, 52, 46, 0], [628, 608, 60, 42, 1], [690, 600, 46, 62, 2], [748, 612, 58, 40, 0], [812, 606, 54, 52, 1], [872, 612, 50, 40, 0], [930, 614, 40, 36, 1]];
-  let walls = "", wsh = "", wins = "", domes = "", dsh = "", spires = "", trims = "", gardens = "", gflow = "";
-  bl.forEach(([x, yb, w, h, kind], j) => { walls += rect(x - w / 2, yb - h, w, h); wsh += rect(x + w * .22, yb - h, w * .28, h); trims += rect(x - w / 2 - 2, yb - h, w + 4, 4);
+  // each row is drawn whole, its bushes with it, back row first: a front building then covers what's behind it
+  const row = list => { let walls = "", wsh = "", wins = "", domes = "", dsh = "", spires = "", trims = "", gardens = "", gflow = "";
+  list.forEach(([x, yb, w, h, kind, j]) => { walls += rect(x - w / 2, yb - h, w, h); wsh += rect(x + w * .22, yb - h, w * .28, h); trims += rect(x - w / 2 - 2, yb - h, w + 4, 4);
     for (let r = 0; r < Math.floor((h - 14) / 18); r++) for (let k = -1; k <= 1; k += 2) { const wx = x + k * w * .2 - 4, wy = yb - h + 10 + r * 18; wins += `M${n1(wx)} ${n1(wy + 10)}V${n1(wy + 4)}Q${n1(wx)} ${n1(wy)} ${n1(wx + 4)} ${n1(wy)}Q${n1(wx + 8)} ${n1(wy)} ${n1(wx + 8)} ${n1(wy + 4)}V${n1(wy + 10)}Z`; }
     if (kind === 1) { domes += `M${x - w * .44} ${yb - h}A${w * .44} ${w * .44} 0 0 1 ${x + w * .44} ${yb - h}Z`; dsh += `M${x + w * .1} ${yb - h}A${w * .44} ${w * .44} 0 0 0 ${x + w * .44} ${yb - h}A${w * .44} ${w * .44} 0 0 0 ${x + w * .1} ${yb - h - w * .42}Z`; spires += seg(x, yb - h - w * .44, x, yb - h - w * .44 - 12); }
     else if (kind === 2) { domes += poly([[x - w * .5, yb - h], [x + w * .5, yb - h], [x, yb - h - w * 1.1]]); dsh += poly([[x, yb - h - w * 1.1], [x + w * .5, yb - h], [x + w * .1, yb - h]]); spires += seg(x, yb - h - w * 1.1, x, yb - h - w * 1.1 - 10); }
     else if (kind === 3) { domes += `M${x - w * .5} ${yb - h}C${x - w * .5} ${yb - h - w * .5} ${x - w * .1} ${yb - h - w * .6} ${x} ${yb - h - w * 1.0}C${x + w * .1} ${yb - h - w * .6} ${x + w * .5} ${yb - h - w * .5} ${x + w * .5} ${yb - h}Z`; dsh += `M${x + w * .12} ${yb - h}C${x + w * .3} ${yb - h - w * .4} ${x + w * .1} ${yb - h - w * .6} ${x} ${yb - h - w * 1.0}C${x + w * .1} ${yb - h - w * .6} ${x + w * .5} ${yb - h - w * .5} ${x + w * .5} ${yb - h}Z`; }
     else { domes += rect(x - w / 2 - 3, yb - h - 8, w + 6, 8) + rect(x - w / 2 + 2, yb - h - 15, 8, 7) + rect(x - 4, yb - h - 15, 8, 7) + rect(x + w / 2 - 10, yb - h - 15, 8, 7); gardens += ell(x - w * .3, yb - h - 8, 9, 6) + ell(x + w * .25, yb - h - 9, 10, 6); gflow += circ(x - w * .32, yb - h - 12, 2.2) + circ(x + w * .3, yb - h - 13, 2.2); }
-    if (j % 4 === 1) { gardens += ell(x - w / 2 - 2, yb - h * .45, 8, 5) + ell(x + w / 2 + 2, yb - h * .6, 7, 4.5); gflow += circ(x - w / 2 - 3, yb - h * .45 - 2, 2) + circ(x + w / 2 + 2, yb - h * .6 - 2, 2); } });
-  b += P(walls, c.wall) + P(wsh, c.wallSh) + P(trims, c.goldSh) + P(wins, dk ? c.winLit : c.win, dk ? "" : `opacity=".8"`) + P(domes, c.gold) + P(dsh, c.goldSh) + Sk(spires, c.goldDk, 2.4) + P(gardens, c.jungle) + P(gflow, c.flower);
+    // flowering bushes on the ground at the foot of the walls (they used to sit halfway up them, in the air)
+    if (j % 4 === 1) { gardens += ell(x - w / 2 - 3, yb - 3, 9, 5.5) + ell(x + w / 2 + 3, yb - 3, 8, 5); gflow += circ(x - w / 2 - 4, yb - 6, 2) + circ(x + w / 2 + 3, yb - 6, 2); } });
+  return P(gardens, c.jungle) + P(gflow, c.flower) + P(walls, c.wall) + P(wsh, c.wallSh) + P(trims, c.goldSh) + P(wins, dk ? c.winLit : c.win, dk ? "" : `opacity=".8"`) + P(domes, c.gold) + P(dsh, c.goldSh) + Sk(spires, c.goldDk, 2.4); };
+  const blj = bl.map((r, j) => r.concat(j));
+  b += row(blj.slice(0, 7)) + row(blj.slice(7));
   // a gold sky-bridge between two towers, and banners on the towers
   b += P(`M660 500Q697 482 734 500V506Q697 490 660 506Z`, c.gold) + Sk(`M660 494Q697 476 734 494`, c.goldDk, 1.6);
   const flag = (x, y, col, d) => Sk(seg(x, y, x, y - 30), c.goldDk, 2) + AN("s-sway", P(`M${x} ${y - 30}h20l-5 6l5 6h-20Z`, col), `--a:6deg;animation-duration:1.8s;animation-delay:${d}s;transform-origin:0% 50%`);
