@@ -29,7 +29,7 @@ var FOUNDER_ACC = K => {
 
   return [
     /* ---------- City of Gold ---------- */
-    M({id: "cg-suncrown", name: "Crown of the Sun King", slot: "head", def: "#F5C542", icon: [14, .8], art: () => {
+    M({id: "cg-suncrown", name: "Sun King Crown", slot: "head", def: "#F5C542", icon: [14, .8], art: () => {
       const rays = Array.from({length: 9}, (_, i) => { const a = -150 + i * 15; return `<path d="M0 -4L2.2 -17L0 -21L-2.2 -17Z" transform="translate(0 2) rotate(${a + 90})" fill="url(#cgScG)" ${OUT(1.3)}/>`; }).join("");
       return `<defs>${G("cgScG")}</defs>${A("glow", `<circle cy="-6" r="20" fill="#FFE27A" opacity=".35"/>`, "animation-duration:3s")}${rays}<path d="M-15 4C-15 -6 15 -6 15 4Z" fill="url(#cgScG)" ${OUT(2.2)}/><rect x="-16" y="0" width="32" height="5.6" rx="2.6" fill="#C8901E" ${OUT(1.8)}/>
         <circle cy="-3" r="3.4" fill="#1EA67A" ${OUT(1.3)}/>${A("gemglint", `<circle cy="-3" r="3.4" fill="#fff"/>`)}${[-10, -5, 5, 10].map((x, i) => `<circle cx="${x}" cy="2.8" r="1.2" fill="#FFF2B0"/>${A("glint", `<circle cx="${x}" cy="2.8" r="2.2" fill="#fff"/>`, `animation-delay:${f(-i * .5)}s`)}`).join("")}`; }}),
