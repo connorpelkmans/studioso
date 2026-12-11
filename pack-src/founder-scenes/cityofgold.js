@@ -287,11 +287,35 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
       if (i % 3 === 0) pl += ell(x, y, rr(30, 70), rr(5, 9)); else if (i % 3 === 1) pd += ell(x, y, rr(26, 60), rr(4, 8));
       for (let k = 0; k < 3; k++) { const bx = x + k * 4 - 4, h = rr(5, 10) * (1 - (y - 680) / 260); tf += `M${n1(bx - 1.2)} ${n1(y)}Q${n1(bx)} ${n1(y - h * .6)} ${n1(bx + (k - 1) * 2)} ${n1(y - h)}Q${n1(bx + .4)} ${n1(y - h * .4)} ${n1(bx + 1.2)} ${n1(y)}Z`; } }
     b += `<g clip-path="url(#${id}bk)">${P(pl, c.bankHi, `opacity=".35"`)}${P(pd, c.bankDk, `opacity=".3"`)}${P(tf, c.bankHi, `opacity=".7"`)}</g>`; }
-  // the founder stela: a tall gold tablet with an emerald and a border
-  b += `<g transform="translate(960 756)">${P("M-48 4V-96Q-48 -118 0 -122Q48 -118 48 -96V4Z", c.goldDk)}${P("M-42 0V-94Q-42 -112 0 -116Q42 -112 42 -94V0Z", c.gold)}${P("M8 0V-115Q42 -110 42 -94V0Z", c.goldSh)}
-    ${Sk("M-34 -6V-90Q-34 -104 0 -108Q34 -104 34 -90V-6Z", c.goldDk, 1.6, `opacity=".6"`)}${P(circ(0, -94, 9), c.goldHi)}${P(circ(0, -94, 4.4), c.emerald)}
-    <text x="0" y="-64" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="700" font-size="9.5" letter-spacing="2" fill="${c.goldDk}">${KIND}</text><text x="0" y="-36" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="800" font-size="24" fill="${c.goldDk}">Nº ${NO}</text><text x="0" y="-22" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="700" font-size="8.5" letter-spacing="1.5" fill="${c.goldDk}">OF ${OF}</text>${P(rect(-24, -15, 48, 3), c.goldDk)}${P(rect(-58, -2, 116, 8), c.goldDk)}</g>`;
-  b += AN("s-tw", P(sparkle(992, 650, 10), "#FFFFFF"), "animation-duration:2.6s");
+  // the founder stela: a bevelled gold tablet on a two-step stone plinth. The tablet's face is lit from the upper left, with a
+  // recessed panel whose lettering is cut into it (a dark letter over a lit lower lip), an emerald set in a little gold sun at
+  // the top, studs at the panel's corners, and grass and stones round its foot
+  { const arch = (w, yb, yt, k) => `M${-w} ${yb}V${yt + k}Q${-w} ${yt - 4} 0 ${yt - 8}Q${w} ${yt - 4} ${w} ${yt + k}V${yb}Z`;
+    defs += lin(id + "stf", [[0, c.goldHi], [.45, c.gold], [1, c.goldSh]], 1, 1) + lin(id + "stp", [[0, c.goldSh], [1, c.goldDk]]);
+    const T = (x, y, size, wt, ls, txt) => [[.9, c.goldHi, dk ? .35 : .75], [0, c.goldDk, 1]].map(([dy, col, op]) => `<text x="${x}" y="${n1(y + dy)}" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="${wt}" font-size="${size}" letter-spacing="${ls}" fill="${col}" fill-opacity="${op}">${txt}</text>`).join("");
+    let rays = ""; for (let i = 0; i < 12; i++) { const a2 = i / 12 * Math.PI * 2; rays += seg(n1(Math.cos(a2) * 11), n1(-101 + Math.sin(a2) * 11), n1(Math.cos(a2) * 14.5), n1(-101 + Math.sin(a2) * 14.5)); }
+    b += `<g transform="translate(960 756)">`
+      + P(ell(4, 9, 70, 7), "#000000", `opacity="${dk ? .4 : .22}"`)
+      // the plinth: two steps, each a lit top and a shaded front, darker on the right
+      + P(rect(-62, -6, 124, 14), `url(#${id}stp)`) + P(rect(-62, -9, 124, 4), c.gold) + P(rect(20, -6, 42, 14), "#000000", `opacity=".12"`)
+      + P(rect(-52, -17, 104, 11), c.goldSh) + P(rect(-52, -20, 104, 4), c.goldHi) + P(rect(14, -17, 38, 11), "#000000", `opacity=".12"`)
+      + Sk(seg(-62, -5, 62, -5) + seg(-52, -16, 52, -16), c.goldDk, 1, `opacity=".5"`)
+      // the tablet: a dark rim, the bevel (lit left and top, shaded right) and the face
+      + P(arch(47, -18, -110, 0), c.goldDk) + P(arch(43, -18, -108, 0), c.goldSh) + P(`M-43 -18V-108Q-43 -112 0 -116Q22 -114 34 -110L-36 -18Z`, c.goldHi, `opacity=".55"`)
+      + P(arch(38, -18, -104, 0), `url(#${id}stf)`) + P(`M14 -18V-107Q34 -103 38 -98V-18Z`, "#000000", `opacity=".08"`)
+      // the recessed panel: shadow along its top and left edges, light along its bottom and right
+      + P(arch(30, -24, -86, 0), c.goldSh, `opacity=".28"`) + Sk(`M-30 -24V-86Q-30 -90 0 -94Q30 -90 30 -86`, c.goldDk, 1.6, `opacity=".6"`) + Sk(`M30 -86V-24H-30`, c.goldHi, 1.2, `opacity="${dk ? .4 : .8}"`)
+      + P(circ(-26, -28, 1.6) + circ(26, -28, 1.6) + circ(-26, -82, 1.6) + circ(26, -82, 1.6), c.goldDk, `opacity=".7"`)
+      // the emerald in a little gold sun
+      + Sk(rays, c.goldDk, 1.8, `opacity=".75"`) + P(circ(0, -101, 10), c.goldDk) + P(circ(0, -101, 8.6), c.goldHi) + P(circ(0, -101, 5.6), c.emerald) + P(circ(1.2, -99.6, 3.4), "#000000", `opacity=".18"`) + P(circ(-1.8, -103, 1.6), "#FFFFFF", `opacity=".85"`)
+      // the lettering, cut into the gold
+      + T(0, -66, 9.5, 700, 2, KIND) + T(0, -40, 24, 800, 0, `Nº ${NO}`) + T(0, -30, 8, 700, 1.5, `OF ${OF}`)
+      + P(rect(-20, -27, 40, 2.4), c.goldDk) + P(poly([[-24, -25.8], [-21, -28], [-18, -25.8], [-21, -23.6]]) + poly([[24, -25.8], [21, -28], [18, -25.8], [21, -23.6]]), c.goldDk)
+      // grass and stones round its foot
+      + P(ell(-60, 6, 9, 4.6) + ell(66, 7, 8, 4), c.stone) + P(ell(-62, 4.4, 4.6, 1.6) + ell(64, 5.6, 4, 1.4), "#FFFFFF", `opacity="${dk ? .12 : .4}"`)
+      + P([[-70, 1], [-50, -1], [54, 1], [74, -1], [-40, 1], [44, -1]].map(([x, d]) => `M${x - 2} 8Q${x + d * 2} -2 ${x + d * 6} -10Q${x + d * 1.2} 0 ${x + 2} 8ZM${x + 2} 8Q${x + d * 4} 0 ${x + d * 9} -4Q${x + d * 3} 2 ${x + 5} 8Z`).join(""), c.bankHi)
+      + `</g>`; }
+  b += AN("s-tw", P(sparkle(990, 646, 9), "#FFFFFF"), "animation-duration:2.6s");
   // ---------- jungle framing ----------
   const leaf = (x, y, L, w, a, col, hi) => { const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12, ww = w * Math.sin(Math.PI * Math.pow(t, .75)); pts.push([t * L, -ww]); } for (let i = 11; i > 0; i--) { const t = i / 12, ww = w * Math.sin(Math.PI * Math.pow(t, .75)); pts.push([t * L, ww]); }
     const ca = Math.cos(a), sa = Math.sin(a), tr = pts.map(([u, v]) => [x + u * ca - v * sa, y + u * sa + v * ca]); let vein = ""; for (let i = 1; i < 6; i++) { const t = i / 6, u = t * L, ww = w * Math.sin(Math.PI * Math.pow(t, .75)) * .8; vein += seg(x + u * ca, y + u * sa, x + (u + ww * .5) * ca - ww * sa, y + (u + ww * .5) * sa + ww * ca) + seg(x + u * ca, y + u * sa, x + (u + ww * .5) * ca + ww * sa, y + (u + ww * .5) * sa - ww * ca); }
