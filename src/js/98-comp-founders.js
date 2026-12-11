@@ -52,6 +52,11 @@
   const SHEEN = (id, d, w) => `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})"><g class="cpa cpa-sweep" style="--sw:${w}px"><path d="M54 28L62 28L50 82L42 82Z" fill="#FFFBE6" opacity=".75"/></g></g>`;
   const arm = (side, c, pad) => { const x = side < 0 ? 33.4 : 86.6, r = side < 0 ? 30 : -30;
     return {svg: `<g transform="rotate(${r} ${x} 90.6)"><ellipse cx="${x}" cy="90.6" rx="5.2" ry="7.4" fill="${c}"/>${pad ? `<path d="M${f(x - 4.7)} 93.8A5.2 7.4 0 0 0 ${f(x + 4.7)} 93.8Q${x} 92.2 ${f(x - 4.7)} 93.8Z" fill="${pad}"/>` : ""}<ellipse cx="${x}" cy="90.6" rx="5.2" ry="7.4" fill="none" ${O}/></g>`, pivot: side < 0 ? [40.4, 83.6] : [79.6, 83.6]}; };
+  // a tentacle: thick near the body, thinner as it curls; every outline goes under every fill so the joins don't show
+  const TENT = (segs, c) => segs.map(([d, w]) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w + 2.6}" stroke-linecap="round" stroke-linejoin="round"/>`).join("") + segs.map(([d, w]) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
+  // Inkling's arms: a tentacle from each shoulder that curls outward at the tip, suckers underneath
+  const KARM = side => { const d = "M40 80C33.4 84 30 90.6 30.4 97.4", t = "M30.4 97.4C30.8 102.6 26 104.8 23.4 102.4C21.6 100.6 23.2 98.2 25.4 99.4", m = side < 0 ? (x => x) : mir;
+    return {svg: TENT([[m(d), 7.4], [m(t), 5]], "#8E6CE0") + [[32.6, 92.6], [31.6, 97.6], [29.2, 101.8], [25.6, 102.6]].map(([x, y]) => `<circle cx="${side < 0 ? x : f(120 - x)}" cy="${y}" r="1" fill="#F1DDFF"/>`).join(""), pivot: side < 0 ? [40.4, 81] : [79.6, 81]}; };
   // small wings behind the shoulders: a dragon's (scaled) or a bat's (membrane with fingers)
   const WINGS = (c, v, kind) => { const L = kind === "bat" ? "M42 76C32 66 18 64 12 70C14 74 16 75 19 74C19 78 21 80 24 79C25 83 28 84 31 82C34 84 38 83 41 80Z" : "M42 74C34 64 22 60 16 64C18 68 21 70 24 70C22 74 24 77 28 76C29 80 33 81 36 79C38 81 41 80 43 78Z";
     const ribs = kind === "bat" ? "M40 77L19 74M40 78L24 79M40 79L31 82" : "M41 75L24 70M41 76L28 76M41 77L36 79";
@@ -63,11 +68,11 @@
     const bs = k.bodyStops || [[0, k.body], [1, k.bodyD]], hs = k.headStops || [[0, k.headL || k.body], [0.7, k.body], [1, k.bodyD]];
     const parts = {
       body: `${LG(id + "-b", bs)}<path d="${BODY}" fill="url(#${id}-b)" ${O}/>${o.belly === false ? "" : `<path d="M60 74C67.5 74 70.5 84 70 96C69.5 104 50.5 104 50 96C49.5 84 52.5 74 60 74Z" fill="${k.belly}"/>`}${o.bodyExtra || ""}
-        <ellipse cx="45" cy="107.6" rx="7.4" ry="4.3" fill="${k.foot || k.belly}" ${O}/><ellipse cx="75" cy="107.6" rx="7.4" ry="4.3" fill="${k.foot || k.belly}" ${O}/><path d="M43.2 109.6v-1.8M46.8 109.6v-1.8M73.2 109.6v-1.8M76.8 109.6v-1.8" stroke="${k.toe || k.bodyD}" stroke-width="1.2" stroke-linecap="round"/>
+        ${o.feet != null ? o.feet : `<ellipse cx="45" cy="107.6" rx="7.4" ry="4.3" fill="${k.foot || k.belly}" ${O}/><ellipse cx="75" cy="107.6" rx="7.4" ry="4.3" fill="${k.foot || k.belly}" ${O}/><path d="M43.2 109.6v-1.8M46.8 109.6v-1.8M73.2 109.6v-1.8M76.8 109.6v-1.8" stroke="${k.toe || k.bodyD}" stroke-width="1.2" stroke-linecap="round"/>`}
         <path d="M33.6 94Q34.4 90 37.6 88.4" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.4" stroke-linecap="round"/>`,
       head: `${o.behind || ""}${RG(id + "-h", hs, 0.42, 0.32, 0.8)}<path d="${HEAD}" fill="url(#${id}-h)" ${O}/>${o.muzzle === "snout" ? `<path d="${o.snoutD || SNOUT}" fill="${k.belly}" ${OW(2)}/>` : o.muzzle === false ? "" : `<path d="${o.muzzleD || MUZZLE}" fill="${k.belly}"/>`}${o.headExtra || ""}<path d="M40.5 43Q45 38.4 51.5 37" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.6" stroke-linecap="round"/>`,
       face: o.face != null ? o.face : NOSE(k.nose),
-      armL: arm(-1, k.arm || k.body, k.pad), armR: arm(1, k.arm || k.body, k.pad), ...ears, ...(o.wings || {})};
+      armL: o.armL || arm(-1, k.arm || k.body, k.pad), armR: o.armR || arm(1, k.arm || k.body, k.pad), ...ears, ...(o.wings || {})};
     if (o.tail) { parts.tail = TAILS[o.tail](k.tail || k.body, k.tailTip || k.belly); if (o.tailExtra) parts.tail.svg += o.tailExtra; }
     return {id, name: o.name, kind: o.kind, pose: "sit", wearColor: o.wear, scarfOverArms: true, bio: o.bio, idle: o.idle, cheer: o.cheer, neck: [60, 76], parts,
       eyes: {lx: o.eyeLX || 49, rx: o.eyeRX || 71, y: o.eyeY || 54, r: o.eyeR || 4.4, style: o.eyeStyle || "dot", color: o.eyeColor || INK},
@@ -175,7 +180,9 @@
         c: {body: "#8E6CE0", bodyD: "#5A3FA8", headL: "#B9A2F5", belly: "#F1DDFF", arm: "#8E6CE0", pad: "#F1DDFF", foot: "#8E6CE0", toe: "#5A3FA8", cheek: "#FF9AC8"}, belly: false,
         headExtra: `${RG("atlantis-kraken-m", [[0, "#C9B6FA"], [0.55, "#A286EC"], [1, "#8E6CE0"]], 0.4, 0.25, 0.9)}<path d="M30.4 58C27 31 42 14 60 14C78 14 93 31 89.6 58C82 50 72 46 60 46C48 46 38 50 30.4 58Z" fill="url(#atlantis-kraken-m)"/><path d="M30.4 58C27 31 42 14 60 14C78 14 93 31 89.6 58" fill="none" ${O}/>${[[44, 26, 2.4], [74, 24, 2], [82, 38, 2.6], [38, 40, 2], [62, 20, 1.6], [54, 32, 1.4], [70, 33, 1.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#D9C8FF" opacity=".75"/>`).join("")}<circle cx="60" cy="38.4" r="3.4" fill="#E0A82A" ${OW(1.2)}/>${DOT(60, 38.4, 2, "#FFF6FB", 0)}${DOT(36, 47, 1, "#7FF0FF", -1)}${DOT(84, 47, 1, "#7FF0FF", -2)}<path d="M40 22Q46 17 52 16" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2.4" stroke-linecap="round"/>`,
         face: "",
-        bodyExtra: `${LINE("M38 100C28 106 18 100 21 92C23 87 29 88 29 92", "#8E6CE0", 7)}${LINE(mir("M38 100C28 106 18 100 21 92C23 87 29 88 29 92"), "#8E6CE0", 7)}${[[31, 102.6], [25, 100.4], [21.6, 95.6], [89, 102.6], [95, 100.4], [98.4, 95.6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.1" fill="#F1DDFF"/>`).join("")}<path d="M44 82Q52 86 60 82Q68 86 76 82" fill="none" stroke="#B9A2F5" stroke-width="1.6" stroke-linecap="round"/>${[[46, 92], [60, 96], [74, 92]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#B9A2F5"/>`).join("")}`,
+        armL: KARM(-1), armR: KARM(1),
+        feet: `${TENT([["M47 104C46 109 41 111.4 38.4 109.6C36.6 108.2 38 106 39.6 107.2", 5.6], ["M55 106C55 110.4 52.6 112 50.6 111", 5], [mir("M47 104C46 109 41 111.4 38.4 109.6C36.6 108.2 38 106 39.6 107.2"), 5.6], [mir("M55 106C55 110.4 52.6 112 50.6 111"), 5]], "#8E6CE0")}${[[44, 109.4], [40.6, 109.8], [76, 109.4], [79.4, 109.8], [53, 110.8], [67, 110.8]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".9" fill="#F1DDFF"/>`).join("")}`,
+        bodyExtra: `<path d="M44 82Q52 86 60 82Q68 86 76 82" fill="none" stroke="#B9A2F5" stroke-width="1.6" stroke-linecap="round"/>${[[46, 92], [60, 96], [74, 92]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#B9A2F5"/>`).join("")}`,
         v: {s: "Bloop", home: "deep trench", go: "reach for the next one", quip: "Eight arms means eight tasks at once. Well, I try.", fact: "Octopuses have three hearts. All three love a finished task.", win: "Bloop! Eight arms up!", brk: "Ink break. Kidding! Stretch break."}})]}
   );
 })();
