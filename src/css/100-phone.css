@@ -1051,11 +1051,19 @@ ol.qzd-opts li{color:var(--ink)}
 :has(> .fc-arch-btn) > .btn.small{align-self:center;height:2.3rem;min-height:0;display:inline-flex;align-items:center}
 :has(> .fc-arch-btn) > .btn.small.trash-btn:not(:has(> span)){width:2.3rem;padding:0;justify-content:center}
 /* Deck page, Direction 1 */
-.dk2 .deck-stats{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.dk2 .deck-stats > span{display:inline-flex;align-items:baseline;gap:4px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--soft) 70%,var(--surface));color:var(--muted);font-size:.8rem}
-.dk2 .deck-stats b{color:var(--ink);font-weight:800}
-.dk2 .deck-stats .due{border-color:color-mix(in srgb,var(--c) 45%,transparent);background:color-mix(in srgb,var(--c) 12%,var(--surface))}
-.dk2 .deck-stats .ok b{color:var(--ok,#1E9E74)}
+/* the header's figures: one strip, each number big with what it counts beneath, thin lines between (not a row of pills) */
+.dk2 .deck-stats.ds-strip{display:inline-grid;grid-auto-flow:column;grid-auto-columns:minmax(4.6rem,auto);gap:0;margin:8px 0 2px;padding:8px 2px 11px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--soft) 55%,var(--surface));max-width:100%}
+.dk2 .ds{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 14px;min-width:0;text-align:center}
+.dk2 .ds + .ds::before{content:"";position:absolute;left:0;top:15%;bottom:15%;width:1px;background:var(--line)}
+.dk2 .ds b{font:800 1.18rem/1.1 var(--display);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dk2 .ds small{font-size:.72rem;font-weight:600;letter-spacing:.02em;color:var(--muted);white-space:nowrap}
+.dk2 .ds.due b{color:var(--c)}
+.dk2 .ds.ok b{color:var(--ok,#1E9E74)}
+/* % known: a thin bar under the label, filled to how much is known */
+.dk2 .ds-known small{position:relative}
+.dk2 .ds-known small::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--ok,#1E9E74) var(--k,0%),color-mix(in srgb,var(--muted) 25%,transparent) var(--k,0%))}
+.dk2 .deck-src{margin:2px 0 0;color:var(--muted);font-size:.86rem;overflow-wrap:anywhere}
+.dk2 .deck-src b{color:var(--ink);font-weight:700}
 .dk2 h2{margin:0}
 .deck-head.dk2{margin-top:14px;padding:0;border:1px solid var(--line);border-radius:18px!important;box-shadow:0 2px 8px rgba(14,42,86,.08);background:var(--surface);overflow:hidden}
 [data-fc-deck] ~ .fc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:14px 0 0;padding:0;list-style:none;border:0!important;background:none!important;box-shadow:none!important;border-radius:0}
