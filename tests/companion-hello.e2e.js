@@ -34,16 +34,17 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
         const g = await L(iso, "Sam");
         ok(!g.holiday && g.lines.length >= 5 && g.lines.every(l => new RegExp("[Hh]appy (" + d + ")").test(l) && /Sam/.test(l)), `${iso}: every line is a happy ${d.split("|")[0]} for Sam (${g.lines.length} ways): ${g.lines[0]}`);
       }
-      const hol = {"2026-12-25": [/^Merry Christmas, Sam!/, "xmas"], "2026-12-24": [/Merry Christmas Eve, Sam/, "xmaseve"], "2027-01-01": [/Happy New Year, Sam/, "newyear"], "2026-12-31": [/New Year's Eve/, "nye"],
+      const hol = {"2026-12-25": [/^Merry Christmas, Sam!/, "xmas"], "2026-12-24": [/^Merry Christmas Eve, Sam!/, "xmaseve"], "2027-01-01": [/^Happy New Year, Sam!/, "newyear"], "2026-12-31": [/^Happy New Year's Eve, Sam!/, "nye"],
         "2027-02-14": [/Valentine's Day, Sam/, "valentines"], "2027-03-17": [/St\. Patrick's|St\. Paddy's/, "stpatricks"], "2027-03-28": [/Happy Easter, Sam/, "easter"], "2027-07-04": [/Fourth of July|4th|Independence Day/, "july4"],
         "2027-10-31": [/Halloween, Sam/, "halloween"], "2027-11-25": [/Happy Thanksgiving, Sam/, "thanksgiving"], "2027-02-06": [/Lunar New Year, Sam/, "lunar"], "2027-10-29": [/Happy Diwali, Sam/, "diwali"],
-        "2026-12-05": [/Hanukkah/, "hanukkah"], "2026-12-12": [/Hanukkah/, "hanukkah"], "2027-03-10": [/Eid Mubarak, Sam/, "eid"], "2027-03-22": [/Happy Holi, Sam/, "holi"], "2027-09-15": [/Mid-Autumn|Moon Festival/, "midautumn"],
+        "2026-12-05": [/Hanukkah/, "hanukkah"], "2027-03-10": [/Eid Mubarak, Sam/, "eid"], "2027-03-22": [/Happy Holi, Sam/, "holi"], "2027-09-15": [/Mid-Autumn|Moon Festival/, "midautumn"],
         "2027-02-08": [/Ramadan Mubarak, Sam/, "ramadan"], "2027-11-02": [/Día de Muertos, Sam/, "muertos"]};
       for (const [iso, [re, id]] of Object.entries(hol)) {
         const g = await L(iso, "Sam");
         ok(g.holiday === id && g.lines.length >= 2 && g.lines.every(l => re.test(l)), `${iso}: ${id} (${g.lines.length} ways): ${g.lines.join(" / ")}`);
       }
-      ok((await L("2027-12-25", "Sam")).holiday === "xmas" && (await L("2026-12-13", "Sam")).holiday === "", "Christmas wins on the day it shares with Hanukkah; Hanukkah lasts its 8 days");
+      ok((await L("2027-12-25", "Sam")).holiday === "xmas" && (await L("2026-12-13", "Sam")).holiday === "" && (await L("2026-12-06", "Sam")).holiday === "" && (await L("2026-12-10", "Sam")).holiday === "" && (await L("2026-12-12", "Sam")).holiday === "", "Christmas wins on the day it shares with Hanukkah; Hanukkah is greeted on its first day only, not the other 7");
+      ok((await L("2027-12-26", "Sam")).holiday === "hanukkah" && (await L("2027-12-27", "Sam")).holiday === "", "when Hanukkah starts on Christmas Day, it's greeted the day after, once");
       const bare = await L("2026-12-25", "");
       ok(bare.lines.every(l => /^Merry Christmas[!.]/.test(l) && !/,\s*[!.]|\s[!.]/.test(l)), "without a name, the same lines read cleanly: " + bare.lines.join(" / "));
       const bareDay = await L("2027-01-11", "");

@@ -74,7 +74,7 @@ function reply(body){
     if (/(STUDENT'S QUESTION|THE STUDENT ASKS): server down/.test(((body.contents || []).flatMap(c => c.parts || []).map(p => p.text || "").join("\n")))) { route.fulfill({status: 500, contentType: "application/json", body: JSON.stringify({error: {code: 500, message: "Internal error", status: "INTERNAL"}})}); return; }
     route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify(reply(body))}]}, finishReason: "STOP"}]})});
   });
-  await ctx.addInitScript(seed => { window.__SB_TEST = true; try { if (!localStorage.getItem("coursework:v2")) {
+  await ctx.addInitScript(seed => { window.__SB_TEST = true; window.__SB_ADULT = true; window.__SB_OWN_KEYS = true; /* the seeded Gemini key belongs to an allowed adult account (01-ai.js aiGemAllowed) */ try { if (!localStorage.getItem("coursework:v2")) {
     localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
     localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}}));
   } } catch (e) {} }, SEED);

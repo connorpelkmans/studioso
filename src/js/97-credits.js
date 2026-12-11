@@ -167,7 +167,10 @@
     const tile = (label, sub, body, cls) => `<button type="button" class="sbc-in ${cls || ""}" data-act="sbc-zoom" data-what="${what}" data-th="${esc(th)}" aria-label="${esc(label)}: see bigger"><span class="sbc-in-l">${esc(label)}</span><span class="sbc-in-b">${body}</span>${sub ? `<span class="sbc-in-s">${esc(sub)}</span>` : ""}</button>`;
     const comps = (STYLE_LISTS.comp || []).filter(c => c.theme === th);
     if (comps.length) {
-      const pic = c => { let u = ""; try { const h = window.SBCOMP && SBCOMP.head ? SBCOMP.head(c.id) : ""; u = h ? "data:image/svg+xml," + encodeURIComponent(h.replace("<svg ", h.includes("xmlns=") ? "<svg " : '<svg xmlns="http://www.w3.org/2000/svg" ')) : window.SBCOMP && SBCOMP.stillUrl ? SBCOMP.stillUrl(c.id) : ""; } catch (e) {} return `<figure title="${esc(c.name)}">${u ? `<img src="${esc(u)}" alt="${esc(c.name)}" width="40" height="40">` : ""}</figure>`; };
+      const pic = c => { let u = "", h = ""; try { const h0 = window.SBCOMP && SBCOMP.head ? SBCOMP.head(c.id) : "";
+        // a companion whose theme pack hasn't come yet is a stand-in that points at its picture (stills/comp/...): that address
+        // doesn't load from inside an inline picture, so the picture itself is used, as the companion picker does
+        h = /\bcp-stub\b/.test(h0) ? "" : h0; u = h ? "data:image/svg+xml," + encodeURIComponent(h.replace("<svg ", h.includes("xmlns=") ? "<svg " : '<svg xmlns="http://www.w3.org/2000/svg" ')) : window.SBCOMP && SBCOMP.stillUrl ? SBCOMP.stillUrl(c.id) : ""; } catch (e) {} return `<figure title="${esc(c.name)}">${u ? `<img${h ? "" : ' class="sbc-still"'} src="${esc(u)}" alt="${esc(c.name)}" width="40" height="40">` : ""}</figure>`; };
       what = "comps"; tiles.push(tile(comps.length === 1 ? "Companion" : `${comps.length} Companions`, comps.map(c => c.name).join(", "), `<div class="sbc-comps">${comps.map(pic).join("")}</div>`));
     }
     const p = r && r.pack && STICKER_PACKS.find(x => x.id === r.pack);

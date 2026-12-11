@@ -229,6 +229,7 @@ const NOTECARDS = (() => {
 const NC = NOTECARDS, MAXSRC = 8000;
 let S = null, refocusAt = 0, lastRange = null, tokN = 0;
 const aiOn = () => { try { return aiReady(); } catch (e) { return false; } };
+const aiProv = () => { try { return aiCfg().provider || ""; } catch (e) { return ""; } };
 const aiWhoIs = () => { try { return AI_WHO[aiCfg().provider] || {}; } catch (e) { return {}; } };
 const flat1 = s => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
 const CARDS_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/></svg>';
@@ -342,7 +343,7 @@ function aiBlock(){
   if (!aiOn()) return `<p class="mini nc-aioff">${esc(tr("nc.ai.off", "AI is off, so these cards were made on this device from your text. For help with the wording, turn on AI in Settings with your own key."))}</p>`;
   const W = aiWhoIs(), what = S.scope === "sel" ? tr("nc.what.sel", "your selected text") : tr("nc.what.note", "this note's text");
   return `<div class="nc-ai-row"><button type="button" class="btn nc-aibtn" data-nc="ai" aria-describedby="ncAiHint">${AI_ICON} ${esc(tr("nc.ai.btn", "Improve with AI"))}</button>
-    <span class="mini" id="ncAiHint">${esc(tr("nc.ai.hint", "Sends {what} to {company} ({product}) with your own key, only when you press this button.", {what, company: W.company || "the AI company", product: W.product || "AI"}))}</span></div>
+    <span class="mini" id="ncAiHint">${esc(aiProv() === "studyboard" ? tr("nc.ai.hint.pro", "Sends {what} to {product}, only when you press this button.", {what, product: W.product || "Studyboard AI Pro"}) : aiProv() === "device" ? tr("nc.ai.hint.dev", "Uses the AI on this device, only when you press this button. Nothing is sent anywhere.") : tr("nc.ai.hint", "Sends {what} to {company} ({product}) with your own key, only when you press this button.", {what, company: W.company || "the AI company", product: W.product || "AI"}))}</span></div>
     <p class="mini nc-aimsg" id="ncAiMsg" role="status" aria-live="polite">${S.ai ? esc(S.ai) : ""}</p>`;
 }
 function sheetHtml(){
@@ -703,8 +704,9 @@ function raMore(onlyGx){
     // a deck's Study leads even when the progress panel below holds the page's primary (Study N Due)
     const primary = btns.find(b => b.classList.contains("primary")) || btns.find(b => b.dataset.act === "fc-study") || btns[btns.length - 1];
     const keep = gxp && !RA_MQ.matches ? btns.filter(b => !b.classList.contains("gx-assign")) : deck ? btns.filter(b => b === primary || RA_DECK_KEEP.includes(b.dataset.act))
-      // a deck on a phone keeps Learn and Practice Quiz beside Study (97-learn.js)
-      : ra.closest(".deck-head") ? btns.filter(b => b === primary || RA_DECK_KEEP.includes(b.dataset.act))
+      // a deck on a phone keeps two beside More: Study and Learn (97-learn.js), Practice Quiz going under More; a deck too small for
+      // Learn keeps Practice Quiz out instead
+      : ra.closest(".deck-head") ? (L => btns.filter(b => b === primary || (RA_DECK_KEEP.includes(b.dataset.act) && !(L && b.dataset.act === "fc-quiz"))))(btns.some(b => b.dataset.act === "lrn-start"))
       // a button marked data-ra-keep stays out on a phone too (a course's Record This Class, 99-pro.js)
       : [primary].concat(btns.filter(b => b !== primary && b.hasAttribute("data-ra-keep")));
     const box = document.createElement("div"); box.className = "ra-more";

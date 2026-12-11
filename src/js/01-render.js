@@ -1,4 +1,13 @@
 /* ===== module: 01-render.js: the app's core, render and dialogs ===== */
+// A task footer tool's free note in two lengths: the note ("1 free this term", "2 free · more Mon") and a short one
+// for a phone ("1 free/term", "2 free"), so it fits under the name instead of trailing off
+const tvShortTags = html => String(html).replace(/(<span[^>]*\bfree-tag\b[^>]*>)([^<]+)(<\/span>)/g, (all, a, t, b) => {
+  const m = /^\s*(\d+) free\b/.exec(t); if (!m) return all;
+  const sh = `${m[1]} free${/this term/.test(t) ? "/term" : /this month/.test(t) ? "/mo" : ""}`;
+  // the wide one says just the day more come ("2 free · more Mon"), not the whole date
+  const lg = t.replace(/·\s*next (?:one|ones)\s+([A-Z][a-z]{2})[^<]*/, "· more $1");
+  return sh === t.trim() ? all : `${a}<span class="ft-l">${lg}</span><span class="ft-s">${sh}</span>${b}`;
+});
 /* Render */
 let renderQueued = false, renderBlocked = false;
 let renderHold = 0;
@@ -475,7 +484,9 @@ function openSheet(html, onSubmit){
 const sheetFocus = el => { if (!el || !window.matchMedia("(min-width:601px)").matches) return; try { el.focus(); if (el.select) el.select(); } catch (e) {} };
 // A backdrop tap closes a sheet only when it both started and ended on the backdrop (not a text selection dragged out)
 const backdropClose = (d, close) => { let down = false; d.addEventListener("pointerdown", e => { down = e.target === d; }); d.addEventListener("click", e => { const was = down; down = false; if (e.target === d && was) close(); }); };
-backdropClose(dlg, () => { keepAway = true; dlgClose(); setTimeout(() => { if (dlg.open) keepAway = false; }, 0); }); backdropClose($("#pomoDlg"), () => $("#pomoDlg").close());
+// a sheet that opened by itself (a feature intro, data-unasked) isn't put away by a tap beside it: it can come up mid-click, and that
+// click closed it before it was read. Its own buttons, its close button and Escape do.
+backdropClose(dlg, () => { if (dlg.querySelector("[data-unasked]")) return; keepAway = true; dlgClose(); setTimeout(() => { if (dlg.open) keepAway = false; }, 0); }); backdropClose($("#pomoDlg"), () => $("#pomoDlg").close());
 dlg.addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented && dlgGuard && dlgGuard()) { e.preventDefault(); dlgClose(); } });
 dlg.addEventListener("cancel", e => { if (dlgGuard && dlgGuard()) { e.preventDefault(); dlgClose(); return; } keepAway = true; });
 dlg.addEventListener("close", () => { dlgGuard = null; });
@@ -604,7 +615,7 @@ function taskView(t0){
         ${cl}
         ${prog}
       </div>
-      ${(tools => `<div class="sheet-foot tv-foot">${tools ? `<div class="tv-row tv-tools">${tools}</div>` : ""}<div class="tv-row"><button type="button" class="btn" id="tvDone">${done ? "Mark Not Done" : "Mark Done"}</button><button type="button" class="btn${readGo && !done ? "" : " primary"}" id="tvEdit">Edit</button></div></div>`)(`${!done && canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(id)}">${TOMATO}Focus</button>` : ""}${prepBtn}${window.SBWRITE ? SBWRITE.taskBtn(t) : ""}${window.SBRUBRIC && SBRUBRIC.taskBtn ? SBRUBRIC.taskBtn(t) : ""}${window.SBSOLVE && SBSOLVE.taskBtn ? SBSOLVE.taskBtn(t) : ""}`)}
+      ${(tools => `<div class="sheet-foot tv-foot">${tools ? `<div class="tv-row tv-tools">${tools}</div>` : ""}<div class="tv-row"><button type="button" class="btn" id="tvDone">${done ? "Mark Not Done" : "Mark Done"}</button><button type="button" class="btn${readGo && !done ? "" : " primary"}" id="tvEdit">Edit</button></div></div>`)(tvShortTags(`${!done && canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(id)}">${TOMATO}Focus</button>` : ""}${prepBtn}${window.SBWRITE ? SBWRITE.taskBtn(t) : ""}${window.SBRUBRIC && SBRUBRIC.taskBtn ? SBRUBRIC.taskBtn(t) : ""}${window.SBSOLVE && SBSOLVE.taskBtn ? SBSOLVE.taskBtn(t) : ""}`))}
     </div>`);
     const sc2 = dlg.querySelector(".occv-body"); if (sc2) sc2.scrollTop = top;
     $("#tvEdit").addEventListener("click", () => { const x = state.tasks[id]; if (x) taskForm(x); });

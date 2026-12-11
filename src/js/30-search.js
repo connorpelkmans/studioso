@@ -1730,7 +1730,7 @@ Return JSON only.`;
     if (a && a.checking) res = `<p class="sx-tres">${dots} Checking your answer…</p>`;
     else if (a) {
       const right = q.type === "short" ? q.answer : q.options[q.correct[0]], sn = Number((/\[(\d{1,2})\]/.exec(q.source || "") || [])[1]), why = a.fb || q.rationale;
-      res = `<p class="sx-tres ${a.correct ? "ok" : "no"}" role="status"><b>${a.correct ? "Correct!" : "Not Quite."}</b>${a.correct ? "" : ` The answer is <b>${esc(right)}</b>.`}</p>${why ? `<p class="sx-ans-t">${citeHtml(T, why, tu.ti)}</p>` : ""}${sn >= 1 && T.rows[sn - 1] ? `<p class="sx-from">From ${srcChip(T, tu.ti, sn)}</p>` : q.source && !/\[\d/.test(q.source) ? `<p class="mini">Source: ${esc(q.source)}</p>` : ""}<div class="sx-ans-btns"><button type="button" class="btn small primary" data-sx="tq-next">${tu.i + 1 < n ? "Next Question" : "See My Score"}</button></div>`;
+      res = `<p class="sx-tres ${a.correct ? "ok" : "no"}" role="status"><b>${a.correct ? "Correct!" : "Not Quite."}</b>${a.correct ? "" : ` The answer is <b>${esc(String(right).replace(/[.\s]+$/, ""))}</b>.`}</p>${why ? `<p class="sx-ans-t">${citeHtml(T, why, tu.ti)}</p>` : ""}${sn >= 1 && T.rows[sn - 1] ? `<p class="sx-from">From ${srcChip(T, tu.ti, sn)}</p>` : q.source && !/\[\d/.test(q.source) ? `<p class="mini">Source: ${esc(q.source)}</p>` : ""}<div class="sx-ans-btns"><button type="button" class="btn small primary" data-sx="tq-next">${tu.i + 1 < n ? "Next Question" : "See My Score"}</button></div>`;
     }
     return `<div class="sx-ans sx-tutor">${top(`Question ${tu.i + 1} of ${n}`)}<p class="sx-tq">${esc(q.stem)}</p>${opts}${inp}${res}</div>`;
   }

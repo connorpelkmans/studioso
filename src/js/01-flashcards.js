@@ -360,7 +360,8 @@ function viewFlashcards(){
   if (ui.fc && ui.fc.mode === "aiquiz") return viewAiQuiz();
   if (ui.deckId && state.decks[ui.deckId]) return viewDeck(state.decks[ui.deckId]);
   ui.deckId = null;
-  if (ui.rvView === "quizzes") return reviewSwitchHtml() + viewQuizzes();
+  // an open quiz is its own page, like an open deck: no Flashcards / Quizzes / Maps strip above it
+  if (ui.rvView === "quizzes") { const open = ui.qzOpen && (f => f && !f.qz.archived)(qzFind(ui.qzOpen)); return (open ? "" : reviewSwitchHtml()) + viewQuizzes(); }
   if (ui.rvView === "maps" && window.SBCMAP) return reviewSwitchHtml() + SBCMAP.listHtml();
   if (ui.rvView === "present" && window.SBPRESENT) return reviewSwitchHtml() + SBPRESENT.listHtml();
   const ds = decksShown().filter(d => ui.filter === "all" || d.courseId === ui.filter).filter(d => fcMatches(d, ui.q));
@@ -597,7 +598,7 @@ function viewDeck(d){
   return `<button class="back" data-act="fc-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>All Decks</button>
     <div class="deck-head g2-head dk2" data-fc-deck="${esc(d.id)}" style="--c:${esc(colorOf(d.courseId))}">
       <div class="g2-band"><span class="g2-kick g2-kick2"><span class="g2-k1">${esc(c ? courseLabel(c) : "General")}</span><span class="g2-k2">Flashcards</span></span>
-        <div class="row-actions"><button class="btn${panelGo ? "" : " primary"}" data-act="fc-study" data-id="${esc(d.id)}" ${st.total ? "" : "disabled"}>Study</button>${window.SBLEARN ? SBLEARN.deckBtn(d) : ""}<button class="btn" data-act="fc-quiz" data-id="${esc(d.id)}" ${st.total >= 2 ? "" : "disabled"}>Practice Quiz</button>${window.SBMATCH ? SBMATCH.deckBtn(d) : ""}<button class="btn" data-act="fc-bulk" data-id="${esc(d.id)}">Paste Cards</button>${window.SBPRO && SBPRO.deckBtns ? SBPRO.deckBtns(d) : ""}<button class="btn" data-act="fc-edit" data-id="${esc(d.id)}">Edit Deck</button></div></div>
+        <div class="row-actions"><button class="btn${panelGo ? "" : " primary"}" data-act="fc-study" data-id="${esc(d.id)}" ${st.total ? "" : "disabled"}>Study</button>${window.SBLEARN ? SBLEARN.deckBtn(d) : ""}<button class="btn" data-act="fc-quiz" data-id="${esc(d.id)}" ${st.total >= 2 ? "" : "disabled"} aria-label="Practice Quiz"><span class="ra-wide">Practice </span>Quiz</button>${window.SBMATCH ? SBMATCH.deckBtn(d) : ""}<button class="btn" data-act="fc-bulk" data-id="${esc(d.id)}">Paste Cards</button>${window.SBPRO && SBPRO.deckBtns ? SBPRO.deckBtns(d) : ""}<button class="btn" data-act="fc-edit" data-id="${esc(d.id)}">Edit Deck</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>
         <div class="g2-txt"><h2>${esc(d.name)}</h2>
           <div class="deck-stats"><span><b>${st.total}</b> cards</span><span class="${st.due ? "due" : ""}"><b>${st.due}</b> due</span><span><b>${st.fresh}</b> new</span><span class="${st.known >= 70 ? "ok" : ""}" title="How much of this deck you know now. It rises as you review and rate cards well, and falls when you skip reviews."><b>${st.known}%</b> known</span>${st.last ? `<span>Last quiz <b>${st.last.score}/${st.last.total}</b></span>` : ""}</div></div></div>
@@ -876,13 +877,52 @@ function lev(a, b){
   for (let i = 1; i <= a.length; i++) { const cur = [i]; for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
   return prev[b.length];
 }
+/* Typed answers are forgiven for spelling, never for meaning. A slip of a letter or two in a long word still
+   counts, but a different number, a missing or added "not", or a word that is the opposite of the expected one
+   (increase for decrease, proactive for retroactive) is a different answer however close it looks. */
+const GW_NUM = {zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, once: 1, twice: 2, half: 0.5};
+const GW_NEG = /^(not|no|never|none|neither|nor|cannot|without|non|isnt|arent|doesnt|dont|didnt|wont|cant|wasnt|werent|shouldnt|couldnt|wouldnt|hasnt|havent)$/;
+const GW_PRE = ["hyper", "hypo", "inter", "intra", "intro", "extra", "retro", "micro", "macro", "endo", "exo", "ecto", "anti", "post", "over", "under", "poly", "mono", "homo", "hetero", "super", "infra", "ultra", "ante", "pro", "pre", "sub", "sym", "syn", "para", "ana", "cata", "iso", "non", "dis", "mis", "in", "im", "ir", "il", "un", "de", "ex", "en", "em", "re", "ab", "ad", "af", "ef", "bi", "di", "tri", "a", "e"];
+const GW_OPP = [["increase", "decrease"], ["increases", "decreases"], ["increased", "decreased"], ["increasing", "decreasing"], ["inner", "outer"], ["upper", "lower"], ["higher", "lower"], ["more", "less"], ["most", "least"], ["major", "minor"], ["maximum", "minimum"], ["before", "after"], ["above", "below"], ["left", "right"], ["north", "south"], ["east", "west"], ["positive", "negative"], ["anion", "cation"], ["anode", "cathode"], ["mitosis", "meiosis"], ["affect", "effect"], ["oxidation", "reduction"], ["oxidized", "reduced"], ["acid", "base"], ["rise", "fall"], ["rises", "falls"], ["gain", "loss"], ["gains", "loses"], ["supply", "demand"], ["buyer", "seller"], ["import", "export"], ["imports", "exports"], ["open", "closed"], ["true", "false"], ["with", "without"], ["always", "never"], ["all", "none"], ["male", "female"], ["systolic", "diastolic"], ["arteries", "veins"], ["artery", "vein"], ["dominant", "recessive"], ["genotype", "phenotype"], ["prokaryote", "eukaryote"], ["prokaryotic", "eukaryotic"], ["sensory", "motor"], ["dorsal", "ventral"], ["anterior", "posterior"], ["proximal", "distal"], ["medial", "lateral"], ["longitude", "latitude"], ["x", "y"], ["numerator", "denominator"], ["sine", "cosine"], ["concave", "convex"], ["series", "parallel"], ["kinetic", "potential"], ["fission", "fusion"], ["absorb", "adsorb"], ["absorption", "adsorption"], ["explicit", "implicit"], ["short", "long"], ["shortterm", "longterm"], ["win", "lose"], ["won", "lost"], ["accept", "reject"], ["accepts", "rejects"], ["legal", "illegal"], ["maximize", "minimize"], ["fast", "slow"], ["faster", "slower"], ["hot", "cold"], ["warm", "cool"], ["high", "low"], ["large", "small"], ["larger", "smaller"], ["greater", "fewer"], ["strong", "weak"], ["early", "late"], ["earlier", "later"], ["old", "new"], ["start", "end"], ["begin", "end"], ["input", "output"], ["internal", "external"], ["direct", "indirect"], ["directly", "inversely"]];
+const gwOppOf = (() => { const m = new Map(); GW_OPP.forEach(([x, y]) => { (m.get(x) || m.set(x, new Set()).get(x)).add(y); (m.get(y) || m.set(y, new Set()).get(y)).add(x); }); return m; })();
+const gwWords = s => s.replace(/n t\b/g, "nt").split(" ").filter(Boolean).map(w => GW_NUM[w] != null && w !== "second" && w !== "half" ? String(GW_NUM[w]) : w);
+const gwNums = ws => ws.map(w => GW_NUM[w] != null ? String(GW_NUM[w]) : /\d/.test(w) ? w.replace(/(\d)(st|nd|rd|th)$/, "$1").replace(/^0+(?=\d)/, "").replace(/\.$/, "") : null).filter(x => x != null).sort().join("|");
+const gwNeg = ws => ws.filter(w => GW_NEG.test(w)).length % 2;
+// Two different words that are the same stem under different prefixes mean different things (hypo/hyper, pro/retro)
+function gwPrefixClash(a, b){
+  for (const p of GW_PRE) if (a.startsWith(p)) { const ra = a.slice(p.length); if (ra.length < 3) continue; if (b === ra) return true; for (const q of GW_PRE) if (q !== p && b.startsWith(q) && b.slice(q.length) === ra) return true; }
+  for (const q of GW_PRE) if (b.startsWith(q) && b.slice(q.length).length >= 3 && a === b.slice(q.length)) return true;
+  return false;
+}
+const gwOpposite = (a, b) => a !== b && ((gwOppOf.get(a) || new Set()).has(b) || gwPrefixClash(a, b));
+// One typed word against one expected word: exact, or a small spelling slip in a word long enough to tell
+function gwWordOk(g, e){
+  if (g === e) return true;
+  if (/\d/.test(g) || /\d/.test(e) || GW_NUM[g] != null || GW_NUM[e] != null) return false;
+  if (e.length < 5 || g.length < 4 || gwOpposite(g, e)) return false;
+  const d = lev(g, e); if (d <= 1) return true;
+  if (d === 2 && g.length === e.length) { for (let i = 0; i < e.length - 1; i++) if (g[i] === e[i + 1] && g[i + 1] === e[i] && g.slice(0, i) === e.slice(0, i) && g.slice(i + 2) === e.slice(i + 2)) return true; }
+  return d === 2 && e.length >= 9 && g[0] === e[0];
+}
+// Says something the expected answer rules out: an opposite of one of its words that the answer itself doesn't use
+const gwContradicts = (gw, ew) => gw.some(g => !ew.includes(g) && ew.some(e => gwOpposite(g, e) && !gw.includes(e))) || gwSwapped(gw, ew);
+// "old blocks new" against "new blocks old": the same words, with a pair of opposites the other way round
+function gwSwapped(gw, ew){
+  for (let i = 0; i < ew.length; i++) for (let j = i + 1; j < ew.length; j++) if (gwOpposite(ew[i], ew[j])) { const a = gw.indexOf(ew[i]), b = gw.indexOf(ew[j]); if (a >= 0 && b >= 0 && a > b && gw.lastIndexOf(ew[i]) === a && gw.lastIndexOf(ew[j]) === b) return true; }
+  return false;
+}
 function gradeWritten(given, expected){
   const g = normAns(given); if (!g) return {correct: false};
   const alts = [expected].concat(String(expected).split(/\s*[\/;]\s*/)).map(normAns).filter(Boolean);
   if (alts.includes(g)) return {correct: true};
-  for (const a of alts) if (a.length >= 4 && lev(g, a) <= Math.max(1, Math.floor(a.length * 0.15))) return {correct: true, close: true};
-  const kw = normAns(expected).split(" ").filter(w => w.length > 3);
-  if (kw.length >= 3 && kw.filter(w => g.includes(w)).length / kw.length >= 0.8) return {correct: true, close: true};
+  const gw = gwWords(g);
+  for (const a of alts) {
+    const aw = gwWords(a); if (aw.join("") === gw.join("")) return {correct: true};
+    if (a.length < 4 || aw.length !== gw.length || gwNums(aw) !== gwNums(gw) || gwNeg(aw) !== gwNeg(gw)) continue;
+    if (aw.every((w, i) => gwWordOk(gw[i], w))) return {correct: true, close: true};
+  }
+  const ew = gwWords(normAns(expected)), kw = ew.filter(w => w.length > 3);
+  if (kw.length >= 3 && gwNums(ew) === gwNums(gw) && gwNeg(ew) === gwNeg(gw) && !gwContradicts(gw, ew) && kw.filter(w => gw.some(x => gwWordOk(x, w))).length / kw.length >= 0.8) return {correct: true, close: true};
   return {correct: false};
 }
 function buildQuiz(deckIds, n, types, dir){
@@ -1064,7 +1104,7 @@ function viewQuiz(){
   else if (q.type === "tf") body = `<div class="tf-pair"><span class="mini">Matching ${kind[1]}</span><p>${esc(q.shown)}</p></div>
       <div class="mc two-col">${[["true", "True"], ["false", "False"]].map(([v, l]) => { const isRight = (v === "true") === q.truth; const cls = a ? (isRight ? "right" : a.given === v ? "wrong" : "") : ""; return `<button class="opt ${cls}" data-act="fc-answer" data-val="${v}" ${a ? "disabled" : ""}><span class="key">${l[0]}</span><span>${l}</span></button>`; }).join("")}</div>`;
   else body = `<form class="written" id="qForm"><label class="f">Your answer<input type="text" id="qWritten" autocomplete="off" ${a ? `value="${esc(a.given)}" disabled` : ""} data-noenter></label>${a ? "" : `<button type="submit" class="btn primary${aiReady() ? " ai-btn" : ""}">${aiReady() ? AI_ICON + " " : ""}Check</button>`}</form>`;
-  const fb = a ? `<div class="feedback ${a.correct ? "ok" : "no"}" role="status"><b>${a.correct ? (a.close ? "Close enough, counted as correct." : "Correct.") : "Not quite."}</b>${a.correct && !a.close ? "" : ` The answer is <span class="ans">${esc(q.answer)}</span>.`}${!a.correct && q.type === "written" ? ` <button class="link-btn" data-act="fc-override">I Was Right</button>` : ""}${a.ai ? `<p class="ai-fb">${AI_ICON}${esc(a.ai)}</p>` : ""}</div>
+  const fb = a ? `<div class="feedback ${a.correct ? "ok" : "no"}" role="status"><b>${a.correct ? (a.close ? "Close enough, counted as correct." : "Correct.") : "Not quite."}</b>${a.correct && !a.close ? "" : ` The answer is <span class="ans">${esc(String(q.answer).replace(/[.\s]+$/, ""))}</span>.`}${!a.correct && q.type === "written" ? ` <button class="link-btn" data-act="fc-override">I Was Right</button>` : ""}${a.ai ? `<p class="ai-fb">${AI_ICON}${esc(a.ai)}</p>` : ""}</div>
       ${explainHtml(`c|${q.deckId}|${q.cardId}`, q.type === "written" ? a.given : "")}
       <div class="row-actions"><button class="btn primary" data-act="fc-next" id="qNext">${f.i + 1 < f.qs.length ? "Next Question" : "See Results"}</button></div>` : "";
   // Studyboard Credits so far: one per right answer (passing adds more at the end); the same quiz key finishQuiz uses
@@ -1340,3 +1380,33 @@ hook("act", (act, el) => {
   if (act === "qz-reveal") { if (!ui.qzHide) return true; const q = el.closest(".qzd-q"); if (q) q.classList.toggle("qzd-shown"); return true; }
   return false;
 });
+// A deck cover's name never sits under the course chip or the card count above it: a long name that reaches up under them slides
+// down on its card while there's room, then drops to fewer lines, then gets a little smaller. The chips stay where they are. Measured
+// at rest with room to spare for the hover lift (the front card rises 4px)
+function rvTitlesFit(){
+  const v = document.getElementById("view"); if (!v) return;
+  for (const card of v.querySelectorAll(".rv-deck")) {
+    const t = card.querySelector(".rv-f1 .rv-title"), face = card.querySelector(".rv-f1"); if (!t || !face) continue;
+    t.style.removeProperty("translate"); t.style.removeProperty("-webkit-line-clamp"); t.style.removeProperty("font-size");
+    const tops = [...card.querySelectorAll(".rv-chip, .rv-count")];
+    const limit = () => { const r = t.getBoundingClientRect(); let l = -Infinity; tops.forEach(c => { const b = c.getBoundingClientRect(); if (b.width && b.right > r.left && b.left < r.right) l = Math.max(l, b.bottom + 8); }); return l; };
+    const fits = () => {
+      const r = t.getBoundingClientRect(), l = limit(); if (!r.height || r.top >= l) return true;
+      const room = face.getBoundingClientRect().bottom - 6 - r.bottom, shift = Math.ceil(l - r.top);
+      if (shift <= room) { t.style.translate = `0 ${shift}px`; return true; }
+      return false;
+    };
+    if (fits()) continue;
+    const lh = parseFloat(getComputedStyle(t).lineHeight) || 18;
+    let lines = Math.max(1, Math.round(t.getBoundingClientRect().height / lh)), size = parseFloat(getComputedStyle(t).fontSize) || 15.7;
+    for (let i = 0; i < 6; i++) {
+      if (lines > 1) { lines--; t.style.setProperty("-webkit-line-clamp", String(lines)); }
+      else { size = Math.max(11, size - 1.5); t.style.fontSize = size + "px"; }
+      t.style.removeProperty("translate");
+      if (fits()) break;
+    }
+  }
+}
+hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(rvTitlesFit); });
+addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(rvTitlesFit); });
+try { document.fonts && document.fonts.ready.then(() => { if (typeof ui !== "undefined" && ui.tab === "flashcards") rvTitlesFit(); }); } catch (e) {}

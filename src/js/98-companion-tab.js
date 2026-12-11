@@ -2942,7 +2942,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (!msgs.length && !busy) {
       const me = info() || {};
       return `<div class="cpt-empty"><p><b>${esc(me.name ? "Hi, I'm " + me.name + "!" : "Hi!")}</b> I'm your AI study companion. Ask about your deadlines, courses, notes or anything you're studying.</p>
-        ${window.SBSOLVE && !inPreview() ? `<button type="button" class="btn cpt-solve" data-act="solve-open"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Stuck? Solve a Question From a Photo${SBSOLVE.tag() ? ` <span class="mini">${esc(SBSOLVE.tag())}</span>` : ""}</button>` : ""}
+        ${window.SBSOLVE && !inPreview() ? `<button type="button" class="btn cpt-solve" data-act="solve-open"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span class="cpt-solve-t">Stuck? Solve a Question From a Photo</span>${SBSOLVE.tag() ? ` <span class="mini">${esc(SBSOLVE.tag())}</span>` : ""}</button>` : ""}
         ${aiOk() ? `<div class="cpt-chips">${starters().map(s => `<button type="button" class="chip" data-act="cpt-ask" data-q="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}</div>`;
     }
     return msgs.map(msgHtml).join("") + (busy ? `<div class="cpt-q">${esc(busy.q)}</div><div class="cpt-a cpt-wait"><p><span class="ai-spin" aria-hidden="true"></span> <span id="cptStatus">${esc(T.status || "Thinking…")}</span></p></div>` : "")
@@ -3189,8 +3189,23 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const mn = document.querySelector(".cpt-main"), fm = document.querySelector(".cpt-form"), pn = document.querySelector(".cpt-pane.cpt-chat");
     if (mn && fm && pn && window.ResizeObserver) { const foot = () => { pn.style.setProperty("--cpt-foot", Math.max(0, Math.round(mn.getBoundingClientRect().bottom - fm.getBoundingClientRect().bottom)) + "px"); };
       foot(); if (T.footRO) T.footRO.disconnect(); T.footRO = new ResizeObserver(foot); T.footRO.observe(mn); }
+    cptFit();
     const sd = $("#cptSide"); if (sd) { T.sideSig = null; sd.addEventListener("keydown", e => { if (e.key === "Escape" && T.side && getComputedStyle(sd).position === "fixed") { e.stopPropagation(); T.side = false; sd.classList.remove("open"); const b = document.querySelector('[data-act="cpt-side"]'); if (b) { b.setAttribute("aria-expanded", "false"); b.focus(); } } }); }
   });
+
+  // On a computer the chat (and the chats beside it, which stretch with it) reaches down to the bottom of the window, whatever sits
+  // above it (a bar asking to set up AI, a long name): measured, not a fixed height, which left a gap under it or ran past the window
+  function cptFit(){
+    const log = document.querySelector("#view .cpt-pane.cpt-chat .cpt-log"), pn = log && log.closest(".cpt-pane");
+    if (!log) return;
+    if (innerWidth < 980 || document.documentElement.classList.contains("ph-lock")) { log.style.removeProperty("height"); log.style.removeProperty("max-height"); return; }
+    const cur = log.getBoundingClientRect().height, bottom = pn.getBoundingClientRect().bottom + scrollY;
+    const h = Math.max(260, Math.round(cur + (innerHeight - 24 - bottom)));
+    if (Math.abs(h - cur) < 2) return;
+    log.style.setProperty("height", h + "px", "important"); log.style.setProperty("max-height", h + "px", "important");
+  }
+  let fitRaf = 0; addEventListener("resize", () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(cptFit); });
+  try { document.fonts && document.fonts.ready.then(() => cptFit()); } catch (e) {}
 
   /* Actions */
   hook("act", (act, el, id) => {
@@ -3276,7 +3291,12 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt-srcd[open]>summary::after{transform:translateY(1px) rotate(-135deg)}
 .cpt-srcd .cpt-src{margin-top:4px}
 .cpt-chips.fu{margin-top:2px}
-.cpt-solve{display:inline-flex;align-items:center;gap:8px;margin:2px auto 10px}
+/* icon on the left, the name over what's free (one line each where it fits), left-aligned in a rounded card: a long name
+   in a pill wrapped into a tall blob with the free count squeezed beside it */
+.cpt-solve{display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:10px;row-gap:1px;justify-items:start;text-align:start;margin:2px auto 10px;max-width:100%;width:fit-content;height:auto!important;flex:none;min-height:48px;padding:8px 16px 8px 14px!important;border-radius:16px!important;white-space:normal;line-height:1.25}
+.cpt-solve > svg{grid-row:1 / span 2;margin:0}
+.cpt-solve > .cpt-solve-t{grid-column:2;font-weight:700}
+.cpt-solve > .mini{grid-column:2;font-weight:500;font-size:.78rem;color:var(--muted);margin:0}
 .cpt-acts{margin-top:4px;display:flex;gap:16px;flex-wrap:wrap}
 .cpt-empty{display:grid;gap:10px;align-content:center;min-height:220px;text-align:center;justify-items:center}
 .cpt-empty p{margin:0;max-width:44ch}

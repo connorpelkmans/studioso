@@ -184,6 +184,8 @@ p.pr-wait{flex-direction:row}
 .pr-card{max-height:calc(100vh - 60px);overflow:auto}
 .pr-card-link{align-self:center;color:#C8D2E6}
 .pr-plan-btn{align-self:stretch;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.2)}
+.pr-replace{display:inline-flex;align-items:center;justify-content:center;gap:8px;line-height:1.2;cursor:pointer}
+.pr-replace svg{width:18px;height:18px;flex:none;display:block}
 .pr-plan{flex:1 1 520px;min-width:0;max-height:calc(100vh - 60px);overflow:auto;display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:20px;background:#1A2340;border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 60px rgba(0,0,0,.4);box-sizing:border-box}
 .pr-plan[hidden]{display:none}
 .pr-plan-h{display:flex;align-items:center;gap:10px}

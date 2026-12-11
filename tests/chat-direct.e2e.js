@@ -10,7 +10,7 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
 (async () => {
   await new Promise(r => server.listen(0, "127.0.0.1", r));
   const b = await chromium.launch({executablePath}), ctx = await b.newContext({viewport: {width: 1100, height: 850}, serviceWorkers: "block"});
-  await ctx.addInitScript(() => { window.__SB_TEST = true; window.__SB_DEVICE_AI_TEST = true; window.__prompts = [];
+  await ctx.addInitScript(() => { window.__SB_TEST = true; window.__SB_ADULT = true; window.__SB_OWN_KEYS = true; /* the seeded Gemini key belongs to an allowed adult account (01-ai.js aiGemAllowed) */ window.__SB_DEVICE_AI_TEST = true; window.__prompts = [];
     // the model says "add a note" to anything (the mistake a small model makes): the app mustn't follow it where the words don't ask for a note
     window.LanguageModel = {availability: async () => "available", create: async (o) => { try { (window.__creates = window.__creates || []).push(JSON.stringify(o || {})); } catch (e) {} return {contextWindow: 6000, contextUsage: 100, destroy(){}, clone: async function(){ return this; },
       async prompt(t){ window.__prompts.push(String(t).slice(-400)); if (window.__stubIntent) return JSON.stringify(window.__stubIntent); return JSON.stringify({intent: "add_note", text: "WRONG NOTE", board: "", answer: "MODEL ANSWER", found: true, followUps: [], actions: []}); }}; }};
@@ -606,7 +606,7 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
       let out; try { out = replyFor(msg, refOf, sent.length, sys); } catch (e) { console.log("stub error:", e.message); out = {answer: "stub error"}; }
       route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({content: [{type: "text", text: typeof out === "string" ? out : JSON.stringify(out)}], stop_reason: "end_turn", usage: {input_tokens: 100, output_tokens: 50}})});
     });
-    await cx.addInitScript(seed => { window.__SB_TEST = true; window.__SB_OWN_KEYS = true;
+    await cx.addInitScript(seed => { window.__SB_TEST = true; window.__SB_ADULT = true; window.__SB_OWN_KEYS = true; /* the seeded Gemini key belongs to an allowed adult account (01-ai.js aiGemAllowed) */ 
       localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
       localStorage.setItem("studyboard:aiKeys", JSON.stringify({anthropic: "sk-ant-TESTTESTTESTTESTTEST"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({anthropic: {v: 1, at: 1}})); }, SEEDC);
     const pc = await cx.newPage(); pc.on("pageerror", e => errs.push(e.message)); pc.on("console", m => { if (/claude step/.test(m.text())) errs.push(m.text().slice(0, 300)); });

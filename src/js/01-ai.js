@@ -657,18 +657,37 @@ function aiRepairJson(text){
 }
 const AI_SUP = {"0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "+": "⁺", "-": "⁻", "n": "ⁿ"};
 const AI_SUB = {"0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉", "+": "₊", "-": "₋"};
-const AI_TEX = {rightarrow: "→", to: "→", leftarrow: "←", leftrightarrow: "↔", rightleftharpoons: "⇌", times: "×", cdot: "·", pm: "±", leq: "≤", geq: "≥", le: "≤", ge: "≥", neq: "≠", approx: "≈", degree: "°", circ: "°", Delta: "Δ", delta: "δ", alpha: "α", beta: "β", gamma: "γ", mu: "μ", lambda: "λ", sigma: "σ", pi: "π", theta: "θ", omega: "ω", Omega: "Ω", rho: "ρ", tau: "τ", infty: "∞", sum: "Σ", propto: "∝", uparrow: "↑", downarrow: "↓"};
-// Cards and questions are shown as plain text, so strip markdown
+const AI_TEX = {rightarrow: "→", to: "→", leftarrow: "←", leftrightarrow: "↔", rightleftharpoons: "⇌", Rightarrow: "⇒", implies: "⇒", iff: "⇔", times: "×", cdot: "·", div: "÷", pm: "±", mp: "∓", leq: "≤", geq: "≥", le: "≤", ge: "≥", neq: "≠", ne: "≠", approx: "≈", equiv: "≡", sim: "∼", degree: "°", circ: "°", Delta: "Δ", delta: "δ", alpha: "α", beta: "β", gamma: "γ", Gamma: "Γ", epsilon: "ε", varepsilon: "ε", eta: "η", kappa: "κ", mu: "μ", nu: "ν", lambda: "λ", Lambda: "Λ", sigma: "σ", Sigma: "Σ", pi: "π", Pi: "Π", theta: "θ", Theta: "Θ", phi: "φ", varphi: "φ", Phi: "Φ", psi: "ψ", Psi: "Ψ", chi: "χ", xi: "ξ", zeta: "ζ", omega: "ω", Omega: "Ω", rho: "ρ", tau: "τ", infty: "∞", sum: "Σ", prod: "Π", int: "∫", partial: "∂", nabla: "∇", propto: "∝", uparrow: "↑", downarrow: "↓", in: "∈", notin: "∉", subset: "⊂", subseteq: "⊆", cup: "∪", cap: "∩", forall: "∀", exists: "∃", angle: "∠", perp: "⊥", parallel: "∥", cdots: "…", ldots: "…", dots: "…", ell: "ℓ", hbar: "ℏ", quad: " ", qquad: " ", left: "", right: "", displaystyle: "", limits: ""};
+const AI_TEX_FN = /^(sin|cos|tan|sec|csc|cot|ln|log|exp|lim|max|min|arcsin|arccos|arctan|sinh|cosh|tanh|det|gcd|deg|dim)$/;
+const AI_TEX_GLUE = /^(Delta|delta|alpha|beta|gamma|Gamma|epsilon|varepsilon|eta|kappa|mu|nu|lambda|Lambda|sigma|Sigma|pi|Pi|theta|Theta|phi|varphi|Phi|psi|Psi|chi|xi|zeta|omega|Omega|rho|tau|partial|nabla|left|right|displaystyle|limits|ell|hbar)$/;
+// TeX written as plain text, as far as plain text can say it (x², H₂O, a/b, →); what it can't say is left as TeX
+function aiTexPlain(s){
+  s = s.replace(/\\[dt]frac/g, "\\frac").replace(/\\[,;:! ]/g, " ").replace(/\\(?:left|right)\s*\./g, "");
+  for (let k = 0; k < 3; k++) s = s.replace(/\\(?:text|mathrm|mathbf|mathit|textbf|textit|operatorname|mathbb|mathcal|boldsymbol)\{([^{}]*)\}/g, "$1").replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, (m, a, b) => (/^[\w.]+$/.test(a) ? a : "(" + a + ")") + "/" + (/^[\w.]+$/.test(b) ? b : "(" + b + ")")).replace(/\\sqrt\{([^{}]*)\}/g, "√($1)");
+  s = s.replace(/([A-Za-z0-9)])?\\([A-Za-z]+)(\s?)/g, (m, pre, w, sp) => AI_TEX_FN.test(w) ? (pre ? pre + " " : "") + w + sp : AI_TEX[w] == null ? m : (pre || "") + AI_TEX[w] + (AI_TEX_GLUE.test(w) ? "" : sp)).replace(/\\%/g, "%").replace(/\\([{}_&#$|])/g, "$1");
+  const map = (t, M) => { let o = ""; for (const c of t) { if (!M[c]) return null; o += M[c]; } return o; };
+  return s.replace(/\^(?:\{([0-9+\-n]{1,4})\}|(-?[0-9]{1,3}|n(?![A-Za-z])|[+\-](?![\w(\\])))/g, (m, x, y) => map(x || y, AI_SUP) || m).replace(/([A-Za-z)\]])_(?:\{([0-9+\-]{1,4})\}|([0-9]{1,3}))/g, (m, a, x, y) => a + (map(x || y, AI_SUB) || "_" + (x || y)));
+}
+// Cards and questions are shown as text with their math drawn (01-math.js), so strip markdown and tidy the math:
+// simple math becomes plain text (x², ΔG), and math plain text can't say (fractions of powers, integrals with
+// limits) stays as TeX between dollar signs, which every place a card or question is shown draws properly.
 function aiTidyText(s){
   s = String(s == null ? "" : s);
-  s = s.replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(?:p|div|span|b|i|u|em|strong|li|ul|ol|sup|sub|code|pre|h[1-6]|table|tr|td|th)\b[^>]*>/gi, "")
-    .replace(/```[a-z]*\n?/gi, "").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/__([^_\n]+)__/g, "$1").replace(/`([^`\n]+)`/g, "$1").replace(/^\s{0,3}#{1,6}\s+/gm, "");
-  s = s.replace(/\$\$?([^$\n]{1,240}?)\$\$?/g, (m, x) => /[\\^_{]/.test(x) ? x : m).replace(/\\[(\[]\s*/g, "").replace(/\s*\\[)\]]/g, "");
-  for (let k = 0; k < 3; k++) s = s.replace(/\\(?:text|mathrm|mathbf|mathit|textbf|textit|operatorname)\{([^{}]*)\}/g, "$1").replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, (m, a, b) => (/^[\w.]+$/.test(a) ? a : "(" + a + ")") + "/" + (/^[\w.]+$/.test(b) ? b : "(" + b + ")")).replace(/\\sqrt\{([^{}]*)\}/g, "√($1)");
-  s = s.replace(/\\([A-Za-z]+)(\s?)/g, (m, w, sp) => AI_TEX[w] == null ? m : AI_TEX[w] + (/^(Delta|delta|alpha|beta|gamma|mu|lambda|sigma|pi|theta|omega|Omega|rho|tau)$/.test(w) ? "" : sp)).replace(/\\%/g, "%").replace(/\\([{}_&#$])/g, "$1");
-  const map = (t, M) => { let o = ""; for (const c of t) { if (!M[c]) return null; o += M[c]; } return o; };
-  s = s.replace(/\^\{?([0-9+\-n]{1,4})\}?/g, (m, x) => map(x, AI_SUP) || m).replace(/([A-Za-z)\]])_\{?([0-9+\-]{1,4})\}?/g, (m, a, x) => a + (map(x, AI_SUB) || "_" + x));
-  return s.replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  s = s.replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(?:p|div|span|b|i|u|em|strong|li|ul|ol|sup|sub|code|pre|h[1-6]|table|tr|td|th)\b[^>]*>/gi, "");
+  const fmt = t => t.replace(/```[a-z]*\n?/gi, "").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/__([^_\n]+)__/g, "$1").replace(/`([^`\n]+)`/g, "$1").replace(/^\s{0,3}#{1,6}\s+/gm, "");
+  const math = (x, d) => { if (/\\ce\{/.test(x)) return (d ? "$$" : "$") + x.trim() + (d ? "$$" : "$"); const p = aiTexPlain(x); return /[\\^_{}]/.test(p) || (x.match(/\\[dt]?frac/g) || []).length > 1 ? (d ? "$$" : "$") + x.trim() + (d ? "$$" : "$") : p; };
+  const MATH = /\$\$([^$]{1,600}?)\$\$|\$([^$\n]{1,400}?)\$|\\\(([^\n]{1,400}?)\\\)|\\\[([\s\S]{1,600}?)\\\]/g;
+  // TeX written without dollar signs (an answer option that is only a formula): its run is marked as math when plain text can't say it
+  const bare = t => { const p = aiTexPlain(fmt(t)); if (!/\\[A-Za-z]+|[\^_]\{/.test(p)) return p;
+    return fmt(t).replace(/(?:[A-Za-z0-9()|=+\-*/.,]*\\[A-Za-z]+(?:\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})*(?:[\^_](?:\{[^{}]*\}|\w))*[A-Za-z0-9()|=+\-*/^_{}]*\s?)+/g, r => { const x = r.trim(), q = aiTexPlain(x); return (/[\\^_{}]/.test(q) ? "$" + x + "$" : q) + (/\s$/.test(r) ? " " : ""); }); };
+  let out = "", last = 0, m;
+  while ((m = MATH.exec(s))) {
+    const x = m[1] != null ? m[1] : m[2] != null ? m[2] : m[3] != null ? m[3] : m[4], dollars = m[1] != null || m[2] != null;
+    if (dollars && !/[\\^_{]/.test(x)) { MATH.lastIndex = m.index + 1; continue; }
+    out += bare(s.slice(last, m.index)) + math(x, m[1] != null || m[4] != null); last = MATH.lastIndex;
+  }
+  out += bare(s.slice(last));
+  return out.replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 }
 const AI_FILLER = new Set("what which who whom whose is are was were the a an of to in on for and or does do did define definition explain describe state name list give how why when this that these those with by as at from be it its into".split(" "));
 function aiKeyTokens(s){ return [...new Set(String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9%.]+/g, " ").split(" ").map(w => w.replace(/^\.+|\.+$/g, "")).filter(w => w && !AI_FILLER.has(w)).map(w => w.length > 4 ? w.replace(/(ies|es|s)$/, "") : w))]; }
@@ -679,13 +698,15 @@ function aiCorpus(texts){
   return {words: new Set(t.match(/[a-z]{5,}/g) || []), nums: new Set((t.replace(/(\d),(\d{3})/g, "$1$2").match(/\d+(?:\.\d+)?/g) || []))};
 }
 // A short reason when a card says something the material doesn't
+const AI_GROUND_SKIP = new Set("which where there their about would should could these those while becomes become gives given giving using called means example between because question answer following first second third value values result results apply applied state stated write written evaluate calculate determine explain describe compare identify choose correct incorrect statement statements best describes happens after before during under above below other another every always never often most least likely common commonly formula method steps order shows shown".split(" "));
 function aiGroundNote(text, corpus){
   if (!corpus) return "";
   const t = String(text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const nums = (t.replace(/(\d),(\d{3})/g, "$1$2").match(/\d+(?:\.\d+)?/g) || []).filter(n => n.length >= 2 || n.includes("."));
   const miss = nums.find(n => !corpus.nums.has(n));
   if (miss) return `The number ${miss} isn't in your material`;
-  const words = [...new Set(t.match(/[a-z]{5,}/g) || [])];
+  // (the words any question is made of say nothing about where its facts came from)
+  const words = [...new Set(t.match(/[a-z]{5,}/g) || [])].filter(w => !AI_GROUND_SKIP.has(w));
   if (words.length >= 4 && words.filter(w => corpus.words.has(w) || corpus.words.has(w.replace(/(ies|es|s|ed|ing)$/, ""))).length / words.length < 0.4) return "Mostly not in your material";
   return "";
 }
@@ -753,7 +774,9 @@ function aiGateQuestions(qs, opts){
     const st = aiKeyTokens(q.stem);
     const on = (q.options || []).map(o => aiKeyTokens(o).join(" ") || String(o).toLowerCase()), same = on.slice().sort().join("|") + "#" + (q.type === "short" ? aiKeyTokens(q.answer).join(" ") : q.correct.map(i => on[i]).sort().join(","));
     if (seen.some(x => aiJaccard(st, x.st) >= 0.75 || (same.length > 3 && x.same === same && aiJaccard(st, x.st) >= 0.45))) { dup++; return; }
-    if (q.type !== "truefalse" && new Set(on).size !== on.length) { bad++; return; }
+    // (two options are the same only if their symbols match too: "x ln x - x" and "x ln x + x" are different answers)
+    const exact = (q.options || []).map(o => String(o).toLowerCase().replace(/\s+/g, ""));
+    if (q.type !== "truefalse" && new Set(exact).size !== exact.length) { bad++; return; }
     seen.push({st, same});
     q.check = opts.corpus ? aiGroundNote(q.stem + " " + (q.type === "short" ? q.answer : q.correct.map(i => q.options[i]).join(" ")), opts.corpus) : "";
     out.push(q);
@@ -1550,7 +1573,8 @@ function aiCleanQuestions(list, tidy){
   const out = [];
   (Array.isArray(list) ? list : []).forEach(q => {
     const type = ["single", "multiple", "order", "truefalse", "short"].includes(q.type) ? q.type : "single";
-    const stem = tidy(q.stem); if (!stem) return;
+    // the app shows "Select all that apply" over such a question, so the stem doesn't say it again
+    const stem = type === "multiple" ? (tidy(q.stem).replace(/^\s*\(?select all that apply[.:)]*\s*/i, "").replace(/\s*\(?\bselect all that apply[.)]*\s*$/i, "").trim() || tidy(q.stem)) : tidy(q.stem); if (!stem) return;
     let options = (Array.isArray(q.options) ? q.options : []).map(o => tidy(o)).filter(Boolean);
     if (type === "truefalse") options = ["True", "False"];
     let correct = (Array.isArray(q.correct) ? q.correct : []).map(Number).filter(i => Number.isInteger(i) && i >= 0 && i < options.length);
@@ -1565,10 +1589,29 @@ function aiCleanQuestions(list, tidy){
     out.push({id: uid(), type, stem, options: type === "short" ? [] : options, correct: type === "short" ? [] : (type === "multiple" ? [...new Set(correct)].sort((a, b) => a - b) : correct),
       answer: type === "short" ? (answer || options[correct[0]]) : "", rationale: tidy(q.rationale), notes, topic: String(q.topic || "").trim(), source: String(q.source || "").trim(), update: String(q.update || "").trim(), hint: tidy(q.hint || "").slice(0, 300)});
   });
+  aiSpreadKey(out);
   return out;
 }
-const AI_RULES = "Use only the provided course material (and standard facts that agree with it). If the material is thin on a topic, skip it rather than invent details. Match the student's requested style exactly. Write clearly for a university student. Return JSON only.";
-const AI_QUIZ_SYSTEM = "You write high-quality practice exam questions. Question types: 'single' (one best answer, usually 4 options), 'multiple' (select all that apply: 5 or 6 options, 2 or more correct; start or end the stem with 'Select all that apply.'), 'order' (4 to 6 steps listed in scrambled order; 'correct' lists the option indexes in the right order), 'truefalse' (options exactly ['True','False']), and 'short' (a brief typed answer in 'answer'). 'correct' holds zero-based option indexes. Every question gets a rationale explaining why the answer is right and why the others are wrong, and 'optionNotes' with one short note per option. The student's style instructions decide the mix of question types, the stem length and format (passages, vignettes, case data, calculations) and the difficulty, so follow them exactly, including a custom format they describe in their own words. If they name an exam (AP, MCAT, USMLE, NCLEX, HESI, bar exam, CPA, FE, a professor's midterm and so on), follow that exam's format and conventions; for example, NCLEX style uses client-centered stems about what the nurse should do, with priority, first-action, safety and delegation questions and select-all-that-apply items. When no style is given, mix types sensibly. Avoid trivia and 'all of the above' or 'none of the above'. Spread questions across the whole material. Write the questions, answers and rationales with the material's own terms, definitions and phrasing, so they read like the student's notes and slides. Put the slide or page in 'source'. " + AI_RULES;
+/* A model tends to put the right answer in the same place every time (always the first option, or always B), and a student
+   soon notices. When most one-answer questions of a set share their answer's place, the options of the choice questions are
+   put in a random order, with the key and the per-option notes moved along. Options that name places ("all of the above",
+   "both A and C") stay as written. */
+function aiSpreadKey(qs){
+  const one = qs.filter(q => q.type === "single" && q.options.length >= 3); if (one.length < 3) return;
+  const at = {}; one.forEach(q => { at[q.correct[0]] = (at[q.correct[0]] || 0) + 1; });
+  if (Math.max(...Object.values(at)) / one.length < 0.6) return;
+  const PLACE = /\b(all|none|any|both|neither|either|each|two|three) of (the|these) (above|below|options|answers|choices|statements)\b|\b(both|neither|only) [a-f]\b|\b[a-f] (and|or|&) [a-f]\b|\b(above|preceding|previous) (answers?|options?|choices?)\b/i;
+  qs.forEach(q => {
+    if ((q.type !== "single" && q.type !== "multiple") || q.options.some(o => PLACE.test(o))) return;
+    const idx = q.options.map((_, i) => i);
+    for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    const was = new Set(q.correct);
+    q.options = idx.map(i => q.options[i]); if (q.notes.length === idx.length) q.notes = idx.map(i => q.notes[i]);
+    q.correct = idx.map((i, k) => was.has(i) ? k : -1).filter(k => k >= 0);
+  });
+}
+const AI_RULES = "Use only the provided course material (and standard facts that agree with it). Write everything in the language the material is written in, unless the student's instructions name another language. If the material is thin on a topic, skip it rather than invent details. Match the student's requested style exactly. Write clearly for a university student. Return JSON only.";
+const AI_QUIZ_SYSTEM = "You write high-quality practice exam questions. Question types: 'single' (one best answer, usually 4 options), 'multiple' (select all that apply: 5 or 6 options, 2 or more correct; the app itself shows 'Select all that apply', so never write that in the stem), 'order' (4 to 6 steps listed in scrambled order; 'correct' lists the option indexes in the right order), 'truefalse' (options exactly ['True','False']), and 'short' (a brief typed answer in 'answer'). 'correct' holds zero-based option indexes. Every question gets a rationale explaining why the answer is right and why the others are wrong, and 'optionNotes' with one short note per option. In the rationale, hints and notes, name an option by what it says, never by its index, number or letter (the app shuffles the options). Ask about the subject itself, never about 'the notes', 'the sheet', 'the slides' or 'the material'. The student's style instructions decide the mix of question types, the stem length and format (passages, vignettes, case data, calculations) and the difficulty, so follow them exactly, including a custom format they describe in their own words. If they name an exam (AP, MCAT, USMLE, NCLEX, HESI, bar exam, CPA, FE, a professor's midterm and so on), follow that exam's format and conventions; for example, NCLEX style uses client-centered stems about what the nurse should do, with priority, first-action, safety and delegation questions and select-all-that-apply items. When no style is given, mix types sensibly. Avoid trivia and 'all of the above' or 'none of the above'. Spread questions across the whole material. Write the questions, answers and rationales with the material's own terms, definitions and phrasing, so they read like the student's notes and slides. Put the slide or page in 'source'. " + AI_RULES;
 // One more try when the answer came back garbled or cut off to nothing
 async function aiRetry(fn){ try { return await fn(); } catch(e) { if (e && (e.code === "bad" || e.code === "long")) return await fn(); throw e; } }
 const AI_GROUND = "Ground every item in the facts of the material above, in the material's own wording: keep its terms, definitions and phrasing as written. Never add a fact, number, date, example or definition that is not in the material, and skip a topic rather than guess. Write in the same language as the material. Plain text only (no markdown or HTML). Write simple chemistry and math directly, like H₂O, CO₂, x², Δ, →; write anything harder (fractions, roots, integrals, sums, limits, vectors, matrices, reactions with conditions) in LaTeX between single dollar signs, like $\\frac{a}{b}$, $\\int_0^1 x\\,dx$ or $\\ce{2H2 + O2 -> 2H2O}$, because the app draws it as math. The 'source' field is required: the slide number or page (like 'Slide 12' or 'p. 4'), or the section heading when the material has no pages.";
@@ -2054,14 +2097,14 @@ async function aiMakeStudySet(opts, onStatus){
   // made by the free AI on this computer: a draft to look over (aiDraftHtml)
   out.draft = aiOnDevice() && !fromCloud;
   if (missedParts) out.notes.push(`${missedParts} part${missedParts === 1 ? "" : "s"} of your material couldn't be turned into cards or questions this time.`);
-  if (cards) { const r = res[k++], g = aiGateCards(r.data.cards, {max: nCards ? Math.ceil(nCards * 1.2) : 60, corpus, copy}); out.cards = g.cards; out.title = aiTidyText(r.data.deckTitle); out.truncated = out.truncated || r.truncated;
+  if (cards) { const r = res[k++], g = aiGateCards(r.data.cards, {max: nCards ? nCards : 60, corpus, copy}); out.cards = g.cards; out.title = aiTidyText(r.data.deckTitle); out.truncated = out.truncated || r.truncated;
     const dr = []; if (g.dropped.dup) dr.push(g.dropped.dup + " repeated"); if (g.dropped.long) dr.push(g.dropped.long + " too long for one card"); if (g.dropped.empty) dr.push(g.dropped.empty + " incomplete"); if (dr.length) out.notes.push("Left out " + dr.join(", ") + " flashcard" + (g.dropped.dup + g.dropped.long + g.dropped.empty === 1 ? "" : "s") + ".");
     const vague = g.dropped.vague + (r.vague || 0);
     if (vague) out.notes.push(`Left out ${vague} flashcard${vague === 1 ? "" : "s"} that pointed to your notes instead of giving the answer.`);
     if (r.unsup) out.notes.push(`Left out ${r.unsup} flashcard${r.unsup === 1 ? "" : "s"} that didn't hold up when checked against your material.`);
     if (r.fixed) out.notes.push(`Corrected ${r.fixed} answer${r.fixed === 1 ? "" : "s"} after checking them against your material.`);
     if (g.dropped.copied) out.notes.push(`Left out ${g.dropped.copied} flashcard${g.dropped.copied === 1 ? "" : "s"} that copied your material word for word instead of restating it.`); }
-  if (quiz) { const r = res[k++], g = aiGateQuestions(aiCleanQuestions(r.data.questions), {max: Math.ceil(nQuiz * 1.2), corpus, copy}); out.questions = g.questions; out.quizTitle = aiTidyText(r.data.title); out.truncated = out.truncated || r.truncated;
+  if (quiz) { const r = res[k++], g = aiGateQuestions(aiCleanQuestions(r.data.questions), {max: nQuiz, corpus, copy}); out.questions = g.questions; out.quizTitle = aiTidyText(r.data.title); out.truncated = out.truncated || r.truncated;
     if (r.wrong) out.notes.push(`Left out ${r.wrong} question${r.wrong === 1 ? "" : "s"} whose answer didn't hold up when checked against your material.`);
     if (g.dropped.dup + g.dropped.bad) out.notes.push(`Left out ${g.dropped.dup + g.dropped.bad} repeated or malformed question${g.dropped.dup + g.dropped.bad === 1 ? "" : "s"}.`);
     if (g.dropped.copied) out.notes.push(`Left out ${g.dropped.copied} question${g.dropped.copied === 1 ? "" : "s"} that copied your material word for word instead of restating it.`); }
@@ -2595,7 +2638,7 @@ function viewAiQuiz(){
   }
   const verdict = a ? (a.correct ? (a.partial && a.partial.close ? "Close enough, counted as correct." : "Correct.") : q.type === "multiple" && a.partial ? `Not quite. You found ${a.partial.hit} of ${a.partial.of} correct answers${a.partial.extra ? ` and picked ${a.partial.extra} wrong one${a.partial.extra === 1 ? "" : "s"}` : ""}.` : "Not quite.") : "";
   const aiFb = f.aiFb && f.aiFb[f.i];
-  const fb = a ? `<div class="feedback ${a.correct ? "ok" : "no"}" role="status"><b>${a.partial && a.partial.partly ? "Partly right." : verdict}</b>${q.type === "short" && !a.correct ? ` The answer is <span class="ans">${esc(q.answer)}</span>. <button class="link-btn" data-act="ai-override">I Was Right</button>` : ""}${aiFb ? `<p class="ai-fb">${AI_ICON}${esc(aiFb)}</p>` : ""}</div>
+  const fb = a ? `<div class="feedback ${a.correct ? "ok" : "no"}" role="status"><b>${a.partial && a.partial.partly ? "Partly right." : verdict}</b>${q.type === "short" && !a.correct ? ` The answer is <span class="ans">${esc(String(q.answer).replace(/[.\s]+$/, ""))}</span>. <button class="link-btn" data-act="ai-override">I Was Right</button>` : ""}${aiFb ? `<p class="ai-fb">${AI_ICON}${esc(aiFb)}</p>` : ""}</div>
       ${q.rationale ? `<div class="rationale"><span class="face-label">Rationale</span><p>${esc(q.rationale)}</p>${q.source ? `<span class="mini">From ${esc(q.source)}</span>` : ""}</div>` : ""}
       ${explainHtml(`q|${f.deckId}|${f.quizId}|${q.id}`, q.type === "short" ? a.given : "")}
       <div class="row-actions"><button class="btn primary" data-act="ai-next" id="aiNext">${f.i + 1 < f.qs.length ? "Next Question" : "See Results"}</button></div>` : "";

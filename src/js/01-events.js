@@ -138,7 +138,8 @@ document.addEventListener("click", e => {
     case "nudge-later": try { localStorage.setItem("studioso:nudge", String(Date.now())); } catch(err) {} render(); break;
     case "today-h": { const v = Math.max(0, Math.min(16, todayHours() + Number(id))); setTodayHours(v); render(); break; }
     case "today-set": { const v = Math.max(0, Math.min(16, Number(id) || 0)); setTodayHours(v); toast(`Today's study time is now ${fmtHM(v)}`); render(); break; }
-    case "busy-hide": try { localStorage.setItem("studyboard:busyHide", todayISO()); } catch (err) {} render(); break;
+    case "busy-hide": try { localStorage.setItem("studyboard:busyHide", todayISO()); if (id) localStorage.setItem("studyboard:crunchHide", todayISO() + "|" + id); } catch (err) {} render(); break;
+    case "crunch-hide": try { localStorage.setItem("studyboard:crunchHide", todayISO() + "|" + id); } catch (err) {} render(); break;
     case "gap-hide": { try { const k = "studyboard:gapHide", o = JSON.parse(localStorage.getItem(k) || "{}") || {}; o[id] = todayISO(); localStorage.setItem(k, JSON.stringify(o)); } catch (err) {} render(); break; }
     case "closed-ok": { try { const k = "studyboard:closedSeen", o = JSON.parse(localStorage.getItem(k) || "{}") || {}; o[id] = Date.now(); Object.keys(o).forEach(x => { if (!state.tasks[x]) delete o[x]; }); localStorage.setItem(k, JSON.stringify(o)); } catch (err) {} render(); break; }
     case "focus-toggle": ui.focusOpen = !ui.focusOpen; render(); break;
@@ -404,12 +405,13 @@ $("#searchInput").addEventListener("keydown", e => { if (e.key === "Escape") tog
 let drag = null;
 document.addEventListener("pointerdown", e => {
   // a drag left open (its finger's end never came through) is finished by the next tap, so the page never stays stuck
-  if (drag && e.pointerId !== drag.pid) { clearTimeout(drag.timer); if (drag.started) { endDrag(drag.kind === "card"); return; } drag = null; }
+  if (drag && e.pointerId !== drag.pid) { clearTimeout(drag.timer); if (drag.started) { endDrag(drag.kind === "card"); return; } dragLetGo(); }
   if (drag || (e.pointerType === "mouse" && e.button !== 0)) return;
   if (e.target.closest && e.target.closest(".lms-go, .card-check")) return;
   const rotEl = e.target.closest && e.target.closest(".note-rot");
   if (rotEl) {
     const nEl = rotEl.closest(".note");
+    if (nEl) nEl.style.willChange = "translate, transform";
     drag = {kind: "rot", id: rotEl.dataset.rot, el: nEl, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, started: false, touch: e.pointerType !== "mouse", pid: e.pointerId};
     e.preventDefault(); return;
   }
@@ -419,6 +421,9 @@ document.addEventListener("pointerdown", e => {
   if (!cardEl && !barEl && !noteEl) return;
   const el = cardEl || barEl || noteEl;
   drag = {kind: noteEl ? "note" : cardEl ? "card" : "bar", id: noteEl ? noteEl.dataset.note : el.dataset.id, el, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, started: false, touch: e.pointerType !== "mouse", pid: e.pointerId};
+  // a note gets its own layer the moment it's pressed, before it lifts: Safari on iPhone otherwise left the lifted note's shadow
+  // painted where it started, a dark box that stayed behind while it was dragged (endDrag takes the layer away again)
+  if (noteEl) noteEl.style.willChange = "translate, transform";
   if (barEl) {
     const r = barEl.getBoundingClientRect(), edge = Math.min(12, r.width / 3);
     drag.isMs = barEl.classList.contains("ms");
@@ -443,9 +448,11 @@ document.addEventListener("pointermove", e => {
   }
   e.preventDefault();
 }, {passive: false});
-document.addEventListener("pointerup", e => { if (!drag || e.pointerId !== drag.pid) return; clearTimeout(drag.timer); if (drag.started) endDrag(true); else drag = null; });
+// a press that never became a drag (a tap) lets go of the layer the note was given for it
+const dragLetGo = () => { if (drag && drag.el && (drag.kind === "note" || drag.kind === "rot")) drag.el.style.willChange = ""; drag = null; };
+document.addEventListener("pointerup", e => { if (!drag || e.pointerId !== drag.pid) return; clearTimeout(drag.timer); if (drag.started) endDrag(true); else dragLetGo(); });
 // On phones the browser can cancel a long-press drag part way
-document.addEventListener("pointercancel", e => { if (!drag || e.pointerId !== drag.pid) return; clearTimeout(drag.timer); if (drag.started) endDrag(drag.kind === "card" && drag.touch); else drag = null; });
+document.addEventListener("pointercancel", e => { if (!drag || e.pointerId !== drag.pid) return; clearTimeout(drag.timer); if (drag.started) endDrag(drag.kind === "card" && drag.touch); else dragLetGo(); });
 document.addEventListener("touchend", () => { if (drag && drag.started && drag.touch && drag.kind === "card") { clearTimeout(drag.timer); endDrag(true); } });
 // iOS can end a touch it took over with touchcancel instead of touchend: a drag still open then is finished, never left stuck
 document.addEventListener("touchcancel", e => { if (drag && drag.started && drag.touch && !(e.touches && e.touches.length)) { clearTimeout(drag.timer); endDrag(drag.kind === "card"); } });
@@ -751,7 +758,7 @@ function endDrag(ok){
   if (ok && d.started) sbHaptic(d.kind === "note" && d.target === "trash" ? "warning" : "drop", {force: true});
   suppressClick = true; setTimeout(() => { suppressClick = false; }, 400);
   if (d.kind === "rot") {
-    d.el.classList.remove("rotating");
+    d.el.classList.remove("rotating"); d.el.style.willChange = "";
     const n = state.notes[d.id];
     if (!ok || !n || d.rot === n.rot) { render(); return; }
     applyChanges([{kind:"note", id: n.id, after: Object.assign(clone(n), {rot: d.rot})}], "");
@@ -760,7 +767,7 @@ function endDrag(ok){
   if (d.kind === "note") {
     // where it was let go, from what is really under the pointer (the highlight above came from positions measured at the start)
     if (ok) { const u = document.elementFromPoint(d.x, d.y), t = u && u.closest("[data-drop-note]"); d.target = t ? t.dataset.dropNote : null; }
-    d.el.style.translate = ""; d.el.style.left = d.nx + "px"; d.el.style.top = d.ny + "px";
+    d.el.style.translate = ""; d.el.style.willChange = ""; d.el.style.left = d.nx + "px"; d.el.style.top = d.ny + "px";
     document.body.classList.remove("dragging-note");
     $$("[data-drop-note]").forEach(t => t.classList.remove("hot"));
     const n = state.notes[d.id];

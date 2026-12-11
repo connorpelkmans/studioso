@@ -90,12 +90,14 @@ const data = (tasks, settings) => JSON.stringify({v: 2, updated: 1, courses: [{i
           const b = s.querySelector(".sheet-body"), rows = [...s.querySelectorAll(".cush-row")];
           const wide = [...s.querySelectorAll("*")].filter(e => { const r = e.getBoundingClientRect(), br = b.getBoundingClientRect(); return r.width && (r.right > br.right + 1 || r.left < br.left - 1); }).map(e => e.className).slice(0, 4);
           return {title: (s.querySelector("h2") || {}).textContent, sum: s.querySelector(".cush-sum").textContent.replace(/\s+/g, " ").trim(), rows: rows.length, tight: rows.findIndex(r => r.classList.contains("is-tight")), tag: (s.querySelector(".is-tight .cush-tag") || {}).textContent,
-            nums: rows.map(r => [...r.querySelectorAll("dd")].map(d => d.textContent)), fixes: [...s.querySelectorAll(".cush-fix [data-act]")].map(x => x.dataset.act + ":" + x.textContent.trim()), est: !!s.querySelector('.cush-note [data-act="est-open"]'),
+            nums: rows.map(r => [...r.querySelectorAll("dd")].map(d => d.textContent)), dts: rows.map(r => [...r.querySelectorAll("dt")].map(d => d.textContent)), fixes: [...s.querySelectorAll(".cush-fix [data-act]")].map(x => x.dataset.act + ":" + x.textContent.trim()), est: !!s.querySelector('.cush-note [data-act="est-open"]'),
             note: (s.querySelector(".cush-note") || {}).textContent || "", lede: s.querySelector(".cush-lede").textContent, wide, sx: b.scrollWidth - b.clientWidth, sheetW: Math.round(s.getBoundingClientRect().width)};
         });
         if (!dark) {
           ok(sh && sh.title === "Time Cushion" && /short for what's due by Mon, Nov 30/.test(sh.sum), `${w}px sheet: opens with the shortfall and its date: ` + JSON.stringify(sh && sh.sum));
           ok(sh.rows === 3 && sh.tight === 0 && /Tightest/i.test(sh.tag) && /short$/.test(sh.nums[0][2]) && /spare$/.test(sh.nums[2][2]), `${w}px sheet: a row per deadline, the tightest marked: ` + JSON.stringify(sh.nums));
+          ok(sh.dts.every(d => /^Due by (today|\S+( \d+)?)$/.test(d[0]) && /^Time (left today|until \S+( \d+)?)$/.test(d[1])) && sh.dts[0][0] === "Due by Mon" && sh.dts[0][1] === "Time until Mon", `${w}px sheet: each row's figures say they run up to its day: ` + JSON.stringify(sh.dts));
+          ok(/add up/.test(sh.lede) && /including earlier deadlines/.test(sh.lede), `${w}px sheet: the lede says the figures add up`);
           ok(sh.fixes.some(f => /^cush-add:Add \d+h( \d+m)? Today|^cush-add:Add \d+m Today/.test(f)) && sh.fixes.some(f => f === "cush-earlier:Start Earlier"), `${w}px sheet: fixes to add time today and start earlier: ` + JSON.stringify(sh.fixes));
           ok(sh.est && /1 task has no time estimate/.test(sh.note), `${w}px sheet: names the task without an estimate, with a link to Quick Estimates`);
           ok(/next 2 weeks/.test(sh.lede) && /time your work|really takes/.test(sh.lede), `${w}px sheet: says what is counted and the accuracy line: ` + sh.lede);

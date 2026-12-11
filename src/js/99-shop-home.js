@@ -68,8 +68,8 @@
   // first drawing carries its own styles, so the eyes and lids look right even before the bitmap is made
   const compPic = (id, face, big) => {
     try {
-      // big (the Build Your Look preview): the drawing itself, so it stays sharp at any size
-      if (big && window.SBCOMP && SBCOMP.stillUrl) { const u = SBCOMP.stillUrl(id); if (u) return `<span class="sbh-comp" aria-hidden="true"><img class="cp-still" src="${esc(u)}" alt="" decoding="async" draggable="false"></span>`; }
+      // big (the Build Your Look preview): drawn large and alive (98-companion.js stageHtml), so it's sharp and shows what it's like
+      if (big && window.SBCOMP && SBCOMP.stageHtml) { const h = SBCOMP.stageHtml(id); if (h) return `<span class="sbh-comp sbh-comp-live" aria-hidden="true">${h}</span>`; }
       if (window.SBCOMP && SBCOMP.stillHtml) { const h = SBCOMP.stillHtml(id, face ? 40 : 64); if (h) return `<span class="sbh-comp${face ? " face" : ""}" aria-hidden="true">${h}</span>`; }
     } catch (e) {}
     return `<span class="sbh-comp sbh-comp-none"></span>`;
@@ -237,7 +237,8 @@
   }
   // The large preview uses the scene's own picture, not the small bitmap kept for tiles, so it stays sharp
   function sharpPrev(s, dk){
-    const h = skinPreview(s, dk), big = window.SBUI && SBUI.thumbOrig ? SBUI.thumbOrig(s.id, dk) : "";
+    // (a scene theme's still: the large one made for this preview, stills/scene-big, not the small one the lists use)
+    const h = skinPreview(s, dk), big = (window.SBUI && SBUI.thumbOrig ? SBUI.thumbOrig(s.id, dk) : "").replace(/^stills\/scene\//, "stills/scene-big/");
     return big ? h.replace(/(<span class="sp-art[^"]*"[^>]*>\s*<img[^>]*\ssrc=")[^"]+"/, `$1${big}"`) : h;
   }
   function stageHtml(){
@@ -411,7 +412,32 @@
   function fit(){
     const st = dlg.querySelector(".sbh-stage"); if (!st) return;
     const w = st.clientWidth; if (w) st.style.setProperty("--k", (w / 320).toFixed(3));
+    // a scene theme's own animation, as it runs on the board (20-scenes.js), when its pack is here
+    try { if (window.SBSCENE && SBSCENE.live && LOOK) { const box = st.querySelector(".sp-art"), dk = LDARK == null ? dark() : LDARK; if (!SBSCENE.live(box, LOOK.skin, dk)) loopFor(box, LOOK.skin, dk); } } catch (e) {}
   }
+  // A theme whose pack this account can't have yet: a short recording of its animation (stills/loop/, scripts/theme-loops.js),
+  // played over the still, so it's seen moving before it's bought. Muted, looped, and only while Build Your Look shows it; a theme
+  // that doesn't move has none (its still stays), and with animations off it isn't played.
+  let LOOP_EL = null;
+  const NO_LOOP = new Set();
+  function loopFor(box, id, dk){
+    const drop = () => { if (LOOP_EL) { try { LOOP_EL.pause(); LOOP_EL.removeAttribute("src"); LOOP_EL.load(); } catch (e) {} LOOP_EL.remove(); LOOP_EL = null; } };
+    const src = `stills/loop/${id}-${dk ? "d" : "l"}.mp4`;
+    if (!box || !SBSCENE.has(id) || box.querySelector(".sc-live") || !SBSCENE.motionOK() || NO_LOOP.has(src)) { drop(); return; }
+    // the preview redrawn (a pick) gives it a new box: the same video moves into it and goes on from where it was
+    if (LOOP_EL && LOOP_EL.dataset.src === src) { if (LOOP_EL.parentNode !== box) box.appendChild(LOOP_EL); if (LOOP_EL.paused) LOOP_EL.play().catch(() => {}); return; }
+    drop();
+    const v = document.createElement("video");
+    v.className = "sc-loop"; v.dataset.src = src; v.setAttribute("aria-hidden", "true");
+    v.muted = true; v.defaultMuted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.disablePictureInPicture = true; v.preload = "auto";
+    v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
+    v.addEventListener("playing", () => v.classList.add("on"));
+    v.addEventListener("error", () => { NO_LOOP.add(src); if (LOOP_EL === v) LOOP_EL = null; v.remove(); });
+    v.src = src; box.appendChild(v); LOOP_EL = v;
+    v.play().catch(() => {});
+  }
+  // gone with Build Your Look (or the Shop): it stops loading and playing
+  setInterval(() => { if (LOOP_EL && !LOOP_EL.isConnected) { try { LOOP_EL.pause(); LOOP_EL.removeAttribute("src"); LOOP_EL.load(); } catch (e) {} LOOP_EL = null; } }, 1500);
   addEventListener("resize", () => { if (VIEW === "look") fit(); });
   // A category page (See All): a way back to the Shop, with the page's name
   function dress(tab){

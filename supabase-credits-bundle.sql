@@ -14,7 +14,7 @@
 alter table public.studyboard_credit_item_prices drop constraint if exists studyboard_credit_item_prices_kind_check;
 alter table public.studyboard_credit_item_prices add constraint studyboard_credit_item_prices_kind_check check (kind in ('skin', 'sticker', 'card', 'pin', 'note', 'cm', 'aset'));
 alter table public.studyboard_owned_items drop constraint if exists studyboard_owned_items_kind_check;
-alter table public.studyboard_owned_items add constraint studyboard_owned_items_kind_check check (kind in ('skin', 'sticker', 'card', 'pin', 'note', 'cm', 'aset'));
+alter table public.studyboard_owned_items add constraint studyboard_owned_items_kind_check check (kind in ('skin', 'sticker', 'card', 'pin', 'note', 'cm', 'acc', 'aset'));
 -- Only inserted when missing, so a price you change later in the SQL Editor is kept
 insert into public.studyboard_credit_item_prices (kind, credits) values ('cm', 100) on conflict (kind) do nothing;
 

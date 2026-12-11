@@ -361,7 +361,6 @@
             <path d="M57 25C58.4 22.6 61.6 22.6 63 25L94 97C96 101.5 93.5 104 89 104H31C26.5 104 24 101.5 26 97Z" fill="url(#newyear-hat-g)" ${O}/>
             <circle cx="60" cy="38" r="3" fill="#FFD95E" ${OW(1.8)}/><circle cx="52.5" cy="53" r="3.2" fill="#6FD8D0" ${OW(1.8)}/><circle cx="67.5" cy="53" r="3.2" fill="#FFD95E" ${OW(1.8)}/>
             <circle cx="42" cy="84" r="2" fill="#FFE3EC" opacity=".9"/><circle cx="80" cy="91" r="1.8" fill="#FFE3EC" opacity=".9"/>
-            <path d="M52 32Q47 44 43.5 58" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" opacity=".8"/>
             <rect x="22" y="96" width="76" height="11" rx="5.5" fill="#FFF6DC" ${O}/>
             <path d="M28 101.5H40M47 101.5H73M80 101.5H92" stroke="#F5C451" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 7"/>`,
           armL: {svg: `<ellipse cx="29" cy="86" rx="4.8" ry="6.4" transform="rotate(28 29 86)" fill="#F07AA0" ${O}/>`, pivot: [36, 83]},
@@ -573,8 +572,7 @@
           wingR: {svg: `<path d="M85.5 54C93.5 41 107.5 37 111.5 43C114.5 49 109.5 53 105.5 54C111.5 57 110.5 64 103.5 64C101.5 68 93.5 68 87.5 63Z" fill="#FFFFFF" ${OW(2.4)}/><path d="M89.5 57Q99.5 54 106.5 49M90.5 61Q97.5 61 103 59.5" fill="none" stroke="#F7C2D3" stroke-width="1.7" stroke-linecap="round"/>`, pivot: [85.5, 57]},
           body: `${RG("valentines-heart-g", [[0, "#FFD0E0"], [0.55, "#FF8FB4"], [1, "#E8466E"]], 0.4, 0.35, 0.72)}
             <path d="M60 49C53.1 35.8 27.2 33.5 24.9 54.8C23.8 73.2 42.8 87 60 102.5C77.2 87 96.2 73.2 95.1 54.8C92.8 33.5 66.9 35.8 60 49Z" fill="url(#valentines-heart-g)" ${O}/>
-            <path d="M32.4 56Q33 45.6 42.2 42.2" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><circle cx="33.5" cy="64" r="2.07" fill="#fff"/>
-            <path d="M50.8 91.6Q60 98.5 69.2 91.6" fill="none" stroke="#D8305A" stroke-width="2.2" stroke-linecap="round" opacity=".45"/>`,
+            <path d="M32.4 56Q33 45.6 42.2 42.2" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><circle cx="33.5" cy="64" r="2.07" fill="#fff"/>`,
           armL: {svg: `<ellipse cx="29" cy="76.7" rx="5.06" ry="6.67" transform="rotate(30 29 76.7)" fill="#FF9DBD" ${O}/>`, pivot: [35.9, 73.2]},
           armR: {svg: `<ellipse cx="91" cy="76.7" rx="5.06" ry="6.67" transform="rotate(-30 91 76.7)" fill="#FF9DBD" ${O}/>`, pivot: [84.2, 73.2]}
         },

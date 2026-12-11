@@ -26,7 +26,25 @@
           courseName: htmlLine(cr ? cr.name : (bc.name || "")), color: cr ? cr.color : "#8A94A6"});
       });
     });
+    lecItems().forEach(n => out.push(n));
     return out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  }
+  /* What a lecturer said in a recorded class (99-lecture-chain.js keeps it on the lecture as lec.ann) is an announcement
+     too. Each one names the lecture it came from and opens it. */
+  const KIND = {exam: "Exam", quiz: "Quiz", assignment: "Assignment", reading: "Reading", lab: "Lab"};
+  function lecItems(){
+    const out = [];
+    Object.values(state.files || {}).forEach(f => {
+      const A = f && f.folderId === "lectures" && !f.trashed && !f.deleted && f.lec && Array.isArray(f.lec.ann) ? f.lec.ann : null; if (!A) return;
+      const cr = f.courseId ? state.courses[f.courseId] : null, t = Number(f.created) || Date.parse(f.created) || f.lec.annAt || 0, day = t ? iso(new Date(t)) : "";
+      A.forEach((a, i) => {
+        if (!a || !a.what) return;
+        out.push({key: "lec|" + f.id + "|" + String(a.what).toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) + "|" + (a.date || ""), id: f.id + ":" + i, ou: "", lec: f.id, lecName: f.name || "Lecture", lecDay: day,
+          title: String(a.what) + (a.date ? ` · ${a.moved ? "now " : ""}${fmtShort(a.date)}` : ""), text: String(a.note || ""), long: false, date: t ? new Date(t).toISOString() : "", url: "", due: a.date || "", kind: KIND[a.kind] || "",
+          plat: "Said in class", cid: cr ? cr.id : "", course: cr ? courseLabel(cr) : "No Class", courseName: cr ? cr.name : "", color: cr ? cr.color : "#8A94A6"});
+      });
+    });
+    return out;
   }
   // Past FRESH_DAYS an announcement never counts as new, so Mark Unread would do nothing there
   const canUnread = n => !n.date || Date.parse(n.date) > Date.now() - FRESH_DAYS * 864e5;
@@ -34,7 +52,7 @@
   const unread = () => { const rs = readSet(); return items().filter(n => isNew(n, rs)).length; };
   window.SBANN = {items, info: key => { try { return AUTO_ON && autoFeatOn("news") && AUTO.ann && AUTO.ann[key] || null; } catch(e) { return null; } }};
   function badge(){
-    const on = plats().length > 0, n = on ? unread() : 0;
+    const on = plats().length > 0 || lecItems().length > 0, n = on ? unread() : 0;
     $$(".ann-btn").forEach(b => {
       b.hidden = !on;
       const dot = b.querySelector(".ann-n"); if (dot) { dot.hidden = !n; dot.textContent = n > 9 ? "9+" : String(n); }
@@ -63,16 +81,16 @@
     const rs = readSet(), all = items(), np = plats();
     const nUn = all.filter(n => isNew(n, rs)).length;
     const groups = [];
-    all.forEach(n => { const k = n.cid || n.plat + n.ou; let g = groups.find(x => x.k === k); if (!g) groups.push(g = {k, name: n.course, full: n.courseName, color: n.color, list: []}); g.list.push(n); });
+    all.forEach(n => { const k = n.cid || (n.lec ? "lec:none" : n.plat + n.ou); let g = groups.find(x => x.k === k); if (!g) groups.push(g = {k, name: n.course, full: n.courseName, color: n.color, list: []}); g.list.push(n); });
     groups.forEach(g => { g.un = g.list.filter(n => isNew(n, rs)).length; });
     groups.sort((a, b) => (!!b.un - !!a.un) || String(b.list[0].date).localeCompare(String(a.list[0].date)));
     if (tab !== HOME && !groups.some(g => g.k === tab)) tab = HOME;
     const cur = groups.find(g => g.k === tab);
     const row = (n, chip) => { const un = isNew(n, rs), when = n.date && !isNaN(Date.parse(n.date)) ? rel(n.date) : "";
       const ai = window.SBANN.info(n.key), AB = ai && ai.imp ? `<p class="ann-ai"><span class="ann-attn">Needs attention</span> ${ai.sum ? esc(ai.sum) : ""}</p>` : "";
-      return `<li class="${un ? "unread" : ""}${ai && ai.imp ? " attn" : ""}">${chip ? `<span class="ann-chip" style="--c:${esc(n.color)}"${n.courseName && n.courseName !== n.course ? ` title="${esc(n.courseName)}"` : ""}><span class="sd"></span>${esc(n.course)}</span>` : ""}<b>${esc(n.title)}</b><span class="mini">${esc(n.plat)}${when ? ` · <span title="${esc(fmtShort(iso(new Date(n.date))))}">${esc(when)}</span>` : ""}${un ? " · New" : ""}</span>${AB}
+      return `<li class="${un ? "unread" : ""}${ai && ai.imp ? " attn" : ""}">${chip ? `<span class="ann-chip" style="--c:${esc(n.color)}"${n.courseName && n.courseName !== n.course ? ` title="${esc(n.courseName)}"` : ""}><span class="sd"></span>${esc(n.course)}</span>` : ""}<b>${esc(n.title)}</b>${n.lec ? `<span class="ann-lec"><span>Said in class · from the lecture <button type="button" class="link-btn" data-act="ann-lec" data-key="${esc(n.key)}" data-id="${esc(n.lec)}">“${esc(n.lecName)}”</button>${n.lecDay ? `, ${esc(fmtShort(n.lecDay))}` : ""}</span></span>` : ""}<span class="mini">${esc(n.lec ? (n.kind || "Announcement") : n.plat)}${when ? ` · <span title="${esc(fmtShort(iso(new Date(n.date))))}">${esc(when)}</span>` : ""}${un ? " · New" : ""}</span>${AB}
         ${n.text ? (n.text.length > 200 || n.long ? `<details><summary><span class="ann-pre">${esc(n.text.slice(0, 120).replace(/\s+/g, " "))}… Read more</span><span class="ann-less">Show less</span></summary><p class="ann-txt">${esc(n.text)}${n.long ? "…" : ""}</p></details>` : `<p class="ann-txt">${esc(n.text)}</p>`) : ""}
-        <span class="bs-btns">${n.url ? `<button type="button" class="btn small" data-act="ann-go" data-key="${esc(n.key)}" data-url="${esc(n.url)}">Open in ${esc(n.plat)}</button>` : ""}${un || canUnread(n) ? `<button type="button" class="btn small" data-act="ann-read" data-key="${esc(n.key)}">${un ? "Mark Read" : "Mark Unread"}</button>` : ""}</span></li>`; };
+        <span class="bs-btns">${n.lec ? `<button type="button" class="btn small" data-act="ann-lec" data-key="${esc(n.key)}" data-id="${esc(n.lec)}">Open Lecture</button>` : ""}${n.url ? `<button type="button" class="btn small" data-act="ann-go" data-key="${esc(n.key)}" data-url="${esc(n.url)}">Open in ${esc(n.plat)}</button>` : ""}${un || canUnread(n) ? `<button type="button" class="btn small" data-act="ann-read" data-key="${esc(n.key)}">${un ? "Mark Read" : "Mark Unread"}</button>` : ""}</span></li>`; };
     const opt = (k, label, un) => `<option value="${esc(k)}"${tab === k ? " selected" : ""}>${esc(label)}${un ? ` · ${un} new` : ""}</option>`;
     let panel;
     if (!all.length) panel = "";
@@ -90,10 +108,10 @@
     const lc = lastChecked();
     openSheet(`<div class="sheet ann-sheet">${bandHead("Class Announcements", SH_IC.bell, "var(--accent-band,var(--accent))")}
       <div class="sheet-body">
-        ${np.length ? `<p class="mini ann-bar">${nUn ? `${nUn} unread` : "All caught up"}${lc ? ` · checked ${esc(ago(lc))}` : ""}</p>` : ""}
-        ${np.length || all.length ? `<div class="ann-ctl">${all.length ? `<select class="ann-sel" id="annSel" aria-label="Show announcements for" aria-controls="annPanel">${opt(HOME, "All Classes", 0)}${groups.map(g => opt(g.k, g.name, g.un)).join("")}</select>` : ""}${np.length ? `${nUn ? `<button type="button" class="btn small" data-act="ann-readall">Mark All Read</button>` : ""}<button type="button" class="btn small" data-act="ann-check"${st.busy ? " disabled" : ""}>${st.busy ? "Syncing…" : "Sync"}</button>` : ""}</div>` : ""}${np.length ? status : ""}
+        ${np.length || all.length ? `<p class="mini ann-bar">${nUn ? `${nUn} unread` : "All caught up"}${lc ? ` · checked ${esc(ago(lc))}` : ""}</p>` : ""}
+        ${np.length || all.length ? `<div class="ann-ctl">${all.length ? `<select class="ann-sel" id="annSel" aria-label="Show announcements for" aria-controls="annPanel">${opt(HOME, "All Classes", 0)}${groups.map(g => opt(g.k, g.name, g.un)).join("")}</select>` : ""}${nUn ? `<button type="button" class="btn small" data-act="ann-readall">Mark All Read</button>` : ""}${np.length ? `<button type="button" class="btn small" data-act="ann-check"${st.busy ? " disabled" : ""}>${st.busy ? "Syncing…" : "Sync"}</button>` : ""}</div>` : ""}${np.length ? status : ""}
         ${all.length ? `<div id="annPanel" role="tabpanel" aria-labelledby="annSel" tabindex="0">${panel}</div>` : ""}
-        ${!np.length ? `<div class="empty"><strong>No School Site Connected</strong>Connect Brightspace, Canvas or Blackboard in Settings and your class announcements show up here.</div>` : !all.length ? `<div class="empty"><strong>No Announcements Yet</strong>When your instructors post one, it shows up here after the next sync. ${bsDesk() ? "Press Check Now to look right away." : "Announcements come in through the Studyboard School Sync extension or the Studyboard app."}</div>` : ""}
+        ${!np.length ? (all.length ? `<p class="mini ann-foot">These came from your recorded lectures. Connect your school site in Settings to see what your instructors post there too.</p>` : `<div class="empty"><strong>No School Site Connected</strong>Connect Brightspace, Canvas or Blackboard in Settings and your class announcements show up here. Anything a lecturer announces in a class you record shows up here too.</div>`) : !all.length ? `<div class="empty"><strong>No Announcements Yet</strong>When your instructors post one, it shows up here after the next sync. ${bsDesk() ? "Press Check Now to look right away." : "Announcements come in through the Studyboard School Sync extension or the Studyboard app."}</div>` : ""}
       </div></div>`);
     if (!dlg.open) dlg.showModal();
     const b = dlg.querySelector(".ann-sheet .sheet-body"); if (b && top) b.scrollTop = top;
@@ -146,6 +164,7 @@
       case "ann-read": { const rs = readSet(), n = items().find(x => x.key === el.dataset.key); if (n) mark(n.key, isNew(n, rs)); else mark(el.dataset.key, !rs.has(el.dataset.key)); sheet(); return true; }
       case "ann-readall": items().forEach(n => readSet().add(n.key)); saveRead(); sheet(); return true;
       case "ann-go": mark(el.dataset.key, true); openOutside(el.dataset.url); sheet(); return true;
+      case "ann-lec": { mark(el.dataset.key, true); const id = el.dataset.id; if (!state.files[id]) { sheet(); return true; } if (dlg.open) dlg.close(); badge(); setTimeout(() => { if (window.SBLEC) { const b = document.createElement("button"); b.hidden = true; b.dataset.act = "lec-view"; b.dataset.id = id; document.body.appendChild(b); b.click(); b.remove(); } else fileSheet(state.files[id]); }, 0); return true; }
       case "ann-setup": { const L = plats().find(x => x.P.id === el.dataset.plat); if (L) { dlg.close(); L.bsSheet(); } return true; }
       case "ann-check": check(); return true;
     }

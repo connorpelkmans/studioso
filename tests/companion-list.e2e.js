@@ -38,7 +38,7 @@ const act = (p, a, id) => p.evaluate(([a, i]) => { const b = document.createElem
     const box = await p.evaluate(async () => { const i = document.querySelector(".cp-all img.cp-still"); i.scrollIntoView({block: "center"}); await i.decode().catch(() => {}); const b = i.parentElement.getBoundingClientRect(); return {w: Math.round(b.width), h: Math.round(b.height), nat: i.naturalWidth}; });
     ok(box.w === 64 && box.h === 64 && box.nat >= 83, "pictures keep the 64px tile size with a sharp bitmap: " + JSON.stringify(box));
     await p.waitForTimeout(2200);
-    const saved = await p.evaluate(async () => { const v = await SBUI.cacheGet("studyboard:compStills:v2"); return v ? Object.keys(v).length : 0; });
+    const saved = await p.evaluate(async () => { const v = await SBUI.cacheGet("studyboard:compStills:v3"); return v ? Object.keys(v).length : 0; });
     ok(saved >= total, `bitmaps are saved for next time (${saved} of ${total})`);
 
     // Change Companion: other themes' companions are still pictures too (no live animation per tile)

@@ -167,7 +167,8 @@
   const RARITY_NAME = {common: "Common", uncommon: "Uncommon", rare: "Rare", exotic: "Epic", legendary: "Legendary", mythic: "Mythical"};
   // What each rarity costs in Studyboard Credits (98-0study-credits.js has how credits are earned and how long each takes)
   const PRICE = {common: 100, uncommon: 200, rare: 300, exotic: 500, legendary: 1000, mythic: 2000};
-  const MORE = (typeof COMP_ACC_MORE === "function" ? COMP_ACC_MORE({OUT, WEAR, INK}) : []).filter(a => RARITY.includes(a.rarity) && !ACC.some(x => x.id === a.id));
+  // the Gifted Set (98-acc-vip.js): only for accounts the owner gave them to (isEarned below)
+  const MORE = (typeof COMP_ACC_MORE === "function" ? COMP_ACC_MORE({OUT, WEAR, INK}) : []).concat(typeof COMP_ACC_VIP === "function" ? COMP_ACC_VIP({OUT, WEAR, INK}) : []).filter(a => RARITY.includes(a.rarity) && !ACC.some(x => x.id === a.id));
   const MORE_BY = {};
   MORE.forEach(a => {
     MORE_BY[a.id] = a; ACC_SLOT[a.id] = a.slot;
@@ -177,7 +178,7 @@
     // the art for the wardrobe's tile and the new-prop reveal (a face item is drawn for eyes 22 apart)
     ACC_ART[a.id] = a.slot === "face" ? a.art(faceFit({lx: -11, rx: 11, y: 0, r: 4.4})) : a.slot === "neck" ? (a.back ? a.back(21) : "") + a.art(21) + (a.over ? a.over(21) : "") : a.art();
     // a prize-wheel-only item (wheel: true) is never sold and stays hidden until won, like a gift
-    ACC.push({id: a.id, name: a.name, rarity: a.rarity, slot: a.slot, gift: !!a.gift || !!a.wheel, wheel: !!a.wheel, giftNote: a.wheel ? "only won on the prize wheel (when the wheel's Legendary comes up, there's a 1 in 100 chance a Mythical takes its place, and this is it)" : a.giftNote});
+    ACC.push({id: a.id, name: a.name, rarity: a.rarity, slot: a.slot, gift: !!a.gift || !!a.wheel, wheel: !!a.wheel, vip: !!a.vip, giftNote: a.vip ? "a special gift" : a.wheel ? "only won on the prize wheel (when the wheel's Legendary comes up, there's a 1 in 100 chance a Mythical takes its place, and this is it)" : a.giftNote});
   });
   // every prop is priced by its rarity, bought with earned credits, never Pro
   ACC.forEach(a => { a.price = PRICE[RARITY.includes(a.rarity) ? a.rarity : "common"]; });
@@ -193,7 +194,7 @@
   const rarityOf = a => a && RARITY.includes(a.rarity) ? a.rarity : "common";
   const rarityTag = a => `<span class="cp-rar cp-rar-${rarityOf(a)}">${RARITY_NAME[rarityOf(a)]}</span>`;
   // the wardrobe's sections, by where a thing is worn
-  const ACC_GROUPS = [["Hats", ["head"]], ["Eyewear", ["face"]], ["Neckwear", ["neck"]], ["Chest", ["chest", "back"]]];
+  const ACC_GROUPS = [["Hats", ["head"]], ["Eyewear", ["face"]], ["Neckwear", ["neck"]], ["Chest", ["chest", "back"]], ["Hair", ["hair", "facial"]]];
   const slotOf = id => ACC_SLOT[id] || id;
   const TINTS = ["#E5484D", "#F2994A", "#FFD35A", "#4CB782", "#2FB5C9", "#5A95FF", "#8E6BE0", "#FF7A9C", "#8B6A4F", "#3A3450", "#FFFFFF"];
   const hexOk = v => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
@@ -256,6 +257,13 @@
     const cA = A.cape, capeBack = Array.isArray(cA) && pt(cA) && num(cA[3]) && num(cA[4]) ? (worn.includes("cape") ? `<g class="cp-acc cp-acc-cape"${tintOf("cape") ? ` style="--cp-wear:${tintOf("cape")}"` : ""}>${at([cA[0], cA[1], cA[2]], patd("cape", capeArt(f1(cA[3] / 2 / cA[2]), f1(cA[4] / 2 / cA[2]))))}</g>` : "")
       : capePart(wrapW ? capeArt(collarAt(capeA[2]), drapeW ? f1((drapeW / 2 + 5) / capeA[2]) : 0) : ACC_ART.cape);
     const headWorn = worn.some(id => slotOf(id) === "head");
+    // where the Gifted Set's hair, veil, earmuffs and facial hair go (98-acc-vip.js): the top of the head and its hat scale,
+    // how wide the sides reach (the body at the neck, or a separate head's own width) and how far long hair hangs
+    const vipG = (() => { const T = pt(A.top) ? A.top : [60, 24, 1], s = num(T[2]) ? T[2] : 1, hw = 17 * s, e = c.eyes || {}, m = c.mouth || {};
+      return {cx: T[0], y0: T[1], s, hw, W: hasHead ? 21 * s : Math.max(hw + 3, wrapW ? wrapW / 2 + 2 : 20 * s), yb: na[1] + (hasHead ? 22 * s : 12),
+        ey: num(e.y) ? e.y : T[1] + 28, er: num(e.r) ? e.r : 4, lx: num(e.lx) ? e.lx : T[0] - 12, rx: num(e.rx) ? e.rx : T[0] + 12, mx: num(m.x) ? m.x : T[0], my: num(m.y) ? m.y : (num(e.y) ? e.y + 12 : T[1] + 40), mw: num(m.w) ? m.w : 3}; })();
+    const vipOn = MORE.filter(a => a.vip && worn.includes(a.id));
+    const vipBack = vipOn.filter(a => a.back).map(a => acc(a.id, [0, 0, 1], a.back(vipG))).join("");
     const headRot = rot.head ? `;transform:rotate(${rot.head}deg)` : "";
     const hands = pt(A.hands) ? A.hands : [60, 92];
     // the blush stays inside the face's outline (never over wings, arms, ears or the outline itself)
@@ -287,11 +295,11 @@
     const ck = cheeksSvg(c), skin = ck ? shape(hasHead ? partSvg(P.head) : partSvg(P.body)) + shape(partSvg(P.face)) : "";
     const R = `x="-40" y="-40" width="200" height="200"`;
     const cheeks = ck && skin ? `<mask id="cpck" maskUnits="userSpaceOnUse" ${R}><g filter="url(#cpckf)">${skin}</g>${bodyWear ? `<g filter="url(#cpckb)">${bodyWear}</g>` : ""}</mask><filter id="cpckf" filterUnits="userSpaceOnUse" ${R}><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/><feMorphology operator="erode" radius="1.7"/></filter><filter id="cpckb" filterUnits="userSpaceOnUse" ${R}><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/></filter><g mask="url(#cpck)">${ck}</g>` : ck;
-    const face = `${g("face")}${cheeks}${eyesSvg(c.eyes)}${mouthSvg(c)}${worn.includes("glasses") ? glassesSvg(c.eyes, tintOf("glasses")) : ""}${MORE.filter(a => a.slot === "face" && worn.includes(a.id)).map(a => `<g class="cp-acc cp-acc-${a.id}${a.anim ? " cp-legend" : ""}" style="--cp-wear:${tintOf(a.id) || ACC_DEF[a.id] || colOf(a.id)}">${a.art(faceFit(c.eyes, c))}</g>`).join("")}`;
+    const face = `${g("face")}${cheeks}${eyesSvg(c.eyes)}${mouthSvg(c)}${worn.includes("glasses") ? glassesSvg(c.eyes, tintOf("glasses")) : ""}${MORE.filter(a => a.slot === "face" && worn.includes(a.id)).map(a => `<g class="cp-acc cp-acc-${a.id}${a.anim ? " cp-legend" : ""}" style="--cp-wear:${tintOf(a.id) || ACC_DEF[a.id] || colOf(a.id)}">${a.art(faceFit(c.eyes, c))}</g>`).join("")}${vipOn.filter(a => a.face).map(a => acc(a.id, [0, 0, 1], a.face(vipG))).join("")}`;
     const svg = `<svg class="cp-svg" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="${o.eyes || "open"}" data-m="${o.mouth || "neutral"}" data-prop="${o.prop || ""}">
-      <g class="cp-rig">${capeBack}${neckBack}${g("back")}${g("tail")}${g("wingL")}${g("wingR")}${hasHead ? "" : g("earL") + g("earR")}${g("feet")}
+      <g class="cp-rig">${capeBack}${vipBack}${neckBack}${g("back")}${g("tail")}${g("wingL")}${g("wingR")}${hasHead ? "" : g("earL") + g("earR")}${g("feet")}
         <g class="cp-bodyg">${g("body")}${c.wearOnHead || c.scarfOverArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${c.scarfOverArms && !c.wearOnHead ? bodyWear : ""}</g>
-        <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => acc(a.id, A.top)).join("")}
+        <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => a.fit ? acc(a.id, [0, 0, 1], a.fit(vipG)) : acc(a.id, A.top)).join("")}
           <g class="cp-zs"><text x="${f1((c.eyes.rx || 72) + 14)}" y="${f1((c.eyes.y || 60) - 12)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="11" fill="#8C87A8" stroke="#fff" stroke-width="3" paint-order="stroke">z</text><text x="${f1((c.eyes.rx || 72) + 22)}" y="${f1((c.eyes.y || 60) - 22)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="8" fill="#8C87A8" stroke="#fff" stroke-width="2.5" paint-order="stroke">z</text></g>
         </g>
       </g></svg>`;
@@ -332,9 +340,13 @@
   const inPalette = h => TINTS.some(x => x.toLowerCase() === String(h || "").toLowerCase());
   // Clothing patterns (Pro): on the fabric props (the hat, beanie, scarf, bow tie, cape and the fabric ones of the 60 more), drawn in the prop's own colour and a lighter tone
   // of it, tiled across the fabric. Without Pro a chosen pattern stays saved but isn't drawn
-  const PATS = [["stripes", "Stripes"], ["dots", "Polka Dots"], ["plaid", "Plaid"], ["stars", "Stars"], ["checks", "Checks"], ["zigzag", "Zigzag"]];
+  const PATS = [["stripes", "Stripes"], ["dots", "Polka Dots"], ["plaid", "Plaid"], ["stars", "Stars"], ["checks", "Checks"], ["zigzag", "Zigzag"], ["hearts", "Hearts"], ["flowers", "Flowers"], ["waves", "Waves"], ["argyle", "Argyle"], ["confetti", "Confetti"]];
   const shade = (h, to, t) => { const n = parseInt(String(h).slice(1), 16); if (!(n >= 0)) return h; const a = [n >> 16, (n >> 8) & 255, n & 255], b = to === "w" ? [255, 255, 255] : [20, 16, 40]; return "#" + a.map((x, i) => Math.round(x + (b[i] - x) * t).toString(16).padStart(2, "0")).join(""); };
   const starPath = (x, y, r) => { let p = ""; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; p += (i ? "L" : "M") + (x + rr * Math.cos(a)).toFixed(2) + " " + (y + rr * Math.sin(a)).toFixed(2); } return p + "Z"; };
+  // a small heart with its point at the bottom, centred on (x, y), s across
+  const heartPath = (x, y, s) => { const r = s / 4, f = n => n.toFixed(2); return `M${f(x)} ${f(y + s * .42)}C${f(x - s * .08)} ${f(y + s * .3)} ${f(x - s / 2)} ${f(y + s * .05)} ${f(x - s / 2)} ${f(y - s * .14)}A${f(r)} ${f(r)} 0 0 1 ${f(x)} ${f(y - s * .2)}A${f(r)} ${f(r)} 0 0 1 ${f(x + s / 2)} ${f(y - s * .14)}C${f(x + s / 2)} ${f(y + s * .05)} ${f(x + s * .08)} ${f(y + s * .3)} ${f(x)} ${f(y + s * .42)}Z`; };
+  // five round petals around a centre
+  const flowerMarks = (x, y, r, petal, mid) => [0, 1, 2, 3, 4].map(i => { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; return `<circle cx="${(x + r * Math.cos(a)).toFixed(2)}" cy="${(y + r * Math.sin(a)).toFixed(2)}" r="${(r * .78).toFixed(2)}" fill="${petal}"/>`; }).join("") + `<circle cx="${x}" cy="${y}" r="${(r * .55).toFixed(2)}" fill="${mid}"/>`;
   function patDef(pid, kind, c){
     // the marks are a lighter tone of the fabric; on white or very light fabric (a chef's hat, a bib) a lighter tone is invisible,
     // so there they're a soft darker tone instead
@@ -348,6 +360,15 @@
       case "stars": return P(10, 10, `<path d="${starPath(2.6, 2.8, 1.9)}" fill="${l}"/><path d="${starPath(7.4, 7.3, 1.5)}" fill="${l}"/>`);
       case "checks": return P(6, 6, `<rect width="3" height="3" fill="${l}"/><rect x="3" y="3" width="3" height="3" fill="${l}"/>`);
       case "zigzag": return P(6, 5, `<path d="M0 3.4L1.5 1.6L3 3.4L4.5 1.6L6 3.4" fill="none" stroke="${l}" stroke-width="1.1" stroke-linejoin="round"/>`);
+      // hearts in offset rows, every other one a touch smaller
+      case "hearts": return P(10, 10, `<path d="${heartPath(2.6, 2.7, 4)}" fill="${l}"/><path d="${heartPath(7.6, 7.7, 3.3)}" fill="${l}"/>`);
+      // small five-petal flowers with a darker heart
+      case "flowers": return P(11, 11, flowerMarks(2.8, 2.8, 1.15, l, d) + flowerMarks(8.3, 8.3, .95, l, d));
+      case "waves": return P(8, 4, `<path d="M0 2.4Q2 .6 4 2.4T8 2.4" fill="none" stroke="${l}" stroke-width="1.1" stroke-linecap="round"/>`);
+      // diamonds with thin crossing lines, as on a sweater
+      case "argyle": return P(8, 10, `<path d="M4 0L8 5L4 10L0 5Z" fill="${l}" opacity=".7"/><path d="M0 0L8 10M8 0L0 10" stroke="${d}" stroke-width=".45" opacity=".6"/>`);
+      // little scattered bits in two tones
+      case "confetti": return P(10, 10, `<rect x="1" y="1.5" width="2.2" height=".9" rx=".45" fill="${l}" transform="rotate(-30 2.1 1.95)"/><rect x="6" y="3" width="2.2" height=".9" rx=".45" fill="${d}" opacity=".7" transform="rotate(25 7.1 3.45)"/><circle cx="3.6" cy="6.8" r=".7" fill="${l}"/><rect x="6.4" y="7.6" width="2.2" height=".9" rx=".45" fill="${l}" transform="rotate(60 7.5 8.05)"/><circle cx="8.6" cy="1" r=".55" fill="${l}"/>`);
     }
     return "";
   }
@@ -469,7 +490,10 @@
   /* Getting props: bought with Studyboard Credits */
   const SC = () => (typeof SBSC !== "undefined" ? SBSC : null);
   const credits = () => { try { return SC() ? SC().balance() : 0; } catch (e) { return 0; } };
-  const isEarned = a => !!a && (a.set ? setOwnedId(a.set) : !!(SC() && SC().owns(a.id)));
+  // the Gifted Set is owned only when the server says so (studyboard_owned_items, kind "acc", given from the SQL Editor):
+  // never from the synced settings, which the student's own device writes
+  const vipOwns = id => { try { return !!(window.SBCREDITS && SBCREDITS.owns("acc", id)); } catch (e) { return false; } };
+  const isEarned = a => !!a && (a.vip ? vipOwns(a.id) : a.set ? setOwnedId(a.set) : !!(SC() && SC().owns(a.id)));
   // a set is yours with Pro, once bought with Bucks, or while there's no paywall (owns() in 01-style-shop.js)
   const setOwnedId = id => { try { return typeof owns === "function" && owns("aset", id); } catch (e) { return false; } };
   // the Festive Beanie is on sale between Dec 1 and Jan 6
@@ -585,6 +609,10 @@
     const sideNav = !!(r && r.width && (rl ? r.right > (document.documentElement.clientWidth || innerWidth) - 4 : r.left < 4) && r.height > innerHeight * 0.6);
     // (the page keeps a gap beside the side menu wide enough for the companion: 103-phone-design.css, body.cp-on .wrap)
     // side: where the menu ends on the left (0 without one); sideR: where it starts on the right (Infinity without one)
+    // with the menu tucked away in a session (99-rail-toggle.js) the companion keeps its usual spot, as if the menu were there,
+    // so it doesn't jump left and then sit under the menu when it comes back
+    const tucked = !rl && r && r.width && document.documentElement.classList.contains("rail-off") && r.right < 4 && r.height > innerHeight * 0.6;
+    if (tucked) return {nav, r, sideNav: true, side: Math.round(r.width), sideR: Infinity, rtl: rl};
     const side = sideNav && !rl ? Math.round(r.right) : 0, sideR = sideNav && rl ? Math.round(r.left) : Infinity;
     return {nav, r, sideNav, side, sideR, rtl: rl};
   }
@@ -752,6 +780,14 @@
       hit.style.left = hit.style.right = hit.style.top = hit.style.bottom = ""; hit.classList.remove("cp-hit-off");
       const z = zf(), px = (+box.dataset.px || box.offsetWidth) * z;
       const base = {l: (parseFloat(box.style.left) || 0) * z + px * 0.1, r: (parseFloat(box.style.left) || 0) * z + px * 0.9, t: (parseFloat(box.style.top) || 0) * z + px * 0.04, b: (parseFloat(box.style.top) || 0) * z + px};
+      // docked in the phone's tab bar, it stands in for the Companion tab's icon: its tap area stays inside the bar (tapping it opens
+      // that tab), never over the page above it, where a small phone's buttons sit just over the bar
+      const navEl = document.body.classList.contains("cp-docked") ? document.querySelector("nav.tabs") : null, nb = navEl && navEl.getBoundingClientRect();
+      if (nb && nb.height > 1 && base.t < nb.top && base.b > nb.top) {
+        const left = (parseFloat(box.style.left) || 0) * z, top = (parseFloat(box.style.top) || 0) * z;
+        hit.style.top = f1((nb.top - top) / z) + "px"; hit.style.left = f1((base.l - left) / z) + "px"; hit.style.right = f1((px - (base.r - left)) / z) + "px";
+        box.dataset.over = ""; return;
+      }
       const hits = controlRects().filter(c => c.left < base.r && c.right > base.l && c.top < base.b && c.bottom > base.t);
       box.dataset.over = hits.length ? "1" : "";
       if (!hits.length) return;
@@ -771,7 +807,9 @@
       });
       free.sort((a, b) => (b.r - b.l) * (b.b - b.t) - (a.r - a.l) * (a.b - a.t));
       const best = free[0], need = Math.max(22, px * 0.3);
-      if (!best || best.r - best.l < need || best.b - best.t < need) { hit.classList.add("cp-hit-off"); return; }
+      // no clear part big enough to take hold of (buttons on every side of it, like the Add button and a card's buttons): all of it
+      // stays grabbable, so it can always be picked up and moved off them (with no tap area at all it was stuck there)
+      if (!best || best.r - best.l < need || best.b - best.t < need) return;
       const left = (parseFloat(box.style.left) || 0) * z, top = (parseFloat(box.style.top) || 0) * z;
       hit.style.left = f1((best.l - left) / z) + "px"; hit.style.right = f1((px - (best.r - left)) / z) + "px";
       hit.style.top = f1((best.t - top) / z) + "px"; hit.style.bottom = f1((px - (best.b - top)) / z) + "px";
@@ -882,8 +920,8 @@
     return RECTS.list;
   };
   function spotCheck(c, px, f){
-    const rg = range(px);
-    if (c.left < rg.L - 0.5 || c.left > rg.R + 0.5 || c.top < rg.T - 0.5 || c.top > rg.B + 0.5) return {hard: true};
+    const rg = range(px), sl = c.gap ? 8.5 : 0.5;
+    if (c.left < rg.L - sl || c.left > rg.R + sl || c.top < rg.T - 0.5 || c.top > rg.B + 0.5) return {hard: true};
     if (f.shown && c.left + px * 0.9 > f.left - 4 && c.left + px * 0.1 < f.right + 4 && c.top + px > f.top - 4 && c.top < f.bottom + 4) return {hard: true};
     // (a toast isn't a reason to find a new spot: it's there a moment, and duck() steps it aside just far enough)
     // the drawing's own outline with a little room (not a fixed box: a slim companion fits a narrower gap)
@@ -916,19 +954,21 @@
         // mirrored: the gap between the page's right edge and the menu
         const vr = v.getBoundingClientRect().right, artW = px * (e.r - e.l), mid = (vr + g.sideR) / 2;
         if (g.sideR - vr >= artW * 0.85) {
-          const x = Math.min(Math.floor(R), Math.round(mid - px * bodyMid(cur)));
+          const x = Math.min(Math.floor(R) + 8, Math.round(mid - px * bodyMid(cur)));
           for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === "ground" && out[i].left + px * e.r > vr + 2) out.splice(i, 1);
-          if (x >= L && x <= R + 0.5) out.push({left: x, top: ground, kind: "ground", gap: true, score: -1000});
+          if (x >= L && x <= R + 8.5) out.push({left: x, top: ground, kind: "ground", gap: true, score: -1000});
         }
       } else if (g.sideNav && v) {
         const vl = v.getBoundingClientRect().left, artW = px * (e.r - e.l), mid = (g.side + vl) / 2;
         // (a gap a few pixels narrower than the drawing still holds it, centred: it used to be squeezed against the menu instead)
         if (vl - g.side >= artW * 0.85) {
-          const x = Math.max(Math.ceil(L), Math.round(mid - px * bodyMid(cur)));
+          // (centred on its body even when its whole drawing, with its shadow and the room kept for its sway, is a little wider than
+          // the gap: it may then reach a few pixels past the menu's edge, rather than being pushed off-centre toward the page)
+          const x = Math.max(Math.ceil(L) - 8, Math.round(mid - px * bodyMid(cur)));
           // any other spot in the gap, or half in it and half over the page's edge, gives way to the middle one
           for (let i = out.length - 1; i >= 0; i--) if (out[i].kind === "ground" && out[i].left + px * e.l < vl - 2) out.splice(i, 1);
           // its default home on every page: it's only passed over when something there is in the way
-          if (x >= L - 0.5 && x <= R) out.push({left: x, top: ground, kind: "ground", gap: true, score: -1000});
+          if (x >= L - 8.5 && x <= R) out.push({left: x, top: ground, kind: "ground", gap: true, score: -1000});
         }
       }
     } catch (err) {}
@@ -939,7 +979,8 @@
     return out;
   }
   // Where the middle of its body is across its box (0.5 is the middle), without its accessories or the room kept around it: in the
-  // gap beside the side menu it's the body that's centred, so a pencil or a cape sticking out to one side doesn't push it over
+  // gap beside the side menu it's the body that's centred, so a pencil or a cape sticking out to one side doesn't push it over.
+  // (A theme's companion is a stand-in picture until its pack loads: nothing is measured or kept from that, see packComps)
   const BODY_MID = {};
   function bodyMid(c){
     if (!c) return 0.5;
@@ -954,7 +995,7 @@
         host.remove();
         if (r > l) m = Math.max(0.3, Math.min(0.7, (l + r) / 2 / VB));
       } catch (e) {}
-      BODY_MID[c.id] = m;
+      if (!c.stub) BODY_MID[c.id] = m;
     }
     return m;
   }
@@ -974,11 +1015,11 @@
         host.remove();
         if (bot > top) u = Math.max(0, Math.min(18, (top + bot) / 2 - 62));
       } catch (e) {}
-      SEAT_LIFT[c.id] = u;
+      if (!c.stub) SEAT_LIFT[c.id] = u;
     }
     return Math.round(u / VB * px);
   }
-  let spotKind = "", spotSig = "";
+  let spotKind = "", spotSig = "", atGap = false, reGap = false;
   // where it may be carried and dropped: on screen, with clear room beside the side menu (lifted and swaying, it reaches a
   // little wider than when it stands)
   function dropRange(px, fresh){
@@ -990,8 +1031,8 @@
       const v = g.sideNav && document.getElementById("view"), e = vext || measureArt() || DEF_ART;
       if (v) {
         const vr = v.getBoundingClientRect(), artW = px * (e.r - e.l);
-        if (!g.rtl && vr.left - g.side >= artW * 0.85) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(range(px).L, Math.round((g.side + vr.left) / 2 - px * bodyMid(cur))));
-        if (g.rtl && g.sideR - vr.right >= artW * 0.85) rg.R = Math.max(Math.min(rg.L, rg.R), Math.min(range(px).R, Math.round((vr.right + g.sideR) / 2 - px * bodyMid(cur))));
+        if (!g.rtl && vr.left - g.side >= artW * 0.85) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(range(px).L - 8, Math.round((g.side + vr.left) / 2 - px * bodyMid(cur))));
+        if (g.rtl && g.sideR - vr.right >= artW * 0.85) rg.R = Math.max(Math.min(rg.L, rg.R), Math.min(range(px).R + 8, Math.round((vr.right + g.sideR) / 2 - px * bodyMid(cur))));
       }
     } catch (err) {}
     return rg;
@@ -1026,7 +1067,10 @@
     // Short desktop windows (200% zoom): the Add button sits in the header row there, so its corner at the bottom right stays
     // Mochi's home, the place it always stood beside that button, rather than wandering onto the page
     if (!phone() && window.matchMedia && matchMedia("(max-height:600px)").matches) { const rg = range(px); return {left: Math.round(Math.max(rg.L, rg.R)), top: Math.round(Math.max(rg.T, rg.B)), kind: "corner", px, fab: f}; }
-    // Desktop, "Companion Stays Put": always the bottom-left corner (the Companion page still seats it in its ring, above)
+    // Desktop, "Companion Stays Put": its default spot in the middle of the gap beside the side menu, level with the Add button,
+    // where it stands without the setting too (it used to be squeezed into the bottom-left corner instead, a little left of and
+    // below that spot); with no gap there, the bottom-left corner (the Companion page still seats it in its ring, above)
+    if (staysPut()) { const gp = candidates(px, f, false).find(c => c.gap); if (gp) return Object.assign(gp, {kind: "corner", px, fab: f}); }
     if (staysPut()) { const rg = range(px); return {left: Math.round(rtl() ? Math.max(rg.L, rg.R) : rg.L), top: Math.round(Math.max(rg.T, rg.B)), kind: "corner", px, fab: f}; }
     if (spotKind === "slot") fresh = true;
     if (phone()) {
@@ -1039,6 +1083,11 @@
     // it stays where it is while that spot is still clear, at its size on this page too (Courses draws it full size, the Board a
     // little smaller), so opening a page doesn't send it walking across the screen
     if (!fresh && here && spotKind) {
+      // standing in the gap beside the side menu: its middle is worked out again for the companion drawn now. Another companion, or a
+      // theme's real drawing in place of its stand-in, keeps the box where the last one stood, and its body isn't always the same
+      // width or in the same place in its box, so it sat a few pixels to one side.
+      // (a new companion tries the gap again too: the one before may have been too wide for it)
+      if (atGap || reGap) { reGap = false; const c = candidates(px, f, false).find(c => c.gap); if (c && !spotCheck(c, px, f).hard) { atGap = true; return Object.assign(c, {kind: "ground", px, fab: f}); } }
       const b = spotCheck(here, px, f); if (!b.hard) return Object.assign(here, {kind: spotKind, px, fab: f});
       // a spot that's only just too tight on this page (the gap beside Courses' cards is a few pixels narrower than the Board's)
       // keeps it there a touch smaller, feet where they were, rather than sending it across the screen
@@ -1060,6 +1109,7 @@
       if (b.surface) { if (c.kind !== "home" && c.kind !== "ground") continue; c.score += 45; }
       if (!best || c.score < best.score) best = c;
     }
+    atGap = !!(best && best.gap);
     if (!best) { const h = list.find(c => c.kind === "home"), rg = range(px); best = h ? {left: Math.round(Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, h.left))), top: Math.round(Math.min(Math.max(rg.T, rg.B), Math.max(rg.T, h.top))), kind: "home"} : edgeSpot(px, f, list, here, fresh); }
     // No clear spot: it waits in its reserved place beside the Add button (the page keeps room below its last row for it) rather than on top of text or buttons
     if (best.kind === "edge" && best.over > 0) { const h = list.find(c => c.kind === "home"), rg = range(px); if (h) best = {left: Math.round(Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, h.left))), top: Math.round(Math.min(Math.max(rg.T, rg.B), Math.max(rg.T, h.top))), kind: "home"}; }
@@ -1498,7 +1548,7 @@
   // The first time it's out each local day (or right after signing in), it says hello by name
   const HELLO_KEY = "studyboard:comp:helloDay";
   /* The daily hello: "Happy Monday, Sam!" (a few ways for each day of the week), and on a holiday its own greeting instead
-     ("Merry Christmas, Sam!"). Holidays: fixed dates, Easter and the moving ones by year (2026 to 2030); July 4th and Thanksgiving
+     ("Merry Christmas, Sam!"), said once: a holiday that lasts several days is greeted on its first day only. Holidays: fixed dates, Easter and the moving ones by year (2026 to 2030); July 4th and Thanksgiving
      by the home country (SBSCHOOL.country(): the United States or Canada), the rest for everyone. Without a name, the same
      lines without it. hello(iso) gives the lines for a date (for tests and previews). */
   const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -1524,7 +1574,7 @@
   };
   const HOL_LINES = {
     newyear: ["Happy New Year, {n}!", "Happy New Year, {n}! Here's to a great one.", "Happy New Year, {n}! New year, fresh pages."],
-    nye: ["Happy New Year's Eve, {n}!", "Happy New Year's Eve, {n}! Almost a fresh start.", "Last day of the year, {n}! Happy New Year's Eve!"],
+    nye: ["Happy New Year's Eve, {n}!", "Happy New Year's Eve, {n}! Almost a fresh start.", "Happy New Year's Eve, {n}! Last day of the year."],
     lunar: ["Happy Lunar New Year, {n}!", "Happy Lunar New Year, {n}! Wishing you luck all year.", "Happy Lunar New Year, {n}! A lucky year to you."],
     valentines: ["Happy Valentine's Day, {n}!", "Happy Valentine's Day, {n}! You're my favorite study buddy.", "Happy Valentine's Day, {n}! Sending you a heart."],
     ramadan: ["Ramadan Mubarak, {n}!", "Ramadan Mubarak, {n}! Wishing you a peaceful month."],
@@ -1543,13 +1593,17 @@
     xmaseve: ["Merry Christmas Eve, {n}!", "Merry Christmas Eve, {n}! Almost here!", "Merry Christmas Eve, {n}! Cozy night ahead."],
     xmas: ["Merry Christmas, {n}!", "Merry Christmas, {n}! I hope it's a cozy one.", "Merry Christmas, {n}! Rest is the best present today."]
   };
-  // the holiday on a date (YYYY-MM-DD), or "": one a day (Christmas before Hanukkah on the day they share)
+  // the holiday on a date (YYYY-MM-DD), or "": one a day (Christmas before Hanukkah on the day they share). Each is greeted on
+  // one day only: a holiday that runs for days (Hanukkah) on its first
   function holidayOn(iso){
     const y = +iso.slice(0, 4), m = iso.slice(5), cc = (() => { try { return window.SBSCHOOL ? SBSCHOOL.country() : ""; } catch (e) { return ""; } })();
     const days = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 864e5);
-    const on = (k, len) => { const d = MOVING[k][y]; if (!d) return false; const n = days(y + "-" + d, iso); return n >= 0 && n < (len || 1); };
+    // a holiday that lasts several days (Hanukkah) is greeted once, on its first day
+    const on = k => MOVING[k][y] && days(y + "-" + MOVING[k][y], iso) === 0;
     const easter = (() => { try { return window.SBSCHOOL && SBSCHOOL.easter ? SBSCHOOL.easter(y) : ""; } catch (e) { return ""; } })();
     const nthDay = (mo, wd, n) => { const f = new Date(Date.UTC(y, mo - 1, 1)), d = 1 + (wd - f.getUTCDay() + 7) % 7 + (n - 1) * 7; return String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0"); };
+    // Hanukkah's first day can fall on Christmas Day (2027): then it's greeted the day after
+    const hanu = MOVING.hanukkah[y], hanuDay = hanu === "12-25" ? "12-26" : hanu;
     if (m === "12-25") return "xmas";
     if (m === "01-01") return "newyear";
     if (m === "12-31") return "nye";
@@ -1563,7 +1617,7 @@
     if ((cc === "US" && m === nthDay(11, 4, 4)) || (cc === "CA" && m === nthDay(10, 1, 2))) return "thanksgiving";
     if (easter === iso) return "easter";
     for (const k of ["lunar", "eid", "holi", "midautumn", "diwali", "ramadan"]) if (on(k)) return k;
-    if (on("hanukkah", 8)) return "hanukkah";
+    if (hanuDay && m === hanuDay) return "hanukkah";
     return "";
   }
   // the lines for a date: the holiday's, else that day of the week's (its own ways and the ones every day has)
@@ -1869,6 +1923,7 @@
     const keepMood = cur && cur.id === c.id ? mood : null;
     let keepAt = null;
     if (box && box.dataset.x && homeSig) { const o = +box.dataset.px || sizePx(c), dc = travelAnim || glideAnim ? drawnCentre() : {x: +box.dataset.x + o / 2, y: +box.dataset.y + o / 2}; keepAt = {x: dc.x, y: dc.y, px: +box.dataset.px || 0, spot: box.dataset.spot || ""}; }
+    if (cur && (cur.id !== c.id || !!cur.stub !== !!c.stub)) reGap = true;
     cur = c; curSig = sig; homeSig = "";
     compChanged();
     if (box) { stopTravel(); if (glideAnim) try { glideAnim.cancel(); } catch (e) {} box.remove(); }
@@ -1920,7 +1975,11 @@
   function react(){
     if (!act) return;
     noteInput();
-    if (spotKind === "dock") setTimeout(() => { const b = document.querySelector('nav.tabs .in [data-tab="companion"]'); if (b && spotKind === "dock") b.click(); }, 280);
+    // in the phone tab bar, a tap away from its tab opens the tab at once and says nothing (it talks when tapped on its tab)
+    if (spotKind === "dock" && !(typeof ui !== "undefined" && ui.tab === "companion")) {
+      const b = document.querySelector('nav.tabs .in [data-tab="companion"]');
+      if (b) { taps = []; b.click(); return; }
+    }
     const now = Date.now();
     taps = taps.filter(t => now - t < 5000); taps.push(now);
     if (taps.length >= 5) { taps = []; loved(); return; }
@@ -2633,7 +2692,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     box.style.left = x + "px"; box.style.top = y + "px"; box.dataset.x = x; box.dataset.y = y; box.dataset.spot = "ground"; spotKind = "ground";
     homeSig = [x, y, px].join(",");
     // it stays where it lands on this page, and all of it can be tapped and picked up there (even in front of a button)
-    userHold = {tab: typeof ui !== "undefined" ? ui.tab : "", x, y}; userSpot = {x, y};
+    atGap = false; userHold = {tab: typeof ui !== "undefined" ? ui.tab : "", x, y}; userSpot = {x, y};
     const landed = () => { const b = front && front.querySelector(".cp-bubble.on"); if (b) placeBubble(b); fitHitSoon(); };
     const plop = () => {
       if (!box || still() || document.hidden || !box.animate) { if (box) box.classList.remove("cp-plop"); landed(); return; }
@@ -2789,7 +2848,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const keep = Object.keys(earned).filter(id => { const v = Number(earned[id]) || 0; return ORIGINAL.includes(id) && ACC.some(a => a.id === id) && (v === 1 || (v > 1 && v < CREDITS_FROM)); });
       keep.forEach(id => SC().grant(id));
       const wear = {};
-      Object.entries(c.wear || {}).forEach(([cid, list]) => { wear[cid] = wornList(list).filter(id => canWear(ACC.find(x => x.id === id))); });
+      Object.entries(c.wear || {}).forEach(([cid, list]) => { wear[cid] = wornList(list).filter(id => { const a = ACC.find(x => x.id === id); return !!a && (a.vip || canWear(a)); }); });   // a gifted piece stays put: the server says whether it shows
       const next = Object.assign({}, c, {wear}); delete next.earned;
       state.settings = Object.assign({}, state.settings, {comp: next}); saveSettings();
       curSig = ""; build(); try { refreshPicker(); } catch (e) {}
@@ -2813,14 +2872,18 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         if (!next) return;
         // the same object, so every list and setting holding it sees the change
         Object.keys(c).forEach(k => delete c[k]); Object.assign(c, next);
+        // its body's middle and seat lift were measured on the stand-in picture: measured again on the drawing
+        delete BODY_MID[id]; delete SEAT_LIFT[id];
         changed = true; delete stills[id]; if (pngs[id] && String(pngs[id]).startsWith("blob:")) URL.revokeObjectURL(pngs[id]); delete pngs[id];
       });
     });
     return changed;
   }
   // (for tests and scripts/theme-stills.js: a companion's drawing as a picture, and the theme each one lives in)
-  if (window.__SB_TEST) window.__sbComp = {still: id => BYID[id] ? stillUrl(BYID[id]) : null, stub: id => !!(BYID[id] && BYID[id].stub), themes: () => Object.keys(REG).map(th => ({theme: th, ids: REG[th].list.map(c => c.id)})), current: () => { const c = current(); return c ? c.id : null; }, bad: () => Object.keys(BYID).filter(id => !BYID[id].anchors || !BYID[id].neck).map(id => id + ":" + Object.keys(BYID[id]).join("+"))};
-  if (typeof SBPACKS !== "undefined") SBPACKS.onChange(() => { if (packComps()) { curSig = ""; try { build(); } catch (e) {} try { refreshPicker(); } catch (e) {} } });
+  if (window.__SB_TEST) window.__sbComp = {still: id => BYID[id] ? stillUrl(BYID[id]) : null, stub: id => !!(BYID[id] && BYID[id].stub), themes: () => Object.keys(REG).map(th => ({theme: th, ids: REG[th].list.map(c => c.id)})), current: () => { const c = current(); return c ? c.id : null; }, rig: (id, wear, tint) => BYID[id] ? rigSvg(BYID[id], {wear, tint: tint || {}}) : "", vip: () => MORE.filter(a => a.vip).map(a => a.id), bad: () => Object.keys(BYID).filter(id => !BYID[id].anchors || !BYID[id].neck).map(id => id + ":" + Object.keys(BYID[id]).join("+"))};
+  if (typeof SBPACKS !== "undefined") SBPACKS.onChange(() => { if (packComps()) { curSig = ""; try { build(); } catch (e) {} try { refreshPicker(); } catch (e) {} try { restage(); } catch (e) {} } });
+  // Build Your Look's companion, drawn from its still while the pack was on its way: its drawing now (or the still again, the pack gone)
+  function restage(){ document.querySelectorAll(".cp-stage[data-cid]").forEach(el => { const c = BYID[el.dataset.cid]; if (c && !!el.querySelector("img.cp-stage-img") !== !!c.stub) el.outerHTML = stageHtml(c); }); }
   // The companion you have on asks for its theme's pack (a Pro companion is only yours while its theme's pack may be had)
   hook("render", () => { const c = current(); if (c && c.stub && typeof SBPACKS !== "undefined") SBPACKS.want(c.theme); });
   hook("boot", () => setTimeout(compGrandfather, 3000));
@@ -3003,7 +3066,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     return blob;
   }
   // Saved between visits: each bitmap is kept with a fingerprint of its drawing, so a redrawn companion is made again
-  const STILL_KEY = "studyboard:compStills:v2", stillPx = () => Math.round(64 * (1 + 2 * STILL_M) * Math.min(3, Math.max(1, window.devicePixelRatio || 1)));
+  const STILL_KEY = "studyboard:compStills:v3", stillPx = () => Math.round(96 * (1 + 2 * STILL_M) * Math.min(3, Math.max(1, window.devicePixelRatio || 1)));
   let saved = null, savedLoad = null, saveT = 0;
   const loadSaved = () => savedLoad || (savedLoad = (async () => {
     let st = null; try { st = window.SBUI && SBUI.cacheGet ? await SBUI.cacheGet(STILL_KEY) : null; } catch (e) {}
@@ -3087,9 +3150,25 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (!on.length) return `<span class="mini cp-acc-prev-t">Nothing on</span>`;
     return `<ul class="cp-acc-worn">${on.map(a => { const r = rarityOf(a), rn = RARITY_NAME[r] || r; return `<li title="${esc(rn)}"><i class="cp-rdot cp-rd-${r}" aria-hidden="true"></i><span>${esc(a.name)}</span><span class="sr">, ${esc(rn)}</span></li>`; }).join("")}</ul>`;
   }
-  function previewHtml(c, wear, px){
-    return `<span class="cp-prev cp-${c.pose}" style="--px:${px}px;--cp-wear:${wearColor(c)}"><span class="cp-shadow"></span><span class="cp-move"><span class="cp-breathe">${rigSvg(c, {wear})}</span></span></span>`;
+  /* Build Your Look's companion (the Style Shop): drawn big and alive, so it shows what it's like. Its own drawing (sharp at any size)
+     when its theme's pack is here, else the large still (stills/comp-big, made by scripts/theme-stills.js); either way it breathes or
+     floats as it does on the page, and a drawing blinks now and then */
+  function stageHtml(c){
+    const art = c.stub ? `<img class="cp-still cp-stage-img" data-cbig="${esc(c.id)}" src="stills/comp-big/${encodeURIComponent(c.id)}.webp" alt="" decoding="async" draggable="false">`
+      : rigSvg(c, {}).replace(/<svg class="cp-svg/, '<svg class="cp-svg cp-stage-svg');
+    return `<span class="cp-prev cp-stage cp-${c.pose}" data-cid="${esc(c.id)}" style="--cp-wear:${wearColor(c)}"><span class="cp-shadow"></span><span class="cp-move"><span class="cp-breathe">${art}</span></span></span>`;
   }
+  // a large still that isn't there (an older build): the small one
+  document.addEventListener("error", e => { const im = e.target; if (im && im.tagName === "IMG" && im.dataset && im.dataset.cbig && /comp-big/.test(im.getAttribute("src") || "")) im.src = `stills/comp/${encodeURIComponent(im.dataset.cbig)}.webp`; }, true);
+  function previewHtml(c, wear, px, pat){
+    return `<span class="cp-prev cp-${c.pose}" style="--px:${px}px;--cp-wear:${wearColor(c)}"><span class="cp-shadow"></span><span class="cp-move"><span class="cp-breathe">${rigSvg(c, pat ? {wear, pat} : {wear})}</span></span></span>`;
+  }
+  /* Patterns without Pro: tapping one tries it on the wardrobe's preview only. It's kept here, never saved, so the companion
+     itself (on the page, in the tab bar, on the Companion tab's face) never wears it; it's dropped as soon as the wardrobe
+     isn't on screen (the sheet closes, or the Companion tab shows Chat or another page opens) */
+  let PAT_TRY = {};
+  const patTry = () => { if (pro()) { PAT_TRY = {}; return null; } const o = {}; Object.keys(PAT_TRY).forEach(k => { if (PAT_PROPS.includes(k) && PATS.some(x => x[0] === PAT_TRY[k])) o[k] = PAT_TRY[k]; }); return Object.keys(o).length ? o : null; };
+  const dropPatTry = () => { PAT_TRY = {}; };
   // the wardrobe's open tab (an index into ACC_GROUPS), kept across redraws
   let ACC_TAB = 0;
   /* The paragraph on how accessories are worn and priced shows the first 3 times the accessories are opened, then not again.
@@ -3109,6 +3188,10 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   }
   hook("render", () => requestAnimationFrame(accSeen));
   dlg.addEventListener("close", () => requestAnimationFrame(accSeen));
+  // a pattern tried on without Pro goes as soon as no wardrobe is on screen
+  const patTryCheck = () => { if (Object.keys(PAT_TRY).length && !document.querySelector(".cpt3-ward, dialog[open] .cp-pickbody, dialog[open] .cp-shop")) dropPatTry(); };
+  dlg.addEventListener("close", () => requestAnimationFrame(patTryCheck));
+  hook("render", () => setTimeout(patTryCheck, 0));
   document.addEventListener("click", e => {
     const t = e.target.closest && e.target.closest("[data-acc-tab]"); if (!t) return;
     ACC_TAB = Number(t.dataset.accTab) || 0;
@@ -3155,8 +3238,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         <span class="cp-set-ics" aria-hidden="true">${st.pieces.map(id => { const a = ACC.find(x => x.id === id); return `<span class="cp-acc-ic" style="--cp-wear:${hexOk(tints[id]) ? tints[id] : ACC_DEF[id] || wearColor(c || {})}">${propIcon(a, tints)}</span>`; }).join("")}</span>
         <span class="cp-set-t"><b>${esc(st.name)}</b><span class="mini">${esc(st.theme)} · ${st.pieces.length} pieces</span></span><span class="cp-set-foot">${sub}</span></button>`;
     };
-    const patRow = (id, a, col) => { const curP = (cfg().pat || {})[id] || "", on = pro();
-      const sw = (k, label) => { const pid = `cpq-${id}-${k}`, sel = on ? curP === k : !k;
+    const patRow = (id, a, col) => { const curP = (cfg().pat || {})[id] || "", on = pro(), tryP = on ? "" : PAT_TRY[id] || "";
+      const sw = (k, label) => { const pid = `cpq-${id}-${k}`, sel = on ? curP === k : tryP === k;
         return `<button type="button" class="cp-pat${sel ? " on" : ""}" data-act="comp-pat" data-acc="${id}" data-pat="${k}" aria-pressed="${sel}" aria-label="${esc(label)}" title="${esc(label)}"><svg viewBox="0 0 20 20" aria-hidden="true">${k ? `<defs>${patDef(pid, k, col)}</defs><circle cx="10" cy="10" r="9" fill="url(#${pid})"/>` : `<circle cx="10" cy="10" r="9" fill="${col}"/>`}</svg></button>`; };
       return `<div class="cp-tint cp-pats" role="group" aria-label="${esc(a.name)} pattern"><span class="cp-tint-n">${esc(a.name)}</span><span class="cp-tint-sw">${sw("", "No Pattern")}${PATS.map(([k, n]) => sw(k, n)).join("")}</span></div>`; };
     const tintRow = id => { const a = ACC.find(x => x.id === id), cur = colOf(id);
@@ -3164,21 +3247,19 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     return `<div class="cp-tiles">${tiles}</div>
       ${c ? `<label class="cp-name"><span>Name</span><span class="cp-name-row"><input type="text" id="cpName" maxlength="${NAME_MAX}" value="${esc(nameOf(c))}" aria-label="Companion name" data-noenter><button type="button" class="btn small" data-act="comp-rename">Save</button></span></label>` : ""}
       <h3 class="fsec cp-acc-h">Accessories ${SC() ? SC().pill() : ""}</h3>
-      ${c ? `<div class="cp-acc-prev" data-cid="${esc(c.id)}"><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, wear, 110)}</span>${wornHtml(wear)}</div>` : ""}
+      ${c ? `<div class="cp-acc-prev" data-cid="${esc(c.id)}"><span class="cp-acc-prev-art" aria-hidden="true">${previewHtml(c, wear, 110, patTry() ? Object.assign({}, patsNow(), patTry()) : null)}</span><div class="cp-acc-prev-r">${wornHtml(wear)}${wear.length ? `<button type="button" class="link-btn cp-acc-off" data-act="comp-wear" data-acc="" aria-pressed="false">Take Off All</button>` : ""}</div></div>` : ""}
       ${(() => {
         // one tab per place it's worn (Hats, Eyewear, Neckwear, Chest), so you don't scroll past every hat to reach the scarves;
         // each tab's items are all in the page (only the chosen one shows), so switching is instant
         const groups = ACC_GROUPS.map(([label, slots], gi) => ({label, gi, list: ACC.filter(a => slots.includes(slotOf(a.id)) && (!a.gift || isEarned(a)) && (!a.set || isEarned(a))).sort((x, y) => RARITY.indexOf(rarityOf(x)) - RARITY.indexOf(rarityOf(y)))})).filter(g => g.list.length);
         if (SETS.length) groups.push({label: "Sets", gi: ACC_GROUPS.length, sets: true, list: []});
         if (!groups.some(g => g.gi === ACC_TAB)) ACC_TAB = groups.length ? groups[0].gi : 0;
-        const wornIn = g => g.list.some(a => wear.includes(a.id));
-        return `<div class="cp-acc-tabs" role="tablist" aria-label="Accessories">${groups.map(g => `<button type="button" role="tab" class="cp-acc-tab" id="cpat-${g.gi}" data-acc-tab="${g.gi}" aria-controls="cpap-${g.gi}" aria-selected="${g.gi === ACC_TAB}">${esc(g.label)}${wornIn(g) ? '<i class="cp-acc-tab-dot" aria-hidden="true"></i>' : ""}</button>`).join("")}</div>
-          ${wear.length ? `<button type="button" class="link-btn cp-acc-off" data-act="comp-wear" data-acc="" aria-pressed="false">Take Off All</button>` : ""}
+        return `<div class="cp-acc-tabs" role="tablist" aria-label="Accessories">${groups.map(g => `<button type="button" role="tab" class="cp-acc-tab" id="cpat-${g.gi}" data-acc-tab="${g.gi}" aria-controls="cpap-${g.gi}" aria-selected="${g.gi === ACC_TAB}">${esc(g.label)}</button>`).join("")}</div>
           ${groups.map(g => {
             if (g.sets) return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}><p class="mini" style="margin:0">Signature Sets are made to be worn together. Every set comes free with Studyboard Pro, or keep one for good for ${setPrice()} Studyboard Bucks. Once a set is yours, each piece is in its own tab too.</p><div class="cp-sets">${SETS.map(st => setTile(st, wear, tints)).join("")}</div></div>`;
             // the colour and pattern of what's worn from this tab's group sit at the top of its tab (only this tab's)
             const w = g.list.filter(a => wear.includes(a.id)).map(a => a.id), pw = w.filter(id => PAT_PROPS.includes(id));
-            const cust = w.length ? `<div class="cp-acc-cust"><h3 class="fsec">Color</h3><div class="cp-tints">${w.map(tintRow).join("")}</div>${pw.length ? `<h3 class="fsec">Pattern${pro() && !tagPro() ? "" : " " + PRO_BADGE}</h3><div class="cp-tints">${pw.map(id => patRow(id, ACC.find(x => x.id === id), colOf(id))).join("")}</div>` : ""}</div>` : "";
+            const cust = w.length ? `<div class="cp-acc-cust"><h3 class="fsec">Color</h3><div class="cp-tints">${w.map(tintRow).join("")}</div>${pw.length ? `<h3 class="fsec">Pattern${pro() && !tagPro() ? "" : " " + PRO_BADGE}</h3><div class="cp-tints">${pw.map(id => patRow(id, ACC.find(x => x.id === id), colOf(id))).join("")}</div>${!pro() && patTry() ? `<p class="cp-pat-try" role="status"><span>Previewing a pattern. Keep it with Pro.</span><button type="button" class="btn small primary" data-act="comp-pat-pro">Get Pro</button></p>` : ""}` : ""}</div>` : "";
             return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}>${cust}<div class="cp-accs">${g.list.map(accTile).join("")}</div></div>`;
           }).join("")}`;
       })()}
@@ -3381,10 +3462,12 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (a === "comp-pat") {
       const id = el.dataset.acc, k = el.dataset.pat || "";
       if (!PAT_PROPS.includes(id) || (k && !PATS.some(x => x[0] === k))) return true;
-      if (!pro()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Patterns for your companion's clothes come with Studyboard Pro."); return true; }
+      // without Pro it's only tried on, in the wardrobe's preview (never saved, never on the companion itself)
+      if (!pro()) { if (k) PAT_TRY[id] = k; else delete PAT_TRY[id]; refreshPicker(); return true; }
       setCfg({pat: {[id]: k}}); curSig = ""; build(); refreshPicker();
       return true;
     }
+    if (a === "comp-pat-pro") { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Patterns for your companion's clothes come with Studyboard Pro."); return true; }
     if (a === "comp-tint-pro") { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Any color for your companion's clothes comes with Studyboard Pro. The colors above stay free."); return true; }
     if (a === "comp-tint") {
       const id = el.dataset.acc, col = el.dataset.color || "";
@@ -3412,7 +3495,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   });
   hook("menu", () => {
     const c = current(); if (!c) return "";
-    return `<button data-act="comp-open" data-group="appearance"><span>Study Companion<span class="sub">${isOn() ? `${esc(nameOf(c))} the ${esc(c.kind || "companion")} lives in your theme` : "Turned off. A little friend who studies with you."}</span></span></button>` + (phone() ? "" : `<div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Companion Stays Put<span class="sub">The companion stays in the bottom left corner instead of moving around.</span></span><label class="anim-tog"><input type="checkbox" data-act="comp-set" data-key="still" ${cfg().still === true ? "checked" : ""}> On</label></div>`);
+    return `<button data-act="comp-open" data-group="appearance"><span>Study Companion<span class="sub">${isOn() ? `${esc(nameOf(c))} the ${esc(c.kind || "companion")} lives in your theme` : "Turned off. A little friend who studies with you."}</span></span></button>` + (phone() ? "" : `<div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Companion Stays Put<span class="sub">The companion stays in one spot beside the menu instead of moving around.</span></span><label class="anim-tog"><input type="checkbox" data-act="comp-set" data-key="still" ${cfg().still === true ? "checked" : ""}> On</label></div>`);
   });
 
   /* Style Shop: a Companions tab */
@@ -3608,11 +3691,19 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
 
   /* 1.11.1: your companion does the AI work With a companion out */
   const aiName = () => { try { return isOn() && cur ? nameOf(cur) : ""; } catch (e) { return ""; } };
-  let faceSig = "", faceHtml = "";
+  let faceSig = "", faceHtml = "", faceRetry = 0, faceTries = 0;
   function faceFor(){
     if (!aiName()) return "";
     const sig = cur.id + "|" + wearOf(cur) + "|" + JSON.stringify(tintsNow()) + "|" + JSON.stringify(patsNow()) + "|" + nameOf(cur);
-    if (sig !== faceSig) { faceSig = sig; faceHtml = faceSvg(cur, wearOf(cur)); }
+    if (sig !== faceSig) {
+      const f = faceSvg(cur, wearOf(cur));
+      // Measured while the page wasn't laid out (starting up, or the app in the background): the drawing is
+      // uncropped, so it looks tiny. It's used for now but not kept, so the next look measures again and every
+      // face already on the page is redrawn cropped.
+      faceSig = f.cropped ? sig : sig + "|uncropped"; faceHtml = f.html;
+      if (f.cropped) faceTries = 0;
+      else if (!faceRetry && faceTries++ < 20) faceRetry = setTimeout(() => { faceRetry = 0; faceSoon(); }, 1000);
+    }
     return faceHtml;
   }
   // The happy face for an AI button, cropped to a square around the drawing itself. Each companion sits somewhere
@@ -3625,15 +3716,18 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       m.style.cssText = "position:fixed;left:-1000px;top:0;width:120px;height:120px;visibility:hidden;pointer-events:none;contain:strict";
       m.innerHTML = html; document.body.appendChild(m);
       const b = m.querySelector(".cp-rig").getBBox(); m.remove();
-      if (!(b.width > 1 && b.height > 1)) return html;
+      if (!(b.width > 1 && b.height > 1)) return {html, cropped: false};
       // a little room for the outlines (getBBox leaves out strokes)
       const s = Math.max(b.width, b.height) + 6, x = b.x + b.width / 2 - s / 2, y = b.y + b.height / 2 - s / 2;
-      return html.replace(`viewBox="0 0 ${VB} ${VB}"`, `viewBox="${f1(x)} ${f1(y)} ${f1(s)} ${f1(s)}"`);
-    } catch (e) { return html; }
+      return {html: html.replace(`viewBox="0 0 ${VB} ${VB}"`, `viewBox="${f1(x)} ${f1(y)} ${f1(s)} ${f1(s)}"`), cropped: true};
+    } catch (e) { return {html, cropped: false}; }
   }
   // Each copy of the face gets its own gradient and clip ids
   let faceN = 0;
   const faceIds = html => { const n = "f" + (++faceN); return html.replace(/\bid="([^"]+)"/g, (m, id) => `id="${id}-${n}"`).replace(/url\(#([^)]+)\)/g, (m, id) => `url(#${id}-${n})`).replace(/href="#([^"]+)"/g, (m, id) => `href="#${id}-${n}"`); };
+  // A face drawn again (a page or tab redrawn) would start its looping motions, like an accessory's bob, from the beginning, so they'd
+  // jump on every switch. Each loop is set on the page's own clock instead: a new copy carries on exactly where the last one was.
+  const faceClock = el => { try { el.getAnimations({subtree: true}).forEach(a => { const t = a.effect && a.effect.getTiming && a.effect.getTiming(); if (t && t.iterations === Infinity && a.startTime !== 0) a.startTime = 0; }); } catch (e) {} };
   function swapFaces(root){
     const html = faceFor();
     const icons = (root || document).querySelectorAll ? (root || document).querySelectorAll("svg.ai-ic:not(.cp-ai-keep)") : [];
@@ -3646,14 +3740,17 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       w.innerHTML = faceIds(html);
       ic.replaceWith(w);
       ic.classList.remove("ai-ic"); ic.classList.add("ai-ic-orig"); ic.style.display = "none"; w.appendChild(ic);
+      faceClock(w);
     });
-    document.querySelectorAll(".cp-ai-face").forEach(el => { if (el.dataset.sig !== faceSig) { const orig = el.querySelector(":scope > svg.ai-ic-orig"); el.innerHTML = faceIds(html); if (orig) el.appendChild(orig); el.dataset.sig = faceSig; el.title = aiName(); el.style.setProperty("--cp-wear", wearColor(cur)); } });
+    document.querySelectorAll(".cp-ai-face").forEach(el => { if (el.dataset.sig !== faceSig) { const orig = el.querySelector(":scope > svg.ai-ic-orig"); el.innerHTML = faceIds(html); if (orig) el.appendChild(orig); el.dataset.sig = faceSig; el.title = aiName(); el.style.setProperty("--cp-wear", wearColor(cur)); faceClock(el); } });
   }
   function faceSwapNow(){ try { swapFaces(document); } catch (e) {} faceSoon(); }
   let faceQ = 0;
   const faceSoon = () => { if (faceQ) return; faceQ = 1; queueMicrotask(() => { faceQ = 0; try { swapFaces(document); } catch (e) {} }); };
   try { new MutationObserver(muts => { for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.matches("svg.ai-ic") || n.querySelector("svg.ai-ic"))) { faceSoon(); return; } }).observe(document.documentElement, {childList: true, subtree: true}); } catch (e) {}
   hook("render", () => faceSoon());
+  // back from the background: anything measured while hidden is measured again
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && faceSig.endsWith("|uncropped")) faceSoon(); });
   // Starting an AI task yourself
   const WORKING = ["On it! Give me a sec!", "Ooh, I can do that! Working on it!", "Leave it to me! Thinking hard!", "Yes! Let me work my magic!"];
   const READY = ["All done! Take a look!", "Ta-da! Here you go!", "Finished! I think you'll like it!", "Done and done! Check it out!"];
@@ -3725,12 +3822,12 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     sets: () => SETS.map(st => ({id: st.id, name: st.name, owned: setOwned(st), pieces: st.pieces.slice()})),
     // how an accessory is got, in words ("how do i get the little crown"): its price in Studyboard Credits and how credits are earned;
     // null for no such accessory (whole words only: "what do i have tomorrow" has "hat" inside "what", and isn't about the Tiny Hat)
-    earnInfo: name => { try { const n = String(name || "").toLowerCase(), wd = s => new RegExp("\\b" + String(s).toLowerCase().replace(/[^a-z ]/g, "") + "s?\\b").test(n); const a = ACC.find(x => wd(x.name) || wd(x.name.split(" ").pop()) || wd(x.id)); if (!a) return null;
+    earnInfo: name => { try { const n = String(name || "").toLowerCase(), wd = s => new RegExp("\\b" + String(s).toLowerCase().replace(/[^a-z ]/g, "") + "s?\\b").test(n); const a = ACC.find(x => (!x.vip || isEarned(x)) && (wd(x.name) || wd(x.name.split(" ").pop()) || wd(x.id))); if (!a) return null;
       if (isEarned(a)) return `You already have the ${a.name}. Open Companion, then Wardrobe, to put it on.`;
       if (a.gift) return `The ${a.name} isn't sold: it's ${a.giftNote || "a holiday gift"}.`;
       const bal = credits();
       return `The ${a.name} costs ${creditsTxt(a.price)} (Studyboard Credits, the gold coins you earn by studying)${a.festive ? ", and it's only sold between Dec 1 and Jan 6" : ""}. You have ${creditsTxt(bal)}${bal >= a.price ? ", so you can buy it now" : `, so ${(a.price - bal).toLocaleString()} to go`}. Credits come from focus time, flashcards, practice quizzes, finished tasks and presentation practice, more for harder work. Open Companion, then Wardrobe, to buy it.`; } catch (e) { return null; } },
-    accessoryNames: () => ACC.map(x => x.name),
+    accessoryNames: () => ACC.filter(x => !x.vip || canWear(x)).map(x => x.name),
     // where each accessory is worn (head, face, neck, chest), for the wear review tool
     slots: () => Object.fromEntries(ACC.map(a => [a.id, slotOf(a.id)])),
     // a holiday present's wrapping, drawn (for previews and tests): its SVG
@@ -3740,7 +3837,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // every accessory with its rarity and whether it's owned (the prize wheel picks unowned ones), and putting one on by id
     accList: () => ACC.filter(a => !a.gift || a.wheel).map(a => ({id: a.id, name: a.name, rarity: rarityOf(a), price: a.price, owned: isEarned(a), festive: !!a.festive, wheel: !!a.wheel})),
     wearId: id => { try { const a = ACC.find(x => x.id === id), c = current(); if (!a || !c || !canWear(a)) return false; const now = wearOf(c); setCfg({wear: {[c.id]: now.filter(x => slotOf(x) !== slotOf(a.id)).concat(a.id)}}); curSig = ""; build(); try { refreshPicker(); } catch (e) {} return true; } catch (e) { return false; } },
-    aiName, face: () => faceFor(), faceOf: id => BYID[id] ? faceSvg(BYID[id]) : "",
+    aiName, face: () => faceFor(), faceOf: id => BYID[id] ? faceSvg(BYID[id]).html : "",
     // For the Companion tab's Wardrobe
     wardrobe: () => { try { const b = pickerBody(), i = b.indexOf('<h3 class="fsec cp-acc-h">'), j = b.indexOf('<h3 class="fsec">Options</h3>'); if (i < 0) return ""; let w = b.slice(i, j > i ? j : undefined); const k = w.indexOf('<h3 class="fsec">How to Earn Credits</h3>'); if (k >= 0) w = w.slice(0, k) + '<details class="cpt3-how"><summary>How to Earn Credits</summary>' + w.slice(k + '<h3 class="fsec">How to Earn Credits</h3>'.length) + '</details>'; return w; } catch (e) { return ""; } },
     wearColor: () => { try { const c = current(); return c ? wearColor(c) : ""; } catch (e) { return ""; } },
@@ -3763,7 +3860,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         return `I put on my ${pick.name}!`;
       }
       const sc = a => { const m = a.name.toLowerCase(); return m === n ? 10 : m.includes(n) || n.includes(m) ? 6 : n.split(" ").filter(w => w.length > 2 && m.includes(w)).length * 2; };
-      const a = ACC.slice().sort((x, y) => sc(y) - sc(x))[0]; if (!a || sc(a) < 2) return `I don't have an accessory called "${name}". Open the Wardrobe to see them all.`;
+      const a = ACC.filter(x => !x.vip || canWear(x)).sort((x, y) => sc(y) - sc(x))[0]; if (!a || sc(a) < 2) return `I don't have an accessory called "${name}". Open the Wardrobe to see them all.`;
       if (!on) { if (!now.includes(a.id)) return `I'm not wearing my ${a.name}.`; setCfg({wear: {[c.id]: now.filter(x => x !== a.id)}}); curSig = ""; build(); return `I took off my ${a.name}.`; }
       if (now.includes(a.id)) return `I'm already wearing my ${a.name}!`;
       if (!canWear(a)) return a.gift ? `I don't have the ${a.name} yet. It's ${a.giftNote || "a holiday gift"}.` : `I haven't unlocked the ${a.name} yet. It's ${creditsTxt(a.price)} in the Wardrobe (you have ${credits().toLocaleString()}).`;
@@ -3790,7 +3887,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // The accessories it has earned (it can wear), by name, for the chat's "what accessories do I have"
     ownedNames: () => { try { return ACC.filter(a => canWear(a)).map(a => a.name); } catch (e) { return []; } },
     // how each accessory is got, in words (for the chat: "how do I get the little crown"): bought with Studyboard Credits
-    unlockWays: () => { try { return ACC.map(x => ({name: x.name, have: canWear(x), price: x.price, ways: [x.wheel ? "Win it on the prize wheel (a Mythical: 1 in 100 wheels have it in place of the Legendary)" : x.gift ? `Find it ${x.giftNote || "in a holiday present"}` : `Buy it in the Wardrobe for ${creditsTxt(x.price)}${x.festive ? " (Dec 1 to Jan 6)" : ""}`]})); } catch (e) { return []; } },
+    unlockWays: () => { try { return ACC.filter(x => !x.vip || canWear(x)).map(x => ({name: x.name, have: canWear(x), price: x.price, ways: [x.wheel ? "Win it on the prize wheel (a Mythical: 1 in 100 wheels have it in place of the Legendary)" : x.gift ? `Find it ${x.giftNote || "in a holiday present"}` : `Buy it in the Wardrobe for ${creditsTxt(x.price)}${x.festive ? " (Dec 1 to Jan 6)" : ""}`]})); } catch (e) { return []; } },
     // Studyboard Credits for the chat ("how many credits do I have")
     credits: () => credits(),
     wornNames: () => { try { const c = current(); return c ? wearOf(c).map(id => (ACC.find(a => a.id === id) || {}).name).filter(Boolean) : []; } catch (e) { return []; } },
@@ -3807,7 +3904,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // {id, name, price, have, left}; the kind of effort no longer matters, every kind earns credits
     nextFor: () => { try { const a = ACC.filter(x => !isEarned(x) && forSale(x)).sort((x, y) => x.price - y.price)[0]; if (!a) return null;
       const have = credits(); return {id: a.id, name: a.name, price: a.price, have: Math.min(have, a.price), left: Math.max(0, a.price - have)}; } catch (e) { return null; } },
-    check, gallery, rigSvg: (id, o) => BYID[id] ? rigSvg(BYID[id], o) : "", stillUrl: id => BYID[id] ? stillUrl(BYID[id]) : "", stillHtml: (id, px) => BYID[id] ? stillHtml(BYID[id], px || 64) : "", wearColorOf: id => BYID[id] ? wearColor(BYID[id]) : "",
+    check, gallery, rigSvg: (id, o) => BYID[id] ? rigSvg(BYID[id], o) : "", stillUrl: id => BYID[id] ? stillUrl(BYID[id]) : "", stillHtml: (id, px) => BYID[id] ? stillHtml(BYID[id], px || 64) : "", stageHtml: id => BYID[id] ? stageHtml(BYID[id]) : "", wearColorOf: id => BYID[id] ? wearColor(BYID[id]) : "",
     themes: () => Object.keys(REG), list: k => (REG[k] ? REG[k].list : []).map(c => ({id: c.id, name: c.name, kind: c.kind, pose: c.pose})),
     // Every companion, for the Your Photo theme editor's "Companions" picker
     all: () => Object.keys(REG).flatMap(k => REG[k].list.map(c => ({id: c.id, name: c.name, kind: c.kind || "", theme: k, owned: canComp(c)}))),
@@ -3847,7 +3944,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     openTask: () => { const t = Object.values(state.tasks).find(x => x.status !== "done"); return t ? t.id : ""; },
     // For the Companion tab
     tab: {
-      pickerBody, wirePreviews, stopPreviews,
+      pickerBody, wirePreviews, stopPreviews, patTry: () => patTry(), patsNow: () => patsNow(),
       faceHtml: px => { const c = current(); return c && isOn() ? `<div class="cpt-face cpt-face-slot" data-id="${esc(c.id)}" aria-hidden="true"></div>` : ""; },
       info: () => { const c = current(); return c && isOn() ? {id: c.id, name: nameOf(c), kind: c.kind || "", bio: c.bio || ""} : null; }
     }

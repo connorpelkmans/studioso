@@ -641,6 +641,8 @@ var SBPRO = null;
 .pro-peek{display:grid;position:relative;border-radius:10px;overflow:hidden;min-width:0}
 .pro-peek > *{grid-area:1/1;min-width:0}
 .pro-peek-in{filter:blur(9px);opacity:.7;user-select:none;-webkit-user-select:none;pointer-events:none;display:grid;gap:8px}
+/* the blur fades out toward the box's edges rather than being cut off square there (overflow:hidden clips the blurred spill) */
+.pro-peek-in{--pk-f:20px;-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--pk-f),#000 calc(100% - var(--pk-f)),transparent),linear-gradient(to bottom,transparent,#000 var(--pk-f),#000 calc(100% - var(--pk-f)),transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 var(--pk-f),#000 calc(100% - var(--pk-f)),transparent),linear-gradient(to bottom,transparent,#000 var(--pk-f),#000 calc(100% - var(--pk-f)),transparent);mask-composite:intersect}
 .pro-peek-cta{align-self:center;justify-self:center;z-index:1;display:grid;justify-items:center;gap:8px;max-width:calc(100% - 24px);margin:10px 12px;padding:10px 14px;text-align:center;color:var(--ink);background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
 .pro-peek-cta p{margin:0;font-size:.9rem;line-height:1.4}
 .sb-locked{min-height:120px}
@@ -1142,13 +1144,16 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       return {s: BOXS[Math.max(0, Math.min(5, c.box | 0))], d: clampD(9 - acc * 6)};
     }
     // FSRS-5's short-term weights: a second look the same day nudges stability by the grade
-    const W17 = 0.5425, W18 = 0.0912;
+    const W17 = 0.5425, W18 = 0.0912, W19 = 0.1542;
     // elapsed: days since the last review (null when unknown: treated as on time)
     function next(fs, rating, elapsed){
       const g = G[rating] || 3;
       if (!fs) return {s: W[g - 1], d: clampD(W[4] - (g - 3) * W[5])};
       const d = clampD(W[7] * W[4] + (1 - W[7]) * (fs.d - W[6] * (g - 3)));
-      if (elapsed === 0) return {s: Math.max(0.1, Math.round(fs.s * Math.exp(W17 * (g - 3 + W18)) * 1000) / 1000), d: Math.round(d * 1000) / 1000};
+      // a second look the same day (FSRS-6's short-term rule): the gain shrinks as stability grows (S^-W19) and Good or Easy never
+      // lower it. Without the shrink, Easy again and again in one sitting multiplied stability by about 1.8 each time and a new card
+      // came back a year or more later; now same-day Easy levels off near 46 days
+      if (elapsed === 0) { const f = Math.exp(W17 * (g - 3 + W18)) * Math.pow(fs.s, -W19); return {s: Math.max(0.1, Math.round(fs.s * (g >= 3 ? Math.max(1, f) : f) * 1000) / 1000), d: Math.round(d * 1000) / 1000}; }
       const r = R(elapsed == null ? fs.s : Math.max(0, elapsed), fs.s);
       const s = g === 1 ? Math.min(fs.s, W[11] * Math.pow(fs.d, -W[12]) * (Math.pow(fs.s + 1, W[13]) - 1) * Math.exp(W[14] * (1 - r)))
         : fs.s * (1 + Math.exp(W[8]) * (11 - fs.d) * Math.pow(fs.s, -W[9]) * (Math.exp(W[10] * (1 - r)) - 1) * (g === 2 ? W[15] : 1) * (g === 4 ? W[16] : 1));
@@ -1176,19 +1181,27 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     if (c.due && isDate(c.due)) return Math.max(0, dayDiff(addDays(c.due, -(BOX_DAYS[Math.max(0, Math.min(5, c.box | 0))] || 0)), todayISO()));
     return null;
   };
+  // A card's stability, held to what its deck's age allows: spaced reviews grow it at most about 12x each, so it stays under
+  // about 15x the days since the deck was made (30 at least). This mends cards that same-day Easy ratings had pushed out a year.
+  function seedOf(d, c){
+    const fs = FSRS.seed(c), born = d && Number(d.created);
+    if (!fs || !(born > 0)) return fs;
+    const cap = Math.max(30, 15 * Math.max(1, Math.round((Date.now() - born) / 864e5)));
+    return fs.s > cap ? {s: cap, d: fs.d} : fs;
+  }
   function cardRated(d, c, rating){
     const day = todayISO(), rv = Object.assign({}, d.rv || {});
     rv[day] = (Number(rv[day]) || 0) + 1;
     Object.keys(rv).sort().slice(0, Math.max(0, Object.keys(rv).length - 120)).forEach(k => delete rv[k]);
     d.rv = rv;
     if (!smart(d)) return null;
-    const prev = FSRS.seed(c), el = elapsedOf(c), fs = FSRS.next(prev, rating, el), n = FSRS.spread(prev, el, target(d))[rating] || 0;
+    const prev = seedOf(d, c), el = elapsedOf(c), fs = FSRS.next(prev, rating, el), n = FSRS.spread(prev, el, target(d))[rating] || 0;
     c.fs = fs;
     return {due: addDays(day, n), box: FSRS.boxFor(n)};
   }
   function cardPreview(d, c, rating){
     if (!smart(d)) return "";
-    return addDays(todayISO(), FSRS.spread(FSRS.seed(c), elapsedOf(c), target(d))[rating] || 0);
+    return addDays(todayISO(), FSRS.spread(seedOf(d, c), elapsedOf(c), target(d))[rating] || 0);
   }
 
   /* Deck stats */
@@ -2428,7 +2441,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function printBtn(kind, exam){
     if (inPreview()) return "";
     const left = P.locked() ? printLeft() : Infinity;
-    const tag = !P.locked() ? "" : left > 0 ? `<span class="mini free-tag pr-free-tag">${esc(PLAN.freeLabel("print", {n: left}))}</span>` : PRO_BADGE;
+    // the note in two lengths: "1 free this term" beside the name, and "1 free" as a corner tag where the row is short of room (phones)
+    const tag = !P.locked() ? "" : left > 0 ? `<span class="mini free-tag pr-free-tag"><span class="pr-ft-l">${esc(PLAN.freeLabel("print", {n: left}))}</span><span class="pr-ft-s">${esc(PLAN.freeLabel("print", {n: left, as: "short"}))}</span></span>` : PRO_BADGE;
     return `<button type="button" class="btn small pro-tab-btn pr-btn" data-act="pro-pr-open" data-id="${esc(kind)}"${exam ? ` data-exam="${esc(exam)}"` : ""} title="${esc(TIPS[kind] || "Print, or save as a PDF")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PRINT_ICON}</svg><span>Print</span>${tag ? " " + tag : ""}</button>`;
   }
   hook("act", (act, el, id) => {
@@ -3276,7 +3290,24 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       if (k === "voice" || k === "rate") { const t = TTS(); if (t && L.playing) { stopSpeech(); L.side = "a"; loop(); } else if (t && k === "voice") say("Hello", L.run); }
       draw();
     }));
+    fitCard(); requestAnimationFrame(fitCard);
   }
+  // A long card must never run under the player: the card grows with its text, and the text shrinks (down to a
+  // readable floor) until the whole card fits above the controls in the sheet. Past that floor, the card scrolls on its own.
+  function fitCard(){
+    const b = dlg.querySelector(".ls-body"), c = b && b.querySelector(".ls-card"), ctl = b && b.querySelector(".ls-ctl");
+    if (!c || !ctl || !b.clientHeight) return;
+    c.style.removeProperty("--ls-k"); c.style.maxHeight = ""; c.classList.remove("ls-scroll", "ls-more");
+    const br = b.getBoundingClientRect(), cr = c.getBoundingClientRect(), under = b.querySelector(".ls-uw") || ctl;
+    const below = under.getBoundingClientRect().bottom - ctl.getBoundingClientRect().top + 14, pad = parseFloat(getComputedStyle(b).paddingBottom) || 0;
+    const avail = Math.max(96, Math.floor(b.clientHeight - (cr.top - br.top) - below - pad));
+    if (c.scrollHeight <= avail) return;
+    for (let k = 0.92; k >= 0.7; k -= 0.06) { c.style.setProperty("--ls-k", k.toFixed(2)); if (c.scrollHeight <= avail) return; }
+    c.style.maxHeight = avail + "px"; c.classList.add("ls-scroll");
+    const fade = () => c.classList.toggle("ls-more", c.scrollTop + c.clientHeight < c.scrollHeight - 4);
+    fade(); if (!c.dataset.fit) { c.dataset.fit = "1"; c.addEventListener("scroll", fade, {passive: true}); }
+  }
+  window.addEventListener("resize", () => { if (L && dlg.open) fitCard(); });
   dlg.addEventListener("close", () => { if (!dlg.open && L) release(); });
   document.addEventListener("keydown", e => {
     if (!L || !dlg.open || !dlg.querySelector(".ls-body") || e.target.closest("select,input,textarea,summary")) return;
@@ -3337,14 +3368,14 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 
   const css = document.createElement("style");
   css.textContent = `
-.ls-body{display:grid;gap:14px}
+.ls-body{display:grid;gap:14px;grid-auto-rows:max-content;align-content:start}
 .ls-deck{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin:0}
 .ls-pro{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px dashed var(--line);border-radius:12px;padding:8px 12px;font-size:.88rem}
 .ls-pro span{flex:1;min-width:12em}
 .ls-pro.on{border-style:solid;border-color:#FFB443;background:color-mix(in srgb,#FFB443 12%,var(--surface))}
 .ls-card{display:grid;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:4px 14px 14px 14px;box-shadow:var(--shadow);padding:16px 18px;min-height:150px;align-content:start}
 .ls-side{font:700 .72rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.ls-card p{margin:0;font:600 1.15rem/1.4 var(--display);white-space:pre-wrap;overflow-wrap:anywhere}
+.ls-card p{margin:0;font:600 calc(1.15rem * var(--ls-k,1))/1.4 var(--display);white-space:pre-wrap;overflow-wrap:anywhere}
 .ls-card .ls-b.on{color:var(--accent)}
 .ls-card .ls-hidden{font:400 .92rem var(--body,inherit);color:var(--muted)}
 .ls-ctl{display:flex;justify-content:center;align-items:center;gap:18px}
@@ -3361,7 +3392,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .ls-unsure{display:inline-flex;align-items:center;gap:6px;min-height:44px}
 .ls-unsure.on{border-color:#E0A030;background:color-mix(in srgb,#FFB443 16%,var(--surface));color:var(--ink)}
 .ls-card.marked{border-color:#E0A030;box-shadow:0 0 0 2px color-mix(in srgb,#FFB443 45%,transparent),var(--shadow)}
-.ls-card.ls-text p{font:500 1.08rem/1.55 var(--body,inherit)}
+.ls-card.ls-text p{font:500 calc(1.08rem * var(--ls-k,1))/1.55 var(--body,inherit)}
+.ls-card.ls-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.ls-card.ls-more{-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
 .ls-set{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .ls-set .segb{flex:none}
 .ls-skip{color:var(--muted)}
@@ -4576,6 +4609,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const L = [line(d && d.title) || meta.title, [meta.when, meta.dur, meta.link].filter(Boolean).join(" · ")];
     if (d && line(d.summary)) L.push("", line(d.summary));
     const sec = (title, arr, fmt) => { const a = (Array.isArray(arr) ? arr : []).map(fmt).filter(Boolean); if (a.length) L.push("", title, ...a.map(x => "• " + x)); };
+    sec("Announcements", d && d.announcements, a => line(a && a.text));
     (Array.isArray(d && d.sections) ? d.sections : []).forEach(s => sec(line(s && s.heading) || "Key Points", s && s.points, line));
     sec("Terms", d && d.terms, t => t && line(t.term) && line(t.definition) ? `${line(t.term)}: ${line(t.definition)}` : "");
     sec("Questions to Review", d && d.questions, line);
