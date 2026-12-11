@@ -195,7 +195,10 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
     return P(poly(tr), col) + Sk(seg(x, y, x + L * ca, y + L * sa) + vein, hi, 2, `opacity=".6"`); };
   b += AN("s-swayb", leaf(-20, 820, 230, 50, -1.1, c.leaf, c.leafHi) + leaf(-10, 830, 260, 56, -.62, c.leaf2, c.leafHi) + leaf(30, 830, 190, 42, -.22, c.leaf, c.leafHi), "--a:2deg;animation-duration:5s");
   b += AN("s-swayb", leaf(1300, 830, 240, 52, -2.1, c.leaf2, c.leafHi) + leaf(1290, 830, 260, 54, -2.55, c.leaf, c.leafHi) + leaf(1270, 840, 180, 38, -2.95, c.leaf2, c.leafHi), "--a:2deg;animation-duration:6s;animation-delay:-2s");
-  const vine = (x, len, d) => { let lv = "", fl = ""; for (let y = 20; y < len; y += 26) { lv += ell(x + (y % 52 ? 9 : -9), y, 8, 4.4); if (y % 78 === 46) fl += circ(x + (y % 52 ? -6 : 6), y + 6, 4) + circ(x + (y % 52 ? -10 : 10), y + 3, 3); }
+  // leaves and flowers sit on the stem where it actually is: it bows out (up to 6) toward its middle, so each one follows that curve,
+  // a leaf touching the stem on one side and a little cluster of flowers on the other, overlapping it so none floats free
+  const vine = (x, len, d) => { let lv = "", fl = ""; const sx = y => { const t = (y + 10) / (len + 10); return x + 24 * t * (1 - t); };
+    for (let y = 20, i = 0; y < len; y += 26, i++) { const side = i % 2 ? -1 : 1; lv += ell(sx(y) + side * 7.5, y, 8, 4.4); if (i % 3 === 1) { const fy = y + 5; fl += circ(sx(fy) - side * 4, fy, 4) + circ(sx(fy - 3) - side * 7.5, fy - 3, 3); } }
     return AN("s-sway", Sk(`M${x} -10Q${x + 12} ${len / 2} ${x} ${len}`, c.jungleD, 3) + P(lv, c.jungle) + P(fl, c.flower) + P(circ(x, len + 4, 5), c.flower2), `--a:2deg;animation-delay:${d}s;animation-duration:4.4s`); };
   b += vine(40, 210, 0) + vine(84, 150, -1.4) + vine(1196, 180, -2) + vine(1240, 250, -.6);
   const bfly = (x, y, d) => AN("s-bob", `<g transform="translate(${x} ${y})">${AN("s-flap", P("M0 0C-6 -12 -16 -14 -18 -6C-18 0 -8 2 0 0Z M0 0C6 -12 16 -14 18 -6C18 0 8 2 0 0Z", c.goldHi) + P("M0 0C-4 6 -12 10 -14 6C-14 2 -6 0 0 0Z M0 0C4 6 12 10 14 6C14 2 6 0 0 0Z", c.gold), "animation-duration:.35s")}${Sk(seg(0, -4, 0, 4), c.goldDk, 1.6)}</g>`, `--b:-18px;animation-duration:${n1(3 + d)}s;animation-delay:${-d}s`);
