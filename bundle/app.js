@@ -69344,7 +69344,10 @@ try { window.SB_COMP_SETS = COMP_SETS; } catch (e) {}
     } catch (e) { return null; }
   };
   const themeKey = id => REG[id] ? id : photoSet(id) ? id : "plain";
-  const setOf = id => { const base = photoSet(id) || (REG[themeKey(id)] || REG.plain || {list: []}).list; return extrasOn() ? base.concat(EXTRA) : base; };
+  // A Founder can take their three City of Gold companions into any theme: they're listed under that theme's own three (not in a
+  // Your Photo theme, whose three are chosen from every theme already). Whoever isn't a Founder sees no change (owns(), 01-style-shop.js)
+  const founderAny = key => key === "cityofgold" || !REG.cityofgold ? [] : REG.cityofgold.list.filter(c => owns("comp", c.id));
+  const setOf = id => { const ph = photoSet(id), base = (ph || (REG[themeKey(id)] || REG.plain || {list: []}).list).concat(ph ? [] : founderAny(themeKey(id))); return extrasOn() ? base.concat(EXTRA) : base; };
   const compTier = c => itemTier("comp", c.id);
   // The plain set: Hilo, Sum and Packy are bought with Studyboard Credits (98-0study-credits.js), and kept for good once bought
   const COMP_PRICE = {"plain-hilo": 200, "plain-sum": 400, "plain-packy": 600};
