@@ -526,7 +526,7 @@ Once a suggestion is picked its Founder can't change their suggestions. Build th
 |---|---|---|
 | **City of Gold** | Founders | A golden temple city, with the Founder's number (of 10) carved on a stela. Companions **Oro**, **Ruby** and **Lucky**, and 5 **Mythical** wardrobe pieces (`cg-`) |
 | **Dragon's Peak** | Founders and Early Supporters | A mountain temple with a jade dragon. A Founder's number (of 10) or an Early Supporter's (of 100) is on the gate's plaque. **Jinlong**, **Kumo** and **Yuki**, and 5 **Legendary** pieces (`dp-`) |
-| **Atlantis** | Founders and Early Supporters | A sunken palace, with the number on a stone tablet. **Atlas** (a turtle carrying a tiny palace), **Triton** (a hippocampus foal) and **Inkling** (a baby kraken), and 5 **Legendary** pieces (`at-`) |
+| **Atlantis** | Founders and Early Supporters | A sunken palace, with the number on a stone tablet. **Atlas** (a sea turtle), **Triton** (a hippocampus foal) and **Inkling** (a baby kraken), and 5 **Legendary** pieces (`at-`) |
 
 - Who each is for is `FOUNDER_EXCLUSIVE` in `src/js/20-scenes-maj-founders.js`. The scenes are drawn in `pack-src/founder-scenes/` and written into the scene library by `node scripts/founder-scenes.js` (run it after changing them; `--check` fails if it wasn't).
 - The server checks it twice. **`supabase-founder-themes.sql`** (run it once after `supabase-plans.sql` and `supabase-credits.sql`) stops these themes and their pieces from ever going into anyone's owned items, by purchase, bundle or gift. It also adds `studyboard_exclusive_ok`, which the **theme-pack** function asks before handing out one of these packs. Pro, every-theme access, previews and the paywall being off don't count. `select public.studyboard_exclusive_selftest();` says `ok`.
