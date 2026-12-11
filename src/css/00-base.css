@@ -2562,6 +2562,7 @@ dialog:has(.sheet.shop){width:min(960px,calc(100% - 24px))}
 .beta-pill{display:inline-block;font:800 .62rem/1.15 var(--display);letter-spacing:.08em;text-transform:uppercase;background:#2C55D6;color:#fff!important;border:1.5px solid #C9D7FF;box-shadow:0 0 0 1.5px #2C55D6;border-radius:999px;padding:2px 7px;margin-left:6px;vertical-align:2px;white-space:nowrap}
 /* The badge always keeps white text, even inside chips whose small text is grey */
 .free-badge{font:700 .62rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--leaf);border:1px solid color-mix(in srgb,var(--leaf) 50%,transparent);border-radius:6px;padding:1px 5px}
+.ex-badge{font:700 .62rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:#7A4E10;background:linear-gradient(120deg,#FFF3C4,#F2C14E);border-radius:6px;padding:2px 6px;white-space:nowrap}
 .shop-mode{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .skin-pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .skin-prev{position:relative;display:flex;height:90px;border-radius:10px;overflow:hidden;border:0;background-color:var(--paper);background-image:var(--bgimg,linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px));background-size:var(--bgsize,12px 12px);background-position:var(--bgpos,0 0);isolation:isolate}

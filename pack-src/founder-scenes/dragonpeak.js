@@ -1,0 +1,234 @@
+/* Dragon's Peak: a mountain temple above a sea of clouds, with a jade dragon asleep, coiled round the peak.
+   Dawn by day; by night, lanterns float up past the moon. */
+const K = require("./kit.js");
+const {W, H, poly, rect, circ, ell, seg, seed, R, ridge, below, smooth, cloud, P, Sk, lin, rad, AN, sparkle, svg, n1, PT, yAt} = K;
+const C = {
+  L: {sky: [["0", "#A9C4EE"], [".5", "#F6C9D4"], ["1", "#FFE2C4"]], sun: "#FFF3DE", sunGlow: "#FFD6B0", far: "#C9B8DA", far2: "#B3A3CC", rock: "#8C8FB4", rockHi: "#A9ACCD", rockSh: "#6E7198", rockDk: "#5A5C82",
+    cloud: "#FFFFFF", cloudSh: "#F4DDE6", cloudSh2: "#E9D2E4", pine: "#3E7A68", pineHi: "#58977E", trunk: "#6A4A52", roof: "#3F8C78", roofHi: "#5BB094", roofEdge: "#E0B24A", pillar: "#D8473F", wall: "#FFF1DE", wallSh: "#EAD7C4",
+    jade: "#5DBF96", jadeHi: "#9BE3BE", jadeSh: "#3E9C78", jadeDk: "#2E7E60", belly: "#FFEBC2", bellySh: "#EFD39C", fin: "#E8604E", horn: "#F2C14E", lantern: "#E8604E", glowA: "#FFD08A", crane: "#FFFFFF", star: "rgba(0,0,0,0)", fall: "#EAF4FF"},
+  D: {sky: [["0", "#0D1238"], [".55", "#2B2A66"], ["1", "#5B4A84"]], sun: "#FFF4D8", sunGlow: "#B9A6FF", far: "#2E2C5C", far2: "#25244E", rock: "#3B3E6C", rockHi: "#4C5082", rockSh: "#2C2E56", rockDk: "#222446",
+    cloud: "#7C7AB8", cloudSh: "#605E9C", cloudSh2: "#4E4C88", pine: "#1C3A40", pineHi: "#26504E", trunk: "#2A2236", roof: "#1F4E4A", roofHi: "#2C6A60", roofEdge: "#C89A3A", pillar: "#9E3434", wall: "#FFD88A", wallSh: "#E0B060",
+    jade: "#3E9C80", jadeHi: "#6CC8A4", jadeSh: "#2B7A62", jadeDk: "#1E5A48", belly: "#E8D6A8", bellySh: "#C8B07E", fin: "#C84A3E", horn: "#E8B444", lantern: "#FF8A4A", glowA: "#FFB860", crane: "#DDE0FF", star: "#FFF6E0", fall: "#B8C4F0"}};
+
+module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk ? "d" : "l"); seed(7);
+  const NO = o.no || "03", OF = o.of || 10, KIND = o.kind || "FOUNDER";
+  let defs = lin(id + "sky", c.sky) + rad(id + "sun", [[0, c.sunGlow, .9], [.5, c.sunGlow, .3], [1, c.sunGlow, 0]]) + rad(id + "lg", [[0, c.glowA, .85], [1, c.glowA, 0]])
+    + lin(id + "jade", [[0, c.jade], [1, c.jadeSh]]);
+  let b = `<rect width="${W}" height="${H}" fill="url(#${id}sky)"/>`;
+  if (dk) { let st = ""; for (let i = 0; i < 130; i++) st += circ(R(0, W), R(0, 420), R(.5, 1.5)); b += P(st, c.star, `opacity=".85"`); b += [[150, 70], [420, 40], [1040, 120], [1180, 50], [860, 30]].map(([x, y], i) => AN("s-tw", P(sparkle(x, y, 7), c.star), `animation-delay:${-i * .8}s`)).join(""); }
+  // the sun (moon by night), low behind the far range on the right
+  const sx = 1010, sy = 250; b += `<circle cx="${sx}" cy="${sy}" r="240" fill="url(#${id}sun)"/>` + P(circ(sx, sy, 64), c.sun);
+  if (dk) b += P(circ(sx - 18, sy - 10, 12) + circ(sx + 20, sy + 16, 8) + circ(sx + 6, sy - 26, 6), "#E8DFC4", `opacity=".6"`);
+  // wisps across the sun
+  b += AN("s-drift", P(ell(0, 230, 120, 7) + ell(60, 246, 80, 5), c.cloud, `opacity=".7"`), "animation-duration:120s;animation-delay:-50s");
+  // far ranges: sharp peaks in haze
+  const r1 = ridge(440, [[70, 70, .3], [40, 31, 1.1], [16, 13, 2]], 6, true), r2 = ridge(500, [[80, 90, 2.4], [30, 37, .7], [12, 11, .1]], 6, true);
+  const R1 = r1.map(([x, y]) => [x, y - 60]), R2 = r2.map(([x, y]) => [x, y - 40]);
+  // tiny far pagodas on the distant peaks, in the haze
+  const farPag = (x, y, s, col) => { let d = ""; for (let k = 0; k < 3; k++) { const w = (26 - k * 6) * s, yy = y - k * 12 * s; d += rect(x - w * .36, yy - 9 * s, w * .72, 9 * s) + `M${PT(x - w * .62, yy - 8 * s)}Q${PT(x, yy - 12 * s)} ${PT(x + w * .62, yy - 8 * s)}L${PT(x + w * .3, yy - 14 * s)}H${PT(x - w * .3, yy - 14 * s).split(" ")[0]}Z`; }
+    return P(d + rect(x - .8 * s, y - 50 * s, 1.6 * s, 14 * s), col); };
+  b += P(below(R1), c.far, `opacity=".75"`) + farPag(330, yAt(R1, 330) + 4, 1, c.far2) + farPag(905, yAt(R1, 905) + 4, .8, c.far2) + P(below(R2), c.far2) + farPag(1240, yAt(R2, 1240) + 4, 1.1, c.far);
+  // cranes gliding far off
+  const crane = s => `<g transform="scale(${s})">${P("M0 0C8 -2 18 -1 24 1C18 2 8 2 0 0Z", c.crane)}${P("M22 0L30 -3L24 1Z", c.crane)}${Sk("M0 0L-12 1", c.crane, 1.6)}${AN("s-flap", P("M6 -1C10 -12 18 -18 26 -20C20 -12 16 -4 12 0Z", c.crane))}${P(circ(28, -2.6, 1.6), "#D8473F")}</g>`;
+  b += [[170, 0, 1.3], [200, -6, 1], [146, -9, 1.1]].map(([y, d, s], i) => AN("s-fly", `<g transform="translate(0 ${y})">${crane(s)}</g>`, `animation-delay:${d - i * 1.5}s;animation-duration:${44 + i * 3}s`)).join("");
+  // the cloud sea, back rows
+  const cloudRow = (y, h, col, sh, n, dur, del) => { let d = "", s = ""; for (let i = 0; i < n; i++) { const x = -100 + i * (1500 / (n - 1)) + R(-30, 30), w = R(200, 300); d += cloud(x, y, w, h); s += ell(x, y + h * .1, w * .46, h * .2); } return `<g class="sa s-cloudx" style="animation-duration:${dur}s;animation-delay:${del}s">${P(d, col)}${P(s, sh)}</g>`; };
+  b += cloudRow(560, 90, c.cloudSh2, c.cloudSh2, 9, 16, 0);
+  // side pinnacles with pines (left and right)
+  const pin = (x, top, w, flip) => { const pts = [[x - w * .5, 820], [x - w * .42, top + 140], [x - w * .3, top + 40], [x - w * .12, top + 6], [x + w * .1, top], [x + w * .3, top + 30], [x + w * .4, top + 120], [x + w * .5, 820]];
+    let o = P(smooth(pts, true), c.rock) + P(smooth([[x + w * .02, top + 2], [x + w * .3, top + 30], [x + w * .4, top + 120], [x + w * .5, 820], [x + w * .12, 820], [x + w * .1, top + 140]], true), c.rockSh);
+    let cr = ""; for (let i = 0; i < 6; i++) { const yy = top + 60 + i * 60; cr += `M${PT(x - w * .3 + R(0, 20), yy)}q${n1(w * .18)} ${n1(R(-6, 6))} ${n1(w * .34)} ${n1(R(4, 14))}`; } o += Sk(cr, c.rockDk, 3, `opacity=".5"`);
+    o += P(smooth([[x - w * .38, top + 140], [x - w * .3, top + 40], [x - w * .12, top + 6], [x - w * .2, top + 70]], true), c.rockHi, `opacity=".8"`); return o; };
+  const pine = (x, y, s, flip) => `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})">${Sk("M0 0C2 -14 -2 -26 6 -40C12 -50 22 -54 34 -56", c.trunk, 5)}${Sk("M4 -24C-8 -28 -18 -26 -26 -32", c.trunk, 3.4)}
+    ${P(ell(36, -60, 30, 9) + ell(50, -70, 20, 7) + ell(-26, -36, 22, 7) + ell(14, -46, 18, 6), c.pine)}${P(ell(32, -64, 22, 4) + ell(48, -73, 14, 3.4) + ell(-28, -39, 14, 3.4), c.pineHi)}</g>`;
+  b += pin(150, 300, 220) + pin(1150, 360, 200);
+  // a hermit's shrine on the left pinnacle, its lantern lit at night
+  { const x = 118, y = 310; b += P(rect(x - 16, y - 4, 32, 5), c.rockDk) + P(rect(x - 12, y - 24, 24, 20), c.wall) + P(rect(x - 12, y - 24, 4, 20) + rect(x + 8, y - 24, 4, 20), c.pillar) + P(rect(x - 4, y - 18, 8, 14), dk ? "#FFE6A0" : "#7A3A34");
+    b += P(`M${x - 22} ${y - 22}Q${x} ${y - 26} ${x + 22} ${y - 22}L${x + 8} ${y - 38}H${x - 8}Z`, c.roof) + P(rect(x - 22, y - 23, 44, 2.6), c.roofEdge) + P(circ(x, y - 41, 2.6), c.roofEdge);
+    if (dk) b += AN("s-glow", P(circ(x, y - 12, 22), `url(#${id}lg)`), "--lo:.4"); }
+  const WF = K.waterfall({id: id + "wf", x: 1112, top: 450, bot: 650, w0: 56, w1: 74, strands: [[-.62, .3], [.36, .5]], n: 9, back: dk ? "#6E7CB8" : "#B9D3EE", mid: dk ? "#94A4DC" : "#E2EEFF", front: dk ? "#C8D2FF" : "#FFFFFF", foam: c.cloud, mist: c.cloud, speed: .8}); defs += WF.defs;
+  b += AN("s-sway", pine(170, 304, 1.3, false), "--a:1.5deg;animation-duration:5s") + AN("s-sway", pine(1130, 364, 1.2, true), "--a:1.5deg;animation-duration:5.6s");
+  // a waterfall spilling from a cleft in the right pinnacle down into the clouds
+  b += P(poly([[1066, 450], [1074, 440], [1150, 438], [1166, 446], [1160, 458], [1150, 470], [1136, 462], [1120, 474], [1100, 464], [1084, 472], [1070, 462]]), c.rockSh) + P(poly([[1070, 448], [1076, 441], [1150, 439], [1162, 446], [1150, 444], [1080, 446]]), c.rockHi) + P(ell(1112, 444, 30, 3.4), dk ? "#94A4DC" : "#E2EEFF") + AN("s-shim", Sk(seg(1096, 444, 1114, 444), "#FFFFFF", 1.4), "--sx:8px");
+  b += WF.body;
+  // cloud row in front of the pinnacles
+  b += cloudRow(680, 100, c.cloudSh, c.cloudSh2, 8, 20, -6);
+  // ---- the central peak, a broad crag with a flat top and a ledge on the right where the dragon rests its head ----
+  const cx = 640, topY = 318;
+  const hw = y => 150 + (y - topY) * .3;   // half-width of the peak at height y
+  // the dragon's spine, tail to neck, with depth (z > 0 in front of the peak)
+  const ctrl = [[380, 664, 1], [418, 624, 1], [500, 596, 1], [630, 574, 1], [760, 548, 1], [846, 512, 1], [884, 474, 0], [846, 444, -1], [700, 428, -1], [560, 424, -1], [452, 414, -1], [404, 388, 0], [432, 360, 1], [530, 350, 1], [640, 344, 1], [742, 336, 1], [800, 318, 1]];
+  const sp = []; { const n = ctrl.length, g = i => ctrl[Math.max(0, Math.min(n - 1, i))];
+    for (let i = 0; i < n - 1; i++) { const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2); for (let k = 0; k < 14; k++) { const t = k / 14, t2 = t * t, t3 = t2 * t;
+      const f = j => .5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3); sp.push({x: f(0), y: f(1), z: p1[2] + (p2[2] - p1[2]) * t}); } }
+    sp.push({x: ctrl[n - 1][0], y: ctrl[n - 1][1], z: 1}); }
+  const N = sp.length - 1; sp.forEach((p, i) => { const u = i / N; p.w = u < .4 ? 6 + 40 * Math.pow(u / .4, .7) : 46 - 10 * Math.pow((u - .4) / .6, 1.5); });
+  const tan = i => { const a = sp[Math.max(0, i - 1)], q = sp[Math.min(N, i + 1)], dx = q.x - a.x, dy = q.y - a.y, l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+  const runs = front => { const out = []; let cur = []; sp.forEach((p, i) => { if ((p.z > 0) === front) cur.push(i); else if (cur.length) { out.push(cur); cur = []; } }); if (cur.length) out.push(cur); return out; };
+  // one run of body, shaded like a tube: underside, body, highlight, belly plates, two rows of scales and swept-back spines
+  const bodyRun = (idx, front) => { const ix = idx.slice(); for (let k = 0; k < 2; k++) { if (ix[0] > 0) ix.unshift(ix[0] - 1); if (ix[ix.length - 1] < N) ix.push(ix[ix.length - 1] + 1); }
+    const mid = ix[Math.floor(ix.length / 2)], [mtx, mty] = tan(mid), sg = mtx > 0 ? 1 : -1;   // "down" is the travel direction's right-hand side when travelling right
+    const dn = i => { const [tx, ty] = tan(i); return [-ty * sg, tx * sg]; };
+    const band = (a, b2) => { const A = [], B = []; ix.forEach(i => { const p = sp[i], [dx, dy] = dn(i); A.push([p.x + dx * p.w * a, p.y + dy * p.w * a]); B.push([p.x + dx * p.w * b2, p.y + dy * p.w * b2]); });
+      return smooth(A, false) + "L" + smooth(B.slice().reverse(), false).slice(1) + "Z"; };
+    let spines = "", sc = "", plates = "";
+    ix.forEach((i, k) => { const p = sp[i], [dx, dy] = dn(i), [tx, ty] = tan(i), dir = sg;
+      if (i % 5 === 0 && i > 10 && i < N - 6) { const bx = p.x - dx * p.w * .48, by = p.y - dy * p.w * .48, h = p.w * .5, back = -dir * p.w * .3;
+        spines += `M${PT(bx - tx * p.w * .22 * dir, by - ty * p.w * .22 * dir)}Q${PT(bx - dx * h * .7, by - dy * h * .7)} ${PT(bx - dx * h + tx * back, by - dy * h + ty * back)}Q${PT(bx - dx * h * .3, by - dy * h * .3)} ${PT(bx + tx * p.w * .2 * dir, by + ty * p.w * .2 * dir)}Z`; }
+      if (front && i % 3 === 0) { const qx = p.x + dx * p.w * .32, qy = p.y + dy * p.w * .32; plates += seg(qx - dx * p.w * .16, qy - dy * p.w * .16, qx + dx * p.w * .16, qy + dy * p.w * .16); }
+      if (i % 3 === 1 && p.w > 14) [-.22, .0].forEach((o, r) => { const qx = p.x + dx * p.w * o + tx * (r ? 4 : 0), qy = p.y + dy * p.w * o + ty * (r ? 4 : 0), rr = p.w * .1; sc += `M${PT(qx - tx * rr, qy - ty * rr)}Q${PT(qx + dx * rr * 1.4, qy + dy * rr * 1.4)} ${PT(qx + tx * rr, qy + ty * rr)}`; }); });
+    return P(spines, c.fin) + P(band(-.5, .5), c.jadeDk) + P(band(-.5, .3), c.jadeSh) + P(band(-.5, .12), c.jade) + P(band(-.42, -.26), c.jadeHi, `opacity=".8"`)
+      + (front ? P(band(.18, .5), c.belly) + Sk(plates, c.bellySh, 1.8) : "") + Sk(sc, c.jadeDk, 1.5, `opacity=".45"`); };
+  // a leg: thigh from the body, forearm down to a paw with three gold claws
+  const leg = (i, ox, oy, near) => { const p = sp[i], x2 = p.x + ox, y2 = p.y + oy, kx = p.x + ox * .2 - oy * .35, ky = p.y + oy * .55;
+    if (oy > 20) return P(ell(p.x - 4, p.y + p.w * .18, p.w * .42, p.w * .32), near ? c.jadeSh : c.jadeDk) + Sk(`M${PT(p.x - 4, p.y + p.w * .2)}L${PT(kx, ky)}L${PT(x2, y2)}`, near ? c.jadeSh : c.jadeDk, p.w * .34) + Sk(`M${PT(p.x - 4, p.y + p.w * .2)}L${PT(kx, ky)}L${PT(x2, y2)}`, near ? c.jade : c.jadeSh, p.w * .2) + P(ell(p.x - 6, p.y + p.w * .12, p.w * .3, p.w * .2), near ? c.jade : c.jadeSh)
+      + P(ell(x2, y2 + 2, 11, 7), near ? c.jade : c.jadeSh) + P(`M${PT(x2 - 9, y2 + 5)}l-3 7l5 -4ZM${PT(x2 - 1, y2 + 7)}l0 8l3 -7ZM${PT(x2 + 7, y2 + 5)}l4 7l-1 -7Z`, c.horn);
+    return Sk(`M${PT(p.x, p.y)}Q${PT(p.x + ox * .2, y2 - 6)} ${PT(x2, y2)}`, near ? c.jadeSh : c.jadeDk, p.w * .42) + Sk(`M${PT(p.x, p.y)}Q${PT(p.x + ox * .2, y2 - 6)} ${PT(x2, y2)}`, near ? c.jade : c.jadeSh, p.w * .26)
+      + P(ell(x2, y2 + 2, 11, 7), near ? c.jade : c.jadeSh) + P(`M${PT(x2 - 9, y2 + 5)}l-3 7l5 -4ZM${PT(x2 - 1, y2 + 7)}l0 8l3 -7ZM${PT(x2 + 7, y2 + 5)}l4 7l-1 -7Z`, c.horn); };
+  const iHind = Math.round(N * .26), iFront = N - 9;
+  // back coils first, behind the peak
+  let dBack = ""; runs(false).forEach(r => dBack += bodyRun(r, false)); b += dBack;
+  // the peak
+  const pk = [[cx - hw(820), 820], [cx - hw(720) - 12, 720], [cx - hw(600) + 6, 600], [cx - hw(500) - 10, 500], [cx - hw(400) + 4, 400], [cx - 156, 340], [cx - 150, topY], [cx - 60, topY - 4], [cx + 60, topY - 4], [cx + 150, topY],
+    [cx + 196, 322], [cx + 262, 330], [cx + 270, 344], [cx + 236, 356], [cx + 190, 370], [cx + hw(440) + 4, 440], [cx + hw(560) - 6, 560], [cx + hw(680) + 10, 680], [cx + hw(820), 820]];
+  b += P(poly(pk), c.rock);
+  b += P(poly([[cx + 40, topY - 3], [cx + 150, topY], [cx + 196, 322], [cx + 262, 330], [cx + 270, 344], [cx + 236, 356], [cx + 190, 370], [cx + hw(440) + 4, 440], [cx + hw(560) - 6, 560], [cx + hw(680) + 10, 680], [cx + hw(820), 820], [cx + 90, 820], [cx + 70, 600], [cx + 90, 420]]), c.rockSh);
+  b += P(poly([[cx - 150, topY], [cx - 40, topY - 3], [cx - 90, 390], [cx - hw(500) - 10, 500], [cx - hw(400) + 4, 400], [cx - 156, 340]]), c.rockHi, `opacity=".75"`);
+  b += P(poly([[cx - 150, topY], [cx + 150, topY], [cx + 196, 322], [cx + 262, 330], [cx + 254, 336], [cx + 150, 328], [cx - 150, 328]]), c.rockHi, `opacity=".55"`);
+  let crk = ""; for (let i = 0; i < 12; i++) { const yy = 390 + i * 36, x0 = cx - hw(yy) + R(24, 80); crk += `M${PT(x0, yy)}q${n1(R(30, 50))} ${n1(R(-6, 6))} ${n1(R(60, 110))} ${n1(R(2, 10))}`; } b += Sk(crk, c.rockDk, 3, `opacity=".4"`);
+  // carved stairs switching back up the crag, with red railing posts and two small gates on the turns
+  const zz = [[cx - 30, 800], [cx + 90, 730], [cx - 80, 660], [cx + 70, 600], [cx - 60, 520], [cx + 40, 450], [cx - 20, 390], [cx, topY + 6]];
+  b += Sk(smooth(zz, false), c.rockDk, 18, `opacity=".55"`) + Sk(smooth(zz, false), c.rockHi, 12) + Sk(smooth(zz, false), c.rockSh, 12, `stroke-dasharray="2 5" opacity=".9"`);
+  // gates stand astride the stairs at the turns, where the drawn curve runs straight up: stand both feet level on
+  // either side of where the path crosses that height, so the steps below run between the legs and the steps above pass behind
+  const gpt = (k, t) => { const g = i => zz[Math.max(0, Math.min(zz.length - 1, i))], p0 = g(k - 1), p1 = g(k), p2 = g(k + 1), p3 = g(k + 2);
+    const q = [p1, [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6], p2], u = 1 - t;
+    const B = j => u * u * u * q[0][j] + 3 * u * u * t * q[1][j] + 3 * u * t * t * q[2][j] + t * t * t * q[3][j];
+    const D = j => 3 * u * u * (q[1][j] - q[0][j]) + 6 * u * t * (q[2][j] - q[1][j]) + 3 * t * t * (q[3][j] - q[2][j]);
+    return {x: B(0), y: B(1), dx: D(0), dy: D(1)}; };
+  const torii = (k, s) => {
+    const best = gpt(k, 0);
+    const r = best.dx / best.dy, fy = best.y + 5 * s, x = best.x + 5 * s * r, hw = 9 * Math.sqrt(1 + r * r) + 6 * s, top = fy - 34 * s, bw = 2.2 * s;
+    const pil = rect(x - hw - bw, top, bw * 2, fy - top) + rect(x + hw - bw, top, bw * 2, fy - top) + rect(x - hw - 3 * s, top + 7 * s, hw * 2 + 6 * s, 3.4 * s);
+    const ft = rect(x - hw - bw - 1.5 * s, fy - 2.5 * s, bw * 2 + 3 * s, 2.5 * s) + rect(x + hw - bw - 1.5 * s, fy - 2.5 * s, bw * 2 + 3 * s, 2.5 * s);
+    const kas = `M${PT(x - hw - 8 * s, top)}Q${PT(x, top + 4 * s)} ${PT(x + hw + 8 * s, top)}L${PT(x + hw + 10 * s, top - 5 * s)}Q${PT(x, top - 1 * s)} ${PT(x - hw - 10 * s, top - 5 * s)}Z`;
+    return P(pil, c.pillar) + P(ft, c.rockDk) + P(kas, c.rockDk);
+  };
+  // railing posts on the real curve, along the open (downhill) edge of the stairs, just outside it and never on the steps
+  { let posts = ""; for (let k = 0; k < zz.length - 1; k++) for (let t = .12; t < .95; t += .16) {
+      if (([2, 4, 6].includes(k) && t < .3) || ([1, 3, 5].includes(k) && t > .7)) continue;
+      const g = gpt(k, t), l = Math.hypot(g.dx, g.dy) || 1, nx = -g.dy / l, ny = g.dx / l;
+      const sd = ny >= 0 ? 1 : -1, x = g.x + nx * 11 * sd, y = g.y + ny * 11 * sd; posts += rect(x - 1.2, y - 1, 2.4, 7); }
+    b += P(posts, c.pillar, `opacity=".85"`); }
+  b += torii(2, 1) + torii(4, .9) + torii(6, .8);
+  b += pine(cx - 200, 680, .8, true) + pine(cx + 220, 720, .7, false) + pine(cx - 120, 470, .6, true);
+  // ---- the temple on the plateau: a three-tier pagoda, a bell pavilion, a blossom tree and lanterns ----
+  const ty = topY;
+  // a curved roof with tile ribs, gold ridge, upturned gold tips and a little bell on each tip
+  const roof = (x, y, w, h, bells) => { let o = P(`M${x - w / 2 - 18} ${y + 4}Q${x - w / 2} ${y} ${x - w / 2 + 10} ${y - h * .4}L${x - w * .2} ${y - h}H${x + w * .2}L${x + w / 2 - 10} ${y - h * .4}Q${x + w / 2} ${y} ${x + w / 2 + 18} ${y + 4}Q${x} ${y - 6} ${x - w / 2 - 18} ${y + 4}Z`, c.roof);
+    let rib = ""; for (let k = 1; k < 10; k++) { const t = k / 10, bx = x - w / 2 - 8 + (w + 16) * t, tx = x - w * .2 + w * .4 * t; rib += `M${PT(bx, y + 1 - Math.sin(t * Math.PI) * 3)}L${PT(tx, y - h + 2)}`; } o += Sk(rib, c.roofHi, 1.4, `opacity=".55"`);
+    o += P(`M${x - w * .2} ${y - h}H${x + w * .2}L${x + w * .1} ${y - h * .6}H${x - w * .1}Z`, c.roofHi, `opacity=".5"`) + P(rect(x - w * .2 - 2, y - h - 3, w * .4 + 4, 4), c.roofEdge);
+    o += P(`M${x - w / 2 - 18} ${y + 4}Q${x} ${y - 6} ${x + w / 2 + 18} ${y + 4}L${x + w / 2 + 14} ${y + 9}Q${x} ${y} ${x - w / 2 - 14} ${y + 9}Z`, c.roofEdge);
+    o += P(`M${x - w / 2 - 18} ${y + 4}l-8 -9l4 10Z M${x + w / 2 + 18} ${y + 4}l8 -9l-4 10Z`, c.roofEdge);
+    if (bells) o += [-1, 1].map(sg => AN("s-sway", Sk(seg(x + sg * (w / 2 + 16), y + 6, x + sg * (w / 2 + 16), y + 13), c.roofEdge, 1) + P(`M${x + sg * (w / 2 + 16) - 3} ${y + 18}Q${x + sg * (w / 2 + 16)} ${y + 10} ${x + sg * (w / 2 + 16) + 3} ${y + 18}Z`, c.roofEdge), "--a:10deg;animation-duration:2.2s")).join("");
+    return o; };
+  // the blossom tree behind the left of the plateau
+  const blossom = (x, y, s) => { let o = Sk(`M${x} ${y}C${x - 4} ${y - 30 * s} ${x + 10 * s} ${y - 50 * s} ${x - 6 * s} ${y - 76 * s}M${x + 2 * s} ${y - 40 * s}C${x + 18 * s} ${y - 50 * s} ${x + 26 * s} ${y - 62 * s} ${x + 36 * s} ${y - 70 * s}`, c.trunk, 6 * s);
+    const bl = [[-6, -84, 30], [22, -82, 26], [-30, -70, 22], [40, -70, 22], [6, -100, 24], [-22, -96, 20], [26, -102, 18]]; o += P(bl.map(([dx, dy, r]) => circ(x + dx * s, y + dy * s, r * s)).join(""), dk ? "#B4709A" : "#F6A8C0");
+    o += P(bl.map(([dx, dy, r]) => circ(x + dx * s - r * s * .25, y + dy * s - r * s * .3, r * s * .55)).join(""), dk ? "#D08AB4" : "#FFC8D8", `opacity=".9"`);
+    let dots = ""; for (let k = 0; k < 18; k++) dots += circ(x + R(-50, 60) * s, y + R(-118, -56) * s, 1.8 * s); return o + P(dots, "#FFFFFF", `opacity=".7"`); };
+  b += blossom(cx - 112, ty - 16, 1);
+  // terrace: stone base, a balustrade and steps in the middle
+  b += P(rect(cx - 112, ty - 8, 224, 10), c.rockDk) + P(rect(cx - 102, ty - 20, 204, 13), c.wallSh) + P(rect(cx - 102, ty - 20, 204, 3), c.wall);
+  { let bal = ""; for (let x = cx - 100; x <= cx + 96; x += 9) if (Math.abs(x - cx) > 18) bal += rect(x, ty - 28, 3, 8); b += P(bal + rect(cx - 102, ty - 30, 84, 3) + rect(cx + 18, ty - 30, 84, 3), c.pillar); }
+  // the bell pavilion on the left, its bell swinging
+  { const bx = cx - 152, by = ty - 2; b += P(rect(bx - 22, by - 6, 44, 7), c.rockDk) + P(rect(bx - 17, by - 46, 5, 40) + rect(bx + 12, by - 46, 5, 40), c.pillar) + roof(bx, by - 46, 40, 18, false);
+    b += `<g transform="translate(${bx} ${by - 44})">${AN("s-sway", Sk(seg(0, 0, 0, 6), c.trunk, 1.4) + P("M-9 22Q-9 6 0 6Q9 6 9 22Z", c.roofEdge) + P(rect(-10, 21, 20, 3), c.horn) + P(ell(-3, 13, 2, 5), "#FFFFFF", `opacity=".45"`), "--a:7deg;animation-duration:3s")}</g>`; }
+  // the pagoda: three tiers, each with red pillars, lattice windows and a bracket band
+  const tier = (yb, w, h, door) => { let o = P(rect(cx - w / 2, yb - h, w, h), c.wall) + P(rect(cx + w * .2, yb - h, w * .3, h), c.wallSh);
+    const np = Math.max(4, Math.round(w / 34)); let pil = ""; for (let k = 0; k <= np; k++) pil += rect(cx - w / 2 + (w - 7) * k / np, yb - h, 7, h); o += P(pil, c.pillar);
+    o += P(rect(cx - w / 2 - 4, yb - h - 6, w + 8, 7), c.pillar) + P([...Array(Math.round(w / 10))].map((_, k) => rect(cx - w / 2 + 2 + k * 10, yb - h - 5, 5, 4)).join(""), c.roofEdge, `opacity=".9"`);
+    const win = dk ? "#FFE6A0" : "#7A3A34";
+    for (let k = 0; k < np; k++) { const x0 = cx - w / 2 + (w - 7) * k / np + 7, x1 = cx - w / 2 + (w - 7) * (k + 1) / np, wx = (x0 + x1) / 2, ww = Math.min(16, (x1 - x0) * .6);
+      if (door && k === Math.floor(np / 2)) { o += P(`M${wx - 12} ${yb}V${yb - h * .62}Q${wx} ${yb - h * .86} ${wx + 12} ${yb - h * .62}V${yb}Z`, win) + P(circ(wx - 4, yb - h * .35, 1.4) + circ(wx + 4, yb - h * .35, 1.4), c.roofEdge); continue; }
+      o += P(rect(wx - ww / 2, yb - h * .72, ww, h * .44), win, `opacity=".9"`) + Sk(`M${wx} ${yb - h * .72}V${yb - h * .28}M${wx - ww / 2} ${yb - h * .5}H${wx + ww / 2}`, c.wall, 1.2, `opacity=".9"`); }
+    return o; };
+  b += tier(ty - 30, 170, 50, true) + roof(cx, ty - 84, 196, 30, true);
+  b += tier(ty - 108, 126, 38, false) + roof(cx, ty - 152, 148, 26, true);
+  b += tier(ty - 174, 88, 30, false) + roof(cx, ty - 210, 106, 24, true);
+  // the spire: gold rings and a pearl on top
+  b += P(rect(cx - 2.5, ty - 268, 5, 40), c.roofEdge) + P([0, 1, 2, 3, 4].map(k => ell(cx, ty - 238 - k * 6, 9 - k, 2.2)).join(""), c.horn) + P(circ(cx, ty - 272, 6), dk ? "#FFF4D8" : "#FFFFFF") + P(circ(cx - 2, ty - 274, 2), "#FFFFFF");
+  if (dk) b += AN("s-glow", P(circ(cx, ty - 272, 16), `url(#${id}lg)`), "--lo:.4");
+  // a name board over the door
+  b += P(rect(cx - 22, ty - 96, 44, 14), c.roof) + P(rect(cx - 19, ty - 93, 38, 8), c.roofEdge) + Sk(`M${cx - 12} ${ty - 89}H${cx + 12}`, c.pillar, 1.6);
+  // banners on poles either side of the steps
+  [cx - 92, cx + 92].forEach((x, i) => { b += P(rect(x - 1.5, ty - 86, 3, 58), c.trunk) + P(circ(x, ty - 88, 3), c.roofEdge); b += AN("s-sway", P(`M${x + 1.5} ${ty - 82}h${i ? -16 : 16}v34l${i ? 8 : -8} -6l${i ? 8 : -8} 6V${ty - 82}Z`, i ? c.roof : c.pillar) + Sk(`M${x + (i ? -8 : 8)} ${ty - 74}v18`, c.roofEdge, 1.6), `--a:5deg;animation-duration:${2.6 + i * .4}s;transform-origin:${i ? "100%" : "0%"} 0%`); });
+  // a bronze incense burner in front of the door, smoke curling up
+  b += P(rect(cx - 9, ty - 40, 18, 10) + rect(cx - 12, ty - 42, 24, 3), c.rockDk) + P(rect(cx - 7, ty - 30, 3, 4) + rect(cx + 4, ty - 30, 3, 4), c.rockDk);
+  b += [0, -1.6, -3.2].map(d => AN("s-rise", P(circ(cx - 2, ty - 50, 3.4) + circ(cx + 3, ty - 58, 2.6), dk ? "#B8B4E0" : "#FFFFFF", `opacity=".8"`), `animation-delay:${d}s;animation-duration:5s;--h:-50px`)).join("");
+  // stone lanterns at the plateau corners
+  [cx - 122, cx + 120].forEach(x => { b += P(rect(x - 4, ty - 26, 8, 22) + rect(x - 10, ty - 6, 20, 6), c.rockDk) + P(rect(x - 9, ty - 40, 18, 14), c.rockHi) + P(poly([[x - 13, ty - 40], [x, ty - 50], [x + 13, ty - 40]]), c.rockDk) + P(rect(x - 4, ty - 37, 8, 8), dk ? "#FFE6A0" : "#FFF1DE"); if (dk) b += AN("s-glow", P(circ(x, ty - 33, 18), `url(#${id}lg)`), "--lo:.4"); });
+  // prayer flags from the spire down to the bell pavilion
+  { const x1 = cx - 71, y1 = ty - 206, x2 = cx - 150, y2 = ty - 66; let fl = "", cols = [c.pillar, c.horn, c.roofHi, "#FFFFFF", "#6F86DA"]; b += Sk(`M${x1} ${y1}Q${(x1 + x2) / 2 - 16} ${(y1 + y2) / 2 + 6} ${x2} ${y2}`, c.trunk, .9, `opacity=".7"`);
+    for (let k = 1; k < 7; k++) { const t = k / 7, mx = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * ((x1 + x2) / 2 - 16) + t * t * x2, my = (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * ((y1 + y2) / 2 + 6) + t * t * y2;
+      b += AN("s-sway", P(rect(mx - 3.5, my, 7, 9), cols[k % 5]), `--a:9deg;animation-duration:${1.8 + (k % 3) * .3}s;animation-delay:${-k * .3}s;transform-origin:50% 0%`); } }
+  // lanterns hanging from the eaves, swaying
+  const lant = (x, y) => AN("s-sway", `${Sk(seg(x, y, x, y + 12), c.trunk, 1.4)}${P(ell(x, y + 22, 9, 11), c.lantern)}${P(rect(x - 5, y + 10, 10, 3) + rect(x - 5, y + 31, 10, 3), c.roofEdge)}${Sk(seg(x, y + 34, x, y + 42), c.roofEdge, 1.4)}${dk ? P(circ(x, y + 22, 22), `url(#${id}lg)`) : ""}`, "--a:6deg;animation-duration:2.8s");
+  b += lant(cx - 74, ty - 82) + lant(cx + 74, ty - 82) + lant(cx - 52, ty - 150) + lant(cx + 52, ty - 150);
+  if (dk) b += AN("s-glow", P(circ(cx, ty - 60, 90), `url(#${id}lg)`), "--lo:.5");
+  // the dragon in front: far hind leg, front coils, near hind leg, tail tuft
+  let dF = leg(iHind + 6, 14, 30, false) + leg(iFront - 6, 16, 22, false);   // far legs first, so the body covers their tops
+  runs(true).forEach(r => { dF += bodyRun(r, true); });
+  dF += leg(iHind, -2, 32, true);
+  const t0 = sp[0], [ttx, tty] = tan(0);
+  dF += AN("s-sway", `<g transform="translate(${n1(t0.x)} ${n1(t0.y)}) rotate(${n1(Math.atan2(tty, ttx) * 180 / Math.PI + 180)})">${P("M-2 0C10 -16 30 -20 44 -12C34 -10 30 -6 40 0C30 6 34 10 44 12C30 20 10 16 -2 0Z", c.fin)}${P("M2 0C12 -8 24 -10 32 -6C24 -2 24 2 32 6C24 10 12 8 2 0Z", c.horn, `opacity=".9"`)}</g>`, "--a:8deg;animation-duration:2.6s;transform-origin:0% 50%");
+  b += dF;
+  // wisps of cloud wrap the two places where the coil passes behind the peak
+  const wisp = (x, y, w, h, d) => `<g class="sa s-cloudx" style="--x:8px;animation-duration:9s;animation-delay:${d}s">${P(cloud(x, y, w, h), c.cloud)}${P(ell(x, y + h * .12, w * .44, h * .18), c.cloudSh)}</g>`;
+  runs(true).forEach(r => [r[0], r[r.length - 1]].forEach(i => { if (i > 0 && i < N) { const p = sp[i]; b += wisp(n1(p.x + (p.x > cx ? 10 : -10)), n1(p.y + 10), 150, 62, n1(-i % 7)); } }));
+  // the head, resting on the ledge, eyes closed; front paws over the edge
+  const hp = sp[N], hx = n1(hp.x - 8), hy = n1(hp.y + 2);
+  b += AN("s-bob", `<g transform="translate(${hx} ${hy})">
+    ${P("M10 -24C-8 -40 -40 -40 -52 -30C-40 -34 -26 -28 -16 -16L6 -12Z M14 -32C-10 -56 -36 -60 -50 -52C-36 -52 -22 -44 -14 -30L4 -22Z M18 -36C-2 -64 -22 -72 -38 -70C-24 -64 -12 -52 -8 -38L8 -30Z", c.fin)}
+    ${P("M14 -34L10 -40C2 -58 -10 -74 -30 -80C-20 -70 -14 -62 -10 -54C-20 -58 -28 -58 -36 -54C-24 -50 -14 -46 -6 -38L4 -30Z", c.horn)}${P("M26 -36L24 -42C22 -62 14 -78 -2 -90C4 -76 8 -66 8 -58C0 -64 -8 -66 -16 -64C-4 -58 6 -52 12 -40L18 -34Z", c.horn)}
+    ${P("M-8 -6C-12 -26 4 -44 28 -44C44 -44 52 -36 58 -30C74 -30 94 -28 108 -22C118 -18 120 -8 116 -2C112 4 104 6 94 6H4C-4 6 -8 2 -8 -6Z", c.jade)}
+    ${P("M-8 -6C-6 0 -2 6 4 6H94C104 6 112 4 116 -2C108 2 60 2 20 -2C8 -3 -2 -4 -8 -6Z", c.jadeSh)}
+    ${P("M30 4C50 2 80 2 104 -2C108 4 104 12 94 12H34C26 12 24 6 30 4Z", c.belly)}${Sk("M42 6V11M56 5V12M70 5V12M84 4V12", c.bellySh, 1.6)}
+    ${P("M8 -38C20 -44 40 -44 54 -34C40 -38 22 -38 8 -32Z", c.jadeHi, `opacity=".8"`)}${P("M64 -28C80 -28 96 -26 106 -22C94 -24 78 -24 64 -24Z", c.jadeHi, `opacity=".7"`)}
+    ${Sk("M30 -32Q40 -38 50 -32", c.jadeDk, 3)}${Sk("M32 -22Q41 -16 50 -22", c.jadeDk, 3)}${Sk("M34 -21l-4 4M41 -19l-1 5M48 -21l3 4", c.jadeDk, 1.6)}
+    ${P(ell(104, -16, 4, 2.6), c.jadeDk)}${P("M90 6L94 14L98 6Z", "#FFFFFF")}${P(ell(46, -6, 9, 4.4), "#FF8FA0", `opacity=".55"`)}
+    ${P("M8 -16C-2 -22 -14 -20 -20 -12C-12 -12 -6 -8 -4 -2C0 -8 4 -12 8 -16Z", c.fin)}
+    ${AN("s-sway", Sk("M100 -20C116 -32 136 -30 140 -16C144 -4 132 4 126 -4", c.horn, 2.4), "--a:5deg;animation-duration:3.4s;transform-origin:0% 50%")}${AN("s-sway", Sk("M96 -8C110 6 112 22 100 30C92 36 84 28 90 22", c.horn, 2.2), "--a:6deg;animation-duration:3s;animation-delay:-1s;transform-origin:0% 0%")}
+    ${P(circ(14, -24, 1.6) + circ(20, -14, 1.6) + circ(8, -30, 1.4) + circ(70, -14, 1.4) + circ(78, -20, 1.4), c.jadeDk, `opacity=".4"`)}</g>`, "--b:-2px;animation-duration:6s");
+  b += leg(iFront, 42, 12, true);
+  // the dragon's pearl, glowing on the ledge by its paw
+  { const px = hp.x + 76, py = hp.y + 20; b += AN("s-bob", (dk ? "" : "") + P(circ(px, py, 22), `url(#${id}lg)`, `opacity="${dk ? .9 : .6}"`) + P(circ(px, py, 10), dk ? "#E6F0FF" : "#FFFFFF") + P(circ(px + 2, py + 2, 8), "#CFE2FF", `opacity=".6"`) + P(circ(px - 3, py - 3, 3), "#FFFFFF"), "--b:-3px;animation-duration:3s");
+    b += AN("s-tw", P(sparkle(px + 14, py - 12, 5), c.horn), "animation-duration:2.4s"); }
+  // sleepy puffs from its nose
+  b += [0, -2, -4].map(d => AN("s-rise", P(circ(hp.x + 112, hp.y - 26, 6) + circ(hp.x + 120, hp.y - 32, 4.5), c.cloud, `opacity=".9"`), `animation-delay:${d}s;animation-duration:6s;--h:-60px`)).join("");
+  b += [0, -1.5].map(d => AN("s-tw", `<text x="${n1(hp.x + 128 + (d ? 10 : 0))}" y="${n1(hp.y - 54 - (d ? 16 : 0))}" font-family="Lexend, sans-serif" font-weight="800" font-size="${d ? 12 : 16}" fill="${dk ? "#DDE0FF" : "#6E7198"}">z</text>`, `animation-delay:${d}s;animation-duration:3s`)).join("");
+  // the front cloud sea
+  b += cloudRow(790, 96, c.cloud, c.cloudSh, 10, 18, -3);
+  // a red gate on the left foreground ledge, with the founder plaque
+  b += P(smooth([[-40, 820], [-30, 640], [40, 610], [180, 618], [270, 660], [300, 820]], true), c.rockSh) + P(smooth([[-30, 640], [40, 610], [180, 618], [270, 660], [200, 650], [40, 630]], true), c.rock);
+  const gx = 120, gy = 632; b += P(rect(gx - 62, gy - 120, 12, 120) + rect(gx + 50, gy - 120, 12, 120), c.pillar) + P(rect(gx - 76, gy - 96, 152, 10), c.pillar);
+  b += P(`M${gx - 92} ${gy - 124}Q${gx} ${gy - 116} ${gx + 92} ${gy - 124}L${gx + 98} ${gy - 140}Q${gx} ${gy - 128} ${gx - 98} ${gy - 140}Z`, c.roof) + P(`M${gx - 92} ${gy - 124}Q${gx} ${gy - 116} ${gx + 92} ${gy - 124}L${gx + 92} ${gy - 120}Q${gx} ${gy - 112} ${gx - 92} ${gy - 120}Z`, c.roofEdge);
+  { const lab = KIND.length > 9 ? 5.8 : 8.5, ls = KIND.length > 9 ? .4 : 1.2;
+    b += `<g transform="translate(${gx} ${gy - 66})">${P(rect(-40, -30, 80, 60), c.roof)}${P(rect(-35, -25, 70, 50), c.roofEdge)}<text x="0" y="-12" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="700" font-size="${lab}" letter-spacing="${ls}" fill="${c.pillar}">${KIND}</text><text x="0" y="8" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="800" font-size="17" fill="${c.pillar}">Nº ${NO}</text><text x="0" y="19" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="700" font-size="8" letter-spacing="1" fill="${c.pillar}">OF ${OF}</text></g>`;
+    // paper lanterns hanging from the crossbeam
+    b += [gx - 80, gx + 80].map((x, i) => AN("s-sway", Sk(seg(x, gy - 120, x, gy - 78), c.trunk, 1.2) + P(ell(x, gy - 68, 7, 9), c.lantern) + P(rect(x - 4, gy - 79, 8, 2.4) + rect(x - 4, gy - 60, 8, 2.4), c.roofEdge) + (dk ? P(circ(x, gy - 68, 18), `url(#${id}lg)`) : ""), `--a:6deg;animation-duration:${2.6 + i * .3}s`)).join(""); }
+  b += Sk(seg(gx - 30, gy - 96, gx - 26, gy - 94) + seg(gx + 26, gy - 94, gx + 30, gy - 96), c.roofEdge, 2);
+  b += AN("s-sway", pine(250, 650, 1.1, false), "--a:2deg;animation-duration:6s");
+  // a foreground pine branch hanging in from the top right
+  b += AN("s-sway", `${Sk("M1300 40C1220 60 1160 50 1100 80C1060 100 1030 96 1000 110", c.trunk, 9)}${P(ell(1080, 80, 56, 14) + ell(1010, 106, 42, 11) + ell(1170, 52, 60, 15) + ell(1230, 36, 50, 13), c.pine)}${P(ell(1074, 74, 40, 5) + ell(1166, 46, 44, 5) + ell(1006, 101, 30, 4), c.pineHi)}`, "--a:1.4deg;animation-duration:6s");
+  // drifting puffs in front
+  b += AN("s-drift", P(cloud(0, 520, 180, 50), c.cloud, `opacity=".85"`), "animation-duration:70s;animation-delay:-20s") + AN("s-drift", P(cloud(0, 420, 120, 34), c.cloud, `opacity=".7"`), "animation-duration:90s;animation-delay:-62s");
+  // sky lanterns floating up (more by night)
+  const nL = dk ? 14 : 5; let sl = ""; for (let i = 0; i < nL; i++) { const x = R(280, 1240), y = R(560, 760), s = R(.6, 1.1);
+    sl += AN("s-rise", `<g transform="translate(${n1(x)} ${n1(y)}) scale(${n1(s)})">${dk ? P(circ(0, 0, 26), `url(#${id}lg)`) : ""}${P("M-8 -12H8L10 10H-10Z", c.lantern)}${P("M-10 10H10V13H-10Z", c.roofEdge)}${P("M-3 -10H3L4 8H-4Z", "#FFD27A", `opacity=".7"`)}</g>`, `animation-delay:${n1(-R(0, 20))}s;animation-duration:${n1(R(18, 26))}s;--h:${n1(-R(500, 700))}px`); }
+  b += sl;
+  // petals drifting down
+  let pt = ""; for (let i = 0; i < 14; i++) pt += AN("s-fall", P(ell(R(200, 1240), R(-40, 200), 4.5, 2.6), dk ? "#E8A0C0" : "#FF9EB8"), `animation-delay:${n1(-R(0, 14))}s;animation-duration:${n1(R(12, 18))}s;--dx:${n1(R(-160, -40))}px;--h:${n1(R(600, 760))}px`);
+  b += pt;
+  return svg(b, defs, "Dragon's Peak: a mountain temple above the clouds, with a jade dragon asleep round the peak");
+};

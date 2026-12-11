@@ -10,3 +10,34 @@ html.sc-on #view :is(.view-head h2,.board-sec-head h2,.tl-controls h2,.sec .t,.s
 html.sc-on #view :is(.hint-line,.sch-legend,.tl-legend,.term-bar){width:fit-content;max-width:100%;box-sizing:border-box}
 
 
+
+/* The Founder themes (City of Gold, Dragon's Peak, Atlantis) move by CSS: their scene is finished SVG (scripts/founder-scenes.js).
+   It rests whenever a canvas scene would (Animations off, the tab hidden, a pop-up in front: .fz-still from 20-scenes.js). */
+.fza{transform-box:fill-box}
+.fz-drift{animation:fz-drift 60s linear infinite}@keyframes fz-drift{from{transform:translateX(-260px)}to{transform:translateX(1540px)}}
+.fz-sway{transform-origin:50% 0;animation:fz-sway 3.2s ease-in-out infinite alternate}@keyframes fz-sway{from{transform:rotate(calc(var(--a,4deg) * -1))}to{transform:rotate(var(--a,4deg))}}
+.fz-swayb{transform-origin:50% 100%;animation:fz-sway 4s ease-in-out infinite alternate}
+.fz-tw{transform-origin:50% 50%;animation:fz-tw 3s ease-in-out infinite}@keyframes fz-tw{0%,100%{opacity:.15;transform:scale(.5)}50%{opacity:1;transform:scale(1)}}
+.fz-glow{animation:fz-glow 3s ease-in-out infinite}@keyframes fz-glow{0%,100%{opacity:var(--lo,.45)}50%{opacity:1}}
+.fz-rise{animation:fz-rise 8s linear infinite}@keyframes fz-rise{0%{transform:translateY(0);opacity:0}12%{opacity:1}85%{opacity:.8}100%{transform:translateY(var(--h,-220px));opacity:0}}
+.fz-fall{animation:fz-fall 12s linear infinite}@keyframes fz-fall{0%{transform:translate(0,0) rotate(0);opacity:0}8%{opacity:1}92%{opacity:1}100%{transform:translate(var(--dx,60px),var(--h,700px)) rotate(var(--r,400deg));opacity:0}}
+.fz-spin{transform-origin:50% 50%;animation:fz-spin 60s linear infinite}@keyframes fz-spin{to{transform:rotate(360deg)}}
+.fz-bob{animation:fz-bob 7s ease-in-out infinite}@keyframes fz-bob{50%{transform:translateY(var(--b,-10px))}}
+.fz-flow{animation:fz-flow 1.6s linear infinite}@keyframes fz-flow{from{transform:translateY(0)}to{transform:translateY(var(--f,40px))}}
+.fz-shim{animation:fz-shim 4s ease-in-out infinite}@keyframes fz-shim{0%,100%{opacity:.15;transform:translateX(0)}50%{opacity:.9;transform:translateX(var(--sx,12px))}}
+.fz-fly{animation:fz-fly 34s linear infinite}@keyframes fz-fly{0%{transform:translate(-200px,0)}25%{transform:translate(240px,-26px)}50%{transform:translate(680px,8px)}75%{transform:translate(1120px,-18px)}100%{transform:translate(1560px,4px)}}
+.fz-flap{transform-origin:50% 50%;animation:fz-flap .5s ease-in-out infinite alternate}@keyframes fz-flap{from{transform:scaleY(1)}to{transform:scaleY(-.6)}}
+.fz-breathe{transform-origin:50% 100%;animation:fz-breathe 5s ease-in-out infinite}@keyframes fz-breathe{50%{transform:scale(1.015,1.03)}}
+.fz-flick{animation:fz-flick 2.4s steps(1) infinite}@keyframes fz-flick{0%,100%{opacity:1}30%{opacity:.55}34%{opacity:1}70%{opacity:.75}}
+.fz-ray{transform-origin:50% 0;animation:fz-ray 9s ease-in-out infinite alternate}@keyframes fz-ray{from{transform:skewX(-4deg);opacity:.5}to{transform:skewX(4deg);opacity:1}}
+.fz-swim{animation:fz-swim 40s linear infinite}@keyframes fz-swim{0%{transform:translateX(1500px)}100%{transform:translateX(-300px)}}
+.fz-swimr{animation:fz-swimr 46s linear infinite}@keyframes fz-swimr{0%{transform:translateX(-300px)}100%{transform:translateX(1500px)}}
+.fz-pulse{transform-origin:50% 50%;animation:fz-pulse 3.6s ease-in-out infinite}@keyframes fz-pulse{50%{transform:scale(1.08)}}
+.fz-updown{animation:fz-updown 9s ease-in-out infinite}@keyframes fz-updown{0%,15%{transform:translateY(0)}50%,65%{transform:translateY(var(--u,-120px))}100%{transform:translateY(0)}}
+.fz-spout{transform-origin:50% 100%;animation:fz-spout 7s ease-out infinite}@keyframes fz-spout{0%,62%{transform:scale(.2,0);opacity:0}70%{transform:scale(1,1);opacity:1}90%{opacity:.6}100%{transform:scale(1.1,1.05);opacity:0}}
+.fz-dash{animation:fz-dash 1.2s linear infinite}@keyframes fz-dash{to{stroke-dashoffset:var(--d,-120px)}}
+.fz-shine{animation:fz-shine 9s ease-in-out infinite}@keyframes fz-shine{0%,55%{transform:translateX(-520px)}100%{transform:translateX(620px)}}
+.fz-cloudx{animation:fz-cloudx 18s ease-in-out infinite alternate}@keyframes fz-cloudx{from{transform:translateX(-30px)}to{transform:translateX(30px)}}
+.fz-zip{animation:fz-zip 9s ease-in infinite}@keyframes fz-zip{0%,10%{transform:translate(0,0);opacity:0}16%{opacity:1}78%{transform:translate(var(--zx,200px),var(--zy,200px));opacity:1}86%,100%{transform:translate(var(--zx,200px),var(--zy,200px));opacity:0}}
+.fz-wag{transform-origin:0% 100%;animation:fz-sway 1.6s ease-in-out infinite alternate}
+.fz-still .fza,.fz-still .fz-dash,html[data-motion="static"] .fza,html[data-motion="static"] .fz-dash{animation-play-state:paused!important}
