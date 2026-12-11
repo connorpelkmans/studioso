@@ -79,7 +79,8 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
   await R.p.close();
   R = await open({fits: true, returning: true}, ctx);
   await R.p.evaluate(() => { localStorage.setItem("studyboard:e4bOn", "1"); }); await R.p.reload(); await R.p.waitForFunction(() => window.SBCOMPTAB, null, {timeout: 30000});
-  await R.p.waitForFunction(() => window.__sbDevAI.state.e4b === "ready", null, {timeout: 30000}).catch(() => {});
+  // (ready first, then it switches over: waited for together, as a slow machine takes a moment between them)
+  await R.p.waitForFunction(() => { const st = window.__sbDevAI.state; return st.e4b === "ready" && st.kind === "litert" && st.status === "available"; }, null, {timeout: 30000}).catch(() => {});
   s = await state(R.p);
   const parts = Math.ceil(SIZE / PART);
   ok(s.e4b === "ready" && s.kind === "litert" && s.status === "available", "next time, it finishes and switches over by itself: " + JSON.stringify(s));

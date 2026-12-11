@@ -232,7 +232,7 @@ function SEED(){
     await p3.evaluate(() => { const b = document.querySelector('nav.tabs [data-tab="courses"]'); if (b) b.click(); }); await p3.waitForTimeout(300);
     ok(await p3.locator('.pro-tab-btn:not([data-act="pro-ins-open"]):not([data-act="pro-recap-open"])').count() === 0 && await p3.locator('.pro-tab-btn[data-act="pro-ins-open"] .pro-badge').count() === 1, "free: only Coach, tagged PRO, on courses");
     // Print lives on its tab for free users too, with what's left of the free plan (tests/print.e2e.js has the rest)
-    for (const t of ["timeline", "schedule"]) { await act(p3, "plan-view", t); await p3.waitForTimeout(300); const pb = await p3.locator('#view .pro-tab-btn:not([data-act="pro-ins-open"]):not([data-act="pro-recap-open"])').allTextContents(); ok(pb.length === 1 && /^Print\s*\d free this term$/.test(pb[0].trim()), `free: the only Pro button on ${t} is Print, with its free count: ` + JSON.stringify(pb)); }
+    for (const t of ["timeline", "schedule"]) { await act(p3, "plan-view", t); await p3.waitForTimeout(300); const pb = await p3.locator('#view .pro-tab-btn:not([data-act="pro-ins-open"]):not([data-act="pro-recap-open"])').evaluateAll(bs => bs.map(b => (c => (c.querySelectorAll(".pr-ft-s").forEach(x => x.remove()), c.textContent))(b.cloneNode(true)))); ok(pb.length === 1 && /^Print\s*\d free this term$/.test(pb[0].trim()), `free: the only Pro button on ${t} is Print, with its free count: ` + JSON.stringify(pb)); }
     // Focus History on the free plan: with focus time logged, a link in the timer (PRO) to the student's own history as a peek
     {
       const has = await p3.evaluate(() => window.SBPRO.historyData("term").total > 0);

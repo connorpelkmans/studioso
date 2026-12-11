@@ -222,7 +222,7 @@ const gem = (text, extra) => ({status: 200, contentType: "application/json", bod
     /* The free plan: one a term */
     const pf = await mkPage({free: true});
     await openCreate(pf);
-    ok(await pf.locator('[data-mk-tab="link"] .pro-badge').count() === 0 && /1 free this term/.test(await pf.locator('[data-mk-tab="link"]').innerText()), "free: the Link tab says 1 free this term");
+    ok(await pf.locator('[data-mk-tab="link"] .pro-badge').count() === 0 && /1 free this term/i.test(await pf.locator('[data-mk-tab="link"]').innerText()), "free: the Link tab says 1 free this term");
     await useLink(pf, "www.khanacademy.org/science/biology/membranes/active-transport");
     ok(await pf.evaluate(() => !window.__sbSync.dlg.querySelector(".plan-sheet")), "free: it opens (no Pro sheet)");
     await pf.click("#aiGo"); await pf.waitForSelector("#arSave", {timeout: 15000});

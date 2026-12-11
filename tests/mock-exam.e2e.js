@@ -22,7 +22,7 @@ const STEMS = ["A cyclist speeds up steadily from rest along a straight road. Wh
     {
       const {ctx, page} = await F.mk(browser, 390, 844, {free: true, ai: true});
       await F.act(page, "prep-plan", "ex1"); await page.waitForSelector(".pp-mock");
-      ok(/Mock Exam/.test(await txt(page, ".pp-mock")) && /1 free this term/.test(await txt(page, ".pp-mock")) && /Sit a Mock Exam/.test(await txt(page, ".pp-mock")), "the Prep Plan offers a Mock Exam, with what's free: " + await txt(page, ".pp-mock"));
+      ok(/Mock Exam/.test(await txt(page, ".pp-mock")) && /1 free this term/i.test(await txt(page, ".pp-mock")) && /Sit a Mock Exam/.test(await txt(page, ".pp-mock")), "the Prep Plan offers a Mock Exam, with what's free: " + await txt(page, ".pp-mock"));
       await page.click('.pp-mock [data-act="mock-open"]'); await page.waitForSelector(".mock-setup");
       let t = await txt(page, ".mock-setup");
       ok(/Midterm/.test(t) && /across 3 topics/.test(t) && /No answers until you hand it in/.test(t) && /A Past Exam to Follow/i.test(t) && /uses your free Mock Exam for this term/.test(t), "the setup names the exam, its topics, the rules, the past exam option and the free one");

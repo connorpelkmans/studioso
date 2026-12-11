@@ -55,7 +55,7 @@ const STUB = () => {
 
   const browser = await chromium.launch({executablePath});
   // grant: the account may use its own paid key (Claude, ChatGPT); without it, only a free Gemini key or Studyboard AI Pro
-  const device = async ({keys, consent, ownKey, proSeed, grant} = {}) => {
+  const device = async ({keys, consent, ownKey, proSeed, grant, trialUntil} = {}) => {
     const ctx = await browser.newContext({viewport: {width: 1100, height: 900}, serviceWorkers: "block"});
     const seed = Object.assign({}, SEED, ownKey ? {settings: Object.assign({}, SEED.settings, {ai: {ownKey: true}})} : {});
     await ctx.addInitScript({content: `
@@ -64,6 +64,7 @@ const STUB = () => {
         localStorage.setItem("coursework:v2", ${JSON.stringify(JSON.stringify(seed))}); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:tour", "done"); localStorage.setItem("studyboard:uname:0b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a5b", "student");
         ${keys ? `localStorage.setItem("studyboard:aiKeys", ${JSON.stringify(JSON.stringify(keys))});` : ""}
         ${consent ? `localStorage.setItem("studyboard:aiConsent", ${JSON.stringify(JSON.stringify(consent))});` : ""}
+        ${trialUntil ? `localStorage.setItem("studyboard:paywall-test", "1"); localStorage.setItem("studyboard:plancfg", JSON.stringify({rows: {paywall: true, prices: {monthly: "$4.99", quarterly: "$11.99", yearly: "$44.99", currency: "USD", trialDays: 14}}, at: Date.now()})); localStorage.setItem("studyboard:plan", JSON.stringify({uid: "0b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a5b", ent: {plan: "free", source: "welcome", trial_until: ${JSON.stringify(trialUntil)}}, at: Date.now()}));` : ""}
         ${proSeed ? `localStorage.setItem("studyboard:aiPro", JSON.stringify(Object.assign({uid: "0b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a5b", at: Date.now()}, ${JSON.stringify(proSeed)})));` : ""} } } catch (e) {}
       window.__SB_TEST = true; ${grant ? "window.__OWN_GRANT = true;" : ""} (${STUB.toString()})();`});
     await ctx.route(`${APP}/**`, route => {
@@ -114,7 +115,8 @@ const STUB = () => {
     ok(await A.page.isChecked("#aiUsePro"), "with its switch on");
     ok(!/Google Gemini<\/b> by default|non-Pro users/.test(await A.page.innerHTML("#dlg")) && !(await A.page.$("#dlg .ai-steps")) && !/Free from Google AI Studio/.test(sheet), "a Pro student isn't walked through getting a free Gemini key");
     ok(!/Use a Paid Model Instead/.test(sheet) && !/These cost money/.test(sheet) && !(await A.page.$('#dlg [data-show="anthropic"], #dlg [data-show="openai"], #dlg [data-show="gemini"]')), "and has no separate Gemini, Claude or OpenAI boxes");
-    ok(/Backup API Key/.test(sheet) && /Used if your Studyboard AI Pro runs out\. Paste a free Gemini API key\./.test(sheet) && await A.page.isVisible("#aiBackupKey") && await A.page.isVisible("#aiBackupShow") && await A.page.isVisible("#aiBackupTest"), "one Backup API Key box, with Show and Test");
+    // (keys of their own only for accounts Studyboard allows, 01-ai.js aiOwnPaidOk: an allowed account's box is checked in 12)
+    ok(!/Backup API Key/.test(sheet) && !(await A.page.$("#aiBackupKey")), "a Pro student not allowed a key of their own has no Backup API Key box");
     ok(!/always runs in Studyboard AI Pro Mode/.test(sheet), "and no note about a Claude key's Studyboard AI Pro Mode");
 
     // 2. Break It Down: consent names Anthropic, then the request goes through the server
@@ -153,11 +155,11 @@ const STUB = () => {
     await A.page.click("dialog.ai-consent[open] [data-no]");
     await A.ctx.close();
 
-    // 4. Their own Gemini key is only the backup: the month has room, today's allowance runs out on this job,
+    // 4. (an account allowed a key of its own) Their own Gemini key is only the backup: the month has room, today's allowance runs out on this job,
     //    and the job moves to their Gemini key with no message
     W.meters.clear();
     { const mb = deps.meter("0b6f2a1c-1d2e-4f50-8a9b-0c1d2e3f4a5b"), lb = P.limits(env), rb = await mb.reserve(lb.dayMicro - 500, lb); await mb.settle(rb.id, lb.dayMicro - 500); }
-    const B = await device({keys: {gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"}, consent: {gemini: {v: 1, at: 1}, studyboard: {v: 1, at: 1}}});
+    const B = await device({grant: true, keys: {gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"}, consent: {gemini: {v: 1, at: 1}, studyboard: {v: 1, at: 1}}});
     await B.page.evaluate(() => __sbAi.proRefresh());
     ok(await B.page.evaluate(() => __sbAi.cfg().provider) === "studyboard", "a paid Pro student with a Gemini key uses Studyboard AI Pro first");
     await openTask(B.page, "t1"); await B.page.click('#dlg [data-act="bd-open"]'); await B.page.waitForSelector("#bdList li");
@@ -171,7 +173,7 @@ const STUB = () => {
     W.meters.clear();
 
     // 5. Their own key by choice
-    const C = await device({keys: {gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"}, consent: {gemini: {v: 1, at: 1}}, ownKey: true});
+    const C = await device({grant: true, keys: {gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"}, consent: {gemini: {v: 1, at: 1}}, ownKey: true});
     await C.page.evaluate(() => __sbAi.proRefresh());
     ok(await C.page.evaluate(() => __sbAi.cfg().provider) === "gemini", "a student who turned Studyboard AI Pro off uses their own key");
     await openAi(C.page);
@@ -189,9 +191,9 @@ const STUB = () => {
     await D.ctx.close();
     W.tier = "paid";
 
-    // 6b. A free account with a free Gemini key: exactly as before (Gemini, with no Studyboard AI Pro requests)
+    // 6b. A free account allowed a key of its own, with a free Gemini key: exactly as before (Gemini, with no Studyboard AI Pro requests)
     W.tier = "none";
-    const D2 = await device({keys: {gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"}, consent: {gemini: {v: 1, at: 1}}});
+    const D2 = await device({grant: true, keys: {gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"}, consent: {gemini: {v: 1, at: 1}}});
     await D2.page.evaluate(() => __sbAi.proRefresh()); await D2.page.waitForTimeout(300);
     ok(await D2.page.evaluate(() => __sbAi.cfg().provider + "|" + __sbAi.cfg().model) === "gemini|auto", "a free account's Gemini key works as before (Gemini, Auto)");
     await openTask(D2.page, "t1"); await D2.page.click('#dlg [data-act="bd-open"]'); await D2.page.waitForSelector("#bdList li");
@@ -300,21 +302,22 @@ const STUB = () => {
       ok(await R.page.evaluate(() => getComputedStyle(document.querySelector("#aiBackupKey")).webkitTextSecurity) === "none" && await R.page.textContent("#aiBackupShow") === "Hide", "Show reveals it");
       const keysLS = () => R.page.evaluate(() => JSON.parse(localStorage.getItem("studyboard:aiKeys") || "{}"));
       const saveAi = async () => { await R.page.click("#aiSave"); await R.page.waitForFunction(() => !document.querySelector("#dlg[open] #aiSave"), null, {timeout: 5000}); await R.page.waitForTimeout(500); await R.page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); };
+      // ChatGPT keys are never used (01-ai.js AI_NEVER_OWN), so the box doesn't take one
       await R.page.fill("#aiBackupKey", "sk-proj-abcdefghijklmnop0123456789");
-      ok(/New: OpenAI ChatGPT key/.test(await R.page.textContent("#aiBackupKind")), "an sk-proj- key is read as OpenAI");
-      await saveAi();
-      ok(JSON.stringify(await keysLS()) === JSON.stringify({openai: "sk-proj-abcdefghijklmnop0123456789"}), "and saved as the OpenAI key, replacing the Gemini one");
-      ok(await R.page.evaluate(() => __sbAi.cfg().provider) === "studyboard", "Studyboard AI Pro is still used first");
-      await openAi(R.page);
-      ok(await R.page.inputValue("#aiBackupKey") === "sk-proj-abcdefghijklmnop0123456789" && /Saved: OpenAI ChatGPT key/.test(await R.page.textContent("#aiBackupKind")), "it shows again next time");
+      ok(/doesn't look like a Gemini or Claude key/.test(await R.page.textContent("#aiBackupKind")), "an sk-proj- (ChatGPT) key isn't taken");
+      await R.page.click("#aiSave");
+      ok(await R.page.isVisible("#dlg[open] #aiSave") && JSON.stringify(await keysLS()) === JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"}), "and isn't saved: the Gemini key stays");
       await R.page.fill("#aiBackupKey", "sk-ant-test-key-0000000000");
       ok(/New: Anthropic Claude key/.test(await R.page.textContent("#aiBackupKind")), "an sk-ant- key is read as Claude");
       await saveAi();
-      ok(JSON.stringify(await keysLS()) === JSON.stringify({anthropic: "sk-ant-test-key-0000000000"}), "and saved as the Claude key");
+      ok(JSON.stringify(await keysLS()) === JSON.stringify({anthropic: "sk-ant-test-key-0000000000"}), "and saved as the Claude key, replacing the Gemini one");
+      ok(await R.page.evaluate(() => __sbAi.cfg().provider) === "studyboard", "Studyboard AI Pro is still used first");
+      await openAi(R.page);
+      ok(await R.page.inputValue("#aiBackupKey") === "sk-ant-test-key-0000000000" && /Saved: Anthropic Claude key/.test(await R.page.textContent("#aiBackupKind")), "it shows again next time");
       await openAi(R.page);
       await R.page.fill("#aiBackupKey", "hello-not-a-key");
       await R.page.click("#aiSave");
-      ok(/doesn't look like a Gemini, OpenAI or Claude key/.test(await R.page.textContent("#aiBackupMsg")) && await R.page.isVisible("#dlg[open] #aiSave"), "a key in no known format isn't saved");
+      ok(/doesn't look like a Gemini or Claude key/.test(await R.page.textContent("#aiBackupMsg")) && await R.page.isVisible("#dlg[open] #aiSave"), "a key in no known format isn't saved");
       await R.page.click("#aiBackupTest");
       ok(/doesn't look like/.test(await R.page.textContent("#aiBackupMsg")), "and Test says so too");
       await R.page.fill("#aiBackupKey", "AIzaTESTTESTTESTTESTTESTTEST12345");
@@ -342,14 +345,14 @@ const STUB = () => {
       await S.page.evaluate(() => __sbAi.useOwnMode());
       await openAi(S.page);
       const t = await S.page.textContent("#dlg");
-      ok(/Use Your Own Gemini API Key \(Advanced\)/.test(t) && await S.page.$("#dlg .ai-steps") && await S.page.isVisible('#dlg [data-key="gemini"]') && /Use a Paid Model Instead/.test(t) && await S.page.$('#dlg [data-key="anthropic"]') && await S.page.$('#dlg [data-key="openai"]'), "an allowed free account sees the Gemini steps and the separate key boxes");
+      ok(/Use Your Own Gemini API Key \(Advanced\)/.test(t) && await S.page.$("#dlg .ai-steps") && await S.page.isVisible('#dlg [data-key="gemini"]') && /Use a Paid Model Instead/.test(t) && await S.page.$('#dlg [data-key="anthropic"]') && !(await S.page.$('#dlg [data-key="openai"]')), "an allowed free account sees the Gemini steps and the Gemini and Claude key boxes (never a ChatGPT one)");
       ok(!(await S.page.$("#aiBackupKey")) && !/Backup API Key/.test(t), "and no backup box");
       ok(!/always runs in Studyboard AI Pro Mode/.test(t) && !/This month: \d+% used/.test(t), "the Studyboard AI Pro Mode note and its usage line are gone");
       await S.ctx.close();
     }
     W.tier = "paid";
 
-    // 13b. Not allowed its own paid key (the default): only a free Gemini key or Pro. A Claude key saved before is kept but never used
+    // 13b. Not allowed a key of its own (the default): the free AI on their computer, or Pro. A Claude key saved before is kept but never used
     W.tier = "none";
     {
       const V = await device({keys: {anthropic: "sk-ant-test-key-0000000000"}, consent: {anthropic: {v: 1, at: 1}}});
@@ -359,21 +362,19 @@ const STUB = () => {
       await openAi(V.page);
       const t = await V.page.textContent("#dlg");
       ok(!/Use a Paid Model Instead/.test(t) && !(await V.page.$('#dlg [data-key="anthropic"]')) && !(await V.page.$('#dlg [data-key="openai"]')), "no Claude or ChatGPT key options");
-      ok(/no longer uses your own Claude key/.test(await V.page.textContent("#aiOwnGone")) && /free Gemini key/.test(await V.page.textContent("#aiOwnGone")), "one line says why, and the options");
-      await V.page.fill('[data-key="gemini"]', "AIzaTESTTESTTESTTESTTESTTEST12345"); await V.page.dispatchEvent('[data-key="gemini"]', "change");
+      ok(/no longer uses your own Claude key/.test(await V.page.textContent("#aiOwnGone")) && /free AI that runs on your computer/.test(await V.page.textContent("#aiOwnGone")), "one line says why, and the options");
+      // (a Gemini key of their own is for allowed accounts too, 01-ai.js aiGemAllowed: there's no box for one)
+      ok(!(await V.page.$('#dlg [data-key="gemini"]:not([type="hidden"])')) && !/Use Your Own Gemini API Key/.test(t), "and no Gemini key box");
       await V.page.click("#aiSave"); await V.page.waitForTimeout(600);
       ok(JSON.parse(await V.page.evaluate(() => localStorage.getItem("studyboard:aiKeys"))).anthropic === "sk-ant-test-key-0000000000", "saving keeps the Claude key stored");
-      ok(await V.page.evaluate(() => __sbAi.cfg().provider) === "gemini", "and AI runs on the Gemini key");
+      ok(await V.page.evaluate(() => __sbAi.cfg().provider) !== "anthropic" && V.ctx.claude.length === 0, "and still doesn't use it");
       await V.ctx.close();
-      // a Pro student not allowed: the backup box takes only a Gemini key
+      // a Pro student not allowed a key of their own: no backup box, even with a Gemini key saved before
       W.tier = "paid";
       const X = await device({keys: {gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"}, consent: {gemini: {v: 1, at: 1}, studyboard: {v: 1, at: 1}}});
       await X.page.waitForFunction(() => { try { return __sbAi.cfg().provider === "studyboard"; } catch (e) { return false; } }, null, {timeout: 15000});
       await openAi(X.page);
-      await X.page.fill("#aiBackupKey", "sk-ant-test-key-0000000000");
-      ok(/doesn't look like a Gemini key/.test(await X.page.textContent("#aiBackupKind")), "a Pro student's backup box doesn't take a Claude key");
-      await X.page.click("#aiSave");
-      ok(await X.page.isVisible("#dlg[open] #aiSave") && /Gemini key/.test(await X.page.textContent("#aiBackupMsg")), "and won't save it");
+      ok(!(await X.page.$("#aiBackupKey")) && !/Backup API Key/.test(await X.page.textContent("#dlg")), "a Pro student not allowed a key of their own has no backup box");
       await X.ctx.close();
     }
     W.tier = "paid";
@@ -428,7 +429,8 @@ const STUB = () => {
     // 12. The free weeks' taste (TRIAL_AI): the device id goes with each request, and a limit reached offers Pro, not a key
     {
       env.TRIAL_AI = "1"; W.tier = "trial"; W.trialEnd = new Date(Date.now() + 13.9 * 86400000).toISOString();
-      const T = await device({});
+      // (the taste is only kept on while the account is on its free weeks, 01-ai.js aiTasteAhead)
+      const T = await device({trialUntil: W.trialEnd});
       await T.page.waitForFunction(() => { try { return __sbAi.cfg().provider === "studyboard"; } catch (e) { return false; } }, null, {timeout: 15000});
       const st = T.ctx.calls.find(c => c.path === "/v1/status" && c.device);
       ok(st && /^[0-9a-f-]{16,80}$/i.test(st.device), "the app sends this device's id with its status check, so the free weeks' AI turns on");
@@ -440,16 +442,18 @@ const STUB = () => {
       const before = W.sent.length;
       await openTask(T.page, "t1"); await T.page.click('#dlg [data-act="bd-open"]'); await T.page.waitForSelector("#bdList li");
       await T.page.click("#bdAi");
-      if (await T.page.$("dialog.ai-consent[open] [data-yes]") && !(await T.page.$("dialog.ai-consent[open] #aiProTitle"))) await T.page.click("dialog.ai-consent[open] [data-yes]");
-      await T.page.waitForSelector("dialog.ai-consent[open] #aiProTitle", {timeout: 15000});
-      ok(/Today's Free AI/.test(await T.page.textContent("#aiProTitle")) && /get Pro/i.test(await T.page.textContent("dialog.ai-consent[open]")), "the student is told it's today's free AI, and offered Pro");
-      ok((await T.page.textContent("dialog.ai-consent[open] [data-yes]")).trim() === "See Pro" && !/Gemini/.test(await T.page.textContent("dialog.ai-consent[open]")), "with See Pro, not a Gemini key");
+      if (await T.page.$("dialog.ai-consent[open] [data-yes]")) await T.page.click("dialog.ai-consent[open] [data-yes]");
+      // the first time it runs out: one popup (01-ai.js trialOutPop), with Pro and no key to add
+      await T.page.waitForSelector("#qod .to-pop, #qod.to-pop, #qod", {timeout: 15000});
+      const pop = await T.page.textContent("#qod");
+      ok(/That's Today's Free AI/.test(pop) && /Get Pro/.test(pop), "the student is told it's today's free AI, and offered Pro");
+      ok(!/Gemini|API key/i.test(pop), "not a Gemini key");
       ok(W.sent.length === before, "and nothing reached Anthropic");
       const aiJob = T.ctx.calls.filter(c => c.path === "/v1/ai");
       ok(aiJob.length >= 1, "the job was sent with the device id, and the server refused it for this device");
-      await T.page.click("dialog.ai-consent[open] [data-yes]");
+      await T.page.$eval('#qod [data-to="pro"]', b => b.click()); // (the popup keeps moving gently, so a mouse click waits for it forever)
       await T.page.waitForSelector("dialog[open] .plan-sheet", {timeout: 5000});
-      ok(/much more Studyboard AI Pro/.test(await T.page.textContent("dialog[open] .plan-sheet")), "See Pro opens the Pro sheet, saying why");
+      ok(/40x as much Studyboard AI Pro/.test(await T.page.textContent("dialog[open] .plan-sheet")), "Get Pro opens the Pro sheet, saying why");
       await T.ctx.close();
       env.TRIAL_AI = ""; W.tier = "paid";
     }

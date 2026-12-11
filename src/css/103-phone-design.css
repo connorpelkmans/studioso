@@ -328,7 +328,9 @@
 @media (max-width:480px){.tv-tools > .btn:not(.focus-btn):has(> .free-tag, > .ws-step) > :is(svg, .ai-ic, .ws-ic, img):first-child + span{grid-column:1 / -1;justify-self:center}}
 /* a note in two lengths is short enough to size its button like a name does */
 .tv-tools > .btn > .free-tag:has(> .ft-l){width:auto;min-width:0}
-.tv-tools > .btn > :is(.free-tag, .ws-step){width:0;min-width:100%;grid-column:1 / -1;grid-row:2;justify-self:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:.72rem;line-height:1.15;padding:0;background:none}
+.tv-tools > .btn > .ws-step{width:0;min-width:100%;grid-column:1 / -1;grid-row:2;justify-self:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:.72rem;line-height:1.15;padding:0;background:none}
+/* (a free count is the green tag, centred under the name) */
+.tv-tools > .btn > .free-tag{grid-column:1 / -1;grid-row:2;justify-self:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 
 /* ===== One dropdown arrow everywhere =====
    Every folding section (details > summary) gets the same thin chevron after its title: same size, line, colour and turn
@@ -417,6 +419,16 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   #view .next-up .nu-title{grid-column:2 / -1;padding-right:0}
   #view .next-up .nu-body > :not(.nu-title){grid-column:2 / -1}
   #view .next-up .nu-acts{grid-column:1 / -1}
+  /* a paper's Writing Studio stage: as wide as the Focus button below it, on one line, the stage on the left and its button
+     (Start Research) on the right; a long stage is cut short rather than pushing the button to a second line */
+  #view .next-up .nu-body > .nu-ws{grid-column:1 / -1;margin-top:8px}
+  #view .next-up .nu-ws > .ws-chip-stage{display:flex;width:100%;flex-wrap:nowrap;align-items:center;gap:6px;padding:7px 14px 7px 12px;font-size:.82rem;white-space:nowrap}
+  #view .next-up .nu-ws > .ws-chip-stage > span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left}
+  #view .next-up .nu-ws > .ws-chip-stage > .ws-chip-go{flex:none;margin-left:auto}
+  /* (its button already names the stage, "Start Research", so the line just says where it's at: "No sources yet") */
+  #view .next-up .nu-ws .ws-chip-k{display:none}
+  #view .next-up .nu-ws .ws-chip-v{display:inline-block}
+  #view .next-up .nu-ws .ws-chip-v::first-letter{text-transform:uppercase}
 }
 
 /* Do This Next on computers and iPads held sideways: Start a Focus sits above Log Time and Enough for Today (as on phones), so
@@ -680,7 +692,10 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   /* the name sits level with the bottom of the course ring, but a long one (two or three lines) can't climb into the colored band
      above: the row starts 26px up inside the band, so 32px on top keeps the name 6px below it */
   .dk2 .g2-low > .g2-txt > h2{flex:1 1 0;min-width:0;align-self:flex-end;margin-bottom:6px;margin-top:32px}
-  .dk2 .g2-low > .g2-txt > .deck-stats{flex:1 1 100%;gap:6px;margin:3px 0 11px}
+  .dk2 .g2-low > .g2-txt > .deck-stats{flex:1 1 100%;margin:3px 0 11px}
+  /* (the strip fills the width on a phone, each figure an equal share) */
+  .dk2 .g2-low > .g2-txt > .deck-stats.ds-strip{display:grid;grid-auto-columns:1fr}
+  .dk2 .ds{padding:0 4px}
   .dk2 .g2-low > .g2-txt > :not(h2):not(.deck-stats){flex:1 1 100%}
 }
 /* course page, Upcoming Exams: each exam is one row, its name and date on the left and Plan My Prep on the right */
@@ -1040,3 +1055,6 @@ html :is(.btn, button, summary):not(:is(.menu-list, .ra-menu, [role="menu"], [ro
   #view .deck-head .g2-band .row-actions{gap:6px}
   #view .deck-head .g2-band .row-actions > .btn,#view .deck-head .g2-band .ra-more-btn{padding-inline:9px}
 }
+/* The task sheet's two rows line up: two buttons in a row are two equal halves, Focus over Mark Done, the tool beside it over Edit */
+.sheet-foot.tv-foot > .tv-row:has(> .btn:nth-child(2):last-child){display:grid;grid-template-columns:minmax(0, 1fr) minmax(0, 1fr);gap:8px}
+.sheet-foot.tv-foot > .tv-row:has(> .btn:nth-child(2):last-child) > .btn{width:auto;min-width:0;margin:0}

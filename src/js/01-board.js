@@ -853,10 +853,21 @@ const eodLink = label => `<button type="button" class="link-btn dtl-eod" data-ac
   return `<div class="dtl" role="group" aria-label="Today's schedule"><div class="dtl-rail">${cards}</div></div>`;
 }
 // Scroll the rail so what is happening now (or next) starts at the left edge
-hook("render", () => { document.querySelectorAll(".dtl-rail").forEach(r => { const t = r.querySelector("[data-anchor]"); if (t) r.scrollLeft = Math.max(0, t.offsetLeft - r.offsetLeft - 8); dtlEdges(r); if (!r.dataset.edges) { r.dataset.edges = "1"; r.addEventListener("scroll", () => dtlEdges(r), {passive: true}); } }); });
+// Late in the day the cards still to come can be narrower than the strip, leaving empty space on the right once the strip is
+// scrolled to now: they're widened to fill it, each by its share of the time (on phones; on computers the strip fills itself)
+function dtlFill(r){
+  const cs = [...r.children], t = r.querySelector("[data-anchor]"); cs.forEach(c => { if (c.dataset.fill) { c.style.width = ""; c.style.maxWidth = ""; delete c.dataset.fill; } });
+  if (!t || r.closest(".dtl-over") || matchMedia("(min-width:900px)").matches) return;
+  const rest = cs.slice(cs.indexOf(t)); if (!rest.length) return;
+  const last = rest[rest.length - 1], used = last.offsetLeft + last.offsetWidth - t.offsetLeft, spare = r.clientWidth - 16 - used;
+  if (spare < 8) return;
+  const ws = rest.map(c => c.offsetWidth), mins = rest.map(c => Math.max(1, Number(c.style.getPropertyValue("--m")) || 60)), tot = mins.reduce((a, b) => a + b, 0);
+  rest.forEach((c, i) => { c.style.width = (ws[i] + spare * mins[i] / tot) + "px"; c.style.maxWidth = "none"; c.dataset.fill = "1"; });
+}
+hook("render", () => { document.querySelectorAll(".dtl-rail").forEach(r => { dtlFill(r); const t = r.querySelector("[data-anchor]"); if (t) r.scrollLeft = Math.max(0, t.offsetLeft - r.offsetLeft - 8); dtlEdges(r); if (!r.dataset.edges) { r.dataset.edges = "1"; r.addEventListener("scroll", () => dtlEdges(r), {passive: true}); } }); });
 // The rail fades softly at an edge that has more cards past it, so the card cut off there reads as "scroll for more"
 function dtlEdges(r){ const max = r.scrollWidth - r.clientWidth; r.classList.toggle("dtl-more-l", max > 1 && r.scrollLeft > 1); r.classList.toggle("dtl-more-r", max > 1 && r.scrollLeft < max - 1); }
-addEventListener("resize", () => document.querySelectorAll(".dtl-rail").forEach(dtlEdges));
+addEventListener("resize", () => document.querySelectorAll(".dtl-rail").forEach(r => { dtlFill(r); const t = r.querySelector("[data-anchor]"); if (t) r.scrollLeft = Math.max(0, t.offsetLeft - r.offsetLeft - 8); dtlEdges(r); }));
 // The hover card on a plan row's title: the reasons sorted into what they are. Notes (why it's placed here now) come first, then
 // the plain facts on their own labelled lines: when it's due, what it's worth, how much is left. Read by the tooltip in 102-qol.js.
 function planWhyData(rs){

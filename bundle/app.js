@@ -4653,12 +4653,14 @@ const aiProUsedUp = () => { const t = aiProGet(); return !!t && (t.usedPct >= 10
 const aiProBackup = keys => keys.gemini ? "gemini" : keys.anthropic ? "anthropic" : keys.openai ? "openai" : "";
 // The student turned it off to use their own key instead (Settings, AI Features)
 const aiProDeclined = () => { try { return !!((state.settings && state.settings.ai) || {}).ownKey; } catch(e) { return false; } };
-let aiProChecking = null, aiProTried = 0;
+let aiProChecking = null, aiProTried = 0, aiTasteEndAsked = 0;
 function aiProAvail(){
   if (!AI_PRO || !sbUser || sbUser.is_anonymous || inPreview()) return false;
   let t = aiProGet();
-  // the free weeks' taste ends with the free weeks (the app knows the moment; the server says so on its next check)
-  if (t && t.on && t.tier === "trial" && !aiTasteAhead()) { aiProSet({on: false}); t = aiProGet(); if (!aiProChecking) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} }); }
+  // the free weeks' taste ends with the free weeks (the app knows the moment; the server says so on its next check). If the server
+  // still says "trial" (its plan and this device's disagree, e.g. the plan hasn't loaded), its answer stands for 10 minutes: asking
+  // again on every render called it many times a second and redrew the page without end
+  if (t && t.on && t.tier === "trial" && !aiTasteAhead() && Date.now() - aiTasteEndAsked > 10 * 60000) { aiTasteEndAsked = Date.now(); aiProSet({on: false}); t = aiProGet(); if (!aiProChecking) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} }); }
   // Checked again in the background every half hour, so a new or ended plan shows up; when it doesn't answer, tried again after 10 minutes
   if ((!t || Date.now() - (t.at || 0) > 30 * 60000) && !aiProChecking && Date.now() - aiProTried > 10 * 60000) aiProRefresh().then(() => { try { scheduleRender(); } catch(e) {} });
   // (Starter AI is only for the Pro tools' AI steps: aiCfg(tool))
@@ -16441,10 +16443,21 @@ const eodLink = label => `<button type="button" class="link-btn dtl-eod" data-ac
   return `<div class="dtl" role="group" aria-label="Today's schedule"><div class="dtl-rail">${cards}</div></div>`;
 }
 // Scroll the rail so what is happening now (or next) starts at the left edge
-hook("render", () => { document.querySelectorAll(".dtl-rail").forEach(r => { const t = r.querySelector("[data-anchor]"); if (t) r.scrollLeft = Math.max(0, t.offsetLeft - r.offsetLeft - 8); dtlEdges(r); if (!r.dataset.edges) { r.dataset.edges = "1"; r.addEventListener("scroll", () => dtlEdges(r), {passive: true}); } }); });
+// Late in the day the cards still to come can be narrower than the strip, leaving empty space on the right once the strip is
+// scrolled to now: they're widened to fill it, each by its share of the time (on phones; on computers the strip fills itself)
+function dtlFill(r){
+  const cs = [...r.children], t = r.querySelector("[data-anchor]"); cs.forEach(c => { if (c.dataset.fill) { c.style.width = ""; c.style.maxWidth = ""; delete c.dataset.fill; } });
+  if (!t || r.closest(".dtl-over") || matchMedia("(min-width:900px)").matches) return;
+  const rest = cs.slice(cs.indexOf(t)); if (!rest.length) return;
+  const last = rest[rest.length - 1], used = last.offsetLeft + last.offsetWidth - t.offsetLeft, spare = r.clientWidth - 16 - used;
+  if (spare < 8) return;
+  const ws = rest.map(c => c.offsetWidth), mins = rest.map(c => Math.max(1, Number(c.style.getPropertyValue("--m")) || 60)), tot = mins.reduce((a, b) => a + b, 0);
+  rest.forEach((c, i) => { c.style.width = (ws[i] + spare * mins[i] / tot) + "px"; c.style.maxWidth = "none"; c.dataset.fill = "1"; });
+}
+hook("render", () => { document.querySelectorAll(".dtl-rail").forEach(r => { dtlFill(r); const t = r.querySelector("[data-anchor]"); if (t) r.scrollLeft = Math.max(0, t.offsetLeft - r.offsetLeft - 8); dtlEdges(r); if (!r.dataset.edges) { r.dataset.edges = "1"; r.addEventListener("scroll", () => dtlEdges(r), {passive: true}); } }); });
 // The rail fades softly at an edge that has more cards past it, so the card cut off there reads as "scroll for more"
 function dtlEdges(r){ const max = r.scrollWidth - r.clientWidth; r.classList.toggle("dtl-more-l", max > 1 && r.scrollLeft > 1); r.classList.toggle("dtl-more-r", max > 1 && r.scrollLeft < max - 1); }
-addEventListener("resize", () => document.querySelectorAll(".dtl-rail").forEach(dtlEdges));
+addEventListener("resize", () => document.querySelectorAll(".dtl-rail").forEach(r => { dtlFill(r); const t = r.querySelector("[data-anchor]"); if (t) r.scrollLeft = Math.max(0, t.offsetLeft - r.offsetLeft - 8); dtlEdges(r); }));
 // The hover card on a plan row's title: the reasons sorted into what they are. Notes (why it's placed here now) come first, then
 // the plain facts on their own labelled lines: when it's due, what it's worth, how much is left. Read by the tooltip in 102-qol.js.
 function planWhyData(rs){
@@ -24641,7 +24654,11 @@ const byOrd = (a, b) => (hasOrd(a) && hasOrd(b) ? a.order - b.order : 0);
 const decksArr = () => Object.values(state.decks || {}).filter(d => !d.archived).sort((a, b) => (hasOrd(b) - hasOrd(a)) || byOrd(a, b) || ((a.created || 0) - (b.created || 0)) || a.name.localeCompare(b.name));
 // A quiz made straight from slides or notes is kept in a holder deck with no cards
 const isQuizHolder = d => !!(d && d.quizOnly && !(d.cards || []).length);
-const quizFrom = (d, qz) => isQuizHolder(d) ? ((qz && qz.sources || []).filter(Boolean).map(x => String(x).replace(/\.[a-z0-9]{2,5}$/i, "")).slice(0, 2).join(", ") || "your material") : d.name;
+const quizFrom = (d, qz) => isQuizHolder(d) ? ((qz && qz.sources || []).filter(Boolean).map(srcWords).slice(0, 2).join(", ") || "your material") : d.name;
+// one figure in a deck or quiz header's stat strip: the number big, what it counts small beneath (the space keeps "85% known" as text)
+const dStat = (v, label, cls, extra) => `<span class="ds${cls ? " " + cls : ""}"${extra || ""}><b>${v}</b> <small>${label}</small></span>`;
+// a source file's name as words: "Key_Conclusions_Batch1.pdf" reads "Key Conclusions Batch1"
+const srcWords = x => String(x).replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
 const deckListArr = () => decksArr().filter(d => !isQuizHolder(d));
 /* Exams and flashcards. Review helps most close to a test (the gap since the last review should be short next to how long
    until the exam), so every card in a course with an exam coming up is reviewed at least once in the week before it.
@@ -24873,7 +24890,8 @@ function viewQuizDetail(d, qz){
         <div class="row-actions"><button class="btn primary" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-description="${RV_HOW}">Start</button><button class="btn" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">Share</button><button class="btn" data-act="qz-edit" data-id="${esc(ref)}">Edit</button><button class="btn" data-act="qz-archive" data-id="${esc(ref)}">Archive</button><button class="btn" data-act="ai-quiz-del" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">Delete</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>
         <div class="g2-txt"><h2>${esc(qz.title || "Practice Quiz")}</h2>
-          <div class="deck-stats"><span><b>${qz.questions.length}</b> question${qz.questions.length === 1 ? "" : "s"}</span><span>from <b>${esc(quizFrom(d, qz))}</b></span>${last ? `<span>Last score <b>${last.score}/${last.total}</b></span><span>Best <b>${Math.round(best * 100)}%</b></span>` : ""}</div></div></div>
+          <p class="deck-src">From <b>${esc(quizFrom(d, qz))}</b></p>
+          <div class="deck-stats ds-strip">${dStat(qz.questions.length, qz.questions.length === 1 ? "question" : "questions")}${last ? dStat(`${last.score}/${last.total}`, "last score") + dStat(`${Math.round(best * 100)}%`, "best", best >= 0.7 ? "ok" : "") : ""}</div></div></div>
     </div>
     ${typeof aiLiveBar === "function" ? aiLiveBar(d.id) : ""}${qz.kind === "case" && qz.scenario ? `<p class="qzd-scen">${esc(qz.scenario)}</p>` : ""}
     <section class="c2-card2 c2-box qzd-card${hide ? " qzd-hidden" : ""}" style="--c:${esc(colorOf(d.courseId))}"><div class="qzd-head">${c2Head("goals", "Questions", qz.questions.length)}<button type="button" class="btn small" data-act="qz-hide" aria-pressed="${hide}">${hide ? "Show Answers" : "Hide Answers"}</button></div>
@@ -25221,7 +25239,7 @@ function viewDeck(d){
         <div class="row-actions"><button class="btn${panelGo ? "" : " primary"}" data-act="fc-study" data-id="${esc(d.id)}" ${st.total ? "" : "disabled"}>Study</button>${window.SBLEARN ? SBLEARN.deckBtn(d) : ""}<button class="btn" data-act="fc-quiz" data-id="${esc(d.id)}" ${st.total >= 2 ? "" : "disabled"} aria-label="Practice Quiz"><span class="ra-wide">Practice </span>Quiz</button>${window.SBMATCH ? SBMATCH.deckBtn(d) : ""}<button class="btn" data-act="fc-bulk" data-id="${esc(d.id)}">Paste Cards</button>${window.SBPRO && SBPRO.deckBtns ? SBPRO.deckBtns(d) : ""}<button class="btn" data-act="fc-edit" data-id="${esc(d.id)}">Edit Deck</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>
         <div class="g2-txt"><h2>${esc(d.name)}</h2>
-          <div class="deck-stats"><span><b>${st.total}</b> cards</span><span class="${st.due ? "due" : ""}"><b>${st.due}</b> due</span><span><b>${st.fresh}</b> new</span><span class="${st.known >= 70 ? "ok" : ""}" title="How much of this deck you know now. It rises as you review and rate cards well, and falls when you skip reviews."><b>${st.known}%</b> known</span>${st.last ? `<span>Last quiz <b>${st.last.score}/${st.last.total}</b></span>` : ""}</div></div></div>
+          <div class="deck-stats ds-strip">${dStat(st.total, st.total === 1 ? "card" : "cards")}${dStat(st.due, "due", st.due ? "due" : "")}${dStat(st.fresh, "new")}${dStat(`${st.known}%`, "known", "ds-known" + (st.known >= 70 ? " ok" : ""), ` title="How much of this deck you know now. It rises as you review and rate cards well, and falls when you skip reviews." style="--k:${Math.max(0, Math.min(100, st.known))}%"`)}${st.last ? dStat(`${st.last.score}/${st.last.total}`, "last quiz") : ""}</div></div></div>
     </div>
     ${window.SBPRO && SBPRO.deckPanel ? SBPRO.deckPanel(d) : ""}
     ${typeof aiLiveBar === "function" ? aiLiveBar(d.id) : ""}${window.SBLINKED ? SBLINKED.deckHtml(d) : ""}${typeof aiLiveOn === "function" && aiLiveOn(d.id) ? "" : deckAiBar(d)}
@@ -78747,7 +78765,7 @@ Careful, these are easy to mix up:
       if (!t) return nm0 && !/^(it|that|this|the (one|grade|mark))$/i.test(nm0) ? say(`I don't see "${nm0}" in your planner, so I didn't save that mark anywhere. Say "add ${nm0} as a task" and I'll save the mark on it.`, {noAwait: true}) : say("Which assignment was the mark for?");
       // the task their own words name best wins over the model's pick ("i got 88 on my psych paper" is Psych Paper 1, not Psych Midterm)
       { const ws = (String(q).toLowerCase().match(/[a-z0-9&]{3,}/g) || []).filter(x => !/^(got|get|the|and|for|out|mark|marks|grade|score|scored|on|my|was|just|back|came|percent|points|actually|regraded)$/.test(x));
-        const sc = x => ws.filter(w2 => String(x.title).toLowerCase().includes(w2)).length, all = tasksArr().filter(x => x && x.title);
+        const sc = x => ws.filter(w2 => String(x.title).toLowerCase().includes(w2)).length, all = Object.values(state.tasks || {}).filter(x => x && x.title); // (finished and filed away ones too)
         const best = all.map(x => ({x, s: sc(x)})).sort((a, b) => b.s - a.s)[0];
         if (best && best.x.id !== t.id && best.s >= 2 && best.s > sc(t)) t = best.x; }
       const v = String(d.value || "").trim(), fr = /^(\d+(?:\.\d+)?)\s*(?:\/|out of)\s*(\d+(?:\.\d+)?)$/i.exec(v), pc = /^(\d+(?:\.\d+)?)\s*%?$/.exec(v);
@@ -119448,7 +119466,7 @@ css.textContent = `
 /* the session's button with its free count (Do This Next on a phone is two columns): the count goes on a line of its own,
    so the button keeps to its column */
 #view .nu-acts > .tb-sess:has(.free-tag){white-space:normal!important;flex-wrap:wrap;align-content:center;gap:2px 3px;height:auto;min-width:0;font-size:.84rem;line-height:1.15;padding:6px 8px!important}
-#view .nu-acts > .tb-sess .free-tag{flex:1 0 100%;font-size:.7rem;line-height:1.2;text-align:center;white-space:normal}
+#view .nu-acts > .tb-sess .free-tag{flex:0 1 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .tb-topic{margin:0;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
 .tb-mat{margin:0;overflow-wrap:anywhere}
 .tb-none,.tb-gen{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;background:var(--surface)}
@@ -122645,8 +122663,8 @@ async function useFree(id){
   // one a term: when a paper still to come this term is worth clearly more, say so, so the free paper isn't spent on a 6% reflection
   // with the 20% project still ahead
   const big = biggerPaper(t), bw = big ? shownWeight(big) : null;
-  const ahead = big ? ` ${big.title}${bw ? ` (${Math.round(bw.w * 10) / 10}% of your grade${big.due ? ", due " + fmtShort(big.due) : ""})` : big.due ? ` (due ${fmtShort(big.due)})` : ""} is worth more and still to come: you could save it for that one.` : "";
-  const a = await askBox({title: "Use Your Free Paper?", text: `The free plan gets the whole Writing Studio on one paper a term: sources, quotes from your highlights, an outline and a citation check. Use it on ${t.title}? It's open for this paper as much as you like until the day after it's due, then stays here to read and export. Your next free paper comes next term.${ahead}`, yes: "Use It Here", alt: "See Pro", no: big ? "Save It" : "Not Now"});
+  const ahead = big ? ` ${big.title}${bw ? ` (${Math.round(bw.w * 10) / 10}% of your grade${big.due ? ", due " + fmtShort(big.due) : ""})` : big.due ? ` (due ${fmtShort(big.due)})` : ""} is worth more. You could save it for that.` : "";
+  const a = await askBox({title: "Use Your Free Paper?", text: `You get one free paper a term. Use it on ${t.title}? Sources, quotes, an outline and a citation check, until the day after it's due.${ahead}`, yes: "Use It Here", alt: "See Pro", no: big ? "Save It" : "Not Now"});
   if (a === "alt") { L.openSheet(PRO_WHY); return false; }
   if (a !== true) return false;
   return !!(await L.takeRun("writing", id, {quiet: true, why: PRO_WHY}));
@@ -122857,7 +122875,7 @@ function taskBtn(t){
 // A small chip on Board cards and Do This Next, only for a paper that already has something in Writing Studio (cards stay uncluttered)
 function chip(t, o){
   // in Do This Next (the time Today's Plan gives a paper): the paper's stage, and a way into Writing Studio on it
-  if (o && o.stage && t && t.status !== "done") { const L = stageLine(t); if (L && L.go) return `<button type="button" class="ws-chip ws-chip-stage" data-act="ws-open" data-id="${esc(t.id)}" data-ws-to="${L.tab}" aria-label="${esc(L.line)}. ${esc(L.go)} in Writing Studio">${ICON}<span>${esc(L.line)}</span><b class="ws-chip-go">${esc(L.go)}</b></button>`; }
+  if (o && o.stage && t && t.status !== "done") { const L = stageLine(t); if (L && L.go) return `<button type="button" class="ws-chip ws-chip-stage" data-act="ws-open" data-id="${esc(t.id)}" data-ws-to="${L.tab}" aria-label="${esc(L.line)}. ${esc(L.go)} in Writing Studio">${ICON}<span>${(m => m ? `<span class="ws-chip-k">${esc(m[1])}: </span><span class="ws-chip-v">${esc(m[2])}</span>` : esc(L.line))(/^([^:]{1,24}): (.+)$/.exec(L.line))}</span><b class="ws-chip-go">${esc(L.go)}</b></button>`; }
   if (!t || inPreview() || !window.SBPRO || t.status === "done" || !hasData(t) || !eligible(t)) return "";
   const w = wsOf(t), c = w.chk && w.draft && w.chk.h === w.draft.h ? w.chk : null;
   const tip = [`${w.src.length} source${w.src.length === 1 ? "" : "s"}`, `${w.q.length} quote${w.q.length === 1 ? "" : "s"}`, c ? (c.err ? `${c.err} to fix` : "citations checked") : ""].filter(Boolean).join(" · ");
