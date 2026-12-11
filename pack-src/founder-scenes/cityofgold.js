@@ -203,8 +203,19 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   b += vine(40, 210, 0) + vine(84, 150, -1.4) + vine(1196, 180, -2) + vine(1240, 250, -.6);
   const bfly = (x, y, d) => AN("s-bob", `<g transform="translate(${x} ${y})">${AN("s-flap", P("M0 0C-6 -12 -16 -14 -18 -6C-18 0 -8 2 0 0Z M0 0C6 -12 16 -14 18 -6C18 0 8 2 0 0Z", c.goldHi) + P("M0 0C-4 6 -12 10 -14 6C-14 2 -6 0 0 0Z M0 0C4 6 12 10 14 6C14 2 6 0 0 0Z", c.gold), "animation-duration:.35s")}${Sk(seg(0, -4, 0, 4), c.goldDk, 1.6)}</g>`, `--b:-18px;animation-duration:${n1(3 + d)}s;animation-delay:${-d}s`);
   b += bfly(180, 560, 0) + bfly(1010, 560, 1.2) + bfly(470, 470, 2.1);
-  const macaw = (col, wing) => `${P("M0 0C6 -3 12 -2 16 0C12 2 6 3 0 0Z", col)}${P("M0 0L-22 3L-1 2Z", col)}${AN("s-flap", P("M4 -1C6 -10 10 -16 14 -18C13 -10 11 -4 8 -1Z", wing))}${P(circ(15, -.6, 1), "#fff")}${P("M16 0L19 1L16 2Z", c.goldDk)}`;
-  b += [[150, 0, 1.8, c.bird1, "#FFC83D"], [110, -12, 1.4, c.bird2, "#FFE27A"], [200, -24, 1.6, c.bird1, "#3A78C8"]].map(([y, d, s, col, wg], i) => AN("s-fly", `<g transform="translate(0 ${y}) scale(${s})">${macaw(col, wg)}</g>`, `animation-delay:${d}s;animation-duration:${30 + i * 6}s`)).join("");
+  // a macaw in flight, facing right: long two-tone tail, a body that tapers to it, a round head with the white face patch and a
+  // hooked beak, and two wings hinged at the shoulder (the flap turns each about its root, so a wing never leaves the body);
+  // the far wing is darker and a beat behind the near one
+  const macaw = (col, wing, tip) => {
+    const W = "M3 -2C3.5 -9 8 -15.5 15 -19.5C14.6 -13 12.6 -6.5 9.4 -2Z", Wtip = "M11 -12.6C12.4 -15.6 13.6 -17.6 15 -19.5C14.8 -16.4 14.2 -13.4 13.2 -10.8Z";
+    const flap = (d, fill, tp, st) => AN("s-flap", P(d, fill) + P(Wtip, tp), "transform-origin:22% 100%;" + st);
+    return flap(W, col, tip, "opacity:.55;animation-delay:-.22s")
+      + P("M-1 -1C-9 0 -19 2.4 -31 7.6C-21 1.2 -11 -2 -1 -2.4Z", col) + P("M-1 .6C-9 2.6 -17 5.8 -26 11C-18 4.2 -10 1.2 -1 -.6Z", wing)
+      + P("M-3 -.6C1 -5 10 -6 15 -3.4C18 -1.6 18 1.8 15 3C10 5 1 4 -3 .8Z", col) + P("M1 1.6C5 3.4 11 3.6 15 2.4C11 4.6 4 4.2 1 1.6Z", "#000", `opacity=".14"`)
+      + P(circ(15, -1.2, 3.6), col) + P(ell(16.6, -1.3, 2, 1.7), "#FFF4EC") + P(circ(17, -1.4, .75), "#2B2233")
+      + P("M18.2 -3C21.4 -3.2 22.8 -.4 21.2 2.4C20.8 .8 20 -.2 18.4 -.2Z", "#2B2233") + P("M18.3 -.3L20.6 .2L18.6 1.4Z", "#E8DCC4")
+      + flap(W, wing, tip, ""); };
+  b += [[150, 0, 1.8, c.bird1, "#FFC83D", "#3A78C8"], [110, -12, 1.4, c.bird2, "#FFE27A", "#2FA67A"], [200, -24, 1.6, c.bird1, "#3A78C8", "#FFC83D"]].map(([y, d, s, col, wg, tp], i) => AN("s-fly", `<g transform="translate(0 ${y}) scale(${s})">${macaw(col, wg, tp)}</g>`, `animation-delay:${d}s;animation-duration:${30 + i * 6}s`)).join("");
   let dust = ""; for (let i = 0; i < 48; i++) { const x = R(120, 1200), y = R(420, 660); dust += AN("s-rise", P(circ(x, y, R(1.2, 3)), c.dust), `animation-delay:${n1(-R(0, 9))}s;animation-duration:${n1(R(7, 11))}s;--h:${n1(-R(140, 300))}px`); }
   b += dust;
   if (dk) { let ff = ""; for (let i = 0; i < 22; i++) ff += AN("s-glow", P(circ(R(40, 1240), R(560, 790), 2.6), "#FFE27A"), `animation-delay:${n1(-R(0, 3))}s`); b += ff; }
