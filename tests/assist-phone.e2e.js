@@ -33,7 +33,7 @@ function reply(body){
   const sys = ((body.systemInstruction || {}).parts || []).map(p => p.text || "").join("\n");
   const text = (body.contents || []).flatMap(c => c.parts || []).map(p => p.text || "").join("\n");
   const refOf = re => { const line = text.split("\n").find(l => re.test(l)); const m = line && /^([A-Z]\d+) \|/.exec(line); return m ? m[1] : ""; };
-  if (/You pick the control in a settings screen/.test(sys)) { const line = text.split("\n").find(l => /Daily Quote/.test(l)); return {i: line ? Number(line.split(" | ")[0]) : -1, value: "off"}; }
+  if (/You pick the control in a settings screen/.test(sys)) { const line = text.split("\n").find(l => /Sound Effects/.test(l)); return {i: line ? Number(line.split(" | ")[0]) : -1, value: "off"}; }
   // the Companion tab's first step: which one action the message asks for (anything else is a question, answered as before)
   if (/decide what it wants/.test(sys)) { const m = (/^The message: "(.*)"$/m.exec(text) || [])[1] || "";
     if (/move my essay to march 14/.test(m)) return {intent: "move_task", task: "essay", date: nextMD(3, 14)};
@@ -52,7 +52,7 @@ function reply(body){
   if (/rename the lab/.test(q)) return {answer: "Renaming it.", show: [], changes: [{ref: refOf(/^P\d+ \| Lab report\.pdf/), field: "name", value: "Lab 3 final", scope: ""}]};
   if (/fix the card/.test(q)) return {answer: "Updated.", show: [], changes: [{ref: refOf(/^F\d+ \|.*(What is ATP|ATP)/), field: "back", value: "Adenosine triphosphate, the energy currency", scope: ""}]};
   if (/quiz answer/.test(q)) return {answer: "Fixing it.", show: [], changes: [{ref: (/(Q\d+) \|[^\n]*Which organelle/.exec(text) || [])[1] || "", field: "correct", value: "Mitochondria", scope: ""}]};
-  if (/daily quote/.test(q)) return {answer: "Turning it off.", show: [], changes: [{ref: "SETTINGS", field: "setting", setting: "daily quote", value: "off", scope: ""}]};
+  if (/sound effects/.test(q)) return {answer: "Turning it off.", show: [], changes: [{ref: "SETTINGS", field: "setting", setting: "sound effects", value: "off", scope: ""}]};
   if (/made up/.test(q)) return {answer: "Done!", show: ["T99"], changes: [{ref: "T99", field: "due", value: "2030-01-01"}, {ref: refOf(/^T\d+ \| Lab report/), field: "due", value: "not a date"}]};
   if (/add a bio quiz/.test(q)) return {answer: "Adding it.", show: [], changes: [], newTasks: [{title: "Cell quiz", course: refOf(/^C\d+ \| Biology/), type: "Quiz", due: "2031-04-02", time: "9:30", priority: "", hours: 2, notes: "Chapters 3 and 4"}]};
   if (/add my readings/.test(q)) return {answer: "Adding both.", show: [], changes: [], newTasks: [{title: "Read chapter 5", course: "", type: "Reading", due: "2031-04-03", time: "", priority: "low", hours: 0, notes: ""}, {title: "Read chapter 6", course: "C99", type: "Reading", due: "not a date", time: "25:00", priority: "low", hours: 0, notes: ""}, {title: "", type: "Reading", due: "2031-04-04"}]};
@@ -88,7 +88,8 @@ function reply(body){
   const S = fn => page.evaluate(`(() => { const A = window.__sbApp, state = A.state, ui = A.ui, render = A.render, dlg = A.dlg, undoLast = A.undoLast; return (${fn})(); })()`);
 
   // The Companion tab, opened from the tab bar
-  const openTab = async () => { await page.tap('nav.tabs [data-tab="companion"]'); await page.waitForSelector("#cptIn", {state: "visible", timeout: 8000}); await page.waitForTimeout(300); };
+  // (on a phone the companion sits in the tab bar in the Companion tab's place, body.cp-docked: tapping it opens the tab)
+  const openTab = async () => { await page.tap(await page.evaluate(() => document.body.classList.contains("cp-docked")) ? "#compFront .cp-hit" : 'nav.tabs [data-tab="companion"]'); await page.waitForSelector("#cptIn", {state: "visible", timeout: 8000}); await page.waitForTimeout(300); };
   const askTab = async q => {
     const n0 = page.locator(".cpt-a").count ? await page.locator(".cpt-a:not(.cpt-wait)").count() : 0;
     await page.tap("#cptIn"); await page.fill("#cptIn", q); await page.tap("#cptGo");
@@ -98,16 +99,16 @@ function reply(body){
 
   // 1. Find a note: the board zooms in on it and draws a box
   await openTab(); await askTab("where's my powerhouse note");
-  const showBtn = page.locator(".cpt-show-b").last(); await showBtn.waitFor({timeout: 8000});
-  ok(/Mitochondria/.test(await showBtn.innerText()), "Ask in the Companion tab finds the note by what it says");
-  await showBtn.tap(); await page.waitForTimeout(1200);
+  // (asked where something is, it goes there by itself: 98-companion-tab.js GO_ASK)
+  await page.waitForFunction(() => window.__sbApp.ui.tab === "notes", null, {timeout: 8000}); await page.waitForTimeout(1200);
+  ok(await page.evaluate(() => !!document.querySelector('.note[data-note="n1"].nb-found')), "Ask in the Companion tab finds the note by what it says");
   const nr = await page.evaluate(() => { const sc = document.getElementById("nbScroll"), n = document.querySelector('.note[data-note="n1"]'); if (!sc || !n) return null; const a = sc.getBoundingClientRect(), c = n.getBoundingClientRect(); return {box: n.classList.contains("nb-found"), inView: c.left >= a.left - 2 && c.right <= a.right + 2 && c.top >= a.top - 2 && c.bottom <= a.bottom + 2, w: Math.round(c.width), zoom: document.querySelector(".nb-zoom") ? document.querySelector(".nb-zoom").innerText.replace(/\s+/g, " ") : ""}; });
-  ok(await S(() => ui.tab) === "notes" && nr && nr.box && nr.inView, "one tap opens Notes, the note is in view with a highlight box: " + JSON.stringify(nr));
+  ok(await S(() => ui.tab) === "notes" && nr && nr.box && nr.inView, "it opens Notes, the note is in view with a highlight box: " + JSON.stringify(nr));
   await page.screenshot({path: path.join(OUT, "phone-note.png")});
 
   // 2. Find a task
   await openTab(); await askTab("show me the lab report task");
-  const tBtn = page.locator(".cpt-show-b").last(); await tBtn.waitFor({timeout: 8000}); await tBtn.tap(); await page.waitForTimeout(900);
+  await page.waitForFunction(() => window.__sbApp.ui.tab === "board" || !!document.querySelector("#dlg[open]"), null, {timeout: 8000}); await page.waitForTimeout(900);
   ok(await S(() => ui.tab) === "board" || await page.evaluate(() => !!document.querySelector("#dlg[open]")), "a found task opens on a phone");
   await S(() => { if (dlg.open) dlg.close(); });
 
@@ -119,13 +120,13 @@ function reply(body){
   await openTab(); await askTab("add a bio quiz on april 2 at 9:30");
   ok((await S(() => Object.values(state.tasks).filter(t => t.title === "Cell quiz" && t.courseId === "c1" && t.time === "09:30").map(t => t.due))).includes(nextMD(4, 2)), "adding a task from the Companion tab works on a phone");
 
-  // 5. Change a setting: Settings opens with the control, confirmed there
-  const quoteOn = () => S(() => { const el = [...dlg.querySelectorAll('input[type="checkbox"]')].find(i => { let p = i; for (let k = 0; k < 5; k++) { p = p.parentElement; if (p && /Daily Quote/.test(p.innerText) && p.innerText.length < 300) return true; } return false; }); return el ? el.checked : null; });
-  await openTab(); await askTab("turn off the daily quote");
+  // 5. Change a setting: Settings opens with the control, confirmed there (Sound Effects: on by default)
+  const quoteOn = () => S(() => { const el = [...dlg.querySelectorAll('input[type="checkbox"]')].find(i => { let p = i; for (let k = 0; k < 5; k++) { p = p.parentElement; if (p && /Sound Effects/.test(p.innerText) && p.innerText.length < 300) return true; } return false; }); return el ? el.checked : null; });
+  await openTab(); await askTab("turn off the sound effects");
   const sc5 = page.locator('[data-act="cpt-change"]').last(); await sc5.waitFor({timeout: 8000}); await sc5.tap();
   const box5 = await confirmShown(); const q0 = await quoteOn();
   await page.tap("#asYes"); await page.waitForTimeout(700); const q1 = await quoteOn();
-  ok(/Daily Quote/i.test(box5) && q0 === true && q1 === false, "changing a setting from the Companion tab works on a phone: " + JSON.stringify([q0, q1]));
+  ok(/Sound Effects/i.test(box5) && q0 === true && q1 === false, "changing a setting from the Companion tab works on a phone: " + JSON.stringify([q0, q1]));
   await S(() => { if (dlg.open) dlg.close(); });
 
   // 6. A plain question gets an answer

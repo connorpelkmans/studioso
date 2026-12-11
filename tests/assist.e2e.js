@@ -30,7 +30,7 @@ function reply(body){
   const sys = ((body.systemInstruction || {}).parts || []).map(p => p.text || "").join("\n");
   const text = (body.contents || []).flatMap(c => c.parts || []).map(p => p.text || "").join("\n");
   const refOf = re => { const line = text.split("\n").find(l => re.test(l)); const m = line && /^([A-Z]\d+) \|/.exec(line); return m ? m[1] : ""; };
-  if (/You pick the control in a settings screen/.test(sys)) { const line = text.split("\n").find(l => /Daily Quote/.test(l)); return {i: line ? Number(line.split(" | ")[0]) : -1, value: "off"}; }
+  if (/You pick the control in a settings screen/.test(sys)) { const line = text.split("\n").find(l => /Sound Effects/.test(l)); return {i: line ? Number(line.split(" | ")[0]) : -1, value: "off"}; }
   if (/Describe a student's whiteboard/.test(sys)) return {about: "A labelled diagram of an animal cell", words: "Cell parts, nucleus, membrane", spots: [{what: "labelled cell diagram", x0: 0.1, y0: 0.1, x1: 0.6, y1: 0.7}]};
   // the Companion tab's step that works out what a request wants (it then does it itself)
   if (/You read one message a student sent/.test(sys)) { const m = (/The message: "(.*)"$/m.exec(text) || [])[1] || "";
@@ -48,7 +48,7 @@ function reply(body){
   if (/rename the lab/.test(q)) return {answer: "Renaming it.", show: [], changes: [{ref: refOf(/^P\d+ \| Lab report\.pdf/), field: "name", value: "Lab 3 final", scope: ""}]};
   if (/fix the card/.test(q)) return {answer: "Updated.", show: [], changes: [{ref: refOf(/^F\d+ \|.*(What is ATP|ATP)/), field: "back", value: "Adenosine triphosphate, the energy currency", scope: ""}]};
   if (/quiz answer/.test(q)) return {answer: "Fixing it.", show: [], changes: [{ref: (/(Q\d+) \|[^\n]*Which organelle/.exec(text) || [])[1] || "", field: "correct", value: "Mitochondria", scope: ""}]};
-  if (/daily quote/.test(q)) return {answer: "Turning it off.", show: [], changes: [{ref: "SETTINGS", field: "setting", setting: "daily quote", value: "off", scope: ""}]};
+  if (/sound effects/.test(q)) return {answer: "Turning it off.", show: [], changes: [{ref: "SETTINGS", field: "setting", setting: "sound effects", value: "off", scope: ""}]};
   if (/made up/.test(q)) return {answer: "Done!", show: ["T99"], changes: [{ref: "T99", field: "due", value: "2030-01-01"}, {ref: refOf(/^T\d+ \| Lab report/), field: "due", value: "not a date"}]};
   if (/add a bio quiz/.test(q)) return {answer: "Adding it.", show: [], changes: [], newTasks: [{title: "Cell quiz", course: refOf(/^C\d+ \| Biology/), type: "Quiz", due: "2031-04-02", time: "9:30", priority: "", hours: 2, notes: "Chapters 3 and 4"}]};
   if (/add my readings/.test(q)) return {answer: "Adding both.", show: [], changes: [], newTasks: [{title: "Read chapter 5", course: "", type: "Reading", due: "2031-04-03", time: "", priority: "low", hours: 0, notes: ""}, {title: "Read chapter 6", course: "C99", type: "Reading", due: "not a date", time: "25:00", priority: "low", hours: 0, notes: ""}, {title: "", type: "Reading", due: "2031-04-04"}]};
@@ -176,14 +176,14 @@ function reply(body){
   r = await ask("this is made up");
   ok(!r.show.length && !r.changes.length, "refs that don't exist and values that aren't valid are dropped");
 
-  // A setting, through the Settings sheet's own control
+  // A setting, through the Settings sheet's own control (Sound Effects: on by default)
   await S(() => { ui.tab = "board"; render(); });
-  r = await ask("turn off the daily quote");
+  r = await ask("turn off the sound effects");
   await actNow(); box = await confirmShown();
-  ok(/Daily Quote/i.test(box) && /off/i.test(box) && await S(() => dlg.open), "settings are found in the Settings sheet and confirmed there");
-  const before = await S(() => { const el = [...dlg.querySelectorAll('input[type="checkbox"]')].find(i => { let p = i; for (let k = 0; k < 5; k++) { p = p.parentElement; if (p && /Daily Quote/.test(p.innerText) && p.innerText.length < 300) return true; } return false; }); return el && el.checked; });
+  ok(/Sound Effects/i.test(box) && /off/i.test(box) && await S(() => dlg.open), "settings are found in the Settings sheet and confirmed there");
+  const before = await S(() => { const el = [...dlg.querySelectorAll('input[type="checkbox"]')].find(i => { let p = i; for (let k = 0; k < 5; k++) { p = p.parentElement; if (p && /Sound Effects/.test(p.innerText) && p.innerText.length < 300) return true; } return false; }); return el && el.checked; });
   await page.click("#asYes"); await page.waitForFunction(() => window.__done); await page.waitForTimeout(200);
-  const after = await S(() => { const el = [...dlg.querySelectorAll('input[type="checkbox"]')].find(i => { let p = i; for (let k = 0; k < 5; k++) { p = p.parentElement; if (p && /Daily Quote/.test(p.innerText) && p.innerText.length < 300) return true; } return false; }); return el && el.checked; });
+  const after = await S(() => { const el = [...dlg.querySelectorAll('input[type="checkbox"]')].find(i => { let p = i; for (let k = 0; k < 5; k++) { p = p.parentElement; if (p && /Sound Effects/.test(p.innerText) && p.innerText.length < 300) return true; } return false; }); return el && el.checked; });
   ok(before === true && after === false, "and changed with it");
   await S(() => { if (dlg.open) dlg.close(); });
 
