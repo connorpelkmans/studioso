@@ -80,7 +80,7 @@ var SBWELCOME = null;
     const pill = (ic, t, at) => `<div class="wp-pill wp-in" ${rv(at, "translateY(10px)")}><span>${ic}</span><b>${esc(t)}</b></div>`;
     open(`<div class="wp wp-e"><div class="wp-sp" aria-hidden="true">${Array.from({length: 14}, (_, i) => `<i style="left:${(i * 43 + 9) % 100}%;top:${(i * 29 + 4) % 90}%;animation-delay:-${((i * .41) % 3).toFixed(1)}s"></i>`).join("")}</div>
       <p class="wp-eye wp-in" ${rv(.3)}>${seedling("#7FE0C4")}<span>Early Supporter</span></p>
-      <div class="wp-tiles">${tile("dragonpeak", "dragonpeak-hatchling", "Dragon's Peak", .7, -4)}${tile("atlantis", "atlantis-seabunny", "Atlantis", 1.1, 4)}</div>
+      <div class="wp-tiles">${tile("dragonpeak", "dragonpeak-hatchling", "Dragon's Peak", .7, -4)}${tile("atlantis", "atlantis-turtle", "Atlantis", 1.1, 4)}</div>
       <h2 class="wp-h wp-jade wp-in" id="qodT" ${rv(1.8)}>Thank You, Early Supporter No. ${esc(no)}</h2>
       <p class="wp-p wp-in" ${rv(2)}>You're one of Studyboard's first 100 Pro members! Dragon's Peak and Atlantis are yours for good, with your number in each.</p>
       <div class="wp-pills">${pill(seedling("#7FE0C4"), "Early Supporter Badge", 2.3)}${codes ? pill(gift("#7FE0C4"), `${codes} Pro Month${codes === 1 ? "" : "s"} for Friends`, 2.45) : ""}</div>
