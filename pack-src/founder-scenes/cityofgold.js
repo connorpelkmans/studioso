@@ -119,10 +119,11 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
       + Sk(`M${mx - 30} ${cy + 1}A30 3.6 0 0 0 ${mx + 30} ${cy + 1}M${mx - 52} ${cy + 1}A52 5 0 0 0 ${mx + 52} ${cy + 1}`, "#FFFFFF", 1, `opacity="${dk ? .3 : .55}"`)
       + Sk(`M${mx - rx} ${cy}A${rx} ${ry} 0 0 0 ${mx + rx} ${cy}`, c.goldDk, 1.2, `opacity=".45"`);
     // three streams over the front of the rim, splashing into the pool
-    const st = d3.map(d => `M${mx + d - 3} ${cy + 8}Q${mx + d * 1.12 - 3} ${cy + 18} ${n1(mx + d * 1.22 - 2)} ${cy + 41}H${n1(mx + d * 1.22 + 3)}Q${mx + d * 1.12 + 3} ${cy + 18} ${mx + d + 3} ${cy + 8}Z`).join("");
-    b += P(d3.map(d => ell(mx + d, cy + 8.4, 6, 2.2)).join(""), c.fallMid) + P(st, c.fallMid) + Sk(d3.map(d => `M${mx + d} ${cy + 9}Q${mx + d * 1.12} ${cy + 18} ${n1(mx + d * 1.22)} ${cy + 39}`).join(""), c.fallFront, 1.4, `opacity=".85"`)
-      + P(d3.map(d => circ(n1(mx + d * 1.22 - 4), cy + 41, 3) + circ(n1(mx + d * 1.22 + 3), cy + 40.4, 3.6) + circ(n1(mx + d * 1.22), cy + 42.6, 2.6)).join(""), c.foam)
-      + P(d3.map(d => circ(n1(mx + d * 1.22 - 7), cy + 36, 1.2) + circ(n1(mx + d * 1.22 + 7), cy + 35, 1)).join(""), c.foam, `opacity=".8"`); }
+    const yE = d => cy + (d ? 41 : 50);   // the middle one falls past the front of the foot, so it lands in the pool too
+    const st = d3.map(d => `M${mx + d - 3} ${cy + 8}Q${mx + d * 1.12 - 3} ${cy + 18} ${n1(mx + d * 1.22 - 2)} ${yE(d)}H${n1(mx + d * 1.22 + 3)}Q${mx + d * 1.12 + 3} ${cy + 18} ${mx + d + 3} ${cy + 8}Z`).join("");
+    b += P(d3.map(d => ell(mx + d, cy + 8.4, 6, 2.2)).join(""), c.fallMid) + P(st, c.fallMid) + Sk(d3.map(d => `M${mx + d} ${cy + 9}Q${mx + d * 1.12} ${cy + 18} ${n1(mx + d * 1.22)} ${yE(d) - 2}`).join(""), c.fallFront, 1.4, `opacity=".85"`)
+      + P(d3.map(d => circ(n1(mx + d * 1.22 - 4), yE(d), 3) + circ(n1(mx + d * 1.22 + 3), yE(d) - .6, 3.6) + circ(n1(mx + d * 1.22), yE(d) + 1.6, 2.6)).join(""), c.foam)
+      + P(d3.map(d => circ(n1(mx + d * 1.22 - 7), yE(d) - 5, 1.2) + circ(n1(mx + d * 1.22 + 7), yE(d) - 6, 1)).join(""), c.foam, `opacity=".8"`); }
   b += F1.body;
   // a rainbow in the mist (by day)
   if (!dk) b += AN("s-glow", ["#FF8A8A", "#FFC46A", "#FFF07A", "#8AE0A0", "#8AB8FF", "#B88AFF"].map((col, i) => Sk(`M${mx - 150 + i * 5} 640A${150 - i * 5} ${120 - i * 4} 0 0 1 ${mx + 150 - i * 5} 640`, col, 5, `opacity=".38"`)).join(""), "--lo:.4;animation-duration:6s");
