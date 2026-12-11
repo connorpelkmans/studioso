@@ -246,9 +246,15 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
     let quay = "", qj = ""; for (let x = 40; x < 640; x += 22) { const y = ex(x); quay += `M${x} ${n1(y - 4)}V${n1(y + 13)}`; } for (let x = 51; x < 640; x += 44) qj += `M${x} ${n1(ex(x) + 6)}h22`;
     // the bank's face upside down in the water, just under the waterline
     const mirror = `M-20 ${n1(ex(-20) + hh(-20))}` + xs.map(x => `L${x} ${n1(ex(x) + hh(x))}`).join("") + xs.slice().reverse().map(x => `L${x} ${n1(ex(x) + 2 * hh(x) + 1)}`).join("") + "Z";
-    b += `<g clip-path="url(#${id}rc)">${P(mirror, c.bankFace, `opacity=".55"`)}<g clip-path="url(#${id}rcq)">${P(mirror, c.plazaLn, `opacity=".6"`)}</g>${P(band(hh, 14), "#000000", `opacity="${dk ? .22 : .1}"`)}${P(band(hh, 0), c.bankFace)}`
+    b += `<g clip-path="url(#${id}rc)">${P(mirror, c.bankFace, `opacity=".55"`)}<g clip-path="url(#${id}rcq)">${P(mirror, c.plazaLn, `opacity=".6"`)}</g>${P(band(x => hh(x) + 14 * fall(x), 0), "#000000", `opacity="${dk ? .22 : .1}"`)}${P(band(hh, 0), c.bankFace)}`
       + `<g clip-path="url(#${id}rcq)">${P(band(hh, 0), c.plazaLn)}${Sk(quay + qj, c.bankFaceSh, 1.4, `opacity=".7"`)}</g>`
-      + P(band(x => hh(x) * .45, 0), "#FFFFFF", `opacity="${dk ? .05 : .16}"`) + Sk(xs.map((x, i) => (i ? "L" : "M") + x + " " + n1(ex(x) + hh(x))).join(""), c.bankFaceSh, 1.6, `opacity=".8"`) + `</g>`;
+      + P(band(x => hh(x) * .45, 0), "#FFFFFF", `opacity="${dk ? .05 : .16}"`) + Sk(xs.map((x, i) => (i && fall(xs[i - 1]) > 0 ? "L" : "M") + x + " " + n1(ex(x) + hh(x))).filter((d, i) => fall(xs[i]) > 0 || (i && fall(xs[i - 1]) > 0)).join(""), c.bankFaceSh, 1.6, `opacity=".8"`) + `</g>`;
+    // the falls pour on into the river (no bank under them): they churn it white where they land, and rings of ripples spread
+    // out from there across the river
+    { const y0 = n1(ex(mx)), xsF = []; for (let x = mx - 92; x <= mx + 92; x += 12) xsF.push(x);
+      b += Sk([[9, 104, 4, 0], [16, 122, 4, 18], [24, 140, 3, 36]].map(([dy, w, h, g]) => `M${mx - w} ${y0 + dy}Q${mx - w / 2} ${y0 + dy + h * 1.6} ${mx - g} ${y0 + dy + h * 1.9}M${mx + g} ${y0 + dy + h * 1.9}Q${mx + w / 2} ${y0 + dy + h * 1.6} ${mx + w} ${y0 + dy}`).join(""), "#FFFFFF", 1.4, `opacity="${dk ? .3 : .55}"`)
+        + P(xsF.map((x, i) => circ(x, n1(ex(x) + 3 - (i % 2) * 2), 7 + (i * 7 % 5))).join(""), c.foam)
+        + P(xsF.filter((x, i) => i % 2).map(x => circ(x - 3, n1(ex(x) - 1), 3)).join(""), "#FFFFFF", `opacity="${dk ? .4 : .8}"`); }
     defs += `<clipPath id="${id}rcq"><rect x="40" y="560" width="600" height="160"/></clipPath>`; }
   // wakes round the boats
   b += Sk(ell(712, 712, 74, 6) + ell(712, 716, 92, 8) + ell(540, 736, 44, 4) + ell(540, 739, 56, 5), "#FFFFFF", 1.6, `opacity="${dk ? .25 : .55}"`);
