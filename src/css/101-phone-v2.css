@@ -295,6 +295,9 @@
   #view > .pg-rwrap + *{margin-top:0!important}
   #view > .pg-rwrap.pg-below{height:auto;margin:-4px 0 12px!important}
   #view > .pg-rwrap.pg-below > .pg-right{position:static;justify-content:flex-end;flex-wrap:wrap}
+  /* Files: on their own line, Scan to PDF, PDF Tools and Cloud start at the left; the Newest / Name sort stays at the right */
+  #view > .pg-rwrap.pg-below:has(+ .fwrap) > .pg-right{justify-content:flex-start}
+  #view > .pg-rwrap.pg-below:has(+ .fwrap) > .pg-right > .segb{margin-inline-start:auto}
 }
 #view .tl-controls.tl-tools > :not(.pro-tab-btn) + .pro-tab-btn{margin-inline-start:auto}
 /* Task Board: the tab line runs the full width, Group By sits on it like the other page buttons */
