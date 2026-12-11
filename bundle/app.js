@@ -104290,15 +104290,18 @@ var SBEARLY = null;
   const who = () => { const u = uidNow(); if (u) return u; try { return typeof PLAN !== "undefined" && PLAN && PLAN.standIn ? PLAN.standIn() || null : null; } catch (e) { return null; } };
   const mine = () => (E.d && E.d.member && E.uid && E.uid === who()) ? E.d : null;
   const status = () => E.d || {on: false};
+  // Honorary (studyboard_early_honor): the Founder and Early Supporter themes without a place, so no number, badge or codes
+  const hon = () => !!(E.d && !E.d.member && E.d.honorary && E.uid && E.uid === who());
   const kind = () => { const d = mine(); return d ? (d.founder ? "founder" : "early") : null; };
   // (a theme of theirs: the one picked from a Founder's suggestions, or a Founder or Early Supporter theme; 20-packs.js keeps its pack)
-  const keeps = id => { const d = mine(); if (!d) return false; const ex = typeof FOUNDER_EXCLUSIVE !== "undefined" ? FOUNDER_EXCLUSIVE[id] : ""; return (!!ex && has(ex)) || (Array.isArray(d.keep) && d.keep.includes(id)); };
+  const keeps = id => { const d = mine(); if (!d) return hon() && !!(typeof FOUNDER_EXCLUSIVE !== "undefined" && FOUNDER_EXCLUSIVE[id]); const ex = typeof FOUNDER_EXCLUSIVE !== "undefined" ? FOUNDER_EXCLUSIVE[id] : ""; return (!!ex && has(ex)) || (Array.isArray(d.keep) && d.keep.includes(id)); };
   // The Founder and Early Supporter themes (20-scenes-maj-founders.js): "founder" is City of Gold's, the first 10 on Yearly;
   // "early" is Dragon's Peak's and Atlantis's, every Founder and Early Supporter
-  const has = k => { const d = mine(); return !!d && (k === "early" ? true : k === "founder" ? !!d.founder : false); };
+  const has = k => { const d = mine(); if (!d) return hon() && (k === "early" || k === "founder"); return k === "early" ? true : k === "founder" ? !!d.founder : false; };
   // The number in a theme's scene: a Founder's number (of 10) in all three, an Early Supporter's (of 100) in theirs
   const plaque = id => {
     const d = mine(), ex = typeof FOUNDER_EXCLUSIVE !== "undefined" ? FOUNDER_EXCLUSIVE[id] : "";
+    if (ex && !d && hon()) return {kind: ex === "founder" ? "founder" : "early", no: "-"};   // "- of 10", "- of 100"
     if (!d || !ex) return null;
     if (d.founder && d.founderNumber) return {kind: "founder", no: d.founderNumber};
     if (ex === "early" && d.number) return {kind: "early", no: d.number};
@@ -104312,7 +104315,7 @@ var SBEARLY = null;
     if (!force && Date.now() - lastLoad < 10 * 60000) return;
     if (typeof inPreview === "function" && inPreview()) return;
     loading = true; lastLoad = Date.now();
-    const before = JSON.stringify([kind(), (mine() || {}).keep, status().foundersLeft, status().supportersLeft, (mine() || {}).codes, (mine() || {}).themes]);
+    const before = JSON.stringify([kind(), hon(), (mine() || {}).keep, status().foundersLeft, status().supportersLeft, (mine() || {}).codes, (mine() || {}).themes]);
     try {
       const uid = uidNow();
       const {data, error} = await sb.rpc(uid ? "studyboard_my_early" : "studyboard_early_status");
@@ -104324,7 +104327,7 @@ var SBEARLY = null;
       write(K, E);
     } catch (e) { return; }
     finally { loading = false; }
-    if (JSON.stringify([kind(), (mine() || {}).keep, status().foundersLeft, status().supportersLeft, (mine() || {}).codes, (mine() || {}).themes]) !== before) {
+    if (JSON.stringify([kind(), hon(), (mine() || {}).keep, status().foundersLeft, status().supportersLeft, (mine() || {}).codes, (mine() || {}).themes]) !== before) {
       fire("early-changed", kind());
       // (a theme with the number in it is drawn again with the right number: 20-scenes.js's sigOf)
       try { if (typeof applySkin === "function") applySkin(); } catch (e) {}
