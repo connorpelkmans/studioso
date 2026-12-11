@@ -79,13 +79,21 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   [[cx - 292, 92, 11], [cx - 270, 66, 8], [cx + 292, 92, 11], [cx + 270, 66, 8]].forEach(([x, h, w], i) => { if (dk) b += AN("s-glow", P(circ(x, base - 46 - h * .5, h * .9), `url(#${id}g)`, `opacity=".6"`), `--lo:.4;animation-delay:${-i * .7}s`); b += crystal(x, base - 46, h, w); });
   // towers
   const tower = (x, yb, h, w) => { let o = P(rect(x - w / 2, yb - h, w, h), c.marble) + P(rect(x + w * .14, yb - h, w * .36, h), c.marbleSh);
-    for (let k = 0; k < 4; k++) { const y = yb - h + 26 + k * 46; if (y < yb - 34) o += P(`M${x - 8} ${y + 24}V${y + 8}A8 8 0 0 1 ${x + 8} ${y + 8}V${y + 24}Z`, c.win); }
+    let crs = ""; for (let y = yb - h + 18; y < yb - 10; y += 22) crs += seg(x - w / 2, y, x + w / 2, y); o += Sk(crs, c.marbleDk, 1, `opacity=".35"`);
+    o += P(rect(x - w / 2 - 4, yb - 12, w + 8, 12), c.marbleSh) + P(rect(x - w / 2 - 4, yb - 12, w + 8, 2), c.marbleDk, `opacity=".6"`);
+    for (let k = 0; k < 4; k++) { const y = yb - h + 26 + k * 46; if (y < yb - 34) o += P(`M${x - 11} ${y + 26}V${y + 8}A11 11 0 0 1 ${x + 11} ${y + 8}V${y + 26}Z`, c.marbleDk, `opacity=".5"`) + P(`M${x - 8} ${y + 24}V${y + 8}A8 8 0 0 1 ${x + 8} ${y + 8}V${y + 24}Z`, c.win) + P(rect(x - 12, y + 24, 24, 3.5), c.gold); }
     o += P(rect(x - w / 2 - 6, yb - h - 10, w + 12, 12), c.marbleDk) + P(rect(x - w / 2 - 6, yb - h - 2, w + 12, 3), c.gold);
     o += P(rect(x - w / 2 - 4, yb - h - 26, w + 8, 16), c.marble) + P([-1, 0, 1].map(k => rect(x + k * w * .3 - 3, yb - h - 24, 6, 12)).join(""), c.win);
     o += P(`M${x - w / 2 - 2} ${yb - h - 26}Q${x - w / 2 - 2} ${yb - h - 26 - w * 1.0} ${x} ${yb - h - 26 - w * 1.5}Q${x + w / 2 + 2} ${yb - h - 26 - w * 1.0} ${x + w / 2 + 2} ${yb - h - 26}Z`, `url(#${id}dome)`);
+    o += P(`M${x} ${yb - h - 26 - w * 1.5}Q${x + w / 2 + 2} ${yb - h - 26 - w * 1.0} ${x + w / 2 + 2} ${yb - h - 26}H${x + w * .12}Q${x + w * .22} ${yb - h - 26 - w * .8} ${x} ${yb - h - 26 - w * 1.5}Z`, c.domeSh, `opacity=".55"`)
+      + P(`M${x - w * .3} ${yb - h - 30}Q${x - w * .32} ${yb - h - 26 - w * .7} ${x - w * .08} ${yb - h - 26 - w * 1.3}Q${x - w * .2} ${yb - h - 26 - w * .7} ${x - w * .18} ${yb - h - 30}Z`, "#FFFFFF", `opacity="${dk ? .12 : .3}"`)
+      + P(rect(x - w / 2 - 4, yb - h - 30, w + 8, 4), c.gold);
     o += Sk(`M${x} ${yb - h - 26 - w * 1.5}Q${x - w * .2} ${yb - h - 26 - w * .7} ${x - w * .3} ${yb - h - 26}M${x} ${yb - h - 26 - w * 1.5}Q${x + w * .2} ${yb - h - 26 - w * .7} ${x + w * .3} ${yb - h - 26}`, c.gold, 1.6, `opacity=".8"`);
     o += Sk(seg(x, yb - h - 26 - w * 1.5, x, yb - h - 26 - w * 1.5 - 24), c.gold, 3) + P(circ(x, yb - h - 26 - w * 1.5 - 28, 5), c.gold); return o; };
   b += tower(cx - 250, base - 46, 200, 52) + tower(cx + 250, base - 46, 200, 52) + tower(cx - 175, base - 46, 140, 42) + tower(cx + 175, base - 46, 140, 42);
+  // a balustrade along the terrace top, either side of the hall
+  { let bal = ""; for (let x = cx - 300; x <= cx + 300; x += 9) { if (Math.abs(x - cx) < 172) continue; bal += `M${x - 2.4} ${base - 46}h4.8l-1 -4l1.4 -3l-1.4 -3h-3.6l-1.4 3l1.4 3Z`; }
+    b += P(bal, c.marble) + P(rect(cx - 304, base - 60, 132, 5) + rect(cx + 172, base - 60, 132, 5), c.marble) + P(rect(cx - 304, base - 56, 132, 1.5) + rect(cx + 172, base - 56, 132, 1.5), c.marbleDk, `opacity=".5"`); }
   // banners on the tall towers
   [cx - 250, cx + 250].forEach((x, i) => { b += AN("s-sway", P(`M${x - 10} ${base - 206}h20v40l-10 -8l-10 8Z`, i ? c.c3 : c.c6) + P(rect(x - 10, base - 206, 20, 4), c.gold) + P(circ(x, base - 186, 4), c.gold), `--a:4deg;animation-duration:${3.4 + i * .5}s`); });
   // ---------- the central hall ----------
@@ -93,7 +101,11 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   b += P(rect(cx - 150, hb - 150, 300, 150), c.marble) + P(rect(cx + 56, hb - 150, 94, 150), c.marbleSh);
   b += P(rect(cx - 160, hb - 162, 320, 14), c.marbleDk) + P(rect(cx - 160, hb - 150, 320, 3), c.gold) + P(rect(cx - 160, hb - 12, 320, 12), c.marbleDk);
   let cols = "", caps = "", arches = ""; for (let i = 0; i < 8; i++) { const x = cx - 133 + i * 38; cols += rect(x - 7, hb - 140, 14, 128); caps += rect(x - 10, hb - 146, 20, 6) + rect(x - 10, hb - 16, 20, 6); if (i < 7) arches += `M${x + 8} ${hb - 16}V${hb - 96}A11 11 0 0 1 ${x + 30} ${hb - 96}V${hb - 16}Z`; }
-  b += P(arches, c.win, dk ? `opacity=".9"` : `opacity=".75"`) + P(cols, c.marble) + P(caps, c.marbleDk);
+  let afr = "", key = "", vol = ""; for (let i = 0; i < 7; i++) { const x = cx - 133 + i * 38; afr += `M${x + 6} ${hb - 16}V${hb - 96}A13 13 0 0 1 ${x + 32} ${hb - 96}V${hb - 16}Z`; key += poly([[x + 16, hb - 110], [x + 22, hb - 110], [x + 23, hb - 103], [x + 15, hb - 103]]); }
+  for (let i = 0; i < 8; i++) { const x = cx - 133 + i * 38; vol += circ(x - 9, hb - 141, 3) + circ(x + 9, hb - 141, 3); }
+  b += P(afr, c.marbleSh) + P(arches, c.win, dk ? `opacity=".9"` : `opacity=".75"`) + P(cols, c.marble) + P(caps, c.marbleDk) + P(vol, c.marbleDk) + P(key, c.gold);
+  // light falling on the left of each column, shade on the right
+  { let csh = ""; for (let i = 0; i < 8; i++) { const x = cx - 133 + i * 38; csh += rect(x + 3, hb - 140, 4, 124); } b += P(csh, c.marbleSh, `opacity=".7"`); }
   let flute = ""; for (let i = 0; i < 8; i++) { const x = cx - 133 + i * 38; flute += seg(x - 3, hb - 138, x - 3, hb - 18) + seg(x + 3, hb - 138, x + 3, hb - 18); } b += Sk(flute, c.marbleSh, 1.2);
   // the attic behind the pediment: a stepped marble block the dome's drum stands on, down to the hall's cornice
   { const ay = hb - 222, at = hb - 162;
@@ -101,6 +113,8 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
       + P(rect(cx - 128, at - 30, 256, 6), c.marbleSh) + P(rect(cx - 128, at - 24, 256, 2), c.gold);
     let pl = ""; [-96, -64, 64, 96].forEach(o => { pl += rect(cx + o - 5, ay + 4, 10, at - 34 - ay); }); b += P(pl, c.marbleSh, `opacity=".8"`); }
   // pediment with a trident and waves in relief
+  { let den = ""; for (let x = cx - 156; x < cx + 156; x += 10) den += rect(x, hb - 158, 5, 5); b += P(den, c.marbleSh); }
+  b += P(rect(cx - 160, hb - 148, 320, 4), "#000", `opacity=".12"`);
   b += P(poly([[cx - 172, hb - 162], [cx, hb - 222], [cx + 172, hb - 162]]), c.marble) + P(poly([[cx, hb - 222], [cx + 172, hb - 162], [cx + 30, hb - 162]]), c.marbleSh) + Sk(poly([[cx - 150, hb - 166], [cx, hb - 214], [cx + 150, hb - 166]]), c.marbleDk, 2);
   b += Sk(`M${cx} ${hb - 168}V${hb - 206}M${cx - 12} ${hb - 196}V${hb - 186}Q${cx - 12} ${hb - 180} ${cx} ${hb - 180}Q${cx + 12} ${hb - 180} ${cx + 12} ${hb - 186}V${hb - 196}`, c.gold, 3) + P(`M${cx} ${hb - 212}l-4 8h8Z M${cx - 12} ${hb - 202}l-3 7h6Z M${cx + 12} ${hb - 202}l-3 7h6Z`, c.gold);
   b += Sk(`M${cx - 110} ${hb - 172}q10 -8 20 0q10 8 20 0q10 -8 20 0M${cx + 50} ${hb - 172}q10 -8 20 0q10 8 20 0q10 -8 20 0`, c.marbleDk, 2);
@@ -108,16 +122,22 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   // ---------- the great dome ----------
   const dy = hb - 222;
   b += P(rect(cx - 96, dy - 46, 192, 50), c.marble) + P(rect(cx + 34, dy - 46, 62, 50), c.marbleSh) + P(rect(cx - 114, dy - 6, 228, 10), c.marbleDk) + P(rect(cx - 114, dy + 2, 228, 2), c.gold);
-  let dw = ""; for (let i = 0; i < 6; i++) { const x = cx - 75 + i * 30; dw += `M${x - 7} ${dy - 8}V${dy - 28}A7 7 0 0 1 ${x + 7} ${dy - 28}V${dy - 8}Z`; } b += P(dw, c.win);
+  let dw = "", dfr = "", dpl = ""; for (let i = 0; i < 6; i++) { const x = cx - 75 + i * 30; dw += `M${x - 7} ${dy - 8}V${dy - 28}A7 7 0 0 1 ${x + 7} ${dy - 28}V${dy - 8}Z`; dfr += `M${x - 10} ${dy - 7}V${dy - 28}A10 10 0 0 1 ${x + 10} ${dy - 28}V${dy - 7}Z`; if (i < 5) dpl += rect(x + 13, dy - 40, 4, 34); }
+  b += P(dfr, c.marbleDk, `opacity=".55"`) + P(dw, c.win) + P(dpl, c.marbleSh) + P(rect(cx - 96, dy - 42, 192, 3), c.marbleDk, `opacity=".6"`);
   b += P(`M${cx - 112} ${dy - 44}A112 104 0 0 1 ${cx + 112} ${dy - 44}Z`, `url(#${id}dome)`);
   b += P(`M${cx - 70} ${dy - 110}Q${cx - 40} ${dy - 140} ${cx} ${dy - 146}Q${cx - 50} ${dy - 126} ${cx - 82} ${dy - 80}Z`, "#FFFFFF", `opacity="${dk ? .1 : .35}"`);
   let ribs = ""; [-.72, -.36, 0, .36, .72].forEach(t => { ribs += `M${cx + t * 112} ${dy - 44}Q${cx + t * 70} ${dy - 118} ${cx} ${dy - 148}`; }); b += Sk(ribs, c.gold, 3, `opacity=".9"`);
   let scale = ""; for (let r = 0; r < 3; r++) for (let k = -4; k <= 4; k++) { const x = cx + k * 22 + (r % 2) * 11, y = dy - 62 - r * 26; if (Math.abs(x - cx) < 100 - r * 26) scale += `M${x - 9} ${y}q9 9 18 0`; } b += Sk(scale, c.domeSh, 1.6, `opacity=".6"`);
-  b += P(rect(cx - 118, dy - 48, 236, 8), c.gold) + P(rect(cx - 118, dy - 42, 236, 2), c.goldSh);
+  b += P(rect(cx - 118, dy - 48, 236, 8), c.gold) + P(rect(cx - 118, dy - 42, 236, 2), c.goldSh) + P([-.72, -.36, 0, .36, .72].map(t => circ(cx + t * 112, dy - 49, 3.4)).join(""), c.gold) + P(rect(cx - 118, dy - 40, 236, 3), "#000", `opacity=".15"`);
   // lantern cupola with the crystal on top
-  b += P(rect(cx - 18, dy - 176, 36, 30), c.marble) + P(rect(cx - 10, dy - 172, 6, 22) + rect(cx + 4, dy - 172, 6, 22), c.win) + P(`M${cx - 24} ${dy - 176}Q${cx} ${dy - 204} ${cx + 24} ${dy - 176}Z`, c.gold) + P(rect(cx - 22, dy - 150, 44, 5), c.gold);
+  b += P(rect(cx - 18, dy - 176, 36, 30), c.marble) + P(rect(cx - 10, dy - 172, 6, 22) + rect(cx + 4, dy - 172, 6, 22), c.win) + P(rect(cx + 6, dy - 176, 12, 30), c.marbleSh) + P(rect(cx - 21, dy - 178, 42, 4), c.marbleDk) + P(`M${cx - 24} ${dy - 176}Q${cx} ${dy - 204} ${cx + 24} ${dy - 176}Z`, c.gold) + P(`M${cx} ${dy - 190}Q${cx + 14} ${dy - 188} ${cx + 24} ${dy - 176}H${cx}Z`, c.goldSh, `opacity=".7"`) + P(rect(cx - 22, dy - 150, 44, 5), c.gold);
   b += AN("s-pulse", `<circle cx="${cx}" cy="${dy - 236}" r="66" fill="url(#${id}orb)"/>`, "animation-duration:4s");
-  b += AN("s-bob", crystal(cx, dy - 206, 54, 13) + P(circ(cx, dy - 236, 5), "#FFFFFF", `opacity=".8"`), "--b:-6px;animation-duration:4s");
+  // the crystal stands in a gold cup on a short neck rising from the cupola's roof, held by four prongs
+  b += P(rect(cx - 5, dy - 200, 10, 14), c.goldSh) + P(rect(cx - 5, dy - 200, 4, 14), c.gold) + P(rect(cx - 9, dy - 193, 18, 4), c.gold)
+    + crystal(cx, dy - 202, 54, 13) + P(circ(cx, dy - 232, 5), "#FFFFFF", `opacity=".8"`)
+    + P(`M${cx - 17} ${dy - 210}Q${cx} ${dy - 204} ${cx + 17} ${dy - 210}L${cx + 13} ${dy - 198}Q${cx} ${dy - 194} ${cx - 13} ${dy - 198}Z`, c.gold) + P(`M${cx + 2} ${dy - 205}Q${cx + 10} ${dy - 206} ${cx + 17} ${dy - 210}L${cx + 13} ${dy - 198}Q${cx + 8} ${dy - 196.5} ${cx + 2} ${dy - 196}Z`, c.goldSh)
+    + Sk(`M${cx - 15} ${dy - 209}L${cx - 13} ${dy - 222}M${cx + 15} ${dy - 209}L${cx + 13} ${dy - 222}M${cx - 6} ${dy - 206}L${cx - 6} ${dy - 218}M${cx + 6} ${dy - 206}L${cx + 6} ${dy - 218}`, c.gold, 2.4)
+    + P(circ(cx - 13, dy - 223, 2.2) + circ(cx + 13, dy - 223, 2.2), c.gold);
   b += AN("s-tw", P(sparkle(cx + 30, dy - 262, 9), "#FFFFFF"), "animation-duration:3s") + AN("s-tw", P(sparkle(cx - 34, dy - 222, 6), "#FFFFFF"), "animation-duration:3.4s;animation-delay:-1.4s");
   if (dk) b += AN("s-glow", P(circ(cx, hb - 70, 170), `url(#${id}g)`, `opacity=".35"`), "--lo:.4;animation-duration:4s");
   // ---------- the grand stair, guarded by seahorse statues ----------
