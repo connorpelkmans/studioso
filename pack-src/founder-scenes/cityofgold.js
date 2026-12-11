@@ -57,8 +57,8 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   b += P(`M${mx - 7} ${my - 18}L${mx - 10} ${my + 4}Q${mx} ${my + 10} ${mx + 10} ${my + 4}L${mx + 7} ${my - 18}Z`, c.goldSh) + Sk(`M${mx - 40} ${my - 40}Q${mx - 26} ${my - 50} ${mx - 10} ${my - 40}M${mx + 40} ${my - 40}Q${mx + 26} ${my - 50} ${mx + 10} ${my - 40}`, c.goldDk, 3);
   b += P(`M${mx - 26} ${my + 18}Q${mx} ${my + 12} ${mx + 26} ${my + 18}Q${mx + 20} ${my + 40} ${mx} ${my + 42}Q${mx - 20} ${my + 40} ${mx - 26} ${my + 18}Z`, c.goldDk) + P(`M${mx - 20} ${my + 22}Q${mx} ${my + 17} ${mx + 20} ${my + 22}Q${mx + 15} ${my + 36} ${mx} ${my + 37}Q${mx - 15} ${my + 36} ${mx - 20} ${my + 22}Z`, "#3A2208");
   b += P(rect(mx - 46, my - 62, 92, 6), c.goldHi) + P([-36, -18, 0, 18, 36].map(x => circ(mx + x, my - 59, 3)).join(""), c.ruby);
-  // glints that hop round the mask one at a time: its rim, the crown, the rays, the cheeks and brow
-  { const ms = [[44, -46, 10], [-58, 22, 8], [10, -59, 7], [62, 14, 8], [-36, -46, 8], [-30, 4, 7], [86, -40, 7], [-24, 48, 8], [34, 6, 7], [-88, -30, 7], [40, 44, 8], [-6, -30, 6]];
+  // glints that hop round the mask one at a time, only on its face: the rim, the crown band, the cheeks and brow
+  { const ms = [[44, -46, 10], [-58, 22, 8], [10, -59, 7], [62, 14, 8], [-36, -46, 8], [-30, 4, 7], [48, -16, 7], [-24, 48, 8], [34, 6, 7], [-50, -8, 7], [40, 44, 8], [-6, -30, 6]];
     const MT = n1(ms.length * .9);
     b += ms.map(([dx, dy, r], i) => AN("s-glint", P(sparkle(mx + dx, my + dy, r), "#FFFFFF"), `animation-delay:${n1(i * .9 - ms.length * .9)}s;animation-duration:${MT}s`)).join(""); }
   // upper fall from the mouth into the basin, then the wide cascade to the river
