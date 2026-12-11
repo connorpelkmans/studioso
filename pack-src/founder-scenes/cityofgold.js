@@ -154,13 +154,19 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   b += sh;
   // steps from the plaza down into the water
   let gh = ""; for (let k = 0; k < 4; k++) gh += rect(px - 80 + k * 6, 664 + k * 7, 160 - k * 12, 7); b += P(gh, c.gold) + Sk(gh, c.goldDk, 1, `opacity=".4"`);
+  // floating lanterns on the river, drawn before the boats (they go behind them) and kept clear of both boats and the lotuses
+  // in open water between the lotuses, clear of both boats (the big one at 740, the small one at 540); the same random draws as before, so nothing else moves
+  const LANT = [190, 345, 872, 1052, 1250, 40, 1128];
+  // a height on the river at x: t of the way from its far edge (top) to its near edge (bot)
+  const edge = (pts, x) => { const q = pts.slice().sort((a, b) => a[0] - b[0]); for (let k = 1; k < q.length; k++) if (x <= q[k][0]) { const [x0, y0] = q[k - 1], [x1, y1] = q[k]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } return q[q.length - 1][1]; };
+  const riverY = (x, t) => edge(top, x) + (edge(bot, x) - edge(top, x)) * t;
+  if (dk) { let fl = ""; for (let i = 0; i < 7; i++) { R(80, 1180); const x = LANT[i], y = riverY(x, .45 + (R(690, 736) - 690) / 46 * .3); fl += AN("s-bob", P(circ(x, y - 6, 22), `url(#${id}lamp)`) + P(`M${n1(x - 7)} ${n1(y)}h14l-2 -12h-10Z`, "#FFD86A") + P(rect(x - 8, y, 16, 3), c.goldDk), `--b:-4px;animation-duration:${n1(R(4, 6))}s;animation-delay:${n1(-R(0, 4))}s`); } b += fl; }
   // boats
   const boat = (x, y, s, sail) => `<g transform="translate(${x} ${y}) scale(${s})">${P("M-62 -6H62C52 12 30 18 0 18C-30 18 -52 12 -62 -6Z", c.goldDk)}${P("M-62 -6H62C58 0 54 4 48 6H-48C-54 4 -58 0 -62 -6Z", c.goldHi)}${P("M58 -6C66 -16 72 -26 70 -34C64 -26 58 -18 50 -6Z", c.gold)}${P("M-58 -6C-66 -16 -72 -26 -70 -34C-64 -26 -58 -18 -50 -6Z", c.gold)}${sail ? `${Sk("M0 -6V-92", c.goldDk, 3.4)}${P("M4 -88C34 -70 44 -40 40 -14H4Z", dk ? "#E8C46A" : "#FFF3CF")}${P("M-4 -80C-26 -62 -34 -38 -30 -14H-4Z", dk ? "#D9B05A" : "#FFE6A8")}${P(circ(22, -46, 9), c.gold)}${P("M3 -92L22 -86L3 -80Z", c.banner1)}` : `${P(rect(-24, -24, 48, 18), c.banner1)}${P(poly([[-30, -24], [0, -40], [30, -24]]), c.gold)}`}${P(circ(-30, -1, 3) + circ(-10, -1, 3) + circ(10, -1, 3) + circ(30, -1, 3), c.goldSh)}</g>`;
   b += AN("s-bob", boat(740, 704, 1, true), "--b:-5px;animation-duration:4.5s") + AN("s-bob", boat(540, 724, .6, false), "--b:-4px;animation-duration:5.2s;animation-delay:-2s");
   b += AN("s-tw", P(sparkle(786, 652, 9), "#FFFFFF"), "animation-duration:3s;animation-delay:-1s");
   const lotus = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${P(ell(0, 4, 26, 7), dk ? "#1E4A30" : "#5DA86A")}${P("M0 -2C-6 -14 -4 -24 0 -30C4 -24 6 -14 0 -2Z", c.goldHi)}${P("M-2 0C-14 -6 -20 -16 -20 -22C-12 -20 -4 -12 -2 0ZM2 0C14 -6 20 -16 20 -22C12 -20 4 -12 2 0Z", c.gold)}${P("M-2 2C-16 2 -24 -4 -28 -10C-18 -10 -8 -6 -2 2ZM2 2C16 2 24 -4 28 -10C18 -10 8 -6 2 2Z", c.goldSh)}</g>`;
   b += [[120, 712, .9], [250, 730, .7], [430, 734, .8], [630, 716, .6], [930, 694, .7], [1190, 676, .6]].map(([x, y, s2], i) => AN("s-bob", lotus(x, y, s2), `--b:-3px;animation-duration:${n1(5 + i * .7)}s;animation-delay:${-i}s`)).join("");
-  if (dk) { let fl = ""; for (let i = 0; i < 7; i++) { const x = R(80, 1180), y = R(690, 736); fl += AN("s-bob", P(circ(x, y - 6, 22), `url(#${id}lamp)`) + P(`M${n1(x - 7)} ${n1(y)}h14l-2 -12h-10Z`, "#FFD86A") + P(rect(x - 8, y, 16, 3), c.goldDk), `--b:-4px;animation-duration:${n1(R(4, 6))}s;animation-delay:${n1(-R(0, 4))}s`); } b += fl; }
   // ---------- the near bank ----------
   b += P(smooth(bot, false) + `L1300 820L-20 820Z`, c.bank);
   b += `<g transform="translate(250 776)">${P("M-44 0V-34H44V0Z", c.wood)}${P(rect(-44, -34, 88, 6) + rect(-44, -6, 88, 6) + rect(-6, -34, 12, 34), c.gold)}
