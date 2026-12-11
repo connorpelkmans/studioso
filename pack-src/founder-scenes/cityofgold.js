@@ -110,7 +110,16 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   const flag = (x, y, col, d) => Sk(seg(x, y, x, y - 30), c.goldDk, 2) + AN("s-sway", P(`M${x} ${y - 30}h20l-5 6l5 6h-20Z`, col), `--a:6deg;animation-duration:1.8s;animation-delay:${d}s;transform-origin:0% 50%`);
   b += flag(752, n1(536 - 104 - 36 * 1.1 - 8), c.banner1, 0) + flag(640, 548 - 84 - 40, c.banner2, -.6) + flag(858, 552 - 76 - 44, c.banner1, -1.1);
   if (dk) b += AN("s-glow", P(bl.map(([x, yb, w, h]) => circ(x, yb - h * .5, w * .7)).join(""), `url(#${id}lamp)`, `opacity=".35"`), "--lo:.25;animation-duration:4s");
-  b += [[752, 392], [858, 434], [588, 476], [694, 500]].map(([x, y], i) => AN("s-tw", P(sparkle(x, y, 7), "#FFFFFF"), `animation-delay:${-i * .9}s;animation-duration:3.2s`)).join("");
+  // glints on the gold roofs: one spot on each roof (a dome's shoulder, a spire's slope, an onion's belly, a parapet), never the tip,
+  // and only one lit at a time, hopping round the city (s-glint is dark for all but a short flash of its cycle)
+  const gsp = bl.map(([x, yb, w, h, kind], j) => { const s = j % 2 ? 1 : -1, top = yb - h;
+    if (kind === 1) { const r = w * .44 * .72, a = (j % 3 === 0 ? 40 : 58) * Math.PI / 180; return [x + s * r * Math.cos(a), top - r * Math.sin(a)]; }
+    if (kind === 2) return [x + s * w * .5 * .45 * .55, top - w * 1.1 * .45];
+    if (kind === 3) return [x + s * w * .24, top - w * .32];
+    return [x + s * w * .22, top - 4]; });
+  gsp.push([697, 497]); // the sky-bridge
+  const GT = n1(gsp.length * .85);
+  b += gsp.map((_, k) => gsp[(k * 7) % gsp.length]).map(([x, y], i) => AN("s-glint", P(sparkle(n1(x), n1(y), 7), "#FFFFFF"), `animation-delay:${n1(i * .85 - gsp.length * .85)}s;animation-duration:${GT}s`)).join("");
   // palms
   const palm = (x, y, h, lean) => { const tx = x + lean, ty = y - h; let fr = ""; for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * .48, L = h * .5, ex = tx + Math.cos(a) * L, ey = ty + Math.sin(a) * L * .6 + L * .25;
       fr += `M${tx} ${ty}Q${n1((tx + ex) / 2)} ${n1((ty + ey) / 2 - L * .3)} ${n1(ex)} ${n1(ey)}Q${n1((tx + ex) / 2 + 4)} ${n1((ty + ey) / 2 - L * .12)} ${tx} ${ty + 4}Z`; }

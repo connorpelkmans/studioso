@@ -3447,6 +3447,7 @@ html.sc-on #view :is(.hint-line,.sch-legend,.tl-legend,.term-bar){width:fit-cont
 .fz-sway{transform-origin:50% 0;animation:fz-sway 3.2s ease-in-out infinite alternate}@keyframes fz-sway{from{transform:rotate(calc(var(--a,4deg) * -1))}to{transform:rotate(var(--a,4deg))}}
 .fz-swayb{transform-origin:50% 100%;animation:fz-sway 4s ease-in-out infinite alternate}
 .fz-tw{transform-origin:50% 50%;animation:fz-tw 3s ease-in-out infinite}@keyframes fz-tw{0%,100%{opacity:.15;transform:scale(.5)}50%{opacity:1;transform:scale(1)}}
+.fz-glint{transform-origin:50% 50%;opacity:0;animation:fz-glint 12s ease-out infinite}@keyframes fz-glint{0%{opacity:0;transform:scale(.2) rotate(0)}2.5%{opacity:1;transform:scale(1.15) rotate(25deg)}6%,100%{opacity:0;transform:scale(.2) rotate(70deg)}}
 .fz-glow{animation:fz-glow 3s ease-in-out infinite}@keyframes fz-glow{0%,100%{opacity:var(--lo,.45)}50%{opacity:1}}
 .fz-rise{animation:fz-rise 8s linear infinite}@keyframes fz-rise{0%{transform:translateY(0);opacity:0}12%{opacity:1}85%{opacity:.8}100%{transform:translateY(var(--h,-220px));opacity:0}}
 .fz-fall{animation:fz-fall 12s linear infinite}@keyframes fz-fall{0%{transform:translate(0,0) rotate(0);opacity:0}8%{opacity:1}92%{opacity:1}100%{transform:translate(var(--dx,60px),var(--h,700px)) rotate(var(--r,400deg));opacity:0}}
