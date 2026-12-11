@@ -96,9 +96,36 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   if (dk) b += AN("s-glow", P(circ(cx, hb - 70, 170), `url(#${id}g)`, `opacity=".35"`), "--lo:.4;animation-duration:4s");
   // ---------- the grand stair, guarded by seahorse statues ----------
   for (let i = 0; i < 15; i++) { const w = 170 + i * 26, y = base - 40 + i * 12; b += P(rect(cx - w / 2, y, w, 12), i % 2 ? c.marbleSh : c.marble) + P(rect(cx - w / 2, y + 10, w, 2), c.marbleDk, `opacity=".6"`); }
-  const statue = (x, flip) => `<g transform="translate(${x} ${base + 56}) scale(${flip ? -1 : 1} 1)">${P(rect(-24, -20, 48, 20), c.marbleSh)}${P(rect(-28, -26, 56, 8), c.marble)}${P(rect(-24, -20, 48, 3), c.gold)}
-    ${P("M-4 -100C10 -108 22 -98 18 -86C26 -84 28 -74 20 -70C18 -56 12 -42 6 -34C2 -28 8 -26 12 -30C16 -24 4 -20 -2 -26C-8 -34 -2 -46 0 -58C-8 -64 -10 -76 -4 -86C-10 -86 -18 -88 -20 -84C-22 -92 -12 -100 -4 -100Z", c.marble)}
-    ${P("M4 -86C14 -86 20 -78 18 -70C12 -60 10 -50 6 -42L4 -58C10 -64 10 -76 4 -86Z", c.marbleSh)}${Sk("M-2 -104L2 -112M6 -104L10 -110M10 -100L16 -104", c.marble, 2.4)}${P(circ(6, -92, 2.2), c.marbleDk)}${P("M-2 -72C-12 -70 -14 -60 -8 -56Z", c.marbleSh)}</g>`;
+  const tube = (pts, w0, w1) => { const n = pts.length, g = i => pts[Math.max(0, Math.min(n - 1, i))], c = [];
+      for (let i = 0; i < n - 1; i++) for (let k = 0; k < 10; k++) { const t = k / 10, p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2), t2 = t * t, t3 = t2 * t;
+        c.push([0, 1].map(j => .5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3))); }
+      c.push(pts[n - 1]); const L = [], Rt = [], nm = [];
+      c.forEach((q, i) => { const a = c[Math.max(0, i - 1)], b2 = c[Math.min(c.length - 1, i + 1)], dx = b2[0] - a[0], dy = b2[1] - a[1], l = Math.hypot(dx, dy) || 1, w = (w0 + (w1 - w0) * i / (c.length - 1)) / 2;
+        L.push([q[0] - dy / l * w, q[1] + dx / l * w]); Rt.push([q[0] + dy / l * w, q[1] - dx / l * w]); nm.push([q, -dy / l, dx / l, w]); });
+      return {d: poly(L.concat(Rt.reverse())) , nm}; };
+  // a seahorse facing left; live: its fins flutter, it blinks and rocks; otherwise it's a still carving (the stair's statues)
+  const seahorse = ({col, sh, fin, live}) => { const dkI = "#14202E", A = (cls, inner, st, tf) => live ? AN(cls, inner, st, tf) : (tf ? `<g transform="${tf}">${inner}</g>` : inner);
+    const tl = tube([[3, 12], [5, 24], [4, 34], [-1, 41], [-8, 42], [-12, 37], [-10, 32], [-6, 32.5], [-5.5, 35.5]], 13, 2.2);
+    const bodyD = smooth([[-23, -30], [-16, -29], [-10, -27], [-6, -21], [-9, -12], [-11, -1], [-7, 10], [-2, 18], [9, 16], [12, 4], [12, -8], [9, -19], [7, -26], [10, -33], [5, -40], [-3, -39], [-10, -35], [-16, -33.5], [-23, -33]], true);
+    let rings = ""; tl.nm.forEach(([q, nx, ny, w], i) => { if (i > 4 && i % 8 === 0 && i < tl.nm.length - 22) rings += `M${PT(q[0] - nx * w * .75, q[1] - ny * w * .75)}L${PT(q[0] + nx * w * .75, q[1] + ny * w * .75)}`; });
+    const dorsal = P("M0 -9C8 -12 14 -6 15 0C14 6 8 10 0 9Z", fin) + Sk("M0 -6L12 -5M0 -2L14 -1M0 2L13 3M0 6L10 7", "#FFFFFF", .9, `opacity=".45"`);
+    const pect = P("M0 0C5 -5 10 -3 10 1C9 4 4 5 0 2Z", fin);
+    return A("s-sway", P(tl.d, col) + Sk(rings, sh, 1.2, `opacity=".45"`)
+      + A("s-sway", dorsal, "--a:16deg;animation-duration:.28s;transform-origin:0% 50%", "translate(11 -2) scale(.72)")
+      + P(bodyD, col)
+      + P("M8 -24C11 -14 12 -2 10 10C6 16 2 18 -1 18C6 10 8 -4 5 -18Z", sh, `opacity=".22"`)
+      + P("M-8 -14C-10 -6 -10 2 -6 10C-8 2 -8 -6 -6 -12Z", "#FFFFFF", `opacity=".35"`)
+      + Sk("M-9 -14Q-3 -12 4 -15M-10 -7Q-3 -5 8 -8M-10 0Q-2 2 10 -1M-8 7Q-1 9 10 6M-4 13Q2 15 8 12", sh, 1.2, `opacity=".4"`)
+      + P("M-3 -39Q-2 -44 0 -45Q1 -42 2 -46Q4 -43 5 -45Q7 -41 8 -37Z", col)
+      + P("M9 -18L14 -19L11 -14Z M10 -8L15 -8L11.5 -4Z M10 2L14.5 3L10.5 6Z", col)
+      + P(ell(-22, -31.5, 1.6, 1.4), sh, `opacity=".6"`) + (live ? P(circ(-6, -27, 2.4), c.c1, `opacity=".45"`) : "")
+      + A("s-blink", (live ? P(circ(-3, -33, 3.6), "#FFFFFF") + P(circ(-3.8, -33, 2.1), dkI) + P(circ(-4.5, -33.8, .7), "#FFFFFF") : P(circ(-3, -33, 3.2), sh, `opacity=".5"`) + Sk("M-6 -35.5Q-3 -37.5 0 -35.5", sh, 1, `opacity=".6"`)), "animation-duration:6s;transform-origin:50% 50%")
+      + A("s-sway", pect, "--a:22deg;animation-duration:.35s;transform-origin:0% 50%", "translate(3 -24)"),
+      "--a:3deg;animation-duration:4.4s;transform-origin:50% 0%"); };
+  const statue = (x, flip) => `<g transform="translate(${x} ${base + 56})">
+    ${P(rect(-30, -8, 60, 8), c.marbleDk)}${P(rect(-25, -30, 50, 22), c.marble)}${P(rect(6, -30, 19, 22), c.marbleSh)}${P(rect(-20, -26, 40, 14), c.marbleSh, `opacity=".5"`)}
+    ${P(rect(-29, -36, 58, 7), c.marble)}${P(rect(-29, -30, 58, 2), c.gold)}${P(rect(-26, -10, 52, 2), c.gold)}${P(rect(-29, -36, 58, 2), "#FFFFFF", `opacity=".35"`)}
+    <g transform="translate(0 -36) scale(${flip ? 1.3 : -1.3} 1.3) translate(4 -44)"><g transform="translate(${flip ? 2.4 : -2.4} 1.6)" opacity=".75">${seahorse({col: c.rockSh, sh: c.rockSh, fin: c.rockSh, live: false})}</g>${seahorse({col: c.marble, sh: c.marbleDk, fin: c.marbleSh, live: false})}</g></g>`;
   b += statue(cx - 150, false) + statue(cx + 150, true);
   // ---------- ruined colonnade on the right and broken columns on the left ----------
   const col = (x, yb, h, broken) => P(rect(x - 9, yb - h, 18, h), c.marbleSh) + P(rect(x + 3, yb - h, 6, h), c.marbleDk, `opacity=".5"`) + P(rect(x - 13, yb - 6, 26, 6), c.marbleDk) + (broken ? P(poly([[x - 9, yb - h], [x - 3, yb - h - 8], [x + 2, yb - h - 2], [x + 9, yb - h - 10], [x + 9, yb - h]]), c.marbleSh) : P(rect(x - 13, yb - h - 6, 26, 6), c.marbleDk));
@@ -226,31 +253,7 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   b += jelly(250, 280, 1, 0) + jelly(1010, 220, .8, -3) + jelly(900, 410, .6, -5) + jelly(420, 170, .55, -2);
   // a seahorse by the right kelp, facing left: a curved body with a tube snout, a crown, ridged belly plates and a tail that
   // tapers into a curl, its back fin fluttering fast and its little side fin too; it bobs, rocks gently and drifts.
-  { const tube = (pts, w0, w1) => { const n = pts.length, g = i => pts[Math.max(0, Math.min(n - 1, i))], c = [];
-      for (let i = 0; i < n - 1; i++) for (let k = 0; k < 10; k++) { const t = k / 10, p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2), t2 = t * t, t3 = t2 * t;
-        c.push([0, 1].map(j => .5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3))); }
-      c.push(pts[n - 1]); const L = [], Rt = [], nm = [];
-      c.forEach((q, i) => { const a = c[Math.max(0, i - 1)], b2 = c[Math.min(c.length - 1, i + 1)], dx = b2[0] - a[0], dy = b2[1] - a[1], l = Math.hypot(dx, dy) || 1, w = (w0 + (w1 - w0) * i / (c.length - 1)) / 2;
-        L.push([q[0] - dy / l * w, q[1] + dx / l * w]); Rt.push([q[0] + dy / l * w, q[1] - dx / l * w]); nm.push([q, -dy / l, dx / l, w]); });
-      return {d: poly(L.concat(Rt.reverse())) , nm}; };
-    const col = c.c5, sh = dk ? "#5A3A08" : "#B8741A", fin = c.c2, dkI = "#14202E";
-    const tl = tube([[3, 12], [5, 24], [4, 34], [-1, 41], [-8, 42], [-12, 37], [-10, 32], [-6, 32.5], [-5.5, 35.5]], 13, 2.2);
-    const bodyD = smooth([[-23, -30], [-16, -29], [-10, -27], [-6, -21], [-9, -12], [-11, -1], [-7, 10], [-2, 18], [9, 16], [12, 4], [12, -8], [9, -19], [7, -26], [10, -33], [5, -40], [-3, -39], [-10, -35], [-16, -33.5], [-23, -33]], true);
-    let rings = ""; tl.nm.forEach(([q, nx, ny, w], i) => { if (i > 4 && i % 8 === 0 && i < tl.nm.length - 22) rings += `M${PT(q[0] - nx * w * .75, q[1] - ny * w * .75)}L${PT(q[0] + nx * w * .75, q[1] + ny * w * .75)}`; });
-    const dorsal = P("M0 -9C8 -12 14 -6 15 0C14 6 8 10 0 9Z", fin) + Sk("M0 -6L12 -5M0 -2L14 -1M0 2L13 3M0 6L10 7", "#FFFFFF", .9, `opacity=".45"`);
-    const pect = P("M0 0C5 -5 10 -3 10 1C9 4 4 5 0 2Z", fin);
-    const horse = AN("s-sway", P(tl.d, col) + Sk(rings, sh, 1.2, `opacity=".45"`)
-      + AN("s-sway", dorsal, "--a:16deg;animation-duration:.28s;transform-origin:0% 50%", "translate(11 -2) scale(.72)")
-      + P(bodyD, col)
-      + P("M8 -24C11 -14 12 -2 10 10C6 16 2 18 -1 18C6 10 8 -4 5 -18Z", sh, `opacity=".22"`)
-      + P("M-8 -14C-10 -6 -10 2 -6 10C-8 2 -8 -6 -6 -12Z", "#FFFFFF", `opacity=".35"`)
-      + Sk("M-9 -14Q-3 -12 4 -15M-10 -7Q-3 -5 8 -8M-10 0Q-2 2 10 -1M-8 7Q-1 9 10 6M-4 13Q2 15 8 12", sh, 1.2, `opacity=".4"`)
-      + P("M-3 -39Q-2 -44 0 -45Q1 -42 2 -46Q4 -43 5 -45Q7 -41 8 -37Z", col)
-      + P("M9 -18L14 -19L11 -14Z M10 -8L15 -8L11.5 -4Z M10 2L14.5 3L10.5 6Z", col)
-      + P(ell(-22, -31.5, 1.6, 1.4), sh, `opacity=".6"`) + P(circ(-6, -27, 2.4), c.c1, `opacity=".45"`)
-      + AN("s-blink", P(circ(-3, -33, 3.6), "#FFFFFF") + P(circ(-3.8, -33, 2.1), dkI) + P(circ(-4.5, -33.8, .7), "#FFFFFF"), "animation-duration:6s;transform-origin:50% 50%")
-      + AN("s-sway", pect, "--a:22deg;animation-duration:.35s;transform-origin:0% 50%", "translate(3 -24)"),
-      "--a:3deg;animation-duration:4.4s;transform-origin:50% 0%");
+  { const horse = seahorse({col: c.c5, sh: dk ? "#5A3A08" : "#B8741A", fin: c.c2, live: true});
     b += AN("s-cloudx", AN("s-bob", `<g transform="translate(1150 476) scale(1.2)">${horse}</g>`, "--b:-16px;animation-duration:5s"), "animation-duration:11s"); }
   // bubbles rising from the reef, the vents and the palace
   let bub = ""; for (let i = 0; i < 38; i++) { const x = [140, 262, 500, 760, 1016, 1170, 640, 380, 900][i % 9] + R(-14, 14), y = R(640, 780), r = R(2, 6);
