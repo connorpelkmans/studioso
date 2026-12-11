@@ -359,8 +359,9 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
     b += P(bank, `url(#${id}bankg)`) + `<g clip-path="url(#${id}bk)">${Sk(smooth(bot, false), c.bankHi, 9)}${Sk(smooth(bot.map(([x, y]) => [x, y + 6]), false), c.bank, 3, `opacity=".6"`)}</g>`;
     let st = "", stH = "", bl = "", rd = "";
     for (let x = 0; x < 1290; x += rr(26, 48)) { const y = ey(x); if (x > 900 && x < 1020) continue;
-      if (rr(0, 1) < .45) { const w = rr(5, 10); st += ell(x, y + 1, w, w * .5); stH += ell(x - w * .25, y - w * .1, w * .5, w * .2); }
-      for (let k = 0; k < 3; k++) { const bx = x + rr(-8, 8), h = rr(7, 14), lean = rr(-5, 5); bl += `M${n1(bx - 1.6)} ${n1(y + 3)}Q${n1(bx + lean * .3)} ${n1(y - h * .6)} ${n1(bx + lean)} ${n1(y - h)}Q${n1(bx + lean * .2 + .8)} ${n1(y - h * .5)} ${n1(bx + 1.6)} ${n1(y + 3)}Z`; } }
+      let sw = 0; if (rr(0, 1) < .45) { const w = rr(5, 10); sw = w; st += ell(x, y + 1, w, w * .5); stH += ell(x - w * .25, y - w * .1, w * .5, w * .2); }
+      // grass grows beside a stone, never on it: a blade that would land on one is moved out to its edge
+      for (let k = 0; k < 3; k++) { let bx = x + rr(-8, 8); if (sw && Math.abs(bx - x) < sw + 2) bx = x + (bx < x ? -1 : 1) * (sw + 2 + k); const h = rr(7, 14), lean = rr(-5, 5); bl += `M${n1(bx - 1.6)} ${n1(y + 3)}Q${n1(bx + lean * .3)} ${n1(y - h * .6)} ${n1(bx + lean)} ${n1(y - h)}Q${n1(bx + lean * .2 + .8)} ${n1(y - h * .5)} ${n1(bx + 1.6)} ${n1(y + 3)}Z`; } }
     [[70, 1], [380, -1], [600, 1], [836, -1]].forEach(([x, s2]) => { const y = ey(x); for (let k = 0; k < 6; k++) { const bx = x + k * 4 - 10, h = 26 + (k % 3) * 9; rd += `M${bx - 1.6} ${n1(y + 4)}Q${n1(bx + s2 * 3 - 1)} ${n1(y - h * .6)} ${n1(bx + s2 * (6 + k))} ${n1(y - h)}Q${n1(bx + s2 * 3 + 1)} ${n1(y - h * .55)} ${bx + 1.6} ${n1(y + 4)}Z`; } });
     b += Sk(smooth(bot, false), c.bankDk, 2.4, `opacity=".7"`) + P(st, c.stone) + P(stH, "#FFFFFF", `opacity="${dk ? .12 : .4}"`)
       + AN("s-swayb", P(rd, c.reed) + Sk(rd, c.jungleD, .6, `opacity=".5"`)
