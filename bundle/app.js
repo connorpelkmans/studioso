@@ -3948,6 +3948,8 @@ const SBPOLICY = (() => {
     tune: {effort: "low", out: 4000, routine: true},
     estimate: {effort: "low", out: 3000, routine: true}, capture: {effort: "low", out: 4000, routine: true},
     weekly: {effort: "low", out: 2000, routine: true}, coach: {effort: "low", out: 3000, routine: true},
+    // The presentation review's notes check: which of each slide's note points the speaker made, in any words
+    "present-notes": {effort: "low", out: 3000, routine: true},
     "cards-light": {effort: "low", out: 10000, routine: true}, "quiz-light": {effort: "low", out: 10000, routine: true},
     "cases-light": {effort: "low", out: 10000, routine: true}, rewrite: {effort: "low", out: 9000, routine: true},
     // Reading an equation the student selected on screen, for the calculator
@@ -5446,13 +5448,14 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
   // Starter AI turned this job away (this week's share, all of it, a saved share, the 2 months over, this device, the pool): the
   // student's own key or this device's AI takes over when there is one (aiCall), otherwise the limit moment (01-ai-starter.js)
   if (starter && !own && (res.status === 402 || res.status === 413 || j.starter || (res.status === 403 && j.error === "not_pro" && j.on))) {
-    const sw = j.starter || (["week", "used_up", "reserve", "ended", "device", "pool", "runs"].includes(j.error) ? j.error : j.error === "today" ? "week" : res.status === 413 ? "too_long" : "used_up");
+    // not_pro here: Starter AI doesn't run this job (an AI server older than the app): nothing is used up, nothing to offer
+    const sw = j.starter || (["week", "used_up", "reserve", "ended", "device", "pool", "runs"].includes(j.error) ? j.error : j.error === "not_pro" ? "task" : j.error === "today" ? "week" : res.status === 413 ? "too_long" : "used_up");
     const W = aiStarterWords()[sw] || aiStarterWords().used_up;
-    if (sw !== "too_long" && sw !== "runs") { const s = aiStarter(); if (s) { if (sw === "week") s.weekLeft = 0; else if (sw === "reserve") s[(starter.tool === "paper" ? "paper" : "exam") + "Left"] = 0; else if (sw === "ended") s.ended = true; else if (sw === "used_up") s.sharedLeft = 0; try { const t = aiProGet(); t.st = s; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} } }
+    if (sw !== "too_long" && sw !== "runs" && sw !== "task") { const s = aiStarter(); if (s) { if (sw === "week") s.weekLeft = 0; else if (sw === "reserve") s[(starter.tool === "paper" ? "paper" : "exam") + "Left"] = 0; else if (sw === "ended") s.ended = true; else if (sw === "used_up") s.sharedLeft = 0; try { const t = aiProGet(); t.st = s; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} } }
     const quiet = !!aiProBackup(aiHeldKeys()) || aiDevReady() || (typeof devUsable === "function" && devUsable());
-    if (!auto && sw !== "too_long" && sw !== "runs") aiStarterOut(sw, quiet);
+    if (!auto && sw !== "too_long" && sw !== "runs" && sw !== "task") aiStarterOut(sw, quiet);
     try { scheduleRender(); } catch(e) {}
-    throw Object.assign(aiErr(sw === "too_long" ? "pro-too_long" : "limit", W.err), {starter: sw});
+    throw Object.assign(aiErr(sw === "too_long" ? "pro-too_long" : "limit", sw === "task" ? "Your free AI for Pro tools doesn't cover this yet." : W.err), {starter: sw});
   }
   const why = res.status === 413 ? "too_long" : aiProWords()[j.error] && j.error !== "files" && j.error !== "search" ? j.error : "";
   const out = why === "used_up" || why === "today" || why === "device" || why === "pool";
@@ -130769,6 +130772,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     R.own = R.audio ? {id: "", audio: R.audio, off: Number(run.recOff) || 0} : null; R.clips = []; R.clip = R.own;
     reviewDraw();
     if (run.live && run.sp && !temp) clipsLoad(R);
+    notesAI(R);
   }
   const mkAudio = url => {
     const a = new Audio(); a.preload = "auto"; a.src = url;
@@ -130788,6 +130792,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       let added = 0;
       got.forEach(c => { if (!c || !c.blob || R.clips.some(x => x.id === c.id)) return; const url = URL.createObjectURL(c.blob); R.clips.push({id: c.id, url, audio: mkAudio(url), off: Math.max(0, Number(c.off) || 0), tr: Array.isArray(c.tr) ? c.tr : []}); added++; });
       if (added && !R.playing) { clipPick(R); detailDraw(); }
+      if (added) notesAI(R);
     }
   }
   // the recording a slide plays from: its speaker's own, else the leader's (who recorded the slides of anyone not following on
@@ -130908,7 +130913,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
         <button type="button" class="btn primary pr-hero" data-act="pr-again">${run.sec ? "Rehearse This Section Again" : "Rehearse Again"}</button>
       </div>
       ${run.short ? `<p class="pr-since pr-short-note" role="note">This run was under a quarter of your ${fmt(run.target * 1000)} target, so it doesn't count as a run. Go through the whole talk to see how it went.</p>` : sinceHtml(p, run, lk)}
-      ${lk && !run.short ? peekHtml(R) : hasTr ? `<div class="pr-stats">${`<div class="pr-stat"><span>Pace</span><b>${st.wpm ? st.wpm + " wpm" : "—"}</b><em>${st.wpm > 175 ? "Quite fast. Try pausing between points." : st.wpm && st.wpm < 110 ? "On the slow side" : st.wpm ? "A comfortable speed" : ""}</em></div><div class="pr-stat"><span>Filler words</span><b>${fpm != null ? `${fpm} a minute` : fillN(st.fill)}</b><em>${esc(fillTxt(st.fill) || "None picked up")}</em></div><div class="pr-stat"><span>Words</span><b>${st.wc}</b><em>${run.qa ? "Before Q&amp;A" : "In the whole run"}</em></div>`}
+      ${lk && !run.short ? peekHtml(R) : hasTr ? `<div class="pr-stats">${`<div class="pr-stat"><span>Pace</span><b>${st.wpm ? st.wpm + " wpm" : "—"}</b><em>${st.wpm > 175 ? "Quite fast. Try pausing between points." : st.wpm && st.wpm < 110 ? "On the slow side" : st.wpm ? "A comfortable speed" : ""}</em></div><div class="pr-stat"><span>Filler words</span><b>${fpm != null ? `${fpm} a minute` : fillN(st.fill)}</b><em>${esc(fillTxt(st.fill) || "None picked up")}</em></div><div class="pr-stat"><span>Words</span><b>${st.wc}</b><em>${run.qa ? "Before Q&amp;A" : "In the whole run"}</em></div>${notesStat(R)}`}
         <button type="button" class="pr-stat pr-coach-btn" data-act="pr-coach">${IC.spark}<b>${run.coach ? "Coach Feedback" : "Get Coach Feedback"}</b><span>${run.coach ? "Clarity, rushed slides and what to cut" : `AI reads your run and suggests what to change${locked() && !run.trial ? " " + PRO_BADGE : ""}`}</span></button>
         ${rub ? `<button type="button" class="pr-stat pr-rub-btn" data-act="pr-rubric" data-id="${esc(run.id)}">${IC.check}<b>Check Against Rubric</b><span>What you said, against the rubric for ${esc(task.title)}</span></button>` : ""}</div>`
         : ""}
@@ -130928,12 +130933,247 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     detailDraw(); if (run.coach) coachDraw();
   }
   // a speaker-notes point was covered if most of its key words came up in what was said on that slide
-  const STOP = new Set("the a an and or but of to in on for with at by from is are was were be been this that these those it its as into about than then so we you they our your their i my me he she his her them us not no do does did can will would should could have has had more most less very also just there here what when where which who why how all any each other some such only own same too".split(" "));
-  const keyWords = s => (String(s).toLowerCase().match(/[a-z0-9][a-z0-9'-]{2,}/g) || []).filter(w => !STOP.has(w)).map(w => w.replace(/'s$/, "").slice(0, 6));
-  function notesCheck(notes, said){
-    const pts = String(notes || "").split(/(?<=[.!?;])\s+|\n+|\s*[•·]\s*/).map(x => x.trim()).filter(x => keyWords(x).length >= 2).slice(0, 8);
-    const heard = new Set(keyWords(said));
-    return pts.map(pt => { const kw = [...new Set(keyWords(pt))], hit = kw.filter(w => heard.has(w)).length; return {pt, ok: hit >= Math.max(1, Math.ceil(kw.length * 0.5))}; });
+  /*NOTES-START*/
+  // The notes check: which points of a slide's speaker notes the speaker made, from what speech recognition heard on the slide.
+  // A point said in other words still counts: word forms, common synonyms, numbers said as words ("seventeen eighty nine"), words
+  // speech recognition split or misheard ("photo synthesis", "keens" for Keynes). A point said the other way round ("sales fell" for
+  // "sales grew", "did not improve") doesn't. tests/notes-check.test.js measures it on real phrasings; Studyboard AI checks it
+  // properly when the student has it (notesAI below).
+  const NOTES = (() => {
+    const STOP = new Set("the a an and or but of to in on for with at by from is are was were be been being this that these those it its as into about than then so we you they our your their i my me he she his her them us not no do does did can will would should could have has had more most less very also just there here what when where which who why how all any each other some such only own same too um uh like yeah okay ok really actually basically around roughly approximately almost nearly over under get got going gonna let lets want wanna kind sort thing things".split(" "));
+    // A note's own instruction words ("Mention ...", "Explain why ...") are for the speaker, not things to say
+    const META = new Set("mention explain describe discuss talk cover note remember say tell make sure emphasise emphasize stress briefly quickly go through point out then also and that how why what the a an".split(" "));
+    const UNITS = {zero: 0, oh: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19};
+    const TENS = {twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90}, MULT = {hundred: 100, thousand: 1e3, million: 1e6, billion: 1e9};
+    const isN = w => w in UNITS || w in TENS || w in DECADES;
+    const DECADES = {twenties: 20, thirties: 30, forties: 40, fifties: 50, sixties: 60, seventies: 70, eighties: 80, nineties: 90};
+    // Phrases said for one word (after "n't" became " not")
+    const PHRASES = [
+      ["went up|go up|goes up|gone up|going up|shot up|gone higher", "increase"], ["went down|go down|goes down|gone down|going down", "decrease"],
+      ["cut in half|halved|in half", "half decrease"], ["twice as|two times", "double"], ["less expensive|lower cost|lower costs|more affordable", "cheap"], ["less than|fewer than|under|below|lower than", "underr"], ["is set in|are set in|set in", "happen in"],
+      ["more expensive|costs more|higher cost|higher costs", "expensive"],
+      ["not change|not really change|stayed the same|stay the same|stays the same|remained the same|unchanged|steady|constant|levelled off|leveled off", "flat"],
+      ["takes place|take place|took place|taking place", "happen"], ["pick up|picks up|picked up|picking up", "learn"], ["grown ups|grown up|grownups", "adult"],
+      ["due dates|due date", "deadline"], ["more than|greater than|upwards of", "over"], ["a lot of|lots of", "many"],
+      ["work from home|working from home|worked from home|works from home", "remote work"], ["world health organization|world health organisation", "whoorg"],
+      ["united nations", "unorg"], ["carbon dioxide", "co2"], ["electric vehicles|electric vehicle|evs|ev", "electric car"],
+      ["in conclusion|to conclude|to sum up|in summary|to summarise|to summarize", "conclude"], ["thank you|thanks", "thank"], ["per cent", "percent"], ["straight away|right away|at once|instantly|immediately", "immediately"], ["takes longer|take longer|took longer|taking longer", "slower"], ["each day|every day|per day|a day", "daily"], ["target market|target audience|target customers|target users", "market"],
+      ["first quarter|q1", "quarter1"], ["second quarter|q2", "quarter2"], ["third quarter|q3", "quarter3"], ["fourth quarter|q4", "quarter4"]];
+    const PHRASE_RE = PHRASES.map(([a, b]) => [new RegExp(`(^| )(?:${a})(?= |$)`, "g"), `$1${b}`]);
+    const ACRO = {WHO: "whoorg", UN: "unorg", EV: "electric car", EVS: "electric car", US: "america", USA: "america", UK: "britain", EU: "europe", CO2: "co2", AI: "ai"};
+    const IRREG = {wrote: "write", written: "write", began: "begin", begun: "begin", grew: "grow", grown: "grow", went: "go", gone: "go", made: "make", fell: "fall", fallen: "fall",
+      ran: "run", taught: "teach", bought: "buy", found: "find", led: "lead", thought: "think", saw: "see", seen: "see", gave: "give", given: "give", took: "take", taken: "take",
+      brought: "bring", spent: "spend", built: "build", kept: "keep", meant: "mean", rose: "rise", risen: "rise", chose: "choose", chosen: "choose", drew: "draw", drawn: "draw",
+      children: "child", respondent: "people", respondents: "people", men: "man", women: "woman", mice: "mouse", feet: "foot", teeth: "tooth", lives: "life", won: "win", lost: "lose", paid: "pay", sold: "sell", told: "tell",
+      held: "hold", stood: "stand", understood: "understand", fought: "fight", caught: "catch", sent: "send", felt: "feel", met: "meet", heard: "hear", became: "become",
+      came: "come", shown: "show", ate: "eat", eaten: "eat", drove: "drive", driven: "drive", flew: "fly", flown: "fly", used: "use", analyses: "analysis", data: "data",
+      better: "better", best: "best", worse: "worse", worst: "worst", biggest: "biggest", news: "news", species: "species", series: "series", bias: "bias", always: "always"};
+    function lemma(w){
+      if (IRREG[w]) return IRREG[w];
+      if (/^\d/.test(w)) return w;
+      let s = w;
+      if (/ies$/.test(s) && s.length > 4) s = s.slice(0, -3) + "y";
+      else if (/(?:ss|sh|ch|x)es$/.test(s)) s = s.slice(0, -2);
+      else if (/[^su]s$/.test(s) && s.length > 3) s = s.slice(0, -1);
+      if (/ing$/.test(s) && s.length > 5) s = s.slice(0, -3);
+      else if (/ed$/.test(s) && s.length > 5) s = s.slice(0, -2);
+      else if (/ly$/.test(s) && s.length > 5) s = s.slice(0, -2);
+      else if (/er$/.test(s) && s.length > 5) s = s.slice(0, -2);
+      else if (/(?:ment|ness)$/.test(s) && s.length > 7) s = s.replace(/(?:ment|ness)$/, "");
+      if (/([b-df-hj-np-tv-z])\1$/.test(s) && !/(?:ll|ss|zz|ff)$/.test(s)) s = s.slice(0, -1);
+      return s.replace(/e$/, "").replace(/y$/, "i");
+    }
+    const cut = w => /^\d/.test(w) ? w : w.slice(0, 6);
+    const SYN = ["increase grow rise climb jump gain soar higher", "decrease reduce fall drop decline shrink cut lower less fewer sink", "improve better enhance boost",
+      "worsen worse harm hurt damage", "big large huge massive", "small little tiny", "fast quick rapid speedy swift", "slow sluggish", "cheap inexpensive affordable",
+      "expensive pricey", "start begin commence launch", "end finish conclude conclusion", "student child kid pupil learner", "adult grownup", "teen teenager adolescent",
+      "novel book story", "fun pleasure enjoyment", "split divide separate", "east eastern", "west western", "north northern", "south southern", "people person participant individual", "show demonstrate reveal indicate display", "help assist aid",
+      "make produce create generate manufacture", "buy purchase", "link associate correlate connect relate", "cause trigger causation", "teach educate train", "question query",
+      "thank grateful appreciate", "audience listener", "customer client user consumer buyer", "delivery deliver shipping ship", "car vehicle automobile",
+      "satisfaction satisfied happy", "employee worker staff", "waste rubbish trash garbage", "landfill dump", "double twice", "half halve", "dollar buck",
+      "kilometre kilometer km", "main key primary biggest chief central core major", "finding result outcome", "problem issue challenge",
+      "important significant crucial essential vital", "goal aim objective target", "danger risk threat hazard", "benefit advantage",
+      "drawback disadvantage downside limitation weakness", "money fund funding cash", "cost price", "rule law regulation", "country nation", "world global globe",
+      "happen occur", "mistake error", "memory remember recall", "most majority", "over exceed above", "underr", "temperature temp", "doctor physician", "illness disease sickness", "food meal diet",
+      "france french", "germany german", "britain british", "america american", "china chinese", "japan japanese", "spain spanish", "italy italian", "russia russian",
+      "europe european", "africa african", "india indian", "australia australian", "canada canadian", "mexico mexican", "greece greek", "rome roman", "egypt egyptian"];
+    const GROUP = new Map();
+    const CLASH = [];
+    SYN.forEach(g => { const ws = g.split(" ").map(w => cut(lemma(w))); ws.forEach(c => { if (!GROUP.has(c)) GROUP.set(c, ws[0]); else if (GROUP.get(c) !== ws[0]) CLASH.push(c); }); });
+    // Each other's opposites: a point said only one way round wasn't made
+    const OPP = [["increa", "decrea"], ["improv", "worsen"], ["fast", "slow"], ["cheap", "expens"]].map(p => p.map(w => GROUP.get(w) || w));
+    // Words nearly every talk has: they count for less
+    const WEAK = new Set("year time peopl person way lot part make use good new day show one thing many work really".split(" ").map(w => cut(lemma(w))).map(c => GROUP.get(c) || c));
+    // The claim a point makes (grew, got cheaper, is faster): unless it was said too, in these words or loosely ("more", "worse"), the
+    // point wasn't made, however much of its topic was
+    const CLAIM = new Map([["increa", "more higher up"], ["decrea", "less fewer lower down worse"], ["improv", "more higher better"], ["worsen", "less lower worse down"],
+      ["fast", "faster quicker sooner"], ["slow", "slower"], ["cheap", "less lower"], ["expens", "more higher"], ["double", ""], ["half", ""], ["link", "between tend tends relationship"]].map(([g, w]) => [GROUP.get(g) || g, new Set(w.split(" ").filter(Boolean))]));
+    // Claims close enough to make each other ("your vocabulary grows" for "boosts vocabulary")
+    const KIN = {}; [["increa", "improv"], ["decrea", "worsen"]].forEach(([a, b]) => { a = GROUP.get(a) || a; b = GROUP.get(b) || b; KIN[a] = b; KIN[b] = a; });
+    const canon = w => { const c = cut(lemma(w)); return GROUP.get(c) || c; };
+    // Numbers said as words become digits: "a hundred and twenty" 120, "twenty five" 25, years in pairs ("seventeen eighty nine" 1789)
+    function numbers(toks){
+      const out = [];
+      for (let i = 0; i < toks.length; i++) {
+        const w = toks[i];
+        if (!(isN(w) || (w === "a" && toks[i + 1] in MULT))) { out.push(w); continue; }
+        const run = []; let j = i;
+        for (; j < toks.length; j++) {
+          const t = toks[j];
+          if (isN(t) || t in MULT) run.push(t);
+          else if (t === "a" && !run.length && toks[j + 1] in MULT) run.push("one");
+          else if (t === "and" && run.some(x => x in MULT) && isN(toks[j + 1] || "")) continue;
+          else break;
+        }
+        i = j - 1;
+        if (run.length === 1 && (run[0] === "one" || run[0] === "oh")) { out.push(run[0]); continue; }
+        if (run.length === 1 && run[0] === "zero") { out.push("zero"); continue; }
+        if (!run.some(x => x in MULT)) {
+          const parts = []; let oh = false;
+          for (let k = 0; k < run.length; k++) {
+            const t = run[k];
+            if (t in DECADES) { parts.push(DECADES[t]); continue; }
+            if (t === "oh" && k > 0 && run[k + 1] in UNITS) { parts.push(UNITS[run[k + 1]]); oh = true; k++; continue; }
+            if (t in TENS && run[k + 1] in UNITS && UNITS[run[k + 1]] > 0 && UNITS[run[k + 1]] < 10) { parts.push(TENS[t] + UNITS[run[k + 1]]); k++; }
+            else parts.push(t in TENS ? TENS[t] : UNITS[t]);
+          }
+          if (parts.length === 2 && parts[0] >= 10 && parts[0] <= 99 && (parts[1] >= 10 || oh)) out.push(String(parts[0] * 100 + parts[1]));
+          // "three ninety five": 395, or 3 and 95
+          else if (parts.length === 2 && parts[0] >= 1 && parts[0] <= 9 && parts[1] >= 10) { out.push(String(parts[0] * 100 + parts[1])); parts.forEach(p => out.push(String(p))); }
+          else parts.forEach(p => out.push(String(p)));
+          continue;
+        }
+        let total = 0, cur = 0;
+        run.forEach(t => { if (isN(t)) cur += t in TENS ? TENS[t] : t in DECADES ? DECADES[t] : UNITS[t]; else if (t === "hundred") cur = (cur || 1) * 100; else { total += (cur || 1) * MULT[t]; cur = 0; } });
+        out.push(String(total + cur));
+      }
+      return out;
+    }
+    // Text as a list of words: digits tidied, "n't" as "not", phrases as their one word, spelled-out letters joined ("w h o")
+    function words(s, note){
+      let t = String(s || "");
+      if (note) t = t.replace(/\b([A-Z]{2,4}\d?s?)\b/g, (m, a) => ACRO[a] || ACRO[a.replace(/s$/, "")] || a);
+      t = t.toLowerCase().replace(/[’‘`]/g, "'").replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/([$£€])\s?(\d+(?:\.\d+)?)/g, (m, c, n) => `${n} ${c === "$" ? "dollar" : c === "£" ? "pound" : "euro"}`)
+        .replace(/%/g, " percent").replace(/(\d)s\b/g, "$1").replace(/\b(\d+)(?:st|nd|rd|th)\b/g, "$1").replace(/n't\b/g, " not").replace(/'s\b|'re\b|'ve\b|'ll\b|'d\b|'m\b/g, "");
+      let toks = t.match(/[a-z]+|\d+(?:\.\d+)?/g) || [];
+      // single letters said one by one ("a t p") are one word
+      const j = []; for (let i = 0; i < toks.length; i++) { if (toks[i].length === 1 && /[a-z]/.test(toks[i]) && toks[i + 1] && toks[i + 1].length === 1 && /[a-z]/.test(toks[i + 1]) && toks[i] !== "a" && toks[i] !== "i") { let k = i, w = ""; while (k < toks.length && toks[k].length === 1 && /[a-z]/.test(toks[k])) w += toks[k++]; j.push(w === "who" ? "whoorg" : w); i = k - 1; } else j.push(toks[i]); }
+      toks = numbers(j);
+      let line = " " + toks.join(" ") + " ";
+      PHRASE_RE.forEach(([re, to]) => { line = line.replace(re, to); });
+      return line.trim().split(/\s+/).filter(Boolean);
+    }
+    const keyOf = w => /^\d/.test(w) || ((w.length >= 3 || w === "ai" || w === "uk") && !STOP.has(w));
+    const sound = w => { const s = w.replace(/ph/g, "f").replace(/ck|q/g, "k").replace(/c(?=[eiy])/g, "s").replace(/c/g, "k").replace(/z/g, "s"); return s[0] + s.slice(1).replace(/[aeiouyhw]/g, "").replace(/(.)\1+/g, "$1"); };
+    function near(a, b){
+      if (Math.abs(a.length - b.length) > 2) return false;
+      const m = a.length, n = b.length, d = Array.from({length: m + 1}, (_, i) => [i]);
+      for (let j = 1; j <= n; j++) d[0][j] = j;
+      for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      return d[m][n] <= (Math.min(m, n) >= 8 ? 2 : 1);
+    }
+    // What was heard on the slide, ready to look things up in
+    function hear(said){
+      const ws = words(said), at = new Map(), raw = new Set(), snd = new Set();
+      const add = (c, i) => { if (!at.has(c)) at.set(c, []); at.get(c).push(i); };
+      ws.forEach((w, i) => {
+        if (keyOf(w)) { add(canon(w), i); raw.add(lemma(w)); if (w.length >= 5 && !/^\d/.test(w)) snd.add(sound(w)); }
+        // words split in two ("photo synthesis", "chloro plasts")
+        const nx = ws[i + 1]; if (nx && /^[a-z]+$/.test(w + nx) && (w + nx).length >= 7) { const jw = w + nx; add(canon(jw), i); raw.add(lemma(jw)); snd.add(sound(jw)); }
+      });
+      // a word said right after "not" / "never" (with "really", "even" and the like between)
+      const neg = i => { let k = i - 1; while (k >= 0 && /^(?:really|actually|even|always|just|necessarily|significantly|much|that|very|be|been|have|get|got|do|does|did|any|anything|make|made|go|went)$/.test(ws[k])) k--; return k >= 0 && /^(?:not|never|no|neither|nor|without|hardly)$/.test(ws[k]); };
+      return {ws, at, raw, snd, neg, nums: ws.filter(w => /^\d/.test(w)).map(Number)};
+    }
+    // The points of a slide's notes, each with its key words (canon, the word as written, its weight)
+    function points(notes){
+      return String(notes || "").split(/\n+|\s*[•·▪●◦]\s*/).map(l => l.replace(/^\s*(?:[-*–]|\d+[.)])\s+/, "")).flatMap(l => l.split(/(?<=[.!?;])\s+/)).map(x => x.trim()).filter(Boolean).map(pt => {
+        let ws = words(pt, true);
+        let k = 0; while (k < ws.length - 2 && META.has(ws[k])) k++;
+        if (ws[k] === "point" && ws[k + 1] === "out") k += 2;
+        ws = ws.slice(k);
+        const seen = new Set(), kw = [];
+        ws.forEach(w => { if (!keyOf(w)) return; const c = canon(w); if (seen.has(c)) return; seen.add(c); kw.push({c, w, l: lemma(w), num: /^\d/.test(w), wt: /^\d/.test(w) ? 2 : WEAK.has(c) ? 0.5 : 1}); });
+        return {pt, kw, negPt: ws.some(w => /^(?:not|never|no|without|zero|none|nor|flat)$/.test(w))};
+      }).filter(p => p.kw.length >= 2).slice(0, 10);
+    }
+    function found(k, H){
+      if (k.num) return H.nums.some(n => n === Number(k.w) || (/\./.test(k.w) && Math.round(n) === Math.round(Number(k.w))));
+      if (H.at.has(k.c)) return true;
+      if (k.w.length < 5) return false;
+      for (const r of H.raw) { if (r.length >= 4 && k.l.length >= 4 && (r.endsWith(k.l) || r.startsWith(k.l)) && Math.abs(r.length - k.l.length) <= 6) return true; if (r.length >= 5 && near(r, k.l)) return true; }
+      const s = sound(k.w); return s.length >= 3 && H.snd.has(s);
+    }
+    // st: "ok" made, "part" partly (miss: the words not heard), "miss" not made, "flip" said the other way round
+    function check(notes, said){
+      const H = typeof said === "string" ? hear(said) : said;
+      return points(notes).map(({pt, kw, negPt}) => {
+        let got = 0, tot = 0, numsIn = 0, numsHit = 0, flip = false; const miss = [];
+        kw.forEach(k => {
+          tot += k.wt; if (k.num) numsIn++;
+          let hit = found(k, H);
+          // heard only after "not" / "never" ("did not improve") when the note says it plainly
+          if (hit && !negPt && !k.num && H.at.has(k.c) && H.at.get(k.c).every(H.neg)) { hit = false; if (k.wt >= 1) flip = true; }
+          if (hit) { got += k.wt; if (k.num) numsHit++; } else miss.push(k.w);
+        });
+        OPP.forEach(([a, b]) => { const pa = kw.some(k => k.c === a), pb = kw.some(k => k.c === b); if (pa !== pb && !H.at.has(pa ? a : b) && H.at.has(pa ? b : a)) flip = true; });
+        const claim = kw.filter(k => CLAIM.has(k.c)).every(k => H.at.has(k.c) || (KIN[k.c] && H.at.has(KIN[k.c])) || H.ws.some(w => CLAIM.get(k.c).has(w)));
+        const r = tot ? got / tot : 0, ok = r >= (kw.length >= 4 ? 0.6 : 0.5) && claim && (!numsIn || numsHit > 0) && kw.length - miss.length >= (kw.length >= 3 ? 2 : 1);
+        const st = ok && flip ? "flip" : ok ? "ok" : flip && r >= 0.4 ? "flip" : r >= 0.3 ? "part" : "miss";
+        return {pt, ok: st === "ok", st, miss: miss.slice(0, 3)};
+      });
+    }
+    return {check, hear, points, words, CLASH};
+  })();
+  const notesCheck = (notes, said) => NOTES.check(notes, said);
+  /*NOTES-END*/
+  // One slide's points: Studyboard AI's verdict when this run has one (notesAI), else the word check. A point missed on its own slide
+  // but made on the slide before or after (talks run on) shows where it was made.
+  function notesFor(R, i){
+    const notes = R.d ? R.d.notes[i] : "", said = saidFor(R, i); if (!notes || !said) return [];
+    const res = NOTES.check(notes, said), ai = R.run.notesAI && R.run.notesAI.s && R.run.notesAI.s[i];
+    if (ai && ai.length === res.length) return res.map((c, k) => ({pt: c.pt, st: ai[k].m === "yes" ? "ok" : ai[k].m === "partly" ? "part" : "miss", why: ai[k].m === "yes" ? "" : ai[k].w || "", miss: [], ai: true}));
+    return res.map(c => {
+      if (c.st === "ok") return c;
+      for (const j of [i + 1, i - 1]) {
+        if (j < 0 || j >= R.run.times.length || !R.idx.includes(j)) continue;
+        const r = NOTES.check(c.pt, saidFor(R, j))[0]; if (r && r.ok) return Object.assign({}, c, {st: "moved", on: j});
+      }
+      return c;
+    });
+  }
+  // The run's points made, for the summary: "7 of 9"
+  function notesStat(R){
+    let made = 0, all = 0; R.idx.forEach(i => notesFor(R, i).forEach(c => { all++; if (c.st === "ok" || c.st === "moved") made++; }));
+    if (!all) return "";
+    const ai = R.run.notesAI && R.idx.some(i => R.run.notesAI.s && R.run.notesAI.s[i]);
+    return `<div class="pr-stat" id="prNotesStat"><span>Your notes</span><b>${made} of ${all}</b><em>${made === all ? "Every point made" : `Points made${ai ? ", checked by AI" : ""}. Pick a slide to see which`}</em></div>`;
+  }
+  // Studyboard AI checks the points properly, for Pro and for the free talk while it's open (as Coach Feedback), with Studyboard AI
+  // (Pro's, or Starter AI in a new account's first 2 months) or the student's own key; not with the AI on this device (slow, and the
+  // word check is there). Once a run, for the slides with notes and words; again only for slides whose words arrived later (a
+  // groupmate's recording).
+  const NOTES_SYS = "You check a student's presentation rehearsal against their own speaker notes. For each slide you get its numbered note points and what the student said while that slide was up (an automatic transcript: expect misheard words, missing punctuation and filler, and ignore them). For each point decide whether the student made it: \"yes\" when the same idea came across, even in completely different words, in a different order, or spread over the slide; \"partly\" when only part came across (a number, name, reason or one of several items missing or wrong); \"no\" when it wasn't said, or the student said something different or the opposite. Be strict about numbers, names, dates and the direction of a claim (grew vs fell), lenient about wording. A point that is an instruction to the speaker (\"Thank the audience\", \"Ask for questions\") counts when they did it. For \"partly\" and \"no\", note says in at most 14 plain words what was missing or different, speaking to the student as \"you\"; for \"yes\", note is empty.";
+  const NOTES_SCHEMA = {type: "OBJECT", properties: {slides: {type: "ARRAY", items: {type: "OBJECT", properties: {slide: {type: "INTEGER"}, points: {type: "ARRAY", items: {type: "OBJECT", properties: {n: {type: "INTEGER"}, made: {type: "STRING", enum: ["yes", "partly", "no"]}, note: {type: "STRING"}}, required: ["n", "made", "note"]}}}, required: ["slide", "points"]}}}, required: ["slides"]};
+  const notesAIOk = run => { try { if (!runOpen(run) || (locked() && !run.trial) || typeof aiReady !== "function" || !aiReady("present")) return false; return aiCfg("present").provider !== "device"; } catch (e) { return false; } };
+  async function notesAI(R){
+    const run = R.run; if (!R.d || run.short || !notesAIOk(run)) return;
+    const N = run.notesAI = run.notesAI || {s: {}}; if (R.notesBusy) return;
+    const want = R.idx.filter(i => !N.s[i] && R.d.notes[i] && NOTES.points(R.d.notes[i]).length && saidFor(R, i).split(/\s+/).length >= 3).slice(0, 40);
+    if (!want.length) return;
+    const body = want.map(i => `Slide ${i + 1}\nPoints:\n${NOTES.points(R.d.notes[i]).map((p, k) => `${k + 1}. ${p.pt.slice(0, 300)}`).join("\n")}\nSaid: ${saidFor(R, i).slice(0, 2000)}`).join("\n\n");
+    R.notesBusy = true; if (RV === R) detailDraw();
+    try {
+      const r = await aiCall({task: "present-notes", tool: "present", fast: true, maxTokens: 2500, temperature: 0, timeout: 60000, schema: NOTES_SCHEMA, system: NOTES_SYS, parts: [{text: `<slides>\n${body}\n</slides>`}]});
+      ((r && r.data && r.data.slides) || []).forEach(x => {
+        const i = (Number(x.slide) || 0) - 1; if (!want.includes(i)) return;
+        const n = NOTES.points(R.d.notes[i]).length, got = Array.from({length: n}, () => null);
+        (x.points || []).forEach(p => { const k = (Number(p.n) || 0) - 1; if (k >= 0 && k < n && ["yes", "partly", "no"].includes(p.made)) got[k] = {m: p.made, w: String(p.note || "").replace(/\s+/g, " ").trim().slice(0, 160)}; });
+        if (got.every(Boolean)) N.s[i] = got;
+      });
+      N.at = Date.now(); if (!R.temp) save();
+    } catch (e) {} finally { R.notesBusy = false; }
+    if (RV === R) { const t = R.el.querySelector("#prNotesStat"); if (t) t.outerHTML = notesStat(R); detailDraw(); }
   }
   function detailDraw(){
     const R = RV; if (!R) return; const box = R.el.querySelector("#prDetail"); if (!box) return;
@@ -130941,12 +131181,12 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const {run} = R, i = R.i, t = run.times[i], b = run.budgets[i], diff = t - b, lk = !runOpen(run);
     const said = saidFor(R, i);
     const wc = said.split(/\s+/).filter(Boolean).length, wpm = t > 5000 && wc ? Math.round(wc / (t / 60000)) : 0, fm = fillers(said);
-    const notes = R.d ? R.d.notes[i] : "", chk = notes && said ? notesCheck(notes, said) : [];
+    const chk = notesFor(R, i), chkAI = chk.some(c => c.ai);
     const sp = run.sp && run.sp.sp.length ? run.sp.sp.find(x => x.id === (run.sp.by[i] || run.sp.sp[0].id)) : null;
     box.innerHTML = `<div class="pr-dtop"><div class="pr-dpic" id="prDPic"></div>
         <div class="pr-dinfo"><span class="pr-eyebrow">Slide ${i + 1} of ${run.times.length}${sp ? ` · ${esc(sp.name)}` : ""}</span><b class="pr-dt t-${tone(t, b)}">${fmt(t)}${t ? `, ${Math.abs(diff) < 3000 ? "right on target" : diff > 0 ? `${fmt(diff)} over the target` : `${fmt(-diff)} under the target`}` : ", skipped"}</b><span class="mini">Target ${fmt(b)}${wc && !lk ? ` · ${wc} words${wpm ? ` · ${wpm} a minute` : ""}${fillN(fm) ? ` · ${fillTxt(fm)}` : ""}` : ""}</span></div></div>
       ${R.audio ? `<div class="pr-player"><button type="button" class="pr-pbtn" data-act="pr-aplay" aria-label="Play slide ${i + 1}">${IC.play}</button><div class="pr-pbar"><i id="prPBar"></i></div><span class="pr-ptime" id="prPTime">0:00 / ${fmt(t)}</span></div>${R.clip && R.clip !== R.own ? `<p class="mini pr-from">From ${esc(clipWho(R, R.clip.id))}'s recording</p>` : ""}` : run.live && run.sp && clipWanted(R) && sp && sp.id !== meId() ? `<p class="mini pr-from">${esc(sp.name.split(" ")[0])}'s recording of this slide isn't here yet. It shows once their device has shared it.</p>` : run.audio ? `<p class="mini">The recording isn't on this device.</p>` : ""}
-      ${chk.length ? `<div class="pr-check"><b>Your Notes</b><ul>${chk.map(c => `<li class="${c.ok ? "ok" : "miss"}">${c.ok ? IC.check : IC.miss}<span>${esc(c.pt)}</span>${c.ok ? "" : `<em>Missed</em>`}</li>`).join("")}</ul></div>` : ""}
+      ${chk.length ? `<div class="pr-check"><div class="pr-check-h"><b>Your Notes</b><span class="mini">${chkAI ? `${IC.spark} Checked by AI` : R.notesBusy ? `<span class="ai-spin" aria-hidden="true"></span> AI is checking…` : "Matched to what you said"}</span></div><ul>${chk.map(c => `<li class="${c.st === "ok" ? "ok" : c.st === "moved" ? "moved" : c.st === "part" ? "part" : "miss"}">${c.st === "ok" || c.st === "moved" ? IC.check : IC.miss}<span>${esc(c.pt)}${c.why ? `<small>${esc(c.why)}</small>` : c.st === "part" && c.miss.length ? `<small>Didn't hear: ${esc(c.miss.join(", "))}</small>` : c.st === "flip" ? `<small>It sounded like you said the opposite.</small>` : ""}</span>${c.st === "ok" ? "" : c.st === "moved" ? `<button type="button" class="pr-chk-tag" data-act="pr-rsel" data-i="${c.on}">On slide ${c.on + 1}</button>` : `<em>${c.st === "part" ? "Partly" : c.st === "flip" ? "Check" : "Missed"}</em>`}</li>`).join("")}</ul></div>` : ""}
       <div class="pr-trans"><b>${R.clip && R.clip !== R.own ? `What ${esc(clipWho(R, R.clip.id))} Said` : sp && run.live && sp.id !== meId() && meId() ? `What ${esc(sp.name.split(" ")[0])} Said` : "What You Said"}</b>${said ? `<p>${esc(said)}</p>` : `<p class="mini">${run.audio ? "No words were picked up on this slide." : "Turn on Record Me before your next run to see what you said on each slide."}</p>`}</div>`;
     const pic = box.querySelector("#prDPic"); if (pic && R.d) drawSlide(R.d, i, pic, pic.clientWidth || 260).catch(() => {});
     paintAudio();
@@ -131263,7 +131503,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     free: {claims, isFree: id => isFree(byId(id)), canClaim: id => canClaim(byId(id)), open: id => pOpen(byId(id)), windowEnd, windowEndOf, sameTalkScore},
     // for 99-present-groups.js
     px: {byId, all: () => LIST, save, refreshPlan: quiet => { if (STG) refreshPlan(quiet); }, get, put, del, fmt, IC, tone, baseSecs, spOf, grp, splitEvenly, openDeck, createFrom, stageOpen, reviewOpen, historyOpen, newSheet, follow, liveHost, stage: () => STG, review: () => RV, refreshReady: () => { if (STG && !STG.started) { plan(STG); paintReady(); paint(); } }, rerenderList: () => { if (ui.tab === "flashcards" && ui.rvView === "present") render(); }, kindOfName, titleOf, textsOf, deckFor},
-    _: {notesCheck, fillers, baseSecs, setSlideSecs, talkLimit, bookDays, bookInfo}};
+    _: {notesCheck, NOTES, fillers, baseSecs, setSlideSecs, talkLimit, bookDays, bookInfo}};
 })();
 /* ===== module: 99-present-groups.js ===== */
 /* Presentation practice with a study group or a group project (99-present.js does the practicing).

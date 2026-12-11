@@ -639,3 +639,13 @@ body:has(#prStage) #toast.toast{z-index:1001}
 .prg-lp-a{display:flex;gap:8px;margin-left:auto}
 @media (max-width:639px){.prg-livepop{left:12px;right:12px;width:auto;top:calc(12px + env(safe-area-inset-top,0px))}}
 @media (prefers-reduced-motion:reduce){.prg-livepop{animation:none}}
+/* the notes check: how it was checked, partly made, made on another slide */
+.pr-check-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pr-check-h .mini{display:inline-flex;align-items:center;gap:5px}
+.pr-check-h .mini svg{width:13px;height:13px}
+.pr-check li > span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pr-check li small{font-size:.8rem;color:var(--muted);line-height:1.35}
+.pr-check li.part svg{color:#B54708}
+.pr-check li.moved svg{color:#1D6B3D}
+.pr-check li.part em{color:#93370D;background:#FEF0C7}
+.pr-chk-tag{margin-inline-start:auto;flex:none;font:700 .72rem var(--display);color:#1D6B3D;background:#E3F4EA;border:0;padding:2px 8px;border-radius:999px;cursor:pointer}
