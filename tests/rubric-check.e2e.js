@@ -196,7 +196,7 @@ const REPLY = {summary: "The thesis is clear and the organization works, but the
   await twoShots(fp, "locked-rubric-check-free", '#dlg[open] .sb-locked[data-locked="rubric"]');
   await fp.keyboard.press("Escape"); await fp.waitForTimeout(200);
   await act(fp, "ws-open", "t2"); await fp.waitForSelector("#askDlg[open]");
-  ok(/one paper a term/.test(await fp.textContent("#askDlg")), "Writing Studio offers its one free paper a term");
+  ok(/one free paper a term/.test(await fp.textContent("#askDlg")), "Writing Studio offers its one free paper a term");
   await fp.click("#askDlg #askNo"); await fp.waitForTimeout(200);
   ok(fp.errs.length === 0, "no console errors (free): " + fp.errs.join(" | "));
   await fctx.close();

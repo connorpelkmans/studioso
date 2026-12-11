@@ -119463,7 +119463,7 @@ css.textContent = `
 /* the session's button with its free count (Do This Next on a phone is two columns): the count goes on a line of its own,
    so the button keeps to its column */
 #view .nu-acts > .tb-sess:has(.free-tag){white-space:normal!important;flex-wrap:wrap;align-content:center;gap:2px 3px;height:auto;min-width:0;font-size:.84rem;line-height:1.15;padding:6px 8px!important}
-#view .nu-acts > .tb-sess .free-tag{flex:1 0 100%;font-size:.7rem;line-height:1.2;text-align:center;white-space:normal}
+#view .nu-acts > .tb-sess .free-tag{flex:0 1 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .tb-topic{margin:0;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
 .tb-mat{margin:0;overflow-wrap:anywhere}
 .tb-none,.tb-gen{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;background:var(--surface)}
