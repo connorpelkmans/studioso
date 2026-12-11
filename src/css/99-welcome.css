@@ -32,6 +32,7 @@
 .wp-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
 .wp-chip{padding:10px 6px;border-radius:14px;background:#2B2110;border:1px solid rgba(242,193,78,.22)}
 .wp-chip>span:first-child{display:grid;place-items:center;height:30px}
+.wp-chippet{width:68px;height:68px;margin:-20px 0 -18px;object-fit:contain}
 .wp-chip b{display:block;margin-top:4px;font:600 .8rem/1.2 var(--display)}
 .wp-chip b+span{display:block;margin-top:2px;font-size:.7rem;line-height:1.25;opacity:.72}
 .wp-flood{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 30%,rgba(255,246,214,.95),rgba(255,214,110,.7) 35%,rgba(242,193,78,0) 78%);animation:wpFlood 2s ease-out 1s both}

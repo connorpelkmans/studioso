@@ -96,7 +96,7 @@ const FOUNDER = {on: true, founders: 10, supporters: 100, foundersLeft: 7, suppo
     ({ctx, page, errs} = await open(browser, JSON.parse(JSON.stringify(FOUNDER))));
     ok(await page.evaluate(() => SBEARLY.kind()) === "founder", "the app knows this account is a Founder");
     await page.waitForSelector("#qod .wp-f", {timeout: 8000}).catch(() => {});
-    ok(await page.evaluate(() => { const q = document.querySelector("#qod"); return !!q && /Dear Founder No\. 03,/.test(q.innerText) && /City of Gold/.test(q.innerText) && /No\. 03 of 10/.test(q.innerText); }), "a one-time welcome opens the gates for Founder No. 03, with their three themes");
+    ok(await page.evaluate(() => { const q = document.querySelector("#qod"); return !!q && /Dear Founder No\. 03,/.test(q.innerText) && /City of Gold Is Yours!/i.test(q.innerText) && /Oro, Ruby, Lucky/.test(q.innerText) && /5 Mythical Pieces/.test(q.innerText); }), "a one-time welcome opens the gates for Founder No. 03, with City of Gold, its companions and its pieces");
     // the Founder and Early Supporter themes: in the app for a Founder, theirs without Pro, with their number in the scene
     ok(await page.evaluate(() => ["cityofgold", "dragonpeak", "atlantis"].every(id => SBUI.themeRank(id) < 1e6 && __sbOwns("skin", id))), "a Founder has City of Gold, Dragon's Peak and Atlantis, without Pro");
     ok(await page.evaluate(() => JSON.stringify(SBEARLY.plaque("dragonpeak")) === JSON.stringify({kind: "founder", no: 3})), "their number goes in the scenes");

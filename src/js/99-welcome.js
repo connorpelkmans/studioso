@@ -1,7 +1,7 @@
 /* ===== module: 99-welcome.js ===== */
 /* The welcome popups (PRO-PLANS-GUIDE.md, "Welcome popups"):
    - Founder: the gates of the City of Gold swing open on the theme with Oro, then a thank-you letter with the Founder's number,
-     and their three themes. Shown by 99-early.js once a place is theirs.
+     and what's theirs: the theme, its companions and its Mythical pieces. Shown by 99-early.js once a place is theirs.
    - Early Supporter: a simpler sister: Dragon's Peak and Atlantis come in as tiles with the number on them, then a thank-you.
    - Pro: the simplest: a PRO badge and the five things Pro is most for (the reasons the Pro sheet leads with, 99-pro.js).
    - Given Pro (a code, a friend's invite, a grant): the same without Studyboard AI Pro, which only paid Pro includes.
@@ -22,8 +22,7 @@ var SBWELCOME = null;
   const scene = (id, cls) => `<div class="${cls}" data-wscene="${id}"><img alt="" decoding="async" data-scn="${id}|1" src="stills/scene-big/${id}-d.webp"></div>`;
   const pet = (id, cls, at) => `<img class="${cls} wp-in" alt="" decoding="async" draggable="false" data-cbig="${id}" src="stills/comp-big/${encodeURIComponent(id)}.webp" style="--wd:${at}s;--wf:translateY(70px)">`;
   const pyramid = (c1, c2) => `<svg viewBox="0 0 40 40" width="26" height="26" aria-hidden="true"><circle cx="20" cy="12" r="7" fill="${c2}" opacity=".9"/><path d="M6 34h28l-3-5H9zM9 29h22l-3-5H12zM12 24h16l-3-5h-10z" fill="${c1}"/><rect x="17.5" y="27" width="5" height="7" rx="1" fill="${c2}"/></svg>`;
-  const pagoda = c => `<svg viewBox="0 0 40 40" width="26" height="26" aria-hidden="true"><path d="M20 3v5M8 16Q20 12 32 16L27 11H13ZM10 26Q20 22 30 26L26 20H14ZM6 37Q20 33 34 37L29 30H11Z" fill="${c}" stroke="${c}" stroke-width="1.2"/><circle cx="20" cy="3.5" r="2" fill="${c}"/></svg>`;
-  const dome = c => `<svg viewBox="0 0 40 40" width="26" height="26" aria-hidden="true"><path d="M8 22a12 12 0 0 1 24 0Z" fill="${c}"/><path d="M20 4v6" stroke="${c}" stroke-width="2.4"/><circle cx="20" cy="4" r="2.6" fill="${c}"/><path d="M7 24h26v3H7zM9 27h3v8H9zM15.5 27h3v8h-3zM21.5 27h3v8h-3zM28 27h3v8h-3zM5 35h30v3H5z" fill="${c}"/></svg>`;
+  const star = c => `<svg viewBox="0 0 40 40" width="26" height="26" aria-hidden="true"><path d="M20 4l3.6 10.4L34 18l-10.4 3.6L20 32l-3.6-10.4L6 18l10.4-3.6z" fill="${c}"/><path d="M32 4l1.2 3.3L36.5 8.5l-3.3 1.2L32 13l-1.2-3.3L27.5 8.5l3.3-1.2z" fill="${c}" opacity=".7"/></svg>`;
   const seedling = c => `<svg viewBox="0 0 40 40" width="22" height="22" aria-hidden="true"><path d="M20 36V20" stroke="${c}" stroke-width="3" stroke-linecap="round"/><path d="M20 22C20 13 14 8 6 8C6 17 12 22 20 22Z" fill="${c}"/><path d="M20 19C20 11 25 6 33 6C33 14 28 19 20 19Z" fill="${c}" opacity=".75"/></svg>`;
   const gift = c => `<svg viewBox="0 0 40 40" width="22" height="22" aria-hidden="true"><rect x="6" y="16" width="28" height="20" rx="3" fill="${c}"/><rect x="4" y="11" width="32" height="7" rx="2" fill="${c}" opacity=".75"/><rect x="18" y="11" width="4" height="25" fill="#0E2A2A" opacity=".35"/><path d="M20 11C16 4 9 6 12 10ZM20 11C24 4 31 6 28 10Z" fill="none" stroke="${c}" stroke-width="2.4"/></svg>`;
   const seal = no => `<svg viewBox="0 0 100 100" width="100" height="100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#FFE58A" stroke="#7A4E10" stroke-width="3"/><circle cx="50" cy="50" r="32" fill="#F2C14E"/>${Array.from({length: 12}, (_, k) => `<path d="M50 12L54 0L46 0Z" fill="#7A4E10" transform="rotate(${k * 30} 50 50)"/>`).join("")}<circle cx="50" cy="50" r="15" fill="#FFF3C4"/><text x="50" y="55.5" text-anchor="middle" font-family="Lexend,system-ui,sans-serif" font-weight="800" font-size="15" fill="#7A4E10">${esc(no)}</text></svg>`;
@@ -61,9 +60,9 @@ var SBWELCOME = null;
       <div class="wp-body">
         <p class="wp-eye wp-in" ${rv(2.6)}>The Gates Are Open</p>
         <h2 class="wp-h wp-gold wp-in" id="qodT" ${rv(2.7)}>Dear Founder No. ${esc(no)},</h2>
-        <p class="wp-p wp-in" ${rv(2.9)}>You were one of the first ten people to back Studyboard with a Yearly plan. Thank you for believing in it this early. The City of Gold is yours, for good.</p>
+        <p class="wp-p wp-in" ${rv(2.9)}>You were one of the first ten people to back Studyboard with a Yearly plan. Thank you for believing in it this early. The City of Gold is Yours!</p>
         <p class="wp-sign wp-in" ${rv(3.1)}>The Studyboard Team</p>
-        <div class="wp-chips">${chip(pyramid("#F2C14E", "#FFE58A"), "City of Gold", "Founders Only", 3.3)}${chip(pagoda("#F2C14E"), "Dragon's Peak", `No. ${no} of 10`, 3.45)}${chip(dome("#F2C14E"), "Atlantis", `No. ${no} of 10`, 3.6)}</div>
+        <div class="wp-chips">${chip(pyramid("#F2C14E", "#FFE58A"), "City of Gold", "Founders Only", 3.3)}${chip(`<img class="wp-chippet" alt="" decoding="async" draggable="false" data-cbig="cityofgold-jaguar" src="stills/comp/cityofgold-jaguar.webp">`, "3 Companions", "Oro, Ruby, Lucky", 3.45)}${chip(star("#F2C14E"), "5 Mythical Pieces", "Founders Only", 3.6)}</div>
         <div class="wp-foot wp-in" ${rv(3.8, "translateY(10px)")}><button type="button" class="wp-btn" data-qod-close data-act="early-wear" data-id="cityofgold">Put On City of Gold</button><button type="button" class="wp-later" data-qod-close>Later</button></div>
       </div>
       <div class="wp-flood" aria-hidden="true"></div>
@@ -82,7 +81,7 @@ var SBWELCOME = null;
       <p class="wp-eye wp-in" ${rv(.3)}>${seedling("#7FE0C4")}<span>Early Supporter</span></p>
       <div class="wp-tiles">${tile("dragonpeak", "dragonpeak-hatchling", "Dragon's Peak", .7, -4)}${tile("atlantis", "atlantis-seabunny", "Atlantis", 1.1, 4)}</div>
       <h2 class="wp-h wp-jade wp-in" id="qodT" ${rv(1.8)}>Thank You, Early Supporter No. ${esc(no)}</h2>
-      <p class="wp-p wp-in" ${rv(2)}>You're one of Studyboard's first 100 Pro members. Dragon's Peak and Atlantis are yours for good, with your number in each.</p>
+      <p class="wp-p wp-in" ${rv(2)}>You're one of Studyboard's first 100 Pro members! Dragon's Peak and Atlantis are yours for good, with your number in each.</p>
       <div class="wp-pills">${pill(seedling("#7FE0C4"), "Early Supporter Badge", 2.3)}${codes ? pill(gift("#7FE0C4"), `${codes} Pro Month${codes === 1 ? "" : "s"} for Friends`, 2.45) : ""}</div>
       <div class="wp-foot wp-in" ${rv(2.7, "translateY(10px)")}><button type="button" class="wp-btn wp-btn-jade" data-qod-close data-act="early-wear" data-id="dragonpeak">Put On Dragon's Peak</button><button type="button" class="wp-later" data-qod-close>Later</button></div>
     </div>`, "wp-ew");
@@ -103,7 +102,7 @@ var SBWELCOME = null;
     open(`<div class="wp wp-pr"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wpProG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9A2E"/><stop offset="1" stop-color="#FF4F7E"/></linearGradient></defs></svg>
       <div class="wp-badgebox" aria-hidden="true">${confetti}<i class="wp-pring"></i><div class="wp-pbadge">PRO</div></div>
       <h2 class="wp-h wp-pro wp-in" id="qodT" ${rv(1.2)}>Welcome to Studyboard Pro</h2>
-      <p class="wp-p wp-in" ${rv(1.4)}>${given ? "You've been given Pro. Here's what matters most:" : "Thanks for joining. Everything is unlocked. Here's what matters most:"}</p>
+      <p class="wp-p wp-in" ${rv(1.4)}>${given ? "You've been given Pro. Here's what matters most:" : "Thanks for joining! Everything is unlocked. Here's what matters most:"}</p>
       <div class="wp-rows">${perks.map(([, ic, t, sub], i) => `<div class="wp-row wp-in" ${rv(1.6 + i * .12, "translateY(8px)")}><span>${ic}</span><span><b>${esc(t)}</b><span>${esc(sub)}</span></span></div>`).join("")}</div>
       <div class="wp-foot wp-in" ${rv(2.3, "translateY(8px)")}><button type="button" class="wp-btn wp-btn-pro" data-qod-close>Let's Go</button></div>
     </div>`, "wp-pw");

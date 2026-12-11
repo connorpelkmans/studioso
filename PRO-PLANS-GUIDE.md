@@ -531,7 +531,7 @@ Once a suggestion is picked its Founder can't change their suggestions. Build th
 - Who each is for is `FOUNDER_EXCLUSIVE` in `src/js/20-scenes-maj-founders.js`. The scenes are drawn in `pack-src/founder-scenes/` and written into the scene library by `node scripts/founder-scenes.js` (run it after changing them; `--check` fails if it wasn't).
 - The server checks it twice. **`supabase-founder-themes.sql`** (run it once after `supabase-plans.sql` and `supabase-credits.sql`) stops these themes and their pieces from ever going into anyone's owned items, by purchase, bundle or gift. It also adds `studyboard_exclusive_ok`, which the **theme-pack** function asks before handing out one of these packs. Pro, every-theme access, previews and the paywall being off don't count. `select public.studyboard_exclusive_selftest();` says `ok`.
 - **Welcome popups** (`src/js/99-welcome.js`), each shown once per account:
-  - **Founder:** the City of Gold's gates open onto the theme, then a thank-you letter with their number and their three themes.
+  - **Founder:** the City of Gold's gates open onto the theme, then a thank-you letter with their number, then City of Gold, its three companions and its five Mythical pieces.
   - **Early Supporter:** Dragon's Peak and Atlantis come in as tiles with their number, then a thank-you, their badge and friend codes.
   - **Pro:** a welcome with the five main things Pro is for.
   - **Given Pro** (a code, an invite or your grant): the same without Studyboard AI Pro.
