@@ -1,0 +1,194 @@
+/* City of Gold: a lost golden city in a jungle gorge. A seven-tier gold pyramid under a turning sun, a giant golden mask in the
+   cliff pouring a waterfall into a gold basin, a city of domes and towers, a river of liquid light that mirrors the pyramid,
+   treasure on the bank. By night it glows from inside. */
+const K = require("./kit.js");
+const {W, H, poly, rect, circ, ell, seg, seed, R, ridge, below, yAt, smooth, canopy, P, Sk, lin, rad, AN, sparkle, svg, n1, PT} = K;
+const C = {
+  L: {sky: [["0", "#FFF3CF"], [".45", "#FFDF94"], ["1", "#FFC266"]], sun: "#FFF4C2", sunGlow: "#FFE08A", far: "#C6D6A6", far2: "#A2C190", farGold: "#F2D488", hazeA: "#FFE7A6", jungle: "#5E9E6E", jungleHi: "#7DBA7E", jungleD: "#3F7A52",
+    gold: "#F2C14E", goldHi: "#FFE58A", goldSh: "#D39A2C", goldDk: "#A8701A", stair: "#FFE07A", door: "#6A4416", wall: "#FFF0C8", wallSh: "#F0D48E", wallFar: "#F8E4B4", win: "#8A5A1C", winLit: "#8A5A1C",
+    water: [["0", "#F5C04E"], ["1", "#DE9428"]], cliff: "#6E8C62", cliffSh: "#53704C", cliffDk: "#46603F", grass: "#7DBA6A", plaza: "#F6E3AE", plazaLn: "#E2C47A", bank: "#4E8F58", leaf: "#2F7A4A", leaf2: "#3E9A58", leafHi: "#5DB874",
+    cloud: "#FFF6DC", cloudSh: "#FFE6A8", star: "rgba(0,0,0,0)", dust: "#FFF2B0", bird1: "#E4513B", bird2: "#3A78C8", emerald: "#2FBF8A", ruby: "#E4513B", sapph: "#3A78C8", flower: "#FF7A9A", flower2: "#FFB03A",
+    fallBack: "#E8A630", fallMid: "#FFD45E", fallFront: "#FFF3C4", foam: "#FFF6D8", mist: "#FFF6DC", banner1: "#E4513B", banner2: "#2FA67A", wood: "#8A5A2C"},
+  D: {sky: [["0", "#0B1630"], [".55", "#1C2A4E"], ["1", "#5A4A4A"]], sun: "#FFF1C8", sunGlow: "#FFCF6A", far: "#213A44", far2: "#1A3038", farGold: "#5A4A2A", hazeA: "#7A6A40", jungle: "#17352E", jungleHi: "#22483A", jungleD: "#0F2622",
+    gold: "#D9A53A", goldHi: "#FFD86A", goldSh: "#9E6E1E", goldDk: "#6E4A12", stair: "#F2C85A", door: "#2A1A08", wall: "#B89A5E", wallSh: "#8E7444", wallFar: "#6A5A3E", win: "#3A2A14", winLit: "#FFD86A",
+    water: [["0", "#FFE48A"], ["1", "#C98A24"]], cliff: "#24382E", cliffSh: "#182A22", cliffDk: "#12201A", grass: "#21402E", plaza: "#8A7448", plazaLn: "#6E5A34", bank: "#162E22", leaf: "#0E2A1C", leaf2: "#143A26", leafHi: "#1E4A30",
+    cloud: "#2A3A60", cloudSh: "#33466E", star: "#FFF6DE", dust: "#FFE27A", bird1: "#C8443A", bird2: "#3A6AB0", emerald: "#3AE0A0", ruby: "#FF6A5A", sapph: "#5A9AF0", flower: "#C85A78", flower2: "#C8862E",
+    fallBack: "#C8861E", fallMid: "#FFCB4A", fallFront: "#FFF0B0", foam: "#FFE9A8", mist: "#FFE9A8", banner1: "#A8382E", banner2: "#1E7A58", wood: "#4A3018"}};
+
+module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIND = o.kind || "FOUNDER"; const c = C[dk ? "D" : "L"], id = "cg" + (dk ? "d" : "l"); seed(41);
+  let defs = lin(id + "sky", c.sky) + rad(id + "sun", [[0, c.sunGlow, .95], [.4, c.sunGlow, .4], [1, c.sunGlow, 0]]) + lin(id + "wat", c.water)
+    + lin(id + "haze", [[0, c.hazeA, 0], [.6, c.hazeA, dk ? .25 : .55], [1, c.hazeA, 0]]) + rad(id + "lamp", [[0, "#FFE27A", .9], [1, "#FFE27A", 0]])
+    + lin(id + "shine", [[0, "#FFFFFF", 0], [.5, "#FFFFFF", dk ? .35 : .6], [1, "#FFFFFF", 0]], 1, 0) + lin(id + "gold", [[0, c.goldHi], [.5, c.gold], [1, c.goldSh]], 1, 1);
+  let b = `<rect width="${W}" height="${H}" fill="url(#${id}sky)"/>`;
+  // ---------- sky ----------
+  if (dk) { let st = ""; for (let i = 0; i < 120; i++) st += circ(R(0, W), R(0, 380), R(.5, 1.5)); b += P(st, c.star, `opacity=".8"`); b += [[180, 50], [760, 90], [1120, 50], [560, 36], [980, 170], [880, 30]].map(([x, y], i) => AN("s-tw", P(sparkle(x, y, 7), c.star), `animation-delay:${-i * .7}s`)).join(""); }
+  const sx = 330, sy = 190;
+  b += `<circle cx="${sx}" cy="${sy}" r="330" fill="url(#${id}sun)"/>`;
+  let rays = "", rays2 = ""; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, a2 = a + .07; rays += poly([[sx + Math.cos(a) * 100, sy + Math.sin(a) * 100], [sx + Math.cos(a) * 360, sy + Math.sin(a) * 360], [sx + Math.cos(a2) * 360, sy + Math.sin(a2) * 360]]);
+    const b1 = a + .13, b2 = b1 + .02; rays2 += poly([[sx + Math.cos(b1) * 110, sy + Math.sin(b1) * 110], [sx + Math.cos(b1) * 300, sy + Math.sin(b1) * 300], [sx + Math.cos(b2) * 300, sy + Math.sin(b2) * 300]]); }
+  b += AN("s-spin", P(rays, c.sunGlow, `opacity="${dk ? .06 : .3}"`), "animation-duration:140s") + `<g class="sa" style="transform-origin:50% 50%;animation:s-spin 200s linear infinite reverse">${P(rays2, "#FFFFFF", `opacity="${dk ? .04 : .35}"`)}</g>`;
+  b += Sk(circ(sx, sy, 112) + circ(sx, sy, 128), c.sunGlow, 2, `opacity="${dk ? .3 : .55}"`);
+  if (dk) { defs += `<mask id="${id}mo"><rect width="${W}" height="${H}" fill="#fff"/><circle cx="${sx + 42}" cy="${sy - 14}" r="86" fill="#000"/></mask>`; b += `<g mask="url(#${id}mo)">${P(circ(sx, sy, 90), c.sun)}</g>`; }
+  else b += P(circ(sx, sy, 90), c.sun) + P(circ(sx, sy, 76), "#FFFBE6", `opacity=".6"`);
+  const cl = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${P("M-80 0C-82 -18 -60 -28 -44 -20C-38 -40 -8 -46 8 -30C20 -44 50 -40 54 -20C72 -24 88 -10 80 0Z", c.cloud, `opacity="${dk ? .8 : .95}"`)}${P("M-80 0C-68 -7 -46 -7 -34 -2C-18 -9 22 -9 38 -2C54 -9 74 -7 80 0Z", c.cloudSh)}${dk ? "" : Sk("M-44 -20C-38 -40 -8 -46 8 -30C20 -44 50 -40 54 -20", "#FFFFFF", 3, `opacity=".9"`)}</g>`;
+  b += AN("s-drift", cl(0, 96, 1.2), "animation-duration:150s;animation-delay:-30s") + AN("s-drift", cl(0, 170, .8), "animation-duration:120s;animation-delay:-80s") + AN("s-drift", cl(0, 60, .9), "animation-duration:170s;animation-delay:-125s");
+  // ---------- far range with distant golden ziggurats ----------
+  const r1 = ridge(392, [[26, 120, .4], [14, 46, 1.3]], 8), r2 = ridge(446, [[30, 160, 2.1], [12, 38, .2]], 8);
+  b += P(below(r1), c.far);
+  const zig = (x, y, s) => { let d = ""; for (let i = 0; i < 4; i++) d += rect(x - (40 - i * 9) * s, y - (i + 1) * 9 * s, (80 - i * 18) * s, 9 * s); return d + rect(x - 6 * s, y - 46 * s, 12 * s, 10 * s); };
+  b += P(zig(620, 388, 1) + zig(760, 372, .7) + zig(190, 386, .6), c.farGold, `opacity="${dk ? .7 : .9}"`);
+  b += [[620, 342], [760, 340]].map(([x, y], i) => AN("s-tw", P(sparkle(x, y, 6), "#FFFFFF"), `animation-delay:${-i * 1.6}s;animation-duration:4s`)).join("");
+  b += P(below(r2), c.far2);
+  let bumps = ""; r2.forEach((p, i) => { if (i % 2 === 0) bumps += circ(p[0], p[1] + 6, R(10, 18)); }); b += P(bumps, c.far2);
+  b += `<rect x="0" y="320" width="${W}" height="220" fill="url(#${id}haze)"/>`;
+  // ---------- the cliff with the golden mask and the falls ----------
+  const cliffTop = [[900, 640], [918, 420], [950, 340], [1010, 300], [1080, 282], [1160, 290], [1230, 272], [1300, 282], [1300, 660]];
+  b += P(poly(cliffTop), c.cliff) + P(poly([[1170, 300], [1230, 272], [1300, 282], [1300, 660], [1180, 660], [1200, 480]]), c.cliffSh) + P(poly([[918, 420], [950, 340], [1010, 300], [984, 380], [944, 470], [924, 560]]), c.jungleHi, `opacity=".25"`);
+  let ledges = ""; [[930, 440, 50], [946, 520, 44], [1206, 390, 70], [1214, 470, 60], [1230, 560, 60], [936, 600, 40]].forEach(([x, y, w]) => { ledges += seg(x, y, x + w, y + R(-5, 5)); }); b += Sk(ledges, c.cliffDk, 4, `opacity=".7"`);
+  let ctop = "", chi = ""; for (let x = 930; x < 1300; x += 26) { const y = yAt(cliffTop.slice(1, 8), x) + 2, t = canopy(x, y - 8, R(20, 30), 6); ctop += t.d; chi += t.hi; } b += P(ctop, c.jungle) + P(chi, c.jungleHi);
+  // vines with flowers hanging down the cliff
+  let cv = "", cf = ""; [[960, 330, 120], [1000, 300, 90], [1210, 290, 150], [1250, 280, 110]].forEach(([x, y, L]) => { cv += `M${x} ${y}q${n1(R(-8, 8))} ${L / 2} ${n1(R(-4, 4))} ${L}`; for (let k = 20; k < L; k += 26) cf += circ(x + R(-3, 3), y + k, 3.2); });
+  b += Sk(cv, c.jungleD, 2.4) + P(cf, c.flower);
+  // the giant golden mask set into the cliff
+  const mx = 1090, my = 372;
+  let mrays = "", mrays2 = ""; for (let i = 0; i < 16; i++) { const a = Math.PI + i / 15 * Math.PI, a1 = a - .08, a2 = a + .08, L = i % 2 ? 92 : 104, d = poly([[mx + Math.cos(a1) * 64, my + Math.sin(a1) * 64], [mx + Math.cos(a) * L, my + Math.sin(a) * L], [mx + Math.cos(a2) * 64, my + Math.sin(a2) * 64]]); if (i % 2) mrays2 += d; else mrays += d; }
+  b += P(ell(mx, my + 4, 108, 96), c.cliffDk, `opacity=".55"`);
+  b += P(mrays, c.gold) + P(mrays2, c.goldSh);
+  b += P(circ(mx, my, 70), c.goldDk) + P(circ(mx, my, 64), `url(#${id}gold)`);
+  b += Sk(circ(mx, my, 56), c.goldSh, 2.4) + P("M" + PT(mx - 46, my - 22) + "Q" + PT(mx - 26, my - 36) + " " + PT(mx - 8, my - 22) + "Q" + PT(mx - 26, my - 14) + " " + PT(mx - 46, my - 22) + "Z" + "M" + PT(mx + 46, my - 22) + "Q" + PT(mx + 26, my - 36) + " " + PT(mx + 8, my - 22) + "Q" + PT(mx + 26, my - 14) + " " + PT(mx + 46, my - 22) + "Z", c.goldDk);
+  b += AN("s-glow", P(circ(mx - 27, my - 23, 5) + circ(mx + 27, my - 23, 5), c.emerald), "--lo:.6;animation-duration:3s");
+  b += P(`M${mx - 7} ${my - 18}L${mx - 10} ${my + 4}Q${mx} ${my + 10} ${mx + 10} ${my + 4}L${mx + 7} ${my - 18}Z`, c.goldSh) + Sk(`M${mx - 40} ${my - 40}Q${mx - 26} ${my - 50} ${mx - 10} ${my - 40}M${mx + 40} ${my - 40}Q${mx + 26} ${my - 50} ${mx + 10} ${my - 40}`, c.goldDk, 3);
+  b += P(`M${mx - 26} ${my + 18}Q${mx} ${my + 12} ${mx + 26} ${my + 18}Q${mx + 20} ${my + 40} ${mx} ${my + 42}Q${mx - 20} ${my + 40} ${mx - 26} ${my + 18}Z`, c.goldDk) + P(`M${mx - 20} ${my + 22}Q${mx} ${my + 17} ${mx + 20} ${my + 22}Q${mx + 15} ${my + 36} ${mx} ${my + 37}Q${mx - 15} ${my + 36} ${mx - 20} ${my + 22}Z`, "#3A2208");
+  b += P(rect(mx - 46, my - 62, 92, 6), c.goldHi) + P([-36, -18, 0, 18, 36].map(x => circ(mx + x, my - 59, 3)).join(""), c.ruby);
+  b += AN("s-tw", P(sparkle(mx + 44, my - 46, 10), "#FFFFFF"), "animation-duration:3.6s");
+  // upper fall from the mouth into the basin, then the wide cascade to the river
+  const F1 = K.waterfall({id: id + "f1", x: mx, top: my + 30, bot: 486, w0: 30, w1: 40, n: 8, back: c.fallBack, mid: c.fallMid, front: c.fallFront, foam: c.foam, speed: 1.1});
+  const F2 = K.waterfall({id: id + "f2", x: mx, top: 506, bot: 628, w0: 150, w1: 176, n: 22, back: c.fallBack, mid: c.fallMid, front: c.fallFront, foam: c.foam, mist: c.mist, strands: [[-.72, .26], [-.2, .3], [.3, .26], [.76, .22]]});
+  defs += F1.defs + F2.defs;
+  b += F2.body;
+  // the gold basin
+  b += P(`M${mx - 96} 486H${mx + 96}L${mx + 88} 500Q${mx} 516 ${mx - 88} 500Z`, c.gold) + P(`M${mx - 96} 486H${mx + 96}L${mx + 92} 494H${mx - 92}Z`, c.goldHi) + P(`M${mx + 20} 494H${mx + 92}L${mx + 88} 500Q${mx + 50} 510 ${mx + 20} 512Z`, c.goldSh);
+  b += P([-70, -40, -10, 20, 50, 80].map(x => rect(mx + x - 4, 497, 8, 6)).join(""), c.goldDk, `opacity=".6"`) + P(ell(mx, 486, 92, 5), c.fallMid);
+  b += F1.body;
+  // a rainbow in the mist (by day)
+  if (!dk) b += AN("s-glow", ["#FF8A8A", "#FFC46A", "#FFF07A", "#8AE0A0", "#8AB8FF", "#B88AFF"].map((col, i) => Sk(`M${mx - 150 + i * 5} 640A${150 - i * 5} ${120 - i * 4} 0 0 1 ${mx + 150 - i * 5} 640`, col, 5, `opacity=".38"`)).join(""), "--lo:.4;animation-duration:6s");
+  // ---------- the far city on the hillside ----------
+  let fw2 = "", fd2 = ""; for (let i = 0; i < 16; i++) { const x = 560 + i * 26 + R(-6, 6), yb = 530 + R(-8, 8), w = R(16, 24), h = R(18, 46); fw2 += rect(x - w / 2, yb - h, w, h); if (i % 3 === 0) fd2 += `M${n1(x - w * .4)} ${n1(yb - h)}A${n1(w * .4)} ${n1(w * .4)} 0 0 1 ${n1(x + w * .4)} ${n1(yb - h)}Z`; else if (i % 3 === 1) fd2 += poly([[x - w * .5, yb - h], [x, yb - h - w * .8], [x + w * .5, yb - h]]); }
+  b += P(fw2, c.wallFar, `opacity=".95"`) + P(fd2, c.goldSh, `opacity=".8"`);
+  if (dk) { let fl = ""; for (let i = 0; i < 30; i++) fl += rect(R(560, 960), R(490, 528), 2.4, 3.4); b += P(fl, c.winLit, `opacity=".8"`); }
+  // jungle behind the city
+  let jb = "", jbh = ""; for (let x = 520; x < 940; x += 34) { const t = canopy(x, 548 + R(-6, 6), R(18, 26), 6); jb += t.d; jbh += t.hi; } b += P(jb, c.jungleD) + P(jbh, c.jungle);
+  // ---------- ground: grass bank and the gold plaza ----------
+  const top = [[1300, 618], [1150, 624], [1000, 632], [840, 650], [640, 662], [420, 668], [200, 670], [-20, 664]], bot = [[-20, 744], [220, 748], [460, 742], [700, 726], [900, 704], [1060, 680], [1200, 664], [1300, 662]];
+  const river = smooth(top, false) + "L" + smooth(bot, false).slice(1) + "Z";
+  b += P(poly([[500, 556], [940, 556], [1000, 616], [840, 652], [640, 666], [420, 672], [200, 676], [-20, 670], [-20, 600], [120, 590]]), c.grass);
+  b += P(poly([[60, 612], [610, 612], [640, 664], [420, 670], [200, 672], [40, 668]]), c.plaza);
+  let pl = ""; for (let y = 624; y < 670; y += 12) pl += seg(50, y, 640, y); for (let x = 80; x < 640; x += 36) pl += seg(x, 612, x - 8, 670); b += Sk(pl, c.plazaLn, 1.4, `opacity=".7"`);
+  // ---------- the city of domes and towers ----------
+  const bl = [[588, 560, 46, 64, 1], [640, 548, 40, 84, 3], [694, 562, 56, 56, 1], [752, 536, 36, 104, 2], [800, 560, 58, 54, 1], [858, 552, 44, 76, 3], [910, 566, 40, 48, 1],
+    [570, 604, 52, 46, 0], [628, 608, 60, 42, 1], [690, 600, 46, 62, 2], [748, 612, 58, 40, 0], [812, 606, 54, 52, 1], [872, 612, 50, 40, 0], [930, 614, 40, 36, 1]];
+  let walls = "", wsh = "", wins = "", domes = "", dsh = "", spires = "", trims = "", gardens = "", gflow = "";
+  bl.forEach(([x, yb, w, h, kind], j) => { walls += rect(x - w / 2, yb - h, w, h); wsh += rect(x + w * .22, yb - h, w * .28, h); trims += rect(x - w / 2 - 2, yb - h, w + 4, 4);
+    for (let r = 0; r < Math.floor((h - 14) / 18); r++) for (let k = -1; k <= 1; k += 2) { const wx = x + k * w * .2 - 4, wy = yb - h + 10 + r * 18; wins += `M${n1(wx)} ${n1(wy + 10)}V${n1(wy + 4)}Q${n1(wx)} ${n1(wy)} ${n1(wx + 4)} ${n1(wy)}Q${n1(wx + 8)} ${n1(wy)} ${n1(wx + 8)} ${n1(wy + 4)}V${n1(wy + 10)}Z`; }
+    if (kind === 1) { domes += `M${x - w * .44} ${yb - h}A${w * .44} ${w * .44} 0 0 1 ${x + w * .44} ${yb - h}Z`; dsh += `M${x + w * .1} ${yb - h}A${w * .44} ${w * .44} 0 0 0 ${x + w * .44} ${yb - h}A${w * .44} ${w * .44} 0 0 0 ${x + w * .1} ${yb - h - w * .42}Z`; spires += seg(x, yb - h - w * .44, x, yb - h - w * .44 - 12); }
+    else if (kind === 2) { domes += poly([[x - w * .5, yb - h], [x + w * .5, yb - h], [x, yb - h - w * 1.1]]); dsh += poly([[x, yb - h - w * 1.1], [x + w * .5, yb - h], [x + w * .1, yb - h]]); spires += seg(x, yb - h - w * 1.1, x, yb - h - w * 1.1 - 10); }
+    else if (kind === 3) { domes += `M${x - w * .5} ${yb - h}C${x - w * .5} ${yb - h - w * .5} ${x - w * .1} ${yb - h - w * .6} ${x} ${yb - h - w * 1.0}C${x + w * .1} ${yb - h - w * .6} ${x + w * .5} ${yb - h - w * .5} ${x + w * .5} ${yb - h}Z`; dsh += `M${x + w * .12} ${yb - h}C${x + w * .3} ${yb - h - w * .4} ${x + w * .1} ${yb - h - w * .6} ${x} ${yb - h - w * 1.0}C${x + w * .1} ${yb - h - w * .6} ${x + w * .5} ${yb - h - w * .5} ${x + w * .5} ${yb - h}Z`; }
+    else { domes += rect(x - w / 2 - 3, yb - h - 8, w + 6, 8) + rect(x - w / 2 + 2, yb - h - 15, 8, 7) + rect(x - 4, yb - h - 15, 8, 7) + rect(x + w / 2 - 10, yb - h - 15, 8, 7); gardens += ell(x - w * .3, yb - h - 8, 9, 6) + ell(x + w * .25, yb - h - 9, 10, 6); gflow += circ(x - w * .32, yb - h - 12, 2.2) + circ(x + w * .3, yb - h - 13, 2.2); }
+    if (j % 4 === 1) { gardens += ell(x - w / 2 - 2, yb - h * .45, 8, 5) + ell(x + w / 2 + 2, yb - h * .6, 7, 4.5); gflow += circ(x - w / 2 - 3, yb - h * .45 - 2, 2) + circ(x + w / 2 + 2, yb - h * .6 - 2, 2); } });
+  b += P(walls, c.wall) + P(wsh, c.wallSh) + P(trims, c.goldSh) + P(wins, dk ? c.winLit : c.win, dk ? "" : `opacity=".8"`) + P(domes, c.gold) + P(dsh, c.goldSh) + Sk(spires, c.goldDk, 2.4) + P(gardens, c.jungle) + P(gflow, c.flower);
+  // a gold sky-bridge between two towers, and banners on the towers
+  b += P(`M660 500Q697 482 734 500V506Q697 490 660 506Z`, c.gold) + Sk(`M660 494Q697 476 734 494`, c.goldDk, 1.6);
+  const flag = (x, y, col, d) => Sk(seg(x, y, x, y - 30), c.goldDk, 2) + AN("s-sway", P(`M${x} ${y - 30}h20l-5 6l5 6h-20Z`, col), `--a:6deg;animation-duration:1.8s;animation-delay:${d}s;transform-origin:0% 50%`);
+  b += flag(752, n1(536 - 104 - 36 * 1.1 - 8), c.banner1, 0) + flag(640, 548 - 84 - 40, c.banner2, -.6) + flag(858, 552 - 76 - 44, c.banner1, -1.1);
+  if (dk) b += AN("s-glow", P(bl.map(([x, yb, w, h]) => circ(x, yb - h * .5, w * .7)).join(""), `url(#${id}lamp)`, `opacity=".35"`), "--lo:.25;animation-duration:4s");
+  b += [[752, 392], [858, 434], [588, 476], [694, 500]].map(([x, y], i) => AN("s-tw", P(sparkle(x, y, 7), "#FFFFFF"), `animation-delay:${-i * .9}s;animation-duration:3.2s`)).join("");
+  // palms
+  const palm = (x, y, h, lean) => { const tx = x + lean, ty = y - h; let fr = ""; for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * .48, L = h * .5, ex = tx + Math.cos(a) * L, ey = ty + Math.sin(a) * L * .6 + L * .25;
+      fr += `M${tx} ${ty}Q${n1((tx + ex) / 2)} ${n1((ty + ey) / 2 - L * .3)} ${n1(ex)} ${n1(ey)}Q${n1((tx + ex) / 2 + 4)} ${n1((ty + ey) / 2 - L * .12)} ${tx} ${ty + 4}Z`; }
+    return Sk(`M${x} ${y}Q${x + lean * .2} ${y - h * .6} ${tx} ${ty}`, c.goldDk, 5) + AN("s-swayb", P(fr, c.jungle) + P(circ(tx, ty + 3, 4) + circ(tx + 5, ty + 5, 3.4), c.goldSh), `--a:3deg;animation-duration:${n1(4 + h / 40)}s`); };
+  b += [[548, 616, 84, 10], [664, 620, 70, -8], [784, 624, 76, 12], [968, 622, 84, -12]].map(q => palm(...q)).join("");
+  // ---------- the great pyramid ----------
+  const px = 320, pyB = 612, tiers = 7, th = 44; let pyr = "", pyrStatic = "", pclip = "";
+  { let riser = "", ledge = "", shade = "", under = "", frieze = "", fret = "", gemE = "", gemR = "";
+    for (let i = 0; i < tiers; i++) { const w = 470 - i * 56, yb = pyB - i * th, x0 = px - w / 2;
+      riser += rect(x0, yb - th, w, th); pclip += rect(x0, yb - th, w, th); ledge += rect(x0 - 5, yb - th, w + 10, 7); under += rect(x0, yb - 4, w, 4);
+      shade += poly([[px + w * .24, yb - th + 7], [x0 + w, yb - th + 7], [x0 + w, yb], [px + w * .3, yb]]);
+      frieze += rect(x0 + 6, yb - th + 13, w - 12, 20);
+      for (let x = x0 + 12; x < x0 + w - 22; x += 22) { if (Math.abs(x + 9 - px) < 58) continue; const yy = yb - th + 15;
+        if (i % 2 === 0) fret += `M${x} ${yy + 16}V${yy + 2}H${x + 16}V${yy + 12}H${x + 6}V${yy + 7}H${x + 11}`; else fret += circ(x + 9, yy + 8, 6) + `M${x + 9} ${yy + 2}V${yy + 14}M${x + 3} ${yy + 8}H${x + 15}`; }
+      gemE += circ(x0 + 3, yb - th + 22, 4); gemR += circ(x0 + w - 3, yb - th + 22, 4); }
+    pyrStatic += P(riser, c.gold) + P(frieze, c.goldHi, `opacity=".45"`) + P(shade, c.goldSh) + P(ledge, c.goldHi) + P(under, c.goldDk, `opacity=".5"`) + Sk(fret, c.goldDk, 2, `opacity=".6"`) + P(gemE, c.emerald) + P(gemR, c.ruby);
+    const sTop = pyB - tiers * th; pyrStatic += P(poly([[px - 44, pyB], [px + 44, pyB], [px + 30, sTop], [px - 30, sTop]]), c.stair);
+    let steps = ""; for (let y = sTop + 8; y < pyB; y += 8) { const t = (y - sTop) / (pyB - sTop), hw = 30 + 14 * t; steps += seg(px - hw, y, px + hw, y); } pyrStatic += Sk(steps, c.goldSh, 1.5, `opacity=".7"`);
+    pyrStatic += P(poly([[px - 54, pyB], [px - 44, pyB], [px - 30, sTop], [px - 38, sTop]]) + poly([[px + 44, pyB], [px + 54, pyB], [px + 38, sTop], [px + 30, sTop]]), c.goldDk);
+    const ty = sTop; pclip += rect(px - 72, ty - 84, 144, 84);
+    pyrStatic += P(rect(px - 66, ty - 74, 132, 74), c.gold) + P(rect(px + 22, ty - 74, 44, 74), c.goldSh) + P(rect(px - 72, ty - 84, 144, 12), c.goldHi) + P(rect(px - 72, ty - 74, 144, 3), c.goldDk, `opacity=".5"`);
+    pyrStatic += P([-56, -40, 32, 48].map(x => rect(px + x, ty - 70, 8, 70)).join(""), c.goldHi) + P([-56, -40, 32, 48].map(x => rect(px + x + 5, ty - 70, 3, 70)).join(""), c.goldSh);
+    pyrStatic += P(`M${px - 20} ${ty}V${ty - 42}Q${px - 20} ${ty - 60} ${px} ${ty - 60}Q${px + 20} ${ty - 60} ${px + 20} ${ty - 42}V${ty}Z`, c.goldDk) + P(`M${px - 15} ${ty}V${ty - 40}Q${px - 15} ${ty - 54} ${px} ${ty - 54}Q${px + 15} ${ty - 54} ${px + 15} ${ty - 40}V${ty}Z`, dk ? "#FFCF5A" : c.door);
+    pyrStatic += P(poly([[px - 56, ty - 84], [px + 56, ty - 84], [px + 34, ty - 126], [px - 34, ty - 126]]), c.gold) + P(poly([[px + 10, ty - 84], [px + 56, ty - 84], [px + 34, ty - 126], [px + 8, ty - 126]]), c.goldSh);
+    let lat = ""; for (let k = 0; k < 4; k++) lat += rect(px - 36 + k * 20, ty - 116, 10, 22); pyrStatic += P(lat, dk ? "#FFD86A" : c.goldDk, `opacity=".75"`);
+    pyrStatic += P(circ(px, ty - 148, 26), c.goldHi) + P(circ(px, ty - 148, 17), c.gold) + P(circ(px - 6, ty - 151, 2.8) + circ(px + 6, ty - 151, 2.8) + `M${px - 7} ${ty - 142}Q${px} ${ty - 136} ${px + 7} ${ty - 142}Z`, c.goldDk) + P(circ(px, ty - 165, 4), c.ruby);
+    let sunr = ""; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; sunr += poly([[px + Math.cos(a - .13) * 28, ty - 148 + Math.sin(a - .13) * 28], [px + Math.cos(a) * 40, ty - 148 + Math.sin(a) * 40], [px + Math.cos(a + .13) * 28, ty - 148 + Math.sin(a + .13) * 28]]); }
+    pyr = AN("s-spin", P(sunr, c.goldHi), "animation-duration:30s") + pyrStatic;
+    defs += `<clipPath id="${id}pc"><path d="${pclip}"/></clipPath>`;
+    pyr += `<g clip-path="url(#${id}pc)">${AN("s-shine", P(`M${px - 40} ${pyB + 20}L${px + 20} ${pyB + 20}L${px + 120} ${ty - 200}L${px + 60} ${ty - 200}Z`, `url(#${id}shine)`))}</g>`;
+    pyr += [[px - 233, pyB - 22], [px + 233, pyB - 22], [px - 177, pyB - 110], [px + 177, pyB - 154], [px - 121, pyB - 198], [px + 93, pyB - 242]].map(([x, y], i) => AN("s-tw", P(sparkle(x, y, 8), "#FFFFFF"), `animation-delay:${-i * .7}s;animation-duration:3.4s`)).join("");
+    [[-70, c.banner1], [60, c.banner2]].forEach(([dx, col], i) => { pyr += AN("s-sway", P(`M${px + dx} ${ty - 72}h10v40l-5 -6l-5 6Z`, col) + P(rect(px + dx, ty - 72, 10, 4), c.goldHi), `--a:4deg;animation-duration:3s;animation-delay:${-i}s`); });
+    pyr += [0, -2.4, -4.8].map(d => AN("s-rise", P(circ(px, ty - 128, 7) + circ(px + 6, ty - 134, 5), dk ? "#8A86B8" : "#FFFFFF", `opacity=".5"`), `animation-delay:${d}s;animation-duration:7.2s;--h:-110px`)).join("");
+    if (dk) pyr += AN("s-glow", P(circ(px, ty - 30, 50), `url(#${id}lamp)`), "--lo:.5");
+  }
+  b += pyr;
+  // feathered-serpent heads at the foot of the stair
+  const serp = (x, flip) => `<g transform="translate(${x} ${pyB}) scale(${flip ? -1 : 1} 1)">${P("M0 0V-26H14C26 -26 34 -20 36 -10H40V0Z", c.gold)}${P("M14 -26C26 -26 34 -20 36 -10H40V0H24Z", c.goldSh)}${P(circ(16, -16, 3.4), c.goldDk)}${P(circ(16, -16, 1.6), c.emerald)}${P("M30 0L32 -6L34 0Z M36 0L37.5 -5L39 0Z", "#FFFFFF")}${P("M2 -26C-2 -40 6 -48 14 -44C10 -40 10 -34 12 -26Z", c.banner1)}${P("M8 -26C8 -38 16 -44 22 -40C18 -36 18 -30 18 -26Z", c.banner2)}</g>`;
+  b += serp(px + 54, false) + serp(px - 54, true);
+  // braziers with flames on the plaza
+  [[px - 100, pyB + 10], [px + 100, pyB + 10], [px - 210, pyB + 10], [px + 210, pyB + 10]].forEach(([x, y], i) => { b += P(poly([[x - 12, y - 18], [x + 12, y - 18], [x + 6, y], [x - 6, y]]), c.goldDk) + P(rect(x - 14, y - 22, 28, 5), c.gold);
+    b += AN("s-flick", P(`M${x} ${y - 50}C${x + 10} ${y - 38} ${x + 12} ${y - 28} ${x + 6} ${y - 22}H${x - 6}C${x - 12} ${y - 28} ${x - 10} ${y - 38} ${x} ${y - 50}Z`, "#FF9A3D") + P(`M${x} ${y - 40}C${x + 6} ${y - 32} ${x + 6} ${y - 26} ${x + 3} ${y - 22}H${x - 3}C${x - 6} ${y - 26} ${x - 6} ${y - 32} ${x} ${y - 40}Z`, "#FFE27A"), `animation-delay:${n1(-i * .7)}s`);
+    if (dk) b += AN("s-glow", P(circ(x, y - 34, 36), `url(#${id}lamp)`), "--lo:.5;animation-duration:2.4s"); });
+  // ---------- the river ----------
+  defs += `<clipPath id="${id}rc"><path d="${river}"/></clipPath>`;
+  b += P(river, `url(#${id}wat)`);
+  b += `<g clip-path="url(#${id}rc)"><g opacity="${dk ? .3 : .28}" transform="translate(0 ${2 * 640}) scale(1 -1)">${pyrStatic}</g>${P(rect(mx - 90, 640, 180, 60), c.fallFront, `opacity=".3"`)}</g>`;
+  let sh = ""; for (let i = 0; i < 40; i++) { const x = R(20, 1200), yt = yAt(top.slice().reverse(), x) + 6, yb2 = yAt(bot, x) - 6; if (yb2 > yt) { const y = R(yt, yb2), l = R(18, 52); sh += AN("s-shim", Sk(seg(x, y, x + l, y), "#FFFFFF", 2.4, `opacity=".9"`), `animation-delay:${n1(-R(0, 4))}s;--sx:${n1(R(6, 16))}px`); } }
+  b += sh;
+  // steps from the plaza down into the water
+  let gh = ""; for (let k = 0; k < 4; k++) gh += rect(px - 80 + k * 6, 664 + k * 7, 160 - k * 12, 7); b += P(gh, c.gold) + Sk(gh, c.goldDk, 1, `opacity=".4"`);
+  // boats
+  const boat = (x, y, s, sail) => `<g transform="translate(${x} ${y}) scale(${s})">${P("M-62 -6H62C52 12 30 18 0 18C-30 18 -52 12 -62 -6Z", c.goldDk)}${P("M-62 -6H62C58 0 54 4 48 6H-48C-54 4 -58 0 -62 -6Z", c.goldHi)}${P("M58 -6C66 -16 72 -26 70 -34C64 -26 58 -18 50 -6Z", c.gold)}${P("M-58 -6C-66 -16 -72 -26 -70 -34C-64 -26 -58 -18 -50 -6Z", c.gold)}${sail ? `${Sk("M0 -6V-92", c.goldDk, 3.4)}${P("M4 -88C34 -70 44 -40 40 -14H4Z", dk ? "#E8C46A" : "#FFF3CF")}${P("M-4 -80C-26 -62 -34 -38 -30 -14H-4Z", dk ? "#D9B05A" : "#FFE6A8")}${P(circ(22, -46, 9), c.gold)}${P("M3 -92L22 -86L3 -80Z", c.banner1)}` : `${P(rect(-24, -24, 48, 18), c.banner1)}${P(poly([[-30, -24], [0, -40], [30, -24]]), c.gold)}`}${P(circ(-30, -1, 3) + circ(-10, -1, 3) + circ(10, -1, 3) + circ(30, -1, 3), c.goldSh)}</g>`;
+  b += AN("s-bob", boat(740, 704, 1, true), "--b:-5px;animation-duration:4.5s") + AN("s-bob", boat(540, 724, .6, false), "--b:-4px;animation-duration:5.2s;animation-delay:-2s");
+  b += AN("s-tw", P(sparkle(786, 652, 9), "#FFFFFF"), "animation-duration:3s;animation-delay:-1s");
+  const lotus = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${P(ell(0, 4, 26, 7), dk ? "#1E4A30" : "#5DA86A")}${P("M0 -2C-6 -14 -4 -24 0 -30C4 -24 6 -14 0 -2Z", c.goldHi)}${P("M-2 0C-14 -6 -20 -16 -20 -22C-12 -20 -4 -12 -2 0ZM2 0C14 -6 20 -16 20 -22C12 -20 4 -12 2 0Z", c.gold)}${P("M-2 2C-16 2 -24 -4 -28 -10C-18 -10 -8 -6 -2 2ZM2 2C16 2 24 -4 28 -10C18 -10 8 -6 2 2Z", c.goldSh)}</g>`;
+  b += [[120, 712, .9], [250, 730, .7], [430, 734, .8], [630, 716, .6], [930, 694, .7], [1190, 676, .6]].map(([x, y, s2], i) => AN("s-bob", lotus(x, y, s2), `--b:-3px;animation-duration:${n1(5 + i * .7)}s;animation-delay:${-i}s`)).join("");
+  if (dk) { let fl = ""; for (let i = 0; i < 7; i++) { const x = R(80, 1180), y = R(690, 736); fl += AN("s-bob", P(circ(x, y - 6, 22), `url(#${id}lamp)`) + P(`M${n1(x - 7)} ${n1(y)}h14l-2 -12h-10Z`, "#FFD86A") + P(rect(x - 8, y, 16, 3), c.goldDk), `--b:-4px;animation-duration:${n1(R(4, 6))}s;animation-delay:${n1(-R(0, 4))}s`); } b += fl; }
+  // ---------- the near bank ----------
+  b += P(smooth(bot, false) + `L1300 820L-20 820Z`, c.bank);
+  b += `<g transform="translate(250 776)">${P("M-44 0V-34H44V0Z", c.wood)}${P(rect(-44, -34, 88, 6) + rect(-44, -6, 88, 6) + rect(-6, -34, 12, 34), c.gold)}
+    ${P("M-46 -36C-44 -62 44 -62 46 -36L40 -40C36 -56 -36 -56 -40 -40Z", c.goldSh)}${P("M-40 -40C-36 -50 36 -50 40 -40Z", "#3A2208")}
+    ${P("M-40 -40C-30 -54 -6 -58 0 -50C10 -60 32 -54 40 -40Z", c.gold)}${P(circ(-20, -50, 7) + circ(-2, -56, 7) + circ(16, -52, 7) + circ(30, -46, 6) + circ(-32, -44, 6), c.goldHi)}${P(circ(-20, -50, 3) + circ(16, -52, 3), c.goldSh)}
+    ${P("M8 -60L14 -54L8 -48L2 -54Z", c.ruby)}${P("M-12 -60L-7 -55L-12 -50L-17 -55Z", c.emerald)}${P(rect(-5, -22, 10, 10), c.goldDk)}
+    ${P(ell(-58, 4, 12, 4) + ell(-44, 6, 10, 3.6) + ell(56, 4, 12, 4) + ell(62, 0, 9, 3.4), c.gold)}${Sk(ell(-58, 4, 12, 4) + ell(56, 4, 12, 4), c.goldDk, 1)}</g>`;
+  b += [[244, 718], [266, 712], [228, 726]].map(([x, y], i) => AN("s-tw", P(sparkle(x, y, 7), "#FFFFFF"), `animation-delay:${n1(-i * 1.1)}s;animation-duration:2.8s`)).join("");
+  if (dk) b += AN("s-glow", P(circ(250, 720, 50), `url(#${id}lamp)`), "--lo:.4");
+  // the founder stela: a tall gold tablet with an emerald and a border
+  b += `<g transform="translate(960 778)">${P("M-48 4V-96Q-48 -118 0 -122Q48 -118 48 -96V4Z", c.goldDk)}${P("M-42 0V-94Q-42 -112 0 -116Q42 -112 42 -94V0Z", c.gold)}${P("M8 0V-115Q42 -110 42 -94V0Z", c.goldSh)}
+    ${Sk("M-34 -6V-90Q-34 -104 0 -108Q34 -104 34 -90V-6Z", c.goldDk, 1.6, `opacity=".6"`)}${P(circ(0, -94, 9), c.goldHi)}${P(circ(0, -94, 4.4), c.emerald)}
+    <text x="0" y="-64" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="700" font-size="9.5" letter-spacing="2" fill="${c.goldDk}">${KIND}</text><text x="0" y="-36" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="800" font-size="24" fill="${c.goldDk}">Nº ${NO}</text><text x="0" y="-22" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="700" font-size="8.5" letter-spacing="1.5" fill="${c.goldDk}">OF ${OF}</text>${P(rect(-24, -15, 48, 3), c.goldDk)}${P(rect(-58, -2, 116, 8), c.goldDk)}</g>`;
+  b += AN("s-tw", P(sparkle(992, 672, 10), "#FFFFFF"), "animation-duration:2.6s");
+  // ---------- jungle framing ----------
+  const leaf = (x, y, L, w, a, col, hi) => { const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12, ww = w * Math.sin(Math.PI * Math.pow(t, .75)); pts.push([t * L, -ww]); } for (let i = 11; i > 0; i--) { const t = i / 12, ww = w * Math.sin(Math.PI * Math.pow(t, .75)); pts.push([t * L, ww]); }
+    const ca = Math.cos(a), sa = Math.sin(a), tr = pts.map(([u, v]) => [x + u * ca - v * sa, y + u * sa + v * ca]); let vein = ""; for (let i = 1; i < 6; i++) { const t = i / 6, u = t * L, ww = w * Math.sin(Math.PI * Math.pow(t, .75)) * .8; vein += seg(x + u * ca, y + u * sa, x + (u + ww * .5) * ca - ww * sa, y + (u + ww * .5) * sa + ww * ca) + seg(x + u * ca, y + u * sa, x + (u + ww * .5) * ca + ww * sa, y + (u + ww * .5) * sa - ww * ca); }
+    return P(poly(tr), col) + Sk(seg(x, y, x + L * ca, y + L * sa) + vein, hi, 2, `opacity=".6"`); };
+  b += AN("s-swayb", leaf(-20, 820, 230, 50, -1.1, c.leaf, c.leafHi) + leaf(-10, 830, 260, 56, -.62, c.leaf2, c.leafHi) + leaf(30, 830, 190, 42, -.22, c.leaf, c.leafHi), "--a:2deg;animation-duration:5s");
+  b += AN("s-swayb", leaf(1300, 830, 240, 52, -2.1, c.leaf2, c.leafHi) + leaf(1290, 830, 260, 54, -2.55, c.leaf, c.leafHi) + leaf(1270, 840, 180, 38, -2.95, c.leaf2, c.leafHi), "--a:2deg;animation-duration:6s;animation-delay:-2s");
+  const vine = (x, len, d) => { let lv = "", fl = ""; for (let y = 20; y < len; y += 26) { lv += ell(x + (y % 52 ? 9 : -9), y, 8, 4.4); if (y % 78 === 46) fl += circ(x + (y % 52 ? -6 : 6), y + 6, 4) + circ(x + (y % 52 ? -10 : 10), y + 3, 3); }
+    return AN("s-sway", Sk(`M${x} -10Q${x + 12} ${len / 2} ${x} ${len}`, c.jungleD, 3) + P(lv, c.jungle) + P(fl, c.flower) + P(circ(x, len + 4, 5), c.flower2), `--a:2deg;animation-delay:${d}s;animation-duration:4.4s`); };
+  b += vine(40, 210, 0) + vine(84, 150, -1.4) + vine(1196, 180, -2) + vine(1240, 250, -.6);
+  const bfly = (x, y, d) => AN("s-bob", `<g transform="translate(${x} ${y})">${AN("s-flap", P("M0 0C-6 -12 -16 -14 -18 -6C-18 0 -8 2 0 0Z M0 0C6 -12 16 -14 18 -6C18 0 8 2 0 0Z", c.goldHi) + P("M0 0C-4 6 -12 10 -14 6C-14 2 -6 0 0 0Z M0 0C4 6 12 10 14 6C14 2 6 0 0 0Z", c.gold), "animation-duration:.35s")}${Sk(seg(0, -4, 0, 4), c.goldDk, 1.6)}</g>`, `--b:-18px;animation-duration:${n1(3 + d)}s;animation-delay:${-d}s`);
+  b += bfly(180, 560, 0) + bfly(1010, 560, 1.2) + bfly(470, 470, 2.1);
+  const macaw = (col, wing) => `${P("M0 0C6 -3 12 -2 16 0C12 2 6 3 0 0Z", col)}${P("M0 0L-22 3L-1 2Z", col)}${AN("s-flap", P("M4 -1C6 -10 10 -16 14 -18C13 -10 11 -4 8 -1Z", wing))}${P(circ(15, -.6, 1), "#fff")}${P("M16 0L19 1L16 2Z", c.goldDk)}`;
+  b += [[150, 0, 1.8, c.bird1, "#FFC83D"], [110, -12, 1.4, c.bird2, "#FFE27A"], [200, -24, 1.6, c.bird1, "#3A78C8"]].map(([y, d, s, col, wg], i) => AN("s-fly", `<g transform="translate(0 ${y}) scale(${s})">${macaw(col, wg)}</g>`, `animation-delay:${d}s;animation-duration:${30 + i * 6}s`)).join("");
+  let dust = ""; for (let i = 0; i < 48; i++) { const x = R(120, 1200), y = R(420, 660); dust += AN("s-rise", P(circ(x, y, R(1.2, 3)), c.dust), `animation-delay:${n1(-R(0, 9))}s;animation-duration:${n1(R(7, 11))}s;--h:${n1(-R(140, 300))}px`); }
+  b += dust;
+  if (dk) { let ff = ""; for (let i = 0; i < 22; i++) ff += AN("s-glow", P(circ(R(40, 1240), R(560, 790), 2.6), "#FFE27A"), `animation-delay:${n1(-R(0, 3))}s`); b += ff; }
+  return svg(b, defs, "City of Gold: a golden pyramid, a waterfall from a golden mask, and a city of gold in the jungle");
+};

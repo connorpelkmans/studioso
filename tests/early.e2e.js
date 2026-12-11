@@ -47,6 +47,7 @@ async function open(browser, early, settings){
   const ctx = await browser.newContext({serviceWorkers: "block", viewport: {width: 390, height: 844}});
   await ctx.route(SB + "/**", handle);
   await ctx.addInitScript(([sb, sess, settings]) => {
+    window.__SB_TEST = true;   // (window.__sbOwns, for the Founder and Early Supporter themes)
     if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1");
     localStorage.setItem("studioso:sb", JSON.stringify({url: sb, key: "anon-key"}));
     localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1");
@@ -88,12 +89,17 @@ const FOUNDER = {on: true, founders: 10, supporters: 100, foundersLeft: 7, suppo
     await closeAll(page);
     await act(page, "plan-open"); await page.waitForTimeout(400);
     ok(!/Founder|Early Supporter/.test(await sheet(page)), "with the program off the Pro sheet says nothing about it");
+    ok(await page.evaluate(() => !["cityofgold", "dragonpeak", "atlantis"].some(id => SBUI.themeRank(id) < 1e6 || __sbOwns("skin", id))), "someone who isn't a Founder or Early Supporter doesn't have their themes, even on Pro");
     await ctx.close();
 
     // A Founder whose Pro has ended
     ({ctx, page, errs} = await open(browser, JSON.parse(JSON.stringify(FOUNDER))));
     ok(await page.evaluate(() => SBEARLY.kind()) === "founder", "the app knows this account is a Founder");
-    ok(await page.evaluate(() => /Founder #3/.test(document.body.innerText)), "a one-time welcome says Founder #3");
+    await page.waitForSelector("#qod .wp-f", {timeout: 8000}).catch(() => {});
+    ok(await page.evaluate(() => { const q = document.querySelector("#qod"); return !!q && /Dear Founder No\. 03,/.test(q.innerText) && /City of Gold/.test(q.innerText) && /No\. 03 of 10/.test(q.innerText); }), "a one-time welcome opens the gates for Founder No. 03, with their three themes");
+    // the Founder and Early Supporter themes: in the app for a Founder, theirs without Pro, with their number in the scene
+    ok(await page.evaluate(() => ["cityofgold", "dragonpeak", "atlantis"].every(id => SBUI.themeRank(id) < 1e6 && __sbOwns("skin", id))), "a Founder has City of Gold, Dragon's Peak and Atlantis, without Pro");
+    ok(await page.evaluate(() => JSON.stringify(SBEARLY.plaque("dragonpeak")) === JSON.stringify({kind: "founder", no: 3})), "their number goes in the scenes");
     await closeAll(page);
     await act(page, "plan-open"); await page.waitForTimeout(400);
     t = await sheet(page);

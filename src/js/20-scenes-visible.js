@@ -34,6 +34,23 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
       for (let i = SKINS.length - 1; i >= 0; i--) if (hidden.has(SKINS[i].id)) stash.unshift(SKINS.splice(i, 1)[0]);
     }
   }
+  // Founder and Early Supporter themes (20-scenes-maj-founders.js) are never sold and aren't part of Pro: they're in the app, with
+  // their companions, only for the members who have them (99-early.js answers; until it has, what it kept on this device last time)
+  const exStash = [], EXCL = typeof FOUNDER_EXCLUSIVE !== "undefined" ? FOUNDER_EXCLUSIVE : {};
+  const exMine = k => { try {
+    if (window.SBEARLY && SBEARLY.has) return SBEARLY.has(k);
+    const c = JSON.parse(localStorage.getItem("studyboard:early") || "null"), d = c && c.d;
+    return !!(d && d.member && (k === "early" || d.founder));
+  } catch (e) { return false; } };
+  function exSync(){
+    let moved = false;
+    for (let i = SKINS.length - 1; i >= 0; i--) { const s = SKINS[i]; if (EXCL[s.id] && !exMine(EXCL[s.id])) { exStash.unshift(SKINS.splice(i, 1)[0]); moved = true; } }
+    for (let i = exStash.length - 1; i >= 0; i--) { const s = exStash[i]; if (exMine(EXCL[s.id])) { exStash.splice(i, 1); if (!SKINS.some(x => x.id === s.id)) SKINS.push(s); moved = true; } }
+    if (moved) { const rank = (s, i) => order.has(s.id) ? order.get(s.id) : 1e6 + i; SKINS.map((s, i) => [rank(s, i), s]).sort((a, b) => a[0] - b[0]).forEach(([, s], i) => { SKINS[i] = s; }); }
+    return moved;
+  }
+  exSync();
+  hook("early-changed", () => { exSync(); });
   const saved = () => { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; } };
   const save = v => { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch (e) {} };
   show(!!(saved() && saved().on));
@@ -63,7 +80,7 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
     else if (was) { save(null); changed(false); }
   });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && uid && Date.now() - checkedAt > 10 * 60e3) check(); });
-  window.SBThemes = {hidden: () => HIDDEN_THEMES.slice(), all: () => all, check};
+  window.SBThemes = {hidden: () => HIDDEN_THEMES.slice(), all: () => all, check, exclusiveSync: exSync, anyExclusive: () => Object.keys(EXCL).length > 0};
   if (window.__SB_TEST) window.SBThemes.fake = (c, u) => { fake = {sb: c, user: u}; scheduleRender(); };
 })();
 

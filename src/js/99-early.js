@@ -14,10 +14,25 @@ var SBEARLY = null;
 
   // The last answer, per account (so badges and kept themes work offline)
   let E = (() => { const c = read(K); return c && c.d && typeof c.d === "object" ? c : {uid: null, d: null, at: 0}; })();
-  const mine = () => (E.d && E.d.member && E.uid && E.uid === uidNow()) ? E.d : null;
+  // (until the sign-in is back after a start, the account from last time stands in: its themes don't blink off and on)
+  const who = () => { const u = uidNow(); if (u) return u; try { return typeof PLAN !== "undefined" && PLAN && PLAN.standIn ? PLAN.standIn() || null : null; } catch (e) { return null; } };
+  const mine = () => (E.d && E.d.member && E.uid && E.uid === who()) ? E.d : null;
   const status = () => E.d || {on: false};
   const kind = () => { const d = mine(); return d ? (d.founder ? "founder" : "early") : null; };
-  const keeps = id => { const d = mine(); return !!d && Array.isArray(d.keep) && d.keep.includes(id); };
+  // (a theme of theirs: the one picked from a Founder's suggestions, or a Founder or Early Supporter theme; 20-packs.js keeps its pack)
+  const keeps = id => { const d = mine(); if (!d) return false; const ex = typeof FOUNDER_EXCLUSIVE !== "undefined" ? FOUNDER_EXCLUSIVE[id] : ""; return (!!ex && has(ex)) || (Array.isArray(d.keep) && d.keep.includes(id)); };
+  // The Founder and Early Supporter themes (20-scenes-maj-founders.js): "founder" is City of Gold's, the first 10 on Yearly;
+  // "early" is Dragon's Peak's and Atlantis's, every Founder and Early Supporter
+  const has = k => { const d = mine(); return !!d && (k === "early" ? true : k === "founder" ? !!d.founder : false); };
+  // The number in a theme's scene: a Founder's number (of 10) in all three, an Early Supporter's (of 100) in theirs
+  const plaque = id => {
+    const d = mine(), ex = typeof FOUNDER_EXCLUSIVE !== "undefined" ? FOUNDER_EXCLUSIVE[id] : "";
+    if (!d || !ex) return null;
+    if (d.founder && d.founderNumber) return {kind: "founder", no: d.founderNumber};
+    if (ex === "early" && d.number) return {kind: "early", no: d.number};
+    return null;
+  };
+  const ready = () => !!E.d && E.uid === uidNow();
 
   let loading = false, lastLoad = 0;
   async function load(force){
@@ -39,7 +54,9 @@ var SBEARLY = null;
     finally { loading = false; }
     if (JSON.stringify([kind(), (mine() || {}).keep, status().foundersLeft, status().supportersLeft, (mine() || {}).codes, (mine() || {}).themes]) !== before) {
       fire("early-changed", kind());
+      // (a theme with the number in it is drawn again with the right number: 20-scenes.js's sigOf)
       try { if (typeof applySkin === "function") applySkin(); } catch (e) {}
+      try { if (typeof renderSkinArt === "function") renderSkinArt(); } catch (e) {}
       if (dlg.open && dlg.querySelector(".plan-sheet") && typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("");
       scheduleRender();
     }
@@ -124,19 +141,23 @@ var SBEARLY = null;
     });
   }
 
-  /* A one-time hello when someone gets a place */
+  /* A one-time hello when someone gets a place: the Founder's gates and letter, or the Early Supporter's two themes (99-welcome.js).
+     Seen once per account and place (":2", the popups with the themes: shown again to members who saw the first, plainer one) */
+  let welcomeT = 0;
   function welcome(){
     const d = mine(), uid = uidNow();
-    if (!d || !uid || typeof qodPop !== "function") return;
-    const seen = read(K_SEEN) || {}, key = uid + ":" + (d.founder ? "founder" : "early");
+    if (!d || !uid || !window.SBWELCOME) return;
+    const seen = read(K_SEEN) || {}, key = uid + ":" + (d.founder ? "founder" : "early") + ":2";
     if (seen[key]) return;
-    seen[key] = Date.now(); if (d.founder) seen[uid + ":early"] = Date.now(); write(K_SEEN, seen);
-    const f = !!d.founder;
-    setTimeout(() => qodPop(`<div class="qod-eyebrow">${f ? "Founder" : "Early Supporter"}</div><div style="display:flex;justify-content:center;margin:4px 0 8px">${f ? ROSETTE(56) : SEEDLING(52)}</div>
-      <h2 id="qodT">${f ? `You're Founder #${esc(d.founderNumber || "")}!` : `You're Early Supporter #${esc(d.number || "")}!`}</h2>
-      <p class="qod-q" style="font-size:1.02rem">${f ? "You're one of the first 10 people to back Studyboard on a longer plan." : "You're one of Studyboard's first 100 Pro members."}</p>
-      <p class="mini">${f ? "A Founder badge for your groups, a theme you get to suggest (and keep), and" : "An Early Supporter badge for your groups, and"} ${(d.codes || []).length ? `${(d.codes || []).length} month${(d.codes || []).length === 1 ? "" : "s"} of Pro to give friends.` : "our thanks."} It's all in Settings, Studyboard Pro.</p>
-      <div class="qod-foot"><button type="button" class="btn" data-qod-close data-act="plan-open">See It All</button><button type="button" class="btn primary" data-qod-close data-act="early-badge-on">Show My Badge</button></div>`, "reward"), 900);
+    if ((typeof inPreview === "function" && inPreview()) || dlg.open || document.getElementById("qod") || document.hidden || (window.SBOB && SBOB.pending && SBOB.pending())) { clearTimeout(welcomeT); welcomeT = setTimeout(welcome, 4000); return; }
+    seen[key] = Date.now(); if (d.founder) seen[uid + ":early:2"] = Date.now(); write(K_SEEN, seen);
+    clearTimeout(welcomeT); welcomeT = setTimeout(() => { if (mine()) SBWELCOME.member(mine()); }, 900);
+  }
+  // Put On (the popups' button): the theme goes on, and its pack is fetched if it isn't here yet
+  function wear(id){
+    if (!id || !(typeof owns === "function" && owns("skin", id))) return;
+    try { saveStyle({skin: id}); applySkin(); } catch (e) {}
+    try { if (window.SBSCENE && SBSCENE.load) Promise.resolve(SBSCENE.load(id)).then(ok => { if (ok && styleCfg().skin === id) applySkin(); }); } catch (e) {}
   }
 
   async function copy(code){
@@ -148,6 +169,7 @@ var SBEARLY = null;
       case "early-copy": copy(id); return true;
       case "early-share": navigator.share({title: "A month of Studyboard Pro", text: `Here's a month of Studyboard Pro on me. In Studyboard, open Settings, Studyboard Pro, Redeem a Code, and type ${id}`}).catch(() => {}); return true;
       case "early-themes": themesSheet(); return true;
+      case "early-wear": wear(id); return true;
       case "early-badge-on": if (!S().badge) { state.settings = Object.assign({}, state.settings, {badge: true}); saveSettings(); fire("pro-badge", true); } toast("Your badge shows in your groups."); return true;
     }
     return false;
@@ -184,6 +206,6 @@ var SBEARLY = null;
 `;
   document.head.appendChild(css);
 
-  SBEARLY = {kind, keeps, status, mine, sheetHtml, themesSheet, refresh: () => load(true)};
+  SBEARLY = {kind, keeps, has, plaque, ready, status, mine, sheetHtml, themesSheet, refresh: () => load(true)};
   window.SBEARLY = SBEARLY;
 })();

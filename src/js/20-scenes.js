@@ -412,13 +412,17 @@
     const k = Math.max(0.8, Math.min(3, desk ? Math.min(W / 1200, H / 800) : Math.min(W / 390, H / 760)));
     return {side, foot, W, H, desk, k, bw: Math.round(W / k), bh: Math.round(H / k)};
   }
-  const sigOf = (id, dk, g) => [id, dk, g.side, g.foot, g.W, g.H].join("|");
+  // (a Founder or Early Supporter theme has its member's number in it: a new number is a new scene)
+  const plaqueOf = id => { try { const p = window.SBEARLY && SBEARLY.plaque ? SBEARLY.plaque(id) : null; return p ? p.kind + p.no : ""; } catch (e) { return ""; } };
+  const sigOf = (id, dk, g) => [id, dk, g.side, g.foot, g.W, g.H, plaqueOf(id)].join("|");
 
   let blurN = 0;
   function layerHtml(Ly, pad, v, k){
     let inner = "";
     "abcdefghijklmnopABCDEFGHIJKLMNOP".split("").forEach(key => { if (Ly[key] && Ly[key].d) inner += `<path d="${Ly[key].d}" fill="${Ly[key].c}"/>`; });
     ["s", "t"].forEach(key => { if (Ly[key].d) inner += `<path d="${Ly[key].d}" fill="none" stroke="${Ly[key].c}" stroke-width="${Ly[key].w}" stroke-linecap="round" stroke-linejoin="round"/>`; });
+    // a scene drawn as finished SVG (the Founder themes, scripts/founder-scenes.js) brings its own shapes, gradients and CSS motion
+    if (Ly.raw) inner += Ly.raw;
     if (!inner) return "";
     const box = pad ? `left:${-40 * k}px;top:${-40 * k}px;width:${v.pw * k}px;height:${v.phh * k}px` : `left:0;top:0;width:${v.bw * k}px;height:${v.bh * k}px`;
     if (!Ly.blur) return `<svg class="sc-l" viewBox="${pad ? v.vbPad : v.vb}" preserveAspectRatio="none" style="${box}">${inner}</svg>`;
@@ -462,6 +466,7 @@
       + (eng ? `<canvas class="sc-cv sc-a"></canvas>` : "") + layerHtml(v.near, false, v, k) + (eng && (eng.stat || wk) ? `<canvas class="sc-cv sc-s"></canvas>` : "") + (eng ? `<canvas class="sc-cv sc-b"></canvas>` : "");
     // a scene drawn here replaces a worker's one at once
     if (!wk && old) { old.remove(); if (wasWk) WK.post({t: "drop"}); }
+    if (!eng) cssRun();
     const base = Math.min(g.W * g.H > BIG_AREA ? DPR_BIG : DPR_MAX, window.devicePixelRatio || 1), scale = MO() ? MO().dprScale() : 1;
     if (wk) {
       const cvs = [".sc-a", ".sc-s", ".sc-b"].map(q => el.querySelector(q)); cvs.forEach(c => { c.style.width = g.W + "px"; c.style.height = g.H + "px"; });
@@ -522,7 +527,10 @@
       if (cost2 > 5 && ts > hold60) hold60 = ts + 15000; }
     if (!raf && cur === c) raf = nextFrame();
   }
+  // a scene that moves by CSS (the Founder themes) rests whenever a canvas scene's loop would
+  function cssRun(){ const el = document.getElementById("sceneArt"); if (el) el.classList.toggle("fz-still", !(liveOK() && !popup && !pvHold && !document.hidden)); }
   function syncRun(){
+    cssRun();
     if (cur && cur.wk) { wkSync(); return; }
     if (!cur || !cur.eng || raf || document.hidden) return;
     if ((liveOK() && !popup && !pvHold) || performance.now() < finUntil) { last = 0; raf = requestAnimationFrame(tick); }
@@ -532,7 +540,7 @@
   const setPvHold = on => { on = !!on; if (on === pvHold) return; pvHold = on; syncRun(); };
   const origPause = ambientPause;
   ambientPause = function (on) { origPause.apply(this, arguments); popup = !!on; if (!on) syncRun(); };
-  document.addEventListener("visibilitychange", () => { if (document.hidden) { stopLoop(); wkSync(); } else syncRun(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { stopLoop(); wkSync(); cssRun(); } else syncRun(); });
   // The Animations governor changed something (mode, power, focus, idle, quality step)
   window.addEventListener("sb-motion", () => {
     stopLoop(); last = 0;
@@ -659,6 +667,7 @@
       const Ly = v[n]; let inner = "";
       "abcdefghijklmnopABCDEFGHIJKLMNOP".split("").forEach(key => { if (Ly[key] && Ly[key].d) inner += `<path d="${Ly[key].d}" fill="${Ly[key].c}"/>`; });
       ["s", "t"].forEach(key => { if (Ly[key].d) inner += `<path d="${Ly[key].d}" fill="none" stroke="${Ly[key].c}" stroke-width="${Ly[key].w}" stroke-linecap="round" stroke-linejoin="round"/>`; });
+      if (Ly.raw) inner += Ly.raw;
       if (!inner) return;
       if (Ly.blur) { defs += `<filter id="f${n}" filterUnits="userSpaceOnUse" x="-60" y="-60" width="${TH_W + 120}" height="${TH_H + 120}"><feGaussianBlur stdDeviation="${Ly.blur / 2}"/></filter>`; body += `<g filter="url(#f${n})">${inner}</g>`; }
       else body += inner;

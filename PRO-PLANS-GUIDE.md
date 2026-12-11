@@ -520,6 +520,24 @@ select public.studyboard_founder_theme_unpick(12);                         -- un
 ```
 Once a suggestion is picked its Founder can't change their suggestions. Build the theme like any other: add it to `SKINS` in `src/js/01-style-shop.js` with the **same id**, `tier: "pro"` and `group: "founders"` (for example `desc: "Suggested by Founder #3."`), then run `node scripts/csp.js`. It shows in the Style Shop under **Founder Themes** for every Pro user, and its Founder can use it without Pro.
 
+**Their themes and welcome popups.** Three themes are only for these members. They are never sold and aren't part of Pro: no credits, gifts, previews or free weeks, and nobody else sees them in the Style Shop.
+
+| Theme | Who has it | In it |
+|---|---|---|
+| **City of Gold** | Founders | A golden temple city, with the Founder's number (of 10) carved on a stela. Companions **Oro**, **Ruby** and **Lucky**, and 5 **Mythical** wardrobe pieces (`cg-`) |
+| **Dragon's Peak** | Founders and Early Supporters | A mountain temple with a jade dragon. A Founder's number (of 10) or an Early Supporter's (of 100) is on the gate's plaque. **Jinlong**, **Kumo** and **Yuki**, and 5 **Legendary** pieces (`dp-`) |
+| **Atlantis** | Founders and Early Supporters | A sunken palace, with the number on a stone tablet. **Snowdrop**, **Pearl** and **Drift**, and 5 **Legendary** pieces (`at-`) |
+
+- Who each is for is `FOUNDER_EXCLUSIVE` in `src/js/20-scenes-maj-founders.js`. The scenes are drawn in `pack-src/founder-scenes/` and written into the scene library by `node scripts/founder-scenes.js` (run it after changing them; `--check` fails if it wasn't).
+- The server checks it twice. **`supabase-founder-themes.sql`** (run it once after `supabase-plans.sql` and `supabase-credits.sql`) stops these themes and their pieces from ever going into anyone's owned items, by purchase, bundle or gift. It also adds `studyboard_exclusive_ok`, which the **theme-pack** function asks before handing out one of these packs. Pro, every-theme access, previews and the paywall being off don't count. `select public.studyboard_exclusive_selftest();` says `ok`.
+- **Welcome popups** (`src/js/99-welcome.js`), each shown once per account:
+  - **Founder:** the City of Gold's gates open onto the theme, then a thank-you letter with their number and their three themes.
+  - **Early Supporter:** Dragon's Peak and Atlantis come in as tiles with their number, then a thank-you, their badge and friend codes.
+  - **Pro:** a welcome with the five main things Pro is for.
+  - **Given Pro** (a code, an invite or your grant): the same without Studyboard AI Pro.
+
+  The Pro popup only shows to someone this device saw without Pro first, so people already on Pro aren't welcomed again. It doesn't show during the free weeks, which have their own popup, or to Founders and Early Supporters. With Animations off, each popup shows at once, finished.
+
 **Plan length** comes from the payment: on Stripe from the price id (`STRIPE_PRICE_QUARTERLY`, `STRIPE_PRICE_YEARLY`) or else the length of the period paid for; on the App Store and Google Play from the length of the period. A free trial or a $0 invoice never counts. After updating, deploy `billing-webhook` again, run `supabase-plans.sql`, then `supabase-lean.sql` if you use it, then the self-test (section 13 covers all of this).
 
 ### Threat Model: How Someone Could Try to Get Pro for Free

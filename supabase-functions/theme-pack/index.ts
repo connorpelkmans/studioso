@@ -30,6 +30,9 @@ export const PREVIEW_SECS = 300, PREVIEW_MAX = 3;
 const GUEST_NET_MAX = 9;                 // previews a month from one network, whatever device ids it sends
 const RATE_MAX = 90, RATE_WINDOW = 3600;
 const URL_TTL = 120;
+// Founder and Early Supporter themes (supabase-founder-themes.sql): only for their members, whatever their plan, and never a
+// preview. "founder" is the first 10 on Yearly; "early" is every Founder and Early Supporter
+const EXCLUSIVE: Record<string, "founder" | "early"> = { cityofgold: "founder", dragonpeak: "early", atlantis: "early" };
 const BUCKET = "theme-packs";
 const ID = /^[a-z0-9-]{1,40}$/, SHA = /^[0-9a-f]{64}$/;
 
@@ -181,7 +184,12 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     let kind = "", exp = 0, left: number | undefined;
     const accessL = later<boolean>(uid && entry.hidden ? q(`studyboard_theme_access?user_id=eq.${uid}&all_themes=is.true&select=user_id`).then(r => (r as unknown[]).length > 0) : Promise.resolve(true));
     const paywall = (await paywallL()) === true;
-    if (!paywall) { kind = uid ? "full" : "session"; exp = nowS + (uid ? PRO_TTL : GRACE_TTL); }
+    if (EXCLUSIVE[id]) {
+      const ok = !!uid && (await rpc("studyboard_exclusive_ok", { p_uid: uid, p_theme: id })) === true;
+      if (!ok) return reply({ error: "only for Studyboard's Founders and Early Supporters", why: "exclusive" }, 403, nowS);
+      kind = "full"; exp = nowS + PRO_TTL;
+    }
+    else if (!paywall) { kind = uid ? "full" : "session"; exp = nowS + (uid ? PRO_TTL : GRACE_TTL); }
     else if (uid) {
       const row = await rowL();
       const t = computeTier(row, nowS);
