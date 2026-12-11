@@ -177,7 +177,7 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   // dropping back, rising and dipping with its nose turning the way it goes), while the school as a whole meanders across.
   const fish = (col, s) => { const tb = n1(R(.32, .5)), ta = n1(R(14, 22));
     return `<g transform="scale(${s})">${AN("s-sway", P("M3 0L-9 -7.5Q-5.5 0 -9 7.5Z", col) + P("M1 0L-6 -4.5Q-4 0 -6 4.5Z", "#FFFFFF", `opacity=".18"`), `--a:${ta}deg;transform-origin:100% 50%;animation-duration:${tb}s`)}`
-      + P("M8 -6.4Q12 -12.5 18.5 -7.2Z", col) + P("M10 6Q13 9.5 16 6.8Z", col, `opacity=".85"`)
+      + P("M19.5 -4.5C17 -9 13.5 -12.5 8.5 -13.4C9.8 -10 8.8 -6.6 6.5 -3.5Z", col) + P("M9.5 3.5Q12.5 10.5 16.5 4Z", col)
       + P("M0 0C4 -8.6 17 -9.6 26.5 -1.4Q27.6 0 26.5 1.4C17 9.6 4 8.6 0 0Z", col)
       + P("M1.5 -1.2C6 -7.6 17 -8.6 25.6 -2.2C17 -5 7 -4.4 1.5 -1.2Z", dk ? "#04182E" : "#0E3A5A", `opacity="${dk ? .32 : .22}"`)
       + P("M2 1.4C7 6.4 17 7 24.6 2.6C17 4.2 8 4 2 1.4Z", "#FFFFFF", `opacity=".42"`)
@@ -190,7 +190,7 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
       if (pts.every(q => Math.hypot((q.x - x) / 1.7, q.y - yy) > 13)) pts.push({x, y: yy, s: R(.72, 1.08)}); }
     pts.sort((p1, p2) => p1.s - p2.s);
     let g = ""; pts.forEach(q => { const mx = n1(R(5, 14)), my = n1(R(3, 9));
-      g += `<g transform="translate(${n1(q.x + rx)} ${n1(q.y)})"${q.s < .84 ? ` opacity=".82"` : ""}>${AN("s-mill", fish(col, n1(q.s)), `--mx:${mx}px;--my:${my}px;animation-duration:${n1(R(5, 9.5))}s;animation-delay:${n1(-R(0, 9))}s`)}</g>`; });
+      g += `<g transform="translate(${n1(q.x + rx)} ${n1(q.y)})">${AN("s-mill", fish(col, n1(q.s)), `--mx:${mx}px;--my:${my}px;animation-duration:${n1(R(5, 9.5))}s;animation-delay:${n1(-R(0, 9))}s`)}</g>`; });
     const body = AN("s-bob", `<g transform="${dir > 0 ? "" : "scale(-1 1)"}">${g}</g>`, `--b:${n1(R(18, 34) * (R(0, 1) < .5 ? -1 : 1))}px;animation-duration:${n1(R(8, 13))}s;animation-delay:${n1(-R(0, 8))}s`);
     return AN(dir > 0 ? "s-swimr" : "s-swim", `<g transform="translate(0 ${y})">${body}</g>`, `animation-duration:${dur}s;animation-delay:${dl}s`); };
   b += school(250, c.fish1, 14, 36, -6, 1) + school(400, c.fish3, 9, 44, -26, -1) + school(150, c.fish2, 11, 40, -14, -1);
