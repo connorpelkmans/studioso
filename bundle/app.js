@@ -97747,6 +97747,8 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 @keyframes prcPop{from{opacity:0;transform:scale(.2) rotate(-30deg)}}
 .prc-hype{font:600 1.2rem var(--display);color:#fff;opacity:.92;padding-right:84px}
 .prc-sticker{position:absolute;right:2px;top:12%;font-size:4.4rem;line-height:1;transform:rotate(-10deg);filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))}
+/* Safari draws the straight edge of a turned box as a staircase; a clear 1px outline and its own layer make it smooth the edge */
+:is(.prc-k,.prc-wrap,.prc-stamp,.prc-card,.prc-card-n,.prc-sh-prev){outline:1px solid transparent;-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .prc-k{align-self:flex-start;font:800 .82rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--rc1);background:var(--rca);padding:5px 10px;border-radius:999px;transform:rotate(-2deg)}
 .prc-big{font:800 3.3rem/1.02 var(--display);letter-spacing:-.02em;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.12)}
 .prc-big.prc-l{font-size:2.5rem}
