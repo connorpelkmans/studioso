@@ -90,27 +90,39 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   // the grass runs on under the foot of the falls to the river's edge (laid before the falls, so their foam stays on top)
   b += P(poly([[940, 556], [1000, 612], [1014, 646], [840, 660], [840, 652]]), c.grass);
   b += F2.body;
-  // the basin stands on the shelf: its shadow on the stone round its foot, and the water it spills runs across the shelf top in a
-  // shallow sheet and pours over the front lip into the lower falls
-  b += P(ell(mx, 510, 108, 9), c.rockDk, `opacity="${dk ? .6 : .38}"`) + P(ell(mx, 511, 96, 6), c.rockDk, `opacity="${dk ? .4 : .25}"`);
-  { const L = mx - 79, Rt = mx + 79;
-    // the sheet spreads a little as it comes forward; ripples run across it, and the stone either side is dark where it's wet
-    b += P(`M${L - 6} 507Q${mx} 516 ${Rt + 6} 507L${mx + 87} 532Q${mx} 545 ${mx - 87} 532Z`, c.rockDk, `opacity="${dk ? .5 : .3}"`)
-      + P(`M${L} 507Q${mx} 515 ${Rt} 507L${mx + 84} 533Q${mx} 544 ${mx - 84} 533Z`, c.fallMid)
-      + P(`M${L + 10} 512Q${mx} 519 ${Rt - 10} 512L${mx + 60} 526Q${mx} 534 ${mx - 60} 526Z`, c.fallFront, `opacity=".4"`)
-      + Sk([[514, 58], [520, 66], [527, 74], [534, 80]].map(([y, w], i) => `M${mx - w + (i % 2) * 14} ${y + w / 30}Q${mx} ${y + 4 + w / 30} ${mx + w - (i % 2 ? 0 : 14)} ${y + w / 30}`).join(""), "#FFFFFF", 1.2, `opacity="${dk ? .25 : .45}"`)
-      + Sk(`M${mx - 84} 533Q${mx} 544 ${mx + 84} 533`, c.foam, 3, `opacity=".9"`); }
-  // the gold basin
-  b += P(`M${mx - 96} 486H${mx + 96}L${mx + 88} 500Q${mx} 516 ${mx - 88} 500Z`, c.gold) + P(`M${mx - 96} 486H${mx + 96}L${mx + 92} 494H${mx - 92}Z`, c.goldHi) + P(`M${mx + 20} 494H${mx + 92}L${mx + 88} 500Q${mx + 50} 510 ${mx + 20} 512Z`, c.goldSh);
-  b += P([-70, -40, -10, 20, 50, 80].map(x => rect(mx + x - 4, 497, 8, 6)).join(""), c.goldDk, `opacity=".6"`) + P(ell(mx, 486, 92, 5), c.fallMid);
-  // the pool overflows: a sheet of water spills over the basin's whole front rim and runs down onto the shelf,
-  // where it carries on over the stone to the lip
-  { const L = mx - 79, Rt = mx + 79;
-    b += P(`M${L} 495Q${mx} 503 ${Rt} 495L${Rt - 1} 510Q${mx} 517 ${L + 1} 510Z`, c.fallMid, `opacity=".92"`)
-      + P(`M${L} 495Q${mx} 503 ${Rt} 495L${Rt - 1} 503Q${mx} 509 ${L + 1} 503Z`, c.fallFront, `opacity=".55"`)
-      + Sk([-66, -44, -24, -6, 14, 34, 52, 70].map((d, i) => `M${mx + d} ${499 + (i % 2) * 2}V${515 + (i % 3) * 3}`).join(""), c.fallFront, 1.6, `opacity=".85"`)
-      + Sk(`M${L} 495Q${mx} 503 ${Rt} 495`, c.foam, 2.6, `opacity=".9"`)
-      + Sk(`M${L - 1} 500V510M${Rt + 1} 500V510`, c.fallBack, 1.4, `opacity=".6"`); }
+  // the basin: a round gold bowl on a short stem and foot, standing in a shallow pool on the rock shelf. The upper fall lands in
+  // the bowl (its water seen from above, inside the rim, ringed with ripples); three thin streams spill over the front of the
+  // rim and splash into the pool, which runs across the shelf and over its front lip into the lower falls
+  { const rx = 78, ry = 10, cy = 484, d3 = [-44, 0, 44];
+    // the pool on the shelf: wet stone round it, ripples across it, and foam where it tips over the lip
+    b += P(`M${mx - 70} 519Q${mx} 512 ${mx + 70} 519L${mx + 88} 532Q${mx} 546 ${mx - 88} 532Z`, c.rockDk, `opacity="${dk ? .5 : .3}"`)
+      + P(`M${mx - 64} 520Q${mx} 514 ${mx + 64} 520L${mx + 84} 533Q${mx} 544 ${mx - 84} 533Z`, c.fallMid)
+      + P(`M${mx - 54} 523Q${mx} 518 ${mx + 54} 523L${mx + 66} 530Q${mx} 538 ${mx - 66} 530Z`, c.fallFront, `opacity=".35"`)
+      + Sk(`M${mx - 76} 531Q${mx - 40} 537 ${mx - 12} 537M${mx + 20} 537Q${mx + 46} 536 ${mx + 72} 531`, "#FFFFFF", 1.1, `opacity="${dk ? .25 : .45}"`)
+      + Sk(`M${mx - 84} 533Q${mx} 544 ${mx + 84} 533`, c.foam, 3, `opacity=".9"`);
+    // its shadow in the pool, then the foot, the stem and the bowl
+    b += P(ell(mx + 8, 527, 50, 5), "#000000", `opacity="${dk ? .3 : .16}"`)
+      + P(ell(mx, 525, 34, 5), c.goldSh) + P(`M${mx - 34} 525A34 5 0 0 1 ${mx + 34} 525V521A34 5 0 0 0 ${mx - 34} 521Z`, c.gold) + P(ell(mx, 521, 34, 5), c.goldHi)
+      + P(`M${mx - 13} 521L${mx - 10} 510H${mx + 10}L${mx + 13} 521Z`, c.gold) + P(`M${mx + 3} 521L${mx + 3} 510H${mx + 10}L${mx + 13} 521Z`, c.goldSh)
+      + Sk(`M${mx - 16} 516H${mx + 16}`, c.goldDk, 2.4, `opacity=".7"`);
+    const bowl = `M${mx - rx} ${cy}C${mx - rx + 2} ${cy + 16} ${mx - 52} ${cy + 27} ${mx - 22} ${cy + 28}H${mx + 22}C${mx + 52} ${cy + 27} ${mx + rx - 2} ${cy + 16} ${mx + rx} ${cy}Z`;
+    b += P(bowl, c.gold)
+      + P(`M${mx + 18} ${cy}H${mx + rx}C${mx + rx - 2} ${cy + 16} ${mx + 52} ${cy + 27} ${mx + 22} ${cy + 28}H${mx + 10}C${mx + 34} ${cy + 22} ${mx + 40} ${cy + 10} ${mx + 18} ${cy}Z`, c.goldSh)
+      + P(`M${mx - rx + 8} ${cy + 4}C${mx - rx + 10} ${cy + 14} ${mx - 56} ${cy + 22} ${mx - 40} ${cy + 25}C${mx - 58} ${cy + 18} ${mx - 64} ${cy + 10} ${mx - 62} ${cy + 4}Z`, c.goldHi, `opacity=".7"`)
+      // a band round the bowl, set with emeralds and rubies
+      + Sk(`M${mx - rx + 3} ${cy + 9}Q${mx} ${cy + 22} ${mx + rx - 3} ${cy + 9}`, c.goldDk, 1.6, `opacity=".7"`)
+      + P([-52, -18, 18, 52].map((d, i) => i % 2 ? "" : circ(mx + d, n1(cy + 9 + 13 * (1 - (d / rx) ** 2) * .95), 2.6)).join(""), c.emerald)
+      + P([-52, -18, 18, 52].map((d, i) => i % 2 ? circ(mx + d, n1(cy + 9 + 13 * (1 - (d / rx) ** 2) * .95), 2.4) : "").join(""), c.ruby);
+    // the rim, and the water inside it seen from above
+    b += P(ell(mx, cy, rx, ry), c.goldHi) + P(ell(mx, cy + .8, rx - 5, ry - 3), c.goldSh)
+      + P(ell(mx, cy + 1.6, rx - 7, ry - 4), c.fallMid) + P(ell(mx - 10, cy + 2.6, rx - 30, ry - 6.6), c.fallFront, `opacity=".45"`)
+      + Sk(`M${mx - 30} ${cy + 1}A30 3.6 0 0 0 ${mx + 30} ${cy + 1}M${mx - 52} ${cy + 1}A52 5 0 0 0 ${mx + 52} ${cy + 1}`, "#FFFFFF", 1, `opacity="${dk ? .3 : .55}"`)
+      + Sk(`M${mx - rx} ${cy}A${rx} ${ry} 0 0 0 ${mx + rx} ${cy}`, c.goldDk, 1.2, `opacity=".45"`);
+    // three streams over the front of the rim, splashing into the pool
+    const st = d3.map(d => `M${mx + d - 3} ${cy + 8}Q${mx + d * 1.12 - 3} ${cy + 18} ${n1(mx + d * 1.22 - 2)} ${cy + 41}H${n1(mx + d * 1.22 + 3)}Q${mx + d * 1.12 + 3} ${cy + 18} ${mx + d + 3} ${cy + 8}Z`).join("");
+    b += P(d3.map(d => ell(mx + d, cy + 8.4, 6, 2.2)).join(""), c.fallMid) + P(st, c.fallMid) + Sk(d3.map(d => `M${mx + d} ${cy + 9}Q${mx + d * 1.12} ${cy + 18} ${n1(mx + d * 1.22)} ${cy + 39}`).join(""), c.fallFront, 1.4, `opacity=".85"`)
+      + P(d3.map(d => circ(n1(mx + d * 1.22 - 4), cy + 41, 3) + circ(n1(mx + d * 1.22 + 3), cy + 40.4, 3.6) + circ(n1(mx + d * 1.22), cy + 42.6, 2.6)).join(""), c.foam)
+      + P(d3.map(d => circ(n1(mx + d * 1.22 - 7), cy + 36, 1.2) + circ(n1(mx + d * 1.22 + 7), cy + 35, 1)).join(""), c.foam, `opacity=".8"`); }
   b += F1.body;
   // a rainbow in the mist (by day)
   if (!dk) b += AN("s-glow", ["#FF8A8A", "#FFC46A", "#FFF07A", "#8AE0A0", "#8AB8FF", "#B88AFF"].map((col, i) => Sk(`M${mx - 150 + i * 5} 640A${150 - i * 5} ${120 - i * 4} 0 0 1 ${mx + 150 - i * 5} 640`, col, 5, `opacity=".38"`)).join(""), "--lo:.4;animation-duration:6s");
