@@ -78568,7 +78568,7 @@ Careful, these are easy to mix up:
       if (!t) return nm0 && !/^(it|that|this|the (one|grade|mark))$/i.test(nm0) ? say(`I don't see "${nm0}" in your planner, so I didn't save that mark anywhere. Say "add ${nm0} as a task" and I'll save the mark on it.`, {noAwait: true}) : say("Which assignment was the mark for?");
       // the task their own words name best wins over the model's pick ("i got 88 on my psych paper" is Psych Paper 1, not Psych Midterm)
       { const ws = (String(q).toLowerCase().match(/[a-z0-9&]{3,}/g) || []).filter(x => !/^(got|get|the|and|for|out|mark|marks|grade|score|scored|on|my|was|just|back|came|percent|points|actually|regraded)$/.test(x));
-        const sc = x => ws.filter(w2 => String(x.title).toLowerCase().includes(w2)).length, all = tasksArr().filter(x => x && x.title);
+        const sc = x => ws.filter(w2 => String(x.title).toLowerCase().includes(w2)).length, all = Object.values(state.tasks || {}).filter(x => x && x.title); // (finished and filed away ones too)
         const best = all.map(x => ({x, s: sc(x)})).sort((a, b) => b.s - a.s)[0];
         if (best && best.x.id !== t.id && best.s >= 2 && best.s > sc(t)) t = best.x; }
       const v = String(d.value || "").trim(), fr = /^(\d+(?:\.\d+)?)\s*(?:\/|out of)\s*(\d+(?:\.\d+)?)$/i.exec(v), pc = /^(\d+(?:\.\d+)?)\s*%?$/.exec(v);

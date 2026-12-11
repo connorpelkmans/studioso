@@ -56,7 +56,8 @@ const WIKI = "Mitochondria produce energy through cellular respiration. In the K
     let r = await run(false);
     const qaLine = a => /(^|\n)\s*(?:[-•*]\s*)?(?:Q|A)\s*:/.test(a) || (a.match(/(^|\n)\s*[-•*][^\n]*\?\s*(?=\n|$)/g) || []).length > 0;
     ok(!qaLine(r.answer), "no flashcard or practice-question lines are listed under the answer:\n" + r.answer);
-    ok(r.web && /ATP/.test(r.answer), "a short answer from the cards and questions looks up the real explanation (the web), and uses it");
+    // (the web's explanation goes through the AI, or is shown word for word with where it's from: 98-truth.js framed)
+    ok((r.web || /Wikipedia/.test(r.answer)) && /ATP/.test(r.answer), "a short answer from the cards and questions looks up the real explanation (the web), and uses it");
 
     r = await run(true);
     ok(!qaLine(r.answer), "a reply that lists the questions and answers back isn't kept:\n" + r.answer);
