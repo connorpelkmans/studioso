@@ -4,15 +4,29 @@
 // smile, open or sleepy face only adds a line-only stroke (a mouth line) when its resting face already has one.
 // Also: every companion shows a mouth (or beak) at rest, measured in pixels, so no mouth is hidden at rest and then appears.
 // And Gobbles' wattle hangs below the beak (it used to start at the top of the beak and hang over its side).
-const path = require("path"), assert = require("assert");
+// Pro companions come as theme packs (THEME-PACKS.md): every pack is loaded first, so each is checked as drawn, not its stand-in still.
+const path = require("path"), fs = require("fs"), http = require("http"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
+const csp = require("../scripts/csp"), ENT = require("./ent-token-fixture"), PS = require("./pack-server");
+const root = path.join(__dirname, "..");
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(new URL(req.url, "http://x").pathname); if (p === "/") p = "/index.html";
+  const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end("no"); return; }
+  res.writeHead(200, {"content-type": {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp"}[path.extname(f)] || "application/octet-stream"});
+  if (p === "/index.html" || p === "/bundle/app.js") { res.end((p === "/index.html" ? csp.apply : ENT.patchApp)(fs.readFileSync(f, "utf8").replace("const PRO_ENFORCED = true;", "const PRO_ENFORCED = false;"))); return; }
+  fs.createReadStream(f).pipe(res);
+});
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 (async () => {
+  await new Promise(r => server.listen(0, r));
   const browser = await chromium.launch({executablePath}), errs = [];
   try {
-    const page = await browser.newPage(); page.on("pageerror", e => errs.push(e.message));
+    const ctx = await browser.newContext({serviceWorkers: "block"}); await PS.route(ctx, () => ({kind: "session", ttl: 3600}));
+    const page = await ctx.newPage(); page.on("pageerror", e => errs.push(e.message));
     await page.addInitScript(() => { window.__SB_TEST = true; localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:tour", "done"); });
-    await page.goto("file://" + path.join(__dirname, "..", "index.html")); await page.waitForFunction(() => window.SBCOMP && SBCOMP.all && SBCOMP.rigSvg, null, {timeout: 20000}); await page.waitForTimeout(1000);
+    await page.goto("http://localhost:" + server.address().port + "/"); await page.waitForFunction(() => window.SBCOMP && SBCOMP.all && SBCOMP.rigSvg && window.__sbComp, null, {timeout: 20000}); await page.waitForTimeout(1000);
+    const stubs = await page.evaluate(async () => { await Promise.all(__sbComp.themes().map(t => t.theme).filter(t => t !== "plain" && SBPACKS.has(t)).map(t => SBPACKS.want(t))); await new Promise(r => setTimeout(r, 200)); return SBCOMP.all().filter(c => __sbComp.stub(c.id)).map(c => c.id); });
+    ok(!stubs.length, "every theme's pack is here, so each companion is drawn (not its still): " + stubs.join(", "));
     const r = await page.evaluate(async () => {
       // line-only strokes (fill none) in a mouth state; "ink" ones are dark (a mouth line, not a beak's own coloured detail)
       const lines = g => g ? [...g.querySelectorAll('path[fill="none"]')].filter(p => (p.getAttribute("stroke") || "") !== "") : [];
@@ -66,5 +80,5 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     ok(r.gob && r.gob.wTop > r.gob.bTop + 1.5 && r.gob.wBottom > r.gob.bTip + 3 && r.gob.first, "Gobbles' wattle hangs from under the beak (drawn behind it), not over it: " + JSON.stringify(r.gob));
     ok(!errs.length, "no page errors" + (errs.length ? ": " + errs.join(" | ") : ""));
     console.log("companion-no-mouth-appears.e2e: " + n + " checks passed");
-  } finally { await browser.close(); }
+  } finally { await browser.close(); server.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

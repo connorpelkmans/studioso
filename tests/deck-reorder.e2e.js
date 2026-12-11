@@ -108,7 +108,8 @@ async function open(ctx){
     await tctx.addInitScript(seed, SEED);
     const t = await open(tctx);
     await show(t, "cards");
-    const hold = pid => t.evaluate(pid => { const el = document.querySelector('[data-rv="dB"]'), r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    // (the tile in the middle of the screen first: a finger held at the bottom edge would land on the tab bar or the docked companion)
+    const hold = pid => t.evaluate(pid => { const el = document.querySelector('[data-rv="dB"]'); el.scrollIntoView({block: "center"}); const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
       el.dispatchEvent(new PointerEvent("pointerdown", {bubbles: true, pointerId: pid, pointerType: "touch", clientX: x, clientY: y, isPrimary: true})); }, pid);
     const cancel = pid => t.evaluate(pid => document.dispatchEvent(new PointerEvent("pointercancel", {bubbles: true, pointerId: pid, pointerType: "touch"})), pid);
     const stuck = () => t.evaluate(() => !!document.querySelector(".rv-ghost") || document.body.classList.contains("rv-dragging"));

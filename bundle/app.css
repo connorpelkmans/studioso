@@ -11588,8 +11588,8 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
    + stays a narrow button at the end), a rounded track with a thin border, the chosen
    routine on a soft pill in the timer's colour (its name and times in that colour), the others' names in ink over lighter times */
 @media (max-width:639px){
-  #pomoDlg .pr-chips.segb{display:flex!important;flex-wrap:nowrap;overflow-x:auto;background:var(--field,var(--surface))!important;border:1px solid var(--line)!important;border-radius:16px!important;padding:3px!important;gap:2px!important}
-  #pomoDlg .pr-chips.segb > .rt-chip{flex:1 1 0;border-radius:12px!important;min-height:48px;padding:6px 4px!important}
+  #pomoDlg .pr-chips.segb{display:flex!important;flex-wrap:wrap;background:var(--field,var(--surface))!important;border:1px solid var(--line)!important;border-radius:16px!important;padding:3px!important;gap:2px!important}
+  #pomoDlg .pr-chips.segb > .rt-chip{flex:1 0 auto;border-radius:12px!important;min-height:48px;padding:6px 4px!important}
   #pomoDlg .pr-chips.segb > .rt-chip:not(.pr-new){min-width:min(4.2rem,22vw)}
   #pomoDlg .pr-chips.segb > .rt-chip:not(.pr-new) b{display:block;font-size:min(.86rem,3.6vw)}
   #pomoDlg .pr-chips.segb > .rt-chip:not(.pr-new) > span{font-size:min(.72rem,3.1vw)}

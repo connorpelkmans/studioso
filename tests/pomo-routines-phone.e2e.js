@@ -1,6 +1,6 @@
 // node tests/pomo-routines-phone.e2e.js
 // The Focus timer's routine picker on a phone looks as it does on a computer: one row in a rounded (not pill) track, the +
-// a narrow button at the end, every name and time shown whole. With more routines of your own the row scrolls sideways
+// a narrow button at the end, every name and time shown whole. With more routines of your own than fit, they wrap onto more rows (nothing scrolls or is cut)
 // instead of wrapping into a tall blob.
 const assert = require("assert"), path = require("path");
 const {chromium, executablePath} = require("./pw");
@@ -26,11 +26,10 @@ const seed = routines => ({v: 2, updated: 1, settings: routines ? {routines} : {
         const plus = t.querySelector(".pr-new").getBoundingClientRect();
         return {n: kids.length, rows: new Set(tops).size, radius: getComputedStyle(t).borderRadius, plusW: Math.round(plus.width), scrolls: t.scrollWidth > t.clientWidth + 1, sw: t.scrollWidth, cw: t.clientWidth, clipped};
       });
-      ok(g.rows === 1, `${label}: all ${g.n} chips sit on one row`);
+      ok(routines ? g.rows <= 3 : g.rows === 1, `${label}: all ${g.n} chips sit on ${routines ? "a few rows" : "one row"} (${g.rows})`);
       ok(g.radius === "16px", `${label}: the track is a rounded rectangle like on a computer (${g.radius})`);
       ok(g.plusW === 44, `${label}: + is a narrow button at the end (${g.plusW}px)`);
-      if (routines) ok(g.scrolls, `${label}: the extra routines scroll sideways`);
-      else ok(!g.scrolls && !g.clipped.length, `${label}: nothing scrolls (sw ${g.sw}/${g.cw}) and every name and time shows whole${g.clipped.length ? " (cut: " + g.clipped.join(", ") + ")" : ""}`);
+      ok(!g.scrolls && !g.clipped.length, `${label}: nothing scrolls (sw ${g.sw}/${g.cw}) and every name and time shows whole${g.clipped.length ? " (cut: " + g.clipped.join(", ") + ")" : ""}`);
       await ctx.close();
     }
     ok(!errs.length, "no page errors" + (errs.length ? ": " + errs.join(" | ") : ""));

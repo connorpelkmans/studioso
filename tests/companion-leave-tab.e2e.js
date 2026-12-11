@@ -19,7 +19,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await ctx.addInitScript(() => { try { localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); localStorage.setItem("coursework:v2", JSON.stringify({v: 2, courses: [], tasks: [], decks: [], notes: [], files: [], events: [], settings: {}, updated: 1})); } catch (e) {} });
       const page = await ctx.newPage(), errs = []; page.on("pageerror", e => errs.push(e.message));
       await page.goto("http://localhost:" + server.address().port + "/"); await page.waitForFunction(() => window.SBCOMP); await page.waitForTimeout(1800);
-      await page.click('nav.tabs [data-tab="companion"]'); await page.waitForTimeout(2500);
+      await page.click('nav.tabs [data-tab="companion"]', {force: true}); await page.waitForTimeout(2500);   // (on a phone the docked companion stands on this button: a tap there opens the tab)
       ok(await page.evaluate(() => (document.querySelector("[data-spot]") || {dataset: {}}).dataset.spot === "slot"), `${vp.name}: on the Companion page it sits in its ring`);
       // watch where it's drawn, frame by frame, from the click away
       await page.evaluate(() => { window.__s = []; const t0 = performance.now(), box = document.querySelector("[data-spot]"); const tick = () => { const r = box.getBoundingClientRect(); window.__s.push([performance.now() - t0, Math.round(r.left), Math.round(r.top), Math.round(r.width)]); if (performance.now() - t0 < 2500) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });

@@ -755,6 +755,14 @@
       hit.style.left = hit.style.right = hit.style.top = hit.style.bottom = ""; hit.classList.remove("cp-hit-off");
       const z = zf(), px = (+box.dataset.px || box.offsetWidth) * z;
       const base = {l: (parseFloat(box.style.left) || 0) * z + px * 0.1, r: (parseFloat(box.style.left) || 0) * z + px * 0.9, t: (parseFloat(box.style.top) || 0) * z + px * 0.04, b: (parseFloat(box.style.top) || 0) * z + px};
+      // docked in the phone's tab bar, it stands in for the Companion tab's icon: its tap area stays inside the bar (tapping it opens
+      // that tab), never over the page above it, where a small phone's buttons sit just over the bar
+      const navEl = document.body.classList.contains("cp-docked") ? document.querySelector("nav.tabs") : null, nb = navEl && navEl.getBoundingClientRect();
+      if (nb && nb.height > 1 && base.t < nb.top && base.b > nb.top) {
+        const left = (parseFloat(box.style.left) || 0) * z, top = (parseFloat(box.style.top) || 0) * z;
+        hit.style.top = f1((nb.top - top) / z) + "px"; hit.style.left = f1((base.l - left) / z) + "px"; hit.style.right = f1((px - (base.r - left)) / z) + "px";
+        box.dataset.over = ""; return;
+      }
       const hits = controlRects().filter(c => c.left < base.r && c.right > base.l && c.top < base.b && c.bottom > base.t);
       box.dataset.over = hits.length ? "1" : "";
       if (!hits.length) return;
