@@ -24741,7 +24741,10 @@ function fcPulls(){
   });
   FC_PULL = {k, m}; return m;
 }
-const cardDueOn = c => { const p = fcPulls()[c.id]; return p && (!c.due || p < c.due) ? p : c.due; };
+// A due date more than a year after the card's last review (saved before Smart Review's one-year limit) counts as a year after it
+const DUE_MAX = 365;
+const dueHeld = c => { const due = c.due; if (!due || !c.last) return due; const mx = addDays(c.last, DUE_MAX); return due > mx ? mx : due; };
+const cardDueOn = c => { const p = fcPulls()[c.id], due = dueHeld(c); return p && (!due || p < due) ? p : due; };
 /* Exam-aware review: a deck an exam's Prep Plan topic links counts toward that exam, so each of its cards comes due at least once
    before it. The next review is never later than the day before the exam (when that is still to come). */
 let FC_TOPIC_EX = {k: "", m: {}};
@@ -25000,7 +25003,7 @@ function reviewHeroHtml(){
     const fx = Object.values(forEx).sort((a, b) => a.e.due < b.e.due ? -1 : 1)[0];
     if (fx && n.due) { title = `${n.due} due today, ${Math.min(fx.n, n.due)} for ${fx.e.title}`; if (n.fresh) sub.splice(1, 0, `plus ${n.fresh} new`); }
   } else {
-    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && c.seen > 0 && c.due && c.due > todayISO() && (!mm || c.due < mm) ? c.due : mm, m), "");
+    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && c.seen > 0 && dueHeld(c) && dueHeld(c) > todayISO() && (!mm || dueHeld(c) < mm) ? dueHeld(c) : mm, m), "");
     const nd = next ? dayDiff(todayISO(), next) : 0;
     title = "All caught up";
     sub = [next ? `Next review ${nd === 1 ? "tomorrow" : nd < 7 ? parse(next).toLocaleDateString(undefined, {weekday: "long"}) : fmtShort(next)}` : "Nothing is due", exWords];
@@ -67679,13 +67682,13 @@ var COMP_ACC_MORE = K => {
       return `${line2(arcP(hw, -2.5, 9.5, .9), 1.6, WS("#F5C542")).replace(`stroke-width="1.6"`, `stroke-width="1.6" stroke-dasharray="1.6 1"`)}<circle cx="0" cy="13" r="11" fill="#FFE58A" opacity=".35"/><path d="${rays}" ${WF} ${OUT(1)}/>
         <circle cx="0" cy="13" r="6.4" ${WF} ${OUT(1.8)}/><circle cx="0" cy="13" r="4.2" fill="#E5484D" ${OUT(1.2)}/><path d="M-2.4 12.8a2.4 2.4 0 0 1 2.4 -2.4" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/><circle cx="1.4" cy="14.6" r=".7" fill="#fff" opacity=".7"/>
         ${tw(-10, 6, 2.8, 0)}${tw(10.5, 19, 2.6, 1)}${tw(f(hw * .7), -6, 2.2, 1.7)}`; }},
-    {id: "phoenixstole", name: "Phoenix Feather Stole", rarity: "exotic", def: "#FF5A2B", icon: [-7, .85], art: hw => {
+    {id: "phoenixstole", name: "Phoenix Stole", rarity: "exotic", def: "#FF5A2B", icon: [-7, .85], art: hw => {
       // plumes fanned along the neck from the sides in, each a fire-red feather with a gold heart, then two long tail plumes
       const n = Math.max(6, Math.round(hw / 3.4)), pts = along(hw, -.5, 4.5, n, .9).map((p, i) => [p, i]).sort((a, b) => Math.abs(b[0][0]) - Math.abs(a[0][0]));
       const plume = ([x, y], len, wd) => `<g transform="translate(${x} ${y}) rotate(${f(180 - 62 * x / hw)})">${feather(len, wd, WF, 1.6)}${feather(len * .62, wd * .5, `fill="#FFD35A"`)}<path d="M0 -1V${f(-len * .78)}" stroke="#fff" stroke-opacity=".55" stroke-width=".9" stroke-linecap="round"/></g>`;
       const tail = (x, l, a) => `<g transform="translate(${f(x)} ${ny(hw, -.5, 4.5, x)}) rotate(${a})">${feather(l, 4.6, WF, 1.6)}${feather(l * .68, 2.2, `fill="#FFD35A"`)}<path d="M0 -1V${f(-l * .82)}" stroke="#fff" stroke-opacity=".55" stroke-width=".9"/><circle cy="${f(-l * .86)}" r="1.5" fill="#FFF3B0"/></g>`;
       return `${tail(hw * .42, 24, 170)}${tail(hw * .42 + 3.4, 19, 152)}${band(hw, -4.5, 3.2, 1.5, 3.2, WF, 2)}${pts.map(([p]) => plume(p, 12, 5.4)).join("")}<path d="M${f(-hw + 2)} -2.2Q0 3.4 ${f(hw - 2)} -2.2" fill="none" stroke="#FFD35A" stroke-width="1.4" stroke-linecap="round"/>${tw(f(-hw - 2), -6, 2.8, 0)}${tw(f(hw * .42 + 11), 22, 2.8, 1)}${tw(f(-hw * .4), 15, 2.2, 1.7)}`; }},
-    {id: "ermine", name: "Royal Ermine Collar", rarity: "exotic", def: "#FFF8F0", art: hw => {
+    {id: "ermine", name: "Ermine Collar", rarity: "exotic", def: "#FFF8F0", art: hw => {
       const spots = along(hw, 0, 3.6, Math.max(4, Math.round(hw / 5)), .78);
       return `${line2(`M${f(-hw * .62)} ${ny(hw, 2.6, 3.6, -hw * .62)}Q0 ${f(17 + hw * .05)} ${f(hw * .62)} ${ny(hw, 2.6, 3.6, hw * .62)}`, 2, GOLD).replace(`stroke="${GOLD}" stroke-width="2"`, `stroke="${GOLD}" stroke-width="2" stroke-dasharray="2.6 1.2"`)}${along(hw + 1, 4.4, 3.8, Math.max(7, Math.round(hw / 2.6)), .96).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" ${WF} ${OUT(1.8)}/>`).join("")}${band(hw + 1, -5, 3.3, 4.4, 3.8, WF, 2.2)}${along(hw + 1, 4.4, 3.8, Math.max(7, Math.round(hw / 2.6)), .96).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" ${WF}/>`).join("")}<path d="M${f(-hw + 2)} -1.6Q0 4 ${f(hw - 2)} -1.6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6" stroke-linecap="round"/>
         ${spots.map(([x, y]) => `<path d="M${x} ${f(y - 1.8)}Q${f(x + 1.3)} ${f(y + .6)} ${x} ${f(y + 2.6)}Q${f(x - 1.3)} ${f(y + .6)} ${x} ${f(y - 1.8)}Z" fill="${INK}"/><circle cx="${f(x - 1.6)}" cy="${f(y - 1.4)}" r=".55" fill="${INK}"/><circle cx="${f(x + 1.6)}" cy="${f(y - 1.4)}" r=".55" fill="${INK}"/>`).join("")}
@@ -67818,7 +67821,7 @@ var COMP_ACC_MORE = K => {
     {id: "bubbles", name: "Bubble Necklace", rarity: "exotic", def: "#9AD8FF", art: hw => {
       const pts = along(hw, -2, 6.5, Math.max(6, Math.round(hw / 3.6)), .88), sz = [2.2, 3, 2.4, 3.4];
       return `<path d="${arcP(hw, -2, 6.5, .95)}" fill="none" stroke="#B9C0CC" stroke-width=".9"/>${pts.map(([x, y], i) => { const r = Math.abs(x) < .5 ? 4.4 : sz[i % 4]; return `<circle cx="${x}" cy="${f(y + (Math.abs(x) < .5 ? 2 : 0))}" r="${r}" ${WF} fill-opacity=".3" stroke="${INK}" stroke-width="1"/><path d="M${f(x - r * .6)} ${f(y + r * .3)}a${f(r * .7)} ${f(r * .7)} 0 0 0 ${f(r * 1.1)} ${f(r * .3)}" fill="none" stroke="#FF9AD5" stroke-width=".9"/><path d="M${f(x - r * .45)} ${f(y - r * .45 + (Math.abs(x) < .5 ? 2 : 0))}q${f(r * .3)} ${f(-r * .3)} ${f(r * .7)} ${f(-r * .2)}" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round"/>`; }).join("")}`; }},
-    {id: "frostcollar", name: "Ice Crystal Collar", rarity: "exotic", pat: true, def: "#9AD8FF", art: hw => {
+    {id: "frostcollar", name: "Ice Collar", rarity: "exotic", pat: true, def: "#9AD8FF", art: hw => {
       const ic = along(hw, 2.2, 3.3, Math.max(6, Math.round(hw / 3)), .86);
       let flake = ""; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; flake += `M0 12L${f(5 * Math.cos(a))} ${f(12 + 5 * Math.sin(a))}`; }
       return `${ic.map(([x, y], i) => { const h = Math.abs(x) < 2 ? 0 : 2.6 + (i % 2) * 2.2; return h ? `<path d="M${f(x - 1.6)} ${f(y - .6)}L${x} ${f(y + h)}L${f(x + 1.6)} ${f(y - .6)}Z" fill="#A8DCF5" ${OUT(1.1)}/>` : ""; }).join("")}${band(hw, -3.6, 3.2, 2.2, 3.3, WF, 2)}<path d="M${f(-hw + 3)} -1Q0 4.6 ${f(hw - 3)} -1" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.2" stroke-dasharray="3 2" stroke-linecap="round"/>
@@ -67854,7 +67857,7 @@ var COMP_ACC_MORE = K => {
       return `<path d="${h}Z" fill="#8E96A6" ${OUT(1.6)}/>${[0, 2, 4].map(i => { const a = i * Math.PI / 3 + Math.PI / 6; return `<circle cx="${f(6.8 * Math.cos(a))}" cy="${f(6.8 * Math.sin(a))}" r=".9" fill="#DDE2EA" ${OUT(.6)}/>`; }).join("")}<circle r="6.6" ${WF} opacity=".35"/><circle r="4.6" ${WF} ${OUT(1.2)}/><circle r="2.8" fill="none" stroke="#fff" stroke-width=".9"/><circle r="1.1" fill="#fff"/>`; }},
     {id: "butterflybrooch", name: "Jeweled Butterfly", rarity: "rare", at: "pin", def: "#8E6BE0", art: () => `${[[-1, 1], [1, 1]].map(([sx]) => `<g transform="scale(${sx} 1)"><ellipse cx="4.6" cy="-3" rx="4.8" ry="3.8" transform="rotate(-25 4.6 -3)" ${WF} ${OUT(1.3)}/><ellipse cx="3.6" cy="3.4" rx="3.2" ry="2.6" transform="rotate(30 3.6 3.4)" ${WF} ${OUT(1.3)}/><circle cx="5.4" cy="-3.6" r="1.2" fill="#7CF5FF" ${OUT(.6)}/><circle cx="3.6" cy="3.6" r=".9" fill="#FF9AD5"/></g>`).join("")}<ellipse rx="1.3" ry="5" fill="${GOLD}" ${OUT(1)}/>${line2("M-.4 -4.6q-1 -2.4 -2.8 -3M.4 -4.6q1 -2.4 2.8 -3", .6, GOLD)}`},
     // Legendary
-    {id: "wingedheart", name: "Winged Heart Crest", rarity: "exotic", at: "mid", def: "#E5484D", art: () => `${[-1, 1].map(sx => `<g transform="scale(${sx} 1)">${[[-58, 9], [-82, 10.5], [-106, 9]].map(([a, l]) => `<g transform="translate(4 -1) rotate(${-a})">${feather(l, 2.6, `fill="#FFF8F0"`, 1.2)}</g>`).join("")}</g>`).join("")}${heart(0, 0, 6.4, `fill="${GOLD}"`, 1.6)}${heart(0, .3, 4.6, WF)}<path d="M-2.8 -2.4q.8 -1.4 2.2 -1.2" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>${tw(-12, -8, 2.6, 0)}${tw(12, 6, 2.4, 1)}`},
+    {id: "wingedheart", name: "Winged Heart", rarity: "exotic", at: "mid", def: "#E5484D", art: () => `${[-1, 1].map(sx => `<g transform="scale(${sx} 1)">${[[-58, 9], [-82, 10.5], [-106, 9]].map(([a, l]) => `<g transform="translate(4 -1) rotate(${-a})">${feather(l, 2.6, `fill="#FFF8F0"`, 1.2)}</g>`).join("")}</g>`).join("")}${heart(0, 0, 6.4, `fill="${GOLD}"`, 1.6)}${heart(0, .3, 4.6, WF)}<path d="M-2.8 -2.4q.8 -1.4 2.2 -1.2" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>${tw(-12, -8, 2.6, 0)}${tw(12, 6, 2.4, 1)}`},
     {id: "starorder", name: "Order of the Stars", rarity: "exotic", at: "mid", def: "#DDE2EA", art: () => { let p = ""; for (let i = 0; i < 16; i++) { const a = -Math.PI / 2 + i * Math.PI / 8, q = i % 2 ? 5.6 : (i % 4 ? 8.6 : 10.4); p += (i ? "L" : "M") + f(q * Math.cos(a)) + " " + f(q * Math.sin(a)); }
       return `<path d="M-3 6L-6 15L-3 13.4L-1.4 15.6L.4 7ZM3 6L6 15L3 13.4L1.4 15.6L-.4 7Z" fill="#E5484D" ${OUT(1.2)}/><path d="${p}Z" ${WF} ${OUT(1.5)}/><path d="${p}Z" fill="#fff" opacity=".25"/><circle r="5.4" ${WF} ${OUT(1.3)}/><circle r="3.9" fill="#2563EB" ${OUT(.9)}/>${star(0, 0, 2.6, GOLD)}`; }}
   ];
@@ -67930,7 +67933,7 @@ var COMP_ACC_MORE = K => {
   );
   NECK.push(
     // Valentine's Day: pastel conversation hearts strung on a white cord with gold beads (the pink ones take the wear colour)
-    {id: "candyhearts", name: "Candy Heart Necklace", rarity: "legendary", def: "#FFC4D6", gift: true, icon: [-3, 1.05], art: hw => {
+    {id: "candyhearts", name: "Candy Hearts", rarity: "legendary", def: "#FFC4D6", gift: true, icon: [-3, 1.05], art: hw => {
       const n = Math.max(5, Math.round(hw / 5.2)), Y0 = -1.4, DIP = 5.6, pts = along(hw, Y0, DIP, n, .9);
       // [candy, rim, print]
       const C = [[WF, "#F59AB8", "#E2457A"], [`fill="#D6C6FF"`, "#B9A3F2", "#7B5CD6"], [`fill="#B8F0D4"`, "#8ED9B5", "#2E9E6B"], [`fill="#FFE9A0"`, "#F2CF6B", "#D98A1C"], [`fill="#FFD3B5"`, "#F5B08A", "#E0663A"]];
@@ -68014,7 +68017,7 @@ var COMP_ACC_MORE = K => {
   const flameP = `<path d="M0 0C-3.4 -1 -3.6 -5 -1.2 -8.4C-1 -6 .4 -5.4 .6 -7.4C2.8 -5.4 3.6 -1.4 0 0Z"`;
   HEAD.push(
     // Legendary: a crown with lightning crackling between its points
-    {id: "stormking", name: "Storm King Crown", rarity: "legendary", def: "#C9D6EA", anim: true, icon: [12, .85], art: () => {
+    {id: "stormking", name: "Storm Crown", rarity: "legendary", def: "#C9D6EA", anim: true, icon: [12, .85], art: () => {
       const bolt = (d, del) => A("arc", `<path d="${d}" fill="none" stroke="#7CF5FF" stroke-width="5.4" stroke-linejoin="round" opacity=".45"/><path d="${d}" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#3FD0FF" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#fff" stroke-width=".7" stroke-linejoin="round"/>`, `animation-delay:${del}s`);
       return `${aura(0, -12, 21, 12, "#7CF5FF")}${bolt("M-16 -13L-12 -17L-9.6 -12.6L-5.6 -18L-2.4 -14L0 -18.6", 0)}${bolt("M16 -13L12 -17L9.6 -12.6L5.6 -18L2.4 -14L0 -18.6", -2.5)}${bolt("M-16 -13L-14 -20L-10 -18.6L-7 -24", -1.25)}${bolt("M16 -13L14 -20L10 -18.6L7 -24", -3.75)}
         <path d="M-14 3L-16 -13L-8 -5L0 -17L8 -5L16 -13L14 3Z" ${WF} ${OUT(2.4)}/><path d="M-9 -2.4L-11.6 -9" stroke="#fff" stroke-opacity=".6" stroke-width="1.8" stroke-linecap="round"/><rect x="-14.5" y="-1" width="29" height="6.6" rx="3" fill="#5B5670" ${OUT(2)}/>
@@ -68090,13 +68093,13 @@ var COMP_ACC_MORE = K => {
   FACE.push(
     L({id: "embereyes", name: "Ember Eyes", def: "#C2361C", art: g =>
       `${bridge(g, 2.4, 1.8, "#3A3450")}${temples(g, 1.6, "#3A3450")}${pair(g, R => `${[-.4, .1, .5].map((x, i) => `<g transform="translate(${f(R * x)} ${f(-R * .6)})">${A("rise", `<circle r=".9" fill="#FFB347"/>`, `animation-delay:${-i * .8}s;animation-duration:1.8s`)}</g>`).join("")}<circle r="${f(R)}" fill="#2A1410" stroke="${INK}" stroke-width="4.6"/>${A("glow", `<circle r="${f(R * .7)}" ${WF}/><circle r="${f(R * .4)}" fill="#FFB347"/>`)}<circle r="${f(R)}" fill="none" stroke="#5B3A2E" stroke-width="2.4"/>${shine(R)}`)}`}),
-    L({id: "crystalball", name: "Crystal Ball Monocle", def: "#B57BFF", art: g => {
+    L({id: "crystalball", name: "Crystal Monocle", def: "#B57BFF", art: g => {
       // sized and hung like the plain Monocle: the same lens size over the eye, and the same gold chain dangling from it
       const R = g.R * 1.05, x = g.rx, y = g.y;
       return `${line2(`M${f(x + R * .72)} ${f(y + R * .72)}Q${f(x + R * 1.55)} ${f(y + R * 1.9)} ${f(x + R * .6)} ${f(y + R * 2.9)}`, 1.2, GOLD)}<g transform="translate(${x} ${y})">${aura(0, 0, f(R * 1.35), f(R * 1.35), "#B57BFF")}<clipPath id="cpaBall"><circle r="${f(R * .92)}"/></clipPath><circle r="${f(R)}" ${WF}/><g clip-path="url(#cpaBall)">${A("spin", `<circle r="${f(R)}" fill="none"/><path d="M${f(-R * .7)} 0Q${f(-R * .3)} ${f(-R * .7)} ${f(R * .3)} ${f(-R * .3)}Q${f(R * .8)} 0 ${f(R * .2)} ${f(R * .5)}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6" stroke-linecap="round"/><path d="M${f(R * .5)} ${f(R * .6)}Q0 ${f(R * .9)} ${f(-R * .5)} ${f(R * .3)}" fill="none" stroke="#FFD1F0" stroke-opacity=".6" stroke-width="1.2" stroke-linecap="round"/>`, "animation-duration:5s")}</g><circle r="${f(R)}" fill="none" stroke="${INK}" stroke-width="4.4"/><circle r="${f(R)}" fill="none" stroke="${GOLD}" stroke-width="2.2"/>${shine(R)}</g>${tw(x - R * 2.6, y - R, 2.4, 0)}`; }})
   );
   NECK.push(
-    L({id: "dragonscale", name: "Dragon Scale Scarf", def: "#2E9E8A", art: hw => {
+    L({id: "dragonscale", name: "Dragon Scarf", def: "#2E9E8A", art: hw => {
       // every scale is its own: shaded teal to violet along the scarf, and each catches the light in turn, so a glint ripples
       // across the scales from one end to the other
       const e = f(hw + 4), band = `M${-hw} -5Q0 2 ${hw} -5Q${e} 0 ${hw} 6Q0 13 ${-hw} 6Q${-e} 0 ${-hw} -5Z`;
@@ -68150,7 +68153,7 @@ var FOUNDER_ACC = K => {
 
   return [
     /* ---------- City of Gold ---------- */
-    M({id: "cg-suncrown", name: "Crown of the Sun King", slot: "head", def: "#F5C542", icon: [14, .8], art: () => {
+    M({id: "cg-suncrown", name: "Sun King Crown", slot: "head", def: "#F5C542", icon: [14, .8], art: () => {
       const rays = Array.from({length: 9}, (_, i) => { const a = -150 + i * 15; return `<path d="M0 -4L2.2 -17L0 -21L-2.2 -17Z" transform="translate(0 2) rotate(${a + 90})" fill="url(#cgScG)" ${OUT(1.3)}/>`; }).join("");
       return `<defs>${G("cgScG")}</defs>${A("glow", `<circle cy="-6" r="20" fill="#FFE27A" opacity=".35"/>`, "animation-duration:3s")}${rays}<path d="M-15 4C-15 -6 15 -6 15 4Z" fill="url(#cgScG)" ${OUT(2.2)}/><rect x="-16" y="0" width="32" height="5.6" rx="2.6" fill="#C8901E" ${OUT(1.8)}/>
         <circle cy="-3" r="3.4" fill="#1EA67A" ${OUT(1.3)}/>${A("gemglint", `<circle cy="-3" r="3.4" fill="#fff"/>`)}${[-10, -5, 5, 10].map((x, i) => `<circle cx="${x}" cy="2.8" r="1.2" fill="#FFF2B0"/>${A("glint", `<circle cx="${x}" cy="2.8" r="2.2" fill="#fff"/>`, `animation-delay:${f(-i * .5)}s`)}`).join("")}`; }}),
@@ -68451,12 +68454,12 @@ function COMP_SET_ITEMS(K){
       <path d="M-15.2 1.8Q0 5 15.2 1.8" fill="none" stroke="${INK}" stroke-width="5.6" stroke-linecap="round"/><path d="M-15.2 1.8Q0 5 15.2 1.8" fill="none" stroke="#F4E9D4" stroke-width="3.6" stroke-linecap="round"/>${[-12, -7, -2, 3, 8, 13].map(x => `<circle cx="${x}" cy="${f(2.4 + 1.4 * (1 - x * x / 230))}" r=".55" fill="#D8C7A6"/>`).join("")}
       <path d="M-5.6 -8.4Q-3 -9.6 -1.3 -8.4L0 -9.2L1.3 -8.4Q3 -9.6 5.6 -8.4Q3.4 -6.4 1.1 -6.8L0 -5.8L-1.1 -6.8Q-3.4 -6.4 -5.6 -8.4Z" fill="${GOLD}" ${OUT(1)}/><circle cx="0" cy="-7.8" r="1.2" fill="${GOLD_D}"/>`},
     // Fire: the classic helmet, long back brim and the leather shield
-    {id: "set-firehelmet", name: "Fire Captain's Helmet", def: "#D93A2F", art: () =>
+    {id: "set-firehelmet", name: "Fire Helmet", def: "#D93A2F", art: () =>
       `<path d="M-23 1.5Q-16 -1 -12.5 -1.5Q0 -3 12.5 -1.5Q16 -1 23 1.5Q14 6.5 0 5.6Q-14 6.5 -23 1.5Z" ${WF} ${OUT(2.4)}/><path d="M-21 2.4Q-10 4.6 0 4.4Q10 4.6 21 2.4" fill="none" stroke="${INK}" stroke-opacity=".18" stroke-width="1.6"/>
       <path d="M-13 .5C-13.8 -11 -7.5 -17.5 0 -17.5S13.8 -11 13 .5Q0 2 -13 .5Z" ${WF} ${OUT(2.4)}/><path d="M-2.2 -17.2Q0 -19.6 2.2 -17.2V-.6H-2.2Z" ${WF} ${OUT(1.6)}/><path d="M-8.6 -13Q-10.8 -7 -10.8 -1.6M8.6 -13Q10.8 -7 10.8 -1.6" fill="none" stroke="${INK}" stroke-opacity=".18" stroke-width="1.4"/><path d="M-6.8 -14.4Q-8.6 -10 -8.6 -5" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="2" stroke-linecap="round"/>
       <path d="M-7 -12.5Q0 -15 7 -12.5L6.4 -2.4Q0 .4 -6.4 -2.4Z" fill="#2B2233" ${OUT(1.8)}/><path d="M-5.2 -11.2Q0 -13 5.2 -11.2L4.8 -3.6Q0 -1.6 -4.8 -3.6Z" fill="${GOLD}" ${OUT(.9)}/><text x="0" y="-4.6" text-anchor="middle" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="7" fill="#2B2233">1</text>`},
     // Scientist: a headband with an atom: three orbits and electrons going round
-    {id: "set-atomband", name: "Atomic Thinking Band", def: "#5A95FF", anim: true, icon: [10, .9], art: () => {
+    {id: "set-atomband", name: "Atomic Band", def: "#5A95FF", anim: true, icon: [10, .9], art: () => {
       const orb = a => `<ellipse cx="0" cy="-17" rx="11.5" ry="3.8" transform="rotate(${a} 0 -17)" fill="none" stroke="${INK}" stroke-width="3"/><ellipse cx="0" cy="-17" rx="11.5" ry="3.8" transform="rotate(${a} 0 -17)" fill="none" stroke="#9AD8FF" stroke-width="1.3"/>`;
       const el = (a, d) => `<g transform="rotate(${a} 0 -17)">${A("orbx", A("orby", `<circle cx="0" cy="-17" r="1.7" fill="#FFE07A" ${OUT(.9)}/>`, `--ry:3.8px;animation-duration:1.1s;animation-delay:${f(d - .55)}s`), `--rx:11.5px;animation-duration:1.1s;animation-delay:${d}s`)}</g>`;
       return `<path d="M0 -1V-11" stroke="${INK}" stroke-width="3.6" stroke-linecap="round"/><path d="M0 -1V-11" stroke="${SILVER}" stroke-width="1.6" stroke-linecap="round"/>${orb(0)}${orb(60)}${orb(-60)}<circle cx="0" cy="-17" r="3.6" fill="#E5484D" ${OUT(1.3)}/><circle cx="-1" cy="-18" r="1" fill="#fff" opacity=".8"/>${el(0, 0)}${el(60, -.37)}${el(-60, -.74)}
@@ -68486,7 +68489,7 @@ function COMP_SET_ITEMS(K){
       return `${wing}<g transform="scale(-1 1)">${wing}</g><path d="M-16 -1Q0 -6 16 -1V2.8Q0 -2 -16 2.8Z" ${WF} ${OUT(2)}/><path d="M-13 -.2Q0 -4.4 13 -.2" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width=".9" stroke-linecap="round"/>
         <path d="M0 -10L3.6 -4.6L0 1.6L-3.6 -4.6Z" ${WF} ${OUT(1.4)}/>${gem(0, -4.4, 3, "#C21837", 1)}${A("gemglint", spark(-.8, -5.6, 1.8), "animation-delay:-1s")}`; }},
     // Elf: golden leaves round the brow and a teardrop emerald
-    {id: "set-leafcirclet", name: "Golden Leaf Circlet", def: "#F5C542", anim: true, icon: [6, .85], art: () => {
+    {id: "set-leafcirclet", name: "Laurel Circlet", def: "#F5C542", anim: true, icon: [6, .85], art: () => {
       const leaf = (x, y, a, s) => `<path d="M0 0Q${f(2.4 * s)} ${f(-2.2 * s)} ${f(6 * s)} 0Q${f(2.4 * s)} ${f(2.2 * s)} 0 0Z" transform="translate(${x} ${y}) rotate(${a})" ${WF} ${OUT(1)}/>`;
       return `${line2("M-17 2.5Q0 -6 17 2.5", 1.6, "style=\"stroke:var(--cp-wear,#F5C542)\"")}${[[-16, 2, -150, 1], [-12.5, -.6, -160, 1.1], [-8.6, -2.6, -170, 1.1], [16, 2, -30, 1], [12.5, -.6, -20, 1.1], [8.6, -2.6, -10, 1.1], [-13.8, .4, 160, .8], [13.8, .4, 20, .8], [-10.4, -1.8, 180, .8], [10.4, -1.8, 0, .8]].map(([x, y, a, s]) => leaf(x, y, a, s)).join("")}
         <path d="M-4.6 -3.6Q0 -10.6 4.6 -3.6Q0 -1.4 -4.6 -3.6Z" ${WF} ${OUT(1.3)}/><path d="M0 -3.6Q-2.8 -.6 0 4.2Q2.8 -.6 0 -3.6Z" fill="#2FBF71" ${OUT(1.2)}/><path d="M-.8 -1.2Q-.6 -2.4 0 -2.8" stroke="#fff" stroke-width=".8" stroke-linecap="round"/>${A("gemglint", spark(.6, .2, 2.2), "animation-delay:-2s")}`; }},
@@ -68515,7 +68518,7 @@ function COMP_SET_ITEMS(K){
       <circle cx="0" cy="-8.4" r="3.6" fill="#fff"/><path d="M-2 -6.2h4v1.8h-4Z" fill="#fff"/><circle cx="-1.3" cy="-8.6" r="1" fill="${INK}"/><circle cx="1.3" cy="-8.6" r="1" fill="${INK}"/><path d="M-5 -4.4L5 -.6M5 -4.4L-5 -.6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
       <circle cx="9" cy="-6" r="2.6" fill="${GOLD}" ${OUT(1.1)}/><circle cx="9" cy="-6" r="1.1" fill="#E5484D"/>`},
     // Oracle: a crescent moon rising from a band, stars, and a gem that sways on the brow
-    {id: "set-moontiara", name: "Crescent Moon Tiara", def: "#F5C542", anim: true, icon: [12, .85], art: () =>
+    {id: "set-moontiara", name: "Moon Tiara", def: "#F5C542", anim: true, icon: [12, .85], art: () =>
       `<path d="M-9.4 -17.4Q-10 -4 0 -2.6Q10 -4 9.4 -17.4Q6.6 -8.6 0 -8.4Q-6.6 -8.6 -9.4 -17.4Z" ${WF} ${OUT(2)}/><path d="M-7.2 -12Q-6 -6 0 -5.2" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-linecap="round"/>
       ${star(0, -14.4, 2.8, "#FFF3B0", 1)}${star(-13.4, -8, 1.7, "#FFF3B0", .8)}${star(13.4, -8, 1.7, "#FFF3B0", .8)}
       <path d="M-16 -.4Q0 -4.4 16 -.4V3Q0 -1 -16 3Z" ${WF} ${OUT(2)}/>${[-11, -5.5, 5.5, 11].map(x => `<circle cx="${x}" cy="${f(.4 + Math.abs(x) * .06)}" r="1.1" fill="#B57BFF" ${OUT(.6)}/>`).join("")}
@@ -68528,7 +68531,7 @@ function COMP_SET_ITEMS(K){
         <path d="M-15.4 -1.6Q0 -4.6 15.4 -1.6V3.4Q0 .4 -15.4 3.4Z" fill="${GOLD}" ${OUT(1.8)}/>${[-10, -5, 0, 5, 10].map(x => `<path d="M${x} ${f(-2.4 + .01 * x * x)}V${f(2.4 + .01 * x * x)}" stroke="${GOLD_D}" stroke-width=".9"/>`).join("")}
         <path d="M0 -1.6Q-3.4 -5 -1.6 -8.6Q0 -11 1.8 -9.2Q3 -7.6 1.2 -6.2Q.4 -4 1.6 -1.6Z" fill="${GOLD}" ${OUT(1.2)}/><path d="M-1.2 -9.6Q-3.6 -10.4 -3.6 -8Q-2.6 -6.6 -1.4 -7.6" fill="${GOLD}" ${OUT(.9)}/><circle cx=".4" cy="-8.6" r=".6" fill="#C21837"/>`; }},
     // Kitsune: a white fox mask worn to the side of the head, red markings
-    {id: "set-foxmask", name: "Kitsune Festival Mask", def: "#E5484D", icon: [6, .85], art: () =>
+    {id: "set-foxmask", name: "Kitsune Mask", def: "#E5484D", icon: [6, .85], art: () =>
       `<path d="M-15 1.4Q0 -3 15 1.4" fill="none" stroke="${INK}" stroke-width="3.4" stroke-linecap="round"/><path d="M-15 1.4Q0 -3 15 1.4" fill="none" ${WS("#E5484D")} stroke-width="1.6" stroke-linecap="round"/>
       <g transform="translate(9.6 -8.6) rotate(22) scale(1.3)"><path d="M-8.4 -2L-8.6 -12.6L-3.6 -6.4Q0 -7.6 3.6 -6.4L8.6 -12.6L8.4 -2Q9 4 4 7.6Q1.6 10.4 0 11.6Q-1.6 10.4 -4 7.6Q-9 4 -8.4 -2Z" fill="#FFFDF8" ${OUT(2)}/>
       <path d="M-7.2 -4.8L-7.4 -10L-4.6 -6.6Z" ${WF}/><path d="M7.2 -4.8L7.4 -10L4.6 -6.6Z" ${WF}/><path d="M-6 -1.4Q-3.6 -3.4 -1.8 -1.2Q-3.8 .2 -6 -1.4Z" ${WF}/><path d="M6 -1.4Q3.6 -3.4 1.8 -1.2Q3.8 .2 6 -1.4Z" ${WF}/>
@@ -68581,11 +68584,11 @@ function COMP_SET_ITEMS(K){
       const lens = R => `M${f(-R * 1.05)} ${f(-R * .7)}Q${f(R * .1)} ${f(-R * .95)} ${f(R * 1.15)} ${f(-R * .6)}Q${f(R * 1.25)} ${f(R * .4)} ${f(R * .5)} ${f(R * 1)}Q${f(-R * .2)} ${f(R * 1.3)} ${f(-R * .85)} ${f(R * .5)}Q${f(-R * 1.25)} ${f(-R * .1)} ${f(-R * 1.05)} ${f(-R * .7)}Z`;
       return `<defs><linearGradient id="cpsAv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6B3F1F"/><stop offset=".6" stop-color="#C87A2E"/><stop offset="1" stop-color="#F2B05A"/></linearGradient></defs>${bridge(g, 1.8, 1.2, WS("#F5C542"))}${bridge(g, -.4, 1, WS("#F5C542"), -g.R * .5)}${temples(g, 1.3, WS("#F5C542"))}${pair(g, R => `<path d="${lens(R)}" fill="url(#cpsAv)" stroke="${INK}" stroke-width="3.6" stroke-linejoin="round"/><path d="${lens(R)}" fill="none" ${WS("#F5C542")} stroke-width="1.4" stroke-linejoin="round"/>${shine(R)}`)}`; }},
     // Fire: amber safety goggles, black rubber frames and a strap
-    {id: "set-ambergoggles", name: "Amber Safety Goggles", def: "#2B2233", art: g => {
+    {id: "set-ambergoggles", name: "Safety Goggles", def: "#2B2233", art: g => {
       const x0 = g.lx - g.R * 1.15, x1 = g.rx + g.R * 1.15;
       return `${line2(`M${f(x0 - Math.min(5, g.ext))} ${f(g.y - 1)}H${f(x1 + Math.min(5, g.ext))}`, 2.4, "#E5A020")}${pair(g, R => `<rect x="${f(-R * 1.15)}" y="${f(-R * .95)}" width="${f(R * 2.3)}" height="${f(R * 1.9)}" rx="${f(R * .7)}" ${WF} ${OUT(2)}/><rect x="${f(-R * .88)}" y="${f(-R * .68)}" width="${f(R * 1.76)}" height="${f(R * 1.36)}" rx="${f(R * .5)}" fill="#FFB02E" fill-opacity=".6" ${OUT(1)}/>${shine(R * .8)}`)}${line2(`M${f(g.lx + g.R * 1.1)} ${g.y}H${f(g.rx - g.R * 1.1)}`, 2.2, WS("#2B2233"))}`; }},
     // Scientist: chunky lab goggles, green-tinted, bubbles rising inside
-    {id: "set-labgoggles", name: "Bubbling Lab Goggles", def: "#7ED19B", anim: true, art: g => {
+    {id: "set-labgoggles", name: "Bubble Goggles", def: "#7ED19B", anim: true, art: g => {
       const x0 = g.lx - g.R * 1.2, x1 = g.rx + g.R * 1.2;
       return `${line2(`M${f(x0 - Math.min(5, g.ext))} ${f(g.y - 1.4)}H${f(x1 + Math.min(5, g.ext))}`, 2.4, "#3A3450")}<clipPath id="cpsLabL"><circle cx="${g.lx}" cy="${g.y}" r="${f(g.R * .95)}"/><circle cx="${g.rx}" cy="${g.y}" r="${f(g.R * .95)}"/></clipPath>
         ${[g.lx, g.rx].map(x => `<circle cx="${x}" cy="${g.y}" r="${f(g.R * 1.18)}" fill="#E9EEF5" ${OUT(2)}/><circle cx="${x}" cy="${g.y}" r="${f(g.R * .95)}" ${WF} fill-opacity=".5" ${OUT(1.2)}/>`).join("")}
@@ -68596,7 +68599,7 @@ function COMP_SET_ITEMS(K){
       const R = g.R * 1.2, x = g.rx, y = g.y;
       return `${line2(`M${f(x + R * .7)} ${f(y + R * .75)}Q${f(x + R * 1.6)} ${f(y + R * 2)} ${f(x + R * .5)} ${f(y + R * 3)}`, 1, GOLD)}<circle cx="${x}" cy="${y}" r="${f(R)}" fill="#DFF3FF" fill-opacity=".28" stroke="${INK}" stroke-width="5"/><circle cx="${x}" cy="${y}" r="${f(R)}" fill="none" ${WS("#D4A04A")} stroke-width="2.6"/><circle cx="${x}" cy="${y}" r="${f(R - 1.6)}" fill="none" stroke="${BRASS_D}" stroke-width=".7"/><g transform="translate(${x} ${y})">${shine(R)}</g>`; }},
     // Judge: a rimless pince-nez with a black ribbon
-    {id: "set-pincenez", name: "Pince-nez on a Ribbon", def: "#1E1B26", art: g => {
+    {id: "set-pincenez", name: "Pince-nez", def: "#1E1B26", art: g => {
       const R = g.R * .86;
       return `${line2(`M${f(g.lx - R)} ${g.y}Q${f(g.lx - R - 3)} ${f(g.y + R * 2.2)} ${f(g.lx - R - 1)} ${f(g.y + R * 3.4)}`, 1, WS("#1E1B26"))}${[g.lx, g.rx].map(x => `<ellipse cx="${x}" cy="${g.y}" rx="${f(R)}" ry="${f(R * .88)}" fill="#EEF7FF" fill-opacity=".26" stroke="${INK}" stroke-width="2.4"/><ellipse cx="${x}" cy="${g.y}" rx="${f(R)}" ry="${f(R * .88)}" fill="none" stroke="${GOLD}" stroke-width=".9"/><g transform="translate(${x} ${g.y})">${shine(R)}</g>`).join("")}
         ${line2(`M${f(g.lx + R)} ${f(g.y - R * .2)}Q${g.mx} ${f(g.y + R * .5)} ${f(g.rx - R)} ${f(g.y - R * .2)}`, 1.1, GOLD)}<circle cx="${g.mx}" cy="${f(g.y + R * .12)}" r=".9" fill="${GOLD}" ${OUT(.6)}/>`; }},
@@ -68607,11 +68610,11 @@ function COMP_SET_ITEMS(K){
       return `<defs><linearGradient id="cpsVis" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3B0"/><stop offset=".45" style="stop-color:var(--cp-wear,#F5C542)"/><stop offset="1" stop-color="#B9771A"/></linearGradient><clipPath id="cpsVisC"><path d="${d}"/></clipPath></defs><path d="${d}" fill="url(#cpsVis)" ${OUT(2.4)}/>
         <g clip-path="url(#cpsVisC)"><circle cx="${f(x1 - h * 1.3)}" cy="${f(g.y + h * .1)}" r="${f(h * .55)}" fill="#3C7DD9" opacity=".75"/><path d="M${f(x1 - h * 1.6)} ${f(g.y - h * .1)}q${f(h * .3)} ${f(-h * .2)} ${f(h * .5)} 0q${f(-h * .1)} ${f(h * .3)} ${f(-h * .5)} ${f(h * .3)}Z" fill="#4CB782" opacity=".9"/><path d="M${f(x0 + 2)} ${f(g.y - h * .1)}L${f(x0 + h * 1.4)} ${f(g.y - h * 1.1)}L${f(x0 + h * 2)} ${f(g.y - h * 1.1)}L${f(x0 + 2)} ${f(g.y + h * .7)}Z" fill="#fff" opacity=".45"/></g>`; }},
     // Vampire: small round red lenses on thin silver wire
-    {id: "set-redlenses", name: "Blood Moon Lenses", def: "#C21837", art: g => {
+    {id: "set-redlenses", name: "Eclipse Lenses", def: "#C21837", art: g => {
       const R = g.R * .9;
       return `${bridge(g, 2.6, 1, SILVER)}${temples(g, 1, SILVER)}${pair(g, () => `<circle r="${f(R)}" ${WF} fill-opacity=".82" stroke="${INK}" stroke-width="3"/><circle r="${f(R)}" fill="none" stroke="${SILVER}" stroke-width="1.1"/>${shine(R)}<circle cx="${f(R * .35)}" cy="${f(R * .35)}" r="${f(R * .18)}" fill="#fff" opacity=".35"/>`)}`; }},
     // Elf: almond lenses, thin gold rims, vines for temples
-    {id: "set-elvenspecs", name: "Elven Almond Specs", def: "#2FBF71", art: g => {
+    {id: "set-elvenspecs", name: "Elven Specs", def: "#2FBF71", art: g => {
       const lens = R => `M${f(-R * 1.1)} ${f(R * .1)}Q${f(-R * .3)} ${f(-R * 1.05)} ${f(R * 1.2)} ${f(-R * .5)}Q${f(R * .6)} ${f(R * .95)} ${f(-R * 1.1)} ${f(R * .1)}Z`;
       const vine = s => `<path d="M${f(s * (g.R * 1.15))} ${f(-g.R * .45)}q${f(s * 2)} -1.6 ${f(s * 3.6)} -.4" fill="none" stroke="${GOLD}" stroke-width="1" stroke-linecap="round"/><path d="M${f(s * (g.R * 1.15 + 2))} ${f(-g.R * .6)}q${f(s * .8)} -2 ${f(s * 2.2)} -1.6q${f(-s * .4)} 1.6 ${f(-s * 2.2)} 1.6Z" ${WF} ${OUT(.6)}/>`;
       return `${bridge(g, 2.2, 1, GOLD)}${pair(g, R => `<path d="${lens(R)}" ${WF} fill-opacity=".22" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/><path d="${lens(R)}" fill="none" stroke="${GOLD}" stroke-width="1.2" stroke-linejoin="round"/>${shine(R * .85)}${vine(1)}`)}`; }},
@@ -68641,15 +68644,15 @@ function COMP_SET_ITEMS(K){
       const R = g.R * .98;
       return `${bridge(g, 2.6, 1.3, GOLD)}${temples(g, 1.2, GOLD)}${pair(g, (r, s) => `<circle r="${f(R)}" ${WF} fill-opacity=".72"/><circle r="${f(R * .7)}" fill="#8E6BE0" opacity=".3"/>${[[-.4, -.3, .5], [.35, -.45, .35], [.1, .3, .45], [-.3, .45, .3], [.5, .2, .3]].map(([a, b, z], i) => i === 0 ? A("glow", spark(R * a, R * b, R * z, "#FFF3B0"), `animation-delay:${s > 0 ? -1 : 0}s`) : `<circle cx="${f(R * a)}" cy="${f(R * b)}" r="${f(R * z * .35)}" fill="#fff"/>`).join("")}<circle r="${f(R)}" fill="none" stroke="${INK}" stroke-width="3.4"/><circle r="${f(R)}" fill="none" stroke="${GOLD}" stroke-width="1.3"/>`)}`; }},
     // Pharaoh: gold-rimmed lenses with Horus wings sweeping out at the sides
-    {id: "set-horusshades", name: "Horus Wing Shades", def: "#1F6F8B", art: g => {
+    {id: "set-horusshades", name: "Horus Shades", def: "#1F6F8B", art: g => {
       const R = g.R * .98, wing = `<path d="M${f(R * .8)} ${f(-R * .6)}Q${f(R * 1.8)} ${f(-R * 1.3)} ${f(R * 2.2)} ${f(-R * 1.5)}Q${f(R * 2)} ${f(-R * .8)} ${f(R * 1.6)} ${f(-R * .5)}Q${f(R * 1.9)} ${f(-R * .3)} ${f(R * 1.9)} ${f(-R * .1)}Q${f(R * 1.5)} ${f(-R * .1)} ${f(R * 1)} ${f(R * .1)}Z" fill="${GOLD}" ${OUT(1.1)}/><path d="M${f(R * 1.1)} ${f(-R * .55)}L${f(R * 1.9)} ${f(-R * 1.15)}M${f(R * 1.1)} ${f(-R * .3)}L${f(R * 1.7)} ${f(-R * .5)}" stroke="${GOLD_D}" stroke-width=".7"/>`;
       return `${bridge(g, 2.4, 1.4, GOLD)}${pair(g, () => `${Math.min(3, g.ext) > 1.5 ? wing : ""}<circle r="${f(R)}" ${WF} stroke="${INK}" stroke-width="3.6"/><circle r="${f(R)}" fill="none" stroke="${GOLD}" stroke-width="1.5"/>${shine(R)}`)}`; }},
     // Kitsune: round red-lacquer frames with gold hinges
-    {id: "set-lacquerframes", name: "Lacquer Round Frames", def: "#C21837", art: g => {
+    {id: "set-lacquerframes", name: "Lacquer Frames", def: "#C21837", art: g => {
       const R = g.R * 1.02;
       return `${bridge(g, 3, 1.6, WS("#C21837"))}${temples(g, 1.6, WS("#C21837"))}${pair(g, () => `<circle r="${f(R)}" fill="#FFF6E8" fill-opacity=".2" stroke="${INK}" stroke-width="4.4"/><circle r="${f(R)}" fill="none" ${WS("#C21837")} stroke-width="2.4"/>${shine(R)}<circle cx="${f(R * .98)}" cy="${f(-R * .3)}" r=".9" fill="${GOLD}"/>`)}`; }},
     // Mariachi: round dark shades in silver, filigree on the corners
-    {id: "set-filigree", name: "Plata Filigree Shades", def: "#2B2233", art: g => {
+    {id: "set-filigree", name: "Plata Shades", def: "#2B2233", art: g => {
       const R = g.R;
       return `${bridge(g, 2.8, 1.3, SILVER)}${temples(g, 1.2, SILVER)}${pair(g, () => `<circle r="${f(R)}" ${WF} fill-opacity=".85" stroke="${INK}" stroke-width="3.6"/><circle r="${f(R)}" fill="none" stroke="${SILVER}" stroke-width="1.5"/><path d="M${f(R * .5)} ${f(-R * 1.05)}q${f(R * .5)} ${f(-R * .2)} ${f(R * .7)} ${f(R * .3)}q${f(-R * .3)} ${f(-R * .05)} ${f(-R * .2)} ${f(R * .3)}" fill="none" stroke="${SILVER}" stroke-width=".8" stroke-linecap="round"/><circle cx="${f(R * .72)}" cy="${f(-R * .74)}" r=".7" fill="${SILVER}"/>${shine(R)}`)}`; }},
     // Highland: small round wire spectacles in brass
@@ -68657,7 +68660,7 @@ function COMP_SET_ITEMS(K){
       const R = g.R * .8;
       return `${line2(`M${f(g.lx + R)} ${g.y}Q${g.mx} ${f(g.y - 3)} ${f(g.rx - R)} ${g.y}`, .9, WS("#C9A227"))}${line2(`M${f(g.lx - R)} ${g.y}l-${f(Math.min(3.5, g.ext + .5))} -1M${f(g.rx + R)} ${g.y}l${f(Math.min(3.5, g.ext + .5))} -1`, .9, WS("#C9A227"))}${[g.lx, g.rx].map(x => `<circle cx="${x}" cy="${g.y}" r="${f(R)}" fill="#fff" fill-opacity=".2" stroke="${INK}" stroke-width="2.6"/><circle cx="${x}" cy="${g.y}" r="${f(R)}" fill="none" ${WS("#C9A227")} stroke-width="1.1"/><g transform="translate(${x} ${g.y})">${shine(R)}</g>`).join("")}`; }},
     // Rajput: gold filigree frames with little emerald drops
-    {id: "set-jharokha", name: "Jharokha Filigree Specs", def: "#F5C542", art: g => {
+    {id: "set-jharokha", name: "Jharokha Specs", def: "#F5C542", art: g => {
       const R = g.R * 1.02, lens = r => `M${f(-r)} ${f(r * .15)}Q${f(-r)} ${f(-r * .9)} 0 ${f(-r)}Q${f(r)} ${f(-r * .9)} ${f(r)} ${f(r * .15)}Q${f(r)} ${f(r)} 0 ${f(r)}Q${f(-r)} ${f(r)} ${f(-r)} ${f(r * .15)}Z`;
       return `${bridge(g, 2.8, 1.4, WS("#F5C542"))}${temples(g, 1.3, WS("#F5C542"))}${pair(g, () => `<path d="${lens(R)}" fill="#FFF3D6" fill-opacity=".2" stroke="${INK}" stroke-width="3.8"/><path d="${lens(R)}" fill="none" ${WS("#F5C542")} stroke-width="1.8"/><path d="M${f(-R * .6)} ${f(-R * .95)}Q0 ${f(-R * 1.35)} ${f(R * .6)} ${f(-R * .95)}" fill="none" ${WS("#F5C542")} stroke-width=".8"/><circle cx="0" cy="${f(-R * 1.18)}" r=".8" fill="#C21837"/>${shine(R)}<path d="M${f(R * .95)} ${f(R * .3)}V${f(R * .9)}" stroke="${GOLD_D}" stroke-width=".6"/>${gem(R * .95, R * 1.15, 1.2, "#1FA35C", .6)}`)}`; }},
     // Jade: round jade-tinted moon lenses on a gold chain with a red tassel
@@ -68724,7 +68727,7 @@ function COMP_SET_ITEMS(K){
     // Astronaut: the suit's metal neck ring, blue anodised, with latches
     {id: "set-suitring", name: "Suit Neck Ring", def: "#5A95FF", icon: [-8, .85], art: hw => `${band(hw, -4.6, 3.2, 3.4, 3.4, `fill="${SILVER}"`, 2.4)}<path d="${arcP(hw, -.6, 3.3, .96)}" fill="none" ${WS("#5A95FF")} stroke-width="2.6"/>${along(hw, 2.4, 3.4, 5, .8).map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".8" fill="${SILVER_D}"/>`).join("")}${[-1, 1].map(s => `<rect x="${f(s * hw * .62 - 2)}" y="${f(ny(hw, -3, 3.3, s * hw * .62) - 1)}" width="4" height="5.4" rx="1" fill="#E5484D" ${OUT(1)}/>`).join("")}<path d="M${f(-hw + 3)} -2.6Q0 3 ${f(hw - 3)} -2.6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1" stroke-linecap="round"/>`},
     // Vampire: a towering cape collar, black outside and crimson inside, a ruby clasp
-    {id: "set-vampcollar", name: "Count's High Collar", def: "#C21837", icon: [-2, .7], art: hw => {
+    {id: "set-vampcollar", name: "Count's Collar", def: "#C21837", icon: [-2, .7], art: hw => {
       const t = f(hw + 7), side = s => `<path d="M${f(s * hw * .4)} 1Q${f(s * (hw + 2))} -2 ${f(s * t)} -20Q${f(s * (hw + 9))} -10 ${f(s * (hw + 6))} 2Q${f(s * hw * .8)} 4 ${f(s * hw * .4)} 1Z" fill="#1E1B26" ${OUT(2)}/><path d="M${f(s * hw * .5)} 0Q${f(s * (hw + 1))} -2 ${f(s * (t - 1.4))} -17Q${f(s * (hw + 5.6))} -8 ${f(s * (hw + 4))} 1Z" ${WF}/>`;
       return `${side(-1)}${side(1)}<path d="M${f(-hw)} -4Q0 3 ${f(hw)} -4V0Q0 7 ${f(-hw)} 0Z" fill="#1E1B26" ${OUT(2)}/>${line2("M-6 3Q0 6 6 3", 1, GOLD)}<path d="M0 1.6L2.8 4.6L0 7.8L-2.8 4.6Z" fill="${GOLD}" ${OUT(1.1)}/>${gem(0, 4.6, 1.9, "#C21837", .7)}`; }},
     // Elf: a green ranger's cloak collar, hood folds behind, a gold leaf clasp
@@ -68768,7 +68771,7 @@ function COMP_SET_ITEMS(K){
       <path d="M-2 1Q-9 -6.6 -15 -3Q-17.4 2 -14.4 6Q-8 7 -2 4Z" ${WF} ${OUT(2)}/><path d="M2 1Q9 -6.6 15 -3Q17.4 2 14.4 6Q8 7 2 4Z" ${WF} ${OUT(2)}/><path d="M-4 2Q-9 -2 -13 -1M4 2Q9 -2 13 -1" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.2" stroke-linecap="round"/><path d="M-4 3Q-9 4.4 -13 4M4 3Q9 4.4 13 4" fill="none" stroke="${INK}" stroke-opacity=".2" stroke-width="1"/>
       <rect x="-3.2" y="-.6" width="6.4" height="5.4" rx="2" ${WF} ${OUT(1.8)}/><path d="M-1.6 .6V3.6M1.6 .6V3.6" stroke="${INK}" stroke-opacity=".2" stroke-width=".9"/>`},
     // Highland: a tartan scarf with fringed ends
-    {id: "set-tartanscarf", name: "Clan Tartan Scarf", def: "#C21837", icon: [-8, .85], art: hw => {
+    {id: "set-tartanscarf", name: "Tartan Scarf", def: "#C21837", icon: [-8, .85], art: hw => {
       const e = f(hw + 4), B = `M${-hw} -5Q0 2 ${hw} -5Q${e} 0 ${hw} 5.5Q0 12 ${-hw} 5.5Q${-e} 0 ${-hw} -5Z`, k = f(Math.min(hw * .45 - 9.5, 8)), T = `M${f(+k + 6)} 4L${f(+k + 8.6)} 20L${f(+k + 17.4)} 18.6L${f(+k + 13)} 3Z`;
       return `${tartan("cpsTar", B + T, "var(--cp-wear,#C21837)", "#1E2A5A", "#FFD35A", 6, [-hw - 5, -6, +hw + 20, 21])}<path d="${B}" fill="none" ${OUT(2.4)}/><path d="${T}" fill="none" ${OUT(2.4)}/>${[0, 1, 2, 3, 4].map(i => `<path d="M${f(+k + 8.8 + i * 2.1)} ${f(20 - i * .3)}l-.1 2.4" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/><path d="M${f(+k + 8.8 + i * 2.1)} ${f(20 - i * .3)}l-.1 2.4" stroke="var(--cp-wear,#C21837)" style="stroke:var(--cp-wear,#C21837)" stroke-width="1" stroke-linecap="round"/>`).join("")}`; }},
     // Rajput: a layered haar, a strand of pearls over a kundan collar with an emerald pendant
@@ -68795,14 +68798,14 @@ function COMP_SET_ITEMS(K){
       `<rect x="-7.6" y="-9" width="15.2" height="18" rx="2.2" fill="#fff" ${OUT(1.6)}/><path d="M-7.6 -6.8Q-7.6 -9 -5.4 -9H5.4Q7.6 -9 7.6 -6.8V-4.4H-7.6Z" ${WF}/><circle cx="0" cy="-10.2" r="1.4" fill="${SILVER}" ${OUT(.8)}/><rect x="-5" y="-2.4" width="10" height="7" rx="1" fill="#16302E"/>
       ${A("ecg", `<path d="M-4.6 1.4H-2L-1 -1.4L.4 3.6L1.4 .2L2.2 1.4H4.6" fill="none" stroke="#5CFFB0" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>`)}<path d="M-5 6.6H1.6" stroke="#B9B2C4" stroke-width="1" stroke-linecap="round"/>${heart(4.4, 6.4, 1.3, `fill="#FF6B8A"`)}`},
     // CEO: a silk pocket square in three peaks
-    {id: "set-pocketsquare", name: "Silk Pocket Square", at: "pin", def: "#F5C542", art: () =>
+    {id: "set-pocketsquare", name: "Pocket Square", at: "pin", def: "#F5C542", art: () =>
       `<g transform="scale(1.35)"><path d="M-7 -1L-5.6 -7L-3 -2.4L-.6 -8.6L1.8 -2.6L4.8 -7.2L6.4 -1Z" ${WF} ${OUT(1.5)}/><path d="M-4.8 -4.6L-3.4 -2.6M-.6 -6.4V-2.4M4.2 -5L3.2 -2.6" stroke="#fff" stroke-opacity=".55" stroke-width=".8" stroke-linecap="round"/><path d="M-8.4 -1.6H8.4V1.6H-8.4Z" fill="#3D3A48" ${OUT(1.4)}/><path d="M-7 0H7" stroke="#fff" stroke-opacity=".25" stroke-width=".6" stroke-dasharray="1 1"/></g>`},
     // Aviator: gold pilot's wings with a shield in the middle
     {id: "set-pilotwings", name: "Gold Pilot Wings", at: "mid", def: "#F5C542", art: () => {
       const wing = `<path d="M2.6 -1.6Q8 -4.4 15 -3.8Q13.4 -2.6 13.6 -1.6Q10.6 -1.6 10.6 -.6Q7.6 -.2 7.8 1Q5 1 2.6 2Z" ${WF} ${OUT(1.1)}/><path d="M4.6 -1.6H13M5 .2H10" stroke="${GOLD_D}" stroke-width=".6"/>`;
       return `${wing}<g transform="scale(-1 1)">${wing}</g><path d="M-3.2 -3.6H3.2V1Q3.2 4 0 5.6Q-3.2 4 -3.2 1Z" ${WF} ${OUT(1.2)}/><path d="M-1.6 -2H1.6V.8Q1.6 2.4 0 3.4Q-1.6 2.4 -1.6 .8Z" fill="#2E5AAC"/>${star(0, -.4, 1.3, "#fff")}`; }},
     // Fire: a gold Maltese cross badge, red centre
-    {id: "set-firecross", name: "Maltese Cross Badge", at: "pin", def: "#F5C542", art: () => {
+    {id: "set-firecross", name: "Maltese Cross", at: "pin", def: "#F5C542", art: () => {
       const arm = a => `<path d="M0 -1.6L-4 -8.6Q0 -6.6 4 -8.6Z" transform="rotate(${a})" ${WF} ${OUT(1.2)}/>`;
       return `${[0, 90, 180, 270].map(arm).join("")}<circle r="3.8" fill="#D93A2F" ${OUT(1.2)}/><path d="M-1.6 1.6L0 -2L1.6 1.6Z" fill="${GOLD}"/><path d="M-3.4 -6.6l1.4 -.6" stroke="#fff" stroke-width=".8" stroke-linecap="round"/>`; }},
     // Scientist: an Erlenmeyer flask pin, green and bubbling
@@ -68820,7 +68823,7 @@ function COMP_SET_ITEMS(K){
       `<circle r="8.4" fill="${SILVER}" ${OUT(1.6)}/><circle r="6.8" ${WF}/><path d="M-6.8 2.6Q0 .4 6.8 2.6A6.8 6.8 0 0 1 -6.8 2.6Z" fill="#B9C0CC" opacity=".6"/>${star(-3.8, -3, 1, "#fff")}${star(4, -1.6, .8, "#fff")}<circle cx="3.4" cy="-4.4" r="1.6" fill="#FFD35A"/>
       <g transform="rotate(30)"><path d="M0 -5.4Q2 -3 1.6 2H-1.6Q-2 -3 0 -5.4Z" fill="#fff" ${OUT(.9)}/><path d="M-1.6 .4L-3 2.8H-1.4ZM1.6 .4L3 2.8H1.4Z" fill="#E5484D"/><path d="M-.9 2.2Q0 5 .9 2.2Z" fill="#FF9A3C"/><circle cy="-2" r=".7" fill="#5A95FF"/></g><circle r="8.4" fill="none" stroke="#E5484D" stroke-width=".8" stroke-dasharray="1.2 1.2"/>`},
     // Vampire: a ruby pendant in a silver claw setting
-    {id: "set-rubypendant", name: "Blood Ruby Pendant", at: "mid", def: "#C21837", anim: true, art: () =>
+    {id: "set-rubypendant", name: "Ruby Pendant", at: "mid", def: "#C21837", anim: true, art: () =>
       `<path d="M0 -6.4L5.2 -1L0 7.4L-5.2 -1Z" fill="${SILVER}" ${OUT(1.4)}/><path d="M0 -4.6L3.6 -1L0 5.2L-3.6 -1Z" ${WF} ${OUT(.8)}/><path d="M-3.6 -1H3.6M0 -4.6L-1.6 -1L0 5.2L1.6 -1Z" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".5"/>${A("gemglint", spark(-1, -2, 2), "animation-delay:-3s")}<circle cx="0" cy="-7.6" r="1.4" fill="none" stroke="${SILVER_D}" stroke-width="1"/>`},
     // Frost: a crystal snowflake brooch
     {id: "set-snowbrooch", name: "Snowflake Brooch", at: "pin", def: "#9BE3FF", anim: true, art: () => {
@@ -68894,7 +68897,7 @@ function COMP_SET_ITEMS(K){
       return `${br(-11, -18, 13)}${br(-4, -6, 17)}${br(4, 8, 15)}${br(11, 20, 12)}<path d="M-15.6 -1.6Q0 -4.6 15.6 -1.6V3.2Q0 .2 -15.6 3.2Z" fill="#F2E6D2" ${OUT(1.8)}/>${[-11, -5.5, 0, 5.5, 11].map(x => pearl(x, f(.8 + .006 * x * x), 1.5)).join("")}
         ${star(9, -7.6, 3.4, "#FFB347", 1)}${pearl(-9.6, -13.6, 1.4)}${pearl(1.6, -17, 1.3)}`; }},
     // Paladin: a silver helm, gold cross ridge and a plume
-    {id: "set-paladinhelm", name: "Plumed Paladin Helm", def: "#E5484D", icon: [12, .8], art: () =>
+    {id: "set-paladinhelm", name: "Paladin Helm", def: "#E5484D", icon: [12, .8], art: () =>
       `<path d="M2 -16Q8 -30 22 -26Q16 -24 15 -19Q13 -14 4 -12Z" ${WF} ${OUT(1.8)}/><path d="M4 -14Q10 -24 19 -25M8 -16l2.6 -1M11 -20l2 -1.6" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1" stroke-linecap="round"/>
       <path d="M-14.5 3C-15.5 -10 -8 -17 0 -17S15.5 -10 14.5 3Q0 .6 -14.5 3Z" fill="${SILVER}" ${OUT(2.4)}/><path d="M-9.4 -13Q-11.6 -7 -11.6 0" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M8 -13Q10.6 -7 10.6 0" fill="none" stroke="${SILVER_D}" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>
       ${line2("M0 -16.8V1.4M-13.6 -6Q0 -8.8 13.6 -6", 1.8, GOLD)}<path d="M-15.4 -1Q0 -3.6 15.4 -1V3.4Q0 .8 -15.4 3.4Z" fill="${GOLD}" ${OUT(1.8)}/>${gem(0, .6, 1.8, "#E5484D", .8)}${[-9, 9].map(x => `<circle cx="${x}" cy="1.4" r=".9" fill="${GOLD_D}"/>`).join("")}`},
@@ -68933,7 +68936,7 @@ function COMP_SET_ITEMS(K){
   );
   FACE.push(
     // Dragonrider: iron-rimmed goggles with ember-glass lenses
-    {id: "set-embergoggles", name: "Ember-Glass Goggles", def: "#5A4A44", art: g => {
+    {id: "set-embergoggles", name: "Ember Goggles", def: "#5A4A44", art: g => {
       const R = g.R * 1.05;
       return `<defs><radialGradient id="cpsEmb"><stop offset="0" stop-color="#FFE07A"/><stop offset=".55" stop-color="#FF7A2F"/><stop offset="1" stop-color="#B8321C"/></radialGradient></defs>${line2(`M${f(g.lx - R - Math.min(5, g.ext))} ${f(g.y - 1)}H${f(g.rx + R + Math.min(5, g.ext))}`, 2.4, "#6B4A2F")}
         ${[g.lx, g.rx].map(x => `<circle cx="${x}" cy="${g.y}" r="${f(R + 1)}" ${WF} ${OUT(2)}/>${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4; return `<circle cx="${f(x + (R + .2) * Math.cos(a))}" cy="${f(g.y + (R + .2) * Math.sin(a))}" r=".5" fill="#B9C0CC"/>`; }).join("")}<circle cx="${x}" cy="${g.y}" r="${f(R * .78)}" fill="url(#cpsEmb)" fill-opacity=".72" ${OUT(1.1)}/><g transform="translate(${x} ${g.y})">${shine(R * .8)}</g>`).join("")}${line2(`M${f(g.lx + R)} ${g.y}H${f(g.rx - R)}`, 2, WS("#5A4A44"))}`; }},
@@ -68951,7 +68954,7 @@ function COMP_SET_ITEMS(K){
       const d = `M${f(x0)} ${f(g.y - h)}H${f(x1)}Q${f(x1 + 1)} ${f(g.y + h * .4)} ${f(x1 - h)} ${f(g.y + h)}H${f(g.mx + 2)}L${g.mx} ${f(g.y + h * .6)}L${f(g.mx - 2)} ${f(g.y + h)}H${f(x0 + h)}Q${f(x0 - 1)} ${f(g.y + h * .4)} ${f(x0)} ${f(g.y - h)}Z`;
       return `<path d="${d}" ${WF} fill-opacity=".42" ${OUT(2.4)}/><path d="${d}" fill="none" stroke="${SILVER}" stroke-width="1.2"/><path d="M${f(x0)} ${f(g.y - h)}H${f(x1)}" stroke="${INK}" stroke-width="3.6" stroke-linecap="round"/><path d="M${f(x0)} ${f(g.y - h)}H${f(x1)}" stroke="${SILVER}" stroke-width="2" stroke-linecap="round"/><path d="M${f(x0 + 3)} ${f(g.y - h * .35)}L${f(x0 + 6)} ${f(g.y - h * .35)}" stroke="#fff" stroke-opacity=".8" stroke-width="1.2" stroke-linecap="round"/><circle cx="${g.mx}" cy="${f(g.y - h)}" r="1.2" fill="${GOLD}" ${OUT(.7)}/>`; }},
     // Witch: odd lenses, one purple and one green, on a little chain
-    {id: "set-potionspecs", name: "Odd Potion Lenses", def: "#8E6BE0", art: g => {
+    {id: "set-potionspecs", name: "Potion Lenses", def: "#8E6BE0", art: g => {
       const R = g.R * .92;
       return `${bridge(g, 2.6, 1.2, BRASS)}${temples(g, 1.1, BRASS)}${line2(`M${f(g.lx - R)} ${g.y}Q${f(g.lx - R - 3)} ${f(g.y + R * 2)} ${f(g.lx - R + 1)} ${f(g.y + R * 3)}`, .7, BRASS)}<g transform="translate(${g.lx} ${g.y})"><circle r="${f(R)}" ${WF} fill-opacity=".55" stroke="${INK}" stroke-width="3"/><circle r="${f(R)}" fill="none" stroke="${BRASS}" stroke-width="1.1"/>${shine(R)}</g><g transform="translate(${g.rx} ${g.y})"><circle r="${f(R)}" fill="#5CFF8F" fill-opacity=".45" stroke="${INK}" stroke-width="3"/><circle r="${f(R)}" fill="none" stroke="${BRASS}" stroke-width="1.1"/>${shine(R)}</g>`; }},
     // Storm: lenses crackling with little arcs
@@ -68974,14 +68977,14 @@ function COMP_SET_ITEMS(K){
       let dia = ""; for (let x = x0 - 4; x < x1 + 4; x += 5) dia += `<path d="M${f(x)} ${f(g.y)}L${f(x + 2.5)} ${f(t - 2)}L${f(x + 5)} ${f(g.y)}L${f(x + 2.5)} ${f(b + 2)}Z" fill="${GOLD}" opacity=".55"/>`;
       return `<clipPath id="cpsHar"><path d="${d}${holes}" clip-rule="evenodd"/></clipPath><path d="${d}${holes}" fill-rule="evenodd" ${WF}/><g clip-path="url(#cpsHar)">${dia}</g><path d="${d}${holes}" fill="none" ${OUT(2)}/><path d="${d}" fill="none" stroke="${GOLD}" stroke-width=".8" transform="translate(0 .2)"/>`; }},
     // Candy: thick frames swirled like lollipops, clear in the middle
-    {id: "set-lollispecs", name: "Lollipop Swirl Frames", def: "#FF5C8A", art: g => {
+    {id: "set-lollispecs", name: "Lollipop Frames", def: "#FF5C8A", art: g => {
       const R = g.R;
       const swirl = r => { let p = ""; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; p += `<path d="M${f(r * .78 * Math.cos(a))} ${f(r * .78 * Math.sin(a))}A${f(r * .9)} ${f(r * .9)} 0 0 1 ${f(r * 1.2 * Math.cos(a + .6))} ${f(r * 1.2 * Math.sin(a + .6))}" fill="none" stroke="#fff" stroke-width="1.3"/>`; } return p; };
       return `${bridge(g, 2.6, 1.6, WS("#FF5C8A"))}${temples(g, 1.6, WS("#FF5C8A"))}${pair(g, () => `<circle r="${f(R * .98)}" fill="none" stroke="${INK}" stroke-width="${f(R * .5 + 2)}"/><circle r="${f(R * .98)}" fill="none" ${WS("#FF5C8A")} stroke-width="${f(R * .5)}"/>${swirl(R)}<circle r="${f(R * .72)}" fill="#fff" fill-opacity=".18"/>${shine(R * .75)}`)}`; }}
   );
   NECK.push(
     // Dragonrider: dragon fangs and beads on a leather cord
-    {id: "set-fangnecklace", name: "Dragon Fang Necklace", def: "#8B6A4F", icon: [-10, .85], art: hw => {
+    {id: "set-fangnecklace", name: "Dragon Fang", def: "#8B6A4F", icon: [-10, .85], art: hw => {
       const n = Math.max(5, Math.round(hw / 3.6)), pts = along(hw, -1, 5.6, n, .72);
       return `${line2(arcP(hw, -1.4, 5.4, .84), 1, WS("#8B6A4F"))}${pts.map(([x, y], i) => { const mid = i === (n - 1) / 2, l = mid ? 8 : 5; return i % 2 && !mid ? `<circle cx="${x}" cy="${f(+y + .6)}" r="1.5" fill="#2E8C7A" ${OUT(.8)}/>` : `<path d="M${f(+x - 1.6)} ${y}Q${x} ${f(+y + l * .3)} ${f(+x + .4)} ${f(+y + l)}Q${f(+x + 1.6)} ${f(+y + l * .4)} ${f(+x + 1.6)} ${y}Z" fill="#F4EAD2" ${OUT(1)}/>`; }).join("")}`; }},
     // Pixie: a ruff of overlapping petals
@@ -68989,7 +68992,7 @@ function COMP_SET_ITEMS(K){
       const n = Math.max(7, Math.round(hw / 2.6)), pts = along(hw, -.6, 4, n, .96);
       return `${pts.map(([x, y], i) => { const a = (x / hw) * 30; return `<ellipse cx="${x}" cy="${f(+y + 2.4)}" rx="3.2" ry="5" transform="rotate(${f(a)} ${x} ${f(+y + 2.4)})" ${i % 2 ? `fill="#FFF0F6"` : WF} ${OUT(1.3)}/>`; }).join("")}${pts.filter((p, i) => i % 2).map(([x, y]) => `<circle cx="${x}" cy="${f(+y - .6)}" r="1" fill="#FFD35A"/>`).join("")}`; }},
     // Tide: a strand of kelp, pearls and a scallop shell
-    {id: "set-kelpstrand", name: "Kelp & Pearl Strand", def: "#3E9A6B", anim: true, icon: [-10, .85], art: hw => {
+    {id: "set-kelpstrand", name: "Kelp Pearls", def: "#3E9A6B", anim: true, icon: [-10, .85], art: hw => {
       const pts = along(hw, -1, 5.6, Math.max(7, Math.round(hw / 3)), .82);
       let w = ""; for (let x = -hw * .86; x <= hw * .86; x += 2.4) { const y = ny(hw, -1, 5.6, x); w += `${x === -hw * .86 ? "M" : "L"}${f(x)} ${f(+y + Math.sin(x * 1.3) * 1.1)}`; }
       return `${line2(w, 1.6, WS("#3E9A6B"))}${pts.filter((p, i) => i % 2).map(([x, y]) => pearl(x, f(+y + .4), 1.3)).join("")}<g transform="translate(0 ${ny(hw, -1, 5.6, 0)})">${A("swing", `<path d="M-5 3Q-5 9 0 10.6Q5 9 5 3Q0 1 -5 3Z" fill="#FFD3C4" ${OUT(1.3)}/><path d="M0 2.4V10M-2.6 3L-1.4 9.6M2.6 3L1.4 9.6" stroke="#E89A86" stroke-width=".7"/><path d="M-1.4 1.4H1.4V3H-1.4Z" fill="#FFD3C4" ${OUT(.8)}/>`, "animation-duration:2.2s")}</g>`; }},
@@ -68999,7 +69002,7 @@ function COMP_SET_ITEMS(K){
       let rings = ""; for (let r = 0; r < 5; r++) for (let x = -hw - 3; x <= hw + 3; x += 2.4) rings += `<circle cx="${f(x + (r % 2) * 1.2)}" cy="${f(-4 + r * 2.4 + 3.2 * (1 - Math.min(1, (x / hw) ** 2)))}" r="1.2" fill="none" stroke="#7E8796" stroke-width=".55"/>`;
       return `<clipPath id="cpsMail"><path d="${d}"/></clipPath><path d="${d}" ${WF}/><g clip-path="url(#cpsMail)">${rings}</g><path d="${d}" fill="none" ${OUT(2.2)}/><path d="${arcP(hw, 5.2, 3.6, .96)}" fill="none" stroke="${GOLD}" stroke-width="1.4"/>`; }},
     // Witch: a fringed moss-green shawl with a moon charm
-    {id: "set-mossshawl", name: "Moss Shawl & Moon Charm", def: "#6E8B3D", icon: [-8, .85], art: hw => {
+    {id: "set-mossshawl", name: "Moss Shawl", def: "#6E8B3D", icon: [-8, .85], art: hw => {
       const b = f(hw + 3), d = `M${f(-hw)} -4.6Q0 2.6 ${f(hw)} -4.6Q${f(b + 1)} 2 ${f(hw * .6)} 9Q0 13.4 ${f(-hw * .6)} 9Q${f(-b - 1)} 2 ${f(-hw)} -4.6Z`;
       let fr = ""; for (let x = -hw * .6; x <= hw * .6; x += 2) { const y = 9 + 4.4 * (1 - (x / (hw * .6)) ** 2) * .95; fr += `<path d="M${f(x)} ${f(y)}v2.4" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/><path d="M${f(x)} ${f(y)}v2.4" ${WS("#6E8B3D")} stroke-width="1" stroke-linecap="round"/>`; }
       return `${fr}<path d="${d}" ${WF} ${OUT(2.2)}/><path d="M${f(-hw * .8)} 0Q0 6 ${f(hw * .8)} 0M${f(-hw * .66)} 4.4Q0 9.6 ${f(hw * .66)} 4.4" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".9" stroke-dasharray="1.2 1.2"/><path d="M2.4 3.6A3.2 3.2 0 1 0 2.4 9.6A2.4 2.4 0 1 1 2.4 3.6Z" fill="${GOLD}" ${OUT(1)}/>`; }},
@@ -69034,7 +69037,7 @@ function COMP_SET_ITEMS(K){
   );
   CHEST.push(
     // Dragonrider: a speckled egg with a glowing crack
-    {id: "set-dragonegg", name: "Ember Dragon Egg", at: "mid", def: "#2E8C7A", anim: true, art: () =>
+    {id: "set-dragonegg", name: "Dragon Egg", at: "mid", def: "#2E8C7A", anim: true, art: () =>
       `<path d="M0 -9Q6 -8 6.6 1Q6.6 8.6 0 8.6Q-6.6 8.6 -6.6 1Q-6 -8 0 -9Z" ${WF} ${OUT(1.6)}/>${[[-3, -3, 1], [2.6, -5, .8], [3.4, 2, 1.1], [-2.4, 4, .8], [0, 0, .7]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity=".35"/>`).join("")}
       ${A("glow", `<path d="M-5.4 -1L-2.6 1.4L-.4 -1.6L2.2 1.6L5.4 -.6" fill="none" stroke="#FFB347" stroke-width="2.4" stroke-linejoin="round" opacity=".7"/>`, "animation-duration:1.6s")}<path d="M-5.4 -1L-2.6 1.4L-.4 -1.6L2.2 1.6L5.4 -.6" fill="none" stroke="#FFE07A" stroke-width="1" stroke-linejoin="round"/><path d="M-3.4 -6q1.4 -1.6 3 -1.6" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round"/>`},
     // Pixie: a firefly glowing in a little jar
@@ -69524,7 +69527,10 @@ try { window.SB_COMP_SETS = COMP_SETS; } catch (e) {}
     } catch (e) { return null; }
   };
   const themeKey = id => REG[id] ? id : photoSet(id) ? id : "plain";
-  const setOf = id => { const base = photoSet(id) || (REG[themeKey(id)] || REG.plain || {list: []}).list; return extrasOn() ? base.concat(EXTRA) : base; };
+  // A Founder can take their three City of Gold companions into any theme: they're listed under that theme's own three (not in a
+  // Your Photo theme, whose three are chosen from every theme already). Whoever isn't a Founder sees no change (owns(), 01-style-shop.js)
+  const founderAny = key => key === "cityofgold" || !REG.cityofgold ? [] : REG.cityofgold.list.filter(c => owns("comp", c.id));
+  const setOf = id => { const ph = photoSet(id), base = (ph || (REG[themeKey(id)] || REG.plain || {list: []}).list).concat(ph ? [] : founderAny(themeKey(id))); return extrasOn() ? base.concat(EXTRA) : base; };
   const compTier = c => itemTier("comp", c.id);
   // The plain set: Hilo, Sum and Packy are bought with Studyboard Credits (98-0study-credits.js), and kept for good once bought
   const COMP_PRICE = {"plain-hilo": 200, "plain-sum": 400, "plain-packy": 600};
@@ -98173,7 +98179,10 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const DECAY = -0.5, FACTOR = 19 / 81, G = {again: 1, hard: 2, good: 3, easy: 4};
     const clampD = d => Math.min(10, Math.max(1, d));
     const R = (t, s) => Math.pow(1 + FACTOR * t / s, DECAY);
-    const interval = (s, r) => Math.min(3650, Math.max(1, Math.round(s / FACTOR * (Math.pow(r, 1 / DECAY) - 1))));
+    // At most a year between reviews. FSRS would go to 10 years, but a student's cards serve a course and its exams, a year is
+    // already past the next school year's start, and anything longer is an extrapolation far beyond what the card has shown
+    const MAX = 365;
+    const interval = (s, r) => Math.min(MAX, Math.max(1, Math.round(s / FACTOR * (Math.pow(r, 1 / DECAY) - 1))));
     const BOXS = [0.6, 1.2, 3, 7, 14, 30];
     function seed(c){
       if (c.fs && c.fs.s > 0 && c.fs.d >= 1) return {s: Number(c.fs.s), d: Number(c.fs.d)};
@@ -98201,11 +98210,18 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     // Days for each rating from one state, kept Hard < Good < Easy so the choice always matters
     function spread(prev, elapsed, retention){
       const n = k => days(next(prev, k, elapsed), k, retention);
-      const good0 = n("good"), hard = Math.min(n("hard"), good0), good = Math.max(good0, hard + 1);
-      return {again: 0, hard, good, easy: Math.max(n("easy"), good + 1)};
+      let h = n("hard"), g = n("good"), e = n("easy");
+      // Reviewed before it was due (Review Ahead, or a deck studied again with nothing due): the card was only tested over the
+      // days since its last review, so FSRS keeps nearly all of its stability, and Hard would still say months. A Hard there means
+      // it was only just remembered after those few days, so it comes back a little after them: 1.2 times the gap actually tested,
+      // as SM-2 and Anki do with Hard (at least a day). On time, 1.2 times the gap is above what FSRS gives, so this never bites.
+      if (prev && elapsed != null && elapsed < interval(prev.s, retention)) h = Math.min(h, Math.max(1, Math.round(elapsed * 1.2)));
+      // Hard < Good < Easy, all within the year
+      e = Math.max(3, Math.min(MAX, e)); g = Math.max(2, Math.min(g, e - 1)); h = Math.max(1, Math.min(h, g - 1));
+      return {again: 0, hard: h, good: g, easy: e};
     }
     const boxFor = n => n <= 0 ? 0 : n <= 1 ? 1 : n <= 3 ? 2 : n <= 8 ? 3 : n <= 20 ? 4 : 5;
-    return {W, R, interval, seed, next, days, spread, boxFor};
+    return {W, R, MAX, interval, seed, next, days, spread, boxFor};
   })();
   /*FSRS-END*/
   // Smart Review: with Pro every deck reviews on Smart scheduling (FSRS), unless Settings, Study Plan, Flashcards, Review Timing says

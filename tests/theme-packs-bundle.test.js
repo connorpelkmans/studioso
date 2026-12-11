@@ -28,8 +28,8 @@ for (const id of ids) {
   const js = packOf(id).js || ""; if (!js) continue;
   // pieces of every pack's own code (60 characters each, every 1500): none is in the app (but the usual seeded random number
   // generator, Math.imul, which the app has for its own use too, nor a piece that is only SVG attribute names and words, with no
-  // numbers or shapes in it, like stroke-linecap="round" stroke-linejoin="round", which any drawing has)
-  for (let i = 200; i + 60 < js.length - 200; i += 1500) { const piece = js.slice(i, i + 60); if (/[A-Za-z]{4}/.test(piece) && piece.trim().length > 40 && !/Math\.imul/.test(piece) && !/^[A-Za-z\-=\\" <>/.]+$/.test(piece)) { probes++; if (shipped.includes(piece)) leaks.push(id + ": " + piece.slice(0, 40)); } }
+  // numbers or shapes in it, like stroke-linecap="round" stroke-linejoin="round", or a gradient's x1="0" y1="0" x2="0" y2="1", or an opacity=".9", which any drawing has)
+  for (let i = 200; i + 60 < js.length - 200; i += 1500) { const piece = js.slice(i, i + 60); if (/[A-Za-z]{4}/.test(piece) && piece.trim().length > 40 && !/Math\.imul/.test(piece) && !/^[A-Za-z\-=\\" <>/.0-2]+$/.test(piece.replace(/opacity=[\\"]*\.?\d+/g, "opacity="))) { probes++; if (shipped.includes(piece)) leaks.push(id + ": " + piece.slice(0, 40)); } }
 }
 if (process.env.SHOW) console.log(leaks.join("\n"));
 ok(probes > 500 && leaks.length === 0, `no piece of any Pro scene's code is in the app (${probes} pieces checked)${leaks.length ? ": " + leaks.slice(0, 3).join(" | ") : ""}`);

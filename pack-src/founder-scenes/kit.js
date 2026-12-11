@@ -57,7 +57,10 @@ const waterfall = o => { const {id, x, top, bot, w0, w1} = o, sp = o.speed || 1,
     fm += AN("s-pulse", P(circ(fx, bot - 3 + R(-3, 3), r), o.foam), `animation-duration:${n1(R(1.1, 2))}s;animation-delay:${n1(-R(0, 2))}s`); }
   body += P(ell(x, bot + 4, fw + 12, 9), o.foam, `opacity=".9"`) + fm;
   for (let i = 0; i < 6; i++) { const dx = R(-fw, fw); body += AN("s-spout", P(circ(x + dx, bot - 18 - R(0, 10), R(2, 3.4)), o.foam), `animation-duration:${n1(R(1.2, 1.8))}s;animation-delay:${n1(-R(0, 2))}s`); }
-  if (o.mist) for (let i = 0; i < 7; i++) body += AN("s-rise", P(circ(x + R(-fw, fw), bot - 6, R(10, 20)), o.mist, `opacity=".5"`), `animation-duration:${n1(R(3.5, 5.5))}s;animation-delay:${n1(-R(0, 5))}s;--h:-${n1(R(40, 90))}px`);
+  // mist puffs rise in front of the falling water, each kept wholly inside the falls' sides so it never drifts over (and gets
+  // cut off by) the scenery beside them
+  if (o.mist) for (let i = 0; i < 7; i++) { const u = (R(-fw, fw) + fw) / (2 * fw), r = R(10, 20), mx = x + (u * 2 - 1) * Math.max(0, hw(1) * .92 - r);
+    body += AN("s-rise", P(circ(mx, bot - 6, r), o.mist, `opacity=".5"`), `animation-duration:${n1(R(3.5, 5.5))}s;animation-delay:${n1(-R(0, 5))}s;--h:-${n1(R(40, 90))}px`); }
   return {defs, body}; };
 
 const SCENE_CSS = `
@@ -66,6 +69,7 @@ const SCENE_CSS = `
 .s-sway{transform-origin:50% 0;animation:s-sway 3.2s ease-in-out infinite alternate}@keyframes s-sway{from{transform:rotate(calc(var(--a,4deg) * -1))}to{transform:rotate(var(--a,4deg))}}
 .s-swayb{transform-origin:50% 100%;animation:s-sway 4s ease-in-out infinite alternate}
 .s-tw{transform-origin:50% 50%;animation:s-tw 3s ease-in-out infinite}@keyframes s-tw{0%,100%{opacity:.15;transform:scale(.5)}50%{opacity:1;transform:scale(1)}}
+.s-glint{transform-origin:50% 50%;opacity:0;animation:s-glint 12s ease-out infinite}@keyframes s-glint{0%{opacity:0;transform:scale(.2) rotate(0)}2.5%{opacity:1;transform:scale(1.15) rotate(25deg)}6%,100%{opacity:0;transform:scale(.2) rotate(70deg)}}
 .s-glow{animation:s-glow 3s ease-in-out infinite}@keyframes s-glow{0%,100%{opacity:var(--lo,.45)}50%{opacity:1}}
 .s-rise{animation:s-rise 8s linear infinite}@keyframes s-rise{0%{transform:translateY(0);opacity:0}12%{opacity:1}85%{opacity:.8}100%{transform:translateY(var(--h,-220px));opacity:0}}
 .s-fall{animation:s-fall 12s linear infinite}@keyframes s-fall{0%{transform:translate(0,0) rotate(0);opacity:0}8%{opacity:1}92%{opacity:1}100%{transform:translate(var(--dx,60px),var(--h,700px)) rotate(var(--r,400deg));opacity:0}}

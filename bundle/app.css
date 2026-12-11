@@ -3455,6 +3455,7 @@ html.sc-on #view :is(.hint-line,.sch-legend,.tl-legend,.term-bar){width:fit-cont
 .fz-sway{transform-origin:50% 0;animation:fz-sway 3.2s ease-in-out infinite alternate}@keyframes fz-sway{from{transform:rotate(calc(var(--a,4deg) * -1))}to{transform:rotate(var(--a,4deg))}}
 .fz-swayb{transform-origin:50% 100%;animation:fz-sway 4s ease-in-out infinite alternate}
 .fz-tw{transform-origin:50% 50%;animation:fz-tw 3s ease-in-out infinite}@keyframes fz-tw{0%,100%{opacity:.15;transform:scale(.5)}50%{opacity:1;transform:scale(1)}}
+.fz-glint{transform-origin:50% 50%;opacity:0;animation:fz-glint 12s ease-out infinite}@keyframes fz-glint{0%{opacity:0;transform:scale(.2) rotate(0)}2.5%{opacity:1;transform:scale(1.15) rotate(25deg)}6%,100%{opacity:0;transform:scale(.2) rotate(70deg)}}
 .fz-glow{animation:fz-glow 3s ease-in-out infinite}@keyframes fz-glow{0%,100%{opacity:var(--lo,.45)}50%{opacity:1}}
 .fz-rise{animation:fz-rise 8s linear infinite}@keyframes fz-rise{0%{transform:translateY(0);opacity:0}12%{opacity:1}85%{opacity:.8}100%{transform:translateY(var(--h,-220px));opacity:0}}
 .fz-fall{animation:fz-fall 12s linear infinite}@keyframes fz-fall{0%{transform:translate(0,0) rotate(0);opacity:0}8%{opacity:1}92%{opacity:1}100%{transform:translate(var(--dx,60px),var(--h,700px)) rotate(var(--r,400deg));opacity:0}}
@@ -5992,7 +5993,14 @@ span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height
 .cp-name-row{display:flex;gap:8px}
 .cp-name-row input{flex:1;min-width:0}
 .cp-accs{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
-.cp-acc-tile{border:1.5px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);padding:8px 6px;display:grid;justify-items:center;gap:2px;font:inherit;cursor:pointer;min-height:44px}
+/* A column, not a grid: when a row's tiles are stretched to its tallest one, a grid shared the extra height among its rows and the
+   rarity tag grew into a tall blob. Here the tag keeps its own size, the name takes up the spare space (centred), the price sits at the foot. */
+.cp-acc-tile{border:1.5px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;cursor:pointer;min-height:44px}
+.cp-acc-tile > *{flex:none}
+.cp-acc-tile > .cp-acc-n{margin-block:auto}
+/* the tag fits its tile even with very large text: it shrinks a little rather than spill over the edges (LEGENDARY is the widest) */
+.cp-acc-tile{container-type:inline-size}
+.cp-acc-tile > .cp-rar{max-width:100%;font-size:min(.58rem,calc((100cqi - 14px) / 7.4))}
 .cp-acc-tile.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
 /* Rarity: grey Common, green Uncommon, blue Rare, purple Epic, yellow Legendary */
 .cp-rar{display:inline-block;font:700 .58rem/1 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;border-radius:999px;color:#fff;background:#6B7280;vertical-align:middle;white-space:nowrap}
@@ -6103,6 +6111,8 @@ span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height
 .cp-tint-in{width:30px;height:30px;padding:0;border:0;background:none;cursor:pointer}
 .cp-acc-ic.cp-none{border:2px dashed var(--line);border-radius:50%;width:30px;height:30px;margin:7px}
 .cp-acc-n{font:600 .8rem/1.2 var(--display);display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:center}
+/* names are written to fit two lines; past that (very large text) the rest is cut off rather than the tile growing a third */
+.cp-acc-tile > .cp-acc-n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;text-align:center}
 .cp-acc-n .pro-badge{font-size:.55rem;padding:1px 4px}
 .cp-shop{display:grid;gap:14px}
 .cp-shop .cp-more{justify-self:start}
@@ -6321,6 +6331,7 @@ html .cp-tint-any > .pro-badge{position:absolute;top:auto!important;left:auto!im
   .cpa-drift{animation:cpa-drift 14s linear infinite}
   .cpa-lavadrip{transform-origin:50% 0%;animation:cpa-lavadrip 3.6s cubic-bezier(.55,0,.75,.4) infinite}
   .cpa-glint{animation:cpa-glint 3s cubic-bezier(.45,0,.55,1) infinite}
+  .cpa-glintr{transform-box:fill-box;transform-origin:50% 50%;animation:cpa-glintr 10s ease-out infinite}
   .cpa-ring{transform-origin:50% 50%;animation:cpa-ringup 3.2s ease-out infinite}
   .cpa-blink{transform-origin:50% 50%;animation:cpa-blink 4.5s ease-in-out infinite}
   .cpa-warp{transform-origin:50% 50%;animation:cpa-warp 2.6s cubic-bezier(.5,0,.9,.6) infinite}
@@ -6334,7 +6345,9 @@ html .cp-tint-any > .pro-badge{position:absolute;top:auto!important;left:auto!im
 }
 .cp-still .cpa,.cpu-still .cpa,.cp-front.cp-still .cpa{animation:none!important}
 /* a glint is a flash of light: without its animation it isn't there at all */
-.cpa-glint,.cpa-sweep,.cpa-shimmer,.cpa-gemglint{opacity:0}
+.cpa-glint,.cpa-glintr,.cpa-sweep,.cpa-shimmer,.cpa-gemglint{opacity:0}
+/* glints that take turns: each is lit for a short flash of a long cycle, the next one somewhere else on the companion */
+@keyframes cpa-glintr{0%{opacity:0;transform:scale(.3) rotate(0)}3%{opacity:.95;transform:scale(1.1) rotate(25deg)}7%,100%{opacity:0;transform:scale(.3) rotate(70deg)}}
 @keyframes cpa-wobble{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
 @keyframes cpa-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.2px)}}
 @keyframes cpa-drop{0%{transform:translateY(0);opacity:0}15%{opacity:.9}70%{opacity:.9}100%{transform:translateY(8px);opacity:0}}
@@ -13904,7 +13917,12 @@ html[data-motion="static"] :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:non
 #view:has(> .flip-cs) > .sess-head{width:100%}
 #view:has(> .flip-cs) > .hint-line{text-align:center}
 @media (max-width:639px){
-  #view > .flip[class*="cs-"]:not(.has-img){aspect-ratio:auto;height:clamp(214px,calc(100dvh - 514px),460px)}
+  #view > .flip[class*="cs-"]:not(.has-img){aspect-ratio:auto;height:clamp(180px,calc(100dvh - 560px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),460px)}
+  /* the progress line and the "Nothing is due" note sit close under the header, and the card takes the space they gave up */
+  #view:has(> .flip-cs) > .sess-head{margin-bottom:6px}
+  #view:has(> .flip-cs) > .progress{margin-top:6px;margin-bottom:0}
+  #view:has(> .flip-cs) > .mini{margin-top:8px;margin-bottom:0}
+  #view > .flip-cs{margin-top:10px}
   #view:has(> .flip-cs) > .rate{margin-top:14px}
   #view:has(> .flip-cs) > .rate .rate-btn{min-height:62px}
 }
