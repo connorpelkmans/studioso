@@ -1372,10 +1372,16 @@ create table if not exists public.studyboard_founder_themes (
   updated_at timestamptz not null default now(),
   unique (user_id, slot)
 );
+-- Honorary: the Founder and Early Supporter themes without a place. Not counted in the 10 or the 100, no number (their
+-- plaques read "- of 10" and "- of 100"), no badge, no friend codes, no theme suggestions. Added by you with studyboard_early_honor.
+create table if not exists public.studyboard_early_honorary (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
 do $$
 declare t text;
 begin
-  foreach t in array array['studyboard_early_supporters', 'studyboard_early_codes', 'studyboard_founder_themes'] loop
+  foreach t in array array['studyboard_early_supporters', 'studyboard_early_codes', 'studyboard_founder_themes', 'studyboard_early_honorary'] loop
     execute format('alter table public.%I enable row level security', t);   -- no policies: the app reads these through the functions below
     execute format('revoke all on public.%I from public, anon, authenticated', t);
     if exists (select 1 from pg_roles where rolname = 'service_role') then execute format('grant all on public.%I to service_role', t); end if;
@@ -1566,7 +1572,7 @@ declare me uuid := auth.uid(); r public.studyboard_early_supporters; st jsonb :=
 begin
   if me is null then return st || jsonb_build_object('member', false); end if;
   select * into r from public.studyboard_early_supporters where user_id = me and revoked_at is null and not waiting;
-  if not found then return st || jsonb_build_object('member', false); end if;
+  if not found then return st || jsonb_build_object('member', false, 'honorary', exists (select 1 from public.studyboard_early_honorary h where h.user_id = me)); end if;
   return st || jsonb_build_object('member', true, 'founder', r.founder, 'term', r.term, 'since', r.joined_at,
     'number', (select count(*) from public.studyboard_early_supporters s where s.revoked_at is null and not s.waiting and (s.joined_at, s.user_id) <= (r.joined_at, r.user_id)),
     'founderNumber', case when r.founder then r.founder_no end,
@@ -1650,6 +1656,23 @@ begin
     when 'supporter' then p_email || ' is an Early Supporter' else p_email || ' already has a place' end;
 end $$;
 
+-- Gives someone the Founder and Early Supporter themes without taking a place (p_on false takes them away again):
+--   select public.studyboard_early_honor('someone@example.com');
+create or replace function public.studyboard_early_honor(p_email text, p_on boolean default true) returns text
+language plpgsql volatile security definer set search_path = '' as $$
+declare uid uuid;
+begin
+  perform public.plans_deny_clients();
+  select id into uid from auth.users where lower(email) = lower(btrim(p_email));
+  if uid is null then return 'No account uses ' || coalesce(p_email, '(nothing)'); end if;
+  if coalesce(p_on, true) then
+    insert into public.studyboard_early_honorary (user_id) values (uid) on conflict (user_id) do nothing;
+    return p_email || ' has City of Gold, Dragon''s Peak and Atlantis, without a place: their plaques read "- of 10" and "- of 100"';
+  end if;
+  delete from public.studyboard_early_honorary where user_id = uid;
+  return case when found then p_email || ' no longer has the honorary themes' else p_email || ' didn''t have them' end;
+end $$;
+
 create or replace function public.studyboard_early_remove(p_email text) returns text
 language plpgsql volatile security definer set search_path = '' as $$
 declare uid uuid;
@@ -1711,7 +1734,7 @@ begin
            'studyboard_apply_billing', 'studyboard_plan_rate_hit', 'studyboard_grant_pro', 'studyboard_grant_pro_uid', 'studyboard_grant_lite', 'studyboard_grant_lite_uid', 'studyboard_revoke_pro', 'studyboard_revoke_pro_uid',
            'studyboard_make_code', 'studyboard_make_codes', 'studyboard_list_codes', 'studyboard_disable_code', 'studyboard_revoke_promo', 'studyboard_redeem_code',
            'studyboard_early_status', 'studyboard_my_early', 'founder_theme_save', 'studyboard_early_program', 'studyboard_early_list', 'studyboard_early_add',
-           'studyboard_early_remove', 'studyboard_founder_themes', 'studyboard_founder_theme_pick', 'studyboard_founder_theme_unpick'))
+           'studyboard_early_remove', 'studyboard_early_honor', 'studyboard_founder_themes', 'studyboard_founder_theme_pick', 'studyboard_founder_theme_unpick'))
   loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if exists (select 1 from pg_roles where rolname = 'service_role') then execute format('grant execute on function %s to service_role', f.sig); end if;
