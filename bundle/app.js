@@ -13969,7 +13969,6 @@ function styleShop(tab){
   const tabs = [["themes", "Themes"], ["cards", "Flashcards"], ["notes", "Note Shapes"], ["pins", "Pins"], ["stickers", "Stickers"]];
   openSheet(`<form class="sheet shop">${head("Style Shop")}
     <div class="sheet-body">
-      ${STORE.paywall ? "" : `<p class="shop-note">✦ Everything here is free while Studyboard is in early access. Items marked ${PRO_BADGE} will be part of Studyboard Pro later.</p>`}
       <div class="segb shop-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-act="shop-tab" data-id="${k}" aria-selected="${ui.shopTab === k}" aria-pressed="${ui.shopTab === k}">${l}</button>`).join("")}</div>
       ${body}
     </div>
@@ -39270,7 +39269,7 @@ document.head.appendChild(AREA_CSS);
     const mode = (() => { try { const t = localStorage.getItem("studioso:theme"); return t === "dark" || t === "light" ? t : "system"; } catch (e) { return "system"; } })();
     return `${hero(IC.theme)}
       <h2 class="ob-h" id="obH" tabindex="-1">Pick a Theme</h2>
-      <p class="ob-lead">Make it yours. The Style Shop has all ${SKINS.length} themes${STORE.paywall ? "" : ", free while Studyboard is in early access"}. You can change it any time.</p>
+      <p class="ob-lead">Make it yours. The Style Shop has all ${SKINS.length} themes. You can change it any time.</p>
       <div class="ob-mode"><span class="mini">Appearance</span><div class="segb" role="group" aria-label="Appearance">${[["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([k, l]) => `<button type="button" data-ob="mode" data-id="${k}" aria-pressed="${mode === k}">${l}</button>`).join("")}</div></div>
       <button type="button" class="btn primary ob-big" data-ob="shop">Browse Themes</button>
       ${cur ? `<p class="ob-note mini">Your theme now: <b>${esc(cur.name)}</b></p>` : ""}`;
@@ -81570,7 +81569,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     // the wrapper detaches it, which would throw that place away
     const y = body.scrollTop;
     hd.classList.add("shop-band");
-    const h2 = hd.querySelector("h2"); if (h2 && !hd.querySelector(".shop-sub")) h2.insertAdjacentHTML("afterend", `<p class="shop-sub">${note ? `Everything is free while Studyboard is in early access · ${PRO_BADGE} items join Studyboard Pro later` : "Themes, flashcard styles, note shapes, pins, stickers and companions"}</p>`);
+    const h2 = hd.querySelector("h2"); if (h2 && !hd.querySelector(".shop-sub")) h2.insertAdjacentHTML("afterend", `<p class="shop-sub">Themes, flashcard styles, note shapes, pins, stickers and companions</p>`);
     if (note) note.remove();
     const rail = document.createElement("nav"); rail.className = "shop-rail"; rail.setAttribute("role", "tablist"); rail.setAttribute("aria-label", "Shop sections");
     tabs.querySelectorAll('[data-act="shop-tab"]').forEach(b => { const n = count(b.dataset.id), t = b.textContent.trim(); b.classList.add("sr-item"); b.innerHTML = `<i class="sr-ic">${IC[b.dataset.id] || IC.themes}</i><span class="sr-t">${esc(t)}</span>${n ? `<em class="sr-n">${esc(String(n))}</em>` : ""}`; rail.appendChild(b); });
@@ -82276,7 +82275,6 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const strip = `<div class="sbh-now"><div class="sbh-now-t"><b>Your Look Now</b><span class="mini">What your board is wearing. Tap one to change it.</span></div>
       <div class="sbh-now-l">${now.map(([k, id, l], i) => { const tab = {skin: "themes", comp: "look", card: "cards", note: "notes", pin: "pins", cm: "maps"}[k], inner = `<span class="sbh-pic">${pic(k, id, i)}</span><span><em>${l}</em><b>${esc(nameOf(k, id))}</b></span>`;
         return tab ? `<button type="button" class="sbh-now-i sbh-k-${k}" data-act="sbh-go" data-id="${tab}" aria-label="${esc(l)}: ${esc(nameOf(k, id))}. Change it">${inner}</button>` : `<div class="sbh-now-i sbh-k-${k}">${inner}</div>`; }).join("")}</div></div>`;
-    if (!STORE.paywall) return strip + `<p class="sbh-note">While Studyboard is in early access, everything in the shop is yours to use. <button type="button" class="link-btn" data-act="sbh-go" data-id="home">Browse the Shop</button></p>`;
     const groups = [["themes", "skin", LIST.skin().map(s => s.id).concat(SKINS.filter(s => s.photo).map(s => s.id))], ["stickers", "sticker", LIST.sticker().map(p => p.id)], ["cards", "card", LIST.card().map(x => x.id)], ["pins", "pin", LIST.pin().map(x => x.id)], ["notes", "note", NOTE_SHAPES.map(x => x.id)], ["maps", "cm", cmSale()]];
     const kindName = {themes: "Themes", companions: "Companions", stickers: "Sticker Packs", cards: "Flashcard Styles", pins: "Pins", notes: "Note Shapes", maps: "Concept Map Styles"};
     YROWS = groups.map(([tab, kind, ids]) => {

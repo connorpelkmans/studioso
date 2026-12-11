@@ -1776,7 +1776,6 @@ function styleShop(tab){
   const tabs = [["themes", "Themes"], ["cards", "Flashcards"], ["notes", "Note Shapes"], ["pins", "Pins"], ["stickers", "Stickers"]];
   openSheet(`<form class="sheet shop">${head("Style Shop")}
     <div class="sheet-body">
-      ${STORE.paywall ? "" : `<p class="shop-note">✦ Everything here is free while Studyboard is in early access. Items marked ${PRO_BADGE} will be part of Studyboard Pro later.</p>`}
       <div class="segb shop-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-act="shop-tab" data-id="${k}" aria-selected="${ui.shopTab === k}" aria-pressed="${ui.shopTab === k}">${l}</button>`).join("")}</div>
       ${body}
     </div>
