@@ -135910,10 +135910,11 @@ const AUTOPILOT = (() => {
     const o = sel.options[sel.selectedIndex], c = o && optCourse(o);
     if (c) { sel.style.setProperty("--cs-dot", c.color); sel.classList.add("has-dot"); } else { sel.style.removeProperty("--cs-dot"); sel.classList.remove("has-dot"); }
   }
-  let csOpen = null;
+  let csOpen = null, csKeyAt = 0;
   // Keys: Esc closes (back to the dropdown), the arrows, Home and End move between the choices, Enter or Space picks one
   const csKey = e => {
     if (!csOpen) return;
+    csKeyAt = Date.now();
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); const s = csOpen.sel; csClose(); try { s.focus({preventScroll: true}); } catch (x) {} return; }
     const bs = [...csOpen.menu.querySelectorAll("button")], i = bs.indexOf(document.activeElement);
     const to = {ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: bs.length - 1}[e.key];
@@ -135935,7 +135936,9 @@ const AUTOPILOT = (() => {
       b.addEventListener("click", e => {
         e.preventDefault(); e.stopPropagation(); csClose();
         if (sel.value !== o.value) { sel.value = o.value; csDot(sel); sel.dispatchEvent(new Event("input", {bubbles: true})); sel.dispatchEvent(new Event("change", {bubbles: true})); }
-        try { sel.focus({preventScroll: true}); } catch (err) {}
+        // back to the dropdown only for a pick made with the keyboard: on iPad and iPhone, focusing a dropdown during a tap opens the
+        // system's own picker on top, a second course selector
+        if (Date.now() - csKeyAt < 600) try { sel.focus({preventScroll: true}); } catch (err) {}
       });
       menu.appendChild(b);
     });

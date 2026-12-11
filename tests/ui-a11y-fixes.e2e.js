@@ -75,6 +75,10 @@ const sheet = p => p.evaluate(() => { const d = document.createElement("dialog")
       ok(await p.evaluate(() => { const a = document.activeElement; return !!a.closest(".cs-menu") && a.getAttribute("aria-selected") === "true"; }), "course picker: the chosen course has focus when it opens");
       await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter"); await wait(200);
       ok(await p.evaluate(() => { const s = document.querySelector("dialog[open] select.cs-custom"); return !document.querySelector(".cs-menu") && document.activeElement === s && s.selectedIndex === 2; }), "arrow keys move through the courses, Enter picks one and focus returns to the dropdown");
+      // a tapped course: the dropdown doesn't take focus, which on iPad and iPhone would open the system's own picker on top
+      await p.touchscreen.tap(at.x, at.y); await wait(300);
+      { const b = await p.evaluate(() => { const r = document.querySelectorAll(".cs-menu button")[1].getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; }); await p.touchscreen.tap(b.x, b.y); await wait(250); }
+      ok(await p.evaluate(() => { const s = document.querySelector("dialog[open] select.cs-custom"); return !document.querySelector(".cs-menu") && s.selectedIndex === 1 && document.activeElement !== s; }), "a tapped course is picked and the dropdown isn't focused (no second, system picker)");
       await p.touchscreen.tap(at.x, at.y); await wait(200); await p.keyboard.press("Escape"); await wait(150);
       ok(await p.evaluate(() => !document.querySelector(".cs-menu") && document.activeElement.tagName === "SELECT" && !!document.querySelector("dialog[open]")), "Esc closes just the picker");
       await p.evaluate(() => document.querySelector("dialog[open]").close()); await wait(300);
