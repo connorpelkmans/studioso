@@ -122649,8 +122649,8 @@ async function useFree(id){
   // one a term: when a paper still to come this term is worth clearly more, say so, so the free paper isn't spent on a 6% reflection
   // with the 20% project still ahead
   const big = biggerPaper(t), bw = big ? shownWeight(big) : null;
-  const ahead = big ? ` ${big.title}${bw ? ` (${Math.round(bw.w * 10) / 10}% of your grade${big.due ? ", due " + fmtShort(big.due) : ""})` : big.due ? ` (due ${fmtShort(big.due)})` : ""} is worth more and still to come: you could save it for that one.` : "";
-  const a = await askBox({title: "Use Your Free Paper?", text: `The free plan gets the whole Writing Studio on one paper a term: sources, quotes from your highlights, an outline and a citation check. Use it on ${t.title}? It's open for this paper as much as you like until the day after it's due, then stays here to read and export. Your next free paper comes next term.${ahead}`, yes: "Use It Here", alt: "See Pro", no: big ? "Save It" : "Not Now"});
+  const ahead = big ? ` ${big.title}${bw ? ` (${Math.round(bw.w * 10) / 10}% of your grade${big.due ? ", due " + fmtShort(big.due) : ""})` : big.due ? ` (due ${fmtShort(big.due)})` : ""} is worth more. You could save it for that.` : "";
+  const a = await askBox({title: "Use Your Free Paper?", text: `You get one free paper a term. Use it on ${t.title}? Sources, quotes, an outline and a citation check, until the day after it's due.${ahead}`, yes: "Use It Here", alt: "See Pro", no: big ? "Save It" : "Not Now"});
   if (a === "alt") { L.openSheet(PRO_WHY); return false; }
   if (a !== true) return false;
   return !!(await L.takeRun("writing", id, {quiet: true, why: PRO_WHY}));
