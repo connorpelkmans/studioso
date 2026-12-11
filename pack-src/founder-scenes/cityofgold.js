@@ -315,6 +315,18 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
     defs += lin(id + "stf", [[0, c.goldHi], [.45, c.gold], [1, c.goldSh]], 1, 1) + lin(id + "stp", [[0, c.goldSh], [1, c.goldDk]]);
     const T = (x, y, size, wt, ls, txt) => [[.9, c.goldHi, dk ? .35 : .75], [0, c.goldDk, 1]].map(([dy, col, op]) => `<text x="${x}" y="${n1(y + dy)}" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="${wt}" font-size="${size}" letter-spacing="${ls}" fill="${col}" fill-opacity="${op}">${txt}</text>`).join("");
     let rays = ""; for (let i = 0; i < 12; i++) { const a2 = i / 12 * Math.PI * 2; rays += seg(n1(Math.cos(a2) * 11), n1(-101 + Math.sin(a2) * 11), n1(Math.cos(a2) * 14.5), n1(-101 + Math.sin(a2) * 14.5)); }
+    // a cut emerald held in four gold claws: an octagonal stone, its flat table in the middle and a ring of facets round it, each catching
+    // the light differently (bright up and to the left, deep down and to the right), with a sparkle on the table
+    const oct = (r, cy) => [...Array(8)].map((_, k) => { const a = (k * 45 + 22.5) * Math.PI / 180; return [n1(Math.cos(a) * r), n1(cy + Math.sin(a) * r)]; });
+    const G = oct(7, -101), T8 = oct(3.6, -101), shade = [.32, .42, .3, .12, -.18, -.3, -.12, .14];   // per facet, from the lower right round to the right
+    const gem = P(poly(oct(7.8, -101)), c.goldDk)
+      + P(poly(G), "#13865E")
+      + G.map((g, k) => { const g2 = G[(k + 1) % 8], t = T8[k], t2 = T8[(k + 1) % 8], v = shade[k]; return P(poly([g, g2, t2, t]), v > 0 ? "#000000" : "#FFFFFF", `opacity="${Math.abs(v)}"`); }).join("")
+      + P(poly(T8), c.emerald) + P(poly([T8[4], T8[5], T8[6], [0, -101]]), "#FFFFFF", `opacity=".35"`)
+      + Sk(G.map((g, k) => `M${g[0]} ${g[1]}L${T8[k][0]} ${T8[k][1]}`).join("") + "M" + T8.map(t => t.join(" ")).join("L") + "Z", "#0B5A3E", .5, `opacity=".55"`)
+      + P(poly([[-5.4, -104.2], [-3.2, -106.4], [-1.6, -104], [-3.6, -102.4]]), "#FFFFFF", `opacity=".8"`)
+      + P(sparkle(-1.6, -103, 2), "#FFFFFF", `opacity=".95"`)
+      + P([45, 135, 225, 315].map(d => { const a = d * Math.PI / 180, x = Math.cos(a) * 6.9, y = -101 + Math.sin(a) * 6.9; return circ(n1(x), n1(y), 1.5); }).join(""), c.goldHi) + Sk([45, 135, 225, 315].map(d => { const a = d * Math.PI / 180; return `M${n1(Math.cos(a) * 5.9)} ${n1(-101 + Math.sin(a) * 5.9)}L${n1(Math.cos(a) * 7.9)} ${n1(-101 + Math.sin(a) * 7.9)}`; }).join(""), c.goldDk, .8);
     b += `<g transform="translate(960 756)">`
       + P(ell(4, 9, 70, 7), "#000000", `opacity="${dk ? .4 : .22}"`)
       // the plinth: two steps, each a lit top and a shaded front, darker on the right
@@ -328,7 +340,7 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
       + P(arch(30, -24, -86, 0), c.goldSh, `opacity=".28"`) + Sk(`M-30 -24V-86Q-30 -90 0 -94Q30 -90 30 -86`, c.goldDk, 1.6, `opacity=".6"`) + Sk(`M30 -86V-24H-30`, c.goldHi, 1.2, `opacity="${dk ? .4 : .8}"`)
       + P(circ(-26, -28, 1.6) + circ(26, -28, 1.6) + circ(-26, -82, 1.6) + circ(26, -82, 1.6), c.goldDk, `opacity=".7"`)
       // the emerald in a little gold sun
-      + Sk(rays, c.goldDk, 1.8, `opacity=".75"`) + P(circ(0, -101, 10), c.goldDk) + P(circ(0, -101, 8.6), c.goldHi) + P(circ(0, -101, 5.6), c.emerald) + P(circ(1.2, -99.6, 3.4), "#000000", `opacity=".18"`) + P(circ(-1.8, -103, 1.6), "#FFFFFF", `opacity=".85"`)
+      + Sk(rays, c.goldDk, 1.8, `opacity=".75"`) + P(circ(0, -101, 10), c.goldDk) + P(circ(0, -101, 8.6), c.goldHi) + gem
       // the lettering, cut into the gold
       + T(0, -66, 9.5, 700, 2, KIND) + T(0, -40, 24, 800, 0, `Nº ${NO}`) + T(0, -30, 8, 700, 1.5, `OF ${OF}`)
       + P(rect(-20, -27, 40, 2.4), c.goldDk) + P(poly([[-24, -25.8], [-21, -28], [-18, -25.8], [-21, -23.6]]) + poly([[24, -25.8], [21, -28], [18, -25.8], [21, -23.6]]), c.goldDk)
