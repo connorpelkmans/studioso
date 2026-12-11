@@ -43,22 +43,21 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   // ---------- the palace rock ----------
   const cx = 640, base = 556;
   b += P(smooth([[cx - 410, 680], [cx - 384, base + 44], [cx - 330, base + 2], [cx, base - 4], [cx + 330, base + 2], [cx + 384, base + 44], [cx + 410, 680]], false) + "Z", c.rock);
-  b += P(smooth([[cx + 40, base - 2], [cx + 330, base + 2], [cx + 384, base + 44], [cx + 410, 680], [cx + 120, 680]], false) + "Z", c.rockSh);
   const crystal0 = (x, y, h, w) => P(poly([[x - w, y], [x - w, y - h * .8], [x, y - h], [x + w, y - h * .8], [x + w, y]]), `url(#${id}cry)`) + P(poly([[x, y], [x, y - h], [x + w, y - h * .8], [x + w, y]]), c.crystalSh, `opacity=".6"`);
   // boulders bulging along the rock's edge, each with a lit top and a shaded underside
   [[cx - 372, 612, 46, 34], [cx - 300, 586, 40, 26], [cx + 300, 588, 44, 26], [cx + 370, 616, 48, 36], [cx - 200, 600, 34, 18], [cx + 210, 602, 36, 18]].forEach(([x, y, rx, ry]) => {
-    b += P(smooth([[x - rx, y + ry * .6], [x - rx * .9, y - ry * .3], [x - rx * .3, y - ry], [x + rx * .4, y - ry * .9], [x + rx, y - ry * .1], [x + rx * .9, y + ry * .6]], false) + "Z", x > cx ? c.rockSh : c.rock)
-      + P(smooth([[x - rx * .8, y - ry * .2], [x - rx * .3, y - ry * .9], [x + rx * .4, y - ry * .8], [x + rx * .1, y - ry * .55], [x - rx * .5, y - ry * .05]], false) + "Z", c.rockHi, `opacity="${x > cx ? .45 : .75}"`); });
+    b += P(smooth([[x - rx, y + ry * .6], [x - rx * .9, y - ry * .3], [x - rx * .3, y - ry], [x + rx * .4, y - ry * .9], [x + rx, y - ry * .1], [x + rx * .9, y + ry * .6]], false) + "Z", c.rock)
+      + P(smooth([[x - rx * .8, y - ry * .2], [x - rx * .3, y - ry * .9], [x + rx * .4, y - ry * .8], [x + rx * .1, y - ry * .55], [x - rx * .5, y - ry * .05]], false) + "Z", c.rockHi, `opacity=".75"`); });
   // ledges and strata across the face, and dark cracks
   let rl = "", ck = ""; for (let i = 0; i < 11; i++) { const x = cx - 340 + R(0, 620), y = R(base + 26, 660); rl += `M${PT(x, y)}q${n1(R(20, 40))} ${n1(R(-6, 4))} ${n1(R(50, 90))} ${n1(R(-2, 6))}`; }
   for (let i = 0; i < 7; i++) { const x = cx - 320 + R(0, 640), y = R(base + 20, 640); ck += `M${PT(x, y)}l${n1(R(-6, 6))} ${n1(R(8, 14))}l${n1(R(-8, 8))} ${n1(R(6, 12))}`; }
   b += Sk(rl, c.rockSh, 3, `opacity=".8"`) + Sk(rl, c.rockHi, 1.4, `opacity=".45" transform="translate(0 -2.5)"`) + Sk(ck, dk ? "#0A1A30" : c.rockSh, 2, `opacity=".7"`);
-  b += P(smooth([[cx - 384, base + 44], [cx - 330, base + 2], [cx - 120, base], [cx - 220, base + 16], [cx - 350, base + 50]], false) + "Z", c.rockHi, `opacity=".6"`);
+  [1, -1].forEach(m => { b += P(smooth([[cx - m * 384, base + 44], [cx - m * 330, base + 2], [cx - m * 120, base], [cx - m * 220, base + 16], [cx - m * 350, base + 50]], false) + "Z", c.rockHi, `opacity=".6"`); });
   // a lit rim along the top of the rock, where the light falls
   b += Sk(smooth([[cx - 352, base + 14], [cx - 320, base + 2], [cx, base - 4], [cx + 320, base + 2], [cx + 352, base + 14]], false), c.rockHi, 4, `opacity=".9"`);
   // the cut-stone foundation the terrace stands on, with a shadow under it
   { let fj = ""; for (let r = 0; r < 2; r++) for (let x = cx - 316 + (r ? 22 : 0); x < cx + 316; x += 44) fj += seg(x, base + 4 + r * 9, x, base + 13 + r * 9);
-    b += P(rect(cx - 318, base + 2, 636, 20), c.marbleDk) + P(rect(cx + 100, base + 2, 218, 20), c.rockSh, `opacity=".35"`) + Sk(fj + seg(cx - 318, base + 12.5, cx + 318, base + 12.5), c.rockSh, 1.4, `opacity=".7"`)
+    b += P(rect(cx - 318, base + 2, 636, 20), c.marbleDk) + Sk(fj + seg(cx - 318, base + 12.5, cx + 318, base + 12.5), c.rockSh, 1.4, `opacity=".7"`)
       + P(rect(cx - 318, base + 2, 636, 2), "#FFFFFF", `opacity=".25"`) + P(smooth([[cx - 322, base + 22], [cx, base + 30], [cx + 322, base + 22]], false) + "Z", "#000", `opacity=".25"`); }
   // sea grass tufts and coral clumps growing on the rock, and (at night) glowing crystal shards and specks in it
   let tuft = ""; [[cx - 350, 600], [cx - 250, 592], [cx - 140, 600], [cx + 150, 598], [cx + 260, 594], [cx + 352, 604]].forEach(([x, y]) => { for (let k = -2; k <= 2; k++) tuft += `M${x + k * 3} ${y}q${k * 2 - 1} -8 ${k * 4} ${-R(10, 16)}`; });
