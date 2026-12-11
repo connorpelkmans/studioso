@@ -69,6 +69,7 @@ Students earn credits for real work, scaled to how hard it is (about one credit 
 
 | Concept map style | 100 | $1. A subject map style (a theme's own map style comes with its Collection). Needs `supabase-credits-bundle.sql` |
 | Build Your Look | 300 | $3. A Theme Collection plus up to 5 more flashcard styles, pins or map styles picked in the Style Shop's Build Your Look (needs `supabase-credits-bundle.sql`) |
+| Companion Signature Set | 100 | $1. A wardrobe set (hat, eyewear, neckwear, often a chest piece), kind `aset`, bought in the wardrobe's Sets tab; every set is free with Pro. Never sold for Studyboard Credits. Needs `supabase-credits-sets.sql` |
 
 Only Pro items can be bought with Bucks. Free items can't, and companion accessories are bought with earned Studyboard Credits instead. A companion opens its Theme Collection. A pin, sticker pack or flashcard style that belongs to a collection also points to the whole collection.
 
@@ -127,6 +128,7 @@ The price ids live in Supabase, in `studyboard_credit_packs`, not in secrets. Th
 - **For the Bucks rename:** run `supabase-bucks.sql` (renames the pack labels), rename the Stripe product "Studyboard Credits" to "Studyboard Bucks" (Dashboard, Product catalog) so the checkout page and receipts match, and redeploy `create-checkout` (its payment description now says Bucks).
 
 0. **Turn on map styles and Build Your Look bundles:** run `supabase-credits-bundle.sql` in the SQL Editor (after `supabase-credits.sql`). It lets concept map styles be sold (kind `cm`, 100 credits) and adds `studyboard_buy_bundle(theme, items)`: the theme with its Collection plus up to 5 flashcard styles, pins or map styles (note shapes are sold on their own), for the Collection price. Until it's run, the app says bundles aren't available yet and still sells the Collection and each piece.
+0. **Turn on Signature Sets:** run `supabase-credits-sets.sql` (after `supabase-credits-bundle.sql`). It lets companion accessory sets be sold (kind `aset`, 100 credits). Until it's run, buying a set with Bucks answers that it can't be bought; Pro still gets every set.
 1. **Deploy the two functions** (from the repository root, Supabase CLI signed in):
    ```bash
    npx supabase functions deploy create-checkout billing-webhook --project-ref pivcmrqcjseycjkbocmc
