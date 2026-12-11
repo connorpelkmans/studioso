@@ -224,10 +224,10 @@ var SBEARLY = null;
 .ec-codes li{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ec-codes code{font:600 .95rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;background:var(--soft);border-radius:6px;padding:3px 8px;flex:1;min-width:0}
 .founder-claim{position:relative;display:flex;align-items:center;width:100%;margin:12px 0 2px;padding:0;min-height:92px;text-align:left;font:inherit;color:inherit;cursor:pointer;border-radius:14px;overflow:hidden;border:1.5px solid #E0B04A;
-  background:#FFF6DE url(stills/scene/cityofgold-l.webp) right 0 top 60%/auto 215% no-repeat;box-shadow:0 1px 0 #fff inset,0 6px 16px rgba(168,112,26,.18);
+  background:#FFF6DE url(stills/scene/cityofgold-l.webp) right 0 top 34%/auto 180% no-repeat;box-shadow:0 1px 0 #fff inset,0 6px 16px rgba(168,112,26,.18);
   -webkit-mask:radial-gradient(circle 9px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 9px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat;
   mask:radial-gradient(circle 9px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 9px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat}
-.founder-claim::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#FFF6DE 0%,#FFF6DE 46%,rgba(255,246,222,.7) 53%,rgba(255,246,222,.25) 61%,rgba(255,246,222,0) 68%)}
+.founder-claim::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#FFF6DE 0%,#FFF6DE 54%,rgba(255,246,222,.6) 58%,rgba(255,246,222,0) 62%)}
 .founder-claim::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.6) 48%,transparent 60%);transform:translateX(-100%);animation:fcSheen 4.5s ease-in-out infinite;pointer-events:none}
 @keyframes fcSheen{0%,55%{transform:translateX(-100%)}80%,100%{transform:translateX(100%)}}
 .founder-claim:hover{box-shadow:0 1px 0 #fff inset,0 8px 20px rgba(168,112,26,.28)}
@@ -242,14 +242,14 @@ var SBEARLY = null;
   background:linear-gradient(180deg,rgba(42,29,6,.35),rgba(42,29,6,.7));color:#FFE58A;text-align:center;font:700 .7rem/1.2 system-ui,sans-serif}
 .fc-stub b{display:block;font:800 1.5rem/1 Georgia,serif;color:#FFF2C4}
 :root[data-theme="dark"] .founder-claim{background-color:#2A1E0A;background-image:url(stills/scene/cityofgold-d.webp);border-color:#9A7024;box-shadow:0 6px 16px rgba(0,0,0,.35)}
-:root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0%,#2A1E0A 46%,rgba(42,30,10,.7) 53%,rgba(42,30,10,.25) 61%,rgba(42,30,10,0) 68%)}
+:root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0%,#2A1E0A 54%,rgba(42,30,10,.6) 58%,rgba(42,30,10,0) 62%)}
 :root[data-theme="dark"] .founder-claim::after{background:linear-gradient(105deg,transparent 35%,rgba(255,228,150,.18) 48%,transparent 60%)}
 :root[data-theme="dark"] .fc-eb{color:#F2C14E}
 :root[data-theme="dark"] .fc-ti{color:#FFE9B0}
 :root[data-theme="dark"] .fc-sub{color:#E8CF94}
-@media (max-width:480px){.fc-ti{font-size:1.15rem}.fc-sub{font-size:.72rem}.fc-t{gap:9px;padding:12px 10px 12px 16px}.fc-sun{width:32px;height:32px}.fc-stub{padding:0 16px 0 12px}
-  .founder-claim::before{background:linear-gradient(90deg,#FFF6DE 0%,#FFF6DE 58%,rgba(255,246,222,.7) 64%,rgba(255,246,222,.2) 71%,rgba(255,246,222,0) 76%)}
-  :root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0%,#2A1E0A 58%,rgba(42,30,10,.7) 64%,rgba(42,30,10,.2) 71%,rgba(42,30,10,0) 76%)}}
+@media (max-width:480px){.fc-ti{font-size:1.15rem}.fc-sub{font-size:.68rem}.fc-t{gap:9px;padding:12px 10px 12px 16px}.fc-sun{width:32px;height:32px}.fc-stub{padding:0 16px 0 12px}.founder-claim{background-position:right -66px top 46%;background-size:auto 140%}
+  .founder-claim::before{background:linear-gradient(90deg,#FFF6DE 0%,#FFF6DE 62%,rgba(255,246,222,.6) 65%,rgba(255,246,222,0) 68%)}
+  :root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0%,#2A1E0A 62%,rgba(42,30,10,.6) 65%,rgba(42,30,10,0) 68%)}}
 .plan-go.fc-nudge{animation:fcNudge .5s ease}
 @keyframes fcNudge{40%{transform:scale(1.03)}}
 @media (prefers-reduced-motion:reduce){.founder-claim::after{animation:none;display:none}.plan-go.fc-nudge{animation:none}}
