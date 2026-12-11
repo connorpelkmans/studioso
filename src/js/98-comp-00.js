@@ -229,7 +229,7 @@ var COMP_KIT = (() => {
         },
         mouth: {x: 60, y: 61, w: 3},
         cheeks: {lx: 43.5, rx: 76.5, y: 62, w: 4.2, h: 2.6},
-        anchors: {top: [60, 26.5, 1.05, 0], neck: [60, 76.5, 1, 0, 47, 74], chest: [71, 84, 0.8], back: [84, 84, 0.9], hands: [60, 95, 0.95]},
+        anchors: {top: [60, 26.5, 1.05, 0], neck: [60, 77.5, 1, 0, 52, 74], chest: [71, 84, 0.8], back: [84, 84, 0.9], hands: [60, 95, 0.95]},
         lines: {
           tap: ["Peep! Hi hi hi!", "Waddle on! You're doing amazing!", "Snow day, study day, best day!", "Keep warm and keep shining!", "Little waddles, big progress!", "You make studying look so easy!", "Cozy mode on, and you're on fire!"],
           pet: ["Peep peep! So fluffy and happy!", "Aww, the warmest little hug ever!"],

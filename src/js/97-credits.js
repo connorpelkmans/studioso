@@ -8,9 +8,9 @@
    students see. The earned Studyboard Credits (gold coins, for companion accessories) are a separate currency: 98-0study-credits.js. */
 (() => {
   const K = "studyboard:credits";
-  const KIND_NAME = {skin: "Theme Collection", sticker: "Sticker Pack", card: "Flashcard Style", pin: "Pin", note: "Note Shape", cm: "Concept Map Style"};
+  const KIND_NAME = {skin: "Theme Collection", sticker: "Sticker Pack", card: "Flashcard Style", pin: "Pin", note: "Note Shape", cm: "Concept Map Style", aset: "Companion Accessory Set"};
   // Shown until the server has answered once; the server's own prices always win when buying
-  const DEFAULT_PRICES = {skin: 300, sticker: 100, card: 100, pin: 50, note: 100};
+  const DEFAULT_PRICES = {skin: 300, sticker: 100, card: 100, pin: 50, note: 100, aset: 100};
   // The Studyboard Bucks bill: the exact Studyboard logo raised on a green bill, drawn like the gold Studyboard Credits coin
   // (build-resources/bucks-art/render-bucks.py makes bucks-bill.webp, 160 x 100, and bucks-stack.webp, a small fan of bills).
   // The gold coin belongs to the Studyboard Credits students earn (98-0study-credits.js).
@@ -153,6 +153,8 @@
     if (kind === "card") return `<div class="cs-demo cs-${esc(id)}"><span class="face"><span class="face-label">Front</span><span class="face-text">Mitochondria</span></span></div>`;
     if (kind === "pin") return noteDemo(noteShapeOf(null), id, 1);
     if (kind === "note") return noteDemo(id, notePinOf(null), 1);
+    // a companion's Signature Set (98-companion.js): the companion wearing it
+    if (kind === "aset") return window.SBCOMP && SBCOMP.setArt ? SBCOMP.setArt(id) : "";
     if (kind === "cm") return window.SBCMSTYLE ? `<div class="sbc-cm">${SBCMSTYLE.pic(id)}</div>` : "";
     return "";
   }

@@ -5636,11 +5636,35 @@ span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height
 .cp-acc-tab-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
 .cp-acc-off{justify-self:end;align-self:flex-end;margin:-2px 2px 0 auto;display:block;font-size:.82rem}
 .cp-acc-panel{display:grid;gap:12px}
+/* Signature Sets: one card per set, its pieces in a row, then its name and price (or Wear Set once it's yours) */
+.cp-sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.cp-set-tile{position:relative;display:grid;grid-template-columns:1fr;align-content:start;gap:8px;padding:10px 12px;border:1.5px solid color-mix(in srgb,#E6A800 60%,var(--line));border-radius:16px;background:linear-gradient(160deg,color-mix(in srgb,#FACC15 16%,var(--surface)),var(--surface) 70%);color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:44px}
+.cp-set-tile.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+.cp-set-tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cp-set-ics{display:flex;gap:6px}
+.cp-set-ics .cp-acc-ic{flex:1;max-width:52px;aspect-ratio:1;height:auto;display:grid;place-items:center;border-radius:12px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.cp-set-ics .cp-acc-ic svg{width:88%;height:88%}
+.cp-set-t{display:grid;gap:2px;min-width:0}
+.cp-set-t b{font:800 .95rem/1.2 var(--display)}
+.cp-set-t .mini{color:var(--muted)}
+.cp-set-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid color-mix(in srgb,#E6A800 30%,var(--line));font-size:.82rem}
+.cp-set-bucks{display:inline-flex;align-items:center;gap:5px;font:800 .95rem/1 var(--display);color:var(--ink)}
+.cp-set-pro{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-weight:600;white-space:nowrap}
+.cp-set-own{font:700 .85rem/1 var(--display);color:var(--accent)}
+.cp-set-tile.on .cp-set-own{color:var(--ink)}
+.cp-set-tile .sbc-coin{width:22px;height:14px}
+.cp-buy-wallet .sbc-coin{width:26px;height:16px;margin-right:4px;vertical-align:-2px}
+.cp-set-price{align-items:flex-start}
+.cp-set-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.cp-set-list li{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:12px}
+.cp-set-list .cp-acc-ic{width:40px;height:40px;flex:none}
+.cp-set-list li > span:last-child{display:grid;gap:1px;min-width:0}
+.cp-set-list .mini{color:var(--muted)}
 .cp-acc-panel[hidden]{display:none}
 /* the colour (and pattern) of what's worn from this tab, above its items */
 .cp-acc-cust{display:grid;gap:8px;padding:10px 12px 12px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--ink) 3%,var(--surface))}
 .cp-acc-cust .fsec{margin:0}
-@media (max-width:639px){.cp-acc-tab{flex:1 1 auto;padding:0 8px;font-size:.82rem}.cp-acc-tab .mini{display:none}}
+@media (max-width:639px){.cp-acc-tabs{gap:2px;padding:3px}.cp-acc-tab{flex:1 1 auto;min-width:0;padding:0 5px;font-size:.78rem;gap:3px}.cp-acc-tab .mini{display:none}}
 .cpu .cp-rar{font-size:.72rem;padding:4px 10px;animation:cpu-up .5s ease-out .6s both}
 /* Legendary twinkles and the propeller's spin: still under reduced motion */
 .cp-tw{transform-box:fill-box;transform-origin:center}
