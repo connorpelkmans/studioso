@@ -500,7 +500,7 @@ The truth for each test is the study the student still needs to reach full marks
 | After the DTN fixes (old readiness) | **1.78h** | 0.44h | 1.34h | 77.9 | 358 | **80.04** | 909/955 |
 | Typical start, hedged (weights n/(n+10), feel 0.5) | 1.91h | 1.24h | 0.67h | 78.3 | 372 | 79.88 | 911/956 |
 | … with self-ratings at 0.8 | 1.86h | 1.15h | 0.71h | 78.3 | 370 | 79.91 | 910/953 |
-| **Final**: + logged study and evidence combined | 1.82h | 1.20h | **0.62h** | **78.4** | 378 | 79.74 | 909/953 |
+| **Final**: + logged study and evidence combined, 100% = done, topic proposals | 1.82h | 1.20h | **0.62h** | **78.4** | 373 | 79.86 | 911/953 |
 | Final with self-ratings at 0.8 | 1.81h | 1.12h | 0.68h | 78.4 | 373 | 79.84 | 912/953 |
 
 Coursework lost is the grade weight lost on everything that isn't a test (late, partial or missing), summed over the ten students.
@@ -510,8 +510,8 @@ Coursework lost is the grade weight lost on everything that isn't a test (late, 
 | Version | Study-left error | too much | too little | Mean course grade | Judge agrees |
 |---|---|---|---|---|---|
 | Old readiness | 1.93h (+0.15) | 0.52h | 1.41h | 79.90 | 905/954 |
-| Final | 1.98h (+0.16) | 1.29h | 0.69h | 79.75 | 906/951 |
-| Final with self-ratings at 0.8 | 2.03h (+0.22) | 1.25h | 0.78h | 79.93 | 910/953 |
+| Final (before the 100% and topic changes) | 1.98h (+0.16) | 1.29h | 0.69h | 79.75 | 906/951 |
+| … with self-ratings at 0.8 | 2.03h (+0.22) | 1.25h | 0.78h | 79.93 | 910/953 |
 
 **Per student, old readiness → final:**
 
@@ -519,23 +519,23 @@ Coursework lost is the grade weight lost on everything that isn't a test (late, 
 |---|---|---|---|---|
 | Maya | feel, quizzes, cards | 2.85 → 1.42h | 82.5 → 82.9 | 86.1 → 87.1 |
 | Devon | feel, quizzes, cards | 3.82 → 2.98h | 82.9 → 83.6 | 85.1 → 85.3 |
-| Lena | feel, quizzes | 1.61 → 1.14h | 87.5 → 87.6 | 89.6 → 89.7 |
+| Lena | feel, quizzes | 1.61 → 1.05h | 87.5 → 87.6 | 89.6 → 89.7 |
 | Priya | feel, quizzes | 0.82 → 0.37h | 88.3 → 88.3 | 91.9 → 91.9 |
-| Jake | feel (+20 overconfident), short quizzes he retakes | 1.53 → 1.08h | 67.7 → 68.4 | 62.5 → 61.3 |
+| Jake | feel (+20 overconfident), short quizzes he retakes | 1.53 → 1.07h | 67.7 → 68.4 | 62.5 → 62.5 |
 | Tomás | feel | 2.12 → 2.52h | 81.5 → 82.6 | 86.5 → 86.8 |
 | Sofia | feel (+15), cards | 1.36 → 1.62h | 55.4 → 55.4 | 49.1 → 49.1 |
 | Aisha | feel, quizzes, cards | 1.17 → 1.87h | 83.3 → 83.4 | 87.6 → 86.5 |
-| Ben | feel (+15), short quizzes he retakes | 2.35 → 4.26h | 71.0 → 72.1 | 77.2 → 74.9 |
-| Marcus | feel | 2.54 → 4.71h | 79.4 → 79.4 | 84.8 → 84.8 |
+| Ben | feel (+15), short quizzes he retakes | 2.35 → 4.24h | 71.0 → 72.4 | 77.2 → 74.9 |
+| Marcus | feel | 2.54 → 4.94h | 79.4 → 79.4 | 84.8 → 84.8 |
 
 What this shows:
 
 - **The original rule under-planned, and the change halves that.** Too little study planned fell from 1.34h to 0.62h per check, and every student's exam average is the same or higher (78.0 → 78.4 on average). The students it helps most give real evidence: Maya's error halved, Devon's under-planning fell by more than a quarter.
-- **It over-plans more,** 0.44h → 1.20h. Overall the error is about the same (1.78h → 1.82h), and the mean grade is 0.3 lower. Two causes:
+- **It over-plans more,** 0.44h → 1.20h. Overall the error is about the same (1.78h → 1.82h), and the mean grade is 0.2 lower (80.04 → 79.86); the judge agrees with 911 picks instead of 909. Two causes:
   - **Study the app never sees.** Marcus and Tomás study a lot without logging it, and only their self-rating shows it. The old rule took the rating at face value, which happened to be right for them. Trusting self-ratings more (0.8) narrows this a little but does worst when ratings are noisy, so 0.5 stays.
   - **The starting estimate.** For strong students (Aisha, Ben), the exam's study estimate is above what they need. The old rule hid that by reading a 57% quiz as 57% of the study done. Getting this right means learning each student's exam study from their past exams, which is a separate change.
-- **The grade dips are mostly not the plan.** Ben's (77.2 → 74.9) is a photo assignment and a reading response handed in late. The app ranked both above exam study every day in both versions; Ben didn't do them. Jake's is a topic proposal: the app ranked it second in both versions.
-- **Thin evidence no longer decides everything.** One short quiz, a retake, or a self-rating alone used to clear the study. The simulation gives few such cases, so this protection mostly doesn't show in the averages. It shows in the cases above, and Jake (short quizzes he retakes) has the clearest drop in error (1.53h → 1.08h).
+- **The grade dips are mostly not the plan.** Ben's (77.2 → 74.9) is a photo assignment and a reading response handed in late. The app ranked both above exam study every day in both versions; Ben didn't do them. Jake's dip in an earlier run was a topic proposal estimated as a whole research paper (fixed below); in the final run his grade is unchanged and the judge agrees with 47 of his 63 picks instead of 42.
+- **Thin evidence no longer decides everything.** One short quiz, a retake, or a self-rating alone used to clear the study. The simulation gives few such cases, so this protection mostly doesn't show in the averages. It shows in the cases above, and Jake (short quizzes he retakes) has the clearest drop in error (1.53h → 1.07h).
 
 A first version (no typical start: evidence shrunk toward zero readiness, self-rating weight 0.25) made things worse: 1.44h → 1.93h on an earlier version of this simulation. It double-counted what a typical student already knows, which is what led to the typical start.
 
