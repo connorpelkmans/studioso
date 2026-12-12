@@ -100,10 +100,11 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       const leadOf = async (tasks, id) => { const o = await open(tasks), q = await o.page.plan(); const r = q.laterRows.find(x => x.id === "study:" + id) || row(q, "study:" + id); await done(o.ctx, o.page); return r; };
       let r = await leadOf([exam("x", 12)], "x");
       ok(r && r.start === addD(2), `exam in 12 days, 0% prepared: study starts 10 days before (${r && r.start})`);
+      // (a self-rating alone is a rough guide: 80% counts as about a third of the study done, 60% as a fifth; see readyForPlan)
       r = await leadOf([exam("x", 12, {pct: 80})], "x");
-      ok(r && r.start === addD(5), `exam in 12 days, 80% prepared: study starts 7 days before (${r && r.start})`);
+      ok(r && r.start === addD(3), `exam in 12 days, feels 80% prepared: study starts 9 days before (${r && r.start})`);
       r = await leadOf([exam("x", 12, {pct: 60})], "x");
-      ok(r && r.start === addD(4), `exam in 12 days, 60% prepared: study starts 8 days before (${r && r.start})`);
+      ok(r && r.start === addD(2), `exam in 12 days, feels 60% prepared: study starts 10 days before (${r && r.start})`);
       r = await leadOf([exam("x", 12), mk("g", "Assignment 1", "Assignment", -10, 2, {status: "done", weight: 40, mark: {got: 20, outOf: 100}})], "x");
       ok(r && r.start === addD(-2), `exam in 12 days, failing the course: study starts 14 days before (${r && r.start})`);
       ({ctx, page} = await open([exam("x", 12), mk("g", "Assignment 1", "Assignment", -10, 2, {status: "done", weight: 40, mark: {got: 20, outOf: 100}})]));

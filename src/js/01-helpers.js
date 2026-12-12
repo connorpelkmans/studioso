@@ -314,13 +314,16 @@ function examReadiness(t){
      what their marks show (Dunlosky & Rawson 2012)
    For a 9-hour midterm with nothing logged: one 5-question quiz at 5/5 takes about a third off; one 10-question quiz at 9/10,
    about 4 hours; feeling 80% ready, about a third; a deck known well and three quizzes at 85%, two thirds; a quiz at 3/10
-   adds a little. Study logged after the evidence comes off on top of it (examStudyTasks). An Exam Prep plan's readiness is
+   adds a little. Feeling 100% ready is taken as done, unless quizzes or flashcards say under 75%. Study logged after the
+   evidence comes off on top of it (examStudyTasks). An Exam Prep plan's readiness is
    its own. Tested against simulated students in DO-THIS-NEXT-REVIEW.md section 8. */
 const READY_START = 0.3;
 function readyForPlan(r, b){
   b = Math.max(0, Math.min(1, Number(b) || 0));
   if (!r) return b;
   if (r.parts && r.parts.plan != null) return Math.max(b, (r.measured || 0) / 100);
+  // (set to 100% is "I'm done preparing", like ticking it off: kept, unless results measured clearly say otherwise)
+  if (r.self >= 100 && !(r.measured != null && r.measured < 75)) return 1;
   const p = r.parts || {}, nC = p.cards != null ? Math.min(40, Number(p.cardsSeen) || 0) / 2 : 0, nM = nC + (r.nQ || 0) + (p.ai != null ? 8 : 0);
   const wM = r.measured == null ? 0 : Math.min(0.9, nM / (nM + 10)), wF = r.self == null ? 0 : 0.5;
   if (!(wM + wF > 0)) return b;
