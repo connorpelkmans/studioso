@@ -598,7 +598,12 @@ function computeFocusNow(){
      and among what is kept, the earliest cut-off goes first. */
   const endToday = new Date(now); endToday.setHours(23, 59, 59, 999);
   // (an Exam Prep session dated today isn't due: it has no late penalty of its own, so it plans like other study)
-  const tier = Object.values(info).filter(x => x.R > 0 && !x.dead && !x.fixed && !(x.t.prepFor && !x.past) && (x.past ? x.late !== "free" || x.eff <= endToday.getTime() : x.dl === 0));
+  // (work due tomorrow morning on a day of classes, before there's any free time, is due tonight in all but name: a homework
+  // due at 8:00 AM, or a 5% assignment due at 1:00 PM on a school day. It's in the contest for tonight with everything else
+  // due now, so a test in three days doesn't quietly take its last evening.)
+  const tmrw = addDays(today, 1), schoolDay = (B.m[tmrw] || 0) >= 3;
+  const dueMorning = x => x.dl === 1 && schoolDay && !!x.t.time && x.t.time < "15:00" && !x.t.xs && !x.t.prepFor && !MILESTONE(x.t.type);
+  const tier = Object.values(info).filter(x => x.R > 0 && !x.dead && !x.fixed && !(x.t.prepFor && !x.past) && (x.past ? x.late !== "free" || x.eff <= endToday.getTime() : x.dl === 0 || dueMorning(x)));
   tier.forEach(x => {
     const W = x.W, pen = latePenOf(x.t), daysLate = Math.max(1, Math.ceil((nowMs - x.dueMs) / 864e5));
     const closesToday = !!x.lateUntil && stampMs(x.lateUntil) <= endToday.getTime();
@@ -617,7 +622,7 @@ function computeFocusNow(){
      - work due tomorrow that can't be finished in the time before it's due tomorrow: what it loses for being late */
   //   (only an exam worth EVE_RIVAL_W% or more: a small quiz doesn't take the evening from homework)
   // Work that won't all fit tonight still takes what does fit, for that share of its marks.
-  const tmrw = addDays(today, 1), schoolDay = (B.m[tmrw] || 0) >= 3, cap4 = Math.floor(th * 4 + 1e-9) / 4;
+  const cap4 = Math.floor(th * 4 + 1e-9) / 4;
   // (only when something is due now: with nothing due now there's nothing to choose between, and the usual order stands)
   // (the hours of due-now work, and what of it tonight could take)
   const tierR = tier.reduce((s, x) => s + x.R, 0), tierTonight = Math.min(tierR, cap4);
