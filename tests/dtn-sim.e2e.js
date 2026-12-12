@@ -259,7 +259,7 @@ async function simulate(browser, base, p){
       const E0 = rng("evx:" + p.id + ":" + st.it.key), ev = st.ev ??= {feelAt: -99, deck: null, cardBias: 0.05 + 0.12 * gauss(E0), qBias: 0.1 * gauss(E0), quizzes: 0};
       const t = await getTask(st.appId); if (!t || t.status === "done") continue;
       const ch = []; let tChanged = false;
-      if (EVH.feel && d - ev.feelAt >= 3 && R() < EVH.feel.p) { t.pct = Math.round(cl(k + EVH.feel.bias + EVH.feel.sd * FEEL_SD * gauss(R), 0.05, 1) * 100); ev.feelAt = d; tChanged = true; }
+      if (EVH.feel && d - ev.feelAt >= 3 && R() < EVH.feel.p) { t.pct = Math.round(cl(k + EVH.feel.bias + EVH.feel.sd * FEEL_SD * gauss(R), 0.05, 1) * 100); t.pctAt = nowMs - 90000; ev.feelAt = d; tChanged = true; }
       const wantCards = EVH.cards && R() < EVH.cards.p, wantQuiz = EVH.quiz && R() < EVH.quiz.p;
       if ((wantCards || wantQuiz) && !ev.deck) {
         ev.deck = "dk-" + st.it.key;

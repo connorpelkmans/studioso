@@ -1,6 +1,7 @@
 // How far readiness evidence moves an exam's planned study (examReadiness → readyForPlan → examStudyTasks). Thin evidence (one
 // short quiz, how ready you feel) only nudges it; a deck known well plus several quizzes can take about half off; a quiz taken
 // again counts once, by its first try. Readiness counts against a typical start (a quiz at 3/10 taken cold changes little).
+// Study logged after the evidence was read comes off on top of it.
 const path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const FILE = "file://" + path.join(__dirname, "..", "index.html");
@@ -56,7 +57,17 @@ async function studyLeft(browser, s){
     // poor results leave it all planned
     const weak = await studyLeft(browser, seed({readyDecks: ["dk"]}, [deck(cards(40, 1), [{at: at(1), score: 3, total: 10, ai: true, qz: "q1"}])]));
     ok(weak.R >= base.R * 0.85, "a deck barely known and a quiz at 3/10 leave nearly all of it: " + weak.R + " of " + base.R);
-    ok(![base, q5, feel, once, again, strong, weak].some(x => x.errs.length), "no page errors");
+    // study logged after the evidence comes off on top of it; study logged before it is already in what it shows
+    const qAt = at(2), q10 = [{at: qAt, score: 9, total: 10, ai: true, qz: "q1"}];
+    const log = (min, when) => ({focusMin: min, workLog: [{id: "w1", d: iso(new Date(when)), m: min, k: "focus", at: when}]});
+    const quizOnly = await studyLeft(browser, seed({readyDecks: ["dk"]}, [deck([], q10)]));
+    const before = await studyLeft(browser, seed(Object.assign({readyDecks: ["dk"]}, log(60, qAt - DAY)), [deck([], q10)]));
+    const after = await studyLeft(browser, seed(Object.assign({readyDecks: ["dk"]}, log(120, qAt + DAY)), [deck([], q10)]));
+    ok(Math.abs(before.R - quizOnly.R) < 0.3, "an hour studied before the quiz is already in its score: " + before.R + " vs " + quizOnly.R);
+    ok(Math.abs(quizOnly.R - 2 - after.R) <= 0.3, "two hours studied after the quiz come off on top of it: " + after.R + " vs " + quizOnly.R);
+    const feelUndated = await studyLeft(browser, seed(Object.assign({pct: 80}, log(120, at(1)))));
+    ok(feelUndated.R <= feel.R && feelUndated.R >= feel.R - 0.3, "a self-rating with no date: study logged counts as already in it (the larger of the two): " + feelUndated.R + " vs " + feel.R);
+    ok(![base, q5, feel, once, again, strong, weak, quizOnly, before, after, feelUndated].some(x => x.errs.length), "no page errors");
     console.log(`\n${n} checks passed`);
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

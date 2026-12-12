@@ -265,11 +265,11 @@ function examReadiness(t){
   if (!t || !MILESTONE(t.type)) return null;
   const today = todayISO(), k = today + "|" + (typeof state !== "undefined" ? state.updated || 0 : 0);
   if (XR_CACHE.k !== k) XR_CACHE = {k, m: {}};
-  const ck = [t.id, t.pct, t.aiPrep && t.aiPrep.at, t.aiDecks && t.aiDecks.at, typeof autoPlanOn === "function" && autoPlanOn(), t.status, t.courseId, (t.readyDecks || []).join(","), JSON.stringify(t.readyCards || ""), (t.notes || "").length].join("|");
+  const ck = [t.id, t.pct, t.pctAt, t.aiPrep && t.aiPrep.at, t.aiDecks && t.aiDecks.at, typeof autoPlanOn === "function" && autoPlanOn(), t.status, t.courseId, (t.readyDecks || []).join(","), JSON.stringify(t.readyCards || ""), (t.notes || "").length].join("|");
   if (t.id && XR_CACHE.m[ck]) return XR_CACHE.m[ck];
   const self = Number(t.pct) > 0 ? Math.max(0, Math.min(100, Math.round(Number(t.pct)))) : null;
   const parts = {}, ws = [];
-  let n = 0, nQ = 0;
+  let n = 0, nQ = 0, evAt = 0;
   // A prep plan's readiness already weighs its sessions, linked flashcards and quiz scores
   const ps = t.id ? allTasks().filter(x => x.prepFor === t.id) : [];
   const plan = ps.length && t.prep && window.SBPREP ? SBPREP.pct(t) : null;
@@ -277,7 +277,7 @@ function examReadiness(t){
   else {
     const ev = examEvidence(t), decks = ev.decks, cards = ev.cards, seen = cards.filter(c => c.seen > 0).length;
     parts.how = ev.how; parts.prev = ev.prev || "";
-    if (cards.length >= 5 && seen >= Math.min(10, cards.length)) { parts.cards = typeof DR !== "undefined" ? DR.deck(cards, today) : null; parts.cardsSeen = seen; parts.cardsAll = cards.length; if (parts.cards != null) { ws.push([parts.cards, 1]); n += seen; } }
+    if (cards.length >= 5 && seen >= Math.min(10, cards.length)) { parts.cards = typeof DR !== "undefined" ? DR.deck(cards, today) : null; parts.cardsSeen = seen; parts.cardsAll = cards.length; if (parts.cards != null) { ws.push([parts.cards, 1]); n += seen; cards.forEach(c => { const a = c.seen > 0 && /^\d{4}-\d{2}-\d{2}$/.test(c.last || "") ? new Date(c.last + "T12:00").getTime() : 0; if (a > evAt) evAt = a; }); } }
     const since = Date.now() - XR_DAYS * 864e5;
     // practice quizzes: from the exam's flashcards, and quizzes made from slides, notes or your own questions in its course
     // (a quiz taken again counts once, its first try: a retake mostly shows you remember those questions. A quiz is known by its
@@ -287,16 +287,18 @@ function examReadiness(t){
       if (!k) return true; if (seenQ.has(k)) return false; seenQ.add(k); return true;
     });
     const qs = firstTry.filter(q => Number(q.at) >= since).sort((a, b) => b.at - a.at).slice(0, 5);
-    if (qs.length) { parts.quiz = Math.round(qs.reduce((s2, q) => s2 + Number(q.score) / Number(q.total), 0) / qs.length * 100); parts.quizN = qs.length; ws.push([parts.quiz, 1.5]); nQ = qs.reduce((s2, q) => s2 + Math.min(12, Math.max(4, Number(q.total) || 6)), 0); n += nQ; }
+    if (qs.length) { parts.quiz = Math.round(qs.reduce((s2, q) => s2 + Number(q.score) / Number(q.total), 0) / qs.length * 100); parts.quizN = qs.length; ws.push([parts.quiz, 1.5]); qs.forEach(q => { if (Number(q.at) > evAt) evAt = Number(q.at); }); nQ = qs.reduce((s2, q) => s2 + Math.min(12, Math.max(4, Number(q.total) || 6)), 0); n += nQ; }
     const ai = typeof autoPlanOn === "function" && autoPlanOn() && t.status !== "done" && t.aiPrep && autoFresh(t.aiPrep, 4) ? t.aiPrep : null;
-    if (ai) { parts.ai = Math.round(Number(ai.pct) || 0); ws.push([parts.ai, 1]); n += 10; }
+    if (ai) { parts.ai = Math.round(Number(ai.pct) || 0); ws.push([parts.ai, 1]); n += 10; if (Number(ai.at) > evAt) evAt = Number(ai.at); }
   }
   const measured = parts.plan != null ? parts.plan : ws.length ? Math.round(ws.reduce((s2, w) => s2 + w[0] * w[1], 0) / ws.reduce((s2, w) => s2 + w[1], 0)) : null;
   const conf = measured == null ? 0 : Math.min(1, n / XR_FULL);
   const pct = measured == null ? self : self == null ? measured : Math.round(conf * measured + (1 - conf) * self);
   const gap = measured != null && self != null && n >= 10 && Math.abs(self - measured) >= XR_GAP ? self - measured : 0;
   const from = measured == null ? (self == null ? "none" : "feel") : conf >= 0.999 || self == null ? "results" : "both";
-  const out = {pct, measured, self, conf, from, gap, parts, n, plan: readyForPlan({measured, self, parts, nQ})};
+  // when the evidence was last read (study logged after it is on top of what it shows); unknown if the self-rating has no date
+  const at = parts.plan != null || measured == null && self == null ? 0 : self != null && !(Number(t.pctAt) > 0) ? 0 : Math.max(evAt, self != null ? Number(t.pctAt) : 0);
+  const out = {pct, measured, self, conf, from, gap, parts, n, at, plan: readyForPlan({measured, self, parts, nQ})};
   if (t.id) XR_CACHE.m[ck] = out;
   return out;
 }
