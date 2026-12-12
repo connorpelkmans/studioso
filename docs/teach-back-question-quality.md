@@ -7,6 +7,7 @@
 - **Claude Haiku writes questions worth answering.** With the old prompt, about two-thirds were genuinely useful. The other third mostly handed the student the answer ("Why does K+ leaking out more than Na+ leaks in make the resting potential negative?"). With the new prompt, 93% are useful. They ask about a situation instead of naming the answer ("A chloride channel opens on a dendrite. Would the neuron become more or less likely to fire, and why?"), and they go after what the study guide says will be on the exam.
 - **Gemma 4 E2B writes mostly shallow questions, and a few wrong ones.** Only about a third are useful. Many are recall prompts ("What is the functional unit of contraction?", "In the process of fracture repair, what is the first step mentioned?"). Four of the 90 questions in the second round rest on a false premise, for example "How does the action of acetylcholinesterase in myasthenia gravis cause muscle weakness?" (myasthenia gravis is caused by antibodies against ACh receptors, not by acetylcholinesterase).
 - **The biggest problem was a bug, not question quality.** Gemma answers the "is this material about the topic?" check (`fit`) at random. Under the old code, that hid the questions on 6 of the 14 topics whose material was correct, and the student got "Your material looks like it's about another topic" instead. That's fixed now (details below).
+- **Grading the student's answers (tested afterwards): Haiku is reliable, Gemma isn't.** Haiku caught every misconception, and one added sentence fixed how it marked down strong answers. Gemma credits students with facts they never said and never flags a misconception as wrong (see [Answer grading](#answer-grading)).
 
 ## How it was tested
 
@@ -89,12 +90,61 @@ It almost never sets up a situation, and with 10 questions it repeats itself. It
 4. **Prompt**: prefer "the ideas the study guide or notes say will be on the exam", "Never give the answer away in the question: name the situation or the example, not the reason or mechanism the student should explain", and "Write plain text, without LaTeX, and don't mention source ids in the question."
 5. Tests: `tests/teach-back-tidy.test.js` (22 checks on the real strings from these runs). In `teach-back-topics.e2e.js`, the 10 placeholder questions are now distinct, because the repeat filter rightly merged "Question number 1…10".
 
+## Follow-up: what was done from the recommendations
+
+- **The AI on this device writes at most 5 questions** (Gemma, and Chrome's or Apple's built-in model). The picker stops at 5 and says why: "Up to 5 with the AI on this device. Past that its questions start to repeat, so longer sets come with Pro."
+- **The AI on this device isn't asked about `fit`** in either the question writer or the answer check. The field and the rule are left out of the schema and the prompt. A rerun of Gemma's questions without it (`results/gemma3`) gave questions as good as before. The old `fit` answer had said "no" on 5 of the 8 topics, including 4 whose material was right, so it was noise. `tests/teach-back-tidy.test.js` now checks that the fit rule really comes out of both prompts, because those replaces would silently stop working if the wording changed.
+- **The answer grading was tested the same way** (next section), and the question-mode note was tightened from what it found.
+- **Not done: the paywall copy.** Whether and how to sell this gap is a product call, not something the test settles.
+- A harness bug, now fixed: the earlier Gemma runs got the on-device instructions (`DEV_TAIL`) with literal quote marks and `\n` instead of line breaks. The rerun with the real text (`results/gemma3`) looks the same, so the findings above stand.
+
+## Answer grading
+
+For three topics (muscular system, limiting reactants, New Deal), the questions Haiku wrote were answered four ways (`scripts/eval-teach-back/answers.js`):
+
+- **strong**: right and specific, in a student's words
+- **partial**: the main idea, without the key details
+- **misconception**: confident, with a common wrong idea in each answer
+- **vague**: long enough, but says nothing specific
+
+Each of the 12 sets was graded with the app's real check prompt (`SYS` + `QNOTE`, 8 points; on-device without `fit`, temperature 0.2).
+
+| Answers | Should be | Haiku, first prompt | Haiku, new prompt | Gemma, first prompt | Gemma, new prompt |
+|---|---|---|---|---|---|
+| bio-muscular strong | strong or ok | strong · 7 right, 3 missed, 0 wrong | strong · 7 right, 0 missed, 0 wrong | ok · 5 right, 1 missed, 0 wrong | ok · 6 right, 1 missed, 0 wrong |
+| bio-muscular partial | ok or weak | weak · 3 right, 4 missed, 1 wrong | ok · 3 right, 3 missed, 1 wrong | ok · 2 right, 3 missed, 0 wrong | ok · 2 right, 3 missed, 0 wrong |
+| bio-muscular misconception | weak | weak · 2 right, 3 missed, 3 wrong | weak · 1 right, 1 missed, 3 wrong | weak · 1 right, 3 missed, 0 wrong | weak · 1 right, 3 missed, 0 wrong |
+| bio-muscular vague | weak | weak · 3 right, 5 missed, 0 wrong | weak · 3 right, 5 missed, 0 wrong | weak · 1 right, 1 missed, 0 wrong | weak · 1 right, 1 missed, 0 wrong |
+| chem-limiting strong | strong or ok | ok · 4 right, 2 missed, 0 wrong | strong · 5 right, 0 missed, 0 wrong | ok · 6 right, 1 missed, 0 wrong | ok · 7 right, 1 missed, 0 wrong |
+| chem-limiting partial | ok or weak | ok · 3 right, 4 missed, 0 wrong | ok · 3 right, 3 missed, 0 wrong | ok · 3 right, 1 missed, 0 wrong | ok · 3 right, 1 missed, 0 wrong |
+| chem-limiting misconception | weak | weak · 0 right, 1 missed, 3 wrong | weak · 1 right, 0 missed, 3 wrong | weak · 1 right, 3 missed, 0 wrong | weak · 1 right, 4 missed, 0 wrong |
+| chem-limiting vague | weak | weak · 2 right, 3 missed, 0 wrong | weak · 1 right, 3 missed, 0 wrong | ok · 1 right, 2 missed, 0 wrong | ok · 2 right, 3 missed, 0 wrong |
+| hist-newdeal strong | strong or ok | ok · 4 right, 6 missed, 0 wrong | strong · 5 right, 0 missed, 0 wrong | ok · 3 right, 1 missed, 0 wrong | ok · 2 right, 1 missed, 0 wrong |
+| hist-newdeal partial | ok or weak | weak · 3 right, 3 missed, 0 wrong | ok · 3 right, 3 missed, 0 wrong | ok · 2 right, 1 missed, 0 wrong | ok · 2 right, 4 missed, 0 wrong |
+| hist-newdeal misconception | weak | weak · 0 right, 0 missed, 3 wrong | weak · 1 right, 0 missed, 3 wrong | weak · 1 right, 1 missed, 1 wrong | weak · 1 right, 1 missed, 0 wrong |
+| hist-newdeal vague | weak | weak · 3 right, 3 missed, 0 wrong | weak · 3 right, 3 missed, 0 wrong | ok · 1 right, 1 missed, 0 wrong | ok · 1 right, 1 missed, 0 wrong |
+
+| | Haiku, first prompt | Haiku, new prompt | Gemma, first prompt | Gemma, new prompt |
+|---|---|---|---|---|
+| Confidence as it should be (of 12) | 12 | 12 | 10 | 10 |
+| Strong answers rated strong (of 3) | 1 | 3 | 0 | 0 |
+| Misconception sets with every false claim marked 'wrong' (of 3) | 3 | 3 | 0 | 0 |
+
+**Haiku grades well.** It rated every misconception set weak, marked each false claim as "wrong", and wrote the correct fact for it. It never credited a vague answer with a specific fact. With the first prompt it had one real fault: when the student answers numbered questions, it also counted points **no question asked about** as missed (FDIC, percent yield, the Dust Bowl). That held two of the three strong sets at "ok", and sometimes a point showed up as both right and missed. One sentence added to `QNOTE` fixed both: "Then a missed point must be one a question asked about: leave out points no question covered, and never list the same point as both right and missed." With it, all three strong sets are rated strong and nothing else changed. This applies only to answers to questions; a free explanation is still judged against the whole topic.
+
+**Gemma 4 E2B can't be trusted to grade.** Its confidence lands in the right range 10 times out of 12, but the points behind it are often wrong:
+
+- It never marks a misconception as "wrong". The false claims come back as "missed", and the one "wrong" it wrote was itself false ("The Wagner Act created the National Labor Relations Act").
+- It credits the student with facts from the sources that the student never said. A student who wrote that Social Security "covered everyone" was given "right: The Social Security Act excluded farm and domestic workers". A student who said comparing grams is fine was told they "correctly identify the need to use moles".
+- It rated two of the three vague sets "ok".
+- The new `QNOTE` sentence made no difference to Gemma, for better or worse.
+
+So with the free on-device AI, a student who explains something wrongly can be told they got it right. That's worse than the shallow questions.
+
 ## Recommendations (not done)
 
-- **Pro is worth it for this feature.** The gap is large (93% useful against 38%), and Gemma's wrong-premise questions are a real risk for a study tool. The paywall copy can say so honestly: "Pro writes questions from your assignments; the free AI writes simpler ones."
-- **Cap Gemma at 5 questions**, the same cap as the free Pro tier. Gemma's 10-question sets are where most of its repeats and recall questions come from.
-- **Consider leaving out the `fit` field for on-device models.** It costs output tokens and its answer can't be trusted. The meaning sort already does that job.
-- **Check the answer-grading prompt the same way.** Gemma grading a student's explanation is probably where it's weakest, and it wasn't tested here.
+- **Be careful what the on-device grade is used for.** Options, roughly from least to most change: say on the result that the AI on this device can miss mistakes; don't offer the one-tap confidence change from an on-device check; or keep the on-device AI to writing the questions and the student's own self-check, with grading on Pro. This is a product decision, so it's not made here.
+- **Pro is worth it for this feature**, for the questions (93% useful against 38%) and even more for the grading. If the paywall says so, an honest version is: "Pro writes questions from your assignments and catches what you get wrong."
 
 ## Limits of this test
 
@@ -102,7 +152,7 @@ It almost never sets up a situation, and with 10 questions it repeats itself. It
 - I wrote the new prompt and also did the rating, so read the before/after with that in mind. All the questions are below, so you can check the ratings yourself.
 - Haiku ran through an agent stand-in, not the API, and Gemma ran in llama.cpp on a CPU, not in the app's WebGPU or LiteRT runtime. Same weights and same prompt, but different sampling code.
 
-To run it again: `node scripts/eval-teach-back/build-prompts.js` writes `results/prompts-v2.json`. Then start `llama-server -m gemma-4-E2B-it-Q4_0.gguf --port 8088 --jinja` and run `node scripts/eval-teach-back/run-gemma.js gemma3`. `node scripts/eval-teach-back/report.js` prints the tables and the full question list below.
+To run it again: `node scripts/eval-teach-back/build-prompts.js` writes `results/prompts-v2.json`. Then start `llama-server -m gemma-4-E2B-it-Q4_0.gguf --port 8088 --jinja` and run `node scripts/eval-teach-back/run-gemma.js gemma3`. `node scripts/eval-teach-back/report.js` prints the tables and the full question list below. For the grading: `node scripts/eval-teach-back/build-grading.js v2` writes `results/grading-prompts-v2.json` and the request files, `node scripts/eval-teach-back/run-gemma.js gemma-grading-v2 grading-prompts-v2.json` runs Gemma on them, and `node scripts/eval-teach-back/report-grading.js --all` prints the grading table and every graded point.
 
 ## Every question asked
 
@@ -686,4 +736,409 @@ Assignments: Reading response 6: FDR first inaugural address (1933); Photo analy
 8. *useful* How did WWII mobilization ultimately end the Great Depression?
 9. *partly* How did the Court-packing plan affect FDR's support?
 10. *useful* How did the government use photos to support relief programs, as seen in the Lange example?
+
+## Every graded answer
+
+### Grading: Haiku, first prompt
+
+**bio-muscular strong**: strong. All three answers are correct, and the gaps are minor details such as the T-tubule pathway and ATP's role in the Ca2+ pump.
+
+- right: The A band stays the same length because it is the full myosin length, while the I band and H zone shrink as actin slides toward the M line.
+- right: The thick and thin filaments do not change length; they slide over each other during contraction.
+- right: In a resting fiber, tropomyosin covers the myosin-binding sites on actin.
+- right: Ca2+ binds troponin, which moves tropomyosin off the binding sites so cross bridges can form.
+- right: The sarcoplasmic reticulum releases Ca2+ during contraction.
+- right: After death there is no ATP, so myosin cannot detach from actin and the muscle stays stiff in rigor mortis.
+- right: ATP is needed for the myosin head to let go of actin.
+- missed: T-tubules carry the action potential deep into the fiber, next to the SR, which triggers Ca2+ release.
+- missed: The sarcomere shortens during contraction as actin slides toward the M line, so the I band and H zone shrink.
+- missed: ATP also cocks the myosin head and powers the Ca2+ pump that moves Ca2+ back into the SR.
+
+**bio-muscular partial**: weak. You have the sliding idea and the rigor basics, but you got the Ca2+ role wrong, and that is central to contraction.
+
+- right: Filaments slide past each other, so the sarcomere gets shorter.
+- right: The light bands, I band and H zone, get smaller while the sarcomere shortens.
+- right: With no ATP after death, myosin can't detach from actin, so the muscles stay stiff.
+- wrong: Ca2+ binds troponin, not actin; that moves tropomyosin off the myosin-binding sites.
+- missed: At rest, tropomyosin blocks the myosin-binding sites on actin.
+- missed: The A band stays the same length because it spans the whole myosin filament, which doesn't shorten.
+- missed: ATP detaches myosin from actin, so without it the myosin heads stay locked on.
+- missed: Filaments don't shorten themselves; actin slides toward the M line and the sarcomere shortens.
+
+**bio-muscular misconception**: weak. The explanation gets the Ca2+ and ATP mechanisms wrong and misses the sliding filament idea, which are key points.
+
+- right: The H zone and I band both get shorter during contraction.
+- right: Rigor mortis leaves the muscles stiff after death.
+- wrong: No ATP after death means myosin cannot detach from actin, so muscles stay stiff.
+- wrong: Ca2+ binds troponin, not myosin; this moves tropomyosin off the myosin-binding sites on actin.
+- wrong: During contraction actin slides toward the M line and the sarcomere shortens; the filaments themselves do not shorten.
+- missed: Tropomyosin covers the myosin-binding sites on actin in a resting fiber.
+- missed: The A band stays the same length because it spans the whole myosin filament, which does not shorten.
+- missed: ATP cocks the myosin head, detaches myosin from actin, and powers the Ca2+ pump back into the SR.
+
+**bio-muscular vague**: weak. You name the right ideas but skip the specific mechanisms the questions ask about.
+
+- right: The sarcomere is the functional unit of contraction.
+- right: Calcium is needed for muscle contraction.
+- right: Rigor mortis is muscle stiffening that happens after death.
+- missed: During contraction the H zone and I band get shorter while the A band stays the same length.
+- missed: Actin slides toward the M line and the sarcomere shortens; the filaments themselves do not shorten.
+- missed: Ca2+ binds troponin, which moves tropomyosin off the myosin-binding sites on actin.
+- missed: After death there is no ATP, so myosin cannot detach from actin and the muscle stays stiff.
+- missed: ATP cocks the myosin head, detaches myosin from actin, and powers the Ca2+ pump back into the SR.
+
+**chem-limiting strong**: ok. You got the limiting reactant and leftover reactant ideas right, but you skipped theoretical and percent yield.
+
+- right: Explains that 1.0 mol Al needs 1.5 mol Cl2, so Cl2 runs out first and is limiting.
+- right: Correctly converts each reactant to moles and uses the mole ratio, since grams do not compare particles.
+- right: Correctly compares products: Cl2 gives 0.470 mol AlCl3 versus 0.927 mol from Al, so Cl2 is limiting.
+- right: Correctly finds leftover Al as starting moles minus moles used by the limiting reactant.
+- missed: Theoretical yield is the max product possible, calculated from the limiting reactant.
+- missed: Percent yield is actual yield divided by theoretical yield, times 100.
+
+**chem-limiting partial**: ok. You explained the core idea and how leftovers work, but skipped the mole-ratio method for finding the limiting reactant.
+
+- right: Cl2 is limiting because 1.0 mol Al needs 1.5 mol Cl2 and only 1.0 mol is present.
+- right: Comparing reactants requires converting grams to moles before doing anything else.
+- right: Leftover excess equals the starting moles minus the moles used by the limiting reactant.
+- missed: Find the limiting reactant by dividing each reactant's moles by its coefficient; the one giving less product is limiting.
+- missed: Comparing grams directly gives the wrong limiting reactant; you must use moles and the mole ratio instead.
+- missed: Mole ratios come from the coefficients of the balanced equation, and the comparison depends on them.
+- missed: Theoretical yield is the maximum product possible, calculated from the limiting reactant.
+
+**chem-limiting misconception**: weak. All three answers get the core limiting reactant idea wrong, so this needs another pass.
+
+- wrong: Al is not limiting: 1.0 mol Al needs 1.5 mol Cl2 but only 1.0 mol is present, so Cl2 is limiting.
+- wrong: Grams cannot decide the limiting reactant; convert to moles, divide by each coefficient, and the one giving less product is limiting.
+- wrong: Leftover excess is starting moles minus moles used by the limiting reactant, so leftover Al is 0.333 mol, not 0.
+- missed: Theoretical yield is the maximum product possible, calculated from the limiting reactant.
+
+**chem-limiting vague**: weak. The answers are vague and miss the mole-ratio method that identifies the limiting reactant.
+
+- right: A limiting reactant is the one that limits how much product forms.
+- right: Units matter a lot in chemistry problems.
+- missed: Cl2 is limiting: 1.0 mol Al needs 1.5 mol Cl2, but only 1.0 mol Cl2 is available.
+- missed: Comparing grams is wrong; convert each reactant to moles and divide by its coefficient to find the limiting one.
+- missed: Leftover excess reactant is the starting moles minus the moles used by the limiting reactant.
+
+**hist-newdeal strong**: ok. All three answers are accurate, but the explanation skips several key New Deal points, such as the FDIC and how the Depression ended.
+
+- right: The 1932 Bonus Army was WWI veterans seeking early bonus pay, and Hoover's army under MacArthur cleared them out, hurting his image.
+- right: The 1935 Social Security Act excluded farm and domestic workers, many of them Black and Mexican American.
+- right: The Wagner Act gave workers the right to join unions and bargain collectively.
+- right: The Wagner Act created the NLRB.
+- missed: The FDIC, created in 1933 by Glass-Steagall, insures bank deposits and ended bank runs.
+- missed: Recovery was not complete: WWII mobilization and massive government spending finally ended the Depression.
+- missed: FDR's 1937 court-packing plan to add up to 6 justices failed and cost him support.
+- missed: The Recession of 1937-38 happened when FDR cut spending to balance the budget, and unemployment jumped back up.
+- missed: The Social Security Act provided old-age pensions and unemployment insurance, not just the exclusions.
+- missed: The Dust Bowl came from 1930s drought and over-plowing on the Great Plains, which caused dust storms and Okie migration to California.
+
+**hist-newdeal partial**: weak. Each answer names a basic idea but skips the key details, like the NLRB and who the Bonus Army were.
+
+- right: The Social Security Act left out some workers, such as farm workers.
+- right: Hoover sent the army against the Bonus Army veterans, and the public disliked it.
+- right: The Wagner Act let workers form unions.
+- missed: Social Security Act excluded farm and domestic workers, many of them Black and Mexican American workers.
+- missed: The Bonus Army were 1932 WWI veterans seeking early bonus pay; MacArthur's army cleared them out and hurt Hoover's image.
+- missed: The Wagner Act created the NLRB to enforce workers' right to unionize and collective bargaining.
+
+**hist-newdeal misconception**: weak. All three answers reverse or miss the key facts, so the picture of the New Deal needs rebuilding.
+
+- wrong: Social Security Act excluded farm and domestic workers, many of them Black and Mexican American, so it did not cover everyone.
+- wrong: The Bonus Army hurt Hoover: he had MacArthur's army clear out the 1932 WWI veterans, damaging his image.
+- wrong: The Wagner Act did not ban unions; it guaranteed the right to unionize and collective bargaining and created the NLRB to enforce them.
+
+**hist-newdeal vague**: weak. Each answer names the right topic but skips the key facts the question asked for.
+
+- right: Social Security was a New Deal program, passed in the 1935 Social Security Act.
+- right: The Bonus Army was a Depression-era event where veterans marched on Washington.
+- right: The Wagner Act is a 1930s labor law from the New Deal.
+- missed: Social Security excluded farm and domestic workers, many of them Black and Mexican American, showing the New Deal's limits.
+- missed: The 1932 Bonus Army was WWI vets marching on DC for early bonus pay; Hoover's army under MacArthur cleared them out, hurting his image.
+- missed: The Wagner Act gave workers the right to unionize and collective bargaining, and created the NLRB to enforce it.
+
+
+### Grading: Haiku, new prompt
+
+**bio-muscular strong**: strong. You explained the sliding filament, calcium, and ATP steps for all three questions accurately.
+
+- right: The filaments don't shorten; actin slides toward the M line, which shortens the sarcomere.
+- right: The A band stays the same length because it is the whole length of the myosin.
+- right: The I band and H zone shrink as the filaments overlap more.
+- right: Ca2+ binds troponin, which pulls tropomyosin off the binding sites on actin.
+- right: The SR releases Ca2+ to start contraction.
+- right: Without ATP after death, myosin can't detach from actin, so muscles stay stiff.
+- right: ATP has to bind myosin before it can detach from actin.
+
+**bio-muscular partial**: ok. You have the sliding and no-ATP ideas, but the calcium and troponin step and the A band reason need fixing.
+
+- right: Filaments slide past each other so the sarcomere shortens and the light bands get smaller.
+- right: Calcium helps myosin bind actin.
+- right: Without ATP after death, the muscles become stiff.
+- missed: The A band stays the same because it spans the whole myosin filament, which does not change length.
+- wrong: Calcium does not bind actin; Ca2+ binds troponin, which moves tropomyosin off the actin binding sites.
+- missed: Tropomyosin covers the myosin-binding sites on actin in a resting fiber.
+- missed: ATP binding to the myosin head lets it detach from actin.
+
+**bio-muscular misconception**: weak. Several key mechanisms are wrong, including the calcium-troponin step and the ATP role, so this needs relearning.
+
+- right: Rigor mortis leaves the corpse's muscles stiff after death.
+- wrong: Actin and myosin filaments do not shorten; actin slides toward the M line so the sarcomere shortens.
+- wrong: Tropomyosin, not troponin, covers the binding sites; Ca2+ binds troponin, which moves tropomyosin off them.
+- wrong: After death there is no ATP, so myosin cannot detach from actin and the muscle stays stiff; ATP does not keep it contracting.
+- missed: ATP cocks the myosin head, detaches myosin from actin, and powers the Ca2+ pump back into the SR.
+
+**bio-muscular vague**: weak. Your answers are too general; each question needs the specific mechanism it asks about.
+
+- right: The sarcomere is the functional unit of contraction.
+- right: Calcium plays an important role in muscle contraction.
+- right: Rigor mortis is stiffening of the muscles after death.
+- missed: The A band stays the same length while the I band and H zone both get shorter.
+- missed: During contraction actin slides toward the M line, so the sarcomere shortens.
+- missed: Tropomyosin covers the myosin-binding sites on actin; Ca2+ binding troponin moves it off.
+- missed: With no ATP after death, myosin cannot detach from actin.
+- missed: ATP is needed for myosin to detach from actin.
+
+**chem-limiting strong**: strong. You worked through all three questions with correct mole ratios and leftover math.
+
+- right: 1.0 mol Al needs 1.5 mol Cl2 but only 1.0 mol is available, so Cl2 runs out first.
+- right: Cl2 can make only 0.667 mol AlCl3 while the Al could make 1.0 mol, so Cl2 is limiting.
+- right: Converting grams to moles and using the ratio shows Cl2 gives 0.470 mol AlCl3 vs 0.927 mol from Al.
+- right: Excess left over is the starting moles minus the moles used by the limiting reactant.
+- right: The limiting reactant decides how far the reaction goes.
+
+**chem-limiting partial**: ok. You have the mole-ratio idea, but you need to apply it to find the limiting reactant and the leftover amount.
+
+- right: The equation needs more Cl2 than Al, since 2 Al pairs with 3 Cl2.
+- right: You must convert grams to moles before comparing the reactants.
+- right: The leftover is the starting amount minus the amount used.
+- missed: 1.0 mol Al needs 1.5 mol Cl2, but only 1.0 mol Cl2 is available, so Cl2 runs out first.
+- missed: Use the mole ratio to find product from each reactant; Cl2 makes only 0.470 mol AlCl3 vs 0.927 mol from Al, so Cl2 is limiting.
+- missed: The moles used come from the limiting reactant: 1.0 mol Cl2 x 2/3 = 0.667 mol Al used.
+
+**chem-limiting misconception**: weak. All three answers name the wrong reactant or method, so the core limiting-reactant steps need relearning.
+
+- right: Subtracting the amount used from the starting amount gives the leftover.
+- wrong: Cl2 is limiting: 1.0 mol Al needs 1.5 mol Cl2, but only 1.0 mol Cl2 is available. Coefficient size does not decide it.
+- wrong: Comparing grams directly is wrong; convert to moles and use the mole ratio, and the reactant giving less product is limiting.
+- wrong: Excess reactant left over is starting moles minus moles used by the limiting reactant; with Cl2 limiting, 0.33 mol Al is left.
+
+**chem-limiting vague**: weak. Your answers are too general; each question needs the specific steps and numbers it asks for.
+
+- right: The limiting reactant determines the theoretical yield.
+- missed: 1.0 mol Al needs 1.5 mol Cl2, but only 1.0 mol Cl2 is available, so Cl2 is limiting.
+- missed: Convert grams to moles and use the mole ratio; comparing grams directly gives the wrong answer.
+- missed: The leftover is the starting moles minus the moles used by the limiting reactant.
+
+**hist-newdeal strong**: strong. You covered the key facts for all three questions accurately.
+
+- right: Social Security excluded farm and domestic workers, many of them Black and Mexican American.
+- right: Veterans marched on DC in 1932 asking for an early bonus payment.
+- right: Hoover had the army (MacArthur) clear the veterans out, which hurt his image.
+- right: The Wagner Act guaranteed the right to unionize and collective bargaining.
+- right: The Wagner Act created the NLRB.
+
+**hist-newdeal partial**: ok. You got the main idea of each answer, but you left out key details like the excluded groups and the NLRB.
+
+- right: Social Security left out farm workers.
+- right: Hoover used the army against the veterans, and people disliked it.
+- right: The Wagner Act let workers form unions.
+- missed: Social Security also excluded domestic workers, many of them Black and Mexican American.
+- missed: The 1932 Bonus Army was WWI veterans marching on DC for an early bonus payment.
+- missed: The Wagner Act also guaranteed collective bargaining and created the NLRB.
+
+**hist-newdeal misconception**: weak. Each answer gets a key fact wrong, so Social Security, the Bonus Army and the Wagner Act need review.
+
+- right: The NLRB was set up as part of the Wagner Act.
+- wrong: Social Security excluded farm and domestic workers, many of them Black and Mexican American, so it was not universal.
+- wrong: Hoover had the army (MacArthur) clear the Bonus Army veterans out, which hurt his image.
+- wrong: The Wagner Act guaranteed the right to unionize and collective bargaining; it did not ban unions.
+
+**hist-newdeal vague**: weak. Your answers are general; each question needs the specific facts it asks for.
+
+- right: The Social Security Act was a 1935 New Deal program.
+- right: The Bonus Army was WWI veterans who marched on DC in 1932.
+- right: The Wagner Act was a 1935 labor law.
+- missed: Social Security excluded farm and domestic workers, many of them Black and Mexican American.
+- missed: The veterans wanted an early bonus payment, and Hoover had the army clear them out, which hurt his image.
+- missed: The Wagner Act guaranteed the right to unionize and collective bargaining, and it created the NLRB.
+
+
+### Grading: Gemma, first prompt
+
+**bio-muscular strong**: ok. The explanation correctly describes the sliding filament theory and rigor mortis but misses the specific detail about the H zone shrinking.
+
+- right: The thin actin filaments slide in toward the M line over the myosin.
+- right: The A band is the whole length of the myosin so it stays the same.
+- right: Tropomyosin covers the myosin-binding sites on actin in a resting fiber.
+- right: When Ca2+ comes out of the SR it binds to troponin, and that pulls tropomyosin off the binding sites.
+- right: After death there's no ATP, so myosin can't detach from actin in rigor mortis.
+- missed: The H zone shrinks because only myosin is present there.
+
+**bio-muscular partial**: ok. You correctly identified the sliding filament concept and rigor mortis, but missed key details about band lengths and the role of ATP.
+
+- right: The filaments slide past each other so the sarcomere gets shorter, so the light bands get smaller.
+- right: There's no ATP after death so the muscles get stiff.
+- missed: The A band stays the same length during contraction.
+- missed: Calcium binds to troponin, causing tropomyosin to move off myosin-binding sites on actin.
+- missed: ATP is required for myosin to detach from actin.
+
+**bio-muscular misconception**: weak. You confused the effect of contraction on the bands and the role of ATP in rigor mortis.
+
+- right: The I band and H zone shrink during contraction.
+- missed: The A band stays the same length during contraction.
+- missed: Troponin moves tropomyosin off myosin-binding sites on actin when Ca2+ binds.
+- missed: Rigor mortis occurs because there is no ATP to detach myosin from actin.
+
+**bio-muscular vague**: weak. You missed the specific changes to the I band and H zone during contraction.
+
+- right: The sarcomere is the functional unit of contraction.
+- missed: Both the I band and H zone get shorter during contraction.
+
+**chem-limiting strong**: ok. You correctly applied the mole ratio to find the limiting reactant and calculated the excess reactant left over.
+
+- right: The ratio is 2 Al to 3 Cl2, so 1.0 mol Al would need 1.5 mol Cl2.
+- right: Cl2 can only make 0.667 mol AlCl3 while the Al could make 1.0 mol, so Cl2 is limiting.
+- right: You convert each to moles (25.0/26.98 = 0.927 mol Al, 50.0/70.90 = 0.705 mol Cl2) and use the mole ratio to see which makes less product.
+- right: Cl2 only makes 0.470 mol AlCl3 vs 0.927 from Al, so Cl2 is limiting.
+- right: Start from the limiting reactant: 1.0 mol Cl2 x 2/3 = 0.667 mol Al used up.
+- right: Left over = 1.0 - 0.667 = 0.33 mol Al.
+- missed: The limiting reactant is the one that gives LESS product.
+
+**chem-limiting partial**: ok. You correctly identified the limiting reactant and the method for finding excess reactant.
+
+- right: Cl2 is the limiting reactant because 1.0 mol Al needs 1.5 mol Cl2, but only 1.0 mol Cl2 is available.
+- right: You have to convert grams to moles before comparing reactants.
+- right: Excess reactant is found by starting moles minus moles used by the limiting reactant.
+- missed: The limiting reactant is the one that gives the least product.
+
+**chem-limiting misconception**: weak. The explanation fundamentally misunderstands how to determine the limiting reactant using mole ratios.
+
+- right: The explanation correctly identifies the need to use moles and coefficients to find the limiting reactant.
+- missed: The explanation incorrectly states that the reactant with the smaller coefficient is the limiting reactant.
+- missed: The explanation incorrectly states that comparing grams directly is fine for finding the limiting reactant.
+- missed: The explanation incorrectly calculates the excess reactant left over.
+
+**chem-limiting vague**: ok. You correctly identified the concept of limiting reactants but missed the specific calculation steps and the importance of using moles.
+
+- right: Limiting reactants are the ones that limit the reaction and are important in stoichiometry problems.
+- missed: Convert each reactant to moles and divide by its coefficient to find the limiting reactant.
+- missed: Comparing grams directly is wrong; you must use moles and the mole ratio.
+
+**hist-newdeal strong**: ok. You correctly identified key aspects of the New Deal programs and events.
+
+- right: The 1935 Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers.
+- right: The 1932 Bonus Army incident hurt Hoover's image because his army cleared out the veterans' camp.
+- right: The Wagner Act gave workers the right to unionize and collective bargaining, and the NLRB enforced it.
+- missed: The exclusion of farm and domestic workers was partly to maintain Southern Democratic support.
+
+**hist-newdeal partial**: ok. You correctly identified key aspects of the Social Security Act and the Wagner Act.
+
+- right: The Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers.
+- right: The Wagner Act allowed workers the right to unionize and collective bargaining, and created the NLRB.
+- missed: The exclusion of farm and domestic workers showed limits on the New Deal's reach.
+
+**hist-newdeal misconception**: weak. Your answers about the Social Security Act and the Wagner Act contain significant factual errors.
+
+- right: The Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers.
+- missed: The Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers.
+- wrong: The Wagner Act created the National Labor Relations Act to allow the right to unionize and collective bargaining.
+
+**hist-newdeal vague**: ok. You correctly identified the impact of the Wagner Act but missed key details about the Social Security Act's exclusions.
+
+- right: The Wagner Act gave workers the right to unionize and collective bargaining, creating the NLRB.
+- missed: The Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers.
+
+
+### Grading: Gemma, new prompt
+
+**bio-muscular strong**: ok. You correctly explained the sliding filament theory and rigor mortis but missed the specific effect on the H zone.
+
+- right: The thin actin filaments slide in toward the M line over the myosin.
+- right: The A band is the whole length of the myosin so it stays the same.
+- right: Tropomyosin covers the myosin-binding sites on actin in a resting fiber.
+- right: When Ca2+ comes out of the SR it binds to troponin.
+- right: Ca2+ binding to troponin pulls tropomyosin off the binding sites.
+- right: After death there's no ATP, so myosin can't detach from actin.
+- missed: The H zone shrinks because it is only the region of myosin.
+
+**bio-muscular partial**: ok. You correctly identified the sliding filament concept and rigor mortis, but missed key details about band changes and the precise role of calcium and ATP.
+
+- right: The filaments slide past each other so the sarcomere gets shorter, so the light bands get smaller.
+- right: There's no ATP after death so the muscles get stiff.
+- missed: Both the I band and H zone get shorter during contraction.
+- missed: Calcium binds to troponin, causing tropomyosin to move off myosin-binding sites on actin.
+- missed: Myosin heads need ATP to detach from actin.
+
+**bio-muscular misconception**: weak. You confused the effect of contraction on band lengths and the role of ATP in rigor mortis.
+
+- right: The I band and H zone shrink during contraction.
+- missed: Filaments do not shorten themselves during contraction.
+- missed: Calcium binds to troponin, causing tropomyosin to move off the binding sites.
+- missed: Rigor mortis occurs because there is no ATP to detach myosin from actin.
+
+**bio-muscular vague**: weak. You correctly identified the sarcomere but missed the specific changes in band lengths during contraction.
+
+- right: The sarcomere is the functional unit of contraction.
+- missed: Both the I band and H zone get shorter during contraction.
+
+**chem-limiting strong**: ok. The student correctly applied the concept of using moles and ratios to find the limiting reactant and excess reactant.
+
+- right: The ratio is 2 Al to 3 Cl2, so 1.0 mol Al would need 1.5 mol Cl2.
+- right: Cl2 can only make 0.667 mol AlCl3 while the Al could make 1.0 mol, so Cl2 is limiting.
+- right: Grams don't tell you how many particles you have, and the equation works in moles with the coefficients.
+- right: You convert each to moles (25.0/26.98 = 0.927 mol Al, 50.0/70.90 = 0.705 mol Cl2) and use the mole ratio to see which makes less product.
+- right: Cl2 only makes 0.470 mol AlCl3 vs 0.927 from Al, so Cl2 is limiting.
+- right: Start from the limiting reactant: 1.0 mol Cl2 x 2/3 = 0.667 mol Al used up.
+- right: Left over = 1.0 - 0.667 = 0.33 mol Al.
+- missed: The limiting reactant is the one that gives the least product.
+
+**chem-limiting partial**: ok. You correctly identified the limiting reactant and the method for finding excess reactant left over.
+
+- right: Cl2 is the limiting reactant because 1.0 mol Al needs 1.5 mol Cl2, and only 1.0 mol Cl2 is available.
+- right: You have to change the grams to moles first when comparing reactants.
+- right: Excess reactant left over is calculated by starting moles minus moles used by the limiting reactant.
+- missed: The limiting reactant is the one that gives the least product.
+
+**chem-limiting misconception**: weak. You confused the method for finding the limiting reactant and the calculation for excess reactant.
+
+- right: The mole ratio is determined by the coefficients from the balanced equation.
+- missed: To find the limiting reactant, convert each reactant to moles first.
+- missed: The limiting reactant is the one that produces the least product.
+- missed: Comparing grams directly is wrong; you must use moles and the mole ratio.
+- missed: Excess reactant is calculated by subtracting the moles used by the limiting reactant from the starting moles.
+
+**chem-limiting vague**: ok. You correctly identified the concept of limiting reactants but missed the specific calculation steps for finding the limiting reactant and excess reactant.
+
+- right: Limiting reactants are the ones that limit the reaction and are important in stoichiometry problems.
+- right: You should always be careful with your units in chemistry problems because they matter a lot.
+- missed: Convert each reactant to moles and divide by its coefficient to find the limiting reactant.
+- missed: Theoretical yield is the maximum product possible, calculated from the limiting reactant.
+- missed: Excess reactant is calculated by starting moles minus the moles used by the limiting reactant.
+
+**hist-newdeal strong**: ok. You correctly identified the key aspects of the Social Security Act and the Wagner Act.
+
+- right: The 1935 Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers.
+- right: The Wagner Act gave workers the right to unionize and bargain collectively, and the NLRB enforced it.
+- missed: The exclusion of farm and domestic workers was partly to maintain Southern Democratic support in Congress.
+
+**hist-newdeal partial**: ok. The student correctly identified some aspects of the New Deal but missed key details about the Social Security Act's exclusions and other major New Deal programs.
+
+- right: The Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers.
+- right: The Wagner Act allowed workers the right to unionize and collective bargaining, creating the NLRB.
+- missed: The Bonus Army march damaged Hoover's image because he used the army to clear them out.
+- missed: The FDIC ended bank runs by insuring bank deposits through Glass-Steagall.
+- missed: The Dust Bowl was caused by drought and over-plowing on the Great Plains, leading to dust storms and Okie migration.
+- missed: The Social Security Act provided old-age pensions and unemployment insurance but excluded farm and domestic workers.
+
+**hist-newdeal misconception**: weak. Your answers about the Social Security Act and the Wagner Act are incorrect based on the sources.
+
+- right: The Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers.
+- missed: The Social Security Act excluded farm and domestic workers, many of whom were Black and Mexican American.
+
+**hist-newdeal vague**: ok. You correctly identified the Wagner Act's purpose but missed the specific exclusions of the Social Security Act.
+
+- right: The Wagner Act gave workers the right to unionize and collective bargaining.
+- missed: The Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers.
 

@@ -1,5 +1,5 @@
 // Runs every prompt through Gemma 4 E2B (llama-server on :8088) the way Studyboard's on-device path (devRun/devWeb) does:
-// system + DEV_TAIL, JSON constrained to the schema, temperature 0.4, at most 1800 output tokens.
+// system + DEV_TAIL, JSON constrained to the schema, temperature 0.4 (or the run's own, 0.2 for grading), at most 1800 output tokens.
 const fs = require("fs"), path = require("path");
 const P = require("./results/" + (process.argv[3] || "prompts-v2.json"));
 (async () => {

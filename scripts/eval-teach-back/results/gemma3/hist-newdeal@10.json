@@ -1,0 +1,53 @@
+{
+ "questions": [
+  {
+   "q": "How did the Social Security Act affect farm and domestic workers?",
+   "source": "S1"
+  },
+  {
+   "q": "How did the Bonus Army incident influence President Hoover's public image?",
+   "source": "S2"
+  },
+  {
+   "q": "Explain how the Wagner Act changed labor rights.",
+   "source": "S3"
+  },
+  {
+   "q": "How did the FDIC help stop bank runs?",
+   "source": "S4"
+  },
+  {
+   "q": "What caused the Dust Bowl migration to California?",
+   "source": "S6"
+  },
+  {
+   "q": "How did FDR's cut spending during the 1937-38 recession impact unemployment?",
+   "source": "S7"
+  },
+  {
+   "q": "What action did FDR take regarding the Supreme Court to expand federal power?",
+   "source": "S5"
+  },
+  {
+   "q": "How did WWII mobilization ultimately end the Great Depression?",
+   "source": "S8"
+  },
+  {
+   "q": "Why did FDR use photos of Lange's Migrant Mother to build support for relief programs?",
+   "source": "S9"
+  },
+  {
+   "q": "How did the exclusion of certain groups affect the Social Security Act?",
+   "source": "S1"
+  }
+ ],
+ "_secs": 22,
+ "_usage": {
+  "completion_tokens": 358,
+  "prompt_tokens": 1038,
+  "total_tokens": 1396,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

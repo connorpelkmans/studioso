@@ -1,0 +1,53 @@
+{
+ "questions": [
+  {
+   "q": "How do osteoclasts and osteoblasts work to change bone tissue?",
+   "source": "S1"
+  },
+  {
+   "q": "What does PTH do to raise blood calcium levels?",
+   "source": "S2"
+  },
+  {
+   "q": "How does calcitonin affect blood calcium levels?",
+   "source": "S3"
+  },
+  {
+   "q": "Describe the structure of an osteon in compact bone.",
+   "source": "S7"
+  },
+  {
+   "q": "What is the function of canaliculi in compact bone?",
+   "source": "S8"
+  },
+  {
+   "q": "How does the epiphyseal plate relate to the growth of long bones?",
+   "source": "S4"
+  },
+  {
+   "q": "How does endochondral ossification form bone tissue?",
+   "source": "S5"
+  },
+  {
+   "q": "How does intramembranous ossification form bone tissue?",
+   "source": "S6"
+  },
+  {
+   "q": "How does the structure of spongy bone differ from compact bone?",
+   "source": "S9"
+  },
+  {
+   "q": "How does the stress placed on a bone affect its remodeling?",
+   "source": "S12"
+  }
+ ],
+ "_secs": 23,
+ "_usage": {
+  "completion_tokens": 348,
+  "prompt_tokens": 1272,
+  "total_tokens": 1620,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

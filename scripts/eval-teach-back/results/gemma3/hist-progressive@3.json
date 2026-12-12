@@ -1,0 +1,25 @@
+{
+ "questions": [
+  {
+   "q": "How did the Triangle Shirtwaist Fire lead to new factory safety laws in New York?",
+   "source": "S3"
+  },
+  {
+   "q": "What specific actions did the 16th and 17th Amendments establish regarding federal taxes and elections?",
+   "source": "S2"
+  },
+  {
+   "q": "How did the Bull Moose Party's split affect the outcome of the 1912 election?",
+   "source": "S5"
+  }
+ ],
+ "_secs": 10,
+ "_usage": {
+  "completion_tokens": 143,
+  "prompt_tokens": 1015,
+  "total_tokens": 1158,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

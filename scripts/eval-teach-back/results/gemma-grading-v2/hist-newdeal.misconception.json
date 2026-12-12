@@ -1,0 +1,28 @@
+{
+ "right": [
+  {
+   "point": "The Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers.",
+   "source": "S5"
+  }
+ ],
+ "missed": [
+  {
+   "point": "The Social Security Act excluded farm and domestic workers, many of whom were Black and Mexican American.",
+   "kind": "missed",
+   "source": "S5",
+   "front": "What did the Social Security Act exclude?",
+   "back": "It excluded farm and domestic workers, including many Black and Mexican American workers."
+  }
+ ],
+ "confidence": "weak",
+ "reason": "Your answers about the Social Security Act and the Wagner Act are incorrect based on the sources.",
+ "_secs": 11,
+ "_usage": {
+  "completion_tokens": 187,
+  "prompt_tokens": 1350,
+  "total_tokens": 1537,
+  "prompt_tokens_details": {
+   "cached_tokens": 1194
+  }
+ }
+}

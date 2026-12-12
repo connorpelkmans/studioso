@@ -1,0 +1,25 @@
+{
+ "questions": [
+  {
+   "q": "How did the Social Security Act's exclusion of farm and domestic workers affect its intended relief?",
+   "source": "S1"
+  },
+  {
+   "q": "How did the Bonus Army incident change the public perception of President Hoover?",
+   "source": "S2"
+  },
+  {
+   "q": "Explain how the Wagner Act provided workers with a new way to organize their labor.",
+   "source": "S3"
+  }
+ ],
+ "_secs": 9,
+ "_usage": {
+  "completion_tokens": 130,
+  "prompt_tokens": 1006,
+  "total_tokens": 1136,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}
