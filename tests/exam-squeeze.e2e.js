@@ -88,6 +88,24 @@ async function plan(browser, s){
     ok(P.next && P.next.id === "dp" && dp.alloc >= 0.25, "the 15-minute post due tonight still goes first: " + JSON.stringify(P.next) + " " + (dp && dp.alloc));
     ok(lr.alloc >= 1, "and the lab report gets the rest of tonight: " + lr.alloc);
     ok(!errs.length, "no page errors: " + errs.join(" | "));
+    // 6. work due tomorrow morning, before classes, on a school day: tonight is its last evening, so it's due now, even with a
+    // midterm in 2 days that's a little short of study (put off, it waits until the midterm is past, 20% a day; and the hours of
+    // study it costs are the last ones, which add the least) (Ben's Photo Assignment 8 went 4 days late to the Macro midterm's study)
+    const s6 = seed([{id: "ph", title: "Photo Assignment 8", courseId: "wr", type: "Assignment", due: plus(1), time: "11:00", hours: 1.5, weight: 5, late: "penalty", latePen: 20, status: "todo"}]);
+    s6.tasks[0] = Object.assign({}, s6.tasks[0], {title: "Macro Midterm", weight: 20, pct: 50});
+    s6.courses.forEach(c => { c.meetings = [{id: c.id + "m", kind: "Lecture", days: [1, 2, 3, 4, 5], start: c.id === "math" ? "09:00" : c.id === "bio" ? "11:00" : "14:00", end: c.id === "math" ? "10:50" : c.id === "bio" ? "12:50" : "15:30"}]; c.classDates = {from: plus(-30), until: plus(60)}; });
+    s6.settings.dailyHours = 2.5;
+    ({P, errs} = await plan(browser, s6));
+    const ph = P.ranked.find(x => x.id === "ph");
+    ok(P.next && P.next.id === "ph" && ph.alloc >= 1.5, "the assignment due tomorrow morning is done tonight: " + JSON.stringify(P.next) + " " + (ph && ph.alloc));
+    const st6 = P.ranked.find(x => /^study:/.test(x.id));
+    ok(st6 && st6.alloc > 0, "and the midterm's study gets the rest: " + (st6 && st6.alloc));
+    // ...but the same assignment due tomorrow night leaves tomorrow for it, so the study can have tonight
+    s6.tasks[1] = Object.assign({}, s6.tasks[1], {time: "23:59"});
+    ({P, errs} = await plan(browser, s6));
+    const st7 = P.ranked.find(x => /^study:/.test(x.id));
+    ok(st7 && st7.alloc >= 1.5, "due tomorrow night, the study gets most of tonight: " + (st7 && st7.alloc));
+    ok(!errs.length, "no page errors: " + errs.join(" | "));
     console.log(`\n${n} checks passed`);
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

@@ -470,6 +470,11 @@ const LIGHT_EVE = 0.5;
    Ready means EVE_READY of the study done (or measured readiness that high). STUDY_GAIN: the share of an exam's marks that
    study can still move, for weighing tonight's study against work due now. */
 const EVE_WINDOW = 3, EVE_CRAM = 2.5, EVE_READY = 0.6, STUDY_GAIN = 0.6, EVE_RIVAL_W = 5;
+// Big graded work short of time competes for tonight up to two weeks out (a 30% project 15 hours short 8 days before it's due
+// can't sit out an evening that goes to a test's study)
+const BIG_SHORT_DAYS = 14;
+// What a share of an exam's study is worth: diminishing returns, so the last hours add less than the first (r: share done, 0..1)
+const studyCurve = r => Math.pow(Math.max(0, Math.min(1, r)), 0.6);
 // how long tonight's study can run: the full EVE_CRAM for a test worth 10% or more, less for a smaller one (a 5% quiz gets
 // 1h 15m), so a small quiz doesn't take the evening from bigger work and tests later in the week
 const cramOf = x => Math.max(0.5, Math.floor(Math.min(EVE_CRAM, EVE_CRAM * (Number(x.W) || 0) / 10) * 4 + 1e-9) / 4);
@@ -637,7 +642,7 @@ function computeFocusNow(){
     // So does big graded work due this week that is already short of time once tonight goes to the due-now work: the hours
     // squeezed out of it are never made up, so they cost their share of its marks (less when late work is taken). A 20%
     // presentation 12 hours short doesn't wait behind a 0.4% homework due tomorrow.
-    const bigShort = !t.xs && !t.prepFor && !MILESTONE(t.type) && x.dl >= 2 && x.dl <= 7 && x.W >= EVE_RIVAL_W && !!shownWeight(t) ? x.L - tierR + tierTonight - x.A : 0;
+    const bigShort = !t.xs && !t.prepFor && !MILESTONE(t.type) && x.dl >= 2 && x.dl <= BIG_SHORT_DAYS && x.W >= EVE_RIVAL_W && !!shownWeight(t) ? x.L - tierR + tierTonight - x.A : 0;
     if (bigShort > 0.01) {
       const h = Math.min(Math.floor(x.R * 4 + 1e-9) / 4, cap4), E = Math.max(x.R, effortOf(t) || 0, 0.25);
       const keep = x.late === "none" ? 1 : x.late === "penalty" ? Math.min(1, latePenOf(t) * 3) : x.late === "free" ? 0.05 : 0.5;
@@ -647,7 +652,12 @@ function computeFocusNow(){
     if (t.xs) {
       if (eveReady(x) >= EVE_READY || !(x.W >= EVE_RIVAL_W)) return null;
       const h = Math.min(Math.floor(Math.min(x.R, cramOf(x)) * 4 + 1e-9) / 4, cap4);
-      return h >= 0.25 ? {x, h, v: y => x.W * Math.min(y, squeezed || y) / Math.max(h, Number(t.xs.eff) || x.R) * STUDY_GAIN, kind: "exam"} : null;
+      // (study pays less the closer it is to done: the hours at stake are its last ones, and once most of it is done they add less
+      // than the first ones did, so they're worth what the last hours add on a curve of diminishing returns, never more than
+      // their even share)
+      const E = Math.max(h, Number(t.xs.eff) || x.R), S = Math.min(x.R, squeezed > 0.01 ? squeezed : x.R), r0 = Math.max(0, 1 - S / E);
+      const gain = y => Math.min(Math.min(y, S) / E, studyCurve(r0 + Math.min(y, S) / E) - studyCurve(r0));
+      return h >= 0.25 ? {x, h, v: y => x.W * gain(y) * STUDY_GAIN, kind: "exam"} : null;
     }
     if (t.prepFor || MILESTONE(t.type)) return null;
     // the time before it's due tomorrow: none before an afternoon deadline on a day of classes
@@ -663,6 +673,15 @@ function computeFocusNow(){
      - when it doesn't, what hasn't been done by the end is never handed in: those hours earn their share of its marks
      Work that does fit tonight is valued as before, the marks lost by waiting a day. With nothing else wanting tonight, the
      due-now work is ranked as it always was. */
+  // Due-now work put off for an exam's study a few days away doesn't come back tomorrow: tomorrow is the same contest, so it waits
+  // until the exam is past (the exam day itself goes to the exam), and loses a late day for each day until then (Ben's 5% photo assignment, due the Monday before a
+  // Wednesday midterm, went 4 days late a day at a time)
+  const exDl = rivals.reduce((m, r) => r.kind === "exam" ? Math.max(m, r.x.dl) : m, 0);
+  if (exDl >= 2) tier.forEach(x => {
+    const days = exDl - Math.max(0, x.dl) + 1, pen = latePenOf(x.t);
+    if (days < 2 || x.closesToday || !(x.late === "penalty" || x.late === "unknown") || !(pen > 0)) return;
+    x.stake = Math.min(x.W * (x.late === "unknown" ? 0.5 : 1), x.stake * days);
+  });
   const after7 = cum[Math.min(8, cum.length - 1)] - day[0], perDay = Math.max(0.25, after7 / 7);
   const fitR = tier.reduce((s, x) => s + (x.R <= cap4 ? x.R : 0), 0), partH = Math.floor(Math.max(0.25, cap4 - fitR) * 4 + 1e-9) / 4;
   const loadWeek = Object.values(info).reduce((s, y) => s + (!y.dead && !y.fixed && y.R > 0 && (y.past || y.dl <= 7) ? y.R : 0), 0);
