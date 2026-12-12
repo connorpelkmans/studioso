@@ -123,7 +123,7 @@
           ${[[32, 18], [58, 8]].map(([x, y]) => `<path d="${curl(x, y, 3.4, 1.15, 1, 0)}" fill="none" stroke="#F2C14E" stroke-width="1.1" stroke-linecap="round"/>`).join("")}
           <path d="M6 3.6H80M6 22.4H80" stroke="#F2C14E" stroke-width=".7" opacity=".7"/></svg>`}
     ],
-    card: {id: "tp-dragonpeak", name: "Jade Dragon", desc: "A jade dragon winds along the bottom chasing a pearl, under a jade-and-gold fret border with gold corners. Deep ink night in dark mode."}
+    card: {id: "tp-dragonpeak", name: "Imperial Lacquer", desc: "Red lacquer and gold: a band of gold dragon scales with the flaming pearl at its centre, gold lucky clouds in the corners and rolling gold waves along the bottom. Red-black lacquer in dark mode."}
   });
 })();
 /* end of module 96-tp-dragonpeak.js */

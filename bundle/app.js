@@ -65479,7 +65479,7 @@ var TP_DATA = [];
           ${[[32, 18], [58, 8]].map(([x, y]) => `<path d="${curl(x, y, 3.4, 1.15, 1, 0)}" fill="none" stroke="#F2C14E" stroke-width="1.1" stroke-linecap="round"/>`).join("")}
           <path d="M6 3.6H80M6 22.4H80" stroke="#F2C14E" stroke-width=".7" opacity=".7"/></svg>`}
     ],
-    card: {id: "tp-dragonpeak", name: "Jade Dragon", desc: "A jade dragon winds along the bottom chasing a pearl, under a jade-and-gold fret border with gold corners. Deep ink night in dark mode."}
+    card: {id: "tp-dragonpeak", name: "Imperial Lacquer", desc: "Red lacquer and gold: a band of gold dragon scales with the flaming pearl at its centre, gold lucky clouds in the corners and rolling gold waves along the bottom. Red-black lacquer in dark mode."}
   });
 })();
 /* end of module 96-tp-dragonpeak.js */
@@ -65591,7 +65591,7 @@ var TP_DATA = [];
           ${[[21, 8], [57, 8]].map(([x, y]) => `<path d="M${x} ${y + 3}L${x - 3} ${y}Q${x - 2.6} ${y - 2.6} ${x} ${y - 2.4}Q${x + 2.6} ${y - 2.6} ${x + 3} ${y}Z" fill="#FFD3E1" stroke="#C85A80" stroke-width=".5"/>`).join("")}
           ${[[39, 7, 1.6], [75, 9, 1.3], [13, 7.6, 1.1]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="rgba(255,255,255,.5)" stroke="#fff" stroke-width=".6"/>`).join("")}</svg>`}
     ],
-    card: {id: "tp-atlantis", name: "Palace Gate", desc: "Look out through the gates of the sunken palace: a marble arch with a gold pearl shell, a column at each side, bubbles rising and fish by the steps. Deep, glowing sea in dark mode."}
+    card: {id: "tp-atlantis", name: "Sunken Palace", desc: "A gold wave-scroll frieze across the top, sunbeams slanting down through the water and the ruins of the palace on the sand. Deep, glowing sea in dark mode."}
   });
 })();
 /* end of module 96-tp-atlantis.js */
