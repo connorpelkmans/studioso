@@ -162,6 +162,18 @@ ok(dates(mk(14))[0] === T0 && dates(mk(14)).length >= 6, "14 days starts today")
     ok(!E.flatLinks(E.matchTopic("Nervous system", um, "b")).length, "shared word alone: no link (2)");
     ok(E.flatLinks(E.matchTopic("Urinary system", um, "b")).length === 2, "the topic's own word still links both");
   }
+  { // body systems: a deck named for the bones is the skeletal system's, and nervous system cards are never the skeletal system's
+    const bm = {decks: [{id: "db", name: "Bones of the Skeleton", courseId: "a", cards: [{id: "b1", front: "Femur", back: "Longest bone"}]},
+      {id: "dn", name: "Neuro terms", courseId: "a", cards: [{id: "n1", front: "Myelin", back: "Insulates the axon of the nervous system"}, {id: "n2", front: "Resting membrane potential", back: "About -70 mV"}]}], notes: [], files: []};
+    const sk = E.flatLinks(E.matchTopic("Skeletal System", bm, "a"));
+    ok(sk.length === 1 && sk[0].id === "db", "alias: bones and skeleton are the skeletal system; the shared word 'system' links nothing else");
+    ok(!E.flatLinks(E.matchTopic("Muscular System", bm, "a")).length, "a topic with no material of its own gets none");
+    ok(E.flatLinks(E.matchTopic("Nervous System", bm, "a")).some(l => l.id === "dn"), "alias: neuro is nervous");
+    const ab = E.about("Skeletal System");
+    ok(ab("Longest bone in the body") && ab("The human skeleton") && !ab("Myelin insulates the axon of the nervous system"), "about(): a near or alias form counts, a shared word doesn't");
+    ok(E.about("Photosynthesis")("photosynthetic pigments") && !E.about("Transcription")("translation at the ribosome"), "about(): near forms by their first six letters, not five");
+    ok(E.about("Systems")("the endocrine system"), "about(): a topic of only shared words keeps them");
+  }
   const k = E.matchTopic("Kidney function", mat, "c1"); ok(k.notes[0] && k.notes[0].id === "n4", "note heading"); ok(k.decks.some(d => d.id === "d2"), "alias: kidney~renal deck");
   const g = E.matchTopic("Glomerular filtration", mat, "c1"); ok(g.decks.some(d => d.id === "d4" && d.cardIds && d.cardIds.length === 4), "deck matched by its cards carries the matching card ids");
   ok(E.flatLinks(E.matchTopic("Quantum chromodynamics", mat, "c1")).length === 0, "nothing for an unrelated topic");

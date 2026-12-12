@@ -679,7 +679,7 @@
           const list = (j.embeddings || []).map(e => e && e.values);
           if (list.length !== texts.length || list.some(v => !Array.isArray(v) || !v.length)) { lastErr = aiErr("bad", "Google sent back an unexpected answer. Try again."); break; }
           if (st.model !== m) embSet({model: m});
-          return list.map(quant);
+          return list.map(v => quant(v));  // not .map(quant): map would pass each index as the vector size
         }
         const msg = await errMsg(res);
         if (res.status === 400 && !legacy && /embedContentConfig|unknown name|invalid json payload|cannot find field/i.test(msg)) { legacy = true; embSet({legacy: Object.assign({}, st.legacy, {[m]: true})}); continue; }
