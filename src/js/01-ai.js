@@ -2874,6 +2874,14 @@ function aiLevelRating(id){
   return typeof devTier === "function" && devTier() === "16" ? "good" : "fair";
 }
 const AI_RATING_WORD = {fair: "Fair", good: "Good", excellent: "Excellent"};
+// what each rating means in practice, shown first when its row is opened
+const aiRatingText = id => {
+  const r = aiLevelRating(id);
+  if (r === "excellent") return "The most accurate. Flashcards, quizzes, mock exams and explanations you can rely on, and it reads long files, photos and PDFs well.";
+  if (r === "good") return "Handles most everyday jobs well, including flashcards and quizzes from your notes. Long files and tricky questions can still trip it up, so look over what it makes.";
+  if (aiOnPhone()) return "Fine for quick questions, short summaries and simple study help. It gets some facts wrong and has trouble with long notes and files, so check what it makes.";
+  return "Fine for quick questions, short summaries and planning help. It gets some facts wrong, and more of its flashcards and quizzes need fixing, so look them over before you study.";
+};
 const aiRatingTag = id => { const r = aiLevelRating(id); return `<span class="ai-tier-rate r-${r}" title="How good its answers are: ${AI_RATING_WORD[r]}">${AI_RATING_WORD[r]}</span>`; };
 // o.trial: the free weeks just ended (trialEndPop): no buttons inside, and with o.mine (they had its taste) Studyboard AI Pro is
 // marked as what they used
@@ -2887,7 +2895,8 @@ function aiTiersCard(o){
   // the free AI can't run here: a phone's browser, an iPhone without Apple Intelligence on, or a computer that can't (devNoneShow)
   const naFree = now !== "free" && (aiOnPhone() ? !(apple && ["available", "downloading"].includes(DEVAI.status)) : typeof devNoneShow === "function" && devNoneShow());
   const naWhy = !naFree ? "" : aiOnPhone() ? (apple && typeof devAppleWhy === "function" && devAppleWhy()) || "It runs in the Studyboard app on an iPhone with Apple Intelligence, or on a computer." : String(typeof devNoneText === "function" ? devNoneText() : "").replace(/\s*(A free key below works(?: instead| everywhere)?|Or add a free key below)\./g, "");
-  const more = t => {
+  const more = t => fact("How Well It Works", `<span class="ai-tier-rate r-${aiLevelRating(t.id)} in-text">${AI_RATING_WORD[aiLevelRating(t.id)]}</span> ${aiRatingText(t.id)}`) + moreFacts(t);
+  const moreFacts = t => {
     if (t.id === "free" && aiOnPhone()) return (naFree ? fact("On This Device", esc(naWhy) + " Studyboard AI Pro works on any device.") : "")
       + fact("Model", "Apple Intelligence, the on-device AI behind Siri. It's built into the iPhone, so there's nothing to download.")
       + fact("Private", "It runs entirely on your phone. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else.")

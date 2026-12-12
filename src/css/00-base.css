@@ -1674,6 +1674,7 @@ html .btn.primary:has(.ai-ic):disabled{opacity:.55}
 .ai-tier-rate.r-fair{background:#fde68a;color:#713f12;border-color:#f5c542}
 .ai-tier-rate.r-good{background:#bbf7d0;color:#14532d;border-color:#86efac}
 .ai-tier-rate.r-excellent{background:#15803d;color:#fff;border-color:#166534}
+.ai-tier-rate.in-text{margin:0 4px 0 0;font-size:.68rem;padding:0 7px;vertical-align:1px}
 .ai-tier-bar{height:8px;border-radius:999px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}
 .ai-tier-bar i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
 .ai-tier-where{color:var(--muted)}

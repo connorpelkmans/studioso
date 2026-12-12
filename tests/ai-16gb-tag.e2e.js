@@ -54,6 +54,7 @@ const CASES = [
       ok(!/\d+\s*%/.test(r.text) && !/\b(8|16)\s?GB\b/.test(r.names.join(" ")), `${c.name}: no percentages, and no memory sizes in the names`);
       // a rating tag on each: the free AI Fair (Good with the 16GB model on this computer), Studyboard AI Pro Excellent
       const want = await page.evaluate(() => typeof devTier === "function" && devTier() === "16" && !aiOnPhone() ? "Good" : "Fair");
+      ok(/How Well It Works/.test(r.more) && new RegExp(want + " Fine for quick questions|Good Handles most").test(r.more), `${c.name}: the opened row says how well it works`);
       ok(r.rates.join("|") === want + "|Excellent" && (!c.phone || want === "Fair"), `${c.name}: rated ${want} and Excellent: ` + JSON.stringify(r.rates));
       if (c.phone) ok(/iPhone App/.test(r.tag) && /Siri/.test(r.more) && !/Gemma/.test(r.more), `${c.name}: the free one is marked as in the iPhone app, and runs on Apple Intelligence (Siri), not Gemma`);
       if (SHOT) { const d = await page.$("dialog[open] .ai-tiers"); await d.screenshot({path: path.join(SHOT, `ai16-${c.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`)}); }
