@@ -1,13 +1,13 @@
 /* Dragon's Peak: a mountain temple above a sea of clouds, with a jade dragon asleep, coiled round the peak.
    Dawn by day; by night, lanterns float up past the moon. */
 const K = require("./kit.js");
-const {W, H, poly, rect, circ, ell, seg, seed, R, ridge, below, smooth, cloud, P, Sk, lin, rad, AN, sparkle, svg, n1, PT, yAt} = K;
+const {W, H, poly, rect, circ, ell, seg, seed, R, ridge, below, smooth, P, Sk, lin, rad, AN, sparkle, svg, n1, PT, yAt} = K;
 const C = {
   L: {sky: [["0", "#A9C4EE"], [".5", "#F6C9D4"], ["1", "#FFE2C4"]], sun: "#FFF3DE", sunGlow: "#FFD6B0", far: "#C9B8DA", far2: "#B3A3CC", rock: "#8C8FB4", rockHi: "#A9ACCD", rockSh: "#6E7198", rockDk: "#5A5C82",
-    cloud: "#FFFFFF", cloudSh: "#F4DDE6", cloudSh2: "#E9D2E4", pine: "#3E7A68", pineHi: "#58977E", trunk: "#6A4A52", roof: "#3F8C78", roofHi: "#5BB094", roofEdge: "#E0B24A", pillar: "#D8473F", wall: "#FFF1DE", wallSh: "#EAD7C4",
+    cloud: "#FFFFFF", cloudSh: "#F4DDE6", cloudSh2: "#E9D2E4", cloudDk: "#DCC2DA", pine: "#3E7A68", pineHi: "#58977E", trunk: "#6A4A52", roof: "#3F8C78", roofHi: "#5BB094", roofEdge: "#E0B24A", pillar: "#D8473F", wall: "#FFF1DE", wallSh: "#EAD7C4",
     jade: "#5DBF96", jadeHi: "#9BE3BE", jadeSh: "#3E9C78", jadeDk: "#2E7E60", belly: "#FFEBC2", bellySh: "#EFD39C", fin: "#E8604E", horn: "#F2C14E", lantern: "#E8604E", glowA: "#FFD08A", crane: "#FFFFFF", craneSh: "#E6D6E6", craneInk: "#2E2A3E", craneBeak: "#C8B48A", star: "rgba(0,0,0,0)", fall: "#EAF4FF"},
   D: {sky: [["0", "#0D1238"], [".55", "#2B2A66"], ["1", "#5B4A84"]], sun: "#FFF4D8", sunGlow: "#B9A6FF", far: "#2E2C5C", far2: "#25244E", rock: "#3B3E6C", rockHi: "#4C5082", rockSh: "#2C2E56", rockDk: "#222446",
-    cloud: "#7C7AB8", cloudSh: "#605E9C", cloudSh2: "#4E4C88", pine: "#1C3A40", pineHi: "#26504E", trunk: "#2A2236", roof: "#1F4E4A", roofHi: "#2C6A60", roofEdge: "#C89A3A", pillar: "#9E3434", wall: "#FFD88A", wallSh: "#E0B060",
+    cloud: "#7C7AB8", cloudSh: "#605E9C", cloudSh2: "#4E4C88", cloudDk: "#423F78", pine: "#1C3A40", pineHi: "#26504E", trunk: "#2A2236", roof: "#1F4E4A", roofHi: "#2C6A60", roofEdge: "#C89A3A", pillar: "#9E3434", wall: "#FFD88A", wallSh: "#E0B060",
     jade: "#3E9C80", jadeHi: "#6CC8A4", jadeSh: "#2B7A62", jadeDk: "#1E5A48", belly: "#E8D6A8", bellySh: "#C8B07E", fin: "#C84A3E", horn: "#E8B444", lantern: "#FF8A4A", glowA: "#FFB860", crane: "#DDE0FF", craneSh: "#A9A8DA", craneInk: "#1C1A38", craneBeak: "#A8987A", star: "#FFF6E0", fall: "#B8C4F0"}};
 
 module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk ? "d" : "l"); seed(7);
@@ -55,8 +55,21 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
       + `</g>`; };
   b += [[170, 0, 1.3], [200, -6, 1], [146, -9, 1.1]].map(([y, d, s], i) => AN("s-fly", `<g transform="translate(0 ${y})">${crane(s, -i * .37)}</g>`, `animation-delay:${d - i * 1.5}s;animation-duration:${44 + i * 3}s`)).join("");
   // the cloud sea, back rows
-  const cloudRow = (y, h, col, sh, n, dur, del) => { let d = "", s = ""; for (let i = 0; i < n; i++) { const x = -100 + i * (1500 / (n - 1)) + R(-30, 30), w = R(200, 300); d += cloud(x, y, w, h); s += ell(x, y + h * .1, w * .46, h * .2); } return `<g class="sa s-cloudx" style="animation-duration:${dur}s;animation-delay:${del}s">${P(d, col)}${P(s, sh)}</g>`; };
-  b += cloudRow(560, 90, c.cloudSh2, c.cloudSh2, 9, 16, 0);
+  // cumulus clouds: a crown of round puffs over a row of broad low ones, so the underside is softly lumpy, never a flat plate.
+  // Shaded as one shape: the cloud's own outline is filled in its underside tone, then the same outline, lifted, is laid
+  // over it in a mid tone and lifted again in the lit tone, both clipped to the cloud. That leaves two smooth bands of shade
+  // following the bumps along the bottom, with no seams between the puffs.
+  const puffs = (x, y, w, h) => { const o = [], k = Math.max(4, Math.round(w / h * 2));
+    for (let i = 0; i < k; i++) { const t = i / (k - 1), r = h * (.3 + .36 * Math.sin(t * Math.PI)) * R(.88, 1.1); o.push([x + (t - .5) * w * .74 + R(-4, 4), y - r * .48 - h * .08, r]); }
+    const m = Math.max(3, Math.round(k * .7)); for (let j = 0; j < m; j++) { const t = j / (m - 1), r = h * R(.26, .32) * (1 - Math.abs(t - .5) * .45); o.push([x + (t - .5) * w * .8, y + h * .02 - r * .2, r]); }
+    return o; };
+  let cloudN = 0;
+  const cloudArt = (list, h, tones) => { const [dkC, md, lt] = tones, d = list.map(([cx, cy, r]) => circ(cx, cy, r)).join(""), cid = id + "cl" + cloudN++;
+    defs += `<clipPath id="${cid}"><path d="${d}"/></clipPath>`;
+    return P(d, dkC) + `<g clip-path="url(#${cid})">${P(d, md, `transform="translate(0 ${n1(-h * .1)})"`)}${P(d, lt, `transform="translate(0 ${n1(-h * .2)})"`)}</g>`; };
+  const T = {front: [c.cloudSh2, c.cloudSh, c.cloud], back: [c.cloudDk, c.cloudSh2, c.cloudSh], far: [c.cloudDk, c.cloudDk, c.cloudSh2]};
+  const cloudRow = (y, h, tones, n, dur, del) => { let list = []; for (let i = 0; i < n; i++) list = list.concat(puffs(-100 + i * (1500 / (n - 1)) + R(-30, 30), y, R(220, 320), h)); return `<g class="sa s-cloudx" style="animation-duration:${dur}s;animation-delay:${del}s">${cloudArt(list, h, tones)}</g>`; };
+  b += cloudRow(560, 90, T.far, 9, 16, 0);
   // side pinnacles with pines (left and right)
   const pin = (x, top, w, flip) => { const pts = [[x - w * .5, 820], [x - w * .42, top + 140], [x - w * .3, top + 40], [x - w * .12, top + 6], [x + w * .1, top], [x + w * .3, top + 30], [x + w * .4, top + 120], [x + w * .5, 820]];
     let o = P(smooth(pts, true), c.rock) + P(smooth([[x + w * .02, top + 2], [x + w * .3, top + 30], [x + w * .4, top + 120], [x + w * .5, 820], [x + w * .12, 820], [x + w * .1, top + 140]], true), c.rockSh);
@@ -93,7 +106,7 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
   b += P(poly([[1066, 450], [1074, 440], [1150, 438], [1166, 446], [1160, 458], [1150, 470], [1136, 462], [1120, 474], [1100, 464], [1084, 472], [1070, 462]]), c.rockSh) + P(poly([[1070, 448], [1076, 441], [1150, 439], [1162, 446], [1150, 444], [1080, 446]]), c.rockHi) + P(ell(1112, 444, 30, 3.4), dk ? "#94A4DC" : "#E2EEFF") + AN("s-shim", Sk(seg(1096, 444, 1114, 444), "#FFFFFF", 1.4), "--sx:8px");
   b += WF.body;
   // cloud row in front of the pinnacles
-  b += cloudRow(680, 100, c.cloudSh, c.cloudSh2, 8, 20, -6);
+  b += cloudRow(680, 100, T.back, 8, 20, -6);
   // ---- the central peak, a broad crag with a flat top and a ledge on the right where the dragon rests its head ----
   const cx = 640, topY = 318;
   const hw = y => 150 + (y - topY) * .3;   // half-width of the peak at height y
@@ -232,7 +245,7 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
   dF += AN("s-sway", `<g transform="translate(${n1(t0.x)} ${n1(t0.y)}) rotate(${n1(Math.atan2(tty, ttx) * 180 / Math.PI + 180)})">${P("M-2 0C10 -16 30 -20 44 -12C34 -10 30 -6 40 0C30 6 34 10 44 12C30 20 10 16 -2 0Z", c.fin)}${P("M2 0C12 -8 24 -10 32 -6C24 -2 24 2 32 6C24 10 12 8 2 0Z", c.horn, `opacity=".9"`)}</g>`, "--a:8deg;animation-duration:2.6s;transform-origin:0% 50%");
   b += dF;
   // wisps of cloud wrap the two places where the coil passes behind the peak
-  const wisp = (x, y, w, h, d) => `<g class="sa s-cloudx" style="--x:8px;animation-duration:9s;animation-delay:${d}s">${P(cloud(x, y, w, h), c.cloud)}${P(ell(x, y + h * .12, w * .44, h * .18), c.cloudSh)}</g>`;
+  const wisp = (x, y, w, h, d) => `<g class="sa s-cloudx" style="--x:8px;animation-duration:9s;animation-delay:${d}s">${cloudArt(puffs(x, y, w, h), h, T.front)}</g>`;
   runs(true).forEach(r => [r[0], r[r.length - 1]].forEach(i => { if (i > 0 && i < N) { const p = sp[i]; b += wisp(n1(p.x + (p.x > cx ? 10 : -10)), n1(p.y + 10), 150, 62, n1(-i % 7)); } }));
   // the head, resting on the ledge, eyes closed; front paws over the edge
   const hp = sp[N], hx = n1(hp.x - 8), hy = n1(hp.y + 2);
@@ -256,7 +269,7 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
   b += [0, -2, -4].map(d => AN("s-rise", P(circ(hp.x + 112, hp.y - 26, 6) + circ(hp.x + 120, hp.y - 32, 4.5), c.cloud, `opacity=".9"`), `animation-delay:${d}s;animation-duration:6s;--h:-60px`)).join("");
   b += [0, -1.5].map(d => AN("s-tw", `<text x="${n1(hp.x + 128 + (d ? 10 : 0))}" y="${n1(hp.y - 54 - (d ? 16 : 0))}" font-family="Lexend, sans-serif" font-weight="800" font-size="${d ? 12 : 16}" fill="${dk ? "#DDE0FF" : "#6E7198"}">z</text>`, `animation-delay:${d}s;animation-duration:3s`)).join("");
   // the front cloud sea
-  b += cloudRow(790, 96, c.cloud, c.cloudSh, 10, 18, -3);
+  b += cloudRow(790, 96, T.front, 10, 18, -3);
   // a red gate on the left foreground ledge, with the founder plaque
   b += P(smooth([[-40, 820], [-30, 640], [40, 610], [180, 618], [270, 660], [300, 820]], true), c.rockSh) + P(smooth([[-30, 640], [40, 610], [180, 618], [270, 660], [200, 650], [40, 630]], true), c.rock);
   const gx = 120, gy = 632; b += P(rect(gx - 62, gy - 120, 12, 120) + rect(gx + 50, gy - 120, 12, 120), c.pillar) + P(rect(gx - 76, gy - 96, 152, 10), c.pillar);
@@ -270,7 +283,7 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
   // a foreground pine branch hanging in from the top right
   b += AN("s-sway", `${Sk("M1300 40C1220 60 1160 50 1100 80C1060 100 1030 96 1000 110", c.trunk, 9)}${P(ell(1080, 80, 56, 14) + ell(1010, 106, 42, 11) + ell(1170, 52, 60, 15) + ell(1230, 36, 50, 13), c.pine)}${P(ell(1074, 74, 40, 5) + ell(1166, 46, 44, 5) + ell(1006, 101, 30, 4), c.pineHi)}`, "--a:1.4deg;animation-duration:6s");
   // drifting puffs in front
-  b += AN("s-drift", P(cloud(0, 520, 180, 50), c.cloud, `opacity=".85"`), "animation-duration:70s;animation-delay:-20s") + AN("s-drift", P(cloud(0, 420, 120, 34), c.cloud, `opacity=".7"`), "animation-duration:90s;animation-delay:-62s");
+  b += AN("s-drift", `<g opacity=".88">${cloudArt(puffs(0, 520, 180, 50), 50, T.front)}</g>`, "animation-duration:70s;animation-delay:-20s") + AN("s-drift", `<g opacity=".75">${cloudArt(puffs(0, 420, 120, 34), 34, T.front)}</g>`, "animation-duration:90s;animation-delay:-62s");
   // sky lanterns floating up (more by night)
   const nL = dk ? 14 : 5; let sl = ""; for (let i = 0; i < nL; i++) { const x = R(280, 1240), y = R(560, 760), s = R(.6, 1.1);
     sl += AN("s-rise", `<g transform="translate(${n1(x)} ${n1(y)}) scale(${n1(s)})">${dk ? P(circ(0, 0, 26), `url(#${id}lg)`) : ""}${P("M-8 -12H8L10 10H-10Z", c.lantern)}${P("M-10 10H10V13H-10Z", c.roofEdge)}${P("M-3 -10H3L4 8H-4Z", "#FFD27A", `opacity=".7"`)}</g>`, `animation-delay:${n1(-R(0, 20))}s;animation-duration:${n1(R(18, 26))}s;--h:${n1(-R(500, 700))}px`); }
