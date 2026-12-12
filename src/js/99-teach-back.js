@@ -54,24 +54,44 @@ function studiedDecks(ex){
   }).filter(Boolean);
 }
 const stem = w => w.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
+/* The words that make material about a topic: its own words, not the ones many topics share ("Skeletal System" and "Nervous
+   System" both have "system"), each cut to 5 letters so "skeletal" finds "skeleton". A topic of only shared words keeps them. */
+function topicWords(name){
+  const EP = window.SBPREP && SBPREP.EXAMPREP;
+  let T = [], C = [];
+  try { T = EP ? EP.tokens(String(name || "")) : []; C = EP ? EP.core(T) : []; } catch (e) { T = []; C = []; }
+  if (!T.length) T = String(name || "").toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 4);
+  return [...new Set((C.length ? C : T).filter(w => w.length >= 3).map(stem).filter(Boolean))];
+}
+const aboutOf = words => c => { if (!words.length) return false; const tx = new Set(` ${c.front || ""} ${c.back || ""} `.toLowerCase().split(/[^a-z0-9]+/).map(stem)); return words.some(w => tx.has(w)); };
+/* A topic's material: what's linked to it, plus the exam's material that is about it: decks studied in the last two weeks and
+   decks, notes and files ticked on "What's on your exam?". Material about another topic never stands in for this one; only an
+   exam with a single topic takes recent cards whatever they're about. */
 function examLinks(t, ex){
   const off = new Set(ex && ex.scope && Array.isArray(ex.scope.off) ? ex.scope.off : []);
-  const own = liveLinks(t).filter(l => !off.has(l.k + ":" + l.id)), have = new Set(own.filter(l => l.k === "deck").map(l => l.id));
-  const words = String(t.name || "").split(/\s+/).filter(w => w.replace(/[^a-z0-9]/gi, "").length >= 4).map(stem).filter(Boolean);
-  const about = c => { const tx = ` ${c.front || ""} ${c.back || ""} `.toLowerCase().split(/[^a-z0-9]+/).map(stem); return words.some(w => tx.includes(w)); };
+  const own = liveLinks(t).filter(l => !off.has(l.k + ":" + l.id)), have = new Set(own.map(l => l.k + ":" + l.id));
+  const about = aboutOf(topicWords(t.name)), single = topicsOf(ex).length <= 1;
   const extra = [];
   const aboutQ = x => about({front: `${x.topic || ""} ${x.stem || ""}`, back: x.answer || ""});
-  studiedDecks(ex).forEach(({d, cards, quizzes}) => {
-    if (!have.has(d.id)) {
-      let cs = cards.filter(about);
-      if (!cs.length && !own.length) cs = cards.slice().sort((a, b) => b.last.localeCompare(a.last)).slice(0, 30);
-      if (cs.length) extra.push({k: "deck", id: d.id, title: d.name, cards: cs, auto: true});
+  const studied = studiedDecks(ex);
+  studied.forEach(({d, cards, quizzes}) => {
+    if (!have.has("deck:" + d.id)) {
+      let cs = about({front: d.name}) ? cards : cards.filter(about);
+      if (!cs.length && !own.length && single) cs = cards.slice().sort((a, b) => b.last.localeCompare(a.last)).slice(0, 30);
+      if (cs.length) { extra.push({k: "deck", id: d.id, title: d.name, cards: cs.slice(0, 60), auto: true}); have.add("deck:" + d.id); }
     }
     quizzes.forEach(({q, questions}) => {
       let qs = questions.filter(aboutQ);
-      if (!qs.length && !own.length) qs = questions.slice(0, 15);
+      if (!qs.length && !own.length && single) qs = questions.slice(0, 15);
       if (qs.length) extra.push({k: "quiz", id: q.id, deckId: d.id, title: q.title || "Practice Quiz", qs, auto: true});
     });
+  });
+  // the exam's ticked material about this topic: a deck by its name or its cards, a note or file by its title
+  let on = []; try { on = evidence(ex).on; } catch (e) { on = []; }
+  on.forEach(i => {
+    if (have.has(i.k + ":" + i.id)) return;
+    if (i.k === "deck") { const d = state.decks[i.id]; if (!d) return; const all = (d.cards || []).filter(c => !c.draft), cs = about({front: d.name}) ? all : all.filter(about); if (cs.length) { extra.push({k: "deck", id: d.id, title: d.name, cards: cs.slice(0, 60), onExam: true}); have.add("deck:" + d.id); } }
+    else if ((i.k === "note" || i.k === "file") && about({front: i.title})) { extra.push({k: i.k, id: i.id, title: i.title, onExam: true}); have.add(i.k + ":" + i.id); }
   });
   return own.concat(extra);
 }
@@ -256,8 +276,10 @@ function guideTopics(text, plan){
    Written once by AI and kept for two weeks (studyboard:tbQs); without AI, the three most-missed cards' questions */
 const QKEY = "studyboard:tbQs";
 const qsAll = () => { try { return JSON.parse(localStorage.getItem(QKEY) || "{}") || {}; } catch (e) { return {}; } };
-const qsGet = k => { const a = qsAll()[k]; return a && Array.isArray(a.items) && a.items.length && Date.now() - a.at < 14 * 864e5 ? a.items : null; };
-function qsPut(k, items){ const a = qsAll(); a[k] = {at: Date.now(), items}; const keys = Object.keys(a).sort((x, y) => a[y].at - a[x].at); keys.slice(40).forEach(x => delete a[x]); try { localStorage.setItem(QKEY, JSON.stringify(a)); } catch (e) {} }
+// kept with the material they were written from: when the topic's material changes, the questions are written again
+const qsGet = (k, sig) => { const a = qsAll()[k]; return a && a.sig === sig && Array.isArray(a.items) && a.items.length && Date.now() - a.at < 14 * 864e5 ? a.items : null; };
+const qsSig = P => P.cards.map(({c}) => c.id).concat(P.notes.map(n => "n" + n.id)).sort().join(",") + (P.guide ? "|g" + P.guide.length : "");
+function qsPut(k, items, sig){ const a = qsAll(); a[k] = {at: Date.now(), items, sig}; const keys = Object.keys(a).sort((x, y) => a[y].at - a[x].at); keys.slice(40).forEach(x => delete a[x]); try { localStorage.setItem(QKEY, JSON.stringify(a)); } catch (e) {} }
 function pool(ex, t){
   const ls = examLinks(t, ex);
   const cards = []; ls.filter(l => l.k === "deck").forEach(l => l.cards.forEach(c => cards.push({c, deck: l})));
@@ -273,8 +295,8 @@ const QSYS = "Write exactly 3 short exam-style questions that make a student exp
 const fromCards = P => P.cards.slice(0, 3).map(({c}) => ({q: /\?\s*$/.test(c.front) ? c.front : `In your own words: ${clip(c.front, 140)}`, label: `From ${c.quiz ? "quiz" : "card"}: ${clip(c.front, 60)}`}));
 async function makeQs(me){
   const ex = state.tasks[me.exId], t = ex && findTopic(ex, me.topicId); if (!t || me.qs || me.qBusy) return;
-  const k = me.exId + "|" + me.topicId, have = qsGet(k); if (have) { me.qs = have; return; }
-  const P = pool(ex, t); if (!P.cards.length && !P.notes.length && !P.guide) return;
+  const P = pool(ex, t), k = me.exId + "|" + me.topicId, sig = qsSig(P), have = qsGet(k, sig); if (have) { me.qs = have; return; }
+  if (!P.cards.length && !P.notes.length && !P.guide) return;
   if (!aiReady("teach")) { const q = fromCards(P); if (q.length) me.qs = q; return; }
   const items = [];
   P.cards.forEach(({c, deck}) => items.push({label: `From ${c.quiz ? "quiz" : "card"}: ${clip(c.front, 60)}`, text: `${c.quiz ? "Practice quiz question in" : "Flashcard in"} "${deck.title}"${c.wrong ? ` (missed ${plural(c.wrong, "time")})` : ""}. Front: ${clip(c.front, 300)} Back: ${clip(c.back, 400)}`}));
@@ -288,7 +310,7 @@ async function makeQs(me){
       parts: [{text: `Course: ${c ? c.name : "not given"}\nExam: ${ex.title}\nTopic: ${t.name}\n\n<sources>\n${items.map(i => `[${i.ref}] ${i.text}`).join("\n\n").replace(/<\/?sources>/gi, " ")}\n</sources>`}]});
     const qs = (r && r.data && Array.isArray(r.data.questions) ? r.data.questions : []).map(x => { const q = AINS.clean(x && x.q, 200), src = items.find(i => i.ref.toLowerCase() === String(x && x.source || "").toLowerCase().replace(/[^a-z0-9]/g, "")); return q.length >= 8 ? {q, label: src ? src.label : ""} : null; }).filter(Boolean).slice(0, 3);
     me.qs = qs.length >= 2 ? qs : fromCards(P);
-    if (qs.length >= 2) qsPut(k, me.qs);
+    if (qs.length >= 2) qsPut(k, me.qs, sig);
   } catch (e) { me.qs = fromCards(P); }
   me.qBusy = false;
   if (!me.qs || !me.qs.length) me.qs = null;
