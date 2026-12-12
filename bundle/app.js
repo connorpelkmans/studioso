@@ -36597,8 +36597,9 @@ var MAJ_THEMES = [];
 // who each one is for: "founder" (the first 10 on Yearly) or "early" (Founders and the first 100 Pro members)
 const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis: "early"};
 (() => {
-  // City of Gold's sidebar: smooth polished gold, light at the top and deeper below, with a soft glow along the top (no bands)
-  const GOLD_SPINE = (a, b, c, k) => `radial-gradient(160% 28% at 50% 0%,rgba(255,248,215,${k}),transparent 72%),linear-gradient(180deg,${a},${b} 50%,${c})`;
+  // City of Gold's sidebar: polished gold, shaded like metal: a soft glow at the top, deeper at both edges and lit down the
+  // middle (smooth, no bands); the stops stay light enough for its dark text
+  const GOLD_SPINE = (a, b, c, k, e) => `radial-gradient(130% 24% at 50% 0%,rgba(255,236,170,${k}),transparent 72%),linear-gradient(90deg,rgba(104,58,0,${e}),rgba(104,58,0,0) 24%,rgba(255,234,160,${(k * .3).toFixed(2)}) 50%,rgba(104,58,0,0) 76%,rgba(104,58,0,${(e * 1.2).toFixed(2)})),linear-gradient(180deg,${a},${b} 50%,${c})`;
   const lg = (a, b) => `linear-gradient(180deg,${a},${b})`, lg2 = (a, b) => `linear-gradient(135deg,${a},${b})`;
   const fillP = (g, c, d) => { g.fillStyle = c; g.fill(new Path2D(d)); };
   const disc = r => `M${-r} 0a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
@@ -36626,10 +36627,10 @@ const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis:
   MAJ_THEMES.push({
     exclusive: "founder",
     skin: {id: "cityofgold", name: "City of Gold", group: "founders", exclusive: "founder", desc: "A lost golden city in the jungle, with a stepped pyramid and your Founder number carved on a stela.",
-      light: ["#FBF4E2", "rgba(201,142,34,.12)", "#FFFFFF", "#2A1D06", "#6E5A32", "#EADBB4", "#F6EBCF", "#FFFBF0", "#8F5C00", "#B07A0C", "#2A1D06", "#E0A93A", "#E0A93A", "#1E1404", "#FFE58A"],
-      dark: ["#16110A", "rgba(242,193,78,.08)", "#211A10", "#FFF6DE", "#D8C49A", "#3A2E1A", "#2A2214", "#1A140C", "#F2C14E", "#FFE58A", "#2A1D06", "#F2C14E", "#D8A23A", "#1E1404", "#6A4A16"],
+      light: ["#FBF4E2", "rgba(201,142,34,.12)", "#FFFFFF", "#2A1D06", "#6E5A32", "#EADBB4", "#F6EBCF", "#FFFBF0", "#8F5C00", "#B07A0C", "#2A1D06", "#D19B2E", "#D19B2E", "#140C00", "#FFE58A"],
+      dark: ["#16110A", "rgba(242,193,78,.08)", "#211A10", "#FFF6DE", "#D8C49A", "#3A2E1A", "#2A2214", "#1A140C", "#F2C14E", "#FFE58A", "#2A1D06", "#D9A232", "#CC962A", "#140C00", "#6A4A16"],
       glow: ["linear-gradient(180deg,#F6E2B4,#FBF0D2 45%,#E8C77A)", "linear-gradient(180deg,#1A1430,#2A2010 55%,#4A3410)"],
-      spine: [GOLD_SPINE("#F4C95A", "#E4B042", "#D49E30", .55), GOLD_SPINE("#E2AE44", "#D8A23A", "#D2992E", .35)], selInk: ["#2A1D06", "#2A1D06"], band: ["#E0A93A", "#1E1404"], spineLight: true, btn: [lg2("#E0A93A", "#F6CF5E"), lg2("#F2C14E", "#FFE58A")]},
+      spine: [GOLD_SPINE("#DDA638", "#D19B2E", "#C8922A", .42, .24), GOLD_SPINE("#D6A034", "#CF992C", "#CC962A", .3, .32)], selInk: ["#140C00", "#140C00"], band: ["#D19B2E", "#140C00"], spineLight: true, btn: ["linear-gradient(180deg,#F0C95E,#D8A43A 52%,#C9922A)", "linear-gradient(180deg,#F2CB60,#DBA83C 52%,#CC962C)"]},
     kit: {motif: "fdcoin", card: ["#FFFBF0", "#F6EBCF"], ink: "#2A1D06", bd: "#E2CC92", mc: "#C98E22", r: 14, notes: ["#FFF0C2", "#FCE3B0", "#E6F0D2", "#D6E6FF", "#FFD9C8", "#EBD9FF"], shape: "classic", pin: "gold", fab: "999px", btn: "12px"},
     fx: FX.cityofgold,
     tag: "A lost golden city in the jungle: a stepped pyramid, a waterfall, gold glinting everywhere and your Founder number carved on a stela"
