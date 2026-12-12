@@ -1723,6 +1723,9 @@ html .btn.primary:has(.ai-ic):disabled{opacity:.55}
 .st-rows{display:grid;gap:9px}
 .st-row{display:grid;gap:4px;font-size:.82rem;color:var(--muted)}
 .st-row .st-lab{font-variant-numeric:tabular-nums}
+.st-row .st-lab b{color:var(--ink);font-weight:600}
+.st-row .st-sub{font-size:.76rem;line-height:1.4}
+.st-card .st-how{margin:10px 0 2px}
 .st-row .st-thin{display:block;height:6px}
 .st-card .st-pro{color:var(--ink)}
 .st-card .st-pro-btn{margin-top:-6px}

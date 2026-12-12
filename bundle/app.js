@@ -7978,17 +7978,21 @@ function aiStarterCard(){
   // what Starter AI is: the same Studyboard AI Pro that comes with Pro, a smaller share of it, free for the first months
   const what = `<p class="sbai-note st-what">Starter AI is <b>Studyboard AI Pro</b>, the same AI that comes with Pro, free for your first ${STARTER_MONTHS} months.</p>`;
   const tone = used => used >= 100 ? " out" : used >= 100 - STARTER_LOW_PCT ? " warn" : "";
-  const row = (cls, text, used) => `<div class="st-row ${cls}"><span class="st-lab">${text}</span><span class="sbai-bar st-thin${tone(used)}" role="img" aria-label="${used}% used"><i style="width:${used}%"></i></span></div>`;
+  // each part: what it's for, how much of it is used, and (sub) the one thing to know about it
+  const row = (cls, name, used, sub) => `<div class="st-row ${cls}"><span class="st-lab"><b>${name}</b>: ${used}% used</span><span class="sbai-bar st-thin${tone(used)}" role="img" aria-label="${esc(name)}: ${used}% used"><i style="width:${used}%"></i></span>${sub ? `<span class="st-sub">${sub}</span>` : ""}</div>`;
   const exam = aiStarterNextExam();
   // a saved share is hidden once it's used and its exam or paper is over
   const showExam = !(p(s.examUsed) >= 100 && !exam), showPaper = p(s.paperUsed) < 100;
-  const weekLine = s.ended ? "" : ` · this week ${p(s.weekLeft)}% left${s.weekResets ? `, more ${esc(aiStarterDay(s.weekResets))}` : ""}`;
+  // the shared part is handed out a week at a time, so it lasts the 2 months
+  const weekLine = s.ended ? "" : `Up to a set amount each week so it lasts: ${p(s.weekLeft)}% of this week's left${s.weekResets ? `, more on ${esc(aiStarterDay(s.weekResets))}` : ""}.`;
+  const saved = `Kept until it's done, even after ${s.started && ends ? esc(ends) : `the ${STARTER_MONTHS} months`}; then it uses the shared AI.`;
   return `<div class="sbai-use st-card" id="stCard">
     <div class="sbai-head"><span class="sbai-ic">${typeof SBAI_STAR !== "undefined" ? SBAI_STAR : ""}</span><b>Starter AI</b><span class="sbai-chip">${total}% used</span></div>
     ${what}<p class="sbai-note st-when">${head}</p>${aiStarterAsOf()}
-    <div class="sbai-num">${total}%<small>used</small></div>
-    <span class="sbai-bar st-main${tone(total)}" role="img" aria-label="${total}% of your AI for Pro tools used"><i style="width:${total}%"></i></span>
-    <div class="st-rows">${row("st-shared", `Shared: ${p(s.sharedUsed)}% used${weekLine}`, p(s.sharedUsed))}${showExam ? row("st-exam", `Saved for your exam: ${p(s.examUsed)}% used`, p(s.examUsed)) : ""}${showPaper ? row("st-paper", `Saved for your paper: ${p(s.paperUsed)}% used`, p(s.paperUsed)) : ""}</div>
+    <div class="sbai-num">${total}%<small>used of all your Starter AI</small></div>
+    <span class="sbai-bar st-main${tone(total)}" role="img" aria-label="${total}% of all your Starter AI used"><i style="width:${total}%"></i></span>
+    <p class="sbai-note st-how">It's split into parts${showExam || showPaper ? `: most is shared by every Pro tool, and some is set aside${showExam ? " for an exam" : ""}${showExam && showPaper ? " and" : ""}${showPaper ? " for a paper" : ""} so it's there when you need it` : ""}.</p>
+    <div class="st-rows">${row("st-shared", "Shared by every Pro tool", p(s.sharedUsed), weekLine)}${showExam ? row("st-exam", "Set aside for an exam", p(s.examUsed), "For Mock Exam and the Prep Plan of one exam. " + saved) : ""}${showPaper ? row("st-paper", "Set aside for a paper", p(s.paperUsed), "For Rubric Check on one paper. " + saved) : ""}</div>
     ${s.bonus ? "" : `<p class="sbai-note st-bonus">Add your courses or sync your school to get more AI for your first ${STARTER_MONTHS} months.</p>`}
     ${s.ended ? `<p class="sbai-note st-end">Your first ${STARTER_MONTHS} months of AI for Pro tools have ended. Everything you made stays yours.</p>` : ""}
     <p class="sbai-note st-pro">Pro gives you about <b>${AI_PRO_X}x</b> as much Studyboard AI Pro, and no limits on Pro tools.</p>
