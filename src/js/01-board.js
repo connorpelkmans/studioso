@@ -621,6 +621,15 @@ function computeFocusNow(){
     // hours that would be squeezed out. (Overdue work counts in what's due before it, so this also covers a pile of late work
     // that would push out the study for a test two days away.)
     const squeezed = t.xs && x.dl >= 2 && x.dl <= EVE_WINDOW ? (x.own >= 1 ? Infinity : x.L - tierR + tierTonight - x.A) : 0;
+    // So does big graded work due this week that is already short of time once tonight goes to the due-now work: the hours
+    // squeezed out of it are never made up, so they cost their share of its marks (less when late work is taken). A 20%
+    // presentation 12 hours short doesn't wait behind a 0.4% homework due tomorrow.
+    const bigShort = !t.xs && !t.prepFor && !MILESTONE(t.type) && x.dl >= 2 && x.dl <= 7 && x.W >= EVE_RIVAL_W && !!shownWeight(t) ? x.L - tierR + tierTonight - x.A : 0;
+    if (bigShort > 0.01) {
+      const h = Math.min(Math.floor(x.R * 4 + 1e-9) / 4, cap4), E = Math.max(x.R, effortOf(t) || 0, 0.25);
+      const keep = x.late === "none" ? 1 : x.late === "penalty" ? Math.min(1, latePenOf(t) * 3) : x.late === "free" ? 0.05 : 0.5;
+      return h >= 0.25 ? {x, h, v: x.W * Math.min(h, bigShort) / E * keep, kind: "short"} : null;
+    }
     if (x.dl !== 1 && !(squeezed > 0.01)) return null;
     if (t.xs) {
       if (eveReady(x) >= EVE_READY || !(x.W >= EVE_RIVAL_W)) return null;
@@ -789,6 +798,7 @@ function computeFocusNow(){
     if (x.past && !x.dead && x.late !== "free" && x.R > 0) r.push([97, penTxt]);
     if (x.rival === "exam") { if (x.tierKeep) r.push([96, "Not everything due now fits in today's time, and studying tonight saves more marks"]); }
     else if (x.rival === "work") r.push([96, "It won't fit in the time before it's due tomorrow, so it needs time tonight"]);
+    else if (x.rival === "short") r.push([96, "It's already short of time before it's due, and it's worth more than what's due now, so it gets tonight"]);
     else if (x.tierKeep) r.push([96, "Not everything due now fits in today's time, and finishing this saves the most marks"]);
     if (x.tierSkip) r.push([96, x.lostTo ? `Not everything fits in today's time, and ${x.lostTo.t.xs ? x.lostTo.t.title.replace(/^Study for /, "studying for ") + (x.lostTo.dl === 1 ? " tomorrow" : ` (${x.lostTo.dl} days away)`) : x.lostTo.t.title} saves more marks` : x.R > th + 0.01 ? "It can't be finished today, so what can be finished today comes first" : "Not everything due now fits in today's time, and the others save more marks"]);
     if (x.lightEve) {}

@@ -33,6 +33,7 @@ const tmin = s => { const [h, m] = String(s || "23:59").split(":").map(Number); 
 
 async function simulate(browser, base, p){
   const R = rng("dtn:" + p.id), P = p.prof;
+  let wlog = 0;
   const log = {id: p.id, name: p.name, blurb: p.blurb, opens: [], errors: [], fails: [], outcomes: null};
   const byCode = new Map(p.courses.map((c, i) => [c.code, Object.assign(c, {id: "c" + (i + 1)})]));
   // the true weight of each item: its own, or its category's share split over every item of that type in the term
@@ -49,7 +50,7 @@ async function simulate(browser, base, p){
   const surprises = (p.surprises || []).map(s => Object.assign({}, s));
   const sick = d => surprises.find(s => s.kind === "sick" && d >= s.from && d <= s.to);
   const bad = {}; // Sofia's bad days, drawn once
-  const availH = d => { let h = P.hours[d % 7]; const s = sick(d); if (s) h *= s.f; if (Math.floor(d / 7) + 1 === 9) h *= 0.4; if (P.badDay && (bad[d] ??= R() < P.badDay)) h *= 0.3; return r2(h); };
+  const availH = d => { let h = P.hours[d % 7]; const s = sick(d); if (s) h *= s.f; if (Math.floor(d / 7) + 1 === 9) h *= 0.4; if (P.badDay && (bad[d] ??= rng("bad:" + p.id + ":" + d)() < P.badDay)) h *= 0.3; return r2(h); };
   const remTrue = st => st.it.exam && st.it.remote !== "yes" ? Math.max(0, st.it.E - st.studied) : Math.max(0, st.it.E - st.prog);
   // in-person exams and quizzes are studied for; take-home ones are done like assignments
   const isStudy = st => st.it.exam && st.it.remote !== "yes";
@@ -61,8 +62,9 @@ async function simulate(browser, base, p){
     const it = st.it, c = byCode.get(it.c);
     let hours = null;
     if (!st.it.exam || st.it.remote === "yes") {
-      if (P.ownBias && R() < 0.85) hours = Math.max(0.5, Math.round(it.E * P.ownBias * (0.85 + 0.3 * R()) * 2) / 2);
-      else if (P.careful && R() < P.careful * 0.5) hours = Math.max(0.5, Math.round(it.E * (0.75 + 0.5 * R()) * 2) / 2);
+      const T = rng("own:" + p.id + ":" + it.key);
+      if (P.ownBias && T() < 0.85) hours = Math.max(0.5, Math.round(it.E * P.ownBias * (0.85 + 0.3 * T()) * 2) / 2);
+      else if (P.careful && T() < P.careful * 0.5) hours = Math.max(0.5, Math.round(it.E * (0.75 + 0.5 * T()) * 2) / 2);
     }
     const t = {id: "t-" + it.key, title: it.title, courseId: c.id, type: it.type, due: iso(st.due), time: it.time || "", start: "", priority: "med", status: "todo", notes: it.notes || "", hours,
       weight: it.w != null ? it.w : null, checklist: [], pct: 0, dependsOn: it.dep ? ["t-" + it.dep] : [], history: [], created: 1 + (k || 0), order: 10 * ((k || 0) + 1)};
@@ -99,7 +101,7 @@ async function simulate(browser, base, p){
   const allTasks = () => page.evaluate(() => Object.values(window.__sbProStudy.state().tasks).map(t => ({id: t.id, title: t.title, type: t.type, due: t.due, time: t.time, status: t.status, prepFor: t.prepFor || "", hours: t.hours, focusMin: t.focusMin || 0})));
   const workEntry = (t, min, nowMs) => {
     const day = new Date(nowMs).toISOString().slice(0, 10);
-    t.workLog = (Array.isArray(t.workLog) ? t.workLog : []).concat({id: "w" + Math.floor(R() * 1e9).toString(36), d: day, m: min, k: "focus", at: nowMs});
+    t.workLog = (Array.isArray(t.workLog) ? t.workLog : []).concat({id: "w" + (++wlog).toString(36), d: day, m: min, k: "focus", at: nowMs});
     t.focusMin = (Number(t.focusMin) || 0) + min;
     t.history = (t.history || []).concat({at: nowMs, text: `Focus session: ${min}m`}).slice(-30);
     return t;
@@ -187,7 +189,7 @@ async function simulate(browser, base, p){
     for (const st of sts) {
       if (!st.appId || st.markedDone) continue;
       const finished = isStudy(st) ? st.due < d : (st.completeDay != null || st.submitted != null);
-      if (!finished || R() > P.markP) continue;
+      if (!finished || rng("mark:" + p.id + ":" + st.it.key + ":" + d)() > P.markP) continue;
       const t = await getTask(st.appId); if (!t) continue;
       if (t.status !== "done") { t.status = "done"; t.doneAt = nowMs; t.pct = 100; ch.push({kind: "task", id: t.id, after: t}); }
       st.markedDone = true;
@@ -214,7 +216,8 @@ async function simulate(browser, base, p){
     const ch = [];
     sts.forEach((st, k) => {
       if (!st.known || st.added || st.dropped || st.submitted != null) return;
-      if (R() > P.addP && !(st.due - d <= 1 && R() < 0.5)) return;
+      const A = rng("add:" + p.id + ":" + st.it.key + ":" + d);
+      if (A() > P.addP && !(st.due - d <= 1 && A() < 0.5)) return;
       const t = taskOf(st, 500 + k); st.appId = t.id; st.added = true; byApp.set(t.id, st); ch.push({kind: "task", id: t.id, after: t});
     });
     if (ch.length) await apply(ch, "Added");
@@ -222,7 +225,7 @@ async function simulate(browser, base, p){
   async function enterMarks(d){
     const ch = [];
     for (const st of sts) {
-      if (!st.appId || st.markEntered || st.score == null || st.returnDay == null || st.returnDay > d || R() > P.markP * 0.85) continue;
+      if (!st.appId || st.markEntered || st.score == null || st.returnDay == null || st.returnDay > d || rng("ent:" + p.id + ":" + st.it.key + ":" + d)() > P.markP * 0.85) continue;
       const t = await getTask(st.appId); if (!t) continue;
       t.mark = {got: Math.round(st.score), outOf: 100}; if (t.status !== "done") { t.status = "done"; t.doneAt = Date.now(); t.pct = 100; }
       st.markEntered = true; st.markedDone = true; ch.push({kind: "task", id: t.id, after: t});
@@ -298,8 +301,10 @@ async function simulate(browser, base, p){
       sts.push(st); byKey.set(it.key, st);
     });
     const h = availH(d), wkend = d % 7 >= 5;
-    const opens = R() < (P.openP * (sick(d) ? 0.7 : 1));
-    const eve = opens && P.eveP && R() < P.eveP;
+    // the student's own day: drawn from the day alone, so what the app suggests can't change whether or when they open it
+    const DR = rng("day:" + p.id + ":" + d);
+    const opens = DR() < (P.openP * (sick(d) ? 0.7 : 1));
+    const eve = opens && P.eveP && DR() < P.eveP;
     const day = {d, date: iso(d), dow: DOW[d % 7], h, sick: !!sick(d), opens: []};
     if (!opens) { day.spent = work(d, h, [], 0); }
     else {
@@ -307,7 +312,7 @@ async function simulate(browser, base, p){
         const parts = eve ? [0.5, 0.5] : [1];
         for (let k = 0; k < parts.length; k++) {
           const span = k === 0 ? (wkend && P.wkendHour ? P.wkendHour : P.openHour) : P.eveHour;
-          const hour = span[0] + R() * Math.max(0.1, span[1] - span[0]);
+          const hour = span[0] + DR() * Math.max(0.1, span[1] - span[0]);
           const nowMs = await openAt(d, hour);
           const o = {hour: r2(hour), time: hm(hour)};
           if (k === 0) { await moves(d); await addAnnounced(d); await markDoneAll(d, nowMs); await enterMarks(d); }
@@ -316,7 +321,7 @@ async function simulate(browser, base, p){
           const S = await snap();
           o.app = S; o.truth = truth(d, nowMs); o.hLeft = r2(h * parts.slice(k).reduce((a, b) => a + b, 0)); o.next7 = [1, 2, 3, 4, 5, 6, 7].map(i => availH(d + i));
           // spend this part of the day
-          const hh = h * parts[k], follow = R() < P.comply, order = [];
+          const hh = h * parts[k], follow = DR() < P.comply, order = [];
           if (follow && S.plan && S.plan.ranked) {
             const nextId = S.plan.next ? S.plan.next.id : null, rk = S.plan.ranked;
             const mapId = id => prepTo[id] ? byApp.get(prepTo[id]) : stOfApp(id);
@@ -325,7 +330,7 @@ async function simulate(browser, base, p){
           }
           o.follow = follow;
           o.spent = work(d, hh, order, nowMs);
-          await record(d, o.spent, nowMs, R() < P.logP);
+          await record(d, o.spent, nowMs, DR() < P.logP);
           // finished today? tick it off now (a student who uses the app does it right away, most of the time)
           await markDoneAll(d, nowMs);
           day.opens.push(o);

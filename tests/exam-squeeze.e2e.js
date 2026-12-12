@@ -61,6 +61,20 @@ async function plan(browser, s){
     const oe = P.ranked.find(x => x.id === "oe");
     ok(oe && oe.alloc >= 1 && P.next && P.next.id === "oe", "the take-home exam due first gets tonight: " + JSON.stringify(P.next && P.next.id) + " " + (oe && oe.alloc));
     ok(!errs.length, "no page errors: " + errs.join(" | "));
+    // 4. a week with too much in it: a small overdue item makes tonight a contest with what's due now, and the 0.4% homework due
+    // tomorrow morning would win it; a 20% presentation in 5 days that's already short of time takes tonight instead
+    const s4 = seed([
+      {id: "nt", title: "AMSCO Reading Notes 10b", courseId: "wr", type: "Assignment", due: plus(-3), time: "07:50", hours: 0.75, weight: 0.9, late: "penalty", latePen: 10, status: "todo"},
+      {id: "hw", title: "Precalc HW 10.3", courseId: "math", type: "Assignment", due: plus(1), time: "10:00", hours: 0.75, weight: 0.4, late: "none", status: "todo"},
+      {id: "bib", title: "Annotated Bibliography", courseId: "wr", type: "Assignment", due: plus(4), time: "11:45", hours: 5, weight: 12.5, late: "penalty", latePen: 10, status: "todo"},
+      {id: "pres", title: "Oral Presentation: Mi Comunidad", courseId: "bio", type: "Project", due: plus(5), time: "13:50", hours: 4.5, weight: 20, late: "none", status: "todo"}]);
+    s4.tasks.shift(); s4.settings.dailyHours = 1.25;
+    ({P, errs} = await plan(browser, s4));
+    const big = P.ranked.find(x => x.id === "pres" || x.id === "bib"), hw = P.ranked.find(x => x.id === "hw");
+    ok(P.next && ["pres", "bib"].includes(P.next.id), "the big work that's short of time gets tonight, not the 0.4% homework: " + JSON.stringify(P.next));
+    ok(hw && !(hw.alloc > 0), "the homework gets none of tonight: " + (hw && hw.alloc));
+    ok(big && big.reasons.some(r => /short of time/.test(r)), "and says why: " + JSON.stringify(big && big.reasons));
+    ok(!errs.length, "no page errors: " + errs.join(" | "));
     console.log(`\n${n} checks passed`);
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
