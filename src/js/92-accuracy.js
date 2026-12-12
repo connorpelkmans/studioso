@@ -57,6 +57,53 @@ const ACC = (() => {
     return out;
   }
   const wsum = a => a.reduce((s, x) => s + x.w, 0);
+  /* Personal pace: how this student's real time compares with the starting estimate for the kind of work (prior(t) ->
+     {h, g}). Every finished task with a measurement counts, hours typed or not: the time said ("it took 1h 20m"), the Focus
+     timer or logged time, else a tap ("quicker / about right / longer") against the estimate shown when it was asked (estH).
+     A timer that covers under half the estimate was likely left off for part of the work, so it counts for little. */
+  function paceSamples(tasks, now, prior, o){
+    o = o || {}; const hl = o.halfLife || 90, out = [];
+    (tasks || []).forEach(t => {
+      if (!t || t.status !== "done" || t.prepFor || isMs(t.type) || Number(t.pages) >= 1 || bornDone(t)) return;
+      let P = null; try { P = prior(t); } catch (e) { P = null; }
+      if (!P || !(P.h > 0)) return;
+      const meas = Number(t.focusMin) || 0, act = Number(t.actualMin) || 0, ck = t.checklist || [], allDone = !ck.length || ck.every(i => i.done);
+      const ref = Number(t.estH) > 0 ? Number(t.estH) : Number(t.hours) > 0 ? Number(t.hours) : P.h, part = meas / 60 < 0.5 * ref;
+      let mins = 0, w = 0;
+      if (act > 0 && act >= meas) { mins = act; w = 0.8; }
+      else if (meas >= 10 && allDone && !(part && FEEL[t.feel])) { mins = meas; w = part ? 0.25 : 1; }
+      else if (FEEL[t.feel]) { mins = Math.max(meas, ref * 60 * FEEL[t.feel]); w = 0.4; }
+      else return;
+      const when = Number(t.doneAt) || Number(t.created) || now, age = Math.max(0, (now - when) / 864e5);
+      w *= Math.max(0.2, Math.pow(0.5, age / hl));
+      out.push({r: clamp(mins / 60 / P.h, 0.2, 5), w, g: P.g || "other", kk: P.kk || P.g || "other", c: t.courseId || "", at: when});
+    });
+    return out;
+  }
+  // log factor of a group, pulled toward its parent's: {m, n weight}
+  const LOGLIM = 1.4;
+  const lfit = (a, prior, K) => { const n = a.reduce((s, x) => s + x.w, 0); return {m: (a.reduce((s, x) => s + x.w * clamp(Math.log(x.r), -LOGLIM, LOGLIM), 0) + K * prior) / (n + K), n}; };
+  const FACTOR_LIM = [0.4, 2.5], PACE_SD = 0.3;
+  // The factor for one kind of work in a group (and a course), and how widely this student's tasks land around it:
+  // all your work, then the group (writing, problem sets...), then the kind (lab reports), each pulled toward the one above
+  // when it has little to go on; then how this course runs next to that. {f, n, level, lo, hi}
+  function paceFit(S, g, kk, c){
+    S = S || [];
+    const G = lfit(S, 0, 2), gm = {}, km = {};
+    const grp = x => gm[x] != null ? gm[x] : (gm[x] = lfit(S.filter(y => y.g === x), G.m, 2).m);
+    const kin = (x, gx) => km[x] != null ? km[x] : (km[x] = lfit(S.filter(y => y.kk === x), grp(gx), 2).m);
+    const lg = x => clamp(Math.log(x.r), -LOGLIM, LOGLIM), fitOf = x => kin(x.kk, x.g);
+    const inG = S.filter(x => x.g === g), inK = inG.filter(x => x.kk === kk), inC = c ? inG.filter(x => x.c === c) : [];
+    const adj = inC.length >= 2 ? inC.reduce((s, x) => s + x.w * (lg(x) - fitOf(x)), 0) / (inC.reduce((s, x) => s + x.w, 0) + 3) : 0;
+    const m = kin(kk, g) + adj, level = inC.length >= 2 ? "course" : inK.length ? "kind" : inG.length ? "group" : S.length ? "global" : "none";
+    // spread: the scatter of each task around its own kind's factor, with a typical 0.3 (in log terms) until there's enough
+    // to go on, plus what's still unsure about the factor itself
+    const n = S.reduce((s, x) => s + x.w, 0), ss = S.reduce((s, x) => s + x.w * Math.pow(lg(x) - fitOf(x), 2), 0);
+    const sd = Math.sqrt((ss + 3 * PACE_SD * PACE_SD) / (n + 3)), nG = inG.length ? inG.reduce((s, x) => s + x.w, 0) : G.n, unsure = PACE_SD * Math.sqrt(2 / (nG + 2));
+    const sdT = Math.sqrt(sd * sd + unsure * unsure);
+    return {f: r2(clamp(Math.exp(m), FACTOR_LIM[0], FACTOR_LIM[1])), n: S.length, nGroup: inG.length, level, lo: r2(clamp(Math.exp(-1.2 * sdT), 0.5, 0.9)), hi: r2(clamp(Math.exp(1.3 * sdT), 1.1, 2.2))};
+  }
+
   function wmed(a){
     if (!a.length) return 1;
     const s = a.slice().sort((x, y) => x.r - y.r), half = wsum(s) / 2; let c = 0;
@@ -247,7 +294,7 @@ const ACC = (() => {
     });
     return {mpp: Math.round(p * 10) / 10, n, skipped};
   }
-  return {pageSample, pageSamples, pace, entry, entries, parseDur, samples, wmed, shrink, global, ratio, velocity, lateness, bins, peakOf, minutesByDay, minutesByCourse, workedDays, study, planned, weekOf, FEEL, clamp, dayOf, spread, paced, over, left, saidLeft, SAID, SPREAD};
+  return {paceSamples, paceFit, pageSample, pageSamples, pace, entry, entries, parseDur, samples, wmed, shrink, global, ratio, velocity, lateness, bins, peakOf, minutesByDay, minutesByCourse, workedDays, study, planned, weekOf, FEEL, clamp, dayOf, spread, paced, over, left, saidLeft, SAID, SPREAD};
 })();
 /*ACC-END*/
 
@@ -257,12 +304,13 @@ const on = () => cfg().adjust !== false;
 const LS_ASK = "studyboard:acc:ask", LS_TICKS = "studyboard:acc:ticks", LS_PEND = "studyboard:acc:pend";
 const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
-let MEMO = {k: "", S: [], vel: null, late: null, ratios: {}};
+let MEMO = {k: "", S: [], P: [], vel: null, late: null, ratios: {}};
 function memo(){
   const k = [state.updated || 0, todayISO(), on() ? 1 : 0, dailyHours()].join("|");
   if (MEMO.k !== k) {
     const now = Date.now(), tasks = allTasks(), S = on() ? ACC.samples(tasks, now) : [], g = ACC.global(S);
-    MEMO = {k, S, g, ratios: {}, vel: on() ? ACC.velocity(tasks, now, dailyHours(), {ratio: g.r}) : null, late: on() ? ACC.lateness(tasks, now) : null};
+    const P = on() && typeof priorEstimate === "function" ? ACC.paceSamples(tasks, now, priorEstimate) : [];
+    MEMO = {k, S, g, P, ratios: {}, vel: on() ? ACC.velocity(tasks, now, dailyHours(), {ratio: g.r}) : null, late: on() ? ACC.lateness(tasks, now) : null};
   }
   return MEMO;
 }
@@ -272,8 +320,17 @@ function ratioInfo(t){
   return M.ratios[key] || (M.ratios[key] = ACC.ratio(M.S, t.type || "Other", t.courseId || ""));
 }
 const ratioFor = t => ratioInfo(t).r;
+// Your pace on work like this next to the starting estimate (see ACC.paceSamples): {f, n, level, lo, hi}
+const PACE_NONE = {f: 1, n: 0, nGroup: 0, level: "none", lo: 0.65, hi: 1.5};
+function paceFactor(t){
+  if (!on() || !t || typeof paceGroup !== "function") return Object.assign({}, PACE_NONE);
+  const M = memo(), g = paceGroup(t), kk = paceKind(t), key = "f|" + g + "|" + kk + "|" + (t.courseId || "");
+  return M.ratios[key] || (M.ratios[key] = ACC.paceFit(M.P, g, kk, t.courseId || ""));
+}
+const typedHours = t => isNum(t.hours) && Number(t.hours) > 0 && !(Number(t.pages) >= 1);
 // How far tasks like this one land from the usual, as a share (the default when there's too little history, or when learning is off)
 function spreadFor(t){
+  if (t && !typedHours(t) && !MILESTONE(t.type)) { const f = paceFactor(t); return {lo: f.lo, hi: f.hi, n: f.n}; }
   const M = memo(); if (!on() || !t) return Object.assign({}, ACC.SPREAD);
   const key = "s|" + (t.type || "Other");
   return M.ratios[key] || (M.ratios[key] = ACC.spread(M.S, t.type || "Other"));
@@ -399,7 +456,9 @@ function chipHtml(c){
   const q = (k, en) => { const [a, b] = tr(k, en, {title: "\u0001"}).split("\u0001"); return b == null ? esc(a) : `${esc(a)}<span class="acc-t">${esc(title)}</span>${esc(b)}`; };
   const lbl = (k, en, ks, ens) => `<span class="acc-l">${esc(tr(k, en))}</span><span class="acc-s" aria-hidden="true">${esc(tr(ks, ens))}</span>`;
   if (c.exact) return `<span class="acc-q">${q("acc.exactQ", "How long did “{title}” take?")}</span><span class="acc-opts"><label class="acc-own"><span class="sr">${esc(tr("acc.exactLbl", "Time spent, like 45m or 1h 30m"))}</span><input type="text" id="accExact" inputmode="text" autocomplete="off" maxlength="12" placeholder="${esc(tr("acc.exactPh", "e.g. 1h 30m"))}" data-noenter></label><button type="button" class="acc-opt primary" data-act="acc-exact-save">${esc(tr("acc.save", "Save"))}</button><button type="button" class="acc-opt" data-act="acc-feel-back">${esc(tr("acc.back", "Back"))}</button></span><button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
-  return `<span class="acc-q">${q("acc.tookQ", "How long did “{title}” take?")}</span><span class="acc-opts"><button type="button" class="acc-opt" data-act="acc-feel" data-v="q">${lbl("acc.quicker", "Quicker than I thought", "acc.quickerShort", "Quicker")}</button><button type="button" class="acc-opt" data-act="acc-feel" data-v="r">${esc(tr("acc.right", "About right"))}</button><button type="button" class="acc-opt" data-act="acc-feel" data-v="l">${esc(tr("acc.longer", "Longer"))}</button><button type="button" class="acc-opt link" data-act="acc-exact">${lbl("acc.exact", "Exact Time", "acc.exactShort", "Exact")}</button></span><button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
+  // the plan it's measured against, so "quicker" and "longer" mean the same thing to the student and to the app
+  const planned = c.estH > 0 ? ` <span class="mini">${esc(tr("acc.planned", "Planned {h}", {h: fmtHM(Math.max(0.25, c.estH))}))}</span>` : "";
+  return `<span class="acc-q">${q("acc.tookQ", "How long did “{title}” take?")}${planned}</span><span class="acc-opts"><button type="button" class="acc-opt" data-act="acc-feel" data-v="q">${lbl("acc.quicker2", "Quicker than planned", "acc.quickerShort", "Quicker")}</button><button type="button" class="acc-opt" data-act="acc-feel" data-v="r">${esc(tr("acc.right", "About right"))}</button><button type="button" class="acc-opt" data-act="acc-feel" data-v="l">${esc(tr("acc.longer", "Longer"))}</button><button type="button" class="acc-opt link" data-act="acc-exact">${lbl("acc.exact", "Exact Time", "acc.exactShort", "Exact")}</button></span><button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
 }
 function askState(){ return Object.assign({askedLast: false, streak: 0, skip: 0}, lsGet(LS_ASK, {})); }
 function chipDismiss(){
@@ -420,23 +479,30 @@ function showPending(){
   if (!opts.length) { lsSet(LS_PEND, null); return; }
   chipShow({kind: "which", min: p.min, at: p.at, opts}, 0);
 }
-// A task was just finished with no tracked time
+// A task was just finished with no tracked time, or a timer that ran for well under the estimate: how long did it take?
+// Every time while there's little to go on (under 12 measured tasks), then every other time; dismissing it backs off.
 function maybeAskTook(t, batch){
-  if (!on() || batch > 1 || !t || MILESTONE(t.type) || t.prepFor || !(Number(t.hours) > 0)) return;
-  if ((Number(t.focusMin) || 0) >= MIN_EARLY || Number(t.actualMin) > 0 || t.feel) return;
+  if (!on() || batch > 1 || !t || MILESTONE(t.type) || t.prepFor) return;
+  if (Number(t.actualMin) > 0 || t.feel) return;
   if (t.created && t.doneAt && t.doneAt - t.created < 60000) return;
-  const a = askState();
-  if (a.askedLast) { a.askedLast = false; lsSet(LS_ASK, a); return; }
+  let E = 0; try { E = typeof effortOf === "function" ? effortOf(t) : Number(t.hours) || 0; } catch (e) { E = Number(t.hours) || 0; }
+  if (!(E > 0)) return;
+  const fm = Number(t.focusMin) || 0;
+  if (fm >= MIN_EARLY && fm >= E * 60 * 0.6) return;
+  const a = askState(), few = memo().P.length < 12;
+  if (a.askedLast && !few) { a.askedLast = false; lsSet(LS_ASK, a); return; }
   if (a.skip > 0) { a.skip--; lsSet(LS_ASK, a); return; }
   if (chip && chip.kind === "which") return;
   a.askedLast = true; lsSet(LS_ASK, a);
-  chipShow({kind: "took", id: t.id}, 30000);
+  chipShow({kind: "took", id: t.id, estH: Math.round(E * 100) / 100}, 30000);
 }
 function answerTook(patch, msg){
   const c = chip, t = c && state.tasks[c.id]; if (!t) { chipHide(); return; }
   const a = askState(); a.streak = 0; a.skip = 0; lsSet(LS_ASK, a);
   chipHide();
-  applyChanges([{kind: "task", id: t.id, after: Object.assign(clone(t), patch)}], msg || tr("acc.noted", "Thanks, noted"));
+  // the estimate shown when asked, so "quicker" or "longer" can be read against it later
+  const ref = c.estH > 0 ? {estH: c.estH} : {};
+  applyChanges([{kind: "task", id: t.id, after: Object.assign(clone(t), patch, ref)}], msg || tr("acc.noted", "Thanks, noted"));
   LEARN = null;
 }
 
@@ -731,7 +797,7 @@ hook("boot", () => {
 hook("focus", e => {
   if (e && e.type === "end" && e.mode === "focus" && !e.taskId && !e.courseId && e.minutes && !e.missed) pending({min: e.minutes, at: Date.now(), why: "end"});
 });
-const api = {ACC, time: SBTIME, paceFor, ratioInfo, ratioFor, spreadFor, memo, capScale, wkScale, startNudge, peak, extraBins, underBoost, explain, logTime, early, askState, maybeAskTook, maybeAskLeft, leftDue, chip: () => chip, on, howHtml, logHtml, formHint, sig: () => (on() ? 1 : 0) + "|" + capScale(), global: () => memo().g};
+const api = {ACC, time: SBTIME, paceFor, paceFactor, ratioInfo, ratioFor, spreadFor, memo, capScale, wkScale, startNudge, peak, extraBins, underBoost, explain, logTime, early, askState, maybeAskTook, maybeAskLeft, leftDue, chip: () => chip, on, howHtml, logHtml, formHint, sig: () => (on() ? 1 : 0) + "|" + capScale(), global: () => memo().g};
 window.__sbAcc = Object.assign({state: () => state, showChip: (c, ms) => chipShow(c, ms)}, api);
 return api;
 })();

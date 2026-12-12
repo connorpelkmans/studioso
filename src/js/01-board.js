@@ -229,10 +229,18 @@ const busyFactor = h => Math.max(0.3, Math.min(1, 1 - Math.max(0, h - 3) / 8));
 const courseRisk = cid => { try { const g = window.__sbGrades && cid && courseOf(cid) ? window.__sbGrades.courseGrade(cid) : null; return g || null; } catch(e) { return null; } };
 // Instructions that mention an earlier step with its own deadline
 const EARLY_STEP_RX = /\b(draft|outline|proposal|pre-?lab|pre-?quiz|pre-?class|sign[- ]?up|peer[- ]review|topic approval|check-?in|reading quiz)\b[^.\n]{0,70}\b(due|by|before|submit|posted|complete)\b/i;
+// Study an exam needs next to a midterm of the same weight: a quiz far less, a unit test less, a cumulative final more
+function examScale(t){
+  if (t.type === "Quiz") return 0.62;
+  const n = String(t.title || "");
+  if (/\b(final|cumulative|comprehensive)\b/i.test(n)) return 1.35;
+  if (/\b(unit|chapter|ch\.?|module|section|lesson)\s*\d*[a-z]?\s*(test|exam|assessment)\b|\btest\s*\d+\b/i.test(n)) return 0.75;
+  return 1;
+}
 // Total hours the task takes
 function effortOf(t){
   const d = typeDef(t), dm = DIFF_M[diffOf(t)] || 1;
-  if (MILESTONE(t.type)) return d.h * dm * Math.min(2, Math.sqrt(weightOf(t) / d.w));
+  if (MILESTONE(t.type)) return d.h * dm * Math.min(2, Math.sqrt(weightOf(t) / d.w)) * examScale(t);
   if (isNum(t.hours) && Number(t.hours) > 0) return Number(t.hours) * (t.prepFor ? 1 : accOf() ? accOf().ratioFor(t) : learned().ratio);
   // a reading with pages: the pages at the course's reading pace (localEstimate), before any AI guess
   return autoPlanOn() && t.aiHours && t.aiHours.h > 0 && !(Number(t.pages) >= 1) ? t.aiHours.h : localEstimate(t).hours;
@@ -851,6 +859,8 @@ function planGapWhy(F){
   return why;
 }
 // For tests: the plan as the app sees it right now
+// For tests: a task's estimate, what's left, the range shown and where the estimate came from
+window.__sbEst = id => { const t = state.tasks[id]; if (!t) return null; const L = leftInfo(t), le = localEstimate(t); return {E: effortOf(t), h: L.h, lo: L.lo, hi: L.hi, range: leftRange(t), local: le.hours, basis: le.basis}; };
 window.__sbPlan = () => { focusStale(); const F = computeFocus(), n = nextUp(F); const pick = x => ({id: x.t.id, title: x.t.title, due: x.t.due, start: x.t.start || "", score: Math.round(x.score), alloc: x.alloc, need: x.need, R: x.R, W: x.W, late: x.late, dead: !!x.dead, past: !!x.past, fixed: !!x.fixed, tier: !!x.tier, drop: !!x.drop, reasons: x.reasons});
   const first = Object.entries(F.slotsBy || {}).map(([id, l]) => ({id, s: Math.min(...l.map(z => z.s))})).sort((a, b) => a.s - b.s)[0];
   return {th: F.th, thSet: F.thSet, doneToday: F.doneToday, gapWhy: F.gapWhy, day: F.day.slice(0, 5), ranked: F.ranked.map(pick), later: F.later.map(x => x.t.id), laterRows: F.later.map(pick), blocked: F.blocked.map(x => x.t.id), firstSlot: first ? first.id : "", busyAhead: F.busyAhead, drop: F.drop ? {by: F.drop.by, ids: F.drop.items.map(x => x.t.id)} : null, next: n ? {id: n.x.t.id, why: n.why, mins: n.mins, ai: n.ai, study: !!n.study} : null, est: id => localEstimate(state.tasks[id])}; };
