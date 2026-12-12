@@ -204,6 +204,7 @@
   "96-tp-venice.js",
   "96-tp-mexico.js",
   "96-tp-brazil.js",
+  "96-tp-cityofgold.js",
   "96-tp-zreg.js",
   "96-tp-zz-fit.js",
   "97-ui-nav.js",
@@ -382,7 +383,8 @@
    "96-tp-canada.css",
    "96-tp-venice.css",
    "96-tp-mexico.css",
-   "96-tp-brazil.css"
+   "96-tp-brazil.css",
+   "96-tp-cityofgold.css"
   ]
  }
 }

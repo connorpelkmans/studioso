@@ -9,24 +9,30 @@
   const css = [];
   const byTheme = {};
   const themeName = id => { const s = SKINS.find(x => x.id === id); return s ? s.name : id; };
+  // A Founder or Early Supporter theme's pieces are exclusive like the theme: never sold, never Pro. Its theme may already be out of
+  // SKINS here (20-scenes-visible.js), so their tier can't come from it.
+  const exOf = th => (typeof FOUNDER_EXCLUSIVE !== "undefined" && FOUNDER_EXCLUSIVE[th]) || "";
+  const tierOf = th => exOf(th) ? "pro" : themeTier(th);
+  const exTag = th => exOf(th) ? {exclusive: exOf(th)} : {};
+  const badge = th => exOf(th) ? EX_BADGE(exOf(th)) : PRO_BADGE;
   TP_DATA.forEach(t => {
     if (!t || !t.theme || byTheme[t.theme]) return;
     const rec = byTheme[t.theme] = {theme: t.theme, pack: "", pins: [], card: ""};
     if (t.pack && t.pack.items) {
       const pid = "tp-" + t.theme;
-      STICKER_PACKS.push({id: pid, name: t.pack.name, tier: themeTier(t.theme), theme: t.theme, items: t.pack.items});
+      STICKER_PACKS.push(Object.assign({id: pid, name: t.pack.name, tier: tierOf(t.theme), theme: t.theme, items: t.pack.items}, exTag(t.theme)));
       Object.entries(t.pack.items).forEach(([k, svg]) => { STICKERS[k] = {svg, pack: pid}; });
       rec.pack = pid;
     }
     (t.pins || []).forEach(p => {
       if (!p || !p.id || PIN_SVG[p.id]) return;
       PIN_SVG[p.id] = p.svg;
-      PINS.push({id: p.id, name: p.name, tier: themeTier(t.theme), desc: p.desc || "", theme: t.theme});
+      PINS.push(Object.assign({id: p.id, name: p.name, tier: tierOf(t.theme), desc: p.desc || "", theme: t.theme}, exTag(t.theme)));
       PIN_KIND[p.id] = PIN_BOX[p.kind] ? p.kind : "badge";
       css.push(`.pin.pk-${p.id}{${PIN_BOX[p.kind] || PIN_BOX.badge};background:none;box-shadow:none;border-radius:0;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}`);
       rec.pins.push(p.id);
     });
-    if (t.card && t.card.id) { CARD_STYLES.push({id: t.card.id, name: t.card.name, tier: themeTier(t.theme), desc: t.card.desc || "", theme: t.theme}); rec.card = t.card.id; }
+    if (t.card && t.card.id) { CARD_STYLES.push(Object.assign({id: t.card.id, name: t.card.name, tier: tierOf(t.theme), desc: t.card.desc || "", theme: t.theme}, exTag(t.theme))); rec.card = t.card.id; }
   });
   if (css.length) { const st = document.createElement("style"); st.id = "tpPins"; st.textContent = css.join("\n"); document.head.appendChild(st); }
   // Read live: hidden themes (20-scenes-visible.js) are out of SKINS
@@ -64,11 +70,11 @@
     const eyebrow = th => `<span class="tp-eyebrow">${esc(themeName(th))}${th === c ? `<span class="tp-now">Your Theme</span>` : ""}</span>`;
     if (kind === "card") {
       return `<div class="shop-grid">${ordered().filter(th => byTheme[th].card).map(th => { const it = CARD_STYLES.find(x => x.id === byTheme[th].card);
-        return `<div class="shop-tile tp-tile ${cardStyleOf(null) === it.id ? "on" : ""}" data-theme="${th}">${eyebrow(th)}<div class="cs-demo cs-${it.id}"><span class="face"><span class="face-label">Front</span><span class="face-text">Mitochondria</span></span></div><div class="shop-name"><b>${esc(it.name)}</b>${PRO_BADGE}</div><p class="mini">${esc(it.desc)}</p>${btn("card", it.id, cardStyleOf(null) === it.id)}</div>`; }).join("")}</div>`;
+        return `<div class="shop-tile tp-tile ${cardStyleOf(null) === it.id ? "on" : ""}" data-theme="${th}">${eyebrow(th)}<div class="cs-demo cs-${it.id}"><span class="face"><span class="face-label">Front</span><span class="face-text">Mitochondria</span></span></div><div class="shop-name"><b>${esc(it.name)}</b>${badge(th)}</div><p class="mini">${esc(it.desc)}</p>${btn("card", it.id, cardStyleOf(null) === it.id)}</div>`; }).join("")}</div>`;
     }
     if (kind === "pin") {
       return `<div class="shop-grid">${ordered().flatMap(th => byTheme[th].pins.map((pid, i) => { const it = PINS.find(x => x.id === pid); const on = notePinOf(null) === pid && !(cfg.pinAuto === true && themeKit());
-        return `<div class="shop-tile tp-tile ${on ? "on" : ""}" data-theme="${th}">${eyebrow(th)}${noteDemo(noteShapeOf(null), pid, i + 1)}<div class="shop-name"><b>${esc(it.name)}</b>${PRO_BADGE}</div><p class="mini">${esc(it.desc)}</p>${btn("pin", pid, on)}</div>`; })).join("")}</div>`;
+        return `<div class="shop-tile tp-tile ${on ? "on" : ""}" data-theme="${th}">${eyebrow(th)}${noteDemo(noteShapeOf(null), pid, i + 1)}<div class="shop-name"><b>${esc(it.name)}</b>${badge(th)}</div><p class="mini">${esc(it.desc)}</p>${btn("pin", pid, on)}</div>`; })).join("")}</div>`;
     }
     return ordered().filter(th => byTheme[th].pack).map(th => { const p = STICKER_PACKS.find(x => x.id === byTheme[th].pack);
       return `<div class="shop-pack tp-pack" data-theme="${th}">${eyebrow(th)}<div class="shop-name"><b>${esc(p.name)}</b><span class="mini">${Object.keys(p.items).length} stickers</span>${owns("sticker", p.id) ? "" : `<button type="button" class="btn small" data-act="shop-unlock" data-kind="sticker" data-id="${p.id}">🔒 Unlock</button>`}</div>${window.SBUI && SBUI.stkGrid ? SBUI.stkGrid(Object.keys(p.items)) : `<div class="pack-grid">${Object.keys(p.items).map(stkCell).join("")}</div>`}</div>`; }).join("");

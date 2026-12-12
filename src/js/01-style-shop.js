@@ -1544,7 +1544,8 @@ const STYLE_LISTS = {skin: SKINS, card: CARD_STYLES, note: NOTE_SHAPES, pin: PIN
 const themeTier = id => id === "plain" || !id ? "free" : ((SKINS.find(x => x.id === id) || {}).tier || "free");
 const itemTier = (kind, id) => ((STYLE_LISTS[kind] || []).find(x => x.id === id) || {}).tier || "free";
 // A Founder or Early Supporter theme and its companions (20-scenes-maj-founders.js): never sold, never part of Pro or free weeks
-const exclusiveOf = (kind, id) => { const th = kind === "skin" ? id : kind === "comp" ? String(id || "").split("-")[0] : ""; return th && typeof FOUNDER_EXCLUSIVE !== "undefined" ? FOUNDER_EXCLUSIVE[th] || "" : ""; };
+// (a theme's own flashcard style, pins and sticker pack (96-tp-zreg.js) go with it)
+const exclusiveOf = (kind, id) => { const th = kind === "skin" ? id : kind === "comp" ? String(id || "").split("-")[0] : ((STYLE_LISTS[kind] || []).find(x => x.id === id) || {}).theme || ""; return th && typeof FOUNDER_EXCLUSIVE !== "undefined" ? FOUNDER_EXCLUSIVE[th] || "" : ""; };
 const owns = (kind, id) => {
   const ex = exclusiveOf(kind, id); if (ex) return !!(window.SBEARLY && SBEARLY.has && SBEARLY.has(ex));
   if (!STORE.paywall || itemTier(kind, id) === "free") return true;
@@ -1736,7 +1737,7 @@ function skinPreview(s, dark){
 const pinBase = x => String(x.name).replace(/\s*\(Default\)\s*$/i, "");
 function pinOptionsHtml(n){
   const dp = PINS.find(x => x.id === styleCfg().pin) || PINS[0], mine = n && n.pin && n.pin !== dp.id ? n.pin : "";
-  return `<option value="" ${mine ? "" : "selected"}>${esc(pinBase(dp))} (Default)</option>` + PINS.filter(x => x.id !== dp.id).map(x => `<option value="${x.id}" ${mine === x.id ? "selected" : ""} ${owns("pin", x.id) ? "" : "disabled"}>${esc(pinBase(x))}${x.tier === "pro" ? " ✦" : ""}</option>`).join("");
+  return `<option value="" ${mine ? "" : "selected"}>${esc(pinBase(dp))} (Default)</option>` + PINS.filter(x => x.id !== dp.id && (!x.exclusive || owns("pin", x.id) || mine === x.id)).map(x => `<option value="${x.id}" ${mine === x.id ? "selected" : ""} ${owns("pin", x.id) ? "" : "disabled"}>${esc(pinBase(x))}${x.tier === "pro" ? " ✦" : ""}</option>`).join("");
 }
 function noteDemo(shape, pin, i, stk){
   return `<div class="ns-demo"><div class="note ns-${shape}" style="--nc:${noteColor(NOTE_COLORS[i % NOTE_COLORS.length][0])};--rot:${i % 2 ? 2 : -2}deg">${pinHtml(pin)}<div class="note-body">Quiz on Friday!</div>${stk ? `<span class="stk" style="left:80%;top:74px;--r:12deg">${stickerSvg(stk)}</span>` : ""}</div></div>`;
