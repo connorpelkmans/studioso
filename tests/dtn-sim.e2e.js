@@ -202,7 +202,7 @@ async function simulate(browser, base, p){
       const A = rng("ans:" + p.id + ":" + st.it.key), real = st.it.E;
       const answer = A() < (P.answerP != null ? P.answerP : 0.5) ? (A() < 0.25 ? {min: Math.round(real * 60 * (0.85 + 0.3 * A()))} : {ratio: real}) : null;
       await page.evaluate(([id, ans]) => {
-        const S = window.__sbAcc, t = S.state().tasks[id]; if (!t) return;
+        const S = window.__sbAcc, t = S && S.state().tasks[id]; if (!t || !S.maybeAskTook || !S.chip) return;
         S.maybeAskTook(t, 1); const c = S.chip(); if (!c || c.kind !== "took" || c.id !== id) return;
         const click = sel => { const b = document.querySelector(sel); if (b) b.click(); };
         if (!ans) { click('[data-act="acc-dismiss"]'); return; }

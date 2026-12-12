@@ -75,6 +75,18 @@ async function plan(browser, s){
     ok(hw && !(hw.alloc > 0), "the homework gets none of tonight: " + (hw && hw.alloc));
     ok(big && big.reasons.some(r => /short of time/.test(r)), "and says why: " + JSON.stringify(big && big.reasons));
     ok(!errs.length, "no page errors: " + errs.join(" | "));
+    // 5. the same contest, but what's due now is a 15-minute post: the big work short of time takes the rest of tonight, not
+    // all of it, so the post is still handed in on time (Maya's Discussion Post 12 went in 4 days late)
+    const s5 = seed([
+      {id: "dp", title: "Discussion Post 12", courseId: "wr", type: "Assignment", due: plus(0), time: "23:59", hours: 0.25, weight: 1, late: "penalty", latePen: 50, status: "todo"},
+      {id: "lr", title: "Unknown Organism Lab Report", courseId: "bio", type: "Lab", due: plus(2), time: "23:59", hours: 6, weight: 10, late: "penalty", latePen: 10, status: "todo"}]);
+    s5.tasks.shift(); s5.settings.dailyHours = 1.5;
+    ({P, errs} = await plan(browser, s5));
+    const dp = P.ranked.find(x => x.id === "dp"), lr = P.ranked.find(x => x.id === "lr");
+    ok(lr && lr.reasons.some(r => /short of time/.test(r)), "the lab report is short of time and weighs in: " + JSON.stringify(lr && lr.reasons));
+    ok(P.next && P.next.id === "dp" && dp.alloc >= 0.25, "the 15-minute post due tonight still goes first: " + JSON.stringify(P.next) + " " + (dp && dp.alloc));
+    ok(lr.alloc >= 1, "and the lab report gets the rest of tonight: " + lr.alloc);
+    ok(!errs.length, "no page errors: " + errs.join(" | "));
     console.log(`\n${n} checks passed`);
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

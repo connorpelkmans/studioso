@@ -327,15 +327,23 @@ const latePenOf = t => hasLatePen(t) ? Math.min(1, Number(t.latePen) / 100) : (w
 // "YYYY-MM-DD HH:MM" as a time
 const stampMs = s => { const d = parse(String(s).slice(0, 10)), [h, m] = (String(s).slice(11) || "23:59").split(":").map(Number); d.setHours(h || 0, m || 0, 0, 0); return d.getTime(); };
 // Most marks you can keep from a set of tasks with the hours you have (each task done in full or not at all).
-// items: [{h, v}], cap in hours; returns the indexes kept.
+// items: [{h, v, g?}], cap in hours; returns the indexes kept. Items sharing a group g are sizes of the same piece of
+// work, so at most one of them is kept.
 function keepMost(items, cap){
   const U = 4, C = Math.max(0, Math.floor(cap * U + 1e-9)), w = items.map(x => Math.max(1, Math.ceil(x.h * U - 1e-9)));
   if (!items.length) return new Set();
-  if (w.reduce((s, x) => s + x, 0) <= C) return new Set(items.map((x, i) => i));
-  const best = new Float64Array(C + 1), take = items.map(() => new Uint8Array(C + 1));
-  items.forEach((x, i) => { for (let c = C; c >= w[i]; c--) { const v = best[c - w[i]] + x.v; if (v > best[c] + 1e-9) { best[c] = v; take[i][c] = 1; } } });
+  const groups = [], byG = {};
+  items.forEach((x, i) => { if (x.g == null) groups.push([i]); else (byG[x.g] || (byG[x.g] = groups[groups.push([]) - 1])).push(i); });
+  if (groups.reduce((s, g) => s + Math.max(...g.map(i => w[i])), 0) <= C) return new Set(groups.map(g => g.reduce((a, i) => w[i] > w[a] || (w[i] === w[a] && items[i].v > items[a].v) ? i : a)));
+  let best = new Float64Array(C + 1);
+  const take = groups.map(() => new Int32Array(C + 1).fill(-1));
+  groups.forEach((g, k) => {
+    const next = Float64Array.from(best);
+    g.forEach(i => { for (let c = C; c >= w[i]; c--) { const v = best[c - w[i]] + items[i].v; if (v > next[c] + 1e-9) { next[c] = v; take[k][c] = i; } } });
+    best = next;
+  });
   const keep = new Set(); let c = C;
-  for (let i = items.length - 1; i >= 0; i--) if (take[i][c]) { keep.add(i); c -= w[i]; }
+  for (let k = groups.length - 1; k >= 0; k--) { const i = take[k][c]; if (i >= 0) { keep.add(i); c -= w[i]; } }
   return keep;
 }
 /* In-person exams and quizzes: their study time is a plan entry of its own, "Study for <exam>" (id "study:<exam id>").
@@ -628,20 +636,20 @@ function computeFocusNow(){
     if (bigShort > 0.01) {
       const h = Math.min(Math.floor(x.R * 4 + 1e-9) / 4, cap4), E = Math.max(x.R, effortOf(t) || 0, 0.25);
       const keep = x.late === "none" ? 1 : x.late === "penalty" ? Math.min(1, latePenOf(t) * 3) : x.late === "free" ? 0.05 : 0.5;
-      return h >= 0.25 ? {x, h, v: x.W * Math.min(h, bigShort) / E * keep, kind: "short"} : null;
+      return h >= 0.25 ? {x, h, v: y => x.W * Math.min(y, bigShort) / E * keep, kind: "short"} : null;
     }
     if (x.dl !== 1 && !(squeezed > 0.01)) return null;
     if (t.xs) {
       if (eveReady(x) >= EVE_READY || !(x.W >= EVE_RIVAL_W)) return null;
       const h = Math.min(Math.floor(Math.min(x.R, cramOf(x)) * 4 + 1e-9) / 4, cap4);
-      return h >= 0.25 ? {x, h, v: x.W * Math.min(h, squeezed || h) / Math.max(h, Number(t.xs.eff) || x.R) * STUDY_GAIN, kind: "exam"} : null;
+      return h >= 0.25 ? {x, h, v: y => x.W * Math.min(y, squeezed || y) / Math.max(h, Number(t.xs.eff) || x.R) * STUDY_GAIN, kind: "exam"} : null;
     }
     if (t.prepFor || MILESTONE(t.type)) return null;
     // the time before it's due tomorrow: none before an afternoon deadline on a day of classes
     const before = t.time && t.time < "15:00" && schoolDay ? 0 : Math.max(0, x.A - th);
     const need = Math.min(x.R, Math.ceil((x.R - before) * 4 - 1e-9) / 4), h = Math.min(need, cap4);
     const v = x.late === "none" ? x.W : x.late === "penalty" ? x.W * latePenOf(t) : x.late === "free" ? x.W * 0.05 : x.W * 0.5;
-    return h >= 0.25 ? {x, h, v: v * h / need, kind: "work"} : null;
+    return h >= 0.25 ? {x, h, v: y => v * y / need, kind: "work"} : null;
   }).filter(Boolean);
   /* Against tonight's exam study (or tomorrow's work), work due now that can't be finished tonight takes what fits, for what
      those hours are worth:
@@ -661,9 +669,13 @@ function computeFocusNow(){
     const finishes = after7 - (loadWeek - x.R) >= x.R - h;
     return {x, h, v: Math.max(even, finishes ? x.W * latePenOf(x.t) * h / perDay : x.W * h / E)};
   };
-  const pool = tier.map(part).concat(rivals);
+  // (tonight's share of a rival can be any number of quarter hours up to what it could take, so a 15-minute post due
+  // tonight still fits beside a few hours of study or of a big piece of work that's short of time)
+  const sizes = [];
+  rivals.forEach((r, j) => { for (let y = 0.25; y <= r.h + 1e-9; y += 0.25) sizes.push({x: r.x, h: y, v: r.v(y), g: j, r}); });
+  const pool = tier.map(part).concat(sizes);
   const keep = keepMost(pool, th);
-  rivals.forEach((r, j) => { if (!keep.has(tier.length + j)) return; const x = r.x; x.tier = true; x.rival = r.kind; x.stake = r.v; x.cut = x.dueMs; });
+  sizes.forEach((p, k) => { if (!keep.has(tier.length + k)) return; const x = p.x; x.tier = true; x.rival = p.r.kind; x.stake = p.v; x.cut = x.dueMs; });
   const kept = pool.filter((p, i) => keep.has(i)).map(p => p.x).sort((a, b) => a.cut - b.cut), left0 = tier.filter((x, i) => !keep.has(i)).sort((a, b) => b.stake - a.stake);
   // the due-now work that tonight's exam study (or tomorrow's work) left out, for Do This Next to say why
   const rivalKept = kept.filter(x => x.rival);
