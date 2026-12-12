@@ -120046,7 +120046,7 @@ function selfResult(body, foot, top, ex, t, R){
     ${mapHtml(ex, t, R)}
     ${todo.length ? `<section class="tb-sec"><h3 class="tb-h miss"><span class="tb-ic" aria-hidden="true">!</span>To Go Over <span class="tb-n">${todo.length}</span></h3><ul class="tb-list tb-miss tb-self-l">${todo.map(item).join("")}</ul>
       ${n ? `<div class="tb-row"><button type="button" class="btn small tb-cards" data-tb="cards">Make Cards From These (${n})</button>${TB.made ? `<span class="mini">Made ${plural(TB.made, "draft card")}.</span>` : ""}</div>` : ""}</section>` : ""}
-    ${pro ? "" : `<section class="tb-up" aria-label="Studyboard AI Pro"><b class="tb-up-t">Not sure you got it right?</b><p>${esc(PRO_CHECK)}</p><button type="button" class="btn small tb-up-btn" data-tb="pro-check">Get AI Checks ${PRO_BADGE}</button></section>`}
+    ${pro ? "" : `<section class="tb-up" aria-label="Studyboard AI Pro"><b class="tb-up-t">Not sure you got it right?</b><p>Studyboard AI Pro checks each answer against your material and shows what you got wrong.</p><button type="button" class="btn small tb-up-btn" data-tb="pro-check">Get AI Checks ${PRO_BADGE}</button></section>`}
     ${ok.length ? `<details class="tb-yours"><summary>Got It (${ok.length})</summary><ul class="tb-list tb-ok tb-self-l">${ok.map(item).join("")}</ul></details>` : ""}`;
   foot.innerHTML = `<button type="button" class="btn" data-tb="back">Back to Prep Plan</button><span class="spacer"></span><button type="button" class="btn primary" data-tb="again">Try Again${spent(TB.exId) ? " " + PRO_BADGE : ""}</button>`;
 }

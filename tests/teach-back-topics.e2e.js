@@ -180,7 +180,7 @@ const topic = async (page, tid) => (await F.exam(page)).prep.topics.find(t => t.
       ok((await page.evaluate(() => window.__dev)).length === asked && ctx.aiCalls.length === 0, "nothing was graded by AI");
       const e = await F.exam(page);
       ok(e.tbChecks && e.tbChecks.t1 && e.tbChecks.t1.self === true && e.tbChecks.t1.conf === "ok" && e.prep.topics.find(x => x.id === "t1").conf === "ok", "1 Got It and 1 Partly of 3 is OK, recorded as a self-check");
-      ok(await page.locator(".tb-up").count() === 1 && /checks your answers for you/.test(await page.locator(".tb-up").innerText()), "it says what Studyboard AI Pro adds");
+      ok(await page.locator(".tb-up").count() === 1 && /checks each answer against your material/.test(await page.locator(".tb-up").innerText()), "it says what Studyboard AI Pro adds");
       await page.click('[data-tb="pro-check"]'); await page.waitForTimeout(400);
       ok(await page.locator("#dlg .plan-sheet, #dlg [class*=plan]").count() >= 1, "Get AI Checks opens Pro");
       ok(await F.noHScroll(page) && await F.dlgScroll(page), "no horizontal scroll (device)");
