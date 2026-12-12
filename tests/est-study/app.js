@@ -25,9 +25,9 @@ function task(id, it, o){
     dependsOn: [], history: [], created: NOW.getTime() - 20 * 864e5, order: 1}, o || {});
 }
 // Seed the tasks (and any finished history) and read the estimate of each id in `ask`
-async function estimates(env, tasks, ask, settings){
+async function estimates(env, tasks, ask, settings, courses){
   const codes = tasks.map(t => t.courseId.replace(/^c-/, "").toUpperCase());
-  const seed = {v: 2, updated: 1, notes: [], decks: [], files: [], events: [], settings: Object.assign({dailyHours: 3}, settings || {}), courses: courseList(codes), tasks};
+  const seed = {v: 2, updated: 1, notes: [], decks: [], files: [], events: [], settings: Object.assign({dailyHours: 3}, settings || {}), courses: courses || courseList(codes), tasks};
   const ctx = await env.browser.newContext({timezoneId: "UTC", serviceWorkers: "block"});
   await ctx.route(u => !/^https?:\/\/(localhost|127\.0\.0\.1)/.test(u.toString()), r => r.fulfill({status: 503, body: ""}));
   await ctx.addInitScript(s => { window.__SB_TEST = true; localStorage.setItem("coursework:v2", s); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:sb", '"local"'); }, JSON.stringify(seed));

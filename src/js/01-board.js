@@ -596,7 +596,8 @@ function computeFocusNow(){
     const closesToday = !!x.lateUntil && stampMs(x.lateUntil) <= endToday.getTime();
     x.tier = true;
     x.stake = !x.past ? (x.late === "none" ? W : x.late === "penalty" ? W * pen : x.late === "free" ? W * 0.05 : W * 0.5)
-      : closesToday ? W * Math.max(0.1, 1 - (x.late === "free" ? 0 : pen * daysLate)) : W * pen;
+      : closesToday ? W * Math.max(0.1, 1 - (x.late === "free" ? 0 : pen * daysLate)) : W * pen * (x.late === "unknown" ? 0.5 : 1);
+    // (overdue work whose late rule isn't known: as with work not yet due, half the marks are at stake, since it may not be taken)
     // The next moment it costs marks: its due time, the next late day, or when late work closes
     let cut = x.past ? x.dueMs + daysLate * 864e5 : x.dueMs;
     if (x.lateUntil) cut = Math.min(cut, stampMs(x.lateUntil));

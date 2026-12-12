@@ -62,12 +62,16 @@ const KINDS = [
 const KIND_BASE = {Assignment: {h: 2.5, w: 5}, Project: {h: 8, w: 15}, Lab: {h: 2.5, w: 3}, Reading: {h: 1.5, w: 1}, Study: {h: 1, w: 2}, Other: {h: 1.5, w: 2}};
 const TYPE_BASE_H = {Assignment: 3, Project: 10, Lab: 4, Reading: 1.5, Exam: 8, Quiz: 2, Study: 1, Other: 1.5};
 const KIND_GROUP = {Assignment: "other", Project: "project", Lab: "lab", Reading: "read", Study: "other", Other: "other"};
-const CODE_COURSE = cid => { const c = cid && typeof courseOf === "function" ? courseOf(cid) : null; return !!c && /\b(cs|cse|csc|cis|comp\s?sci|computer|programming|software|coding|ece)\s*\d*\b/i.test(`${c.code || ""} ${c.name || ""}`); };
+const courseText = cid => { const c = cid && typeof courseOf === "function" ? courseOf(cid) : null; return c ? `${c.code || ""} ${c.name || ""}` : ""; };
+const CODE_COURSE = cid => /\b(cs|cse|csc|csci|cpsc|csse|cis|cisc|cos|comp|eecs|ece|info)\s*[-/]?\s*\d*[a-z]?\b|\bcomp(uter)?\s?sci|\bcomputer|\bprogramming|\bsoftware|\bcoding/i.test(courseText(cid));
+// An upper-level college course (numbered 300 and up, or 3000 and up): its homework and problem sets run longer
+const UPPER_COURSE = cid => { const m = courseText(cid).match(/\b[a-z/&]{2,8}\s*[-]?\s*(\d{3,4})[a-z]?\b/i); if (!m) return false; const n = m[1]; return Number(n[0]) >= 3 && Number(n[0]) <= 8; };
 function kindOf(t){
   const ti = String(t.title || ""), no = String(t.notes || "");
   if (t.type === "Reading" && /^\s*read\b/i.test(ti)) return null;
   // a project or numbered assignment in a programming course is programming
-  if ((t.type === "Project" || t.type === "Assignment") && /^\s*(project|assignment|program|lab)\s*#?\s*\d+\b/i.test(ti) && CODE_COURSE(t.courseId)) return KINDS.find(k => k.k === "mp");
+  // (homework that's a list of problems or proofs stays a problem set)
+  if ((t.type === "Project" || t.type === "Assignment") && /^\s*(project|assignment|assign|asst|program|lab|homework|hw|pa|mp)\s*#?\s*\d+/i.test(ti) && !/\b(problems?|proofs?|exercises?)\b/i.test(no) && CODE_COURSE(t.courseId)) return KINDS.find(k => k.k === "mp");
   // the notes only name a kind for the work itself: "analysis + 5-page report" in a project's notes is the project's write-up
   return KINDS.find(k => k.rx.test(ti)) || (t.type === "Reading" || t.type === "Study" ? null : KINDS.find(k => k.rx.test(no) && !(k.g === "write" && (t.type === "Project" || t.type === "Lab")))) || null;
 }
@@ -87,14 +91,16 @@ function lengthHours(t, k){
   const n = String(t.notes || "") + " " + String(t.title || ""), chat = k && k.chat;
   const words = n.match(/(\d[\d,]{1,5})\s*(?:(?:-|to|–)\s*(\d[\d,]{1,5})\s*)?words?\b/i), pages = n.match(/(\d{1,2})\s*(?:(?:-|to|–)\s*(\d{1,2})\s*)?(?:(?:double|single)[- ]spaced\s*)?(?:pages?|pp)\b(?!\.?\s*\d)/i), mins = n.match(/(\d{1,2})\s*-?\s*min(?:ute)?s?\s+(?:presentation|talk|video|speech)/i);
   let h = 0, basis = "";
-  if (words) { const w2 = rangeMid(words[1].replace(/,/g, ""), words[2] && words[2].replace(/,/g, "")); if (w2 >= 100 && w2 <= 20000) { h = chat ? w2 / 500 + 0.25 : w2 / 250 + 1; basis += `, for about ${Math.round(w2).toLocaleString()} words`; } }
-  else if (pages && !/\bread(ing)?\b/i.test(n)) { const p2 = rangeMid(pages[1], pages[2]); if (p2 >= 1 && p2 <= 40) { h = chat ? p2 * 0.6 + 0.3 : p2 * 1.2 + 1; basis += `, for about ${Math.round(p2 * 10) / 10} page${p2 === 1 ? "" : "s"}`; } }
+  // a lab report's pages and words are mostly method, data, tables and figures: about twice the pace of an essay
+  const lab = k && k.k === "labrep";
+  if (words) { const w2 = rangeMid(words[1].replace(/,/g, ""), words[2] && words[2].replace(/,/g, "")); if (w2 >= 100 && w2 <= 20000) { h = chat ? w2 / 500 + 0.25 : lab ? w2 / 500 + 1 : w2 / 250 + 1; basis += `, for about ${Math.round(w2).toLocaleString()} words`; } }
+  else if (pages && !/\bread(ing)?\b/i.test(n)) { const p2 = rangeMid(pages[1], pages[2]); if (p2 >= 1 && p2 <= 40) { h = chat ? p2 * 0.6 + 0.3 : lab ? p2 * 0.5 + 1 : p2 * 1.2 + 1; basis += `, for about ${Math.round(p2 * 10) / 10} page${p2 === 1 ? "" : "s"}`; } }
   if (mins) { const m2 = Number(mins[1]); if (m2 >= 3 && m2 <= 60) { h = Math.max(h, m2 * 0.35 + 2); basis += `, for a ${m2}-minute talk`; } }
   if (h && k && k.x) h *= k.x;
   // finding and reading sources: about 35 minutes each when a number is given, else an hour for "references" or "research"
   const src = n.match(/(\d{1,2})\s+(?:[\w-]+\s+){0,2}(?:sources?|references?|citations?|articles?)\b/i), ns = src ? Number(src[1]) : 0;
   let sh = 0;
-  if (ns >= 1 && ns <= 30) { sh = ns * 0.6; basis += `, with ${ns} sources to find and read`; }
+  if (ns >= 1 && ns <= 30) { sh = ns * (lab ? 0.3 : 0.6); basis += `, with ${ns} sources to find and read`; }
   else if (h && !(k && k.research) && /\b(apa|mla|references?|peer[- ]reviewed|sources?|citations?|research)\b/i.test(n)) sh = 1;
   return {h, sh, basis};
 }
@@ -114,6 +120,15 @@ function priorEstimate(t){
   if (pr && Number(pr[2]) > Number(pr[1]) && Number(pr[2]) - Number(pr[1]) < 300) { const np = Number(pr[2]) - Number(pr[1]) + 1; return {h: np * readPace(t.courseId) / 60 * dm, basis: `${np} pages at ${fmtPace(readPace(t.courseId))} min a page`, k: null, g: "read", kk: "t:Reading"}; }
   // a reading of several chapters
   if (!k && t.type === "Reading") { const ch = String(t.title || "").match(/\bch(?:apters?|s?\.)?\s*(\d{1,2})\s*(?:-|–|&|and|to)\s*(\d{1,2})\b/i); if (ch && Number(ch[2]) > Number(ch[1]) && Number(ch[2]) - Number(ch[1]) < 6) { h = 1.1 * (Number(ch[2]) - Number(ch[1]) + 1); basis = `Typical for ${Number(ch[2]) - Number(ch[1]) + 1} chapters of reading`; } }
+  // homework and problem sets in an upper-level course (not worksheets or online platforms)
+  if (k && (k.k === "hw" || k.k === "pset" || k.k === "mp") && UPPER_COURSE(t.courseId)) { h *= 1.35; basis += " in an upper-level course"; }
+  if (k && k.k === "hw" && UPPER_COURSE(t.courseId) && !/\bexercises?\b/i.test(String(t.title || ""))) { h = Math.max(h, 4.5 * 1.35 * (W ? Math.min(2.2, Math.max(0.5, Math.pow(W / 3, 0.4))) : 1)); basis = basis.replace("a homework set", "a homework set (problem-set size)"); }
+  // a reading with its pages in the title or notes ("20 pages of textbook"), at the course's reading pace; notes to take on it
+  // (graded notes, an outline) roughly double it
+  if (!k && t.type === "Reading") {
+    const pm = (String(t.title || "") + " " + String(t.notes || "")).match(/\b(\d{1,3})\s*(?:-|to|–)?\s*(\d{1,3})?\s*pages?\b/i);
+    if (pm) { const np = rangeMid(pm[1], pm[2]); if (np >= 2 && np <= 300) { const notes = /\bnotes?\b|\boutline\b|\bannotat/i.test(String(t.notes || "") + " " + String(t.title || "")); h = np * readPace(t.courseId) / 60 * (notes ? 1.75 : 1); basis = `${Math.round(np)} pages at ${fmtPace(readPace(t.courseId))} min a page${notes ? ", with notes to take" : ""}`; } }
+  }
   const len = lengthHours(t, k);
   if (len.h) {
     // a stated length says more than the kind; a project's write-up comes on top of the project itself

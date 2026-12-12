@@ -246,16 +246,19 @@ async function simulate(browser, base, p){
     sts.forEach(st => {
       if (st.dropped || st.submitted != null || !st.known && st.due > d) return;
       const it = st.it;
+      // grading noise is tied to the item, not the shared stream: a change in what the app suggests
+      // must not reshuffle the luck on every later item, or runs can't be compared.
+      const N = st.noise || (st.noise = rng("grade:" + p.id + ":" + it.key));
       if (isStudy(st)) {
         if (st.due !== d) return;
         const ratio = Math.min(1.2, st.studied / it.E), s = sick(d);
-        let sc = 100 * (0.42 + 0.5 * P.ability * Math.pow(Math.min(1, ratio), 0.6)) + (R() - 0.5) * 10 + (ratio > 1 ? 3 : 0) - (s ? 8 : 0);
+        let sc = 100 * (0.42 + 0.5 * P.ability * Math.pow(Math.min(1, ratio), 0.6)) + (N() - 0.5) * 10 + (ratio > 1 ? 3 : 0) - (s ? 8 : 0);
         const adj = surprises.find(x => x.kind === "score" && x.title === it.title); if (adj) sc += adj.by;
-        st.submitted = d; st.score = Math.max(20, Math.min(100, sc)); st.returnDay = d + 4 + Math.floor(R() * 5); st.ratio = r2(ratio);
+        st.submitted = d; st.score = Math.max(20, Math.min(100, sc)); st.returnDay = d + 4 + Math.floor(N() * 5); st.ratio = r2(ratio);
         return;
       }
-      const qual = () => 100 * (0.62 + 0.36 * P.ability) + (R() - 0.5) * 10;
-      if (st.completeDay != null && st.completeDay <= lastDay(st)) { st.submitted = Math.min(d, st.due); st.score = Math.min(100, qual()); st.returnDay = st.submitted + 4 + Math.floor(R() * 6); return; }
+      const qual = () => 100 * (0.62 + 0.36 * P.ability) + (N() - 0.5) * 10;
+      if (st.completeDay != null && st.completeDay <= lastDay(st)) { st.submitted = Math.min(d, st.due); st.score = Math.min(100, qual()); st.returnDay = st.submitted + 4 + Math.floor(N() * 6); return; }
       if (st.due === d) {
         const frac = st.prog / it.E;
         if (it.late === "none" || !it.late && it.exam) { st.submitted = d; st.partial = frac < 1; st.missed = frac < 0.3; st.score = st.missed ? 0 : Math.min(100, qual() * Math.min(1, frac * 1.1)); st.returnDay = d + 5; }

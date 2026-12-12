@@ -8,8 +8,10 @@ const f = x => (Math.round(x * 100) / 100).toFixed(2).padStart(6);
 (async () => {
   const env = await start();
   try {
-    const items = real.map(it => Object.assign({}, it, {course: String(it.course || "GEN").replace(/^(stanford|princeton|berkeley|uw|cmu|harvard|mit|cornell|uiuc|umich|brown)\s+/i, "").replace(/\s+/g, "")}));
-    const tasks = items.map((it, i) => task("r" + i, it)), est = await estimates(env, tasks, tasks.map(t => t.id));
+    // each course as a student would name it in the app: the course's own name (minus the school), one course per name
+    const items = real.map(it => Object.assign({}, it)), names = [...new Set(items.map(it => String(it.course || "General")))];
+    const courses = names.map((nm, i) => { const short = nm.replace(/^(Rose-Hulman|SDSU|MIT|Yale|Harvard|MSU Denver|Stanford|UC Berkeley|Purdue)\s+/i, ""), m = short.match(/^([A-Z][A-Z/&]*\s?\d{2,4}[A-Z]?)\s*(.*)$/); return {id: "c" + i, name: m ? (m[2] || m[1]) : short, code: m ? m[1] : "", color: "#3B6FE0"}; });
+    const tasks = items.map((it, i) => Object.assign(task("r" + i, it), {courseId: "c" + names.indexOf(String(it.course || "General"))})), est = await estimates(env, tasks, tasks.map(t => t.id), null, courses);
     let n = 0, inside = 0, nSpread = 0, overlap = 0, logs = [], rows = [], byKind = {};
     items.forEach((it, i) => {
       const e = est[i], E = e.E, mid = Number(it.took.mid), ms = it.type === "Exam" || it.type === "Quiz";
@@ -19,7 +21,7 @@ const f = x => (Math.round(x * 100) / 100).toFixed(2).padStart(6);
       if (has) { nSpread++; if (E >= it.took.lo && E <= it.took.hi) inside++; if (hi >= it.took.lo && lo <= it.took.hi) overlap++; }
       const k = (e.basis.match(/^Typical for (an? )?([^,]+)/) || [])[2] || (ms ? "exam study" : "other");
       (byKind[k] = byKind[k] || []).push(Math.log(q));
-      rows.push(`${it.title.slice(0, 34).padEnd(34)} ${String(it.course).slice(0, 10).padEnd(10)} took ${f(mid)}${has ? ` (${it.took.lo}-${it.took.hi})` : ""} n=${it.took.n || "?"}  app ${f(E)}${ms ? " (study)" : ` (${e.range})`}  x${q.toFixed(2)}${has ? (E >= it.took.lo && E <= it.took.hi ? " IN" : q < 1 ? " LOW" : " HIGH") : ""}  | ${ms ? "" : e.basis.slice(0, 80)}`);
+      rows.push(`${it.title.slice(0, 34).padEnd(34)} ${String(it.course).replace(/^(Rose-Hulman|SDSU|MIT|Yale|Harvard|MSU Denver|Stanford|UC Berkeley|Purdue)\s+/i, "").slice(0, 14).padEnd(14)} took ${f(mid)}${has ? ` (${it.took.lo}-${it.took.hi})` : ""} n=${it.took.n || "?"}  app ${f(E)}${ms ? " (study)" : ` (${e.range})`}  x${q.toFixed(2)}${has ? (E >= it.took.lo && E <= it.took.hi ? " IN" : q < 1 ? " LOW" : " HIGH") : ""}  | ${ms ? "" : e.basis.slice(0, 80)}`);
     });
     rows.forEach(r => console.log(r));
     const gm = a => Math.exp(a.reduce((s, x) => s + x, 0) / a.length), ae = a => Math.exp(a.reduce((s, x) => s + Math.abs(x), 0) / a.length);
