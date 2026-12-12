@@ -92,7 +92,8 @@ async function plan(browser, s){
     // midterm in 2 days that's a little short of study (put off, it waits until the midterm is past, 20% a day; and the hours of
     // study it costs are the last ones, which add the least) (Ben's Photo Assignment 8 went 4 days late to the Macro midterm's study)
     const s6 = seed([{id: "ph", title: "Photo Assignment 8", courseId: "wr", type: "Assignment", due: plus(1), time: "11:00", hours: 1.5, weight: 5, late: "penalty", latePen: 20, status: "todo"}]);
-    s6.tasks[0] = Object.assign({}, s6.tasks[0], {title: "Macro Midterm", weight: 20, pct: 50});
+    // (a little short: rated 65% ready, with 3 hours of study logged)
+    s6.tasks[0] = Object.assign({}, s6.tasks[0], {title: "Macro Midterm", weight: 20, pct: 65, focusMin: 180});
     s6.courses.forEach(c => { c.meetings = [{id: c.id + "m", kind: "Lecture", days: [1, 2, 3, 4, 5], start: c.id === "math" ? "09:00" : c.id === "bio" ? "11:00" : "14:00", end: c.id === "math" ? "10:50" : c.id === "bio" ? "12:50" : "15:30"}]; c.classDates = {from: plus(-30), until: plus(60)}; });
     s6.settings.dailyHours = 2.5;
     ({P, errs} = await plan(browser, s6));

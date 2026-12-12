@@ -9958,6 +9958,8 @@ function pagesText(t){
    (92-accuracy.js) multiplies it. Kinds, first match wins: {k, g the group pace is learned in, h hours at weight w, a label,
    write: formal writing (words and pages count at a writing pace), chat: informal writing (a quicker pace)} */
 const KINDS = [
+  // (a paper's topic proposal is a paragraph or a page on what it will be about, not the paper: "Research Paper: Topic Proposal")
+  {k: "topic", rx: /\btopic\s+(proposal|approval|selection|statement)\b|\bthesis\s+statement\b/i, g: "write", h: 2.5, w: 10, label: "a topic proposal", write: true},
   {k: "annbib", rx: /annotated\s+bib/i, g: "write", h: 5, w: 10, label: "an annotated bibliography", write: true},
   {k: "litrev", rx: /\blit(erature)?\.?\s+review\b/i, g: "write", h: 12, w: 15, label: "a literature review", write: true, research: true},
   {k: "research", rx: /\bresearch\s+(paper|essay|report)\b|\bterm\s+paper\b/i, g: "write", h: 14, w: 20, label: "a research paper", write: true, research: true},
@@ -14762,17 +14764,20 @@ function examReadiness(t){
   if (t.id) XR_CACHE.m[ck] = out;
   return out;
 }
-/* How far readiness moves the study still to plan: a share of the exam's study taken off (up to 1), or added (down to -0.2).
+/* How far readiness moves the study still to plan: the share of the exam's study it counts as done (up to 1), or as missing
+   (down to -0.2: a little more study). b is the share that study logged before the evidence would count for on its own.
    The study an exam is given (effortOf) is what a typical student needs, and a typical student isn't starting from nothing: they
-   have been to class, and a practice quiz taken cold scores well above zero. So readiness counts against that typical start
-   (READY_START): at it, the study stays as it is; above it, study comes off in proportion (all of it at 100%); clearly below it,
-   a little more is planned. And it counts by how much there is to go on, since a score is a noisy reading of what you know:
+   have been to class, and a practice quiz taken cold scores well above zero. So readiness is read against that typical start
+   (READY_START), moved up by the study logged (each hour logged is an hour done), and the evidence then pulls that expectation
+   toward what it shows, by how much there is to go on, since a score is a noisy reading of what you know:
    - quizzes by their questions (first tries; see examReadiness), flashcards by half the cards studied (they test recall, not
-     the exam's problems): weight n / (n + 15), never above 0.85 (a quiz never covers all of an exam)
-   - how ready you feel weighs 0.3: students tend to rate themselves above what their marks show (Dunlosky & Rawson 2012)
-   The reading moves from the typical start toward what the evidence says by that weight. One 10-question quiz at 9/10 takes
-   about a quarter off; feeling 80% ready, about a fifth; a deck known well and three quizzes at 85%, about half; a quiz at 3/10
-   adds a little. Study already logged counts on its own (examStudyTasks). An Exam Prep plan's readiness is its own. */
+     the exam's problems): weight n / (n + 10), never above 0.9 (a quiz never covers all of an exam)
+   - how ready you feel weighs 0.5: it often reflects study the app never saw, but students tend to rate themselves above
+     what their marks show (Dunlosky & Rawson 2012)
+   For a 9-hour midterm with nothing logged: one 5-question quiz at 5/5 takes about a third off; one 10-question quiz at 9/10,
+   about 4 hours; feeling 80% ready, about a third; a deck known well and three quizzes at 85%, two thirds; a quiz at 3/10
+   adds a little. Study logged after the evidence comes off on top of it (examStudyTasks). An Exam Prep plan's readiness is
+   its own. Tested against simulated students in DO-THIS-NEXT-REVIEW.md section 8. */
 const READY_START = 0.3;
 function readyForPlan(r, b){
   b = Math.max(0, Math.min(1, Number(b) || 0));
@@ -16111,7 +16116,7 @@ function examStudyTasks(today){
     if (!(h >= 0.25)) return;
     out.push({id: XS_ID + ex.id, title: "Study for " + ex.title, type: "Study", courseId: ex.courseId || "", due: ex.due, time: ex.time || "", start: addDays(ex.due, -L.days),
       status: "todo", priority: ex.priority || "med", hours: Math.round(h * 4) / 4, rankW: weightOf(ex), difficulty: ex.difficulty || "med", late: "unknown", notes: "",
-      checklist: [], dependsOn: [], history: ex.history || [], focusMin: 0, pct: 0, prepFor: ex.id, xs: {id: ex.id, lead: L, eff}});
+      checklist: [], dependsOn: [], history: ex.history || [], focusMin: 0, pct: 0, prepFor: ex.id, xs: {id: ex.id, lead: L, eff, logged}});
   });
   return out;
 }
@@ -16221,7 +16226,9 @@ const studyCurve = r => Math.pow(Math.max(0, Math.min(1, r)), 0.6);
 // how long tonight's study can run: the full EVE_CRAM for a test worth 10% or more, less for a smaller one (a 5% quiz gets
 // 1h 15m), so a small quiz doesn't take the evening from bigger work and tests later in the week
 const cramOf = x => Math.max(0.5, Math.floor(Math.min(EVE_CRAM, EVE_CRAM * (Number(x.W) || 0) / 10) * 4 + 1e-9) / 4);
-const eveReady = x => { const s = x && x.t && x.t.xs; if (!s) return 1; const e = Number(s.eff) || 0; return Math.max((s.lead && (s.lead.cut != null ? s.lead.cut : s.lead.p)) || 0, e > 0 ? 1 - x.R / e : 0); };
+// (ready: what readiness counts as done, or the study planned for it already logged: the night before, hours put in beat a
+// cram even when a quiz says there's more to learn)
+const eveReady = x => { const s = x && x.t && x.t.xs; if (!s) return 1; const e = Number(s.eff) || 0; return Math.max((s.lead && (s.lead.cut != null ? s.lead.cut : s.lead.p)) || 0, Number(s.logged) || 0, e > 0 ? 1 - x.R / e : 0); };
 /* Today's Plan is worked out once per change. Any save, any request to redraw, a new minute or a different copy of your data
    (another tab's, the app tour's example) works it out again; in between, everything that reads the plan (the redraw right
    after a tick, the widget feed, Do This Next) gets the same one instead of planning the whole term again. */

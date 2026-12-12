@@ -41,11 +41,11 @@ async function studyLeft(browser, s){
     ok(base.R >= 5, "with nothing to go on, the midterm has its full study: " + base.R + "h");
     // one 5-question quiz at 5/5 used to take all of it
     const q5 = await studyLeft(browser, seed({readyDecks: ["dk"]}, [deck([], [{at: at(1), score: 5, total: 5, ai: true, qz: "q1"}])]));
-    ok(q5.R >= base.R * 0.7 && q5.R < base.R, "one 5-question quiz at 5/5 takes a little off, not all of it: " + q5.R + " of " + base.R);
+    ok(q5.R >= base.R * 0.6 && q5.R < base.R * 0.8, "one 5-question quiz at 5/5 takes about a third off, not all of it: " + q5.R + " of " + base.R);
     ok(q5.why.some(r => /100% ready/.test(r)), "and the plan still says what the quiz showed: " + JSON.stringify(q5.why));
     // feeling ready, with nothing measured
     const feel = await studyLeft(browser, seed({pct: 80}));
-    ok(feel.R >= base.R * 0.75 && feel.R <= base.R * 0.85, "feeling 80% ready takes about a fifth off: " + feel.R + " of " + base.R);
+    ok(feel.R >= base.R * 0.55 && feel.R <= base.R * 0.75, "feeling 80% ready takes about a third off: " + feel.R + " of " + base.R);
     // a retaken quiz counts once, by its first try
     const once = await studyLeft(browser, seed({readyDecks: ["dk"]}, [deck([], [{at: at(2), score: 5, total: 10, ai: true, qz: "q1"}])]));
     const again = await studyLeft(browser, seed({readyDecks: ["dk"]}, [deck([], [{at: at(2), score: 5, total: 10, ai: true, qz: "q1"}, {at: at(2) + 6e4, score: 8, total: 10, ai: true, qz: "q1"}, {at: at(1), score: 10, total: 10, ai: true, qz: "q1"}])]));

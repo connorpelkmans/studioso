@@ -448,28 +448,30 @@ It was blended with the self-rating by the amount of evidence, but with no self-
 | Evidence (25% midterm, 9h of study) | Study left before | Study left now |
 |---|---|---|
 | Nothing | 9h | 9h |
-| One 10-question quiz at 9/10 | 1h | 6h |
-| One 5-question quiz at 5/5 | **none** | 6.75h |
-| The same quiz retaken until 10/10 (first try 5/10) | 2h | 8h |
-| Feels 80% ready, nothing measured | 1.75h | 7h |
-| 40 flashcards, mostly mastered | 1.75h | 5.25h |
-| 40 cards mastered + three quizzes at 85% | 1.5h | 3.75h |
-| Cards barely known + a quiz at 3/10 | 6.25h | 9h |
+| One 10-question quiz at 9/10 | 1h | 5h |
+| One 5-question quiz at 5/5 | **none** | 6h |
+| The same quiz retaken until 10/10 (first try 5/10) | 2h | 7.75h |
+| Feels 80% ready, nothing measured | 1.75h | 5.75h |
+| 40 flashcards known well + three quizzes at 85% | 1.5h | 3h |
+| Cards barely known + a quiz at 3/10 | 6.25h | 8.75h |
+| Quiz at 9/10, then 2h of study logged | 1h | 3h |
 
-Four problems:
+Five problems:
 
 1. **Thin evidence moved it all the way.** One short quiz could remove all the study.
 2. **A retake counted as new evidence.** A retaken quiz mostly shows the student remembers those questions.
 3. **Self-ratings counted at face value.** Students tend to rate themselves above what their marks show (Dunlosky & Rawson 2012).
 4. **Readiness was measured against zero.** The study estimate is for a typical student who has been to class, so it already assumes some knowledge. A practice quiz taken cold scores well above zero, and all of that score was taken off the study.
+5. **Readiness and study logged didn't add up.** The plan took the larger of the two, so study done after a quiz was ignored until it outgrew what the quiz showed.
 
 ### What changed (`src/js/01-helpers.js` `readyForPlan`, `src/js/01-board.js` `examLead`/`examStudyTasks`)
 
 - **Readiness counts against a typical start (30%).** At that level the study is unchanged. Above it, study comes off in proportion, all of it at 100%. Clearly below it, up to 20% more is planned.
+- **Logged study and evidence combine.** Each hour logged counts as an hour done. A quiz, flashcards or a self-rating is a reading of what was known when it was taken: it pulls what the logged study predicts toward what it shows, as far as it can be trusted. Study logged after it comes off on top. A self-rating with no date is taken as read now.
 - **Evidence counts by how much there is.**
   - Quiz questions count individually, first tries only. Flashcards count at half the cards studied, because they test recall rather than the exam's problems.
-  - The weight is n / (n + 15), never above 0.85, because a quiz never covers a whole exam.
-  - How ready the student feels weighs 0.3.
+  - The weight is n / (n + 10), never above 0.9, because a quiz never covers a whole exam.
+  - How ready the student feels weighs 0.5. It often reflects study the app never saw, but students tend to rate themselves above what their marks show.
 - **A retaken quiz counts once, by its first try.** Quiz results now carry their quiz's id, and a deck's quiz from its cards is known by deck and day.
 - **The plan says why study remains.** When readiness is high but the evidence is thin, the plan explains why the study is still there: "…put you at 100% ready, but that's from a little practice so far, so some of the study stays planned…".
 - **The eve-of-exam cap and the study's start date use the same hedged figure.**
@@ -488,7 +490,57 @@ The simulation gives each test a hidden **prior knowledge** and gives each stude
 
 The app can only see that evidence.
 
-READY_RESULTS
+The truth for each test is the study the student still needs to reach full marks on what the test covers: what a typical student needs, less what they already knew and what they have studied (logged or not). "Study-left error" compares the app's figure with that truth on each of the 10 days before each test, in hours. Ten students, one semester each, two batches of five (seeded, so each version sees the same students and the same chances).
+
+**All ten students:**
+
+| Version | Study-left error | of it, too much | too little | Exam average | Coursework lost | Mean course grade | Judge agrees |
+|---|---|---|---|---|---|---|---|
+| Original app | 2.08h | 0.57h | 1.51h | 77.9 | 396 | 79.03 | 903/955 |
+| After the DTN fixes (old readiness) | **1.78h** | 0.44h | 1.34h | 77.9 | 358 | **80.04** | 909/955 |
+| Typical start, hedged (weights n/(n+10), feel 0.5) | 1.91h | 1.24h | 0.67h | 78.3 | 372 | 79.88 | 911/956 |
+| … with self-ratings at 0.8 | 1.86h | 1.15h | 0.71h | 78.3 | 370 | 79.91 | 910/953 |
+| **Final**: + logged study and evidence combined | 1.82h | 1.20h | **0.62h** | **78.4** | 378 | 79.74 | 909/953 |
+| Final with self-ratings at 0.8 | 1.81h | 1.12h | 0.68h | 78.4 | 373 | 79.84 | 912/953 |
+
+Coursework lost is the grade weight lost on everything that isn't a test (late, partial or missing), summed over the ten students.
+
+**With self-ratings twice as noisy** (`DTN_FEEL_SD=2`, nearer the weak link between how ready students feel and their marks that studies report):
+
+| Version | Study-left error | too much | too little | Mean course grade | Judge agrees |
+|---|---|---|---|---|---|
+| Old readiness | 1.93h (+0.15) | 0.52h | 1.41h | 79.90 | 905/954 |
+| Final | 1.98h (+0.16) | 1.29h | 0.69h | 79.75 | 906/951 |
+| Final with self-ratings at 0.8 | 2.03h (+0.22) | 1.25h | 0.78h | 79.93 | 910/953 |
+
+**Per student, old readiness → final:**
+
+| Student | Evidence they give | Study-left error | Exam average | Course grade |
+|---|---|---|---|---|
+| Maya | feel, quizzes, cards | 2.85 → 1.42h | 82.5 → 82.9 | 86.1 → 87.1 |
+| Devon | feel, quizzes, cards | 3.82 → 2.98h | 82.9 → 83.6 | 85.1 → 85.3 |
+| Lena | feel, quizzes | 1.61 → 1.14h | 87.5 → 87.6 | 89.6 → 89.7 |
+| Priya | feel, quizzes | 0.82 → 0.37h | 88.3 → 88.3 | 91.9 → 91.9 |
+| Jake | feel (+20 overconfident), short quizzes he retakes | 1.53 → 1.08h | 67.7 → 68.4 | 62.5 → 61.3 |
+| Tomás | feel | 2.12 → 2.52h | 81.5 → 82.6 | 86.5 → 86.8 |
+| Sofia | feel (+15), cards | 1.36 → 1.62h | 55.4 → 55.4 | 49.1 → 49.1 |
+| Aisha | feel, quizzes, cards | 1.17 → 1.87h | 83.3 → 83.4 | 87.6 → 86.5 |
+| Ben | feel (+15), short quizzes he retakes | 2.35 → 4.26h | 71.0 → 72.1 | 77.2 → 74.9 |
+| Marcus | feel | 2.54 → 4.71h | 79.4 → 79.4 | 84.8 → 84.8 |
+
+What this shows:
+
+- **The original rule under-planned, and the change halves that.** Too little study planned fell from 1.34h to 0.62h per check, and every student's exam average is the same or higher (78.0 → 78.4 on average). The students it helps most give real evidence: Maya's error halved, Devon's under-planning fell by more than a quarter.
+- **It over-plans more,** 0.44h → 1.20h. Overall the error is about the same (1.78h → 1.82h), and the mean grade is 0.3 lower. Two causes:
+  - **Study the app never sees.** Marcus and Tomás study a lot without logging it, and only their self-rating shows it. The old rule took the rating at face value, which happened to be right for them. Trusting self-ratings more (0.8) narrows this a little but does worst when ratings are noisy, so 0.5 stays.
+  - **The starting estimate.** For strong students (Aisha, Ben), the exam's study estimate is above what they need. The old rule hid that by reading a 57% quiz as 57% of the study done. Getting this right means learning each student's exam study from their past exams, which is a separate change.
+- **The grade dips are mostly not the plan.** Ben's (77.2 → 74.9) is a photo assignment and a reading response handed in late. The app ranked both above exam study every day in both versions; Ben didn't do them. Jake's is a topic proposal: the app ranked it second in both versions.
+- **Thin evidence no longer decides everything.** One short quiz, a retake, or a self-rating alone used to clear the study. The simulation gives few such cases, so this protection mostly doesn't show in the averages. It shows in the cases above, and Jake (short quizzes he retakes) has the clearest drop in error (1.53h → 1.08h).
+
+A first version (no typical start: evidence shrunk toward zero readiness, self-rating weight 0.25) made things worse: 1.44h → 1.93h on an earlier version of this simulation. It double-counted what a typical student already knows, which is what led to the typical start.
+
+Also fixed along the way: "Research Paper: Topic Proposal" was estimated as a research paper (15.5h for a 1.5h task). Topic proposals and thesis statements now have their own kind (2.5h at 10% of the grade).
+
 
 ## How to rerun
 
@@ -503,5 +555,7 @@ DTN_STUDENTS=aisha,ben node tests/dtn-sim.e2e.js             # any subset; round
 node tests/dtn-sim/judge.js /tmp/dtn --show                  # the ideal pick at every open, and each mismatch
 for t in exam-squeeze left-due sim-fixes board-fixes cat-series; do node tests/$t.e2e.js; done
 ```
+
+The readiness evidence is on by default: `DTN_READY=0` turns it off, and `DTN_FEEL_SD=2` makes self-ratings twice as noisy. `node tests/readiness-cut.e2e.js` checks the hours in the table at the top of section 8.
 
 Run the simulation alone, with `DTN_PAR=4` or fewer: next to other browser tests it runs out of memory ("Target crashed" or reload timeouts) and the results are not valid.

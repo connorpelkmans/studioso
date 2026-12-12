@@ -37,6 +37,8 @@ function pagesText(t){
    (92-accuracy.js) multiplies it. Kinds, first match wins: {k, g the group pace is learned in, h hours at weight w, a label,
    write: formal writing (words and pages count at a writing pace), chat: informal writing (a quicker pace)} */
 const KINDS = [
+  // (a paper's topic proposal is a paragraph or a page on what it will be about, not the paper: "Research Paper: Topic Proposal")
+  {k: "topic", rx: /\btopic\s+(proposal|approval|selection|statement)\b|\bthesis\s+statement\b/i, g: "write", h: 2.5, w: 10, label: "a topic proposal", write: true},
   {k: "annbib", rx: /annotated\s+bib/i, g: "write", h: 5, w: 10, label: "an annotated bibliography", write: true},
   {k: "litrev", rx: /\blit(erature)?\.?\s+review\b/i, g: "write", h: 12, w: 15, label: "a literature review", write: true, research: true},
   {k: "research", rx: /\bresearch\s+(paper|essay|report)\b|\bterm\s+paper\b/i, g: "write", h: 14, w: 20, label: "a research paper", write: true, research: true},

@@ -302,17 +302,20 @@ function examReadiness(t){
   if (t.id) XR_CACHE.m[ck] = out;
   return out;
 }
-/* How far readiness moves the study still to plan: a share of the exam's study taken off (up to 1), or added (down to -0.2).
+/* How far readiness moves the study still to plan: the share of the exam's study it counts as done (up to 1), or as missing
+   (down to -0.2: a little more study). b is the share that study logged before the evidence would count for on its own.
    The study an exam is given (effortOf) is what a typical student needs, and a typical student isn't starting from nothing: they
-   have been to class, and a practice quiz taken cold scores well above zero. So readiness counts against that typical start
-   (READY_START): at it, the study stays as it is; above it, study comes off in proportion (all of it at 100%); clearly below it,
-   a little more is planned. And it counts by how much there is to go on, since a score is a noisy reading of what you know:
+   have been to class, and a practice quiz taken cold scores well above zero. So readiness is read against that typical start
+   (READY_START), moved up by the study logged (each hour logged is an hour done), and the evidence then pulls that expectation
+   toward what it shows, by how much there is to go on, since a score is a noisy reading of what you know:
    - quizzes by their questions (first tries; see examReadiness), flashcards by half the cards studied (they test recall, not
-     the exam's problems): weight n / (n + 15), never above 0.85 (a quiz never covers all of an exam)
-   - how ready you feel weighs 0.3: students tend to rate themselves above what their marks show (Dunlosky & Rawson 2012)
-   The reading moves from the typical start toward what the evidence says by that weight. One 10-question quiz at 9/10 takes
-   about a quarter off; feeling 80% ready, about a fifth; a deck known well and three quizzes at 85%, about half; a quiz at 3/10
-   adds a little. Study already logged counts on its own (examStudyTasks). An Exam Prep plan's readiness is its own. */
+     the exam's problems): weight n / (n + 10), never above 0.9 (a quiz never covers all of an exam)
+   - how ready you feel weighs 0.5: it often reflects study the app never saw, but students tend to rate themselves above
+     what their marks show (Dunlosky & Rawson 2012)
+   For a 9-hour midterm with nothing logged: one 5-question quiz at 5/5 takes about a third off; one 10-question quiz at 9/10,
+   about 4 hours; feeling 80% ready, about a third; a deck known well and three quizzes at 85%, two thirds; a quiz at 3/10
+   adds a little. Study logged after the evidence comes off on top of it (examStudyTasks). An Exam Prep plan's readiness is
+   its own. Tested against simulated students in DO-THIS-NEXT-REVIEW.md section 8. */
 const READY_START = 0.3;
 function readyForPlan(r, b){
   b = Math.max(0, Math.min(1, Number(b) || 0));
