@@ -141,10 +141,22 @@ Each of the 12 sets was graded with the app's real check prompt (`SYS` + `QNOTE`
 
 So with the free on-device AI, a student who explains something wrongly can be told they got it right. That's worse than the shallow questions.
 
-## Recommendations (not done)
+## What was done about the grading
 
-- **Be careful what the on-device grade is used for.** Options, roughly from least to most change: say on the result that the AI on this device can miss mistakes; don't offer the one-tap confidence change from an on-device check; or keep the on-device AI to writing the questions and the student's own self-check, with grading on Pro. This is a product decision, so it's not made here.
-- **Pro is worth it for this feature**, for the questions (93% useful against 38%) and even more for the grading. If the paywall says so, an honest version is: "Pro writes questions from your assignments and catches what you get wrong."
+**The AI on this device no longer grades.** Gemma still writes the questions (up to 5). After answering, the student checks themselves:
+
+- Each answer is shown next to what their own material says about that question: the card or quiz question it came from, or the paragraph of their note or study guide that shares the most words with the question (at least two, so a single common word doesn't pick the wrong passage).
+- They mark each one **Got It**, **Partly** or **Missed It**. Every one Got It is Strong; half or more (a Partly counts half) is OK; less is Shaky. That's recorded as the topic's confidence, marked as a self-check (`tbChecks[topic].self`).
+- What wasn't Got It can become draft cards: the question, with what the material says as the answer.
+- Nothing is graded by AI, so nothing false can be marked right.
+- The check against general knowledge is hidden on device, because it's an AI check with no material to compare against.
+- On the free plan, the self-check uses the exam's free check like before. Going back to change answers before marking doesn't use it twice.
+
+**Studyboard AI Pro keeps the real check, and the free path says so.** After a self-check, students without Pro see "Not sure you got it right?", saying that Studyboard AI Pro reads each answer against their material, catches what they got wrong, and makes the cards to fix it. Its button opens the Pro sheet. A Pro result now says "Checked by Studyboard AI Pro against your material". A Pro student whose AI has run out for the day and falls back to the device gets the self-check without the pitch. A student's own Gemini key still gets the AI check.
+
+Tested in `tests/teach-back-topics.e2e.js` (case 8, with Chrome's built-in model stood in for): the questions come from the device with no fit field; the general-knowledge option is gone; each answer shows beside its card; See How You Did waits for every mark; nothing is sent to an AI for grading; 1 Got It, 1 Partly and 1 Missed It records OK as a self-check; the Pro pitch shows and opens Pro.
+
+Not done: changing the paywall copy itself. The pitch above sits inside Teach It Back, where the student has just checked their own answers.
 
 ## Limits of this test
 

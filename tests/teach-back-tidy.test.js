@@ -31,20 +31,24 @@ ok(!sameQ("Why does velocity matter for a falling ball?", "Why does acceleration
 ok(!sameQ("How did the Wagner Act change workers' bargaining power?", "How did the FDIC stop bank runs?"), "different questions");
 
 // the AI on this device isn't asked whether the material fits the topic: no fit field, and no rule about one
-// (the replaces below would silently stop working if the prompt's wording changed)
+// (the replace below would silently stop working if the prompt's wording changed). It doesn't grade answers at all.
 {
   const grab = re => { const m = SRC.match(re); assert.ok(m, "not found: " + re); return m[0]; };
-  const X = new Function([grab(/const SCHEMA = [\s\S]*?const SCHEMA_DEV = noFit\(SCHEMA\);/), grab(/const QNOTE = .*;/), grab(/const QSCHEMA = [\s\S]*?required: \["fit", "questions"\]\};/), grab(/const QFIT_SYS = [\s\S]*?Return JSON only\.";/), grab(/const qsysFor = .*;/)].join("\n")
-    + "\nreturn {SCHEMA, SYS, FIT_SYS, SCHEMA_DEV, noFit, QSCHEMA, QFIT_SYS, qsysFor};")();
-  ok(X.SYS.includes(X.FIT_SYS) && /'fit'/.test(X.SYS), "the check's prompt has the fit rule");
-  ok(!/'fit'|'about'/.test(X.SYS.replace(X.FIT_SYS, "")), "on this device the check's prompt has none");
-  ok(!("fit" in X.SCHEMA_DEV.properties) && !("about" in X.SCHEMA_DEV.properties) && !X.SCHEMA_DEV.required.includes("fit") && "fit" in X.SCHEMA.properties, "on this device the check's schema has no fit");
+  const X = new Function([grab(/const noFit = .*;/), grab(/const QSCHEMA = [\s\S]*?required: \["fit", "questions"\]\};/), grab(/const QFIT_SYS = [\s\S]*?Return JSON only\.";/), grab(/const qsysFor = .*;/)].join("\n")
+    + "\nreturn {noFit, QSCHEMA, QFIT_SYS, qsysFor};")();
   for (const N of [3, 5]) {
     const q = X.qsysFor(N);
     ok(q.includes(X.QFIT_SYS) && !/'fit'|'about'/.test(q.replace(X.QFIT_SYS, "")), `questions (${N}): the fit rule comes out on this device`);
   }
   const qd = X.noFit(X.QSCHEMA);
-  ok(!("fit" in qd.properties) && !qd.required.includes("fit") && qd.required.includes("questions"), "on this device the question schema has no fit, and still needs questions");
+  ok(!("fit" in qd.properties) && !("about" in qd.properties) && !qd.required.includes("fit") && qd.required.includes("questions"), "on this device the question schema has no fit, and still needs questions");
 }
-
+// checking yourself: the part of a note that answers the question
+{
+  const grab = re => { const m = SRC.match(re); assert.ok(m, "not found: " + re); return m[0]; };
+  const {passage} = new Function(["const clip = (s, n) => String(s).slice(0, n);", SRC.match(/const QSAME = [\s\S]*?const qWords = .*;/)[0], grab(/function passage\(text, q\)\{[\s\S]*?\n\}/)].join("\n") + "\nreturn {passage};")();
+  const note = "## Bone cells\nOsteoblasts build new bone matrix. Osteoclasts break bone down.\n\n## Calcium\nPTH raises blood calcium by making osteoclasts break down bone. Calcitonin lowers it.";
+  ok(/PTH raises blood calcium/.test(passage(note, "How does PTH raise blood calcium?")), "the paragraph about the question");
+  eq(passage(note, "Why did the New Deal fail?"), "", "nothing that matches: nothing");
+}
 console.log(`teach-back-tidy: ${n} checks passed`);

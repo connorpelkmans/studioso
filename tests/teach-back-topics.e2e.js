@@ -17,7 +17,7 @@ const EXPLAIN = "Kinematics is about how things move. Velocity is how fast somet
 const isQ = ctx => /short exam-style questions/.test(JSON.stringify(ctx.aiCalls[ctx.aiCalls.length - 1] || {}));
 // the question writer and the check each get their own reply; search-by-meaning vectors come from the words in each text
 async function mk(browser, o = {}){
-  const r = await F.mk(browser, o.w || 1280, o.h || 800, {ai: true, seed: o.seed, free: !!o.free}), c = r.ctx;
+  const r = await F.mk(browser, o.w || 1280, o.h || 800, {ai: o.ai !== false, seed: o.seed, free: !!o.free, init: o.init}), c = r.ctx;
   c.qReply = QREPLY; c.reply = REPLY; c.embeds = 0;
   Object.defineProperty(c, "aiReply", {configurable: true, get: () => () => isQ(c) ? c.qReply : c.reply, set: () => {}});
   await c.route(/batchEmbedContents/, route => {
@@ -146,6 +146,45 @@ const topic = async (page, tid) => (await F.exam(page)).prep.topics.find(t => t.
       ok(/Write 5 short/.test(qCall), "the AI is asked for 5, not 30");
       ok(await F.noHScroll(page), "no horizontal scroll at 390 (free)");
       ok(page.errs.length === 0, "no console errors (free): " + page.errs.join(" | "));
+      await ctx.close();
+    }
+    // 8. The AI on this device (no key; Chrome's built-in model stood in for): it writes the questions, and the student checks their
+    //    own answers against their material. It never grades: in testing a small model credited facts the student never wrote.
+    {
+      const fake = () => { window.__SB_TEST = true; window.__SB_ADULT = true; window.__SB_DEV16 = true; window.__SB_DEVICE_AI_TEST = true; const log = window.__dev = [];
+        window.LanguageModel = {availability: async () => "available", create: async o => { const system = ((o.initialPrompts || [])[0] || {}).content || "";
+          return {contextWindow: 8000, contextUsage: 200, destroy(){}, async prompt(input, po){ const sch = JSON.stringify(po && po.responseConstraint || {}); log.push({system, schema: sch});
+            if (/short exam-style questions/.test(system)) return JSON.stringify({questions: [{q: "Why does a ball thrown straight up have zero velocity at the top?", source: "S1"}, {q: "How do you find displacement from a velocity-time graph?", source: "S2"}, {q: "A car speeds up from rest. What does its acceleration tell you?", source: "S3"}]});
+            return "{}"; }}; }}; };
+      const {ctx, page} = await mk(browser, {w: 390, h: 844, ai: false, init: [fake]});
+      await page.evaluate(() => localStorage.setItem("studyboard:tbQn", "10"));
+      await openTopic(page, "t1"); await page.waitForSelector(".tb-a", {timeout: 8000}).catch(() => {});
+      ok(await page.locator(".tb-a").count() === 3, "the AI on this device writes the questions");
+      ok(await page.locator('.tb-qc [data-tb="qn"]').count() === 2 && /Up to 5 with the AI on this device/.test(await dlgText(page)), "at most 5 questions, and it says why");
+      const qAsk = (await page.evaluate(() => window.__dev)).find(x => /short exam-style questions/.test(x.system));
+      ok(qAsk && !/"fit"/.test(qAsk.schema) && !/'fit'/.test(qAsk.system), "the questions are asked for with no fit field or rule");
+      ok(await page.locator('#dlg [data-tb="general"]').count() === 0, "no check against general knowledge (that's an AI check)");
+      ok(/Check My Answers/.test(await page.locator('[data-tb="check"]').innerText()), "the button says Check My Answers");
+      const A = ["At the top the ball stops for an instant before it falls back, because gravity has slowed it to zero.", "You take the area under the line.", "Not sure, it means it goes faster maybe."];
+      for (let i = 0; i < 3; i++) await page.fill("#tbA" + i, A[i]);
+      await page.click('[data-tb="check"]'); await page.waitForTimeout(300);
+      ok(await page.locator(".tb-self .tb-q").count() === 3 && /Check Yourself/.test(await dlgText(page)), "Check Yourself: each answer, to mark");
+      ok(await page.locator(".tb-self .tb-cmp-r").count() === 3 && await page.locator(".tb-self .tb-cmp-r", {hasText: "Your card in"}).count() >= 1, "beside each answer, what their card says");
+      ok(await page.locator('[data-tb="selfdone"]').isDisabled(), "See How You Did waits until every answer is marked");
+      const asked = (await page.evaluate(() => window.__dev)).length;
+      await page.click('.tb-q:nth-child(1) [data-v="got"]'); await page.click('.tb-q:nth-child(2) [data-v="part"]'); await page.click('.tb-q:nth-child(3) [data-v="miss"]');
+      ok(await page.locator('.tb-q:nth-child(2) [data-v="part"][aria-pressed="true"]').count() === 1, "a mark shows as chosen");
+      await page.click('[data-tb="selfdone"]'); await page.waitForTimeout(300);
+      const t = await dlgText(page);
+      ok(/You marked 1 of 3 Got It/.test(t) && /To Go Over/.test(t), "the result: what they marked, and what to go over");
+      ok((await page.evaluate(() => window.__dev)).length === asked && ctx.aiCalls.length === 0, "nothing was graded by AI");
+      const e = await F.exam(page);
+      ok(e.tbChecks && e.tbChecks.t1 && e.tbChecks.t1.self === true && e.tbChecks.t1.conf === "ok" && e.prep.topics.find(x => x.id === "t1").conf === "ok", "1 Got It and 1 Partly of 3 is OK, recorded as a self-check");
+      ok(await page.locator(".tb-up").count() === 1 && /checks your answers for you/.test(await page.locator(".tb-up").innerText()), "it says what Studyboard AI Pro adds");
+      await page.click('[data-tb="pro-check"]'); await page.waitForTimeout(400);
+      ok(await page.locator("#dlg .plan-sheet, #dlg [class*=plan]").count() >= 1, "Get AI Checks opens Pro");
+      ok(await F.noHScroll(page) && await F.dlgScroll(page), "no horizontal scroll (device)");
+      ok(page.errs.length === 0, "no console errors (device): " + page.errs.join(" | "));
       await ctx.close();
     }
     console.log(`teach-back-topics: ${n} checks passed`);

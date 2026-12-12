@@ -5,7 +5,10 @@ const fs = require("fs"), path = require("path");
 const SUF = process.argv[2] ? "-" + process.argv[2] : ""; // a second prompt version goes beside the first
 const SRC = fs.readFileSync(path.join(__dirname, "../../src/js/99-teach-back.js"), "utf8");
 const grab = re => { const m = SRC.match(re); if (!m) throw new Error("not found: " + re); return m[0]; };
-const {SCHEMA, SYS, FIT_SYS, SCHEMA_DEV, QNOTE} = new Function([grab(/const SCHEMA = [\s\S]*?const SCHEMA_DEV = noFit\(SCHEMA\);/), grab(/const QNOTE = .*;/)].join("\n") + "\nreturn {SCHEMA, SYS, FIT_SYS, SCHEMA_DEV, QNOTE};")();
+// the app no longer grades with the AI on this device (it checks yourself instead); the on-device request is kept here as it was
+// tested: the same prompt without the fit rule and field
+const {SCHEMA, SYS, noFit, QNOTE} = new Function([grab(/const SCHEMA = [\s\S]*?Return JSON only\.";/), grab(/const noFit = .*;/), grab(/const QNOTE = .*;/)].join("\n") + "\nreturn {SCHEMA, SYS, noFit, QNOTE};")();
+const FIT_SYS = SYS.match(/ Set 'fit' to 'no' only when[^"]*isn't counted\./)[0], SCHEMA_DEV = noFit(SCHEMA);
 const DEV_TAIL = JSON.parse((fs.readFileSync(path.join(__dirname, "../../src/js/01-ai-device.js"), "utf8").match(/const DEV_TAIL = (".*?");/) || [])[1]);
 const clip = (s, n) => { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s\S*$/, "") + "…" : s; };
 const toJson = s => { if (!s || typeof s !== "object") return s; const o = {}; for (const [k, v] of Object.entries(s)) { if (k === "type") o.type = String(v).toLowerCase(); else if (k === "properties") { o.properties = {}; for (const [p, x] of Object.entries(v)) o.properties[p] = toJson(x); } else if (k === "items") o.items = toJson(v); else o[k] = v; } return o; };
