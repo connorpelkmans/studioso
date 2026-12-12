@@ -5,10 +5,10 @@ const {W, H, poly, rect, circ, ell, seg, seed, R, ridge, below, smooth, cloud, P
 const C = {
   L: {sky: [["0", "#A9C4EE"], [".5", "#F6C9D4"], ["1", "#FFE2C4"]], sun: "#FFF3DE", sunGlow: "#FFD6B0", far: "#C9B8DA", far2: "#B3A3CC", rock: "#8C8FB4", rockHi: "#A9ACCD", rockSh: "#6E7198", rockDk: "#5A5C82",
     cloud: "#FFFFFF", cloudSh: "#F4DDE6", cloudSh2: "#E9D2E4", pine: "#3E7A68", pineHi: "#58977E", trunk: "#6A4A52", roof: "#3F8C78", roofHi: "#5BB094", roofEdge: "#E0B24A", pillar: "#D8473F", wall: "#FFF1DE", wallSh: "#EAD7C4",
-    jade: "#5DBF96", jadeHi: "#9BE3BE", jadeSh: "#3E9C78", jadeDk: "#2E7E60", belly: "#FFEBC2", bellySh: "#EFD39C", fin: "#E8604E", horn: "#F2C14E", lantern: "#E8604E", glowA: "#FFD08A", crane: "#FFFFFF", star: "rgba(0,0,0,0)", fall: "#EAF4FF"},
+    jade: "#5DBF96", jadeHi: "#9BE3BE", jadeSh: "#3E9C78", jadeDk: "#2E7E60", belly: "#FFEBC2", bellySh: "#EFD39C", fin: "#E8604E", horn: "#F2C14E", lantern: "#E8604E", glowA: "#FFD08A", crane: "#FFFFFF", craneSh: "#E6D6E6", craneInk: "#2E2A3E", craneBeak: "#C8B48A", star: "rgba(0,0,0,0)", fall: "#EAF4FF"},
   D: {sky: [["0", "#0D1238"], [".55", "#2B2A66"], ["1", "#5B4A84"]], sun: "#FFF4D8", sunGlow: "#B9A6FF", far: "#2E2C5C", far2: "#25244E", rock: "#3B3E6C", rockHi: "#4C5082", rockSh: "#2C2E56", rockDk: "#222446",
     cloud: "#7C7AB8", cloudSh: "#605E9C", cloudSh2: "#4E4C88", pine: "#1C3A40", pineHi: "#26504E", trunk: "#2A2236", roof: "#1F4E4A", roofHi: "#2C6A60", roofEdge: "#C89A3A", pillar: "#9E3434", wall: "#FFD88A", wallSh: "#E0B060",
-    jade: "#3E9C80", jadeHi: "#6CC8A4", jadeSh: "#2B7A62", jadeDk: "#1E5A48", belly: "#E8D6A8", bellySh: "#C8B07E", fin: "#C84A3E", horn: "#E8B444", lantern: "#FF8A4A", glowA: "#FFB860", crane: "#DDE0FF", star: "#FFF6E0", fall: "#B8C4F0"}};
+    jade: "#3E9C80", jadeHi: "#6CC8A4", jadeSh: "#2B7A62", jadeDk: "#1E5A48", belly: "#E8D6A8", bellySh: "#C8B07E", fin: "#C84A3E", horn: "#E8B444", lantern: "#FF8A4A", glowA: "#FFB860", crane: "#DDE0FF", craneSh: "#A9A8DA", craneInk: "#1C1A38", craneBeak: "#A8987A", star: "#FFF6E0", fall: "#B8C4F0"}};
 
 module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk ? "d" : "l"); seed(7);
   const NO = o.no || "03", OF = o.of || 10, KIND = o.kind || "FOUNDER";
@@ -28,9 +28,32 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
   const farPag = (x, y, s, col) => { let d = ""; for (let k = 0; k < 3; k++) { const w = (26 - k * 6) * s, yy = y - k * 12 * s; d += rect(x - w * .36, yy - 9 * s, w * .72, 9 * s) + `M${PT(x - w * .62, yy - 8 * s)}Q${PT(x, yy - 12 * s)} ${PT(x + w * .62, yy - 8 * s)}L${PT(x + w * .3, yy - 14 * s)}H${PT(x - w * .3, yy - 14 * s).split(" ")[0]}Z`; }
     return P(d + rect(x - .8 * s, y - 50 * s, 1.6 * s, 14 * s), col); };
   b += P(below(R1), c.far, `opacity=".75"`) + farPag(330, yAt(R1, 330) + 4, 1, c.far2) + farPag(905, yAt(R1, 905) + 4, .8, c.far2) + P(below(R2), c.far2) + farPag(1240, yAt(R2, 1240) + 4, 1.1, c.far);
-  // cranes gliding far off
-  const crane = s => `<g transform="scale(${s})">${P("M0 0C8 -2 18 -1 24 1C18 2 8 2 0 0Z", c.crane)}${P("M22 0L30 -3L24 1Z", c.crane)}${Sk("M0 0L-12 1", c.crane, 1.6)}${AN("s-flap", P("M6 -1C10 -12 18 -18 26 -20C20 -12 16 -4 12 0Z", c.crane))}${P(circ(28, -2.6, 1.6), "#D8473F")}</g>`;
-  b += [[170, 0, 1.3], [200, -6, 1], [146, -9, 1.1]].map(([y, d, s], i) => AN("s-fly", `<g transform="translate(0 ${y})">${crane(s)}</g>`, `animation-delay:${d - i * 1.5}s;animation-duration:${44 + i * 3}s`)).join("");
+  // red-crowned cranes flying far off: neck out, legs trailing, black bustle and wing edges, a red crown. Each wing beats from
+  // the shoulder: it sits in a group whose box is centred on the shoulder (an empty square round it), so .s-wing's
+  // transform-origin (50% 50%) is the joint and the wing stays attached as it sweeps down past the body.
+  const hinge = (x, y, inner) => `<rect x="${x - 30}" y="${y - 30}" width="60" height="60" fill="none"/>${inner}`;
+  // the wing raised: white coverts, four primaries spread like fingers at the tip, black secondaries scalloped along the trailing edge
+  const wing = (fill, edge) => P("M5.4 -19.4Q3.6 -17.6 5 -16.2Q3.6 -14.2 5.4 -12.8Q4.2 -10.6 6 -9.4Q5 -7.2 6.6 -6.2Q5.8 -4.2 7.6 -3.4L11 -3.1C9.6 -8.2 9 -14 8.8 -19.8Z", edge)
+    + P("M19 -3C20.2 -9 18.6 -16 14 -21.6C12.8 -23.2 11 -24.8 9.4 -26.2C9.6 -24.8 9.4 -24 8.8 -23.4L7.6 -25.2C7.6 -24 7.4 -23.2 7 -22.6L5.8 -23.8C5.8 -22.6 5.8 -21.8 5.6 -21.2L4.6 -21.8C5.6 -19.6 7.2 -15.4 8.4 -11.4C9.4 -8 10.2 -5.4 11 -3.1C13.6 -2.8 16.4 -2.7 19 -3Z", fill)
+    + Sk("M17.8 -4.4C18.6 -9.4 17.4 -14.8 14 -19.6M15.4 -4.2C15.8 -8.6 14.8 -12.8 12.4 -16.4", c.craneSh, .6, `opacity=".9"`);
+  const crane = (s, d) => { const beat = `animation-delay:${d}s`;
+    return `<g transform="scale(${s})">`
+      // the far wing, a shade darker and a beat behind
+      + AN("s-wing", hinge(15.44, -2.79, `<g transform="translate(3.4 -.4) scale(.86 .92)">${wing(c.craneSh, c.craneInk)}</g>`), `animation-delay:${d + .12}s`)
+      // legs trailing behind, then the tail with the black bustle over it
+      + Sk("M3 1L-13 2.4M3.6 .2L-12.4 .9", c.craneInk, 1) + Sk("M-13 2.4L-15 2.2M-12.4 .9L-14.4 .5", c.craneInk, .7)
+      + P("M5 -1.6C1.6 -2 -2.4 -1.4 -5 -.2C-2.6 1.2 1.6 1.8 5 1.4Z", c.crane) + P("M7.6 -2.4C3.6 -3.6 -1.6 -3.2 -4.6 -1.2C-1.6 -.8 2.8 -.4 7.6 0Z", c.craneInk)
+      // the body, with a soft shade along the belly
+      + P("M2.2 -.4C4.2 -3.8 11.6 -4.8 18.4 -3.4C21.6 -2.7 23.8 -1.8 25.2 -.8C23.2 1.8 18 3.4 12.4 3.4C7.2 3.4 3.2 2.2 2.2 -.4Z", c.crane)
+      + P("M4.4 1.4C9.4 3 17.4 3 23.8 .4C19 2.8 10.4 3.2 4.4 1.4Z", c.craneSh)
+      // the long black neck, a white nape, the head with its red crown and a long pale beak
+      + P("M21.6 -2.6C26 -3.4 31 -4.2 35.2 -4.6L35.8 -2.8C31.4 -2.4 26.6 -1.2 23.4 .2Z", c.craneInk) + Sk("M25.6 -3.2C28.6 -3.8 31 -4.1 33 -4.3", c.crane, .7)
+      + P(circ(36.4, -3.7, 1.75), c.craneInk) + P("M35.4 -5C36.2 -5.8 37.6 -5.6 38 -4.6C37 -4.6 36.2 -4.5 35.4 -5Z", "#D8473F") + P(circ(36.4, -5.1, .75), "#D8473F")
+      + P("M37.8 -4.3L43.6 -3.4L37.9 -2.7Z", c.craneBeak)
+      // the near wing, over the body
+      + AN("s-wing", hinge(14, -2.6, wing(c.crane, c.craneInk)), beat)
+      + `</g>`; };
+  b += [[170, 0, 1.3], [200, -6, 1], [146, -9, 1.1]].map(([y, d, s], i) => AN("s-fly", `<g transform="translate(0 ${y})">${crane(s, -i * .37)}</g>`, `animation-delay:${d - i * 1.5}s;animation-duration:${44 + i * 3}s`)).join("");
   // the cloud sea, back rows
   const cloudRow = (y, h, col, sh, n, dur, del) => { let d = "", s = ""; for (let i = 0; i < n; i++) { const x = -100 + i * (1500 / (n - 1)) + R(-30, 30), w = R(200, 300); d += cloud(x, y, w, h); s += ell(x, y + h * .1, w * .46, h * .2); } return `<g class="sa s-cloudx" style="animation-duration:${dur}s;animation-delay:${del}s">${P(d, col)}${P(s, sh)}</g>`; };
   b += cloudRow(560, 90, c.cloudSh2, c.cloudSh2, 9, 16, 0);
