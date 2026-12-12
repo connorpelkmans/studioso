@@ -101,7 +101,8 @@ var SBEARLY = null;
     }
     if (!st.on || !paywall() || paid()) return "";
     const fl = +st.foundersLeft || 0, sl = +st.supportersLeft || 0;
-    if (!fl && !sl) return "";
+    // (while Founder places are left, the Claim Founder ticket under the prices tells it: ticketHtml)
+    if (fl || sl) return "";
     return `<section class="early-offer">${fl ? ROSETTE(34) : SEEDLING(30)}<div>
       ${fl ? `<b>Become a Founder</b><span>The first ${esc(st.founders)} people on a Yearly plan get a Founder badge in groups and suggest a theme that's built into Studyboard, theirs to keep. <b>${fl} of ${esc(st.founders)} places left.</b></span>` : ""}
       ${sl ? `<span>${fl ? "Then the" : "The"} first ${esc(st.supporters)} on any plan get an Early Supporter badge and a month of Pro for ${(st.friendCodes || 3) === 1 ? "a friend" : "friends"}. <b>${sl} left.</b></span>` : ""}
@@ -163,12 +164,46 @@ var SBEARLY = null;
     try { if (window.SBSCENE && SBSCENE.load) Promise.resolve(SBSCENE.load(id)).then(ok => { if (ok && styleCfg().skin === id) applySkin(); }); } catch (e) {}
   }
 
+  /* Claim Founder: a gold ticket with a view of City of Gold, just under the Pro prices, while Founder places are left.
+     It names the next Founder's number, and tapping it picks Yearly (the plan a Founder place comes with). */
+  const SUN = `<svg class="fc-sun" viewBox="-20 -20 40 40" width="40" height="40" aria-hidden="true">${[...Array(12)].map((_, i) => { const a = i * Math.PI / 6, p = (r, d) => `${(Math.cos(a + d) * r).toFixed(1)} ${(Math.sin(a + d) * r).toFixed(1)}`; return `<path d="M${p(10, -.14)}L${p(18, 0)}L${p(10, .14)}Z" fill="#E0A93A"/>`; }).join("")}<circle r="10.5" fill="#FFE58A"/><circle r="7.5" fill="#E0A93A"/><circle r="3.6" fill="#2FBF8A"/><circle cx="-1.2" cy="-1.4" r="1.2" fill="#fff" opacity=".85"/></svg>`;
+  function ticketHtml(){
+    if (mine()) return "";
+    const st = status();
+    if (!st.on || !paywall() || paid()) return "";
+    const of = +st.founders || 0, left = +st.foundersLeft || 0;
+    if (!of || left <= 0) return supporterTicket(st);
+    const n = Math.max(1, of - left + 1);
+    return `<button type="button" class="founder-claim" data-act="early-claim" aria-label="With Yearly, claim Founder number ${n}, and the exclusive City of Gold theme plus extras. ${left} of ${of} left.">
+      <span class="fc-t" aria-hidden="true">${SUN}<span><span class="fc-eb">With Yearly</span><span class="fc-ti">Claim Founder #${n}</span><span class="fc-sub">and the exclusive <span class="fc-br">City of Gold theme <span class="fc-br2">+ extras</span></span></span></span></span>
+      <span class="fc-stub" aria-hidden="true"><b>${left}</b>of ${of}<br>left</span></button>`;
+  }
+  /* Once every Founder place is taken: the Early Supporter ticket, in jade, with a view of its two themes (Dragon's Peak and
+     Atlantis), for any plan, so tapping it picks nothing and only points at Get Pro */
+  function supporterTicket(st){
+    const of = +st.supporters || 0, left = +st.supportersLeft || 0;
+    if (!of || left <= 0) return "";
+    const n = Math.max(1, of - left + 1);
+    return `<button type="button" class="founder-claim es" data-act="early-claim" data-id="any" aria-label="On any plan, claim Early Supporter number ${n}, and the exclusive Dragon's Peak and Atlantis themes plus extras. ${left} of ${of} left.">
+      <span class="fc-t" aria-hidden="true">${SEEDLING(40).replace("<svg ", '<svg class="fc-sun" ')}<span><span class="fc-eb">On Any Plan</span><span class="fc-ti">Claim Early Supporter #${n}</span><span class="fc-sub">and the exclusive <span class="fc-br">Dragon's Peak &amp; Atlantis <span class="fc-br2">themes + extras</span></span></span></span></span>
+      <span class="fc-pic" aria-hidden="true"><i></i><span class="fc-at"><i></i></span></span>
+      <span class="fc-stub" aria-hidden="true"><b>${left}</b>of ${of}<br>left</span></button>`;
+  }
+  function claim(el){
+    const box = el.closest(".plan-sheet") || document;
+    const y = box.querySelector('[data-act="plan-pick"][data-id="yearly"]');
+    if (y && el.dataset.id !== "any" && y.getAttribute("aria-checked") !== "true") y.click();
+    const go = box.querySelector(".plan-go");
+    if (go) { go.focus(); go.classList.remove("fc-nudge"); void go.offsetWidth; go.classList.add("fc-nudge"); }
+  }
+
   async function copy(code){
     try { await navigator.clipboard.writeText(code); toast("Code copied. Send it to a friend!"); }
     catch (e) { toast(code); }
   }
   hook("act", (act, el, id) => {
     switch (act) {
+      case "early-claim": claim(el); return true;
       case "early-copy": copy(id); return true;
       case "early-share": navigator.share({title: "A month of Studyboard Pro", text: `Here's a month of Studyboard Pro on me. In Studyboard, open Settings, Studyboard Pro, Redeem a Code, and type ${id}`}).catch(() => {}); return true;
       case "early-themes": themesSheet(); return true;
@@ -200,6 +235,62 @@ var SBEARLY = null;
 .ec-codes{list-style:none;margin:0;padding:0;display:grid;gap:6px;width:100%}
 .ec-codes li{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ec-codes code{font:600 .95rem ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;background:var(--soft);border-radius:6px;padding:3px 8px;flex:1;min-width:0}
+.founder-claim{position:relative;display:flex;align-items:center;width:100%;margin:12px 0 2px;padding:0;min-height:92px;text-align:left;font:inherit;color:inherit;cursor:pointer;border-radius:14px;overflow:hidden;border:1.5px solid #E0B04A;
+  background:#FFF6DE url(stills/scene/cityofgold-l.webp) right 78px top 46%/auto 140% no-repeat;box-shadow:0 1px 0 #fff inset,0 6px 16px rgba(168,112,26,.18);
+  -webkit-mask:radial-gradient(circle 9px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 9px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat;
+  mask:radial-gradient(circle 9px at 0 50%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle 9px at 100% 50%,#0000 98%,#000) right/51% 100% no-repeat}
+.founder-claim::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#FFF6DE 0%,#FFF6DE 49%,rgba(255,246,222,.6) 52%,rgba(255,246,222,0) 56%)}
+.founder-claim::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.6) 48%,transparent 60%);transform:translateX(-100%);animation:fcSheen 4.5s ease-in-out infinite;pointer-events:none}
+@keyframes fcSheen{0%,55%{transform:translateX(-100%)}80%,100%{transform:translateX(100%)}}
+.founder-claim:hover{box-shadow:0 1px 0 #fff inset,0 8px 20px rgba(168,112,26,.28)}
+.founder-claim:focus-visible{outline:none;border-color:#A06A08;box-shadow:0 0 0 3px color-mix(in srgb,#E0A93A 55%,transparent)}
+.fc-t{position:relative;display:flex;align-items:center;gap:12px;padding:12px 14px 12px 20px;flex:1;min-width:0}
+.fc-sun{flex:none}
+.fc-t>span{display:grid;gap:4px;min-width:0}
+.fc-eb{font:800 .66rem/1 system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#8E5A06}
+.fc-ti{font:800 1.35rem/1.1 Georgia,"Times New Roman",serif;color:#4A2E06}
+.fc-sub{font:600 .76rem/1.3 system-ui,sans-serif;color:#6E4E14}
+.fc-br{display:block}
+.fc-stub{position:relative;align-self:stretch;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;width:78px;box-sizing:border-box;padding:0 4px 0 0;border-left:2px dashed rgba(255,236,170,.9);
+  background:linear-gradient(180deg,#9A6A10,#5E3F07);color:#FFE58A;text-align:center;font:700 .7rem/1.2 system-ui,sans-serif}
+.fc-stub b{display:block;font:800 1.5rem/1 Georgia,serif;color:#FFF2C4}
+:root[data-theme="dark"] .founder-claim{background-color:#2A1E0A;background-image:url(stills/scene/cityofgold-d.webp);border-color:#9A7024;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+:root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0%,#2A1E0A 49%,rgba(42,30,10,.6) 52%,rgba(42,30,10,0) 56%)}
+:root[data-theme="dark"] .founder-claim::after{background:linear-gradient(105deg,transparent 35%,rgba(255,228,150,.18) 48%,transparent 60%)}
+:root[data-theme="dark"] .fc-stub{background:linear-gradient(180deg,#4A3410,#1E1506)}
+:root[data-theme="dark"] .fc-eb{color:#F2C14E}
+:root[data-theme="dark"] .fc-ti{color:#FFE9B0}
+:root[data-theme="dark"] .fc-sub{color:#E8CF94}
+@media (max-width:480px){.founder-claim{min-height:100px;background-position:left 190px top 50%;background-size:auto 122%}
+  .fc-sun{width:26px;height:26px}.fc-t{flex:0 0 auto;gap:7px;padding:12px 6px 12px 14px}.fc-t>span{gap:4px}
+  .fc-eb{font-size:.6rem}.fc-ti{font-size:.95rem}.fc-sub{font-size:.7rem;line-height:1.25}.fc-br2{display:block}
+  .fc-stub{width:58px;margin-left:auto;font-size:.66rem}.fc-stub b{font-size:1.35rem}
+  .founder-claim::before{background:linear-gradient(90deg,#FFF6DE 0,#FFF6DE 198px,rgba(255,246,222,.6) 207px,rgba(255,246,222,0) 216px)}
+  :root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0,#2A1E0A 198px,rgba(42,30,10,.6) 207px,rgba(42,30,10,0) 216px)}}
+@media (max-width:370px){.es .fc-sub{font-size:.6rem}.es .fc-t{gap:6px;padding-left:12px}.founder-claim{background-position:left 176px top 50%}
+  .founder-claim::before{background:linear-gradient(90deg,#FFF6DE 0,#FFF6DE 186px,rgba(255,246,222,.6) 194px,rgba(255,246,222,0) 202px)}
+  :root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0,#2A1E0A 186px,rgba(42,30,10,.6) 194px,rgba(42,30,10,0) 202px)}}
+.founder-claim.es{background:#EAF7F2;border-color:#5DBFA8;box-shadow:0 1px 0 #fff inset,0 6px 16px rgba(20,110,95,.16)}
+.founder-claim.es::before{display:none}
+.es .fc-pic{position:relative;align-self:stretch;flex:1;min-width:90px;overflow:hidden}
+.es .fc-pic i{position:absolute;top:0;bottom:0;left:0;width:62%;background:url(stills/scene/dragonpeak-l.webp) 52% 22%/cover no-repeat}
+.es .fc-at{position:absolute;inset:0;filter:drop-shadow(-2px 0 0 rgba(255,255,255,.95))}
+.es .fc-at i{left:auto;right:0;background-image:url(stills/scene/atlantis-l.webp);background-position:50% 40%;clip-path:polygon(29% 0,100% 0,100% 100%,10% 100%)}
+.es .fc-pic::after{content:"";position:absolute;inset:0 auto 0 0;width:44px;background:linear-gradient(90deg,#EAF7F2,rgba(234,247,242,0))}
+.es .fc-t{flex:0 0 auto;padding-right:8px}.es .fc-br{display:block}
+.es .fc-eb{color:#12806E}.es .fc-ti{color:#0E3B35;font-size:1.2rem;white-space:nowrap}.es .fc-sub{color:#2F6B60}
+.es .fc-stub{border-left-color:rgba(214,255,243,.9);background:linear-gradient(180deg,#1FA58F,#0E6B5E);color:#D6FFF3}
+.es .fc-stub b{color:#F0FFFA}
+:root[data-theme="dark"] .founder-claim.es{background:#0F2A27;border-color:#2F8F7E;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+:root[data-theme="dark"] .es .fc-pic>i{background-image:url(stills/scene/dragonpeak-d.webp)}
+:root[data-theme="dark"] .es .fc-at i{background-image:url(stills/scene/atlantis-d.webp)}
+:root[data-theme="dark"] .es .fc-pic::after{background:linear-gradient(90deg,#0F2A27,rgba(15,42,39,0))}
+:root[data-theme="dark"] .es .fc-eb{color:#5FD6BE}:root[data-theme="dark"] .es .fc-ti{color:#CFF5EC}:root[data-theme="dark"] .es .fc-sub{color:#9FD8CC}
+:root[data-theme="dark"] .es .fc-stub{background:linear-gradient(180deg,#167A6A,#0A2E29)}
+@media (max-width:480px){.es .fc-pic{min-width:70px}.es .fc-ti{font-size:.95rem;white-space:normal}.es .fc-t{max-width:min(196px,calc(100% - 136px))}.es .fc-pic{min-width:64px}.es .fc-sub{font-size:.66rem}.es .fc-br2{display:block}.es .fc-pic::after{width:24px}.es .fc-stub{width:66px;font-size:.62rem}}
+.plan-go.fc-nudge{animation:fcNudge .5s ease}
+@keyframes fcNudge{40%{transform:scale(1.03)}}
+@media (prefers-reduced-motion:reduce){.founder-claim::after{animation:none;display:none}.plan-go.fc-nudge{animation:none}}
 .early-offer{display:flex;gap:12px;align-items:flex-start;border-radius:12px;padding:12px 14px;margin:0;background:linear-gradient(135deg,color-mix(in srgb,#F5B82E 14%,var(--surface)),color-mix(in srgb,#8B5CF6 10%,var(--surface)));border:1px solid color-mix(in srgb,#C9971E 35%,var(--line))}
 .early-offer svg{flex:none}
 .early-offer>div{display:grid;gap:4px;font-size:.92rem;line-height:1.4}
@@ -209,6 +300,6 @@ var SBEARLY = null;
 `;
   document.head.appendChild(css);
 
-  SBEARLY = {kind, keeps, has, plaque, ready, status, mine, sheetHtml, themesSheet, refresh: () => load(true)};
+  SBEARLY = {kind, keeps, has, plaque, ready, status, mine, sheetHtml, ticketHtml, themesSheet, refresh: () => load(true)};
   window.SBEARLY = SBEARLY;
 })();
