@@ -3,6 +3,7 @@
 // - "Not about this topic" takes a source off a topic for good
 // - material about another topic: no questions, no score, and a way to fix it (from the question writer or the check)
 // - a topic with no material offers Make Cards, Paste Study Guide and Link Material
+// - how many questions: 3 to 30, remembered, and changing it after answering asks first
 const assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const F = require("./exam-study-fixture");
@@ -13,7 +14,7 @@ const REPLY = {fit: "yes", right: [{point: "Final velocity is the starting veloc
   missed: [{point: "Acceleration is the rate of change of velocity over time.", kind: "missed", source: "S4", front: "What is acceleration?", back: "The rate of change of velocity."}],
   confidence: "weak", reason: "You have the main equation."};
 const EXPLAIN = "Kinematics is about how things move. Velocity is how fast something goes in a direction, and the final velocity is the starting velocity plus acceleration times time.";
-const isQ = ctx => /Write exactly 3 short/.test(JSON.stringify(ctx.aiCalls[ctx.aiCalls.length - 1] || {}));
+const isQ = ctx => /short exam-style questions/.test(JSON.stringify(ctx.aiCalls[ctx.aiCalls.length - 1] || {}));
 // the question writer and the check each get their own reply; search-by-meaning vectors come from the words in each text
 async function mk(browser, o = {}){
   const r = await F.mk(browser, o.w || 1280, o.h || 800, {ai: true, seed: o.seed}), c = r.ctx;
@@ -110,6 +111,25 @@ const topic = async (page, tid) => (await F.exam(page)).prep.topics.find(t => t.
       await page.click('.tb-none [data-tb="guide"]'); await page.waitForTimeout(400);
       ok(await page.locator(".tb-scope details.tb-sc-guide[open]").count() === 1, "Paste Study Guide opens the study guide box");
       ok(page.errs.length === 0, "no console errors (empty): " + page.errs.join(" | "));
+      await ctx.close();
+    }
+    // 6. How many questions
+    {
+      const {ctx, page} = await mk(browser, {w: 390, h: 844});
+      await openTopic(page, "t1");
+      ok(await page.locator('.tb-qc [data-tb="qn"]').count() === 6 && await page.locator('.tb-qc [data-n="3"][aria-pressed="true"]').count() === 1, "a picker for 3 to 30 questions, 3 to start");
+      ctx.qReply = {fit: "yes", questions: Array.from({length: 10}, (_, i) => ({q: `Question number ${i + 1} about kinematics?`, source: "S1"}))};
+      await page.click('.tb-qc [data-n="10"]'); await page.waitForSelector("#tbA9", {timeout: 8000});
+      const qCall = JSON.stringify(ctx.aiCalls.filter(c => /short exam-style questions/.test(JSON.stringify(c))).pop() || {});
+      ok(/Write 10 short/.test(qCall), "the AI is asked for 10 questions");
+      ok(await page.locator(".tb-q").count() === 10 && /10 questions from your material/.test(await dlgText(page)), "ten questions, each with an answer box");
+      ok(await page.evaluate(() => localStorage.getItem("studyboard:tbQn")) === "10", "the choice is remembered");
+      await page.fill("#tbA0", "An answer."); await page.click('.tb-qc [data-n="5"]'); await page.waitForTimeout(200);
+      ok(/Your answers so far will be cleared/.test(await dlgText(page)), "after answering, changing it asks first");
+      await page.click('[data-tb="qn-keep"]'); await page.waitForTimeout(200);
+      ok(await page.locator(".tb-q").count() === 10 && await page.inputValue("#tbA0") === "An answer.", "Keep These keeps the questions and the answer");
+      ok(await F.noHScroll(page), "no horizontal scroll at 390");
+      ok(page.errs.length === 0, "no console errors (count): " + page.errs.join(" | "));
       await ctx.close();
     }
     console.log(`teach-back-topics: ${n} checks passed`);
