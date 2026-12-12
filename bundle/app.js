@@ -12476,8 +12476,9 @@ function skinVars(s, dark){
 }
 function skinCss(s){
   if (!s || !s.light) return "";
-  // (the accent band: page tabs, sheet headers; white text on the light accent, or a theme's own band and its text color)
-  const L0 = skinVars(s, false), ab = s.band ? `${s.band[0]};--band-ink:${s.band[1]}` : (L0.match(/--accent:\s*(#[0-9A-Fa-f]{3,8})/) || [])[1], L = L0 + (ab ? `;--accent-band:${ab}` : ""), D = skinVars(s, true) + (ab ? `;--accent-band:${ab}` : ""), r = `:root[data-skin="${s.id}"]`;
+  // (the accent band: page tabs, sheet headers; white text on the light accent, or a theme's own band, its text color and,
+  // if it differs, its dark-mode band: [light, text, dark])
+  const L0 = skinVars(s, false), ab = s.band ? `${s.band[0]};--band-ink:${s.band[1]}` : (L0.match(/--accent:\s*(#[0-9A-Fa-f]{3,8})/) || [])[1], abD = s.band && s.band[2] ? `${s.band[2]};--band-ink:${s.band[1]}` : ab, L = L0 + (ab ? `;--accent-band:${ab}` : ""), D = skinVars(s, true) + (abD ? `;--accent-band:${abD}` : ""), r = `:root[data-skin="${s.id}"]`;
   // A theme's glow stays still behind the page. It's drawn on a fixed layer of its own rather than as a fixed page background:
   // with background-attachment:fixed the browser repainted the whole page on every frame of a scroll (and under a scene)
   const glow = s.glow ? `${r} body{background-image:none}${r}::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:var(--bgimg);background-size:var(--bgsize);background-position:var(--bgpos)}` : "";
@@ -36597,9 +36598,9 @@ var MAJ_THEMES = [];
 // who each one is for: "founder" (the first 10 on Yearly) or "early" (Founders and the first 100 Pro members)
 const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis: "early"};
 (() => {
-  // City of Gold's sidebar: polished gold, shaded like metal: a soft glow at the top, deeper at both edges and lit down the
-  // middle (smooth, no bands); the stops stay light enough for its dark text
-  const GOLD_SPINE = (a, b, c, k, e) => `radial-gradient(130% 24% at 50% 0%,rgba(255,236,170,${k}),transparent 72%),linear-gradient(90deg,rgba(104,58,0,${e}),rgba(104,58,0,0) 24%,rgba(255,234,160,${(k * .3).toFixed(2)}) 50%,rgba(104,58,0,0) 76%,rgba(104,58,0,${(e * 1.2).toFixed(2)})),linear-gradient(180deg,${a},${b} 50%,${c})`;
+  // City of Gold's sidebar: polished gold, shaded like metal: a warm glow at the top, a soft yellow light down the middle and
+  // warmer gold at both edges (smooth, no bands); the stops stay light enough for its dark text
+  const GOLD_SPINE = (a, b, c, k, e) => `radial-gradient(130% 26% at 50% 0%,rgba(255,240,186,${k}),transparent 72%),linear-gradient(90deg,rgba(150,92,6,${e}),rgba(150,92,6,0) 26%,rgba(255,238,170,${(k * .55).toFixed(2)}) 50%,rgba(150,92,6,0) 74%,rgba(150,92,6,${(e * 1.15).toFixed(2)})),linear-gradient(180deg,${a},${b} 50%,${c})`;
   const lg = (a, b) => `linear-gradient(180deg,${a},${b})`, lg2 = (a, b) => `linear-gradient(135deg,${a},${b})`;
   const fillP = (g, c, d) => { g.fillStyle = c; g.fill(new Path2D(d)); };
   const disc = r => `M${-r} 0a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
@@ -36627,10 +36628,10 @@ const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis:
   MAJ_THEMES.push({
     exclusive: "founder",
     skin: {id: "cityofgold", name: "City of Gold", group: "founders", exclusive: "founder", desc: "A lost golden city in the jungle, with a stepped pyramid and your Founder number carved on a stela.",
-      light: ["#FBF4E2", "rgba(201,142,34,.12)", "#FFFFFF", "#2A1D06", "#6E5A32", "#EADBB4", "#F6EBCF", "#FFFBF0", "#8F5C00", "#B07A0C", "#2A1D06", "#D19B2E", "#D19B2E", "#140C00", "#FFE58A"],
-      dark: ["#16110A", "rgba(242,193,78,.08)", "#211A10", "#FFF6DE", "#D8C49A", "#3A2E1A", "#2A2214", "#1A140C", "#F2C14E", "#FFE58A", "#2A1D06", "#D9A232", "#CC962A", "#140C00", "#6A4A16"],
+      light: ["#FBF4E2", "rgba(201,142,34,.12)", "#FFFFFF", "#2A1D06", "#6E5A32", "#EADBB4", "#F6EBCF", "#FFFBF0", "#8F5C00", "#B07A0C", "#2A1D06", "#D6A234", "#D6A234", "#140C00", "#FFE58A"],
+      dark: ["#16110A", "rgba(242,193,78,.08)", "#211A10", "#FFF6DE", "#D8C49A", "#3A2E1A", "#2A2214", "#1A140C", "#F2C14E", "#FFE58A", "#2A1D06", "#E6B54C", "#E1AF45", "#140C00", "#6A4A16"],
       glow: ["linear-gradient(180deg,#F6E2B4,#FBF0D2 45%,#E8C77A)", "linear-gradient(180deg,#1A1430,#2A2010 55%,#4A3410)"],
-      spine: [GOLD_SPINE("#DDA638", "#D19B2E", "#C8922A", .42, .24), GOLD_SPINE("#D6A034", "#CF992C", "#CC962A", .3, .32)], selInk: ["#140C00", "#140C00"], band: ["#D19B2E", "#140C00"], spineLight: true, btn: ["linear-gradient(180deg,#F0C95E,#D8A43A 52%,#C9922A)", "linear-gradient(180deg,#F2CB60,#DBA83C 52%,#CC962C)"]},
+      spine: [GOLD_SPINE("#E2AE40", "#D6A234", "#CC972C", .45, .2), GOLD_SPINE("#EDC157", "#E1AF45", "#D6A23A", .5, .16)], selInk: ["#140C00", "#140C00"], band: ["#D6A234", "#140C00", "#E1AF45"], spineLight: true, btn: ["linear-gradient(180deg,#F0C95E,#D8A43A 52%,#C9922A)", "linear-gradient(180deg,#F2CB60,#DBA83C 52%,#CC962C)"]},
     kit: {motif: "fdcoin", card: ["#FFFBF0", "#F6EBCF"], ink: "#2A1D06", bd: "#E2CC92", mc: "#C98E22", r: 14, notes: ["#FFF0C2", "#FCE3B0", "#E6F0D2", "#D6E6FF", "#FFD9C8", "#EBD9FF"], shape: "classic", pin: "gold", fab: "999px", btn: "12px"},
     fx: FX.cityofgold,
     tag: "A lost golden city in the jungle: a stepped pyramid, a waterfall, gold glinting everywhere and your Founder number carved on a stela"

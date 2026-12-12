@@ -888,6 +888,8 @@ nav.tabs .in button[aria-current="page"] svg{color:var(--accent-2)}
 :root[data-spine-light] nav.tabs .in .nav-focus:hover{background:rgba(255,255,255,.42)}
 :root[data-spine-light] nav.tabs .nav-pomo .np-open,:root[data-spine-light] nav.tabs .nav-foot .nav-tool:hover{color:var(--spine-ink)}
 :root[data-spine-light] nav.tabs::after{border-inline-end-color:rgba(0,0,0,.08)}
+:root[data-spine-light] nav.tabs .in button[aria-current="page"] svg{color:var(--spine-ink)}
+:root[data-spine-light] nav.tabs .in button[aria-current="page"]::before{background:var(--spine-ink)}
 .fab{bottom:calc(92px + env(safe-area-inset-bottom,0px));inset-inline-end:16px;border-radius:16px;font:600 1rem var(--display);box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 40%,transparent)}
 /* every notice (the toast, the Syncing and download pills) takes the toast's theme colours (103-phone-design.css) */
 .toast{bottom:calc(158px + env(safe-area-inset-bottom,0px));background:var(--toast-bg,var(--navy));color:var(--toast-ink,#fff);border-radius:12px;box-shadow:var(--toast-glow,0 8px 24px rgba(8,20,50,.3))}

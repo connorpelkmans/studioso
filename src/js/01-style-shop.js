@@ -280,8 +280,9 @@ function skinVars(s, dark){
 }
 function skinCss(s){
   if (!s || !s.light) return "";
-  // (the accent band: page tabs, sheet headers; white text on the light accent, or a theme's own band and its text color)
-  const L0 = skinVars(s, false), ab = s.band ? `${s.band[0]};--band-ink:${s.band[1]}` : (L0.match(/--accent:\s*(#[0-9A-Fa-f]{3,8})/) || [])[1], L = L0 + (ab ? `;--accent-band:${ab}` : ""), D = skinVars(s, true) + (ab ? `;--accent-band:${ab}` : ""), r = `:root[data-skin="${s.id}"]`;
+  // (the accent band: page tabs, sheet headers; white text on the light accent, or a theme's own band, its text color and,
+  // if it differs, its dark-mode band: [light, text, dark])
+  const L0 = skinVars(s, false), ab = s.band ? `${s.band[0]};--band-ink:${s.band[1]}` : (L0.match(/--accent:\s*(#[0-9A-Fa-f]{3,8})/) || [])[1], abD = s.band && s.band[2] ? `${s.band[2]};--band-ink:${s.band[1]}` : ab, L = L0 + (ab ? `;--accent-band:${ab}` : ""), D = skinVars(s, true) + (abD ? `;--accent-band:${abD}` : ""), r = `:root[data-skin="${s.id}"]`;
   // A theme's glow stays still behind the page. It's drawn on a fixed layer of its own rather than as a fixed page background:
   // with background-attachment:fixed the browser repainted the whole page on every frame of a scroll (and under a scene)
   const glow = s.glow ? `${r} body{background-image:none}${r}::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:var(--bgimg);background-size:var(--bgsize);background-position:var(--bgpos)}` : "";
