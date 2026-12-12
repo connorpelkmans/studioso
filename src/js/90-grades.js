@@ -293,7 +293,10 @@
     // series still to come ("Lab Report 1" says a Lab Report 2 is coming)
     const keys = {}, nums = its.map(t => { const m = /(?:^|\D)(\d{1,2})(?!\d)/.exec(String(t.title || "")); return m ? Number(m[1]) : 0; });
     its.forEach(t => { const k = seriesKey(t); if (k.length >= 3) keys[k] = (keys[k] || 0) + 1; });
-    if (!Object.values(keys).some(v => v >= 2) && !nums.some(x => x >= 1)) return n;
+    // (and work that comes again and again by its nature: labs and quizzes, homework, worksheets, journals, responses, readings
+    // and discussions, even named by topic, as in "Lab Report: Stoichiometry")
+    const recurs = t => t.type === "Lab" || t.type === "Quiz" || /\b(labs?|quiz(zes)?|homework|hw|worksheets?|workbook|journal|responses?|reflections?|problem\s*sets?|p-?sets?|discussions?|readings?|reading\s+notes|vocab)\b/i.test(String(t.title || ""));
+    if (!Object.values(keys).some(v => v >= 2) && !nums.some(x => x >= 1) && !its.some(recurs)) return n;
     const last = its.reduce((m, t) => isDate(t.due) && t.due > m ? t.due : m, "");
     if (!last) return n;
     const len = dayDiff(term.from, term.until), covered = Math.max(14, dayDiff(term.from, last));

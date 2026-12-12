@@ -1,6 +1,7 @@
 // From the semester simulation (DO-THIS-NEXT-REVIEW.md): a pile of overdue work must not take tonight from a test two days
 // away when, after tonight, the study for it can't fit any more. The test's study weighs in against the overdue work for the
-// study hours that would be squeezed out; a small overdue item that leaves room for the study still goes first.
+// study hours that would be squeezed out; a small overdue item that leaves room for the study still goes first. And a take-home
+// exam with hours of work, due the day before a final, comes before the final's study.
 const path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const FILE = "file://" + path.join(__dirname, "..", "index.html");
@@ -51,6 +52,14 @@ async function plan(browser, s){
     // 2. one small overdue reflection: there's room for it and the study, so it goes first as before
     ({P, errs} = await plan(browser, seed(SMALL)));
     ok(P.next && P.next.id === "rr", "a small overdue item that leaves room for the study still comes first: " + JSON.stringify(P.next));
+    ok(!errs.length, "no page errors: " + errs.join(" | "));
+    // 3. a take-home exam due the day before a final, with hours of work and little time before it: it gets tonight, not the
+    // final's study (work due before an exam comes first when it needs most of the time there is, even 4 days out)
+    const s3 = seed([{id: "oe", title: "Online Exam 2 (Ch. 7-14)", courseId: "wr", type: "Exam", due: plus(4), time: "23:59", weight: 20, remote: "yes", remoteSrc: "user", status: "todo"}]);
+    s3.tasks[0] = Object.assign({}, s3.tasks[0], {title: "Proctored Final Exam", due: plus(5), time: "10:00", weight: 35}); s3.settings.dailyHours = 1.5;
+    ({P, errs} = await plan(browser, s3));
+    const oe = P.ranked.find(x => x.id === "oe");
+    ok(oe && oe.alloc >= 1 && P.next && P.next.id === "oe", "the take-home exam due first gets tonight: " + JSON.stringify(P.next && P.next.id) + " " + (oe && oe.alloc));
     ok(!errs.length, "no page errors: " + errs.join(" | "));
     console.log(`\n${n} checks passed`);
   } finally { await browser.close(); }

@@ -16384,11 +16384,13 @@ function computeFocusNow(){
   // (Not tonight's study that already won its place among the work due now, and not by work worth far less than an exam
   // you're behind on: a 2% lab report doesn't hold back studying for a 15% test you haven't started. Work whose weight
   // isn't known isn't taken to be small.)
+  // (Due in the next 3 days, or later but needing most of the time there is before it: a take-home exam due the day before
+  // a final, with hours of work, can't wait behind the final's study.)
   Object.values(info).forEach(x => {
     const exT = x.t.xs ? x.t : prepExam(x.t);
     if (!exT || x.R <= 0 || x.rival) return;
     const exEnd = dueDate(Object.assign({}, exT, {time: ""})).getTime(), gap = x.t.xs ? 1 - eveReady(x) : 0;
-    const cap = Object.values(info).filter(y => !y.t.xs && !prepExam(y.t) && !y.dead && !y.fixed && y.R > 0 && y.dl <= 3 && y.dueMs <= exEnd && !(gap > 0 && shownWeight(y.t) && y.W * 3 < x.W * gap)).reduce((m, y) => Math.min(m, y.score), Infinity);
+    const cap = Object.values(info).filter(y => !y.t.xs && !prepExam(y.t) && !y.dead && !y.fixed && y.R > 0 && (y.dl <= 3 || (y.own || 0) >= 0.75) && y.dueMs <= exEnd && !(gap > 0 && shownWeight(y.t) && y.W * 3 < x.W * gap)).reduce((m, y) => Math.min(m, y.score), Infinity);
     if (x.score >= cap) { x.score = cap * 0.97; x.afterWork = true; }
   });
   for (let pass = 0; pass < 3; pass++) {
@@ -50987,7 +50989,10 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     // series still to come ("Lab Report 1" says a Lab Report 2 is coming)
     const keys = {}, nums = its.map(t => { const m = /(?:^|\D)(\d{1,2})(?!\d)/.exec(String(t.title || "")); return m ? Number(m[1]) : 0; });
     its.forEach(t => { const k = seriesKey(t); if (k.length >= 3) keys[k] = (keys[k] || 0) + 1; });
-    if (!Object.values(keys).some(v => v >= 2) && !nums.some(x => x >= 1)) return n;
+    // (and work that comes again and again by its nature: labs and quizzes, homework, worksheets, journals, responses, readings
+    // and discussions, even named by topic, as in "Lab Report: Stoichiometry")
+    const recurs = t => t.type === "Lab" || t.type === "Quiz" || /\b(labs?|quiz(zes)?|homework|hw|worksheets?|workbook|journal|responses?|reflections?|problem\s*sets?|p-?sets?|discussions?|readings?|reading\s+notes|vocab)\b/i.test(String(t.title || ""));
+    if (!Object.values(keys).some(v => v >= 2) && !nums.some(x => x >= 1) && !its.some(recurs)) return n;
     const last = its.reduce((m, t) => isDate(t.due) && t.due > m ? t.due : m, "");
     if (!last) return n;
     const len = dayDiff(term.from, term.until), covered = Math.max(14, dayDiff(term.from, last));

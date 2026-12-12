@@ -685,11 +685,13 @@ function computeFocusNow(){
   // (Not tonight's study that already won its place among the work due now, and not by work worth far less than an exam
   // you're behind on: a 2% lab report doesn't hold back studying for a 15% test you haven't started. Work whose weight
   // isn't known isn't taken to be small.)
+  // (Due in the next 3 days, or later but needing most of the time there is before it: a take-home exam due the day before
+  // a final, with hours of work, can't wait behind the final's study.)
   Object.values(info).forEach(x => {
     const exT = x.t.xs ? x.t : prepExam(x.t);
     if (!exT || x.R <= 0 || x.rival) return;
     const exEnd = dueDate(Object.assign({}, exT, {time: ""})).getTime(), gap = x.t.xs ? 1 - eveReady(x) : 0;
-    const cap = Object.values(info).filter(y => !y.t.xs && !prepExam(y.t) && !y.dead && !y.fixed && y.R > 0 && y.dl <= 3 && y.dueMs <= exEnd && !(gap > 0 && shownWeight(y.t) && y.W * 3 < x.W * gap)).reduce((m, y) => Math.min(m, y.score), Infinity);
+    const cap = Object.values(info).filter(y => !y.t.xs && !prepExam(y.t) && !y.dead && !y.fixed && y.R > 0 && (y.dl <= 3 || (y.own || 0) >= 0.75) && y.dueMs <= exEnd && !(gap > 0 && shownWeight(y.t) && y.W * 3 < x.W * gap)).reduce((m, y) => Math.min(m, y.score), Infinity);
     if (x.score >= cap) { x.score = cap * 0.97; x.afterWork = true; }
   });
   for (let pass = 0; pass < 3; pass++) {
