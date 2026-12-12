@@ -643,7 +643,7 @@ function selfResult(body, foot, top, ex, t, R){
     ${mapHtml(ex, t, R)}
     ${todo.length ? `<section class="tb-sec"><h3 class="tb-h miss"><span class="tb-ic" aria-hidden="true">!</span>To Go Over <span class="tb-n">${todo.length}</span></h3><ul class="tb-list tb-miss tb-self-l">${todo.map(item).join("")}</ul>
       ${n ? `<div class="tb-row"><button type="button" class="btn small tb-cards" data-tb="cards">Make Cards From These (${n})</button>${TB.made ? `<span class="mini">Made ${plural(TB.made, "draft card")}.</span>` : ""}</div>` : ""}</section>` : ""}
-    ${pro ? "" : `<section class="tb-up" aria-label="Studyboard AI Pro"><b class="tb-up-t">Not sure you got it right?</b><p>${esc(PRO_CHECK)}</p><button type="button" class="btn small tb-up-go" data-tb="pro-check">Get AI Checks ${PRO_BADGE}</button></section>`}
+    ${pro ? "" : `<section class="tb-up" aria-label="Studyboard AI Pro"><b class="tb-up-t">Not sure you got it right?</b><p>${esc(PRO_CHECK)}</p><button type="button" class="btn small tb-up-btn" data-tb="pro-check">Get AI Checks ${PRO_BADGE}</button></section>`}
     ${ok.length ? `<details class="tb-yours"><summary>Got It (${ok.length})</summary><ul class="tb-list tb-ok tb-self-l">${ok.map(item).join("")}</ul></details>` : ""}`;
   foot.innerHTML = `<button type="button" class="btn" data-tb="back">Back to Prep Plan</button><span class="spacer"></span><button type="button" class="btn primary" data-tb="again">Try Again${spent(TB.exId) ? " " + PRO_BADGE : ""}</button>`;
 }
@@ -968,7 +968,7 @@ css.textContent = `
 .tb-up{display:grid;gap:8px;padding:14px 16px;border-radius:16px;background:#0F1F3D;color:#fff}
 .tb-up-t{font:800 1.02rem var(--display)}
 .tb-up p{margin:0;font-size:.9rem;line-height:1.5;color:#C9D6F2}
-.tb-up-go{justify-self:start;background:#FDE047;color:#3F2E00;border-color:#FDE047;font-weight:800}
+.tb-up-btn{justify-self:start;background:#FDE047;color:#3F2E00;border-color:#FDE047;font-weight:800}
 `;
 document.head.appendChild(css);
 })();
