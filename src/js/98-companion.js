@@ -186,7 +186,8 @@
      with Studyboard Credits: a set comes free with Studyboard Pro, or is kept for good for Studyboard Bucks (kind "aset", priced by
      the server, 100 Bucks; supabase-credits-sets.sql). Registered in STYLE_LISTS as Pro items, so owns("aset", id) says yes with
      Pro, once bought, or when the paywall is off. Its pieces are worn only while the set is owned */
-  const SETS = (typeof COMP_SETS !== "undefined" && Array.isArray(COMP_SETS) ? COMP_SETS : []).map(st => ({id: st.id, name: st.name, theme: st.theme, blurb: st.blurb, pieces: st.pieces.filter(id => ACC.some(a => a.id === id))})).filter(st => st.pieces.length);
+  // skins: the app themes a set is made to match (its own theme's set is listed first in the Sets tab while that theme is worn)
+  const SETS = (typeof COMP_SETS !== "undefined" && Array.isArray(COMP_SETS) ? COMP_SETS : []).map(st => ({id: st.id, name: st.name, theme: st.theme, blurb: st.blurb, skins: Array.isArray(st.skins) ? st.skins : [], pieces: st.pieces.filter(id => ACC.some(a => a.id === id))})).filter(st => st.pieces.length);
   STYLE_LISTS.aset = SETS.map(st => ({id: st.id, name: st.name + " Set", tier: "pro"}));
   ACC.forEach(a => { const st = SETS.find(x => x.pieces.includes(a.id)); if (st) a.set = st.id; });
   const SET_BY = {}; SETS.forEach(st => { SET_BY[st.id] = st; });
@@ -3241,7 +3242,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const sub = got ? `<span class="cp-set-own">${on ? "✓ Wearing" : "Wear Set"}</span>` : `<span class="cp-set-bucks">${bucksBill()}<b>${setPrice()}</b></span><span class="cp-set-pro">Free with ${PRO_BADGE}</span>`;
       return `<button type="button" class="cp-set-tile${on ? " on" : ""}${got ? " got" : ""}" data-act="comp-set" data-set="${esc(st.id)}" ${got ? `aria-pressed="${on}"` : `aria-label="${esc(st.name)} set: ${setPrice()} Studyboard Bucks, or free with Studyboard Pro"`}>
         <span class="cp-set-ics" aria-hidden="true">${st.pieces.map(id => { const a = ACC.find(x => x.id === id); return `<span class="cp-acc-ic" style="--cp-wear:${hexOk(tints[id]) ? tints[id] : ACC_DEF[id] || wearColor(c || {})}">${propIcon(a, tints)}</span>`; }).join("")}</span>
-        <span class="cp-set-t"><b>${esc(st.name)}</b><span class="mini">${esc(st.theme)} · ${st.pieces.length} pieces</span></span><span class="cp-set-foot">${sub}</span></button>`;
+        <span class="cp-set-t"><b>${esc(st.name)}</b><span class="mini">${st.skins.includes(skinId()) ? "Matches your theme" : esc(st.theme)} · ${st.pieces.length} pieces</span></span><span class="cp-set-foot">${sub}</span></button>`;
     };
     const patRow = (id, a, col) => { const curP = (cfg().pat || {})[id] || "", on = pro(), tryP = on ? "" : PAT_TRY[id] || "";
       const sw = (k, label) => { const pid = `cpq-${id}-${k}`, sel = on ? curP === k : tryP === k;
@@ -3261,7 +3262,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         if (!groups.some(g => g.gi === ACC_TAB)) ACC_TAB = groups.length ? groups[0].gi : 0;
         return `<div class="cp-acc-tabs" role="tablist" aria-label="Accessories">${groups.map(g => `<button type="button" role="tab" class="cp-acc-tab" id="cpat-${g.gi}" data-acc-tab="${g.gi}" aria-controls="cpap-${g.gi}" aria-selected="${g.gi === ACC_TAB}">${esc(g.label)}</button>`).join("")}</div>
           ${groups.map(g => {
-            if (g.sets) return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}><p class="mini" style="margin:0">Signature Sets are made to be worn together. Every set comes free with Studyboard Pro, or keep one for good for ${setPrice()} Studyboard Bucks. Once a set is yours, each piece is in its own tab too.</p><div class="cp-sets">${SETS.map(st => setTile(st, wear, tints)).join("")}</div></div>`;
+            if (g.sets) return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}><p class="mini" style="margin:0">Signature Sets are made to be worn together. Every set comes free with Studyboard Pro, or keep one for good for ${setPrice()} Studyboard Bucks. Once a set is yours, each piece is in its own tab too.</p><div class="cp-sets">${SETS.filter(st => st.skins.includes(skinId())).concat(SETS.filter(st => !st.skins.includes(skinId()))).map(st => setTile(st, wear, tints)).join("")}</div></div>`;
             // the colour and pattern of what's worn from this tab's group sit at the top of its tab (only this tab's)
             const w = g.list.filter(a => wear.includes(a.id)).map(a => a.id), pw = w.filter(id => PAT_PROPS.includes(id));
             const cust = w.length ? `<div class="cp-acc-cust"><h3 class="fsec">Color</h3><div class="cp-tints">${w.map(tintRow).join("")}</div>${pw.length ? `<h3 class="fsec">Pattern${pro() && !tagPro() ? "" : " " + PRO_BADGE}</h3><div class="cp-tints">${pw.map(id => patRow(id, ACC.find(x => x.id === id), colOf(id))).join("")}</div>${!pro() && patTry() ? `<p class="cp-pat-try" role="status"><span>Previewing a pattern. Keep it with Pro.</span><button type="button" class="btn small primary" data-act="comp-pat-pro">Get Pro</button></p>` : ""}` : ""}</div>` : "";

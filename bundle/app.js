@@ -68759,46 +68759,46 @@ var COMP_ACC_VIP = K => {
    set (its set's id) until the store for sets is ready. COMP_SETS lists the sets, their themes and their pieces. */
 var COMP_SETS = [
   // Professions
-  {id: "nurse", name: "Night Shift Nurse", theme: "Profession", blurb: "Scrubs teal, a heartbeat that never stops, and a stethoscope that's heard it all.", pieces: ["set-nursecap", "set-scrubspecs", "set-stethoscope", "set-ecgbadge"]},
-  {id: "ceo", name: "Corner Office", theme: "Profession", blurb: "A charcoal fedora, browline specs and a silk tie with a gold bar. Meeting adjourned.", pieces: ["set-fedora", "set-browlines", "set-silktie", "set-pocketsquare"]},
-  {id: "aviator", name: "Golden Age Aviator", theme: "Profession", blurb: "Leather flying cap, gold aviators and a silk scarf that streams in the wind.", pieces: ["set-flightcap", "set-aviators", "set-silkscarf", "set-pilotwings"]},
+  {id: "nurse", name: "Night Shift Nurse", theme: "Profession", skins: ["nursing"], blurb: "Scrubs teal, a heartbeat that never stops, and a stethoscope that's heard it all.", pieces: ["set-nursecap", "set-scrubspecs", "set-stethoscope", "set-ecgbadge"]},
+  {id: "ceo", name: "Corner Office", theme: "Profession", skins: ["business"], blurb: "A charcoal fedora, browline specs and a silk tie with a gold bar. Meeting adjourned.", pieces: ["set-fedora", "set-browlines", "set-silktie", "set-pocketsquare"]},
+  {id: "aviator", name: "Golden Age Aviator", theme: "Profession", skins: ["balloons"], blurb: "Leather flying cap, gold aviators and a silk scarf that streams in the wind.", pieces: ["set-flightcap", "set-aviators", "set-silkscarf", "set-pilotwings"]},
   {id: "fire", name: "Fire Captain", theme: "Profession", blurb: "The red helmet with the shield, amber goggles and a reflective turnout collar.", pieces: ["set-firehelmet", "set-ambergoggles", "set-turnout", "set-firecross"]},
-  {id: "scientist", name: "Mad Scientist", theme: "Profession", blurb: "An atom that orbits your head, bubbling goggles and a lab coat with a pen in the pocket.", pieces: ["set-atomband", "set-labgoggles", "set-labcoat", "set-flaskpin"]},
-  {id: "detective", name: "Master Detective", theme: "Profession", blurb: "Deerstalker, brass magnifying monocle and an Inverness capelet. Elementary.", pieces: ["set-deerstalker", "set-magnocle", "set-inverness", "set-magpin"]},
-  {id: "judge", name: "Supreme Justice", theme: "Profession", blurb: "A curled barrister's wig, a pince-nez on a ribbon and crisp court bands.", pieces: ["set-wig", "set-pincenez", "set-courtbands", "set-scalespin"]},
-  {id: "astronaut", name: "Lunar Commander", theme: "Profession", blurb: "Comms cap, a gold visor with the Earth in it, the suit's neck ring and a mission patch.", pieces: ["set-commscap", "set-goldvisor", "set-suitring", "set-missionpatch"]},
+  {id: "scientist", name: "Mad Scientist", theme: "Profession", skins: ["chem"], blurb: "An atom that orbits your head, bubbling goggles and a lab coat with a pen in the pocket.", pieces: ["set-atomband", "set-labgoggles", "set-labcoat", "set-flaskpin"]},
+  {id: "detective", name: "Master Detective", theme: "Profession", skins: ["justice"], blurb: "Deerstalker, brass magnifying monocle and an Inverness capelet. Elementary.", pieces: ["set-deerstalker", "set-magnocle", "set-inverness", "set-magpin"]},
+  {id: "judge", name: "Supreme Justice", theme: "Profession", skins: ["civics"], blurb: "A curled barrister's wig, a pince-nez on a ribbon and crisp court bands.", pieces: ["set-wig", "set-pincenez", "set-courtbands", "set-scalespin"]},
+  {id: "astronaut", name: "Lunar Commander", theme: "Profession", skins: ["galaxy", "observatory"], blurb: "Comms cap, a gold visor with the Earth in it, the suit's neck ring and a mission patch.", pieces: ["set-commscap", "set-goldvisor", "set-suitring", "set-missionpatch"]},
   // Fantasy
-  {id: "vampire", name: "Midnight Count", theme: "Fantasy", blurb: "A silver circlet with bat wings, blood-red lenses and a towering crimson collar.", pieces: ["set-batcirclet", "set-redlenses", "set-vampcollar", "set-rubypendant"]},
+  {id: "vampire", name: "Midnight Count", theme: "Fantasy", skins: ["halloween"], blurb: "A silver circlet with bat wings, blood-red lenses and a towering crimson collar.", pieces: ["set-batcirclet", "set-redlenses", "set-vampcollar", "set-rubypendant"]},
   {id: "elf", name: "Sylvan Ranger", theme: "Fantasy", blurb: "A circlet of golden leaves, almond specs with vine temples and a cloak pinned with a leaf.", pieces: ["set-leafcirclet", "set-elvenspecs", "set-rangercloak"]},
-  {id: "frost", name: "Frost Monarch", theme: "Fantasy", blurb: "A crown of living ice, frosted cat-eyes, a snow-white stole and a snowflake brooch.", pieces: ["set-icecrown", "set-frostcateye", "set-snowstole", "set-snowbrooch"]},
-  {id: "steampunk", name: "Clockwork Inventor", theme: "Fantasy", blurb: "A gear-driven top hat, brass goggles with a flip-down loupe and a ticking clockwork heart.", pieces: ["set-gearhat", "set-brassgoggles", "set-cravat", "set-clockheart"]},
-  {id: "cyber", name: "Neon Hacker", theme: "Fantasy", blurb: "A synth headset, a visor with a scanning beam, a pulsing LED collar and a live chip.", pieces: ["set-synthset", "set-scanvisor", "set-ledcollar", "set-chippin"]},
+  {id: "frost", name: "Frost Monarch", theme: "Fantasy", skins: ["winter"], blurb: "A crown of living ice, frosted cat-eyes, a snow-white stole and a snowflake brooch.", pieces: ["set-icecrown", "set-frostcateye", "set-snowstole", "set-snowbrooch"]},
+  {id: "steampunk", name: "Clockwork Inventor", theme: "Fantasy", skins: ["engineering"], blurb: "A gear-driven top hat, brass goggles with a flip-down loupe and a ticking clockwork heart.", pieces: ["set-gearhat", "set-brassgoggles", "set-cravat", "set-clockheart"]},
+  {id: "cyber", name: "Neon Hacker", theme: "Fantasy", skins: ["compsci"], blurb: "A synth headset, a visor with a scanning beam, a pulsing LED collar and a live chip.", pieces: ["set-synthset", "set-scanvisor", "set-ledcollar", "set-chippin"]},
   {id: "pirate", name: "Dread Captain", theme: "Fantasy", blurb: "A plumed bicorne, an eyepatch, lace ruffles and a compass that won't point north.", pieces: ["set-bicorne", "set-eyepatch", "set-ruffles", "set-compass"]},
-  {id: "oracle", name: "Celestial Oracle", theme: "Fantasy", blurb: "A crescent moon tiara, star-field lenses, a constellation shawl and a floating crystal.", pieces: ["set-moontiara", "set-starlenses", "set-starshawl", "set-crystal"]},
-  {id: "dragonrider", name: "Dragonrider", theme: "Fantasy", blurb: "A scaled helm with little wings, ember-glass goggles, a necklace of dragon fangs and an egg that glows.", pieces: ["set-dragonhelm", "set-embergoggles", "set-fangnecklace", "set-dragonegg"]},
-  {id: "pixie", name: "Pixie Glade", theme: "Fantasy", blurb: "An acorn cap with a dewdrop, petal specs, a ruff of petals and a firefly in a jar.", pieces: ["set-acorncap", "set-petalspecs", "set-petalruff", "set-fireflyjar"]},
-  {id: "tide", name: "Tide Sovereign", theme: "Fantasy", blurb: "A crown of coral and pearls, scalloped sea-glass lenses, a kelp strand with a shell and a golden trident.", pieces: ["set-coralcrown", "set-seaglass", "set-kelpstrand", "set-trident"]},
-  {id: "paladin", name: "Paladin of Dawn", theme: "Fantasy", blurb: "A plumed silver helm, a gold glass visor, a chainmail collar and a shield with the rising sun.", pieces: ["set-paladinhelm", "set-dawnvisor", "set-chaincoif", "set-sunshield"]},
-  {id: "witch", name: "Hedge Witch", theme: "Fantasy", blurb: "A crooked patched hat, odd potion lenses, a fringed moss shawl and a bubbling bottle.", pieces: ["set-witchhat", "set-potionspecs", "set-mossshawl", "set-potionpin"]},
-  {id: "storm", name: "Storm Caller", theme: "Fantasy", blurb: "A crown of thunderclouds, crackling lenses, a storm cloak with a bolt clasp and lightning in a jar.", pieces: ["set-stormcrown", "set-voltlenses", "set-stormcloak", "set-stormorb"]},
+  {id: "oracle", name: "Celestial Oracle", theme: "Fantasy", skins: ["observatory"], blurb: "A crescent moon tiara, star-field lenses, a constellation shawl and a floating crystal.", pieces: ["set-moontiara", "set-starlenses", "set-starshawl", "set-crystal"]},
+  {id: "dragonrider", name: "Dragonrider", theme: "Fantasy", skins: ["dragonpeak"], blurb: "A scaled helm with little wings, ember-glass goggles, a necklace of dragon fangs and an egg that glows.", pieces: ["set-dragonhelm", "set-embergoggles", "set-fangnecklace", "set-dragonegg"]},
+  {id: "pixie", name: "Pixie Glade", theme: "Fantasy", skins: ["mushrooms"], blurb: "An acorn cap with a dewdrop, petal specs, a ruff of petals and a firefly in a jar.", pieces: ["set-acorncap", "set-petalspecs", "set-petalruff", "set-fireflyjar"]},
+  {id: "tide", name: "Tide Sovereign", theme: "Fantasy", skins: ["atlantis"], blurb: "A crown of coral and pearls, scalloped sea-glass lenses, a kelp strand with a shell and a golden trident.", pieces: ["set-coralcrown", "set-seaglass", "set-kelpstrand", "set-trident"]},
+  {id: "paladin", name: "Paladin of Dawn", theme: "Fantasy", skins: ["ruins"], blurb: "A plumed silver helm, a gold glass visor, a chainmail collar and a shield with the rising sun.", pieces: ["set-paladinhelm", "set-dawnvisor", "set-chaincoif", "set-sunshield"]},
+  {id: "witch", name: "Hedge Witch", theme: "Fantasy", skins: ["halloween"], blurb: "A crooked patched hat, odd potion lenses, a fringed moss shawl and a bubbling bottle.", pieces: ["set-witchhat", "set-potionspecs", "set-mossshawl", "set-potionpin"]},
+  {id: "storm", name: "Storm Caller", theme: "Fantasy", skins: ["rain"], blurb: "A crown of thunderclouds, crackling lenses, a storm cloak with a bolt clasp and lightning in a jar.", pieces: ["set-stormcrown", "set-voltlenses", "set-stormcloak", "set-stormorb"]},
   {id: "seraph", name: "Seraph", theme: "Fantasy", blurb: "A winged circlet under a floating halo, pale gold lenses, a stole of white feathers and a radiant star.", pieces: ["set-seraphcirclet", "set-dawnlenses", "set-featherstole", "set-radiantstar"]},
   {id: "imp", name: "Imp of Mischief", theme: "Fantasy", blurb: "Little horns with a flame between them, flame-shaped shades, a spiked collar and a tiny pitchfork.", pieces: ["set-imphorns", "set-flameshades", "set-spikecollar", "set-pitchfork"]},
   {id: "jester", name: "Court Jester", theme: "Fantasy", blurb: "A three-point cap with bells that jingle, a harlequin mask, a pointed collar of bells and a fan of cards.", pieces: ["set-jesterhat", "set-harlequin", "set-jestercollar", "set-cardfan"]},
-  {id: "candy", name: "Candy Conjurer", theme: "Fantasy", blurb: "A cupcake hat with a cherry, lollipop-swirl frames, a candy necklace and a wrapped sweet.", pieces: ["set-cupcakehat", "set-lollispecs", "set-candybeads", "set-wrappedsweet"]},
+  {id: "candy", name: "Candy Conjurer", theme: "Fantasy", skins: ["candy"], blurb: "A cupcake hat with a cherry, lollipop-swirl frames, a candy necklace and a wrapped sweet.", pieces: ["set-cupcakehat", "set-lollispecs", "set-candybeads", "set-wrappedsweet"]},
   // Cultures
-  {id: "pharaoh", name: "Pharaoh's Regalia", theme: "Culture", blurb: "The striped nemes with its cobra, winged gold shades, a broad usekh collar and a scarab.", pieces: ["set-nemes", "set-horusshades", "set-usekh", "set-scarab"]},
-  {id: "kitsune", name: "Kitsune Matsuri", theme: "Culture", blurb: "A festival fox mask worn to the side, red lacquer frames and an omamori charm with a bell.", pieces: ["set-foxmask", "set-lacquerframes", "set-omamori"]},
-  {id: "mariachi", name: "Mariachi Estrella", theme: "Culture", blurb: "A charro sombrero stitched in silver, filigree shades, a flowing moño and a silver concho.", pieces: ["set-charro", "set-filigree", "set-mono", "set-concho"]},
+  {id: "pharaoh", name: "Pharaoh's Regalia", theme: "Culture", skins: ["egypt"], blurb: "The striped nemes with its cobra, winged gold shades, a broad usekh collar and a scarab.", pieces: ["set-nemes", "set-horusshades", "set-usekh", "set-scarab"]},
+  {id: "kitsune", name: "Kitsune Matsuri", theme: "Culture", skins: ["japan"], blurb: "A festival fox mask worn to the side, red lacquer frames and an omamori charm with a bell.", pieces: ["set-foxmask", "set-lacquerframes", "set-omamori"]},
+  {id: "mariachi", name: "Mariachi Estrella", theme: "Culture", skins: ["mexico"], blurb: "A charro sombrero stitched in silver, filigree shades, a flowing moño and a silver concho.", pieces: ["set-charro", "set-filigree", "set-mono", "set-concho"]},
   {id: "highland", name: "Highland Laird", theme: "Culture", blurb: "A tartan tam with a pom and a feather, wire specs, a fringed tartan scarf and a thistle brooch.", pieces: ["set-tam", "set-wirespecs", "set-tartanscarf", "set-thistle"]},
   {id: "rajput", name: "Royal Rajputana", theme: "Culture", blurb: "A wedding safa with a jewelled sarpech and plume, gold filigree specs and a layered haar.", pieces: ["set-safa", "set-jharokha", "set-haar"]},
   {id: "jade", name: "Jade Dynasty", theme: "Culture", blurb: "A scholar's gold guan with a jade pin, moon lenses on a tassel chain and a carved jade bi.", pieces: ["set-guan", "set-moonlenses", "set-jadebi"]},
   {id: "kente", name: "Kente Royal", theme: "Culture", blurb: "A kufi woven in kente, bold gold frames and a kente stole draped in gold, green and red.", pieces: ["set-kufi", "set-boldframes", "set-kentestole", "set-goldstool"]}
 ];
-(function(){
-  const base = typeof COMP_ACC_MORE === "function" ? COMP_ACC_MORE : () => [];
-  COMP_ACC_MORE = K => base(K).concat(COMP_SET_ITEMS(K));
-})();
-function COMP_SET_ITEMS(K){
+/* The drawing kit the Signature Sets share (this file's pieces and the sets in 98-comp-sets-*.js): f rounds to 2 places; WF fills and WS(def)
+   strokes with the wear colour (--cp-wear, the piece's def); A(k, inner, style) wraps an animated part (the .cpa-k classes in 98-companion.css);
+   line2 draws a line with its ink outline; band/arcP/ny/along follow a neck's curve (hw half its width, y0 its top, dip how far it sags);
+   pair/bridge/temples/shine draw eyewear from g; star, spark, gem, pearl, heart, gear, tartan, puffs, bolt, feath and bell are small motifs. */
+function COMP_SET_KIT(K){
   const {OUT, WEAR, INK} = K, f = n => Math.round(n * 100) / 100;
   const WF = WEAR, WS = def => `style="stroke:var(--cp-wear,${def || "#5B7FD6"})"`;
   const GOLD = "#F5C542", GOLD_D = "#D9A21F", GOLD_L = "#FFE58A", SILVER = "#DDE2EA", SILVER_D = "#9AA3B2", BRASS = "#D4A04A", BRASS_D = "#9C6B26";
@@ -68827,6 +68827,19 @@ function COMP_SET_ITEMS(K){
     for (let v = Math.floor(y0 / st) * st; v <= y1; v += st) lines += `<path d="M${x0} ${f(v)}H${x1}" stroke="${s1}" stroke-width="1.8" opacity=".45"/><path d="M${x0} ${f(v + st / 2)}H${x1}" stroke="${s2}" stroke-width=".7" opacity=".8"/>`;
     return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${base}"/><g clip-path="url(#${id})">${lines}</g>`; };
 
+  const puffs = (pts, fill) => `${pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${INK}" stroke="${INK}" stroke-width="3.4"/>`).join("")}${pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" ${fill}/>`).join("")}`;
+  const bolt = (x, y, s, fill) => `<path d="M${f(x + 1 * s)} ${f(y - 6 * s)}L${f(x - 3 * s)} ${f(y + .6 * s)}H${f(x)}L${f(x - 1.4 * s)} ${f(y + 6 * s)}L${f(x + 3.4 * s)} ${f(y - 1 * s)}H${f(x + .4 * s)}Z" fill="${fill}" ${OUT(Math.max(.8, s))}/>`;
+  const feath = (x, y, a, l, w, fill) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 0Q${-w} ${f(-l * .5)} 0 ${-l}Q${w} ${f(-l * .5)} 0 0Z" ${fill} ${OUT(1.1)}/><path d="M0 -1V${f(-l * .82)}" stroke="#D9D4E6" stroke-width=".6"/></g>`;
+  const bell = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${GOLD}" ${OUT(Math.max(.8, r * .45))}/><path d="M${f(x - r * .6)} ${f(y + r * .2)}H${f(x + r * .6)}" stroke="${GOLD_D}" stroke-width="${f(r * .3)}"/><circle cx="${f(x - r * .35)}" cy="${f(y - r * .35)}" r="${f(r * .28)}" fill="#fff"/>`;
+  return {f, WF, WS, GOLD, GOLD_D, GOLD_L, SILVER, SILVER_D, BRASS, BRASS_D, A, line2, ny, along, band, bandD, arcP, star, spark, pair, bridge, temples, shine, rr, gem, pearl, heart, gear, tartan, puffs, bolt, feath, bell};
+}
+var COMP_SET_PARTS = [];
+(function(){
+  const base = typeof COMP_ACC_MORE === "function" ? COMP_ACC_MORE : () => [];
+  COMP_ACC_MORE = K => base(K).concat(COMP_SET_ITEMS(K));
+})();
+function COMP_SET_ITEMS(K){
+  const {OUT, WEAR, INK} = K, {f, WF, WS, GOLD, GOLD_D, GOLD_L, SILVER, SILVER_D, BRASS, BRASS_D, A, line2, ny, along, band, bandD, arcP, star, spark, pair, bridge, temples, shine, rr, gem, pearl, heart, gear, tartan, puffs, bolt, feath, bell} = COMP_SET_KIT(K);
   /* ================= Head ================= */
   const HEAD = [
     // Nurse: the folded cap with the red cross, scrubs-coloured band
@@ -69250,7 +69263,6 @@ function COMP_SET_ITEMS(K){
   ];
 
   /* ================= Ten more fantasy sets ================= */
-  const puffs = (pts, fill) => `${pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${INK}" stroke="${INK}" stroke-width="3.4"/>`).join("")}${pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" ${fill}/>`).join("")}`;
   // the stethoscope's chest piece: on the right, below the shoulder; when a pinned badge (clear, its box) is in the way it moves in
   // toward the middle beside the badge, or (if that would reach the earpieces) hangs just below it
   const stethBell = (hw, clear) => {
@@ -69262,9 +69274,6 @@ function COMP_SET_ITEMS(K){
     if (left.x - R > -a + 6.4) return left;
     return {x: Math.max(P.x, clear.x1 + R), y: clear.y2 + R + 2.2};
   };
-  const bolt = (x, y, s, fill) => `<path d="M${f(x + 1 * s)} ${f(y - 6 * s)}L${f(x - 3 * s)} ${f(y + .6 * s)}H${f(x)}L${f(x - 1.4 * s)} ${f(y + 6 * s)}L${f(x + 3.4 * s)} ${f(y - 1 * s)}H${f(x + .4 * s)}Z" fill="${fill}" ${OUT(Math.max(.8, s))}/>`;
-  const feath = (x, y, a, l, w, fill) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 0Q${-w} ${f(-l * .5)} 0 ${-l}Q${w} ${f(-l * .5)} 0 0Z" ${fill} ${OUT(1.1)}/><path d="M0 -1V${f(-l * .82)}" stroke="#D9D4E6" stroke-width=".6"/></g>`;
-  const bell = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${GOLD}" ${OUT(Math.max(.8, r * .45))}/><path d="M${f(x - r * .6)} ${f(y + r * .2)}H${f(x + r * .6)}" stroke="${GOLD_D}" stroke-width="${f(r * .3)}"/><circle cx="${f(x - r * .35)}" cy="${f(y - r * .35)}" r="${f(r * .28)}" fill="#fff"/>`;
   HEAD.push(
     // Dragonrider: a scaled leather helm, a ridge of spikes, little wings swept back
     {id: "set-dragonhelm", name: "Dragonrider's Helm", def: "#2E8C7A", icon: [10, .82], art: () => {
@@ -69463,6 +69472,9 @@ function COMP_SET_ITEMS(K){
       `<path d="M-5 0L-10 -4.4L-9 0L-10 4.4Z" ${WF} ${OUT(1.2)}/><path d="M5 0L10 -4.4L9 0L10 4.4Z" ${WF} ${OUT(1.2)}/><ellipse rx="5.6" ry="4.6" ${WF} ${OUT(1.4)}/><clipPath id="cpsSwt"><ellipse rx="5.6" ry="4.6"/></clipPath><g clip-path="url(#cpsSwt)">${[-6, -2, 2, 6].map(x => `<path d="M${x} -6L${x + 3} 6" stroke="#fff" stroke-width="1.4"/>`).join("")}</g><path d="M-3 -2.4q1 -1.2 2.6 -1.2" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round"/>`}
   );
 
+  // the sets in 98-comp-sets-*.js: each adds its sets to COMP_SETS and a function to COMP_SET_PARTS that draws their pieces
+  // with the same kit ({head, face, neck, chest}, each a list like the ones above)
+  COMP_SET_PARTS.forEach(fn => { const p = fn(K, COMP_SET_KIT(K)) || {}; HEAD.push(...(p.head || [])); FACE.push(...(p.face || [])); NECK.push(...(p.neck || [])); CHEST.push(...(p.chest || [])); });
   const SET_OF = {}; COMP_SETS.forEach(s => s.pieces.forEach(id => { SET_OF[id] = s.id; }));
   const mark = (list, slot) => list.forEach(a => { a.slot = slot; a.rarity = "legendary"; a.set = SET_OF[a.id]; a.gift = true; const st = COMP_SETS.find(x => x.id === a.set); a.giftNote = `part of the ${st ? st.name : "Signature"} set, free with Studyboard Pro or 100 Studyboard Bucks in the wardrobe's Sets tab`; });
   mark(HEAD, "head"); mark(FACE, "face"); mark(NECK, "neck"); mark(CHEST, "chest");
@@ -69661,7 +69673,8 @@ try { window.SB_COMP_SETS = COMP_SETS; } catch (e) {}
      with Studyboard Credits: a set comes free with Studyboard Pro, or is kept for good for Studyboard Bucks (kind "aset", priced by
      the server, 100 Bucks; supabase-credits-sets.sql). Registered in STYLE_LISTS as Pro items, so owns("aset", id) says yes with
      Pro, once bought, or when the paywall is off. Its pieces are worn only while the set is owned */
-  const SETS = (typeof COMP_SETS !== "undefined" && Array.isArray(COMP_SETS) ? COMP_SETS : []).map(st => ({id: st.id, name: st.name, theme: st.theme, blurb: st.blurb, pieces: st.pieces.filter(id => ACC.some(a => a.id === id))})).filter(st => st.pieces.length);
+  // skins: the app themes a set is made to match (its own theme's set is listed first in the Sets tab while that theme is worn)
+  const SETS = (typeof COMP_SETS !== "undefined" && Array.isArray(COMP_SETS) ? COMP_SETS : []).map(st => ({id: st.id, name: st.name, theme: st.theme, blurb: st.blurb, skins: Array.isArray(st.skins) ? st.skins : [], pieces: st.pieces.filter(id => ACC.some(a => a.id === id))})).filter(st => st.pieces.length);
   STYLE_LISTS.aset = SETS.map(st => ({id: st.id, name: st.name + " Set", tier: "pro"}));
   ACC.forEach(a => { const st = SETS.find(x => x.pieces.includes(a.id)); if (st) a.set = st.id; });
   const SET_BY = {}; SETS.forEach(st => { SET_BY[st.id] = st; });
@@ -72716,7 +72729,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const sub = got ? `<span class="cp-set-own">${on ? "✓ Wearing" : "Wear Set"}</span>` : `<span class="cp-set-bucks">${bucksBill()}<b>${setPrice()}</b></span><span class="cp-set-pro">Free with ${PRO_BADGE}</span>`;
       return `<button type="button" class="cp-set-tile${on ? " on" : ""}${got ? " got" : ""}" data-act="comp-set" data-set="${esc(st.id)}" ${got ? `aria-pressed="${on}"` : `aria-label="${esc(st.name)} set: ${setPrice()} Studyboard Bucks, or free with Studyboard Pro"`}>
         <span class="cp-set-ics" aria-hidden="true">${st.pieces.map(id => { const a = ACC.find(x => x.id === id); return `<span class="cp-acc-ic" style="--cp-wear:${hexOk(tints[id]) ? tints[id] : ACC_DEF[id] || wearColor(c || {})}">${propIcon(a, tints)}</span>`; }).join("")}</span>
-        <span class="cp-set-t"><b>${esc(st.name)}</b><span class="mini">${esc(st.theme)} · ${st.pieces.length} pieces</span></span><span class="cp-set-foot">${sub}</span></button>`;
+        <span class="cp-set-t"><b>${esc(st.name)}</b><span class="mini">${st.skins.includes(skinId()) ? "Matches your theme" : esc(st.theme)} · ${st.pieces.length} pieces</span></span><span class="cp-set-foot">${sub}</span></button>`;
     };
     const patRow = (id, a, col) => { const curP = (cfg().pat || {})[id] || "", on = pro(), tryP = on ? "" : PAT_TRY[id] || "";
       const sw = (k, label) => { const pid = `cpq-${id}-${k}`, sel = on ? curP === k : tryP === k;
@@ -72736,7 +72749,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         if (!groups.some(g => g.gi === ACC_TAB)) ACC_TAB = groups.length ? groups[0].gi : 0;
         return `<div class="cp-acc-tabs" role="tablist" aria-label="Accessories">${groups.map(g => `<button type="button" role="tab" class="cp-acc-tab" id="cpat-${g.gi}" data-acc-tab="${g.gi}" aria-controls="cpap-${g.gi}" aria-selected="${g.gi === ACC_TAB}">${esc(g.label)}</button>`).join("")}</div>
           ${groups.map(g => {
-            if (g.sets) return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}><p class="mini" style="margin:0">Signature Sets are made to be worn together. Every set comes free with Studyboard Pro, or keep one for good for ${setPrice()} Studyboard Bucks. Once a set is yours, each piece is in its own tab too.</p><div class="cp-sets">${SETS.map(st => setTile(st, wear, tints)).join("")}</div></div>`;
+            if (g.sets) return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}><p class="mini" style="margin:0">Signature Sets are made to be worn together. Every set comes free with Studyboard Pro, or keep one for good for ${setPrice()} Studyboard Bucks. Once a set is yours, each piece is in its own tab too.</p><div class="cp-sets">${SETS.filter(st => st.skins.includes(skinId())).concat(SETS.filter(st => !st.skins.includes(skinId()))).map(st => setTile(st, wear, tints)).join("")}</div></div>`;
             // the colour and pattern of what's worn from this tab's group sit at the top of its tab (only this tab's)
             const w = g.list.filter(a => wear.includes(a.id)).map(a => a.id), pw = w.filter(id => PAT_PROPS.includes(id));
             const cust = w.length ? `<div class="cp-acc-cust"><h3 class="fsec">Color</h3><div class="cp-tints">${w.map(tintRow).join("")}</div>${pw.length ? `<h3 class="fsec">Pattern${pro() && !tagPro() ? "" : " " + PRO_BADGE}</h3><div class="cp-tints">${pw.map(id => patRow(id, ACC.find(x => x.id === id), colOf(id))).join("")}</div>${!pro() && patTry() ? `<p class="cp-pat-try" role="status"><span>Previewing a pattern. Keep it with Pro.</span><button type="button" class="btn small primary" data-act="comp-pat-pro">Get Pro</button></p>` : ""}` : ""}</div>` : "";
