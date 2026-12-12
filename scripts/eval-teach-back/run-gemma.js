@@ -8,8 +8,8 @@ const P = require("./results/" + (process.argv[3] || "prompts-v2.json"));
     if (fs.existsSync(out)) continue;
     const t0 = Date.now();
     const res = await fetch("http://127.0.0.1:8088/v1/chat/completions", {method: "POST", headers: {"content-type": "application/json"},
-      body: JSON.stringify({messages: [{role: "system", content: r.system + P.devTail}, {role: "user", content: r.user}], chat_template_kwargs: {enable_thinking: false}, temperature: 0.4, max_tokens: Math.min(r.maxTokens, 1800),
-        response_format: {type: "json_schema", json_schema: {name: "answer", schema: r.schema}}})});
+      body: JSON.stringify({messages: [{role: "system", content: (r.systemDev || r.system) + P.devTail}, {role: "user", content: r.user}], chat_template_kwargs: {enable_thinking: false}, temperature: r.temperature == null ? 0.4 : r.temperature, max_tokens: Math.min(r.maxTokens, 1800),
+        response_format: {type: "json_schema", json_schema: {name: "answer", schema: r.schemaDev || r.schema}}})});
     const j = await res.json();
     const text = j.choices && j.choices[0] && j.choices[0].message ? j.choices[0].message.content : JSON.stringify(j);
     let data; try { data = JSON.parse(text); } catch (e) { data = {raw: text}; }

@@ -30,4 +30,21 @@ ok(sameQ("Why is the sign of ΔH negative for an exothermic reaction?", "What is
 ok(!sameQ("Why does velocity matter for a falling ball?", "Why does acceleration matter for a falling ball?"), "one word apart, different ideas");
 ok(!sameQ("How did the Wagner Act change workers' bargaining power?", "How did the FDIC stop bank runs?"), "different questions");
 
+// the AI on this device isn't asked whether the material fits the topic: no fit field, and no rule about one
+// (the replaces below would silently stop working if the prompt's wording changed)
+{
+  const grab = re => { const m = SRC.match(re); assert.ok(m, "not found: " + re); return m[0]; };
+  const X = new Function([grab(/const SCHEMA = [\s\S]*?const SCHEMA_DEV = noFit\(SCHEMA\);/), grab(/const QNOTE = .*;/), grab(/const QSCHEMA = [\s\S]*?required: \["fit", "questions"\]\};/), grab(/const QFIT_SYS = [\s\S]*?Return JSON only\.";/), grab(/const qsysFor = .*;/)].join("\n")
+    + "\nreturn {SCHEMA, SYS, FIT_SYS, SCHEMA_DEV, noFit, QSCHEMA, QFIT_SYS, qsysFor};")();
+  ok(X.SYS.includes(X.FIT_SYS) && /'fit'/.test(X.SYS), "the check's prompt has the fit rule");
+  ok(!/'fit'|'about'/.test(X.SYS.replace(X.FIT_SYS, "")), "on this device the check's prompt has none");
+  ok(!("fit" in X.SCHEMA_DEV.properties) && !("about" in X.SCHEMA_DEV.properties) && !X.SCHEMA_DEV.required.includes("fit") && "fit" in X.SCHEMA.properties, "on this device the check's schema has no fit");
+  for (const N of [3, 5]) {
+    const q = X.qsysFor(N);
+    ok(q.includes(X.QFIT_SYS) && !/'fit'|'about'/.test(q.replace(X.QFIT_SYS, "")), `questions (${N}): the fit rule comes out on this device`);
+  }
+  const qd = X.noFit(X.QSCHEMA);
+  ok(!("fit" in qd.properties) && !qd.required.includes("fit") && qd.required.includes("questions"), "on this device the question schema has no fit, and still needs questions");
+}
+
 console.log(`teach-back-tidy: ${n} checks passed`);

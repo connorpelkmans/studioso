@@ -3,9 +3,11 @@
 const fs = require("fs"), path = require("path");
 const SRC = fs.readFileSync(path.join(__dirname, "../../src/js/", "99-teach-back.js"), "utf8");
 const grab = re => { const m = SRC.match(re); if (!m) throw new Error("not found: " + re); return m[0]; };
-const code = [grab(/const QSCHEMA = [\s\S]*?required: \["fit", "questions"\]\};/), grab(/const QSYS = [\s\S]*?Return JSON only\.";/), grab(/const qsysFor = .*;/)].join("\n");
-const {QSCHEMA, qsysFor} = new Function(code + "\nreturn {QSCHEMA, qsysFor};")();
-const DEV_TAIL = (fs.readFileSync(path.join(__dirname, "../../src/js/", "01-ai-device.js"), "utf8").match(/const DEV_TAIL = (".*?");/) || [])[1];
+const code = [grab(/const QSCHEMA = [\s\S]*?required: \["fit", "questions"\]\};/), grab(/const QFIT_SYS = [\s\S]*?Return JSON only\.";/), grab(/const qsysFor = .*;/)].join("\n");
+const {QSCHEMA, qsysFor, QFIT_SYS} = new Function(code + "\nreturn {QSCHEMA, qsysFor, QFIT_SYS};")();
+// what the app sends an on-device model (makeQs with qnDevice()): no fit question
+const noFit = sc => { const p = Object.assign({}, sc.properties); delete p.fit; delete p.about; return Object.assign({}, sc, {properties: p, required: sc.required.filter(k => k !== "fit")}); };
+const DEV_TAIL = JSON.parse((fs.readFileSync(path.join(__dirname, "../../src/js/", "01-ai-device.js"), "utf8").match(/const DEV_TAIL = (".*?");/) || [])[1]);
 const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
 const clip = (s, n) => { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s\S*$/, "") + "…" : s; };
 // Gemini-style schema -> JSON schema (what toJsonSchema does in the app)
@@ -21,7 +23,7 @@ function build(cs, N){
   if (P.guide) items.push({label: "From your study guide", text: `Study guide:\n${P.guide.slice(0, 4000)}`});
   items.forEach((it, i) => it.ref = "S" + (i + 1));
   const user = `Course: ${cs.course}\nExam: ${cs.exam}\nTopic: ${cs.topic}\n\n<sources>\n${items.map(i => `[${i.ref}] ${i.text}`).join("\n\n").replace(/<\/?sources>/gi, " ")}\n</sources>`;
-  return {id: `${cs.id}@${N}`, case: cs.id, N, system: qsysFor(N), user, schema: toJson(QSCHEMA), maxTokens: Math.max(1200, 300 + N * 140), refs: Object.fromEntries(items.map(i => [i.ref, i.label]))};
+  return {id: `${cs.id}@${N}`, case: cs.id, N, system: qsysFor(N), user, schema: toJson(QSCHEMA), systemDev: qsysFor(N).replace(QFIT_SYS, ""), schemaDev: toJson(noFit(QSCHEMA)), maxTokens: Math.max(1200, 300 + N * 140), refs: Object.fromEntries(items.map(i => [i.ref, i.label]))};
 }
 
 const data = require("./sample-data.js");
