@@ -4,10 +4,10 @@ const K = require("./kit.js");
 const {W, H, poly, rect, circ, ell, seg, seed, R, ridge, below, smooth, P, Sk, lin, rad, AN, sparkle, svg, n1, PT, yAt} = K;
 const C = {
   L: {sky: [["0", "#A9C4EE"], [".5", "#F6C9D4"], ["1", "#FFE2C4"]], sun: "#FFF3DE", sunGlow: "#FFD6B0", far: "#C9B8DA", far2: "#B3A3CC", rock: "#8C8FB4", rockHi: "#A9ACCD", rockSh: "#6E7198", rockDk: "#5A5C82",
-    cloud: "#FFFFFF", cloudSh: "#F4DDE6", cloudSh2: "#E9D2E4", cloudDk: "#DCC2DA", pine: "#3E7A68", pineHi: "#58977E", trunk: "#6A4A52", roof: "#3F8C78", roofHi: "#5BB094", roofEdge: "#E0B24A", pillar: "#D8473F", wall: "#FFF1DE", wallSh: "#EAD7C4",
+    cloud: "#FFFFFF", cloudSh: "#F4DDE6", cloudSh2: "#E9D2E4", cloudDk: "#DCC2DA", pine: "#3E7A68", pineHi: "#58977E", pineDk: "#2C5E50", bark: "#4E343C", trunk: "#6A4A52", roof: "#3F8C78", roofHi: "#5BB094", roofEdge: "#E0B24A", pillar: "#D8473F", wall: "#FFF1DE", wallSh: "#EAD7C4",
     jade: "#5DBF96", jadeHi: "#9BE3BE", jadeSh: "#3E9C78", jadeDk: "#2E7E60", belly: "#FFEBC2", bellySh: "#EFD39C", fin: "#E8604E", horn: "#F2C14E", lantern: "#E8604E", glowA: "#FFD08A", crane: "#FFFFFF", craneSh: "#E6D6E6", craneInk: "#2E2A3E", craneBeak: "#C8B48A", star: "rgba(0,0,0,0)", fall: "#EAF4FF"},
   D: {sky: [["0", "#0D1238"], [".55", "#2B2A66"], ["1", "#5B4A84"]], sun: "#FFF4D8", sunGlow: "#B9A6FF", far: "#2E2C5C", far2: "#25244E", rock: "#3B3E6C", rockHi: "#4C5082", rockSh: "#2C2E56", rockDk: "#222446",
-    cloud: "#7C7AB8", cloudSh: "#605E9C", cloudSh2: "#4E4C88", cloudDk: "#423F78", pine: "#1C3A40", pineHi: "#26504E", trunk: "#2A2236", roof: "#1F4E4A", roofHi: "#2C6A60", roofEdge: "#C89A3A", pillar: "#9E3434", wall: "#FFD88A", wallSh: "#E0B060",
+    cloud: "#7C7AB8", cloudSh: "#605E9C", cloudSh2: "#4E4C88", cloudDk: "#423F78", pine: "#1C3A40", pineHi: "#26504E", pineDk: "#122A2E", bark: "#1C1626", trunk: "#2A2236", roof: "#1F4E4A", roofHi: "#2C6A60", roofEdge: "#C89A3A", pillar: "#9E3434", wall: "#FFD88A", wallSh: "#E0B060",
     jade: "#3E9C80", jadeHi: "#6CC8A4", jadeSh: "#2B7A62", jadeDk: "#1E5A48", belly: "#E8D6A8", bellySh: "#C8B07E", fin: "#C84A3E", horn: "#E8B444", lantern: "#FF8A4A", glowA: "#FFB860", crane: "#DDE0FF", craneSh: "#A9A8DA", craneInk: "#1C1A38", craneBeak: "#A8987A", star: "#FFF6E0", fall: "#B8C4F0"}};
 
 module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk ? "d" : "l"); seed(7);
@@ -17,7 +17,7 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
   let b = `<rect width="${W}" height="${H}" fill="url(#${id}sky)"/>`;
   if (dk) { let st = ""; for (let i = 0; i < 130; i++) st += circ(R(0, W), R(0, 420), R(.5, 1.5)); b += P(st, c.star, `opacity=".85"`); b += [[150, 70], [420, 40], [1040, 120], [1180, 50], [860, 30]].map(([x, y], i) => AN("s-tw", P(sparkle(x, y, 7), c.star), `animation-delay:${-i * .8}s`)).join(""); }
   // the sun (moon by night), low behind the far range on the right
-  const sx = 1010, sy = 250; b += `<circle cx="${sx}" cy="${sy}" r="240" fill="url(#${id}sun)"/>` + P(circ(sx, sy, 64), c.sun);
+  const sx = 1010, sy = 250; b += `<circle cx="${sx}" cy="${sy}" r="240" fill="url(#${id}sun)"/>` + P(circ(sx, sy, 104), c.sun, `opacity="${dk ? .08 : .14}"`) + P(circ(sx, sy, 82), c.sun, `opacity="${dk ? .14 : .26}"`) + P(circ(sx, sy, 64), c.sun) + P(circ(sx - 8, sy - 8, 52), "#FFFFFF", `opacity="${dk ? .25 : .45}"`);
   if (dk) b += P(circ(sx - 18, sy - 10, 12) + circ(sx + 20, sy + 16, 8) + circ(sx + 6, sy - 26, 6), "#E8DFC4", `opacity=".6"`);
   // wisps across the sun
   b += AN("s-drift", P(ell(0, 230, 120, 7) + ell(60, 246, 80, 5), c.cloud, `opacity=".7"`), "animation-duration:120s;animation-delay:-50s");
@@ -73,10 +73,22 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
   // side pinnacles with pines (left and right)
   const pin = (x, top, w, flip) => { const pts = [[x - w * .5, 820], [x - w * .42, top + 140], [x - w * .3, top + 40], [x - w * .12, top + 6], [x + w * .1, top], [x + w * .3, top + 30], [x + w * .4, top + 120], [x + w * .5, 820]];
     let o = P(smooth(pts, true), c.rock) + P(smooth([[x + w * .02, top + 2], [x + w * .3, top + 30], [x + w * .4, top + 120], [x + w * .5, 820], [x + w * .12, 820], [x + w * .1, top + 140]], true), c.rockSh);
-    let cr = ""; for (let i = 0; i < 6; i++) { const yy = top + 60 + i * 60; cr += `M${PT(x - w * .3 + R(0, 20), yy)}q${n1(w * .18)} ${n1(R(-6, 6))} ${n1(w * .34)} ${n1(R(4, 14))}`; } o += Sk(cr, c.rockDk, 3, `opacity=".5"`);
+    let cr = ""; for (let i = 0; i < 6; i++) { const yy = top + 60 + i * 60; cr += `M${PT(x - w * .3 + R(0, 20), yy)}q${n1(w * .18)} ${n1(R(-6, 6))} ${n1(w * .34)} ${n1(R(4, 14))}`; } o += Sk(cr, c.rockDk, 3, `opacity=".5"`) + Sk(cr, c.rockHi, 1.6, `transform="translate(0 3)" opacity=".5"`);
     o += P(smooth([[x - w * .38, top + 140], [x - w * .3, top + 40], [x - w * .12, top + 6], [x - w * .2, top + 70]], true), c.rockHi, `opacity=".8"`); return o; };
-  const pine = (x, y, s, flip) => `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})">${Sk("M0 0C2 -14 -2 -26 6 -40C12 -50 22 -54 34 -56", c.trunk, 5)}${Sk("M4 -24C-8 -28 -18 -26 -26 -32", c.trunk, 3.4)}
-    ${P(ell(36, -60, 30, 9) + ell(50, -70, 20, 7) + ell(-26, -36, 22, 7) + ell(14, -46, 18, 6), c.pine)}${P(ell(32, -64, 22, 4) + ell(48, -73, 14, 3.4) + ell(-28, -39, 14, 3.4), c.pineHi)}</g>`;
+  // pine foliage pads, the way they grow on mountain pines: a flat-bottomed cloud of needles with a scalloped crown. Shaded as
+  // one shape (like the clouds): dark needles underneath, the mid green lifted over it, and lit tufts along the top.
+  let padN = 0;
+  const pad = (x, y, rx, ry) => { const o = [], n = Math.max(4, Math.round(rx / ry * 1.5) + 2);
+    for (let i = 0; i < n; i++) { const t = -1 + 2 * i / (n - 1), r = ry * (.62 + .34 * (1 - t * t)); o.push([x + t * rx * .8, y - (1 - t * t) * ry * .32 - ry * .1, r]); }
+    const d = o.map(([cx, cy, r]) => circ(cx, cy, r)).join("") + ell(x, y + ry * .18, rx * .96, ry * .5), cid = id + "pd" + padN++;
+    defs += `<clipPath id="${cid}"><path d="${d}"/></clipPath>`;
+    let tuft = ""; o.forEach(([cx, cy, r]) => { tuft += circ(cx - r * .12, cy - r * .32, r * .58); });
+    let ndl = ""; for (let i = 0; i < n * 2; i++) { const t = -.9 + 1.8 * i / (n * 2 - 1), nx = x + t * rx * .9, ny = y + ry * .5 * Math.sqrt(1 - t * t * .8); ndl += `M${PT(nx, ny - ry * .32)}l${n1(-ry * .12)} ${n1(ry * .3)}M${PT(nx + ry * .14, ny - ry * .3)}l${n1(ry * .1)} ${n1(ry * .28)}`; }
+    return P(d, c.pineDk) + `<g clip-path="url(#${cid})">${P(d, c.pine, `transform="translate(0 ${n1(-ry * .28)})"`)}${P(tuft, c.pineHi, `opacity=".8"`)}</g>` + Sk(ndl, c.pineDk, Math.max(.8, ry * .1), `opacity=".7"`); };
+  // a trunk: dark bark with a lighter lit side
+  const trunk = (d, w) => Sk(d, c.bark, w) + Sk(d, c.trunk, w * .55, `transform="translate(${n1(-w * .18)} 0)"`);
+  const pine = (x, y, s, flip) => `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})">${trunk("M0 0C2 -14 -2 -26 6 -40C12 -50 22 -54 34 -56", 5.4)}${trunk("M4 -24C-8 -28 -18 -26 -26 -32", 3.4)}${trunk("M10 -44C14 -52 12 -60 16 -66", 2.6)}
+    ${pad(14, -46, 18, 6.5)}${pad(-26, -36, 22, 7.5)}${pad(36, -60, 30, 9.5)}${pad(50, -71, 20, 7.5)}</g>`;
   b += pin(150, 300, 220) + pin(1150, 360, 200);
   const WF = K.waterfall({id: id + "wf", x: 1112, top: 450, bot: 650, w0: 56, w1: 74, strands: [[-.62, .3], [.36, .5]], n: 9, back: dk ? "#6E7CB8" : "#B9D3EE", mid: dk ? "#94A4DC" : "#E2EEFF", front: dk ? "#C8D2FF" : "#FFFFFF", foam: c.cloud, mist: c.cloud, speed: .8}); defs += WF.defs;
   b += AN("s-sway", pine(170, 304, 1.3, false), "--a:1.5deg;animation-duration:5s") + AN("s-sway", pine(1130, 364, 1.2, true), "--a:1.5deg;animation-duration:5.6s");
@@ -149,7 +161,9 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
   b += P(poly([[cx + 40, topY - 3], [cx + 150, topY], [cx + 196, 322], [cx + 262, 330], [cx + 270, 344], [cx + 236, 356], [cx + 190, 370], [cx + hw(440) + 4, 440], [cx + hw(560) - 6, 560], [cx + hw(680) + 10, 680], [cx + hw(820), 820], [cx + 90, 820], [cx + 70, 600], [cx + 90, 420]]), c.rockSh);
   b += P(poly([[cx - 150, topY], [cx - 40, topY - 3], [cx - 90, 390], [cx - hw(500) - 10, 500], [cx - hw(400) + 4, 400], [cx - 156, 340]]), c.rockHi, `opacity=".75"`);
   b += P(poly([[cx - 150, topY], [cx + 150, topY], [cx + 196, 322], [cx + 262, 330], [cx + 254, 336], [cx + 150, 328], [cx - 150, 328]]), c.rockHi, `opacity=".55"`);
-  let crk = ""; for (let i = 0; i < 12; i++) { const yy = 390 + i * 36, x0 = cx - hw(yy) + R(24, 80); crk += `M${PT(x0, yy)}q${n1(R(30, 50))} ${n1(R(-6, 6))} ${n1(R(60, 110))} ${n1(R(2, 10))}`; } b += Sk(crk, c.rockDk, 3, `opacity=".4"`);
+  let crk = ""; for (let i = 0; i < 12; i++) { const yy = 390 + i * 36, x0 = cx - hw(yy) + R(24, 80); crk += `M${PT(x0, yy)}q${n1(R(30, 50))} ${n1(R(-6, 6))} ${n1(R(60, 110))} ${n1(R(2, 10))}`; } b += Sk(crk, c.rockDk, 3, `opacity=".4"`) + Sk(crk, c.rockHi, 1.6, `transform="translate(0 3)" opacity=".55"`);
+  // chiselled facets down the lit face
+  b += P(poly([[cx - 130, 360], [cx - 70, 352], [cx - 110, 470]]) + poly([[cx - 170, 520], [cx - 100, 540], [cx - 150, 640]]) + poly([[cx - 40, 600], [cx + 20, 610], [cx - 30, 700]]), c.rockSh, `opacity=".28"`);
   // carved stairs switching back up the crag, with red railing posts and two small gates on the turns
   const zz = [[cx - 30, 800], [cx + 90, 730], [cx - 80, 660], [cx + 70, 600], [cx - 60, 520], [cx + 40, 450], [cx - 20, 390], [cx, topY + 6]];
   b += Sk(smooth(zz, false), c.rockDk, 18, `opacity=".55"`) + Sk(smooth(zz, false), c.rockHi, 12) + Sk(smooth(zz, false), c.rockSh, 12, `stroke-dasharray="2 5" opacity=".9"`);
@@ -281,21 +295,30 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
   b += cloudRow(790, 96, T.front, 10, 18, -3);
   // a red gate on the left foreground ledge, with the founder plaque
   b += P(smooth([[-40, 820], [-30, 640], [40, 610], [180, 618], [270, 660], [300, 820]], true), c.rockSh) + P(smooth([[-30, 640], [40, 610], [180, 618], [270, 660], [200, 650], [40, 630]], true), c.rock);
-  const gx = 120, gy = 632; b += P(rect(gx - 62, gy - 120, 12, 120) + rect(gx + 50, gy - 120, 12, 120), c.pillar) + P(rect(gx - 76, gy - 96, 152, 10), c.pillar);
-  b += P(`M${gx - 92} ${gy - 124}Q${gx} ${gy - 116} ${gx + 92} ${gy - 124}L${gx + 98} ${gy - 140}Q${gx} ${gy - 128} ${gx - 98} ${gy - 140}Z`, c.roof) + P(`M${gx - 92} ${gy - 124}Q${gx} ${gy - 116} ${gx + 92} ${gy - 124}L${gx + 92} ${gy - 120}Q${gx} ${gy - 112} ${gx - 92} ${gy - 120}Z`, c.roofEdge);
+  const gx = 120, gy = 632, pilSh = dk ? "#6E2424" : "#B8362E";
+  // two pillars, shaded down one side, on black plinths with gold collars; a tie beam whose ends run through them
+  b += P(rect(gx - 62, gy - 120, 12, 120) + rect(gx + 50, gy - 120, 12, 120), c.pillar) + P(rect(gx - 54, gy - 120, 4, 120) + rect(gx + 58, gy - 120, 4, 120), pilSh)
+    + P(rect(gx - 66, gy - 14, 20, 14) + rect(gx + 46, gy - 14, 20, 14), c.rockDk) + P(rect(gx - 66, gy - 16, 20, 3) + rect(gx + 46, gy - 16, 20, 3), c.roofEdge)
+    + P(rect(gx - 80, gy - 97, 160, 11), c.pillar) + P(rect(gx - 80, gy - 89, 160, 3), pilSh) + P(rect(gx - 84, gy - 98, 6, 13) + rect(gx + 78, gy - 98, 6, 13), c.roofEdge);
+  // the top: a red lintel, then a green-tiled cap sweeping up at both ends, with tile ribs and a gold edge
+  b += P(`M${gx - 86} ${gy - 120}Q${gx} ${gy - 113} ${gx + 86} ${gy - 120}L${gx + 86} ${gy - 112}Q${gx} ${gy - 105} ${gx - 86} ${gy - 112}Z`, c.pillar)
+    + P(`M${gx - 96} ${gy - 126}Q${gx} ${gy - 117} ${gx + 96} ${gy - 126}L${gx + 106} ${gy - 146}Q${gx + 70} ${gy - 134} ${gx} ${gy - 134}Q${gx - 70} ${gy - 134} ${gx - 106} ${gy - 146}Z`, c.roof)
+    + P(`M${gx - 100} ${gy - 140}Q${gx - 70} ${gy - 132} ${gx} ${gy - 132}Q${gx + 70} ${gy - 132} ${gx + 100} ${gy - 140}L${gx + 104} ${gy - 144}Q${gx + 70} ${gy - 136} ${gx} ${gy - 136}Q${gx - 70} ${gy - 136} ${gx - 104} ${gy - 144}Z`, c.roofHi)
+    + Sk(Array.from({length: 17}, (_, k) => { const x = gx - 80 + k * 10; return `M${x} ${gy - 120 - 7 * (1 - Math.pow((x - gx) / 96, 2)) - 1}l0 -9`; }).join(""), c.pine, 1.1, `opacity=".55"`)
+    + Sk(`M${gx - 96} ${gy - 126}Q${gx} ${gy - 117} ${gx + 96} ${gy - 126}`, c.roofEdge, 2.4) + P(circ(gx - 106, gy - 146, 2.6) + circ(gx + 106, gy - 146, 2.6), c.roofEdge);
   { const lab = KIND.length > 9 ? 5.8 : 8.5, ls = KIND.length > 9 ? .4 : 1.2;
-    b += `<g transform="translate(${gx} ${gy - 66})">${P(rect(-40, -30, 80, 60), c.roof)}${P(rect(-35, -25, 70, 50), c.roofEdge)}<text x="0" y="-12" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="700" font-size="${lab}" letter-spacing="${ls}" fill="${c.pillar}">${KIND}</text><text x="0" y="8" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="800" font-size="17" fill="${c.pillar}">Nº ${NO}</text><text x="0" y="19" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="700" font-size="8" letter-spacing="1" fill="${c.pillar}">OF ${OF}</text></g>`;
+    b += `<g transform="translate(${gx} ${gy - 66})">${P(rect(-40, -30, 80, 60), c.roof)}${P(rect(-35, -25, 70, 50), c.roofEdge)}${Sk(`M-31 -21H31V21H-31Z`, c.pillar, .8, `opacity=".6"`)}${P(circ(-36.5, -26.5, 1.8) + circ(36.5, -26.5, 1.8) + circ(-36.5, 26.5, 1.8) + circ(36.5, 26.5, 1.8), c.horn)}<text x="0" y="-12" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="700" font-size="${lab}" letter-spacing="${ls}" fill="${c.pillar}">${KIND}</text><text x="0" y="8" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="800" font-size="17" fill="${c.pillar}">Nº ${NO}</text><text x="0" y="19" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="700" font-size="8" letter-spacing="1" fill="${c.pillar}">OF ${OF}</text></g>`;
     // paper lanterns hanging from the crossbeam
     b += [gx - 80, gx + 80].map((x, i) => AN("s-sway", Sk(seg(x, gy - 120, x, gy - 78), c.trunk, 1.2) + P(ell(x, gy - 68, 7, 9), c.lantern) + P(rect(x - 4, gy - 79, 8, 2.4) + rect(x - 4, gy - 60, 8, 2.4), c.roofEdge) + (dk ? P(circ(x, gy - 68, 18), `url(#${id}lg)`) : ""), `--a:6deg;animation-duration:${2.6 + i * .3}s`)).join(""); }
   b += Sk(seg(gx - 30, gy - 96, gx - 26, gy - 94) + seg(gx + 26, gy - 94, gx + 30, gy - 96), c.roofEdge, 2);
   b += AN("s-sway", pine(250, 650, 1.1, false), "--a:2deg;animation-duration:6s");
   // a foreground pine branch hanging in from the top right
-  b += AN("s-sway", `${Sk("M1300 40C1220 60 1160 50 1100 80C1060 100 1030 96 1000 110", c.trunk, 9)}${P(ell(1080, 80, 56, 14) + ell(1010, 106, 42, 11) + ell(1170, 52, 60, 15) + ell(1230, 36, 50, 13), c.pine)}${P(ell(1074, 74, 40, 5) + ell(1166, 46, 44, 5) + ell(1006, 101, 30, 4), c.pineHi)}`, "--a:1.4deg;animation-duration:6s");
+  b += AN("s-sway", `${trunk("M1300 40C1220 60 1160 50 1100 80C1060 100 1030 96 1000 110", 10)}${trunk("M1150 60C1160 44 1180 40 1200 30", 5)}${pad(1230, 36, 50, 13)}${pad(1170, 52, 60, 15)}${pad(1080, 80, 56, 14)}${pad(1010, 106, 42, 11)}`, "--a:1.4deg;animation-duration:6s");
   // drifting puffs in front
   b += AN("s-drift", `<g opacity=".88">${cloudArt(puffs(0, 520, 180, 50), 50, T.front)}</g>`, "animation-duration:70s;animation-delay:-20s") + AN("s-drift", `<g opacity=".75">${cloudArt(puffs(0, 420, 120, 34), 34, T.front)}</g>`, "animation-duration:90s;animation-delay:-62s");
   // sky lanterns floating up (more by night)
   const nL = dk ? 14 : 5; let sl = ""; for (let i = 0; i < nL; i++) { const x = R(280, 1240), y = R(560, 760), s = R(.6, 1.1);
-    sl += AN("s-rise", `<g transform="translate(${n1(x)} ${n1(y)}) scale(${n1(s)})">${dk ? P(circ(0, 0, 26), `url(#${id}lg)`) : ""}${P("M-8 -12H8L10 10H-10Z", c.lantern)}${P("M-10 10H10V13H-10Z", c.roofEdge)}${P("M-3 -10H3L4 8H-4Z", "#FFD27A", `opacity=".7"`)}</g>`, `animation-delay:${n1(-R(0, 20))}s;animation-duration:${n1(R(18, 26))}s;--h:${n1(-R(500, 700))}px`); }
+    sl += AN("s-rise", `<g transform="translate(${n1(x)} ${n1(y)}) scale(${n1(s)})">${dk ? P(circ(0, 0, 26), `url(#${id}lg)`) : ""}${P("M-7.4 -12.6C-3 -14 3 -14 7.4 -12.6C9.6 -4 10.6 4 10 10.4C4 11.8 -4 11.8 -10 10.4C-10.6 4 -9.6 -4 -7.4 -12.6Z", c.lantern)}${P("M-3.4 -12.6C-1 -13.2 1 -13.2 3.4 -12.6C4.6 -4 5 4 4.6 10.8C1.6 11.4 -1.6 11.4 -4.6 10.8C-5 4 -4.6 -4 -3.4 -12.6Z", "#FFD27A", `opacity="${dk ? .85 : .55}"`)}${Sk("M-4.6 -12.2C-5.8 -4 -6.4 4 -6.2 10.8M4.6 -12.2C5.8 -4 6.4 4 6.2 10.8M-8.6 -3H8.6", "#B8402F", .6, `opacity=".55"`)}${P(ell(0, 10.8, 10.2, 2), c.roofEdge)}${P(ell(0, 10.8, 3, 1.3), dk ? "#FFF4C8" : "#FFE6A0")}</g>`, `animation-delay:${n1(-R(0, 20))}s;animation-duration:${n1(R(18, 26))}s;--h:${n1(-R(500, 700))}px`); }
   b += sl;
   // petals drifting down
   let pt = ""; for (let i = 0; i < 14; i++) pt += AN("s-fall", P(ell(R(200, 1240), R(-40, 200), 4.5, 2.6), dk ? "#E8A0C0" : "#FF9EB8"), `animation-delay:${n1(-R(0, 14))}s;animation-duration:${n1(R(12, 18))}s;--dx:${n1(R(-160, -40))}px;--h:${n1(R(600, 760))}px`);
