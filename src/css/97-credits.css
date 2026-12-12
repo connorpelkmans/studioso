@@ -7,7 +7,7 @@
 .sbc-pill .sbc-pill-l{font-weight:600;opacity:.9}
 .sbc-pill:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .sheet.shop .sheet-head.shop-band.has-cr{padding-right:200px!important}
-.shop-band > .sbc-pill{position:absolute;right:70px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.5);color:#fff}
+.shop-band > .sbc-pill{position:absolute;right:70px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.5);color:var(--band-ink,#fff)}
 .shop-band > .sbc-pill:hover{background:rgba(255,255,255,.28)}
 .shop-band > .sbc-pill .sbc-coin{filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
 @media (max-width:720px){

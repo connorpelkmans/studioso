@@ -12454,7 +12454,8 @@ function skinVars(s, dark){
   let v = dark ? s.dark : s.light; if (!v) return "";
   const dim = !dark && s.id !== "paper"; if (dim) v = dimLight(v);
   const o = {}; SKIN_KEYS.forEach((k, i) => { o[k] = v[i]; });
-  o["sel-ink"] = "#FFFFFF"; o["navy"] = v[12]; o["spine-hi"] = dark ? "rgba(255,255,255,.08)" : "rgba(255,255,255,.14)";
+  o["sel-ink"] = s.selInk ? s.selInk[dark ? 1 : 0] : "#FFFFFF";   // (a theme whose selected color is light, like City of Gold's gold, gives it dark text)
+  o["navy"] = v[12]; o["spine-hi"] = dark ? "rgba(255,255,255,.08)" : "rgba(255,255,255,.14)";
   if (s.glow) { o.bgimg = dim ? s.glow[0].replace(/#[0-9A-Fa-f]{6}\s*$/, v[0]) : s.glow[dark ? 1 : 0]; o.bgsize = "100% 100%"; o.bgpos = "0 0"; o.bgatt = "fixed"; }
   o.scene = "none"; o["scene-h"] = "0px";
   o["spine-bg"] = s.spine ? s.spine[dark ? 1 : 0] : s.plain ? plainSpine(v[12], v[9], dark) : v[12];
@@ -12475,7 +12476,8 @@ function skinVars(s, dark){
 }
 function skinCss(s){
   if (!s || !s.light) return "";
-  const L0 = skinVars(s, false), ab = (L0.match(/--accent:\s*(#[0-9A-Fa-f]{3,8})/) || [])[1], L = L0 + (ab ? `;--accent-band:${ab}` : ""), D = skinVars(s, true) + (ab ? `;--accent-band:${ab}` : ""), r = `:root[data-skin="${s.id}"]`;
+  // (the accent band: page tabs, sheet headers; white text on the light accent, or a theme's own band and its text color)
+  const L0 = skinVars(s, false), ab = s.band ? `${s.band[0]};--band-ink:${s.band[1]}` : (L0.match(/--accent:\s*(#[0-9A-Fa-f]{3,8})/) || [])[1], L = L0 + (ab ? `;--accent-band:${ab}` : ""), D = skinVars(s, true) + (ab ? `;--accent-band:${ab}` : ""), r = `:root[data-skin="${s.id}"]`;
   // A theme's glow stays still behind the page. It's drawn on a fixed layer of its own rather than as a fixed page background:
   // with background-attachment:fixed the browser repainted the whole page on every frame of a scroll (and under a scene)
   const glow = s.glow ? `${r} body{background-image:none}${r}::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:var(--bgimg);background-size:var(--bgsize);background-position:var(--bgpos)}` : "";
@@ -13903,6 +13905,8 @@ function applySkin(){
   const css = skinCss(s);
   if (el.textContent !== css) el.textContent = css;
   if (s.light) root.dataset.skin = s.id; else delete root.dataset.skin;
+  // (a theme with a light sidebar, like City of Gold's gold, shows the navy wordmark there: index.html .nb-dk)
+  if (s.light && s.spineLight) root.dataset.spineLight = ""; else delete root.dataset.spineLight;
   // the sounds of its animation's events, loaded a little after so they're ready for the first task done
   clearTimeout(evLoadT); evLoadT = setTimeout(() => { try { const fx = THEME_FX[s.id], e = fx && fx.sfx; if (e && window.SBSFX && SBSFX.loadEvents) SBSFX.loadEvents([].concat(Object.values(e.spawn || {}), e.bounce || [], e.streak || [], e.layer || [], (Array.isArray(e.at) ? e.at.map(a => a[1]) : [])).filter(n => n.slice(0, 2) !== "fw")); } catch (x) {} }, 3000);
   renderSkinArt();
@@ -20639,7 +20643,7 @@ const fabMenu = (title, items) => { openSheet(`<div class="sheet fab-menu">${hea
   const fl = dlg.querySelector(".fm-list"); if (fl) fl.addEventListener("click", e => { if (e.target.closest("button[data-act]") && dlg.open) dlg.close(); }, true); };
 const head = title => `<div class="sheet-head"><h2>${esc(title)}</h2><button type="button" class="icon-btn" data-act="close" aria-label="Close">${CLOSE}</button></div>`;
 // A sheet header with a colour band and a line icon in a ring (Direction 1)
-const bandHead = (title, icon, color, sub, big) => `<div class="sheet-head g2-sheet-head${big ? " sh-big" : ""}" style="--c:${esc(color)}"><span class="g2-ring sh-ring" aria-hidden="true">${icon}</span>${big ? `<span class="sh-kick">${esc(title)}</span><div class="sh-t"><h2 class="sh-name">${big}</h2></div>` : `<div class="sh-t"><h2>${esc(title)}</h2>${sub ? `<span class="mini">${sub}</span>` : ""}</div>`}<button type="button" class="icon-btn" data-act="close" aria-label="Close">${CLOSE}</button></div>`;
+const bandHead = (title, icon, color, sub, big) => `<div class="sheet-head g2-sheet-head${big ? " sh-big" : ""}" style="--c:${esc(color)}${/accent-band/.test(color) ? ";--hd-ink:var(--band-ink,#fff)" : ""}"><span class="g2-ring sh-ring" aria-hidden="true">${icon}</span>${big ? `<span class="sh-kick">${esc(title)}</span><div class="sh-t"><h2 class="sh-name">${big}</h2></div>` : `<div class="sh-t"><h2>${esc(title)}</h2>${sub ? `<span class="mini">${sub}</span>` : ""}</div>`}<button type="button" class="icon-btn" data-act="close" aria-label="Close">${CLOSE}</button></div>`;
 const SH_IC = {
   pencil: '<svg viewBox="2.8 0.7 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12 12) scale(1.15) rotate(45) translate(-12 -12)"><path d="M9.2 5.2V4.4a2.8 2.8 0 0 1 5.6 0v.8z" fill="currentColor" fill-opacity=".3"/><rect x="9.2" y="5.2" width="5.6" height="2.4" fill="currentColor" fill-opacity=".75"/><path d="M9.2 7.6h5.6v9.2H9.2z" fill="currentColor" fill-opacity=".12"/><path d="M12 7.6v9.2" stroke-opacity=".55"/><path d="M9.2 16.8 12 21.4l2.8-4.6z" fill="currentColor" fill-opacity=".06"/><path d="M11.1 19.9 12 21.4l.9-1.5z" fill="currentColor"/></g></svg>',
   calendar: '<svg viewBox="2.04 1.94 19.93 19.93" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.6" fill="currentColor" fill-opacity=".12"/><path d="M3.5 7.6A2.6 2.6 0 0 1 6.1 5h11.8a2.6 2.6 0 0 1 2.6 2.6v2.2h-17z" fill="currentColor" fill-opacity=".75"/><path d="M8 3.3v3.4M16 3.3v3.4"/><g fill="currentColor" stroke="none"><circle cx="7.6" cy="13.2" r=".95" opacity=".55"/><circle cx="12" cy="13.2" r=".95" opacity=".55"/><circle cx="7.6" cy="16.8" r=".95" opacity=".55"/><circle cx="12" cy="16.8" r=".95" opacity=".55"/><rect x="14.6" y="11.9" width="3.6" height="3.6" rx="1"/><circle cx="16.4" cy="16.8" r=".95" opacity=".55"/></g></svg>',
@@ -36593,8 +36597,8 @@ var MAJ_THEMES = [];
 // who each one is for: "founder" (the first 10 on Yearly) or "early" (Founders and the first 100 Pro members)
 const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis: "early"};
 (() => {
-  // City of Gold's sidebar: a rich gold with a metallic sheen (soft light bands down and across it, like polished gold leaf)
-  const GOLD_SPINE = (a, b, c, k) => `linear-gradient(100deg,rgba(255,236,160,0) 8%,rgba(255,236,160,${k}) 34%,rgba(255,236,160,0) 52%,rgba(255,220,120,${(k * .7).toFixed(2)}) 78%,rgba(255,220,120,0) 96%),radial-gradient(120% 40% at 30% 0%,rgba(255,240,190,${(k * .9).toFixed(2)}),transparent 70%),linear-gradient(180deg,${a},${b} 55%,${c})`;
+  // City of Gold's sidebar: smooth polished gold, light at the top and deeper below, with a soft glow along the top (no bands)
+  const GOLD_SPINE = (a, b, c, k) => `radial-gradient(160% 28% at 50% 0%,rgba(255,248,215,${k}),transparent 72%),linear-gradient(180deg,${a},${b} 50%,${c})`;
   const lg = (a, b) => `linear-gradient(180deg,${a},${b})`, lg2 = (a, b) => `linear-gradient(135deg,${a},${b})`;
   const fillP = (g, c, d) => { g.fillStyle = c; g.fill(new Path2D(d)); };
   const disc = r => `M${-r} 0a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
@@ -36622,10 +36626,10 @@ const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis:
   MAJ_THEMES.push({
     exclusive: "founder",
     skin: {id: "cityofgold", name: "City of Gold", group: "founders", exclusive: "founder", desc: "A lost golden city in the jungle, with a stepped pyramid and your Founder number carved on a stela.",
-      light: ["#FBF4E2", "rgba(201,142,34,.12)", "#FFFFFF", "#2A1D06", "#6E5A32", "#EADBB4", "#F6EBCF", "#FFFBF0", "#C98E22", "#E0A93A", "#3A2508", "#A06A08", "#8E5A06", "#FFFFFF", "#FFE58A"],
-      dark: ["#16110A", "rgba(242,193,78,.08)", "#211A10", "#FFF6DE", "#D8C49A", "#3A2E1A", "#2A2214", "#1A140C", "#F2C14E", "#FFE58A", "#2A1D06", "#7A5A20", "#2A1C06", "#FFE9B0", "#6A4A16"],
+      light: ["#FBF4E2", "rgba(201,142,34,.12)", "#FFFFFF", "#2A1D06", "#6E5A32", "#EADBB4", "#F6EBCF", "#FFFBF0", "#8F5C00", "#B07A0C", "#2A1D06", "#E0A93A", "#E0A93A", "#1E1404", "#FFE58A"],
+      dark: ["#16110A", "rgba(242,193,78,.08)", "#211A10", "#FFF6DE", "#D8C49A", "#3A2E1A", "#2A2214", "#1A140C", "#F2C14E", "#FFE58A", "#2A1D06", "#F2C14E", "#D8A23A", "#1E1404", "#6A4A16"],
       glow: ["linear-gradient(180deg,#F6E2B4,#FBF0D2 45%,#E8C77A)", "linear-gradient(180deg,#1A1430,#2A2010 55%,#4A3410)"],
-      spine: [GOLD_SPINE("#A66C08", "#8E5A06", "#764A04", .30), GOLD_SPINE("#4A3410", "#33240A", "#1E1506", .16)], btn: [lg2("#E0A93A", "#F6CF5E"), lg2("#F2C14E", "#FFE58A")]},
+      spine: [GOLD_SPINE("#F4C95A", "#E4B042", "#D49E30", .55), GOLD_SPINE("#E2AE44", "#D8A23A", "#D2992E", .35)], selInk: ["#2A1D06", "#2A1D06"], band: ["#E0A93A", "#1E1404"], spineLight: true, btn: [lg2("#E0A93A", "#F6CF5E"), lg2("#F2C14E", "#FFE58A")]},
     kit: {motif: "fdcoin", card: ["#FFFBF0", "#F6EBCF"], ink: "#2A1D06", bd: "#E2CC92", mc: "#C98E22", r: 14, notes: ["#FFF0C2", "#FCE3B0", "#E6F0D2", "#D6E6FF", "#FFD9C8", "#EBD9FF"], shape: "classic", pin: "gold", fab: "999px", btn: "12px"},
     fx: FX.cityofgold,
     tag: "A lost golden city in the jungle: a stepped pyramid, a waterfall, gold glinting everywhere and your Founder number carved on a stela"

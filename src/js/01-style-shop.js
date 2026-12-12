@@ -258,7 +258,8 @@ function skinVars(s, dark){
   let v = dark ? s.dark : s.light; if (!v) return "";
   const dim = !dark && s.id !== "paper"; if (dim) v = dimLight(v);
   const o = {}; SKIN_KEYS.forEach((k, i) => { o[k] = v[i]; });
-  o["sel-ink"] = "#FFFFFF"; o["navy"] = v[12]; o["spine-hi"] = dark ? "rgba(255,255,255,.08)" : "rgba(255,255,255,.14)";
+  o["sel-ink"] = s.selInk ? s.selInk[dark ? 1 : 0] : "#FFFFFF";   // (a theme whose selected color is light, like City of Gold's gold, gives it dark text)
+  o["navy"] = v[12]; o["spine-hi"] = dark ? "rgba(255,255,255,.08)" : "rgba(255,255,255,.14)";
   if (s.glow) { o.bgimg = dim ? s.glow[0].replace(/#[0-9A-Fa-f]{6}\s*$/, v[0]) : s.glow[dark ? 1 : 0]; o.bgsize = "100% 100%"; o.bgpos = "0 0"; o.bgatt = "fixed"; }
   o.scene = "none"; o["scene-h"] = "0px";
   o["spine-bg"] = s.spine ? s.spine[dark ? 1 : 0] : s.plain ? plainSpine(v[12], v[9], dark) : v[12];
@@ -279,7 +280,8 @@ function skinVars(s, dark){
 }
 function skinCss(s){
   if (!s || !s.light) return "";
-  const L0 = skinVars(s, false), ab = (L0.match(/--accent:\s*(#[0-9A-Fa-f]{3,8})/) || [])[1], L = L0 + (ab ? `;--accent-band:${ab}` : ""), D = skinVars(s, true) + (ab ? `;--accent-band:${ab}` : ""), r = `:root[data-skin="${s.id}"]`;
+  // (the accent band: page tabs, sheet headers; white text on the light accent, or a theme's own band and its text color)
+  const L0 = skinVars(s, false), ab = s.band ? `${s.band[0]};--band-ink:${s.band[1]}` : (L0.match(/--accent:\s*(#[0-9A-Fa-f]{3,8})/) || [])[1], L = L0 + (ab ? `;--accent-band:${ab}` : ""), D = skinVars(s, true) + (ab ? `;--accent-band:${ab}` : ""), r = `:root[data-skin="${s.id}"]`;
   // A theme's glow stays still behind the page. It's drawn on a fixed layer of its own rather than as a fixed page background:
   // with background-attachment:fixed the browser repainted the whole page on every frame of a scroll (and under a scene)
   const glow = s.glow ? `${r} body{background-image:none}${r}::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:var(--bgimg);background-size:var(--bgsize);background-position:var(--bgpos)}` : "";
@@ -1707,6 +1709,8 @@ function applySkin(){
   const css = skinCss(s);
   if (el.textContent !== css) el.textContent = css;
   if (s.light) root.dataset.skin = s.id; else delete root.dataset.skin;
+  // (a theme with a light sidebar, like City of Gold's gold, shows the navy wordmark there: index.html .nb-dk)
+  if (s.light && s.spineLight) root.dataset.spineLight = ""; else delete root.dataset.spineLight;
   // the sounds of its animation's events, loaded a little after so they're ready for the first task done
   clearTimeout(evLoadT); evLoadT = setTimeout(() => { try { const fx = THEME_FX[s.id], e = fx && fx.sfx; if (e && window.SBSFX && SBSFX.loadEvents) SBSFX.loadEvents([].concat(Object.values(e.spawn || {}), e.bounce || [], e.streak || [], e.layer || [], (Array.isArray(e.at) ? e.at.map(a => a[1]) : [])).filter(n => n.slice(0, 2) !== "fw")); } catch (x) {} }, 3000);
   renderSkinArt();
