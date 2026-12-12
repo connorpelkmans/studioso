@@ -29945,7 +29945,8 @@ function todayCleared(){
 if (window.__SB_TEST) window.__sbHaptic = {device: () => hapticDevice(), cleared: () => todayCleared(), del: id => deleteTask(id), task: id => clone(state.tasks[id] || null), today: () => todayISO(), apply: ch => applyChanges(ch, null)};
 // Switching tabs draws the new page at once (no copy of the old page is left over it); a tab changed by hand fades its content
 // in quickly as it lands (99-feel.js)
-function tabSwap(changed, go){ if (changed && window.SBFEEL) SBFEEL.askFade("tab"); go(); }
+// (a tap that moves to another tab gives the same light tick as a page's own tabs, like Today's Plan and Task Board)
+function tabSwap(changed, go){ if (changed) { sbHaptic("tick"); if (window.SBFEEL) SBFEEL.askFade("tab"); } go(); }
 // Where a press on the screen began: a tap that starts inside the note being edited is a tap in the note, even when the note
 // moves under the finger before it lifts (on a phone, tapping back in the text box hides the note's options at once, so the
 // sheet shrinks and the end of the tap lands on the dimmed page behind it; that used to close the note)
