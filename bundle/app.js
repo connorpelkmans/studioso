@@ -12460,7 +12460,8 @@ function skinVars(s, dark){
   let v = dark ? s.dark : s.light; if (!v) return "";
   const dim = !dark && s.id !== "paper"; if (dim) v = dimLight(v);
   const o = {}; SKIN_KEYS.forEach((k, i) => { o[k] = v[i]; });
-  o["sel-ink"] = "#FFFFFF"; o["navy"] = v[12]; o["spine-hi"] = dark ? "rgba(255,255,255,.08)" : "rgba(255,255,255,.14)";
+  o["sel-ink"] = s.selInk ? s.selInk[dark ? 1 : 0] : "#FFFFFF";   // (a theme whose selected color is light, like City of Gold's gold, gives it dark text)
+  o["navy"] = v[12]; o["spine-hi"] = dark ? "rgba(255,255,255,.08)" : "rgba(255,255,255,.14)";
   if (s.glow) { o.bgimg = dim ? s.glow[0].replace(/#[0-9A-Fa-f]{6}\s*$/, v[0]) : s.glow[dark ? 1 : 0]; o.bgsize = "100% 100%"; o.bgpos = "0 0"; o.bgatt = "fixed"; }
   o.scene = "none"; o["scene-h"] = "0px";
   o["spine-bg"] = s.spine ? s.spine[dark ? 1 : 0] : s.plain ? plainSpine(v[12], v[9], dark) : v[12];
@@ -12481,7 +12482,9 @@ function skinVars(s, dark){
 }
 function skinCss(s){
   if (!s || !s.light) return "";
-  const L0 = skinVars(s, false), ab = (L0.match(/--accent:\s*(#[0-9A-Fa-f]{3,8})/) || [])[1], L = L0 + (ab ? `;--accent-band:${ab}` : ""), D = skinVars(s, true) + (ab ? `;--accent-band:${ab}` : ""), r = `:root[data-skin="${s.id}"]`;
+  // (the accent band: page tabs, sheet headers; white text on the light accent, or a theme's own band, its text color and,
+  // if it differs, its dark-mode band: [light, text, dark])
+  const L0 = skinVars(s, false), ab = s.band ? `${s.band[0]};--band-ink:${s.band[1]}` : (L0.match(/--accent:\s*(#[0-9A-Fa-f]{3,8})/) || [])[1], abD = s.band && s.band[2] ? `${s.band[2]};--band-ink:${s.band[1]}` : ab, L = L0 + (ab ? `;--accent-band:${ab}` : ""), D = skinVars(s, true) + (abD ? `;--accent-band:${abD}` : ""), r = `:root[data-skin="${s.id}"]`;
   // A theme's glow stays still behind the page. It's drawn on a fixed layer of its own rather than as a fixed page background:
   // with background-attachment:fixed the browser repainted the whole page on every frame of a scroll (and under a scene)
   const glow = s.glow ? `${r} body{background-image:none}${r}::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:var(--bgimg);background-size:var(--bgsize);background-position:var(--bgpos)}` : "";
@@ -13743,7 +13746,8 @@ const STYLE_LISTS = {skin: SKINS, card: CARD_STYLES, note: NOTE_SHAPES, pin: PIN
 const themeTier = id => id === "plain" || !id ? "free" : ((SKINS.find(x => x.id === id) || {}).tier || "free");
 const itemTier = (kind, id) => ((STYLE_LISTS[kind] || []).find(x => x.id === id) || {}).tier || "free";
 // A Founder or Early Supporter theme and its companions (20-scenes-maj-founders.js): never sold, never part of Pro or free weeks
-const exclusiveOf = (kind, id) => { const th = kind === "skin" ? id : kind === "comp" ? String(id || "").split("-")[0] : ""; return th && typeof FOUNDER_EXCLUSIVE !== "undefined" ? FOUNDER_EXCLUSIVE[th] || "" : ""; };
+// (a theme's own flashcard style, pins and sticker pack (96-tp-zreg.js) go with it)
+const exclusiveOf = (kind, id) => { const th = kind === "skin" ? id : kind === "comp" ? String(id || "").split("-")[0] : ((STYLE_LISTS[kind] || []).find(x => x.id === id) || {}).theme || ""; return th && typeof FOUNDER_EXCLUSIVE !== "undefined" ? FOUNDER_EXCLUSIVE[th] || "" : ""; };
 const owns = (kind, id) => {
   const ex = exclusiveOf(kind, id); if (ex) return !!(window.SBEARLY && SBEARLY.has && SBEARLY.has(ex));
   if (!STORE.paywall || itemTier(kind, id) === "free") return true;
@@ -13909,6 +13913,8 @@ function applySkin(){
   const css = skinCss(s);
   if (el.textContent !== css) el.textContent = css;
   if (s.light) root.dataset.skin = s.id; else delete root.dataset.skin;
+  // (a theme with a light sidebar, like City of Gold's gold, shows the navy wordmark there: index.html .nb-dk)
+  if (s.light && s.spineLight) root.dataset.spineLight = ""; else delete root.dataset.spineLight;
   // the sounds of its animation's events, loaded a little after so they're ready for the first task done
   clearTimeout(evLoadT); evLoadT = setTimeout(() => { try { const fx = THEME_FX[s.id], e = fx && fx.sfx; if (e && window.SBSFX && SBSFX.loadEvents) SBSFX.loadEvents([].concat(Object.values(e.spawn || {}), e.bounce || [], e.streak || [], e.layer || [], (Array.isArray(e.at) ? e.at.map(a => a[1]) : [])).filter(n => n.slice(0, 2) !== "fw")); } catch (x) {} }, 3000);
   renderSkinArt();
@@ -13933,7 +13939,7 @@ function skinPreview(s, dark){
 const pinBase = x => String(x.name).replace(/\s*\(Default\)\s*$/i, "");
 function pinOptionsHtml(n){
   const dp = PINS.find(x => x.id === styleCfg().pin) || PINS[0], mine = n && n.pin && n.pin !== dp.id ? n.pin : "";
-  return `<option value="" ${mine ? "" : "selected"}>${esc(pinBase(dp))} (Default)</option>` + PINS.filter(x => x.id !== dp.id).map(x => `<option value="${x.id}" ${mine === x.id ? "selected" : ""} ${owns("pin", x.id) ? "" : "disabled"}>${esc(pinBase(x))}${x.tier === "pro" ? " ✦" : ""}</option>`).join("");
+  return `<option value="" ${mine ? "" : "selected"}>${esc(pinBase(dp))} (Default)</option>` + PINS.filter(x => x.id !== dp.id && (!x.exclusive || owns("pin", x.id) || mine === x.id)).map(x => `<option value="${x.id}" ${mine === x.id ? "selected" : ""} ${owns("pin", x.id) ? "" : "disabled"}>${esc(pinBase(x))}${x.tier === "pro" ? " ✦" : ""}</option>`).join("");
 }
 function noteDemo(shape, pin, i, stk){
   return `<div class="ns-demo"><div class="note ns-${shape}" style="--nc:${noteColor(NOTE_COLORS[i % NOTE_COLORS.length][0])};--rot:${i % 2 ? 2 : -2}deg">${pinHtml(pin)}<div class="note-body">Quiz on Friday!</div>${stk ? `<span class="stk" style="left:80%;top:74px;--r:12deg">${stickerSvg(stk)}</span>` : ""}</div></div>`;
@@ -20645,7 +20651,7 @@ const fabMenu = (title, items) => { openSheet(`<div class="sheet fab-menu">${hea
   const fl = dlg.querySelector(".fm-list"); if (fl) fl.addEventListener("click", e => { if (e.target.closest("button[data-act]") && dlg.open) dlg.close(); }, true); };
 const head = title => `<div class="sheet-head"><h2>${esc(title)}</h2><button type="button" class="icon-btn" data-act="close" aria-label="Close">${CLOSE}</button></div>`;
 // A sheet header with a colour band and a line icon in a ring (Direction 1)
-const bandHead = (title, icon, color, sub, big) => `<div class="sheet-head g2-sheet-head${big ? " sh-big" : ""}" style="--c:${esc(color)}"><span class="g2-ring sh-ring" aria-hidden="true">${icon}</span>${big ? `<span class="sh-kick">${esc(title)}</span><div class="sh-t"><h2 class="sh-name">${big}</h2></div>` : `<div class="sh-t"><h2>${esc(title)}</h2>${sub ? `<span class="mini">${sub}</span>` : ""}</div>`}<button type="button" class="icon-btn" data-act="close" aria-label="Close">${CLOSE}</button></div>`;
+const bandHead = (title, icon, color, sub, big) => `<div class="sheet-head g2-sheet-head${big ? " sh-big" : ""}" style="--c:${esc(color)}${/accent-band/.test(color) ? ";--hd-ink:var(--band-ink,#fff)" : ""}"><span class="g2-ring sh-ring" aria-hidden="true">${icon}</span>${big ? `<span class="sh-kick">${esc(title)}</span><div class="sh-t"><h2 class="sh-name">${big}</h2></div>` : `<div class="sh-t"><h2>${esc(title)}</h2>${sub ? `<span class="mini">${sub}</span>` : ""}</div>`}<button type="button" class="icon-btn" data-act="close" aria-label="Close">${CLOSE}</button></div>`;
 const SH_IC = {
   pencil: '<svg viewBox="2.8 0.7 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12 12) scale(1.15) rotate(45) translate(-12 -12)"><path d="M9.2 5.2V4.4a2.8 2.8 0 0 1 5.6 0v.8z" fill="currentColor" fill-opacity=".3"/><rect x="9.2" y="5.2" width="5.6" height="2.4" fill="currentColor" fill-opacity=".75"/><path d="M9.2 7.6h5.6v9.2H9.2z" fill="currentColor" fill-opacity=".12"/><path d="M12 7.6v9.2" stroke-opacity=".55"/><path d="M9.2 16.8 12 21.4l2.8-4.6z" fill="currentColor" fill-opacity=".06"/><path d="M11.1 19.9 12 21.4l.9-1.5z" fill="currentColor"/></g></svg>',
   calendar: '<svg viewBox="2.04 1.94 19.93 19.93" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.6" fill="currentColor" fill-opacity=".12"/><path d="M3.5 7.6A2.6 2.6 0 0 1 6.1 5h11.8a2.6 2.6 0 0 1 2.6 2.6v2.2h-17z" fill="currentColor" fill-opacity=".75"/><path d="M8 3.3v3.4M16 3.3v3.4"/><g fill="currentColor" stroke="none"><circle cx="7.6" cy="13.2" r=".95" opacity=".55"/><circle cx="12" cy="13.2" r=".95" opacity=".55"/><circle cx="7.6" cy="16.8" r=".95" opacity=".55"/><circle cx="12" cy="16.8" r=".95" opacity=".55"/><rect x="14.6" y="11.9" width="3.6" height="3.6" rx="1"/><circle cx="16.4" cy="16.8" r=".95" opacity=".55"/></g></svg>',
@@ -24856,7 +24862,8 @@ const reviewDecks = course => decksArr().filter(d => (!course || course === "all
 // Flashcard styles grouped for choosing
 function cardStyleGroups(){
   const ok = c => c.id !== "theme" || themeKit(), basic = CARD_STYLES.filter(c => !c.theme && ok(c)), groups = [["Flashcard Styles", basic]], by = {};
-  CARD_STYLES.filter(c => c.theme).forEach(c => { (by[c.theme] = by[c.theme] || []).push(c); });
+  // (a Founder or Early Supporter style shows only to those who have it)
+  CARD_STYLES.filter(c => c.theme && (!c.exclusive || owns("card", c.id))).forEach(c => { (by[c.theme] = by[c.theme] || []).push(c); });
   Object.keys(by).forEach(th => { const sk = SKINS.find(x => x.id === th); groups.push([sk ? sk.name + " Collection" : th, by[th]]); });
   return groups;
 }
@@ -36599,8 +36606,9 @@ var MAJ_THEMES = [];
 // who each one is for: "founder" (the first 10 on Yearly) or "early" (Founders and the first 100 Pro members)
 const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis: "early"};
 (() => {
-  // City of Gold's sidebar: a rich gold with a metallic sheen (soft light bands down and across it, like polished gold leaf)
-  const GOLD_SPINE = (a, b, c, k) => `linear-gradient(100deg,rgba(255,236,160,0) 8%,rgba(255,236,160,${k}) 34%,rgba(255,236,160,0) 52%,rgba(255,220,120,${(k * .7).toFixed(2)}) 78%,rgba(255,220,120,0) 96%),radial-gradient(120% 40% at 30% 0%,rgba(255,240,190,${(k * .9).toFixed(2)}),transparent 70%),linear-gradient(180deg,${a},${b} 55%,${c})`;
+  // City of Gold's sidebar: polished gold, shaded like metal: a warm glow at the top, a soft yellow light down the middle and
+  // warmer gold at both edges (smooth, no bands); the stops stay light enough for its dark text
+  const GOLD_SPINE = (a, b, c, k, e) => `radial-gradient(130% 26% at 50% 0%,rgba(255,240,186,${k}),transparent 72%),linear-gradient(90deg,rgba(150,92,6,${e}),rgba(150,92,6,0) 26%,rgba(255,238,170,${(k * .55).toFixed(2)}) 50%,rgba(150,92,6,0) 74%,rgba(150,92,6,${(e * 1.15).toFixed(2)})),linear-gradient(180deg,${a},${b} 50%,${c})`;
   const lg = (a, b) => `linear-gradient(180deg,${a},${b})`, lg2 = (a, b) => `linear-gradient(135deg,${a},${b})`;
   const fillP = (g, c, d) => { g.fillStyle = c; g.fill(new Path2D(d)); };
   const disc = r => `M${-r} 0a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
@@ -36628,10 +36636,10 @@ const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis:
   MAJ_THEMES.push({
     exclusive: "founder",
     skin: {id: "cityofgold", name: "City of Gold", group: "founders", exclusive: "founder", desc: "A lost golden city in the jungle, with a stepped pyramid and your Founder number carved on a stela.",
-      light: ["#FBF4E2", "rgba(201,142,34,.12)", "#FFFFFF", "#2A1D06", "#6E5A32", "#EADBB4", "#F6EBCF", "#FFFBF0", "#C98E22", "#E0A93A", "#3A2508", "#A06A08", "#8E5A06", "#FFFFFF", "#FFE58A"],
-      dark: ["#16110A", "rgba(242,193,78,.08)", "#211A10", "#FFF6DE", "#D8C49A", "#3A2E1A", "#2A2214", "#1A140C", "#F2C14E", "#FFE58A", "#2A1D06", "#7A5A20", "#2A1C06", "#FFE9B0", "#6A4A16"],
+      light: ["#FBF4E2", "rgba(201,142,34,.12)", "#FFFFFF", "#2A1D06", "#6E5A32", "#EADBB4", "#F6EBCF", "#FFFBF0", "#8F5C00", "#B07A0C", "#2A1D06", "#D6A234", "#D6A234", "#140C00", "#FFE58A"],
+      dark: ["#16110A", "rgba(242,193,78,.08)", "#211A10", "#FFF6DE", "#D8C49A", "#3A2E1A", "#2A2214", "#1A140C", "#F2C14E", "#FFE58A", "#2A1D06", "#CA9732", "#C8962F", "#0B0700", "#6A4A16"],
       glow: ["linear-gradient(180deg,#F6E2B4,#FBF0D2 45%,#E8C77A)", "linear-gradient(180deg,#1A1430,#2A2010 55%,#4A3410)"],
-      spine: [GOLD_SPINE("#A66C08", "#8E5A06", "#764A04", .30), GOLD_SPINE("#4A3410", "#33240A", "#1E1506", .16)], btn: [lg2("#E0A93A", "#F6CF5E"), lg2("#F2C14E", "#FFE58A")]},
+      spine: [GOLD_SPINE("#E2AE40", "#D6A234", "#CC972C", .45, .2), GOLD_SPINE("#D1A23E", "#C8962F", "#C4912E", .36, .24)], selInk: ["#140C00", "#0B0700"], band: ["#D6A234", "#140C00", "#CA9832"], spineLight: true, btn: ["linear-gradient(180deg,#F0C95E,#D8A43A 52%,#C9922A)", "linear-gradient(180deg,#F2CB60,#DBA83C 52%,#CC962C)"]},
     kit: {motif: "fdcoin", card: ["#FFFBF0", "#F6EBCF"], ink: "#2A1D06", bd: "#E2CC92", mc: "#C98E22", r: 14, notes: ["#FFF0C2", "#FCE3B0", "#E6F0D2", "#D6E6FF", "#FFD9C8", "#EBD9FF"], shape: "classic", pin: "gold", fab: "999px", btn: "12px"},
     fx: FX.cityofgold,
     tag: "A lost golden city in the jungle: a stepped pyramid, a waterfall, gold glinting everywhere and your Founder number carved on a stela"
@@ -65228,6 +65236,372 @@ var TP_DATA = [];
 /* end of module 96-tp-brazil.js */
 
 
+/* ===== module: 96-tp-cityofgold.js ===== */
+/* Theme Collection, Founders: City of Gold's stickers, pins and flashcard style. Like the theme, they're only for Founders:
+   96-tp-zreg.js marks them `exclusive` (FOUNDER_EXCLUSIVE), so they're never sold and never part of Pro. */
+(() => {
+  const O = "#2B2233";
+  const S2 = SOw(2);
+  const lg = (id, a, b, x2 = 0, y2 = 1) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`;
+  const rg = (id, a, b, cx = .35, cy = .3) => `<defs><radialGradient id="${id}" cx="${cx}" cy="${cy}" r=".8"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient></defs>`;
+  const T = (t, x, y, sz, c, w) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="${sz}" fill="${c}"${w ? ` textLength="${w}" lengthAdjust="spacingAndGlyphs"` : ""}>${t}</text>`;
+  const f1 = v => +v.toFixed(1);
+  const spark = (x, y, s, c) => `<path d="M${x} ${y - s}Q${x} ${y} ${x + s} ${y}Q${x} ${y} ${x} ${y + s}Q${x} ${y} ${x - s} ${y}Q${x} ${y} ${x} ${y - s}z" fill="${c}"/>`;
+  const blush = (a, b, y, rx = 2.6, ry = 1.7) => `<ellipse cx="${a}" cy="${y}" rx="${rx}" ry="${ry}" fill="#FF8FA8" opacity=".8"/><ellipse cx="${b}" cy="${y}" rx="${rx}" ry="${ry}" fill="#FF8FA8" opacity=".8"/>`;
+  const smile = (x, y, w = 2.4, sw = 1.9) => `<path d="M${x - w} ${y}q${w} ${w * .8} ${w * 2} 0" fill="none" stroke="${O}" stroke-width="${sw}" stroke-linecap="round"/>`;
+  const tapeEdge = "M3 1.5H83L80 5.5L83 9.5L80 13.5L83 17.5L80 21.5L82 24.5H3L6 20.5L3 16.5L6 12.5L3 8.5L6 4.5z";
+  // sun rays round (cx, cy): n points between radius r1 and r2
+  const rays = (cx, cy, n, r1, r2, rot = 0) => Array.from({length: n}, (_, i) => { const a = (i / n) * Math.PI * 2 + rot, h = Math.PI / n * .62;
+    return `M${f1(cx + Math.cos(a - h) * r1)} ${f1(cy + Math.sin(a - h) * r1)}L${f1(cx + Math.cos(a) * r2)} ${f1(cy + Math.sin(a) * r2)}L${f1(cx + Math.cos(a + h) * r1)} ${f1(cy + Math.sin(a + h) * r1)}Z`; }).join("");
+  const GOLD = ["#FFE48A", "#E2A232"], JADE = "#1FA27A";
+
+  TP_DATA.push({
+    theme: "cityofgold",
+    pack: {name: "Lost Gold", items: {
+      cog_pyramid: `${rg("cog-tp-sun", "#FFF6C8", "#F6B03A")}${lg("cog-tp-py", ...GOLD)}${lg("cog-tp-st", "#E6A83A", "#B97A16")}
+        <circle cx="46" cy="14" r="10" fill="url(#cog-tp-sun)" ${S2}/>
+        <path d="M4 58V49H10V40H16V31H23V21H41V31H48V40H54V49H60V58Z" fill="url(#cog-tp-py)" ${SO}/>
+        <path d="M10 49H54M16 40H48M23 31H41" stroke="#B97A16" stroke-width="1.4" opacity=".7"/>
+        <path d="M27 58V31H37V58Z" fill="url(#cog-tp-st)" ${S2}/>
+        <path d="M27 54H37M27 50H37M27 46H37M27 42H37M27 38H37M27 34H37" stroke="#8E5A0C" stroke-width="1" opacity=".6"/>
+        <path d="M23 21V18H41V21" fill="#1FA27A" ${SOw(1.6)}/>
+        ${EYES(28, 36, 25.4, 1.9)}${smile(32, 28.2, 1.7, 1.5)}
+        ${spark(10, 14, 3.4, "#FFE27A")}${spark(58, 32, 3, "#FFF3B0")}`,
+      cog_jaguar: `${lg("cog-tp-jg", "#FFD86A", "#E09A2A")}
+        <circle cx="15" cy="16" r="7.4" fill="url(#cog-tp-jg)" ${SO}/><circle cx="49" cy="16" r="7.4" fill="url(#cog-tp-jg)" ${SO}/>
+        <circle cx="15" cy="16" r="3.6" fill="#F6A0A8"/><circle cx="49" cy="16" r="3.6" fill="#F6A0A8"/>
+        <path d="M32 12C48 12 57 23 57 36C57 50 46 58 32 58C18 58 7 50 7 36C7 23 16 12 32 12Z" fill="url(#cog-tp-jg)" ${SO}/>
+        <g fill="none" stroke="#7A4A14" stroke-width="1.5">${[[18, 29], [46, 29], [23, 20], [41, 20], [13, 41], [51, 41]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.3"/>`).join("")}</g>
+        <path d="M32 18.4L34.6 21.4L32 24.4L29.4 21.4Z" fill="${JADE}" ${SOw(1.1)}/>
+        <ellipse cx="32" cy="45" rx="10.5" ry="7.4" fill="#FFF4D6" ${S2}/>
+        <path d="M28.8 39.6H35.2L32 43Z" fill="#6A3A20" ${SOw(1)}/>
+        <path d="M32 43V45M32 45Q29.6 47.6 27 45.4M32 45Q34.4 47.6 37 45.4" fill="none" stroke="${O}" stroke-width="1.6" stroke-linecap="round"/>
+        ${EYES(24, 40, 33, 2.6)}${blush(18.6, 45.4, 39.4, 2.4, 1.5)}`,
+      cog_coins: `${lg("cog-tp-cn", ...GOLD)}${rg("cog-tp-cf", "#FFF2B0", "#F0B23E")}
+        ${[50, 43, 36].map(y => `<path d="M12 ${y}V${y + 5}A20 6 0 0 0 52 ${y + 5}V${y}" fill="#C98E22" ${S2}/><ellipse cx="32" cy="${y}" rx="20" ry="6" fill="url(#cog-tp-cn)" ${S2}/>`).join("")}
+        <circle cx="32" cy="21" r="13.4" fill="#C98E22" ${SO}/><circle cx="32" cy="21" r="10.8" fill="url(#cog-tp-cf)"/>
+        <circle cx="32" cy="21" r="8.6" fill="none" stroke="#C98E22" stroke-width="1.1" stroke-dasharray="2 1.6"/>
+        ${EYES(27.6, 36.4, 19.6, 2)}${blush(24.6, 39.4, 23.4, 1.8, 1.2)}${smile(32, 23.4, 1.8, 1.5)}
+        ${spark(53, 10, 3.6, "#FFF3B0")}${spark(9, 30, 2.8, "#FFE27A")}`,
+      cog_sun: `${rg("cog-tp-sf", "#FFF0A8", "#E8A02C")}
+        <path d="${rays(32, 32, 12, 17, 29.5)}" fill="#F2B83A" ${S2}/>
+        <path d="${rays(32, 32, 12, 16, 23, Math.PI / 12)}" fill="#FFD866" ${SOw(1.6)}/>
+        <circle cx="32" cy="32" r="18" fill="url(#cog-tp-sf)" ${SO}/>
+        <circle cx="32" cy="32" r="14.6" fill="none" stroke="#C98E22" stroke-width="1.3"/>
+        <circle cx="32" cy="19.4" r="2.4" fill="${JADE}" ${SOw(1)}/>
+        <path d="M23 27.4Q26 25.6 29 27.4M35 27.4Q38 25.6 41 27.4" fill="none" stroke="${O}" stroke-width="1.6" stroke-linecap="round"/>
+        ${EYES(26, 38, 31.4, 2.3)}${blush(22.6, 41.4, 36, 2.2, 1.4)}${smile(32, 37, 2.6, 1.8)}`,
+      cog_macaw: `${lg("cog-tp-mc", "#FF6A52", "#D22E26")}${lg("cog-tp-mb", "#F8EEDC", "#D8C6A4")}
+        <path d="M23 44L13 62H20L29 47Z" fill="#2F7FD8" ${S2}/><path d="M27 45L22 62H28L32 47Z" fill="#E8382E" ${S2}/>
+        <path d="M30 9Q31 3 35 7Q38 2 40 9" fill="#E8382E" ${S2}/>
+        <ellipse cx="30" cy="40" rx="13" ry="15" fill="url(#cog-tp-mc)" ${SO}/>
+        <path d="M21 33C18 38 18 43 20 47L30 45C31 40 30 36 27 33Z" fill="#FFD04A" ${S2}/>
+        <path d="M20 47C21 52 24 55 28 56C31 52 31 48 30 45Z" fill="#2F7FD8" ${S2}/>
+        <circle cx="34" cy="20" r="12" fill="url(#cog-tp-mc)" ${SO}/>
+        <ellipse cx="37.4" cy="20" rx="6" ry="6.8" fill="#FFF6EE" ${S2}/>
+        <path d="M33.4 16.6l1.4.6M33 19.6l1.4.2M33.4 22.6l1.4-.2" stroke="#D83A30" stroke-width=".9" stroke-linecap="round"/>
+        <circle cx="38.4" cy="19.2" r="2.5" fill="${O}"/><circle cx="39.2" cy="18.3" r=".9" fill="#fff"/>
+        <path d="M43 16C50 15 55 20 53 28C51 26 47 24.6 43.6 24.6Z" fill="url(#cog-tp-mb)" ${SO}/>
+        <path d="M43.6 24.6C46.6 24.6 49 26 49.4 28.4C46.6 30 44.4 28.6 43 27Z" fill="#3A3442" ${SOw(1.6)}/>
+        <ellipse cx="33.6" cy="25.6" rx="2.4" ry="1.5" fill="#FF9FB0" opacity=".85"/>
+        <path d="M5 57H59" stroke="${O}" stroke-width="6.4" stroke-linecap="round"/><path d="M5 57H59" stroke="#8A5A2E" stroke-width="3.2" stroke-linecap="round"/>
+        <g fill="#7A7480" ${SOw(1.2)}><ellipse cx="25.6" cy="55.6" rx="2.6" ry="1.8"/><ellipse cx="33.6" cy="55.6" rx="2.6" ry="1.8"/></g>
+        ${spark(10, 14, 3.2, "#FFE27A")}${spark(56, 40, 2.8, "#FFF3B0")}`,
+      cog_chest: `${lg("cog-tp-ch", "#B8743A", "#82481E")}${lg("cog-tp-cg", ...GOLD)}
+        <path d="M11 31L14 12Q32 4 50 12L53 31Z" fill="#8A4C22" ${SO}/>
+        <path d="M16 29L17.6 15Q32 9 46.4 15L48 29Z" fill="#5A2E12"/>
+        <path d="M14 12Q32 4 50 12" fill="none" stroke="#F2C14E" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M9 35Q12 22 21 24Q26 15 34 20Q42 13 48 22Q57 23 55 35Z" fill="url(#cog-tp-cg)" ${SO}/>
+        <g fill="#FFE58A" ${SOw(1.1)}><ellipse cx="19" cy="29" rx="4" ry="2.4"/><ellipse cx="44" cy="27" rx="4" ry="2.4"/><ellipse cx="30" cy="25.6" rx="4" ry="2.4"/></g>
+        <path d="M38 18.4L41 22L38 25.6L35 22Z" fill="#E0465A" ${SOw(1.1)}/>
+        <rect x="8" y="33" width="48" height="24" rx="4" fill="url(#cog-tp-ch)" ${SO}/>
+        <path d="M8.6 38H55.4" stroke="#F2C14E" stroke-width="2.6"/>
+        <g fill="#F2C14E" ${SOw(1.3)}><path d="M8 47V53A4 4 0 0 0 12 57H17L8 47Z"/><path d="M56 47V53A4 4 0 0 1 52 57H47L56 47Z"/></g>
+        <rect x="28" y="34.6" width="8" height="8.6" rx="2" fill="#F2C14E" ${SOw(1.5)}/><path d="M32 37.4V40.4" stroke="${O}" stroke-width="1.7" stroke-linecap="round"/>
+        ${EYES(24, 40, 47, 2.3)}${blush(20, 44, 51, 2.2, 1.4)}${smile(32, 50.4, 2.2, 1.7)}
+        ${spark(57, 10, 3.6, "#FFF3B0")}${spark(6, 22, 2.8, "#FFE27A")}`,
+      cog_frog: `${lg("cog-tp-fr", ...GOLD)}
+        <ellipse cx="18" cy="56.6" rx="7.6" ry="3.4" fill="url(#cog-tp-fr)" ${S2}/><ellipse cx="46" cy="56.6" rx="7.6" ry="3.4" fill="url(#cog-tp-fr)" ${S2}/>
+        <path d="M32 22C46 22 57 31 57 43C57 53 47 58 32 58C17 58 7 53 7 43C7 31 18 22 32 22Z" fill="url(#cog-tp-fr)" ${SO}/>
+        <circle cx="20" cy="22" r="8.4" fill="url(#cog-tp-fr)" ${SO}/><circle cx="44" cy="22" r="8.4" fill="url(#cog-tp-fr)" ${SO}/>
+        <circle cx="20" cy="22" r="4.6" fill="#fff" ${SOw(1.2)}/><circle cx="44" cy="22" r="4.6" fill="#fff" ${SOw(1.2)}/>
+        ${EYES(20.6, 44.6, 22.6, 2.8)}
+        <circle cx="32" cy="31" r="2.8" fill="${JADE}" ${SOw(1.1)}/>
+        <path d="M20 39Q32 48 44 39" fill="none" stroke="${O}" stroke-width="2.2" stroke-linecap="round"/>
+        ${blush(15, 49, 39.6, 2.6, 1.6)}
+        <path d="M24 53.6Q32 56.4 40 53.6" fill="none" stroke="#B47A16" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M13 57.6V55.6M18 58V56M23 57.6V55.6M41 57.6V55.6M46 58V56M51 57.6V55.6" stroke="#B47A16" stroke-width="1.2" stroke-linecap="round"/>
+        ${spark(56, 10, 3.4, "#FFF3B0")}`,
+      cog_badge: `${lg("cog-tp-bd", "#1E9A6A", "#0E5E42")}
+        <rect x="3" y="14" width="58" height="36" rx="10" fill="url(#cog-tp-bd)" ${SO}/>
+        <path d="M6 18H58M6 46H58" stroke="#F2C14E" stroke-width="1.6" stroke-dasharray="3 2"/>
+        ${T("SOLID", 28, 30, 10, "#FFE08A", 28)}${T("GOLD!", 28, 42.5, 11, "#FFFFFF", 30)}
+        <circle cx="50" cy="32" r="7" fill="#F2C14E" ${SOw(1.6)}/><circle cx="50" cy="32" r="4.4" fill="none" stroke="#B97A16" stroke-width="1.1"/>
+        ${spark(9, 10, 3.4, "#FFE27A")}${spark(56, 56, 3, "#F6B42A")}`
+    }},
+    pins: [
+      {id: "tp-cityofgold-sun", name: "Sun Idol Pin", kind: "badge", desc: "A little gold sun idol with a jade stone at its heart, like the one on the temple.",
+        svg: `<svg viewBox="0 0 30 30"><defs><radialGradient id="cog-tpp-s" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#FFF0A8"/><stop offset="1" stop-color="#D8921E"/></radialGradient></defs>
+          <path d="${rays(15, 15, 10, 8.6, 14.2)}" fill="#F2B83A" stroke="#5A3A0A" stroke-width=".8" stroke-linejoin="round"/>
+          <circle cx="15" cy="15" r="9" fill="url(#cog-tpp-s)" stroke="#5A3A0A" stroke-width="1.1"/>
+          <circle cx="15" cy="15" r="6.6" fill="none" stroke="#B97A16" stroke-width=".8"/>
+          <path d="M15 11.6L17.6 15L15 18.4L12.4 15Z" fill="${JADE}" stroke="#0E4A36" stroke-width=".7"/>
+          <ellipse cx="11.4" cy="10.6" rx="2" ry="1.1" fill="#fff" opacity=".6" transform="rotate(-30 11.4 10.6)"/></svg>`},
+      {id: "tp-cityofgold-foil", name: "Gilded Fret Tape", kind: "tape", desc: "Shining gold foil tape with a jade band of the temple's step pattern, studded with little rubies and jade.",
+        svg: `<svg viewBox="0 0 86 26"><defs><linearGradient id="cog-tpp-f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE48A"/><stop offset=".45" stop-color="#F2C14E"/><stop offset=".55" stop-color="#E0A83A"/><stop offset="1" stop-color="#C99228"/></linearGradient>
+          <linearGradient id="cog-tpp-sh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+          <path d="${tapeEdge}" fill="url(#cog-tpp-f)" opacity=".97"/>
+          <path d="M5 8.6H81V17.4H5Z" fill="#147A58"/>
+          <path d="M5 15.2H9V11.4H13V15.2H17V11.4H21V15.2H25V11.4H29V15.2H33V11.4H37V15.2H41V11.4H45V15.2H49V11.4H53V15.2H57V11.4H61V15.2H65V11.4H69V15.2H73V11.4H77V15.2H81" fill="none" stroke="#FFD866" stroke-width="1.1" stroke-linejoin="round"/>
+          <path d="M5 8.6H81M5 17.4H81" stroke="#8E5C10" stroke-width=".7"/>
+          ${[[11, 4.6, "#E0465A"], [27, 4.6, "#1FA27A"], [43, 4.6, "#E0465A"], [59, 4.6, "#1FA27A"], [75, 4.6, "#E0465A"], [19, 21.4, "#1FA27A"], [35, 21.4, "#E0465A"], [51, 21.4, "#1FA27A"], [67, 21.4, "#E0465A"]].map(([x, y, c]) => `<path d="M${x} ${y - 1.8}L${x + 1.8} ${y}L${x} ${y + 1.8}L${x - 1.8} ${y}Z" fill="${c}" stroke="#6A4208" stroke-width=".5"/>`).join("")}
+          <path d="M16 2H34L30 24H12Z" fill="url(#cog-tpp-sh)" opacity=".7"/></svg>`}
+    ],
+    card: {id: "tp-cityofgold", name: "Gilded Stela", desc: "A carved gold tablet: a double gold frame, step-pattern corners set with jade and the sun idol pressed softly into the middle. Black stone and gold in dark mode."}
+  });
+})();
+/* end of module 96-tp-cityofgold.js */
+/* ===== module: 96-tp-dragonpeak.js ===== */
+/* Theme Collection, Early Supporters: Dragon's Peak's stickers, pins and flashcard style. Like the theme, they're only for Founders
+   and Early Supporters: 96-tp-zreg.js marks them `exclusive` (FOUNDER_EXCLUSIVE), so they're never sold and never part of Pro. */
+(() => {
+  const O = "#2B2233";
+  const S2 = SOw(2);
+  const lg = (id, a, b, x2 = 0, y2 = 1) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`;
+  const rg = (id, a, b, cx = .35, cy = .3) => `<defs><radialGradient id="${id}" cx="${cx}" cy="${cy}" r=".8"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient></defs>`;
+  const T = (t, x, y, sz, c, w) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="${sz}" fill="${c}"${w ? ` textLength="${w}" lengthAdjust="spacingAndGlyphs"` : ""}>${t}</text>`;
+  const f1 = v => +v.toFixed(1);
+  const spark = (x, y, s, c) => `<path d="M${x} ${y - s}Q${x} ${y} ${x + s} ${y}Q${x} ${y} ${x} ${y + s}Q${x} ${y} ${x - s} ${y}Q${x} ${y} ${x} ${y - s}z" fill="${c}"/>`;
+  const blush = (a, b, y, rx = 2.6, ry = 1.7) => `<ellipse cx="${a}" cy="${y}" rx="${rx}" ry="${ry}" fill="#FF8FA8" opacity=".8"/><ellipse cx="${b}" cy="${y}" rx="${rx}" ry="${ry}" fill="#FF8FA8" opacity=".8"/>`;
+  const smile = (x, y, w = 2.4, sw = 1.9) => `<path d="M${x - w} ${y}q${w} ${w * .8} ${w * 2} 0" fill="none" stroke="${O}" stroke-width="${sw}" stroke-linecap="round"/>`;
+  const tube = (d, c, w, ow = w + 3.6, cap = "round") => `<path d="${d}" fill="none" stroke="${O}" stroke-width="${ow}" stroke-linecap="${cap}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="${cap}" stroke-linejoin="round"/>`;
+  const tapeEdge = "M3 1.5H83L80 5.5L83 9.5L80 13.5L83 17.5L80 21.5L82 24.5H3L6 20.5L3 16.5L6 12.5L3 8.5L6 4.5z";
+  // circles drawn as one shape: outlined, then filled again so only the outside edge keeps its line
+  const blob = (cs, fill, w = 2.5) => cs.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${SOw(w)}/>`).join("") + cs.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`).join("");
+  // a five-petal plum blossom
+  const plum = (cx, cy, R, c, w = 2, face) => { const ps = [0, 1, 2, 3, 4].map(i => { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; return [f1(cx + Math.cos(a) * R * .52), f1(cy + Math.sin(a) * R * .52), f1(R * .5)]; });
+    return blob(ps, c, w) + (face ? `<circle cx="${cx}" cy="${cy}" r="${f1(R * .3)}" fill="#FFE2EA"/>` : `<circle cx="${cx}" cy="${cy}" r="${f1(R * .24)}" fill="#FFD25A"/>` + [0, 1, 2, 3, 4].map(i => { const a = -Math.PI / 2 + (i + .5) * 2 * Math.PI / 5; return `<circle cx="${f1(cx + Math.cos(a) * R * .38)}" cy="${f1(cy + Math.sin(a) * R * .38)}" r="${f1(R * .06 + .3)}" fill="#C8362E"/>`; }).join("")); };
+  // a curl, as on the lucky clouds (xiangyun)
+  const curl = (cx, cy, r, turns = 1.25, dir = 1, a0 = 0) => "M" + Array.from({length: 25}, (_, i) => { const t = i / 24, a = a0 + dir * t * turns * Math.PI * 2, d = r * (1 - t * .82); return `${f1(cx + Math.cos(a) * d)} ${f1(cy + Math.sin(a) * d)}`; }).join("L");
+  const JADE = ["#9FEBC6", "#3E9E74"], RED = ["#F0604E", "#C2302A"];
+
+  TP_DATA.push({
+    theme: "dragonpeak",
+    pack: {name: "Dragon's Hoard", items: {
+      dp_dragon: `${lg("dp-tp-dr", ...JADE)}${lg("dp-tp-bl", "#FFF6D8", "#F6DCA8")}${rg("dp-tp-pr", "#FFFFFF", "#E6D2A8")}
+        <circle cx="14" cy="52" r="8.4" fill="#FFE58A" opacity=".55"/><circle cx="14" cy="52" r="7.2" fill="#F2B84A" ${SOw(1.4)}/>
+        <circle cx="14" cy="52" r="5.6" fill="url(#dp-tp-pr)" ${S2}/><circle cx="12.4" cy="50.4" r="1.3" fill="#fff"/>
+        <path d="M44 58.4L45.6 62L48 58.6M55.6 54.4L59.6 56.4L58.4 52.6M59.2 44.6L62.6 42.6L59 41" fill="#F2B84A" ${SOw(1.2)}/>
+        <path d="M33 40C35 53 46 59 54 53C60 48 58 39 51 39C46 39 45 45 49 47" fill="none" stroke="${O}" stroke-width="12.4" stroke-linecap="round"/>
+        <path d="M33 40C35 53 46 59 54 53C60 48 58 39 51 39C46 39 45 45 49 47" fill="none" stroke="#4FB585" stroke-width="8.8" stroke-linecap="round"/>
+        <path d="M33 40C35 53 46 59 54 53C60 48 58 39 51 39C46 39 45 45 49 47" fill="none" stroke="#FFF0C4" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="3 2.2"/>
+        <path d="M49 47Q53 50 52 54Q56 50 53 46Z" fill="#F2B84A" ${SOw(1.2)}/>
+        <path d="M38.6 45.4Q36 50 31.6 50.6" fill="none" stroke="${O}" stroke-width="6" stroke-linecap="round"/><path d="M38.6 45.4Q36 50 31.6 50.6" fill="none" stroke="#4FB585" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M30.4 49L28 48.4M30.6 51.2L28.2 52.2" stroke="${O}" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M40 15Q48 12 50 18Q46 18 48 23Q44 22 44 27Q40 24 40 15Z" fill="#E2453A" ${SOw(1.6)}/>
+        <path d="M16 15Q8 12 6 18Q10 18 8 23Q12 22 12 27Q16 24 16 15Z" fill="#E2453A" ${SOw(1.6)}/>
+        <path d="M18 13Q16 5 22 3Q20 8 23.6 10.6Q24 5 28.4 4.6Q25.6 9 26.4 12.6Z" fill="#F2B84A" ${SOw(1.4)}/>
+                <path d="M36.4 12.6Q38 5 33.4 3Q35 8 31.6 10.4" fill="#F2B84A" ${SOw(1.4)}/>
+        <circle cx="28" cy="25" r="14.4" fill="url(#dp-tp-dr)" ${SO}/>
+        <path d="M24.6 11.4L26.2 8.4L28 11L29.8 8.4L31.4 11.4" fill="#F2B84A" ${SOw(1.1)}/>
+        <ellipse cx="28" cy="32.6" rx="7.6" ry="5" fill="url(#dp-tp-bl)" ${S2}/>
+        <circle cx="25.6" cy="31.4" r=".9" fill="${O}"/><circle cx="30.4" cy="31.4" r=".9" fill="${O}"/>
+        <path d="M20.6 32Q14 31 11 35.4Q9.4 38 12 38.6M35.4 32Q41 30.4 44 33" fill="none" stroke="#E2A030" stroke-width="1.5" stroke-linecap="round"/>
+        ${EYES(22.6, 33.4, 23.4, 2.6)}${blush(18.6, 37.4, 28, 2, 1.3)}${smile(28, 34.4, 1.6, 1.4)}
+        ${spark(56, 10, 3.2, "#FFE27A")}${spark(6, 30, 2.4, "#FFF3B0")}${spark(24, 46, 2.4, "#FFE27A")}`,
+      dp_pagoda: `${lg("dp-tp-wl", "#E8503E", "#B82C26")}${lg("dp-tp-rf", "#4FA880", "#2A7656")}
+        <path d="M32 2.6V11" stroke="${O}" stroke-width="1.8"/><circle cx="32" cy="4" r="2" fill="#F2B84A" ${SOw(1.2)}/><circle cx="32" cy="8.4" r="1.6" fill="#F2B84A" ${SOw(1.1)}/>
+        <rect x="23" y="19" width="18" height="9" fill="url(#dp-tp-wl)" ${S2}/><circle cx="32" cy="23.4" r="2" fill="#FFD25A" ${SOw(1)}/>
+        <path d="M13 19.4Q23 19 32 11Q41 19 51 19.4Q48 22.4 44 21.4H20Q16 22.4 13 19.4Z" fill="url(#dp-tp-rf)" ${SO}/>
+        <rect x="19" y="33" width="26" height="10" fill="url(#dp-tp-wl)" ${S2}/>
+        <path d="M7 33.4Q21 33 32 25.6Q43 33 57 33.4Q54 36.6 49 35.4H15Q10 36.6 7 33.4Z" fill="url(#dp-tp-rf)" ${SO}/>
+        <circle cx="32" cy="38.4" r="1.9" fill="#FFD25A" ${SOw(1)}/>
+        <rect x="15" y="48" width="34" height="11" fill="url(#dp-tp-wl)" ${S2}/>
+        <path d="M3 48.4Q19 48 32 40.6Q45 48 61 48.4Q58 51.6 53 50.4H11Q6 51.6 3 48.4Z" fill="url(#dp-tp-rf)" ${SO}/>
+        <rect x="10" y="58.4" width="44" height="3.6" rx="1" fill="#C8BAB0" ${S2}/>
+        ${EYES(27, 37, 53.6, 2)}${smile(32, 56, 1.8, 1.5)}<ellipse cx="23.4" cy="56.2" rx="1.8" ry="1.1" fill="#FF8FA8" opacity=".85"/><ellipse cx="40.6" cy="56.2" rx="1.8" ry="1.1" fill="#FF8FA8" opacity=".85"/>
+        <path d="M13 19.4l-1.4 -2.2M51 19.4l1.4 -2.2M7 33.4l-1.4 -2.2M57 33.4l1.4 -2.2M3 48.4l-1.4 -2.2M61 48.4l1.4 -2.2" stroke="${O}" stroke-width="1.8" stroke-linecap="round"/>`,
+      dp_lantern: `${rg("dp-tp-ln", "#FF8A6A", "#C82A24", .4, .36)}
+        <path d="M32 1.6V9" stroke="${O}" stroke-width="1.8" stroke-linecap="round"/>
+        <rect x="23.4" y="8" width="17.2" height="5.4" rx="1.6" fill="#F2B84A" ${SO}/>
+        <ellipse cx="32" cy="32.4" rx="21.6" ry="19.4" fill="url(#dp-tp-ln)" ${SO}/>
+        <path d="M32 13.4V51.4M22.4 15Q13.6 32.4 22.4 49.8M41.6 15Q50.4 32.4 41.6 49.8" fill="none" stroke="#9E2420" stroke-width="1.3" opacity=".55"/>
+        <ellipse cx="20" cy="24" rx="3.4" ry="5.6" fill="#fff" opacity=".28" transform="rotate(24 20 24)"/>
+        <rect x="23.4" y="50.6" width="17.2" height="5.4" rx="1.6" fill="#F2B84A" ${SO}/>
+        <path d="M32 56V58" stroke="${O}" stroke-width="1.8"/><path d="M28.4 58H35.6L34.8 63H29.2Z" fill="#F2B84A" ${SOw(1.6)}/>
+        <path d="M30.6 59.4V62.4M32 59.4V62.4M33.4 59.4V62.4" stroke="#C8862A" stroke-width=".8"/>
+        ${EYES(25, 39, 31, 2.5)}${blush(20.4, 43.6, 36, 2.3, 1.5)}${smile(32, 36.2, 2.2, 1.7)}
+        ${spark(56, 10, 3.2, "#FFE27A")}${spark(8, 50, 2.6, "#FFE27A")}`,
+      dp_gate: `${lg("dp-tp-gt", "#E8503E", "#B82C26")}${lg("dp-tp-gr", "#4FA880", "#2A7656")}${lg("dp-tp-pl", "#FFE79A", "#E8A83A")}
+        <rect x="14.6" y="22" width="7.4" height="35" fill="url(#dp-tp-gt)" ${SO}/><rect x="42" y="22" width="7.4" height="35" fill="url(#dp-tp-gt)" ${SO}/>
+        <rect x="12" y="55" width="12.6" height="5.6" rx="1.2" fill="#5A4A48" ${S2}/><rect x="39.4" y="55" width="12.6" height="5.6" rx="1.2" fill="#5A4A48" ${S2}/>
+        <rect x="9" y="34" width="46" height="5" rx="1" fill="url(#dp-tp-gt)" ${SO}/>
+        <rect x="7" y="17.6" width="50" height="6.4" rx="1" fill="url(#dp-tp-gt)" ${SO}/>
+        <path d="M3 15Q18 17 32 11.6Q46 17 61 15Q59 19.4 53 19.4H11Q5 19.4 3 15Z" fill="url(#dp-tp-gr)" ${SO}/>
+        <path d="M3 15l-1 -2.6M61 15l1 -2.6" stroke="${O}" stroke-width="1.8" stroke-linecap="round"/>
+        <rect x="25" y="21.4" width="14" height="15.6" rx="2" fill="url(#dp-tp-pl)" ${SOw(1.8)}/>
+        ${EYES(28.8, 35.2, 27.6, 1.7)}${smile(32, 30.6, 1.5, 1.3)}
+        ${plum(9, 46, 6, "#FFC4D6", 1.4)}${plum(56, 44, 5, "#FFE2EC", 1.3)}`,
+      dp_plum: `${tube("M6 60Q18 48 28 41Q42 31 57 9", "#7A4A30", 4.2)}${tube("M29 41Q37 47 46 47", "#7A4A30", 2.6)}${tube("M44 24Q50 26 55 32", "#7A4A30", 2.2)}
+        ${plum(55, 33, 9, "#FFD6E2", 1.6)}${plum(47, 48, 8, "#FFC4D6", 1.6)}
+        <ellipse cx="57.4" cy="8.4" rx="3.4" ry="4" fill="#F48AA8" ${SOw(1.4)}/>
+        ${plum(25, 28, 22, "#FFB8CC", 2.4, 1)}
+        ${EYES(19.6, 30.4, 26.6, 2.1)}${blush(16.6, 33.4, 31, 1.9, 1.2)}${smile(25, 31.6, 1.7, 1.5)}`,
+      dp_panda: `${lg("dp-tp-pd", "#EE7E40", "#C44E1E")}
+        <path d="M9 24C6 14 9 6 14 5C19 5 24 10 25 15Z" fill="url(#dp-tp-pd)" ${SO}/><path d="M55 24C58 14 55 6 50 5C45 5 40 10 39 15Z" fill="url(#dp-tp-pd)" ${SO}/>
+        <path d="M12 19C11 13 12 9.6 14.6 9.4C17 9.6 19.6 12 20.4 15Z" fill="#3A2220"/><path d="M52 19C53 13 52 9.6 49.4 9.4C47 9.6 44.4 12 43.6 15Z" fill="#3A2220"/>
+        <path d="M32 12C47 12 57 22 57 34C57 47 46 55 32 55C18 55 7 47 7 34C7 22 17 12 32 12Z" fill="url(#dp-tp-pd)" ${SO}/>
+        <ellipse cx="22.4" cy="23.6" rx="4.4" ry="2.6" fill="#FFF6EE"/><ellipse cx="41.6" cy="23.6" rx="4.4" ry="2.6" fill="#FFF6EE"/>
+        <path d="M14 38C14 31 23 30 32 34C41 30 50 31 50 38C50 46 42 51 32 51C22 51 14 46 14 38Z" fill="#FFF6EE" ${S2}/>
+        <path d="M23.4 34Q22.6 38.6 19.6 41.6M40.6 34Q41.4 38.6 44.4 41.6" fill="none" stroke="#8A3412" stroke-width="2.4" stroke-linecap="round"/>
+        ${EYES(24, 40, 30.4, 2.6)}
+        <ellipse cx="32" cy="38.6" rx="3" ry="2.1" fill="${O}"/>
+        <path d="M32 40.6V42.2M32 42.2Q30 44.4 27.8 42.8M32 42.2Q34 44.4 36.2 42.8" fill="none" stroke="${O}" stroke-width="1.5" stroke-linecap="round"/>
+        ${blush(18.6, 45.4, 44, 2.2, 1.4)}`,
+      dp_cloud: `${lg("dp-tp-cl", "#FFFFFF", "#D8F4E8")}
+        ${blob([[17, 39, 10], [29, 30, 13], [44, 31, 11.4], [53, 40, 7.4], [33, 42, 11]], "url(#dp-tp-cl)")}
+        <path d="${curl(17, 39, 6, 1.2, -1, 0)}" fill="none" stroke="#E2A93A" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="${curl(46, 31.4, 6.6, 1.2, 1, Math.PI)}" fill="none" stroke="#E2A93A" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="${curl(53, 41, 4, 1.1, 1, Math.PI / 2)}" fill="none" stroke="#E2A93A" stroke-width="1.4" stroke-linecap="round"/>
+        ${EYES(27, 36.4, 34, 2.3)}${blush(23.4, 40, 38.4, 2, 1.3)}${smile(31.7, 38.4, 2, 1.6)}
+        ${spark(10, 14, 3.2, "#FFE27A")}${spark(56, 14, 2.6, "#9FEBC6")}`,
+      dp_badge: `${lg("dp-tp-bd", "#E0483C", "#A62822")}${rg("dp-tp-pr", "#FFFFFF", "#F2B84A", .36, .3)}
+        <rect x="3" y="14" width="58" height="36" rx="10" fill="url(#dp-tp-bd)" ${SO}/>
+        <path d="M6 18H58M6 46H58" stroke="#F2C14E" stroke-width="1.6" stroke-dasharray="3 2"/>
+        ${T("DRAGON", 26, 30, 9.6, "#FFE08A", 34)}${T("MODE!", 26, 42.4, 10.6, "#FFFFFF", 30)}
+        <circle cx="50.4" cy="32" r="6.6" fill="url(#dp-tp-pr)" ${SOw(1.6)}/>${spark(50.4, 21.6, 2.6, "#FFE27A")}
+        ${spark(9, 10, 3.4, "#FFE27A")}${spark(56, 56, 3, "#9FEBC6")}`
+    }},
+    pins: [
+      {id: "tp-dragonpeak-jade", name: "Jade Disc Pin", kind: "badge", desc: "A round jade disc carved with a ring of clouds, tied with a little red knot.",
+        svg: `<svg viewBox="0 0 30 30"><defs><radialGradient id="dp-tpp-j" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#B8F2D6"/><stop offset="1" stop-color="#2E8A62"/></radialGradient></defs>
+          <path d="M15 1.6L17.4 4L15 6.4L12.6 4Z" fill="#D8362E" stroke="#5A1A14" stroke-width=".7"/><path d="M13.6 5.6L12 9M16.4 5.6L18 9" stroke="#D8362E" stroke-width="1.2" stroke-linecap="round"/>
+          <circle cx="15" cy="17" r="11.4" fill="url(#dp-tpp-j)" stroke="#164A34" stroke-width="1.1"/>
+          <circle cx="15" cy="17" r="3.8" fill="#1E5E44" stroke="#164A34" stroke-width=".8"/>
+          <circle cx="15" cy="17" r="7.6" fill="none" stroke="#E6FFF2" stroke-width=".9" stroke-dasharray="2.2 1.6" opacity=".8"/>
+          <ellipse cx="10.4" cy="11.6" rx="2.4" ry="1.2" fill="#fff" opacity=".55" transform="rotate(-34 10.4 11.6)"/></svg>`},
+      {id: "tp-dragonpeak-washi", name: "Plum Blossom Washi", kind: "tape", desc: "Red washi tape with white plum blossoms and little gold lucky clouds.",
+        svg: `<svg viewBox="0 0 86 26"><path d="${tapeEdge}" fill="#D23A30" opacity=".94"/>
+          ${[[18, 13, 9], [46, 11, 8], [70, 14, 9]].map(([x, y, R]) => { const ps = [0, 1, 2, 3, 4].map(i => { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; return `<circle cx="${f1(x + Math.cos(a) * R * .5)}" cy="${f1(y + Math.sin(a) * R * .5)}" r="${f1(R * .45)}" fill="#FFF4F6"/>`; }).join(""); return ps + `<circle cx="${x}" cy="${y}" r="${f1(R * .2)}" fill="#F2B84A"/>`; }).join("")}
+          ${[[32, 18], [58, 8]].map(([x, y]) => `<path d="${curl(x, y, 3.4, 1.15, 1, 0)}" fill="none" stroke="#F2C14E" stroke-width="1.1" stroke-linecap="round"/>`).join("")}
+          <path d="M6 3.6H80M6 22.4H80" stroke="#F2C14E" stroke-width=".7" opacity=".7"/></svg>`}
+    ],
+    card: {id: "tp-dragonpeak", name: "Imperial Lacquer", desc: "Red lacquer and gold: a band of gold dragon scales with the flaming pearl at its centre, gold lucky clouds in the corners and rolling gold waves along the bottom. Red-black lacquer in dark mode."}
+  });
+})();
+/* end of module 96-tp-dragonpeak.js */
+/* ===== module: 96-tp-atlantis.js ===== */
+/* Theme Collection, Founders & Early Supporters: Atlantis's stickers, pins and flashcard style. Like the theme, they're only for
+   Founders and Early Supporters: 96-tp-zreg.js marks them `exclusive` (FOUNDER_EXCLUSIVE), so they're never sold and never Pro. */
+(() => {
+  const O = "#2B2233";
+  const S2 = SOw(2);
+  const lg = (id, a, b, x2 = 0, y2 = 1) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`;
+  const rg = (id, a, b, cx = .35, cy = .3) => `<defs><radialGradient id="${id}" cx="${cx}" cy="${cy}" r=".8"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient></defs>`;
+  const T = (t, x, y, sz, c, w) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="${sz}" fill="${c}"${w ? ` textLength="${w}" lengthAdjust="spacingAndGlyphs"` : ""}>${t}</text>`;
+  const f1 = v => +v.toFixed(1);
+  const spark = (x, y, s, c) => `<path d="M${x} ${y - s}Q${x} ${y} ${x + s} ${y}Q${x} ${y} ${x} ${y + s}Q${x} ${y} ${x - s} ${y}Q${x} ${y} ${x} ${y - s}z" fill="${c}"/>`;
+  const blush = (a, b, y, rx = 2.6, ry = 1.7) => `<ellipse cx="${a}" cy="${y}" rx="${rx}" ry="${ry}" fill="#FF8FA8" opacity=".8"/><ellipse cx="${b}" cy="${y}" rx="${rx}" ry="${ry}" fill="#FF8FA8" opacity=".8"/>`;
+  const smile = (x, y, w = 2.4, sw = 1.9) => `<path d="M${x - w} ${y}q${w} ${w * .8} ${w * 2} 0" fill="none" stroke="${O}" stroke-width="${sw}" stroke-linecap="round"/>`;
+  const tube = (d, c, w, ow = w + 3.6, cap = "round") => `<path d="${d}" fill="none" stroke="${O}" stroke-width="${ow}" stroke-linecap="${cap}" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="${cap}" stroke-linejoin="round"/>`;
+  const bub = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="rgba(255,255,255,.35)" stroke="#7FCFE0" stroke-width="1.1"/><circle cx="${f1(x - r * .35)}" cy="${f1(y - r * .35)}" r="${f1(r * .3)}" fill="#fff"/>`;
+  const tapeEdge = "M3 1.5H83L80 5.5L83 9.5L80 13.5L83 17.5L80 21.5L82 24.5H3L6 20.5L3 16.5L6 12.5L3 8.5L6 4.5z";
+  // the ribs of a scallop shell fanning from (x, y) to n points on an arc of radius r, between angles a0 and a1 (degrees)
+  const ribs = (x, y, r, n, a0, a1) => Array.from({length: n}, (_, i) => { const a = (a0 + (a1 - a0) * i / (n - 1)) * Math.PI / 180; return `M${x} ${y}L${f1(x + Math.cos(a) * r)} ${f1(y + Math.sin(a) * r)}`; }).join("");
+
+  TP_DATA.push({
+    theme: "atlantis",
+    pack: {name: "Sunken Treasures", items: {
+      atl_palace: `${lg("atl-tp-dm", "#7FE6EE", "#1F8FA6")}${lg("atl-tp-mb", "#FFFFFF", "#D2E4EA")}
+        <path d="M32 12V5.6" stroke="${O}" stroke-width="2.2" stroke-linecap="round"/><circle cx="32" cy="5" r="2.8" fill="#F2C14E" ${SOw(1.6)}/>
+        <path d="M13 36C13 20 21 12 32 12C43 12 51 20 51 36Z" fill="url(#atl-tp-dm)" ${SO}/>
+        <path d="M22 35C22 24 26 16 32 13M42 35C42 24 38 16 32 13" fill="none" stroke="#156A80" stroke-width="1.2" opacity=".5"/>
+        <rect x="7" y="35" width="50" height="6" rx="1.6" fill="#F2C14E" ${S2}/>
+        <rect x="9" y="41" width="46" height="17" fill="url(#atl-tp-mb)" ${S2}/>
+        <path d="M14.5 43V56M21 43V56M43 43V56M49.5 43V56" stroke="#9FBFC8" stroke-width="3" stroke-linecap="round"/>
+        <path d="M27 58V50A5 5 0 0 1 37 50V58Z" fill="#14506A" ${SOw(1.6)}/>
+        <rect x="5" y="57" width="54" height="4" rx="1.4" fill="#D2E4EA" ${S2}/>
+        ${EYES(27, 37, 27, 2.2)}${blush(23, 41, 31, 2, 1.3)}${smile(32, 30.4, 1.9, 1.6)}
+        ${bub(8, 22, 3.2)}${bub(56, 14, 2.4)}${bub(58, 26, 1.8)}`,
+      atl_turtle: `${lg("atl-tp-sh", "#5CC49E", "#1E6E5A")}${lg("atl-tp-sk", "#B4EED0", "#7CC9A8")}
+        <ellipse cx="9" cy="45" rx="6.4" ry="3.4" transform="rotate(28 9 45)" fill="url(#atl-tp-sk)" ${S2}/>
+        <path d="M32 40C40 38 47 31 53 30C50 36 44 42 36 45Z" fill="#7CC9A8" ${S2}/>
+        <path d="M4 40C4 24 14 14 27 14C40 14 48 24 48 40Z" fill="url(#atl-tp-sh)" ${SO}/>
+        <path d="M26 21L33 25V33L26 37L19 33V25Z" fill="#8FDCB8" ${SOw(1.4)}/>
+        <path d="M26 21V14.6M33 25L41.4 19.6M33 33L46.6 34.6M19 33L5.4 34.6M19 25L10.6 19.6" stroke="${O}" stroke-width="1.4" stroke-linecap="round"/>
+        <ellipse cx="17" cy="20.6" rx="3.4" ry="1.7" transform="rotate(-34 17 20.6)" fill="#fff" opacity=".5"/>
+        <path d="M2 40H50Q48 46 40 46H12Q4 46 2 40Z" fill="#F6E6B8" ${S2}/>
+        <path d="M33 43C38 50 37 57 29 61C31 55 29 50 26 46Z" fill="url(#atl-tp-sk)" ${S2}/>
+        <path d="M44 36Q47 26 54 25C60 24 63 29 62.4 33C61.6 38 56 40.4 50 39.6Q46 39.2 44 38Z" fill="url(#atl-tp-sk)" ${SO}/>
+        ${EYES(53.4, 58.6, 30.4, 1.8)}${smile(56, 34, 1.4, 1.3)}
+        <ellipse cx="50.6" cy="34.4" rx="1.6" ry="1" fill="#FF8FA8" opacity=".85"/>
+        ${bub(58, 14, 2.6)}${bub(53, 7, 1.7)}${bub(8, 10, 2)}`,
+      atl_clam: `${lg("atl-tp-cl", "#FFD3E1", "#EE8FB2")}${rg("atl-tp-pl", "#FFFFFF", "#DCD4EE")}
+        <path d="M7 35C7 17 19 8 32 8C45 8 57 17 57 35Z" fill="url(#atl-tp-cl)" ${SO}/>
+        <path d="${ribs(32, 35, 25, 7, -168, -12)}" stroke="#D2648E" stroke-width="1.3" stroke-linecap="round" opacity=".7"/>
+        <ellipse cx="32" cy="36" rx="24.6" ry="4.6" fill="#B8406A" ${S2}/>
+        <circle cx="32" cy="29" r="9.6" fill="url(#atl-tp-pl)" ${SO}/>
+        <ellipse cx="28.4" cy="24.8" rx="2.6" ry="1.6" transform="rotate(-30 28.4 24.8)" fill="#fff"/>
+        ${EYES(28.4, 35.6, 29.4, 1.9)}${blush(26, 38, 32.6, 1.6, 1)}${smile(32, 32.4, 1.6, 1.4)}
+        <path d="M6 37H58C56 50 45 57 32 57C19 57 8 50 6 37Z" fill="url(#atl-tp-cl)" ${SO}/>
+        <path d="${ribs(32, 58, 17, 7, -150, -30)}" stroke="#D2648E" stroke-width="1.3" stroke-linecap="round" opacity=".7"/>
+        ${spark(55, 10, 3.4, "#FFE27A")}${spark(9, 52, 2.6, "#FFFFFF")}`,
+      atl_seahorse: `${lg("atl-tp-hs", "#FFD27A", "#F08A3C")}
+        ${tube("M30 22C20 28 20 40 30 44C38 47 38 56 31 57C26 57.6 25 53 28.4 51.6", "url(#atl-tp-hs)", 10, 13.6)}
+        <path d="M30 22C20 28 20 40 30 44C38 47 38 56 31 57C26 57.6 25 53 28.4 51.6" fill="none" stroke="#FFE8B0" stroke-width="2.6" stroke-linecap="round" opacity=".55" transform="translate(-1.6 -1)"/>
+        <path d="M20 30Q12 32 14 40Q18 38 21.6 38Z" fill="#7FD6E0" ${SOw(1.8)}/>
+        <path d="M23.4 34.6H31.6M22.8 39H31M25 43.4H32.6" stroke="#C8662A" stroke-width="1.3" stroke-linecap="round" opacity=".75"/>
+        <path d="M24 18C24 10 30 6 36 8C41 9.6 42 13 41 16L45 16.2Q48.6 16.8 48.4 19.4Q48 21.6 45 21.4L40 22.4C38 25 34 27 30 26C26 25 24 22 24 18Z" fill="url(#atl-tp-hs)" ${SO}/>
+        <path d="M27 9L25 3.6L30 6.6L32 2.6L34 7" fill="#7FD6E0" ${SOw(1.6)}/>
+        <circle cx="34" cy="15" r="2.4" fill="${O}"/><circle cx="34.9" cy="14" r=".9" fill="#fff"/>
+        <ellipse cx="30" cy="20.6" rx="2.2" ry="1.4" fill="#FF8FA8" opacity=".85"/>
+        ${spark(50, 34, 3.4, "#FFE27A")}${bub(52, 8, 2.6)}${bub(12, 16, 2)}`,
+      atl_trident: `${lg("atl-tp-tr", "#FFE48A", "#D8961E", 1, 1)}
+        <path d="M14 5L19.4 11V19.6Q19.4 24.4 29 24.6V11.6L32 3.6L35 11.6V24.6Q44.6 24.4 44.6 19.6V11L50 5V20.4Q50 30.4 35 30.6V57.4Q35 60.6 32 60.6Q29 60.6 29 57.4V30.6Q14 30.4 14 20.4Z" fill="url(#atl-tp-tr)" ${SO}/>
+        <path d="M32 33V56" stroke="#FFF3C0" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>
+        <path d="M32 24.4L35.2 27.8L32 31.2L28.8 27.8Z" fill="#2BB6C8" ${SOw(1.2)}/>
+        <path d="M21 44Q26 40 29 44M35 44Q38 40 43 44M18 50Q24 46 29 50M35 50Q40 46 46 50" fill="none" stroke="#2BB6C8" stroke-width="2.2" stroke-linecap="round"/>
+        ${spark(56, 34, 3.6, "#FFF3B0")}${spark(8, 34, 2.8, "#FFE27A")}${spark(56, 56, 2.4, "#FFFFFF")}`,
+      atl_coral: `${lg("atl-tp-co", "#FF9E8A", "#F0506A")}
+        ${tube("M32 56V40M32 44Q22 42 20 30M20 34Q14 32 13 24M32 42Q42 38 44 26M44 30Q50 28 51 20M32 40Q31 28 34 16M24 37Q28 30 26 22", "url(#atl-tp-co)", 6, 9.6)}
+        <path d="M16 59Q20 51 32 51Q44 51 48 59Z" fill="#C9B48A" ${S2}/><path d="M24 55.4h3M36 56h3" stroke="#A88E5A" stroke-width="1.2" stroke-linecap="round"/>
+        <g fill="#FFE0D8">${[[13, 24], [51, 20], [34, 16], [26, 22], [20, 30], [44, 26]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.4"/>`).join("")}</g>
+        <path d="M50 44C52 40 57 40 58 44C57 48 52 48 50 44ZM50 44L47 41.6V46.4Z" fill="#FFC23A" ${SOw(1.3)}/><circle cx="55.4" cy="43.4" r=".9" fill="${O}"/>
+        ${bub(10, 44, 2.4)}${bub(14, 12, 1.8)}`,
+      atl_jelly: `${lg("atl-tp-jl", "#E2D6FF", "#9A7AE8")}
+        <path d="M18 34Q14 42 18 48Q22 54 18 60M26 35Q23 44 27 50Q30 55 27 60M38 35Q41 44 37 50Q34 55 37 60M46 34Q50 42 46 48Q42 54 46 60" fill="none" stroke="${O}" stroke-width="4.2" stroke-linecap="round"/>
+        <path d="M18 34Q14 42 18 48Q22 54 18 60M26 35Q23 44 27 50Q30 55 27 60M38 35Q41 44 37 50Q34 55 37 60M46 34Q50 42 46 48Q42 54 46 60" fill="none" stroke="#C9B6FA" stroke-width="2" stroke-linecap="round"/>
+        ${tube("M32 34Q28.6 39 32 44Q35.4 49 32 54", "#F6A6C8", 3.4, 6.2)}
+        <path d="M11 33C11 18 20 9 32 9C44 9 53 18 53 33Q48 37 42.6 33.4Q37.4 37 32 33.4Q26.6 37 21.4 33.4Q16 37 11 33Z" fill="url(#atl-tp-jl)" ${SO}/>
+        <ellipse cx="22" cy="17" rx="4" ry="2.4" transform="rotate(-35 22 17)" fill="#fff" opacity=".55"/>
+        <g fill="#fff" opacity=".6"><circle cx="40" cy="15" r="1.6"/><circle cx="45" cy="21" r="1.2"/><circle cx="18" cy="27" r="1.2"/></g>
+        ${EYES(26, 38, 24, 2.3)}${blush(21.6, 42.4, 28.4, 2.2, 1.4)}${smile(32, 27.4, 2, 1.6)}`,
+      atl_badge: `${lg("atl-tp-bd", "#2BB6C8", "#136A80")}
+        <rect x="3" y="14" width="58" height="36" rx="10" fill="url(#atl-tp-bd)" ${SO}/>
+        <path d="M6 19Q9 17 12 19T18 19T24 19T30 19T36 19T42 19T48 19T54 19T58 19M6 45Q9 43 12 45T18 45T24 45T30 45T36 45T42 45T48 45T54 45T58 45" fill="none" stroke="#BDF1F6" stroke-width="1.3" opacity=".8"/>
+        ${T("DEEP", 27, 30.6, 10.5, "#FFE08A", 26)}${T("DIVE!", 27, 42.6, 11, "#FFFFFF", 28)}
+        <circle cx="49" cy="32" r="6.6" fill="#F6F2FF" ${SOw(1.6)}/><ellipse cx="47" cy="29.8" rx="2" ry="1.2" transform="rotate(-30 47 29.8)" fill="#fff"/><circle cx="51" cy="34" r="1.6" fill="#DCD4EE"/>
+        ${spark(9, 10, 3.4, "#FFE27A")}${bub(56, 56, 2.6)}`
+    }},
+    pins: [
+      {id: "tp-atlantis-pearl", name: "Pearl Shell Pin", kind: "badge", desc: "A gold scallop shell holding a shimmering pearl, like a treasure from the palace.",
+        svg: `<svg viewBox="0 0 30 30"><defs><linearGradient id="atl-tpp-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE48A"/><stop offset="1" stop-color="#D8961E"/></linearGradient><radialGradient id="atl-tpp-p" cx=".36" cy=".32" r=".8"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#F2EEFA"/><stop offset="1" stop-color="#C9BEE6"/></radialGradient></defs>
+          <path d="M15 27L4.6 13.6Q3.6 6.4 9 4.4Q12 1.8 15 3.6Q18 1.8 21 4.4Q26.4 6.4 25.4 13.6Z" fill="url(#atl-tpp-g)" stroke="#5A3A0A" stroke-width="1" stroke-linejoin="round"/>
+          <path d="${ribs(15, 26, 20, 5, -140, -40)}" stroke="#A8700E" stroke-width=".8" stroke-linecap="round"/>
+          <circle cx="15" cy="15.4" r="6.2" fill="url(#atl-tpp-p)" stroke="#5A4A7A" stroke-width=".9"/>
+          <ellipse cx="12.8" cy="13" rx="1.8" ry="1.1" fill="#fff" transform="rotate(-30 12.8 13)"/></svg>`},
+      {id: "tp-atlantis-washi", name: "Tidewater Washi", kind: "tape", desc: "Sea-glass washi tape with curling white waves, little shells and bubbles, edged in gold.",
+        svg: `<svg viewBox="0 0 86 26"><defs><linearGradient id="atl-tpw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7FE0EA"/><stop offset="1" stop-color="#2BA6BC"/></linearGradient></defs>
+          <path d="${tapeEdge}" fill="url(#atl-tpw)" opacity=".94"/>
+          <path d="M6 3.6H80M6 22.4H80" stroke="#F2C14E" stroke-width=".9" opacity=".9"/>
+          ${[8, 26, 44, 62].map(x => `<path d="M${x} 16C${x + 2} 11 ${x + 8} 10 ${x + 10} 13.6C${x + 11} 16 ${x + 8} 17 ${x + 7} 15.4C${x + 6.4} 14.2 ${x + 8} 13.6 ${x + 8.6} 14.6" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>`).join("")}
+          ${[[21, 8], [57, 8]].map(([x, y]) => `<path d="M${x} ${y + 3}L${x - 3} ${y}Q${x - 2.6} ${y - 2.6} ${x} ${y - 2.4}Q${x + 2.6} ${y - 2.6} ${x + 3} ${y}Z" fill="#FFD3E1" stroke="#C85A80" stroke-width=".5"/>`).join("")}
+          ${[[39, 7, 1.6], [75, 9, 1.3], [13, 7.6, 1.1]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="rgba(255,255,255,.5)" stroke="#fff" stroke-width=".6"/>`).join("")}</svg>`}
+    ],
+    card: {id: "tp-atlantis", name: "Sunken Palace", desc: "A gold wave-scroll frieze across the top, sunbeams slanting down through the water and the ruins of the palace on the sand. Deep, glowing sea in dark mode."}
+  });
+})();
+/* end of module 96-tp-atlantis.js */
 /* ===== module: 96-tp-zreg.js ===== */
 /* Theme Collections */
 (() => {
@@ -65239,24 +65613,30 @@ var TP_DATA = [];
   const css = [];
   const byTheme = {};
   const themeName = id => { const s = SKINS.find(x => x.id === id); return s ? s.name : id; };
+  // A Founder or Early Supporter theme's pieces are exclusive like the theme: never sold, never Pro. Its theme may already be out of
+  // SKINS here (20-scenes-visible.js), so their tier can't come from it.
+  const exOf = th => (typeof FOUNDER_EXCLUSIVE !== "undefined" && FOUNDER_EXCLUSIVE[th]) || "";
+  const tierOf = th => exOf(th) ? "pro" : themeTier(th);
+  const exTag = th => exOf(th) ? {exclusive: exOf(th)} : {};
+  const badge = th => exOf(th) ? EX_BADGE(exOf(th)) : PRO_BADGE;
   TP_DATA.forEach(t => {
     if (!t || !t.theme || byTheme[t.theme]) return;
     const rec = byTheme[t.theme] = {theme: t.theme, pack: "", pins: [], card: ""};
     if (t.pack && t.pack.items) {
       const pid = "tp-" + t.theme;
-      STICKER_PACKS.push({id: pid, name: t.pack.name, tier: themeTier(t.theme), theme: t.theme, items: t.pack.items});
+      STICKER_PACKS.push(Object.assign({id: pid, name: t.pack.name, tier: tierOf(t.theme), theme: t.theme, items: t.pack.items}, exTag(t.theme)));
       Object.entries(t.pack.items).forEach(([k, svg]) => { STICKERS[k] = {svg, pack: pid}; });
       rec.pack = pid;
     }
     (t.pins || []).forEach(p => {
       if (!p || !p.id || PIN_SVG[p.id]) return;
       PIN_SVG[p.id] = p.svg;
-      PINS.push({id: p.id, name: p.name, tier: themeTier(t.theme), desc: p.desc || "", theme: t.theme});
+      PINS.push(Object.assign({id: p.id, name: p.name, tier: tierOf(t.theme), desc: p.desc || "", theme: t.theme}, exTag(t.theme)));
       PIN_KIND[p.id] = PIN_BOX[p.kind] ? p.kind : "badge";
       css.push(`.pin.pk-${p.id}{${PIN_BOX[p.kind] || PIN_BOX.badge};background:none;box-shadow:none;border-radius:0;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}`);
       rec.pins.push(p.id);
     });
-    if (t.card && t.card.id) { CARD_STYLES.push({id: t.card.id, name: t.card.name, tier: themeTier(t.theme), desc: t.card.desc || "", theme: t.theme}); rec.card = t.card.id; }
+    if (t.card && t.card.id) { CARD_STYLES.push(Object.assign({id: t.card.id, name: t.card.name, tier: tierOf(t.theme), desc: t.card.desc || "", theme: t.theme}, exTag(t.theme))); rec.card = t.card.id; }
   });
   if (css.length) { const st = document.createElement("style"); st.id = "tpPins"; st.textContent = css.join("\n"); document.head.appendChild(st); }
   // Read live: hidden themes (20-scenes-visible.js) are out of SKINS
@@ -65294,11 +65674,11 @@ var TP_DATA = [];
     const eyebrow = th => `<span class="tp-eyebrow">${esc(themeName(th))}${th === c ? `<span class="tp-now">Your Theme</span>` : ""}</span>`;
     if (kind === "card") {
       return `<div class="shop-grid">${ordered().filter(th => byTheme[th].card).map(th => { const it = CARD_STYLES.find(x => x.id === byTheme[th].card);
-        return `<div class="shop-tile tp-tile ${cardStyleOf(null) === it.id ? "on" : ""}" data-theme="${th}">${eyebrow(th)}<div class="cs-demo cs-${it.id}"><span class="face"><span class="face-label">Front</span><span class="face-text">Mitochondria</span></span></div><div class="shop-name"><b>${esc(it.name)}</b>${PRO_BADGE}</div><p class="mini">${esc(it.desc)}</p>${btn("card", it.id, cardStyleOf(null) === it.id)}</div>`; }).join("")}</div>`;
+        return `<div class="shop-tile tp-tile ${cardStyleOf(null) === it.id ? "on" : ""}" data-theme="${th}">${eyebrow(th)}<div class="cs-demo cs-${it.id}"><span class="face"><span class="face-label">Front</span><span class="face-text">Mitochondria</span></span></div><div class="shop-name"><b>${esc(it.name)}</b>${badge(th)}</div><p class="mini">${esc(it.desc)}</p>${btn("card", it.id, cardStyleOf(null) === it.id)}</div>`; }).join("")}</div>`;
     }
     if (kind === "pin") {
       return `<div class="shop-grid">${ordered().flatMap(th => byTheme[th].pins.map((pid, i) => { const it = PINS.find(x => x.id === pid); const on = notePinOf(null) === pid && !(cfg.pinAuto === true && themeKit());
-        return `<div class="shop-tile tp-tile ${on ? "on" : ""}" data-theme="${th}">${eyebrow(th)}${noteDemo(noteShapeOf(null), pid, i + 1)}<div class="shop-name"><b>${esc(it.name)}</b>${PRO_BADGE}</div><p class="mini">${esc(it.desc)}</p>${btn("pin", pid, on)}</div>`; })).join("")}</div>`;
+        return `<div class="shop-tile tp-tile ${on ? "on" : ""}" data-theme="${th}">${eyebrow(th)}${noteDemo(noteShapeOf(null), pid, i + 1)}<div class="shop-name"><b>${esc(it.name)}</b>${badge(th)}</div><p class="mini">${esc(it.desc)}</p>${btn("pin", pid, on)}</div>`; })).join("")}</div>`;
     }
     return ordered().filter(th => byTheme[th].pack).map(th => { const p = STICKER_PACKS.find(x => x.id === byTheme[th].pack);
       return `<div class="shop-pack tp-pack" data-theme="${th}">${eyebrow(th)}<div class="shop-name"><b>${esc(p.name)}</b><span class="mini">${Object.keys(p.items).length} stickers</span>${owns("sticker", p.id) ? "" : `<button type="button" class="btn small" data-act="shop-unlock" data-kind="sticker" data-id="${p.id}">🔒 Unlock</button>`}</div>${window.SBUI && SBUI.stkGrid ? SBUI.stkGrid(Object.keys(p.items)) : `<div class="pack-grid">${Object.keys(p.items).map(stkCell).join("")}</div>`}</div>`; }).join("");
@@ -81696,6 +82076,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
   // What an item costs, or 0 when it can't be bought with credits (free items, note shapes, accessories)
   function priceOf(kind, id){
     const p = prices()[kind]; if (!p) return 0;
+    // Founder and Early Supporter pieces are never sold
+    if (typeof exclusiveOf === "function" && exclusiveOf(kind, id)) return 0;
     const list = kind === "skin" ? SKINS : STYLE_LISTS[kind] || [];
     const it = list.find(x => x.id === id);
     return it && it.tier === "pro" ? +p : 0;
@@ -134926,6 +135308,55 @@ body:has(.ai-live-bar .mk-approve-row) .lc-drafts{display:none}
 `;
 document.head.appendChild(css);
 })();
+/* ===== module: 99-fc-fit.js ===== */
+/* Flashcard text fits its card: a long front or back steps its font size down until it fits between the face's label and hint
+   (and inside the face), down to a floor; only past that floor does it scroll. Runs on every flashcard face (study, review,
+   the flashcard style gallery), not on the small one-line demos in the Style Shop. */
+(() => {
+  const MIN = 12, SEL = ".flip .face-text";
+  const skip = el => !!el.closest(".cs-demo, .rv-f");
+  function fits(el){
+    if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) return false;
+    const face = el.closest(".face"); if (!face) return true;
+    const r = el.getBoundingClientRect(), f = face.getBoundingClientRect();
+    if (r.top < f.top - .5 || r.bottom > f.bottom + .5) return false;
+    const lab = face.querySelector(":scope > .face-label"), hint = face.querySelector(":scope > .face-hint");
+    if (lab && lab.offsetParent && lab.getBoundingClientRect().bottom > r.top + 1) return false;
+    if (hint && hint.offsetParent && hint.textContent.trim() && hint.getBoundingClientRect().top < r.bottom - 1) return false;
+    return true;
+  }
+  function fit(el){
+    if (skip(el) || !el.isConnected) return;
+    const key = el.textContent + "|" + el.clientWidth + "|" + (el.closest(".face") || el).clientHeight;
+    if (el.dataset.fitKey === key) return;
+    el.style.fontSize = "";
+    const base = parseFloat(getComputedStyle(el).fontSize) || 16;
+    if (!fits(el)) {
+      // the largest size from base down to MIN that fits, found by halving
+      let lo = MIN, hi = base;
+      el.style.fontSize = lo + "px";
+      if (fits(el)) {
+        while (hi - lo > .5) { const mid = (lo + hi) / 2; el.style.fontSize = mid + "px"; if (fits(el)) lo = mid; else hi = mid; }
+        el.style.fontSize = Math.floor(lo * 2) / 2 + "px";
+      }
+    }
+    el.dataset.fitKey = el.textContent + "|" + el.clientWidth + "|" + (el.closest(".face") || el).clientHeight;
+  }
+  let queued = false;
+  function fitAll(force){
+    if (queued && !force) return; queued = true;
+    requestAnimationFrame(() => { queued = false; document.querySelectorAll(SEL).forEach(el => { if (force) delete el.dataset.fitKey; try { fit(el); } catch (e) {} }); });
+  }
+  hook("render", () => fitAll());
+  const origSheet = typeof openSheet === "function" ? openSheet : null;
+  if (origSheet) openSheet = function(){ const r = origSheet.apply(this, arguments); fitAll(); return r; };
+  let rt = 0; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => fitAll(true), 120); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitAll(true));
+  // a card drawn outside a render (the flashcard style gallery, previews)
+  new MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.matches(SEL) || n.querySelector(SEL))))) fitAll(); }).observe(document.documentElement, {childList: true, subtree: true});
+  window.SBFCFIT = {fit, fitAll};
+})();
+/* end of module 99-fc-fit.js */
 /* ===== module: 99-autopilot.js ===== */
 /* Autopilot (Pro): once a day, on the first open of the day, the fixes the free planner offers one tap at a time are made for you,
    then Today's Plan says so once ("Autopilot moved 3 things last night. See What Changed · Undo"):

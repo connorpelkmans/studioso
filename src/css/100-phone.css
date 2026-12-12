@@ -432,16 +432,17 @@ h2.sec.c2-bh{align-items:center}
 .g2-sheet-head .sh-t{flex:1;min-width:0;display:grid;gap:2px}
 .g2-sheet-head h2{margin:0}
 .g2-sheet-head .sh-t .mini{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.g2-sheet-head > .icon-btn{position:absolute;right:14px;top:12px;background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.5);color:#fff;box-shadow:none}
+.g2-sheet-head > .icon-btn{position:absolute;right:14px;top:12px;background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.5);color:var(--hd-ink,#fff);box-shadow:none}
 @media (max-width:600px){.g2-sheet-head{padding:70px 14px 10px 96px!important;min-height:104px}.g2-sheet-head .sh-ring{width:64px;height:64px;left:16px;top:26px}}
 /* switches in band sheets: the chosen option is a soft tint of the theme accent (the Focus Timer's too, not its red) */
 .sheet:has(.g2-sheet-head) .segb button[aria-pressed="true"],.sheet:has(.g2-sheet-head) .pomo-modes button.on,.sheet:has(.g2-sheet-head) .pomo-modes button[aria-pressed="true"]{background:color-mix(in srgb,var(--sh-c,var(--accent)) 15%,var(--surface))!important;color:color-mix(in srgb,var(--sh-c,var(--accent)) 70%,var(--ink))!important;box-shadow:none}
 /* One sheet header everywhere: a sheet without an icon ring gets the same band, in the theme's colour, with its title in it at
    the same size and the same round close button (Settings, Export, confirmations...; not the welcome screen, which has no header bar). The Style Shop's band and the task
    view's band match it; in the task view the course is the accent (its ring and name in the band), not the band's colour */
-.sheet-head:not(.g2-sheet-head,.shop-band,.sb-acct[data-mode="hello"] > *){--c:var(--accent-band,var(--accent));min-height:62px;box-sizing:border-box;padding:12px 14px 12px 20px;border-bottom:0;background:linear-gradient(120deg,color-mix(in srgb,var(--c) 88%,#000),color-mix(in srgb,var(--c) 74%,var(--surface)));color:#fff}
-.sheet-head:not(.g2-sheet-head,.shop-band,.sb-acct[data-mode="hello"] > *) h2{color:#fff;font:800 1.5rem/1.15 var(--display);text-shadow:0 1px 2px rgba(0,0,0,.25)}
-.sheet-head:not(.g2-sheet-head,.shop-band,.sb-acct[data-mode="hello"] > *) > .icon-btn,.occv-band > .occv-x{background:rgba(255,255,255,.2)!important;border-color:rgba(255,255,255,.5)!important;color:#fff!important;box-shadow:none}
+.sheet-head:not(.g2-sheet-head,.shop-band,.sb-acct[data-mode="hello"] > *){--c:var(--accent-band,var(--accent));--hd-ink:var(--band-ink,#fff);min-height:62px;box-sizing:border-box;padding:12px 14px 12px 20px;border-bottom:0;background:linear-gradient(120deg,color-mix(in srgb,var(--c) 88%,#000),color-mix(in srgb,var(--c) 74%,var(--surface)));color:#fff}
+.sheet-head:not(.g2-sheet-head,.shop-band,.sb-acct[data-mode="hello"] > *) h2{color:var(--band-ink,#fff);font:800 1.5rem/1.15 var(--display);text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.sheet-head:not(.g2-sheet-head,.shop-band,.sb-acct[data-mode="hello"] > *) > .icon-btn,.occv-band > .occv-x{background:rgba(255,255,255,.2)!important;border-color:rgba(255,255,255,.5)!important;color:var(--band-ink,#fff)!important;box-shadow:none}
+.occv-band > .occv-x{color:#fff!important}
 .sheet.shop .shop-band h2{font-size:1.5rem!important}
 @media (max-width:600px){.sheet-head:not(.g2-sheet-head,.shop-band,.sb-acct[data-mode="hello"] > *) h2,.sheet.shop .shop-band h2,.occv-title{font-size:1.3rem!important}}
 .shop-band > .icon-btn{background:rgba(255,255,255,.2)!important}
@@ -571,13 +572,13 @@ h2.sec.c2-bh{align-items:center}
 .cp-oth:hover{border-color:var(--accent)}
 /* Edit Task: the label sits in the band, the task's name is the big title; bigger pencil */
 .g2-sheet-head .sh-ring svg{width:50%!important;height:50%!important}
-.sh-big .sh-kick{position:absolute;left:116px;top:16px;color:#fff;font:800 1.3rem var(--display);letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.sh-big .sh-kick{position:absolute;left:116px;top:16px;color:var(--hd-ink,#fff);font:800 1.3rem var(--display);letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.25)}
 .sh-big h2.sh-name{font:800 1.45rem/1.2 var(--display);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* The head grows to fit a name on two lines (at most two, then …): a long sheet body must not squeeze it back to its min-height */
 .g2-sheet-head{flex-shrink:0}
 @media (max-width:600px){.sh-big .sh-kick{left:96px;top:22px}.sh-big h2.sh-name{font-size:1.2rem}}
 /* Sheets without a task name */
-.g2-sheet-head:not(.sh-big) .sh-t h2{position:absolute;left:116px;right:64px;top:0;height:62px;display:flex;align-items:center;color:#fff;font:800 1.5rem/1.1 var(--display);text-shadow:0 1px 2px rgba(0,0,0,.25);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g2-sheet-head:not(.sh-big) .sh-t h2{position:absolute;left:116px;right:64px;top:0;height:62px;display:flex;align-items:center;color:var(--hd-ink,#fff);font:800 1.5rem/1.1 var(--display);text-shadow:0 1px 2px rgba(0,0,0,.25);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .g2-sheet-head:not(.sh-big):not(:has(.sh-t .mini)){min-height:104px;padding-top:62px!important}
 /* A sheet whose title sits in the band */
 .g2-sheet-head:not(.sh-big) .sh-t h2{top:6px!important}
@@ -919,7 +920,7 @@ nav.tabs svg :is(path,rect,circle,line,polyline,polygon,ellipse){vector-effect:n
 .pt-bar::-webkit-scrollbar{display:none}
 .pt-tab{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:6px 14px;border:0;border-radius:999px;background:none;color:var(--muted);font:700 .84rem var(--display);cursor:pointer}
 .pt-tab:hover{color:var(--ink)}
-.pt-tab[aria-selected="true"]{background:var(--accent-band,var(--accent));color:#fff}
+.pt-tab[aria-selected="true"]{background:var(--accent-band,var(--accent));color:var(--band-ink,#fff)}
 .pt-n{font-style:normal;font:800 .7rem/1 var(--display);padding:3px 6px;border-radius:999px;background:color-mix(in srgb,currentColor 18%,transparent)}
 @media (max-width:600px){.pt-bar{width:auto}.pt-tab{flex:1 1 auto;justify-content:center;min-height:40px!important}}
 .pt-panel{margin-top:10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--soft) 45%,var(--surface))}
@@ -1238,9 +1239,9 @@ body.sorting,body.sorting *{cursor:grabbing!important;user-select:none!important
 .ci-src{flex-basis:100%}
 /* Style Shop S2 */
 .sheet.shop .sheet-head.shop-band{position:relative;display:block;padding:16px 64px 16px 20px!important;background:linear-gradient(135deg,color-mix(in srgb,var(--accent-band,var(--accent)) 86%,#000),var(--accent-band,var(--accent)))!important;color:#fff;border-bottom:0!important}
-.shop-band h2{color:#fff!important;margin:0;font:800 1.35rem var(--display)!important}
+.shop-band h2{color:var(--band-ink,#fff)!important;margin:0;font:800 1.35rem var(--display)!important}
 .shop-band .shop-sub{margin:3px 0 0;font-size:.84rem;opacity:.92;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.shop-band > .icon-btn{position:absolute;right:14px;top:0;bottom:0;margin:auto 0;transform:none;background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.5)!important;color:#fff!important}
+.shop-band > .icon-btn{position:absolute;right:14px;top:0;bottom:0;margin:auto 0;transform:none;background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.5)!important;color:var(--band-ink,#fff)!important}
 /* centred with margins, not a half-pixel transform: Safari on iPhone drew the X twice, a stale copy beside the real one */
 /* opened from Settings, the shop's way out is Back to Settings (97-ui.js adds it): it takes the X's place, and the X goes, so the two never sit on top of each other */
 .shop-band:has(> .us-ret) > .icon-btn[data-act="close"]{display:none}

@@ -189,7 +189,8 @@ const reviewDecks = course => decksArr().filter(d => (!course || course === "all
 // Flashcard styles grouped for choosing
 function cardStyleGroups(){
   const ok = c => c.id !== "theme" || themeKit(), basic = CARD_STYLES.filter(c => !c.theme && ok(c)), groups = [["Flashcard Styles", basic]], by = {};
-  CARD_STYLES.filter(c => c.theme).forEach(c => { (by[c.theme] = by[c.theme] || []).push(c); });
+  // (a Founder or Early Supporter style shows only to those who have it)
+  CARD_STYLES.filter(c => c.theme && (!c.exclusive || owns("card", c.id))).forEach(c => { (by[c.theme] = by[c.theme] || []).push(c); });
   Object.keys(by).forEach(th => { const sk = SKINS.find(x => x.id === th); groups.push([sk ? sk.name + " Collection" : th, by[th]]); });
   return groups;
 }
