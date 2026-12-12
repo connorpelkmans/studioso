@@ -44,8 +44,9 @@ async function plan(browser, s){
     const st = P.ranked.find(x => /^study:/.test(x.id) && /Calc Exam 1/.test(x.title));
     ok(st && st.R >= 5, "the exam has its study, several hours of it: " + JSON.stringify(st && {R: st.R}));
     ok(P.next && P.next.id === st.id, "Do This Next is studying for the exam, not the overdue pile: " + JSON.stringify(P.next));
-    ok(st.alloc >= 2, "and it gets most of tonight: " + st.alloc);
     const lab = P.ranked.find(x => x.id === "lab");
+    // (the hours that would be squeezed out of the study; what's left of tonight goes to the overdue work)
+    ok(st.alloc >= 1.5 && st.alloc >= (lab.alloc || 0), "and it gets the larger share of tonight: " + st.alloc + " vs " + lab.alloc);
     ok(lab && lab.reasons.some(r => /studying for Calc Exam 1/.test(r)), "the lab report says the exam study saves more: " + JSON.stringify(lab && lab.reasons));
     ok(!errs.length, "no page errors: " + errs.join(" | "));
 

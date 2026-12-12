@@ -676,7 +676,12 @@ function computeFocusNow(){
   const pool = tier.map(part).concat(sizes);
   const keep = keepMost(pool, th);
   sizes.forEach((p, k) => { if (!keep.has(tier.length + k)) return; const x = p.x; x.tier = true; x.rival = p.r.kind; x.stake = p.v; x.cut = x.dueMs; });
-  const kept = pool.filter((p, i) => keep.has(i)).map(p => p.x).sort((a, b) => a.cut - b.cut), left0 = tier.filter((x, i) => !keep.has(i)).sort((a, b) => b.stake - a.stake);
+  // what tonight was weighed for is what each kept task gets tonight: the first one doesn't take the time the rest won it with
+  if (rivals.length) pool.forEach((p, i) => { if (keep.has(i)) p.x.keepH = p.h; });
+  // (what tonight finishes goes first, earliest cut-off first; a slice of overdue or due-today work that tonight can't finish
+  // doesn't beat its cut-off whatever the order, so it waits behind the rest that was kept)
+  const keptP = pool.filter((p, i) => keep.has(i)), fin = p => p.h >= p.x.R - 0.01, late = p => !fin(p) && (p.x.past || p.x.dl === 0);
+  const kept = keptP.sort((a, b) => (late(a) - late(b)) || (fin(b) - fin(a)) || a.x.cut - b.x.cut).map(p => p.x), left0 = tier.filter((x, i) => !keep.has(i)).sort((a, b) => b.stake - a.stake);
   // the due-now work that tonight's exam study (or tomorrow's work) left out, for Do This Next to say why
   const rivalKept = kept.filter(x => x.rival);
   if (rivalKept.length) left0.forEach(x => { x.lostTo = rivalKept[0]; });
@@ -774,6 +779,7 @@ function computeFocusNow(){
       }
       n = Math.min(R, n); flat = Math.min(R, flat);
     }
+    if (x.keepH > 0) x.capToday = x.capToday == null ? x.keepH : Math.min(x.capToday, x.keepH);
     x.need = n > 0 ? Math.max(0.25, Math.ceil(n * 4) / 4) : 0;
     x.needFlat = flat > 0 ? Math.max(0.25, Math.ceil(flat * 4) / 4) : 0;
   });
