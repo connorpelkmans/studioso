@@ -4619,6 +4619,8 @@ function aiPlatform(){
 const aiProHeaders = tok => ({Authorization: "Bearer " + tok, "X-Studyboard-Device": aiDeviceId(), "X-Studyboard-Platform": aiPlatform()});
 // On the free weeks' taste of Studyboard AI (the server says tier "trial")
 const aiProTrial = () => { try { return (aiProGet() || {}).tier === "trial"; } catch(e) { return false; } };
+// On a free tier of Studyboard AI (Starter AI, or the free weeks' taste): a small allowance, so features keep their jobs small there
+const aiProFreeTier = () => { try { const t = aiProGet(); return !!(t && t.on && (t.tier === "starter" || t.tier === "trial")); } catch(e) { return false; } };
 /* The free weeks with the taste of Studyboard AI Pro: nothing to download yet. The on-device AI is offered when the free weeks
    end (10-plan.js, trialEndPop), not on sign-up. True while the account is on its free weeks and the AI server hasn't said the taste
    is off (before its first answer too, so a new account isn't asked in its first seconds); with TRIAL_AI off the server answers
@@ -37404,7 +37406,8 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
     if (inPreview()) return null;
     let c; try { c = aiCfg(); } catch(e) { return null; }
     // Paid Pro: Studyboard AI Pro first (the student's own key is only the backup)
-    if (c.provider === "studyboard" && aiConsented("studyboard")) return {kind: "studyboard"};
+    // (the free weeks' taste and Starter AI don't include search by meaning: the server refuses it, so they use what's below)
+    if (c.provider === "studyboard" && aiConsented("studyboard") && !aiProFreeTier()) return {kind: "studyboard"};
     if (c.keys.gemini && aiConsented("gemini")) return {kind: "gemini", key: c.keys.gemini};
     if (c.keys.openai && aiConsented("openai")) return {kind: "openai", key: c.keys.openai};
     // No key and no Pro: a small search model on this device (bge-small, vendor/embed-4.3.2), free and private
@@ -119537,7 +119540,12 @@ const SYS_GEN = "You check a student's explanation of one exam topic, written or
 /* How many questions to answer per topic: 3 by default, up to 30, remembered on this device. More questions take longer to write
    and to check, so the check's room for points, answers and its reply grows with them. */
 const QNS = [3, 5, 10, 15, 20, 30], QN_LS = "studyboard:tbQn";
-const qnGet = () => { try { const v = Number(localStorage.getItem(QN_LS)); return QNS.includes(v) ? v : 3; } catch (e) { return 3; } };
+/* On a small free allowance (Starter AI, the free weeks' taste, or the free plan's one free check of an exam), at most 5: a set of
+   30 questions and its check cost several times a set of 3. More is Pro. Students on their own key or paid Pro choose freely. */
+const QN_FREE = 5;
+const qnSmall = exId => { try { if (locked(exId)) return true; return typeof aiProFreeTier === "function" && aiProFreeTier() && aiCfg("teach").provider === "studyboard"; } catch (e) { return false; } };
+const qnMax = exId => qnSmall(exId) ? QN_FREE : 30;
+const qnGet = exId => { let v = 3; try { const x = Number(localStorage.getItem(QN_LS)); if (QNS.includes(x)) v = x; } catch (e) {} return Math.min(v, qnMax(exId)); };
 const qnSet = v => { try { localStorage.setItem(QN_LS, String(v)); } catch (e) {} };
 const pointsFor = N => Math.max(8, Math.min(30, N || 3));
 const QNOTE = " The explanation may be the student's answers to numbered questions: judge each answer against what the sources say about that question, and an empty or '(no answer)' answer counts as missed.";
@@ -119945,10 +119953,15 @@ function qnPicker(){
   const me = TB, typed = me.ans.some(a => String(a || "").trim());
   if (me.qnAsk) return `<div class="tb-qc tb-qc-ask" role="group" aria-label="Change the number of questions"><span>Write ${me.qnAsk} new questions? Your answers so far will be cleared.</span>
     <button type="button" class="btn small primary" data-tb="qn" data-n="${me.qnAsk}" data-sure="1">Write ${me.qnAsk}</button><button type="button" class="btn small" data-tb="qn-keep">Keep These</button></div>`;
-  return `<div class="tb-qc" role="group" aria-label="Number of questions"><span class="tb-qc-l">Questions</span>${QNS.map(n => `<button type="button" class="tb-qc-b" data-tb="qn" data-n="${n}" aria-pressed="${n === me.qn}"${me.busy || me.qBusy ? " disabled" : ""}>${n}</button>`).join("")}</div>`;
+  const max = qnMax(me.exId);
+  return `<div class="tb-qc" role="group" aria-label="Number of questions"><span class="tb-qc-l">Questions</span>${QNS.map(n => n > max
+    ? `<button type="button" class="tb-qc-b tb-qc-pro" data-tb="pro" aria-label="${n} questions, with Pro">${n}<span class="tb-qc-lock" aria-hidden="true">PRO</span></button>`
+    : `<button type="button" class="tb-qc-b" data-tb="qn" data-n="${n}" aria-pressed="${n === me.qn}"${me.busy || me.qBusy ? " disabled" : ""}>${n}</button>`).join("")}
+    ${max < 30 ? `<span class="mini tb-qc-note">Up to ${max} on your free AI. More questions use more of it, so they come with Pro.</span>` : ""}</div>`;
 }
 function setQn(n, sure){
   const me = TB; if (!me || !QNS.includes(n) || me.busy || me.qBusy) return;
+  if (n > qnMax(me.exId)) { upsell(me.exId); return; }
   if (n === me.qn && !me.qnAsk) return;
   if (!sure && me.ans.some(a => String(a || "").trim())) { me.qnAsk = n; draw(); return; }
   me.qn = n; me.qnAsk = 0; qnSet(n); me.qs = null; me.ans = []; me.text = ""; DRAFT_A.delete(key());
@@ -119998,7 +120011,7 @@ function open(exId, topicId, name, sess){
   micStop();
   const kk = "teach:" + exId + "|" + t.id;
   if (sheetResume(kk)) return;
-  TB = {exId, topicId: t.id, sess: sess || "", k: kk, text: "", ans: [], qs: null, qBusy: false, sorting: false, mis: null, qn: qnGet(), qnAsk: 0, fi: 0, general: false, busy: false, res: null, msg: "", made: 0, sr: null, el: null, ac: null, dropped: false};
+  TB = {exId, topicId: t.id, sess: sess || "", k: kk, text: "", ans: [], qs: null, qBusy: false, sorting: false, mis: null, qn: qnGet(exId), qnAsk: 0, fi: 0, general: false, busy: false, res: null, msg: "", made: 0, sr: null, el: null, ac: null, dropped: false};
   TB.text = DRAFT.get(key()) || ""; TB.ans = (DRAFT_A.get(key()) || []).slice();
   const last = LAST.get(key()); if (last && Date.now() - last.at < 3 * 3600000) { TB.res = last; TB.general = last.general; }
   openSheet(`<form class="sheet ai-sheet tb-sheet">${head("Teach It Back")}<div class="sheet-body" id="tbBody"></div><div class="sheet-foot" id="tbFoot"></div></form>`);
@@ -120174,6 +120187,9 @@ css.textContent = `
 .tb-qc-b{flex:1 1 0;min-width:0;max-width:72px;min-height:40px;padding:4px 6px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
 .tb-qc-b[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff)}
 .tb-qc-b:disabled{opacity:.55;cursor:default}
+.tb-qc-pro{position:relative;color:var(--muted);border-style:dashed}
+.tb-qc-lock{position:absolute;top:-7px;right:-4px;padding:1px 4px;border-radius:6px;background:var(--accent);color:var(--accent-ink,#fff);font-size:.55rem;font-weight:800;letter-spacing:.04em}
+.tb-qc-note{flex:1 0 100%}
 .tb-qc-ask{padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--field)}
 .tb-qc-ask span{flex:1 1 100%;font-size:.9rem}
 .tb-qs-h{margin:0;display:grid;gap:2px}

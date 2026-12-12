@@ -17,7 +17,7 @@ const EXPLAIN = "Kinematics is about how things move. Velocity is how fast somet
 const isQ = ctx => /short exam-style questions/.test(JSON.stringify(ctx.aiCalls[ctx.aiCalls.length - 1] || {}));
 // the question writer and the check each get their own reply; search-by-meaning vectors come from the words in each text
 async function mk(browser, o = {}){
-  const r = await F.mk(browser, o.w || 1280, o.h || 800, {ai: true, seed: o.seed}), c = r.ctx;
+  const r = await F.mk(browser, o.w || 1280, o.h || 800, {ai: true, seed: o.seed, free: !!o.free}), c = r.ctx;
   c.qReply = QREPLY; c.reply = REPLY; c.embeds = 0;
   Object.defineProperty(c, "aiReply", {configurable: true, get: () => () => isQ(c) ? c.qReply : c.reply, set: () => {}});
   await c.route(/batchEmbedContents/, route => {
@@ -130,6 +130,21 @@ const topic = async (page, tid) => (await F.exam(page)).prep.topics.find(t => t.
       ok(await page.locator(".tb-q").count() === 10 && await page.inputValue("#tbA0") === "An answer.", "Keep These keeps the questions and the answer");
       ok(await F.noHScroll(page), "no horizontal scroll at 390");
       ok(page.errs.length === 0, "no console errors (count): " + page.errs.join(" | "));
+      await ctx.close();
+    }
+    // 7. On the free plan's one free check, at most 5 questions: more is Pro
+    {
+      const {ctx, page} = await mk(browser, {w: 390, h: 844, free: true});
+      await page.evaluate(() => localStorage.setItem("studyboard:tbQn", "30"));
+      await openTopic(page, "t1");
+      ok(await page.locator(".tb-qc").count() === 1, "the picker shows on the free check");
+      ok(await page.locator('.tb-qc [data-tb="qn"]').count() === 2 && await page.locator(".tb-qc .tb-qc-pro").count() === 4, "3 and 5 can be picked; 10 to 30 are Pro");
+      ok(await page.locator('.tb-qc [data-n="5"][aria-pressed="true"]').count() === 1, "a saved 30 from before comes down to 5");
+      ok(/Up to 5 on your free AI/.test(await dlgText(page)), "it says why");
+      const qCall = JSON.stringify(ctx.aiCalls.filter(c => /short exam-style questions/.test(JSON.stringify(c))).pop() || {});
+      ok(/Write 5 short/.test(qCall), "the AI is asked for 5, not 30");
+      ok(await F.noHScroll(page), "no horizontal scroll at 390 (free)");
+      ok(page.errs.length === 0, "no console errors (free): " + page.errs.join(" | "));
       await ctx.close();
     }
     console.log(`teach-back-topics: ${n} checks passed`);
