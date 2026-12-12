@@ -248,7 +248,10 @@ const ACC = (() => {
     const prior = E * (1 - p);
     if (!(p > 0) || !(h >= 0.25)) return prior;
     const pace = Math.min(h * (1 - p) / p, 3 * Math.max(prior, 0.25));
-    const w = clamp(p, wMin || 0, 0.9);
+    // (the pace is only as good as the time tracked: with well under half the hours the share done implies, only part of the
+    // time was tracked, and the estimate counts for more; "almost done" after 2 tracked hours of a 10-hour project isn't 15 minutes)
+    const told = clamp(h / Math.max(0.25, p * E) / 0.5, 0, 1);
+    const w = clamp(p, wMin || 0, 0.9) * told;
     return w * pace + (1 - w) * prior;
   }
   // Time spent with nothing marked done: up to the plan, the plan less the time; past it, the time left grows toward your long end and beyond
@@ -533,13 +536,16 @@ function maybeAskLeft(t){
 /* Big work due by tomorrow, or overdue, that the plan still thinks has a lot left: what's left is a guess when time isn't all
    tracked (most students track some of it), and it's when it matters most, since it decides what tonight goes to. So the
    question is asked there too, however little time is tracked: once a day for each task, and not after an answer in the last
-   two days. The task Do This Next leads with comes first. */
+   two days. Overdue work the plan thinks is nearly done but that's still open a day after an answer is asked about again.
+   The task Do This Next leads with comes first. */
 const LS_LEFT_DAY = "studyboard:acc:leftDay";
 function leftCheckDue(t){
   if (!t || t.status === "done" || MILESTONE(t.type) || t.prepFor || t.xs || t.breakdownParent || t.gt || !state.tasks[t.id] || !t.due) return false;
-  if (dayDiff(todayISO(), t.due) > 1 || !(planTotal(t) >= 2)) return false;
-  if (t.left && Date.now() - (Number(t.left.at) || 0) < 2 * 864e5) return false;
-  if (!(leftInfo(t).h >= 1.5)) return false;
+  const dl = dayDiff(todayISO(), t.due), since = t.left ? Date.now() - (Number(t.left.at) || 0) : Infinity, L = leftInfo(t).h;
+  if (dl > 1 || !(planTotal(t) >= 2)) return false;
+  // (a lot thought left; or overdue a day or more, nearly used up and still open: how much is really left now?)
+  const big = L >= 1.5 && since >= 2 * 864e5, stale = dl <= -1 && L < 0.75 && since >= 864e5;
+  if (!big && !stale) return false;
   const asked = lsGet(LS_LEFT_DAY, {})[t.id];
   return asked !== todayISO();
 }

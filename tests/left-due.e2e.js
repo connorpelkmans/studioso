@@ -40,6 +40,13 @@ const R = (page, id) => page.evaluate(id => { const x = window.__sbPlan().ranked
     ok(r > 0 && r <= 1.5, "Almost Done: little left, and the plan follows: " + r);
     const nx = await page.evaluate(() => window.__sbPlan().next);
     ok(nx && nx.id === "civic", "Do This Next finishes the overdue project: " + JSON.stringify(nx && nx.id));
+    ok(r >= 0.5, "but with 2 hours tracked of a 10-hour project, Almost Done isn't 15 minutes: " + r);
+    // a day later it's still open and the plan thinks it's nearly done: asked again
+    await page.evaluate(() => { window.__sbAcc.leftScan(true); }); await page.waitForTimeout(100);
+    ok(!(await chip(page)), "not asked again right after the answer");
+    await page.clock.fastForward(DAY + 3600000); await page.evaluate(() => { const S = window.__sbSync; S.render(); window.__sbAcc.leftScan(true); }); await page.waitForTimeout(200);
+    c = await chip(page);
+    ok(c && c.kind === "left" && c.id === "civic", "still open a day later: asked again: " + JSON.stringify(c));
     ok(!errs.length, "no page errors: " + errs.join(" | "));
     await ctx.close();
 
