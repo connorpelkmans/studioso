@@ -55,6 +55,13 @@
   <key>NSSpeechRecognitionUsageDescription</key>
   <string>Studyboard writes live captions while you record a lecture.</string>
 
+  <!-- Calendars: two-way sync with Apple Calendar (native/StudyboardCalendar.swift). Full access (iOS 17+): it reads the student's
+       events so study is planned around them, and keeps a "Studyboard" calendar up to date. iOS 16 and earlier use the older key. -->
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>Studyboard keeps your deadlines, exams and classes in a calendar called Studyboard, and reads your other events so study is never planned over them.</string>
+  <key>NSCalendarsUsageDescription</key>
+  <string>Studyboard keeps your deadlines, exams and classes in a calendar called Studyboard, and reads your other events so study is never planned over them.</string>
+
   <!-- AlarmKit (iOS 26+): the end of a focus session rings as a real alarm, through silent mode, like the Clock app's timer -->
   <key>NSAlarmKitUsageDescription</key>
   <string>Studyboard rings an alarm when a focus session or break ends, even with your phone on silent.</string>

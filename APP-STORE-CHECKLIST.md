@@ -100,6 +100,14 @@ Implemented as described in the table row above. Data rules (also in `supabase-l
 
 Two-way calendar sync (Pro) sends the person to Google or Microsoft to allow calendar access, but it never signs anyone in to Studyboard: the Studyboard account stays email and password, so guideline 4.8 (Sign in with Apple) does not apply. Say so in the review notes, with the scopes (Google `calendar.app.created`, `calendar.events.readonly` and `calendar.calendarlist.readonly`, Microsoft `Calendars.ReadWrite`) and that Studyboard only writes to the calendar it made. Give review a test Google account, or note that the feature is in Calendar Sync > Two-Way and optional.
 
+## Apple Calendar access (iPhone and iPad)
+
+Two-way sync with Apple Calendar (Pro, `ios-wrapper/native/StudyboardCalendar.swift`) asks for **Full Access** to calendars, only when the person taps **Connect Apple Calendar** in Calendar Sync > Two-Way. Review checks that the purpose string matches what the app does (5.1.1): Studyboard writes only to the calendar it makes, called Studyboard, and reads the other calendars so study is planned around them, which is why write-only access is not enough. Say this in the review notes, with where to find it. Saying no changes nothing else in the app.
+
+- [ ] `NSCalendarsFullAccessUsageDescription` and `NSCalendarsUsageDescription` are in the built Info.plist (from `ios-wrapper/Info.plist.additions.plist`).
+- [ ] No calendar prompt at launch: it appears only after Connect Apple Calendar.
+- [ ] The device tests in `ios-wrapper/README-IOS.md` section 3h pass (the Swift is untested until then).
+
 ## If you add Google sign-in later you must also add Sign in with Apple
 
 Guideline 4.8: an app that offers a third-party or social login must also offer an equivalent login that limits data to name and email, lets people hide their email, and does not track. Today Studyboard has none, so it needs nothing. If you ever add Google, Facebook, Microsoft or similar:
@@ -176,7 +184,7 @@ App Store Connect > App Privacy. Match these answers to `build-resources/ios/Pri
 | Diagnostics > **Crash Data** | Yes (anonymous error reports, on by default, switch in Settings: Send Anonymous Crash Reports; off by default with Do Not Track / Global Privacy Control) | **No** (random per-install id, never the account id; no email, tasks, notes, file names or IP stored by the app; set Sentry's "Prevent Storing of IP Addresses") | App Functionality | Sentry project you create, or your own Supabase (ERROR-REPORTING.md) |
 | Diagnostics > **Performance Data** | Yes (the same reports: app version, platform, plan tier, theme id, last few app actions such as which tab was open) | **No** | App Functionality | Same as Crash Data |
 
-Not collected: location, contacts, health and fitness, financial info, sensitive info, browsing or search history, advertising data. (Audio Data is only a recording the person keeps; the live captions use the system or browser speech service and are not sent to us. Events read from a connected Google or Outlook calendar for busy times are Other User Content.) (Crash Data and Performance Data are collected as in the table, but only if you paste a Sentry DSN or turn on the Supabase fallback; with neither, answer "not collected" for those two rows and remove the two entries from both `PrivacyInfo.xcprivacy` files. Sentry is a third-party partner: say so in App Review notes. Native iOS crash logs come from Apple (App Store Connect), not from the app.) (Search runs on the device; the optional "search by meaning" sends text to Google's embedding API with the person's own key, covered by the AI consent.)
+Not collected: location, contacts, health and fitness, financial info, sensitive info, browsing or search history, advertising data. (Audio Data is only a recording the person keeps; the live captions use the system or browser speech service and are not sent to us. Events read from a connected Google or Outlook calendar, or from Apple Calendar on the iPhone or iPad, for busy times are Other User Content: they are saved with the person's planner and synced to their account.) (Crash Data and Performance Data are collected as in the table, but only if you paste a Sentry DSN or turn on the Supabase fallback; with neither, answer "not collected" for those two rows and remove the two entries from both `PrivacyInfo.xcprivacy` files. Sentry is a third-party partner: say so in App Review notes. Native iOS crash logs come from Apple (App Store Connect), not from the app.) (Search runs on the device; the optional "search by meaning" sends text to Google's embedding API with the person's own key, covered by the AI consent.)
 
 **AI providers.** Studyboard does not receive what is sent to Google, Anthropic or OpenAI: it goes straight from the device to the company the person picked, with the person's own key, after consent. Say exactly that in the privacy policy ("third parties" section) and in the notes. If App Review asks, the conservative label answer is: User Content > Other User Content, shared with a third party **at the person's direction**.
 
@@ -231,7 +239,7 @@ Not collected: location, contacts, health and fitness, financial info, sensitive
 Automated, from the repo root (all must pass): `node tests/store-readiness.test.js` (deletion covers every table, in-app and website privacy policy say the same things, no social login, email templates, Pro sheet wording), `node --experimental-strip-types supabase-functions/tools/test-functions.mjs` (includes `delete-account`), `node tests/e2e/store-flows.e2e.js` (Playwright with a stubbed Supabase client and a mock purchase bridge: sign-up/verify/resend, forgot/reset, expired link, Restore Purchases, Buy, Manage, account deletion), and in the Supabase SQL Editor `supabase-delete-selftest.sql`.
 
 
-- [ ] Fresh install: first launch shows no error, no permission prompt appears until the person asks for reminders or a photo.
+- [ ] Fresh install: first launch shows no error, no permission prompt appears until the person asks for reminders, a photo or Apple Calendar.
 - [ ] Create account (email + code), sign in, sign out, sign in again; reset password.
 - [ ] **Delete My Account and Data** works end to end with a throw-away account, and the same email can sign up again.
 - [ ] Airplane mode: app opens and works; a change made offline syncs later.

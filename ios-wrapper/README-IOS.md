@@ -72,7 +72,8 @@ In Xcode (App target):
 | --- | --- |
 | `NSPhotoLibraryUsageDescription` | Photo picker for attachments, photo flashcards/notes, bug-report screenshot. |
 | `NSCameraUsageDescription` | The same pickers offer "Take Photo". |
-| (none) microphone, location, contacts, calendars, tracking | Not used. Do not add them: an unused permission string is a rejection reason, and an unexplained use is a crash. `NSUserTrackingUsageDescription` is deliberately absent because nothing tracks (see the checklist). |
+| `NSCalendarsFullAccessUsageDescription`, `NSCalendarsUsageDescription` | Two-way sync with Apple Calendar (section 3h). Asked only when the person taps Connect Apple Calendar. |
+| (none) location, contacts, tracking | Not used. Do not add them: an unused permission string is a rejection reason, and an unexplained use is a crash. `NSUserTrackingUsageDescription` is deliberately absent because nothing tracks (see the checklist). |
 
 ### 3b. Quick capture: Siri, Shortcuts, share sheet (optional, untested)
 
@@ -285,6 +286,27 @@ come from this app on a real iPhone or iPad, so modified apps and scripts can't 
 2. Xcode > App target > Signing & Capabilities > **+ Capability > App Attest**; set `com.apple.developer.devicecheck.appattest-environment` to `production` (`App.entitlements.template.plist`).
 3. Test: run on a real device (the Simulator has no App Attest: the app simply sends no header). With the Worker's `ATTEST_MODE` = `log` and `ATTEST_IOS_ENV` = `development`, use the AI once, then `/v1/owner/attest` should show `session.ios.issued`.
 Nothing is shown to students unless the server is set to enforce, and then only for the free AI.
+
+### 3h. Two-way sync with Apple Calendar: EventKit (UNTESTED Swift)
+
+`native/StudyboardCalendar.swift` (the Capacitor plugin `StudyboardCalendar`, App target) lets Calendar Sync > Two-Way work with
+Apple Calendar on the device: a calendar called Studyboard (iCloud first) kept up to date, and the student's own events from every
+calendar on the device brought in. The plugin only reads and writes events; what to change is worked out in the page
+(`src/js/99-pro.js`, the `APPLECAL` block), so the plugin stays small. `npm run ios:stage` adds it to the App target and to
+Capacitor's plugin list, and `MainViewController` registers it. No capability or entitlement is needed; the two calendar strings are
+in `Info.plist.additions.plist`.
+
+Nothing in it has been compiled. Before release, on a real iPhone:
+1. Build. Expect small fixes (it targets the iOS 17 SDK: `requestFullAccessToEvents`, with the older `requestAccess(to: .event)` before 17).
+2. Calendar Sync > Two-Way > Apple Calendar > Connect; allow **Full Access**. A Studyboard calendar appears in Calendar (under iCloud
+   if iCloud Calendars is on) with deadlines and classes; events from your other calendars show on the Schedule.
+3. Move a Studyboard deadline in Calendar: within a few seconds of coming back to Studyboard it moves there too. Add an event to the
+   Studyboard calendar in Calendar: it comes into Studyboard. Delete one: it stays deleted.
+4. Settings > Studyboard > Calendars > **Add Events Only**, back to the app: Two-Way says it can't see the calendar and offers Open Settings.
+5. A second device on the same iCloud: connect it too; the Studyboard calendar must not get copies of every event.
+6. Disconnect and Delete the Studyboard Calendar: the calendar goes away in Calendar.
+
+`tests/applecal.test.js` checks the sync plan and `tests/applecal.e2e.js` the screens, with a stand-in for the plugin.
 
 ## 4. Build, test and submit
 

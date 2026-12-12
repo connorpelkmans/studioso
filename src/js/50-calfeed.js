@@ -748,18 +748,22 @@ function csFilePane(){
       <li><b>Google Calendar:</b> on a computer, open Settings, then Import &amp; export, and choose the file.</li>
       <li>Importing a newer file again updates the same items in Apple Calendar and Outlook. Google Calendar may add copies, so a live link works better there.</li></ul>`;
 }
-/* "Where's your calendar?": Google Calendar and Outlook go two-way (their events come in, so study is planned around them);
-   Apple Calendar or any other app gets the live link; a calendar file is one link below */
+/* "Where's your calendar?": Google Calendar and Outlook go two-way (their events come in, so study is planned around them), and
+   so does Apple Calendar in the iPhone and iPad app (it works on the device, 99-pro.js); elsewhere Apple Calendar or any other
+   app gets the live link; a calendar file is one link below */
 function csChoosePane(){
   const A = window.SBPRO && SBPRO.calAround ? SBPRO.calAround.state() : null, pro = !A || A.locked ? ` <span class="pro-badge cs-pro">PRO</span>` : "";
   const st = p => A && A.provs && A.provs.includes(p) ? `<span class="cs-on">Connected</span>` : "";
   const pick = (attrs, name, sub, extra) => `<button type="button" class="cs-pick" ${attrs}><span class="cs-pick-t"><b>${name}</b>${extra || ""}</span><span class="mini">${sub}</span></button>`;
   const why = "Two-way. Your classes and shifts come in, so study is never booked over them.";
+  // in the iPhone and iPad app, Apple Calendar goes two-way too, first in the list
+  const apple = !!(window.SBPRO && SBPRO.calAround && SBPRO.calAround.apple && SBPRO.calAround.apple());
   return `<h3 class="cs-q">Where's your calendar?</h3>
     <div class="cs-choose">
+      ${apple ? pick('data-cs-tab="two" data-cs-prov="apple"', "Apple Calendar", why, st("apple") + pro) : ""}
       ${pick('data-cs-tab="two" data-cs-prov="google"', "Google Calendar", why, st("google") + pro)}
       ${pick('data-cs-tab="two" data-cs-prov="microsoft"', "Outlook", why, st("microsoft") + pro)}
-      ${pick('data-cs-tab="live"', "Apple Calendar or another app", "A private link your calendar app keeps up to date. Your deadlines, exams and classes show there.", cs.phase === "on" ? `<span class="cs-on">On</span>` : "")}
+      ${pick('data-cs-tab="live"', apple ? "Another calendar app" : "Apple Calendar or another app", "A private link your calendar app keeps up to date. Your deadlines, exams and classes show there.", cs.phase === "on" ? `<span class="cs-on">On</span>` : "")}
     </div>
     <p class="cs-filelink"><button type="button" class="link-btn" data-cs-tab="files">Import or download a calendar file</button></p>`;
 }
