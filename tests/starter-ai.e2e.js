@@ -110,8 +110,8 @@ const STUB = () => {
     await openAi(A.page);
     let card = await txt(A.page, "#stCard");
     ok(/Starter AI/.test(card) && /Starts when your term does, or when you first use a Pro tool/.test(card) && /0%/.test(card), "the card before any use: 0%, and when the 2 months start: " + card);
-    ok(/Add your courses or sync your school to get more AI for your first 2 months/.test(card), "the setup bonus line, while it isn't earned");
-    ok(/Starter AI is Studyboard AI Pro, the same AI that comes with Pro, free for your first 2 months\./.test(card) && /Pro gives you about 40x as much Studyboard AI Pro, and no limits on Pro tools\./.test(card) && await A.page.isVisible("#stCard [data-st-pro]"), "how much more Pro gives, with See Pro");
+    ok(/Add your courses or sync your school for more/.test(card), "the setup bonus line, while it isn't earned");
+    ok(/Starter AI is Studyboard AI Pro, free for your first 2 months\./.test(card) && /Pro gives you about 40x as much Studyboard AI Pro, and no limits on Pro tools\./.test(card) && await A.page.isVisible("#stCard [data-st-pro]"), "how much more Pro gives, with See Pro");
     ok(!money(card), "no dollars or cents in the card");
     await shot(A.page, "card-no-bonus-desktop", "#dlg[open] form");
 
@@ -142,7 +142,7 @@ const STUB = () => {
     card = await txt(A.page, "#stCard");
     const st2 = await A.page.evaluate(() => __SB_STARTER.get());
     ok(new RegExp(`Ends ${new Date(st2.windowEnds).toLocaleDateString("en-US", {month: "short", day: "numeric"})}`).test(card), "once started, when the 2 months end: " + card.slice(0, 80));
-    ok(new RegExp(`${st2.totalUsed}%usedofallyourStarterAI`).test(card.replace(/\s/g, "")) && new RegExp(`Shared by every Pro tool: ${st2.sharedUsed}% used`).test(card) && new RegExp(`${st2.weekLeft}% of this week's left`).test(card) && new RegExp(`Set aside for an exam: ${st2.examUsed}% used`).test(card) && /Set aside for a paper: 0% used/.test(card) && /For Mock Exam and the Prep Plan of one exam\./.test(card), "the card: the whole budget, the shared part with this week's, each saved share, as the server's percentages");
+    ok(new RegExp(`${st2.totalUsed}%usedintotal`).test(card.replace(/\s/g, "")) && new RegExp(`Any Pro tool: ${st2.sharedUsed}% used`).test(card) && new RegExp(`${st2.weekLeft}% of this week's left`).test(card) && new RegExp(`Saved for one exam: ${st2.examUsed}% used`).test(card) && /Saved for one paper: 0% used/.test(card) && /Mock Exam and Prep Plan/.test(card), "the card: the whole budget, the shared part with this week's, each saved share, as the server's percentages");
     ok(!money(card), "still no money");
     await shot(A.page, "card-with-pro-line-desktop", "#dlg[open] form");
 
@@ -292,7 +292,7 @@ const STUB = () => {
     ok(!E.ctx.calls.slice(n0).length, "offline: nothing was sent to the AI server: " + JSON.stringify(E.ctx.calls.slice(n0).map(c => c.path)));
     await E.ctx.setOffline(false); await closeAll(E.page);
     // screen readers: every bar says what it shows
-    ok(await E.page.evaluate(() => { const d = document.createElement("div"); d.innerHTML = __SB_STARTER.card(); const bars = [...d.querySelectorAll(".sbai-bar")]; return bars.length >= 2 && bars.every(b => b.getAttribute("role") === "img" && /\d+% (of all your Starter AI )?used/.test(b.getAttribute("aria-label") || "")); }), "the percent bars have labels for screen readers");
+    ok(await E.page.evaluate(() => { const d = document.createElement("div"); d.innerHTML = __SB_STARTER.card(); const bars = [...d.querySelectorAll(".sbai-bar")]; return bars.length >= 2 && bars.every(b => b.getAttribute("role") === "img" && /\d+% used/.test(b.getAttribute("aria-label") || "")); }), "the percent bars have labels for screen readers");
     // dark mode and reduced motion: the card is readable, and nothing in it animates
     await E.page.emulateMedia({colorScheme: "dark", reducedMotion: "reduce"}); await openAi(E.page);
     ok(await E.page.evaluate(() => { const c = document.querySelector("#stCard"); const cs = getComputedStyle(c); const bar = c.querySelector(".sbai-bar i"); const v = [cs.color, cs.backgroundColor, getComputedStyle(bar).transitionDuration, getComputedStyle(bar).animationName, document.documentElement.dataset.theme]; window.__v = v; return cs.color !== cs.backgroundColor && getComputedStyle(bar).transitionDuration.split(",").every(x => parseFloat(x) < 0.05) && getComputedStyle(bar).animationName === "none"; }), "dark mode and reduced motion: readable, no animation " + await E.page.evaluate(() => JSON.stringify(window.__v)));
