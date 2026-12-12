@@ -65,12 +65,30 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
   const pine = (x, y, s, flip) => `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})">${Sk("M0 0C2 -14 -2 -26 6 -40C12 -50 22 -54 34 -56", c.trunk, 5)}${Sk("M4 -24C-8 -28 -18 -26 -26 -32", c.trunk, 3.4)}
     ${P(ell(36, -60, 30, 9) + ell(50, -70, 20, 7) + ell(-26, -36, 22, 7) + ell(14, -46, 18, 6), c.pine)}${P(ell(32, -64, 22, 4) + ell(48, -73, 14, 3.4) + ell(-28, -39, 14, 3.4), c.pineHi)}</g>`;
   b += pin(150, 300, 220) + pin(1150, 360, 200);
-  // a hermit's shrine on the left pinnacle, its lantern lit at night
-  { const x = 118, y = 310; b += P(rect(x - 16, y - 4, 32, 5), c.rockDk) + P(rect(x - 12, y - 24, 24, 20), c.wall) + P(rect(x - 12, y - 24, 4, 20) + rect(x + 8, y - 24, 4, 20), c.pillar) + P(rect(x - 4, y - 18, 8, 14), dk ? "#FFE6A0" : "#7A3A34");
-    b += P(`M${x - 22} ${y - 22}Q${x} ${y - 26} ${x + 22} ${y - 22}L${x + 8} ${y - 38}H${x - 8}Z`, c.roof) + P(rect(x - 22, y - 23, 44, 2.6), c.roofEdge) + P(circ(x, y - 41, 2.6), c.roofEdge);
-    if (dk) b += AN("s-glow", P(circ(x, y - 12, 22), `url(#${id}lg)`), "--lo:.4"); }
   const WF = K.waterfall({id: id + "wf", x: 1112, top: 450, bot: 650, w0: 56, w1: 74, strands: [[-.62, .3], [.36, .5]], n: 9, back: dk ? "#6E7CB8" : "#B9D3EE", mid: dk ? "#94A4DC" : "#E2EEFF", front: dk ? "#C8D2FF" : "#FFFFFF", foam: c.cloud, mist: c.cloud, speed: .8}); defs += WF.defs;
   b += AN("s-sway", pine(170, 304, 1.3, false), "--a:1.5deg;animation-duration:5s") + AN("s-sway", pine(1130, 364, 1.2, true), "--a:1.5deg;animation-duration:5.6s");
+  // a hermit's shrine on the left pinnacle's summit, in front of its pine; its windows and lantern lit at night
+  let sb = ""; { const x = 141, y = 304, sh = dk ? "#00000033" : "#5A5C8233", wood = dk ? "#7A2A2A" : "#A8352E", lit = dk ? "#FFE6A0" : "#F6E2C0";
+    // a stone terrace set into the summit (its foot sunk into the rock so nothing hangs over the edge), with steps up the front
+    sb += P(`M${x - 22} ${y}L${x + 23} ${y}L${x + 21} ${y + 12}Q${x} ${y + 15} ${x - 19} ${y + 12}Z`, c.rockDk) + P(rect(x - 23, y - 2, 47, 3.4), c.rockHi)
+      + Sk(`M${x - 19} ${y + 6}H${x - 6}M${x + 6} ${y + 6}H${x + 20}M${x - 14} ${y + 1.6}V${y + 6}M${x + 14} ${y + 1.6}V${y + 6}M${x - 2} ${y + 6}V${y + 11}`, c.rockSh, 1, `opacity=".8"`)
+      + P(rect(x - 6, y + 1.4, 12, 3) + rect(x - 7.5, y + 4.4, 15, 3) + rect(x - 9, y + 7.4, 18, 3), c.rockHi) + Sk(`M${x - 6} ${y + 4.4}H${x + 6}M${x - 7.5} ${y + 7.4}H${x + 7.5}`, c.rockSh, .7);
+    // the hall: white walls, red posts and beam, lattice windows either side of an open door
+    sb += P(rect(x - 15, y - 21, 30, 19), c.wall) + P(rect(x - 15, y - 6, 30, 4), c.wallSh)
+      + P(rect(x - 16, y - 22, 3.2, 20) + rect(x + 12.8, y - 22, 3.2, 20) + rect(x - 5.6, y - 22, 2.2, 20) + rect(x + 3.4, y - 22, 2.2, 20) + rect(x - 16, y - 23, 32, 2.6), c.pillar)
+      + P(rect(x - 3.4, y - 17, 6.8, 15) , dk ? lit : "#5A2A28") + (dk ? "" : P(rect(x - 3.4, y - 17, 6.8, 3), "#7A3A34"))
+      + P(rect(x - 11.6, y - 17, 5.4, 7) + rect(x + 6.2, y - 17, 5.4, 7), dk ? lit : "#E9D3B4")
+      + Sk(`M${x - 8.9} ${y - 17}V${y - 10}M${x - 11.6} ${y - 13.5}H${x - 6.2}M${x + 8.9} ${y - 17}V${y - 10}M${x + 6.2} ${y - 13.5}H${x + 11.6}`, wood, .8)
+      + P(rect(x - 15, y - 21, 30, 2), sh);
+    // the roof: deep eaves sweeping up at the corners, a gold edge, ridge and finial, and a lantern hanging from the eave
+    sb += P(`M${x - 27} ${y - 29}Q${x - 22} ${y - 23} ${x - 14} ${y - 23.5}H${x + 14}Q${x + 22} ${y - 23} ${x + 27} ${y - 29}Q${x + 20} ${y - 27} ${x + 14} ${y - 31}L${x + 8} ${y - 40}H${x - 8}L${x - 14} ${y - 31}Q${x - 20} ${y - 27} ${x - 27} ${y - 29}Z`, c.roof)
+      + P(`M${x - 8} ${y - 40}H${x + 8}L${x + 11} ${y - 35}Q${x} ${y - 33.6} ${x - 11} ${y - 35}Z`, c.roofHi)
+      + Sk(`M${x - 27} ${y - 29}Q${x - 22} ${y - 23} ${x - 14} ${y - 23.5}H${x + 14}Q${x + 22} ${y - 23} ${x + 27} ${y - 29}`, c.roofEdge, 1.8)
+      + Sk(`M${x - 9.5} ${y - 40.6}H${x + 9.5}`, c.roofEdge, 1.8) + Sk(`M${x - 9.5} ${y - 40.6}l-2 -2.4M${x + 9.5} ${y - 40.6}l2 -2.4`, c.roofEdge, 1.4)
+      + P(rect(x - .9, y - 47, 1.8, 6) + circ(x, y - 48.4, 2.2), c.roofEdge)
+      + Sk(`M${x - 20} ${y - 25.6}V${y - 22}`, c.roofEdge, .7) + P(`M${x - 22.4} ${y - 22}H${x - 17.6}L${x - 17} ${y - 15.6}H${x - 23}Z`, c.lantern) + P(rect(x - 21, y - 21, 2, 4.6), dk ? lit : "#FFD6A0", `opacity=".7"`);
+    if (dk) sb += AN("s-glow", P(circ(x, y - 12, 26), `url(#${id}lg)`), "--lo:.4") + AN("s-glow", P(circ(x - 20, y - 19, 9), `url(#${id}lg)`), "--lo:.5"); }
+  b += sb;
   // a waterfall spilling from a cleft in the right pinnacle down into the clouds
   b += P(poly([[1066, 450], [1074, 440], [1150, 438], [1166, 446], [1160, 458], [1150, 470], [1136, 462], [1120, 474], [1100, 464], [1084, 472], [1070, 462]]), c.rockSh) + P(poly([[1070, 448], [1076, 441], [1150, 439], [1162, 446], [1150, 444], [1080, 446]]), c.rockHi) + P(ell(1112, 444, 30, 3.4), dk ? "#94A4DC" : "#E2EEFF") + AN("s-shim", Sk(seg(1096, 444, 1114, 444), "#FFFFFF", 1.4), "--sx:8px");
   b += WF.body;
