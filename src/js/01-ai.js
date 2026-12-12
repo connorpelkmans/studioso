@@ -2585,10 +2585,10 @@ function aiFinish(){
   const right = f.ans.filter(a => a && a.correct).length, total = f.qs.length;
   const qz = (d.aiQuizzes || []).find(x => x.id === f.quizId);
   if (qz) {
-    qz.results = (qz.results || []).concat({at: Date.now(), score: right, total}).slice(-20);
+    qz.results = (qz.results || []).concat({at: Date.now(), score: right, total, qz: qz.id}).slice(-20);
     f.qs.forEach((q, i) => { const o = qz.questions.find(x => x.id === q.id); const a = f.ans[i]; if (o && a) { o.tries = (o.tries || 0) + 1; if (!a.correct) o.miss = (o.miss || 0) + 1; } });
   }
-  d.quizzes = d.quizzes.concat({at: Date.now(), score: right, total, ai: true}).slice(-20);
+  d.quizzes = d.quizzes.concat(Object.assign({at: Date.now(), score: right, total, ai: true}, qz ? {qz: qz.id} : {})).slice(-20);
   saveDeck(d, null);
   if (total > 0 && right / total >= 0.8) { try { celebrate("check"); } catch (e) {} }
   sbHaptic(total > 0 && right / total >= 0.8 ? "success" : "tap");

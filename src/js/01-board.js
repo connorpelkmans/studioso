@@ -355,16 +355,19 @@ const XS_ID = "study:";
 const readyWords = (from, p) => `${from === "results" ? "your flashcards and quizzes put you at" : from === "both" ? "you're about" : from === "feel" ? "you rate yourself" : "you're about"} ${Math.round(p * 100)}% ready`;
 function examLead(ex){
   const p = progress(ex).frac, xr = examReadiness(ex), gr = courseRisk(ex.courseId), risk = gr && gr.risk;
-  const byCourse = risk === "risk" || risk === "out" ? 4 : risk === "watch" ? 2 : 0, byPrep = p < 0.25 ? 3 : p < 0.5 ? 2 : p < 0.75 ? 1 : 0;
+  // (what readiness takes off the study, hedged by how much evidence there is; p is what's shown)
+  const cut = ex.status === "done" ? 1 : xr ? xr.plan : 0;
+  const byCourse = risk === "risk" || risk === "out" ? 4 : risk === "watch" ? 2 : 0, byPrep = cut < 0.25 ? 3 : cut < 0.5 ? 2 : cut < 0.75 ? 1 : 0;
   const quiz = ex.type === "Quiz", days = quiz ? Math.max(3, Math.ceil((7 + byCourse + byPrep) / 2)) : 7 + byCourse + byPrep;
-  return {days, risk: byCourse ? risk : "", p, quiz, from: xr ? xr.from : "none"};
+  return {days, risk: byCourse ? risk : "", p, cut, quiz, from: xr ? xr.from : "none"};
 }
 function examStudyTasks(today){
   const out = [];
   tasksArr().forEach(ex => {
     if (!MILESTONE(ex.type) || ex.status === "done" || !ex.due || ex.prepFor || canDoNow(ex) || dayDiff(today, ex.due) < 1 || planSessions(ex.id).length) return;
     const L = examLead(ex), eff = effortOf(ex) * (L.risk === "risk" || L.risk === "out" ? 1.2 : L.risk === "watch" ? 1.1 : 1), fm = (Number(ex.focusMin) || 0) / 60;
-    const h = eff * (1 - Math.max(L.p, Math.min(1, fm / Math.max(eff, 0.25))));
+    // (study logged counts toward it; readiness clearly below a typical start adds to it)
+    const logged = Math.min(1, fm / Math.max(eff, 0.25)), h = eff * (1 - (L.cut < 0 && logged < 0.05 ? L.cut : Math.max(L.cut, logged)));
     if (!(h >= 0.25)) return;
     out.push({id: XS_ID + ex.id, title: "Study for " + ex.title, type: "Study", courseId: ex.courseId || "", due: ex.due, time: ex.time || "", start: addDays(ex.due, -L.days),
       status: "todo", priority: ex.priority || "med", hours: Math.round(h * 4) / 4, rankW: weightOf(ex), difficulty: ex.difficulty || "med", late: "unknown", notes: "",
@@ -478,7 +481,7 @@ const studyCurve = r => Math.pow(Math.max(0, Math.min(1, r)), 0.6);
 // how long tonight's study can run: the full EVE_CRAM for a test worth 10% or more, less for a smaller one (a 5% quiz gets
 // 1h 15m), so a small quiz doesn't take the evening from bigger work and tests later in the week
 const cramOf = x => Math.max(0.5, Math.floor(Math.min(EVE_CRAM, EVE_CRAM * (Number(x.W) || 0) / 10) * 4 + 1e-9) / 4);
-const eveReady = x => { const s = x && x.t && x.t.xs; if (!s) return 1; const e = Number(s.eff) || 0; return Math.max((s.lead && s.lead.p) || 0, e > 0 ? 1 - x.R / e : 0); };
+const eveReady = x => { const s = x && x.t && x.t.xs; if (!s) return 1; const e = Number(s.eff) || 0; return Math.max((s.lead && (s.lead.cut != null ? s.lead.cut : s.lead.p)) || 0, e > 0 ? 1 - x.R / e : 0); };
 /* Today's Plan is worked out once per change. Any save, any request to redraw, a new minute or a different copy of your data
    (another tab's, the app tour's example) works it out again; in between, everything that reads the plan (the redraw right
    after a tick, the widget feed, Do This Next) gets the same one instead of planning the whole term again. */
@@ -855,6 +858,12 @@ function computeFocusNow(){
     if (t.xs) {
       const ex = state.tasks[t.xs.id] || {}, L = t.xs.lead, why = [L.risk ? (L.risk === "watch" ? "the course is close to its pass mark" : "the course is below its pass mark") : "", L.p < 0.75 ? readyWords(L.from, L.p) : ""].filter(Boolean);
       r.push([85, `${ex.type || "Exam"} ${x.dl === 1 ? "tomorrow" : `in ${x.dl} days`}${ex.time ? " at " + fmtTime(ex.time) : ""}, in person. Study starts ${L.days} days before it${why.length ? " because " + why.join(" and ") : ""}${x.dl < L.days ? ", so it's already under way" : ""}`]);
+      // (readiness that says more than the plan takes from it: say why the study is still there)
+      if (L.p >= 0.6 && L.cut != null && L.p - L.cut >= 0.25) {
+        const w = readyWords(L.from, L.p);
+        r.push([83, w.charAt(0).toUpperCase() + w.slice(1) + (L.from === "feel" ? ", but how ready you feel is a rough guide, so most of the study stays planned until a practice quiz or flashcards show it"
+          : ", but that's from a little practice so far, so some of the study stays planned until more quizzes or flashcards show the same")]);
+      }
       if (x.headStart) r.push([87, "Nothing else needs your time today, so this is a head start on studying"]);
       if (x.lightEve) r.push([86, "Light review only today (30 minutes at most), then stop early and sleep: a good night's sleep helps you remember more than a late night"]);
       if (x.cramEve) r.push([86, x.alloc > 0 ? `You're behind on studying for it, so tonight counts: up to ${fmtHM(Math.min(x.R, cramOf(x)))} of study, then get some sleep`

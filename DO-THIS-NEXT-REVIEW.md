@@ -433,6 +433,63 @@ Item by item, against the original:
   - exam-spine (`.qc-fb.ok` timeout) and sheet-keep-prep (`#tbText` timeout);
   - gradebreakdown and grade-goals: a 401 console error from a network request in this sandbox.
 
+## 8. Readiness: how practice results move an exam's study
+
+### How it worked
+
+For an exam without an Exam Prep plan, the study still to plan was the exam's study estimate × (1 − readiness). Readiness came from:
+- flashcards linked to the exam (or found for it);
+- practice quizzes from the last 30 days;
+- the AI's read, when it is on;
+- how ready the student says they feel.
+
+It was blended with the self-rating by the amount of evidence, but with no self-rating the measured figure counted in full however little there was.
+
+| Evidence (25% midterm, 9h of study) | Study left before | Study left now |
+|---|---|---|
+| Nothing | 9h | 9h |
+| One 10-question quiz at 9/10 | 1h | 6h |
+| One 5-question quiz at 5/5 | **none** | 6.75h |
+| The same quiz retaken until 10/10 (first try 5/10) | 2h | 8h |
+| Feels 80% ready, nothing measured | 1.75h | 7h |
+| 40 flashcards, mostly mastered | 1.75h | 5.25h |
+| 40 cards mastered + three quizzes at 85% | 1.5h | 3.75h |
+| Cards barely known + a quiz at 3/10 | 6.25h | 9h |
+
+Four problems:
+
+1. **Thin evidence moved it all the way.** One short quiz could remove all the study.
+2. **A retake counted as new evidence.** A retaken quiz mostly shows the student remembers those questions.
+3. **Self-ratings counted at face value.** Students tend to rate themselves above what their marks show (Dunlosky & Rawson 2012).
+4. **Readiness was measured against zero.** The study estimate is for a typical student who has been to class, so it already assumes some knowledge. A practice quiz taken cold scores well above zero, and all of that score was taken off the study.
+
+### What changed (`src/js/01-helpers.js` `readyForPlan`, `src/js/01-board.js` `examLead`/`examStudyTasks`)
+
+- **Readiness counts against a typical start (30%).** At that level the study is unchanged. Above it, study comes off in proportion, all of it at 100%. Clearly below it, up to 20% more is planned.
+- **Evidence counts by how much there is.**
+  - Quiz questions count individually, first tries only. Flashcards count at half the cards studied, because they test recall rather than the exam's problems.
+  - The weight is n / (n + 15), never above 0.85, because a quiz never covers a whole exam.
+  - How ready the student feels weighs 0.3.
+- **A retaken quiz counts once, by its first try.** Quiz results now carry their quiz's id, and a deck's quiz from its cards is known by deck and day.
+- **The plan says why study remains.** When readiness is high but the evidence is thin, the plan explains why the study is still there: "…put you at 100% ready, but that's from a little practice so far, so some of the study stays planned…".
+- **The eve-of-exam cap and the study's start date use the same hedged figure.**
+- **Shown readiness is unchanged.**
+- **Teach It Back isn't involved.** It is stored per topic and only exists for exams with an Exam Prep plan, which have their own readiness.
+
+### How it was tested
+
+The simulation gives each test a hidden **prior knowledge** and gives each student habits for showing how ready they are:
+
+- **Prior knowledge:** some tests the student mostly knows from class, some they don't. It varies around the typical level the estimate already assumes, so the estimate is right on average.
+- **Habits:**
+  - **Self-ratings:** each student has their own overconfidence and noise. Jake is +20 points, Ben and Sofia +15, Priya and Devon −5.
+  - **Practice quizzes:** each question is right with a chance that rises with what they know; some students retake a quiz and do better from memory.
+  - **Flashcards:** a deck linked to the test, with boxes that follow what they know.
+
+The app can only see that evidence.
+
+READY_RESULTS
+
 ## How to rerun
 
 ```

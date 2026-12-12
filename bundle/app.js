@@ -6904,10 +6904,10 @@ function aiFinish(){
   const right = f.ans.filter(a => a && a.correct).length, total = f.qs.length;
   const qz = (d.aiQuizzes || []).find(x => x.id === f.quizId);
   if (qz) {
-    qz.results = (qz.results || []).concat({at: Date.now(), score: right, total}).slice(-20);
+    qz.results = (qz.results || []).concat({at: Date.now(), score: right, total, qz: qz.id}).slice(-20);
     f.qs.forEach((q, i) => { const o = qz.questions.find(x => x.id === q.id); const a = f.ans[i]; if (o && a) { o.tries = (o.tries || 0) + 1; if (!a.correct) o.miss = (o.miss || 0) + 1; } });
   }
-  d.quizzes = d.quizzes.concat({at: Date.now(), score: right, total, ai: true}).slice(-20);
+  d.quizzes = d.quizzes.concat(Object.assign({at: Date.now(), score: right, total, ai: true}, qz ? {qz: qz.id} : {})).slice(-20);
   saveDeck(d, null);
   if (total > 0 && right / total >= 0.8) { try { celebrate("check"); } catch (e) {} }
   sbHaptic(total > 0 && right / total >= 0.8 ? "success" : "tap");
@@ -14647,7 +14647,7 @@ let XE_CACHE = {k: "", m: {}};
 // The words of a practice quiz (its title, what it was made from, and its questions), to match it to an exam's topics
 const quizText = qz => [qz.title, ...(qz.sources || []), ...(qz.questions || []).map(q => Object.values(q || {}).filter(v => typeof v === "string").join(" "))].join(" ");
 // The results of a set of quizzes, newest first: [{at, score, total}]
-const quizResults = list => list.flatMap(qz => (qz.results || []).filter(r => r && Number(r.total) > 0 && Number(r.at) > 0));
+const quizResults = list => list.flatMap(qz => (qz.results || []).filter(r => r && Number(r.total) > 0 && Number(r.at) > 0).map(r => r.qz ? r : Object.assign({qz: qz.id}, r)));
 // What the AI's deck choice for an exam was based on: the course's decks and the exam's instructions (a change in either retires it)
 const xrAiSig = ex => decksArr().filter(d => d.courseId && d.courseId === ex.courseId).map(d => d.id).sort().join(",") + "|" + String(ex.notes || "").length;
 const xrAiDecks = ex => { const a = ex.aiDecks; return a && Array.isArray(a.ids) && a.ids.length && typeof autoPlanOn === "function" && autoPlanOn() && Date.now() - (Number(a.at) || 0) < 21 * 864e5 && a.sig === xrAiSig(ex) ? a.ids : null; };
@@ -14729,7 +14729,7 @@ function examReadiness(t){
   if (t.id && XR_CACHE.m[ck]) return XR_CACHE.m[ck];
   const self = Number(t.pct) > 0 ? Math.max(0, Math.min(100, Math.round(Number(t.pct)))) : null;
   const parts = {}, ws = [];
-  let n = 0;
+  let n = 0, nQ = 0;
   // A prep plan's readiness already weighs its sessions, linked flashcards and quiz scores
   const ps = t.id ? allTasks().filter(x => x.prepFor === t.id) : [];
   const plan = ps.length && t.prep && window.SBPREP ? SBPREP.pct(t) : null;
@@ -14740,8 +14740,14 @@ function examReadiness(t){
     if (cards.length >= 5 && seen >= Math.min(10, cards.length)) { parts.cards = typeof DR !== "undefined" ? DR.deck(cards, today) : null; parts.cardsSeen = seen; parts.cardsAll = cards.length; if (parts.cards != null) { ws.push([parts.cards, 1]); n += seen; } }
     const since = Date.now() - XR_DAYS * 864e5;
     // practice quizzes: from the exam's flashcards, and quizzes made from slides, notes or your own questions in its course
-    const qs = (ev.quiz || []).filter(q => Number(q.at) >= since).sort((a, b) => b.at - a.at).slice(0, 5);
-    if (qs.length) { parts.quiz = Math.round(qs.reduce((s2, q) => s2 + Number(q.score) / Number(q.total), 0) / qs.length * 100); parts.quizN = qs.length; ws.push([parts.quiz, 1.5]); n += qs.reduce((s2, q) => s2 + Math.min(12, Math.max(4, Number(q.total) || 6)), 0); }
+    // (a quiz taken again counts once, its first try: a retake mostly shows you remember those questions. A quiz is known by its
+    // id; a quiz from a deck's cards, by its deck and day)
+    const seenQ = new Set(), firstTry = (ev.quiz || []).slice().sort((a, b) => a.at - b.at).filter(q => {
+      const k = q.qz ? "q:" + q.qz : q.deck ? "d:" + q.deck + ":" + new Date(Number(q.at)).toDateString() : "";
+      if (!k) return true; if (seenQ.has(k)) return false; seenQ.add(k); return true;
+    });
+    const qs = firstTry.filter(q => Number(q.at) >= since).sort((a, b) => b.at - a.at).slice(0, 5);
+    if (qs.length) { parts.quiz = Math.round(qs.reduce((s2, q) => s2 + Number(q.score) / Number(q.total), 0) / qs.length * 100); parts.quizN = qs.length; ws.push([parts.quiz, 1.5]); nQ = qs.reduce((s2, q) => s2 + Math.min(12, Math.max(4, Number(q.total) || 6)), 0); n += nQ; }
     const ai = typeof autoPlanOn === "function" && autoPlanOn() && t.status !== "done" && t.aiPrep && autoFresh(t.aiPrep, 4) ? t.aiPrep : null;
     if (ai) { parts.ai = Math.round(Number(ai.pct) || 0); ws.push([parts.ai, 1]); n += 10; }
   }
@@ -14750,9 +14756,31 @@ function examReadiness(t){
   const pct = measured == null ? self : self == null ? measured : Math.round(conf * measured + (1 - conf) * self);
   const gap = measured != null && self != null && n >= 10 && Math.abs(self - measured) >= XR_GAP ? self - measured : 0;
   const from = measured == null ? (self == null ? "none" : "feel") : conf >= 0.999 || self == null ? "results" : "both";
-  const out = {pct, measured, self, conf, from, gap, parts, n};
+  const out = {pct, measured, self, conf, from, gap, parts, n, plan: readyForPlan({measured, self, parts, nQ})};
   if (t.id) XR_CACHE.m[ck] = out;
   return out;
+}
+/* How far readiness moves the study still to plan: a share of the exam's study taken off (up to 1), or added (down to -0.2).
+   The study an exam is given (effortOf) is what a typical student needs, and a typical student isn't starting from nothing: they
+   have been to class, and a practice quiz taken cold scores well above zero. So readiness counts against that typical start
+   (READY_START): at it, the study stays as it is; above it, study comes off in proportion (all of it at 100%); clearly below it,
+   a little more is planned. And it counts by how much there is to go on, since a score is a noisy reading of what you know:
+   - quizzes by their questions (first tries; see examReadiness), flashcards by half the cards studied (they test recall, not
+     the exam's problems): weight n / (n + 15), never above 0.85 (a quiz never covers all of an exam)
+   - how ready you feel weighs 0.3: students tend to rate themselves above what their marks show (Dunlosky & Rawson 2012)
+   The reading moves from the typical start toward what the evidence says by that weight. One 10-question quiz at 9/10 takes
+   about a quarter off; feeling 80% ready, about a fifth; a deck known well and three quizzes at 85%, about half; a quiz at 3/10
+   adds a little. Study already logged counts on its own (examStudyTasks). An Exam Prep plan's readiness is its own. */
+const READY_START = 0.3;
+function readyForPlan(r){
+  if (!r) return 0;
+  if (r.parts && r.parts.plan != null) return (r.measured || 0) / 100;
+  const p = r.parts || {}, nC = p.cards != null ? Math.min(40, Number(p.cardsSeen) || 0) / 2 : 0, nM = nC + (r.nQ || 0) + (p.ai != null ? 8 : 0);
+  const wM = r.measured == null ? 0 : Math.min(0.9, nM / (nM + 10)), wF = r.self == null ? 0 : 0.5;
+  if (!(wM + wF > 0)) return 0;
+  const e = (wM * (r.measured || 0) + wF * (r.self || 0)) / (wM + wF) / 100, W = 1 - (1 - wM) * (1 - wF);
+  const read = READY_START + W * (e - READY_START);
+  return Math.max(-0.2, Math.min(1, (read - READY_START) / (1 - READY_START)));
 }
 // What the measured readiness is made of, in words
 function readinessSource(r){
@@ -16057,16 +16085,19 @@ const XS_ID = "study:";
 const readyWords = (from, p) => `${from === "results" ? "your flashcards and quizzes put you at" : from === "both" ? "you're about" : from === "feel" ? "you rate yourself" : "you're about"} ${Math.round(p * 100)}% ready`;
 function examLead(ex){
   const p = progress(ex).frac, xr = examReadiness(ex), gr = courseRisk(ex.courseId), risk = gr && gr.risk;
-  const byCourse = risk === "risk" || risk === "out" ? 4 : risk === "watch" ? 2 : 0, byPrep = p < 0.25 ? 3 : p < 0.5 ? 2 : p < 0.75 ? 1 : 0;
+  // (what readiness takes off the study, hedged by how much evidence there is; p is what's shown)
+  const cut = ex.status === "done" ? 1 : xr ? xr.plan : 0;
+  const byCourse = risk === "risk" || risk === "out" ? 4 : risk === "watch" ? 2 : 0, byPrep = cut < 0.25 ? 3 : cut < 0.5 ? 2 : cut < 0.75 ? 1 : 0;
   const quiz = ex.type === "Quiz", days = quiz ? Math.max(3, Math.ceil((7 + byCourse + byPrep) / 2)) : 7 + byCourse + byPrep;
-  return {days, risk: byCourse ? risk : "", p, quiz, from: xr ? xr.from : "none"};
+  return {days, risk: byCourse ? risk : "", p, cut, quiz, from: xr ? xr.from : "none"};
 }
 function examStudyTasks(today){
   const out = [];
   tasksArr().forEach(ex => {
     if (!MILESTONE(ex.type) || ex.status === "done" || !ex.due || ex.prepFor || canDoNow(ex) || dayDiff(today, ex.due) < 1 || planSessions(ex.id).length) return;
     const L = examLead(ex), eff = effortOf(ex) * (L.risk === "risk" || L.risk === "out" ? 1.2 : L.risk === "watch" ? 1.1 : 1), fm = (Number(ex.focusMin) || 0) / 60;
-    const h = eff * (1 - Math.max(L.p, Math.min(1, fm / Math.max(eff, 0.25))));
+    // (study logged counts toward it; readiness clearly below a typical start adds to it)
+    const logged = Math.min(1, fm / Math.max(eff, 0.25)), h = eff * (1 - (L.cut < 0 && logged < 0.05 ? L.cut : Math.max(L.cut, logged)));
     if (!(h >= 0.25)) return;
     out.push({id: XS_ID + ex.id, title: "Study for " + ex.title, type: "Study", courseId: ex.courseId || "", due: ex.due, time: ex.time || "", start: addDays(ex.due, -L.days),
       status: "todo", priority: ex.priority || "med", hours: Math.round(h * 4) / 4, rankW: weightOf(ex), difficulty: ex.difficulty || "med", late: "unknown", notes: "",
@@ -16180,7 +16211,7 @@ const studyCurve = r => Math.pow(Math.max(0, Math.min(1, r)), 0.6);
 // how long tonight's study can run: the full EVE_CRAM for a test worth 10% or more, less for a smaller one (a 5% quiz gets
 // 1h 15m), so a small quiz doesn't take the evening from bigger work and tests later in the week
 const cramOf = x => Math.max(0.5, Math.floor(Math.min(EVE_CRAM, EVE_CRAM * (Number(x.W) || 0) / 10) * 4 + 1e-9) / 4);
-const eveReady = x => { const s = x && x.t && x.t.xs; if (!s) return 1; const e = Number(s.eff) || 0; return Math.max((s.lead && s.lead.p) || 0, e > 0 ? 1 - x.R / e : 0); };
+const eveReady = x => { const s = x && x.t && x.t.xs; if (!s) return 1; const e = Number(s.eff) || 0; return Math.max((s.lead && (s.lead.cut != null ? s.lead.cut : s.lead.p)) || 0, e > 0 ? 1 - x.R / e : 0); };
 /* Today's Plan is worked out once per change. Any save, any request to redraw, a new minute or a different copy of your data
    (another tab's, the app tour's example) works it out again; in between, everything that reads the plan (the redraw right
    after a tick, the widget feed, Do This Next) gets the same one instead of planning the whole term again. */
@@ -16557,6 +16588,12 @@ function computeFocusNow(){
     if (t.xs) {
       const ex = state.tasks[t.xs.id] || {}, L = t.xs.lead, why = [L.risk ? (L.risk === "watch" ? "the course is close to its pass mark" : "the course is below its pass mark") : "", L.p < 0.75 ? readyWords(L.from, L.p) : ""].filter(Boolean);
       r.push([85, `${ex.type || "Exam"} ${x.dl === 1 ? "tomorrow" : `in ${x.dl} days`}${ex.time ? " at " + fmtTime(ex.time) : ""}, in person. Study starts ${L.days} days before it${why.length ? " because " + why.join(" and ") : ""}${x.dl < L.days ? ", so it's already under way" : ""}`]);
+      // (readiness that says more than the plan takes from it: say why the study is still there)
+      if (L.p >= 0.6 && L.cut != null && L.p - L.cut >= 0.25) {
+        const w = readyWords(L.from, L.p);
+        r.push([83, w.charAt(0).toUpperCase() + w.slice(1) + (L.from === "feel" ? ", but how ready you feel is a rough guide, so most of the study stays planned until a practice quiz or flashcards show it"
+          : ", but that's from a little practice so far, so some of the study stays planned until more quizzes or flashcards show the same")]);
+      }
       if (x.headStart) r.push([87, "Nothing else needs your time today, so this is a head start on studying"]);
       if (x.lightEve) r.push([86, "Light review only today (30 minutes at most), then stop early and sleep: a good night's sleep helps you remember more than a late night"]);
       if (x.cramEve) r.push([86, x.alloc > 0 ? `You're behind on studying for it, so tonight counts: up to ${fmtHM(Math.min(x.R, cramOf(x)))} of study, then get some sleep`
@@ -25996,7 +26033,7 @@ function finishQuiz(){
   const f = ui.fc; f.done = true;
   const byDeck = {};
   f.qs.forEach((q, i) => { const b = byDeck[q.deckId] = byDeck[q.deckId] || {score: 0, total: 0}; b.total++; if (f.ans[i] && f.ans[i].correct) b.score++; });
-  const changes = Object.entries(byDeck).map(([id, r]) => { const d = clone(state.decks[id]); if (!d) return null; d.quizzes = d.quizzes.concat({at: Date.now(), score: r.score, total: r.total}).slice(-20); return {kind: "deck", id, after: d}; }).filter(Boolean);
+  const changes = Object.entries(byDeck).map(([id, r]) => { const d = clone(state.decks[id]); if (!d) return null; d.quizzes = d.quizzes.concat({at: Date.now(), score: r.score, total: r.total, deck: id}).slice(-20); return {kind: "deck", id, after: d}; }).filter(Boolean);
   applyChanges(changes, null);
   const sc = Object.values(byDeck).reduce((a, r) => a + r.score, 0), tot = Object.values(byDeck).reduce((a, r) => a + r.total, 0);
   if (tot > 0 && sc / tot >= 0.8) { try { celebrate("check"); } catch (e) {} }

@@ -16,6 +16,25 @@ fs.mkdirSync(OUT, {recursive: true});
 const DAYS = Math.min(WEEKS * 7, Number(process.env.DTN_DAYS) || WEEKS * 7);
 const PAR = Math.max(1, Number(process.env.DTN_PAR) || 5);
 const ONLY = (process.env.DTN_STUDENTS || "").split(",").map(s => s.trim()).filter(Boolean);
+// Readiness evidence (see readyEvidence): how each student shows how ready they are for a test, if at all.
+//   feel: rates how ready they feel (p each open, at most every 3 days), with a bias (+ is overconfident) and noise
+//   quiz: takes a practice quiz of `size` questions (p each open), and retakes it straight away with chance `retake`
+//   cards: keeps a deck of n flashcards linked to the test (updated with chance p each open)
+const READY = process.env.DTN_READY !== "0";
+// (DTN_FEEL_SD=2: self-ratings twice as noisy, closer to the weak link between how ready students feel and their marks that
+// studies of exam predictions report; to see how much the app's choices depend on how good self-ratings are)
+const FEEL_SD = Number(process.env.DTN_FEEL_SD) || 1;
+const READY_EV = {
+  maya: {feel: {p: 0.5, bias: 0, sd: 0.12}, quiz: {p: 0.35, size: 10, retake: 0.2}, cards: {n: 50, p: 0.7}},
+  priya: {feel: {p: 0.3, bias: -0.05, sd: 0.1}, quiz: {p: 0.3, size: 10, retake: 0.1}},
+  marcus: {feel: {p: 0.5, bias: 0.08, sd: 0.15}},
+  jake: {feel: {p: 0.5, bias: 0.2, sd: 0.15}, quiz: {p: 0.15, size: 5, retake: 0.5}},
+  sofia: {feel: {p: 0.4, bias: 0.15, sd: 0.2}, cards: {n: 30, p: 0.4}},
+  devon: {feel: {p: 0.3, bias: -0.05, sd: 0.1}, quiz: {p: 0.45, size: 10, retake: 0.3}, cards: {n: 60, p: 0.6}},
+  lena: {feel: {p: 0.4, bias: 0.1, sd: 0.12}, quiz: {p: 0.2, size: 10, retake: 0.1}},
+  tomas: {feel: {p: 0.3, bias: 0, sd: 0.12}},
+  aisha: {feel: {p: 0.3, bias: 0.05, sd: 0.12}, quiz: {p: 0.3, size: 10, retake: 0.2}, cards: {n: 40, p: 0.6}},
+  ben: {feel: {p: 0.5, bias: 0.15, sd: 0.2}, quiz: {p: 0.2, size: 5, retake: 0.5}}};
 const MIME = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff", ".wasm": "application/wasm", ".mp3": "audio/mpeg"};
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, "http://x").pathname); if (p === "/") p = "/index.html";
@@ -33,6 +52,7 @@ const tmin = s => { const [h, m] = String(s || "23:59").split(":").map(Number); 
 
 async function simulate(browser, base, p){
   const R = rng("dtn:" + p.id), P = p.prof;
+  const EVH = READY_EV[p.id] || null;
   let wlog = 0;
   const log = {id: p.id, name: p.name, blurb: p.blurb, opens: [], errors: [], fails: [], outcomes: null};
   const byCode = new Map(p.courses.map((c, i) => [c.code, Object.assign(c, {id: "c" + (i + 1)})]));
@@ -51,7 +71,17 @@ async function simulate(browser, base, p){
   const sick = d => surprises.find(s => s.kind === "sick" && d >= s.from && d <= s.to);
   const bad = {}; // Sofia's bad days, drawn once
   const availH = d => { let h = P.hours[d % 7]; const s = sick(d); if (s) h *= s.f; if (Math.floor(d / 7) + 1 === 9) h *= 0.4; if (P.badDay && (bad[d] ??= rng("bad:" + p.id + ":" + d)() < P.badDay)) h *= 0.3; return r2(h); };
-  const remTrue = st => st.it.exam && st.it.remote !== "yes" ? Math.max(0, st.it.E - st.studied) : Math.max(0, st.it.E - st.prog);
+  // What a student already knows before studying for a test (a share of what it needs), by test: some of it was covered in
+  // class, some of it they knew. The app can't see this; it can only read it from practice quizzes, flashcards and how ready
+  // the student says they feel (READY_EV below). DTN_READY=0 turns this off (everything starts from nothing, as before).
+  // A test's hours (E) are what a typical student needs, starting from what a typical student knows; this student knows more
+  // of some tests and less of others (prior, around that typical level), so on average E is right and the app's estimate,
+  // made for a typical student, is too. The whole of the test is E / (1 - typical).
+  const typical = READY ? 0.25 * (0.6 + 0.5 * P.ability) : 0;
+  const prior = st => st.prior ??= (READY && st.it.exam && st.it.remote !== "yes" ? (0.05 + 0.4 * rng("prior:" + p.id + ":" + st.it.key)()) * (0.6 + 0.5 * P.ability) : 0);
+  const whole = st => st.it.E / (1 - (st.it.exam && st.it.remote !== "yes" ? typical : 0));
+  const known = st => Math.min(1.2, prior(st) + st.studied / whole(st));
+  const remTrue = st => st.it.exam && st.it.remote !== "yes" ? Math.max(0, whole(st) * (1 - prior(st)) - st.studied) : Math.max(0, st.it.E - st.prog);
   // in-person exams and quizzes are studied for; take-home ones are done like assignments
   const isStudy = st => st.it.exam && st.it.remote !== "yes";
   // the last moment work counts: a morning deadline needs it done the night before
@@ -214,6 +244,52 @@ async function simulate(browser, base, p){
   }
   // "How much is left?" on big work due by tomorrow or overdue (the app asks when Today's Plan shows): answered about as often as
   // "How long did it take?", with the bucket nearest the truth (Almost Done 90%, About Half 50%, More Than I Thought 25%, Barely 10%)
+  // The evidence a student leaves about a test they're getting ready for, from what they really know (k: the share of what the
+  // test needs): how ready they say they feel (with their own bias and noise), practice quizzes (each question right with a
+  // chance that rises with k; some retake the same quiz, which they then do better on from memory), and a flashcard deck
+  // linked to the test (cards studied and their boxes follow k, with the deck's own slant: cards test recall, not exam
+  // problems). Written into the app the way the app stores them.
+  const gauss = R => Math.sqrt(-2 * Math.log(Math.max(1e-9, R()))) * Math.cos(2 * Math.PI * R());
+  const cl = (x, a, b) => Math.max(a, Math.min(b, x));
+  async function readyEvidence(d, nowMs){
+    if (!READY || !EVH) return;
+    for (const st of sts) {
+      if (!isStudy(st) || !st.appId || st.submitted != null || st.due <= d || st.due - d > 10 || st.prepPlan) continue;
+      const R = rng("ev:" + p.id + ":" + st.it.key + ":" + d), k = Math.min(1, known(st));
+      const E0 = rng("evx:" + p.id + ":" + st.it.key), ev = st.ev ??= {feelAt: -99, deck: null, cardBias: 0.05 + 0.12 * gauss(E0), qBias: 0.1 * gauss(E0), quizzes: 0};
+      const t = await getTask(st.appId); if (!t || t.status === "done") continue;
+      const ch = []; let tChanged = false;
+      if (EVH.feel && d - ev.feelAt >= 3 && R() < EVH.feel.p) { t.pct = Math.round(cl(k + EVH.feel.bias + EVH.feel.sd * FEEL_SD * gauss(R), 0.05, 1) * 100); ev.feelAt = d; tChanged = true; }
+      const wantCards = EVH.cards && R() < EVH.cards.p, wantQuiz = EVH.quiz && R() < EVH.quiz.p;
+      if ((wantCards || wantQuiz) && !ev.deck) {
+        ev.deck = "dk-" + st.it.key;
+        t.readyDecks = [ev.deck]; tChanged = true;
+        ch.push({kind: "deck", id: ev.deck, after: {id: ev.deck, name: st.it.title + " review", courseId: byCode.get(st.it.c).id, cards: [], quizzes: [], aiQuizzes: [], created: nowMs}});
+      }
+      if (ev.deck && (wantCards || wantQuiz)) {
+        const dk = await page.evaluate(id => { const x = window.__sbProStudy.state().decks; const o = x && (Array.isArray(x) ? x.find(y => y.id === id) : x[id]); return o ? JSON.parse(JSON.stringify(o)) : null; }, ev.deck)
+          || (ch.find(c => c.kind === "deck") || {}).after;
+        if (dk) {
+          if (wantCards) {
+            const N = EVH.cards.n, seenN = Math.round(N * cl(0.15 + 1.1 * k, 0, 1)), today = iso(d);
+            dk.cards = Array.from({length: N}, (_, i) => {
+              const C = rng("card:" + p.id + ":" + st.it.key + ":" + i), kc = cl(k + ev.cardBias + 0.25 * gauss(C), 0, 1), seen = i < seenN;
+              return {id: ev.deck + "c" + i, front: "Term " + (i + 1), back: "Definition " + (i + 1), box: seen ? Math.round(kc * 5) : 0, seen: seen ? 3 : 0, right: seen ? Math.round(3 * kc) : 0, wrong: seen ? 3 - Math.round(3 * kc) : 0, last: seen ? today : "", due: seen ? iso(d + 1 + Math.round(kc * 6)) : ""};
+            });
+          }
+          if (wantQuiz) {
+            const n = EVH.quiz.size, q = cl(0.2 + 0.75 * k + ev.qBias, 0.05, 0.97), qid = ev.deck + "q" + (ev.quizzes++);
+            const take = qq => { let r = 0; for (let i = 0; i < n; i++) if (R() < qq) r++; return r; };
+            dk.quizzes = (dk.quizzes || []).concat({at: nowMs - 60000, score: take(q), total: n, ai: true, qz: qid});
+            if (R() < EVH.quiz.retake) dk.quizzes.push({at: nowMs - 30000, score: take(Math.min(0.97, q + 0.3)), total: n, ai: true, qz: qid});
+          }
+          const i = ch.findIndex(c => c.kind === "deck"); if (i >= 0) ch[i].after = dk; else ch.push({kind: "deck", id: ev.deck, after: dk});
+        }
+      }
+      if (tChanged) ch.push({kind: "task", id: t.id, after: t});
+      if (ch.length) await apply(ch, "Ready evidence");
+    }
+  }
   async function answerLeftQ(d){
     for (let i = 0; i < 3; i++) {
       const id = await page.evaluate(() => { const S = window.__sbAcc; if (!S || !S.leftScan || !S.chip) return null; if (!S.chip()) S.leftScan(true); const c = S.chip(); return c && c.kind === "left" ? c.id : null; });
@@ -283,7 +359,7 @@ async function simulate(browser, base, p){
       const N = st.noise || (st.noise = rng("grade:" + p.id + ":" + it.key));
       if (isStudy(st)) {
         if (st.due !== d) return;
-        const ratio = Math.min(1.2, st.studied / it.E), s = sick(d);
+        const ratio = known(st), s = sick(d);
         let sc = 100 * (0.42 + 0.5 * P.ability * Math.pow(Math.min(1, ratio), 0.6)) + (N() - 0.5) * 10 + (ratio > 1 ? 3 : 0) - (s ? 8 : 0);
         const adj = surprises.find(x => x.kind === "score" && x.title === it.title); if (adj) sc += adj.by;
         st.submitted = d; st.score = Math.max(20, Math.min(100, sc)); st.returnDay = d + 4 + Math.floor(N() * 5); st.ratio = r2(ratio);
@@ -330,6 +406,7 @@ async function simulate(browser, base, p){
           const o = {hour: r2(hour), time: hm(hour)};
           if (k === 0) { await moves(d); await addAnnounced(d); await markDoneAll(d, nowMs); await enterMarks(d); }
           if (k === 0 && P.prep && (o.prep = await examPrep(d)) === null) delete o.prep;
+          if (k === 0) await readyEvidence(d, nowMs);
           await answerLeftQ(d);
           await refreshPrep();
           const S = await snap();
@@ -355,7 +432,7 @@ async function simulate(browser, base, p){
     log.opens.push(day);
   }
   // outcomes
-  log.outcomes = sts.map(st => ({key: st.it.key, title: st.it.title, c: st.it.c, type: st.it.type, due: iso(st.due), TW: r2(st.TW), E: st.it.E, study: isStudy(st), prog: r2(st.prog), studied: r2(st.studied), ratio: st.ratio,
+  log.outcomes = sts.map(st => ({key: st.it.key, title: st.it.title, c: st.it.c, type: st.it.type, due: iso(st.due), TW: r2(st.TW), E: st.it.E, study: isStudy(st), prog: r2(st.prog), studied: r2(st.studied), ratio: st.ratio, prior: r2(prior(st)),
     submitted: st.submitted, late: !!st.late, lateDays: st.lateDays, partial: !!st.partial, missed: !!st.missed, score: st.score == null ? null : Math.round(st.score), added: st.added}));
   await ctx.close();
   fs.writeFileSync(path.join(OUT, p.id + ".json"), JSON.stringify(log));
