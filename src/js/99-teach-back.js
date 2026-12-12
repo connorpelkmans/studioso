@@ -169,7 +169,8 @@ async function check(){
 }
 
 /* What an exam covers. Nothing is linked by hand: it's the exam's course material from the window since the course's previous exam
-   (the whole term for a final, a cumulative exam or the course's first one). Material with no date (notes, older decks) counts.
+   (the whole term for a final, a cumulative exam or the course's first one). Decks with no date count. Notes and files are listed
+   but start unticked: the student ticks the ones that are on it.
    The student confirms it once (ex.scope: {at, on, off, guide}), unticking what isn't on it, or pastes the study guide, the
    surest evidence. Teach It Back then asks and grades only from what's on the exam. */
 const dayOf = ms => Number(ms) > 1e12 ? iso(new Date(Number(ms))) : "";
@@ -190,10 +191,12 @@ function scopeItems(ex){
     const lately = recent.has(d.id);
     out.push({k: "deck", id: d.id, title: d.name, meta: plural(cards.length, "card") + (lately ? " · studied in the last 2 weeks" : ""), on: lately || inside || !dated, why: lately || inside || !dated ? "" : why(lasts.sort().pop() || made), lately});
   });
-  Object.values(state.notes || {}).filter(n => (n.courseId || "") === cid && !n.archived && String(n.text || "").trim().length > 40).forEach(n => out.push({k: "note", id: n.id, title: noteName(n), meta: "note", on: true, why: ""}));
-  Object.values(state.files || {}).filter(f => (f.courseId || "") === cid).forEach(f => { const made = dayOf(f.updated || f.created); out.push({k: "file", id: f.id, title: f.name, meta: "file", on: !made || inW(made), why: !made || inW(made) ? "" : why(made)}); });
-  out.sort((a, b) => (b.on - a.on) || ((b.lately || 0) - (a.lately || 0)));
-  return {W, items: out.slice(0, 14)};
+  Object.values(state.notes || {}).filter(n => (n.courseId || "") === cid && !n.archived && String(n.text || "").trim().length > 40).forEach(n => out.push({k: "note", id: n.id, title: noteName(n), meta: "note", on: false, why: ""}));
+  Object.values(state.files || {}).filter(f => (f.courseId || "") === cid).forEach(f => { const made = dayOf(f.updated || f.created); out.push({k: "file", id: f.id, title: f.name, meta: "file", on: false, why: !made || inW(made) ? "" : why(made), made}); });
+  // decks first (ticked ones on top), then notes and files, newest first, so the deck cap never hides them
+  const decks = out.filter(i => i.k === "deck").sort((a, b) => (b.on - a.on) || ((b.lately || 0) - (a.lately || 0))).slice(0, 12);
+  const rest = out.filter(i => i.k !== "deck").sort((a, b) => String(b.made || "").localeCompare(String(a.made || ""))).slice(0, 12);
+  return {W, items: decks.concat(rest)};
 }
 // how sure Studyboard is of what's on the exam: strong (a study guide, the exam's notes or checklist), medium (material in the window)
 function evidence(ex){
@@ -213,14 +216,14 @@ function scopeSheet(exId, then, paste){
     ${plan.length ? `<section class="tb-sc-tp" aria-labelledby="tbScT"><h3 class="tb-sc-h" id="tbScT">Topics</h3><p class="mini tb-sc-why">Studyboard rates you on every topic here, so make sure none is missing. The study guide adds any that are.</p>
       <ul class="tb-sc-have">${plan.map(x => `<li>${esc(x.name)}</li>`).join("")}</ul><div id="tbSugT" class="tb-sc-sug"></div></section>
     <h3 class="tb-sc-h">Your Material</h3>` : ""}
-    <p class="tb-sc-lead">${items.length ? `From what you've studied${c ? " in <b>" + esc(courseLabel(c)) + "</b>" : ""} ${since}. Untick anything that isn't on it.` : `There's nothing for${c ? " " + esc(courseLabel(c)) : " this course"} yet. Paste your study guide so Teach It Back asks about the right things.`}</p>
+    <p class="tb-sc-lead">${items.length ? `From what you've studied${c ? " in <b>" + esc(courseLabel(c)) + "</b>" : ""} ${since}. Untick anything that isn't on it${items.some(i => i.k !== "deck") ? ", and tick the notes and files that are" : ""}.` : `There's nothing for${c ? " " + esc(courseLabel(c)) : " this course"} yet. Paste your study guide so Teach It Back asks about the right things.`}</p>
     ${items.length ? `<ul class="tb-sc-list">${items.map(i => `<li><label><input type="checkbox" data-sc="${esc(i.k + ":" + i.id)}"${ticked(i) ? " checked" : ""}><span class="tb-sc-k">${IC[i.k]}</span><span class="tb-sc-t"><b>${esc(i.title)}</b><span class="mini">${esc(i.meta)}${i.why ? " · " + esc(i.why) : ""}</span></span></label></li>`).join("")}</ul>` : ""}
     <details class="tb-sc-guide"${paste || sc.guide || !items.length ? " open" : ""}><summary>Paste Study Guide</summary>
       <label class="f"><span class="mini">The study guide or review sheet from your teacher: the surest way to know what's on the exam.</span><textarea id="tbGuide" rows="6" maxlength="8000" placeholder="Paste the topics, chapters or review questions…">${esc(sc.guide || "")}</textarea></label></details>
   </div><div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>Looks Right</button></div></form>`, () => {
     const box = dlg.querySelector(".tb-scope"), cur = state.tasks[exId]; if (!box || !cur) return;
     const offL = [], onL = [];
-    box.querySelectorAll("[data-sc]").forEach(i => { const it = items.find(x => x.k + ":" + x.id === i.dataset.sc); if (!it) return; if (!i.checked) offL.push(i.dataset.sc); else if (!it.on) onL.push(i.dataset.sc); });
+    box.querySelectorAll("[data-sc]").forEach(i => { const it = items.find(x => x.k + ":" + x.id === i.dataset.sc); if (!it) return; if (!i.checked) { if (it.on) offL.push(i.dataset.sc); } else if (!it.on) onL.push(i.dataset.sc); });
     const guide = String((box.querySelector("#tbGuide") || {}).value || "").trim().slice(0, 8000);
     const adds = [...box.querySelectorAll("[data-st]")].filter(i => i.checked).map(i => i.dataset.st);
     const ne = clone(cur); ne.scope = {at: Date.now(), on: onL, off: offL, guide};
