@@ -16417,7 +16417,8 @@ function computeFocusNow(){
       const gain = y => Math.min(Math.min(y, S) / E, studyCurve(r0 + Math.min(y, S) / E) - studyCurve(r0));
       return h >= 0.25 ? {x, h, v: y => x.W * gain(y) * STUDY_GAIN, kind: "exam"} : null;
     }
-    if (t.prepFor || MILESTONE(t.type)) return null;
+    // (an online quiz due tomorrow is work like the rest: one taken in class is fixed, and was left out above)
+    if (t.prepFor) return null;
     // the time before it's due tomorrow: none before an afternoon deadline on a day of classes
     const before = t.time && t.time < "15:00" && schoolDay ? 0 : Math.max(0, x.A - th);
     const need = Math.min(x.R, Math.ceil((x.R - before) * 4 - 1e-9) / 4), h = Math.min(need, cap4);
@@ -16463,13 +16464,14 @@ function computeFocusNow(){
   // (what tonight finishes goes first, earliest cut-off first; a slice of overdue or due-today work that tonight can't finish
   // doesn't beat its cut-off whatever the order, so it waits behind the rest that was kept)
   const keptP = pool.filter((p, i) => keep.has(i)), fin = p => p.h >= p.x.R - 0.01, late = p => !fin(p) && (p.x.past || p.x.dl === 0);
-  // (overdue work that tonight finishes: each piece loses its next late day by tomorrow whichever goes first, so the one that
-  // saves the most marks for its hours goes first, in case the evening runs short (unless a late day turns over in the next
-  // few hours: then it's beaten by doing that one first). Jake's 0.8% reading notes went ahead of a
-  // workbook worth twice as much that loses 20% a day, only because their late days turned over a few hours apart.)
+  // (when neither piece's deadline, or next late day, comes in the next few hours, doing one first loses nothing on the other:
+  // both are in by then. So the one that saves the most marks for its hours goes first, in case the evening runs short. Jake's
+  // 0.8% reading notes went ahead of a workbook worth twice as much that loses 20% a day, and a 0.3% homework due at 10 AM
+  // ahead of a 12.5% paper already late, only because their deadlines fell a few hours apart. A deadline later tonight still
+  // goes first.)
   const nextCut = x => x.cut > nowMs ? x.cut : x.cut + Math.ceil((nowMs - x.cut) / 864e5 + 1e-9) * 864e5;
-  const perH = p => p.v / Math.max(0.25, p.h), bothOver = (a, b) => a.x.past && b.x.past && fin(a) && fin(b) && Math.min(nextCut(a.x), nextCut(b.x)) > nowMs + 3 * 36e5;
-  const kept = keptP.sort((a, b) => (late(a) - late(b)) || (fin(b) - fin(a)) || (bothOver(a, b) ? perH(b) - perH(a) : 0) || a.x.cut - b.x.cut).map(p => p.x), left0 = tier.filter((x, i) => !keep.has(i)).sort((a, b) => b.stake - a.stake);
+  const perH = p => p.v / Math.max(0.25, p.h), calm = (a, b) => fin(a) === fin(b) && Math.min(nextCut(a.x), nextCut(b.x)) > nowMs + 3 * 36e5;
+  const kept = keptP.sort((a, b) => (late(a) - late(b)) || (fin(b) - fin(a)) || (calm(a, b) ? perH(b) - perH(a) : 0) || a.x.cut - b.x.cut).map(p => p.x), left0 = tier.filter((x, i) => !keep.has(i)).sort((a, b) => b.stake - a.stake);
   // the due-now work that tonight's exam study (or tomorrow's work) left out, for Do This Next to say why
   const rivalKept = kept.filter(x => x.rival);
   if (rivalKept.length) left0.forEach(x => { x.lostTo = rivalKept[0]; });
@@ -16505,7 +16507,6 @@ function computeFocusNow(){
         x.score = Math.min(x.score * 0.75, rest < Infinity ? rest * 0.9 : x.score); x.drop = true;
       });
       if (out.length) drop = {by: cr.t.due, short: cr.L - cr.A * TIGHT_F, items: out};
-      if (window.__SB_TEST) window.__tightDbg = {cr: cr.t.title, L: cr.L, A: cr.A, avg, out: out.map(x => x.t.title), work: work.map(x => [x.t.title.slice(0, 16), x.R.toFixed(2), val(x).toFixed(2), !!x.tier])};
     }
   }
   if (!tight) {

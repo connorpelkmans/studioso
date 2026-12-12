@@ -382,7 +382,7 @@ async function simulate(browser, base, p){
       } else if (st.due < d) {
         st.lateDays = d - st.due;
         if (st.completeDay != null || st.lateDays >= 4) {
-          const frac = Math.min(1, st.prog / it.E), pen = (it.latePen || 10) / 100 * st.lateDays;
+          const frac = Math.min(1, st.prog / it.E), pen = it.late === "free" ? 0 : (it.latePen || 10) / 100 * st.lateDays;
           st.submitted = d; st.late = true; st.missed = frac < 0.3; st.score = st.missed ? 0 : Math.max(0, qual() * Math.min(1, frac * 1.1) * (1 - pen)); st.returnDay = d + 5;
         }
       }
