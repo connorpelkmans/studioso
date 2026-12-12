@@ -216,7 +216,7 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
     const bl = [[-6, -84, 30], [22, -82, 26], [-30, -70, 22], [40, -70, 22], [6, -100, 24], [-22, -96, 20], [26, -102, 18]]; o += P(bl.map(([dx, dy, r]) => circ(x + dx * s, y + dy * s, r * s)).join(""), dk ? "#B4709A" : "#F6A8C0");
     o += P(bl.map(([dx, dy, r]) => circ(x + dx * s - r * s * .25, y + dy * s - r * s * .3, r * s * .55)).join(""), dk ? "#D08AB4" : "#FFC8D8", `opacity=".9"`);
     let dots = ""; for (let k = 0; k < 18; k++) dots += circ(x + R(-50, 60) * s, y + R(-118, -56) * s, 1.8 * s); return o + P(dots, "#FFFFFF", `opacity=".7"`); };
-  b += blossom(cx - 92, ty - 18, 1);   // its trunk grows from behind the terrace wall, so it stands on the plateau
+  b += blossom(cx - 108, ty - 4, 1);   // its foot goes behind the terrace's stone base, so it stands on the plateau (clear of the banner pole)
   // terrace: stone base, a balustrade and steps in the middle
   b += P(rect(cx - 112, ty - 8, 224, 10), c.rockDk) + P(rect(cx - 102, ty - 20, 204, 13), c.wallSh) + P(rect(cx - 102, ty - 20, 204, 3), c.wall);
   { let bal = ""; for (let x = cx - 100; x <= cx + 96; x += 9) if (Math.abs(x - cx) > 18) bal += rect(x, ty - 28, 3, 8); b += P(bal + rect(cx - 102, ty - 30, 84, 3) + rect(cx + 18, ty - 30, 84, 3), c.pillar); }
