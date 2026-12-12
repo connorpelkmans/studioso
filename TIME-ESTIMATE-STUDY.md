@@ -17,6 +17,7 @@ It then fixes what was wrong.
 | After 60 finished tasks: the student's own time for an assignment inside the range StudyBoard shows | 30% | 95% |
 | Next task, second half of term: the real time it took inside the range shown | 27% | 71% |
 | Next task in the second half of term: typical error | x1.72 | x1.30 |
+| 31 real assignments with student-reported times: typical error (see section 8) | x2.82 | x1.79 |
 
 The old estimator had two separate problems that compounded:
 
@@ -246,6 +247,82 @@ exam study, and decides whether the week has room. Each of those decisions uses 
 with a big project due saw it as half its real size, so the app started it too late. After the fix, the 10-student
 semester simulation is rerun on the new estimates; see DO-THIS-NEXT-REVIEW.md, "After the fixes".
 
+## 8. Real assignments from the web
+
+The catalogue and holdout sets are my own judgment of how long things take. To check against real students, I collected
+31 published assignments that come with the time real students said they took (`tests/est-study/real.js`). Each item
+has the assignment as a student would type it into StudyBoard (title, type, course, the facts on the spec such as page
+or word count) and the reported time, with a link to both.
+
+**Sources (10+ schools and sites, dozens of students).**
+
+- **Course pages, logs and studies (15 items):**
+  - Rose-Hulman CSSE 473 homework surveys (23 and 21 students)
+  - SDSU CS 596 assignment logs (20 and 25 students)
+  - Yale CPSC 323 homework time logs (65 students)
+  - MIT 8.04 problem set
+  - Harvard CS50 problem sets
+  - MSU Denver CIS 3145 exercises (a published classroom study of 44 to 54 students)
+  - Stanford CS106B and CS107
+- **Individual students (16 items):** College Confidential (8 threads, different students and schools), Student Doctor
+  Network, Physics Forums, an MIT admissions blog post and a Purdue engineering student story.
+
+Every source URL is in `real.js`.
+
+**Caveats.**
+
+- Programming courses have the best data. Writing, lab reports, high-school work and exam study rest on one or two
+  students' posts, often without the full spec.
+- Self-reports run high. A study that measured time on task found students over-report assignment time by a median of 45%
+  (PLOS ONE, doi:10.1371/journal.pone.0330758). People also post about work that felt long.
+- Reddit, The Student Room, allnurses and Stack Exchange could not be reached, so there are no nursing items.
+
+**What the real data showed.** The estimator from section 4 was right on average for the catalogue. On real work it
+was **0.62x too short**, with a typical error of **2.83x**, the same as the original estimator. The misses had a clear pattern:
+
+- In CS courses, "Homework #2", "Assignment 3" and "Project 1" are multi-day programming assignments (15 to 35 hours). The
+  title alone read as a small homework set (1 hour).
+- Upper-level homework (Rose-Hulman 473, a 2nd-year physics set) takes 5 to 20 hours, not the 1 to 4.5 hours of a
+  first-year set.
+- A reading given as "20 pages + notes" was read with the generic reading default rather than the page count.
+- Lab report length was scaled like an essay, so "15-20 pages" came out 22 hours when the student took 5.5.
+
+**Changes made from it** (`src/js/01-next-up.js`):
+
+- In a computing course (CS, CSE, CPSC, CSSE, CIS, ECE, "programming", "software" and similar course names), a numbered
+  "project", "assignment", "homework", "lab", "program" or "MP" is read as a programming assignment. The exception is when
+  the notes say it is problems, proofs or exercises.
+- In a course numbered 300 to 899, homework, problem sets and programming assignments are scaled 1.35x. Upper-level
+  "homework" is at least problem-set size.
+- A page count in a reading's title or notes is read at the reading pace, 1.75x when notes, an outline or annotation are
+  asked for.
+- Lab report length counts half as much per page as an essay (about 500 words an hour of writing, sources 0.3 h each).
+
+**Results.** The catalogue and held-out results are unchanged (100% and 97% inside the range, typical error x1.14 and
+x1.21).
+
+| 31 real assignments | Original estimator | Section 4 estimator | After the real-data rules |
+|---|---|---|---|
+| Typical bias (1 = none) | x0.66 | x0.62 | x0.96 |
+| Typical error, either way | x2.82 | x2.83 | x1.79 |
+| Within 1.5x of the reported time | 6 of 31 | 7 of 31 | 14 of 31 |
+| Where a spread was reported (19): estimate inside it | 8 (42%) | 8 (42%) | 12 (63%) |
+| Where a spread was reported: the ranges overlap | 53% | 53% | 95% |
+
+On real work, the section 4 overhaul was no better than the original estimator. It fixed small homework and essays,
+which my catalogue covered well. But most of the real data is programming and upper-level work, which the catalogue
+barely covered, and both estimators got that wrong in the same way. That is the main lesson of this check: a catalogue
+written by one person shares that person's blind spots.
+
+The "after" figures are not a clean test, because the rules were written after seeing these misses. They show the rules
+fix what they target without breaking the catalogue and holdout. Two kinds of miss remain:
+
+- **Single self-reports far from the norm.** An AP English paper written in 35 minutes, an exam crammed for 1.5 hours,
+  and a 20-hour physics set. No first guess catches these. They are what personal-pace learning is for: two or three of
+  that student's own times move the estimate to them.
+- **Problem sets with no spec.** CS50 sets run 4 to 13 hours from the same title. The app shows about 4.5 hours with a
+  range of 2h 45m to 7h 45m until the student's own times come in.
+
 ## How to rerun
 
 ```
@@ -254,4 +331,5 @@ node tests/est-study/fresh.js                  # new student, catalogue
 node tests/est-study/fresh.js --holdout        # new student, held-out set
 node tests/est-study/learn.js --policy=new     # six students learning (new ask rules)
 node tests/est-study/learn.js --policy=current # same, with the old ask rules (for the old bundle)
+node tests/est-study/real-run.js               # 31 real assignments with student-reported times
 ```
