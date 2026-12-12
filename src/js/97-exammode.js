@@ -42,7 +42,7 @@ const EXAMMODE = (() => {
     const key = studyKey(examDue, o, (items || []).filter(it => it.kind === "study").map(it => it.dueMs));
     // On the exam day itself, work due after the exam waits until it's over, however short of time it is: only what's due
     // before it (or already overdue) comes ahead of the last review
-    const now = Date.now(), ahead = it => o && o.examDay ? it.dueMs <= key || it.dueMs < now : leads(it, key);
+    const now = o && o.now != null ? o.now : -Infinity, ahead = it => o && o.examDay ? it.dueMs <= key || it.dueMs < now : leads(it, key);
     (items || []).forEach(it => {
       if (it.kind === "study") study.push(Object.assign(it, {lane: "study"}));
       else if (it.kind === "work" && it.inWindow && ahead(it)) first.push(Object.assign(it, {lane: "first"}));
@@ -99,7 +99,7 @@ const courseTag = t => { const c = courseOf(t.courseId); return c ? courseLabel(
 
 /* Do This Next */
 const SOON_MS = 3 * 36e5;
-const laneOpts = m => { const left = m.exam && m.exam.time ? EXAMMODE.dueMs(m.exam) - Date.now() : Infinity; return {dayEnd: EXAMMODE.dayEnd(m.exam), examDay: m.days <= 0, soon: left > 0 && left <= SOON_MS}; };
+const laneOpts = m => { const left = m.exam && m.exam.time ? EXAMMODE.dueMs(m.exam) - Date.now() : Infinity; return {dayEnd: EXAMMODE.dayEnd(m.exam), examDay: m.days <= 0, soon: left > 0 && left <= SOON_MS, now: Date.now()}; };
 // Short of time counting the other work only: the exam's own study time (Today's Plan counts it) is what this weighs against
 const riskOf = x => x.dl < 0 || (x.behindW ?? x.behind ?? 0) >= 0.5 || (x.own || 0) >= 1 || (x.rhoW ?? x.rho ?? 0) >= 0.9;
 const studyToday = t => { const d0 = new Date(); d0.setHours(0, 0, 0, 0); return (t.history || []).reduce((m, h) => { const mm = /^Focus session:? (\d+)m/.exec(h.text || ""); return mm && h.at >= d0.getTime() ? m + Number(mm[1]) : m; }, 0); };
