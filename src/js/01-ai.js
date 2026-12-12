@@ -257,7 +257,7 @@ function aiProSet(j){
   if (next.st && prev.st) { try { aiStarterChanged(prev.st, next.st); } catch(e) {} }
 }
 // The Starter AI fields of a status answer: whole percentages and dates only
-const AI_STARTER_KEYS = ["started", "windowStarts", "windowEnds", "ended", "bonus", "totalUsed", "totalLeft", "sharedUsed", "sharedLeft", "weekLeft", "weekResets", "examUsed", "examLeft", "paperUsed", "paperLeft"];
+const AI_STARTER_KEYS = ["started", "windowStarts", "windowEnds", "ended", "bonus", "totalUsed", "totalLeft", "sharedUsed", "sharedLeft", "weekLeft", "weekResets", "examUsed", "examLeft", "paperUsed", "paperLeft", "freeWeeks", "everydayUsed", "everydayLeft"];
 function aiStarterPick(j){ const o = {}; AI_STARTER_KEYS.forEach(k => { if (j[k] !== undefined) o[k] = j[k]; }); return o; }
 // This install's device id (the same one Your Devices uses), sent to Studyboard AI as X-Studyboard-Device: on the free weeks the
 // allowance is kept per device as well as per account, so a second account on the same device shares it. The server keeps only a hash.
@@ -570,9 +570,11 @@ function aiCfg(tool){
     if (aiDevReady()) return {provider: "device", model: DEVAI.kind, keys, key: "device", backup: true};
     return {provider: "studyboard", model: "studyboard", keys, key: "studyboard"};
   }
-  // Starter AI (a new account's first 2 months): only a Pro tool's AI step, while its share has room; then the student's own key or
-  // the AI on this device, as below, and so offline too (the server keeps the real limits: this only picks where the job goes)
-  if (tool && !raw.ownKey && navigator.onLine !== false && aiStarterRoom(tool)) return {provider: "studyboard", model: "studyboard", keys, key: "studyboard", starter: tool};
+  // Starter AI (a new account's first 2 months): a Pro tool's AI step, while its share has room; during the free weeks also chat and
+  // everyday AI (no tool: "everyday", its own small share); then the student's own key or the AI on this device, as below, and so
+  // offline too (the server keeps the real limits: this only picks where the job goes). Automatic AI never runs on it (autoState)
+  const stTool = tool || "everyday";
+  if (!raw.ownKey && navigator.onLine !== false && aiStarterRoom(stTool)) return {provider: "studyboard", model: "studyboard", keys, key: "studyboard", starter: stTool};
   // No key and no Studyboard AI Pro: the AI built into this device (Chrome, or Apple's in the iPhone app), when it has one (01-ai-device.js)
   if (!keys[provider] && devUsable()) return {provider: "device", model: DEVAI.kind, keys, key: "device"};
   return {provider, model, keys, key: keys[provider]};
@@ -1130,9 +1132,18 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
   // student's own key or this device's AI takes over when there is one (aiCall), otherwise the limit moment (01-ai-starter.js)
   if (starter && !own && (res.status === 402 || res.status === 413 || j.starter || (res.status === 403 && j.error === "not_pro" && j.on))) {
     // not_pro here: Starter AI doesn't run this job (an AI server older than the app): nothing is used up, nothing to offer
-    const sw = j.starter || (["week", "used_up", "reserve", "ended", "device", "pool", "runs"].includes(j.error) ? j.error : j.error === "not_pro" ? "task" : j.error === "today" ? "week" : res.status === 413 ? "too_long" : "used_up");
+    const sw = j.starter || (["week", "used_up", "reserve", "ended", "device", "pool", "runs", "everyday"].includes(j.error) ? j.error : j.error === "not_pro" ? "task" : j.error === "today" ? "week" : res.status === 413 ? "too_long" : "used_up");
     const W = aiStarterWords()[sw] || aiStarterWords().used_up;
-    if (sw !== "too_long" && sw !== "runs" && sw !== "task") { const s = aiStarter(); if (s) { if (sw === "week") s.weekLeft = 0; else if (sw === "reserve") s[(starter.tool === "paper" ? "paper" : "exam") + "Left"] = 0; else if (sw === "ended") s.ended = true; else if (sw === "used_up") s.sharedLeft = 0; try { const t = aiProGet(); t.st = s; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} } }
+    // chat and everyday AI (the free weeks only): whatever the reason, it's done for now; the student's own key or this device's
+    // AI takes over (aiCall), and a short note says so once. The Pro tools' offers are only for the Pro tools.
+    if (starter.tool === "everyday" && sw !== "too_long") {
+      const s = aiStarter(); if (s) { s.everydayLeft = 0; if (sw === "task") s.freeWeeks = false; try { const t = aiProGet(); t.st = s; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} }
+      const quiet = !!aiProBackup(aiHeldKeys()) || aiDevReady() || (typeof devUsable === "function" && devUsable());
+      if (!auto) { try { aiStarterEverydayOut(quiet); } catch(e) {} }
+      try { scheduleRender(); } catch(e) {}
+      throw Object.assign(aiErr("limit", aiStarterWords().everyday.err), {starter: sw});
+    }
+    if (sw !== "too_long" && sw !== "runs" && sw !== "task") { const s = aiStarter(); if (s) { if (sw === "week") s.weekLeft = 0; else if (sw === "reserve") s[(starter.tool === "paper" ? "paper" : "exam") + "Left"] = 0; else if (sw === "ended") s.ended = true; else if (sw === "used_up") s.sharedLeft = 0; else if (sw === "everyday") s.everydayLeft = 0; try { const t = aiProGet(); t.st = s; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} } }
     const quiet = !!aiProBackup(aiHeldKeys()) || aiDevReady() || (typeof devUsable === "function" && devUsable());
     if (!auto && sw !== "too_long" && sw !== "runs" && sw !== "task") aiStarterOut(sw, quiet);
     try { scheduleRender(); } catch(e) {}

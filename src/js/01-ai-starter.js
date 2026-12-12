@@ -28,6 +28,8 @@ const aiStarterBucket = tool => tool === "exam" || tool === "paper" ? tool : "sh
 function aiStarterRoom(tool){
   const s = aiStarter(); if (!s || !tool) return false;
   const shared = !s.ended && (s.sharedLeft == null || s.sharedLeft > 0) && (s.weekLeft == null || s.weekLeft > 0);
+  // chat and everyday AI: only during the free weeks, while its own small share (and the shared part's week) has room
+  if (tool === "everyday") return !!s.freeWeeks && shared && (s.everydayLeft == null || s.everydayLeft > 0);
   const b = aiStarterBucket(tool);
   return b === "shared" ? shared : ((b === "exam" ? s.examLeft : s.paperLeft) == null || (b === "exam" ? s.examLeft : s.paperLeft) > 0 || shared);
 }
@@ -92,12 +94,14 @@ function aiStarterCard(){
   // the shared part has a weekly limit, so it lasts the 2 months
   const weekLine = s.ended ? "" : `${p(s.weekLeft)}% of this week's left${s.weekResets ? ` · more ${esc(aiStarterDay(s.weekResets))}` : ""}`;
   const saved = s.started && ends ? ` · kept past ${esc(ends)}` : "";
+  // the free weeks: chat and everyday AI, a small part of the shared part
+  const chatRow = s.freeWeeks ? row("st-chat", "Chat in your free weeks", p(s.everydayUsed), "A small part of Any Pro tool, so the Pro tools keep the rest") : "";
   return `<div class="sbai-use st-card" id="stCard">
     <div class="sbai-head"><span class="sbai-ic">${typeof SBAI_STAR !== "undefined" ? SBAI_STAR : ""}</span><b>Starter AI</b><span class="sbai-chip">${total}% used</span></div>
     ${what}<p class="sbai-note st-when">${head}</p>${aiStarterAsOf()}
     <div class="sbai-num">${total}%<small>used in total</small></div>
     <span class="sbai-bar st-main${tone(total)}" role="img" aria-label="Starter AI: ${total}% used in total"><i style="width:${total}%"></i></span>
-    <div class="st-rows">${row("st-shared", "Any Pro tool", p(s.sharedUsed), weekLine)}${showExam ? row("st-exam", "Saved for one exam", p(s.examUsed), "Mock Exam and Prep Plan" + saved) : ""}${showPaper ? row("st-paper", "Saved for one paper", p(s.paperUsed), "Rubric Check" + saved) : ""}</div>
+    <div class="st-rows">${row("st-shared", "Any Pro tool", p(s.sharedUsed), weekLine)}${chatRow}${showExam ? row("st-exam", "Saved for one exam", p(s.examUsed), "Mock Exam and Prep Plan" + saved) : ""}${showPaper ? row("st-paper", "Saved for one paper", p(s.paperUsed), "Rubric Check" + saved) : ""}</div>
     ${s.bonus ? "" : `<p class="sbai-note st-bonus">Add your courses or sync your school for more.</p>`}
     ${s.ended ? `<p class="sbai-note st-end">Your first ${STARTER_MONTHS} months of AI for Pro tools have ended. Everything you made stays yours.</p>` : ""}
     <p class="sbai-note st-pro">Pro gives you about <b>${AI_PRO_X}x</b> as much Studyboard AI Pro, and no limits on Pro tools.</p>
@@ -122,7 +126,7 @@ const aiStarterLineHtml = tool => { const l = aiStarterLine(tool); return l ? `<
 /* After each Starter job: count what was made (on this device), say once that the 2 months have begun, and say once a week a share
    that it just went to 25% or less */
 function aiStarterDone(o, task, before){
-  const s = aiStarter(); if (!s) return;
+  const s = aiStarter(); if (!s || o.tool === "everyday") return;
   stMemSet(m => { const k = o.tool + ":" + task; m.made[k] = (m.made[k] || 0) + 1; });
   const mem = stMem();
   if (!mem.seen.first) { stMemSet(m => { m.seen.first = Date.now(); }); setTimeout(() => { try { toast(`You have AI for Pro tools for your first ${STARTER_MONTHS} months. See how much is left in AI Features.`, null, {label: "See", fn: aiStarterSeeAi}); } catch (e) {} }, 700); return; }
@@ -152,8 +156,15 @@ function aiStarterWords(){
     device: {title: "This Device's AI for Pro Tools Is Used", err: "This device has used its AI for Pro tools this month. Get Pro for much more."},
     pool: {title: "AI for Pro Tools Is Taking a Break", err: "AI for Pro tools is taking a break. It's back soon, and Pro always has it."},
     runs: {title: "That's This One's Free Use for Now", err: "You've used this tool's free uses for now. Get Pro for no limits on Pro tools."},
-    too_long: {title: "That's Too Much in One Go", err: "That's too much for one go. Use fewer or shorter files."}
+    too_long: {title: "That's Too Much in One Go", err: "That's too much for one go. Use fewer or shorter files."},
+    everyday: {title: "That's Your Free Weeks' Chat AI", err: "You've used your free weeks' Studyboard AI Pro for chat. Your Pro tools still have theirs."}
   };
+}
+// Chat and everyday AI on the free weeks is used: one note, once (the device's AI or the student's key carries on when there is one)
+function aiStarterEverydayOut(quiet){
+  const mem = stMem(); if (mem.seen.everyday) return;
+  stMemSet(m => { m.seen.everyday = Date.now(); });
+  toast(quiet ? "You've used your free weeks' Studyboard AI Pro for chat, so chat uses this device's AI now. Your Pro tools still have theirs." : aiStarterWords().everyday.err, null, {label: "See Pro", fn: aiStarterSeePro});
 }
 function aiStarterOut(why, quiet){
   if (quiet || !aiStarter()) return;

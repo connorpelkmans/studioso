@@ -686,8 +686,8 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
   /* Starter AI (STARTER_AI): a new account's first 2 months of AI for the Pro tools, with shares saved for the exam and the paper */
   {
     const DAY = 864e5, SE = {...ENV, STARTER_AI: "1"}, sc = P.starterConfig(SE), c0 = Date.UTC(2027, 2, 1, 12);
-    eq([P.starterConfig({}).on, sc.on, sc.total, sc.base, sc.bonus, sc.exam, sc.paper, sc.week, sc.firstWeek, sc.weekCap, sc.days, sc.device, sc.month],
-      [false, true, 0.10, 0.06, 0.04, 0.025, 0.015, 0.015, 0.025, 0.045, 60, 0.10, 20], "the owner's numbers: off unless STARTER_AI; 6 cents, 10 with the setup bonus; 2.5 exam, 1.5 paper; 1.5 a week (2.5 the first, at most 4.5 rolled over); 60 days; 10 cents a device a month; $20 for all");
+    eq([P.starterConfig({}).on, sc.on, sc.total, sc.base, sc.bonus, sc.exam, sc.paper, sc.week, sc.firstWeek, sc.weekCap, sc.days, sc.device, sc.month, sc.everyday],
+      [false, true, 0.10, 0.06, 0.04, 0.025, 0.015, 0.02, 0.025, 0.045, 60, 0.10, 20, 0.01], "the owner's numbers: off unless STARTER_AI; 6 cents, 10 with the setup bonus; 2.5 exam, 1.5 paper; 2 a week (2.5 the first, at most 4.5 rolled over); 60 days; 10 cents a device a month; $20 for all; 1 cent of chat in the free weeks");
     ok(P.starterConfig({...SE, STARTER_TOTAL_USD: "9", STARTER_BASE_USD: "9", STARTER_BONUS_USD: "9"}).total <= 0.5, "a mistyped setting can't lift it far");
     // (item: the free exam's or paper's id; a reserve is bound to the first item it's spent on)
     const L = (o = {}) => P.starterLimits(sc, c0, Object.assign({item: "ex1"}, o));
@@ -704,16 +704,16 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     // the ledger on its own
     let clock = c0;
     const S = () => new P.Starter(mem(), () => clock), run = async (s, cost, bucket, lim, actual = cost) => { const g = await s.reserve(cost, bucket, lim); if (g.ok) await s.settle(g.id, actual); clock += 61000; return g; };
-    { // weekly: 2.5 cents the first week, then 1.5; what's left rolls over to at most 4.5; a job may take the week past it (carried on)
+    { // weekly: 2.5 cents the first week, then 2; what's left rolls over to at most 4.5; a job may take the week past it (carried on)
       const s = S(), lim = L({bonus: true}); clock = c0;
       let n = 0; while ((await run(s, 5000, "shared", lim)).ok) n++;
       eq(n, 5, "the first week: 2.5 cents of shared AI (five half-cent jobs)");
       eq((await s.reserve(1000, "shared", lim)).reason, "week", "then 'week'");
       const st0 = await s.status(lim); eq([st0.weekLeft, st0.sharedUsed, st0.totalUsed, st0.examLeft], [0, 42, 25, 100], "status: this week's 0% left, 42% of the shared part used, 25% of all");
       clock = c0 + 7 * DAY + 1000; n = 0; while ((await run(s, 5000, "shared", lim)).ok) n++;
-      eq(n, 3, "the next week: 1.5 cents");
+      eq(n, 4, "the next week: 2 cents");
       clock = c0 + 21 * DAY + 1000; n = 0; while ((await run(s, 5000, "shared", lim)).ok) n++;
-      eq(n, 4, "a quiet week rolls over (3 cents this week), but the shared part (6 cents, 4 used) runs out first: four jobs");
+      eq(n, 3, "a quiet week rolls over (4 cents this week), but the shared part (6 cents, 4.5 used) runs out first: three jobs");
     }
     { // rollover never past 4.5 cents
       const s = S(), lim = L({bonus: true}); clock = c0 + 70 * DAY; // (unused weeks: the window starts at first use, so start now)
@@ -728,8 +728,8 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
       eq((await s.reserve(10, "shared", lim)).reason, "week", "the week is used");
       const s3 = S(); clock = c0; await run(s3, 24000, "shared", lim, 24000); await run(s3, 12000, "shared", lim, 12000);   // 3.6 cents: 1.1 over
       clock = c0 + 7 * DAY + 1000;
-      await run(s3, 4000, "shared", lim, 4000);
-      eq((await s3.reserve(10, "shared", lim)).reason, "week", "the next week has only what's left after the overrun (0.4 of its 1.5 cents)");
+      await run(s3, 9000, "shared", lim, 9000);
+      eq((await s3.reserve(10, "shared", lim)).reason, "week", "the next week has only what's left after the overrun (0.9 of its 2 cents)");
     }
     { // the reserves
       const s = S(), lim = L(); clock = c0;
@@ -800,6 +800,28 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     eq((await J(await call(Hs, sj(), {env: SE}))).j.error, "not_pro", "not without the app's device id");
     for (const t of ["chat", "assist", "agent", "plan", "news", "remote", "nonsense"]) { clock += 61000; eq((await J(await call(Hs, job({task: t}), {env: SE, headers: DEV("s7")}))).j.error, "not_pro", `'${t}' isn't a Pro tool's step: refused`); }
     clock += 61000; eq((await J(await call(Hs, sj({auto: true}), {env: SE, headers: DEV("s7")}))).j.error, "not_pro", "nothing automatic");
+    eq((await J(await call(Hs, job({task: "chat"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "everyday"}, DEV("s7"))}))).j.error, "not_pro", "chat sent as everyday AI outside the free weeks: refused");
+    // the free weeks (TRIAL_AI off): Starter AI covers chat and everyday AI too, at most 1 cent of the shared part, never anything automatic
+    { const fwEnd = new Date(clock + 9 * DAY).toISOString(), EV = d => Object.assign({"X-Studyboard-Tool": "everyday"}, DEV(d));
+      const Hf = SH(20, {trialEnd: fwEnd}); clock += 61000;
+      x = await J(await call(Hf, null, {path: "/v1/status", method: "GET", env: SE, headers: DEV("f1")}));
+      eq([x.j.tier, x.j.freeWeeks, x.j.everydayLeft, x.j.everydayUsed], ["starter", true, 100, 0], "status on the free weeks: Starter AI, and all of the chat share left");
+      clock += 61000; x = await J(await call(Hf, job({task: "chat"}), {env: SE, headers: EV("f1")}));
+      eq([x.s, x.j.data], [200, {ok: 1}], "chat on the free weeks runs on Starter AI");
+      const v20 = await Hf.ledger().status(P.starterLimits(sc, c0, {freeWeeks: true}));
+      ok(v20.everydayUsed > 0 && v20.sharedUsed > 0 && v20.examUsed === 0, "charged to the shared part, counted as chat, never to the exam share");
+      clock += 61000; eq((await J(await call(Hf, job({task: "chat", auto: true}), {env: SE, headers: EV("f1")}))).j.error, "not_pro", "nothing automatic, even on the free weeks");
+      // big chats until the chat share is used: then 'everyday', while the Pro tools still have the rest of the shared part
+      Hf.reply = () => ({content: [{type: "text", text: JSON.stringify({ok: 1})}], stop_reason: "end_turn", usage: {input_tokens: 1000, output_tokens: 8000}});
+      let why = "", n = 0; for (let k = 0; k < 8 && !why; k++) { clock += 61000; const y = await J(await call(Hf, job({task: "chat"}), {env: SE, headers: EV("f1")})); if (y.s === 200) n++; else why = y.j.error; }
+      eq(why, "everyday", "once the chat share is used: 'everyday' (after " + n + " more)");
+      Hf.reply = () => ({content: [{type: "text", text: JSON.stringify({ok: 1})}], stop_reason: "end_turn", usage: {input_tokens: 1000, output_tokens: 200}});
+      clock += 61000; x = await J(await call(Hf, sj(), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "capture"}, DEV("f1"))}));
+      eq(x.s, 200, "and a Pro tool's AI step still runs from the shared part");
+      eq([x.j.everydayLeft, x.j.freeWeeks], [0, true], "the status says the chat share is used");
+      const Hg = SH(21, {trialEnd: new Date(clock - DAY).toISOString()}); clock += 61000;
+      eq((await J(await call(Hg, job({task: "chat"}), {env: SE, headers: EV("g1")}))).j.error, "not_pro", "after the free weeks: chat is refused again");
+    }
     for (const path of ["/v1/transcribe", "/v1/embed", "/v1/youtube"]) eq((await J(await call(Hs, {}, {path, env: SE, headers: DEV("s7")}))).j.error, "not_pro", `${path} stays Pro`);
     // the exam share through the whole path, and the setup bonus checked by the Worker
     Hs = SH(8); clock += 61000; x = await J(await call(Hs, job({task: "quiz"}), {env: SE, headers: Object.assign({"X-Studyboard-Tool": "exam", "X-Studyboard-Item": "exam-1"}, DEV("s8"))}));
@@ -983,7 +1005,7 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
       const lim0 = L({bonus: true});
       // two tabs or devices at the week limit, at the same moment: the ledger runs one at a time, so only what fits is let through
       { const s = S(); clock = c0; let n = 0; while ((await run(s, 5000, "shared", lim0)).ok) n++; clock = c0 + 7 * DAY + 1000;
-        for (let k = 0; k < 2; k++) await run(s, 5000, "shared", lim0);
+        for (let k = 0; k < 3; k++) await run(s, 5000, "shared", lim0);
         const both = await Promise.all([s.reserve(5000, "shared", lim0), s.reserve(5000, "shared", lim0)]);
         eq(both.map(g => g.ok), [true, false], "two jobs at once with room for one: exactly one goes through, the other is told 'week'");
         eq(both[1].reason, "week", "(the second is refused with this week's limit)");

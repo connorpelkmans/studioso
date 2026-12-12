@@ -4576,7 +4576,7 @@ function aiProSet(j){
   if (next.st && prev.st) { try { aiStarterChanged(prev.st, next.st); } catch(e) {} }
 }
 // The Starter AI fields of a status answer: whole percentages and dates only
-const AI_STARTER_KEYS = ["started", "windowStarts", "windowEnds", "ended", "bonus", "totalUsed", "totalLeft", "sharedUsed", "sharedLeft", "weekLeft", "weekResets", "examUsed", "examLeft", "paperUsed", "paperLeft"];
+const AI_STARTER_KEYS = ["started", "windowStarts", "windowEnds", "ended", "bonus", "totalUsed", "totalLeft", "sharedUsed", "sharedLeft", "weekLeft", "weekResets", "examUsed", "examLeft", "paperUsed", "paperLeft", "freeWeeks", "everydayUsed", "everydayLeft"];
 function aiStarterPick(j){ const o = {}; AI_STARTER_KEYS.forEach(k => { if (j[k] !== undefined) o[k] = j[k]; }); return o; }
 // This install's device id (the same one Your Devices uses), sent to Studyboard AI as X-Studyboard-Device: on the free weeks the
 // allowance is kept per device as well as per account, so a second account on the same device shares it. The server keeps only a hash.
@@ -4889,9 +4889,11 @@ function aiCfg(tool){
     if (aiDevReady()) return {provider: "device", model: DEVAI.kind, keys, key: "device", backup: true};
     return {provider: "studyboard", model: "studyboard", keys, key: "studyboard"};
   }
-  // Starter AI (a new account's first 2 months): only a Pro tool's AI step, while its share has room; then the student's own key or
-  // the AI on this device, as below, and so offline too (the server keeps the real limits: this only picks where the job goes)
-  if (tool && !raw.ownKey && navigator.onLine !== false && aiStarterRoom(tool)) return {provider: "studyboard", model: "studyboard", keys, key: "studyboard", starter: tool};
+  // Starter AI (a new account's first 2 months): a Pro tool's AI step, while its share has room; during the free weeks also chat and
+  // everyday AI (no tool: "everyday", its own small share); then the student's own key or the AI on this device, as below, and so
+  // offline too (the server keeps the real limits: this only picks where the job goes). Automatic AI never runs on it (autoState)
+  const stTool = tool || "everyday";
+  if (!raw.ownKey && navigator.onLine !== false && aiStarterRoom(stTool)) return {provider: "studyboard", model: "studyboard", keys, key: "studyboard", starter: stTool};
   // No key and no Studyboard AI Pro: the AI built into this device (Chrome, or Apple's in the iPhone app), when it has one (01-ai-device.js)
   if (!keys[provider] && devUsable()) return {provider: "device", model: DEVAI.kind, keys, key: "device"};
   return {provider, model, keys, key: keys[provider]};
@@ -5449,9 +5451,18 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
   // student's own key or this device's AI takes over when there is one (aiCall), otherwise the limit moment (01-ai-starter.js)
   if (starter && !own && (res.status === 402 || res.status === 413 || j.starter || (res.status === 403 && j.error === "not_pro" && j.on))) {
     // not_pro here: Starter AI doesn't run this job (an AI server older than the app): nothing is used up, nothing to offer
-    const sw = j.starter || (["week", "used_up", "reserve", "ended", "device", "pool", "runs"].includes(j.error) ? j.error : j.error === "not_pro" ? "task" : j.error === "today" ? "week" : res.status === 413 ? "too_long" : "used_up");
+    const sw = j.starter || (["week", "used_up", "reserve", "ended", "device", "pool", "runs", "everyday"].includes(j.error) ? j.error : j.error === "not_pro" ? "task" : j.error === "today" ? "week" : res.status === 413 ? "too_long" : "used_up");
     const W = aiStarterWords()[sw] || aiStarterWords().used_up;
-    if (sw !== "too_long" && sw !== "runs" && sw !== "task") { const s = aiStarter(); if (s) { if (sw === "week") s.weekLeft = 0; else if (sw === "reserve") s[(starter.tool === "paper" ? "paper" : "exam") + "Left"] = 0; else if (sw === "ended") s.ended = true; else if (sw === "used_up") s.sharedLeft = 0; try { const t = aiProGet(); t.st = s; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} } }
+    // chat and everyday AI (the free weeks only): whatever the reason, it's done for now; the student's own key or this device's
+    // AI takes over (aiCall), and a short note says so once. The Pro tools' offers are only for the Pro tools.
+    if (starter.tool === "everyday" && sw !== "too_long") {
+      const s = aiStarter(); if (s) { s.everydayLeft = 0; if (sw === "task") s.freeWeeks = false; try { const t = aiProGet(); t.st = s; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} }
+      const quiet = !!aiProBackup(aiHeldKeys()) || aiDevReady() || (typeof devUsable === "function" && devUsable());
+      if (!auto) { try { aiStarterEverydayOut(quiet); } catch(e) {} }
+      try { scheduleRender(); } catch(e) {}
+      throw Object.assign(aiErr("limit", aiStarterWords().everyday.err), {starter: sw});
+    }
+    if (sw !== "too_long" && sw !== "runs" && sw !== "task") { const s = aiStarter(); if (s) { if (sw === "week") s.weekLeft = 0; else if (sw === "reserve") s[(starter.tool === "paper" ? "paper" : "exam") + "Left"] = 0; else if (sw === "ended") s.ended = true; else if (sw === "used_up") s.sharedLeft = 0; else if (sw === "everyday") s.everydayLeft = 0; try { const t = aiProGet(); t.st = s; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} } }
     const quiet = !!aiProBackup(aiHeldKeys()) || aiDevReady() || (typeof devUsable === "function" && devUsable());
     if (!auto && sw !== "too_long" && sw !== "runs" && sw !== "task") aiStarterOut(sw, quiet);
     try { scheduleRender(); } catch(e) {}
@@ -7922,6 +7933,8 @@ const aiStarterBucket = tool => tool === "exam" || tool === "paper" ? tool : "sh
 function aiStarterRoom(tool){
   const s = aiStarter(); if (!s || !tool) return false;
   const shared = !s.ended && (s.sharedLeft == null || s.sharedLeft > 0) && (s.weekLeft == null || s.weekLeft > 0);
+  // chat and everyday AI: only during the free weeks, while its own small share (and the shared part's week) has room
+  if (tool === "everyday") return !!s.freeWeeks && shared && (s.everydayLeft == null || s.everydayLeft > 0);
   const b = aiStarterBucket(tool);
   return b === "shared" ? shared : ((b === "exam" ? s.examLeft : s.paperLeft) == null || (b === "exam" ? s.examLeft : s.paperLeft) > 0 || shared);
 }
@@ -7986,12 +7999,14 @@ function aiStarterCard(){
   // the shared part has a weekly limit, so it lasts the 2 months
   const weekLine = s.ended ? "" : `${p(s.weekLeft)}% of this week's left${s.weekResets ? ` · more ${esc(aiStarterDay(s.weekResets))}` : ""}`;
   const saved = s.started && ends ? ` · kept past ${esc(ends)}` : "";
+  // the free weeks: chat and everyday AI, a small part of the shared part
+  const chatRow = s.freeWeeks ? row("st-chat", "Chat in your free weeks", p(s.everydayUsed), "A small part of Any Pro tool, so the Pro tools keep the rest") : "";
   return `<div class="sbai-use st-card" id="stCard">
     <div class="sbai-head"><span class="sbai-ic">${typeof SBAI_STAR !== "undefined" ? SBAI_STAR : ""}</span><b>Starter AI</b><span class="sbai-chip">${total}% used</span></div>
     ${what}<p class="sbai-note st-when">${head}</p>${aiStarterAsOf()}
     <div class="sbai-num">${total}%<small>used in total</small></div>
     <span class="sbai-bar st-main${tone(total)}" role="img" aria-label="Starter AI: ${total}% used in total"><i style="width:${total}%"></i></span>
-    <div class="st-rows">${row("st-shared", "Any Pro tool", p(s.sharedUsed), weekLine)}${showExam ? row("st-exam", "Saved for one exam", p(s.examUsed), "Mock Exam and Prep Plan" + saved) : ""}${showPaper ? row("st-paper", "Saved for one paper", p(s.paperUsed), "Rubric Check" + saved) : ""}</div>
+    <div class="st-rows">${row("st-shared", "Any Pro tool", p(s.sharedUsed), weekLine)}${chatRow}${showExam ? row("st-exam", "Saved for one exam", p(s.examUsed), "Mock Exam and Prep Plan" + saved) : ""}${showPaper ? row("st-paper", "Saved for one paper", p(s.paperUsed), "Rubric Check" + saved) : ""}</div>
     ${s.bonus ? "" : `<p class="sbai-note st-bonus">Add your courses or sync your school for more.</p>`}
     ${s.ended ? `<p class="sbai-note st-end">Your first ${STARTER_MONTHS} months of AI for Pro tools have ended. Everything you made stays yours.</p>` : ""}
     <p class="sbai-note st-pro">Pro gives you about <b>${AI_PRO_X}x</b> as much Studyboard AI Pro, and no limits on Pro tools.</p>
@@ -8016,7 +8031,7 @@ const aiStarterLineHtml = tool => { const l = aiStarterLine(tool); return l ? `<
 /* After each Starter job: count what was made (on this device), say once that the 2 months have begun, and say once a week a share
    that it just went to 25% or less */
 function aiStarterDone(o, task, before){
-  const s = aiStarter(); if (!s) return;
+  const s = aiStarter(); if (!s || o.tool === "everyday") return;
   stMemSet(m => { const k = o.tool + ":" + task; m.made[k] = (m.made[k] || 0) + 1; });
   const mem = stMem();
   if (!mem.seen.first) { stMemSet(m => { m.seen.first = Date.now(); }); setTimeout(() => { try { toast(`You have AI for Pro tools for your first ${STARTER_MONTHS} months. See how much is left in AI Features.`, null, {label: "See", fn: aiStarterSeeAi}); } catch (e) {} }, 700); return; }
@@ -8046,8 +8061,15 @@ function aiStarterWords(){
     device: {title: "This Device's AI for Pro Tools Is Used", err: "This device has used its AI for Pro tools this month. Get Pro for much more."},
     pool: {title: "AI for Pro Tools Is Taking a Break", err: "AI for Pro tools is taking a break. It's back soon, and Pro always has it."},
     runs: {title: "That's This One's Free Use for Now", err: "You've used this tool's free uses for now. Get Pro for no limits on Pro tools."},
-    too_long: {title: "That's Too Much in One Go", err: "That's too much for one go. Use fewer or shorter files."}
+    too_long: {title: "That's Too Much in One Go", err: "That's too much for one go. Use fewer or shorter files."},
+    everyday: {title: "That's Your Free Weeks' Chat AI", err: "You've used your free weeks' Studyboard AI Pro for chat. Your Pro tools still have theirs."}
   };
+}
+// Chat and everyday AI on the free weeks is used: one note, once (the device's AI or the student's key carries on when there is one)
+function aiStarterEverydayOut(quiet){
+  const mem = stMem(); if (mem.seen.everyday) return;
+  stMemSet(m => { m.seen.everyday = Date.now(); });
+  toast(quiet ? "You've used your free weeks' Studyboard AI Pro for chat, so chat uses this device's AI now. Your Pro tools still have theirs." : aiStarterWords().everyday.err, null, {label: "See Pro", fn: aiStarterSeePro});
 }
 function aiStarterOut(why, quiet){
   if (quiet || !aiStarter()) return;
@@ -10963,7 +10985,8 @@ function autoState(){
   // Free Gemini for automatic AI when the student has a key, except on Studyboard AI Pro (paid Pro), where their key is only the backup
   // The free weeks' small daily share of Studyboard AI Pro is kept for what the student asks: automatic AI never uses it (their
   // free Gemini key still can)
-  const trialSb = c.provider === "studyboard" && typeof aiProTrial === "function" && aiProTrial();
+  // (Starter AI, chat included in the free weeks, is the same: never anything automatic)
+  const trialSb = c.provider === "studyboard" && ((typeof aiProTrial === "function" && aiProTrial()) || !!c.starter);
   const cfg = (c.provider !== "studyboard" || trialSb) && !c.backup && raw.autoModel !== "default" && c.keys.gemini ? {provider: "gemini", model: "auto", keys: c.keys, key: c.keys.gemini} : c;
   // (Today's Plan uses the app's own ranking then: everything automatic AI adds only shows while it's on, so a once-a-day
   // update would vanish by the next day. It starts with Pro.)
@@ -17184,11 +17207,13 @@ async function ciFromLibrary(q, say){
   }).filter(Boolean);
 }
 // The icon library first. When nothing in it really fits, Studyboard AI Pro draws one of its own in the app's icon style; other
-// AI only picks from the library (drawing a good icon takes Studyboard AI Pro's own model)
+// AI only picks from the library (drawing a good icon takes Studyboard AI Pro's own model). Starter AI picks from the library too:
+// drawing costs a good part of a week's share, which is kept for the Pro tools
+const ciCanDraw = () => { try { const c = aiCfg("icon"); return aiSbMode(c) && !c.starter; } catch (e) { return false; } };
 async function ciDraw(q, col, say){
   let lib = [];
   try { lib = await ciFromLibrary(q, say); } catch (e) { console.warn("icon library", e); }
-  const sb = (() => { try { return aiSbMode(aiCfg("icon")); } catch (e) { return false; } })();
+  const sb = ciCanDraw();
   if (!sb || (lib.length && lib[0].fits)) return lib;
   const own = await ciDrawFree(q, col, say).catch(e => { console.warn("icon draw", e); return []; });
   return own.length ? own : lib;
@@ -17269,7 +17294,7 @@ hook("act", (act, el) => {
     const say = t => { if (out) out.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${esc(t)}`; };
     const col = (getComputedStyle($("#ciGrid") || document.body).getPropertyValue("--c") || "").trim() || "#3B6FE0";
     ciDraw(q, col, say).then(cands => {
-      if (!cands.length) { const sb = (() => { try { return aiSbMode(aiCfg("icon")); } catch (e) { return false; } })(); if (out) out.textContent = sb ? "That didn't come out right. Try again, or describe it a little differently." : "No icon in the library matches that. Try other words. With Studyboard AI Pro, it can draw one for you."; return; }
+      if (!cands.length) { const sb = ciCanDraw(); if (out) out.textContent = sb ? "That didn't come out right. Try again, or describe it a little differently." : "No icon in the library matches that. Try other words. With Pro, Studyboard AI Pro can draw one for you."; return; }
       ciCands = cands; ciPending = cands[0];
       if (out) out.innerHTML = cands.map((c, k) => `<button type="button" class="ci-cand${k ? "" : " on"}" data-act="ci-ai-pick" data-id="${k}" aria-pressed="${!k}" title="${esc(c.name)}"><span class="g2-ring ci-ai-ring" style="--c:${esc(col)}"><svg class="ci-svg" viewBox="${c.vb}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${c.svg}</svg></span><span>${esc(c.name)}</span></button>`).join("") + (ciCredit(cands));
       if (use) use.hidden = false;

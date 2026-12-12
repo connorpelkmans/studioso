@@ -57,6 +57,7 @@ const STUB = () => {
     starter: k => { if (!W.ledgers.has(k)) W.ledgers.set(k, new P.Starter(mem(), () => Date.now() + W.skew)); return W.ledgers.get(k); },
     claim: async (t, uid) => "u:" + uid,
     setup: async () => W.setup,
+    trialEnd: async () => W.trialEnd || "",
     claude: {create: async req => { W.sent.push(req); return {content: [{type: "text", text: JSON.stringify(W.reply(req))}], stop_reason: "end_turn", usage: {input_tokens: 3000, output_tokens: 1500}}; }, count: async () => 4000}
   };
   const html = require("../scripts/csp").apply(require("../scripts/app-files").source().replace('const AI_PRO = "https://ai.studyboardapp.com";', `const AI_PRO = "${PRO}";`));
@@ -281,6 +282,25 @@ const STUB = () => {
     await C.page.evaluate(() => { localStorage.setItem("studyboard:offerPopAt", "0"); localStorage.removeItem("studyboard:pace"); localStorage.setItem("studyboard:proShownAt", "0"); window.__SB_STARTER.out("week"); });
     await C.page.waitForSelector("#qod .st-pop.st-week, #qod.st-week"); await shot(C.page, "weekly-popup-phone");
     await C.ctx.close();
+
+    // 12. The free weeks (TRIAL_AI off): Starter AI also covers chat and everyday AI, with its own small share; never anything automatic
+    { W.ledgers.clear(); W.tier = "none"; W.trialEnd = new Date(Date.now() + 9 * DAY).toISOString(); const replyWas = W.reply; W.reply = () => ({ok: 1});
+      const G = await device(); await refresh(G.page); await G.page.waitForTimeout(300);
+      const c0 = await G.page.evaluate(() => ({p: __SB_STARTER.cfg().provider, s: __SB_STARTER.cfg().starter, st: __SB_STARTER.get()}));
+      ok(c0.p === "studyboard" && c0.s === "everyday" && c0.st.freeWeeks === true && c0.st.everydayLeft === 100, "on the free weeks, chat and everyday AI go to Starter AI: " + JSON.stringify({p: c0.p, s: c0.s}));
+      const n0 = G.ctx.calls.length;
+      const r = await G.page.evaluate(() => __SB_STARTER.call({task: "chat", system: "You help.", parts: [{text: "What is due?"}], schema: {type: "OBJECT", properties: {ok: {type: "INTEGER"}}, required: ["ok"]}}).then(x => x.data, e => "error: " + e.message));
+      const sent = G.ctx.calls.slice(n0).find(c => c.path === "/v1/ai");
+      ok(r && r.ok === 1 && sent && sent.h["x-studyboard-tool"] === "everyday", "a chat ran on Studyboard AI Pro, sent as everyday AI: " + JSON.stringify(r));
+      await openAi(G.page); const card = await txt(G.page, "#stCard");
+      ok(/Chat in your free weeks: \d+% used/.test(card), "the card shows the free weeks' chat share: " + card.slice(0, 200));
+      // the chat share used: the device's AI (or nothing) takes over; the Pro tools keep theirs
+      await setSt(G.page, {everydayLeft: 0});
+      ok(await G.page.evaluate(() => __SB_STARTER.cfg().provider !== "studyboard" && __SB_STARTER.cfg("exam").provider === "studyboard"), "with the chat share used, chat leaves Starter AI while Mock Exam keeps it");
+      // the free weeks over: chat is off Starter AI again
+      W.trialEnd = ""; await refresh(G.page); await G.page.waitForTimeout(300);
+      ok(await G.page.evaluate(() => !__SB_STARTER.get().freeWeeks && __SB_STARTER.cfg().provider !== "studyboard"), "after the free weeks, chat is back on this device's AI");
+      await G.ctx.close(); W.reply = replyWas; }
 
     // 11. When things change under the student (the owner's list)
     W.ledgers.clear(); W.tier = "none";

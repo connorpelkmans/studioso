@@ -109,7 +109,9 @@ export async function planOf(token, uid, env, fetchFn = fetch, now = Date.now())
   if (seen.size > 4000) seen.clear();
   seen.set("p:" + token, { v, until: now + 2 * 60000 });
   // when the free weeks end (for the day's allowance on them): read with the same row
-  seen.set("tu:" + token, { v: v === "trial" ? String(rows[0].trial_until || "") : "", until: now + 2 * 60000 });
+  // (also with the free weeks' taste off: Starter AI covers chat and everyday AI while they last)
+  const fw = rows[0] && rows[0].source === "welcome" && Date.parse(rows[0].trial_until) > now;
+  seen.set("tu:" + token, { v: v === "trial" || (v === "none" && fw) ? String(rows[0].trial_until || "") : "", until: now + 2 * 60000 });
   return v;
 }
 // When this student's free weeks end (ISO), from the row planOf just read; "" when they aren't on them
@@ -246,7 +248,7 @@ export const POOL_ID = POOLS.trial.id, STARTER_POOL_ID = POOLS.starter.id;
      Writing Studio, on the free paper). Those tools spend their reserve first, then the shared part; other tools never touch a
      reserve. A reserve outlives the window until its exam or paper is done (the app sends its due date as X-Studyboard-Item-Due;
      usable until the day after, and never past 180 days after the account was made).
-   - The shared part (the budget less the reserves: 2 cents, or 6 with the bonus) allows STARTER_WEEK_USD (1.5 cents) a week,
+   - The shared part (the budget less the reserves: 2 cents, or 6 with the bonus) allows STARTER_WEEK_USD (2 cents) a week,
      STARTER_FIRST_WEEK_USD (2.5 cents) in the first week; what isn't used rolls over, but a week never has more than
      STARTER_WEEK_CAP_USD (4.5 cents). Weeks are 7 days from the window's start (before it, the first week). A job starts while
      the week has room; one that takes the week past it is carried into the next. Reserve spending never counts toward the week,
@@ -259,7 +261,7 @@ export function starterConfig(env) {
   const total = numIn(env.STARTER_TOTAL_USD, 0.10, 0, 0.5), base = Math.min(total, numIn(env.STARTER_BASE_USD, 0.06, 0, 0.5));
   const exam = Math.min(base, numIn(env.STARTER_EXAM_USD, 0.025, 0, 0.5)), paper = Math.min(base - exam, numIn(env.STARTER_PAPER_USD, 0.015, 0, 0.5));
   return { on: String(env.STARTER_AI || "") === "1", days: Math.round(numIn(env.STARTER_DAYS, 60, 1, 120)), total, base, bonus: Math.max(0, Math.min(total - base, numIn(env.STARTER_BONUS_USD, 0.04, 0, 0.5))), exam, paper,
-    week: numIn(env.STARTER_WEEK_USD, 0.015, 0, 0.5), firstWeek: numIn(env.STARTER_FIRST_WEEK_USD, 0.025, 0, 0.5), weekCap: numIn(env.STARTER_WEEK_CAP_USD, 0.045, 0, 0.5),
+    week: numIn(env.STARTER_WEEK_USD, 0.02, 0, 0.5), everyday: numIn(env.STARTER_EVERYDAY_USD, 0.01, 0, 0.5), firstWeek: numIn(env.STARTER_FIRST_WEEK_USD, 0.025, 0, 0.5), weekCap: numIn(env.STARTER_WEEK_CAP_USD, 0.045, 0, 0.5),
     device: numIn(env.STARTER_DEVICE_USD, 0.10, 0, 0.5), month: numIn(env.STARTER_MONTH_USD, 20, 0, 500),
     pool: String(env.STARTER_POOL_USD == null ? "" : env.STARTER_POOL_USD).trim() === "" ? 0 : numIn(env.STARTER_POOL_USD, 0, 0, 5) };
 }
@@ -274,7 +276,7 @@ export const STARTER_TASKS = new Set(["quiz", "quiz-light", "grade", "examplan",
 export const STARTER_RESERVES = { exam: new Set(["quiz", "grade", "examplan", "topics"]), paper: new Set(["rubric"]) };
 export const starterBucket = (tool, task) => { const t = String(tool || "").trim().toLowerCase(); return STARTER_RESERVES[t] && STARTER_RESERVES[t].has(String(task || "")) ? t : "shared"; };
 // The tool's name as the owner's totals keep it (a short known word, or "other")
-export const STARTER_TOOLS = ["exam", "paper", "present", "capture", "photo", "tutor", "solve", "teach", "quiz", "cards", "notes", "week", "icon"];
+export const STARTER_TOOLS = ["exam", "paper", "present", "capture", "photo", "tutor", "solve", "teach", "quiz", "cards", "notes", "week", "icon", "everyday"];
 export const starterTool = raw => { const t = String(raw || "").trim().toLowerCase(); return STARTER_TOOLS.includes(t) ? t : t ? "other" : "none"; };
 // A date the app sent (YYYY-MM-DD or ISO), as ms; NaN when it isn't one
 const dateMs = v => { const s = String(v || "").trim(); return /^\d{4}-\d{2}-\d{2}/.test(s) && s.length <= 40 ? Date.parse(s.length === 10 ? s + "T00:00:00Z" : s) : NaN; };
@@ -289,6 +291,8 @@ export function starterLimits(sc, created, o = {}) {
   const total = micro(budget), exam = micro(sc.exam), paper = micro(sc.paper);
   return { created, days: sc.days, bonus: !!o.bonus, item: STARTER_ITEM.test(String(o.item || "")) ? String(o.item) : "", totalMicro: total, examMicro: exam, paperMicro: paper, sharedMicro: Math.max(0, total - exam - paper),
     weekMicro: micro(sc.week), firstWeekMicro: micro(sc.firstWeek), weekCapMicro: micro(sc.weekCap),
+    // the free weeks (o.freeWeeks): chat and everyday AI too, from the shared part, at most everydayMicro of it
+    freeWeeks: !!o.freeWeeks, everydayMicro: micro(sc.everyday || 0),
     termStart: Number.isFinite(term) ? clampMs(term, created, created + STARTER_TERM_MAX_DAYS * DAY_MS) : 0,
     // a reserve after the window: until the day after its exam or paper is due, never past 180 days
     reserveUntil: Number.isFinite(due) ? clampMs(due + DAY_MS, created, created + STARTER_MAX_DAYS * DAY_MS) : 0,
@@ -305,11 +309,11 @@ export class Starter {
   constructor(storage, now = () => Date.now()) { this.s = storage; this.now = now; let q = Promise.resolve(); this.one = fn => { const r = q.then(fn, fn); q = r.catch(() => {}); return r; }; }
   async read() {
     const [gone, v0] = await Promise.all([this.s.get("gone"), this.s.get("starter")]), now = this.now(), v = v0 && typeof v0 === "object" ? v0 : {};
-    return { gone: !!gone, now, exam: Math.max(0, Number(v.exam) || 0), paper: Math.max(0, Number(v.paper) || 0), shared: Math.max(0, Number(v.shared) || 0),
+    return { gone: !!gone, now, exam: Math.max(0, Number(v.exam) || 0), paper: Math.max(0, Number(v.paper) || 0), shared: Math.max(0, Number(v.shared) || 0), everyday: Math.max(0, Number(v.everyday) || 0),
       weeks: v.weeks && typeof v.weeks === "object" ? { ...v.weeks } : {}, start: Number(v.start) || 0, why: v.why || "", end: Number(v.end) || 0, born: Number(v.born) || 0, bonus: !!v.bonus, rolled: !!v.rolled, claimed: !!v.claimed, items: v.items && typeof v.items === "object" ? { ...v.items } : {},
       cohort: v.cohort && typeof v.cohort === "object" ? { ...v.cohort } : {}, flying: (v.flying || []).filter(f => now - f.at < 15 * 60000), stale: (v.flying || []).filter(f => now - f.at >= 15 * 60000), hits: (v.hits || []).filter(t => now - t < 60000) };
   }
-  write(r) { return this.s.put("starter", { exam: r.exam, paper: r.paper, shared: r.shared, weeks: r.weeks, start: r.start, why: r.why, end: r.end, born: r.born, bonus: r.bonus, rolled: r.rolled, claimed: r.claimed, items: r.items, cohort: r.cohort, flying: r.flying.concat(r.stale), hits: r.hits }); }
+  write(r) { return this.s.put("starter", { exam: r.exam, paper: r.paper, shared: r.shared, everyday: r.everyday, weeks: r.weeks, start: r.start, why: r.why, end: r.end, born: r.born, bonus: r.bonus, rolled: r.rolled, claimed: r.claimed, items: r.items, cohort: r.cohort, flying: r.flying.concat(r.stale), hits: r.hits }); }
   // The window's start: fixed at the first spend; until then, what it would be if the student used it now
   static startOf(r, lim) {
     if (r.start) return { start: r.start, why: r.why || "first" };
@@ -339,8 +343,11 @@ export class Starter {
     // a reserve is bound to one item (the free exam, the free paper): the first one it's spent on; any other item, or none, spends the shared part
     const bound = bk => !!lim.item && (!r.items[bk] || r.items[bk] === lim.item);
     const w = Starter.where(r, lim), b = (bucket === "exam" || bucket === "paper") && w.resOpen && bound(bucket) ? bucket : "", left = b ? Math.max(0, lim[b + "Micro"] - r[b]) : 0;
-    const fromRes = Math.min(cost, left), fromShared = cost - fromRes;
+    const fromRes = Math.min(cost, left), fromShared = cost - fromRes, ev = bucket === "everyday";
     if (!w.open && !w.resOpen) return { ok: false, reason: "ended" };
+    // chat and everyday AI (the free weeks only): their own small limit inside the shared part, so the Pro tools keep the rest
+    // (like the week: a job starts while there's room left, and what it really costs is settled after)
+    if (ev && (!lim.freeWeeks || r.everyday >= lim.everydayMicro)) return { ok: false, reason: "everyday" };
     if (fromShared > 0) {
       if (!w.open) return { ok: false, reason: b ? "reserve" : "ended" };
       if (r.shared + fromShared > lim.sharedMicro || r.exam + r.paper + r.shared + cost > lim.totalMicro) return { ok: false, reason: b && left < cost ? "reserve" : "used_up", spilled: !!b };
@@ -351,7 +358,8 @@ export class Starter {
     const id = crypto.randomUUID();
     if (!r.start) { r.start = w.start; r.why = w.why; r.end = w.end; try { if (this.s.setAlarm) await this.s.setAlarm(w.end); } catch (e) {} }
     if (lim.bonus) r.bonus = true;
-    r.flying.push({ id, at: r.now, b, res: fromRes, sh: fromShared, w: w.i }); r.hits.push(r.now);
+    r.flying.push({ id, at: r.now, b, res: fromRes, sh: fromShared, w: w.i, ...(ev ? { ev: 1 } : {}) }); r.hits.push(r.now);
+    if (ev) r.everyday += fromShared;
     if (b) { r[b] += fromRes; if (fromRes > 0 && !r.items[b]) r.items[b] = lim.item; }
     r.shared += fromShared; if (fromShared) r.weeks[w.i] = (Number(r.weeks[w.i]) || 0) + fromShared;
     await this.write(r);
@@ -363,7 +371,7 @@ export class Starter {
     if (!f || r.gone) return false;
     const real = Number.isFinite(actual) ? Math.max(0, Math.min(Math.ceil(actual), f.res + f.sh)) : f.res + f.sh, toRes = Math.min(real, f.res), toSh = real - toRes;
     if (f.b) r[f.b] = Math.max(0, r[f.b] + toRes - f.res);
-    r.shared = Math.max(0, r.shared + toSh - f.sh); if (f.sh) r.weeks[f.w] = Math.max(0, (Number(r.weeks[f.w]) || 0) + toSh - f.sh);
+    r.shared = Math.max(0, r.shared + toSh - f.sh); if (f.ev) r.everyday = Math.max(0, r.everyday + toSh - f.sh); if (f.sh) r.weeks[f.w] = Math.max(0, (Number(r.weeks[f.w]) || 0) + toSh - f.sh);
     r.flying = r.flying.filter(x => x.id !== id); r.stale = r.stale.filter(x => x.id !== id);
     await this.write(r);
     return true;
@@ -397,7 +405,9 @@ export class Starter {
       sharedUsed: usedOf(r.shared, lim.sharedMicro), sharedLeft: on ? pct(sharedLeft, lim.sharedMicro) : 0, weekLeft: on ? pct(weekLeft, Math.min(wk.avail, sharedLeft + (Number(r.weeks[w.i]) || 0))) : 0,
       weekResets: new Date(Math.max(w.start, r.now <= w.start ? w.start : w.start + (w.i + 1) * WEEK_MS) + (r.now <= w.start ? WEEK_MS : 0)).toISOString(),
       examUsed: usedOf(r.exam, lim.examMicro), examLeft: w.resOpen ? pct(lim.examMicro - r.exam, lim.examMicro) : 0,
-      paperUsed: usedOf(r.paper, lim.paperMicro), paperLeft: w.resOpen ? pct(lim.paperMicro - r.paper, lim.paperMicro) : 0 };
+      paperUsed: usedOf(r.paper, lim.paperMicro), paperLeft: w.resOpen ? pct(lim.paperMicro - r.paper, lim.paperMicro) : 0,
+      // the free weeks: chat and everyday AI, its own small part of the shared part
+      freeWeeks: !!lim.freeWeeks && on, everydayUsed: usedOf(r.everyday, lim.everydayMicro), everydayLeft: lim.freeWeeks && on ? pct(Math.min(lim.everydayMicro - r.everyday, sharedLeft, weekLeft), lim.everydayMicro) : 0 };
   }); }
 }
 // Starter's ledger as a meter for runJob (allMeters' first): the job's bucket is fixed for the request
@@ -716,7 +726,9 @@ export async function handle(request, env, deps) {
     born = st.bornAt ? await st.bornAt(user.created) : user.created;
     if (!starterIn(sc, born, now)) return json({ on: false, error: "not_pro", starter: "ended" }, isStatus ? 200 : 403);
   }
-  const slim = st ? starterLimits(sc, born, { termStart: request.headers.get("X-Studyboard-Term-Start"), itemDue: request.headers.get("X-Studyboard-Item-Due"), item: request.headers.get("X-Studyboard-Item"),
+  // the free weeks (source "welcome", still ahead): Starter AI covers chat and everyday AI too, while they last
+  const fwEnd = st && deps.trialEnd ? await deps.trialEnd(token) : "";
+  const slim = st ? starterLimits(sc, born, { freeWeeks: Date.parse(fwEnd) > now, termStart: request.headers.get("X-Studyboard-Term-Start"), itemDue: request.headers.get("X-Studyboard-Item-Due"), item: request.headers.get("X-Studyboard-Item"),
     bonus: (await st.hasBonus()) || (deps.setup ? await deps.setup(token) : false) }) : null;
   if (isStatus) {
     if (request.method !== "GET") return json({ error: "method" }, 405);
@@ -753,11 +765,13 @@ export async function handle(request, env, deps) {
   // the free weeks and Starter AI: nothing runs in the background (automatic AI starts with Pro; the app plans by itself until then)
   const task = String((body && body.task) || "").slice(0, 40), plat = platformOf(request);
   if (free && body && body.auto === true) { if (tier === "starter") starterNote(deps, "event", "refused:" + tool); return json({ on: false, error: "not_pro" }, 403); }
-  // Starter AI: only the Pro tools' AI steps (never chat, the companion's Ask or routine jobs); a reserve only for its own tools' jobs
+  // Starter AI: the Pro tools' AI steps, and during the free weeks chat and everyday AI too (never anything automatic); a reserve only for its own tools' jobs
   let bucket = "", spilled = false;
   if (tier === "starter") {
-    if (!STARTER_TASKS.has(task)) { starterNote(deps, "event", "refused:" + tool); return json({ on: true, tier, error: "not_pro" }, 403); }
-    bucket = starterBucket(request.headers.get("X-Studyboard-Tool"), task);
+    // chat and everyday AI (X-Studyboard-Tool "everyday"): any job the student asks for, only during the free weeks
+    const everyday = tool === "everyday";
+    if (everyday ? !slim.freeWeeks : !STARTER_TASKS.has(task)) { starterNote(deps, "event", "refused:" + tool); return json({ on: true, tier, error: "not_pro" }, 403); }
+    bucket = everyday ? "everyday" : starterBucket(request.headers.get("X-Studyboard-Tool"), task);
     lim = { ...starterDeviceLimits(sc), perMinute: slim.perMinute, inflight: slim.inflight };
     jobMeter = allMeters(starterMeter(st, bucket, slim, g => { if (g && g.spilled) spilled = true; }), [{ meter: deps.meter(dev), lim: starterDeviceLimits(sc), why: r => r === "used_up" || r === "today" ? "device" : r },
       { meter: deps.meter(STARTER_POOL_ID), lim: poolLimits(sc), why: r => r === "rate" ? "rate" : "pool" }]);
@@ -803,7 +817,7 @@ export async function handle(request, env, deps) {
     if (r.spent) { const c = r.spent.cost; ["tool:" + tool, "task:" + (STARTER_TASKS.has(r.spent.task) ? r.spent.task : task), "bucket:" + bucket, "platform:" + plat].forEach(k => starterNote(deps, "job", k, c)); starterFacts(deps, st, slim, user.id); }
     if (spilled) starterNote(deps, "event", "reserve:" + tool);
     const why = r.body && r.body.error;
-    if (r.status === 402 && ["week", "used_up", "reserve", "ended"].includes(why)) starterNote(deps, "event", (why === "used_up" ? "total" : why) + ":" + tool);
+    if (r.status === 402 && ["week", "used_up", "reserve", "ended", "everyday"].includes(why)) starterNote(deps, "event", (why === "used_up" ? "total" : why) + ":" + tool);
   }
   if (r.spent) { record(deps, "claude", r.spent.task, r.spent.usage, r.spent.cost, tier, plat); markSeen(deps, tier, user.id, plat); }
   // a limit reached: the student's own (today's or the week's), or the free weeks' shared ceiling

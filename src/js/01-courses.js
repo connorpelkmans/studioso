@@ -410,11 +410,13 @@ async function ciFromLibrary(q, say){
   }).filter(Boolean);
 }
 // The icon library first. When nothing in it really fits, Studyboard AI Pro draws one of its own in the app's icon style; other
-// AI only picks from the library (drawing a good icon takes Studyboard AI Pro's own model)
+// AI only picks from the library (drawing a good icon takes Studyboard AI Pro's own model). Starter AI picks from the library too:
+// drawing costs a good part of a week's share, which is kept for the Pro tools
+const ciCanDraw = () => { try { const c = aiCfg("icon"); return aiSbMode(c) && !c.starter; } catch (e) { return false; } };
 async function ciDraw(q, col, say){
   let lib = [];
   try { lib = await ciFromLibrary(q, say); } catch (e) { console.warn("icon library", e); }
-  const sb = (() => { try { return aiSbMode(aiCfg("icon")); } catch (e) { return false; } })();
+  const sb = ciCanDraw();
   if (!sb || (lib.length && lib[0].fits)) return lib;
   const own = await ciDrawFree(q, col, say).catch(e => { console.warn("icon draw", e); return []; });
   return own.length ? own : lib;
@@ -495,7 +497,7 @@ hook("act", (act, el) => {
     const say = t => { if (out) out.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${esc(t)}`; };
     const col = (getComputedStyle($("#ciGrid") || document.body).getPropertyValue("--c") || "").trim() || "#3B6FE0";
     ciDraw(q, col, say).then(cands => {
-      if (!cands.length) { const sb = (() => { try { return aiSbMode(aiCfg("icon")); } catch (e) { return false; } })(); if (out) out.textContent = sb ? "That didn't come out right. Try again, or describe it a little differently." : "No icon in the library matches that. Try other words. With Studyboard AI Pro, it can draw one for you."; return; }
+      if (!cands.length) { const sb = ciCanDraw(); if (out) out.textContent = sb ? "That didn't come out right. Try again, or describe it a little differently." : "No icon in the library matches that. Try other words. With Pro, Studyboard AI Pro can draw one for you."; return; }
       ciCands = cands; ciPending = cands[0];
       if (out) out.innerHTML = cands.map((c, k) => `<button type="button" class="ci-cand${k ? "" : " on"}" data-act="ci-ai-pick" data-id="${k}" aria-pressed="${!k}" title="${esc(c.name)}"><span class="g2-ring ci-ai-ring" style="--c:${esc(col)}"><svg class="ci-svg" viewBox="${c.vb}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${c.svg}</svg></span><span>${esc(c.name)}</span></button>`).join("") + (ciCredit(cands));
       if (use) use.hidden = false;

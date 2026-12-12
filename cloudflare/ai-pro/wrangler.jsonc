@@ -62,6 +62,12 @@
     // The amounts are starterConfig's defaults in src/pro.js; set STARTER_* here only to change them. Needs the secret
     // SUPABASE_SERVICE_KEY for the stats page's figures and the free uses' server count.
     "STARTER_AI": "1",
+    // A week's share of Starter AI's shared part (2 cents; the default) and, during the free weeks, at most 1 cent of it for chat
+    // and everyday AI, so the Pro tools keep the rest (STARTER_EVERYDAY_USD; the default)
+    "STARTER_WEEK_USD": "0.02",
+    "STARTER_EVERYDAY_USD": "0.01",
+    // All Starter students together, a calendar month: raised from the $20 default before back-to-school (alerts at 50/80/100%)
+    "STARTER_MONTH_USD": "100",
     // The app check (README, "App check"): "off", "log", "enforce-starter" or "enforce-all". Off until set. Secrets, not here:
     // ATTEST_SECRET (32+ random characters, signs the hour-long sessions), GOOGLE_SERVICE_ACCOUNT (the Play Integrity service account's JSON key)
     "ATTEST_MODE": "",
