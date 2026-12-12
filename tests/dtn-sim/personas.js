@@ -225,5 +225,7 @@ function sofia(){
 }
 
 const personas = [maya(), jake(), priya(), marcus(), sofia()].concat(require("./personas2").personas2);
-personas.forEach(p => p.items.forEach((it, i) => { it.key = it.key || p.id + i; it.exam = it.type === "Exam" || it.type === "Quiz"; }));
-module.exports = {personas, START, WEEKS, BREAK, D};
+// held-out students (personas3.js): not in the default list, run with DTN_HELDOUT=1
+const heldOut = require("./personas3").personas3;
+personas.concat(heldOut).forEach(p => p.items.forEach((it, i) => { it.key = it.key || p.id + i; it.exam = it.type === "Exam" || it.type === "Quiz"; }));
+module.exports = {personas, heldOut, START, WEEKS, BREAK, D};

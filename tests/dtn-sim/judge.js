@@ -36,7 +36,9 @@ function judgeOpen(o){
   // hours free by the end of day k (k = 0 today), from the student's real free time; past the week, the week's average
   const avg = o.next7.reduce((a, b) => a + b, 0) / 7, cap = k => o.hLeft + Array.from({length: Math.max(0, k)}, (_, i) => i < 7 ? o.next7[i] : avg).reduce((a, b) => a + b, 0);
   // the deadline of each piece of work, in days from now (fractional: due at 8 AM tomorrow is barely tomorrow)
-  const work = o.truth.filter(t => t.rem > 0.01 && !t.markedDone).map(t => {
+  // (only work the student has put in the app: what isn't there, the app can't pick. ALLWORK=1 judges against all of it,
+  // as the judge did before.)
+  const work = o.truth.filter(t => t.rem > 0.01 && !t.markedDone && (process.env.ALLWORK || t.inApp !== false)).map(t => {
     const v = value(t), dueDay = t.over ? 0 : Math.max(0, t.dl);
     // by when it has to be done: the end of the day before for a morning deadline (classes all day), else its day
     const k = t.over ? 0 : t.dl === 0 ? 0 : tmin(t.time) < 15 * 60 ? dueDay - 1 : dueDay;
@@ -48,29 +50,41 @@ function judgeOpen(o){
   const plan = work.slice().sort((a, b) => a.k - b.k || b.v.perH - a.v.perH);
   plan.forEach(w => { w.h = w.t.rem; });
   // late work that's accepted loses only a day or two of penalty: it goes last, it isn't lost
-  const cost = w => w.v.slip === "free" ? w.v.perH * 0.05 : w.v.slip === "late" ? w.v.perH * Math.min(1, w.v.pen * 3) : w.v.perH;
-  for (let guard = 0; guard < 400; guard++) {
+  // (study pays less the more of it is done, as the simulation scores exams: the score rises with the share of the study
+  // needed that's done, to the power 0.6. So an hour of study is worth what the last hour kept adds: cheap to give up when
+  // most is kept, dear when little is. Two exams short of time both get some, as the scores reward. LINEAR=1 prices every
+  // hour of study the same, as the judge did before.)
+  const CONCAVE = !process.env.LINEAR;
+  const cost = w => {
+    if (w.t.study && CONCAVE) { const E = Math.max(0.25, w.t.E || w.t.rem || 1), f0 = Math.max(0, 1 - w.t.rem / E), f = Math.max(0.02, f0 + w.h / E); return w.t.TW * STUDY_GAIN * 0.6 * Math.pow(f, -0.4) / E; }
+    return w.v.slip === "free" ? w.v.perH * 0.05 : w.v.slip === "late" ? w.v.perH * Math.min(1, w.v.pen * 3) : w.v.perH;
+  };
+  for (let guard = 0; guard < 3000; guard++) {
     let load = 0, miss = null;
     for (const w of plan) { if (w.h <= 0) continue; load += w.h; if (load > cap(w.k) + 1e-6) { miss = w; break; } }
     if (!miss) break;
     const over = load - cap(miss.k), cand = plan.filter(w => w.h > 0 && w.k <= miss.k).sort((a, b) => cost(a) - cost(b));
-    const c = cand[0]; c.h = Math.max(0, c.h - over); if (c.h < 0.1) c.h = 0;
+    const c = cand[0]; c.h = Math.max(0, c.h - (c.t.study && CONCAVE ? Math.min(over, 0.25) : over)); if (c.h < 0.1) c.h = 0;
   }
   const kept = plan.filter(w => w.h > 0), out = plan.filter(w => w.h <= 0);
   // What must get time today: if it gets none of today's hours (today goes to the rest, soonest first), something misses
   const dayH = i => i === 0 ? o.hLeft : i <= 7 ? o.next7[i - 1] : avg;
-  const feasible = ban => {
+  const feasible = (ban, first) => {
     const left = new Map(kept.map(w => [w, w.h])), last = kept.reduce((m, w) => Math.max(m, w.k), 0);
     for (let i = 0; i <= last; i++) {
       let h = dayH(i);
-      for (const w of kept) { if (h <= 1e-9) break; if (i === 0 && w === ban) continue; const x = Math.min(h, left.get(w)); left.set(w, left.get(w) - x); h -= x; }
+      for (const w of (i === 0 && first ? [first].concat(kept.filter(y => y !== first)) : kept)) { if (h <= 1e-9) break; if (i === 0 && w === ban) continue; const x = Math.min(h, left.get(w)); left.set(w, left.get(w) - x); h -= x; }
       for (const w of kept) if (w.k === i && left.get(w) > 0.05) return false;
     }
     return true;
   };
   const must = feasible(null) ? kept.filter(w => !feasible(w)) : kept.filter(w => w.k === 0);
   const soon = kept.slice(0, 3);
-  return {kept, out, must, soon};
+  // (work the ideal plan keeps that can go first today with every deadline still met, all of it before anything else: a
+  // 15-minute quiz due the night before an exam takes nothing from the exam's study by being done first, since its time
+  // comes before that deadline either way. Earliest deadline first is the ideal plan's own order.)
+  const firstOk = w => !!w && kept.includes(w) && feasible(null, w);
+  return {kept, out, must, soon, firstOk};
 }
 
 const MIN_STAKE = Number(process.env.MIN_STAKE || 0.5);
@@ -85,10 +99,11 @@ for (const id of ids) {
     if (!pick) verdict = "NONE";
     else {
       // (an Exam Prep session, "NURS 320 Pharm Final Exam: Timed practice", is study for that exam)
-      const isStudy = !!(nu && nu.study), match = w => norm(w.name) === norm(pick) && !!w.t.study === isStudy || w.name === pick || isStudy && w.t.study && pick.includes(w.t.title + ":");
+      // (it's a task of its own, not a study card, so it counts whichever way the card shows it)
+      const isStudy = !!(nu && nu.study), match = w => norm(w.name) === norm(pick) && !!w.t.study === isStudy || w.name === pick || w.t.study && pick.includes(w.t.title + ":");
       const gone = J.out.find(match);
       if (gone && gone.v.slip !== "late" && !J.kept.some(match)) verdict = "DROPPED";
-      else if (J.must.length && !J.must.some(match)) verdict = "NOT-URGENT";
+      else if (J.must.length && !J.must.some(match) && !(!process.env.NOFIRST && J.firstOk(J.kept.find(match)))) verdict = "NOT-URGENT";
       else verdict = "OK";
     }
     // marks at stake: the most the ideal choices could lose by waiting, against the app's pick

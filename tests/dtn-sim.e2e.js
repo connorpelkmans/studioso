@@ -4,11 +4,12 @@
 // marks, reads Do This Next and Today's Plan, and then spends that day's real free time the way they would: following the plan,
 // or their own way. The harness knows the truth (real weights, real hours each item takes, what's done), so every open is saved
 // with both what the app suggested and everything a careful advisor would weigh, for review (tests/dtn-sim/review.js).
-// Env: DTN_STUDENTS (ids, comma separated), DTN_DAYS (default 105), DTN_OUT (default <tmp>/dtn-sim), DTN_PAR (default 5)
+// Env: DTN_STUDENTS (ids, comma separated), DTN_DAYS (default 105), DTN_OUT (default <tmp>/dtn-sim), DTN_PAR (default 5),
+// DTN_HELDOUT=1 (run the held-out students of tests/dtn-sim/personas3.js instead)
 "use strict";
 const http = require("http"), fs = require("fs"), path = require("path"), os = require("os");
 const {chromium, executablePath} = require("./pw");
-const {personas, START, WEEKS} = require("./dtn-sim/personas");
+const {personas, heldOut, START, WEEKS} = require("./dtn-sim/personas");
 
 const root = path.join(__dirname, "..");
 const OUT = process.env.DTN_OUT || path.join(os.tmpdir(), "dtn-sim");
@@ -24,6 +25,7 @@ const READY = process.env.DTN_READY !== "0";
 // (DTN_FEEL_SD=2: self-ratings twice as noisy, closer to the weak link between how ready students feel and their marks that
 // studies of exam predictions report; to see how much the app's choices depend on how good self-ratings are)
 const FEEL_SD = Number(process.env.DTN_FEEL_SD) || 1;
+const SNAP = process.env.DTN_SNAP || "";
 const READY_EV = {
   maya: {feel: {p: 0.5, bias: 0, sd: 0.12}, quiz: {p: 0.35, size: 10, retake: 0.2}, cards: {n: 50, p: 0.7}},
   priya: {feel: {p: 0.3, bias: -0.05, sd: 0.1}, quiz: {p: 0.3, size: 10, retake: 0.1}},
@@ -34,7 +36,13 @@ const READY_EV = {
   lena: {feel: {p: 0.4, bias: 0.1, sd: 0.12}, quiz: {p: 0.2, size: 10, retake: 0.1}},
   tomas: {feel: {p: 0.3, bias: 0, sd: 0.12}},
   aisha: {feel: {p: 0.3, bias: 0.05, sd: 0.12}, quiz: {p: 0.3, size: 10, retake: 0.2}, cards: {n: 40, p: 0.6}},
-  ben: {feel: {p: 0.5, bias: 0.15, sd: 0.2}, quiz: {p: 0.2, size: 5, retake: 0.5}}};
+  ben: {feel: {p: 0.5, bias: 0.15, sd: 0.2}, quiz: {p: 0.2, size: 5, retake: 0.5}},
+  // held-out students (DTN_HELDOUT=1)
+  odette: {feel: {p: 0.4, bias: -0.05, sd: 0.1}, quiz: {p: 0.25, size: 10, retake: 0.2}},
+  kenji: {feel: {p: 0.4, bias: 0.05, sd: 0.12}, quiz: {p: 0.35, size: 10, retake: 0.3}, cards: {n: 80, p: 0.6}},
+  wren: {feel: {p: 0.3, bias: 0.1, sd: 0.15}},
+  mateo: {feel: {p: 0.2, bias: -0.1, sd: 0.12}},
+  dana: {feel: {p: 0.4, bias: 0.1, sd: 0.15}, quiz: {p: 0.2, size: 5, retake: 0.4}, cards: {n: 40, p: 0.5}}};
 const MIME = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff", ".wasm": "application/wasm", ".mp3": "audio/mpeg"};
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, "http://x").pathname); if (p === "/") p = "/index.html";
@@ -410,6 +418,8 @@ async function simulate(browser, base, p){
           await answerLeftQ(d);
           await refreshPrep();
           const S = await snap();
+          // (DTN_SNAP=<dir>: the app's saved state at this open, to replay it with tests/dtn-sim/replay.js)
+          if (SNAP) { const ls = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))); fs.mkdirSync(SNAP, {recursive: true}); fs.writeFileSync(path.join(SNAP, `${p.id}-d${d}-${k}.json`), JSON.stringify({at: nowMs, pro: !!p.pro, ls})); }
           o.app = S; o.truth = truth(d, nowMs); o.hLeft = r2(h * parts.slice(k).reduce((a, b) => a + b, 0)); o.next7 = [1, 2, 3, 4, 5, 6, 7].map(i => availH(d + i));
           // spend this part of the day
           const hh = h * parts[k], follow = DR() < P.comply, order = [];
@@ -443,7 +453,7 @@ async function simulate(browser, base, p){
   await new Promise(r => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch(executablePath ? {executablePath} : {});
-  const list = personas.filter(p => !ONLY.length || ONLY.includes(p.id));
+  const list = (process.env.DTN_HELDOUT === "1" ? heldOut : personas).filter(p => !ONLY.length || ONLY.includes(p.id));
   list.forEach(p => { if (p.id === "maya" || p.id === "priya") p.pro = true; });
   const queue = list.slice(), done = [];
   const t0 = Date.now();

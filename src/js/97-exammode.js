@@ -107,12 +107,21 @@ const studyToday = t => { const d0 = new Date(); d0.setHours(0, 0, 0, 0); return
 function rankNext(F, scored, pool, focusLen){
   const m = current(); if (!m) return null;
   const ex = m.exam, exDue = EXAMMODE.dueMs(ex), chip = EXAMMODE.tag(ex, m.days);
+  // (once a timed exam has started there's nothing left to study for it: the plan decides what's next, not the exam that's
+  // underway or just over. Ben's card said "Study for Japan Final Exam: exam today at 11:00 AM" at 12:23, while his 15%
+  // slides due at 3:00 waited)
+  if (ex.time && Date.now() >= exDue) return null;
   const items = scored.map(y => {
     const t = y.x.t, study = t.id === ex.id || t.prepFor === ex.id;
     // Today's Plan's own "Study for" entry has no date of its own (it runs up to the exam), so it doesn't move what counts as before studying
     return {y, id: t.id, kind: study ? "study" : EXAMMODE.isWork(t, ex) ? "work" : "other", dueMs: t.xs ? Infinity : dueDate(t).getTime(), inWindow: y.x.dl <= EXAMMODE.DAYS && !y.x.dead && !y.x.lostTo, risk: riskOf(y.x)};
   });
-  const ord = EXAMMODE.order(items, exDue, laneOpts(m));
+  let ord = EXAMMODE.order(items, exDue, laneOpts(m));
+  // What Today's Plan kept for tonight (due-now work, and the study or work that won tonight over it) keeps the plan's order
+  // and comes first: the plan already weighed it against the exam. Studying for tomorrow's test that won tonight isn't pushed
+  // behind overdue work, and the 15-minute post due tonight isn't pushed behind it either. (The last hours before a timed
+  // exam are the exception: its review comes first.)
+  if (!laneOpts(m).soon) { const kept = ord.filter(it => it.y.tier === 2).sort((a, b) => scored.indexOf(a.y) - scored.indexOf(b.y)); if (kept.length) ord = kept.concat(ord.filter(it => it.y.tier !== 2)); }
   scored.length = 0;
   ord.forEach(it => {
     scored.push(it.y);

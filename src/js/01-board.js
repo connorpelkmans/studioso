@@ -302,10 +302,14 @@ function leftRange(t){
   return hi - lo >= 0.5 ? `${fmtHM(lo)} to ${fmtHM(hi)}` : `about ${fmtHM(q(L.h))}`;
 }
 // Share of the due day you can still use
+// (none before a deadline before 3 PM when you usually work in the evening (your busiest hours start at 3 PM or later): your
+// time that day comes after it. Sofia's 1% prelab quiz due at noon lost the evening before to an essay already late at 5% a
+// day, on the strength of a morning she never works in)
+let EVE_WORKER = false;
 function dueDayFrac(t){
   if (MILESTONE(t.type)) return 0.25;
   if (!t.time) return 0.75;
-  return t.time < "12:00" ? 0 : t.time < "18:00" ? 0.4 : 0.75;
+  return t.time < "12:00" ? 0 : t.time < "15:00" && EVE_WORKER ? 0 : t.time < "18:00" ? 0.4 : 0.75;
 }
 // Study hours available from now until the task is due. On the due day itself only the time before the due time counts
 // (free time from your availability when there is some, else the clock).
@@ -522,6 +526,7 @@ function keepTop(ranked, today){
 function computeFocusNow(){
   const today = todayISO(), dh0 = dailyHours(), thSet = todayHours(), now = new Date();
   const dh = dh0 * (accOf() ? accOf().capScale() : 1);
+  try { const pk = accOf() && accOf().peak ? accOf().peak(now.getTime()) : null; EVE_WORKER = !!(pk && pk.start >= 15); } catch (e) { EVE_WORKER = false; }
   let doneToday = 0; try { if (typeof SBSTATS !== "undefined") doneToday = SBSTATS.focusMinutes(today, today) / 60; } catch(e) {}
   // the time left in your study day (it may end after midnight); before the day starts, the whole coming day
   const sd = studyDay(now), leftH = (sd.night ? sd.end - sd.start : sd.left) / 60;
@@ -717,7 +722,13 @@ function computeFocusNow(){
   // (what tonight finishes goes first, earliest cut-off first; a slice of overdue or due-today work that tonight can't finish
   // doesn't beat its cut-off whatever the order, so it waits behind the rest that was kept)
   const keptP = pool.filter((p, i) => keep.has(i)), fin = p => p.h >= p.x.R - 0.01, late = p => !fin(p) && (p.x.past || p.x.dl === 0);
-  const kept = keptP.sort((a, b) => (late(a) - late(b)) || (fin(b) - fin(a)) || a.x.cut - b.x.cut).map(p => p.x), left0 = tier.filter((x, i) => !keep.has(i)).sort((a, b) => b.stake - a.stake);
+  // (overdue work that tonight finishes: each piece loses its next late day by tomorrow whichever goes first, so the one that
+  // saves the most marks for its hours goes first, in case the evening runs short (unless a late day turns over in the next
+  // few hours: then it's beaten by doing that one first). Jake's 0.8% reading notes went ahead of a
+  // workbook worth twice as much that loses 20% a day, only because their late days turned over a few hours apart.)
+  const nextCut = x => x.cut > nowMs ? x.cut : x.cut + Math.ceil((nowMs - x.cut) / 864e5 + 1e-9) * 864e5;
+  const perH = p => p.v / Math.max(0.25, p.h), bothOver = (a, b) => a.x.past && b.x.past && fin(a) && fin(b) && Math.min(nextCut(a.x), nextCut(b.x)) > nowMs + 3 * 36e5;
+  const kept = keptP.sort((a, b) => (late(a) - late(b)) || (fin(b) - fin(a)) || (bothOver(a, b) ? perH(b) - perH(a) : 0) || a.x.cut - b.x.cut).map(p => p.x), left0 = tier.filter((x, i) => !keep.has(i)).sort((a, b) => b.stake - a.stake);
   // the due-now work that tonight's exam study (or tomorrow's work) left out, for Do This Next to say why
   const rivalKept = kept.filter(x => x.rival);
   if (rivalKept.length) left0.forEach(x => { x.lostTo = rivalKept[0]; });
@@ -728,7 +739,35 @@ function computeFocusNow(){
   /* Short of time: when the work due by some date can't all fit before it, the tasks that give the fewest marks for the time
      go last, and the plan says which */
   let drop = null;
-  {
+  // (When you usually finish work after it's due, there's less time than the plan's daily hours say: what's been getting done
+  // is what there is. Then the week's work is weighed against 60% of those hours, and when it doesn't fit, what's let go is
+  // the work that saves the fewest marks for its hours, late rules counted (work taken late for a small penalty loses little
+  // by waiting), until the rest fits. It's still on the list, after the rest of the week's work, so a 0.5% problem set
+  // that takes two hours doesn't take the evening from a 1% quiz that takes half an hour.)
+  const tight = !!(accOf() && accOf().behind && accOf().behind()), TIGHT_F = 0.5;
+  if (tight) {
+    const wk = byDue.map(t => info[t.id]).filter(x => x.R > 0 && !x.dead && !x.fixed && (x.past || x.dl <= 7));
+    const crs = wk.filter(x => !x.past && x.L - x.A * TIGHT_F >= 0.5), cr = crs[crs.length - 1];
+    if (cr) {
+      const win = wk.filter(x => x.eff <= cr.eff), keepOf = x => x.late === "none" ? 1 : x.late === "penalty" ? Math.min(1, latePenOf(x.t) * 3) : x.late === "free" ? 0.05 : 0.5;
+      const val = x => x.W * keepOf(x) / Math.max(0.25, x.R);
+      // (work due later today is weighed too: when the week can't all be done, a 0.5% set due tonight that takes an hour and a
+      // half is the one to give up for a 1% quiz due in two days. Not overdue work, nor what was kept over it for tonight)
+      // (an online quiz that can be taken now is work like the rest; one in class isn't in the week's list at all)
+      const work = win.filter(x => !x.t.xs && !x.t.prepFor && !x.past && !x.rival && !!shownWeight(x.t));
+      const avg = work.reduce((s2, x) => s2 + x.W * keepOf(x), 0) / Math.max(0.25, work.reduce((s2, x) => s2 + x.R, 0)), out = [];
+      let over = cr.L - cr.A * TIGHT_F;
+      work.filter(x => val(x) < avg * 0.75).sort((a, b) => val(a) - val(b)).forEach(x => { if (over > 0.01) { out.push(x); over -= x.R; } });
+      const rest = win.filter(x => !x.tier && !out.includes(x) && !(x.t.xs && x.score < 1)).reduce((m, x) => Math.min(m, x.score), Infinity);
+      out.forEach(x => {
+        if (x.tier) { x.tier = false; x.tierKeep = x.tierSkip = false; x.keepH = undefined; x.score = 1; }
+        x.score = Math.min(x.score * 0.75, rest < Infinity ? rest * 0.9 : x.score); x.drop = true;
+      });
+      if (out.length) drop = {by: cr.t.due, short: cr.L - cr.A * TIGHT_F, items: out};
+      if (window.__SB_TEST) window.__tightDbg = {cr: cr.t.title, L: cr.L, A: cr.A, avg, out: out.map(x => x.t.title), work: work.map(x => [x.t.title.slice(0, 16), x.R.toFixed(2), val(x).toFixed(2), !!x.tier])};
+    }
+  }
+  if (!tight) {
     const cr = byDue.map(t => info[t.id]).find(x => x.behind >= 0.5 && !x.past && !x.dead);
     if (cr) {
       // Leave for last the work worth clearly fewer marks per hour than the rest, lowest first, until the rest fits
@@ -753,7 +792,7 @@ function computeFocusNow(){
     const exT = x.t.xs ? x.t : prepExam(x.t);
     if (!exT || x.R <= 0 || x.rival) return;
     const exEnd = dueDate(Object.assign({}, exT, {time: ""})).getTime(), gap = x.t.xs ? 1 - eveReady(x) : 0;
-    const cap = Object.values(info).filter(y => !y.t.xs && !prepExam(y.t) && !y.dead && !y.fixed && y.R > 0 && (y.dl <= 3 || (y.own || 0) >= 0.75) && y.dueMs <= exEnd && !(gap > 0 && shownWeight(y.t) && y.W * 3 < x.W * gap)).reduce((m, y) => Math.min(m, y.score), Infinity);
+    const cap = Object.values(info).filter(y => !y.t.xs && !prepExam(y.t) && !y.dead && !y.fixed && y.R > 0 && (y.dl <= 3 || (y.own || 0) >= 0.75) && y.dueMs <= exEnd && !y.drop && !(gap > 0 && shownWeight(y.t) && y.W * 3 < x.W * gap)).reduce((m, y) => Math.min(m, y.score), Infinity);
     if (x.score >= cap) { x.score = cap * 0.97; x.afterWork = true; }
   });
   for (let pass = 0; pass < 3; pass++) {
