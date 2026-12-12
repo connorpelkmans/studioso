@@ -25,19 +25,27 @@
   TP_DATA.push({
     theme: "dragonpeak",
     pack: {name: "Dragon's Hoard", items: {
-      dp_dragon: `${lg("dp-tp-dr", ...JADE)}${lg("dp-tp-bl", "#FFF6D8", "#F6DCA8")}
-        <path d="M12 58C6 54 8 46 16 47C24 48 26 55 36 55C46 55 48 47 55 49C61 51 58 59 52 59" fill="none" stroke="${O}" stroke-width="9.6" stroke-linecap="round"/>
-        <path d="M12 58C6 54 8 46 16 47C24 48 26 55 36 55C46 55 48 47 55 49C61 51 58 59 52 59" fill="none" stroke="#5DBE8E" stroke-width="6" stroke-linecap="round"/>
-        <path d="M47 48.4L49 44.6L51.4 48.2M54 49L57 45.6L58 49.8" fill="#F2B84A" ${SOw(1.2)}/>
-        <path d="M14 27L5 22L8 30L3 33L13 35Z" fill="#3E9E74" ${S2}/><path d="M50 27L59 22L56 30L61 33L51 35Z" fill="#3E9E74" ${S2}/>
-        <path d="M23 15Q17 5 25 2.6Q22 8.6 27.4 13Z" fill="#F2B84A" ${SOw(1.6)}/><path d="M41 15Q47 5 39 2.6Q42 8.6 36.6 13Z" fill="#F2B84A" ${SOw(1.6)}/>
-        <path d="M32 11C45 11 51 19 51 29C51 40 43 46 32 46C21 46 13 40 13 29C13 19 19 11 32 11Z" fill="url(#dp-tp-dr)" ${SO}/>
-        <path d="M28.6 11.6L30.2 8L32 11.2L33.8 8L35.4 11.6" fill="#F2B84A" ${SOw(1.1)}/>
-        <ellipse cx="32" cy="38" rx="10" ry="6.4" fill="url(#dp-tp-bl)" ${S2}/>
-        <circle cx="29" cy="36.4" r="1" fill="${O}"/><circle cx="35" cy="36.4" r="1" fill="${O}"/>
-        <path d="M23 37Q16 36 11.6 40.6M41 37Q48 36 52.4 40.6" fill="none" stroke="#E2A030" stroke-width="1.5" stroke-linecap="round"/>
-        ${EYES(25, 39, 27.4, 2.7)}${blush(20.4, 43.6, 32.6, 2.2, 1.4)}${smile(32, 39.8, 1.8, 1.5)}
-        ${spark(57, 10, 3.2, "#FFE27A")}`,
+      dp_dragon: `${lg("dp-tp-dr", ...JADE)}${lg("dp-tp-bl", "#FFF6D8", "#F6DCA8")}${rg("dp-tp-pr", "#FFFFFF", "#E6D2A8")}
+        <circle cx="14" cy="52" r="8.4" fill="#FFE58A" opacity=".55"/><circle cx="14" cy="52" r="7.2" fill="#F2B84A" ${SOw(1.4)}/>
+        <circle cx="14" cy="52" r="5.6" fill="url(#dp-tp-pr)" ${S2}/><circle cx="12.4" cy="50.4" r="1.3" fill="#fff"/>
+        <path d="M44 58.4L45.6 62L48 58.6M55.6 54.4L59.6 56.4L58.4 52.6M59.2 44.6L62.6 42.6L59 41" fill="#F2B84A" ${SOw(1.2)}/>
+        <path d="M33 40C35 53 46 59 54 53C60 48 58 39 51 39C46 39 45 45 49 47" fill="none" stroke="${O}" stroke-width="12.4" stroke-linecap="round"/>
+        <path d="M33 40C35 53 46 59 54 53C60 48 58 39 51 39C46 39 45 45 49 47" fill="none" stroke="#4FB585" stroke-width="8.8" stroke-linecap="round"/>
+        <path d="M33 40C35 53 46 59 54 53C60 48 58 39 51 39C46 39 45 45 49 47" fill="none" stroke="#FFF0C4" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="3 2.2"/>
+        <path d="M49 47Q53 50 52 54Q56 50 53 46Z" fill="#F2B84A" ${SOw(1.2)}/>
+        <path d="M38.6 45.4Q36 50 31.6 50.6" fill="none" stroke="${O}" stroke-width="6" stroke-linecap="round"/><path d="M38.6 45.4Q36 50 31.6 50.6" fill="none" stroke="#4FB585" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M30.4 49L28 48.4M30.6 51.2L28.2 52.2" stroke="${O}" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M40 15Q48 12 50 18Q46 18 48 23Q44 22 44 27Q40 24 40 15Z" fill="#E2453A" ${SOw(1.6)}/>
+        <path d="M16 15Q8 12 6 18Q10 18 8 23Q12 22 12 27Q16 24 16 15Z" fill="#E2453A" ${SOw(1.6)}/>
+        <path d="M18 13Q16 5 22 3Q20 8 23.6 10.6Q24 5 28.4 4.6Q25.6 9 26.4 12.6Z" fill="#F2B84A" ${SOw(1.4)}/>
+                <path d="M36.4 12.6Q38 5 33.4 3Q35 8 31.6 10.4" fill="#F2B84A" ${SOw(1.4)}/>
+        <circle cx="28" cy="25" r="14.4" fill="url(#dp-tp-dr)" ${SO}/>
+        <path d="M24.6 11.4L26.2 8.4L28 11L29.8 8.4L31.4 11.4" fill="#F2B84A" ${SOw(1.1)}/>
+        <ellipse cx="28" cy="32.6" rx="7.6" ry="5" fill="url(#dp-tp-bl)" ${S2}/>
+        <circle cx="25.6" cy="31.4" r=".9" fill="${O}"/><circle cx="30.4" cy="31.4" r=".9" fill="${O}"/>
+        <path d="M20.6 32Q14 31 11 35.4Q9.4 38 12 38.6M35.4 32Q41 30.4 44 33" fill="none" stroke="#E2A030" stroke-width="1.5" stroke-linecap="round"/>
+        ${EYES(22.6, 33.4, 23.4, 2.6)}${blush(18.6, 37.4, 28, 2, 1.3)}${smile(28, 34.4, 1.6, 1.4)}
+        ${spark(56, 10, 3.2, "#FFE27A")}${spark(6, 30, 2.4, "#FFF3B0")}${spark(24, 46, 2.4, "#FFE27A")}`,
       dp_pagoda: `${lg("dp-tp-wl", "#E8503E", "#B82C26")}${lg("dp-tp-rf", "#4FA880", "#2A7656")}
         <path d="M32 2.6V11" stroke="${O}" stroke-width="1.8"/><circle cx="32" cy="4" r="2" fill="#F2B84A" ${SOw(1.2)}/><circle cx="32" cy="8.4" r="1.6" fill="#F2B84A" ${SOw(1.1)}/>
         <rect x="23" y="19" width="18" height="9" fill="url(#dp-tp-wl)" ${S2}/><circle cx="32" cy="23.4" r="2" fill="#FFD25A" ${SOw(1)}/>
