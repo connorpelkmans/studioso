@@ -14758,7 +14758,7 @@ function examReadiness(t){
   const from = measured == null ? (self == null ? "none" : "feel") : conf >= 0.999 || self == null ? "results" : "both";
   // when the evidence was last read (study logged after it is on top of what it shows); unknown if the self-rating has no date
   const at = parts.plan != null || measured == null && self == null ? 0 : self != null && !(Number(t.pctAt) > 0) ? 0 : Math.max(evAt, self != null ? Number(t.pctAt) : 0);
-  const out = {pct, measured, self, conf, from, gap, parts, n, at, plan: readyForPlan({measured, self, parts, nQ})};
+  const rp = {measured, self, parts, nQ}, out = {pct, measured, self, conf, from, gap, parts, n, at, rp, plan: readyForPlan(rp)};
   if (t.id) XR_CACHE.m[ck] = out;
   return out;
 }
@@ -14774,14 +14774,15 @@ function examReadiness(t){
    about a quarter off; feeling 80% ready, about a fifth; a deck known well and three quizzes at 85%, about half; a quiz at 3/10
    adds a little. Study already logged counts on its own (examStudyTasks). An Exam Prep plan's readiness is its own. */
 const READY_START = 0.3;
-function readyForPlan(r){
-  if (!r) return 0;
-  if (r.parts && r.parts.plan != null) return (r.measured || 0) / 100;
+function readyForPlan(r, b){
+  b = Math.max(0, Math.min(1, Number(b) || 0));
+  if (!r) return b;
+  if (r.parts && r.parts.plan != null) return Math.max(b, (r.measured || 0) / 100);
   const p = r.parts || {}, nC = p.cards != null ? Math.min(40, Number(p.cardsSeen) || 0) / 2 : 0, nM = nC + (r.nQ || 0) + (p.ai != null ? 8 : 0);
   const wM = r.measured == null ? 0 : Math.min(0.9, nM / (nM + 10)), wF = r.self == null ? 0 : 0.5;
-  if (!(wM + wF > 0)) return 0;
+  if (!(wM + wF > 0)) return b;
   const e = (wM * (r.measured || 0) + wF * (r.self || 0)) / (wM + wF) / 100, W = 1 - (1 - wM) * (1 - wF);
-  const read = READY_START + W * (e - READY_START);
+  const R0 = READY_START + (1 - READY_START) * b, read = R0 + W * (e - R0);
   return Math.max(-0.2, Math.min(1, (read - READY_START) / (1 - READY_START)));
 }
 // What the measured readiness is made of, in words
@@ -16098,12 +16099,15 @@ function examStudyTasks(today){
   tasksArr().forEach(ex => {
     if (!MILESTONE(ex.type) || ex.status === "done" || !ex.due || ex.prepFor || canDoNow(ex) || dayDiff(today, ex.due) < 1 || planSessions(ex.id).length) return;
     const L = examLead(ex), eff = effortOf(ex) * (L.risk === "risk" || L.risk === "out" ? 1.2 : L.risk === "watch" ? 1.1 : 1), fm = (Number(ex.focusMin) || 0) / 60;
-    // (study logged counts toward it; readiness clearly below a typical start adds to it. Readiness shows what was known when it
-    // was last read (a quiz, flashcards, a self-rating), so study logged after that comes off on top of it. When that time isn't
-    // known, the larger of the two counts)
-    const logged = Math.min(1, fm / Math.max(eff, 0.25)), after = L.at > 0 ? workEntries(ex).filter(e => e.at > L.at).reduce((s, e) => s + e.min, 0) / 60 : 0;
-    const h = L.at > 0 ? (L.cut < 0 ? eff * (1 - L.cut) - after : Math.min(eff * (1 - L.cut) - after, eff * (1 - logged)))
-      : eff * (1 - (L.cut < 0 && logged < 0.05 ? L.cut : Math.max(L.cut, logged)));
+    // (Study logged counts toward it: with nothing else to go on, each hour logged is an hour less to plan. Readiness evidence (a
+    // quiz, flashcards, how ready you feel) is a reading of what was known when it was taken: it moves what the study logged by
+    // then would predict toward what it shows, as far as it can be trusted (readyForPlan), and study logged after it comes off on
+    // top. When the evidence has no date, it is taken as read now. Readiness clearly below a typical start adds to the study)
+    const xr = examReadiness(ex), logged = Math.min(1, fm / Math.max(eff, 0.25));
+    const after = L.at > 0 ? Math.min(fm, workEntries(ex).filter(e => e.at > L.at).reduce((s, e) => s + e.min, 0) / 60) : 0;
+    const cut = xr && xr.rp ? readyForPlan(xr.rp, Math.min(1, (fm - after) / Math.max(eff, 0.25))) : logged;
+    const h = eff * (1 - cut) - after;
+    L.cut = cut;
     if (!(h >= 0.25)) return;
     out.push({id: XS_ID + ex.id, title: "Study for " + ex.title, type: "Study", courseId: ex.courseId || "", due: ex.due, time: ex.time || "", start: addDays(ex.due, -L.days),
       status: "todo", priority: ex.priority || "med", hours: Math.round(h * 4) / 4, rankW: weightOf(ex), difficulty: ex.difficulty || "med", late: "unknown", notes: "",

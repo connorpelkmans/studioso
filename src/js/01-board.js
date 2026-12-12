@@ -366,12 +366,15 @@ function examStudyTasks(today){
   tasksArr().forEach(ex => {
     if (!MILESTONE(ex.type) || ex.status === "done" || !ex.due || ex.prepFor || canDoNow(ex) || dayDiff(today, ex.due) < 1 || planSessions(ex.id).length) return;
     const L = examLead(ex), eff = effortOf(ex) * (L.risk === "risk" || L.risk === "out" ? 1.2 : L.risk === "watch" ? 1.1 : 1), fm = (Number(ex.focusMin) || 0) / 60;
-    // (study logged counts toward it; readiness clearly below a typical start adds to it. Readiness shows what was known when it
-    // was last read (a quiz, flashcards, a self-rating), so study logged after that comes off on top of it. When that time isn't
-    // known, the larger of the two counts)
-    const logged = Math.min(1, fm / Math.max(eff, 0.25)), after = L.at > 0 ? workEntries(ex).filter(e => e.at > L.at).reduce((s, e) => s + e.min, 0) / 60 : 0;
-    const h = L.at > 0 ? (L.cut < 0 ? eff * (1 - L.cut) - after : Math.min(eff * (1 - L.cut) - after, eff * (1 - logged)))
-      : eff * (1 - (L.cut < 0 && logged < 0.05 ? L.cut : Math.max(L.cut, logged)));
+    // (Study logged counts toward it: with nothing else to go on, each hour logged is an hour less to plan. Readiness evidence (a
+    // quiz, flashcards, how ready you feel) is a reading of what was known when it was taken: it moves what the study logged by
+    // then would predict toward what it shows, as far as it can be trusted (readyForPlan), and study logged after it comes off on
+    // top. When the evidence has no date, it is taken as read now. Readiness clearly below a typical start adds to the study)
+    const xr = examReadiness(ex), logged = Math.min(1, fm / Math.max(eff, 0.25));
+    const after = L.at > 0 ? Math.min(fm, workEntries(ex).filter(e => e.at > L.at).reduce((s, e) => s + e.min, 0) / 60) : 0;
+    const cut = xr && xr.rp ? readyForPlan(xr.rp, Math.min(1, (fm - after) / Math.max(eff, 0.25))) : logged;
+    const h = eff * (1 - cut) - after;
+    L.cut = cut;
     if (!(h >= 0.25)) return;
     out.push({id: XS_ID + ex.id, title: "Study for " + ex.title, type: "Study", courseId: ex.courseId || "", due: ex.due, time: ex.time || "", start: addDays(ex.due, -L.days),
       status: "todo", priority: ex.priority || "med", hours: Math.round(h * 4) / 4, rankW: weightOf(ex), difficulty: ex.difficulty || "med", late: "unknown", notes: "",
