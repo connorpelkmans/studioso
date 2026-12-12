@@ -5591,6 +5591,14 @@ nav.tabs[data-pill="slim"] .in .nav-focus.active:not(.run) .nf-l::before{content
 /* What you're using reads the same on every tab (and for companions): a soft "✓ In Use" badge, not a faded button */
 .btn.shop-inuse:disabled,.cp-chosen.shop-inuse{opacity:1;cursor:default;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:color-mix(in srgb,var(--accent) 78%,var(--ink));font-weight:700;box-shadow:none}
 .ui-shop .shop-tile:has(> .btn[data-act="shop-use"]),.ui-shop .shop-tile:has(> .btn[data-act="shop-unlock"]){cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* "Loading <theme>…": a picked theme's pack is on its way, and the theme from before stays on screen until it's here */
+.skin-loading{position:fixed;inset:auto;margin:0;overflow:visible;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translate(-50%,-8px);display:flex;align-items:center;gap:9px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 6px 22px rgba(0,0,0,.18);padding:8px 15px 8px 11px;border-radius:999px;font-size:.86rem;font-weight:600;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease}
+.skin-loading.show{opacity:1;transform:translate(-50%,0)}
+.skin-loading .sl-spin{width:15px;height:15px;border-radius:50%;border:2px solid color-mix(in srgb,var(--accent) 25%,transparent);border-top-color:var(--accent);animation:sl-spin .8s linear infinite;flex:none}
+@keyframes sl-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.skin-loading{transition:opacity .2s ease;transform:translate(-50%,0)}.skin-loading .sl-spin{animation:sl-pulse 1.4s ease-in-out infinite}}
+html[data-motion="static"] .skin-loading .sl-spin{animation:sl-pulse 1.4s ease-in-out infinite}
+@keyframes sl-pulse{50%{opacity:.35}}
 /* ===== module: 97-credits.css ===== */
 /* Studyboard Bucks (green bills; the server calls them credits): the balance in the Style Shop, the buy sheet and the packs */
 .sbc-coin{flex:none;width:1.6em;height:1em;vertical-align:-.15em;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}

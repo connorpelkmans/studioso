@@ -1570,7 +1570,11 @@ if (SKIN_HOLD) setTimeout(() => { try { if (document.documentElement.dataset.ski
 // The theme actually on screen
 // Test handle (only when a test page sets window.__SB_TEST)
 if (window.__SB_TEST) window.__sbOwns = (kind, id) => owns(kind, id);
-const effSkinId = () => { const id = ((state.settings && state.settings.style) || {}).skin || "classic"; return SKINS.some(x => x.id === id) && owns("skin", id) && packOk(id) ? id : "classic"; };
+// A theme the person just picked whose pack is still on its way: the theme on screen stays until it's here (skinComing)
+const skinComing = id => SKINS.some(x => x.id === id) && owns("skin", id) && typeof SBPACKS !== "undefined" && !!SBPACKS.loading && SBPACKS.loading(id);
+var skinNow = "";
+const skinStays = want => !!skinNow && skinNow !== want && skinNow !== "classic" && SKINS.some(x => x.id === skinNow) && skinOk(skinNow) && skinComing(want);
+const effSkinId = () => { const id = ((state.settings && state.settings.style) || {}).skin || "classic"; return SKINS.some(x => x.id === id) && owns("skin", id) && packOk(id) ? id : skinStays(id) ? skinNow : "classic"; };
 const styleCfg = () => Object.assign({skin: "classic", card: "index", note: "classic", pin: "pin"}, (state.settings && state.settings.style) || {});
 
 const CP_MAX = 3, CP_MS = 5 * 60000, CP_KEYS = ["skin", "skinAt", "card", "cardAuto", "pin", "pinAuto", "pinPicked", "note", "noteAuto", "notePicked"];
@@ -1703,8 +1707,42 @@ function saveStyle(patch){
   } catch(e) {}
 }
 let evLoadT = 0;
+// "Loading <theme>…" while a picked theme's pack comes; it goes when the theme shows (or can't come, and the plain one does)
+var skinWaitT = 0;
+function skinLoadingNote(id){
+  let el = document.getElementById("skinLoading");
+  clearInterval(skinWaitT); skinWaitT = 0;
+  if (!id) { if (el) { el.classList.remove("show"); setTimeout(() => { if (!el.classList.contains("show")) { try { if (el.hasAttribute("popover")) el.hidePopover(); } catch (e) {} el.remove(); } }, 300); } return; }
+  const s = SKINS.find(x => x.id === id), name = s ? s.name : "your theme";
+  if (!el) {
+    el = document.createElement("div"); el.id = "skinLoading"; el.className = "skin-loading";
+    el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite");
+    // (in the top layer, so it shows over the Style Shop or any other open dialog)
+    if (typeof el.showPopover === "function") el.setAttribute("popover", "manual");
+    document.body.appendChild(el);
+  }
+  try { if (el.hasAttribute("popover")) { if (!el.matches(":popover-open")) el.showPopover(); } } catch (e) {}
+  const html = `<span class="sl-spin" aria-hidden="true"></span><span>Loading ${esc(name)}…</span>`;
+  if (el.dataset.id !== id) { el.dataset.id = id; el.innerHTML = html; }
+  requestAnimationFrame(() => el.classList.add("show"));
+  // (a pack whose request ends without a word, such as one asked again for another account, is caught here)
+  // (and a dialog opened over it since is put back under it)
+  let dlgs = document.querySelectorAll("dialog[open]").length;
+  skinWaitT = setInterval(() => {
+    if (!skinComing(id) || styleCfg().skin !== id) { try { applySkin(); } catch (e) { skinLoadingNote(""); } return; }
+    const d = document.querySelectorAll("dialog[open]").length;
+    if (d > dlgs) try { if (el.matches(":popover-open")) { el.hidePopover(); el.showPopover(); } } catch (e) {}
+    dlgs = d;
+  }, 250);
+}
 function applySkin(){
-  let id = styleCfg().skin; if (!skinOk(id) || !SKINS.some(x => x.id === id)) id = "classic";
+  const want = styleCfg().skin;
+  let id = want; if (!skinOk(id) || !SKINS.some(x => x.id === id)) id = "classic";
+  // switching from one theme to another whose pack is still coming: the one on screen stays, with a note that the new one is loading
+  const coming = id !== want && skinComing(want);
+  if (coming && skinStays(want)) id = skinNow;
+  skinNow = id;
+  skinLoadingNote(coming ? want : "");
   const s = SKINS.find(x => x.id === id) || SKINS[0], root = document.documentElement;
   let el = document.getElementById("skinCss");
   if (!el) { el = document.createElement("style"); el.id = "skinCss"; document.head.appendChild(el); }
