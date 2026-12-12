@@ -84,14 +84,15 @@ for (const id of ids) {
     let verdict;
     if (!pick) verdict = "NONE";
     else {
-      const isStudy = !!(nu && nu.study), match = w => norm(w.name) === norm(pick) && !!w.t.study === isStudy || w.name === pick;
+      // (an Exam Prep session, "NURS 320 Pharm Final Exam: Timed practice", is study for that exam)
+      const isStudy = !!(nu && nu.study), match = w => norm(w.name) === norm(pick) && !!w.t.study === isStudy || w.name === pick || isStudy && w.t.study && pick.includes(w.t.title + ":");
       const gone = J.out.find(match);
       if (gone && gone.v.slip !== "late" && !J.kept.some(match)) verdict = "DROPPED";
       else if (J.must.length && !J.must.some(match)) verdict = "NOT-URGENT";
       else verdict = "OK";
     }
     // marks at stake: the most the ideal choices could lose by waiting, against the app's pick
-    const pw = J.kept.concat(J.out).find(w => norm(w.name) === norm(pick)), pickStake = pw ? pw.v.stake : 0;
+    const pw = J.kept.concat(J.out).find(w => norm(w.name) === norm(pick) || pick && w.t.study && pick.includes(w.t.title + ":")), pickStake = pw ? pw.v.stake : 0;
     const idealStake = Math.max(0, ...(J.must.length ? J.must : J.soon).map(w => w.v.stake * Math.min(1, w.h / Math.max(0.25, w.t.rem))));
     if (verdict !== "OK" && idealStake - pickStake < MIN_STAKE && verdict !== "NONE") verdict = "OK~";
     tally[verdict] = (tally[verdict] || 0) + 1;

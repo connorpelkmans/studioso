@@ -611,16 +611,21 @@ function computeFocusNow(){
   // Work that won't all fit tonight still takes what does fit, for that share of its marks.
   const tmrw = addDays(today, 1), schoolDay = (B.m[tmrw] || 0) >= 3, cap4 = Math.floor(th * 4 + 1e-9) / 4;
   // (only when something is due now: with nothing due now there's nothing to choose between, and the usual order stands)
+  // (the hours of due-now work, and what of it tonight could take)
+  const tierR = tier.reduce((s, x) => s + x.R, 0), tierTonight = Math.min(tierR, cap4);
   const rivals = !tier.length ? [] : Object.values(info).map(x => {
     const t = x.t;
     if (x.tier || !(x.R > 0) || x.dead || x.fixed || x.past) return null;
-    // a test in the next few days whose study can't all fit before it even with all the time there is: tonight's hours are
-    // part of the little time it has, so it weighs in like a test tomorrow
-    if (x.dl !== 1 && !(t.xs && x.dl >= 2 && x.dl <= EVE_WINDOW && x.own >= 1)) return null;
+    // a test in the next few days whose study won't fit before it once tonight goes to the due-now work (with everything else
+    // due before it): tonight's hours are part of the little time it has, so it weighs in like a test tomorrow, for the study
+    // hours that would be squeezed out. (Overdue work counts in what's due before it, so this also covers a pile of late work
+    // that would push out the study for a test two days away.)
+    const squeezed = t.xs && x.dl >= 2 && x.dl <= EVE_WINDOW ? (x.own >= 1 ? Infinity : x.L - tierR + tierTonight - x.A) : 0;
+    if (x.dl !== 1 && !(squeezed > 0.01)) return null;
     if (t.xs) {
       if (eveReady(x) >= EVE_READY || !(x.W >= EVE_RIVAL_W)) return null;
       const h = Math.min(Math.floor(Math.min(x.R, cramOf(x)) * 4 + 1e-9) / 4, cap4);
-      return h >= 0.25 ? {x, h, v: x.W * h / Math.max(h, Number(t.xs.eff) || x.R) * STUDY_GAIN, kind: "exam"} : null;
+      return h >= 0.25 ? {x, h, v: x.W * Math.min(h, squeezed || h) / Math.max(h, Number(t.xs.eff) || x.R) * STUDY_GAIN, kind: "exam"} : null;
     }
     if (t.prepFor || MILESTONE(t.type)) return null;
     // the time before it's due tomorrow: none before an afternoon deadline on a day of classes

@@ -1,0 +1,57 @@
+// From the semester simulation (DO-THIS-NEXT-REVIEW.md): a pile of overdue work must not take tonight from a test two days
+// away when, after tonight, the study for it can't fit any more. The test's study weighs in against the overdue work for the
+// study hours that would be squeezed out; a small overdue item that leaves room for the study still goes first.
+const path = require("path"), assert = require("assert");
+const {chromium, executablePath} = require("./pw");
+const FILE = "file://" + path.join(__dirname, "..", "index.html");
+let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
+const NOW = new Date(2027, 1, 1, 18, 0, 0);
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const plus = k => { const d = new Date(NOW); d.setDate(d.getDate() + k); return iso(d); };
+const seed = overdue => ({v: 2, updated: 1, notes: [], decks: [], files: [], events: [],
+  courses: [{id: "math", name: "Calculus I", code: "MATH 151", color: "#3B6FE0"}, {id: "bio", name: "Biology", code: "BIO 110", color: "#E0563B"},
+    {id: "wr", name: "Writing", code: "WRIT 101", color: "#2E9E6A"}],
+  tasks: [{id: "ex", title: "Calc Exam 1", courseId: "math", type: "Exam", due: plus(2), time: "19:00", weight: 15, remote: "no", remoteSrc: "user", status: "todo"}].concat(overdue),
+  settings: {capacity: 15, dailyHours: 3}});
+const PILE = [
+  {id: "lab", title: "Lab Report 1", courseId: "bio", type: "Lab", due: plus(-5), time: "23:59", hours: 4.5, weight: 2.5, late: "penalty", latePen: 10, status: "todo"},
+  {id: "dr", title: "Essay 1 Draft", courseId: "wr", type: "Assignment", due: plus(-5), time: "14:00", hours: 3.5, weight: 2, late: "penalty", latePen: 5, status: "todo"}];
+const SMALL = [{id: "rr", title: "Reading Reflection 3", courseId: "wr", type: "Assignment", due: plus(-1), time: "14:00", hours: 0.5, weight: 1, late: "penalty", latePen: 50, status: "todo"}];
+
+async function plan(browser, s){
+  const ctx = await browser.newContext({viewport: {width: 1280, height: 860}});
+  await ctx.clock.install({time: NOW});
+  await ctx.addInitScript(seed => {
+    window.__SB_TEST = true;
+    try { localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("coursework:v2", JSON.stringify(seed)); } catch (e) {}
+  }, s);
+  const page = await ctx.newPage(), errs = [];
+  page.on("pageerror", e => errs.push(e.message));
+  await page.goto(FILE);
+  await page.waitForFunction(() => window.__sbSync && window.__sbPlan);
+  await page.evaluate(() => { const S = window.__sbSync; S.ui.tab = "board"; S.ui.bview = "plan"; S.render(); }); await page.waitForTimeout(300);
+  const P = await page.evaluate(() => window.__sbPlan());
+  await ctx.close();
+  return {P, errs};
+}
+
+(async () => {
+  const browser = await chromium.launch({executablePath});
+  try {
+    // 1. 8 hours of overdue work (0.35% a day between them) and a 15% exam in 2 days with ~7h of study and ~8h free before it
+    let {P, errs} = await plan(browser, seed(PILE));
+    const st = P.ranked.find(x => /^study:/.test(x.id) && /Calc Exam 1/.test(x.title));
+    ok(st && st.R >= 5, "the exam has its study, several hours of it: " + JSON.stringify(st && {R: st.R}));
+    ok(P.next && P.next.id === st.id, "Do This Next is studying for the exam, not the overdue pile: " + JSON.stringify(P.next));
+    ok(st.alloc >= 2, "and it gets most of tonight: " + st.alloc);
+    const lab = P.ranked.find(x => x.id === "lab");
+    ok(lab && lab.reasons.some(r => /studying for Calc Exam 1/.test(r)), "the lab report says the exam study saves more: " + JSON.stringify(lab && lab.reasons));
+    ok(!errs.length, "no page errors: " + errs.join(" | "));
+
+    // 2. one small overdue reflection: there's room for it and the study, so it goes first as before
+    ({P, errs} = await plan(browser, seed(SMALL)));
+    ok(P.next && P.next.id === "rr", "a small overdue item that leaves room for the study still comes first: " + JSON.stringify(P.next));
+    ok(!errs.length, "no page errors: " + errs.join(" | "));
+    console.log(`\n${n} checks passed`);
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exit(1); });

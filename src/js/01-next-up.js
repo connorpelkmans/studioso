@@ -37,10 +37,11 @@ function pagesText(t){
    (92-accuracy.js) multiplies it. Kinds, first match wins: {k, g the group pace is learned in, h hours at weight w, a label,
    write: formal writing (words and pages count at a writing pace), chat: informal writing (a quicker pace)} */
 const KINDS = [
-  {k: "thesis", rx: /\b(thesis|dissertation)\b/i, g: "write", h: 30, w: 10, label: "a thesis chapter", write: true, x: 1.3},
   {k: "annbib", rx: /annotated\s+bib/i, g: "write", h: 5, w: 10, label: "an annotated bibliography", write: true},
   {k: "litrev", rx: /\blit(erature)?\.?\s+review\b/i, g: "write", h: 12, w: 15, label: "a literature review", write: true, research: true},
   {k: "research", rx: /\bresearch\s+(paper|essay|report)\b|\bterm\s+paper\b/i, g: "write", h: 14, w: 20, label: "a research paper", write: true, research: true},
+  // (a thesis's literature review is sized as one, above; its slides or defense as a presentation, below)
+  {k: "thesis", rx: /^(?!.*\b(slides|presentation|defen[cs]e|poster)\b).*\b(thesis|dissertation)\b/i, g: "write", h: 30, w: 10, label: "a thesis chapter", write: true, x: 1.3},
   {k: "replies", rx: /\brepl(y|ies)\b|\brespond(ing)?\s+to\s+(peers|classmates)\b/i, g: "chat", h: 0.5, w: 1, label: "discussion replies", chat: true},
   {k: "discuss", rx: /\bdiscussion\b|\bforum\b|\bpost\b/i, g: "chat", h: 0.75, w: 1, label: "a discussion post", chat: true},
   {k: "respond", rx: /\brespon[sc]e\b|\breflect(ion|ive)?\b|\bjournal\b|\bblog\b|\bsummary\b/i, g: "chat", h: 1.1, w: 2, label: "a short response", chat: true},
@@ -50,9 +51,10 @@ const KINDS = [
   {k: "labrep", rx: /\blab\b.*\breport\b|\breport\b.*\blab\b|\blab\s*write-?up\b/i, g: "lab", h: 3, w: 3, label: "a lab report"},
   {k: "mp", rx: /\bMP\s?\d|\bmachine\s+problem\b|\bprogramming\s+(assignment|project|homework)\b|\bcoding\s+(assignment|project)\b|\bPA\s?\d+\b/i, g: "code", h: 14, w: 8, label: "a programming assignment"},
   {k: "final", rx: /\bfinal\s+project\b|\bcapstone\b|\bterm\s+project\b/i, g: "project", h: 20, w: 25, label: "a final project"},
-  {k: "present", rx: /\bpresentation\b|\bposter\b|\bspeech\b|\bpitch\b/i, g: "project", h: 6, w: 10, label: "a presentation"},
+  {k: "present", rx: /\bpresentation\b|\bposter\b|\bspeech\b|\bpitch\b|\bslide\s?deck\b|\b(?!(lecture|class|chapter|ch|week|wk|unit|review|notes?|ppt|module|lesson)\b)[a-z]+\s+slides\b|\b(thesis|oral|dissertation|proposal)\s+defen[cs]e\b/i, g: "project", h: 6, w: 10, label: "a presentation"},
+  // (an online platform's "problem set" is its online homework)
+  {k: "onlinehw", rx: /\b(connect|mastering|aleks|achieve|wileyplus|sapling|aplia|mindtap|knewton|launchpad)\b/i, g: "problems", h: 1.75, w: 1.5, label: "an online homework set"},
   {k: "pset", rx: /\bproblem\s*sets?\b|\bp-?sets?\b|\bPS\s?\d+\b/i, g: "problems", h: 4.5, w: 3, label: "a problem set"},
-  {k: "onlinehw", rx: /\b(connect|mastering|aleks|achieve|wileyplus|sapling)\b/i, g: "problems", h: 1.75, w: 1.5, label: "an online homework set"},
   {k: "sheet", rx: /\bwork(sheet|book)\b|\blearn\s?smart\b|\bsmart\s?book\b|\bzy\s?books?\b|\bpacket\b|\bvocab(ulary)?\b/i, g: "problems", h: 0.75, w: 1, label: "a worksheet"},
   {k: "hw", rx: /\b(hw|homework|webassign|mymathlab|my\s?math\s?lab|exercises?|practice\s+problems?)\b/i, g: "problems", h: 1, w: 1.5, label: "a homework set"},
   {k: "guide", rx: /\bstudy\s+guide\b|\boutline\b|\bconcept\s+map\b|\bflash\s?cards?\b/i, g: "other", h: 2, w: 2, label: "a study guide"},

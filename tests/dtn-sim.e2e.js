@@ -193,6 +193,22 @@ async function simulate(browser, base, p){
       st.markedDone = true;
     }
     if (ch.length) await apply(ch, "Marked done");
+    // Ticked off in the app, one at a time: "How long did it take?" may come up. The student answers about half the time,
+    // mostly with a tap read against the planned time it shows, sometimes with the time itself (roughly).
+    for (const c of ch) {
+      const st = stOfApp(c.id); if (!st || isStudy(st)) continue;
+      const A = rng("ans:" + p.id + ":" + st.it.key), real = st.it.E;
+      const answer = A() < (P.answerP != null ? P.answerP : 0.5) ? (A() < 0.25 ? {min: Math.round(real * 60 * (0.85 + 0.3 * A()))} : {ratio: real}) : null;
+      await page.evaluate(([id, ans]) => {
+        const S = window.__sbAcc, t = S.state().tasks[id]; if (!t) return;
+        S.maybeAskTook(t, 1); const c = S.chip(); if (!c || c.kind !== "took" || c.id !== id) return;
+        const click = sel => { const b = document.querySelector(sel); if (b) b.click(); };
+        if (!ans) { click('[data-act="acc-dismiss"]'); return; }
+        if (ans.min) { click('[data-act="acc-exact"]'); const i = document.getElementById("accExact"); if (i) { i.value = (ans.min >= 60 ? Math.floor(ans.min / 60) + "h " : "") + (ans.min % 60) + "m"; click('[data-act="acc-exact-save"]'); } return; }
+        const r = ans.ratio / Math.max(0.1, c.estH || 1);
+        click(`[data-act="acc-feel"][data-v="${r < 0.8 ? "q" : r > 1.25 ? "l" : "r"}"]`);
+      }, [c.id, answer && answer.ratio ? {ratio: answer.ratio} : answer]);
+    }
   }
   async function addAnnounced(d){
     const ch = [];

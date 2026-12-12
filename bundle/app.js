@@ -9958,10 +9958,11 @@ function pagesText(t){
    (92-accuracy.js) multiplies it. Kinds, first match wins: {k, g the group pace is learned in, h hours at weight w, a label,
    write: formal writing (words and pages count at a writing pace), chat: informal writing (a quicker pace)} */
 const KINDS = [
-  {k: "thesis", rx: /\b(thesis|dissertation)\b/i, g: "write", h: 30, w: 10, label: "a thesis chapter", write: true, x: 1.3},
   {k: "annbib", rx: /annotated\s+bib/i, g: "write", h: 5, w: 10, label: "an annotated bibliography", write: true},
   {k: "litrev", rx: /\blit(erature)?\.?\s+review\b/i, g: "write", h: 12, w: 15, label: "a literature review", write: true, research: true},
   {k: "research", rx: /\bresearch\s+(paper|essay|report)\b|\bterm\s+paper\b/i, g: "write", h: 14, w: 20, label: "a research paper", write: true, research: true},
+  // (a thesis's literature review is sized as one, above; its slides or defense as a presentation, below)
+  {k: "thesis", rx: /^(?!.*\b(slides|presentation|defen[cs]e|poster)\b).*\b(thesis|dissertation)\b/i, g: "write", h: 30, w: 10, label: "a thesis chapter", write: true, x: 1.3},
   {k: "replies", rx: /\brepl(y|ies)\b|\brespond(ing)?\s+to\s+(peers|classmates)\b/i, g: "chat", h: 0.5, w: 1, label: "discussion replies", chat: true},
   {k: "discuss", rx: /\bdiscussion\b|\bforum\b|\bpost\b/i, g: "chat", h: 0.75, w: 1, label: "a discussion post", chat: true},
   {k: "respond", rx: /\brespon[sc]e\b|\breflect(ion|ive)?\b|\bjournal\b|\bblog\b|\bsummary\b/i, g: "chat", h: 1.1, w: 2, label: "a short response", chat: true},
@@ -9971,9 +9972,10 @@ const KINDS = [
   {k: "labrep", rx: /\blab\b.*\breport\b|\breport\b.*\blab\b|\blab\s*write-?up\b/i, g: "lab", h: 3, w: 3, label: "a lab report"},
   {k: "mp", rx: /\bMP\s?\d|\bmachine\s+problem\b|\bprogramming\s+(assignment|project|homework)\b|\bcoding\s+(assignment|project)\b|\bPA\s?\d+\b/i, g: "code", h: 14, w: 8, label: "a programming assignment"},
   {k: "final", rx: /\bfinal\s+project\b|\bcapstone\b|\bterm\s+project\b/i, g: "project", h: 20, w: 25, label: "a final project"},
-  {k: "present", rx: /\bpresentation\b|\bposter\b|\bspeech\b|\bpitch\b/i, g: "project", h: 6, w: 10, label: "a presentation"},
+  {k: "present", rx: /\bpresentation\b|\bposter\b|\bspeech\b|\bpitch\b|\bslide\s?deck\b|\b(?!(lecture|class|chapter|ch|week|wk|unit|review|notes?|ppt|module|lesson)\b)[a-z]+\s+slides\b|\b(thesis|oral|dissertation|proposal)\s+defen[cs]e\b/i, g: "project", h: 6, w: 10, label: "a presentation"},
+  // (an online platform's "problem set" is its online homework)
+  {k: "onlinehw", rx: /\b(connect|mastering|aleks|achieve|wileyplus|sapling|aplia|mindtap|knewton|launchpad)\b/i, g: "problems", h: 1.75, w: 1.5, label: "an online homework set"},
   {k: "pset", rx: /\bproblem\s*sets?\b|\bp-?sets?\b|\bPS\s?\d+\b/i, g: "problems", h: 4.5, w: 3, label: "a problem set"},
-  {k: "onlinehw", rx: /\b(connect|mastering|aleks|achieve|wileyplus|sapling)\b/i, g: "problems", h: 1.75, w: 1.5, label: "an online homework set"},
   {k: "sheet", rx: /\bwork(sheet|book)\b|\blearn\s?smart\b|\bsmart\s?book\b|\bzy\s?books?\b|\bpacket\b|\bvocab(ulary)?\b/i, g: "problems", h: 0.75, w: 1, label: "a worksheet"},
   {k: "hw", rx: /\b(hw|homework|webassign|mymathlab|my\s?math\s?lab|exercises?|practice\s+problems?)\b/i, g: "problems", h: 1, w: 1.5, label: "a homework set"},
   {k: "guide", rx: /\bstudy\s+guide\b|\boutline\b|\bconcept\s+map\b|\bflash\s?cards?\b/i, g: "other", h: 2, w: 2, label: "a study guide"},
@@ -16308,16 +16310,21 @@ function computeFocusNow(){
   // Work that won't all fit tonight still takes what does fit, for that share of its marks.
   const tmrw = addDays(today, 1), schoolDay = (B.m[tmrw] || 0) >= 3, cap4 = Math.floor(th * 4 + 1e-9) / 4;
   // (only when something is due now: with nothing due now there's nothing to choose between, and the usual order stands)
+  // (the hours of due-now work, and what of it tonight could take)
+  const tierR = tier.reduce((s, x) => s + x.R, 0), tierTonight = Math.min(tierR, cap4);
   const rivals = !tier.length ? [] : Object.values(info).map(x => {
     const t = x.t;
     if (x.tier || !(x.R > 0) || x.dead || x.fixed || x.past) return null;
-    // a test in the next few days whose study can't all fit before it even with all the time there is: tonight's hours are
-    // part of the little time it has, so it weighs in like a test tomorrow
-    if (x.dl !== 1 && !(t.xs && x.dl >= 2 && x.dl <= EVE_WINDOW && x.own >= 1)) return null;
+    // a test in the next few days whose study won't fit before it once tonight goes to the due-now work (with everything else
+    // due before it): tonight's hours are part of the little time it has, so it weighs in like a test tomorrow, for the study
+    // hours that would be squeezed out. (Overdue work counts in what's due before it, so this also covers a pile of late work
+    // that would push out the study for a test two days away.)
+    const squeezed = t.xs && x.dl >= 2 && x.dl <= EVE_WINDOW ? (x.own >= 1 ? Infinity : x.L - tierR + tierTonight - x.A) : 0;
+    if (x.dl !== 1 && !(squeezed > 0.01)) return null;
     if (t.xs) {
       if (eveReady(x) >= EVE_READY || !(x.W >= EVE_RIVAL_W)) return null;
       const h = Math.min(Math.floor(Math.min(x.R, cramOf(x)) * 4 + 1e-9) / 4, cap4);
-      return h >= 0.25 ? {x, h, v: x.W * h / Math.max(h, Number(t.xs.eff) || x.R) * STUDY_GAIN, kind: "exam"} : null;
+      return h >= 0.25 ? {x, h, v: x.W * Math.min(h, squeezed || h) / Math.max(h, Number(t.xs.eff) || x.R) * STUDY_GAIN, kind: "exam"} : null;
     }
     if (t.prepFor || MILESTONE(t.type)) return null;
     // the time before it's due tomorrow: none before an afternoon deadline on a day of classes
@@ -50976,9 +50983,11 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   function expectedCount(its, term, today){
     const n = its.length;
     if (!n || !term || today > term.until) return n;
-    const keys = {}, nums = its.map(t => { const m = /\b(\d{1,2})\b/.exec(String(t.title || "")); return m ? Number(m[1]) : 0; });
+    // a number in the title, also run into a word ("Quiz wk2", "HW 2b", "Lab #3"): a numbered item, even number 1, is one of a
+    // series still to come ("Lab Report 1" says a Lab Report 2 is coming)
+    const keys = {}, nums = its.map(t => { const m = /(?:^|\D)(\d{1,2})(?!\d)/.exec(String(t.title || "")); return m ? Number(m[1]) : 0; });
     its.forEach(t => { const k = seriesKey(t); if (k.length >= 3) keys[k] = (keys[k] || 0) + 1; });
-    if (!Object.values(keys).some(v => v >= 2) && !nums.some(x => x >= 2)) return n;
+    if (!Object.values(keys).some(v => v >= 2) && !nums.some(x => x >= 1)) return n;
     const last = its.reduce((m, t) => isDate(t.due) && t.due > m ? t.due : m, "");
     if (!last) return n;
     const len = dayDiff(term.from, term.until), covered = Math.max(14, dayDiff(term.from, last));
