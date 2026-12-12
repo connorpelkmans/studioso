@@ -17160,7 +17160,7 @@ async function ciFromLibrary(q, say){
   const lib = await luLoad();
   let found = luSearch(lib, luWords(q), 40);
   if (found.filter(f => f.sc >= 4).length < 4) {
-    const r = await aiCall({task: "rewrite", fast: true, maxTokens: 300, temperature: 0.2, schema: {type: "OBJECT", properties: {words: {type: "ARRAY", items: {type: "STRING"}}}, required: ["words"]},
+    const r = await aiCall({tool: "icon", task: "rewrite", fast: true, maxTokens: 300, temperature: 0.2, schema: {type: "OBJECT", properties: {words: {type: "ARRAY", items: {type: "STRING"}}}, required: ["words"]},
       system: "You help find icons in an icon library. Give up to 10 single, common English words to search for: the object itself, synonyms, and the everyday symbol people would draw for it (for 'nursing': heart, stethoscope, syringe, cross, hospital). Lowercase nouns only.",
       parts: [{text: `Icon wanted: ${q}`}]});
     const extra = ((r && r.data && r.data.words) || []).slice(0, 12);
@@ -17169,7 +17169,7 @@ async function ciFromLibrary(q, say){
   if (!found.length) return [];
   say("Choosing the best ones…");
   const list = found.map(f => `${f.name}: ${(lib.tags[f.name] || []).slice(0, 8).join(", ")}`).join("\n");
-  const r2 = await aiCall({task: "rewrite", fast: true, maxTokens: 400, temperature: 0.2,
+  const r2 = await aiCall({tool: "icon", task: "rewrite", fast: true, maxTokens: 400, temperature: 0.2,
     schema: {type: "OBJECT", properties: {picks: {type: "ARRAY", items: {type: "OBJECT", properties: {icon: {type: "STRING"}, badge: {type: "STRING", description: "optional second icon shown small in the corner, or empty"}, name: {type: "STRING"}}, required: ["icon", "name"]}},
       fits: {type: "BOOLEAN", description: "true only if the best pick clearly shows what was asked for (someone would recognise it as that); false when the list only has loosely related icons"}}, required: ["picks", "fits"]},
     system: "You pick icons for a student's course from a list. Choose the 3 that best show what they asked for, the most recognisable first, each different. Use only icon names from the list. Add a badge (a second list icon shown small in the corner) only when the request clearly has two things, like 'a stethoscope with a heart'. name: two or three words for the icon.",
@@ -17188,7 +17188,7 @@ async function ciFromLibrary(q, say){
 async function ciDraw(q, col, say){
   let lib = [];
   try { lib = await ciFromLibrary(q, say); } catch (e) { console.warn("icon library", e); }
-  const sb = (() => { try { return aiSbMode(aiCfg()); } catch (e) { return false; } })();
+  const sb = (() => { try { return aiSbMode(aiCfg("icon")); } catch (e) { return false; } })();
   if (!sb || (lib.length && lib[0].fits)) return lib;
   const own = await ciDrawFree(q, col, say).catch(e => { console.warn("icon draw", e); return []; });
   return own.length ? own : lib;
@@ -17200,7 +17200,7 @@ async function ciDrawFree(q, col, say){
   const sys = `You are a professional icon designer drawing small, friendly course icons as SVG, in exactly the style of these examples:\n${EX}\n\n${CI_STYLE}\n\n${CI_CRAFT}`;
   const keep = arr => (Array.isArray(arr) ? arr : []).map(d => { const svg = ciClean(d && d.svg); return svg ? {id: uid(), name: String((d && d.name) || q).slice(0, 40), svg, vb: ciMeasure(svg)} : null; }).filter(Boolean).slice(0, 3);
   say("Sketching three ideas…");
-  const r = await aiCall({task: "rewrite", maxTokens: 9000, temperature: 0.8, schema: many, system: sys,
+  const r = await aiCall({tool: "icon", task: "rewrite", maxTokens: 9000, temperature: 0.8, schema: many, system: sys,
     parts: [{text: `Draw three different icons of: ${q}\nMake each a different take (a different object, view or composition), and plan each one in "idea" before you draw it.`}]});
   let cands = keep(r && r.data && r.data.icons);
   if (!cands.length) return [];
@@ -17211,7 +17211,7 @@ async function ciDrawFree(q, col, say){
       const parts = [{text: `The request was: ${q}\nHere are your three drafts, rendered at 96 pixels in a course colour, each followed by its SVG.`}];
       cands.forEach((c, k) => { parts.push({text: `Draft ${k + 1}, "${c.name}":`}, {inline_data: {mime_type: "image/png", data: pics[k]}}, {text: c.svg}); });
       parts.push({text: "Look hard at each rendering. Is the subject instantly recognisable? Are the proportions right, the shapes clean and symmetrical where they should be, the drawing centred and filling the space, with nothing cluttered, tiny, stray or overlapping badly? Then redraw each one fixing every problem you saw (keep its idea, or replace it if it doesn't work). Return all three, in the same order."});
-      const r2 = await aiCall({task: "rewrite", maxTokens: 9000, temperature: 0.3, schema: many, system: sys, parts});
+      const r2 = await aiCall({tool: "icon", task: "rewrite", maxTokens: 9000, temperature: 0.3, schema: many, system: sys, parts});
       const better = keep(r2 && r2.data && r2.data.icons);
       if (better.length) cands = better;
     }
@@ -17255,8 +17255,10 @@ hook("act", (act, el) => {
   }
   if (act === "cd-old") { ui.cdOld = ui.cdOld === ui.courseId ? null : ui.courseId; render(); return true; }
   if (act === "ci-ai") {
-    if (typeof PLAN !== "undefined" && PLAN && PLAN.paywall() && !PLAN.isPro()) { toast("Making your own icons with AI is part of Studyboard Pro", null, {label: "See Pro", fn: () => PLAN.openSheet("Making your own course icons with AI is part of Studyboard Pro.")}); return true; }
-    if (!aiReady()) { toast("Set up AI to make your own icons", null, {label: "Set Up AI", fn: () => aiSetupSheet(true)}); return true; }
+    // Starter AI (a new account's first 2 months) makes icons too, while its shared part has room
+    const starterOk = typeof aiStarterRoom === "function" && aiStarterRoom("icon");
+    if (typeof PLAN !== "undefined" && PLAN && PLAN.paywall() && !PLAN.isPro() && !starterOk) { toast("Making your own icons with AI is part of Studyboard Pro", null, {label: "See Pro", fn: () => PLAN.openSheet("Making your own course icons with AI is part of Studyboard Pro.")}); return true; }
+    if (!aiReady("icon")) { toast("Set up AI to make your own icons", null, {label: "Set Up AI", fn: () => aiSetupSheet(true)}); return true; }
     const box = $("#ciAi"); if (box) { box.hidden = !box.hidden; if (!box.hidden) { const q = $("#ciAiQ"); if (q) q.focus(); } }
     return true;
   }
@@ -17267,7 +17269,7 @@ hook("act", (act, el) => {
     const say = t => { if (out) out.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${esc(t)}`; };
     const col = (getComputedStyle($("#ciGrid") || document.body).getPropertyValue("--c") || "").trim() || "#3B6FE0";
     ciDraw(q, col, say).then(cands => {
-      if (!cands.length) { const sb = (() => { try { return aiSbMode(aiCfg()); } catch (e) { return false; } })(); if (out) out.textContent = sb ? "That didn't come out right. Try again, or describe it a little differently." : "No icon in the library matches that. Try other words. With Studyboard AI Pro, it can draw one for you."; return; }
+      if (!cands.length) { const sb = (() => { try { return aiSbMode(aiCfg("icon")); } catch (e) { return false; } })(); if (out) out.textContent = sb ? "That didn't come out right. Try again, or describe it a little differently." : "No icon in the library matches that. Try other words. With Studyboard AI Pro, it can draw one for you."; return; }
       ciCands = cands; ciPending = cands[0];
       if (out) out.innerHTML = cands.map((c, k) => `<button type="button" class="ci-cand${k ? "" : " on"}" data-act="ci-ai-pick" data-id="${k}" aria-pressed="${!k}" title="${esc(c.name)}"><span class="g2-ring ci-ai-ring" style="--c:${esc(col)}"><svg class="ci-svg" viewBox="${c.vb}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${c.svg}</svg></span><span>${esc(c.name)}</span></button>`).join("") + (ciCredit(cands));
       if (use) use.hidden = false;
@@ -21279,7 +21281,7 @@ function courseForm(c){
       </div>
       <fieldset><legend>Color</legend><div class="swatches cc-sw">${COURSE_COLORS.map((x, i) => `<label title="${esc(COURSE_COLOR_NAMES[i] || "")}"><input type="radio" name="color" value="${x}" ${x.toLowerCase() === String(c.color || "").toLowerCase() ? "checked" : ""} aria-label="${esc(COURSE_COLOR_NAMES[i] || "Color " + (i + 1))}"><span style="--c:${x}"></span></label>`).join("")}${(cv => `<label class="cc-custom" title="Any color"><input type="radio" name="color" id="ccRadio" value="${esc(cv)}" ${COURSE_COLORS.some(x => x.toLowerCase() === String(c.color || "").toLowerCase()) ? "" : "checked"} aria-label="Custom color"><span style="--c:${esc(cv)}"></span><input type="color" id="ccPick" value="${esc(cv)}" aria-label="Pick any color" tabindex="-1"></label>`)(/^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : "#7C3AED")}</div></fieldset>
       <fieldset class="ci-fs"><legend>Icon <span class="hint">shown in the course's circle</span></legend><div class="ci-grid" id="ciGrid" style="--c:${esc(c.color)}" data-picked="${COURSE_ICONS[c.icon] || customIcon(c.icon) ? "1" : ""}">
-        ${Object.keys(COURSE_ICONS).map(k => `<label title="${esc(COURSE_ICONS[k][0])}"><input type="radio" name="icon" value="${k}" ${courseIconKey(c) === k ? "checked" : ""} aria-label="${esc(COURSE_ICONS[k][0])}"><span>${courseIconSvg(k)}</span></label>`).join("")}${customIcons().map(x => `<label title="${esc(x.name)} (made with AI)"><input type="radio" name="icon" value="x:${esc(x.id)}" ${courseIconKey(c) === "x:" + x.id ? "checked" : ""} aria-label="${esc(x.name)}"><span>${courseIconSvg("x:" + x.id)}</span></label>`).join("")}<button type="button" class="ci-ai-btn" data-act="ci-ai" title="Describe an icon and get one that matches your description, in this style">${AI_ICON}<span>Create</span>${typeof PLAN !== "undefined" && PLAN && PLAN.paywall() && (!PLAN.isPro() || tagPro()) ? `<i class="pro-badge">PRO</i>` : ""}</button></div>
+        ${Object.keys(COURSE_ICONS).map(k => `<label title="${esc(COURSE_ICONS[k][0])}"><input type="radio" name="icon" value="${k}" ${courseIconKey(c) === k ? "checked" : ""} aria-label="${esc(COURSE_ICONS[k][0])}"><span>${courseIconSvg(k)}</span></label>`).join("")}${customIcons().map(x => `<label title="${esc(x.name)} (made with AI)"><input type="radio" name="icon" value="x:${esc(x.id)}" ${courseIconKey(c) === "x:" + x.id ? "checked" : ""} aria-label="${esc(x.name)}"><span>${courseIconSvg("x:" + x.id)}</span></label>`).join("")}<button type="button" class="ci-ai-btn" data-act="ci-ai" title="Describe an icon and get one that matches your description, in this style">${AI_ICON}<span>Create</span>${typeof PLAN !== "undefined" && PLAN && PLAN.paywall() && (!PLAN.isPro() || tagPro()) && !(typeof aiStarterRoom === "function" && aiStarterRoom("icon")) ? `<i class="pro-badge">PRO</i>` : ""}</button></div>
         <div class="ci-ai" id="ciAi" hidden><label class="f"><span class="lh">Describe the Icon<span class="beta-pill" title="Beta: still being improved">Beta</span> <span class="hint">e.g. "a stethoscope with a heart" or "a hockey stick and puck"</span></span><input type="text" id="ciAiQ" maxlength="120" autocomplete="off"></label>
           <div class="ci-ai-row"><button type="button" class="btn primary small ai-btn" data-act="ci-ai-go">${AI_ICON} Find Icons</button><span class="ci-ai-prev" id="ciAiPrev" aria-live="polite"></span><button type="button" class="btn small" data-act="ci-ai-use" id="ciAiUse" hidden>Use This Icon</button></div></div></fieldset>
       <label class="f"><span class="lh">Links <span class="hint">one per line, optionally "Label | url"</span></span><textarea name="links" placeholder="Syllabus | https://…&#10;Canvas | https://…">${esc(linksText)}</textarea></label>

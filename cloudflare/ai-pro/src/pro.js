@@ -274,7 +274,7 @@ export const STARTER_TASKS = new Set(["quiz", "quiz-light", "grade", "examplan",
 export const STARTER_RESERVES = { exam: new Set(["quiz", "grade", "examplan", "topics"]), paper: new Set(["rubric"]) };
 export const starterBucket = (tool, task) => { const t = String(tool || "").trim().toLowerCase(); return STARTER_RESERVES[t] && STARTER_RESERVES[t].has(String(task || "")) ? t : "shared"; };
 // The tool's name as the owner's totals keep it (a short known word, or "other")
-export const STARTER_TOOLS = ["exam", "paper", "present", "capture", "photo", "tutor", "solve", "teach", "quiz", "cards", "notes", "week"];
+export const STARTER_TOOLS = ["exam", "paper", "present", "capture", "photo", "tutor", "solve", "teach", "quiz", "cards", "notes", "week", "icon"];
 export const starterTool = raw => { const t = String(raw || "").trim().toLowerCase(); return STARTER_TOOLS.includes(t) ? t : t ? "other" : "none"; };
 // A date the app sent (YYYY-MM-DD or ISO), as ms; NaN when it isn't one
 const dateMs = v => { const s = String(v || "").trim(); return /^\d{4}-\d{2}-\d{2}/.test(s) && s.length <= 40 ? Date.parse(s.length === 10 ? s + "T00:00:00Z" : s) : NaN; };

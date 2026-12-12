@@ -107,6 +107,9 @@ const STUB = () => {
     await A.page.waitForFunction(() => { try { return __SB_STARTER.on(); } catch (e) { return false; } }, null, {timeout: 15000});
     ok(A.ctx.calls.some(c => c.path === "/v1/status"), "the app asked the AI server, which said Starter AI");
     ok(await A.page.evaluate(() => !__SB_STARTER.avail() && __SB_STARTER.cfg().provider !== "studyboard" && __SB_STARTER.cfg("exam").provider === "studyboard" && __SB_STARTER.cfg("paper").provider === "studyboard"), "Starter AI is only for a Pro tool's AI step (chat and everyday AI don't use it)");
+    ok(await A.page.evaluate(() => __SB_STARTER.cfg("icon").provider === "studyboard"), "Starter AI makes course icons with AI too");
+    { const r = await A.page.evaluate(async () => { window.__sbAnyColor.course(null); await new Promise(r => setTimeout(r, 300)); const b = document.querySelector('[data-act="ci-ai"]'); const badge = !!(b && b.querySelector(".pro-badge")); b.click(); await new Promise(r => setTimeout(r, 300)); const box = document.querySelector("#ciAi"); const res = {btn: !!b, badge, open: !!box && !box.hidden}; document.querySelectorAll("dialog[open]").forEach(d => { try { d.close(); } catch (e) {} }); return res; });
+      ok(r.btn && !r.badge && r.open, "the course editor's Create icon button: no PRO badge, and it opens instead of the Pro paywall: " + JSON.stringify(r)); }
     await openAi(A.page);
     let card = await txt(A.page, "#stCard");
     ok(/Starter AI/.test(card) && /Starts when your term does, or when you first use a Pro tool/.test(card) && /0%/.test(card), "the card before any use: 0%, and when the 2 months start: " + card);
