@@ -50828,7 +50828,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
      that split makes each item look far bigger than it is ("40% of your grade" for one of four tests). So a category that is a
      series (two or more items alike, or numbered past 1) is split over the items it should have by the end of the term: those
      entered so far, scaled by how much of the term their due dates cover. Needs the term's dates (Last Class set on a course).
-     Final, points-split and one-off categories keep the grade's own split. {w, est} or null. */
+     Final, points-split and one-off categories keep the grade's own split, and so does a category with work from the school
+     site (its list is the site's, so the split is exact). {w, est} or null. */
   function termDates(c){
     const ok = d => d && isDate(d.from) && isDate(d.until) && d.until > d.from;
     if (ok(c.classDates)) return c.classDates;
@@ -50854,6 +50855,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       const k = cats.find(x => x.cat === e.cat);
       if (!k || k.by === "pts" || e.cat === "Final") return {w: e.w, est: false};
       const its = allTasks().filter(x => x.courseId === c.id && !x.prepFor && !isXc(x) && !excused(x) && catKey(x, cats) === e.cat);
+      // Work that comes from the school site is the site's own list (and weights): it's exact, never an estimate
+      if (lmsOf(t) || its.some(x => lmsOf(x))) return {w: e.w, est: false};
       const n = its.length, exp = expectedCount(its, termDates(c), todayISO());
       return exp > n ? {w: e.w * n / exp, est: true, n: exp} : {w: e.w, est: false};
     } catch (err) { return null; }
