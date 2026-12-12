@@ -212,6 +212,19 @@ async function simulate(browser, base, p){
       }, [c.id, answer && answer.ratio ? {ratio: answer.ratio} : answer]);
     }
   }
+  // "How much is left?" on big work due by tomorrow or overdue (the app asks when Today's Plan shows): answered about as often as
+  // "How long did it take?", with the bucket nearest the truth (Almost Done 90%, About Half 50%, More Than I Thought 25%, Barely 10%)
+  async function answerLeftQ(d){
+    for (let i = 0; i < 3; i++) {
+      const id = await page.evaluate(() => { const S = window.__sbAcc; if (!S || !S.leftScan || !S.chip) return null; if (!S.chip()) S.leftScan(true); const c = S.chip(); return c && c.kind === "left" ? c.id : null; });
+      if (!id) return;
+      const st = stOfApp(id), A = rng("left:" + p.id + ":" + (st ? st.it.key : id) + ":" + d);
+      let v = null;
+      if (st && !isStudy(st) && A() < (P.answerP != null ? P.answerP : 0.5)) { const f = 1 - remTrue(st) / Math.max(0.1, st.it.E); v = f >= 0.7 ? "almost" : f >= 0.375 ? "half" : f >= 0.175 ? "more" : "barely"; }
+      await page.evaluate(v => { const b = document.querySelector(v ? `[data-act="acc-left"][data-v="${v}"]` : '[data-act="acc-dismiss"]'); if (b) b.click(); }, v);
+      await sleep(150);
+    }
+  }
   async function addAnnounced(d){
     const ch = [];
     sts.forEach((st, k) => {
@@ -317,6 +330,7 @@ async function simulate(browser, base, p){
           const o = {hour: r2(hour), time: hm(hour)};
           if (k === 0) { await moves(d); await addAnnounced(d); await markDoneAll(d, nowMs); await enterMarks(d); }
           if (k === 0 && P.prep && (o.prep = await examPrep(d)) === null) delete o.prep;
+          await answerLeftQ(d);
           await refreshPrep();
           const S = await snap();
           o.app = S; o.truth = truth(d, nowMs); o.hLeft = r2(h * parts.slice(k).reduce((a, b) => a + b, 0)); o.next7 = [1, 2, 3, 4, 5, 6, 7].map(i => availH(d + i));

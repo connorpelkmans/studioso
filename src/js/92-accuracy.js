@@ -530,6 +530,31 @@ function maybeAskLeft(t){
   chipShow({kind: "left", id: t.id}, 60000);
   return true;
 }
+/* Big work due by tomorrow, or overdue, that the plan still thinks has a lot left: what's left is a guess when time isn't all
+   tracked (most students track some of it), and it's when it matters most, since it decides what tonight goes to. So the
+   question is asked there too, however little time is tracked: once a day for each task, and not after an answer in the last
+   two days. The task Do This Next leads with comes first. */
+const LS_LEFT_DAY = "studyboard:acc:leftDay";
+function leftCheckDue(t){
+  if (!t || t.status === "done" || MILESTONE(t.type) || t.prepFor || t.xs || t.breakdownParent || t.gt || !state.tasks[t.id] || !t.due) return false;
+  if (dayDiff(todayISO(), t.due) > 1 || !(planTotal(t) >= 2)) return false;
+  if (t.left && Date.now() - (Number(t.left.at) || 0) < 2 * 864e5) return false;
+  if (!(leftInfo(t).h >= 1.5)) return false;
+  const asked = lsGet(LS_LEFT_DAY, {})[t.id];
+  return asked !== todayISO();
+}
+let leftScanAt = 0;
+function leftScan(force){
+  if (!on() || chip || (!force && Date.now() - leftScanAt < 5 * 60000)) return false;
+  leftScanAt = Date.now();
+  let list = []; try { list = FOCUS && FOCUS.ranked ? FOCUS.ranked.slice(0, 6).map(x => x.t) : []; } catch (e) { list = []; }
+  const t = list.map(x => state.tasks[x && x.id]).find(leftCheckDue); if (!t) return false;
+  const m = lsGet(LS_LEFT_DAY, {}); m[t.id] = todayISO();
+  const ids = Object.keys(m); if (ids.length > 200) ids.slice(0, ids.length - 200).forEach(k => delete m[k]);
+  lsSet(LS_LEFT_DAY, m);
+  chipShow({kind: "left", id: t.id}, 60000);
+  return true;
+}
 const leftFor = (t, p) => ACC.saidLeft(planTotal(t), (Number(t.focusMin) || 0) / 60, p);
 const hm = h => fmtHM(Math.max(0.25, Math.round(h * 4) / 4));
 function leftChipHtml(c){
@@ -774,6 +799,7 @@ hook("changed", changes => {
     if (chip && chip.kind === "left" && c.id === chip.id && c.after.status === "done") chipHide();
   });
 });
+hook("render", () => { if (typeof ui !== "undefined" && ui.tab === "board") setTimeout(() => leftScan(false), 0); });
 hook("menu", () => {
   return `<div class="cap-row" data-group="study"><span style="flex:1;font-weight:600">${esc(tr("acc.setTitle", "Learn My Pace"))}<span class="sub">${esc(tr("acc.setSub2", "Adjust plans to how long your work really takes using time you track."))}</span></span><label class="anim-tog"><input type="checkbox" data-act="acc-toggle" ${on() ? "checked" : ""}> ${esc(tr("acc.on", "On"))}</label></div>`;
 });
@@ -801,7 +827,7 @@ hook("boot", () => {
 hook("focus", e => {
   if (e && e.type === "end" && e.mode === "focus" && !e.taskId && !e.courseId && e.minutes && !e.missed) pending({min: e.minutes, at: Date.now(), why: "end"});
 });
-const api = {ACC, time: SBTIME, paceFor, paceFactor, ratioInfo, ratioFor, spreadFor, memo, capScale, wkScale, startNudge, peak, extraBins, underBoost, explain, logTime, early, askState, maybeAskTook, maybeAskLeft, leftDue, chip: () => chip, on, howHtml, logHtml, formHint, sig: () => (on() ? 1 : 0) + "|" + capScale(), global: () => memo().g};
+const api = {ACC, time: SBTIME, paceFor, paceFactor, ratioInfo, ratioFor, spreadFor, memo, capScale, wkScale, startNudge, peak, extraBins, underBoost, explain, logTime, early, askState, maybeAskTook, maybeAskLeft, leftDue, leftScan, leftCheckDue, chip: () => chip, on, howHtml, logHtml, formHint, sig: () => (on() ? 1 : 0) + "|" + capScale(), global: () => memo().g};
 window.__sbAcc = Object.assign({state: () => state, showChip: (c, ms) => chipShow(c, ms)}, api);
 return api;
 })();
