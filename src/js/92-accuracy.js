@@ -89,7 +89,11 @@ const ACC = (() => {
   // when it has little to go on; then how this course runs next to that. {f, n, level, lo, hi}
   function paceFit(S, g, kk, c){
     S = S || [];
-    const G = lfit(S, 0, 2), gm = {}, km = {};
+    // the overall pace: each group (problem sets, writing...) has a vote of up to 3, with 3 more for "typical", so one kind of
+    // work with many samples (a weekly online homework you're slow at) doesn't set the pace for everything else
+    const groups = {}; S.forEach(x => { (groups[x.g] = groups[x.g] || []).push(x); });
+    let gv = 0, gs = 0; Object.values(groups).forEach(a => { const f0 = lfit(a, 0, 1), c = Math.min(f0.n, 3); gv += c * f0.m; gs += c; });
+    const G = {m: gs ? gv / (gs + 3) : 0, n: S.reduce((s, x) => s + x.w, 0)}, gm = {}, km = {};
     const grp = x => gm[x] != null ? gm[x] : (gm[x] = lfit(S.filter(y => y.g === x), G.m, 2).m);
     const kin = (x, gx) => km[x] != null ? km[x] : (km[x] = lfit(S.filter(y => y.kk === x), grp(gx), 2).m);
     const lg = x => clamp(Math.log(x.r), -LOGLIM, LOGLIM), fitOf = x => kin(x.kk, x.g);
@@ -330,7 +334,7 @@ function paceFactor(t){
 const typedHours = t => isNum(t.hours) && Number(t.hours) > 0 && !(Number(t.pages) >= 1);
 // How far tasks like this one land from the usual, as a share (the default when there's too little history, or when learning is off)
 function spreadFor(t){
-  if (t && !typedHours(t) && !MILESTONE(t.type)) { const f = paceFactor(t); return {lo: f.lo, hi: f.hi, n: f.n}; }
+  if (t && !t.xs && !t.prepFor && !typedHours(t) && !MILESTONE(t.type)) { const f = paceFactor(t); return {lo: f.lo, hi: f.hi, n: f.n}; }
   const M = memo(); if (!on() || !t) return Object.assign({}, ACC.SPREAD);
   const key = "s|" + (t.type || "Other");
   return M.ratios[key] || (M.ratios[key] = ACC.spread(M.S, t.type || "Other"));

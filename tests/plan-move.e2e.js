@@ -27,7 +27,7 @@ function seed(){
     tasks: [
       T("t1", "Research Essay Draft", "eng", "Assignment", D(2), {time: "23:59", weight: 20, pct: 40, status: "doing", hours: 4}),
       T("t2", "Midterm Exam", "bio", "Exam", D(5), {time: "09:30", weight: 30, hours: 6, location: "SW1 1020"}),
-      T("t3", "Chapter 6 Quiz", "psy", "Quiz", D(1), {time: "23:00", weight: 4.5, hours: 1}), // under 5%: the night before, a light review
+      T("t3", "Chapter 6 Quiz", "psy", "Quiz", D(1), {time: "23:00", weight: 4.9, hours: 1, difficulty: "hard"}), // under 5%: the night before, a light review (hard: about 2.5h of study, so it goes first)
       T("t5", "Read Chapter 7", "psy", "Reading", D(3), {hours: 1})],
     events: [], notes: [], decks: [], files: [], settings: {}}));
   localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("studyboard:tour", "done");

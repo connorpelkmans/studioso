@@ -232,6 +232,9 @@ const EARLY_STEP_RX = /\b(draft|outline|proposal|pre-?lab|pre-?quiz|pre-?class|s
 // Study an exam needs next to a midterm of the same weight: a quiz far less, a unit test less, a cumulative final more
 function examScale(t){
   if (t.type === "Quiz") return 0.62;
+  // a take-home exam is the work itself, written once, like an essay of its weight: not the study a sit-down final needs
+  let home = false; try { home = t.remote === "yes" || (typeof remoteOf === "function" && remoteOf(t).v === "yes"); } catch (e) { home = t.remote === "yes"; }
+  if (home) return 0.8;
   const n = String(t.title || "");
   if (/\b(final|cumulative|comprehensive)\b/i.test(n)) return 1.35;
   if (/\b(unit|chapter|ch\.?|module|section|lesson)\s*\d*[a-z]?\s*(test|exam|assessment)\b|\btest\s*\d+\b/i.test(n)) return 0.75;
