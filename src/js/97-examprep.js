@@ -14,6 +14,7 @@ const EXAMPREP = (() => {
   const r5 = v => Math.round(v / 5) * 5;
   const num = v => v !== null && v !== "" && v !== undefined && Number.isFinite(Number(v));
   const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+  const fmtMin = m => { m = Math.round(m / 15) * 15; const h = Math.floor(m / 60), mm = m % 60; return h && mm ? `${h}h ${mm}m` : h ? `${h}h` : `${mm}m`; };
 
   const SHAKY = {weak: 1, ok: 0.35, strong: 0};
   const REVIEWS = {weak: 3, ok: 2, strong: 1};
@@ -234,8 +235,9 @@ const EXAMPREP = (() => {
         let cap = info.cap == null ? intensity : Math.min(intensity, Math.floor(Number(info.cap)));
         if (info.blocked || !(cap >= 15)) { stats.blocked++; continue; }
         const heavy = !!info.crunch || (Number(info.load) || 0) >= 4;
-        if (heavy) { cap = Math.max(20, Math.round(cap * 0.6)); stats.heavy++; }
-        out.push({date: d, cap, heavy, windows: info.windows || null, used: 0, topics: [], items: []});
+        let free = info.cap == null ? Math.max(intensity, 240) : Math.floor(Number(info.cap));
+        if (heavy) { cap = Math.max(20, Math.round(cap * 0.6)); free = Math.max(cap, Math.round(free * 0.6)); stats.heavy++; }
+        out.push({date: d, cap, free, heavy, windows: info.windows || null, used: 0, topics: [], items: []});
       }
       return out;
     };
@@ -248,6 +250,16 @@ const EXAMPREP = (() => {
     if (inp.light !== false && days.length >= 3) lightDay = days[days.length - 1];
     const reg = days.filter(d => d !== lightDay);
     const maxT = intensity <= 60 ? 2 : MAX_TOPICS;
+    /* inp.need: the minutes of study this exam still needs (the planner's own estimate, less sessions already done). When the
+       chosen intensity can't hold it, the days take more of their free time, up to what each has, so a 22% final needing
+       10 hours doesn't get a 5-hour plan; and each topic's share grows to match (below). */
+    const need = num(inp.need) && Number(inp.need) > 0 ? Number(inp.need) : 0;
+    if (need) for (let pass = 0; pass < 3; pass++) {
+      const have = reg.reduce((s2, d) => s2 + d.cap, 0) * 0.92, short = need - have, open = reg.filter(d => d.free > d.cap);
+      if (short <= 5 || !open.length) break;
+      const each = short / 0.92 / open.length;
+      open.forEach(d => { d.cap = Math.min(d.free, Math.max(d.cap, r5(d.cap + each))); });
+    }
 
     const doneL = Array.isArray(inp.done) ? inp.done : [];
     const T0 = (inp.topics || []).filter(t => t && String(t.name || "").trim()).map((t, i) => {
@@ -299,20 +311,27 @@ const EXAMPREP = (() => {
       active = active.filter(t => t !== lo); dropped.push({id: lo.id, name: lo.name, reason: "time"});
     }
     const sumScore = active.reduce((s, t) => s + t.score, 0) || 1;
+    // (the topics' share of what the exam needs, less the timed runs and the light day: more minutes for each when needed)
+    const topicNeed = need - (paper ? paper.min : 0) - (paper2 ? paper2.min : 0) - lightMin, capSum = active.reduce((s2, t) => s2 + t.cap, 0) || 1;
+    const stretch = need ? clamp(topicNeed / capSum, 1, 2.5) : 1;
+    if (stretch > 1) active.forEach(t => { t.cap *= stretch; });
     active.forEach(t => { t.min = clamp(r5(t.score / sumScore * TB), t.mv, Math.max(t.mv, r5(t.cap))); });
     const nDays = reg.length + (lightDay ? 1 : 0);
     const crash = nDays <= 3 || dropped.length > 0;
 
     active.forEach(t => {
       const deck = pick(t.links, "deck"), quiz = pick(t.links, "quiz");
-      let learnMin = t.learned ? 0 : clamp(r5(t.min * 0.4), 20, 60), recapMin = clamp(r5(t.min * 0.12), 10, 20);
+      let learnMin = t.learned ? 0 : clamp(r5(t.min * 0.4), 20, r5(60 * Math.min(stretch, 1.5))), recapMin = clamp(r5(t.min * 0.12), 10, 20);
       if (t.min < learnMin + recapMin) { learnMin = t.learned ? 0 : Math.max(15, t.min - 10); recapMin = Math.max(10, Math.min(recapMin, t.min - learnMin)); }
       const restM = t.min - learnMin - recapMin;
+      const revMax = r5(40 * Math.min(stretch, 1.75));
+      // (a stretched plan adds a review when the time won't fit in the usual ones, as long as the days can hold it)
       let nRev = REVIEWS[t.conf];
+      if (stretch > 1 && restM > nRev * revMax) nRev = Math.min(nRev + 2, Math.ceil(restM / revMax), Math.max(nRev, reg.length - 2), GAPS.length);
       while (nRev > 0 && (restM / nRev < 10 || nRev > Math.floor(restM / 10))) nRev--;
-      const revMin = nRev ? clamp(r5(restM / nRev), 10, 40) : 0;
+      const revMin = nRev ? clamp(r5(restM / nRev), 10, revMax) : 0;
       const seq = t.conf === "strong" ? [quiz || favorQ ? "questions" : deck ? "cards" : "recall"] : [deck ? "cards" : "recall", "questions", favorQ ? "questions" : "teach"];
-      t.touches = {learn: learnMin, recap: recapMin, reviews: seq.slice(0, nRev).map(k => ({kind: k, min: revMin}))};
+      t.touches = {learn: learnMin, recap: recapMin, reviews: Array.from({length: nRev}, (_, k) => ({kind: seq[k % seq.length], min: revMin}))};
     });
 
     const fit = (d, t, min, floor) => {
@@ -398,6 +417,7 @@ const EXAMPREP = (() => {
     if (stats.blocked) warnings.push(`${plural(stats.blocked, "day")} before the exam ${stats.blocked === 1 ? "is" : "are"} blocked or too full, so no sessions there.`);
     if (stats.heavy) warnings.push(`${plural(stats.heavy, "busy day")} got shorter sessions because of other deadlines.`);
     if (restDay) warnings.push("The day before the exam is kept free as a rest day.");
+    { const got = sessions.reduce((s2, x) => s2 + x.min, 0); if (need && got < need * 0.8) warnings.push(`This plan has ${fmtMin(got)} of study, and this exam needs about ${fmtMin(need)}. There isn't more free time before it: start sooner, or free up some time.`); }
     const per = {}; sessions.forEach(s => s.topicIds.forEach(id => { const p = per[id] = per[id] || {min: 0, n: 0}; p.min += s.min; p.n++; }));
     const offers = active.filter(t => !t.links.length).map(t => ({topicId: t.id, name: t.name, text: `No material for ${t.name}: make flashcards from your notes`}));
     return {sessions, dropped, warnings, crash, offers, err: "", summary: {days: new Set(sessions.map(s => s.date)).size, minutes: sessions.reduce((s, x) => s + x.min, 0), topics: active.length, perTopic: per, restDay, light: !!lightDay, paper: paper ? paper.day.date : "", paper2: paper2 ? paper2.day.date : ""}};
@@ -537,10 +557,19 @@ function dayInfoFn(ex, from, to){
 }
 // a final, or an exam worth 25% or more of its course, gets a second Mock Exam 2 days before (the planner's inp.mock2)
 const mockTwice = ex => /\bfinals?\b/i.test(String(ex.title || "")) || (isNum(ex.weight) && Number(ex.weight) >= 25);
+/* The minutes of study the plan aims for: the exam's study estimate (Today's Plan's, from its kind, weight and difficulty),
+   less the sessions already done. Only at the usual intensity or more: a student who chose a lighter plan keeps it. */
+function needMinFor(ex, P, done){
+  try {
+    if (!(typeof effortOf === "function") || Number(P.intensity) < intensityDefault()) return 0;
+    const e = effortOf(Object.assign({}, ex, {status: "todo"})) * 60, got = (done || []).reduce((s, x) => s + (Number(x.min) || 0), 0);
+    return Math.max(0, Math.round(e - got));
+  } catch (e) { return 0; }
+}
 function inputFor(ex, P, topics, due){
   const today = todayISO(), done = sessionsOf(ex.id).filter(t => t.status === "done").map(t => ({topicId: t.topicId, kind: t.kind, min: minOf(t), date: t.due}));
   return {today, due, topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, pri: t.pri || "", done: t.done, links: liveLinks(t.links)})), intensity: P.intensity, style: P.style,
-    days: P.days, rest: P.rest, light: P.light, start: P.start || "", done, examTitle: ex.title, early: !!(P.lesson && P.lesson.early), favor: P.lesson && P.lesson.questions ? "questions" : "", mock2: mockTwice(ex), dayInfo: dayInfoFn(ex, today, due),
+    days: P.days, rest: P.rest, light: P.light, start: P.start || "", done, examTitle: ex.title, need: needMinFor(ex, P, done), early: !!(P.lesson && P.lesson.early), favor: P.lesson && P.lesson.questions ? "questions" : "", mock2: mockTwice(ex), dayInfo: dayInfoFn(ex, today, due),
     place: (w, items) => { try { return AVAIL.place(w, items, {cfg: availCfg()}); } catch (e) { return EXAMPREP.simplePlace(w, items); } }};
 }
 // doneOf (optional): whether to count a session as done, for the exam-day forecast's "what if" (default: whether it is done)

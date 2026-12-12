@@ -319,4 +319,22 @@ ok(dates(mk(14))[0] === T0 && dates(mk(14)).length >= 6, "14 days starts today")
   const one = d => E.plan({today: T0, due: E.add(T0, d), topics: [topics()[1]], intensity: 90});
   ok(!one(5).summary.paper && E.plan({today: T0, due: E.add(T0, 5), topics: [topics()[1]], intensity: 90, favor: "questions"}).summary.paper, "a one-topic exam under 6 days out gets a timed practice run when questions are favored");
 }
+// the need: a plan aims for the minutes the exam needs (Today's Plan's estimate), not only what the topic caps and the chosen
+// intensity allow. From the semester simulation: a 22% nursing final needing 10h 30m got 11 sessions, about 5 hours.
+{
+  const four = () => ["Unit review", "Key terms", "Practice problems", "Past lecture notes"].map((nm, i) => ({id: "t" + i, name: nm, conf: "ok", links: []}));
+  const FREE = [180, 45, 180, 240, 270, 210, 45], info = d => ({cap: FREE[new Date(d + "T12:00:00Z").getUTCDay()]});
+  const tot = r => r.sessions.reduce((a, x) => a + x.min, 0);
+  const base = E.plan({today: T0, due: E.add(T0, 6), topics: four(), intensity: 90, dayInfo: info});
+  const same = E.plan({today: T0, due: E.add(T0, 6), topics: four(), intensity: 90, dayInfo: info, need: 0});
+  eq(tot(same), tot(base), "no need given: the plan is as before");
+  const big = E.plan({today: T0, due: E.add(T0, 6), topics: four(), intensity: 90, dayInfo: info, need: 600});
+  ok(tot(big) >= 480 && tot(big) > tot(base) * 1.4, `a 10-hour need gets most of it in 6 days: ${tot(base)} -> ${tot(big)} min`);
+  [...new Set(big.sessions.map(x => x.date))].forEach(d => ok(minsOn(big, d) <= info(d).cap, `no day past its free time: ${d} ${minsOn(big, d)} of ${info(d).cap}`));
+  ok(!big.warnings.some(w => /needs about/.test(w)), "close enough to the need: no warning");
+  const small = E.plan({today: T0, due: E.add(T0, 6), topics: four(), intensity: 90, dayInfo: info, need: 200});
+  ok(tot(small) <= tot(base) + 5, "a need the usual plan already covers changes nothing: " + tot(small));
+  const tight = E.plan({today: T0, due: E.add(T0, 3), topics: four(), intensity: 90, dayInfo: () => ({cap: 60}), need: 600});
+  ok(tight.warnings.some(w => /This plan has .* and this exam needs about 10h/.test(w)), "too little free time for the need: it says so: " + JSON.stringify(tight.warnings));
+}
 console.log(`examprep.test.js: ${n} checks passed`);
