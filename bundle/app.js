@@ -9963,6 +9963,8 @@ const KINDS = [
   {k: "research", rx: /\bresearch\s+(paper|essay|report)\b|\bterm\s+paper\b/i, g: "write", h: 14, w: 20, label: "a research paper", write: true, research: true},
   // (a thesis's literature review is sized as one, above; its slides or defense as a presentation, below)
   {k: "thesis", rx: /^(?!.*\b(slides|presentation|defen[cs]e|poster)\b).*\b(thesis|dissertation)\b/i, g: "write", h: 30, w: 10, label: "a thesis chapter", write: true, x: 1.3},
+  // (a portfolio collects and revises the term's work, with its reflection: not a short response)
+  {k: "portfolio", rx: /\bportfolio\b/i, g: "project", h: 6, w: 15, label: "a portfolio", write: true},
   {k: "replies", rx: /\brepl(y|ies)\b|\brespond(ing)?\s+to\s+(peers|classmates)\b/i, g: "chat", h: 0.5, w: 1, label: "discussion replies", chat: true},
   {k: "discuss", rx: /\bdiscussion\b|\bforum\b|\bpost\b/i, g: "chat", h: 0.75, w: 1, label: "a discussion post", chat: true},
   {k: "respond", rx: /\brespon[sc]e\b|\breflect(ion|ive)?\b|\bjournal\b|\bblog\b|\bsummary\b/i, g: "chat", h: 1.1, w: 2, label: "a short response", chat: true},
@@ -9995,8 +9997,9 @@ function kindOf(t){
   // a project or numbered assignment in a programming course is programming
   // (homework that's a list of problems or proofs stays a problem set)
   if ((t.type === "Project" || t.type === "Assignment") && /^\s*(project|assignment|assign|asst|program|lab|homework|hw|pa|mp)\s*#?\s*\d+/i.test(ti) && !/\b(problems?|proofs?|exercises?)\b/i.test(no) && CODE_COURSE(t.courseId)) return KINDS.find(k => k.k === "mp");
-  // the notes only name a kind for the work itself: "analysis + 5-page report" in a project's notes is the project's write-up
-  return KINDS.find(k => k.rx.test(ti)) || (t.type === "Reading" || t.type === "Study" ? null : KINDS.find(k => k.rx.test(no) && !(k.g === "write" && (t.type === "Project" || t.type === "Lab")))) || null;
+  // the notes only name a kind for the work itself: "analysis + 5-page report" (or "+ a reflection") in a project's notes is
+  // part of the project
+  return KINDS.find(k => k.rx.test(ti)) || (t.type === "Reading" || t.type === "Study" ? null : KINDS.find(k => k.rx.test(no) && !((k.g === "write" || k.g === "chat") && (t.type === "Project" || t.type === "Lab")))) || null;
 }
 // The group a task's pace is learned in (writing, problems, code, projects, labs, readings, other)
 const paceGroup = t => { const k = kindOf(t); return k ? k.g : KIND_GROUP[t.type] || "other"; };
