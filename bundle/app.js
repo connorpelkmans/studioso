@@ -36629,9 +36629,9 @@ const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis:
     exclusive: "founder",
     skin: {id: "cityofgold", name: "City of Gold", group: "founders", exclusive: "founder", desc: "A lost golden city in the jungle, with a stepped pyramid and your Founder number carved on a stela.",
       light: ["#FBF4E2", "rgba(201,142,34,.12)", "#FFFFFF", "#2A1D06", "#6E5A32", "#EADBB4", "#F6EBCF", "#FFFBF0", "#8F5C00", "#B07A0C", "#2A1D06", "#D6A234", "#D6A234", "#140C00", "#FFE58A"],
-      dark: ["#16110A", "rgba(242,193,78,.08)", "#211A10", "#FFF6DE", "#D8C49A", "#3A2E1A", "#2A2214", "#1A140C", "#F2C14E", "#FFE58A", "#2A1D06", "#E6B54C", "#E1AF45", "#140C00", "#6A4A16"],
+      dark: ["#16110A", "rgba(242,193,78,.08)", "#211A10", "#FFF6DE", "#D8C49A", "#3A2E1A", "#2A2214", "#1A140C", "#F2C14E", "#FFE58A", "#2A1D06", "#DCAA42", "#D6A43B", "#140C00", "#6A4A16"],
       glow: ["linear-gradient(180deg,#F6E2B4,#FBF0D2 45%,#E8C77A)", "linear-gradient(180deg,#1A1430,#2A2010 55%,#4A3410)"],
-      spine: [GOLD_SPINE("#E2AE40", "#D6A234", "#CC972C", .45, .2), GOLD_SPINE("#EDC157", "#E1AF45", "#D6A23A", .5, .16)], selInk: ["#140C00", "#140C00"], band: ["#D6A234", "#140C00", "#E1AF45"], spineLight: true, btn: ["linear-gradient(180deg,#F0C95E,#D8A43A 52%,#C9922A)", "linear-gradient(180deg,#F2CB60,#DBA83C 52%,#CC962C)"]},
+      spine: [GOLD_SPINE("#E2AE40", "#D6A234", "#CC972C", .45, .2), GOLD_SPINE("#E3B54C", "#D6A43B", "#CB9832", .46, .17)], selInk: ["#140C00", "#140C00"], band: ["#D6A234", "#140C00", "#D8A63D"], spineLight: true, btn: ["linear-gradient(180deg,#F0C95E,#D8A43A 52%,#C9922A)", "linear-gradient(180deg,#F2CB60,#DBA83C 52%,#CC962C)"]},
     kit: {motif: "fdcoin", card: ["#FFFBF0", "#F6EBCF"], ink: "#2A1D06", bd: "#E2CC92", mc: "#C98E22", r: 14, notes: ["#FFF0C2", "#FCE3B0", "#E6F0D2", "#D6E6FF", "#FFD9C8", "#EBD9FF"], shape: "classic", pin: "gold", fab: "999px", btn: "12px"},
     fx: FX.cityofgold,
     tag: "A lost golden city in the jungle: a stepped pyramid, a waterfall, gold glinting everywhere and your Founder number carved on a stela"
