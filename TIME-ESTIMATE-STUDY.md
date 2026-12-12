@@ -1,0 +1,257 @@
+# How long will it take? A study of StudyBoard's time estimates
+
+Every plan StudyBoard makes runs on how long it thinks each task takes. Do This Next uses it to decide whether a task can
+be finished tonight or has to be split, whether there is room for exam study, and how much of the day is spoken for. If
+the estimate is off by 2x, those decisions are wrong too, however good the logic around them is. This study measures how
+accurate the estimates are, first for a brand-new student and then for students StudyBoard has watched work for a while.
+It then fixes what was wrong.
+
+## Bottom line
+
+| | Before | After |
+|---|---|---|
+| New student, 47 assignments: estimate inside the realistic range | 49% | 100% |
+| New student, typical error (either way) | x1.61 | x1.14 |
+| New student, 32 held-out assignments (written after tuning): inside the range | 59% | 97% |
+| After 60 finished tasks, 6 students from 0.6x to 1.5x speed: typical error | x1.68 | x1.16 |
+| After 60 finished tasks: the student's own time for an assignment inside the range StudyBoard shows | 30% | 95% |
+| Next task, second half of term: the real time it took inside the range shown | 27% | 71% |
+| Next task in the second half of term: typical error | x1.72 | x1.30 |
+
+The old estimator had two separate problems that compounded:
+
+1. **The starting estimate only knew the task type.** Every "Assignment" started at 3 hours (3.5 to 5 hours in some fields
+   of study). A 1% WebAssign set and a 25% research paper both began at that figure, and a weight-based scale moved them
+   at most 0.6x to 2x. Small homework came out 2x to 5x too long, and big projects, problem sets and theses about half as
+   long as they really take.
+2. **Learning almost never happened, and when it did it mixed things up.** The app learned from two places. One was a
+   ratio of real time to the hours *the student typed*, so it applied only to tasks with typed hours. The other was the
+   median time of finished tasks of the same type. "How long did it take?" was asked only for tasks with typed hours, and
+   only every other time. A student who never typed hours and never ran the timer was never asked anything. A student
+   who wrote slowly and did math quickly got one "Assignment" median that fit neither.
+
+## 1. Method
+
+- **Catalogue** (`tests/est-study/catalogue.js`): 47 realistic items as a student would enter them (title, type, and
+  sometimes a weight, notes or pages). They cover short homework, online platforms, discussion posts, worksheets, problem
+  sets, lab reports, essays from 1 page to a 20-page thesis chapter, programming assignments, group projects, readings,
+  quizzes and exams. For each I wrote down the continuous work time an average student needs, as a range (for exams,
+  the study time for a solid grade). These ranges are my judgment from typical US high-school and college workloads.
+  They were written before I looked at what StudyBoard says.
+- **Held-out set** (`tests/est-study/holdout.js`): 32 more items with different titles and phrasing. I wrote them after
+  tuning the new estimator on the catalogue, to check that it hadn't simply been fitted to the catalogue.
+- **Fresh student** (`tests/est-study/fresh.js`): the real app runs in Chromium. It reads `effortOf` (the hours the planner
+  uses) and the range it shows (`leftRange`) for every item.
+- **Learning** (`tests/est-study/learn.js`): six students each finish 60 tasks, one at a time, in the real app. Small
+  recurring work is drawn three times as often as big work, as in a real term. Each task's real time is the student's
+  speed x the average time, with the usual task-to-task scatter (about +/-25%). Each student tracks time in a realistic
+  way:
+
+  | Student | Speed | How they track time |
+  |---|---|---|
+  | fast-timer | 0.65x | Focus timer on 70% of tasks, answers when asked |
+  | avg-rarely | 1.0x | Timer 10% of the time, answers half the questions |
+  | slow-typer | 1.5x | Never uses the timer, types an hours guess for a third of tasks (an average student's time), mostly answers with a tap |
+  | slow-writer | 1.6x on writing, 0.7x on math | Timer 40% of the time, and often forgets to start it until partway through |
+  | very-fast-partial | 0.6x | Starts the timer, then forgets it: it covers only 50% to 90% of the work |
+  | slow-logger | 1.3x | Never uses the timer, logs time afterwards on half the tasks |
+
+  Whether the app asks "How long did it take?" follows the app's own rules, old or new. Each answer is either an exact
+  time (within 10%) or a quick tap: quicker, about right, or longer.
+
+  Two scores: (a) at 0, 10, 25 and 60 finished tasks, the estimate for every catalogue item against what it takes *this*
+  student; (b) before each task, the estimate against the real time it then took.
+
+## 2. Findings: a new student (old estimator)
+
+49% of estimates fell inside the realistic range, and the typical error was x1.61.
+
+| Group | Example | Realistic | Old estimate |
+|---|---|---|---|
+| Short homework | Precalc HW 2.1 | 0.5-1h | 3h (x4.2) |
+| | Discussion 7: Replies | 0.25-0.75h | 2h (x4.6) |
+| | Lab Notebook Check | 0.25-0.75h | 2.5h (x5.8) |
+| Problem sets | Problem Set 4 (2%) | 3-6h | 2h (x0.47) |
+| Big projects | MP2: Binary Trees | 10-18h | 7.5h (x0.56) |
+| | Final Project: App Prototype | 20-35h | 14h (x0.53) |
+| Long writing | Thesis Chapter 1, 20 pages | 25-40h | 21h (x0.66) |
+| Exams | Vocab Quiz (2.5%) | 0.5-1.25h study | 1.8h (x2.3) |
+| | Final Exam (cumulative) | 12-20h study | 9.8h (x0.63) |
+
+The ranges were narrow (x0.8 to x1.35). For a new student that claims more certainty than the app has.
+
+## 3. Findings: learning (old estimator)
+
+| Student | Typical error at 0 / 10 / 25 / 60 tasks | Student's time inside the range at 60 |
+|---|---|---|
+| fast-timer (0.65x) | x1.94 / x1.76 / x1.59 / x1.54 | 44% |
+| avg-rarely (1.0x) | x1.61 / x1.61 / x1.78 / x1.66 | 29% |
+| slow-typer (1.5x) | x1.78 / x1.78 / x1.78 / x1.78 | 2% |
+| slow-writer (1.6x writing, 0.7x math) | x1.75 / x1.75 / x1.88 / x1.78 | 29% |
+| very-fast-partial (0.6x) | x2.06 / x1.74 / x1.78 / x1.72 | 44% |
+| slow-logger (1.3x) | x1.69 / x1.71 / x1.68 / x1.64 | 29% |
+
+"Student's time inside the range" means: for each catalogue assignment, is the time it takes *this* student inside the
+range StudyBoard shows them? After 60 tasks the old app was at 30% on average. It had learned little: typical error went
+from x1.75 to x1.68 over a whole term of work.
+
+What went wrong:
+
+- **slow-typer never learned.** No timer and few typed hours meant almost no questions. A tap had no estimate to be read
+  against unless the hours were typed. Their estimates stayed about 1.5x too short all term.
+- **slow-writer got worse with history.** One median per type mixed 30-minute worksheets with 6-hour essays.
+- **A partial timer counted as the whole task**, so very-fast-partial looked even faster than they are.
+- **Quick add and capture froze the starting estimate into the task's "hours"**, as if the student had typed it. That
+  estimate then never improved for those tasks.
+
+## 4. The fix (`src/js/01-next-up.js`, `src/js/92-accuracy.js`, `src/js/01-board.js`)
+
+**A starting estimate for the kind of work.** `priorEstimate` reads the title (and the notes when the title says nothing)
+and picks a kind:
+
+| Kind | Typical time at its usual weight |
+|---|---|
+| Discussion replies / pre-lab or notebook check | 0.5h |
+| Discussion post / worksheet, workbook, LearnSmart / short response, reflection, journal | 0.75-1.1h |
+| Homework set (HW, WebAssign, MyMathLab) / peer review | 1-1.1h |
+| Online homework platforms that run long (Connect, Mastering, ALEKS) | 1.75h |
+| Study guide / letter or résumé | 2h |
+| Lab report | 3h |
+| Problem set | 4.5h |
+| Essay | 5h |
+| Presentation | 6h (or from the talk's length) |
+| Literature review / research paper | 12h / 14h |
+| Programming assignment (MP, PA, a numbered project in a CS course) | 14h |
+| Final project / capstone | 20h |
+| Thesis chapter | from its length, x1.3 |
+
+- Each kind scales by grade weight against its usual weight. The scaling is gentle (weight^0.4, between 0.5x and 2.2x),
+  because a 3% homework in a course with 30 of them isn't three times a 1% one.
+- A stated length overrides the kind. Formal writing runs at about 250 words, or 0.8 double-spaced pages, an hour, plus
+  an hour to start and finish. Informal writing runs twice as fast. Sources take 35 minutes each. A talk takes 0.35h per
+  minute plus 2h. Readings are counted as pages (including "pp. 112-140") or chapters.
+- With no kind, the type's own default applies (3h Assignment becomes 2.5h at 5%), still adjusted for the field of study.
+- Exam study is scaled by kind: a quiz x0.62, a unit or chapter test x0.75, a cumulative final x1.35.
+
+**A learned personal pace.** Every finished task with a measurement becomes a sample of real time / starting estimate.
+That includes tasks without typed hours.
+
+- The time said ("1h 20m") has weight 0.8. The Focus timer or logged time has weight 1. A quick tap has weight 0.4, read
+  against the planned time shown when the question was asked (saved on the task as `estH`). A timer that covers under half
+  the estimate is probably partial and gets weight 0.25.
+- Samples are pooled in log space at four levels, each pulled toward the level above when it has little data: all work,
+  then the group (writing, short writing, problem sets and homework, programming, projects, labs, readings), then the kind
+  (lab report, essay), then how this course runs compared with that. The factor is limited to 0.4x to 2.5x. Older tasks
+  count less (90-day half-life).
+- **The range** comes from how widely this student's tasks scatter around their pace, plus how unsure the pace still is.
+  A new student sees a wide range (about x0.65 to x1.6). After a few dozen tasks it narrows to about x0.75 to x1.35.
+- When the starting estimate itself is shown, the reason says so: "Typical for a lab report, and you usually take about
+  1.4x that on labs".
+
+**Asking "How long did it take?"** (`maybeAskTook`):
+
+- The app now also asks for tasks without typed hours, and when the timer ran for less than 60% of the estimate.
+- It asks every time until 12 tasks have a measurement, then every other time. Dismissing the question still backs off.
+- The question shows the planned time ("Planned 1h 30m"), and the first button reads "Quicker than planned", so the tap
+  and the estimate refer to the same thing.
+
+**Estimates stay live.** Quick add and capture no longer store the starting estimate as typed hours. A task's estimate keeps
+improving as the student's pace is learned. Hours the student types still work as before: typed hours x the student's
+learned ratio to their own guesses.
+
+## 5. Results
+
+### A new student
+
+| | Old | New |
+|---|---|---|
+| Catalogue (47): estimate inside range | 49% | 100% |
+| Catalogue: ranges overlap | 64% | 100% |
+| Catalogue: typical bias / error | x1.21 / x1.61 | x0.99 / x1.14 |
+| Held-out (32): estimate inside range | 59% | 97% |
+| Held-out: typical bias / error | x1.25 / x1.62 | x1.01 / x1.21 |
+
+The new estimator was tuned on the catalogue, so 100% there says little on its own. The held-out set is the honest test:
+it scores 97%. The one miss there is "Homework 6" at 3% in an economics course: realistic 1.5-4h, StudyBoard says 1h 15m.
+A bare "Homework" title says little about its size, and the weight scaling is deliberately gentle.
+
+### Learning: six students after 60 finished tasks
+
+| Student | Typical error, old -> new | Own time inside the range, old -> new | Next task (2nd half): error, real time in range, old -> new |
+|---|---|---|---|
+| fast-timer (0.65x) | x1.54 -> x1.14 | 44% -> 98% | x1.55, 33% -> x1.40, 57% |
+| avg-rarely (1.0x) | x1.66 -> x1.15 | 29% -> 98% | x1.88, 40% -> x1.28, 80% |
+| slow-typer (1.5x) | x1.78 -> x1.13 | 2% -> 100% | x1.64, 10% -> x1.30, 70% |
+| slow-writer (1.6x writing, 0.7x math) | x1.78 -> x1.21 | 29% -> 88% | x1.80, 30% -> x1.29, 73% |
+| very-fast-partial (0.6x) | x1.72 -> x1.19 | 44% -> 93% | x1.68, 30% -> x1.29, 77% |
+| slow-logger (1.3x) | x1.64 -> x1.16 | 29% -> 93% | x1.77, 17% -> x1.27, 67% |
+| **All six** | **x1.68 -> x1.16** | **30% -> 95%** | **x1.72, 27% -> x1.30, 71%** |
+
+How quickly the new version learns (typical error at 0 / 10 / 25 / 60 finished tasks):
+
+| Student | New |
+|---|---|
+| fast-timer | x1.51 / x1.15 / x1.19 / x1.14 |
+| avg-rarely | x1.13 / x1.16 / x1.15 / x1.15 |
+| slow-typer | x1.53 / x1.17 / x1.15 / x1.13 |
+| slow-writer | x1.31 / x1.26 / x1.24 / x1.21 |
+| very-fast-partial | x1.63 / x1.18 / x1.15 / x1.19 |
+| slow-logger | x1.34 / x1.22 / x1.14 / x1.16 |
+
+So: the two estimates work together. The starting estimate gets the shape right: which assignments are big and which are
+small. The learned pace then gets the *student* right, usually within about 10 finished tasks. Students far from average
+(0.6x, 1.5x) start with a typical error of about x1.5, because nothing is known about them yet, and come within about
+x1.15 to x1.2 of their own time by 10 tasks.
+
+The next-task error can't go much below about x1.25. Real tasks scatter around a student's own average by about 25%: one
+essay goes smoothly, the next doesn't. The range shown is built to cover that scatter. About 70% of next tasks land
+inside it, which is the intended "likely range". Wider would cover more but say less.
+
+**Asking every time early on.** The old rule never asked "How long did it take?" twice in a row. Keeping that rule from the
+start costs accuracy. In the same simulation, all six students end at x1.19 instead of x1.16, with 89% of their own times
+inside the range instead of 95%. The slow-writer is hit hardest (63% instead of 88%) and the slow-typer learns about half
+as fast. So the app now asks after every finish until 12 tasks have a measurement, which for most students is the first
+week or two. After that it goes back to every other time, and dismissing the question still backs off as before.
+`tests/accuracy.e2e.js` was updated to check both phases.
+
+The truth ranges here are my own judgment, and the simulated students are built on the same ranges. So the learning
+results show that the app recovers a student's pace from realistic, patchy tracking. They don't prove that my ranges
+match any particular school. The held-out set and the fact that each student's speed is learned (not assumed) are what
+make the method hold up when the starting estimate is off for someone. A student whose writing takes twice the typical
+time is corrected after a handful of essays.
+
+## 6. Is there an automatic way to measure time?
+
+The question was whether StudyBoard could measure time reliably without the student running the timer or logging it. I
+looked at every signal the app has:
+
+- **Time between "In Progress" and "Done", or between opening a task and finishing it.** This is elapsed time, not work
+  time. It includes dinner, class, other tasks and sleep. A 2-hour essay marked "In Progress" on Monday and done on
+  Wednesday would read as 48 hours. Even within one evening, a student usually moves several tasks forward at once. Used
+  as a sample, it would teach the app the wrong pace with full confidence, so I left it out.
+- **Checklist ticks over time** show progress, not total time, and most tasks have no checklist.
+- **Study rooms and the Focus timer without a task** are already captured: the app asks which task the session was for.
+
+The reliable signals are the ones the app already has: the Focus timer, logged time, and the student's own answer. The fix
+makes better use of them. Every measurement now counts, whether or not the hours were typed. A one-tap answer is now
+enough, because it is read against the planned time the student saw. A forgotten-on timer no longer teaches the app that
+the student is faster than they are. In the simulation, students who never touch the timer (slow-typer, slow-logger,
+avg-rarely) reach the same accuracy as the timer users within about 10 to 25 tasks.
+
+## 7. What this means for Do This Next
+
+Do This Next splits work into "fits tonight" and "start now, finish later". It also weighs a part of a big task against
+exam study, and decides whether the week has room. Each of those decisions uses `effortOf`. With the old estimates, a
+1%-homework-heavy student looked overbooked (every worksheet was 2 to 3 hours), so exam study got crowded out. A student
+with a big project due saw it as half its real size, so the app started it too late. After the fix, the 10-student
+semester simulation is rerun on the new estimates; see DO-THIS-NEXT-REVIEW.md, "After the fixes".
+
+## How to rerun
+
+```
+node scripts/app-files.js                      # build the bundle
+node tests/est-study/fresh.js                  # new student, catalogue
+node tests/est-study/fresh.js --holdout        # new student, held-out set
+node tests/est-study/learn.js --policy=new     # six students learning (new ask rules)
+node tests/est-study/learn.js --policy=current # same, with the old ask rules (for the old bundle)
+```

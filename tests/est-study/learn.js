@@ -67,7 +67,7 @@ async function runStudent(env, P){
     let ask;
     if (POLICY === "new") {
       ask = fm < 1 || fm < e.E * 60 * 0.6;
-      if (ask && measured >= 12) { if (askedLast) { ask = false; askedLast = false; } else askedLast = true; }
+      if (ask && measured >= Number(args.askall != null ? args.askall : 12)) { if (askedLast) { ask = false; askedLast = false; } else askedLast = true; }
       else if (ask) askedLast = true;
     } else {
       ask = !!typed[i] && fm < 1;
