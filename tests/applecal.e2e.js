@@ -124,7 +124,7 @@ function SEED(){
     await page.evaluate(FAKE);
     await act(page, "cal-sync"); await page.waitForTimeout(300);
     const picks = await page.locator('#csPane .cs-pick b').allTextContents();
-    ok(picks[0] === "Apple Calendar" && picks.includes("Another calendar app"), "Apple Calendar first in Where's your calendar?: " + picks.join(", "));
+    ok(picks[0] === "Apple Calendar" && picks.includes("School, work or another calendar") && picks.filter(p => p === "Apple Calendar").length === 1, "Apple Calendar first in Where's your calendar?: " + picks.join(", "));
     await page.click('[data-cs-prov="apple"]'); await page.waitForTimeout(500);
     const paneTxt = await page.locator("#csPane").textContent();
     ok(/Connect Apple Calendar/.test(paneTxt) && !/Sign In First/.test(paneTxt) && /Google Calendar or Outlook\?/.test(paneTxt), "signed out, the Apple card shows, with sign in only for Google and Outlook");

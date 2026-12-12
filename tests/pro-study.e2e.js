@@ -515,7 +515,7 @@ function SEED(){
       };
     });
     await act(page, "cal-sync"); await page.waitForTimeout(300);
-    ok(/Where's your calendar\?/.test(await page.locator("#csPane").textContent()) && await page.locator('#csPane .cs-pick[data-cs-tab="two"]').count() === 2 && await page.locator('#csPane .cs-pick[data-cs-tab="live"]').count() === 1 && await page.locator('#csPane [data-cs-tab="files"]').count() === 1, "Calendar Sync opens on Where's your calendar?: Google, Outlook, Apple or another app, and a file link");
+    ok(/Where's your calendar\?/.test(await page.locator("#csPane").textContent()) && await page.locator('#csPane .cs-pick[data-cs-tab="two"]').count() === 2 && await page.locator('#csPane .cs-pick[data-cs-tab="link"]').count() === 2 && await page.locator('#csPane [data-cs-tab="files"]').count() === 1, "Calendar Sync opens on Where's your calendar?: Google, Outlook, Apple Calendar and other calendars by link, and a file link");
     ok(/study is never booked over them/.test(await page.locator('#csPane .cs-pick[data-cs-prov="google"]').textContent()), "Google and Outlook carry the benefit line");
     await page.click('[data-cs-tab="two"]'); await page.waitForTimeout(600);
     ok(await page.locator('a[data-csy-go="google"][href^="https://accounts.google.com/"]').count() === 1, "Connect Google Calendar is a link to Google's page, ready to click");
@@ -631,7 +631,7 @@ function SEED(){
     await free.evaluate(() => dlg.close());
     ok(/See Studyboard Pro/.test(await free.evaluate(() => window.__sbProStudy.email.box())), "free: Email to Studyboard points to Pro");
     await act(free, "cal-sync"); await free.waitForTimeout(250);
-    ok(await free.locator('.cs-pick[data-cs-tab="two"] .pro-badge').count() === 2 && await free.locator('.cs-pick[data-cs-tab="live"]').count() === 1, "free: the chooser shows Google and Outlook marked PRO, and the live link");
+    ok(await free.locator('.cs-pick[data-cs-tab="two"] .pro-badge').count() === 2 && await free.locator('.cs-pick[data-cs-tab="link"]').count() === 2, "free: the chooser shows Google and Outlook marked PRO, and the linked calendars");
     await free.evaluate(() => dlg.close()); await free.waitForTimeout(100);
     await free.evaluate(() => dlg.close());
     const got = await free.evaluate(row => window.SBPRO.emailIngest([row]), mailRow("e2"));

@@ -1044,6 +1044,29 @@ await test("lms-feed: the body is capped while it streams, and errors carry no u
   assert.deepEqual(await (await lf.handle(lmsReq(), lmsDeps({ respond: () => new Response("no", { status: 401 }) }).deps)).json(), { error: "refused", status: 403 });
   assert.equal((await (await lf.handle(lmsReq(), lmsDeps({ respond: () => new Response("<html>") }).deps)).json()).error, "not-calendar");
 });
+await test("lms-feed: a linked calendar (lms \"calendar\") takes any path, with the same address checks", async () => {
+  const ICLOUD = "webcal://p52-caldav.icloud.com/published/2/MTIzNDU2Nzg5";
+  const dns = { "p52-caldav.icloud.com": ["17.248.1.1"], "p53-caldav.icloud.com": ["17.248.1.2"], "calendar.google.com": ["142.250.1.1"], "evil.example.com": ["10.0.0.1"] };
+  let l = lmsDeps({ dns });
+  let r = await (await lf.handle(lmsReq({ url: ICLOUD, lms: "calendar" }), l.deps)).json();
+  assert.equal(r.ok, true); assert.equal(l.fetched[0][0], "https://p52-caldav.icloud.com/published/2/MTIzNDU2Nzg5", "webcal becomes https");
+  assert.equal((await lf.handle(lmsReq({ url: ICLOUD, lms: "calendar" }), lmsDeps({ dns, limited: true }).deps)).status, 429, "rate-limited like school links");
+  assert.equal((await (await lf.handle(lmsReq({ url: ICLOUD }), lmsDeps({ dns }).deps)).json()).error, "bad-url", "without lms calendar the path rules still apply");
+  // iCloud sends a published calendar to another server: the redirect keeps the calendar rules, and is checked again
+  const to = (loc) => new Response(null, { status: 301, headers: { Location: loc } });
+  l = lmsDeps({ dns, respond: (u, n) => n === 1 ? to("https://p53-caldav.icloud.com/published/2/MTIzNDU2Nzg5") : new Response(ICS) });
+  r = await (await lf.handle(lmsReq({ url: ICLOUD, lms: "calendar" }), l.deps)).json();
+  assert.equal(r.ok, true); assert.equal(l.fetched[1][0], "https://p53-caldav.icloud.com/published/2/MTIzNDU2Nzg5");
+  l = lmsDeps({ dns, respond: (u, n) => n === 1 ? to("https://evil.example.com/x") : new Response(ICS) });
+  assert.equal((await (await lf.handle(lmsReq({ url: ICLOUD, lms: "calendar" }), l.deps)).json()).error, "bad-url", "a redirect to a private address is refused");
+  assert.equal(l.fetched.length, 1);
+  for (const bad of ["http://calendar.google.com/calendar/ical/x/private-y/basic.ics", "https://127.0.0.1/x.ics", "https://user:pw@calendar.google.com/x", "https://calendar.google.com:8443/x", "https://evil.example.com/x.ics", "https://printer.local/x.ics"]) {
+    l = lmsDeps({ dns });
+    assert.equal((await (await lf.handle(lmsReq({ url: bad, lms: "calendar" }), l.deps)).json()).error, "bad-url", bad);
+    assert.equal(l.fetched.length, 0, "nothing fetched: " + bad);
+  }
+  assert.equal((await (await lf.handle(lmsReq({ url: ICLOUD, lms: "calendar" }), lmsDeps({ dns, respond: () => new Response("<html>") }).deps)).json()).error, "not-calendar");
+});
 
 // -- send-reminders (schedule secret, push endpoint allowlist)
 function remStore(o = {}) {

@@ -402,6 +402,8 @@ const SBICS = (() => {
       if (!raw || !raw.id || raw.deleted) return;
       const e = normEvent(Object.assign({}, raw)); if (!e) return;
       if (e.src === "ics" && !o.imported) return;
+      // events brought in from the student's own calendars (Two-Way, Apple Calendar, linked calendars) are already there
+      if (/^(gcal|mscal|applecal|linkcal)$/.test(String(e.src || ""))) return;
       if (e.courseId && !courseOk(e.courseId)) return;
       if (!e.courseId && hide.has(NONE)) return;
       const uid = "event-" + e.id + "@studyboard", c = e.courseId ? courses[e.courseId] : null;
@@ -670,7 +672,9 @@ function csOptsHtml(o, open, mode){
     <p class="mini cs-saved" id="csSaved" aria-live="polite">${esc(cs.saved)}</p>
   </div></details>`}`;
 }
-window.SBCALOPTS = {get: () => csOpts(), html: mode => csOptsHtml(csOpts(), false, mode), back: () => csBack()};
+window.SBCALOPTS = {get: () => csOpts(), html: mode => csOptsHtml(csOpts(), false, mode), back: () => csBack(), live: app => csLiveMini(app),
+  // (tests: the live link as the server would have it)
+  liveTest: row => { cs.phase = row ? "on" : "off"; cs.row = row || null; }, feedText: () => csBuild(false).text};
 function csNote(title, body, warn){ return `<div class="cs-note${warn ? " warn" : ""}">${title ? `<b class="cs-note-t">${title}</b>` : ""}${body}</div>`; }
 function csFnStatus(){
   const r = cs.row, seen = r && r.last_fetched_at ? `Last checked by a calendar app: ${esc(csWhen(r.last_fetched_at))}.` : "No calendar app has checked it yet.";
@@ -718,6 +722,19 @@ function csLivePane(){
     ${csOptsHtml(o, false)}
     ${confirm || `<div class="cs-row"><button type="button" class="btn" data-cs="reset" ${cs.busy ? "disabled" : ""}>Reset Link</button><button type="button" class="btn danger" data-cs="off" ${cs.busy ? "disabled" : ""}>Turn Off</button></div>`}`;
 }
+// Linked Calendar's step 2 (99-pro.js): Studyboard's live link, in short. The calendar app the student is linking comes first.
+function csLiveMini(app){
+  if (cs.phase !== "on") return csLivePane();
+  const url = csFeedUrl(cs.row.token), first = app === "google" ? "google" : app === "outlook" ? "outlook" : "apple";
+  const btn = {
+    apple: c => `<a class="btn${c}" href="${esc(csWebcal(url))}" data-cs-link="apple"><span>Add to Apple Calendar</span><span class="mini">iPhone, iPad, Mac</span></a>`,
+    google: c => `<a class="btn${c}" href="${esc(csGoogle(url))}" target="_blank" rel="noopener" data-cs-link="google"><span>Add to Google Calendar</span><span class="mini">Opens in your browser</span></a>`,
+    outlook: c => `<a class="btn${c}" href="${esc(csOutlook(url))}" target="_blank" rel="noopener" data-cs-link="outlook"><span>Add to Outlook</span><span class="mini">Outlook.com</span></a>`};
+  return `<p class="mini" style="margin:0">Add Studyboard's link to your calendar app once. Your deadlines, exams and classes show there in a calendar called Studyboard, and stay up to date.</p>
+    <div class="cs-add">${[first].concat(["apple", "google", "outlook"].filter(k => k !== first)).map((k, i) => btn[k](i ? "" : " primary")).join("")}</div>
+    <div class="cs-linkbox"><span class="cs-link"><input type="text" readonly value="${esc(url)}" id="csUrl" aria-label="Studyboard's calendar link"><button type="button" class="btn small" data-cs="copy">Copy Link</button></span>
+    <p class="mini" style="margin:0">Another app: paste this link where it says "Subscribe" or "From URL". Keep it private. Already added? Nothing more to do. <button type="button" class="link-btn" data-cs-tab="live">Live Link Settings</button></p></div>`;
+}
 function csCountText(){
   const n = csBuild(false).counts, parts = [];
   if (n.tasks) parts.push(`${n.tasks} deadline${n.tasks === 1 ? "" : "s"}`);
@@ -749,11 +766,13 @@ function csFilePane(){
       <li>Importing a newer file again updates the same items in Apple Calendar and Outlook. Google Calendar may add copies, so a live link works better there.</li></ul>`;
 }
 /* "Where's your calendar?": Google Calendar and Outlook go two-way (their events come in, so study is planned around them), and
-   so does Apple Calendar in the iPhone and iPad app (it works on the device, 99-pro.js); elsewhere Apple Calendar or any other
-   app gets the live link; a calendar file is one link below */
+   so does Apple Calendar in the iPhone and iPad app (it works on the device, 99-pro.js). Elsewhere Apple Calendar, and any
+   school, work or other calendar, is linked both ways by two links (the "link" tab, 99-pro.js): its own link brings its events
+   in, and Studyboard's live link sends the work out. A calendar file is one link below. */
 function csChoosePane(){
   const A = window.SBPRO && SBPRO.calAround ? SBPRO.calAround.state() : null, pro = !A || A.locked ? ` <span class="pro-badge cs-pro">PRO</span>` : "";
   const st = p => A && A.provs && A.provs.includes(p) ? `<span class="cs-on">Connected</span>` : "";
+  const lk = app => A && A.linkApps && (app === "other" ? A.linkApps.some(a => a !== "icloud") : A.linkApps.includes(app)) ? `<span class="cs-on">Linked</span>` : "";
   const pick = (attrs, name, sub, extra) => `<button type="button" class="cs-pick" ${attrs}><span class="cs-pick-t"><b>${name}</b>${extra || ""}</span><span class="mini">${sub}</span></button>`;
   const why = "Two-way. Your classes and shifts come in, so study is never booked over them.";
   // in the iPhone and iPad app, Apple Calendar goes two-way too, first in the list
@@ -763,7 +782,8 @@ function csChoosePane(){
       ${apple ? pick('data-cs-tab="two" data-cs-prov="apple"', "Apple Calendar", why, st("apple") + pro) : ""}
       ${pick('data-cs-tab="two" data-cs-prov="google"', "Google Calendar", why, st("google") + pro)}
       ${pick('data-cs-tab="two" data-cs-prov="microsoft"', "Outlook", why, st("microsoft") + pro)}
-      ${pick('data-cs-tab="live"', apple ? "Another calendar app" : "Apple Calendar or another app", "A private link your calendar app keeps up to date. Your deadlines, exams and classes show there.", cs.phase === "on" ? `<span class="cs-on">On</span>` : "")}
+      ${apple ? "" : pick('data-cs-tab="link" data-cs-app="icloud"', "Apple Calendar", "Linked both ways. Your classes and shifts come in, so study is never booked over them, and your deadlines go out to Apple Calendar.", lk("icloud") + pro)}
+      ${pick('data-cs-tab="link" data-cs-app="other"', "School, work or another calendar", "Linked by its link. Its events come in, and your deadlines, exams and classes go out to your calendar app.", lk("other") + pro)}
     </div>
     <p class="cs-filelink"><button type="button" class="link-btn" data-cs-tab="files">Import or download a calendar file</button></p>`;
 }
@@ -776,8 +796,8 @@ function csDraw(){
   root.querySelectorAll("[data-cs-tab]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.csTab === cs.tab)));
   const pane = root.querySelector("#csPane");
   const same = pane.dataset.csPane === cs.tab, openD = same && pane.querySelector("[data-cs-details]"), wasOpen = openD ? openD.open : null, y = root.scrollTop;
-  pane.innerHTML = cs.tab === "choose" ? csChoosePane() : csBack() + (cs.tab === "two" && window.SBPRO && SBPRO.calPane ? SBPRO.calPane() : cs.tab === "files" ? csFilesPane() : csLivePane());
-  const h = document.querySelector(".cs-sheet .sheet-head h2"); if (h) h.textContent = cs.tab === "two" ? "Calendar Sync: Two-Way" : cs.tab === "live" ? "Calendar Sync: Live Link" : cs.tab === "files" ? "Calendar Sync: Files" : "Calendar Sync";
+  pane.innerHTML = cs.tab === "choose" ? csChoosePane() : csBack() + (cs.tab === "two" && window.SBPRO && SBPRO.calPane ? SBPRO.calPane() : cs.tab === "link" && window.SBPRO && SBPRO.calLink ? SBPRO.calLink.pane() : cs.tab === "files" ? csFilesPane() : csLivePane());
+  const h = document.querySelector(".cs-sheet .sheet-head h2"); if (h) h.textContent = cs.tab === "two" ? "Calendar Sync: Two-Way" : cs.tab === "link" ? "Calendar Sync: Linked Calendar" : cs.tab === "live" ? "Calendar Sync: Live Link" : cs.tab === "files" ? "Calendar Sync: Files" : "Calendar Sync";
   pane.dataset.csPane = cs.tab;
   const d = pane.querySelector("[data-cs-details]"); if (d && wasOpen != null) d.open = wasOpen;
   root.scrollTop = y;
@@ -832,7 +852,7 @@ function calSyncSheet(tab){
   const root = document.getElementById("csRoot");
   root.addEventListener("click", e => {
     const t = e.target.closest("[data-cs-tab]");
-    if (t) { if (t.dataset.csProv && window.SBPRO && SBPRO.calAround) SBPRO.calAround.pick(t.dataset.csProv); cs.tab = t.dataset.csTab === "upload" || t.dataset.csTab === "file" ? "files" : t.dataset.csTab; cs.confirm = ""; csDraw(); const r = document.getElementById("csRoot"); if (r) r.scrollTop = 0; return; }
+    if (t) { if (t.dataset.csProv && window.SBPRO && SBPRO.calAround) SBPRO.calAround.pick(t.dataset.csProv); if (t.dataset.csApp && window.SBPRO && SBPRO.calLink) SBPRO.calLink.app(t.dataset.csApp); cs.tab = t.dataset.csTab === "upload" || t.dataset.csTab === "file" ? "files" : t.dataset.csTab; cs.confirm = ""; csDraw(); const r = document.getElementById("csRoot"); if (r) r.scrollTop = 0; return; }
     const b = e.target.closest("[data-cs]"); if (!b) return;
     const a = b.dataset.cs;
     if (a === "copy") { const i = document.getElementById("csUrl"); if (i) { i.select(); csCopy(i.value, "Calendar link copied"); } }

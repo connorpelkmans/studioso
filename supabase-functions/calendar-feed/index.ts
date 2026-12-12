@@ -402,6 +402,8 @@ const SBICS = (() => {
       if (!raw || !raw.id || raw.deleted) return;
       const e = normEvent(Object.assign({}, raw)); if (!e) return;
       if (e.src === "ics" && !o.imported) return;
+      // events brought in from the student's own calendars (Two-Way, Apple Calendar, linked calendars) are already there
+      if (/^(gcal|mscal|applecal|linkcal)$/.test(String(e.src || ""))) return;
       if (e.courseId && !courseOk(e.courseId)) return;
       if (!e.courseId && hide.has(NONE)) return;
       const uid = "event-" + e.id + "@studyboard", c = e.courseId ? courses[e.courseId] : null;

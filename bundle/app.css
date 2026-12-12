@@ -3866,6 +3866,8 @@ canvas.ob-fx{position:fixed;inset:0;z-index:5}
 .cs-add{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
 .cs-add a.btn{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:52px;text-decoration:none;color:var(--ink)}
 .cs-add a.btn .mini{font-weight:500}
+.cs-add a.btn.primary{color:var(--on-accent,#fff)}
+.cs-add a.btn.primary .mini{color:inherit;opacity:.9}
 .cs-status{display:flex;align-items:flex-start;gap:8px;font-size:.88rem;color:var(--muted)}
 .cs-status .cs-dot{flex:none;width:9px;height:9px;border-radius:50%;margin-top:.35em;background:var(--muted);opacity:.6}
 .cs-status.ok .cs-dot{background:#1E9E74;opacity:1}
