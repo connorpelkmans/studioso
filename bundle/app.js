@@ -16062,7 +16062,7 @@ const LIGHT_EVE = 0.5;
 /* The day before an exam you're not ready for, studying tonight is worth more than a 30-minute review: up to EVE_CRAM hours.
    Ready means EVE_READY of the study done (or measured readiness that high). STUDY_GAIN: the share of an exam's marks that
    study can still move, for weighing tonight's study against work due now. */
-const EVE_CRAM = 2.5, EVE_READY = 0.6, STUDY_GAIN = 0.6;
+const EVE_CRAM = 2.5, EVE_READY = 0.6, STUDY_GAIN = 0.6, EVE_RIVAL_W = 5;
 const eveReady = x => { const s = x && x.t && x.t.xs; if (!s) return 1; const e = Number(s.eff) || 0; return Math.max((s.lead && s.lead.p) || 0, e > 0 ? 1 - x.R / e : 0); };
 /* Today's Plan is worked out once per change. Any save, any request to redraw, a new minute or a different copy of your data
    (another tab's, the app tour's example) works it out again; in between, everything that reads the plan (the redraw right
@@ -16204,17 +16204,23 @@ function computeFocusNow(){
      late item can't take tonight from a test tomorrow you haven't studied for:
      - studying for an exam tomorrow you aren't ready for: the marks tonight's study can still win (its share of the study left)
      - work due tomorrow that can't be finished in the time before it's due tomorrow: what it loses for being late */
+  //   (only an exam worth EVE_RIVAL_W% or more: a small quiz doesn't take the evening from homework)
+  // Work that won't all fit tonight still takes what does fit, for that share of its marks.
+  const tmrw = addDays(today, 1), schoolDay = (B.m[tmrw] || 0) >= 3, cap4 = Math.floor(th * 4 + 1e-9) / 4;
   const rivals = Object.values(info).map(x => {
     const t = x.t;
     if (x.tier || !(x.R > 0) || x.dead || x.fixed || x.past || x.dl !== 1) return null;
     if (t.xs) {
-      if (eveReady(x) >= EVE_READY) return null;
-      const h = Math.floor(Math.min(x.R, EVE_CRAM, th) * 4 + 1e-9) / 4;
+      if (eveReady(x) >= EVE_READY || !(x.W >= EVE_RIVAL_W)) return null;
+      const h = Math.min(Math.floor(Math.min(x.R, EVE_CRAM) * 4 + 1e-9) / 4, cap4);
       return h >= 0.25 ? {x, h, v: x.W * h / Math.max(h, Number(t.xs.eff) || x.R) * STUDY_GAIN, kind: "exam"} : null;
     }
     if (t.prepFor || MILESTONE(t.type)) return null;
-    const h = Math.min(x.R, Math.ceil((x.R - Math.max(0, x.A - th)) * 4 - 1e-9) / 4);
-    return h >= 0.25 ? {x, h, v: x.late === "none" ? x.W : x.late === "penalty" ? x.W * latePenOf(t) : x.late === "free" ? x.W * 0.05 : x.W * 0.5, kind: "work"} : null;
+    // the time before it's due tomorrow: none before an afternoon deadline on a day of classes
+    const before = t.time && t.time < "15:00" && schoolDay ? 0 : Math.max(0, x.A - th);
+    const need = Math.min(x.R, Math.ceil((x.R - before) * 4 - 1e-9) / 4), h = Math.min(need, cap4);
+    const v = x.late === "none" ? x.W : x.late === "penalty" ? x.W * latePenOf(t) : x.late === "free" ? x.W * 0.05 : x.W * 0.5;
+    return h >= 0.25 ? {x, h, v: v * h / need, kind: "work"} : null;
   }).filter(Boolean);
   const pool = tier.map(x => ({x, h: x.R, v: x.stake})).concat(rivals);
   const keep = keepMost(pool, th);
@@ -16277,8 +16283,8 @@ function computeFocusNow(){
     const t = x.t, R = x.R;
     let n = 0, flat = 0;
     x.capToday = null; x.lightEve = false;
-    if (R > 0 && !x.dead && t.xs && x.dl <= 1 && eveReady(x) >= EVE_READY) {
-      // The day before an exam you're ready for: light review only, then sleep (sleep after studying helps you remember it; a late night costs more than it gains)
+    if (R > 0 && !x.dead && t.xs && x.dl <= 1 && (eveReady(x) >= EVE_READY || !(x.W >= EVE_RIVAL_W))) {
+      // The day before an exam you're ready for (or a small quiz): light review only, then sleep (sleep after studying helps you remember it; a late night costs more than it gains)
       n = flat = Math.min(R, LIGHT_EVE); x.capToday = LIGHT_EVE; x.lightEve = true;
     }
     else if (R > 0 && !x.dead && t.xs && x.dl <= 1) {
