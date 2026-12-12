@@ -112,7 +112,7 @@ function SEED(){
         openSettings: async () => { cal.settings = (cal.settings || 0) + 1; return {}; },
         calendars: async () => ({calendars: cal.cals}),
         ensureCalendar: async ({id}) => { let c = cal.cals.find(x => x.name === "Studyboard"); if (!c) { c = {id: "sb", name: "Studyboard", source: "iCloud", sourceType: "calDAV", type: "calDAV", writable: true}; cal.cals.push(c); } return {id: c.id, made: true}; },
-        events: async ({calendars, from, to, ids}) => ({events: cal.ev.filter(e => calendars.includes(e.cal) && (inRange(e, from, to) || (ids || []).includes(e.id)))}),
+        events: async ({calendars, from, to, ids}) => (cal.reads = (cal.reads || 0) + 1, {events: cal.ev.filter(e => calendars.includes(e.cal) && (inRange(e, from, to) || (ids || []).includes(e.id)))}),
         write: async ({calendar, ops}) => { cal.writes.push(ops); return {results: ops.map(o => {
           if (o.op === "create") { const id = "w" + cal.n++; cal.ev.push(Object.assign({id, ext: "x" + id, cal: calendar, key: o.k}, toEv(o))); return {k: o.k, op: o.op, id, ok: true}; }
           const i = cal.ev.findIndex(e => e.id === o.id);
@@ -168,6 +168,34 @@ function SEED(){
     await page.click('[data-act="csy-apple-on"]'); await page.waitForTimeout(300);
     ok(/isn't allowed to use your calendars/.test(await page.locator("#csPane").textContent()) && !(await page.evaluate(() => window.__sbProStudy.calsync.aState().on)), "denied at connect: it says so, stays off");
     ok(page.errs.length === 0, "no console errors: " + page.errs.join(" | "));
+
+    /* The free plan on an iPhone: one calendar comes in, read-only; both ways is Pro */
+    const free = await open(await mkCtx(SEED(), true));
+    await free.evaluate(FAKE);
+    await act(free, "cal-sync"); await free.waitForTimeout(300);
+    const ap = free.locator('.cs-pick[data-cs-prov="apple"]');
+    ok(await ap.locator(".pro-badge").count() === 0 && /One calendar free; every calendar, both ways, with Pro\./.test(await ap.textContent()) && await free.locator('.cs-pick[data-cs-prov="google"] .pro-badge').count() === 1, "free: Apple Calendar says one calendar is free; Google is PRO");
+    await ap.click(); await free.waitForTimeout(400);
+    let ft = await free.locator("#csPane").textContent();
+    ok(/One calendar on this iPhone comes in free/.test(ft) && /Both Ways With Studyboard Pro/.test(ft) && await free.locator('[data-csy-go]').count() === 0, "free: the Apple card, what Pro adds, and no Google or Outlook connect");
+    await free.click('[data-act="csy-apple-on"]');
+    await free.waitForFunction(() => window.__sbProStudy.calsync.aState().at, null, {timeout: 5000}); await free.waitForTimeout(400);
+    const fr = await free.evaluate(() => ({w: window.__cal.writes.length, sb: window.__cal.cals.some(c => c.name === "Studyboard"), ev: Object.values(state.events).filter(e => e.src === "applecal").map(e => e.title)}));
+    ok(fr.w === 0 && !fr.sb, "free: nothing is written to Calendar, and no Studyboard calendar is made");
+    ok(fr.ev.includes("Shift at the cafe") && !fr.ev.includes("Team meeting"), "free: only the main calendar comes in: " + fr.ev.join(", "));
+    ft = await free.locator("#csPane").textContent();
+    ok(/“Home” comes in/.test(ft) && await free.locator('input[name="csyCalOne"]').count() === 3 && await free.locator('input[name="csyCalOne"][data-cal="home"]:checked').count() === 1, "free: the card names it, and the student can pick which one");
+    await free.check('input[name="csyCalOne"][data-cal="work"]'); await free.waitForTimeout(500);
+    const fe2 = await free.evaluate(() => Object.values(state.events).filter(e => e.src === "applecal").map(e => e.title));
+    ok(fe2.includes("Team meeting") && !fe2.includes("Shift at the cafe"), "free: picking Work brings it in instead");
+    const r0 = await free.evaluate(() => window.__cal.reads);
+    await free.evaluate(() => window.__sbProStudy.calsync.syncAll({quiet: true})); await free.waitForTimeout(200);
+    ok(await free.evaluate(() => window.__cal.reads) === r0, "free: not read again straight away (a few times a day)");
+    await free.click('[data-act="csy-ask-off"][data-id="apple"]'); await free.waitForTimeout(100);
+    ok(await free.locator('[data-act="csy-off"][data-remove="1"]').count() === 0 && await free.locator('[data-act="csy-off"][data-id="apple"]').count() === 1, "free: Disconnect only (there's no Studyboard calendar to delete)");
+    await free.click('[data-act="csy-off"][data-id="apple"]'); await free.waitForTimeout(300);
+    ok(await free.evaluate(() => Object.values(state.events).filter(e => e.src === "applecal").length) === 0, "free: disconnecting takes its events off");
+    ok(free.errs.length === 0, "no console errors (free): " + free.errs.join(" | "));
   } finally { await browser.close(); server.close(); }
   console.log(`\napple e2e: ${n} checks passed`);
 })().catch(e => { console.error(e); process.exit(1); });

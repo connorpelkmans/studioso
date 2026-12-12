@@ -102,6 +102,8 @@ function SEED(){
         {uid: "gym", title: "Gym", date: day(0), start: "07:00", end: "08:00", rrule: "FREQ=WEEKLY"}, {uid: "task-t1@studyboard", title: "Due: Lab report 3", date: day(4), allDay: true, end: day(5)}]),
       "https://calendar.google.com/calendar/ical/me%40gmail.com/private-abc/basic.ics": ics("Work", [{uid: "w1", title: "Team meeting", date: day(2), start: "10:00", end: "11:00"},
         {uid: "dup", title: "Shift at the cafe", date: day(1), start: "17:00", end: "21:00"}])};
+    // as if the links were last read `min` minutes ago
+    const age = (pg, min) => pg.evaluate(min => { const k = "studyboard:calsyncLinks", o = JSON.parse(localStorage.getItem(k) || "{}"); Object.values(o).forEach(v => { if (v.at) v.at -= min * 60000; if (v.tried) v.tried -= min * 60000; }); localStorage.setItem(k, JSON.stringify(o)); window.__sbProStudy.calsync.LN.at = 0; }, min);
     const page = await open(await mkCtx(SEED(), false, true));
     // signed out on the web, with nothing to read the link with: it says to sign in
     await act(page, "cal-sync"); await page.waitForTimeout(300);
@@ -164,13 +166,13 @@ function SEED(){
     ok(got.includes(`${day(3)} 13:00 Team meeting`) && !got.includes(`${day(2)} 10:00 Team meeting`) && got.filter(x => /Shift at the cafe/.test(x)).length === 1, "moved in the calendar: moved in Studyboard; Home's shift stays");
     // a link that stops working: it says how to fix it, and the events stay
     await page.evaluate(u => { window.__feeds[u] = {error: "refused"}; }, "https://p52-caldav.icloud.com/published/2/HOME");
-    await page.evaluate(() => { window.__sbProStudy.calsync.LN.at = 0; return window.__sbProStudy.calsync.syncAll({quiet: true}); }); await page.waitForTimeout(300);
+    await age(page, 16); await page.evaluate(() => window.__sbProStudy.calsync.syncAll({quiet: true})); await page.waitForTimeout(300);
     ok(/iCloud stopped sharing this calendar \(Public Calendar may be off\)/.test(await page.locator(".cl-step .csy-card").first().textContent()) && (await evs()).filter(x => /Gym/.test(x)).length === 6, "refused: iCloud's fix is shown, Home's events stay");
     // read on its own about every 20 minutes, not on every change
     const before = await page.evaluate(() => window.__reads.length);
     await page.evaluate(() => window.__sbProStudy.calsync.syncAll({quiet: true})); await page.waitForTimeout(200);
     ok(await page.evaluate(() => window.__reads.length) === before, "read just now: not read again yet");
-    await page.evaluate(() => { window.__sbProStudy.calsync.LN.at = Date.now() - 16 * 60000; return window.__sbProStudy.calsync.syncAll({quiet: true}); }); await page.waitForTimeout(200);
+    await age(page, 16); await page.evaluate(() => window.__sbProStudy.calsync.syncAll({quiet: true})); await page.waitForTimeout(200);
     ok(await page.evaluate(() => window.__reads.length) === before + 2, "after a while both links are read again");
     // busy time only
     await page.check('input[name="csyBring"][value="busy"]'); await page.waitForTimeout(200);
@@ -193,12 +195,43 @@ function SEED(){
     ok((await evs()).length === 0 && await page.locator("#clUrl").count() === 1, "the last one unlinked: nothing left, and the paste box is back");
     ok(page.errs.length === 0, "no console errors: " + page.errs.join(" | "));
 
-    // On the free plan, step 1 is Pro (the live link in step 2 stays free)
+    // On the free plan: one calendar comes in, a few times a day; more is Pro
     const free = await open(await mkCtx(SEED(), true));
+    await free.evaluate(feeds => {
+      window.__reads = []; window.__feeds = feeds;
+      window.__sbProStudy.calsync.LN.fetcher = async url => { window.__reads.push(url); const f = window.__feeds[url]; return f === undefined ? {error: "fetch"} : {text: f, hash: "h" + f.length}; };
+      window.SBCALOPTS.liveTest({token: "tok123"});
+    }, feeds);
     await act(free, "cal-sync"); await free.waitForTimeout(250);
-    ok(await free.locator('.cs-pick[data-cs-app="icloud"] .pro-badge').count() === 1, "free: Apple Calendar is marked PRO");
+    ok(await free.locator('.cs-pick[data-cs-app="icloud"] .pro-badge').count() === 0 && /One calendar free\./.test(await free.locator('.cs-pick[data-cs-app="icloud"]').textContent()) && await free.locator('.cs-pick[data-cs-tab="two"] .pro-badge').count() === 2,
+      "free: Apple Calendar by link says one calendar is free; Google and Outlook two-way are PRO");
     await free.click('[data-cs-app="icloud"]'); await free.waitForTimeout(250);
-    ok(/part of Studyboard Pro/.test(await free.locator(".cl-step").first().textContent()) && await free.locator("#clUrl").count() === 0 && await free.locator(".cl-step").nth(1).count() === 1, "free: bringing events in is Pro, sending work out is there");
+    await free.fill("#clUrl", HOME); await free.click('[data-act="csy-link-add"]');
+    await free.waitForFunction(() => window.__sbProStudy.calsync.prefs().links.length === 1, null, {timeout: 4000}); await free.waitForTimeout(300);
+    const fev = () => free.evaluate(() => Object.values(state.events).filter(e => e.src === "linkcal").map(e => e.title));
+    ok((await fev()).filter(t => t === "Gym").length === 6, "free: one linked calendar comes in");
+    const fcard = await free.locator(".cl-step .csy-card").first().textContent();
+    ok(/Free: read a few times a day\. With Pro it's read every 20 minutes, and all your calendars come in\./.test(fcard), "free: its card says what Pro adds");
+    ok(/They're read-only in your calendar app\. With Studyboard Pro in the iPhone and iPad app, Apple Calendar syncs both ways/.test(await free.locator(".cl-step").nth(1).textContent()), "free: step 2 says where both ways comes from");
+    ok(await free.locator('[data-act="csy-link-more"] .pro-badge').count() === 1, "free: Link Another Calendar is marked PRO");
+    await free.click('[data-act="csy-link-more"]'); await free.waitForTimeout(300);
+    ok(/brings in all your calendars, read every 20 minutes/.test(await free.locator("body").textContent()) && (await free.evaluate(() => window.__sbProStudy.calsync.prefs().links.length)) === 1, "free: a second calendar opens Studyboard Pro, nothing more is linked");
+    await free.evaluate(() => { const d = document.querySelector("dialog[open]"); if (d) d.close(); }); await free.waitForTimeout(150);
+    // read a few times a day, not every 20 minutes
+    let n0 = await free.evaluate(() => window.__reads.length);
+    await age(free, 30); await free.evaluate(() => window.__sbProStudy.calsync.syncAll({quiet: true})); await free.waitForTimeout(200);
+    ok(await free.evaluate(() => window.__reads.length) === n0, "free: 30 minutes later it isn't read again");
+    await age(free, 200); await free.evaluate(() => window.__sbProStudy.calsync.syncAll({quiet: true})); await free.waitForTimeout(300);
+    ok(await free.evaluate(() => window.__reads.length) === n0 + 1, "free: a few hours later it is");
+    // calendars linked during a free month wait; the student picks which one comes in
+    await free.evaluate(u => { state.settings.calsync.links.push({id: "l0123456789", url: u, app: "google", name: "Work"}); }, "https://calendar.google.com/calendar/ical/me%40gmail.com/private-abc/basic.ics");
+    await act(free, "cal-sync"); await free.waitForTimeout(250); await free.click('[data-cs-app="other"]'); await free.waitForTimeout(250);
+    ok(/Work.*paused.*The free plan brings in one calendar/.test((await free.locator(".cl-step .csy-card").nth(1).textContent()).replace(/\s+/g, " ")), "free: a second calendar from a free month is paused");
+    await age(free, 200); await free.evaluate(() => window.__sbProStudy.calsync.syncAll({quiet: true})); await free.waitForTimeout(300);
+    ok(!(await free.evaluate(() => window.__reads)).includes("https://calendar.google.com/calendar/ical/me%40gmail.com/private-abc/basic.ics"), "free: a paused calendar isn't read");
+    await free.click('[data-act="csy-link-first"][data-id="l0123456789"]'); await free.waitForTimeout(500);
+    const fe = await fev();
+    ok(fe.includes("Team meeting") && !fe.includes("Gym"), "free: Bring In This One Instead swaps which calendar comes in: " + fe.join(", "));
     ok(free.errs.length === 0, "no console errors (free): " + free.errs.join(" | "));
   } finally { await browser.close(); server.close(); }
   console.log(`\ncallink e2e: ${n} checks passed`);

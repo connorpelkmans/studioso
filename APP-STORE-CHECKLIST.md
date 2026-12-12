@@ -102,7 +102,7 @@ Two-way calendar sync (Pro) sends the person to Google or Microsoft to allow cal
 
 ## Apple Calendar access (iPhone and iPad)
 
-Two-way sync with Apple Calendar (Pro, `ios-wrapper/native/StudyboardCalendar.swift`) asks for **Full Access** to calendars, only when the person taps **Connect Apple Calendar** in Calendar Sync > Two-Way. Review checks that the purpose string matches what the app does (5.1.1): Studyboard writes only to the calendar it makes, called Studyboard, and reads the other calendars so study is planned around them, which is why write-only access is not enough. Say this in the review notes, with where to find it. Saying no changes nothing else in the app.
+Apple Calendar (`ios-wrapper/native/StudyboardCalendar.swift`) asks for **Full Access** to calendars, only when the person taps **Connect Apple Calendar** in Calendar Sync. On the free plan it only reads one calendar the person chooses (nothing is written); with Pro it syncs both ways. Review checks that the purpose string matches what the app does (5.1.1): Studyboard writes only to the calendar it makes, called Studyboard, and reads the other calendars so study is planned around them, which is why write-only access is not enough (and reading at all needs Full Access). Say this in the review notes, with where to find it. Saying no changes nothing else in the app.
 
 - [ ] `NSCalendarsFullAccessUsageDescription` and `NSCalendarsUsageDescription` are in the built Info.plist (from `ios-wrapper/Info.plist.additions.plist`).
 - [ ] No calendar prompt at launch: it appears only after Connect Apple Calendar.

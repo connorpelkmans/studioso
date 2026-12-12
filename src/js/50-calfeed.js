@@ -775,15 +775,17 @@ function csChoosePane(){
   const lk = app => A && A.linkApps && (app === "other" ? A.linkApps.some(a => a !== "icloud") : A.linkApps.includes(app)) ? `<span class="cs-on">Linked</span>` : "";
   const pick = (attrs, name, sub, extra) => `<button type="button" class="cs-pick" ${attrs}><span class="cs-pick-t"><b>${name}</b>${extra || ""}</span><span class="mini">${sub}</span></button>`;
   const why = "Two-way. Your classes and shifts come in, so study is never booked over them.";
+  // Apple Calendar and linked calendars bring one calendar in on the free plan; both ways and every calendar are Pro
+  const locked = !A || A.locked, one = locked ? " One calendar free; every calendar, both ways, with Pro." : "";
   // in the iPhone and iPad app, Apple Calendar goes two-way too, first in the list
   const apple = !!(window.SBPRO && SBPRO.calAround && SBPRO.calAround.apple && SBPRO.calAround.apple());
   return `<h3 class="cs-q">Where's your calendar?</h3>
     <div class="cs-choose">
-      ${apple ? pick('data-cs-tab="two" data-cs-prov="apple"', "Apple Calendar", why, st("apple") + pro) : ""}
+      ${apple ? pick('data-cs-tab="two" data-cs-prov="apple"', "Apple Calendar", locked ? "Your classes and shifts come in, so study is never booked over them." + one : why, st("apple")) : ""}
       ${pick('data-cs-tab="two" data-cs-prov="google"', "Google Calendar", why, st("google") + pro)}
       ${pick('data-cs-tab="two" data-cs-prov="microsoft"', "Outlook", why, st("microsoft") + pro)}
-      ${apple ? "" : pick('data-cs-tab="link" data-cs-app="icloud"', "Apple Calendar", "Linked both ways. Your classes and shifts come in, so study is never booked over them, and your deadlines go out to Apple Calendar.", lk("icloud") + pro)}
-      ${pick('data-cs-tab="link" data-cs-app="other"', "School, work or another calendar", "Linked by its link. Its events come in, and your deadlines, exams and classes go out to your calendar app.", lk("other") + pro)}
+      ${apple ? "" : pick('data-cs-tab="link" data-cs-app="icloud"', "Apple Calendar", "Linked both ways. Your classes and shifts come in, so study is never booked over them, and your deadlines go out to Apple Calendar." + (locked ? " One calendar free." : ""), lk("icloud"))}
+      ${pick('data-cs-tab="link" data-cs-app="other"', "School, work or another calendar", "Linked by its link. Its events come in, and your deadlines, exams and classes go out to your calendar app." + (locked ? " One calendar free." : ""), lk("other"))}
     </div>
     <p class="cs-filelink"><button type="button" class="link-btn" data-cs-tab="files">Import or download a calendar file</button></p>`;
 }

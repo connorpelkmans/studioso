@@ -8,7 +8,7 @@ const assert = require("assert");
 const src = require("../scripts/app-files").source();
 const i = src.indexOf("/*APPLECAL-START*/"), j = src.indexOf("/*APPLECAL-END*/");
 assert.ok(i > 0 && j > i, "the APPLECAL block is there");
-const A = new Function(src.slice(i + 18, j) + "; return {acSpan, acWall, acHash, acPlan, acOps, acAfter, acCals, acBusy, acHex, acAdd};")();
+const A = new Function(src.slice(i + 18, j) + "; return {acSpan, acWall, acHash, acPlan, acOps, acAfter, acCals, acBusy, acHex, acAdd, acOne};")();
 let n = 0; const ok = (c, m) => { n++; assert(c, m); };
 const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
 
@@ -158,5 +158,12 @@ const WANT = () => [
   const busy = A.acBusy(items, true);
   ok(busy.every(x => x.title === "Busy" && x.where === "") && !busy.some(x => x.allDay), "busy time only: no titles or places, free time left out");
 }
+
+/* The free plan: which one calendar comes in */
+const cl = [{id: "hol", name: "Holidays", on: false}, {id: "work", name: "Work", on: true}, {id: "home", name: "Home", primary: true, on: true}, {id: "gg", name: "me@gmail.com", primary: false, dup: true, on: false}];
+ok(A.acOne(cl, "work") === "work", "the one the student chose");
+ok(A.acOne(cl, "gone") === "home" && A.acOne(cl, "") === "home", "else their main calendar");
+ok(A.acOne([{id: "a", on: false}, {id: "b", on: true}], "") === "b", "else the first one that's on");
+ok(A.acOne([{id: "a", dup: true, on: false}, {id: "c", on: false}], "") === "c" && A.acOne([], "x") === "", "else one that isn't already coming in; none: nothing");
 
 console.log(`applecal.test: ${n} checks passed`);
