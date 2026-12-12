@@ -10,7 +10,7 @@ export type Ext = { s: string; e: string };
 const PROVIDERS: Provider[] = ["google", "microsoft"];
 // Reading the person's own Google calendar
 export const googleReads = (d: Deps) => d.env("GOOGLE_CALENDAR_READ") === "1";
-const MAX_EVENTS = 800, MAX_WRITES = 60, MAX_BUSY = 300, BUSY_DAYS = 28, POOL = 5;
+const MAX_EVENTS = 800, MAX_WRITES = 60, MAX_BUSY = 600, BUSY_DAYS = 42, POOL = 5, MAX_CALS = 25;
 const enc = new TextEncoder(), dec = new TextDecoder();
 
 /* ================= Time (Intl only, so it is the same in Deno and Node) ================= */
@@ -106,6 +106,8 @@ export async function plan(want: Want[], map: Row[], ext: Map<string, Ext>, tz: 
 // The person can add an event to the Studyboard calendar in Google Calendar or Outlook
 export const ADOPTED = "a:";
 export type Listed = { id: string; x: Ext; title: string; where: string; ours?: boolean };
+// One of the person's calendars. id "primary" is their main one; on: whether it comes in unless they chose otherwise
+export type CalInfo = { id: string; name: string; primary: boolean; on: boolean };
 export async function adopt(it: Listed, prov: Provider, tz: string, from: string, to: string): Promise<{ ev: any; row: any } | null> {
   if (it.ours) return null;
   const sp = wallSpan(it.x, tz); if (!isDate(sp.date) || sp.date < from || sp.date > to) return null;
@@ -168,6 +170,7 @@ type Adapter = {
   exchange(code: string, redirect: string): Promise<{ refresh: string; access: string; account: string }>;
   refresh(rt: string): Promise<{ access: string; refresh?: string }>;
   ensureCalendar(at: string, id: string | null, tz: string): Promise<{ id: string; made: boolean }>;
+  calendars(at: string): Promise<CalInfo[]>;
   list(at: string, cal: string, fromMs: number, toMs: number, busyOnly: boolean): Promise<Listed[]>;
   create(at: string, cal: string, w: Want, tz: string): Promise<string>;
   patch(at: string, cal: string, id: string, w: Want, tz: string): Promise<boolean>;
@@ -189,6 +192,16 @@ async function tokenCall(d: Deps, url: string, form: Record<string, string>): Pr
   return j;
 }
 const jwtEmail = (t: string) => { try { return String(JSON.parse(dec.decode(unb64u(t.split(".")[1]))).email || ""); } catch (_e) { return ""; } };
+// Calendars that start switched off: holidays, birthdays and week numbers (they'd fill the plan with all-day "busy" days), and
+// another "Studyboard" calendar (one kept from an earlier connection already holds Studyboard's own events). The person can turn any on.
+export const extraCal = (id: string, name: string) => /#(holiday|contacts|weeknum|other)@group\.v\.calendar\.google\.com$/i.test(id)
+  || /^(birthdays?|.*\bholidays?|week numbers?)$/i.test(name.trim()) || /^studyboard\b/i.test(name.trim());
+// The app's choices: calendar id -> on or off
+export function cleanPicks(raw: unknown): Map<string, boolean> {
+  const m = new Map<string, boolean>();
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) for (const [k, v] of Object.entries(raw as Record<string, unknown>).slice(0, 100)) if (k.length <= 400 && typeof v === "boolean") m.set(k, v);
+  return m;
+}
 const DESC = (w: Want) => [w.note, "From Studyboard. Change it in Studyboard, or move it here and Studyboard follows."].filter(Boolean).join("\n");
 
 export function google(d: Deps): Adapter {
@@ -201,7 +214,7 @@ export function google(d: Deps): Adapter {
   return {
     configured: () => !!id && !!secret,
     authUrl: (state, redirect) => "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({ client_id: id, redirect_uri: redirect, response_type: "code", access_type: "offline", prompt: "consent", include_granted_scopes: "true", state,
-      scope: "openid email https://www.googleapis.com/auth/calendar.app.created" + (googleReads(d) ? " https://www.googleapis.com/auth/calendar.events.readonly" : "") }).toString(),
+      scope: "openid email https://www.googleapis.com/auth/calendar.app.created" + (googleReads(d) ? " https://www.googleapis.com/auth/calendar.events.readonly https://www.googleapis.com/auth/calendar.calendarlist.readonly" : "") }).toString(),
     async exchange(code, redirect) {
       const j = await tokenCall(d, "https://oauth2.googleapis.com/token", { code, client_id: id, client_secret: secret, redirect_uri: redirect, grant_type: "authorization_code" });
       if (!j.refresh_token || !j.access_token) throw new ProviderError(400, false, "no refresh token");
@@ -212,6 +225,20 @@ export function google(d: Deps): Adapter {
       if (cal && await api(d, `${G}/calendars/${encodeURIComponent(cal)}`, at, {}, true)) return { id: cal, made: false };
       const c = await api(d, `${G}/calendars`, at, { method: "POST", body: JSON.stringify({ summary: "Studyboard", description: "Deadlines, exams, classes and study sessions from Studyboard.", timeZone: tz }) });
       return { id: c.id, made: true };
+    },
+    async calendars(at) {
+      const out: CalInfo[] = []; let page = "";
+      for (let i = 0; i < 4; i++) {
+        const q = new URLSearchParams({ minAccessRole: "reader", maxResults: "250", fields: "items(id,summary,summaryOverride,primary,selected,hidden,deleted),nextPageToken", ...(page ? { pageToken: page } : {}) });
+        const j = await api(d, `${G}/users/me/calendarList?${q}`, at);
+        for (const it of j.items || []) {
+          if (!it || !it.id || it.deleted) continue;
+          const name = clean(it.summaryOverride || it.summary, 120) || "Calendar";
+          out.push({ id: it.primary ? "primary" : String(it.id), name, primary: !!it.primary, on: !!it.primary || (!it.hidden && it.selected !== false && !extraCal(String(it.id), name)) });
+        }
+        page = j.nextPageToken || ""; if (!page) break;
+      }
+      return out;
     },
     async list(at, cal, fromMs, toMs, busyOnly) {
       const out: any[] = []; let page = "";
@@ -268,6 +295,20 @@ export function microsoft(d: Deps): Adapter {
         if (r.status !== 409) throw new ProviderError(r.status, r.status === 401);
       }
       throw new ProviderError(409);
+    },
+    async calendars(at) {
+      const out: CalInfo[] = [];
+      let url = `${M}/me/calendars?` + new URLSearchParams({ $select: "id,name,isDefaultCalendar", $top: "100" }).toString();
+      for (let i = 0; i < 4 && url; i++) {
+        const j = await api(d, url, at);
+        for (const it of j.value || []) {
+          if (!it || !it.id) continue;
+          const name = clean(it.name, 120) || "Calendar";
+          out.push({ id: it.isDefaultCalendar ? "primary" : String(it.id), name, primary: !!it.isDefaultCalendar, on: !!it.isDefaultCalendar || !extraCal(String(it.id), name) });
+        }
+        url = j["@odata.nextLink"] || "";
+      }
+      return out;
     },
     async list(at, cal, fromMs, toMs, busyOnly) {
       const out: any[] = [];
@@ -417,6 +458,46 @@ export async function readLimited(req: Request, max: number): Promise<string | n
 
 async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const x = items[i++]; await fn(x); } })); }
 
+const evHash = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s))).slice(0, 10), x => x.toString(16).padStart(2, "0")).join("");
+// Reads the person's events from each calendar they keep on, except the Studyboard calendar itself (its events come in as
+// Studyboard's own). Without the calendar list (a connection from before it was asked for), the main calendar alone, as before.
+// A calendar Studyboard may not read (403) or that is gone (404) is left out; any other error stops the sync, so what came in
+// before isn't cleared because of a hiccup.
+export async function bringIn(P: Adapter, at: string, prov: Provider, sbCal: string, tz: string, today: string, busyOnly: boolean, picks: Map<string, boolean>):
+  Promise<{ busy: any[] | null; err: string; calendars: CalInfo[] | null }> {
+  const bf = zonedMs(tz, today, "00:00"), bt = zonedMs(tz, addDays(today, BUSY_DAYS), "00:00");
+  let calendars: CalInfo[] | null = null;
+  try {
+    calendars = (await P.calendars(at)).filter(c => c.id !== sbCal).slice(0, MAX_CALS)
+      .map(c => ({ ...c, on: picks.has(c.id) ? picks.get(c.id)! : c.on }));
+  } catch (e) { if (!(e instanceof ProviderError)) throw e; calendars = null; }
+  const read = calendars ? calendars.filter(c => c.on) : [{ id: "primary", name: "", primary: true, on: true }];
+  const got: { c: CalInfo; items: Listed[] }[] = []; let denied = 0;
+  await pool(read, POOL, async c => {
+    try { got.push({ c, items: await P.list(at, c.id, bf, bt, busyOnly) }); }
+    catch (e) {
+      if (e instanceof ProviderError && (e.status === 401 || e.status === 403)) { denied++; return; }
+      if (e instanceof ProviderError && (e.status === 404 || e.status === 410)) return;
+      throw e;
+    }
+  });
+  if (read.length && denied === read.length) return { busy: null, err: "no_access", calendars };
+  // soonest first; an event in two calendars (an invitation, a shared calendar) comes in once
+  const all: { c: CalInfo; it: Listed }[] = [];
+  for (const g of got) for (const it of g.items) if (!it.ours) all.push({ c: g.c, it });
+  const at0 = (x: Ext) => x.s[0] === "D" ? dMs(x.s.slice(1)) : +x.s.slice(1) || 0;
+  all.sort((p, q) => at0(p.it.x) - at0(q.it.x) || (p.c.primary ? -1 : q.c.primary ? 1 : 0));
+  const seen = new Set<string>(), busy: any[] = [];
+  for (const { c, it } of all) {
+    if (busy.length >= MAX_BUSY) break;
+    const same = clean(it.title, 120).toLowerCase() + "|" + it.x.s + "|" + it.x.e; if (seen.has(same)) continue; seen.add(same);
+    // the main calendar keeps the ids it always had, so nothing already brought in is made again
+    const h = await evHash(c.primary ? prov + "|" + it.id : prov + "|" + c.id + "|" + it.id);
+    busy.push({ id: h, title: busyOnly ? "Busy" : clean(it.title, 120) || "Busy", where: busyOnly ? "" : clean(it.where, 120), ...wallSpan(it.x, tz) });
+  }
+  return { busy, err: "", calendars };
+}
+
 async function sync(uid: string, b: any, d: Deps, A: Record<Provider, Adapter>, log: (o: string, x?: any) => void): Promise<Response> {
   const prov: Provider = b.provider, P = A[prov], secret = d.env("CALSYNC_KEY");
   const tz = validTz(b.tz) ? b.tz : "UTC", today = wallOf(tz, d.now()).date;
@@ -476,23 +557,16 @@ async function sync(uid: string, b: any, d: Deps, A: Record<Provider, Adapter>, 
     }
     for (const r of pl.readd) { const it = byExt.get(r.ext_id); const a = it ? await adopt(it, prov, tz, from, to) : null; if (a && a.row.k === r.sb_key) added.push(a.ev); }
     if (rows.length || drop.length) await rpc(d, "calsync_map_save", { p_uid: uid, p_provider: prov, p_rows: rows, p_drop: drop });
-    // Busy times from the person's own calendar, for Today's Plan
-    let busy: any[] | null = null, busyErr = "";
+    // The person's own events, from every calendar they keep on (not only the main one), for their Schedule and Today's Plan
+    let busy: any[] | null = null, busyErr = "", calendars: CalInfo[] | null = null;
     if (prov === "google" && !googleReads(d)) busy = [];
     else if (b.bring === "titles" || b.bring === "busy") {
-      const bf = zonedMs(tz, today, "00:00"), bt = zonedMs(tz, addDays(today, BUSY_DAYS), "00:00");
-      let items: Listed[] = [];
-      try { items = (await P.list(at, "primary", bf, bt, b.bring === "busy")).slice(0, MAX_BUSY); }
-      catch (e) { if (e instanceof ProviderError && (e.status === 403 || e.status === 401)) busyErr = "no_access"; else throw e; }
-      busy = busyErr ? null : [];
-      if (busy) for (const it of items) {
-        const h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(prov + "|" + it.id))).slice(0, 10), x => x.toString(16).padStart(2, "0")).join("");
-        busy.push({ id: h, title: b.bring === "titles" ? clean(it.title, 120) || "Busy" : "Busy", where: b.bring === "titles" ? clean(it.where, 120) : "", ...wallSpan(it.x, tz) });
-      }
+      const r = await bringIn(P, at, prov, cal.id, tz, today, b.bring === "busy", cleanPicks(b.cals));
+      busy = r.busy; busyErr = r.err; calendars = r.calendars;
     }
     synced = stats.failed === 0;
     log("synced", { provider: prov, n: want.length, ...stats, added: added.length, more: pl.more });
-    return reply({ ok: true, changes: pl.changes, added, busy, busyErr, more: pl.more || stats.failed > 0, stats, window: { from, to }, busyWindow: busy ? { from: today, to: addDays(today, BUSY_DAYS - 1) } : null }, 200);
+    return reply({ ok: true, changes: pl.changes, added, busy, busyErr, calendars, more: pl.more || stats.failed > 0, stats, window: { from, to }, busyWindow: busy ? { from: today, to: addDays(today, BUSY_DAYS - 1) } : null }, 200);
   } finally {
     try { await rpc(d, "calsync_unlock", { p_uid: uid, p_provider: prov, p_synced: synced }); } catch (_e) { }
   }

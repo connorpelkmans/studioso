@@ -5939,13 +5939,18 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const prefs = () => {
     const c = (state.settings && state.settings.calsync) || {}, o = window.SBCALOPTS ? SBCALOPTS.get() : null;
     const send = o ? {deadlines: true, classes: o.classes !== false, events: o.events !== false, study: o.study !== false, hide: o.hideCourses || []} : Object.assign({deadlines: true, classes: true, study: true}, c.send || {});
-    return {send, bring: ["titles", "busy", "off"].includes(c.bring) ? c.bring : "titles"};
+    // cals: {google: {calendarId: true/false}, microsoft: {…}}, the calendars the person turned on or off (the rest keep the server's default)
+    const cals = {}; PROVS.forEach(p => { const m = c.cals && c.cals[p]; if (m && typeof m === "object") { const o = {}; Object.keys(m).slice(0, 100).forEach(k => { if (typeof m[k] === "boolean") o[k] = m[k]; }); cals[p] = o; } });
+    return {send, bring: ["titles", "busy", "off"].includes(c.bring) ? c.bring : "titles", cals};
   };
   const setPrefs = patch => { const c = prefs(); state.settings = Object.assign({}, state.settings, {calsync: Object.assign(c, patch)}); saveSettings(); };
   const cache = () => { try { return JSON.parse(localStorage.getItem(LS) || "null") || {accounts: [], providers: {}, at: 0}; } catch (e) { return {accounts: [], providers: {}, at: 0}; } };
   const setCache = c => { try { localStorage.setItem(LS, JSON.stringify(Object.assign(cache(), c, {at: Date.now()}))); } catch (e) {} };
   const connected = () => (cache().accounts || []).filter(a => a.status === "ok").map(a => a.provider).filter(p => PROVS.includes(p));
-  const U = {loading: false, err: "", start: {}, wait: 0, confirm: "", busy: {}, msg: {}, noRead: {}, trialBusy: false};
+  const U = {loading: false, err: "", start: {}, wait: 0, confirm: "", busy: {}, msg: {}, noRead: {}, oldList: {}, trialBusy: false};
+  // The person's calendars at each provider, as the last sync listed them ({id, name, primary, on}); null: the connection is from
+  // before Studyboard asked for the calendar list, so only the main calendar comes in until they connect again
+  const calsOf = p => { const c = cache().cals; return c && Array.isArray(c[p]) ? c[p] : null; };
   /* The free month: on the free plan (after the free weeks), a signed-in account (not a guest) can try two-way sync free for
      a month, once (calsync_trial_start in supabase-calsync.sql; the server's calsync_allowed lets it sync until the month ends,
      and refuses after). Its dates are kept here per account, from calsync_trial_status. Pro and the free weeks don't need it */
@@ -5996,7 +6001,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   async function prefetch(){
     for (const p of PROVS) {
       const c = cache();
-      if (!(c.providers || {})[p] || connected().includes(p) && !U.noRead[p] && !(c.accounts || []).some(a => a.provider === p && a.status === "reauth")) continue;
+      if (!(c.providers || {})[p] || connected().includes(p) && !U.noRead[p] && !U.oldList[p] && !(c.accounts || []).some(a => a.provider === p && a.status === "reauth")) continue;
       const s = U.start[p]; if (s && (s.busy || Date.now() - s.at < 10 * 60000)) continue;
       U.start[p] = {busy: true, at: Date.now(), url: ""};
       const r = await call({action: "start", provider: p, tz: tz()});
@@ -6025,7 +6030,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     try {
       while (rounds++ < 5) {
         const W = wantList({tasks: allTasks(), occurrences: schOccurrences(from, to), course: id => courseOf(id), isExam: t => MILESTONE(t)}, pr.send, from, to);
-        const r = await call({action: "sync", provider, tz: tz(), from, to, events: W.events, bring: pr.bring});
+        const r = await call({action: "sync", provider, tz: tz(), from, to, events: W.events, bring: pr.bring, cals: pr.cals[provider] || {}});
         if (!r.ok) {
           const e = r.data && r.data.error;
           if (e === "reauth") { setCache({accounts: (cache().accounts || []).map(a => a.provider === provider ? Object.assign({}, a, {status: "reauth"}) : a)}); U.msg[provider] = "reauth"; }
@@ -6038,6 +6043,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         added += applyAdded(res.added || [], provider);
         if (res.busy) brought += applyBusy(provider, res.busy, res.busyWindow);
         const nr = res.busyErr === "no_access" && pr.bring !== "off"; if (nr !== !!U.noRead[provider]) { U.noRead[provider] = nr; if (nr) prefetch(); }
+        if (Array.isArray(res.calendars)) { setCache({cals: Object.assign({}, cache().cals, {[provider]: res.calendars.filter(x => x && x.id).slice(0, 25).map(x => ({id: String(x.id), name: String(x.name || "Calendar").slice(0, 120), primary: !!x.primary, on: !!x.on}))})}); U.oldList[provider] = false; }
+        else if (res.calendars === null && Array.isArray(res.busy) && reads(provider) && pr.bring !== "off") { if (!U.oldList[provider]) { U.oldList[provider] = true; prefetch(); } }
         ["created", "updated", "removed"].forEach(k => { stats[k] += Number((res.stats || {})[k]) || 0; });
         if (!res.more) break;
       }
@@ -6148,12 +6155,18 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       if (!a) return `<div class="csy-card"><div class="csy-h"><b>${NAMES[p]}</b><span class="mini">Not connected</span></div>${link(`Connect ${NAMES[p]}`)}</div>`;
       const warn = a.status === "reauth" ? `<p class="csy-warn">${NAMES[p]} stopped accepting Studyboard's access. Connect again to keep syncing.</p>${link("Connect Again")}` : "";
       const nr = U.noRead[p] && pr.bring !== "off" && reads(p) ? `<p class="csy-warn">Studyboard can't see the events in your ${NAMES[p]}, so they can't come in. Connect again and allow ${p === "google" ? "“See events on all your calendars”" : "access to your calendars"}.</p>${link("Connect Again")}` : "";
+      const old = U.oldList[p] && !U.noRead[p] && pr.bring !== "off" && reads(p) ? `<p class="mini">Only your main calendar in ${NAMES[p]} comes in for now. Connect again to bring in your other calendars too.</p>${link("Connect Again")}` : "";
       const m = U.msg[p], msg = m === "error" ? `<p class="csy-warn">The last sync didn't finish. It tries again on its own.</p>` : m === "pro" ? `<p class="csy-warn">Two-way sync needs Studyboard Pro.</p>` : "";
       return `<div class="csy-card"><div class="csy-h"><b>${NAMES[p]}</b><span class="mini">${esc(a.account || "")}</span></div>
-        <p class="mini">Synced ${esc(ago(a.last_sync))}${a.sent ? ` · ${a.sent} item${a.sent === 1 ? "" : "s"} in the Studyboard calendar` : ""}</p>${warn}${nr}${msg}
+        <p class="mini">Synced ${esc(ago(a.last_sync))}${a.sent ? ` · ${a.sent} item${a.sent === 1 ? "" : "s"} in the Studyboard calendar` : ""}</p>${warn}${nr}${old}${msg}
         ${conf ? `<div class="cs-row csy-conf"><span>Disconnect ${NAMES[p]}?</span><button type="button" class="btn small danger" data-act="csy-off" data-id="${p}" data-remove="1">Disconnect and Delete the Studyboard Calendar</button><button type="button" class="btn small" data-act="csy-off" data-id="${p}">Disconnect, Keep the Calendar</button><button type="button" class="link-btn" data-act="csy-cancel">Cancel</button></div>`
           : `<div class="cs-row"><button type="button" class="btn small" data-act="csy-sync" data-id="${p}"${busy ? " disabled" : ""}>${busy ? "Syncing…" : "Sync Now"}</button><button type="button" class="link-btn" data-act="csy-ask-off" data-id="${p}">Disconnect</button></div>`}</div>`;
     };
+    // Which calendars come in: every calendar the person has, each on or off (holidays and birthdays start off)
+    const calPicker = c => connected().filter(p => reads(p) && (c.providers || {})[p]).map(p => {
+      const list = calsOf(p); if (!list || !list.length) return "";
+      return `<div class="csy-cals" role="group" aria-label="${esc(NAMES[p])} calendars"><span class="mini"><b>From ${esc(NAMES[p])}</b></span>${list.map(x => `<label><input type="checkbox" name="csyCal" data-p="${p}" data-cal="${esc(x.id)}"${x.on ? " checked" : ""}> ${esc(x.primary ? x.name + " (main)" : x.name)}</label>`).join("")}</div>`;
+    }).join("");
     const rad = (v, label) => `<label><input type="radio" name="csyBring" value="${v}"${pr.bring === v ? " checked" : ""}> ${label}</label>`;
     // first the provider the student picked in "Where's your calendar?", then the other
     const want = U.pick && provs.includes(U.pick) ? U.pick : "", order = want ? [want].concat(provs.filter(p => p !== want)) : provs;
@@ -6163,7 +6176,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       ${U.wait ? `<p class="mini" aria-live="polite">Finish in the page that opened, then come back here.</p>` : ""}
       ${PROVS.some(p => (c.providers || {})[p] && reads(p)) ? `<fieldset class="csy-set"><legend>Bring In My ${PROVS.some(p => (c.providers || {})[p] && !reads(p)) ? "Outlook " : ""}Events</legend>
         <div class="csy-rad">${rad("titles", "With their titles")}${rad("busy", "As busy time only")}${rad("off", "Don't bring them in")}</div>
-        <p class="mini">They show on your Schedule, and Today's Plan plans around them. Change them in your calendar; Studyboard follows.</p></fieldset>` : ""}
+        <p class="mini">They show on your Schedule, and Today's Plan plans around them. Change them in your calendar; Studyboard follows.</p>${pr.bring === "off" ? "" : calPicker(c)}</fieldset>` : ""}
       ${window.SBCALOPTS ? SBCALOPTS.html("two") : ""}
       ${PROVS.some(p => (c.providers || {})[p] && !reads(p)) ? `<p class="mini">Bringing in your own Google Calendar events isn't available right now. Events you add to the Studyboard calendar still come in.</p>` : ""}
       <p class="mini">Deleting a Studyboard event in your calendar only takes it out of that calendar. Deadlines from your school site keep their dates.</p>`;
@@ -6180,6 +6193,12 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   document.addEventListener("change", e => {
     const t = e.target; if (!t || !t.closest || !t.closest("#csPane")) return;
     if (t.closest("[data-cs-opt],[data-cs-course]")) { if (connected().length && !shut()) soon(1500); }
+    else if (t.name === "csyCal" && PROVS.includes(t.dataset.p)) {
+      const p = t.dataset.p, id = t.dataset.cal || "", pr = prefs(); if (!id) return;
+      setPrefs({cals: Object.assign({}, pr.cals, {[p]: Object.assign({}, pr.cals[p], {[id]: t.checked})})});
+      const list = calsOf(p); if (list) setCache({cals: Object.assign({}, cache().cals, {[p]: list.map(x => x.id === id ? Object.assign({}, x, {on: t.checked}) : x)})});
+      soon(1500); toast(t.checked ? "That calendar's events come in on the next sync" : "That calendar's events are taken off your Schedule on the next sync");
+    }
     else if (t.name === "csyBring") { const was = prefs().bring; setPrefs({bring: t.value}); if (t.value === "off" && was !== "off") connected().forEach(clearBusy); soon(1500); toast("Saved"); }
   });
   hook("act", (act, el, id) => {
@@ -6194,7 +6213,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         U.confirm = ""; U.busy[id] = true; paint();
         const r = await call({action: "disconnect", provider: id, remove: el.dataset.remove === "1"});
         U.busy[id] = false;
-        if (r.ok) { setCache({accounts: (cache().accounts || []).filter(a => a.provider !== id)}); clearBusy(id); U.start[id] = null; toast(`${NAMES[id]} is disconnected`); prefetch(); }
+        if (r.ok) { setCache({accounts: (cache().accounts || []).filter(a => a.provider !== id), cals: Object.assign({}, cache().cals, {[id]: null})}); U.oldList[id] = false; clearBusy(id); U.start[id] = null; toast(`${NAMES[id]} is disconnected`); prefetch(); }
         else toast("Couldn't disconnect. Check your connection and try again.");
         paint();
       })(); return true;
@@ -6241,6 +6260,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .csy-chk>span{display:grid;gap:1px}
 .csy-rad{display:flex;gap:6px 16px;flex-wrap:wrap}
 .csy-rad label{display:flex;gap:6px;align-items:center}
+.csy-cals{display:grid;gap:4px;padding-top:6px;border-top:1px solid var(--line)}
+.csy-cals label{display:flex;gap:6px;align-items:center;min-width:0;overflow-wrap:anywhere}
 `;
   document.head.appendChild(css);
 })();

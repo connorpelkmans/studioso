@@ -570,6 +570,23 @@ function SEED(){
     await act(page, "cal-sync"); await page.waitForTimeout(250); await page.click('[data-cs-tab="two"]'); await page.waitForTimeout(400);
     ok(/student@gmail\.com/.test(await page.locator("#csPane").textContent()), "the pane shows the connected account");
     ok(/Found 1 busy block this week in your Google Calendar\./.test(await page.locator("#csPane .csy-benefit").textContent()), "after connecting it says what it found: " + await page.locator("#csPane .csy-benefit").textContent());
+    // every calendar the person has, each on or off
+    await page.evaluate(() => { dlg.close(); window.__srv.reply = {busy: [], calendars: [{id: "primary", name: "student@gmail.com", primary: true, on: true}, {id: "work@group", name: "Work", primary: false, on: true}, {id: "en.usa#holiday@group.v.calendar.google.com", name: "Holidays", primary: false, on: false}]}; });
+    await page.evaluate(() => window.__sbProStudy.calsync.syncAll({provider: "google", quiet: true})); await page.waitForTimeout(200);
+    await act(page, "cal-sync"); await page.waitForTimeout(250); await page.click('[data-cs-tab="two"]'); await page.waitForTimeout(400);
+    const calBoxes = await page.evaluate(() => [...document.querySelectorAll('#csPane input[name="csyCal"]')].map(x => [x.dataset.cal, x.checked, x.parentElement.textContent.trim()]));
+    ok(JSON.stringify(calBoxes) === JSON.stringify([["primary", true, "student@gmail.com (main)"], ["work@group", true, "Work"], ["en.usa#holiday@group.v.calendar.google.com", false, "Holidays"]]), "Bring In lists every calendar, each with its own tick: " + JSON.stringify(calBoxes));
+    await page.uncheck('#csPane input[name="csyCal"][data-cal="work@group"]'); await page.check('#csPane input[name="csyCal"][data-cal="en.usa#holiday@group.v.calendar.google.com"]'); await page.waitForTimeout(150);
+    await page.evaluate(() => window.__sbProStudy.calsync.syncAll({provider: "google", quiet: true})); await page.waitForTimeout(200);
+    const picked = await page.evaluate(() => window.__srv.syncs[window.__srv.syncs.length - 1].cals);
+    ok(JSON.stringify(picked) === JSON.stringify({"work@group": false, "en.usa#holiday@group.v.calendar.google.com": true}), "the next sync says which calendars were turned on or off: " + JSON.stringify(picked));
+    await page.evaluate(() => { dlg.close(); window.__srv.reply = {busy: [], calendars: null}; });
+    await page.evaluate(() => window.__sbProStudy.calsync.syncAll({provider: "google", quiet: true})); await page.waitForTimeout(200);
+    await act(page, "cal-sync"); await page.waitForTimeout(250); await page.click('[data-cs-tab="two"]'); await page.waitForTimeout(600);
+    ok(/Only your main calendar in Google Calendar comes in for now/.test(await page.locator("#csPane").textContent()) && await page.locator('#csPane a[data-csy-go="google"]').count() === 1, "a connection from before the calendar list: it says so, with Connect Again");
+    await page.evaluate(() => { dlg.close(); window.__srv.reply = {busy: [], calendars: [{id: "primary", name: "student@gmail.com", primary: true, on: true}]}; });
+    await page.evaluate(() => window.__sbProStudy.calsync.syncAll({provider: "google", quiet: true})); await page.waitForTimeout(200);
+    await act(page, "cal-sync"); await page.waitForTimeout(250); await page.click('[data-cs-tab="two"]'); await page.waitForTimeout(400);
     await page.click('#csPane .cs-opts summary'); await page.waitForTimeout(100);
     await page.uncheck('#csPane [data-cs-opt="classes"]'); await page.waitForTimeout(100);
     await page.check('input[name="csyBring"][value="off"]'); await page.waitForTimeout(200);

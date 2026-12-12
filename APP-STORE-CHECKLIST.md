@@ -98,7 +98,7 @@ Implemented as described in the table row above. Data rules (also in `supabase-l
 
 ## Connecting Google Calendar or Outlook is not a login
 
-Two-way calendar sync (Pro) sends the person to Google or Microsoft to allow calendar access, but it never signs anyone in to Studyboard: the Studyboard account stays email and password, so guideline 4.8 (Sign in with Apple) does not apply. Say so in the review notes, with the scopes (Google `calendar.app.created` and `calendar.events.readonly`, Microsoft `Calendars.ReadWrite`) and that Studyboard only writes to the calendar it made. Give review a test Google account, or note that the feature is in Calendar Sync > Two-Way and optional.
+Two-way calendar sync (Pro) sends the person to Google or Microsoft to allow calendar access, but it never signs anyone in to Studyboard: the Studyboard account stays email and password, so guideline 4.8 (Sign in with Apple) does not apply. Say so in the review notes, with the scopes (Google `calendar.app.created`, `calendar.events.readonly` and `calendar.calendarlist.readonly`, Microsoft `Calendars.ReadWrite`) and that Studyboard only writes to the calendar it made. Give review a test Google account, or note that the feature is in Calendar Sync > Two-Way and optional.
 
 ## If you add Google sign-in later you must also add Sign in with Apple
 
