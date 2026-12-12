@@ -1,9 +1,10 @@
 # Do This Next: a semester-long review with 10 simulated students
 
-Run on 2026-12-12 against the code on `claude/relaxed-thompson-ejcbqr` (bundle in sync with `src/js`). Sections 1–6 describe the app as it was before any change; the harness, personas and review scripts are in `tests/dtn-sim*`. **Section 7 covers what was changed afterwards, five more students, and the results on the final code.**
+Run on 2026-12-12 against the code on `claude/relaxed-thompson-ejcbqr` (bundle in sync with `src/js`). Sections 1–6 describe the app as it was before any change; the harness, personas and review scripts are in `tests/dtn-sim*`. **Section 7 covers what was changed afterwards, five more students, and the results on the final code.** **Section 9 takes judge agreement from 97% to 98%, and checks it on five held-out students and on real assignment times.**
 
 ## Bottom line
 
+- **Section 9: the judge now agrees with Do This Next at 935 of 953 opens (98.1%)**, up from 921 (96.6%) with the same corrected judge, with grades held (79.91 → 79.95) and nothing lost on five held-out students (510/519 before and after). With item times as unpredictable as real students report, agreement is 94.4% (93.0% before): the rest is what no first estimate can know.
 - **After the fixes (section 7), on ten students, no one does worse except Tomás, by half a point.** The struggling students gain the most: Jake +4.1, Sofia +2.2, Ben +1.7, Marcus +1.6. Exam averages rise for six of ten. The judge agrees with Do This Next at 909 of 952 opens (95.5%), up from 899 of 951 (94.5%). The bullets below describe the app before the fixes.
 - **For organised students, Do This Next works.** Maya, Priya and Marcus handed in 205 of 209 graded items on time. I agreed with, or could accept, 34 of 37 of their checkpoints.
 - **For the students who need it most, it often gets it wrong.** Jake (a procrastinator who studies late at night) and Sofia (inconsistent, failing Calc) got a pick I disagree with at 15 of 29 checkpoints. Jake did **0 planned study hours for 21 of his 22 tests**. Sofia did **0 for 8 of her 11 exams**, and all four Calc exams got 0.
@@ -542,6 +543,135 @@ A first version (no typical start: evidence shrunk toward zero readiness, self-r
 Also fixed along the way: "Research Paper: Topic Proposal" was estimated as a research paper (15.5h for a 1.5h task). Topic proposals and thesis statements now have their own kind (2.5h at 10% of the grade).
 
 
+## 9. From 97% to 98%
+
+Run on 2026-12-12. The goal was 98% judge agreement on the ten students (934 of 953 opens). The plan, in order:
+
+1. Fix the judge only where it was demonstrably wrong, and count those changes separately from changes to the app.
+2. Exam feasibility across exams and Exam Prep.
+3. Tomorrow's small work before far-off exam study.
+4. Overload triage by marks per remaining hour (conservative, nothing hidden).
+5. Small overdue catch-up.
+6. Check on students the changes were never tuned on, hand-read the changed picks, and hold grades, on-time rates and tests.
+
+### Result
+
+| Ten students | Before (`d79a707`) | After |
+|---|---|---|
+| Judge agreement, original judge | 913/953 (95.8%) | 925/953 (97.1%) |
+| Judge agreement, corrected judge | 921/953 (96.6%) | **935/953 (98.1%)** |
+| Mean course grade | 79.91 | 79.95 |
+| Coursework marks lost* | 371.4 | 368.6 |
+| Exam average | 78.41 | 78.32 |
+
+\* as in section 7.
+
+| Student | Judge agrees | On time | Mean grade |
+|---|---|---|---|
+| Jake | 50 → 56 of 63 | 68% → 68% | 62.5 → 62.6 |
+| Sofia | 44 → 50 of 54 | 56% → 56% | 49.1 → 49.7 |
+| Ben | 98 → 100 of 104 | 77% → 77% | 74.9 → 75.2 |
+| Aisha | 82 → 82 of 84 | 88% → 88% | 86.9 → 86.5 |
+| Devon | 112 → 112 of 113 | 93% → 93% | 85.4 → 85.3 |
+| The other five | all agree, before and after | unchanged | unchanged |
+
+The gains are where the misses were: Jake, Sofia and Ben. Aisha's and Devon's small dips come from the run taking a different path, not from different picks. Their picks are identical over the days in question, and the differences are within the run-to-run noise of about one grade point (section 7).
+
+### Judge corrections (no change to the app)
+
+Each was found by reading a mismatch in full and finding the judge, not the app, at fault. Together they move the old code from 913 to 921.
+
+- **Only work in the app counts.** The judge required work the student never added to the app. Do This Next can't pick what it can't see. (`ALLWORK=1` restores the old rule.)
+- **Study pays less as it nears done.** The judge valued every study hour the same. The simulation scores exams on a curve of diminishing returns, so the judge now values study on that curve and removes it in quarter hours. (`LINEAR=1` restores the old rule.)
+- **An Exam Prep session matches its exam.** A pick of "Bio Exam 2: flashcards" now counts as studying for Bio Exam 2.
+- **Doing a kept item first is fine when everything still fits.** If the app's pick is in the judge's plan for today, and doing it first still meets every deadline, it is OK. (`NOFIRST=1` turns this off; it accounts for 2 of the 8.)
+
+### What changed in the app
+
+- **No study suggestion once a timed exam has started** (`97-exammode.js`). Priya was told to study for an exam she was sitting.
+- **Exam Mode keeps the order Today's Plan chose for tonight**, unless the exam is very soon (`97-exammode.js`).
+- **An online quiz due tomorrow competes for tonight like other work** (`01-board.js`). A quiz taken in class stays a fixed event.
+- **An evening worker has no time before a deadline before 3 PM on a school day** (`01-board.js`). The app learns when a student works, so "due at 1 PM tomorrow" means tonight.
+- **Work kept for tonight goes in order of marks per hour** when neither deadline (nor next late day) is in the next few hours (`01-board.js`). Jake's 0.8% reading notes no longer go ahead of a workbook worth twice as much that loses 20% a day.
+- **Behind-on-deadlines triage** (`01-board.js`, `92-accuracy.js`; below).
+- **"Short enough to finish tonight" only when the work left fits**, not when tonight's slice of it is 15 minutes (`01-next-up.js`). Jake was steered to a 1.4-hour overdue note ahead of a workbook due today.
+
+**Behind-on-deadlines triage.** It switches on when the student's own history shows they are behind:
+- either the median finish across 10+ items is after the due date;
+- or 75% or more of 6+ items were finished on the due day or later.
+
+The week is then weighed against half the planned hours. Work that saves the fewest marks for its hours is planned last, with the reason shown ("fewest marks for the time"), until the rest fits. Nothing is hidden. Late work still needs its hours. A student who is usually on time keeps the usual order (test C in `tests/dtn-98.e2e.js`).
+
+**Two side effects found on the held-out students and fixed:**
+- **Dana's quiz.** The first version let any work marked "short of time" stop holding back exam study. On Dana, a 3% no-late quiz then lost its hour to final-exam study and was missed (grade −1.6). Now only work let go by the triage itself stops holding study back (`7725a78`).
+- **The finish-tonight bonus.** It went to whatever had a short slice tonight, including a 9.5-hour essay. Fixed in `873fb0f`.
+
+### Students the changes were never tuned on
+
+Five new students in `tests/dtn-sim/personas3.js`, written by a separate agent that never saw the fixes:
+- **Odette:** part-time MPH student with a full-time job.
+- **Kenji:** pre-med with exams back to back.
+- **Wren:** humanities student who says she has 4 hours a day but has about 2.
+- **Mateo:** very fast, and rarely logs anything.
+- **Dana:** community college, night shifts, many tiny online items.
+
+| Held-out five | Before | After |
+|---|---|---|
+| Judge agreement | 510/519 (98.3%) | 510/519 (98.3%) |
+| Mean grade, on-time rate | unchanged for all five | |
+
+No gain and no loss. None of these students has the patterns the round targeted: no one is chronically late, and no evening worker has midday deadlines. The value of this check is that the changes cost them nothing. Before the Dana fix it showed 506/520, which is how that side effect was found.
+
+Wren's 6 misses are the same before and after. She says she has 4 hours a day but has about 2. The app learns capacity only within ±20% of what the student sets, so it keeps believing a 20% paper and a 1.4% reading both fit, and does the reading first because it is due first.
+
+### With real assignment times
+
+The personas' hours are my estimate of what a typical student needs. Real students on the same assignment differ a lot. Across the 13 published assignments in `tests/est-study/real.js` that report a spread, half of students land within ×1.44 of the typical time and 90% within ×2.44 (log-normal σ = 0.54, the median over those items; `node tests/dtn-sim/realtimes.js`).
+
+`DTN_REAL=1` draws each item's true hours from that spread around its typical hours. The student still types estimates from the typical hours, so neither the student nor the app sees the surprise coming. This is a harder test than real life: part of the real spread is between students (a fast student is fast on everything), and the app learns that from the student's own times.
+
+| Real-time spread | Before | After |
+|---|---|---|
+| Ten students: judge agreement | 889/956 (93.0%) | 902/956 (94.4%) |
+| Ten students: original judge | 876 | 889 |
+| Ten students: mean grade | 74.38 | 74.53 |
+| Ten students: coursework lost | 518.8 | 514.5 |
+| Held-out five: judge agreement | 507/523 (96.9%) | 507/523 (96.9%) |
+| Held-out five: mean grade | 85.98 | 85.96 |
+
+- **Agreement falls about 4 points for both versions.** The judge knows each item's true time in hindsight; the app and the student only know the typical size. A 2-hour lab report that takes this student 5 hours is a miss the app couldn't avoid. This is the share of mistakes no first estimate can prevent; the app's answer is to learn from the student's logged times.
+- **The changes keep their gain** (+13 picks). Sofia gains most: 38 → 43 of 54 agreed picks, grade 47.3 → 48.0.
+
+### Hand check
+
+I read every pick that changed between the old code and an intermediate version on the same states (38 opens, by replaying saved snapshots with `tests/dtn-sim/replay.js`):
+- **11 were misses that are now right.**
+- **1 new close-call miss:** Jake on day 48. The app thinks his essay has 9.5 hours left when 3.5 remain, so the choice rests on a wrong estimate.
+- **The other 26 are equally good, or better in ways the judge doesn't score.** One example: Priya is no longer told to study for an exam she is sitting.
+
+### What the judge still disagrees with
+
+On the final run, 18 opens (Ben 4, Jake 7, Sofia 4, Aisha 2, Devon 1). Nearly all are information the app doesn't have:
+- **Ben (4): an estimate he typed too low.** His Aplia sets are typed as 30 minutes and really take 1.5 hours. He logs too little time for the app to learn it.
+- **Aisha (2): study done but not logged.** She already did the study for her psych exam without logging it, so the app still offers it.
+- **Sofia (2 of 4): the first two days of term.** The judge lets go of a homework the app has no history to drop yet.
+- **Jake (7): a big essay against tests 1–3 days away.** Jake has far more work than time, so either choice loses something. His day-51 miss was the finish-tonight bonus (fixed). Day 48 rests on the 9.5-versus-3.5-hour estimate gap.
+- **Devon (1): the night before a final.** The app suggests 30 minutes of light review plus sleep; the judge has no notion of rest.
+
+### Tests
+
+`tests/dtn-98.e2e.js` (18 checks) covers the round's changes:
+- **A.** No study offered once the exam has started.
+- **B.** An evening worker's online quiz due at noon tomorrow is done tonight; a morning worker's waits.
+- **C.** Behind-on-deadlines triage, and a student who's on time keeps the usual order.
+- **D.** Marks-per-hour order for kept work, and a late day at 9 PM tonight still goes first.
+- **E.** Exam Mode keeps tonight's kept order.
+
+Passing on the final code, run one at a time after the simulations: dtn-98, exam-mode (75), exam-squeeze, plan-smart, plan-fixes, plan-split,
+plan-move, sim-fixes, board-fixes, learning-science, readiness-cut, left-due, estimates, accuracy, exam-forecast,
+exam-readiness-real, cat-series, groupkinds, learn and autopilot: 20 suites, 1,039 checks.
+
+
 ## How to rerun
 
 ```
@@ -557,5 +687,17 @@ for t in exam-squeeze left-due sim-fixes board-fixes cat-series; do node tests/$
 ```
 
 The readiness evidence is on by default: `DTN_READY=0` turns it off, and `DTN_FEEL_SD=2` makes self-ratings twice as noisy. `node tests/readiness-cut.e2e.js` checks the hours in the table at the top of section 8.
+
+Section 9:
+
+```
+DTN_HELDOUT=1 DTN_OUT=/tmp/dtnh node tests/dtn-sim.e2e.js            # the five held-out students (personas3.js)
+DTN_REAL=1 DTN_OUT=/tmp/dtnr node tests/dtn-sim.e2e.js               # item times drawn with the spread real students report
+node tests/dtn-sim/realtimes.js                                      # that spread, item by item
+DTN_SNAP=/tmp/snap DTN_OUT=/tmp/dtn node tests/dtn-sim.e2e.js        # save each open's app state...
+node tests/dtn-sim/replay.js /tmp/dtn /tmp/snap /tmp/rep jake:48     # ...and replay it on the current code (any student[:day])
+NOFIRST=1 LINEAR=1 ALLWORK=1 node tests/dtn-sim/judge.js /tmp/dtn    # the judge without the section 9 corrections
+node tests/dtn-98.e2e.js
+```
 
 Run the simulation alone, with `DTN_PAR=4` or fewer: next to other browser tests it runs out of memory ("Target crashed" or reload timeouts) and the results are not valid.
