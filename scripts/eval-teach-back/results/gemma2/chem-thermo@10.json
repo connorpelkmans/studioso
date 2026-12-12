@@ -1,0 +1,50 @@
+{
+ "fit": "yes",
+ "questions": [
+  {
+   "q": "How do you find the $\\Delta H$ of an overall reaction using the enthalpies of formation?",
+   "source": "S2"
+  },
+  {
+   "q": "If a reaction is exothermic, what does the sign of $\\Delta H$ tell you about the system and surroundings?",
+   "source": "S5"
+  },
+  {
+   "q": "When calculating heat using $q = mc\\Delta T$, what does the specific heat value of water represent?",
+   "source": "S3"
+  },
+  {
+   "q": "In a coffee cup calorimetry scenario, why might the measured heat released be smaller than the expected value?",
+   "source": "S8"
+  },
+  {
+   "q": "How does Hess's law help determine the enthalpy change for a reaction with multiple steps?",
+   "source": "S1"
+  },
+  {
+   "q": "If you flip a reaction in Hess's law, what operation do you perform on the $\\Delta H$ value?",
+   "source": "S1"
+  },
+  {
+   "q": "When calculating $q_{rxn}$ in a coffee cup, why is the heat gained by the water part of the calculation?",
+   "source": "S4"
+  },
+  {
+   "q": "What is the sign convention for the enthalpy of formation ($\\Delta H_f$) of an element in its standard state?",
+   "source": "S6"
+  },
+  {
+   "q": "How does the temperature change ($\\Delta T$) affect the heat ($q$) calculated using $q = mc\\Delta T$?",
+   "source": "S3"
+  }
+ ],
+ "_secs": 35,
+ "_usage": {
+  "completion_tokens": 422,
+  "prompt_tokens": 1069,
+  "total_tokens": 1491,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

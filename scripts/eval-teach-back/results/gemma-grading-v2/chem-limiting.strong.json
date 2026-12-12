@@ -1,0 +1,52 @@
+{
+ "right": [
+  {
+   "point": "The ratio is 2 Al to 3 Cl2, so 1.0 mol Al would need 1.5 mol Cl2.",
+   "source": "S4"
+  },
+  {
+   "point": "Cl2 can only make 0.667 mol AlCl3 while the Al could make 1.0 mol, so Cl2 is limiting.",
+   "source": "S11"
+  },
+  {
+   "point": "Grams don't tell you how many particles you have, and the equation works in moles with the coefficients.",
+   "source": "S11"
+  },
+  {
+   "point": "You convert each to moles (25.0/26.98 = 0.927 mol Al, 50.0/70.90 = 0.705 mol Cl2) and use the mole ratio to see which makes less product.",
+   "source": "S11"
+  },
+  {
+   "point": "Cl2 only makes 0.470 mol AlCl3 vs 0.927 from Al, so Cl2 is limiting.",
+   "source": "S11"
+  },
+  {
+   "point": "Start from the limiting reactant: 1.0 mol Cl2 x 2/3 = 0.667 mol Al used up.",
+   "source": "S11"
+  },
+  {
+   "point": "Left over = 1.0 - 0.667 = 0.33 mol Al.",
+   "source": "S11"
+  }
+ ],
+ "missed": [
+  {
+   "point": "The limiting reactant is the one that gives the least product.",
+   "kind": "missed",
+   "source": "S2",
+   "front": "How do you find the limiting reactant?",
+   "back": "Convert each reactant to moles, divide by its coefficient (or calc product from each) - the one giving LESS product is limiting."
+  }
+ ],
+ "confidence": "ok",
+ "reason": "The student correctly applied the concept of using moles and ratios to find the limiting reactant and excess reactant.",
+ "_secs": 36,
+ "_usage": {
+  "completion_tokens": 532,
+  "prompt_tokens": 1582,
+  "total_tokens": 2114,
+  "prompt_tokens_details": {
+   "cached_tokens": 416
+  }
+ }
+}

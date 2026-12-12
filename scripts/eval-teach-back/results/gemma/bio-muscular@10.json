@@ -1,0 +1,54 @@
+{
+ "fit": "yes",
+ "questions": [
+  {
+   "q": "How does Ca2+ move during contraction, according to S2?",
+   "source": "S2"
+  },
+  {
+   "q": "What happens to the H zone and I band when a muscle contracts, per S1?",
+   "source": "S1"
+  },
+  {
+   "q": "Why does rigor mortis occur, based on S3?",
+   "source": "S3"
+  },
+  {
+   "q": "How does ATP function in the contraction cycle, referencing S5?",
+   "source": "S5"
+  },
+  {
+   "q": "What is the role of T-tubules in action potential transmission, per S7?",
+   "source": "S7"
+  },
+  {
+   "q": "How does recruitment affect muscle force, as mentioned in S10?",
+   "source": "S10"
+  },
+  {
+   "q": "What is the functional unit of contraction, according to S6?",
+   "source": "S6"
+  },
+  {
+   "q": "How does the sliding filament theory describe sarcomere shortening, from S13?",
+   "source": "S13"
+  },
+  {
+   "q": "How does Myasthenia gravis cause weakness, based on S11?",
+   "source": "S11"
+  },
+  {
+   "q": "How does tetanus differ from a single muscle twitch, per S9?",
+   "source": "S9"
+  }
+ ],
+ "_secs": 25,
+ "_usage": {
+  "completion_tokens": 387,
+  "prompt_tokens": 1213,
+  "total_tokens": 1600,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

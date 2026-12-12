@@ -1,0 +1,26 @@
+{
+ "fit": "no",
+ "questions": [
+  {
+   "q": "How do you use Hess's law to find the $\\Delta H$ of a reaction?",
+   "source": "S1"
+  },
+  {
+   "q": "Why is the sign of $\\Delta H$ negative for an exothermic reaction?",
+   "source": "S5"
+  },
+  {
+   "q": "How does the heat lost by the reaction affect the measured $\\Delta T$ in a coffee cup calorimetry problem?",
+   "source": "S8"
+  }
+ ],
+ "_secs": 10,
+ "_usage": {
+  "completion_tokens": 149,
+  "prompt_tokens": 979,
+  "total_tokens": 1128,
+  "prompt_tokens_details": {
+   "cached_tokens": 227
+  }
+ }
+}

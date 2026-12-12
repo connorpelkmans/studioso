@@ -1,0 +1,25 @@
+{
+ "questions": [
+  {
+   "q": "How does the process of endochondral ossification differ from intramembranous ossification in bone formation?",
+   "source": "S5"
+  },
+  {
+   "q": "Explain how PTH and calcitonin work together to manage blood calcium levels.",
+   "source": "S2, S3"
+  },
+  {
+   "q": "Describe the structural unit of compact bone, including the role of osteocytes and canaliculi.",
+   "source": "S7, S8, S13"
+  }
+ ],
+ "_secs": 11,
+ "_usage": {
+  "completion_tokens": 148,
+  "prompt_tokens": 1240,
+  "total_tokens": 1388,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

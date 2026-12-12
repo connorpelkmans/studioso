@@ -1,0 +1,25 @@
+{
+ "questions": [
+  {
+   "q": "How does the Na/K pump cause the resting membrane potential to be negative?",
+   "source": "S1"
+  },
+  {
+   "q": "Explain how saltatory conduction occurs in myelinated axons.",
+   "source": "S2"
+  },
+  {
+   "q": "Describe the sequence of events at a chemical synapse involving an action potential.",
+   "source": "S4"
+  }
+ ],
+ "_secs": 7,
+ "_usage": {
+  "completion_tokens": 122,
+  "prompt_tokens": 501,
+  "total_tokens": 623,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "right": [
+  {
+   "point": "The I band and H zone shrink during contraction.",
+   "source": "S2"
+  }
+ ],
+ "missed": [
+  {
+   "point": "Filaments do not shorten themselves during contraction.",
+   "kind": "missed",
+   "source": "S14",
+   "front": "What happens to the H zone and I band during contraction?",
+   "back": "Both get shorter; A band stays the same length."
+  },
+  {
+   "point": "Calcium binds to troponin, causing tropomyosin to move off the binding sites.",
+   "kind": "missed",
+   "source": "S3",
+   "front": "Role of Ca2+ in contraction",
+   "back": "binds troponin -> tropomyosin moves off myosin-binding sites on actin"
+  },
+  {
+   "point": "Rigor mortis occurs because there is no ATP to detach myosin from actin.",
+   "kind": "missed",
+   "source": "S4",
+   "front": "Rigor mortis",
+   "back": "no ATP after death -> myosin can't detach from actin, muscles stay stiff"
+  }
+ ],
+ "confidence": "weak",
+ "reason": "You confused the effect of contraction on band lengths and the role of ATP in rigor mortis.",
+ "_secs": 20,
+ "_usage": {
+  "completion_tokens": 332,
+  "prompt_tokens": 1533,
+  "total_tokens": 1865,
+  "prompt_tokens_details": {
+   "cached_tokens": 1380
+  }
+ }
+}

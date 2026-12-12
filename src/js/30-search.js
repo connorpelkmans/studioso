@@ -580,7 +580,8 @@
     if (inPreview()) return null;
     let c; try { c = aiCfg(); } catch(e) { return null; }
     // Paid Pro: Studyboard AI Pro first (the student's own key is only the backup)
-    if (c.provider === "studyboard" && aiConsented("studyboard")) return {kind: "studyboard"};
+    // (the free weeks' taste and Starter AI don't include search by meaning: the server refuses it, so they use what's below)
+    if (c.provider === "studyboard" && aiConsented("studyboard") && !aiProFreeTier()) return {kind: "studyboard"};
     if (c.keys.gemini && aiConsented("gemini")) return {kind: "gemini", key: c.keys.gemini};
     if (c.keys.openai && aiConsented("openai")) return {kind: "openai", key: c.keys.openai};
     // No key and no Pro: a small search model on this device (bge-small, vendor/embed-4.3.2), free and private
@@ -679,7 +680,7 @@
           const list = (j.embeddings || []).map(e => e && e.values);
           if (list.length !== texts.length || list.some(v => !Array.isArray(v) || !v.length)) { lastErr = aiErr("bad", "Google sent back an unexpected answer. Try again."); break; }
           if (st.model !== m) embSet({model: m});
-          return list.map(quant);
+          return list.map(v => quant(v));  // not .map(quant): map would pass each index as the vector size
         }
         const msg = await errMsg(res);
         if (res.status === 400 && !legacy && /embedContentConfig|unknown name|invalid json payload|cannot find field/i.test(msg)) { legacy = true; embSet({legacy: Object.assign({}, st.legacy, {[m]: true})}); continue; }
