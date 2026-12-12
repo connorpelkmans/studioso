@@ -1,0 +1,26 @@
+{
+ "fit": "no",
+ "questions": [
+  {
+   "q": "How did the Wagner Act change the relationship between workers and employers?",
+   "source": "S3"
+  },
+  {
+   "q": "Explain how the FDIC helped stop bank runs, using the mechanism mentioned in the source.",
+   "source": "S4"
+  },
+  {
+   "q": "In what way did the Dust Bowl demonstrate the link between environmental factors and migration?",
+   "source": "S6"
+  }
+ ],
+ "_secs": 10,
+ "_usage": {
+  "completion_tokens": 136,
+  "prompt_tokens": 1041,
+  "total_tokens": 1177,
+  "prompt_tokens_details": {
+   "cached_tokens": 285
+  }
+ }
+}

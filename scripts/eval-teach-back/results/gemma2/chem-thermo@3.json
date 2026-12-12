@@ -1,0 +1,26 @@
+{
+ "fit": "no",
+ "questions": [
+  {
+   "q": "How do you determine the sign of ΔH for an exothermic reaction using the enthalpy of formation values?",
+   "source": "S5"
+  },
+  {
+   "q": "When calculating the heat absorbed by the solution in a coffee cup calorimetry experiment, what is the relationship between q_rxn and q_solution?",
+   "source": "S4"
+  },
+  {
+   "q": "Explain why the measured ΔT in a calorimetry experiment might lead to a value less negative than the literature value.",
+   "source": "S9"
+  }
+ ],
+ "_secs": 13,
+ "_usage": {
+  "completion_tokens": 161,
+  "prompt_tokens": 1037,
+  "total_tokens": 1198,
+  "prompt_tokens_details": {
+   "cached_tokens": 285
+  }
+ }
+}

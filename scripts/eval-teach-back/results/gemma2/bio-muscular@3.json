@@ -1,0 +1,26 @@
+{
+ "fit": "yes",
+ "questions": [
+  {
+   "q": "How does the binding of Ca2+ to troponin cause the movement of tropomyosin according to the sliding filament theory?",
+   "source": "S2"
+  },
+  {
+   "q": "Explain why the H zone and I band shorten during muscle contraction.",
+   "source": "S13"
+  },
+  {
+   "q": "Describe the role of ATP in the process of muscle contraction, specifically mentioning the detachment of myosin from actin.",
+   "source": "S5"
+  }
+ ],
+ "_secs": 16,
+ "_usage": {
+  "completion_tokens": 148,
+  "prompt_tokens": 1239,
+  "total_tokens": 1387,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

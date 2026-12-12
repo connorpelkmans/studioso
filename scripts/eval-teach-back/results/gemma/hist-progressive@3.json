@@ -1,0 +1,26 @@
+{
+ "fit": "no",
+ "questions": [
+  {
+   "q": "How did the Triangle Shirtwaist Fire lead to new laws?",
+   "source": "S3"
+  },
+  {
+   "q": "How did the Meat Inspection Act and Pure Food and Drug Act result from The Jungle?",
+   "source": "S4"
+  },
+  {
+   "q": "How did Muller v. Oregon use social science data to argue for work hour limits?",
+   "source": "S1"
+  }
+ ],
+ "_secs": 10,
+ "_usage": {
+  "completion_tokens": 137,
+  "prompt_tokens": 992,
+  "total_tokens": 1129,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

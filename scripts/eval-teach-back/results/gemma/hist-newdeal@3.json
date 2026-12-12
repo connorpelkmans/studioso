@@ -1,0 +1,26 @@
+{
+ "fit": "no",
+ "questions": [
+  {
+   "q": "How did the Wagner Act change worker rights, using the source's example?",
+   "source": "S3"
+  },
+  {
+   "q": "Why did the Bonus Army march hurt Hoover's image?",
+   "source": "S2"
+  },
+  {
+   "q": "How did the FDIC stop bank runs, as mentioned in the source?",
+   "source": "S4"
+  }
+ ],
+ "_secs": 10,
+ "_usage": {
+  "completion_tokens": 131,
+  "prompt_tokens": 983,
+  "total_tokens": 1114,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

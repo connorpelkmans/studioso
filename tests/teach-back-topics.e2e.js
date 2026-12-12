@@ -118,7 +118,8 @@ const topic = async (page, tid) => (await F.exam(page)).prep.topics.find(t => t.
       const {ctx, page} = await mk(browser, {w: 390, h: 844});
       await openTopic(page, "t1");
       ok(await page.locator('.tb-qc [data-tb="qn"]').count() === 6 && await page.locator('.tb-qc [data-n="3"][aria-pressed="true"]').count() === 1, "a picker for 3 to 30 questions, 3 to start");
-      ctx.qReply = {fit: "yes", questions: Array.from({length: 10}, (_, i) => ({q: `Question number ${i + 1} about kinematics?`, source: "S1"}))};
+      const KIN = ["velocity", "acceleration", "displacement", "projectiles", "free fall", "graphs", "vectors", "friction", "momentum", "orbits"];
+      ctx.qReply = {fit: "yes", questions: KIN.map(w => ({q: `Why does ${w} matter for a falling ball?`, source: "S1"}))};
       await page.click('.tb-qc [data-n="10"]'); await page.waitForSelector("#tbA9", {timeout: 8000});
       const qCall = JSON.stringify(ctx.aiCalls.filter(c => /short exam-style questions/.test(JSON.stringify(c))).pop() || {});
       ok(/Write 10 short/.test(qCall), "the AI is asked for 10 questions");
