@@ -249,12 +249,21 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
   runs(true).forEach(r => [r[0], r[r.length - 1]].forEach(i => { if (i > 0 && i < N) { const p = sp[i]; b += wisp(n1(p.x + (p.x > cx ? 10 : -10)), n1(p.y + 10), 150, 62, n1(-i % 7)); } }));
   // the head, resting on the ledge, eyes closed; front paws over the edge
   const hp = sp[N], hx = n1(hp.x - 8), hy = n1(hp.y + 2);
+  // the belly runs on unbroken from the neck along the throat to the chin: its first stretch traces the body's own belly band
+  // (the same points, so it lies exactly over it), then it follows the underside of the jaw
+  let throat = ""; { const A = [], B = [], pl = [];
+    for (let i = N - 12; i <= N; i++) { const p = sp[i], [tx, ty] = tan(i), sg = tx >= 0 ? 1 : -1, dx = -ty * sg, dy = tx * sg, x = p.x - hx, y = p.y - hy;
+      A.push([x + dx * p.w * .18, y + dy * p.w * .18]); B.push([x + dx * p.w * .5, y + dy * p.w * .5]);
+      if (i % 3 === 0) { const qx = x + dx * p.w * .32, qy = y + dy * p.w * .32; pl.push(seg(qx - dx * p.w * .16, qy - dy * p.w * .16, qx + dx * p.w * .16, qy + dy * p.w * .16)); } }
+    A.push([30, 4], [60, 2.6], [88, .6], [104, -2]); const L = [[92, 12], [60, 12.4], [34, 12.6]].concat(B.reverse());
+    throat = P(smooth(A, false) + "C108 4 104 12 92 12L" + smooth(L, false).slice(1) + "Z", c.belly)
+      + Sk(pl.join("") + "M48 5V12M62 5V12M76 4V12M88 3V11", c.bellySh, 1.6); }
   b += AN("s-bob", `<g transform="translate(${hx} ${hy})">
     ${P("M10 -24C-8 -40 -40 -40 -52 -30C-40 -34 -26 -28 -16 -16L6 -12Z M14 -32C-10 -56 -36 -60 -50 -52C-36 -52 -22 -44 -14 -30L4 -22Z M18 -36C-2 -64 -22 -72 -38 -70C-24 -64 -12 -52 -8 -38L8 -30Z", c.fin)}
     ${P("M14 -34L10 -40C2 -58 -10 -74 -30 -80C-20 -70 -14 -62 -10 -54C-20 -58 -28 -58 -36 -54C-24 -50 -14 -46 -6 -38L4 -30Z", c.horn)}${P("M26 -36L24 -42C22 -62 14 -78 -2 -90C4 -76 8 -66 8 -58C0 -64 -8 -66 -16 -64C-4 -58 6 -52 12 -40L18 -34Z", c.horn)}
     ${P("M-8 -6C-12 -26 4 -44 28 -44C44 -44 52 -36 58 -30C74 -30 94 -28 108 -22C118 -18 120 -8 116 -2C112 4 104 6 94 6H4C-4 6 -8 2 -8 -6Z", c.jade)}
     ${P("M-8 -6C-6 0 -2 6 4 6H94C104 6 112 4 116 -2C108 2 60 2 20 -2C8 -3 -2 -4 -8 -6Z", c.jadeSh)}
-    ${P("M30 4C50 2 80 2 104 -2C108 4 104 12 94 12H34C26 12 24 6 30 4Z", c.belly)}${Sk("M42 6V11M56 5V12M70 5V12M84 4V12", c.bellySh, 1.6)}
+    ${throat}
     ${P("M8 -38C20 -44 40 -44 54 -34C40 -38 22 -38 8 -32Z", c.jadeHi, `opacity=".8"`)}${P("M64 -28C80 -28 96 -26 106 -22C94 -24 78 -24 64 -24Z", c.jadeHi, `opacity=".7"`)}
     ${Sk("M30 -32Q40 -38 50 -32", c.jadeDk, 3)}${Sk("M32 -22Q41 -16 50 -22", c.jadeDk, 3)}${Sk("M34 -21l-4 4M41 -19l-1 5M48 -21l3 4", c.jadeDk, 1.6)}
     ${P(ell(104, -16, 4, 2.6), c.jadeDk)}${P("M90 6L94 14L98 6Z", "#FFFFFF")}${P(ell(46, -6, 9, 4.4), "#FF8FA0", `opacity=".55"`)}
