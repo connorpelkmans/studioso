@@ -41,6 +41,20 @@ function pagesText(t){
   const own = isNum(t.hours) && Number(t.hours) > 0;
   return `${n} page${n === 1 ? "" : "s"} · ${own ? fmtHM(Number(t.hours)) : "about " + fmtHM(pageHours(t))}`;
 }
+// Hours a stated length implies: words or pages to write, a talk to prepare, plus the research its sources need
+function lengthHours(t){
+  const n = String(t.notes || "") + " " + String(t.title || "");
+  const words = n.match(/(\d[\d,]{1,5})\s*(?:-|to|–)?\s*(?:\d[\d,]{1,5}\s*)?words?\b/i), pages = n.match(/(\d{1,2})\s*(?:-|to|–)?\s*(?:\d{1,2}\s*)?(?:double[- ]spaced\s*)?pages?\b/i), mins = n.match(/(\d{1,2})\s*-?\s*min(?:ute)?s?\s+(?:presentation|talk|video)/i);
+  let h = 0, basis = "";
+  if (words) { const w2 = Number(words[1].replace(/,/g, "")); if (w2 >= 200 && w2 <= 20000) { h = w2 / 350 + 1; basis += `, for about ${w2.toLocaleString()} words`; } }
+  else if (pages && !/\bread(ing)?\b/i.test(n)) { const p2 = Number(pages[1]); if (p2 >= 1 && p2 <= 40) { h = p2 * 1 + 1; basis += `, for about ${p2} page${p2 === 1 ? "" : "s"}`; } }
+  if (mins) { const m2 = Number(mins[1]); if (m2 >= 3 && m2 <= 60) { h = Math.max(h, m2 * 0.35 + 2); basis += `, for a ${m2}-minute presentation`; } }
+  // finding and reading sources: about 35 minutes each when a number is given, else an hour for "references" or "research"
+  const src = n.match(/(\d{1,2})\s+(?:[\w-]+\s+){0,2}(?:sources?|references?|citations?|articles?)\b/i);
+  if (h && src && Number(src[1]) >= 1 && Number(src[1]) <= 30) { h += Number(src[1]) * 0.6; basis += `, with ${src[1]} sources to find and read`; }
+  else if (h && /\b(apa|mla|references?|peer[- ]reviewed|sources?|citations?|research)\b/i.test(n)) h += 1;
+  return {h, basis};
+}
 function localEstimate(t){
   if (Number(t.pages) >= 1 && !MILESTONE(t.type)) return {hours: pageHours(t), basis: `${t.pages} page${Number(t.pages) === 1 ? "" : "s"} at ${fmtPace(readPace(t.courseId))} min a page`};
   const L = learned(), dm = DIFF_M[t.difficulty] || 1, d = TYPE_DEFAULTS[t.type] || TYPE_DEFAULTS.Other;
@@ -54,19 +68,15 @@ function localEstimate(t){
     h = base * dm * z;
     if (z > 1) h = Math.max(h, d.h * dm * z * 0.5);
     basis = `Your last ${use.length} ${t.type === "Study" ? "study sessions" : t.type.toLowerCase() + "s"}${use === same ? " for this course" : ""} took about ${fmtHM(median(use.map(x => x.h)))} of focused time`;
+    // a stated length (2,000 words, 8 pages, a 10-minute talk) says more about a big piece than times on small ones
+    const len = lengthHours(t); if (len.h && len.h * dm * 0.8 > h) { h = len.h * dm * 0.8; basis += len.basis; }
   } else {
     h = d.h * dm;
     const w = isNum(t.weight) && Number(t.weight) > 0 ? Number(t.weight) : (t.id && PTS_W[t.id]) || 0;
     if (w) h *= Math.min(2, Math.max(0.6, Math.sqrt(w / d.w)));
     basis = `Typical for ${/^[AEIOU]/.test(t.type) ? "an" : "a"} ${t.type === "Other" ? "task" : t.type.toLowerCase()}${t.difficulty && t.difficulty !== "med" ? ` marked ${DIFF_LABEL[t.difficulty].toLowerCase()}` : ""}`;
-    const n = String(t.notes || "") + " " + String(t.title || "");
-    const words = n.match(/(\d[\d,]{1,5})\s*(?:-|to|–)?\s*(?:\d[\d,]{1,5}\s*)?words?\b/i), pages = n.match(/(\d{1,2})\s*(?:-|to|–)?\s*(?:\d{1,2}\s*)?(?:double[- ]spaced\s*)?pages?\b/i), mins = n.match(/(\d{1,2})\s*-?\s*min(?:ute)?s?\s+(?:presentation|talk|video)/i);
-    let lenH = 0;
-    if (words) { const w2 = Number(words[1].replace(/,/g, "")); if (w2 >= 200 && w2 <= 20000) { lenH = w2 / 350 + 1; basis += `, for about ${w2.toLocaleString()} words`; } }
-    else if (pages) { const p2 = Number(pages[1]); if (p2 >= 1 && p2 <= 40) { lenH = p2 * 1 + 1; basis += `, for about ${p2} page${p2 === 1 ? "" : "s"}`; } }
-    if (mins) { const m2 = Number(mins[1]); if (m2 >= 3 && m2 <= 60) { lenH = Math.max(lenH, m2 * 0.35 + 2); basis += `, for a ${m2}-minute presentation`; } }
-    if (lenH && /\b(apa|references?|peer[- ]reviewed|sources?|citations?)\b/i.test(n)) lenH += 1;
-    if (lenH) h = Math.max(h * 0.6, lenH * dm);
+    const len = lengthHours(t);
+    if (len.h) { h = Math.max(h * 0.6, len.h * dm); basis += len.basis; }
   }
   return {hours: Math.max(0.5, Math.round(h * 2) / 2), basis};
 }

@@ -40,9 +40,12 @@ const EXAMMODE = (() => {
   function order(items, examDue, o){
     const first = [], study = [], after = [], rest = [];
     const key = studyKey(examDue, o, (items || []).filter(it => it.kind === "study").map(it => it.dueMs));
+    // On the exam day itself, work due after the exam waits until it's over, however short of time it is: only what's due
+    // before it (or already overdue) comes ahead of the last review
+    const now = Date.now(), ahead = it => o && o.examDay ? it.dueMs <= key || it.dueMs < now : leads(it, key);
     (items || []).forEach(it => {
       if (it.kind === "study") study.push(Object.assign(it, {lane: "study"}));
-      else if (it.kind === "work" && it.inWindow && leads(it, key)) first.push(Object.assign(it, {lane: "first"}));
+      else if (it.kind === "work" && it.inWindow && ahead(it)) first.push(Object.assign(it, {lane: "first"}));
       else if (it.kind === "work" && it.inWindow) after.push(Object.assign(it, {lane: "after"}));
       else rest.push(Object.assign(it, {lane: "rest"}));
     });

@@ -450,7 +450,10 @@ const LIGHT_EVE = 0.5;
 /* The day before an exam you're not ready for, studying tonight is worth more than a 30-minute review: up to EVE_CRAM hours.
    Ready means EVE_READY of the study done (or measured readiness that high). STUDY_GAIN: the share of an exam's marks that
    study can still move, for weighing tonight's study against work due now. */
-const EVE_CRAM = 2.5, EVE_READY = 0.6, STUDY_GAIN = 0.6, EVE_RIVAL_W = 5;
+const EVE_WINDOW = 3, EVE_CRAM = 2.5, EVE_READY = 0.6, STUDY_GAIN = 0.6, EVE_RIVAL_W = 5;
+// how long tonight's study can run: the full EVE_CRAM for a test worth 10% or more, less for a smaller one (a 5% quiz gets
+// 1h 15m), so a small quiz doesn't take the evening from bigger work and tests later in the week
+const cramOf = x => Math.max(0.5, Math.floor(Math.min(EVE_CRAM, EVE_CRAM * (Number(x.W) || 0) / 10) * 4 + 1e-9) / 4);
 const eveReady = x => { const s = x && x.t && x.t.xs; if (!s) return 1; const e = Number(s.eff) || 0; return Math.max((s.lead && s.lead.p) || 0, e > 0 ? 1 - x.R / e : 0); };
 /* Today's Plan is worked out once per change. Any save, any request to redraw, a new minute or a different copy of your data
    (another tab's, the app tour's example) works it out again; in between, everything that reads the plan (the redraw right
@@ -595,12 +598,16 @@ function computeFocusNow(){
   //   (only an exam worth EVE_RIVAL_W% or more: a small quiz doesn't take the evening from homework)
   // Work that won't all fit tonight still takes what does fit, for that share of its marks.
   const tmrw = addDays(today, 1), schoolDay = (B.m[tmrw] || 0) >= 3, cap4 = Math.floor(th * 4 + 1e-9) / 4;
-  const rivals = Object.values(info).map(x => {
+  // (only when something is due now: with nothing due now there's nothing to choose between, and the usual order stands)
+  const rivals = !tier.length ? [] : Object.values(info).map(x => {
     const t = x.t;
-    if (x.tier || !(x.R > 0) || x.dead || x.fixed || x.past || x.dl !== 1) return null;
+    if (x.tier || !(x.R > 0) || x.dead || x.fixed || x.past) return null;
+    // a test in the next few days whose study can't all fit before it even with all the time there is: tonight's hours are
+    // part of the little time it has, so it weighs in like a test tomorrow
+    if (x.dl !== 1 && !(t.xs && x.dl >= 2 && x.dl <= EVE_WINDOW && x.own >= 1)) return null;
     if (t.xs) {
       if (eveReady(x) >= EVE_READY || !(x.W >= EVE_RIVAL_W)) return null;
-      const h = Math.min(Math.floor(Math.min(x.R, EVE_CRAM) * 4 + 1e-9) / 4, cap4);
+      const h = Math.min(Math.floor(Math.min(x.R, cramOf(x)) * 4 + 1e-9) / 4, cap4);
       return h >= 0.25 ? {x, h, v: x.W * h / Math.max(h, Number(t.xs.eff) || x.R) * STUDY_GAIN, kind: "exam"} : null;
     }
     if (t.prepFor || MILESTONE(t.type)) return null;
@@ -659,12 +666,13 @@ function computeFocusNow(){
   // estimate can't take all of today
   // (Exam Prep's own sessions too: a session for an exam doesn't outrank graded work due before that exam)
   // (Not tonight's study that already won its place among the work due now, and not by work worth far less than an exam
-  // you're behind on: a 2% lab report doesn't hold back studying for a 15% test you haven't started)
+  // you're behind on: a 2% lab report doesn't hold back studying for a 15% test you haven't started. Work whose weight
+  // isn't known isn't taken to be small.)
   Object.values(info).forEach(x => {
     const exT = x.t.xs ? x.t : prepExam(x.t);
     if (!exT || x.R <= 0 || x.rival) return;
     const exEnd = dueDate(Object.assign({}, exT, {time: ""})).getTime(), gap = x.t.xs ? 1 - eveReady(x) : 0;
-    const cap = Object.values(info).filter(y => !y.t.xs && !prepExam(y.t) && !y.dead && !y.fixed && y.R > 0 && y.dl <= 3 && y.dueMs <= exEnd && !(gap > 0 && y.W * 3 < x.W * gap)).reduce((m, y) => Math.min(m, y.score), Infinity);
+    const cap = Object.values(info).filter(y => !y.t.xs && !prepExam(y.t) && !y.dead && !y.fixed && y.R > 0 && y.dl <= 3 && y.dueMs <= exEnd && !(gap > 0 && shownWeight(y.t) && y.W * 3 < x.W * gap)).reduce((m, y) => Math.min(m, y.score), Infinity);
     if (x.score >= cap) { x.score = cap * 0.97; x.afterWork = true; }
   });
   for (let pass = 0; pass < 3; pass++) {
@@ -681,6 +689,11 @@ function computeFocusNow(){
     else if ((MILESTONE(x.t.type) && !x.fixed ? remoteOpens(x.t) : x.t.start) > today && x.t.status === "todo" && x.rho < 0.9 && !x.unblocks) later.push(x);
     else ranked.push(x);
   });
+  // With nothing else to work on today, studying for the next exam doesn't wait for its planned start: it's a head start
+  if (!ranked.some(x => x.R > 0 && !x.dead && !x.fixed)) {
+    const next = later.filter(x => x.t.xs && x.R > 0 && x.dl <= 21).sort((a, b) => a.dueMs - b.dueMs)[0];
+    if (next) { later.splice(later.indexOf(next), 1); next.headStart = true; ranked.push(next); }
+  }
   ranked.sort((a, b) => b.score - a.score);
   deadlineGuard(ranked, x => x, "score");
   ranked.sort((a, b) => b.score - a.score);
@@ -695,7 +708,7 @@ function computeFocusNow(){
     }
     else if (R > 0 && !x.dead && t.xs && x.dl <= 1) {
       // ...and one you aren't: tonight is the last chance to study, so it gets real time (still stopping in time to sleep)
-      n = flat = Math.min(R, EVE_CRAM); x.capToday = EVE_CRAM; x.cramEve = true;
+      n = flat = Math.min(R, cramOf(x)); x.capToday = cramOf(x); x.cramEve = true;
     }
     else if (R > 0 && !x.dead && t.xs) {
       // Studying for an exam is spread over the days before the day before it, which is kept light
@@ -758,7 +771,7 @@ function computeFocusNow(){
     if (x.rival === "exam") { if (x.tierKeep) r.push([96, "Not everything due now fits in today's time, and studying tonight saves more marks"]); }
     else if (x.rival === "work") r.push([96, "It won't fit in the time before it's due tomorrow, so it needs time tonight"]);
     else if (x.tierKeep) r.push([96, "Not everything due now fits in today's time, and finishing this saves the most marks"]);
-    if (x.tierSkip) r.push([96, x.lostTo ? `Not everything fits in today's time, and ${x.lostTo.t.xs ? x.lostTo.t.title.replace(/^Study for /, "studying for ") + " tomorrow" : x.lostTo.t.title} saves more marks` : x.R > th + 0.01 ? "It can't be finished today, so what can be finished today comes first" : "Not everything due now fits in today's time, and the others save more marks"]);
+    if (x.tierSkip) r.push([96, x.lostTo ? `Not everything fits in today's time, and ${x.lostTo.t.xs ? x.lostTo.t.title.replace(/^Study for /, "studying for ") + (x.lostTo.dl === 1 ? " tomorrow" : ` (${x.lostTo.dl} days away)`) : x.lostTo.t.title} saves more marks` : x.R > th + 0.01 ? "It can't be finished today, so what can be finished today comes first" : "Not everything due now fits in today's time, and the others save more marks"]);
     if (x.lightEve) {}
     else if (x.behind >= 0.5 && !x.past && !x.tier) r.push([95, `About ${fmtHM(x.behind)} short of time before this is due, counting everything due first`]);
     else if (x.own >= 1 && !x.past) r.push([93, x.dl === 0 && t.time ? `It needs more time than is left before ${fmtTime(t.time)}, so start now` : "It needs more time than you have left before it's due, so start now"]);
@@ -771,8 +784,9 @@ function computeFocusNow(){
     if (t.xs) {
       const ex = state.tasks[t.xs.id] || {}, L = t.xs.lead, why = [L.risk ? (L.risk === "watch" ? "the course is close to its pass mark" : "the course is below its pass mark") : "", L.p < 0.75 ? readyWords(L.from, L.p) : ""].filter(Boolean);
       r.push([85, `${ex.type || "Exam"} ${x.dl === 1 ? "tomorrow" : `in ${x.dl} days`}${ex.time ? " at " + fmtTime(ex.time) : ""}, in person. Study starts ${L.days} days before it${why.length ? " because " + why.join(" and ") : ""}${x.dl < L.days ? ", so it's already under way" : ""}`]);
+      if (x.headStart) r.push([87, "Nothing else needs your time today, so this is a head start on studying"]);
       if (x.lightEve) r.push([86, "Light review only today (30 minutes at most), then stop early and sleep: a good night's sleep helps you remember more than a late night"]);
-      if (x.cramEve) r.push([86, x.alloc > 0 ? `You're behind on studying for it, so tonight counts: up to ${fmtHM(Math.min(x.R, EVE_CRAM))} of study, then get some sleep`
+      if (x.cramEve) r.push([86, x.alloc > 0 ? `You're behind on studying for it, so tonight counts: up to ${fmtHM(Math.min(x.R, cramOf(x)))} of study, then get some sleep`
         : "You're behind on studying for it, but tonight goes to work due now: this week has no room to finish it later, so it saves more marks"]);
       if (x.afterWork) r.push([84, "Work due before the exam (or later that day) comes first, then the rest of today's time goes to studying"]);
     }

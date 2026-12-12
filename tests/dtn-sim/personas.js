@@ -224,6 +224,6 @@ function sofia(){
   };
 }
 
-const personas = [maya(), jake(), priya(), marcus(), sofia()];
+const personas = [maya(), jake(), priya(), marcus(), sofia()].concat(require("./personas2").personas2);
 personas.forEach(p => p.items.forEach((it, i) => { it.key = it.key || p.id + i; it.exam = it.type === "Exam" || it.type === "Quiz"; }));
 module.exports = {personas, START, WEEKS, BREAK, D};
