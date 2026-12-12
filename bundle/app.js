@@ -65284,27 +65284,35 @@ var TP_DATA = [];
         <circle cx="32" cy="19.4" r="2.4" fill="${JADE}" ${SOw(1)}/>
         <path d="M23 27.4Q26 25.6 29 27.4M35 27.4Q38 25.6 41 27.4" fill="none" stroke="${O}" stroke-width="1.6" stroke-linecap="round"/>
         ${EYES(26, 38, 31.4, 2.3)}${blush(22.6, 41.4, 36, 2.2, 1.4)}${smile(32, 37, 2.6, 1.8)}`,
-      cog_macaw: `${lg("cog-tp-mc", "#FF6A52", "#D22E26")}
-        <path d="M22 46C14 48 9 54 9 61H30C29 54 27 49 22 46Z" fill="#FFD04A" ${S2}/>
-        <path d="M11 61C12 55 16 51 22 49L25 53C21 55 19 58 18.6 61Z" fill="#2F7FD8" ${SOw(1.6)}/>
-        <path d="M36 7C50 7 56 19 54 32C52 44 44 51 34 53L21 56C23 48 21 40 21 31C21 17 26 7 36 7Z" fill="url(#cog-tp-mc)" ${SO}/>
-        <ellipse cx="40" cy="27" rx="8.4" ry="9.4" fill="#FFF6EE" ${S2}/>
-        <path d="M34 21.6l2 1M34 25l2 .4M34 28.6l2 0" stroke="#C83A30" stroke-width="1" stroke-linecap="round"/>
-        <circle cx="42" cy="26" r="3.2" fill="${O}"/><circle cx="43" cy="25" r="1.1" fill="#fff"/>
-        <path d="M45 31C55 29 61 38 57 48C55 44 51 42 47 42Z" fill="#F4E6CC" ${SO}/>
-        <path d="M47 42C51 42 54 44 55 47C51 50 47 48 45 45Z" fill="#3A3442" ${S2}/>
-        <ellipse cx="36" cy="37" rx="2.6" ry="1.6" fill="#FF9FB0" opacity=".85"/>
-        ${spark(10, 14, 3.2, "#FFE27A")}`,
+      cog_macaw: `${lg("cog-tp-mc", "#FF6A52", "#D22E26")}${lg("cog-tp-mb", "#F8EEDC", "#D8C6A4")}
+        <path d="M23 44L13 62H20L29 47Z" fill="#2F7FD8" ${S2}/><path d="M27 45L22 62H28L32 47Z" fill="#E8382E" ${S2}/>
+        <path d="M30 9Q31 3 35 7Q38 2 40 9" fill="#E8382E" ${S2}/>
+        <ellipse cx="30" cy="40" rx="13" ry="15" fill="url(#cog-tp-mc)" ${SO}/>
+        <path d="M21 33C18 38 18 43 20 47L30 45C31 40 30 36 27 33Z" fill="#FFD04A" ${S2}/>
+        <path d="M20 47C21 52 24 55 28 56C31 52 31 48 30 45Z" fill="#2F7FD8" ${S2}/>
+        <circle cx="34" cy="20" r="12" fill="url(#cog-tp-mc)" ${SO}/>
+        <ellipse cx="37.4" cy="20" rx="6" ry="6.8" fill="#FFF6EE" ${S2}/>
+        <path d="M33.4 16.6l1.4.6M33 19.6l1.4.2M33.4 22.6l1.4-.2" stroke="#D83A30" stroke-width=".9" stroke-linecap="round"/>
+        <circle cx="38.4" cy="19.2" r="2.5" fill="${O}"/><circle cx="39.2" cy="18.3" r=".9" fill="#fff"/>
+        <path d="M43 16C50 15 55 20 53 28C51 26 47 24.6 43.6 24.6Z" fill="url(#cog-tp-mb)" ${SO}/>
+        <path d="M43.6 24.6C46.6 24.6 49 26 49.4 28.4C46.6 30 44.4 28.6 43 27Z" fill="#3A3442" ${SOw(1.6)}/>
+        <ellipse cx="33.6" cy="25.6" rx="2.4" ry="1.5" fill="#FF9FB0" opacity=".85"/>
+        <path d="M5 57H59" stroke="${O}" stroke-width="6.4" stroke-linecap="round"/><path d="M5 57H59" stroke="#8A5A2E" stroke-width="3.2" stroke-linecap="round"/>
+        <g fill="#7A7480" ${SOw(1.2)}><ellipse cx="25.6" cy="55.6" rx="2.6" ry="1.8"/><ellipse cx="33.6" cy="55.6" rx="2.6" ry="1.8"/></g>
+        ${spark(10, 14, 3.2, "#FFE27A")}${spark(56, 40, 2.8, "#FFF3B0")}`,
       cog_chest: `${lg("cog-tp-ch", "#B8743A", "#82481E")}${lg("cog-tp-cg", ...GOLD)}
-        <path d="M12 31L8 14Q30 3 52 12L54 31Z" fill="#9A5A2A" ${SO}/>
-        <path d="M17 30L14 11M47 30L48 9" stroke="#F2C14E" stroke-width="3"/>
+        <path d="M11 31L14 12Q32 4 50 12L53 31Z" fill="#8A4C22" ${SO}/>
+        <path d="M16 29L17.6 15Q32 9 46.4 15L48 29Z" fill="#5A2E12"/>
+        <path d="M14 12Q32 4 50 12" fill="none" stroke="#F2C14E" stroke-width="3.2" stroke-linecap="round"/>
         <path d="M9 35Q12 22 21 24Q26 15 34 20Q42 13 48 22Q57 23 55 35Z" fill="url(#cog-tp-cg)" ${SO}/>
-        <g fill="#FFE58A" ${SOw(1.1)}><ellipse cx="19" cy="29" rx="4" ry="2.4"/><ellipse cx="44" cy="27" rx="4" ry="2.4"/><ellipse cx="31" cy="25" rx="4" ry="2.4"/></g>
-        <path d="M37 18.6L40 22L37 25.4L34 22Z" fill="#E0465A" ${SOw(1.1)}/>
-        <rect x="9" y="33" width="46" height="24" rx="3" fill="url(#cog-tp-ch)" ${SO}/>
-        <rect x="15" y="33" width="5" height="24" fill="#F2C14E" ${SOw(1.4)}/><rect x="44" y="33" width="5" height="24" fill="#F2C14E" ${SOw(1.4)}/>
-        <rect x="27.6" y="37" width="8.8" height="10" rx="2" fill="#F2C14E" ${SOw(1.6)}/><path d="M32 40.4V44" stroke="${O}" stroke-width="1.8" stroke-linecap="round"/>
-        ${spark(56, 12, 3.6, "#FFF3B0")}${spark(6, 22, 2.8, "#FFE27A")}`,
+        <g fill="#FFE58A" ${SOw(1.1)}><ellipse cx="19" cy="29" rx="4" ry="2.4"/><ellipse cx="44" cy="27" rx="4" ry="2.4"/><ellipse cx="30" cy="25.6" rx="4" ry="2.4"/></g>
+        <path d="M38 18.4L41 22L38 25.6L35 22Z" fill="#E0465A" ${SOw(1.1)}/>
+        <rect x="8" y="33" width="48" height="24" rx="4" fill="url(#cog-tp-ch)" ${SO}/>
+        <path d="M8.6 38H55.4" stroke="#F2C14E" stroke-width="2.6"/>
+        <g fill="#F2C14E" ${SOw(1.3)}><path d="M8 47V53A4 4 0 0 0 12 57H17L8 47Z"/><path d="M56 47V53A4 4 0 0 1 52 57H47L56 47Z"/></g>
+        <rect x="28" y="34.6" width="8" height="8.6" rx="2" fill="#F2C14E" ${SOw(1.5)}/><path d="M32 37.4V40.4" stroke="${O}" stroke-width="1.7" stroke-linecap="round"/>
+        ${EYES(24, 40, 47, 2.3)}${blush(20, 44, 51, 2.2, 1.4)}${smile(32, 50.4, 2.2, 1.7)}
+        ${spark(57, 10, 3.6, "#FFF3B0")}${spark(6, 22, 2.8, "#FFE27A")}`,
       cog_frog: `${lg("cog-tp-fr", ...GOLD)}
         <ellipse cx="18" cy="56.6" rx="7.6" ry="3.4" fill="url(#cog-tp-fr)" ${S2}/><ellipse cx="46" cy="56.6" rx="7.6" ry="3.4" fill="url(#cog-tp-fr)" ${S2}/>
         <path d="M32 22C46 22 57 31 57 43C57 53 47 58 32 58C17 58 7 53 7 43C7 31 18 22 32 22Z" fill="url(#cog-tp-fr)" ${SO}/>
@@ -65314,7 +65322,8 @@ var TP_DATA = [];
         <circle cx="32" cy="31" r="2.8" fill="${JADE}" ${SOw(1.1)}/>
         <path d="M20 39Q32 48 44 39" fill="none" stroke="${O}" stroke-width="2.2" stroke-linecap="round"/>
         ${blush(15, 49, 39.6, 2.6, 1.6)}
-        <path d="M17 51L21 47.6L25 51L29 47.6L33 51L37 47.6L41 51L45 47.6" fill="none" stroke="#B47A16" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M24 53.6Q32 56.4 40 53.6" fill="none" stroke="#B47A16" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M13 57.6V55.6M18 58V56M23 57.6V55.6M41 57.6V55.6M46 58V56M51 57.6V55.6" stroke="#B47A16" stroke-width="1.2" stroke-linecap="round"/>
         ${spark(56, 10, 3.4, "#FFF3B0")}`,
       cog_badge: `${lg("cog-tp-bd", "#1E9A6A", "#0E5E42")}
         <rect x="3" y="14" width="58" height="36" rx="10" fill="url(#cog-tp-bd)" ${SO}/>
@@ -65331,14 +65340,17 @@ var TP_DATA = [];
           <circle cx="15" cy="15" r="6.6" fill="none" stroke="#B97A16" stroke-width=".8"/>
           <path d="M15 11.6L17.6 15L15 18.4L12.4 15Z" fill="${JADE}" stroke="#0E4A36" stroke-width=".7"/>
           <ellipse cx="11.4" cy="10.6" rx="2" ry="1.1" fill="#fff" opacity=".6" transform="rotate(-30 11.4 10.6)"/></svg>`},
-      {id: "tp-cityofgold-washi", name: "Jungle Gold Washi", kind: "tape", desc: "Jungle green washi tape with a gold step pattern from the temple walls and a few gold coins.",
-        svg: `<svg viewBox="0 0 86 26"><path d="${tapeEdge}" fill="#2E8A5E" opacity=".94"/>
-          <path d="M6 18H12V13H18V18H24V13H30V18H36V13H42V18H48V13H54V18H60V13H66V18H72V13H78V18" fill="none" stroke="#F2C14E" stroke-width="1.6" stroke-linejoin="round"/>
-          ${[[14, 7.4], [38, 7.4], [62, 7.4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#FFD866" stroke="#B97A16" stroke-width=".6"/>`).join("")}
-          ${[[26, 7], [50, 7], [74, 7]].map(([x, y]) => `<path d="M${x - 3} ${y + 1.4}Q${x} ${y - 3} ${x + 3} ${y + 1.4}Q${x} ${y + .4} ${x - 3} ${y + 1.4}Z" fill="#8CD69A"/>`).join("")}
-          <path d="M6 21.6H80" stroke="#F2C14E" stroke-width=".8" opacity=".7"/></svg>`}
+      {id: "tp-cityofgold-foil", name: "Gilded Fret Tape", kind: "tape", desc: "Shining gold foil tape with a jade band of the temple's step pattern, studded with little rubies and jade.",
+        svg: `<svg viewBox="0 0 86 26"><defs><linearGradient id="cog-tpp-f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE48A"/><stop offset=".45" stop-color="#F2C14E"/><stop offset=".55" stop-color="#E0A83A"/><stop offset="1" stop-color="#C99228"/></linearGradient>
+          <linearGradient id="cog-tpp-sh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+          <path d="${tapeEdge}" fill="url(#cog-tpp-f)" opacity=".97"/>
+          <path d="M5 8.6H81V17.4H5Z" fill="#147A58"/>
+          <path d="M5 15.2H9V11.4H13V15.2H17V11.4H21V15.2H25V11.4H29V15.2H33V11.4H37V15.2H41V11.4H45V15.2H49V11.4H53V15.2H57V11.4H61V15.2H65V11.4H69V15.2H73V11.4H77V15.2H81" fill="none" stroke="#FFD866" stroke-width="1.1" stroke-linejoin="round"/>
+          <path d="M5 8.6H81M5 17.4H81" stroke="#8E5C10" stroke-width=".7"/>
+          ${[[11, 4.6, "#E0465A"], [27, 4.6, "#1FA27A"], [43, 4.6, "#E0465A"], [59, 4.6, "#1FA27A"], [75, 4.6, "#E0465A"], [19, 21.4, "#1FA27A"], [35, 21.4, "#E0465A"], [51, 21.4, "#1FA27A"], [67, 21.4, "#E0465A"]].map(([x, y, c]) => `<path d="M${x} ${y - 1.8}L${x + 1.8} ${y}L${x} ${y + 1.8}L${x - 1.8} ${y}Z" fill="${c}" stroke="#6A4208" stroke-width=".5"/>`).join("")}
+          <path d="M16 2H34L30 24H12Z" fill="url(#cog-tpp-sh)" opacity=".7"/></svg>`}
     ],
-    card: {id: "tp-cityofgold", name: "Golden Temple", desc: "A gold step pattern across the top, a stepped golden temple glowing in the sun and jungle leaves below. Deep jungle night with a gold-lit temple in dark mode."}
+    card: {id: "tp-cityofgold", name: "Gilded Stela", desc: "A carved gold tablet: a double gold frame, step-pattern corners set with jade and the sun idol pressed softly into the middle. Black stone and gold in dark mode."}
   });
 })();
 /* end of module 96-tp-cityofgold.js */
