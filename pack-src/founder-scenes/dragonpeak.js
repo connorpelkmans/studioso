@@ -240,8 +240,8 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
   if (dk) b += AN("s-glow", P(circ(cx, ty - 272, 16), `url(#${id}lg)`), "--lo:.4");
   // a name board over the door
   b += P(rect(cx - 22, ty - 96, 44, 14), c.roof) + P(rect(cx - 19, ty - 93, 38, 8), c.roofEdge) + Sk(`M${cx - 12} ${ty - 89}H${cx + 12}`, c.pillar, 1.6);
-  // banners on poles either side of the steps
-  [cx - 92, cx + 92].forEach((x, i) => { b += P(rect(x - 1.5, ty - 86, 3, 58), c.trunk) + P(circ(x, ty - 88, 3), c.roofEdge); b += AN("s-sway", P(`M${x + 1.5} ${ty - 82}h${i ? -16 : 16}v34l${i ? 8 : -8} -6l${i ? 8 : -8} 6V${ty - 82}Z`, i ? c.roof : c.pillar) + Sk(`M${x + (i ? -8 : 8)} ${ty - 74}v18`, c.roofEdge, 1.6), `--a:5deg;animation-duration:${2.6 + i * .4}s;transform-origin:${i ? "100%" : "0%"} 0%`); });
+  // banners on black lacquered poles (gold bands, unlike the tree bark) either side of the steps
+  [cx - 92, cx + 92].forEach((x, i) => { b += P(rect(x - 1.6, ty - 86, 3.2, 58), dk ? "#14122A" : "#2E2A3E") + P(rect(x - 2.2, ty - 60, 4.4, 2) + rect(x - 2.2, ty - 34, 4.4, 2), c.roofEdge) + P(circ(x, ty - 88, 3), c.roofEdge); b += AN("s-sway", P(`M${x + 1.5} ${ty - 82}h${i ? -16 : 16}v34l${i ? 8 : -8} -6l${i ? 8 : -8} 6V${ty - 82}Z`, i ? c.roof : c.pillar) + Sk(`M${x + (i ? -8 : 8)} ${ty - 74}v18`, c.roofEdge, 1.6), `--a:5deg;animation-duration:${2.6 + i * .4}s;transform-origin:${i ? "100%" : "0%"} 0%`); });
   // a bronze incense burner in front of the door, smoke curling up
   b += P(rect(cx - 9, ty - 40, 18, 10) + rect(cx - 12, ty - 42, 24, 3), c.rockDk) + P(rect(cx - 7, ty - 30, 3, 4) + rect(cx + 4, ty - 30, 3, 4), c.rockDk);
   b += [0, -1.6, -3.2].map(d => AN("s-rise", P(circ(cx - 2, ty - 50, 3.4) + circ(cx + 3, ty - 58, 2.6), dk ? "#B8B4E0" : "#FFFFFF", `opacity=".8"`), `animation-delay:${d}s;animation-duration:5s;--h:-50px`)).join("");
