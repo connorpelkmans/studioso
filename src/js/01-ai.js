@@ -516,13 +516,13 @@ function aiConsentAsk(provider){
   const W = AI_WHO[provider]; if (!W) return Promise.resolve(false);
   if (aiConsented(provider)) return Promise.resolve(true);
   if (aiAsking && aiAsking.provider === provider) return aiAsking.promise;
-  // Studyboard's own AI without Pro is Starter AI (a new account's first months): it isn't called Pro
+  // Studyboard's own AI without Pro is Starter AI (a new account's first months): Studyboard AI Pro, free for those months
   let pro = true; try { pro = provider !== "studyboard" || aiProAvail(); } catch(e) {}
-  const product = provider === "studyboard" && !pro ? "Studyboard AI" : W.product;
+  const product = W.product;
   const d = document.createElement("dialog"); d.className = "ai-consent"; d.setAttribute("aria-labelledby", "aiConsentTitle");
   d.innerHTML = `<div class="sheet"><div class="sheet-head"><h2 id="aiConsentTitle">Send Your Content to ${esc(W.company)}?</h2></div>
     <div class="sheet-body">
-      ${provider === "studyboard" ? `<p style="margin:0">${pro ? "Studyboard AI Pro comes with your Pro plan." : "Your first months on Studyboard include some Studyboard AI for Pro tools, so you can try them without Pro or a key of your own."} It runs on <b>Anthropic's Claude</b>. To answer, the content of each request goes from this device to Studyboard's AI server (<b>${esc(W.host)}</b>, run on Cloudflare), which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store what you send or keep logs of it, and Anthropic doesn't use it to train its models.</p>`
+      ${provider === "studyboard" ? `<p style="margin:0">${pro ? "Studyboard AI Pro comes with your Pro plan." : "Starter AI is Studyboard AI Pro, free for your first months on Studyboard, so you can try the Pro tools without Pro or a key of your own."} It runs on <b>Anthropic's Claude</b>. To answer, the content of each request goes from this device to Studyboard's AI server (<b>${esc(W.host)}</b>, run on Cloudflare), which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store what you send or keep logs of it, and Anthropic doesn't use it to train its models.</p>`
         : `<p style="margin:0">Studyboard's AI features use <b>${esc(W.company)} ${esc(W.product)}</b> with the API key you added. To answer, they send the content of each request directly from this device to <b>${esc(W.host)}</b>. Studyboard's own servers are not involved.</p>`}
       <p style="margin:0"><b>What is sent:</b> what you type into an AI window, plus the material for that job, such as the task, note, flashcards, file, slides or photo you choose, and your course names, deadlines and progress when you ask about your schedule or plan. If Automatic AI is on, short summaries of your tasks and deadlines are also sent in the background.</p>
       <p style="margin:0"><b>What is not sent:</b> your Studyboard password, your email address, or anything when you aren't using an AI feature.</p>

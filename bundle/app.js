@@ -4835,13 +4835,13 @@ function aiConsentAsk(provider){
   const W = AI_WHO[provider]; if (!W) return Promise.resolve(false);
   if (aiConsented(provider)) return Promise.resolve(true);
   if (aiAsking && aiAsking.provider === provider) return aiAsking.promise;
-  // Studyboard's own AI without Pro is Starter AI (a new account's first months): it isn't called Pro
+  // Studyboard's own AI without Pro is Starter AI (a new account's first months): Studyboard AI Pro, free for those months
   let pro = true; try { pro = provider !== "studyboard" || aiProAvail(); } catch(e) {}
-  const product = provider === "studyboard" && !pro ? "Studyboard AI" : W.product;
+  const product = W.product;
   const d = document.createElement("dialog"); d.className = "ai-consent"; d.setAttribute("aria-labelledby", "aiConsentTitle");
   d.innerHTML = `<div class="sheet"><div class="sheet-head"><h2 id="aiConsentTitle">Send Your Content to ${esc(W.company)}?</h2></div>
     <div class="sheet-body">
-      ${provider === "studyboard" ? `<p style="margin:0">${pro ? "Studyboard AI Pro comes with your Pro plan." : "Your first months on Studyboard include some Studyboard AI for Pro tools, so you can try them without Pro or a key of your own."} It runs on <b>Anthropic's Claude</b>. To answer, the content of each request goes from this device to Studyboard's AI server (<b>${esc(W.host)}</b>, run on Cloudflare), which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store what you send or keep logs of it, and Anthropic doesn't use it to train its models.</p>`
+      ${provider === "studyboard" ? `<p style="margin:0">${pro ? "Studyboard AI Pro comes with your Pro plan." : "Starter AI is Studyboard AI Pro, free for your first months on Studyboard, so you can try the Pro tools without Pro or a key of your own."} It runs on <b>Anthropic's Claude</b>. To answer, the content of each request goes from this device to Studyboard's AI server (<b>${esc(W.host)}</b>, run on Cloudflare), which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store what you send or keep logs of it, and Anthropic doesn't use it to train its models.</p>`
         : `<p style="margin:0">Studyboard's AI features use <b>${esc(W.company)} ${esc(W.product)}</b> with the API key you added. To answer, they send the content of each request directly from this device to <b>${esc(W.host)}</b>. Studyboard's own servers are not involved.</p>`}
       <p style="margin:0"><b>What is sent:</b> what you type into an AI window, plus the material for that job, such as the task, note, flashcards, file, slides or photo you choose, and your course names, deadlines and progress when you ask about your schedule or plan. If Automatic AI is on, short summaries of your tasks and deadlines are also sent in the background.</p>
       <p style="margin:0"><b>What is not sent:</b> your Studyboard password, your email address, or anything when you aren't using an AI feature.</p>
@@ -7956,7 +7956,9 @@ function aiStarterCard(){
   const s = aiStarter(); if (!s) return "";
   const p = v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
   const total = p(s.totalUsed), ends = s.windowEnds ? aiStarterDate(s.windowEnds) : "";
-  const head = s.started ? `Your first ${STARTER_MONTHS} months · ends ${esc(ends)}` : "Starts when your term does, or when you first use a Pro tool";
+  const head = s.started ? `Ends ${esc(ends)}` : "Starts when your term does, or when you first use a Pro tool";
+  // what Starter AI is: the same Studyboard AI Pro that comes with Pro, a smaller share of it, free for the first months
+  const what = `<p class="sbai-note st-what">Starter AI is <b>Studyboard AI Pro</b>, the same AI that comes with Pro, free for your first ${STARTER_MONTHS} months.</p>`;
   const tone = used => used >= 100 ? " out" : used >= 100 - STARTER_LOW_PCT ? " warn" : "";
   const row = (cls, text, used) => `<div class="st-row ${cls}"><span class="st-lab">${text}</span><span class="sbai-bar st-thin${tone(used)}" role="img" aria-label="${used}% used"><i style="width:${used}%"></i></span></div>`;
   const exam = aiStarterNextExam();
@@ -7965,13 +7967,13 @@ function aiStarterCard(){
   const weekLine = s.ended ? "" : ` · this week ${p(s.weekLeft)}% left${s.weekResets ? `, more ${esc(aiStarterDay(s.weekResets))}` : ""}`;
   return `<div class="sbai-use st-card" id="stCard">
     <div class="sbai-head"><span class="sbai-ic">${typeof SBAI_STAR !== "undefined" ? SBAI_STAR : ""}</span><b>Starter AI</b><span class="sbai-chip">${total}% used</span></div>
-    <p class="sbai-note st-when">${head}</p>${aiStarterAsOf()}
+    ${what}<p class="sbai-note st-when">${head}</p>${aiStarterAsOf()}
     <div class="sbai-num">${total}%<small>used</small></div>
     <span class="sbai-bar st-main${tone(total)}" role="img" aria-label="${total}% of your AI for Pro tools used"><i style="width:${total}%"></i></span>
     <div class="st-rows">${row("st-shared", `Shared: ${p(s.sharedUsed)}% used${weekLine}`, p(s.sharedUsed))}${showExam ? row("st-exam", `Saved for your exam: ${p(s.examUsed)}% used`, p(s.examUsed)) : ""}${showPaper ? row("st-paper", `Saved for your paper: ${p(s.paperUsed)}% used`, p(s.paperUsed)) : ""}</div>
     ${s.bonus ? "" : `<p class="sbai-note st-bonus">Add your courses or sync your school to get more AI for your first ${STARTER_MONTHS} months.</p>`}
     ${s.ended ? `<p class="sbai-note st-end">Your first ${STARTER_MONTHS} months of AI for Pro tools have ended. Everything you made stays yours.</p>` : ""}
-    <p class="sbai-note st-pro">Pro gives you ${AI_PRO_X_HTML}, and no limits on Pro tools.</p>
+    <p class="sbai-note st-pro">Pro gives you about <b>${AI_PRO_X}x</b> as much Studyboard AI Pro, and no limits on Pro tools.</p>
     <p class="sbai-note st-pro-btn"><button type="button" class="link-btn" data-st-pro>See Pro</button></p></div>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-st-pro]"); if (b) { e.preventDefault(); aiStarterSeePro(); } });
