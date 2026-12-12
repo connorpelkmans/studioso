@@ -7169,8 +7169,8 @@ function aiUseCard(){
 }
 /* The two kinds of AI, side by side in AI Settings and in the popup when the free weeks end: the free AI that runs on the student's
    own computer (or, on iPhone, Apple Intelligence in the Studyboard app) and Studyboard AI Pro, which runs in the cloud on any
-   device. A plain comparison: what each is, where it runs and where what you send goes. No accuracy figures and no memory sizes in
-   the names (which free model a computer gets is said inside, under Model). */
+   device. A plain comparison: what each is, where it runs and where what you send goes, with a rating tag (Fair, Good, Excellent)
+   instead of accuracy figures. No memory sizes in the names (which free model a computer gets is said inside, under Model). */
 const aiOnPhone = () => (typeof DEVAI !== "undefined" && DEVAI.kind === "apple") || (typeof devPhone === "function" && devPhone());
 const AI_LEVEL_PRO = {id: "pro", name: "Studyboard AI Pro", where: "With Pro, on any device, with nothing to set up. Stronger with long files, photos and PDFs."};
 const aiLevels = () => [aiOnPhone()
@@ -7185,6 +7185,15 @@ function aiLevel8Model(){
   if (/Chrome\//.test(ua) && !/OPR\/|Firefox|FxiOS|CriOS|SamsungBrowser/.test(ua) && !navigator.brave) return "Chrome's built-in AI (Google's Gemini Nano)";
   return "Google's Gemma 4 E2B";
 }
+// How good each AI is, as a tag on its row: the free AI on a phone (Apple Intelligence) and Studyboard AI Free 8GB (or Lite) are
+// Fair, Studyboard AI Free 16GB is Good, Studyboard AI Pro is Excellent
+function aiLevelRating(id){
+  if (id === "pro") return "excellent";
+  if (aiOnPhone()) return "fair";
+  return typeof devTier === "function" && devTier() === "16" ? "good" : "fair";
+}
+const AI_RATING_WORD = {fair: "Fair", good: "Good", excellent: "Excellent"};
+const aiRatingTag = id => { const r = aiLevelRating(id); return `<span class="ai-tier-rate r-${r}" title="How good its answers are: ${AI_RATING_WORD[r]}">${AI_RATING_WORD[r]}</span>`; };
 // o.trial: the free weeks just ended (trialEndPop): no buttons inside, and with o.mine (they had its taste) Studyboard AI Pro is
 // marked as what they used
 function aiTiersCard(o){
@@ -7214,7 +7223,7 @@ function aiTiersCard(o){
   };
   const hid = o.trial ? "aiTiersEndH" : "aiTiersH";
   return `<div class="ai-tiers${o.trial ? " ai-tiers-end" : ""}"${o.trial ? "" : ` id="aiTiersLive"`} role="group" aria-labelledby="${hid}"><p class="ai-tiers-h" id="${hid}">Free AI and Studyboard AI Pro</p>
-    ${aiLevels().map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${(t.id === "free" && naFree) || t.id === now ? `<span class="ai-tier-tags">${t.id === "free" && naFree ? `<span class="ai-tier-na">${aiOnPhone() && !apple ? "In the iPhone App" : "Not on This Device"}</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}<svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+    ${aiLevels().map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${(t.id === "free" && naFree) || t.id === now ? `<span class="ai-tier-tags">${t.id === "free" && naFree ? `<span class="ai-tier-na">${aiOnPhone() && !apple ? "In the iPhone App" : "Not on This Device"}</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}${aiRatingTag(t.id)}<svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
       <span class="mini ai-tier-where">${t.where}</span></summary>
       <div class="ai-tier-more">${more(t)}</div></details>`).join("")}</div>`;
 }

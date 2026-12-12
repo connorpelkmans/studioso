@@ -1670,6 +1670,10 @@ html .btn.primary:has(.ai-ic):disabled{opacity:.55}
 .ai-tier-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ai-tier-chip{font-size:.72rem;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--accent);color:var(--accent-ink,#fff)}
 .ai-tier-pct{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums}
+.ai-tier-rate{margin-left:auto;font-size:.72rem;font-weight:700;padding:1px 9px;border-radius:999px;white-space:nowrap;border:1px solid transparent}
+.ai-tier-rate.r-fair{background:#fde68a;color:#713f12;border-color:#f5c542}
+.ai-tier-rate.r-good{background:#bbf7d0;color:#14532d;border-color:#86efac}
+.ai-tier-rate.r-excellent{background:#15803d;color:#fff;border-color:#166534}
 .ai-tier-bar{height:8px;border-radius:999px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}
 .ai-tier-bar i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
 .ai-tier-where{color:var(--muted)}
@@ -3130,7 +3134,7 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 /* phones: the name, its percentage and the arrow on one line; tags like "Unavailable on Your Device" on the line under them */
 @media (max-width:480px){
   .ai-tier-top{flex-wrap:wrap;row-gap:4px}
-  .ai-tier-top>.ai-tier-pct{order:2}.ai-tier-top>.ai-tier-chev{order:3}
+  .ai-tier-top>.ai-tier-pct,.ai-tier-top>.ai-tier-rate{order:2}.ai-tier-top>.ai-tier-chev{order:3}
   .ai-tier-tags{order:4;flex-basis:100%}
 }
 /* the smallest phones: a touch smaller, without the arrow ("Tap one for more" says so), so name and percentage share a line */

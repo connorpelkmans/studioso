@@ -49,9 +49,12 @@ const CASES = [
       await page.waitForSelector("dialog[open] .ai-tiers", {timeout: 8000}); await page.waitForTimeout(400);
       // AI Settings compares the two kinds of AI in plain words: no accuracy figures and no memory sizes in the names
       const r = await page.evaluate(() => { const tiers = [...document.querySelectorAll("dialog[open] .ai-tier")], f = tiers[0]; if (f) f.open = true;
-        return {names: tiers.map(t => t.querySelector("b").textContent.trim()), text: document.querySelector("dialog[open] .ai-tiers").textContent, tag: (f && f.querySelector(".ai-tier-na") || {}).textContent || "", more: f ? f.textContent : "", pro: !!document.querySelector("dialog[open] .ai-tier.pro .pro-badge")}; });
+        return {names: tiers.map(t => t.querySelector("b").textContent.trim()), rates: tiers.map(t => (t.querySelector(".ai-tier-rate") || {}).textContent || ""), text: document.querySelector("dialog[open] .ai-tiers").textContent, tag: (f && f.querySelector(".ai-tier-na") || {}).textContent || "", more: f ? f.textContent : "", pro: !!document.querySelector("dialog[open] .ai-tier.pro .pro-badge")}; });
       ok(r.names.join("|") === "Free AI|Studyboard AI Pro" && r.pro, `${c.name}: Free AI and Studyboard AI Pro (tagged PRO) are listed: ` + JSON.stringify(r.names));
       ok(!/\d+\s*%/.test(r.text) && !/\b(8|16)\s?GB\b/.test(r.names.join(" ")), `${c.name}: no percentages, and no memory sizes in the names`);
+      // a rating tag on each: the free AI Fair (Good with the 16GB model on this computer), Studyboard AI Pro Excellent
+      const want = await page.evaluate(() => typeof devTier === "function" && devTier() === "16" && !aiOnPhone() ? "Good" : "Fair");
+      ok(r.rates.join("|") === want + "|Excellent" && (!c.phone || want === "Fair"), `${c.name}: rated ${want} and Excellent: ` + JSON.stringify(r.rates));
       if (c.phone) ok(/iPhone App/.test(r.tag) && /Siri/.test(r.more) && !/Gemma/.test(r.more), `${c.name}: the free one is marked as in the iPhone app, and runs on Apple Intelligence (Siri), not Gemma`);
       if (SHOT) { const d = await page.$("dialog[open] .ai-tiers"); await d.screenshot({path: path.join(SHOT, `ai16-${c.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`)}); }
       // (the desktop-app cases fake only the AI model's corner of the app's desktop bridge, so other desktop code errors; skip those)
