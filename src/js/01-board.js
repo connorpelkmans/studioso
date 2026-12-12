@@ -742,16 +742,17 @@ function computeFocusNow(){
      go last, and the plan says which */
   let drop = null;
   // (When you usually finish work after it's due, there's less time than the plan's daily hours say: what's been getting done
-  // is what there is. Then the week's work is weighed against 60% of those hours, and when it doesn't fit, what's let go is
-  // the work that saves the fewest marks for its hours, late rules counted (work taken late for a small penalty loses little
-  // by waiting), until the rest fits. It's still on the list, after the rest of the week's work, so a 0.5% problem set
+  // is what there is. Then the week's work is weighed against half those hours, and when it doesn't fit, what's let go is
+  // the work that saves the fewest marks for its hours, until the rest fits. It's still on the list, after the rest of the week's work, so a 0.5% problem set
   // that takes two hours doesn't take the evening from a 1% quiz that takes half an hour.)
   const tight = !!(accOf() && accOf().behind && accOf().behind()), TIGHT_F = 0.5;
   if (tight) {
     const wk = byDue.map(t => info[t.id]).filter(x => x.R > 0 && !x.dead && !x.fixed && (x.past || x.dl <= 7));
     const crs = wk.filter(x => !x.past && x.L - x.A * TIGHT_F >= 0.5), cr = crs[crs.length - 1];
     if (cr) {
-      const win = wk.filter(x => x.eff <= cr.eff), keepOf = x => x.late === "none" ? 1 : x.late === "penalty" ? Math.min(1, latePenOf(x.t) * 3) : x.late === "free" ? 0.05 : 0.5;
+      // (late rules don't make work cheap to let go here: work handed in late still needs its hours, later, when the week is no
+      // emptier. The hours that can be freed are those of work given up, and giving it up costs all its marks)
+      const win = wk.filter(x => x.eff <= cr.eff), keepOf = () => 1;
       const val = x => x.W * keepOf(x) / Math.max(0.25, x.R);
       // (work due later today is weighed too: when the week can't all be done, a 0.5% set due tonight that takes an hour and a
       // half is the one to give up for a 1% quiz due in two days. Not overdue work, nor what was kept over it for tonight)

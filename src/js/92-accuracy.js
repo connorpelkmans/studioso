@@ -343,8 +343,9 @@ function spreadFor(t){
   return M.ratios[key] || (M.ratios[key] = ACC.spread(M.S, t.type || "Other"));
 }
 const capScale = () => { const v = memo().vel; return on() && v && v.ok ? v.scale : 1; };
-// You usually finish work after it's due (half or more of 10 or more): the hours the plan counts are more than you have
-const behind = () => { const L = memo().late; return !!(on() && L && L.n >= 10 && L.med < 0); };
+// You usually finish work after it's due (half or more of 10 or more), or nearly always on the day it's due or later (3 in 4
+// of 6 or more): the hours the plan counts are more than you have
+const behind = () => { const L = memo().late; return !!(on() && L && (L.n >= 10 && L.med < 0 || L.n >= 6 && L.share >= 0.75)); };
 const wkScale = d => { const v = memo().vel; return on() && v && v.ok ? (v.wk[parse(d).getDay()] || 1) : 1; };
 const startNudge = t => { const L = memo().late; return on() && L && L.nudge > 1 && t && !MILESTONE(t.type) ? L.nudge : 1; };
 // "labs", "assignments", "BIO210 labs"
