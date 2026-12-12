@@ -356,11 +356,15 @@ function normPrep(p){
     if (!t || !str(t.name, 80)) return;
     const id = str(t.id, 40).replace(/[^\w.-]/g, "") || "pt" + i; if (seen.has(id)) return; seen.add(id);
     const w = t.weight === null || t.weight === "" || t.weight === undefined || isNaN(Number(t.weight)) ? null : Math.max(0, Math.min(100, Number(t.weight)));
-    o.topics.push({id, name: str(t.name, 80), conf: ["weak", "ok", "strong"].includes(t.conf) ? t.conf : "ok", weight: w || null, done: !!t.done, edited: !!t.edited,
+    // unlinked: material the student took off this topic ("deck:id", "note:id"…), never linked to it again by the matching
+    const un = Array.isArray(t.unlinked) ? [...new Set(t.unlinked.map(x => str(x, 72)).filter(x => /^(deck|note|quiz|file):\S+$/.test(x)))].slice(-40) : [];
+    o.topics.push({id, name: str(t.name, 80), conf: ["weak", "ok", "strong"].includes(t.conf) ? t.conf : "ok", weight: w || null, done: !!t.done, edited: !!t.edited, ...(un.length ? {unlinked: un} : {}),
       links: (Array.isArray(t.links) ? t.links : []).slice(0, 8).filter(l => l && ["deck", "note", "quiz", "file"].includes(l.k) && l.id).map(l => ({k: l.k, id: str(l.id, 64), title: str(l.title, 120), deckId: str(l.deckId, 64), cardIds: Array.isArray(l.cardIds) ? l.cardIds.slice(0, 300).map(x => str(x, 64)) : null, total: Math.max(0, Math.round(Number(l.total)) || 0)}))});
   });
   if (Array.isArray(p.style)) o.style = p.style.filter(x => ["mc", "short", "calc", "essay", "practical"].includes(x)).slice(0, 5);
   if (Array.isArray(p.days)) { const d = [...new Set(p.days.map(Number))].filter(x => x >= 0 && x <= 6).sort(); if (d.length && d.length < 7) o.days = d; }
+  // when the material was last sorted into the topics by meaning (97-examprep.js, sortMaterial), and for which topics and material
+  if (p.sorted && typeof p.sorted === "object" && !Array.isArray(p.sorted)) o.sorted = {at: Number(p.sorted.at) || 0, sig: str(p.sorted.sig, 24), by: p.sorted.by === "meaning" ? "meaning" : "words"};
   return o;
 }
 function normFile(f){

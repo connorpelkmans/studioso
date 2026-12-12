@@ -131,7 +131,7 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       const {ctx, page} = await mk(browser, 390, 844, {ai: true});
       ctx.aiReply = {right: [{point: "Waves carry energy without carrying matter along.", source: ""}], missed: [{point: "Frequency is how many waves pass a point each second.", kind: "missed", source: "", front: "What is frequency?", back: "How many waves pass a point each second."}], confidence: "ok", reason: "The main idea is there."};
       await openTopic(page, "t3");
-      ok(/Nothing is linked to this topic yet/.test(await dlgText(page)) && await page.locator('[data-tb="check"][disabled]').count() === 1, "it asks to link material first; Check is off");
+      ok(/No material for Waves yet/.test(await dlgText(page)) && await page.locator('[data-tb="check"][disabled]').count() === 1, "it asks to link material first; Check is off");
       await page.click('[data-tb="link"]'); await page.waitForTimeout(400);
       ok(/Exam Prep/i.test(await page.locator("#ppTitle").textContent()) && await page.locator('[data-pn="t3"]').count() === 1, "Link Material opens the topic editor");
       await F.act(page, "close"); await page.waitForTimeout(200);

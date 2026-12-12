@@ -1,0 +1,53 @@
+{
+ "right": [
+  {
+   "point": "The Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers.",
+   "source": "S5"
+  },
+  {
+   "point": "The Wagner Act allowed workers the right to unionize and collective bargaining, creating the NLRB.",
+   "source": "S4"
+  }
+ ],
+ "missed": [
+  {
+   "point": "The Bonus Army march damaged Hoover's image because he used the army to clear them out.",
+   "kind": "missed",
+   "source": "S2",
+   "front": "Why did the 1932 march on Washington end up damaging Hoover's image instead of helping the veterans?",
+   "back": "Hoover had the army clear them out, which hurt his image."
+  },
+  {
+   "point": "The FDIC ended bank runs by insuring bank deposits through Glass-Steagall.",
+   "kind": "missed",
+   "source": "S3",
+   "front": "What does the FDIC do and how does it stop bank runs?",
+   "back": "It insures bank deposits, which ended bank runs."
+  },
+  {
+   "point": "The Dust Bowl was caused by drought and over-plowing on the Great Plains, leading to dust storms and Okie migration.",
+   "kind": "missed",
+   "source": "S7",
+   "front": "What caused the Dust Bowl?",
+   "back": "Drought and over-plowing on the Great Plains caused dust storms, and Okies migrated to California."
+  },
+  {
+   "point": "The Social Security Act provided old-age pensions and unemployment insurance but excluded farm and domestic workers.",
+   "kind": "missed",
+   "source": "S5",
+   "front": "What did the Social Security Act provide and who was excluded?",
+   "back": "It provided old-age pensions and unemployment insurance, but excluded farm and domestic workers."
+  }
+ ],
+ "confidence": "ok",
+ "reason": "The student correctly identified some aspects of the New Deal but missed key details about the Social Security Act's exclusions and other major New Deal programs.",
+ "_secs": 28,
+ "_usage": {
+  "completion_tokens": 520,
+  "prompt_tokens": 1308,
+  "total_tokens": 1828,
+  "prompt_tokens_details": {
+   "cached_tokens": 1197
+  }
+ }
+}

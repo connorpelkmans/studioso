@@ -1,0 +1,26 @@
+{
+ "fit": "yes",
+ "questions": [
+  {
+   "q": "How does Ca2+ cause the movement of tropomyosin during contraction?",
+   "source": "S2"
+  },
+  {
+   "q": "Why does ATP need to detach myosin from actin during the contraction cycle?",
+   "source": "S5"
+  },
+  {
+   "q": "How does the motor unit concept relate to increasing muscle force through recruitment?",
+   "source": "S10"
+  }
+ ],
+ "_secs": 11,
+ "_usage": {
+  "completion_tokens": 132,
+  "prompt_tokens": 1181,
+  "total_tokens": 1313,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

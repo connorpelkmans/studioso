@@ -27,7 +27,7 @@ const EXAMPREP = (() => {
 
   /* words: normalise, light stemming, aliases */
   const STOP = new Set("a an the of and or to in on for with from by at as is are be vs about this that my your our review study studying exam exams midterm midterms final finals quiz quizzes test tests notes note lecture lectures lec slides slide deck decks flashcards flashcard cards card pdf docx pptx txt copy draft part".split(" "));
-  const ALIAS_GROUPS = [["cardiac", "cardio", "heart", "cardiovascular"], ["renal", "kidney", "nephron", "nephro"], ["respiratory", "lung", "pulmonary", "breathing", "resp"], ["nervous", "neuro", "neural", "brain"],
+  const ALIAS_GROUPS = [["cardiac", "cardio", "heart", "cardiovascular"], ["renal", "kidney", "nephron", "nephro"], ["respiratory", "lung", "pulmonary", "breathing", "resp"], ["nervous", "neuro", "neural", "brain"], ["skeletal", "skeleton", "bone", "osseous", "osteo"], ["muscular", "muscle", "myo"], ["endocrine", "hormone", "hormonal"], ["immune", "immunity", "immunology"], ["integumentary", "skin"], ["lymphatic", "lymph"],
     ["digestive", "gastro", "gi", "gut", "gastrointestinal"], ["derivative", "differentiation", "differentiate"], ["integral", "integration", "integrate"], ["econ", "economic", "economics"], ["psych", "psychology", "psychological"],
     ["bio", "biology", "biological"], ["chem", "chemistry", "chemical"], ["stat", "statistic", "statistics", "stats"], ["chapter", "ch", "chap"], ["photosynthesis", "photosynthetic"], ["respiration", "cellular respiration"],
     ["pharm", "pharmacology", "pharmacologic"], ["anat", "anatomy", "anatomical"], ["physio", "physiology", "physiological"], ["calc", "calculus"], ["alg", "algebra"], ["geo", "geometry"]];
@@ -123,15 +123,19 @@ const EXAMPREP = (() => {
   }
 
   /* matching material to a topic */
-  function mkDoc(title, body, extra){ return {t: new Set(tokens(title + " " + (extra || ""), null)), b: new Set(tokens(body || "", null))}; }
+  // a document's words, and the first 6 letters of its long words, so a word near another ("skeletal", "skeleton") still finds it
+  const P6 = set => { const p = new Set(); set.forEach(w => { if (w.length >= 7) p.add(w.slice(0, 6)); }); return p; };
+  function mkDoc(title, body, extra){ const t = new Set(tokens(title + " " + (extra || ""), null)), b = new Set(tokens(body || "", null)); return {t, b, tp: P6(t), bp: P6(b)}; }
+  const inT = (d, w) => d.t.has(w) || (w.length >= 7 && !!d.tp && d.tp.has(w.slice(0, 6)));
+  const inD = (d, w) => inT(d, w) || d.b.has(w) || (w.length >= 7 && !!d.bp && d.bp.has(w.slice(0, 6)));
   // words that many topics share ("Reproductive system", "Urinary system"): on their own they never make a match, so a topic
   // needs at least one of its own words in the material (unless it has none, like "Systems")
   const GENERIC = new Set("system systems unit units chapter chapters balance function functions structure structures process processes basic basics intro introduction overview part parts type types concept concepts principle principles theory section sections module modules topic topics week weeks control regulation disorder disorders".split(" ").map(w => stem(w)));
   const core = T => T.filter(w => !GENERIC.has(w));
   function scoreDoc(T, d){
     if (!T.length) return 0;
-    const C = core(T); if (C.length && !C.some(w => d.t.has(w) || d.b.has(w))) return 0;
-    let ti = 0, bi = 0; T.forEach(w => { if (d.t.has(w)) ti++; if (d.t.has(w) || d.b.has(w)) bi++; });
+    const C = core(T); if (C.length && !C.some(w => inD(d, w))) return 0;
+    let ti = 0, bi = 0; T.forEach(w => { if (inT(d, w)) ti++; if (inD(d, w)) bi++; });
     const tS = ti / T.length, bS = bi / T.length;
     return tS + 0.5 * bS + (T.length >= 2 && bS === 1 ? 0.2 : 0);
   }
@@ -146,7 +150,7 @@ const EXAMPREP = (() => {
       let s = scoreDoc(T, nameDoc), cardIds = null;
       const need = Math.max(1, Math.ceil(T.length / 2));
       const C = core(T);
-      const hit = cards.filter(c => { const cd = mkDoc((c.front || "") + " " + (c.tags || []).join(" "), c.back || ""); if (C.length && !C.some(w => cd.t.has(w) || cd.b.has(w))) return false; let n = 0; T.forEach(w => { if (cd.t.has(w) || cd.b.has(w)) n++; }); return n >= need && (T.length < 2 || n >= 2 || cd.t.size <= 2 || T.length === 2); });
+      const hit = cards.filter(c => { const cd = mkDoc((c.front || "") + " " + (c.tags || []).join(" "), c.back || ""); if (C.length && !C.some(w => inD(cd, w))) return false; let n = 0; T.forEach(w => { if (inD(cd, w)) n++; }); return n >= need && (T.length < 2 || n >= 2 || cd.t.size <= 2 || T.length === 2); });
       if (s < SCORE_OK && cards.length && (hit.length >= 3 || hit.length / cards.length >= 0.25)) { s = 0.7 + Math.min(0.3, hit.length / cards.length / 2); cardIds = hit.map(c => c.id).slice(0, 300); }
       if (scoped(d.courseId, courseId, s)) out.decks.push({k: "deck", id: d.id, title: d.name, total: cardIds ? cardIds.length : cards.length, cardIds, score: Math.round(s * 100) / 100});
       (d.quizzes || []).forEach(q => { const qs = scoreDoc(T, mkDoc(q.title || d.name, "", "")); const sc = Math.max(qs, s >= SCORE_OK && !cardIds ? s * 0.8 : 0); if (scoped(d.courseId, courseId, sc)) out.quizzes.push({k: "quiz", id: q.id, deckId: d.id, title: q.title || d.name, score: Math.round(sc * 100) / 100}); });
@@ -165,6 +169,12 @@ const EXAMPREP = (() => {
     return out;
   }
   const flatLinks = m => m.decks.concat(m.notes, m.quizzes, m.files);
+  /* Is a text about a topic? One of the topic's own words (not the ones many topics share, like "system"; a topic of only shared
+     words keeps them), or a near or alias form of it, is in the text. The one test Teach It Back and the Prep Plan share. */
+  function about(name){
+    const T = tokens(name), C = core(T), W = C.length ? C : T;
+    return text => { if (!W.length) return false; const d = mkDoc(String(text == null ? "" : text).slice(0, 6000), "", ""); return W.some(w => inT(d, w)); };
+  }
 
   /* instruction lines */
   const has = (style, k) => (style || []).includes(k);
@@ -450,7 +460,7 @@ const EXAMPREP = (() => {
     return Object.keys(out).length ? out : null;
   }
 
-  return {plan, lessonOf, readiness, matchTopic, scoreDoc, mkDoc, core, flatLinks, suggestTopics, parseTopics, chaptersIn, tokens, keyOf, cleanName, headingsOf, textFor, matOf, KIND_LABEL, STYLES, INTENSITY, HORIZON, SHAKY, GAPS, add, diff, dow, isDate, simplePlace};
+  return {plan, lessonOf, readiness, matchTopic, scoreDoc, mkDoc, core, about, flatLinks, suggestTopics, parseTopics, chaptersIn, tokens, keyOf, cleanName, headingsOf, textFor, matOf, KIND_LABEL, STYLES, INTENSITY, HORIZON, SHAKY, GAPS, add, diff, dow, isDate, simplePlace};
 })();
 /*EXAMPREP-END*/
 
@@ -483,7 +493,8 @@ function materialFor(){
     files: Object.values(state.files || {}).filter(f => f.kind === "file" || f.kind === "link" || f.kind === "cloud").map(f => ({id: f.id, name: f.name, courseId: f.courseId || ""}))
   };
 }
-function autoLinksFor(name, courseId, mat){ return EXAMPREP.flatLinks(EXAMPREP.matchTopic(name, mat || materialFor(), courseId)).map(l => ({k: l.k, id: l.id, title: l.title, deckId: l.deckId, cardIds: l.cardIds || null, total: l.total})); }
+// a topic's material found by its words, without what the student took off it (t.unlinked: "deck:id", "note:id"…)
+function autoLinksFor(name, courseId, mat, unlinked){ const off = new Set(unlinked || []); return EXAMPREP.flatLinks(EXAMPREP.matchTopic(name, mat || materialFor(), courseId)).filter(l => !off.has(l.k + ":" + l.id)).map(l => ({k: l.k, id: l.id, title: l.title, deckId: l.deckId, cardIds: l.cardIds || null, total: l.total})); }
 // What a link points at today (a deck can have lost cards, a note can be gone)
 function liveLinks(links){
   const out = [];
@@ -505,7 +516,7 @@ function suggestFor(ex, courseId){
 /* the plan saved on the exam */
 function prepOf(ex){
   const p = ex.prep && typeof ex.prep === "object" ? ex.prep : {};
-  const topics = (Array.isArray(p.topics) && p.topics.length ? p.topics : (ex.planTopics || []).map(t => ({name: t.name, conf: t.conf}))).map(t => ({id: t.id || uid(), name: t.name, conf: t.conf || "ok", weight: t.weight == null ? null : t.weight, pri: t.pri || "", done: !!t.done, links: t.links || [], edited: !!t.edited}));
+  const topics = (Array.isArray(p.topics) && p.topics.length ? p.topics : (ex.planTopics || []).map(t => ({name: t.name, conf: t.conf}))).map(t => ({id: t.id || uid(), name: t.name, conf: t.conf || "ok", weight: t.weight == null ? null : t.weight, pri: t.pri || "", done: !!t.done, links: t.links || [], edited: !!t.edited, unlinked: Array.isArray(t.unlinked) ? t.unlinked.slice(-40) : []}));
   return {topics, intensity: p.intensity || intensityDefault(), style: p.style || [], styleText: p.styleText || "", days: p.days || null, rest: !!p.rest, light: p.light !== false, start: p.start || "", ai: p.ai !== false, examDue: p.examDue || "", createdAt: p.createdAt || 0,
     lesson: p.lesson || null, manual: !!p.manual};
 }
@@ -808,7 +819,7 @@ function applyPlan(ex0, P, topics, due, time, out, opts){
     else { const t = newTask(Object.assign({}, f, {order, status: "todo"})); order += 10; changes.push({kind: "task", id: t.id, after: t}); }
   });
   olds.filter(o => !used.has(o.id)).forEach(o => changes.push({kind: "task", id: o.id, after: null}));
-  const prep = {v: 1, topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, pri: t.pri || "", done: !!t.done, links: (t.links || []).slice(0, 8).map(l => ({k: l.k, id: l.id, title: l.title, deckId: l.deckId || "", cardIds: l.cardIds || null, total: l.total || 0})), edited: !!t.edited})),
+  const prep = {v: 1, topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, pri: t.pri || "", done: !!t.done, links: (t.links || []).slice(0, 8).map(l => ({k: l.k, id: l.id, title: l.title, deckId: l.deckId || "", cardIds: l.cardIds || null, total: l.total || 0})), edited: !!t.edited, unlinked: Array.isArray(t.unlinked) ? t.unlinked.slice(-40) : []})),
     intensity: P.intensity, style: P.style, styleText: P.styleText || "", days: P.days, rest: !!P.rest, light: P.light !== false, start: P.start || "", ai: !!P.ai, lesson: P.lesson || null, examDue: due, createdAt: (ex.prep && ex.prep.createdAt) || Date.now(), updatedAt: Date.now()};
   const ne = Object.assign(clone(state.tasks[ex.id]), {courseId: ex.courseId || "", prep, due, time: time == null ? ex.time : time, planTopics: topics.map(t => ({name: t.name, conf: t.conf})), planPerDay: P.intensity, planStyle: [P.style.map(k => (EXAMPREP.STYLES.find(x => x[0] === k) || [0, k])[1]).join(", "), P.styleText].filter(Boolean).join("; "), planAt: Date.now()});
   if (ne.start && ne.start > ne.due) ne.start = ne.due;
@@ -816,6 +827,8 @@ function applyPlan(ex0, P, topics, due, time, out, opts){
   const n = out.sessions.length;
   if (opts.dry) return {changes, n};
   applyChanges(changes, opts.label || (opts.replan ? `Re-planned ${n} prep session${n === 1 ? "" : "s"} for ${ex.title}` : `Added ${n} prep session${n === 1 ? "" : "s"} for ${ex.title}`));
+  // then sort the course's material into the topics by meaning, in the background (nothing to wait for)
+  setTimeout(() => { sortMaterial(ex.id).catch(() => {}); }, 1500);
   return n;
 }
 
@@ -856,7 +869,7 @@ function readForm(){
   const ta = g("ppAdd"); if (ta) S.addText = ta.value;
   const sx = g("ppStyleText"); if (sx) S.styleText = sx.value.trim().slice(0, 200);
   const cs = g("ppCourse"); if (cs) S.courseId = cs.value;
-  dlg.querySelectorAll("[data-pn]").forEach(i => { const t = S.topics.find(x => x.id === i.dataset.pn); if (!t) return; const v = i.value.trim().slice(0, 80); if (v && v !== t.name) { t.name = v; if (!t.edited) t.links = autoLinksFor(v, S.courseId); } });
+  dlg.querySelectorAll("[data-pn]").forEach(i => { const t = S.topics.find(x => x.id === i.dataset.pn); if (!t) return; const v = i.value.trim().slice(0, 80); if (v && v !== t.name) { t.name = v; if (!t.edited) t.links = autoLinksFor(v, S.courseId, null, t.unlinked); } });
   dlg.querySelectorAll("[data-pw]").forEach(i => { const t = S.topics.find(x => x.id === i.dataset.pw); if (t) t.weight = i.value === "" ? null : clamp(Number(i.value) || 0, 0, 100) || null; });
 }
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -1228,6 +1241,91 @@ function topicFor(examId, text){
   const hits = topics.map(t => { const set = topicWords(ex, t); return {t, n: W.filter(w => set.has(w)).length}; }).sort((a, b) => b.n - a.n);
   return hits[0].n >= 2 && hits[0].n >= Math.ceil(W.length * 0.34) && (!hits[1] || hits[0].n > hits[1].n) ? hits[0].t.id : "";
 }
+/* Sorting an exam's material into its topics by meaning, with the search-by-meaning model Studyboard already has (Studyboard AI
+   Pro, the student's own key, or the small model on this device; none set up: the word matching alone). Each card, note and file
+   of the exam's course goes to the one topic it is clearly closest to: closer to it than to any other topic by a margin, and not
+   among the least related fifth of the material. A deck then links to a topic whole (most of its cards went there) or by its cards.
+   The result is saved in the topics' own links, the one place the Prep Plan, Teach It Back and Mock Exam all read, merged with
+   what the topic's words find. Topics the student edited keep their links, and material taken off a topic (t.unlinked) never goes
+   back. Sorted again only when the topics or the material change (prep.sorted.sig). */
+const SORTED = {busy: new Map(), vec: new Map()};
+const cosine = (a, b) => { let d = 0, x = 0, y = 0; const n = Math.min(a.length, b.length); for (let i = 0; i < n; i++) { d += a[i] * b[i]; x += a[i] * a[i]; y += b[i] * b[i]; } return x && y ? d / Math.sqrt(x * y) : 0; };
+async function sortVecs(texts){
+  const todo = [...new Set(texts.filter(t => !SORTED.vec.has(t)))];
+  for (let i = 0; i < todo.length; i += 96) {
+    const part = todo.slice(i, i + 96), v = await SBSEARCH.embedTexts(part, false);
+    if (!v || v.length !== part.length) return null;
+    part.forEach((t, j) => SORTED.vec.set(t, v[j]));
+  }
+  if (SORTED.vec.size > 3000) [...SORTED.vec.keys()].slice(0, SORTED.vec.size - 3000).forEach(k => SORTED.vec.delete(k));
+  return texts.map(t => SORTED.vec.get(t));
+}
+// the exam's material that can be sorted: its course's cards (up to 120 a deck, 400 in all), notes and files, without what isn't on it
+function sortItems(ex){
+  const cid = ex.courseId || "", off = new Set(ex.scope && Array.isArray(ex.scope.off) ? ex.scope.off : []), out = [];
+  decksArr().filter(d => (d.courseId || "") === cid && !d.archived && !off.has("deck:" + d.id)).forEach(d => (d.cards || []).filter(c => !c.draft && String(c.front || "").trim()).slice(0, 120).forEach(c => {
+    if (out.length < 400) out.push({k: "card", deck: d.id, id: c.id, text: `${String(c.front || "").slice(0, 200)} - ${String(c.back || "").slice(0, 300)}`});
+  }));
+  notesArr().filter(n => (n.courseId || "") === cid && !n.archived && String(n.text || "").trim().length > 40 && !off.has("note:" + n.id)).slice(0, 60).forEach(n => {
+    const h = EXAMPREP.headingsOf(n.text); out.push({k: "note", id: n.id, title: (h[0] || String(n.text).split("\n")[0] || "Note").slice(0, 60), text: `${h.join(". ")}\n${String(n.text).replace(/\[\[|\]\]/g, "").slice(0, 700)}`});
+  });
+  Object.values(state.files || {}).filter(f => (f.courseId || "") === cid && !off.has("file:" + f.id) && (f.kind === "file" || f.kind === "link" || f.kind === "cloud")).slice(0, 40).forEach(f => {
+    const nm = EXAMPREP.cleanName(f.name || ""); if (nm.length >= 4) out.push({k: "file", id: f.id, title: f.name, text: nm});
+  });
+  return out;
+}
+const sortSig = (ex, items) => { const P = prepOf(ex); let h = 0; const s = P.topics.map(t => t.name + (t.edited ? "!" : "") + (t.unlinked || []).join(",")).join("|") + "#" + items.map(i => i.id).join(","); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return String(h); };
+// a topic's links: what its words find (without what the student took off), then what the meaning sort found, merged deck by deck
+function mergeLinks(word, found){
+  const out = word.map(l => Object.assign({}, l));
+  found.forEach(l => {
+    const had = out.find(x => x.k === l.k && x.id === l.id);
+    if (!had) { out.push(l); return; }
+    if (l.k === "deck" && had.cardIds) { if (!l.cardIds) { had.cardIds = null; had.total = l.total; } else { had.cardIds = [...new Set(had.cardIds.concat(l.cardIds))].slice(0, 300); had.total = had.cardIds.length; } }
+  });
+  return out.slice(0, 8);
+}
+async function sortMaterial(exId, o){
+  o = o || {};
+  const ex = state.tasks[exId]; if (!ex || !ex.prep || !window.SBSEARCH || !SBSEARCH.embedTexts) return false;
+  if (SORTED.busy.has(exId)) return SORTED.busy.get(exId);
+  const run = (async () => {
+    // nothing to sort with fewer than two topics, or when the student set every topic's material by hand
+    const P = prepOf(ex), topics = P.topics.filter(t => t.name && String(t.name).trim()); if (topics.length < 2 || topics.every(t => t.edited)) return false;
+    const items = sortItems(ex); if (!items.length) return false;
+    const sig = sortSig(ex, items); if (!o.force && ex.prep.sorted && ex.prep.sorted.sig === sig) return false;
+    const c = ex.courseId && state.courses[ex.courseId], subj = c ? `${c.name}: ` : "";
+    let tv, iv;
+    try { tv = await sortVecs(topics.map(t => `${subj}${t.name}`)); iv = tv ? await sortVecs(items.map(i => i.text)) : null; } catch (e) { return false; }
+    if (!tv || !iv) return false;
+    // each item's closest topic, kept only when it is clearly closest and the item is about one of the topics at all
+    const best = items.map((it, i) => { const sims = tv.map(v => cosine(iv[i], v)); let b = 0; sims.forEach((x, j) => { if (x > sims[b]) b = j; }); const s2 = Math.max(...sims.filter((_, j) => j !== b)); return {it, t: b, b: sims[b], gap: sims[b] - s2}; });
+    const bs = best.map(x => x.b).sort((a, b) => a - b), floor = bs.length >= 8 ? bs[Math.floor(bs.length * 0.2)] : 0;
+    const kept = best.filter(x => x.b >= floor && x.gap >= (x.it.k === "card" ? 0.02 : 0.04));
+    const now = state.tasks[exId]; if (!now || !now.prep) return false;
+    const ne = clone(now), NP = ne.prep, mat = materialFor(); let moved = 0;
+    (NP.topics || []).forEach(nt => {
+      const i = topics.findIndex(t => t.id === nt.id); if (i < 0 || nt.edited) return;
+      const off = new Set(nt.unlinked || []), mine = kept.filter(x => x.t === i), found = [];
+      const byDeck = new Map(); mine.filter(x => x.it.k === "card").forEach(x => { if (!byDeck.has(x.it.deck)) byDeck.set(x.it.deck, []); byDeck.get(x.it.deck).push(x.it.id); });
+      [...byDeck.entries()].sort((a, b) => b[1].length - a[1].length).forEach(([did, ids]) => {
+        const d = state.decks[did]; if (!d || off.has("deck:" + did)) return;
+        const n = items.filter(x => x.k === "card" && x.deck === did).length;
+        if (ids.length / Math.max(1, n) >= 0.7) found.push({k: "deck", id: did, title: d.name, deckId: "", cardIds: null, total: (d.cards || []).filter(c => !c.draft).length});
+        else if (ids.length >= 2 || n <= 3) found.push({k: "deck", id: did, title: d.name, deckId: "", cardIds: ids.slice(0, 300), total: ids.length});
+      });
+      mine.filter(x => x.it.k !== "card" && !off.has(x.it.k + ":" + x.it.id)).forEach(x => found.push({k: x.it.k, id: x.it.id, title: x.it.title, deckId: "", cardIds: null, total: 0}));
+      const next = mergeLinks(autoLinksFor(nt.name, ne.courseId || "", mat, nt.unlinked), found);
+      const key = ls => (ls || []).map(l => l.k + ":" + l.id + ":" + (l.cardIds ? l.cardIds.length : "all")).sort().join("|");
+      if (key(next) !== key(nt.links)) { nt.links = next; moved++; }
+    });
+    NP.sorted = {at: Date.now(), sig, by: "meaning"};
+    applyChanges([{kind: "task", id: exId, after: normTask(ne)}], null);
+    return moved > 0;
+  })();
+  SORTED.busy.set(exId, run);
+  try { return await run; } finally { SORTED.busy.delete(exId); }
+}
 // topics the student says are on the exam (the study guide, "What's on your exam?"), added to the plan with their material
 function addToPlan(id, names){
   const ex = state.tasks[id]; if (!ex || !ex.prep) return 0;
@@ -1419,7 +1517,7 @@ function manualCreate(ex){
   });
   const old = ex.prep && typeof ex.prep === "object" ? ex.prep : null;
   const prep = Object.assign({v: 1, intensity: P.intensity, style: P.style, styleText: P.styleText, days: P.days, rest: P.rest, light: false, start: "", ai: false, lesson: null, examDue: ex.due, createdAt: Date.now()}, old || {}, {
-    topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, pri: t.pri || "", done: !!t.done, links: (t.links || []).slice(0, 8).map(l => ({k: l.k, id: l.id, title: l.title, deckId: l.deckId || "", cardIds: l.cardIds || null, total: l.total || 0})), edited: !!t.edited})),
+    topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, pri: t.pri || "", done: !!t.done, links: (t.links || []).slice(0, 8).map(l => ({k: l.k, id: l.id, title: l.title, deckId: l.deckId || "", cardIds: l.cardIds || null, total: l.total || 0})), edited: !!t.edited, unlinked: Array.isArray(t.unlinked) ? t.unlinked.slice(-40) : []})),
     manual: old ? !!old.manual || !hasPlan(ex) : true, examDue: ex.due, updatedAt: Date.now()});
   const ne = Object.assign(clone(state.tasks[ex.id]), {prep, planTopics: topics.map(t => ({name: t.name, conf: t.conf})), planAt: Date.now()});
   changes.push({kind: "task", id: ex.id, after: normTask(ne)});
@@ -1448,10 +1546,10 @@ function onChange(e){
   if (!S || S.step !== "plan") return;
   const t = e.target;
   if (t.id === "ppExam") { readForm(); const ex = state.tasks[t.value]; if (ex) { S = stateFor(ex, prepOf(ex)); autoSeed(ex); draw(); } return; }
-  if (t.id === "ppCourse") { readForm(); S.topics.forEach(x => { if (!x.edited) x.links = autoLinksFor(x.name, S.courseId); }); draw(); return; }
+  if (t.id === "ppCourse") { readForm(); S.topics.forEach(x => { if (!x.edited) x.links = autoLinksFor(x.name, S.courseId, null, x.unlinked); }); draw(); return; }
   if (t.dataset && t.dataset.ppAdd !== undefined) { const tp = S.topics.find(x => x.id === t.dataset.ppAdd), v = t.value; if (!tp || !v) return; readForm(); const [k, a, b] = v.split(":"), mat = materialFor();
     let l = null; if (k === "deck") { const d = mat.decks.find(x => x.id === a); if (d) l = {k, id: a, title: d.name, total: d.cards.length, cardIds: null}; } else if (k === "quiz") { const d = mat.decks.find(x => x.id === a), q = d && d.quizzes.find(x => x.id === b); if (q) l = {k, id: b, deckId: a, title: q.title}; } else if (k === "note") { const n = mat.notes.find(x => x.id === a); if (n) l = {k, id: a, title: EXAMPREP.headingsOf(n.text)[0] || "Note"}; } else if (k === "file") { const f = mat.files.find(x => x.id === a); if (f) l = {k, id: a, title: f.name}; }
-    if (l) { tp.links = (tp.links || []).concat(l); tp.edited = true; } draw(); return; }
+    if (l) { tp.links = (tp.links || []).concat(l); tp.edited = true; tp.unlinked = (tp.unlinked || []).filter(x => x !== l.k + ":" + l.id); } draw(); return; }
   if (t.dataset && t.dataset.pp) return;
   if (t.dataset && (t.dataset.pn !== undefined || t.dataset.pw !== undefined)) { readForm(); return; }
   if (t.id === "ppDue" || t.id === "ppStart") { readForm(); draw(); }
@@ -1496,8 +1594,8 @@ async function onClick(e){
     } break;
     case "rm": S.topics = S.topics.filter(x => x.id !== id); break;
     case "mat": S.open[id] = !S.open[id]; break;
-    case "unlink": if (tp) { const ls = liveLinks(tp.links); ls.splice(Number(b.dataset.i), 1); tp.links = ls; tp.edited = true; } break;
-    case "rematch": if (tp) { tp.links = autoLinksFor(tp.name, S.courseId); tp.edited = false; } break;
+    case "unlink": if (tp) { const ls = liveLinks(tp.links), gone = ls.splice(Number(b.dataset.i), 1)[0]; tp.links = ls; tp.edited = true; if (gone) tp.unlinked = [...new Set((tp.unlinked || []).concat(gone.k + ":" + gone.id))].slice(-40); } break;
+    case "rematch": if (tp) { tp.unlinked = []; tp.links = autoLinksFor(tp.name, S.courseId); tp.edited = false; } break;  // starting over: what was taken off comes back
     case "add": { const ta = $("#ppAdd"), names = EXAMPREP.parseTopics(ta ? ta.value : ""), n = addTopics(names); S.msg = n ? `Added ${n} topic${n === 1 ? "" : "s"}.` : names.length ? "Those are already in the list." : "Type or paste some topics first."; S.addText = ""; if (ta) ta.value = ""; break; }
     case "suggest": { const sug = suggestFor(ex, S.courseId), n = addTopics(sug.map(x => x.name)); S.msg = n ? `Added ${n} suggested topic${n === 1 ? "" : "s"} from your decks, notes, files and the exam notes.` : "No new suggestions. Add topics by typing or pasting a list."; break; }
     case "style": { const v = b.dataset.v; S.style = S.style.includes(v) ? S.style.filter(x => x !== v) : S.style.concat(v); break; }
@@ -1734,6 +1832,6 @@ hook("changed", changes => {
     });
   } catch (e) { console.warn("prep changed", e); }
 });
-window.SBPREP = {open, start, offerFor, launchOf, planTopic, bookMock, poolPut, chip: chipHtml, proof, forecastNow, need: needHtml, forecast: forecastOf, verdicts, byNeed, mapOf, mapLine, mapBar, addToPlan, LV, record, examFor, topicFor, pool, poolAdd, stepFor, stepBtn, deep, CHECK_RULE, todayHtml, formHtml, rowBtn, rowLine, courseHtml, courseExams, matBtn, pct: pctOf, summary: summaryOf, offer, offered, ideaValid, runIdea, catchUp, replanChanges, sessions: sessionsOf, EXAMPREP, _state: () => S, _plan: id => { const ex = state.tasks[id], P = prepOf(ex); return EXAMPREP.plan(inputFor(ex, P, P.topics, ex.due)); }};
+window.SBPREP = {sortMaterial, sortBusy: id => SORTED.busy.has(id), open, start, offerFor, launchOf, planTopic, bookMock, poolPut, chip: chipHtml, proof, forecastNow, need: needHtml, forecast: forecastOf, verdicts, byNeed, mapOf, mapLine, mapBar, addToPlan, LV, record, examFor, topicFor, pool, poolAdd, stepFor, stepBtn, deep, CHECK_RULE, todayHtml, formHtml, rowBtn, rowLine, courseHtml, courseExams, matBtn, pct: pctOf, summary: summaryOf, offer, offered, ideaValid, runIdea, catchUp, replanChanges, sessions: sessionsOf, EXAMPREP, _state: () => S, _plan: id => { const ex = state.tasks[id], P = prepOf(ex); return EXAMPREP.plan(inputFor(ex, P, P.topics, ex.due)); }};
 })();
 

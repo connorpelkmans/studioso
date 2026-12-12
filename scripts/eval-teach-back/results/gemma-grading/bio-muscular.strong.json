@@ -1,0 +1,44 @@
+{
+ "right": [
+  {
+   "point": "The thin actin filaments slide in toward the M line over the myosin.",
+   "source": "S1"
+  },
+  {
+   "point": "The A band is the whole length of the myosin so it stays the same.",
+   "source": "S1"
+  },
+  {
+   "point": "Tropomyosin covers the myosin-binding sites on actin in a resting fiber.",
+   "source": "S3"
+  },
+  {
+   "point": "When Ca2+ comes out of the SR it binds to troponin, and that pulls tropomyosin off the binding sites.",
+   "source": "S3"
+  },
+  {
+   "point": "After death there's no ATP, so myosin can't detach from actin in rigor mortis.",
+   "source": "S4"
+  }
+ ],
+ "missed": [
+  {
+   "point": "The H zone shrinks because only myosin is present there.",
+   "kind": "missed",
+   "source": "S14",
+   "front": "What happens to the H zone and I band during contraction?",
+   "back": "Both get shorter; A band stays the same length."
+  }
+ ],
+ "confidence": "ok",
+ "reason": "The explanation correctly describes the sliding filament theory and rigor mortis but misses the specific detail about the H zone shrinking.",
+ "_secs": 31,
+ "_usage": {
+  "completion_tokens": 343,
+  "prompt_tokens": 1585,
+  "total_tokens": 1928,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}
