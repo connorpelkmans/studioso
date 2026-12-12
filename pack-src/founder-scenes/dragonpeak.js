@@ -137,12 +137,19 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
     const kas = `M${PT(x - hw - 8 * s, top)}Q${PT(x, top + 4 * s)} ${PT(x + hw + 8 * s, top)}L${PT(x + hw + 10 * s, top - 5 * s)}Q${PT(x, top - 1 * s)} ${PT(x - hw - 10 * s, top - 5 * s)}Z`;
     return P(pil, c.pillar) + P(ft, c.rockDk) + P(kas, c.rockDk);
   };
-  // railing posts on the real curve, along the open (downhill) edge of the stairs, just outside it and never on the steps
-  { let posts = ""; for (let k = 0; k < zz.length - 1; k++) for (let t = .12; t < .95; t += .16) {
-      if (([2, 4, 6].includes(k) && t < .3) || ([1, 3, 5].includes(k) && t > .7)) continue;
-      const g = gpt(k, t), l = Math.hypot(g.dx, g.dy) || 1, nx = -g.dy / l, ny = g.dx / l;
-      const sd = ny >= 0 ? 1 : -1, x = g.x + nx * 11 * sd, y = g.y + ny * 11 * sd; posts += rect(x - 1.2, y - 1, 2.4, 7); }
-    b += P(posts, c.pillar, `opacity=".85"`); }
+  // a railing along the open (downhill) edge of the stairs: posts at an even spacing along the path, each standing on the
+  // edge, joined by a thin rail. It breaks at the turns (where the path runs steeply and has no downhill side) and at the gates.
+  { const pts = []; for (let k = 0; k < zz.length - 1; k++) for (let i = 0; i < 60; i++) { const g = gpt(k, i / 60); pts.push({...g, k}); }
+    const runs = [[]], gap = 24, edge = 10.5, ph = 7; let acc = gap / 2;
+    pts.forEach((g, i) => { if (i) acc += Math.hypot(g.x - pts[i - 1].x, g.y - pts[i - 1].y);
+      const l = Math.hypot(g.dx, g.dy) || 1, nx = -g.dy / l, ny = g.dx / l, sd = ny >= 0 ? 1 : -1, x = g.x + nx * edge * sd, y = g.y + ny * edge * sd;
+      const steep = Math.abs(ny) < .55, nearGate = [2, 4, 6].some(k => Math.hypot(g.x - zz[k][0], g.y - zz[k][1]) < 30), top = g.y < topY + 40;
+      if (steep || nearGate || top) { if (runs[runs.length - 1].length) runs.push([]); acc = gap / 2; return; }
+      if (acc >= gap) { acc = 0; runs[runs.length - 1].push([x, y]); } });
+    let posts = "", rail = "";
+    runs.filter(r => r.length > 1).forEach(r => { r.forEach(([x, y]) => { posts += rect(x - 1.2, y - ph, 2.4, ph + .6); });
+      rail += "M" + r.map(([x, y]) => PT(x, y - ph + 1.2)).join("L"); });
+    b += Sk(rail, c.pillar, 1.3, `opacity=".8"`) + P(posts, c.pillar); }
   b += torii(2, 1) + torii(4, .9) + torii(6, .8);
   b += pine(cx - 200, 680, .8, true) + pine(cx + 220, 720, .7, false) + pine(cx - 120, 470, .6, true);
   // ---- the temple on the plateau: a three-tier pagoda, a bell pavilion, a blossom tree and lanterns ----
