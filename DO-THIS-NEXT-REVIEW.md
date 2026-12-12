@@ -1,9 +1,10 @@
-# Do This Next: a semester-long review with 5 simulated students
+# Do This Next: a semester-long review with 10 simulated students
 
-Run on 2026-12-12 against the code on `claude/relaxed-thompson-ejcbqr` (bundle in sync with `src/js`). No app code was changed for this review. The harness, personas and review scripts are in `tests/dtn-sim*`.
+Run on 2026-12-12 against the code on `claude/relaxed-thompson-ejcbqr` (bundle in sync with `src/js`). Sections 1–6 describe the app as it was before any change; the harness, personas and review scripts are in `tests/dtn-sim*`. **Section 7 covers what was changed afterwards, five more students, and the results on the final code.**
 
 ## Bottom line
 
+- **After the fixes (section 7), on ten students, no one does worse except Tomás, by half a point.** The struggling students gain the most: Jake +4.1, Sofia +2.2, Ben +1.7, Marcus +1.6. Exam averages rise for six of ten. The judge agrees with Do This Next at 909 of 952 opens (95.5%), up from 899 of 951 (94.5%). The bullets below describe the app before the fixes.
 - **For organised students, Do This Next works.** Maya, Priya and Marcus handed in 205 of 209 graded items on time. I agreed with, or could accept, 34 of 37 of their checkpoints.
 - **For the students who need it most, it often gets it wrong.** Jake (a procrastinator who studies late at night) and Sofia (inconsistent, failing Calc) got a pick I disagree with at 15 of 29 checkpoints. Jake did **0 planned study hours for 21 of his 22 tests**. Sofia did **0 for 8 of her 11 exams**, and all four Calc exams got 0.
 - **Eight root causes explain nearly every bad pick.** Each one is reproduced in isolation (section 5). The worst four:
@@ -312,6 +313,126 @@ When `remoteOf(t) === "yes"` (online, take-home or open-book done as an assignme
   - Jake's and Sofia's mean exam study rises from about 0.45 toward 0.8+.
   - Maya, Priya and Marcus stay at 96–100% on time.
 
+## 7. After the fixes
+
+### What changed in the simulation
+
+- **Five more students** (`tests/dtn-sim/personas2.js`), chosen to stress what the first five didn't:
+
+  | Student | Who |
+  |---|---|
+  | **Devon Price** | Nursing junior. Two 12-hour clinical days, care plans due the morning after, exams with a 78% pass mark. |
+  | **Lena Fischer** | Engineering sophomore. A 5-hour problem set every Friday, two-week coding projects of 12–18h, evening midterms. |
+  | **Tomás Reyes** | Full-time supervisor and parent, two online courses. About an hour a night, a long Saturday morning. |
+  | **Aisha Khan** | High-school senior with two dual-credit evening classes and daily track. Most work is due first period. |
+  | **Ben Carter** | History senior with an honours thesis (45%) and ADHD. Works in 30–60 minute bursts and often goes his own way. |
+
+- **A judge for every open** (`tests/dtn-sim/judge.js`), not just hand-picked checkpoints. It knows the truth: real hours left, real weights, late rules and the student's real free time for the next week. It builds the ideal plan by scheduling earliest deadline first and letting go of the work that saves the fewest marks per hour until the rest fits. It then marks each pick OK, DROPPED, NOT-URGENT or NONE. I read the mismatches with `view.js` to decide who was right; several were the judge's mistakes and were fixed in the judge.
+- **Comparable runs.** Grading noise is tied to each item, not to a shared random stream. A change in what the app suggests no longer reshuffles the luck on every later item, so two runs can be compared item by item.
+- **Students answer the app's questions.** They answer "How long did it take?" and the new "How much is left?" chip (or dismiss them), from the true progress.
+
+### What changed in the app
+
+Do This Next and the plan (`src/js/01-board.js`):
+
+- **No absolute due-now band** (RC1; `0b2c2c3`, `8817c20`, `9e1c4c7`, `5b41510`, `e485e83`, `61ed13a`, `3f22867`, `25667ad`):
+  - Work due now or overdue competes for tonight, on one scale (marks lost by waiting), with:
+    - study for an exam tomorrow you aren't ready for;
+    - study for a test a few days away that would be squeezed out;
+    - work due tomorrow that can't be done before it's due;
+    - big graded work that is already short of time.
+  - A grouped knapsack picks what tonight holds. Each kept item gets the share of tonight it was weighed for, and what tonight finishes goes first.
+  - Only exams worth 5% or more take the evening.
+  - School-day mornings aren't counted as free.
+  - A take-home exam due before another exam comes first when it needs most of the time.
+- **Final round** (this commit set):
+  - Work due tomorrow morning on a school day (before 15:00) is due now, because tonight is its last evening.
+  - An exam's study is valued on a curve of diminishing returns: the last hours of study that's mostly done add less than the first, and never more than their even share.
+  - Work put off for a test a few days away loses a late day for each day until the test is past, not one.
+  - Big work short of time competes for tonight up to two weeks out, not one.
+- **Eve-of-exam cap** only for students who are ready (RC5).
+- **Work outlives the course end** while late work is still accepted (RC6).
+- **Take-home exams count logged time** (RC7).
+
+Estimates (`6333f82`, `6773112`, `b1902db`, `9b0becd`; see `TIME-ESTIMATE-STUDY.md`):
+
+- Estimates start from the kind of work and learn each student's pace, size-aware (RC2).
+- One kind of work can't set the pace for all.
+- Portfolios are sized as one item.
+
+Weights (`cf6fd38`, `5b41510`, and this commit set):
+
+- A category that is a series is split over the items it should have by the end of term (RC3).
+- A lone piece of work in a big category (20%+), due before 60% of the term, counts as one of two and is shown as an estimate. Jake's Gatsby essay (truly 12.5%) was shown as "50% of your grade" and took the evenings before two tests. A midterm, a final, or work due late in the term keeps the whole category.
+- Weights from the school site are exact and never shown with "~".
+
+Time left (`f6eafde`, `b1c1ca2`):
+
+- "How much is left?" is asked on big work (1.5h+ left) due by tomorrow or overdue, however little time was tracked. It is asked at most once a day, and again a day later if the answer has gone stale.
+- An answer leans on the estimate when only part of the time was tracked.
+
+Exam Prep (`489092a`):
+
+- A plan aims for the study the exam needs, not only what its topic caps allow.
+- It says so when the free time before the exam can't hold it.
+
+Not done:
+
+- **Fix 5** (learn when each student studies) was dropped. A student who opens the app at 22:00 with the day ending at 23:00 gets under an hour planned, and that is correct.
+
+### Results: original code vs final code
+
+Both runs use the same harness, students and luck. "Original" is the app before any change (`f417787`), run with this harness.
+
+| Student | Judge agrees | On time | Exam study (share of need) | Exam average | Coursework marks lost* | Mean course grade |
+|---|---|---|---|---|---|---|
+| Jake | 42/63 → **48/63** | 65% → 67% | 0.47 → 0.51 | 60.3 → **63.3** | 107.8 → **96.6** | 53.9 → **58.0** |
+| Sofia | 41/54 → 42/54 | 55% → 56% | 0.48 → 0.47 | 48.1 → 49.6 | 89.3 → 85.2 | 43.7 → **45.9** |
+| Marcus | 78/80 → 81/81 | 96% → 99% | 1.20 → 1.20 | 79.4 → 79.4 | 35.0 → 30.4 | 83.2 → **84.8** |
+| Ben | 98/104 → 100/104 | 79% → 77% | 0.67 → 0.69 | 68.0 → 70.4 | 61.9 → 57.6 | 74.0 → **75.7** |
+| Maya | 111/113 → 112/114 | 100% → 100% | 1.06 → 1.09 | 80.0 → 81.6 | 14.6 → 14.6 | 85.6 → 86.4 |
+| Devon | 109/113 → 110/113 | 93% → 95% | 1.10 → 1.11 | 83.0 → 83.8 | 18.6 → 18.1 | 84.9 → 85.5 |
+| Aisha | 80/84 → 78/84 | 92% → 86% | 0.81 → 0.80 | 79.7 → 81.6 | 18.0 → 22.3 | 85.3 → 85.4 |
+| Lena | 139/139 → 138/138 | 100% → 100% | 1.15 → 1.16 | 87.5 → 87.5 | 15.2 → 15.2 | 89.7 → 89.7 |
+| Priya | 116/116 → 115/116 | 100% → 100% | 1.20 → 1.20 | 88.3 → 88.3 | 20.3 → 20.3 | 91.9 → 91.9 |
+| Tomás | 85/85 → 85/85 | 100% → 93% | 1.10 → 1.09 | 82.2 → 82.2 | 13.4 → 14.4 | 87.2 → 86.7 |
+| **All** | **899/951 (94.5%) → 909/952 (95.5%)** | | | | | |
+
+\* Weight × marks lost on everything that isn't an exam, summed over all courses (late, partial and missed work).
+
+- **No student does worse on the final code except Tomás, by half a point.** The students who struggle gain the most: Jake +4.1, Sofia +2.2, Ben +1.7, Marcus +1.6.
+- **The same run varies by up to about one grade point.** Ben scored 74.7 and 75.7 on two runs of identical code, because of timing in the browser. Differences under a point are within noise.
+
+Item by item, against the original:
+
+- **Exams.** The exam average rises for six students: Jake +3.0, Ben +2.4, Aisha +1.9, Maya +1.6, Sofia +1.5, Devon +0.8. It stays the same for the rest. Study for a test now competes for tonight, instead of losing to whatever small item is due.
+- **Coursework:**
+  - Jake loses 11 fewer points.
+  - Marcus's 20% Research Essay is now on time (it was 2 days late).
+  - Ben's Photo Assignment 8 is 1 day late, not on time. The intermediate code had it 4 days late, losing to midterm study; the final round fixed most of that.
+- **Aisha trades small homework for exams and her project.** About a dozen 0.58% Calc homeworks (due 8:00 AM) are now late or missed, so her on-time share falls from 92% to 86%. Her 30% Civic Action Project is on time and her exams rise, so her grade holds (85.3 → 85.4). With 1.75 hours a night, a perfect student would make the same trade.
+- **Tomás (−0.5) is the cost of an honest estimate.** His 25% Final Project truly takes 12 hours. The original app said 7, the final app says 11. With the honest number the project comes first, and two small homeworks (1.5% and 0.75%) slip 2–4 days. With the low number everything happened to fit, but only because the estimate was wrong.
+
+### What the judge still disagrees with, and why I let it stand
+
+- **Jake (15 mismatches).** Most are a big essay or research-paper stage against the eve of a 10–17% test. Jake's work far exceeds his free time, so either choice loses something. The judge values study a little lower (0.45 vs the app's 0.6 of the exam's weight for full study) and work a little higher. The rest are small Precalc homeworks that the judge would let go to make room.
+- **Aisha (6).** These are the Calc homeworks above, on evenings that went to a test or the 30% project.
+- **Two limits on what these numbers prove:**
+  - **The study curve is mine on both sides.** The simulation scores exams with diminishing returns: the score rises with the share of needed study done, to the power 0.6. The app now values study on the same shape. Diminishing returns to study time is well supported, but the exact curve is an assumption. The sim can't independently confirm it; it only shows the app is consistent with it.
+  - **"Short of time" counts exam study at full size.** For an overloaded student, planned study for later exams is counted as must-do load before a project's due date, so the project's shortfall is overstated (Tomás's "10h short" project finished on time). That pushes big work ahead of small work a little too eagerly.
+
+### Tests
+
+- New: `exam-squeeze.e2e.js` (21 checks), `left-due.e2e.js` (14), `sim-fixes.e2e.js` (13), `board-fixes.e2e.js` (17). `cat-series.e2e.js` gained the lone-item checks.
+- Passing after the final change:
+  - plan-smart, plan-fixes, plan-split, plan-move, exam-mode, exam-forecast, autopilot;
+  - grades-stakes, grades-math, grades-final, fix-grade, lms-accuracy;
+  - crunch and breakdown unit tests.
+- Failing before any of these changes, and not caused by them:
+  - examprep ("AI controls appear when AI is set up") and mock-exam ("marked: 70%"), on the original code too;
+  - exam-spine (`.qc-fb.ok` timeout) and sheet-keep-prep (`#tbText` timeout);
+  - gradebreakdown and grade-goals: a 401 console error from a network request in this sandbox.
+
 ## How to rerun
 
 ```
@@ -321,4 +442,9 @@ node tests/dtn-sim/view.js /tmp/dtn sofia 95 103           # read any day in ful
 node tests/dtn-sim/compact.js /tmp/dtn jake 24,38,65         # truth first, then the app's pick (for judging)
 node tests/dtn-sim/estimates.js /tmp/dtn                     # app's time-left vs the truth
 node tests/dtn-sim/experiments.js                           # one-course repros of each root cause
+DTN_STUDENTS=aisha,ben node tests/dtn-sim.e2e.js             # any subset; round-2 students are in personas2.js
+node tests/dtn-sim/judge.js /tmp/dtn --show                  # the ideal pick at every open, and each mismatch
+for t in exam-squeeze left-due sim-fixes board-fixes cat-series; do node tests/$t.e2e.js; done
 ```
+
+Run the simulation alone, with `DTN_PAR=4` or fewer: next to other browser tests it runs out of memory ("Target crashed" or reload timeouts) and the results are not valid.

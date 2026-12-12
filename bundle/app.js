@@ -51037,7 +51037,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     if (ok(c.classDates)) return c.classDates;
     return coursesArr().map(x => x.classDates).find(ok) || null;
   }
-  function expectedCount(its, term, today){
+  function expectedCount(its, term, today, oneCatW){
     const n = its.length;
     if (!n || !term || today > term.until) return n;
     // a number in the title, also run into a word ("Quiz wk2", "HW 2b", "Lab #3"): a numbered item, even number 1, is one of a
@@ -51047,10 +51047,17 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     // (and work that comes again and again by its nature: labs and quizzes, homework, worksheets, journals, responses, readings
     // and discussions, even named by topic, as in "Lab Report: Stoichiometry")
     const recurs = t => t.type === "Lab" || t.type === "Quiz" || /\b(labs?|quiz(zes)?|homework|hw|worksheets?|workbook|journal|responses?|reflections?|problem\s*sets?|p-?sets?|discussions?|readings?|reading\s+notes|vocab)\b/i.test(String(t.title || ""));
-    if (!Object.values(keys).some(v => v >= 2) && !nums.some(x => x >= 1) && !its.some(recurs)) return n;
     const last = its.reduce((m, t) => isDate(t.due) && t.due > m ? t.due : m, "");
+    const len = dayDiff(term.from, term.until), covered = last ? Math.max(14, dayDiff(term.from, last)) : 0;
+    if (!Object.values(keys).some(v => v >= 2) && !nums.some(x => x >= 1) && !its.some(recurs)) {
+      // A lone piece of work in a big category, due before the term is well under way, is likely the first of the category's
+      // items, not all of it: an English course's "Projects 50%" with only the first essay entered in week 7 (a 12.5% essay
+      // shown as 50% took the evenings before tests from a student's study). Counted as one of two, and shown as an estimate.
+      // A test, or work due late in the term, is taken as the whole category, as a final project usually is.
+      const t = its[0];
+      return n === 1 && last && oneCatW >= 20 && !MILESTONE(t.type) && !/\b(midterm|mid-term|final)\b/i.test(String(t.title || "")) && covered < len * 0.6 ? 2 : n;
+    }
     if (!last) return n;
-    const len = dayDiff(term.from, term.until), covered = Math.max(14, dayDiff(term.from, last));
     return covered >= len * 0.85 ? n : Math.max(n, Math.min(n * 4, Math.round(n * len / covered)));
   }
   function catPlan(t){
@@ -51064,7 +51071,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       const its = allTasks().filter(x => x.courseId === c.id && !x.prepFor && !isXc(x) && !excused(x) && catKey(x, cats) === e.cat);
       // Work that comes from the school site is the site's own list (and weights): it's exact, never an estimate
       if (lmsOf(t) || its.some(x => lmsOf(x))) return {w: e.w, est: false};
-      const n = its.length, exp = expectedCount(its, termDates(c), todayISO());
+      const n = its.length, exp = expectedCount(its, termDates(c), todayISO(), Number(k.w) || 0);
       return exp > n ? {w: e.w * n / exp, est: true, n: exp} : {w: e.w, est: false};
     } catch (err) { return null; }
   }
