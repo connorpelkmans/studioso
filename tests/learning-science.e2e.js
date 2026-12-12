@@ -95,8 +95,8 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await shot(page, "3-rate-before-exam", "#view");
       await done(ctx, page);
     }
-    { // 5. The day before an exam: light review only
-      const {ctx, page} = await open({tasks: [mk("f", "Final Exam", "Exam", 1, Object.assign({weight: 40, time: "09:00"}, inPerson)), mk("a", "Lab report", "Lab", 5, {weight: 10, hours: 3})], decks: [bioDeck]});
+    { // 5. The day before an exam you're ready for: light review only (one you aren't ready for gets real study time: below)
+      const {ctx, page} = await open({tasks: [mk("f", "Final Exam", "Exam", 1, Object.assign({weight: 40, time: "09:00", focusMin: 600}, inPerson)), mk("a", "Lab report", "Lab", 5, {weight: 10, hours: 3})], decks: [bioDeck]});
       const pl = await page.evaluate(() => __sbPlan());
       const s = pl.ranked.find(x => x.id === "study:f");
       ok(s && s.alloc > 0 && s.alloc <= 0.5, `night before: studying for tomorrow's exam gets at most 30 minutes (${s && s.alloc}h)`);
@@ -107,6 +107,15 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       ok(await page.locator('.next-up [data-act="fc-study-course"]').count() === (pl.next.study ? 1 : 0), "the study card offers Test Yourself (this course's flashcards)");
       await shot(page, "4-night-before", ".next-up");
       await done(ctx, page);
+      // ...and the night before one you haven't studied for: tonight is the last chance, so it gets real time, with a late item
+      // worth far less (a 1% worksheet, a day late) left until after
+      const u = await open({tasks: [mk("f", "Final Exam", "Exam", 1, Object.assign({weight: 40, time: "09:00"}, inPerson)), mk("w", "Worksheet 3", "Assignment", -1, {weight: 1, hours: 1, late: "penalty", latePen: 10})], decks: [bioDeck]});
+      const pu = await u.page.evaluate(() => __sbPlan());
+      const su = pu.ranked.find(x => x.id === "study:f");
+      ok(su && su.alloc > 0.5 && su.alloc <= 2.5, `night before, not ready: studying gets real time, up to 2h 30m (${su && su.alloc}h)`);
+      ok(su && su.reasons.some(w => /tonight counts/.test(w)), "night before, not ready: and says why");
+      ok(pu.ranked[0].id === "study:f", "night before, not ready: it comes before a late 1% worksheet: " + pu.ranked.map(x => x.id).join(","));
+      await done(u.ctx, u.page);
       const o = await open({tasks: [mk("f", "Final Exam", "Exam", 4, Object.assign({weight: 40, time: "09:00"}, inPerson))]});
       const p2 = await o.page.evaluate(() => __sbPlan()), s2 = p2.ranked.find(x => x.id === "study:f");
       ok(s2 && s2.alloc >= 1, `four days out: real study time today, spread before the light day (${s2 && s2.alloc}h)`);

@@ -274,6 +274,41 @@
     });
     return m;
   }
+  /* A task's share of its category for planning. The grade splits a category over the items entered so far, which is right for
+     the marks you have; but when work is added as it's announced ("Unit 4 Test" with the rest of the term's tests still to come),
+     that split makes each item look far bigger than it is ("40% of your grade" for one of four tests). So a category that is a
+     series (two or more items alike, or numbered past 1) is split over the items it should have by the end of the term: those
+     entered so far, scaled by how much of the term their due dates cover. Needs the term's dates (Last Class set on a course).
+     Final, points-split and one-off categories keep the grade's own split. {w, est} or null. */
+  function termDates(c){
+    const ok = d => d && isDate(d.from) && isDate(d.until) && d.until > d.from;
+    if (ok(c.classDates)) return c.classDates;
+    return coursesArr().map(x => x.classDates).find(ok) || null;
+  }
+  function expectedCount(its, term, today){
+    const n = its.length;
+    if (!n || !term || today > term.until) return n;
+    const keys = {}, nums = its.map(t => { const m = /\b(\d{1,2})\b/.exec(String(t.title || "")); return m ? Number(m[1]) : 0; });
+    its.forEach(t => { const k = seriesKey(t); if (k.length >= 3) keys[k] = (keys[k] || 0) + 1; });
+    if (!Object.values(keys).some(v => v >= 2) && !nums.some(x => x >= 2)) return n;
+    const last = its.reduce((m, t) => isDate(t.due) && t.due > m ? t.due : m, "");
+    if (!last) return n;
+    const len = dayDiff(term.from, term.until), covered = Math.max(14, dayDiff(term.from, last));
+    return covered >= len * 0.85 ? n : Math.max(n, Math.min(n * 4, Math.round(n * len / covered)));
+  }
+  function catPlan(t){
+    try {
+      const c = t && t.courseId && !t.prepFor ? courseOf(t.courseId) : null, cats = c ? catsOf(c) : [];
+      if (!cats.length) return null;
+      gradeShare(t);
+      const e = EFFW.get(t.id); if (!e || e.how !== "cat") return null;
+      const k = cats.find(x => x.cat === e.cat);
+      if (!k || k.by === "pts" || e.cat === "Final") return {w: e.w, est: false};
+      const its = allTasks().filter(x => x.courseId === c.id && !x.prepFor && !isXc(x) && !excused(x) && catKey(x, cats) === e.cat);
+      const n = its.length, exp = expectedCount(its, termDates(c), todayISO());
+      return exp > n ? {w: e.w * n / exp, est: true, n: exp} : {w: e.w, est: false};
+    } catch (err) { return null; }
+  }
   // a points course says so once, above its marks, instead of counting "estimated weights"
   // Weights over 100%: said in the warning style, with the question that usually explains it (extra credit)
   const overNote = gr => gr.wAll > 100.5 ? `<div class="w-est-note gr-over-note" role="note"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg><span><b>Weights add up to ${fmtW(gr.wAll)}.</b> A course is out of 100%, so for now each item is scaled down to fit. Is some of it extra credit? <span class="gr-over-acts"><button type="button" class="btn small" data-act="g-xc" data-id="${esc(gr.c.id)}">Yes, Some Is Extra Credit</button><button type="button" class="btn small" data-act="${gr.cats.length ? "g-course-set" : "g-xc-fix"}" data-id="${esc(gr.c.id)}">No, Fix the Weights</button></span></span></div>` : "";
@@ -1253,7 +1288,9 @@
   // a syllabus's breakdown by type, as Grade Settings' category weights (01-syllabus keeps it on the course to offer there)
   window.SBGRADES.catsFrom = catsFrom;
   // a task's share from its course's category weights (Grade Settings), or null when the course has none or the task's type isn't one
-  window.SBGRADES.catShare = t => { try { const c = t && t.courseId && !t.prepFor ? courseOf(t.courseId) : null; if (!c || !catsOf(c).length) return null; gradeShare(t); const e = EFFW.get(t.id); return e && e.how === "cat" ? e.w : null; } catch (e) { return null; } };
+  window.SBGRADES.catShare = t => { const p = catPlan(t); return p ? p.w : null; };
+  // the same with whether it's an estimate: {w, est} (est: split over the items the category is expected to have by the end of term)
+  window.SBGRADES.catPlan = catPlan;
   // excused work (left out of the grade) and work that can't be handed in any more (counted as 0), for other modules
   window.SBGRADES.excused = excused; window.SBGRADES.closed = closed; window.SBGRADES.latePenFor = latePenFor;
   window.SBGRADES.snapCount = ids => ids.filter(id => { const c = state.courses[id]; return c && (!!c.dropped || courseGrade(c).current != null); }).length;

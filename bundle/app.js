@@ -9928,11 +9928,20 @@ function learned(){
   const mins = t => Math.max(Number(t.focusMin) || 0, Number(t.actualMin) || 0);
   const done = allTasks().filter(t => t.status === "done" && mins(t) >= 15 && !MILESTONE(t.type));
   const byType = {}, ratios = [];
-  done.forEach(t => { const h = mins(t) / 60; (byType[t.type] = byType[t.type] || []).push({h, c: t.courseId, d: t.difficulty}); if (isNum(t.hours) && Number(t.hours) > 0 && (!t.checklist.length || t.checklist.every(i => i.done))) ratios.push(h / Number(t.hours)); });
+  done.forEach(t => { const h = mins(t) / 60; (byType[t.type] = byType[t.type] || []).push({h, c: t.courseId, d: t.difficulty, z: sizeOf(t)}); if (isNum(t.hours) && Number(t.hours) > 0 && (!t.checklist.length || t.checklist.every(i => i.done))) ratios.push(h / Number(t.hours)); });
   let r = ratios.length >= 3 ? Math.min(1.8, Math.max(0.7, median(ratios))) : 1, nR = ratios.length;
   const A = accOf(); if (A) { try { const g = A.global(); r = g.r; nR = g.n; } catch(e) { console.warn(e); } }
   LEARN = {byType, ratio: r, nRatio: nR}; LEARN_AT = Date.now();
   return LEARN;
+}
+/* How big a task is next to a typical one of its type, from its grade weight (the one you typed, its category's share or its
+   points): a 25% essay is about twice a typical 5% one. Past tasks are scaled by it before they set an estimate, so a run of
+   short worksheets doesn't make a research paper look like a one-hour job. 1 when there's no weight to go on. */
+function sizeOf(t){
+  const d = TYPE_DEFAULTS[t.type] || TYPE_DEFAULTS.Other;
+  let w = 0; try { const sw = typeof shownWeight === "function" ? shownWeight(t) : null; w = sw ? Number(sw.w) || 0 : 0; } catch (e) { w = 0; }
+  if (!w) w = isNum(t.weight) && Number(t.weight) > 0 ? Number(t.weight) : (t.id && PTS_W[t.id]) || 0;
+  return w > 0 ? Math.min(2.5, Math.max(0.6, Math.sqrt(w / d.w))) : 1;
 }
 // Reading pace: minutes a page in a course. The student's own setting on the course page, moved by what their finished readings
 // with pages took (92-accuracy.js); 3 minutes a page until then
@@ -9959,8 +9968,11 @@ function localEstimate(t){
   const use = same.length >= 2 ? same : all.length >= 2 ? all : null;
   let h, basis;
   if (use) {
-    const base = median(use.map(x => x.h / (DIFF_M[x.d] || 1)));
-    h = base * dm;
+    // your past times, each scaled to a typical size, then to this task's size (never below half the typical time for its size
+    // when it's bigger than usual: partly logged time on small tasks says little about a big one)
+    const z = sizeOf(t), base = median(use.map(x => x.h / (DIFF_M[x.d] || 1) / (x.z || 1)));
+    h = base * dm * z;
+    if (z > 1) h = Math.max(h, d.h * dm * z * 0.5);
     basis = `Your last ${use.length} ${t.type === "Study" ? "study sessions" : t.type.toLowerCase() + "s"}${use === same ? " for this course" : ""} took about ${fmtHM(median(use.map(x => x.h)))} of focused time`;
   } else {
     h = d.h * dm;
@@ -10257,7 +10269,8 @@ function nextUp(F){
   let mins = cap >= 5 && cap < focusLen ? cap : focusLen;
   if (submit) mins = Math.min(mins, 15);
   if (gapMin != null && gapMin >= 15) mins = Math.max(10, Math.min(mins, Math.floor((gapMin - 5) / 5) * 5));
-  const why = (aiPick && aiPick.why ? [aiPick.why] : (first ? ["You chose it to start your day"] : []).concat(pick.why, pick.x.reasons)).filter((r, i, a) => a.indexOf(r) === i && !(r === "Due today" && a.some(y => /^Due at .* today$/.test(y)))).slice(0, aiPick ? 1 : 3);
+  // ("comes after the rest" is the plan's reason for ranking it low: not one to give for doing it next)
+  const why = (aiPick && aiPick.why ? [aiPick.why] : (first ? ["You chose it to start your day"] : []).concat(pick.why, pick.x.reasons)).filter((r, i, a) => a.indexOf(r) === i && !(r === "Due today" && a.some(y => /^Due at .* today$/.test(y))) && !/so it comes after the rest$/.test(r)).slice(0, aiPick ? 1 : 3);
   // Studying for an in-person exam: the study card, with this plan's time for it
   if (pick.x.t.xs) {
     const t = pick.x.t, ex = state.tasks[t.xs.id] || {title: t.title.replace(/^Study for /, "")};
@@ -10329,7 +10342,7 @@ function nextUpHtml(F, pre){
       <div class="nu-body">
         <button class="nu-title" data-act="edit-task" data-id="${esc(t.id)}"><span class="nu-tt">Study for ${esc(t.title)}</span>${c ? ` <span class="tag nu-ctag">${esc(courseLabel(c))}</span>` : ""}</button>${nuMeta(c)}
         <span class="nu-why">${n.why.map(r => r.length <= 28 ? `<span class="nu-chip${/tomorrow/.test(r) ? " soon" : ""}">${esc(r)}</span>` : `<span class="nu-note">${esc(r)}</span>`).join('<span class="nu-sep" aria-hidden="true"> · </span>')}</span>
-        <span class="nu-step">${n.x.dl === 1 || n.x.lightEve ? "The day before: light review only. Skim your summary or a few flashcards, then stop early and sleep." : n.hasPlan ? "Test yourself on your weakest topics: flashcards or practice questions, not rereading." : "Test yourself (flashcards or practice questions), or let Plan My Prep spread short sessions over the days before it."}</span>
+        <span class="nu-step">${n.x.cramEve ? "The day before, and you're behind: test yourself on what's most likely to come up (practice questions or flashcards), not rereading. Then stop in time to sleep." : n.x.dl === 1 || n.x.lightEve ? "The day before: light review only. Skim your summary or a few flashcards, then stop early and sleep." : n.hasPlan ? "Test yourself on your weakest topics: flashcards or practice questions, not rereading." : "Test yourself (flashcards or practice questions), or let Plan My Prep spread short sessions over the days before it."}</span>
       </div>
       <div class="nu-acts">${nuFocusBtn(t, n.mins, `Study for ${n.mins}m`, true)}${t.courseId && deckListArr().some(x => x.courseId === t.courseId && x.cards.some(c => !c.draft)) ? `<button class="btn small" data-act="fc-study-course" data-course="${esc(t.courseId)}">${FC_ICON}Test Yourself</button>` : ""}${n.hasPlan ? "" : `<button class="btn small" data-act="exam-plan" data-id="${esc(t.id)}">Plan My Prep</button>`}${nuBackBtn()}</div>
     </div>
@@ -15769,7 +15782,7 @@ function shownWeight(t){
   if (!t) return null;
   const ex = t.xs ? state.tasks[t.xs.id] : t.prepFor ? state.tasks[t.prepFor] : null;
   if (t.xs || t.prepFor) return ex && ex !== t && !ex.prepFor ? shownWeight(ex) : null;
-  const cw = catW(t); if (cw != null) return {w: cw, est: false, cat: true};
+  const cw = catW(t); if (cw != null) { const cp = window.SBGRADES && SBGRADES.catPlan ? SBGRADES.catPlan(t) : null; return {w: cw, est: !!(cp && cp.est), cat: true}; }
   if (hasWeight(t)) return weightGuessed(t) && PTS_W[t.id] ? {w: PTS_W[t.id], est: true} : {w: Number(t.weight), est: weightGuessed(t)};
   return PTS_W[t.id] ? {w: PTS_W[t.id], est: true, pts: true} : null;
 }
@@ -15865,7 +15878,13 @@ function remainingOf(t){
   if (t.status === "done") return 0;
   if (bdHasKids(t)) return 0.25;
   if (MILESTONE(t.type) && planSessions(t.id).length) return 0;
-  if (MILESTONE(t.type)) return effortOf(t) * (1 - progress(t).frac);
+  if (MILESTONE(t.type)) {
+    const e = effortOf(t), left = e * (1 - progress(t).frac);
+    // A take-home exam or quiz is worked on like an assignment, so the focus time logged on it comes off what's left
+    // (an in-person one's study time counts through its "Study for" entry instead)
+    const fm = (Number(t.focusMin) || 0) / 60;
+    return fm > 0 && canDoNow(t) ? Math.max(Math.min(left, Math.max(0.25, e * 0.1)), left - fm) : left;
+  }
   return leftInfo(t).h;
 }
 // What Today's Plan sets aside: the middle of the range, and toward the long end within 3 days of the due date
@@ -15942,7 +15961,7 @@ function examStudyTasks(today){
     if (!(h >= 0.25)) return;
     out.push({id: XS_ID + ex.id, title: "Study for " + ex.title, type: "Study", courseId: ex.courseId || "", due: ex.due, time: ex.time || "", start: addDays(ex.due, -L.days),
       status: "todo", priority: ex.priority || "med", hours: Math.round(h * 4) / 4, rankW: weightOf(ex), difficulty: ex.difficulty || "med", late: "unknown", notes: "",
-      checklist: [], dependsOn: [], history: ex.history || [], focusMin: 0, pct: 0, prepFor: ex.id, xs: {id: ex.id, lead: L}});
+      checklist: [], dependsOn: [], history: ex.history || [], focusMin: 0, pct: 0, prepFor: ex.id, xs: {id: ex.id, lead: L, eff}});
   });
   return out;
 }
@@ -16040,6 +16059,11 @@ const gtOpenAttrs = t => t.gt ? `data-act="grp-pt-open" data-g="${esc(t.gt.gid)}
 // What a focus button starts: the task itself, or study time for the exam a study entry stands for (none for group tasks)
 const focusAttrs = t => t.gt ? `data-id="${esc(t.id)}"` : t.xs ? `data-id="${esc(t.xs.id)}" data-study="1"` : `data-id="${esc(t.id)}"`;
 const LIGHT_EVE = 0.5;
+/* The day before an exam you're not ready for, studying tonight is worth more than a 30-minute review: up to EVE_CRAM hours.
+   Ready means EVE_READY of the study done (or measured readiness that high). STUDY_GAIN: the share of an exam's marks that
+   study can still move, for weighing tonight's study against work due now. */
+const EVE_CRAM = 2.5, EVE_READY = 0.6, STUDY_GAIN = 0.6;
+const eveReady = x => { const s = x && x.t && x.t.xs; if (!s) return 1; const e = Number(s.eff) || 0; return Math.max((s.lead && s.lead.p) || 0, e > 0 ? 1 - x.R / e : 0); };
 /* Today's Plan is worked out once per change. Any save, any request to redraw, a new minute or a different copy of your data
    (another tab's, the app tour's example) works it out again; in between, everything that reads the plan (the redraw right
    after a tick, the widget feed, Do This Next) gets the same one instead of planning the whole term again. */
@@ -16163,7 +16187,8 @@ function computeFocusNow(){
      It all comes before anything due later. When it doesn't all fit in today's time, what is kept is what saves the most marks,
      and among what is kept, the earliest cut-off goes first. */
   const endToday = new Date(now); endToday.setHours(23, 59, 59, 999);
-  const tier = Object.values(info).filter(x => x.R > 0 && !x.dead && !x.fixed && (x.past ? x.late !== "free" || x.eff <= endToday.getTime() : x.dl === 0));
+  // (an Exam Prep session dated today isn't due: it has no late penalty of its own, so it plans like other study)
+  const tier = Object.values(info).filter(x => x.R > 0 && !x.dead && !x.fixed && !(x.t.prepFor && !x.past) && (x.past ? x.late !== "free" || x.eff <= endToday.getTime() : x.dl === 0));
   tier.forEach(x => {
     const W = x.W, pen = latePenOf(x.t), daysLate = Math.max(1, Math.ceil((nowMs - x.dueMs) / 864e5));
     const closesToday = !!x.lateUntil && stampMs(x.lateUntil) <= endToday.getTime();
@@ -16175,8 +16200,29 @@ function computeFocusNow(){
     if (x.lateUntil) cut = Math.min(cut, stampMs(x.lateUntil));
     x.cut = cut; x.closesToday = closesToday;
   });
-  const keep = keepMost(tier.map(x => ({h: x.R, v: x.stake})), th);
-  const kept = tier.filter((x, i) => keep.has(i)).sort((a, b) => a.cut - b.cut), left0 = tier.filter((x, i) => !keep.has(i)).sort((a, b) => b.stake - a.stake);
+  /* What else loses marks unless it's done tonight weighs in too, on the same scale (marks lost by waiting a day), so a small
+     late item can't take tonight from a test tomorrow you haven't studied for:
+     - studying for an exam tomorrow you aren't ready for: the marks tonight's study can still win (its share of the study left)
+     - work due tomorrow that can't be finished in the time before it's due tomorrow: what it loses for being late */
+  const rivals = Object.values(info).map(x => {
+    const t = x.t;
+    if (x.tier || !(x.R > 0) || x.dead || x.fixed || x.past || x.dl !== 1) return null;
+    if (t.xs) {
+      if (eveReady(x) >= EVE_READY) return null;
+      const h = Math.floor(Math.min(x.R, EVE_CRAM, th) * 4 + 1e-9) / 4;
+      return h >= 0.25 ? {x, h, v: x.W * h / Math.max(h, Number(t.xs.eff) || x.R) * STUDY_GAIN, kind: "exam"} : null;
+    }
+    if (t.prepFor || MILESTONE(t.type)) return null;
+    const h = Math.min(x.R, Math.ceil((x.R - Math.max(0, x.A - th)) * 4 - 1e-9) / 4);
+    return h >= 0.25 ? {x, h, v: x.late === "none" ? x.W : x.late === "penalty" ? x.W * latePenOf(t) : x.late === "free" ? x.W * 0.05 : x.W * 0.5, kind: "work"} : null;
+  }).filter(Boolean);
+  const pool = tier.map(x => ({x, h: x.R, v: x.stake})).concat(rivals);
+  const keep = keepMost(pool, th);
+  rivals.forEach((r, j) => { if (!keep.has(tier.length + j)) return; const x = r.x; x.tier = true; x.rival = r.kind; x.stake = r.v; x.cut = x.dueMs; });
+  const kept = pool.filter((p, i) => keep.has(i)).map(p => p.x).sort((a, b) => a.cut - b.cut), left0 = tier.filter((x, i) => !keep.has(i)).sort((a, b) => b.stake - a.stake);
+  // the due-now work that tonight's exam study (or tomorrow's work) left out, for Do This Next to say why
+  const rivalKept = kept.filter(x => x.rival);
+  if (rivalKept.length) left0.forEach(x => { x.lostTo = rivalKept[0]; });
   const tierShort = left0.length > 0;
   // Scores: 3000 + a place for what is kept, 2000 + a place for the rest due now (Do This Next reads these bands)
   kept.forEach((x, i) => { x.score = 3000 + Math.max(1, 900 - i * 10 + Math.min(9, x.score / 100)); x.tierKeep = tierShort; });
@@ -16200,11 +16246,13 @@ function computeFocusNow(){
   // Work due before an exam, or later on the exam day, comes before studying for it (as Exam Mode says), so a big study
   // estimate can't take all of today
   // (Exam Prep's own sessions too: a session for an exam doesn't outrank graded work due before that exam)
+  // (Not tonight's study that already won its place among the work due now, and not by work worth far less than an exam
+  // you're behind on: a 2% lab report doesn't hold back studying for a 15% test you haven't started)
   Object.values(info).forEach(x => {
     const exT = x.t.xs ? x.t : prepExam(x.t);
-    if (!exT || x.R <= 0) return;
-    const exEnd = dueDate(Object.assign({}, exT, {time: ""})).getTime();
-    const cap = Object.values(info).filter(y => !y.t.xs && !prepExam(y.t) && !y.dead && !y.fixed && y.R > 0 && y.dl <= 3 && y.dueMs <= exEnd).reduce((m, y) => Math.min(m, y.score), Infinity);
+    if (!exT || x.R <= 0 || x.rival) return;
+    const exEnd = dueDate(Object.assign({}, exT, {time: ""})).getTime(), gap = x.t.xs ? 1 - eveReady(x) : 0;
+    const cap = Object.values(info).filter(y => !y.t.xs && !prepExam(y.t) && !y.dead && !y.fixed && y.R > 0 && y.dl <= 3 && y.dueMs <= exEnd && !(gap > 0 && y.W * 3 < x.W * gap)).reduce((m, y) => Math.min(m, y.score), Infinity);
     if (x.score >= cap) { x.score = cap * 0.97; x.afterWork = true; }
   });
   for (let pass = 0; pass < 3; pass++) {
@@ -16229,9 +16277,13 @@ function computeFocusNow(){
     const t = x.t, R = x.R;
     let n = 0, flat = 0;
     x.capToday = null; x.lightEve = false;
-    if (R > 0 && !x.dead && t.xs && x.dl <= 1) {
-      // The day before an exam: light review only, then sleep (sleep after studying helps you remember it; a late night costs more than it gains)
+    if (R > 0 && !x.dead && t.xs && x.dl <= 1 && eveReady(x) >= EVE_READY) {
+      // The day before an exam you're ready for: light review only, then sleep (sleep after studying helps you remember it; a late night costs more than it gains)
       n = flat = Math.min(R, LIGHT_EVE); x.capToday = LIGHT_EVE; x.lightEve = true;
+    }
+    else if (R > 0 && !x.dead && t.xs && x.dl <= 1) {
+      // ...and one you aren't: tonight is the last chance to study, so it gets real time (still stopping in time to sleep)
+      n = flat = Math.min(R, EVE_CRAM); x.capToday = EVE_CRAM; x.cramEve = true;
     }
     else if (R > 0 && !x.dead && t.xs) {
       // Studying for an exam is spread over the days before the day before it, which is kept light
@@ -16291,8 +16343,10 @@ function computeFocusNow(){
     else if (x.past) r.push([100, luD ? `Overdue. Late submissions close ${fmtDate(luD)}${luT && luT !== "23:59" ? " at " + fmtTime(luT) : ""}` : `Overdue by ${-x.dl} day${x.dl === -1 ? "" : "s"}`]);
     else if (!t.dueFor && !t.xs) r.push([x.dl <= 1 ? 90 : 60 - x.dl, x.dl === 0 ? (t.time ? `Due at ${fmtTime(t.time)} today` : "Due today") : x.dl === 1 ? "Due tomorrow" : `Due in ${x.dl} days`]);
     if (x.past && !x.dead && x.late !== "free" && x.R > 0) r.push([97, penTxt]);
-    if (x.tierKeep) r.push([96, "Not everything due now fits in today's time, and finishing this saves the most marks"]);
-    if (x.tierSkip) r.push([96, x.R > th + 0.01 ? "It can't be finished today, so what can be finished today comes first" : "Not everything due now fits in today's time, and the others save more marks"]);
+    if (x.rival === "exam") { if (x.tierKeep) r.push([96, "Not everything due now fits in today's time, and studying tonight saves more marks"]); }
+    else if (x.rival === "work") r.push([96, "It won't fit in the time before it's due tomorrow, so it needs time tonight"]);
+    else if (x.tierKeep) r.push([96, "Not everything due now fits in today's time, and finishing this saves the most marks"]);
+    if (x.tierSkip) r.push([96, x.lostTo ? `Not everything fits in today's time, and ${x.lostTo.t.xs ? x.lostTo.t.title.replace(/^Study for /, "studying for ") + " tomorrow" : x.lostTo.t.title} saves more marks` : x.R > th + 0.01 ? "It can't be finished today, so what can be finished today comes first" : "Not everything due now fits in today's time, and the others save more marks"]);
     if (x.lightEve) {}
     else if (x.behind >= 0.5 && !x.past && !x.tier) r.push([95, `About ${fmtHM(x.behind)} short of time before this is due, counting everything due first`]);
     else if (x.own >= 1 && !x.past) r.push([93, x.dl === 0 && t.time ? `It needs more time than is left before ${fmtTime(t.time)}, so start now` : "It needs more time than you have left before it's due, so start now"]);
@@ -16306,6 +16360,7 @@ function computeFocusNow(){
       const ex = state.tasks[t.xs.id] || {}, L = t.xs.lead, why = [L.risk ? (L.risk === "watch" ? "the course is close to its pass mark" : "the course is below its pass mark") : "", L.p < 0.75 ? readyWords(L.from, L.p) : ""].filter(Boolean);
       r.push([85, `${ex.type || "Exam"} ${x.dl === 1 ? "tomorrow" : `in ${x.dl} days`}${ex.time ? " at " + fmtTime(ex.time) : ""}, in person. Study starts ${L.days} days before it${why.length ? " because " + why.join(" and ") : ""}${x.dl < L.days ? ", so it's already under way" : ""}`]);
       if (x.lightEve) r.push([86, "Light review only today (30 minutes at most), then stop early and sleep: a good night's sleep helps you remember more than a late night"]);
+      if (x.cramEve) r.push([86, `You're behind on studying for it, so tonight counts: up to ${fmtHM(Math.min(x.R, EVE_CRAM))} of study, then get some sleep`]);
       if (x.afterWork) r.push([84, "Work due before the exam (or later that day) comes first, then the rest of today's time goes to studying"]);
     }
     { const xr = MILESTONE(t.type) ? examReadiness(t) : t.xs && state.tasks[t.xs.id] ? examReadiness(state.tasks[t.xs.id]) : null;
@@ -50768,6 +50823,41 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     });
     return m;
   }
+  /* A task's share of its category for planning. The grade splits a category over the items entered so far, which is right for
+     the marks you have; but when work is added as it's announced ("Unit 4 Test" with the rest of the term's tests still to come),
+     that split makes each item look far bigger than it is ("40% of your grade" for one of four tests). So a category that is a
+     series (two or more items alike, or numbered past 1) is split over the items it should have by the end of the term: those
+     entered so far, scaled by how much of the term their due dates cover. Needs the term's dates (Last Class set on a course).
+     Final, points-split and one-off categories keep the grade's own split. {w, est} or null. */
+  function termDates(c){
+    const ok = d => d && isDate(d.from) && isDate(d.until) && d.until > d.from;
+    if (ok(c.classDates)) return c.classDates;
+    return coursesArr().map(x => x.classDates).find(ok) || null;
+  }
+  function expectedCount(its, term, today){
+    const n = its.length;
+    if (!n || !term || today > term.until) return n;
+    const keys = {}, nums = its.map(t => { const m = /\b(\d{1,2})\b/.exec(String(t.title || "")); return m ? Number(m[1]) : 0; });
+    its.forEach(t => { const k = seriesKey(t); if (k.length >= 3) keys[k] = (keys[k] || 0) + 1; });
+    if (!Object.values(keys).some(v => v >= 2) && !nums.some(x => x >= 2)) return n;
+    const last = its.reduce((m, t) => isDate(t.due) && t.due > m ? t.due : m, "");
+    if (!last) return n;
+    const len = dayDiff(term.from, term.until), covered = Math.max(14, dayDiff(term.from, last));
+    return covered >= len * 0.85 ? n : Math.max(n, Math.min(n * 4, Math.round(n * len / covered)));
+  }
+  function catPlan(t){
+    try {
+      const c = t && t.courseId && !t.prepFor ? courseOf(t.courseId) : null, cats = c ? catsOf(c) : [];
+      if (!cats.length) return null;
+      gradeShare(t);
+      const e = EFFW.get(t.id); if (!e || e.how !== "cat") return null;
+      const k = cats.find(x => x.cat === e.cat);
+      if (!k || k.by === "pts" || e.cat === "Final") return {w: e.w, est: false};
+      const its = allTasks().filter(x => x.courseId === c.id && !x.prepFor && !isXc(x) && !excused(x) && catKey(x, cats) === e.cat);
+      const n = its.length, exp = expectedCount(its, termDates(c), todayISO());
+      return exp > n ? {w: e.w * n / exp, est: true, n: exp} : {w: e.w, est: false};
+    } catch (err) { return null; }
+  }
   // a points course says so once, above its marks, instead of counting "estimated weights"
   // Weights over 100%: said in the warning style, with the question that usually explains it (extra credit)
   const overNote = gr => gr.wAll > 100.5 ? `<div class="w-est-note gr-over-note" role="note"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg><span><b>Weights add up to ${fmtW(gr.wAll)}.</b> A course is out of 100%, so for now each item is scaled down to fit. Is some of it extra credit? <span class="gr-over-acts"><button type="button" class="btn small" data-act="g-xc" data-id="${esc(gr.c.id)}">Yes, Some Is Extra Credit</button><button type="button" class="btn small" data-act="${gr.cats.length ? "g-course-set" : "g-xc-fix"}" data-id="${esc(gr.c.id)}">No, Fix the Weights</button></span></span></div>` : "";
@@ -51747,7 +51837,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   // a syllabus's breakdown by type, as Grade Settings' category weights (01-syllabus keeps it on the course to offer there)
   window.SBGRADES.catsFrom = catsFrom;
   // a task's share from its course's category weights (Grade Settings), or null when the course has none or the task's type isn't one
-  window.SBGRADES.catShare = t => { try { const c = t && t.courseId && !t.prepFor ? courseOf(t.courseId) : null; if (!c || !catsOf(c).length) return null; gradeShare(t); const e = EFFW.get(t.id); return e && e.how === "cat" ? e.w : null; } catch (e) { return null; } };
+  window.SBGRADES.catShare = t => { const p = catPlan(t); return p ? p.w : null; };
+  // the same with whether it's an estimate: {w, est} (est: split over the items the category is expected to have by the end of term)
+  window.SBGRADES.catPlan = catPlan;
   // excused work (left out of the grade) and work that can't be handed in any more (counted as 0), for other modules
   window.SBGRADES.excused = excused; window.SBGRADES.closed = closed; window.SBGRADES.latePenFor = latePenFor;
   window.SBGRADES.snapCount = ids => ids.filter(id => { const c = state.courses[id]; return c && (!!c.dropped || courseGrade(c).current != null); }).length;
@@ -90747,7 +90839,7 @@ function rankNext(F, scored, pool, focusLen){
   const items = scored.map(y => {
     const t = y.x.t, study = t.id === ex.id || t.prepFor === ex.id;
     // Today's Plan's own "Study for" entry has no date of its own (it runs up to the exam), so it doesn't move what counts as before studying
-    return {y, id: t.id, kind: study ? "study" : EXAMMODE.isWork(t, ex) ? "work" : "other", dueMs: t.xs ? Infinity : dueDate(t).getTime(), inWindow: y.x.dl <= EXAMMODE.DAYS && !y.x.dead, risk: riskOf(y.x)};
+    return {y, id: t.id, kind: study ? "study" : EXAMMODE.isWork(t, ex) ? "work" : "other", dueMs: t.xs ? Infinity : dueDate(t).getTime(), inWindow: y.x.dl <= EXAMMODE.DAYS && !y.x.dead && !y.x.lostTo, risk: riskOf(y.x)};
   });
   const ord = EXAMMODE.order(items, exDue, laneOpts(m));
   scored.length = 0;
@@ -115221,14 +115313,28 @@ var SBCLS = null;
     return {until: LAST.late, set: false};
   }
   const ended = (c, today) => { const e = endOf(c); return !!e.until && (today || todayISO()) > (e.set ? e.until : addDays(e.until, 14)); };
+  /* Late work still worth handing in just after the term ends (finals week, a portfolio due after the last class): for
+     GRACE_END days after the course ends, past-due work stays planned while late work is still taken and it's at most
+     GRACE_DUE days late (and, with a penalty a day, not yet worth nothing) */
+  const GRACE_END = 14, GRACE_DUE = 7;
+  const inGrace = (c, today) => { const e = endOf(c); return !!e.until && e.set && today <= addDays(e.until, GRACE_END); };
+  function stillTaken(t, today){
+    const lp = typeof lateOf === "function" ? lateOf(t) : "unknown";
+    if (lp === "none") return false;
+    const lu = typeof lateUntilOf === "function" ? lateUntilOf(t) : "";
+    if (lu) return lu.slice(0, 10) >= today;
+    const days = dayDiff(t.due, today);
+    if (days > GRACE_DUE) return false;
+    return !(lp === "penalty" && typeof hasLatePen === "function" && hasLatePen(t) && Number(t.latePen) / 100 * days >= 1);
+  }
   // Which open work no longer counts today: past due, in a course whose term is over (work with no course once every course is)
   function overOf(today){
     today = today || todayISO();
     const cs = coursesArr(); if (!cs.length) return null;
-    const by = {}; cs.forEach(c => { by[c.id] = ended(c, today); });
-    const all = cs.every(c => by[c.id]);
+    const by = {}, grace = {}; cs.forEach(c => { by[c.id] = ended(c, today); grace[c.id] = by[c.id] && inGrace(c, today); });
+    const all = cs.every(c => by[c.id]), anyGrace = cs.some(c => grace[c.id]);
     if (!all && !cs.some(c => by[c.id])) return null;
-    const f = t => !!t && isDate(t.due) && t.due < today && (courseOf(t.courseId) ? !!by[t.courseId] : all);
+    const f = t => !!t && isDate(t.due) && t.due < today && (courseOf(t.courseId) ? !!by[t.courseId] && !(grace[t.courseId] && stillTaken(t, today)) : all && !(anyGrace && stillTaken(t, today)));
     f.all = all; f.ended = cs.filter(c => by[c.id]);
     return f;
   }

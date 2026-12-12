@@ -8,11 +8,20 @@ function learned(){
   const mins = t => Math.max(Number(t.focusMin) || 0, Number(t.actualMin) || 0);
   const done = allTasks().filter(t => t.status === "done" && mins(t) >= 15 && !MILESTONE(t.type));
   const byType = {}, ratios = [];
-  done.forEach(t => { const h = mins(t) / 60; (byType[t.type] = byType[t.type] || []).push({h, c: t.courseId, d: t.difficulty}); if (isNum(t.hours) && Number(t.hours) > 0 && (!t.checklist.length || t.checklist.every(i => i.done))) ratios.push(h / Number(t.hours)); });
+  done.forEach(t => { const h = mins(t) / 60; (byType[t.type] = byType[t.type] || []).push({h, c: t.courseId, d: t.difficulty, z: sizeOf(t)}); if (isNum(t.hours) && Number(t.hours) > 0 && (!t.checklist.length || t.checklist.every(i => i.done))) ratios.push(h / Number(t.hours)); });
   let r = ratios.length >= 3 ? Math.min(1.8, Math.max(0.7, median(ratios))) : 1, nR = ratios.length;
   const A = accOf(); if (A) { try { const g = A.global(); r = g.r; nR = g.n; } catch(e) { console.warn(e); } }
   LEARN = {byType, ratio: r, nRatio: nR}; LEARN_AT = Date.now();
   return LEARN;
+}
+/* How big a task is next to a typical one of its type, from its grade weight (the one you typed, its category's share or its
+   points): a 25% essay is about twice a typical 5% one. Past tasks are scaled by it before they set an estimate, so a run of
+   short worksheets doesn't make a research paper look like a one-hour job. 1 when there's no weight to go on. */
+function sizeOf(t){
+  const d = TYPE_DEFAULTS[t.type] || TYPE_DEFAULTS.Other;
+  let w = 0; try { const sw = typeof shownWeight === "function" ? shownWeight(t) : null; w = sw ? Number(sw.w) || 0 : 0; } catch (e) { w = 0; }
+  if (!w) w = isNum(t.weight) && Number(t.weight) > 0 ? Number(t.weight) : (t.id && PTS_W[t.id]) || 0;
+  return w > 0 ? Math.min(2.5, Math.max(0.6, Math.sqrt(w / d.w))) : 1;
 }
 // Reading pace: minutes a page in a course. The student's own setting on the course page, moved by what their finished readings
 // with pages took (92-accuracy.js); 3 minutes a page until then
@@ -39,8 +48,11 @@ function localEstimate(t){
   const use = same.length >= 2 ? same : all.length >= 2 ? all : null;
   let h, basis;
   if (use) {
-    const base = median(use.map(x => x.h / (DIFF_M[x.d] || 1)));
-    h = base * dm;
+    // your past times, each scaled to a typical size, then to this task's size (never below half the typical time for its size
+    // when it's bigger than usual: partly logged time on small tasks says little about a big one)
+    const z = sizeOf(t), base = median(use.map(x => x.h / (DIFF_M[x.d] || 1) / (x.z || 1)));
+    h = base * dm * z;
+    if (z > 1) h = Math.max(h, d.h * dm * z * 0.5);
     basis = `Your last ${use.length} ${t.type === "Study" ? "study sessions" : t.type.toLowerCase() + "s"}${use === same ? " for this course" : ""} took about ${fmtHM(median(use.map(x => x.h)))} of focused time`;
   } else {
     h = d.h * dm;
@@ -337,7 +349,8 @@ function nextUp(F){
   let mins = cap >= 5 && cap < focusLen ? cap : focusLen;
   if (submit) mins = Math.min(mins, 15);
   if (gapMin != null && gapMin >= 15) mins = Math.max(10, Math.min(mins, Math.floor((gapMin - 5) / 5) * 5));
-  const why = (aiPick && aiPick.why ? [aiPick.why] : (first ? ["You chose it to start your day"] : []).concat(pick.why, pick.x.reasons)).filter((r, i, a) => a.indexOf(r) === i && !(r === "Due today" && a.some(y => /^Due at .* today$/.test(y)))).slice(0, aiPick ? 1 : 3);
+  // ("comes after the rest" is the plan's reason for ranking it low: not one to give for doing it next)
+  const why = (aiPick && aiPick.why ? [aiPick.why] : (first ? ["You chose it to start your day"] : []).concat(pick.why, pick.x.reasons)).filter((r, i, a) => a.indexOf(r) === i && !(r === "Due today" && a.some(y => /^Due at .* today$/.test(y))) && !/so it comes after the rest$/.test(r)).slice(0, aiPick ? 1 : 3);
   // Studying for an in-person exam: the study card, with this plan's time for it
   if (pick.x.t.xs) {
     const t = pick.x.t, ex = state.tasks[t.xs.id] || {title: t.title.replace(/^Study for /, "")};
@@ -409,7 +422,7 @@ function nextUpHtml(F, pre){
       <div class="nu-body">
         <button class="nu-title" data-act="edit-task" data-id="${esc(t.id)}"><span class="nu-tt">Study for ${esc(t.title)}</span>${c ? ` <span class="tag nu-ctag">${esc(courseLabel(c))}</span>` : ""}</button>${nuMeta(c)}
         <span class="nu-why">${n.why.map(r => r.length <= 28 ? `<span class="nu-chip${/tomorrow/.test(r) ? " soon" : ""}">${esc(r)}</span>` : `<span class="nu-note">${esc(r)}</span>`).join('<span class="nu-sep" aria-hidden="true"> · </span>')}</span>
-        <span class="nu-step">${n.x.dl === 1 || n.x.lightEve ? "The day before: light review only. Skim your summary or a few flashcards, then stop early and sleep." : n.hasPlan ? "Test yourself on your weakest topics: flashcards or practice questions, not rereading." : "Test yourself (flashcards or practice questions), or let Plan My Prep spread short sessions over the days before it."}</span>
+        <span class="nu-step">${n.x.cramEve ? "The day before, and you're behind: test yourself on what's most likely to come up (practice questions or flashcards), not rereading. Then stop in time to sleep." : n.x.dl === 1 || n.x.lightEve ? "The day before: light review only. Skim your summary or a few flashcards, then stop early and sleep." : n.hasPlan ? "Test yourself on your weakest topics: flashcards or practice questions, not rereading." : "Test yourself (flashcards or practice questions), or let Plan My Prep spread short sessions over the days before it."}</span>
       </div>
       <div class="nu-acts">${nuFocusBtn(t, n.mins, `Study for ${n.mins}m`, true)}${t.courseId && deckListArr().some(x => x.courseId === t.courseId && x.cards.some(c => !c.draft)) ? `<button class="btn small" data-act="fc-study-course" data-course="${esc(t.courseId)}">${FC_ICON}Test Yourself</button>` : ""}${n.hasPlan ? "" : `<button class="btn small" data-act="exam-plan" data-id="${esc(t.id)}">Plan My Prep</button>`}${nuBackBtn()}</div>
     </div>
