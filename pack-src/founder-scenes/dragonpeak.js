@@ -161,6 +161,10 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
   b += P(poly([[cx + 40, topY - 3], [cx + 150, topY], [cx + 196, 322], [cx + 262, 330], [cx + 270, 344], [cx + 236, 356], [cx + 190, 370], [cx + hw(440) + 4, 440], [cx + hw(560) - 6, 560], [cx + hw(680) + 10, 680], [cx + hw(820), 820], [cx + 90, 820], [cx + 70, 600], [cx + 90, 420]]), c.rockSh);
   b += P(poly([[cx - 150, topY], [cx - 40, topY - 3], [cx - 90, 390], [cx - hw(500) - 10, 500], [cx - hw(400) + 4, 400], [cx - 156, 340]]), c.rockHi, `opacity=".75"`);
   b += P(poly([[cx - 150, topY], [cx + 150, topY], [cx + 196, 322], [cx + 262, 330], [cx + 254, 336], [cx + 150, 328], [cx - 150, 328]]), c.rockHi, `opacity=".55"`);
+  // a rock shelf jutting from the plateau's left corner, for the bell pavilion to stand on
+  { const L = [[cx - 146, topY - 1], [cx - 188, topY - 1], [cx - 191, topY + 4], [cx - 182, topY + 12], [cx - 172, topY + 22], [cx - 162, topY + 30], [cx - 154, topY + 26], [cx - 150, topY + 10]];
+    b += P(poly(L), c.rock) + P(poly([[cx - 191, topY + 4], [cx - 182, topY + 12], [cx - 172, topY + 22], [cx - 162, topY + 30], [cx - 154, topY + 26], [cx - 168, topY + 14], [cx - 180, topY + 7]]), c.rockSh)
+      + P(poly([[cx - 188, topY - 1], [cx - 146, topY - 1], [cx - 146, topY + 4], [cx - 189, topY + 3]]), c.rockHi, `opacity=".8"`) + Sk(`M${cx - 180} ${topY + 12}q8 2 14 8`, c.rockDk, 2, `opacity=".4"`); }
   let crk = ""; for (let i = 0; i < 12; i++) { const yy = 390 + i * 36, x0 = cx - hw(yy) + R(24, 80); crk += `M${PT(x0, yy)}q${n1(R(30, 50))} ${n1(R(-6, 6))} ${n1(R(60, 110))} ${n1(R(2, 10))}`; } b += Sk(crk, c.rockDk, 3, `opacity=".4"`) + Sk(crk, c.rockHi, 1.6, `transform="translate(0 3)" opacity=".55"`);
   // chiselled facets down the lit face
   b += P(poly([[cx - 130, 360], [cx - 70, 352], [cx - 110, 470]]) + poly([[cx - 170, 520], [cx - 100, 540], [cx - 150, 640]]) + poly([[cx - 40, 600], [cx + 20, 610], [cx - 30, 700]]), c.rockSh, `opacity=".28"`);
@@ -212,7 +216,7 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
     const bl = [[-6, -84, 30], [22, -82, 26], [-30, -70, 22], [40, -70, 22], [6, -100, 24], [-22, -96, 20], [26, -102, 18]]; o += P(bl.map(([dx, dy, r]) => circ(x + dx * s, y + dy * s, r * s)).join(""), dk ? "#B4709A" : "#F6A8C0");
     o += P(bl.map(([dx, dy, r]) => circ(x + dx * s - r * s * .25, y + dy * s - r * s * .3, r * s * .55)).join(""), dk ? "#D08AB4" : "#FFC8D8", `opacity=".9"`);
     let dots = ""; for (let k = 0; k < 18; k++) dots += circ(x + R(-50, 60) * s, y + R(-118, -56) * s, 1.8 * s); return o + P(dots, "#FFFFFF", `opacity=".7"`); };
-  b += blossom(cx - 112, ty - 16, 1);
+  b += blossom(cx - 92, ty - 18, 1);   // its trunk grows from behind the terrace wall, so it stands on the plateau
   // terrace: stone base, a balustrade and steps in the middle
   b += P(rect(cx - 112, ty - 8, 224, 10), c.rockDk) + P(rect(cx - 102, ty - 20, 204, 13), c.wallSh) + P(rect(cx - 102, ty - 20, 204, 3), c.wall);
   { let bal = ""; for (let x = cx - 100; x <= cx + 96; x += 9) if (Math.abs(x - cx) > 18) bal += rect(x, ty - 28, 3, 8); b += P(bal + rect(cx - 102, ty - 30, 84, 3) + rect(cx + 18, ty - 30, 84, 3), c.pillar); }
