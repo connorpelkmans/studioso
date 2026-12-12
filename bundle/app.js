@@ -10293,7 +10293,7 @@ function nuScore(F){
     if (x.dl === 0 && t.time && t.time > hm) { m *= 1.25; why.push(`Due at ${fmtTime(t.time)} today`); }
     if (recent(t)) { m *= 1.15; why.push("You were just working on this, so it's quick to pick back up"); }
     if ((pk ? pk.hours.includes(hr) : hr < 12) && diffOf(t) === "hard") { m *= 1.1; why.push(pk ? tr("acc.peakHard", "Hard, and this is when you usually do your best work") : "Hard, so it's best done now while you're fresh"); }
-    if (hr >= 21) { if (diffOf(t) === "hard" && x.dl > 1 && !(pk && pk.hours.includes(hr))) m *= 0.8; if (sessionH <= 0.75) { m *= 1.1; why.push("Short enough to finish tonight"); } }
+    if (hr >= 21) { if (diffOf(t) === "hard" && x.dl > 1 && !(pk && pk.hours.includes(hr))) m *= 0.8; if ((x.R > 0 ? x.R : sessionH) <= 0.75) { m *= 1.1; why.push("Short enough to finish tonight"); } }
     // Before a class: finishing it in the gap counts most, but a big task whose session for today fits isn't held back
     if (gapMin != null && gapMin >= 15 && !submit) {
       if (x.R * 60 <= gapMin + 5) { m *= 1.3; why.push(`Fits in the ${gapMin} minutes before ${gapWhat}`); }
