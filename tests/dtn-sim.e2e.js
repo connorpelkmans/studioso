@@ -6,6 +6,8 @@
 // with both what the app suggested and everything a careful advisor would weigh, for review (tests/dtn-sim/review.js).
 // Env: DTN_STUDENTS (ids, comma separated), DTN_DAYS (default 105), DTN_OUT (default <tmp>/dtn-sim), DTN_PAR (default 5),
 // DTN_HELDOUT=1 (run the held-out students of tests/dtn-sim/personas3.js instead)
+// DTN_REAL=1 (each item's true hours drawn around its typical hours with the spread real students report, tests/dtn-sim/realtimes.js;
+// the student still types estimates from the typical hours; DTN_REAL_SIGMA overrides the spread)
 "use strict";
 const http = require("http"), fs = require("fs"), path = require("path"), os = require("os");
 const {chromium, executablePath} = require("./pw");
@@ -26,6 +28,7 @@ const READY = process.env.DTN_READY !== "0";
 // studies of exam predictions report; to see how much the app's choices depend on how good self-ratings are)
 const FEEL_SD = Number(process.env.DTN_FEEL_SD) || 1;
 const SNAP = process.env.DTN_SNAP || "";
+const REAL = process.env.DTN_REAL === "1" ? require("./dtn-sim/realtimes") : null;
 const READY_EV = {
   maya: {feel: {p: 0.5, bias: 0, sd: 0.12}, quiz: {p: 0.35, size: 10, retake: 0.2}, cards: {n: 50, p: 0.7}},
   priya: {feel: {p: 0.3, bias: -0.05, sd: 0.1}, quiz: {p: 0.3, size: 10, retake: 0.1}},
@@ -72,7 +75,9 @@ async function simulate(browser, base, p){
     const n = p.items.concat(p.extra || []).filter(x => x.c === it.c && (finalCat ? x.final : x.type === it.type && !(cats.has("Final") && x.final))).length;
     return share / Math.max(1, n);
   };
-  const sts = p.items.map(it => ({it, due: it.d, known: it.known === "syl", appId: null, prog: 0, studied: 0, completeDay: null, submitted: null, lateDays: 0, score: null, returnDay: null, markEntered: false, markedDone: false, added: false, TW: catW(it)}));
+  // DTN_REAL: what this student truly takes on each item, around the typical hours (E0, which typed estimates still come from)
+  const realE = it => { if (!REAL || it.E0 != null) return it; const E0 = it.E; return Object.assign(it, {E0, E: Math.round(E0 * REAL.factor(rng("real:" + p.id + ":" + (it.key || it.title))) * 100) / 100}); };
+  const sts = p.items.map(realE).map(it => ({it, due: it.d, known: it.known === "syl", appId: null, prog: 0, studied: 0, completeDay: null, submitted: null, lateDays: 0, score: null, returnDay: null, markEntered: false, markedDone: false, added: false, TW: catW(it)}));
   const byKey = new Map(sts.map(s => [s.it.key, s]));
   const byApp = new Map();
   const surprises = (p.surprises || []).map(s => Object.assign({}, s));
@@ -101,8 +106,8 @@ async function simulate(browser, base, p){
     let hours = null;
     if (!st.it.exam || st.it.remote === "yes") {
       const T = rng("own:" + p.id + ":" + it.key);
-      if (P.ownBias && T() < 0.85) hours = Math.max(0.5, Math.round(it.E * P.ownBias * (0.85 + 0.3 * T()) * 2) / 2);
-      else if (P.careful && T() < P.careful * 0.5) hours = Math.max(0.5, Math.round(it.E * (0.75 + 0.5 * T()) * 2) / 2);
+      if (P.ownBias && T() < 0.85) hours = Math.max(0.5, Math.round((it.E0 || it.E) * P.ownBias * (0.85 + 0.3 * T()) * 2) / 2);
+      else if (P.careful && T() < P.careful * 0.5) hours = Math.max(0.5, Math.round((it.E0 || it.E) * (0.75 + 0.5 * T()) * 2) / 2);
     }
     const t = {id: "t-" + it.key, title: it.title, courseId: c.id, type: it.type, due: iso(st.due), time: it.time || "", start: "", priority: "med", status: "todo", notes: it.notes || "", hours,
       weight: it.w != null ? it.w : null, checklist: [], pct: 0, dependsOn: it.dep ? ["t-" + it.dep] : [], history: [], created: 1 + (k || 0), order: 10 * ((k || 0) + 1)};
@@ -393,7 +398,7 @@ async function simulate(browser, base, p){
     // what happens to the student today
     sts.forEach(st => { if (!st.known && typeof st.it.known === "number" && d >= st.it.known) st.known = true; });
     surprises.filter(s => s.kind === "extra" && s.on === d && !s.done).forEach(s => {
-      s.done = true; const it = {key: p.id + "-x" + d, c: s.c, title: s.title, type: s.type, d: s.d, time: s.time, w: s.w, E: s.E, known: d, remote: s.remote, exam: s.type === "Exam" || s.type === "Quiz"};
+      s.done = true; const it = {key: p.id + "-x" + d, c: s.c, title: s.title, type: s.type, d: s.d, time: s.time, w: s.w, E: s.E, known: d, remote: s.remote, exam: s.type === "Exam" || s.type === "Quiz"}; realE(it);
       p.extra = (p.extra || []).concat(it); const st = {it, due: it.d, known: true, appId: null, prog: 0, studied: 0, completeDay: null, submitted: null, lateDays: 0, score: null, returnDay: null, markEntered: false, markedDone: false, added: false, TW: catW(it)};
       sts.push(st); byKey.set(it.key, st);
     });
