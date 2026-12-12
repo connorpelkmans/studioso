@@ -16222,7 +16222,25 @@ function computeFocusNow(){
     const v = x.late === "none" ? x.W : x.late === "penalty" ? x.W * latePenOf(t) : x.late === "free" ? x.W * 0.05 : x.W * 0.5;
     return h >= 0.25 ? {x, h, v: v * h / need, kind: "work"} : null;
   }).filter(Boolean);
-  const pool = tier.map(x => ({x, h: x.R, v: x.stake})).concat(rivals);
+  /* Against tonight's exam study (or tomorrow's work), work due now that can't be finished tonight takes what fits, for what
+     those hours are worth:
+     - when the week ahead has room to finish it afterwards, only the late days they save (an hour now is an hour less of it
+       later), so a project that's late either way doesn't outbid studying for tomorrow's test
+     - when it doesn't, what hasn't been done by the end is never handed in: those hours earn their share of its marks
+     Work that does fit tonight is valued as before, the marks lost by waiting a day. With nothing else wanting tonight, the
+     due-now work is ranked as it always was. */
+  const after7 = cum[Math.min(8, cum.length - 1)] - day[0], perDay = Math.max(0.25, after7 / 7);
+  const fitR = tier.reduce((s, x) => s + (x.R <= cap4 ? x.R : 0), 0), partH = Math.floor(Math.max(0.25, cap4 - fitR) * 4 + 1e-9) / 4;
+  const loadWeek = Object.values(info).reduce((s, y) => s + (!y.dead && !y.fixed && y.R > 0 && (y.past || y.dl <= 7) ? y.R : 0), 0);
+  const part = x => {
+    if (!rivals.length || x.R <= cap4) return {x, h: x.R, v: x.stake};
+    const h = Math.min(partH, cap4), E = Math.max(x.R, effortOf(x.t) || 0, 0.25), even = x.stake * h / x.R;
+    if (x.late === "free") return {x, h, v: even};
+    if (x.late === "none") return {x, h, v: Math.max(even, x.W * h / E)};
+    const finishes = after7 - (loadWeek - x.R) >= x.R - h;
+    return {x, h, v: Math.max(even, finishes ? x.W * latePenOf(x.t) * h / perDay : x.W * h / E)};
+  };
+  const pool = tier.map(part).concat(rivals);
   const keep = keepMost(pool, th);
   rivals.forEach((r, j) => { if (!keep.has(tier.length + j)) return; const x = r.x; x.tier = true; x.rival = r.kind; x.stake = r.v; x.cut = x.dueMs; });
   const kept = pool.filter((p, i) => keep.has(i)).map(p => p.x).sort((a, b) => a.cut - b.cut), left0 = tier.filter((x, i) => !keep.has(i)).sort((a, b) => b.stake - a.stake);
@@ -16366,7 +16384,8 @@ function computeFocusNow(){
       const ex = state.tasks[t.xs.id] || {}, L = t.xs.lead, why = [L.risk ? (L.risk === "watch" ? "the course is close to its pass mark" : "the course is below its pass mark") : "", L.p < 0.75 ? readyWords(L.from, L.p) : ""].filter(Boolean);
       r.push([85, `${ex.type || "Exam"} ${x.dl === 1 ? "tomorrow" : `in ${x.dl} days`}${ex.time ? " at " + fmtTime(ex.time) : ""}, in person. Study starts ${L.days} days before it${why.length ? " because " + why.join(" and ") : ""}${x.dl < L.days ? ", so it's already under way" : ""}`]);
       if (x.lightEve) r.push([86, "Light review only today (30 minutes at most), then stop early and sleep: a good night's sleep helps you remember more than a late night"]);
-      if (x.cramEve) r.push([86, `You're behind on studying for it, so tonight counts: up to ${fmtHM(Math.min(x.R, EVE_CRAM))} of study, then get some sleep`]);
+      if (x.cramEve) r.push([86, x.alloc > 0 ? `You're behind on studying for it, so tonight counts: up to ${fmtHM(Math.min(x.R, EVE_CRAM))} of study, then get some sleep`
+        : "You're behind on studying for it, but tonight goes to work due now: this week has no room to finish it later, so it saves more marks"]);
       if (x.afterWork) r.push([84, "Work due before the exam (or later that day) comes first, then the rest of today's time goes to studying"]);
     }
     { const xr = MILESTONE(t.type) ? examReadiness(t) : t.xs && state.tasks[t.xs.id] ? examReadiness(state.tasks[t.xs.id]) : null;

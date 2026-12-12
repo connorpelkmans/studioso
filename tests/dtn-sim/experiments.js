@@ -14,6 +14,8 @@ const exps={
   takeHome:{courses:[course()],tasks:[T("Online Exam 2",{type:"Exam",weight:15,due:add(TODAY,2),remote:"yes",remoteSrc:"user",remoteWhy:"You set this",remoteAt:1,focusMin:300,workLog:[{id:"w1",d:add(TODAY,-1),m:300,k:"focus",at:1}]})]},
   termOver:{courses:[course({classDates:{from:"2027-01-11",until:add(TODAY,-2)}})],tasks:[T("Final Portfolio",{weight:40,due:add(TODAY,-1),late:"penalty",latePen:5}),T("Reflection",{weight:2,due:add(TODAY,1)})]},
   tierVsExam:{courses:[course()],tasks:[T("Workbook p.40",{weight:0.5,due:add(TODAY,-1),late:"penalty",latePen:10,hours:0.75}),T("Chem Unit Test",{type:"Exam",weight:20,due:add(TODAY,1),time:"09:00"})]},
+  bigDueVsExam:{courses:[course()],tasks:[T("Final Portfolio",{weight:40,due:add(TODAY,0),late:"penalty",latePen:5,hours:9}),T("Calc Final Exam",{type:"Exam",weight:25,due:add(TODAY,1),time:"08:00"}),T("Reflection 9",{weight:1,due:add(TODAY,3),hours:1})]},
+  bigDueSqueezed:{courses:[course()],tasks:[T("Final Portfolio",{weight:40,due:add(TODAY,0),late:"penalty",latePen:5,hours:9}),T("Calc Final Exam",{type:"Exam",weight:25,due:add(TODAY,1),time:"08:00"}),T("Psych Exam 4",{type:"Exam",weight:22,due:add(TODAY,2),time:"10:00"}),T("Bio Lab Final",{weight:15,due:add(TODAY,4),hours:6}),T("Stats Project",{weight:20,due:add(TODAY,5),hours:8})]},
   lateOpener:{at:"22:10",courses:[course()],tasks:[T("Reading Check",{weight:0.5,due:add(TODAY,0),hours:0.5}),T("History Unit Test",{type:"Exam",weight:15,due:add(TODAY,1),time:"10:00"})]},
 };
 (async()=>{
