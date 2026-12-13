@@ -15,7 +15,8 @@ function autoState(){
   // Free Gemini for automatic AI when the student has a key, except on Studyboard AI Pro (paid Pro), where their key is only the backup
   // The free weeks' small daily share of Studyboard AI Pro is kept for what the student asks: automatic AI never uses it (their
   // free Gemini key still can)
-  const trialSb = c.provider === "studyboard" && typeof aiProTrial === "function" && aiProTrial();
+  // (Starter AI, chat included in the free weeks, is the same: never anything automatic)
+  const trialSb = c.provider === "studyboard" && ((typeof aiProTrial === "function" && aiProTrial()) || !!c.starter);
   const cfg = (c.provider !== "studyboard" || trialSb) && !c.backup && raw.autoModel !== "default" && c.keys.gemini ? {provider: "gemini", model: "auto", keys: c.keys, key: c.keys.gemini} : c;
   // (Today's Plan uses the app's own ranking then: everything automatic AI adds only shows while it's on, so a once-a-day
   // update would vanish by the next day. It starts with Pro.)
