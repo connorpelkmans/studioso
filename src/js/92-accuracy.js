@@ -885,7 +885,7 @@ hook("boot", () => {
 hook("focus", e => {
   if (e && e.type === "end" && e.mode === "focus" && !e.taskId && !e.courseId && e.minutes && !e.missed) pending({min: e.minutes, at: Date.now(), why: "end"});
 });
-const api = {maybeAskUsual, usualSamples, ACC, time: SBTIME, paceFor, paceFactor, ratioInfo, ratioFor, spreadFor, memo, capScale, wkScale, behind, startNudge, peak, extraBins, underBoost, explain, logTime, early, askState, maybeAskTook, maybeAskLeft, leftDue, leftScan, leftCheckDue, chip: () => chip, on, howHtml, logHtml, formHint, sig: () => (on() ? 1 : 0) + "|" + capScale(), global: () => memo().g};
+const api = {bust: () => { LEARN = null; MEMO.k = ""; }, maybeAskUsual, usualSamples, ACC, time: SBTIME, paceFor, paceFactor, ratioInfo, ratioFor, spreadFor, memo, capScale, wkScale, behind, startNudge, peak, extraBins, underBoost, explain, logTime, early, askState, maybeAskTook, maybeAskLeft, leftDue, leftScan, leftCheckDue, chip: () => chip, on, howHtml, logHtml, formHint, sig: () => (on() ? 1 : 0) + "|" + capScale(), global: () => memo().g};
 window.__sbAcc = Object.assign({state: () => state, showChip: (c, ms) => chipShow(c, ms)}, api);
 return api;
 })();

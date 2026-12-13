@@ -203,8 +203,13 @@ function priorEstimate(t){
   } else if (len.sh) {
     h = k && k.k === "annbib" ? Math.max(h, len.sh + 0.5) : h + len.sh * 0.5; basis += len.basis;
   }
+  // how long this very assignment took classmates (Class Times, off unless turned on): the class's median, pulled a little toward
+  // the guess above; the student's own pace is applied on top of it as on any other guess
+  const ct = typeof window !== "undefined" && window.SBCT ? window.SBCT.classTime(t) : null;
+  if (ct) { h = window.SBCT.blend(h, ct); basis = `${ct.n} classmates took about ${fmtHM(ct.p50)}${ct.p75 > ct.p25 ? ` (most ${fmtHM(ct.p25)} to ${fmtHM(ct.p75)})` : ""}`; }
   return {h: h * dm, basis, k, g: k ? k.g : KIND_GROUP[t.type] || "other", kk: k ? k.k : "t:" + (t.type || "Other")};
 }
+if (window.__SB_TEST) window.__sbPrior = {priorEstimate: t => priorEstimate(t), localEstimate: t => localEstimate(t), parseWorkload: s => parseWorkload(s)};
 const roundEst = h => h < 2 ? Math.max(0.25, Math.round(h * 4) / 4) : Math.round(h * 2) / 2;
 // Kept for the history list in the AI prompt and older callers: how size compares with a typical task of its type
 function sizeOf(t){
