@@ -1141,7 +1141,10 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const DECAY = -0.5, FACTOR = 19 / 81, G = {again: 1, hard: 2, good: 3, easy: 4};
     const clampD = d => Math.min(10, Math.max(1, d));
     const R = (t, s) => Math.pow(1 + FACTOR * t / s, DECAY);
-    const interval = (s, r) => Math.min(3650, Math.max(1, Math.round(s / FACTOR * (Math.pow(r, 1 / DECAY) - 1))));
+    // At most a year between reviews. FSRS would go to 10 years, but a student's cards serve a course and its exams, a year is
+    // already past the next school year's start, and anything longer is an extrapolation far beyond what the card has shown
+    const MAX = 365;
+    const interval = (s, r) => Math.min(MAX, Math.max(1, Math.round(s / FACTOR * (Math.pow(r, 1 / DECAY) - 1))));
     const BOXS = [0.6, 1.2, 3, 7, 14, 30];
     function seed(c){
       if (c.fs && c.fs.s > 0 && c.fs.d >= 1) return {s: Number(c.fs.s), d: Number(c.fs.d)};
@@ -1169,11 +1172,18 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     // Days for each rating from one state, kept Hard < Good < Easy so the choice always matters
     function spread(prev, elapsed, retention){
       const n = k => days(next(prev, k, elapsed), k, retention);
-      const good0 = n("good"), hard = Math.min(n("hard"), good0), good = Math.max(good0, hard + 1);
-      return {again: 0, hard, good, easy: Math.max(n("easy"), good + 1)};
+      let h = n("hard"), g = n("good"), e = n("easy");
+      // Reviewed before it was due (Review Ahead, or a deck studied again with nothing due): the card was only tested over the
+      // days since its last review, so FSRS keeps nearly all of its stability, and Hard would still say months. A Hard there means
+      // it was only just remembered after those few days, so it comes back a little after them: 1.2 times the gap actually tested,
+      // as SM-2 and Anki do with Hard (at least a day). On time, 1.2 times the gap is above what FSRS gives, so this never bites.
+      if (prev && elapsed != null && elapsed < interval(prev.s, retention)) h = Math.min(h, Math.max(1, Math.round(elapsed * 1.2)));
+      // Hard < Good < Easy, all within the year
+      e = Math.max(3, Math.min(MAX, e)); g = Math.max(2, Math.min(g, e - 1)); h = Math.max(1, Math.min(h, g - 1));
+      return {again: 0, hard: h, good: g, easy: e};
     }
     const boxFor = n => n <= 0 ? 0 : n <= 1 ? 1 : n <= 3 ? 2 : n <= 8 ? 3 : n <= 20 ? 4 : 5;
-    return {W, R, interval, seed, next, days, spread, boxFor};
+    return {W, R, MAX, interval, seed, next, days, spread, boxFor};
   })();
   /*FSRS-END*/
   // Smart Review: with Pro every deck reviews on Smart scheduling (FSRS), unless Settings, Study Plan, Flashcards, Review Timing says
@@ -3692,20 +3702,49 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       for (const it of tc.items) {
         if (!it.transform) continue;
         const fh = Math.hypot(it.transform[2], it.transform[3]) || it.height || 0, a = vp.convertToViewportPoint(it.transform[4], it.transform[5]);
-        if (!it.str || !it.str.trim()) { if (it.hasEOL && items.length) items[items.length - 1].eol = true; continue; }
-        items.push({s: it.str, x: a[0] / vp.width, y: (a[1] - fh) / vp.height, w: (it.width || 0) / vp.width, h: fh / vp.height, fh, eol: !!it.hasEOL});
+        if (!it.str || !it.str.trim()) { if (items.length) { if (it.hasEOL) items[items.length - 1].eol = true; if (it.str) items[items.length - 1].sp = true; } continue; }
+        items.push({s: it.str, px: a[0], pw: it.width || 0, x: a[0] / vp.width, y: (a[1] - fh) / vp.height, w: (it.width || 0) / vp.width, h: fh / vp.height, fh, eol: !!it.hasEOL});
       }
       const hs = items.filter(x => x.s.trim().length > 3).map(x => x.fh).sort((a, b) => a - b), body = hs.length ? hs[hs.length >> 1] : 12;
-      // lines into paragraphs: a new one after a bigger gap than a line's, or when the text size changes (a heading)
+      // lines into paragraphs: a new one after a bigger gap than the page's usual one between lines (so a double-spaced essay
+      // stays whole), when the text size changes (a heading), at an indented first line, and where a hanging entry starts
+      const isNew = (it, y) => y != null && Math.abs(it.y + it.h - y) > it.h * 0.5;
+      const gaps = [], starts = []; { let y = null; items.forEach(it => { const b = it.y + it.h; if (y == null || isNew(it, y)) { starts.push(Math.round(it.px)); if (y != null && b > y && it.fh <= body * 1.18) gaps.push(b - y); } y = b; }); }
+      gaps.sort((a, b) => a - b); const pitch = gaps.length >= 3 ? gaps[gaps.length >> 1] : 0;
+      const margins = [...new Set(starts)].filter(x => { const c = starts.filter(v => Math.abs(v - x) <= 1.5).length; return c >= 3 || c >= starts.length * 0.3; }), atMargin = x => margins.some(m => Math.abs(m - x) <= 2);
+      // each line's left and right ends, and how far right the lines of its column reach (the lines that start near where it does)
+      const rows = [], rowOf = []; { let y = null; items.forEach((it, i) => { const b = it.y + it.h; if (y == null || isNew(it, y)) rows.push({x0: it.px, x1: it.px + it.pw}); else { const r = rows[rows.length - 1]; r.x1 = Math.max(r.x1, it.px + it.pw); r.x0 = Math.min(r.x0, it.px); } rowOf[i] = rows.length - 1; y = b; }); }
+      const colRight = (x, em) => rows.reduce((m, r) => Math.abs(r.x0 - x) < em * 8 ? Math.max(m, r.x1) : m, 0);
+      let lineX = null, firstX = 0, lineR = 0, nLines = 0;
       let html = "", para = [], kind = "", lastY = null, lastH = 0;
       const flush = () => { if (para.length) html += `<p class="pdr-tv-p${kind === "h" ? " pdr-tv-h" : ""}">${para.join("")}</p>`; para = []; };
       items.forEach((it, i) => {
         const k = it.fh > body * 1.18 ? "h" : "", base = it.y + it.h;
-        const newLine = lastY != null && Math.abs(base - lastY) > it.h * 0.5;
-        if (lastY == null || k !== kind || (newLine && (base - lastY > Math.max(it.h, lastH) * 1.75 || base < lastY - it.h))) { flush(); kind = k; }
-        else if (para.length && (newLine || items[i - 1].eol) && !/[\s-]$/.test(items[i - 1].s)) para.push(" ");
+        // a small raised or lowered letter (an exponent, a footnote mark) stays on its line, and the next line is measured from the line's own words
+        const tiny = lastY != null && it.fh < body * 0.8 && Math.abs(base - lastY) < lastH * 1.1;
+        const newLine = !tiny && lastY != null && Math.abs(base - lastY) > it.h * 0.5;
+        const far = newLine && (base - lastY > (pitch ? Math.max(pitch * 1.4, Math.max(it.h, lastH) * 1.2) : Math.max(it.h, lastH) * 1.75) || base < lastY - it.h);
+        let turn = false;
+        if (newLine && !far && k === kind && !k && lineX != null) {
+          const dx = it.px - lineX, em = it.fh, right = Math.max(colRight(lineX, em), colRight(it.px, em)), left = Math.min(lineX, it.px), me = rows[rowOf[i]] || {x0: it.px, x1: it.px + it.pw};
+          const cap = /^[\p{Lu}\d"“‘(\[]/u.test(it.s.trim());
+          // an indented first line after lines at the margin; a line back at the margin after a hanging entry's indented ones;
+          // or a line that stopped well short of the right edge at the end of a sentence
+          if (dx > em * 0.9 && dx < em * 8 && atMargin(lineX) && (nLines >= 2 || (lineR < right - em * 3 && /[.!?:"”’)\]]$/.test(items[i - 1].s.trim())))) turn = true;
+          else if (dx < -em * 0.9 && nLines === 1 && lineR < right - em * 3 && !atMargin(lineX)) turn = true;   // a centred title, then the text
+          else if (dx < -em * 0.9 && nLines >= 2 && atMargin(it.px) && lineX - firstX > em * 0.9) turn = true;
+          else if (lineR < right - Math.max(em * 3, (right - left) * 0.15) && /[.!?:"”’)\]]$/.test(items[i - 1].s.trim()) && cap) turn = true;
+          else if (/^[\p{Lu}\d"“‘]/u.test(it.s.trim()) && lineR - left < (right - left) * 0.6 && right - left > em * 12) turn = true;   // a line that short didn't wrap: a name, a date, a heading
+          else if (dx >= em * 8 && !atMargin(it.px) && me.x1 < right - em * 3) turn = true;   // a centred or right-hand line after the text
+        }
+        if (lastY == null || k !== kind || far || turn) { flush(); kind = k; nLines = 0; lineX = null; }
+        else if (para.length && (newLine || items[i - 1].eol || items[i - 1].sp || it.px - (items[i - 1].px + items[i - 1].pw) > it.fh * 0.15) && !/[\s-]$/.test(items[i - 1].s) && !/^\s/.test(it.s)) para.push(" ");
+        // a word broken across two lines reads as one word (not a compound such as English-to-German, which keeps its hyphen)
+        if (newLine && para.length && lineX != null && /\p{Ll}-$/u.test(items[i - 1].s) && /^\p{Ll}/u.test(it.s) && !/-/.test(items[i - 1].s.split(/\s+/).pop().slice(0, -1)) && !/\p{L}-\p{L}/u.test(it.s.split(/\s+/)[0])) items[i - 1].hy = true;
+        if (lineX == null || newLine) { lineX = it.px; if (!nLines) firstX = it.px; nLines++; }
+        lineR = it.px + it.pw;
         para.push(`<span data-i="${i}">${esc(it.s)}</span>`);
-        lastY = base; lastH = it.h;
+        if (!tiny) { lastY = base; lastH = it.h; }
       });
       flush();
       R.tvItems[n - 1] = items;
@@ -3724,14 +3763,16 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       const hs = list.filter(h => h.p === pg.n);
       pg.el.querySelectorAll(".pdr-tv-body .pdr-note").forEach(x => x.remove());
       pg.el.querySelectorAll(".pdr-tv-body span[data-i]").forEach(sp => {
-        const it = items[Number(sp.dataset.i)], L = it.s.length, mark = new Array(L).fill(null);
+        // (a line-break hyphen is kept in the words, so every letter still lines up with the page, but isn't shown)
+        const it = items[Number(sp.dataset.i)], L = it.s.length, V = L - (it.hy ? 1 : 0), mark = new Array(L).fill(null);
         hs.forEach(h => { if (h.m === "n") return; (h.r || []).forEach(r => {
           const ov = Math.min(r[1] + r[3], it.y + it.h) - Math.max(r[1], it.y); if (ov < it.h * 0.4) return;
           for (let c = 0; c < L; c++) { const mid = it.x + it.w * (c + 0.5) / L; if (mid >= r[0] && mid <= r[0] + r[2]) mark[c] = h; }
         }); });
         let out = "", c = 0;
-        while (c < L) { const h = mark[c]; let e = c; while (e < L && mark[e] === h) e++; const t = esc(it.s.slice(c, e));
+        while (c < V) { const h = mark[c]; let e = c; while (e < V && mark[e] === h) e++; const t = esc(it.s.slice(c, e));
           out += h ? `<mark data-h="${esc(h.id)}" class="${h.m ? "m-" + h.m : ""}${h.cm ? " cm" : ""}" style="--h:${markHex(h)}">${t}</mark>` : t; c = e; }
+        if (it.hy) out += '<i class="pdr-tv-hy">-</i>';
         if (sp.innerHTML !== out) sp.innerHTML = out;
       });
       // a comment placed anywhere: its marker before the words at its spot
@@ -4391,6 +4432,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 @media (min-width:761px){ .pdr-sheet:not([data-tv]) .pdr-tvbtn{display:none} }
 .pdr-pages.pdr-tvbox{--pdr-tvz:1;background:var(--surface)}
 .pdr-page.pdr-tv{width:auto;height:auto;margin:0 auto;max-width:42rem;padding:8px 18px 18px;box-sizing:border-box;background:var(--surface);color:var(--ink);box-shadow:none;border-bottom:1px solid var(--line);font:400 calc(17px * var(--pdr-tvz)) / 1.6 Georgia,"Iowan Old Style","Times New Roman",serif;-webkit-user-select:text;user-select:text}
+.pdr-tv-hy{display:none}
 .pdr-tv-n{margin:6px 0 4px;color:var(--muted);font-family:var(--body,system-ui)}
 .pdr-tv-p{margin:0 0 .85em;overflow-wrap:anywhere}
 .pdr-tv-h{font-weight:700;font-size:1.15em;line-height:1.35;margin-top:.4em}

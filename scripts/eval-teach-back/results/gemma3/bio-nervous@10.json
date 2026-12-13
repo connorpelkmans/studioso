@@ -1,0 +1,53 @@
+{
+ "questions": [
+  {
+   "q": "How does the Na/K pump maintain the resting membrane potential?",
+   "source": "S1"
+  },
+  {
+   "q": "Explain how a stronger stimulus affects action potentials based on the all-or-none principle.",
+   "source": "S10"
+  },
+  {
+   "q": "How does the presence of myelin affect the speed of action potential conduction?",
+   "source": "S3"
+  },
+  {
+   "q": "Describe the difference between temporal and spatial summation in terms of synapse firing.",
+   "source": "S6"
+  },
+  {
+   "q": "What is the role of voltage-gated Na+ channels in the process of depolarization?",
+   "source": "S5"
+  },
+  {
+   "q": "How does a stronger stimulus relate to the firing frequency of action potentials?",
+   "source": "S10"
+  },
+  {
+   "q": "What causes the repolarization phase of an action potential?",
+   "source": "S7"
+  },
+  {
+   "q": "How does the relative refractory period change the stimulus needed to fire an action potential?",
+   "source": "S2"
+  },
+  {
+   "q": "What is the primary mechanism by which an action potential is propagated along a myelinated axon?",
+   "source": "S3"
+  },
+  {
+   "q": "How does the movement of K+ ions during the resting state influence the resting membrane potential?",
+   "source": "S13"
+  }
+ ],
+ "_secs": 26,
+ "_usage": {
+  "completion_tokens": 386,
+  "prompt_tokens": 1251,
+  "total_tokens": 1637,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

@@ -121,7 +121,12 @@
 #view:has(> .flip-cs) > .sess-head{width:100%}
 #view:has(> .flip-cs) > .hint-line{text-align:center}
 @media (max-width:639px){
-  #view > .flip[class*="cs-"]:not(.has-img){aspect-ratio:auto;height:clamp(214px,calc(100dvh - 514px),460px)}
+  #view > .flip[class*="cs-"]:not(.has-img){aspect-ratio:auto;height:clamp(180px,calc(100dvh - 560px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),460px)}
+  /* the progress line and the "Nothing is due" note sit close under the header, and the card takes the space they gave up */
+  #view:has(> .flip-cs) > .sess-head{margin-bottom:6px}
+  #view:has(> .flip-cs) > .progress{margin-top:6px;margin-bottom:0}
+  #view:has(> .flip-cs) > .mini{margin-top:8px;margin-bottom:0}
+  #view > .flip-cs{margin-top:10px}
   #view:has(> .flip-cs) > .rate{margin-top:14px}
   #view:has(> .flip-cs) > .rate .rate-btn{min-height:62px}
 }

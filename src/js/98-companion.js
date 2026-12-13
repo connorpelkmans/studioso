@@ -443,7 +443,10 @@
     } catch (e) { return null; }
   };
   const themeKey = id => REG[id] ? id : photoSet(id) ? id : "plain";
-  const setOf = id => { const base = photoSet(id) || (REG[themeKey(id)] || REG.plain || {list: []}).list; return extrasOn() ? base.concat(EXTRA) : base; };
+  // A Founder can take their three City of Gold companions into any theme: they're listed under that theme's own three (not in a
+  // Your Photo theme, whose three are chosen from every theme already). Whoever isn't a Founder sees no change (owns(), 01-style-shop.js)
+  const founderAny = key => key === "cityofgold" || !REG.cityofgold ? [] : REG.cityofgold.list.filter(c => owns("comp", c.id));
+  const setOf = id => { const ph = photoSet(id), base = (ph || (REG[themeKey(id)] || REG.plain || {list: []}).list).concat(ph ? [] : founderAny(themeKey(id))); return extrasOn() ? base.concat(EXTRA) : base; };
   const compTier = c => itemTier("comp", c.id);
   // The plain set: Hilo, Sum and Packy are bought with Studyboard Credits (98-0study-credits.js), and kept for good once bought
   const COMP_PRICE = {"plain-hilo": 200, "plain-sum": 400, "plain-packy": 600};
@@ -460,7 +463,7 @@
     try { decks.forEach(d => { (d.quizzes || []).forEach(r => { if (r && quizPasses(Number(r.score) || 0, Number(r.total) || 0)) q++; }); (d.cards || []).forEach(k => { c += Number(k && k.seen) || 0; }); }); } catch (err) {}
     return {q: Math.max(Number(e.q) || 0, q), c: Math.max(Number(e.c) || 0, c)};
   }
-  const SET_ORDER = ["plain-mochi", "plain-inky", "plain-owl", "plain-hilo", "plain-sum", "plain-packy"];
+  const SET_ORDER = ["plain-mochi", "plain-rubi", "plain-owl", "plain-hilo", "plain-sum", "plain-packy"];
   // its price while it isn't bought yet (0 once it's yours)
   const focusLeft = c => !c || !(c.id in COMP_PRICE) || (SC() && SC().owns(c.id)) ? 0 : COMP_PRICE[c.id];
   /* Grandfathering, once: a plain companion already unlocked the old way (its study goal reached, or with Pro) becomes owned for good,

@@ -1,0 +1,54 @@
+{
+ "fit": "no",
+ "questions": [
+  {
+   "q": "How did the Triangle Shirtwaist Fire lead to new laws?",
+   "source": "S3"
+  },
+  {
+   "q": "How did the Meat Inspection Act and Pure Food and Drug Act change meatpacking?",
+   "source": "S4"
+  },
+  {
+   "q": "How did the 16th and 17th Amendments change the federal government?",
+   "source": "S2"
+  },
+  {
+   "q": "How did Muller v. Oregon use social science data to support a limit on women's work hours?",
+   "source": "S1"
+  },
+  {
+   "q": "How did Jacob Riis's work show NYC tenement conditions?",
+   "source": "S6"
+  },
+  {
+   "q": "How did Jane Addams' Hull House serve immigrants?",
+   "source": "S7"
+  },
+  {
+   "q": "How did the Federal Reserve Act regulate money supply?",
+   "source": "S8"
+  },
+  {
+   "q": "How did the Bull Moose Party affect the GOP vote?",
+   "source": "S5"
+  },
+  {
+   "q": "How did Progressives aim to fix industrialization?",
+   "source": "S9"
+  },
+  {
+   "q": "How did the Progressive Era reformers often exclude certain groups?",
+   "source": "S9"
+  }
+ ],
+ "_secs": 23,
+ "_usage": {
+  "completion_tokens": 370,
+  "prompt_tokens": 1024,
+  "total_tokens": 1394,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

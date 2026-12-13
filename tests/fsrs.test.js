@@ -43,4 +43,15 @@ for (const [prev, el, what] of [[null, 0, "new card"], [lapsed, 0, "relearned th
   ok(x.again === 0 && x.hard >= 1 && x.hard < x.good && x.good < x.easy, what + ": Hard < Good < Easy (" + [x.hard, x.good, x.easy] + ")");
 }
 ok(F.next(lapsed, "easy", 0).s > F.next(lapsed, "good", 0).s && F.next(lapsed, "good", 0).s > F.next(lapsed, "hard", 0).s, "a same-day review still moves stability by the grade");
+// never more than a year (F.MAX), even for a card with huge stability, and still Hard < Good < Easy
+const big = F.spread({s: 900, d: 1}, 900, 0.9);
+ok(big.easy === F.MAX && big.good < big.easy && big.hard < big.good, "at most a year, still in order (" + [big.hard, big.good, big.easy] + ")");
+ok(F.interval(5000, 0.85) === F.MAX, "the interval itself stops at a year");
+// reviewed early: Hard comes back a little after the gap actually tested, not months later; Good and Easy keep what was earned
+const early = F.spread({s: 537.685, d: 1.708}, 10, 0.9);
+ok(early.hard === 12 && early.good >= 300 && early.easy === F.MAX, "an early Hard after 10 days comes back in 12 (" + [early.hard, early.good, early.easy] + ")");
+ok(F.spread({s: 40, d: 5}, 2, 0.9).hard <= 3, "an early Hard two days on comes back within 3 days");
+// on time, the early-review rule never bites: Hard is FSRS's own
+const ot = F.spread(on, F.interval(on.s, 0.9), 0.9);
+ok(ot.hard === Math.min(F.days(F.next(on, "hard", F.interval(on.s, 0.9)), "hard", 0.9), ot.good - 1), "on time, Hard is FSRS's own (" + ot.hard + ")");
 console.log(`fsrs.test: ${n} checks passed`);
