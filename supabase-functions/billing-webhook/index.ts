@@ -146,6 +146,12 @@ function subscriptionState(sub: any, d: Deps, db: Record<string, string> = {}): 
     if (!priceAllowed(d, subPrices(sub), db)) return null;
     // past_due keeps Pro until the paid period (plus a few days) runs out
     const end = periodEnd(sub) * 1000;
+    // Paused until September (create-portal-session, flow: "pause"): the next charge was moved to September 1 and nothing is
+    // charged before it. Pro and Studyboard AI Pro last only to the end of the time already paid for, so the summer isn't free Pro.
+    const resume = Number(sub?.metadata?.sb_pause_resume || 0), paidTo = Number(sub?.metadata?.sb_pause_paid_until || 0);
+    if (status === "trialing" && resume > 0 && paidTo > 0 && Number(sub?.trial_end || 0) === resume) {
+      return { state: "active", pro_until: iso(paidTo * 1000 + GRACE_MS), trial_until: null, will_renew: !sub?.cancel_at_period_end && !sub?.cancel_at, ai: aiOf(d, db, subPrices(sub)) };
+    }
     return {
       state: "active", pro_until: iso(end ? end + GRACE_MS : d.now() + 35 * 86400_000),
       trial_until: status === "trialing" && sub?.trial_end ? iso(Number(sub.trial_end) * 1000) : null,
@@ -258,6 +264,8 @@ async function handleStripe(req: Request, d: Deps, raw: string): Promise<Respons
       const lines = (o.lines?.data || []) as any[];
       const start = Math.min(...lines.map(l => Number(l?.period?.start || 0)).filter(Boolean)) || 0;
       const paid = Number(o.amount_paid) > 0;
+      // The $0 invoice for a pause's free stretch (to September 1) adds no Pro time
+      if (!paid && Number((o.parent?.subscription_details?.metadata || o.subscription_details?.metadata || {}).sb_pause_resume || 0) > 0) return json({ ignored: "paused" });
       if (paid) await appleQueue(d, o, customer, subId, start, end);
       // (a $0 invoice, the start of a period not charged yet, leaves Studyboard AI Pro as it is)
       return done({ ...base, state: "extend", customer, external_id: customer, pro_until: iso(end + GRACE_MS), ai: paid ? aiOf(d, db, linePrices(o)) : undefined,

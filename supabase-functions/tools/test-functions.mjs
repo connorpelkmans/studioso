@@ -758,6 +758,78 @@ await test("portal cancel: stops renewal at the end of the paid period (no refun
   m = mk([{ id: "sub_live", status: "active" }]);
   r = await pt.handle(req({}), m.deps); assert.equal(r.status, 200); assert.equal(m.seen.length + m.posts.length, 0, "without flow: just the billing page");
 });
+await test("pause until September: monthly/quarterly only, spring to mid August; moves the next charge, refunds nothing; check changes nothing; resume; cancel while paused", async () => {
+  const req = (b = {}) => new Request("https://x/functions/v1/create-portal-session", { method: "POST", headers: { authorization: "Bearer jwt", origin: SITE }, body: JSON.stringify(b) });
+  const MAY = Date.UTC(2027, 4, 10), SEP = Date.UTC(2027, 8, 1, 12) / 1000, PAID = Date.UTC(2027, 5, 2) / 1000;
+  const mk = (subs, now = MAY) => {
+    const base = coDeps({ customer: "cus_mine" }), posts = [];
+    const inner = base.deps.fetch;
+    base.deps.now = () => now;
+    base.deps.fetch = async (url, init = {}) => {
+      const u = String(url);
+      if (u.startsWith("https://api.stripe.com/v1/subscriptions?")) return new Response(JSON.stringify({ data: subs }));
+      if (u.startsWith("https://api.stripe.com/v1/subscriptions/")) { posts.push([u, parse(String(init.body))]); return new Response(JSON.stringify({ id: "sub_live" })); }
+      return inner(url, init);
+    };
+    return { ...base, posts };
+  };
+  const month = (n = 1, o = {}) => ({ id: "sub_live", status: "active", items: { data: [{ current_period_end: PAID, price: { recurring: { interval: "month", interval_count: n } } }] }, ...o });
+  // the day it would start again, and when a pause is on offer
+  assert.equal(pt.pauseDate(MAY, PAID, { interval: "month" }), SEP);
+  assert.equal(pt.pauseDate(MAY, PAID, { interval: "year" }), 0, "yearly already covers the summer");
+  assert.equal(pt.pauseDate(Date.UTC(2026, 11, 13), Date.UTC(2027, 0, 2) / 1000, { interval: "month" }), 0, "December: September is too far off");
+  assert.equal(pt.pauseDate(Date.UTC(2027, 7, 25), Date.UTC(2027, 7, 30) / 1000, { interval: "month" }), 0, "late August: too close");
+  assert.equal(pt.pauseDate(MAY, SEP + 86400, { interval: "month" }), 0, "already paid past September 1");
+  // check: says yes, changes nothing
+  let m = mk([month()]);
+  let r = await pt.handle(req({ flow: "pause", check: true }), m.deps), b = await r.json();
+  assert.equal(r.status, 200); assert.deepEqual(b, { can: true, paid_until: new Date(PAID * 1000).toISOString(), resumes_at: new Date(SEP * 1000).toISOString() }); assert.equal(m.posts.length, 0);
+  // pause: one update, the next charge moved to September 1 with no proration (so no refund and no credit)
+  r = await pt.handle(req({ flow: "pause" }), m.deps); b = await r.json();
+  assert.equal(r.status, 200); assert.equal(b.paused, true); assert.equal(b.ends_at, new Date(PAID * 1000).toISOString()); assert.equal(b.resumes_at, new Date(SEP * 1000).toISOString());
+  assert.equal(m.posts.length, 1); assert.equal(m.posts[0][0], "https://api.stripe.com/v1/subscriptions/sub_live");
+  assert.deepEqual(m.posts[0][1], { trial_end: String(SEP), proration_behavior: "none", "metadata[sb_pause_resume]": String(SEP), "metadata[sb_pause_paid_until]": String(PAID) });
+  m = mk([month(3)]); assert.equal((await (await pt.handle(req({ flow: "pause", check: true }), m.deps)).json()).can, true, "quarterly too");
+  // not on offer: yearly, a plan not charged yet, one already cancelling, no plan, the wrong time of year
+  for (const subs of [[month(1, { items: { data: [{ current_period_end: PAID, price: { recurring: { interval: "year" } } }] } })], [month(1, { status: "trialing" })], [month(1, { cancel_at_period_end: true })], []]) {
+    m = mk(subs);
+    assert.deepEqual(await (await pt.handle(req({ flow: "pause", check: true }), m.deps)).json(), { can: false });
+    r = await pt.handle(req({ flow: "pause" }), m.deps); assert.equal(r.status, 409); assert.equal((await r.json()).error, "cannot_pause"); assert.equal(m.posts.length, 0);
+  }
+  m = mk([month()], Date.UTC(2026, 11, 13)); assert.equal((await (await pt.handle(req({ flow: "pause", check: true }), m.deps)).json()).can, false);
+  // resume: charged and started again now; only a paused plan
+  const paused = month(1, { status: "trialing", trial_end: SEP, metadata: { sb_pause_resume: String(SEP), sb_pause_paid_until: String(PAID) } });
+  m = mk([paused]);
+  r = await pt.handle(req({ flow: "resume" }), m.deps); assert.equal(r.status, 200); assert.equal((await r.json()).resumed, true);
+  assert.deepEqual(m.posts[0][1], { trial_end: "now", proration_behavior: "none", "metadata[sb_pause_resume]": "", "metadata[sb_pause_paid_until]": "" });
+  m = mk([month()]); r = await pt.handle(req({ flow: "resume" }), m.deps); assert.equal(r.status, 409); assert.equal(m.posts.length, 0);
+  m = mk([month(1, { status: "trialing", trial_end: SEP })]); r = await pt.handle(req({ flow: "resume" }), m.deps); assert.equal(r.status, 409, "an ordinary free trial is not a pause");
+  // cancel while paused: never charged in September, and Pro ends with the time paid for (not on September 1)
+  m = mk([paused]);
+  r = await pt.handle(req({ flow: "cancel" }), m.deps); b = await r.json();
+  assert.equal(r.status, 200); assert.deepEqual(m.posts[0][1], { cancel_at_period_end: "true" }); assert.equal(b.ends_at, new Date(PAID * 1000).toISOString());
+});
+await test("stripe webhook: a paused plan keeps Pro only to the end of the paid time; its $0 invoice adds nothing; September's payment starts it again", async () => {
+  const SEP = S + 100 * 86400, PAID = S + 20 * 86400;
+  const sub = (o = {}) => ({ customer: "cus_1", status: "trialing", trial_end: SEP, current_period_end: SEP, metadata: { uid: UID, sb_pause_resume: String(SEP), sb_pause_paid_until: String(PAID) }, ...o });
+  let { deps, applied } = whDeps();
+  await wh.handle(await stripeReq({ id: "evt_p1", type: "customer.subscription.updated", created: S, data: { object: sub() } }), deps);
+  assert.equal(applied[0].state, "active"); assert.equal(applied[0].trial_until, null, "not a free trial: no Pro over the summer");
+  assert.equal(Date.parse(applied[0].pro_until) < SEP * 1000, true); assert.equal(Date.parse(applied[0].pro_until) >= PAID * 1000, true);
+  assert.equal(applied[0].will_renew, true); assert.equal(applied[0].ai, true, "Studyboard AI Pro stays for the time paid for");
+  ({ deps, applied } = whDeps());
+  await wh.handle(await stripeReq({ id: "evt_p2", type: "customer.subscription.updated", created: S, data: { object: sub({ cancel_at_period_end: true }) } }), deps);
+  assert.equal(applied[0].will_renew, false, "cancelled while paused");
+  ({ deps, applied } = whDeps());
+  await wh.handle(await stripeReq({ id: "evt_p3", type: "invoice.paid", created: S, data: { object: { customer: "cus_1", subscription: "sub_1", amount_paid: 0, parent: { subscription_details: { subscription: "sub_1", metadata: { sb_pause_resume: String(SEP) } } }, lines: { data: [{ period: { end: SEP } }] } } } }), deps);
+  assert.equal(applied.length, 0, "the pause's $0 invoice extends nothing");
+  await wh.handle(await stripeReq({ id: "evt_p4", type: "invoice.paid", created: S, data: { object: { customer: "cus_1", subscription: "sub_1", amount_paid: 699, parent: { subscription_details: { subscription: "sub_1", metadata: { sb_pause_resume: String(SEP) } } }, lines: { data: [{ period: { end: SEP + 30 * 86400 } }] } } } }), deps);
+  assert.equal(applied[0].state, "extend"); assert.equal(applied[0].paid, true, "September's real payment counts");
+  // an ordinary trial (a locked-in offer) is unchanged
+  ({ deps, applied } = whDeps());
+  await wh.handle(await stripeReq({ id: "evt_p5", type: "customer.subscription.updated", created: S, data: { object: sub({ metadata: { uid: UID } }) } }), deps);
+  assert.equal(applied[0].trial_until, new Date(SEP * 1000).toISOString()); assert.equal(applied[0].ai, false);
+});
 
 // -- delete-account
 function delDeps(o = {}) {
