@@ -73,7 +73,7 @@ Students earn credits for real work, scaled to how hard it is (about one credit 
 
 Only Pro items can be bought with Bucks. Free items can't, and companion accessories are bought with earned Studyboard Credits instead. A companion opens its Theme Collection. A pin, sticker pack or flashcard style that belongs to a collection also points to the whole collection.
 
-### Bucks Packs (Stripe product "Studyboard Credits", `prod_VdRSF2ExXrjwfx`, live; rename it to "Studyboard Bucks" in Stripe)
+### Bucks Packs (Stripe product "Studyboard Bucks", `prod_VdRSF2ExXrjwfx`, live)
 
 | Pack | Price | Stripe price id | Lookup key |
 |---|---|---|---|
@@ -125,7 +125,7 @@ The price ids live in Supabase, in `studyboard_credit_packs`, not in secrets. Th
 
 ### Still To Do (Owner)
 
-- **For the Bucks rename:** run `supabase-bucks.sql` (renames the pack labels), rename the Stripe product "Studyboard Credits" to "Studyboard Bucks" (Dashboard, Product catalog) so the checkout page and receipts match, and redeploy `create-checkout` (its payment description now says Bucks).
+- **The Bucks rename is done (Dec 13, 2026):** the pack labels in the live database say Bucks (what `supabase-bucks.sql` does), the Stripe product is named "Studyboard Bucks", and `create-checkout`'s payment description says Bucks.
 
 0. **Turn on map styles and Build Your Look bundles:** run `supabase-credits-bundle.sql` in the SQL Editor (after `supabase-credits.sql`). It lets concept map styles be sold (kind `cm`, 100 credits) and adds `studyboard_buy_bundle(theme, items)`: the theme with its Collection plus up to 5 flashcard styles, pins or map styles (note shapes are sold on their own), for the Collection price. Until it's run, the app says bundles aren't available yet and still sells the Collection and each piece.
 0. **Turn on Signature Sets:** run `supabase-credits-sets.sql` (after `supabase-credits-bundle.sql`). It lets companion accessory sets be sold (kind `aset`, 100 credits). Until it's run, buying a set with Bucks answers that it can't be bought; Pro still gets every set.

@@ -34,10 +34,10 @@ create table if not exists public.studyboard_credit_item_prices (
 -- (The insert is further down, after the kind check is widened on databases made before 'note' and 'cm' existed.)
 -- Live Stripe prices (product "Studyboard Credits", prod_VdRSF2ExXrjwfx)
 insert into public.studyboard_credit_packs (pack_id, credits, price_cents, stripe_price_id, label, badge, sort) values
-  ('credits_100', 100, 99, 'price_1UcAZKFT8I9EapuBLOohFJvw', '100 Credits', null, 1),
-  ('credits_300', 300, 299, 'price_1UcAZNFT8I9EapuBiN4qzG5b', '300 Credits', null, 2),
-  ('credits_600', 600, 499, 'price_1UcAZPFT8I9EapuBOW9petbt', '600 Credits', '20% Bonus', 3),
-  ('credits_1300', 1300, 999, 'price_1UcAZRFT8I9EapuBSieDVJKC', '1,300 Credits', 'Best Value', 4)
+  ('credits_100', 100, 99, 'price_1UcAZKFT8I9EapuBLOohFJvw', '100 Bucks', null, 1),
+  ('credits_300', 300, 299, 'price_1UcAZNFT8I9EapuBiN4qzG5b', '300 Bucks', null, 2),
+  ('credits_600', 600, 499, 'price_1UcAZPFT8I9EapuBOW9petbt', '600 Bucks', '20% Bonus', 3),
+  ('credits_1300', 1300, 999, 'price_1UcAZRFT8I9EapuBSieDVJKC', '1,300 Bucks', 'Best Value', 4)
 on conflict (pack_id) do nothing;
 
 /* ---------- Per account ---------- */
