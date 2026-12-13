@@ -163,7 +163,7 @@ function COMP_SET_ITEMS(K){
       <g transform="translate(10 -15)">${A("spin", gear(4.8, 8, BRASS, .3), "animation-duration:6s")}</g><g transform="translate(13.6 -9.4)">${A("spinr", gear(2.8, 6, BRASS_D, .34), "animation-duration:3.5s")}</g>
       <path d="M-18 1Q-18 -3.2 -10 -2.2Q0 0 10 -2.2Q18 -3.2 18 1Q18 5 0 5Q-18 5 -18 1Z" ${WF} ${OUT(2.4)}/>`},
     // Cyber: a headset arching over the head, glowing fins and ear pieces
-    {id: "set-synthset", name: "Synth Headset", def: "#2B2D3A", anim: true, icon: [4, .9], art: () =>
+    {id: "set-synthset", name: "Synth Headset", def: "#2B2D3A", anim: true, icon: [4, .9], lift: {"valentines-heart": -2}, art: () =>
       // the arch rests on the crown (the band's line, y 0 to 4) and comes down the sides to cups level with the top of the face
       `${line2("M-16.4 8Q-17.6 -6.6 0 -6.8Q17.6 -6.6 16.4 8", 3, "style=\"stroke:var(--cp-wear,#2B2D3A)\"")}<path d="M-12.6 -1.6Q-11 -4.8 0 -5Q11 -4.8 12.6 -1.6" fill="none" stroke="#3CF2FF" stroke-width=".9" stroke-linecap="round" opacity=".9"/>
       ${[-1, 1].map(s => `<g transform="scale(${s} 1)"><path d="M5.4 -6.2L9.4 -14L10.4 -5.4Z" fill="#1E1B26" ${OUT(1.3)}/>${A("glow", `<path d="M6.8 -6.6L9.2 -11L9.6 -6.4Z" fill="#FF3CAC"/>`, s > 0 ? "animation-delay:-1.1s" : "")}<rect x="13.4" y="3.2" width="6.4" height="10.4" rx="3" ${WF} ${OUT(1.8)}/><rect x="15.2" y="5.2" width="2.8" height="6.4" rx="1.4" fill="#3CF2FF"/>${A("glow", `<rect x="14.4" y="4.4" width="4.4" height="8" rx="2.2" fill="#3CF2FF" opacity=".6"/>`)}</g>`).join("")}`},
@@ -179,7 +179,7 @@ function COMP_SET_ITEMS(K){
       <path d="M-16 -.4Q0 -4.4 16 -.4V3Q0 -1 -16 3Z" ${WF} ${OUT(2)}/>${[-11, -5.5, 5.5, 11].map(x => `<circle cx="${x}" cy="${f(.4 + Math.abs(x) * .06)}" r="1.1" fill="#B57BFF" ${OUT(.6)}/>`).join("")}
       <g>${A("swing", `<path d="M0 1V5" stroke="${GOLD_D}" stroke-width=".9"/><path d="M0 4.6L2.2 7.6L0 11L-2.2 7.6Z" fill="#7A5BFF" ${OUT(1.1)}/><path d="M-.7 6.8L0 5.8" stroke="#fff" stroke-width=".7"/>`, "animation-duration:2.4s")}</g>`},
     // Pharaoh: the striped nemes with lappets and a cobra on the brow
-    {id: "set-nemes", name: "Nemes Headdress", def: "#2E5AAC", icon: [6, .7], art: () => {
+    {id: "set-nemes", name: "Nemes Headdress", def: "#2E5AAC", icon: [6, .7], lift: {"valentines-heart": -5}, art: () => {
       const N = "M-15 1C-16 -10 -9 -17 0 -17S16 -10 15 1L20 16Q17 18 13.6 16.6L12 5Q0 2.4 -12 5L-13.6 16.6Q-17 18 -20 16Z";
       let st = ""; for (let y = -16; y < 18; y += 3.2) st += `<path d="M-30 ${f(y)}Q0 ${f(y - 4)} 30 ${f(y)}" stroke="${GOLD}" stroke-width="1.6" fill="none"/>`;
       return `<clipPath id="cpsNem"><path d="${N}"/></clipPath><path d="${N}" ${WF}/><g clip-path="url(#cpsNem)">${st}</g><path d="${N}" fill="none" ${OUT(2.4)}/>
