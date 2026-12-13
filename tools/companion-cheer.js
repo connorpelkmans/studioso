@@ -46,7 +46,7 @@ function squeeze([x, y], s, w) { const d = 5.2 * s; return `<path d="M${x - d} $
 function mouth(id) {
   if (id === "plain-owl") return `<path d="M55.6 69.5L64.4 69.5L60 79Z" fill="${INK}"/><path d="M58 75.6Q60 73.8 62 75.6L60 78.6Z" fill="#FF8FA8"/>
     <path d="M54.5 67.5Q60 65.3 65.5 67.5L60 72.6Z" fill="#F7B24A" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M57.6 75.4L62.4 75.4L60 80Z" fill="#E08E2B" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>`;
-  if (id === "plain-mochi") return `<path d="M52.6 80.4Q60 83.6 67.4 80.4Q67 93.4 60 93.4Q53 93.4 52.6 80.4Z" fill="${INK}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M55.4 89.6Q60 85.4 64.6 89.6Q60 93 55.4 89.6Z" fill="#FF8FA8"/>`;
+  if (id === "plain-mochi") return `<path d="M52.6 80.4Q60 83.6 67.4 80.4Q66.8 91.8 60 91.8Q53.2 91.8 52.6 80.4Z" fill="${INK}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M55.6 88.4Q60 84.6 64.4 88.4Q60 91.4 55.6 88.4Z" fill="#FF8FA8"/>`;
   const y = 68.6;
   return `<path d="M53.6 ${y}Q60 ${y - 1} 66.4 ${y}Q66 ${y + 9.8} 60 ${y + 9.8}Q54 ${y + 9.8} 53.6 ${y}Z" fill="${INK}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><path d="M56 ${y + 7}Q60 ${y + 3.6} 64 ${y + 7}Q60 ${y + 9.6} 56 ${y + 7}Z" fill="#FF8FA8"/>`;
 }
