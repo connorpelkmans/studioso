@@ -101239,20 +101239,47 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       for (const it of tc.items) {
         if (!it.transform) continue;
         const fh = Math.hypot(it.transform[2], it.transform[3]) || it.height || 0, a = vp.convertToViewportPoint(it.transform[4], it.transform[5]);
-        if (!it.str || !it.str.trim()) { if (it.hasEOL && items.length) items[items.length - 1].eol = true; continue; }
-        items.push({s: it.str, x: a[0] / vp.width, y: (a[1] - fh) / vp.height, w: (it.width || 0) / vp.width, h: fh / vp.height, fh, eol: !!it.hasEOL});
+        if (!it.str || !it.str.trim()) { if (items.length) { if (it.hasEOL) items[items.length - 1].eol = true; if (it.str) items[items.length - 1].sp = true; } continue; }
+        items.push({s: it.str, px: a[0], pw: it.width || 0, x: a[0] / vp.width, y: (a[1] - fh) / vp.height, w: (it.width || 0) / vp.width, h: fh / vp.height, fh, eol: !!it.hasEOL});
       }
       const hs = items.filter(x => x.s.trim().length > 3).map(x => x.fh).sort((a, b) => a - b), body = hs.length ? hs[hs.length >> 1] : 12;
-      // lines into paragraphs: a new one after a bigger gap than a line's, or when the text size changes (a heading)
+      // lines into paragraphs: a new one after a bigger gap than the page's usual one between lines (so a double-spaced essay
+      // stays whole), when the text size changes (a heading), at an indented first line, and where a hanging entry starts
+      const isNew = (it, y) => y != null && Math.abs(it.y + it.h - y) > it.h * 0.5;
+      const gaps = [], starts = []; { let y = null; items.forEach(it => { const b = it.y + it.h; if (y == null || isNew(it, y)) { starts.push(Math.round(it.px)); if (y != null && b > y && it.fh <= body * 1.18) gaps.push(b - y); } y = b; }); }
+      gaps.sort((a, b) => a - b); const pitch = gaps.length >= 3 ? gaps[gaps.length >> 1] : 0;
+      const margins = [...new Set(starts)].filter(x => { const c = starts.filter(v => Math.abs(v - x) <= 1.5).length; return c >= 3 || c >= starts.length * 0.3; }), atMargin = x => margins.some(m => Math.abs(m - x) <= 2);
+      // each line's left and right ends, and how far right the lines of its column reach (the lines that start near where it does)
+      const rows = [], rowOf = []; { let y = null; items.forEach((it, i) => { const b = it.y + it.h; if (y == null || isNew(it, y)) rows.push({x0: it.px, x1: it.px + it.pw}); else { const r = rows[rows.length - 1]; r.x1 = Math.max(r.x1, it.px + it.pw); r.x0 = Math.min(r.x0, it.px); } rowOf[i] = rows.length - 1; y = b; }); }
+      const colRight = (x, em) => rows.reduce((m, r) => Math.abs(r.x0 - x) < em * 8 ? Math.max(m, r.x1) : m, 0);
+      let lineX = null, firstX = 0, lineR = 0, nLines = 0;
       let html = "", para = [], kind = "", lastY = null, lastH = 0;
       const flush = () => { if (para.length) html += `<p class="pdr-tv-p${kind === "h" ? " pdr-tv-h" : ""}">${para.join("")}</p>`; para = []; };
       items.forEach((it, i) => {
         const k = it.fh > body * 1.18 ? "h" : "", base = it.y + it.h;
-        const newLine = lastY != null && Math.abs(base - lastY) > it.h * 0.5;
-        if (lastY == null || k !== kind || (newLine && (base - lastY > Math.max(it.h, lastH) * 1.75 || base < lastY - it.h))) { flush(); kind = k; }
-        else if (para.length && (newLine || items[i - 1].eol) && !/[\s-]$/.test(items[i - 1].s)) para.push(" ");
+        // a small raised or lowered letter (an exponent, a footnote mark) stays on its line, and the next line is measured from the line's own words
+        const tiny = lastY != null && it.fh < body * 0.8 && Math.abs(base - lastY) < lastH * 1.1;
+        const newLine = !tiny && lastY != null && Math.abs(base - lastY) > it.h * 0.5;
+        const far = newLine && (base - lastY > (pitch ? Math.max(pitch * 1.4, Math.max(it.h, lastH) * 1.2) : Math.max(it.h, lastH) * 1.75) || base < lastY - it.h);
+        let turn = false;
+        if (newLine && !far && k === kind && !k && lineX != null) {
+          const dx = it.px - lineX, em = it.fh, right = Math.max(colRight(lineX, em), colRight(it.px, em)), left = Math.min(lineX, it.px), me = rows[rowOf[i]] || {x0: it.px, x1: it.px + it.pw};
+          const cap = /^[\p{Lu}\d"“‘(\[]/u.test(it.s.trim());
+          // an indented first line after lines at the margin; a line back at the margin after a hanging entry's indented ones;
+          // or a line that stopped well short of the right edge at the end of a sentence
+          if (dx > em * 0.9 && dx < em * 8 && atMargin(lineX) && (nLines >= 2 || (lineR < right - em * 3 && /[.!?:"”’)\]]$/.test(items[i - 1].s.trim())))) turn = true;
+          else if (dx < -em * 0.9 && nLines === 1 && lineR < right - em * 3 && !atMargin(lineX)) turn = true;   // a centred title, then the text
+          else if (dx < -em * 0.9 && nLines >= 2 && atMargin(it.px) && lineX - firstX > em * 0.9) turn = true;
+          else if (lineR < right - Math.max(em * 3, (right - left) * 0.15) && /[.!?:"”’)\]]$/.test(items[i - 1].s.trim()) && cap) turn = true;
+          else if (/^[\p{Lu}\d"“‘]/u.test(it.s.trim()) && lineR - left < (right - left) * 0.6 && right - left > em * 12) turn = true;   // a line that short didn't wrap: a name, a date, a heading
+          else if (dx >= em * 8 && !atMargin(it.px) && me.x1 < right - em * 3) turn = true;   // a centred or right-hand line after the text
+        }
+        if (lastY == null || k !== kind || far || turn) { flush(); kind = k; nLines = 0; lineX = null; }
+        else if (para.length && (newLine || items[i - 1].eol || items[i - 1].sp || it.px - (items[i - 1].px + items[i - 1].pw) > it.fh * 0.15) && !/[\s-]$/.test(items[i - 1].s) && !/^\s/.test(it.s)) para.push(" ");
+        if (lineX == null || newLine) { lineX = it.px; if (!nLines) firstX = it.px; nLines++; }
+        lineR = it.px + it.pw;
         para.push(`<span data-i="${i}">${esc(it.s)}</span>`);
-        lastY = base; lastH = it.h;
+        if (!tiny) { lastY = base; lastH = it.h; }
       });
       flush();
       R.tvItems[n - 1] = items;
@@ -108697,14 +108724,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       else { if (E.ed) commit(); E.sel = e.id; repaint(); bar(); }
       return;
     }
-    if (E.ed) {
-      const k = E.ed.e.k; commit(); if (!E || E.ed) return;
-      // Add Text with a mouse or pen: a click on a clear spot finishes this box and starts the next one there (a name, then a date,
-      // then an answer). A touch only finishes, so tapping away puts the keyboard down
-      const next = E.tool === "add" && k === "n" && lastPtr !== "touch" && !ev.target.closest(".pde-e");
-      if (!next && (k === "n" || E.tool === "add")) return;
-      if (next) { E.sel = null; }
-    }
+    // clicking away from a text box finishes it, without starting another
+    if (E.ed) { const k = E.ed.e.k; commit(); if (E && E.ed) return; if (k === "n" || E.tool === "add") return; }
     const [x, y] = toPdf(pg, at.x, at.y), r = level(pg, x, y);
     if (E.place && E.place.text != null) {
       // a Quick Fill detail: a text box where you click, the size of the text near it
@@ -108988,7 +109009,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     // in Read and Mark Up, a panel (Contents, Ask, Study, Turn In…) sits beside the page like Highlights on a wide screen, and the page shrinks to fit; Edit's panels and Compare stay over the pages
     const dock = !E.on && (!/\bpages\b/.test(cls || "") || /\bask\b/.test(cls || ""));
     const el = document.createElement("div"); el.className = "pde-panel " + (cls || "") + (dock ? " side" : ""); el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", String(!dock)); el.innerHTML = html;
-    if (!swap) el.classList.add("pde-in");   // one panel taking another's place doesn't slide in again
+    if (!swap) { el.classList.add("pde-in"); el.addEventListener("animationend", ev => { if (ev.target === el) el.classList.remove("pde-in"); }); }   // one panel taking another's place doesn't slide in again
     main.appendChild(el); E.panel = el; if (E.on) bar();
     main.classList.toggle("with-panel", dock);
     if (dock && P.readerSideOff) P.readerSideOff();
@@ -109292,7 +109313,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const hinted = !!lsGet(K_HINT); if (n && !hinted) lsSet(K_HINT, 1);
     const T = tapWord(), drag = E.tool === "mark" && !e && SHAPES.find(x => x[0] === E.shape && !["check", "cross", "dot"].includes(x[0]));
     // how to finish typing where Enter makes a new line, and what a picked text box can do
-    const finish = typing && e.k !== "t" ? (tap ? "Tap away from it to finish" : e.k === "n" && E.tool === "add" ? `${MACK === "⌘" ? "⌘" : "Ctrl+"}Enter to finish, or click where the next text goes` : `${MACK === "⌘" ? "⌘" : "Ctrl+"}Enter or click away to finish`) : "";
+    const finish = typing && e.k !== "t" ? (tap ? "Tap away from it to finish" : `${MACK === "⌘" ? "⌘" : "Ctrl+"}Enter or click away to finish`) : "";
     return E.locked ? "This PDF is locked (encrypted), so it can't be edited here."
       : E.scanHint ? "This page is a scan: a picture of its words. Recognize Text turns them into text you can change."
       : E.place ? (E.place.text != null ? `${T} where “${E.place.text}” goes` : E.place.sig ? `${T} the line your signature goes on` : E.place.eq ? `${T} where the equation goes` : `${T} where the picture goes`)
@@ -109359,7 +109380,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     if (!E.on) { if (b) b.remove(); return; }
     const ae = document.activeElement, focusId = ae && b && b.contains(ae) ? ae.id || ae.dataset.act + (ae.dataset.id || "") : "", caret = ae && ae.id && /^pdeFind/.test(ae.id) ? ae.selectionStart : null;
     const fresh = !b;
-    if (!b) { b = document.createElement("div"); b.className = "pde-bar sm-skip"; b.setAttribute("role", "toolbar"); b.setAttribute("aria-label", "Edit PDF"); sheet.querySelector(".pdr-bar").after(b); b.classList.add("pde-in"); }
+    if (!b) { b = document.createElement("div"); b.className = "pde-bar sm-skip"; b.setAttribute("role", "toolbar"); b.setAttribute("aria-label", "Edit PDF"); sheet.querySelector(".pdr-bar").after(b); b.classList.add("pde-in"); b.addEventListener("animationend", ev => { if (ev.target === b) b.classList.remove("pde-in"); }); }
     // the pages stay put under the pointer even if the bar's height changes
     const pgs = $("#pdrPages"), y0 = pgs ? pgs.getBoundingClientRect().top : 0;
     b.classList.toggle("compact", !!E.compact); b.classList.toggle("paneled", !!E.panel);
@@ -110930,10 +110951,11 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
 @keyframes pdeIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @keyframes pdePop{from{opacity:0;transform:translateY(-4px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes pdeFade{from{opacity:0}to{opacity:1}}
-.pde-bar.pde-in{animation:pdeIn .18s cubic-bezier(.2,.8,.2,1) both}
+/* (no fill: an animation that stays applied would keep the bar a layer of its own, and its menu would open under the page) */
+.pde-bar.pde-in{animation:pdeIn .18s cubic-bezier(.2,.8,.2,1)}
 .pde-menu.pde-pop{animation:pdePop .14s cubic-bezier(.2,.8,.2,1) both;transform-origin:top left}
 .pde-sub.pde-subin > :not(#pdeMsg){animation:pdeFade .16s ease both}
-.pde-panel.pde-in{animation:pdeIn .2s cubic-bezier(.2,.8,.2,1) both}
+.pde-panel.pde-in{animation:pdeIn .2s cubic-bezier(.2,.8,.2,1)}
 .pde-panel.side.pde-in{animation-name:pdeFade}
 .pde-hover{transition:opacity .1s ease}
 .pde-bar .btn,.pde-bar .icon-btn,.pde-mi,.pde-col,.pde-tab,.pde-card,.pde-sigpick,.pde-sigstyle{transition:background-color .12s ease,border-color .12s ease,color .12s ease,box-shadow .12s ease,transform .12s ease}

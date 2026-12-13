@@ -3702,20 +3702,47 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       for (const it of tc.items) {
         if (!it.transform) continue;
         const fh = Math.hypot(it.transform[2], it.transform[3]) || it.height || 0, a = vp.convertToViewportPoint(it.transform[4], it.transform[5]);
-        if (!it.str || !it.str.trim()) { if (it.hasEOL && items.length) items[items.length - 1].eol = true; continue; }
-        items.push({s: it.str, x: a[0] / vp.width, y: (a[1] - fh) / vp.height, w: (it.width || 0) / vp.width, h: fh / vp.height, fh, eol: !!it.hasEOL});
+        if (!it.str || !it.str.trim()) { if (items.length) { if (it.hasEOL) items[items.length - 1].eol = true; if (it.str) items[items.length - 1].sp = true; } continue; }
+        items.push({s: it.str, px: a[0], pw: it.width || 0, x: a[0] / vp.width, y: (a[1] - fh) / vp.height, w: (it.width || 0) / vp.width, h: fh / vp.height, fh, eol: !!it.hasEOL});
       }
       const hs = items.filter(x => x.s.trim().length > 3).map(x => x.fh).sort((a, b) => a - b), body = hs.length ? hs[hs.length >> 1] : 12;
-      // lines into paragraphs: a new one after a bigger gap than a line's, or when the text size changes (a heading)
+      // lines into paragraphs: a new one after a bigger gap than the page's usual one between lines (so a double-spaced essay
+      // stays whole), when the text size changes (a heading), at an indented first line, and where a hanging entry starts
+      const isNew = (it, y) => y != null && Math.abs(it.y + it.h - y) > it.h * 0.5;
+      const gaps = [], starts = []; { let y = null; items.forEach(it => { const b = it.y + it.h; if (y == null || isNew(it, y)) { starts.push(Math.round(it.px)); if (y != null && b > y && it.fh <= body * 1.18) gaps.push(b - y); } y = b; }); }
+      gaps.sort((a, b) => a - b); const pitch = gaps.length >= 3 ? gaps[gaps.length >> 1] : 0;
+      const margins = [...new Set(starts)].filter(x => { const c = starts.filter(v => Math.abs(v - x) <= 1.5).length; return c >= 3 || c >= starts.length * 0.3; }), atMargin = x => margins.some(m => Math.abs(m - x) <= 2);
+      // each line's left and right ends, and how far right the lines of its column reach (the lines that start near where it does)
+      const rows = [], rowOf = []; { let y = null; items.forEach((it, i) => { const b = it.y + it.h; if (y == null || isNew(it, y)) rows.push({x0: it.px, x1: it.px + it.pw}); else { const r = rows[rows.length - 1]; r.x1 = Math.max(r.x1, it.px + it.pw); r.x0 = Math.min(r.x0, it.px); } rowOf[i] = rows.length - 1; y = b; }); }
+      const colRight = (x, em) => rows.reduce((m, r) => Math.abs(r.x0 - x) < em * 8 ? Math.max(m, r.x1) : m, 0);
+      let lineX = null, firstX = 0, lineR = 0, nLines = 0;
       let html = "", para = [], kind = "", lastY = null, lastH = 0;
       const flush = () => { if (para.length) html += `<p class="pdr-tv-p${kind === "h" ? " pdr-tv-h" : ""}">${para.join("")}</p>`; para = []; };
       items.forEach((it, i) => {
         const k = it.fh > body * 1.18 ? "h" : "", base = it.y + it.h;
-        const newLine = lastY != null && Math.abs(base - lastY) > it.h * 0.5;
-        if (lastY == null || k !== kind || (newLine && (base - lastY > Math.max(it.h, lastH) * 1.75 || base < lastY - it.h))) { flush(); kind = k; }
-        else if (para.length && (newLine || items[i - 1].eol) && !/[\s-]$/.test(items[i - 1].s)) para.push(" ");
+        // a small raised or lowered letter (an exponent, a footnote mark) stays on its line, and the next line is measured from the line's own words
+        const tiny = lastY != null && it.fh < body * 0.8 && Math.abs(base - lastY) < lastH * 1.1;
+        const newLine = !tiny && lastY != null && Math.abs(base - lastY) > it.h * 0.5;
+        const far = newLine && (base - lastY > (pitch ? Math.max(pitch * 1.4, Math.max(it.h, lastH) * 1.2) : Math.max(it.h, lastH) * 1.75) || base < lastY - it.h);
+        let turn = false;
+        if (newLine && !far && k === kind && !k && lineX != null) {
+          const dx = it.px - lineX, em = it.fh, right = Math.max(colRight(lineX, em), colRight(it.px, em)), left = Math.min(lineX, it.px), me = rows[rowOf[i]] || {x0: it.px, x1: it.px + it.pw};
+          const cap = /^[\p{Lu}\d"“‘(\[]/u.test(it.s.trim());
+          // an indented first line after lines at the margin; a line back at the margin after a hanging entry's indented ones;
+          // or a line that stopped well short of the right edge at the end of a sentence
+          if (dx > em * 0.9 && dx < em * 8 && atMargin(lineX) && (nLines >= 2 || (lineR < right - em * 3 && /[.!?:"”’)\]]$/.test(items[i - 1].s.trim())))) turn = true;
+          else if (dx < -em * 0.9 && nLines === 1 && lineR < right - em * 3 && !atMargin(lineX)) turn = true;   // a centred title, then the text
+          else if (dx < -em * 0.9 && nLines >= 2 && atMargin(it.px) && lineX - firstX > em * 0.9) turn = true;
+          else if (lineR < right - Math.max(em * 3, (right - left) * 0.15) && /[.!?:"”’)\]]$/.test(items[i - 1].s.trim()) && cap) turn = true;
+          else if (/^[\p{Lu}\d"“‘]/u.test(it.s.trim()) && lineR - left < (right - left) * 0.6 && right - left > em * 12) turn = true;   // a line that short didn't wrap: a name, a date, a heading
+          else if (dx >= em * 8 && !atMargin(it.px) && me.x1 < right - em * 3) turn = true;   // a centred or right-hand line after the text
+        }
+        if (lastY == null || k !== kind || far || turn) { flush(); kind = k; nLines = 0; lineX = null; }
+        else if (para.length && (newLine || items[i - 1].eol || items[i - 1].sp || it.px - (items[i - 1].px + items[i - 1].pw) > it.fh * 0.15) && !/[\s-]$/.test(items[i - 1].s) && !/^\s/.test(it.s)) para.push(" ");
+        if (lineX == null || newLine) { lineX = it.px; if (!nLines) firstX = it.px; nLines++; }
+        lineR = it.px + it.pw;
         para.push(`<span data-i="${i}">${esc(it.s)}</span>`);
-        lastY = base; lastH = it.h;
+        if (!tiny) { lastY = base; lastH = it.h; }
       });
       flush();
       R.tvItems[n - 1] = items;

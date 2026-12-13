@@ -1920,14 +1920,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       else { if (E.ed) commit(); E.sel = e.id; repaint(); bar(); }
       return;
     }
-    if (E.ed) {
-      const k = E.ed.e.k; commit(); if (!E || E.ed) return;
-      // Add Text with a mouse or pen: a click on a clear spot finishes this box and starts the next one there (a name, then a date,
-      // then an answer). A touch only finishes, so tapping away puts the keyboard down
-      const next = E.tool === "add" && k === "n" && lastPtr !== "touch" && !ev.target.closest(".pde-e");
-      if (!next && (k === "n" || E.tool === "add")) return;
-      if (next) { E.sel = null; }
-    }
+    // clicking away from a text box finishes it, without starting another
+    if (E.ed) { const k = E.ed.e.k; commit(); if (E && E.ed) return; if (k === "n" || E.tool === "add") return; }
     const [x, y] = toPdf(pg, at.x, at.y), r = level(pg, x, y);
     if (E.place && E.place.text != null) {
       // a Quick Fill detail: a text box where you click, the size of the text near it
@@ -2211,7 +2205,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     // in Read and Mark Up, a panel (Contents, Ask, Study, Turn In…) sits beside the page like Highlights on a wide screen, and the page shrinks to fit; Edit's panels and Compare stay over the pages
     const dock = !E.on && (!/\bpages\b/.test(cls || "") || /\bask\b/.test(cls || ""));
     const el = document.createElement("div"); el.className = "pde-panel " + (cls || "") + (dock ? " side" : ""); el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", String(!dock)); el.innerHTML = html;
-    if (!swap) el.classList.add("pde-in");   // one panel taking another's place doesn't slide in again
+    if (!swap) { el.classList.add("pde-in"); el.addEventListener("animationend", ev => { if (ev.target === el) el.classList.remove("pde-in"); }); }   // one panel taking another's place doesn't slide in again
     main.appendChild(el); E.panel = el; if (E.on) bar();
     main.classList.toggle("with-panel", dock);
     if (dock && P.readerSideOff) P.readerSideOff();
@@ -2515,7 +2509,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const hinted = !!lsGet(K_HINT); if (n && !hinted) lsSet(K_HINT, 1);
     const T = tapWord(), drag = E.tool === "mark" && !e && SHAPES.find(x => x[0] === E.shape && !["check", "cross", "dot"].includes(x[0]));
     // how to finish typing where Enter makes a new line, and what a picked text box can do
-    const finish = typing && e.k !== "t" ? (tap ? "Tap away from it to finish" : e.k === "n" && E.tool === "add" ? `${MACK === "⌘" ? "⌘" : "Ctrl+"}Enter to finish, or click where the next text goes` : `${MACK === "⌘" ? "⌘" : "Ctrl+"}Enter or click away to finish`) : "";
+    const finish = typing && e.k !== "t" ? (tap ? "Tap away from it to finish" : `${MACK === "⌘" ? "⌘" : "Ctrl+"}Enter or click away to finish`) : "";
     return E.locked ? "This PDF is locked (encrypted), so it can't be edited here."
       : E.scanHint ? "This page is a scan: a picture of its words. Recognize Text turns them into text you can change."
       : E.place ? (E.place.text != null ? `${T} where “${E.place.text}” goes` : E.place.sig ? `${T} the line your signature goes on` : E.place.eq ? `${T} where the equation goes` : `${T} where the picture goes`)
@@ -2582,7 +2576,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     if (!E.on) { if (b) b.remove(); return; }
     const ae = document.activeElement, focusId = ae && b && b.contains(ae) ? ae.id || ae.dataset.act + (ae.dataset.id || "") : "", caret = ae && ae.id && /^pdeFind/.test(ae.id) ? ae.selectionStart : null;
     const fresh = !b;
-    if (!b) { b = document.createElement("div"); b.className = "pde-bar sm-skip"; b.setAttribute("role", "toolbar"); b.setAttribute("aria-label", "Edit PDF"); sheet.querySelector(".pdr-bar").after(b); b.classList.add("pde-in"); }
+    if (!b) { b = document.createElement("div"); b.className = "pde-bar sm-skip"; b.setAttribute("role", "toolbar"); b.setAttribute("aria-label", "Edit PDF"); sheet.querySelector(".pdr-bar").after(b); b.classList.add("pde-in"); b.addEventListener("animationend", ev => { if (ev.target === b) b.classList.remove("pde-in"); }); }
     // the pages stay put under the pointer even if the bar's height changes
     const pgs = $("#pdrPages"), y0 = pgs ? pgs.getBoundingClientRect().top : 0;
     b.classList.toggle("compact", !!E.compact); b.classList.toggle("paneled", !!E.panel);
@@ -4153,10 +4147,11 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
 @keyframes pdeIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @keyframes pdePop{from{opacity:0;transform:translateY(-4px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes pdeFade{from{opacity:0}to{opacity:1}}
-.pde-bar.pde-in{animation:pdeIn .18s cubic-bezier(.2,.8,.2,1) both}
+/* (no fill: an animation that stays applied would keep the bar a layer of its own, and its menu would open under the page) */
+.pde-bar.pde-in{animation:pdeIn .18s cubic-bezier(.2,.8,.2,1)}
 .pde-menu.pde-pop{animation:pdePop .14s cubic-bezier(.2,.8,.2,1) both;transform-origin:top left}
 .pde-sub.pde-subin > :not(#pdeMsg){animation:pdeFade .16s ease both}
-.pde-panel.pde-in{animation:pdeIn .2s cubic-bezier(.2,.8,.2,1) both}
+.pde-panel.pde-in{animation:pdeIn .2s cubic-bezier(.2,.8,.2,1)}
 .pde-panel.side.pde-in{animation-name:pdeFade}
 .pde-hover{transition:opacity .1s ease}
 .pde-bar .btn,.pde-bar .icon-btn,.pde-mi,.pde-col,.pde-tab,.pde-card,.pde-sigpick,.pde-sigstyle{transition:background-color .12s ease,border-color .12s ease,color .12s ease,box-shadow .12s ease,transform .12s ease}
