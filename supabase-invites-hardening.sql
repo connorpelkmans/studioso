@@ -51,27 +51,48 @@ end $$;
 revoke all on function public.studyboard_claim_invite(text, text, text) from public, anon;
 grant execute on function public.studyboard_claim_invite(text, text, text) to authenticated;
 
--- Every 3 qualified friends (not yet rewarded) add a month of promo Pro to the person who invited them; a join with no device, or
--- on a device an earlier qualified join used (for anyone), never counts
+-- (days: how long the reward was; kind: 'inviter' for the person who shared the link, 'friend' for the one who joined from it)
+alter table public.studyboard_ref_rewards add column if not exists days int;
+alter table public.studyboard_ref_rewards add column if not exists kind text not null default 'inviter';
+
+-- Each friend who counts (a join that qualified, with a device of its own that no earlier qualified join used, for anyone)
+-- adds the rule's days of promo Pro to the person who invited them AND to the friend. Promo Pro is Pro's themes and features
+-- only: no Studyboard AI Pro and the free plan's storage, so a reward costs next to nothing. The inviter's rewards stop at
+-- the rule's cap in any 365 days (then the friend gets none either, so the cap also limits what made-up accounts can get).
+create or replace function public.studyboard_ref_add(p_user uuid, p_days int) returns timestamptz
+language plpgsql volatile security definer set search_path = '' as $$
+declare base timestamptz; until timestamptz;
+begin
+  -- added after any promo time and any free weeks still running, so no reward is used up while Pro is free anyway
+  select greatest(coalesce(e.promo_until, now()), coalesce(e.trial_until, now()), now()) into base from public.studyboard_entitlements e where e.user_id = p_user;
+  until := coalesce(base, now()) + make_interval(days => p_days);
+  insert into public.studyboard_entitlements as e (user_id, plan, will_renew, promo_until, updated_at) values (p_user, 'free', false, until, now())
+    on conflict (user_id) do update set promo_until = until, updated_at = now();
+  return until;
+end $$;
+revoke all on function public.studyboard_ref_add(uuid, int) from public, anon, authenticated;
+
 create or replace function public.studyboard_ref_settle(p_referrer uuid) returns int
 language plpgsql volatile security definer set search_path = '' as $$
-declare need int := (public.studyboard_ref_rule() ->> 'need')::int; cap int := (public.studyboard_ref_rule() ->> 'cap')::int;
-        got int := 0; cur timestamptz; until timestamptz; ids uuid[];
+declare rule jsonb := public.studyboard_ref_rule(); need int := (rule ->> 'need')::int; cap int := (rule ->> 'cap')::int;
+        days int := coalesce((rule ->> 'days')::int, 30); fdays int := coalesce((rule ->> 'friendDays')::int, 0);
+        got int := 0; ids uuid[]; fid uuid;
 begin
   loop
-    if (select count(*) from public.studyboard_ref_rewards r where r.user_id = p_referrer and r.created_at > now() - interval '365 days') >= cap then exit; end if;
+    if (select count(*) from public.studyboard_ref_rewards r where r.user_id = p_referrer and r.kind = 'inviter' and r.created_at > now() - interval '365 days') >= cap then exit; end if;
     select array_agg(referred) into ids from (select f.referred from public.studyboard_referrals f
       where f.referrer = p_referrer and f.qualified_at is not null and f.hold is null and not f.rewarded and f.device is not null
         and not exists (select 1 from public.studyboard_referrals g where g.device = f.device and g.referred <> f.referred and g.qualified_at is not null
                           and (g.qualified_at < f.qualified_at or (g.qualified_at = f.qualified_at and g.referred < f.referred)))
       order by f.qualified_at limit need) x;
     if coalesce(array_length(ids, 1), 0) < need then exit; end if;
-    select e.promo_until into cur from public.studyboard_entitlements e where e.user_id = p_referrer;
-    until := greatest(coalesce(cur, now()), now()) + interval '1 month';
-    insert into public.studyboard_entitlements as e (user_id, plan, will_renew, promo_until, updated_at) values (p_referrer, 'free', false, until, now())
-      on conflict (user_id) do update set promo_until = until, updated_at = now();
+    insert into public.studyboard_ref_rewards (user_id, until, days, kind) values (p_referrer, public.studyboard_ref_add(p_referrer, days), days, 'inviter');
     update public.studyboard_referrals set rewarded = true where referred = any(ids);
-    insert into public.studyboard_ref_rewards (user_id, until) values (p_referrer, until);
+    if fdays > 0 then
+      foreach fid in array ids loop
+        insert into public.studyboard_ref_rewards (user_id, until, days, kind) values (fid, public.studyboard_ref_add(fid, fdays), fdays, 'friend');
+      end loop;
+    end if;
     got := got + 1;
   end loop;
   return got;

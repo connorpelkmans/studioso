@@ -5,8 +5,9 @@
       id, no IP address. The same answer carries the version rule (app_flags 'version_policy'), checked again every 6 hours.
    2. The update switch. A version older than "min", or listed in "bad", pauses syncing (changes stay on the device, in the outbox,
       and sync after the update) and asks to update; older than "nudge" gets a gentle, dismissible "An update is ready".
-   3. Invite rewards. Your invite links carry your code (?ref=); a new account that opens one records who invited it. 3 friends who
-      join and come back on another day = a month of Pro's features (no Studyboard AI Pro, the free plan's storage), up to 6 a year.
+   3. Invite rewards. Your invite links carry your code (?ref=); a new account that opens one records who invited it. Each friend who
+      joins and comes back on another day = two weeks of Pro's features for both of you (no Studyboard AI Pro, the free plan's
+      storage; the rule, studyboard_ref_rule in supabase-launch.sql, says how many friends and days), up to 6 rewards a year.
    4. What's New: after an update, one short card of the 2 or 3 biggest changes, once, when the student isn't busy.
    5. Anonymous usage totals (Settings, Share Anonymous Usage Totals; off with Do Not Track or Global Privacy Control). During the day
       the device notes which parts of Studyboard were used (a list of names like "flashcards" or "focus", no counts per part), how
@@ -14,7 +15,7 @@
       and forgets it. The server adds each to that day's totals. No account id, device id, content, times or IP address is sent or kept. */
 (() => {
   const DAY_KEY = "studyboard:checkinDay", POL_KEY = "studyboard:versionPolicy", REF_KEY = "studyboard:ref", MYREF_KEY = "studyboard:myRef",
-    REW_KEY = "studyboard:refRewards", NEW_KEY = "studyboard:whatsNew", NUDGE_KEY = "studyboard:nudgeSeen";
+    REW_KEY = "studyboard:refRewards", FREW_KEY = "studyboard:refFriendReward", NEW_KEY = "studyboard:whatsNew", NUDGE_KEY = "studyboard:nudgeSeen";
   const EVERY = 6 * 36e5, SITE = "https://studyboardapp.com/";
   // this device's id (the same one Settings > Devices uses); the server keeps only a scrambled form of it, with invites
   const devId = () => { let id = ls.get("studyboard:deviceId"); if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2); ls.set("studyboard:deviceId", id); } return id; };
@@ -114,7 +115,8 @@
         if (count) ls.set(DAY_KEY, today);
         const pol = res.policy && typeof res.policy === "object" ? res.policy : {};
         ls.set(POL_KEY, JSON.stringify(pol)); applyPolicy(pol, true);
-        if (typeof res.rewards === "number") gotRewards(res.rewards);
+        if (typeof res.rewards === "number") gotRewards(res.rewards, res.reward_days);
+        if (res.friend_rewards > 0) gotFriendReward(res.friend_days);
       }
     } catch (e) {} finally { busy = false; }
     claim();
@@ -219,12 +221,24 @@
     try { const {error} = await sb.rpc("studyboard_claim_invite", {p_code: p.code, p_via: p.via || "link", p_device: devId()}); if (!error) ls.del(REF_KEY); } catch (e) {}
     claiming = false;
   }
-  function gotRewards(n){
+  // How long a reward is, in words: 14 days = "two weeks", 30 = "a month"
+  const span = d => { d = Number(d) || 30; return d === 7 ? "a week" : d === 14 ? "two weeks" : d === 30 || d === 31 ? "a month" : d % 7 === 0 ? `${d / 7} weeks` : `${d} days`; };
+  const spanN = d => { d = Number(d) || 0; return d % 7 === 0 ? plural(d / 7, "free week") : plural(d, "free day"); };
+  // The friend's side: joining from someone's link gave this account its own reward (said once per account on this device)
+  function gotFriendReward(days){
+    let uid = ""; try { uid = (sbUser && sbUser.id) || ""; } catch (e) {}
+    const seen = ls.json(FREW_KEY) || {};
+    if (!uid || seen[uid]) return;
+    seen[uid] = 1; ls.set(FREW_KEY, JSON.stringify(seen));
+    try { if (window.StudyboardPlan && StudyboardPlan.refresh) StudyboardPlan.refresh(); } catch (e) {}
+    setTimeout(() => { toast(`You joined from a friend's invite, so you both get ${span(days)} of Pro free. Enjoy!`, null, {label: "Invite a Friend", fn: inviteSheet}); try { celebrate("check"); } catch (e) {} }, 1500);
+  }
+  function gotRewards(n, days){
     const had = Number(ls.get(REW_KEY));
     ls.set(REW_KEY, String(n));
     if (ls.get(REW_KEY) !== null && Number.isFinite(had) && n > had) {
       try { if (window.StudyboardPlan && StudyboardPlan.refresh) StudyboardPlan.refresh(); } catch (e) {}
-      setTimeout(() => { toast("Your friends joined Studyboard, so you've earned a month of Pro free. Thanks for sharing!", null, {label: "See Invites", fn: inviteSheet}); try { celebrate("check"); } catch (e) {} }, 1500);
+      setTimeout(() => { toast(`A friend joined Studyboard from your invite, so you've earned ${span(days)} of Pro free. Thanks for sharing!`, null, {label: "See Invites", fn: inviteSheet}); try { celebrate("check"); } catch (e) {} }, 1500);
     }
   }
   const inviteLink = code => {
@@ -236,7 +250,7 @@
   async function inviteSheet(){
     if (!signedIn()) {
       openSheet(`<form class="sheet inv-sheet">${head("Invite Friends, Get Pro Free")}<div class="sheet-body">
-        <p>Invite 3 friends to Studyboard. When they join from your link, you get a <b>month of Pro free</b>.</p>
+        <p>Invite a friend to Studyboard. When they join from your link, you <b>both get two weeks of Pro free</b>.</p>
         <p class="mini">Your invite link needs a free account, so we know who to thank.</p></div>
         <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="sb-signin">Sign In or Create Account</button></div></form>`);
       return;
@@ -247,18 +261,23 @@
     const body = dlg.querySelector(".inv-sheet .sheet-body"); if (!body) return;
     if (!d || !d.code) { body.innerHTML = `<p>Invites aren't available right now. Check your connection and try again.</p>`; return; }
     ls.set(MYREF_KEY, d.code);
-    const need = Number(d.need) || 3, toward = Math.min(need, Number(d.toward) || 0), waiting = Number(d.waiting) || 0, months = Number(d.rewards) || 0,
-      capped = Number(d.year) >= (Number(d.cap) || 6), link = inviteLink(d.code);
-    const until = d.promo_until ? new Date(d.promo_until) : null;
+    const need = Number(d.need) || 1, toward = Math.min(need, Number(d.toward) || 0), waiting = Number(d.waiting) || 0, got = Number(d.rewards) || 0,
+      capped = Number(d.year) >= (Number(d.cap) || 6), link = inviteLink(d.code), days = Number(d.days) || 30, fdays = Number(d.friendDays) || 0;
+    const until = d.promo_until ? new Date(d.promo_until) : null, both = fdays > 0;
+    const who = need === 1 ? "a friend joins" : `${need} friends join`, they = need === 1 ? "comes" : "come";
+    const prize = both && fdays === days ? `you <b>both get ${span(days)} of Pro free</b>` : both ? `you get <b>${span(days)} of Pro free</b> and ${need === 1 ? "they get" : "they each get"} ${span(fdays)}` : `you get <b>${span(days)} of Pro free</b>`;
+    // one friend makes a reward: the count of friends who've joined says more than a row of dots
+    const hero = need === 1 ? `<div class="inv-hero"><p class="inv-count"><b>${got}</b> ${got === 1 ? "friend has" : "friends have"} joined from your link</p></div>`
+      : `<div class="inv-hero"><div class="inv-dots" role="img" aria-label="${toward} of ${need} friends">${dots(toward, need)}</div>
+        <p class="inv-count"><b>${toward} of ${need}</b> friends toward your next reward</p></div>`;
     body.innerHTML = `
-      <div class="inv-hero"><div class="inv-dots" role="img" aria-label="${toward} of ${need} friends">${dots(toward, need)}</div>
-        <p class="inv-count"><b>${toward} of ${need}</b> friends toward your next free month</p></div>
-      <p>Share your link. When ${need} friends join Studyboard from it and come back another day, you get a <b>month of Pro free</b>. It happens on its own: no code to type.</p>
+      ${hero}
+      <p>Share your link. Each time ${who} Studyboard from it and ${they} back another day, ${prize}. It happens on its own: no code to type.</p>
       <ul class="inv-facts">
         ${waiting ? `<li>${plural(waiting, "friend")} joined and ${waiting === 1 ? "counts" : "count"} once they come back on another day.</li>` : ""}
-        ${months ? `<li>You've earned ${plural(months, "free month")} so far${until && until > new Date() ? `. Pro is on until ${esc(until.toLocaleDateString(undefined, {month: "long", day: "numeric"}))}` : ""}.</li>` : ""}
-        ${capped ? `<li>You've reached the most free months for this year (${Number(d.cap) || 6}). Thanks for sharing so much!</li>` : ""}
-        <li class="mini">The free month has Pro's themes and features. Studyboard AI Pro and extra storage aren't included. Friends need their own account, made on their own device, and need to really use Studyboard.</li>
+        ${got ? `<li>You've earned ${spanN(Number(d.earned_days) || got * days)} so far${until && until > new Date() ? `. Pro is on until ${esc(until.toLocaleDateString(undefined, {month: "long", day: "numeric"}))}` : ""}.</li>` : ""}
+        ${capped ? `<li>You've reached the most invite rewards for this year (${Number(d.cap) || 6}). Thanks for sharing so much!</li>` : ""}
+        <li class="mini">The free ${days % 7 === 0 ? "weeks have" : "time has"} Pro's themes and features. Studyboard AI Pro and extra storage aren't included. Friends need their own account, made on their own device, and need to really use Studyboard.</li>
       </ul>
       <label class="f"><span class="lbl">Your Link</span><input id="invLink" readonly value="${esc(link)}"></label>`;
     const foot = document.createElement("div"); foot.className = "sheet-foot";
@@ -277,7 +296,7 @@
   // fetch your code quietly once signed in, so the first group invite already carries it
   setTimeout(async () => { if (!ls.get(MYREF_KEY) && signedIn() && !quiet()) { try { const {data} = await sb.rpc("studyboard_my_invites", {p_device: devId()}); if (data && data.code) ls.set(MYREF_KEY, data.code); } catch (e) {} } }, 8000);
 
-  hook("menu", () => `<button data-act="invite-friends" data-group="app"><span>Invite Friends, Get Pro Free<span class="sub">3 friends join from your link and you get a month of Pro</span></span></button>`);
+  hook("menu", () => `<button data-act="invite-friends" data-group="app"><span>Invite Friends, Get Pro Free<span class="sub">A friend joins from your link and you both get two weeks of Pro</span></span></button>`);
 
   /* ---------- What's New ---------- */
   // Newest first. Each: [title, one sentence, optional {label, act}]. Add an entry under the new version when you release.

@@ -30781,7 +30781,7 @@ window.__sbPlanObj = () => PLAN;
       pro: {devices: Infinity, fileMB: 5120, dataMB: 250, groupMembers: 100, groupMsgDays: null, cloudBackupDays: 30}
     },
     // yearlyIntro (the yearly plan's first year at a lower price) only ever comes from the server's prices, never from here
-    prices: {monthly: "$4.99", quarterly: "$11.99", yearly: "$44.99", trialDays: 14, checkoutTrialDays: 0},
+    prices: {monthly: "$6.99", quarterly: "$16.99", yearly: "$44.99", trialDays: 14, checkoutTrialDays: 0},
     checkout_url_monthly: "", checkout_url_quarterly: "", checkout_url_yearly: "", manage_url: "", site_url: "",
     app_trial: false,
     item_purchases: false,
@@ -31643,6 +31643,7 @@ window.__sbPlanObj = () => PLAN;
     changed();
     ageCheck();
     welcomeNotes();
+    freeWeeksTry();
     btsSoon();
     oldNoteSeen();
   }
@@ -31655,14 +31656,55 @@ window.__sbPlanObj = () => PLAN;
     const k = "studyboard:proFixNote", seen = read(k) || {};
     if (!seen[uid]) { seen[uid] = Date.now(); write(k, seen); }
   }
+  /* When the two free weeks start (prices.trialStart in studyboard_config; supabase-plans.sql plans_trial_start):
+       "setup": once the account has a course and three real deadlines (tasks with a due date that aren't Study sessions, the
+                measure in POSITIONING.md), so the weeks are spent on the student's own work;
+       anything else: when the email address is confirmed, as before.
+     With "setup" the server still decides, from what has synced (studyboard_begin_free_weeks): the app asks once its own copy is
+     set up, and again a little later if the server hasn't caught up. An account the server keeps saying no to (an email address
+     that had its weeks before, say) is asked for a few times, then left alone, and stops being told the weeks are coming. */
+  const K_FW = "studyboard:freeWeeksAsk", FW_NEED = 3, FW_GAPS = [0, 20e3, 60e3, 180e3, 600e3, 1800e3];
+  const fw = {busy: false, tries: 0, at: 0, uid: ""};
+  const fwSetup = () => cfg.prices.trialStart === "setup";
+  function fwCount(){
+    let c = 0, t = 0;
+    try { c = Object.keys(state.courses || {}).length; for (const k in state.tasks || {}) { const x = state.tasks[k]; if (x && x.due && x.type !== "Study") t++; } } catch (e) {}
+    return {course: c > 0, deadlines: Math.min(t, FW_NEED), need: FW_NEED, done: c > 0 && t >= FW_NEED};
+  }
+  // the signed-in account and its Supabase client (tests can stand in a server: window.__sbFreeWeeksTest, test builds only)
+  let FWT = null;
+  if (window.__SB_TEST) window.__sbFreeWeeksTest = (client, user) => { FWT = client ? {client, user} : null; fw.uid = ""; };
+  const fwUser = () => FWT ? FWT.user : sbUser, fwClient = () => FWT ? FWT.client : sb;
+  const fwGaveUp = () => { const u = fwUser(), o = read(K_FW) || {}; return !!(u && o[u.id]); };
+  // Not started yet, and still to come: null, or how far set-up is ({course, deadlines, need, done})
+  function freeWeeksWait(){
+    if (!paywall() || !fwSetup() || !fwUser() || inPreview() || (window.SBGUEST && SBGUEST.is()) || (!FWT && (!P.entDone || P.edBad))) return null;
+    const e = ent(); if (paid() || (e && (e.trial_until || e.paidBefore || e.source === "stripe"))) return null;
+    return fwGaveUp() ? null : fwCount();
+  }
+  // the Pro sheet's line while the free weeks are still to come ("" otherwise)
+  function fwLine(){ const w = freeWeeksWait(); return w ? `Your two free weeks of Pro start once a course and ${w.need} deadlines are in${w.course ? ` (${w.deadlines} of ${w.need} deadlines so far)` : ""}, so you try Pro on your own work. No card needed.` : ""; }
+  async function freeWeeksTry(){
+    const w = freeWeeksWait(); if (!w || !w.done || fw.busy || !fwClient() || navigator.onLine === false) return;
+    const uid = fwUser().id; if (fw.uid !== uid) { fw.uid = uid; fw.tries = 0; fw.at = 0; }
+    if (fw.tries >= FW_GAPS.length || Date.now() - fw.at < FW_GAPS[fw.tries]) return;
+    fw.busy = true; fw.tries++; fw.at = Date.now();
+    try {
+      const {data, error} = await fwClient().rpc("studyboard_begin_free_weeks");
+      if (error) { if (missing(error)) fw.tries = FW_GAPS.length; return; }
+      if (data) { fw.busy = false; await refresh(); return; }
+      // the server said no every time: stop asking, and stop saying the weeks are coming
+      if (fw.tries >= FW_GAPS.length && fwUser() && fwUser().id === uid) { const o = read(K_FW) || {}; o[uid] = Date.now(); write(K_FW, o); changed(); }
+    } catch (e) {} finally { fw.busy = false; }
+  }
   const K_WELCOME = "studyboard:welcomeWeek";
   let welcomeRetry = 0;
   function welcomeWeek(){ const e = ent(); return e && e.source === "welcome" && e.trial_until && paywall() && ts(e.trial_until) > now() ? {until: e.trial_until, date: dateStr(e.trial_until)} : null; }
   function welcomeSaid(){ const uid = curUid(); if (!uid) return; const seen = read(K_WELCOME) || {}, mine = seen[uid] || {}; if (!mine.start) { mine.start = Date.now(); seen[uid] = mine; write(K_WELCOME, seen); } }
   function welcomePop(until){
     if (typeof qodPop !== "function") return;
-    qodPop(`<div class="qod-eyebrow">A Welcome Gift</div><h2 id="qodT">Welcome to Studyboard!</h2>
-      <p class="qod-q" style="font-size:1.05rem">Your first two weeks of Pro are on us.</p>
+    qodPop(`<div class="qod-eyebrow">A Welcome Gift</div><h2 id="qodT">${fwSetup() ? "You're Set Up!" : "Welcome to Studyboard!"}</h2>
+      <p class="qod-q" style="font-size:1.05rem">${fwSetup() ? "Your courses and deadlines are in, so your two free weeks of Pro start now." : "Your first two weeks of Pro are on us."}</p>
       <p class="mini">Every Pro theme and feature is yours until ${esc(dateStr(until))}${typeof aiTasteAhead === "function" && aiTasteAhead() && typeof aiProGet === "function" && (aiProGet() || {}).tier === "trial" ? ", with some Studyboard AI Pro every day" : ""}. No card needed, and nothing you make goes away when the two weeks end.</p>
       ${welcomeDealHtml()}
       <div class="qod-foot">${welcomeDeal() ? `<button type="button" class="btn" data-qod-close data-act="plan-open" data-pick="yearly" data-reason="${esc(welcomeWhy())}">See the Welcome Price</button>` : `<button type="button" class="btn" data-qod-close data-act="plan-open">See What's Included</button>`}<button type="button" class="btn primary" data-qod-close>Let's Go</button></div>`, "reward qod-plain");
@@ -32227,9 +32269,14 @@ window.__sbPlanObj = () => PLAN;
     if (route() === "store") { toast("This plan was bought on the Studyboard website. Cancel it there, where you subscribed."); return; }
     if (!sb || !sbUser) { toast("Sign in first, then try again."); return; }
     const until = e.pro_until ? dateStr(e.pro_until) : "";
-    const yes = await askBox({title: "Cancel Your Subscription?", danger: true, yes: "Cancel Subscription", no: "Keep Pro",
-      text: `Your plan stops renewing, so you won't be charged again. You keep Pro ${until ? `until ${until}` : "until the end of the time you've paid for"}. Payments already made aren't refunded.`});
+    // Before the summer, a monthly or quarterly plan can be paused instead: the server says whether (and until when)
+    const p = pausedPlan() ? null : await pauseOffer(btn);
+    const yes = await askBox({title: "Cancel Your Subscription?", danger: true, yes: "Cancel Subscription", no: "Keep Pro", alt: p ? `Pause Until ${dayStr(p.resumes_at)}` : "",
+      text: pausedPlan() ? `Your paused plan won't start again, so you won't be charged${until ? `. You keep Pro until ${until}` : ""}. Payments already made aren't refunded.`
+        : `Your plan stops renewing, so you won't be charged again. You keep Pro ${until ? `until ${until}` : "until the end of the time you've paid for"}. Payments already made aren't refunded.`
+        + (p ? ` Away for the summer? You can pause instead: nothing is charged until ${dayStr(p.resumes_at)}, when your plan starts again at its usual price. You can still cancel any time before then.` : "")});
     if (!yes) return;
+    if (yes === "alt") { await pausePlan(btn, p); return; }
     if (btn) btn.disabled = true;
     try {
       const {data, error} = await sb.functions.invoke("create-portal-session", {body: {flow: "cancel"}});
@@ -32238,6 +32285,7 @@ window.__sbPlanObj = () => PLAN;
       const end = body && body.ends_at ? dateStr(body.ends_at) : until;
       if (!error && body && body.canceled) {
         if (P.row && P.row.ent) P.row.ent = Object.assign({}, P.row.ent, {will_renew: false});   // shown at once; the server's record follows
+        pauseNote(null);
         toast(`Canceled. You won't be charged again${end ? `, and you keep Pro until ${end}` : ""}.`, null, null, {done: true});
         if (dlg.open && dlg.querySelector(".plan-sheet")) proSheet();
         setTimeout(() => { refresh().catch(() => {}); }, 4000);
@@ -32248,6 +32296,59 @@ window.__sbPlanObj = () => PLAN;
       if (code === "no_subscription" || code === "no_billing") { toast("There's no card subscription on this account to cancel."); return; }
       toast((body && typeof body.message === "string" && cleanMsg(body.message)) || "Couldn't cancel just now. Check your connection and try again.", null, null, {error: true});
     } catch (x) { toast("Couldn't cancel just now. Check your connection and try again.", null, null, {error: true}); }
+    finally { if (btn) btn.disabled = false; }
+  }
+  // Pause until September. Offered at the cancel step for a card plan billed monthly or quarterly, from early March to mid
+  // August (the server decides). Pro lasts to the end of the time paid for, nothing is charged over the summer, and the plan
+  // starts again (and is charged) on September 1. The pause is remembered in the synced settings so every device can say so.
+  const dayStr = v => { const t = ts(v); return t ? new Date(t).toLocaleDateString(undefined, {month: "short", day: "numeric"}) : "September"; };
+  const pausedPlan = () => { const e = ent(), p = state.settings && state.settings.planPause; return e && e.source === "stripe" && e.will_renew !== false && p && ts(p.resume) > now() ? p : null; };
+  function pauseNote(p){ if (!p && !(state.settings && state.settings.planPause)) return; state.settings = Object.assign({}, state.settings, {planPause: p || null}); saveSettings(); }
+  const portalCall = async body => {
+    const {data, error} = await sb.functions.invoke("create-portal-session", {body});
+    let out = data;
+    if (error) { try { out = error.context && typeof error.context.json === "function" ? await error.context.json() : null; } catch (x) { out = null; } }
+    return {ok: !error, body: out || {}};
+  };
+  async function pauseOffer(btn){
+    if (btn) btn.disabled = true;
+    try {
+      const r = await Promise.race([portalCall({flow: "pause", check: true}), new Promise(res => setTimeout(() => res(null), 3000))]);
+      return r && r.ok && r.body.can === true && r.body.resumes_at ? r.body : null;
+    } catch (x) { return null; }
+    finally { if (btn) btn.disabled = false; }
+  }
+  async function pausePlan(btn, p){
+    if (btn) btn.disabled = true;
+    try {
+      const r = await portalCall({flow: "pause"});
+      if (r.ok && r.body.paused) {
+        pauseNote({resume: r.body.resumes_at, paid: r.body.ends_at || null});
+        toast(`Paused. Nothing is charged until ${dayStr(r.body.resumes_at)}${r.body.ends_at ? `, and you keep Pro until ${dateStr(r.body.ends_at)}` : ""}.`, null, null, {done: true});
+        if (dlg.open && dlg.querySelector(".plan-sheet")) proSheet();
+        setTimeout(() => { refresh().catch(() => {}); }, 4000);
+        return;
+      }
+      toast((typeof r.body.message === "string" && cleanMsg(r.body.message)) || "Couldn't pause just now. Check your connection and try again.", null, null, {error: true});
+    } catch (x) { toast("Couldn't pause just now. Check your connection and try again.", null, null, {error: true}); }
+    finally { if (btn) btn.disabled = false; }
+  }
+  async function resumePlan(btn){
+    const p = pausedPlan(); if (!p || !sb || !sbUser) return;
+    const yes = await askBox({title: "Start Your Plan Again Now?", yes: "Start Again Now", no: "Stay Paused", text: `Your card is charged today at your plan's usual price, and Pro is on again right away, instead of on ${dayStr(p.resume)}.`});
+    if (!yes) return;
+    if (btn) btn.disabled = true;
+    try {
+      const r = await portalCall({flow: "resume"});
+      if (r.ok && r.body.resumed) {
+        pauseNote(null); toast("Your plan is on again. Welcome back!", null, null, {done: true});
+        if (dlg.open && dlg.querySelector(".plan-sheet")) proSheet();
+        setTimeout(() => { refresh().catch(() => {}); }, 4000);
+        return;
+      }
+      if (r.body.error === "not_paused") { pauseNote(null); refresh().catch(() => {}); }
+      toast((typeof r.body.message === "string" && cleanMsg(r.body.message)) || "Couldn't start it again just now. Check your connection and try again.", null, null, {error: true});
+    } catch (x) { toast("Couldn't start it again just now. Check your connection and try again.", null, null, {error: true}); }
     finally { if (btn) btn.disabled = false; }
   }
   async function startTrial(){
@@ -32335,6 +32436,7 @@ window.__sbPlanObj = () => PLAN;
   function statusLine(){
     const e = ent();
     if (!paywall()) return {title: "Everything Is Unlocked Right Now", sub: "Studyboard is in early access, so every theme and feature is yours to use. Pro will add the extras below later."};
+    if (!paid() && pausedPlan()) return {title: "Your Pro Plan Is Paused", sub: `It starts again, and your card is charged, on ${dateStr(pausedPlan().resume)}. Until then you're on the free plan, and nothing is charged.`};
     if (!paid()) return {title: "You're on the Free Plan", sub: "The whole planner is free, forever. Pro adds built-in AI, exam tools, PDF and lecture tools, and every style in the shop."};
     const THANKS = "You're on Pro. Thank you for supporting Studyboard!";
     if (!e) return {title: THANKS, sub: ""};
@@ -32345,6 +32447,7 @@ window.__sbPlanObj = () => PLAN;
     if (!e.pro_until) return {title: THANKS, sub: ""};
     if (e.source === "promo") return {title: THANKS, sub: `Pro was granted to your account until ${dateStr(e.pro_until)}.`};
     if (plusNow()) return {title: "You're on Studyboard Plus. Thank you for supporting Studyboard!", sub: (e.will_renew === false ? `Plus ends ${dateStr(e.pro_until)}.` : `Renews ${dateStr(e.pro_until)}.`) + " Every Pro theme and feature, with AI from your own key. Switch to Pro in Manage Plan to add Studyboard AI Pro."};
+    if (pausedPlan()) return {title: THANKS, sub: `Paused for the summer. You keep Pro until ${dateStr(e.pro_until)}. Your plan starts again, and your card is charged, on ${dateStr(pausedPlan().resume)}.`};
     return {title: THANKS, sub: e.will_renew === false ? `Pro ends ${dateStr(e.pro_until)}. You can turn renewal back on any time.` : `Renews ${dateStr(e.pro_until)}.`};
   }
   const APPLE_RENEW = "Payment will be charged to your Apple ID account at confirmation of purchase. The subscription renews automatically unless it is cancelled at least 24 hours before the end of the current period. Your account will be charged for renewal within 24 hours before the end of the current period. You can manage and cancel your subscriptions in your App Store account settings after purchase. Any unused portion of a free trial period, if offered, is forfeited when you buy a subscription.";
@@ -32498,17 +32601,18 @@ window.__sbPlanObj = () => PLAN;
     let lead = ""; try { lead = free && SP && SP.leadLine ? SP.leadLine() : ""; } catch (e) { lead = ""; }
     const taste = `<p class="plan-taste mini">${IC.check}<span><b>Free each term: one exam, one paper and ${FREE_PRESENTATIONS === 1 ? "one presentation" : FREE_PRESENTATIONS + " presentations"}</b> get every Pro tool, free until they're due (steps that use AI work as they do on the free plan). Capture This Class: 2 classes a month.</span></p>`;
     const manage = `<div class="plan-manage"><button type="button" class="btn" data-act="plan-manage-open" aria-expanded="false" aria-controls="planManage">Manage Plan</button>
-        <div class="plan-actions" id="planManage" hidden><button type="button" class="btn" data-act="plan-manage">Change Plan or Billing</button>${cancelable() ? `<button type="button" class="btn" data-act="plan-cancel">Cancel Subscription</button>` : ""}<button type="button" class="btn" data-act="plan-devices">Your Devices</button></div></div>`;
+        <div class="plan-actions" id="planManage" hidden><button type="button" class="btn" data-act="plan-manage">Change Plan or Billing</button>${pausedPlan() ? `<button type="button" class="btn" data-act="plan-resume">Start Again Now</button>` : ""}${cancelable() ? `<button type="button" class="btn" data-act="plan-cancel">Cancel Subscription</button>` : ""}<button type="button" class="btn" data-act="plan-devices">Your Devices</button></div></div>`;
     openSheet(`<div class="sheet plan-sheet${free ? " plan-free-sheet" : ""}">${head("Studyboard Pro")}
       <div class="sheet-body">
         ${reason ? `<p class="plan-reason" role="status">${IC.info}<span>${esc(reason)}</span></p>` : ""}
         ${free ? `<p class="plan-lead">${esc(lead || "Pro makes your study plan run itself: a forecast for every exam, every class captured, and feedback before you hand anything in.")}</p>`
           : `<div class="plan-hero${pro ? " is-pro" : ""}"><span class="plan-orb" aria-hidden="true">${IC.spark}</span><div><b>${esc(st.title)}</b>${st.sub ? `<p class="mini">${esc(st.sub)}</p>` : ""}</div></div>`}
+        ${free && fwLine() ? `<p class="plan-weeks mini" role="status">${esc(fwLine())}</p>` : ""}
         ${window.SBEARLY ? SBEARLY.sheetHtml() : ""}
         ${free ? priceButtons(false) + webAltHtml() : ""}
         ${noAcct ? `<div class="plan-gift"><span class="plan-gift-ic" aria-hidden="true">🎁</span><span><b>Create a Free Account to Get Two Weeks of Pro</b><span class="mini">Every Pro theme and feature for 14 days (Studyboard AI Pro comes with a paid plan). No card needed, and everything you make stays when the two weeks end.</span></span><button type="button" class="btn" data-act="plan-signup">Create a Free Account</button></div>` : ""}
         ${(pro || !paywall()) && SP && SP.termHtml ? SP.termHtml() : ""}
-        ${pro ? manage + usageHtml : ""}
+        ${pro ? manage + usageHtml : pausedPlan() ? manage : ""}
         ${paywall() && pro && plusNow() ? `<div class="plan-upai"><b>Get Studyboard AI Pro</b><p class="mini">You're on Studyboard Plus, which doesn't include Studyboard AI Pro. Switch to a Pro plan in Manage Plan to add it; the change is prorated.</p><p><button type="button" class="btn small" data-act="plan-manage">Switch to Pro</button></p></div>` : ""}
         ${paywall() && pro && aiPending() ? `<div class="plan-upai"><b>Studyboard AI Pro Starts ${esc(dayOf(aiPending()))}</b><p class="mini">It comes with your first payment, when your free Pro ends. Everything else in Pro is yours now.</p></div>` : ""}
         ${paywall() && pro && !aiIncluded() && !plusNow() && !aiPending() ? `<div class="plan-upai"><b>Get Studyboard AI Pro</b><p class="mini">${esc(trialing(ent()) && (ent() || {}).source === "welcome" ? (typeof aiProTrial === "function" && aiProTrial() ? "Your free weeks include a little Studyboard AI Pro each day. Subscribe to Pro for much more, every day." : "Studyboard AI Pro isn't part of the free weeks. Subscribe to Pro to get it now.") : "Your Pro was granted, so it doesn't include Studyboard AI Pro. Subscribe to Pro to add it. You keep everything you have now.")}</p></div>${priceButtons()}${webAltHtml()}` : ""}
@@ -32611,6 +32715,7 @@ window.__sbPlanObj = () => PLAN;
       // Manage Plan (Pro): Change Plan or Billing, Cancel Subscription and Your Devices, in one place
       case "plan-manage-open": { const box = dlg.querySelector("#planManage"); if (box) { box.hidden = !box.hidden; el.setAttribute("aria-expanded", String(!box.hidden)); if (!box.hidden) { const f = box.querySelector("button"); if (f) f.focus(); } } return true; }
       case "plan-cancel": cancelPlan(el); return true;
+      case "plan-resume": resumePlan(el); return true;
       case "plan-trial": startTrial(); return true;
       case "plan-signup": if (dlg.open) dlg.close(); setTimeout(() => { if (window.SBGUEST) SBGUEST.signUp("signup"); else if (typeof sbAsk === "function") sbAsk(); }, 120); return true;
       case "plan-devices": devicesSheet(false); return true;
@@ -32623,6 +32728,8 @@ window.__sbPlanObj = () => PLAN;
     watchUser();
     changed(true);
     setInterval(() => { if (sbUser && navigator.onLine !== false) refresh(); }, 6 * 3600000);
+    // the free weeks start at set-up (prices.trialStart "setup"): a cheap look every half minute, which asks the server only when it's time
+    setInterval(() => { try { freeWeeksTry(); } catch (e) {} }, 30000);
     const back = () => { if (document.hidden || !sbUser || !paywall() || navigator.onLine === false) return; if ((P.awaiting && Date.now() < P.awaiting) || Date.now() - P.lastLoad > 15 * 60000) refresh(); };
     document.addEventListener("visibilitychange", back);
     window.addEventListener("focus", back);
@@ -32643,14 +32750,14 @@ window.__sbPlanObj = () => PLAN;
     entitlement: () => ent() ? Object.assign({}, ent()) : null,
     can, usage,
     openSheet: proSheet,
-    // the Pro sheet with a plan already picked (the exam and term offers pick Quarterly; with no quarterly plan it stays on Yearly)
+    // the Pro sheet with a plan already picked (every offer picks Yearly, the best value)
     openSheetPick: (reason, pick) => { P.pick = pick; proSheet(reason); },
     // the quarterly plan when it's on sale here: its price (it renews every 3 months everywhere)
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
     // the yearly price as a month ("$3.75"), in the price's own currency and style; "" when unknown
     yearlyPerMonth: () => { try { const y = prx().yearly, n = price(y); return n ? priceLike(y, n / 12) : ""; } catch (e) { return ""; } },
-    yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, aiPending, freeWeeksWait, freeWeeksTry, freeWeeksAtSetup: () => paywall() && fwSetup(), turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     // the free plan's "one of each" (an exam, a paper and FREE_PRESENTATIONS presentations a term)
     FREE_PRESENTATIONS, REHEARSE_FREE_BASICS, REHEARSE_GRACE_DAYS, REHEARSE_EXTEND_MAX_DAYS, REHEARSE_SAME_TALK_YES, REHEARSE_SAME_OVERLAP, REHEARSE_SAME_TITLES,
     runTerm: kind => runPeriod(kind).key, runsGuest: () => !U() && !runsLocal(),
@@ -32662,7 +32769,7 @@ window.__sbPlanObj = () => PLAN;
     deviceId,
     fmtMB
   };
-  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, takeRun, freeLabel, unlocked, canUnlock, unlock, unlockLine, backToSchool: () => btsTry(), trialEnded: () => { endTries = 0; trialEndPop(); }, welcomeNotes: () => welcomeNotes(), refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
+  window.StudyboardPlan = {tier: PLAN.tier, freeWeeksWait, freeWeeksTry, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, takeRun, freeLabel, unlocked, canUnlock, unlock, unlockLine, backToSchool: () => btsTry(), trialEnded: () => { endTries = 0; trialEndPop(); }, welcomeNotes: () => welcomeNotes(), refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
 })();
 
 
@@ -39453,7 +39560,7 @@ document.head.appendChild(AREA_CSS);
         ${li("Picture Cards", "and cards made from the diagrams in your PDFs and pictures")}
         ${li("Coach, Term Recap and More Focus Routines")}
       </ul>
-      <p class="ob-note mini">${gift ? "" : account ? "It starts as soon as you confirm your email address. " : "It starts when you make your free account. You can do that at the end of setup. "}Storage and backups stay at the Free amounts during the two weeks.</p>`;
+      <p class="ob-note mini">${gift ? "" : P && P.freeWeeksAtSetup && P.freeWeeksAtSetup() ? (account ? "They start once a course and three deadlines are in, so you try Pro on your own work. " : "They start once you have a free account with a course and three deadlines in it. You can make the account at the end of setup. ") : account ? "It starts as soon as you confirm your email address. " : "It starts when you make your free account. You can do that at the end of setup. "}Storage and backups stay at the Free amounts during the two weeks.</p>`;
   }
 
   function doneStep(){
@@ -82074,12 +82181,14 @@ You can also DO things in Studyboard, but only when the student asks or what the
   /* ---------- Ownership ---------- */
   const has = (kind, id) => owned.has(kind + ":" + id);
   // The item itself, or (for a companion, sticker pack, pin or flashcard style) the Theme Collection it comes with
+  // (a theme bought as a Build Your Look bundle with another piece swapped in: its own piece of that kind didn't come with it)
+  const swapped = (th, kind) => { const m = mine(), l = m && m.swaps && m.swaps[th]; return Array.isArray(l) && l.includes(kind); };
   function owns(kind, id){
     if (!owned.size || !id) return false;
     if (has(kind, id)) return true;
     if (kind === "skin") return false;
     const it = (STYLE_LISTS[kind] || []).find(x => x.id === id);
-    return !!(it && it.theme && has("skin", it.theme));
+    return !!(it && it.theme && has("skin", it.theme) && !swapped(it.theme, kind));
   }
   // What an item costs, or 0 when it can't be bought with credits (free items, note shapes, accessories)
   function priceOf(kind, id){
@@ -82346,8 +82455,9 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (wasShop) setTimeout(() => { try { styleShop(); } catch (e) {} }, 120);
     load();
   }
-  // Build Your Look: a theme (with its Collection) plus up to 5 more pieces, for the price of one Collection
-  // (studyboard_buy_bundle in supabase-credits-bundle.sql). items: [[kind, id], ...] of cards, pins and note shapes
+  // Build Your Look: a theme and its Collection with pieces swapped, for the price of one Collection (studyboard_buy_bundle
+  // in supabase-credits-bundle.sql). items: [[kind, id], ...], at most one flashcard style, one pin and one map style, each
+  // taking the place of the theme's own piece of that kind
   async function buyBundle(th, items, btn){
     if (busy) return false; busy = true;
     if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
@@ -82362,7 +82472,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
       toast(ERR[r && r.error] || ERR.network); return false;
     }
     C = Object.assign({}, mine() || {uid: usr().id, owned: []}, {balance: typeof r.balance === "number" ? r.balance : balance()});
-    C.owned = (C.owned || []).concat([["skin", th]], items); save(); rebuild();
+    C.owned = (C.owned || []).concat([["skin", th]], items);
+    C.swaps = Object.assign({}, C.swaps, {[th]: [...new Set(items.map(x => x[0]))]}); save(); rebuild();
     try { applySkin(); } catch (e) {}
     scheduleRender();
     toast(`Your ${themeName(th)} look is yours for good. ${bucks(C.balance)} left.`);
@@ -82516,7 +82627,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .sbc-burst .cpu-kick{color:#9BF0AE;text-shadow:0 1px 8px rgba(40,170,80,.6)}
 .sbc-burst .cpu-acts .cpu-wear{background:linear-gradient(180deg,#6FD682,#1F8A3F)!important;color:#fff!important;box-shadow:0 8px 22px rgba(40,160,70,.45)!important}`;
     document.head.appendChild(st); }
-  window.SBCREDITS = {burst, owns, priceOf, balance, load, buySheet, packsSheet, enabled, contents, buyBundle, signedIn: () => signedIn(),
+  window.SBCREDITS = {burst, owns, swapped, priceOf, balance, load, buySheet, packsSheet, enabled, contents, buyBundle, signedIn: () => signedIn(),
     // "300 Bucks", and the little green bill, for other screens (99-shop-home.js)
     bucks, bill: () => COIN,
     // For tests: what this device remembers
@@ -82800,7 +82911,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
           ${opts.length > 30 && slot !== "cm" ? `<button type="button" class="link-btn sbh-more" data-act="sbh-more" data-id="${slot}" aria-expanded="${!!MORE[slot]}">${MORE[slot] ? "Show Fewer" : `See All ${opts.length} ${esc(NAMES[({skin: "themes", card: "cards", comp: "companions", note: "notes", pin: "pins"})[slot] || "themes"])}`}</button>` : ""}` : ""}
       </div>`;
     }).join("");
-    // A bundle: the theme (with its whole Collection) plus the flashcard style, note shape and pin picked, for one Collection price
+    // A bundle: the theme and its Collection for one Collection price, with the flashcard style, pin and map style picked
+    // each taking the place of the theme's own (a true swap: the theme's own piece of that kind doesn't come with the look)
     const SELL = {card: 1, pin: 1, cm: 1};
     const credits = !!(CR() && CR().enabled && CR().enabled() && CR().buyBundle);
     const extras = need.filter(([, k, id]) => SELL[k] && !(k === "card" && rec(th) && rec(th).card === id) && !(k === "pin" && rec(th) && (rec(th).pins || []).includes(id))).slice(0, 5);
@@ -82810,9 +82922,13 @@ You can also DO things in Studyboard, but only when the student asks or what the
     let sum, main = "";
     if (!need.length) sum = `<p class="sbh-sum ok">Everything here is yours. Wear it whenever you like.</p>`;
     else if (bundle) {
-      const apart = col + extras.reduce((n, [, k, id]) => n + price(k, id), 0);
-      sum = `<div class="sbh-sum">${apart > col ? `<div class="sbh-apart"><span>Bought one by one</span><s>${BK(apart)}</s></div>` : ""}<div class="sbh-col"><span>This look, together</span><b>${BK(col)}</b></div>
-        <p class="mini">The ${esc(ths ? ths.name : "")} theme with its whole Collection${extras.length ? `, plus ${names(extras)}` : ""}.${proOnly.length ? ` ${names(proOnly)} ${proOnly.length === 1 ? "comes" : "come"} with Studyboard Pro.` : ""}</p></div>`;
+      // what each swapped-in piece takes the place of (nothing, for a theme with no piece of that kind of its own)
+      const r0 = rec(th) || {}, pinsOwn = (r0.pins || []).filter(p => nameOf("pin", p));
+      const ownOf = k => k === "card" ? (r0.card && nameOf("card", r0.card) ? `the theme's own flashcard style (${esc(nameOf("card", r0.card))})` : "") : k === "pin" ? (pinsOwn.length ? `the theme's own ${pinsOwn.length > 1 ? "pins" : "pin"} (${pinsOwn.map(p => esc(nameOf("pin", p))).join(", ")})` : "") : "the theme's own map style";
+      const swaps = extras.map(([, k, id]) => [esc(nameOf(k, id)), ownOf(k)]);
+      const kept = ["its companions", "its sticker pack"].concat(!extras.some(([, k]) => k === "card") && r0.card ? ["its flashcard style"] : [], !extras.some(([, k]) => k === "pin") && pinsOwn.length ? ["its pins"] : []);
+      sum = `<div class="sbh-sum"><div class="sbh-col"><span>This look, together</span><b>${BK(col)}</b></div>
+        <p class="mini">The ${esc(ths ? ths.name : "")} theme with ${kept.slice(0, -1).join(", ")} and ${kept[kept.length - 1]}.${swaps.map(([n, o]) => o ? ` ${n} takes the place of ${o}.` : ` ${n} comes with it.`).join("")}${swaps.some(x => x[1]) ? " A piece you swap out can still be bought on its own later." : ""}${proOnly.length ? ` ${names(proOnly)} ${proOnly.length === 1 ? "comes" : "come"} with Studyboard Pro.` : ""}</p></div>`;
       main = `<button type="button" class="btn primary sbh-buy" data-act="sbh-bundle">Get This Look · ${BK(col)}</button>`;
     } else {
       sum = `<div class="sbh-sum">${cost ? `<div><span>${need.length === 1 ? "The piece" : `The ${need.length} pieces`} you don't have</span><b>${BK(cost)}</b></div>` : ""}${!cost ? `<p class="mini">${names(need)} ${need.length === 1 ? "comes" : "come"} with Studyboard Pro.</p>` : ""}</div>`;
@@ -83044,7 +83160,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
       if (CR().signedIn && !CR().signedIn()) { toast("Sign in first to buy with Bucks."); return true; }
       const r = rec(LOOK.skin) || {}, mine = (k, id) => (k === "card" && r.card === id) || (k === "pin" && (r.pins || []).includes(id));
       const items = [["card", LOOK.card], ["pin", LOOK.pin], ["cm", LOOK.cm]].filter(([k, id]) => id && !has(k, id) && price(k, id) && !mine(k, id));
-      CR().buyBundle(LOOK.skin, items.slice(0, 5), el).then(ok => { if (ok) { wear(); } });
+      CR().buyBundle(LOOK.skin, items.slice(0, 3), el).then(ok => { if (ok) { wear(); } });
       return true;
     }
     return false;
@@ -95583,7 +95699,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
 <p>To learn which parts of Studyboard help students and which to improve, the app keeps a short note on your device during the day: which parts you opened (for example "Flashcards", "Focus timer" or "Exam Prep", each just once, with no count or time), how many focus minutes you logged, how many flashcards you reviewed, and roughly how long Studyboard took to open the first time that day (a range such as "1 to 2 seconds"). The next day it sends that note once, with your browser's language (two letters, such as "en"), and deletes it. The server adds each item to that day's totals and keeps nothing else. The note never holds your tasks, notes, courses, cards, anything you typed, your account, a device ID or when you did anything, and your IP address isn't kept. We can see, for example, that 30% of devices used the Focus timer on a day, not who did. This is on by default (off if your browser sends Do Not Track or Global Privacy Control). Turn it off any time in Settings, Share Anonymous Usage Totals; today's note is deleted at once.</p>
 <p>From what we already store for accounts, we also count, as totals: how many of each day's new accounts added a course, a task or a deck on their first day, how many accounts saved something in the last 7 and 30 days, how many pay or are on a free trial, how many credits were earned, bought and spent, and how many accounts were deleted each day (by how old they were). Nothing is kept per person for these counts.</p>
 <h3>Invite links</h3>
-<p>Your invite link carries a short code tied to your account. When someone makes an account from it, we record that they joined from your invite, so that once 3 friends have joined you get a free month of Pro. To stop people inviting themselves, we also keep a scrambled code for the device the invite was opened on (not the device's own id) and compare email addresses, so a second account on the same device or a variation of the same address doesn't count. You see how many friends joined, not who they are, and they don't see anything about you beyond what you put in your message.</p>
+<p>Your invite link carries a short code tied to your account. When someone makes an account from it, we record that they joined from your invite, so that you and that friend each get free time on Pro (at the moment, two weeks each). To stop people inviting themselves, we also keep a scrambled code for the device the invite was opened on (not the device's own id) and compare email addresses, so a second account on the same device or a variation of the same address doesn't count. You see how many friends joined, not who they are, and they don't see anything about you beyond what you put in your message.</p>
 
 
 <h3>Anonymous upgrade counts</h3>
@@ -96306,8 +96422,9 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
       id, no IP address. The same answer carries the version rule (app_flags 'version_policy'), checked again every 6 hours.
    2. The update switch. A version older than "min", or listed in "bad", pauses syncing (changes stay on the device, in the outbox,
       and sync after the update) and asks to update; older than "nudge" gets a gentle, dismissible "An update is ready".
-   3. Invite rewards. Your invite links carry your code (?ref=); a new account that opens one records who invited it. 3 friends who
-      join and come back on another day = a month of Pro's features (no Studyboard AI Pro, the free plan's storage), up to 6 a year.
+   3. Invite rewards. Your invite links carry your code (?ref=); a new account that opens one records who invited it. Each friend who
+      joins and comes back on another day = two weeks of Pro's features for both of you (no Studyboard AI Pro, the free plan's
+      storage; the rule, studyboard_ref_rule in supabase-launch.sql, says how many friends and days), up to 6 rewards a year.
    4. What's New: after an update, one short card of the 2 or 3 biggest changes, once, when the student isn't busy.
    5. Anonymous usage totals (Settings, Share Anonymous Usage Totals; off with Do Not Track or Global Privacy Control). During the day
       the device notes which parts of Studyboard were used (a list of names like "flashcards" or "focus", no counts per part), how
@@ -96315,7 +96432,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
       and forgets it. The server adds each to that day's totals. No account id, device id, content, times or IP address is sent or kept. */
 (() => {
   const DAY_KEY = "studyboard:checkinDay", POL_KEY = "studyboard:versionPolicy", REF_KEY = "studyboard:ref", MYREF_KEY = "studyboard:myRef",
-    REW_KEY = "studyboard:refRewards", NEW_KEY = "studyboard:whatsNew", NUDGE_KEY = "studyboard:nudgeSeen";
+    REW_KEY = "studyboard:refRewards", FREW_KEY = "studyboard:refFriendReward", NEW_KEY = "studyboard:whatsNew", NUDGE_KEY = "studyboard:nudgeSeen";
   const EVERY = 6 * 36e5, SITE = "https://studyboardapp.com/";
   // this device's id (the same one Settings > Devices uses); the server keeps only a scrambled form of it, with invites
   const devId = () => { let id = ls.get("studyboard:deviceId"); if (!id) { id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2); ls.set("studyboard:deviceId", id); } return id; };
@@ -96415,7 +96532,8 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
         if (count) ls.set(DAY_KEY, today);
         const pol = res.policy && typeof res.policy === "object" ? res.policy : {};
         ls.set(POL_KEY, JSON.stringify(pol)); applyPolicy(pol, true);
-        if (typeof res.rewards === "number") gotRewards(res.rewards);
+        if (typeof res.rewards === "number") gotRewards(res.rewards, res.reward_days);
+        if (res.friend_rewards > 0) gotFriendReward(res.friend_days);
       }
     } catch (e) {} finally { busy = false; }
     claim();
@@ -96520,12 +96638,24 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
     try { const {error} = await sb.rpc("studyboard_claim_invite", {p_code: p.code, p_via: p.via || "link", p_device: devId()}); if (!error) ls.del(REF_KEY); } catch (e) {}
     claiming = false;
   }
-  function gotRewards(n){
+  // How long a reward is, in words: 14 days = "two weeks", 30 = "a month"
+  const span = d => { d = Number(d) || 30; return d === 7 ? "a week" : d === 14 ? "two weeks" : d === 30 || d === 31 ? "a month" : d % 7 === 0 ? `${d / 7} weeks` : `${d} days`; };
+  const spanN = d => { d = Number(d) || 0; return d % 7 === 0 ? plural(d / 7, "free week") : plural(d, "free day"); };
+  // The friend's side: joining from someone's link gave this account its own reward (said once per account on this device)
+  function gotFriendReward(days){
+    let uid = ""; try { uid = (sbUser && sbUser.id) || ""; } catch (e) {}
+    const seen = ls.json(FREW_KEY) || {};
+    if (!uid || seen[uid]) return;
+    seen[uid] = 1; ls.set(FREW_KEY, JSON.stringify(seen));
+    try { if (window.StudyboardPlan && StudyboardPlan.refresh) StudyboardPlan.refresh(); } catch (e) {}
+    setTimeout(() => { toast(`You joined from a friend's invite, so you both get ${span(days)} of Pro free. Enjoy!`, null, {label: "Invite a Friend", fn: inviteSheet}); try { celebrate("check"); } catch (e) {} }, 1500);
+  }
+  function gotRewards(n, days){
     const had = Number(ls.get(REW_KEY));
     ls.set(REW_KEY, String(n));
     if (ls.get(REW_KEY) !== null && Number.isFinite(had) && n > had) {
       try { if (window.StudyboardPlan && StudyboardPlan.refresh) StudyboardPlan.refresh(); } catch (e) {}
-      setTimeout(() => { toast("Your friends joined Studyboard, so you've earned a month of Pro free. Thanks for sharing!", null, {label: "See Invites", fn: inviteSheet}); try { celebrate("check"); } catch (e) {} }, 1500);
+      setTimeout(() => { toast(`A friend joined Studyboard from your invite, so you've earned ${span(days)} of Pro free. Thanks for sharing!`, null, {label: "See Invites", fn: inviteSheet}); try { celebrate("check"); } catch (e) {} }, 1500);
     }
   }
   const inviteLink = code => {
@@ -96537,7 +96667,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
   async function inviteSheet(){
     if (!signedIn()) {
       openSheet(`<form class="sheet inv-sheet">${head("Invite Friends, Get Pro Free")}<div class="sheet-body">
-        <p>Invite 3 friends to Studyboard. When they join from your link, you get a <b>month of Pro free</b>.</p>
+        <p>Invite a friend to Studyboard. When they join from your link, you <b>both get two weeks of Pro free</b>.</p>
         <p class="mini">Your invite link needs a free account, so we know who to thank.</p></div>
         <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="sb-signin">Sign In or Create Account</button></div></form>`);
       return;
@@ -96548,18 +96678,23 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
     const body = dlg.querySelector(".inv-sheet .sheet-body"); if (!body) return;
     if (!d || !d.code) { body.innerHTML = `<p>Invites aren't available right now. Check your connection and try again.</p>`; return; }
     ls.set(MYREF_KEY, d.code);
-    const need = Number(d.need) || 3, toward = Math.min(need, Number(d.toward) || 0), waiting = Number(d.waiting) || 0, months = Number(d.rewards) || 0,
-      capped = Number(d.year) >= (Number(d.cap) || 6), link = inviteLink(d.code);
-    const until = d.promo_until ? new Date(d.promo_until) : null;
+    const need = Number(d.need) || 1, toward = Math.min(need, Number(d.toward) || 0), waiting = Number(d.waiting) || 0, got = Number(d.rewards) || 0,
+      capped = Number(d.year) >= (Number(d.cap) || 6), link = inviteLink(d.code), days = Number(d.days) || 30, fdays = Number(d.friendDays) || 0;
+    const until = d.promo_until ? new Date(d.promo_until) : null, both = fdays > 0;
+    const who = need === 1 ? "a friend joins" : `${need} friends join`, they = need === 1 ? "comes" : "come";
+    const prize = both && fdays === days ? `you <b>both get ${span(days)} of Pro free</b>` : both ? `you get <b>${span(days)} of Pro free</b> and ${need === 1 ? "they get" : "they each get"} ${span(fdays)}` : `you get <b>${span(days)} of Pro free</b>`;
+    // one friend makes a reward: the count of friends who've joined says more than a row of dots
+    const hero = need === 1 ? `<div class="inv-hero"><p class="inv-count"><b>${got}</b> ${got === 1 ? "friend has" : "friends have"} joined from your link</p></div>`
+      : `<div class="inv-hero"><div class="inv-dots" role="img" aria-label="${toward} of ${need} friends">${dots(toward, need)}</div>
+        <p class="inv-count"><b>${toward} of ${need}</b> friends toward your next reward</p></div>`;
     body.innerHTML = `
-      <div class="inv-hero"><div class="inv-dots" role="img" aria-label="${toward} of ${need} friends">${dots(toward, need)}</div>
-        <p class="inv-count"><b>${toward} of ${need}</b> friends toward your next free month</p></div>
-      <p>Share your link. When ${need} friends join Studyboard from it and come back another day, you get a <b>month of Pro free</b>. It happens on its own: no code to type.</p>
+      ${hero}
+      <p>Share your link. Each time ${who} Studyboard from it and ${they} back another day, ${prize}. It happens on its own: no code to type.</p>
       <ul class="inv-facts">
         ${waiting ? `<li>${plural(waiting, "friend")} joined and ${waiting === 1 ? "counts" : "count"} once they come back on another day.</li>` : ""}
-        ${months ? `<li>You've earned ${plural(months, "free month")} so far${until && until > new Date() ? `. Pro is on until ${esc(until.toLocaleDateString(undefined, {month: "long", day: "numeric"}))}` : ""}.</li>` : ""}
-        ${capped ? `<li>You've reached the most free months for this year (${Number(d.cap) || 6}). Thanks for sharing so much!</li>` : ""}
-        <li class="mini">The free month has Pro's themes and features. Studyboard AI Pro and extra storage aren't included. Friends need their own account, made on their own device, and need to really use Studyboard.</li>
+        ${got ? `<li>You've earned ${spanN(Number(d.earned_days) || got * days)} so far${until && until > new Date() ? `. Pro is on until ${esc(until.toLocaleDateString(undefined, {month: "long", day: "numeric"}))}` : ""}.</li>` : ""}
+        ${capped ? `<li>You've reached the most invite rewards for this year (${Number(d.cap) || 6}). Thanks for sharing so much!</li>` : ""}
+        <li class="mini">The free ${days % 7 === 0 ? "weeks have" : "time has"} Pro's themes and features. Studyboard AI Pro and extra storage aren't included. Friends need their own account, made on their own device, and need to really use Studyboard.</li>
       </ul>
       <label class="f"><span class="lbl">Your Link</span><input id="invLink" readonly value="${esc(link)}"></label>`;
     const foot = document.createElement("div"); foot.className = "sheet-foot";
@@ -96578,7 +96713,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
   // fetch your code quietly once signed in, so the first group invite already carries it
   setTimeout(async () => { if (!ls.get(MYREF_KEY) && signedIn() && !quiet()) { try { const {data} = await sb.rpc("studyboard_my_invites", {p_device: devId()}); if (data && data.code) ls.set(MYREF_KEY, data.code); } catch (e) {} } }, 8000);
 
-  hook("menu", () => `<button data-act="invite-friends" data-group="app"><span>Invite Friends, Get Pro Free<span class="sub">3 friends join from your link and you get a month of Pro</span></span></button>`);
+  hook("menu", () => `<button data-act="invite-friends" data-group="app"><span>Invite Friends, Get Pro Free<span class="sub">A friend joins from your link and you both get two weeks of Pro</span></span></button>`);
 
   /* ---------- What's New ---------- */
   // Newest first. Each: [title, one sentence, optional {label, act}]. Add an entry under the new version when you release.
@@ -97468,6 +97603,13 @@ window.SBSEM = {
     const nd = rest.filter(k => st[k]).length, label = nd === rest.length ? `Show ${nd} Done` : nd ? `Show ${rest.length} More (${nd} done)` : `Show ${rest.length} More`;
     return top.map(row).join("") + `<li class="gs-more-li"><button type="button" class="link-btn gs-more" data-act="gs-more" aria-expanded="false" aria-label="${label} of ${what}">${label}</button></li>`;
   }
+  // The two free weeks of Pro start at set-up (10-plan.js freeWeeksWait): one line saying what's left, until they start
+  function weeksHtml(){
+    let w = null; try { w = typeof PLAN !== "undefined" && PLAN && PLAN.freeWeeksWait ? PLAN.freeWeeksWait() : null; } catch (e) {}
+    if (!w || w.done) return "";
+    const left = w.need - w.deadlines;
+    return `<p class="gs-weeks mini"><span aria-hidden="true">🎁</span> Your two free weeks of Pro start when ${w.course ? "" : "a course and "}${w.course && left < w.need ? `${left} more deadline${left === 1 ? " is" : "s are"}` : `${w.need} deadlines are`} in. No card needed.</p>`;
+  }
   function cardHtml(){
     const L = list(), st = L.map(doneOf), n = st.filter(Boolean).length, all = n === L.length, open = get().open !== false;
     const pct = Math.round(n / L.length * 100);
@@ -97499,7 +97641,7 @@ window.SBSEM = {
         <button type="button" class="icon-btn gs-x" data-act="gs-hide" aria-label="Hide Getting Started">${CLOSE}</button>
       </div>
       <div class="gs-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
-      <ul class="gs-list" id="gsList"${open ? "" : " hidden"}>${rows}</ul>${open ? proHtml + unlocksHtml() : ""}
+      ${open ? weeksHtml() : ""}<ul class="gs-list" id="gsList"${open ? "" : " hidden"}>${rows}</ul>${open ? proHtml + unlocksHtml() : ""}
     </section>`;
   }
 
@@ -104885,7 +105027,7 @@ window.SBHEAT = SBHEAT;
       weakest topic is Shaky, Teach It Back's free check is offered for it instead (SBPREP.offerFor), never both on one day.
    2. Exam upsell (one of the free plan's five Pro moments, 99-pro-pace.js "up:exam"): an exam 5 to 10 days out, with this term's free
       exam ("one of each", PLAN.unlocked) already used on another one: "PHYS 101 Midterm in 7 days. This term's free exam went to your
-      CHEM 110 Quiz. With Pro, this one gets its forecast, a Mock Exam and a Last Look too." See Pro opens the sheet on the quarterly plan.
+      CHEM 110 Quiz. With Pro, this one gets its forecast, a Mock Exam and a Last Look too." See Pro opens the sheet on the yearly plan.
    (The new-term card and the Quick Check follow-up are gone: Pro is sold at the five moments only.)
    Never: on Pro or the free weeks, in a guest preview, in Exam Mode, within 2 days of the exam, or while the review prompt is keeping
    quiet (a free-plan limit, the paywall or the free weeks ending lately; see reviewQuiet in 01-helpers.js), or a day after a Pro
@@ -104983,7 +105125,7 @@ window.SBHEAT = SBHEAT;
     }
     render();
     const e = state.tasks[id], c = e ? courseOf(e.courseId) : null, name = e ? [label(c), e.title].filter(Boolean).join(" ") : "this exam";
-    plan().openSheetPick(`${name}: with Pro it gets the Exam Day Forecast, Mock Exams and a Last Look, and so does every exam after it.`, "quarterly");
+    plan().openSheetPick(`${name}: with Pro it gets the Exam Day Forecast, Mock Exams and a Last Look, and so does every exam after it.`, "yearly");
   }
   function dismiss(kind, id){
     try { if (window.SBPACE) SBPACE.no(kind === "ex" ? "offer:quiz" : "up:exam"); } catch (e) {}
@@ -128320,9 +128462,11 @@ const packFree = pk => !!pk && FREE_SKINS.some(sk => CMPACK.THEME_OF[sk] === pk.
 // a style the student may use without Pro: a free one, a subject style bought with credits (kind "cm"), or the style of a
 // theme they own (bought with credits, its Theme Collection)
 const cmSold = id => typeof STYLE_LISTS !== "undefined" && (STYLE_LISTS.cm || []).some(x => x.id === id);
+// (a theme bought as a Build Your Look bundle with another map style swapped in doesn't bring its own map style; Pro has every style)
+const cmThemeOk = sk => owns("skin", sk) && !(window.SBCREDITS && SBCREDITS.swapped && SBCREDITS.swapped(sk, "cm") && !(typeof PLAN !== "undefined" && PLAN && (PLAN.isPro() || (PLAN.styleGrace && PLAN.styleGrace()))));
 const packOk = pk => !!pk && (packFree(pk) || (typeof owns === "function" && typeof STORE !== "undefined" && !!STORE.paywall && ((cmSold(pk.id) && owns("cm", pk.id))
-  || Object.keys(CMPACK.THEME_OF).some(sk => CMPACK.THEME_OF[sk] === pk.id && owns("skin", sk))
-  || (/^t-/.test(pk.id) && owns("skin", pk.id.slice(2))))));
+  || Object.keys(CMPACK.THEME_OF).some(sk => CMPACK.THEME_OF[sk] === pk.id && cmThemeOk(sk))
+  || (/^t-/.test(pk.id) && cmThemeOk(pk.id.slice(2))))));
 // Subject styles are sold with credits, 100 each (97-credits.js reads STYLE_LISTS for names and tiers)
 if (typeof STYLE_LISTS !== "undefined" && window.CMPACK) STYLE_LISTS.cm = CMPACK.SUBJECTS.map(id => ({id, name: CMPACK.P[id].name, tier: packFree(CMPACK.P[id]) ? "free" : "pro"}));
 // the style a map without one of its own gets: the default picked in the Style Shop's Build Your Look, else Match My Theme
