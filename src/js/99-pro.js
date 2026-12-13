@@ -508,7 +508,7 @@ var SBPRO = null;
     {id: "assign", name: "Assignment Coach", line: "For every paper, problem set and presentation: help while you work, feedback before you hand it in.", act: "pro-go-writing", open: "Open Writing Studio",
       pieces: ["Writing Studio", "Citations", "Rubric Check", "Rehearse", "Stuck?"], note: () => `Rehearse: ${presN() === 1 ? "1 free presentation" : presN() + " free presentations"} a term.`, i: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'},
     {id: "auto", name: "Autopilot", line: "Your plan keeps itself on track: missed sessions move, and tight weeks are flagged early.", act: "ap-settings", open: "Autopilot Settings",
-      pieces: ["Autopilot", "Tight on Time", "Calendar Sync", "Coach"], i: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'}
+      pieces: ["Autopilot", "Tight on Time", "Calendar Sync", "Coach"], note: () => "Calendar Sync: one calendar comes in free. Pro brings in every calendar, kept current, and syncs Google Calendar, Outlook and Apple Calendar both ways.", i: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'}
   ];
   // the free plan's presentations a term (PLAN.FREE_PRESENTATIONS)
   const presN = () => { try { return (typeof PLAN !== "undefined" && PLAN && PLAN.FREE_PRESENTATIONS) || 1; } catch (e) { return 1; } };
@@ -3702,20 +3702,49 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       for (const it of tc.items) {
         if (!it.transform) continue;
         const fh = Math.hypot(it.transform[2], it.transform[3]) || it.height || 0, a = vp.convertToViewportPoint(it.transform[4], it.transform[5]);
-        if (!it.str || !it.str.trim()) { if (it.hasEOL && items.length) items[items.length - 1].eol = true; continue; }
-        items.push({s: it.str, x: a[0] / vp.width, y: (a[1] - fh) / vp.height, w: (it.width || 0) / vp.width, h: fh / vp.height, fh, eol: !!it.hasEOL});
+        if (!it.str || !it.str.trim()) { if (items.length) { if (it.hasEOL) items[items.length - 1].eol = true; if (it.str) items[items.length - 1].sp = true; } continue; }
+        items.push({s: it.str, px: a[0], pw: it.width || 0, x: a[0] / vp.width, y: (a[1] - fh) / vp.height, w: (it.width || 0) / vp.width, h: fh / vp.height, fh, eol: !!it.hasEOL});
       }
       const hs = items.filter(x => x.s.trim().length > 3).map(x => x.fh).sort((a, b) => a - b), body = hs.length ? hs[hs.length >> 1] : 12;
-      // lines into paragraphs: a new one after a bigger gap than a line's, or when the text size changes (a heading)
+      // lines into paragraphs: a new one after a bigger gap than the page's usual one between lines (so a double-spaced essay
+      // stays whole), when the text size changes (a heading), at an indented first line, and where a hanging entry starts
+      const isNew = (it, y) => y != null && Math.abs(it.y + it.h - y) > it.h * 0.5;
+      const gaps = [], starts = []; { let y = null; items.forEach(it => { const b = it.y + it.h; if (y == null || isNew(it, y)) { starts.push(Math.round(it.px)); if (y != null && b > y && it.fh <= body * 1.18) gaps.push(b - y); } y = b; }); }
+      gaps.sort((a, b) => a - b); const pitch = gaps.length >= 3 ? gaps[gaps.length >> 1] : 0;
+      const margins = [...new Set(starts)].filter(x => { const c = starts.filter(v => Math.abs(v - x) <= 1.5).length; return c >= 3 || c >= starts.length * 0.3; }), atMargin = x => margins.some(m => Math.abs(m - x) <= 2);
+      // each line's left and right ends, and how far right the lines of its column reach (the lines that start near where it does)
+      const rows = [], rowOf = []; { let y = null; items.forEach((it, i) => { const b = it.y + it.h; if (y == null || isNew(it, y)) rows.push({x0: it.px, x1: it.px + it.pw}); else { const r = rows[rows.length - 1]; r.x1 = Math.max(r.x1, it.px + it.pw); r.x0 = Math.min(r.x0, it.px); } rowOf[i] = rows.length - 1; y = b; }); }
+      const colRight = (x, em) => rows.reduce((m, r) => Math.abs(r.x0 - x) < em * 8 ? Math.max(m, r.x1) : m, 0);
+      let lineX = null, firstX = 0, lineR = 0, nLines = 0;
       let html = "", para = [], kind = "", lastY = null, lastH = 0;
       const flush = () => { if (para.length) html += `<p class="pdr-tv-p${kind === "h" ? " pdr-tv-h" : ""}">${para.join("")}</p>`; para = []; };
       items.forEach((it, i) => {
         const k = it.fh > body * 1.18 ? "h" : "", base = it.y + it.h;
-        const newLine = lastY != null && Math.abs(base - lastY) > it.h * 0.5;
-        if (lastY == null || k !== kind || (newLine && (base - lastY > Math.max(it.h, lastH) * 1.75 || base < lastY - it.h))) { flush(); kind = k; }
-        else if (para.length && (newLine || items[i - 1].eol) && !/[\s-]$/.test(items[i - 1].s)) para.push(" ");
+        // a small raised or lowered letter (an exponent, a footnote mark) stays on its line, and the next line is measured from the line's own words
+        const tiny = lastY != null && it.fh < body * 0.8 && Math.abs(base - lastY) < lastH * 1.1;
+        const newLine = !tiny && lastY != null && Math.abs(base - lastY) > it.h * 0.5;
+        const far = newLine && (base - lastY > (pitch ? Math.max(pitch * 1.4, Math.max(it.h, lastH) * 1.2) : Math.max(it.h, lastH) * 1.75) || base < lastY - it.h);
+        let turn = false;
+        if (newLine && !far && k === kind && !k && lineX != null) {
+          const dx = it.px - lineX, em = it.fh, right = Math.max(colRight(lineX, em), colRight(it.px, em)), left = Math.min(lineX, it.px), me = rows[rowOf[i]] || {x0: it.px, x1: it.px + it.pw};
+          const cap = /^[\p{Lu}\d"“‘(\[]/u.test(it.s.trim());
+          // an indented first line after lines at the margin; a line back at the margin after a hanging entry's indented ones;
+          // or a line that stopped well short of the right edge at the end of a sentence
+          if (dx > em * 0.9 && dx < em * 8 && atMargin(lineX) && (nLines >= 2 || (lineR < right - em * 3 && /[.!?:"”’)\]]$/.test(items[i - 1].s.trim())))) turn = true;
+          else if (dx < -em * 0.9 && nLines === 1 && lineR < right - em * 3 && !atMargin(lineX)) turn = true;   // a centred title, then the text
+          else if (dx < -em * 0.9 && nLines >= 2 && atMargin(it.px) && lineX - firstX > em * 0.9) turn = true;
+          else if (lineR < right - Math.max(em * 3, (right - left) * 0.15) && /[.!?:"”’)\]]$/.test(items[i - 1].s.trim()) && cap) turn = true;
+          else if (/^[\p{Lu}\d"“‘]/u.test(it.s.trim()) && lineR - left < (right - left) * 0.6 && right - left > em * 12) turn = true;   // a line that short didn't wrap: a name, a date, a heading
+          else if (dx >= em * 8 && !atMargin(it.px) && me.x1 < right - em * 3) turn = true;   // a centred or right-hand line after the text
+        }
+        if (lastY == null || k !== kind || far || turn) { flush(); kind = k; nLines = 0; lineX = null; }
+        else if (para.length && (newLine || items[i - 1].eol || items[i - 1].sp || it.px - (items[i - 1].px + items[i - 1].pw) > it.fh * 0.15) && !/[\s-]$/.test(items[i - 1].s) && !/^\s/.test(it.s)) para.push(" ");
+        // a word broken across two lines reads as one word (not a compound such as English-to-German, which keeps its hyphen)
+        if (newLine && para.length && lineX != null && /\p{Ll}-$/u.test(items[i - 1].s) && /^\p{Ll}/u.test(it.s) && !/-/.test(items[i - 1].s.split(/\s+/).pop().slice(0, -1)) && !/\p{L}-\p{L}/u.test(it.s.split(/\s+/)[0])) items[i - 1].hy = true;
+        if (lineX == null || newLine) { lineX = it.px; if (!nLines) firstX = it.px; nLines++; }
+        lineR = it.px + it.pw;
         para.push(`<span data-i="${i}">${esc(it.s)}</span>`);
-        lastY = base; lastH = it.h;
+        if (!tiny) { lastY = base; lastH = it.h; }
       });
       flush();
       R.tvItems[n - 1] = items;
@@ -3734,14 +3763,16 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       const hs = list.filter(h => h.p === pg.n);
       pg.el.querySelectorAll(".pdr-tv-body .pdr-note").forEach(x => x.remove());
       pg.el.querySelectorAll(".pdr-tv-body span[data-i]").forEach(sp => {
-        const it = items[Number(sp.dataset.i)], L = it.s.length, mark = new Array(L).fill(null);
+        // (a line-break hyphen is kept in the words, so every letter still lines up with the page, but isn't shown)
+        const it = items[Number(sp.dataset.i)], L = it.s.length, V = L - (it.hy ? 1 : 0), mark = new Array(L).fill(null);
         hs.forEach(h => { if (h.m === "n") return; (h.r || []).forEach(r => {
           const ov = Math.min(r[1] + r[3], it.y + it.h) - Math.max(r[1], it.y); if (ov < it.h * 0.4) return;
           for (let c = 0; c < L; c++) { const mid = it.x + it.w * (c + 0.5) / L; if (mid >= r[0] && mid <= r[0] + r[2]) mark[c] = h; }
         }); });
         let out = "", c = 0;
-        while (c < L) { const h = mark[c]; let e = c; while (e < L && mark[e] === h) e++; const t = esc(it.s.slice(c, e));
+        while (c < V) { const h = mark[c]; let e = c; while (e < V && mark[e] === h) e++; const t = esc(it.s.slice(c, e));
           out += h ? `<mark data-h="${esc(h.id)}" class="${h.m ? "m-" + h.m : ""}${h.cm ? " cm" : ""}" style="--h:${markHex(h)}">${t}</mark>` : t; c = e; }
+        if (it.hy) out += '<i class="pdr-tv-hy">-</i>';
         if (sp.innerHTML !== out) sp.innerHTML = out;
       });
       // a comment placed anywhere: its marker before the words at its spot
@@ -4401,6 +4432,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 @media (min-width:761px){ .pdr-sheet:not([data-tv]) .pdr-tvbtn{display:none} }
 .pdr-pages.pdr-tvbox{--pdr-tvz:1;background:var(--surface)}
 .pdr-page.pdr-tv{width:auto;height:auto;margin:0 auto;max-width:42rem;padding:8px 18px 18px;box-sizing:border-box;background:var(--surface);color:var(--ink);box-shadow:none;border-bottom:1px solid var(--line);font:400 calc(17px * var(--pdr-tvz)) / 1.6 Georgia,"Iowan Old Style","Times New Roman",serif;-webkit-user-select:text;user-select:text}
+.pdr-tv-hy{display:none}
 .pdr-tv-n{margin:6px 0 4px;color:var(--muted);font-family:var(--body,system-ui)}
 .pdr-tv-p{margin:0 0 .85em;overflow-wrap:anywhere}
 .pdr-tv-h{font-weight:700;font-size:1.15em;line-height:1.35;margin-top:.4em}
@@ -5880,7 +5912,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 (() => {
   const P = SBPRO;
   const proWhy = why => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(why); };
-  const NAMES = {google: "Google Calendar", microsoft: "Outlook"}, SRC = {google: "gcal", microsoft: "mscal"}, PROVS = ["google", "microsoft"];
+  // PROVS: through the server (calendar-sync); "apple" is Apple Calendar on the iPhone and iPad, worked on the device
+  const NAMES = {google: "Google Calendar", microsoft: "Outlook", apple: "Apple Calendar", link: "linked calendar"}, SRC = {google: "gcal", microsoft: "mscal", apple: "applecal", link: "linkcal"}, PROVS = ["google", "microsoft"];
   const SRCS = Object.values(SRC);
   const LS = "studyboard:calsync";
   /*CALSYNC-START*/
@@ -5924,6 +5957,272 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       start: b.allDay ? "" : b.start || "", end: b.allDay ? "" : b.end || "", allDay: !!b.allDay, where: String(b.where || "").slice(0, 120), src: SRC[provider], icsUid: String(b.id || ""), label: "", notes: "", courseId: ""};
   }
   /*CALSYNC-END*/
+  /*APPLECAL-START*/
+  /* Two-way sync with Apple Calendar, on the iPhone and iPad (ios-wrapper/native/StudyboardCalendar.swift, EventKit). The same
+     plan as the server's Google and Outlook sync (supabase-functions/calendar-sync), worked out here on the device, since the
+     calendars are on it. What each item became in the calendar (the map: key -> {id, h, s, e, gone, ln}) is kept on this
+     device. Every Studyboard event carries its key in the calendar (its URL), so a second iPhone or iPad sharing the iCloud
+     "Studyboard" calendar links to what's there instead of adding copies. Spans: "D2026-10-16" (an all-day end is the day after)
+     or "T<ms>"; times are the device's own time zone. */
+  const AC_ADOPTED = "a:", AC_MAX = 300, AC_BUSY_MAX = 600, AC_BUSY_DAYS = 42;
+  // How often a calendar is read on the free plan (when Studyboard opens, and then every few hours); Pro: every 20 minutes or so
+  // for linked calendars, and within seconds of a change for Apple Calendar on the iPhone and iPad
+  const FREE_EVERY = 3 * 3600e3, LINK_EVERY = 15 * 60e3;
+  const acP2 = n => String(n).padStart(2, "0");
+  const acDay = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const acAdd = (s, n) => new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) + n * 864e5).toISOString().slice(0, 10);
+  const acLocal = (date, time) => new Date(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10), +time.slice(0, 2), +time.slice(3, 5)).getTime();
+  const acWallOf = ms => { const d = new Date(ms); return {date: `${d.getFullYear()}-${acP2(d.getMonth() + 1)}-${acP2(d.getDate())}`, time: `${acP2(d.getHours())}:${acP2(d.getMinutes())}`}; };
+  // a short hex hash (FNV-1a, two seeds), for ids and for "has it changed"
+  function acHex(text, n){
+    let out = "", seed = 0;
+    while (out.length < n) { let h = (0x811c9dc5 ^ seed) >>> 0; const s = String(text); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } out += h.toString(16).padStart(8, "0"); seed += 0x9e3779b9; }
+    return out.slice(0, n);
+  }
+  // Where an item goes, as the calendar will have it
+  function acSpan(w){
+    if (w.allDay) { const end = acAdd(acDay(w.endDate) && w.endDate > w.date ? w.endDate : w.date, 1); return {s: "D" + w.date, e: "D" + end}; }
+    const sMs = acLocal(w.date, w.start);
+    let eMs = w.end ? acLocal(w.date, w.end) : sMs + 30 * 6e4;
+    if (eMs <= sMs) eMs = w.end ? acLocal(acAdd(w.date, 1), w.end) : sMs + 30 * 6e4;
+    return {s: "T" + sMs, e: "T" + eMs, sMs, eMs};
+  }
+  const acHash = w => { const sp = acSpan(w); return acHex(JSON.stringify([w.title, w.where || "", w.note || "", !!w.busy, sp.s, sp.e]), 16); };
+  // A calendar span back to Studyboard's terms
+  function acWall(x){
+    if (x.s[0] === "D") { const d = x.s.slice(1), e = x.e[0] === "D" ? acAdd(x.e.slice(1), -1) : d; return e > d ? {allDay: true, date: d, endDate: e} : {allDay: true, date: d}; }
+    const a = acWallOf(+x.s.slice(1)), b = acWallOf(+x.e.slice(1));
+    return {allDay: false, date: a.date, start: a.time, end: b.date === a.date ? b.time : "23:59"};
+  }
+  const acSpanDate = s => s && s[0] === "D" ? s.slice(1) : s && s[0] === "T" ? acWallOf(+s.slice(1)).date : "";
+  const AC_KEY = /^[tme]:[A-Za-z0-9_.:|-]{1,190}$/;
+  // What the write call is told for one item
+  const acOp = (op, w, id) => { const sp = acSpan(w); return Object.assign({op, k: w.k, title: w.title, where: w.where || "", note: w.note || "", busy: !!w.busy, allDay: !!w.allDay, date: w.date},
+    id ? {id} : {}, w.allDay ? {endDate: acDay(w.endDate) && w.endDate > w.date ? w.endDate : w.date} : {sMs: sp.sMs, eMs: sp.eMs}); };
+  // An event the student added to the Studyboard calendar themselves becomes one of their Studyboard events. Its id comes from the
+  // calendar's own id for it (the same on every device), so two iPhones taking it in make one event
+  function acAdopt(x, from, to){
+    if (x.key) return null;
+    const sp = acWall(x); if (!acDay(sp.date) || sp.date < from || sp.date > to) return null;
+    const id = "can" + acHex("apple|new|" + (x.ext || x.id), 20), title = String(x.title || "").replace(/\s+/g, " ").trim().slice(0, 120) || "Event", where = String(x.where || "").replace(/\s+/g, " ").trim().slice(0, 120);
+    const ev = {id, title, where, date: sp.date, allDay: sp.allDay};
+    if (sp.allDay) { if (sp.endDate && sp.endDate <= acAdd(sp.date, 30)) ev.endDate = sp.endDate; }
+    else { const m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5); ev.start = sp.start; ev.end = sp.end && m(sp.end) > m(sp.start) ? sp.end : (v => `${acP2(Math.floor(v / 60))}:${acP2(v % 60)}`)(Math.min(1439, m(sp.start) + 60)); }
+    const w = {k: "e:" + id + ":" + sp.date, title, date: sp.date, endDate: ev.endDate, allDay: ev.allDay, start: ev.start, end: ev.end, busy: !ev.allDay, where, note: ""};
+    return {ev, k: w.k, row: {id: x.id, h: AC_ADOPTED + acHash(w), s: x.s, e: x.e}};
+  }
+  /* The plan: want (what Studyboard has, wantList's events), map (this device's rows), ext (the Studyboard calendar's events, from
+     a day before `from` to two days after `to`, plus any the map names that moved further). Returns the new map, the writes
+     (creates, patches, deletes), the changes for Studyboard (moved or deleted in the calendar, as the server sends them), the
+     events to take in (added), and more (writes left for the next round). */
+  // gone: {key: date} of items deleted in Apple Calendar on any of the student's devices (kept in their synced settings), so
+  // another iPhone or iPad doesn't put them back
+  function acPlan(want, map, ext, from, to, max, gone){
+    max = max == null ? AC_MAX : max; gone = gone && typeof gone === "object" ? gone : {};
+    const M = {}; Object.keys(map || {}).forEach(k => { const r = map[k]; if (r && typeof r === "object" && r.id) M[k] = Object.assign({}, r); });
+    const out = {map: M, creates: [], patches: [], deletes: [], dupes: [], changes: [], added: [], more: false};
+    const byId = new Map(ext.map(x => [x.id, x])), wanted = new Map(want.map(w => [w.k, w])), moved = new Set();
+    const inWin = r => { const d = acSpanDate(r.s); return !!d && d >= from && d <= to; };
+    // 1. Studyboard events this device didn't write (another iPhone or iPad sharing the calendar): linked, not added again. The
+    //    row starts from where Studyboard has it, so one that was moved in the calendar meanwhile is a move, not overwritten.
+    const ids = new Set(Object.values(M).map(r => r.id));
+    for (const x of ext) {
+      if (!x.key || !AC_KEY.test(x.key) || ids.has(x.id)) continue;
+      const r = M[x.key];
+      if (r && r.gone) continue;
+      if (r && byId.has(r.id)) { out.dupes.push(x.id); continue; }            // two devices made it at once: one goes
+      const w = wanted.get(x.key), sp = w ? acSpan(w) : {s: x.s, e: x.e};
+      M[x.key] = {id: x.id, h: "", s: sp.s, e: sp.e, ln: 1}; ids.add(x.id);
+    }
+    // 2. Moved or deleted in the calendar
+    for (const k of Object.keys(M)) {
+      const r = M[k]; if (r.gone) continue;
+      const x = byId.get(r.id);
+      if (!x) { if (inWin(r)) { out.changes.push({k, deleted: true}); r.gone = true; moved.add(k); } continue; }
+      if (r.s && (x.s !== r.s || x.e !== r.e)) { out.changes.push(Object.assign({k}, acWall(x))); r.h = ""; r.s = x.s; r.e = x.e; moved.add(k); }
+    }
+    // 3. Events the student added to the Studyboard calendar (before anything is made, so a second device that already has one in
+    //    Studyboard, under the same id, doesn't write it again)
+    for (const x of ext) {
+      if (ids.has(x.id) || out.added.length >= 100) continue;
+      const a = acAdopt(x, from, to); if (!a || (M[a.k] && !M[a.k].gone && byId.has(M[a.k].id))) continue;
+      out.added.push(a.ev); M[a.k] = a.row; ids.add(x.id);
+    }
+    // 4. What Studyboard has: new ones made, changed ones written again
+    for (const w of [...want].sort((a, b) => a.date.localeCompare(b.date))) {
+      const r = M[w.k];
+      if ((r && r.gone) || moved.has(w.k) || (!r && gone[w.k])) continue;
+      const h = acHash(w);
+      if (!r) out.creates.push({w, h});
+      else if (r.h === AC_ADOPTED + h) r.h = h;
+      else if (r.h !== h) out.patches.push({w, h, r});
+    }
+    // 5. What Studyboard no longer has: taken out of the calendar (one this device only linked is left to the device that wrote it;
+    //    one the student added in the calendar comes back to Studyboard instead)
+    const readd = [];
+    for (const k of Object.keys(M)) {
+      const r = M[k]; if (r.gone || wanted.has(k) || moved.has(k) || !inWin(r)) continue;
+      if (String(r.h).startsWith(AC_ADOPTED)) readd.push(r); else if (!r.ln) out.deletes.push({k, r});
+    }
+    for (const r of readd) { const x = byId.get(r.id), a = x ? acAdopt(x, from, to) : null; if (a && M[a.k] === r) out.added.push(a.ev); }
+    let room = max;
+    const take = a => { const t = a.slice(0, Math.max(0, room)); room -= t.length; if (t.length < a.length) out.more = true; return t; };
+    out.dupes = take(out.dupes); out.deletes = take(out.deletes); out.patches = take(out.patches); out.creates = take(out.creates);
+    return out;
+  }
+  // The write call's ops for a plan
+  const acOps = pl => [].concat(pl.dupes.map(id => ({op: "delete", k: "", id})), pl.deletes.map(d => ({op: "delete", k: d.k, id: d.r.id})),
+    pl.patches.map(p => acOp("update", p.w, p.r.id)), pl.creates.map(c => acOp("create", c.w)));
+  // The map after the write call answered: results [{k, op, id, ok}]
+  function acAfter(pl, results){
+    const M = pl.map, res = new Map((results || []).filter(r => r && r.k).map(r => [r.k + "|" + r.op, r]));
+    pl.deletes.forEach(d => { const r = res.get(d.k + "|delete"); if (r && r.ok) delete M[d.k]; });
+    const put = (w, h, op) => { const r = res.get(w.k + "|" + op); if (!r || !r.ok || !r.id) return false; const sp = acSpan(w); M[w.k] = {id: String(r.id), h, s: sp.s, e: sp.e}; return true; };
+    let created = 0, updated = 0, failed = 0;
+    pl.patches.forEach(p => { if (put(p.w, p.h, "update")) updated++; else failed++; });
+    pl.creates.forEach(c => { if (put(c.w, c.h, "create")) created++; else failed++; });
+    // rows for things long past are forgotten (the events stay in the calendar)
+    const old = acAdd(acWallOf(Date.now()).date, -60);
+    Object.keys(M).forEach(k => { const d = acSpanDate(M[k].s); if (d && d < old) delete M[k]; });
+    return {created, updated, removed: pl.deletes.length, failed};
+  }
+  /* Which calendars come in, as the Google and Outlook sync chooses: all, apart from the Studyboard calendar, birthdays, holidays,
+     subscribed week numbers, another "Studyboard", and the accounts two-way sync already brings in from Google or Outlook (the
+     same events twice). picks: what the student turned on or off. */
+  const acExtra = c => c.type === "birthday" || c.sourceType === "birthdays" || /^(birthdays?|.*\bholidays?|week numbers?|siri suggestions?|found in apps?)$/i.test(String(c.name || "").trim()) || /^studyboard\b/i.test(String(c.name || "").trim());
+  function acCals(list, sbCal, picks, skipAccounts){
+    const skip = new Set((skipAccounts || []).map(a => String(a || "").toLowerCase()).filter(Boolean));
+    return (list || []).filter(c => c && c.id && c.id !== sbCal).slice(0, 40).map(c => {
+      const dup = skip.has(String(c.source || "").toLowerCase()), def = !acExtra(c) && !dup;
+      return {id: String(c.id), name: String(c.name || "Calendar").slice(0, 120), source: String(c.source || "").slice(0, 120), primary: !!c.primary, dup, on: picks && typeof picks[c.id] === "boolean" ? picks[c.id] : def};
+    });
+  }
+  // On the free plan one calendar comes in: the one the student chose, else their main calendar, else the first one that's on
+  function acOne(list, want){
+    const L = (list || []).filter(c => c && c.id);
+    const x = L.find(c => c.id === want) || L.find(c => c.primary && !c.dup && c.on) || L.find(c => c.on) || L.find(c => !c.dup) || L[0];
+    return x ? x.id : "";
+  }
+  // The student's own events, as busy time for the Schedule and Today's Plan (the same shape the server sends for Google)
+  function acBusy(items, busyOnly){
+    const all = (items || []).filter(x => x && !x.key && x.s && x.e && !(busyOnly && x.free));
+    const at = x => x.s[0] === "D" ? Date.UTC(+x.s.slice(1, 5), +x.s.slice(6, 8) - 1, +x.s.slice(9, 11)) : +x.s.slice(1) || 0;
+    all.sort((a, b) => at(a) - at(b));
+    const seen = new Set(), out = [];
+    for (const x of all) {
+      if (out.length >= AC_BUSY_MAX) break;
+      const title = String(x.title || "").replace(/\s+/g, " ").trim().slice(0, 120), same = title.toLowerCase() + "|" + x.s + "|" + x.e;
+      if (seen.has(same)) continue; seen.add(same);
+      out.push(Object.assign({id: acHex("apple|" + (x.ext || x.id) + "|" + x.occ, 20), title: busyOnly ? "Busy" : title || "Busy", where: busyOnly ? "" : String(x.where || "").replace(/\s+/g, " ").trim().slice(0, 120)}, acWall(x)));
+    }
+    return out;
+  }
+  /*APPLECAL-END*/
+  /*CALLINK-START*/
+  /* Linked calendars: two links in place of an account, for students on the web, Windows, Mac or Android, and for school or
+     work calendars anywhere. Studyboard's live link (50-calfeed.js) puts their work into their calendar app; the calendar's
+     own link (iCloud's public link, Google's secret iCal address, Outlook's published ICS link, a school or work feed) is read
+     every 20 minutes or so, and its events come in like Two-Way's (read-only, on the Schedule, planned around). The pure
+     parts are here (tests/callink.test.js); the reading is with the runner below. Uses the APPLECAL block's acAdd and acHex. */
+  const CL_MAX_LINKS = 10, CL_DAYS = 42, CL_BUSY_MAX = 600;
+  const CL_APPS = {icloud: "Apple Calendar", google: "Google Calendar", outlook: "Outlook", other: "School, work or other"};
+  const clOutlook = h => /^outlook\.(office365|live|office)\.com$/.test(h);
+  // What a pasted link is: {href, app}, or {err} with what's wrong with it
+  function clCheck(raw){
+    let s = String(raw || "").trim().replace(/^<|>$/g, "");
+    if (!s) return {err: "empty"};
+    s = s.replace(/^webcals?:\/\//i, "https://");
+    if (!/^https?:\/\/[^\s]+$/i.test(s)) return {err: "notlink"};
+    let u; try { u = new URL(s); } catch (e) { return {err: "notlink"}; }
+    if (u.protocol === "http:") u.protocol = "https:";
+    const h = u.hostname.toLowerCase(), p = u.pathname;
+    if (/\/functions\/v1\/calendar-feed\b/.test(p)) return {err: "own"};
+    if (/(^|\.)icloud\.com$/.test(h) && !/caldav\.icloud\.com$/.test(h)) return {err: "icloud-share"};
+    if (h === "calendar.google.com" && !/\/calendar\/ical\//.test(p)) return {err: "google-share"};
+    if (clOutlook(h) && /\.html?$/i.test(p)) return {err: "outlook-html"};
+    // a school site's own calendar: School Sites brings its deadlines in as tasks
+    if (/\/d2l\/le\/calendar\/feed\/|^\/feeds\/calendars\/|\/calendarfeed\/|\/calendar\/export_execute\.php$|\/calendar\/feed\/ical\//i.test(p)) return {err: "school-site"};
+    const app = /caldav\.icloud\.com$/.test(h) ? "icloud" : h === "calendar.google.com" ? "google" : clOutlook(h) ? "outlook" : "other";
+    return {href: u.href, app};
+  }
+  // The calendar's own name (X-WR-CALNAME), if it has one
+  function clName(text){
+    const m = String(text || "").replace(/\r\n[ \t]/g, "").match(/^X-WR-CALNAME[^:\r\n]*:([^\r\n]*)/mi);
+    return m ? m[1].replace(/\\([,;\\])/g, "$1").replace(/\\n/gi, " ").replace(/\s+/g, " ").trim().slice(0, 60) : "";
+  }
+  const clDow = d => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))).getUTCDay();
+  const clDays = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 864e5);
+  const clMon = d => acAdd(d, -((clDow(d) + 6) % 7));
+  const clDay = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  // A calendar's items (icsPlan's, 01-calendar.js) as the events from `from` to `to`: weekly repeats are laid out, with their
+  // skipped and moved days. Ids are the same on every device (link, the event's UID and its day), so two devices reading the
+  // same link agree. What Studyboard itself put in a calendar (UIDs ending @studyboard) never comes back.
+  function clExpand(items, from, to, linkId){
+    const out = [];
+    (items || []).forEach(it => {
+      if (!it || !clDay(it.date) || /@studyboard$/i.test(String(it.uid || ""))) return;
+      const title = String(it.title || "").replace(/\s+/g, " ").trim().slice(0, 120) || "Busy", where = String(it.where || "").replace(/\s+/g, " ").trim().slice(0, 120);
+      const span = it.allDay && clDay(it.endDate) && it.endDate > it.date ? Math.min(60, clDays(it.date, it.endDate)) : 0;
+      const one = (d, mv) => {
+        const date = mv && clDay(mv.date) ? mv.date : d;
+        if (date > to || acAdd(date, span) < from) return;
+        const x = {id: acHex("link|" + linkId + "|" + it.uid + "|" + d, 20), title, where, date, allDay: !!it.allDay};
+        if (it.allDay) { if (span) x.endDate = acAdd(date, span); }
+        else { x.start = (mv && mv.start) || it.start || ""; x.end = (mv && mv.end) || it.end || ""; }
+        out.push(x);
+      };
+      const r = it.repeat;
+      if (!r || !Array.isArray(r.days) || !r.days.length) { one(it.date); return; }
+      const ex = new Set(it.exdates || []), every = Math.max(1, Number(r.every) || 1), m0 = clMon(it.date), lo = acAdd(from, -span - 7);
+      for (let d = it.date < lo ? lo : it.date, g = 0; d <= to && g < 500; g++, d = acAdd(d, 1)) {
+        if (clDay(r.until) && d > r.until) break;
+        if (d < it.date || !r.days.includes(clDow(d)) || ex.has(d)) continue;
+        if (every > 1 && Math.round(clDays(m0, clMon(d)) / 7) % every) continue;
+        one(d, it.moved && it.moved[d]);
+      }
+    });
+    return out;
+  }
+  // Every linked calendar's events together, soonest first: an event in two calendars comes in once, at most CL_BUSY_MAX,
+  // and as "Busy" with no place when the student chose busy time only
+  function clMerge(lists, busyOnly, from, max){
+    const all = [].concat(...(lists || []).map(l => Array.isArray(l) ? l : [])).filter(x => x && clDay(x.date) && (x.endDate || x.date) >= (from || ""));
+    all.sort((a, b) => (a.date + (a.start || "")) < (b.date + (b.start || "")) ? -1 : (a.date + (a.start || "")) > (b.date + (b.start || "")) ? 1 : 0);
+    const seen = new Set(), keep = [];
+    for (const x of all) {
+      const k = [busyOnly ? "" : x.title.toLowerCase(), x.date, x.start || "", x.end || "", x.endDate || ""].join("|");
+      if (seen.has(k)) continue; seen.add(k);
+      keep.push(busyOnly ? Object.assign({}, x, {title: "Busy", where: ""}) : x);
+      if (keep.length >= (max || CL_BUSY_MAX)) break;
+    }
+    return keep;
+  }
+  // What went wrong, said for the student (app: where the link is from)
+  function clErrText(code, app){
+    const where = {icloud: "iCloud", google: "Google Calendar", outlook: "Outlook"}[app] || "The calendar";
+    switch (code) {
+      case "empty": return "Paste your calendar's link first.";
+      case "notlink": return "That isn't a link. Copy the whole link: it starts with webcal:// or https://.";
+      case "own": return "That's Studyboard's own calendar link: it goes in your calendar app (step 2). Paste your calendar's link here.";
+      case "icloud-share": return "That's an iCloud invitation link. Turn on Public Calendar for the calendar and copy the link it shows (it starts with webcal://).";
+      case "google-share": return "That link opens Google Calendar. Copy the Secret address in iCal format instead (Settings, the calendar, Integrate calendar).";
+      case "outlook-html": return "That's the link to a web page. Copy the ICS link Outlook shows with it.";
+      case "school-site": return "That's your school site's calendar. Connect it in School Sites instead, so its deadlines come in as tasks you can check off.";
+      case "dupe": return "That calendar is already linked.";
+      case "max": return `You can link up to ${CL_MAX_LINKS} calendars.`;
+      case "signin": return "Sign in to your Studyboard account so it can read your calendar's link.";
+      case "rate-limited": return "Calendars were read a lot in the last hour. Studyboard tries again soon.";
+      case "refused": return app === "icloud" ? "iCloud stopped sharing this calendar (Public Calendar may be off). Turn it on again and paste the new link." : app === "google" ? "Google stopped sharing this address (it may have been reset). Copy the secret address again and paste it." : `${where} stopped sharing this link (it may have been reset or unpublished). Copy a fresh link and paste it.`;
+      case "not-calendar": return "That link opened a web page, not a calendar. Copy the calendar's iCal or ICS link.";
+      case "too-large": return "That calendar is too big to read. Try one with fewer events.";
+      case "timeout": return `${where} took too long to answer. Studyboard tries again soon.`;
+      case "http": return `${where} had a problem sending the calendar. Studyboard tries again soon.`;
+      case "nofn": return "Reading calendar links isn't set up on this Studyboard server yet (the lms-feed function).";
+      case "bad-url": return "Studyboard can't read that address. Use the link your calendar app gives you.";
+      default: return `Couldn't reach ${where === "The calendar" ? "the calendar" : where}. Check your connection; Studyboard tries again soon.`;
+    }
+  }
+  /*CALLINK-END*/
 
   /* Talking to the calendar-sync function */
   const T = {transport: null, rpc: null, user: undefined};
@@ -5939,13 +6238,25 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const prefs = () => {
     const c = (state.settings && state.settings.calsync) || {}, o = window.SBCALOPTS ? SBCALOPTS.get() : null;
     const send = o ? {deadlines: true, classes: o.classes !== false, events: o.events !== false, study: o.study !== false, hide: o.hideCourses || []} : Object.assign({deadlines: true, classes: true, study: true}, c.send || {});
-    return {send, bring: ["titles", "busy", "off"].includes(c.bring) ? c.bring : "titles"};
+    // cals: {google: {calendarId: true/false}, microsoft: {…}}, the calendars the person turned on or off (the rest keep the server's default)
+    const cals = {}; PROVS.concat("apple").forEach(p => { const m = c.cals && c.cals[p]; if (m && typeof m === "object") { const o = {}; Object.keys(m).slice(0, 100).forEach(k => { if (typeof m[k] === "boolean") o[k] = m[k]; }); cals[p] = o; } });
+    // appleGone: {key: date} deleted in Apple Calendar (acPlan), shared by the student's iPhone and iPad through their settings
+    const appleGone = {}; if (c.appleGone && typeof c.appleGone === "object") Object.keys(c.appleGone).slice(-1000).forEach(k => { if (typeof c.appleGone[k] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(c.appleGone[k])) appleGone[k] = c.appleGone[k]; });
+    // links: the calendars linked by their own link (the CALLINK block), [{id, url, app, name}]
+    const links = (Array.isArray(c.links) ? c.links : []).filter(l => l && /^l[0-9a-f]{10}$/.test(String(l.id || "")) && typeof l.url === "string" && /^https:\/\//.test(l.url) && l.url.length <= 2000).slice(0, 10)
+      .map(l => ({id: l.id, url: l.url, app: ["icloud", "google", "outlook", "other"].includes(l.app) ? l.app : "other", name: String(l.name || "").slice(0, 60)}));
+    // one: the calendar that comes in on the free plan ({apple: calendar id})
+    const one = {}; if (c.one && typeof c.one === "object" && typeof c.one.apple === "string") one.apple = c.one.apple.slice(0, 200);
+    return {send, bring: ["titles", "busy", "off"].includes(c.bring) ? c.bring : "titles", cals, appleGone, links, one};
   };
   const setPrefs = patch => { const c = prefs(); state.settings = Object.assign({}, state.settings, {calsync: Object.assign(c, patch)}); saveSettings(); };
   const cache = () => { try { return JSON.parse(localStorage.getItem(LS) || "null") || {accounts: [], providers: {}, at: 0}; } catch (e) { return {accounts: [], providers: {}, at: 0}; } };
   const setCache = c => { try { localStorage.setItem(LS, JSON.stringify(Object.assign(cache(), c, {at: Date.now()}))); } catch (e) {} };
   const connected = () => (cache().accounts || []).filter(a => a.status === "ok").map(a => a.provider).filter(p => PROVS.includes(p));
-  const U = {loading: false, err: "", start: {}, wait: 0, confirm: "", busy: {}, msg: {}, noRead: {}, trialBusy: false};
+  const U = {loading: false, err: "", start: {}, wait: 0, confirm: "", busy: {}, msg: {}, noRead: {}, oldList: {}, trialBusy: false};
+  // The person's calendars at each provider, as the last sync listed them ({id, name, primary, on}); null: the connection is from
+  // before Studyboard asked for the calendar list, so only the main calendar comes in until they connect again
+  const calsOf = p => { const c = cache().cals; return c && Array.isArray(c[p]) ? c[p] : null; };
   /* The free month: on the free plan (after the free weeks), a signed-in account (not a guest) can try two-way sync free for
      a month, once (calsync_trial_start in supabase-calsync.sql; the server's calsync_allowed lets it sync until the month ends,
      and refuses after). Its dates are kept here per account, from calsync_trial_status. Pro and the free weeks don't need it */
@@ -5996,7 +6307,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   async function prefetch(){
     for (const p of PROVS) {
       const c = cache();
-      if (!(c.providers || {})[p] || connected().includes(p) && !U.noRead[p] && !(c.accounts || []).some(a => a.provider === p && a.status === "reauth")) continue;
+      if (!(c.providers || {})[p] || connected().includes(p) && !U.noRead[p] && !U.oldList[p] && !(c.accounts || []).some(a => a.provider === p && a.status === "reauth")) continue;
       const s = U.start[p]; if (s && (s.busy || Date.now() - s.at < 10 * 60000)) continue;
       U.start[p] = {busy: true, at: Date.now(), url: ""};
       const r = await call({action: "start", provider: p, tz: tz()});
@@ -6010,11 +6321,16 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   let syncing = false, lastAt = 0, timer = 0;
   async function syncAll(o){
     o = o || {};
-    if (syncing || !ready() || shut()) return null;
-    const provs = o.provider ? [o.provider] : connected(); if (!provs.length) return null;
+    if (syncing) return null;
+    // Google and Outlook go through the server (signed in, Pro); Apple Calendar is on this device. Linked calendars are read every
+    // 20 minutes or so (and when asked), not on every change. On the free plan one Apple or linked calendar comes in, read when
+    // Studyboard opens and every few hours.
+    const free = shut();
+    const provs = (o.provider ? [o.provider] : linked()).filter(p => p === "apple" ? (appleOn() || !!o.provider && !!applePlugin()) && (!free || !!o.provider || appleDue())
+      : p === "link" ? linkOn() && (!!o.provider || linkDue()) : !free && ready()); if (!provs.length) return null;
     syncing = true; lastAt = Date.now();
     const out = {};
-    try { for (const p of provs) out[p] = await syncOne(p, o); }
+    try { for (const p of provs) out[p] = p === "apple" ? await appleSync(o) : p === "link" ? await linkSync(o) : await syncOne(p, o); }
     finally { syncing = false; }
     return out;
   }
@@ -6025,7 +6341,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     try {
       while (rounds++ < 5) {
         const W = wantList({tasks: allTasks(), occurrences: schOccurrences(from, to), course: id => courseOf(id), isExam: t => MILESTONE(t)}, pr.send, from, to);
-        const r = await call({action: "sync", provider, tz: tz(), from, to, events: W.events, bring: pr.bring});
+        const r = await call({action: "sync", provider, tz: tz(), from, to, events: W.events, bring: pr.bring, cals: pr.cals[provider] || {}});
         if (!r.ok) {
           const e = r.data && r.data.error;
           if (e === "reauth") { setCache({accounts: (cache().accounts || []).map(a => a.provider === provider ? Object.assign({}, a, {status: "reauth"}) : a)}); U.msg[provider] = "reauth"; }
@@ -6038,6 +6354,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         added += applyAdded(res.added || [], provider);
         if (res.busy) brought += applyBusy(provider, res.busy, res.busyWindow);
         const nr = res.busyErr === "no_access" && pr.bring !== "off"; if (nr !== !!U.noRead[provider]) { U.noRead[provider] = nr; if (nr) prefetch(); }
+        if (Array.isArray(res.calendars)) { setCache({cals: Object.assign({}, cache().cals, {[provider]: res.calendars.filter(x => x && x.id).slice(0, 25).map(x => ({id: String(x.id), name: String(x.name || "Calendar").slice(0, 120), primary: !!x.primary, on: !!x.on}))})}); U.oldList[provider] = false; }
+        else if (res.calendars === null && Array.isArray(res.busy) && reads(provider) && pr.bring !== "off") { if (!U.oldList[provider]) { U.oldList[provider] = true; prefetch(); } }
         ["created", "updated", "removed"].forEach(k => { stats[k] += Number((res.stats || {})[k]) || 0; });
         if (!res.more) break;
       }
@@ -6095,7 +6413,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   function applyAdded(list, provider){
     const ch = [];
     (list || []).forEach(a => {
-      if (!a || !/^c[gm]n[0-9a-f]{20}$/.test(String(a.id || "")) || !isDate(a.date) || state.events[a.id]) return;
+      if (!a || !/^c[gma]n[0-9a-f]{20}$/.test(String(a.id || "")) || !isDate(a.date) || state.events[a.id]) return;
       ch.push({kind: "event", id: a.id, after: normEvent({id: a.id, title: String(a.title || "Event").slice(0, 120), date: a.date, endDate: a.allDay && isDate(a.endDate) ? a.endDate : "",
         start: a.allDay ? "" : a.start || "", end: a.allDay ? "" : a.end || "", allDay: !!a.allDay, where: String(a.where || "").slice(0, 120), calFrom: provider, created: Date.now(), updated: Date.now()})});
     });
@@ -6105,70 +6423,409 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const clearBusy = provider => { const ch = eventsArr().filter(e => e.src === SRC[provider]).map(e => ({kind: "event", id: e.id, after: null})); if (ch.length) applyChanges(ch, null); };
   const soon = ms => { clearTimeout(timer); timer = setTimeout(() => { if (!document.hidden) syncAll({quiet: true}); }, ms); };
   hook("changed", changes => {
-    if (syncing || !connected().length || shut()) return;
-    if (changes.some(c => (c.kind === "task" || c.kind === "course" || (c.kind === "event" && !(c.after && SRCS.includes(c.after.src)) && !(c.after === null && /^cs[gm]/.test(c.id)))))) soon(90000);
+    if (syncing || !linked().length || shut()) return;
+    if (changes.some(c => (c.kind === "task" || c.kind === "course" || (c.kind === "event" && !(c.after && SRCS.includes(c.after.src)) && !(c.after === null && /^cs[gmal]/.test(c.id)))))) soon(90000);
   });
-  setTimeout(async () => { if (connected().length) { if (P.locked() && trialRec()) await loadTrial(); syncAll({quiet: true}); } }, 9000);
+  setTimeout(async () => { if (linked().length) { if (P.locked() && trialRec()) await loadTrial(); syncAll({quiet: true}); } }, 9000);
   window.addEventListener("focus", () => { if (U.wait && Date.now() - U.wait < 5 * 60000) arrived(); else if (Date.now() - lastAt > 10 * 60000) syncAll({quiet: true}); });
   setInterval(() => { if (!document.hidden && Date.now() - lastAt > 20 * 60000) syncAll({quiet: true}); }, 60000);
-  window.addEventListener("sb:secrets-wiped", () => { try { localStorage.removeItem(LS); } catch (e) {} });
+  // (signing out turns Apple Calendar sync off too; the Studyboard calendar stays in Calendar)
+  window.addEventListener("sb:secrets-wiped", () => { try { localStorage.removeItem(LS); localStorage.removeItem(AL); localStorage.removeItem(LK); } catch (e) {} });
+
+  /* Apple Calendar: the iPhone and iPad app (StudyboardCalendar.swift, the APPLECAL block above). It works on the device, so it
+     needs no server: the plan is worked out here, and what each item became is kept on this device (AL). */
+  const AL = "studyboard:calsyncApple";
+  const AP = {plugin: undefined, listening: false, access: "", busy: false, err: "", writeAt: 0, timer: 0};
+  function applePlugin(){
+    if (AP.plugin !== undefined) return AP.plugin;   // (tests put a stand-in here)
+    try {
+      const C = window.Capacitor;
+      if (!C || !C.isNativePlatform || !C.isNativePlatform() || !C.getPlatform || C.getPlatform() !== "ios") return null;
+      if (C.isPluginAvailable && !C.isPluginAvailable("StudyboardCalendar")) return null;
+      const pl = (C.Plugins && C.Plugins.StudyboardCalendar) || (C.registerPlugin ? C.registerPlugin("StudyboardCalendar") : null);
+      if (pl && !AP.listening && pl.addListener) { AP.listening = true; try { pl.addListener("changed", appleChanged); } catch (e) {} }
+      return pl || null;
+    } catch (e) { return null; }
+  }
+  const aState = () => { try { const o = JSON.parse(localStorage.getItem(AL) || "null"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+  const aSave = o => { try { localStorage.setItem(AL, JSON.stringify(Object.assign(aState(), o))); } catch (e) {} };
+  const appleOn = () => !!applePlugin() && !!aState().on;
+  const appleDue = () => Date.now() - (aState().at || 0) > FREE_EVERY;
+  // every two-way connection: the server's (Google, Outlook) and this device's Apple Calendar
+  const linked = () => connected().concat(appleOn() ? ["apple"] : [], linkOn() ? ["link"] : []);
+  // what's coming in now: on the free plan Apple Calendar and linked calendars, not Google or Outlook
+  const live = () => shut() ? linked().filter(p => p === "apple" || p === "link") : linked();
+  const devName = () => { try { return window.StudyboardDevice && window.StudyboardDevice.idiom === "pad" ? "iPad" : "iPhone"; } catch (e) { return "iPhone"; } };
+  // A change in the calendars (made in Calendar, or brought by iCloud): sync soon. Studyboard's own writes are left out.
+  function appleChanged(){
+    if (!appleOn() || shut() || Date.now() - AP.writeAt < 15000) return;
+    clearTimeout(AP.timer); AP.timer = setTimeout(() => { if (!document.hidden && Date.now() - AP.writeAt >= 15000) syncAll({quiet: true, provider: "apple"}); }, 4000);
+  }
+  const dayStart = d => acLocal(d, "00:00");
+  async function appleSync(o){
+    const PL = applePlugin(); if (!PL) return {ok: false, error: "none"};
+    AP.busy = true; paint();
+    try {
+      const acc = ((await PL.access()) || {}).access || ""; AP.access = acc;
+      if (acc !== "full") { AP.err = "access"; return {ok: false, error: "access"}; }
+      if (shut()) return await appleFree(PL, o);
+      const st = aState(), cal = await PL.ensureCalendar({id: st.calId || ""});
+      if (!cal || !cal.id) { AP.err = cal && cal.error === "access" ? "access" : "make"; return {ok: false, error: AP.err}; }
+      // a different Studyboard calendar (made again, or found from another iPhone or iPad): it starts with no rows, and links
+      let map = cal.id === st.calId && st.map && typeof st.map === "object" ? st.map : {};
+      if (cal.id !== st.calId) aSave({calId: cal.id, map: {}});
+      const today = todayISO(), from = addDays(today, -7), to = addDays(today, 60), pr = prefs();
+      const stats = {created: 0, updated: 0, removed: 0, failed: 0};
+      let moved = [], removed = 0, school = 0, added = 0, rounds = 0, more = true;
+      while (more && rounds++ < 4) {
+        const W = wantList({tasks: allTasks(), occurrences: schOccurrences(from, to), course: id => courseOf(id), isExam: t => MILESTONE(t)}, pr.send, from, to);
+        const ids = Object.values(map).filter(r => r && r.id && !r.gone).map(r => r.id).slice(0, 200);
+        const ev = await PL.events({calendars: [cal.id], from: dayStart(addDays(from, -1)), to: dayStart(addDays(to, 2)), ids, limit: 3000});
+        const pl = acPlan(W.events, map, (ev && ev.events) || [], from, to, undefined, prefs().appleGone);
+        // deleted in Apple Calendar: remembered for the student's other devices (a couple of months)
+        const del = pl.changes.filter(c => c.deleted).map(c => c.k);
+        if (del.length) { const g = Object.assign({}, prefs().appleGone), old = addDays(today, -60); del.forEach(k => { g[k] = (pl.map[k] && acSpanDate(pl.map[k].s)) || today; }); Object.keys(g).forEach(k => { if (g[k] < old) delete g[k]; }); setPrefs({appleGone: g}); }
+        const ops = acOps(pl);
+        let res = {results: []};
+        if (ops.length) { AP.writeAt = Date.now(); res = (await PL.write({calendar: cal.id, ops})) || {}; AP.writeAt = Date.now(); if (res.error) throw new Error("write " + res.error); }
+        const s = acAfter(pl, res.results);
+        map = pl.map; aSave({calId: cal.id, map, on: true});
+        Object.keys(stats).forEach(k => { stats[k] += s[k] || 0; });
+        const a = applyChanges2(pl.changes, W.refs, "apple"); moved = moved.concat(a.moved); removed += a.removed; school += a.school;
+        added += applyAdded(pl.added, "apple");
+        more = pl.more && s.failed === 0;
+      }
+      // The student's own events, from the calendars they keep on
+      let brought = 0;
+      if (pr.bring !== "off") {
+        const skip = connected().map(p => ((cache().accounts || []).find(a => a.provider === p) || {}).account);
+        const list = acCals(((await PL.calendars()) || {}).calendars || [], cal.id, pr.cals.apple, skip);
+        setCache({cals: Object.assign({}, cache().cals, {apple: list.map(x => ({id: x.id, name: x.name, primary: x.primary, on: x.on, dup: x.dup}))})});
+        const on = list.filter(x => x.on).map(x => x.id);
+        const items = on.length ? (((await PL.events({calendars: on, from: dayStart(today), to: dayStart(addDays(today, AC_BUSY_DAYS)), limit: 3000})) || {}).events || []) : [];
+        brought = applyBusy("apple", acBusy(items, pr.bring === "busy"), {from: today, to: addDays(today, AC_BUSY_DAYS - 1)});
+      }
+      AP.err = ""; aSave({at: Date.now()});
+      const nm = NAMES.apple, extra = [added && `${added} new from ${nm} added to your Schedule`, brought && `${brought} of your ${nm} event${brought === 1 ? "" : "s"} now on your Schedule`,
+        removed && `${removed} deleted in ${nm} (still in Studyboard)`, school && `${school} school deadline${school === 1 ? " keeps its" : "s keep their"} date`].filter(Boolean).join(", ");
+      if (!moved.length) {
+        const done = [stats.created && stats.created + " added", stats.updated && stats.updated + " changed", stats.removed && stats.removed + " removed"].filter(Boolean).join(", ");
+        if (!o.quiet) toast(`${nm} is up to date${done ? ` (${done})` : ""}${extra ? ". " + extra : ""}`); else if (extra) toast(extra);
+      }
+      return {ok: true, stats};
+    } catch (e) {
+      AP.err = "error"; return {ok: false, error: "error"};
+    } finally { AP.busy = false; paint(); }
+  }
+  // The free plan: one calendar comes in (read-only), a few times a day. Nothing is written to Calendar.
+  async function appleFree(PL, o){
+    const pr = prefs(), st = aState(), today = todayISO();
+    let brought = 0, name = "";
+    if (pr.bring !== "off") {
+      const skip = connected().map(p => ((cache().accounts || []).find(a => a.provider === p) || {}).account);
+      const all = acCals(((await PL.calendars()) || {}).calendars || [], st.calId || "", {}, skip), one = acOne(all, pr.one.apple);
+      const list = all.map(x => Object.assign({}, x, {on: x.id === one}));
+      name = (list.find(x => x.on) || {}).name || "";
+      setCache({cals: Object.assign({}, cache().cals, {apple: list.map(x => ({id: x.id, name: x.name, primary: x.primary, on: x.on, dup: x.dup}))})});
+      const items = one ? (((await PL.events({calendars: [one], from: dayStart(today), to: dayStart(addDays(today, AC_BUSY_DAYS)), limit: 3000})) || {}).events || []) : [];
+      brought = applyBusy("apple", acBusy(items, pr.bring === "busy"), {from: today, to: addDays(today, AC_BUSY_DAYS - 1)});
+    }
+    AP.err = ""; aSave({at: Date.now(), on: true});
+    if (!o.quiet) toast(`${name ? `“${name}”` : NAMES.apple} is up to date${brought ? `: ${brought} new event${brought === 1 ? "" : "s"} on your Schedule` : ""}`); else if (brought) toast(`${brought} new event${brought === 1 ? "" : "s"} from ${NAMES.apple} on your Schedule`);
+    return {ok: true, stats: {created: 0, updated: 0, removed: 0}};
+  }
+  async function appleConnect(){
+    const PL = applePlugin(); if (!PL || AP.busy) return;
+    AP.busy = true; paint();
+    let acc = "";
+    try { acc = ((await PL.requestAccess()) || {}).access || ""; } catch (e) { acc = ""; }
+    AP.access = acc; AP.busy = false;
+    if (acc !== "full") { paint(); return; }
+    aSave({on: true}); paint();
+    const r = await syncAll({provider: "apple", quiet: true});
+    if (r && r.apple && r.apple.ok) toast(shut() ? "Apple Calendar is connected: your calendar's events come in" : "Apple Calendar is connected");
+  }
+  async function appleDisconnect(remove){
+    const PL = applePlugin(), st = aState();
+    U.confirm = ""; AP.busy = true; paint();
+    if (remove && PL && st.calId) { try { await PL.removeCalendar({id: st.calId}); } catch (e) {} }
+    aSave({on: false, map: {}, calId: remove ? "" : st.calId || ""});
+    setCache({cals: Object.assign({}, cache().cals, {apple: null})});
+    clearBusy("apple"); AP.busy = false; AP.err = "";
+    toast("Apple Calendar is disconnected"); paint();
+  }
+
+  /* Linked calendars: reading the links (the CALLINK block above). The links are in the student's settings, so every device
+     reads them; what each one last had is kept on this device (LK), so a link that can't be read for a while keeps its events. */
+  const LK = "studyboard:calsyncLinks";
+  const MORE_CALS = "Studyboard Pro brings in all your calendars, read every 20 minutes, and Two-Way lets you change Studyboard's events right in Google Calendar, Outlook or Apple Calendar on your iPhone.";
+  const LN = {fetcher: undefined, busy: {}, adding: false, err: "", app: "", open: false, val: "", at: 0};
+  const lkState = () => { try { const o = JSON.parse(localStorage.getItem(LK) || "null"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+  const lkSave = (id, v) => { const o = lkState(); if (v === null) delete o[id]; else o[id] = Object.assign({}, o[id], v); try { localStorage.setItem(LK, JSON.stringify(o)); } catch (e) {} };
+  const links = () => prefs().links;
+  const sbOn = () => typeof sbActive === "function" && sbActive();
+  // The desktop app reads a link itself (lms.js, no sign-in needed); everywhere else Studyboard's server does, with the sign-in
+  const linkDesk = () => { try { const b = typeof lmsBridge === "function" ? lmsBridge() : null; return b && typeof b.feed === "function" ? b : null; } catch (e) { return null; } };
+  const linkCan = () => LN.fetcher !== undefined ? !!LN.fetcher : !!linkDesk() || sbOn();
+  const linkOn = () => links().length > 0 && linkCan();
+  // the links read now: on the free plan, the first one
+  const liveLinks = () => shut() ? links().slice(0, 1) : links();
+  const linkDue = () => { const S = lkState(), every = shut() ? FREE_EVERY : LINK_EVERY; return liveLinks().some(l => { const st = S[l.id] || {}; return Date.now() - Math.max(st.at || 0, st.tried || 0, LN.at) > every; }); };
+  const linkName = l => (l && (l.name || (lkState()[l.id] || {}).name)) || CL_APPS[l && l.app] || "Calendar";
+  // {text, hash, etag} | {unchanged} | {error}
+  async function linkFetch(url, memo){
+    if (LN.fetcher) return LN.fetcher(url, memo);   // (tests put a stand-in here)
+    const B = linkDesk();
+    if (B) {
+      let r = null; try { r = await B.feed("calendar", url); } catch (e) { r = null; }
+      if (r && r.ok) return {text: r.text};
+      const e = String((r && r.error) || "fetch");
+      // an older desktop app doesn't know linked calendars yet: the server reads it instead
+      if (!(e === "bad-url" && sbOn())) return {error: /^HTTP 40[134]|^HTTP 410/.test(e) ? "refused" : /^HTTP/.test(e) ? "http" : /bad-url|not-calendar|too-large|timeout/.test(e) ? e.match(/bad-url|not-calendar|too-large|timeout/)[0] : "fetch"};
+    }
+    if (!sbOn()) return {error: "signin"};
+    try {
+      const {data, error} = await sb.functions.invoke("lms-feed", {body: Object.assign({url, lms: "calendar"}, memo && memo.hash ? {hash: memo.hash, etag: memo.etag || ""} : {})});
+      if (error) {
+        const st = error.context && error.context.status;
+        let code = ""; try { const b = error.context && typeof error.context.json === "function" ? await error.context.json() : null; code = b && typeof b.error === "string" ? b.error : ""; } catch (e) {}
+        return {error: st === 429 ? "rate-limited" : code === "bad-url" ? "bad-url" : code === "auth" || st === 401 ? "signin" : st === 404 ? "nofn" : "fetch"};
+      }
+      if (!data || !data.ok) return {error: (data && data.error) || "fetch"};
+      return data.unchanged ? {unchanged: true} : {text: data.ics, hash: data.hash || "", etag: data.etag || ""};
+    } catch (e) { return {error: "fetch"}; }
+  }
+  // Reads one link: {ok, list, name} or {error}
+  async function linkRead(l, memo){
+    let r; try { r = await linkFetch(l.url, memo); } catch (e) { r = {error: "fetch"}; }
+    r = r || {error: "fetch"};
+    if (r.error) return {error: r.error};
+    if (r.unchanged) return {ok: true, unchanged: true};
+    let plan = null; try { plan = icsPlan(r.text); } catch (e) { plan = null; }
+    if (!plan || !/BEGIN:VCALENDAR/i.test(String(r.text || ""))) return {error: "not-calendar"};
+    const today = todayISO();
+    return {ok: true, list: clExpand(plan.items, today, addDays(today, CL_DAYS - 1), l.id), name: clName(r.text), hash: r.hash || "", etag: r.etag || ""};
+  }
+  // Every linked calendar's events onto the Schedule. A link this device has never read (it failed so far) leaves things as they
+  // are, so its events (brought in by another device) aren't taken away in the meantime.
+  function applyLinks(){
+    const pr = prefs(), L = links(), S = lkState(), today = todayISO();
+    if (!L.length || pr.bring === "off") { clearBusy("link"); return 0; }
+    const live = liveLinks();
+    if (live.some(l => !S[l.id] || !Array.isArray(S[l.id].list))) return 0;
+    return applyBusy("link", clMerge(live.map(l => S[l.id].list), pr.bring === "busy", today), {from: today, to: addDays(today, CL_DAYS - 1)});
+  }
+  async function linkSync(o){
+    o = o || {};
+    const L = liveLinks(); LN.at = Date.now();
+    if (!L.length) return {ok: true};
+    if (prefs().bring === "off") { clearBusy("link"); return {ok: true}; }
+    let fails = 0, brought = 0;
+    for (const l of L) {
+      if (o.only && o.only !== l.id) continue;
+      const st = lkState()[l.id] || {};
+      LN.busy[l.id] = true; paint();
+      const r = await linkRead(l, Array.isArray(st.list) && st.hash ? {hash: st.hash, etag: st.etag} : null);
+      LN.busy[l.id] = false;
+      if (r.error) { fails++; lkSave(l.id, {err: r.error, tried: Date.now()}); continue; }
+      lkSave(l.id, r.unchanged ? {err: "", at: Date.now()} : {err: "", at: Date.now(), list: r.list, name: r.name, hash: r.hash, etag: r.etag});
+    }
+    brought = applyLinks(); paint();
+    const bad = fails ? L.find(l => (!o.only || l.id === o.only) && (lkState()[l.id] || {}).err) : null;
+    if (!o.quiet) toast(bad ? clErrText(lkState()[bad.id].err, bad.app) : `Read just now${brought ? `: ${brought} new event${brought === 1 ? "" : "s"} on your Schedule` : ". Everything is up to date"}`);
+    else if (brought) toast(`${brought} new event${brought === 1 ? "" : "s"} from your linked calendar${links().length === 1 ? "" : "s"} on your Schedule`);
+    return {ok: !fails};
+  }
+  async function linkAdd(raw){
+    if (LN.adding) return;
+    if (shut() && links().length) { proWhy(MORE_CALS); return; }
+    const c = clCheck(raw), L = links();
+    const no = c.err || (L.some(l => l.url === c.href) ? "dupe" : L.length >= CL_MAX_LINKS ? "max" : !linkCan() ? "signin" : "");
+    if (no) { LN.err = no; paint(); return; }
+    LN.adding = true; LN.err = ""; LN.val = String(raw || "").trim(); paint();
+    const id = "l" + acHex(c.href + "|" + Date.now(), 10);
+    const r = await linkRead({id, url: c.href, app: c.app}, null);
+    LN.adding = false;
+    if (r.error) { LN.err = r.error; paint(); return; }
+    lkSave(id, {err: "", at: Date.now(), list: r.list, name: r.name, hash: r.hash, etag: r.etag});
+    setPrefs({links: links().concat({id, url: c.href, app: c.app, name: r.name || ""})});
+    if (prefs().bring === "off") setPrefs({bring: "titles"});
+    LN.val = ""; LN.open = false; LN.app = c.app;
+    applyLinks();
+    const nm = r.name || CL_APPS[c.app], n = r.list.length;
+    toast(n ? `${nm} is linked: ${n} event${n === 1 ? "" : "s"} in the next 6 weeks are on your Schedule` : `${nm} is linked. It has no events in the next 6 weeks yet.`);
+    paint();
+  }
+  function linkRemove(id){
+    const l = links().find(x => x.id === id); if (!l) return;
+    setPrefs({links: links().filter(x => x.id !== id)}); lkSave(id, null);
+    if (links().length) { const S = lkState(); if (liveLinks().every(x => S[x.id] && Array.isArray(S[x.id].list))) applyLinks(); else clearBusy("link"); } else clearBusy("link");
+    toast(`${linkName(l)} is unlinked. Its events are off your Schedule.`); paint();
+  }
+  // How to find the link, for each place a calendar can be
+  const CL_TABS = {icloud: "Apple (iCloud)", google: "Google", outlook: "Outlook", other: "School, Work or Other"};
+  const CL_STEPS = {
+    icloud: `<ol class="cl-how"><li>On your iPhone or iPad, open <b>Calendar</b> and tap <b>Calendars</b>.</li><li>Tap <b>ⓘ</b> next to the calendar, turn on <b>Public Calendar</b>, then tap <b>Share Link</b> and <b>Copy</b>. (On a computer: icloud.com, Calendar, the share button next to the calendar, Public Calendar, Copy Link.)</li><li>Paste it below. Do the same for each calendar you want in.</li></ol>
+      <p class="mini">Anyone who has a public calendar's link can see it, so keep the link to yourself. The Studyboard app for iPhone and iPad can connect Apple Calendar without a public link.</p>`,
+    google: `<ol class="cl-how"><li>On a computer, open Google Calendar, then <b>Settings</b> (the gear).</li><li>Under <b>Settings for my calendars</b>, choose the calendar, then <b>Integrate calendar</b>.</li><li>Copy the <b>Secret address in iCal format</b> and paste it below.</li></ol>
+      <p class="mini">The secret address keeps your calendar private. A school Google account may have it turned off.</p>`,
+    outlook: `<ol class="cl-how"><li>In Outlook on the web, open <b>Settings</b>, then <b>Calendar</b>, then <b>Shared calendars</b>.</li><li>Under <b>Publish a calendar</b>, choose the calendar and <b>Can view all details</b> (or <b>Can view when I'm busy</b>), then <b>Publish</b>.</li><li>Copy the <b>ICS</b> link and paste it below.</li></ol>
+      <p class="mini">Only people with the link can see it. A school or work account may have publishing turned off.</p>`,
+    other: `<ol class="cl-how"><li>In your calendar app, or your school or work site, look for <b>Subscribe</b>, <b>iCal</b>, <b>ICS</b> or <b>Calendar feed</b>.</li><li>Copy the link (it starts with webcal:// or https://) and paste it below.</li></ol>
+      <p class="mini">Canvas, Brightspace, Moodle, Blackboard or Schoology? Connect them in School Sites instead, so deadlines come in as tasks.</p>`
+  };
+  // Calendar Sync > Linked Calendar: bring the calendar's events in (its link), send Studyboard's work out (the live link)
+  function linkPane(){
+    const pr = prefs(), L = links(), S = lkState(), today = todayISO(), app = CL_TABS[LN.app] ? LN.app : (L[0] && L[0].app) || "icloud";
+    const viaTwo = app === "google" && connected().includes("google") ? "google" : app === "outlook" && connected().includes("microsoft") ? "microsoft" : "";
+    const wk = addDays(today, 6), n = pr.bring === "off" ? 0 : eventsArr().filter(e => e.src === SRC.link && !e.allDay && e.date >= today && e.date <= wk).length;
+    const top = L.length ? `<p class="csy-benefit"><b>${pr.bring === "off" ? "Your linked calendar's events aren't coming in." : n ? `Found ${n} busy block${n === 1 ? "" : "s"} this week in your linked calendar${L.length === 1 ? "" : "s"}.` : "No busy blocks this week in your linked calendars yet."}</b> ${pr.bring === "off" ? "Choose With Their Titles below so study is never booked over them." : "Today's Plan plans study around them."}</p>`
+      : `<p class="csy-benefit"><b>Your classes and shifts come in, so study is never booked over them.</b> Your deadlines, exams and classes go out to your calendar app. Two private links do it, and both keep themselves up to date.</p>`;
+    const free = shut(), live = new Set(liveLinks().map(l => l.id));
+    let inn;
+    if (!linkCan()) {
+      inn = `<div class="cs-note"><b class="cs-note-t">Sign In First</b><p>Sign in to your Studyboard account so it can read your calendar's link. The Studyboard app for Windows and Mac reads it without one.</p><div class="cs-row"><button type="button" class="btn small" data-act="sb-signin">Sign In</button></div></div>`;
+    } else {
+      const cards = L.map(l => {
+        const st = S[l.id] || {}, busy = LN.busy[l.id], cnt = Array.isArray(st.list) ? st.list.filter(x => (x.endDate || x.date) >= today).length : -1;
+        // the free plan reads one calendar; the others wait (from a free month, or a plan that ended)
+        if (!live.has(l.id)) return `<div class="csy-card"><div class="csy-h"><b>${esc(linkName(l))}</b><span class="mini">${esc(CL_APPS[l.app] || "Calendar")}, paused</span></div>
+          <p class="mini">The free plan brings in one calendar. Studyboard Pro brings in all of them.</p>
+          <div class="cs-row"><button type="button" class="btn small" data-act="csy-link-first" data-id="${esc(l.id)}">Bring In This One Instead</button><button type="button" class="btn small" data-act="csy-pro">See Studyboard Pro</button><button type="button" class="link-btn" data-act="csy-link-off" data-id="${esc(l.id)}">Unlink</button></div></div>`;
+        const two = (l.app === "google" && connected().includes("google") && reads("google")) || (l.app === "outlook" && connected().includes("microsoft") && reads("microsoft"));
+        return `<div class="csy-card"><div class="csy-h"><b>${esc(linkName(l))}</b><span class="mini">${esc(CL_APPS[l.app] || "Calendar")}, linked</span></div>
+          <p class="mini">${st.at ? `Read ${esc(ago(new Date(st.at).toISOString()))}` : "Not read on this device yet"}${cnt >= 0 ? ` · ${cnt} event${cnt === 1 ? "" : "s"} in the next 6 weeks` : ""}</p>
+          ${st.err ? `<p class="csy-warn">${esc(clErrText(st.err, l.app))}</p>` : ""}${two ? `<p class="csy-warn">These events already come in through Two-Way. Unlink this calendar so they don't show twice.</p>` : ""}
+          ${free ? `<p class="mini">Free: read a few times a day. With Pro it's read every 20 minutes, and all your calendars come in. <button type="button" class="link-btn" data-act="csy-pro">See Pro</button></p>` : ""}
+          <div class="cs-row"><button type="button" class="btn small" data-act="csy-link-read" data-id="${esc(l.id)}"${busy ? " disabled" : ""}>${busy ? "Reading…" : "Read Now"}</button><button type="button" class="link-btn" data-act="csy-link-off" data-id="${esc(l.id)}">Unlink</button></div></div>`;
+      }).join("");
+      const form = L.length && !LN.open ? `<div class="cs-row"><button type="button" class="btn small" data-act="csy-link-more">Link Another Calendar${free ? ` <span class="pro-badge cs-pro">PRO</span>` : ""}</button></div>`
+        : `<div class="cl-add"><p class="mini" style="margin:0"><b>Where's the calendar?</b></p>
+          <div class="cl-apps" role="group" aria-label="Where's the calendar?">${Object.keys(CL_TABS).map(a => `<button type="button" class="cl-app" data-act="csy-link-app" data-id="${a}" aria-pressed="${a === app}">${CL_TABS[a]}</button>`).join("")}</div>
+          ${CL_STEPS[app]}
+          <div class="cl-paste"><input type="url" id="clUrl" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the calendar's link" aria-label="The calendar's link" value="${esc(LN.val)}"${LN.adding ? " disabled" : ""}><button type="button" class="btn primary" data-act="csy-link-add"${LN.adding ? " disabled" : ""}>${LN.adding ? "Reading…" : "Bring In"}</button></div>
+          ${LN.err ? `<p class="csy-warn" role="alert">${esc(clErrText(LN.err, app))}</p>` : ""}</div>`;
+      const rad = (v, label) => `<label><input type="radio" name="csyBring" value="${v}"${pr.bring === v ? " checked" : ""}> ${label}</label>`;
+      inn = `${cards}${form}${L.length ? `<fieldset class="csy-set"><legend>Bring In My Events</legend><div class="csy-rad">${rad("titles", "With their titles")}${rad("busy", "As busy time only")}${rad("off", "Don't bring them in")}</div>
+        <p class="mini">They show on your Schedule for the next 6 weeks, and Today's Plan plans around them. Change them in your calendar app; Studyboard follows.</p></fieldset>` : ""}`;
+    }
+    // on the free plan, where Two-Way would let them change it there too
+    const both = !free ? "" : app === "google" || app === "outlook" ? `With Two-Way (Studyboard Pro), you can move them right in ${CL_APPS[app]} too.` : app === "icloud" ? "With Studyboard Pro in the iPhone and iPad app, Apple Calendar syncs both ways, so you can move them right there too." : "With Two-Way (Studyboard Pro), Google Calendar and Outlook sync both ways.";
+    const out = (viaTwo ? `<p class="mini" style="margin:0">Your work already goes into ${NAMES[viaTwo]} through Two-Way.</p>` : window.SBCALOPTS && SBCALOPTS.live ? SBCALOPTS.live(app) : "")
+      + (both && !viaTwo ? `<p class="mini" style="margin:0">They're read-only in your calendar app. ${both} <button type="button" class="link-btn" data-act="csy-pro">See Pro</button></p>` : "");
+    return `${top}
+      <section class="cl-step"><h3 class="cs-h"><span class="cl-n" aria-hidden="true">1</span> Bring Your Events In</h3>${inn}</section>
+      <section class="cl-step"><h3 class="cs-h"><span class="cl-n" aria-hidden="true">2</span> Send Your Work Out</h3>${out}</section>
+      <details class="cs-how"><summary>How Linked Calendars Work</summary><ul class="help-list cs-list">
+        <li>${free ? "On the free plan, Studyboard reads one calendar's link a few times a day: when it opens, if it's been a few hours. With Pro it reads all of them about every 20 minutes." : "Studyboard reads your calendars' links about every 20 minutes while it's open, and when you come back to it."} Read Now reads it straight away.</li>
+        <li>Your events show on your Schedule, and Today's Plan plans study around them. Change them in your calendar app, and Studyboard follows.</li>
+        <li>Your deadlines, exams and classes show in your calendar app after it next checks Studyboard's link. They're read-only there, so move or edit them in Studyboard.</li>
+        <li>Want edits in your calendar app to come back too? Google Calendar and Outlook can connect with Two-Way, and so can Apple Calendar in the Studyboard app for iPhone and iPad.</li></ul></details>`;
+  }
 
   /* Calendar Sync > Two-Way */
   // what two-way sync is, in short: unlike the read-only live link, edits flow both ways
   // Phones get the short version (cs-long / cs-short swap at 520px, as on the tabs)
-  const TWO_WAY_WHAT = `<p style="margin:0" class="cs-long-p">Connects your Google or Outlook account. Your deadlines, exams and classes go into a calendar there called “Studyboard”, and it works both ways: move or edit something in either place and the other updates. Your own events can come in too, so your plan works around them.</p><p style="margin:0" class="cs-short-p">Your work goes into a “Studyboard” calendar in Google or Outlook. Change it in either place and the other updates.</p>`;
+  const TWO_WAY_WHAT_WEB = `<p style="margin:0" class="cs-long-p">Connects your Google or Outlook account. Your deadlines, exams and classes go into a calendar there called “Studyboard”, and it works both ways: move or edit something in either place and the other updates. Your own events can come in too, so your plan works around them.</p><p style="margin:0" class="cs-short-p">Your work goes into a “Studyboard” calendar in Google or Outlook. Change it in either place and the other updates.</p>`;
+  const TWO_WAY_APPLE = `<p style="margin:0" class="cs-long-p">Connects Apple Calendar on this device, or your Google or Outlook account. Your deadlines, exams and classes go into a calendar called “Studyboard”, and it works both ways: move or edit something in either place and the other updates. Your own events can come in too, so your plan works around them.</p><p style="margin:0" class="cs-short-p">Your work goes into a “Studyboard” calendar in Apple Calendar, Google or Outlook. Change it in either place and the other updates.</p>`;
+  const twoWayWhat = () => applePlugin() ? TWO_WAY_APPLE : TWO_WAY_WHAT_WEB;
+  const provName = p => p === "link" ? (links().length > 1 ? "linked calendars" : "linked calendar") : NAMES[p];
   const ago = s => { if (!s) return "not yet"; const m = Math.round((Date.now() - Date.parse(s)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
   // shown to everyone: on the free plan it carries a small PRO badge, and its pane explains what Pro adds
   function tabHtml(){ return `<button type="button" data-cs-tab="two" aria-pressed="false">Two-Way${shut() ? ` <span class="pro-badge cs-pro">PRO</span>` : ""}</button>`; }
   const reads = p => { const r = cache().reads || {}; return r[p] !== false; };
   // The benefit first, and once connected, what it found this week
   function foundHtml(){
-    const names = connected().map(p => NAMES[p]);
-    if (!names.length || !ready()) return `<p class="csy-benefit"><b>Your classes and shifts come in, so study is never booked over them.</b> Your deadlines, exams and study sessions go into a “Studyboard” calendar there, and a change in either place shows up in the other.</p>`;
+    const names = linked().filter(p => p === "apple" || p === "link" || (!shut() && ready())).map(provName);
+    if (!names.length) return `<p class="csy-benefit"><b>Your classes and shifts come in, so study is never booked over them.</b> Your deadlines, exams and study sessions go into a “Studyboard” calendar there, and a change in either place shows up in the other.</p>`;
     const today = todayISO(), end = addDays(today, 6), bring = prefs().bring;
     const n = bring === "off" ? 0 : eventsArr().filter(e => (SRCS.includes(e.src) || e.calFrom) && !e.allDay && e.date >= today && e.date <= end).length;
     return `<p class="csy-benefit"><b>${bring === "off" ? `Your ${esc(names.join(" and "))} events aren't coming in.` : n ? `Found ${n} busy block${n === 1 ? "" : "s"} this week in your ${esc(names.join(" and "))}.` : `No busy blocks this week in your ${esc(names.join(" and "))} yet.`}</b> ${bring === "off" ? "Choose With Their Titles below so study is never booked over them." : "Today's Plan plans study around them."}</p>`;
   }
   function paneHtml(){
-    if (shut()) {
+    // on the free plan in the iPhone and iPad app, one Apple calendar still comes in (freeTail: what Pro adds)
+    let freeTail = "";
+    if (shut() && applePlugin()) {
+      const t = trialRec(), ended = !!(t && t.ends), can = realUser() && !ended;
+      freeTail = `<div class="cs-note"><b class="cs-note-t">${ended ? "Your Free Month Has Ended" : "Both Ways With Studyboard Pro"}</b><p>${ended ? "Two-Way sync has stopped, and one calendar still comes in. What's already in your “Studyboard” calendar stays there, but it won't update any more. " : ""}With Pro, every calendar comes in within seconds of a change, your deadlines, exams and classes go into a “Studyboard” calendar, and moving one in either place moves it in the other. Google Calendar and Outlook sync both ways too.</p>
+        <div class="cs-row">${can ? `<button type="button" class="btn small primary" data-act="csy-trial"${U.trialBusy ? " disabled" : ""}>${U.trialBusy ? "Starting…" : "Try Two-Way Sync Free for a Month"}</button><button type="button" class="btn small" data-act="csy-pro">See Studyboard Pro</button>` : `<button type="button" class="btn small primary" data-act="csy-pro">See Studyboard Pro</button>`}</div></div>`;
+    }
+    else if (shut()) {
       const t = trialRec();
       // the free month has ended: syncing stopped; what's in the Studyboard calendar stays
-      if (t && t.ends) return `${TWO_WAY_WHAT}<div class="cs-note"><b class="cs-note-t">Your Free Month Has Ended</b><p>Two-Way sync has stopped. Everything it already put in the “Studyboard” calendar in your Google Calendar or Outlook stays there, but it won't update any more. Keep it syncing with Studyboard Pro.</p></div><div class="cs-row"><button type="button" class="btn small primary" data-act="csy-pro">See Studyboard Pro</button></div>`;
+      if (t && t.ends) return `${twoWayWhat()}<div class="cs-note"><b class="cs-note-t">Your Free Month Has Ended</b><p>Two-Way sync has stopped. Everything it already put in the “Studyboard” calendar in your calendar app stays there, but it won't update any more. Keep it syncing with Studyboard Pro.</p></div><div class="cs-row"><button type="button" class="btn small primary" data-act="csy-pro">See Studyboard Pro</button></div>`;
       // never tried: a free month, once, for a signed-in account (the button only does something when it's tapped)
       const can = realUser() && !(t && t.ends);
-      return `${TWO_WAY_WHAT}<p class="mini" style="margin:0">Two-Way sync is part of Studyboard Pro.${can ? " You can try it free for a month, once, with nothing to pay." : ""}</p><div class="cs-row">${can ? `<button type="button" class="btn small primary" data-act="csy-trial"${U.trialBusy ? " disabled" : ""}>${U.trialBusy ? "Starting…" : "Try Two-Way Sync Free for a Month"}</button><button type="button" class="btn small" data-act="csy-pro">See Studyboard Pro</button>` : `<button type="button" class="btn small primary" data-act="csy-pro">See Studyboard Pro</button>`}</div>`;
+      return `${twoWayWhat()}<p class="mini" style="margin:0">Two-Way sync is part of Studyboard Pro.${can ? " You can try it free for a month, once, with nothing to pay." : ""}</p><div class="cs-row">${can ? `<button type="button" class="btn small primary" data-act="csy-trial"${U.trialBusy ? " disabled" : ""}>${U.trialBusy ? "Starting…" : "Try Two-Way Sync Free for a Month"}</button><button type="button" class="btn small" data-act="csy-pro">See Studyboard Pro</button>` : `<button type="button" class="btn small primary" data-act="csy-pro">See Studyboard Pro</button>`}</div>`;
     }
-    const c = cache(), pr = prefs();
+    const c = cache(), pr = prefs(), free = !!freeTail;
     const trialNote = P.locked() && trialOn() ? `<div class="cs-note csy-trial"><b class="cs-note-t">Free Trial: ${trialDays()} ${trialDays() === 1 ? "Day" : "Days"} Left</b><p>Two-Way sync is free until ${esc(new Date(trialEnds()).toLocaleDateString(undefined, {month: "long", day: "numeric"}))}. When the month ends, syncing stops; what's already in your “Studyboard” calendar stays there.</p></div>` : "";
-    if (!ready()) return `<div class="cs-note"><b class="cs-note-t">Sign In First</b><p>Two-way sync connects your Studyboard account to Google Calendar or Outlook. Sign in to your Studyboard account to use it.</p><div class="cs-row"><button type="button" class="btn small" data-act="sb-signin">Sign In</button></div></div>`;
-    const provs = PROVS.filter(p => (c.providers || {})[p]);
+    // Apple Calendar works on the device, so it needs no Studyboard account; Google and Outlook go through the server
+    const hasApple = !!applePlugin(), signIn = `<p>Two-way sync connects your Studyboard account to Google Calendar or Outlook. Sign in to your Studyboard account to use it.</p><div class="cs-row"><button type="button" class="btn small" data-act="sb-signin">Sign In</button></div>`;
+    if (!ready() && !hasApple) return `<div class="cs-note"><b class="cs-note-t">Sign In First</b>${signIn}</div>`;
+    const provs = ready() && !free ? PROVS.filter(p => (c.providers || {})[p]) : [];
     const card = p => {
       const a = (c.accounts || []).find(x => x.provider === p), s = U.start[p] || {}, busy = U.busy[p], conf = U.confirm === p;
       const link = label => s.url ? `<a class="btn small${a ? "" : " primary"}" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" data-csy-go="${p}">${label}</a>` : `<button type="button" class="btn small" disabled>${s.err === "pro" ? "Pro Needed" : s.err ? "Not Available" : "Getting Ready…"}</button>`;
       if (!a) return `<div class="csy-card"><div class="csy-h"><b>${NAMES[p]}</b><span class="mini">Not connected</span></div>${link(`Connect ${NAMES[p]}`)}</div>`;
       const warn = a.status === "reauth" ? `<p class="csy-warn">${NAMES[p]} stopped accepting Studyboard's access. Connect again to keep syncing.</p>${link("Connect Again")}` : "";
       const nr = U.noRead[p] && pr.bring !== "off" && reads(p) ? `<p class="csy-warn">Studyboard can't see the events in your ${NAMES[p]}, so they can't come in. Connect again and allow ${p === "google" ? "“See events on all your calendars”" : "access to your calendars"}.</p>${link("Connect Again")}` : "";
+      const old = U.oldList[p] && !U.noRead[p] && pr.bring !== "off" && reads(p) ? `<p class="mini">Only your main calendar in ${NAMES[p]} comes in for now. Connect again to bring in your other calendars too.</p>${link("Connect Again")}` : "";
       const m = U.msg[p], msg = m === "error" ? `<p class="csy-warn">The last sync didn't finish. It tries again on its own.</p>` : m === "pro" ? `<p class="csy-warn">Two-way sync needs Studyboard Pro.</p>` : "";
       return `<div class="csy-card"><div class="csy-h"><b>${NAMES[p]}</b><span class="mini">${esc(a.account || "")}</span></div>
-        <p class="mini">Synced ${esc(ago(a.last_sync))}${a.sent ? ` · ${a.sent} item${a.sent === 1 ? "" : "s"} in the Studyboard calendar` : ""}</p>${warn}${nr}${msg}
+        <p class="mini">Synced ${esc(ago(a.last_sync))}${a.sent ? ` · ${a.sent} item${a.sent === 1 ? "" : "s"} in the Studyboard calendar` : ""}</p>${warn}${nr}${old}${msg}
         ${conf ? `<div class="cs-row csy-conf"><span>Disconnect ${NAMES[p]}?</span><button type="button" class="btn small danger" data-act="csy-off" data-id="${p}" data-remove="1">Disconnect and Delete the Studyboard Calendar</button><button type="button" class="btn small" data-act="csy-off" data-id="${p}">Disconnect, Keep the Calendar</button><button type="button" class="link-btn" data-act="csy-cancel">Cancel</button></div>`
           : `<div class="cs-row"><button type="button" class="btn small" data-act="csy-sync" data-id="${p}"${busy ? " disabled" : ""}>${busy ? "Syncing…" : "Sync Now"}</button><button type="button" class="link-btn" data-act="csy-ask-off" data-id="${p}">Disconnect</button></div>`}</div>`;
     };
+    // Apple Calendar on this iPhone or iPad: no account to connect, only iOS's permission
+    const appleCard = () => {
+      const st = aState(), on = appleOn(), acc = AP.access, busy = AP.busy, conf = U.confirm === "apple", dev = devName();
+      const n = Object.values(st.map || {}).filter(r => r && !r.gone).length, one = free ? ((calsOf("apple") || []).find(x => x.on) || {}).name : "";
+      const no = acc === "denied" || acc === "restricted" || acc === "writeOnly" ? `<p class="csy-warn">${acc === "writeOnly" ? "Studyboard can only add events, so it can't see your calendar or follow what you move there." : acc === "restricted" ? "Calendar access is turned off on this " + dev + " (Screen Time or a school profile)." : "Studyboard isn't allowed to use your calendars."}${acc === "restricted" ? "" : " In Settings, open Studyboard, then Calendars, and choose Full Access."}</p>${acc === "restricted" ? "" : `<div class="cs-row"><button type="button" class="btn small" data-act="csy-apple-settings">Open Settings</button></div>`}` : "";
+      if (!on) return `<div class="csy-card"><div class="csy-h"><b>${NAMES.apple}</b><span class="mini">On this ${dev}</span></div>
+        <p class="mini">${free ? `One calendar on this ${dev} comes in free, so study is never booked over it. With Pro, every calendar comes in, both ways.` : `Every calendar on this ${dev}: iCloud, and any Google, Outlook or school accounts added to it. You choose which calendars come in.`}</p>${no}
+        <div class="cs-row"><button type="button" class="btn small primary" data-act="csy-apple-on"${busy ? " disabled" : ""}>${busy ? "Connecting…" : "Connect Apple Calendar"}</button></div></div>`;
+      const msg = AP.err === "make" ? `<p class="csy-warn">Couldn't make the Studyboard calendar. In Settings, check that Calendars is on for iCloud, then choose Sync Now.</p>` : AP.err === "error" ? `<p class="csy-warn">The last sync didn't finish. It tries again on its own.</p>` : "";
+      return `<div class="csy-card"><div class="csy-h"><b>${NAMES.apple}</b><span class="mini">On this ${dev}</span></div>
+        <p class="mini">Synced ${esc(st.at ? ago(new Date(st.at).toISOString()) : "not yet")}${free ? (one ? ` · “${esc(one)}” comes in` : "") : n ? ` · ${n} item${n === 1 ? "" : "s"} in the Studyboard calendar` : ""}</p>${no}${msg}
+        ${conf ? `<div class="cs-row csy-conf"><span>Disconnect ${NAMES.apple}?</span>${st.calId ? `<button type="button" class="btn small danger" data-act="csy-off" data-id="apple" data-remove="1">Disconnect and Delete the Studyboard Calendar</button><button type="button" class="btn small" data-act="csy-off" data-id="apple">Disconnect, Keep the Calendar</button>` : `<button type="button" class="btn small danger" data-act="csy-off" data-id="apple">Disconnect</button>`}<button type="button" class="link-btn" data-act="csy-cancel">Cancel</button></div>`
+          : `<div class="cs-row"><button type="button" class="btn small" data-act="csy-sync" data-id="apple"${busy ? " disabled" : ""}>${busy ? "Syncing…" : "Sync Now"}</button><button type="button" class="link-btn" data-act="csy-ask-off" data-id="apple">Disconnect</button></div>`}</div>`;
+    };
+    // Which calendars come in: every calendar the person has, each on or off (holidays and birthdays start off)
+    const calPicker = c => linked().filter(p => p === "apple" || (!free && reads(p) && (c.providers || {})[p])).map(p => {
+      const list = calsOf(p); if (!list || !list.length) return "";
+      if (free && p === "apple") return `<div class="csy-cals" role="radiogroup" aria-label="Which calendar comes in"><span class="mini"><b>Which calendar comes in</b> (one on the free plan)</span>${list.map(x => `<label><input type="radio" name="csyCalOne" data-p="apple" data-cal="${esc(x.id)}"${x.on ? " checked" : ""}> ${esc(x.primary ? x.name + " (main)" : x.name)}</label>`).join("")}</div>`;
+      return `<div class="csy-cals" role="group" aria-label="${esc(NAMES[p])} calendars"><span class="mini"><b>From ${esc(NAMES[p])}</b></span>${list.map(x => `<label><input type="checkbox" name="csyCal" data-p="${p}" data-cal="${esc(x.id)}"${x.on ? " checked" : ""}> ${esc(x.primary ? x.name + " (main)" : x.name)}${x.dup ? ` <span class="mini">(already comes in through Two-Way)</span>` : ""}</label>`).join("")}</div>`;
+    }).join("");
     const rad = (v, label) => `<label><input type="radio" name="csyBring" value="${v}"${pr.bring === v ? " checked" : ""}> ${label}</label>`;
+    if (free) return `${foundHtml()}${appleCard()}${appleOn() ? `<fieldset class="csy-set"><legend>Bring In My Events</legend>
+        <div class="csy-rad">${rad("titles", "With their titles")}${rad("busy", "As busy time only")}${rad("off", "Don't bring them in")}</div>
+        <p class="mini">They show on your Schedule, and Today's Plan plans around them. Change them in Calendar; Studyboard follows.</p>${pr.bring === "off" ? "" : calPicker(c)}</fieldset>` : ""}${freeTail}`;
     // first the provider the student picked in "Where's your calendar?", then the other
     const want = U.pick && provs.includes(U.pick) ? U.pick : "", order = want ? [want].concat(provs.filter(p => p !== want)) : provs;
+    // on an iPhone or iPad, Apple Calendar comes first unless Google or Outlook was the one picked
+    const appleFirst = hasApple && !want;
     return `${foundHtml()}${trialNote}
       ${U.err ? `<div class="cs-note warn"><p>${esc(U.err)}</p><div class="cs-row"><button type="button" class="btn small" data-act="csy-reload">Try Again</button></div></div>` : ""}
-      ${U.loading && !provs.length ? `<p class="mini"><span class="ai-spin" aria-hidden="true"></span> Loading…</p>` : order.map(card).join("")}
+      ${appleFirst ? appleCard() : ""}
+      ${U.loading && !provs.length ? (hasApple ? "" : `<p class="mini"><span class="ai-spin" aria-hidden="true"></span> Loading…</p>`) : order.map(card).join("")}
+      ${hasApple && !appleFirst ? appleCard() : ""}
+      ${ready() ? "" : `<div class="cs-note"><b class="cs-note-t">Google Calendar or Outlook?</b>${signIn}</div>`}
       ${U.wait ? `<p class="mini" aria-live="polite">Finish in the page that opened, then come back here.</p>` : ""}
-      ${PROVS.some(p => (c.providers || {})[p] && reads(p)) ? `<fieldset class="csy-set"><legend>Bring In My ${PROVS.some(p => (c.providers || {})[p] && !reads(p)) ? "Outlook " : ""}Events</legend>
+      ${hasApple || PROVS.some(p => (c.providers || {})[p] && reads(p)) ? `<fieldset class="csy-set"><legend>Bring In My ${!hasApple && PROVS.some(p => (c.providers || {})[p] && !reads(p)) ? "Outlook " : ""}Events</legend>
         <div class="csy-rad">${rad("titles", "With their titles")}${rad("busy", "As busy time only")}${rad("off", "Don't bring them in")}</div>
-        <p class="mini">They show on your Schedule, and Today's Plan plans around them. Change them in your calendar; Studyboard follows.</p></fieldset>` : ""}
+        <p class="mini">They show on your Schedule, and Today's Plan plans around them. Change them in your calendar; Studyboard follows.</p>${pr.bring === "off" ? "" : calPicker(c)}</fieldset>` : ""}
       ${window.SBCALOPTS ? SBCALOPTS.html("two") : ""}
-      ${PROVS.some(p => (c.providers || {})[p] && !reads(p)) ? `<p class="mini">Bringing in your own Google Calendar events isn't available right now. Events you add to the Studyboard calendar still come in.</p>` : ""}
+      ${PROVS.some(p => (c.providers || {})[p] && !reads(p)) ? `<p class="mini">Bringing in your own Google Calendar events isn't available right now. Events you add to the Studyboard calendar still come in. <button type="button" class="link-btn" data-cs-tab="link" data-cs-app="google">Bring them in with a link instead</button></p>` : ""}
       <p class="mini">Deleting a Studyboard event in your calendar only takes it out of that calendar. Deadlines from your school site keep their dates.</p>`;
   }
-  function paint(){ const pane = document.getElementById("csPane"); if (pane && pane.dataset.csPane === "two") { const y = document.getElementById("csRoot") ? document.getElementById("csRoot").scrollTop : 0; pane.innerHTML = (window.SBCALOPTS && SBCALOPTS.back ? SBCALOPTS.back() : "") + paneHtml(); const r = document.getElementById("csRoot"); if (r) r.scrollTop = y; } }
+  function paint(){
+    const pane = document.getElementById("csPane"), k = pane && pane.dataset.csPane; if (k !== "two" && k !== "link") return;
+    const y = document.getElementById("csRoot") ? document.getElementById("csRoot").scrollTop : 0, typing = document.activeElement && document.activeElement.id === "clUrl";
+    pane.innerHTML = (window.SBCALOPTS && SBCALOPTS.back ? SBCALOPTS.back() : "") + (k === "link" ? linkPane() : paneHtml());
+    const r = document.getElementById("csRoot"); if (r) r.scrollTop = y;
+    if (typing) { const i = document.getElementById("clUrl"); if (i && !i.disabled) i.focus(); }
+  }
   function pane(){ if (P.locked() && realUser()) setTimeout(loadTrial, 0); setTimeout(() => { if (shut()) return; if (!U.loading && (Date.now() - cache().at > 30000 || !cache().at)) loadStatus(); else prefetch(); }, 0); return paneHtml(); }
   let poll = 0;
   const arrived = () => loadStatus().then(() => { const before = U.had || [], now = connected(), fresh = now.find(p => !before.includes(p)); if (fresh) { U.wait = 0; clearInterval(poll); toast(`${NAMES[fresh]} is connected`); syncAll({quiet: false, provider: fresh}); } });
@@ -6180,21 +6837,44 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   document.addEventListener("change", e => {
     const t = e.target; if (!t || !t.closest || !t.closest("#csPane")) return;
     if (t.closest("[data-cs-opt],[data-cs-course]")) { if (connected().length && !shut()) soon(1500); }
-    else if (t.name === "csyBring") { const was = prefs().bring; setPrefs({bring: t.value}); if (t.value === "off" && was !== "off") connected().forEach(clearBusy); soon(1500); toast("Saved"); }
+    else if (t.name === "csyCal" && (PROVS.includes(t.dataset.p) || t.dataset.p === "apple")) {
+      const p = t.dataset.p, id = t.dataset.cal || "", pr = prefs(); if (!id) return;
+      setPrefs({cals: Object.assign({}, pr.cals, {[p]: Object.assign({}, pr.cals[p], {[id]: t.checked})})});
+      const list = calsOf(p); if (list) setCache({cals: Object.assign({}, cache().cals, {[p]: list.map(x => x.id === id ? Object.assign({}, x, {on: t.checked}) : x)})});
+      soon(1500); toast(t.checked ? "That calendar's events come in on the next sync" : "That calendar's events are taken off your Schedule on the next sync");
+    }
+    else if (t.name === "csyCalOne" && t.dataset.p === "apple" && t.dataset.cal) {
+      setPrefs({one: Object.assign({}, prefs().one, {apple: t.dataset.cal})});
+      const list = calsOf("apple"); if (list) setCache({cals: Object.assign({}, cache().cals, {apple: list.map(x => Object.assign({}, x, {on: x.id === t.dataset.cal}))})});
+      syncAll({provider: "apple", quiet: true}); toast("That calendar comes in now");
+    }
+    else if (t.name === "csyBring") { const was = prefs().bring; setPrefs({bring: t.value}); if (t.value === "off" && was !== "off") linked().forEach(clearBusy); if (links().length) applyLinks(); soon(1500); toast("Saved"); }
   });
+  // The link box: pasting a link brings it in straight away; Enter does too
+  document.addEventListener("input", e => { if (e.target && e.target.id === "clUrl") { LN.val = e.target.value; if (LN.err) { LN.err = ""; const w = e.target.closest(".cl-add") && e.target.closest(".cl-add").querySelector(".csy-warn"); if (w) w.remove(); } } });
+  document.addEventListener("paste", e => { if (e.target && e.target.id === "clUrl") setTimeout(() => { const v = e.target.value; if (clCheck(v).href) linkAdd(v); }, 0); });
+  document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target && e.target.id === "clUrl") { e.preventDefault(); linkAdd(e.target.value); } });
   hook("act", (act, el, id) => {
     switch (act) {
-      case "csy-pro": proWhy("Two-way sync with Google Calendar and Outlook is part of Studyboard Pro."); return true;
+      case "csy-pro": proWhy(applePlugin() ? "Two-way sync with Apple Calendar, Google Calendar and Outlook is part of Studyboard Pro." : "Two-way sync with Google Calendar and Outlook is part of Studyboard Pro."); return true;
       case "csy-trial": startTrial(); return true;
       case "csy-reload": U.err = ""; loadStatus(); return true;
       case "csy-sync": syncAll({provider: id}); return true;
+      case "csy-apple-on": appleConnect(); return true;
+      case "csy-link-add": { const i = document.getElementById("clUrl"); linkAdd(i ? i.value : ""); return true; }
+      case "csy-link-read": syncAll({provider: "link", only: id}); return true;
+      case "csy-link-off": linkRemove(id); return true;
+      case "csy-link-first": { const L = links(), l = L.find(x => x.id === id); if (l) { setPrefs({links: [l].concat(L.filter(x => x.id !== id))}); syncAll({provider: "link", only: id}); } return true; }
+      case "csy-link-more": if (shut() && links().length) { proWhy(MORE_CALS); return true; } LN.open = true; LN.err = ""; paint(); setTimeout(() => { const i = document.getElementById("clUrl"); if (i) i.focus(); }, 0); return true;
+      case "csy-link-app": LN.app = id; LN.err = ""; paint(); return true;
+      case "csy-apple-settings": { const PL = applePlugin(); if (PL && PL.openSettings) PL.openSettings().catch(() => {}); return true; }
       case "csy-ask-off": U.confirm = id; paint(); return true;
       case "csy-cancel": U.confirm = ""; paint(); return true;
-      case "csy-off": (async () => {
+      case "csy-off": if (id === "apple") { appleDisconnect(el.dataset.remove === "1"); return true; } (async () => {
         U.confirm = ""; U.busy[id] = true; paint();
         const r = await call({action: "disconnect", provider: id, remove: el.dataset.remove === "1"});
         U.busy[id] = false;
-        if (r.ok) { setCache({accounts: (cache().accounts || []).filter(a => a.provider !== id)}); clearBusy(id); U.start[id] = null; toast(`${NAMES[id]} is disconnected`); prefetch(); }
+        if (r.ok) { setCache({accounts: (cache().accounts || []).filter(a => a.provider !== id), cals: Object.assign({}, cache().cals, {[id]: null})}); U.oldList[id] = false; clearBusy(id); U.start[id] = null; toast(`${NAMES[id]} is disconnected`); prefetch(); }
         else toast("Couldn't disconnect. Check your connection and try again.");
         paint();
       })(); return true;
@@ -6203,28 +6883,33 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   });
   P.extEventSheet = ev => {
     if (!ev || !SRCS.includes(ev.src)) return false;
-    const p = ev.src === "gcal" ? "google" : "microsoft", when = `${parse(ev.date).toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"})}${ev.allDay ? (ev.endDate && ev.endDate > ev.date ? ` to ${fmtShort(ev.endDate)}` : ", all day") : `, ${fmtTime(ev.start)}–${fmtTime(ev.end)}`}`;
+    const p = Object.keys(SRC).find(k => SRC[k] === ev.src) || "google", when = `${parse(ev.date).toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"})}${ev.allDay ? (ev.endDate && ev.endDate > ev.date ? ` to ${fmtShort(ev.endDate)}` : ", all day") : `, ${fmtTime(ev.start)}–${fmtTime(ev.end)}`}`;
     openSheet(`<div class="sheet">${head(ev.title || "Busy")}<div class="sheet-body"><p style="margin:0">${esc(when)}${ev.where ? `<br><span class="mini">${esc(ev.where)}</span>` : ""}</p>
-      <p class="mini">From your ${NAMES[p]}. Change it there and Studyboard follows on the next sync. Today's Plan plans around it.</p></div>
+      <p class="mini">${p === "link" ? "From your linked calendar. Change it in your calendar app and Studyboard follows when it next reads the link." : `From your ${NAMES[p]}. Change it there and Studyboard follows on the next sync.`} Today's Plan plans around it.</p></div>
       <div class="sheet-foot"><button type="button" class="btn" data-act="cal-sync">Calendar Sync</button><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></div>`);
     return true;
   };
   P.calTab = tabHtml; P.calPane = pane;
+  // Calendar Sync > Linked Calendar (50-calfeed.js draws it in the "link" tab; app: where the student said their calendar is)
+  P.calLink = {pane: linkPane, app: a => { if (CL_TABS[a]) { LN.app = a; LN.err = ""; } }};
   // For Calendar Sync's "Where's your calendar?" and Settings > Autopilot's "Plan around my calendar"
   P.calAround = {
-    state: () => { const c = connected(); return {on: !shut() && c.length > 0 && prefs().bring !== "off", names: shut() ? "" : c.map(p => NAMES[p]).join(" and "), provs: shut() ? [] : c, trial: P.locked() && trialOn(), locked: shut()}; },
-    pick: p => { U.pick = PROVS.includes(p) ? p : ""; },
+    // what's coming in now (on the free plan: Apple Calendar or a linked calendar, not Google or Outlook)
+    state: () => { const c = live(); return {on: c.length > 0 && prefs().bring !== "off", names: c.map(provName).join(" and "), provs: c, linkApps: linkOn() ? liveLinks().map(l => l.app) : [], trial: P.locked() && trialOn(), locked: shut()}; },
+    pick: p => { U.pick = PROVS.includes(p) || p === "apple" ? p : ""; },
+    // Apple Calendar two-way: only in the iPhone and iPad app
+    apple: () => !!applePlugin(),
     set: on => {
       if (!on) {
-        if (connected().length) { const was = prefs().bring; setPrefs({bring: "off"}); if (was !== "off") connected().forEach(clearBusy); soon(1500); toast("Your calendar's events won't come in now."); }
+        if (live().length) { const was = prefs().bring; setPrefs({bring: "off"}); if (was !== "off") linked().forEach(clearBusy); soon(1500); toast("Your calendar's events won't come in now."); }
         return true;
       }
-      if (shut() || !connected().length) { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = "cal-sync-two"; document.body.appendChild(b); b.click(); b.remove(); return false; }
-      setPrefs({bring: "titles"}); soon(1500); toast("Your calendar's events come in, so study is planned around them."); return true;
+      if (!live().length) { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = "cal-sync-two"; document.body.appendChild(b); b.click(); b.remove(); return false; }
+      setPrefs({bring: "titles"}); if (links().length) applyLinks(); soon(1500); toast("Your calendar's events come in, so study is planned around them."); return true;
     }
   };
-  P.addFeature({id: "calsync", name: "Calendar Sync", free: "Live link free; two-way a free month, once", pro: "Included", where: "Calendar Sync: Google Calendar or Outlook both ways, so study is planned around your events", act: "cal-sync", icon: '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/><path d="M9 14h6l-2-2M15 17H9l2 2"/>'});
-  Object.assign(window.__sbProStudy || {}, {calsync: {T, wantList, busyEvent, syncAll, cache, setCache, prefs, loadStatus, U, shut, loadTrial, trialRec}});
+  P.addFeature({id: "calsync", name: "Calendar Sync", free: "Live link, and 1 calendar coming in a few times a day; two-way a free month, once", pro: "Every calendar, both ways, kept current", where: "Calendar Sync: Google Calendar, Outlook or Apple Calendar both ways, every calendar coming in, so study is planned around your events", act: "cal-sync", icon: '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/><path d="M9 14h6l-2-2M15 17H9l2 2"/>'});
+  Object.assign(window.__sbProStudy || {}, {calsync: {T, wantList, busyEvent, syncAll, cache, setCache, prefs, loadStatus, U, shut, loadTrial, trialRec, AP, aState, appleSync, LN, lkState, linkSync}});
 
   const css = document.createElement("style");
   css.textContent = `
@@ -6241,6 +6926,20 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .csy-chk>span{display:grid;gap:1px}
 .csy-rad{display:flex;gap:6px 16px;flex-wrap:wrap}
 .csy-rad label{display:flex;gap:6px;align-items:center}
+.csy-cals{display:grid;gap:4px;padding-top:6px;border-top:1px solid var(--line)}
+.csy-cals label{display:flex;gap:6px;align-items:center;min-width:0;overflow-wrap:anywhere}
+.cl-step{display:grid;gap:8px}
+.cl-step>.cs-h{display:flex;align-items:center;gap:8px}
+.cl-n{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--accent);color:var(--on-accent,#fff);font-size:.85rem;font-weight:700;flex:none}
+.cl-add{display:grid;gap:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px 12px}
+.cl-apps{display:flex;flex-wrap:wrap;gap:6px}
+.cl-app{font:inherit;font-size:.9rem;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.cl-app[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
+.cl-how{margin:0;padding-left:1.3em;display:grid;gap:4px}
+.cl-add>.mini,.cl-add p{margin:0}
+.cl-paste{display:flex;gap:8px;min-width:0}
+.cl-paste input{flex:1;min-width:0}
+@media (max-width:520px){.cl-paste{flex-wrap:wrap}.cl-paste .btn{width:100%}}
 `;
   document.head.appendChild(css);
 })();

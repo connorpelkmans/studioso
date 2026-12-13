@@ -116,14 +116,28 @@ var SBCLS = null;
     return {until: LAST.late, set: false};
   }
   const ended = (c, today) => { const e = endOf(c); return !!e.until && (today || todayISO()) > (e.set ? e.until : addDays(e.until, 14)); };
+  /* Late work still worth handing in just after the term ends (finals week, a portfolio due after the last class): for
+     GRACE_END days after the course ends, past-due work stays planned while late work is still taken and it's at most
+     GRACE_DUE days late (and, with a penalty a day, not yet worth nothing) */
+  const GRACE_END = 14, GRACE_DUE = 7;
+  const inGrace = (c, today) => { const e = endOf(c); return !!e.until && e.set && today <= addDays(e.until, GRACE_END); };
+  function stillTaken(t, today){
+    const lp = typeof lateOf === "function" ? lateOf(t) : "unknown";
+    if (lp === "none") return false;
+    const lu = typeof lateUntilOf === "function" ? lateUntilOf(t) : "";
+    if (lu) return lu.slice(0, 10) >= today;
+    const days = dayDiff(t.due, today);
+    if (days > GRACE_DUE) return false;
+    return !(lp === "penalty" && typeof hasLatePen === "function" && hasLatePen(t) && Number(t.latePen) / 100 * days >= 1);
+  }
   // Which open work no longer counts today: past due, in a course whose term is over (work with no course once every course is)
   function overOf(today){
     today = today || todayISO();
     const cs = coursesArr(); if (!cs.length) return null;
-    const by = {}; cs.forEach(c => { by[c.id] = ended(c, today); });
-    const all = cs.every(c => by[c.id]);
+    const by = {}, grace = {}; cs.forEach(c => { by[c.id] = ended(c, today); grace[c.id] = by[c.id] && inGrace(c, today); });
+    const all = cs.every(c => by[c.id]), anyGrace = cs.some(c => grace[c.id]);
     if (!all && !cs.some(c => by[c.id])) return null;
-    const f = t => !!t && isDate(t.due) && t.due < today && (courseOf(t.courseId) ? !!by[t.courseId] : all);
+    const f = t => !!t && isDate(t.due) && t.due < today && (courseOf(t.courseId) ? !!by[t.courseId] && !(grace[t.courseId] && stillTaken(t, today)) : all && !(anyGrace && stillTaken(t, today)));
     f.all = all; f.ended = cs.filter(c => by[c.id]);
     return f;
   }

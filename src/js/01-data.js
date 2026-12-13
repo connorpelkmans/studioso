@@ -469,6 +469,7 @@ function normPdfEdits(list, max){
     if (e.k === "t" || e.k === "p") {
       x.bg = hex(e.bg) || "#ffffff"; x.old = typeof e.old === "string" ? e.old.slice(0, 4000) : ""; x.s0 = fin(e.s0, 1, 500) || x.fs;
       if (e.keep === false) x.keep = false;
+      if (e.styled) x.styled = 1;
       if (typeof e.cf === "string" && /^[\w ",'-]{1,200}$/.test(e.cf)) x.cf = e.cf;
     }
     if (e.k === "t") {
@@ -477,6 +478,13 @@ function normPdfEdits(list, max){
     }
     if (e.k === "p") {
       x.W = fin(e.W, 1, 1e5); x.lh = fin(e.lh, 0.5, 1e3); x.al = e.al === "j" ? "j" : "l";
+      { const ind = fin(e.ind, -2000, 2000); if (ind) x.ind = ind; }   // the first line's indent (less than 0: it hangs out to the left)
+      // words in other faces (italics, bold): runs of [letters, style] over the text, and where a piece of each style is on the page
+      if (Array.isArray(e.runs) && Array.isArray(e.sty) && e.sty.length > 1 && e.sty.length <= 8) {
+        const sty = e.sty.map(st => { const so = st && pt(st.o), w = st && fin(st.w, 0, 1e5), y0 = st && fin(st.y0, -1e4, 1e4), y1 = st && fin(st.y1, -1e4, 1e4); return ok2(so) && w != null && y0 != null && y1 != null && y1 > y0 ? Object.assign({f: ["h", "t", "c"].includes(st.f) ? st.f : "h", b: st.b ? 1 : 0, i: st.i ? 1 : 0, o: so, w, y0, y1}, typeof st.cf === "string" && /^[\w ",'-]{1,200}$/.test(st.cf) ? {cf: st.cf} : {}) : null; });
+        const runs = e.runs.slice(0, 2000).map(r => Array.isArray(r) && r[0] > 0 && r[0] <= 8000 && Number.isInteger(r[0]) && Number.isInteger(r[1]) && r[1] >= 0 && r[1] < sty.length ? [r[0], r[1]] : null);
+        if (sty.every(Boolean) && runs.length && runs.every(Boolean)) { x.runs = runs; x.sty = sty; }
+      }
       x.lines = (Array.isArray(e.lines) ? e.lines : []).slice(0, 80).map(l => { const lo = l && pt(l.o), w = l && fin(l.w, 0, 1e5), y0 = l && fin(l.y0, -1e4, 1e4), y1 = l && fin(l.y1, -1e4, 1e4); return ok2(lo) && w != null && y0 != null && y1 != null && y1 > y0 ? {o: lo, w, y0, y1, old: typeof l.old === "string" ? l.old.slice(0, 2000) : ""} : null; }).filter(Boolean);
       if (!x.W || !x.lh || !x.lines.length) continue;
       x.t = typeof e.t === "string" ? e.t.slice(0, 8000) : "";

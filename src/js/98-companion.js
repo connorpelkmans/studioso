@@ -186,8 +186,10 @@
      with Studyboard Credits: a set comes free with Studyboard Pro, or is kept for good for Studyboard Bucks (kind "aset", priced by
      the server, 100 Bucks; supabase-credits-sets.sql). Registered in STYLE_LISTS as Pro items, so owns("aset", id) says yes with
      Pro, once bought, or when the paywall is off. Its pieces are worn only while the set is owned */
-  const SETS = (typeof COMP_SETS !== "undefined" && Array.isArray(COMP_SETS) ? COMP_SETS : []).map(st => ({id: st.id, name: st.name, theme: st.theme, blurb: st.blurb, pieces: st.pieces.filter(id => ACC.some(a => a.id === id))})).filter(st => st.pieces.length);
-  STYLE_LISTS.aset = SETS.map(st => ({id: st.id, name: st.name + " Set", tier: "pro"}));
+  // skins: the app themes a set is made to match (its own theme's set is listed first in the Sets tab while that theme is worn)
+  const SETS = (typeof COMP_SETS !== "undefined" && Array.isArray(COMP_SETS) ? COMP_SETS : []).map(st => ({id: st.id, name: st.name, theme: st.theme, blurb: st.blurb, skins: Array.isArray(st.skins) ? st.skins : [], pieces: st.pieces.filter(id => ACC.some(a => a.id === id))})).filter(st => st.pieces.length);
+  // themes: the Theme Collections it comes with (a set made to match a theme is part of that theme's Collection: 97-credits.js)
+  STYLE_LISTS.aset = SETS.map(st => ({id: st.id, name: st.name + " Set", tier: "pro", themes: st.skins.slice(), cat: st.theme}));
   ACC.forEach(a => { const st = SETS.find(x => x.pieces.includes(a.id)); if (st) a.set = st.id; });
   const SET_BY = {}; SETS.forEach(st => { SET_BY[st.id] = st; });
   ACC.forEach(a => { if (!STYLE_LISTS.prop.some(x => x.id === a.id)) STYLE_LISTS.prop.push({id: a.id, name: a.name, get tier(){ return "free"; }}); });
@@ -269,7 +271,7 @@
     // the blush stays inside the face's outline (never over wings, arms, ears or the outline itself)
     // and goes under anything worn on the body (its shape is cut out of the blush), while a beak or snout stays in front of a scarf
     // a neck item's back (back(hw)): drawn behind the body at the neck, like the stethoscope's tube round the back of the neck
-    // lift: {companionId: dy}, a neck item's own nudge up (negative) or down on one companion
+    // lift: {companionId: dy}, a neck or head item's own nudge up (negative) or down on one companion
     const lifted = (a, art) => a.lift && num(a.lift[c.id]) ? `<g transform="translate(0 ${a.lift[c.id]})">${art}</g>` : art;
     // pinScale: a side-pinned chest item worn with it is that much smaller, so the two sit side by side
     const pinK = MORE.filter(a => a.slot === "neck" && num(a.pinScale) && worn.includes(a.id)).reduce((k, a) => Math.min(k, a.pinScale), 1);
@@ -299,7 +301,7 @@
     const svg = `<svg class="cp-svg" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="${o.eyes || "open"}" data-m="${o.mouth || "neutral"}" data-prop="${o.prop || ""}">
       <g class="cp-rig">${capeBack}${vipBack}${neckBack}${g("back")}${g("tail")}${g("wingL")}${g("wingR")}${hasHead ? "" : g("earL") + g("earR")}${g("feet")}
         <g class="cp-bodyg">${g("body")}${c.wearOnHead || c.scarfOverArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${c.scarfOverArms && !c.wearOnHead ? bodyWear : ""}</g>
-        <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => a.fit ? acc(a.id, [0, 0, 1], a.fit(vipG)) : acc(a.id, A.top)).join("")}
+        <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => a.fit ? acc(a.id, [0, 0, 1], a.fit(vipG)) : acc(a.id, a.lift && num(a.lift[c.id]) && pt(A.top) ? [A.top[0], A.top[1] + a.lift[c.id]].concat(A.top.slice(2)) : A.top)).join("")}
           <g class="cp-zs"><text x="${f1((c.eyes.rx || 72) + 14)}" y="${f1((c.eyes.y || 60) - 12)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="11" fill="#8C87A8" stroke="#fff" stroke-width="3" paint-order="stroke">z</text><text x="${f1((c.eyes.rx || 72) + 22)}" y="${f1((c.eyes.y || 60) - 22)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="8" fill="#8C87A8" stroke="#fff" stroke-width="2.5" paint-order="stroke">z</text></g>
         </g>
       </g></svg>`;
@@ -463,7 +465,7 @@
     try { decks.forEach(d => { (d.quizzes || []).forEach(r => { if (r && quizPasses(Number(r.score) || 0, Number(r.total) || 0)) q++; }); (d.cards || []).forEach(k => { c += Number(k && k.seen) || 0; }); }); } catch (err) {}
     return {q: Math.max(Number(e.q) || 0, q), c: Math.max(Number(e.c) || 0, c)};
   }
-  const SET_ORDER = ["plain-mochi", "plain-inky", "plain-owl", "plain-hilo", "plain-sum", "plain-packy"];
+  const SET_ORDER = ["plain-mochi", "plain-rubi", "plain-owl", "plain-hilo", "plain-sum", "plain-packy"];
   // its price while it isn't bought yet (0 once it's yours)
   const focusLeft = c => !c || !(c.id in COMP_PRICE) || (SC() && SC().owns(c.id)) ? 0 : COMP_PRICE[c.id];
   /* Grandfathering, once: a plain companion already unlocked the old way (its study goal reached, or with Pro) becomes owned for good,
@@ -3056,6 +3058,32 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     return (stills[c.id] = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg));
   }
   const stillFp = c => { stillUrl(c); return stillFps[c.id]; };
+  /* A Signature Set worn, as one picture for the Style Shop's tiles and lists (as each companion is one there): an image of its own,
+     so many copies of the same companion never share (or lose) each other's colours, and nothing in it animates. Its frame is
+     cut to the drawing's own edges, measured once, so every set fills its box the same way whatever the height of its hat */
+  const setPics = {}, SET_DROP = ".cp-e-happy,.cp-e-sleepy,.cp-mouth>g:not(.cp-m-neutral),.cp-prop,.cp-zs";
+  function setPicUrl(c, st){
+    const wear = setOn(c, st), key = c.id + "|" + fp(wear.join() + "|" + JSON.stringify(tintsNow()) + "|" + JSON.stringify(patsNow()));
+    if (setPics[key]) return setPics[key];
+    const svg = rigSvg(c, {wear});
+    // its edges: drawn once out of sight (without what a still never shows), measured, then taken away
+    let box = null;
+    try {
+      const host = document.createElement("div"); host.setAttribute("aria-hidden", "true");
+      host.style.cssText = "position:fixed;left:-4000px;top:0;width:240px;height:240px;visibility:hidden;pointer-events:none;contain:strict";
+      host.innerHTML = svg; document.body.appendChild(host);
+      const el = host.querySelector("svg"); el.querySelectorAll(SET_DROP).forEach(n => n.remove());
+      el.querySelectorAll("*").forEach(n => { n.style.animation = "none"; n.style.transition = "none"; });
+      const b = el.getBBox(); host.remove();
+      if (b && b.width > 0 && b.height > 0) box = b;
+    } catch (e) {}
+    // (outlines are drawn past each shape's edge, so a little room all round; the box is made square, centred)
+    const pad = 4, x = box ? box.x - pad : -18, y = box ? box.y - pad : -18, w = box ? box.width + 2 * pad : 156, h = box ? box.height + 2 * pad : 156, side = Math.max(w, h);
+    const vb = `${(x - (side - w) / 2).toFixed(1)} ${(y - (side - h) / 2).toFixed(1)} ${side.toFixed(1)} ${side.toFixed(1)}`;
+    // the drawing keeps its own frame (its parts turn about points in it) inside an outer one that does the cutting
+    const out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${side.toFixed(1)}" height="${side.toFixed(1)}" style="--cp-wear:${wearColor(c)}"><style>${STILL_CSS}</style>${svg.replace(/<svg([^>]*)>/, (all, at) => `<svg${at.replace(/\sclass="[^"]*"/, "")} x="0" y="0" width="${VB}" height="${VB}">`)}</svg>`;
+    return (setPics[key] = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(out));
+  }
   // Each picture becomes a small bitmap in quiet moments (never mid-scroll), kept for the session,
   // so a long list opens at once and scrolls smoothly
   const pngs = {}, pngQ = [];
@@ -3158,9 +3186,10 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   /* Build Your Look's companion (the Style Shop): drawn big and alive, so it shows what it's like. Its own drawing (sharp at any size)
      when its theme's pack is here, else the large still (stills/comp-big, made by scripts/theme-stills.js); either way it breathes or
      floats as it does on the page, and a drawing blinks now and then */
-  function stageHtml(c){
+  // wear (optional): what it has on in the preview (Build Your Look trying on a Signature Set)
+  function stageHtml(c, wear){
     const art = c.stub ? `<img class="cp-still cp-stage-img" data-cbig="${esc(c.id)}" src="stills/comp-big/${encodeURIComponent(c.id)}.webp" alt="" decoding="async" draggable="false">`
-      : rigSvg(c, {}).replace(/<svg class="cp-svg/, '<svg class="cp-svg cp-stage-svg');
+      : rigSvg(c, wear && wear.length ? {wear} : {}).replace(/<svg class="cp-svg/, '<svg class="cp-svg cp-stage-svg');
     return `<span class="cp-prev cp-stage cp-${c.pose}" data-cid="${esc(c.id)}" style="--cp-wear:${wearColor(c)}"><span class="cp-shadow"></span><span class="cp-move"><span class="cp-breathe">${art}</span></span></span>`;
   }
   // a large still that isn't there (an older build): the small one
@@ -3241,7 +3270,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const sub = got ? `<span class="cp-set-own">${on ? "✓ Wearing" : "Wear Set"}</span>` : `<span class="cp-set-bucks">${bucksBill()}<b>${setPrice()}</b></span><span class="cp-set-pro">Free with ${PRO_BADGE}</span>`;
       return `<button type="button" class="cp-set-tile${on ? " on" : ""}${got ? " got" : ""}" data-act="comp-set" data-set="${esc(st.id)}" ${got ? `aria-pressed="${on}"` : `aria-label="${esc(st.name)} set: ${setPrice()} Studyboard Bucks, or free with Studyboard Pro"`}>
         <span class="cp-set-ics" aria-hidden="true">${st.pieces.map(id => { const a = ACC.find(x => x.id === id); return `<span class="cp-acc-ic" style="--cp-wear:${hexOk(tints[id]) ? tints[id] : ACC_DEF[id] || wearColor(c || {})}">${propIcon(a, tints)}</span>`; }).join("")}</span>
-        <span class="cp-set-t"><b>${esc(st.name)}</b><span class="mini">${esc(st.theme)} · ${st.pieces.length} pieces</span></span><span class="cp-set-foot">${sub}</span></button>`;
+        <span class="cp-set-t"><b>${esc(st.name)}</b><span class="mini">${st.skins.includes(skinId()) ? "Matches your theme" : esc(st.theme)} · ${st.pieces.length} pieces</span></span><span class="cp-set-foot">${sub}</span></button>`;
     };
     const patRow = (id, a, col) => { const curP = (cfg().pat || {})[id] || "", on = pro(), tryP = on ? "" : PAT_TRY[id] || "";
       const sw = (k, label) => { const pid = `cpq-${id}-${k}`, sel = on ? curP === k : tryP === k;
@@ -3261,7 +3290,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         if (!groups.some(g => g.gi === ACC_TAB)) ACC_TAB = groups.length ? groups[0].gi : 0;
         return `<div class="cp-acc-tabs" role="tablist" aria-label="Accessories">${groups.map(g => `<button type="button" role="tab" class="cp-acc-tab" id="cpat-${g.gi}" data-acc-tab="${g.gi}" aria-controls="cpap-${g.gi}" aria-selected="${g.gi === ACC_TAB}">${esc(g.label)}</button>`).join("")}</div>
           ${groups.map(g => {
-            if (g.sets) return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}><p class="mini" style="margin:0">Signature Sets are made to be worn together. Every set comes free with Studyboard Pro, or keep one for good for ${setPrice()} Studyboard Bucks. Once a set is yours, each piece is in its own tab too.</p><div class="cp-sets">${SETS.map(st => setTile(st, wear, tints)).join("")}</div></div>`;
+            if (g.sets) return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}><p class="mini" style="margin:0">Signature Sets are made to be worn together. Every set comes free with Studyboard Pro, or keep one for good for ${setPrice()} Studyboard Bucks. Once a set is yours, each piece is in its own tab too.</p><div class="cp-sets">${SETS.filter(st => st.skins.includes(skinId())).concat(SETS.filter(st => !st.skins.includes(skinId()))).map(st => setTile(st, wear, tints)).join("")}</div></div>`;
             // the colour and pattern of what's worn from this tab's group sit at the top of its tab (only this tab's)
             const w = g.list.filter(a => wear.includes(a.id)).map(a => a.id), pw = w.filter(id => PAT_PROPS.includes(id));
             const cust = w.length ? `<div class="cp-acc-cust"><h3 class="fsec">Color</h3><div class="cp-tints">${w.map(tintRow).join("")}</div>${pw.length ? `<h3 class="fsec">Pattern${pro() && !tagPro() ? "" : " " + PRO_BADGE}</h3><div class="cp-tints">${pw.map(id => patRow(id, ACC.find(x => x.id === id), colOf(id))).join("")}</div>${!pro() && patTry() ? `<p class="cp-pat-try" role="status"><span>Previewing a pattern. Keep it with Pro.</span><button type="button" class="btn small primary" data-act="comp-pat-pro">Get Pro</button></p>` : ""}` : ""}</div>` : "";
@@ -3326,6 +3355,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (!revealQ.some(x => x.id === a.id)) { revealQ.push(Object.assign({}, a, {paid: a.price, after: back})); clearTimeout(revealT); revealT = setTimeout(revealSoon, 300); }
   }
   const setOwned = st => !!st && setOwnedId(st.id);
+  // what a companion has on with a set put on: the set's pieces in their places, the rest of what it wears kept
+  const setOn = (c, st) => { const slots = st.pieces.map(slotOf); return wearOf(c).filter(x => !slots.includes(slotOf(x))).concat(st.pieces); };
+  const setWorn = st => { const c = st && current(); return !!c && setOwned(st) && st.pieces.every(id => wearOf(c).includes(id)); };
   const BUCKS = () => window.SBCREDITS || null;
   const setPrice = () => { const b = BUCKS(); return (b && b.priceOf("aset", SETS[0] ? SETS[0].id : "")) || 100; };
   const bucksBill = () => { const b = BUCKS(); return b && b.bill ? b.bill() : ""; };
@@ -3333,9 +3365,12 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   function buySet(st){
     if (!st) return;
     if (!dlg.open) { const se = document.scrollingElement; buyKeep = keepHold = {se, top: se ? se.scrollTop : 0, el: document.querySelector(`.cp-set-tile[data-set="${CSS.escape(st.id)}"]`) || document.activeElement}; }
-    if (!(dlg.open && dlg.querySelector(".cp-buy"))) buyBack = dlg.open && dlg.querySelector(".cp-pickbody") ? "picker" : dlg.open && dlg.querySelector(".sheet.shop .cp-shop") ? "shop" : "";
+    if (!(dlg.open && dlg.querySelector(".cp-buy"))) buyBack = dlg.open && dlg.querySelector(".cp-pickbody") ? "picker" : dlg.open && dlg.querySelector(".sheet.shop .cp-shop") ? "shop" : dlg.open && dlg.querySelector(".sheet.shop") ? "tab:" + (dlg.querySelector(".sheet.shop.sbh-on") && window.SBSHOPHOME ? SBSHOPHOME.view() : ui.shopTab || "home") : "";
     stopPreviews();
     const c = current(), slots = st.pieces.map(slotOf), b = BUCKS(), sell = !!(b && b.enabled()), cost = setPrice();
+    // a set made to match a theme comes with that theme's Collection: the way to get both (when the Collection is sold and not had)
+    const col = sell && !pro() ? st.skins.find(th => b.priceOf("skin", th) && !(typeof owns === "function" && owns("skin", th)) && SKINS.some(x => x.id === th)) : "";
+    const colName = col ? (SKINS.find(x => x.id === col) || {}).name || col : "";
     const wear = c ? wearOf(c).filter(x => !slots.includes(slotOf(x))).concat(st.pieces) : [];
     const slotName = {head: "Hat", face: "Eyewear", neck: "Neckwear", chest: "Chest"};
     const signed = sell && b.signedIn(), bal = signed ? b.balance() : 0, enough = bal >= cost;
@@ -3349,6 +3384,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       <ul class="cp-set-list">${st.pieces.map(id => { const a = ACC.find(x => x.id === id); return `<li><span class="cp-acc-ic" aria-hidden="true"${ACC_DEF[id] ? ` style="--cp-wear:${ACC_DEF[id]}"` : ""}>${propIcon(a)}</span><span><b>${esc(a.name)}</b><span class="mini">${slotName[slotOf(id)] || ""}</span></span></li>`; }).join("")}</ul>
       <div class="cp-buy-price cp-set-price">${PRO_BADGE}<span><b>Free with Studyboard Pro</b><span>Every Signature Set, while you're subscribed${sell ? `, or keep this one for good for ${cost} Studyboard Bucks` : ""}</span></span></div>
       ${wallet}
+      ${col ? `<button type="button" class="sbc-upsell cp-set-col" data-act="sbc-item" data-kind="skin" data-id="${esc(col)}"><span class="sbc-upsell-t"><b>Or get the whole ${esc(colName)} Collection</b><span>The theme, its companions, this set, stickers and more, for ${bucksBill()}${b.priceOf("skin", col)}</span></span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ""}
     </div><div class="sheet-foot"><button type="button" class="btn" data-act="comp-buy-back">${buyBack ? "Back" : "Not Now"}</button><span class="spacer"></span>${go}<button type="button" class="btn primary" data-act="plan-open" data-reason="Every Signature Set for your companion comes with Pro.">Get Pro</button></div></div>`);
     if (!dlg.open) try { dlg.showModal(); } catch (e) {}
   }
@@ -3463,7 +3499,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const c = current(); wearSet(st, !!c && st.pieces.every(id => wearOf(c).includes(id))); return true; }
     if (a === "comp-buy-c") { compBuy(el.dataset.id); return true; }
     if (a === "comp-buy") { buyNow(ACC.find(x => x.id === el.dataset.acc), el); return true; }
-    if (a === "comp-buy-back") { const b = buyBack; buyBack = ""; if (b === "picker") openPicker(); else if (b === "shop") styleShop("companions"); else if (dlg.open) dlg.close(); return true; }
+    if (a === "comp-buy-back") { const b = buyBack; buyBack = ""; if (b === "picker") openPicker(); else if (b === "shop") styleShop("companions"); else if (b.indexOf("tab:") === 0) styleShop(b.slice(4) === "look" ? "look" : b.slice(4) || "home"); else if (dlg.open) dlg.close(); return true; }
     if (a === "comp-pat") {
       const id = el.dataset.acc, k = el.dataset.pat || "";
       if (!PAT_PROPS.includes(id) || (k && !PATS.some(x => x[0] === k))) return true;
@@ -3825,6 +3861,21 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // a Signature Set on the companion in use, for the Bucks buy sheet (97-credits.js)
     setArt: id => { const st = SET_BY[id], c = current(); if (!st) return ""; const slots = st.pieces.map(slotOf); return c ? previewHtml(c, wearOf(c).filter(x => !slots.includes(slotOf(x))).concat(st.pieces), 150) : st.pieces.map(x => `<span class="cp-acc-ic">${propIcon(ACC.find(a => a.id === x))}</span>`).join(""); },
     sets: () => SETS.map(st => ({id: st.id, name: st.name, owned: setOwned(st), pieces: st.pieces.slice()})),
+    // The Style Shop (99-shop-home.js, 97-ui-shop.js, 97-credits.js): every set with what it's made to match, whether it's on, and
+    // pictures of it (a companion wearing the whole set, or its pieces in a row when there's no companion drawn to wear it)
+    setList: () => SETS.map(st => ({id: st.id, name: st.name, cat: st.theme, blurb: st.blurb, skins: st.skins.slice(), pieces: st.pieces.map(id => (ACC.find(a => a.id === id) || {}).name || id), owned: setOwned(st), on: setWorn(st)})),
+    setsFor: th => SETS.filter(st => st.skins.includes(th)).map(st => st.id),
+    setWorn: id => setWorn(SET_BY[id]),
+    // the set the companion in use has all of on now ("" when none)
+    setNow: () => { const st = SETS.find(setWorn); return st ? st.id : ""; },
+    setIcons: id => { const st = SET_BY[id]; return st ? `<span class="cp-set-ics" aria-hidden="true">${st.pieces.map(x => `<span class="cp-acc-ic" style="--cp-wear:${ACC_DEF[x] || "#5A95FF"}">${propIcon(ACC.find(a => a.id === x))}</span>`).join("")}</span>` : ""; },
+    // cid: the companion to wear it (the one in use when left out); one not drawn yet (its theme's pack isn't here) shows the pieces
+    // (a picture: 98-companion.js setPicUrl; it fills the box it's put in)
+    setPic: (id, cid) => { const st = SET_BY[id], c = cid ? BYID[cid] : current(); if (!st) return ""; if (!c || c.stub) return SBCOMP.setIcons(id); return `<img class="cp-setpic" src="${setPicUrl(c, st)}" alt="" decoding="async" draggable="false">`; },
+    wearSet: id => { const st = SET_BY[id]; if (!st || !setOwned(st) || !current()) return false; if (!setWorn(st)) wearSet(st, false); return true; },
+    buySet: id => { const st = SET_BY[id]; if (st) buySet(st); },
+    // the Style Shop page a set's sheet was opened from ("" when it wasn't), for going back there once it's bought
+    setBack: () => buyBack.indexOf("tab:") === 0 ? buyBack.slice(4) || "home" : "",
     // how an accessory is got, in words ("how do i get the little crown"): its price in Studyboard Credits and how credits are earned;
     // null for no such accessory (whole words only: "what do i have tomorrow" has "hat" inside "what", and isn't about the Tiny Hat)
     earnInfo: name => { try { const n = String(name || "").toLowerCase(), wd = s => new RegExp("\\b" + String(s).toLowerCase().replace(/[^a-z ]/g, "") + "s?\\b").test(n); const a = ACC.find(x => (!x.vip || isEarned(x)) && (wd(x.name) || wd(x.name.split(" ").pop()) || wd(x.id))); if (!a) return null;
@@ -3909,7 +3960,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // {id, name, price, have, left}; the kind of effort no longer matters, every kind earns credits
     nextFor: () => { try { const a = ACC.filter(x => !isEarned(x) && forSale(x)).sort((x, y) => x.price - y.price)[0]; if (!a) return null;
       const have = credits(); return {id: a.id, name: a.name, price: a.price, have: Math.min(have, a.price), left: Math.max(0, a.price - have)}; } catch (e) { return null; } },
-    check, gallery, rigSvg: (id, o) => BYID[id] ? rigSvg(BYID[id], o) : "", stillUrl: id => BYID[id] ? stillUrl(BYID[id]) : "", stillHtml: (id, px) => BYID[id] ? stillHtml(BYID[id], px || 64) : "", stageHtml: id => BYID[id] ? stageHtml(BYID[id]) : "", wearColorOf: id => BYID[id] ? wearColor(BYID[id]) : "",
+    check, gallery, rigSvg: (id, o) => BYID[id] ? rigSvg(BYID[id], o) : "", stillUrl: id => BYID[id] ? stillUrl(BYID[id]) : "", stillHtml: (id, px) => BYID[id] ? stillHtml(BYID[id], px || 64) : "", stageHtml: (id, setId) => BYID[id] ? stageHtml(BYID[id], setId && SET_BY[setId] && !BYID[id].stub ? setOn(BYID[id], SET_BY[setId]) : null) : "", wearColorOf: id => BYID[id] ? wearColor(BYID[id]) : "",
     themes: () => Object.keys(REG), list: k => (REG[k] ? REG[k].list : []).map(c => ({id: c.id, name: c.name, kind: c.kind, pose: c.pose})),
     // Every companion, for the Your Photo theme editor's "Companions" picker
     all: () => Object.keys(REG).flatMap(k => REG[k].list.map(c => ({id: c.id, name: c.name, kind: c.kind || "", theme: k, owned: canComp(c)}))),

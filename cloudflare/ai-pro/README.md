@@ -96,7 +96,7 @@ To see how much of the free weeks could move to Apple's models, read `total.grou
 
 ## Starter AI: a new account's first 2 months
 
-With `STARTER_AI` set to `"1"` (off unless set; any other value, `"true"` included, is off, and nothing in tests or the defaults turns it on), every signed-in account that isn't paid Pro and has a **confirmed email** gets tier `starter` instead of the free weeks' taste: some Studyboard AI for the **AI steps of the Pro tools** only (Mock Exam, Prep Plan, Rubric Check, Rehearse, Capture This Class, Photo to Note, Solve, Teach It Back...: `STARTER_TASKS` in `src/pro.js`). Chat, the companion's Ask, anything automatic and every other job are refused (`403 {on: true, tier: "starter", error: "not_pro"}`). Transcription, YouTube and search by meaning stay Pro. Anonymous accounts, unconfirmed emails and phone-only sign-ins get none. App Store and Google Play free trials count as not paid (their billing webhook sends `ai: false`, and `tierOf` never calls a trialing store subscription paid), so they get Starter AI, never paid Pro's.
+With `STARTER_AI` set to `"1"` (off unless set; any other value, `"true"` included, is off, and nothing in tests or the defaults turns it on), every signed-in account that isn't paid Pro and has a **confirmed email** gets tier `starter` instead of the free weeks' taste: some Studyboard AI for the **AI steps of the Pro tools** only (Mock Exam, Prep Plan, Rubric Check, Rehearse, Capture This Class, Photo to Note, Solve, Teach It Back...: `STARTER_TASKS` in `src/pro.js`). During the account's **two free weeks of Pro** (its entitlement's `source` is `welcome` and `trial_until` is still ahead), chat and everyday AI are covered too: the app sends them as `X-Studyboard-Tool: everyday`, any job but automatic ones, from the shared part and at most `STARTER_EVERYDAY_USD` of it, so the Pro tools keep the rest (`402 {error: "everyday"}` once that's used; the status says `freeWeeks` and `everydayLeft`). Outside the free weeks, chat, the companion's Ask, anything automatic and every other job are refused (`403 {on: true, tier: "starter", error: "not_pro"}`). Transcription, YouTube and search by meaning stay Pro. Anonymous accounts, unconfirmed emails and phone-only sign-ins get none. App Store and Google Play free trials count as not paid (their billing webhook sends `ai: false`, and `tierOf` never calls a trialing store subscription paid), so they get Starter AI, never paid Pro's.
 
 The owner's decisions live in one place: `starterConfig` in `src/pro.js` (the app has none of the amounts; it shows whole percentages only, never money).
 
@@ -109,7 +109,8 @@ The owner's decisions live in one place: `starterConfig` in `src/pro.js` (the ap
 | `STARTER_TOTAL_USD` | 0.10 | The most it can be |
 | `STARTER_EXAM_USD` | 0.025 | Saved for the exam (Mock Exam, its marking, the Prep Plan), inside the budget |
 | `STARTER_PAPER_USD` | 0.015 | Saved for the paper (Rubric Check), inside the budget |
-| `STARTER_WEEK_USD` | 0.015 | The shared part's weekly allowance |
+| `STARTER_WEEK_USD` | 0.02 | The shared part's weekly allowance |
+| `STARTER_EVERYDAY_USD` | 0.01 | During the free weeks: at most this much of the shared part for chat and everyday AI |
 | `STARTER_FIRST_WEEK_USD` | 0.025 | The first week's |
 | `STARTER_WEEK_CAP_USD` | 0.045 | Unused weeks roll over, but a week never has more than this |
 | `STARTER_DEVICE_USD` | 0.10 | Per device, a calendar month, across accounts |

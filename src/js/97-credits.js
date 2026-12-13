@@ -55,12 +55,15 @@
   /* ---------- Ownership ---------- */
   const has = (kind, id) => owned.has(kind + ":" + id);
   // The item itself, or (for a companion, sticker pack, pin or flashcard style) the Theme Collection it comes with
+  // (a theme bought as a Build Your Look bundle with another piece swapped in: its own piece of that kind didn't come with it)
+  const swapped = (th, kind) => { const m = mine(), l = m && m.swaps && m.swaps[th]; return Array.isArray(l) && l.includes(kind); };
   function owns(kind, id){
     if (!owned.size || !id) return false;
     if (has(kind, id)) return true;
     if (kind === "skin") return false;
     const it = (STYLE_LISTS[kind] || []).find(x => x.id === id);
-    return !!(it && it.theme && has("skin", it.theme));
+    // (a Signature Set can come with more than one Collection: STYLE_LISTS.aset's themes, 98-companion.js)
+    return !!(it && ((it.theme && has("skin", it.theme) && !swapped(it.theme, kind)) || (Array.isArray(it.themes) && it.themes.some(th => has("skin", th) && !swapped(th, kind)))));
   }
   // What an item costs, or 0 when it can't be bought with credits (free items, note shapes, accessories)
   function priceOf(kind, id){
@@ -77,6 +80,8 @@
     const it = (kind === "sticker" ? STICKER_PACKS : STYLE_LISTS[kind] || []).find(x => x.id === id);
     return it ? String(it.name).replace(/\s*\(Default\)\s*$/i, "") : id;
   }
+  // The Signature Sets made to match a theme (98-comp-sets*.js): its Collection brings them
+  const setsOf = th => { try { return window.SBCOMP && SBCOMP.setList ? SBCOMP.setList().filter(x => x.skins.includes(th)) : []; } catch (e) { return []; } };
   // Everything a Theme Collection brings
   function contents(th){
     const r = window.SBTP && SBTP.rec ? SBTP.rec(th) : null, out = [];
@@ -86,6 +91,8 @@
     if (r && r.pack) { const p = STICKER_PACKS.find(x => x.id === r.pack); if (p) out.push(`${p.name} (${Object.keys(p.items).length} stickers)`); }
     if (r && r.pins && r.pins.length) out.push(r.pins.length === 1 ? "Its pin" : `Its ${r.pins.length} pins`);
     if (r && r.card) out.push("Its flashcard style");
+    const sets = setsOf(th);
+    if (sets.length) out.push(sets.length === 1 ? `Its Signature Set: ${sets[0].name}` : `${sets.length} Signature Sets: ${sets.map(x => x.name).join(", ")}`);
     return out;
   }
 
@@ -185,6 +192,13 @@
       const names = r.pins.map(pid => ((PINS.find(x => x.id === pid) || {}).name || "")).filter(Boolean).join(" · ");
       tiles.push(tile(r.pins.length === 1 ? "Pin" : `${r.pins.length} Pins`, names, `<div class="sbc-pins">${r.pins.map((pid, i) => noteDemo(i ? "rounded" : "classic", pid, i + 2)).join("")}</div>`));
     }
+    const sets = setsOf(th);
+    if (sets.length) {
+      // worn by the theme's own first companion when it's drawn here, else by the companion in use
+      const cid = comps.length && window.SBCOMP && SBCOMP.setPic ? comps[0].id : "";
+      const art = x => { let h = ""; try { h = SBCOMP.setPic(x.id, cid, 72); if (!/cp-setpic/.test(h)) h = SBCOMP.setPic(x.id, "", 72) || h; } catch (e) {} return h; };
+      what = "sets"; tiles.push(tile(sets.length === 1 ? "Signature Set" : `${sets.length} Signature Sets`, sets.map(x => x.name).join(", "), `<div class="sbc-sets">${sets.map(x => `<span class="sbc-set">${art(x)}</span>`).join("")}</div>`));
+    }
     return tiles.length ? `<div class="sbc-inside"><h3 class="sbc-h">What's Inside</h3><div class="sbc-in-grid">${tiles.join("")}</div></div>` : "";
   }
   // A bigger look at one piece of a collection, over the buy sheet (Back or Escape returns)
@@ -193,6 +207,12 @@
     if (what === "comps") {
       const comps = (STYLE_LISTS.comp || []).filter(c => c.theme === th);
       return [comps.length === 1 ? "Companion" : `${comps.length} Companions`, `<div class="sbc-z-comps">${comps.map(c => { let u = ""; try { u = SBCOMP.stillUrl(c.id); } catch (e) {} return `<figure>${u ? `<img src="${esc(u)}" alt="">` : ""}<figcaption>${esc(c.name)}</figcaption></figure>`; }).join("")}</div><p class="sbc-note">They live on your board and cheer you on. Pick one in the Companion tab.</p>`];
+    }
+    if (what === "sets") {
+      const sets = setsOf(th); if (!sets.length) return null;
+      const comps = (STYLE_LISTS.comp || []).filter(c => c.theme === th);
+      const art = x => { let h = ""; try { h = SBCOMP.setPic(x.id, comps.length ? comps[0].id : "", 150); if (!/cp-setpic/.test(h)) h = SBCOMP.setPic(x.id, "", 150) || h; } catch (e) {} return h; };
+      return [sets.length === 1 ? `Signature Set · ${sets[0].name}` : `${sets.length} Signature Sets`, `<div class="sbc-z-sets">${sets.map(x => `<figure><span class="sbc-z-set">${art(x)}</span><figcaption><b>${esc(x.name)}</b><span>${esc(x.pieces.join(" · "))}</span></figcaption></figure>`).join("")}</div><p class="sbc-note">A hat, eyewear, neckwear and a chest piece made to be worn together. Put the set on any companion from its Wardrobe.</p>`];
     }
     if (what === "stk") {
       const p = r && r.pack && STICKER_PACKS.find(x => x.id === r.pack); if (!p) return null;
@@ -278,7 +298,7 @@
           // a pack with its own badge (Best Value) shows its bonus Bucks too, side by side in the corner
           const flags = [bonusTag, badge !== bonusTag ? badge : ""].filter(Boolean);
           return `<button type="button" class="sbc-pack${p.badge === "Best Value" ? " best" : ""}" data-act="sbc-pack" data-id="${esc(p.id)}">${flags.length ? `<span class="sbc-flags">${flags.map(f => `<span class="pp-flag">${f === bonusTag ? `+${bonus.toLocaleString()} Bonus<span class="sbc-fl-x"> Bucks</span>` : esc(f)}</span>`).join("")}</span>` : ""}<span class="sbc-pack-n">${COIN}<b>${esc(Number(p.credits).toLocaleString())}</b> Bucks</span><span class="sbc-pack-p">${esc(money(p.cents, p.currency))}</span>${bonus >= 1 && badge !== bonusTag ? `<span class="mini">${bonus.toLocaleString()} bonus Bucks compared with the ${esc(Number(packs[0].credits).toLocaleString())} pack</span>` : ""}</button>`; }).join("")}</div>
-        <p class="mini" style="margin:0">A Theme Collection is ${bucks(prices().skin)} (with its companions, stickers, pins and flashcard style), a sticker pack or flashcard style ${prices().sticker}, a pin ${prices().pin}. Bucks don't expire, and what you keep stays yours even without Pro. You'll pay securely with Stripe on the Studyboard website.</p>`;
+        <p class="mini" style="margin:0">A Theme Collection is ${bucks(prices().skin)} (with its companions, its Signature Set, stickers, pins and flashcard style), a sticker pack or flashcard style ${prices().sticker}, a pin ${prices().pin}. Bucks don't expire, and what you keep stays yours even without Pro. You'll pay securely with Stripe on the Studyboard website.</p>`;
     openSheet(`<div class="sheet sbc-sheet">${head("Studyboard Bucks")}
       <div class="sheet-body">
         ${signedIn() ? `<p class="sbc-bal sbc-bal-big" role="status">${COIN}<span>You have <b>${balance().toLocaleString()}</b> ${plural(balance())}</span></p>` : ""}
@@ -318,17 +338,21 @@
     C = Object.assign({}, mine() || {uid: usr().id, owned: []}, {balance: typeof r.balance === "number" ? r.balance : balance()});
     C.owned = (C.owned || []).concat([[kind, id]]); save(); rebuild();
     try { applySkin(); } catch (e) {}
-    const wasShop = backToShop;
+    // a Signature Set's sheet opened from the Style Shop goes back to the page it was opened from
+    const setTab = kind === "aset" && window.SBCOMP && SBCOMP.setBack ? SBCOMP.setBack() : "";
+    const wasShop = backToShop || !!setTab;
     if (dlg.open) dlg.close();
     scheduleRender();
     const left = `${bucks(C.balance)} left.`;
     if (kind === "skin") toast(`The ${themeName(id)} Collection is yours for good. ${left}`, null, {label: "Use It Now", fn: () => { saveStyle({skin: id}); applySkin(); render(); }});
+    else if (kind === "aset" && window.SBCOMP && SBCOMP.wearSet) toast(`${nameOf(kind, id)} is yours for good. ${left}`, null, {label: "Wear It", fn: () => { SBCOMP.wearSet(id); try { if (dlg.open && dlg.querySelector(".sheet.shop")) styleShop(); } catch (e) {} }});
     else toast(`${nameOf(kind, id)} is yours for good. ${left}`);
-    if (wasShop) setTimeout(() => { try { styleShop(); } catch (e) {} }, 120);
+    if (wasShop) setTimeout(() => { try { styleShop(setTab || undefined); } catch (e) {} }, 120);
     load();
   }
-  // Build Your Look: a theme (with its Collection) plus up to 5 more pieces, for the price of one Collection
-  // (studyboard_buy_bundle in supabase-credits-bundle.sql). items: [[kind, id], ...] of cards, pins and note shapes
+  // Build Your Look: a theme and its Collection with pieces swapped, for the price of one Collection (studyboard_buy_bundle
+  // in supabase-credits-bundle.sql). items: [[kind, id], ...], at most one flashcard style, one pin and one map style, each
+  // taking the place of the theme's own piece of that kind
   async function buyBundle(th, items, btn){
     if (busy) return false; busy = true;
     if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
@@ -343,7 +367,8 @@
       toast(ERR[r && r.error] || ERR.network); return false;
     }
     C = Object.assign({}, mine() || {uid: usr().id, owned: []}, {balance: typeof r.balance === "number" ? r.balance : balance()});
-    C.owned = (C.owned || []).concat([["skin", th]], items); save(); rebuild();
+    C.owned = (C.owned || []).concat([["skin", th]], items);
+    C.swaps = Object.assign({}, C.swaps, {[th]: [...new Set(items.map(x => x[0]))]}); save(); rebuild();
     try { applySkin(); } catch (e) {}
     scheduleRender();
     toast(`Your ${themeName(th)} look is yours for good. ${bucks(C.balance)} left.`);
@@ -497,7 +522,7 @@
 .sbc-burst .cpu-kick{color:#9BF0AE;text-shadow:0 1px 8px rgba(40,170,80,.6)}
 .sbc-burst .cpu-acts .cpu-wear{background:linear-gradient(180deg,#6FD682,#1F8A3F)!important;color:#fff!important;box-shadow:0 8px 22px rgba(40,160,70,.45)!important}`;
     document.head.appendChild(st); }
-  window.SBCREDITS = {burst, owns, priceOf, balance, load, buySheet, packsSheet, enabled, contents, buyBundle, signedIn: () => signedIn(),
+  window.SBCREDITS = {burst, owns, swapped, priceOf, balance, load, buySheet, packsSheet, enabled, contents, buyBundle, signedIn: () => signedIn(),
     // "300 Bucks", and the little green bill, for other screens (99-shop-home.js)
     bucks, bill: () => COIN,
     // For tests: what this device remembers

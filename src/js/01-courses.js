@@ -386,7 +386,7 @@ async function ciFromLibrary(q, say){
   const lib = await luLoad();
   let found = luSearch(lib, luWords(q), 40);
   if (found.filter(f => f.sc >= 4).length < 4) {
-    const r = await aiCall({task: "rewrite", fast: true, maxTokens: 300, temperature: 0.2, schema: {type: "OBJECT", properties: {words: {type: "ARRAY", items: {type: "STRING"}}}, required: ["words"]},
+    const r = await aiCall({tool: "icon", task: "rewrite", fast: true, maxTokens: 300, temperature: 0.2, schema: {type: "OBJECT", properties: {words: {type: "ARRAY", items: {type: "STRING"}}}, required: ["words"]},
       system: "You help find icons in an icon library. Give up to 10 single, common English words to search for: the object itself, synonyms, and the everyday symbol people would draw for it (for 'nursing': heart, stethoscope, syringe, cross, hospital). Lowercase nouns only.",
       parts: [{text: `Icon wanted: ${q}`}]});
     const extra = ((r && r.data && r.data.words) || []).slice(0, 12);
@@ -395,7 +395,7 @@ async function ciFromLibrary(q, say){
   if (!found.length) return [];
   say("Choosing the best ones…");
   const list = found.map(f => `${f.name}: ${(lib.tags[f.name] || []).slice(0, 8).join(", ")}`).join("\n");
-  const r2 = await aiCall({task: "rewrite", fast: true, maxTokens: 400, temperature: 0.2,
+  const r2 = await aiCall({tool: "icon", task: "rewrite", fast: true, maxTokens: 400, temperature: 0.2,
     schema: {type: "OBJECT", properties: {picks: {type: "ARRAY", items: {type: "OBJECT", properties: {icon: {type: "STRING"}, badge: {type: "STRING", description: "optional second icon shown small in the corner, or empty"}, name: {type: "STRING"}}, required: ["icon", "name"]}},
       fits: {type: "BOOLEAN", description: "true only if the best pick clearly shows what was asked for (someone would recognise it as that); false when the list only has loosely related icons"}}, required: ["picks", "fits"]},
     system: "You pick icons for a student's course from a list. Choose the 3 that best show what they asked for, the most recognisable first, each different. Use only icon names from the list. Add a badge (a second list icon shown small in the corner) only when the request clearly has two things, like 'a stethoscope with a heart'. name: two or three words for the icon.",
@@ -410,11 +410,13 @@ async function ciFromLibrary(q, say){
   }).filter(Boolean);
 }
 // The icon library first. When nothing in it really fits, Studyboard AI Pro draws one of its own in the app's icon style; other
-// AI only picks from the library (drawing a good icon takes Studyboard AI Pro's own model)
+// AI only picks from the library (drawing a good icon takes Studyboard AI Pro's own model). Starter AI picks from the library too:
+// drawing costs a good part of a week's share, which is kept for the Pro tools
+const ciCanDraw = () => { try { const c = aiCfg("icon"); return aiSbMode(c) && !c.starter; } catch (e) { return false; } };
 async function ciDraw(q, col, say){
   let lib = [];
   try { lib = await ciFromLibrary(q, say); } catch (e) { console.warn("icon library", e); }
-  const sb = (() => { try { return aiSbMode(aiCfg()); } catch (e) { return false; } })();
+  const sb = ciCanDraw();
   if (!sb || (lib.length && lib[0].fits)) return lib;
   const own = await ciDrawFree(q, col, say).catch(e => { console.warn("icon draw", e); return []; });
   return own.length ? own : lib;
@@ -426,7 +428,7 @@ async function ciDrawFree(q, col, say){
   const sys = `You are a professional icon designer drawing small, friendly course icons as SVG, in exactly the style of these examples:\n${EX}\n\n${CI_STYLE}\n\n${CI_CRAFT}`;
   const keep = arr => (Array.isArray(arr) ? arr : []).map(d => { const svg = ciClean(d && d.svg); return svg ? {id: uid(), name: String((d && d.name) || q).slice(0, 40), svg, vb: ciMeasure(svg)} : null; }).filter(Boolean).slice(0, 3);
   say("Sketching three ideas…");
-  const r = await aiCall({task: "rewrite", maxTokens: 9000, temperature: 0.8, schema: many, system: sys,
+  const r = await aiCall({tool: "icon", task: "rewrite", maxTokens: 9000, temperature: 0.8, schema: many, system: sys,
     parts: [{text: `Draw three different icons of: ${q}\nMake each a different take (a different object, view or composition), and plan each one in "idea" before you draw it.`}]});
   let cands = keep(r && r.data && r.data.icons);
   if (!cands.length) return [];
@@ -437,7 +439,7 @@ async function ciDrawFree(q, col, say){
       const parts = [{text: `The request was: ${q}\nHere are your three drafts, rendered at 96 pixels in a course colour, each followed by its SVG.`}];
       cands.forEach((c, k) => { parts.push({text: `Draft ${k + 1}, "${c.name}":`}, {inline_data: {mime_type: "image/png", data: pics[k]}}, {text: c.svg}); });
       parts.push({text: "Look hard at each rendering. Is the subject instantly recognisable? Are the proportions right, the shapes clean and symmetrical where they should be, the drawing centred and filling the space, with nothing cluttered, tiny, stray or overlapping badly? Then redraw each one fixing every problem you saw (keep its idea, or replace it if it doesn't work). Return all three, in the same order."});
-      const r2 = await aiCall({task: "rewrite", maxTokens: 9000, temperature: 0.3, schema: many, system: sys, parts});
+      const r2 = await aiCall({tool: "icon", task: "rewrite", maxTokens: 9000, temperature: 0.3, schema: many, system: sys, parts});
       const better = keep(r2 && r2.data && r2.data.icons);
       if (better.length) cands = better;
     }
@@ -481,8 +483,10 @@ hook("act", (act, el) => {
   }
   if (act === "cd-old") { ui.cdOld = ui.cdOld === ui.courseId ? null : ui.courseId; render(); return true; }
   if (act === "ci-ai") {
-    if (typeof PLAN !== "undefined" && PLAN && PLAN.paywall() && !PLAN.isPro()) { toast("Making your own icons with AI is part of Studyboard Pro", null, {label: "See Pro", fn: () => PLAN.openSheet("Making your own course icons with AI is part of Studyboard Pro.")}); return true; }
-    if (!aiReady()) { toast("Set up AI to make your own icons", null, {label: "Set Up AI", fn: () => aiSetupSheet(true)}); return true; }
+    // Starter AI (a new account's first 2 months) makes icons too, while its shared part has room
+    const starterOk = typeof aiStarterRoom === "function" && aiStarterRoom("icon");
+    if (typeof PLAN !== "undefined" && PLAN && PLAN.paywall() && !PLAN.isPro() && !starterOk) { toast("Making your own icons with AI is part of Studyboard Pro", null, {label: "See Pro", fn: () => PLAN.openSheet("Making your own course icons with AI is part of Studyboard Pro.")}); return true; }
+    if (!aiReady("icon")) { toast("Set up AI to make your own icons", null, {label: "Set Up AI", fn: () => aiSetupSheet(true)}); return true; }
     const box = $("#ciAi"); if (box) { box.hidden = !box.hidden; if (!box.hidden) { const q = $("#ciAiQ"); if (q) q.focus(); } }
     return true;
   }
@@ -493,7 +497,7 @@ hook("act", (act, el) => {
     const say = t => { if (out) out.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${esc(t)}`; };
     const col = (getComputedStyle($("#ciGrid") || document.body).getPropertyValue("--c") || "").trim() || "#3B6FE0";
     ciDraw(q, col, say).then(cands => {
-      if (!cands.length) { const sb = (() => { try { return aiSbMode(aiCfg()); } catch (e) { return false; } })(); if (out) out.textContent = sb ? "That didn't come out right. Try again, or describe it a little differently." : "No icon in the library matches that. Try other words. With Studyboard AI Pro, it can draw one for you."; return; }
+      if (!cands.length) { const sb = ciCanDraw(); if (out) out.textContent = sb ? "That didn't come out right. Try again, or describe it a little differently." : "No icon in the library matches that. Try other words. With Pro, Studyboard AI Pro can draw one for you."; return; }
       ciCands = cands; ciPending = cands[0];
       if (out) out.innerHTML = cands.map((c, k) => `<button type="button" class="ci-cand${k ? "" : " on"}" data-act="ci-ai-pick" data-id="${k}" aria-pressed="${!k}" title="${esc(c.name)}"><span class="g2-ring ci-ai-ring" style="--c:${esc(col)}"><svg class="ci-svg" viewBox="${c.vb}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${c.svg}</svg></span><span>${esc(c.name)}</span></button>`).join("") + (ciCredit(cands));
       if (use) use.hidden = false;
@@ -661,25 +665,53 @@ function courseGradeSide(c){
     ${gn.pct != null ? `<div class="c2-big">${esc(gn.fmt(gn.pct))}${gn.letter ? `<span class="c2-letter">${esc(gn.letter)}</span>` : ""}</div><div class="prog"><span class="track"><i style="width:${Math.min(100, gn.marked).toFixed(0)}%"></i></span></div>` : ""}
     <p class="mini" style="margin:6px 0 10px">${esc(gn.line)}</p>${(n => n ? `<p class="mini w-est" style="margin:-4px 0 10px" title="${esc(WEIGHT_GUESS_TIP)}">Uses ${n === 1 ? "1 estimated weight" : n + " estimated weights"}. Check them in Grades.</p>` : "")(courseTasks(c).filter(weightGuessed).length)}${SBGRADES.goalHtml ? SBGRADES.goalHtml(c) : ""}<button class="btn small" data-act="course-tab" data-id="grades">See Grades</button></section>`;
 }
-// Reading pace on a course page: one field, shown once the course has a reading with pages (or a pace was set)
+// Time on a course page: reading pace (once the course has a reading with pages, or a pace was set) and the time the course takes
+// out of class a week (the syllabus's, else 2 hours a credit, until the student sets their own). Both feed the course's estimates.
 function coursePaceHtml(c){
-  const own = Number(c.readPace) > 0 ? Number(c.readPace) : 0;
-  if (!own && !courseTasks(c).some(t => Number(t.pages) >= 1)) return "";
-  const P = window.SBACC && SBACC.paceFor ? SBACC.paceFor(c.id) : {mpp: own || PACE_DEFAULT, n: 0, set: own};
-  const note = P.n ? `Learned from ${P.n} finished reading${P.n === 1 ? "" : "s"}${own ? " since you set it" : ""}. Readings with pages use it for their time.`
-    : own ? "Your setting. Readings with pages use it for their time, and your focus time on them fine-tunes it." : "Readings with pages use it for their time. It learns from your focus time on finished readings.";
-  return `<section class="c2-card2 c2-box c2-pace" aria-label="Reading pace">
-    <label class="c2-pace-row" for="cPace"><span class="c2-pace-l">Reading pace:</span><input type="number" id="cPace" data-pace="${esc(c.id)}" min="0.5" max="20" step="any" inputmode="decimal" value="${esc(fmtPace(P.mpp))}" aria-describedby="cPaceNote"><span>min a page</span></label>
-    <p class="mini" id="cPaceNote">${esc(note)}</p></section>`;
+  const own = Number(c.readPace) > 0 ? Number(c.readPace) : 0, read = own || courseTasks(c).some(t => Number(t.pages) >= 1);
+  const w = c.workload || {}, wk = Number(c.weekHours) > 0 ? Number(c.weekHours) : 0, credits = Number(c.credits) > 0 ? Number(c.credits) : Number(w.credits) || 0;
+  const said = w.perWeek && Number(w.perWeek.lo) > 0 ? (w.perWeek.lo === w.perWeek.hi ? String(w.perWeek.lo) : `${w.perWeek.lo}-${w.perWeek.hi}`) : credits ? String(2 * credits) : "";
+  const work = wk || w.perWeek || w.perItem || credits || courseTasks(c).some(t => !MILESTONE(t.type));
+  if (!read && !work) return "";
+  let rows = "", notes = [];
+  if (read) {
+    const P = window.SBACC && SBACC.paceFor ? SBACC.paceFor(c.id) : {mpp: own || PACE_DEFAULT, n: 0, set: own};
+    rows += `<label class="c2-pace-row" for="cPace"><span class="c2-pace-l">Reading pace:</span><input type="number" id="cPace" data-pace="${esc(c.id)}" min="0.5" max="20" step="any" inputmode="decimal" value="${esc(fmtPace(P.mpp))}" aria-describedby="cPaceNote"><span>min a page</span></label>`;
+    notes.push(P.n ? `Learned from ${P.n} finished reading${P.n === 1 ? "" : "s"}${own ? " since you set it" : ""}.` : own ? "Reading pace is your setting; your focus time on readings fine-tunes it." : "Reading pace learns from your focus time on finished readings.");
+  }
+  if (work) {
+    rows += `<label class="c2-pace-row" for="cWeek"><span class="c2-pace-l">Out of class:</span><input type="number" id="cWeek" data-week="${esc(c.id)}" min="0" max="60" step="any" inputmode="decimal" value="${wk ? esc(String(wk)) : ""}" placeholder="${esc(said)}" aria-describedby="cPaceNote"><span>hours a week</span></label>`;
+    const q = w.quote ? `Your syllabus: "${String(w.quote).slice(0, 140)}${String(w.quote).length > 140 ? "…" : ""}"` : "";
+    notes.push(wk ? "Your hours a week size this course's assignments." : q ? q + " Estimates for this course use it." : said ? `About ${said} hours a week is usual for ${credits} credit${credits === 1 ? "" : "s"}. Set your own if the course runs heavier or lighter.` : "If this course runs heavier or lighter than usual, set the hours it takes you a week.");
+  }
+  return `<section class="c2-card2 c2-box c2-pace" aria-label="Time for this course">${rows}
+    <p class="mini" id="cPaceNote">${esc(notes.join(" "))}${w.quote && !wk ? ` <button type="button" class="link-btn" data-act="wl-clear" data-id="${esc(c.id)}">Not right?</button>` : ""}</p></section>`;
 }
 // A new pace is the course's own from now on (earlier readings stop counting; later ones keep fine-tuning it). Undo puts the old one back
 document.addEventListener("change", e => {
-  const el = e.target; if (!el || !el.dataset || !el.dataset.pace) return;
+  const el = e.target; if (!el || !el.dataset) return;
+  if (el.dataset.week) {
+    const c = state.courses[el.dataset.week]; if (!c) return;
+    const raw = String(el.value).trim(), v = raw === "" ? 0 : Math.round(Number(raw) * 2) / 2;
+    if (raw !== "" && !(v >= 0.5 && v <= 60)) { toast("Pick from 0.5 to 60 hours a week, or leave it empty"); el.value = Number(c.weekHours) > 0 ? String(c.weekHours) : ""; return; }
+    if (v === (Number(c.weekHours) || 0)) return;
+    const after = clone(c); if (v) after.weekHours = v; else delete after.weekHours;
+    applyChanges([{kind: "course", id: c.id, after}], v ? `Out of class: ${v} hours a week` : "Out-of-class hours cleared");
+    return;
+  }
+  if (!el.dataset.pace) return;
   const c = state.courses[el.dataset.pace]; if (!c) return;
   const v = Math.round(Number(el.value) * 10) / 10;
   if (!(v >= 0.5 && v <= 20)) { toast("Pick a pace from 0.5 to 20 minutes a page"); el.value = fmtPace(readPace(c.id)); return; }
   if (v === readPace(c.id) && Number(c.readPace) > 0) return;
   applyChanges([{kind: "course", id: c.id, after: Object.assign(clone(c), {readPace: v, readPaceAt: Date.now()})}], `Reading pace: ${fmtPace(v)} min a page`);
+});
+// What the syllabus said about time, misread or not true for this student: drop it (undo brings it back)
+document.addEventListener("click", e => {
+  const b = e.target && e.target.closest && e.target.closest('[data-act="wl-clear"]'); if (!b) return;
+  const c = state.courses[b.dataset.id]; if (!c || !c.workload) return;
+  const after = clone(c); delete after.workload;
+  applyChanges([{kind: "course", id: c.id, after}], "Syllabus hours removed from estimates");
 });
 // The student's own decks and notes for a course
 function courseDecksHtml(c){

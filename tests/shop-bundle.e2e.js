@@ -22,9 +22,9 @@ const CFG = {rows: {paywall: true, item_purchases: true, plus_plan: true, prices
     await page.waitForFunction(() => window.SBCREDITS && window.SBTP && window.SBSHOPHOME, null, {timeout: 40000});
     // A fake server, like studyboard_credits_me, studyboard_buy_item and studyboard_buy_bundle
     await page.evaluate(() => {
-      const srv = window.__crSrv = {balance: 400, owned: [], calls: []};
+      const srv = window.__crSrv = {balance: 400, owned: [], swaps: {}, calls: []};
       const prices = {skin: 300, sticker: 100, card: 100, pin: 50, note: 100, cm: 100};
-      const me = () => ({on: true, balance: srv.balance, owned: srv.owned.slice(), prices, packs: []});
+      const me = () => ({on: true, balance: srv.balance, owned: srv.owned.slice(), swaps: srv.swaps, prices, packs: []});
       const client = {rpc: async (fn, args) => {
         srv.calls.push([fn, args]);
         if (fn === "studyboard_credits_me") return {data: me(), error: null};
@@ -37,7 +37,7 @@ const CFG = {rows: {paywall: true, item_purchases: true, plus_plan: true, prices
         if (fn === "studyboard_buy_bundle") {
           if (srv.owned.some(x => x[0] === "skin" && x[1] === args.p_theme)) return {data: {error: "own_theme", balance: srv.balance}, error: null};
           if (srv.balance < prices.skin) return {data: {error: "not_enough", balance: srv.balance, cost: prices.skin}, error: null};
-          srv.balance -= prices.skin; srv.owned.push(["skin", args.p_theme]); args.p_items.forEach(x => srv.owned.push(x));
+          srv.balance -= prices.skin; srv.owned.push(["skin", args.p_theme]); args.p_items.forEach(x => srv.owned.push(x)); srv.swaps[args.p_theme] = [...new Set(args.p_items.map(x => x[0]))];
           return {data: {ok: true, balance: srv.balance, cost: prices.skin}, error: null};
         }
         return {data: null, error: {message: "unknown"}};
@@ -70,29 +70,49 @@ const CFG = {rows: {paywall: true, item_purchases: true, plus_plan: true, prices
     await page.evaluate(th => { const b = document.createElement("button"); b.dataset.act = "sbh-try"; b.dataset.kind = "skin"; b.dataset.id = th; document.body.appendChild(b); b.click(); b.remove(); }, pick.th);
     await page.waitForSelector(".sbh-look", {timeout: 10000});
     const slots = await page.$$eval(".sbh-slot-t em", e => e.map(x => x.textContent));
-    ok(/^Theme,(Companion|All \d+ Companions),Flashcard Style,(Pin|All \d+ Pins),Concept Map Style$/.test(slots.join()), "Build Your Look has five slots, no stickers or note shapes: " + slots.join());
+    ok(/^Theme,(Companion|All \d+ Companions),Signature Set,Flashcard Style,(Pin|All \d+ Pins),Concept Map Style$/.test(slots.join()), "Build Your Look has six slots (a Signature Set with the companion), no stickers or note shapes: " + slots.join());
     await page.click('[data-act="sbh-slot"][data-id="cm"]');
     await page.click(`[data-act="sbh-pick"][data-slot="cm"][data-id="${pick.cm}"]`);
     await page.waitForSelector('[data-act="sbh-bundle"]', {timeout: 5000});
     const sum = await page.textContent(".sbh-sum");
-    ok(/This look, together\s*300 Bucks/.test(sum) && /Bought one by one/.test(sum), "the summary shows the look's one price against buying it piece by piece: " + sum.replace(/\s+/g, " ").trim());
+    ok(/This look, together\s*300 Bucks/.test(sum) && !/Bought one by one/.test(sum) && /takes the place of the theme's own map style/.test(sum) && /swap out can still be bought/.test(sum), "the summary shows the look's price and says the picked map style takes the place of the theme's own: " + sum.replace(/\s+/g, " ").trim());
     ok(/Get This Look · 300 Bucks/.test(await page.textContent('[data-act="sbh-bundle"]')), "one button gets the whole look");
     // Leaving Build Your Look and coming back keeps the picked pieces and the comparison
     await page.click('.sbh-seg [data-id="yours"]'); await page.waitForTimeout(300);
     await page.click('.sbh-seg [data-id="home"]'); await page.waitForTimeout(300);
     await page.click('.sbh-build'); await page.waitForSelector('[data-act="sbh-bundle"]', {timeout: 5000});
     const sum2 = await page.textContent(".sbh-sum");
-    ok(/Bought one by one/.test(sum2) && /plus /.test(sum2), "coming back, the comparison and the picked map style are still there: " + sum2.replace(/\s+/g, " ").trim());
+    ok(/takes the place of/.test(sum2), "coming back, the picked map style is still there: " + sum2.replace(/\s+/g, " ").trim());
     await page.evaluate(() => { document.querySelector("dialog[open]").close(); window.SBCREDITS.shop(); }); await page.waitForSelector(".sbh-home", {timeout: 10000});
     await page.click('.sbh-build'); await page.waitForSelector('[data-act="sbh-bundle"]', {timeout: 5000});
     const sum3 = await page.textContent(".sbh-sum");
-    ok(/Bought one by one/.test(sum3), "the picks are kept after the shop is closed and opened again: " + sum3.replace(/\s+/g, " ").trim());
+    ok(/takes the place of/.test(sum3), "the picks are kept after the shop is closed and opened again: " + sum3.replace(/\s+/g, " ").trim());
     await page.click('[data-act="sbh-bundle"]');
     await page.waitForFunction(() => window.SBCREDITS.balance() === 100, null, {timeout: 10000});
     const call = await page.evaluate(() => window.__crSrv.calls.find(c => c[0] === "studyboard_buy_bundle"));
-    ok(call && call[1].p_theme === pick.th && call[1].p_items.some(x => x[0] === "cm" && x[1] === pick.cm) && call[1].p_items.every(x => ["card", "pin", "cm"].includes(x[0])) && call[1].p_items.length <= 5, "one call buys the theme and the picked pieces: " + JSON.stringify(call && call[1]));
+    ok(call && call[1].p_theme === pick.th && call[1].p_items.some(x => x[0] === "cm" && x[1] === pick.cm) && call[1].p_items.every(x => ["card", "pin", "cm"].includes(x[0])) && call[1].p_items.length <= 3 && new Set(call[1].p_items.map(x => x[0])).size === call[1].p_items.length, "one call buys the theme and the picked pieces, one of a kind at most: " + JSON.stringify(call && call[1]));
     const own = await page.evaluate(p => ({skin: window.SBCREDITS.owns("skin", p.th), note: window.SBCMSTYLE.owned(p.cm), comps: window.SBCREDITS.comps(p.th).every(id => window.__sbCollPreview.owns("comp", id))}), pick);
     ok(own.skin && own.note && own.comps, "the theme, its companions and the map style are now owned");
+    // a true swap: the theme's own map style didn't come with the look; its flashcard style and pins (not swapped) did
+    const sw = await page.evaluate(p => {
+      const tm = (window.CMPACK.THEME_OF || {})[p.th] || "t-" + p.th, r = window.SBTP.rec(p.th) || {};
+      const card = r.card ? {id: r.card} : null, pin = (r.pins || []).length ? {id: r.pins[0]} : null;
+      return {swapped: window.SBCREDITS.swapped(p.th, "cm"), cardSwapped: window.SBCREDITS.swapped(p.th, "card"), tm, hasTm: !!window.CMPACK.get(tm), ownTm: window.SBCMSTYLE.owned(tm),
+        card: card ? [card.id, window.SBCREDITS.owns("card", card.id)] : null, pin: pin ? [pin.id, window.SBCREDITS.owns("pin", pin.id)] : null};
+    }, pick);
+    ok(sw.swapped && !sw.cardSwapped && (!sw.hasTm || !sw.ownTm), "the theme's own map style was swapped out, so it didn't come with the look: " + JSON.stringify(sw));
+    ok(sw.card && sw.card[1] && sw.pin && sw.pin[1], "its flashcard style and pins weren't swapped, so they came with it");
+    // had the flashcard style and pin been swapped too, the theme's own wouldn't have come either
+    const sw2 = await page.evaluate(async p => {
+      window.__crSrv.swaps[p.th] = ["cm", "card", "pin"]; await window.SBCREDITS.load(); await new Promise(r => setTimeout(r, 300));
+      const r = window.SBTP.rec(p.th) || {};
+      const out = {has: !!(r.card && (r.pins || []).length), card: r.card ? window.SBCREDITS.owns("card", r.card) : false, pin: (r.pins || []).some(x => window.SBCREDITS.owns("pin", x)), comps: window.SBCREDITS.comps(p.th).every(id => window.__sbCollPreview.owns("comp", id))};
+      window.__crSrv.swaps[p.th] = ["cm"]; return out;
+    }, pick);
+    ok(sw2.has && !sw2.card && !sw2.pin && sw2.comps, "with the flashcard style and pin swapped as well, the theme's own aren't owned; the companions always are: " + JSON.stringify(sw2));
+    // and after the server's own answer (the swap comes back from studyboard_credits_me) it's the same
+    await page.evaluate(() => window.SBCREDITS.load()); await page.waitForTimeout(400);
+    ok(await page.evaluate(p => window.SBCREDITS.swapped(p.th, "cm") && window.SBCMSTYLE.owned(p.cm) && window.SBCREDITS.owns("skin", p.th), pick), "the swap is kept once the server has answered");
     ok(await page.evaluate(th => ((window.__sbCollPreview.state.settings || {}).style || {}).skin === th, pick.th), "the new look is put on");
     ok(errs.length === 0, "no page errors" + (errs.length ? ": " + errs[0] : ""));
     console.log("\nshop-bundle: " + n + " checks passed");
