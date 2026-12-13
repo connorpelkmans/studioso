@@ -3739,6 +3739,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         }
         if (lastY == null || k !== kind || far || turn) { flush(); kind = k; nLines = 0; lineX = null; }
         else if (para.length && (newLine || items[i - 1].eol || items[i - 1].sp || it.px - (items[i - 1].px + items[i - 1].pw) > it.fh * 0.15) && !/[\s-]$/.test(items[i - 1].s) && !/^\s/.test(it.s)) para.push(" ");
+        // a word broken across two lines reads as one word (not a compound such as English-to-German, which keeps its hyphen)
+        if (newLine && para.length && lineX != null && /\p{Ll}-$/u.test(items[i - 1].s) && /^\p{Ll}/u.test(it.s) && !/-/.test(items[i - 1].s.split(/\s+/).pop().slice(0, -1)) && !/\p{L}-\p{L}/u.test(it.s.split(/\s+/)[0])) items[i - 1].hy = true;
         if (lineX == null || newLine) { lineX = it.px; if (!nLines) firstX = it.px; nLines++; }
         lineR = it.px + it.pw;
         para.push(`<span data-i="${i}">${esc(it.s)}</span>`);
@@ -3761,14 +3763,16 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       const hs = list.filter(h => h.p === pg.n);
       pg.el.querySelectorAll(".pdr-tv-body .pdr-note").forEach(x => x.remove());
       pg.el.querySelectorAll(".pdr-tv-body span[data-i]").forEach(sp => {
-        const it = items[Number(sp.dataset.i)], L = it.s.length, mark = new Array(L).fill(null);
+        // (a line-break hyphen is kept in the words, so every letter still lines up with the page, but isn't shown)
+        const it = items[Number(sp.dataset.i)], L = it.s.length, V = L - (it.hy ? 1 : 0), mark = new Array(L).fill(null);
         hs.forEach(h => { if (h.m === "n") return; (h.r || []).forEach(r => {
           const ov = Math.min(r[1] + r[3], it.y + it.h) - Math.max(r[1], it.y); if (ov < it.h * 0.4) return;
           for (let c = 0; c < L; c++) { const mid = it.x + it.w * (c + 0.5) / L; if (mid >= r[0] && mid <= r[0] + r[2]) mark[c] = h; }
         }); });
         let out = "", c = 0;
-        while (c < L) { const h = mark[c]; let e = c; while (e < L && mark[e] === h) e++; const t = esc(it.s.slice(c, e));
+        while (c < V) { const h = mark[c]; let e = c; while (e < V && mark[e] === h) e++; const t = esc(it.s.slice(c, e));
           out += h ? `<mark data-h="${esc(h.id)}" class="${h.m ? "m-" + h.m : ""}${h.cm ? " cm" : ""}" style="--h:${markHex(h)}">${t}</mark>` : t; c = e; }
+        if (it.hy) out += '<i class="pdr-tv-hy">-</i>';
         if (sp.innerHTML !== out) sp.innerHTML = out;
       });
       // a comment placed anywhere: its marker before the words at its spot
@@ -4428,6 +4432,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 @media (min-width:761px){ .pdr-sheet:not([data-tv]) .pdr-tvbtn{display:none} }
 .pdr-pages.pdr-tvbox{--pdr-tvz:1;background:var(--surface)}
 .pdr-page.pdr-tv{width:auto;height:auto;margin:0 auto;max-width:42rem;padding:8px 18px 18px;box-sizing:border-box;background:var(--surface);color:var(--ink);box-shadow:none;border-bottom:1px solid var(--line);font:400 calc(17px * var(--pdr-tvz)) / 1.6 Georgia,"Iowan Old Style","Times New Roman",serif;-webkit-user-select:text;user-select:text}
+.pdr-tv-hy{display:none}
 .pdr-tv-n{margin:6px 0 4px;color:var(--muted);font-family:var(--body,system-ui)}
 .pdr-tv-p{margin:0 0 .85em;overflow-wrap:anywhere}
 .pdr-tv-h{font-weight:700;font-size:1.15em;line-height:1.35;margin-top:.4em}

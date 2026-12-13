@@ -92,6 +92,19 @@ const ESSAY = `<html><body style="margin:96px;font-family:'Times New Roman',Time
     ok(/Great/.test(look.it) && /Gatsby/.test(look.it) && !/green|Fitzgerald/.test(look.it) && look.d > 20, "on the page the title is still italic and the first line still starts further in: " + JSON.stringify(look));
     await shot("1-essay-paragraph");
 
+    /* A paragraph that grew a line: Shrink to Fit makes it as many lines as it was, still in the PDF's fonts */
+    await clickWord("measures distance"); await page.waitForTimeout(300);
+    ok(await page.locator('[data-act="pde-fit"]').count() === 0, "a paragraph that still fits isn't offered Shrink to Fit");
+    await page.keyboard.press("Control+End"); await page.keyboard.type(" That distance is the subject of the whole book, from its first chapter to the last line, and it never closes."); await page.waitForTimeout(700);
+    ok(await page.locator('[data-act="pde-fit"]').count() === 1 && /Shrink to Fit/.test(await msg()), "one that now runs into the next paragraph is: " + await msg());
+    await page.click('[data-act="pde-fit"]'); await page.waitForTimeout(900);
+    const fit = await page.evaluate(() => { const e = window.__sbProStudy.pde().ed.e; return {fs: e.fs, s0: e.s0, keep: e.keep, n: document.querySelectorAll(".pde-e.editing .pde-pl, .pde-e.editing .pde-t").length}; });
+    ok(fit.fs < fit.s0 && fit.fs >= fit.s0 * 0.75 && fit.keep !== false && await page.locator('[data-act="pde-fit"]').count() === 0, "it gets a little smaller, keeps the PDF's fonts, and the button goes: " + JSON.stringify(fit));
+    ok(/Same fonts as the PDF/.test(await msg()), "the bar still says it's in the PDF's fonts: " + await msg());
+    await page.keyboard.press("Control+Enter"); await page.waitForTimeout(500);
+    ed = (await edits())[0];
+    ok(ed.fs === fit.fs && ed.keep !== false && /never closes\.$/.test(ed.t), "and it's saved that way");
+
     /* The hanging entry, and a centred title, are told apart */
     await clickWord("Reprinted"); s = await S();
     const hang = await page.evaluate(() => { const e = window.__sbProStudy.pde().ed.e; return {k: e.k, ind: e.ind}; });
@@ -115,9 +128,11 @@ const ESSAY = `<html><body style="margin:96px;font-family:'Times New Roman',Time
       const lineOf = re => { const it = items.find(i => re.test(i.s)); return it ? items.filter(i => Math.abs(i.y - it.y) <= 2) : []; };
       const first = lineOf(/^In F\./), second = lineOf(/emblem|optimism/).filter(i => !first.includes(i));
       const plain = (first.find(i => /^In F/.test(i.s)) || {}).f, ital = (items.find(i => /Great|Gatsby,?$/.test(i.s) && first.includes(i)) || {}).f;
-      return {text: items.map(i => i.s).join(" "), x1: first.length ? Math.min(...first.map(i => i.x)) : 0, x2: second.length ? Math.min(...second.map(i => i.x)) : 0, plain, ital, first: first.map(i => i.s + "@" + i.f)};
+      const end = items.find(i => /never closes/.test(i.s)), nextTop = items.find(i => /^The first time Nick/.test(i.s));
+      return {below: end && nextTop && end.y > nextTop.y + 8 ? 0 : 1, text: items.map(i => i.s).join(" "), x1: first.length ? Math.min(...first.map(i => i.x)) : 0, x2: second.length ? Math.min(...second.map(i => i.x)) : 0, plain, ital, first: first.map(i => i.s + "@" + i.f)};
     }, [...out]);
     ok(/plain emblem of optimism and of the future that Gatsby wants/.test(info.text.replace(/\s+/g, " ")) && !/simple symbol/.test(info.text), "the saved PDF has the new words");
+    ok(/never closes\./.test(info.text) && info.below === 0, "the longer paragraph ends above the one after it: " + info.below);
     ok(info.x2 > 0 && info.x1 - info.x2 > 25, "its first line is still indented: " + JSON.stringify([info.x1, info.x2]));
     ok(info.plain && info.ital && info.plain !== info.ital, "and its title is still in the italic font: " + JSON.stringify([info.plain, info.ital, info.first]));
 

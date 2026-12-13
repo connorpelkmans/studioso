@@ -64,7 +64,12 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
   const nl = t2.find(i => /Chloroplasts/.test(i.s));
   ok(Math.abs(nl.x - 72) < 0.01 && Math.abs(nl.y - 700) < 0.01 && Math.abs(nl.fs - 14) < 0.01, "on the same baseline, at the same size");
   const r2b = await E.pdeBake(L, b1, [region(line, {t: "Mitochondria café"})]);
-  ok(r2b.report.swapped === 1 && (await textOf(r2b.bytes)).some(i => /Mitochondria/.test(i.s)), "a letter the font can't draw (é) falls back to a standard font rather than failing");
+  { const t2b = await textOf(r2b.bytes), mi = t2b.find(i => /Mitochondria/.test(i.s));
+    ok(r2b.report.kept === 1 && r2b.report.mixed === 1 && r2b.report.swapped === 0 && mi && Math.abs(mi.x - 72) < 0.01 && t2b.some(i => /é/.test(i.s)), "a letter the font can't draw (é) is filled in with a look-alike, and the rest of the line stays in the PDF's font: " + JSON.stringify(r2b.report));
+    const r2g = await E.pdeBake(L, b1, [region(line, {t: "Ωμέγα λόγος"})]);
+    ok(r2g.report.swapped === 1 && r2g.report.kept === 0, "a line the font can write almost none of goes whole into a standard font");
+    const r2e = await E.pdeBake(L, b1, [region(line, {t: "Chloroplasts make sugar.", fs: 7, s0: 14})]), big = (await textOf(r2e.bytes)).find(i => /Chloroplasts/.test(i.s));
+    ok(r2e.report.kept === 1 && r2e.report.swapped === 0 && big && Math.abs(big.fs - 7) < 0.01 && Math.abs(big.x - 72) < 0.01, "a line made smaller stays in the PDF's own font, at the new size: " + JSON.stringify(big)); }
   const r2c = await E.pdeBake(L, b1, [region(line, {t: ""})]);
   ok(!(await textOf(r2c.bytes)).some(i => /Mitochondria/.test(i.s)), "an empty line removes the text");
   const rQ = await E.pdeBake(L, b1, [{k: "n", p: 1, o: [72, 500], r: 0, fs: 12, f: "h", t: "Room Ω and 📚"}]);
@@ -116,7 +121,7 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
 
   /* Text the PDF's fonts can draw */
   const r2d = await E.pdeBake(L, b1, [region(line, {t: "Arrow → here"})]);
-  ok((await textOf(r2d.bytes)).some(i => /Arrow \? here/.test(i.s)), "a letter no font here can draw becomes ? instead of stopping the save");
+  ok(/Arrow\s*\?\s*here/.test((await textOf(r2d.bytes)).filter(i => Math.abs(i.y - 700) < 1).sort((a, b) => a.x - b.x).map(i => i.s).join(" ")) && r2d.report.qmarks === 1, "a letter no font here can draw becomes ? instead of stopping the save");
   ok(E.pdeBadChars("Café – “quotes” €5").length === 0 && E.pdeBadChars("日本 ok ж").join("") === "日本ж", "letters outside Windows-1252 are caught before saving");
   ok(E.pdeTidy("a‑b c​d−e") === "a-b cd-e", "pasted text is tidied (non-breaking hyphens, spaces, invisible characters, minus signs)");
 
