@@ -78,6 +78,13 @@ function cheer(id, pose = {}) {
     const r = squeeze([0, 0], sc, w);
     s = s.replace(/<g class="cp-e-happy">.*?<\/g>/s, `<g class="cp-e-happy"><g transform="translate(${L[0] - 1} ${L[1]})">${r}</g><g transform="translate(${R[0] + 1} ${R[1]}) scale(-1 1)">${r}</g></g>`);
   }
+  // keep the rosy cheeks off the resting arm: cut the arm's shape out of the cheek mask
+  const arms = (s.match(/<g class="cp-p cp-arm[LR]"[^>]*>.*?<\/g>/gs) || []).join("");
+  const kb = (s.match(/id="(cpckb-[^"]+)"/) || [])[1];
+  // and nudge the cheek on the resting-arm side inward, so it shows whole
+  if (wave) s = s.replace(/(<g class="cp-cheeks"><ellipse cx=")([\d.]+)("[^>]*\/><ellipse cx=")([\d.]+)/, (m, a, l, b, r) =>
+    a + (wave === "R" ? +l + 4.5 : +l) + b + (wave === "L" ? +r - 4.5 : +r));
+  if (arms && kb) s = s.replace("</g></mask>", `</g><g filter="url(#${kb})">${arms}</g></mask>`);
   if (id === "plain-mochi") s = s.replace('class="cp-p cp-top" style="transform-origin:60px 43px"', 'class="cp-p cp-top" style="transform-origin:60px 43px;transform:scale(1.1)"');
   return s;
 }
