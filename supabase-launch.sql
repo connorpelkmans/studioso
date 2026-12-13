@@ -8,8 +8,8 @@
 --  2. Launch stats: a nightly job saves the day's counts (sign-ups, accounts active, decks studied, quizzes taken, invites
 --     accepted, and how many of each day's new accounts came back). Only the totals are kept. The note that an account was
 --     active today is deleted by that same job.
---  3. Invite rewards: 3 friends who join from your link and come back on another day = a month of Pro's features
---     (the "month" promo kind: no Studyboard AI, the free plan's storage), up to 6 months a year.
+--  3. Invite rewards: each friend who joins from your link and comes back on another day = two weeks of Pro's features for both of you
+--     (promo Pro, like a "month" code: no Studyboard AI, the free plan's storage), up to 6 rewards a year for the inviter.
 --  4. Usage totals (section 4, below): which app versions check in each day, and, from devices that leave Share Anonymous Usage
 --     Totals on, which parts of Studyboard were used, focus minutes, flashcard reviews and the browser's language, as daily totals.
 --     Plus, from what's already stored: how many new accounts set up a course, a task or a deck on their first day, how many
@@ -92,29 +92,55 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
--- How many friends make a reward, and the most rewards in any 365 days
+-- (days: how long the reward was; kind: 'inviter' for the person who shared the link, 'friend' for the one who joined from it)
+alter table public.studyboard_ref_rewards add column if not exists days int;
+alter table public.studyboard_ref_rewards add column if not exists kind text not null default 'inviter';
+
+-- The invite rule: how many friends make a reward (need), the most rewards for an inviter in any 365 days (cap), and how
+-- many days of promo Pro the inviter (days) and each friend (friendDays; 0 = the inviter only) get.
+-- The rule before December 2026 was '{"need": 3, "cap": 6, "days": 30, "friendDays": 0}': 3 friends for a month, inviter only.
 create or replace function public.studyboard_ref_rule() returns jsonb language sql immutable set search_path = '' as $$
-  select '{"need": 3, "cap": 6}'::jsonb
+  select '{"need": 1, "cap": 6, "days": 14, "friendDays": 14}'::jsonb
 $$;
 
--- A friend who joined from your link qualifies when they come back on a later day with a confirmed email.
--- Every 3 qualified friends (not yet rewarded) add a month of promo Pro to the person who invited them.
+-- Each friend who counts (a join that qualified, with a device of its own that no earlier qualified join used, for anyone)
+-- adds the rule's days of promo Pro to the person who invited them AND to the friend. Promo Pro is Pro's themes and features
+-- only: no Studyboard AI Pro and the free plan's storage, so a reward costs next to nothing. The inviter's rewards stop at
+-- the rule's cap in any 365 days (then the friend gets none either, so the cap also limits what made-up accounts can get).
+create or replace function public.studyboard_ref_add(p_user uuid, p_days int) returns timestamptz
+language plpgsql volatile security definer set search_path = '' as $$
+declare base timestamptz; until timestamptz;
+begin
+  -- added after any promo time and any free weeks still running, so no reward is used up while Pro is free anyway
+  select greatest(coalesce(e.promo_until, now()), coalesce(e.trial_until, now()), now()) into base from public.studyboard_entitlements e where e.user_id = p_user;
+  until := coalesce(base, now()) + make_interval(days => p_days);
+  insert into public.studyboard_entitlements as e (user_id, plan, will_renew, promo_until, updated_at) values (p_user, 'free', false, until, now())
+    on conflict (user_id) do update set promo_until = until, updated_at = now();
+  return until;
+end $$;
+revoke all on function public.studyboard_ref_add(uuid, int) from public, anon, authenticated;
+
 create or replace function public.studyboard_ref_settle(p_referrer uuid) returns int
 language plpgsql volatile security definer set search_path = '' as $$
-declare need int := (public.studyboard_ref_rule() ->> 'need')::int; cap int := (public.studyboard_ref_rule() ->> 'cap')::int;
-        got int := 0; cur timestamptz; until timestamptz; ids uuid[];
+declare rule jsonb := public.studyboard_ref_rule(); need int := (rule ->> 'need')::int; cap int := (rule ->> 'cap')::int;
+        days int := coalesce((rule ->> 'days')::int, 30); fdays int := coalesce((rule ->> 'friendDays')::int, 0);
+        got int := 0; ids uuid[]; fid uuid;
 begin
   loop
-    if (select count(*) from public.studyboard_ref_rewards r where r.user_id = p_referrer and r.created_at > now() - interval '365 days') >= cap then exit; end if;
+    if (select count(*) from public.studyboard_ref_rewards r where r.user_id = p_referrer and r.kind = 'inviter' and r.created_at > now() - interval '365 days') >= cap then exit; end if;
     select array_agg(referred) into ids from (select f.referred from public.studyboard_referrals f
-      where f.referrer = p_referrer and f.qualified_at is not null and f.hold is null and not f.rewarded order by f.qualified_at limit need) x;
+      where f.referrer = p_referrer and f.qualified_at is not null and f.hold is null and not f.rewarded and f.device is not null
+        and not exists (select 1 from public.studyboard_referrals g where g.device = f.device and g.referred <> f.referred and g.qualified_at is not null
+                          and (g.qualified_at < f.qualified_at or (g.qualified_at = f.qualified_at and g.referred < f.referred)))
+      order by f.qualified_at limit need) x;
     if coalesce(array_length(ids, 1), 0) < need then exit; end if;
-    select e.promo_until into cur from public.studyboard_entitlements e where e.user_id = p_referrer;
-    until := greatest(coalesce(cur, now()), now()) + interval '1 month';
-    insert into public.studyboard_entitlements as e (user_id, plan, will_renew, promo_until, updated_at) values (p_referrer, 'free', false, until, now())
-      on conflict (user_id) do update set promo_until = until, updated_at = now();
+    insert into public.studyboard_ref_rewards (user_id, until, days, kind) values (p_referrer, public.studyboard_ref_add(p_referrer, days), days, 'inviter');
     update public.studyboard_referrals set rewarded = true where referred = any(ids);
-    insert into public.studyboard_ref_rewards (user_id, until) values (p_referrer, until);
+    if fdays > 0 then
+      foreach fid in array ids loop
+        insert into public.studyboard_ref_rewards (user_id, until, days, kind) values (fid, public.studyboard_ref_add(fid, fdays), fdays, 'friend');
+      end loop;
+    end if;
     got := got + 1;
   end loop;
   return got;
@@ -149,7 +175,10 @@ begin
       update public.studyboard_referrals set qualified_at = now() where referred = me;
       perform public.studyboard_ref_settle(f.referrer);
     end if;
-    out := out || jsonb_build_object('rewards', (select count(*) from public.studyboard_ref_rewards r where r.user_id = me));
+    -- (rewards: for friends who joined from this account's link; friend_rewards: for joining from someone's link)
+    out := out || jsonb_build_object('rewards', (select count(*) from public.studyboard_ref_rewards r where r.user_id = me and r.kind = 'inviter'),
+      'friend_rewards', (select count(*) from public.studyboard_ref_rewards r where r.user_id = me and r.kind = 'friend'),
+      'reward_days', public.studyboard_ref_rule() -> 'days', 'friend_days', public.studyboard_ref_rule() -> 'friendDays');
   end if;
   return out;
 end $$;
@@ -178,13 +207,14 @@ begin
       where user_id = me and not (public.studyboard_dev_hash(p_device) = any(devices)) and cardinality(devices) < 20;
   end if;
   select e.promo_until into pu from public.studyboard_entitlements e where e.user_id = me;
-  return jsonb_build_object('code', c, 'need', rule -> 'need', 'cap', rule -> 'cap',
+  return jsonb_build_object('code', c, 'need', rule -> 'need', 'cap', rule -> 'cap', 'days', rule -> 'days', 'friendDays', rule -> 'friendDays',
     'joined', (select count(*) from public.studyboard_referrals f where f.referrer = me),
     'qualified', (select count(*) from public.studyboard_referrals f where f.referrer = me and f.qualified_at is not null),
     'toward', (select count(*) from public.studyboard_referrals f where f.referrer = me and f.qualified_at is not null and f.hold is null and not f.rewarded),
     'waiting', (select count(*) from public.studyboard_referrals f where f.referrer = me and f.qualified_at is null and f.hold is null and current_date <= f.first_day + 30),
-    'rewards', (select count(*) from public.studyboard_ref_rewards r where r.user_id = me),
-    'year', (select count(*) from public.studyboard_ref_rewards r where r.user_id = me and r.created_at > now() - interval '365 days'),
+    'rewards', (select count(*) from public.studyboard_ref_rewards r where r.user_id = me and r.kind = 'inviter'),
+    'earned_days', (select coalesce(sum(coalesce(r.days, 30)), 0) from public.studyboard_ref_rewards r where r.user_id = me and r.kind = 'inviter'),
+    'year', (select count(*) from public.studyboard_ref_rewards r where r.user_id = me and r.kind = 'inviter' and r.created_at > now() - interval '365 days'),
     'promo_until', case when pu > now() then pu end);
 end $$;
 revoke all on function public.studyboard_my_invites(text) from public, anon;
@@ -235,21 +265,21 @@ begin
     group by f.referrer, u.email order by count(*) filter (where f.hold is not null) desc, count(*) desc limit 50;
 end $$;
 revoke all on function public.studyboard_ref_review(int) from public, anon, authenticated;
--- Takes back invite months from someone who gamed it: their unrewarded joins stop counting, and the months they got from
--- invites come off their promo end date (a promo code they redeemed is untouched)
+-- Takes back invite rewards from someone who gamed it: their unrewarded joins stop counting, and the days they got for
+-- inviting come off their promo end date (a promo code they redeemed, and a reward for joining from a friend's link, are untouched)
 create or replace function public.studyboard_ref_revoke(p_email text) returns text
 language plpgsql volatile security definer set search_path = '' as $$
-declare uid uuid; n int;
+declare uid uuid; n int; d int;
 begin
   perform public.plans_deny_clients();
   select id into uid from auth.users where lower(email) = lower(btrim(p_email));
   if uid is null then return 'No account uses ' || coalesce(p_email, '(nothing)'); end if;
-  select count(*) into n from public.studyboard_ref_rewards where user_id = uid;
-  update public.studyboard_entitlements set promo_until = case when promo_until - make_interval(months => n) > now() then promo_until - make_interval(months => n) end, updated_at = now()
+  select count(*), coalesce(sum(coalesce(days, 30)), 0) into n, d from public.studyboard_ref_rewards where user_id = uid and kind = 'inviter';
+  update public.studyboard_entitlements set promo_until = case when promo_until - make_interval(days => d) > now() then promo_until - make_interval(days => d) end, updated_at = now()
     where user_id = uid and promo_until is not null;
   update public.studyboard_referrals set hold = 'revoked' where referrer = uid and not rewarded;
-  delete from public.studyboard_ref_rewards where user_id = uid;
-  return 'Took back ' || n || ' invite month(s) from ' || p_email;
+  delete from public.studyboard_ref_rewards where user_id = uid and kind = 'inviter';
+  return 'Took back ' || n || ' invite reward(s), ' || d || ' day(s), from ' || p_email;
 end $$;
 revoke all on function public.studyboard_ref_revoke(text) from public, anon, authenticated;
 
