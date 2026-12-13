@@ -164,7 +164,7 @@ const SYLLABUS = `<html><body style="margin:56px 64px;font-family:Arial;color:#1
       return tc.items.map(i => i.str).join("\n");
     }, [...out]);
     ok(/December 22 in Hall B/.test(text) && !/October 20/.test(text), "the old date is gone from the file's text, not just covered");
-    ok(/Dr\. Zoe Kim/.test(text) && !/Rivera/.test(text), "the new name is in the file");
+    ok(/Dr\. Zoe Kim/.test(text.replace(/\n/g, "")) && !/Rivera/.test(text), "the new name is in the file (its Z, which the PDF's font lacks, in a look-alike between the other letters)");
     ok(/Lab reports go in the Canvas dropbox\./.test(text), "the text box is in the file");
     ok(!/Draft copy/.test(text) && !/distribution/.test(text), "the white-out took the words under it out of the file");
     ok(/Labs 30%/.test(text) && /final project is due December 5/i.test(text.replace(/\n/g, " ")), "everything else is still there");
