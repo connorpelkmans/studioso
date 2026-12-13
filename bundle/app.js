@@ -6929,10 +6929,10 @@ function aiFinish(){
   const right = f.ans.filter(a => a && a.correct).length, total = f.qs.length;
   const qz = (d.aiQuizzes || []).find(x => x.id === f.quizId);
   if (qz) {
-    qz.results = (qz.results || []).concat({at: Date.now(), score: right, total}).slice(-20);
+    qz.results = (qz.results || []).concat({at: Date.now(), score: right, total, qz: qz.id}).slice(-20);
     f.qs.forEach((q, i) => { const o = qz.questions.find(x => x.id === q.id); const a = f.ans[i]; if (o && a) { o.tries = (o.tries || 0) + 1; if (!a.correct) o.miss = (o.miss || 0) + 1; } });
   }
-  d.quizzes = d.quizzes.concat({at: Date.now(), score: right, total, ai: true}).slice(-20);
+  d.quizzes = d.quizzes.concat(Object.assign({at: Date.now(), score: right, total, ai: true}, qz ? {qz: qz.id} : {})).slice(-20);
   saveDeck(d, null);
   if (total > 0 && right / total >= 0.8) { try { celebrate("check"); } catch (e) {} }
   sbHaptic(total > 0 && right / total >= 0.8 ? "success" : "tap");
@@ -9934,9 +9934,10 @@ function qaAdd(){
     const due = isDate(x.due) ? (rep ? SBCAPTURE.core.repeatFirst(rep, x.due) : x.due) : "";
     let start = isDate(x.start) ? x.start : due ? addDays(due, -(SPAN[x.type] ?? 3)) : todayISO();
     if (start < todayISO()) start = todayISO(); if (due && start > due) start = due;
-    // a reading with pages keeps no estimated hours: its time follows the course's reading pace
+    // estimated hours aren't stored: the estimate stays live, following your learned pace (a reading with pages, the course's
+    // reading pace)
     const pages = !MILESTONE(x.type) && Number(x.pages) >= 1 ? Math.min(5000, Math.round(Number(x.pages))) : 0;
-    const t = newTask({title: x.title.trim(), type: x.type, courseId: x.courseId || "", due, time: x.time || "", start, hours: MILESTONE(x.type) || (pages && x.est) ? null : (isNum(x.hours) ? Number(x.hours) : null),
+    const t = newTask({title: x.title.trim(), type: x.type, courseId: x.courseId || "", due, time: x.time || "", start, hours: MILESTONE(x.type) || x.est ? null : (isNum(x.hours) ? Number(x.hours) : null),
       weight: x.weight || null, priority: x.priority || (x.type === "Exam" ? "high" : "med"), difficulty: x.difficulty || "med", location: x.location || "", reading: x.reading || "", notes: x.notes || ""});
     if (pages) t.pages = pages;
     const out = [{kind: "task", id: t.id, after: t}];
@@ -9959,7 +9960,7 @@ function qaFull(){
   taskForm(null, {courseId: x.courseId, due: x.due});
   const set = (n, v) => { const el = dlg.querySelector(`[name="${n}"]`); if (el && v != null && v !== "") el.value = v; };
   const ty = $("#tfType"); if (ty) { ty.value = x.type; ty.dispatchEvent(new Event("change", {bubbles: true})); }
-  set("title", x.title); set("time", x.time); set("hours", MILESTONE(x.type) || (x.pages && x.est) ? "" : x.hours); set("pages", MILESTONE(x.type) ? "" : x.pages);
+  set("title", x.title); set("time", x.time); set("hours", MILESTONE(x.type) || x.est ? "" : x.hours); set("pages", MILESTONE(x.type) ? "" : x.pages);
   // a repeat the Repeat field can say (every day, week, 2 weeks or month, on the due date's weekday) carries over
   const rp = x.repeat; if (rp && x.type !== "Exam" && ["1", "7", "14", "m"].includes(rp.every) && (rp.days || []).length <= 1) { set("repeat", rp.every); const r = dlg.querySelector("select[name=repeat]"); if (r) r.dispatchEvent(new Event("change", {bubbles: true})); if (rp.until) { const u = dlg.querySelector("input[name=until]"); if (u) { u.value = rp.until; u.dispatchEvent(new Event("input", {bubbles: true})); } } } set("weight", x.weight); set("location", x.location); set("reading", x.reading); set("notes", x.notes);
   const pr = dlg.querySelector(`input[name=priority][value="${x.priority}"]`); if (pr) pr.checked = true;
@@ -9987,7 +9988,7 @@ function learned(){
   const mins = t => Math.max(Number(t.focusMin) || 0, Number(t.actualMin) || 0);
   const done = allTasks().filter(t => t.status === "done" && mins(t) >= 15 && !MILESTONE(t.type));
   const byType = {}, ratios = [];
-  done.forEach(t => { const h = mins(t) / 60; (byType[t.type] = byType[t.type] || []).push({h, c: t.courseId, d: t.difficulty}); if (isNum(t.hours) && Number(t.hours) > 0 && (!t.checklist.length || t.checklist.every(i => i.done))) ratios.push(h / Number(t.hours)); });
+  done.forEach(t => { const h = mins(t) / 60; (byType[t.type] = byType[t.type] || []).push({h, c: t.courseId, d: t.difficulty, z: sizeOf(t)}); if (isNum(t.hours) && Number(t.hours) > 0 && (!t.checklist.length || t.checklist.every(i => i.done))) ratios.push(h / Number(t.hours)); });
   let r = ratios.length >= 3 ? Math.min(1.8, Math.max(0.7, median(ratios))) : 1, nR = ratios.length;
   const A = accOf(); if (A) { try { const g = A.global(); r = g.r; nR = g.n; } catch(e) { console.warn(e); } }
   LEARN = {byType, ratio: r, nRatio: nR}; LEARN_AT = Date.now();
@@ -10011,32 +10012,203 @@ function pagesText(t){
   const own = isNum(t.hours) && Number(t.hours) > 0;
   return `${n} page${n === 1 ? "" : "s"} · ${own ? fmtHM(Number(t.hours)) : "about " + fmtHM(pageHours(t))}`;
 }
+/* The starting estimate: what kind of work this is (from its title, else its notes), the typical time an average student needs
+   for that kind at its usual grade weight, scaled by this one's weight, and its stated length when it has one. Learned pace
+   (92-accuracy.js) multiplies it. Kinds, first match wins: {k, g the group pace is learned in, h hours at weight w, a label,
+   write: formal writing (words and pages count at a writing pace), chat: informal writing (a quicker pace)} */
+const KINDS = [
+  // (a paper's topic proposal is a paragraph or a page on what it will be about, not the paper: "Research Paper: Topic Proposal")
+  {k: "topic", rx: /\btopic\s+(proposal|approval|selection|statement)\b|\bthesis\s+statement\b/i, g: "write", h: 2.5, w: 10, label: "a topic proposal", write: true},
+  {k: "annbib", rx: /annotated\s+bib/i, g: "write", h: 5, w: 10, label: "an annotated bibliography", write: true},
+  {k: "litrev", rx: /\blit(erature)?\.?\s+review\b/i, g: "write", h: 12, w: 15, label: "a literature review", write: true, research: true},
+  {k: "research", rx: /\bresearch\s+(paper|essay|report)\b|\bterm\s+paper\b/i, g: "write", h: 14, w: 20, label: "a research paper", write: true, research: true},
+  // (a thesis's literature review is sized as one, above; its slides or defense as a presentation, below)
+  {k: "thesis", rx: /^(?!.*\b(slides|presentation|defen[cs]e|poster)\b).*\b(thesis|dissertation)\b/i, g: "write", h: 30, w: 10, label: "a thesis chapter", write: true, x: 1.3},
+  // (a portfolio collects and revises the term's work, with its reflection: not a short response)
+  {k: "portfolio", rx: /\bportfolio\b/i, g: "project", h: 6, w: 15, label: "a portfolio", write: true},
+  {k: "replies", rx: /\brepl(y|ies)\b|\brespond(ing)?\s+to\s+(peers|classmates)\b/i, g: "chat", h: 0.5, w: 1, label: "discussion replies", chat: true},
+  {k: "discuss", rx: /\bdiscussion\b|\bforum\b|\bpost\b/i, g: "chat", h: 0.75, w: 1, label: "a discussion post", chat: true},
+  {k: "respond", rx: /\brespon[sc]e\b|\breflect(ion|ive)?\b|\bjournal\b|\bblog\b|\bsummary\b/i, g: "chat", h: 1.1, w: 2, label: "a short response", chat: true},
+  {k: "peer", rx: /\bpeer[- ]?(review|edit|feedback)\b/i, g: "chat", h: 1.1, w: 2, label: "a peer review", chat: true},
+  {k: "letter", rx: /\bcover\s+letter\b|\br[ée]sum[ée]\b|\bmemo\b/i, g: "write", h: 2, w: 5, label: "a letter or résumé", write: true},
+  {k: "notebook", rx: /\b(notebook|lab\s+book)\s+check\b|\bpre-?lab\b/i, g: "lab", h: 0.5, w: 1, label: "a pre-lab or notebook check"},
+  {k: "labrep", rx: /\blab\b.*\breport\b|\breport\b.*\blab\b|\blab\s*write-?up\b/i, g: "lab", h: 3, w: 3, label: "a lab report"},
+  {k: "mp", rx: /\bMP\s?\d|\bmachine\s+problem\b|\bprogramming\s+(assignment|project|homework)\b|\bcoding\s+(assignment|project)\b|\bPA\s?\d+\b/i, g: "code", h: 14, w: 8, label: "a programming assignment"},
+  {k: "final", rx: /\bfinal\s+project\b|\bcapstone\b|\bterm\s+project\b/i, g: "project", h: 20, w: 25, label: "a final project"},
+  {k: "present", rx: /\bpresentation\b|\bposter\b|\bspeech\b|\bpitch\b|\bslide\s?deck\b|\b(?!(lecture|class|chapter|ch|week|wk|unit|review|notes?|ppt|module|lesson)\b)[a-z]+\s+slides\b|\b(thesis|oral|dissertation|proposal)\s+defen[cs]e\b/i, g: "project", h: 6, w: 10, label: "a presentation"},
+  // (an online platform's "problem set" is its online homework)
+  {k: "onlinehw", rx: /\b(connect|mastering|aleks|achieve|wileyplus|sapling|aplia|mindtap|knewton|launchpad)\b/i, g: "problems", h: 1.75, w: 1.5, label: "an online homework set"},
+  {k: "pset", rx: /\bproblem\s*sets?\b|\bp-?sets?\b|\bPS\s?\d+\b/i, g: "problems", h: 4.5, w: 3, label: "a problem set"},
+  {k: "sheet", rx: /\bwork(sheet|book)\b|\blearn\s?smart\b|\bsmart\s?book\b|\bzy\s?books?\b|\bpacket\b|\bvocab(ulary)?\b/i, g: "problems", h: 0.75, w: 1, label: "a worksheet"},
+  {k: "hw", rx: /\b(hw|homework|webassign|mymathlab|my\s?math\s?lab|exercises?|practice\s+problems?)\b/i, g: "problems", h: 1, w: 1.5, label: "a homework set"},
+  {k: "guide", rx: /\bstudy\s+guide\b|\boutline\b|\bconcept\s+map\b|\bflash\s?cards?\b/i, g: "other", h: 2, w: 2, label: "a study guide"},
+  {k: "essay", rx: /\bessay\b|\bpaper\b|\b(dbq|leq|saq)\b|\bcase\s+(study|analysis)\b|\banalysis\b|\bbook\s+report\b|\breport\b|\bcritique\b|\bargument\b|\bnarrative\b|\bop-?ed\b|\bcomposition\b/i, g: "write", h: 5, w: 10, label: "an essay", write: true}
+];
+// When no kind matches: the type's own (a field of study can change it, 39-area.js), at the type's usual weight
+const KIND_BASE = {Assignment: {h: 2.5, w: 5}, Project: {h: 8, w: 15}, Lab: {h: 2.5, w: 3}, Reading: {h: 1.5, w: 1}, Study: {h: 1, w: 2}, Other: {h: 1.5, w: 2}};
+const TYPE_BASE_H = {Assignment: 3, Project: 10, Lab: 4, Reading: 1.5, Exam: 8, Quiz: 2, Study: 1, Other: 1.5};
+const KIND_GROUP = {Assignment: "other", Project: "project", Lab: "lab", Reading: "read", Study: "other", Other: "other"};
+const courseText = cid => { const c = cid && typeof courseOf === "function" ? courseOf(cid) : null; return c ? `${c.code || ""} ${c.name || ""}` : ""; };
+const CODE_COURSE = cid => /\b(cs|cse|csc|csci|cpsc|csse|cis|cisc|cos|comp|eecs|ece|info)\s*[-/]?\s*\d*[a-z]?\b|\bcomp(uter)?\s?sci|\bcomputer|\bprogramming|\bsoftware|\bcoding/i.test(courseText(cid));
+// An upper-level college course (numbered 300 and up, or 3000 and up): its homework and problem sets run longer
+const UPPER_COURSE = cid => { const m = courseText(cid).match(/\b[a-z/&]{2,8}\s*[-]?\s*(\d{3,4})[a-z]?\b/i); if (!m) return false; const n = m[1]; return Number(n[0]) >= 3 && Number(n[0]) <= 8; };
+function kindOf(t){
+  const ti = String(t.title || ""), no = String(t.notes || "");
+  if (t.type === "Reading" && /^\s*read\b/i.test(ti)) return null;
+  // a project or numbered assignment in a programming course is programming
+  // (homework that's a list of problems or proofs stays a problem set)
+  if ((t.type === "Project" || t.type === "Assignment") && /^\s*(project|assignment|assign|asst|program|lab|homework|hw|pa|mp)\s*#?\s*\d+/i.test(ti) && !/\b(problems?|proofs?|exercises?)\b/i.test(no) && CODE_COURSE(t.courseId)) return KINDS.find(k => k.k === "mp");
+  // the notes only name a kind for the work itself: "analysis + 5-page report" (or "+ a reflection") in a project's notes is
+  // part of the project
+  return KINDS.find(k => k.rx.test(ti)) || (t.type === "Reading" || t.type === "Study" ? null : KINDS.find(k => k.rx.test(no) && !((k.g === "write" || k.g === "chat") && (t.type === "Project" || t.type === "Lab")))) || null;
+}
+// The group a task's pace is learned in (writing, problems, code, projects, labs, readings, other)
+const paceGroup = t => { const k = kindOf(t); return k ? k.g : KIND_GROUP[t.type] || "other"; };
+// ...and the kind within it (a lab report, a coding lab: "t:Lab")
+const paceKind = t => { const k = kindOf(t); return k ? k.k : "t:" + (t.type || "Other"); };
+// The grade weight to size it by: the one shown (typed, school site, category share or points), else none
+function weightFor(t){
+  let w = 0; try { const sw = typeof shownWeight === "function" ? shownWeight(t) : null; w = sw ? Number(sw.w) || 0 : 0; } catch (e) { w = 0; }
+  if (!w) w = isNum(t.weight) && Number(t.weight) > 0 ? Number(t.weight) : (t.id && PTS_W[t.id]) || 0;
+  return w;
+}
+// Hours a stated length implies: words or pages to write, a talk to prepare, sources to find and read
+const rangeMid = (a, b) => b ? (Number(a) + Number(b)) / 2 : Number(a);
+function lengthHours(t, k){
+  const n = String(t.notes || "") + " " + String(t.title || ""), chat = k && k.chat;
+  const words = n.match(/(\d[\d,]{1,5})\s*(?:(?:-|to|–)\s*(\d[\d,]{1,5})\s*)?words?\b/i), pages = n.match(/(\d{1,2})\s*(?:(?:-|to|–)\s*(\d{1,2})\s*)?(?:(?:double|single)[- ]spaced\s*)?(?:pages?|pp)\b(?!\.?\s*\d)/i), mins = n.match(/(\d{1,2})\s*-?\s*min(?:ute)?s?\s+(?:presentation|talk|video|speech)/i);
+  let h = 0, basis = "";
+  // a lab report's pages and words are mostly method, data, tables and figures: about twice the pace of an essay
+  const lab = k && k.k === "labrep";
+  if (words) { const w2 = rangeMid(words[1].replace(/,/g, ""), words[2] && words[2].replace(/,/g, "")); if (w2 >= 100 && w2 <= 20000) { h = chat ? w2 / 500 + 0.25 : lab ? w2 / 500 + 1 : w2 / 250 + 1; basis += `, for about ${Math.round(w2).toLocaleString()} words`; } }
+  else if (pages && !/\bread(ing)?\b/i.test(n)) { const p2 = rangeMid(pages[1], pages[2]); if (p2 >= 1 && p2 <= 40) { h = chat ? p2 * 0.6 + 0.3 : lab ? p2 * 0.5 + 1 : p2 * 1.2 + 1; basis += `, for about ${Math.round(p2 * 10) / 10} page${p2 === 1 ? "" : "s"}`; } }
+  if (mins) { const m2 = Number(mins[1]); if (m2 >= 3 && m2 <= 60) { h = Math.max(h, m2 * 0.35 + 2); basis += `, for a ${m2}-minute talk`; } }
+  if (h && k && k.x) h *= k.x;
+  // finding and reading sources: about 35 minutes each when a number is given, else an hour for "references" or "research"
+  const src = n.match(/(\d{1,2})\s+(?:[\w-]+\s+){0,2}(?:sources?|references?|citations?|articles?)\b/i), ns = src ? Number(src[1]) : 0;
+  let sh = 0;
+  if (ns >= 1 && ns <= 30) { sh = ns * (lab ? 0.3 : 0.6); basis += `, with ${ns} sources to find and read`; }
+  else if (h && !(k && k.research) && /\b(apa|mla|references?|peer[- ]reviewed|sources?|citations?|research)\b/i.test(n)) sh = 1;
+  return {h, sh, basis};
+}
+/* Course workload, from the syllabus or the student: credits, the time out of class a week, and time per item when the syllabus
+   states it ("expect 10-20 hours per assignment"). {credits, perWeek: {lo, hi}, perItem: {lo, hi, what}, quote}
+   A course's stated time per item is the best first guess for its items of that kind; a heavier week than usual (about 2 hours
+   out of class per credit, US college norm) scales its homework, problem sets, programming, projects, labs and papers. */
+const WL_WHAT = {"assignment": "assign", "assignments": "assign", "homework": "hw", "homeworks": "hw", "homework assignment": "hw", "homework assignments": "hw", "problem set": "pset", "problem sets": "pset", "pset": "pset", "psets": "pset", "p-set": "pset", "p-sets": "pset", "project": "project", "projects": "project", "lab": "lab", "labs": "lab", "lab report": "lab", "lab reports": "lab", "essay": "write", "essays": "write", "paper": "write", "papers": "write", "programming assignment": "code", "programming assignments": "code", "program": "code", "programs": "code", "machine problem": "code", "machine problems": "code", "reading": "read", "readings": "read"};
+const WL_WHAT_RX = "(programming assignments?|homework assignments?|machine problems?|problem sets?|lab reports?|p-?sets?|assignments?|homeworks?|projects?|labs?|essays?|papers?|programs?|readings?)";
+function parseWorkload(text){
+  const s = String(text || "").replace(/\s+/g, " "), out = {};
+  const num = x => Number(String(x).replace(/[^\d.]/g, "")), N = "(\\d{1,2}(?:\\.\\d)?)", R = `(?:between\\s+)?${N}\\s*(?:-|–|—|to|and)\\s*${N}`;
+  const quoteOf = i => { const a = Math.max(0, s.lastIndexOf(".", i) + 1), b = s.indexOf(".", i); return s.slice(a, b < 0 ? Math.min(s.length, i + 160) : b + 1).trim().slice(0, 200); };
+  // MIT's "3-2-7 units": hours a week in class, in lab, and out of class; 3 units make a credit
+  const mu = s.match(/\b(\d{1,2})-(\d{1,2})-(\d{1,2})\s*units?\b/i);
+  if (mu) { const a = num(mu[1]), b = num(mu[2]), c = num(mu[3]); if (a + b + c >= 3 && a + b + c <= 30 && c >= 1) { out.credits = Math.round((a + b + c) / 3 * 2) / 2; out.perWeek = {lo: c, hi: c}; out.quote = quoteOf(mu.index); } }
+  // credits: "Credits: 3", "3 credit hours", "(4 credits)", "Units: 5", "4-unit course" (not "extra credit", "credit/no credit")
+  const cr = s.match(/\b(?:credits?|credit\s+hours?|units?|semester\s+hours?)\s*[:=]\s*(\d(?:\.\d)?)\b/i) || s.match(/\b(\d(?:\.\d)?)\s*[- ]?(?:credit(?:\s+|-)?hours?|credits?|semester\s+hours?|units?)\b(?!\s*(?:of|in)\b)(?![^.]{0,20}\bextra\b)/i);
+  if (cr && !mu && !/\bextra\s+credit/i.test(s.slice(Math.max(0, cr.index - 12), cr.index + cr[0].length))) { const c = num(cr[1]); if (c >= 0.5 && c <= 8) out.credits = c; }
+  // time per item: "10-20 hours per assignment", "each problem set takes about 8 hours", "problem sets typically take 8-12 hours"
+  const per = [
+    new RegExp(`(?:${R}|${N})\\s*(?:hours?|hrs?)\\s+(?:per|on\\s+each|for\\s+each|on\\s+every|each|on\\s+an?|for\\s+an?|on\\s+the\\s+average)\\s+(?:typical\\s+|weekly\\s+|(?!(?:weeks?|days?|months?|terms?|class)\\b)[A-Z][A-Za-z+#]{0,5}\\s+)?${WL_WHAT_RX}\\b`, "i"),
+    new RegExp(`\\b(?:each|every|the|most|typical|your)?\\s*(?:weekly\\s+)?${WL_WHAT_RX}\\s+(?:(?:will|should|can|may|typically|usually|generally|often|tend\\s+to)\\s+)*(?:take|takes|require|requires|need|needs)\\s+(?:you\\s+)?(?:(?:about|around|approximately|roughly|up\\s+to|between|at\\s+least)\\s+)?(?:${R}|${N})\\s*(?:hours?|hrs?)\\b`, "i")];
+  for (const rx of per) {
+    const m = s.match(rx); if (!m) continue;
+    const g = m.slice(1).filter(x => x != null), words = g.filter(x => /[a-z]/i.test(x)), nums = g.filter(x => /^\d/.test(x)).map(num);
+    const what = WL_WHAT[String(words[0] || "").toLowerCase().replace(/\s+/g, " ")];
+    if (!what || !nums.length) continue;
+    const lo = Math.min(...nums), hi = Math.max(...nums);
+    if (lo >= 0.25 && hi <= 60) { out.perItem = {lo, hi, what}; out.quote = quoteOf(m.index); break; }
+  }
+  // time out of class a week: "expect to spend 6-9 hours per week outside of class", "about 12 hours/week", "2 hours for every credit hour"
+  const wk = s.match(new RegExp(`(?:${R}|${N})\\s*(?:\\+\\s*)?(?:hours?|hrs?)\\s*(?:per|a|each|every|\\/)\\s*week\\b`, "i"));
+  if (wk && !out.perWeek) { const nums = wk.slice(1).filter(x => x != null).map(num), lo = Math.min(...nums), hi = Math.max(...nums), ctx = s.slice(Math.max(0, wk.index - 120), wk.index + wk[0].length + 80);
+    // (class time itself, "meets 3 hours per week", isn't out-of-class work)
+    if (lo >= 1 && hi <= 40 && !/\b(meets?|lectures?|class\s+meets|in[- ]class|contact|office\s+hours|lab\s+meets)\b[^.]{0,40}$/i.test(s.slice(Math.max(0, wk.index - 50), wk.index))) { out.perWeek = {lo, hi}; if (!out.quote) out.quote = quoteOf(wk.index); }
+    void ctx; }
+  if (!out.perWeek) { const pc = s.match(/\b(\d(?:\.\d)?)\s*(?:hours?|hrs?)\b[^.]{0,60}\b(?:for\s+)?(?:every|each|per)\s+(?:credit|unit|semester)\s*(?:hour)?\b/i) || s.match(/\b(?:for\s+)?(?:every|each|per)\s+(?:credit|unit|semester)\s*(?:hour)?\b[^.]{0,60}?\b(\d(?:\.\d)?)\s*(?:hours?|hrs?)\b/i);
+    if (pc && out.credits) { const r = num(pc[1]); if (r >= 1 && r <= 4) { out.perWeek = {lo: r * out.credits, hi: r * out.credits}; if (!out.quote) out.quote = quoteOf(pc.index); } } }
+  return out;
+}
+// The course's workload as the estimate uses it: the student's own setting first, then the syllabus's
+function courseLoad(cid){
+  const c = cid && typeof courseOf === "function" ? courseOf(cid) : null; if (!c) return null;
+  const w = c.workload || {}, credits = Number(c.credits) > 0 ? Number(c.credits) : Number(w.credits) > 0 ? Number(w.credits) : 0;
+  const pw = Number(c.weekHours) > 0 ? {lo: Number(c.weekHours), hi: Number(c.weekHours), own: true} : w.perWeek && Number(w.perWeek.lo) > 0 ? w.perWeek : null;
+  const pi = w.perItem && Number(w.perItem.lo) > 0 && WL_GROUPS[w.perItem.what] ? w.perItem : null;
+  return pw || pi ? {credits, perWeek: pw, perItem: pi} : null;
+}
+// which kinds of work a stated time per item covers ("assignment" in a programming course is its programs)
+const WL_GROUPS = {assign: ["hw", "pset", "mp", "t:Assignment"], hw: ["hw", "pset", "onlinehw"], pset: ["pset", "hw"], project: ["final", "mp", "t:Project"], lab: ["labrep", "t:Lab"], write: ["essay", "research"], code: ["mp"], read: ["t:Reading"]};
+const WL_WORD = {assign: "assignment", hw: "homework", pset: "problem set", project: "project", lab: "lab", write: "paper", code: "programming assignment", read: "reading"};
+const WL_SCALED = ["problems", "code", "project", "lab", "write"];
+const gmean = (a, b) => Math.sqrt(Number(a) * Number(b));
+// The starting estimate before any learning: {h, basis, k kind or null, g pace group}
+function priorEstimate(t){
+  const k = kindOf(t), dm = DIFF_M[t.difficulty] || 1, W = weightFor(t);
+  let base, label;
+  if (k) { base = k; label = k.label; }
+  else {
+    const b = KIND_BASE[t.type] || KIND_BASE.Other, area = TYPE_DEFAULTS[t.type] && TYPE_BASE_H[t.type] ? TYPE_DEFAULTS[t.type].h / TYPE_BASE_H[t.type] : 1;
+    base = {h: b.h * area, w: b.w}; label = `${/^[AEIOU]/.test(t.type) ? "an" : "a"} ${t.type === "Other" ? "task" : t.type.toLowerCase()}`;
+  }
+  let h = base.h, basis = `Typical for ${label}${t.difficulty && t.difficulty !== "med" ? ` marked ${DIFF_LABEL[t.difficulty].toLowerCase()}` : ""}`;
+  if (W) h *= Math.min(2.2, Math.max(0.5, Math.pow(W / base.w, 0.4)));
+  // a reading given as a page range (pp. 112-140): the pages at the course's reading pace
+  const pr = !k && t.type === "Reading" ? String(t.title || "").match(/\b(?:pp?|pages?)\.?\s*(\d{1,4})\s*(?:-|–|to)\s*(\d{1,4})\b/i) : null;
+  if (pr && Number(pr[2]) > Number(pr[1]) && Number(pr[2]) - Number(pr[1]) < 300) { const np = Number(pr[2]) - Number(pr[1]) + 1; return {h: np * readPace(t.courseId) / 60 * dm, basis: `${np} pages at ${fmtPace(readPace(t.courseId))} min a page`, k: null, g: "read", kk: "t:Reading"}; }
+  // a reading of several chapters
+  if (!k && t.type === "Reading") { const ch = String(t.title || "").match(/\bch(?:apters?|s?\.)?\s*(\d{1,2})\s*(?:-|–|&|and|to)\s*(\d{1,2})\b/i); if (ch && Number(ch[2]) > Number(ch[1]) && Number(ch[2]) - Number(ch[1]) < 6) { h = 1.1 * (Number(ch[2]) - Number(ch[1]) + 1); basis = `Typical for ${Number(ch[2]) - Number(ch[1]) + 1} chapters of reading`; } }
+  const hLevel = h, basisLevel = basis;
+  // homework and problem sets in an upper-level course (not worksheets or online platforms)
+  if (k && (k.k === "hw" || k.k === "pset" || k.k === "mp") && UPPER_COURSE(t.courseId)) { h *= 1.35; basis += " in an upper-level course"; }
+  if (k && k.k === "hw" && UPPER_COURSE(t.courseId) && !/\bexercises?\b/i.test(String(t.title || ""))) { h = Math.max(h, 4.5 * 1.35 * (W ? Math.min(2.2, Math.max(0.5, Math.pow(W / 3, 0.4))) : 1)); basis = basis.replace("a homework set", "a homework set (problem-set size)"); }
+  // a reading with its pages in the title or notes ("20 pages of textbook"), at the course's reading pace; notes to take on it
+  // (graded notes, an outline) roughly double it
+  if (!k && t.type === "Reading") {
+    const pm = (String(t.title || "") + " " + String(t.notes || "")).match(/\b(\d{1,3})\s*(?:-|to|–)?\s*(\d{1,3})?\s*pages?\b/i);
+    if (pm) { const np = rangeMid(pm[1], pm[2]); if (np >= 2 && np <= 300) { const notes = /\bnotes?\b|\boutline\b|\bannotat/i.test(String(t.notes || "") + " " + String(t.title || "")); h = np * readPace(t.courseId) / 60 * (notes ? 1.75 : 1); basis = `${Math.round(np)} pages at ${fmtPace(readPace(t.courseId))} min a page${notes ? ", with notes to take" : ""}`; } }
+  }
+  // the course's own workload (courseLoad): a stated time per item of this kind is the guess; a heavier or lighter week than
+  // usual scales the work done out of class (in place of the upper-level rule, which only guesses at the same thing). A syllabus's
+  // hours a week are a rough figure, so they count only when far from the usual 2 hours a credit; the student's own count sooner
+  const L = courseLoad(t.courseId), kk0 = k ? k.k : "t:" + (t.type || "Other"), g0 = k ? k.g : KIND_GROUP[t.type] || "other";
+  if (L && L.perItem && WL_GROUPS[L.perItem.what].includes(kk0)) {
+    const pi = L.perItem; h = gmean(pi.lo, pi.hi);
+    basis = `Your syllabus says ${pi.lo === pi.hi ? fmtHM(pi.lo) : `${fmtHM(pi.lo)} to ${fmtHM(pi.hi)}`} per ${WL_WORD[pi.what] || "item"}`;
+  } else if (L && L.perWeek && WL_SCALED.includes(g0)) {
+    const wk = gmean(L.perWeek.lo, L.perWeek.hi), f = Math.min(2.2, Math.max(0.6, Math.pow(wk / (2 * (L.credits || 3)), 0.6)));
+    if (Math.abs(f - 1) >= (L.perWeek.own ? 0.1 : 0.2)) { h = hLevel * f; basis = basisLevel + `, in a course that ${L.perWeek.own ? "takes you" : "asks for"} about ${fmtHM(Math.round(wk * 2) / 2)} a week out of class`; }
+  }
+  const len = lengthHours(t, k);
+  if (len.h) {
+    // a stated length says more than the kind; a project's write-up comes on top of the project itself
+    h = (k ? k.g === "project" && k.k !== "present" : t.type === "Project") ? h * 0.6 + len.h : Math.max(h * 0.6, len.h);
+    h += len.sh; basis += len.basis;
+  } else if (len.sh) {
+    h = k && k.k === "annbib" ? Math.max(h, len.sh + 0.5) : h + len.sh * 0.5; basis += len.basis;
+  }
+  // how long this very assignment took classmates (Class Times, off unless turned on): the class's median, pulled a little toward
+  // the guess above; the student's own pace is applied on top of it as on any other guess
+  const ct = typeof window !== "undefined" && window.SBCT ? window.SBCT.classTime(t) : null;
+  if (ct) { h = window.SBCT.blend(h, ct); basis = `${ct.n} classmates took about ${fmtHM(ct.p50)}${ct.p75 > ct.p25 ? ` (most ${fmtHM(ct.p25)} to ${fmtHM(ct.p75)})` : ""}`; }
+  return {h: h * dm, basis, k, g: k ? k.g : KIND_GROUP[t.type] || "other", kk: k ? k.k : "t:" + (t.type || "Other")};
+}
+if (window.__SB_TEST) window.__sbPrior = {priorEstimate: t => priorEstimate(t), localEstimate: t => localEstimate(t), parseWorkload: s => parseWorkload(s)};
+const roundEst = h => h < 2 ? Math.max(0.25, Math.round(h * 4) / 4) : Math.round(h * 2) / 2;
+// Kept for the history list in the AI prompt and older callers: how size compares with a typical task of its type
+function sizeOf(t){
+  const d = TYPE_DEFAULTS[t.type] || TYPE_DEFAULTS.Other, w = weightFor(t);
+  return w > 0 ? Math.min(2.5, Math.max(0.6, Math.sqrt(w / d.w))) : 1;
+}
 function localEstimate(t){
   if (Number(t.pages) >= 1 && !MILESTONE(t.type)) return {hours: pageHours(t), basis: `${t.pages} page${Number(t.pages) === 1 ? "" : "s"} at ${fmtPace(readPace(t.courseId))} min a page`};
-  const L = learned(), dm = DIFF_M[t.difficulty] || 1, d = TYPE_DEFAULTS[t.type] || TYPE_DEFAULTS.Other;
-  const all = L.byType[t.type] || [], same = all.filter(x => x.c && x.c === t.courseId);
-  const use = same.length >= 2 ? same : all.length >= 2 ? all : null;
-  let h, basis;
-  if (use) {
-    const base = median(use.map(x => x.h / (DIFF_M[x.d] || 1)));
-    h = base * dm;
-    basis = `Your last ${use.length} ${t.type === "Study" ? "study sessions" : t.type.toLowerCase() + "s"}${use === same ? " for this course" : ""} took about ${fmtHM(median(use.map(x => x.h)))} of focused time`;
-  } else {
-    h = d.h * dm;
-    const w = isNum(t.weight) && Number(t.weight) > 0 ? Number(t.weight) : (t.id && PTS_W[t.id]) || 0;
-    if (w) h *= Math.min(2, Math.max(0.6, Math.sqrt(w / d.w)));
-    basis = `Typical for ${/^[AEIOU]/.test(t.type) ? "an" : "a"} ${t.type === "Other" ? "task" : t.type.toLowerCase()}${t.difficulty && t.difficulty !== "med" ? ` marked ${DIFF_LABEL[t.difficulty].toLowerCase()}` : ""}`;
-    const n = String(t.notes || "") + " " + String(t.title || "");
-    const words = n.match(/(\d[\d,]{1,5})\s*(?:-|to|–)?\s*(?:\d[\d,]{1,5}\s*)?words?\b/i), pages = n.match(/(\d{1,2})\s*(?:-|to|–)?\s*(?:\d{1,2}\s*)?(?:double[- ]spaced\s*)?pages?\b/i), mins = n.match(/(\d{1,2})\s*-?\s*min(?:ute)?s?\s+(?:presentation|talk|video)/i);
-    let lenH = 0;
-    if (words) { const w2 = Number(words[1].replace(/,/g, "")); if (w2 >= 200 && w2 <= 20000) { lenH = w2 / 350 + 1; basis += `, for about ${w2.toLocaleString()} words`; } }
-    else if (pages) { const p2 = Number(pages[1]); if (p2 >= 1 && p2 <= 40) { lenH = p2 * 1 + 1; basis += `, for about ${p2} page${p2 === 1 ? "" : "s"}`; } }
-    if (mins) { const m2 = Number(mins[1]); if (m2 >= 3 && m2 <= 60) { lenH = Math.max(lenH, m2 * 0.35 + 2); basis += `, for a ${m2}-minute presentation`; } }
-    if (lenH && /\b(apa|references?|peer[- ]reviewed|sources?|citations?)\b/i.test(n)) lenH += 1;
-    if (lenH) h = Math.max(h * 0.6, lenH * dm);
-  }
-  return {hours: Math.max(0.5, Math.round(h * 2) / 2), basis};
+  const P = priorEstimate(t), A = accOf();
+  let f = {f: 1, n: 0}; if (A && A.paceFactor) { try { f = A.paceFactor(t); } catch (e) { console.warn(e); } }
+  let basis = P.basis;
+  if (f.n >= 2 && Math.abs(f.f - 1) >= 0.12) basis += `, and you usually take about ${f.f.toFixed(1)}x that${f.level !== "global" ? ` on ${PACE_WORD[P.g] || "work like this"}` : ""}`;
+  return {hours: roundEst(P.h * f.f), basis, prior: P.h, factor: f.f};
 }
+const PACE_WORD = {write: "writing", chat: "short writing", problems: "problem sets and homework", code: "programming", project: "projects", lab: "labs", read: "readings", other: "work like this"};
 const EST_SCHEMA = {type: "OBJECT", properties: {hours: {type: "NUMBER"}, low: {type: "NUMBER"}, high: {type: "NUMBER"}, why: {type: "STRING", description: "One sentence"}, steps: {type: "ARRAY", items: {type: "STRING"}, description: "3 to 6 concrete steps, each under 60 characters"}}, required: ["hours", "why"]};
 async function aiEstimate(t){
   const L = learned(), c = courseOf(t.courseId);
@@ -10248,7 +10420,7 @@ function nuScore(F){
     if (x.dl === 0 && t.time && t.time > hm) { m *= 1.25; why.push(`Due at ${fmtTime(t.time)} today`); }
     if (recent(t)) { m *= 1.15; why.push("You were just working on this, so it's quick to pick back up"); }
     if ((pk ? pk.hours.includes(hr) : hr < 12) && diffOf(t) === "hard") { m *= 1.1; why.push(pk ? tr("acc.peakHard", "Hard, and this is when you usually do your best work") : "Hard, so it's best done now while you're fresh"); }
-    if (hr >= 21) { if (diffOf(t) === "hard" && x.dl > 1 && !(pk && pk.hours.includes(hr))) m *= 0.8; if (sessionH <= 0.75) { m *= 1.1; why.push("Short enough to finish tonight"); } }
+    if (hr >= 21) { if (diffOf(t) === "hard" && x.dl > 1 && !(pk && pk.hours.includes(hr))) m *= 0.8; if ((x.R > 0 ? x.R : sessionH) <= 0.75) { m *= 1.1; why.push("Short enough to finish tonight"); } }
     // Before a class: finishing it in the gap counts most, but a big task whose session for today fits isn't held back
     if (gapMin != null && gapMin >= 15 && !submit) {
       if (x.R * 60 <= gapMin + 5) { m *= 1.3; why.push(`Fits in the ${gapMin} minutes before ${gapWhat}`); }
@@ -10316,7 +10488,8 @@ function nextUp(F){
   let mins = cap >= 5 && cap < focusLen ? cap : focusLen;
   if (submit) mins = Math.min(mins, 15);
   if (gapMin != null && gapMin >= 15) mins = Math.max(10, Math.min(mins, Math.floor((gapMin - 5) / 5) * 5));
-  const why = (aiPick && aiPick.why ? [aiPick.why] : (first ? ["You chose it to start your day"] : []).concat(pick.why, pick.x.reasons)).filter((r, i, a) => a.indexOf(r) === i && !(r === "Due today" && a.some(y => /^Due at .* today$/.test(y)))).slice(0, aiPick ? 1 : 3);
+  // ("comes after the rest" is the plan's reason for ranking it low: not one to give for doing it next)
+  const why = (aiPick && aiPick.why ? [aiPick.why] : (first ? ["You chose it to start your day"] : []).concat(pick.why, pick.x.reasons)).filter((r, i, a) => a.indexOf(r) === i && !(r === "Due today" && a.some(y => /^Due at .* today$/.test(y))) && !/so it comes after the rest$/.test(r)).slice(0, aiPick ? 1 : 3);
   // Studying for an in-person exam: the study card, with this plan's time for it
   if (pick.x.t.xs) {
     const t = pick.x.t, ex = state.tasks[t.xs.id] || {title: t.title.replace(/^Study for /, "")};
@@ -10388,7 +10561,7 @@ function nextUpHtml(F, pre){
       <div class="nu-body">
         <button class="nu-title" data-act="edit-task" data-id="${esc(t.id)}"><span class="nu-tt">Study for ${esc(t.title)}</span>${c ? ` <span class="tag nu-ctag">${esc(courseLabel(c))}</span>` : ""}</button>${nuMeta(c)}
         <span class="nu-why">${n.why.map(r => r.length <= 28 ? `<span class="nu-chip${/tomorrow/.test(r) ? " soon" : ""}">${esc(r)}</span>` : `<span class="nu-note">${esc(r)}</span>`).join('<span class="nu-sep" aria-hidden="true"> · </span>')}</span>
-        <span class="nu-step">${n.x.dl === 1 || n.x.lightEve ? "The day before: light review only. Skim your summary or a few flashcards, then stop early and sleep." : n.hasPlan ? "Test yourself on your weakest topics: flashcards or practice questions, not rereading." : "Test yourself (flashcards or practice questions), or let Plan My Prep spread short sessions over the days before it."}</span>
+        <span class="nu-step">${n.x.cramEve ? "The day before, and you're behind: test yourself on what's most likely to come up (practice questions or flashcards), not rereading. Then stop in time to sleep." : n.x.dl === 1 || n.x.lightEve ? "The day before: light review only. Skim your summary or a few flashcards, then stop early and sleep." : n.hasPlan ? "Test yourself on your weakest topics: flashcards or practice questions, not rereading." : "Test yourself (flashcards or practice questions), or let Plan My Prep spread short sessions over the days before it."}</span>
       </div>
       <div class="nu-acts">${nuFocusBtn(t, n.mins, `Study for ${n.mins}m`, true)}${t.courseId && deckListArr().some(x => x.courseId === t.courseId && x.cards.some(c => !c.draft)) ? `<button class="btn small" data-act="fc-study-course" data-course="${esc(t.courseId)}">${FC_ICON}Test Yourself</button>` : ""}${n.hasPlan ? "" : `<button class="btn small" data-act="exam-plan" data-id="${esc(t.id)}">Plan My Prep</button>`}${nuBackBtn()}</div>
     </div>
@@ -14610,7 +14783,7 @@ let XE_CACHE = {k: "", m: {}};
 // The words of a practice quiz (its title, what it was made from, and its questions), to match it to an exam's topics
 const quizText = qz => [qz.title, ...(qz.sources || []), ...(qz.questions || []).map(q => Object.values(q || {}).filter(v => typeof v === "string").join(" "))].join(" ");
 // The results of a set of quizzes, newest first: [{at, score, total}]
-const quizResults = list => list.flatMap(qz => (qz.results || []).filter(r => r && Number(r.total) > 0 && Number(r.at) > 0));
+const quizResults = list => list.flatMap(qz => (qz.results || []).filter(r => r && Number(r.total) > 0 && Number(r.at) > 0).map(r => r.qz ? r : Object.assign({qz: qz.id}, r)));
 // What the AI's deck choice for an exam was based on: the course's decks and the exam's instructions (a change in either retires it)
 const xrAiSig = ex => decksArr().filter(d => d.courseId && d.courseId === ex.courseId).map(d => d.id).sort().join(",") + "|" + String(ex.notes || "").length;
 const xrAiDecks = ex => { const a = ex.aiDecks; return a && Array.isArray(a.ids) && a.ids.length && typeof autoPlanOn === "function" && autoPlanOn() && Date.now() - (Number(a.at) || 0) < 21 * 864e5 && a.sig === xrAiSig(ex) ? a.ids : null; };
@@ -14688,11 +14861,11 @@ function examReadiness(t){
   if (!t || !MILESTONE(t.type)) return null;
   const today = todayISO(), k = today + "|" + (typeof state !== "undefined" ? state.updated || 0 : 0);
   if (XR_CACHE.k !== k) XR_CACHE = {k, m: {}};
-  const ck = [t.id, t.pct, t.aiPrep && t.aiPrep.at, t.aiDecks && t.aiDecks.at, typeof autoPlanOn === "function" && autoPlanOn(), t.status, t.courseId, (t.readyDecks || []).join(","), JSON.stringify(t.readyCards || ""), (t.notes || "").length].join("|");
+  const ck = [t.id, t.pct, t.pctAt, t.aiPrep && t.aiPrep.at, t.aiDecks && t.aiDecks.at, typeof autoPlanOn === "function" && autoPlanOn(), t.status, t.courseId, (t.readyDecks || []).join(","), JSON.stringify(t.readyCards || ""), (t.notes || "").length].join("|");
   if (t.id && XR_CACHE.m[ck]) return XR_CACHE.m[ck];
   const self = Number(t.pct) > 0 ? Math.max(0, Math.min(100, Math.round(Number(t.pct)))) : null;
   const parts = {}, ws = [];
-  let n = 0;
+  let n = 0, nQ = 0, evAt = 0;
   // A prep plan's readiness already weighs its sessions, linked flashcards and quiz scores
   const ps = t.id ? allTasks().filter(x => x.prepFor === t.id) : [];
   const plan = ps.length && t.prep && window.SBPREP ? SBPREP.pct(t) : null;
@@ -14700,22 +14873,59 @@ function examReadiness(t){
   else {
     const ev = examEvidence(t), decks = ev.decks, cards = ev.cards, seen = cards.filter(c => c.seen > 0).length;
     parts.how = ev.how; parts.prev = ev.prev || "";
-    if (cards.length >= 5 && seen >= Math.min(10, cards.length)) { parts.cards = typeof DR !== "undefined" ? DR.deck(cards, today) : null; parts.cardsSeen = seen; parts.cardsAll = cards.length; if (parts.cards != null) { ws.push([parts.cards, 1]); n += seen; } }
+    if (cards.length >= 5 && seen >= Math.min(10, cards.length)) { parts.cards = typeof DR !== "undefined" ? DR.deck(cards, today) : null; parts.cardsSeen = seen; parts.cardsAll = cards.length; if (parts.cards != null) { ws.push([parts.cards, 1]); n += seen; cards.forEach(c => { const a = c.seen > 0 && /^\d{4}-\d{2}-\d{2}$/.test(c.last || "") ? new Date(c.last + "T12:00").getTime() : 0; if (a > evAt) evAt = a; }); } }
     const since = Date.now() - XR_DAYS * 864e5;
     // practice quizzes: from the exam's flashcards, and quizzes made from slides, notes or your own questions in its course
-    const qs = (ev.quiz || []).filter(q => Number(q.at) >= since).sort((a, b) => b.at - a.at).slice(0, 5);
-    if (qs.length) { parts.quiz = Math.round(qs.reduce((s2, q) => s2 + Number(q.score) / Number(q.total), 0) / qs.length * 100); parts.quizN = qs.length; ws.push([parts.quiz, 1.5]); n += qs.reduce((s2, q) => s2 + Math.min(12, Math.max(4, Number(q.total) || 6)), 0); }
+    // (a quiz taken again counts once, its first try: a retake mostly shows you remember those questions. A quiz is known by its
+    // id; a quiz from a deck's cards, by its deck and day)
+    const seenQ = new Set(), firstTry = (ev.quiz || []).slice().sort((a, b) => a.at - b.at).filter(q => {
+      const k = q.qz ? "q:" + q.qz : q.deck ? "d:" + q.deck + ":" + new Date(Number(q.at)).toDateString() : "";
+      if (!k) return true; if (seenQ.has(k)) return false; seenQ.add(k); return true;
+    });
+    const qs = firstTry.filter(q => Number(q.at) >= since).sort((a, b) => b.at - a.at).slice(0, 5);
+    if (qs.length) { parts.quiz = Math.round(qs.reduce((s2, q) => s2 + Number(q.score) / Number(q.total), 0) / qs.length * 100); parts.quizN = qs.length; ws.push([parts.quiz, 1.5]); qs.forEach(q => { if (Number(q.at) > evAt) evAt = Number(q.at); }); nQ = qs.reduce((s2, q) => s2 + Math.min(12, Math.max(4, Number(q.total) || 6)), 0); n += nQ; }
     const ai = typeof autoPlanOn === "function" && autoPlanOn() && t.status !== "done" && t.aiPrep && autoFresh(t.aiPrep, 4) ? t.aiPrep : null;
-    if (ai) { parts.ai = Math.round(Number(ai.pct) || 0); ws.push([parts.ai, 1]); n += 10; }
+    if (ai) { parts.ai = Math.round(Number(ai.pct) || 0); ws.push([parts.ai, 1]); n += 10; if (Number(ai.at) > evAt) evAt = Number(ai.at); }
   }
   const measured = parts.plan != null ? parts.plan : ws.length ? Math.round(ws.reduce((s2, w) => s2 + w[0] * w[1], 0) / ws.reduce((s2, w) => s2 + w[1], 0)) : null;
   const conf = measured == null ? 0 : Math.min(1, n / XR_FULL);
   const pct = measured == null ? self : self == null ? measured : Math.round(conf * measured + (1 - conf) * self);
   const gap = measured != null && self != null && n >= 10 && Math.abs(self - measured) >= XR_GAP ? self - measured : 0;
   const from = measured == null ? (self == null ? "none" : "feel") : conf >= 0.999 || self == null ? "results" : "both";
-  const out = {pct, measured, self, conf, from, gap, parts, n};
+  // when the evidence was last read (study logged after it is on top of what it shows); unknown if the self-rating has no date
+  const at = parts.plan != null || measured == null && self == null ? 0 : self != null && !(Number(t.pctAt) > 0) ? 0 : Math.max(evAt, self != null ? Number(t.pctAt) : 0);
+  const rp = {measured, self, parts, nQ}, out = {pct, measured, self, conf, from, gap, parts, n, at, rp, plan: readyForPlan(rp)};
   if (t.id) XR_CACHE.m[ck] = out;
   return out;
+}
+/* How far readiness moves the study still to plan: the share of the exam's study it counts as done (up to 1), or as missing
+   (down to -0.2: a little more study). b is the share that study logged before the evidence would count for on its own.
+   The study an exam is given (effortOf) is what a typical student needs, and a typical student isn't starting from nothing: they
+   have been to class, and a practice quiz taken cold scores well above zero. So readiness is read against that typical start
+   (READY_START), moved up by the study logged (each hour logged is an hour done), and the evidence then pulls that expectation
+   toward what it shows, by how much there is to go on, since a score is a noisy reading of what you know:
+   - quizzes by their questions (first tries; see examReadiness), flashcards by half the cards studied (they test recall, not
+     the exam's problems): weight n / (n + 10), never above 0.9 (a quiz never covers all of an exam)
+   - how ready you feel weighs 0.5: it often reflects study the app never saw, but students tend to rate themselves above
+     what their marks show (Dunlosky & Rawson 2012)
+   For a 9-hour midterm with nothing logged: one 5-question quiz at 5/5 takes about a third off; one 10-question quiz at 9/10,
+   about 4 hours; feeling 80% ready, about a third; a deck known well and three quizzes at 85%, two thirds; a quiz at 3/10
+   adds a little. Feeling 100% ready is taken as done, unless quizzes or flashcards say under 75%. Study logged after the
+   evidence comes off on top of it (examStudyTasks). An Exam Prep plan's readiness is
+   its own. Tested against simulated students in DO-THIS-NEXT-REVIEW.md section 8. */
+const READY_START = 0.3;
+function readyForPlan(r, b){
+  b = Math.max(0, Math.min(1, Number(b) || 0));
+  if (!r) return b;
+  if (r.parts && r.parts.plan != null) return Math.max(b, (r.measured || 0) / 100);
+  // (set to 100% is "I'm done preparing", like ticking it off: kept, unless results measured clearly say otherwise)
+  if (r.self >= 100 && !(r.measured != null && r.measured < 75)) return 1;
+  const p = r.parts || {}, nC = p.cards != null ? Math.min(40, Number(p.cardsSeen) || 0) / 2 : 0, nM = nC + (r.nQ || 0) + (p.ai != null ? 8 : 0);
+  const wM = r.measured == null ? 0 : Math.min(0.9, nM / (nM + 10)), wF = r.self == null ? 0 : 0.5;
+  if (!(wM + wF > 0)) return b;
+  const e = (wM * (r.measured || 0) + wF * (r.self || 0)) / (wM + wF) / 100, W = 1 - (1 - wM) * (1 - wF);
+  const R0 = READY_START + (1 - READY_START) * b, read = R0 + W * (e - R0);
+  return Math.max(-0.2, Math.min(1, (read - READY_START) / (1 - READY_START)));
 }
 // What the measured readiness is made of, in words
 function readinessSource(r){
@@ -15835,7 +16045,7 @@ function shownWeight(t){
   if (!t) return null;
   const ex = t.xs ? state.tasks[t.xs.id] : t.prepFor ? state.tasks[t.prepFor] : null;
   if (t.xs || t.prepFor) return ex && ex !== t && !ex.prepFor ? shownWeight(ex) : null;
-  const cw = catW(t); if (cw != null) return {w: cw, est: false, cat: true};
+  const cw = catW(t); if (cw != null) { const cp = window.SBGRADES && SBGRADES.catPlan ? SBGRADES.catPlan(t) : null; return {w: cw, est: !!(cp && cp.est), cat: true}; }
   if (hasWeight(t)) return weightGuessed(t) && PTS_W[t.id] ? {w: PTS_W[t.id], est: true} : {w: Number(t.weight), est: weightGuessed(t)};
   return PTS_W[t.id] ? {w: PTS_W[t.id], est: true, pts: true} : null;
 }
@@ -15894,10 +16104,21 @@ const busyFactor = h => Math.max(0.3, Math.min(1, 1 - Math.max(0, h - 3) / 8));
 const courseRisk = cid => { try { const g = window.__sbGrades && cid && courseOf(cid) ? window.__sbGrades.courseGrade(cid) : null; return g || null; } catch(e) { return null; } };
 // Instructions that mention an earlier step with its own deadline
 const EARLY_STEP_RX = /\b(draft|outline|proposal|pre-?lab|pre-?quiz|pre-?class|sign[- ]?up|peer[- ]review|topic approval|check-?in|reading quiz)\b[^.\n]{0,70}\b(due|by|before|submit|posted|complete)\b/i;
+// Study an exam needs next to a midterm of the same weight: a quiz far less, a unit test less, a cumulative final more
+function examScale(t){
+  if (t.type === "Quiz") return 0.62;
+  // a take-home exam is the work itself, written once, like an essay of its weight: not the study a sit-down final needs
+  let home = false; try { home = t.remote === "yes" || (typeof remoteOf === "function" && remoteOf(t).v === "yes"); } catch (e) { home = t.remote === "yes"; }
+  if (home) return 0.8;
+  const n = String(t.title || "");
+  if (/\b(final|cumulative|comprehensive)\b/i.test(n)) return 1.35;
+  if (/\b(unit|chapter|ch\.?|module|section|lesson)\s*\d*[a-z]?\s*(test|exam|assessment)\b|\btest\s*\d+\b/i.test(n)) return 0.75;
+  return 1;
+}
 // Total hours the task takes
 function effortOf(t){
   const d = typeDef(t), dm = DIFF_M[diffOf(t)] || 1;
-  if (MILESTONE(t.type)) return d.h * dm * Math.min(2, Math.sqrt(weightOf(t) / d.w));
+  if (MILESTONE(t.type)) return d.h * dm * Math.min(2, Math.sqrt(weightOf(t) / d.w)) * examScale(t);
   if (isNum(t.hours) && Number(t.hours) > 0) return Number(t.hours) * (t.prepFor ? 1 : accOf() ? accOf().ratioFor(t) : learned().ratio);
   // a reading with pages: the pages at the course's reading pace (localEstimate), before any AI guess
   return autoPlanOn() && t.aiHours && t.aiHours.h > 0 && !(Number(t.pages) >= 1) ? t.aiHours.h : localEstimate(t).hours;
@@ -15931,7 +16152,13 @@ function remainingOf(t){
   if (t.status === "done") return 0;
   if (bdHasKids(t)) return 0.25;
   if (MILESTONE(t.type) && planSessions(t.id).length) return 0;
-  if (MILESTONE(t.type)) return effortOf(t) * (1 - progress(t).frac);
+  if (MILESTONE(t.type)) {
+    const e = effortOf(t), left = e * (1 - progress(t).frac);
+    // A take-home exam or quiz is worked on like an assignment, so the focus time logged on it comes off what's left
+    // (an in-person one's study time counts through its "Study for" entry instead)
+    const fm = (Number(t.focusMin) || 0) / 60;
+    return fm > 0 && canDoNow(t) ? Math.max(Math.min(left, Math.max(0.25, e * 0.1)), left - fm) : left;
+  }
   return leftInfo(t).h;
 }
 // What Today's Plan sets aside: the middle of the range, and toward the long end within 3 days of the due date
@@ -15950,10 +16177,14 @@ function leftRange(t){
   return hi - lo >= 0.5 ? `${fmtHM(lo)} to ${fmtHM(hi)}` : `about ${fmtHM(q(L.h))}`;
 }
 // Share of the due day you can still use
+// (none before a deadline before 3 PM when you usually work in the evening (your busiest hours start at 3 PM or later): your
+// time that day comes after it. Sofia's 1% prelab quiz due at noon lost the evening before to an essay already late at 5% a
+// day, on the strength of a morning she never works in)
+let EVE_WORKER = false;
 function dueDayFrac(t){
   if (MILESTONE(t.type)) return 0.25;
   if (!t.time) return 0.75;
-  return t.time < "12:00" ? 0 : t.time < "18:00" ? 0.4 : 0.75;
+  return t.time < "12:00" ? 0 : t.time < "15:00" && EVE_WORKER ? 0 : t.time < "18:00" ? 0.4 : 0.75;
 }
 // Study hours available from now until the task is due. On the due day itself only the time before the due time counts
 // (free time from your availability when there is some, else the clock).
@@ -15975,15 +16206,23 @@ const latePenOf = t => hasLatePen(t) ? Math.min(1, Number(t.latePen) / 100) : (w
 // "YYYY-MM-DD HH:MM" as a time
 const stampMs = s => { const d = parse(String(s).slice(0, 10)), [h, m] = (String(s).slice(11) || "23:59").split(":").map(Number); d.setHours(h || 0, m || 0, 0, 0); return d.getTime(); };
 // Most marks you can keep from a set of tasks with the hours you have (each task done in full or not at all).
-// items: [{h, v}], cap in hours; returns the indexes kept.
+// items: [{h, v, g?}], cap in hours; returns the indexes kept. Items sharing a group g are sizes of the same piece of
+// work, so at most one of them is kept.
 function keepMost(items, cap){
   const U = 4, C = Math.max(0, Math.floor(cap * U + 1e-9)), w = items.map(x => Math.max(1, Math.ceil(x.h * U - 1e-9)));
   if (!items.length) return new Set();
-  if (w.reduce((s, x) => s + x, 0) <= C) return new Set(items.map((x, i) => i));
-  const best = new Float64Array(C + 1), take = items.map(() => new Uint8Array(C + 1));
-  items.forEach((x, i) => { for (let c = C; c >= w[i]; c--) { const v = best[c - w[i]] + x.v; if (v > best[c] + 1e-9) { best[c] = v; take[i][c] = 1; } } });
+  const groups = [], byG = {};
+  items.forEach((x, i) => { if (x.g == null) groups.push([i]); else (byG[x.g] || (byG[x.g] = groups[groups.push([]) - 1])).push(i); });
+  if (groups.reduce((s, g) => s + Math.max(...g.map(i => w[i])), 0) <= C) return new Set(groups.map(g => g.reduce((a, i) => w[i] > w[a] || (w[i] === w[a] && items[i].v > items[a].v) ? i : a)));
+  let best = new Float64Array(C + 1);
+  const take = groups.map(() => new Int32Array(C + 1).fill(-1));
+  groups.forEach((g, k) => {
+    const next = Float64Array.from(best);
+    g.forEach(i => { for (let c = C; c >= w[i]; c--) { const v = best[c - w[i]] + items[i].v; if (v > next[c] + 1e-9) { next[c] = v; take[k][c] = i; } } });
+    best = next;
+  });
   const keep = new Set(); let c = C;
-  for (let i = items.length - 1; i >= 0; i--) if (take[i][c]) { keep.add(i); c -= w[i]; }
+  for (let k = groups.length - 1; k >= 0; k--) { const i = take[k][c]; if (i >= 0) { keep.add(i); c -= w[i]; } }
   return keep;
 }
 /* In-person exams and quizzes: their study time is a plan entry of its own, "Study for <exam>" (id "study:<exam id>").
@@ -15995,20 +16234,30 @@ const XS_ID = "study:";
 const readyWords = (from, p) => `${from === "results" ? "your flashcards and quizzes put you at" : from === "both" ? "you're about" : from === "feel" ? "you rate yourself" : "you're about"} ${Math.round(p * 100)}% ready`;
 function examLead(ex){
   const p = progress(ex).frac, xr = examReadiness(ex), gr = courseRisk(ex.courseId), risk = gr && gr.risk;
-  const byCourse = risk === "risk" || risk === "out" ? 4 : risk === "watch" ? 2 : 0, byPrep = p < 0.25 ? 3 : p < 0.5 ? 2 : p < 0.75 ? 1 : 0;
+  // (what readiness takes off the study, hedged by how much evidence there is; p is what's shown)
+  const cut = ex.status === "done" ? 1 : xr ? xr.plan : 0;
+  const byCourse = risk === "risk" || risk === "out" ? 4 : risk === "watch" ? 2 : 0, byPrep = cut < 0.25 ? 3 : cut < 0.5 ? 2 : cut < 0.75 ? 1 : 0;
   const quiz = ex.type === "Quiz", days = quiz ? Math.max(3, Math.ceil((7 + byCourse + byPrep) / 2)) : 7 + byCourse + byPrep;
-  return {days, risk: byCourse ? risk : "", p, quiz, from: xr ? xr.from : "none"};
+  return {days, risk: byCourse ? risk : "", p, cut, quiz, from: xr ? xr.from : "none", at: ex.status === "done" || !xr ? 0 : xr.at || 0};
 }
 function examStudyTasks(today){
   const out = [];
   tasksArr().forEach(ex => {
     if (!MILESTONE(ex.type) || ex.status === "done" || !ex.due || ex.prepFor || canDoNow(ex) || dayDiff(today, ex.due) < 1 || planSessions(ex.id).length) return;
     const L = examLead(ex), eff = effortOf(ex) * (L.risk === "risk" || L.risk === "out" ? 1.2 : L.risk === "watch" ? 1.1 : 1), fm = (Number(ex.focusMin) || 0) / 60;
-    const h = eff * (1 - Math.max(L.p, Math.min(1, fm / Math.max(eff, 0.25))));
+    // (Study logged counts toward it: with nothing else to go on, each hour logged is an hour less to plan. Readiness evidence (a
+    // quiz, flashcards, how ready you feel) is a reading of what was known when it was taken: it moves what the study logged by
+    // then would predict toward what it shows, as far as it can be trusted (readyForPlan), and study logged after it comes off on
+    // top. When the evidence has no date, it is taken as read now. Readiness clearly below a typical start adds to the study)
+    const xr = examReadiness(ex), logged = Math.min(1, fm / Math.max(eff, 0.25));
+    const after = L.at > 0 ? Math.min(fm, workEntries(ex).filter(e => e.at > L.at).reduce((s, e) => s + e.min, 0) / 60) : 0;
+    const cut = xr && xr.rp ? readyForPlan(xr.rp, Math.min(1, (fm - after) / Math.max(eff, 0.25))) : logged;
+    const h = eff * (1 - cut) - after;
+    L.cut = cut;
     if (!(h >= 0.25)) return;
     out.push({id: XS_ID + ex.id, title: "Study for " + ex.title, type: "Study", courseId: ex.courseId || "", due: ex.due, time: ex.time || "", start: addDays(ex.due, -L.days),
       status: "todo", priority: ex.priority || "med", hours: Math.round(h * 4) / 4, rankW: weightOf(ex), difficulty: ex.difficulty || "med", late: "unknown", notes: "",
-      checklist: [], dependsOn: [], history: ex.history || [], focusMin: 0, pct: 0, prepFor: ex.id, xs: {id: ex.id, lead: L}});
+      checklist: [], dependsOn: [], history: ex.history || [], focusMin: 0, pct: 0, prepFor: ex.id, xs: {id: ex.id, lead: L, eff, logged}});
   });
   return out;
 }
@@ -16106,6 +16355,21 @@ const gtOpenAttrs = t => t.gt ? `data-act="grp-pt-open" data-g="${esc(t.gt.gid)}
 // What a focus button starts: the task itself, or study time for the exam a study entry stands for (none for group tasks)
 const focusAttrs = t => t.gt ? `data-id="${esc(t.id)}"` : t.xs ? `data-id="${esc(t.xs.id)}" data-study="1"` : `data-id="${esc(t.id)}"`;
 const LIGHT_EVE = 0.5;
+/* The day before an exam you're not ready for, studying tonight is worth more than a 30-minute review: up to EVE_CRAM hours.
+   Ready means EVE_READY of the study done (or measured readiness that high). STUDY_GAIN: the share of an exam's marks that
+   study can still move, for weighing tonight's study against work due now. */
+const EVE_WINDOW = 3, EVE_CRAM = 2.5, EVE_READY = 0.6, STUDY_GAIN = 0.6, EVE_RIVAL_W = 5;
+// Big graded work short of time competes for tonight up to two weeks out (a 30% project 15 hours short 8 days before it's due
+// can't sit out an evening that goes to a test's study)
+const BIG_SHORT_DAYS = 14;
+// What a share of an exam's study is worth: diminishing returns, so the last hours add less than the first (r: share done, 0..1)
+const studyCurve = r => Math.pow(Math.max(0, Math.min(1, r)), 0.6);
+// how long tonight's study can run: the full EVE_CRAM for a test worth 10% or more, less for a smaller one (a 5% quiz gets
+// 1h 15m), so a small quiz doesn't take the evening from bigger work and tests later in the week
+const cramOf = x => Math.max(0.5, Math.floor(Math.min(EVE_CRAM, EVE_CRAM * (Number(x.W) || 0) / 10) * 4 + 1e-9) / 4);
+// (ready: what readiness counts as done, or the study planned for it already logged: the night before, hours put in beat a
+// cram even when a quiz says there's more to learn)
+const eveReady = x => { const s = x && x.t && x.t.xs; if (!s) return 1; const e = Number(s.eff) || 0; return Math.max((s.lead && (s.lead.cut != null ? s.lead.cut : s.lead.p)) || 0, Number(s.logged) || 0, e > 0 ? 1 - x.R / e : 0); };
 /* Today's Plan is worked out once per change. Any save, any request to redraw, a new minute or a different copy of your data
    (another tab's, the app tour's example) works it out again; in between, everything that reads the plan (the redraw right
    after a tick, the widget feed, Do This Next) gets the same one instead of planning the whole term again. */
@@ -16137,6 +16401,7 @@ function keepTop(ranked, today){
 function computeFocusNow(){
   const today = todayISO(), dh0 = dailyHours(), thSet = todayHours(), now = new Date();
   const dh = dh0 * (accOf() ? accOf().capScale() : 1);
+  try { const pk = accOf() && accOf().peak ? accOf().peak(now.getTime()) : null; EVE_WORKER = !!(pk && pk.start >= 15); } catch (e) { EVE_WORKER = false; }
   let doneToday = 0; try { if (typeof SBSTATS !== "undefined") doneToday = SBSTATS.focusMinutes(today, today) / 60; } catch(e) {}
   // the time left in your study day (it may end after midnight); before the day starts, the whole coming day
   const sd = studyDay(now), leftH = (sd.night ? sd.end - sd.start : sd.left) / 60;
@@ -16229,20 +16494,121 @@ function computeFocusNow(){
      It all comes before anything due later. When it doesn't all fit in today's time, what is kept is what saves the most marks,
      and among what is kept, the earliest cut-off goes first. */
   const endToday = new Date(now); endToday.setHours(23, 59, 59, 999);
-  const tier = Object.values(info).filter(x => x.R > 0 && !x.dead && !x.fixed && (x.past ? x.late !== "free" || x.eff <= endToday.getTime() : x.dl === 0));
+  // (an Exam Prep session dated today isn't due: it has no late penalty of its own, so it plans like other study)
+  // (work due tomorrow morning on a day of classes, before there's any free time, is due tonight in all but name: a homework
+  // due at 8:00 AM, or a 5% assignment due at 1:00 PM on a school day. It's in the contest for tonight with everything else
+  // due now, so a test in three days doesn't quietly take its last evening.)
+  const tmrw = addDays(today, 1), schoolDay = (B.m[tmrw] || 0) >= 3;
+  const dueMorning = x => x.dl === 1 && schoolDay && !!x.t.time && x.t.time < "15:00" && !x.t.xs && !x.t.prepFor && !MILESTONE(x.t.type);
+  const tier = Object.values(info).filter(x => x.R > 0 && !x.dead && !x.fixed && !(x.t.prepFor && !x.past) && (x.past ? x.late !== "free" || x.eff <= endToday.getTime() : x.dl === 0 || dueMorning(x)));
   tier.forEach(x => {
     const W = x.W, pen = latePenOf(x.t), daysLate = Math.max(1, Math.ceil((nowMs - x.dueMs) / 864e5));
     const closesToday = !!x.lateUntil && stampMs(x.lateUntil) <= endToday.getTime();
     x.tier = true;
     x.stake = !x.past ? (x.late === "none" ? W : x.late === "penalty" ? W * pen : x.late === "free" ? W * 0.05 : W * 0.5)
-      : closesToday ? W * Math.max(0.1, 1 - (x.late === "free" ? 0 : pen * daysLate)) : W * pen;
+      : closesToday ? W * Math.max(0.1, 1 - (x.late === "free" ? 0 : pen * daysLate)) : W * pen * (x.late === "unknown" ? 0.5 : 1);
+    // (overdue work whose late rule isn't known: as with work not yet due, half the marks are at stake, since it may not be taken)
     // The next moment it costs marks: its due time, the next late day, or when late work closes
     let cut = x.past ? x.dueMs + daysLate * 864e5 : x.dueMs;
     if (x.lateUntil) cut = Math.min(cut, stampMs(x.lateUntil));
     x.cut = cut; x.closesToday = closesToday;
   });
-  const keep = keepMost(tier.map(x => ({h: x.R, v: x.stake})), th);
-  const kept = tier.filter((x, i) => keep.has(i)).sort((a, b) => a.cut - b.cut), left0 = tier.filter((x, i) => !keep.has(i)).sort((a, b) => b.stake - a.stake);
+  /* What else loses marks unless it's done tonight weighs in too, on the same scale (marks lost by waiting a day), so a small
+     late item can't take tonight from a test tomorrow you haven't studied for:
+     - studying for an exam tomorrow you aren't ready for: the marks tonight's study can still win (its share of the study left)
+     - work due tomorrow that can't be finished in the time before it's due tomorrow: what it loses for being late */
+  //   (only an exam worth EVE_RIVAL_W% or more: a small quiz doesn't take the evening from homework)
+  // Work that won't all fit tonight still takes what does fit, for that share of its marks.
+  const cap4 = Math.floor(th * 4 + 1e-9) / 4;
+  // (only when something is due now: with nothing due now there's nothing to choose between, and the usual order stands)
+  // (the hours of due-now work, and what of it tonight could take)
+  const tierR = tier.reduce((s, x) => s + x.R, 0), tierTonight = Math.min(tierR, cap4);
+  const rivals = !tier.length ? [] : Object.values(info).map(x => {
+    const t = x.t;
+    if (x.tier || !(x.R > 0) || x.dead || x.fixed || x.past) return null;
+    // a test in the next few days whose study won't fit before it once tonight goes to the due-now work (with everything else
+    // due before it): tonight's hours are part of the little time it has, so it weighs in like a test tomorrow, for the study
+    // hours that would be squeezed out. (Overdue work counts in what's due before it, so this also covers a pile of late work
+    // that would push out the study for a test two days away.)
+    const squeezed = t.xs && x.dl >= 2 && x.dl <= EVE_WINDOW ? (x.own >= 1 ? Infinity : x.L - tierR + tierTonight - x.A) : 0;
+    // So does big graded work due this week that is already short of time once tonight goes to the due-now work: the hours
+    // squeezed out of it are never made up, so they cost their share of its marks (less when late work is taken). A 20%
+    // presentation 12 hours short doesn't wait behind a 0.4% homework due tomorrow.
+    const bigShort = !t.xs && !t.prepFor && !MILESTONE(t.type) && x.dl >= 2 && x.dl <= BIG_SHORT_DAYS && x.W >= EVE_RIVAL_W && !!shownWeight(t) ? x.L - tierR + tierTonight - x.A : 0;
+    if (bigShort > 0.01) {
+      const h = Math.min(Math.floor(x.R * 4 + 1e-9) / 4, cap4), E = Math.max(x.R, effortOf(t) || 0, 0.25);
+      const keep = x.late === "none" ? 1 : x.late === "penalty" ? Math.min(1, latePenOf(t) * 3) : x.late === "free" ? 0.05 : 0.5;
+      return h >= 0.25 ? {x, h, v: y => x.W * Math.min(y, bigShort) / E * keep, kind: "short"} : null;
+    }
+    if (x.dl !== 1 && !(squeezed > 0.01)) return null;
+    if (t.xs) {
+      if (eveReady(x) >= EVE_READY || !(x.W >= EVE_RIVAL_W)) return null;
+      const h = Math.min(Math.floor(Math.min(x.R, cramOf(x)) * 4 + 1e-9) / 4, cap4);
+      // (study pays less the closer it is to done: the hours at stake are its last ones, and once most of it is done they add less
+      // than the first ones did, so they're worth what the last hours add on a curve of diminishing returns, never more than
+      // their even share)
+      const E = Math.max(h, Number(t.xs.eff) || x.R), S = Math.min(x.R, squeezed > 0.01 ? squeezed : x.R), r0 = Math.max(0, 1 - S / E);
+      const gain = y => Math.min(Math.min(y, S) / E, studyCurve(r0 + Math.min(y, S) / E) - studyCurve(r0));
+      return h >= 0.25 ? {x, h, v: y => x.W * gain(y) * STUDY_GAIN, kind: "exam"} : null;
+    }
+    // (an online quiz due tomorrow is work like the rest: one taken in class is fixed, and was left out above)
+    if (t.prepFor) return null;
+    // the time before it's due tomorrow: none before an afternoon deadline on a day of classes
+    const before = t.time && t.time < "15:00" && schoolDay ? 0 : Math.max(0, x.A - th);
+    const need = Math.min(x.R, Math.ceil((x.R - before) * 4 - 1e-9) / 4), h = Math.min(need, cap4);
+    const v = x.late === "none" ? x.W : x.late === "penalty" ? x.W * latePenOf(t) : x.late === "free" ? x.W * 0.05 : x.W * 0.5;
+    return h >= 0.25 ? {x, h, v: y => v * y / need, kind: "work"} : null;
+  }).filter(Boolean);
+  /* Against tonight's exam study (or tomorrow's work), work due now that can't be finished tonight takes what fits, for what
+     those hours are worth:
+     - when the week ahead has room to finish it afterwards, only the late days they save (an hour now is an hour less of it
+       later), so a project that's late either way doesn't outbid studying for tomorrow's test
+     - when it doesn't, what hasn't been done by the end is never handed in: those hours earn their share of its marks
+     Work that does fit tonight is valued as before, the marks lost by waiting a day. With nothing else wanting tonight, the
+     due-now work is ranked as it always was. */
+  // Due-now work put off for an exam's study a few days away doesn't come back tomorrow: tomorrow is the same contest, so it waits
+  // until the exam is past (the exam day itself goes to the exam), and loses a late day for each day until then (Ben's 5% photo assignment, due the Monday before a
+  // Wednesday midterm, went 4 days late a day at a time)
+  const exDl = rivals.reduce((m, r) => r.kind === "exam" ? Math.max(m, r.x.dl) : m, 0);
+  if (exDl >= 2) tier.forEach(x => {
+    const days = exDl - Math.max(0, x.dl) + 1, pen = latePenOf(x.t);
+    if (days < 2 || x.closesToday || !(x.late === "penalty" || x.late === "unknown") || !(pen > 0)) return;
+    x.stake = Math.min(x.W * (x.late === "unknown" ? 0.5 : 1), x.stake * days);
+  });
+  const after7 = cum[Math.min(8, cum.length - 1)] - day[0], perDay = Math.max(0.25, after7 / 7);
+  const fitR = tier.reduce((s, x) => s + (x.R <= cap4 ? x.R : 0), 0), partH = Math.floor(Math.max(0.25, cap4 - fitR) * 4 + 1e-9) / 4;
+  const loadWeek = Object.values(info).reduce((s, y) => s + (!y.dead && !y.fixed && y.R > 0 && (y.past || y.dl <= 7) ? y.R : 0), 0);
+  const part = x => {
+    if (!rivals.length || x.R <= cap4) return {x, h: x.R, v: x.stake};
+    const h = Math.min(partH, cap4), E = Math.max(x.R, effortOf(x.t) || 0, 0.25), even = x.stake * h / x.R;
+    if (x.late === "free") return {x, h, v: even};
+    if (x.late === "none") return {x, h, v: Math.max(even, x.W * h / E)};
+    const finishes = after7 - (loadWeek - x.R) >= x.R - h;
+    return {x, h, v: Math.max(even, finishes ? x.W * latePenOf(x.t) * h / perDay : x.W * h / E)};
+  };
+  // (tonight's share of a rival can be any number of quarter hours up to what it could take, so a 15-minute post due
+  // tonight still fits beside a few hours of study or of a big piece of work that's short of time)
+  const sizes = [];
+  rivals.forEach((r, j) => { for (let y = 0.25; y <= r.h + 1e-9; y += 0.25) sizes.push({x: r.x, h: y, v: r.v(y), g: j, r}); });
+  const pool = tier.map(part).concat(sizes);
+  const keep = keepMost(pool, th);
+  sizes.forEach((p, k) => { if (!keep.has(tier.length + k)) return; const x = p.x; x.tier = true; x.rival = p.r.kind; x.stake = p.v; x.cut = x.dueMs; });
+  // what tonight was weighed for is what each kept task gets tonight: the first one doesn't take the time the rest won it with
+  if (rivals.length) pool.forEach((p, i) => { if (keep.has(i)) p.x.keepH = p.h; });
+  // (what tonight finishes goes first, earliest cut-off first; a slice of overdue or due-today work that tonight can't finish
+  // doesn't beat its cut-off whatever the order, so it waits behind the rest that was kept)
+  const keptP = pool.filter((p, i) => keep.has(i)), fin = p => p.h >= p.x.R - 0.01, late = p => !fin(p) && (p.x.past || p.x.dl === 0);
+  // (when neither piece's deadline, or next late day, comes in the next few hours, doing one first loses nothing on the other:
+  // both are in by then. So the one that saves the most marks for its hours goes first, in case the evening runs short. Jake's
+  // 0.8% reading notes went ahead of a workbook worth twice as much that loses 20% a day, and a 0.3% homework due at 10 AM
+  // ahead of a 12.5% paper already late, only because their deadlines fell a few hours apart. A deadline later tonight still
+  // goes first.)
+  const nextCut = x => x.cut > nowMs ? x.cut : x.cut + Math.ceil((nowMs - x.cut) / 864e5 + 1e-9) * 864e5;
+  const perH = p => p.v / Math.max(0.25, p.h), calm = (a, b) => fin(a) === fin(b) && Math.min(nextCut(a.x), nextCut(b.x)) > nowMs + 3 * 36e5;
+  const kept = keptP.sort((a, b) => (late(a) - late(b)) || (fin(b) - fin(a)) || (calm(a, b) ? perH(b) - perH(a) : 0) || a.x.cut - b.x.cut).map(p => p.x), left0 = tier.filter((x, i) => !keep.has(i)).sort((a, b) => b.stake - a.stake);
+  // the due-now work that tonight's exam study (or tomorrow's work) left out, for Do This Next to say why
+  const rivalKept = kept.filter(x => x.rival);
+  if (rivalKept.length) left0.forEach(x => { x.lostTo = rivalKept[0]; });
   const tierShort = left0.length > 0;
   // Scores: 3000 + a place for what is kept, 2000 + a place for the rest due now (Do This Next reads these bands)
   kept.forEach((x, i) => { x.score = 3000 + Math.max(1, 900 - i * 10 + Math.min(9, x.score / 100)); x.tierKeep = tierShort; });
@@ -16250,7 +16616,35 @@ function computeFocusNow(){
   /* Short of time: when the work due by some date can't all fit before it, the tasks that give the fewest marks for the time
      go last, and the plan says which */
   let drop = null;
-  {
+  // (When you usually finish work after it's due, there's less time than the plan's daily hours say: what's been getting done
+  // is what there is. Then the week's work is weighed against half those hours, and when it doesn't fit, what's let go is
+  // the work that saves the fewest marks for its hours, until the rest fits. It's still on the list, after the rest of the week's work, so a 0.5% problem set
+  // that takes two hours doesn't take the evening from a 1% quiz that takes half an hour.)
+  const tight = !!(accOf() && accOf().behind && accOf().behind()), TIGHT_F = 0.5;
+  if (tight) {
+    const wk = byDue.map(t => info[t.id]).filter(x => x.R > 0 && !x.dead && !x.fixed && (x.past || x.dl <= 7));
+    const crs = wk.filter(x => !x.past && x.L - x.A * TIGHT_F >= 0.5), cr = crs[crs.length - 1];
+    if (cr) {
+      // (late rules don't make work cheap to let go here: work handed in late still needs its hours, later, when the week is no
+      // emptier. The hours that can be freed are those of work given up, and giving it up costs all its marks)
+      const win = wk.filter(x => x.eff <= cr.eff), keepOf = () => 1;
+      const val = x => x.W * keepOf(x) / Math.max(0.25, x.R);
+      // (work due later today is weighed too: when the week can't all be done, a 0.5% set due tonight that takes an hour and a
+      // half is the one to give up for a 1% quiz due in two days. Not overdue work, nor what was kept over it for tonight)
+      // (an online quiz that can be taken now is work like the rest; one in class isn't in the week's list at all)
+      const work = win.filter(x => !x.t.xs && !x.t.prepFor && !x.past && !x.rival && !!shownWeight(x.t));
+      const avg = work.reduce((s2, x) => s2 + x.W * keepOf(x), 0) / Math.max(0.25, work.reduce((s2, x) => s2 + x.R, 0)), out = [];
+      let over = cr.L - cr.A * TIGHT_F;
+      work.filter(x => val(x) < avg * 0.75).sort((a, b) => val(a) - val(b)).forEach(x => { if (over > 0.01) { out.push(x); over -= x.R; } });
+      const rest = win.filter(x => !x.tier && !out.includes(x) && !(x.t.xs && x.score < 1)).reduce((m, x) => Math.min(m, x.score), Infinity);
+      out.forEach(x => {
+        if (x.tier) { x.tier = false; x.tierKeep = x.tierSkip = false; x.keepH = undefined; x.score = 1; }
+        x.score = Math.min(x.score * 0.75, rest < Infinity ? rest * 0.9 : x.score); x.drop = true;
+      });
+      if (out.length) drop = {by: cr.t.due, short: cr.L - cr.A * TIGHT_F, items: out};
+    }
+  }
+  if (!tight) {
     const cr = byDue.map(t => info[t.id]).find(x => x.behind >= 0.5 && !x.past && !x.dead);
     if (cr) {
       // Leave for last the work worth clearly fewer marks per hour than the rest, lowest first, until the rest fits
@@ -16266,11 +16660,18 @@ function computeFocusNow(){
   // Work due before an exam, or later on the exam day, comes before studying for it (as Exam Mode says), so a big study
   // estimate can't take all of today
   // (Exam Prep's own sessions too: a session for an exam doesn't outrank graded work due before that exam)
+  // (Not tonight's study that already won its place among the work due now, and not by work worth far less than an exam
+  // you're behind on: a 2% lab report doesn't hold back studying for a 15% test you haven't started. Work whose weight
+  // isn't known isn't taken to be small.)
+  // (Due in the next 3 days, or later but needing most of the time there is before it: a take-home exam due the day before
+  // a final, with hours of work, can't wait behind the final's study.)
+  // (Work let go because you usually finish after the due date and the week is short doesn't hold the study back either. Work
+  // that only looks short of time still does: Dana's 3% no-late quiz lost its hour to final-exam study, and wasn't taken.)
   Object.values(info).forEach(x => {
     const exT = x.t.xs ? x.t : prepExam(x.t);
-    if (!exT || x.R <= 0) return;
-    const exEnd = dueDate(Object.assign({}, exT, {time: ""})).getTime();
-    const cap = Object.values(info).filter(y => !y.t.xs && !prepExam(y.t) && !y.dead && !y.fixed && y.R > 0 && y.dl <= 3 && y.dueMs <= exEnd).reduce((m, y) => Math.min(m, y.score), Infinity);
+    if (!exT || x.R <= 0 || x.rival) return;
+    const exEnd = dueDate(Object.assign({}, exT, {time: ""})).getTime(), gap = x.t.xs ? 1 - eveReady(x) : 0;
+    const cap = Object.values(info).filter(y => !y.t.xs && !prepExam(y.t) && !y.dead && !y.fixed && y.R > 0 && (y.dl <= 3 || (y.own || 0) >= 0.75) && y.dueMs <= exEnd && !(y.drop && tight) && !(gap > 0 && shownWeight(y.t) && y.W * 3 < x.W * gap)).reduce((m, y) => Math.min(m, y.score), Infinity);
     if (x.score >= cap) { x.score = cap * 0.97; x.afterWork = true; }
   });
   for (let pass = 0; pass < 3; pass++) {
@@ -16287,6 +16688,11 @@ function computeFocusNow(){
     else if ((MILESTONE(x.t.type) && !x.fixed ? remoteOpens(x.t) : x.t.start) > today && x.t.status === "todo" && x.rho < 0.9 && !x.unblocks) later.push(x);
     else ranked.push(x);
   });
+  // With nothing else to work on today, studying for the next exam doesn't wait for its planned start: it's a head start
+  if (!ranked.some(x => x.R > 0 && !x.dead && !x.fixed)) {
+    const next = later.filter(x => x.t.xs && x.R > 0 && x.dl <= 21).sort((a, b) => a.dueMs - b.dueMs)[0];
+    if (next) { later.splice(later.indexOf(next), 1); next.headStart = true; ranked.push(next); }
+  }
   ranked.sort((a, b) => b.score - a.score);
   deadlineGuard(ranked, x => x, "score");
   ranked.sort((a, b) => b.score - a.score);
@@ -16295,9 +16701,13 @@ function computeFocusNow(){
     const t = x.t, R = x.R;
     let n = 0, flat = 0;
     x.capToday = null; x.lightEve = false;
-    if (R > 0 && !x.dead && t.xs && x.dl <= 1) {
-      // The day before an exam: light review only, then sleep (sleep after studying helps you remember it; a late night costs more than it gains)
+    if (R > 0 && !x.dead && t.xs && x.dl <= 1 && (eveReady(x) >= EVE_READY || !(x.W >= EVE_RIVAL_W))) {
+      // The day before an exam you're ready for (or a small quiz): light review only, then sleep (sleep after studying helps you remember it; a late night costs more than it gains)
       n = flat = Math.min(R, LIGHT_EVE); x.capToday = LIGHT_EVE; x.lightEve = true;
+    }
+    else if (R > 0 && !x.dead && t.xs && x.dl <= 1) {
+      // ...and one you aren't: tonight is the last chance to study, so it gets real time (still stopping in time to sleep)
+      n = flat = Math.min(R, cramOf(x)); x.capToday = cramOf(x); x.cramEve = true;
     }
     else if (R > 0 && !x.dead && t.xs) {
       // Studying for an exam is spread over the days before the day before it, which is kept light
@@ -16323,6 +16733,7 @@ function computeFocusNow(){
       }
       n = Math.min(R, n); flat = Math.min(R, flat);
     }
+    if (x.keepH > 0) x.capToday = x.capToday == null ? x.keepH : Math.min(x.capToday, x.keepH);
     x.need = n > 0 ? Math.max(0.25, Math.ceil(n * 4) / 4) : 0;
     x.needFlat = flat > 0 ? Math.max(0.25, Math.ceil(flat * 4) / 4) : 0;
   });
@@ -16357,8 +16768,11 @@ function computeFocusNow(){
     else if (x.past) r.push([100, luD ? `Overdue. Late submissions close ${fmtDate(luD)}${luT && luT !== "23:59" ? " at " + fmtTime(luT) : ""}` : `Overdue by ${-x.dl} day${x.dl === -1 ? "" : "s"}`]);
     else if (!t.dueFor && !t.xs) r.push([x.dl <= 1 ? 90 : 60 - x.dl, x.dl === 0 ? (t.time ? `Due at ${fmtTime(t.time)} today` : "Due today") : x.dl === 1 ? "Due tomorrow" : `Due in ${x.dl} days`]);
     if (x.past && !x.dead && x.late !== "free" && x.R > 0) r.push([97, penTxt]);
-    if (x.tierKeep) r.push([96, "Not everything due now fits in today's time, and finishing this saves the most marks"]);
-    if (x.tierSkip) r.push([96, x.R > th + 0.01 ? "It can't be finished today, so what can be finished today comes first" : "Not everything due now fits in today's time, and the others save more marks"]);
+    if (x.rival === "exam") { if (x.tierKeep) r.push([96, "Not everything due now fits in today's time, and studying tonight saves more marks"]); }
+    else if (x.rival === "work") r.push([96, "It won't fit in the time before it's due tomorrow, so it needs time tonight"]);
+    else if (x.rival === "short") r.push([96, "It's already short of time before it's due, and it's worth more than what's due now, so it gets tonight"]);
+    else if (x.tierKeep) r.push([96, "Not everything due now fits in today's time, and finishing this saves the most marks"]);
+    if (x.tierSkip) r.push([96, x.lostTo ? `Not everything fits in today's time, and ${x.lostTo.t.xs ? x.lostTo.t.title.replace(/^Study for /, "studying for ") + (x.lostTo.dl === 1 ? " tomorrow" : ` (${x.lostTo.dl} days away)`) : x.lostTo.t.title} saves more marks` : x.R > th + 0.01 ? "It can't be finished today, so what can be finished today comes first" : "Not everything due now fits in today's time, and the others save more marks"]);
     if (x.lightEve) {}
     else if (x.behind >= 0.5 && !x.past && !x.tier) r.push([95, `About ${fmtHM(x.behind)} short of time before this is due, counting everything due first`]);
     else if (x.own >= 1 && !x.past) r.push([93, x.dl === 0 && t.time ? `It needs more time than is left before ${fmtTime(t.time)}, so start now` : "It needs more time than you have left before it's due, so start now"]);
@@ -16371,7 +16785,16 @@ function computeFocusNow(){
     if (t.xs) {
       const ex = state.tasks[t.xs.id] || {}, L = t.xs.lead, why = [L.risk ? (L.risk === "watch" ? "the course is close to its pass mark" : "the course is below its pass mark") : "", L.p < 0.75 ? readyWords(L.from, L.p) : ""].filter(Boolean);
       r.push([85, `${ex.type || "Exam"} ${x.dl === 1 ? "tomorrow" : `in ${x.dl} days`}${ex.time ? " at " + fmtTime(ex.time) : ""}, in person. Study starts ${L.days} days before it${why.length ? " because " + why.join(" and ") : ""}${x.dl < L.days ? ", so it's already under way" : ""}`]);
+      // (readiness that says more than the plan takes from it: say why the study is still there)
+      if (L.p >= 0.6 && L.cut != null && L.p - L.cut >= 0.25) {
+        const w = readyWords(L.from, L.p);
+        r.push([83, w.charAt(0).toUpperCase() + w.slice(1) + (L.from === "feel" ? ", but how ready you feel is a rough guide, so most of the study stays planned until a practice quiz or flashcards show it"
+          : ", but that's from a little practice so far, so some of the study stays planned until more quizzes or flashcards show the same")]);
+      }
+      if (x.headStart) r.push([87, "Nothing else needs your time today, so this is a head start on studying"]);
       if (x.lightEve) r.push([86, "Light review only today (30 minutes at most), then stop early and sleep: a good night's sleep helps you remember more than a late night"]);
+      if (x.cramEve) r.push([86, x.alloc > 0 ? `You're behind on studying for it, so tonight counts: up to ${fmtHM(Math.min(x.R, cramOf(x)))} of study, then get some sleep`
+        : "You're behind on studying for it, but tonight goes to work due now: this week has no room to finish it later, so it saves more marks"]);
       if (x.afterWork) r.push([84, "Work due before the exam (or later that day) comes first, then the rest of today's time goes to studying"]);
     }
     { const xr = MILESTONE(t.type) ? examReadiness(t) : t.xs && state.tasks[t.xs.id] ? examReadiness(state.tasks[t.xs.id]) : null;
@@ -16435,6 +16858,8 @@ function planGapWhy(F){
   return why;
 }
 // For tests: the plan as the app sees it right now
+// For tests: a task's estimate, what's left, the range shown and where the estimate came from
+window.__sbEst = id => { const t = state.tasks[id]; if (!t) return null; const L = leftInfo(t), le = localEstimate(t); return {E: effortOf(t), h: L.h, lo: L.lo, hi: L.hi, range: leftRange(t), local: le.hours, basis: le.basis}; };
 window.__sbPlan = () => { focusStale(); const F = computeFocus(), n = nextUp(F); const pick = x => ({id: x.t.id, title: x.t.title, due: x.t.due, start: x.t.start || "", score: Math.round(x.score), alloc: x.alloc, need: x.need, R: x.R, W: x.W, late: x.late, dead: !!x.dead, past: !!x.past, fixed: !!x.fixed, tier: !!x.tier, drop: !!x.drop, reasons: x.reasons});
   const first = Object.entries(F.slotsBy || {}).map(([id, l]) => ({id, s: Math.min(...l.map(z => z.s))})).sort((a, b) => a.s - b.s)[0];
   return {th: F.th, thSet: F.thSet, doneToday: F.doneToday, gapWhy: F.gapWhy, day: F.day.slice(0, 5), ranked: F.ranked.map(pick), later: F.later.map(x => x.t.id), laterRows: F.later.map(pick), blocked: F.blocked.map(x => x.t.id), firstSlot: first ? first.id : "", busyAhead: F.busyAhead, drop: F.drop ? {by: F.drop.by, ids: F.drop.items.map(x => x.t.id)} : null, next: n ? {id: n.x.t.id, why: n.why, mins: n.mins, ai: n.ai, study: !!n.study} : null, est: id => localEstimate(state.tasks[id])}; };
@@ -17482,25 +17907,53 @@ function courseGradeSide(c){
     ${gn.pct != null ? `<div class="c2-big">${esc(gn.fmt(gn.pct))}${gn.letter ? `<span class="c2-letter">${esc(gn.letter)}</span>` : ""}</div><div class="prog"><span class="track"><i style="width:${Math.min(100, gn.marked).toFixed(0)}%"></i></span></div>` : ""}
     <p class="mini" style="margin:6px 0 10px">${esc(gn.line)}</p>${(n => n ? `<p class="mini w-est" style="margin:-4px 0 10px" title="${esc(WEIGHT_GUESS_TIP)}">Uses ${n === 1 ? "1 estimated weight" : n + " estimated weights"}. Check them in Grades.</p>` : "")(courseTasks(c).filter(weightGuessed).length)}${SBGRADES.goalHtml ? SBGRADES.goalHtml(c) : ""}<button class="btn small" data-act="course-tab" data-id="grades">See Grades</button></section>`;
 }
-// Reading pace on a course page: one field, shown once the course has a reading with pages (or a pace was set)
+// Time on a course page: reading pace (once the course has a reading with pages, or a pace was set) and the time the course takes
+// out of class a week (the syllabus's, else 2 hours a credit, until the student sets their own). Both feed the course's estimates.
 function coursePaceHtml(c){
-  const own = Number(c.readPace) > 0 ? Number(c.readPace) : 0;
-  if (!own && !courseTasks(c).some(t => Number(t.pages) >= 1)) return "";
-  const P = window.SBACC && SBACC.paceFor ? SBACC.paceFor(c.id) : {mpp: own || PACE_DEFAULT, n: 0, set: own};
-  const note = P.n ? `Learned from ${P.n} finished reading${P.n === 1 ? "" : "s"}${own ? " since you set it" : ""}. Readings with pages use it for their time.`
-    : own ? "Your setting. Readings with pages use it for their time, and your focus time on them fine-tunes it." : "Readings with pages use it for their time. It learns from your focus time on finished readings.";
-  return `<section class="c2-card2 c2-box c2-pace" aria-label="Reading pace">
-    <label class="c2-pace-row" for="cPace"><span class="c2-pace-l">Reading pace:</span><input type="number" id="cPace" data-pace="${esc(c.id)}" min="0.5" max="20" step="any" inputmode="decimal" value="${esc(fmtPace(P.mpp))}" aria-describedby="cPaceNote"><span>min a page</span></label>
-    <p class="mini" id="cPaceNote">${esc(note)}</p></section>`;
+  const own = Number(c.readPace) > 0 ? Number(c.readPace) : 0, read = own || courseTasks(c).some(t => Number(t.pages) >= 1);
+  const w = c.workload || {}, wk = Number(c.weekHours) > 0 ? Number(c.weekHours) : 0, credits = Number(c.credits) > 0 ? Number(c.credits) : Number(w.credits) || 0;
+  const said = w.perWeek && Number(w.perWeek.lo) > 0 ? (w.perWeek.lo === w.perWeek.hi ? String(w.perWeek.lo) : `${w.perWeek.lo}-${w.perWeek.hi}`) : credits ? String(2 * credits) : "";
+  const work = wk || w.perWeek || w.perItem || credits || courseTasks(c).some(t => !MILESTONE(t.type));
+  if (!read && !work) return "";
+  let rows = "", notes = [];
+  if (read) {
+    const P = window.SBACC && SBACC.paceFor ? SBACC.paceFor(c.id) : {mpp: own || PACE_DEFAULT, n: 0, set: own};
+    rows += `<label class="c2-pace-row" for="cPace"><span class="c2-pace-l">Reading pace:</span><input type="number" id="cPace" data-pace="${esc(c.id)}" min="0.5" max="20" step="any" inputmode="decimal" value="${esc(fmtPace(P.mpp))}" aria-describedby="cPaceNote"><span>min a page</span></label>`;
+    notes.push(P.n ? `Learned from ${P.n} finished reading${P.n === 1 ? "" : "s"}${own ? " since you set it" : ""}.` : own ? "Reading pace is your setting; your focus time on readings fine-tunes it." : "Reading pace learns from your focus time on finished readings.");
+  }
+  if (work) {
+    rows += `<label class="c2-pace-row" for="cWeek"><span class="c2-pace-l">Out of class:</span><input type="number" id="cWeek" data-week="${esc(c.id)}" min="0" max="60" step="any" inputmode="decimal" value="${wk ? esc(String(wk)) : ""}" placeholder="${esc(said)}" aria-describedby="cPaceNote"><span>hours a week</span></label>`;
+    const q = w.quote ? `Your syllabus: "${String(w.quote).slice(0, 140)}${String(w.quote).length > 140 ? "…" : ""}"` : "";
+    notes.push(wk ? "Your hours a week size this course's assignments." : q ? q + " Estimates for this course use it." : said ? `About ${said} hours a week is usual for ${credits} credit${credits === 1 ? "" : "s"}. Set your own if the course runs heavier or lighter.` : "If this course runs heavier or lighter than usual, set the hours it takes you a week.");
+  }
+  return `<section class="c2-card2 c2-box c2-pace" aria-label="Time for this course">${rows}
+    <p class="mini" id="cPaceNote">${esc(notes.join(" "))}${w.quote && !wk ? ` <button type="button" class="link-btn" data-act="wl-clear" data-id="${esc(c.id)}">Not right?</button>` : ""}</p></section>`;
 }
 // A new pace is the course's own from now on (earlier readings stop counting; later ones keep fine-tuning it). Undo puts the old one back
 document.addEventListener("change", e => {
-  const el = e.target; if (!el || !el.dataset || !el.dataset.pace) return;
+  const el = e.target; if (!el || !el.dataset) return;
+  if (el.dataset.week) {
+    const c = state.courses[el.dataset.week]; if (!c) return;
+    const raw = String(el.value).trim(), v = raw === "" ? 0 : Math.round(Number(raw) * 2) / 2;
+    if (raw !== "" && !(v >= 0.5 && v <= 60)) { toast("Pick from 0.5 to 60 hours a week, or leave it empty"); el.value = Number(c.weekHours) > 0 ? String(c.weekHours) : ""; return; }
+    if (v === (Number(c.weekHours) || 0)) return;
+    const after = clone(c); if (v) after.weekHours = v; else delete after.weekHours;
+    applyChanges([{kind: "course", id: c.id, after}], v ? `Out of class: ${v} hours a week` : "Out-of-class hours cleared");
+    return;
+  }
+  if (!el.dataset.pace) return;
   const c = state.courses[el.dataset.pace]; if (!c) return;
   const v = Math.round(Number(el.value) * 10) / 10;
   if (!(v >= 0.5 && v <= 20)) { toast("Pick a pace from 0.5 to 20 minutes a page"); el.value = fmtPace(readPace(c.id)); return; }
   if (v === readPace(c.id) && Number(c.readPace) > 0) return;
   applyChanges([{kind: "course", id: c.id, after: Object.assign(clone(c), {readPace: v, readPaceAt: Date.now()})}], `Reading pace: ${fmtPace(v)} min a page`);
+});
+// What the syllabus said about time, misread or not true for this student: drop it (undo brings it back)
+document.addEventListener("click", e => {
+  const b = e.target && e.target.closest && e.target.closest('[data-act="wl-clear"]'); if (!b) return;
+  const c = state.courses[b.dataset.id]; if (!c || !c.workload) return;
+  const after = clone(c); delete after.workload;
+  applyChanges([{kind: "course", id: c.id, after}], "Syllabus hours removed from estimates");
 });
 // The student's own decks and notes for a course
 function courseDecksHtml(c){
@@ -22795,6 +23248,8 @@ function importSheet(courseId, file){
   function show(text, from, pre, lead){
     const r = pre || SY.parse(text, todayISO());
     if (!r.rules && text) r.rules = SY.gradeRules(text);
+    // what the syllabus says about time: credits, hours a week, hours per assignment (estimates for the course use it)
+    if (!r.workload && text && typeof parseWorkload === "function") r.workload = parseWorkload(text);
     result = r;
     const cs = coursesArr();
     const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -22925,12 +23380,14 @@ function importSheet(courseId, file){
       const nc = {id: uid(), created: Date.now(), name, code: val("icCode"), instructor: val("icInstr"), schedule: val("icSched"), room: val("icRoom"), office: val("icOffice"), meetings: aiMeetings(val("icSched") === result.course.schedule, val("icOffice") === result.course.office, val("icRoom")) || parseMeetings(val("icSched"), "Lecture", val("icRoom")).concat(parseMeetings(val("icOffice"), "Office Hours")),
         color: COLORS.find(x => !used.includes(x)) || COLORS[used.length % COLORS.length], notes: "", links: result.course.links.slice(0, 8)};
       if (rules) nc.grading = {rules};
+      if (result.workload && Object.keys(result.workload).length) nc.workload = Object.assign({src: "syllabus"}, result.workload);
       cid = nc.id;
       changes.push({kind:"course", id: nc.id, after: nc});
     } else if ($("#impFill").checked) {
       const ex = clone(state.courses[cid]), c = result.course;
       let changed = false;
       [["instructor","instructor"],["schedule","schedule"],["room","room"],["office","office"],["code","code"]].forEach(([k, s]) => { if (!ex[k] && c[s]) { ex[k] = c[s]; changed = true; } });
+      if (!ex.workload && result.workload && Object.keys(result.workload).length) { ex.workload = Object.assign({src: "syllabus"}, result.workload); changed = true; }
       if (!(ex.meetings || []).length) { const ms = aiMeetings(true, true, ex.room || c.room) || parseMeetings(c.schedule, "Lecture", ex.room || c.room).concat(parseMeetings(c.office, "Office Hours")); if (ms.length) { ex.meetings = ms; changed = true; } }
       const have = new Set((ex.links || []).map(l => l.url));
       const add = c.links.filter(l => !have.has(l.url));
@@ -25810,7 +26267,7 @@ function finishQuiz(){
   const f = ui.fc; f.done = true;
   const byDeck = {};
   f.qs.forEach((q, i) => { const b = byDeck[q.deckId] = byDeck[q.deckId] || {score: 0, total: 0}; b.total++; if (f.ans[i] && f.ans[i].correct) b.score++; });
-  const changes = Object.entries(byDeck).map(([id, r]) => { const d = clone(state.decks[id]); if (!d) return null; d.quizzes = d.quizzes.concat({at: Date.now(), score: r.score, total: r.total}).slice(-20); return {kind: "deck", id, after: d}; }).filter(Boolean);
+  const changes = Object.entries(byDeck).map(([id, r]) => { const d = clone(state.decks[id]); if (!d) return null; d.quizzes = d.quizzes.concat({at: Date.now(), score: r.score, total: r.total, deck: id}).slice(-20); return {kind: "deck", id, after: d}; }).filter(Boolean);
   applyChanges(changes, null);
   const sc = Object.values(byDeck).reduce((a, r) => a + r.score, 0), tot = Object.values(byDeck).reduce((a, r) => a + r.total, 0);
   if (tot > 0 && sc / tot >= 0.8) { try { celebrate("check"); } catch (e) {} }
@@ -43258,7 +43715,7 @@ function mk(d){
   // a reading with pages keeps no hours of its own: its time comes from the pages and the course's reading pace (localEstimate)
   const pages = !MILESTONE(type) && Number(d.pages) >= 1 ? Math.min(5000, Math.round(Number(d.pages))) : 0;
   let hours = MILESTONE(type) ? null : (isNum(d.hours) && d.hours !== null ? Number(d.hours) : null);
-  if (hours === null && !MILESTONE(type) && !pages) { try { hours = localEstimate({type, courseId: d.courseId || "", difficulty: "med", title: d.title}).hours; } catch (e) {} }
+  // with no hours given, none are stored: the estimate stays live (localEstimate), so it improves as your pace is learned
   const t = newTask({title: String(d.title).trim().slice(0, 200), type, courseId: d.courseId || "", due, time: d.time || "", start, hours: hours == null ? null : hours, weight: d.weight || null,
     priority: type === "Exam" ? "high" : d.priority || "med", link: d.link || "", notes: d.notes || "", reading: String(d.reading || "").slice(0, 200)});
   if (pages) t.pages = pages;
@@ -50949,6 +51406,56 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     });
     return m;
   }
+  /* A task's share of its category for planning. The grade splits a category over the items entered so far, which is right for
+     the marks you have; but when work is added as it's announced ("Unit 4 Test" with the rest of the term's tests still to come),
+     that split makes each item look far bigger than it is ("40% of your grade" for one of four tests). So a category that is a
+     series (two or more items alike, or numbered past 1) is split over the items it should have by the end of the term: those
+     entered so far, scaled by how much of the term their due dates cover. Needs the term's dates (Last Class set on a course).
+     Final, points-split and one-off categories keep the grade's own split, and so does a category with work from the school
+     site (its list is the site's, so the split is exact). {w, est} or null. */
+  function termDates(c){
+    const ok = d => d && isDate(d.from) && isDate(d.until) && d.until > d.from;
+    if (ok(c.classDates)) return c.classDates;
+    return coursesArr().map(x => x.classDates).find(ok) || null;
+  }
+  function expectedCount(its, term, today, oneCatW){
+    const n = its.length;
+    if (!n || !term || today > term.until) return n;
+    // a number in the title, also run into a word ("Quiz wk2", "HW 2b", "Lab #3"): a numbered item, even number 1, is one of a
+    // series still to come ("Lab Report 1" says a Lab Report 2 is coming)
+    const keys = {}, nums = its.map(t => { const m = /(?:^|\D)(\d{1,2})(?!\d)/.exec(String(t.title || "")); return m ? Number(m[1]) : 0; });
+    its.forEach(t => { const k = seriesKey(t); if (k.length >= 3) keys[k] = (keys[k] || 0) + 1; });
+    // (and work that comes again and again by its nature: labs and quizzes, homework, worksheets, journals, responses, readings
+    // and discussions, even named by topic, as in "Lab Report: Stoichiometry")
+    const recurs = t => t.type === "Lab" || t.type === "Quiz" || /\b(labs?|quiz(zes)?|homework|hw|worksheets?|workbook|journal|responses?|reflections?|problem\s*sets?|p-?sets?|discussions?|readings?|reading\s+notes|vocab)\b/i.test(String(t.title || ""));
+    const last = its.reduce((m, t) => isDate(t.due) && t.due > m ? t.due : m, "");
+    const len = dayDiff(term.from, term.until), covered = last ? Math.max(14, dayDiff(term.from, last)) : 0;
+    if (!Object.values(keys).some(v => v >= 2) && !nums.some(x => x >= 1) && !its.some(recurs)) {
+      // A lone piece of work in a big category, due before the term is well under way, is likely the first of the category's
+      // items, not all of it: an English course's "Projects 50%" with only the first essay entered in week 7 (a 12.5% essay
+      // shown as 50% took the evenings before tests from a student's study). Counted as one of two, and shown as an estimate.
+      // A test, or work due late in the term, is taken as the whole category, as a final project usually is.
+      const t = its[0];
+      return n === 1 && last && oneCatW >= 20 && !MILESTONE(t.type) && !/\b(midterm|mid-term|final)\b/i.test(String(t.title || "")) && covered < len * 0.6 ? 2 : n;
+    }
+    if (!last) return n;
+    return covered >= len * 0.85 ? n : Math.max(n, Math.min(n * 4, Math.round(n * len / covered)));
+  }
+  function catPlan(t){
+    try {
+      const c = t && t.courseId && !t.prepFor ? courseOf(t.courseId) : null, cats = c ? catsOf(c) : [];
+      if (!cats.length) return null;
+      gradeShare(t);
+      const e = EFFW.get(t.id); if (!e || e.how !== "cat") return null;
+      const k = cats.find(x => x.cat === e.cat);
+      if (!k || k.by === "pts" || e.cat === "Final") return {w: e.w, est: false};
+      const its = allTasks().filter(x => x.courseId === c.id && !x.prepFor && !isXc(x) && !excused(x) && catKey(x, cats) === e.cat);
+      // Work that comes from the school site is the site's own list (and weights): it's exact, never an estimate
+      if (lmsOf(t) || its.some(x => lmsOf(x))) return {w: e.w, est: false};
+      const n = its.length, exp = expectedCount(its, termDates(c), todayISO(), Number(k.w) || 0);
+      return exp > n ? {w: e.w * n / exp, est: true, n: exp} : {w: e.w, est: false};
+    } catch (err) { return null; }
+  }
   // a points course says so once, above its marks, instead of counting "estimated weights"
   // Weights over 100%: said in the warning style, with the question that usually explains it (extra credit)
   const overNote = gr => gr.wAll > 100.5 ? `<div class="w-est-note gr-over-note" role="note"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg><span><b>Weights add up to ${fmtW(gr.wAll)}.</b> A course is out of 100%, so for now each item is scaled down to fit. Is some of it extra credit? <span class="gr-over-acts"><button type="button" class="btn small" data-act="g-xc" data-id="${esc(gr.c.id)}">Yes, Some Is Extra Credit</button><button type="button" class="btn small" data-act="${gr.cats.length ? "g-course-set" : "g-xc-fix"}" data-id="${esc(gr.c.id)}">No, Fix the Weights</button></span></span></div>` : "";
@@ -51928,7 +52435,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   // a syllabus's breakdown by type, as Grade Settings' category weights (01-syllabus keeps it on the course to offer there)
   window.SBGRADES.catsFrom = catsFrom;
   // a task's share from its course's category weights (Grade Settings), or null when the course has none or the task's type isn't one
-  window.SBGRADES.catShare = t => { try { const c = t && t.courseId && !t.prepFor ? courseOf(t.courseId) : null; if (!c || !catsOf(c).length) return null; gradeShare(t); const e = EFFW.get(t.id); return e && e.how === "cat" ? e.w : null; } catch (e) { return null; } };
+  window.SBGRADES.catShare = t => { const p = catPlan(t); return p ? p.w : null; };
+  // the same with whether it's an estimate: {w, est} (est: split over the items the category is expected to have by the end of term)
+  window.SBGRADES.catPlan = catPlan;
   // excused work (left out of the grade) and work that can't be handed in any more (counted as 0), for other modules
   window.SBGRADES.excused = excused; window.SBGRADES.closed = closed; window.SBGRADES.latePenFor = latePenFor;
   window.SBGRADES.snapCount = ids => ids.filter(id => { const c = state.courses[id]; return c && (!!c.dropped || courseGrade(c).current != null); }).length;
@@ -86045,6 +86554,186 @@ var SOUNDS_HOOK = hook;
 
   window.SBMATES = {courseCard, refresh: () => refresh(true), state: () => S, T: {cmPayload, cmSig}};
 })();
+/* ===== module: 97-classtimes.js ===== */
+/* Class Times: how long an assignment took classmates in the same school site course, shared anonymously.
+   A student who turns it on shares the time they measured on finished assignments (a timer, or minutes they logged), and their
+   estimates start from how long it took the class (the median of 5 or more others) in place of the typical time for the kind.
+   Their own pace is still applied on top. The server side is supabase-classtimes.sql.
+   Off: shown only while the app switch class_times (app_flags) is true, and then only once the student turns it on. */
+(() => {
+  /*CT-START*/
+  const CT_FIELDS = ["bs", "cv", "bb", "md", "sg", "gc"];
+  // The school site's ids for one assignment: {platform, origin, ou, item}, or null when it isn't from a synced course
+  function ctItem(t, course, payload){
+    if (!t || !course) return null;
+    const p = (payload || [])[0];
+    if (!p) return null;
+    const L = t[p.platform], item = L && L.key != null ? String(L.key).trim() : "";
+    if (!item || item.length > 160) return null;
+    return {platform: p.platform, origin: p.origin, ou: p.ou, item};
+  }
+  // The minutes this student measured on a finished task, or 0: logged minutes, or a full timer run (10 minutes or more, the
+  // checklist finished, and at least half the estimate: a timer stopped early isn't a whole time)
+  function ctMinutes(t, est){
+    if (!t || t.status !== "done") return 0;
+    const meas = Number(t.focusMin) || 0, act = Number(t.actualMin) || 0, ck = t.checklist || [], allDone = !ck.length || ck.every(i => i.done);
+    let m = 0;
+    if (act > 0 && act >= meas) m = act;
+    else if (meas >= 10 && allDone && !(est > 0 && meas / 60 < 0.5 * est)) m = meas;
+    return m >= 3 && m <= 2400 ? Math.round(m) : 0;
+  }
+  // How a class time moves the guess: the class median, pulled a little toward the typical time for the kind
+  // (5 classmates: about 70% the class; 20: about 90%)
+  const CT_K = 2;
+  const ctBlend = (h, ct) => Math.exp((ct.n * Math.log(ct.p50) + CT_K * Math.log(h)) / (ct.n + CT_K));
+  /*CT-END*/
+
+  const stub = () => window.__sbGroupsStub || null;
+  const cli = () => { const s = stub(); return s ? s.client : (typeof sbActive === "function" && sbActive() ? sb : null); };
+  const uidNow = () => { const s = stub(); return s ? (s.user && s.user.id) || "" : (typeof sbUser !== "undefined" && sbUser ? sbUser.id : ""); };
+  const missingFn = e => { const m = String((e && (e.message || e.details)) || ""), c = String((e && e.code) || ""); return ["42883", "PGRST202", "42P01"].includes(c) || /Could not find the function|schema cache|does not exist/i.test(m); };
+  const clean = e => String((e && (e.message || e.details)) || e || "").replace(/^SB_[A-Z0-9_]+:\s*/, "").slice(0, 200) || "Something went wrong. Try again.";
+  async function call(name, args){
+    const c = cli(); if (!c) throw new Error("Sign in to Studyboard first.");
+    let r; try { r = await c.rpc(name, args || {}); } catch (e) { throw Object.assign(new Error("Couldn't reach Studyboard. Check your connection and try again."), {net: true}); }
+    if (r && r.error) { const err = new Error(clean(r.error)); err.raw = String(r.error.message || ""); err.setup = missingFn(r.error); throw err; }
+    return r ? r.data : null;
+  }
+  // The switch: app_flags.class_times must be true (it's false until the feature is launched)
+  const flagOn = () => window.__sbClassTimesOn === true || !!(window.SBFLAGS && SBFLAGS.on("class_times"));
+  const live = () => flagOn() && !!cli();
+
+  const S = {uid: "", me: null, at: 0, busy: null, setup: false, lookAt: 0, sendAt: 0};
+  const LSK = k => "studyboard:ct:" + k + ":" + uidNow();
+  const lsGet = k => { try { return JSON.parse(localStorage.getItem(LSK(k)) || "null"); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(LSK(k)); else localStorage.setItem(LSK(k), JSON.stringify(v)); } catch (e) {} };
+  let CACHE = null, SENT = null;   // {taskId: {n, p25, p50, p75, at}} (minutes); {taskId: minutes sent}
+  const cache = () => CACHE || (CACHE = lsGet("cache") || {});
+  const sent = () => SENT || (SENT = lsGet("sent") || {});
+  const HOUR = 36e5, FRESH = 12 * HOUR, MISS = 2 * 24 * HOUR;
+
+  function reset(){ Object.assign(S, {uid: uidNow(), me: null, at: 0, busy: null, setup: false, lookAt: 0, sendAt: 0}); CACHE = null; SENT = null; }
+  const courseOf = t => (typeof coursesArr === "function" ? coursesArr() : []).find(c => c && c.id === t.courseId) || null;
+  const payload = c => (window.SBMATES && SBMATES.T && c ? SBMATES.T.cmPayload([c]) : []);
+  const itemFor = t => { const c = t && t.courseId ? courseOf(t) : null; return c ? ctItem(t, c, payload(c)) : null; };
+  const tasksNow = () => typeof allTasks === "function" ? allTasks() : (typeof state !== "undefined" && state.tasks) || [];
+
+  // What the estimate uses: hours, for a task 5 or more classmates timed (only while sharing is on)
+  function classTime(t){
+    if (!t || !t.id || !S.me || !S.me.share || !flagOn()) return null;
+    const x = cache()[t.id];
+    if (!x || !(x.n >= 5) || !(x.p50 > 0)) return null;
+    return {n: x.n, p25: x.p25 / 60, p50: x.p50 / 60, p75: x.p75 / 60};
+  }
+
+  // Send measured times for finished assignments not sent yet (or whose time changed)
+  async function sendDone(){
+    const done = [], SD = sent(), since = Date.now() - 120 * 864e5;
+    tasksNow().forEach(t => {
+      if (!t || t.status !== "done" || (Number(t.doneAt) || 0) < since) return;
+      let est = 0; try { const P = priorEstimate(t); est = P && P.h; } catch (e) {}
+      const m = ctMinutes(t, Number(t.estH) || Number(t.hours) || est), it = m ? itemFor(t) : null;
+      if (it && SD[t.id] !== m) done.push({id: t.id, m, x: Object.assign({minutes: m}, it)});
+    });
+    for (let i = 0; i < done.length; i += 50) {
+      const part = done.slice(i, i + 50);
+      await call("classtimes_submit", {p_items: part.map(d => d.x)});
+      part.forEach(d => { SD[d.id] = d.m; });
+      lsSet("sent", SD);
+    }
+  }
+  // Ask for the class's times for open assignments not asked lately
+  async function lookOpen(){
+    const C = cache(), now = Date.now(), ask = [];
+    tasksNow().forEach(t => {
+      if (!t || t.status === "done" || !t.id) return;
+      const x = C[t.id]; if (x && now - x.at < (x.n ? FRESH : MISS)) return;
+      const it = itemFor(t); if (it) ask.push(Object.assign({ref: String(t.id).slice(0, 80)}, it));
+    });
+    if (!ask.length) return false;
+    let changed = false;
+    for (let i = 0; i < ask.length; i += 200) {
+      const part = ask.slice(i, i + 200), got = {};
+      ((await call("classtimes_lookup", {p_items: part})) || []).forEach(r => { if (r && r.ref) got[r.ref] = r; });
+      part.forEach(q => {
+        const r = got[q.ref], was = C[q.ref], v = r ? {n: Number(r.n) || 0, p25: Number(r.p25) || 0, p50: Number(r.p50) || 0, p75: Number(r.p75) || 0, at: now} : {n: 0, at: now};
+        if (!was || was.n !== v.n || was.p50 !== v.p50) changed = true;
+        C[q.ref] = v;
+      });
+    }
+    // keep the cache small: entries for tasks that are gone
+    const ids = new Set(tasksNow().map(t => t && t.id)); Object.keys(C).forEach(k => { if (!ids.has(k)) delete C[k]; });
+    lsSet("cache", C);
+    return changed;
+  }
+  function refresh(force){
+    if (!live() || S.setup) return Promise.resolve();
+    if (S.uid !== uidNow()) reset();
+    if (S.busy) return S.busy;
+    if (!force && S.at && Date.now() - S.at < 10 * 60000) return Promise.resolve();
+    S.busy = (async () => {
+      let changed = false;
+      try {
+        const was = S.me && S.me.share;
+        S.me = (await call("classtimes_me")) || {share: false, band: null};
+        if (S.me.share) {
+          try { await sendDone(); } catch (e) { if (e.setup) throw e; }
+          try { changed = await lookOpen(); } catch (e) { if (e.setup) throw e; }
+        }
+        if (!!was !== !!S.me.share) changed = true;
+      } catch (e) { if (e.setup) S.setup = true; }
+      finally { S.at = Date.now(); S.busy = null; }
+      if (changed) { if (window.SBACC && SBACC.bust) SBACC.bust(); scheduleRender(); }
+    })();
+    return S.busy;
+  }
+
+  /* Settings */
+  function sheet(){
+    if (!cli()) { toast("Sign in to Studyboard first."); return; }
+    if (!S.me) { refresh(true).then(() => S.me && sheet()); return; }
+    const on = !!S.me.share, n = Object.values(cache()).filter(x => x && x.n >= 5).length;
+    openSheet(`<div class="sheet ct-sheet">${head("Class Times")}<div class="sheet-body">
+      <p style="margin:0">${on ? "<b>On.</b> " : ""}Your time estimates start from how long assignments actually took classmates in the same course. Your own pace is still applied.</p>
+      <ul class="mates-points">
+        <li><b>Give to get.</b> You share the time you measured on finished assignments (a timer or minutes you logged) from courses synced from your school site.</li>
+        <li><b>Anonymous.</b> Nobody sees your time or your name. Only the middle of 5 or more classmates' times is ever shown.</li>
+        <li><b>No titles.</b> Studyboard keeps a scrambled code for each assignment, not its name, your course or your school site.</li>
+        <li><b>Off anytime.</b> Turning it off deletes every time you shared, right away.</li>
+      </ul>
+      ${on ? `<p class="mini" style="margin:0">${n ? `${n} of your open assignment${n === 1 ? " has" : "s have"} class times now.` : "No assignment has 5 classmates' times yet. It fills in as more classmates finish."}</p>` : ""}</div>
+      <div class="sheet-foot">${on ? `<button type="button" class="btn danger" id="ctOff">Turn Off</button><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`
+        : `<button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" id="ctOn">Turn On</button>`}</div></div>`);
+    const b = $(on ? "#ctOff" : "#ctOn"); if (b) b.addEventListener("click", () => setShare(!on, b));
+  }
+  async function setShare(v, b){
+    if (b) b.disabled = true;
+    if (v && window.SBUNAME && SBUNAME.ageReady) { const ok = await SBUNAME.ageReady().catch(() => true); if (!ok) { if (b) b.disabled = false; return; } }
+    try {
+      await call("classtimes_set_share", {p_on: v});
+      S.me = Object.assign({}, S.me, {share: v});
+      if (!v) { CACHE = {}; SENT = {}; lsSet("cache", null); lsSet("sent", null); }
+      if (typeof dlg !== "undefined" && dlg.open) dlg.close();
+      toast(v ? "Class Times is on." : "Class Times is off. The times you shared were deleted.");
+      if (window.SBACC && SBACC.bust) SBACC.bust();
+      scheduleRender();
+      if (v) refresh(true);
+    } catch (e) {
+      if (b) b.disabled = false;
+      toast(e.setup ? srvSetup("Class Times", "classtimes.sql") : /SB_AGE_NEEDED/.test(e.raw || "") ? "Add your birthday first, then try again." : e.message);
+    }
+  }
+
+  /* Wiring */
+  hook("act", act => { if (act !== "ct-settings") return false; sheet(); return true; });
+  hook("menu", () => live() && !S.setup && S.me ? `<button data-act="ct-settings" data-group="account"><span>Class Times<span class="sub">${S.me.share ? "On: estimates from how long classmates took" : "Off: estimates from how long classmates took"}</span></span></button>` : "");
+  // a task finished: send its time soon (a short wait, so a timer's last minutes are in)
+  hook("changed", changes => { if (!live() || !S.me || !S.me.share) return; if ((changes || []).some(c => c && c.kind === "task" && c.after && c.after.status === "done")) setTimeout(() => refresh(true), 3000); });
+  setInterval(() => { if (!live() || S.setup || document.hidden) return; if (S.uid !== uidNow() || Date.now() - S.at > 30 * 60000) refresh(); }, 60000);
+  setTimeout(() => { if (cli() && window.SBFLAGS) SBFLAGS.refresh(); setTimeout(() => { if (live()) refresh(); }, 1500); }, 5000);
+
+  window.SBCT = {classTime, blend: ctBlend, refresh: () => refresh(true), sheet, state: () => S, T: {ctItem, ctMinutes, ctBlend}};
+})();
 /* ===== module: 97-groups-nudge.js ===== */
 /* Study Groups, easier to find on phones and tablets */
 (() => {
@@ -88782,6 +89471,66 @@ const ACC = (() => {
     return out;
   }
   const wsum = a => a.reduce((s, x) => s + x.w, 0);
+  /* Personal pace: how this student's real time compares with the starting estimate for the kind of work (prior(t) ->
+     {h, g}). Every finished task with a measurement counts, hours typed or not: the time said ("it took 1h 20m"), the Focus
+     timer or logged time, else a tap ("quicker / about right / longer") against the estimate shown when it was asked (estH).
+     A timer that covers under half the estimate was likely left off for part of the work: it only says the task took at least
+     that long (lb), so it can pull an estimate up but never down (see floors). */
+  function paceSamples(tasks, now, prior, o){
+    o = o || {}; const hl = o.halfLife || 90, out = [];
+    (tasks || []).forEach(t => {
+      if (!t || t.status !== "done" || t.prepFor || isMs(t.type) || Number(t.pages) >= 1 || bornDone(t)) return;
+      let P = null; try { P = prior(t); } catch (e) { P = null; }
+      if (!P || !(P.h > 0)) return;
+      const meas = Number(t.focusMin) || 0, act = Number(t.actualMin) || 0, ck = t.checklist || [], allDone = !ck.length || ck.every(i => i.done);
+      const ref = Number(t.estH) > 0 ? Number(t.estH) : Number(t.hours) > 0 ? Number(t.hours) : P.h, part = meas / 60 < 0.5 * ref;
+      let mins = 0, w = 0;
+      if (act > 0 && act >= meas) { mins = act; w = 0.8; }
+      else if (meas >= 10 && allDone && !(part && FEEL[t.feel])) { mins = meas; w = part ? 0.5 : 1; }
+      else if (FEEL[t.feel]) { mins = Math.max(meas, ref * 60 * FEEL[t.feel]); w = 0.4; }
+      else return;
+      const when = Number(t.doneAt) || Number(t.created) || now, age = Math.max(0, (now - when) / 864e5);
+      w *= Math.max(0.2, Math.pow(0.5, age / hl));
+      out.push({r: clamp(mins / 60 / P.h, 0.2, 5), w, g: P.g || "other", kk: P.kk || P.g || "other", c: t.courseId || "", at: when, lb: !(act > 0 && act >= meas) && !FEEL[t.feel] && part});
+    });
+    return out;
+  }
+  // A partial timer is a floor: it counts only where it says more than the rest of your history does (a slow student who forgets
+  // to start the timer isn't taken to be fast); where it's below what's learned it adds nothing
+  function floors(S){
+    const full = (S || []).filter(x => !x.lb), part = (S || []).filter(x => x.lb);
+    return full.concat(part.filter(x => x.r > paceFit(full, x.g, x.kk, x.c).f).map(x => Object.assign({}, x, {lb: false})));
+  }
+  // log factor of a group, pulled toward its parent's: {m, n weight}
+  const LOGLIM = 1.4;
+  const lfit = (a, prior, K) => { const n = a.reduce((s, x) => s + x.w, 0); return {m: (a.reduce((s, x) => s + x.w * clamp(Math.log(x.r), -LOGLIM, LOGLIM), 0) + K * prior) / (n + K), n}; };
+  const FACTOR_LIM = [0.4, 2.5], PACE_SD = 0.3, PACE_TYPICAL = 2, PACE_PULL = 1.5;
+  // The factor for one kind of work in a group (and a course), and how widely this student's tasks land around it:
+  // all your work, then the group (writing, problem sets...), then the kind (lab reports), each pulled toward the one above
+  // when it has little to go on; then how this course runs next to that. {f, n, level, lo, hi}
+  function paceFit(S, g, kk, c){
+    S = S || [];
+    // the overall pace: each group (problem sets, writing...) has a vote of up to 3, with 3 more for "typical", so one kind of
+    // work with many samples (a weekly online homework you're slow at) doesn't set the pace for everything else
+    const groups = {}; S.forEach(x => { (groups[x.g] = groups[x.g] || []).push(x); });
+    let gv = 0, gs = 0; Object.values(groups).forEach(a => { const f0 = lfit(a, 0, 1), c = Math.min(f0.n, 3); gv += c * f0.m; gs += c; });
+    // (two votes for "typical" and a pull of 1.5 toward the level above: about 80% of the way to your own pace after two tasks
+    // of a kind, which is what the spread of real paces against the scatter of single tasks supports)
+    const G = {m: gs ? gv / (gs + PACE_TYPICAL) : 0, n: S.reduce((s, x) => s + x.w, 0)}, gm = {}, km = {};
+    const grp = x => gm[x] != null ? gm[x] : (gm[x] = lfit(S.filter(y => y.g === x), G.m, PACE_PULL).m);
+    const kin = (x, gx) => km[x] != null ? km[x] : (km[x] = lfit(S.filter(y => y.kk === x), grp(gx), PACE_PULL).m);
+    const lg = x => clamp(Math.log(x.r), -LOGLIM, LOGLIM), fitOf = x => kin(x.kk, x.g);
+    const inG = S.filter(x => x.g === g), inK = inG.filter(x => x.kk === kk), inC = c ? inG.filter(x => x.c === c) : [];
+    const adj = inC.length >= 2 ? inC.reduce((s, x) => s + x.w * (lg(x) - fitOf(x)), 0) / (inC.reduce((s, x) => s + x.w, 0) + 3) : 0;
+    const m = kin(kk, g) + adj, level = inC.length >= 2 ? "course" : inK.length ? "kind" : inG.length ? "group" : S.length ? "global" : "none";
+    // spread: the scatter of each task around its own kind's factor, with a typical 0.3 (in log terms) until there's enough
+    // to go on, plus what's still unsure about the factor itself
+    const n = S.reduce((s, x) => s + x.w, 0), ss = S.reduce((s, x) => s + x.w * Math.pow(lg(x) - fitOf(x), 2), 0);
+    const sd = Math.sqrt((ss + 3 * PACE_SD * PACE_SD) / (n + 3)), nG = inG.length ? inG.reduce((s, x) => s + x.w, 0) : G.n, unsure = PACE_SD * Math.sqrt(2 / (nG + 2));
+    const sdT = Math.sqrt(sd * sd + unsure * unsure);
+    return {f: r2(clamp(Math.exp(m), FACTOR_LIM[0], FACTOR_LIM[1])), n: S.length, nGroup: inG.length, level, lo: r2(clamp(Math.exp(-1.2 * sdT), 0.5, 0.9)), hi: r2(clamp(Math.exp(1.3 * sdT), 1.1, 2.2))};
+  }
+
   function wmed(a){
     if (!a.length) return 1;
     const s = a.slice().sort((x, y) => x.r - y.r), half = wsum(s) / 2; let c = 0;
@@ -88922,7 +89671,10 @@ const ACC = (() => {
     const prior = E * (1 - p);
     if (!(p > 0) || !(h >= 0.25)) return prior;
     const pace = Math.min(h * (1 - p) / p, 3 * Math.max(prior, 0.25));
-    const w = clamp(p, wMin || 0, 0.9);
+    // (the pace is only as good as the time tracked: with well under half the hours the share done implies, only part of the
+    // time was tracked, and the estimate counts for more; "almost done" after 2 tracked hours of a 10-hour project isn't 15 minutes)
+    const told = clamp(h / Math.max(0.25, p * E) / 0.5, 0, 1);
+    const w = clamp(p, wMin || 0, 0.9) * told;
     return w * pace + (1 - w) * prior;
   }
   // Time spent with nothing marked done: up to the plan, the plan less the time; past it, the time left grows toward your long end and beyond
@@ -88972,7 +89724,7 @@ const ACC = (() => {
     });
     return {mpp: Math.round(p * 10) / 10, n, skipped};
   }
-  return {pageSample, pageSamples, pace, entry, entries, parseDur, samples, wmed, shrink, global, ratio, velocity, lateness, bins, peakOf, minutesByDay, minutesByCourse, workedDays, study, planned, weekOf, FEEL, clamp, dayOf, spread, paced, over, left, saidLeft, SAID, SPREAD};
+  return {paceSamples, paceFit, floors, pageSample, pageSamples, pace, entry, entries, parseDur, samples, wmed, shrink, global, ratio, velocity, lateness, bins, peakOf, minutesByDay, minutesByCourse, workedDays, study, planned, weekOf, FEEL, clamp, dayOf, spread, paced, over, left, saidLeft, SAID, SPREAD};
 })();
 /*ACC-END*/
 
@@ -88982,12 +89734,15 @@ const on = () => cfg().adjust !== false;
 const LS_ASK = "studyboard:acc:ask", LS_TICKS = "studyboard:acc:ticks", LS_PEND = "studyboard:acc:pend";
 const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
-let MEMO = {k: "", S: [], vel: null, late: null, ratios: {}};
+let MEMO = {k: "", S: [], P: [], vel: null, late: null, ratios: {}};
 function memo(){
   const k = [state.updated || 0, todayISO(), on() ? 1 : 0, dailyHours()].join("|");
   if (MEMO.k !== k) {
     const now = Date.now(), tasks = allTasks(), S = on() ? ACC.samples(tasks, now) : [], g = ACC.global(S);
-    MEMO = {k, S, g, ratios: {}, vel: on() ? ACC.velocity(tasks, now, dailyHours(), {ratio: g.r}) : null, late: on() ? ACC.lateness(tasks, now) : null};
+    const P0 = on() && typeof priorEstimate === "function" ? ACC.floors(ACC.paceSamples(tasks, now, priorEstimate)) : [];
+    // a remembered "how long these usually take you" stands in until 3 measured times of that kind replace it
+    const P = P0.concat(usualSamples().filter(u => P0.filter(x => x.kk === u.kk).length < 3));
+    MEMO = {k, S, g, P, ratios: {}, vel: on() ? ACC.velocity(tasks, now, dailyHours(), {ratio: g.r}) : null, late: on() ? ACC.lateness(tasks, now) : null};
   }
   return MEMO;
 }
@@ -88997,13 +89752,25 @@ function ratioInfo(t){
   return M.ratios[key] || (M.ratios[key] = ACC.ratio(M.S, t.type || "Other", t.courseId || ""));
 }
 const ratioFor = t => ratioInfo(t).r;
+// Your pace on work like this next to the starting estimate (see ACC.paceSamples): {f, n, level, lo, hi}
+const PACE_NONE = {f: 1, n: 0, nGroup: 0, level: "none", lo: 0.65, hi: 1.5};
+function paceFactor(t){
+  if (!on() || !t || typeof paceGroup !== "function") return Object.assign({}, PACE_NONE);
+  const M = memo(), g = paceGroup(t), kk = paceKind(t), key = "f|" + g + "|" + kk + "|" + (t.courseId || "");
+  return M.ratios[key] || (M.ratios[key] = ACC.paceFit(M.P, g, kk, t.courseId || ""));
+}
+const typedHours = t => isNum(t.hours) && Number(t.hours) > 0 && !(Number(t.pages) >= 1);
 // How far tasks like this one land from the usual, as a share (the default when there's too little history, or when learning is off)
 function spreadFor(t){
+  if (t && !t.xs && !t.prepFor && !typedHours(t) && !MILESTONE(t.type)) { const f = paceFactor(t); return {lo: f.lo, hi: f.hi, n: f.n}; }
   const M = memo(); if (!on() || !t) return Object.assign({}, ACC.SPREAD);
   const key = "s|" + (t.type || "Other");
   return M.ratios[key] || (M.ratios[key] = ACC.spread(M.S, t.type || "Other"));
 }
 const capScale = () => { const v = memo().vel; return on() && v && v.ok ? v.scale : 1; };
+// You usually finish work after it's due (half or more of 10 or more), or nearly always on the day it's due or later (3 in 4
+// of 6 or more): the hours the plan counts are more than you have
+const behind = () => { const L = memo().late; return !!(on() && L && (L.n >= 10 && L.med < 0 || L.n >= 6 && L.share >= 0.75)); };
 const wkScale = d => { const v = memo().vel; return on() && v && v.ok ? (v.wk[parse(d).getDay()] || 1) : 1; };
 const startNudge = t => { const L = memo().late; return on() && L && L.nudge > 1 && t && !MILESTONE(t.type) ? L.nudge : 1; };
 // "labs", "assignments", "BIO210 labs"
@@ -89119,12 +89886,15 @@ function chipHtml(c){
     return `<span class="acc-q">${esc(tr("acc.which", "Which task was that for?"))} <span class="mini">${esc(fmtMins(c.min))}</span></span><span class="acc-opts">${opts}</span><button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
   }
   if (c.kind === "left") return leftChipHtml(c);
+  if (c.kind === "usual") return usualChipHtml(c);
   if (c.kind === "learned") return `<span class="acc-q acc-note">${esc(c.text)}</span><button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
   const t = state.tasks[c.id], title = short(t ? t.title : "", 30);
   const q = (k, en) => { const [a, b] = tr(k, en, {title: "\u0001"}).split("\u0001"); return b == null ? esc(a) : `${esc(a)}<span class="acc-t">${esc(title)}</span>${esc(b)}`; };
   const lbl = (k, en, ks, ens) => `<span class="acc-l">${esc(tr(k, en))}</span><span class="acc-s" aria-hidden="true">${esc(tr(ks, ens))}</span>`;
   if (c.exact) return `<span class="acc-q">${q("acc.exactQ", "How long did “{title}” take?")}</span><span class="acc-opts"><label class="acc-own"><span class="sr">${esc(tr("acc.exactLbl", "Time spent, like 45m or 1h 30m"))}</span><input type="text" id="accExact" inputmode="text" autocomplete="off" maxlength="12" placeholder="${esc(tr("acc.exactPh", "e.g. 1h 30m"))}" data-noenter></label><button type="button" class="acc-opt primary" data-act="acc-exact-save">${esc(tr("acc.save", "Save"))}</button><button type="button" class="acc-opt" data-act="acc-feel-back">${esc(tr("acc.back", "Back"))}</button></span><button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
-  return `<span class="acc-q">${q("acc.tookQ", "How long did “{title}” take?")}</span><span class="acc-opts"><button type="button" class="acc-opt" data-act="acc-feel" data-v="q">${lbl("acc.quicker", "Quicker than I thought", "acc.quickerShort", "Quicker")}</button><button type="button" class="acc-opt" data-act="acc-feel" data-v="r">${esc(tr("acc.right", "About right"))}</button><button type="button" class="acc-opt" data-act="acc-feel" data-v="l">${esc(tr("acc.longer", "Longer"))}</button><button type="button" class="acc-opt link" data-act="acc-exact">${lbl("acc.exact", "Exact Time", "acc.exactShort", "Exact")}</button></span><button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
+  // the plan it's measured against, so "quicker" and "longer" mean the same thing to the student and to the app
+  const planned = c.estH > 0 ? ` <span class="mini">${esc(tr("acc.planned", "Planned {h}", {h: fmtHM(Math.max(0.25, c.estH))}))}</span>` : "";
+  return `<span class="acc-q">${q("acc.tookQ", "How long did “{title}” take?")}${planned}</span><span class="acc-opts"><button type="button" class="acc-opt" data-act="acc-feel" data-v="q">${lbl("acc.quicker2", "Quicker than planned", "acc.quickerShort", "Quicker")}</button><button type="button" class="acc-opt" data-act="acc-feel" data-v="r">${esc(tr("acc.right", "About right"))}</button><button type="button" class="acc-opt" data-act="acc-feel" data-v="l">${esc(tr("acc.longer", "Longer"))}</button><button type="button" class="acc-opt link" data-act="acc-exact">${lbl("acc.exact", "Exact Time", "acc.exactShort", "Exact")}</button></span><button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
 }
 function askState(){ return Object.assign({askedLast: false, streak: 0, skip: 0}, lsGet(LS_ASK, {})); }
 function chipDismiss(){
@@ -89145,24 +89915,66 @@ function showPending(){
   if (!opts.length) { lsSet(LS_PEND, null); return; }
   chipShow({kind: "which", min: p.min, at: p.at, opts}, 0);
 }
-// A task was just finished with no tracked time
+// A task was just finished with no tracked time, or a timer that ran for well under the estimate: how long did it take?
+// Every time while there's little to go on (under 12 measured tasks), then every other time; dismissing it backs off.
 function maybeAskTook(t, batch){
-  if (!on() || batch > 1 || !t || MILESTONE(t.type) || t.prepFor || !(Number(t.hours) > 0)) return;
-  if ((Number(t.focusMin) || 0) >= MIN_EARLY || Number(t.actualMin) > 0 || t.feel) return;
+  if (!on() || batch > 1 || !t || MILESTONE(t.type) || t.prepFor) return;
+  if (Number(t.actualMin) > 0 || t.feel) return;
   if (t.created && t.doneAt && t.doneAt - t.created < 60000) return;
-  const a = askState();
-  if (a.askedLast) { a.askedLast = false; lsSet(LS_ASK, a); return; }
+  let E = 0; try { E = typeof effortOf === "function" ? effortOf(t) : Number(t.hours) || 0; } catch (e) { E = Number(t.hours) || 0; }
+  if (!(E > 0)) return;
+  const fm = Number(t.focusMin) || 0;
+  if (fm >= MIN_EARLY && fm >= E * 60 * 0.6) return;
+  const a = askState(), few = memo().P.length < 12;
+  if (a.askedLast && !few) { a.askedLast = false; lsSet(LS_ASK, a); return; }
   if (a.skip > 0) { a.skip--; lsSet(LS_ASK, a); return; }
   if (chip && chip.kind === "which") return;
   a.askedLast = true; lsSet(LS_ASK, a);
-  chipShow({kind: "took", id: t.id}, 30000);
+  chipShow({kind: "took", id: t.id, estH: Math.round(E * 100) / 100}, 30000);
 }
 function answerTook(patch, msg){
   const c = chip, t = c && state.tasks[c.id]; if (!t) { chipHide(); return; }
   const a = askState(); a.streak = 0; a.skip = 0; lsSet(LS_ASK, a);
   chipHide();
-  applyChanges([{kind: "task", id: t.id, after: Object.assign(clone(t), patch)}], msg || tr("acc.noted", "Thanks, noted"));
+  // the estimate shown when asked, so "quicker" or "longer" can be read against it later
+  const ref = c.estH > 0 ? {estH: c.estH} : {};
+  applyChanges([{kind: "task", id: t.id, after: Object.assign(clone(t), patch, ref)}], msg || tr("acc.noted", "Thanks, noted"));
   LEARN = null;
+}
+
+/* "How long do these usually take you?": asked once for a kind of work you have no history on, when you add one (an essay, a
+   lab report, a problem set). The answer is a first, light sample of your pace on that kind (weight USUAL_W, a little over
+   half a finished task's), so the first estimates start near your own time; finished tasks soon outweigh it. Once a day at
+   most, never for small work, never when you typed the hours yourself. */
+const LS_USUAL = "studyboard:acc:usual", USUAL_W = 0.6, USUAL_MULT = [0.5, 1, 1.5, 2.5];
+const usualOf = () => Object.assign({}, (state.settings && state.settings.accuracy && state.settings.accuracy.usual) || {});
+function usualSamples(){
+  const u = usualOf(); return Object.keys(u).map(kk => u[kk]).filter(x => x && Number(x.r) > 0 && x.g).map(x => ({r: ACC.clamp(Number(x.r), 0.2, 5), w: USUAL_W, g: x.g, kk: x.kk, c: "", at: Number(x.at) || 0, said: true}));
+}
+const pluralKind = label => { const s = String(label || "").replace(/^(an?|the)\s+/i, ""); return /s$/i.test(s) ? s : s.replace(/\b(\w+)$/, w => /(s|x|ch|sh)$/i.test(w) ? w + "es" : /[^aeiou]y$/i.test(w) ? w.slice(0, -1) + "ies" : w + "s"); };
+function maybeAskUsual(t){
+  if (!on() || !t || chip || MILESTONE(t.type) || t.prepFor || t.xs || t.gt || t.breakdownParent || typedHours(t) || Number(t.pages) >= 1 || t.status === "done") return false;
+  if (typeof priorEstimate !== "function") return false;
+  let P = null; try { P = priorEstimate(t); } catch (e) { return false; }
+  if (!P || !(P.h >= 0.5)) return false;
+  const kk = P.kk || P.g, asked = lsGet(LS_USUAL, {});
+  if (asked[kk] || usualOf()[kk] || asked._day === todayISO() || memo().P.some(x => x.kk === kk)) return false;
+  asked[kk] = todayISO(); asked._day = todayISO(); lsSet(LS_USUAL, asked);
+  chipShow({kind: "usual", id: t.id, kk, g: P.g, h: P.h, label: pluralKind(P.k ? P.k.label : t.type === "Other" ? "task" : t.type)}, 30000);
+  return true;
+}
+function usualChipHtml(c){
+  const x = `<button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
+  const opts = USUAL_MULT.map((m, i) => { const h = Math.max(0.25, Math.round(c.h * m * 4) / 4); return `<button type="button" class="acc-opt" data-act="acc-usual" data-v="${i}">${esc(fmtHM(h))}${i === USUAL_MULT.length - 1 ? "+" : ""}</button>`; }).join("");
+  return `<span class="acc-q">${esc(tr("acc.usualQ", "How long do {what} usually take you?", {what: c.label}))}</span><span class="acc-opts">${opts}<button type="button" class="acc-opt link" data-act="acc-dismiss">${esc(tr("acc.notSure", "Not Sure"))}</button></span>${x}`;
+}
+function answerUsual(i){
+  const c = chip; if (!c || c.kind !== "usual" || !(USUAL_MULT[i] > 0)) { chipHide(); return; }
+  chipHide();
+  const u = usualOf(); u[c.kk] = {r: USUAL_MULT[i], g: c.g, kk: c.kk, at: Date.now()};
+  state.settings = Object.assign({}, state.settings, {accuracy: Object.assign({}, state.settings.accuracy || {}, {usual: u})});
+  saveSettings(); LEARN = null; MEMO.k = ""; scheduleRender();
+  toast(tr("acc.usualToast", "Thanks. Estimates for {what} now start nearer your time, and learn from what you track.", {what: c.label}));
 }
 
 /* The check-in: most of the planned time is spent and the task isn't done, so how much is left? */
@@ -89182,6 +89994,34 @@ function maybeAskLeft(t){
   const m = lsGet(LS_LEFT, {}); m[t.id] = Number(t.focusMin) || 0;
   const ids = Object.keys(m); if (ids.length > 200) ids.slice(0, ids.length - 200).forEach(k => delete m[k]);
   lsSet(LS_LEFT, m);
+  chipShow({kind: "left", id: t.id}, 60000);
+  return true;
+}
+/* Big work due by tomorrow, or overdue, that the plan still thinks has a lot left: what's left is a guess when time isn't all
+   tracked (most students track some of it), and it's when it matters most, since it decides what tonight goes to. So the
+   question is asked there too, however little time is tracked: once a day for each task, and not after an answer in the last
+   two days. Overdue work the plan thinks is nearly done but that's still open a day after an answer is asked about again.
+   The task Do This Next leads with comes first. */
+const LS_LEFT_DAY = "studyboard:acc:leftDay";
+function leftCheckDue(t){
+  if (!t || t.status === "done" || MILESTONE(t.type) || t.prepFor || t.xs || t.breakdownParent || t.gt || !state.tasks[t.id] || !t.due) return false;
+  const dl = dayDiff(todayISO(), t.due), since = t.left ? Date.now() - (Number(t.left.at) || 0) : Infinity, L = leftInfo(t).h;
+  if (dl > 1 || !(planTotal(t) >= 2)) return false;
+  // (a lot thought left; or overdue a day or more, nearly used up and still open: how much is really left now?)
+  const big = L >= 1.5 && since >= 2 * 864e5, stale = dl <= -1 && L < 0.75 && since >= 864e5;
+  if (!big && !stale) return false;
+  const asked = lsGet(LS_LEFT_DAY, {})[t.id];
+  return asked !== todayISO();
+}
+let leftScanAt = 0;
+function leftScan(force){
+  if (!on() || chip || (!force && Date.now() - leftScanAt < 5 * 60000)) return false;
+  leftScanAt = Date.now();
+  let list = []; try { list = FOCUS && FOCUS.ranked ? FOCUS.ranked.slice(0, 6).map(x => x.t) : []; } catch (e) { list = []; }
+  const t = list.map(x => state.tasks[x && x.id]).find(leftCheckDue); if (!t) return false;
+  const m = lsGet(LS_LEFT_DAY, {}); m[t.id] = todayISO();
+  const ids = Object.keys(m); if (ids.length > 200) ids.slice(0, ids.length - 200).forEach(k => delete m[k]);
+  lsSet(LS_LEFT_DAY, m);
   chipShow({kind: "left", id: t.id}, 60000);
   return true;
 }
@@ -89377,6 +90217,7 @@ hook("act", (a, el) => {
   if (a === "acc-say-back") { if (chip && chip.kind === "left") { chip.say = false; chipShow(chip, 60000); } return true; }
   if (a === "acc-say-go") { sayLeft(); return true; }
   if (a === "acc-feel") { answerTook({feel: el.dataset.v}); return true; }
+  if (a === "acc-usual") { answerUsual(Number(el.dataset.v)); return true; }
   if (a === "acc-exact") { if (chip) { chip.exact = true; chipShow(chip, 0); const i = document.getElementById("accExact"); if (i) i.focus(); } return true; }
   if (a === "acc-feel-back") { if (chip) { chip.exact = false; chipShow(chip, 30000); } return true; }
   if (a === "acc-exact-save") {
@@ -89421,6 +90262,9 @@ hook("changed", changes => {
     maybeAskTook(t, fresh.length);
     if (fresh.length === 1 && !(chip && chip.kind === "took")) setTimeout(() => maybeLearned(state.tasks[t.id]), 0);
   }
+  // one task just added by hand, of a kind there's no history on: how long do these usually take you?
+  const added = changes.filter(c => c.kind === "task" && c.after && !c.before && Number(c.after.created) > 0 && Date.now() - Number(c.after.created) < 5000);
+  if (added.length === 1 && changes.length === 1) setTimeout(() => maybeAskUsual(state.tasks[added[0].id]), 400);
   // more time on a task that's past most of its plan: ask how much is left
   changes.forEach(c => {
     if (c.kind !== "task" || !c.after) return;
@@ -89429,6 +90273,7 @@ hook("changed", changes => {
     if (chip && chip.kind === "left" && c.id === chip.id && c.after.status === "done") chipHide();
   });
 });
+hook("render", () => { if (typeof ui !== "undefined" && ui.tab === "board") setTimeout(() => leftScan(false), 0); });
 hook("menu", () => {
   return `<div class="cap-row" data-group="study"><span style="flex:1;font-weight:600">${esc(tr("acc.setTitle", "Learn My Pace"))}<span class="sub">${esc(tr("acc.setSub2", "Adjust plans to how long your work really takes using time you track."))}</span></span><label class="anim-tog"><input type="checkbox" data-act="acc-toggle" ${on() ? "checked" : ""}> ${esc(tr("acc.on", "On"))}</label></div>`;
 });
@@ -89456,7 +90301,7 @@ hook("boot", () => {
 hook("focus", e => {
   if (e && e.type === "end" && e.mode === "focus" && !e.taskId && !e.courseId && e.minutes && !e.missed) pending({min: e.minutes, at: Date.now(), why: "end"});
 });
-const api = {ACC, time: SBTIME, paceFor, ratioInfo, ratioFor, spreadFor, memo, capScale, wkScale, startNudge, peak, extraBins, underBoost, explain, logTime, early, askState, maybeAskTook, maybeAskLeft, leftDue, chip: () => chip, on, howHtml, logHtml, formHint, sig: () => (on() ? 1 : 0) + "|" + capScale(), global: () => memo().g};
+const api = {bust: () => { LEARN = null; MEMO.k = ""; }, maybeAskUsual, usualSamples, ACC, time: SBTIME, paceFor, paceFactor, ratioInfo, ratioFor, spreadFor, memo, capScale, wkScale, behind, startNudge, peak, extraBins, underBoost, explain, logTime, early, askState, maybeAskTook, maybeAskLeft, leftDue, leftScan, leftCheckDue, chip: () => chip, on, howHtml, logHtml, formHint, sig: () => (on() ? 1 : 0) + "|" + capScale(), global: () => memo().g};
 window.__sbAcc = Object.assign({state: () => state, showChip: (c, ms) => chipShow(c, ms)}, api);
 return api;
 })();
@@ -89479,6 +90324,7 @@ const EXAMPREP = (() => {
   const r5 = v => Math.round(v / 5) * 5;
   const num = v => v !== null && v !== "" && v !== undefined && Number.isFinite(Number(v));
   const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+  const fmtMin = m => { m = Math.round(m / 15) * 15; const h = Math.floor(m / 60), mm = m % 60; return h && mm ? `${h}h ${mm}m` : h ? `${h}h` : `${mm}m`; };
 
   const SHAKY = {weak: 1, ok: 0.35, strong: 0};
   const REVIEWS = {weak: 3, ok: 2, strong: 1};
@@ -89709,8 +90555,9 @@ const EXAMPREP = (() => {
         let cap = info.cap == null ? intensity : Math.min(intensity, Math.floor(Number(info.cap)));
         if (info.blocked || !(cap >= 15)) { stats.blocked++; continue; }
         const heavy = !!info.crunch || (Number(info.load) || 0) >= 4;
-        if (heavy) { cap = Math.max(20, Math.round(cap * 0.6)); stats.heavy++; }
-        out.push({date: d, cap, heavy, windows: info.windows || null, used: 0, topics: [], items: []});
+        let free = info.cap == null ? Math.max(intensity, 240) : Math.floor(Number(info.cap));
+        if (heavy) { cap = Math.max(20, Math.round(cap * 0.6)); free = Math.max(cap, Math.round(free * 0.6)); stats.heavy++; }
+        out.push({date: d, cap, free, heavy, windows: info.windows || null, used: 0, topics: [], items: []});
       }
       return out;
     };
@@ -89723,6 +90570,16 @@ const EXAMPREP = (() => {
     if (inp.light !== false && days.length >= 3) lightDay = days[days.length - 1];
     const reg = days.filter(d => d !== lightDay);
     const maxT = intensity <= 60 ? 2 : MAX_TOPICS;
+    /* inp.need: the minutes of study this exam still needs (the planner's own estimate, less sessions already done). When the
+       chosen intensity can't hold it, the days take more of their free time, up to what each has, so a 22% final needing
+       10 hours doesn't get a 5-hour plan; and each topic's share grows to match (below). */
+    const need = num(inp.need) && Number(inp.need) > 0 ? Number(inp.need) : 0;
+    if (need) for (let pass = 0; pass < 3; pass++) {
+      const have = reg.reduce((s2, d) => s2 + d.cap, 0) * 0.92, short = need - have, open = reg.filter(d => d.free > d.cap);
+      if (short <= 5 || !open.length) break;
+      const each = short / 0.92 / open.length;
+      open.forEach(d => { d.cap = Math.min(d.free, Math.max(d.cap, r5(d.cap + each))); });
+    }
 
     const doneL = Array.isArray(inp.done) ? inp.done : [];
     const T0 = (inp.topics || []).filter(t => t && String(t.name || "").trim()).map((t, i) => {
@@ -89774,20 +90631,27 @@ const EXAMPREP = (() => {
       active = active.filter(t => t !== lo); dropped.push({id: lo.id, name: lo.name, reason: "time"});
     }
     const sumScore = active.reduce((s, t) => s + t.score, 0) || 1;
+    // (the topics' share of what the exam needs, less the timed runs and the light day: more minutes for each when needed)
+    const topicNeed = need - (paper ? paper.min : 0) - (paper2 ? paper2.min : 0) - lightMin, capSum = active.reduce((s2, t) => s2 + t.cap, 0) || 1;
+    const stretch = need ? clamp(topicNeed / capSum, 1, 2.5) : 1;
+    if (stretch > 1) active.forEach(t => { t.cap *= stretch; });
     active.forEach(t => { t.min = clamp(r5(t.score / sumScore * TB), t.mv, Math.max(t.mv, r5(t.cap))); });
     const nDays = reg.length + (lightDay ? 1 : 0);
     const crash = nDays <= 3 || dropped.length > 0;
 
     active.forEach(t => {
       const deck = pick(t.links, "deck"), quiz = pick(t.links, "quiz");
-      let learnMin = t.learned ? 0 : clamp(r5(t.min * 0.4), 20, 60), recapMin = clamp(r5(t.min * 0.12), 10, 20);
+      let learnMin = t.learned ? 0 : clamp(r5(t.min * 0.4), 20, r5(60 * Math.min(stretch, 1.5))), recapMin = clamp(r5(t.min * 0.12), 10, 20);
       if (t.min < learnMin + recapMin) { learnMin = t.learned ? 0 : Math.max(15, t.min - 10); recapMin = Math.max(10, Math.min(recapMin, t.min - learnMin)); }
       const restM = t.min - learnMin - recapMin;
+      const revMax = r5(40 * Math.min(stretch, 1.75));
+      // (a stretched plan adds a review when the time won't fit in the usual ones, as long as the days can hold it)
       let nRev = REVIEWS[t.conf];
+      if (stretch > 1 && restM > nRev * revMax) nRev = Math.min(nRev + 2, Math.ceil(restM / revMax), Math.max(nRev, reg.length - 2), GAPS.length);
       while (nRev > 0 && (restM / nRev < 10 || nRev > Math.floor(restM / 10))) nRev--;
-      const revMin = nRev ? clamp(r5(restM / nRev), 10, 40) : 0;
+      const revMin = nRev ? clamp(r5(restM / nRev), 10, revMax) : 0;
       const seq = t.conf === "strong" ? [quiz || favorQ ? "questions" : deck ? "cards" : "recall"] : [deck ? "cards" : "recall", "questions", favorQ ? "questions" : "teach"];
-      t.touches = {learn: learnMin, recap: recapMin, reviews: seq.slice(0, nRev).map(k => ({kind: k, min: revMin}))};
+      t.touches = {learn: learnMin, recap: recapMin, reviews: Array.from({length: nRev}, (_, k) => ({kind: seq[k % seq.length], min: revMin}))};
     });
 
     const fit = (d, t, min, floor) => {
@@ -89873,6 +90737,7 @@ const EXAMPREP = (() => {
     if (stats.blocked) warnings.push(`${plural(stats.blocked, "day")} before the exam ${stats.blocked === 1 ? "is" : "are"} blocked or too full, so no sessions there.`);
     if (stats.heavy) warnings.push(`${plural(stats.heavy, "busy day")} got shorter sessions because of other deadlines.`);
     if (restDay) warnings.push("The day before the exam is kept free as a rest day.");
+    { const got = sessions.reduce((s2, x) => s2 + x.min, 0); if (need && got < need * 0.8) warnings.push(`This plan has ${fmtMin(got)} of study, and this exam needs about ${fmtMin(need)}. There isn't more free time before it: start sooner, or free up some time.`); }
     const per = {}; sessions.forEach(s => s.topicIds.forEach(id => { const p = per[id] = per[id] || {min: 0, n: 0}; p.min += s.min; p.n++; }));
     const offers = active.filter(t => !t.links.length).map(t => ({topicId: t.id, name: t.name, text: `No material for ${t.name}: make flashcards from your notes`}));
     return {sessions, dropped, warnings, crash, offers, err: "", summary: {days: new Set(sessions.map(s => s.date)).size, minutes: sessions.reduce((s, x) => s + x.min, 0), topics: active.length, perTopic: per, restDay, light: !!lightDay, paper: paper ? paper.day.date : "", paper2: paper2 ? paper2.day.date : ""}};
@@ -90013,10 +90878,19 @@ function dayInfoFn(ex, from, to){
 }
 // a final, or an exam worth 25% or more of its course, gets a second Mock Exam 2 days before (the planner's inp.mock2)
 const mockTwice = ex => /\bfinals?\b/i.test(String(ex.title || "")) || (isNum(ex.weight) && Number(ex.weight) >= 25);
+/* The minutes of study the plan aims for: the exam's study estimate (Today's Plan's, from its kind, weight and difficulty),
+   less the sessions already done. Only at the usual intensity or more: a student who chose a lighter plan keeps it. */
+function needMinFor(ex, P, done){
+  try {
+    if (!(typeof effortOf === "function") || Number(P.intensity) < intensityDefault()) return 0;
+    const e = effortOf(Object.assign({}, ex, {status: "todo"})) * 60, got = (done || []).reduce((s, x) => s + (Number(x.min) || 0), 0);
+    return Math.max(0, Math.round(e - got));
+  } catch (e) { return 0; }
+}
 function inputFor(ex, P, topics, due){
   const today = todayISO(), done = sessionsOf(ex.id).filter(t => t.status === "done").map(t => ({topicId: t.topicId, kind: t.kind, min: minOf(t), date: t.due}));
   return {today, due, topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, pri: t.pri || "", done: t.done, links: liveLinks(t.links)})), intensity: P.intensity, style: P.style,
-    days: P.days, rest: P.rest, light: P.light, start: P.start || "", done, examTitle: ex.title, early: !!(P.lesson && P.lesson.early), favor: P.lesson && P.lesson.questions ? "questions" : "", mock2: mockTwice(ex), dayInfo: dayInfoFn(ex, today, due),
+    days: P.days, rest: P.rest, light: P.light, start: P.start || "", done, examTitle: ex.title, need: needMinFor(ex, P, done), early: !!(P.lesson && P.lesson.early), favor: P.lesson && P.lesson.questions ? "questions" : "", mock2: mockTwice(ex), dayInfo: dayInfoFn(ex, today, due),
     place: (w, items) => { try { return AVAIL.place(w, items, {cfg: availCfg()}); } catch (e) { return EXAMPREP.simplePlace(w, items); } }};
 }
 // doneOf (optional): whether to count a session as done, for the exam-day forecast's "what if" (default: whether it is done)
@@ -91342,9 +92216,12 @@ const EXAMMODE = (() => {
   function order(items, examDue, o){
     const first = [], study = [], after = [], rest = [];
     const key = studyKey(examDue, o, (items || []).filter(it => it.kind === "study").map(it => it.dueMs));
+    // On the exam day itself, work due after the exam waits until it's over, however short of time it is: only what's due
+    // before it (or already overdue) comes ahead of the last review
+    const now = o && o.now != null ? o.now : -Infinity, ahead = it => o && o.examDay ? it.dueMs <= key || it.dueMs < now : leads(it, key);
     (items || []).forEach(it => {
       if (it.kind === "study") study.push(Object.assign(it, {lane: "study"}));
-      else if (it.kind === "work" && it.inWindow && leads(it, key)) first.push(Object.assign(it, {lane: "first"}));
+      else if (it.kind === "work" && it.inWindow && ahead(it)) first.push(Object.assign(it, {lane: "first"}));
       else if (it.kind === "work" && it.inWindow) after.push(Object.assign(it, {lane: "after"}));
       else rest.push(Object.assign(it, {lane: "rest"}));
     });
@@ -91398,7 +92275,7 @@ const courseTag = t => { const c = courseOf(t.courseId); return c ? courseLabel(
 
 /* Do This Next */
 const SOON_MS = 3 * 36e5;
-const laneOpts = m => { const left = m.exam && m.exam.time ? EXAMMODE.dueMs(m.exam) - Date.now() : Infinity; return {dayEnd: EXAMMODE.dayEnd(m.exam), examDay: m.days <= 0, soon: left > 0 && left <= SOON_MS}; };
+const laneOpts = m => { const left = m.exam && m.exam.time ? EXAMMODE.dueMs(m.exam) - Date.now() : Infinity; return {dayEnd: EXAMMODE.dayEnd(m.exam), examDay: m.days <= 0, soon: left > 0 && left <= SOON_MS, now: Date.now()}; };
 // Short of time counting the other work only: the exam's own study time (Today's Plan counts it) is what this weighs against
 const riskOf = x => x.dl < 0 || (x.behindW ?? x.behind ?? 0) >= 0.5 || (x.own || 0) >= 1 || (x.rhoW ?? x.rho ?? 0) >= 0.9;
 const studyToday = t => { const d0 = new Date(); d0.setHours(0, 0, 0, 0); return (t.history || []).reduce((m, h) => { const mm = /^Focus session:? (\d+)m/.exec(h.text || ""); return mm && h.at >= d0.getTime() ? m + Number(mm[1]) : m; }, 0); };
@@ -91406,12 +92283,21 @@ const studyToday = t => { const d0 = new Date(); d0.setHours(0, 0, 0, 0); return
 function rankNext(F, scored, pool, focusLen){
   const m = current(); if (!m) return null;
   const ex = m.exam, exDue = EXAMMODE.dueMs(ex), chip = EXAMMODE.tag(ex, m.days);
+  // (once a timed exam has started there's nothing left to study for it: the plan decides what's next, not the exam that's
+  // underway or just over. Ben's card said "Study for Japan Final Exam: exam today at 11:00 AM" at 12:23, while his 15%
+  // slides due at 3:00 waited)
+  if (ex.time && Date.now() >= exDue) return null;
   const items = scored.map(y => {
     const t = y.x.t, study = t.id === ex.id || t.prepFor === ex.id;
     // Today's Plan's own "Study for" entry has no date of its own (it runs up to the exam), so it doesn't move what counts as before studying
-    return {y, id: t.id, kind: study ? "study" : EXAMMODE.isWork(t, ex) ? "work" : "other", dueMs: t.xs ? Infinity : dueDate(t).getTime(), inWindow: y.x.dl <= EXAMMODE.DAYS && !y.x.dead, risk: riskOf(y.x)};
+    return {y, id: t.id, kind: study ? "study" : EXAMMODE.isWork(t, ex) ? "work" : "other", dueMs: t.xs ? Infinity : dueDate(t).getTime(), inWindow: y.x.dl <= EXAMMODE.DAYS && !y.x.dead && !y.x.lostTo, risk: riskOf(y.x)};
   });
-  const ord = EXAMMODE.order(items, exDue, laneOpts(m));
+  let ord = EXAMMODE.order(items, exDue, laneOpts(m));
+  // What Today's Plan kept for tonight (due-now work, and the study or work that won tonight over it) keeps the plan's order
+  // and comes first: the plan already weighed it against the exam. Studying for tomorrow's test that won tonight isn't pushed
+  // behind overdue work, and the 15-minute post due tonight isn't pushed behind it either. (The last hours before a timed
+  // exam are the exception: its review comes first.)
+  if (!laneOpts(m).soon) { const kept = ord.filter(it => it.y.tier === 2).sort((a, b) => scored.indexOf(a.y) - scored.indexOf(b.y)); if (kept.length) ord = kept.concat(ord.filter(it => it.y.tier !== 2)); }
   scored.length = 0;
   ord.forEach(it => {
     scored.push(it.y);
@@ -116318,14 +117204,28 @@ var SBCLS = null;
     return {until: LAST.late, set: false};
   }
   const ended = (c, today) => { const e = endOf(c); return !!e.until && (today || todayISO()) > (e.set ? e.until : addDays(e.until, 14)); };
+  /* Late work still worth handing in just after the term ends (finals week, a portfolio due after the last class): for
+     GRACE_END days after the course ends, past-due work stays planned while late work is still taken and it's at most
+     GRACE_DUE days late (and, with a penalty a day, not yet worth nothing) */
+  const GRACE_END = 14, GRACE_DUE = 7;
+  const inGrace = (c, today) => { const e = endOf(c); return !!e.until && e.set && today <= addDays(e.until, GRACE_END); };
+  function stillTaken(t, today){
+    const lp = typeof lateOf === "function" ? lateOf(t) : "unknown";
+    if (lp === "none") return false;
+    const lu = typeof lateUntilOf === "function" ? lateUntilOf(t) : "";
+    if (lu) return lu.slice(0, 10) >= today;
+    const days = dayDiff(t.due, today);
+    if (days > GRACE_DUE) return false;
+    return !(lp === "penalty" && typeof hasLatePen === "function" && hasLatePen(t) && Number(t.latePen) / 100 * days >= 1);
+  }
   // Which open work no longer counts today: past due, in a course whose term is over (work with no course once every course is)
   function overOf(today){
     today = today || todayISO();
     const cs = coursesArr(); if (!cs.length) return null;
-    const by = {}; cs.forEach(c => { by[c.id] = ended(c, today); });
-    const all = cs.every(c => by[c.id]);
+    const by = {}, grace = {}; cs.forEach(c => { by[c.id] = ended(c, today); grace[c.id] = by[c.id] && inGrace(c, today); });
+    const all = cs.every(c => by[c.id]), anyGrace = cs.some(c => grace[c.id]);
     if (!all && !cs.some(c => by[c.id])) return null;
-    const f = t => !!t && isDate(t.due) && t.due < today && (courseOf(t.courseId) ? !!by[t.courseId] : all);
+    const f = t => !!t && isDate(t.due) && t.due < today && (courseOf(t.courseId) ? !!by[t.courseId] && !(grace[t.courseId] && stillTaken(t, today)) : all && !(anyGrace && stillTaken(t, today)));
     f.all = all; f.ended = cs.filter(c => by[c.id]);
     return f;
   }

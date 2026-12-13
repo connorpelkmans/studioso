@@ -48,3 +48,6 @@ body:has(.acc-chip:not([hidden])) #toast.show{width:min(620px,calc(100vw - 24px)
   body:has(#toast.show) .acc-chip:not([hidden]){bottom:calc(32px + var(--toast-h,44px))}
   body:has(.acc-chip:not([hidden])) #toast.show{width:min(620px,calc(100vw - 300px))}
 }
+/* while a question is up, the page can scroll its last row out from under it (the plan's footer buttons sit right where it does) */
+body:has(.acc-chip:not([hidden])){padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+@media (min-width:980px){body:has(.acc-chip:not([hidden])){padding-bottom:120px}}
