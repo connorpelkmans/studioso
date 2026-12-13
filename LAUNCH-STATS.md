@@ -80,8 +80,11 @@ On the website the button reloads the page to the newest version. The phone apps
 
 - Everyone gets a link (menu: **Invite Friends, Get Pro Free**). Group invite and shared deck links carry the same code once it's been fetched.
 - A friend counts when they make a **new** account from the link (the account must be made within 14 days of opening it), confirm their email, and **come back on another day**. A throwaway email domain (`studyboard_trial_blocked_domains`) doesn't count, and neither does your own link.
-- Every 3 friends who count add **a month of Pro's features**: the same as a "month" promo code, so no Studyboard AI and the free plan's storage. The limit is 6 months in any 365 days. The rule is `studyboard_ref_rule()`.
-- A month already in progress is extended, not replaced.
+- **Each friend who counts gives two weeks of Pro's features to both of you** (since December 2026): 14 days for the person who shared the link and 14 days for the friend who joined. It's promo Pro, the same as a "month" promo code, so **no Studyboard AI and the free plan's storage**: a reward costs you next to nothing. The inviter can earn 6 rewards (12 weeks) in any 365 days; past that, neither side gets one.
+- Time is added, never replaced: it goes after any promo time and any free weeks still running, so a friend in their first two free weeks ends up with four.
+- The friend is told once ("You joined from a friend's invite, so you both get two weeks of Pro free"), and the inviter each time a friend counts.
+- **The rule is `studyboard_ref_rule()`** in `supabase-launch.sql`: `{"need": 1, "cap": 6, "days": 14, "friendDays": 14}`. `need` is friends per reward, `cap` the inviter's rewards a year, `days` and `friendDays` what each side gets (`friendDays: 0` rewards the inviter only). The app reads the rule from the server, so changing it needs no app update. **The old rule** (3 friends for a month, inviter only) is `{"need": 3, "cap": 6, "days": 30, "friendDays": 0}`.
+- **These two files don't deploy on their own.** After changing the rule, run `supabase-launch.sql` and then `supabase-invites-hardening.sql` in the SQL Editor (the second holds the stricter versions of two functions and must run last).
 
 ### Stopping people from inviting themselves
 
@@ -96,14 +99,14 @@ A join is recorded but **never counts** when:
 | Empty accounts that never get used | A friend must make 3 or more tasks, courses, decks, notes or events, confirm their email and come back on another day, all within 30 days |
 | Throwaway email services | `studyboard_trial_blocked_domains` |
 
-What's left (someone with several real email addresses, several devices or private windows, filling each account with 3 things and coming back the next day) is a lot of work for a month of themes. The 6-months-a-year cap limits what anyone can get, and the reward includes no AI and no storage, so the most an abuser can cost you is themes.
+What's left (someone with several real email addresses, several devices or private windows, filling each account with 3 things and coming back the next day) is a lot of work for two weeks of themes. The cap of 6 rewards a year limits what anyone can get, and the reward includes no AI and no storage, so the most an abuser can cost you is themes.
 
 To check and act:
 
 ```sql
 -- inviters worth a look: most held joins first (alias, same_device)
 select * from public.studyboard_ref_review(30);
--- take back the invite months from someone who gamed it (their promo end date moves back; promo codes are untouched)
+-- take back the invite rewards from someone who gamed it (their promo end date moves back; promo codes are untouched)
 select public.studyboard_ref_revoke('someone@example.com');
 ```
 

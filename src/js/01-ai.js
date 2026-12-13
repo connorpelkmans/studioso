@@ -296,6 +296,8 @@ function aiPlatform(){
 const aiProHeaders = tok => ({Authorization: "Bearer " + tok, "X-Studyboard-Device": aiDeviceId(), "X-Studyboard-Platform": aiPlatform()});
 // On the free weeks' taste of Studyboard AI (the server says tier "trial")
 const aiProTrial = () => { try { return (aiProGet() || {}).tier === "trial"; } catch(e) { return false; } };
+// On a free tier of Studyboard AI (Starter AI, or the free weeks' taste): a small allowance, so features keep their jobs small there
+const aiProFreeTier = () => { try { const t = aiProGet(); return !!(t && t.on && (t.tier === "starter" || t.tier === "trial")); } catch(e) { return false; } };
 /* The free weeks with the taste of Studyboard AI Pro: nothing to download yet. The on-device AI is offered when the free weeks
    end (10-plan.js, trialEndPop), not on sign-up. True while the account is on its free weeks and the AI server hasn't said the taste
    is off (before its first answer too, so a new account isn't asked in its first seconds); with TRIAL_AI off the server answers

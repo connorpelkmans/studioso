@@ -463,7 +463,7 @@
     try { decks.forEach(d => { (d.quizzes || []).forEach(r => { if (r && quizPasses(Number(r.score) || 0, Number(r.total) || 0)) q++; }); (d.cards || []).forEach(k => { c += Number(k && k.seen) || 0; }); }); } catch (err) {}
     return {q: Math.max(Number(e.q) || 0, q), c: Math.max(Number(e.c) || 0, c)};
   }
-  const SET_ORDER = ["plain-mochi", "plain-inky", "plain-owl", "plain-hilo", "plain-sum", "plain-packy"];
+  const SET_ORDER = ["plain-mochi", "plain-rubi", "plain-owl", "plain-hilo", "plain-sum", "plain-packy"];
   // its price while it isn't bought yet (0 once it's yours)
   const focusLeft = c => !c || !(c.id in COMP_PRICE) || (SC() && SC().owns(c.id)) ? 0 : COMP_PRICE[c.id];
   /* Grandfathering, once: a plain companion already unlocked the old way (its study goal reached, or with Pro) becomes owned for good,

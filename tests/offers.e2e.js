@@ -45,20 +45,20 @@ const setS = (page, patch) => page.evaluate(p => { const st = window.__sbProStud
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); await redraw(page); await page.waitForTimeout(200);
       ok(!(await card(page)), "once used, the card is gone");
 
-      // the free sessions used up, the exam more than 3 days away: the follow-up, with the quarterly plan picked
+      // the free sessions used up, the exam more than 3 days away: the follow-up
       // (the Quick Check opened above may have used it already: the app no longer gives back an AI failure)
       await page.evaluate(async () => { if (StudyboardPlan.runsLeft("quiz") > 0) await StudyboardPlan.takeRun("quiz", null, {quiet: true}); }); await redraw(page); await page.waitForTimeout(200);
       // the app's other Pro suggestions are paced (99-pro-pace.js): one a day, so the follow-up waits for another day
       ok(!(await card(page)), "the same day as the trial card, the follow-up waits (one Pro suggestion a day)");
       await page.evaluate(() => { const k = "studyboard:pace", o = JSON.parse(localStorage.getItem(k) || "{}"); (o.seen || []).forEach(x => { x.d = "2000-01-01"; }); localStorage.setItem(k, JSON.stringify(o)); }); await redraw(page); await page.waitForTimeout(200);
       ok(!(await card(page)), "free Quick Checks used up: no follow-up card (E1: Pro is sold at the five moments only)");
-      // this term's free exam used on another exam: the exam upsell, with the quarterly plan picked
+      // this term's free exam used on another exam: the exam upsell, with the yearly plan picked
       await page.evaluate(async ([d]) => { const st = window.__sbProStudy.state(); st.tasks.exB = {id: "exB", title: "Lab Exam", courseId: "c1", type: "Exam", due: d, start: d, status: "todo", priority: "med"}; await StudyboardPlan.takeRun("forecast", "exB", {quiet: true}); const k = "studyboard:pace", o = JSON.parse(localStorage.getItem(k) || "{}"); (o.seen || []).forEach(x => { x.d = "2000-01-01"; }); localStorage.setItem(k, JSON.stringify(o)); }, [F.plus(20)]); await redraw(page); await page.waitForTimeout(200);
       const f = await card(page);
       ok(f && f.kind === "up" && /Midterm in 10 days\./.test(f.text) && /free exam went to your PHYS 101 Lab Exam/.test(f.text), "the free exam used on another: the exam upsell: " + (f && f.text));
       await page.click('.offer-card [data-act="offer-go"]'); await page.waitForSelector("dialog[open] .plan-sheet");
-      ok(await page.evaluate(() => { const b = document.querySelector('dialog[open] [data-act="plan-pick"][aria-checked="true"]'); return b ? b.dataset.id : ""; }) === "quarterly", "it opens the Pro sheet with Quarterly picked");
-      ok(/Quarterly/.test(await page.textContent("dialog[open] .plan-go")), "and the buy button says Quarterly");
+      ok(await page.evaluate(() => { const b = document.querySelector('dialog[open] [data-act="plan-pick"][aria-checked="true"]'); return b ? b.dataset.id : ""; }) === "yearly", "it opens the Pro sheet with Yearly picked");
+      ok(/Yearly/.test(await page.textContent("dialog[open] .plan-go")), "and the buy button says Yearly");
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); await redraw(page); await page.waitForTimeout(200);
       ok(!(await card(page)), "the upsell shows once");
       ok(page.errs.length === 0, "no page errors: " + page.errs.join(" | "));

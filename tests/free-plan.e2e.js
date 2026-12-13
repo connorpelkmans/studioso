@@ -213,7 +213,7 @@ const seed = o => { const s = F.SEED(); o = o || {};
         const {ctx, page} = await mk(browser, W, H, {free: true, seed: seed({overdue: true})});
         await tastesUsed(page); await reopen(page);
         let pain = await txt(page, ".ap-pain");
-        ok(/^3 study sessions are overdue/.test(pain) && /Fix My Week/.test(pain) && /1 free this month/.test(pain), `${tag}: overdue sessions, with this month's free Fix My Week: ${pain}`);
+        ok(/^3 study sessions are overdue/.test(pain) && /Fix My Week/.test(pain) && /1 free this month/i.test(pain), `${tag}: overdue sessions, with this month's free Fix My Week: ${pain}`);
         await P(page, () => document.querySelector(".ap-pain").scrollIntoView({block: "center"})); await settle(page, 200);
         await shot(page, `fix-my-week-free-${tag}`);
         const before = await P(page, () => ["s1", "s2", "s3"].map(id => window.__sbProStudy.state().tasks[id].due));
