@@ -5595,7 +5595,7 @@ nav.tabs[data-pill="slim"] .in .nav-focus.active:not(.run) .nf-l::before{content
 /* A Collection's Signature Set, in its See All */
 .ui-col-set{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
 .ui-col-setpic{display:grid;place-items:center;width:96px;min-height:96px;border-radius:12px;background:var(--soft)}
-.ui-col-setpic .cp-prev{background:none}
+.ui-col-setpic .cp-setpic{width:80px;height:80px;object-fit:contain}
 .ui-col-set .shop-name{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 @media (max-width:520px){.ui-col-set{grid-template-columns:auto minmax(0,1fr)}.ui-col-set > .btn{grid-column:1/-1}}
 /* ===== module: 97-credits.css ===== */
@@ -5740,13 +5740,16 @@ nav.tabs[data-pill="slim"] .in .nav-focus.active:not(.run) .nf-l::before{content
 /* A Collection's Signature Set: the theme's companion wearing it (or its pieces in a row) */
 .sbc-in-grid:has(> .sbc-in:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
 .sbc-sets{display:flex;justify-content:center;align-items:center;gap:0}
-.sbc-set .cp-prev{background:none}
+.sbc-set{display:block;width:66px;height:66px}
+.sbc-set:has(> .cp-set-ics){display:grid;place-items:center}
+.sbc-set .cp-setpic{display:block;width:100%;height:100%;object-fit:contain}
 .sbc-sets:has(.sbc-set + .sbc-set) .sbc-set{zoom:.62}
 .sbc-sets .cp-set-ics{gap:2px;flex-wrap:wrap;justify-content:center;max-width:64px}
 .sbc-sets .cp-set-ics .cp-acc-ic{width:28px;flex:none;border-radius:8px}
 .sbc-z-sets{display:flex;justify-content:center;gap:18px;flex-wrap:wrap}
 .sbc-z-sets figure{margin:0;display:grid;justify-items:center;gap:6px;max-width:220px;text-align:center}
-.sbc-z-set{display:grid;place-items:center;min-width:150px;min-height:150px;border-radius:16px;background:var(--soft)}
+.sbc-z-set{display:block;width:150px;height:150px;padding:12px;box-sizing:border-box;border-radius:16px;background:var(--soft)}
+.sbc-z-set .cp-setpic{display:block;width:100%;height:100%;object-fit:contain}
 .sbc-z-sets figcaption{display:grid;gap:2px}
 .sbc-z-sets figcaption b{font:700 .92rem var(--display)}
 .sbc-z-sets figcaption span{font-size:.78rem;color:var(--muted)}
@@ -13592,12 +13595,12 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 }
 
 /* Signature Sets: the companion in use wearing the whole set (or the set's pieces in a row when there's no companion to draw) */
-.sbh-set{display:grid;place-items:center}
-.sbh-set .cp-prev{background:none}
-.sbh-pic .sbh-set .cp-prev{--px:88px!important}
-.sbh-slot-h .sbh-set .cp-prev{--px:44px!important}
-.sbh-opt .sbh-set .cp-prev{--px:50px!important}
-.sbh-now-i .sbh-set .cp-prev{--px:46px!important}
+.sbh-set{position:absolute;inset:0;display:block}
+.sbh-set:has(> .cp-set-ics){display:grid;place-items:center}
+/* the picture is cut to the outfit's own edges (98-companion.js setPicUrl), so it's simply fitted to its box */
+.sbh-set .cp-setpic{display:block;width:100%;height:100%;object-fit:contain;padding:7px 8px;box-sizing:border-box}
+:is(.sbh-slot-h,.sbh-now-i) .sbh-set .cp-setpic{padding:3px}
+.sbh-opt .sbh-set .cp-setpic{padding:4px}
 .sbh-set .cp-set-ics{gap:3px;flex-wrap:wrap;justify-content:center;max-width:120px}
 .sbh-set .cp-set-ics .cp-acc-ic{width:36px;flex:none;border-radius:9px}
 :is(.sbh-slot-h,.sbh-opt,.sbh-now-i) .sbh-set .cp-set-ics{gap:1px;max-width:44px}

@@ -95,7 +95,7 @@
     if (kind === "comp") return compPic(id);
     if (kind === "cm") return CM() ? `<span class="sbh-cm">${CM().pic(id, LOOK ? LOOK.skin : cfg().skin)}</span>` : "";
     // a set: the companion in use wearing all of it (its pieces in a row when there's none); "" is no set
-    if (kind === "aset") { if (!id) return `<span class="sbh-noset" aria-hidden="true">—</span>`; let h = ""; try { h = SC() ? SC().setPic(id, "", 64) : ""; } catch (e) {} return `<span class="sbh-set">${h}</span>`; }
+    if (kind === "aset") { if (!id) return `<span class="sbh-noset" aria-hidden="true">—</span>`; let h = ""; try { h = SC() ? SC().setPic(id, "") : ""; } catch (e) {} return `<span class="sbh-set">${h}</span>`; }
     return "";
   }
   // A tile: tapping a theme, companion, sticker pack or flashcard style tries it on; a pin or note shape is used (or unlocked)
@@ -298,7 +298,7 @@
       const themeTag = `<em class="sbh-tag theme">${esc((ths ? ths.name : "Theme") + " Theme")}</em>`;
       const opts = open ? options(slot) : [];
       return `<div class="sbh-slot${open ? " open" : ""}">
-        <button type="button" class="sbh-slot-h" data-act="sbh-slot" data-id="${slot}" aria-expanded="${open}"><span class="sbh-pic sbh-k-${kind}">${id ? pic(kind, id, 1) : ""}</span><span class="sbh-slot-t"><em>${label}</em><b>${n ? esc(n) : "None"}</b></span>${!id ? "" : kind === "comp" || (tp.length && !has("pin", id)) || (kind === "aset" && setIn(id) && !has("aset", id)) ? themeTag : tag(kind, id)}</button>
+        <button type="button" class="sbh-slot-h" data-act="sbh-slot" data-id="${slot}" aria-expanded="${open}"><span class="sbh-pic sbh-k-${kind}">${id || kind === "aset" ? pic(kind, id, 1) : ""}</span><span class="sbh-slot-t"><em>${label}</em><b>${n ? esc(n) : "None"}</b></span>${!id ? "" : kind === "comp" || (tp.length && !has("pin", id)) || (kind === "aset" && setIn(id) && !has("aset", id)) ? themeTag : tag(kind, id)}</button>
         ${open && cs.length > 1 ? `<p class="mini sbh-opt-note">All ${cs.length} come with the ${esc(ths ? ths.name : "")} theme. Pick the one on your board:</p>` : ""}
         ${open && slot === "aset" ? `<p class="mini sbh-opt-note">${setsFor(th).length ? `${setsFor(th).length === 1 ? "Its own set comes" : "Its own sets come"} with the ${esc(ths ? ths.name : "")} theme. Any other set is ${has("aset", setIds(th).find(x => !setsFor(th).includes(x)) || "") ? "yours to wear" : "free with Pro, or bought on its own"}:` : `Every set is free with Pro, or bought on its own. Pick one to try it on:`}</p>` : ""}
         ${open && tp.length > 1 ? `<p class="mini sbh-opt-note">All ${tp.length} come with the ${esc(ths ? ths.name : "")} theme. Pick the one your notes use, or any other pin:</p>` : ""}

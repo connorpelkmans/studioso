@@ -113,6 +113,6 @@
 /* A Collection's Signature Set, in its See All */
 .ui-col-set{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
 .ui-col-setpic{display:grid;place-items:center;width:96px;min-height:96px;border-radius:12px;background:var(--soft)}
-.ui-col-setpic .cp-prev{background:none}
+.ui-col-setpic .cp-setpic{width:80px;height:80px;object-fit:contain}
 .ui-col-set .shop-name{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 @media (max-width:520px){.ui-col-set{grid-template-columns:auto minmax(0,1fr)}.ui-col-set > .btn{grid-column:1/-1}}

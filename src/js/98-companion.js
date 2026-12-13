@@ -3058,6 +3058,32 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     return (stills[c.id] = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg));
   }
   const stillFp = c => { stillUrl(c); return stillFps[c.id]; };
+  /* A Signature Set worn, as one picture for the Style Shop's tiles and lists (as each companion is one there): an image of its own,
+     so many copies of the same companion never share (or lose) each other's colours, and nothing in it animates. Its frame is
+     cut to the drawing's own edges, measured once, so every set fills its box the same way whatever the height of its hat */
+  const setPics = {}, SET_DROP = ".cp-e-happy,.cp-e-sleepy,.cp-mouth>g:not(.cp-m-neutral),.cp-prop,.cp-zs";
+  function setPicUrl(c, st){
+    const wear = setOn(c, st), key = c.id + "|" + fp(wear.join() + "|" + JSON.stringify(tintsNow()) + "|" + JSON.stringify(patsNow()));
+    if (setPics[key]) return setPics[key];
+    const svg = rigSvg(c, {wear});
+    // its edges: drawn once out of sight (without what a still never shows), measured, then taken away
+    let box = null;
+    try {
+      const host = document.createElement("div"); host.setAttribute("aria-hidden", "true");
+      host.style.cssText = "position:fixed;left:-4000px;top:0;width:240px;height:240px;visibility:hidden;pointer-events:none;contain:strict";
+      host.innerHTML = svg; document.body.appendChild(host);
+      const el = host.querySelector("svg"); el.querySelectorAll(SET_DROP).forEach(n => n.remove());
+      el.querySelectorAll("*").forEach(n => { n.style.animation = "none"; n.style.transition = "none"; });
+      const b = el.getBBox(); host.remove();
+      if (b && b.width > 0 && b.height > 0) box = b;
+    } catch (e) {}
+    // (outlines are drawn past each shape's edge, so a little room all round; the box is made square, centred)
+    const pad = 4, x = box ? box.x - pad : -18, y = box ? box.y - pad : -18, w = box ? box.width + 2 * pad : 156, h = box ? box.height + 2 * pad : 156, side = Math.max(w, h);
+    const vb = `${(x - (side - w) / 2).toFixed(1)} ${(y - (side - h) / 2).toFixed(1)} ${side.toFixed(1)} ${side.toFixed(1)}`;
+    // the drawing keeps its own frame (its parts turn about points in it) inside an outer one that does the cutting
+    const out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${side.toFixed(1)}" height="${side.toFixed(1)}" style="--cp-wear:${wearColor(c)}"><style>${STILL_CSS}</style>${svg.replace(/<svg([^>]*)>/, (all, at) => `<svg${at.replace(/\sclass="[^"]*"/, "")} x="0" y="0" width="${VB}" height="${VB}">`)}</svg>`;
+    return (setPics[key] = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(out));
+  }
   // Each picture becomes a small bitmap in quiet moments (never mid-scroll), kept for the session,
   // so a long list opens at once and scrolls smoothly
   const pngs = {}, pngQ = [];
@@ -3844,7 +3870,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     setNow: () => { const st = SETS.find(setWorn); return st ? st.id : ""; },
     setIcons: id => { const st = SET_BY[id]; return st ? `<span class="cp-set-ics" aria-hidden="true">${st.pieces.map(x => `<span class="cp-acc-ic" style="--cp-wear:${ACC_DEF[x] || "#5A95FF"}">${propIcon(ACC.find(a => a.id === x))}</span>`).join("")}</span>` : ""; },
     // cid: the companion to wear it (the one in use when left out); one not drawn yet (its theme's pack isn't here) shows the pieces
-    setPic: (id, cid, px) => { const st = SET_BY[id], c = cid ? BYID[cid] : current(); if (!st) return ""; if (!c || c.stub) return SBCOMP.setIcons(id); return previewHtml(c, setOn(c, st), px || 72); },
+    // (a picture: 98-companion.js setPicUrl; it fills the box it's put in)
+    setPic: (id, cid) => { const st = SET_BY[id], c = cid ? BYID[cid] : current(); if (!st) return ""; if (!c || c.stub) return SBCOMP.setIcons(id); return `<img class="cp-setpic" src="${setPicUrl(c, st)}" alt="" decoding="async" draggable="false">`; },
     wearSet: id => { const st = SET_BY[id]; if (!st || !setOwned(st) || !current()) return false; if (!setWorn(st)) wearSet(st, false); return true; },
     buySet: id => { const st = SET_BY[id]; if (st) buySet(st); },
     // the Style Shop page a set's sheet was opened from ("" when it wasn't), for going back there once it's bought

@@ -74339,6 +74339,32 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     return (stills[c.id] = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg));
   }
   const stillFp = c => { stillUrl(c); return stillFps[c.id]; };
+  /* A Signature Set worn, as one picture for the Style Shop's tiles and lists (as each companion is one there): an image of its own,
+     so many copies of the same companion never share (or lose) each other's colours, and nothing in it animates. Its frame is
+     cut to the drawing's own edges, measured once, so every set fills its box the same way whatever the height of its hat */
+  const setPics = {}, SET_DROP = ".cp-e-happy,.cp-e-sleepy,.cp-mouth>g:not(.cp-m-neutral),.cp-prop,.cp-zs";
+  function setPicUrl(c, st){
+    const wear = setOn(c, st), key = c.id + "|" + fp(wear.join() + "|" + JSON.stringify(tintsNow()) + "|" + JSON.stringify(patsNow()));
+    if (setPics[key]) return setPics[key];
+    const svg = rigSvg(c, {wear});
+    // its edges: drawn once out of sight (without what a still never shows), measured, then taken away
+    let box = null;
+    try {
+      const host = document.createElement("div"); host.setAttribute("aria-hidden", "true");
+      host.style.cssText = "position:fixed;left:-4000px;top:0;width:240px;height:240px;visibility:hidden;pointer-events:none;contain:strict";
+      host.innerHTML = svg; document.body.appendChild(host);
+      const el = host.querySelector("svg"); el.querySelectorAll(SET_DROP).forEach(n => n.remove());
+      el.querySelectorAll("*").forEach(n => { n.style.animation = "none"; n.style.transition = "none"; });
+      const b = el.getBBox(); host.remove();
+      if (b && b.width > 0 && b.height > 0) box = b;
+    } catch (e) {}
+    // (outlines are drawn past each shape's edge, so a little room all round; the box is made square, centred)
+    const pad = 4, x = box ? box.x - pad : -18, y = box ? box.y - pad : -18, w = box ? box.width + 2 * pad : 156, h = box ? box.height + 2 * pad : 156, side = Math.max(w, h);
+    const vb = `${(x - (side - w) / 2).toFixed(1)} ${(y - (side - h) / 2).toFixed(1)} ${side.toFixed(1)} ${side.toFixed(1)}`;
+    // the drawing keeps its own frame (its parts turn about points in it) inside an outer one that does the cutting
+    const out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${side.toFixed(1)}" height="${side.toFixed(1)}" style="--cp-wear:${wearColor(c)}"><style>${STILL_CSS}</style>${svg.replace(/<svg([^>]*)>/, (all, at) => `<svg${at.replace(/\sclass="[^"]*"/, "")} x="0" y="0" width="${VB}" height="${VB}">`)}</svg>`;
+    return (setPics[key] = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(out));
+  }
   // Each picture becomes a small bitmap in quiet moments (never mid-scroll), kept for the session,
   // so a long list opens at once and scrolls smoothly
   const pngs = {}, pngQ = [];
@@ -75125,7 +75151,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     setNow: () => { const st = SETS.find(setWorn); return st ? st.id : ""; },
     setIcons: id => { const st = SET_BY[id]; return st ? `<span class="cp-set-ics" aria-hidden="true">${st.pieces.map(x => `<span class="cp-acc-ic" style="--cp-wear:${ACC_DEF[x] || "#5A95FF"}">${propIcon(ACC.find(a => a.id === x))}</span>`).join("")}</span>` : ""; },
     // cid: the companion to wear it (the one in use when left out); one not drawn yet (its theme's pack isn't here) shows the pieces
-    setPic: (id, cid, px) => { const st = SET_BY[id], c = cid ? BYID[cid] : current(); if (!st) return ""; if (!c || c.stub) return SBCOMP.setIcons(id); return previewHtml(c, setOn(c, st), px || 72); },
+    // (a picture: 98-companion.js setPicUrl; it fills the box it's put in)
+    setPic: (id, cid) => { const st = SET_BY[id], c = cid ? BYID[cid] : current(); if (!st) return ""; if (!c || c.stub) return SBCOMP.setIcons(id); return `<img class="cp-setpic" src="${setPicUrl(c, st)}" alt="" decoding="async" draggable="false">`; },
     wearSet: id => { const st = SET_BY[id]; if (!st || !setOwned(st) || !current()) return false; if (!setWorn(st)) wearSet(st, false); return true; },
     buySet: id => { const st = SET_BY[id]; if (st) buySet(st); },
     // the Style Shop page a set's sheet was opened from ("" when it wasn't), for going back there once it's bought
@@ -84035,7 +84062,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (sets.length) {
       // worn by the theme's own first companion when it's drawn here, else by the companion in use
       const cid = comps.length && window.SBCOMP && SBCOMP.setPic ? comps[0].id : "";
-      const art = x => { let h = ""; try { h = SBCOMP.setPic(x.id, cid, 72); if (!/cp-prev/.test(h)) h = SBCOMP.setPic(x.id, "", 72) || h; } catch (e) {} return h; };
+      const art = x => { let h = ""; try { h = SBCOMP.setPic(x.id, cid, 72); if (!/cp-setpic/.test(h)) h = SBCOMP.setPic(x.id, "", 72) || h; } catch (e) {} return h; };
       what = "sets"; tiles.push(tile(sets.length === 1 ? "Signature Set" : `${sets.length} Signature Sets`, sets.map(x => x.name).join(", "), `<div class="sbc-sets">${sets.map(x => `<span class="sbc-set">${art(x)}</span>`).join("")}</div>`));
     }
     return tiles.length ? `<div class="sbc-inside"><h3 class="sbc-h">What's Inside</h3><div class="sbc-in-grid">${tiles.join("")}</div></div>` : "";
@@ -84050,7 +84077,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (what === "sets") {
       const sets = setsOf(th); if (!sets.length) return null;
       const comps = (STYLE_LISTS.comp || []).filter(c => c.theme === th);
-      const art = x => { let h = ""; try { h = SBCOMP.setPic(x.id, comps.length ? comps[0].id : "", 150); if (!/cp-prev/.test(h)) h = SBCOMP.setPic(x.id, "", 150) || h; } catch (e) {} return h; };
+      const art = x => { let h = ""; try { h = SBCOMP.setPic(x.id, comps.length ? comps[0].id : "", 150); if (!/cp-setpic/.test(h)) h = SBCOMP.setPic(x.id, "", 150) || h; } catch (e) {} return h; };
       return [sets.length === 1 ? `Signature Set · ${sets[0].name}` : `${sets.length} Signature Sets`, `<div class="sbc-z-sets">${sets.map(x => `<figure><span class="sbc-z-set">${art(x)}</span><figcaption><b>${esc(x.name)}</b><span>${esc(x.pieces.join(" · "))}</span></figcaption></figure>`).join("")}</div><p class="sbc-note">A hat, eyewear, neckwear and a chest piece made to be worn together. Put the set on any companion from its Wardrobe.</p>`];
     }
     if (what === "stk") {
@@ -84463,7 +84490,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (kind === "comp") return compPic(id);
     if (kind === "cm") return CM() ? `<span class="sbh-cm">${CM().pic(id, LOOK ? LOOK.skin : cfg().skin)}</span>` : "";
     // a set: the companion in use wearing all of it (its pieces in a row when there's none); "" is no set
-    if (kind === "aset") { if (!id) return `<span class="sbh-noset" aria-hidden="true">—</span>`; let h = ""; try { h = SC() ? SC().setPic(id, "", 64) : ""; } catch (e) {} return `<span class="sbh-set">${h}</span>`; }
+    if (kind === "aset") { if (!id) return `<span class="sbh-noset" aria-hidden="true">—</span>`; let h = ""; try { h = SC() ? SC().setPic(id, "") : ""; } catch (e) {} return `<span class="sbh-set">${h}</span>`; }
     return "";
   }
   // A tile: tapping a theme, companion, sticker pack or flashcard style tries it on; a pin or note shape is used (or unlocked)
@@ -84666,7 +84693,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
       const themeTag = `<em class="sbh-tag theme">${esc((ths ? ths.name : "Theme") + " Theme")}</em>`;
       const opts = open ? options(slot) : [];
       return `<div class="sbh-slot${open ? " open" : ""}">
-        <button type="button" class="sbh-slot-h" data-act="sbh-slot" data-id="${slot}" aria-expanded="${open}"><span class="sbh-pic sbh-k-${kind}">${id ? pic(kind, id, 1) : ""}</span><span class="sbh-slot-t"><em>${label}</em><b>${n ? esc(n) : "None"}</b></span>${!id ? "" : kind === "comp" || (tp.length && !has("pin", id)) || (kind === "aset" && setIn(id) && !has("aset", id)) ? themeTag : tag(kind, id)}</button>
+        <button type="button" class="sbh-slot-h" data-act="sbh-slot" data-id="${slot}" aria-expanded="${open}"><span class="sbh-pic sbh-k-${kind}">${id || kind === "aset" ? pic(kind, id, 1) : ""}</span><span class="sbh-slot-t"><em>${label}</em><b>${n ? esc(n) : "None"}</b></span>${!id ? "" : kind === "comp" || (tp.length && !has("pin", id)) || (kind === "aset" && setIn(id) && !has("aset", id)) ? themeTag : tag(kind, id)}</button>
         ${open && cs.length > 1 ? `<p class="mini sbh-opt-note">All ${cs.length} come with the ${esc(ths ? ths.name : "")} theme. Pick the one on your board:</p>` : ""}
         ${open && slot === "aset" ? `<p class="mini sbh-opt-note">${setsFor(th).length ? `${setsFor(th).length === 1 ? "Its own set comes" : "Its own sets come"} with the ${esc(ths ? ths.name : "")} theme. Any other set is ${has("aset", setIds(th).find(x => !setsFor(th).includes(x)) || "") ? "yours to wear" : "free with Pro, or bought on its own"}:` : `Every set is free with Pro, or bought on its own. Pick one to try it on:`}</p>` : ""}
         ${open && tp.length > 1 ? `<p class="mini sbh-opt-note">All ${tp.length} come with the ${esc(ths ? ths.name : "")} theme. Pick the one your notes use, or any other pin:</p>` : ""}

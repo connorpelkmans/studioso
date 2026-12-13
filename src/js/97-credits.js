@@ -194,7 +194,7 @@
     if (sets.length) {
       // worn by the theme's own first companion when it's drawn here, else by the companion in use
       const cid = comps.length && window.SBCOMP && SBCOMP.setPic ? comps[0].id : "";
-      const art = x => { let h = ""; try { h = SBCOMP.setPic(x.id, cid, 72); if (!/cp-prev/.test(h)) h = SBCOMP.setPic(x.id, "", 72) || h; } catch (e) {} return h; };
+      const art = x => { let h = ""; try { h = SBCOMP.setPic(x.id, cid, 72); if (!/cp-setpic/.test(h)) h = SBCOMP.setPic(x.id, "", 72) || h; } catch (e) {} return h; };
       what = "sets"; tiles.push(tile(sets.length === 1 ? "Signature Set" : `${sets.length} Signature Sets`, sets.map(x => x.name).join(", "), `<div class="sbc-sets">${sets.map(x => `<span class="sbc-set">${art(x)}</span>`).join("")}</div>`));
     }
     return tiles.length ? `<div class="sbc-inside"><h3 class="sbc-h">What's Inside</h3><div class="sbc-in-grid">${tiles.join("")}</div></div>` : "";
@@ -209,7 +209,7 @@
     if (what === "sets") {
       const sets = setsOf(th); if (!sets.length) return null;
       const comps = (STYLE_LISTS.comp || []).filter(c => c.theme === th);
-      const art = x => { let h = ""; try { h = SBCOMP.setPic(x.id, comps.length ? comps[0].id : "", 150); if (!/cp-prev/.test(h)) h = SBCOMP.setPic(x.id, "", 150) || h; } catch (e) {} return h; };
+      const art = x => { let h = ""; try { h = SBCOMP.setPic(x.id, comps.length ? comps[0].id : "", 150); if (!/cp-setpic/.test(h)) h = SBCOMP.setPic(x.id, "", 150) || h; } catch (e) {} return h; };
       return [sets.length === 1 ? `Signature Set · ${sets[0].name}` : `${sets.length} Signature Sets`, `<div class="sbc-z-sets">${sets.map(x => `<figure><span class="sbc-z-set">${art(x)}</span><figcaption><b>${esc(x.name)}</b><span>${esc(x.pieces.join(" · "))}</span></figcaption></figure>`).join("")}</div><p class="sbc-note">A hat, eyewear, neckwear and a chest piece made to be worn together. Put the set on any companion from its Wardrobe.</p>`];
     }
     if (what === "stk") {
