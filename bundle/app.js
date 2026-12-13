@@ -108472,7 +108472,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   }
   const textOf = t => (t.innerText != null ? t.innerText : t.textContent).replace(/\n$/, "");
   // the message line under the tools: a note about what's being typed, or (none) what the bar says
-  function note(text, bad){ const m = $("#pdeMsg"); if (!m) return; m.textContent = text || barMsg(); m.classList.toggle("bad", !!(text && bad)); }
+  function note(text, bad){ const m = $("#pdeMsg"); if (!m) return; m.textContent = m.title = text || barMsg(); m.classList.toggle("bad", !!(text && bad)); }
   function cancel(){ if (!E || !E.ed) return; const p = E.ed.e.p; E.ed = null; paint(p); bar(); }
   // force: the editor is going away (the reader closed), so letters the font can't draw become "?" rather than being lost
   function commit(force){
@@ -109297,7 +109297,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const ex = dlg.querySelector('[data-act="pde-pages-extract"]'); if (ex) ex.disabled = !E.pp.pick.size;
     dlg.querySelectorAll('[data-act="pde-pgm"]').forEach(b => { b.disabled = !E.pp.pick.size; });
     const ps = $("#pdePgSel"), to = $("#pdePgTo"); if (to) to.max = pl.length;
-    if (ps) ps.textContent = E.pp.pick.size ? `${E.pp.pick.size} selected:` : "Select pages (click them) to move them anywhere at once or duplicate them.";
+    if (ps) ps.textContent = E.pp.pick.size ? `${E.pp.pick.size} selected:` : `Select pages (${tapWord().toLowerCase()} them) to move them anywhere at once or duplicate them.`;
+    const pm = dlg.querySelector(".pde-pgmove"); if (pm) pm.classList.toggle("none", !E.pp.pick.size);
   }
   // another PDF's bytes: the copy kept on this device for reading, or the stored file
   async function pdfBytesOf(id){
@@ -109482,8 +109483,14 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
         <span class="pde-cols">${STAMP_COLS.map(([c, nm]) => `<button type="button" class="pde-col" data-act="pde-stamp-c" data-id="${c}" style="--c:${c}" aria-label="${nm}" aria-pressed="${((E.stamp || {}).c || "#c0262d") === c}"></button>`).join("")}</span><label class="pde-chk"><input type="checkbox" id="pdeStampDate"${(E.stamp || {date: true}).date !== false ? " checked" : ""}> With today's date</label></span>` : ""}${E.tool === "field" && !(e && e.k === "q") ? `<span class="pde-chips"><select id="pdeFieldKind" aria-label="Kind of field to draw">${FIELD_KINDS.map(([v, nm]) => `<option value="${v}"${(E.fieldKind || "text") === v ? " selected" : ""}>${nm}</option>`).join("")}</select><button type="button" class="btn small" data-act="pde-tool" data-id="fields">Find Blanks…</button></span>` : ""}${e && e.k === "q" ? `<span class="pde-chips" role="group" aria-label="Field"><input type="text" id="pdeFieldName" maxlength="60" value="${esc(e.name || "")}" aria-label="Field name" placeholder="Field name" style="width:9em"><select id="pdeFieldFt" aria-label="Kind of field">${FIELD_KINDS.map(([v, nm]) => `<option value="${v}"${e.ft === v ? " selected" : ""}>${nm}</option>`).join("")}</select></span>` : ""}${E.picSel || (e && e.k === "x") ? `<span class="pde-chips"><b class="mini">Picture</b><label class="btn small">Replace…<input type="file" id="pdePicFile" accept="image/png,image/jpeg,image/webp" class="sr"></label>${E.picSel ? `<button type="button" class="btn small" data-act="pde-pic-del">Take Out</button>` : ""}</span>` : ""}${picked().length > 1 ? `<span class="pde-chips" role="group" aria-label="Align">${[["l", "Left"], ["c", "Centers"], ["r", "Right"], ["t", "Tops"], ["m", "Middles"], ["b", "Bottoms"], ["h", "Spread Across"], ["v", "Spread Down"]].map(([k, nm]) => `<button type="button" class="btn small" data-act="pde-align" data-id="${k}">${nm}</button>`).join("")}</span>` : ""}${E.tool === "fill" ? `<span class="pde-chips" role="group" aria-label="Quick Fill">${fillChips().map(([k, label, v]) => `<button type="button" class="btn small" data-act="pde-chip" data-id="${k}"${v ? ` title="${esc(v)}"` : " disabled"}>${label}</button>`).join("")}<button type="button" class="link-btn" data-act="pde-me">Your Details…</button>${E.hasTx ? `<button type="button" class="btn small" data-act="pde-fill-fields">Fill Matching Fields</button>` : ""}</span>` : ""}
       ${E.scanHint ? `<span class="pde-chips"><button type="button" class="btn small ai-btn" data-act="pde-tool" data-id="ocr">${AI_ICON}Recognize Text</button></span>` : ""}
       ${e ? `<button type="button" class="icon-btn pde-del" data-act="pde-del" aria-label="${e.k === "t" || e.k === "p" ? "Undo this edit" : "Remove"}" title="${e.k === "t" || e.k === "p" ? "Put the original text back" : "Remove"}">${ico(IC.trash)}</button>` : ""}
-      <span class="mini pde-note${E.signed && !e ? " warn" : ""}" id="pdeMsg" aria-live="polite">${esc(msg)}</span></div>`;
+      <span class="mini pde-note${E.signed && !e ? " warn" : ""}" id="pdeMsg" aria-live="polite" title="${esc(msg)}">${esc(msg)}</span></div>`;
   }
+  function subFade(sub){
+    if (!sub) return; const max = sub.scrollWidth - sub.clientWidth, x = Math.abs(sub.scrollLeft);
+    sub.classList.toggle("more-r", max > 2 && x < max - 2); sub.classList.toggle("more-l", max > 2 && x > 2);
+  }
+  document.addEventListener("scroll", ev => { const t = ev.target; if (t && t.classList && t.classList.contains("pde-sub")) subFade(t); }, true);
+  addEventListener("resize", () => { const sub = document.querySelector(".pde-bar .pde-sub"); if (sub) subFade(sub); });
   function bar(){
     const sheet = dlg.querySelector(".pdr-sheet"); if (!sheet || !E) return;
     let b = sheet.querySelector(".pde-bar");
@@ -109510,6 +109517,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     if (pgs) { const dy = pgs.getBoundingClientRect().top - y0; if (dy && !fresh && !E.panel) pgs.scrollTop += dy; }
     if (E.more) placeMenu(b.querySelector(".pde-more-wrap .pde-menu"), b.querySelector('[data-act="pde-more"]'));
     requestAnimationFrame(measureFit);
+    requestAnimationFrame(() => subFade(b.querySelector(".pde-sub")));
     if (focusId) { const el = b.querySelector("#" + focusId) || [...b.querySelectorAll("[data-act]")].find(x => x.dataset.act + (x.dataset.id || "") === focusId); if (el) { el.focus(); if (caret != null && el.setSelectionRange) try { el.setSelectionRange(caret, caret); } catch (e) {} } }
     if (E.tool === "find") findCount(); else drawFind();
   }
@@ -111086,7 +111094,7 @@ html[data-motion="static"] :is(.pde-bar.pde-in,.pde-menu.pde-pop,.pde-panel.pde-
 /* the options row is always there and one line high (it scrolls sideways when it's full), so the pages never jump as tools and picks change */
 .pde-sub{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;flex-basis:100%;height:46px;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;overscroll-behavior-x:contain}
 .pde-sub > *{flex:none}
-.pde-sub > .pde-note{flex:1 0 14em}
+.pde-sub > .pde-note{flex:1 1 14em;min-width:10em}
 .pde-bar select{width:auto;max-width:14em;flex:none}
 .pde-tools{flex-wrap:nowrap;min-width:0}
 .pde-tools{flex:1 1 auto}
@@ -111381,11 +111389,34 @@ a.pde-mi{text-decoration:none}
   /* the count of edits waiting to be saved sits on the Edit icon's corner, so the switch keeps its width and never runs over
      the buttons beside it */
   .pdr-sheet .pdr-bar .pdr-modes > .pde-mode{position:relative}
-  .pdr-sheet .pdr-bar .pdr-modes > .pde-mode .pdr-badge{position:absolute;top:1px;inset-inline-end:-2px;margin:0;min-width:17px;height:17px;padding:0 4px;font-size:.66rem;line-height:1;box-shadow:0 0 0 2px var(--surface);pointer-events:none}
+  .pdr-sheet[data-mode="edit"] .pdr-bar .pdr-modes > .pde-mode .pdr-badge:not([hidden]){position:static;margin:0 0 0 2px;min-width:18px;height:18px;padding:0 5px;font-size:.7rem;background:rgba(255,255,255,.26);color:#fff;box-shadow:none}
+  .pdr-sheet .pdr-bar .pdr-modes > .pde-mode .pdr-badge{position:absolute;top:-6px;inset-inline-end:-6px;margin:0;min-width:17px;height:17px;padding:0 4px;font-size:.66rem;line-height:1;box-shadow:0 0 0 2px var(--surface);pointer-events:none}
 }
+/* Phones: a panel's Cancel or Close does what its X does, so it gives its room to the buttons that act (which then stay on one
+   row); a row of chips keeps each chip's words on one line; the toast sits in the title's place and leaves the X to close with */
+@media (max-width:480px){
+  .pde-panel:has(> .pde-ph [data-act="pde-panel-close"]) .pde-pf > .btn[data-act="pde-panel-close"]:not(:only-of-type){display:none}
+  .pde-panel .pde-pf{gap:8px}
+  .pde-panel .pde-pf > .btn{padding-inline:14px}
+}
+.pde-panel .pde-chips{flex-wrap:wrap}
+.pde-panel .pde-chips > :is(.btn,.link-btn){flex:none;white-space:nowrap}
+@media (max-width:639px){
+  html dialog#dlg[open]:has(.pdr-sheet) > #toast.toast{right:64px}
+}
+/* a row that scrolls sideways fades at the edge where more of it is */
+.pde-sub.more-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
+.pde-sub.more-l{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent)}
+.pde-sub.more-l.more-r{-webkit-mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent)}
 /* the narrowest phones: a slimmer switch, so Ask and Study still fit beside it */
+/* on a phone the buttons for picked pages wait until a page is picked, so the pages themselves get the room */
+@media (max-width:639px){
+  .pde-pgmove.none > :not(#pdePgSel){display:none}
+}
 @media (max-width:380px){
   .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode){padding:0 8px}
+  /* the top row's More keeps to its dots, so the row still fits beside Highlights */
+  .pdr-sheet .pdr-bar .pdr-out [data-act="pde-dlmenu"]{font-size:0;gap:0;min-width:40px;padding:0 10px;justify-content:center}
   .pdr-sheet .pdr-bar .pdr-ai .ai-btn{padding:0 9px}
   .pdr-sheet .pdr-bar :is(.pdr-modes,.pdr-ai) svg{display:none}
 }
@@ -111395,7 +111426,8 @@ body:has(dialog[open] .pde-panel) #toast.toast{top:calc(12px + env(safe-area-ins
 @media (pointer:coarse){
   .pde-grip::after{content:"";position:absolute;inset:-15px}
   .pde-endhit{r:20px}
-  .pde-col::after{content:"";position:absolute;inset:-10px;border-radius:50%}
+  .pde-col{width:28px;height:28px}
+  .pde-col::after{content:"";position:absolute;inset:-8px;border-radius:50%}
   .pde-cols{gap:18px;padding:0 8px}
   .pde-cardbar .icon-btn{width:40px;height:40px;min-width:40px;min-height:40px}
   .pde-chk{min-height:40px}

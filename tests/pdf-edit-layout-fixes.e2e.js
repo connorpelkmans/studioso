@@ -181,7 +181,8 @@ async function makePdf(pages){
       await page.click('.pde-card[data-i="0"] .pde-thumb'); await page.click('[data-act="pde-pgm"][data-id="to"]'); await page.waitForTimeout(250);
       const cover = await page.evaluate(() => { const t = document.getElementById("toast").getBoundingClientRect(), f = document.querySelector(".pde-panel .pde-pf").getBoundingClientRect(); return !document.getElementById("toast").classList.contains("show") || t.bottom > f.top && t.top < f.bottom; });
       ok(!cover, "a toast doesn't cover the panel's Cancel and Apply");
-      await page.click('.pde-pf [data-act="pde-panel-close"]'); await page.waitForTimeout(200);
+      // on a phone the panel's X closes it (its footer keeps the buttons that do something)
+      await page.locator('.pde-panel [data-act="pde-panel-close"]:visible').first().click(); await page.waitForTimeout(200);
       const big = await page.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); return {mode: r('[data-act="pdr-mode"]').height, caret: r(".pdr-dl-more").width}; });
       ok(big.mode >= 40 && big.caret >= 40, "the Read / Mark Up / Edit switch and the Download caret are big enough to tap: " + JSON.stringify(big));
       await clickLine(page, "Line 3 of sheet 1");
