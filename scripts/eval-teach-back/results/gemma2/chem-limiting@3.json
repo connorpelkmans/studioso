@@ -1,0 +1,26 @@
+{
+ "fit": "yes",
+ "questions": [
+  {
+   "q": "How do you determine which reactant is limiting based on the mole calculations?",
+   "source": "S1"
+  },
+  {
+   "q": "When calculating the theoretical yield, what is the relationship between the limiting reactant and the maximum product possible?",
+   "source": "S7"
+  },
+  {
+   "q": "If you have an excess reactant, how do you calculate the amount left over?",
+   "source": "S9"
+  }
+ ],
+ "_secs": 14,
+ "_usage": {
+  "completion_tokens": 140,
+  "prompt_tokens": 1053,
+  "total_tokens": 1193,
+  "prompt_tokens_details": {
+   "cached_tokens": 285
+  }
+ }
+}

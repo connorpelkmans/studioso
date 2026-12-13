@@ -770,6 +770,9 @@ begin
     insert into public.studyboard_config (key, value) values ('welcome_trial', 'true'::jsonb) on conflict (key) do update set value = 'true'::jsonb;
     insert into public.studyboard_config (key, value) values ('welcome_trial_since', to_jsonb(now() - interval '1 minute')) on conflict (key) do update set value = to_jsonb(now() - interval '1 minute');
     insert into public.studyboard_config (key, value) values ('welcome_trial_daily_cap', '1000000'::jsonb) on conflict (key) do update set value = '1000000'::jsonb;
+    -- these checks are about the weeks themselves, so they start at sign-up here (prices.trialStart "signup"; nothing in this
+    -- self-test is saved). The "setup" rule has its own test: tests/free-weeks-setup.test.js
+    update public.studyboard_config set value = value || '{"trialStart": "signup"}'::jsonb where key = 'prices';
     insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, created_at, updated_at)
       values (w1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'sbt.welcome.' || tag || '@gmail.com', now(), now(), now());
     select trial_until into tu from public.studyboard_entitlements where user_id = w1;

@@ -1,0 +1,54 @@
+{
+ "fit": "no",
+ "questions": [
+  {
+   "q": "How does the Na/K pump maintain the resting membrane potential?",
+   "source": "S1"
+  },
+  {
+   "q": "Why is the absolute refractory period important for action potentials?",
+   "source": "S2"
+  },
+  {
+   "q": "How does saltatory conduction speed up an action potential?",
+   "source": "S3"
+  },
+  {
+   "q": "Explain how an EPSP makes a neuron more likely to fire an action potential.",
+   "source": "S4"
+  },
+  {
+   "q": "Describe the steps at a chemical synapse that lead to neurotransmitter release.",
+   "source": "S8"
+  },
+  {
+   "q": "How does the repolarization phase of an action potential occur?",
+   "source": "S7"
+  },
+  {
+   "q": "What is the role of myelin in making nerve conduction faster?",
+   "source": "S13"
+  },
+  {
+   "q": "How does the all-or-none principle affect the size of an action potential?",
+   "source": "S10"
+  },
+  {
+   "q": "How does the immune system attack myelin in multiple sclerosis?",
+   "source": "S11"
+  },
+  {
+   "q": "Where does the action potential begin in a neuron?",
+   "source": "S12"
+  }
+ ],
+ "_secs": 28,
+ "_usage": {
+  "completion_tokens": 368,
+  "prompt_tokens": 1286,
+  "total_tokens": 1654,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

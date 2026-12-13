@@ -64,6 +64,7 @@ async function mk(browser, w, h, o = {}) {
   const base = await serve();
   const ctx = await browser.newContext({viewport: {width: w, height: h}, serviceWorkers: "block", deviceScaleFactor: o.dsf || 1});
   await ctx.clock.install({time: NOW});
+  if (o.init) await ctx.addInitScript(o.init[0], o.init[1]);   // the test's own stand-ins, set before the app loads
   await ctx.addInitScript(([seed, ai, free]) => {
     if (ai) { window.__SB_TEST = true; window.__SB_ADULT = true; window.__SB_OWN_KEYS = true; }   // the seeded own Gemini key belongs to an allowed adult account
     try { if (!sessionStorage.getItem("seeded") && !localStorage.getItem("coursework:v2")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); localStorage.setItem("coursework:v2", JSON.stringify(seed));

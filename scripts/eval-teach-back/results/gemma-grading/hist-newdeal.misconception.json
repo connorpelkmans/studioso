@@ -1,0 +1,35 @@
+{
+ "right": [
+  {
+   "point": "The Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers.",
+   "source": "S5"
+  }
+ ],
+ "missed": [
+  {
+   "point": "The Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers.",
+   "kind": "missed",
+   "source": "S5",
+   "front": "What did the Social Security Act exclude?",
+   "back": "It excluded farm and domestic workers, including many Black and Mexican American workers."
+  },
+  {
+   "point": "The Wagner Act created the National Labor Relations Act to allow the right to unionize and collective bargaining.",
+   "kind": "wrong",
+   "source": "S4",
+   "front": "How did the Wagner Act change workers' bargaining power?",
+   "back": "The Wagner Act created the National Labor Relations Act, giving workers the right to unionize and collective bargaining, and created the NLRB."
+  }
+ ],
+ "confidence": "weak",
+ "reason": "Your answers about the Social Security Act and the Wagner Act contain significant factual errors.",
+ "_secs": 35,
+ "_usage": {
+  "completion_tokens": 280,
+  "prompt_tokens": 1319,
+  "total_tokens": 1599,
+  "prompt_tokens_details": {
+   "cached_tokens": 1163
+  }
+ }
+}
