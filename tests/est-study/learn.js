@@ -51,10 +51,26 @@ async function runStudent(env, P){
   await pg.waitForFunction(() => window.__sbEst && window.__sbSync, null, {timeout: 30000}); await pg.waitForTimeout(300);
   const testEst = async () => pg.evaluate(ids => ids.map(id => window.__sbEst(id)), T.map(t => t.id));
   const checks = {}, step = [];
-  let askedLast = false, measured = 0;
+  let askedLast = false, measured = 0, usualN = 0; const askedKinds = new Set();
   for (let i = 0; i <= N; i++) {
     if (CHECK.includes(i)) checks[i] = await testEst();
     if (i === N) break;
+    // --usual=1: the first task of a kind asks "How long do these usually take you?" (maybeAskUsual in 92-accuracy.js); the student
+    // answers from memory: their typical time for this kind, remembered loosely (x e^N(0, 0.35)) and on the short side (x0.85, the
+    // planning fallacy), as the nearest of the four buttons
+    if (args.usual === "1") {
+      const q = await pg.evaluate(id => { const P = window.__sbPrior.priorEstimate(window.__sbSync.state.tasks[id]); const u = ((window.__sbSync.state.settings.accuracy || {}).usual) || {}; return {kk: P.kk || P.g, g: P.g, h: P.h, had: !!u[P.kk || P.g]}; }, H[i].id);
+      if (!q.had && !askedKinds.has(q.kk) && !typed[i]) {
+        askedKinds.add(q.kk);
+        if (R() < P.answer) {
+          const recall = mid(hist[i].truth) * speed(hist[i]) * Math.exp(gauss(R) * 0.35) * 0.85, M = [0.5, 1, 1.5, 2.5];
+          const r = M.reduce((b, m) => Math.abs(Math.log(recall / q.h / m)) < Math.abs(Math.log(recall / q.h / b)) ? m : b, M[0]);
+          await pg.evaluate(([kk, g, r]) => { const S = window.__sbSync, st = S.state; const u = Object.assign({}, (st.settings.accuracy || {}).usual || {}); u[kk] = {r, g, kk, at: Date.now()};
+            st.settings = Object.assign({}, st.settings, {accuracy: Object.assign({}, st.settings.accuracy || {}, {usual: u})}); S.saveSettings(); if (window.SBACC.bust) window.SBACC.bust(); }, [q.kk, q.g, r]);
+          usualN++;
+        }
+      }
+    }
     const id = H[i].id, e = await pg.evaluate(id => window.__sbEst(id), id), it = hist[i], h = real[i];
     step.push({i, est: e.E, lo: e.lo, hi: e.hi, real: h});
     // how this student tracked it
@@ -91,6 +107,7 @@ async function runStudent(env, P){
     return {bias: Math.exp(lg.reduce((a, b) => a + b, 0) / n), err: Math.exp(lg.reduce((a, b) => a + Math.abs(b), 0) / n), inR: r.filter(x => x.inR).length / n};
   };
   const stepScore = (from, to) => { const s = step.slice(from, to), lg = s.map(x => Math.log(x.est / x.real)); return {err: Math.exp(lg.reduce((a, b) => a + Math.abs(b), 0) / s.length), bias: Math.exp(lg.reduce((a, b) => a + b, 0) / s.length), inR: s.filter(x => x.real >= x.lo && x.real <= x.hi).length / s.length, w15: s.filter(x => Math.abs(Math.log(x.est / x.real)) <= Math.log(1.5)).length / s.length}; };
+  if (args.usual === "1") console.log(`  ${P.id}: answered the usual-time question for ${usualN} kinds`);
   return {P, checks: Object.fromEntries(Object.entries(checks).map(([k, v]) => [k, score(v)])), early: stepScore(0), first: stepScore(3, 13), late: stepScore(Math.floor(N / 2))};
 }
 
