@@ -81,7 +81,7 @@
   document.querySelectorAll("[data-companion]").forEach(mount);
 
   // Meet Your Companion
-  var MEET = [["plain-mochi", "Mochi"], ["plain-inky", "Inky"], ["plain-owl", "Hoot"], ["plain-hilo", "Hilo"], ["plain-sum", "Sum"], ["plain-packy", "Packy"]];
+  var MEET = [["plain-mochi", "Mochi"], ["plain-rubi", "Rubi"], ["plain-owl", "Hoot"], ["plain-hilo", "Hilo"], ["plain-sum", "Sum"], ["plain-packy", "Packy"]];
   var meet = document.querySelector("[data-meet]"), next = document.querySelector("[data-meet-next]");
   if (meet && next) {
     var host = meet.querySelector("[data-companion]"), at = 0;

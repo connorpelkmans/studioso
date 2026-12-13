@@ -1240,7 +1240,7 @@ The free themes (Classic and the plain colors) have 6 little companions to choos
   - **What it sends:** only the time of day, how many tasks are due, your next 3 deadlines (title, course code, type, date), tasks finished in the last 2 days, your streak, focus minutes, days to your next exam, and your companion's name and personality (plus your question, for Ask Me). No notes, files, grades or keys. Turn Smart Lines off in the companion settings. Without AI, it uses its own lines.
 - **Its lines are excited to see you:** big cheers when you finish a task or a focus session, a happy hello, morning and break lines, and a speech bubble that springs in (celebrations wiggle and sparkle). It stays softer during focus sessions and late at night.
 - Turn the companion or its speech bubbles off any time in its settings. With reduced motion on, it holds still and just blinks.
-- **Free:** the 6 companions of the free themes (Mochi, Inky, Hoot, Hilo, Packy and Sum), plus the scarf and hat. **Pro:** the 3 companions of every artwork theme and every accessory.
+- **Free:** the 6 companions of the free themes (Mochi, Rubi, Hoot, Hilo, Packy and Sum), plus the scarf and hat. **Pro:** the 3 companions of every artwork theme and every accessory.
 
 ## Your Photo Themes
 

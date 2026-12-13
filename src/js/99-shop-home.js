@@ -306,7 +306,8 @@
           ${opts.length > 30 && slot !== "cm" ? `<button type="button" class="link-btn sbh-more" data-act="sbh-more" data-id="${slot}" aria-expanded="${!!MORE[slot]}">${MORE[slot] ? "Show Fewer" : `See All ${opts.length - (slot === "aset" ? 1 : 0)} ${esc(NAMES[({skin: "themes", card: "cards", comp: "companions", note: "notes", pin: "pins", aset: "sets"})[slot] || "themes"])}`}</button>` : ""}` : ""}
       </div>`;
     }).join("");
-    // A bundle: the theme (with its whole Collection) plus the flashcard style, note shape and pin picked, for one Collection price
+    // A bundle: the theme and its Collection for one Collection price, with the flashcard style, pin and map style picked
+    // each taking the place of the theme's own (a true swap: the theme's own piece of that kind doesn't come with the look)
     const SELL = {card: 1, pin: 1, cm: 1};
     const credits = !!(CR() && CR().enabled && CR().enabled() && CR().buyBundle);
     const extras = need.filter(([, k, id]) => SELL[k] && !(k === "card" && rec(th) && rec(th).card === id) && !(k === "pin" && rec(th) && (rec(th).pins || []).includes(id))).slice(0, 5);
@@ -319,9 +320,13 @@
     let sum, main = "";
     if (!need.length) sum = `<p class="sbh-sum ok">Everything here is yours. Wear it whenever you like.</p>`;
     else if (bundle) {
-      const apart = col + extras.reduce((n, [, k, id]) => n + price(k, id), 0);
-      sum = `<div class="sbh-sum">${apart > col ? `<div class="sbh-apart"><span>Bought one by one</span><s>${BK(apart)}</s></div>` : ""}<div class="sbh-col"><span>This look, together</span><b>${BK(col)}</b></div>
-        <p class="mini">The ${esc(ths ? ths.name : "")} theme with its whole Collection${inCol.some(([, k]) => k === "aset") ? `, its ${esc(nameOf("aset", LOOK.aset))} Signature Set` : ""}${extras.length ? `, plus ${names(extras)}` : ""}.${proOnly.length ? ` ${names(proOnly)} ${proOnly.length === 1 ? "comes" : "come"} with Studyboard Pro.` : ""}${setOut ? ` The ${esc(nameOf("aset", setOut[2]))} set isn't part of it: get it on its own.` : ""}</p></div>`;
+      // what each swapped-in piece takes the place of (nothing, for a theme with no piece of that kind of its own)
+      const r0 = rec(th) || {}, pinsOwn = (r0.pins || []).filter(p => nameOf("pin", p));
+      const ownOf = k => k === "card" ? (r0.card && nameOf("card", r0.card) ? `the theme's own flashcard style (${esc(nameOf("card", r0.card))})` : "") : k === "pin" ? (pinsOwn.length ? `the theme's own ${pinsOwn.length > 1 ? "pins" : "pin"} (${pinsOwn.map(p => esc(nameOf("pin", p))).join(", ")})` : "") : "the theme's own map style";
+      const swaps = extras.map(([, k, id]) => [esc(nameOf(k, id)), ownOf(k)]);
+      const kept = ["its companions", "its sticker pack"].concat(inCol.some(([, k]) => k === "aset") && LOOK.aset ? [`its ${esc(nameOf("aset", LOOK.aset))} Signature Set`] : [], !extras.some(([, k]) => k === "card") && r0.card ? ["its flashcard style"] : [], !extras.some(([, k]) => k === "pin") && pinsOwn.length ? ["its pins"] : []);
+      sum = `<div class="sbh-sum"><div class="sbh-col"><span>This look, together</span><b>${BK(col)}</b></div>
+        <p class="mini">The ${esc(ths ? ths.name : "")} theme with ${kept.slice(0, -1).join(", ")} and ${kept[kept.length - 1]}.${swaps.map(([n, o]) => o ? ` ${n} takes the place of ${o}.` : ` ${n} comes with it.`).join("")}${swaps.some(x => x[1]) ? " A piece you swap out can still be bought on its own later." : ""}${proOnly.length ? ` ${names(proOnly)} ${proOnly.length === 1 ? "comes" : "come"} with Studyboard Pro.` : ""}${setOut ? ` The ${esc(nameOf("aset", setOut[2]))} set isn't part of it: get it on its own.` : ""}</p></div>`;
       main = `<button type="button" class="btn primary sbh-buy" data-act="sbh-bundle">Get This Look · ${BK(col)}</button>${setBtn}`;
     } else {
       sum = `<div class="sbh-sum">${cost ? `<div><span>${need.length === 1 ? "The piece" : `The ${need.length} pieces`} you don't have</span><b>${BK(cost)}</b></div>` : ""}${!cost ? `<p class="mini">${names(need)} ${need.length === 1 ? "comes" : "come"} with Studyboard Pro.</p>` : ""}</div>`;
@@ -561,7 +566,7 @@
       if (CR().signedIn && !CR().signedIn()) { toast("Sign in first to buy with Bucks."); return true; }
       const r = rec(LOOK.skin) || {}, mine = (k, id) => (k === "card" && r.card === id) || (k === "pin" && (r.pins || []).includes(id));
       const items = [["card", LOOK.card], ["pin", LOOK.pin], ["cm", LOOK.cm]].filter(([k, id]) => id && !has(k, id) && price(k, id) && !mine(k, id));
-      CR().buyBundle(LOOK.skin, items.slice(0, 5), el).then(ok => { if (ok) { wear(); } });
+      CR().buyBundle(LOOK.skin, items.slice(0, 3), el).then(ok => { if (ok) { wear(); } });
       return true;
     }
     return false;

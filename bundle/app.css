@@ -3368,6 +3368,8 @@ dialog:has(.plan-sheet){width:min(600px,calc(100% - 24px))}
 .plan-free svg{width:18px;height:18px;flex:none;color:var(--leaf);margin-top:1px}
 .plan-taste{display:flex;gap:8px;align-items:flex-start;margin:0;line-height:1.45;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line))}
 .plan-taste svg{width:18px;height:18px;flex:none;color:var(--accent);margin-top:1px}
+/* While the two free weeks are still to come (they start at set-up): one line under the lead */
+.plan-weeks{margin:0;line-height:1.45;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
 .plan-lead{margin:0;font:700 1.05rem/1.4 var(--display);color:var(--ink)}
 .plan-prod-h{margin:6px 0 -2px}
 .plan-manage{display:grid;gap:10px;justify-items:start}
@@ -8092,6 +8094,8 @@ details.pp-group[open]>summary::before{content:"▾"}
 .gs-toggle:hover .gs-fold{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 @media (prefers-reduced-motion:no-preference){.gs-fold{transition:transform var(--mo-3) var(--mo-ease)}}
 .gs-bar{display:none}
+/* When the two free weeks of Pro start (at set-up): one quiet line above the steps */
+.gs-weeks{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--accent) 8%,transparent);color:var(--ink)}
 .gs-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
 .gs-btn{width:100%;display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 8px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
 .gs-btn:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}

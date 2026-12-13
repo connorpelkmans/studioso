@@ -55,13 +55,15 @@
   /* ---------- Ownership ---------- */
   const has = (kind, id) => owned.has(kind + ":" + id);
   // The item itself, or (for a companion, sticker pack, pin or flashcard style) the Theme Collection it comes with
+  // (a theme bought as a Build Your Look bundle with another piece swapped in: its own piece of that kind didn't come with it)
+  const swapped = (th, kind) => { const m = mine(), l = m && m.swaps && m.swaps[th]; return Array.isArray(l) && l.includes(kind); };
   function owns(kind, id){
     if (!owned.size || !id) return false;
     if (has(kind, id)) return true;
     if (kind === "skin") return false;
     const it = (STYLE_LISTS[kind] || []).find(x => x.id === id);
     // (a Signature Set can come with more than one Collection: STYLE_LISTS.aset's themes, 98-companion.js)
-    return !!(it && ((it.theme && has("skin", it.theme)) || (Array.isArray(it.themes) && it.themes.some(th => has("skin", th)))));
+    return !!(it && ((it.theme && has("skin", it.theme) && !swapped(it.theme, kind)) || (Array.isArray(it.themes) && it.themes.some(th => has("skin", th) && !swapped(th, kind)))));
   }
   // What an item costs, or 0 when it can't be bought with credits (free items, note shapes, accessories)
   function priceOf(kind, id){
@@ -348,8 +350,9 @@
     if (wasShop) setTimeout(() => { try { styleShop(setTab || undefined); } catch (e) {} }, 120);
     load();
   }
-  // Build Your Look: a theme (with its Collection) plus up to 5 more pieces, for the price of one Collection
-  // (studyboard_buy_bundle in supabase-credits-bundle.sql). items: [[kind, id], ...] of cards, pins and note shapes
+  // Build Your Look: a theme and its Collection with pieces swapped, for the price of one Collection (studyboard_buy_bundle
+  // in supabase-credits-bundle.sql). items: [[kind, id], ...], at most one flashcard style, one pin and one map style, each
+  // taking the place of the theme's own piece of that kind
   async function buyBundle(th, items, btn){
     if (busy) return false; busy = true;
     if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
@@ -364,7 +367,8 @@
       toast(ERR[r && r.error] || ERR.network); return false;
     }
     C = Object.assign({}, mine() || {uid: usr().id, owned: []}, {balance: typeof r.balance === "number" ? r.balance : balance()});
-    C.owned = (C.owned || []).concat([["skin", th]], items); save(); rebuild();
+    C.owned = (C.owned || []).concat([["skin", th]], items);
+    C.swaps = Object.assign({}, C.swaps, {[th]: [...new Set(items.map(x => x[0]))]}); save(); rebuild();
     try { applySkin(); } catch (e) {}
     scheduleRender();
     toast(`Your ${themeName(th)} look is yours for good. ${bucks(C.balance)} left.`);
@@ -518,7 +522,7 @@
 .sbc-burst .cpu-kick{color:#9BF0AE;text-shadow:0 1px 8px rgba(40,170,80,.6)}
 .sbc-burst .cpu-acts .cpu-wear{background:linear-gradient(180deg,#6FD682,#1F8A3F)!important;color:#fff!important;box-shadow:0 8px 22px rgba(40,160,70,.45)!important}`;
     document.head.appendChild(st); }
-  window.SBCREDITS = {burst, owns, priceOf, balance, load, buySheet, packsSheet, enabled, contents, buyBundle, signedIn: () => signedIn(),
+  window.SBCREDITS = {burst, owns, swapped, priceOf, balance, load, buySheet, packsSheet, enabled, contents, buyBundle, signedIn: () => signedIn(),
     // "300 Bucks", and the little green bill, for other screens (99-shop-home.js)
     bucks, bill: () => COIN,
     // For tests: what this device remembers
