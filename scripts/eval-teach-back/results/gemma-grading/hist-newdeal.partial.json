@@ -1,0 +1,32 @@
+{
+ "right": [
+  {
+   "point": "The Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers.",
+   "source": "S5"
+  },
+  {
+   "point": "The Wagner Act allowed workers the right to unionize and collective bargaining, and created the NLRB.",
+   "source": "S4"
+  }
+ ],
+ "missed": [
+  {
+   "point": "The exclusion of farm and domestic workers showed limits on the New Deal's reach.",
+   "kind": "missed",
+   "source": "S5",
+   "front": "What did the exclusion of farm and domestic workers show about the New Deal's limits?",
+   "back": "The Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers."
+  }
+ ],
+ "confidence": "ok",
+ "reason": "You correctly identified key aspects of the Social Security Act and the Wagner Act.",
+ "_secs": 32,
+ "_usage": {
+  "completion_tokens": 237,
+  "prompt_tokens": 1277,
+  "total_tokens": 1514,
+  "prompt_tokens_details": {
+   "cached_tokens": 1166
+  }
+ }
+}

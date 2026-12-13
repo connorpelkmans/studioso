@@ -1,0 +1,28 @@
+{
+ "right": [
+  {
+   "point": "The Wagner Act gave workers the right to unionize and collective bargaining.",
+   "source": "S4"
+  }
+ ],
+ "missed": [
+  {
+   "point": "The Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers.",
+   "kind": "missed",
+   "source": "S5",
+   "front": "What did the Social Security Act exclude?",
+   "back": "It excluded farm and domestic workers, many of whom were Black and Mexican American."
+  }
+ ],
+ "confidence": "ok",
+ "reason": "You correctly identified the Wagner Act's purpose but missed the specific exclusions of the Social Security Act.",
+ "_secs": 11,
+ "_usage": {
+  "completion_tokens": 186,
+  "prompt_tokens": 1342,
+  "total_tokens": 1528,
+  "prompt_tokens_details": {
+   "cached_tokens": 1194
+  }
+ }
+}

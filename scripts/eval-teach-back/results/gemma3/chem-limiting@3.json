@@ -1,0 +1,25 @@
+{
+ "questions": [
+  {
+   "q": "How do you determine the limiting reactant when you have initial amounts of two reactants?",
+   "source": "S1"
+  },
+  {
+   "q": "Explain how you calculate the theoretical yield from the limiting reactant.",
+   "source": "S7"
+  },
+  {
+   "q": "If the actual product is greater than the theoretical yield, what might be the reason?",
+   "source": "S5"
+  }
+ ],
+ "_secs": 9,
+ "_usage": {
+  "completion_tokens": 126,
+  "prompt_tokens": 1018,
+  "total_tokens": 1144,
+  "prompt_tokens_details": {
+   "cached_tokens": 250
+  }
+ }
+}

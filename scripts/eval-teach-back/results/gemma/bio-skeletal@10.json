@@ -1,0 +1,54 @@
+{
+ "fit": "yes",
+ "questions": [
+  {
+   "q": "How do osteoclasts and osteoblasts work together in bone tissue?",
+   "source": "S1"
+  },
+  {
+   "q": "What does PTH do to raise blood calcium, according to S2?",
+   "source": "S2"
+  },
+  {
+   "q": "How does calcitonin affect blood calcium levels?",
+   "source": "S3"
+  },
+  {
+   "q": "How does the epiphyseal plate relate to bone growth?",
+   "source": "S4"
+  },
+  {
+   "q": "How does endochondral ossification form bone, using an example from S5?",
+   "source": "S5"
+  },
+  {
+   "q": "How is bone tissue structured in compact bone, referencing osteons?",
+   "source": "S7"
+  },
+  {
+   "q": "What is the function of canaliculi in compact bone, based on S8 and S13?",
+   "source": "S8"
+  },
+  {
+   "q": "How does spongy bone differ structurally from compact bone?",
+   "source": "S9"
+  },
+  {
+   "q": "How does Wolff's law describe bone remodeling?",
+   "source": "S12"
+  },
+  {
+   "q": "What are the four steps in the fracture repair process?",
+   "source": "S10"
+  }
+ ],
+ "_secs": 25,
+ "_usage": {
+  "completion_tokens": 371,
+  "prompt_tokens": 1249,
+  "total_tokens": 1620,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

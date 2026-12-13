@@ -1,0 +1,26 @@
+{
+ "fit": "yes",
+ "questions": [
+  {
+   "q": "How does the Na/K pump maintain the negative resting membrane potential?",
+   "source": "S1"
+  },
+  {
+   "q": "How does saltatory conduction speed up an action potential?",
+   "source": "S3"
+  },
+  {
+   "q": "How does the relative refractory period affect stimulus strength?",
+   "source": "S2"
+  }
+ ],
+ "_secs": 10,
+ "_usage": {
+  "completion_tokens": 125,
+  "prompt_tokens": 1196,
+  "total_tokens": 1321,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}
