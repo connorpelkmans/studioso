@@ -68748,7 +68748,7 @@ var COMP_ACC_VIP = K => {
   return ITEMS;
 };
 /* ===== module: 98-comp-sets.js ===== */
-/* Signature Sets: 32 matching outfits for the companion, each a hat, eyewear and neckwear (and a chest piece where one belongs),
+/* Signature Sets: 32 matching outfits (more live in the 98-comp-sets-*.js files) for the companion, each a hat, eyewear and neckwear (and a chest piece where one belongs),
    themed on a profession, a fantasy or a culture. They're drawn the way the rest of the wardrobe is (98-comp-acc.js), so they sit
    on every companion from its anchors:
    - head: drawn around (0,0) at anchors.top, the band at y 0 to 4 and about 34 wide
@@ -69691,7 +69691,7 @@ COMP_SET_PARTS.push((K, T) => {
       return `<g transform="rotate(-14)"><rect x="-1.3" y="3" width="2.6" height="7.8" rx="1.2" fill="#E8C48A" ${OUT(1.2)}/><clipPath id="cpsSeaPop"><path d="${P}"/></clipPath><path d="${P}" ${WF}/><g clip-path="url(#cpsSeaPop)"><path d="M-6 -1.6H6V1.4H-6Z" fill="#FFFDF8"/><path d="M-6 1.4H6V6H-6Z" fill="#5A95FF"/></g><path d="${P}" fill="none" ${OUT(1.5)}/><path d="M-3 -5.8Q-3.3 -2 -3 .6" stroke="#fff" stroke-opacity=".7" stroke-width="1" stroke-linecap="round"/><path d="M-4.8 3.6Q-4.6 6 -3.6 5.4Q-3 5 -3 4.6" fill="#5A95FF" ${OUT(.8)}/>${drop(-3.8, 5.8, "#5A95FF", "animation-duration:2.2s")}</g>`; }},
     // Autumn: a mug of hot cider with a cinnamon stick, a maple leaf on the side, steam curling up
     {id: "set-cidermug", name: "Hot Cider Mug", at: "pin", def: "#D9653B", anim: true, art: () =>
-      `${[-3.2, .8].map((x, i) => `<g transform="translate(${x} -7.6)">${A("rise", `<path d="M0 0q-1.4 -1.6 0 -3.2q1.4 -1.6 0 -3.2" fill="none" stroke="${INK}" stroke-opacity=".25" stroke-width="2.2" stroke-linecap="round"/><path d="M0 0q-1.4 -1.6 0 -3.2q1.4 -1.6 0 -3.2" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>`, `animation-duration:2.4s;animation-delay:${-i * 1.2}s`)}</g>`).join("")}
+      `${[-3.2, .8].map((x, i) => `<g transform="translate(${x} -7.2)">${A("rise", `<path d="M0 0q-1.2 -1.2 0 -2.4q1.2 -1.2 0 -2.4" fill="none" stroke="${INK}" stroke-opacity=".25" stroke-width="2.2" stroke-linecap="round"/><path d="M0 0q-1.2 -1.2 0 -2.4q1.2 -1.2 0 -2.4" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>`, `animation-duration:2.4s;animation-delay:${-i * 1.2}s`)}</g>`).join("")}
       ${line2("M4.6 -3.4Q9.6 -3.6 9.4 1Q9.2 5 4.6 4.6", 1.8, WS("#D9653B"))}${line2("M1.2 -4.6L4.6 -10.8", 1.6, "#8B4A22")}<path d="M-6.6 -5.6H5.2V5.4Q5.2 8.4 2.2 8.4H-3.6Q-6.6 8.4 -6.6 5.4Z" ${WF} ${OUT(1.6)}/><ellipse cx="-.7" cy="-5.6" rx="5.9" ry="1.5" fill="#C9792B" ${OUT(1.2)}/><path d="M-4 -5.9q2 -.6 4 -.3" stroke="#FFD08A" stroke-width=".7" stroke-linecap="round"/>
       ${maple(-.6, 1.6, 3.3, -8, "#FFE8C8", .8)}<path d="M-5 -3.4V5" stroke="#fff" stroke-opacity=".45" stroke-width="1" stroke-linecap="round"/>`},
     // Arctic: a brass lantern, the light inside glowing like the aurora
@@ -69915,7 +69915,7 @@ COMP_SET_PARTS.push((K, T) => {
   const chest = [
     // Café: a latte in a cup and saucer, a heart in the foam and steam curling up
     {id: "set-lattepin", name: "Steaming Latte", at: "pin", def: "#F7F1E8", anim: true, art: () =>
-      `${[[-2, 0], [1.8, -.9]].map(([x, d]) => `<g transform="translate(${x} -5.6)">${A("rise", line2("M0 0q-1.3 -1.5 0 -3q1.3 -1.5 0 -3", .9, "#fff"), `animation-duration:2.2s;animation-delay:${d}s`)}</g>`).join("")}
+      `${[[-2, 0], [1.8, -.9]].map(([x, d]) => `<g transform="translate(${x} -5.6)">${A("rise", line2("M0 0q-1.1 -1.1 0 -2.2q1.1 -1.1 0 -2.2", .9, "#fff"), `animation-duration:2.2s;animation-delay:${d}s`)}</g>`).join("")}
       <ellipse cx="0" cy="6.4" rx="8.4" ry="2.1" fill="#fff" ${OUT(1.3)}/><path d="M5.2 -1.8Q9.6 -2.4 9 .8Q8.4 3.4 4.4 3.2" fill="none" stroke="${INK}" stroke-width="3.2"/><path d="M5.2 -1.8Q9.6 -2.4 9 .8Q8.4 3.4 4.4 3.2" fill="none" ${WS("#F7F1E8")} stroke-width="1.4"/>
       <path d="M-6.2 -3.4H6.2Q6.2 4.6 0 6Q-6.2 4.6 -6.2 -3.4Z" ${WF} ${OUT(1.5)}/><path d="M-4.6 -1Q-4.4 3 -1.6 4.4" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1" stroke-linecap="round"/><path d="M-6 -.4Q0 1.4 6 -.4" fill="none" stroke="#C8935A" stroke-width="1"/>
       <ellipse cx="0" cy="-3.4" rx="6.2" ry="1.9" fill="#C8935A" ${OUT(1.1)}/>${heart(0, -3.6, 1, `fill="#FFF4E2"`)}`},
@@ -70219,9 +70219,9 @@ COMP_SET_PARTS.push((K, T) => {
         return `<g transform="rotate(-10)"><path d="${T}" ${WF} ${OUT(1.4)}/><path d="M-7.4 -3.4H7.4V3.4H-7.4Z" fill="none" stroke="#FFE7B0" stroke-width=".5" stroke-dasharray=".8 .6"/><path d="M4.2 -4.6V4.6" stroke="#FFF3D6" stroke-width=".7" stroke-dasharray=".8 .8"/>
           <text x="-1.4" y="-.2" text-anchor="middle" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="2.5" fill="#FFF3D6">ADMIT</text><text x="-1.4" y="2.6" text-anchor="middle" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="2.5" fill="#FFF3D6">ONE</text>${star(6.4, 0, 1.6, GOLD, .6)}</g>`; }},
       // Pottery: a little bud vase glazed cobalt, the glaze running over the clay foot, a sprig with a flower
-      {id: "set-budvase", name: "Bud Vase", at: "pin", def: "#2F6FD6", anim: true, box: [-6, -10.6, 6, 8.6], art: () => {
+      {id: "set-budvase", name: "Bud Vase", at: "pin", def: "#2F6FD6", anim: true, box: [-6, -9, 6, 8.6], art: () => {
         const V = "M-1.6 -4.6H1.6V-2.8Q5.6 -1 5.6 3Q5.6 7.6 0 8Q-5.6 7.6 -5.6 3Q-5.6 -1 -1.6 -2.8Z";
-        return `<g>${A("swing", `<path d="M0 -4.4Q-.6 -8 .6 -11" fill="none" stroke="#3E9A6B" stroke-width="1" stroke-linecap="round"/><path d="M-.2 -7Q-3.4 -8.4 -4 -6.2Q-2 -5.6 -.2 -7Z" fill="#7ED19B" ${OUT(.6)}/><path d="M.2 -8.4Q3 -10.4 3.8 -8.4Q2 -7.4 .2 -8.4Z" fill="#7ED19B" ${OUT(.6)}/>${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-1.2" rx=".9" ry="1.3" transform="translate(.6 -11) rotate(${a})" fill="#FF8FA6" ${OUT(.4)}/>`).join("")}<circle cx=".6" cy="-11" r=".7" fill="#FFD35A"/>`, "transform-origin:50% 100%;animation-duration:2.4s")}</g>
+        return `<g transform="translate(0 1.6)">${A("swing", `<path d="M0 -4.4Q-.6 -8 .6 -11" fill="none" stroke="#3E9A6B" stroke-width="1" stroke-linecap="round"/><path d="M-.2 -7Q-3.4 -8.4 -4 -6.2Q-2 -5.6 -.2 -7Z" fill="#7ED19B" ${OUT(.6)}/><path d="M.2 -8.4Q3 -10.4 3.8 -8.4Q2 -7.4 .2 -8.4Z" fill="#7ED19B" ${OUT(.6)}/>${[0, 72, 144, 216, 288].map(a => `<ellipse cx="0" cy="-1.2" rx=".9" ry="1.3" transform="translate(.6 -11) rotate(${a})" fill="#FF8FA6" ${OUT(.4)}/>`).join("")}<circle cx=".6" cy="-11" r=".7" fill="#FFD35A"/>`, "transform-origin:50% 100%;animation-duration:2.4s")}</g>
           <clipPath id="cpsHobVase"><path d="${V}"/></clipPath><path d="${V}" fill="#E2B48A"/><g clip-path="url(#cpsHobVase)"><path d="M-7 -6H7V4.4Q5.4 4.6 5 6.6Q4.4 7.4 3.8 6Q3 4 1.6 4.6Q.4 5 0 4.4Q-.6 3.8 -2 4.2Q-3 7.2 -3.8 6.6Q-4.2 4.4 -7 4.4Z" ${WF}/><path d="M-3.6 -.6Q-4.4 1.6 -3.8 3.4" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-linecap="round"/><circle cx="2.4" cy="1" r=".4" fill="#fff" opacity=".6"/><circle cx="3.6" cy="-.6" r=".3" fill="#fff" opacity=".6"/></g><path d="${V}" fill="none" ${OUT(1.4)}/><path d="M-2.2 -4.6H2.2" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>`; }}
     ]
   };

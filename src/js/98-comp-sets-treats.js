@@ -189,7 +189,7 @@ COMP_SET_PARTS.push((K, T) => {
   const chest = [
     // Café: a latte in a cup and saucer, a heart in the foam and steam curling up
     {id: "set-lattepin", name: "Steaming Latte", at: "pin", def: "#F7F1E8", anim: true, art: () =>
-      `${[[-2, 0], [1.8, -.9]].map(([x, d]) => `<g transform="translate(${x} -5.6)">${A("rise", line2("M0 0q-1.3 -1.5 0 -3q1.3 -1.5 0 -3", .9, "#fff"), `animation-duration:2.2s;animation-delay:${d}s`)}</g>`).join("")}
+      `${[[-2, 0], [1.8, -.9]].map(([x, d]) => `<g transform="translate(${x} -5.6)">${A("rise", line2("M0 0q-1.1 -1.1 0 -2.2q1.1 -1.1 0 -2.2", .9, "#fff"), `animation-duration:2.2s;animation-delay:${d}s`)}</g>`).join("")}
       <ellipse cx="0" cy="6.4" rx="8.4" ry="2.1" fill="#fff" ${OUT(1.3)}/><path d="M5.2 -1.8Q9.6 -2.4 9 .8Q8.4 3.4 4.4 3.2" fill="none" stroke="${INK}" stroke-width="3.2"/><path d="M5.2 -1.8Q9.6 -2.4 9 .8Q8.4 3.4 4.4 3.2" fill="none" ${WS("#F7F1E8")} stroke-width="1.4"/>
       <path d="M-6.2 -3.4H6.2Q6.2 4.6 0 6Q-6.2 4.6 -6.2 -3.4Z" ${WF} ${OUT(1.5)}/><path d="M-4.6 -1Q-4.4 3 -1.6 4.4" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1" stroke-linecap="round"/><path d="M-6 -.4Q0 1.4 6 -.4" fill="none" stroke="#C8935A" stroke-width="1"/>
       <ellipse cx="0" cy="-3.4" rx="6.2" ry="1.9" fill="#C8935A" ${OUT(1.1)}/>${heart(0, -3.6, 1, `fill="#FFF4E2"`)}`},

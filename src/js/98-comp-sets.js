@@ -1,5 +1,5 @@
 /* ===== module: 98-comp-sets.js ===== */
-/* Signature Sets: 32 matching outfits for the companion, each a hat, eyewear and neckwear (and a chest piece where one belongs),
+/* Signature Sets: 32 matching outfits (more live in the 98-comp-sets-*.js files) for the companion, each a hat, eyewear and neckwear (and a chest piece where one belongs),
    themed on a profession, a fantasy or a culture. They're drawn the way the rest of the wardrobe is (98-comp-acc.js), so they sit
    on every companion from its anchors:
    - head: drawn around (0,0) at anchors.top, the band at y 0 to 4 and about 34 wide
