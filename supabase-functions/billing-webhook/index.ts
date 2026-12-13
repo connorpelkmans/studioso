@@ -108,7 +108,7 @@ async function stripeGet(d: Deps, path: string): Promise<any | null> {
 export function priceAllowed(d: Deps, ids: string[], db: Record<string, string> = {}): boolean {
   const list = d.env("STRIPE_PRICE_IDS");
   if (!list.trim()) return true;
-  const allow = new Set([...list.split(","), d.env("STRIPE_PRICE_MONTHLY"), d.env("STRIPE_PRICE_QUARTERLY"), d.env("STRIPE_PRICE_SEMESTER"), d.env("STRIPE_PRICE_YEARLY"), d.env("STRIPE_PRICE_YEARLY_PREV"), ...yearlyDb(db), ...plusPrices(d, db)].map(s => s.trim()).filter(Boolean));
+  const allow = new Set([...list.split(","), d.env("STRIPE_PRICE_MONTHLY"), d.env("STRIPE_PRICE_QUARTERLY"), d.env("STRIPE_PRICE_SEMESTER"), d.env("STRIPE_PRICE_YEARLY"), d.env("STRIPE_PRICE_YEARLY_PREV"), ...Object.values(db), ...plusPrices(d, db)].map(s => s.trim()).filter(Boolean));
   return ids.some(id => allow.has(id));
 }
 // How long a plan is: its price id first (STRIPE_PRICE_*), then the length of the period paid for. A store's 3 months can
@@ -118,6 +118,8 @@ export const termFromDays = (days: number): Term | undefined => !(days > 0) ? un
 const yearlyDb = (db: Record<string, string>): string[] => [db.yearly, db.yearly_prev].map(s => String(s || "").trim()).filter(Boolean);
 export function termOf(d: Deps, priceIds: string[], days: number, db: Record<string, string> = {}): Term | undefined {
   if (yearlyDb(db).some(v => priceIds.includes(v))) return "yearly";
+  // Monthly and quarterly prices kept there too (monthly, quarterly)
+  for (const t of ["quarterly", "monthly"] as Term[]) { const v = String(db[t] || "").trim(); if (v && priceIds.includes(v)) return t; }
   // STRIPE_PRICE_YEARLY_PREV: the yearly price before the current one ($39.99), still renewing for the people who started on it
   const named: [string, Term][] = [["STRIPE_PRICE_YEARLY", "yearly"], ["STRIPE_PRICE_YEARLY_PREV", "yearly"], ["STRIPE_PRICE_QUARTERLY", "quarterly"], ["STRIPE_PRICE_SEMESTER", "quarterly"], ["STRIPE_PRICE_MONTHLY", "monthly"], ["STRIPE_PRICE_PLUS", "monthly"]];
   for (const [k, t] of named) { const v = d.env(k).trim(); if (v && priceIds.includes(v)) return t; }

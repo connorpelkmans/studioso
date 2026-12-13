@@ -258,6 +258,10 @@ await test("stripe: STRIPE_PRICE_IDS (optional) limits which prices give Pro; un
   // or kept in studyboard_config.stripe_prices (yearly, yearly_prev)
   assert.equal(wh.priceAllowed({ env: k => ({ STRIPE_PRICE_IDS: "price_x" })[k] ?? "" }, ["price_db_old"], { yearly_prev: "price_db_old" }), true);
   assert.equal(wh.termOf({ env: () => "" }, ["price_db_new"], 30, { yearly: "price_db_new" }), "yearly");
+  // monthly and quarterly ids can be kept there too: allowed, and named whatever the period's length says
+  assert.equal(wh.priceAllowed({ env: k => ({ STRIPE_PRICE_IDS: "price_x" })[k] ?? "" }, ["price_db_q"], { quarterly: "price_db_q" }), true);
+  assert.equal(wh.termOf({ env: () => "" }, ["price_db_q"], 365, { quarterly: "price_db_q" }), "quarterly");
+  assert.equal(wh.termOf({ env: () => "" }, ["price_db_m"], 365, { monthly: "price_db_m" }), "monthly");
   w = whDeps({ env });
   const r = await wh.handle(await stripeReq(subEv("price_cheap")), w.deps);
   assert.equal(r.status, 200); assert.equal(w.applied.length, 0, "another price is ignored");
@@ -581,6 +585,11 @@ await test("checkout: the yearly price and the coupon can come from studyboard_c
   // monthly still comes from its secret; a malformed id in the table falls back to the secret
   const m = coDeps({ cfg: [{ key: "stripe_prices", value: { yearly: "price_DBYEAR" } }] }); await co.handle(coReq({ plan: "monthly" }), m.deps);
   assert.equal(parse(m.stripeBodies.find(b => b[0] === "session")[1])["line_items[0][price]"], "price_MONTH1");
+  // monthly and quarterly can live in the table as well, ahead of their secrets
+  for (const [plan, id] of [["monthly", "price_DBMONTH"], ["quarterly", "price_DBQUARTER"]]) {
+    const t = coDeps({ cfg: [{ key: "stripe_prices", value: { [plan]: id } }] }); await co.handle(coReq({ plan }), t.deps);
+    assert.equal(parse(t.stripeBodies.find(b => b[0] === "session")[1])["line_items[0][price]"], id, plan);
+  }
   const bad = coDeps({ cfg: [{ key: "stripe_prices", value: { yearly: "not a price" } }] }); await co.handle(coReq({ plan: "yearly" }), bad.deps);
   assert.equal(parse(bad.stripeBodies.find(b => b[0] === "session")[1])["line_items[0][price]"], "price_YEAR1");
 });
