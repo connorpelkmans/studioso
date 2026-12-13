@@ -1,0 +1,53 @@
+{
+ "questions": [
+  {
+   "q": "How do you determine the limiting reactant when given initial moles and coefficients?",
+   "source": "S1"
+  },
+  {
+   "q": "If you have 1.0 mol of Al and 1.0 mol of Cl2 for 2Al + 3Cl2 -> 2AlCl3, which reactant is limiting?",
+   "source": "S2"
+  },
+  {
+   "q": "What is the formula used to calculate percent yield?",
+   "source": "S3"
+  },
+  {
+   "q": "Why might the calculated percent yield be greater than 100%?",
+   "source": "S5"
+  },
+  {
+   "q": "How do you calculate the theoretical yield based on the limiting reactant?",
+   "source": "S7"
+  },
+  {
+   "q": "What is the mole ratio used in stoichiometry?",
+   "source": "S8"
+  },
+  {
+   "q": "How do you find the moles of a solute given its molarity and volume?",
+   "source": "S6"
+  },
+  {
+   "q": "How do you find the moles of a reactant that is in excess after the reaction is complete?",
+   "source": "S9"
+  },
+  {
+   "q": "When calculating the theoretical yield, what is the maximum possible product?",
+   "source": "S7"
+  },
+  {
+   "q": "How do you use the mole ratio to find the required amount of one reactant from the other?",
+   "source": "S8"
+  }
+ ],
+ "_secs": 23,
+ "_usage": {
+  "completion_tokens": 396,
+  "prompt_tokens": 1050,
+  "total_tokens": 1446,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

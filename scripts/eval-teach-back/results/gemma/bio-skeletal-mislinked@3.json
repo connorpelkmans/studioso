@@ -1,0 +1,26 @@
+{
+ "fit": "no",
+ "questions": [
+  {
+   "q": "How does the Na/K pump cause the resting membrane potential to be negative (-70 mV)? (S1)",
+   "source": "S1"
+  },
+  {
+   "q": "Explain how saltatory conduction works by describing the AP jumps in myelinated axons. (S2)",
+   "source": "S2"
+  },
+  {
+   "q": "How does an EPSP differ from an IPSP in terms of membrane potential change? (S3)",
+   "source": "S3"
+  }
+ ],
+ "_secs": 10,
+ "_usage": {
+  "completion_tokens": 155,
+  "prompt_tokens": 478,
+  "total_tokens": 633,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

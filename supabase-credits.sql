@@ -34,10 +34,10 @@ create table if not exists public.studyboard_credit_item_prices (
 -- (The insert is further down, after the kind check is widened on databases made before 'note' and 'cm' existed.)
 -- Live Stripe prices (product "Studyboard Credits", prod_VdRSF2ExXrjwfx)
 insert into public.studyboard_credit_packs (pack_id, credits, price_cents, stripe_price_id, label, badge, sort) values
-  ('credits_100', 100, 99, 'price_1UcAZKFT8I9EapuBLOohFJvw', '100 Credits', null, 1),
-  ('credits_300', 300, 299, 'price_1UcAZNFT8I9EapuBiN4qzG5b', '300 Credits', null, 2),
-  ('credits_600', 600, 499, 'price_1UcAZPFT8I9EapuBOW9petbt', '600 Credits', '20% Bonus', 3),
-  ('credits_1300', 1300, 999, 'price_1UcAZRFT8I9EapuBSieDVJKC', '1,300 Credits', 'Best Value', 4)
+  ('credits_100', 100, 99, 'price_1UcAZKFT8I9EapuBLOohFJvw', '100 Bucks', null, 1),
+  ('credits_300', 300, 299, 'price_1UcAZNFT8I9EapuBiN4qzG5b', '300 Bucks', null, 2),
+  ('credits_600', 600, 499, 'price_1UcAZPFT8I9EapuBOW9petbt', '600 Bucks', '20% Bonus', 3),
+  ('credits_1300', 1300, 999, 'price_1UcAZRFT8I9EapuBSieDVJKC', '1,300 Bucks', 'Best Value', 4)
 on conflict (pack_id) do nothing;
 
 /* ---------- Per account ---------- */
@@ -82,6 +82,8 @@ create table if not exists public.studyboard_credit_orders (
 -- Databases made before note shapes and concept map styles could be bought: widen the kind checks
 alter table public.studyboard_credit_item_prices drop constraint if exists studyboard_credit_item_prices_kind_check;
 alter table public.studyboard_credit_item_prices add constraint studyboard_credit_item_prices_kind_check check (kind in ('skin', 'sticker', 'card', 'pin', 'note', 'cm', 'aset'));
+-- (for a theme bought as a Build Your Look bundle: the kinds swapped for another piece; see supabase-credits-bundle.sql)
+alter table public.studyboard_owned_items add column if not exists swapped text[];
 alter table public.studyboard_owned_items drop constraint if exists studyboard_owned_items_kind_check;
 alter table public.studyboard_owned_items add constraint studyboard_owned_items_kind_check check (kind in ('skin', 'sticker', 'card', 'pin', 'note', 'cm', 'acc', 'aset'));
 insert into public.studyboard_credit_item_prices (kind, credits) values ('skin', 300), ('sticker', 100), ('card', 100), ('pin', 50), ('note', 100), ('cm', 100)
@@ -169,6 +171,9 @@ begin
     -- Has this account ever paid for credits? (The Style Shop keeps showing the balance to someone who bought credits and went Pro later)
     'bought', exists (select 1 from public.studyboard_credit_orders o where o.user_id = me),
     'owned', coalesce((select jsonb_agg(jsonb_build_array(o.kind, o.item_id) order by o.created_at) from public.studyboard_owned_items o where o.user_id = me), '[]'::jsonb),
+    -- Build Your Look (supabase-credits-bundle.sql): for a theme bought as a look, the kinds of piece that were swapped for
+    -- another one, so the theme's own piece of that kind didn't come with it. {"theme id": ["card", "pin"]}
+    'swaps', coalesce((select jsonb_object_agg(o.item_id, to_jsonb(o.swapped)) from public.studyboard_owned_items o where o.user_id = me and o.kind = 'skin' and cardinality(o.swapped) > 0), '{}'::jsonb),
     'prices', coalesce((select jsonb_object_agg(p.kind, p.credits) from public.studyboard_credit_item_prices p), '{}'::jsonb),
     'packs', coalesce((select jsonb_agg(jsonb_build_object('id', k.pack_id, 'credits', k.credits, 'cents', k.price_cents, 'currency', k.currency, 'label', k.label, 'badge', k.badge) order by k.sort, k.credits)
       from public.studyboard_credit_packs k where k.active and k.stripe_price_id is not null), '[]'::jsonb)

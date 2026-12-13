@@ -1,0 +1,28 @@
+{
+ "right": [
+  {
+   "point": "The sarcomere is the functional unit of contraction.",
+   "source": "S6"
+  }
+ ],
+ "missed": [
+  {
+   "point": "Both the I band and H zone get shorter during contraction.",
+   "kind": "missed",
+   "source": "S2",
+   "front": "What happens to the H zone and I band during contraction?",
+   "back": "Both get shorter; A band stays the same length."
+  }
+ ],
+ "confidence": "weak",
+ "reason": "You correctly identified the sarcomere but missed the specific changes in band lengths during contraction.",
+ "_secs": 12,
+ "_usage": {
+  "completion_tokens": 175,
+  "prompt_tokens": 1523,
+  "total_tokens": 1698,
+  "prompt_tokens_details": {
+   "cached_tokens": 1380
+  }
+ }
+}

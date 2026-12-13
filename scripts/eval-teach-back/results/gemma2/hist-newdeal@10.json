@@ -1,0 +1,54 @@
+{
+ "fit": "yes",
+ "questions": [
+  {
+   "q": "How did the Social Security Act affect farm and domestic workers based on the notes?",
+   "source": "S1"
+  },
+  {
+   "q": "How did the Bonus Army protest change the public image of President Hoover?",
+   "source": "S2"
+  },
+  {
+   "q": "How did the Wagner Act change labor rights in the 1930s?",
+   "source": "S3"
+  },
+  {
+   "q": "How did the FDIC work to stop bank runs?",
+   "source": "S4"
+  },
+  {
+   "q": "How did the Dust Bowl lead to migration?",
+   "source": "S6"
+  },
+  {
+   "q": "How did FDR's initial response to the crisis aim to restore confidence?",
+   "source": "S9"
+  },
+  {
+   "q": "How did the recession of 1937-38 show the impact of FDR's spending cuts?",
+   "source": "S7"
+  },
+  {
+   "q": "How did WWII mobilization ultimately end the Great Depression?",
+   "source": "S8"
+  },
+  {
+   "q": "How did the Court-packing plan affect FDR's support?",
+   "source": "S5"
+  },
+  {
+   "q": "How did the government use photos to support relief programs, as seen in the Lange example?",
+   "source": "S9"
+  }
+ ],
+ "_secs": 27,
+ "_usage": {
+  "completion_tokens": 382,
+  "prompt_tokens": 1073,
+  "total_tokens": 1455,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

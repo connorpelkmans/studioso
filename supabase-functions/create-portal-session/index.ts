@@ -61,7 +61,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     if (rl !== true) return json({ error: "rate_limited", message: "Too many tries. Please wait a little and try again." }, 429, cors, { "Retry-After": "900" });
 
     const text = await req.text();
-    const body = (() => { try { return JSON.parse(text.length <= 4096 ? text || "{}" : "{}"); } catch (_e) { return {}; } })() as { return_url?: unknown; flow?: unknown };
+    const body = (() => { try { return JSON.parse(text.length <= 4096 ? text || "{}" : "{}"); } catch (_e) { return {}; } })() as { return_url?: unknown; flow?: unknown; check?: unknown };
     const cfg = await (await rest("studyboard_config?key=eq.site_url&select=value")).json() as { value: unknown }[];
     const allowed = origins(d.env, String(cfg[0]?.value || ""));
     if (!allowed.length) throw new Error("no allowed site origin is set");
@@ -89,14 +89,44 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     // at the end of the period already paid for: no refund, no proration, Pro stays until then. (Done here rather than in
     // Stripe's portal, whose cancel step can be set to cancel at once with a prorated refund.) The webhook then records
     // will_renew = false, as for any cancellation.
+    // Pause until September (flow: "pause"), offered at the cancel step to a monthly or quarterly plan from spring on. The
+    // subscription stays, but its next charge moves to September 1: Pro lasts to the end of the time already paid for, nothing
+    // is charged over the summer (and there's no Pro over the summer either: the webhook keeps pro_until at the paid date), and
+    // on September 1 the plan starts again at its usual price. check: true only says whether a pause is possible, and changes
+    // nothing. flow: "resume" ends a pause early: the plan is charged and starts again now.
+    if (body.flow === "pause" || body.flow === "resume") {
+      const lr = await d.fetch(`https://api.stripe.com/v1/subscriptions?${new URLSearchParams({ customer, status: "all", limit: "20" })}`, { headers: stripeAuth });
+      if (!lr.ok) throw new Error(`stripe subscriptions ${lr.status}`);
+      const list = ((await lr.json().catch(() => ({}))) as { data?: any[] }).data || [];
+      const mine = list.filter(x => typeof x?.id === "string" && /^sub_[A-Za-z0-9]+$/.test(x.id) && !x.cancel_at_period_end && !x.cancel_at);
+      const post = async (id: string, p: Record<string, string>) => {
+        const r = await d.fetch(`https://api.stripe.com/v1/subscriptions/${encodeURIComponent(id)}`, { method: "POST", headers: { ...stripeAuth, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(p).toString() });
+        if (!r.ok) { const e = await r.json().catch(() => ({})) as { error?: { code?: string } }; throw new Error(`stripe ${String(body.flow)} ${r.status} ${e.error?.code || ""}`.trim()); }
+      };
+      const isoS = (t: number) => new Date(t * 1000).toISOString();
+      if (body.flow === "resume") {
+        const sub = mine.find(x => x.status === "trialing" && pausedUntil(x));
+        if (!sub) return json({ error: "not_paused", message: "This plan isn't paused." }, 409, cors);
+        await post(sub.id, { trial_end: "now", proration_behavior: "none", "metadata[sb_pause_resume]": "", "metadata[sb_pause_paid_until]": "" });
+        return json({ ok: true, resumed: true }, 200, cors);
+      }
+      const sub = mine.find(x => x.status === "active");
+      const paidUntil = sub ? Number(sub.current_period_end || sub.items?.data?.[0]?.current_period_end || 0) : 0;
+      const resume = sub ? pauseDate(d.now(), paidUntil, sub.items?.data?.[0]?.price?.recurring || sub.items?.data?.[0]?.plan) : 0;
+      if (!sub || !resume) return json(body.check === true ? { can: false } : { error: "cannot_pause", message: "This plan can't be paused right now. You can still cancel it." }, body.check === true ? 200 : 409, cors);
+      if (body.check === true) return json({ can: true, paid_until: isoS(paidUntil), resumes_at: isoS(resume) }, 200, cors);
+      await post(sub.id, { trial_end: String(resume), proration_behavior: "none", "metadata[sb_pause_resume]": String(resume), "metadata[sb_pause_paid_until]": String(paidUntil) });
+      return json({ ok: true, paused: true, ends_at: isoS(paidUntil), resumes_at: isoS(resume) }, 200, cors);
+    }
     if (body.flow === "cancel") {
       const lr = await d.fetch(`https://api.stripe.com/v1/subscriptions?${new URLSearchParams({ customer, status: "all", limit: "20" })}`, { headers: stripeAuth });
       if (!lr.ok) throw new Error(`stripe subscriptions ${lr.status}`);
-      type Sub = { id?: string; status?: string; cancel_at_period_end?: boolean; cancel_at?: number | null; current_period_end?: number; trial_end?: number | null; items?: { data?: { current_period_end?: number }[] } };
+      type Sub = { id?: string; status?: string; cancel_at_period_end?: boolean; cancel_at?: number | null; current_period_end?: number; trial_end?: number | null; metadata?: Record<string, string>; items?: { data?: { current_period_end?: number }[] } };
       const list = ((await lr.json().catch(() => ({}))) as { data?: Sub[] }).data || [];
       const live = list.filter(x => typeof x.id === "string" && /^sub_[A-Za-z0-9]+$/.test(x.id) && ["active", "trialing", "past_due", "unpaid"].includes(String(x.status)));
       const sub = live.find(x => !x.cancel_at_period_end && !x.cancel_at);
-      const endOf = (x: Sub) => { const t = Number(x.current_period_end || x.items?.data?.[0]?.current_period_end || (x.status === "trialing" ? x.trial_end : 0) || x.cancel_at || 0); return t > 0 ? new Date(t * 1000).toISOString() : null; };
+      // (a paused plan has Pro to the end of the time paid for, not to the day it would have started again)
+      const endOf = (x: Sub) => { const t = Number((x.status === "trialing" && pausedUntil(x) && x.metadata?.sb_pause_paid_until) || x.current_period_end || x.items?.data?.[0]?.current_period_end || (x.status === "trialing" ? x.trial_end : 0) || x.cancel_at || 0); return t > 0 ? new Date(t * 1000).toISOString() : null; };
       if (!sub) {
         return live.length
           ? json({ error: "already_canceled", message: "Your plan is already canceled. You keep Pro until the end of the time you paid for.", ends_at: endOf(live[0]) }, 409, cors)
@@ -125,6 +155,22 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     d.log("create-portal-session failed", err instanceof Error ? err.message : "error");
     return json({ error: "server error", message: "Something went wrong opening billing. Please try again." }, 500, cors);
   }
+}
+// A paused subscription: its free stretch runs to the September 1 the pause set (0 when it isn't paused)
+export function pausedUntil(sub: any): number {
+  const r = Number(sub?.metadata?.sb_pause_resume || 0);
+  return r > 0 && Number(sub?.trial_end || 0) === r ? r : 0;
+}
+// When a pause would start the plan again: the next September 1 (noon UTC, so it's September 1 across the Americas and
+// Europe), for a plan billed by the month (monthly or quarterly; a yearly plan already covers the summer) whose paid time
+// ends before then, and only when that day is 2 weeks to 6 months away (so from early March to mid August). 0 = no pause.
+export function pauseDate(nowMs: number, paidUntilS: number, recurring: any): number {
+  if (String(recurring?.interval || "") !== "month" || !(paidUntilS > 0)) return 0;
+  const n = new Date(nowMs);
+  let t = Date.UTC(n.getUTCFullYear(), 8, 1, 12) / 1000;
+  if (t * 1000 <= nowMs) t = Date.UTC(n.getUTCFullYear() + 1, 8, 1, 12) / 1000;
+  const days = (t * 1000 - nowMs) / 86400_000;
+  return days >= 14 && days <= 183 && paidUntilS < t ? t : 0;
 }
 const g = globalThis as any;
 if (g.Deno?.serve) {

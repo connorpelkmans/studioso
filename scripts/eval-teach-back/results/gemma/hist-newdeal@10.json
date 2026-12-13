@@ -1,0 +1,54 @@
+{
+ "fit": "no",
+ "questions": [
+  {
+   "q": "How did the Bonus Army affect Hoover's image?",
+   "source": "S2"
+  },
+  {
+   "q": "Why did FDR seek broad executive power during the crisis?",
+   "source": "S9"
+  },
+  {
+   "q": "How did the Dust Bowl cause migration?",
+   "source": "S6"
+  },
+  {
+   "q": "How did the Wagner Act change worker rights?",
+   "source": "S3"
+  },
+  {
+   "q": "How did the FDIC stop bank runs?",
+   "source": "S4"
+  },
+  {
+   "q": "What was excluded from Social Security Act benefits?",
+   "source": "S1"
+  },
+  {
+   "q": "How did FDR's spending cuts affect unemployment?",
+   "source": "S7"
+  },
+  {
+   "q": "What event finally ended the Great Depression?",
+   "source": "S8"
+  },
+  {
+   "q": "How did the Court-packing plan fail?",
+   "source": "S5"
+  },
+  {
+   "q": "How did Lange's photo help relief programs?",
+   "source": "S9"
+  }
+ ],
+ "_secs": 22,
+ "_usage": {
+  "completion_tokens": 330,
+  "prompt_tokens": 1015,
+  "total_tokens": 1345,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}
