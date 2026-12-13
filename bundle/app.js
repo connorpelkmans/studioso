@@ -10032,6 +10032,54 @@ function lengthHours(t, k){
   else if (h && !(k && k.research) && /\b(apa|mla|references?|peer[- ]reviewed|sources?|citations?|research)\b/i.test(n)) sh = 1;
   return {h, sh, basis};
 }
+/* Course workload, from the syllabus or the student: credits, the time out of class a week, and time per item when the syllabus
+   states it ("expect 10-20 hours per assignment"). {credits, perWeek: {lo, hi}, perItem: {lo, hi, what}, quote}
+   A course's stated time per item is the best first guess for its items of that kind; a heavier week than usual (about 2 hours
+   out of class per credit, US college norm) scales its homework, problem sets, programming, projects, labs and papers. */
+const WL_WHAT = {"assignment": "assign", "assignments": "assign", "homework": "hw", "homeworks": "hw", "homework assignment": "hw", "homework assignments": "hw", "problem set": "pset", "problem sets": "pset", "pset": "pset", "psets": "pset", "p-set": "pset", "p-sets": "pset", "project": "project", "projects": "project", "lab": "lab", "labs": "lab", "lab report": "lab", "lab reports": "lab", "essay": "write", "essays": "write", "paper": "write", "papers": "write", "programming assignment": "code", "programming assignments": "code", "program": "code", "programs": "code", "machine problem": "code", "machine problems": "code", "reading": "read", "readings": "read"};
+const WL_WHAT_RX = "(programming assignments?|homework assignments?|machine problems?|problem sets?|lab reports?|p-?sets?|assignments?|homeworks?|projects?|labs?|essays?|papers?|programs?|readings?)";
+function parseWorkload(text){
+  const s = String(text || "").replace(/\s+/g, " "), out = {};
+  const num = x => Number(String(x).replace(/[^\d.]/g, "")), N = "(\\d{1,2}(?:\\.\\d)?)", R = `${N}\\s*(?:-|–|—|to)\\s*${N}`;
+  const quoteOf = i => { const a = Math.max(0, s.lastIndexOf(".", i) + 1), b = s.indexOf(".", i); return s.slice(a, b < 0 ? Math.min(s.length, i + 160) : b + 1).trim().slice(0, 200); };
+  // credits: "Credits: 3", "3 credit hours", "(4 credits)", "Units: 5", "4-unit course" (not "extra credit", "credit/no credit")
+  const cr = s.match(/\b(?:credits?|credit\s+hours?|units?|semester\s+hours?)\s*[:=]\s*(\d(?:\.\d)?)\b/i) || s.match(/\b(\d(?:\.\d)?)\s*[- ]?(?:credit(?:\s+|-)?hours?|credits?|semester\s+hours?|units?)\b(?!\s*(?:of|in)\b)(?![^.]{0,20}\bextra\b)/i);
+  if (cr && !/\bextra\s+credit/i.test(s.slice(Math.max(0, cr.index - 12), cr.index + cr[0].length))) { const c = num(cr[1]); if (c >= 0.5 && c <= 8) out.credits = c; }
+  // time per item: "10-20 hours per assignment", "each problem set takes about 8 hours", "problem sets typically take 8-12 hours"
+  const per = [
+    new RegExp(`(?:${R}|${N})\\s*(?:hours?|hrs?)\\s+(?:per|on\\s+each|for\\s+each|on\\s+every|each|on\\s+an?|for\\s+an?|on\\s+the\\s+average)\\s+(?:typical\\s+|weekly\\s+)?${WL_WHAT_RX}\\b`, "i"),
+    new RegExp(`\\b(?:each|every|the|most|typical|your)?\\s*(?:weekly\\s+)?${WL_WHAT_RX}\\s+(?:(?:will|should|can|may|typically|usually|generally|often|tend\\s+to)\\s+)*(?:take|takes|require|requires|need|needs)\\s+(?:you\\s+)?(?:(?:about|around|approximately|roughly|up\\s+to|between|at\\s+least)\\s+)?(?:${R}|${N})\\s*(?:hours?|hrs?)\\b`, "i")];
+  for (const rx of per) {
+    const m = s.match(rx); if (!m) continue;
+    const g = m.slice(1).filter(x => x != null), words = g.filter(x => /[a-z]/i.test(x)), nums = g.filter(x => /^\d/.test(x)).map(num);
+    const what = WL_WHAT[String(words[0] || "").toLowerCase().replace(/\s+/g, " ")];
+    if (!what || !nums.length) continue;
+    const lo = Math.min(...nums), hi = Math.max(...nums);
+    if (lo >= 0.25 && hi <= 60) { out.perItem = {lo, hi, what}; out.quote = quoteOf(m.index); break; }
+  }
+  // time out of class a week: "expect to spend 6-9 hours per week outside of class", "about 12 hours/week", "2 hours for every credit hour"
+  const wk = s.match(new RegExp(`(?:${R}|${N})\\s*(?:\\+\\s*)?(?:hours?|hrs?)\\s*(?:per|a|each|every|\\/)\\s*week\\b`, "i"));
+  if (wk) { const nums = wk.slice(1).filter(x => x != null).map(num), lo = Math.min(...nums), hi = Math.max(...nums), ctx = s.slice(Math.max(0, wk.index - 120), wk.index + wk[0].length + 80);
+    // (class time itself, "meets 3 hours per week", isn't out-of-class work)
+    if (lo >= 1 && hi <= 40 && !/\b(meets?|lectures?|class\s+meets|in[- ]class|contact|office\s+hours|lab\s+meets)\b[^.]{0,40}$/i.test(s.slice(Math.max(0, wk.index - 50), wk.index))) { out.perWeek = {lo, hi}; if (!out.quote) out.quote = quoteOf(wk.index); }
+    void ctx; }
+  if (!out.perWeek) { const pc = s.match(/\b(\d(?:\.\d)?)\s*(?:hours?|hrs?)\b[^.]{0,60}\b(?:for\s+)?(?:every|each|per)\s+(?:credit|unit|semester)\s*(?:hour)?\b/i) || s.match(/\b(?:for\s+)?(?:every|each|per)\s+(?:credit|unit|semester)\s*(?:hour)?\b[^.]{0,60}?\b(\d(?:\.\d)?)\s*(?:hours?|hrs?)\b/i);
+    if (pc && out.credits) { const r = num(pc[1]); if (r >= 1 && r <= 4) { out.perWeek = {lo: r * out.credits, hi: r * out.credits}; if (!out.quote) out.quote = quoteOf(pc.index); } } }
+  return out;
+}
+// The course's workload as the estimate uses it: the student's own setting first, then the syllabus's
+function courseLoad(cid){
+  const c = cid && typeof courseOf === "function" ? courseOf(cid) : null; if (!c) return null;
+  const w = c.workload || {}, credits = Number(c.credits) > 0 ? Number(c.credits) : Number(w.credits) > 0 ? Number(w.credits) : 0;
+  const pw = Number(c.weekHours) > 0 ? {lo: Number(c.weekHours), hi: Number(c.weekHours), own: true} : w.perWeek && Number(w.perWeek.lo) > 0 ? w.perWeek : null;
+  const pi = w.perItem && Number(w.perItem.lo) > 0 && WL_GROUPS[w.perItem.what] ? w.perItem : null;
+  return pw || pi ? {credits, perWeek: pw, perItem: pi} : null;
+}
+// which kinds of work a stated time per item covers ("assignment" in a programming course is its programs)
+const WL_GROUPS = {assign: ["hw", "pset", "mp", "t:Assignment"], hw: ["hw", "pset", "onlinehw"], pset: ["pset", "hw"], project: ["final", "mp", "t:Project"], lab: ["labrep", "t:Lab"], write: ["essay", "research"], code: ["mp"], read: ["t:Reading"]};
+const WL_WORD = {assign: "assignment", hw: "homework", pset: "problem set", project: "project", lab: "lab", write: "paper", code: "programming assignment", read: "reading"};
+const WL_SCALED = ["problems", "code", "project", "lab", "write"];
+const gmean = (a, b) => Math.sqrt(Number(a) * Number(b));
 // The starting estimate before any learning: {h, basis, k kind or null, g pace group}
 function priorEstimate(t){
   const k = kindOf(t), dm = DIFF_M[t.difficulty] || 1, W = weightFor(t);
@@ -10048,6 +10096,7 @@ function priorEstimate(t){
   if (pr && Number(pr[2]) > Number(pr[1]) && Number(pr[2]) - Number(pr[1]) < 300) { const np = Number(pr[2]) - Number(pr[1]) + 1; return {h: np * readPace(t.courseId) / 60 * dm, basis: `${np} pages at ${fmtPace(readPace(t.courseId))} min a page`, k: null, g: "read", kk: "t:Reading"}; }
   // a reading of several chapters
   if (!k && t.type === "Reading") { const ch = String(t.title || "").match(/\bch(?:apters?|s?\.)?\s*(\d{1,2})\s*(?:-|–|&|and|to)\s*(\d{1,2})\b/i); if (ch && Number(ch[2]) > Number(ch[1]) && Number(ch[2]) - Number(ch[1]) < 6) { h = 1.1 * (Number(ch[2]) - Number(ch[1]) + 1); basis = `Typical for ${Number(ch[2]) - Number(ch[1]) + 1} chapters of reading`; } }
+  const hLevel = h, basisLevel = basis;
   // homework and problem sets in an upper-level course (not worksheets or online platforms)
   if (k && (k.k === "hw" || k.k === "pset" || k.k === "mp") && UPPER_COURSE(t.courseId)) { h *= 1.35; basis += " in an upper-level course"; }
   if (k && k.k === "hw" && UPPER_COURSE(t.courseId) && !/\bexercises?\b/i.test(String(t.title || ""))) { h = Math.max(h, 4.5 * 1.35 * (W ? Math.min(2.2, Math.max(0.5, Math.pow(W / 3, 0.4))) : 1)); basis = basis.replace("a homework set", "a homework set (problem-set size)"); }
@@ -10056,6 +10105,16 @@ function priorEstimate(t){
   if (!k && t.type === "Reading") {
     const pm = (String(t.title || "") + " " + String(t.notes || "")).match(/\b(\d{1,3})\s*(?:-|to|–)?\s*(\d{1,3})?\s*pages?\b/i);
     if (pm) { const np = rangeMid(pm[1], pm[2]); if (np >= 2 && np <= 300) { const notes = /\bnotes?\b|\boutline\b|\bannotat/i.test(String(t.notes || "") + " " + String(t.title || "")); h = np * readPace(t.courseId) / 60 * (notes ? 1.75 : 1); basis = `${Math.round(np)} pages at ${fmtPace(readPace(t.courseId))} min a page${notes ? ", with notes to take" : ""}`; } }
+  }
+  // the course's own workload (courseLoad): a stated time per item of this kind is the guess; a heavier or lighter week than
+  // usual scales the work done out of class (in place of the upper-level rule, which only guesses at the same thing)
+  const L = courseLoad(t.courseId), kk0 = k ? k.k : "t:" + (t.type || "Other"), g0 = k ? k.g : KIND_GROUP[t.type] || "other";
+  if (L && L.perItem && WL_GROUPS[L.perItem.what].includes(kk0)) {
+    const pi = L.perItem; h = gmean(pi.lo, pi.hi);
+    basis = `Your syllabus says ${pi.lo === pi.hi ? fmtHM(pi.lo) : `${fmtHM(pi.lo)} to ${fmtHM(pi.hi)}`} per ${WL_WORD[pi.what] || "item"}`;
+  } else if (L && L.perWeek && WL_SCALED.includes(g0)) {
+    const wk = gmean(L.perWeek.lo, L.perWeek.hi), f = Math.min(2.2, Math.max(0.6, Math.pow(wk / (2 * (L.credits || 3)), 0.6)));
+    if (Math.abs(f - 1) >= 0.1) { h = hLevel * f; basis = basisLevel + `, in a course that ${L.perWeek.own ? "takes you" : "asks for"} about ${fmtHM(Math.round(wk * 2) / 2)} a week out of class`; }
   }
   const len = lengthHours(t, k);
   if (len.h) {
@@ -17769,25 +17828,53 @@ function courseGradeSide(c){
     ${gn.pct != null ? `<div class="c2-big">${esc(gn.fmt(gn.pct))}${gn.letter ? `<span class="c2-letter">${esc(gn.letter)}</span>` : ""}</div><div class="prog"><span class="track"><i style="width:${Math.min(100, gn.marked).toFixed(0)}%"></i></span></div>` : ""}
     <p class="mini" style="margin:6px 0 10px">${esc(gn.line)}</p>${(n => n ? `<p class="mini w-est" style="margin:-4px 0 10px" title="${esc(WEIGHT_GUESS_TIP)}">Uses ${n === 1 ? "1 estimated weight" : n + " estimated weights"}. Check them in Grades.</p>` : "")(courseTasks(c).filter(weightGuessed).length)}${SBGRADES.goalHtml ? SBGRADES.goalHtml(c) : ""}<button class="btn small" data-act="course-tab" data-id="grades">See Grades</button></section>`;
 }
-// Reading pace on a course page: one field, shown once the course has a reading with pages (or a pace was set)
+// Time on a course page: reading pace (once the course has a reading with pages, or a pace was set) and the time the course takes
+// out of class a week (the syllabus's, else 2 hours a credit, until the student sets their own). Both feed the course's estimates.
 function coursePaceHtml(c){
-  const own = Number(c.readPace) > 0 ? Number(c.readPace) : 0;
-  if (!own && !courseTasks(c).some(t => Number(t.pages) >= 1)) return "";
-  const P = window.SBACC && SBACC.paceFor ? SBACC.paceFor(c.id) : {mpp: own || PACE_DEFAULT, n: 0, set: own};
-  const note = P.n ? `Learned from ${P.n} finished reading${P.n === 1 ? "" : "s"}${own ? " since you set it" : ""}. Readings with pages use it for their time.`
-    : own ? "Your setting. Readings with pages use it for their time, and your focus time on them fine-tunes it." : "Readings with pages use it for their time. It learns from your focus time on finished readings.";
-  return `<section class="c2-card2 c2-box c2-pace" aria-label="Reading pace">
-    <label class="c2-pace-row" for="cPace"><span class="c2-pace-l">Reading pace:</span><input type="number" id="cPace" data-pace="${esc(c.id)}" min="0.5" max="20" step="any" inputmode="decimal" value="${esc(fmtPace(P.mpp))}" aria-describedby="cPaceNote"><span>min a page</span></label>
-    <p class="mini" id="cPaceNote">${esc(note)}</p></section>`;
+  const own = Number(c.readPace) > 0 ? Number(c.readPace) : 0, read = own || courseTasks(c).some(t => Number(t.pages) >= 1);
+  const w = c.workload || {}, wk = Number(c.weekHours) > 0 ? Number(c.weekHours) : 0, credits = Number(c.credits) > 0 ? Number(c.credits) : Number(w.credits) || 0;
+  const said = w.perWeek && Number(w.perWeek.lo) > 0 ? (w.perWeek.lo === w.perWeek.hi ? String(w.perWeek.lo) : `${w.perWeek.lo}-${w.perWeek.hi}`) : credits ? String(2 * credits) : "";
+  const work = wk || w.perWeek || w.perItem || credits || courseTasks(c).some(t => !MILESTONE(t.type));
+  if (!read && !work) return "";
+  let rows = "", notes = [];
+  if (read) {
+    const P = window.SBACC && SBACC.paceFor ? SBACC.paceFor(c.id) : {mpp: own || PACE_DEFAULT, n: 0, set: own};
+    rows += `<label class="c2-pace-row" for="cPace"><span class="c2-pace-l">Reading pace:</span><input type="number" id="cPace" data-pace="${esc(c.id)}" min="0.5" max="20" step="any" inputmode="decimal" value="${esc(fmtPace(P.mpp))}" aria-describedby="cPaceNote"><span>min a page</span></label>`;
+    notes.push(P.n ? `Learned from ${P.n} finished reading${P.n === 1 ? "" : "s"}${own ? " since you set it" : ""}.` : own ? "Reading pace is your setting; your focus time on readings fine-tunes it." : "Reading pace learns from your focus time on finished readings.");
+  }
+  if (work) {
+    rows += `<label class="c2-pace-row" for="cWeek"><span class="c2-pace-l">Out of class:</span><input type="number" id="cWeek" data-week="${esc(c.id)}" min="0" max="60" step="any" inputmode="decimal" value="${wk ? esc(String(wk)) : ""}" placeholder="${esc(said)}" aria-describedby="cPaceNote"><span>hours a week</span></label>`;
+    const q = w.quote ? `Your syllabus: "${String(w.quote).slice(0, 140)}${String(w.quote).length > 140 ? "…" : ""}"` : "";
+    notes.push(wk ? "Your hours a week size this course's assignments." : q ? q + " Estimates for this course use it." : said ? `About ${said} hours a week is usual for ${credits} credit${credits === 1 ? "" : "s"}. Set your own if the course runs heavier or lighter.` : "If this course runs heavier or lighter than usual, set the hours it takes you a week.");
+  }
+  return `<section class="c2-card2 c2-box c2-pace" aria-label="Time for this course">${rows}
+    <p class="mini" id="cPaceNote">${esc(notes.join(" "))}${w.quote && !wk ? ` <button type="button" class="link-btn" data-act="wl-clear" data-id="${esc(c.id)}">Not right?</button>` : ""}</p></section>`;
 }
 // A new pace is the course's own from now on (earlier readings stop counting; later ones keep fine-tuning it). Undo puts the old one back
 document.addEventListener("change", e => {
-  const el = e.target; if (!el || !el.dataset || !el.dataset.pace) return;
+  const el = e.target; if (!el || !el.dataset) return;
+  if (el.dataset.week) {
+    const c = state.courses[el.dataset.week]; if (!c) return;
+    const raw = String(el.value).trim(), v = raw === "" ? 0 : Math.round(Number(raw) * 2) / 2;
+    if (raw !== "" && !(v >= 0.5 && v <= 60)) { toast("Pick from 0.5 to 60 hours a week, or leave it empty"); el.value = Number(c.weekHours) > 0 ? String(c.weekHours) : ""; return; }
+    if (v === (Number(c.weekHours) || 0)) return;
+    const after = clone(c); if (v) after.weekHours = v; else delete after.weekHours;
+    applyChanges([{kind: "course", id: c.id, after}], v ? `Out of class: ${v} hours a week` : "Out-of-class hours cleared");
+    return;
+  }
+  if (!el.dataset.pace) return;
   const c = state.courses[el.dataset.pace]; if (!c) return;
   const v = Math.round(Number(el.value) * 10) / 10;
   if (!(v >= 0.5 && v <= 20)) { toast("Pick a pace from 0.5 to 20 minutes a page"); el.value = fmtPace(readPace(c.id)); return; }
   if (v === readPace(c.id) && Number(c.readPace) > 0) return;
   applyChanges([{kind: "course", id: c.id, after: Object.assign(clone(c), {readPace: v, readPaceAt: Date.now()})}], `Reading pace: ${fmtPace(v)} min a page`);
+});
+// What the syllabus said about time, misread or not true for this student: drop it (undo brings it back)
+document.addEventListener("click", e => {
+  const b = e.target && e.target.closest && e.target.closest('[data-act="wl-clear"]'); if (!b) return;
+  const c = state.courses[b.dataset.id]; if (!c || !c.workload) return;
+  const after = clone(c); delete after.workload;
+  applyChanges([{kind: "course", id: c.id, after}], "Syllabus hours removed from estimates");
 });
 // The student's own decks and notes for a course
 function courseDecksHtml(c){
@@ -23082,6 +23169,8 @@ function importSheet(courseId, file){
   function show(text, from, pre, lead){
     const r = pre || SY.parse(text, todayISO());
     if (!r.rules && text) r.rules = SY.gradeRules(text);
+    // what the syllabus says about time: credits, hours a week, hours per assignment (estimates for the course use it)
+    if (!r.workload && text && typeof parseWorkload === "function") r.workload = parseWorkload(text);
     result = r;
     const cs = coursesArr();
     const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -23212,12 +23301,14 @@ function importSheet(courseId, file){
       const nc = {id: uid(), created: Date.now(), name, code: val("icCode"), instructor: val("icInstr"), schedule: val("icSched"), room: val("icRoom"), office: val("icOffice"), meetings: aiMeetings(val("icSched") === result.course.schedule, val("icOffice") === result.course.office, val("icRoom")) || parseMeetings(val("icSched"), "Lecture", val("icRoom")).concat(parseMeetings(val("icOffice"), "Office Hours")),
         color: COLORS.find(x => !used.includes(x)) || COLORS[used.length % COLORS.length], notes: "", links: result.course.links.slice(0, 8)};
       if (rules) nc.grading = {rules};
+      if (result.workload && Object.keys(result.workload).length) nc.workload = Object.assign({src: "syllabus"}, result.workload);
       cid = nc.id;
       changes.push({kind:"course", id: nc.id, after: nc});
     } else if ($("#impFill").checked) {
       const ex = clone(state.courses[cid]), c = result.course;
       let changed = false;
       [["instructor","instructor"],["schedule","schedule"],["room","room"],["office","office"],["code","code"]].forEach(([k, s]) => { if (!ex[k] && c[s]) { ex[k] = c[s]; changed = true; } });
+      if (!ex.workload && result.workload && Object.keys(result.workload).length) { ex.workload = Object.assign({src: "syllabus"}, result.workload); changed = true; }
       if (!(ex.meetings || []).length) { const ms = aiMeetings(true, true, ex.room || c.room) || parseMeetings(c.schedule, "Lecture", ex.room || c.room).concat(parseMeetings(c.office, "Office Hours")); if (ms.length) { ex.meetings = ms; changed = true; } }
       const have = new Set((ex.links || []).map(l => l.url));
       const add = c.links.filter(l => !have.has(l.url));
@@ -88630,7 +88721,8 @@ const ACC = (() => {
   /* Personal pace: how this student's real time compares with the starting estimate for the kind of work (prior(t) ->
      {h, g}). Every finished task with a measurement counts, hours typed or not: the time said ("it took 1h 20m"), the Focus
      timer or logged time, else a tap ("quicker / about right / longer") against the estimate shown when it was asked (estH).
-     A timer that covers under half the estimate was likely left off for part of the work, so it counts for little. */
+     A timer that covers under half the estimate was likely left off for part of the work: it only says the task took at least
+     that long (lb), so it can pull an estimate up but never down (see floors). */
   function paceSamples(tasks, now, prior, o){
     o = o || {}; const hl = o.halfLife || 90, out = [];
     (tasks || []).forEach(t => {
@@ -88641,19 +88733,25 @@ const ACC = (() => {
       const ref = Number(t.estH) > 0 ? Number(t.estH) : Number(t.hours) > 0 ? Number(t.hours) : P.h, part = meas / 60 < 0.5 * ref;
       let mins = 0, w = 0;
       if (act > 0 && act >= meas) { mins = act; w = 0.8; }
-      else if (meas >= 10 && allDone && !(part && FEEL[t.feel])) { mins = meas; w = part ? 0.25 : 1; }
+      else if (meas >= 10 && allDone && !(part && FEEL[t.feel])) { mins = meas; w = part ? 0.5 : 1; }
       else if (FEEL[t.feel]) { mins = Math.max(meas, ref * 60 * FEEL[t.feel]); w = 0.4; }
       else return;
       const when = Number(t.doneAt) || Number(t.created) || now, age = Math.max(0, (now - when) / 864e5);
       w *= Math.max(0.2, Math.pow(0.5, age / hl));
-      out.push({r: clamp(mins / 60 / P.h, 0.2, 5), w, g: P.g || "other", kk: P.kk || P.g || "other", c: t.courseId || "", at: when});
+      out.push({r: clamp(mins / 60 / P.h, 0.2, 5), w, g: P.g || "other", kk: P.kk || P.g || "other", c: t.courseId || "", at: when, lb: !(act > 0 && act >= meas) && !FEEL[t.feel] && part});
     });
     return out;
+  }
+  // A partial timer is a floor: it counts only where it says more than the rest of your history does (a slow student who forgets
+  // to start the timer isn't taken to be fast); where it's below what's learned it adds nothing
+  function floors(S){
+    const full = (S || []).filter(x => !x.lb), part = (S || []).filter(x => x.lb);
+    return full.concat(part.filter(x => x.r > paceFit(full, x.g, x.kk, x.c).f).map(x => Object.assign({}, x, {lb: false})));
   }
   // log factor of a group, pulled toward its parent's: {m, n weight}
   const LOGLIM = 1.4;
   const lfit = (a, prior, K) => { const n = a.reduce((s, x) => s + x.w, 0); return {m: (a.reduce((s, x) => s + x.w * clamp(Math.log(x.r), -LOGLIM, LOGLIM), 0) + K * prior) / (n + K), n}; };
-  const FACTOR_LIM = [0.4, 2.5], PACE_SD = 0.3;
+  const FACTOR_LIM = [0.4, 2.5], PACE_SD = 0.3, PACE_TYPICAL = 2, PACE_PULL = 1.5;
   // The factor for one kind of work in a group (and a course), and how widely this student's tasks land around it:
   // all your work, then the group (writing, problem sets...), then the kind (lab reports), each pulled toward the one above
   // when it has little to go on; then how this course runs next to that. {f, n, level, lo, hi}
@@ -88663,9 +88761,11 @@ const ACC = (() => {
     // work with many samples (a weekly online homework you're slow at) doesn't set the pace for everything else
     const groups = {}; S.forEach(x => { (groups[x.g] = groups[x.g] || []).push(x); });
     let gv = 0, gs = 0; Object.values(groups).forEach(a => { const f0 = lfit(a, 0, 1), c = Math.min(f0.n, 3); gv += c * f0.m; gs += c; });
-    const G = {m: gs ? gv / (gs + 3) : 0, n: S.reduce((s, x) => s + x.w, 0)}, gm = {}, km = {};
-    const grp = x => gm[x] != null ? gm[x] : (gm[x] = lfit(S.filter(y => y.g === x), G.m, 2).m);
-    const kin = (x, gx) => km[x] != null ? km[x] : (km[x] = lfit(S.filter(y => y.kk === x), grp(gx), 2).m);
+    // (two votes for "typical" and a pull of 1.5 toward the level above: about 80% of the way to your own pace after two tasks
+    // of a kind, which is what the spread of real paces against the scatter of single tasks supports)
+    const G = {m: gs ? gv / (gs + PACE_TYPICAL) : 0, n: S.reduce((s, x) => s + x.w, 0)}, gm = {}, km = {};
+    const grp = x => gm[x] != null ? gm[x] : (gm[x] = lfit(S.filter(y => y.g === x), G.m, PACE_PULL).m);
+    const kin = (x, gx) => km[x] != null ? km[x] : (km[x] = lfit(S.filter(y => y.kk === x), grp(gx), PACE_PULL).m);
     const lg = x => clamp(Math.log(x.r), -LOGLIM, LOGLIM), fitOf = x => kin(x.kk, x.g);
     const inG = S.filter(x => x.g === g), inK = inG.filter(x => x.kk === kk), inC = c ? inG.filter(x => x.c === c) : [];
     const adj = inC.length >= 2 ? inC.reduce((s, x) => s + x.w * (lg(x) - fitOf(x)), 0) / (inC.reduce((s, x) => s + x.w, 0) + 3) : 0;
@@ -88871,7 +88971,7 @@ const ACC = (() => {
     });
     return {mpp: Math.round(p * 10) / 10, n, skipped};
   }
-  return {paceSamples, paceFit, pageSample, pageSamples, pace, entry, entries, parseDur, samples, wmed, shrink, global, ratio, velocity, lateness, bins, peakOf, minutesByDay, minutesByCourse, workedDays, study, planned, weekOf, FEEL, clamp, dayOf, spread, paced, over, left, saidLeft, SAID, SPREAD};
+  return {paceSamples, paceFit, floors, pageSample, pageSamples, pace, entry, entries, parseDur, samples, wmed, shrink, global, ratio, velocity, lateness, bins, peakOf, minutesByDay, minutesByCourse, workedDays, study, planned, weekOf, FEEL, clamp, dayOf, spread, paced, over, left, saidLeft, SAID, SPREAD};
 })();
 /*ACC-END*/
 
@@ -88886,7 +88986,7 @@ function memo(){
   const k = [state.updated || 0, todayISO(), on() ? 1 : 0, dailyHours()].join("|");
   if (MEMO.k !== k) {
     const now = Date.now(), tasks = allTasks(), S = on() ? ACC.samples(tasks, now) : [], g = ACC.global(S);
-    const P = on() && typeof priorEstimate === "function" ? ACC.paceSamples(tasks, now, priorEstimate) : [];
+    const P = on() && typeof priorEstimate === "function" ? ACC.floors(ACC.paceSamples(tasks, now, priorEstimate)).concat(usualSamples()) : [];
     MEMO = {k, S, g, P, ratios: {}, vel: on() ? ACC.velocity(tasks, now, dailyHours(), {ratio: g.r}) : null, late: on() ? ACC.lateness(tasks, now) : null};
   }
   return MEMO;
@@ -89031,6 +89131,7 @@ function chipHtml(c){
     return `<span class="acc-q">${esc(tr("acc.which", "Which task was that for?"))} <span class="mini">${esc(fmtMins(c.min))}</span></span><span class="acc-opts">${opts}</span><button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
   }
   if (c.kind === "left") return leftChipHtml(c);
+  if (c.kind === "usual") return usualChipHtml(c);
   if (c.kind === "learned") return `<span class="acc-q acc-note">${esc(c.text)}</span><button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
   const t = state.tasks[c.id], title = short(t ? t.title : "", 30);
   const q = (k, en) => { const [a, b] = tr(k, en, {title: "\u0001"}).split("\u0001"); return b == null ? esc(a) : `${esc(a)}<span class="acc-t">${esc(title)}</span>${esc(b)}`; };
@@ -89084,6 +89185,41 @@ function answerTook(patch, msg){
   const ref = c.estH > 0 ? {estH: c.estH} : {};
   applyChanges([{kind: "task", id: t.id, after: Object.assign(clone(t), patch, ref)}], msg || tr("acc.noted", "Thanks, noted"));
   LEARN = null;
+}
+
+/* "How long do these usually take you?": asked once for a kind of work you have no history on, when you add one (an essay, a
+   lab report, a problem set). The answer is a first, light sample of your pace on that kind (weight USUAL_W, a little over
+   half a finished task's), so the first estimates start near your own time; finished tasks soon outweigh it. Once a day at
+   most, never for small work, never when you typed the hours yourself. */
+const LS_USUAL = "studyboard:acc:usual", USUAL_W = 0.6, USUAL_MULT = [0.5, 1, 1.5, 2.5];
+const usualOf = () => Object.assign({}, (state.settings && state.settings.accuracy && state.settings.accuracy.usual) || {});
+function usualSamples(){
+  const u = usualOf(); return Object.keys(u).map(kk => u[kk]).filter(x => x && Number(x.r) > 0 && x.g).map(x => ({r: ACC.clamp(Number(x.r), 0.2, 5), w: USUAL_W, g: x.g, kk: x.kk, c: "", at: Number(x.at) || 0, said: true}));
+}
+const pluralKind = label => { const s = String(label || "").replace(/^(an?|the)\s+/i, ""); return /s$/i.test(s) ? s : s.replace(/\b(\w+)$/, w => /(s|x|ch|sh)$/i.test(w) ? w + "es" : /[^aeiou]y$/i.test(w) ? w.slice(0, -1) + "ies" : w + "s"); };
+function maybeAskUsual(t){
+  if (!on() || !t || chip || MILESTONE(t.type) || t.prepFor || t.xs || t.gt || t.breakdownParent || typedHours(t) || Number(t.pages) >= 1 || t.status === "done") return false;
+  if (typeof priorEstimate !== "function") return false;
+  let P = null; try { P = priorEstimate(t); } catch (e) { return false; }
+  if (!P || !(P.h >= 0.5)) return false;
+  const kk = P.kk || P.g, asked = lsGet(LS_USUAL, {});
+  if (asked[kk] || usualOf()[kk] || asked._day === todayISO() || memo().P.some(x => x.kk === kk)) return false;
+  asked[kk] = todayISO(); asked._day = todayISO(); lsSet(LS_USUAL, asked);
+  chipShow({kind: "usual", id: t.id, kk, g: P.g, h: P.h, label: pluralKind(P.k ? P.k.label : t.type === "Other" ? "task" : t.type)}, 30000);
+  return true;
+}
+function usualChipHtml(c){
+  const x = `<button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
+  const opts = USUAL_MULT.map((m, i) => { const h = Math.max(0.25, Math.round(c.h * m * 4) / 4); return `<button type="button" class="acc-opt" data-act="acc-usual" data-v="${i}">${esc(fmtHM(h))}${i === USUAL_MULT.length - 1 ? "+" : ""}</button>`; }).join("");
+  return `<span class="acc-q">${esc(tr("acc.usualQ", "How long do {what} usually take you?", {what: c.label}))}</span><span class="acc-opts">${opts}<button type="button" class="acc-opt link" data-act="acc-dismiss">${esc(tr("acc.notSure", "Not Sure"))}</button></span>${x}`;
+}
+function answerUsual(i){
+  const c = chip; if (!c || c.kind !== "usual" || !(USUAL_MULT[i] > 0)) { chipHide(); return; }
+  chipHide();
+  const u = usualOf(); u[c.kk] = {r: USUAL_MULT[i], g: c.g, kk: c.kk, at: Date.now()};
+  state.settings = Object.assign({}, state.settings, {accuracy: Object.assign({}, state.settings.accuracy || {}, {usual: u})});
+  saveSettings(); LEARN = null; MEMO.k = ""; scheduleRender();
+  toast(tr("acc.usualToast", "Thanks. Estimates for {what} now start nearer your time, and learn from what you track.", {what: c.label}));
 }
 
 /* The check-in: most of the planned time is spent and the task isn't done, so how much is left? */
@@ -89326,6 +89462,7 @@ hook("act", (a, el) => {
   if (a === "acc-say-back") { if (chip && chip.kind === "left") { chip.say = false; chipShow(chip, 60000); } return true; }
   if (a === "acc-say-go") { sayLeft(); return true; }
   if (a === "acc-feel") { answerTook({feel: el.dataset.v}); return true; }
+  if (a === "acc-usual") { answerUsual(Number(el.dataset.v)); return true; }
   if (a === "acc-exact") { if (chip) { chip.exact = true; chipShow(chip, 0); const i = document.getElementById("accExact"); if (i) i.focus(); } return true; }
   if (a === "acc-feel-back") { if (chip) { chip.exact = false; chipShow(chip, 30000); } return true; }
   if (a === "acc-exact-save") {
@@ -89370,6 +89507,9 @@ hook("changed", changes => {
     maybeAskTook(t, fresh.length);
     if (fresh.length === 1 && !(chip && chip.kind === "took")) setTimeout(() => maybeLearned(state.tasks[t.id]), 0);
   }
+  // one task just added by hand, of a kind there's no history on: how long do these usually take you?
+  const added = changes.filter(c => c.kind === "task" && c.after && !c.before && Number(c.after.created) > 0 && Date.now() - Number(c.after.created) < 5000);
+  if (added.length === 1 && changes.length === 1) setTimeout(() => maybeAskUsual(state.tasks[added[0].id]), 400);
   // more time on a task that's past most of its plan: ask how much is left
   changes.forEach(c => {
     if (c.kind !== "task" || !c.after) return;
@@ -89406,7 +89546,7 @@ hook("boot", () => {
 hook("focus", e => {
   if (e && e.type === "end" && e.mode === "focus" && !e.taskId && !e.courseId && e.minutes && !e.missed) pending({min: e.minutes, at: Date.now(), why: "end"});
 });
-const api = {ACC, time: SBTIME, paceFor, paceFactor, ratioInfo, ratioFor, spreadFor, memo, capScale, wkScale, behind, startNudge, peak, extraBins, underBoost, explain, logTime, early, askState, maybeAskTook, maybeAskLeft, leftDue, leftScan, leftCheckDue, chip: () => chip, on, howHtml, logHtml, formHint, sig: () => (on() ? 1 : 0) + "|" + capScale(), global: () => memo().g};
+const api = {maybeAskUsual, usualSamples, ACC, time: SBTIME, paceFor, paceFactor, ratioInfo, ratioFor, spreadFor, memo, capScale, wkScale, behind, startNudge, peak, extraBins, underBoost, explain, logTime, early, askState, maybeAskTook, maybeAskLeft, leftDue, leftScan, leftCheckDue, chip: () => chip, on, howHtml, logHtml, formHint, sig: () => (on() ? 1 : 0) + "|" + capScale(), global: () => memo().g};
 window.__sbAcc = Object.assign({state: () => state, showChip: (c, ms) => chipShow(c, ms)}, api);
 return api;
 })();

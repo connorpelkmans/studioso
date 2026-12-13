@@ -111,6 +111,54 @@ function lengthHours(t, k){
   else if (h && !(k && k.research) && /\b(apa|mla|references?|peer[- ]reviewed|sources?|citations?|research)\b/i.test(n)) sh = 1;
   return {h, sh, basis};
 }
+/* Course workload, from the syllabus or the student: credits, the time out of class a week, and time per item when the syllabus
+   states it ("expect 10-20 hours per assignment"). {credits, perWeek: {lo, hi}, perItem: {lo, hi, what}, quote}
+   A course's stated time per item is the best first guess for its items of that kind; a heavier week than usual (about 2 hours
+   out of class per credit, US college norm) scales its homework, problem sets, programming, projects, labs and papers. */
+const WL_WHAT = {"assignment": "assign", "assignments": "assign", "homework": "hw", "homeworks": "hw", "homework assignment": "hw", "homework assignments": "hw", "problem set": "pset", "problem sets": "pset", "pset": "pset", "psets": "pset", "p-set": "pset", "p-sets": "pset", "project": "project", "projects": "project", "lab": "lab", "labs": "lab", "lab report": "lab", "lab reports": "lab", "essay": "write", "essays": "write", "paper": "write", "papers": "write", "programming assignment": "code", "programming assignments": "code", "program": "code", "programs": "code", "machine problem": "code", "machine problems": "code", "reading": "read", "readings": "read"};
+const WL_WHAT_RX = "(programming assignments?|homework assignments?|machine problems?|problem sets?|lab reports?|p-?sets?|assignments?|homeworks?|projects?|labs?|essays?|papers?|programs?|readings?)";
+function parseWorkload(text){
+  const s = String(text || "").replace(/\s+/g, " "), out = {};
+  const num = x => Number(String(x).replace(/[^\d.]/g, "")), N = "(\\d{1,2}(?:\\.\\d)?)", R = `${N}\\s*(?:-|–|—|to)\\s*${N}`;
+  const quoteOf = i => { const a = Math.max(0, s.lastIndexOf(".", i) + 1), b = s.indexOf(".", i); return s.slice(a, b < 0 ? Math.min(s.length, i + 160) : b + 1).trim().slice(0, 200); };
+  // credits: "Credits: 3", "3 credit hours", "(4 credits)", "Units: 5", "4-unit course" (not "extra credit", "credit/no credit")
+  const cr = s.match(/\b(?:credits?|credit\s+hours?|units?|semester\s+hours?)\s*[:=]\s*(\d(?:\.\d)?)\b/i) || s.match(/\b(\d(?:\.\d)?)\s*[- ]?(?:credit(?:\s+|-)?hours?|credits?|semester\s+hours?|units?)\b(?!\s*(?:of|in)\b)(?![^.]{0,20}\bextra\b)/i);
+  if (cr && !/\bextra\s+credit/i.test(s.slice(Math.max(0, cr.index - 12), cr.index + cr[0].length))) { const c = num(cr[1]); if (c >= 0.5 && c <= 8) out.credits = c; }
+  // time per item: "10-20 hours per assignment", "each problem set takes about 8 hours", "problem sets typically take 8-12 hours"
+  const per = [
+    new RegExp(`(?:${R}|${N})\\s*(?:hours?|hrs?)\\s+(?:per|on\\s+each|for\\s+each|on\\s+every|each|on\\s+an?|for\\s+an?|on\\s+the\\s+average)\\s+(?:typical\\s+|weekly\\s+)?${WL_WHAT_RX}\\b`, "i"),
+    new RegExp(`\\b(?:each|every|the|most|typical|your)?\\s*(?:weekly\\s+)?${WL_WHAT_RX}\\s+(?:(?:will|should|can|may|typically|usually|generally|often|tend\\s+to)\\s+)*(?:take|takes|require|requires|need|needs)\\s+(?:you\\s+)?(?:(?:about|around|approximately|roughly|up\\s+to|between|at\\s+least)\\s+)?(?:${R}|${N})\\s*(?:hours?|hrs?)\\b`, "i")];
+  for (const rx of per) {
+    const m = s.match(rx); if (!m) continue;
+    const g = m.slice(1).filter(x => x != null), words = g.filter(x => /[a-z]/i.test(x)), nums = g.filter(x => /^\d/.test(x)).map(num);
+    const what = WL_WHAT[String(words[0] || "").toLowerCase().replace(/\s+/g, " ")];
+    if (!what || !nums.length) continue;
+    const lo = Math.min(...nums), hi = Math.max(...nums);
+    if (lo >= 0.25 && hi <= 60) { out.perItem = {lo, hi, what}; out.quote = quoteOf(m.index); break; }
+  }
+  // time out of class a week: "expect to spend 6-9 hours per week outside of class", "about 12 hours/week", "2 hours for every credit hour"
+  const wk = s.match(new RegExp(`(?:${R}|${N})\\s*(?:\\+\\s*)?(?:hours?|hrs?)\\s*(?:per|a|each|every|\\/)\\s*week\\b`, "i"));
+  if (wk) { const nums = wk.slice(1).filter(x => x != null).map(num), lo = Math.min(...nums), hi = Math.max(...nums), ctx = s.slice(Math.max(0, wk.index - 120), wk.index + wk[0].length + 80);
+    // (class time itself, "meets 3 hours per week", isn't out-of-class work)
+    if (lo >= 1 && hi <= 40 && !/\b(meets?|lectures?|class\s+meets|in[- ]class|contact|office\s+hours|lab\s+meets)\b[^.]{0,40}$/i.test(s.slice(Math.max(0, wk.index - 50), wk.index))) { out.perWeek = {lo, hi}; if (!out.quote) out.quote = quoteOf(wk.index); }
+    void ctx; }
+  if (!out.perWeek) { const pc = s.match(/\b(\d(?:\.\d)?)\s*(?:hours?|hrs?)\b[^.]{0,60}\b(?:for\s+)?(?:every|each|per)\s+(?:credit|unit|semester)\s*(?:hour)?\b/i) || s.match(/\b(?:for\s+)?(?:every|each|per)\s+(?:credit|unit|semester)\s*(?:hour)?\b[^.]{0,60}?\b(\d(?:\.\d)?)\s*(?:hours?|hrs?)\b/i);
+    if (pc && out.credits) { const r = num(pc[1]); if (r >= 1 && r <= 4) { out.perWeek = {lo: r * out.credits, hi: r * out.credits}; if (!out.quote) out.quote = quoteOf(pc.index); } } }
+  return out;
+}
+// The course's workload as the estimate uses it: the student's own setting first, then the syllabus's
+function courseLoad(cid){
+  const c = cid && typeof courseOf === "function" ? courseOf(cid) : null; if (!c) return null;
+  const w = c.workload || {}, credits = Number(c.credits) > 0 ? Number(c.credits) : Number(w.credits) > 0 ? Number(w.credits) : 0;
+  const pw = Number(c.weekHours) > 0 ? {lo: Number(c.weekHours), hi: Number(c.weekHours), own: true} : w.perWeek && Number(w.perWeek.lo) > 0 ? w.perWeek : null;
+  const pi = w.perItem && Number(w.perItem.lo) > 0 && WL_GROUPS[w.perItem.what] ? w.perItem : null;
+  return pw || pi ? {credits, perWeek: pw, perItem: pi} : null;
+}
+// which kinds of work a stated time per item covers ("assignment" in a programming course is its programs)
+const WL_GROUPS = {assign: ["hw", "pset", "mp", "t:Assignment"], hw: ["hw", "pset", "onlinehw"], pset: ["pset", "hw"], project: ["final", "mp", "t:Project"], lab: ["labrep", "t:Lab"], write: ["essay", "research"], code: ["mp"], read: ["t:Reading"]};
+const WL_WORD = {assign: "assignment", hw: "homework", pset: "problem set", project: "project", lab: "lab", write: "paper", code: "programming assignment", read: "reading"};
+const WL_SCALED = ["problems", "code", "project", "lab", "write"];
+const gmean = (a, b) => Math.sqrt(Number(a) * Number(b));
 // The starting estimate before any learning: {h, basis, k kind or null, g pace group}
 function priorEstimate(t){
   const k = kindOf(t), dm = DIFF_M[t.difficulty] || 1, W = weightFor(t);
@@ -127,6 +175,7 @@ function priorEstimate(t){
   if (pr && Number(pr[2]) > Number(pr[1]) && Number(pr[2]) - Number(pr[1]) < 300) { const np = Number(pr[2]) - Number(pr[1]) + 1; return {h: np * readPace(t.courseId) / 60 * dm, basis: `${np} pages at ${fmtPace(readPace(t.courseId))} min a page`, k: null, g: "read", kk: "t:Reading"}; }
   // a reading of several chapters
   if (!k && t.type === "Reading") { const ch = String(t.title || "").match(/\bch(?:apters?|s?\.)?\s*(\d{1,2})\s*(?:-|–|&|and|to)\s*(\d{1,2})\b/i); if (ch && Number(ch[2]) > Number(ch[1]) && Number(ch[2]) - Number(ch[1]) < 6) { h = 1.1 * (Number(ch[2]) - Number(ch[1]) + 1); basis = `Typical for ${Number(ch[2]) - Number(ch[1]) + 1} chapters of reading`; } }
+  const hLevel = h, basisLevel = basis;
   // homework and problem sets in an upper-level course (not worksheets or online platforms)
   if (k && (k.k === "hw" || k.k === "pset" || k.k === "mp") && UPPER_COURSE(t.courseId)) { h *= 1.35; basis += " in an upper-level course"; }
   if (k && k.k === "hw" && UPPER_COURSE(t.courseId) && !/\bexercises?\b/i.test(String(t.title || ""))) { h = Math.max(h, 4.5 * 1.35 * (W ? Math.min(2.2, Math.max(0.5, Math.pow(W / 3, 0.4))) : 1)); basis = basis.replace("a homework set", "a homework set (problem-set size)"); }
@@ -135,6 +184,16 @@ function priorEstimate(t){
   if (!k && t.type === "Reading") {
     const pm = (String(t.title || "") + " " + String(t.notes || "")).match(/\b(\d{1,3})\s*(?:-|to|–)?\s*(\d{1,3})?\s*pages?\b/i);
     if (pm) { const np = rangeMid(pm[1], pm[2]); if (np >= 2 && np <= 300) { const notes = /\bnotes?\b|\boutline\b|\bannotat/i.test(String(t.notes || "") + " " + String(t.title || "")); h = np * readPace(t.courseId) / 60 * (notes ? 1.75 : 1); basis = `${Math.round(np)} pages at ${fmtPace(readPace(t.courseId))} min a page${notes ? ", with notes to take" : ""}`; } }
+  }
+  // the course's own workload (courseLoad): a stated time per item of this kind is the guess; a heavier or lighter week than
+  // usual scales the work done out of class (in place of the upper-level rule, which only guesses at the same thing)
+  const L = courseLoad(t.courseId), kk0 = k ? k.k : "t:" + (t.type || "Other"), g0 = k ? k.g : KIND_GROUP[t.type] || "other";
+  if (L && L.perItem && WL_GROUPS[L.perItem.what].includes(kk0)) {
+    const pi = L.perItem; h = gmean(pi.lo, pi.hi);
+    basis = `Your syllabus says ${pi.lo === pi.hi ? fmtHM(pi.lo) : `${fmtHM(pi.lo)} to ${fmtHM(pi.hi)}`} per ${WL_WORD[pi.what] || "item"}`;
+  } else if (L && L.perWeek && WL_SCALED.includes(g0)) {
+    const wk = gmean(L.perWeek.lo, L.perWeek.hi), f = Math.min(2.2, Math.max(0.6, Math.pow(wk / (2 * (L.credits || 3)), 0.6)));
+    if (Math.abs(f - 1) >= 0.1) { h = hLevel * f; basis = basisLevel + `, in a course that ${L.perWeek.own ? "takes you" : "asks for"} about ${fmtHM(Math.round(wk * 2) / 2)} a week out of class`; }
   }
   const len = lengthHours(t, k);
   if (len.h) {

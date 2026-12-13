@@ -90,8 +90,8 @@ async function runStudent(env, P){
     const lg = r.map(x => Math.log(x.q)), n = r.length;
     return {bias: Math.exp(lg.reduce((a, b) => a + b, 0) / n), err: Math.exp(lg.reduce((a, b) => a + Math.abs(b), 0) / n), inR: r.filter(x => x.inR).length / n};
   };
-  const stepScore = from => { const s = step.slice(from), lg = s.map(x => Math.log(x.est / x.real)); return {err: Math.exp(lg.reduce((a, b) => a + Math.abs(b), 0) / s.length), bias: Math.exp(lg.reduce((a, b) => a + b, 0) / s.length), inR: s.filter(x => x.real >= x.lo && x.real <= x.hi).length / s.length}; };
-  return {P, checks: Object.fromEntries(Object.entries(checks).map(([k, v]) => [k, score(v)])), early: stepScore(0), late: stepScore(Math.floor(N / 2))};
+  const stepScore = (from, to) => { const s = step.slice(from, to), lg = s.map(x => Math.log(x.est / x.real)); return {err: Math.exp(lg.reduce((a, b) => a + Math.abs(b), 0) / s.length), bias: Math.exp(lg.reduce((a, b) => a + b, 0) / s.length), inR: s.filter(x => x.real >= x.lo && x.real <= x.hi).length / s.length, w15: s.filter(x => Math.abs(Math.log(x.est / x.real)) <= Math.log(1.5)).length / s.length}; };
+  return {P, checks: Object.fromEntries(Object.entries(checks).map(([k, v]) => [k, score(v)])), early: stepScore(0), first: stepScore(3, 13), late: stepScore(Math.floor(N / 2))};
 }
 
 (async () => {
@@ -103,10 +103,11 @@ async function runStudent(env, P){
       const r = await runStudent(env, P); all.push(r);
       console.log(`## ${P.id}: ${P.blurb}`);
       console.log("   catalogue estimates after N tasks   " + Object.entries(r.checks).map(([k, v]) => `N=${k}: bias x${f(v.bias)} err x${f(v.err)} in-range ${pc(v.inR)}`).join(" | "));
-      console.log(`   next-task estimate, 2nd half of term: bias x${f(r.late.bias)} err x${f(r.late.err)} real time in range ${pc(r.late.inR)}`);
+      console.log(`   next-task estimate, 2nd half of term: bias x${f(r.late.bias)} err x${f(r.late.err)} real time in range ${pc(r.late.inR)} within x1.5 ${pc(r.late.w15)}`);
+      console.log(`   next-task estimate, tasks 4-13:        bias x${f(r.first.bias)} err x${f(r.first.err)} real time in range ${pc(r.first.inR)} within x1.5 ${pc(r.first.w15)}`);
     }
     const last = all.map(r => r.checks[N] || r.checks[Math.max(...Object.keys(r.checks).map(Number))]);
     const gm = a => Math.exp(a.reduce((s, x) => s + Math.log(x), 0) / a.length);
-    console.log(`\nAll students after ${N} tasks: typical error x${f(gm(last.map(x => x.err)))}, in range ${pc(last.reduce((s, x) => s + x.inR, 0) / last.length)}; next-task error (2nd half) x${f(gm(all.map(r => r.late.err)))}`);
+    console.log(`\nAll students after ${N} tasks: typical error x${f(gm(last.map(x => x.err)))}, in range ${pc(last.reduce((s, x) => s + x.inR, 0) / last.length)}; next-task error (2nd half) x${f(gm(all.map(r => r.late.err)))}; next task within x1.5: tasks 4-13 ${pc(all.reduce((s, r) => s + r.first.w15, 0) / all.length)}, 2nd half ${pc(all.reduce((s, r) => s + r.late.w15, 0) / all.length)}`);
   } finally { await env.close(); }
 })();

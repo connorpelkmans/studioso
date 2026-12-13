@@ -756,6 +756,8 @@ function importSheet(courseId, file){
   function show(text, from, pre, lead){
     const r = pre || SY.parse(text, todayISO());
     if (!r.rules && text) r.rules = SY.gradeRules(text);
+    // what the syllabus says about time: credits, hours a week, hours per assignment (estimates for the course use it)
+    if (!r.workload && text && typeof parseWorkload === "function") r.workload = parseWorkload(text);
     result = r;
     const cs = coursesArr();
     const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -886,12 +888,14 @@ function importSheet(courseId, file){
       const nc = {id: uid(), created: Date.now(), name, code: val("icCode"), instructor: val("icInstr"), schedule: val("icSched"), room: val("icRoom"), office: val("icOffice"), meetings: aiMeetings(val("icSched") === result.course.schedule, val("icOffice") === result.course.office, val("icRoom")) || parseMeetings(val("icSched"), "Lecture", val("icRoom")).concat(parseMeetings(val("icOffice"), "Office Hours")),
         color: COLORS.find(x => !used.includes(x)) || COLORS[used.length % COLORS.length], notes: "", links: result.course.links.slice(0, 8)};
       if (rules) nc.grading = {rules};
+      if (result.workload && Object.keys(result.workload).length) nc.workload = Object.assign({src: "syllabus"}, result.workload);
       cid = nc.id;
       changes.push({kind:"course", id: nc.id, after: nc});
     } else if ($("#impFill").checked) {
       const ex = clone(state.courses[cid]), c = result.course;
       let changed = false;
       [["instructor","instructor"],["schedule","schedule"],["room","room"],["office","office"],["code","code"]].forEach(([k, s]) => { if (!ex[k] && c[s]) { ex[k] = c[s]; changed = true; } });
+      if (!ex.workload && result.workload && Object.keys(result.workload).length) { ex.workload = Object.assign({src: "syllabus"}, result.workload); changed = true; }
       if (!(ex.meetings || []).length) { const ms = aiMeetings(true, true, ex.room || c.room) || parseMeetings(c.schedule, "Lecture", ex.room || c.room).concat(parseMeetings(c.office, "Office Hours")); if (ms.length) { ex.meetings = ms; changed = true; } }
       const have = new Set((ex.links || []).map(l => l.url));
       const add = c.links.filter(l => !have.has(l.url));
