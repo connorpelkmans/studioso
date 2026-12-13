@@ -77,9 +77,9 @@ function cheer(id, pose = {}) {
   const [tx, ty] = (id === "plain-mochi" && MTIP[mk]) || TIP[id];
   const poms = pose.pom ? pom(tx, ty - 2, 13, pose.pom) : "";
   // a wave: one limb up, tipped out a little, with wave marks beside it
-  const marks = `<path d="M${tx - 6} ${ty + 8}q-5 -7 -1 -15M${tx - 12} ${ty + 12}q-7 -10 -2 -22" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".9"/>`;
+  const marks = `<path d="M${tx - 12} ${ty + 6}q-5 -7 -1 -15M${tx - 18} ${ty + 10}q-7 -10 -2 -22" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".9"/>`;
   const tilt = {"plain-owl": -6, "plain-packy": -22}[id] || 0;
-  const waved = `<g transform="rotate(${tilt} 34 62)">${up}<path d="M${tx - 6} ${ty + 8}q-5 -7 -1 -15M${tx - 12} ${ty + 12}q-7 -10 -2 -22" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".9"/></g>`;
+  const waved = `<g transform="rotate(${tilt} 34 62)">${up}<path d="M${tx - 12} ${ty + 6}q-5 -7 -1 -15M${tx - 18} ${ty + 10}q-7 -10 -2 -22" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".9"/></g>`;
   const raised = up + poms;
   let behind = /^up/.test(pose.limbs || "") ? (one === "L" ? raised : mirror(raised)) : wave === "L" ? waved : wave === "R" ? mirror(waved) : left + poms + mirror(right + poms);
   s = s.replace(/<g class="cp-p cp-body">/, `<g class="cp-limbs">${behind}</g><g class="cp-p cp-body">`);
