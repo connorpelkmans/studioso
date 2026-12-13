@@ -169,7 +169,7 @@
         eyes: {lx: 48.5, rx: 71.5, y: 59, r: 5.2, style: "sparkle", color: "#4A1430"},
         mouth: {x: 60, y: 68.5, w: 3, color: "#4A1430"},
         cheeks: {lx: 40, rx: 80, y: 67, w: 4.4, h: 2.7, color: "#FF5C8A"},
-        anchors: {top: [60, 25, 0.9, 0], neck: [60, 77, 0.9, 0, 64, 55], chest: [72, 83.5, 0.6], back: [86, 48, 0.8], hands: [60, 92, 0.85]},
+        anchors: {top: [60, 27.5, 0.9, 0], neck: [60, 77, 0.9, 0, 64, 55], chest: [72, 83.5, 0.6], back: [86, 48, 0.8], hands: [60, 92, 0.85]},
         lines: {
           tap: ["Ba-dum! Ba-dum! Hi hi!", "My heart beats faster when you're here!", "You care so much, and it shows!", "Every beat is cheering for you!", "You've got the biggest heart around!", "Steady rhythm, happy you!", "Kindness looks great on you!", "I love you a whole heartbeat's worth!"],
           pet: ["Ba-dum! That made me skip a beat!", "Aww! I'm all warm and fluttery!"],

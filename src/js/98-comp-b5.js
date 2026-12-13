@@ -579,7 +579,7 @@
         eyes: {lx: 47.4, rx: 72.6, y: 63, r: 5.4, style: "sparkle", color: "#3A1020"},
         mouth: {x: 60, y: 72.6, w: 3.1, color: "#3A1020"},
         cheeks: {lx: 38.7, rx: 81.3, y: 71, w: 4.6, h: 3, color: "#FFD6E4"},
-        anchors: {top: [60, 36, 0.95, 0], neck: [60, 81.5, 1, 0, 54, 56], chest: [74, 88, 0.62], back: [89, 66, 0.9], hands: [60, 84, 0.95]},
+        anchors: {top: [60, 38.5, 0.95, 0], neck: [60, 81.5, 1, 0, 54, 56], chest: [74, 88, 0.62], back: [89, 66, 0.9], hands: [60, 84, 0.95]},
         lines: {
           tap: ["Hi! I'm so happy to see you!", "You're so loved! Never forget it!", "Sending you a big heart!", "Be gentle with yourself! You're amazing!", "Heart and mind, all in! Let's go!", "Flutter flutter! You've got this!", "Your hard work really shows!"],
           pet: ["Hehe! That tickles my wings!", "Aww, my heart is full!"],
