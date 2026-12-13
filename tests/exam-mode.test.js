@@ -93,6 +93,6 @@ ok(pick([T("ex", "Exam", TODAY)]) !== null, "an exam today with no time stays on
 }
 
 // Words
-ok(E.tag({type: "Exam"}, 2) === "Exam in 2 days" && E.tag({type: "Quiz"}, 1) === "Quiz tomorrow" && E.tag({type: "Exam"}, 0) === "Exam today", "tags");
+ok(E.tag({type: "Exam"}, 2) === "Exam in 2 Days" && E.tag({type: "Quiz"}, 1) === "Quiz Tomorrow" && E.tag({type: "Exam"}, 0) === "Exam Today", "tags");
 
 console.log(`exam-mode.test.js: ${n} checks passed`);
