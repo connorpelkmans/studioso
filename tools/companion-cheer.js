@@ -20,14 +20,14 @@ const WING_OUT = `<g transform="rotate(28 31 60)"><path d="M30.5 58C21 66 19 84 
 const STRAP_UP = `<path d="M38 62Q22 54 13 32Q11 25 18 23.5Q24.5 22.5 26 29Q31 44 42 51Z" fill="#4F8FE0" stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M16.5 31Q21 43 30 51" fill="none" stroke="#8FC1FF" stroke-width="1.8" stroke-linecap="round"/><rect x="-5.2" y="-3" width="10.4" height="6" rx="1.6" transform="translate(25.5 45) rotate(-36)" fill="#FFE45C" stroke="${INK}" stroke-width="2"/>`;
 // Mochi: arms from the sides of the body, curving up to round mitten hands (left; the right is mirrored)
 const mArm = (d, hx, hy) => `<path d="${d}" stroke="${INK}" stroke-width="18" stroke-linecap="round" fill="none"/><path d="${d}" stroke="#FFF1E4" stroke-width="12" stroke-linecap="round" fill="none"/><ellipse cx="${hx + 1.2}" cy="${hy + .4}" rx="1.8" ry="2.6" fill="#fff" opacity=".9"/>`;
-const M_HOORAY = mArm("M30 77Q16 71 12 54", 11, 53);          // wide V
+const M_HOORAY = mArm("M30 77Q19 72 16.5 59.5", 15.5, 58.5);          // wide V
 const M_PUMP = mArm("M29 79Q11 72 14 46", 13.5, 45);           // one arm: out from the side, then punched up
 const M_HIGH = mArm("M31 75Q21 63 22 46", 21.5, 46);            // straight up, hands high
 // const M_BENT = `<path d="M26 92Q18 88 23 79" stroke="${INK}" stroke-width="16" stroke-linecap="round" fill="none"/><path d="M26 92Q18 88 23 79" stroke="#FFF1E4" stroke-width="10" stroke-linecap="round" fill="none"/><circle cx="25.5" cy="77" r="7.8" fill="#FFF1E4" stroke="${INK}" stroke-width="3"/><path d="M22.5 75.5q3 -1.6 6 0M22.5 78.5q3 -1.6 6 0" stroke="#E7CDB8" stroke-width="1.3" fill="none" stroke-linecap="round"/>`; // a fist, pumped in front
 // Mochi: a stubby arm thrown up
 const ARM_UP = `<path d="M35 72L16 49" stroke="${INK}" stroke-width="17" stroke-linecap="round"/><path d="M35 72L16 49" stroke="#FFF1E4" stroke-width="11" stroke-linecap="round"/>`;
 const TIP = {"plain-owl": [8, 24], "plain-packy": [18, 25], "plain-mochi": [15, 46]};
-const MTIP = {hooray: [12, 50], high: [22, 42], pump: [14, 41]};
+const MTIP = {hooray: [16.5, 56], high: [22, 42], pump: [14, 41]};
 
 // pom-pom: a burst of strands
 function pom(x, y, r, col) {
@@ -46,7 +46,7 @@ function squeeze([x, y], s, w) { const d = 5.2 * s; return `<path d="M${x - d} $
 function mouth(id) {
   if (id === "plain-owl") return `<path d="M55.6 69.5L64.4 69.5L60 79Z" fill="${INK}"/><path d="M58 75.6Q60 73.8 62 75.6L60 78.6Z" fill="#FF8FA8"/>
     <path d="M54.5 67.5Q60 65.3 65.5 67.5L60 72.6Z" fill="#F7B24A" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M57.6 75.4L62.4 75.4L60 80Z" fill="#E08E2B" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>`;
-  if (id === "plain-mochi") return `<path d="M52.6 80.4Q60 83.6 67.4 80.4Q67 93.4 60 93.4Q53 93.4 52.6 80.4Z" fill="${INK}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M55.4 89.6Q60 85.4 64.6 89.6Q60 93 55.4 89.6Z" fill="#FF8FA8"/>`;
+  if (id === "plain-mochi") return `<path d="M52.6 80.4Q60 83.6 67.4 80.4Q66.8 91.8 60 91.8Q53.2 91.8 52.6 80.4Z" fill="${INK}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M55.6 88.4Q60 84.6 64.4 88.4Q60 91.4 55.6 88.4Z" fill="#FF8FA8"/>`;
   const y = 68.6;
   return `<path d="M53.6 ${y}Q60 ${y - 1} 66.4 ${y}Q66 ${y + 9.8} 60 ${y + 9.8}Q54 ${y + 9.8} 53.6 ${y}Z" fill="${INK}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><path d="M56 ${y + 7}Q60 ${y + 3.6} 64 ${y + 7}Q60 ${y + 9.6} 56 ${y + 7}Z" fill="#FF8FA8"/>`;
 }
@@ -77,9 +77,9 @@ function cheer(id, pose = {}) {
   const [tx, ty] = (id === "plain-mochi" && MTIP[mk]) || TIP[id];
   const poms = pose.pom ? pom(tx, ty - 2, 13, pose.pom) : "";
   // a wave: one limb up, tipped out a little, with wave marks beside it
-  const marks = `<path d="M${tx - 6} ${ty + 8}q-5 -7 -1 -15M${tx - 12} ${ty + 12}q-7 -10 -2 -22" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".9"/>`;
+  const marks = `<path d="M${tx - 12} ${ty + 6}q-5 -7 -1 -15M${tx - 18} ${ty + 10}q-7 -10 -2 -22" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".9"/>`;
   const tilt = {"plain-owl": -6, "plain-packy": -22}[id] || 0;
-  const waved = `<g transform="rotate(${tilt} 34 62)">${up}<path d="M${tx - 6} ${ty + 8}q-5 -7 -1 -15M${tx - 12} ${ty + 12}q-7 -10 -2 -22" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".9"/></g>`;
+  const waved = `<g transform="rotate(${tilt} 34 62)">${up}<path d="M${tx - 12} ${ty + 6}q-5 -7 -1 -15M${tx - 18} ${ty + 10}q-7 -10 -2 -22" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".9"/></g>`;
   const raised = up + poms;
   let behind = /^up/.test(pose.limbs || "") ? (one === "L" ? raised : mirror(raised)) : wave === "L" ? waved : wave === "R" ? mirror(waved) : left + poms + mirror(right + poms);
   s = s.replace(/<g class="cp-p cp-body">/, `<g class="cp-limbs">${behind}</g><g class="cp-p cp-body">`);

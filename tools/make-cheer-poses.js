@@ -10,13 +10,13 @@ const HW = {p: {limbs: "waveL", mouth: "smile"}, rot: 4}, PW = {p: {limbs: "wave
 const CONCEPTS = [
   {name: "E · Fist pump", note: "One arm punched up and out, the other at Mochi's side, leaning into it.",
     c: [HW, {p: {limbs: "upR", arm: "pump", flare: true}, lift: 95, rot: -6}, PW]},
-  {name: "F · Reach (used in the headers)", note: "One arm flung out wide and high, the other down, tipped toward the raised arm.",
+  {name: "F · Reach", note: "One arm flung out wide and high, the other down, tipped toward the raised arm.",
     c: [HW, {p: {limbs: "upR", arm: "hooray", flare: true}, lift: 95, rot: 7}, PW]},
   {name: "G · Fist pump + pom-pom", note: "The fist pump with a yellow pom-pom in the raised hand.",
     c: [HW, {p: {limbs: "upR", arm: "pump", flare: true, pom: "#FFE45C"}, lift: 95, rot: -6}, PW]},
   {name: "H · Fist pump, other side", note: "The same fist pump with the left arm, so Mochi faces Hoot's wave.",
     c: [HW, {p: {limbs: "upL", arm: "pump", flare: true}, lift: 95, rot: 6}, PW]},
-  {name: "A · Hooray (for comparison)", note: "Both arms wide, the earlier default.",
+  {name: "A · Hooray (used in the headers)", note: "Both arms wide. Used in the headers, tilted a little.",
     c: [HW, {p: {limbs: "hooray", flare: true}, lift: 95}, PW]},
 ];
 function trio(c) {

@@ -12,7 +12,7 @@ const DEV = IPAD ? {w: 1032, h: 1376, bar: 24, home: 20, scale: 2, frame: "/tool
 fs.mkdirSync(path.join(OUT, "raw"), {recursive: true});
 // the sample semester, taken from the Microsoft Store script so both stay the same
 const src = fs.readFileSync(path.join(__dirname, "capture-store-screens.js"), "utf8");
-const {SEED, NOW} = new Function(src.slice(src.indexOf("const NOW"), src.indexOf("// file name, theme")) + "\nreturn {SEED, NOW};")();
+const {SEED, NOW} = new Function(src.slice(src.indexOf("const NOW"), src.indexOf("// what doi.org answers")) + "\nreturn {SEED, NOW};")();
 const MIME = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webp": "image/webp", ".jpg": "image/jpeg"};
 const server = http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.url, "http://x").pathname); if (p === "/") p = "/index.html"; const f = path.join(root, p);
   if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
