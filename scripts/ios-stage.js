@@ -115,6 +115,14 @@ const WIDGET_ONLY = ["StudyboardWidgets.swift", "StudyboardHomeWidgets.swift"], 
     const txt = fs.readFileSync(pbx, "utf8"), next = txt.replace(/MARKETING_VERSION = [^;]*;/g, `MARKETING_VERSION = ${ver};`);
     if (next !== txt) { fs.writeFileSync(pbx, next); console.log("ios-stage: iPhone app version set to " + ver); }
   }
+  // An Info.plist with its own version written in (e.g. "1.3.2") wins over the project's, so each one is pointed at it
+  const plists = [];
+  const walk = d => { try { fs.readdirSync(d, {withFileTypes: true}).forEach(e => { const f = path.join(d, e.name); if (e.isDirectory() && !/^(Pods|build|DerivedData|public|node_modules)$/.test(e.name) && !e.name.endsWith(".xcassets")) walk(f); else if (e.name === "Info.plist") plists.push(f); }); } catch (e) {} };
+  walk(path.join(wrap, "ios", "App"));
+  plists.forEach(f => {
+    const txt = fs.readFileSync(f, "utf8"), next = txt.replace(/(<key>CFBundleShortVersionString<\/key>\s*<string>)(?!\$\(MARKETING_VERSION\))[^<]*(<\/string>)/, "$1$(MARKETING_VERSION)$2");
+    if (next !== txt) { fs.writeFileSync(f, next); console.log("ios-stage: " + path.relative(wrap, f) + " now uses the app version (" + ver + ")"); }
+  });
 }
 
 // So the same command works from inside ios-wrapper too (where Xcode is opened from), it gets a matching shortcut there
