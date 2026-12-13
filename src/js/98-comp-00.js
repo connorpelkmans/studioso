@@ -62,32 +62,34 @@ var COMP_KIT = (() => {
         }
       },
       {
-        id: "plain-inky", name: "Inky", kind: "Ink Drop", pose: "stand", wearColor: "#F2A33A",
-        bio: "A cheerful drop of ink who loves a fresh, clean page.",
-        idle: ["sway", "sparkle", "finWiggle"], cheer: "spin",
+        id: "plain-rubi", name: "Rubi", kind: "Eraser", pose: "sit", wearColor: "#F2A33A",
+        bio: "A squishy eraser in a cozy sleeve who says mistakes are just practice.",
+        idle: ["bounce", "sway", "wave"], cheer: "hop",
         parts: {
-          feet: `<ellipse cx="50" cy="109.5" rx="7.4" ry="4.2" fill="#3F5BC0" ${O}/><ellipse cx="70" cy="109.5" rx="7.4" ry="4.2" fill="#3F5BC0" ${O}/>`,
-          body: `${LG("plain-inky-g", [[0, "#9AB5FA"], [0.55, "#7292EE"], [1, "#5271D6"]], 0.2, 0, 0.8, 1)}
-            <path d="M60 25C67 40 89 57 89 80C89 98 77 108.5 60 108.5C43 108.5 31 98 31 80C31 57 53 40 60 25Z" fill="url(#plain-inky-g)" ${O}/>
-            <path d="M40.5 74C40.5 63 46 54 52.5 47" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" opacity=".75"/><circle cx="39.8" cy="81.5" r="2" fill="#fff" opacity=".7"/>
-            <path d="M44 100Q60 106 76 100" fill="none" stroke="#4462C8" stroke-width="2.4" stroke-linecap="round" opacity=".6"/>`,
-          armL: {svg: `<ellipse cx="30.5" cy="90" rx="5" ry="7" transform="rotate(28 30.5 90)" fill="#6485E6" ${O}/>`, pivot: [37, 87]},
-          armR: {svg: `<ellipse cx="89.5" cy="90" rx="5" ry="7" transform="rotate(-28 89.5 90)" fill="#6485E6" ${O}/>`, pivot: [83, 87]}
+          feet: `<path d="M19 109q3.4 -4.6 7.2 -.8q-3.2 3.8 -7.2 .8Z" fill="#FFB3C6" ${OW(1.8)}/><path d="M94 109.5q3 -5 7.2 -1.6q-2.8 4.2 -7.2 1.6Z" fill="#FFB3C6" ${OW(1.8)}/><circle cx="104" cy="103.5" r="2.1" fill="#FFB3C6" ${OW(1.6)}/>`,
+          body: `${LG("plain-rubi-p", [[0, "#FFD0DC"], [0.6, "#FFA6BD"], [1, "#F48DA9"]], 0.2, 0, 0.8, 1)}${LG("plain-rubi-s", [[0, "#9DBEF6"], [1, "#6B92E2"]])}
+            <path d="M33 51Q33 38 46 38H68Q87 38 87 54V100Q87 108 79 108H41Q33 108 33 100Z" fill="url(#plain-rubi-p)" ${O}/>
+            <path d="M33 84H87V100Q87 108 79 108H41Q33 108 33 100Z" fill="url(#plain-rubi-s)" ${O}/>
+            <rect x="33" y="91" width="54" height="9" fill="#FFF7EC" ${OW(2)}/>
+            <path d="M39.5 63Q39.5 50 48 44.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".75"/><circle cx="39.5" cy="70" r="1.9" fill="#fff" opacity=".7"/>
+            <path d="M71 42.5Q82 43.5 84 51.5" fill="none" stroke="#E98AA4" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>`,
+          armL: {svg: `<ellipse cx="28" cy="91" rx="5.2" ry="7.2" transform="rotate(24 28 91)" fill="#7FA3EC" ${O}/>`, pivot: [34, 88]},
+          armR: {svg: `<ellipse cx="92" cy="91" rx="5.2" ry="7.2" transform="rotate(-24 92 91)" fill="#7FA3EC" ${O}/>`, pivot: [86, 88]}
         },
-        eyes: {lx: 50, rx: 70, y: 77, r: 6, style: "round"},
-        mouth: {x: 60, y: 90, w: 3.4},
-        cheeks: {lx: 41, rx: 79, y: 88, w: 4.6, h: 2.9, color: "#FFA3C4"},
-        anchors: {top: [60, 37.5, 0.8, 0], neck: [60, 99, 1.2, 0, 50, 51], chest: [73, 104.5, 0.59], back: [86, 78, 0.85], hands: [60, 100, 0.9]},
+        eyes: {lx: 50.5, rx: 69.5, y: 62.5, r: 5.2, style: "dot"},
+        mouth: {x: 60, y: 71, w: 3.2},
+        cheeks: {lx: 42.5, rx: 77.5, y: 70.5, w: 4.4, h: 2.7},
+        anchors: {top: [60, 36, 1, 0], neck: [60, 84, 1.15, 0, 54], chest: [75, 96, 0.5], back: [87, 58, 0.85], hands: [60, 98, 0.85]},
         lines: {
-          tap: ["Fresh page, fresh start! Let's go!", "We're going to write something great today!", "You're on a roll and I love it!", "Neat notes, happy brain, happy me!", "Every word you write counts!", "Doodle break? I won't tell a soul!", "Ink it in! You've totally got this!"],
-          pet: ["Careful, I might smudge with joy!", "Hehe, that tickles my inky drips!"],
-          hello: ["You're here! Let's fill a whole page!", "Hello! I'm all inked up and ready!"],
-          morning: ["Good morning! A clean page is waiting for you!", "Morning, writer! I'm so excited for today!"],
-          night: ["Late ink? Let's save some for tomorrow.", "It's getting late. Rest soon, friend?"],
-          focus: ["I'm taking notes right beside you. Go go!", "Heads down, pens ready! We've got this!"],
-          done: ["What a page! You were amazing!", "Session done! So neat, so wonderful!"],
-          task: ["Crossed off! YES!", "Done and dusted! Woohoo!", "Another one down! You're unstoppable!", "Gold star! Gold star for you!"],
-          break: ["Shake out that writing hand! Wiggle wiggle!", "Break time! Go stretch and smile!"]
+          tap: ["Mistakes? That's just practice.", "Try it again. I've got the smudges.", "Every eraser crumb means you tried!", "Hi! Clean slate, whenever you want.", "Rough draft today, best draft tomorrow.", "You don't have to get it right the first time."],
+          pet: ["Hehe, careful, I'm extra squishy!", "Squeak! That's my happy sound."],
+          hello: ["You're back! Fresh page, fresh start.", "Hi again! Ready to try some things?"],
+          morning: ["Good morning! Yesterday's mistakes are all wiped clean."],
+          night: ["Time to rest. We'll tidy up tomorrow."],
+          focus: ["Go for it. I'll catch the mistakes.", "Steady and calm. You've got this."],
+          done: ["Session done! Look how far you got.", "Great focus! Not a smudge in sight."],
+          task: ["Done! Squeaky clean.", "Checked off! One less thing on the page.", "Yes! Another one finished."],
+          break: ["Break time! Shake out the crumbs."]
         }
       },
       {
