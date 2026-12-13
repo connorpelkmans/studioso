@@ -276,7 +276,7 @@ function grid5() {
 
 // ================= More backgrounds =================
 const blueGrid = (a = .07, b = .14) => `${gridLines(GS / 2, `rgba(255,255,255,${a})`, 2, gx0 % (GS / 2))}${gridLines(GS * 2, `rgba(255,255,255,${b})`, 3, gx0 % (GS * 2))}`;
-const sparkles = () => { const k = d => Math.round(d * SC); return `${star4(CX - k(330), sy(700) + LDY, k(26), '#FFE45C')}${star4(CX + k(340), sy(720) + LDY, k(20), '#fff')}${star4(CX + k(260), sy(1010) + CDY, k(15), '#FFE45C')}${star4(CX - k(270), sy(1000) + CDY, k(13), '#fff')}`; };
+const sparkles = () => { const k = d => Math.round(d * SC); return `${star4(CX - k(330), sy(700) + LDY + 44, k(26), '#FFE45C')}${star4(CX + k(340), sy(720) + LDY, k(20), '#fff')}${star4(CX + k(260), sy(1010) + CDY, k(15), '#FFE45C')}${star4(CX - k(270), sy(1000) + CDY, k(13), '#fff')}`; };
 
 // B6 Paper planes: white planes loop across the grid trailing dashed lines
 function bg6() {
