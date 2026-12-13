@@ -5,9 +5,9 @@
    category pages (Themes, Collections, Flashcards…) stay as they were and are now the See All pages, with a way back.
    Opening the shop starts on the home; a redraw while it's open (after buying or using something) stays where it was. */
 (() => {
-  const OURS = ["home", "yours", "look", "maps"];
-  const NAMES = {themes: "Themes", collections: "Collections", cards: "Flashcard Styles", notes: "Note Shapes", pins: "Pins", stickers: "Stickers", companions: "Companions", maps: "Concept Map Styles"};
-  const SUBS = {themes: "Plain colors, scenes and seasons for your whole board", collections: "A theme with everything that matches it", cards: "How your cards look while you study", notes: "The shape of your sticky notes", pins: "What holds your notes to the board", stickers: "Drag them onto your sticky notes", companions: "They live on your board and cheer you on", maps: "A look for your concept maps: background, boxes and lines"};
+  const OURS = ["home", "yours", "look", "maps", "sets"];
+  const NAMES = {sets: "Signature Sets", themes: "Themes", collections: "Collections", cards: "Flashcard Styles", notes: "Note Shapes", pins: "Pins", stickers: "Stickers", companions: "Companions", maps: "Concept Map Styles"};
+  const SUBS = {sets: "Matching outfits for your companion: a hat, eyewear, neckwear and a chest piece", themes: "Plain colors, scenes and seasons for your whole board", collections: "A theme with everything that matches it", cards: "How your cards look while you study", notes: "The shape of your sticky notes", pins: "What holds your notes to the board", stickers: "Drag them onto your sticky notes", companions: "They live on your board and cheer you on", maps: "A look for your concept maps: background, boxes and lines"};
   const KEEP = {};
   let VIEW = "home", Q = "", LOOK = null, OPEN = "", LDARK = null;
   // Build Your Look: the slots whose whole list is showing (See All opens it here, so you keep your place in the look)
@@ -29,7 +29,15 @@
   // A theme collection's piece shows only while its theme is in the shop (the same rule as the shop's own lists); a hidden
   // theme's pieces would otherwise read as free and owned
   const shown = x => { if (!x || !x.theme) return true; try { return T() && T().themes ? T().themes().includes(x.theme) : SKINS.some(s => s.id === x.theme); } catch (e) { return false; } };
-  const LIST = {skin: () => SKINS.filter(s => !s.photo), card: () => CARD_STYLES.filter(c => c.id !== "theme" && shown(c)), note: () => NOTE_SHAPES, pin: () => PINS.filter(shown), sticker: () => STICKER_PACKS.filter(shown), comp: () => allComps()};
+  const LIST = {skin: () => SKINS.filter(s => !s.photo), card: () => CARD_STYLES.filter(c => c.id !== "theme" && shown(c)), note: () => NOTE_SHAPES, pin: () => PINS.filter(shown), sticker: () => STICKER_PACKS.filter(shown), comp: () => allComps(), aset: () => setList()};
+  // Signature Sets (98-comp-sets*.js through SBCOMP): each comes with the Collection of the theme it's made to match, or on its own
+  const SC = () => window.SBCOMP && SBCOMP.setList ? SBCOMP : null;
+  const setList = () => { try { return SC() ? SC().setList() : []; } catch (e) { return []; } };
+  const setBy = id => setList().find(x => x.id === id) || null;
+  const setsFor = th => { try { return SC() ? SC().setsFor(th) : []; } catch (e) { return []; } };
+  const setNow = () => { try { return SC() && SC().setNow ? SC().setNow() : ""; } catch (e) { return ""; } };
+  // the theme in use's own sets first, then every other in the order they're made
+  const setIds = th => { const m = setsFor(th); return m.concat(setList().map(x => x.id).filter(id => !m.includes(id))); };
   const CM = () => window.SBCMSTYLE || null;
   const cmOwns = id => !!CM() && !!(CM().owned ? CM().owned(id) : CM().free(id));
   const cmSale = () => CM() ? CM().ids().filter(id => id !== "theme" && id !== "plain") : [];
@@ -44,6 +52,7 @@
     if (kind === "pin") return notePinOf(null) === id;
     if (kind === "comp") return curComp() === id;
     if (kind === "cm") return !!CM() && CM().current() === id;
+    if (kind === "aset") { try { return !!SC() && SC().setWorn(id); } catch (e) { return false; } }
     return false;
   };
   // "300 Bucks" (Studyboard Bucks, the green bills: what the server calls credits)
@@ -66,10 +75,11 @@
   /* ---------- Pictures ---------- */
   // A companion: the cached bitmap the companion shop keeps (made in quiet moments, swapped in when ready); its
   // first drawing carries its own styles, so the eyes and lids look right even before the bitmap is made
-  const compPic = (id, face, big) => {
+  const compPic = (id, face, big, set) => {
     try {
-      // big (the Build Your Look preview): drawn large and alive (98-companion.js stageHtml), so it's sharp and shows what it's like
-      if (big && window.SBCOMP && SBCOMP.stageHtml) { const h = SBCOMP.stageHtml(id); if (h) return `<span class="sbh-comp sbh-comp-live" aria-hidden="true">${h}</span>`; }
+      // big (the Build Your Look preview): drawn large and alive (98-companion.js stageHtml), so it's sharp and shows what it's like;
+      // set: a Signature Set it's trying on (a companion whose theme pack isn't here can't wear it: its pieces show beside it)
+      if (big && window.SBCOMP && SBCOMP.stageHtml) { const h = SBCOMP.stageHtml(id, set); if (h) return `<span class="sbh-comp sbh-comp-live" aria-hidden="true">${h}</span>${set && /cp-stage-img/.test(h) && SC() ? `<span class="sbh-st-set" aria-hidden="true">${SC().setIcons(set)}</span>` : ""}`; }
       if (window.SBCOMP && SBCOMP.stillHtml) { const h = SBCOMP.stillHtml(id, face ? 40 : 64); if (h) return `<span class="sbh-comp${face ? " face" : ""}" aria-hidden="true">${h}</span>`; }
     } catch (e) {}
     return `<span class="sbh-comp sbh-comp-none"></span>`;
@@ -84,10 +94,12 @@
     if (kind === "sticker") { const p = STICKER_PACKS.find(x => x.id === id); return p ? stkPic(Object.keys(p.items)) : ""; }
     if (kind === "comp") return compPic(id);
     if (kind === "cm") return CM() ? `<span class="sbh-cm">${CM().pic(id, LOOK ? LOOK.skin : cfg().skin)}</span>` : "";
+    // a set: the companion in use wearing all of it (its pieces in a row when there's none); "" is no set
+    if (kind === "aset") { if (!id) return `<span class="sbh-noset" aria-hidden="true">—</span>`; let h = ""; try { h = SC() ? SC().setPic(id, "") : ""; } catch (e) {} return `<span class="sbh-set">${h}</span>`; }
     return "";
   }
   // A tile: tapping a theme, companion, sticker pack or flashcard style tries it on; a pin or note shape is used (or unlocked)
-  const TRY = {skin: 1, comp: 1, card: 1, cm: 1};
+  const TRY = {skin: 1, comp: 1, card: 1, cm: 1, aset: 1};
   function tile(kind, id, i){
     const n = nameOf(kind, id); if (!n) return "";
     const act = TRY[kind] ? `data-act="sbh-try"` : `data-act="shop-use"`;
@@ -98,6 +110,7 @@
   /* ---------- Home ---------- */
   const ROWS = [
     ["collections", "skin", () => tpThemes()],
+    ["sets", "aset", () => setIds(cfg().skin)],
     ["themes", "skin", () => SKINS.filter(s => !s.photo && (s.group || "plain") === "plain").map(s => s.id), "Free Themes", "Plain colors, ready to use"],
     ["stickers", "sticker", () => LIST.sticker().filter(p => !p.theme).map(p => p.id).concat(LIST.sticker().filter(p => p.theme).map(p => p.id))],
     ["cards", "card", () => LIST.card().map(c => c.id)],
@@ -141,7 +154,7 @@
     return `<section class="sbh-row" data-row="${tab}"><div class="sbh-row-h"><h3>${esc(title || NAMES[tab])}</h3><span class="mini">${esc(sub || SUBS[tab])}</span><button type="button" class="link-btn" data-act="sbh-go" data-id="${tab}">See All ›</button></div>
       <div class="sbh-grid">${list.map((id, i) => tile(kind, id, i)).join("")}</div></section>`;
   }
-  const TYPES = [["themes", "Themes"], ["collections", "Collections"], ["stickers", "Stickers"], ["cards", "Flashcards"], ["pins", "Pins"], ["notes", "Note Shapes"], ["maps", "Map Styles"]];
+  const TYPES = [["themes", "Themes"], ["collections", "Collections"], ["sets", "Signature Sets"], ["stickers", "Stickers"], ["cards", "Flashcards"], ["pins", "Pins"], ["notes", "Note Shapes"], ["maps", "Map Styles"]];
   // A redraw while the student is part way down the page (they used something) draws every row, so the place holds
   let EAGER = false;
   function homeHtml(){
@@ -158,6 +171,7 @@
       const text = [x.name, x.desc, x.group, x.theme && (SKINS.find(s => s.id === x.theme) || {}).name, kind === "comp" ? "companion" : kind === "sticker" ? "stickers" : kind === "card" ? "flashcard" : kind].join(" ").toLowerCase();
       if (hit(text)) out.push([kind, x.id]);
     }));
+    setList().forEach(x => { const text = [x.name, x.blurb, x.cat, x.pieces.join(" "), x.skins.map(th => (SKINS.find(s => s.id === th) || {}).name).join(" "), "set signature sets companion outfit accessories"].join(" ").toLowerCase(); if (hit(text)) out.push(["aset", x.id]); });
     if (!out.length) return `<p class="ui-none">Nothing matches “${esc(q.slice(0, 24))}”. Try another word.</p>`;
     return `<p class="mini sbh-n">${out.length} ${out.length === 1 ? "match" : "matches"}${out.length > 36 ? ", the first 36 shown" : ""}</p><div class="sbh-grid sbh-wrap">${out.slice(0, 36).map(([k, id], i) => tile(k, id, i)).join("")}</div>`;
   }
@@ -169,11 +183,21 @@
       <div class="sbh-grid sbh-wrap">${ids.map((id, i) => tile("cm", id, i)).join("")}</div>`;
   }
 
+  // See All for Signature Sets: the ones made for the theme in use first, then each kind of theme's
+  function setsHtml(){
+    const th = cfg().skin, mine = setsFor(th), all = setList(), cats = [...new Set(all.map(x => x.cat))];
+    const sk = SKINS.find(x => x.id === th), grid = ids => `<div class="sbh-grid sbh-wrap">${ids.map((id, i) => tile("aset", id, i)).join("")}</div>`;
+    const sec = (h, sub, ids) => ids.length ? `<section class="sbh-row sbh-set-sec"><div class="sbh-row-h"><h3>${esc(h)}</h3>${sub ? `<span class="mini">${esc(sub)}</span>` : ""}</div>${grid(ids)}</section>` : "";
+    return `<div class="sbh-back"><button type="button" class="link-btn" data-act="sbh-go" data-id="home">‹ Shop</button><h3>${NAMES.sets}</h3><span class="mini">${SUBS.sets}. Each comes with its theme's Collection, free with Pro, or on its own. Tap one to try it on.</span></div>
+      ${sec(`Made for ${sk ? sk.name : "Your Theme"}`, "Matches the theme you're using", mine)}
+      ${cats.map(ct => sec(ct, "", all.filter(x => x.cat === ct && !mine.includes(x.id)).map(x => x.id))).join("")}`;
+  }
+
   /* ---------- Yours ---------- */
   let YROWS = [];
   // a kind's tiles in Yours: the first ones now, the rest in batches just after, so a long list (every theme, on Pro) opens at once
   const YT = {}, YBATCH = 12;
-  const ytile = (kind, id, i) => kind === "skin" || kind === "card" ? tile(kind, id, i).replace(/data-act="sbh-try"/, 'data-act="shop-use"').replace(/: try it on"/, '"') : tile(kind, id, i);
+  const ytile = (kind, id, i) => kind === "aset" ? tile(kind, id, i).replace(/data-act="sbh-try"/, 'data-act="sbh-set"').replace(/: try it on"/, ': wear it"') : kind === "skin" || kind === "card" ? tile(kind, id, i).replace(/data-act="sbh-try"/, 'data-act="shop-use"').replace(/: try it on"/, '"') : tile(kind, id, i);
   function ytiles(kind, ids, from){
     const end = EAGER ? ids.length : Math.min(ids.length, from + YBATCH), key = kind;
     YT[key] = {kind, ids};
@@ -181,13 +205,13 @@
   }
   function yoursHtml(){
     const c = cfg(), cp = curComp();
-    const cur = {skin: c.skin, comp: cp, card: cardStyleOf(null), note: noteShapeOf(null), pin: notePinOf(null), cm: CM() ? CM().current() : ""};
+    const cur = {skin: c.skin, comp: cp, aset: setNow(), card: cardStyleOf(null), note: noteShapeOf(null), pin: notePinOf(null), cm: CM() ? CM().current() : ""};
     const now = SLOTS.map(([slot, k, l]) => [k, cur[slot], l]).filter(([k, id]) => id && nameOf(k, id));
     const strip = `<div class="sbh-now"><div class="sbh-now-t"><b>Your Look Now</b><span class="mini">What your board is wearing. Tap one to change it.</span></div>
-      <div class="sbh-now-l">${now.map(([k, id, l], i) => { const tab = {skin: "themes", comp: "look", card: "cards", note: "notes", pin: "pins", cm: "maps"}[k], inner = `<span class="sbh-pic">${pic(k, id, i)}</span><span><em>${l}</em><b>${esc(nameOf(k, id))}</b></span>`;
+      <div class="sbh-now-l">${now.map(([k, id, l], i) => { const tab = {skin: "themes", comp: "look", aset: "sets", card: "cards", note: "notes", pin: "pins", cm: "maps"}[k], inner = `<span class="sbh-pic">${pic(k, id, i)}</span><span><em>${l}</em><b>${esc(nameOf(k, id))}</b></span>`;
         return tab ? `<button type="button" class="sbh-now-i sbh-k-${k}" data-act="sbh-go" data-id="${tab}" aria-label="${esc(l)}: ${esc(nameOf(k, id))}. Change it">${inner}</button>` : `<div class="sbh-now-i sbh-k-${k}">${inner}</div>`; }).join("")}</div></div>`;
-    const groups = [["themes", "skin", LIST.skin().map(s => s.id).concat(SKINS.filter(s => s.photo).map(s => s.id))], ["stickers", "sticker", LIST.sticker().map(p => p.id)], ["cards", "card", LIST.card().map(x => x.id)], ["pins", "pin", LIST.pin().map(x => x.id)], ["notes", "note", NOTE_SHAPES.map(x => x.id)], ["maps", "cm", cmSale()]];
-    const kindName = {themes: "Themes", companions: "Companions", stickers: "Sticker Packs", cards: "Flashcard Styles", pins: "Pins", notes: "Note Shapes", maps: "Concept Map Styles"};
+    const groups = [["themes", "skin", LIST.skin().map(s => s.id).concat(SKINS.filter(s => s.photo).map(s => s.id))], ["stickers", "sticker", LIST.sticker().map(p => p.id)], ["cards", "card", LIST.card().map(x => x.id)], ["pins", "pin", LIST.pin().map(x => x.id)], ["notes", "note", NOTE_SHAPES.map(x => x.id)], ["maps", "cm", cmSale()], ["sets", "aset", setIds(c.skin)]];
+    const kindName = {sets: "Signature Sets", themes: "Themes", companions: "Companions", stickers: "Sticker Packs", cards: "Flashcard Styles", pins: "Pins", notes: "Note Shapes", maps: "Concept Map Styles"};
     YROWS = groups.map(([tab, kind, ids]) => {
       const mine = ids.filter(id => has(kind, id) && nameOf(kind, id)).sort((a, b) => (inUse(kind, b) - inUse(kind, a)) || ((tierOf(kind, b) === "pro") - (tierOf(kind, a) === "pro")));
       if (!mine.length) return null;
@@ -204,18 +228,21 @@
     const r = rec(th), cs = compsOf(th);
     LOOK.skin = th;
     LOOK.comp = cs.includes(LOOK.comp) ? LOOK.comp : cs[0] || "";
+    // the theme's own Signature Set (it comes with the Collection); a theme without one goes back to the set worn now
+    const ss = setsFor(th); LOOK.aset = ss.includes(LOOK.aset) ? LOOK.aset : ss[0] || (LOOK0 ? LOOK0.aset : "") || "";
     if (r && r.card) LOOK.card = r.card;
     if (r && r.pins && r.pins.length) LOOK.pin = r.pins[0];
   }
   function startLook(kind, id){
     if (!LOOK) {
       const c = cfg(), r = rec(c.skin);
-      LOOK = {skin: c.skin, comp: curComp(), card: cardStyleOf(null), note: noteShapeOf(null), pin: notePinOf(null), cm: CM() ? CM().current() : ""};
+      LOOK = {skin: c.skin, comp: curComp(), aset: setNow(), card: cardStyleOf(null), note: noteShapeOf(null), pin: notePinOf(null), cm: CM() ? CM().current() : ""};
       if (LOOK.card === "theme") LOOK.card = (r && r.card) || "index";
       LOOK0 = Object.assign({}, LOOK);   // as it was on the board, so Done only puts on what was changed
     }
     if (kind === "skin") matchTo(id);
     else if (kind === "comp") { const c = allComps().find(x => x.id === id); if (c && c.theme && c.theme !== "plain" && SKINS.some(s => s.id === c.theme) && c.theme !== LOOK.skin) matchTo(c.theme); LOOK.comp = id; }
+    else if (kind === "aset") LOOK.aset = id;
     else if (kind === "card") LOOK.card = id;
     else if (kind === "note") LOOK.note = id;
     else if (kind === "pin") LOOK.pin = id;
@@ -223,12 +250,14 @@
     OPEN = kind || OPEN;
   }
   // Stickers aren't a slot: any pack can go on any note, whatever the theme
-  const SLOTS = [["skin", "skin", "Theme"], ["comp", "comp", "Companion"], ["card", "card", "Flashcard Style"], ["pin", "pin", "Pin"], ["cm", "cm", "Concept Map Style"]];
+  const SLOTS = [["skin", "skin", "Theme"], ["comp", "comp", "Companion"], ["aset", "aset", "Signature Set"], ["card", "card", "Flashcard Style"], ["pin", "pin", "Pin"], ["cm", "cm", "Concept Map Style"]];
   function options(slot){
     const th = LOOK.skin, r = rec(th), mine = (k, ids) => ids.filter(id => nameOf(k, id));
     const lead = (first, rest) => [...new Set(first.filter(Boolean).concat(rest))];
     if (slot === "skin") return mine("skin", lead([th, cfg().skin], tpThemes().concat(SKINS.filter(s => !s.photo).map(s => s.id))));
     if (slot === "comp") return mine("comp", compsOf(th));
+    // "" first: no set (what it wears now stays on)
+    if (slot === "aset") return [""].concat(mine("aset", lead([LOOK.aset], setIds(th))));
     if (slot === "note") return mine("note", lead([LOOK.note], NOTE_SHAPES.map(n => n.id)));
     if (slot === "pin") return mine("pin", lead((r && r.pins || []).concat(LOOK.pin), LIST.pin().map(p => p.id)));
     if (slot === "cm") return CM() ? lead([LOOK.cm], CM().ids()) : [];
@@ -247,7 +276,7 @@
       <div class="sbh-st-note">${noteDemo(LOOK.note || noteShapeOf(null), LOOK.pin || notePinOf(null), 2, "")}</div>
       ${LOOK.cm && CM() ? `<div class="sbh-st-cm">${String(CM().pic(LOOK.cm, LOOK.skin)).replace("<svg ", '<svg preserveAspectRatio="xMidYMid slice" ')}</div>` : ""}
       <div class="sbh-st-card">${cardPic(LOOK.card)}</div>
-      ${LOOK.comp ? `<div class="sbh-st-comp">${compPic(LOOK.comp, false, true)}</div>` : ""}</div>`;
+      ${LOOK.comp ? `<div class="sbh-st-comp">${compPic(LOOK.comp, false, true, LOOK.aset)}</div>` : ""}</div>`;
   }
   function lookHtml(){
     const dk = LDARK == null ? dark() : LDARK, th = LOOK.skin, ths = SKINS.find(x => x.id === th);
@@ -255,24 +284,26 @@
     const need = pieces.filter(([, k, id]) => !has(k, id));
     const cost = need.reduce((n, [, k, id]) => n + price(k, id), 0);
     const col = rec(th) && !owns("skin", th) ? price("skin", th) : 0;
-    const inCol = need.filter(([, k, id]) => k === "skin" || (find(k, id) || {}).theme === th || (k === "comp" && compsOf(th).includes(id)));
+    const setIn = id => !!rec(th) && setsFor(th).includes(id);
+    const inCol = need.filter(([, k, id]) => k === "skin" || (find(k, id) || {}).theme === th || (k === "comp" && compsOf(th).includes(id)) || (k === "aset" && setIn(id)));
     const slots = SLOTS.map(([slot, kind, label]) => {
       const id = LOOK[slot], open = OPEN === slot;
       // Companions: every one of the theme's comes with it; the pick is only which one sits on the board
       const cs = slot === "comp" ? compsOf(th).filter(c => compName(c)) : [];
       // Pins likewise: with one of the theme's own pins picked, all of its pins come with it
       const tp = slot === "pin" && rec(th) && (rec(th).pins || []).includes(id) ? rec(th).pins.filter(p => nameOf("pin", p)) : [];
-      const n = cs.length > 1 ? cs.map(compName).join(", ") : tp.length > 1 ? tp.map(p => nameOf("pin", p)).join(", ") : id ? nameOf(kind, id) : "";
+      const n = cs.length > 1 ? cs.map(compName).join(", ") : tp.length > 1 ? tp.map(p => nameOf("pin", p)).join(", ") : id ? nameOf(kind, id) : slot === "aset" ? "No Set" : "";
       if (cs.length > 1) label = `All ${cs.length} Companions`;
       if (tp.length > 1) label = `All ${tp.length} Pins`;
       const themeTag = `<em class="sbh-tag theme">${esc((ths ? ths.name : "Theme") + " Theme")}</em>`;
       const opts = open ? options(slot) : [];
       return `<div class="sbh-slot${open ? " open" : ""}">
-        <button type="button" class="sbh-slot-h" data-act="sbh-slot" data-id="${slot}" aria-expanded="${open}"><span class="sbh-pic sbh-k-${kind}">${id ? pic(kind, id, 1) : ""}</span><span class="sbh-slot-t"><em>${label}</em><b>${n ? esc(n) : "None"}</b></span>${!id ? "" : kind === "comp" || (tp.length && !has("pin", id)) ? themeTag : tag(kind, id)}</button>
+        <button type="button" class="sbh-slot-h" data-act="sbh-slot" data-id="${slot}" aria-expanded="${open}"><span class="sbh-pic sbh-k-${kind}">${id || kind === "aset" ? pic(kind, id, 1) : ""}</span><span class="sbh-slot-t"><em>${label}</em><b>${n ? esc(n) : "None"}</b></span>${!id ? "" : kind === "comp" || (tp.length && !has("pin", id)) || (kind === "aset" && setIn(id) && !has("aset", id)) ? themeTag : tag(kind, id)}</button>
         ${open && cs.length > 1 ? `<p class="mini sbh-opt-note">All ${cs.length} come with the ${esc(ths ? ths.name : "")} theme. Pick the one on your board:</p>` : ""}
+        ${open && slot === "aset" ? `<p class="mini sbh-opt-note">${setsFor(th).length ? `${setsFor(th).length === 1 ? "Its own set comes" : "Its own sets come"} with the ${esc(ths ? ths.name : "")} theme. Any other set is ${has("aset", setIds(th).find(x => !setsFor(th).includes(x)) || "") ? "yours to wear" : "free with Pro, or bought on its own"}:` : `Every set is free with Pro, or bought on its own. Pick one to try it on:`}</p>` : ""}
         ${open && tp.length > 1 ? `<p class="mini sbh-opt-note">All ${tp.length} come with the ${esc(ths ? ths.name : "")} theme. Pick the one your notes use, or any other pin:</p>` : ""}
-        ${open ? `<div class="sbh-opts${MORE[slot] ? " all" : ""}">${slot === "comp" && !opts.length ? `<p class="mini">This theme has no companions of its own.</p>` : ""}${opts.slice(0, MORE[slot] ? opts.length : 30).map(o => `<button type="button" class="sbh-opt sbh-k-${kind}${o === id ? " on" : ""}" data-act="sbh-pick" data-slot="${slot}" data-id="${esc(o)}" aria-pressed="${o === id}" title="${esc(nameOf(kind, o))}" aria-label="${esc(nameOf(kind, o))}">${pic(kind, o, 1)}</button>`).join("")}</div>
-          ${opts.length > 30 && slot !== "cm" ? `<button type="button" class="link-btn sbh-more" data-act="sbh-more" data-id="${slot}" aria-expanded="${!!MORE[slot]}">${MORE[slot] ? "Show Fewer" : `See All ${opts.length} ${esc(NAMES[({skin: "themes", card: "cards", comp: "companions", note: "notes", pin: "pins"})[slot] || "themes"])}`}</button>` : ""}` : ""}
+        ${open ? `<div class="sbh-opts${MORE[slot] ? " all" : ""}">${slot === "comp" && !opts.length ? `<p class="mini">This theme has no companions of its own.</p>` : ""}${opts.slice(0, MORE[slot] ? opts.length : 30).map(o => { const on = o === (id || ""), nm = o || slot !== "aset" ? nameOf(kind, o) : "No Set"; return `<button type="button" class="sbh-opt sbh-k-${kind}${on ? " on" : ""}" data-act="sbh-pick" data-slot="${slot}" data-id="${esc(o)}" aria-pressed="${on}" title="${esc(nm)}" aria-label="${esc(nm)}">${pic(kind, o, 1)}</button>`; }).join("")}</div>
+          ${opts.length > 30 && slot !== "cm" ? `<button type="button" class="link-btn sbh-more" data-act="sbh-more" data-id="${slot}" aria-expanded="${!!MORE[slot]}">${MORE[slot] ? "Show Fewer" : `See All ${opts.length - (slot === "aset" ? 1 : 0)} ${esc(NAMES[({skin: "themes", card: "cards", comp: "companions", note: "notes", pin: "pins", aset: "sets"})[slot] || "themes"])}`}</button>` : ""}` : ""}
       </div>`;
     }).join("");
     // A bundle: the theme and its Collection for one Collection price, with the flashcard style, pin and map style picked
@@ -281,7 +312,10 @@
     const credits = !!(CR() && CR().enabled && CR().enabled() && CR().buyBundle);
     const extras = need.filter(([, k, id]) => SELL[k] && !(k === "card" && rec(th) && rec(th).card === id) && !(k === "pin" && rec(th) && (rec(th).pins || []).includes(id))).slice(0, 5);
     const bundle = credits && col > 0;
-    const proOnly = need.filter(([, k, id]) => !price(k, id) && k !== "skin" && k !== "comp");
+    const proOnly = need.filter(([, k, id]) => !price(k, id) && k !== "skin" && k !== "comp" && !(k === "aset" && setIn(id)));
+    // a Signature Set that isn't this theme's own: bought by itself (its own sheet), as the bundle is a Collection plus pieces for notes
+    const setOut = need.find(([, k, id]) => k === "aset" && !setIn(id) && price(k, id));
+    const setBtn = setOut ? `<button type="button" class="btn small" data-act="sbh-set" data-id="${esc(setOut[2])}">Get ${esc(nameOf("aset", setOut[2]))} Set · ${BK(price("aset", setOut[2]))}</button>` : "";
     const names = l => l.map(([, k, id]) => esc(nameOf(k, id))).join(", ");
     let sum, main = "";
     if (!need.length) sum = `<p class="sbh-sum ok">Everything here is yours. Wear it whenever you like.</p>`;
@@ -290,14 +324,14 @@
       const r0 = rec(th) || {}, pinsOwn = (r0.pins || []).filter(p => nameOf("pin", p));
       const ownOf = k => k === "card" ? (r0.card && nameOf("card", r0.card) ? `the theme's own flashcard style (${esc(nameOf("card", r0.card))})` : "") : k === "pin" ? (pinsOwn.length ? `the theme's own ${pinsOwn.length > 1 ? "pins" : "pin"} (${pinsOwn.map(p => esc(nameOf("pin", p))).join(", ")})` : "") : "the theme's own map style";
       const swaps = extras.map(([, k, id]) => [esc(nameOf(k, id)), ownOf(k)]);
-      const kept = ["its companions", "its sticker pack"].concat(!extras.some(([, k]) => k === "card") && r0.card ? ["its flashcard style"] : [], !extras.some(([, k]) => k === "pin") && pinsOwn.length ? ["its pins"] : []);
+      const kept = ["its companions", "its sticker pack"].concat(inCol.some(([, k]) => k === "aset") && LOOK.aset ? [`its ${esc(nameOf("aset", LOOK.aset))} Signature Set`] : [], !extras.some(([, k]) => k === "card") && r0.card ? ["its flashcard style"] : [], !extras.some(([, k]) => k === "pin") && pinsOwn.length ? ["its pins"] : []);
       sum = `<div class="sbh-sum"><div class="sbh-col"><span>This look, together</span><b>${BK(col)}</b></div>
-        <p class="mini">The ${esc(ths ? ths.name : "")} theme with ${kept.slice(0, -1).join(", ")} and ${kept[kept.length - 1]}.${swaps.map(([n, o]) => o ? ` ${n} takes the place of ${o}.` : ` ${n} comes with it.`).join("")}${swaps.some(x => x[1]) ? " A piece you swap out can still be bought on its own later." : ""}${proOnly.length ? ` ${names(proOnly)} ${proOnly.length === 1 ? "comes" : "come"} with Studyboard Pro.` : ""}</p></div>`;
-      main = `<button type="button" class="btn primary sbh-buy" data-act="sbh-bundle">Get This Look · ${BK(col)}</button>`;
+        <p class="mini">The ${esc(ths ? ths.name : "")} theme with ${kept.slice(0, -1).join(", ")} and ${kept[kept.length - 1]}.${swaps.map(([n, o]) => o ? ` ${n} takes the place of ${o}.` : ` ${n} comes with it.`).join("")}${swaps.some(x => x[1]) ? " A piece you swap out can still be bought on its own later." : ""}${proOnly.length ? ` ${names(proOnly)} ${proOnly.length === 1 ? "comes" : "come"} with Studyboard Pro.` : ""}${setOut ? ` The ${esc(nameOf("aset", setOut[2]))} set isn't part of it: get it on its own.` : ""}</p></div>`;
+      main = `<button type="button" class="btn primary sbh-buy" data-act="sbh-bundle">Get This Look · ${BK(col)}</button>${setBtn}`;
     } else {
       sum = `<div class="sbh-sum">${cost ? `<div><span>${need.length === 1 ? "The piece" : `The ${need.length} pieces`} you don't have</span><b>${BK(cost)}</b></div>` : ""}${!cost ? `<p class="mini">${names(need)} ${need.length === 1 ? "comes" : "come"} with Studyboard Pro.</p>` : ""}</div>`;
       const buyable = need.filter(([, k, id]) => price(k, id));
-      main = buyable.map(([, k, id]) => `<button type="button" class="btn small" data-act="shop-unlock" data-kind="${k}" data-id="${esc(id)}">Get ${esc(nameOf(k, id))}</button>`).join("");
+      main = buyable.map(([, k, id]) => k === "aset" ? `<button type="button" class="btn small" data-act="sbh-set" data-id="${esc(id)}">Get ${esc(nameOf(k, id))} Set</button>` : `<button type="button" class="btn small" data-act="shop-unlock" data-kind="${k}" data-id="${esc(id)}">Get ${esc(nameOf(k, id))}</button>`).join("");
       if (main) main = `<div class="sbh-getrow">${main}</div>`;
       if (!buyable.length && typeof PLAN !== "undefined" && PLAN && !PLAN.isPro()) main = `<button type="button" class="btn primary" data-act="plan-open">Get Studyboard Pro</button>`;
     }
@@ -321,9 +355,12 @@
     if (LOOK.cm && cmOwns(LOOK.cm)) patch.cmPack = LOOK.cm;
     if (quiet && LOOK0) { [["skin", ["skin"]], ["card", ["card", "cardAuto"]], ["note", ["note", "noteAuto", "notePicked"]], ["pin", ["pin", "pinAuto", "pinPicked"]], ["cm", ["cmPack"]]].forEach(([k, ks]) => { if (LOOK[k] === LOOK0[k]) ks.forEach(x => delete patch[x]); }); }
     const slot0 = compsOf(LOOK.skin).indexOf(LOOK.comp), compGo = skinOk && LOOK.comp && slot0 >= 0 && owns("comp", LOOK.comp) && !(quiet && LOOK0 && LOOK.comp === LOOK0.comp && LOOK.skin === LOOK0.skin);
-    if (quiet && !Object.keys(patch).length && !compGo) return false;
+    // the set goes on the companion that's on the board once the rest is on (only one that's theirs; "" leaves what it wears)
+    const setGo = !!LOOK.aset && has("aset", LOOK.aset) && !(quiet && LOOK0 && LOOK.aset === LOOK0.aset && !compGo);
+    if (quiet && !Object.keys(patch).length && !compGo && !setGo) return false;
     if (Object.keys(patch).length) { saveStyle(patch); if (patch.skin) try { applySkin(); } catch (e) {} }
     if (compGo) run("comp-theme", {skin: LOOK.skin, slot: String(slot0)});
+    if (setGo) try { SC().wearSet(LOOK.aset); } catch (e) {}
     LOOK0 = Object.assign({}, LOOK);
     render(); toast("Your new look is on");
     if (!quiet) draw();
@@ -386,7 +423,7 @@
     EAGER = y > 0;
     body.dataset.sbh = VIEW; body.dataset.uiTab = VIEW;
     body.classList.add("sbh-body");
-    const html = VIEW === "yours" ? yoursHtml() : VIEW === "look" ? lookHtml() : VIEW === "maps" ? mapsHtml() : homeHtml();
+    const html = VIEW === "yours" ? yoursHtml() : VIEW === "look" ? lookHtml() : VIEW === "maps" ? mapsHtml() : VIEW === "sets" ? setsHtml() : homeHtml();
     // The same page drawn again (a pick, a slot opened, something used): only what changed is touched, so the previews
     // that stay the same aren't made again (their pictures would blank for a moment, and the page jumped)
     if (body.dataset.sbhDrawn === VIEW && body.firstElementChild) {
@@ -517,6 +554,11 @@
       return true; }
     if (act === "sbh-slot") { OPEN = OPEN === el.dataset.id ? "" : el.dataset.id; draw(); return true; }
     if (act === "sbh-pick") { const s = el.dataset.slot, id = el.dataset.id; if (s === "skin") matchTo(id); else LOOK[s] = id; draw(); return true; }
+    // A Signature Set's own button: on, when it's theirs; otherwise its sheet (Pro, Bucks, or the Collection it comes with)
+    if (act === "sbh-set") { const id = el.dataset.id; if (!setBy(id) || !SC()) return true;
+      if (has("aset", id)) { if (SC().wearSet(id)) { toast(`${nameOf("aset", id)} set is on`); if (dlg.open && dlg.querySelector(".sheet.shop")) styleShop(dlg.querySelector(".sheet.shop.sbh-on") ? VIEW : undefined); } else toast("Pick a companion first, then put the set on."); }
+      else SC().buySet(id);
+      return true; }
     if (act === "sbh-dark") { LDARK = el.dataset.id === "1"; draw(); return true; }
     if (act === "sbh-wear") { wear(); return true; }
     if (act === "sbh-bundle") {

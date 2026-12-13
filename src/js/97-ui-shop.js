@@ -491,6 +491,8 @@
 
   /* Collections: each theme's stickers, pins and flashcard style together */
   const useBtn = (kind, id, cur, label) => !owns(kind, id) ? `<button type="button" class="btn small" data-act="shop-unlock" data-kind="${kind}" data-id="${id}">🔒 Unlock</button>${kind === "skin" ? cpBtn(id) : ""}` : cur ? `<button type="button" class="btn small shop-inuse" disabled data-kind="${kind}" data-id="${id}" data-l="${label || "Use"}">✓ In Use</button>` : `<button type="button" class="btn small primary" data-act="shop-use" data-kind="${kind}" data-id="${id}">${label || "Use"}</button>`;
+  // a theme's Signature Sets (98-comp-sets*.js): its Collection brings them
+  const setsOf = th => { try { return window.SBCOMP && SBCOMP.setList ? SBCOMP.setList().filter(x => x.skins.includes(th)) : []; } catch (e) { return []; } };
   function collectionsHtml(){
     const T = window.SBTP;
     if (!T || !T.ordered) return `<p class="ui-none">Theme Collections aren't available in this version.</p>`;
@@ -499,7 +501,8 @@
       const s = SKINS.find(x => x.id === th), r = T.rec(th); if (!s || !r) return "";
       const p = r.pack && STICKER_PACKS.find(x => x.id === r.pack), keys = p ? Object.keys(p.items) : [];
       const cur = cfg.skin === th;
-      const bits = [p ? `${keys.length} stickers` : "", r.pins.length ? `${r.pins.length} pin${r.pins.length === 1 ? "" : "s"}` : "", r.card ? "a flashcard style" : ""].filter(Boolean);
+      const ns = setsOf(th).length;
+      const bits = [ns ? (ns === 1 ? "a Signature Set" : `${ns} Signature Sets`) : "", p ? `${keys.length} stickers` : "", r.pins.length ? `${r.pins.length} pin${r.pins.length === 1 ? "" : "s"}` : "", r.card ? "a flashcard style" : ""].filter(Boolean);
       const what = bits.length > 1 ? bits.slice(0, -1).join(", ") + " and " + bits[bits.length - 1] : bits[0] || "";
       return `<div class="shop-tile ui-col${cur ? " on" : ""}" data-theme="${th}" data-f="${skinGroup(s)}">
         <div class="ui-col-prev">${skinPreview(s, dark)}</div>
@@ -509,7 +512,7 @@
         <div class="ui-col-act">${useBtn("skin", th, cur)}<button type="button" class="btn small ui-col-more" aria-expanded="false">See All</button></div>
         <div class="ui-col-all" hidden></div></div>`;
     }).join("");
-    return `<p class="mini" style="margin:0">Every scene theme comes with its own stickers, pins and flashcard style. Apply a theme, or use its pieces with any theme.</p>${cpNote()}<div class="ui-cols">${cards}</div>`;
+    return `<p class="mini" style="margin:0">Every scene theme comes with its own companions, Signature Set, stickers, pins and flashcard style. Apply a theme, or use its pieces with any theme.</p>${cpNote()}<div class="ui-cols">${cards}</div>`;
   }
   function showAll(card, open){
     if (open) card.classList.remove(HELD);
@@ -523,7 +526,11 @@
     const th = card.dataset.theme, r = window.SBTP.rec(th), cfg = styleCfg();
     const p = r.pack && STICKER_PACKS.find(x => x.id === r.pack);
     const cs = r.card && CARD_STYLES.find(x => x.id === r.card);
-    box.innerHTML = `${p ? `<div class="ui-col-part"><div class="shop-name"><b>${esc(p.name)}</b><span class="mini">${Object.keys(p.items).length} stickers</span>${owns("sticker", p.id) ? `<span class="mini">In your envelope</span>` : `<button type="button" class="btn small" data-act="shop-unlock" data-kind="sticker" data-id="${p.id}">🔒 Unlock</button>`}</div><div class="pack-grid">${Object.keys(p.items).map(stkCell).join("")}</div></div>` : ""}
+    const sets = setsOf(th);
+    // its Signature Set, on the companion in use: Wear Set once it's theirs, else its sheet (it comes with the Collection, or Pro)
+    const setBox = sets.map(x => { let art = ""; try { art = SBCOMP.setPic(x.id, "", 96); } catch (e) {}
+      return `<div class="ui-col-part ui-col-set"><span class="ui-col-setpic" aria-hidden="true">${art}</span><div class="shop-name"><b>${esc(x.name)}</b><span class="mini">Signature Set · ${esc(x.pieces.join(", "))}</span></div>${x.on ? `<button type="button" class="btn small shop-inuse" disabled>✓ Wearing</button>` : `<button type="button" class="btn small" data-act="sbh-set" data-id="${esc(x.id)}">${x.owned ? "Wear Set" : "🔒 See Set"}</button>`}</div>`; }).join("");
+    box.innerHTML = `${setBox}${p ? `<div class="ui-col-part"><div class="shop-name"><b>${esc(p.name)}</b><span class="mini">${Object.keys(p.items).length} stickers</span>${owns("sticker", p.id) ? `<span class="mini">In your envelope</span>` : `<button type="button" class="btn small" data-act="shop-unlock" data-kind="sticker" data-id="${p.id}">🔒 Unlock</button>`}</div><div class="pack-grid">${Object.keys(p.items).map(stkCell).join("")}</div></div>` : ""}
       <div class="ui-col-row">
         ${r.pins.map((pid, i) => { const it = PINS.find(x => x.id === pid) || {name: pid}; const on = notePinOf(null) === pid && !(cfg.pinAuto === true && themeKit());
           return `<div class="ui-col-piece">${noteDemo(noteShapeOf(null), pid, i + 1)}<div class="shop-name"><b>${esc(it.name)}</b></div>${useBtn("pin", pid, on)}</div>`; }).join("")}
