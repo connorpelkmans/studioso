@@ -661,25 +661,53 @@ function courseGradeSide(c){
     ${gn.pct != null ? `<div class="c2-big">${esc(gn.fmt(gn.pct))}${gn.letter ? `<span class="c2-letter">${esc(gn.letter)}</span>` : ""}</div><div class="prog"><span class="track"><i style="width:${Math.min(100, gn.marked).toFixed(0)}%"></i></span></div>` : ""}
     <p class="mini" style="margin:6px 0 10px">${esc(gn.line)}</p>${(n => n ? `<p class="mini w-est" style="margin:-4px 0 10px" title="${esc(WEIGHT_GUESS_TIP)}">Uses ${n === 1 ? "1 estimated weight" : n + " estimated weights"}. Check them in Grades.</p>` : "")(courseTasks(c).filter(weightGuessed).length)}${SBGRADES.goalHtml ? SBGRADES.goalHtml(c) : ""}<button class="btn small" data-act="course-tab" data-id="grades">See Grades</button></section>`;
 }
-// Reading pace on a course page: one field, shown once the course has a reading with pages (or a pace was set)
+// Time on a course page: reading pace (once the course has a reading with pages, or a pace was set) and the time the course takes
+// out of class a week (the syllabus's, else 2 hours a credit, until the student sets their own). Both feed the course's estimates.
 function coursePaceHtml(c){
-  const own = Number(c.readPace) > 0 ? Number(c.readPace) : 0;
-  if (!own && !courseTasks(c).some(t => Number(t.pages) >= 1)) return "";
-  const P = window.SBACC && SBACC.paceFor ? SBACC.paceFor(c.id) : {mpp: own || PACE_DEFAULT, n: 0, set: own};
-  const note = P.n ? `Learned from ${P.n} finished reading${P.n === 1 ? "" : "s"}${own ? " since you set it" : ""}. Readings with pages use it for their time.`
-    : own ? "Your setting. Readings with pages use it for their time, and your focus time on them fine-tunes it." : "Readings with pages use it for their time. It learns from your focus time on finished readings.";
-  return `<section class="c2-card2 c2-box c2-pace" aria-label="Reading pace">
-    <label class="c2-pace-row" for="cPace"><span class="c2-pace-l">Reading pace:</span><input type="number" id="cPace" data-pace="${esc(c.id)}" min="0.5" max="20" step="any" inputmode="decimal" value="${esc(fmtPace(P.mpp))}" aria-describedby="cPaceNote"><span>min a page</span></label>
-    <p class="mini" id="cPaceNote">${esc(note)}</p></section>`;
+  const own = Number(c.readPace) > 0 ? Number(c.readPace) : 0, read = own || courseTasks(c).some(t => Number(t.pages) >= 1);
+  const w = c.workload || {}, wk = Number(c.weekHours) > 0 ? Number(c.weekHours) : 0, credits = Number(c.credits) > 0 ? Number(c.credits) : Number(w.credits) || 0;
+  const said = w.perWeek && Number(w.perWeek.lo) > 0 ? (w.perWeek.lo === w.perWeek.hi ? String(w.perWeek.lo) : `${w.perWeek.lo}-${w.perWeek.hi}`) : credits ? String(2 * credits) : "";
+  const work = wk || w.perWeek || w.perItem || credits || courseTasks(c).some(t => !MILESTONE(t.type));
+  if (!read && !work) return "";
+  let rows = "", notes = [];
+  if (read) {
+    const P = window.SBACC && SBACC.paceFor ? SBACC.paceFor(c.id) : {mpp: own || PACE_DEFAULT, n: 0, set: own};
+    rows += `<label class="c2-pace-row" for="cPace"><span class="c2-pace-l">Reading pace:</span><input type="number" id="cPace" data-pace="${esc(c.id)}" min="0.5" max="20" step="any" inputmode="decimal" value="${esc(fmtPace(P.mpp))}" aria-describedby="cPaceNote"><span>min a page</span></label>`;
+    notes.push(P.n ? `Learned from ${P.n} finished reading${P.n === 1 ? "" : "s"}${own ? " since you set it" : ""}.` : own ? "Reading pace is your setting; your focus time on readings fine-tunes it." : "Reading pace learns from your focus time on finished readings.");
+  }
+  if (work) {
+    rows += `<label class="c2-pace-row" for="cWeek"><span class="c2-pace-l">Out of class:</span><input type="number" id="cWeek" data-week="${esc(c.id)}" min="0" max="60" step="any" inputmode="decimal" value="${wk ? esc(String(wk)) : ""}" placeholder="${esc(said)}" aria-describedby="cPaceNote"><span>hours a week</span></label>`;
+    const q = w.quote ? `Your syllabus: "${String(w.quote).slice(0, 140)}${String(w.quote).length > 140 ? "…" : ""}"` : "";
+    notes.push(wk ? "Your hours a week size this course's assignments." : q ? q + " Estimates for this course use it." : said ? `About ${said} hours a week is usual for ${credits} credit${credits === 1 ? "" : "s"}. Set your own if the course runs heavier or lighter.` : "If this course runs heavier or lighter than usual, set the hours it takes you a week.");
+  }
+  return `<section class="c2-card2 c2-box c2-pace" aria-label="Time for this course">${rows}
+    <p class="mini" id="cPaceNote">${esc(notes.join(" "))}${w.quote && !wk ? ` <button type="button" class="link-btn" data-act="wl-clear" data-id="${esc(c.id)}">Not right?</button>` : ""}</p></section>`;
 }
 // A new pace is the course's own from now on (earlier readings stop counting; later ones keep fine-tuning it). Undo puts the old one back
 document.addEventListener("change", e => {
-  const el = e.target; if (!el || !el.dataset || !el.dataset.pace) return;
+  const el = e.target; if (!el || !el.dataset) return;
+  if (el.dataset.week) {
+    const c = state.courses[el.dataset.week]; if (!c) return;
+    const raw = String(el.value).trim(), v = raw === "" ? 0 : Math.round(Number(raw) * 2) / 2;
+    if (raw !== "" && !(v >= 0.5 && v <= 60)) { toast("Pick from 0.5 to 60 hours a week, or leave it empty"); el.value = Number(c.weekHours) > 0 ? String(c.weekHours) : ""; return; }
+    if (v === (Number(c.weekHours) || 0)) return;
+    const after = clone(c); if (v) after.weekHours = v; else delete after.weekHours;
+    applyChanges([{kind: "course", id: c.id, after}], v ? `Out of class: ${v} hours a week` : "Out-of-class hours cleared");
+    return;
+  }
+  if (!el.dataset.pace) return;
   const c = state.courses[el.dataset.pace]; if (!c) return;
   const v = Math.round(Number(el.value) * 10) / 10;
   if (!(v >= 0.5 && v <= 20)) { toast("Pick a pace from 0.5 to 20 minutes a page"); el.value = fmtPace(readPace(c.id)); return; }
   if (v === readPace(c.id) && Number(c.readPace) > 0) return;
   applyChanges([{kind: "course", id: c.id, after: Object.assign(clone(c), {readPace: v, readPaceAt: Date.now()})}], `Reading pace: ${fmtPace(v)} min a page`);
+});
+// What the syllabus said about time, misread or not true for this student: drop it (undo brings it back)
+document.addEventListener("click", e => {
+  const b = e.target && e.target.closest && e.target.closest('[data-act="wl-clear"]'); if (!b) return;
+  const c = state.courses[b.dataset.id]; if (!c || !c.workload) return;
+  const after = clone(c); delete after.workload;
+  applyChanges([{kind: "course", id: c.id, after}], "Syllabus hours removed from estimates");
 });
 // The student's own decks and notes for a course
 function courseDecksHtml(c){
