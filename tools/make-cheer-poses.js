@@ -8,14 +8,16 @@ const W = 1500, H = 640, G = 560;
 // pose set: [hoot, mochi, packy], each {pose, lift, rot}
 const HW = {p: {limbs: "waveL", mouth: "smile"}, rot: 4}, PW = {p: {limbs: "waveR", mouth: "smile"}, rot: -4};
 const CONCEPTS = [
-  {name: "A · Hooray", note: "Arms flung wide from Mochi's sides, sprout leaves flared up from the jump, a big open-mouthed grin.",
+  {name: "E · Fist pump", note: "One arm punched up and out, the other at Mochi's side, leaning into it.",
+    c: [HW, {p: {limbs: "upR", arm: "pump", flare: true}, lift: 95, rot: -6}, PW]},
+  {name: "F · Reach (used in the headers)", note: "One arm flung out wide and high, the other down, tipped toward the raised arm.",
+    c: [HW, {p: {limbs: "upR", arm: "hooray", flare: true}, lift: 95, rot: 7}, PW]},
+  {name: "G · Fist pump + pom-pom", note: "The fist pump with a yellow pom-pom in the raised hand.",
+    c: [HW, {p: {limbs: "upR", arm: "pump", flare: true, pom: "#FFE45C"}, lift: 95, rot: -6}, PW]},
+  {name: "H · Fist pump, other side", note: "The same fist pump with the left arm, so Mochi faces Hoot's wave.",
+    c: [HW, {p: {limbs: "upL", arm: "pump", flare: true}, lift: 95, rot: 6}, PW]},
+  {name: "A · Hooray (for comparison)", note: "Both arms wide, the earlier default.",
     c: [HW, {p: {limbs: "hooray", flare: true}, lift: 95}, PW]},
-  {name: "B · Hands high", note: "Both arms straight up, the classic touchdown cheer. Body stretched taller by the jump.",
-    c: [HW, {p: {limbs: "high", flare: true}, lift: 105, sx: .93, sy: 1.08}, PW]},
-  {name: "C · Leap", note: "One arm wide, one arm high, body tipped mid-leap.",
-    c: [HW, {p: {limbs: "leap", flare: true}, lift: 100, rot: -8}, PW]},
-  {name: "D · Pom-poms", note: "Hooray pose with yellow pom-poms, tipped the other way.",
-    c: [HW, {p: {limbs: "hooray", flare: true, pom: "#FFE45C"}, lift: 95, rot: 5}, PW]},
 ];
 function trio(c) {
   const xs = [W / 2 - 430, W / 2, W / 2 + 430], ids = ["plain-owl", "plain-mochi", "plain-packy"], sz = [330, 350, 330];

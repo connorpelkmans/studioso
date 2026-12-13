@@ -21,12 +21,13 @@ const STRAP_UP = `<path d="M38 62Q22 54 13 32Q11 25 18 23.5Q24.5 22.5 26 29Q31 4
 // Mochi: arms from the sides of the body, curving up to round mitten hands (left; the right is mirrored)
 const mArm = (d, hx, hy) => `<path d="${d}" stroke="${INK}" stroke-width="18" stroke-linecap="round" fill="none"/><path d="${d}" stroke="#FFF1E4" stroke-width="12" stroke-linecap="round" fill="none"/><ellipse cx="${hx + 1.2}" cy="${hy + .4}" rx="1.8" ry="2.6" fill="#fff" opacity=".9"/>`;
 const M_HOORAY = mArm("M30 77Q16 71 12 54", 11, 53);          // wide V
+const M_PUMP = mArm("M29 79Q11 72 14 46", 13.5, 45);           // one arm: out from the side, then punched up
 const M_HIGH = mArm("M31 75Q21 63 22 46", 21.5, 46);            // straight up, hands high
 // const M_BENT = `<path d="M26 92Q18 88 23 79" stroke="${INK}" stroke-width="16" stroke-linecap="round" fill="none"/><path d="M26 92Q18 88 23 79" stroke="#FFF1E4" stroke-width="10" stroke-linecap="round" fill="none"/><circle cx="25.5" cy="77" r="7.8" fill="#FFF1E4" stroke="${INK}" stroke-width="3"/><path d="M22.5 75.5q3 -1.6 6 0M22.5 78.5q3 -1.6 6 0" stroke="#E7CDB8" stroke-width="1.3" fill="none" stroke-linecap="round"/>`; // a fist, pumped in front
 // Mochi: a stubby arm thrown up
 const ARM_UP = `<path d="M35 72L16 49" stroke="${INK}" stroke-width="17" stroke-linecap="round"/><path d="M35 72L16 49" stroke="#FFF1E4" stroke-width="11" stroke-linecap="round"/>`;
 const TIP = {"plain-owl": [8, 24], "plain-packy": [18, 25], "plain-mochi": [15, 46]};
-const MTIP = {hooray: [12, 50], high: [22, 42]};
+const MTIP = {hooray: [12, 50], high: [22, 42], pump: [14, 41]};
 
 // pom-pom: a burst of strands
 function pom(x, y, r, col) {
@@ -60,23 +61,27 @@ function cheer(id, pose = {}) {
   let s = raw(id).replace(/data-e="[a-z]+"/, 'data-e="happy"').replace(/data-m="[a-z]+"/, 'data-m="open"');
   s = s.replace(/-u(\d+)\b/g, (m, d) => "-u" + d + "x" + n); // keep ids unique per copy
   // remove the original arms (a wave keeps the resting one)
-  const wave = pose.limbs === "waveL" ? "L" : pose.limbs === "waveR" ? "R" : "";
+  // one limb up: waveL/waveR (with wave marks), or upL/upR (Mochi: pose.arm "high" or "hooray"); the other arm rests
+  const one = /^(wave|up)[LR]$/.test(pose.limbs || "") ? pose.limbs.slice(-1) : "";
+  const wave = one;
   if (wave !== "R") s = s.replace(/<g class="cp-p cp-armL"[^>]*>.*?<\/g>/s, "");
   if (wave !== "L") s = s.replace(/<g class="cp-p cp-armR"[^>]*>.*?<\/g>/s, "");
   if (pose.mouth === "smile") s = s.replace(/data-m="[a-z]+"/, 'data-m="smile"');
   // limbs
-  const MOCHI_ARMS = {hooray: M_HOORAY, high: M_HIGH};
-  const up = id === "plain-mochi" && MOCHI_ARMS[pose.limbs] ? MOCHI_ARMS[pose.limbs] : {"plain-owl": WING_UP, "plain-packy": STRAP_UP, "plain-mochi": ARM_UP}[id];
+  const MOCHI_ARMS = {hooray: M_HOORAY, high: M_HIGH, pump: M_PUMP};
+  const mk = /^up[LR]$/.test(pose.limbs || "") ? pose.arm || "high" : pose.limbs;
+  const up = id === "plain-mochi" && MOCHI_ARMS[mk] ? MOCHI_ARMS[mk] : {"plain-owl": WING_UP, "plain-packy": STRAP_UP, "plain-mochi": ARM_UP}[id];
   let left = up, right = up;
   if (id === "plain-mochi" && pose.limbs === "leap") { left = M_HOORAY; right = M_HIGH; }
   if (id === "plain-owl" && pose.limbs === "flag") left = PENNANT + WING_UP;
-  const [tx, ty] = (id === "plain-mochi" && MTIP[pose.limbs]) || TIP[id];
+  const [tx, ty] = (id === "plain-mochi" && MTIP[mk]) || TIP[id];
   const poms = pose.pom ? pom(tx, ty - 2, 13, pose.pom) : "";
   // a wave: one limb up, tipped out a little, with wave marks beside it
   const marks = `<path d="M${tx - 6} ${ty + 8}q-5 -7 -1 -15M${tx - 12} ${ty + 12}q-7 -10 -2 -22" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".9"/>`;
   const tilt = {"plain-owl": -6, "plain-packy": -22}[id] || 0;
   const waved = `<g transform="rotate(${tilt} 34 62)">${up}<path d="M${tx - 6} ${ty + 8}q-5 -7 -1 -15M${tx - 12} ${ty + 12}q-7 -10 -2 -22" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".9"/></g>`;
-  let behind = wave === "L" ? waved : wave === "R" ? mirror(waved) : left + poms + mirror(right + poms);
+  const raised = up + poms;
+  let behind = /^up/.test(pose.limbs || "") ? (one === "L" ? raised : mirror(raised)) : wave === "L" ? waved : wave === "R" ? mirror(waved) : left + poms + mirror(right + poms);
   s = s.replace(/<g class="cp-p cp-body">/, `<g class="cp-limbs">${behind}</g><g class="cp-p cp-body">`);
   // in front of the body: the pennant (over the lowered wing)
   // Mochi's sprout leaves flare up with the jump
@@ -94,7 +99,7 @@ function cheer(id, pose = {}) {
   const arms = (s.match(/<g class="cp-p cp-arm[LR]"[^>]*>.*?<\/g>/gs) || []).join("");
   const kb = (s.match(/id="(cpckb-[^"]+)"/) || [])[1];
   // and nudge the cheek on the resting-arm side inward, so it shows whole
-  if (wave) s = s.replace(/(<g class="cp-cheeks"><ellipse cx=")([\d.]+)("[^>]*\/><ellipse cx=")([\d.]+)/, (m, a, l, b, r) =>
+  if (wave && id !== "plain-mochi") s = s.replace(/(<g class="cp-cheeks"><ellipse cx=")([\d.]+)("[^>]*\/><ellipse cx=")([\d.]+)/, (m, a, l, b, r) =>
     a + (wave === "R" ? +l + 4.5 : +l) + b + (wave === "L" ? +r - 4.5 : +r));
   if (arms && kb) s = s.replace("</g></mask>", `</g><g filter="url(#${kb})">${arms}</g></mask>`);
   if (id === "plain-mochi") s = s.replace('class="cp-p cp-top" style="transform-origin:60px 43px"', 'class="cp-p cp-top" style="transform-origin:60px 43px;transform:scale(1.1)"');

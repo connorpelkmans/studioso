@@ -12,9 +12,12 @@ const INK = '#2B2233';
 // ---------- characters ----------
 function raw(id) { return fs.readFileSync(D + 'comp/' + id + '.svg', 'utf8'); }
 const {cheer} = require("./companion-cheer");
-// Mochi does the big cheer; Hoot and Packy wave (MOCHI=pom for pom-poms, MOCHI=squeeze for > < eyes; ^ ^ by default)
+// Mochi does the big cheer, Hoot and Packy wave. Mochi raises one arm (reach) by default:
+// MOCHI=pump for a fist pump, MOCHI=both for both arms up; add "pom" for a pom-pom, "squeeze" for > < eyes
 const M = process.env.MOCHI || "";
-const POSE = [{limbs: "waveL", mouth: "smile"}, {limbs: "hooray", flare: true, eyes: M.includes("squeeze") ? "squeeze" : "happy", pom: M.includes("pom") ? "#FFE45C" : ""}, {limbs: "waveR", mouth: "smile"}];
+const MARM = M.includes("both") ? {limbs: "hooray"} : {limbs: "upR", arm: M.includes("pump") ? "pump" : "hooray"};
+const MROT = M.includes("both") ? 0 : M.includes("pump") ? -6 : 7;
+const POSE = [{limbs: "waveL", mouth: "smile"}, {...MARM, flare: true, eyes: M.includes("squeeze") ? "squeeze" : "happy", pom: M.includes("pom") ? "#FFE45C" : ""}, {limbs: "waveR", mouth: "smile"}];
 const hoot = () => cheer("plain-owl", POSE[0]), mochi = () => cheer("plain-mochi", POSE[1]), packy = () => cheer("plain-packy", POSE[2]);
 // a character in a box of size s, feet (y=111 of the 120 viewBox) at (cx, feet), optional tilt/stretch
 function place(svg, s, cx, feet, o = {}) {
@@ -62,7 +65,7 @@ const trio = (o = {}) => {
   return `${shadow(HX, g + 4, SIDE * .62, o.sh || .28, o.shc)}${shadow(PX, g + 4, SIDE * .62, o.sh || .28, o.shc)}${shadow(CX, (o.mground || g) + 4, MS * .4, (o.sh || .28) * .75, o.shc)}
   ${place(hoot(), SIDE, HX, g, {rot: 5, filter: o.cf})}
   ${place(packy(), SIDE, PX, g, {rot: -5, filter: o.cf})}
-  ${place(mochi(), MS, CX, mg, {sx: .96, sy: 1.05, filter: o.cf})}`;
+  ${place(mochi(), MS, CX, mg, {sx: .96, sy: 1.05, rot: MROT, filter: o.cf})}`;
 };
 
 function page(bg, body) {
