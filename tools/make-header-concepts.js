@@ -11,30 +11,11 @@ const INK = '#2B2233';
 
 // ---------- characters ----------
 function raw(id) { return fs.readFileSync(D + 'comp/' + id + '.svg', 'utf8'); }
-function hoot() {
-  let s = raw('plain-owl').replace(/data-e="[a-z]+"/, 'data-e="happy"').replace(/data-m="[a-z]+"/, 'data-m="open"');
-  s = s.replace('style="transform-origin:31px 60px"', 'style="transform-origin:31px 60px;transform:rotate(128deg)"')
-       .replace('style="transform-origin:89px 60px"', 'style="transform-origin:89px 60px;transform:rotate(-128deg)"');
-  return s;
-}
-function packy() {
-  let s = raw('plain-packy').replace(/data-e="[a-z]+"/, 'data-e="happy"').replace(/data-m="[a-z]+"/, 'data-m="open"');
-  s = s.replace('style="transform-origin:31px 64px"', 'style="transform-origin:31px 64px;transform:rotate(118deg)"')
-       .replace('style="transform-origin:89px 64px"', 'style="transform-origin:89px 64px;transform:rotate(-118deg)"');
-  return s;
-}
-function mochi() {
-  let s = raw('plain-mochi').replace(/data-e="[a-z]+"/, 'data-e="happy"').replace(/data-m="[a-z]+"/, 'data-m="open"');
-  // hands thrown up at the shoulders, "\o/"
-  const arm = (x1, y1, x2, y2) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${INK}" stroke-width="17" stroke-linecap="round"/><path d="M${x1} ${y1}L${x2} ${y2}" stroke="#FFF1E4" stroke-width="11" stroke-linecap="round"/>`;
-  s = s.replace(/<g class="cp-p cp-armL"[^>]*><ellipse[^>]*\/><\/g>/, '').replace(/<g class="cp-p cp-armR"[^>]*><ellipse[^>]*\/><\/g>/, '');
-  s = s.replace('<g class="cp-p cp-body">', `<g class="cp-arms">${arm(34, 70, 16, 49)}${arm(86, 70, 104, 49)}</g><g class="cp-p cp-body">`);
-  // a big, happy open mouth
-  s = s.replace(/<g class="cp-m-open">.*?<\/g>/s, `<g class="cp-m-open"><path d="M53.6 81.6Q60 80.6 66.4 81.6Q66 91.4 60 91.4Q54 91.4 53.6 81.6Z" fill="${INK}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><path d="M56 88.6Q60 85.2 64 88.6Q60 91.2 56 88.6Z" fill="#FF8FA8"/></g>`);
-  // leaves perked up
-  s = s.replace('class="cp-p cp-top" style="transform-origin:60px 43px"', 'class="cp-p cp-top" style="transform-origin:60px 43px;transform:scale(1.08)"');
-  return s;
-}
+const {cheer} = require("./companion-cheer");
+// Mochi does the big cheer; Hoot and Packy wave (MOCHI=pom for pom-poms, MOCHI=happy for ^ ^ eyes)
+const M = process.env.MOCHI || "";
+const POSE = [{limbs: "waveL", mouth: "smile"}, {limbs: "up", eyes: M.includes("happy") ? "happy" : "squeeze", pom: M.includes("pom") ? "#FFE45C" : ""}, {limbs: "waveR", mouth: "smile"}];
+const hoot = () => cheer("plain-owl", POSE[0]), mochi = () => cheer("plain-mochi", POSE[1]), packy = () => cheer("plain-packy", POSE[2]);
 // a character in a box of size s, feet (y=111 of the 120 viewBox) at (cx, feet), optional tilt/stretch
 function place(svg, s, cx, feet, o = {}) {
   const top = feet - s * 111 / 120;
@@ -103,7 +84,7 @@ function conceptA() {
   const bg = `background:radial-gradient(1900px 1100px at ${CX}px 820px,#3470C4 0%,#1E4C92 38%,#12336A 68%,#0A1F44 100%)`;
   const grid = `<div style="position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 3px,transparent 3px),linear-gradient(90deg,rgba(255,255,255,.05) 3px,transparent 3px);background-size:96px 96px;background-position:${CX % 96}px 0;-webkit-mask:radial-gradient(1600px 900px at ${CX}px 820px,#000 30%,transparent 100%)"></div>`;
   const glow = `<div style="position:absolute;left:${CX - 700}px;top:${640}px;width:1400px;height:640px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,228,92,.42),rgba(255,228,92,.12) 55%,rgba(255,228,92,0))"></div>`;
-  const deco = svgLayer(`${confetti(520, CX, 880, cols, AVOID.concat([[HX - 170, 780, 340, 380], [PX - 170, 780, 340, 380], [CX - 200, 660, 400, 420]]), {reach: 2300, inner: 230})}
+  const deco = svgLayer(`
     ${cheerMarks('rgba(255,228,92,.95)', 14)}
     ${star4(CX - 300, 720, 34, '#FFE45C')}${star4(CX + 310, 700, 26, '#fff')}${star4(CX + 250, 1010, 22, '#FFE45C')}${star4(CX - 270, 990, 18, '#fff')}
     ${star4(HX - 230, 820, 26, '#fff', 0, .9)}${star4(PX + 240, 830, 30, '#FFE45C')}${star4(HX + 60, 700, 16, '#FFE45C')}${star4(PX - 40, 690, 18, '#fff')}
@@ -128,8 +109,7 @@ function conceptB() {
   const heart = (x, y, s, c, r = 0) => `<path transform="translate(${x} ${y}) rotate(${r}) scale(${s / 40})" d="M0 14C-18 2-22-12-12-18C-6-21 -1-17 0-12C1-17 6-21 12-18C22-12 18 2 0 14Z" fill="${c}" stroke="${nv}" stroke-width="${sw * 40 / s * .5}" stroke-linejoin="round"/>`;
   const swirl = (x, y, s, c, r = 0) => `<path transform="translate(${x} ${y}) rotate(${r}) scale(${s / 100})" d="M0 0C30 -40 90 -30 80 10C70 45 20 30 40 0C60 -30 120 -20 150 10" fill="none" stroke="${c}" stroke-width="${sw * 100 / s}" stroke-linecap="round"/><path transform="translate(${x} ${y}) rotate(${r}) scale(${s / 100})" d="M128 -4L152 11L132 30" fill="none" stroke="${c}" stroke-width="${sw * 100 / s}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const sticky = (x, y, w, c, r, lines) => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="6" y="14" width="${w}" height="${w}" rx="10" fill="rgba(14,42,86,.12)"/><rect width="${w}" height="${w}" rx="10" fill="${c}"/><rect x="${w / 2 - 70}" y="-22" width="140" height="44" rx="6" fill="rgba(255,255,255,.65)"/>${lines.map((l, i) => `<path d="M40 ${80 + i * 62}h${l}" stroke="rgba(14,42,86,.35)" stroke-width="12" stroke-linecap="round"/>`).join('')}${check(42, 200, 60, '#1E9E74').replace(`stroke-width="${sw}"`, 'stroke-width="14"')}</g>`;
-  const confB = confetti(150, CX, 860, ['#1F6FEB', '#FFB800', '#E4513B', '#1E9E74', '#7A4FD6', '#FF8FA8'], AVOID.concat([[HX - 190, 760, 380, 420], [PX - 190, 760, 380, 420], [CX - 230, 640, 460, 460]]), {reach: 1500, inner: 380, scale: .95});
-  const deco = svgLayer(`${confB}
+  const deco = svgLayer(`
     ${cheerMarks(nv, 12)}
     ${star5(CX - 640, 640, 40, '#FFE45C', -12, nv, 8)}${star5(CX + 660, 630, 34, '#FFE45C', 14, nv, 8)}
     ${heart(HX - 250, 800, 64, '#FF8FA8', -16)}${heart(PX + 260, 790, 58, '#FF8FA8', 14)}
@@ -169,7 +149,6 @@ function conceptC() {
   const cal = r => `<g><rect x="${-r * .46}" y="${-r * .4}" width="${r * .92}" height="${r * .82}" rx="${r * .12}" fill="#fff"/><rect x="${-r * .46}" y="${-r * .4}" width="${r * .92}" height="${r * .24}" rx="${r * .1}" fill="#0E2A56"/><text x="0" y="${r * .32}" text-anchor="middle" font-family="Lexend" font-weight="800" font-size="${r * .46}" fill="#0E2A56">14</text></g>`;
   const deco = svgLayer(`${bokeh}
     ${bunting(-40, 120, LOGO.left - 140, 360, 70, 9)}${bunting(W + 40, 120, LOGO.left + LOGO.w + 140, 360, 70, 9)}
-    ${confetti(300, CX, 860, ['#FFE45C', '#FFE45C', '#FF8FA8', '#6FD3A8', '#FFFFFF', '#FF9F5A'], AVOID.concat([[HX - 190, 760, 380, 420], [PX - 190, 760, 380, 420], [CX - 220, 640, 440, 440], [0, 0, W, 300]]), {reach: 2100, inner: 260})}
     ${cheerMarks('rgba(255,228,92,.95)', 14)}
     ${badge(720, 760, 110, '#1E9E74', tick(110), -8)}${badge(1010, 1190, 82, '#E4513B', aplus(82), 10)}
     ${badge(3130, 760, 106, '#B86A00', flame(106), 8)}${badge(2850, 1200, 84, '#7A4FD6', cal(84), -10)}
@@ -182,7 +161,7 @@ function conceptC() {
 
 (async () => {
   const b = await chromium.launch();
-  const list = {'concept-a-confetti-night': conceptA(), 'concept-b-sunny-notebook': conceptB(), 'concept-c-pep-rally': conceptC()};
+  const list = {'concept-a-spotlight-night': conceptA(), 'concept-b-sunny-notebook': conceptB(), 'concept-c-pep-rally': conceptC()};
   for (const [name, html] of Object.entries(list)) {
     const p = await b.newPage({viewport: {width: W, height: H}, deviceScaleFactor: 1});
     await p.setContent(html, {waitUntil: 'load'}); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(150);
