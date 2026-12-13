@@ -567,7 +567,12 @@ function taskView(t0){
     const leftTxt = !done && !ms && (Number(t.focusMin) > 0 || progress(t).frac > 0) && remainingOf(t) > 0 ? ` · ${esc(leftRange(t))} left` : "";
     // a reading with pages: "30 pages · about 1h 30m", at the course's reading pace
     if (Number(t.pages) >= 1 && !ms) rows.push([I.book, esc(pagesText(t)), isNum(t.hours) && Number(t.hours) > 0 ? "Pages · the time you set" : `Pages · at ${esc(fmtPace(readPace(t.courseId)))} min a page`]);
-    if (cfg.hours && isNum(t.hours) && !ms && !(Number(t.pages) >= 1)) rows.push([I.clock, esc(fmtHM(Number(t.hours))), esc(cfg.hours) + (t.focusMin ? ` · ${esc(fmtMins(t.focusMin))} focused so far` : "") + leftTxt]);
+    // Hours Needed: the whole task as a range that adds up with what's left (time focused + the range left), with the hours you typed
+    // beside it when your pace has moved the estimate off them
+    if (cfg.hours && isNum(t.hours) && !ms && !(Number(t.pages) >= 1)) {
+      const T = !done && Number(t.hours) > 0 ? totalRange(t) : null, typed = fmtHM(Number(t.hours)), head = T ? T.text : typed;
+      rows.push([I.clock, esc(head), esc(cfg.hours) + (T && head !== `about ${typed}` ? ` · you set ${esc(typed)}` : "") + (t.focusMin ? ` · ${esc(fmtMins(t.focusMin))} focused so far` : "") + leftTxt]);
+    }
     else if (t.focusMin) rows.push([I.clock, esc(fmtMins(t.focusMin)) + " focused", `${t.pomos || 0} focus session${t.pomos === 1 ? "" : "s"}` + leftTxt]);
     if (cfg.reading && t.reading) rows.push([I.book, esc(t.reading), esc(cfg.reading)]);
     if (cfg.location && t.location) rows.push([I.pin, esc(t.location), esc(cfg.location)]);
