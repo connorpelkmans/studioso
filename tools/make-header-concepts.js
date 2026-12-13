@@ -338,8 +338,9 @@ function bg9() {
   ];
   let tiles = ''; const step = 230;
   for (let y = 60, r = 0; y < H + 100; y += step, r++) for (let x = (r % 2) * step / 2 - 40; x < W + 100; x += step) {
-    const d = Math.hypot((x - CX) / 1.6, (y - 860));
-    const op = Math.min(.24, Math.max(0, (d - 420) / 1800));
+    // full strength until just outside the logo and trio, then a short fade
+    const d = Math.hypot((x - CX) / 2.3, (y - 880) / 1.05);
+    const op = .24 * Math.min(1, Math.max(0, (d - 330) / 300));
     if (op < .03) continue;
     tiles += `<g transform="translate(${x + rr(-20, 20)} ${y + rr(-20, 20)}) rotate(${rr(-25, 25)}) scale(${rr(.85, 1.15)})" opacity="${op.toFixed(2)}">${pick(D)}</g>`;
   }
