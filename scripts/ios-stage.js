@@ -322,7 +322,12 @@ if (fs.existsSync(path.join(wrap, "ios")) && fs.existsSync(cli)) {
   // Background App Refresh for the widgets: AppDelegate.swift registers the task at launch (scripts/ios-bgrefresh.js)
   try { require("./ios-bgrefresh").setupBackgroundRefresh(wrap); } catch (e) { console.log("ios-stage: couldn't turn on Background App Refresh: " + e.message); }
   console.log("ios-stage: synced into the Xcode project. Open it with: cd ios-wrapper && npx cap open ios");
-} else console.log("ios-stage: no Xcode project yet (ios-wrapper/ios/) or Capacitor not installed there: see TESTING-MAC-IPHONE.md, iPhone step 2.");
+} else if (fs.existsSync(path.join(wrap, "ios"))) {
+  // The Xcode project is there but Capacitor isn't installed beside it: nothing above copied the new app into the project, so a
+  // build would ship the old one. Stop here, plainly, instead of carrying on
+  console.error("\nios-stage: ✗ the new app was NOT copied into the Xcode project: Capacitor isn't installed in ios-wrapper.\n  Fix: cd ios-wrapper && npm install && cd .. && npm run ios:stage");
+  process.exit(1);
+} else console.log("ios-stage: no Xcode project yet (ios-wrapper/ios/): see TESTING-MAC-IPHONE.md, iPhone step 2.");
 
 
 function hapticsCheck(){
