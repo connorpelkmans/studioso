@@ -263,7 +263,9 @@ const SBPACKS = (() => {
     return null;
   }
 
-  const api = {LIST, has, ready, want, preview, endPreview, usable, hold: (id, on) => { if (on) held.add(id); else held.delete(id); }, planChecked, accountCheck, file, lib: id => { const r = live(id); return r ? r.lib : null; }, rec: live,
+  // its pack is on its way (asked for and not answered yet)
+  const loading = id => !ready(id) && (wait.has(id) || pwait.has(id));
+  const api = {LIST, has, ready, want, preview, endPreview, usable, loading, hold: (id, on) => { if (on) held.add(id); else held.delete(id); }, planChecked, accountCheck, file, lib: id => { const r = live(id); return r ? r.lib : null; }, rec: live,
     js: id => { const r = live(id); return r ? r.js : ""; }, comp: id => { const r = live(id); return r ? r.comp : null; },
     onChange: f => { subs.add(f); return () => subs.delete(f); }, failed: id => failed.get(id) || null, kept: id => kept(uidNow(), id),
     dropAll: () => { forget(() => true); return cacheDrop("*"); }};

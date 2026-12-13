@@ -13,8 +13,8 @@ const SECRET = "k".repeat(48);
 // A small world
 function world(opts = {}) {
   const db = { accounts: new Map(), map: new Map(), allowed: opts.allowed !== false };
-  const g = { cals: new Map([["primary", new Map()]]), n: 0, tokens: { refresh: "g-refresh-1" }, revoked: [], badGrant: false, calls: [] };
-  const ms = { cals: new Map([["msprimary", new Map()]]), n: 0, calls: [] };
+  const g = { cals: new Map([["primary", new Map()]]), names: {}, hidden: {}, denied: new Set(), n: 0, tokens: { refresh: "g-refresh-1" }, revoked: [], badGrant: false, calls: [] };
+  const ms = { cals: new Map([["msprimary", new Map()]]), names: {}, n: 0, calls: [] };
   const logs = [];
   const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
   const key = (u, p) => u + "|" + p;
@@ -54,6 +54,13 @@ function world(opts = {}) {
     if (u.host === "www.googleapis.com") {
       assert.equal(init.headers.Authorization, "Bearer g-access"); g.calls.push(m + " " + u.pathname);
       const parts = u.pathname.replace("/calendar/v3/", "").split("/").map(decodeURIComponent);
+      // the calendar list: only when the read permissions were asked for (an older connection gets 403)
+      if (u.pathname === "/calendar/v3/users/me/calendarList") {
+        if (!g.list) return json({ error: "insufficientPermissions" }, 403);
+        return json({ items: [...g.cals.keys()].map(id => id === "primary" ? { id: "student@gmail.com", summary: "student@gmail.com", primary: true, selected: true }
+          : { id, summary: g.names[id] || (id.startsWith("sbcal") ? "Studyboard" : id), selected: !g.hidden[id], ...(g.hidden[id] ? { hidden: true } : {}) }) });
+      }
+      if (parts[0] === "calendars" && g.denied.has(parts[1]) && parts[2] === "events") return json({ error: "forbidden" }, 403);
       if (parts[0] === "calendars" && parts.length === 1 && m === "POST") { const id = "sbcal" + (++g.n); g.cals.set(id, new Map()); g.tz = body.timeZone; return json({ id }); }
       if (g.noRead && parts[1] === "primary") return json({ error: "insufficientPermissions" }, 403);
       const cal = g.cals.get(parts[1]); if (!cal) return json({ error: "nf" }, 404);
@@ -75,7 +82,7 @@ function world(opts = {}) {
       const p = u.pathname.replace("/v1.0/me/", "");
       if (p === "" || p === "me") return json({ mail: "student@outlook.com" });
       if (u.pathname === "/v1.0/me") return json({ mail: "student@outlook.com" });
-      if (p === "calendars" && m === "GET") return json({ value: [...ms.cals.keys()].filter(k => k !== "msprimary").map(id => ({ id, name: "Studyboard" })) });
+      if (p === "calendars" && m === "GET") return json({ value: [...ms.cals.keys()].map(id => ({ id, name: id === "msprimary" ? "Calendar" : ms.names[id] || "Studyboard", isDefaultCalendar: id === "msprimary" })) });
       if (p === "calendars" && m === "POST") { const id = "mcal" + (++ms.n); ms.cals.set(id, new Map()); return json({ id }); }
       const mm = /^calendars\/([^/]+)(\/events|\/calendarView)?$/.exec(p);
       if (mm && !mm[2]) return ms.cals.has(decodeURIComponent(mm[1])) ? json({ id: mm[1] }) : json({}, 404);
@@ -378,6 +385,60 @@ await test("a Studyboard event whose link was lost is never taken in as a copy",
   assert.equal(b, null, "outside the window");
   const c = await F.adopt({ id: "z", x: { s: "T" + Date.parse("2026-10-15T18:00:00Z"), e: "T" + Date.parse("2026-10-15T18:00:00Z") }, title: "", where: "" }, "microsoft", TZ, "2026-10-01", "2026-12-01");
   assert.ok(/^cmn/.test(c.ev.id) && c.ev.title === "Event" && c.ev.end === "15:00", "no title and no length: named Event, an hour long, as the app stores it");
+});
+await test("every calendar comes in, not only the main one; the Studyboard calendar, holidays and hidden ones stay out", async () => {
+  const w = world({ googleRead: true }); w.g.list = true; await w.connect();
+  const scope = new URL((await w.connect()).begin.location).searchParams.get("scope");
+  assert.ok(/calendar\.calendarlist\.readonly/.test(scope), "the calendar list is asked for with the read permission: " + scope);
+  const ev = (summary, s, e, extra = {}) => ({ id: summary.replace(/\W/g, ""), status: "confirmed", summary, start: { dateTime: s }, end: { dateTime: e }, ...extra });
+  w.g.cals.get("primary").set("p1", ev("Shift", "2026-10-12T13:00:00-04:00", "2026-10-12T17:00:00-04:00"));
+  w.g.cals.set("work@group", new Map([["w1", { ...ev("Team meeting", "2026-10-13T09:00:00-04:00", "2026-10-13T10:00:00-04:00"), id: "w1" }]])); w.g.names["work@group"] = "Work";
+  w.g.cals.set("en.usa#holiday@group.v.calendar.google.com", new Map([["h1", { id: "h1", status: "confirmed", summary: "Thanksgiving", start: { date: "2026-10-12" }, end: { date: "2026-10-13" } }]])); w.g.names["en.usa#holiday@group.v.calendar.google.com"] = "Holidays in United States";
+  w.g.cals.set("gym@group", new Map([["g1", { ...ev("Gym", "2026-10-14T07:00:00-04:00", "2026-10-14T08:00:00-04:00"), id: "g1" }]])); w.g.names["gym@group"] = "Gym"; w.g.hidden["gym@group"] = true;
+  await w.call(SYNC(EV()));                                                  // the Studyboard calendar now holds Studyboard's own events
+  const r = await w.call(SYNC(EV(), { bring: "titles" }));
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.busy.map(b => b.title).sort(), ["Shift", "Team meeting"], "the main and Work calendars come in, nothing from Studyboard, the holidays or a calendar hidden in Google");
+  const cals = Object.fromEntries(r.body.calendars.map(c => [c.name, c]));
+  assert.ok(!r.body.calendars.some(c => c.name === "Studyboard"), "the Studyboard calendar isn't offered");
+  assert.deepEqual([cals["student@gmail.com"].on, cals["student@gmail.com"].primary, cals["student@gmail.com"].id], [true, true, "primary"]);
+  assert.equal(cals.Work.on, true); assert.equal(cals["Holidays in United States"].on, false); assert.equal(cals.Gym.on, false);
+  const shiftId = r.body.busy.find(b => b.title === "Shift").id;
+  const r2 = await w.call(SYNC(EV(), { bring: "titles", cals: { "work@group": false, "en.usa#holiday@group.v.calendar.google.com": true } }));
+  assert.deepEqual(r2.body.busy.map(b => b.title).sort(), ["Shift", "Thanksgiving"], "the person's choices: Work off, holidays on");
+  assert.equal(r2.body.calendars.find(c => c.name === "Work").on, false);
+  w.g.list = false;
+  const r3 = await w.call(SYNC(EV(), { bring: "titles" }));
+  assert.deepEqual(r3.body.busy.map(b => b.title), ["Shift"], "a connection from before the calendar list was asked for: the main calendar, as before");
+  assert.equal(r3.body.calendars, null);
+  assert.equal(r3.body.busy[0].id, shiftId, "the main calendar's events keep their ids either way, so nothing comes in twice");
+});
+await test("an event in two calendars comes in once; a calendar Studyboard can't read is left out, the rest still come in", async () => {
+  const w = world({ googleRead: true }); w.g.list = true; await w.connect();
+  const meet = id => ({ id, status: "confirmed", summary: "Group project", start: { dateTime: "2026-10-15T15:00:00-04:00" }, end: { dateTime: "2026-10-15T16:00:00-04:00" } });
+  w.g.cals.get("primary").set("x1", meet("x1"));
+  w.g.cals.set("club@group", new Map([["x2", meet("x2")], ["c2", { id: "c2", status: "confirmed", summary: "Club night", start: { dateTime: "2026-10-16T19:00:00-04:00" }, end: { dateTime: "2026-10-16T21:00:00-04:00" } }]]));
+  w.g.cals.set("shared@group", new Map([["s1", meet("s1")]])); w.g.denied.add("shared@group");
+  const r = await w.call(SYNC(EV(), { bring: "titles" }));
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.busy.map(b => b.title), ["Group project", "Club night"], "once each, soonest first");
+  assert.equal(r.body.busyErr, "");
+  const leftover = new Map([["old", { id: "old", status: "confirmed", summary: "Due: Lab", start: { date: "2026-10-17" }, end: { date: "2026-10-18" }, extendedProperties: { private: { sbk: "t:lab" } } }]]);
+  w.g.cals.set("oldsb@group", leftover); w.g.names["oldsb@group"] = "Personal";
+  const r2 = await w.call(SYNC(EV(), { bring: "titles" }));
+  assert.ok(!r2.body.busy.some(b => b.title === "Due: Lab"), "an event Studyboard wrote (in a Studyboard calendar from an earlier connection) never comes back in as busy time");
+});
+await test("Outlook: every calendar comes in too, the default one under its old ids", async () => {
+  const w = world(); await w.connect("microsoft");
+  const ev = (id, subject, s, e) => ({ id, subject, start: { dateTime: s }, end: { dateTime: e }, isAllDay: false, showAs: "busy" });
+  w.ms.cals.get("msprimary").set("o1", ev("o1", "Shift", "2026-10-12T17:00:00.0000000", "2026-10-12T21:00:00.0000000"));
+  w.ms.cals.set("mswork", new Map([["o2", ev("o2", "Lab meeting", "2026-10-13T14:00:00.0000000", "2026-10-13T15:00:00.0000000")]])); w.ms.names.mswork = "Lab";
+  w.ms.cals.set("msbday", new Map([["o3", { ...ev("o3", "Sam's birthday", "2026-10-14T00:00:00.0000000", "2026-10-15T00:00:00.0000000"), isAllDay: true }]])); w.ms.names.msbday = "Birthdays";
+  const r = await w.call({ ...SYNC(EV()), provider: "microsoft", bring: "titles" });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.busy.map(b => b.title), ["Shift", "Lab meeting"], "the default and Lab calendars; Birthdays starts off");
+  assert.deepEqual(r.body.calendars.map(c => [c.name, c.on]), [["Calendar", true], ["Lab", true], ["Birthdays", false]]);
+  assert.equal(r.body.calendars[0].id, "primary");
 });
 await test("a school Microsoft account that needs admin approval gets the try-again message", async () => {
   const w = world();
