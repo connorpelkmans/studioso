@@ -82173,12 +82173,14 @@ You can also DO things in Studyboard, but only when the student asks or what the
   /* ---------- Ownership ---------- */
   const has = (kind, id) => owned.has(kind + ":" + id);
   // The item itself, or (for a companion, sticker pack, pin or flashcard style) the Theme Collection it comes with
+  // (a theme bought as a Build Your Look bundle with another piece swapped in: its own piece of that kind didn't come with it)
+  const swapped = (th, kind) => { const m = mine(), l = m && m.swaps && m.swaps[th]; return Array.isArray(l) && l.includes(kind); };
   function owns(kind, id){
     if (!owned.size || !id) return false;
     if (has(kind, id)) return true;
     if (kind === "skin") return false;
     const it = (STYLE_LISTS[kind] || []).find(x => x.id === id);
-    return !!(it && it.theme && has("skin", it.theme));
+    return !!(it && it.theme && has("skin", it.theme) && !swapped(it.theme, kind));
   }
   // What an item costs, or 0 when it can't be bought with credits (free items, note shapes, accessories)
   function priceOf(kind, id){
@@ -82445,8 +82447,9 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (wasShop) setTimeout(() => { try { styleShop(); } catch (e) {} }, 120);
     load();
   }
-  // Build Your Look: a theme (with its Collection) plus up to 5 more pieces, for the price of one Collection
-  // (studyboard_buy_bundle in supabase-credits-bundle.sql). items: [[kind, id], ...] of cards, pins and note shapes
+  // Build Your Look: a theme and its Collection with pieces swapped, for the price of one Collection (studyboard_buy_bundle
+  // in supabase-credits-bundle.sql). items: [[kind, id], ...], at most one flashcard style, one pin and one map style, each
+  // taking the place of the theme's own piece of that kind
   async function buyBundle(th, items, btn){
     if (busy) return false; busy = true;
     if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
@@ -82461,7 +82464,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
       toast(ERR[r && r.error] || ERR.network); return false;
     }
     C = Object.assign({}, mine() || {uid: usr().id, owned: []}, {balance: typeof r.balance === "number" ? r.balance : balance()});
-    C.owned = (C.owned || []).concat([["skin", th]], items); save(); rebuild();
+    C.owned = (C.owned || []).concat([["skin", th]], items);
+    C.swaps = Object.assign({}, C.swaps, {[th]: [...new Set(items.map(x => x[0]))]}); save(); rebuild();
     try { applySkin(); } catch (e) {}
     scheduleRender();
     toast(`Your ${themeName(th)} look is yours for good. ${bucks(C.balance)} left.`);
@@ -82615,7 +82619,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .sbc-burst .cpu-kick{color:#9BF0AE;text-shadow:0 1px 8px rgba(40,170,80,.6)}
 .sbc-burst .cpu-acts .cpu-wear{background:linear-gradient(180deg,#6FD682,#1F8A3F)!important;color:#fff!important;box-shadow:0 8px 22px rgba(40,160,70,.45)!important}`;
     document.head.appendChild(st); }
-  window.SBCREDITS = {burst, owns, priceOf, balance, load, buySheet, packsSheet, enabled, contents, buyBundle, signedIn: () => signedIn(),
+  window.SBCREDITS = {burst, owns, swapped, priceOf, balance, load, buySheet, packsSheet, enabled, contents, buyBundle, signedIn: () => signedIn(),
     // "300 Bucks", and the little green bill, for other screens (99-shop-home.js)
     bucks, bill: () => COIN,
     // For tests: what this device remembers
@@ -82899,7 +82903,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
           ${opts.length > 30 && slot !== "cm" ? `<button type="button" class="link-btn sbh-more" data-act="sbh-more" data-id="${slot}" aria-expanded="${!!MORE[slot]}">${MORE[slot] ? "Show Fewer" : `See All ${opts.length} ${esc(NAMES[({skin: "themes", card: "cards", comp: "companions", note: "notes", pin: "pins"})[slot] || "themes"])}`}</button>` : ""}` : ""}
       </div>`;
     }).join("");
-    // A bundle: the theme (with its whole Collection) plus the flashcard style, note shape and pin picked, for one Collection price
+    // A bundle: the theme and its Collection for one Collection price, with the flashcard style, pin and map style picked
+    // each taking the place of the theme's own (a true swap: the theme's own piece of that kind doesn't come with the look)
     const SELL = {card: 1, pin: 1, cm: 1};
     const credits = !!(CR() && CR().enabled && CR().enabled() && CR().buyBundle);
     const extras = need.filter(([, k, id]) => SELL[k] && !(k === "card" && rec(th) && rec(th).card === id) && !(k === "pin" && rec(th) && (rec(th).pins || []).includes(id))).slice(0, 5);
@@ -82909,9 +82914,13 @@ You can also DO things in Studyboard, but only when the student asks or what the
     let sum, main = "";
     if (!need.length) sum = `<p class="sbh-sum ok">Everything here is yours. Wear it whenever you like.</p>`;
     else if (bundle) {
-      const apart = col + extras.reduce((n, [, k, id]) => n + price(k, id), 0);
-      sum = `<div class="sbh-sum">${apart > col ? `<div class="sbh-apart"><span>Bought one by one</span><s>${BK(apart)}</s></div>` : ""}<div class="sbh-col"><span>This look, together</span><b>${BK(col)}</b></div>
-        <p class="mini">The ${esc(ths ? ths.name : "")} theme with its whole Collection${extras.length ? `, plus ${names(extras)}` : ""}.${proOnly.length ? ` ${names(proOnly)} ${proOnly.length === 1 ? "comes" : "come"} with Studyboard Pro.` : ""}</p></div>`;
+      // what each swapped-in piece takes the place of (nothing, for a theme with no piece of that kind of its own)
+      const r0 = rec(th) || {}, pinsOwn = (r0.pins || []).filter(p => nameOf("pin", p));
+      const ownOf = k => k === "card" ? (r0.card && nameOf("card", r0.card) ? `the theme's own flashcard style (${esc(nameOf("card", r0.card))})` : "") : k === "pin" ? (pinsOwn.length ? `the theme's own ${pinsOwn.length > 1 ? "pins" : "pin"} (${pinsOwn.map(p => esc(nameOf("pin", p))).join(", ")})` : "") : "the theme's own map style";
+      const swaps = extras.map(([, k, id]) => [esc(nameOf(k, id)), ownOf(k)]);
+      const kept = ["its companions", "its sticker pack"].concat(!extras.some(([, k]) => k === "card") && r0.card ? ["its flashcard style"] : [], !extras.some(([, k]) => k === "pin") && pinsOwn.length ? ["its pins"] : []);
+      sum = `<div class="sbh-sum"><div class="sbh-col"><span>This look, together</span><b>${BK(col)}</b></div>
+        <p class="mini">The ${esc(ths ? ths.name : "")} theme with ${kept.slice(0, -1).join(", ")} and ${kept[kept.length - 1]}.${swaps.map(([n, o]) => o ? ` ${n} takes the place of ${o}.` : ` ${n} comes with it.`).join("")}${swaps.some(x => x[1]) ? " A piece you swap out can still be bought on its own later." : ""}${proOnly.length ? ` ${names(proOnly)} ${proOnly.length === 1 ? "comes" : "come"} with Studyboard Pro.` : ""}</p></div>`;
       main = `<button type="button" class="btn primary sbh-buy" data-act="sbh-bundle">Get This Look · ${BK(col)}</button>`;
     } else {
       sum = `<div class="sbh-sum">${cost ? `<div><span>${need.length === 1 ? "The piece" : `The ${need.length} pieces`} you don't have</span><b>${BK(cost)}</b></div>` : ""}${!cost ? `<p class="mini">${names(need)} ${need.length === 1 ? "comes" : "come"} with Studyboard Pro.</p>` : ""}</div>`;
@@ -83143,7 +83152,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
       if (CR().signedIn && !CR().signedIn()) { toast("Sign in first to buy with Bucks."); return true; }
       const r = rec(LOOK.skin) || {}, mine = (k, id) => (k === "card" && r.card === id) || (k === "pin" && (r.pins || []).includes(id));
       const items = [["card", LOOK.card], ["pin", LOOK.pin], ["cm", LOOK.cm]].filter(([k, id]) => id && !has(k, id) && price(k, id) && !mine(k, id));
-      CR().buyBundle(LOOK.skin, items.slice(0, 5), el).then(ok => { if (ok) { wear(); } });
+      CR().buyBundle(LOOK.skin, items.slice(0, 3), el).then(ok => { if (ok) { wear(); } });
       return true;
     }
     return false;
@@ -128017,9 +128026,11 @@ const packFree = pk => !!pk && FREE_SKINS.some(sk => CMPACK.THEME_OF[sk] === pk.
 // a style the student may use without Pro: a free one, a subject style bought with credits (kind "cm"), or the style of a
 // theme they own (bought with credits, its Theme Collection)
 const cmSold = id => typeof STYLE_LISTS !== "undefined" && (STYLE_LISTS.cm || []).some(x => x.id === id);
+// (a theme bought as a Build Your Look bundle with another map style swapped in doesn't bring its own map style; Pro has every style)
+const cmThemeOk = sk => owns("skin", sk) && !(window.SBCREDITS && SBCREDITS.swapped && SBCREDITS.swapped(sk, "cm") && !(typeof PLAN !== "undefined" && PLAN && (PLAN.isPro() || (PLAN.styleGrace && PLAN.styleGrace()))));
 const packOk = pk => !!pk && (packFree(pk) || (typeof owns === "function" && typeof STORE !== "undefined" && !!STORE.paywall && ((cmSold(pk.id) && owns("cm", pk.id))
-  || Object.keys(CMPACK.THEME_OF).some(sk => CMPACK.THEME_OF[sk] === pk.id && owns("skin", sk))
-  || (/^t-/.test(pk.id) && owns("skin", pk.id.slice(2))))));
+  || Object.keys(CMPACK.THEME_OF).some(sk => CMPACK.THEME_OF[sk] === pk.id && cmThemeOk(sk))
+  || (/^t-/.test(pk.id) && cmThemeOk(pk.id.slice(2))))));
 // Subject styles are sold with credits, 100 each (97-credits.js reads STYLE_LISTS for names and tiers)
 if (typeof STYLE_LISTS !== "undefined" && window.CMPACK) STYLE_LISTS.cm = CMPACK.SUBJECTS.map(id => ({id, name: CMPACK.P[id].name, tier: packFree(CMPACK.P[id]) ? "free" : "pro"}));
 // the style a map without one of its own gets: the default picked in the Style Shop's Build Your Look, else Match My Theme
