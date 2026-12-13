@@ -1197,7 +1197,8 @@ const P = {
   moodle: { part: "persist:moodle", home: "/my/", ctx: "/my/", harvest: mdHarvest, feed: /\/calendar\/export_execute\.php$/i }
 };
 // School sites read only through their calendar link (no sign-in)
-const FEED_ONLY = { schoology: /(\/calendar\/feed\/ical\/|\.ics$)/i };
+// calendar: a calendar the student links in Calendar Sync (iCloud, Google, Outlook, school or work); any path, with the same address checks
+const FEED_ONLY = { schoology: /(\/calendar\/feed\/ical\/|\.ics$)/i, calendar: /^\// };
 const prov = id => (Object.prototype.hasOwnProperty.call(P, id) ? P[id] : null);
 // The exact script run in the school's page for a sync
 const harvestScript = (Pv, safe) => `(() => {\n${HARVEST_PRELUDE}\nreturn (${Pv.harvest.toString()})(${JSON.stringify(safe)});\n})()`;
