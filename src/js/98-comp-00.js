@@ -79,7 +79,7 @@ var COMP_KIT = (() => {
         eyes: {lx: 50.5, rx: 69.5, y: 62.5, r: 5.2, style: "dot"},
         mouth: {x: 60, y: 71, w: 3.2},
         cheeks: {lx: 42.5, rx: 77.5, y: 70.5, w: 4.4, h: 2.7},
-        anchors: {top: [60, 36, 1, 0], neck: [60, 84, 1.15, 0, 54], chest: [75, 96, 0.5], back: [87, 58, 0.85], hands: [60, 98, 0.85]},
+        anchors: {top: [60, 35, 1, 0], neck: [60, 84, 1.15, 0, 54], chest: [75, 96, 0.5], back: [87, 58, 0.85], hands: [60, 98, 0.85]},
         lines: {
           tap: ["Mistakes? That's just practice.", "Try it again. I've got the smudges.", "Every eraser crumb means you tried!", "Hi! Clean slate, whenever you want.", "Rough draft today, best draft tomorrow.", "You don't have to get it right the first time."],
           pet: ["Hehe, careful, I'm extra squishy!", "Squeak! That's my happy sound."],
