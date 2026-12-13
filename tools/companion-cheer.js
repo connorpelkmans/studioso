@@ -20,14 +20,14 @@ const WING_OUT = `<g transform="rotate(28 31 60)"><path d="M30.5 58C21 66 19 84 
 const STRAP_UP = `<path d="M38 62Q22 54 13 32Q11 25 18 23.5Q24.5 22.5 26 29Q31 44 42 51Z" fill="#4F8FE0" stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="M16.5 31Q21 43 30 51" fill="none" stroke="#8FC1FF" stroke-width="1.8" stroke-linecap="round"/><rect x="-5.2" y="-3" width="10.4" height="6" rx="1.6" transform="translate(25.5 45) rotate(-36)" fill="#FFE45C" stroke="${INK}" stroke-width="2"/>`;
 // Mochi: arms from the sides of the body, curving up to round mitten hands (left; the right is mirrored)
 const mArm = (d, hx, hy) => `<path d="${d}" stroke="${INK}" stroke-width="18" stroke-linecap="round" fill="none"/><path d="${d}" stroke="#FFF1E4" stroke-width="12" stroke-linecap="round" fill="none"/><ellipse cx="${hx + 1.2}" cy="${hy + .4}" rx="1.8" ry="2.6" fill="#fff" opacity=".9"/>`;
-const M_HOORAY = mArm("M30 77Q16 71 12 54", 11, 53);          // wide V
+const M_HOORAY = mArm("M30 77Q19 72 16.5 59.5", 15.5, 58.5);          // wide V
 const M_PUMP = mArm("M29 79Q11 72 14 46", 13.5, 45);           // one arm: out from the side, then punched up
 const M_HIGH = mArm("M31 75Q21 63 22 46", 21.5, 46);            // straight up, hands high
 // const M_BENT = `<path d="M26 92Q18 88 23 79" stroke="${INK}" stroke-width="16" stroke-linecap="round" fill="none"/><path d="M26 92Q18 88 23 79" stroke="#FFF1E4" stroke-width="10" stroke-linecap="round" fill="none"/><circle cx="25.5" cy="77" r="7.8" fill="#FFF1E4" stroke="${INK}" stroke-width="3"/><path d="M22.5 75.5q3 -1.6 6 0M22.5 78.5q3 -1.6 6 0" stroke="#E7CDB8" stroke-width="1.3" fill="none" stroke-linecap="round"/>`; // a fist, pumped in front
 // Mochi: a stubby arm thrown up
 const ARM_UP = `<path d="M35 72L16 49" stroke="${INK}" stroke-width="17" stroke-linecap="round"/><path d="M35 72L16 49" stroke="#FFF1E4" stroke-width="11" stroke-linecap="round"/>`;
 const TIP = {"plain-owl": [8, 24], "plain-packy": [18, 25], "plain-mochi": [15, 46]};
-const MTIP = {hooray: [12, 50], high: [22, 42], pump: [14, 41]};
+const MTIP = {hooray: [16.5, 56], high: [22, 42], pump: [14, 41]};
 
 // pom-pom: a burst of strands
 function pom(x, y, r, col) {
