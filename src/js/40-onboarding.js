@@ -352,7 +352,7 @@
         ${li("Picture Cards", "and cards made from the diagrams in your PDFs and pictures")}
         ${li("Coach, Term Recap and More Focus Routines")}
       </ul>
-      <p class="ob-note mini">${gift ? "" : account ? "It starts as soon as you confirm your email address. " : "It starts when you make your free account. You can do that at the end of setup. "}Storage and backups stay at the Free amounts during the two weeks.</p>`;
+      <p class="ob-note mini">${gift ? "" : P && P.freeWeeksAtSetup && P.freeWeeksAtSetup() ? (account ? "They start once a course and three deadlines are in, so you try Pro on your own work. " : "They start once you have a free account with a course and three deadlines in it. You can make the account at the end of setup. ") : account ? "It starts as soon as you confirm your email address. " : "It starts when you make your free account. You can do that at the end of setup. "}Storage and backups stay at the Free amounts during the two weeks.</p>`;
   }
 
   function doneStep(){

@@ -45,21 +45,36 @@ try {
   claim(F[4], cR, "inviter-dev-01");
   eq(hold(F[4]), "same_device", "made on the inviter's own device: held");
 
-  // rewards: 3 qualified joins make a month, but never two from one device and never one without a device
+  // rewards: each qualified join gives two weeks to the inviter and to the friend, but never two from one device and never one without a device
   psql(`delete from public.studyboard_referrals`);
+  eq(psql(`select public.studyboard_ref_rule()::text`), '{"cap": 6, "days": 14, "need": 1, "friendDays": 14}', "the rule: one friend, 14 days for each side, 6 rewards a year for the inviter");
   // joins recorded before the hardening (no hold), on shared devices, qualified
   const dev = d => `public.studyboard_dev_hash('${d}')`;
+  const promo = id => psql(`select coalesce(round(extract(epoch from (promo_until - now())) / 86400)::text, 'none') from public.studyboard_entitlements where user_id = '${id}'`) || "none";
   psql(`insert into public.studyboard_referrals (referred, referrer, device, hold, qualified_at) values
     ('${F[0]}', '${R2}', ${dev("tablet-0000-0001")}, null, now() - interval '3 days'),
     ('${F[1]}', '${R}', ${dev("tablet-0000-0001")}, null, now() - interval '2 days'),
-    ('${F[2]}', '${R}', null, null, now() - interval '2 days'),
-    ('${F[3]}', '${R}', ${dev("phone-bbbb-0002")}, null, now() - interval '1 day'),
-    ('${F[4]}', '${R}', ${dev("phone-cccc-0003")}, null, now() - interval '1 day')`);
-  eq(psql(`select public.studyboard_ref_settle('${R}')`), "0", "a device already used by another inviter's qualified friend, and a join with no device, don't count: no month");
+    ('${F[2]}', '${R}', null, null, now() - interval '2 days')`);
+  eq(psql(`select public.studyboard_ref_settle('${R}')`), "0", "a device already used by another inviter's qualified friend, and a join with no device, don't count: no reward");
+  eq(promo(R) + " " + promo(F[1]) + " " + promo(F[2]), "none none none", "and nobody got any Pro");
+  // the friend is still in their free weeks (5 days left): the reward is added after them, not on top of them
+  psql(`insert into public.studyboard_entitlements (user_id, plan, trial_until) values ('${F[3]}', 'free', now() + interval '5 days')`);
+  psql(`insert into public.studyboard_referrals (referred, referrer, device, hold, qualified_at) values ('${F[3]}', '${R}', ${dev("phone-bbbb-0002")}, null, now())`);
+  eq(psql(`select public.studyboard_ref_settle('${R}')`), "1", "one friend on a device of their own: a reward");
+  eq(promo(R), "14", "the inviter gets 14 days of promo Pro");
+  eq(promo(F[3]), "19", "the friend gets 14 days too, added after the free weeks they still have");
+  eq(psql(`select string_agg(kind || ':' || days, ',' order by kind) from public.studyboard_ref_rewards`), "friend:14,inviter:14", "both rewards are recorded");
+  eq(psql(`select plan || ' ' || coalesce(pro_until::text, '-') from public.studyboard_entitlements where user_id = '${R}'`), "free -", "it's promo Pro (themes and features), not a paid plan: no Studyboard AI Pro, no extra storage");
+  psql(`insert into public.studyboard_referrals (referred, referrer, device, hold, qualified_at) values ('${F[4]}', '${R}', ${dev("phone-cccc-0003")}, null, now())`);
+  eq(psql(`select public.studyboard_ref_settle('${R}')`), "1", "a second friend: a second reward");
+  eq(promo(R) + " " + promo(F[4]), "28 14", "added to the time the inviter already has");
+  eq(psql(`select public.studyboard_ref_settle('${R}')`), "0", "nothing is paid twice");
+  // the yearly cap is on the inviter's rewards
+  psql(`insert into public.studyboard_ref_rewards (user_id, until, days, kind) select '${R}', now(), 14, 'inviter' from generate_series(1, 4)`);
   psql(`insert into public.studyboard_referrals (referred, referrer, device, hold, qualified_at) values ('${F[5]}', '${R}', ${dev("phone-dddd-0004")}, null, now())`);
-  eq(psql(`select public.studyboard_ref_settle('${R}')`), "1", "three friends on three devices of their own: a month");
-  eq(psql(`select string_agg(referred::text, ',' order by referred) from public.studyboard_referrals where rewarded`), [F[3], F[4], F[5]].sort().join(","), "the month came from the three with devices of their own");
-  eq(psql(`select public.studyboard_ref_settle('${R2}')`), "0", "the other inviter's single friend makes no month");
+  eq(psql(`select public.studyboard_ref_settle('${R}')`), "0", "after 6 rewards in a year, no more for the inviter");
+  eq(promo(F[5]), "none", "or for that friend, so made-up accounts gain nothing past the cap");
+  eq(psql(`select public.studyboard_ref_settle('${R2}')`), "1", "the other inviter's own friend counts for them");
   console.log(`\ninvites-hardening: ${n} checks passed`);
 } finally {
   try { psql(`drop database if exists ${DB}`, "postgres"); } catch (e) {}

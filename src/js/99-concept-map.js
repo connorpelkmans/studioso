@@ -1044,9 +1044,11 @@ const packFree = pk => !!pk && FREE_SKINS.some(sk => CMPACK.THEME_OF[sk] === pk.
 // a style the student may use without Pro: a free one, a subject style bought with credits (kind "cm"), or the style of a
 // theme they own (bought with credits, its Theme Collection)
 const cmSold = id => typeof STYLE_LISTS !== "undefined" && (STYLE_LISTS.cm || []).some(x => x.id === id);
+// (a theme bought as a Build Your Look bundle with another map style swapped in doesn't bring its own map style; Pro has every style)
+const cmThemeOk = sk => owns("skin", sk) && !(window.SBCREDITS && SBCREDITS.swapped && SBCREDITS.swapped(sk, "cm") && !(typeof PLAN !== "undefined" && PLAN && (PLAN.isPro() || (PLAN.styleGrace && PLAN.styleGrace()))));
 const packOk = pk => !!pk && (packFree(pk) || (typeof owns === "function" && typeof STORE !== "undefined" && !!STORE.paywall && ((cmSold(pk.id) && owns("cm", pk.id))
-  || Object.keys(CMPACK.THEME_OF).some(sk => CMPACK.THEME_OF[sk] === pk.id && owns("skin", sk))
-  || (/^t-/.test(pk.id) && owns("skin", pk.id.slice(2))))));
+  || Object.keys(CMPACK.THEME_OF).some(sk => CMPACK.THEME_OF[sk] === pk.id && cmThemeOk(sk))
+  || (/^t-/.test(pk.id) && cmThemeOk(pk.id.slice(2))))));
 // Subject styles are sold with credits, 100 each (97-credits.js reads STYLE_LISTS for names and tiers)
 if (typeof STYLE_LISTS !== "undefined" && window.CMPACK) STYLE_LISTS.cm = CMPACK.SUBJECTS.map(id => ({id, name: CMPACK.P[id].name, tier: packFree(CMPACK.P[id]) ? "free" : "pro"}));
 // the style a map without one of its own gets: the default picked in the Style Shop's Build Your Look, else Match My Theme

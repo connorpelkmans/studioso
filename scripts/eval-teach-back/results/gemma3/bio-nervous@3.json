@@ -1,0 +1,25 @@
+{
+ "questions": [
+  {
+   "q": "How does the Na/K pump maintain the negative resting membrane potential?",
+   "source": "S1"
+  },
+  {
+   "q": "Why is the action potential faster in myelinated axons compared to unmyelinated ones?",
+   "source": "S3"
+  },
+  {
+   "q": "How does the presence of a stronger stimulus relate to the action potential amplitude according to the all-or-none principle?",
+   "source": "S10"
+  }
+ ],
+ "_secs": 11,
+ "_usage": {
+  "completion_tokens": 138,
+  "prompt_tokens": 1219,
+  "total_tokens": 1357,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

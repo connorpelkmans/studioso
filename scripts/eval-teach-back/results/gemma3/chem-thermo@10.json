@@ -1,0 +1,53 @@
+{
+ "questions": [
+  {
+   "q": "How do you calculate the $\\Delta H$ of an overall reaction using the enthalpies of formation for reactants and products?",
+   "source": "S2"
+  },
+  {
+   "q": "If a reaction is exothermic, what does the sign of $\\Delta H$ tell you about the energy transfer?",
+   "source": "S5"
+  },
+  {
+   "q": "When using the coffee cup calorimetry method, why is the measured heat released ($q_{rxn}$) less negative than the literature value?",
+   "source": "S8"
+  },
+  {
+   "q": "How does the heat absorbed by the solution affect the calculated heat of reaction in a coffee cup calorimetry problem?",
+   "source": "S4"
+  },
+  {
+   "q": "What is the relationship between the heat absorbed by a substance, its mass, and the change in its temperature?",
+   "source": "S3"
+  },
+  {
+   "q": "When using Hess's Law, if you multiply a reaction by a factor, what happens to the enthalpy change ($\\Delta H$)?",
+   "source": "S1"
+  },
+  {
+   "q": "What is the standard enthalpy of formation ($\\Delta H_f$) for an element when it is in its standard state?",
+   "source": "S6"
+  },
+  {
+   "q": "In the calorimetry lab example, how is the heat absorbed by the solution calculated using the formula $q = mc\\Delta T$?",
+   "source": "S9"
+  },
+  {
+   "q": "Explain why the heat lost through the lid and air in a coffee cup calorimeter causes the measured $\\Delta T$ to be too small.",
+   "source": "S9"
+  },
+  {
+   "q": "How does the specific heat relate to the energy required to raise 1 gram of a substance by 1 degree Celsius?",
+   "source": "S7"
+  }
+ ],
+ "_secs": 29,
+ "_usage": {
+  "completion_tokens": 479,
+  "prompt_tokens": 1034,
+  "total_tokens": 1513,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}
