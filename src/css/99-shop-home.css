@@ -319,3 +319,21 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
   .sbh-st-card{left:44%;bottom:34%}
   .sbh-st-comp{width:30%;bottom:12%}
 }
+
+/* Signature Sets: the companion in use wearing the whole set (or the set's pieces in a row when there's no companion to draw) */
+.sbh-set{display:grid;place-items:center}
+.sbh-set .cp-prev{background:none}
+.sbh-pic .sbh-set .cp-prev{--px:88px!important}
+.sbh-slot-h .sbh-set .cp-prev{--px:44px!important}
+.sbh-opt .sbh-set .cp-prev{--px:50px!important}
+.sbh-now-i .sbh-set .cp-prev{--px:46px!important}
+.sbh-set .cp-set-ics{gap:3px;flex-wrap:wrap;justify-content:center;max-width:120px}
+.sbh-set .cp-set-ics .cp-acc-ic{width:36px;flex:none;border-radius:9px}
+:is(.sbh-slot-h,.sbh-opt,.sbh-now-i) .sbh-set .cp-set-ics{gap:1px;max-width:44px}
+:is(.sbh-slot-h,.sbh-opt,.sbh-now-i) .sbh-set .cp-set-ics .cp-acc-ic{width:20px;border-radius:5px}
+.sbh-noset{font:800 1.3rem var(--display);color:var(--muted)}
+/* trying a set on a companion whose theme isn't here yet: the set's pieces on a little card beside it */
+.sbh-st-set{position:absolute;right:4%;bottom:96%;padding:calc(var(--k,2) * 3px);border-radius:calc(var(--k,2) * 6px);background:color-mix(in srgb,var(--surface) 92%,transparent);box-shadow:0 4px 12px rgba(14,42,86,.18)}
+.sbh-st-set .cp-set-ics{display:grid;grid-template-columns:repeat(4,auto);gap:calc(var(--k,2) * 2px)}
+.sbh-st-set .cp-acc-ic{width:calc(var(--k,2) * 15px);height:calc(var(--k,2) * 15px);max-width:none;flex:none;border-radius:calc(var(--k,2) * 4px);background:var(--soft)}
+.sbh-set-sec + .sbh-set-sec{margin-top:4px}

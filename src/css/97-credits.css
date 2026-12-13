@@ -136,3 +136,18 @@
 .btn.sbc-getpro{background:linear-gradient(135deg,#FFB443,#FF5C8A) border-box;border-color:transparent;color:#fff;font-weight:800}
 .btn.sbc-getpro:hover{filter:brightness(1.06)}
 .btn.sbc-getpro:focus-visible{outline:3px solid color-mix(in srgb,#FF5C8A 55%,transparent);outline-offset:2px}
+
+/* A Collection's Signature Set: the theme's companion wearing it (or its pieces in a row) */
+.sbc-in-grid:has(> .sbc-in:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
+.sbc-sets{display:flex;justify-content:center;align-items:center;gap:0}
+.sbc-set .cp-prev{background:none}
+.sbc-sets:has(.sbc-set + .sbc-set) .sbc-set{zoom:.62}
+.sbc-sets .cp-set-ics{gap:2px;flex-wrap:wrap;justify-content:center;max-width:64px}
+.sbc-sets .cp-set-ics .cp-acc-ic{width:28px;flex:none;border-radius:8px}
+.sbc-z-sets{display:flex;justify-content:center;gap:18px;flex-wrap:wrap}
+.sbc-z-sets figure{margin:0;display:grid;justify-items:center;gap:6px;max-width:220px;text-align:center}
+.sbc-z-set{display:grid;place-items:center;min-width:150px;min-height:150px;border-radius:16px;background:var(--soft)}
+.sbc-z-sets figcaption{display:grid;gap:2px}
+.sbc-z-sets figcaption b{font:700 .92rem var(--display)}
+.sbc-z-sets figcaption span{font-size:.78rem;color:var(--muted)}
+.cp-set-col{margin-top:4px}

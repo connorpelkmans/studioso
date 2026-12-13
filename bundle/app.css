@@ -5591,6 +5591,13 @@ nav.tabs[data-pill="slim"] .in .nav-focus.active:not(.run) .nf-l::before{content
 /* What you're using reads the same on every tab (and for companions): a soft "✓ In Use" badge, not a faded button */
 .btn.shop-inuse:disabled,.cp-chosen.shop-inuse{opacity:1;cursor:default;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:color-mix(in srgb,var(--accent) 78%,var(--ink));font-weight:700;box-shadow:none}
 .ui-shop .shop-tile:has(> .btn[data-act="shop-use"]),.ui-shop .shop-tile:has(> .btn[data-act="shop-unlock"]){cursor:pointer;-webkit-tap-highlight-color:transparent}
+
+/* A Collection's Signature Set, in its See All */
+.ui-col-set{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
+.ui-col-setpic{display:grid;place-items:center;width:96px;min-height:96px;border-radius:12px;background:var(--soft)}
+.ui-col-setpic .cp-prev{background:none}
+.ui-col-set .shop-name{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+@media (max-width:520px){.ui-col-set{grid-template-columns:auto minmax(0,1fr)}.ui-col-set > .btn{grid-column:1/-1}}
 /* ===== module: 97-credits.css ===== */
 /* Studyboard Bucks (green bills; the server calls them credits): the balance in the Style Shop, the buy sheet and the packs */
 .sbc-coin{flex:none;width:1.6em;height:1em;vertical-align:-.15em;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
@@ -5729,6 +5736,21 @@ nav.tabs[data-pill="slim"] .in .nav-focus.active:not(.run) .nf-l::before{content
 .btn.sbc-getpro{background:linear-gradient(135deg,#FFB443,#FF5C8A) border-box;border-color:transparent;color:#fff;font-weight:800}
 .btn.sbc-getpro:hover{filter:brightness(1.06)}
 .btn.sbc-getpro:focus-visible{outline:3px solid color-mix(in srgb,#FF5C8A 55%,transparent);outline-offset:2px}
+
+/* A Collection's Signature Set: the theme's companion wearing it (or its pieces in a row) */
+.sbc-in-grid:has(> .sbc-in:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}
+.sbc-sets{display:flex;justify-content:center;align-items:center;gap:0}
+.sbc-set .cp-prev{background:none}
+.sbc-sets:has(.sbc-set + .sbc-set) .sbc-set{zoom:.62}
+.sbc-sets .cp-set-ics{gap:2px;flex-wrap:wrap;justify-content:center;max-width:64px}
+.sbc-sets .cp-set-ics .cp-acc-ic{width:28px;flex:none;border-radius:8px}
+.sbc-z-sets{display:flex;justify-content:center;gap:18px;flex-wrap:wrap}
+.sbc-z-sets figure{margin:0;display:grid;justify-items:center;gap:6px;max-width:220px;text-align:center}
+.sbc-z-set{display:grid;place-items:center;min-width:150px;min-height:150px;border-radius:16px;background:var(--soft)}
+.sbc-z-sets figcaption{display:grid;gap:2px}
+.sbc-z-sets figcaption b{font:700 .92rem var(--display)}
+.sbc-z-sets figcaption span{font-size:.78rem;color:var(--muted)}
+.cp-set-col{margin-top:4px}
 /* ===== module: 97-ui.css ===== */
 /* ===== 97-ui: Settings in categories ===== */
 .us-sheet .us-back{display:none}
@@ -13568,6 +13590,24 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
   .sbh-st-card{left:44%;bottom:34%}
   .sbh-st-comp{width:30%;bottom:12%}
 }
+
+/* Signature Sets: the companion in use wearing the whole set (or the set's pieces in a row when there's no companion to draw) */
+.sbh-set{display:grid;place-items:center}
+.sbh-set .cp-prev{background:none}
+.sbh-pic .sbh-set .cp-prev{--px:88px!important}
+.sbh-slot-h .sbh-set .cp-prev{--px:44px!important}
+.sbh-opt .sbh-set .cp-prev{--px:50px!important}
+.sbh-now-i .sbh-set .cp-prev{--px:46px!important}
+.sbh-set .cp-set-ics{gap:3px;flex-wrap:wrap;justify-content:center;max-width:120px}
+.sbh-set .cp-set-ics .cp-acc-ic{width:36px;flex:none;border-radius:9px}
+:is(.sbh-slot-h,.sbh-opt,.sbh-now-i) .sbh-set .cp-set-ics{gap:1px;max-width:44px}
+:is(.sbh-slot-h,.sbh-opt,.sbh-now-i) .sbh-set .cp-set-ics .cp-acc-ic{width:20px;border-radius:5px}
+.sbh-noset{font:800 1.3rem var(--display);color:var(--muted)}
+/* trying a set on a companion whose theme isn't here yet: the set's pieces on a little card beside it */
+.sbh-st-set{position:absolute;right:4%;bottom:96%;padding:calc(var(--k,2) * 3px);border-radius:calc(var(--k,2) * 6px);background:color-mix(in srgb,var(--surface) 92%,transparent);box-shadow:0 4px 12px rgba(14,42,86,.18)}
+.sbh-st-set .cp-set-ics{display:grid;grid-template-columns:repeat(4,auto);gap:calc(var(--k,2) * 2px)}
+.sbh-st-set .cp-acc-ic{width:calc(var(--k,2) * 15px);height:calc(var(--k,2) * 15px);max-width:none;flex:none;border-radius:calc(var(--k,2) * 4px);background:var(--soft)}
+.sbh-set-sec + .sbh-set-sec{margin-top:4px}
 /* ===== module: 99-settings.css ===== */
 /* Settings, rebuilt: each category is one page of headed groups (no tabs to hunt behind), each group one rounded card
    of rows split by hairlines, a compact page title instead of the banner, and a colour per category */
