@@ -55,11 +55,13 @@ const burstLines = (cx, cy, r1, r2, n, col, w, a0 = -90, spread = 360) => { let 
   g += `<path d="M${cx + Math.cos(a) * r1} ${cy + Math.sin(a) * r1}L${cx + Math.cos(a) * r2} ${cy + Math.sin(a) * r2}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`; } return g; };
 
 // ---------- layout (shared) ----------
-const LOGO = {w: 820, top: 512}; LOGO.h = Math.round(LOGO.w * 240 / 1074); LOGO.left = CX - LOGO.w / 2;
+// SC: size of the logo + trio, scaled about the middle of the group (OY); 1.24 fills the phone crop more
+const SC = +(process.env.SC || 1.24), OY = 830, sy = y => Math.round(OY + (y - OY) * SC);
+const LOGO = {w: Math.round(820 * SC), top: sy(512)}; LOGO.h = Math.round(LOGO.w * 240 / 1074); LOGO.left = CX - LOGO.w / 2;
 const logoImg = (src, shadowCss) => `<img src="${src}" style="position:absolute;left:${LOGO.left}px;top:${LOGO.top}px;width:${LOGO.w}px;height:${LOGO.h}px;${shadowCss || ''}">`;
 const AVOID = [[LOGO.left - 60, LOGO.top - 50, LOGO.w + 120, LOGO.h + 100]];
-const G = 1132; // ground (feet) for Hoot and Packy
-const HX = CX - 480, PX = CX + 480, SIDE = 390, MS = 420, LIFT = 84;
+const G = sy(1132); // ground (feet) for Hoot and Packy
+const HX = CX - Math.round(480 * SC), PX = CX + Math.round(480 * SC), SIDE = Math.round(390 * SC), MS = Math.round(420 * SC), LIFT = Math.round(84 * SC);
 const trio = (o = {}) => {
   const g = o.ground || G, mg = (o.mground || g) - LIFT;
   return `${shadow(HX, g + 4, SIDE * .62, o.sh || .28, o.shc)}${shadow(PX, g + 4, SIDE * .62, o.sh || .28, o.shc)}${shadow(CX, (o.mground || g) + 4, MS * .4, (o.sh || .28) * .75, o.shc)}
@@ -272,7 +274,7 @@ function grid5() {
 
 // ================= More backgrounds =================
 const blueGrid = (a = .07, b = .14) => `${gridLines(GS / 2, `rgba(255,255,255,${a})`, 2, gx0 % (GS / 2))}${gridLines(GS * 2, `rgba(255,255,255,${b})`, 3, gx0 % (GS * 2))}`;
-const sparkles = () => `${star4(CX - 330, 700, 26, '#FFE45C')}${star4(CX + 340, 720, 20, '#fff')}${star4(CX + 290, 1010, 15, '#FFE45C')}${star4(CX - 300, 1000, 13, '#fff')}`;
+const sparkles = () => { const k = d => Math.round(d * SC); return `${star4(CX - k(330), sy(700), k(26), '#FFE45C')}${star4(CX + k(340), sy(720), k(20), '#fff')}${star4(CX + k(290), sy(1010), k(15), '#FFE45C')}${star4(CX - k(300), sy(1000), k(13), '#fff')}`; };
 
 // B6 Paper planes: white planes loop across the grid trailing dashed lines
 function bg6() {
@@ -339,10 +341,10 @@ function bg9() {
   let tiles = ''; const step = 230;
   for (let y = 60, r = 0; y < H + 100; y += step, r++) for (let x = (r % 2) * step / 2 - 40; x < W + 100; x += step) {
     // full strength until just outside the logo and trio, then a short fade
-    const d = Math.hypot((x - CX) / 2.3, (y - 880) / 1.05);
+    const d = Math.hypot((x - CX) / 2.3 / SC, (y - 880) / 1.05 / SC);
     const t = Math.min(1, Math.max(0, (d - 190) / 420)), op0 = .24 * t * t * (3 - 2 * t); // smooth ease, no hard edge
     // extra fade around the wordmark so the logo stays clean
-    const dl = Math.hypot((x - CX) / 1.9, (y - 600) / 1.0), tl = Math.min(1, Math.max(0, (dl - 150) / 330)), op = op0 * tl * tl * (3 - 2 * tl);
+    const dl = Math.hypot((x - CX) / 1.9 / SC, (y - sy(600)) / SC), tl = Math.min(1, Math.max(0, (dl - 150) / 330)), op = op0 * tl * tl * (3 - 2 * tl);
     if (op < .012) continue;
     tiles += `<g transform="translate(${x + rr(-20, 20)} ${y + rr(-20, 20)}) rotate(${rr(-25, 25)}) scale(${rr(.85, 1.15)})" opacity="${op.toFixed(2)}">${pick(D)}</g>`;
   }
