@@ -24,7 +24,7 @@ function plan(m = manifest()){
 const srcFiles = (m = manifest()) => [].concat(...Object.values(plan(m)));
 // The Pro companions' art never goes into app.js (it's in their themes' packs, scripts/theme-packs.js): the companion files
 // (src/js/98-comp-*.js, but the wardrobe and its Signature Sets) are replaced by what theme-packs makes of them, at the first one's place
-const COMP_PART = /^src\/js\/98-comp-(?!(?:acc|sets)\.js$)[^/]+\.js$/;
+const COMP_PART = /^src\/js\/98-comp-(?!(?:acc|sets(?:-[a-z]+)?)\.js$)[^/]+\.js$/;
 function partText(p, read, parts){
   if (!COMP_PART.test(p)) return read(p);
   return parts.find(x => COMP_PART.test(x)) === p ? require("./theme-packs").compBundle() : "";
