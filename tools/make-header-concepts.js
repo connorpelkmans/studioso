@@ -14,7 +14,7 @@ function raw(id) { return fs.readFileSync(D + 'comp/' + id + '.svg', 'utf8'); }
 const {cheer} = require("./companion-cheer");
 // Mochi does the big cheer; Hoot and Packy wave (MOCHI=pom for pom-poms, MOCHI=squeeze for > < eyes; ^ ^ by default)
 const M = process.env.MOCHI || "";
-const POSE = [{limbs: "waveL", mouth: "smile"}, {limbs: "up", eyes: M.includes("squeeze") ? "squeeze" : "happy", pom: M.includes("pom") ? "#FFE45C" : ""}, {limbs: "waveR", mouth: "smile"}];
+const POSE = [{limbs: "waveL", mouth: "smile"}, {limbs: "hooray", flare: true, eyes: M.includes("squeeze") ? "squeeze" : "happy", pom: M.includes("pom") ? "#FFE45C" : ""}, {limbs: "waveR", mouth: "smile"}];
 const hoot = () => cheer("plain-owl", POSE[0]), mochi = () => cheer("plain-mochi", POSE[1]), packy = () => cheer("plain-packy", POSE[2]);
 // a character in a box of size s, feet (y=111 of the 120 viewBox) at (cx, feet), optional tilt/stretch
 function place(svg, s, cx, feet, o = {}) {
