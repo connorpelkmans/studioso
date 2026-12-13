@@ -1,0 +1,26 @@
+{
+ "fit": "no",
+ "questions": [
+  {
+   "q": "How does the $\text{Na}^+/\text{K}^+$ pump maintain the resting membrane potential?",
+   "source": "S1"
+  },
+  {
+   "q": "Explain how the relative refractory period affects the firing of an action potential.",
+   "source": "S2"
+  },
+  {
+   "q": "Describe how saltatory conduction speeds up the action potential in myelinated axons.",
+   "source": "S3"
+  }
+ ],
+ "_secs": 13,
+ "_usage": {
+  "completion_tokens": 141,
+  "prompt_tokens": 1254,
+  "total_tokens": 1395,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "fit": "no",
+ "questions": [
+  {
+   "q": "How does the K+ leak out more than Na+ leak in contribute to the resting membrane potential being negative?",
+   "source": "S1"
+  },
+  {
+   "q": "Explain how the AP jumps from one node to the next in a myelinated axon.",
+   "source": "S2"
+  },
+  {
+   "q": "Describe the process of an EPSP compared to an IPSP at a chemical synapse.",
+   "source": "S3"
+  }
+ ],
+ "_secs": 14,
+ "_usage": {
+  "completion_tokens": 144,
+  "prompt_tokens": 536,
+  "total_tokens": 680,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}
