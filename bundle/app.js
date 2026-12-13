@@ -7267,7 +7267,7 @@ function aiRow(){
   const on = aiReady(), c = aiCfg();
   if (on && c.provider === "anthropic" && c.model === "studyboard") { const v = ownView(); return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">${aiProUser() ? "On, using Studyboard AI Pro with your own key, matched to each job." : "On, using your Claude key in Studyboard AI Pro Mode: Claude Haiku 5.5, matched to each job."}${v.usedPct ? ` ${v.usedPct}% of the limit used over the last 7 days.` : ""}${(a => a.on ? " Automatic AI is on." : a.reason === "trial" ? " During your free weeks, Today's Plan uses Studyboard's own planning, so all of your free AI is kept for what you ask. Automatic AI starts with Pro." : " Automatic AI is off.")(autoState())}</span></span><button class="btn small" data-act="ai-setup">Manage</button></div>`; }
   if (on && c.provider === "studyboard") return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">On, using Studyboard AI Pro. ${esc(aiProLine())}${(a => a.on ? " Automatic AI is on." : a.reason === "trial" ? " During your free weeks, Today's Plan uses Studyboard's own planning, so all of your free AI is kept for what you ask. Automatic AI starts with Pro." : " Automatic AI is off.")(autoState())}</span></span><button class="btn small" data-act="ai-setup">Manage</button></div>`;
-  return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">${inPreview() ? "Available in the Studyboard app and on your website." : on ? c.provider === "device" ? `On, using ${typeof aiDevName === "function" ? aiDevName() : esc(aiModelName(c.provider, c.model))}: free, and it runs on this computer.` : `On, using ${esc(aiModelName(c.provider, c.model))}${c.provider === "gemini" && c.model !== "gemini-3.1-pro-preview" ? " (free)" : " (paid)"}.` : Object.keys(aiBlockedKeys()).length ? `Off. Studyboard no longer uses your own ${esc(Object.keys(aiBlockedKeys()).map(p => AI_PROVIDERS[p].short).join(" and "))} key. ${aiGemAllowed() ? "Add a free Gemini key, or get" : "Use the free AI on your computer, or get"} Studyboard AI Pro with Pro.` : aiGemAllowed() ? "Off. Free with a Google Gemini key: study sets from your slides, quick add, explanations, exam plans and more." : "Off. Use the free AI on your computer, or Studyboard AI Pro with Pro: study sets from your slides, quick add, explanations, exam plans and more."}${on && c.provider !== "device" ? (a => a.on ? " Automatic AI is on." : a.reason === "confirm" ? " Automatic AI is paused until you confirm paid use." : " Automatic AI is off.")(autoState()) : ""}</span></span>${inPreview() ? "" : `<button class="btn small ${on ? "" : "primary"}" data-act="ai-setup">${on ? "Manage" : "Set Up"}</button>`}</div>`;
+  return `<div class="cap-row" style="flex-wrap:wrap"><span style="flex:1;min-width:200px;font-weight:600">${AI_ICON} AI Features<span class="sub">${inPreview() ? "Available in the Studyboard app and on your website." : on ? c.provider === "device" ? `On, using ${typeof aiDevName === "function" ? aiDevName() : esc(aiModelName(c.provider, c.model))}: free, and it runs on this computer.${esc(aiStarterRowLine())}` : `On, using ${esc(aiModelName(c.provider, c.model))}${c.provider === "gemini" && c.model !== "gemini-3.1-pro-preview" ? " (free)" : " (paid)"}.${esc(aiStarterRowLine())}` : Object.keys(aiBlockedKeys()).length ? `Off. Studyboard no longer uses your own ${esc(Object.keys(aiBlockedKeys()).map(p => AI_PROVIDERS[p].short).join(" and "))} key. ${aiGemAllowed() ? "Add a free Gemini key, or get" : "Use the free AI on your computer, or get"} Studyboard AI Pro with Pro.` : aiGemAllowed() ? "Off. Free with a Google Gemini key: study sets from your slides, quick add, explanations, exam plans and more." : "Off. Use the free AI on your computer, or Studyboard AI Pro with Pro: study sets from your slides, quick add, explanations, exam plans and more."}${on && c.provider !== "device" ? (a => a.on ? " Automatic AI is on." : a.reason === "confirm" ? " Automatic AI is paused until you confirm paid use." : " Automatic AI is off.")(autoState()) : ""}</span></span>${inPreview() ? "" : `<button class="btn small ${on ? "" : "primary"}" data-act="ai-setup">${on ? "Manage" : "Set Up"}</button>`}</div>`;
 }
 // Which company a pasted key is from, by its format (Claude keys also start with sk-, so they're checked first)
 const aiKeyKind = k => /^sk-ant-/.test(k) ? "anthropic" : /^sk-/.test(k) ? "openai" : /^AIza/.test(k) ? "gemini" : "";
@@ -8039,6 +8039,13 @@ function aiStarterLine(tool){
   if (tool === "paper" && p(s.paperLeft) > 0) return p(s.paperLeft) <= STARTER_LOW_PCT ? `AI saved for this paper: ${p(s.paperLeft)}% left` : "";
   const w = p(s.weekLeft);
   return !s.ended && w <= STARTER_LOW_PCT ? `This week's AI for Pro tools: ${w}% left` : "";
+}
+// The AI Features row in Settings: Starter AI runs the Pro tools while it has room, next to whatever runs the rest ("" otherwise)
+function aiStarterRowLine(){
+  const s = aiStarter(); if (!s || s.ended) return "";
+  const p = v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+  if (!aiStarterRoom("shared") && !aiStarterRoom("exam") && !aiStarterRoom("paper")) return "";
+  return ` Pro tools use your Starter AI${s.weekLeft != null && aiStarterRoom("shared") ? ` (${p(s.weekLeft)}% left this week)` : ""}.`;
 }
 const aiStarterLineHtml = tool => { const l = aiStarterLine(tool); return l ? `<p class="mini st-line" style="margin:0">${esc(l)}</p>` : ""; };
 
@@ -16213,10 +16220,17 @@ function planLeft(t, dl){
   const L = leftInfo(t);
   return R + Math.max(0, L.hi - L.h) * 0.5;
 }
-// "about 2h" or "2h to 3h" (rounded to 15 minutes)
-function leftRange(t){
-  const L = leftInfo(t), q = x => Math.max(0.25, Math.round(x * 4) / 4), lo = q(L.lo), hi = q(L.hi);
-  return hi - lo >= 0.5 ? `${fmtHM(lo)} to ${fmtHM(hi)}` : `about ${fmtHM(q(L.h))}`;
+// "2h to 3h" (rounded to 15 minutes; "about 2h" only when both ends round to the same time)
+const q15 = x => Math.max(0.25, Math.round(x * 4) / 4);
+const rangeText = (lo, hi, mid) => q15(hi) > q15(lo) ? `${fmtHM(q15(lo))} to ${fmtHM(q15(hi))}` : `about ${fmtHM(q15(mid))}`;
+function leftRange(t){ const L = leftInfo(t); return rangeText(L.lo, L.hi, L.h); }
+// The whole task as a range that agrees with what's left: the time already focused plus the range left (before any focus
+// time, the estimate's own range). Typed hours are a starting point: your pace on tasks you size yourself adjusts them.
+function totalRange(t){
+  const L = leftInfo(t), fm = (Number(t.focusMin) || 0) / 60;
+  if (fm > 0) return {lo: fm + L.lo, hi: fm + L.hi, h: fm + L.h, text: rangeText(fm + L.lo, fm + L.hi, fm + L.h)};
+  const A = accOf(), sp = A && A.spreadFor ? A.spreadFor(t) : {lo: 0.8, hi: 1.35}, E = L.E;
+  return {lo: E * sp.lo, hi: E * sp.hi, h: E, text: rangeText(E * sp.lo, E * sp.hi, E)};
 }
 // Share of the due day you can still use
 // (none before a deadline before 3 PM when you usually work in the evening (your busiest hours start at 3 PM or later): your
@@ -17414,7 +17428,7 @@ function viewCalendar(){
     schOccurrences(iso(start), iso(endD)).forEach(o => { if (o.type !== "event" || o.skipped || o.ovn === "tail") return; (evBy[o.date] = evBy[o.date] || []).push(o); });
     Object.values(evBy).forEach(l => l.sort((a, b) => (a.allDay ? "" : a.start || "").localeCompare(b.allDay ? "" : b.start || "")));
   } catch (e) { console.warn("calendar: events", e); }
-  const evTime = o => o.allDay ? "" : fmtTime(o.ds || o.start).replace(/:00(?= ?[AP]M)/, "").replace(/ ?([AP])M/, (x, a) => a.toLowerCase());
+  const evTime = o => o.allDay ? "" : fmtTime(o.ds || o.start).replace(/:00(?= ?[AP]M)/, "").replace(/ ?([AP])M/, (x, a) => a.toLowerCase() + "m");
   for (let i = 0; i < weeks * 7; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i);
     const k = iso(d);
@@ -20412,7 +20426,7 @@ function viewScheduleMonth(){
       S.norm(sc).off.forEach(o => { for (let x = o.from > lo ? o.from : lo; x <= o.to && x <= hi; x = addDays(x, 1)) { const l = hol[x] = hol[x] || []; if (!l.some(y => y.name === o.name)) l.push({name: o.name || "Day off", off: true}); } });
     }
   } catch (e) {}
-  const evTime = o => o.allDay ? "" : fmtTime(o.ds || o.start).replace(/:00(?= ?[AP]M)/, "").replace(/ ?([AP])M/, (x, a) => a.toLowerCase());
+  const evTime = o => o.allDay ? "" : fmtTime(o.ds || o.start).replace(/:00(?= ?[AP]M)/, "").replace(/ ?([AP])M/, (x, a) => a.toLowerCase() + "m");
   const phone = schPhone(), per = phone ? 2 : 3;
   const dows = []; for (let i = 0; i < 7; i++) { const d = new Date(2023, 0, 1 + i); dows.push(`<div class="dow${i === 0 || i === 6 ? " wkend" : ""}" aria-hidden="true"><span class="dw-n">${d.toLocaleDateString(undefined, {weekday: "narrow"})}</span><span class="dw-s">${d.toLocaleDateString(undefined, {weekday: "short"})}</span><span class="dw-l">${d.toLocaleDateString(undefined, {weekday: "long"})}</span></div>`); }
   let cells = "", nMonth = 0; const kinds = new Set();
@@ -21261,7 +21275,12 @@ function taskView(t0){
     const leftTxt = !done && !ms && (Number(t.focusMin) > 0 || progress(t).frac > 0) && remainingOf(t) > 0 ? ` · ${esc(leftRange(t))} left` : "";
     // a reading with pages: "30 pages · about 1h 30m", at the course's reading pace
     if (Number(t.pages) >= 1 && !ms) rows.push([I.book, esc(pagesText(t)), isNum(t.hours) && Number(t.hours) > 0 ? "Pages · the time you set" : `Pages · at ${esc(fmtPace(readPace(t.courseId)))} min a page`]);
-    if (cfg.hours && isNum(t.hours) && !ms && !(Number(t.pages) >= 1)) rows.push([I.clock, esc(fmtHM(Number(t.hours))), esc(cfg.hours) + (t.focusMin ? ` · ${esc(fmtMins(t.focusMin))} focused so far` : "") + leftTxt]);
+    // Hours Needed: the whole task as a range that adds up with what's left (time focused + the range left), with the hours you typed
+    // beside it when your pace has moved the estimate off them
+    if (cfg.hours && isNum(t.hours) && !ms && !(Number(t.pages) >= 1)) {
+      const T = !done && Number(t.hours) > 0 ? totalRange(t) : null, typed = fmtHM(Number(t.hours)), head = T ? T.text : typed;
+      rows.push([I.clock, esc(head), esc(cfg.hours) + (T && head !== `about ${typed}` ? ` · you set ${esc(typed)}` : "") + (t.focusMin ? ` · ${esc(fmtMins(t.focusMin))} focused so far` : "") + leftTxt]);
+    }
     else if (t.focusMin) rows.push([I.clock, esc(fmtMins(t.focusMin)) + " focused", `${t.pomos || 0} focus session${t.pomos === 1 ? "" : "s"}` + leftTxt]);
     if (cfg.reading && t.reading) rows.push([I.book, esc(t.reading), esc(cfg.reading)]);
     if (cfg.location && t.location) rows.push([I.pin, esc(t.location), esc(cfg.location)]);
@@ -94220,7 +94239,7 @@ const EXAMMODE = (() => {
   // Short words for a countdown
   const rel = d => d <= 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`;
   const kindWord = t => t && t.type === "Quiz" ? "Quiz" : "Exam";
-  const tag = (t, d) => `${kindWord(t)} ${rel(d)}`;
+  const tag = (t, d) => `${kindWord(t)} ${d <= 0 ? "Today" : d === 1 ? "Tomorrow" : `in ${d} Days`}`;
   const dayEnd = t => { const d = pd(t.due); d.setHours(23, 59, 59, 999); return d.getTime(); };
   return {DAYS, pick, order, leads, studyKey, dayEnd, rel, tag, kindWord, isExam, isBig, isWork, dueMs, endMs, diff};
 })();

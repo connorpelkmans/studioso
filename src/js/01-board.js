@@ -296,10 +296,17 @@ function planLeft(t, dl){
   const L = leftInfo(t);
   return R + Math.max(0, L.hi - L.h) * 0.5;
 }
-// "about 2h" or "2h to 3h" (rounded to 15 minutes)
-function leftRange(t){
-  const L = leftInfo(t), q = x => Math.max(0.25, Math.round(x * 4) / 4), lo = q(L.lo), hi = q(L.hi);
-  return hi - lo >= 0.5 ? `${fmtHM(lo)} to ${fmtHM(hi)}` : `about ${fmtHM(q(L.h))}`;
+// "2h to 3h" (rounded to 15 minutes; "about 2h" only when both ends round to the same time)
+const q15 = x => Math.max(0.25, Math.round(x * 4) / 4);
+const rangeText = (lo, hi, mid) => q15(hi) > q15(lo) ? `${fmtHM(q15(lo))} to ${fmtHM(q15(hi))}` : `about ${fmtHM(q15(mid))}`;
+function leftRange(t){ const L = leftInfo(t); return rangeText(L.lo, L.hi, L.h); }
+// The whole task as a range that agrees with what's left: the time already focused plus the range left (before any focus
+// time, the estimate's own range). Typed hours are a starting point: your pace on tasks you size yourself adjusts them.
+function totalRange(t){
+  const L = leftInfo(t), fm = (Number(t.focusMin) || 0) / 60;
+  if (fm > 0) return {lo: fm + L.lo, hi: fm + L.hi, h: fm + L.h, text: rangeText(fm + L.lo, fm + L.hi, fm + L.h)};
+  const A = accOf(), sp = A && A.spreadFor ? A.spreadFor(t) : {lo: 0.8, hi: 1.35}, E = L.E;
+  return {lo: E * sp.lo, hi: E * sp.hi, h: E, text: rangeText(E * sp.lo, E * sp.hi, E)};
 }
 // Share of the due day you can still use
 // (none before a deadline before 3 PM when you usually work in the evening (your busiest hours start at 3 PM or later): your
