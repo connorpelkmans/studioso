@@ -138,6 +138,13 @@
     const nd = rest.filter(k => st[k]).length, label = nd === rest.length ? `Show ${nd} Done` : nd ? `Show ${rest.length} More (${nd} done)` : `Show ${rest.length} More`;
     return top.map(row).join("") + `<li class="gs-more-li"><button type="button" class="link-btn gs-more" data-act="gs-more" aria-expanded="false" aria-label="${label} of ${what}">${label}</button></li>`;
   }
+  // The two free weeks of Pro start at set-up (10-plan.js freeWeeksWait): one line saying what's left, until they start
+  function weeksHtml(){
+    let w = null; try { w = typeof PLAN !== "undefined" && PLAN && PLAN.freeWeeksWait ? PLAN.freeWeeksWait() : null; } catch (e) {}
+    if (!w || w.done) return "";
+    const left = w.need - w.deadlines;
+    return `<p class="gs-weeks mini"><span aria-hidden="true">🎁</span> Your two free weeks of Pro start when ${w.course ? "" : "a course and "}${w.course && left < w.need ? `${left} more deadline${left === 1 ? " is" : "s are"}` : `${w.need} deadlines are`} in. No card needed.</p>`;
+  }
   function cardHtml(){
     const L = list(), st = L.map(doneOf), n = st.filter(Boolean).length, all = n === L.length, open = get().open !== false;
     const pct = Math.round(n / L.length * 100);
@@ -169,7 +176,7 @@
         <button type="button" class="icon-btn gs-x" data-act="gs-hide" aria-label="Hide Getting Started">${CLOSE}</button>
       </div>
       <div class="gs-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
-      <ul class="gs-list" id="gsList"${open ? "" : " hidden"}>${rows}</ul>${open ? proHtml + unlocksHtml() : ""}
+      ${open ? weeksHtml() : ""}<ul class="gs-list" id="gsList"${open ? "" : " hidden"}>${rows}</ul>${open ? proHtml + unlocksHtml() : ""}
     </section>`;
   }
 
