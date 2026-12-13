@@ -57,6 +57,66 @@ const ACC = (() => {
     return out;
   }
   const wsum = a => a.reduce((s, x) => s + x.w, 0);
+  /* Personal pace: how this student's real time compares with the starting estimate for the kind of work (prior(t) ->
+     {h, g}). Every finished task with a measurement counts, hours typed or not: the time said ("it took 1h 20m"), the Focus
+     timer or logged time, else a tap ("quicker / about right / longer") against the estimate shown when it was asked (estH).
+     A timer that covers under half the estimate was likely left off for part of the work: it only says the task took at least
+     that long (lb), so it can pull an estimate up but never down (see floors). */
+  function paceSamples(tasks, now, prior, o){
+    o = o || {}; const hl = o.halfLife || 90, out = [];
+    (tasks || []).forEach(t => {
+      if (!t || t.status !== "done" || t.prepFor || isMs(t.type) || Number(t.pages) >= 1 || bornDone(t)) return;
+      let P = null; try { P = prior(t); } catch (e) { P = null; }
+      if (!P || !(P.h > 0)) return;
+      const meas = Number(t.focusMin) || 0, act = Number(t.actualMin) || 0, ck = t.checklist || [], allDone = !ck.length || ck.every(i => i.done);
+      const ref = Number(t.estH) > 0 ? Number(t.estH) : Number(t.hours) > 0 ? Number(t.hours) : P.h, part = meas / 60 < 0.5 * ref;
+      let mins = 0, w = 0;
+      if (act > 0 && act >= meas) { mins = act; w = 0.8; }
+      else if (meas >= 10 && allDone && !(part && FEEL[t.feel])) { mins = meas; w = part ? 0.5 : 1; }
+      else if (FEEL[t.feel]) { mins = Math.max(meas, ref * 60 * FEEL[t.feel]); w = 0.4; }
+      else return;
+      const when = Number(t.doneAt) || Number(t.created) || now, age = Math.max(0, (now - when) / 864e5);
+      w *= Math.max(0.2, Math.pow(0.5, age / hl));
+      out.push({r: clamp(mins / 60 / P.h, 0.2, 5), w, g: P.g || "other", kk: P.kk || P.g || "other", c: t.courseId || "", at: when, lb: !(act > 0 && act >= meas) && !FEEL[t.feel] && part});
+    });
+    return out;
+  }
+  // A partial timer is a floor: it counts only where it says more than the rest of your history does (a slow student who forgets
+  // to start the timer isn't taken to be fast); where it's below what's learned it adds nothing
+  function floors(S){
+    const full = (S || []).filter(x => !x.lb), part = (S || []).filter(x => x.lb);
+    return full.concat(part.filter(x => x.r > paceFit(full, x.g, x.kk, x.c).f).map(x => Object.assign({}, x, {lb: false})));
+  }
+  // log factor of a group, pulled toward its parent's: {m, n weight}
+  const LOGLIM = 1.4;
+  const lfit = (a, prior, K) => { const n = a.reduce((s, x) => s + x.w, 0); return {m: (a.reduce((s, x) => s + x.w * clamp(Math.log(x.r), -LOGLIM, LOGLIM), 0) + K * prior) / (n + K), n}; };
+  const FACTOR_LIM = [0.4, 2.5], PACE_SD = 0.3, PACE_TYPICAL = 2, PACE_PULL = 1.5;
+  // The factor for one kind of work in a group (and a course), and how widely this student's tasks land around it:
+  // all your work, then the group (writing, problem sets...), then the kind (lab reports), each pulled toward the one above
+  // when it has little to go on; then how this course runs next to that. {f, n, level, lo, hi}
+  function paceFit(S, g, kk, c){
+    S = S || [];
+    // the overall pace: each group (problem sets, writing...) has a vote of up to 3, with 3 more for "typical", so one kind of
+    // work with many samples (a weekly online homework you're slow at) doesn't set the pace for everything else
+    const groups = {}; S.forEach(x => { (groups[x.g] = groups[x.g] || []).push(x); });
+    let gv = 0, gs = 0; Object.values(groups).forEach(a => { const f0 = lfit(a, 0, 1), c = Math.min(f0.n, 3); gv += c * f0.m; gs += c; });
+    // (two votes for "typical" and a pull of 1.5 toward the level above: about 80% of the way to your own pace after two tasks
+    // of a kind, which is what the spread of real paces against the scatter of single tasks supports)
+    const G = {m: gs ? gv / (gs + PACE_TYPICAL) : 0, n: S.reduce((s, x) => s + x.w, 0)}, gm = {}, km = {};
+    const grp = x => gm[x] != null ? gm[x] : (gm[x] = lfit(S.filter(y => y.g === x), G.m, PACE_PULL).m);
+    const kin = (x, gx) => km[x] != null ? km[x] : (km[x] = lfit(S.filter(y => y.kk === x), grp(gx), PACE_PULL).m);
+    const lg = x => clamp(Math.log(x.r), -LOGLIM, LOGLIM), fitOf = x => kin(x.kk, x.g);
+    const inG = S.filter(x => x.g === g), inK = inG.filter(x => x.kk === kk), inC = c ? inG.filter(x => x.c === c) : [];
+    const adj = inC.length >= 2 ? inC.reduce((s, x) => s + x.w * (lg(x) - fitOf(x)), 0) / (inC.reduce((s, x) => s + x.w, 0) + 3) : 0;
+    const m = kin(kk, g) + adj, level = inC.length >= 2 ? "course" : inK.length ? "kind" : inG.length ? "group" : S.length ? "global" : "none";
+    // spread: the scatter of each task around its own kind's factor, with a typical 0.3 (in log terms) until there's enough
+    // to go on, plus what's still unsure about the factor itself
+    const n = S.reduce((s, x) => s + x.w, 0), ss = S.reduce((s, x) => s + x.w * Math.pow(lg(x) - fitOf(x), 2), 0);
+    const sd = Math.sqrt((ss + 3 * PACE_SD * PACE_SD) / (n + 3)), nG = inG.length ? inG.reduce((s, x) => s + x.w, 0) : G.n, unsure = PACE_SD * Math.sqrt(2 / (nG + 2));
+    const sdT = Math.sqrt(sd * sd + unsure * unsure);
+    return {f: r2(clamp(Math.exp(m), FACTOR_LIM[0], FACTOR_LIM[1])), n: S.length, nGroup: inG.length, level, lo: r2(clamp(Math.exp(-1.2 * sdT), 0.5, 0.9)), hi: r2(clamp(Math.exp(1.3 * sdT), 1.1, 2.2))};
+  }
+
   function wmed(a){
     if (!a.length) return 1;
     const s = a.slice().sort((x, y) => x.r - y.r), half = wsum(s) / 2; let c = 0;
@@ -197,7 +257,10 @@ const ACC = (() => {
     const prior = E * (1 - p);
     if (!(p > 0) || !(h >= 0.25)) return prior;
     const pace = Math.min(h * (1 - p) / p, 3 * Math.max(prior, 0.25));
-    const w = clamp(p, wMin || 0, 0.9);
+    // (the pace is only as good as the time tracked: with well under half the hours the share done implies, only part of the
+    // time was tracked, and the estimate counts for more; "almost done" after 2 tracked hours of a 10-hour project isn't 15 minutes)
+    const told = clamp(h / Math.max(0.25, p * E) / 0.5, 0, 1);
+    const w = clamp(p, wMin || 0, 0.9) * told;
     return w * pace + (1 - w) * prior;
   }
   // Time spent with nothing marked done: up to the plan, the plan less the time; past it, the time left grows toward your long end and beyond
@@ -247,7 +310,7 @@ const ACC = (() => {
     });
     return {mpp: Math.round(p * 10) / 10, n, skipped};
   }
-  return {pageSample, pageSamples, pace, entry, entries, parseDur, samples, wmed, shrink, global, ratio, velocity, lateness, bins, peakOf, minutesByDay, minutesByCourse, workedDays, study, planned, weekOf, FEEL, clamp, dayOf, spread, paced, over, left, saidLeft, SAID, SPREAD};
+  return {paceSamples, paceFit, floors, pageSample, pageSamples, pace, entry, entries, parseDur, samples, wmed, shrink, global, ratio, velocity, lateness, bins, peakOf, minutesByDay, minutesByCourse, workedDays, study, planned, weekOf, FEEL, clamp, dayOf, spread, paced, over, left, saidLeft, SAID, SPREAD};
 })();
 /*ACC-END*/
 
@@ -257,12 +320,15 @@ const on = () => cfg().adjust !== false;
 const LS_ASK = "studyboard:acc:ask", LS_TICKS = "studyboard:acc:ticks", LS_PEND = "studyboard:acc:pend";
 const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
-let MEMO = {k: "", S: [], vel: null, late: null, ratios: {}};
+let MEMO = {k: "", S: [], P: [], vel: null, late: null, ratios: {}};
 function memo(){
   const k = [state.updated || 0, todayISO(), on() ? 1 : 0, dailyHours()].join("|");
   if (MEMO.k !== k) {
     const now = Date.now(), tasks = allTasks(), S = on() ? ACC.samples(tasks, now) : [], g = ACC.global(S);
-    MEMO = {k, S, g, ratios: {}, vel: on() ? ACC.velocity(tasks, now, dailyHours(), {ratio: g.r}) : null, late: on() ? ACC.lateness(tasks, now) : null};
+    const P0 = on() && typeof priorEstimate === "function" ? ACC.floors(ACC.paceSamples(tasks, now, priorEstimate)) : [];
+    // a remembered "how long these usually take you" stands in until 3 measured times of that kind replace it
+    const P = P0.concat(usualSamples().filter(u => P0.filter(x => x.kk === u.kk).length < 3));
+    MEMO = {k, S, g, P, ratios: {}, vel: on() ? ACC.velocity(tasks, now, dailyHours(), {ratio: g.r}) : null, late: on() ? ACC.lateness(tasks, now) : null};
   }
   return MEMO;
 }
@@ -272,13 +338,25 @@ function ratioInfo(t){
   return M.ratios[key] || (M.ratios[key] = ACC.ratio(M.S, t.type || "Other", t.courseId || ""));
 }
 const ratioFor = t => ratioInfo(t).r;
+// Your pace on work like this next to the starting estimate (see ACC.paceSamples): {f, n, level, lo, hi}
+const PACE_NONE = {f: 1, n: 0, nGroup: 0, level: "none", lo: 0.65, hi: 1.5};
+function paceFactor(t){
+  if (!on() || !t || typeof paceGroup !== "function") return Object.assign({}, PACE_NONE);
+  const M = memo(), g = paceGroup(t), kk = paceKind(t), key = "f|" + g + "|" + kk + "|" + (t.courseId || "");
+  return M.ratios[key] || (M.ratios[key] = ACC.paceFit(M.P, g, kk, t.courseId || ""));
+}
+const typedHours = t => isNum(t.hours) && Number(t.hours) > 0 && !(Number(t.pages) >= 1);
 // How far tasks like this one land from the usual, as a share (the default when there's too little history, or when learning is off)
 function spreadFor(t){
+  if (t && !t.xs && !t.prepFor && !typedHours(t) && !MILESTONE(t.type)) { const f = paceFactor(t); return {lo: f.lo, hi: f.hi, n: f.n}; }
   const M = memo(); if (!on() || !t) return Object.assign({}, ACC.SPREAD);
   const key = "s|" + (t.type || "Other");
   return M.ratios[key] || (M.ratios[key] = ACC.spread(M.S, t.type || "Other"));
 }
 const capScale = () => { const v = memo().vel; return on() && v && v.ok ? v.scale : 1; };
+// You usually finish work after it's due (half or more of 10 or more), or nearly always on the day it's due or later (3 in 4
+// of 6 or more): the hours the plan counts are more than you have
+const behind = () => { const L = memo().late; return !!(on() && L && (L.n >= 10 && L.med < 0 || L.n >= 6 && L.share >= 0.75)); };
 const wkScale = d => { const v = memo().vel; return on() && v && v.ok ? (v.wk[parse(d).getDay()] || 1) : 1; };
 const startNudge = t => { const L = memo().late; return on() && L && L.nudge > 1 && t && !MILESTONE(t.type) ? L.nudge : 1; };
 // "labs", "assignments", "BIO210 labs"
@@ -394,12 +472,15 @@ function chipHtml(c){
     return `<span class="acc-q">${esc(tr("acc.which", "Which task was that for?"))} <span class="mini">${esc(fmtMins(c.min))}</span></span><span class="acc-opts">${opts}</span><button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
   }
   if (c.kind === "left") return leftChipHtml(c);
+  if (c.kind === "usual") return usualChipHtml(c);
   if (c.kind === "learned") return `<span class="acc-q acc-note">${esc(c.text)}</span><button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
   const t = state.tasks[c.id], title = short(t ? t.title : "", 30);
   const q = (k, en) => { const [a, b] = tr(k, en, {title: "\u0001"}).split("\u0001"); return b == null ? esc(a) : `${esc(a)}<span class="acc-t">${esc(title)}</span>${esc(b)}`; };
   const lbl = (k, en, ks, ens) => `<span class="acc-l">${esc(tr(k, en))}</span><span class="acc-s" aria-hidden="true">${esc(tr(ks, ens))}</span>`;
   if (c.exact) return `<span class="acc-q">${q("acc.exactQ", "How long did “{title}” take?")}</span><span class="acc-opts"><label class="acc-own"><span class="sr">${esc(tr("acc.exactLbl", "Time spent, like 45m or 1h 30m"))}</span><input type="text" id="accExact" inputmode="text" autocomplete="off" maxlength="12" placeholder="${esc(tr("acc.exactPh", "e.g. 1h 30m"))}" data-noenter></label><button type="button" class="acc-opt primary" data-act="acc-exact-save">${esc(tr("acc.save", "Save"))}</button><button type="button" class="acc-opt" data-act="acc-feel-back">${esc(tr("acc.back", "Back"))}</button></span><button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
-  return `<span class="acc-q">${q("acc.tookQ", "How long did “{title}” take?")}</span><span class="acc-opts"><button type="button" class="acc-opt" data-act="acc-feel" data-v="q">${lbl("acc.quicker", "Quicker than I thought", "acc.quickerShort", "Quicker")}</button><button type="button" class="acc-opt" data-act="acc-feel" data-v="r">${esc(tr("acc.right", "About right"))}</button><button type="button" class="acc-opt" data-act="acc-feel" data-v="l">${esc(tr("acc.longer", "Longer"))}</button><button type="button" class="acc-opt link" data-act="acc-exact">${lbl("acc.exact", "Exact Time", "acc.exactShort", "Exact")}</button></span><button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
+  // the plan it's measured against, so "quicker" and "longer" mean the same thing to the student and to the app
+  const planned = c.estH > 0 ? ` <span class="mini">${esc(tr("acc.planned", "Planned {h}", {h: fmtHM(Math.max(0.25, c.estH))}))}</span>` : "";
+  return `<span class="acc-q">${q("acc.tookQ", "How long did “{title}” take?")}${planned}</span><span class="acc-opts"><button type="button" class="acc-opt" data-act="acc-feel" data-v="q">${lbl("acc.quicker2", "Quicker than planned", "acc.quickerShort", "Quicker")}</button><button type="button" class="acc-opt" data-act="acc-feel" data-v="r">${esc(tr("acc.right", "About right"))}</button><button type="button" class="acc-opt" data-act="acc-feel" data-v="l">${esc(tr("acc.longer", "Longer"))}</button><button type="button" class="acc-opt link" data-act="acc-exact">${lbl("acc.exact", "Exact Time", "acc.exactShort", "Exact")}</button></span><button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
 }
 function askState(){ return Object.assign({askedLast: false, streak: 0, skip: 0}, lsGet(LS_ASK, {})); }
 function chipDismiss(){
@@ -420,24 +501,66 @@ function showPending(){
   if (!opts.length) { lsSet(LS_PEND, null); return; }
   chipShow({kind: "which", min: p.min, at: p.at, opts}, 0);
 }
-// A task was just finished with no tracked time
+// A task was just finished with no tracked time, or a timer that ran for well under the estimate: how long did it take?
+// Every time while there's little to go on (under 12 measured tasks), then every other time; dismissing it backs off.
 function maybeAskTook(t, batch){
-  if (!on() || batch > 1 || !t || MILESTONE(t.type) || t.prepFor || !(Number(t.hours) > 0)) return;
-  if ((Number(t.focusMin) || 0) >= MIN_EARLY || Number(t.actualMin) > 0 || t.feel) return;
+  if (!on() || batch > 1 || !t || MILESTONE(t.type) || t.prepFor) return;
+  if (Number(t.actualMin) > 0 || t.feel) return;
   if (t.created && t.doneAt && t.doneAt - t.created < 60000) return;
-  const a = askState();
-  if (a.askedLast) { a.askedLast = false; lsSet(LS_ASK, a); return; }
+  let E = 0; try { E = typeof effortOf === "function" ? effortOf(t) : Number(t.hours) || 0; } catch (e) { E = Number(t.hours) || 0; }
+  if (!(E > 0)) return;
+  const fm = Number(t.focusMin) || 0;
+  if (fm >= MIN_EARLY && fm >= E * 60 * 0.6) return;
+  const a = askState(), few = memo().P.length < 12;
+  if (a.askedLast && !few) { a.askedLast = false; lsSet(LS_ASK, a); return; }
   if (a.skip > 0) { a.skip--; lsSet(LS_ASK, a); return; }
   if (chip && chip.kind === "which") return;
   a.askedLast = true; lsSet(LS_ASK, a);
-  chipShow({kind: "took", id: t.id}, 30000);
+  chipShow({kind: "took", id: t.id, estH: Math.round(E * 100) / 100}, 30000);
 }
 function answerTook(patch, msg){
   const c = chip, t = c && state.tasks[c.id]; if (!t) { chipHide(); return; }
   const a = askState(); a.streak = 0; a.skip = 0; lsSet(LS_ASK, a);
   chipHide();
-  applyChanges([{kind: "task", id: t.id, after: Object.assign(clone(t), patch)}], msg || tr("acc.noted", "Thanks, noted"));
+  // the estimate shown when asked, so "quicker" or "longer" can be read against it later
+  const ref = c.estH > 0 ? {estH: c.estH} : {};
+  applyChanges([{kind: "task", id: t.id, after: Object.assign(clone(t), patch, ref)}], msg || tr("acc.noted", "Thanks, noted"));
   LEARN = null;
+}
+
+/* "How long do these usually take you?": asked once for a kind of work you have no history on, when you add one (an essay, a
+   lab report, a problem set). The answer is a first, light sample of your pace on that kind (weight USUAL_W, a little over
+   half a finished task's), so the first estimates start near your own time; finished tasks soon outweigh it. Once a day at
+   most, never for small work, never when you typed the hours yourself. */
+const LS_USUAL = "studyboard:acc:usual", USUAL_W = 0.6, USUAL_MULT = [0.5, 1, 1.5, 2.5];
+const usualOf = () => Object.assign({}, (state.settings && state.settings.accuracy && state.settings.accuracy.usual) || {});
+function usualSamples(){
+  const u = usualOf(); return Object.keys(u).map(kk => u[kk]).filter(x => x && Number(x.r) > 0 && x.g).map(x => ({r: ACC.clamp(Number(x.r), 0.2, 5), w: USUAL_W, g: x.g, kk: x.kk, c: "", at: Number(x.at) || 0, said: true}));
+}
+const pluralKind = label => { const s = String(label || "").replace(/^(an?|the)\s+/i, ""); return /s$/i.test(s) ? s : s.replace(/\b(\w+)$/, w => /(s|x|ch|sh)$/i.test(w) ? w + "es" : /[^aeiou]y$/i.test(w) ? w.slice(0, -1) + "ies" : w + "s"); };
+function maybeAskUsual(t){
+  if (!on() || !t || chip || MILESTONE(t.type) || t.prepFor || t.xs || t.gt || t.breakdownParent || typedHours(t) || Number(t.pages) >= 1 || t.status === "done") return false;
+  if (typeof priorEstimate !== "function") return false;
+  let P = null; try { P = priorEstimate(t); } catch (e) { return false; }
+  if (!P || !(P.h >= 0.5)) return false;
+  const kk = P.kk || P.g, asked = lsGet(LS_USUAL, {});
+  if (asked[kk] || usualOf()[kk] || asked._day === todayISO() || memo().P.some(x => x.kk === kk)) return false;
+  asked[kk] = todayISO(); asked._day = todayISO(); lsSet(LS_USUAL, asked);
+  chipShow({kind: "usual", id: t.id, kk, g: P.g, h: P.h, label: pluralKind(P.k ? P.k.label : t.type === "Other" ? "task" : t.type)}, 30000);
+  return true;
+}
+function usualChipHtml(c){
+  const x = `<button type="button" class="acc-x" data-act="acc-dismiss" aria-label="${esc(tr("acc.dismiss", "Dismiss"))}">${X_ICON}</button>`;
+  const opts = USUAL_MULT.map((m, i) => { const h = Math.max(0.25, Math.round(c.h * m * 4) / 4); return `<button type="button" class="acc-opt" data-act="acc-usual" data-v="${i}">${esc(fmtHM(h))}${i === USUAL_MULT.length - 1 ? "+" : ""}</button>`; }).join("");
+  return `<span class="acc-q">${esc(tr("acc.usualQ", "How long do {what} usually take you?", {what: c.label}))}</span><span class="acc-opts">${opts}<button type="button" class="acc-opt link" data-act="acc-dismiss">${esc(tr("acc.notSure", "Not Sure"))}</button></span>${x}`;
+}
+function answerUsual(i){
+  const c = chip; if (!c || c.kind !== "usual" || !(USUAL_MULT[i] > 0)) { chipHide(); return; }
+  chipHide();
+  const u = usualOf(); u[c.kk] = {r: USUAL_MULT[i], g: c.g, kk: c.kk, at: Date.now()};
+  state.settings = Object.assign({}, state.settings, {accuracy: Object.assign({}, state.settings.accuracy || {}, {usual: u})});
+  saveSettings(); LEARN = null; MEMO.k = ""; scheduleRender();
+  toast(tr("acc.usualToast", "Thanks. Estimates for {what} now start nearer your time, and learn from what you track.", {what: c.label}));
 }
 
 /* The check-in: most of the planned time is spent and the task isn't done, so how much is left? */
@@ -457,6 +580,34 @@ function maybeAskLeft(t){
   const m = lsGet(LS_LEFT, {}); m[t.id] = Number(t.focusMin) || 0;
   const ids = Object.keys(m); if (ids.length > 200) ids.slice(0, ids.length - 200).forEach(k => delete m[k]);
   lsSet(LS_LEFT, m);
+  chipShow({kind: "left", id: t.id}, 60000);
+  return true;
+}
+/* Big work due by tomorrow, or overdue, that the plan still thinks has a lot left: what's left is a guess when time isn't all
+   tracked (most students track some of it), and it's when it matters most, since it decides what tonight goes to. So the
+   question is asked there too, however little time is tracked: once a day for each task, and not after an answer in the last
+   two days. Overdue work the plan thinks is nearly done but that's still open a day after an answer is asked about again.
+   The task Do This Next leads with comes first. */
+const LS_LEFT_DAY = "studyboard:acc:leftDay";
+function leftCheckDue(t){
+  if (!t || t.status === "done" || MILESTONE(t.type) || t.prepFor || t.xs || t.breakdownParent || t.gt || !state.tasks[t.id] || !t.due) return false;
+  const dl = dayDiff(todayISO(), t.due), since = t.left ? Date.now() - (Number(t.left.at) || 0) : Infinity, L = leftInfo(t).h;
+  if (dl > 1 || !(planTotal(t) >= 2)) return false;
+  // (a lot thought left; or overdue a day or more, nearly used up and still open: how much is really left now?)
+  const big = L >= 1.5 && since >= 2 * 864e5, stale = dl <= -1 && L < 0.75 && since >= 864e5;
+  if (!big && !stale) return false;
+  const asked = lsGet(LS_LEFT_DAY, {})[t.id];
+  return asked !== todayISO();
+}
+let leftScanAt = 0;
+function leftScan(force){
+  if (!on() || chip || (!force && Date.now() - leftScanAt < 5 * 60000)) return false;
+  leftScanAt = Date.now();
+  let list = []; try { list = FOCUS && FOCUS.ranked ? FOCUS.ranked.slice(0, 6).map(x => x.t) : []; } catch (e) { list = []; }
+  const t = list.map(x => state.tasks[x && x.id]).find(leftCheckDue); if (!t) return false;
+  const m = lsGet(LS_LEFT_DAY, {}); m[t.id] = todayISO();
+  const ids = Object.keys(m); if (ids.length > 200) ids.slice(0, ids.length - 200).forEach(k => delete m[k]);
+  lsSet(LS_LEFT_DAY, m);
   chipShow({kind: "left", id: t.id}, 60000);
   return true;
 }
@@ -652,6 +803,7 @@ hook("act", (a, el) => {
   if (a === "acc-say-back") { if (chip && chip.kind === "left") { chip.say = false; chipShow(chip, 60000); } return true; }
   if (a === "acc-say-go") { sayLeft(); return true; }
   if (a === "acc-feel") { answerTook({feel: el.dataset.v}); return true; }
+  if (a === "acc-usual") { answerUsual(Number(el.dataset.v)); return true; }
   if (a === "acc-exact") { if (chip) { chip.exact = true; chipShow(chip, 0); const i = document.getElementById("accExact"); if (i) i.focus(); } return true; }
   if (a === "acc-feel-back") { if (chip) { chip.exact = false; chipShow(chip, 30000); } return true; }
   if (a === "acc-exact-save") {
@@ -696,6 +848,9 @@ hook("changed", changes => {
     maybeAskTook(t, fresh.length);
     if (fresh.length === 1 && !(chip && chip.kind === "took")) setTimeout(() => maybeLearned(state.tasks[t.id]), 0);
   }
+  // one task just added by hand, of a kind there's no history on: how long do these usually take you?
+  const added = changes.filter(c => c.kind === "task" && c.after && !c.before && Number(c.after.created) > 0 && Date.now() - Number(c.after.created) < 5000);
+  if (added.length === 1 && changes.length === 1) setTimeout(() => maybeAskUsual(state.tasks[added[0].id]), 400);
   // more time on a task that's past most of its plan: ask how much is left
   changes.forEach(c => {
     if (c.kind !== "task" || !c.after) return;
@@ -704,6 +859,7 @@ hook("changed", changes => {
     if (chip && chip.kind === "left" && c.id === chip.id && c.after.status === "done") chipHide();
   });
 });
+hook("render", () => { if (typeof ui !== "undefined" && ui.tab === "board") setTimeout(() => leftScan(false), 0); });
 hook("menu", () => {
   return `<div class="cap-row" data-group="study"><span style="flex:1;font-weight:600">${esc(tr("acc.setTitle", "Learn My Pace"))}<span class="sub">${esc(tr("acc.setSub2", "Adjust plans to how long your work really takes using time you track."))}</span></span><label class="anim-tog"><input type="checkbox" data-act="acc-toggle" ${on() ? "checked" : ""}> ${esc(tr("acc.on", "On"))}</label></div>`;
 });
@@ -731,7 +887,7 @@ hook("boot", () => {
 hook("focus", e => {
   if (e && e.type === "end" && e.mode === "focus" && !e.taskId && !e.courseId && e.minutes && !e.missed) pending({min: e.minutes, at: Date.now(), why: "end"});
 });
-const api = {ACC, time: SBTIME, paceFor, ratioInfo, ratioFor, spreadFor, memo, capScale, wkScale, startNudge, peak, extraBins, underBoost, explain, logTime, early, askState, maybeAskTook, maybeAskLeft, leftDue, chip: () => chip, on, howHtml, logHtml, formHint, sig: () => (on() ? 1 : 0) + "|" + capScale(), global: () => memo().g};
+const api = {bust: () => { LEARN = null; MEMO.k = ""; }, maybeAskUsual, usualSamples, ACC, time: SBTIME, paceFor, paceFactor, ratioInfo, ratioFor, spreadFor, memo, capScale, wkScale, behind, startNudge, peak, extraBins, underBoost, explain, logTime, early, askState, maybeAskTook, maybeAskLeft, leftDue, leftScan, leftCheckDue, chip: () => chip, on, howHtml, logHtml, formHint, sig: () => (on() ? 1 : 0) + "|" + capScale(), global: () => memo().g};
 window.__sbAcc = Object.assign({state: () => state, showChip: (c, ms) => chipShow(c, ms)}, api);
 return api;
 })();
