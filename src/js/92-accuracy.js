@@ -325,7 +325,9 @@ function memo(){
   const k = [state.updated || 0, todayISO(), on() ? 1 : 0, dailyHours()].join("|");
   if (MEMO.k !== k) {
     const now = Date.now(), tasks = allTasks(), S = on() ? ACC.samples(tasks, now) : [], g = ACC.global(S);
-    const P = on() && typeof priorEstimate === "function" ? ACC.floors(ACC.paceSamples(tasks, now, priorEstimate)).concat(usualSamples()) : [];
+    const P0 = on() && typeof priorEstimate === "function" ? ACC.floors(ACC.paceSamples(tasks, now, priorEstimate)) : [];
+    // a remembered "how long these usually take you" stands in until 3 measured times of that kind replace it
+    const P = P0.concat(usualSamples().filter(u => P0.filter(x => x.kk === u.kk).length < 3));
     MEMO = {k, S, g, P, ratios: {}, vel: on() ? ACC.velocity(tasks, now, dailyHours(), {ratio: g.r}) : null, late: on() ? ACC.lateness(tasks, now) : null};
   }
   return MEMO;
