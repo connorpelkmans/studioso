@@ -147,10 +147,10 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     const cfgVal = (k: string) => cfg.find(c => c.key === k)?.value;
     let price = "";
     // Price and coupon ids can also live in studyboard_config.stripe_prices (not secret: anyone sees them at checkout; only the
-    // service role can write that table): yearly, yearly_intro_coupon. When set there they win over the secrets.
+    // service role can write that table): monthly, quarterly, yearly, yearly_intro_coupon. When set there they win over the secrets.
     const sp = (cfgVal("stripe_prices") as any) || {};
     if (plan) {
-      price = plan === "yearly" && PRICE_ID.test(String(sp.yearly || "")) ? String(sp.yearly) : d.env(PRICE_ENV[plan]);
+      price = plan !== "plus" && PRICE_ID.test(String(sp[plan] || "")) ? String(sp[plan]) : d.env(PRICE_ENV[plan]);
       if (plan === "plus") {
         if (!PRICE_ID.test(price)) price = String((cfgVal("stripe_prices") as any)?.plus_monthly || "");
         if (cfgVal("plus_plan") !== true || !PRICE_ID.test(price)) return json({ error: "plan_unavailable", message: "Studyboard Plus isn't available yet. Choose a Pro plan." }, 400, cors);

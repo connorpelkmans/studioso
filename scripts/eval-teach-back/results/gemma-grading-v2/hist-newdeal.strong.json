@@ -1,0 +1,32 @@
+{
+ "right": [
+  {
+   "point": "The 1935 Social Security Act excluded farm and domestic workers, including many Black and Mexican American workers.",
+   "source": "S5"
+  },
+  {
+   "point": "The Wagner Act gave workers the right to unionize and bargain collectively, and the NLRB enforced it.",
+   "source": "S4"
+  }
+ ],
+ "missed": [
+  {
+   "point": "The exclusion of farm and domestic workers was partly to maintain Southern Democratic support in Congress.",
+   "kind": "missed",
+   "source": "S5",
+   "front": "Why did the 1935 Social Security Act exclude farm and domestic workers?",
+   "back": "It excluded them partly to keep the support of Southern Democrats in Congress."
+  }
+ ],
+ "confidence": "ok",
+ "reason": "You correctly identified the key aspects of the Social Security Act and the Wagner Act.",
+ "_secs": 17,
+ "_usage": {
+  "completion_tokens": 240,
+  "prompt_tokens": 1435,
+  "total_tokens": 1675,
+  "prompt_tokens_details": {
+   "cached_tokens": 416
+  }
+ }
+}

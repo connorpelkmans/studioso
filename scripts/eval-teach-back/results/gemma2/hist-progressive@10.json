@@ -1,0 +1,54 @@
+{
+ "fit": "yes",
+ "questions": [
+  {
+   "q": "How did the Triangle Shirtwaist Fire lead to new factory safety laws in New York?",
+   "source": "S3"
+  },
+  {
+   "q": "What was the main goal of Progressives regarding the problems of industrialization?",
+   "source": "S9"
+  },
+  {
+   "q": "How did the Meat Inspection Act and Pure Food and Drug Act result from reporting on The Jungle?",
+   "source": "S4"
+  },
+  {
+   "q": "Why did the Supreme Court uphold the limit on women's work hours in Muller v. Oregon?",
+   "source": "S1"
+  },
+  {
+   "q": "How did Jane Addams' work at Hull House serve immigrant communities?",
+   "source": "S7"
+  },
+  {
+   "q": "How did the 16th and 17th Amendments change the federal government's role in taxation and elections?",
+   "source": "S2"
+  },
+  {
+   "q": "In what way did the Bull Moose Party affect the Republican split in the 1912 election?",
+   "source": "S5"
+  },
+  {
+   "q": "How did Jacob Riis' photojournalism show the conditions in New York City tenements?",
+   "source": "S6"
+  },
+  {
+   "q": "How did Wilson's creation of the Federal Reserve system regulate the money supply and banks?",
+   "source": "S8"
+  },
+  {
+   "q": "How did the Progressive movement sometimes fail to include immigrant workers in its reforms?",
+   "source": "S9"
+  }
+ ],
+ "_secs": 29,
+ "_usage": {
+  "completion_tokens": 419,
+  "prompt_tokens": 1082,
+  "total_tokens": 1501,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

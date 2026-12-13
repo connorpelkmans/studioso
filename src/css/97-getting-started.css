@@ -16,6 +16,8 @@
 .gs-toggle:hover .gs-fold{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
 @media (prefers-reduced-motion:no-preference){.gs-fold{transition:transform var(--mo-3) var(--mo-ease)}}
 .gs-bar{display:none}
+/* When the two free weeks of Pro start (at set-up): one quiet line above the steps */
+.gs-weeks{margin:10px 0 0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--accent) 8%,transparent);color:var(--ink)}
 .gs-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
 .gs-btn{width:100%;display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 8px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
 .gs-btn:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}

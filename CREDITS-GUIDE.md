@@ -68,24 +68,24 @@ Students earn credits for real work, scaled to how hard it is (about one credit 
 | Note shape | 100 | $1 |
 
 | Concept map style | 100 | $1. A subject map style (a theme's own map style comes with its Collection). Needs `supabase-credits-bundle.sql` |
-| Build Your Look | 300 | $3. A Theme Collection plus up to 5 more flashcard styles, pins or map styles picked in the Style Shop's Build Your Look (needs `supabase-credits-bundle.sql`) |
+| Build Your Look | 300 | $3. A Theme Collection with pieces swapped, picked in the Style Shop's Build Your Look: another flashcard style, pin or concept map style (one of each at most) in the place of the theme's own. **A true swap:** the piece picked is kept, and the theme's own piece of that kind (its flashcard style, all of its pins, its map style) doesn't come with the look; the companions and sticker pack always do. A swapped-out piece can be bought on its own later. The kinds swapped are kept in `studyboard_owned_items.swapped` on the theme's row. Looks bought before this rule keep the whole Collection too. Needs `supabase-credits-bundle.sql` (run after `supabase-credits.sql`) |
 | Companion Signature Set | 100 | $1. A wardrobe set (hat, eyewear, neckwear, often a chest piece), kind `aset`, bought in the wardrobe's Sets tab; every set is free with Pro. Never sold for Studyboard Credits. Needs `supabase-credits-sets.sql` |
 
 Only Pro items can be bought with Bucks. Free items can't, and companion accessories are bought with earned Studyboard Credits instead. A companion opens its Theme Collection. A pin, sticker pack or flashcard style that belongs to a collection also points to the whole collection.
 
-### Bucks Packs (Stripe product "Studyboard Credits", `prod_VdRSF2ExXrjwfx`, live; rename it to "Studyboard Bucks" in Stripe)
+### Bucks Packs (Stripe product "Studyboard Bucks", `prod_VdRSF2ExXrjwfx`, live)
 
 | Pack | Price | Stripe price id | Lookup key |
 |---|---|---|---|
-| `credits_100` | $0.99 | `price_1UcAZKFT8I9EapuBLOohFJvw` | `studyboard_credits_100` |
+| `credits_100` | $1.29 (the live price; it was $0.99 at first) | `price_1UcAZKFT8I9EapuBLOohFJvw` | `studyboard_credits_100` |
 | `credits_300` | $2.99 | `price_1UcAZNFT8I9EapuBiN4qzG5b` | `studyboard_credits_300` |
 | `credits_600` | $4.99 (20% bonus) | `price_1UcAZPFT8I9EapuBOW9petbt` | `studyboard_credits_600` |
 | `credits_1300` | $9.99 (best value) | `price_1UcAZRFT8I9EapuBSieDVJKC` | `studyboard_credits_1300` |
 
 The price ids live in Supabase, in `studyboard_credit_packs`, not in secrets. The checkout reads the price from that table. The webhook gives credits only when Stripe says that exact price was paid.
 
-**Pricing note:** Stripe takes about 30¢ + 2.9% of each card payment, so the $0.99 pack keeps about 66¢ (a third goes in fees), against about 94¢ per dollar on the $9.99 pack. Some options:
-- Keep the $0.99 pack as a low-commitment first purchase.
+**Pricing note:** Stripe takes about 30¢ + 2.9% of each card payment, so the $1.29 pack keeps about 95¢ (a quarter goes in fees), against about 94¢ per dollar on the $9.99 pack. Some options:
+- Keep the $1.29 pack as a low-commitment first purchase.
 - Retire it: `update public.studyboard_credit_packs set active = false where pack_id = 'credits_100';`
 - Replace it with 200 credits for $1.99: make the price in Stripe, then insert a row.
 
@@ -116,7 +116,7 @@ The price ids live in Supabase, in `studyboard_credit_packs`, not in secrets. Th
 - **Everything except Studyboard AI is Pro:** themes, storage, devices, groups and tools. The Studyboard AI server (`cloudflare/ai-pro`, `tierOf`) says no to `ai_included = false`, so Plus students use their own key, like free students.
 - **Switching:** the Stripe customer portal now allows switching between Pro Monthly, Quarterly, Yearly and Plus, prorated. Switching to Pro turns Studyboard AI on at the next webhook; switching to Plus turns it off.
 - **In the app:** a quieter "Don't Need Studyboard AI?" box under the Pro prices, so Pro stays the main choice. The renewal terms include Plus's price, and the comparison table gains a Studyboard AI row. Plus is sold on the website checkout only, not in the App Store or Google Play.
-- **Why it makes sense:** Studyboard AI can cost up to $0.5625 a week per Pro student (about $2.25 a month). After Stripe fees, Pro at $4.99 nets about $4.55 before AI, so a heavy AI user leaves about $2.30. Plus nets about $2.61 with no AI cost. A student who switches from Pro to Plus costs little. The bigger risk is choice overload on the paywall, which is why Plus is a secondary box rather than a fourth price card. Watch `studyboard_upgrade_stats` (see "Upgrade Tracking" in PRO-PLANS-GUIDE.md) after launch.
+- **Why it makes sense:** Studyboard AI can cost up to $0.5625 a week per Pro student (about $2.25 a month). After Stripe fees, Pro at $6.99 nets about $6.49 before AI, so a heavy AI user leaves about $4.24. Plus nets about $2.61 with no AI cost. At $6.99, a student who switches from Pro to Plus costs more than at the old $4.99, so weigh that before turning Plus on. The bigger risk is choice overload on the paywall, which is why Plus is a secondary box rather than a fourth price card. Watch `studyboard_upgrade_stats` (see "Upgrade Tracking" in PRO-PLANS-GUIDE.md) after launch.
 
 ### Done Already
 
@@ -125,7 +125,7 @@ The price ids live in Supabase, in `studyboard_credit_packs`, not in secrets. Th
 
 ### Still To Do (Owner)
 
-- **For the Bucks rename:** run `supabase-bucks.sql` (renames the pack labels), rename the Stripe product "Studyboard Credits" to "Studyboard Bucks" (Dashboard, Product catalog) so the checkout page and receipts match, and redeploy `create-checkout` (its payment description now says Bucks).
+- **The Bucks rename is done (Dec 13, 2026):** the pack labels in the live database say Bucks (what `supabase-bucks.sql` does), the Stripe product is named "Studyboard Bucks", and `create-checkout`'s payment description says Bucks.
 
 0. **Turn on map styles and Build Your Look bundles:** run `supabase-credits-bundle.sql` in the SQL Editor (after `supabase-credits.sql`). It lets concept map styles be sold (kind `cm`, 100 credits) and adds `studyboard_buy_bundle(theme, items)`: the theme with its Collection plus up to 5 flashcard styles, pins or map styles (note shapes are sold on their own), for the Collection price. Until it's run, the app says bundles aren't available yet and still sells the Collection and each piece.
 0. **Turn on Signature Sets:** run `supabase-credits-sets.sql` (after `supabase-credits-bundle.sql`). It lets companion accessory sets be sold (kind `aset`, 100 credits). Until it's run, buying a set with Bucks answers that it can't be bought; Pro still gets every set.

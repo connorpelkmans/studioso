@@ -1,6 +1,7 @@
 // Founders and Early Supporters in the app (99-early.js): the offer, the member card, friend codes, theme suggestions, a kept theme
 const fs = require("fs"), path = require("path"), http = require("http"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
+const PS = require("./pack-server"), ENT = require("./ent-token-fixture");
 const ROOT = path.join(__dirname, "..");
 const SB = "https://early.supabase.test";
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("  ok " + m); };
@@ -9,6 +10,8 @@ const web = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split("?")[0]); if (p === "/") p = "/index.html";
   const f = path.join(ROOT, p);
   if (!f.startsWith(ROOT)) { res.writeHead(404); res.end(); return; }
+  // a Pro theme comes as a server pack (THEME-PACKS.md); its grant is signed with the tests' key (tests/ent-token-fixture.js)
+  if (p === "/bundle/app.js") { res.writeHead(200, {"content-type": "text/javascript"}); res.end(ENT.patchApp(fs.readFileSync(f, "utf8"))); return; }
   fs.readFile(f, (e, b) => { if (e) { res.writeHead(404); res.end(); return; } res.writeHead(200, {"content-type": /\.html$/.test(p) ? "text/html" : /\.m?js$/.test(p) ? "text/javascript" : /\.css$/.test(p) ? "text/css" : "application/octet-stream"}); res.end(b); });
 });
 
@@ -42,10 +45,12 @@ async function handle(route){
   }
   return send(404, {});
 }
-async function open(browser, early, settings){
+// pack: what the theme-pack server answers (as supabase-functions/theme-pack does), when the test needs a Pro theme
+async function open(browser, early, settings, pack){
   S.early = early; S.saves = [];
   const ctx = await browser.newContext({serviceWorkers: "block", viewport: {width: 390, height: 844}});
   await ctx.route(SB + "/**", handle);
+  if (pack) await PS.route(ctx, pack);
   await ctx.addInitScript(([sb, sess, settings]) => {
     window.__SB_TEST = true;   // (window.__sbOwns, for the Founder and Early Supporter themes)
     if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1");
@@ -146,11 +151,12 @@ const FOUNDER = {on: true, founders: 10, supporters: 100, foundersLeft: 7, suppo
 
     // A picked theme stays on for its Founder without Pro (here: Winter stands in for it)
     const kept = Object.assign(JSON.parse(JSON.stringify(FOUNDER)), {themes: [{slot: 1, name: "Snow Day", description: "x", status: "picked", themeId: "winter"}], keep: ["winter"]});
-    ({ctx, page, errs} = await open(browser, kept, {style: {skin: "winter"}}));
+    // (the theme-pack server gives a Founder's picked theme in full, without Pro)
+    ({ctx, page, errs} = await open(browser, kept, {style: {skin: "winter"}}, () => ({kind: "full"})));
     await page.waitForTimeout(1500);
     ok(await page.evaluate(() => document.documentElement.dataset.skin) === "winter", "the Founder keeps their picked theme without Pro");
     await ctx.close();
-    ({ctx, page, errs} = await open(browser, Object.assign(JSON.parse(JSON.stringify(FOUNDER)), {keep: []}), {style: {skin: "winter"}}));
+    ({ctx, page, errs} = await open(browser, Object.assign(JSON.parse(JSON.stringify(FOUNDER)), {keep: []}), {style: {skin: "winter"}}, () => ({status: 403, why: "pro"})));
     await page.waitForTimeout(11000);
     ok(await page.evaluate(() => document.documentElement.dataset.skin || "classic") === "classic", "a Pro theme that isn't theirs still needs Pro");
     await ctx.close();

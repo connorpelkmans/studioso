@@ -4,7 +4,7 @@ const assert = require("assert"), path = require("path");
 const L = require("pdf-lib");
 const src = require("../scripts/app-files").source();
 const block = (a, b, names) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i > 0 && j > i, "markers " + a); return new Function(src.slice(i + a.length, j) + `; return {${names}};`)(); };
-const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces");
+const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces, pdeMark, pdeSegs, pdeUnmark, pdeRunsMap, pdeMeasureMix, pdeFamOf");
 const T = block("/*PDFTOOLS-START*/", "/*PDFTOOLS-END*/", "pdtParagraphs, pdtDocxBody, pdtTokens");
 const RV = block("/*REVIEW-START*/", "/*REVIEW-END*/", "REVIEW_ON, reviewNorm, reviewMerge, reviewCan, reviewKey, reviewMemoryStore");
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
@@ -64,7 +64,12 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
   const nl = t2.find(i => /Chloroplasts/.test(i.s));
   ok(Math.abs(nl.x - 72) < 0.01 && Math.abs(nl.y - 700) < 0.01 && Math.abs(nl.fs - 14) < 0.01, "on the same baseline, at the same size");
   const r2b = await E.pdeBake(L, b1, [region(line, {t: "Mitochondria café"})]);
-  ok(r2b.report.swapped === 1 && (await textOf(r2b.bytes)).some(i => /Mitochondria/.test(i.s)), "a letter the font can't draw (é) falls back to a standard font rather than failing");
+  { const t2b = await textOf(r2b.bytes), mi = t2b.find(i => /Mitochondria/.test(i.s));
+    ok(r2b.report.kept === 1 && r2b.report.mixed === 1 && r2b.report.swapped === 0 && mi && Math.abs(mi.x - 72) < 0.01 && t2b.some(i => /é/.test(i.s)), "a letter the font can't draw (é) is filled in with a look-alike, and the rest of the line stays in the PDF's font: " + JSON.stringify(r2b.report));
+    const r2g = await E.pdeBake(L, b1, [region(line, {t: "Ωμέγα λόγος"})]);
+    ok(r2g.report.swapped === 1 && r2g.report.kept === 0, "a line the font can write almost none of goes whole into a standard font");
+    const r2e = await E.pdeBake(L, b1, [region(line, {t: "Chloroplasts make sugar.", fs: 7, s0: 14})]), big = (await textOf(r2e.bytes)).find(i => /Chloroplasts/.test(i.s));
+    ok(r2e.report.kept === 1 && r2e.report.swapped === 0 && big && Math.abs(big.fs - 7) < 0.01 && Math.abs(big.x - 72) < 0.01, "a line made smaller stays in the PDF's own font, at the new size: " + JSON.stringify(big)); }
   const r2c = await E.pdeBake(L, b1, [region(line, {t: ""})]);
   ok(!(await textOf(r2c.bytes)).some(i => /Mitochondria/.test(i.s)), "an empty line removes the text");
   const rQ = await E.pdeBake(L, b1, [{k: "n", p: 1, o: [72, 500], r: 0, fs: 12, f: "h", t: "Room Ω and 📚"}]);
@@ -116,7 +121,7 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
 
   /* Text the PDF's fonts can draw */
   const r2d = await E.pdeBake(L, b1, [region(line, {t: "Arrow → here"})]);
-  ok((await textOf(r2d.bytes)).some(i => /Arrow \? here/.test(i.s)), "a letter no font here can draw becomes ? instead of stopping the save");
+  ok(/Arrow\s*\?\s*here/.test((await textOf(r2d.bytes)).filter(i => Math.abs(i.y - 700) < 1).sort((a, b) => a.x - b.x).map(i => i.s).join(" ")) && r2d.report.qmarks === 1, "a letter no font here can draw becomes ? instead of stopping the save");
   ok(E.pdeBadChars("Café – “quotes” €5").length === 0 && E.pdeBadChars("日本 ok ж").join("") === "日本ж", "letters outside Windows-1252 are caught before saving");
   ok(E.pdeTidy("a‑b c​d−e") === "a-b cd-e", "pasted text is tidied (non-breaking hyphens, spaces, invisible characters, minus signs)");
 
@@ -134,6 +139,19 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
   /* Paragraphs, font licences, marks, forms, markup and pages */
   ok(JSON.stringify(E.pdeWrap("one two three\nfour", 9, t => t.length)) === JSON.stringify([{t: "one two", end: false}, {t: "three", end: true}, {t: "four", end: true}]), "paragraphs wrap to their width, and keep their line breaks");
   ok(E.pdeWrap("abcdefghijkl", 5, t => t.length).map(l => l.t).join("|") === "abcde|fghij|kl", "a word wider than the paragraph is split");
+  { const w = E.pdeWrap("aa bb cc dd ee", 8, t => t.length, 3);
+    ok(w.map(l => l.t).join("|") === "aa bb|cc dd ee" && w[0].ind === 3 && !("ind" in w[1]), "an indented first line holds less, and says how far in it starts");
+    const h = E.pdeWrap("aa bb cc dd ee", 5, t => t.length, -3);
+    ok(h.map(l => l.t).join("|") === "aa bb cc|dd ee" && h[0].ind === -3, "a hanging first line holds more"); }
+  { const t = "In The Great Gatsby, the light", runs = [[3, 0], [16, 1], [11, 0]], m = E.pdeMark(t, runs), M = String.fromCharCode(0xE001);
+    ok(m === `In ${M}The ${M}Great ${M}Gatsby\uE000, the light` && E.pdeUnmark(m) === t, "a paragraph with italic words carries a mark on each of them, and reads the same without the marks");
+    ok(JSON.stringify(E.pdeSegs(`In ${M}The ${M}Great x`)) === JSON.stringify([{t: "In ", s: 0}, {t: "The", s: 1}, {t: " ", s: 0}, {t: "Great", s: 1}, {t: " x", s: 0}]), "a line splits into pieces of one face each");
+    ok(E.pdeMeasureMix([x => x.length, x => x.length * 2])(`In ${M}The x`) === 3 + 6 + 2, "each piece is measured in its own face");
+    ok(JSON.stringify(E.pdeRunsMap(runs, t, t.replace("light", "green light"))) === JSON.stringify([[3, 0], [16, 1], [17, 0]]), "typing in the plain part keeps the italics where they were");
+    ok(JSON.stringify(E.pdeRunsMap(runs, t, t.replace("Great", "Grand"))) === JSON.stringify(runs), "typing over italic words keeps them italic");
+    ok(E.pdeRunsMap(runs, t, "In the light") === undefined && E.pdeRunsMap(null, "a", "b") === undefined, "and a paragraph left with one face has no runs"); }
+  ok(E.pdeRealSpaces("Attention Is All", "Attention~Is~All") === "Attention Is All" && E.pdeRealSpaces("Sum mer", "Summer") === "Summer", "words set apart by position (no space letter, as LaTeX does) keep their spaces");
+  ok(E.pdeFamOf("ABCDEF+CMR10") === "t" && E.pdeFamOf("NimbusRomNo9L-Regu") === "t" && E.pdeFamOf("CMTT10") === "c" && E.pdeFamOf("Helvetica") === "h" && E.pdeFamOf("Arial-BoldMT") === "h", "TeX and common font names are told apart as serif, sans or mono");
   const fs = t => ({"OS/2": {fsType: Object.assign({noEmbedding: false, viewOnly: false, editable: false, noSubsetting: false, bitmapOnly: false}, t)}});
   ok(E.pdeFontRights(fs({})).ok && E.pdeFontRights(fs({})).subset, "an installable font can be embedded, as a subset");
   ok(!E.pdeFontRights(fs({noEmbedding: true})).ok && /Restricted/.test(E.pdeFontRights(fs({noEmbedding: true})).why), "a font marked Restricted License can't be put in a PDF, and says why");

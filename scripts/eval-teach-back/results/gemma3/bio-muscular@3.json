@@ -1,0 +1,25 @@
+{
+ "questions": [
+  {
+   "q": "How does the role of calcium in contraction explain the movement of tropomyosin and actin sites?",
+   "source": "S2"
+  },
+  {
+   "q": "Why does the A band maintain its length while the H zone and I band change during muscle contraction?",
+   "source": "S1"
+  },
+  {
+   "q": "Describe how ATP is used in the process of muscle contraction, referencing the myosin head.",
+   "source": "S5"
+  }
+ ],
+ "_secs": 11,
+ "_usage": {
+  "completion_tokens": 135,
+  "prompt_tokens": 1204,
+  "total_tokens": 1339,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

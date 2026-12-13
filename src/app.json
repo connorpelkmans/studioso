@@ -204,6 +204,9 @@
   "96-tp-venice.js",
   "96-tp-mexico.js",
   "96-tp-brazil.js",
+  "96-tp-cityofgold.js",
+  "96-tp-dragonpeak.js",
+  "96-tp-atlantis.js",
   "96-tp-zreg.js",
   "96-tp-zz-fit.js",
   "97-ui-nav.js",
@@ -212,6 +215,7 @@
   "98-0stats.js",
   "98-0study-credits.js",
   "98-comp-00.js",
+  "98-comp-reserve.js",
   "98-comp-b1.js",
   "98-comp-b2.js",
   "98-comp-b3.js",
@@ -337,6 +341,7 @@
   "99-smart-remind.js",
   "99-cards-from-link.js",
   "99-make-cards.js",
+  "99-fc-fit.js",
   "99-autopilot.js",
   "99-coach.js",
   "100-phone.js",
@@ -382,7 +387,10 @@
    "96-tp-canada.css",
    "96-tp-venice.css",
    "96-tp-mexico.css",
-   "96-tp-brazil.css"
+   "96-tp-brazil.css",
+   "96-tp-cityofgold.css",
+   "96-tp-dragonpeak.css",
+   "96-tp-atlantis.css"
   ]
  }
 }

@@ -1,0 +1,42 @@
+{
+ "right": [
+  {
+   "point": "The explanation correctly identifies the need to use moles and coefficients to find the limiting reactant.",
+   "source": "S1"
+  }
+ ],
+ "missed": [
+  {
+   "point": "The explanation incorrectly states that the reactant with the smaller coefficient is the limiting reactant.",
+   "kind": "missed",
+   "source": "S9",
+   "front": "What determines the mole ratio in a balanced equation?",
+   "back": "The mole ratio is determined by the coefficients from the balanced equation."
+  },
+  {
+   "point": "The explanation incorrectly states that comparing grams directly is fine for finding the limiting reactant.",
+   "kind": "missed",
+   "source": "S11",
+   "front": "Why is comparing grams of reactants directly to find the limiting reactant wrong?",
+   "back": "You have to use moles and the mole ratio, not just compare grams directly."
+  },
+  {
+   "point": "The explanation incorrectly calculates the excess reactant left over.",
+   "kind": "missed",
+   "source": "S10",
+   "front": "How do you find the excess reactant left over?",
+   "back": "Start with the initial moles and subtract the moles used by the limiting reactant."
+  }
+ ],
+ "confidence": "weak",
+ "reason": "The explanation fundamentally misunderstands how to determine the limiting reactant using mole ratios.",
+ "_secs": 37,
+ "_usage": {
+  "completion_tokens": 350,
+  "prompt_tokens": 1370,
+  "total_tokens": 1720,
+  "prompt_tokens_details": {
+   "cached_tokens": 1184
+  }
+ }
+}
