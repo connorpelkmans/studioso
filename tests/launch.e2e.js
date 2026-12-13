@@ -107,26 +107,46 @@ const STUB = () => {
     const {ctx, page} = await device({signedIn: true, w, extra: `
       localStorage.setItem("studyboard:ref", JSON.stringify({code: "K7PQ2MZX", via: "group", at: Date.now()}));
       localStorage.setItem("studyboard:refRewards", "0"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"}));
-      window.__RPC = {studyboard_checkin: {policy: {}, rewards: 1}, studyboard_claim_invite: {ok: true},
-        studyboard_my_invites: {code: "MAYA2345", need: 3, cap: 6, joined: 4, qualified: 3, toward: 2, waiting: 1, rewards: 1, year: 1, promo_until: new Date(Date.now() + 20 * 864e5).toISOString()}};`});
+      window.__RPC = {studyboard_checkin: {policy: {}, rewards: 1, friend_rewards: 0, reward_days: 14, friend_days: 14}, studyboard_claim_invite: {ok: true},
+        studyboard_my_invites: {code: "MAYA2345", need: 1, cap: 6, days: 14, friendDays: 14, joined: 4, qualified: 3, toward: 0, waiting: 1, rewards: 3, earned_days: 42, year: 3, promo_until: new Date(Date.now() + 20 * 864e5).toISOString()}};`});
     await page.waitForTimeout(4200);
     const calls = await page.evaluate(() => window.__calls.map(c => c.fn));
     ok(calls.includes("studyboard_checkin") && calls.includes("studyboard_claim_invite"), w + "px: signed in, the check-in goes through the account and the invite is claimed: " + calls.join(","));
     ok(await page.evaluate(() => localStorage.getItem("studyboard:ref") === null), "the claimed invite is cleared");
-    await page.waitForFunction(() => /earned a month of Pro free/.test((document.querySelector(".toast") || {}).textContent || ""), null, {timeout: 6000});
+    await page.waitForFunction(() => /friend joined Studyboard from your invite, so you've earned two weeks of Pro free/.test((document.querySelector(".toast") || {}).textContent || ""), null, {timeout: 6000});
     ok(true, "a new reward is announced");
     await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "invite-friends"; document.body.appendChild(b); b.click(); b.remove(); });
     await page.waitForSelector("dialog[open] #invShare");
     const t = (await page.textContent("dialog[open] .inv-sheet")).replace(/\s+/g, " ");
-    ok(/2 of 3/.test(t) && /1 friend joined/.test(t) && /earned 1 free month/.test(t) && /Studyboard AI Pro and extra storage aren't included/.test(t), "the sheet shows progress, who's waiting, what's earned and what the month includes");
+    ok(/3 friends have joined from your link/.test(t) && /Each time a friend joins Studyboard from it and comes back another day, you both get two weeks of Pro free/.test(t) && /1 friend joined/.test(t) && /earned 6 free weeks/.test(t) && /Studyboard AI Pro and extra storage aren't included/.test(t), "the sheet says the rule (one friend, two weeks each), who's joined, who's waiting, what's earned and what it includes: " + t.slice(0, 400));
     ok(/\?ref=MAYA2345$/.test(await page.inputValue("#invLink")), "with your link: " + await page.inputValue("#invLink"));
-    ok(await page.evaluate(() => document.querySelectorAll(".inv-dot.on").length === 2), "two of the three dots filled");
+    ok(await page.evaluate(() => document.querySelectorAll(".inv-dot").length === 0), "one friend makes a reward, so there's no row of dots to fill");
     ok(await page.evaluate(() => SBINVITE.myCode() === "MAYA2345"), "your code is remembered, so group and deck invite links carry it");
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "no sideways scrolling");
     await page.screenshot({path: path.join(SHOTS, `launch-invite-${w < 600 ? "phone" : "desk"}.png`)});
     ok(!page.errs.length, "no page errors: " + page.errs.join(" | "));
     await ctx.close();
   }
+
+  // 3b. The friend's side: an account that joined from someone's link is told about its own two weeks, once
+  { const {ctx, page} = await device({signedIn: true, w: 1100, extra: `
+      localStorage.setItem("studyboard:refRewards", "0"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"}));
+      window.__RPC = {studyboard_checkin: {policy: {}, rewards: 0, friend_rewards: 1, reward_days: 14, friend_days: 14}};`});
+    await page.waitForFunction(() => /joined from a friend's invite, so you both get two weeks of Pro free/.test((document.querySelector(".toast") || {}).textContent || ""), null, {timeout: 9000});
+    ok(true, "the friend who joined is told they both got two weeks");
+    ok(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("studyboard:refFriendReward") || "{}")).length === 1), "and it's remembered, so it's said once");
+    ok(!page.errs.length, "no page errors: " + page.errs.join(" | "));
+    await ctx.close(); }
+  // 3c. An older rule from the server (3 friends, a month, inviter only) still reads right
+  { const {ctx, page} = await device({signedIn: true, w: 1100, extra: `
+      localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"}));
+      window.__RPC = {studyboard_checkin: {policy: {}, rewards: 1}, studyboard_my_invites: {code: "MAYA2345", need: 3, cap: 6, joined: 4, qualified: 3, toward: 2, waiting: 0, rewards: 1, year: 1}};`});
+    await page.waitForTimeout(3500);
+    await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "invite-friends"; document.body.appendChild(b); b.click(); b.remove(); });
+    await page.waitForSelector("dialog[open] #invShare");
+    const t = (await page.textContent("dialog[open] .inv-sheet")).replace(/\s+/g, " ");
+    ok(/2 of 3/.test(t) && /Each time 3 friends join Studyboard from it and come back another day, you get a month of Pro free/.test(t) && await page.evaluate(() => document.querySelectorAll(".inv-dot.on").length === 2), "with the old rule the sheet shows 2 of 3 dots and a month for the inviter: " + t.slice(0, 300));
+    await ctx.close(); }
 
   // 4. What's New: once after an update for someone who used the app before, never for a brand-new student
   for (const w of [1100, 390]) {

@@ -7,7 +7,7 @@
       weakest topic is Shaky, Teach It Back's free check is offered for it instead (SBPREP.offerFor), never both on one day.
    2. Exam upsell (one of the free plan's five Pro moments, 99-pro-pace.js "up:exam"): an exam 5 to 10 days out, with this term's free
       exam ("one of each", PLAN.unlocked) already used on another one: "PHYS 101 Midterm in 7 days. This term's free exam went to your
-      CHEM 110 Quiz. With Pro, this one gets its forecast, a Mock Exam and a Last Look too." See Pro opens the sheet on the quarterly plan.
+      CHEM 110 Quiz. With Pro, this one gets its forecast, a Mock Exam and a Last Look too." See Pro opens the sheet on the yearly plan.
    (The new-term card and the Quick Check follow-up are gone: Pro is sold at the five moments only.)
    Never: on Pro or the free weeks, in a guest preview, in Exam Mode, within 2 days of the exam, or while the review prompt is keeping
    quiet (a free-plan limit, the paywall or the free weeks ending lately; see reviewQuiet in 01-helpers.js), or a day after a Pro
@@ -105,7 +105,7 @@
     }
     render();
     const e = state.tasks[id], c = e ? courseOf(e.courseId) : null, name = e ? [label(c), e.title].filter(Boolean).join(" ") : "this exam";
-    plan().openSheetPick(`${name}: with Pro it gets the Exam Day Forecast, Mock Exams and a Last Look, and so does every exam after it.`, "quarterly");
+    plan().openSheetPick(`${name}: with Pro it gets the Exam Day Forecast, Mock Exams and a Last Look, and so does every exam after it.`, "yearly");
   }
   function dismiss(kind, id){
     try { if (window.SBPACE) SBPACE.no(kind === "ex" ? "offer:quiz" : "up:exam"); } catch (e) {}
