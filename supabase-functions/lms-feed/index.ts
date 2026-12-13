@@ -38,9 +38,13 @@ export function hostOk(raw: unknown): string | null {
   } catch (_e) { return null; }
 }
 
+// lms "calendar": a calendar the student links in Calendar Sync (iCloud, Google, Outlook, a school or work calendar). Its path can
+// be anything, so only the address checks apply (https, a public host by name and by DNS, the same on every redirect).
+export const CALENDAR = "calendar";
 export function feedOk(raw: unknown, lms?: unknown): string | null {
   const href = hostOk(String(raw || "").trim().replace(/^webcals?:\/\//i, "https://"));
   if (!href) return null;
+  if (lms === CALENDAR) return href;
   const u = new URL(href);
   const pats = typeof lms === "string" && PATHS[lms] ? [PATHS[lms]] : Object.values(PATHS);
   return pats.some(rx => rx.test(u.pathname)) ? href : null;
@@ -187,6 +191,8 @@ export async function handle(req: Request, deps: Partial<Deps> = {}): Promise<Re
   catch (_e) { return json({ error: "bad-request" }, 400); }
   const href = feedOk(body && body.url, body && body.lms);
   if (!href) return json({ error: "bad-url" }, 400);
+  // (a linked calendar shares the school sites' hourly count: 60 reads an hour for the account)
+  const kind = body && body.lms === CALENDAR ? CALENDAR : undefined;
   if (!(await d.limiter(req))) return json({ error: "rate-limited" }, 429);
   const lastHash = typeof body.hash === "string" ? body.hash.slice(0, 64) : "";
   const lastTag = typeof body.etag === "string" ? body.etag.slice(0, 200) : "";
@@ -203,7 +209,7 @@ export async function handle(req: Request, deps: Partial<Deps> = {}): Promise<Re
       try { await r.body?.cancel(); } catch (_e) { }
       if (!loc || hop >= MAX_HOPS) return json({ error: "fetch" }, 200);
       let next: string | null = null;
-      try { next = await hopOk(new URL(loc, cur).href, d); } catch (_e) { next = null; }
+      try { next = await hopOk(new URL(loc, cur).href, d, kind); } catch (_e) { next = null; }
       if (!next) return json({ error: "bad-url" }, 200);
       cur = next;
       r = await d.fetch(cur, { headers, redirect: "manual", signal: ctl.signal });

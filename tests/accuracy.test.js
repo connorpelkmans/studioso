@@ -187,4 +187,13 @@ const done = (o) => Object.assign({id: "t" + Math.random(), type: "Assignment", 
   const w = A.weekOf("2026-10-11");
   ok(w.from === "2026-10-05" && w.to === "2026-10-11" && A.weekOf("2026-10-05").from === "2026-10-05", "a week is Monday to Sunday: " + JSON.stringify(w));
 }
+{ // A partial timer (stopped before half the estimate) is a floor: it counts only where it says more than the rest of the history
+  const full = [1, 1.1, 0.9, 1].map(r => ({r, w: 1, g: "write", kk: "essay", c: "", at: 0, lb: false}));
+  const lowPart = {r: 0.3, w: 0.5, g: "write", kk: "essay", c: "", at: 0, lb: true}, highPart = {r: 1.8, w: 0.5, g: "write", kk: "essay", c: "", at: 0, lb: true};
+  const f0 = A.paceFit(full, "write", "essay", "").f;
+  const lo = A.floors(full.concat([lowPart])), hi = A.floors(full.concat([highPart]));
+  ok(lo.length === 4 && A.paceFit(lo, "write", "essay", "").f === f0, "a 30% partial timer below the learned pace adds nothing (a forgotten timer isn't speed)");
+  ok(hi.length === 5 && hi.every(x => !x.lb) && A.paceFit(hi, "write", "essay", "").f > f0, "a partial timer already past the learned pace counts: the work took at least that long");
+  ok(A.floors([highPart]).length === 1 && A.floors([lowPart]).length === 0, "with no full times yet, a partial time above the usual counts, one below it does not");
+}
 console.log(`accuracy: ${n} checks passed`);

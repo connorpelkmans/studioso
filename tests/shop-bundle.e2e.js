@@ -70,7 +70,7 @@ const CFG = {rows: {paywall: true, item_purchases: true, plus_plan: true, prices
     await page.evaluate(th => { const b = document.createElement("button"); b.dataset.act = "sbh-try"; b.dataset.kind = "skin"; b.dataset.id = th; document.body.appendChild(b); b.click(); b.remove(); }, pick.th);
     await page.waitForSelector(".sbh-look", {timeout: 10000});
     const slots = await page.$$eval(".sbh-slot-t em", e => e.map(x => x.textContent));
-    ok(/^Theme,(Companion|All \d+ Companions),Flashcard Style,(Pin|All \d+ Pins),Concept Map Style$/.test(slots.join()), "Build Your Look has five slots, no stickers or note shapes: " + slots.join());
+    ok(/^Theme,(Companion|All \d+ Companions),Signature Set,Flashcard Style,(Pin|All \d+ Pins),Concept Map Style$/.test(slots.join()), "Build Your Look has six slots (a Signature Set with the companion), no stickers or note shapes: " + slots.join());
     await page.click('[data-act="sbh-slot"][data-id="cm"]');
     await page.click(`[data-act="sbh-pick"][data-slot="cm"][data-id="${pick.cm}"]`);
     await page.waitForSelector('[data-act="sbh-bundle"]', {timeout: 5000});
