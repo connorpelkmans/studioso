@@ -187,7 +187,7 @@ let XE_CACHE = {k: "", m: {}};
 // The words of a practice quiz (its title, what it was made from, and its questions), to match it to an exam's topics
 const quizText = qz => [qz.title, ...(qz.sources || []), ...(qz.questions || []).map(q => Object.values(q || {}).filter(v => typeof v === "string").join(" "))].join(" ");
 // The results of a set of quizzes, newest first: [{at, score, total}]
-const quizResults = list => list.flatMap(qz => (qz.results || []).filter(r => r && Number(r.total) > 0 && Number(r.at) > 0));
+const quizResults = list => list.flatMap(qz => (qz.results || []).filter(r => r && Number(r.total) > 0 && Number(r.at) > 0).map(r => r.qz ? r : Object.assign({qz: qz.id}, r)));
 // What the AI's deck choice for an exam was based on: the course's decks and the exam's instructions (a change in either retires it)
 const xrAiSig = ex => decksArr().filter(d => d.courseId && d.courseId === ex.courseId).map(d => d.id).sort().join(",") + "|" + String(ex.notes || "").length;
 const xrAiDecks = ex => { const a = ex.aiDecks; return a && Array.isArray(a.ids) && a.ids.length && typeof autoPlanOn === "function" && autoPlanOn() && Date.now() - (Number(a.at) || 0) < 21 * 864e5 && a.sig === xrAiSig(ex) ? a.ids : null; };
@@ -265,11 +265,11 @@ function examReadiness(t){
   if (!t || !MILESTONE(t.type)) return null;
   const today = todayISO(), k = today + "|" + (typeof state !== "undefined" ? state.updated || 0 : 0);
   if (XR_CACHE.k !== k) XR_CACHE = {k, m: {}};
-  const ck = [t.id, t.pct, t.aiPrep && t.aiPrep.at, t.aiDecks && t.aiDecks.at, typeof autoPlanOn === "function" && autoPlanOn(), t.status, t.courseId, (t.readyDecks || []).join(","), JSON.stringify(t.readyCards || ""), (t.notes || "").length].join("|");
+  const ck = [t.id, t.pct, t.pctAt, t.aiPrep && t.aiPrep.at, t.aiDecks && t.aiDecks.at, typeof autoPlanOn === "function" && autoPlanOn(), t.status, t.courseId, (t.readyDecks || []).join(","), JSON.stringify(t.readyCards || ""), (t.notes || "").length].join("|");
   if (t.id && XR_CACHE.m[ck]) return XR_CACHE.m[ck];
   const self = Number(t.pct) > 0 ? Math.max(0, Math.min(100, Math.round(Number(t.pct)))) : null;
   const parts = {}, ws = [];
-  let n = 0;
+  let n = 0, nQ = 0, evAt = 0;
   // A prep plan's readiness already weighs its sessions, linked flashcards and quiz scores
   const ps = t.id ? allTasks().filter(x => x.prepFor === t.id) : [];
   const plan = ps.length && t.prep && window.SBPREP ? SBPREP.pct(t) : null;
@@ -277,22 +277,59 @@ function examReadiness(t){
   else {
     const ev = examEvidence(t), decks = ev.decks, cards = ev.cards, seen = cards.filter(c => c.seen > 0).length;
     parts.how = ev.how; parts.prev = ev.prev || "";
-    if (cards.length >= 5 && seen >= Math.min(10, cards.length)) { parts.cards = typeof DR !== "undefined" ? DR.deck(cards, today) : null; parts.cardsSeen = seen; parts.cardsAll = cards.length; if (parts.cards != null) { ws.push([parts.cards, 1]); n += seen; } }
+    if (cards.length >= 5 && seen >= Math.min(10, cards.length)) { parts.cards = typeof DR !== "undefined" ? DR.deck(cards, today) : null; parts.cardsSeen = seen; parts.cardsAll = cards.length; if (parts.cards != null) { ws.push([parts.cards, 1]); n += seen; cards.forEach(c => { const a = c.seen > 0 && /^\d{4}-\d{2}-\d{2}$/.test(c.last || "") ? new Date(c.last + "T12:00").getTime() : 0; if (a > evAt) evAt = a; }); } }
     const since = Date.now() - XR_DAYS * 864e5;
     // practice quizzes: from the exam's flashcards, and quizzes made from slides, notes or your own questions in its course
-    const qs = (ev.quiz || []).filter(q => Number(q.at) >= since).sort((a, b) => b.at - a.at).slice(0, 5);
-    if (qs.length) { parts.quiz = Math.round(qs.reduce((s2, q) => s2 + Number(q.score) / Number(q.total), 0) / qs.length * 100); parts.quizN = qs.length; ws.push([parts.quiz, 1.5]); n += qs.reduce((s2, q) => s2 + Math.min(12, Math.max(4, Number(q.total) || 6)), 0); }
+    // (a quiz taken again counts once, its first try: a retake mostly shows you remember those questions. A quiz is known by its
+    // id; a quiz from a deck's cards, by its deck and day)
+    const seenQ = new Set(), firstTry = (ev.quiz || []).slice().sort((a, b) => a.at - b.at).filter(q => {
+      const k = q.qz ? "q:" + q.qz : q.deck ? "d:" + q.deck + ":" + new Date(Number(q.at)).toDateString() : "";
+      if (!k) return true; if (seenQ.has(k)) return false; seenQ.add(k); return true;
+    });
+    const qs = firstTry.filter(q => Number(q.at) >= since).sort((a, b) => b.at - a.at).slice(0, 5);
+    if (qs.length) { parts.quiz = Math.round(qs.reduce((s2, q) => s2 + Number(q.score) / Number(q.total), 0) / qs.length * 100); parts.quizN = qs.length; ws.push([parts.quiz, 1.5]); qs.forEach(q => { if (Number(q.at) > evAt) evAt = Number(q.at); }); nQ = qs.reduce((s2, q) => s2 + Math.min(12, Math.max(4, Number(q.total) || 6)), 0); n += nQ; }
     const ai = typeof autoPlanOn === "function" && autoPlanOn() && t.status !== "done" && t.aiPrep && autoFresh(t.aiPrep, 4) ? t.aiPrep : null;
-    if (ai) { parts.ai = Math.round(Number(ai.pct) || 0); ws.push([parts.ai, 1]); n += 10; }
+    if (ai) { parts.ai = Math.round(Number(ai.pct) || 0); ws.push([parts.ai, 1]); n += 10; if (Number(ai.at) > evAt) evAt = Number(ai.at); }
   }
   const measured = parts.plan != null ? parts.plan : ws.length ? Math.round(ws.reduce((s2, w) => s2 + w[0] * w[1], 0) / ws.reduce((s2, w) => s2 + w[1], 0)) : null;
   const conf = measured == null ? 0 : Math.min(1, n / XR_FULL);
   const pct = measured == null ? self : self == null ? measured : Math.round(conf * measured + (1 - conf) * self);
   const gap = measured != null && self != null && n >= 10 && Math.abs(self - measured) >= XR_GAP ? self - measured : 0;
   const from = measured == null ? (self == null ? "none" : "feel") : conf >= 0.999 || self == null ? "results" : "both";
-  const out = {pct, measured, self, conf, from, gap, parts, n};
+  // when the evidence was last read (study logged after it is on top of what it shows); unknown if the self-rating has no date
+  const at = parts.plan != null || measured == null && self == null ? 0 : self != null && !(Number(t.pctAt) > 0) ? 0 : Math.max(evAt, self != null ? Number(t.pctAt) : 0);
+  const rp = {measured, self, parts, nQ}, out = {pct, measured, self, conf, from, gap, parts, n, at, rp, plan: readyForPlan(rp)};
   if (t.id) XR_CACHE.m[ck] = out;
   return out;
+}
+/* How far readiness moves the study still to plan: the share of the exam's study it counts as done (up to 1), or as missing
+   (down to -0.2: a little more study). b is the share that study logged before the evidence would count for on its own.
+   The study an exam is given (effortOf) is what a typical student needs, and a typical student isn't starting from nothing: they
+   have been to class, and a practice quiz taken cold scores well above zero. So readiness is read against that typical start
+   (READY_START), moved up by the study logged (each hour logged is an hour done), and the evidence then pulls that expectation
+   toward what it shows, by how much there is to go on, since a score is a noisy reading of what you know:
+   - quizzes by their questions (first tries; see examReadiness), flashcards by half the cards studied (they test recall, not
+     the exam's problems): weight n / (n + 10), never above 0.9 (a quiz never covers all of an exam)
+   - how ready you feel weighs 0.5: it often reflects study the app never saw, but students tend to rate themselves above
+     what their marks show (Dunlosky & Rawson 2012)
+   For a 9-hour midterm with nothing logged: one 5-question quiz at 5/5 takes about a third off; one 10-question quiz at 9/10,
+   about 4 hours; feeling 80% ready, about a third; a deck known well and three quizzes at 85%, two thirds; a quiz at 3/10
+   adds a little. Feeling 100% ready is taken as done, unless quizzes or flashcards say under 75%. Study logged after the
+   evidence comes off on top of it (examStudyTasks). An Exam Prep plan's readiness is
+   its own. Tested against simulated students in DO-THIS-NEXT-REVIEW.md section 8. */
+const READY_START = 0.3;
+function readyForPlan(r, b){
+  b = Math.max(0, Math.min(1, Number(b) || 0));
+  if (!r) return b;
+  if (r.parts && r.parts.plan != null) return Math.max(b, (r.measured || 0) / 100);
+  // (set to 100% is "I'm done preparing", like ticking it off: kept, unless results measured clearly say otherwise)
+  if (r.self >= 100 && !(r.measured != null && r.measured < 75)) return 1;
+  const p = r.parts || {}, nC = p.cards != null ? Math.min(40, Number(p.cardsSeen) || 0) / 2 : 0, nM = nC + (r.nQ || 0) + (p.ai != null ? 8 : 0);
+  const wM = r.measured == null ? 0 : Math.min(0.9, nM / (nM + 10)), wF = r.self == null ? 0 : 0.5;
+  if (!(wM + wF > 0)) return b;
+  const e = (wM * (r.measured || 0) + wF * (r.self || 0)) / (wM + wF) / 100, W = 1 - (1 - wM) * (1 - wF);
+  const R0 = READY_START + (1 - READY_START) * b, read = R0 + W * (e - R0);
+  return Math.max(-0.2, Math.min(1, (read - READY_START) / (1 - READY_START)));
 }
 // What the measured readiness is made of, in words
 function readinessSource(r){
