@@ -65,6 +65,14 @@ update public.studyboard_config
 set value = (value - 'storeSemester') || '{"quarterly": "$11.99", "semester": ""}'::jsonb, updated_at = now()
 where key = 'prices' and not (value ? 'quarterly');
 
+-- Pro monthly went from $4.99 to $6.99 and quarterly from $11.99 to $16.99 (yearly stays $44.99). Only rows still on the old
+-- prices change. Their Stripe price ids go in the STRIPE_PRICE_MONTHLY and STRIPE_PRICE_QUARTERLY secrets, or in stripe_prices
+-- ("monthly", "quarterly"), which create-checkout and billing-webhook read ahead of the secrets (PRO-PLANS-GUIDE.md).
+update public.studyboard_config set value = jsonb_set(value, '{monthly}', '"$6.99"'), updated_at = now()
+where key = 'prices' and value ->> 'monthly' = '$4.99';
+update public.studyboard_config set value = jsonb_set(value, '{quarterly}', '"$16.99"'), updated_at = now()
+where key = 'prices' and value ->> 'quarterly' = '$11.99';
+
 -- Pro cloud file storage went from 10 GB to 5 GB
 update public.studyboard_config set value = jsonb_set(value, '{pro,fileMB}', '5120'), updated_at = now()
   where key = 'limits' and value #> '{pro,fileMB}' = '10240'::jsonb;

@@ -25,7 +25,7 @@ window.__sbPlanObj = () => PLAN;
       pro: {devices: Infinity, fileMB: 5120, dataMB: 250, groupMembers: 100, groupMsgDays: null, cloudBackupDays: 30}
     },
     // yearlyIntro (the yearly plan's first year at a lower price) only ever comes from the server's prices, never from here
-    prices: {monthly: "$4.99", quarterly: "$11.99", yearly: "$44.99", trialDays: 14, checkoutTrialDays: 0},
+    prices: {monthly: "$6.99", quarterly: "$16.99", yearly: "$44.99", trialDays: 14, checkoutTrialDays: 0},
     checkout_url_monthly: "", checkout_url_quarterly: "", checkout_url_yearly: "", manage_url: "", site_url: "",
     app_trial: false,
     item_purchases: false,
