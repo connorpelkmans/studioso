@@ -163,7 +163,8 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       const ratioAfter = await page.evaluate(() => window.__sbAcc.memo().S.filter(s => s.src === "feel").length);
       ok(ratioAfter === 1, "and feeds the ratios as a lighter-weight sample");
       await board(page); await finish("t3"); await page.waitForTimeout(400);
-      ok(await page.evaluate(() => document.querySelector("#accChip").hidden), "never asked twice in a row");
+      ok(await page.evaluate(() => !document.querySelector("#accChip").hidden && window.__sbAcc.chip().id === "t3"), "while your pace is still being learned (under 12 measured tasks) it asks after every finish");
+      ok(/Planned/.test(await page.textContent("#accChip")), "the question shows the planned time it's measured against");
       await board(page); await finish("t4"); await page.waitForSelector("#accChip:not([hidden]) [data-act=acc-exact]");
       await page.click('#accChip [data-act="acc-exact"]'); await page.fill("#accExact", "1h 30m"); await page.click('#accChip [data-act="acc-exact-save"]'); await page.waitForTimeout(250);
       const t4 = await task(page, "t4"); ok(t4.actualMin === 90, "an exact time is stored as actualMin: " + t4.actualMin);
@@ -173,6 +174,17 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       ok((await page.evaluate(() => window.__asked.join())) === "false,false,true", "after repeated dismissals it skips two completions before asking again: " + (await page.evaluate(() => window.__asked.join())));
       await page.click('#accChip [data-act="acc-dismiss"]');
       ok(await page.evaluate(() => { const a = JSON.parse(localStorage.getItem("studyboard:acc:ask")); return a.streak === 4 && a.skip === 6; }), "each dismissal backs off further");
+      // with 12 or more measured tasks, every other finish
+      const alt = await page.evaluate(() => {
+        const st = window.__sbAcc.state(), A = window.__sbAcc, ts = Object.values(st.tasks), base = Date.now() - 30 * 864e5;
+        for (let i = 0; i < 12; i++) st.tasks["m" + i] = Object.assign({}, ts[0], {id: "m" + i, title: "Measured " + i, type: "Assignment", status: "done", hours: null, pages: null, actualMin: 60, focusMin: 0, feel: null, checklist: [], created: base, doneAt: base + i * 3600e3});
+        st.updated = (st.updated || 0) + 1; A.memo();
+        localStorage.setItem("studyboard:acc:ask", JSON.stringify({askedLast: false, streak: 0, skip: 0}));
+        const seen = [];
+        ["y1", "y2", "y3"].forEach((id, i) => { const c0 = A.chip(); A.maybeAskTook({id, title: "Y " + i, type: "Assignment", hours: 1, status: "done", doneAt: Date.now(), created: Date.now() - 864e5}, 1); const c = A.chip(); seen.push(!!c && c !== c0 && c.id === id); });
+        return {n: A.memo().P.length, seen: seen.join()};
+      });
+      ok(alt.n >= 12 && alt.seen === "true,false,true", "once 12 tasks are measured it asks every other time: " + JSON.stringify(alt));
 
       // SBTIME
       const sb = await page.evaluate(() => { const d = new Date(), t = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, s = SBTIME.minutesByDay(t, t), c = SBTIME.minutesByCourse(t, t), w = [...SBTIME.workedDays(t, t)]; return {s, c, w, t}; });
