@@ -12,11 +12,11 @@ const INK = '#2B2233';
 // ---------- characters ----------
 function raw(id) { return fs.readFileSync(D + 'comp/' + id + '.svg', 'utf8'); }
 const {cheer} = require("./companion-cheer");
-// Mochi does the big cheer, Hoot and Packy wave. Mochi raises one arm (reach) by default:
-// MOCHI=pump for a fist pump, MOCHI=both for both arms up; add "pom" for a pom-pom, "squeeze" for > < eyes
+// Mochi does the big cheer, Hoot and Packy wave. Mochi throws both arms up (hooray), tilted a little, by default:
+// MOCHI=reach for one arm up, MOCHI=pump for a fist pump; add "pom" for pom-poms, "squeeze" for > < eyes
 const M = process.env.MOCHI || "";
-const MARM = M.includes("both") ? {limbs: "hooray"} : {limbs: "upR", arm: M.includes("pump") ? "pump" : "hooray"};
-const MROT = M.includes("both") ? 0 : M.includes("pump") ? -6 : 7;
+const MARM = M.includes("reach") ? {limbs: "upR", arm: "hooray"} : M.includes("pump") ? {limbs: "upR", arm: "pump"} : {limbs: "hooray"};
+const MROT = M.includes("pump") ? -6 : 6;
 const POSE = [{limbs: "waveL", mouth: "smile"}, {...MARM, flare: true, eyes: M.includes("squeeze") ? "squeeze" : "happy", pom: M.includes("pom") ? "#FFE45C" : ""}, {limbs: "waveR", mouth: "smile"}];
 const hoot = () => cheer("plain-owl", POSE[0]), mochi = () => cheer("plain-mochi", POSE[1]), packy = () => cheer("plain-packy", POSE[2]);
 // a character in a box of size s, feet (y=111 of the 120 viewBox) at (cx, feet), optional tilt/stretch
@@ -270,10 +270,107 @@ function grid5() {
   return page(bg, `${deco}${trio({sh: .3, shc: '8,30,90'})}${logoImg(LOGO_W, 'filter:drop-shadow(0 8px 0 rgba(14,42,86,.35))')}`);
 }
 
+// ================= More backgrounds =================
+const blueGrid = (a = .07, b = .14) => `${gridLines(GS / 2, `rgba(255,255,255,${a})`, 2, gx0 % (GS / 2))}${gridLines(GS * 2, `rgba(255,255,255,${b})`, 3, gx0 % (GS * 2))}`;
+const sparkles = () => `${star4(CX - 330, 700, 26, '#FFE45C')}${star4(CX + 340, 720, 20, '#fff')}${star4(CX + 290, 1010, 15, '#FFE45C')}${star4(CX - 300, 1000, 13, '#fff')}`;
+
+// B6 Paper planes: white planes loop across the grid trailing dashed lines
+function bg6() {
+  const plane = (x, y, s, r) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="M0 0L-120 -40L-86 0Z" fill="#fff" stroke="#0E2A56" stroke-width="5" stroke-linejoin="round"/><path d="M0 0L-86 0L-120 40Z" fill="#D6E6FF" stroke="#0E2A56" stroke-width="5" stroke-linejoin="round"/><path d="M0 0L-86 0L-100 16Z" fill="#B3CDF5" stroke="#0E2A56" stroke-width="4" stroke-linejoin="round"/></g>`;
+  const trail = d => `<path d="${d}" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="7" stroke-dasharray="4 22" stroke-linecap="round"/>`;
+  const bg = `background:radial-gradient(1700px 1000px at ${CX}px 880px,#2C78EE 0%,#1F62D3 45%,#16479E 100%)`;
+  const deco = svgLayer(`${blueGrid()}
+    ${trail('M-60 1350C300 1250 420 1000 300 900C180 800 60 980 230 1040C420 1110 700 900 860 760')}${plane(860, 760, 1.7, -38)}
+    ${trail('M3920 1450C3600 1380 3500 1220 3600 1120C3700 1020 3820 1160 3680 1220C3500 1300 3260 1180 3120 1010')}${plane(3120, 1010, 1.6, -130)}
+    ${trail('M-40 280C400 360 700 160 1000 240C1150 280 1200 340 1260 380')}${plane(1260, 380, 1.4, 32)}
+    ${trail('M3900 220C3500 120 3200 330 2900 300C2800 290 2700 260 2620 230')}${plane(2620, 230, 1.35, 200)}
+    ${sparkles()}`);
+  return page(bg, `${deco}${trio({sh: .3, shc: '8,30,90'})}${logoImg(LOGO_W, 'filter:drop-shadow(0 8px 0 rgba(14,42,86,.3))')}`);
+}
+
+// B7 Constellations: study things drawn in the stars (a cap, a pencil, a light bulb, a book, a star)
+function bg7() {
+  seed = 71;
+  const con = (pts, lines, ox, oy, s) => { const P = pts.map(([x, y]) => [ox + x * s, oy + y * s]);
+    return `<path d="${lines.map(l => 'M' + l.map(i => P[i].join(' ')).join('L')).join('')}" stroke="rgba(190,220,255,.55)" stroke-width="4" fill="none" stroke-linejoin="round"/>` +
+      P.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 7 : 10}" fill="#fff"/><circle cx="${x}" cy="${y}" r="${i % 3 ? 16 : 22}" fill="#BFE0FF" opacity=".18"/>`).join(''); };
+  const cap = con([[0, 40], [100, 0], [200, 40], [100, 80], [50, 60], [50, 110], [150, 110], [150, 60], [200, 40], [205, 120]], [[0, 1, 2, 3, 0], [4, 5, 6, 7], [8, 9]], 260, 300, 2.3);
+  const pencil = con([[0, 0], [40, -20], [260, 70], [240, 110], [0, 0], [300, 120], [240, 110]], [[0, 1, 2, 3, 0], [2, 5, 3]], 2900, 200, 2.2);
+  const bulb = con([[60, 0], [110, 20], [120, 70], [95, 110], [95, 140], [25, 140], [25, 110], [0, 70], [10, 20]], [[0, 1, 2, 3, 4, 5, 6, 7, 8, 0], [3, 6]], 3260, 860, 2.6);
+  const book = con([[0, 20], [110, 0], [220, 20], [220, 130], [110, 110], [0, 130]], [[0, 1, 2, 3, 4, 5, 0], [1, 4]], 200, 1000, 2.4);
+  let st5 = []; for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 4 * Math.PI / 5; st5.push([Math.cos(a) * 80, Math.sin(a) * 80]); }
+  const star = con(st5, [[0, 1, 2, 3, 4, 0]], 1250, 250, 1.4);
+  let dust = ''; for (let i = 0; i < 160; i++) { const x = rr(0, W), y = rr(0, H); if (x > LOGO.left - 80 && x < LOGO.left + LOGO.w + 80 && y > LOGO.top - 60 && y < LOGO.top + LOGO.h + 60) continue; dust += `<circle cx="${x}" cy="${y}" r="${rr(1.5, 4)}" fill="#fff" opacity="${rr(.25, .8).toFixed(2)}"/>`; }
+  const bg = `background:radial-gradient(1600px 900px at ${CX}px 900px,#1F4C9C 0%,#12306A 50%,#081A3E 100%)`;
+  const deco = svgLayer(`${gridLines(GS * 2, 'rgba(143,193,255,.06)', 2, gx0 % (GS * 2))}${dust}${cap}${pencil}${bulb}${book}${star}${sparkles()}`);
+  return page(bg, `${deco}${trio({sh: .5, shc: '0,5,25'})}${logoImg(LOGO_W, 'filter:drop-shadow(0 0 28px rgba(143,193,255,.45))')}`);
+}
+
+// B8 Cloud nine: a bright sky, the trio standing on a cloud bank, soft sun rays
+function bg8() {
+  const cloud = (x, y, w, op = 1, fill = '#fff') => { const h = w * .42; return `<g opacity="${op}"><ellipse cx="${x}" cy="${y}" rx="${w / 2}" ry="${h * .45}" fill="${fill}"/><circle cx="${x - w * .2}" cy="${y - h * .3}" r="${h * .5}" fill="${fill}"/><circle cx="${x + w * .12}" cy="${y - h * .45}" r="${h * .62}" fill="${fill}"/><circle cx="${x + w * .33}" cy="${y - h * .15}" r="${h * .38}" fill="${fill}"/></g>`; };
+  let rays = ''; for (let i = 0; i < 18; i++) { const a1 = Math.PI + i / 18 * Math.PI, a2 = a1 + Math.PI / 36, R = 2600, c = [CX, 1150];
+    rays += `<path d="M${c[0]} ${c[1]}L${c[0] + Math.cos(a1) * R} ${c[1] + Math.sin(a1) * R}L${c[0] + Math.cos(a2) * R} ${c[1] + Math.sin(a2) * R}Z" fill="#fff" opacity=".09"/>`; }
+  let bank = ''; for (let i = 0; i < 15; i++) { const x = HX - 520 + i * 95, r = 90 + (i % 3) * 30; bank += `<circle cx="${x}" cy="${G + 70 - (i % 2) * 20}" r="${r}" fill="#fff"/>`; }
+  const bankShade = bank.replace(/fill="#fff"/g, 'fill="#CFE2FF"').replace(/cy="([\d.]+)"/g, (m, y) => `cy="${+y + 22}"`);
+  const bg = `background:linear-gradient(180deg,#3E8BFF 0%,#5FA2FF 55%,#9CC8FF 100%)`;
+  const deco = svgLayer(`${rays}${blueGrid(.07, .12)}
+    ${cloud(380, 420, 520, .9)}${cloud(3420, 360, 600, .9)}${cloud(900, 260, 300, .7)}${cloud(2960, 640, 340, .75)}${cloud(220, 1300, 640, .95)}${cloud(3620, 1260, 700, .95)}
+    ${bankShade}${bank}${sparkles()}`);
+  return page(bg, `${deco}${trio({sh: .18, shc: '60,110,200'})}${logoImg(LOGO_W, 'filter:drop-shadow(0 8px 0 rgba(31,95,210,.45))')}`);
+}
+
+// B9 Doodle wallpaper: school doodles in white line, tiled on navy, quiet behind the trio
+function bg9() {
+  seed = 93;
+  const sw = 'stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"';
+  const D = [
+    `<path d="M-40 30L20 -30L40 -10L-20 50Z M20 -30L30 -40L50 -20L40 -10 M-40 30L-48 58L-20 50" ${sw}/>`, // pencil
+    `<path d="M-46 -30Q-23 -40 0 -30Q23 -40 46 -30V34Q23 24 0 34Q-23 24 -46 34Z M0 -30V34" ${sw}/>`, // book
+    `<path d="M0 -44C24 -44 36 -26 36 -10C36 6 22 14 18 28H-18C-22 14 -36 6 -36 -10C-36 -26 -24 -44 0 -44Z M-14 38H14 M-10 48H10" ${sw}/>`, // bulb
+    `<path d="M0 -40L11 -13L40 -12L17 6L25 35L0 18L-25 35L-17 6L-40 -12L-11 -13Z" ${sw}/>`, // star
+    `<path d="M-50 -14L0 -36L50 -14L0 8Z M-28 -4V20Q0 34 28 20V-4 M50 -14V18" ${sw}/>`, // cap
+    `<ellipse cx="0" cy="0" rx="46" ry="16" ${sw}/><ellipse cx="0" cy="0" rx="46" ry="16" transform="rotate(60)" ${sw}/><ellipse cx="0" cy="0" rx="46" ry="16" transform="rotate(-60)" ${sw}/><circle r="6" fill="#fff"/>`, // atom
+    `<path d="M-50 -14H50V14H-50Z M-36 -14V0 M-22 -14V-4 M-8 -14V0 M6 -14V-4 M20 -14V0 M34 -14V-4" ${sw}/>`, // ruler
+    `<path d="M0 14C-22 0 -30 -14 -22 -26C-14 -36 -4 -30 0 -20C4 -30 14 -36 22 -26C30 -14 22 0 0 14Z" ${sw}/>`, // heart
+    `<rect x="-30" y="-30" width="60" height="60" rx="10" ${sw}/><path d="M-14 0L-3 11L16 -12" ${sw}/>`, // check
+    `<path d="M-36 30Q-36 -36 0 -36Q36 -36 36 0Q36 30 6 30Q-14 30 -14 10Q-14 -10 6 -10" ${sw}/>`, // swirl
+  ];
+  let tiles = ''; const step = 230;
+  for (let y = 60, r = 0; y < H + 100; y += step, r++) for (let x = (r % 2) * step / 2 - 40; x < W + 100; x += step) {
+    const d = Math.hypot((x - CX) / 1.6, (y - 860));
+    const op = Math.min(.24, Math.max(0, (d - 420) / 1800));
+    if (op < .03) continue;
+    tiles += `<g transform="translate(${x + rr(-20, 20)} ${y + rr(-20, 20)}) rotate(${rr(-25, 25)}) scale(${rr(.85, 1.15)})" opacity="${op.toFixed(2)}">${pick(D)}</g>`;
+  }
+  const bg = `background:radial-gradient(1500px 900px at ${CX}px 880px,#2462C2 0%,#173F85 50%,#0E2A56 100%)`;
+  const deco = svgLayer(`${gridLines(GS, 'rgba(255,255,255,.04)', 2)}${tiles}${sparkles()}`);
+  return page(bg, `${deco}${trio({sh: .4, shc: '3,10,35'})}${logoImg(LOGO_W, 'filter:drop-shadow(0 10px 24px rgba(0,0,0,.35))')}`);
+}
+
+// B10 Orbit: a ringed planet, a moon and a little rocket circling the trio
+function bg10() {
+  seed = 101;
+  let stars = ''; for (let i = 0; i < 120; i++) { const x = rr(0, W), y = rr(0, H); if (x > LOGO.left - 80 && x < LOGO.left + LOGO.w + 80 && y > LOGO.top - 60 && y < LOGO.top + LOGO.h + 60) continue; stars += `<circle cx="${x}" cy="${y}" r="${rr(1.5, 4.5)}" fill="#fff" opacity="${rr(.3, .9).toFixed(2)}"/>`; }
+  const O = {cx: CX, cy: 930, rx: 900, ry: 250};
+  const onO = t => [O.cx + Math.cos(t) * O.rx, O.cy + Math.sin(t) * O.ry];
+  const [rx, ry] = onO(Math.PI * 1.08), [px, py] = onO(-0.15);
+  const rocket = `<g transform="translate(${rx} ${ry}) rotate(-78) scale(2.1)"><path d="M0 -60C22 -40 26 -6 18 30H-18C-26 -6 -22 -40 0 -60Z" fill="#fff" stroke="#0E2A56" stroke-width="6" stroke-linejoin="round"/><circle cy="-14" r="11" fill="#8FC1FF" stroke="#0E2A56" stroke-width="5"/><path d="M-18 6L-34 34L-16 30Z M18 6L34 34L16 30Z" fill="#FF8D7A" stroke="#0E2A56" stroke-width="5" stroke-linejoin="round"/><path d="M-10 32Q0 70 10 32Z" fill="#FFE45C" stroke="#FF9F5A" stroke-width="4" stroke-linejoin="round"/></g>`;
+  const ringHalf = (x, y, r, front) => `<path d="M${x - r * 1.7} ${y}A${r * 1.7} ${r * .38} 0 0 ${front ? 0 : 1} ${x + r * 1.7} ${y}" fill="none" stroke="#FFE45C" stroke-width="${r * .1}" stroke-linecap="round" transform="rotate(-16 ${x} ${y})"/>`;
+  const planet = (x, y, r, c1, c2, ring) => `<g>${ring ? ringHalf(x, y, r, false) : ''}<circle cx="${x}" cy="${y}" r="${r}" fill="${c1}"/><path d="M${x - r} ${y}A${r} ${r} 0 0 0 ${x + r} ${y}A${r} ${r * .6} 0 0 1 ${x - r} ${y}Z" fill="${c2}" opacity=".5"/>${ring ? ringHalf(x, y, r, true) : ''}</g>`;
+  const bg = `background:radial-gradient(1600px 900px at ${CX}px 900px,#2459B5 0%,#143579 50%,#0A1D45 100%)`;
+  const deco = svgLayer(`${gridLines(GS * 2, 'rgba(143,193,255,.06)', 2, gx0 % (GS * 2))}${stars}
+    ${planet(3330, 330, 190, '#7A4FD6', '#3E2780', true)}${planet(560, 300, 90, '#8FC1FF', '#3D6DB8', false)}${planet(3560, 1300, 60, '#6FD3A8', '#2D8E68', false)}
+    <ellipse cx="${O.cx}" cy="${O.cy}" rx="${O.rx}" ry="${O.ry}" fill="none" stroke="rgba(190,220,255,.5)" stroke-width="5" stroke-dasharray="16 18"/>
+    ${rocket}${planet(px, py, 60, '#FF8D7A', '#C24F3C', false)}${sparkles()}`);
+  return page(bg, `${deco}${trio({sh: .45, shc: '0,5,25'})}${logoImg(LOGO_W, 'filter:drop-shadow(0 10px 24px rgba(0,0,0,.35))')}`);
+}
+
 (async () => {
   const b = await chromium.launch();
   const all = {'concept-a-spotlight-night': conceptA, 'concept-b-sunny-notebook': conceptB, 'concept-c-pep-rally': conceptC,
-    'grid-1-blueprint': grid1, 'grid-2-retro-horizon': grid2, 'grid-3-ripple': grid3, 'grid-4-study-heatmap': grid4, 'grid-5-on-the-up': grid5};
+    'grid-1-blueprint': grid1, 'grid-2-retro-horizon': grid2, 'grid-3-ripple': grid3, 'grid-4-study-heatmap': grid4, 'grid-5-on-the-up': grid5,
+    'bg-6-paper-planes': bg6, 'bg-7-constellations': bg7, 'bg-8-cloud-nine': bg8, 'bg-9-doodle-wallpaper': bg9, 'bg-10-orbit': bg10};
   // ONLY=grid renders just the grid set
   const list = Object.fromEntries(Object.entries(all).filter(([k]) => !process.env.ONLY || k.startsWith(process.env.ONLY)).map(([k, f]) => [k, f()]));
   for (const [name, html] of Object.entries(list)) {
