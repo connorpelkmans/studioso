@@ -1,0 +1,54 @@
+{
+ "fit": "no",
+ "questions": [
+  {
+   "q": "How does the Na/K pump maintain the resting membrane potential?",
+   "source": "S1"
+  },
+  {
+   "q": "Why is the relative refractory period important for action potentials?",
+   "source": "S2"
+  },
+  {
+   "q": "How does saltatory conduction speed up an action potential?",
+   "source": "S3"
+  },
+  {
+   "q": "How does an EPSP make firing more likely?",
+   "source": "S4"
+  },
+  {
+   "q": "What causes depolarization during an action potential?",
+   "source": "S5"
+  },
+  {
+   "q": "How do temporal and spatial summation differ?",
+   "source": "S6"
+  },
+  {
+   "q": "What causes repolarization in an action potential?",
+   "source": "S7"
+  },
+  {
+   "q": "How does a chemical synapse work to pass a signal?",
+   "source": "S8"
+  },
+  {
+   "q": "How does myelin affect action potential conduction speed?",
+   "source": "S13"
+  },
+  {
+   "q": "Why is the axon hillock important for action potentials?",
+   "source": "S12"
+  }
+ ],
+ "_secs": 22,
+ "_usage": {
+  "completion_tokens": 341,
+  "prompt_tokens": 1228,
+  "total_tokens": 1569,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "fit": "yes",
+ "questions": [
+  {
+   "q": "How do you find the limiting reactant using the example 2Al + 3Cl2 -> 2AlCl3?",
+   "source": "S2"
+  },
+  {
+   "q": "If the actual product is 60g and theoretical is 65g, why can percent yield be over 100%?",
+   "source": "S5"
+  },
+  {
+   "q": "How do you calculate the excess reactant left over from the 2Al + 3Cl2 reaction?",
+   "source": "S9"
+  }
+ ],
+ "_secs": 11,
+ "_usage": {
+  "completion_tokens": 165,
+  "prompt_tokens": 995,
+  "total_tokens": 1160,
+  "prompt_tokens_details": {
+   "cached_tokens": 227
+  }
+ }
+}

@@ -1,0 +1,49 @@
+{
+ "questions": [
+  {
+   "q": "How did the Triangle Shirtwaist Fire lead to new factory safety laws in New York?",
+   "source": "S3"
+  },
+  {
+   "q": "What did the Supreme Court decision in Muller v. Oregon establish regarding women's work hours?",
+   "source": "S1"
+  },
+  {
+   "q": "How did Upton Sinclair's writing about meatpacking lead to new federal laws?",
+   "source": "S4"
+  },
+  {
+   "q": "In what ways did Jacob Riis's photographs show the conditions of New York tenements?",
+   "source": "S6"
+  },
+  {
+   "q": "How did Jane Addams' Hull House address the needs of immigrants in Chicago?",
+   "source": "S7"
+  },
+  {
+   "q": "How did the 16th and 17th Amendments change the federal government's role in taxation and elections?",
+   "source": "S2"
+  },
+  {
+   "q": "How did the split in the Republican Party affect the election of President Wilson?",
+   "source": "S5"
+  },
+  {
+   "q": "How did Progressive reformers' goals sometimes differ from the actual needs of immigrant workers?",
+   "source": "S9"
+  },
+  {
+   "q": "What was the purpose of the Federal Reserve Act regarding the money supply and banks?",
+   "source": "S8"
+  }
+ ],
+ "_secs": 22,
+ "_usage": {
+  "completion_tokens": 366,
+  "prompt_tokens": 1047,
+  "total_tokens": 1413,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

@@ -1,0 +1,54 @@
+{
+ "fit": "yes",
+ "questions": [
+  {
+   "q": "How do you find the limiting reactant using moles and coefficients?",
+   "source": "S1"
+  },
+  {
+   "q": "If 1.0 mol Al needs 1.5 mol Cl2, and you only have 1.0 mol Cl2, which reactant is limiting?",
+   "source": "S2"
+  },
+  {
+   "q": "What is the formula for percent yield?",
+   "source": "S3"
+  },
+  {
+   "q": "Why can percent yield sometimes be over 100%?",
+   "source": "S5"
+  },
+  {
+   "q": "How do you calculate the theoretical yield?",
+   "source": "S7"
+  },
+  {
+   "q": "What is the mole ratio used when finding the limiting reactant?",
+   "source": "S8"
+  },
+  {
+   "q": "How do you find the excess reactant left over?",
+   "source": "S9"
+  },
+  {
+   "q": "In the example, why was comparing grams directly wrong for finding the limiting reactant?",
+   "source": "S10"
+  },
+  {
+   "q": "How do you calculate molarity?",
+   "source": "S6"
+  },
+  {
+   "q": "How do you find the theoretical yield when using a limiting reactant?",
+   "source": "S7"
+  }
+ ],
+ "_secs": 23,
+ "_usage": {
+  "completion_tokens": 370,
+  "prompt_tokens": 1027,
+  "total_tokens": 1397,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

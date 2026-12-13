@@ -1,0 +1,54 @@
+{
+ "fit": "yes",
+ "questions": [
+  {
+   "q": "How does the role of calcium in contraction involve troponin and tropomyosin?",
+   "source": "S2"
+  },
+  {
+   "q": "Describe the effect on the H zone and I band during muscle contraction.",
+   "source": "S1"
+  },
+  {
+   "q": "What happens to the A band length when a sarcomere contracts?",
+   "source": "S1"
+  },
+  {
+   "q": "Explain the role of ATP in the process of muscle contraction.",
+   "source": "S5"
+  },
+  {
+   "q": "How does the presence of ATP after death relate to muscle stiffness during rigor mortis?",
+   "source": "S3"
+  },
+  {
+   "q": "What structure carries the action potential deep into the muscle fiber, and where is it located relative to the SR?",
+   "source": "S7"
+  },
+  {
+   "q": "How does the sliding filament theory explain the shortening of the sarcomere?",
+   "source": "S13"
+  },
+  {
+   "q": "How does the recruitment of motor units affect the force produced by a muscle?",
+   "source": "S10"
+  },
+  {
+   "q": "How does the action of acetylcholinesterase in myasthenia gravis cause muscle weakness?",
+   "source": "S11"
+  },
+  {
+   "q": "How does tetany differ from a single muscle twitch in terms of relaxation?",
+   "source": "S9"
+  }
+ ],
+ "_secs": 32,
+ "_usage": {
+  "completion_tokens": 393,
+  "prompt_tokens": 1271,
+  "total_tokens": 1664,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

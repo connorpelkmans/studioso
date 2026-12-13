@@ -46,6 +46,8 @@ const SBPOLICY = (() => {
     tune: {effort: "low", out: 4000, routine: true},
     estimate: {effort: "low", out: 3000, routine: true}, capture: {effort: "low", out: 4000, routine: true},
     weekly: {effort: "low", out: 2000, routine: true}, coach: {effort: "low", out: 3000, routine: true},
+    // The presentation review's notes check: which of each slide's note points the speaker made, in any words
+    "present-notes": {effort: "low", out: 3000, routine: true},
     "cards-light": {effort: "low", out: 10000, routine: true}, "quiz-light": {effort: "low", out: 10000, routine: true},
     "cases-light": {effort: "low", out: 10000, routine: true}, rewrite: {effort: "low", out: 9000, routine: true},
     // Reading an equation the student selected on screen, for the calculator

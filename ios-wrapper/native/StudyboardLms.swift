@@ -259,6 +259,54 @@ private class SBSafariPanel: UIView {
     }
 }
 
+// A page on a synced school site (a course's home page, from Open in Brightspace), shown with the same sign-in Sync uses,
+// so it opens on the page itself rather than the school's sign-in page. Links on it stay in this view (SBGuard).
+private class SBPageController: UIViewController {
+    let id: String, startURL: URL
+    let guardDelegate = SBGuard()
+    var webView: WKWebView!
+    let hostLabel = UILabel()
+
+    init(id: String, url: URL) {
+        self.id = id; self.startURL = url
+        super.init(nibName: nil, bundle: nil)
+        modalPresentationStyle = .fullScreen
+    }
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        let bar = UIView(); bar.translatesAutoresizingMaskIntoConstraints = false; bar.backgroundColor = .secondarySystemBackground
+        let done = UIButton(type: .system); done.setTitle("Done", for: .normal); done.titleLabel?.font = .preferredFont(forTextStyle: .headline)
+        done.translatesAutoresizingMaskIntoConstraints = false; done.addTarget(self, action: #selector(doneTapped), for: .touchUpInside)
+        let safari = UIButton(type: .system); safari.setTitle("Open in Safari", for: .normal)
+        safari.translatesAutoresizingMaskIntoConstraints = false; safari.addTarget(self, action: #selector(safariTapped), for: .touchUpInside)
+        hostLabel.translatesAutoresizingMaskIntoConstraints = false; hostLabel.font = .preferredFont(forTextStyle: .footnote); hostLabel.textColor = .secondaryLabel
+        hostLabel.lineBreakMode = .byTruncatingMiddle; hostLabel.textAlignment = .center; hostLabel.text = startURL.host
+        bar.addSubview(done); bar.addSubview(hostLabel); bar.addSubview(safari)
+        webView = WKWebView(frame: .zero, configuration: sbConfig(id))
+        webView.translatesAutoresizingMaskIntoConstraints = false
+        webView.allowsBackForwardNavigationGestures = true
+        webView.navigationDelegate = guardDelegate; webView.uiDelegate = guardDelegate
+        // a school that signs in with Google can't do it in here: that page goes to Safari instead
+        guardDelegate.onGoogle = { [weak self] in guard let self = self else { return }; sbOpenInSafari(self.startURL); self.dismiss(animated: true) }
+        view.addSubview(bar); view.addSubview(webView)
+        let g = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            bar.topAnchor.constraint(equalTo: g.topAnchor), bar.leadingAnchor.constraint(equalTo: view.leadingAnchor), bar.trailingAnchor.constraint(equalTo: view.trailingAnchor), bar.heightAnchor.constraint(equalToConstant: 44),
+            done.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 14), done.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
+            safari.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -14), safari.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
+            hostLabel.leadingAnchor.constraint(greaterThanOrEqualTo: done.trailingAnchor, constant: 12), hostLabel.trailingAnchor.constraint(lessThanOrEqualTo: safari.leadingAnchor, constant: -12),
+            hostLabel.centerXAnchor.constraint(equalTo: bar.centerXAnchor), hostLabel.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
+            webView.topAnchor.constraint(equalTo: bar.bottomAnchor), webView.leadingAnchor.constraint(equalTo: view.leadingAnchor), webView.trailingAnchor.constraint(equalTo: view.trailingAnchor), webView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+        webView.load(URLRequest(url: startURL))
+    }
+    @objc func doneTapped() { webView.stopLoading(); dismiss(animated: true) }
+    @objc func safariTapped() { sbOpenInSafari(webView.url ?? startURL) }
+}
+
 // The visible sign-in screen
 private class SBSignInController: UIViewController {
     let id: String, origin: String, startURL: URL, who: String
@@ -415,8 +463,26 @@ public class StudyboardLmsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "signOut", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "prefs", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "safariResult", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "safariResult", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openPage", returnType: CAPPluginReturnPromise)
     ]
+
+    // A page on a synced school site, opened with Sync's sign-in (SBPageController): {id, origin, url}, the url on that origin
+    @objc func openPage(_ call: CAPPluginCall) {
+        guard let c = checked(call) else { return }
+        DispatchQueue.main.async {
+            // a newer sign-in Safari handed over is put in place first
+            sbApplyNewerSnapshot(c.id, origin: c.origin) {
+                DispatchQueue.main.async {
+                    guard let top = self.bridge?.viewController else { return call.reject("no-view") }
+                    var shown: UIViewController = top
+                    while let next = shown.presentedViewController { shown = next }
+                    shown.present(SBPageController(id: c.id, url: c.url), animated: true)
+                    call.resolve(["ok": true])
+                }
+            }
+        }
+    }
 
     private func checked(_ call: CAPPluginCall) -> (id: String, origin: String, url: URL)? {
         guard let id = call.getString("id"), sbStoreIds[id] != nil,

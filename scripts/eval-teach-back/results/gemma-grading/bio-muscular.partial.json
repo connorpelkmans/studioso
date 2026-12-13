@@ -1,0 +1,46 @@
+{
+ "right": [
+  {
+   "point": "The filaments slide past each other so the sarcomere gets shorter, so the light bands get smaller.",
+   "source": "S1"
+  },
+  {
+   "point": "There's no ATP after death so the muscles get stiff.",
+   "source": "S4"
+  }
+ ],
+ "missed": [
+  {
+   "point": "The A band stays the same length during contraction.",
+   "kind": "missed",
+   "source": "S2",
+   "front": "What happens to the H zone and I band during contraction?",
+   "back": "Both get shorter; A band stays the same length."
+  },
+  {
+   "point": "Calcium binds to troponin, causing tropomyosin to move off myosin-binding sites on actin.",
+   "kind": "missed",
+   "source": "S3",
+   "front": "Role of Ca2+ in contraction",
+   "back": "binds troponin -> tropomyosin moves off myosin-binding sites on actin"
+  },
+  {
+   "point": "ATP is required for myosin to detach from actin.",
+   "kind": "missed",
+   "source": "S12",
+   "front": "ATP roles in contraction",
+   "back": "1) cocks myosin head 2) detaches myosin from actin 3) powers Ca2+ pump back into SR"
+  }
+ ],
+ "confidence": "ok",
+ "reason": "You correctly identified the sliding filament concept and rigor mortis, but missed key details about band lengths and the role of ATP.",
+ "_secs": 26,
+ "_usage": {
+  "completion_tokens": 389,
+  "prompt_tokens": 1481,
+  "total_tokens": 1870,
+  "prompt_tokens_details": {
+   "cached_tokens": 1350
+  }
+ }
+}

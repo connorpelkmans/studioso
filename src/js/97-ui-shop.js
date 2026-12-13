@@ -331,6 +331,9 @@
       if (chip) { S.f[tab] = chip.dataset.uiF; save(); apply(body, tab); body.scrollTop = 0; return; }
       const sb = e.target.closest(".ui-sec-btn");
       if (sb) { const sec = sb.closest(".ui-sec"), open = sb.getAttribute("aria-expanded") !== "true"; S.c[sec.dataset.key] = open ? 1 : 0; save(); setOpen(sec, open); return; }
+      // tapping a tile (its picture or name, not one of its buttons) does what its button does: Use, or Unlock
+      const tl = e.target.closest(".shop-tile");
+      if (tl && !e.target.closest("button, a, input, select, label, [data-act]")) { const tb = tl.querySelector(':scope > .btn[data-act="shop-use"], :scope > .btn[data-act="shop-unlock"]'); if (tb && !tb.disabled) { tb.click(); return; } }
       const more = e.target.closest(".ui-col-more");
       if (more) { const card = more.closest(".ui-col"); const open = !card.classList.contains("open"); body.querySelectorAll(".ui-col.open").forEach(c => { if (c !== card) showAll(c, false); }); showAll(card, open); openCol = open ? card.dataset.theme : ""; if (open) card.scrollIntoView({block: "nearest", behavior: "smooth"}); }
     });

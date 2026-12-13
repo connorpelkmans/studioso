@@ -1,0 +1,49 @@
+{
+ "right": [
+  {
+   "point": "The mole ratio is determined by the coefficients from the balanced equation.",
+   "source": "S9"
+  }
+ ],
+ "missed": [
+  {
+   "point": "To find the limiting reactant, convert each reactant to moles first.",
+   "kind": "missed",
+   "source": "S2",
+   "front": "How do you find the limiting reactant?",
+   "back": "convert each reactant to moles, divide by its coefficient (or calc product from each) - the one giving LESS product is limiting"
+  },
+  {
+   "point": "The limiting reactant is the one that produces the least product.",
+   "kind": "missed",
+   "source": "S2",
+   "front": "How do you find the limiting reactant?",
+   "back": "convert each reactant to moles, divide by its coefficient (or calc product from each) - the one giving LESS product is limiting"
+  },
+  {
+   "point": "Comparing grams directly is wrong; you must use moles and the mole ratio.",
+   "kind": "missed",
+   "source": "S11",
+   "front": "mistake I made at first: compared grams of Al and Cl2 directly (25 < 50 so I said Al limiting). WRONG - have to use moles + ratio.",
+   "back": "have to use moles + ratio"
+  },
+  {
+   "point": "Excess reactant is calculated by subtracting the moles used by the limiting reactant from the starting moles.",
+   "kind": "missed",
+   "source": "S10",
+   "front": "Excess reactant left over",
+   "back": "start moles - moles used by the limiting reactant"
+  }
+ ],
+ "confidence": "weak",
+ "reason": "You confused the method for finding the limiting reactant and the calculation for excess reactant.",
+ "_secs": 26,
+ "_usage": {
+  "completion_tokens": 458,
+  "prompt_tokens": 1401,
+  "total_tokens": 1859,
+  "prompt_tokens_details": {
+   "cached_tokens": 1215
+  }
+ }
+}

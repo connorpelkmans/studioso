@@ -3,6 +3,11 @@
    can read or send on it, and the code never leaves this page (it's after the #, so it isn't sent to any server).
      laptop -> phone  "s": the clock, the slide, your notes, the next slide, pace and speaker
      phone -> laptop  "c": {cmd: "next" | "prev" | "pp" | "vplay" | "vskip" | "hello" | "hi", who}
+   This phone as the microphone (the laptop has none, or you'd rather): when the laptop asks ("s" with mic: 1), the phone records
+   while the run is going, and sends
+     phone -> laptop  "m": {on, start, sr, err}  the mic is on (start: the recording has just begun), whether it makes a transcript
+                      "a": {q, d, mime, last}     the recording, a piece a second (q counts them; "need" in "s" asks for any missed)
+                      "w": {t, e, s, i}           what was said, in ms of recording (i: still being heard)
    Rehearse With a Friend uses the same page with a short code (8 letters and numbers, typed in or from a link): the friend also
    gets the slide itself ("i": a PDF slide's picture; a PowerPoint's words come in "s") and says who they are. No account needed. */
 (function(){
@@ -51,7 +56,7 @@
     if (!base.qa && base.sb != null) {
       var st = slideNow(), r = base.sb ? st / base.sb : 0, b = $("bar");
       $("st").textContent = fmt(st) + " of " + fmt(base.sb);
-      b.style.width = Math.min(100, r * 100) + "%"; b.className = r > 1.5 ? "over" : r > 1 ? "warn" : "";
+      b.style.width = Math.min(100, r * 100) + "%"; b.className = r > 1 ? "over" : r >= 0.8 ? "warn" : "";
       document.body.classList.toggle("long", base.go && r > 1 && r <= 1.5); document.body.classList.toggle("vlong", base.go && r > 1.5);
     }
   }
@@ -96,6 +101,73 @@
     if (s.buzz && s.buzz !== lastBuzz) buzz(s.buzz === "vlong" ? [120, 80, 120] : s.buzz === "wrap" ? [60, 60, 60, 60, 60] : [90]);
     lastBuzz = s.buzz || "";
   }
+  /* ---------- this phone as the microphone ---------- */
+  var MIC = {want: false, stream: null, mr: null, parts: [], q: 0, mime: "", acc: 0, t0: 0, run: false, sr: null, srOk: !!(window.SpeechRecognition || window.webkitSpeechRecognition), heard: null, done: false, err: ""};
+  function sendEv(ev, obj){ if (!ch) return Promise.resolve(); return seal(obj).then(function(p){ ch.send({type: "broadcast", event: ev, payload: p}); }); }
+  function recMs(){ return MIC.acc + (MIC.run ? performance.now() - MIC.t0 : 0); }
+  function b64(blob){ return blob.arrayBuffer().then(function(b){ var u = new Uint8Array(b), s = ""; for (var i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }); }
+  function micPaint(){
+    var box = $("mic"); box.hidden = !MIC.want && !MIC.stream; if (box.hidden) return;
+    var on = !!MIC.mr && MIC.run, t = $("mict"), b = $("micb");
+    box.classList.toggle("on", on); box.classList.toggle("paused", !!MIC.mr && !MIC.run && !MIC.done);
+    b.hidden = !!MIC.stream || !MIC.want;
+    t.innerHTML = ""; var h = document.createElement("b"), sub = document.createTextNode("");
+    if (MIC.err) { h.textContent = "The mic didn't turn on"; sub.textContent = MIC.err; b.hidden = false; b.textContent = "Try Again"; }
+    else if (!MIC.stream) { h.textContent = "Use this phone as the mic"; sub.textContent = "Your laptop is recording through this phone. Keep it near you while you talk."; b.textContent = "Turn On the Mic"; }
+    else if (MIC.done) { h.textContent = "Recording sent"; sub.textContent = "It's on your laptop with the run."; }
+    else if (on) { h.textContent = "Recording on this phone"; sub.textContent = MIC.srOk ? "Your words go to the laptop too." : "Audio only: this browser can't make a transcript."; }
+    else { h.textContent = "Mic ready"; sub.textContent = MIC.mr ? "Paused with the run." : "It starts recording when you start the run."; }
+    t.appendChild(h); t.appendChild(sub);
+  }
+  function micOn(){
+    MIC.err = ""; micPaint();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { MIC.err = "This browser can't record. Try your phone's main browser."; micPaint(); return; }
+    navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}).then(function(st){
+      MIC.stream = st; wake(); sendEv("m", {on: true, sr: MIC.srOk}); micPaint(); if (lastS) micFollow(lastS);
+    }).catch(function(e){ MIC.err = e && e.name === "NotAllowedError" ? "Allow the microphone for this page in your browser's settings, then try again." : "Couldn't start this phone's microphone."; micPaint(); sendEv("m", {on: false, err: MIC.err}); });
+  }
+  $("micb").addEventListener("click", micOn);
+  function srGo(){
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR || !MIC.srOk || MIC.sr || !MIC.run) return;
+    var sr; try { sr = new SR(); } catch (e) { MIC.srOk = false; return; }
+    sr.continuous = true; sr.interimResults = true; sr.lang = navigator.language || "en-US";
+    var at = null;
+    sr.onresult = function(ev){
+      for (var k = ev.resultIndex; k < ev.results.length; k++) {
+        var x = ev.results[k], s = String(x[0].transcript || "").trim(); if (at == null) at = recMs();
+        if (x.isFinal) { if (s) sendEv("w", {t: Math.round(at), e: Math.round(recMs()), s: s.slice(0, 600)}); at = null; }
+        else if (s) sendEv("w", {i: 1, s: s.slice(0, 300)});
+      }
+    };
+    sr.onerror = function(e){ if (/not-allowed|service-not-allowed|language-not-supported/.test(String(e && e.error))) MIC.srOk = false; };
+    sr.onend = function(){ if (MIC.sr === sr) MIC.sr = null; if (MIC.run && MIC.srOk) setTimeout(srGo, 300); };
+    MIC.sr = sr; try { sr.start(); } catch (e) { MIC.sr = null; }
+  }
+  function srHalt(){ var sr = MIC.sr; MIC.sr = null; if (sr) try { sr.stop(); } catch (e) {} }
+  function micStart(){
+    var mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].filter(function(m){ try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } })[0] || "";
+    var mr; try { mr = new MediaRecorder(MIC.stream, mime ? {mimeType: mime, audioBitsPerSecond: 48000} : {audioBitsPerSecond: 48000}); } catch (e) { MIC.err = "This phone couldn't start recording."; micPaint(); return; }
+    MIC.mr = mr; MIC.mime = mr.mimeType || mime || "audio/webm"; MIC.parts = []; MIC.q = 0; MIC.acc = 0; MIC.done = false;
+    mr.ondataavailable = function(e){
+      if (!e.data || !e.data.size) return; var q = MIC.q++, last = mr.state === "inactive";
+      MIC.parts[q] = e.data; b64(e.data).then(function(d){ sendEv("a", {q: q, d: d, mime: MIC.mime, last: last}); });
+    };
+    mr.onstop = function(){ setTimeout(function(){ sendEv("a", {q: MIC.q, d: "", mime: MIC.mime, last: true}); }, 400); };
+    mr.start(1000); MIC.run = true; MIC.t0 = performance.now();
+    sendEv("m", {on: true, start: true, sr: MIC.srOk}); srGo(); micPaint();
+  }
+  // follows the run on the laptop: records while it's going, pauses with it, and finishes when it ends
+  function micFollow(s){
+    MIC.want = !!s.mic;
+    if (MIC.stream && MIC.mr && Array.isArray(s.need)) s.need.slice(0, 200).forEach(function(q){ var b = MIC.parts[q]; if (b) b64(b).then(function(d){ sendEv("a", {q: q, d: d, mime: MIC.mime, again: true}); }); });
+    if (!MIC.stream) { micPaint(); return; }
+    var go = !!(s.mic && s.go && s.run && !s.done);
+    if (s.done || (!s.mic && MIC.mr)) { if (MIC.mr && MIC.mr.state !== "inactive") { MIC.acc = recMs(); MIC.run = false; srHalt(); MIC.done = true; try { MIC.mr.stop(); } catch (e) {} } micPaint(); return; }
+    if (go && !MIC.mr) micStart();
+    else if (go && MIC.mr && !MIC.run) { try { MIC.mr.resume(); } catch (e) {} MIC.run = true; MIC.t0 = performance.now(); srGo(); }
+    else if (!go && MIC.mr && MIC.run && MIC.mr.state === "recording") { MIC.acc = recMs(); MIC.run = false; srHalt(); try { MIC.mr.pause(); } catch (e) {} }
+    micPaint();
+  }
   $("nextb").addEventListener("click", function(){ send("next"); wake(); });
   $("prev").addEventListener("click", function(){ send("prev"); });
   $("pp").addEventListener("click", function(){ send("pp"); });
@@ -108,7 +180,7 @@
       var cfg = window.STUDYBOARD_SITE || {};
       var cli = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "sb-present-remote"}});
       ch = cli.channel("sbpres-" + hex(h[0]).slice(0, 40), {config: {broadcast: {self: false, ack: false}}});
-      ch.on("broadcast", {event: "s"}, function(m){ unseal((m && m.payload) || {}).then(function(s){ if (s) { lastS = s; show(s); } }); });
+      ch.on("broadcast", {event: "s"}, function(m){ unseal((m && m.payload) || {}).then(function(s){ if (s) { lastS = s; if (!friend) micFollow(s); show(s); } }); });
       ch.on("broadcast", {event: "i"}, function(m){ unseal((m && m.payload) || {}).then(function(x){ if (x && typeof x.img === "string" && /^data:image\/jpeg;base64,/.test(x.img)) { pic = x; if (lastS) show(lastS); } }); });
       ch.subscribe(function(st){
         if (st === "SUBSCRIBED") { say(friend ? "Connected. Waiting for your friend's slides…" : "Connected. Waiting for your laptop…"); send("hello"); wake(); if (friend) setInterval(function(){ send("hi"); }, 5000); }

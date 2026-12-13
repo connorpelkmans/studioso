@@ -1,0 +1,54 @@
+{
+ "fit": "yes",
+ "questions": [
+  {
+   "q": "How do osteoclasts and osteoblasts work together to change bone structure?",
+   "source": "S1"
+  },
+  {
+   "q": "What is the main function of PTH in raising blood calcium levels?",
+   "source": "S2"
+  },
+  {
+   "q": "How does calcitonin affect blood calcium levels in the body?",
+   "source": "S3"
+  },
+  {
+   "q": "Describe the difference in how intramembranous and endochondral ossification form bone.",
+   "source": "S5"
+  },
+  {
+   "q": "What is the role of the epiphyseal plate in long bone growth?",
+   "source": "S4"
+  },
+  {
+   "q": "How does Wolff's law explain bone remodeling?",
+   "source": "S12"
+  },
+  {
+   "q": "What is the structure of an osteon in compact bone?",
+   "source": "S7"
+  },
+  {
+   "q": "How do canaliculi help osteocytes communicate?",
+   "source": "S8"
+  },
+  {
+   "q": "How does spongy bone differ structurally from compact bone?",
+   "source": "S9"
+  },
+  {
+   "q": "In the process of fracture repair, what is the first step mentioned?",
+   "source": "S10"
+  }
+ ],
+ "_secs": 26,
+ "_usage": {
+  "completion_tokens": 369,
+  "prompt_tokens": 1307,
+  "total_tokens": 1676,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

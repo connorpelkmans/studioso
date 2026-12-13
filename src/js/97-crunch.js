@@ -63,7 +63,7 @@ const CRUNCH = (() => {
   const busyFactor = h => Math.max(0.3, Math.min(1, 1 - Math.max(0, h - 3) / 8));
 
   // Which open tasks count, and where each one's hours land
-  function place(t, today, lastDay){
+  function place(t, today, lastDay, off){
     const c = classOf(t), P = PROF[c] || PROF.other, wf = weightFactor(t, c);
     const R = remOf(t, c) * Math.sqrt(wf), S = P.stress * wf * (t.status === "doing" ? 0.85 : 1);
     const out = [];
@@ -84,7 +84,8 @@ const CRUNCH = (() => {
     }
     if (first < today) first = today;
     const days = [];
-    for (let d = first; d < due; d = add(d, 1)) days.push(d);
+    // a day off gets none of the work building up (what's due that day still lands on it)
+    for (let d = first; d < due; d = add(d, 1)) if (!(off && off[d])) days.push(d);
     const dueW = P.lead ? P.dueFrac : 1;
     let tot = dueW;
     const ws = days.map(d => { const w = Math.pow(decay, diff(d, due) - 1); tot += w; return w; });
@@ -126,7 +127,7 @@ const CRUNCH = (() => {
     }
     const lastDay = gridEnd;
     counted.forEach(t => {
-      const pl = place(t, today, lastDay), c = pl.c;
+      const pl = place(t, today, lastDay, input.off), c = pl.c;
       pl.out.forEach(o => {
         const D = byDay[o.date]; if (!D) return;
         const tot = o.hours + o.stress;
@@ -413,9 +414,10 @@ function inputNow(){
   const A = typeof SBACC !== "undefined" ? SBACC : null;
   const cs = A ? A.capScale() : 1, wk = [0, 1, 2, 3, 4, 5, 6].map(i => A ? A.wkScale(addDays(today, i)) : 1).map((v, i) => ({d: parse(addDays(today, i)).getDay(), v})).sort((p, q) => p.d - q.d).map(x => x.v);
   cap = offCaps(today, cap);
-  return {today, tasks, busy, cap, dailyHours: dailyHours() || 3, capScale: cs, wkScale: wk.some(v => v !== 1) ? wk : null, maxWeeks: 20, minWeeks: 6};
+  return {today, tasks, busy, cap, off: offSet(today), dailyHours: dailyHours() || 3, capScale: cs, wkScale: wk.some(v => v !== 1) ? wk : null, maxWeeks: 20, minWeeks: 6};
 }
-// Days off have no study time
+// Days off have no study time, and no work is planned on them
+function offSet(today){ const o = {}; Object.keys((state.settings && state.settings.daysOff) || {}).forEach(d => { if (d >= today && state.settings.daysOff[d]) o[d] = 1; }); return o; }
 function offCaps(today, cap){
   const off = Object.keys((state.settings && state.settings.daysOff) || {}).filter(d => d >= today);
   if (!off.length) return cap;
@@ -437,7 +439,7 @@ function inputLegacy(){
   BUSY_CACHE = keep;
   const A = typeof SBACC !== "undefined" ? SBACC : null;
   const cs = A ? A.capScale() : 1, wk = [0, 1, 2, 3, 4, 5, 6].map(i => A ? A.wkScale(addDays(today, i)) : 1).map((v, i) => ({d: parse(addDays(today, i)).getDay(), v})).sort((p, q) => p.d - q.d).map(x => x.v);
-  return {today, tasks, busy, cap: offCaps(today, null), dailyHours: dailyHours() || 3, capScale: cs, wkScale: wk.some(v => v !== 1) ? wk : null, maxWeeks: 20, minWeeks: 6};
+  return {today, tasks, busy, cap: offCaps(today, null), off: offSet(today), dailyHours: dailyHours() || 3, capScale: cs, wkScale: wk.some(v => v !== 1) ? wk : null, maxWeeks: 20, minWeeks: 6};
 }
 function modelNow(){
   const k = [state.updated || 0, todayISO(), new Date().getHours(), dailyHours(), tasksArr().length, AUTO_ON ? 1 : 0, typeof SBACC !== "undefined" && SBACC ? SBACC.sig() : ""].join("|");
@@ -641,7 +643,9 @@ function showSheet(){
   const title = isDay ? dayWord(D.date) : `Week of ${rangeLabel(W.start, W.end)}`;
   const {inp, sug} = sheetMoves(ws);
   const byId = {}; sug.moves.forEach(x => { byId[x.id] = x; });
-  const list = (isDay ? D.top : W.top).filter(x => state.tasks[x.id]);
+  // a day off: only what is really due that day is listed (the study work building up goes to the days around it)
+  const offDay = isDay && dayIsOff(D.date);
+  const list = (isDay ? D.top : W.top).filter(x => state.tasks[x.id] && !(offDay && x.kind !== "due" && x.kind !== "overdue"));
   list.forEach(x => { if (!byId[x.id]) { try { const mv = C.moveFor(inp, ws, x.id); if (mv) byId[x.id] = mv; } catch (e) {} } });
   const order = list.slice().sort((a, b) => (byId[b.id] ? 1 : 0) - (byId[a.id] ? 1 : 0));
   let box = "";
@@ -665,7 +669,7 @@ function showSheet(){
   } else if (!W.past && W.levelIdx >= 2) box = `<div class="cr-box"><h3>Pulling Work Forward</h3><p class="mini" style="margin:0">Nothing here can usefully move earlier. Starting the biggest item now still spreads the load.</p></div>`;
   const days7 = W.days.map(d => m.days.find(y => y.date === d)).filter(Boolean), dMax = Math.max(1, ...days7.map(x => Math.max(x.demand, x.capacity)));
   const strip = isDay ? "" : `<div class="cr3-days" role="group" aria-label="Days of this week">${days7.map(x => `<button type="button" class="cr3-day lv${x.levelIdx}${x.past ? " is-past" : ""}" data-act="cr-day" data-id="${x.date}" ${x.past ? "disabled" : ""} aria-label="${esc(`${dayWord(x.date)}: ${fmtHM(x.demand) || "nothing"} of work, ${LV_WORD[x.levelIdx]}`)}"><span class="cr3-bar"><i style="height:${Math.round(Math.min(1, x.demand / dMax) * 100)}%"></i><em style="bottom:${Math.round(Math.min(1, x.capacity / dMax) * 100)}%"></em></span><b>${esc(parse(x.date).toLocaleDateString(undefined, {weekday: "short"}))}</b><span>${x.demand >= 0.25 ? esc(fmtHM(x.demand)) : "–"}</span>${x.due.length ? `<span class="cr3-due">${x.due.length} due</span>` : ""}</button>`).join("")}</div>`;
-  const dayEx = isDay ? `<p class="mini" style="margin:0">${dayIsOff(D.date) ? "" : D.capacity < (D.cap0 != null ? D.cap0 : dailyHours()) - 0.05 ? `Classes or events leave about ${fmtHM(D.capacity)} of study time. ` : ""}Load ${fmtHM(D.demand)} against ${fmtHM(D.capacity)} of study time. <button type="button" class="link-btn" data-act="cr-week" data-id="${ws}">See the Whole Week</button></p>` : `<p class="mini" style="margin:0">About ${fmtHM(W.demand)} of work and deadline pressure against ${fmtHM(W.capacity)} of study time. The busiest day is ${W.peakDay ? esc(dayWord(W.peakDay)) : "none"} at ${ratioText(W.peak)}.</p>`;
+  const dayEx = offDay ? `<p class="mini" style="margin:0">${D.due.length ? "No study time is planned on this day off. What's due still is, so it's listed below." : "No study time is planned on this day off. Work for what's coming up goes to the days around it."} <button type="button" class="link-btn" data-act="cr-week" data-id="${ws}">See the Whole Week</button></p>` : isDay ? `<p class="mini" style="margin:0">${dayIsOff(D.date) ? "" : D.capacity < (D.cap0 != null ? D.cap0 : dailyHours()) - 0.05 ? `Classes or events leave about ${fmtHM(D.capacity)} of study time. ` : ""}Load ${fmtHM(D.demand)} against ${fmtHM(D.capacity)} of study time. <button type="button" class="link-btn" data-act="cr-week" data-id="${ws}">See the Whole Week</button></p>` : `<p class="mini" style="margin:0">About ${fmtHM(W.demand)} of work and deadline pressure against ${fmtHM(W.capacity)} of study time. The busiest day is ${W.peakDay ? esc(dayWord(W.peakDay)) : "none"} at ${ratioText(W.peak)}.</p>`;
   // the level can come from big deadlines rather than hours (W.major in build): say so, so "Heavy" next to "fits" makes sense
   const whyHtml = (() => {
     if (isDay || W.past || !(W.levelIdx > W.hoursLevel)) return "";
@@ -677,12 +681,12 @@ function showSheet(){
   // the line under the title stays short (it ran to "…" on a busy week): how many things are due; the full list is under
   // What's Driving This Week. A day keeps its own short wording.
   const nDue = Object.values((isDay ? D.counts : W.counts) || {}).reduce((a, b) => a + b, 0);
-  const subLine = isDay || !nDue ? reasons : `${nDue} ${nDue === 1 ? "thing" : "things"} due`;
-  const html = `<form class="sheet cr-sheet cr3">${bandHead(title, crIcon(lvIdx), LV_COL[lvIdx] || "#4C9BE8", `${LV_WORD[lvIdx]} · ${esc(subLine)}`)}<div class="sheet-body">
-    <div class="cr3-sum"><div><b>${fmtHM(dem) || "0h"}</b><span>of work</span></div><div><b>${fmtHM(cap) || "0h"}</b><span>of study time</span></div><div><b class="${dem > cap + 0.25 ? "over" : ""}">${cap > 0 ? (dem / cap).toFixed(1) + "×" : "–"}</b><span>${dem > cap + 0.25 ? fmtHM(dem - cap) + " over" : "fits"}</span></div></div>
+  const subLine = offDay ? (D.due.length ? `Day off · ${C.phrase(D.counts)} due` : "Day off") : isDay || !nDue ? reasons : `${nDue} ${nDue === 1 ? "thing" : "things"} due`;
+  const html = `<form class="sheet cr-sheet cr3">${bandHead(title, crIcon(offDay ? 0 : lvIdx), offDay ? "#4C9BE8" : LV_COL[lvIdx] || "#4C9BE8", offDay ? esc(subLine) : `${LV_WORD[lvIdx]} · ${esc(subLine)}`)}<div class="sheet-body">
+    <div class="cr3-sum"${offDay ? " hidden" : ""}><div><b>${fmtHM(dem) || "0h"}</b><span>of work</span></div><div><b>${fmtHM(cap) || "0h"}</b><span>of study time</span></div><div><b class="${dem > cap + 0.25 ? "over" : ""}">${cap > 0 ? (dem / cap).toFixed(1) + "×" : "–"}</b><span>${dem > cap + 0.25 ? fmtHM(dem - cap) + " over" : "fits"}</span></div></div>
     ${dayEx}${whyHtml}${isDay && window.SBAUTOPILOT ? SBAUTOPILOT.dayRow(D.date) : ""}${strip}${box}
-    <h3 class="cr3-h">${isDay ? "On This Day" : "What's Driving This Week"}</h3>
-    ${order.length ? `<ul class="cr-items">${order.map(x => itemHtml(x, ws, byId[x.id], today)).join("")}</ul>` : `<p class="mini" style="margin:0">Nothing due or building up here.</p>`}
+    ${offDay && !order.length ? "" : `<h3 class="cr3-h">${offDay ? "Still Due on This Day" : isDay ? "On This Day" : "What's Driving This Week"}</h3>
+    ${order.length ? `<ul class="cr-items">${order.map(x => itemHtml(x, ws, byId[x.id], today)).join("")}</ul>` : `<p class="mini" style="margin:0">Nothing due or building up here.</p>`}`}
     ${m.noEstimate ? `<p class="cr-note">Tasks without a time estimate use typical hours for their type.</p>` : ""}
     </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></form>`;
   openSheet(html);

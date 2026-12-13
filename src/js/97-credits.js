@@ -65,6 +65,8 @@
   // What an item costs, or 0 when it can't be bought with credits (free items, note shapes, accessories)
   function priceOf(kind, id){
     const p = prices()[kind]; if (!p) return 0;
+    // Founder and Early Supporter pieces are never sold
+    if (typeof exclusiveOf === "function" && exclusiveOf(kind, id)) return 0;
     const list = kind === "skin" ? SKINS : STYLE_LISTS[kind] || [];
     const it = list.find(x => x.id === id);
     return it && it.tier === "pro" ? +p : 0;

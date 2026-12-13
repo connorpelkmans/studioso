@@ -29,7 +29,7 @@ const textOf = body => { try { const out = []; const walk = v => { if (typeof v 
   const ctx = await browser.newContext({viewport: {width: 1200, height: 900}, serviceWorkers: "block"});
   await ctx.route(/generativelanguage\.googleapis\.com/, route => {
     const t = textOf(route.request().postData() || ""); asks.push(t);
-    const body = /study coach looking at a student's grades/.test(t) ? {points: ["ART100 is your strongest course at 95%.", "BIO210 — at 72% — needs the most care."]} : {};
+    const body = /how many credits \(also called units/.test(t) ? {courses: [{id: "c1", credits: 4}, {id: "c2", credits: 0.5}, {id: "zz", credits: 3}]} : /study coach looking at a student's grades/.test(t) ? {points: ["ART100 is your strongest course at 95%.", "BIO210 — at 72% — needs the most care."]} : {};
     route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify(body)}]}, finishReason: "STOP"}]})});
   });
   await ctx.addInitScript(seed => {
@@ -100,6 +100,19 @@ const textOf = body => { try { const out = []; const walk = v => { if (typeof v 
     st = await stored();
     ok(st.courses.find(c => c.id === "c3").credits === 4, "credits saved from the Credits sheet");
     ok(!/no credits yet/.test(await text(".gp-gpa")), "no note once every course has credits");
+
+    // Fill From a Screenshot (with AI): a pasted picture fills in the boxes, marked, and nothing is saved until Save
+    await page.click('.gp-gpa [data-act="gp-credits"]'); await page.waitForTimeout(200);
+    ok(await page.locator("dialog [data-cr-shot]").isVisible(), "the Credits sheet offers Fill From a Screenshot");
+    await page.evaluate(async () => { const c = document.createElement("canvas"); c.width = 600; c.height = 200; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 600, 200); x.fillStyle = "#000"; x.font = "24px sans-serif"; x.fillText("STA101 Statistics 4.00", 20, 60);
+      const b = await new Promise(r => c.toBlob(r, "image/png")); const dt = new DataTransfer(); dt.items.add(new File([b], "shot.png", {type: "image/png"}));
+      document.querySelector("dialog[open] form.sheet").dispatchEvent(new ClipboardEvent("paste", {clipboardData: dt, bubbles: true, cancelable: true})); });
+    await page.waitForFunction(() => /Filled in|No credits|couldn't/.test((document.querySelector("#gpCrShotMsg") || {}).textContent || ""), null, {timeout: 20000});
+    const shot = await page.evaluate(() => ({c1: document.querySelector('input[name="cr-c1"]').value, c2: document.querySelector('input[name="cr-c2"]').value, c3: document.querySelector('input[name="cr-c3"]').value, auto: [...document.querySelectorAll("input.gp-cr-auto")].map(i => i.name).sort().join(), msg: document.querySelector("#gpCrShotMsg").textContent}));
+    ok(shot.c1 === "4" && shot.c2 === "0.5" && shot.c3 === "4" && shot.auto === "cr-c1,cr-c2" && /Filled in 2 of 3/.test(shot.msg) && /Check them, then Save/.test(shot.msg), "the AI's credits fill in their courses, marked to check; an unknown course is ignored: " + JSON.stringify(shot));
+    ok((await stored()).courses.find(c => c.id === "c1").credits === 3, "nothing is saved before Save");
+    await page.click("dialog [data-submit]"); await page.waitForTimeout(300);
+    ok((await stored()).courses.find(c => c.id === "c1").credits === 4 && (await stored()).courses.find(c => c.id === "c2").credits === 0.5, "Save keeps the credits from the screenshot");
 
     // Past Terms: save this term, add an earlier record, see the cumulative GPA
     ok(/cumulative GPA/.test(await text(".gp-hist")), "Past Terms starts empty with a short how-to");
