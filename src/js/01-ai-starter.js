@@ -121,6 +121,13 @@ function aiStarterLine(tool){
   const w = p(s.weekLeft);
   return !s.ended && w <= STARTER_LOW_PCT ? `This week's AI for Pro tools: ${w}% left` : "";
 }
+// The AI Features row in Settings: Starter AI runs the Pro tools while it has room, next to whatever runs the rest ("" otherwise)
+function aiStarterRowLine(){
+  const s = aiStarter(); if (!s || s.ended) return "";
+  const p = v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+  if (!aiStarterRoom("shared") && !aiStarterRoom("exam") && !aiStarterRoom("paper")) return "";
+  return ` Pro tools use your Starter AI${s.weekLeft != null && aiStarterRoom("shared") ? ` (${p(s.weekLeft)}% left this week)` : ""}.`;
+}
 const aiStarterLineHtml = tool => { const l = aiStarterLine(tool); return l ? `<p class="mini st-line" style="margin:0">${esc(l)}</p>` : ""; };
 
 /* After each Starter job: count what was made (on this device), say once that the 2 months have begun, and say once a week a share
