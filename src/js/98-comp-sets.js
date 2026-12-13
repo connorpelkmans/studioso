@@ -1,5 +1,5 @@
 /* ===== module: 98-comp-sets.js ===== */
-/* Signature Sets: 32 matching outfits for the companion, each a hat, eyewear and neckwear (and a chest piece where one belongs),
+/* Signature Sets: 32 matching outfits (more live in the 98-comp-sets-*.js files) for the companion, each a hat, eyewear and neckwear (and a chest piece where one belongs),
    themed on a profession, a fantasy or a culture. They're drawn the way the rest of the wardrobe is (98-comp-acc.js), so they sit
    on every companion from its anchors:
    - head: drawn around (0,0) at anchors.top, the band at y 0 to 4 and about 34 wide
@@ -10,46 +10,46 @@
    set (its set's id) until the store for sets is ready. COMP_SETS lists the sets, their themes and their pieces. */
 var COMP_SETS = [
   // Professions
-  {id: "nurse", name: "Night Shift Nurse", theme: "Profession", blurb: "Scrubs teal, a heartbeat that never stops, and a stethoscope that's heard it all.", pieces: ["set-nursecap", "set-scrubspecs", "set-stethoscope", "set-ecgbadge"]},
-  {id: "ceo", name: "Corner Office", theme: "Profession", blurb: "A charcoal fedora, browline specs and a silk tie with a gold bar. Meeting adjourned.", pieces: ["set-fedora", "set-browlines", "set-silktie", "set-pocketsquare"]},
-  {id: "aviator", name: "Golden Age Aviator", theme: "Profession", blurb: "Leather flying cap, gold aviators and a silk scarf that streams in the wind.", pieces: ["set-flightcap", "set-aviators", "set-silkscarf", "set-pilotwings"]},
+  {id: "nurse", name: "Night Shift Nurse", theme: "Profession", skins: ["nursing"], blurb: "Scrubs teal, a heartbeat that never stops, and a stethoscope that's heard it all.", pieces: ["set-nursecap", "set-scrubspecs", "set-stethoscope", "set-ecgbadge"]},
+  {id: "ceo", name: "Corner Office", theme: "Profession", skins: ["business"], blurb: "A charcoal fedora, browline specs and a silk tie with a gold bar. Meeting adjourned.", pieces: ["set-fedora", "set-browlines", "set-silktie", "set-pocketsquare"]},
+  {id: "aviator", name: "Golden Age Aviator", theme: "Profession", skins: ["balloons"], blurb: "Leather flying cap, gold aviators and a silk scarf that streams in the wind.", pieces: ["set-flightcap", "set-aviators", "set-silkscarf", "set-pilotwings"]},
   {id: "fire", name: "Fire Captain", theme: "Profession", blurb: "The red helmet with the shield, amber goggles and a reflective turnout collar.", pieces: ["set-firehelmet", "set-ambergoggles", "set-turnout", "set-firecross"]},
-  {id: "scientist", name: "Mad Scientist", theme: "Profession", blurb: "An atom that orbits your head, bubbling goggles and a lab coat with a pen in the pocket.", pieces: ["set-atomband", "set-labgoggles", "set-labcoat", "set-flaskpin"]},
-  {id: "detective", name: "Master Detective", theme: "Profession", blurb: "Deerstalker, brass magnifying monocle and an Inverness capelet. Elementary.", pieces: ["set-deerstalker", "set-magnocle", "set-inverness", "set-magpin"]},
-  {id: "judge", name: "Supreme Justice", theme: "Profession", blurb: "A curled barrister's wig, a pince-nez on a ribbon and crisp court bands.", pieces: ["set-wig", "set-pincenez", "set-courtbands", "set-scalespin"]},
-  {id: "astronaut", name: "Lunar Commander", theme: "Profession", blurb: "Comms cap, a gold visor with the Earth in it, the suit's neck ring and a mission patch.", pieces: ["set-commscap", "set-goldvisor", "set-suitring", "set-missionpatch"]},
+  {id: "scientist", name: "Mad Scientist", theme: "Profession", skins: ["chem"], blurb: "An atom that orbits your head, bubbling goggles and a lab coat with a pen in the pocket.", pieces: ["set-atomband", "set-labgoggles", "set-labcoat", "set-flaskpin"]},
+  {id: "detective", name: "Master Detective", theme: "Profession", skins: ["justice"], blurb: "Deerstalker, brass magnifying monocle and an Inverness capelet. Elementary.", pieces: ["set-deerstalker", "set-magnocle", "set-inverness", "set-magpin"]},
+  {id: "judge", name: "Supreme Justice", theme: "Profession", skins: ["civics"], blurb: "A curled barrister's wig, a pince-nez on a ribbon and crisp court bands.", pieces: ["set-wig", "set-pincenez", "set-courtbands", "set-scalespin"]},
+  {id: "astronaut", name: "Lunar Commander", theme: "Profession", skins: ["galaxy", "observatory"], blurb: "Comms cap, a gold visor with the Earth in it, the suit's neck ring and a mission patch.", pieces: ["set-commscap", "set-goldvisor", "set-suitring", "set-missionpatch"]},
   // Fantasy
-  {id: "vampire", name: "Midnight Count", theme: "Fantasy", blurb: "A silver circlet with bat wings, blood-red lenses and a towering crimson collar.", pieces: ["set-batcirclet", "set-redlenses", "set-vampcollar", "set-rubypendant"]},
+  {id: "vampire", name: "Midnight Count", theme: "Fantasy", skins: ["halloween"], blurb: "A silver circlet with bat wings, blood-red lenses and a towering crimson collar.", pieces: ["set-batcirclet", "set-redlenses", "set-vampcollar", "set-rubypendant"]},
   {id: "elf", name: "Sylvan Ranger", theme: "Fantasy", blurb: "A circlet of golden leaves, almond specs with vine temples and a cloak pinned with a leaf.", pieces: ["set-leafcirclet", "set-elvenspecs", "set-rangercloak"]},
-  {id: "frost", name: "Frost Monarch", theme: "Fantasy", blurb: "A crown of living ice, frosted cat-eyes, a snow-white stole and a snowflake brooch.", pieces: ["set-icecrown", "set-frostcateye", "set-snowstole", "set-snowbrooch"]},
-  {id: "steampunk", name: "Clockwork Inventor", theme: "Fantasy", blurb: "A gear-driven top hat, brass goggles with a flip-down loupe and a ticking clockwork heart.", pieces: ["set-gearhat", "set-brassgoggles", "set-cravat", "set-clockheart"]},
-  {id: "cyber", name: "Neon Hacker", theme: "Fantasy", blurb: "A synth headset, a visor with a scanning beam, a pulsing LED collar and a live chip.", pieces: ["set-synthset", "set-scanvisor", "set-ledcollar", "set-chippin"]},
+  {id: "frost", name: "Frost Monarch", theme: "Fantasy", skins: ["winter"], blurb: "A crown of living ice, frosted cat-eyes, a snow-white stole and a snowflake brooch.", pieces: ["set-icecrown", "set-frostcateye", "set-snowstole", "set-snowbrooch"]},
+  {id: "steampunk", name: "Clockwork Inventor", theme: "Fantasy", skins: ["engineering"], blurb: "A gear-driven top hat, brass goggles with a flip-down loupe and a ticking clockwork heart.", pieces: ["set-gearhat", "set-brassgoggles", "set-cravat", "set-clockheart"]},
+  {id: "cyber", name: "Neon Hacker", theme: "Fantasy", skins: ["compsci"], blurb: "A synth headset, a visor with a scanning beam, a pulsing LED collar and a live chip.", pieces: ["set-synthset", "set-scanvisor", "set-ledcollar", "set-chippin"]},
   {id: "pirate", name: "Dread Captain", theme: "Fantasy", blurb: "A plumed bicorne, an eyepatch, lace ruffles and a compass that won't point north.", pieces: ["set-bicorne", "set-eyepatch", "set-ruffles", "set-compass"]},
-  {id: "oracle", name: "Celestial Oracle", theme: "Fantasy", blurb: "A crescent moon tiara, star-field lenses, a constellation shawl and a floating crystal.", pieces: ["set-moontiara", "set-starlenses", "set-starshawl", "set-crystal"]},
-  {id: "dragonrider", name: "Dragonrider", theme: "Fantasy", blurb: "A scaled helm with little wings, ember-glass goggles, a necklace of dragon fangs and an egg that glows.", pieces: ["set-dragonhelm", "set-embergoggles", "set-fangnecklace", "set-dragonegg"]},
-  {id: "pixie", name: "Pixie Glade", theme: "Fantasy", blurb: "An acorn cap with a dewdrop, petal specs, a ruff of petals and a firefly in a jar.", pieces: ["set-acorncap", "set-petalspecs", "set-petalruff", "set-fireflyjar"]},
-  {id: "tide", name: "Tide Sovereign", theme: "Fantasy", blurb: "A crown of coral and pearls, scalloped sea-glass lenses, a kelp strand with a shell and a golden trident.", pieces: ["set-coralcrown", "set-seaglass", "set-kelpstrand", "set-trident"]},
-  {id: "paladin", name: "Paladin of Dawn", theme: "Fantasy", blurb: "A plumed silver helm, a gold glass visor, a chainmail collar and a shield with the rising sun.", pieces: ["set-paladinhelm", "set-dawnvisor", "set-chaincoif", "set-sunshield"]},
-  {id: "witch", name: "Hedge Witch", theme: "Fantasy", blurb: "A crooked patched hat, odd potion lenses, a fringed moss shawl and a bubbling bottle.", pieces: ["set-witchhat", "set-potionspecs", "set-mossshawl", "set-potionpin"]},
-  {id: "storm", name: "Storm Caller", theme: "Fantasy", blurb: "A crown of thunderclouds, crackling lenses, a storm cloak with a bolt clasp and lightning in a jar.", pieces: ["set-stormcrown", "set-voltlenses", "set-stormcloak", "set-stormorb"]},
+  {id: "oracle", name: "Celestial Oracle", theme: "Fantasy", skins: ["observatory"], blurb: "A crescent moon tiara, star-field lenses, a constellation shawl and a floating crystal.", pieces: ["set-moontiara", "set-starlenses", "set-starshawl", "set-crystal"]},
+  {id: "dragonrider", name: "Dragonrider", theme: "Fantasy", skins: ["dragonpeak"], blurb: "A scaled helm with little wings, ember-glass goggles, a necklace of dragon fangs and an egg that glows.", pieces: ["set-dragonhelm", "set-embergoggles", "set-fangnecklace", "set-dragonegg"]},
+  {id: "pixie", name: "Pixie Glade", theme: "Fantasy", skins: ["mushrooms"], blurb: "An acorn cap with a dewdrop, petal specs, a ruff of petals and a firefly in a jar.", pieces: ["set-acorncap", "set-petalspecs", "set-petalruff", "set-fireflyjar"]},
+  {id: "tide", name: "Tide Sovereign", theme: "Fantasy", skins: ["atlantis"], blurb: "A crown of coral and pearls, scalloped sea-glass lenses, a kelp strand with a shell and a golden trident.", pieces: ["set-coralcrown", "set-seaglass", "set-kelpstrand", "set-trident"]},
+  {id: "paladin", name: "Paladin of Dawn", theme: "Fantasy", skins: ["ruins"], blurb: "A plumed silver helm, a gold glass visor, a chainmail collar and a shield with the rising sun.", pieces: ["set-paladinhelm", "set-dawnvisor", "set-chaincoif", "set-sunshield"]},
+  {id: "witch", name: "Hedge Witch", theme: "Fantasy", skins: ["halloween"], blurb: "A crooked patched hat, odd potion lenses, a fringed moss shawl and a bubbling bottle.", pieces: ["set-witchhat", "set-potionspecs", "set-mossshawl", "set-potionpin"]},
+  {id: "storm", name: "Storm Caller", theme: "Fantasy", skins: ["rain"], blurb: "A crown of thunderclouds, crackling lenses, a storm cloak with a bolt clasp and lightning in a jar.", pieces: ["set-stormcrown", "set-voltlenses", "set-stormcloak", "set-stormorb"]},
   {id: "seraph", name: "Seraph", theme: "Fantasy", blurb: "A winged circlet under a floating halo, pale gold lenses, a stole of white feathers and a radiant star.", pieces: ["set-seraphcirclet", "set-dawnlenses", "set-featherstole", "set-radiantstar"]},
   {id: "imp", name: "Imp of Mischief", theme: "Fantasy", blurb: "Little horns with a flame between them, flame-shaped shades, a spiked collar and a tiny pitchfork.", pieces: ["set-imphorns", "set-flameshades", "set-spikecollar", "set-pitchfork"]},
   {id: "jester", name: "Court Jester", theme: "Fantasy", blurb: "A three-point cap with bells that jingle, a harlequin mask, a pointed collar of bells and a fan of cards.", pieces: ["set-jesterhat", "set-harlequin", "set-jestercollar", "set-cardfan"]},
-  {id: "candy", name: "Candy Conjurer", theme: "Fantasy", blurb: "A cupcake hat with a cherry, lollipop-swirl frames, a candy necklace and a wrapped sweet.", pieces: ["set-cupcakehat", "set-lollispecs", "set-candybeads", "set-wrappedsweet"]},
+  {id: "candy", name: "Candy Conjurer", theme: "Fantasy", skins: ["candy"], blurb: "A cupcake hat with a cherry, lollipop-swirl frames, a candy necklace and a wrapped sweet.", pieces: ["set-cupcakehat", "set-lollispecs", "set-candybeads", "set-wrappedsweet"]},
   // Cultures
-  {id: "pharaoh", name: "Pharaoh's Regalia", theme: "Culture", blurb: "The striped nemes with its cobra, winged gold shades, a broad usekh collar and a scarab.", pieces: ["set-nemes", "set-horusshades", "set-usekh", "set-scarab"]},
-  {id: "kitsune", name: "Kitsune Matsuri", theme: "Culture", blurb: "A festival fox mask worn to the side, red lacquer frames and an omamori charm with a bell.", pieces: ["set-foxmask", "set-lacquerframes", "set-omamori"]},
-  {id: "mariachi", name: "Mariachi Estrella", theme: "Culture", blurb: "A charro sombrero stitched in silver, filigree shades, a flowing moño and a silver concho.", pieces: ["set-charro", "set-filigree", "set-mono", "set-concho"]},
+  {id: "pharaoh", name: "Pharaoh's Regalia", theme: "Culture", skins: ["egypt"], blurb: "The striped nemes with its cobra, winged gold shades, a broad usekh collar and a scarab.", pieces: ["set-nemes", "set-horusshades", "set-usekh", "set-scarab"]},
+  {id: "kitsune", name: "Kitsune Matsuri", theme: "Culture", skins: ["japan"], blurb: "A festival fox mask worn to the side, red lacquer frames and an omamori charm with a bell.", pieces: ["set-foxmask", "set-lacquerframes", "set-omamori"]},
+  {id: "mariachi", name: "Mariachi Estrella", theme: "Culture", skins: ["mexico"], blurb: "A charro sombrero stitched in silver, filigree shades, a flowing moño and a silver concho.", pieces: ["set-charro", "set-filigree", "set-mono", "set-concho"]},
   {id: "highland", name: "Highland Laird", theme: "Culture", blurb: "A tartan tam with a pom and a feather, wire specs, a fringed tartan scarf and a thistle brooch.", pieces: ["set-tam", "set-wirespecs", "set-tartanscarf", "set-thistle"]},
   {id: "rajput", name: "Royal Rajputana", theme: "Culture", blurb: "A wedding safa with a jewelled sarpech and plume, gold filigree specs and a layered haar.", pieces: ["set-safa", "set-jharokha", "set-haar"]},
   {id: "jade", name: "Jade Dynasty", theme: "Culture", blurb: "A scholar's gold guan with a jade pin, moon lenses on a tassel chain and a carved jade bi.", pieces: ["set-guan", "set-moonlenses", "set-jadebi"]},
   {id: "kente", name: "Kente Royal", theme: "Culture", blurb: "A kufi woven in kente, bold gold frames and a kente stole draped in gold, green and red.", pieces: ["set-kufi", "set-boldframes", "set-kentestole", "set-goldstool"]}
 ];
-(function(){
-  const base = typeof COMP_ACC_MORE === "function" ? COMP_ACC_MORE : () => [];
-  COMP_ACC_MORE = K => base(K).concat(COMP_SET_ITEMS(K));
-})();
-function COMP_SET_ITEMS(K){
+/* The drawing kit the Signature Sets share (this file's pieces and the sets in 98-comp-sets-*.js): f rounds to 2 places; WF fills and WS(def)
+   strokes with the wear colour (--cp-wear, the piece's def); A(k, inner, style) wraps an animated part (the .cpa-k classes in 98-companion.css);
+   line2 draws a line with its ink outline; band/arcP/ny/along follow a neck's curve (hw half its width, y0 its top, dip how far it sags);
+   pair/bridge/temples/shine draw eyewear from g; star, spark, gem, pearl, heart, gear, tartan, puffs, bolt, feath and bell are small motifs. */
+function COMP_SET_KIT(K){
   const {OUT, WEAR, INK} = K, f = n => Math.round(n * 100) / 100;
   const WF = WEAR, WS = def => `style="stroke:var(--cp-wear,${def || "#5B7FD6"})"`;
   const GOLD = "#F5C542", GOLD_D = "#D9A21F", GOLD_L = "#FFE58A", SILVER = "#DDE2EA", SILVER_D = "#9AA3B2", BRASS = "#D4A04A", BRASS_D = "#9C6B26";
@@ -78,6 +78,19 @@ function COMP_SET_ITEMS(K){
     for (let v = Math.floor(y0 / st) * st; v <= y1; v += st) lines += `<path d="M${x0} ${f(v)}H${x1}" stroke="${s1}" stroke-width="1.8" opacity=".45"/><path d="M${x0} ${f(v + st / 2)}H${x1}" stroke="${s2}" stroke-width=".7" opacity=".8"/>`;
     return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${base}"/><g clip-path="url(#${id})">${lines}</g>`; };
 
+  const puffs = (pts, fill) => `${pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${INK}" stroke="${INK}" stroke-width="3.4"/>`).join("")}${pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" ${fill}/>`).join("")}`;
+  const bolt = (x, y, s, fill) => `<path d="M${f(x + 1 * s)} ${f(y - 6 * s)}L${f(x - 3 * s)} ${f(y + .6 * s)}H${f(x)}L${f(x - 1.4 * s)} ${f(y + 6 * s)}L${f(x + 3.4 * s)} ${f(y - 1 * s)}H${f(x + .4 * s)}Z" fill="${fill}" ${OUT(Math.max(.8, s))}/>`;
+  const feath = (x, y, a, l, w, fill) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 0Q${-w} ${f(-l * .5)} 0 ${-l}Q${w} ${f(-l * .5)} 0 0Z" ${fill} ${OUT(1.1)}/><path d="M0 -1V${f(-l * .82)}" stroke="#D9D4E6" stroke-width=".6"/></g>`;
+  const bell = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${GOLD}" ${OUT(Math.max(.8, r * .45))}/><path d="M${f(x - r * .6)} ${f(y + r * .2)}H${f(x + r * .6)}" stroke="${GOLD_D}" stroke-width="${f(r * .3)}"/><circle cx="${f(x - r * .35)}" cy="${f(y - r * .35)}" r="${f(r * .28)}" fill="#fff"/>`;
+  return {f, WF, WS, GOLD, GOLD_D, GOLD_L, SILVER, SILVER_D, BRASS, BRASS_D, A, line2, ny, along, band, bandD, arcP, star, spark, pair, bridge, temples, shine, rr, gem, pearl, heart, gear, tartan, puffs, bolt, feath, bell};
+}
+var COMP_SET_PARTS = [];
+(function(){
+  const base = typeof COMP_ACC_MORE === "function" ? COMP_ACC_MORE : () => [];
+  COMP_ACC_MORE = K => base(K).concat(COMP_SET_ITEMS(K));
+})();
+function COMP_SET_ITEMS(K){
+  const {OUT, WEAR, INK} = K, {f, WF, WS, GOLD, GOLD_D, GOLD_L, SILVER, SILVER_D, BRASS, BRASS_D, A, line2, ny, along, band, bandD, arcP, star, spark, pair, bridge, temples, shine, rr, gem, pearl, heart, gear, tartan, puffs, bolt, feath, bell} = COMP_SET_KIT(K);
   /* ================= Head ================= */
   const HEAD = [
     // Nurse: the folded cap with the red cross, scrubs-coloured band
@@ -150,7 +163,7 @@ function COMP_SET_ITEMS(K){
       <g transform="translate(10 -15)">${A("spin", gear(4.8, 8, BRASS, .3), "animation-duration:6s")}</g><g transform="translate(13.6 -9.4)">${A("spinr", gear(2.8, 6, BRASS_D, .34), "animation-duration:3.5s")}</g>
       <path d="M-18 1Q-18 -3.2 -10 -2.2Q0 0 10 -2.2Q18 -3.2 18 1Q18 5 0 5Q-18 5 -18 1Z" ${WF} ${OUT(2.4)}/>`},
     // Cyber: a headset arching over the head, glowing fins and ear pieces
-    {id: "set-synthset", name: "Synth Headset", def: "#2B2D3A", anim: true, icon: [4, .9], art: () =>
+    {id: "set-synthset", name: "Synth Headset", def: "#2B2D3A", anim: true, icon: [4, .9], lift: {"valentines-heart": -2}, art: () =>
       // the arch rests on the crown (the band's line, y 0 to 4) and comes down the sides to cups level with the top of the face
       `${line2("M-16.4 8Q-17.6 -6.6 0 -6.8Q17.6 -6.6 16.4 8", 3, "style=\"stroke:var(--cp-wear,#2B2D3A)\"")}<path d="M-12.6 -1.6Q-11 -4.8 0 -5Q11 -4.8 12.6 -1.6" fill="none" stroke="#3CF2FF" stroke-width=".9" stroke-linecap="round" opacity=".9"/>
       ${[-1, 1].map(s => `<g transform="scale(${s} 1)"><path d="M5.4 -6.2L9.4 -14L10.4 -5.4Z" fill="#1E1B26" ${OUT(1.3)}/>${A("glow", `<path d="M6.8 -6.6L9.2 -11L9.6 -6.4Z" fill="#FF3CAC"/>`, s > 0 ? "animation-delay:-1.1s" : "")}<rect x="13.4" y="3.2" width="6.4" height="10.4" rx="3" ${WF} ${OUT(1.8)}/><rect x="15.2" y="5.2" width="2.8" height="6.4" rx="1.4" fill="#3CF2FF"/>${A("glow", `<rect x="14.4" y="4.4" width="4.4" height="8" rx="2.2" fill="#3CF2FF" opacity=".6"/>`)}</g>`).join("")}`},
@@ -166,7 +179,7 @@ function COMP_SET_ITEMS(K){
       <path d="M-16 -.4Q0 -4.4 16 -.4V3Q0 -1 -16 3Z" ${WF} ${OUT(2)}/>${[-11, -5.5, 5.5, 11].map(x => `<circle cx="${x}" cy="${f(.4 + Math.abs(x) * .06)}" r="1.1" fill="#B57BFF" ${OUT(.6)}/>`).join("")}
       <g>${A("swing", `<path d="M0 1V5" stroke="${GOLD_D}" stroke-width=".9"/><path d="M0 4.6L2.2 7.6L0 11L-2.2 7.6Z" fill="#7A5BFF" ${OUT(1.1)}/><path d="M-.7 6.8L0 5.8" stroke="#fff" stroke-width=".7"/>`, "animation-duration:2.4s")}</g>`},
     // Pharaoh: the striped nemes with lappets and a cobra on the brow
-    {id: "set-nemes", name: "Nemes Headdress", def: "#2E5AAC", icon: [6, .7], art: () => {
+    {id: "set-nemes", name: "Nemes Headdress", def: "#2E5AAC", icon: [6, .7], lift: {"valentines-heart": -5}, art: () => {
       const N = "M-15 1C-16 -10 -9 -17 0 -17S16 -10 15 1L20 16Q17 18 13.6 16.6L12 5Q0 2.4 -12 5L-13.6 16.6Q-17 18 -20 16Z";
       let st = ""; for (let y = -16; y < 18; y += 3.2) st += `<path d="M-30 ${f(y)}Q0 ${f(y - 4)} 30 ${f(y)}" stroke="${GOLD}" stroke-width="1.6" fill="none"/>`;
       return `<clipPath id="cpsNem"><path d="${N}"/></clipPath><path d="${N}" ${WF}/><g clip-path="url(#cpsNem)">${st}</g><path d="${N}" fill="none" ${OUT(2.4)}/>
@@ -501,7 +514,6 @@ function COMP_SET_ITEMS(K){
   ];
 
   /* ================= Ten more fantasy sets ================= */
-  const puffs = (pts, fill) => `${pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${INK}" stroke="${INK}" stroke-width="3.4"/>`).join("")}${pts.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" ${fill}/>`).join("")}`;
   // the stethoscope's chest piece: on the right, below the shoulder; when a pinned badge (clear, its box) is in the way it moves in
   // toward the middle beside the badge, or (if that would reach the earpieces) hangs just below it
   const stethBell = (hw, clear) => {
@@ -513,9 +525,6 @@ function COMP_SET_ITEMS(K){
     if (left.x - R > -a + 6.4) return left;
     return {x: Math.max(P.x, clear.x1 + R), y: clear.y2 + R + 2.2};
   };
-  const bolt = (x, y, s, fill) => `<path d="M${f(x + 1 * s)} ${f(y - 6 * s)}L${f(x - 3 * s)} ${f(y + .6 * s)}H${f(x)}L${f(x - 1.4 * s)} ${f(y + 6 * s)}L${f(x + 3.4 * s)} ${f(y - 1 * s)}H${f(x + .4 * s)}Z" fill="${fill}" ${OUT(Math.max(.8, s))}/>`;
-  const feath = (x, y, a, l, w, fill) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 0Q${-w} ${f(-l * .5)} 0 ${-l}Q${w} ${f(-l * .5)} 0 0Z" ${fill} ${OUT(1.1)}/><path d="M0 -1V${f(-l * .82)}" stroke="#D9D4E6" stroke-width=".6"/></g>`;
-  const bell = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${GOLD}" ${OUT(Math.max(.8, r * .45))}/><path d="M${f(x - r * .6)} ${f(y + r * .2)}H${f(x + r * .6)}" stroke="${GOLD_D}" stroke-width="${f(r * .3)}"/><circle cx="${f(x - r * .35)}" cy="${f(y - r * .35)}" r="${f(r * .28)}" fill="#fff"/>`;
   HEAD.push(
     // Dragonrider: a scaled leather helm, a ridge of spikes, little wings swept back
     {id: "set-dragonhelm", name: "Dragonrider's Helm", def: "#2E8C7A", icon: [10, .82], art: () => {
@@ -714,6 +723,9 @@ function COMP_SET_ITEMS(K){
       `<path d="M-5 0L-10 -4.4L-9 0L-10 4.4Z" ${WF} ${OUT(1.2)}/><path d="M5 0L10 -4.4L9 0L10 4.4Z" ${WF} ${OUT(1.2)}/><ellipse rx="5.6" ry="4.6" ${WF} ${OUT(1.4)}/><clipPath id="cpsSwt"><ellipse rx="5.6" ry="4.6"/></clipPath><g clip-path="url(#cpsSwt)">${[-6, -2, 2, 6].map(x => `<path d="M${x} -6L${x + 3} 6" stroke="#fff" stroke-width="1.4"/>`).join("")}</g><path d="M-3 -2.4q1 -1.2 2.6 -1.2" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round"/>`}
   );
 
+  // the sets in 98-comp-sets-*.js: each adds its sets to COMP_SETS and a function to COMP_SET_PARTS that draws their pieces
+  // with the same kit ({head, face, neck, chest}, each a list like the ones above)
+  COMP_SET_PARTS.forEach(fn => { const p = fn(K, COMP_SET_KIT(K)) || {}; HEAD.push(...(p.head || [])); FACE.push(...(p.face || [])); NECK.push(...(p.neck || [])); CHEST.push(...(p.chest || [])); });
   const SET_OF = {}; COMP_SETS.forEach(s => s.pieces.forEach(id => { SET_OF[id] = s.id; }));
   const mark = (list, slot) => list.forEach(a => { a.slot = slot; a.rarity = "legendary"; a.set = SET_OF[a.id]; a.gift = true; const st = COMP_SETS.find(x => x.id === a.set); a.giftNote = `part of the ${st ? st.name : "Signature"} set, free with Studyboard Pro or 100 Studyboard Bucks in the wardrobe's Sets tab`; });
   mark(HEAD, "head"); mark(FACE, "face"); mark(NECK, "neck"); mark(CHEST, "chest");
