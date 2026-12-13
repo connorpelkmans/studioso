@@ -1,6 +1,7 @@
 // Founders and Early Supporters in the app (99-early.js): the offer, the member card, friend codes, theme suggestions, a kept theme
 const fs = require("fs"), path = require("path"), http = require("http"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
+const PS = require("./pack-server"), ENT = require("./ent-token-fixture");
 const ROOT = path.join(__dirname, "..");
 const SB = "https://early.supabase.test";
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("  ok " + m); };
@@ -9,6 +10,8 @@ const web = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split("?")[0]); if (p === "/") p = "/index.html";
   const f = path.join(ROOT, p);
   if (!f.startsWith(ROOT)) { res.writeHead(404); res.end(); return; }
+  // a Pro theme comes as a server pack (THEME-PACKS.md); its grant is signed with the tests' key (tests/ent-token-fixture.js)
+  if (p === "/bundle/app.js") { res.writeHead(200, {"content-type": "text/javascript"}); res.end(ENT.patchApp(fs.readFileSync(f, "utf8"))); return; }
   fs.readFile(f, (e, b) => { if (e) { res.writeHead(404); res.end(); return; } res.writeHead(200, {"content-type": /\.html$/.test(p) ? "text/html" : /\.m?js$/.test(p) ? "text/javascript" : /\.css$/.test(p) ? "text/css" : "application/octet-stream"}); res.end(b); });
 });
 
@@ -42,10 +45,12 @@ async function handle(route){
   }
   return send(404, {});
 }
-async function open(browser, early, settings){
+// pack: what the theme-pack server answers (as supabase-functions/theme-pack does), when the test needs a Pro theme
+async function open(browser, early, settings, pack){
   S.early = early; S.saves = [];
   const ctx = await browser.newContext({serviceWorkers: "block", viewport: {width: 390, height: 844}});
   await ctx.route(SB + "/**", handle);
+  if (pack) await PS.route(ctx, pack);
   await ctx.addInitScript(([sb, sess, settings]) => {
     window.__SB_TEST = true;   // (window.__sbOwns, for the Founder and Early Supporter themes)
     if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1");
@@ -79,8 +84,22 @@ const FOUNDER = {on: true, founders: 10, supporters: 100, foundersLeft: 7, suppo
     await closeAll(page);
     await act(page, "plan-open"); await page.waitForTimeout(400);
     let t = await sheet(page);
-    ok(/Become a Founder/.test(t) && /7 of 10 places left/.test(t) && /80 left/.test(t), "the Pro sheet shows the Founder offer and the places left: " + t.slice(0, 240));
-    ok(/first 10 people on a Yearly plan/.test(t) && !/Quarterly or Yearly/.test(t), "the Founder offer is for Yearly plans only");
+    const tk = await page.evaluate(() => { const b = document.querySelector("dialog[open] .founder-claim"); return b ? b.getAttribute("aria-label") : ""; });
+    ok(/With Yearly, claim Founder number 4/.test(tk) && /7 of 10 left/.test(tk), "the Pro sheet shows the Claim Founder ticket with the next number and the places left: " + tk);
+    ok(!/Become a Founder/.test(t) && !(await page.$("dialog[open] .early-offer")), "the old Founder offer box is gone while the ticket shows");
+    await page.click('dialog[open] [data-act="plan-pick"][data-id="monthly"]'); await page.click("dialog[open] .founder-claim"); await page.waitForTimeout(200);
+    ok(await page.evaluate(() => document.querySelector('dialog[open] [data-act="plan-pick"][data-id="yearly"]').getAttribute("aria-checked") === "true"), "tapping the ticket picks Yearly");
+    ok(!errs.length, "no page errors: " + errs.join("; "));
+    await ctx.close();
+
+    // Every Founder place taken: the Early Supporter ticket, for any plan (it leaves the picked plan as it is)
+    ({ctx, page, errs} = await open(browser, {on: true, founders: 10, supporters: 100, foundersLeft: 0, supportersLeft: 80, member: false}));
+    await closeAll(page);
+    await act(page, "plan-open"); await page.waitForTimeout(400);
+    const es = await page.evaluate(() => { const b = document.querySelector("dialog[open] .founder-claim.es"); return b ? b.getAttribute("aria-label") : ""; });
+    ok(/On any plan, claim Early Supporter number 21/.test(es) && /80 of 100 left/.test(es) && !(await page.$("dialog[open] .early-offer")), "with the Founder places gone, the Early Supporter ticket shows instead: " + es);
+    await page.click('dialog[open] [data-act="plan-pick"][data-id="monthly"]'); await page.click("dialog[open] .founder-claim.es"); await page.waitForTimeout(200);
+    ok(await page.evaluate(() => document.querySelector('dialog[open] [data-act="plan-pick"][data-id="monthly"]').getAttribute("aria-checked") === "true"), "tapping the Early Supporter ticket keeps the picked plan");
     ok(!errs.length, "no page errors: " + errs.join("; "));
     await ctx.close();
 
@@ -132,11 +151,12 @@ const FOUNDER = {on: true, founders: 10, supporters: 100, foundersLeft: 7, suppo
 
     // A picked theme stays on for its Founder without Pro (here: Winter stands in for it)
     const kept = Object.assign(JSON.parse(JSON.stringify(FOUNDER)), {themes: [{slot: 1, name: "Snow Day", description: "x", status: "picked", themeId: "winter"}], keep: ["winter"]});
-    ({ctx, page, errs} = await open(browser, kept, {style: {skin: "winter"}}));
+    // (the theme-pack server gives a Founder's picked theme in full, without Pro)
+    ({ctx, page, errs} = await open(browser, kept, {style: {skin: "winter"}}, () => ({kind: "full"})));
     await page.waitForTimeout(1500);
     ok(await page.evaluate(() => document.documentElement.dataset.skin) === "winter", "the Founder keeps their picked theme without Pro");
     await ctx.close();
-    ({ctx, page, errs} = await open(browser, Object.assign(JSON.parse(JSON.stringify(FOUNDER)), {keep: []}), {style: {skin: "winter"}}));
+    ({ctx, page, errs} = await open(browser, Object.assign(JSON.parse(JSON.stringify(FOUNDER)), {keep: []}), {style: {skin: "winter"}}, () => ({status: 403, why: "pro"})));
     await page.waitForTimeout(11000);
     ok(await page.evaluate(() => document.documentElement.dataset.skin || "classic") === "classic", "a Pro theme that isn't theirs still needs Pro");
     await ctx.close();

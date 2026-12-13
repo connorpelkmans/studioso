@@ -1,0 +1,26 @@
+{
+ "fit": "yes",
+ "questions": [
+  {
+   "q": "How do osteoclasts and osteoblasts work to change bone structure?",
+   "source": "S1"
+  },
+  {
+   "q": "How does PTH affect blood calcium levels based on S2?",
+   "source": "S2"
+  },
+  {
+   "q": "Compare intramembranous and endochondral ossification examples from S5 and S6.",
+   "source": "S5, S6"
+  }
+ ],
+ "_secs": 11,
+ "_usage": {
+  "completion_tokens": 138,
+  "prompt_tokens": 1217,
+  "total_tokens": 1355,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

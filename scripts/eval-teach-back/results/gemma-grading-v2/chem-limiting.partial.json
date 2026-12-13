@@ -1,0 +1,36 @@
+{
+ "right": [
+  {
+   "point": "Cl2 is the limiting reactant because 1.0 mol Al needs 1.5 mol Cl2, and only 1.0 mol Cl2 is available.",
+   "source": "S4"
+  },
+  {
+   "point": "You have to change the grams to moles first when comparing reactants.",
+   "source": "S11"
+  },
+  {
+   "point": "Excess reactant left over is calculated by starting moles minus moles used by the limiting reactant.",
+   "source": "S10"
+  }
+ ],
+ "missed": [
+  {
+   "point": "The limiting reactant is the one that gives the least product.",
+   "kind": "missed",
+   "source": "S2",
+   "front": "How do you find the limiting reactant?",
+   "back": "Convert each reactant to moles, divide by its coefficient (or calc product from each) - the one giving LESS product is limiting."
+  }
+ ],
+ "confidence": "ok",
+ "reason": "You correctly identified the limiting reactant and the method for finding excess reactant left over.",
+ "_secs": 17,
+ "_usage": {
+  "completion_tokens": 280,
+  "prompt_tokens": 1356,
+  "total_tokens": 1636,
+  "prompt_tokens_details": {
+   "cached_tokens": 1215
+  }
+ }
+}

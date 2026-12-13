@@ -136,6 +136,16 @@ const bsTask = (id, title, cid, ou, extra) => Object.assign({id, created: 1, tit
       ok(!again.length && !(await page.locator("dialog[open] [data-wc]").count()), "and it isn't asked again");
       await page.context().close(); }
 
+    // 3b. A finished exam that drops off Brightspace's list isn't "moved" to another course's exam with the same name: not when its
+    // own course code is in its name, and not on a name every course has ("Final Exam") without one
+    for (const [mine, theirs, what] of [["BSNC 1030 Final Exam", "BSNC 1020 Final Exam", "its own course code in its name"], ["Final Exam", "Final Exam", "only a name every course has"]]) {
+      const page = await fresh([bsTask("f1", mine, "c20", "20", {status: "done", doneAt: Date.now() - DAY})]);
+      const h = H(); h.courses[1].quizzes.push({id: "9", name: theirs, due: iso(-3), start: iso(-3.1), end: null, done: false, gid: ""});
+      const asked = await sync(page, h);
+      ok(!asked.some(x => /Final Exam/.test(x)), `a finished exam with ${what} isn't offered a move to BSNC 1020's final: ` + JSON.stringify(asked));
+      ok(await page.evaluate(() => SBLMS.st().tasks.f1.courseId) === "c20", "and it stays in its own course");
+      await page.context().close(); }
+
     // 4. A name that says another course; a task you moved yourself is left alone
     { const page = await fresh([bsTask("p1", "BSNC 1020 Care Plan", "c20", "20", {type: "Assignment"}),
         bsTask("p2", "Reading Log", "c20", "20", {type: "Assignment", bs: {key: "10|readinglog", ou: "10", last: {title: "Reading Log", courseId: "c10"}, seen: {api: 1}}})]);

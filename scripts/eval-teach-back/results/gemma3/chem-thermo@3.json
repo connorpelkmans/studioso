@@ -1,0 +1,25 @@
+{
+ "questions": [
+  {
+   "q": "How does Hess's law help you find the $\\Delta H$ of an overall reaction when you have steps?",
+   "source": "S1"
+  },
+  {
+   "q": "If a reaction is exothermic, what does the sign of $\\Delta H$ tell you about the system and surroundings?",
+   "source": "S5"
+  },
+  {
+   "q": "When calculating $q_{rxn}$ in a coffee cup calorimetry problem, why is the heat lost by the reaction considered gained by the water?",
+   "source": "S4"
+  }
+ ],
+ "_secs": 10,
+ "_usage": {
+  "completion_tokens": 158,
+  "prompt_tokens": 1002,
+  "total_tokens": 1160,
+  "prompt_tokens_details": {
+   "cached_tokens": 250
+  }
+ }
+}

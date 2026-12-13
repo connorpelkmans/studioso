@@ -450,3 +450,8 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 .gr-stakes b{white-space:nowrap}
 /* Dropped courses: W in place of a letter */
 .gp-w{font-weight:700}
+/* Course Credits: Fill From a Screenshot (90-credit-shot.js) */
+.gp-cr-shot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 4px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;background:var(--soft)}
+.gp-cr-shot .mini{flex:1 1 220px;margin:0}
+.gp-cr-busy .gp-cr-shot [data-cr-shot]{opacity:.6}
+.gp-cr-row input.gp-cr-auto{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent);background:color-mix(in srgb,var(--accent) 7%,var(--surface))}

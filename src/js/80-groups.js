@@ -89,8 +89,10 @@
         ch.on("postgres_changes", {event: "DELETE", schema: "public", table: t}, p => cb(t, p, true));
       });
       ch.on("postgres_changes", {event: "*", schema: "public", table: "study_groups", filter: "id=eq." + gid}, p => cb("study_groups", p));
-      try { ch.subscribe(); } catch(e) {}
-      return () => { try { c.removeChannel(ch); } catch(e) {} };
+      const ctl = {up: false, stop: () => { try { c.removeChannel(ch); } catch(e) {} }};
+      try { ch.subscribe(st => { const was = ctl.up; ctl.up = st === "SUBSCRIBED"; if (ctl.up && !was) cb("joined"); else if (!ctl.up && was) cb("dropped"); }); } catch(e) {}
+      const stop = () => ctl.stop(); stop.ctl = ctl;
+      return stop;
     },
     ptLists: gid => q(cli().from("group_task_lists").select("*").eq("group_id", gid).order("created_at")),
     ptTasks: gid => q(cli().from("group_tasks").select("*").eq("group_id", gid).eq("deleted", false).order("position").limit(3000)),
@@ -1001,7 +1003,8 @@
     return Object.values(ch).reduce((a, b) => a + b, 0);
   }
   async function loadGroup(gid){
-    if (S.loadingG[gid] || !online()) return;
+    if (!online()) return;
+    if (S.loadingG[gid]) { S.againG = S.againG || {}; S.againG[gid] = true; return; }   // read again once this load ends (a message sent mid-load)
     S.loadingG[gid] = true;
     try {
       const [g, items, msgs, ms] = await Promise.all([api.group(gid), api.items(gid), api.messages(gid), api.members([gid]), loadBlocks()]);
@@ -1016,7 +1019,8 @@
         S.seenAt = Date.now(); saveSnap();
       }
     } catch(e) { if (netErr(e) && (S.items[gid] || (useSnap() && S.items[gid]))) goOffline(); else S.errG[gid] = e.message; }
-    S.loadingG[gid] = false;
+    S.loadingG[gid] = false; S.lastLoadG = S.lastLoadG || {}; S.lastLoadG[gid] = Date.now();
+    if (S.againG && S.againG[gid]) { delete S.againG[gid]; setTimeout(() => loadGroup(gid), 0); }
     if (ui.tab === "groups" && ui.grp === gid && $("#grpDetail") && S.items[gid]) patch(gid); else if (ui.tab === "groups") render();
     if (S.items[gid]) { loadExtras(gid); loadPT(gid); loadMisses(gid); }
   }
@@ -1026,6 +1030,8 @@
     unsubscribe();
     S.subGid = gid;
     S.unsub = api.listen(gid, (table, p, anyDelete) => {
+      if (table === "dropped") return;
+      if (table === "joined") { if (S.lastLoadG && Date.now() - (S.lastLoadG[gid] || 0) > 3000) { clearTimeout(refreshT); refreshT = setTimeout(() => loadGroup(gid), 350); } return; }   // (re)connected: catch up on what came while it was down
       if (anyDelete) {
         const old = (p && p.old) || {};
         const hit = table === "group_members" ? old.group_id === gid : (table === "group_items" ? S.items[gid] || [] : S.msgs[gid] || []).some(x => x.id === old.id);
@@ -1036,6 +1042,14 @@
     if (extOf(gid)) subscribeExtras(gid);
     if (ptX(gid)) subscribePT(gid);
   }
+  // A safety net under the live channel: while a group is open, its chat and items are read again every 10 seconds if the channel
+  // isn't connected (a blocked socket, a phone that slept), and every minute even when it is, so nothing waits for the next change
+  setInterval(() => {
+    const gid = S.subGid; if (!gid || ui.tab !== "groups" || ui.grp !== gid || document.hidden || !online() || navigator.onLine === false) return;
+    const up = !!(S.unsub && S.unsub.ctl && S.unsub.ctl.up), last = (S.lastLoadG || {})[gid] || 0;
+    if (Date.now() - last > (up ? 60000 : 10000)) loadGroup(gid);
+  }, 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && S.subGid && ui.tab === "groups" && ui.grp === S.subGid && online()) loadGroup(S.subGid); });
   function unsubscribe(){ if (S.unsub) S.unsub(); S.unsub = null; S.subGid = null; if (S.unsubX) S.unsubX(); S.unsubX = null; S.subX = null; if (S.unsubT) S.unsubT(); S.unsubT = null; S.subT = null; }
   function subscribeExtras(gid){
     if (S.subX === gid || S.subGid !== gid) return;
@@ -4102,7 +4116,10 @@ ${kindPreview("study")}${kindPreview("project")}`;
     // also kept on your profile, so friends you share no group with see it: sent once per change, even with no groups
     const PK = "studyboard:faceSent:" + myId(), prof = (() => { try { return localStorage.getItem(PK); } catch(e) { return null; } })();
     const groupsOk = !mine.length || !mine.some(m => "face" in m) || mine.every(m => (m.face || "") === cur);
-    if (faceSent === cur || (groupsOk && prof === cur)) return;
+    // (a group joined since it was last sent starts without it: sent again, even if it was sent earlier this session)
+    if (groupsOk && (faceSent === cur || prof === cur)) return;
+    if (!groupsOk && faceSent === cur && Date.now() - (syncMyFace.at || 0) < 60000) return;
+    syncMyFace.at = Date.now();
     faceSent = cur;
     api.setFace(cur).then(() => { mine.forEach(m => { m.face = cur || null; }); try { localStorage.setItem(PK, cur); } catch(e) {} }).catch(() => { faceSent = null; });
   }

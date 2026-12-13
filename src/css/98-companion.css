@@ -473,6 +473,7 @@ html .cp-tint-any > .pro-badge{position:absolute;top:auto!important;left:auto!im
   .cpa-drift{animation:cpa-drift 14s linear infinite}
   .cpa-lavadrip{transform-origin:50% 0%;animation:cpa-lavadrip 3.6s cubic-bezier(.55,0,.75,.4) infinite}
   .cpa-glint{animation:cpa-glint 3s cubic-bezier(.45,0,.55,1) infinite}
+  .cpa-glintr{transform-box:fill-box;transform-origin:50% 50%;animation:cpa-glintr 10s ease-out infinite}
   .cpa-ring{transform-origin:50% 50%;animation:cpa-ringup 3.2s ease-out infinite}
   .cpa-blink{transform-origin:50% 50%;animation:cpa-blink 4.5s ease-in-out infinite}
   .cpa-warp{transform-origin:50% 50%;animation:cpa-warp 2.6s cubic-bezier(.5,0,.9,.6) infinite}
@@ -486,7 +487,9 @@ html .cp-tint-any > .pro-badge{position:absolute;top:auto!important;left:auto!im
 }
 .cp-still .cpa,.cpu-still .cpa,.cp-front.cp-still .cpa{animation:none!important}
 /* a glint is a flash of light: without its animation it isn't there at all */
-.cpa-glint,.cpa-sweep,.cpa-shimmer,.cpa-gemglint{opacity:0}
+.cpa-glint,.cpa-glintr,.cpa-sweep,.cpa-shimmer,.cpa-gemglint{opacity:0}
+/* glints that take turns: each is lit for a short flash of a long cycle, the next one somewhere else on the companion */
+@keyframes cpa-glintr{0%{opacity:0;transform:scale(.3) rotate(0)}3%{opacity:.95;transform:scale(1.1) rotate(25deg)}7%,100%{opacity:0;transform:scale(.3) rotate(70deg)}}
 @keyframes cpa-wobble{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
 @keyframes cpa-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.2px)}}
 @keyframes cpa-drop{0%{transform:translateY(0);opacity:0}15%{opacity:.9}70%{opacity:.9}100%{transform:translateY(8px);opacity:0}}

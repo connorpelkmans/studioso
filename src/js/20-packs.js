@@ -146,8 +146,9 @@ const SBPACKS = (() => {
     if (!has(id)) return Promise.resolve(false);
     if (ready(id)) return Promise.resolve(true);
     if (wait.has(id)) return wait.get(id);
-    // (a refusal is asked again only after 30 minutes, or at once when the plan changes; trouble with the network after a minute)
-    const f = failed.get(id); if (f && Date.now() - f.at < (f.why === "denied" || f.why === "missing" ? 30 * 60000 : RETRY_MS) && f.uid === uidNow()) return Promise.resolve(false);
+    // (a refusal is asked again only after 30 minutes, or at once when the plan changes; a pack the server didn't have after 2
+    // minutes, so a theme comes back soon once the server has it again; trouble with the network after a minute)
+    const f = failed.get(id); if (f && Date.now() - f.at < (f.why === "denied" ? 30 * 60000 : f.why === "missing" ? 2 * 60000 : RETRY_MS) && f.uid === uidNow()) return Promise.resolve(false);
     const uid = uidNow(), su = standIn();
     let again = false;
     const p = (async () => {

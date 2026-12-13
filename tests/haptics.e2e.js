@@ -78,6 +78,13 @@ const checkOff = async (p, id) => {
       ok(h.some(x => x[0] === "notification" && x[1] === "WARNING"), `deleting a task is a warning (${JSON.stringify(h)})`);
       await p.waitForTimeout(150); const u = await p.$("#toastUndo"); await u.tap().catch(() => u.click()); await p.waitForTimeout(300); h = await calls(p);
       ok(h.length === 1 && h[0][0] === "impact", `Undo is a tap (${JSON.stringify(h)})`);
+      // the bottom tab bar: moving to another tab is a tick, like a page's own tabs (Today's Plan, Task Board); the tab you're on is nothing
+      const tapTab = async id => { await p.waitForTimeout(150); await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); const t = await p.$(`nav.tabs [data-tab="${id}"]`); assert(t, "a tab bar button for " + id); await t.tap().catch(() => t.click()); await p.waitForTimeout(300); return calls(p); };
+      await tapTab("board");
+      h = await tapTab("notes");
+      ok(h.length === 1 && h[0][0] === "selectionChanged", `tapping another tab in the tab bar is a tick (${JSON.stringify(h)})`);
+      h = await tapTab("notes");
+      ok(!h.length, `tapping the tab you're on gives nothing (${JSON.stringify(h)})`);
       ok(await p.evaluate(() => !!__sbHaptic.task("t1")), "and the task is back");
       // the last task left today: clearing the plan is a success
       await p.evaluate(() => { __sbHaptic.apply(["t1", "t2"].map(id => ({kind: "task", id, after: Object.assign(__sbHaptic.task(id), {status: "done", doneAt: Date.now()})}))); });

@@ -53,6 +53,11 @@ const server = http.createServer((req, res) => {
     const same = await page.evaluate(() => { window.__lv = document.querySelector(".sbh-stage .sc-live"); return !!window.__lv; });
     await act("sbh-slot", {id: "card"}); await page.waitForTimeout(400);
     ok(same && await page.evaluate(() => { const e = document.querySelector(".sbh-stage .sc-live"); return !e || e === window.__lv; }), "opening a slot doesn't build the scene again");
+    // picking a flashcard style or another companion keeps the scene running where it was (it isn't sent back to its start)
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.sbh-opt[data-act="sbh-pick"][data-slot="card"]')].find(x => !x.classList.contains("on")); if (b) b.click(); }); await page.waitForTimeout(500);
+    await act("sbh-slot", {id: "comp"}); await page.waitForTimeout(300);
+    const picked = await page.evaluate(() => { const b = [...document.querySelectorAll('.sbh-opt[data-act="sbh-pick"][data-slot="comp"]')].find(x => !x.classList.contains("on")); if (b) b.click(); return !!b; }); await page.waitForTimeout(500);
+    ok(picked && await page.evaluate(() => document.querySelector(".sbh-stage .sc-live") === window.__lv && window.__lv.isConnected), "picking a flashcard style and a companion keeps the same running scene");
 
     // the recorded loop playing when the pack arrives: the live scene fades in over it (run on as far as the recording), no hard cut
     const sw = await page.evaluate(async () => {

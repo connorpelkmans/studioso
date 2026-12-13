@@ -1,0 +1,54 @@
+{
+ "fit": "yes",
+ "questions": [
+  {
+   "q": "How do you find the $\\Delta H$ of an overall reaction using enthalpies of formation?",
+   "source": "S2"
+  },
+  {
+   "q": "If a reaction is exothermic, what does the sign of $\\Delta H$ tell you about the system?",
+   "source": "S5"
+  },
+  {
+   "q": "When calculating $q$ using $q = mc\\Delta T$, what does $c$ represent?",
+   "source": "S3"
+  },
+  {
+   "q": "How do you use Hess's law to find the $\\Delta H$ of a reaction?",
+   "source": "S1"
+  },
+  {
+   "q": "In coffee cup calorimetry, why might the measured heat released be less negative than expected?",
+   "source": "S8"
+  },
+  {
+   "q": "What is the specific heat of water used in calorimetry?",
+   "source": "S3"
+  },
+  {
+   "q": "How does flipping a reaction change the $\\Delta H$ value according to Hess's law?",
+   "source": "S1"
+  },
+  {
+   "q": "What is the sign for the $\\Delta H$ of an exothermic reaction?",
+   "source": "S5"
+  },
+  {
+   "q": "Why is the heat lost to the surroundings a source of error in calorimetry?",
+   "source": "S9"
+  },
+  {
+   "q": "What is the value for the $\\Delta H$ of an element in its standard state?",
+   "source": "S6"
+  }
+ ],
+ "_secs": 26,
+ "_usage": {
+  "completion_tokens": 417,
+  "prompt_tokens": 1011,
+  "total_tokens": 1428,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}

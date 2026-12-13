@@ -1812,3 +1812,38 @@ create policy "group owner update" on public.study_groups for update to authenti
 drop policy if exists "group owner delete" on public.study_groups;
 create policy "group owner delete" on public.study_groups for delete to authenticated using (owner_id = auth.uid() and deleted_at is null and kind <> 'course');
 notify pgrst, 'reload schema';
+
+-- A member's companion is their picture in every group: someone joining a group starts with the one on their profile
+-- (set_my_face keeps both in step afterwards), and memberships made before this get it too
+create or replace function public.sbg_member_face() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if new.face is null then new.face := (select p.face from public.study_profiles p where p.user_id = new.user_id); end if;
+  return new;
+end $$;
+revoke all on function public.sbg_member_face() from public, anon, authenticated;
+drop trigger if exists sbg_member_face on public.group_members;
+create trigger sbg_member_face before insert on public.group_members for each row execute function public.sbg_member_face();
+update public.group_members m set face = p.face from public.study_profiles p where p.user_id = m.user_id and m.face is null and p.face is not null;
+
+-- A shared presentation's plan (its target, the speakers and who presents each slide) can be changed by anyone in its group, not
+-- only the person who shared it: whoever leads a rehearsal sets who presents what, and everyone's copy follows. Only those
+-- three parts of the item change; its slides, notes and secret stay as the person who shared it left them.
+create or replace function public.sbg_pres_plan(p_item uuid, p_plan jsonb, p_sp jsonb, p_by jsonb) returns timestamptz
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare gid uuid; at timestamptz;
+begin
+  if auth.uid() is null then raise exception 'Sign in first'; end if;
+  select group_id into gid from public.group_items where id = p_item and kind = 'pres';
+  if gid is null or not public.sbg_is_member(gid) then raise exception 'That presentation isn''t in your groups'; end if;
+  if jsonb_typeof(p_plan) <> 'object' or jsonb_typeof(p_sp) <> 'array' or jsonb_typeof(p_by) <> 'array'
+     or jsonb_array_length(p_sp) > 6 or jsonb_array_length(p_by) > 500 or length(p_plan::text) > 20000 or length(p_sp::text) > 2000 or length(p_by::text) > 40000 then
+    raise exception 'That plan isn''t valid';
+  end if;
+  update public.group_items set data = coalesce(data, '{}'::jsonb) || jsonb_build_object('plan', p_plan, 'sp', p_sp, 'by', p_by)
+    where id = p_item returning updated_at into at;
+  return at;
+end $$;
+revoke all on function public.sbg_pres_plan(uuid, jsonb, jsonb, jsonb) from public, anon;
+grant execute on function public.sbg_pres_plan(uuid, jsonb, jsonb, jsonb) to authenticated;
+notify pgrst, 'reload schema';

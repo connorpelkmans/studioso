@@ -1165,7 +1165,7 @@ function viewScheduleMonth(){
       S.norm(sc).off.forEach(o => { for (let x = o.from > lo ? o.from : lo; x <= o.to && x <= hi; x = addDays(x, 1)) { const l = hol[x] = hol[x] || []; if (!l.some(y => y.name === o.name)) l.push({name: o.name || "Day off", off: true}); } });
     }
   } catch (e) {}
-  const evTime = o => o.allDay ? "" : fmtTime(o.ds || o.start).replace(/:00(?= ?[AP]M)/, "").replace(/ ?([AP])M/, (x, a) => a.toLowerCase());
+  const evTime = o => o.allDay ? "" : fmtTime(o.ds || o.start).replace(/:00(?= ?[AP]M)/, "").replace(/ ?([AP])M/, (x, a) => a.toLowerCase() + "m");
   const phone = schPhone(), per = phone ? 2 : 3;
   const dows = []; for (let i = 0; i < 7; i++) { const d = new Date(2023, 0, 1 + i); dows.push(`<div class="dow${i === 0 || i === 6 ? " wkend" : ""}" aria-hidden="true"><span class="dw-n">${d.toLocaleDateString(undefined, {weekday: "narrow"})}</span><span class="dw-s">${d.toLocaleDateString(undefined, {weekday: "short"})}</span><span class="dw-l">${d.toLocaleDateString(undefined, {weekday: "long"})}</span></div>`); }
   let cells = "", nMonth = 0; const kinds = new Set();
@@ -1368,9 +1368,28 @@ function pgFit(){
   const w = document.querySelector("#view > .pg-rwrap"), r = w && w.querySelector(".pg-right"), t = w && w.previousElementSibling;
   if (!w || !r || !t) return;
   // first the tabs take their short names (Maps, Writing); only if that's still too wide do the buttons go under them
+  pgLead(false);
   const v = document.getElementById("view"), over = () => { const tr = (t.querySelector(".pg-tabs") || t).getBoundingClientRect(), rr = r.getBoundingClientRect(); return rr.width && tr.right + 12 > rr.left; };
   w.classList.remove("pg-below"); v.classList.remove("pg-short");
   if (over()) { v.classList.add("pg-short"); if (over()) w.classList.add("pg-below"); }
+  pgLead(true);
+}
+// iPad: when the page's buttons are on their own line under the tabs, the course filter (on its own line under them) moves up
+// to the start of theirs, where there's room for it, so it's one line, filter at the left and the buttons at the right
+function pgLead(on){
+  const v = document.getElementById("view"), w = v && v.querySelector(":scope > .pg-rwrap"), r = w && w.querySelector(".pg-right");
+  if (!r) return;
+  const moved = r.querySelector(":scope > .cf-pick.pg-lead"), home = v.querySelector(":scope > .cf-row.pg-lead-home");
+  if (moved && home) { moved.classList.remove("pg-lead"); home.prepend(moved); home.classList.remove("pg-lead-home"); }
+  if (!on || !w.classList.contains("pg-below") || !matchMedia("(min-width:701px) and (pointer:coarse)").matches) return;
+  let row = w.nextElementSibling; while (row && !row.matches(".cf-row") && !row.getClientRects().length) row = row.nextElementSibling;
+  if (!row || !row.matches(".cf-row")) return;
+  const shown = [...row.children].filter(c => c.getClientRects().length), pick = shown[0];
+  if (shown.length !== 1 || !pick.matches(".cf-pick")) return;
+  const btns = [...r.children].filter(c => c.getClientRects().length), gap = parseFloat(getComputedStyle(r).columnGap) || 8;
+  const need = pick.getBoundingClientRect().width + btns.reduce((s, b) => s + b.getBoundingClientRect().width + gap, 0) + 16;
+  if (need > r.clientWidth) return;
+  pick.classList.add("pg-lead"); r.prepend(pick); row.classList.add("pg-lead-home");
 }
 addEventListener("resize", () => requestAnimationFrame(pgFit));
 // Schedule on a computer: its buttons sit at the right, level with the Schedule / Due Dates / Crunch tabs, their bottoms in line

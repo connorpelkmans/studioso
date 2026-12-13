@@ -1,0 +1,46 @@
+{
+ "right": [
+  {
+   "point": "Limiting reactants are the ones that limit the reaction and are important in stoichiometry problems.",
+   "source": "S2"
+  },
+  {
+   "point": "You should always be careful with your units in chemistry problems because they matter a lot.",
+   "source": "S11"
+  }
+ ],
+ "missed": [
+  {
+   "point": "Convert each reactant to moles and divide by its coefficient to find the limiting reactant.",
+   "kind": "missed",
+   "source": "S2",
+   "front": "How do you find the limiting reactant?",
+   "back": "Convert each reactant to moles, divide by its coefficient (or calc product from each) - the one giving LESS product is limiting"
+  },
+  {
+   "point": "Theoretical yield is the maximum product possible, calculated from the limiting reactant.",
+   "kind": "missed",
+   "source": "S7",
+   "front": "Theoretical yield",
+   "back": "max product possible, calculated from limiting reactant"
+  },
+  {
+   "point": "Excess reactant is calculated by starting moles minus the moles used by the limiting reactant.",
+   "kind": "missed",
+   "source": "S10",
+   "front": "Excess reactant left over",
+   "back": "start moles - moles used by the limiting reactant"
+  }
+ ],
+ "confidence": "ok",
+ "reason": "You correctly identified the concept of limiting reactants but missed the specific calculation steps for finding the limiting reactant and excess reactant.",
+ "_secs": 23,
+ "_usage": {
+  "completion_tokens": 381,
+  "prompt_tokens": 1375,
+  "total_tokens": 1756,
+  "prompt_tokens_details": {
+   "cached_tokens": 1215
+  }
+ }
+}

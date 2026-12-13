@@ -1,0 +1,26 @@
+{
+ "fit": "no",
+ "questions": [
+  {
+   "q": "How did the Triangle Shirtwaist Fire lead to new factory safety laws in New York?",
+   "source": "S3"
+  },
+  {
+   "q": "Why did the Supreme Court uphold the limit on women's work hours based on the Brandeis brief?",
+   "source": "S1"
+  },
+  {
+   "q": "How did the Meat Inspection Act and Pure Food and Drug Act result from reporting on The Jungle?",
+   "source": "S4"
+  }
+ ],
+ "_secs": 12,
+ "_usage": {
+  "completion_tokens": 150,
+  "prompt_tokens": 1050,
+  "total_tokens": 1200,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ }
+}
