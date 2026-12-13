@@ -58,7 +58,7 @@ const EXAMMODE = (() => {
   // Short words for a countdown
   const rel = d => d <= 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`;
   const kindWord = t => t && t.type === "Quiz" ? "Quiz" : "Exam";
-  const tag = (t, d) => `${kindWord(t)} ${rel(d)}`;
+  const tag = (t, d) => `${kindWord(t)} ${d <= 0 ? "Today" : d === 1 ? "Tomorrow" : `in ${d} Days`}`;
   const dayEnd = t => { const d = pd(t.due); d.setHours(23, 59, 59, 999); return d.getTime(); };
   return {DAYS, pick, order, leads, studyKey, dayEnd, rel, tag, kindWord, isExam, isBig, isWork, dueMs, endMs, diff};
 })();
