@@ -371,12 +371,13 @@ class's.
 |---|---|---|---|
 | Before these changes | 82% | 77% | x1.17 |
 | + faster learning from logs (#4) | 83% | 78% | x1.16 |
-| + the one-time "usually take you" answer (#2), answered at each student's answer rate, remembered loosely and on the short side | USUAL_A | USUAL_B | USUAL_C |
+| + the one-time "usually take you" answer (#2), answered at each student's answer rate, remembered loosely and on the short side | 85% | 80% | x1.18 |
 
 The answers are simulated as students really give them: their typical time for the kind, off by about 35% either way
-and 15% short on average (the planning fallacy), snapped to the nearest of the four buttons. Even so they help most in the
-first weeks, which is when nothing else is known. A first version kept the answer forever and made the error after 60
-tasks slightly worse (x1.18); now 3 measured times of a kind replace it.
+and 15% short on average (the planning fallacy), snapped to the nearest of the four buttons. They help in the first weeks
+and a little later on. The cost is a slightly worse error across all kinds after 60 tasks (x1.16 to x1.18): a loose answer
+lingers for kinds of work that are seldom timed. Letting 3 measured times of a kind replace the answer (it was kept forever
+at first) didn't change that figure; it stays, as an honest trade for the earlier gain.
 
 **Class Times (#3).** It is off, so there is no live data. What it would do can be read from the class-level items, which
 report the spread of their students' times. Across the 12 with quartiles, 69% of students fall within 1.5x of their
@@ -407,8 +408,8 @@ server).
 ### What it means for the 80% goal
 
 - From the title alone, on real work: about 45%, and no amount of tuning moves it far. This is the honest ceiling.
-- After a few of the student's own times: about 80% of next tasks within 1.5x in the simulation (it was 82-83% before; the
-  usual-time answer adds a few points in the first weeks).
+- After a few of the student's own times: 85% of next tasks within 1.5x in tasks 4-13 and 80% later in the term, in the
+  simulation (82% and 77% before these changes).
 - With Class Times turned on and enough classmates: about 77% to 84% from the *first* assignment of a course, the only route
   found to 80% before the student has logged anything.
 
