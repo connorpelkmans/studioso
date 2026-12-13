@@ -1284,6 +1284,7 @@ function normPdfEdits(list, max){
     if (e.k === "t" || e.k === "p") {
       x.bg = hex(e.bg) || "#ffffff"; x.old = typeof e.old === "string" ? e.old.slice(0, 4000) : ""; x.s0 = fin(e.s0, 1, 500) || x.fs;
       if (e.keep === false) x.keep = false;
+      if (e.styled) x.styled = 1;
       if (typeof e.cf === "string" && /^[\w ",'-]{1,200}$/.test(e.cf)) x.cf = e.cf;
     }
     if (e.k === "t") {
@@ -1292,6 +1293,13 @@ function normPdfEdits(list, max){
     }
     if (e.k === "p") {
       x.W = fin(e.W, 1, 1e5); x.lh = fin(e.lh, 0.5, 1e3); x.al = e.al === "j" ? "j" : "l";
+      { const ind = fin(e.ind, -2000, 2000); if (ind) x.ind = ind; }   // the first line's indent (less than 0: it hangs out to the left)
+      // words in other faces (italics, bold): runs of [letters, style] over the text, and where a piece of each style is on the page
+      if (Array.isArray(e.runs) && Array.isArray(e.sty) && e.sty.length > 1 && e.sty.length <= 8) {
+        const sty = e.sty.map(st => { const so = st && pt(st.o), w = st && fin(st.w, 0, 1e5), y0 = st && fin(st.y0, -1e4, 1e4), y1 = st && fin(st.y1, -1e4, 1e4); return ok2(so) && w != null && y0 != null && y1 != null && y1 > y0 ? Object.assign({f: ["h", "t", "c"].includes(st.f) ? st.f : "h", b: st.b ? 1 : 0, i: st.i ? 1 : 0, o: so, w, y0, y1}, typeof st.cf === "string" && /^[\w ",'-]{1,200}$/.test(st.cf) ? {cf: st.cf} : {}) : null; });
+        const runs = e.runs.slice(0, 2000).map(r => Array.isArray(r) && r[0] > 0 && r[0] <= 8000 && Number.isInteger(r[0]) && Number.isInteger(r[1]) && r[1] >= 0 && r[1] < sty.length ? [r[0], r[1]] : null);
+        if (sty.every(Boolean) && runs.length && runs.every(Boolean)) { x.runs = runs; x.sty = sty; }
+      }
       x.lines = (Array.isArray(e.lines) ? e.lines : []).slice(0, 80).map(l => { const lo = l && pt(l.o), w = l && fin(l.w, 0, 1e5), y0 = l && fin(l.y0, -1e4, 1e4), y1 = l && fin(l.y1, -1e4, 1e4); return ok2(lo) && w != null && y0 != null && y1 != null && y1 > y0 ? {o: lo, w, y0, y1, old: typeof l.old === "string" ? l.old.slice(0, 2000) : ""} : null; }).filter(Boolean);
       if (!x.W || !x.lh || !x.lines.length) continue;
       x.t = typeof e.t === "string" ? e.t.slice(0, 8000) : "";
@@ -101373,20 +101381,49 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       for (const it of tc.items) {
         if (!it.transform) continue;
         const fh = Math.hypot(it.transform[2], it.transform[3]) || it.height || 0, a = vp.convertToViewportPoint(it.transform[4], it.transform[5]);
-        if (!it.str || !it.str.trim()) { if (it.hasEOL && items.length) items[items.length - 1].eol = true; continue; }
-        items.push({s: it.str, x: a[0] / vp.width, y: (a[1] - fh) / vp.height, w: (it.width || 0) / vp.width, h: fh / vp.height, fh, eol: !!it.hasEOL});
+        if (!it.str || !it.str.trim()) { if (items.length) { if (it.hasEOL) items[items.length - 1].eol = true; if (it.str) items[items.length - 1].sp = true; } continue; }
+        items.push({s: it.str, px: a[0], pw: it.width || 0, x: a[0] / vp.width, y: (a[1] - fh) / vp.height, w: (it.width || 0) / vp.width, h: fh / vp.height, fh, eol: !!it.hasEOL});
       }
       const hs = items.filter(x => x.s.trim().length > 3).map(x => x.fh).sort((a, b) => a - b), body = hs.length ? hs[hs.length >> 1] : 12;
-      // lines into paragraphs: a new one after a bigger gap than a line's, or when the text size changes (a heading)
+      // lines into paragraphs: a new one after a bigger gap than the page's usual one between lines (so a double-spaced essay
+      // stays whole), when the text size changes (a heading), at an indented first line, and where a hanging entry starts
+      const isNew = (it, y) => y != null && Math.abs(it.y + it.h - y) > it.h * 0.5;
+      const gaps = [], starts = []; { let y = null; items.forEach(it => { const b = it.y + it.h; if (y == null || isNew(it, y)) { starts.push(Math.round(it.px)); if (y != null && b > y && it.fh <= body * 1.18) gaps.push(b - y); } y = b; }); }
+      gaps.sort((a, b) => a - b); const pitch = gaps.length >= 3 ? gaps[gaps.length >> 1] : 0;
+      const margins = [...new Set(starts)].filter(x => { const c = starts.filter(v => Math.abs(v - x) <= 1.5).length; return c >= 3 || c >= starts.length * 0.3; }), atMargin = x => margins.some(m => Math.abs(m - x) <= 2);
+      // each line's left and right ends, and how far right the lines of its column reach (the lines that start near where it does)
+      const rows = [], rowOf = []; { let y = null; items.forEach((it, i) => { const b = it.y + it.h; if (y == null || isNew(it, y)) rows.push({x0: it.px, x1: it.px + it.pw}); else { const r = rows[rows.length - 1]; r.x1 = Math.max(r.x1, it.px + it.pw); r.x0 = Math.min(r.x0, it.px); } rowOf[i] = rows.length - 1; y = b; }); }
+      const colRight = (x, em) => rows.reduce((m, r) => Math.abs(r.x0 - x) < em * 8 ? Math.max(m, r.x1) : m, 0);
+      let lineX = null, firstX = 0, lineR = 0, nLines = 0;
       let html = "", para = [], kind = "", lastY = null, lastH = 0;
       const flush = () => { if (para.length) html += `<p class="pdr-tv-p${kind === "h" ? " pdr-tv-h" : ""}">${para.join("")}</p>`; para = []; };
       items.forEach((it, i) => {
         const k = it.fh > body * 1.18 ? "h" : "", base = it.y + it.h;
-        const newLine = lastY != null && Math.abs(base - lastY) > it.h * 0.5;
-        if (lastY == null || k !== kind || (newLine && (base - lastY > Math.max(it.h, lastH) * 1.75 || base < lastY - it.h))) { flush(); kind = k; }
-        else if (para.length && (newLine || items[i - 1].eol) && !/[\s-]$/.test(items[i - 1].s)) para.push(" ");
+        // a small raised or lowered letter (an exponent, a footnote mark) stays on its line, and the next line is measured from the line's own words
+        const tiny = lastY != null && it.fh < body * 0.8 && Math.abs(base - lastY) < lastH * 1.1;
+        const newLine = !tiny && lastY != null && Math.abs(base - lastY) > it.h * 0.5;
+        const far = newLine && (base - lastY > (pitch ? Math.max(pitch * 1.4, Math.max(it.h, lastH) * 1.2) : Math.max(it.h, lastH) * 1.75) || base < lastY - it.h);
+        let turn = false;
+        if (newLine && !far && k === kind && !k && lineX != null) {
+          const dx = it.px - lineX, em = it.fh, right = Math.max(colRight(lineX, em), colRight(it.px, em)), left = Math.min(lineX, it.px), me = rows[rowOf[i]] || {x0: it.px, x1: it.px + it.pw};
+          const cap = /^[\p{Lu}\d"“‘(\[]/u.test(it.s.trim());
+          // an indented first line after lines at the margin; a line back at the margin after a hanging entry's indented ones;
+          // or a line that stopped well short of the right edge at the end of a sentence
+          if (dx > em * 0.9 && dx < em * 8 && atMargin(lineX) && (nLines >= 2 || (lineR < right - em * 3 && /[.!?:"”’)\]]$/.test(items[i - 1].s.trim())))) turn = true;
+          else if (dx < -em * 0.9 && nLines === 1 && lineR < right - em * 3 && !atMargin(lineX)) turn = true;   // a centred title, then the text
+          else if (dx < -em * 0.9 && nLines >= 2 && atMargin(it.px) && lineX - firstX > em * 0.9) turn = true;
+          else if (lineR < right - Math.max(em * 3, (right - left) * 0.15) && /[.!?:"”’)\]]$/.test(items[i - 1].s.trim()) && cap) turn = true;
+          else if (/^[\p{Lu}\d"“‘]/u.test(it.s.trim()) && lineR - left < (right - left) * 0.6 && right - left > em * 12) turn = true;   // a line that short didn't wrap: a name, a date, a heading
+          else if (dx >= em * 8 && !atMargin(it.px) && me.x1 < right - em * 3) turn = true;   // a centred or right-hand line after the text
+        }
+        if (lastY == null || k !== kind || far || turn) { flush(); kind = k; nLines = 0; lineX = null; }
+        else if (para.length && (newLine || items[i - 1].eol || items[i - 1].sp || it.px - (items[i - 1].px + items[i - 1].pw) > it.fh * 0.15) && !/[\s-]$/.test(items[i - 1].s) && !/^\s/.test(it.s)) para.push(" ");
+        // a word broken across two lines reads as one word (not a compound such as English-to-German, which keeps its hyphen)
+        if (newLine && para.length && lineX != null && /\p{Ll}-$/u.test(items[i - 1].s) && /^\p{Ll}/u.test(it.s) && !/-/.test(items[i - 1].s.split(/\s+/).pop().slice(0, -1)) && !/\p{L}-\p{L}/u.test(it.s.split(/\s+/)[0])) items[i - 1].hy = true;
+        if (lineX == null || newLine) { lineX = it.px; if (!nLines) firstX = it.px; nLines++; }
+        lineR = it.px + it.pw;
         para.push(`<span data-i="${i}">${esc(it.s)}</span>`);
-        lastY = base; lastH = it.h;
+        if (!tiny) { lastY = base; lastH = it.h; }
       });
       flush();
       R.tvItems[n - 1] = items;
@@ -101405,14 +101442,16 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       const hs = list.filter(h => h.p === pg.n);
       pg.el.querySelectorAll(".pdr-tv-body .pdr-note").forEach(x => x.remove());
       pg.el.querySelectorAll(".pdr-tv-body span[data-i]").forEach(sp => {
-        const it = items[Number(sp.dataset.i)], L = it.s.length, mark = new Array(L).fill(null);
+        // (a line-break hyphen is kept in the words, so every letter still lines up with the page, but isn't shown)
+        const it = items[Number(sp.dataset.i)], L = it.s.length, V = L - (it.hy ? 1 : 0), mark = new Array(L).fill(null);
         hs.forEach(h => { if (h.m === "n") return; (h.r || []).forEach(r => {
           const ov = Math.min(r[1] + r[3], it.y + it.h) - Math.max(r[1], it.y); if (ov < it.h * 0.4) return;
           for (let c = 0; c < L; c++) { const mid = it.x + it.w * (c + 0.5) / L; if (mid >= r[0] && mid <= r[0] + r[2]) mark[c] = h; }
         }); });
         let out = "", c = 0;
-        while (c < L) { const h = mark[c]; let e = c; while (e < L && mark[e] === h) e++; const t = esc(it.s.slice(c, e));
+        while (c < V) { const h = mark[c]; let e = c; while (e < V && mark[e] === h) e++; const t = esc(it.s.slice(c, e));
           out += h ? `<mark data-h="${esc(h.id)}" class="${h.m ? "m-" + h.m : ""}${h.cm ? " cm" : ""}" style="--h:${markHex(h)}">${t}</mark>` : t; c = e; }
+        if (it.hy) out += '<i class="pdr-tv-hy">-</i>';
         if (sp.innerHTML !== out) sp.innerHTML = out;
       });
       // a comment placed anywhere: its marker before the words at its spot
@@ -102072,6 +102111,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 @media (min-width:761px){ .pdr-sheet:not([data-tv]) .pdr-tvbtn{display:none} }
 .pdr-pages.pdr-tvbox{--pdr-tvz:1;background:var(--surface)}
 .pdr-page.pdr-tv{width:auto;height:auto;margin:0 auto;max-width:42rem;padding:8px 18px 18px;box-sizing:border-box;background:var(--surface);color:var(--ink);box-shadow:none;border-bottom:1px solid var(--line);font:400 calc(17px * var(--pdr-tvz)) / 1.6 Georgia,"Iowan Old Style","Times New Roman",serif;-webkit-user-select:text;user-select:text}
+.pdr-tv-hy{display:none}
 .pdr-tv-n{margin:6px 0 4px;color:var(--muted);font-family:var(--body,system-ui)}
 .pdr-tv-p{margin:0 0 .85em;overflow-wrap:anywhere}
 .pdr-tv-h{font-weight:700;font-size:1.15em;line-height:1.35;margin-top:.4em}
@@ -106918,6 +106958,12 @@ var SBPDE = null;
 // Where that isn't possible (text inside a form object, an unusual font encoding), a cover box in the page's
 // own background color hides the old text instead.
 const PDE_FONTS = {h: ["Helvetica", "HelveticaBold", "HelveticaOblique", "HelveticaBoldOblique"], t: ["TimesRoman", "TimesRomanBold", "TimesRomanItalic", "TimesRomanBoldItalic"], c: ["Courier", "CourierBold", "CourierOblique", "CourierBoldOblique"]};
+// What kind of face a font's name says it is: "c" mono, "h" sans, "t" serif, "" when the name doesn't say (TeX's fonts included:
+// CMR10, CMTT9, NimbusRomNo9L and the like are in most papers and problem sets)
+const PDE_MONO_RE = /courier|mono|consol|menlo|typewriter|^cm(sl)?tt|^lmmono|inconsolata|source ?code|fira ?code|andale|lucida ?console/i;
+const PDE_SANS_RE = /sans|arial|helvetica|verdana|calibri|segoe|roboto|tahoma|gothic|^cmss|^lmsans|nimbus ?san|lato|montserrat|poppins|avenir|futura|trebuchet|myriad|franklin|univers|aptos|carlito|inter\b/i;
+const PDE_SERIF_RE = /times|roman|serif|georgia|garamond|cambria|book|minion|palatino|baskerville|caslon|nimbus ?rom|^cm(r|bx|ti|sl|csc|b|u|dunh|fib)\d|^lmroman|^sf(rm|bx|ti|sl)\d|^ec(rm|bx|ti|sl)\d|libertin|charter|utopia|century|didot|bodoni|constantia|merriweather|lora|playfair|stix|pt ?serif|tinos|cochin|sabon|goudy|mathtime|pagella|termes|bookman|antiqua/i;
+const pdeFamOf = name => { name = String(name || "").replace(/^[A-Z]{6}\+/, ""); return PDE_MONO_RE.test(name) ? "c" : PDE_SANS_RE.test(name) ? "h" : PDE_SERIF_RE.test(name) ? "t" : ""; };
 const pdeFontKey = e => PDE_FONTS[PDE_FONTS[e.f] ? e.f : "h"][(e.b ? 1 : 0) + (e.i ? 2 : 0)];
 // The characters the PDF's built-in fonts can draw (Windows-1252)
 const PDE_EXTRA = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
@@ -107004,7 +107050,11 @@ function pdeLex(b){
 // Glyph names for fonts that rename their codes (/Differences), for the letters people type
 const PDE_GLYPHS = {space: " ", exclam: "!", quotedbl: '"', numbersign: "#", dollar: "$", percent: "%", ampersand: "&", quotesingle: "'", quoteright: "’", quoteleft: "‘", parenleft: "(", parenright: ")", asterisk: "*", plus: "+", comma: ",", hyphen: "-", minus: "-", period: ".", slash: "/",
   zero: "0", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", colon: ":", semicolon: ";", less: "<", equal: "=", greater: ">", question: "?", at: "@", bracketleft: "[", backslash: "\\", bracketright: "]", underscore: "_", braceleft: "{", bar: "|", braceright: "}",
-  quotedblleft: "“", quotedblright: "”", endash: "–", emdash: "—", bullet: "•", ellipsis: "…", eacute: "é", egrave: "è", aacute: "á", agrave: "à", ntilde: "ñ", oacute: "ó", uacute: "ú", iacute: "í", ccedilla: "ç", udieresis: "ü", odieresis: "ö", adieresis: "ä", degree: "°", copyright: "©", registered: "®"};
+  quotedblleft: "“", quotedblright: "”", endash: "–", emdash: "—", bullet: "•", ellipsis: "…", eacute: "é", egrave: "è", aacute: "á", agrave: "à", ntilde: "ñ", oacute: "ó", uacute: "ú", iacute: "í", ccedilla: "ç", udieresis: "ü", odieresis: "ö", adieresis: "ä", degree: "°", copyright: "©", registered: "®",
+  asciitilde: "~", asciicircum: "^", grave: "`", fi: "ﬁ", fl: "ﬂ", ff: "ﬀ", ffi: "ﬃ", ffl: "ﬄ", section: "§", paragraph: "¶", dagger: "†", daggerdbl: "‡", multiply: "×", germandbls: "ß", oslash: "ø", aring: "å", ae: "æ", oe: "œ",
+  Eacute: "É", Egrave: "È", Aacute: "Á", Agrave: "À", Ntilde: "Ñ", Oacute: "Ó", Uacute: "Ú", Iacute: "Í", Ccedilla: "Ç", Udieresis: "Ü", Odieresis: "Ö", Adieresis: "Ä", acircumflex: "â", ecircumflex: "ê", icircumflex: "î", ocircumflex: "ô", ucircumflex: "û", edieresis: "ë", idieresis: "ï", atilde: "ã", otilde: "õ"};
+// the letters whose glyph names are known here (a font's list of its glyphs can only rule these out)
+const PDE_NAMED = new Set(Object.values(PDE_GLYPHS));
 // Letters that stand in for each other when a font has one and not the other (the document's own punctuation wins)
 const PDE_ALTS = {" ": ["\u00a0"], "'": ["\u2019", "\u02bc"], "\u2019": ["'"], "\u2018": ["'"], '"': ["\u201d", "\u201c"], "\u201c": ['"'], "\u201d": ['"'], "-": ["\u2010", "\u2011", "\u2212"], "\u2013": ["-"]};
 function pdeCmap(bytes){
@@ -107037,10 +107087,11 @@ function pdeFont(L, doc, dict, res){
     const ds0 = sub === "Type0" ? arr(dict.get(L.PDFName.of("DescendantFonts"))) : null, d0 = ds0 ? look(ds0.get(0)) : dict, fd0 = d0 instanceof L.PDFDict ? look(d0.get(L.PDFName.of("FontDescriptor"))) : null;
     const base = out.base = name(dict.get(L.PDFName.of("BaseFont"))).replace(/^[A-Z]{6}\+/, "");
     const flags = fd0 instanceof L.PDFDict ? num(fd0.get(L.PDFName.of("Flags"))) || 0 : 0, weight = fd0 instanceof L.PDFDict ? num(fd0.get(L.PDFName.of("FontWeight"))) : NaN, ang = fd0 instanceof L.PDFDict ? num(fd0.get(L.PDFName.of("ItalicAngle"))) : NaN;
-    out.mono = /courier|mono|consol|menlo|typewriter/i.test(base) || !!(flags & 1);
-    out.serif = !out.mono && !/sans|arial|helvetica|verdana|calibri|segoe|roboto|tahoma|gothic/i.test(base) && (!!(flags & 2) || /times|roman|serif|georgia|garamond|cambria|book|minion|palatino|baskerville|caslon/i.test(base));
-    out.bold = /bold|black|heavy|semibold|demi/i.test(base) || weight >= 600 || !!(flags & (1 << 18));
-    out.italic = /italic|oblique/i.test(base) || (Number.isFinite(ang) && ang !== 0) || !!(flags & 64);
+    const fam = pdeFamOf(base);
+    out.mono = fam === "c" || (!fam && !!(flags & 1));
+    out.serif = !out.mono && fam !== "h" && (fam === "t" || !!(flags & 2));
+    out.bold = /bold|black|heavy|semibold|demi|[-_]medi|^cmbx|^cmb\d/i.test(base) || weight >= 600 || !!(flags & (1 << 18));
+    out.italic = /ital|oblique|^cmti|^cmsl/i.test(base) || (Number.isFinite(ang) && ang !== 0) || !!(flags & 64);
   }
   const tu = look(dict.get(L.PDFName.of("ToUnicode")));
   if (tu instanceof L.PDFRawStream) { try { out.uni = pdeCmap(L.decodePDFRawStream(tu).decode()).map; } catch (e) {} }
@@ -107069,7 +107120,7 @@ function pdeFont(L, doc, dict, res){
     }
     out.w = c => (map.has(c) ? map.get(c) : dw) / 1000;
     out.enc = text => out.ok && enc === "Identity-H" ? fromUni(text, 2) : null;
-    return out;
+    return pdeSoftEnc(out);
   }
   const fm = arr(dict.get(L.PDFName.of("FontMatrix")));
   const scale = sub === "Type3" && fm ? num(fm.get(0)) || 0.001 : 0.001;
@@ -107091,10 +107142,18 @@ function pdeFont(L, doc, dict, res){
     }
   }
   if (sub === "Type3") return out;
+  // A cut-down Type 1 font says which glyphs it was given (CharSet, as LaTeX's are): its codes and widths cover the whole alphabet
+  // all the same, so a letter that isn't on the list would be saved as an empty gap
+  let charset = null;
+  { const cs = fd instanceof L.PDFDict ? look(fd.get(L.PDFName.of("CharSet"))) : null, txt = embedded && cs && typeof cs.decodeText === "function" ? cs.decodeText() : "";
+    const names = txt.split("/").map(g => g.trim()).filter(Boolean);
+    if (names.length) { charset = new Set(); for (const g of names) { const ch = g.length === 1 ? g : PDE_GLYPHS[g] || (/^uni[0-9A-F]{4}$/.test(g) ? String.fromCharCode(parseInt(g.slice(3), 16)) : ""); if (ch) charset.add(ch); } } }
+  const given = ch => !charset || charset.has(ch) || !(/^[A-Za-z]$/.test(ch) || PDE_NAMED.has(ch)) || (PDE_ALTS[ch] || []).some(a => charset.has(a));
   // a simple font: its ToUnicode map, or its encoding (with any renamed codes)
   const encObj = look(dict.get(L.PDFName.of("Encoding")));
   out.enc = text => {
-    const viaMap = fromUni(text, 1); if (viaMap) return viaMap;
+    for (const ch of text) if (!given(ch)) return null;
+    const viaMap = fromUni(text, 1); if (viaMap) return embedded && W && Number.isFinite(first) && viaMap.some(c => !(wAt(c) > 0)) ? null : viaMap;
     if (out.uni) return null;
     const diff = new Map();
     if (encObj instanceof L.PDFDict) { const d = arr(encObj.get(L.PDFName.of("Differences"))); let c = 0; if (d) for (let k = 0; k < d.size(); k++) { const v = look(d.get(k)); if (v instanceof L.PDFNumber) c = v.asNumber(); else if (v instanceof L.PDFName) { const g = v.decodeText(); diff.set(c++, g.length === 1 ? g : PDE_GLYPHS[g] || ""); } } }
@@ -107119,6 +107178,19 @@ function pdeFont(L, doc, dict, res){
       codes.push(c);
     }
     return Uint8Array.from(codes);
+  };
+  return pdeSoftEnc(out);
+}
+// A font with no space of its own (TeX's fonts, and many cut-down ones): its words are set apart by moving along, as the PDF does
+// itself. The codes then leave the spaces out and say where they go (sp: how many letters come before each space)
+const PDE_SOFT = 0.28;
+function pdeSoftEnc(out){
+  const enc = out.enc;
+  out.enc = text => {
+    const full = enc(text); if (full || !/ /.test(String(text)) || enc(" ")) return full;
+    const step = out.two ? 2 : 1, parts = [], sp = []; let n = 0;
+    for (const [k, word] of String(text).split(" ").entries()) { if (k) sp.push(n); if (!word) continue; const c = enc(word); if (!c) return null; parts.push(c); n += c.length / step; }
+    const codes = n ? concatU8(parts) : new Uint8Array(0); codes.sp = sp; return codes;
   };
   return out;
 }
@@ -107155,8 +107227,10 @@ function pdeStrip(bytes, regions, fontOf, dry){
         if (f.ok && fs && th) for (let r = 0; r < regions.length; r++) if (pdeInside(regions[r], px, py)) { hit = r; break; }
         if (hit >= 0) {
           const [lx] = pdeLocal(regions[hit], ...pdeApply(m, 0, 0)), I = info[hit];
-          if (!I || lx < I.lx) info[hit] = {lx, font: f, fs, th, tc: gs.Tc, ts: gs.Ts, m: m.slice(), fill: gs.fill, nat: I ? I.nat : 0, spaces: I ? I.spaces : 0, n: I ? I.n : 0, seq: I ? I.seq : ""};
+          if (!I || lx < I.lx) info[hit] = {lx, font: f, fs, th, tc: gs.Tc, ts: gs.Ts, m: m.slice(), fill: gs.fill, nat: I ? I.nat : 0, spaces: I ? I.spaces : 0, n: I ? I.n : 0, seq: I ? I.seq : "", ex: I ? I.ex : null, gs: I ? I.gs : 0, gn: I ? I.gn : 0};
           const J = info[hit], blank = space || !!(f.uni && /^\s*$/.test(f.uni.get(code) || "x")); J.nat += (w0 * fs + gs.Tc) * th; J.n++; if (blank) J.spaces++;
+          // words set apart by moving along rather than by a space letter (TeX): a gap of a space's width counts as one ("~")
+          { const emx = fs * th * (Math.hypot(m[0], m[1]) || 1); if (emx > 0) { const g = J.ex == null ? 0 : (lx - J.ex) / emx; if (!blank && J.n > 1 && g > 0.16 && g < 3 && !/[ ~]$/.test(J.seq)) { J.seq += "~"; J.gs += g; J.gn++; } J.ex = lx + (w0 * fs + gs.Tc) * emx / fs; } }
           // which letters are spaces, in the order they're drawn (" " a space, "x" any other letter)
           J.seq += blank ? " " : "x";
           // invisible text (a recognized scan) goes, but the picture of the words under it stays: it still counts as not taken out
@@ -107212,6 +107286,8 @@ function pdeStrip(bytes, regions, fontOf, dry){
     parts.push(bytes.subarray(at));
     out = concatU8(parts);
   }
+  // how wide those gaps were on average, in ems: the space new words get in a font with no space letter
+  info.forEach(I => { if (I && I.gn) I.sw = Math.max(0.18, Math.min(0.6, I.gs / I.gn)); });
   return {bytes: out, hits, info, open: Math.max(0, depth - minDepth), under: -minDepth};
 }
 
@@ -107220,12 +107296,12 @@ function pdeStrip(bytes, regions, fontOf, dry){
 // letters can't be matched up one to one.
 function pdeRealSpaces(str, seq){
   str = String(str || ""); seq = String(seq || "");
-  const letters = [...str].filter(c => !/\s/.test(c)).length;
-  if (!seq || letters !== seq.replace(/ /g, "").length) return str;
+  const letters = [...str].filter(c => !/\s/.test(c)).length, gap = c => c === " " || c === "~";
+  if (!seq || letters !== seq.replace(/[ ~]/g, "").length) return str;
   let out = "", i = 0;
   for (const c of str) {
-    if (/\s/.test(c)) { if (seq[i] === " ") { out += c; while (seq[i] === " ") i++; } continue; }
-    while (seq[i] === " ") i++;
+    if (/\s/.test(c)) { if (gap(seq[i])) { out += c; while (gap(seq[i])) i++; } continue; }
+    while (gap(seq[i])) i++;
     out += c; i++;
   }
   return out;
@@ -107255,9 +107331,42 @@ const pdeRegion = e => e.k === "w" ? {o: e.o, r: e.r || 0, w: e.w, y0: 0, y1: e.
 // a paragraph replaces each of its lines
 const pdeRegions = e => e.k === "p" ? (e.lines || []).map(l => ({o: l.o, r: e.r || 0, w: l.w, y0: l.y0, y1: l.y1, tol: Math.min(1, e.fs * 0.05)})) : [pdeRegion(e)];
 // Whether an edit can be written in the font the PDF already used there (the same look), and the codes for it
+const pdeKeepOk = (e, I) => !(e.k !== "t" || e.keep === false || !I || !I.font || !I.font.ok || I.font.sub === "Type3" || !e.t || e.t.includes("\n"));
 function pdeKeepable(e, I){
-  if (e.k !== "t" || e.keep === false || !I || !I.font || !I.font.ok || I.font.sub === "Type3" || !e.t || e.t.includes("\n")) return null;
+  if (!pdeKeepOk(e, I)) return null;
   const codes = I.font.enc(e.t); return codes && codes.length ? codes : null;
+}
+// Text as the pieces a font can write (ok) and the pieces it can't (a subset font has only the letters the PDF used); a space goes
+// with the piece before it
+function pdeChunks(f, s){
+  const has = f.has || (f.has = new Map()), okCh = ch => { let v = has.get(ch); if (v === undefined) { let c = null; try { c = f.enc(ch); } catch (err) {} v = !!(c && c.length); has.set(ch, v); } return v; };
+  const out = [];
+  for (const ch of String(s || "")) { const last = out[out.length - 1], ok = /\s/.test(ch) ? (last ? last.ok : true) : okCh(ch); if (last && last.ok === ok) last.t += ch; else out.push({t: ch, ok}); }
+  return out;
+}
+// how much of a text a font can write (0 to 1, by letters), and the letters it can't
+function pdeHas(f, s){
+  let n = 0, k = 0; const miss = new Set();
+  for (const c of pdeChunks(f, s)) { const t = c.t.replace(/\s/g, ""); n += t.length; if (c.ok) k += t.length; else for (const ch of t) miss.add(ch); }
+  return {share: n ? k / n : 0, miss: [...miss]};
+}
+// most of a text has to be in the PDF's font for the rest to be filled in beside it
+const PDE_PART = 0.6;
+// how much bigger or smaller than the PDF's own letters an edit is (1 when its size wasn't changed)
+const pdeZoomOf = e => e && e.s0 > 0 && e.fs > 0 && Math.abs(e.fs - e.s0) > Math.max(0.05, e.s0 * 0.01) ? e.fs / e.s0 : 1;
+// a standard font's widths at a size (the look-alike for letters a PDF's font doesn't have)
+function pdeStdMeasure(L, x, fs){
+  try { const em = L.StandardFontEmbedder.for(L.StandardFonts[pdeFontKey(x)]); return s => { try { return em.widthOfTextAtSize([...String(s)].map(ch => pdeBadChars(ch).length ? "?" : ch).join(""), fs); } catch (err) { return String(s).length * fs * 0.5; } }; }
+  catch (err) { return s => String(s).length * fs * 0.5; }
+}
+// A paragraph in the PDF's own fonts (II: one for each of its faces): 1 when they have every letter, 2 when a few are missing
+// (those are filled in with a look-alike), 0 when it has to be a standard font
+function pdeParaKeep(e, II){
+  if (!e || e.ff || e.keep === false || !II || !II.length || !II.every(J => J && J.font && J.font.ok)) return 0;
+  const s0 = pdeSizeOf(II[0]); if (!II.every(J => Math.abs(pdeSizeOf(J) - s0) < Math.max(0.05, s0 * 0.01))) return 0;
+  let n = 0, k = 0;
+  for (const g of pdeSegs(e.runs && e.sty ? pdeMark(e.t, e.runs) : e.t)) { const h = pdeHas((II[g.s] || II[0]).font, g.t), m = g.t.replace(/\s/g, "").length; n += m; k += h.share * m; }
+  return !n ? 0 : k > n - 0.5 ? 1 : k >= n * PDE_PART ? 2 : 0;
 }
 // What the editor needs to know before saving: for each text edit on a page, whether it keeps the PDF's own font
 function pdeProbe(L, doc, n, edits){
@@ -107265,7 +107374,7 @@ function pdeProbe(L, doc, n, edits){
   const regs = edits.map(e => pdeRegions(e)[0] || pdeRegion(e));
   try {
     const r = pdeStrip(pg.content, regs, pg.fontOf, true);
-    return edits.map((e, k) => { const I = r.info[k], f = I && I.font; return {keep: !!pdeKeepable(e, I), font: f ? f.res : "", hits: r.hits[k], base: f ? f.base : "", serif: !!(f && f.serif), mono: !!(f && f.mono), bold: !!(f && f.bold), italic: !!(f && f.italic), fill: I ? I.fill : "", I}; });
+    return edits.map((e, k) => { const I = r.info[k], f = I && I.font; const whole = !!pdeKeepable(e, I), h = !whole && e.k === "t" && pdeKeepOk(e, I) ? pdeHas(f, e.t) : null, part = !!h && h.share >= PDE_PART && h.share < 1; return {keep: whole || part, part, miss: part ? h.miss : [], font: f ? f.res : "", hits: r.hits[k], base: f ? f.base : "", serif: !!(f && f.serif), mono: !!(f && f.mono), bold: !!(f && f.bold), italic: !!(f && f.italic), fill: I ? I.fill : "", I, sI: e.k === "p" ? pdeStyInfo(pg, e) : null}; });
   }
   catch (err) { return edits.map(() => null); }
 }
@@ -107280,12 +107389,61 @@ function pdeFontRights(fk){
 }
 
 /* Paragraphs: words into lines no wider than the paragraph (measure gives a string's width, in page units) */
-function pdeWrap(text, width, measure){
-  const out = [];
-  String(text || "").split("\n").forEach(par => {
+/* A paragraph's words in more than one face (italics, bold): runs are [length, style] pairs over its text, and style 0 is the
+   paragraph's own face. For wrapping and drawing, the text carries a marker letter wherever a word (or part of one) is in
+   another face (U+E000 + the style's number); a space always puts it back to style 0 */
+const PDE_M0 = 0xE000;
+function pdeMark(t, runs){
+  t = String(t || ""); if (!Array.isArray(runs) || !runs.length) return t;
+  const sty = []; for (const [n, st] of runs) for (let k = 0; k < n; k++) sty.push(st);
+  let out = "", cur = 0;
+  for (let k = 0; k < t.length; k++) {
+    const ch = t[k], st = sty[k] || 0;
+    if (/\s/.test(ch)) { out += ch; cur = 0; continue; }
+    if (st !== cur) { out += String.fromCharCode(PDE_M0 + st); cur = st; }
+    out += ch;
+  }
+  return out;
+}
+// a marked line as pieces in one face each: [{t, s}]
+function pdeSegs(line){
+  const out = []; let cur = 0;
+  for (const ch of String(line || "")) {
+    const c = ch.charCodeAt(0); if (c >= PDE_M0 && c < PDE_M0 + 32) { cur = c - PDE_M0; continue; }
+    const sp = /\s/.test(ch), st = sp ? 0 : cur; if (sp) cur = 0;
+    const last = out[out.length - 1]; if (last && last.s === st) last.t += ch; else out.push({t: ch, s: st});
+  }
+  return out;
+}
+const pdeUnmark = t => String(t || "").replace(/[\uE000-\uE01F]/g, "");
+// the runs after the text changed: what was typed takes the face of what it replaced (or of the letter before it)
+function pdeRunsMap(runs, t0, t1){
+  if (!Array.isArray(runs) || !runs.length) return undefined;
+  t0 = String(t0 || ""); t1 = String(t1 || "");
+  const sty = []; for (const [n, st] of runs) for (let k = 0; k < n; k++) sty.push(st); while (sty.length < t0.length) sty.push(0); sty.length = t0.length;
+  let a = 0; while (a < t0.length && a < t1.length && t0[a] === t1[a]) a++;
+  let z = 0; while (z < t0.length - a && z < t1.length - a && t0[t0.length - 1 - z] === t1[t1.length - 1 - z]) z++;
+  const face = a < t0.length - z ? sty[a] : a > 0 ? sty[a - 1] : sty[0] || 0;
+  const next = sty.slice(0, a).concat(Array(t1.length - a - z).fill(face), sty.slice(t0.length - z));
+  const out = []; for (const st of next) { const last = out[out.length - 1]; if (last && last[1] === st) last[0]++; else out.push([1, st]); }
+  return out.some(r => r[1]) ? out : undefined;
+}
+// a measure for marked text: each piece by its own face's measure (ms[0] is the paragraph's own)
+const pdeMeasureMix = ms => t => { let w = 0; for (const g of pdeSegs(t)) w += (ms[g.s] || ms[0])(g.t); return w; };
+// what the PDF draws each of a paragraph's faces with (its font, size and spacing), from a piece of each on the page
+function pdeStyInfo(pg, e){
+  if (!e || !Array.isArray(e.sty) || !e.sty.length || !Array.isArray(e.runs)) return null;
+  try { return pdeStrip(pg.content, e.sty.map(st => ({o: st.o, r: e.r || 0, w: st.w, y0: st.y0, y1: st.y1, tol: Math.min(1, e.fs * 0.05)})), pg.fontOf, true).info; } catch (err) { return null; }
+}
+// ind: how far the first line starts from the others' left edge (an indent, or less than 0 for a hanging first line); that line is
+// as much narrower or wider, and says so (ind)
+function pdeWrap(text, width, measure, ind){
+  const out = [], full = width; ind = Number(ind) || 0;
+  String(text || "").split("\n").forEach((par, pi) => {
     const words = par.split(/ +/).filter(w => w.length); let line = "";
     if (!words.length) { out.push({t: "", end: true}); return; }
-    const push = (t, end) => out.push({t, end});
+    const push = (t, end) => { out.push(ind && !out.length ? {t, end, ind} : {t, end}); width = full; };
+    width = ind && !pi ? full - ind : full;
     for (let w of words) {
       const tryLine = line ? line + " " + w : w;
       if (measure(tryLine) <= width + 0.01) { line = tryLine; continue; }
@@ -107302,10 +107460,15 @@ function pdeWrap(text, width, measure){
 const pdeKx = I => Math.hypot(I.m[0], I.m[1]) || 1;
 const pdeSizeOf = I => I.fs * (Math.hypot(I.m[2], I.m[3]) || 1);
 // The PDF's own font, measured in page units as it would be drawn (NaN for text with a letter it doesn't have)
+// (pdeMeasureKeep: at z times the PDF's size, the letters the font doesn't have measured by fb, their look-alike)
+function pdeMeasureKeep(I, z, fb){
+  const m = pdeMeasureIn(I); if (!m) return null; z = z || 1;
+  return s => { const w = m(s); if (Number.isFinite(w)) return w * z; if (!fb) return NaN; let t = 0; for (const c of pdeChunks(I.font, s)) t += c.ok ? m(c.t) * z : fb(c.t); return t; };
+}
 function pdeMeasureIn(I){
   if (!I || !I.font || !I.font.ok) return null;
   const f = I.font, step = f.two ? 2 : 1, kx = pdeKx(I);
-  return s => { const codes = f.enc(s); if (!codes) return NaN; let w = 0; for (let j = 0; j + step <= codes.length; j += step) w += (f.w(step === 2 ? codes[j] * 256 + codes[j + 1] : codes[j]) * I.fs + I.tc) * I.th; return w * kx; };
+  return s => { const codes = f.enc(s); if (!codes) return NaN; let w = codes.sp ? codes.sp.length * (I.sw || PDE_SOFT) * I.fs * I.th : 0; for (let j = 0; j + step <= codes.length; j += step) w += (f.w(step === 2 ? codes[j] * 256 + codes[j + 1] : codes[j]) * I.fs + I.tc) * I.th; return w * kx; };
 }
 
 /* Marks and shapes, as drawing instructions in page units */
@@ -107610,7 +107773,7 @@ async function pdeBake(L, bytes, edits, opts){
   if (doc.isEncrypted) { const err = new Error("This PDF is locked (encrypted), so it can't be edited here."); err.code = "locked"; throw err; }
   if (opts.fontkit) doc.registerFontkit(opts.fontkit);
   const pages = doc.getPages(), std = {}, custom = {};
-  const report = {removed: 0, covered: 0, kept: 0, swapped: 0, missingFonts: 0, missingImages: 0, fields: 0, fieldsSkipped: 0, annots: 0, qmarks: 0, signed: pdeSigned(L, doc)};
+  const report = {removed: 0, covered: 0, kept: 0, swapped: 0, mixed: 0, missingFonts: 0, missingImages: 0, fields: 0, fieldsSkipped: 0, annots: 0, qmarks: 0, signed: pdeSigned(L, doc)};
   const stdFont = async k => std[k] || (std[k] = await doc.embedFont(L.StandardFonts[k]));
   async function fontFor(e){
     if (e.ff && opts.fontkit && opts.fonts && opts.fonts[e.ff]) {
@@ -107632,6 +107795,8 @@ async function pdeBake(L, bytes, edits, opts){
     // every area something replaces: text lines, paragraphs (one per line) and white-outs
     const repl = list.filter(e => e.k === "t" || e.k === "w" || e.k === "p"), regions = [], owner = [];
     repl.forEach((e, k) => pdeRegions(e).forEach(rg => { regions.push(rg); owner.push(k); }));
+    // (the faces of paragraphs with italics or bold in them are read before anything is taken out)
+    const styI = new Map(); repl.forEach((e, k) => { if (e.k === "p" && e.runs && e.sty) styI.set(k, pdeStyInfo(pg, e)); });
     let hits = regions.map(() => 0), info = regions.map(() => null), wrapQ = ["q\n", "\nQ\n"];
     if (regions.length && content.length) {
       try { const r = pdeStrip(content, regions, pg.fontOf); content = r.bytes; hits = r.hits; info = r.info; wrapQ = ["q\n".repeat(1 + r.under), "\n" + "Q\n".repeat(r.open) + "Q\n"]; }
@@ -107660,10 +107825,18 @@ async function pdeBake(L, bytes, edits, opts){
     });
     list.forEach(e => { if (e.k === "s") over += pdeShapeOps(e); });
     const infoOf = k => { const j = owner.indexOf(k); return j >= 0 ? info[j] : null; };
-    const later = [];
+    const later = [], fills = [];
     // a run of codes in the PDF's own font, as TJ, spreading the spaces by extra
     const tj = (f, codes, extra, I) => {
-      const step = f.two ? 2 : 1; if (!extra) return pdeHex(codes);
+      const step = f.two ? 2 : 1;
+      if (codes.sp) {
+        // no space letter in this font: each space is a move along, as wide as the PDF's own gaps between words
+        const parts = [], move = pdeFmt(-((I.sw || PDE_SOFT) * 1000 + (extra || 0) / pdeKx(I) * 1000 / (I.fs * I.th))); let at = 0;
+        for (const n of codes.sp) { if (n > at) parts.push(pdeHex(codes.subarray(at * step, n * step))); parts.push(move); at = n; }
+        if (at * step < codes.length) parts.push(pdeHex(codes.subarray(at * step)));
+        return parts.join(" ");
+      }
+      if (!extra) return pdeHex(codes);
       const parts = []; let run = [];
       for (let j = 0; j + step <= codes.length; j += step) {
         const c = step === 2 ? codes[j] * 256 + codes[j + 1] : codes[j]; for (let t = 0; t < step; t++) run.push(codes[j + t]);
@@ -107672,37 +107845,77 @@ async function pdeBake(L, bytes, edits, opts){
       if (run.length) parts.push(pdeHex(Uint8Array.from(run)));
       return parts.join(" ");
     };
-    const spacesIn = (f, codes) => { const step = f.two ? 2 : 1; let n = 0; for (let j = 0; j + step <= codes.length; j += step) { const c = step === 2 ? codes[j] * 256 + codes[j + 1] : codes[j]; if ((step === 1 && c === 32) || (f.uni && f.uni.get(c) === " ")) n++; } return n; };
+    const spacesIn = (f, codes) => { if (codes.sp) return codes.sp.length; const step = f.two ? 2 : 1; let n = 0; for (let j = 0; j + step <= codes.length; j += step) { const c = step === 2 ? codes[j] * 256 + codes[j + 1] : codes[j]; if ((step === 1 && c === 32) || (f.uni && f.uni.get(c) === " ")) n++; } return n; };
     repl.forEach((e, k) => {
       if (e.k === "w" || !e.t) return;
       const I = infoOf(k), color = e.c || (I && I.fill) || "#000000";
+      const z = pdeZoomOf(e), ang = (e.r || 0) * Math.PI / 180;
+      // a letter the PDF's font doesn't have: in its look-alike, where it falls in the line (and in the line's order in the file, so
+      // the words still read, search and copy as words). Its font is put in once the page's text is laid out
+      const fill = (t, x, y) => { over += `%SBFILL${fills.length}%\n`; fills.push({x, y, ang, fs: e.fs, f: t.f, b: t.b, i: t.i, c: color, t: t.t}); };
       if (e.k === "t") {
-        const codes = !e.ff && pdeKeepable(e, I);
-        if (!codes) { later.push(Object.assign({}, e, {c: color})); return; }
-        // the same font, size and slant as the letters it replaces, starting where they started
-        const f = I.font, nat = pdeMeasureIn(I)(e.t), spaces = spacesIn(f, codes);
-        // a justified line (wider than its letters) stays as wide, by spreading the spaces
-        const oldNat = I.nat * pdeKx(I), justified = I.spaces > 0 && e.w - oldNat > Math.max(0.5, e.w * 0.015);
-        let extra = 0; if (justified && spaces && nat < e.w) { extra = (e.w - nat) / spaces; if (extra > pdeSizeOf(I) * 0.8) extra = 0; }
-        over += `q BT /${f.res} ${pdeFmt(I.fs)} Tf ${pdeFmt(I.th * 100)} Tz ${pdeFmt(I.tc)} Tc 0 Tw ${pdeFmt(I.ts)} Ts 0 Tr ${pdeRgbOp(color)} rg ${I.m.map(pdeFmt).join(" ")} Tm [${tj(f, codes, extra, I)}] TJ ET Q\n`;
+        const codes = !e.ff && pdeKeepable(e, I), h = !codes && !e.ff && pdeKeepOk(e, I) ? pdeHas(I.font, e.t) : null;
+        if (!codes && !(h && h.share >= PDE_PART)) { later.push(Object.assign({}, e, {c: color})); return; }
+        const f = I.font, mz = I.m.slice(0, 4).map(v => v * z);
+        const show = (cs, extra, x, y) => { over += `q BT /${f.res} ${pdeFmt(I.fs)} Tf ${pdeFmt(I.th * 100)} Tz ${pdeFmt(I.tc)} Tc 0 Tw ${pdeFmt(I.ts)} Ts 0 Tr ${pdeRgbOp(color)} rg ${mz.concat([x, y]).map(pdeFmt).join(" ")} Tm [${tj(f, cs, extra / z, I)}] TJ ET Q\n`; };
+        if (codes) {
+          // the same font and slant as the letters it replaces, starting where they started (and their size, unless it was changed)
+          const nat = pdeMeasureIn(I)(e.t) * z, spaces = spacesIn(f, codes);
+          // a justified line (wider than its letters) stays as wide, by spreading the spaces
+          const oldNat = I.nat * pdeKx(I), justified = z === 1 && I.spaces > 0 && e.w - oldNat > Math.max(0.5, e.w * 0.015);
+          let extra = 0; if (justified && spaces && nat < e.w) { extra = (e.w - nat) / spaces; if (extra > pdeSizeOf(I) * 0.8) extra = 0; }
+          show(codes, extra, I.m[4], I.m[5]);
+        } else {
+          // piece by piece along the line: the font's own letters, and a look-alike for the ones it doesn't have
+          const m = pdeMeasureIn(I), fb = pdeStdMeasure(L, e, e.fs), kx = pdeKx(I), dx = I.m[0] / kx, dy = I.m[1] / kx; let off = 0;
+          for (const c of pdeChunks(f, e.t)) {
+            const x = I.m[4] + off * dx, y = I.m[5] + off * dy, cs = c.ok ? f.enc(c.t) : null;
+            if (cs) { show(cs, 0, x, y); off += m(c.t) * z; } else { fill({t: c.t, f: e.f, b: e.b, i: e.i}, x, y); off += fb(c.t); }
+          }
+          report.mixed++;
+        }
         report.kept++;
         return;
       }
       // a paragraph: wrapped to its width, in the PDF's font when it has every letter, line by line
-      const meas = !e.ff && e.keep !== false && I && Math.abs(pdeSizeOf(I) - e.fs) < Math.max(0.05, e.fs * 0.01) ? pdeMeasureIn(I) : null;
-      const lines = meas ? pdeWrap(e.t, e.W, meas) : null;
+      // (italics and bold in it stay in their own fonts, piece by piece)
+      const mixed = !!(e.runs && e.sty), II = mixed ? styI.get(k) : [I], how = pdeParaKeep(e, II), faces = mixed ? e.sty : [e];
+      const fbs = how ? II.map((J, q) => pdeStdMeasure(L, faces[q] || e, e.fs)) : null, ms = how ? II.map((J, q) => pdeMeasureKeep(J, z, fbs[q])) : null, meas = ms && ms.every(Boolean) ? pdeMeasureMix(ms) : null;
+      const lines = meas ? pdeWrap(mixed ? pdeMark(e.t, e.runs) : e.t, e.W, meas, e.ind) : null;
       if (!lines || lines.some(l => l.t && !Number.isFinite(meas(l.t)))) { later.push(Object.assign({}, e, {c: color})); return; }
-      const f = I.font, a = (e.r || 0) * Math.PI / 180;
+      const a = ang, mz = II[0].m.slice(0, 4).map(v => v * z);
       lines.forEach((l, j) => {
         if (!l.t) return;
-        const codes = f.enc(l.t), x = e.o[0] + j * e.lh * Math.sin(a), y = e.o[1] - j * e.lh * Math.cos(a);
-        const spaces = spacesIn(f, codes), extra = e.al === "j" && !l.end && spaces ? (e.W - meas(l.t)) / spaces : 0;
-        const m = I.m.slice(0, 4).concat([x, y]);
-        over += `q BT /${f.res} ${pdeFmt(I.fs)} Tf ${pdeFmt(I.th * 100)} Tz ${pdeFmt(I.tc)} Tc 0 Tw ${pdeFmt(I.ts)} Ts 0 Tr ${pdeRgbOp(color)} rg ${m.map(pdeFmt).join(" ")} Tm [${tj(f, codes, extra, I)}] TJ ET Q\n`;
+        const x = e.o[0] + (l.ind || 0) * Math.cos(a) + j * e.lh * Math.sin(a), y = e.o[1] + (l.ind || 0) * Math.sin(a) - j * e.lh * Math.cos(a);
+        // each face's words as the pieces its font can write, and the ones it can't
+        const segs = []; pdeSegs(l.t).forEach(g => { const q = II[g.s] ? g.s : 0, J = II[q], whole = J.font.enc(g.t); if (whole) { segs.push({J, q, t: g.t, codes: whole}); return; } pdeChunks(J.font, g.t).forEach(c => { const cs = c.ok ? J.font.enc(c.t) : null; segs.push({J, q, t: c.t, codes: cs}); }); });
+        const op = g => `/${g.J.font.res} ${pdeFmt(g.J.fs)} Tf ${pdeFmt(g.J.th * 100)} Tz ${pdeFmt(g.J.tc)} Tc ${pdeFmt(g.J.ts)} Ts`;
+        if (segs.every(g => g.codes)) {
+          const spaces = segs.reduce((n, g) => n + spacesIn(g.J.font, g.codes), 0), extra = e.al === "j" && !l.end && spaces ? (e.W - (l.ind || 0) - meas(l.t)) / spaces : 0;
+          over += `q BT 0 Tw 0 Tr ${pdeRgbOp(color)} rg ${mz.concat([x, y]).map(pdeFmt).join(" ")} Tm ${segs.map(g => `${op(g)} [${tj(g.J.font, g.codes, extra / z, g.J)}] TJ`).join(" ")} ET Q\n`;
+          return;
+        }
+        // a line with letters its font doesn't have: piece by piece, those in their look-alike
+        let off = 0;
+        for (const g of segs) {
+          const px = x + off * Math.cos(a), py = y + off * Math.sin(a);
+          if (g.codes) { over += `q BT 0 Tw 0 Tr ${pdeRgbOp(color)} rg ${mz.concat([px, py]).map(pdeFmt).join(" ")} Tm ${op(g)} [${tj(g.J.font, g.codes, 0, g.J)}] TJ ET Q\n`; off += pdeMeasureIn(g.J)(g.t) * z; }
+          else { const st = faces[g.q] || e; fill({t: g.t, f: st.f, b: st.b, i: st.i}, px, py); off += fbs[g.q](g.t); }
+        }
       });
+      if (how === 2) report.mixed++;
       report.kept++;
     });
     list.forEach(e => { if (e.k === "n" && e.t) later.push(e); });
+    if (fills.length) {
+      const names = new Map();
+      for (const [q, g] of fills.entries()) {
+        const ff = await fontFor(g), txt = drawable(ff, g.t, true); let nm = names.get(ff);
+        if (!nm) { nm = node.newFontDictionary(ff.name, ff.ref).decodeText(); names.set(ff, nm); }
+        const c = Math.cos(g.ang), sn = Math.sin(g.ang);
+        over = over.replace(`%SBFILL${q}%\n`, () => txt ? `q BT /${nm} ${pdeFmt(g.fs)} Tf ${pdeRgbOp(g.c)} rg ${[c, sn, -sn, c, g.x, g.y].map(pdeFmt).join(" ")} Tm ${ff.encodeText(txt).toString()} Tj ET Q\n` : "");
+      }
+    }
     const overRef = doc.context.register(doc.context.flateStream(enc8(over)));
     node.set(L.PDFName.of("Contents"), doc.context.obj([doc.context.register(doc.context.flateStream(content)), overRef]));
     // stamps
@@ -107721,16 +107934,27 @@ async function pdeBake(L, bytes, edits, opts){
     for (const e of later) {
       const f = await fontFor(e), a = (e.r || 0) * Math.PI / 180;
       if (e.k === "t" || e.k === "p") report.swapped++;
-      const color = pdeRgb(L, e.c || "#000000"), meas = s => f.widthOfTextAtSize(drawable(f, s), e.fs);
-      const lines = e.k === "p" ? pdeWrap(e.t, e.W, meas) : pdeTidy(e.t).split("\n").map(t => ({t, end: true}));
+      const color = pdeRgb(L, e.c || "#000000"), wOf = ff => s => ff.widthOfTextAtSize(drawable(ff, s), e.fs);
+      // a paragraph with italics or bold in it: each face in its look-alike (Times, Times Italic…)
+      const mixed = e.k === "p" && e.runs && e.sty && !e.ff, F = mixed ? await Promise.all(e.sty.map(st => fontFor(Object.assign({}, e, {f: st.f, b: st.b, i: st.i})))) : [f];
+      const meas = mixed ? pdeMeasureMix(F.map(wOf)) : wOf(f);
+      const lines = e.k === "p" ? pdeWrap(mixed ? pdeMark(e.t, e.runs) : e.t, e.W, meas, e.ind) : pdeTidy(e.t).split("\n").map(t => ({t, end: true}));
       const lh = e.k === "p" ? e.lh : e.fs * 1.2;
       lines.forEach((l, j) => {
+        const x = e.o[0] + (l.ind || 0) * Math.cos(a) + j * lh * Math.sin(a), y = e.o[1] + (l.ind || 0) * Math.sin(a) - j * lh * Math.cos(a);
+        if (mixed) {
+          // word by word, each in its face; the gaps shared out on a justified line
+          const pieces = []; pdeSegs(l.t).forEach(g => g.t.split(" ").forEach((w, q) => { if (q) pieces.push(null); if (w) pieces.push({t: drawable(F[g.s] || F[0], w, true), ff: F[g.s] || F[0]}); }));
+          const spaces = pieces.filter(q => !q).length, wide = pieces.reduce((n, q) => n + (q ? q.ff.widthOfTextAtSize(q.t, e.fs) : 0), 0);
+          const gap = e.al === "j" && !l.end && spaces ? (e.W - (l.ind || 0) - wide) / spaces : F[0].widthOfTextAtSize(" ", e.fs); let off = 0;
+          pieces.forEach(q => { if (!q) { off += gap; return; } page.drawText(q.t, {x: x + off * Math.cos(a), y: y + off * Math.sin(a), size: e.fs, font: q.ff, color, rotate: L.degrees(e.r || 0)}); off += q.ff.widthOfTextAtSize(q.t, e.fs); });
+          return;
+        }
         const line = drawable(f, l.t, true); if (!line) return;
-        const x = e.o[0] + j * lh * Math.sin(a), y = e.o[1] - j * lh * Math.cos(a);
         const words = line.split(" "), spaces = words.length - 1;
         if (e.k === "p" && e.al === "j" && !l.end && spaces) {
           // justified: word by word, the gaps shared out
-          const gap = (e.W - meas(words.join(""))) / spaces; let off = 0;
+          const gap = (e.W - (l.ind || 0) - meas(words.join(""))) / spaces; let off = 0;
           words.forEach(w => { if (w) page.drawText(w, {x: x + off * Math.cos(a), y: y + off * Math.sin(a), size: e.fs, font: f, color, rotate: L.degrees(e.r || 0)}); off += meas(w) + gap; });
         } else page.drawText(line, {x, y, size: e.fs, font: f, color, rotate: L.degrees(e.r || 0)});
       });
@@ -107834,7 +108058,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     down: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
     mark: '<path d="M4 12l5 5L20 6"/>', image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/>',
     sign: '<path d="M3 17c3-1 4-8 6-8s0 7 2 7 3-4 4-4 1 3 3 3 3-1 3-1"/><path d="M3 21h18"/>', find: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
-    pages: '<rect x="4" y="3" width="11" height="14" rx="1.5"/><path d="M9 21h9a2 2 0 0 0 2-2V8"/>', para: '<path d="M10 4v16M16 4v16M18 4H9.5a4 4 0 0 0 0 8H10"/>',
+    pages: '<rect x="4" y="3" width="11" height="14" rx="1.5"/><path d="M9 21h9a2 2 0 0 0 2-2V8"/>', para: '<path d="M10 4v16M16 4v16M18 4H9.5a4 4 0 0 0 0 8H10"/>', fit: '<path d="M4 4v16M20 4v16M8 12h8M8 12l3-3M8 12l3 3M16 12l-3-3M16 12l-3 3"/>',
     rotL: '<path d="M3 4v6h6"/><path d="M4.5 15a8 8 0 1 0 2-8.5L3 10"/>', rotR: '<path d="M21 4v6h-6"/><path d="M19.5 15a8 8 0 1 1-2-8.5L21 10"/>',
     fill: '<path d="M4 6h10M4 12h7M4 18h5"/><path d="M14 18l2 2 4-5"/>', header: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M7 7h10M9 17h6"/>', ocr: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 10h8M8 14h5"/>',
     speak: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>', toc: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', cmp: '<path d="M8 4v16M16 4v16M4 8h4M16 16h4M4 16l4-4M20 8l-4 4"/>',
@@ -107884,22 +108108,46 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     S.lib.catch(() => { if (S) S.lib = null; });
     return S.lib;
   }
-  const probeKey = e => e.id + ":" + e.t + ":" + (e.keep === false ? 0 : 1) + ":" + (e.ff || "") + ":" + e.fs;
+  const probeKey = e => e.id + ":" + e.t + ":" + (e.keep === false ? 0 : 1) + ":" + (e.ff || "");
   async function probe(list){
     const S = E; list = list.filter(e => e.k === "t" || e.k === "p"); if (!S || !list.length) return;
     try {
       const {L, doc} = await libDoc(); if (E !== S) return;
       const byP = new Map(); list.forEach(e => { if (!byP.has(e.p)) byP.set(e.p, []); byP.get(e.p).push(e); });
-      for (const [p, es] of byP) pdeProbe(L, doc, p, es).forEach((r, k) => { if (r && es[k].k === "p") r.keep = paraKeep(es[k], r); S.probe.set(probeKey(es[k]), r); });
+      const late = new Map();
+      for (const [p, es] of byP) pdeProbe(L, doc, p, es).forEach((r, k) => {
+        const e = es[k]; if (r && e.k === "p") { const how = paraKeep(e, r); r.keep = !!how; r.part = how === 2; r.miss = how === 2 ? paraMiss(e, r) : []; } S.probe.set(probeKey(e), r); if (r) S.probe.set("#" + e.id, r);
+        // text opened before the file's fonts were read: its family, weight, slant and colour are the PDF's own from here on
+        // (unless the style was changed by hand), so it looks and saves as the page's text does
+        if (r && e.runs && e.sty && r.sI && r.sI.length === e.sty.length && e.keep !== false && !e.ff && !e.styled) {
+          // (each face of a paragraph with italics or bold in it)
+          const sty = e.sty.map((st, q) => { const ft = r.sI[q] && r.sI[q].font; if (!ft || !ft.base) return st; const f = ft.mono ? "c" : ft.serif ? "t" : "h"; return Object.assign({}, st, {f, b: ft.bold ? 1 : 0, i: ft.italic ? 1 : 0, cf: cssName(ft.base, f)}); });
+          if (JSON.stringify(sty) !== JSON.stringify(e.sty)) late.set(e.id, {sty, f: sty[0].f, b: sty[0].b, i: sty[0].i, cf: sty[0].cf});
+        }
+        else if (r && r.base && r.hits && e.keep !== false && !e.ff && !e.styled) {
+          const f = r.mono ? "c" : r.serif ? "t" : "h", fix = {f, b: r.bold ? 1 : 0, i: r.italic ? 1 : 0, cf: cssName(r.base, f)};
+          if (fix.f !== e.f || fix.b !== (e.b ? 1 : 0) || fix.i !== (e.i ? 1 : 0) || fix.cf !== e.cf) late.set(e.id, fix);
+        }
+      });
+      if (late.size) {
+        if (S.ed && late.has(S.ed.e.id)) Object.assign(S.ed.e, late.get(S.ed.e.id));
+        const all = mine(); if (all.some(e => late.has(e.id))) save(all.map(e => late.has(e.id) ? Object.assign({}, e, late.get(e.id)) : e), null);
+        // (the facts are filed under the edit as it is: none of them is part of its key)
+      }
       repaint(); bar();
     } catch (err) { /* checked again when saving */ }
   }
   const probeOf = e => E && E.probe.get(probeKey(e));
-  // A paragraph keeps the PDF's font when it has every letter and the size is unchanged
+  // A paragraph keeps the PDF's fonts when they have its letters (1), or most of them (2: the rest are filled in with a look-alike)
   function paraKeep(e, r){
-    if (e.ff || e.keep === false || !r || !r.I) return false;
-    const m = pdeMeasureIn(r.I); if (!m) return false;
-    return Math.abs(pdeSizeOf(r.I) - e.fs) < Math.max(0.05, e.fs * 0.01) && String(e.t || "").split(/\s+/).filter(Boolean).every(w => Number.isFinite(m(w)));
+    if (!r || !r.I) return 0;
+    if (e.runs && e.sty) { const sI = r.sI; return sI && sI.length === e.sty.length ? pdeParaKeep(e, sI) : 0; }
+    return pdeParaKeep(e, [r.I]);
+  }
+  function paraMiss(e, r){
+    const II = e.runs && e.sty ? r.sI : [r.I], miss = new Set();
+    try { for (const g of pdeSegs(e.runs && e.sty ? pdeMark(e.t, e.runs) : e.t)) pdeHas((II[g.s] || II[0]).font, g.t).miss.forEach(ch => miss.add(ch)); } catch (err) {}
+    return [...miss];
   }
 
   /* Fonts people add (kept on this device only: never uploaded or synced, so Studyboard never passes fonts around) */
@@ -107936,7 +108184,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   // Letters a text can't be saved with, for the font it will be drawn in
   function badFor(e, t){
     if (e.ff) { const f = FK.get(e.ff); if (f) return [...new Set([...t].filter(ch => ch !== "\n" && ch !== " " && !f.hasGlyphForCodePoint(ch.codePointAt(0))))]; return []; }
-    if (E && E.libv && (e.k === "t" || e.k === "p") && e.keep !== false) { try { const r = pdeProbe(E.libv.L, E.libv.doc, e.p, [Object.assign({}, e, {t})])[0]; if (r && (e.k === "t" ? r.keep : paraKeep(Object.assign({}, e, {t}), r))) return []; } catch (err) {} }
+    if (E && E.libv && (e.k === "t" || e.k === "p") && e.keep !== false) { try { const r = pdeProbe(E.libv.L, E.libv.doc, e.p, [Object.assign({}, e, {t})])[0]; if (r) { const x = Object.assign({}, e, {t}), how = e.k === "t" ? (r.keep ? (r.part ? 2 : 1) : 0) : paraKeep(x, r); if (how === 1) return []; if (how === 2) return pdeBadChars((e.k === "t" ? r.miss : paraMiss(x, r)).join("")); } } catch (err) {} }
     return pdeBadChars(t);
   }
   // what those letters are, said plainly: "Greek, Japanese and 1 emoji aren't in this PDF's fonts"
@@ -107955,11 +108203,11 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const pg = E && E.pages.get(e.p), view = pg && pg.page && pg.page.view; if (!view || Math.abs(e.r || 0) > 0.5) return "";
     const m = measurer(e); if (!m) return "";
     if (e.k === "p") {
-      const n0 = (e.lines || []).length, n1 = pdeWrap(t, e.W, m).length, extra = n1 - n0; if (extra <= 0 || !n0) return "";
+      const n0 = (e.lines || []).length, n1 = pdeWrap(marked(Object.assign({}, e, {t})), e.W, m, e.ind).length, extra = n1 - n0; if (extra <= 0 || !n0) return "";
       // (text below the old last line whose letters reach up into the new lines)
       const top = e.lines[n0 - 1].o[1] - e.fs * 0.5, bot = e.o[1] - (n1 - 1) * e.lh - e.fs * 0.25;
       const below = (await pageInfo(e.p)).some(it => it.o[1] < top && it.o[1] + it.y1 > bot && it.o[0] < e.o[0] + e.W && it.o[0] + it.w > e.o[0]);
-      return below || bot < view[1] ? `This paragraph is now ${extra} line${extra === 1 ? "" : "s"} longer and ${below ? "overlaps what's below" : "runs off the page"}. Shorten it or make the text smaller.` : "";
+      return below || bot < view[1] ? `This paragraph is now ${extra} line${extra === 1 ? "" : "s"} longer and ${below ? "overlaps what's below" : "runs off the page"}. Shorten it, or use Shrink to Fit.` : "";
     }
     const w = Math.max(0, ...pdeTidy(t).split("\n").map(s => m(s) || 0));
     return e.o[0] + w > view[2] + 1 ? "This text runs past the edge of the page, so its end won't show. Shorten it or make it smaller." : "";
@@ -108027,7 +108275,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
           if (k > 0 && Math.abs(k - 1) > 0.01 && wx > 0 && Math.abs(fs / wx - k) < k * 0.005) fs /= k;
         } catch (e) {}
         const name = String((obj && obj.name) || "").replace(/^[A-Z]{6}\+/, ""), fam = String(st.fontFamily || "");
-        const mono = /courier|mono|consol|menlo/i.test(name) || fam === "monospace", serif = !mono && (fam === "serif" || /times|roman|serif|georgia|garamond|cambria|book|minion|palatino|baskerville/i.test(name)) && !/sans/i.test(name);
+        const kind = pdeFamOf(name), mono = kind === "c" || (!kind && fam === "monospace"), serif = !mono && kind !== "h" && (kind === "t" || fam === "serif");
         const asc = Number.isFinite(st.ascent) && st.ascent > 0.5 ? Math.min(1.05, st.ascent) : 0.9, desc = Number.isFinite(st.descent) && st.descent < 0 ? Math.max(-0.35, st.descent) : -0.22;
         return {str: it.str, o: [tx[4], tx[5]], r: Math.round(Math.atan2(tx[1], tx[0]) * 180 / Math.PI * 100) / 100, w: it.width, fs, y0: desc * fs, y1: asc * fs, fn: it.fontName,
           f: mono ? "c" : serif ? "t" : "h", b: /bold|black|heavy|semibold|demi/i.test(name) || !!(obj && obj.bold) ? 1 : 0, i: /italic|oblique/i.test(name) || !!(obj && obj.italic) ? 1 : 0,
@@ -108079,11 +108327,39 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   }
   // How wide a string is, in page units, in the font a paragraph will be saved in (null until the libraries are loaded)
   function measurer(e){
-    if (e.ff) { const f = FK.get(e.ff); return f ? s => f.layout(s).advanceWidth / f.unitsPerEm * e.fs : null; }
-    const pr = e.keep !== false ? probeOf(e) : null;
-    if (pr && pr.keep && pr.I) return pdeMeasureIn(pr.I);
-    const L = window.PDFLib; if (!L) return null;
-    try { const em = L.StandardFontEmbedder.for(L.StandardFonts[pdeFontKey(e)]); return s => { try { return em.widthOfTextAtSize([...s].map(ch => pdeBadChars(ch).length ? "?" : ch).join(""), e.fs); } catch (err) { return s.length * e.fs * 0.5; } }; } catch (err) { return null; }
+    const mixed = e.k === "p" && e.runs && e.sty;
+    if (e.ff) { const f = FK.get(e.ff); return f ? s => { s = mixed ? pdeUnmark(s) : s; return f.layout(s).advanceWidth / f.unitsPerEm * e.fs; } : null; }
+    // (while it's being typed in, the fonts found for it before the words changed)
+    const pr = e.keep !== false ? probeOf(e) || (E && E.probe.get("#" + e.id)) : null;
+    const L = window.PDFLib;
+    if (pr && pr.keep && pr.I && L) {
+      // the PDF's own fonts, at the edit's size; letters they don't have are as wide as their look-alike's
+      const z = pdeZoomOf(e);
+      if (!mixed) return pdeMeasureKeep(pr.I, z, pdeStdMeasure(L, e, e.fs));
+      const ms = (pr.sI || []).map((J, q) => J && pdeMeasureKeep(J, z, pdeStdMeasure(L, e.sty[q] || e, e.fs))); if (ms.length && ms.every(Boolean)) return pdeMeasureMix(ms);
+    }
+    if (!L) return null;
+    const std = x => { const em = L.StandardFontEmbedder.for(L.StandardFonts[pdeFontKey(x)]); return s => { try { return em.widthOfTextAtSize([...s].map(ch => pdeBadChars(ch).length ? "?" : ch).join(""), e.fs); } catch (err) { return s.length * e.fs * 0.5; } }; };
+    try { return mixed ? pdeMeasureMix(e.sty.map(st => std(st))) : std(e); } catch (err) { return null; }
+  }
+  // a paragraph's text as it's wrapped and drawn: with its faces marked, when it has more than one
+  const marked = e => e.k === "p" && e.runs && e.sty ? pdeMark(e.t, e.runs) : e.t;
+  // a paragraph that now takes more lines than it had (so it runs into what's below it)
+  function longer(e){
+    if (!e || e.k !== "p") return false;
+    try { const m = measurer(e), n0 = (e.lines || []).length; return !!(m && n0 && pdeWrap(marked(e), e.W, m, e.ind).length > n0); } catch (err) { return false; }
+  }
+  // Shrink to Fit: the biggest size, down to three quarters of what it is, at which it takes as many lines as before
+  function shrinkToFit(){
+    const e = selected(); if (!e || e.k !== "p") return;
+    const cur = E.ed && E.ed.e.id === e.id ? E.ed.e : e, n0 = (cur.lines || []).length; let fs = cur.fs, ok = false;
+    while (fs > cur.fs * 0.75) {
+      fs = Math.round((fs - 0.1) * 10) / 10;
+      const x = Object.assign({}, cur, {fs}), m = measurer(x); if (!m) break;
+      if (pdeWrap(marked(x), x.W, m, x.ind).length <= n0) { ok = true; break; }
+    }
+    if (!ok) { toast("It's too long to fit by shrinking. Shorten it a little."); return; }
+    restyle({fs}, "Paragraph shrunk to fit");
   }
 
   /* Colors from the drawn page: the background around some text, and the text's own color */
@@ -108128,6 +108404,14 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   const px = v => v.toFixed(2) + "px";
   const boxKinds = new Set(["w", "i", "s", "k"]);
   const isBox = e => e.k === "w" || e.k === "i" || e.k === "k" || e.k === "q" || e.k === "x" || e.k === "l" || (e.k === "s" && e.sh !== "line" && e.sh !== "arrow");
+  // how wide the browser draws a string in a CSS font (font: a canvas font string at 100px), in px at that size
+  const CSSW = new Map(); let cssCtx = null;
+  function cssWidth(font, t){
+    const key = font + "|" + t; if (CSSW.has(key)) return CSSW.get(key);
+    if (!cssCtx) cssCtx = document.createElement("canvas").getContext("2d");
+    cssCtx.font = font; const w = cssCtx.measureText(t).width || 1;
+    if (CSSW.size > 4000) CSSW.clear(); CSSW.set(key, w); return w;
+  }
   function editHtml(pg, e, editing){
     const sel = E.sel === e.id || !!(E.multi && E.multi.has(e.id)), cls = `pde-e k-${e.k}${e.k === "s" ? " sh-" + e.sh : ""}${sel ? " sel" : ""}${editing ? " editing" : ""}`;
     if (e.k === "s" && (e.sh === "line" || e.sh === "arrow")) {
@@ -108155,22 +108439,37 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const css = cssFor(e), pad = e.fs * 0.06, font = `${e.i ? "italic " : ""}${e.b ? 700 : 400} ${px(e.fs * s)}`;
     const ce = editing ? ` contenteditable="plaintext-only" spellcheck="true" role="textbox" aria-label="${e.k === "t" ? "Edit text" : e.k === "p" ? "Edit paragraph" : "New text"}"${e.k !== "t" ? ' aria-multiline="true"' : ""}` : "";
     const color = esc(e.c || "#000");
+    // how much wider or narrower the saved font is than the one shown here (the PDF's own font is drawn by the page, not by the
+    // browser, so a look-alike stands in on screen): each line is shown as wide as it will be saved, so words end where they will
+    const m = e.k === "t" || e.k === "p" ? measurer(e) : null;
+    // (a paragraph with italics or bold in it: each piece in its own face)
+    const mixed = e.k === "p" && e.runs && e.sty, keepPr = mixed && e.keep !== false && !e.ff ? probeOf(e) : null;
+    const faceOf = k => { const st = mixed && e.sty[k]; return !st || !k ? {font: `${e.i ? "italic " : ""}${e.b ? 700 : 400}`, css} : {font: `${st.i ? "italic " : ""}${st.b ? 700 : 400}`, css: e.ff ? css : keepPr && keepPr.keep && st.cf ? st.cf : FAM_CSS[st.f] || FAM_CSS.h}; };
+    const fitK = t => { if (!m || !t || !String(t).trim()) return 1; const w = m(String(t)), w0 = pdeSegs(String(t)).reduce((n, g) => { const fc = faceOf(g.s); return n + cssWidth(`${fc.font} 100px ${fc.css}`, g.t); }, 0) * e.fs / 100; const k = w / w0; return Number.isFinite(k) && k > 0.5 && k < 2 && Math.abs(k - 1) > 0.012 ? k : 1; };
+    const sx = k => k === 1 ? "" : `;transform:scaleX(${k.toFixed(4)});transform-origin:0 50%`;
     if (e.k === "p") {
-      const lhp = e.lh * s, top = -((lhp - e.fs * s) / 2 + baseOf(css, 1) * e.fs * s);
+      const lhp = e.lh * s, top = -((lhp - e.fs * s) / 2 + baseOf(css, 1) * e.fs * s), ind = e.ind || 0;
       const covers = (e.lines || []).map(l => { const lf = frame(pg, l.o, e.r || 0); return `<i class="pde-cover" style="left:${px(lf.x - f.x - pad * s)};top:${px(lf.y - f.y - l.y1 * s)};width:${px((l.w + pad * 2) * s)};height:${px((l.y1 - l.y0) * s)};background:${esc(e.bg || "#fff")}"></i>`; }).join("");
       let body;
-      if (editing) body = `<div class="pde-t pde-pt"${ce} style="top:${px(top)};width:${px(e.W * s)};font:${font}/${px(lhp)} ${esc(css)};color:${color};text-align:${e.al === "j" ? "justify" : "left"}">${esc(e.t || "")}</div>`;
+      // while it's typed in, the browser wraps it: the whole box is as much narrower or wider as the font is, so it wraps about where it will
+      const kAll = fitK(String(e.t || "").replace(/\s+/g, " ").slice(0, 400)), whole = (extra) => `<div class="pde-t pde-pt"${extra} style="top:${px(top)};width:${px(e.W * s / kAll)};font:${font}/${px(lhp)} ${esc(css)};color:${color};text-align:${e.al === "j" ? "justify" : "left"}${ind ? `;text-indent:${px(ind * s / kAll)}` : ""}${sx(kAll).replace("0 50%", "0 0")}">${esc(e.t || "")}</div>`;
+      if (editing) body = whole(ce);
       else {
         // the lines as they'll be saved (the same breaks), or the browser's wrapping until the fonts are measured
-        const m = measurer(e), lines = m ? pdeWrap(e.t, e.W, m) : null;
-        body = lines ? `<div class="pde-t pde-pt" style="top:${px(top)};width:${px(e.W * s)};font:${font}/${px(lhp)} ${esc(css)};color:${color}">${lines.map(l => `<div class="pde-pl${e.al === "j" && !l.end ? " j" : ""}">${esc(l.t) || "&nbsp;"}</div>`).join("")}</div>`
-          : `<div class="pde-t pde-pt" style="top:${px(top)};width:${px(e.W * s)};font:${font}/${px(lhp)} ${esc(css)};color:${color};text-align:${e.al === "j" ? "justify" : "left"}">${esc(e.t || "")}</div>`;
+        const lines = m ? pdeWrap(marked(e), e.W, m, ind) : null;
+        const lineHtml = t => !mixed ? esc(t) : pdeSegs(t).map(g => { if (!g.s) return esc(g.t); const fc = faceOf(g.s); return `<span style="font:${fc.font} 1em ${esc(fc.css)}">${esc(g.t)}</span>`; }).join("");
+        body = lines ? `<div class="pde-t pde-pt" style="top:${px(top)};width:${px(e.W * s)};font:${font}/${px(lhp)} ${esc(css)};color:${color}">${lines.map(l => {
+          const li = (l.ind || 0) * s, just = e.al === "j" && !l.end && / /.test(l.t), k = fitK(l.t);
+          // a justified line is spread to the paragraph's width (squeezed first when the look-alike font is wider than it)
+          const kj = just ? Math.min(1, k) : k, w = just ? `;width:${px((e.W * s - li) / kj)}` : "";
+          return `<div class="pde-pl${just ? " j" : ""}" style="${li ? `margin-left:${px(li)}` : ""}${w}${sx(kj)}">${lineHtml(l.t) || "&nbsp;"}</div>`; }).join("")}</div>`
+          : whole("");
       }
       return `<div class="${cls}" data-e="${esc(e.id)}" style="${pos}">${covers}${body}</div>`;
     }
     const lh = e.k === "n" ? 1.2 : 1, b = baseOf(css, lh) * e.fs * s;
     const cover = e.k === "t" ? `<i class="pde-cover" style="left:${px(-pad * s)};top:${px(-e.y1 * s)};width:${px((e.w + pad * 2) * s)};height:${px((e.y1 - e.y0) * s)};background:${esc(e.bg || "#fff")}"></i>` : "";
-    const txt = `<span class="pde-t"${ce} style="top:${px(-b)};font:${font}/${lh} ${esc(css)};color:${color}">${esc(e.t || "")}</span>`;
+    const txt = `<span class="pde-t"${ce} style="top:${px(-b)};font:${font}/${lh} ${esc(css)};color:${color}${e.k === "t" ? sx(fitK(e.t || e.old)) : ""}">${esc(e.t || "")}</span>`;
     return `<div class="${cls}" data-e="${esc(e.id)}" style="${pos}">${cover}${txt}</div>`;
   }
   function paint(n){
@@ -108295,6 +108594,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       const ed = E.ed, raw = textOf(t), txt = pdeTidy(raw), bad = badFor(ed.e, txt); ed.e.t = raw;
       // the page's layer never scrolls sideways to follow the caret (that would shift every edit on the page)
       const L = t.closest(".pde-layer"); if (L && (L.scrollLeft || L.scrollTop)) { L.scrollLeft = 0; L.scrollTop = 0; }
+      // (Shrink to Fit comes and goes with the paragraph's length: the bar is redrawn before the note is written on it)
+      { const lg = longer(ed.e); if (lg !== !!E.longer) { E.longer = lg; bar(); } }
       note(bad.length ? badMsg(bad, ed.e) : "", !!bad.length); t.classList.toggle("bad", !!bad.length);
       if (!bad.length) fitNote(ed.e, txt).then(w => { if (E && E.ed === ed && w) note(w, true); }).catch(() => {});
     });
@@ -108313,7 +108614,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   }
   const textOf = t => (t.innerText != null ? t.innerText : t.textContent).replace(/\n$/, "");
   // the message line under the tools: a note about what's being typed, or (none) what the bar says
-  function note(text, bad){ const m = $("#pdeMsg"); if (!m) return; m.textContent = text || barMsg(); m.classList.toggle("bad", !!(text && bad)); }
+  function note(text, bad){ const m = $("#pdeMsg"); if (!m) return; m.textContent = m.title = text || barMsg(); m.classList.toggle("bad", !!(text && bad)); }
   function cancel(){ if (!E || !E.ed) return; const p = E.ed.e.p; E.ed = null; paint(p); bar(); }
   // force: the editor is going away (the reader closed), so letters the font can't draw become "?" rather than being lost
   function commit(force){
@@ -108321,7 +108622,9 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const ed = E.ed, e = ed.e, raw = ed.el && ed.el.isConnected ? textOf(ed.el) : e.t;
     // (a paragraph or text box doesn't keep empty lines at its end)
     let t = pdeTidy(raw).slice(0, MAX_TEXT); t = e.k === "t" ? t.replace(/\n+/g, " ") : t.replace(/\s+$/, "");
-    const bad = badFor(e, t);
+    // (its italics and bold stay with their words; what's typed takes the face of what it replaced)
+    if (e.runs) { const runs = pdeRunsMap(e.runs, e.t, t); if (runs) e.runs = runs; else { delete e.runs; delete e.sty; } }
+    const bad = badFor(Object.assign({}, e, {t}), t);
     if (bad.length && force) { t = [...t].map(ch => bad.includes(ch) ? "?" : ch).join(""); toast(`${bad.slice(0, 3).join(" ")} can't be saved in this font, so ${bad.length === 1 ? "it was" : "they were"} saved as “?”.`); }
     else if (bad.length) { toast(badMsg(bad, e)); if (ed.el && ed.el.isConnected) ed.el.focus(); return; }
     // Edit One Line is for one line: the next click opens paragraphs again
@@ -108353,14 +108656,17 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   const selected = () => E && E.sel ? (E.ed && E.ed.e.id === E.sel ? E.ed.e : mine().find(e => e.id === E.sel)) : null;
   function restyle(patch, label){
     const e = selected(); if (!e) return;
-    if ((e.k === "t" || e.k === "p") && ("f" in patch || "b" in patch || "i" in patch || "fs" in patch || "ff" in patch) && !("keep" in patch)) patch.keep = false;
+    if ((e.k === "t" || e.k === "p") && ("f" in patch || "b" in patch || "i" in patch || "ff" in patch) && !("keep" in patch)) patch.keep = false;   // (a new size alone keeps the PDF's font)
+    if ((e.k === "t" || e.k === "p") && ("f" in patch || "b" in patch || "i" in patch)) patch.styled = 1;
+    // one face for all of it: its own italics and bold give way
+    const flat = (e.k === "p" && e.runs && ("f" in patch || "b" in patch || "i" in patch || "ff" in patch)) ? {runs: undefined, sty: undefined} : null;
     if (E.ed && E.ed.e.id === e.id) {
-      const el0 = E.ed.el; if (el0) E.ed.e.t = textOf(el0);
-      Object.assign(E.ed.e, patch); E.ed.dirty = true; paint(e.p);
+      const el0 = E.ed.el; if (el0) { const t1 = textOf(el0); if (E.ed.e.runs) { const runs = pdeRunsMap(E.ed.e.runs, E.ed.e.t, t1); if (runs) E.ed.e.runs = runs; else { delete E.ed.e.runs; delete E.ed.e.sty; } } E.ed.e.t = t1; }
+      Object.assign(E.ed.e, patch); if (flat) { delete E.ed.e.runs; delete E.ed.e.sty; } E.ed.dirty = true; paint(e.p);
       const el = E.ed.el; if (el && document.activeElement !== el) { el.focus({preventScroll: true}); setCaret(el, textOf(el).length, textOf(el).length); }
       bar(); probe([E.ed.e]); return;
     }
-    const next = Object.assign({}, e, patch);
+    const next = Object.assign({}, e, patch); if (flat) { delete next.runs; delete next.sty; }
     save(mine().map(x => x.id === e.id ? next : x), label || (e.k === "s" ? "Mark changed" : "Text style changed")); probe([next]);
   }
   function remove(id){
@@ -108380,42 +108686,83 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       if (ln) { ln.items.push(it); ln.x0 = Math.min(ln.x0, it.o[0]); ln.x1 = Math.max(ln.x1, it.o[0] + it.w); }
       else lines.push({o: it.o.slice(), fs: it.fs, fn: it.fn, items: [it], x0: it.o[0], x1: it.o[0] + it.w});
     });
-    lines.forEach(l => { l.items.sort((a, b) => a.o[0] - b.o[0]); l.o = [l.x0, l.o[1]]; l.w = l.x1 - l.x0; l.str = l.items.map(i => i.str).join(" ").replace(/\s+/g, " ").trim(); l.y0 = Math.min(...l.items.map(i => i.y0)); l.y1 = Math.max(...l.items.map(i => i.y1)); });
+    lines.forEach(l => {
+      l.items.sort((a, b) => a.o[0] - b.o[0]); l.o = [l.x0, l.o[1]]; l.w = l.x1 - l.x0; l.y0 = Math.min(...l.items.map(i => i.y0)); l.y1 = Math.max(...l.items.map(i => i.y1));
+      // its words, piece by piece (a piece is a run in one font), each letter with the piece it came from: a space goes between
+      // two pieces only where there's a gap on the page (the comma after an italic title sits right against it)
+      const chars = [], from = [], put = (ch, it) => { if (ch === " " && (!chars.length || chars[chars.length - 1] === " ")) return; chars.push(ch); from.push(it); };
+      l.items.forEach((it, j) => { const prev = l.items[j - 1], piece = String(it.str).replace(/\s+/g, " "); if (j && it.o[0] - (prev.o[0] + prev.w) > it.fs * 0.15) put(" ", prev); for (let q = 0; q < piece.length; q++) put(piece[q], it); });
+      while (chars.length && chars[chars.length - 1] === " ") { chars.pop(); from.pop(); }
+      l.str = chars.join(""); l.from = from;
+    });
     lines.sort((a, b) => b.o[1] - a.o[1]);
     let k = lines.findIndex(l => Math.abs(l.o[1] - o[1]) < l.fs * 0.3 && o[0] >= l.x0 - l.fs && o[0] <= l.x1 + l.fs); if (k < 0) return null;
     { const me = lines[k]; const col = lines.filter(l => l === me || (l.x0 < me.x1 + me.fs * 2 && l.x1 > me.x0 - me.fs * 2)); lines.length = 0; lines.push(...col); k = lines.indexOf(me); }
     const like = (a, b) => Math.abs(a.fs - b.fs) < a.fs * 0.06 && a.fn === b.fn;
     // where this column's lines wrap: its widest line with the same left edge
-    const me = lines[k], right = Math.max(...lines.filter(l => Math.abs(l.x0 - me.x0) < me.fs * 3).map(l => l.x1));
+    // (the lines around this one in the same run of text: an inset block such as an abstract wraps short of the page's other text)
+    const me = lines[k], near = (a, b) => like(a, b) && a.o[1] - b.o[1] < me.fs * 3.2 && Math.abs(a.x0 - b.x0) < me.fs * 4.6;
+    let b0 = k, b1 = k; while (b0 > 0 && near(lines[b0 - 1], lines[b0])) b0--; while (b1 < lines.length - 1 && near(lines[b1], lines[b1 + 1])) b1++;
+    const right = Math.max(...lines.slice(b0, b1 + 1).map(l => l.x1));
     // a line wrapped when the next line's first word wouldn't have fit after it (a short line before more text is a line break: another paragraph)
     const wrapped = (a, b, edge) => { if (/-$/.test(a.str)) return true; const it = b.items[0], w0 = (String(it.str).trim().split(/\s+/)[0] || "").length * it.w / Math.max(1, String(it.str).length); return a.x1 + a.fs * 0.25 + w0 * 0.9 > (edge || right) - a.fs * 0.3; };
     let lo = k, hi = k, gap = 0;
-    const fits = (a, b, first) => { const g = a.o[1] - b.o[1]; if (!like(a, b) || g < a.fs * 0.95 || g > a.fs * 2.3) return false; if (gap && Math.abs(g - gap) > gap * 0.15) return false; if (!wrapped(a, b)) return false; const d = a.x0 - b.x0; return (first ? d > -a.fs * 0.6 && d < a.fs * 3 : Math.abs(d) < a.fs * 0.6) && (gap = gap || g, true); };
+    const fits = (a, b, first) => { const g = a.o[1] - b.o[1]; if (!like(a, b) || g < a.fs * 0.95 || g > a.fs * 3.1) return false; if (gap && Math.abs(g - gap) > gap * 0.15) return false; if (!wrapped(a, b)) return false; const d = a.x0 - b.x0; return (first ? Math.abs(d) < a.fs * 4.6 : Math.abs(d) < a.fs * 0.6) && (gap = gap || g, true); };
     while (lo > 0 && fits(lines[lo - 1], lines[lo], false)) lo--;
-    // the first line may be indented
+    // the first line may be indented, or hang out to the left of the rest (a works-cited entry, a bullet)
     if (lo > 0 && fits(lines[lo - 1], lines[lo], true)) lo--;
     while (hi < lines.length - 1 && fits(lines[hi], lines[hi + 1], hi === lo)) hi++;
     const par = lines.slice(lo, hi + 1); if (par.length < 2) return null;
+    // centred lines (a title over two lines, a notice) aren't a paragraph: each line is changed on its own and stays centred
+    { const mid = l => (l.x0 + l.x1) / 2, m0 = mid(par[0]); if (par.every(l => Math.abs(mid(l) - m0) < l.fs * 0.6) && par.some(l => Math.abs(l.x0 - par[0].x0) > l.fs * 0.6)) return null; }
     // two lines alone don't show where lines wrap: the first must reach the page's margin too (unless there's text beside them)
     const view = pgv && pgv.page && pgv.page.view;
     if (par.length === 2 && view && !(await pageInfo(n)).some(it => it.o[0] > right + me.fs) && !wrapped(par[0], par[1], view[2] - (par[0].x0 - view[0]))) return null;
-    const W = Math.max(...par.map(l => l.w)), lh = par.length > 1 ? (par[0].o[1] - par[par.length - 1].o[1]) / (par.length - 1) : par[0].fs * 1.2;
-    const justified = par.slice(0, -1).every(l => l.w > W * 0.975) && par.length > 1;
-    let t = ""; par.forEach((l, i) => { if (!i) t = l.str; else if (/[a-z]-$/.test(t) && /^[a-z]/.test(l.str)) t = t.slice(0, -1) + l.str; else if (/[A-Za-z0-9]-$/.test(t) && /^[A-Za-z0-9]/.test(l.str)) t += l.str; else t += " " + l.str; });
-    return {lines: par.map(l => ({o: l.o, w: l.w, y0: l.y0, y1: l.y1, old: l.str})), W, lh, al: justified ? "j" : "l", t, first: par[0]};
+    // the lines' left edge (the second line's: the first may be indented or hang), how far the first line is from it, and the width they wrap to
+    const x = par[1].x0, ind0 = par[0].x0 - x, ind = Math.abs(ind0) < par[0].fs * 0.1 ? 0 : Math.round(ind0 * 100) / 100;
+    const W = Math.max(...par.map(l => l.x1)) - x, lh = par.length > 1 ? (par[0].o[1] - par[par.length - 1].o[1]) / (par.length - 1) : par[0].fs * 1.2;
+    // justified: every line but the last ends at the same right edge (lines of ragged text that happen to be nearly full don't)
+    const jt = par[0].fs * (par.length > 3 ? 0.25 : 0.1), justified = par.slice(0, -1).every(l => W - (l.x1 - x) < jt) && par.length > 1;
+    let t = "", from = [];
+    par.forEach((l, i) => {
+      if (!i) { t = l.str; from = l.from.slice(); }
+      // a word broken across lines (not a compound such as English-to-German)
+      else if (/[a-z]-$/.test(t) && /^[a-z]/.test(l.str) && !/-/.test(t.split(/\s+/).pop().slice(0, -1)) && !/[a-z]-[a-z]/i.test(l.str.split(/\s+/)[0])) { t = t.slice(0, -1) + l.str; from.pop(); from.push(...l.from); }
+      else if (/[A-Za-z0-9]-$/.test(t) && /^[A-Za-z0-9]/.test(l.str)) { t += l.str; from.push(...l.from); }
+      else { t += " " + l.str; from.push(from[from.length - 1], ...l.from); }
+    });
+    // its faces: the one most of it is in (style 0), then any others (italics, bold), each with a piece of itself on the page
+    const count = new Map(); from.forEach(it => count.set(it.fn, (count.get(it.fn) || 0) + 1));
+    const fns = [...count.keys()].sort((a, b) => count.get(b) - count.get(a));
+    let runs, sty;
+    if (fns.length > 1 && fns.length <= 8 && from.length === t.length) {
+      const all = par.flatMap(l => l.items);
+      sty = fns.map(fn => { const it = all.filter(x => x.fn === fn).sort((a, b) => b.w - a.w)[0]; return {f: it.f, b: it.b, i: it.i, cf: it.cf, o: it.o.slice(), w: it.w, y0: it.y0, y1: it.y1}; });
+      runs = []; from.forEach(it => { const k = fns.indexOf(it.fn), last = runs[runs.length - 1]; if (last && last[1] === k) last[0]++; else runs.push([1, k]); });
+    }
+    // other text set among these lines (a raised footnote mark, the small letters of an equation) would be left behind by
+    // re-wrapping them, and words in another face (italics, bold, symbols) would turn plain: such a paragraph is changed a line at a time
+    const inPar = new Set(par.flatMap(l => l.items)), top = par[0].o[1] + par[0].fs * 0.9, bot = par[par.length - 1].o[1] - par[0].fs * 0.3;
+    const stray = items.some(it => !inPar.has(it) && it.o[1] < top && it.o[1] > bot && it.o[0] < x + W && it.o[0] + it.w > Math.min(x, par[0].x0));
+    return {lines: par.map(l => ({o: l.o, w: l.w, y0: l.y0, y1: l.y1, old: l.str})), W, lh, al: justified ? "j" : "l", t, first: par[0], x, ind, stray, faces: fns.length > 1 && !runs, runs, sty};
   }
   async function toParagraph(e, at){
     if (!e || e.k !== "t" || Math.abs(e.r || 0) > 0.5) return;
     const par = await paragraphAt(e.p, e.o); if (!par) { toast("This line isn't part of a paragraph."); return; }
+    if (par.stray) { toast("This paragraph has small raised or lowered text in it (a footnote mark, part of an equation), so it's changed a line at a time."); return; }
+    if (par.faces) toast("As one paragraph, its many text styles become plain text. Undo brings them back.");
     const typing = E.ed && E.ed.e.id === e.id, was = typing ? (E.ed.el && E.ed.el.isConnected ? textOf(E.ed.el) : E.ed.e.t) : e.t;
     if (E.ed) { E.ed = null; }
     // the line's own change carries into the paragraph (only the piece of the line that was typed in: its other words stay)
     const idx = par.lines.findIndex(l => Math.abs(l.o[1] - e.o[1]) < e.fs * 0.3);
     let t = par.t;
+    const styled = !!(par.runs && par.sty), main = styled ? par.sty[0] : null;
     if (idx >= 0 && was != null && e.old != null && pdeTidy(was) !== pdeTidy(e.old)) { const lo = par.lines[idx].old, eo = String(e.old).replace(/\s+/g, " ").trim(), i = lo.indexOf(eo); t = t.replace(lo, i >= 0 ? lo.slice(0, i) + was + lo.slice(i + eo.length) : was); }
     const first = par.first.items[0];
-    const p = {id: uid(), a: E.rev, p: e.p, k: "p", o: par.lines[0].o, r: 0, lines: par.lines, W: par.W, lh: Math.round(par.lh * 100) / 100, al: par.al, fs: Math.round(first.fs * 100) / 100, s0: Math.round(first.fs * 100) / 100,
-      f: e.f, b: e.b, i: e.i, c: e.c, bg: e.bg, cf: e.cf, old: par.t, t};
+    const p = {id: uid(), a: E.rev, p: e.p, k: "p", o: [par.x, par.lines[0].o[1]], r: 0, lines: par.lines, W: Math.round(par.W * 100) / 100, lh: Math.round(par.lh * 100) / 100, al: par.al, fs: Math.round(first.fs * 100) / 100, s0: Math.round(first.fs * 100) / 100,
+      f: main ? main.f : e.f, b: main ? main.b : e.b, i: main ? main.i : e.i, c: e.c, bg: e.bg, cf: main ? main.cf : e.cf, old: par.t, t};
+    if (par.ind) p.ind = par.ind;
+    if (styled) { const runs = t === par.t ? par.runs : pdeRunsMap(par.runs, par.t, t); if (runs) { p.runs = runs; p.sty = par.sty; } }
     const list = mine().filter(x => !(x.k === "t" && x.p === e.p && par.lines.some(l => Math.abs(l.o[1] - x.o[1]) < x.fs * 0.3 && x.o[0] >= l.o[0] - 1 && x.o[0] <= l.o[0] + l.w + 1)));
     if (list.length !== mine().length) save(list, null);
     startEdit(p, at); probe([p]);
@@ -108618,6 +108965,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   // a click picks an edit, starts changing the text under it, adds a text box, a mark or a picture
   document.addEventListener("click", async ev => {
     if (!E || !E.on || (E.justMade && Date.now() - E.justMade < 250)) return;
+    const hadScanHint = !!E.scanHint; E.scanHint = null;
     const pg = pageOfEv(ev); if (!pg || ev.target.closest(".pde-field,.pde-oldlink")) return;
     ev.stopPropagation();
     if (E.locked) { toast("This PDF is locked (encrypted), so it can't be edited here."); return; }
@@ -108635,6 +108983,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       else { if (E.ed) commit(); E.sel = e.id; repaint(); bar(); }
       return;
     }
+    // clicking away from a text box finishes it, without starting another
     if (E.ed) { const k = E.ed.e.k; commit(); if (E && E.ed) return; if (k === "n" || E.tool === "add") return; }
     const [x, y] = toPdf(pg, at.x, at.y), r = level(pg, x, y);
     if (E.place && E.place.text != null) {
@@ -108678,13 +109027,20 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       return;
     }
     const it = await itemAt(pg, at.x, at.y);
+    // the file's own fonts and colours are read once, soon after Edit opens: a first click that beats it waits a moment for them
+    if (it && !E.libv) { const S = E; await Promise.race([libDoc().catch(() => {}), new Promise(done => setTimeout(done, 1500))]); if (E !== S || !E.on) return; }
+    // a scanned page is one picture of text: Recognize Text is what makes it editable (not moving the whole scan about)
+    const scan = !it && E.libv && (await pageInfo(pg.n)).length < 3 && (() => { const pic = picAt(pg, at.x, at.y), v = pg.page && pg.page.view; if (!pic || !v) return false; const b = picBox(pic.m); return b.w * b.h > (v[2] - v[0]) * (v[3] - v[1]) * 0.6; })();
+    if (scan) { E.picSel = null; if (E.sel) { E.sel = null; repaint(); } E.scanHint = pg.n; bar(); return; }
+    if (hadScanHint) bar();
     // no text there: maybe one of the PDF's own pictures
     if (!it && E.libv) { const pic = picAt(pg, at.x, at.y); if (pic) { const done = mine().find(x => x.k === "x" && x.p === pg.n && x.i === pic.i); if (done) { E.sel = done.id; E.picSel = null; } else { const b = picBox(pic.m), f = frame(pg, b.o, 0); E.picSel = {p: pg.n, i: pic.i, m: pic.m, name: pic.name, bg: sample(pg, {x: f.x, y: f.y - b.h * f.s, w: b.w * f.s, h: b.h * f.s}).bg}; E.sel = null; } repaint(); bar(); return; } }
     E.picSel = null;
     if (!it) { if (E.sel) { E.sel = null; repaint(); bar(); } else if ((await pageInfo(pg.n)).length < 3) { if (Date.now() - hinted > 4000) { hinted = Date.now(); toast("This page is a picture of text. Recognize Text makes its words editable."); } } else hint(); return; }
     const le = lineEdit(pg.n, it, sample(pg, vpBox(pg, it)));
     // a line that's part of a paragraph opens the whole paragraph, re-wrapping as you type (Edit Line goes back to one line)
-    if (Math.abs(le.r || 0) < 0.5 && !E.lineOnly && await paragraphAt(pg.n, le.o)) { await toParagraph(le, {x: ev.clientX, y: ev.clientY}); return; }
+    const par = Math.abs(le.r || 0) < 0.5 && !E.lineOnly ? await paragraphAt(pg.n, le.o) : null;
+    if (par && !par.stray && !par.faces) { await toParagraph(le, {x: ev.clientX, y: ev.clientY}); return; }
     startEdit(le, {x: ev.clientX, y: ev.clientY});
     probe([E.ed.e]);
   }, true);
@@ -108889,7 +109245,12 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     let skipped = 0;
     for (const m of all) {
       const old = m.edit || m.t;
-      if (old) { const x = list.find(y => y.id === old.id), t = fix(x.t); if (take(x, t, m.hits)) list = list.map(y => y.id === x.id ? Object.assign({}, y, {t}) : y); else skipped += m.hits; continue; }
+      if (old) {
+        const x = list.find(y => y.id === old.id), t = fix(x.t);
+        // (a paragraph's italics and bold stay with their words: the matches are swapped one at a time, last first)
+        let runs = x.runs; if (runs) { let cur = x.t; re.lastIndex = 0; const ms = [...x.t.matchAll(re)].reverse(); for (const mm of ms) { const nx = cur.slice(0, mm.index) + mm[0].replace(new RegExp(re.source, re.flags.replace("g", "")), E.find.r) + cur.slice(mm.index + mm[0].length); runs = pdeRunsMap(runs, cur, nx); cur = nx; if (!runs) break; } if (runs && cur !== t) runs = pdeRunsMap(runs, cur, t); }
+        if (take(x, t, m.hits)) list = list.map(y => { if (y.id !== x.id) return y; const z = Object.assign({}, y, {t}); if (y.runs) { if (runs) z.runs = runs; else { delete z.runs; delete z.sty; } } return z; }); else skipped += m.hits; continue;
+      }
       if (list.length >= MAX_EDITS) { full += m.hits; continue; }
       const pg = E.pages.get(m.n), e = lineEdit(m.n, m.it, pg ? sample(pg, vpBox(pg, m.it)) : null); e.t = fix(e.t);
       if (take(e, e.t, m.hits)) list.push(e); else skipped += m.hits;
@@ -108903,10 +109264,11 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   const PANEL_TOOLS = ["sign", "pages", "header", "ocr", "fields", "watermark", "history", "toc"];
   function panel(html, cls){
     const main = dlg.querySelector(".pdr-main"); if (!main) return null;
-    const nx = E.ptoolNext; closePanel(true); E.ptoolNext = null; E.ptool = nx && Date.now() - nx.at < 8000 ? nx.id : null;
+    const nx = E.ptoolNext, swap = !!E.panel; closePanel(true); E.ptoolNext = null; E.ptool = nx && Date.now() - nx.at < 8000 ? nx.id : null;
     // in Read and Mark Up, a panel (Contents, Ask, Study, Turn In…) sits beside the page like Highlights on a wide screen, and the page shrinks to fit; Edit's panels and Compare stay over the pages
     const dock = !E.on && (!/\bpages\b/.test(cls || "") || /\bask\b/.test(cls || ""));
     const el = document.createElement("div"); el.className = "pde-panel " + (cls || "") + (dock ? " side" : ""); el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", String(!dock)); el.innerHTML = html;
+    if (!swap) { el.classList.add("pde-in"); el.addEventListener("animationend", ev => { if (ev.target === el) el.classList.remove("pde-in"); }); }   // one panel taking another's place doesn't slide in again
     main.appendChild(el); E.panel = el; if (E.on) bar();
     main.classList.toggle("with-panel", dock);
     if (dock && P.readerSideOff) P.readerSideOff();
@@ -109077,7 +109439,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const ex = dlg.querySelector('[data-act="pde-pages-extract"]'); if (ex) ex.disabled = !E.pp.pick.size;
     dlg.querySelectorAll('[data-act="pde-pgm"]').forEach(b => { b.disabled = !E.pp.pick.size; });
     const ps = $("#pdePgSel"), to = $("#pdePgTo"); if (to) to.max = pl.length;
-    if (ps) ps.textContent = E.pp.pick.size ? `${E.pp.pick.size} selected:` : "Select pages (click them) to move them anywhere at once or duplicate them.";
+    if (ps) ps.textContent = E.pp.pick.size ? `${E.pp.pick.size} selected:` : `Select pages (${tapWord().toLowerCase()} them) to move them anywhere at once or duplicate them.`;
+    const pm = dlg.querySelector(".pde-pgmove"); if (pm) pm.classList.toggle("none", !E.pp.pick.size);
   }
   // another PDF's bytes: the copy kept on this device for reading, or the stored file
   async function pdfBytesOf(id){
@@ -109210,8 +109573,9 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const hinted = !!lsGet(K_HINT); if (n && !hinted) lsSet(K_HINT, 1);
     const T = tapWord(), drag = E.tool === "mark" && !e && SHAPES.find(x => x[0] === E.shape && !["check", "cross", "dot"].includes(x[0]));
     // how to finish typing where Enter makes a new line, and what a picked text box can do
-    const finish = typing && e.k !== "t" ? (tap ? "Tap away from it to finish" : "Ctrl+Enter or click away to finish") : "";
+    const finish = typing && e.k !== "t" ? (tap ? "Tap away from it to finish" : `${MACK === "⌘" ? "⌘" : "Ctrl+"}Enter or click away to finish`) : "";
     return E.locked ? "This PDF is locked (encrypted), so it can't be edited here."
+      : E.scanHint ? "This page is a scan: a picture of its words. Recognize Text turns them into text you can change."
       : E.place ? (E.place.text != null ? `${T} where “${E.place.text}” goes` : E.place.sig ? `${T} the line your signature goes on` : E.place.eq ? `${T} where the equation goes` : `${T} where the picture goes`)
       : picked().length > 1 ? `${picked().length} picked: drag to move them together, or align them`
       : E.picSel ? "One of the PDF's own pictures: drag it to move it, or replace or take it out"
@@ -109224,16 +109588,17 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       : E.signed ? "This PDF has a digital signature. Saving changes will make it show as no longer valid."
       : e && e.ff && !FK.get(e.ff) && !myFonts().some(f => f.id === e.ff) ? "This font is on another device. Until it's added here, a similar font is used."
       : e && e.k === "n" ? (typing ? finish : tap ? "Tap again to type, or drag to move" : "Click again to type, drag to move, arrows to nudge")
-      : e && (e.k === "t" || e.k === "p") && pr ? (pr.keep ? "Same font as the PDF" : "A similar font: this PDF's font doesn't have every letter here") + (finish ? ". " + finish : "")
+      : e && (e.k === "t" || e.k === "p") && pr ? (pr.keep ? (e.runs ? "Same fonts as the PDF" : "Same font as the PDF") + (pr.part ? `, with a similar font for ${pr.miss && pr.miss.length && pr.miss.length <= 6 ? pr.miss.join(" ") : "the letters"} it doesn't have` : "") : "A similar font: this PDF's font doesn't have every letter here") + (typing && e.runs ? ". Its italics and bold show again when you finish" : "") + (finish ? ". " + finish : "")
       : finish ? finish
       : e && e.k === "i" && e.sig ? "A picture of your signature (not a certified digital signature)"
       : e && e.k === "i" && e.tex ? `An equation: ${T === "Tap" ? "double-tap" : "double-click"} it to change it, drag to move it`
       : e && e.k === "i" ? "Drag to move, the corner to resize"
       : drag ? `Drag on the page to draw ${drag[1] === "Arrow" ? "an arrow" : "a " + drag[1].toLowerCase()}`
       : E.tool === "mark" && !e ? `${T} to add a ✓, ✗ or dot; drag for a box, circle, line or arrow`
-      : !n && E.tool === "text" && !hinted ? `${T} any text to change it` : "";
+      : !n && !e && E.tool === "text" && !hinted ? `${T} any text to change it` : "";
   }
   function barHtml(){
+    E.longer = longer(selected());
     const e = selected(), txt = e && (e.k === "t" || e.k === "n" || e.k === "p");
     const fam = e ? (e.ff ? "ff:" + e.ff : (e.k === "t" || e.k === "p") && e.keep !== false ? "o" : e.f || "h") : "";
     const fonts = myFonts(), markish = E.tool === "mark" || (e && e.k === "s"), msg = barMsg();
@@ -109255,12 +109620,19 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
         <button type="button" class="icon-btn pde-b" data-act="pde-b" aria-pressed="${!!(e && e.b)}" aria-label="Bold"><b>B</b></button><button type="button" class="icon-btn pde-i" data-act="pde-i" aria-pressed="${!!(e && e.i)}" aria-label="Italic"><i>I</i></button>
         <span class="pde-cols">${COLORS.map(([hex, name]) => `<button type="button" class="pde-col" data-act="pde-color" data-id="${hex}" style="--c:${hex}" aria-label="${name}" aria-pressed="${!!(e && (e.c || "").toLowerCase() === hex)}"></button>`).join("")}<label class="pde-col pde-any" style="--c:${esc((e && e.c) || "#000000")}" title="Any color"><span class="sr">Any color</span><input type="color" id="pdeColor" value="${esc((e && /^#[0-9a-f]{6}$/i.test(e.c || "") && e.c) || "#000000")}"></label></span>
         ${e && e.k === "t" && Math.abs(e.r || 0) < 0.5 ? `<button type="button" class="btn small" data-act="pde-para" title="Edit the whole paragraph, re-wrapping its lines">${ico(IC.para)}Edit Paragraph</button>` : ""}${e && e.k === "p" && !mine().some(x => x.id === e.id) ? `<button type="button" class="btn small" data-act="pde-line" title="Change a single line instead of the paragraph">${ico(IC.text)}Edit One Line</button>` : ""}
-        ${e && e.k === "p" ? `<span class="pde-al" role="group" aria-label="Alignment"><button type="button" class="btn small" data-act="pde-al" data-id="l" aria-pressed="${e.al !== "j"}">Left</button><button type="button" class="btn small" data-act="pde-al" data-id="j" aria-pressed="${e.al === "j"}">Justified</button></span>` : ""}
+        ${e && e.k === "p" ? `<span class="pde-al" role="group" aria-label="Alignment"><button type="button" class="btn small" data-act="pde-al" data-id="l" aria-pressed="${e.al !== "j"}">Left</button><button type="button" class="btn small" data-act="pde-al" data-id="j" aria-pressed="${e.al === "j"}">Justified</button></span>${longer(e) ? `<button type="button" class="btn small" data-act="pde-fit" title="Make the text a little smaller, so it takes as many lines as it did">${ico(IC.fit)}Shrink to Fit</button>` : ""}` : ""}
       </span>${marks}${find}${E.tool === "stamp" ? `<span class="pde-chips" role="group" aria-label="Stamp">${STAMPS.map(t => `<button type="button" class="btn small" data-act="pde-stamp-t" data-id="${t}" aria-pressed="${(E.stamp || {t: "Draft"}).t === t}">${t}</button>`).join("")}<input type="text" id="pdeStampOwn" maxlength="24" placeholder="Your own" value="${esc(STAMPS.includes((E.stamp || {}).t) ? "" : (E.stamp || {}).t || "")}" aria-label="Your own stamp text" style="width:8em">
         <span class="pde-cols">${STAMP_COLS.map(([c, nm]) => `<button type="button" class="pde-col" data-act="pde-stamp-c" data-id="${c}" style="--c:${c}" aria-label="${nm}" aria-pressed="${((E.stamp || {}).c || "#c0262d") === c}"></button>`).join("")}</span><label class="pde-chk"><input type="checkbox" id="pdeStampDate"${(E.stamp || {date: true}).date !== false ? " checked" : ""}> With today's date</label></span>` : ""}${E.tool === "field" && !(e && e.k === "q") ? `<span class="pde-chips"><select id="pdeFieldKind" aria-label="Kind of field to draw">${FIELD_KINDS.map(([v, nm]) => `<option value="${v}"${(E.fieldKind || "text") === v ? " selected" : ""}>${nm}</option>`).join("")}</select><button type="button" class="btn small" data-act="pde-tool" data-id="fields">Find Blanks…</button></span>` : ""}${e && e.k === "q" ? `<span class="pde-chips" role="group" aria-label="Field"><input type="text" id="pdeFieldName" maxlength="60" value="${esc(e.name || "")}" aria-label="Field name" placeholder="Field name" style="width:9em"><select id="pdeFieldFt" aria-label="Kind of field">${FIELD_KINDS.map(([v, nm]) => `<option value="${v}"${e.ft === v ? " selected" : ""}>${nm}</option>`).join("")}</select></span>` : ""}${E.picSel || (e && e.k === "x") ? `<span class="pde-chips"><b class="mini">Picture</b><label class="btn small">Replace…<input type="file" id="pdePicFile" accept="image/png,image/jpeg,image/webp" class="sr"></label>${E.picSel ? `<button type="button" class="btn small" data-act="pde-pic-del">Take Out</button>` : ""}</span>` : ""}${picked().length > 1 ? `<span class="pde-chips" role="group" aria-label="Align">${[["l", "Left"], ["c", "Centers"], ["r", "Right"], ["t", "Tops"], ["m", "Middles"], ["b", "Bottoms"], ["h", "Spread Across"], ["v", "Spread Down"]].map(([k, nm]) => `<button type="button" class="btn small" data-act="pde-align" data-id="${k}">${nm}</button>`).join("")}</span>` : ""}${E.tool === "fill" ? `<span class="pde-chips" role="group" aria-label="Quick Fill">${fillChips().map(([k, label, v]) => `<button type="button" class="btn small" data-act="pde-chip" data-id="${k}"${v ? ` title="${esc(v)}"` : " disabled"}>${label}</button>`).join("")}<button type="button" class="link-btn" data-act="pde-me">Your Details…</button>${E.hasTx ? `<button type="button" class="btn small" data-act="pde-fill-fields">Fill Matching Fields</button>` : ""}</span>` : ""}
+      ${E.scanHint ? `<span class="pde-chips"><button type="button" class="btn small ai-btn" data-act="pde-tool" data-id="ocr">${AI_ICON}Recognize Text</button></span>` : ""}
       ${e ? `<button type="button" class="icon-btn pde-del" data-act="pde-del" aria-label="${e.k === "t" || e.k === "p" ? "Undo this edit" : "Remove"}" title="${e.k === "t" || e.k === "p" ? "Put the original text back" : "Remove"}">${ico(IC.trash)}</button>` : ""}
-      <span class="mini pde-note${E.signed && !e ? " warn" : ""}" id="pdeMsg" aria-live="polite">${esc(msg)}</span></div>`;
+      <span class="mini pde-note${E.signed && !e ? " warn" : ""}" id="pdeMsg" aria-live="polite" title="${esc(msg)}">${esc(msg)}</span></div>`;
   }
+  function subFade(sub){
+    if (!sub) return; const max = sub.scrollWidth - sub.clientWidth, x = Math.abs(sub.scrollLeft);
+    sub.classList.toggle("more-r", max > 2 && x < max - 2); sub.classList.toggle("more-l", max > 2 && x > 2);
+  }
+  document.addEventListener("scroll", ev => { const t = ev.target; if (t && t.classList && t.classList.contains("pde-sub")) subFade(t); }, true);
+  addEventListener("resize", () => { const sub = document.querySelector(".pde-bar .pde-sub"); if (sub) subFade(sub); });
   function bar(){
     const sheet = dlg.querySelector(".pdr-sheet"); if (!sheet || !E) return;
     let b = sheet.querySelector(".pde-bar");
@@ -109275,14 +109647,19 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     if (!E.on) { if (b) b.remove(); return; }
     const ae = document.activeElement, focusId = ae && b && b.contains(ae) ? ae.id || ae.dataset.act + (ae.dataset.id || "") : "", caret = ae && ae.id && /^pdeFind/.test(ae.id) ? ae.selectionStart : null;
     const fresh = !b;
-    if (!b) { b = document.createElement("div"); b.className = "pde-bar sm-skip"; b.setAttribute("role", "toolbar"); b.setAttribute("aria-label", "Edit PDF"); sheet.querySelector(".pdr-bar").after(b); }
+    if (!b) { b = document.createElement("div"); b.className = "pde-bar sm-skip"; b.setAttribute("role", "toolbar"); b.setAttribute("aria-label", "Edit PDF"); sheet.querySelector(".pdr-bar").after(b); b.classList.add("pde-in"); b.addEventListener("animationend", ev => { if (ev.target === b) b.classList.remove("pde-in"); }); }
     // the pages stay put under the pointer even if the bar's height changes
     const pgs = $("#pdrPages"), y0 = pgs ? pgs.getBoundingClientRect().top : 0;
     b.classList.toggle("compact", !!E.compact); b.classList.toggle("paneled", !!E.panel);
     b.innerHTML = barHtml();
+    // motion only for what is new: the menu as it opens, the second row when its controls change kind (the bar is rebuilt whole each time)
+    { const m = b.querySelector(".pde-more-wrap .pde-menu"); if (m && !E.moreShown) m.classList.add("pde-pop"); E.moreShown = !!m;
+      const sub = b.querySelector(".pde-sub"), sig = sub ? [...sub.children].filter(x => !x.hidden && x.id !== "pdeMsg").map(x => x.className).join("|") : "";
+      if (sub && !fresh && E.subSig !== undefined && sig !== E.subSig) sub.classList.add("pde-subin"); E.subSig = sig; }
     if (pgs) { const dy = pgs.getBoundingClientRect().top - y0; if (dy && !fresh && !E.panel) pgs.scrollTop += dy; }
     if (E.more) placeMenu(b.querySelector(".pde-more-wrap .pde-menu"), b.querySelector('[data-act="pde-more"]'));
     requestAnimationFrame(measureFit);
+    requestAnimationFrame(() => subFade(b.querySelector(".pde-sub")));
     if (focusId) { const el = b.querySelector("#" + focusId) || [...b.querySelectorAll("[data-act]")].find(x => x.dataset.act + (x.dataset.id || "") === focusId); if (el) { el.focus(); if (caret != null && el.setSelectionRange) try { el.setSelectionRange(caret, caret); } catch (e) {} } }
     if (E.tool === "find") findCount(); else drawFind();
   }
@@ -109326,7 +109703,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       const v = ev.target.value; if (!v) { bar(); return; }
       if (v === "+") { bar(); fontsPanel(); return; }
       if (v.startsWith("ff:")) { useFont(v.slice(3)); return; }
-      restyle(v === "o" ? {keep: true, ff: "", fn: "", f: e.f, fs: e.s0 || e.fs, b: e.b, i: e.i} : {f: v, ff: "", fn: ""});
+      restyle(v === "o" ? {keep: true, ff: "", fn: "", f: e.f, b: e.b, i: e.i} : {f: v, ff: "", fn: ""});
     }
     else if (id === "pdeSize") { const v = parseFloat(ev.target.value); if (v >= 2 && v <= 400) restyle({fs: Math.round(v * 10) / 10}); else bar(); }
     else if (id === "pdeColor") restyle({c: ev.target.value.toLowerCase()}, "Text color changed");
@@ -109563,6 +109940,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       case "pde-shape": S.shape = id; S.tool = "mark"; S.sel = null; repaint(); bar(); break;
       case "pde-scolor": { S.sc = id; const e = selected(); if (e && e.k === "s") restyle({c: id}); else bar(); break; }
       case "pde-al": restyle({al: id}, "Paragraph alignment changed"); break;
+      case "pde-fit": shrinkToFit(); break;
       case "pde-para": toParagraph(selected()); break;
       case "pde-line": { const p = E.ed && E.ed.e; if (E.ed) { E.ed = null; } E.lineOnly = true; E.sel = null; if (p) paint(p.p); bar(); toast("Click the line you want to change"); break; }
       case "pde-del": if (S.sel) remove(S.sel); break;
@@ -110838,12 +111216,27 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
 .pde-hover{position:absolute;display:block;pointer-events:none;border:1.5px solid color-mix(in srgb,var(--accent) 70%,transparent);background:color-mix(in srgb,var(--accent) 8%,transparent);border-radius:3px}
 .pde-band{position:absolute;display:block;pointer-events:none;border:1.5px dashed var(--accent);background:rgba(255,255,255,.6)}
 .pde-hover[hidden],.pde-band[hidden]{display:none}
+/* Motion: short, and only on what just appeared */
+@keyframes pdeIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes pdePop{from{opacity:0;transform:translateY(-4px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes pdeFade{from{opacity:0}to{opacity:1}}
+/* (no fill: an animation that stays applied would keep the bar a layer of its own, and its menu would open under the page) */
+.pde-bar.pde-in{animation:pdeIn .18s cubic-bezier(.2,.8,.2,1)}
+.pde-menu.pde-pop{animation:pdePop .14s cubic-bezier(.2,.8,.2,1) both;transform-origin:top left}
+.pde-sub.pde-subin > :not(#pdeMsg){animation:pdeFade .16s ease both}
+.pde-panel.pde-in{animation:pdeIn .2s cubic-bezier(.2,.8,.2,1)}
+.pde-panel.side.pde-in{animation-name:pdeFade}
+.pde-hover{transition:opacity .1s ease}
+.pde-bar .btn,.pde-bar .icon-btn,.pde-mi,.pde-col,.pde-tab,.pde-card,.pde-sigpick,.pde-sigstyle{transition:background-color .12s ease,border-color .12s ease,color .12s ease,box-shadow .12s ease,transform .12s ease}
+.pde-bar .btn:active,.pde-bar .icon-btn:active{transform:scale(.96)}
+@media (prefers-reduced-motion:reduce){ .pde-bar.pde-in,.pde-menu.pde-pop,.pde-sub.pde-subin > *,.pde-panel.pde-in{animation:none} .pde-bar .btn,.pde-bar .icon-btn,.pde-mi,.pde-col,.pde-tab,.pde-card,.pde-sigpick,.pde-sigstyle{transition:none} .pde-bar .btn:active,.pde-bar .icon-btn:active{transform:none} }
+html[data-motion="static"] :is(.pde-bar.pde-in,.pde-menu.pde-pop,.pde-panel.pde-in),html[data-motion="static"] .pde-sub.pde-subin > *{animation:none}
 .pde-fmt{flex-wrap:nowrap}
 .pde-fmt select{min-width:8.5em}
 /* the options row is always there and one line high (it scrolls sideways when it's full), so the pages never jump as tools and picks change */
 .pde-sub{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;flex-basis:100%;height:46px;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;overscroll-behavior-x:contain}
 .pde-sub > *{flex:none}
-.pde-sub > .pde-note{flex:1 0 14em}
+.pde-sub > .pde-note{flex:1 1 14em;min-width:10em}
 .pde-bar select{width:auto;max-width:14em;flex:none}
 .pde-tools{flex-wrap:nowrap;min-width:0}
 .pde-tools{flex:1 1 auto}
@@ -111138,11 +111531,34 @@ a.pde-mi{text-decoration:none}
   /* the count of edits waiting to be saved sits on the Edit icon's corner, so the switch keeps its width and never runs over
      the buttons beside it */
   .pdr-sheet .pdr-bar .pdr-modes > .pde-mode{position:relative}
-  .pdr-sheet .pdr-bar .pdr-modes > .pde-mode .pdr-badge{position:absolute;top:1px;inset-inline-end:-2px;margin:0;min-width:17px;height:17px;padding:0 4px;font-size:.66rem;line-height:1;box-shadow:0 0 0 2px var(--surface);pointer-events:none}
+  .pdr-sheet[data-mode="edit"] .pdr-bar .pdr-modes > .pde-mode .pdr-badge:not([hidden]){position:static;margin:0 0 0 2px;min-width:18px;height:18px;padding:0 5px;font-size:.7rem;background:rgba(255,255,255,.26);color:#fff;box-shadow:none}
+  .pdr-sheet .pdr-bar .pdr-modes > .pde-mode .pdr-badge{position:absolute;top:-6px;inset-inline-end:-6px;margin:0;min-width:17px;height:17px;padding:0 4px;font-size:.66rem;line-height:1;box-shadow:0 0 0 2px var(--surface);pointer-events:none}
 }
+/* Phones: a panel's Cancel or Close does what its X does, so it gives its room to the buttons that act (which then stay on one
+   row); a row of chips keeps each chip's words on one line; the toast sits in the title's place and leaves the X to close with */
+@media (max-width:480px){
+  .pde-panel:has(> .pde-ph [data-act="pde-panel-close"]) .pde-pf > .btn[data-act="pde-panel-close"]:not(:only-of-type){display:none}
+  .pde-panel .pde-pf{gap:8px}
+  .pde-panel .pde-pf > .btn{padding-inline:14px}
+}
+.pde-panel .pde-chips{flex-wrap:wrap}
+.pde-panel .pde-chips > :is(.btn,.link-btn){flex:none;white-space:nowrap}
+@media (max-width:639px){
+  html dialog#dlg[open]:has(.pdr-sheet) > #toast.toast{right:64px}
+}
+/* a row that scrolls sideways fades at the edge where more of it is */
+.pde-sub.more-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
+.pde-sub.more-l{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent)}
+.pde-sub.more-l.more-r{-webkit-mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,transparent,#000 36px,#000 calc(100% - 36px),transparent)}
 /* the narrowest phones: a slimmer switch, so Ask and Study still fit beside it */
+/* on a phone the buttons for picked pages wait until a page is picked, so the pages themselves get the room */
+@media (max-width:639px){
+  .pde-pgmove.none > :not(#pdePgSel){display:none}
+}
 @media (max-width:380px){
   .pdr-sheet .pdr-bar .pdr-modes > :is(.pdr-mode,.pde-mode){padding:0 8px}
+  /* the top row's More keeps to its dots, so the row still fits beside Highlights */
+  .pdr-sheet .pdr-bar .pdr-out [data-act="pde-dlmenu"]{font-size:0;gap:0;min-width:40px;padding:0 10px;justify-content:center}
   .pdr-sheet .pdr-bar .pdr-ai .ai-btn{padding:0 9px}
   .pdr-sheet .pdr-bar :is(.pdr-modes,.pdr-ai) svg{display:none}
 }
@@ -111152,7 +111568,8 @@ body:has(dialog[open] .pde-panel) #toast.toast{top:calc(12px + env(safe-area-ins
 @media (pointer:coarse){
   .pde-grip::after{content:"";position:absolute;inset:-15px}
   .pde-endhit{r:20px}
-  .pde-col::after{content:"";position:absolute;inset:-10px;border-radius:50%}
+  .pde-col{width:28px;height:28px}
+  .pde-col::after{content:"";position:absolute;inset:-8px;border-radius:50%}
   .pde-cols{gap:18px;padding:0 8px}
   .pde-cardbar .icon-btn{width:40px;height:40px;min-width:40px;min-height:40px}
   .pde-chk{min-height:40px}
