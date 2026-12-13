@@ -1831,11 +1831,51 @@ begin
 end $$;
 revoke all on function public.plans_welcome_trial(uuid) from public, anon, authenticated;
 
+-- When the two free weeks start (prices.trialStart in studyboard_config):
+--   "setup"  (set below, December 2026): once the account has a course and three real deadlines, so the weeks are spent on the
+--            student's own work. The app asks with studyboard_begin_free_weeks() and the server checks the account's saved items.
+--   "signup" or not set (the rule before): the moment the email address is confirmed, from the trigger below.
+-- To go back:  update public.studyboard_config set value = value || '{"trialStart": "signup"}'::jsonb where key = 'prices';
+-- Everything else about the weeks (one per email, blocked domains, the daily cap, the amounts) is plans_welcome_trial, unchanged.
+create or replace function public.plans_trial_start() returns text
+language sql stable security definer set search_path = public, pg_temp as $$
+  select case when (select value ->> 'trialStart' from public.studyboard_config where key = 'prices') = 'setup' then 'setup' else 'signup' end
+$$;
+revoke all on function public.plans_trial_start() from public, anon, authenticated;
+-- Set once, only while nothing is chosen yet (so "signup", chosen later, stays)
+update public.studyboard_config set value = value || '{"trialStart": "setup"}'::jsonb, updated_at = now()
+where key = 'prices' and not (value ? 'trialStart');
+
+-- Set up: at least one course and at least three real deadlines (tasks with a due date that aren't Study sessions), the same
+-- measure as studyboard_set_up in supabase-launch.sql, without its 24-hour limit
+create or replace function public.plans_is_set_up(p_uid uuid) returns boolean
+language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from public.items c where c.user_id = p_uid and c.kind = 'course')
+     and (select count(*) from (select 1 from public.items t where t.user_id = p_uid and t.kind = 'task'
+            and nullif(t.data ->> 'due', '') is not null and coalesce(t.data ->> 'type', '') <> 'Study' limit 3) x) >= 3
+$$;
+revoke all on function public.plans_is_set_up(uuid) from public, anon, authenticated;
+
+-- The app calls this for a signed-in account that has no free weeks yet. It answers when the weeks end, or null when they
+-- didn't start (not set up yet on the server, or any of plans_welcome_trial's own reasons). Safe to call again.
+create or replace function public.studyboard_begin_free_weeks() returns timestamptz
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then return null; end if;
+  if public.plans_trial_start() = 'setup' and not public.plans_is_set_up(me) then return null; end if;
+  return public.plans_welcome_trial(me);
+end $$;
+revoke all on function public.studyboard_begin_free_weeks() from public, anon;
+grant execute on function public.studyboard_begin_free_weeks() to authenticated;
+
 -- Fires when an account is made already confirmed
 create or replace function public.plans_welcome_trigger() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if new.email_confirmed_at is not null and (tg_op = 'INSERT' or old.email_confirmed_at is null or coalesce(old.email, '') <> coalesce(new.email, '')) then
+    -- prices.trialStart "setup": the free weeks wait until the account is set up (studyboard_begin_free_weeks, below)
+    if public.plans_trial_start() = 'setup' then return new; end if;
     begin perform public.plans_welcome_trial(new.id);
     exception when others then null;   -- a problem here must never stop someone signing up
     end;

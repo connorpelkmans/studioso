@@ -263,8 +263,7 @@ New students aren't offered a Gemini API key anywhere: the free AI is the one th
 - **Exam Day Forecast (Pro)**, in each exam's Prep Plan: "Today 43% → Exam day ~72%". The exam-day number is at the student's pace (today's readiness moved toward finishing the plan by the share of sessions done so far), or, before any session has come due, for doing every session. It uses the plan's own readiness math and never says more than 95%. One tip when finishing the plan would add 5 points or more, and the weakest topic with Teach It Back when one would still lag. Free accounts get one exam's forecast a term (Use My Free Forecast Here), and on every other exam see their own forecast with the exam-day number and the weakest topic blurred, and today's readiness clear (`src/js/97-examprep.js`, `forecastOf`).
 - **Offers on Today's Plan** (free plan only, `src/js/99-offers.js`), one card at a time, each on one day only, remembered in settings:
   1. 3 to 10 days before an exam with a prep plan, while Quiz Me has free sessions left (1 every two weeks): "PHYS 101 Midterm in 10 days. Try Quiz Me on it: you have 1 free session until Mon, Dec 14." The button opens Ask Your Course on the exam and starts Quiz Me on the answer.
-  2. Once this week's free Quiz Me sessions are used and that exam is still more than 3 days away: Pro through the end of term, opening the Pro sheet with Quarterly picked.
-  3. In the first week of a term: the quarterly plan.
+  2. Once this term's free exam has gone to another exam: the exam upsell, opening the Pro sheet with Yearly picked (every offer opens it on Yearly). The new-term card and the Quiz Me follow-up are gone.
   Never on Pro or the free weeks, in Exam Mode, within 2 days of the exam, during the review prompt's quiet periods, or a day after a Pro sheet. For a discount, create a Stripe promotion code and allow promotion codes on the checkout; the cards don't change prices.
 
 ### Peeks

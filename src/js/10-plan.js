@@ -887,6 +887,7 @@ window.__sbPlanObj = () => PLAN;
     changed();
     ageCheck();
     welcomeNotes();
+    freeWeeksTry();
     btsSoon();
     oldNoteSeen();
   }
@@ -899,14 +900,55 @@ window.__sbPlanObj = () => PLAN;
     const k = "studyboard:proFixNote", seen = read(k) || {};
     if (!seen[uid]) { seen[uid] = Date.now(); write(k, seen); }
   }
+  /* When the two free weeks start (prices.trialStart in studyboard_config; supabase-plans.sql plans_trial_start):
+       "setup": once the account has a course and three real deadlines (tasks with a due date that aren't Study sessions, the
+                measure in POSITIONING.md), so the weeks are spent on the student's own work;
+       anything else: when the email address is confirmed, as before.
+     With "setup" the server still decides, from what has synced (studyboard_begin_free_weeks): the app asks once its own copy is
+     set up, and again a little later if the server hasn't caught up. An account the server keeps saying no to (an email address
+     that had its weeks before, say) is asked for a few times, then left alone, and stops being told the weeks are coming. */
+  const K_FW = "studyboard:freeWeeksAsk", FW_NEED = 3, FW_GAPS = [0, 20e3, 60e3, 180e3, 600e3, 1800e3];
+  const fw = {busy: false, tries: 0, at: 0, uid: ""};
+  const fwSetup = () => cfg.prices.trialStart === "setup";
+  function fwCount(){
+    let c = 0, t = 0;
+    try { c = Object.keys(state.courses || {}).length; for (const k in state.tasks || {}) { const x = state.tasks[k]; if (x && x.due && x.type !== "Study") t++; } } catch (e) {}
+    return {course: c > 0, deadlines: Math.min(t, FW_NEED), need: FW_NEED, done: c > 0 && t >= FW_NEED};
+  }
+  // the signed-in account and its Supabase client (tests can stand in a server: window.__sbFreeWeeksTest, test builds only)
+  let FWT = null;
+  if (window.__SB_TEST) window.__sbFreeWeeksTest = (client, user) => { FWT = client ? {client, user} : null; fw.uid = ""; };
+  const fwUser = () => FWT ? FWT.user : sbUser, fwClient = () => FWT ? FWT.client : sb;
+  const fwGaveUp = () => { const u = fwUser(), o = read(K_FW) || {}; return !!(u && o[u.id]); };
+  // Not started yet, and still to come: null, or how far set-up is ({course, deadlines, need, done})
+  function freeWeeksWait(){
+    if (!paywall() || !fwSetup() || !fwUser() || inPreview() || (window.SBGUEST && SBGUEST.is()) || (!FWT && (!P.entDone || P.edBad))) return null;
+    const e = ent(); if (paid() || (e && (e.trial_until || e.paidBefore || e.source === "stripe"))) return null;
+    return fwGaveUp() ? null : fwCount();
+  }
+  // the Pro sheet's line while the free weeks are still to come ("" otherwise)
+  function fwLine(){ const w = freeWeeksWait(); return w ? `Your two free weeks of Pro start once a course and ${w.need} deadlines are in${w.course ? ` (${w.deadlines} of ${w.need} deadlines so far)` : ""}, so you try Pro on your own work. No card needed.` : ""; }
+  async function freeWeeksTry(){
+    const w = freeWeeksWait(); if (!w || !w.done || fw.busy || !fwClient() || navigator.onLine === false) return;
+    const uid = fwUser().id; if (fw.uid !== uid) { fw.uid = uid; fw.tries = 0; fw.at = 0; }
+    if (fw.tries >= FW_GAPS.length || Date.now() - fw.at < FW_GAPS[fw.tries]) return;
+    fw.busy = true; fw.tries++; fw.at = Date.now();
+    try {
+      const {data, error} = await fwClient().rpc("studyboard_begin_free_weeks");
+      if (error) { if (missing(error)) fw.tries = FW_GAPS.length; return; }
+      if (data) { fw.busy = false; await refresh(); return; }
+      // the server said no every time: stop asking, and stop saying the weeks are coming
+      if (fw.tries >= FW_GAPS.length && fwUser() && fwUser().id === uid) { const o = read(K_FW) || {}; o[uid] = Date.now(); write(K_FW, o); changed(); }
+    } catch (e) {} finally { fw.busy = false; }
+  }
   const K_WELCOME = "studyboard:welcomeWeek";
   let welcomeRetry = 0;
   function welcomeWeek(){ const e = ent(); return e && e.source === "welcome" && e.trial_until && paywall() && ts(e.trial_until) > now() ? {until: e.trial_until, date: dateStr(e.trial_until)} : null; }
   function welcomeSaid(){ const uid = curUid(); if (!uid) return; const seen = read(K_WELCOME) || {}, mine = seen[uid] || {}; if (!mine.start) { mine.start = Date.now(); seen[uid] = mine; write(K_WELCOME, seen); } }
   function welcomePop(until){
     if (typeof qodPop !== "function") return;
-    qodPop(`<div class="qod-eyebrow">A Welcome Gift</div><h2 id="qodT">Welcome to Studyboard!</h2>
-      <p class="qod-q" style="font-size:1.05rem">Your first two weeks of Pro are on us.</p>
+    qodPop(`<div class="qod-eyebrow">A Welcome Gift</div><h2 id="qodT">${fwSetup() ? "You're Set Up!" : "Welcome to Studyboard!"}</h2>
+      <p class="qod-q" style="font-size:1.05rem">${fwSetup() ? "Your courses and deadlines are in, so your two free weeks of Pro start now." : "Your first two weeks of Pro are on us."}</p>
       <p class="mini">Every Pro theme and feature is yours until ${esc(dateStr(until))}${typeof aiTasteAhead === "function" && aiTasteAhead() && typeof aiProGet === "function" && (aiProGet() || {}).tier === "trial" ? ", with some Studyboard AI Pro every day" : ""}. No card needed, and nothing you make goes away when the two weeks end.</p>
       ${welcomeDealHtml()}
       <div class="qod-foot">${welcomeDeal() ? `<button type="button" class="btn" data-qod-close data-act="plan-open" data-pick="yearly" data-reason="${esc(welcomeWhy())}">See the Welcome Price</button>` : `<button type="button" class="btn" data-qod-close data-act="plan-open">See What's Included</button>`}<button type="button" class="btn primary" data-qod-close>Let's Go</button></div>`, "reward qod-plain");
@@ -1748,6 +1790,7 @@ window.__sbPlanObj = () => PLAN;
         ${reason ? `<p class="plan-reason" role="status">${IC.info}<span>${esc(reason)}</span></p>` : ""}
         ${free ? `<p class="plan-lead">${esc(lead || "Pro makes your study plan run itself: a forecast for every exam, every class captured, and feedback before you hand anything in.")}</p>`
           : `<div class="plan-hero${pro ? " is-pro" : ""}"><span class="plan-orb" aria-hidden="true">${IC.spark}</span><div><b>${esc(st.title)}</b>${st.sub ? `<p class="mini">${esc(st.sub)}</p>` : ""}</div></div>`}
+        ${free && fwLine() ? `<p class="plan-weeks mini" role="status">${esc(fwLine())}</p>` : ""}
         ${window.SBEARLY ? SBEARLY.sheetHtml() : ""}
         ${free ? priceButtons(false) + webAltHtml() : ""}
         ${noAcct ? `<div class="plan-gift"><span class="plan-gift-ic" aria-hidden="true">🎁</span><span><b>Create a Free Account to Get Two Weeks of Pro</b><span class="mini">Every Pro theme and feature for 14 days (Studyboard AI Pro comes with a paid plan). No card needed, and everything you make stays when the two weeks end.</span></span><button type="button" class="btn" data-act="plan-signup">Create a Free Account</button></div>` : ""}
@@ -1867,6 +1910,8 @@ window.__sbPlanObj = () => PLAN;
     watchUser();
     changed(true);
     setInterval(() => { if (sbUser && navigator.onLine !== false) refresh(); }, 6 * 3600000);
+    // the free weeks start at set-up (prices.trialStart "setup"): a cheap look every half minute, which asks the server only when it's time
+    setInterval(() => { try { freeWeeksTry(); } catch (e) {} }, 30000);
     const back = () => { if (document.hidden || !sbUser || !paywall() || navigator.onLine === false) return; if ((P.awaiting && Date.now() < P.awaiting) || Date.now() - P.lastLoad > 15 * 60000) refresh(); };
     document.addEventListener("visibilitychange", back);
     window.addEventListener("focus", back);
@@ -1887,14 +1932,14 @@ window.__sbPlanObj = () => PLAN;
     entitlement: () => ent() ? Object.assign({}, ent()) : null,
     can, usage,
     openSheet: proSheet,
-    // the Pro sheet with a plan already picked (the exam and term offers pick Quarterly; with no quarterly plan it stays on Yearly)
+    // the Pro sheet with a plan already picked (every offer picks Yearly, the best value)
     openSheetPick: (reason, pick) => { P.pick = pick; proSheet(reason); },
     // the quarterly plan when it's on sale here: its price (it renews every 3 months everywhere)
     quarterly: () => { try { return quarterlyOn() ? {price: qPrice()} : null; } catch (e) { return null; } },
     devicesSheet: () => devicesSheet(false),
     // the yearly price as a month ("$3.75"), in the price's own currency and style; "" when unknown
     yearlyPerMonth: () => { try { const y = prx().yearly, n = price(y); return n ? priceLike(y, n / 12) : ""; } catch (e) { return ""; } },
-    yearlyIntro, aiPending, turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, aiPending, freeWeeksWait, freeWeeksTry, freeWeeksAtSetup: () => paywall() && fwSetup(), turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     // the free plan's "one of each" (an exam, a paper and FREE_PRESENTATIONS presentations a term)
     FREE_PRESENTATIONS, REHEARSE_FREE_BASICS, REHEARSE_GRACE_DAYS, REHEARSE_EXTEND_MAX_DAYS, REHEARSE_SAME_TALK_YES, REHEARSE_SAME_OVERLAP, REHEARSE_SAME_TITLES,
     runTerm: kind => runPeriod(kind).key, runsGuest: () => !U() && !runsLocal(),
@@ -1906,7 +1951,7 @@ window.__sbPlanObj = () => PLAN;
     deviceId,
     fmtMB
   };
-  window.StudyboardPlan = {tier: PLAN.tier, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, takeRun, freeLabel, unlocked, canUnlock, unlock, unlockLine, backToSchool: () => btsTry(), trialEnded: () => { endTries = 0; trialEndPop(); }, welcomeNotes: () => welcomeNotes(), refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
+  window.StudyboardPlan = {tier: PLAN.tier, freeWeeksWait, freeWeeksTry, isPro, limitsPro, groupsPro, paywall, settled, mode, limits: PLAN.limits, can, usage, openSheet: r => proSheet(r), runsLeft, takeRun, freeLabel, unlocked, canUnlock, unlock, unlockLine, backToSchool: () => btsTry(), trialEnded: () => { endTries = 0; trialEndPop(); }, welcomeNotes: () => welcomeNotes(), refresh, entitlement: PLAN.entitlement, label: () => planLabel(), status: () => statusLine(), limitNote};
 })();
 
 
