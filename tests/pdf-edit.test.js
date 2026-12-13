@@ -4,7 +4,7 @@ const assert = require("assert"), path = require("path");
 const L = require("pdf-lib");
 const src = require("../scripts/app-files").source();
 const block = (a, b, names) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i > 0 && j > i, "markers " + a); return new Function(src.slice(i + a.length, j) + `; return {${names}};`)(); };
-const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces");
+const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces, pdeMark, pdeSegs, pdeUnmark, pdeRunsMap, pdeMeasureMix, pdeFamOf");
 const T = block("/*PDFTOOLS-START*/", "/*PDFTOOLS-END*/", "pdtParagraphs, pdtDocxBody, pdtTokens");
 const RV = block("/*REVIEW-START*/", "/*REVIEW-END*/", "REVIEW_ON, reviewNorm, reviewMerge, reviewCan, reviewKey, reviewMemoryStore");
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
@@ -134,6 +134,19 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
   /* Paragraphs, font licences, marks, forms, markup and pages */
   ok(JSON.stringify(E.pdeWrap("one two three\nfour", 9, t => t.length)) === JSON.stringify([{t: "one two", end: false}, {t: "three", end: true}, {t: "four", end: true}]), "paragraphs wrap to their width, and keep their line breaks");
   ok(E.pdeWrap("abcdefghijkl", 5, t => t.length).map(l => l.t).join("|") === "abcde|fghij|kl", "a word wider than the paragraph is split");
+  { const w = E.pdeWrap("aa bb cc dd ee", 8, t => t.length, 3);
+    ok(w.map(l => l.t).join("|") === "aa bb|cc dd ee" && w[0].ind === 3 && !("ind" in w[1]), "an indented first line holds less, and says how far in it starts");
+    const h = E.pdeWrap("aa bb cc dd ee", 5, t => t.length, -3);
+    ok(h.map(l => l.t).join("|") === "aa bb cc|dd ee" && h[0].ind === -3, "a hanging first line holds more"); }
+  { const t = "In The Great Gatsby, the light", runs = [[3, 0], [16, 1], [11, 0]], m = E.pdeMark(t, runs), M = String.fromCharCode(0xE001);
+    ok(m === `In ${M}The ${M}Great ${M}Gatsby\uE000, the light` && E.pdeUnmark(m) === t, "a paragraph with italic words carries a mark on each of them, and reads the same without the marks");
+    ok(JSON.stringify(E.pdeSegs(`In ${M}The ${M}Great x`)) === JSON.stringify([{t: "In ", s: 0}, {t: "The", s: 1}, {t: " ", s: 0}, {t: "Great", s: 1}, {t: " x", s: 0}]), "a line splits into pieces of one face each");
+    ok(E.pdeMeasureMix([x => x.length, x => x.length * 2])(`In ${M}The x`) === 3 + 6 + 2, "each piece is measured in its own face");
+    ok(JSON.stringify(E.pdeRunsMap(runs, t, t.replace("light", "green light"))) === JSON.stringify([[3, 0], [16, 1], [17, 0]]), "typing in the plain part keeps the italics where they were");
+    ok(JSON.stringify(E.pdeRunsMap(runs, t, t.replace("Great", "Grand"))) === JSON.stringify(runs), "typing over italic words keeps them italic");
+    ok(E.pdeRunsMap(runs, t, "In the light") === undefined && E.pdeRunsMap(null, "a", "b") === undefined, "and a paragraph left with one face has no runs"); }
+  ok(E.pdeRealSpaces("Attention Is All", "Attention~Is~All") === "Attention Is All" && E.pdeRealSpaces("Sum mer", "Summer") === "Summer", "words set apart by position (no space letter, as LaTeX does) keep their spaces");
+  ok(E.pdeFamOf("ABCDEF+CMR10") === "t" && E.pdeFamOf("NimbusRomNo9L-Regu") === "t" && E.pdeFamOf("CMTT10") === "c" && E.pdeFamOf("Helvetica") === "h" && E.pdeFamOf("Arial-BoldMT") === "h", "TeX and common font names are told apart as serif, sans or mono");
   const fs = t => ({"OS/2": {fsType: Object.assign({noEmbedding: false, viewOnly: false, editable: false, noSubsetting: false, bitmapOnly: false}, t)}});
   ok(E.pdeFontRights(fs({})).ok && E.pdeFontRights(fs({})).subset, "an installable font can be embedded, as a subset");
   ok(!E.pdeFontRights(fs({noEmbedding: true})).ok && /Restricted/.test(E.pdeFontRights(fs({noEmbedding: true})).why), "a font marked Restricted License can't be put in a PDF, and says why");
