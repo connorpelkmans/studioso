@@ -5,6 +5,8 @@
 "use strict";
 process.env.TZ = "America/Toronto";
 const assert = require("assert");
+// the plan forgets rows for events over 60 days old, so the test runs on a fixed day near its October dates
+Date.now = () => Date.parse("2026-10-12T16:00:00Z");
 const src = require("../scripts/app-files").source();
 const i = src.indexOf("/*APPLECAL-START*/"), j = src.indexOf("/*APPLECAL-END*/");
 assert.ok(i > 0 && j > i, "the APPLECAL block is there");
