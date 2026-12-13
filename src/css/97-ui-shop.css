@@ -109,6 +109,13 @@
 /* What you're using reads the same on every tab (and for companions): a soft "✓ In Use" badge, not a faded button */
 .btn.shop-inuse:disabled,.cp-chosen.shop-inuse{opacity:1;cursor:default;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:color-mix(in srgb,var(--accent) 78%,var(--ink));font-weight:700;box-shadow:none}
 .ui-shop .shop-tile:has(> .btn[data-act="shop-use"]),.ui-shop .shop-tile:has(> .btn[data-act="shop-unlock"]){cursor:pointer;-webkit-tap-highlight-color:transparent}
+
+/* A Collection's Signature Set, in its See All */
+.ui-col-set{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
+.ui-col-setpic{display:grid;place-items:center;width:96px;min-height:96px;border-radius:12px;background:var(--soft)}
+.ui-col-setpic .cp-setpic{width:80px;height:80px;object-fit:contain}
+.ui-col-set .shop-name{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+@media (max-width:520px){.ui-col-set{grid-template-columns:auto minmax(0,1fr)}.ui-col-set > .btn{grid-column:1/-1}}
 /* "Loading <theme>…": a picked theme's pack is on its way, and the theme from before stays on screen until it's here */
 .skin-loading{position:fixed;inset:auto;margin:0;overflow:visible;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translate(-50%,-8px);display:flex;align-items:center;gap:9px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 6px 22px rgba(0,0,0,.18);padding:8px 15px 8px 11px;border-radius:999px;font-size:.86rem;font-weight:600;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease}
 .skin-loading.show{opacity:1;transform:translate(-50%,0)}

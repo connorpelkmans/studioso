@@ -1556,6 +1556,10 @@ const owns = (kind, id) => {
   if (kind === "skin" && window.SBEARLY && SBEARLY.keeps(id)) return true;
   if (cpAllows(kind, id)) return true;
   if (kind === "comp") { const it = (STYLE_LISTS.comp || []).find(x => x.id === id); if (it && it.theme && cpAllows("skin", it.theme)) return true; }
+  // A Signature Set comes with the Collection of each theme it's made to match (STYLE_LISTS.aset's themes, 98-companion.js):
+  // during that Collection's 5-minute preview, and for good with a Founder or Early Supporter theme someone holds
+  if (kind === "aset") { const it = (STYLE_LISTS.aset || []).find(x => x.id === id), ths = it && Array.isArray(it.themes) ? it.themes : [];
+    if (ths.some(th => cpAllows("skin", th) || (exclusiveOf("skin", th) && window.SBEARLY && SBEARLY.has && SBEARLY.has(exclusiveOf("skin", th))))) return true; }
   // Kept for good with Studyboard Credits (97-credits.js): the item itself, or the Theme Collection it belongs to
   if (window.SBCREDITS && SBCREDITS.owns(kind, id)) return true;
   return false;

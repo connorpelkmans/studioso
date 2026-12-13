@@ -57,6 +57,7 @@ const STUB = () => {
     starter: k => { if (!W.ledgers.has(k)) W.ledgers.set(k, new P.Starter(mem(), () => Date.now() + W.skew)); return W.ledgers.get(k); },
     claim: async (t, uid) => "u:" + uid,
     setup: async () => W.setup,
+    trialEnd: async () => W.trialEnd || "",
     claude: {create: async req => { W.sent.push(req); return {content: [{type: "text", text: JSON.stringify(W.reply(req))}], stop_reason: "end_turn", usage: {input_tokens: 3000, output_tokens: 1500}}; }, count: async () => 4000}
   };
   const html = require("../scripts/csp").apply(require("../scripts/app-files").source().replace('const AI_PRO = "https://ai.studyboardapp.com";', `const AI_PRO = "${PRO}";`));
@@ -107,11 +108,14 @@ const STUB = () => {
     await A.page.waitForFunction(() => { try { return __SB_STARTER.on(); } catch (e) { return false; } }, null, {timeout: 15000});
     ok(A.ctx.calls.some(c => c.path === "/v1/status"), "the app asked the AI server, which said Starter AI");
     ok(await A.page.evaluate(() => !__SB_STARTER.avail() && __SB_STARTER.cfg().provider !== "studyboard" && __SB_STARTER.cfg("exam").provider === "studyboard" && __SB_STARTER.cfg("paper").provider === "studyboard"), "Starter AI is only for a Pro tool's AI step (chat and everyday AI don't use it)");
+    ok(await A.page.evaluate(() => __SB_STARTER.cfg("icon").provider === "studyboard"), "Starter AI makes course icons with AI too");
+    { const r = await A.page.evaluate(async () => { window.__sbAnyColor.course(null); await new Promise(r => setTimeout(r, 300)); const b = document.querySelector('[data-act="ci-ai"]'); const badge = !!(b && b.querySelector(".pro-badge")); b.click(); await new Promise(r => setTimeout(r, 300)); const box = document.querySelector("#ciAi"); const res = {btn: !!b, badge, open: !!box && !box.hidden}; document.querySelectorAll("dialog[open]").forEach(d => { try { d.close(); } catch (e) {} }); return res; });
+      ok(r.btn && !r.badge && r.open, "the course editor's Create icon button: no PRO badge, and it opens instead of the Pro paywall: " + JSON.stringify(r)); }
     await openAi(A.page);
     let card = await txt(A.page, "#stCard");
     ok(/Starter AI/.test(card) && /Starts when your term does, or when you first use a Pro tool/.test(card) && /0%/.test(card), "the card before any use: 0%, and when the 2 months start: " + card);
-    ok(/Add your courses or sync your school to get more AI for your first 2 months/.test(card), "the setup bonus line, while it isn't earned");
-    ok(/Pro gives you about 40x as much AI, and no limits on Pro tools\./.test(card) && await A.page.isVisible("#stCard [data-st-pro]"), "how much more Pro gives, with See Pro");
+    ok(/Add your courses or sync your school for more/.test(card), "the setup bonus line, while it isn't earned");
+    ok(/Starter AI is Studyboard AI Pro, free for your first 2 months\./.test(card) && /Pro gives you about 40x as much Studyboard AI Pro, and no limits on Pro tools\./.test(card) && await A.page.isVisible("#stCard [data-st-pro]"), "how much more Pro gives, with See Pro");
     ok(!money(card), "no dollars or cents in the card");
     await shot(A.page, "card-no-bonus-desktop", "#dlg[open] form");
 
@@ -141,8 +145,8 @@ const STUB = () => {
     await openAi(A.page);
     card = await txt(A.page, "#stCard");
     const st2 = await A.page.evaluate(() => __SB_STARTER.get());
-    ok(new RegExp(`Your first 2 months · ends ${new Date(st2.windowEnds).toLocaleDateString("en-US", {month: "short", day: "numeric"})}`).test(card), "once started, when the 2 months end: " + card.slice(0, 80));
-    ok(new RegExp(`${st2.totalUsed}%used`).test(card.replace(/\s/g, "")) && new RegExp(`Shared: ${st2.sharedUsed}% used · this week ${st2.weekLeft}% left`).test(card) && new RegExp(`Saved for your exam: ${st2.examUsed}% used`).test(card) && /Saved for your paper: 0% used/.test(card), "the card: the whole budget, the shared part with this week's, each saved share, as the server's percentages");
+    ok(new RegExp(`Ends ${new Date(st2.windowEnds).toLocaleDateString("en-US", {month: "short", day: "numeric"})}`).test(card), "once started, when the 2 months end: " + card.slice(0, 80));
+    ok(new RegExp(`${st2.totalUsed}%usedintotal`).test(card.replace(/\s/g, "")) && new RegExp(`Any Pro tool: ${st2.sharedUsed}% used`).test(card) && new RegExp(`${st2.weekLeft}% of this week's left`).test(card) && new RegExp(`Saved for one exam: ${st2.examUsed}% used`).test(card) && /Saved for one paper: 0% used/.test(card) && /Mock Exam and Prep Plan/.test(card), "the card: the whole budget, the shared part with this week's, each saved share, as the server's percentages");
     ok(!money(card), "still no money");
     await shot(A.page, "card-with-pro-line-desktop", "#dlg[open] form");
 
@@ -279,6 +283,25 @@ const STUB = () => {
     await C.page.waitForSelector("#qod .st-pop.st-week, #qod.st-week"); await shot(C.page, "weekly-popup-phone");
     await C.ctx.close();
 
+    // 12. The free weeks (TRIAL_AI off): Starter AI also covers chat and everyday AI, with its own small share; never anything automatic
+    { W.ledgers.clear(); W.tier = "none"; W.trialEnd = new Date(Date.now() + 9 * DAY).toISOString(); const replyWas = W.reply; W.reply = () => ({ok: 1});
+      const G = await device(); await refresh(G.page); await G.page.waitForTimeout(300);
+      const c0 = await G.page.evaluate(() => ({p: __SB_STARTER.cfg().provider, s: __SB_STARTER.cfg().starter, st: __SB_STARTER.get()}));
+      ok(c0.p === "studyboard" && c0.s === "everyday" && c0.st.freeWeeks === true && c0.st.everydayLeft === 100, "on the free weeks, chat and everyday AI go to Starter AI: " + JSON.stringify({p: c0.p, s: c0.s}));
+      const n0 = G.ctx.calls.length;
+      const r = await G.page.evaluate(() => __SB_STARTER.call({task: "chat", system: "You help.", parts: [{text: "What is due?"}], schema: {type: "OBJECT", properties: {ok: {type: "INTEGER"}}, required: ["ok"]}}).then(x => x.data, e => "error: " + e.message));
+      const sent = G.ctx.calls.slice(n0).find(c => c.path === "/v1/ai");
+      ok(r && r.ok === 1 && sent && sent.h["x-studyboard-tool"] === "everyday", "a chat ran on Studyboard AI Pro, sent as everyday AI: " + JSON.stringify(r));
+      await openAi(G.page); const card = await txt(G.page, "#stCard");
+      ok(/Chat in your free weeks: \d+% used/.test(card), "the card shows the free weeks' chat share: " + card.slice(0, 200));
+      // the chat share used: the device's AI (or nothing) takes over; the Pro tools keep theirs
+      await setSt(G.page, {everydayLeft: 0});
+      ok(await G.page.evaluate(() => __SB_STARTER.cfg().provider !== "studyboard" && __SB_STARTER.cfg("exam").provider === "studyboard"), "with the chat share used, chat leaves Starter AI while Mock Exam keeps it");
+      // the free weeks over: chat is off Starter AI again
+      W.trialEnd = ""; await refresh(G.page); await G.page.waitForTimeout(300);
+      ok(await G.page.evaluate(() => !__SB_STARTER.get().freeWeeks && __SB_STARTER.cfg().provider !== "studyboard"), "after the free weeks, chat is back on this device's AI");
+      await G.ctx.close(); W.reply = replyWas; }
+
     // 11. When things change under the student (the owner's list)
     W.ledgers.clear(); W.tier = "none";
     const E = await device();
@@ -292,7 +315,7 @@ const STUB = () => {
     ok(!E.ctx.calls.slice(n0).length, "offline: nothing was sent to the AI server: " + JSON.stringify(E.ctx.calls.slice(n0).map(c => c.path)));
     await E.ctx.setOffline(false); await closeAll(E.page);
     // screen readers: every bar says what it shows
-    ok(await E.page.evaluate(() => { const d = document.createElement("div"); d.innerHTML = __SB_STARTER.card(); const bars = [...d.querySelectorAll(".sbai-bar")]; return bars.length >= 2 && bars.every(b => b.getAttribute("role") === "img" && /\d+% (of your AI for Pro tools )?used/.test(b.getAttribute("aria-label") || "")); }), "the percent bars have labels for screen readers");
+    ok(await E.page.evaluate(() => { const d = document.createElement("div"); d.innerHTML = __SB_STARTER.card(); const bars = [...d.querySelectorAll(".sbai-bar")]; return bars.length >= 2 && bars.every(b => b.getAttribute("role") === "img" && /\d+% used/.test(b.getAttribute("aria-label") || "")); }), "the percent bars have labels for screen readers");
     // dark mode and reduced motion: the card is readable, and nothing in it animates
     await E.page.emulateMedia({colorScheme: "dark", reducedMotion: "reduce"}); await openAi(E.page);
     ok(await E.page.evaluate(() => { const c = document.querySelector("#stCard"); const cs = getComputedStyle(c); const bar = c.querySelector(".sbai-bar i"); const v = [cs.color, cs.backgroundColor, getComputedStyle(bar).transitionDuration, getComputedStyle(bar).animationName, document.documentElement.dataset.theme]; window.__v = v; return cs.color !== cs.backgroundColor && getComputedStyle(bar).transitionDuration.split(",").every(x => parseFloat(x) < 0.05) && getComputedStyle(bar).animationName === "none"; }), "dark mode and reduced motion: readable, no animation " + await E.page.evaluate(() => JSON.stringify(window.__v)));

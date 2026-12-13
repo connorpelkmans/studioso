@@ -257,7 +257,7 @@ function aiProSet(j){
   if (next.st && prev.st) { try { aiStarterChanged(prev.st, next.st); } catch(e) {} }
 }
 // The Starter AI fields of a status answer: whole percentages and dates only
-const AI_STARTER_KEYS = ["started", "windowStarts", "windowEnds", "ended", "bonus", "totalUsed", "totalLeft", "sharedUsed", "sharedLeft", "weekLeft", "weekResets", "examUsed", "examLeft", "paperUsed", "paperLeft"];
+const AI_STARTER_KEYS = ["started", "windowStarts", "windowEnds", "ended", "bonus", "totalUsed", "totalLeft", "sharedUsed", "sharedLeft", "weekLeft", "weekResets", "examUsed", "examLeft", "paperUsed", "paperLeft", "freeWeeks", "everydayUsed", "everydayLeft"];
 function aiStarterPick(j){ const o = {}; AI_STARTER_KEYS.forEach(k => { if (j[k] !== undefined) o[k] = j[k]; }); return o; }
 // This install's device id (the same one Your Devices uses), sent to Studyboard AI as X-Studyboard-Device: on the free weeks the
 // allowance is kept per device as well as per account, so a second account on the same device shares it. The server keeps only a hash.
@@ -518,13 +518,13 @@ function aiConsentAsk(provider){
   const W = AI_WHO[provider]; if (!W) return Promise.resolve(false);
   if (aiConsented(provider)) return Promise.resolve(true);
   if (aiAsking && aiAsking.provider === provider) return aiAsking.promise;
-  // Studyboard's own AI without Pro is Starter AI (a new account's first months): it isn't called Pro
+  // Studyboard's own AI without Pro is Starter AI (a new account's first months): Studyboard AI Pro, free for those months
   let pro = true; try { pro = provider !== "studyboard" || aiProAvail(); } catch(e) {}
-  const product = provider === "studyboard" && !pro ? "Studyboard AI" : W.product;
+  const product = W.product;
   const d = document.createElement("dialog"); d.className = "ai-consent"; d.setAttribute("aria-labelledby", "aiConsentTitle");
   d.innerHTML = `<div class="sheet"><div class="sheet-head"><h2 id="aiConsentTitle">Send Your Content to ${esc(W.company)}?</h2></div>
     <div class="sheet-body">
-      ${provider === "studyboard" ? `<p style="margin:0">${pro ? "Studyboard AI Pro comes with your Pro plan." : "Your first months on Studyboard include some Studyboard AI for Pro tools, so you can try them without Pro or a key of your own."} It runs on <b>Anthropic's Claude</b>. To answer, the content of each request goes from this device to Studyboard's AI server (<b>${esc(W.host)}</b>, run on Cloudflare), which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store what you send or keep logs of it, and Anthropic doesn't use it to train its models.</p>`
+      ${provider === "studyboard" ? `<p style="margin:0">${pro ? "Studyboard AI Pro comes with your Pro plan." : "Starter AI is Studyboard AI Pro, free for your first months on Studyboard, so you can try the Pro tools without Pro or a key of your own."} It runs on <b>Anthropic's Claude</b>. To answer, the content of each request goes from this device to Studyboard's AI server (<b>${esc(W.host)}</b>, run on Cloudflare), which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store what you send or keep logs of it, and Anthropic doesn't use it to train its models.</p>`
         : `<p style="margin:0">Studyboard's AI features use <b>${esc(W.company)} ${esc(W.product)}</b> with the API key you added. To answer, they send the content of each request directly from this device to <b>${esc(W.host)}</b>. Studyboard's own servers are not involved.</p>`}
       <p style="margin:0"><b>What is sent:</b> what you type into an AI window, plus the material for that job, such as the task, note, flashcards, file, slides or photo you choose, and your course names, deadlines and progress when you ask about your schedule or plan. If Automatic AI is on, short summaries of your tasks and deadlines are also sent in the background.</p>
       <p style="margin:0"><b>What is not sent:</b> your Studyboard password, your email address, or anything when you aren't using an AI feature.</p>
@@ -572,9 +572,11 @@ function aiCfg(tool){
     if (aiDevReady()) return {provider: "device", model: DEVAI.kind, keys, key: "device", backup: true};
     return {provider: "studyboard", model: "studyboard", keys, key: "studyboard"};
   }
-  // Starter AI (a new account's first 2 months): only a Pro tool's AI step, while its share has room; then the student's own key or
-  // the AI on this device, as below, and so offline too (the server keeps the real limits: this only picks where the job goes)
-  if (tool && !raw.ownKey && navigator.onLine !== false && aiStarterRoom(tool)) return {provider: "studyboard", model: "studyboard", keys, key: "studyboard", starter: tool};
+  // Starter AI (a new account's first 2 months): a Pro tool's AI step, while its share has room; during the free weeks also chat and
+  // everyday AI (no tool: "everyday", its own small share); then the student's own key or the AI on this device, as below, and so
+  // offline too (the server keeps the real limits: this only picks where the job goes). Automatic AI never runs on it (autoState)
+  const stTool = tool || "everyday";
+  if (!raw.ownKey && navigator.onLine !== false && aiStarterRoom(stTool)) return {provider: "studyboard", model: "studyboard", keys, key: "studyboard", starter: stTool};
   // No key and no Studyboard AI Pro: the AI built into this device (Chrome, or Apple's in the iPhone app), when it has one (01-ai-device.js)
   if (!keys[provider] && devUsable()) return {provider: "device", model: DEVAI.kind, keys, key: "device"};
   return {provider, model, keys, key: keys[provider]};
@@ -1132,9 +1134,18 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
   // student's own key or this device's AI takes over when there is one (aiCall), otherwise the limit moment (01-ai-starter.js)
   if (starter && !own && (res.status === 402 || res.status === 413 || j.starter || (res.status === 403 && j.error === "not_pro" && j.on))) {
     // not_pro here: Starter AI doesn't run this job (an AI server older than the app): nothing is used up, nothing to offer
-    const sw = j.starter || (["week", "used_up", "reserve", "ended", "device", "pool", "runs"].includes(j.error) ? j.error : j.error === "not_pro" ? "task" : j.error === "today" ? "week" : res.status === 413 ? "too_long" : "used_up");
+    const sw = j.starter || (["week", "used_up", "reserve", "ended", "device", "pool", "runs", "everyday"].includes(j.error) ? j.error : j.error === "not_pro" ? "task" : j.error === "today" ? "week" : res.status === 413 ? "too_long" : "used_up");
     const W = aiStarterWords()[sw] || aiStarterWords().used_up;
-    if (sw !== "too_long" && sw !== "runs" && sw !== "task") { const s = aiStarter(); if (s) { if (sw === "week") s.weekLeft = 0; else if (sw === "reserve") s[(starter.tool === "paper" ? "paper" : "exam") + "Left"] = 0; else if (sw === "ended") s.ended = true; else if (sw === "used_up") s.sharedLeft = 0; try { const t = aiProGet(); t.st = s; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} } }
+    // chat and everyday AI (the free weeks only): whatever the reason, it's done for now; the student's own key or this device's
+    // AI takes over (aiCall), and a short note says so once. The Pro tools' offers are only for the Pro tools.
+    if (starter.tool === "everyday" && sw !== "too_long") {
+      const s = aiStarter(); if (s) { s.everydayLeft = 0; if (sw === "task") s.freeWeeks = false; try { const t = aiProGet(); t.st = s; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} }
+      const quiet = !!aiProBackup(aiHeldKeys()) || aiDevReady() || (typeof devUsable === "function" && devUsable());
+      if (!auto) { try { aiStarterEverydayOut(quiet); } catch(e) {} }
+      try { scheduleRender(); } catch(e) {}
+      throw Object.assign(aiErr("limit", aiStarterWords().everyday.err), {starter: sw});
+    }
+    if (sw !== "too_long" && sw !== "runs" && sw !== "task") { const s = aiStarter(); if (s) { if (sw === "week") s.weekLeft = 0; else if (sw === "reserve") s[(starter.tool === "paper" ? "paper" : "exam") + "Left"] = 0; else if (sw === "ended") s.ended = true; else if (sw === "used_up") s.sharedLeft = 0; else if (sw === "everyday") s.everydayLeft = 0; try { const t = aiProGet(); t.st = s; localStorage.setItem(AI_PRO_LS, JSON.stringify(t)); } catch(e) {} } }
     const quiet = !!aiProBackup(aiHeldKeys()) || aiDevReady() || (typeof devUsable === "function" && devUsable());
     if (!auto && sw !== "too_long" && sw !== "runs" && sw !== "task") aiStarterOut(sw, quiet);
     try { scheduleRender(); } catch(e) {}
@@ -2852,8 +2863,8 @@ function aiUseCard(){
 }
 /* The two kinds of AI, side by side in AI Settings and in the popup when the free weeks end: the free AI that runs on the student's
    own computer (or, on iPhone, Apple Intelligence in the Studyboard app) and Studyboard AI Pro, which runs in the cloud on any
-   device. A plain comparison: what each is, where it runs and where what you send goes. No accuracy figures and no memory sizes in
-   the names (which free model a computer gets is said inside, under Model). */
+   device. A plain comparison: what each is, where it runs and where what you send goes, with a rating tag (Fair, Good, Excellent)
+   instead of accuracy figures. No memory sizes in the names (which free model a computer gets is said inside, under Model). */
 const aiOnPhone = () => (typeof DEVAI !== "undefined" && DEVAI.kind === "apple") || (typeof devPhone === "function" && devPhone());
 const AI_LEVEL_PRO = {id: "pro", name: "Studyboard AI Pro", where: "With Pro, on any device, with nothing to set up. Stronger with long files, photos and PDFs."};
 const aiLevels = () => [aiOnPhone()
@@ -2868,6 +2879,23 @@ function aiLevel8Model(){
   if (/Chrome\//.test(ua) && !/OPR\/|Firefox|FxiOS|CriOS|SamsungBrowser/.test(ua) && !navigator.brave) return "Chrome's built-in AI (Google's Gemini Nano)";
   return "Google's Gemma 4 E2B";
 }
+// How good each AI is, as a tag on its row: the free AI on a phone (Apple Intelligence) and Studyboard AI Free 8GB (or Lite) are
+// Fair, Studyboard AI Free 16GB is Good, Studyboard AI Pro is Excellent
+function aiLevelRating(id){
+  if (id === "pro") return "excellent";
+  if (aiOnPhone()) return "fair";
+  return typeof devTier === "function" && devTier() === "16" ? "good" : "fair";
+}
+const AI_RATING_WORD = {fair: "Fair", good: "Good", excellent: "Excellent"};
+// what each rating means in practice, shown first when its row is opened
+const aiRatingText = id => {
+  const r = aiLevelRating(id);
+  if (r === "excellent") return "The most accurate. Flashcards, quizzes, mock exams and explanations you can rely on, and it reads long files, photos and PDFs well.";
+  if (r === "good") return "Handles most everyday jobs well, including flashcards and quizzes from your notes. Long files and tricky questions can still trip it up, so look over what it makes.";
+  if (aiOnPhone()) return "Fine for quick questions, short summaries and simple study help. It gets some facts wrong and has trouble with long notes and files, so check what it makes.";
+  return "Fine for quick questions, short summaries and planning help. It gets some facts wrong, and more of its flashcards and quizzes need fixing, so look them over before you study.";
+};
+const aiRatingTag = id => { const r = aiLevelRating(id); return `<span class="ai-tier-rate r-${r}" title="How good its answers are: ${AI_RATING_WORD[r]}">${AI_RATING_WORD[r]}</span>`; };
 // o.trial: the free weeks just ended (trialEndPop): no buttons inside, and with o.mine (they had its taste) Studyboard AI Pro is
 // marked as what they used
 function aiTiersCard(o){
@@ -2880,7 +2908,8 @@ function aiTiersCard(o){
   // the free AI can't run here: a phone's browser, an iPhone without Apple Intelligence on, or a computer that can't (devNoneShow)
   const naFree = now !== "free" && (aiOnPhone() ? !(apple && ["available", "downloading"].includes(DEVAI.status)) : typeof devNoneShow === "function" && devNoneShow());
   const naWhy = !naFree ? "" : aiOnPhone() ? (apple && typeof devAppleWhy === "function" && devAppleWhy()) || "It runs in the Studyboard app on an iPhone with Apple Intelligence, or on a computer." : String(typeof devNoneText === "function" ? devNoneText() : "").replace(/\s*(A free key below works(?: instead| everywhere)?|Or add a free key below)\./g, "");
-  const more = t => {
+  const more = t => fact("How Well It Works", `<span class="ai-tier-rate r-${aiLevelRating(t.id)} in-text">${AI_RATING_WORD[aiLevelRating(t.id)]}</span> ${aiRatingText(t.id)}`) + moreFacts(t);
+  const moreFacts = t => {
     if (t.id === "free" && aiOnPhone()) return (naFree ? fact("On This Device", esc(naWhy) + " Studyboard AI Pro works on any device.") : "")
       + fact("Model", "Apple Intelligence, the on-device AI behind Siri. It's built into the iPhone, so there's nothing to download.")
       + fact("Private", "It runs entirely on your phone. Your questions, notes and files stay on this device: nothing is sent to Studyboard or anyone else.")
@@ -2897,7 +2926,7 @@ function aiTiersCard(o){
   };
   const hid = o.trial ? "aiTiersEndH" : "aiTiersH";
   return `<div class="ai-tiers${o.trial ? " ai-tiers-end" : ""}"${o.trial ? "" : ` id="aiTiersLive"`} role="group" aria-labelledby="${hid}"><p class="ai-tiers-h" id="${hid}">Free AI and Studyboard AI Pro</p>
-    ${aiLevels().map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${(t.id === "free" && naFree) || t.id === now ? `<span class="ai-tier-tags">${t.id === "free" && naFree ? `<span class="ai-tier-na">${aiOnPhone() && !apple ? "In the iPhone App" : "Not on This Device"}</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}<svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+    ${aiLevels().map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${(t.id === "free" && naFree) || t.id === now ? `<span class="ai-tier-tags">${t.id === "free" && naFree ? `<span class="ai-tier-na">${aiOnPhone() && !apple ? "In the iPhone App" : "Not on This Device"}</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}${aiRatingTag(t.id)}<svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
       <span class="mini ai-tier-where">${t.where}</span></summary>
       <div class="ai-tier-more">${more(t)}</div></details>`).join("")}</div>`;
 }
