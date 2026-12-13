@@ -1,4 +1,4 @@
-# Runs the supabase-*.sql files that changed on main (every file is safe to run again).
+# Runs the supabase-*.sql files that changed on main in a push, however many commits it had, a merge included (every file is safe to run again).
 # Files run in the order the setup guide gives. supabase-reminders.sql (needs your URL and key pasted in),
 # the selftests and the seed/school data files are never run automatically.
 # supabase-bucks-grant.sql runs after supabase-credits.sql and before supabase-vip-accessories.sql, which needs its bucks_editor_only.
@@ -85,6 +85,9 @@ jobs:
       - name: Run the SQL files
         env:
           INPUT_FILES: ${{ github.event.inputs.files }}
+          # What main pointed at before this push. Everything pushed since then is compared, not just the last commit:
+          # the last commit of a merge is the merge itself, which changes nothing against the branch it brought in.
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
           # Same order as "Run the SQL files in this order" in SETUP-GUIDE.md
@@ -100,7 +103,14 @@ jobs:
           if [ -n "$INPUT_FILES" ]; then
             WANTED="$INPUT_FILES"
           else
-            WANTED="$(git diff --name-only HEAD~1 HEAD -- 'supabase-*.sql' | tr '\n' ' ')"
+            BASE="HEAD~1"
+            if [[ "${PUSH_BEFORE:-}" =~ ^[0-9a-f]{40}$ && ! "$PUSH_BEFORE" =~ ^0+$ ]] && git fetch -q --depth=1 origin "$PUSH_BEFORE" 2>/dev/null; then
+              BASE="$PUSH_BEFORE"
+            else
+              echo "No earlier commit of main to compare with: comparing with the commit before this one."
+            fi
+            echo "Comparing with $BASE"
+            WANTED="$(git diff --name-only "$BASE" HEAD -- 'supabase-*.sql' | tr '\n' ' ')"
           fi
           echo "Changed/requested: $WANTED"
 
