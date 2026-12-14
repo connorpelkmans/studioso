@@ -409,7 +409,7 @@ var pointgrey_C = {
     hill: '#4D705F', hillShade: 'rgba(16,36,28,0.28)', hillLit: 'rgba(255,255,230,0.08)', hillTrees: 'rgba(20,44,34,0.4)', house: '#EDE7D9', roofs: 'rgba(84,58,44,0.55)', shore: '#2C4A3F', beach: '#D9CEB2', lhRed: '#B63A30',
     refl: 'rgba(48,82,104,0.2)', wave: 'rgba(255,255,255,0.34)', glit: 'rgba(255,253,236,0.95)',
     hull: '#29303D', hullRed: '#A2392E', white: '#F2F0EA', boxO: '#D8723A', boxB: '#3E6EA2', boxT: '#4A988C',
-    fir: '#2A4839', firLit: 'rgba(160,200,120,0.2)', lawnFar: '#7DA857', lawn: '#8BB761', grass: 'rgba(40,82,22,0.2)', curb: '#BDB7AC', sett: '#A8A6A1', path: '#DCD7CC', pathLine: 'rgba(70,66,60,0.28)',
+    fir: '#2A4839', firLit: 'rgba(160,200,120,0.2)', lawnFar: '#7DA857', lawn: '#8BB761', grass: 'rgba(40,82,22,0.2)', curb: '#BDB7AC', sett: '#A8A6A1', path: '#DCD7CC', pathLine: 'rgba(70,66,60,0.17)',
     bush: '#3E6A37', rose: '#C8323A', pink: '#EA7898', yellow: '#F2C94C', flagW: '#FFFFFF', pole: '#3A3F48',
     conc: '#CFCAC0', glass: '#9CBFD5', zinc: '#A6B0BA', slate: '#5A6370', stone: '#CDC5B3', win: '#3D4D61', winLit: '#3D4D61', glassD: '#7EA2BE', lead: 'rgba(200,214,226,0.35)',
     ivy: '#4C7838', ivyLit: '#79A44F', deep: '#5C5447', LO: 'rgba(60,46,28,0.15)', LO2: 'rgba(30,24,16,0.3)', HI: 'rgba(255,255,248,0.3)', trace: '#E8E2D3',
@@ -539,18 +539,22 @@ SCENES.pointgrey = function (W, H, dk, rnd) {
     m.sett += pointgrey_pg([[cx + sd * mw(G0), G0], [cx + sd * hw(G0), G0], [cx + sd * hw(Y1), Y1], [cx + sd * mw(Y1), Y1]]);
     // pale borders along the walks' edges
     m.path += pointgrey_pg([[cx + sd * hw(G0) * 0.95, G0], [cx + sd * hw(G0), G0], [cx + sd * hw(Y1), Y1], [cx + sd * hw(Y1) * 0.955, Y1]]) + pointgrey_pg([[cx + sd * mw(G0), G0], [cx + sd * mw(G0) * 1.1, G0], [cx + sd * mw(Y1) * 1.1, Y1], [cx + sd * mw(Y1), Y1]]); });
-  // paths of pale concrete zig-zagging across the lawn between the walks, each carried on across the walks as a pale band
-  var zt = []; for (k = 0; k < 16; k++) { var zz = 1 / (1 + (k + 0.4) * 0.62); if (zz > 0.012) zt.push(zz); }
-  for (k = 0; k + 1 < zt.length; k++) { var ta = zt[k], tb = zt[k + 1], ya = yOf(ta), yb = yOf(tb), sd = k % 2 ? 1 : -1, tha = Math.max(0.8, (H - gy) * ta * 0.022), thb = Math.max(0.6, (H - gy) * tb * 0.022);
-    if (Math.abs(ta - (ph ? 0.36 : 0.4)) < 0.07 || Math.abs(tb - (ph ? 0.36 : 0.4)) < 0.07) continue;
-    m.path += pointgrey_pg([[cx + sd * mw(ya), ya - tha], [cx + sd * mw(ya), ya], [cx - sd * mw(yb), yb], [cx - sd * mw(yb), yb - thb]]);
-    m.path += pointgrey_pg([[cx - hw(ya), ya - tha], [cx + hw(ya), ya - tha], [cx + hw(ya), ya], [cx - hw(ya), ya]]); }
+  // the lawn strip in panels, as on the real mall: a straight cross path of pale concrete between each panel, carried on
+  // across both walks, and in each panel one diagonal path, all leaning the same way, from the left walk to the right
+  var zt = []; for (k = 0; k < 14; k++) { var zz = 1 / (1 + (k + 0.15) * 0.7); if (yOf(zz) > G0 + 3) zt.push(zz); }
+  var band = function (t) { return Math.max(0.7, (H - gy) * t * 0.016); }, tfx = ph ? 0.36 : 0.4;
+  zt.forEach(function (t) { if (Math.abs(t - tfx) < 0.075) return; var y = yOf(t), th = band(t); m.path += pointgrey_pg([[cx - hw(y - th), y - th], [cx + hw(y - th), y - th], [cx + hw(y), y], [cx - hw(y), y]]); });
+  for (k = 0; k + 1 < zt.length; k++) { var ta = zt[k], tb = zt[k + 1]; if (ta > tfx - 0.02 && tb < tfx + 0.075) continue;
+    var ya = yOf(ta) - band(ta), yb = yOf(tb), tha = band(ta) * 1.1, thb = band(tb) * 1.1;
+    m.path += pointgrey_pg([[cx - mw(ya), ya - tha], [cx + mw(yb), yb], [cx + mw(yb), yb + thb], [cx - mw(ya), ya]]); }
   var lbT = ph ? 0.11 : 0.1, lbY = yOf(lbT), lx = ph ? W * 0.78 : W * 0.77, lu = (ph ? 0.72 : 1) * S;
   var xpY = yOf(lbT + 0.012), xpH = yOf(lbT + (ph ? 0.03 : 0.05)) - xpY;
   m.curb += pointgrey_pg([[cx + hw(xpY), xpY - 1.5], [lx - 26 * lu, xpY - 1.5], [lx - 34 * lu, xpY + xpH + 1.5], [cx + hw(xpY + xpH), xpY + xpH + 1.5]]);
   m.path += pointgrey_pg([[cx + hw(xpY) - 2, xpY], [lx - 24 * lu, xpY], [lx - 32 * lu, xpY + xpH], [cx + hw(xpY + xpH) - 2, xpY + xpH]]);
-  var pl = ''; for (k = 1; k < 34; k++) { var yy = yOf(1 / (1 + k * 0.26)); if (yy > G0) pl += seg(cx - hw(yy), yy, cx - mw(yy), yy) + seg(cx + mw(yy), yy, cx + hw(yy), yy); }
-  [-1, 1].forEach(function (sd) { pl += seg(cx + sd * (mw(G0) + hw(G0)) / 2, G0, cx + sd * (mw(Y1) + hw(Y1)) / 2, Y1); });
+  // the walks' paving: an even grid of slabs, the joints fading out where they would crowd together
+  var pl = '', lastY = H + 40; for (k = 0; k < 400; k++) { var yy = yOf(1 / (1 + k * 0.05)); if (yy < G0) break; if (lastY - yy < 4.5) continue; lastY = yy;
+    pl += seg(cx - hw(yy), yy, cx - mw(yy) * 1.1, yy) + seg(cx + mw(yy) * 1.1, yy, cx + hw(yy), yy); }
+  [-1, 1].forEach(function (sd) { [0.25, 0.5, 0.75].forEach(function (f) { var g = function (yy) { return mw(yy) * 1.1 + (hw(yy) * 0.95 - mw(yy) * 1.1) * f; }; pl += seg(cx + sd * g(G0), G0, cx + sd * g(Y1), Y1); }); });
   stk(mid, 's', pl, C.pathLine, 1);
   // the crossing: a path at right angles to the mall, through a round paved plaza with the fountain in its middle
   var tf = ph ? 0.36 : 0.4, fy = yOf(tf), frx = hw(fy) * 1.25, fry = frx * 0.24, cy0 = yOf(tf - (ph ? 0.025 : 0.03)), cy1 = yOf(tf + (ph ? 0.03 : 0.035));
@@ -558,7 +562,10 @@ SCENES.pointgrey = function (W, H, dk, rnd) {
   m.curb += pointgrey_r(-20, cy0 - 2, W + 40, cm0 - cy0 + 3.5) + pointgrey_r(-20, cm1 - 1.5, W + 40, cy1 - cm1 + 3.5) + pointgrey_e(cx, fy + fry * 0.2, frx * 1.75 + 3, fry * 2 + 2);
   m.path += pointgrey_r(-20, cy0, W + 40, cm0 - cy0) + pointgrey_r(-20, cm1, W + 40, cy1 - cm1) + pointgrey_e(cx, fy + fry * 0.2, frx * 1.75, fry * 2);
   var cpl = '';
-  for (k = -28; k <= 28; k++) { var jx = cx + k * W * 0.0225, jxa = function (yy) { return cx + (jx - cx) * (yy - gy) / (fy - gy); }; if (Math.abs(jx - cx) > frx * 1.6) cpl += seg(jxa(cy0), cy0, jxa(cm0), cm0) + seg(jxa(cm1), cm1, jxa(cy1), cy1); }
+  [[cy0, cm0], [cm1, cy1]].forEach(function (ln) { var yA = ln[0], yB = ln[1], yM = (yA + yB) / 2, dz = (hw(yM) - hw(yA)) / (yM - yA);
+    cpl += seg(-20, yM, cx - frx * 1.75, yM) + seg(cx + frx * 1.75, yM, W + 20, yM);
+    for (k = -60; k <= 60; k++) { var jx = cx + k * hw(yM) * 0.36; if (Math.abs(jx - cx) < frx * 1.8 || jx < -10 || jx > W + 10) continue;
+      var xa = cx + (jx - cx) * (yA - gy) / (yM - gy), xb = cx + (jx - cx) * (yB - gy) / (yM - gy); cpl += seg(xa, yA, xb, yB); } });
   cpl += 'M' + PT(cx - frx * 1.5, fy + fry * 0.2) + ' a' + n1(frx * 1.5) + ' ' + n1(fry * 1.7) + ' 0 1 1 ' + n1(frx * 3) + ' 0 a' + n1(frx * 1.5) + ' ' + n1(fry * 1.7) + ' 0 1 1 ' + n1(-frx * 3) + ' 0 ';
   stk(mid, 's', cpl, C.pathLine, 1);
   // the flagpole plaza at the end of the mall: a round paved circle with ring and radial joints, a stepped plinth and the flagpole,
