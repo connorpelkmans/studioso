@@ -175,12 +175,52 @@ async function review(browser) {
   await ctx.close();
 }
 
+// For each Bucks pack's Review Information (App Store Connect, In-App Purchases): the Bucks sheet as the store app outside the US
+// shows it, with the App Store's prices and "You'll pay with your Apple Account", that pack picked out. Plain, no frame.
+const BUCKS_PRICES = {credits_100: "CA$1.79", credits_300: "CA$3.99", credits_600: "CA$6.99", credits_1300: "CA$13.99"};
+async function reviewBucks(browser) {
+  const dir = path.join(root, "build-resources/ios-listing/review"); fs.mkdirSync(dir, {recursive: true});
+  const ctx = await browser.newContext({viewport: {width: DEV.w, height: DEV.h}, deviceScaleFactor: DEV.scale, isMobile: true, hasTouch: true, colorScheme: "light", serviceWorkers: "block", userAgent: DEV.ua});
+  await ctx.clock.setFixedTime(NOW);
+  const seed = JSON.parse(JSON.stringify(SEED)); seed.settings.style = {skin: "classic"};
+  const cfg = {rows: {paywall: true, item_purchases: true}, at: NOW.getTime()};
+  await ctx.addInitScript(([seed, cfg, prices]) => { window.__SB_TEST = true; try { if (!localStorage.getItem("coursework:v2")) {
+    localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1");
+    localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:theme", "light"); localStorage.setItem("studyboard:paywall-test", "1"); }
+    localStorage.setItem("studyboard:plancfg", JSON.stringify(cfg)); } catch (e) {}
+    // the store app outside the US (Canada): Bucks bought with in-app purchase, at the App Store's prices
+    window.StudyboardNative = {platform: "ios", purchasesAvailable: true, externalPurchase: false, storefront: "CAN",
+      bucks: {prices: async () => prices, buy: async () => ({status: "cancelled"})}}; }, [seed, cfg, BUCKS_PRICES]);
+  const page = await ctx.newPage();
+  await homeRoom(ctx, page);
+  await page.goto("http://localhost:" + server.address().port + "/"); await page.waitForSelector("#view", {state: "attached"});
+  await page.waitForFunction(() => window.SBCREDITS && window.SBCREDITS.fake, null, {timeout: 40000}); await page.waitForTimeout(2000);
+  await page.addStyleTag({content: ".toast,#toast{display:none!important}"});
+  await dismiss(page);
+  // a signed-in student with a few Bucks, and the packs as the server lists them
+  await page.evaluate(() => { const me = {on: true, balance: 120, owned: [], prices: {skin: 300, sticker: 100, card: 100, pin: 50, note: 100}, packs: [
+    {id: "credits_100", credits: 100, cents: 129, currency: "usd"}, {id: "credits_300", credits: 300, cents: 299, currency: "usd"},
+    {id: "credits_600", credits: 600, cents: 499, currency: "usd", badge: "20% Bonus"}, {id: "credits_1300", credits: 1300, cents: 999, currency: "usd", badge: "Best Value"}]};
+    window.SBCREDITS.fake({rpc: async fn => fn === "studyboard_credits_me" ? {data: me, error: null} : {data: null, error: {message: "no"}}}, {id: "11111111-2222-4333-8444-555555555555", email: "student@example.com"}); });
+  await page.waitForFunction(() => window.SBCREDITS.balance() === 120, null, {timeout: 10000});
+  await page.evaluate(() => window.SBCREDITS.packsSheet());
+  await page.waitForFunction(() => /CA\$13\.99/.test((document.querySelector(".sbc-packs") || {}).textContent || ""), null, {timeout: 10000}); await page.waitForTimeout(800);
+  await page.screenshot({path: path.join(dir, "review-bucks.png")}); console.log("captured review-bucks");
+  for (const id of Object.keys(BUCKS_PRICES)) {
+    await page.evaluate(id => { document.querySelectorAll(".sbc-pack").forEach(b => { b.style.outline = b.dataset.id === id ? "4px solid var(--accent, #3b6cf6)" : ""; b.style.outlineOffset = "3px"; }); }, id);
+    await page.waitForTimeout(200);
+    await page.screenshot({path: path.join(dir, "review-bucks-" + id.split("_")[1] + ".png")}); console.log("captured review-bucks", id);
+  }
+  await ctx.close();
+}
+
 (async () => {
   await new Promise(r => server.listen(0, r)); const browser = await chromium.launch({executablePath, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"]});
   const only = process.argv.slice(3);
   try {
     for (const s of SHOTS) if (!only.length || only.includes(s[0])) { await shoot(browser, s); await frame(browser, s); }
     if (!only.length || only.includes("review")) await review(browser);
+    if (!IPAD && (!only.length || only.includes("review-bucks"))) await reviewBucks(browser);
   }
   finally { await browser.close(); server.close(); }
   console.log("done:", OUT);
