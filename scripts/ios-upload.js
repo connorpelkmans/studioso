@@ -3,14 +3,36 @@
 //
 //   npm run ios:upload -- <Team ID>
 //
-// Needs: Xcode signed in to your Apple account (Xcode > Settings > Accounts), the app created in App Store Connect with
-// bundle ID com.studyboardapp.studyboard, and npm run ios:stage run first. The build number goes up by one each upload.
+// Needs: Xcode signed in to your Apple account (Xcode > Settings > Accounts) and the app created in App Store Connect with
+// bundle ID com.studyboardapp.studyboard. It stages the app first (npm run ios:stage; --no-stage skips that), checks the Xcode
+// project has this copy's app, and warns when this copy is behind main. The build number goes up each upload.
 const {execFileSync} = require("child_process"), fs = require("fs"), path = require("path"), os = require("os");
 const team = process.argv[2];
 if (!/^[A-Z0-9]{10}$/.test(team || "")) { console.error("Usage: npm run ios:upload -- <Team ID>   (10 characters, top right of developer.apple.com/account)"); process.exit(1); }
 const app = path.join(__dirname, "..", "ios-wrapper", "ios", "App");
 const proj = path.join(app, "App.xcodeproj");
 if (!fs.existsSync(proj)) { console.error("No Xcode project at " + proj + ". Run npm run ios:stage first."); process.exit(1); }
+// The build must carry this checkout's app. First: is this checkout up to date with main on GitHub? (a warning: a release from
+// another branch is allowed)
+try {
+  execFileSync("git", ["fetch", "-q", "origin", "main"], {stdio: "ignore"});
+  const behind = Number(String(execFileSync("git", ["rev-list", "--count", "HEAD..origin/main"])).trim()) || 0;
+  if (behind) console.log(`\n⚠ This copy is ${behind} change(s) behind main on GitHub, so the build won't have them. To include them: git pull, then run this again.`);
+} catch (e) {}
+// Then the app's files, built fresh and copied into the Xcode project (npm run ios:stage), unless --no-stage
+if (!process.argv.includes("--no-stage")) {
+  console.log("\n▶ Staging this copy's app into the Xcode project (npm run ios:stage)…");
+  try { execFileSync(process.execPath, [path.join(__dirname, "ios-stage.js")], {stdio: "inherit", cwd: path.join(__dirname, "..")}); }
+  catch (e) { console.error("\n✗ Staging failed (the error is above), so nothing was uploaded."); process.exit(1); }
+}
+// And check the Xcode project really has it: its copy of the app must match the one just staged
+{
+  const staged = path.join(__dirname, "..", "ios-wrapper", "ios-www"), inApp = path.join(app, "App", "public");
+  const same = f => { try { return fs.readFileSync(path.join(staged, f)).equals(fs.readFileSync(path.join(inApp, f))); } catch (e) { return false; } };
+  if (!["index.html", "bundle/app.js", "bundle/app.css"].every(same)) { console.error("\n✗ The Xcode project's copy of the app (ios-wrapper/ios/App/App/public) isn't the one just built, so the upload would ship an old app. Run: cd ios-wrapper && npx cap sync ios && cd .., then this again."); process.exit(1); }
+  let commit = ""; try { commit = String(execFileSync("git", ["log", "-1", "--format=%h %s"])).trim(); } catch (e) {}
+  console.log("✓ The Xcode project has this copy's app" + (commit ? " (last change: " + commit + ")" : ""));
+}
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "studyboard-upload-"));
 const archive = path.join(work, "Studyboard.xcarchive"), opts = path.join(work, "ExportOptions.plist");
 const build = String(Math.floor(Date.now() / 60000));   // always higher than the last upload
