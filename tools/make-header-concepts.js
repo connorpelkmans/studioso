@@ -1,12 +1,19 @@
 // node tools/make-header-concepts.js [outDir]: three App Store header concepts (3840x1646, Apple's header art safe area kept), logo over Hoot, Mochi (jumping) and Packy.
 // Renders three App Store header concepts (3840x1646) with the Studyboard logo above Hoot, Mochi (jumping, cheering) and Packy.
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path');
-const ROOT = '/home/user/studioso', D = ROOT + '/marketing/merch/_build/';
+const ROOT = path.join(__dirname, '..'), D = ROOT + '/marketing/merch/_build/';
 const OUT = process.argv[2] || path.join(ROOT, 'build-resources/ios-listing/art/concepts');
 const CSS = fs.readFileSync(D + 'comp.css', 'utf8');
 const b64 = f => 'data:image/png;base64,' + fs.readFileSync(f).toString('base64');
 const LOGO_W = b64(ROOT + '/build-resources/brand/studyboard-logo-white.png'), LOGO_N = b64(ROOT + '/build-resources/brand/studyboard-logo-navy.png');
-const W = 3840, H = 1646, SAFE = [1097, 493, 1646, 661], CX = 1920;
+// SIZE=search (3840 x 2560) or SIZE=universal (5244 x 2950): the same art at Apple's other featuring sizes, the logo and trio
+// centred in that size's art safe area (from Apple's Creative Assets template), saved as NAME-SIZE.png
+// header: sized for both stores' crops. The iPhone shows the full height and the middle ~2530 px; the iPad shows the full width
+// but only about y 160-1310, under its Today/Games/Apps bar (to y ~380), so the logo and trio sit in y ~390-1290
+const SIZES = {header: {w: 3840, h: 1646, safe: [1097, 493, 1646, 661], sc: 1.37},
+  search: {w: 3840, h: 2560, safe: [836, 765, 2168, 1030], sc: 1.6}, universal: {w: 5244, h: 2950, safe: [1921, 660, 1402, 962], sc: 1.25}};
+const SIZE = process.env.SIZE || 'header', SZ = SIZES[SIZE];
+const W = SZ.w, H = SZ.h, SAFE = SZ.safe, CX = W / 2;
 const INK = '#2B2233';
 
 // ---------- characters ----------
@@ -55,10 +62,11 @@ const burstLines = (cx, cy, r1, r2, n, col, w, a0 = -90, spread = 360) => { let 
   g += `<path d="M${cx + Math.cos(a) * r1} ${cy + Math.sin(a) * r1}L${cx + Math.cos(a) * r2} ${cy + Math.sin(a) * r2}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`; } return g; };
 
 // ---------- layout (shared) ----------
-// SC: size of the logo + trio, scaled about the middle of the group (OY); 1.24 fills the phone crop more
-const SC = +(process.env.SC || 1.24), OY = 830, sy = y => Math.round(OY + (y - OY) * SC);
+// SC: size of the logo + trio, scaled about the middle of the group, which sits at OY. The iPhone App Store page shows the
+// art's full height and about 2530 px of its width, so 1.6 fills it (past Apple's smaller safe area)
+const SC = +(process.env.SC || SZ.sc), OY = +(process.env.OY || (SIZE === 'header' ? 790 : Math.round(SAFE[1] + SAFE[3] / 2 - 63 * SC / 1.6))), sy = y => Math.round(OY + (y - 830) * SC);
 // logo and trio nudged down (trio more), sides drawn in
-const LDY = 36, CDY = 64, SPREAD = 420;
+const NUDGE = SC / 1.24, LDY = Math.round(36 * NUDGE), CDY = Math.round(64 * NUDGE), SPREAD = 420;
 const LOGO = {w: Math.round(820 * SC), top: sy(512) + LDY}; LOGO.h = Math.round(LOGO.w * 240 / 1074); LOGO.left = CX - LOGO.w / 2;
 const logoImg = (src, shadowCss) => `<img src="${src}" style="position:absolute;left:${LOGO.left}px;top:${LOGO.top}px;width:${LOGO.w}px;height:${LOGO.h}px;${shadowCss || ''}">`;
 const AVOID = [[LOGO.left - 60, LOGO.top - 50, LOGO.w + 120, LOGO.h + 100]];
@@ -276,7 +284,7 @@ function grid5() {
 
 // ================= More backgrounds =================
 const blueGrid = (a = .07, b = .14) => `${gridLines(GS / 2, `rgba(255,255,255,${a})`, 2, gx0 % (GS / 2))}${gridLines(GS * 2, `rgba(255,255,255,${b})`, 3, gx0 % (GS * 2))}`;
-const sparkles = () => { const k = d => Math.round(d * SC); return `${star4(CX - k(330), sy(700) + LDY + 44, k(26), '#FFE45C')}${star4(CX + k(340), sy(720) + LDY, k(20), '#fff')}${star4(CX + k(260), sy(1010) + CDY, k(15), '#FFE45C')}${star4(CX - k(270), sy(1000) + CDY, k(13), '#fff')}`; };
+const sparkles = () => { const k = d => Math.round(d * SC); return `${star4(CX - k(330), sy(700) + LDY + Math.round(44 * NUDGE), k(26), '#FFE45C')}${star4(CX + k(340), sy(720) + LDY, k(20), '#fff')}${star4(CX + k(260), sy(1010) + CDY, k(15), '#FFE45C')}${star4(CX - k(270), sy(1000) + CDY, k(13), '#fff')}`; };
 
 // B6 Paper planes: white planes loop across the grid trailing dashed lines
 function bg6() {
@@ -343,14 +351,15 @@ function bg9() {
   let tiles = ''; const step = 230;
   for (let y = 60, r = 0; y < H + 100; y += step, r++) for (let x = (r % 2) * step / 2 - 40; x < W + 100; x += step) {
     // full strength until just outside the logo and trio, then a short fade
-    const d = Math.hypot((x - CX) / 2.3 / SC, (y - 880 - CDY) / 1.05 / SC);
+    const d = Math.hypot((x - CX) / 2.3 / SC, (y - sy(880) - CDY) / 1.05 / SC);
     const t = Math.min(1, Math.max(0, (d - 190) / 420)), op0 = .24 * t * t * (3 - 2 * t); // smooth ease, no hard edge
     // extra fade around the wordmark so the logo stays clean
     const dl = Math.hypot((x - CX) / 1.9 / SC, (y - sy(600) - LDY) / SC), tl = Math.min(1, Math.max(0, (dl - 150) / 330)), op = op0 * tl * tl * (3 - 2 * tl);
     if (op < .012) continue;
     tiles += `<g transform="translate(${x + rr(-20, 20)} ${y + rr(-20, 20)}) rotate(${rr(-25, 25)}) scale(${rr(.85, 1.15)})" opacity="${op.toFixed(2)}">${pick(D)}</g>`;
   }
-  const bg = `background:radial-gradient(1500px 900px at ${CX}px 880px,#2462C2 0%,#173F85 50%,#0E2A56 100%)`;
+  const GLOW = SIZE === 'header' ? 1 : H / 1646 * .9; // the glow grows with the taller canvases
+  const bg = `background:radial-gradient(${Math.round(1500 * GLOW)}px ${Math.round(900 * GLOW)}px at ${CX}px ${SIZE === 'header' ? 880 : sy(880)}px,#2462C2 0%,#173F85 50%,#0E2A56 100%)`;
   const deco = svgLayer(`${gridLines(GS, 'rgba(255,255,255,.04)', 2)}${tiles}${sparkles()}`);
   return page(bg, `${deco}${trio({sh: .4, shc: '3,10,35'})}${logoImg(LOGO_W, 'filter:drop-shadow(0 10px 24px rgba(0,0,0,.35))')}`);
 }
@@ -383,10 +392,11 @@ function bg10() {
   for (const [name, html] of Object.entries(list)) {
     const p = await b.newPage({viewport: {width: W, height: H}, deviceScaleFactor: 1});
     await p.setContent(html, {waitUntil: 'load'}); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(150);
-    await p.screenshot({path: path.join(OUT, name + '.png')});
+    const file = name + (SIZE === 'header' ? '' : '-' + SIZE);
+    await p.screenshot({path: path.join(OUT, file + '.png')});
     if (process.env.CHECK) {
     await p.evaluate(([x, y, w, h]) => { const d = document.createElement('div'); d.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;outline:8px solid #0f0;background:rgba(0,255,0,.10)`; document.body.appendChild(d); }, SAFE);
-    await p.screenshot({path: path.join(OUT, 'check-' + name + '.png')}); }
+    await p.screenshot({path: path.join(OUT, 'check-' + file + '.png')}); }
     console.log('made', name); await p.close();
   }
   await b.close();

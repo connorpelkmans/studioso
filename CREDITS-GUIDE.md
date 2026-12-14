@@ -106,8 +106,33 @@ The price ids live in Supabase, in `studyboard_credit_packs`, not in secrets. Th
 
 - **Tables** (`supabase-credits.sql`): `studyboard_credit_packs`, `studyboard_credit_item_prices`, `studyboard_credit_balances`, `studyboard_credit_ledger` (every change, each with a unique ref so nothing counts twice), `studyboard_owned_items`, `studyboard_credit_orders`. People can only read their own rows. Every write goes through the functions.
 - **Refunds and disputes:** a refunded or disputed credit payment takes its credits back. If they were already spent, the newest items bought with credits are returned until the balance is back at zero. A won dispute gives the credits back. Credit refunds never touch Pro. Before this change, any refund on a customer ended their Pro. Items you give as gifts are never taken back.
-- **Store apps:** the App Store and Google Play require their own payment system for digital items. So the iPhone and Android apps (outside the US storefront website route) show the balance and let people spend credits, but don't sell them. Selling credits in the stores would need consumable products in RevenueCat; that isn't built.
+- **Store apps:** in the US App Store app, Bucks are bought on the website with Stripe, as on the web (Apple allows the US link-out). In every other App Store country, the iPhone and iPad app sells the packs with Apple's in-app purchase, at the App Store's own prices; see "Bucks in the App Store" below. Google Play still only lets people spend Bucks, not buy them.
 - **Self-test:** `supabase-credits-selftest.sql` (31 attack and accounting checks, rolled back). It must end with `CREDITS SELF-TEST PASSED`.
+
+### Bucks in the App Store (outside the US)
+
+```
+ iPhone app, non-US storefront: Get Bucks ──> packs at App Store prices (StudyboardNative.bucks.prices)
+   │  tap a pack ──> StudyboardNative.bucks.buy(pack, userId) ──> RevenueCat ──> StoreKit (consumable)
+   v
+ RevenueCat webhook NON_RENEWING_PURCHASE ──> billing-webhook (bucksPack: studyboard_credits_N)
+   └──> rpc studyboard_credits_store_order({txn, uid, pack, store, amount})  (once per App Store transaction)
+ Refund by Apple: CANCELLATION (CUSTOMER_SUPPORT) ──> studyboard_credits_reverse('store:'||txn), as for a Stripe refund
+```
+
+- **Which route:** `PLAN.storeRoute()` (10-plan.js). The US storefront sets `StudyboardNative.externalPurchase = true`, so the US app opens the Stripe checkout; every other storefront buys in the app. Android is unchanged.
+- **Product ids:** one consumable per pack, named `studyboard_` + the pack id. Make these in App Store Connect (In-App Purchases, type **Consumable**) and add them to RevenueCat (Products, then attach them to an offering is not needed: the app asks for them by id):
+
+  | Pack | App Store product id | Suggested price |
+  |---|---|---|
+  | `credits_100` | `studyboard_credits_100` | $1.29 tier |
+  | `credits_300` | `studyboard_credits_300` | $2.99 tier |
+  | `credits_600` | `studyboard_credits_600` | $4.99 tier |
+  | `credits_1300` | `studyboard_credits_1300` | $9.99 tier |
+
+  The Bucks each product gives come from `studyboard_credit_packs`, not from Apple, so the counts can't be changed from the device.
+- **Server (done Dec 14, 2026):** `supabase-credits-store.sql` is applied to the live database, and `billing-webhook` is redeployed (version 72). The webhook sends Bucks products to the Bucks path before anything Pro-related, so a Bucks purchase never grants Pro and a Bucks refund never ends Pro.
+- **Review:** each product needs a Review Information screenshot of the packs sheet: `build-resources/ios-listing/review/`.
 
 ### Studyboard Plus
 

@@ -6,8 +6,10 @@ const NAME = process.argv[2] || "bg-9-doodle-wallpaper";
 const b64 = f => "data:image/png;base64," + fs.readFileSync(f).toString("base64");
 const ART = b64(path.join(DIR, NAME + ".png")), ICON = b64(path.join(ROOT, "icon-512.png"));
 const SHOTS = ["01-today", "02-board", "03-due", "05-grades"].map(n => b64(path.join(ROOT, "build-resources/ios-listing/screenshots", n + ".png")));
-// header crop: [crop width in art pixels, shown width, shown height], centred on the art
-const hdr = (cw, w, h) => { const sc = w / cw; return `width:${w}px;height:${h}px;background:url(${ART}) no-repeat;background-size:${3840 * sc}px ${1646 * sc}px;background-position:center`; };
+// header crop: [crop width in art pixels, shown width, shown height], centred on the art. The iPhone shows the full height and
+// about 2530 px of the width (measured from the real App Store page)
+// y0: the art's top row shown (the iPad shows only about y 160-1310 of the full width)
+const hdr = (cw, w, h, y0) => { const sc = w / cw; return `width:${w}px;height:${h}px;background:url(${ART}) no-repeat;background-size:${3840 * sc}px ${1646 * sc}px;background-position:${y0 == null ? "center" : `center ${-y0 * sc}px`}`; };
 const info = (big) => `<div class="info ${big ? "big" : ""}"><img class="icon" src="${ICON}"><div class="t"><div class="n">Studyboard: Student Planner</div><div class="s">Deadlines &amp; grades into a plan</div>
   <div class="row"><span class="get">Get</span><span class="iap">In-App Purchases</span></div></div></div>
   <div class="stats"><div><b>Free</b><span>Price</span></div><div><b>Education</b><span>Category</span></div><div><b>4+</b><span>Age</span></div><div><b>EN</b><span>Language</span></div></div>`;
@@ -29,9 +31,9 @@ body{margin:0;background:#E9EDF3;font-family:-apple-system,system-ui,"Segoe UI",
 .ipad .stats{margin:6px 34px}.ipad .shots{padding:16px 34px}.ipad .shots img{height:360px}
 </style></head><body>
 <div><div class="cap">iPhone<span>product page</span></div><div class="phone"><div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div><div class="back">‹</div>
-  <div style="${hdr(1840, 390, 300)}"></div>${info(false)}<div class="shots">${SHOTS.slice(0, 3).map(s => `<img src="${s}">`).join("")}</div></div></div>
+  <div style="${hdr(2528, 390, 254)}"></div>${info(false)}<div class="shots">${SHOTS.slice(0, 3).map(s => `<img src="${s}">`).join("")}</div></div></div>
 <div><div class="cap">iPad<span>landscape product page</span></div><div class="ipad"><div class="back" style="top:22px;left:22px">‹</div>
-  <div style="${hdr(3000, 1180, 400)}"></div>${info(true)}<div class="shots">${SHOTS.map(s => `<img src="${s}">`).join("")}</div></div></div>
+  <div style="${hdr(3840, 1180, 354, 160)}"></div>${info(true)}<div class="shots">${SHOTS.map(s => `<img src="${s}">`).join("")}</div></div></div>
 </body></html>`;
 (async () => { const b = await chromium.launch(); const p = await b.newPage({viewport: {width: 1900, height: 1000}, deviceScaleFactor: 2});
   await p.setContent(html); await p.waitForTimeout(300);
