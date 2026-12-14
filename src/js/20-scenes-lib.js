@@ -13748,6 +13748,358 @@ SCENES.brazil = function (W, H, dk, rnd) {
 };
 // end of scenes_brazil.js
 
+// scenes_pointgrey.js
+// -- batch pointgrey
+function pointgrey_area(p) { var s = 0; for (var i = 0; i < p.length; i++) { var a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return s; }
+function pointgrey_pg(p) { return poly(pointgrey_area(p) < 0 ? p.slice().reverse() : p); }
+function pointgrey_e(x, y, rx, ry) { return 'M' + PT(x - rx, y) + ' a' + n1(rx) + ' ' + n1(ry) + ' 0 1 1 ' + n1(2 * rx) + ' 0 a' + n1(rx) + ' ' + n1(ry) + ' 0 1 1 ' + n1(-2 * rx) + ' 0 Z '; }
+function pointgrey_c(x, y, r) { return pointgrey_e(x, y, r, r); }
+function pointgrey_r(x, y, w, h) { return pointgrey_pg([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]); }
+// y of a polyline (sorted by x) at x
+function pointgrey_yAt(pts, x) { if (x <= pts[0][0]) return pts[0][1]; for (var i = 1; i < pts.length; i++) if (pts[i][0] >= x) { var a = pts[i - 1], b = pts[i], f = (x - a[0]) / ((b[0] - a[0]) || 1); return a[1] + (b[1] - a[1]) * f; } return pts[pts.length - 1][1]; }
+// a pointed (Gothic) arch, two-centred: w wide, h tall, its sill at (x, y)
+function pointgrey_arch(x, y, w, h) { var r = w * 0.8, c0 = x - w / 2 + r, a = Math.acos((w / 2 - r) / r), rise = r * Math.sin(a), k = Math.min(1, h * 0.8 / rise), ys = y - h + rise * k, n = 7, L = [], i;
+  for (i = 0; i <= n; i++) { var g = Math.PI - (Math.PI - a) * i / n; L.push([c0 + r * Math.cos(g), ys - r * Math.sin(g) * k]); }
+  var R = L.slice(0, n).reverse().map(function (p) { return [2 * x - p[0], p[1]]; });
+  return [[x - w / 2, y]].concat(L, R, [[x + w / 2, y]]); }
+// the outline of a pointed arch, t thick (an arch with a hole)
+function pointgrey_archRing(x, y, w, h, t) { var o = pointgrey_arch(x, y, w, h), i = pointgrey_arch(x, y - t * 0.2, w - t * 2, h - t * 1.2);
+  if (pointgrey_area(o) < 0) o.reverse(); if (pointgrey_area(i) > 0) i.reverse(); return poly(o) + poly(i); }
+// a fir: a narrow ragged spire, h tall, standing on (x, y)
+function pointgrey_firPts(x, y, h, w, n, rnd) { var L = [], R = [], st = h * 0.86 / n, k;
+  L.push([x - w * 0.08, y + 2]); R.push([x + w * 0.08, y + 2]);
+  for (k = 0; k < n; k++) { var yb = y - h * 0.1 - k * st, f = 1 - k / n, wk = w * Math.pow(f, 0.7) * (0.8 + rnd() * 0.4);
+    L.push([x - wk, yb + st * 0.25], [x - wk * 0.3, yb - st * 0.45]); R.push([x + wk * (0.85 + rnd() * 0.3), yb + st * 0.2], [x + wk * 0.3, yb - st * 0.5]); }
+  return L.concat([[x, y - h]], R.reverse()); }
+// a red oak in autumn: trunk standing on (x, y), its crown s across
+var pointgrey_CROWN = [[0, -0.62, 0.42], [-0.34, -0.48, 0.36], [0.36, -0.5, 0.36], [-0.56, -0.24, 0.3], [0.58, -0.26, 0.3], [-0.2, -0.22, 0.4], [0.22, -0.2, 0.4], [-0.42, -0.02, 0.26], [0.44, -0.02, 0.26], [0, -0.04, 0.3]];
+function pointgrey_oak(x, y, s, rnd, o) {
+  var tH = s * 0.7, cy = y - tH - s * 0.1, tw = s * 0.06, k;
+  o.trunk += pointgrey_pg([[x - tw * 1.5, y + 1], [x - tw, y - tH * 0.5], [x - tw * 2.6, y - tH * 1.05], [x - tw * 1.9, y - tH * 1.1], [x - tw * 0.2, y - tH * 0.66], [x + tw * 0.3, y - tH * 1.15], [x + tw * 1.2, y - tH * 1.15], [x + tw, y - tH * 0.5], [x + tw * 1.5, y + 1]]);
+  o.tshade += pointgrey_pg([[x + tw * 0.2, y + 1], [x + tw * 0.4, y - tH * 0.5], [x + tw, y - tH * 0.5], [x + tw * 1.5, y + 1]]);
+  pointgrey_CROWN.forEach(function (c) { var r = c[2] * s * 0.82 * (0.88 + rnd() * 0.22), cx = x + c[0] * s * 0.85 + (rnd() - 0.5) * s * 0.06, cyy = cy + c[1] * s * 0.85;
+    // a lumpy clump: a ring of small lobes round a core
+    var cl = pointgrey_c(cx, cyy, r * 0.78), lt = '';
+    for (k = 0; k < 7; k++) { var a = k / 7 * Math.PI * 2 + rnd(), rr = r * (0.3 + rnd() * 0.14); cl += pointgrey_c(cx + Math.cos(a) * r * 0.66, cyy + Math.sin(a) * r * 0.6, rr);
+      if (Math.sin(a) < -0.1 || Math.cos(a) < -0.4) lt += pointgrey_c(cx + Math.cos(a) * r * 0.62 - r * 0.06, cyy + Math.sin(a) * r * 0.56 - r * 0.08, rr * 0.6); }
+    o.crown += cl; o.lite += lt + pointgrey_c(cx - r * 0.25, cyy - r * 0.3, r * 0.32);
+    if (c[1] > -0.3) o.dark += pointgrey_e(cx + r * 0.12, cyy + r * 0.42, r * 0.62, r * 0.3); });
+  for (k = 0; k < 9; k++) { var gx = x + (rnd() - 0.5) * s * 0.9, gy = cy - s * 0.5 + rnd() * s * 0.4; o.gold += pointgrey_c(gx, gy, s * (0.012 + rnd() * 0.016)); }
+  return [x, cy - s * 0.25, s * 0.62]; }
+// a lamp post on (x, y), h tall
+function pointgrey_lamp(x, y, h, o) { var w = Math.max(1.2, h * 0.025);
+  o.post += pointgrey_r(x - w, y - h, w * 2, h) + pointgrey_r(x - w * 2.4, y - h * 0.06, w * 4.8, h * 0.06) + pointgrey_pg([[x - h * 0.07, y - h * 0.97], [x + h * 0.07, y - h * 0.97], [x + h * 0.04, y - h * 1.04], [x - h * 0.04, y - h * 1.04]]);
+  o.lampG += pointgrey_pg([[x - h * 0.055, y - h * 0.97], [x + h * 0.055, y - h * 0.97], [x + h * 0.045, y - h * 0.84], [x - h * 0.045, y - h * 0.84]]);
+  o.post += pointgrey_r(x - h * 0.06, y - h * 0.845, h * 0.12, h * 0.03);
+  return [x, y - h * 0.9, h]; }
+
+// a ring (a circle with a hole), for tracery
+function pointgrey_ring(x, y, r, t) { var ri = r - t; return pointgrey_c(x, y, r) + 'M' + PT(x - ri, y) + ' a' + n1(ri) + ' ' + n1(ri) + ' 0 1 0 ' + n1(2 * ri) + ' 0 a' + n1(ri) + ' ' + n1(ri) + ' 0 1 0 ' + n1(-2 * ri) + ' 0 Z '; }
+// a clock hand from (x, y), len long, at angle a (0 = twelve o'clock)
+function pointgrey_hand(x, y, len, w, a) { var s = Math.sin(a), c = -Math.cos(a), nx = -c, ny = s; return pointgrey_pg([[x + nx * w - s * len * 0.15, y + ny * w - c * len * 0.15], [x + s * len + nx * w * 0.4, y + c * len + ny * w * 0.4], [x + s * len - nx * w * 0.4, y + c * len - ny * w * 0.4], [x - nx * w - s * len * 0.15, y - ny * w - c * len * 0.15]]); }
+// crenellations: merlons along a parapet from x0 to x1 standing on y
+function pointgrey_mer(x0, x1, y, mw) { var o = '', n = Math.max(2, Math.round((x1 - x0) / (mw * 1.7))), st = (x1 - x0) / n; for (var m = 0; m < n; m++) o += pointgrey_r(x0 + m * st + st * 0.2, y - mw * 0.85, st * 0.6, mw * 0.85 + 1); return o; }
+// a layer's fills from a list of [path, colour] in drawing order (32 at most: a..p then A..P)
+function pointgrey_paint(L, list) { var keys = 'abcdefghijklmnopABCDEFGHIJKLMNOP', j = 0, last = null;
+  list.forEach(function (it) { if (!it[0]) return; if (last && last.c === it[1]) { last.d += it[0]; return; } var k = keys[j++]; if (!k) throw new Error('pointgrey: too many fills');
+    if (!L[k]) L[k] = E(); L[k].d = it[0]; L[k].c = it[1]; last = L[k]; }); }
+
+// The library: a Collegiate Gothic hall of grey granite. A tall centre with a great three-light window over a pointed doorway,
+// octagonal turrets at its corners, and long buttressed wings either side with paired lancet windows; crenellations all along.
+function pointgrey_library(B, lx, b, u, dk, wins) {
+  var cw = 112 * u, ch = 176 * u, ww = 104 * u, wh = 116 * u, tw = 26 * u, k, m;
+  // the wings
+  [-1, 1].forEach(function (sd) { var x0 = sd < 0 ? lx - cw / 2 - ww : lx + cw / 2, x1 = x0 + ww, nb = 4, bay = ww / nb;
+    B.stone += pointgrey_r(x0, b - wh, ww, wh) + pointgrey_mer(x0, x1, b - wh, 7 * u);
+    B.lit += pointgrey_r(x0 - 1, b - wh - 1.5 * u, ww + 2, 2.6 * u);
+    for (k = 0; k < nb; k++) { var bx = x0 + bay * (k + 0.5);
+      [-0.2, 0.2].forEach(function (o) { var wx = bx + o * bay, up = pointgrey_arch(wx, b - wh * 0.46, bay * 0.2, wh * 0.34), lo = pointgrey_r(wx - bay * 0.1, b - wh * 0.32, bay * 0.2, wh * 0.2);
+        B.shade += pointgrey_pg(pointgrey_arch(wx + 1.2 * u, b - wh * 0.46 + 1.5 * u, bay * 0.2 + 2.4 * u, wh * 0.34 + 3 * u));
+        var lit1 = dk && hash(bx * 0.37 + o * 11) < 0.5, lit2 = dk && hash(bx * 0.71 + o * 7) < 0.35;
+        if (lit1) { B.winLit += pointgrey_pg(up); wins.push([wx - bay * 0.1, b - wh * 0.8, bay * 0.2, wh * 0.34, 0]); } else B.win += pointgrey_pg(up);
+        if (lit2) { B.winLit += lo; wins.push([wx - bay * 0.1, b - wh * 0.32, bay * 0.2, wh * 0.2, 0]); } else B.win += lo;
+        B.trace += pointgrey_r(wx - 0.5 * u, b - wh * 0.7, 1 * u, wh * 0.24) + pointgrey_r(wx - bay * 0.1, b - wh * 0.6, bay * 0.2, 1 * u) + pointgrey_r(wx - 0.5 * u, b - wh * 0.32, 1 * u, wh * 0.2); }); }
+    // buttresses between the bays, stepped near the top
+    for (k = 0; k <= nb; k++) { var px = x0 + bay * k, bw = 7 * u; if ((k === 0 && sd > 0) || (k === nb && sd < 0)) continue;
+      B.stone += pointgrey_pg([[px - bw / 2, b], [px - bw / 2, b - wh * 0.62], [px - bw * 0.3, b - wh * 0.8], [px - bw * 0.3, b - wh + 3 * u], [px + bw * 0.3, b - wh + 3 * u], [px + bw * 0.3, b - wh * 0.8], [px + bw / 2, b - wh * 0.62], [px + bw / 2, b]]);
+      B.lit += pointgrey_r(px - bw / 2, b - wh * 0.62, bw * 0.3, wh * 0.62);
+      B.shade += pointgrey_pg([[px + bw * 0.15, b], [px + bw * 0.15, b - wh * 0.8], [px + bw * 0.3, b - wh * 0.8], [px + bw * 0.3, b - wh * 0.62], [px + bw / 2, b - wh * 0.62], [px + bw / 2, b]]); }
+    B.lit += pointgrey_r(x0, b - wh * 0.55, ww, 1.6 * u);
+    for (k = 1; k < 9; k++) B.joint += pointgrey_r(x0, b - wh * k / 9, ww, 0.7);
+  });
+  // the centre block
+  B.stone += pointgrey_r(lx - cw / 2, b - ch, cw, ch) + pointgrey_mer(lx - cw / 2, lx + cw / 2, b - ch, 9 * u);
+  B.lit += pointgrey_r(lx - cw / 2 - 1, b - ch - 2 * u, cw + 2, 3 * u);
+  for (k = 1; k < 16; k++) B.joint += pointgrey_r(lx - cw / 2, b - ch * k / 16, cw, 0.7);
+  B.shade += pointgrey_r(lx + cw * 0.36, b - ch, cw * 0.14, ch);
+  // the great window: a deep reveal, three lights, tracery and a rose at its head
+  var gw = cw * 0.56, gh = ch * 0.5, gs = b - ch * 0.36, top = gs - gh, sp = gs - gh + gw * 0.62;
+  B.shade += pointgrey_pg(pointgrey_arch(lx, gs + 4 * u, gw + 12 * u, gh + 12 * u));
+  B.deep += pointgrey_pg(pointgrey_arch(lx + 2 * u, gs + 2 * u, gw + 4 * u, gh + 5 * u));
+  if (dk) { B.winLit += pointgrey_pg(pointgrey_arch(lx, gs, gw, gh)); wins.push([lx - gw / 2, top, gw, gh, 2]); } else B.win += pointgrey_pg(pointgrey_arch(lx, gs, gw, gh));
+  var lw = gw / 3;
+  for (k = 0; k < 2; k++) B.trace += pointgrey_r(lx - gw / 2 + lw * (k + 1) - 1.2 * u, sp - 2 * u, 2.4 * u, gs - sp + 2 * u);
+  for (k = 0; k < 3; k++) { B.trace += pointgrey_r(lx - gw / 2, gs - (gs - sp) * (0.3 + k * 0.33), gw, 1.4 * u); }
+  for (k = 0; k < 3; k++) { var ax = lx - gw / 2 + lw * (k + 0.5); B.trace += pointgrey_archRing(ax, sp + lw * 0.5, lw - 2.4 * u, lw * 1.25, 1.3 * u) + pointgrey_ring(ax, sp - lw * 0.2, lw * 0.18, 1 * u); }
+  B.trace += pointgrey_ring(lx, top + gh * 0.2, gw * 0.2, 1.6 * u) + pointgrey_ring(lx, top + gh * 0.2, gw * 0.08, 1.2 * u);
+  for (k = 0; k < 4; k++) { var ra = k / 4 * Math.PI * 2 + Math.PI / 4; B.trace += pointgrey_ring(lx + Math.cos(ra) * gw * 0.13, top + gh * 0.2 + Math.sin(ra) * gw * 0.13, gw * 0.055, 1 * u); }
+  // a band of blind arcading over the doorway
+  for (k = 0; k < 7; k++) B.shade += pointgrey_pg(pointgrey_arch(lx - cw * 0.36 + k * cw * 0.12, gs + ch * 0.08, cw * 0.075, ch * 0.065));
+  B.lit += pointgrey_r(lx - cw / 2, gs + 3 * u, cw, 2 * u) + pointgrey_r(lx - cw / 2, gs + ch * 0.095, cw, 1.6 * u);
+  // the pointed doorway, with steps
+  var dw = cw * 0.3, dh = ch * 0.22;
+  B.shade += pointgrey_pg(pointgrey_arch(lx, b, dw + 12 * u, dh + 9 * u));
+  B.lit += pointgrey_pg(pointgrey_arch(lx, b, dw + 6 * u, dh + 5 * u));
+  B.deep += pointgrey_pg(pointgrey_arch(lx, b, dw, dh));
+  if (dk) { B.winLit += pointgrey_pg(pointgrey_arch(lx, b - 2 * u, dw * 0.7, dh * 0.75)); wins.push([lx - dw * 0.35, b - dh * 0.75, dw * 0.7, dh * 0.75, 0]); }
+  B.lit += pointgrey_r(lx - dw * 0.9, b - 2 * u, dw * 1.8, 2 * u) + pointgrey_r(lx - dw * 1.1, b, dw * 2.2, 2 * u);
+  // the octagonal turrets at the corners: lit, front and shaded faces, a corbelled crown, arrow slits
+  [-1, 1].forEach(function (sd) { var tx = lx + sd * cw / 2, th = ch + 38 * u, tt = b - th;
+    B.stone += pointgrey_r(tx - tw / 2, tt, tw, th);
+    B.lit += pointgrey_r(tx - tw / 2, tt, tw * 0.28, th);
+    B.shade += pointgrey_r(tx + tw * 0.22, tt, tw * 0.28, th);
+    B.stone += pointgrey_r(tx - tw * 0.62, tt - 6 * u, tw * 1.24, 7 * u) + pointgrey_mer(tx - tw * 0.62, tx + tw * 0.62, tt - 6 * u, 7 * u);
+    B.lit += pointgrey_r(tx - tw * 0.62, tt - 6 * u, tw * 1.24, 1.6 * u);
+    B.shade += pointgrey_pg([[tx - tw * 0.62, tt + 1 * u], [tx + tw * 0.62, tt + 1 * u], [tx + tw / 2, tt + 5 * u], [tx - tw / 2, tt + 5 * u]]);
+    for (m = 0; m < 5; m++) B.deep += pointgrey_pg(pointgrey_arch(tx, tt + 26 * u + m * th * 0.17, 3.6 * u, 12 * u));
+    for (m = 1; m < 22; m++) B.joint += pointgrey_r(tx - tw / 2, tt + th * m / 22, tw, 0.7); });
+  // the plinth
+  B.deep += pointgrey_r(lx - cw / 2 - ww, b - 4 * u, cw + ww * 2, 4 * u);
+  return {l: lx - cw / 2 - ww, r: lx + cw / 2 + ww, top: b - ch - 38 * u}; }
+
+// The clock tower: a slim shaft of board-marked concrete on four corner piers, open between them, with a tie beam every few
+// storeys; the carillon's frame high up, a clock on each face and a thin flat roof.
+function pointgrey_tower(B, x, b, w, h, u, anim) {
+  var T = b - h, k;
+  B.conc += pointgrey_r(x - w * 0.8, b - 8 * u, w * 1.6, 8 * u) + pointgrey_r(x - w / 2, T + w * 0.5, w, h - w * 0.5);
+  B.cshade += pointgrey_r(x - w * 0.8, b - 2 * u, w * 1.6, 2 * u);
+  // the open shaft between the piers, crossed by tie beams
+  var s0 = T + w * 2.55, s1 = b - 14 * u, n = 7, st = (s1 - s0) / n;
+  for (k = 0; k < n; k++) B.cdark += pointgrey_r(x - w * 0.3, s0 + k * st + 2.6 * u, w * 0.6, st - 2.6 * u);
+  for (k = 0; k < n; k++) B.cshade += pointgrey_r(x - w * 0.02, s0 + k * st + 2.6 * u, w * 0.04, st - 2.6 * u);
+  // board marks on the piers
+  for (k = 0; k < 40; k++) { var yy = T + w * 2.6 + k * (h - w * 2.6) / 40; B.cshade += pointgrey_r(x - w / 2, yy, w * 0.2, 0.6) + pointgrey_r(x + w * 0.3, yy, w * 0.2, 0.6); }
+  // the carillon frame: an open storey with its bells
+  B.cdark += pointgrey_r(x - w * 0.38, T + w * 1.62, w * 0.76, w * 0.8);
+  for (k = 0; k < 3; k++) { var bx = x - w * 0.22 + k * w * 0.22; B.cshade += pointgrey_pg([[bx - w * 0.07, T + w * 2.3], [bx - w * 0.05, T + w * 2.06], [bx, T + w * 1.98], [bx + w * 0.05, T + w * 2.06], [bx + w * 0.07, T + w * 2.3]]); }
+  B.cshade += pointgrey_r(x - w * 0.38, T + w * 1.86, w * 0.76, 1 * u);
+  // the clock storey, a little proud of the shaft, and the roof slab
+  B.conc += pointgrey_r(x - w * 0.6, T + w * 0.28, w * 1.2, w * 1.32) + pointgrey_r(x - w * 0.72, T, w * 1.44, w * 0.3);
+  B.cshade += pointgrey_r(x - w * 0.72, T + w * 0.24, w * 1.44, w * 0.06) + pointgrey_r(x + w * 0.38, T + w * 0.28, w * 0.22, w * 1.32) + pointgrey_r(x + w * 0.3, T + w * 0.5, w * 0.2, h - w * 0.5 - 8 * u);
+  var clock = {x: x, y: T + w * 0.94, r: w * 0.43};
+  B.clock += pointgrey_c(clock.x, clock.y, clock.r);
+  B.hands += pointgrey_ring(clock.x, clock.y, clock.r, Math.max(0.8, clock.r * 0.08));
+  for (k = 0; k < 12; k++) { var a = k / 12 * Math.PI * 2; B.hands += pointgrey_hand(clock.x + Math.sin(a) * clock.r * 0.72, clock.y - Math.cos(a) * clock.r * 0.72, clock.r * 0.14, Math.max(0.35, clock.r * (k % 3 ? 0.03 : 0.06)), a); }
+  if (!anim) B.hands += pointgrey_hand(clock.x, clock.y, clock.r * 0.48, clock.r * 0.07, -1.05) + pointgrey_hand(clock.x, clock.y, clock.r * 0.7, clock.r * 0.05, 1.05) + pointgrey_c(clock.x, clock.y, clock.r * 0.08);
+  return clock; }
+
+// The concert hall: a tall drum clad in standing-seam zinc, with a low glass lobby wrapped round its side
+function pointgrey_drum(B, x, b, R, h, u, side, dk, wins) {
+  var ry = R * 0.12, k, band = function (f0, f1) { var p = [], n = 10, i;
+      for (i = 0; i <= n; i++) { var f = f0 + (f1 - f0) * i / n; p.push([x + R * f, b - h + ry * Math.sqrt(Math.max(0, 1 - f * f)) * 0]); }
+      for (i = n; i >= 0; i--) { var g = f0 + (f1 - f0) * i / n; p.push([x + R * g, b + ry * Math.sqrt(Math.max(0, 1 - g * g))]); } return pointgrey_pg(p); };
+  B.zinc += band(-1, 1);
+  B.zlite += band(-0.62, -0.22);
+  B.zshade += band(0.35, 1) + band(0.72, 1);
+  // standing seams, closer together towards the edges
+  for (k = 1; k < 24; k++) { var f = -Math.cos(k / 24 * Math.PI), sx = x + R * f, by = b + ry * Math.sqrt(1 - f * f); B.zshade += pointgrey_r(sx - 0.5, b - h, 1, by - (b - h)); }
+  for (k = 1; k < 4; k++) { var yy = b - h * k / 4; B.zshade += pointgrey_pg([[x - R, yy], [x + R, yy], [x + R, yy + 1], [x - R, yy + 1]]); }
+  B.zcap += pointgrey_e(x, b - h, R, ry) + pointgrey_r(x - R - 2 * u, b - h - 1.5 * u, R * 2 + 4 * u, 3 * u);
+  // the glass lobby on one side
+  var lx0 = side > 0 ? x + R * 0.55 : x - R * 0.55 - 96 * u, lw = 96 * u, lh = 40 * u;
+  B.glass2 += pointgrey_r(lx0, b - lh, lw, lh + ry);
+  for (k = 0; k <= 8; k++) B.zcap += pointgrey_r(lx0 + lw * k / 8 - 0.8 * u, b - lh, 1.6 * u, lh + ry);
+  B.zcap += pointgrey_r(lx0 - 6 * u, b - lh - 4 * u, lw + 12 * u, 4.5 * u) + pointgrey_r(lx0, b - lh * 0.5, lw, 1.2 * u);
+  if (dk) for (k = 0; k < 8; k++) if (hash(k + 61) < 0.55) { wins.push([lx0 + lw * k / 8 + 1, b - lh + 1, lw / 8 - 2, lh - 2, 3]); }
+  return {l: Math.min(x - R, lx0), r: Math.max(x + R, lx0 + lw)}; }
+
+// Point Grey
+var pointgrey_C = {
+  L: {glow: 'rgba(255,252,240,0.85)', mist: 'rgba(255,255,255,0.55)', cloud: 'rgba(255,255,255,0.85)', star: 'rgba(255,255,255,0)',
+    back: '#A9BCD0', backSnow: '#EEF3F9', mtn: '#6E8C9C', mtnShade: '#5A7787', snow: '#FAFCFF', forest: '#4A6B62', shore: '#2F4D44', city: '#C9CED2', water2: 'rgba(255,255,255,0.35)',
+    hull: '#3A4250', hullRed: '#A2392E', cabin: '#F4F2EC', fir: '#2D4A3C', firShade: 'rgba(14,30,24,0.35)',
+    lawn: '#83AF5C', lawnFar: '#79A656', path: '#DCD4C3', pathLine: 'rgba(120,104,84,0.35)', curb: '#B7AC98', hedge: 'rgba(40,74,30,0.32)',
+    stone: '#CFC8B8', lit: '#E2DCCD', shade: '#ABA391', deep: '#6E675A', joint: 'rgba(110,96,74,0.22)', trace: '#E8E2D4', win: '#435468', winLit: '#435468',
+    glass: '#9CC0D6', glassD: '#7AA4C0', roof: '#5A6470', conc: '#C9C4BA', cshade: '#A6A197', cdark: '#5C5A56', clock: '#F7F3E8', hands: '#2A2E36',
+    zinc: '#A4AEB8', zlite: 'rgba(255,255,255,0.28)', zshade: 'rgba(30,44,60,0.2)', zcap: '#6A747E', glass2: '#9CC0D6',
+    fwater: '#86C0DA', fstone: '#CFC7B5', fshade: '#A59B88', spray: 'rgba(255,255,255,0.9)',
+    cairn: '#C93A2E', clite: 'rgba(255,255,255,0.22)', cpaint: '#F3C433', cbase: '#9A9384',
+    trunk: '#5B4537', tshade: 'rgba(30,20,14,0.35)', crown: '#B8432C', lite: '#DD7434', dark: 'rgba(96,22,18,0.35)', gold: '#EDB040',
+    crown2: '#B04A2E', lite2: '#D68236', post: '#2C3440', lampG: '#F3EEDD', rose: '#E8628E', bush: '#3F6B3A', ski: 'rgba(255,255,255,0)'},
+  D: {glow: 'rgba(120,140,220,0.16)', mist: 'rgba(120,150,210,0.12)', cloud: 'rgba(110,130,190,0.35)', star: 'rgba(255,250,235,0.85)',
+    back: '#25335A', backSnow: '#4A5E8A', mtn: '#1A2645', mtnShade: '#141E38', snow: '#8A9CC4', forest: '#121D33', shore: '#0B1426', city: '#FFD98A', water2: 'rgba(160,190,255,0.12)',
+    hull: '#161C28', hullRed: '#4A1C1C', cabin: '#5A6070', fir: '#0C1A1A', firShade: 'rgba(0,0,0,0.35)',
+    lawn: '#22402C', lawnFar: '#1E3828', path: '#4A4E5C', pathLine: 'rgba(10,10,20,0.4)', curb: '#3A3E4A', hedge: 'rgba(0,8,4,0.35)',
+    stone: '#5C5966', lit: '#6C6976', shade: '#45434F', deep: '#24232C', joint: 'rgba(10,8,20,0.25)', trace: '#77737F', win: '#262C42', winLit: '#F2B866',
+    glass: '#263A5E', glassD: '#1C2C4A', roof: '#1A1D26', conc: '#565A68', cshade: '#424653', cdark: '#1E2029', clock: '#FFF0C4', hands: '#1A1A22',
+    zinc: '#3E4656', zlite: 'rgba(160,180,220,0.12)', zshade: 'rgba(0,0,10,0.3)', zcap: '#22262F', glass2: '#7A5E3A',
+    fwater: '#203C62', fstone: '#4E5260', fshade: '#383B47', spray: 'rgba(200,220,255,0.6)',
+    cairn: '#7A2A28', clite: 'rgba(255,255,255,0.08)', cpaint: '#8A7030', cbase: '#3A3C46',
+    trunk: '#2A2024', tshade: 'rgba(0,0,0,0.4)', crown: '#5C2A30', lite: '#7A3A34', dark: 'rgba(10,4,12,0.4)', gold: '#9A6A30',
+    crown2: '#56303A', lite2: '#74443A', post: '#14171F', lampG: '#FFE3A0', rose: '#8A3A58', bush: '#14281A', ski: 'rgba(255,246,220,0.9)'}
+};
+SCENES.pointgrey = function (W, H, dk, rnd) {
+  var ph = H > W, far = Lay(14), bg = Lay(0.7), mid = Lay(0), near = Lay(0), C = pointgrey_C[dk ? 'D' : 'L'], k, x;
+  var S = ph ? 0.62 : Math.max(0.6, Math.min(1.1, H / 820)), hz = H * (ph ? 0.41 : 0.44), gy = H * (ph ? 0.5 : 0.545), cx = W * 0.5;
+  var sky = dk ? 'linear-gradient(180deg,#0A1330 0%,#1B2652 50%,#3C3A66 100%)' : 'linear-gradient(180deg,#9FCAEA 0%,#D6E8F3 52%,#F1EEE2 100%)';
+  var sea = dk ? 'linear-gradient(180deg,#1A2B50 0%,#0F1D3A 40%,#0A1428 100%)' : 'linear-gradient(180deg,#7FB0CC 0%,#4F8DB2 30%,#3F7DA4 100%)';
+  // the mall: its half-width at height y; t is how near a point on the ground is (0 at the far end, 1 at the bottom)
+  var depth = function (yy) { return Math.max(0, (yy - gy) / (H - gy)); }, hw = function (yy) { return W * 0.012 + W * (ph ? 0.3 : 0.17) * depth(yy); };
+  var yOf = function (t) { return gy + (H - gy) * t; };
+  var R = [], M = [], N = [];
+
+  // -- sky
+  add(far, 'a', pointgrey_e(cx, hz - H * 0.12, W * 0.8, H * 0.1), C.glow);
+  add(far, 'b', pointgrey_e(W * 0.25, hz - H * 0.07, W * 0.4, H * 0.02) + pointgrey_e(W * 0.8, hz - H * 0.09, W * 0.35, H * 0.018), C.mist);
+  if (!dk) { var cl = ''; [[0.14, 0.09, 1], [0.48, 0.05, 0.75], [0.84, 0.13, 0.95]].forEach(function (c) { var x0 = W * c[0], y0 = H * c[1], s = c[2] * (ph ? 0.55 : 1); cl += pointgrey_e(x0, y0, 92 * s, 15 * s) + pointgrey_c(x0 - 30 * s, y0 - 9 * s, 26 * s) + pointgrey_c(x0 + 22 * s, y0 - 13 * s, 30 * s); }); add(far, 'c', cl, C.cloud); }
+  else { var st = ''; for (k = 0; k < (ph ? 40 : 90); k++) st += pointgrey_c(rnd() * W, rnd() * hz * 0.75, 0.5 + rnd() * 1.1); R.push([st + pointgrey_c(W * 0.8, H * 0.12, 15 * S), C.star]);
+    add(far, 'c', pointgrey_c(W * 0.8, H * 0.12, 70 * S), 'rgba(255,240,200,0.14)'); }
+
+  // -- the North Shore mountains across the water
+  var mh = ph ? 0.7 : 1;
+  var BACK = [[-0.1, 0.12], [0.08, 0.2], [0.24, 0.16], [0.4, 0.23], [0.56, 0.18], [0.7, 0.25], [0.86, 0.19], [1.1, 0.14]];
+  var FRONT = ph ? [[-0.1, 0.09], [0.05, 0.15], [0.2, 0.12], [0.36, 0.17], [0.52, 0.13], [0.68, 0.18], [0.84, 0.14], [1.1, 0.1]]
+    : [[-0.06, 0.08], [0.04, 0.13], [0.14, 0.11], [0.24, 0.16], [0.33, 0.12], [0.44, 0.15], [0.55, 0.11], [0.64, 0.17], [0.74, 0.13], [0.84, 0.16], [0.95, 0.11], [1.08, 0.09]];
+  function range(list, jag, dip) { var pts = [];
+    list.forEach(function (q, j) { var P = [W * q[0], hz - H * q[1] * mh];
+      if (j) { var A = list[j - 1], n = 6; for (k = 1; k < n; k++) { var u = k / n, bx = W * (A[0] + (q[0] - A[0]) * u), sag = Math.sin(u * Math.PI) * H * Math.min(A[1], q[1]) * dip * mh;
+          pts.push([bx, hz - H * (A[1] + (q[1] - A[1]) * u) * mh + sag + (rnd() - 0.5) * jag * S]); } }
+      pts.push(P); });
+    return pts; }
+  var back = range(BACK, 6, 0.35), front = range(FRONT, 7, 0.4);
+  R.push([pointgrey_pg(back.concat([[back[back.length - 1][0], hz + 4], [back[0][0], hz + 4]])), C.back]);
+  var bsn = ''; BACK.forEach(function (q) { if (q[1] < 0.18) return; var px = W * q[0], py = hz - H * q[1] * mh, d = H * q[1] * mh * 0.22;
+    bsn += pointgrey_pg([[px, py], [px + d * 1.2, py + d], [px + d * 0.6, py + d * 0.8], [px + d * 0.1, py + d * 1.15], [px - d * 0.4, py + d * 0.75], [px - d * 1.1, py + d]]); });
+  // the twin rock spires on the high ridge
+  var tw = W * 0.7, tt = hz - H * 0.25 * mh - 4 * S;
+  bsn += pointgrey_pg([[tw - 14 * S, tt + 18 * S], [tw - 11 * S, tt + 4 * S], [tw - 7 * S, tt - 4 * S], [tw - 3 * S, tt + 6 * S], [tw - 1 * S, tt + 18 * S]]) + pointgrey_pg([[tw + 2 * S, tt + 18 * S], [tw + 5 * S, tt + 2 * S], [tw + 9 * S, tt - 6 * S], [tw + 13 * S, tt + 4 * S], [tw + 16 * S, tt + 18 * S]]);
+  R.push([bsn, C.backSnow]);
+  R.push([pointgrey_pg(front.concat([[front[front.length - 1][0], hz + 4], [front[0][0], hz + 4]])), C.mtn]);
+  var shd = '', snw = '';
+  FRONT.forEach(function (q, j) { var px = W * q[0], py = hz - H * q[1] * mh, hh = hz - py; if (j === 0 || j === FRONT.length - 1) return;
+    shd += pointgrey_pg([[px, py], [px + hh * 1.3, hz + 4], [px + hh * 0.2, hz + 4]]);
+    if (q[1] >= 0.15) { var d = hh * 0.16; snw += pointgrey_pg([[px, py], [px + d * 1.3, py + d], [px + d * 0.5, py + d * 0.7], [px, py + d * 1.2], [px - d * 0.6, py + d * 0.8], [px - d * 1.2, py + d]]); } });
+  R.push([shd, C.mtnShade], [snw, C.snow]);
+  var fo = [[-20, hz + 4]]; for (x = -20; x <= W + 20; x += ph ? 4 : 5) { var fh = H * (ph ? 0.022 : 0.03) * (0.7 + 0.5 * Math.sin(x / 70 + 1) * Math.sin(x / 29)) + 3 + rnd() * 4 * S; fo.push([x - 2, hz - fh * 0.5], [x, hz - fh]); }
+  fo.push([W + 20, hz + 4]); R.push([pointgrey_pg(fo), C.forest], [pointgrey_r(-20, hz - 2, W + 40, 4), C.shore]);
+  if (dk) { var sk = '', ct = '';
+    // lit ski runs fanning down two slopes from a lodge near the top, and the far shore's lights
+    [[ph ? 0.22 : 0.24, 0.13], [ph ? 0.72 : 0.64, 0.15]].forEach(function (q, j) { var x0 = W * q[0], top = hz - H * q[1] * mh * 0.78, bot = hz - H * 0.025;
+      sk += pointgrey_r(x0 - 4 * S, top - 2, 8 * S, 2.4);
+      for (k = 0; k < 3; k++) { var dx = (k - 1) * (18 + j * 6) * S; for (var u = 1; u <= 9; u++) { var f = u / 9, wob = Math.sin(f * 5 + k * 2) * 4 * S; sk += pointgrey_c(x0 + dx * f + wob * f, top + (bot - top) * f, 0.8 + (1 - f) * 0.3); } } });
+    for (x = 4; x < W; x += 3 + rnd() * 9) ct += pointgrey_c(x, hz - 1 - rnd() * 3, 0.6 + rnd() * 0.6);
+    R.push([sk, C.ski], [ct, C.city]); }
+  // -- the water: glints and two ships at anchor
+  var gl = ''; for (k = 0; k < (ph ? 14 : 30); k++) gl += pointgrey_r(rnd() * W, hz + 6 + rnd() * (gy - hz - 10), 6 + rnd() * 18 * S, 0.9);
+  var ships = [[ph ? 0.3 : 0.36, 0.38, 1], [ph ? 0.12 : 0.52, 0.2, 0.7]], hullD = '', redD = '', cab = '';
+  ships.forEach(function (s) { var sx = W * s[0], sy = hz + (gy - hz) * s[1], L = (ph ? 46 : 70) * S * s[2], h = L * 0.09;
+    hullD += pointgrey_pg([[sx - L / 2, sy - h], [sx + L / 2, sy - h], [sx + L * 0.45, sy], [sx - L * 0.47, sy]]);
+    redD += pointgrey_pg([[sx - L * 0.47, sy - h * 0.25], [sx + L * 0.46, sy - h * 0.25], [sx + L * 0.45, sy], [sx - L * 0.47, sy]]);
+    cab += pointgrey_r(sx + L * 0.28, sy - h * 3.2, L * 0.12, h * 2.3) + pointgrey_r(sx + L * 0.25, sy - h * 1.6, L * 0.18, h * 0.7);
+    for (k = 0; k < 4; k++) cab += pointgrey_r(sx - L * 0.4 + k * L * 0.15, sy - h * 1.9, L * 0.12, h * 0.95); });
+  R.push([gl, C.water2], [hullD, C.hull], [redD, C.hullRed], [cab, C.cabin]);
+  pointgrey_paint(bg, R);
+
+  // -- the forest at the cliff edge, the vista open down the mall
+  var firs = '', fsh = '';
+  for (x = -10; x < W + 10; x += (ph ? 11 : 16) * S * (0.7 + rnd() * 0.6)) { if (Math.abs(x - cx) < W * (ph ? 0.14 : 0.12)) continue;
+    var fhh = H * (ph ? 0.06 : 0.075) * (0.6 + rnd() * 0.6) * (Math.abs(x - cx) < W * 0.2 ? 0.7 : 1);
+    firs += pointgrey_pg(pointgrey_firPts(x, gy + 3, fhh, fhh * 0.2, 7, rnd)); fsh += pointgrey_pg([[x, gy + 3], [x, gy - fhh * 0.95], [x + fhh * 0.12, gy - fhh * 0.3], [x + fhh * 0.2, gy + 3]]); }
+  M.push([firs, C.fir], [fsh, C.firShade]);
+  // -- the lawns, mown in stripes, and the mall
+  M.push([pointgrey_r(-20, gy - 1, W + 40, H - gy + 30), C.lawnFar]);
+  var stripes = '';
+  [-1, 1].forEach(function (sd) { for (k = 0; k < 7; k++) { var a0 = 0.35 + k * 0.5, a1 = a0 + 0.25, f = W * 0.24 * (ph ? 0.6 : 1);
+    stripes += pointgrey_pg([[cx + sd * (hw(gy) + 6 + k * 14), gy], [cx + sd * (hw(gy) + 13 + k * 14), gy], [cx + sd * (hw(H) + f * a1), H + 30], [cx + sd * (hw(H) + f * a0), H + 30]]); } });
+  M.push([stripes, C.lawn]);
+  M.push([pointgrey_pg([[cx - hw(gy) - 3, gy], [cx + hw(gy) + 3, gy], [cx + hw(H + 30) * 1.06, H + 30], [cx - hw(H + 30) * 1.06, H + 30]]) + pointgrey_e(cx, gy + 2, W * 0.05, H * 0.008), C.curb]);
+  M.push([pointgrey_pg([[cx - hw(gy), gy], [cx + hw(gy), gy], [cx + hw(H + 30), H + 30], [cx - hw(H + 30), H + 30]]), C.path]);
+  var pl = ''; for (k = 1; k < 26; k++) { var yy = yOf(1 / (1 + k * 0.32)); pl += seg(cx - hw(yy), yy, cx + hw(yy), yy); }
+  stk(mid, 's', pl + seg(cx, gy, cx, H + 30), C.pathLine, 1);
+  // the flagpole on the lookout at the end of the mall
+  var fpH = H * (ph ? 0.08 : 0.1), flag = {x: cx + 1, y: gy - fpH + 2, w: 18 * S, h: 9 * S};
+  stk(mid, 't', seg(cx, gy + 2, cx, gy - fpH), C.hands, 1.6);
+  if (!ANIM) M.push([pointgrey_r(flag.x, flag.y, flag.w * 0.25, flag.h) + pointgrey_r(flag.x + flag.w * 0.75, flag.y, flag.w * 0.25, flag.h), dk ? '#A8241A' : '#D52B1E'], [pointgrey_r(flag.x + flag.w * 0.25, flag.y, flag.w * 0.5, flag.h), dk ? '#C8C8D0' : '#FFFFFF']);
+
+  // -- the buildings
+  var B = {}, wins = []; ['bconc', 'bshade', 'glass', 'glassD', 'roof', 'stone', 'lit', 'shade', 'deep', 'joint', 'win', 'winLit', 'trace', 'conc', 'cdark', 'cshade', 'clock', 'hands', 'zinc', 'zlite', 'zshade', 'glass2', 'zcap'].forEach(function (n) { B[n] = ''; });
+  var u = (ph ? 0.85 : 1) * S;
+  // a long modernist hall behind, left of the mall: two bands of ribbon windows over a recessed ground floor on columns
+  var mbY = yOf(0.07), mx0 = ph ? -W * 0.3 : -W * 0.02, mx1 = ph ? W * 0.3 : W * 0.41, mH = 66 * u;
+  B.bconc += pointgrey_r(mx0, mbY - mH, mx1 - mx0, mH * 0.72) + pointgrey_r(mx0 - 4, mbY - mH - 4 * u, mx1 - mx0 + 8, 4 * u);
+  B.bshade += pointgrey_r(mx0, mbY - mH * 0.3, mx1 - mx0, mH * 0.3);
+  for (k = 0; k < 2; k++) { var by = mbY - mH * (0.86 - k * 0.3); B.win += pointgrey_r(mx0, by, mx1 - mx0, mH * 0.14);
+    for (var w2 = 0; w2 < 14; w2++) { var wx = mx0 + (mx1 - mx0) * w2 / 14; B.bconc += pointgrey_r(wx - 1, by, 2, mH * 0.14); if (dk && hash(k * 13 + w2 + 40) < 0.4) wins.push([wx + 2, by + 1, (mx1 - mx0) / 14 - 4, mH * 0.14 - 2, 0]); } }
+  for (k = 0; k <= 16; k++) B.bconc += pointgrey_r(mx0 + (mx1 - mx0) * k / 16 - 2 * u, mbY - mH * 0.3, 4 * u, mH * 0.3);
+  // the library, right of the mall, and modern glass wings behind it
+  var lbY = yOf(ph ? 0.11 : 0.1), lx = ph ? W * 0.78 : W * 0.77, lu = (ph ? 0.72 : 1) * S;
+  var gx0 = lx + (56 + 104) * lu - 20 * lu, gw = W - gx0 + 20, gh = 92 * lu;
+  B.glass += pointgrey_r(gx0, lbY - gh, gw, gh) + pointgrey_r(lx - 60 * lu, lbY - 140 * lu, 120 * lu, 30 * lu);
+  B.glassD += pointgrey_pg([[gx0, lbY - gh], [gx0 + gw * 0.25, lbY - gh], [gx0 + gw * 0.1, lbY], [gx0, lbY]]);
+  for (k = 0; k < 10; k++) B.roof += pointgrey_r(gx0 + gw * k / 10, lbY - gh, 1.2, gh);
+  for (k = 1; k < 4; k++) B.roof += pointgrey_r(gx0, lbY - gh * k / 4, gw, 1.2);
+  B.roof += pointgrey_r(gx0 - 4, lbY - gh - 5 * lu, gw + 8, 5 * lu);
+  for (k = 0; k < 10; k++) for (var q = 0; q < 4; q++) if (dk && hash(k * 7 + q * 3 + 1) < 0.24) wins.push([gx0 + gw * k / 10 + 3, lbY - gh * (q + 1) / 4 + 3, gw / 10 - 6, gh / 4 - 6, 1]);
+  var lib = pointgrey_library(B, lx, lbY, lu, dk, wins);
+  // the clock tower, standing in the garden in front of the library
+  var ctX = ph ? W * 0.56 : W * 0.6, ctY = yOf(ph ? 0.2 : 0.15), ctW = 30 * u, ctH = (ph ? 250 : 300) * u;
+  var clock = pointgrey_tower(B, ctX, ctY, ctW, ctH, u, !!ANIM);
+  // the concert hall's zinc drum, left of the mall
+  var drX = ph ? W * 0.14 : W * 0.2, drY = yOf(ph ? 0.16 : 0.13), drm = pointgrey_drum(B, drX, drY, (ph ? 64 : 84) * u, (ph ? 96 : 116) * u, u, 1, dk, wins);
+  // (the library draws its own lit windows; the hall's ribbon windows, the glass wing's and the lobby's are lit here)
+  wins.forEach(function (w) { if (w[4] === 1 || w[4] === 3 || (w[4] === 0 && w[0] < cx)) B.winLit += pointgrey_r(w[0], w[1], w[2], w[3]); });
+  M.push([B.bconc, C.conc], [B.bshade, C.cshade], [B.glass, C.glass], [B.glassD, C.glassD], [B.roof, C.roof], [B.stone, C.stone], [B.lit, C.lit], [B.shade, C.shade], [B.deep, C.deep], [B.joint, C.joint],
+    [B.win, C.win], [B.winLit, C.winLit], [B.trace, C.trace], [B.conc, C.conc], [B.cdark, C.cdark], [B.cshade, C.cshade], [B.clock, C.clock], [B.hands, C.hands],
+    [B.zinc, C.zinc], [B.zlite, C.zlite], [B.zshade, C.zshade], [B.glass2, C.glass2], [B.zcap, C.zcap]);
+  pointgrey_paint(mid, M);
+
+  // -- the near ground: the fountain on the mall, the red oaks down both sides with lamps between them, a painted cairn, a bench, roses
+  var fy = yOf(ph ? 0.36 : 0.4), frx = hw(fy) * 1.25, fry = frx * 0.24, fu = depth(fy) * (ph ? 1.4 : 2.2) * S, fnt = '', fst = '', fsh2 = '', fw = '';
+  fsh2 += pointgrey_e(cx, fy + 5 * fu, frx + 6 * fu, fry + 3 * fu);
+  fst += pointgrey_e(cx, fy, frx + 6 * fu, fry + 3 * fu);
+  fw += pointgrey_e(cx, fy, frx, fry);
+  fsh2 += pointgrey_r(cx - 7 * fu, fy - 22 * fu, 14 * fu, 22 * fu) + pointgrey_e(cx, fy - 20 * fu, 28 * fu, 6 * fu);
+  fst += pointgrey_r(cx - 5 * fu, fy - 22 * fu, 6 * fu, 22 * fu) + pointgrey_e(cx, fy - 22 * fu, 28 * fu, 5.5 * fu) + pointgrey_r(cx - 3 * fu, fy - 34 * fu, 6 * fu, 12 * fu) + pointgrey_e(cx, fy - 34 * fu, 12 * fu, 2.6 * fu);
+  var spray = ''; if (!ANIM) { spray += seg(cx, fy - 34 * fu, cx, fy - 70 * fu); for (k = -3; k <= 3; k++) if (k) { var ex = cx + k * 9 * fu, mx = cx + k * 4 * fu; spray += 'M' + PT(cx, fy - 66 * fu) + ' Q' + PT(mx, fy - 80 * fu) + ' ' + PT(ex, fy - 22 * fu) + ' '; } }
+  stk(near, 't', spray, C.spray, Math.max(1, 1.4 * fu / 2));
+  var oaksN = {trunk: '', tshade: '', crown: '', lite: '', dark: '', gold: ''}, oaksF = {trunk: '', tshade: '', crown: '', lite: '', dark: '', gold: ''}, lampO = {post: '', lampG: ''}, oaks = [], lamps = [], hedge = '';
+  var rowT = []; for (k = 0; k < 14; k++) { var tz = 1 / (1 + (k + (ph ? 0.9 : 0.75)) * 0.55); if (tz > 0.05) rowT.push(tz); }
+  rowT.forEach(function (t) { [-1, 1].forEach(function (sd) { var yy = yOf(t), off = hw(yy) + W * (ph ? 0.06 : 0.04) * t + 8 * t, xx = cx + sd * off, s = (ph ? 140 : 200) * S * t;
+    if (t < (ph ? 0.3 : 0.32) && t > 0.075) return;      // the buildings stand here
+    var o = t > 0.42 ? oaksN : oaksF; oaks.push(pointgrey_oak(xx, yy, s, rnd, o));
+    var ly = yOf(t * 0.88); lamps.push(pointgrey_lamp(cx + sd * (hw(ly) + 3 * t), ly, (ph ? 70 : 95) * S * t * 0.88, lampO));
+    hedge += pointgrey_e(xx + sd * s * 0.12, yy + 1, s * 0.42, s * 0.07); }); });
+  var leaves = '';
+  oaks.forEach(function (o, j) { var n = Math.round(o[2] / 6); for (k = 0; k < n; k++) { var a = hash(j * 31 + k) * 6.28, d = o[2] * (0.4 + hash(j * 17 + k) * 1.1), lx2 = o[0] + Math.cos(a) * d * 1.3, ly2 = o[1] + o[2] * 1.62 + Math.sin(a) * d * 0.18, r2 = Math.max(0.8, o[2] * 0.035);
+      if (Math.abs(lx2 - cx) > hw(ly2) - 2) leaves += pointgrey_e(lx2, ly2, r2 * 1.3, r2 * 0.6); } });
+  // the cairn: a stone cairn under a fresh coat of red paint, as the engineering students leave it
+  var cnX = ph ? W * 0.13 : W * 0.24, cnY = H * (ph ? 0.9 : 0.88), cs = (ph ? 0.75 : 1.05) * S, cairn = '', clite = '', cpaint = '';
+  var cP = [[-34, 0], [-33, -8], [-29, -12], [-30, -20], [-25, -26], [-24, -35], [-18, -40], [-16, -50], [-9, -55], [-6, -62], [3, -63], [9, -57], [15, -52], [17, -43], [23, -38], [24, -29], [29, -24], [29, -14], [33, -9], [34, 0]].map(function (p) { return [cnX + p[0] * cs, cnY + p[1] * cs]; });
+  cairn += pointgrey_pg(cP);
+  clite += pointgrey_pg([[cnX - 30 * cs, cnY], [cnX - 27 * cs, cnY - 18 * cs], [cnX - 22 * cs, cnY - 36 * cs], [cnX - 14 * cs, cnY - 52 * cs], [cnX - 5 * cs, cnY - 61 * cs], [cnX - 8 * cs, cnY - 40 * cs], [cnX - 14 * cs, cnY]]);
+  for (k = 0; k < 5; k++) { var ry2 = cnY - (10 + k * 10) * cs; clite += pointgrey_r(cnX - (26 - k * 4) * cs, ry2, (52 - k * 8) * cs, 1.2 * cs); }
+  cpaint += pointgrey_pg([[cnX - 26 * cs, cnY - 24 * cs], [cnX + 25 * cs, cnY - 26 * cs], [cnX + 24 * cs, cnY - 20 * cs], [cnX + 20 * cs, cnY - 20 * cs], [cnX + 19 * cs, cnY - 14 * cs], [cnX + 16 * cs, cnY - 20 * cs], [cnX - 4 * cs, cnY - 19 * cs], [cnX - 6 * cs, cnY - 12 * cs], [cnX - 8 * cs, cnY - 19 * cs], [cnX - 27 * cs, cnY - 18 * cs]]);
+  var cbase = pointgrey_e(cnX, cnY + 1, 36 * cs, 6 * cs);
+  // a bench and a bed of roses
+  var bnX = ph ? W * 0.4 : W * 0.08, bnY = H * 0.95, bs = (ph ? 0.7 : 1.1) * S, bench = '';
+  if (!ph) { bench += pointgrey_r(bnX - 42 * bs, bnY - 22 * bs, 84 * bs, 5 * bs) + pointgrey_r(bnX - 42 * bs, bnY - 34 * bs, 84 * bs, 5 * bs) + pointgrey_r(bnX - 42 * bs, bnY - 28 * bs, 84 * bs, 3 * bs);
+    bench += pointgrey_r(bnX - 38 * bs, bnY - 20 * bs, 4 * bs, 20 * bs) + pointgrey_r(bnX + 34 * bs, bnY - 20 * bs, 4 * bs, 20 * bs) + pointgrey_r(bnX - 30 * bs, bnY - 34 * bs, 3 * bs, 14 * bs) + pointgrey_r(bnX + 27 * bs, bnY - 34 * bs, 3 * bs, 14 * bs); }
+  var rbX = ph ? W * 0.9 : W * 0.88, rbY = H * 0.97, rs = (ph ? 0.8 : 1.2) * S, bush = '', rose = '';
+  for (k = 0; k < 7; k++) { var bx = rbX + (k - 3) * 26 * rs, byy = rbY - (3 - Math.abs(k - 3)) * 3 * rs; bush += pointgrey_e(bx, byy, 22 * rs, 18 * rs);
+    for (q = 0; q < 4; q++) rose += pointgrey_c(bx + (rnd() - 0.5) * 30 * rs, byy - 4 * rs - rnd() * 14 * rs, 4 * rs); }
+  N.push([hedge, C.hedge], [leaves, C.lite], [fsh2, C.fshade], [fst, C.fstone], [fw, C.fwater], [cbase, C.cbase], [cairn, C.cairn], [cpaint, C.cpaint], [clite, C.clite],
+    [oaksF.trunk + oaksN.trunk, C.trunk], [oaksF.crown, C.crown2], [oaksF.lite, C.lite2], [oaksN.crown, C.crown], [oaksN.lite, C.lite], [oaksN.dark + oaksF.dark + oaksN.tshade + oaksF.tshade, C.dark], [oaksN.gold + oaksF.gold, C.gold],
+    [bush, C.bush], [rose, C.rose], [lampO.post + bench, C.post], [lampO.lampG, C.lampG]);
+  pointgrey_paint(near, N);
+  if (ANIM) {
+    ANIM.C = C; ANIM.S = S; ANIM.hz = hz; ANIM.gy = gy; ANIM.ph = ph; ANIM.clock = clock; ANIM.flag = flag; ANIM.wins = wins; ANIM.lamps = lamps; ANIM.oaks = oaks;
+    ANIM.mall = {cx: cx, gy: gy, H: H, w0: W * 0.012, w1: W * (ph ? 0.3 : 0.17)}; ANIM.ships = ships.map(function (s) { return [W * s[0], hz + (gy - hz) * s[1]]; });
+    ANIM.tower = [ctX, ctY - ctH, ctW]; ANIM.fountain = {x: cx, y: fy, rx: frx, ry: fry, u: fu}; ANIM.lib = lib; ANIM.drum = drm;
+  }
+  return {sky: sky, far: far, refl: bg, mid: mid, near: near, band: {top: hz, bg: sea}};
+};
+// end of scenes_pointgrey.js
+
 // ---- lib_tail.js
 var UIC = {
   balloons: {L: ['#2F6E9E', '#1E4A73', 'rgba(255,255,255,0.84)', '#1B2B3A', '#566878', '#B8483A', '#B8483A', '#C9692E', '#FFFFFF'], D: ['#2A2556', '#16132F', 'rgba(26,22,50,0.78)', '#F3EEFA', '#B5ABCB', '#F2A25C', '#F2A25C', '#F7C27A', '#1D1733']},
@@ -24787,6 +25139,159 @@ ENGINES.brazil = function (A, v, dk) {
 };
 UIC.brazil = {L: ['#1E8A5A', '#11603E', 'rgba(255,253,246,0.86)', '#163026', '#4C6A5C', '#13804E', '#13804E', '#E8A21E', '#FFFFFF'], D: ['#1E2C5E', '#0C1838', 'rgba(16,24,58,0.8)', '#F2F2FA', '#B4B8D6', '#FFD24A', '#FFD24A', '#7FE0A0', '#0C1838']};
 // end of engines_brazil.js
+
+// engines_pointgrey.js
+// -- batch pointgrey engines
+function pointgrey_ease(u) { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); }
+function pointgrey_env(T, a, b, c, d) { if (T < a || T > d) return 0; if (T < b) return pointgrey_ease((T - a) / (b - a)); if (T <= c) return 1; return 1 - pointgrey_ease((T - c) / (d - c)); }
+var pointgrey_gc = null;
+function pointgrey_ctx() { return pointgrey_gc || (pointgrey_gc = document.createElement('canvas').getContext('2d')); }
+// a radial glow centred on 0,0 with radius 1, fading out
+function pointgrey_rg(col) { var g = pointgrey_ctx().createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, col); g.addColorStop(0.35, col.replace(/[\d.]+\)$/, function (a) { return (parseFloat(a) * 0.45) + ')'; })); g.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); return g; }
+function pointgrey_dot(c, g, x, y, r, a) { if (a <= 0.003 || r <= 0) return; c.save(); c.globalAlpha = Math.min(1, a); c.translate(x, y); c.scale(r, r); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, 7); c.fill(); c.restore(); }
+function pointgrey_sprite(w, h, k, fn) { var cv = document.createElement('canvas'); cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k); var o = cv.getContext('2d'); o.scale(k, k); o.translate(w / 2, h / 2); o.lineJoin = o.lineCap = 'round'; fn(o); return cv; }
+function pointgrey_dim(h, dk) { if (!dk) return h; var n = parseInt(h.slice(1), 16); return 'rgb(' + Math.round((n >> 16) * 0.45 + 12) + ',' + Math.round(((n >> 8) & 255) * 0.45 + 14) + ',' + Math.round((n & 255) * 0.5 + 28) + ')'; }
+// a red oak leaf, pointing up, s its half-length
+var pointgrey_LEAF = [[0, -1], [0.16, -0.62], [0.5, -0.72], [0.3, -0.36], [0.62, -0.22], [0.3, -0.02], [0.48, 0.22], [0.14, 0.3], [0.05, 0.85], [-0.05, 0.85], [-0.14, 0.3], [-0.48, 0.22], [-0.3, -0.02], [-0.62, -0.22], [-0.3, -0.36], [-0.5, -0.72], [-0.16, -0.62]];
+function pointgrey_leafPath(c, s) { c.beginPath(); pointgrey_LEAF.forEach(function (p, i) { if (i) c.lineTo(p[0] * s, p[1] * s); else c.moveTo(p[0] * s, p[1] * s); }); c.closePath(); }
+// a student, s tall, standing on (0, 0); away: seen from behind (backpack), ph the stride's phase
+function pointgrey_person(c, s, p, ph, away, dk) {
+  var u = s / 40, sw = Math.sin(ph) * (p.bike ? 0 : 1), D = function (h) { return pointgrey_dim(h, dk); };
+  c.lineCap = 'round';
+  if (p.bike) { c.strokeStyle = D('#2A2E36'); c.lineWidth = 1.4 * u; [-1, 1].forEach(function (q) { c.beginPath(); c.ellipse(0, -5 * u + q * 7 * u, 1.6 * u, 5 * u, 0, 0, 7); c.stroke(); }); c.beginPath(); c.moveTo(0, -12 * u); c.lineTo(0, -2 * u); c.stroke(); }
+  // legs
+  c.strokeStyle = D(p.legs); c.lineWidth = 3.6 * u;
+  if (p.bike) { var pd = Math.sin(ph) * 3 * u; c.beginPath(); c.moveTo(-1.6 * u, -19 * u); c.lineTo(-2 * u, -8 * u + pd); c.moveTo(1.6 * u, -19 * u); c.lineTo(2 * u, -8 * u - pd); c.stroke(); }
+  else { c.beginPath(); c.moveTo(-1.6 * u, -19 * u); c.lineTo(-1.6 * u + sw * 0.6 * u, -1 * u - Math.max(0, sw) * 1.6 * u); c.moveTo(1.6 * u, -19 * u); c.lineTo(1.6 * u - sw * 0.6 * u, -1 * u - Math.max(0, -sw) * 1.6 * u); c.stroke();
+    c.fillStyle = D('#2A2A30'); c.fillRect(-3.2 * u + sw * 0.6 * u, -1.6 * u - Math.max(0, sw) * 1.6 * u, 3 * u, 1.8 * u); c.fillRect(0.2 * u - sw * 0.6 * u, -1.6 * u - Math.max(0, -sw) * 1.6 * u, 3 * u, 1.8 * u); }
+  // coat
+  c.fillStyle = D(p.coat); c.beginPath(); c.moveTo(-5 * u, -19 * u); c.lineTo(-4.4 * u, -31 * u); c.quadraticCurveTo(0, -34 * u, 4.4 * u, -31 * u); c.lineTo(5 * u, -19 * u); c.closePath(); c.fill();
+  // arms
+  c.strokeStyle = D(p.coat); c.lineWidth = 2.6 * u; c.beginPath(); c.moveTo(-4.4 * u, -30 * u); c.lineTo(-5.4 * u - sw * 0.8 * u, -20 * u); c.moveTo(4.4 * u, -30 * u); c.lineTo(p.umb ? 2 * u : 5.4 * u + sw * 0.8 * u, p.umb ? -33 * u : -20 * u); c.stroke();
+  if (away) { c.fillStyle = D(p.bag); c.beginPath(); c.moveTo(-3.6 * u, -30 * u); c.lineTo(3.6 * u, -30 * u); c.lineTo(3.8 * u, -21 * u); c.quadraticCurveTo(0, -19.6 * u, -3.8 * u, -21 * u); c.closePath(); c.fill(); }
+  else { c.strokeStyle = D(p.bag); c.lineWidth = 1 * u; c.beginPath(); c.moveTo(-2.6 * u, -32 * u); c.lineTo(-3.2 * u, -24 * u); c.moveTo(2.6 * u, -32 * u); c.lineTo(3.2 * u, -24 * u); c.stroke(); }
+  // head and hair
+  c.fillStyle = D(p.skin); c.beginPath(); c.arc(0, -36.4 * u, 3.6 * u, 0, 7); c.fill();
+  c.fillStyle = D(p.hair); c.beginPath(); if (away) c.arc(0, -36.8 * u, 3.8 * u, 0, 7); else { c.arc(0, -37.4 * u, 3.8 * u, Math.PI * 1.02, Math.PI * 1.98); } c.fill();
+  if (p.hat) { c.fillStyle = D(p.hat); c.beginPath(); c.arc(0, -38 * u, 3.9 * u, Math.PI, 0); c.fill(); c.beginPath(); c.arc(0, -42.2 * u, 1.2 * u, 0, 7); c.fill(); }
+  if (p.umb) { c.strokeStyle = D('#2A2E36'); c.lineWidth = 0.8 * u; c.beginPath(); c.moveTo(1.6 * u, -33 * u); c.lineTo(1.6 * u, -48 * u); c.stroke();
+    c.fillStyle = D(p.umb); c.beginPath(); c.moveTo(-9 * u, -45 * u); c.quadraticCurveTo(1.6 * u, -58 * u, 12.2 * u, -45 * u); c.quadraticCurveTo(9.6 * u, -46.6 * u, 6.9 * u, -45 * u); c.quadraticCurveTo(4.2 * u, -46.6 * u, 1.6 * u, -45 * u); c.quadraticCurveTo(-1 * u, -46.6 * u, -3.7 * u, -45 * u); c.quadraticCurveTo(-6.4 * u, -46.6 * u, -9 * u, -45 * u); c.fill(); } }
+// a crow: flying (wings by flap, -1..1) or standing, facing right, s its size
+function pointgrey_crow(c, s, flap, stand, dk) {
+  c.fillStyle = dk ? '#05060A' : '#16181E';
+  if (stand) { c.beginPath(); c.ellipse(0, -5 * s, 5 * s, 3.2 * s, -0.3, 0, 7); c.fill(); c.beginPath(); c.arc(4.4 * s, -8 * s, 2.2 * s, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(6.2 * s, -8.6 * s); c.lineTo(9.2 * s, -7.8 * s); c.lineTo(6.2 * s, -7 * s); c.fill(); c.beginPath(); c.moveTo(-4 * s, -4 * s); c.lineTo(-9 * s, -2.4 * s); c.lineTo(-4 * s, -6.4 * s); c.fill();
+    c.strokeStyle = c.fillStyle; c.lineWidth = 0.7 * s; c.beginPath(); c.moveTo(0, -2.4 * s); c.lineTo(-0.6 * s, 0); c.moveTo(1.4 * s, -2.4 * s); c.lineTo(1.6 * s, 0); c.stroke(); return; }
+  c.beginPath(); c.ellipse(0, 0, 5.2 * s, 1.8 * s, 0, 0, 7); c.fill(); c.beginPath(); c.arc(5 * s, -0.6 * s, 1.6 * s, 0, 7); c.fill();
+  c.beginPath(); c.moveTo(6.4 * s, -1 * s); c.lineTo(8.6 * s, -0.4 * s); c.lineTo(6.4 * s, 0.2 * s); c.fill(); c.beginPath(); c.moveTo(-4.4 * s, 0); c.lineTo(-8.4 * s, -1.6 * s); c.lineTo(-8.4 * s, 1.6 * s); c.fill();
+  var wy = -flap * 7 * s; c.beginPath(); c.moveTo(-2.4 * s, -0.6 * s); c.quadraticCurveTo(-1 * s, wy * 0.7, -3 * s + flap * s, wy); c.lineTo(1 * s, wy * 0.9); c.quadraticCurveTo(1.6 * s, wy * 0.4, 2 * s, -0.6 * s); c.closePath(); c.fill(); }
+// a mortarboard tossed in the air: the board, the cap and a gold tassel
+function pointgrey_cap(c, s, rot, tw, dk) { c.save(); c.rotate(rot); var k = Math.cos(tw);
+  c.fillStyle = dk ? '#16223C' : '#1E2E52'; c.beginPath(); c.ellipse(0, 2.4 * s, 4.6 * s, 2.4 * s * Math.abs(k) + 0.6 * s, 0, 0, 7); c.fill();
+  c.fillStyle = dk ? '#22345A' : '#2A3F6E'; c.beginPath(); c.moveTo(-9 * s, 0); c.lineTo(0, -4.4 * s * k); c.lineTo(9 * s, 0); c.lineTo(0, 4.4 * s * k); c.closePath(); c.fill();
+  c.strokeStyle = dk ? '#B88A2A' : '#F2B533'; c.lineWidth = 0.9 * s; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(5 * s, 1 * s, 6.4 * s, 5 * s); c.stroke(); c.fillStyle = c.strokeStyle; c.fillRect(5.6 * s, 4.6 * s, 1.6 * s, 3.4 * s); c.restore(); }
+ENGINES.pointgrey = function (A, v, dk) {
+  var W = v.bw, H = v.bh, ph = !v.desk, S = A.S, M = A.mall, hz = A.hz, gy = A.gy, T0 = -99, i;
+  var yOf = function (t) { return gy + (H - gy) * t; }, hw = function (t) { return M.w0 + M.w1 * t; }, F = A.fountain, ft = (F.y - gy) / (H - gy);
+  var CLD = pointgrey_sprite(240, 60, 1.5, function (o) { o.fillStyle = 'rgba(255,255,255,0.95)'; [[-80, 8, 44, 12], [-24, -2, 56, 18], [36, 4, 50, 14], [88, 10, 26, 8], [0, 12, 100, 9]].forEach(function (q) { o.beginPath(); o.ellipse(q[0], q[1], q[2], q[3], 0, 0, 7); o.fill(); }); o.fillStyle = 'rgba(205,225,240,0.6)'; o.beginPath(); o.ellipse(0, 16, 96, 6, 0, 0, 7); o.fill(); });
+  var clouds = [0, 1, 2].map(function (k) { return {x: hash(k + 3) * W, y: H * (0.09 + k * 0.05), s: (ph ? 0.55 : 1) * (0.7 + hash(k + 7) * 0.5), v: 4 + hash(k + 5) * 5}; });
+  var LC = dk ? [['#7A3430', '#4A1E1C'], ['#8A4A2C', '#5A2E1A'], ['#8A6A2C', '#5A421A']] : [['#C2402C', '#8A2418'], ['#DE7434', '#A84A1E'], ['#EDB040', '#B07E1E']];
+  var LS = LC.map(function (q) { return pointgrey_sprite(24, 24, 3, function (o) { o.fillStyle = q[0]; pointgrey_leafPath(o, 11); o.fill(); o.strokeStyle = q[1]; o.lineWidth = 0.9; o.beginPath(); o.moveTo(0, 9); o.lineTo(0, -9); o.moveTo(0, -2); o.lineTo(5, -5); o.moveTo(0, -2); o.lineTo(-5, -5); o.moveTo(0, 3); o.lineTo(4, 2); o.moveTo(0, 3); o.lineTo(-4, 2); o.stroke(); }); });
+  var glowW = pointgrey_rg('rgba(255,200,120,0.55)'), glowL = pointgrey_rg('rgba(255,226,160,0.8)');
+  // students on the mall
+  var COATS = ['#1F3A68', '#E3A92E', '#B8433A', '#3E6B4A', '#6B7280', '#4A6FA5', '#E8DCC4', '#7A4A8A', '#2A2E36'], SKIN = ['#F1C7A5', '#D9A47C', '#A8714E', '#6E4A33', '#E8B890'], HAIR = ['#2A1E18', '#5A3A22', '#C89A5A', '#1A1A1A', '#8A4A2A'];
+  var UMB = ['#1F3A68', '#E3A92E', '#B8433A', '#2A2E36', '#3E8A8A'], BAG = ['#2A2E36', '#B8433A', '#1F3A68', '#E3A92E', '#3E6B4A'];
+  function student(t0) { var p = {t: t0 != null ? t0 : 0.05, dir: Math.random() < 0.5 ? 1 : -1, lane: (0.25 + Math.random() * 0.55) * (Math.random() < 0.5 ? -1 : 1), v: (0.17 + Math.random() * 0.06), ph: Math.random() * 6.28,
+      coat: COATS[Math.floor(Math.random() * COATS.length)], legs: Math.random() < 0.6 ? '#2E3A52' : '#3A3430', skin: SKIN[Math.floor(Math.random() * SKIN.length)], hair: HAIR[Math.floor(Math.random() * HAIR.length)], bag: BAG[Math.floor(Math.random() * BAG.length)],
+      umb: Math.random() < 0.22 ? UMB[Math.floor(Math.random() * UMB.length)] : null, hat: Math.random() < 0.2 ? COATS[Math.floor(Math.random() * COATS.length)] : null, bike: Math.random() < 0.12};
+    if (p.bike) { p.v *= 2.4; p.umb = null; }
+    if (t0 == null) p.t = p.dir > 0 ? 0.05 : 1.15; return p; }
+  var people = []; for (i = 0; i < (ph ? 7 : 11); i++) people.push(student(0.08 + Math.random() * 1));
+  function personXY(p) { var b = Math.max(0, 1 - Math.abs(p.t - ft) / 0.08), bb = pointgrey_ease(b), ln = p.lane + (p.lane < 0 ? -1 : 1) * Math.max(0, 1.5 - Math.abs(p.lane)) * bb;
+    var y = yOf(p.t); return [M.cx + ln * hw(p.t), y]; }
+  // crows, flying over and on the lawn
+  var flyers = [], nextFly = 2;
+  var lawnCrows = [{x: W * (ph ? 0.2 : 0.3), t: 0.78, d: 1, hop: 0, next: 3}, {x: W * (ph ? 0.78 : 0.68), t: 0.86, d: -1, hop: 0, next: 6}];
+  function flyer(burst) { var d = Math.random() < 0.5 ? 1 : -1; return {x: burst ? W * (0.3 + Math.random() * 0.4) : (d > 0 ? -30 : W + 30), y: burst ? yOf(0.3) - Math.random() * H * 0.05 : H * (0.12 + Math.random() * 0.22), vx: d * (burst ? 70 + Math.random() * 90 : 40 + Math.random() * 30) * (ph ? 0.6 : 1), vy: burst ? -(60 + Math.random() * 70) : 0, ph: Math.random() * 6.28, s: (ph ? 0.8 : 1.1) * S * (0.8 + Math.random() * 0.4), d: d}; }
+  // falling oak leaves
+  function newLeaf(fresh) { var o = A.oaks[Math.floor(Math.random() * A.oaks.length)]; if (!o) return null; var s = o[2] * 0.05 + 2;
+    return {x: o[0] + (Math.random() - 0.5) * o[2] * 1.4, y: o[1] + (Math.random() - 0.5) * o[2] * 0.6, land: o[1] + o[2] * 1.62 + (Math.random() - 0.5) * o[2] * 0.2, vy: 10 + o[2] * 0.12 + Math.random() * 8, ph: Math.random() * 6.28, k: Math.floor(Math.random() * 3), s: s, a: fresh ? 1 : 0, rest: 0}; }
+  var leaves = []; for (i = 0; i < (ph ? 8 : 14); i++) { var l0 = newLeaf(true); if (l0) leaves.push(l0); }
+  // fountain droplets, ripples, chime rings, caps
+  var drops = [], ripples = [], rings = [], caps = [], nextRip = 0, nextChime = -1;
+  var boat = {x: M.cx - W * 0.1, y: hz + (gy - hz) * 0.42, s: (ph ? 0.6 : 0.9) * S};
+  var TW = A.tower, belfry = [TW[0], TW[1] + TW[2] * 2];
+  return {
+    step: function (dt, t, f) {
+      var T = t - T0;
+      clouds.forEach(function (c) { c.x += c.v * dt * f.s; if (c.x > W + 200) c.x = -200; });
+      people.forEach(function (p, j) { p.t += p.dir * p.v * p.t * p.t * dt * f.s * (ph ? 1.2 : 1); p.ph += dt * f.s * (p.bike ? 6 : 7); if (p.t > 1.2 || p.t < 0.045) people[j] = student(); });
+      leaves.forEach(function (l, j) { if (l.rest) { l.rest += dt; if (l.rest > 6) leaves[j] = newLeaf(false); return; } l.a = Math.min(1, l.a + dt); l.y += l.vy * dt * f.s; l.x += (Math.sin(t * 1.3 + l.ph) * 14 + 4) * dt * f.a; if (l.y >= l.land) l.rest = 0.01; });
+      if (t > nextFly) { nextFly = t + 6 + Math.random() * 8; var n = 1 + Math.floor(Math.random() * 3); for (i = 0; i < n; i++) { var fl = flyer(false); fl.x -= fl.d * i * 26; fl.y += i * 8; flyers.push(fl); } }
+      flyers.forEach(function (b) { b.x += b.vx * dt * f.s; b.y += b.vy * dt * f.s; b.vy *= Math.pow(0.6, dt); b.ph += dt * 9; }); flyers = flyers.filter(function (b) { return b.x > -60 && b.x < W + 60 && b.y > -60; });
+      lawnCrows.forEach(function (c) { c.next -= dt; if (c.hop > 0) { c.hop -= dt; c.x += c.d * 18 * S * dt; } if (c.next < 0) { c.hop = 0.35; c.next = 2 + Math.random() * 4; if (Math.random() < 0.3) c.d = -c.d; } });
+      if (t > nextRip) { nextRip = t + 0.5; ripples.push({x: F.x + (Math.random() - 0.5) * F.rx * 0.8, y: F.y + (Math.random() - 0.5) * F.ry * 0.6, age: 0}); }
+      ripples.forEach(function (r) { r.age += dt; }); ripples = ripples.filter(function (r) { return r.age < 2.2; });
+      var surge = 1 + pointgrey_env(T, 0.8, 1.6, 6, 8) * 0.7, n2 = Math.round(dt * (ph ? 40 : 70) * surge);
+      for (i = 0; i < n2; i++) { var a = (Math.random() - 0.5) * 2.2; drops.push({x: F.x, y: F.y - 34 * F.u, vx: a * 22 * F.u, vy: -(46 + Math.random() * 10) * F.u * Math.sqrt(surge), age: 0}); }
+      drops.forEach(function (d) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 70 * F.u * dt; }); drops = drops.filter(function (d) { return d.y < F.y - 4 * F.u && d.age < 3; });
+      boat.x += 3 * S * dt * f.s; if (boat.x > M.cx + W * 0.16) boat.x = M.cx - W * 0.16;
+      if (nextChime > 0 && t > nextChime) { rings.push({age: 0}); nextChime = rings.length < 6 ? t + 1.1 : -1; }
+      rings.forEach(function (r) { r.age += dt; }); rings = rings.filter(function (r) { return r.age < 3; });
+      caps.forEach(function (c) { c.age += dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 240 * S * dt; c.vx *= Math.pow(0.7, dt); c.rot += c.vr * dt; c.tw += c.vt * dt; }); caps = caps.filter(function (c) { return c.y < H + 40 && c.age < 8; });
+    },
+    draw: function (ca, cb, t, f) {
+      var tt = t * f.s, T = t - T0, j;
+      if (!dk) { ca.globalAlpha = 0.9; clouds.forEach(function (c) { ca.drawImage(CLD, c.x - 120 * c.s, c.y - 30 * c.s, 240 * c.s, 60 * c.s); }); ca.globalAlpha = 1; }
+      else for (j = 0; j < (ph ? 8 : 16); j++) { var sx = hash(j + 40) * W, sy = hash(j + 41) * hz * 0.7, al = 0.3 + 0.5 * Math.max(0, Math.sin(tt * 1.5 + j * 2.1)); ca.fillStyle = 'rgba(255,250,235,' + al + ')'; ca.fillRect(sx - 1.6, sy - 0.4, 3.2, 0.8); ca.fillRect(sx - 0.4, sy - 1.6, 0.8, 3.2); }
+      // the sailboat, seen through the vista
+      ca.save(); ca.beginPath(); ca.rect(M.cx - W * 0.12, hz, W * 0.24, gy - hz - 2); ca.clip(); ca.translate(boat.x, boat.y + Math.sin(tt * 1.2) * 0.6);
+      var bs = boat.s; ca.fillStyle = dk ? '#2A2E3A' : '#F4F2EC'; ca.beginPath(); ca.moveTo(-9 * bs, -2 * bs); ca.lineTo(9 * bs, -2 * bs); ca.lineTo(6 * bs, 1 * bs); ca.lineTo(-7 * bs, 1 * bs); ca.closePath(); ca.fill();
+      ca.fillStyle = dk ? '#4A5266' : '#FFFFFF'; ca.beginPath(); ca.moveTo(0, -3 * bs); ca.lineTo(0, -22 * bs); ca.lineTo(8 * bs, -3 * bs); ca.closePath(); ca.fill(); ca.fillStyle = dk ? '#3A4256' : '#E8EEF4'; ca.beginPath(); ca.moveTo(-1 * bs, -4 * bs); ca.lineTo(-1 * bs, -18 * bs); ca.lineTo(-8 * bs, -4 * bs); ca.closePath(); ca.fill(); ca.restore();
+      // crows in the sky
+      flyers.forEach(function (b) { ca.save(); ca.translate(b.x, b.y + Math.sin(b.ph * 0.3) * 4); ca.scale(b.d, 1); pointgrey_crow(ca, b.s, Math.sin(b.ph), false, dk); ca.restore(); });
+      // the flag on the lookout
+      var Fg = A.flag, wv = function (u) { return Math.sin(u * 4.4 - tt * 3) * Fg.h * 0.1 * u; }, band = function (u0, u1, col) { ca.fillStyle = col; ca.beginPath(); for (var q = 0; q <= 6; q++) { var u = u0 + (u1 - u0) * q / 6; ca.lineTo(Fg.x + Fg.w * u, Fg.y + wv(u)); } for (q = 6; q >= 0; q--) { var u2 = u0 + (u1 - u0) * q / 6; ca.lineTo(Fg.x + Fg.w * u2, Fg.y + Fg.h + wv(u2)); } ca.closePath(); ca.fill(); };
+      band(0, 0.26, dk ? '#A8241A' : '#D52B1E'); band(0.25, 0.76, dk ? '#C8C8D0' : '#FFFFFF'); band(0.75, 1, dk ? '#A8241A' : '#D52B1E');
+      ca.save(); ca.translate(Fg.x + Fg.w * 0.5, Fg.y + Fg.h * 0.5 + wv(0.5)); ca.fillStyle = dk ? '#A8241A' : '#D52B1E'; pointgrey_leafPath(ca, Fg.h * 0.34); ca.fill(); ca.restore();
+      // the clock keeps the real time
+      var now = new Date(), hr = (now.getHours() % 12 + now.getMinutes() / 60) / 12 * Math.PI * 2, mn = (now.getMinutes() + now.getSeconds() / 60) / 60 * Math.PI * 2, K = A.clock;
+      ca.strokeStyle = dk ? '#1A1A22' : '#2A2E36'; ca.lineCap = 'round'; ca.lineWidth = Math.max(1, K.r * 0.13); ca.beginPath(); ca.moveTo(K.x, K.y); ca.lineTo(K.x + Math.sin(hr) * K.r * 0.48, K.y - Math.cos(hr) * K.r * 0.48); ca.stroke();
+      ca.lineWidth = Math.max(0.8, K.r * 0.09); ca.beginPath(); ca.moveTo(K.x, K.y); ca.lineTo(K.x + Math.sin(mn) * K.r * 0.72, K.y - Math.cos(mn) * K.r * 0.72); ca.stroke();
+      ca.fillStyle = ca.strokeStyle; ca.beginPath(); ca.arc(K.x, K.y, K.r * 0.09, 0, 7); ca.fill();
+      // the windows glow by night
+      if (dk) { ca.save(); ca.globalCompositeOperation = 'lighter'; A.wins.forEach(function (w, k) { var fl = 0.8 + 0.2 * Math.sin(tt * 0.7 + k * 1.7); pointgrey_dot(ca, glowW, w[0] + w[2] / 2, w[1] + w[3] / 2, Math.max(w[2], w[3]) * (w[4] === 2 ? 0.9 : 0.8), (w[4] === 2 ? 0.7 : 0.35) * fl); });
+        pointgrey_dot(ca, glowW, K.x, K.y, K.r * 3, 0.5); ca.restore(); }
+      // chime rings from the belfry
+      rings.forEach(function (r) { var u = r.age / 3; ca.strokeStyle = (dk ? 'rgba(255,226,160,' : 'rgba(255,255,255,') + (0.7 * (1 - u)) + ')'; ca.lineWidth = 2 * S * (1 - u) + 0.5; ca.beginPath(); ca.arc(belfry[0], belfry[1], 8 * S + u * 90 * S, -Math.PI * 0.95, -Math.PI * 0.05); ca.stroke(); });
+      // the students: those beyond the fountain here, behind the near ground; the rest in front
+      var order = people.slice().sort(function (a, b) { return a.t - b.t; });
+      var drawP = function (c, p) { var xy = personXY(p), s = (ph ? 62 : 76) * S * p.t, away = p.dir < 0, bob = p.bike ? 0 : Math.abs(Math.sin(p.ph)) * s * 0.012;
+        c.save(); c.globalAlpha = Math.min(1, (p.t - 0.045) * 30); c.fillStyle = dk ? 'rgba(0,0,0,0.3)' : 'rgba(40,40,30,0.16)'; c.beginPath(); c.ellipse(xy[0], xy[1], s * 0.16, s * 0.035, 0, 0, 7); c.fill();
+        c.translate(xy[0], xy[1] - bob); if (p.lane > 0 && !away) c.scale(-1, 1); pointgrey_person(c, s, p, p.ph, away, dk); c.restore(); };
+      order.forEach(function (p) { if (p.t < ft + 0.02) drawP(ca, p); });
+      order.forEach(function (p) { if (p.t >= ft + 0.02) drawP(cb, p); });
+      // the fountain: its spray, droplets and rings on the water
+      ripples.forEach(function (r) { var u = r.age / 2.2; cb.strokeStyle = (dk ? 'rgba(160,200,255,' : 'rgba(255,255,255,') + (0.5 * (1 - u)) + ')'; cb.lineWidth = 1; cb.beginPath(); cb.ellipse(r.x, r.y, (3 + u * 18) * F.u, (3 + u * 18) * F.u * 0.24, 0, 0, 7); cb.stroke(); });
+      cb.fillStyle = dk ? 'rgba(200,220,255,0.55)' : 'rgba(255,255,255,0.85)'; drops.forEach(function (d) { cb.fillRect(d.x - 0.6 * F.u, d.y - 1 * F.u, 1.2 * F.u, 2 * F.u); });
+      cb.strokeStyle = dk ? 'rgba(200,220,255,0.4)' : 'rgba(255,255,255,0.7)'; cb.lineWidth = 2 * F.u; cb.beginPath(); cb.moveTo(F.x, F.y - 34 * F.u); cb.lineTo(F.x, F.y - (60 + Math.sin(tt * 8) * 3) * F.u * (1 + pointgrey_env(T, 0.8, 1.6, 6, 8) * 0.5)); cb.stroke();
+      // lamps glow by night
+      if (dk) { cb.save(); cb.globalCompositeOperation = 'lighter'; A.lamps.forEach(function (l, k) { pointgrey_dot(cb, glowL, l[0], l[1], l[2] * 0.5, 0.55 + 0.05 * Math.sin(tt * 3 + k)); }); cb.restore(); }
+      // crows on the lawn
+      lawnCrows.forEach(function (c) { var y = yOf(c.t), s = (ph ? 0.9 : 1.3) * S * c.t * 1.3, up = c.hop > 0 ? Math.sin((0.35 - c.hop) / 0.35 * Math.PI) * 6 * s : 0; cb.save(); cb.translate(c.x, y - up); cb.scale(c.d, 1); pointgrey_crow(cb, s, 0, true, dk); cb.restore(); });
+      // falling leaves
+      leaves.forEach(function (l) { if (!l) return; var s = l.s, fl = l.rest ? 0.4 : Math.cos(tt * 2 + l.ph); cb.save(); cb.globalAlpha = l.a * (l.rest ? Math.max(0, 1 - l.rest / 6) : 1); cb.translate(l.x, l.y); cb.rotate(l.rest ? l.ph : Math.sin(tt * 1.3 + l.ph) * 0.9 + l.ph); cb.scale(0.35 + 0.65 * Math.abs(fl), l.rest ? 0.5 : 1); cb.drawImage(LS[l.k], -s, -s, s * 2, s * 2); cb.restore(); });
+      // tossed caps
+      caps.forEach(function (c) { cb.save(); cb.globalAlpha = Math.min(1, (8 - c.age) / 1.5); cb.translate(c.x, c.y); pointgrey_cap(cb, c.s, c.rot, c.tw, dk); cb.restore(); });
+    },
+    finish: function (t) { T0 = t; nextChime = t + 0.2; rings.length = 0;
+      for (i = 0; i < (ph ? 12 : 22); i++) { var fl = flyer(true); fl.y = yOf(0.2 + Math.random() * 0.3) - 40 * S; flyers.push(fl); }
+      var src = people.filter(function (p) { return p.t > 0.25; }); for (i = 0; i < (ph ? 10 : 16); i++) { var p = src.length ? src[i % src.length] : null, xy = p ? personXY(p) : [M.cx + (Math.random() - 0.5) * W * 0.3, yOf(0.6)], s0 = p ? p.t : 0.6;
+        caps.push({x: xy[0] + (Math.random() - 0.5) * 30 * S, y: xy[1] - 40 * S * s0, vx: (Math.random() - 0.5) * 120 * S, vy: -(280 + Math.random() * 160) * S * (ph ? 0.8 : 1), rot: Math.random() * 6, vr: (Math.random() - 0.5) * 8, tw: Math.random() * 6, vt: 4 + Math.random() * 6, s: (ph ? 0.9 : 1.3) * S * (0.6 + s0 * 0.6), age: -i * 0.05}); } }
+  };
+};
+UIC.pointgrey = {L: ['#1E3A68', '#12264A', 'rgba(255,255,255,0.86)', '#16233A', '#4E5B70', '#1E4A8C', '#1E4A8C', '#C8901E', '#FFFFFF'], D: ['#1B2652', '#0A1330', 'rgba(14,22,48,0.8)', '#EEF2FA', '#A9B4CC', '#F2B84A', '#F2B84A', '#F7CF7A', '#14182A']};
+// end of engines_pointgrey.js
 
 function setAnim(a) { ANIM = a; }
 // buildScene at any size
