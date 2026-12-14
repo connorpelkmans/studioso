@@ -112,15 +112,15 @@ function diner_geo(W, H) {
 // the memorabilia on the walls: [kind, x, y, w, h, text]
 function diner_memoAt(W, H, ph) {
   if (ph) return [['pen', W * 0.06, H * 0.352, W * 0.25, H * 0.04, 'ROCK'], ['plate', W * 0.38, H * 0.352, W * 0.17, H * 0.036, '1956'], ['photo', W * 0.45, H * 0.402, W * 0.1, H * 0.044],
-    ['gold', W * 0.66, H * 0.42, W * 0.14, H * 0.072], ['gtr', W * 0.86, H * 0.405, W * 0.08, H * 0.105]];
+    ['gold', W * 0.66, H * 0.42, W * 0.14, H * 0.072], ['gtr', W * 0.86, H * 0.405, W * 0.08, H * 0.105], ['rec', W * 0.16, H * 0.455, W * 0.049, 0], ['hubcap', W * 0.29, H * 0.468, W * 0.042, 0]];
   return [['photo', W * 0.316, H * 0.145, W * 0.058, H * 0.068], ['gold', W * 0.321, H * 0.237, W * 0.048, H * 0.085], ['plate', W * 0.314, H * 0.345, W * 0.062, H * 0.042, '1956'],
-    ['rec', W * 0.33, H * 0.43, W * 0.016, 0], ['poster', W * 0.705, H * 0.112, W * 0.046, H * 0.092], ['pen', W * 0.785, H * 0.232, W * 0.1, H * 0.054, 'ROCK'], ['photo', W * 0.898, H * 0.222, W * 0.054, H * 0.075],
-    ['gtr', W * 0.944, H * 0.315, W * 0.046, H * 0.178], ['tin', W * 0.715, H * 0.415, W * 0.068, H * 0.04, 'MALTS'], ['photo', W * 0.749, H * 0.56, W * 0.036, H * 0.05], ['rec', W * 0.762, H * 0.69, W * 0.014, 0],
-    ['plate', W * 0.944, H * 0.56, W * 0.046, H * 0.032, 'EAT'], ['rec', W * 0.965, H * 0.67, W * 0.017, 0]];
+    ['rec', W * 0.33, H * 0.43, W * 0.016, 0], ['poster', W * 0.705, H * 0.112, W * 0.046, H * 0.092], ['pen', W * 0.785, H * 0.232, W * 0.1, H * 0.054, 'ROCK'], ['shield', W * 0.898, H * 0.212, W * 0.054, H * 0.088],
+    ['gtr', W * 0.944, H * 0.315, W * 0.046, H * 0.178], ['tin', W * 0.715, H * 0.415, W * 0.068, H * 0.04, 'MALTS'], ['skates', W * 0.753, H * 0.55, W * 0.036, H * 0.13],
+    ['ad', W * 0.944, H * 0.55, W * 0.046, H * 0.09], ['hubcap', W * 0.967, H * 0.71, W * 0.018, 0]];
 }
 // a framed thing on the wall, pushed onto list B
 function diner_memo(B, m, C, S) {
-  var t = m[0], x = m[1], y = m[2], w = m[3], h = m[4], f, k;
+  var t = m[0], x = m[1], y = m[2], w = m[3], h = m[4], f, k, o2;
   var nail = function (nx, ny) { B.push([diner_c(nx, ny, 1.6 * S + 0.5), C.railDk]); };
   var word = function (s, cx, cy, th, col) { var tw = diner_wordW(s, th); B.push([diner_text(s, cx - tw / 2, cy - th / 2, th, Math.max(1, th * 0.17)), col]); };
   if (t === 'photo') { f = 3 * S + 1.4; B.push([diner_r(x, y, w, h), C.memFr], [diner_r(x + f, y + f, w - 2 * f, h - 2 * f), C.memMat]);
@@ -130,6 +130,19 @@ function diner_memo(B, m, C, S) {
     B.push([diner_c(pcx - w * 0.06, y + h * 0.3, w * 0.11) + diner_e(pcx - w * 0.08, y + h * 0.2, w * 0.15, w * 0.07) + diner_pg([[pcx - w * 0.22, pby], [pcx - w * 0.2, y + h * 0.5], [pcx - w * 0.06, y + h * 0.41], [pcx + w * 0.08, y + h * 0.5], [pcx + w * 0.1, pby]])
       + diner_bar(pcx + w * 0.02, y + h * 0.46, pcx + w * 0.16, y + h * 0.38, w * 0.07) + diner_r(pcx + w * 0.17, y + h * 0.34, w * 0.03, pby - y - h * 0.34) + diner_e(pcx + w * 0.185, y + h * 0.33, w * 0.05, w * 0.07) + diner_r(pcx + w * 0.08, pby - w * 0.04, w * 0.2, w * 0.04), C.memBack]);
     B.push([diner_r(x + f, y + h * 0.78, w - 2 * f, h * 0.1), C.tinTx]); }
+  else if (t === 'shield') { var sh = function (i) { var cx2 = x + w / 2, cy2 = y + h / 2; return diner_pg([[x, y + h * 0.12], [x + w * 0.14, y], [x + w * 0.5, y + h * 0.07], [x + w * 0.86, y], [x + w, y + h * 0.12], [x + w * 0.95, y + h * 0.62], [x + w * 0.5, y + h], [x + w * 0.05, y + h * 0.62]].map(function (q) { return [cx2 + (q[0] - cx2) * i, cy2 + (q[1] - cy2) * i]; })); };
+    nail(x + w / 2, y - 3 * S); B.push([sh(1), C.memFr], [sh(0.86), C.memMat], [diner_r(x + w * 0.12, y + h * 0.3, w * 0.76, 1.4 * S + 0.4), C.memFr]); word('ROUTE', x + w / 2, y + h * 0.2, h * 0.11, C.memFr); word('66', x + w / 2, y + h * 0.56, h * 0.34, C.memFr); }
+  else if (t === 'skates') { var kx = x + w / 2, boot = function (bx, by, bw2, bh) { B.push([diner_pg([[bx, by], [bx + bw2 * 0.5, by], [bx + bw2 * 0.55, by + bh * 0.55], [bx + bw2, by + bh * 0.68], [bx + bw2, by + bh * 0.86], [bx, by + bh * 0.86]]), C.memMat], [diner_r(bx - bw2 * 0.04, by + bh * 0.82, bw2 * 1.08, bh * 0.08), C.tinTx], [diner_r(bx + bw2 * 0.12, by + bh * 0.08, bw2 * 0.28, bh * 0.04) + diner_r(bx + bw2 * 0.12, by + bh * 0.22, bw2 * 0.28, bh * 0.04) + diner_r(bx + bw2 * 0.12, by + bh * 0.36, bw2 * 0.28, bh * 0.04), C.tinTx], [diner_c(bx + bw2 * 0.18, by + bh * 0.95, bh * 0.07) + diner_c(bx + bw2 * 0.82, by + bh * 0.95, bh * 0.07), C.pen]); };
+    B.push([diner_tube([[x + w * 0.2, y + h * 0.3], [kx, y], [x + w * 0.62, y + h * 0.42]], 1 * S + 0.4), C.memFr]); nail(kx, y); boot(x - w * 0.02, y + h * 0.3, w * 0.5, h * 0.52); boot(x + w * 0.44, y + h * 0.42, w * 0.5, h * 0.52); }
+  else if (t === 'ad') { f = 3 * S + 1.4; var bx2 = x + w / 2, bt = y + h * 0.12, bb2 = y + h * 0.72, bw3 = w * 0.15;
+    B.push([diner_r(x, y, w, h), C.memFr], [diner_r(x + f, y + f, w - 2 * f, h - 2 * f), C.phSky], [diner_c(bx2, y + h * 0.42, w * 0.32), C.memMat]);
+    var bp2 = [[0, 0.22], [0.2, 0.26], [0.42, 0.95], [0.56, 1], [0.68, 0.72], [0.82, 0.98], [0.96, 0.9], [1, 0.8]], bl = [], br = [];
+    bp2.forEach(function (q) { var yy2 = bt + (bb2 - bt) * q[0]; br.push([bx2 + bw3 * q[1], yy2]); bl.unshift([bx2 - bw3 * q[1], yy2]); });
+    B.push([diner_pg(br.concat(bl)), C.coffee], [diner_r(bx2 - bw3 * 0.3, bt - h * 0.035, bw3 * 0.6, h * 0.04), C.ketchup], [diner_r(bx2 - bw3 * 0.62, bt + (bb2 - bt) * 0.48, bw3 * 0.16, (bb2 - bt) * 0.36), C.glassHi]);
+    B.push([diner_r(x + f, y + h * 0.76, w - 2 * f, h * 0.16), C.memMat]); word('SODA', x + w / 2, y + h * 0.84, h * 0.09, C.tinTx); }
+  else if (t === 'hubcap') { nail(x, y - w * 1.3); B.push([diner_c(x, y, w), C.chromeDk], [diner_c(x, y, w * 0.88), C.chrome]);
+    o2 = ''; for (k = 0; k < 6; k++) { var a3 = k / 6 * Math.PI * 2; o2 += diner_bar(x + Math.cos(a3) * w * 0.26, y + Math.sin(a3) * w * 0.26, x + Math.cos(a3) * w * 0.7, y + Math.sin(a3) * w * 0.7, w * 0.08); }
+    B.push([o2 + diner_c(x, y, w * 0.26), C.chromeDk], [diner_c(x, y, w * 0.14), C.steelHi], [diner_e(x - w * 0.42, y - w * 0.42, w * 0.16, w * 0.07), C.steelHi]); }
   else if (t === 'gold') { f = 3 * S + 1.4; var r = Math.min(w, h * 0.8) * 0.36;
     B.push([diner_r(x, y, w, h), C.memGoldDk], [diner_r(x + f, y + f, w - 2 * f, h - 2 * f), C.memBack], [diner_c(x + w / 2, y + h * 0.42, r), C.memGold], [diner_c(x + w / 2, y + h * 0.42, r * 0.8) + diner_c(x + w / 2, y + h * 0.42, r * 0.56), C.memGoldDk],
       [diner_c(x + w / 2, y + h * 0.42, r * 0.74) + diner_c(x + w / 2, y + h * 0.42, r * 0.5), C.memGold], [diner_c(x + w / 2, y + h * 0.42, r * 0.3), C.tinTx], [diner_c(x + w / 2, y + h * 0.42, r * 0.06 + 0.6), C.memBack], [diner_r(x + w * 0.28, y + h * 0.8, w * 0.44, h * 0.07), C.memGold]); }
@@ -220,7 +233,7 @@ SCENES.diner = function (W, H, dk, rnd) {
   B.push([diner_r(-40, cl, W + 80, wallBot - cl + 2) + holeWin, C.wall]);
   // the wallpaper: little four-point stars and boomerangs, kept off the window, menu and sign
   var keep = [[w0 - 14, wy0 - 14, w1 + 14, wy1 + 14], [G.menu[0] - 10, G.menu[1] - 10, G.menu[2] + 10, G.menu[3] + 10], [G.pass[0] - 14, G.pass[1] - 14, G.pass[2] + 14, G.pass[3] + 14], [G.sign[0] - 10, G.sign[1] - 10, G.sign[2] + 10, G.sign[3] + 10], [G.clock[0] - 70 * S, G.clock[1] - 70 * S, G.clock[0] + 70 * S, G.clock[1] + 70 * S]];
-  var memo = diner_memoAt(W, H, ph); memo.forEach(function (m) { var g = 8 * S; keep.push(m[0] === 'rec' ? [m[1] - m[3] - g, m[2] - m[3] * 1.6 - g, m[1] + m[3] + g, m[2] + m[3] + g] : [m[1] - g, m[2] - g, m[1] + m[3] + g, m[2] + m[4] + g]); });
+  var memo = diner_memoAt(W, H, ph); memo.forEach(function (m) { var g = 8 * S; keep.push(m[0] === 'rec' || m[0] === 'hubcap' ? [m[1] - m[3] - g, m[2] - m[3] * 1.6 - g, m[1] + m[3] + g, m[2] + m[3] + g] : [m[1] - g, m[2] - g, m[1] + m[3] + g, m[2] + m[4] + g]); });
   var free = function (px, py) { return !keep.some(function (r) { return px > r[0] && px < r[2] && py > r[1] && py < r[3]; }); };
   o.p1 = ''; o.p2 = ''; var step = ph ? 46 : 64;
   for (y = cl + step * 0.6, j = 0; y < G.bb - 10; y += step * 0.8, j++) for (x = (j % 2) * step * 0.5 + 10; x < W; x += step) { if (!free(x, y)) continue;
@@ -240,8 +253,7 @@ SCENES.diner = function (W, H, dk, rnd) {
   G.lamps = ph ? [] : [W * 0.362, W * 0.68]; var lampY = cl + 54 * S;
   G.lamps.forEach(function (lx) { B.push([diner_r(lx - 1, cl, 2, lampY - cl - 14 * S), C.railDk], [diner_rr(lx - 6 * S, lampY - 18 * S, 12 * S, 6 * S, 2 * S), C.rail],
     [diner_pg([[lx - 7 * S, lampY - 13 * S], [lx + 7 * S, lampY - 13 * S], [lx + 22 * S, lampY + 6 * S], [lx - 22 * S, lampY + 6 * S]]), C.wains], [diner_r(lx - 22 * S, lampY + 3 * S, 44 * S, 3 * S), C.wainsDk], [diner_e(lx, lampY + 6 * S, 9 * S, 3.4 * S), C.bulb]); });
-  if (ph) { o.rec = ''; o.lab = ''; o.grv = ''; [[0.16, 0.455, 19], [0.38, 0.43, 15], [0.6, 0.462, 17]].forEach(function (q, n) { var rx3 = W * q[0], ry3 = H * q[1], rr3 = q[2];
-      B.push([diner_r(rx3 - 0.5, ry3 - rr3 - 9, 1, 9), C.railDk], [diner_c(rx3, ry3, rr3), C.base], [diner_c(rx3, ry3, rr3 * 0.72) + diner_c(rx3, ry3, rr3 * 0.52), C.chkA], [diner_c(rx3, ry3, rr3 * 0.34), C.arch[[0, 2, 4][n]]], [diner_c(rx3, ry3, 1.6), C.wall]); }); }
+  // (on phones the memorabilia fills the empty wall instead)
   // the window: chrome frame, rounded corners, a mullion, the blinds pulled up
   var frame = diner_r(w0 - fw, wy0 - fw, ww + fw * 2, fw) + diner_r(w0 - fw, wy1, ww + fw * 2, fw) + diner_r(w0 - fw, wy0, fw, wh) + diner_r(w1, wy0, fw, wh) + diner_r(mull - fw * 0.4, wy0, fw * 0.8, wh);
   B.push([frame, C.frame], [diner_r(w0 - fw, wy1 + fw * 0.5, ww + fw * 2, fw * 0.5) + diner_r(w1 + fw * 0.6, wy0, fw * 0.4, wh) + diner_r(mull + fw * 0.15, wy0, fw * 0.25, wh), C.frameDk]);
