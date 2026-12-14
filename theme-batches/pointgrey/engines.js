@@ -112,10 +112,11 @@ ENGINES.pointgrey = function (A, v, dk) {
       band(0, 0.26, dk ? '#A8241A' : '#D52B1E'); band(0.25, 0.76, dk ? '#C8C8D0' : '#FFFFFF'); band(0.75, 1, dk ? '#A8241A' : '#D52B1E');
       ca.save(); ca.translate(Fg.x + Fg.w * 0.5, Fg.y + Fg.h * 0.5 + wv(0.5)); ca.fillStyle = dk ? '#A8241A' : '#D52B1E'; pointgrey_leafPath(ca, Fg.h * 0.34); ca.fill(); ca.restore();
       // the clock keeps the real time
+      // (the tower stands in front of canvas A, so its hands go on canvas B)
       var now = new Date(), hr = (now.getHours() % 12 + now.getMinutes() / 60) / 12 * Math.PI * 2, mn = (now.getMinutes() + now.getSeconds() / 60) / 60 * Math.PI * 2, K = A.clock;
-      ca.strokeStyle = dk ? '#1A1A22' : '#2A2E36'; ca.lineCap = 'round'; ca.lineWidth = Math.max(1, K.r * 0.13); ca.beginPath(); ca.moveTo(K.x, K.y); ca.lineTo(K.x + Math.sin(hr) * K.r * 0.48, K.y - Math.cos(hr) * K.r * 0.48); ca.stroke();
-      ca.lineWidth = Math.max(0.8, K.r * 0.09); ca.beginPath(); ca.moveTo(K.x, K.y); ca.lineTo(K.x + Math.sin(mn) * K.r * 0.72, K.y - Math.cos(mn) * K.r * 0.72); ca.stroke();
-      ca.fillStyle = ca.strokeStyle; ca.beginPath(); ca.arc(K.x, K.y, K.r * 0.09, 0, 7); ca.fill();
+      cb.strokeStyle = dk ? '#1A1A22' : '#2A2E36'; cb.lineCap = 'round'; cb.lineWidth = Math.max(1, K.r * 0.13); cb.beginPath(); cb.moveTo(K.x, K.y); cb.lineTo(K.x + Math.sin(hr) * K.r * 0.48, K.y - Math.cos(hr) * K.r * 0.48); cb.stroke();
+      cb.lineWidth = Math.max(0.8, K.r * 0.09); cb.beginPath(); cb.moveTo(K.x, K.y); cb.lineTo(K.x + Math.sin(mn) * K.r * 0.72, K.y - Math.cos(mn) * K.r * 0.72); cb.stroke();
+      cb.fillStyle = cb.strokeStyle; cb.beginPath(); cb.arc(K.x, K.y, K.r * 0.09, 0, 7); cb.fill();
       // the windows glow by night
       if (dk) { ca.save(); ca.globalCompositeOperation = 'lighter'; A.wins.forEach(function (w, k) { var fl = 0.8 + 0.2 * Math.sin(tt * 0.7 + k * 1.7); pointgrey_dot(ca, glowW, w[0] + w[2] / 2, w[1] + w[3] / 2, Math.max(w[2], w[3]) * (w[4] === 2 ? 0.9 : 0.8), (w[4] === 2 ? 0.7 : 0.35) * fl); });
         pointgrey_dot(ca, glowW, K.x, K.y, K.r * 3, 0.5); ca.restore(); }
