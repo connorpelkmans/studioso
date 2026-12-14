@@ -135064,7 +135064,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
         <span class="pr-pace" id="prPace" hidden></span>
         <span class="pr-livechip" id="prLiveChip" hidden></span>
         <span class="pr-cr" id="prCredits"></span>
-        <button type="button" class="pr-ib" data-act="pr-remote" aria-label="Use your phone as a remote" title="Phone Remote">${IC.phone}</button>
+        ${onPhone() ? "" : `<button type="button" class="pr-ib" data-act="pr-remote" aria-label="Use your phone as a remote" title="Phone Remote">${IC.phone}</button>`}
         <button type="button" class="pr-end" data-act="pr-end">${S.follow ? "Leave" : "End"}</button>
       </div>
       <div class="pr-mid">
@@ -135109,7 +135109,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
           : `<div class="pr-card-row"><span>Time Goal</span>${stepper(p.target, "pr-tgt", "prTgtS")}</div>`}
         <span class="pr-card-sub">${p.split === "custom" ? "Your own time for each slide" : `Each slide: ${fmt(p.target * 1000 / S.d.n)}`} · ${S.d.n} slides${p.limit && !S.sec ? ` · limit ${esc(p.limit.txt)}` : ""}</span>
         <button type="button" class="btn small pr-plan-btn pr-hero" data-act="pr-plan" aria-expanded="${S.planOpen}">${S.planOpen ? "Hide the Plan" : "Plan: Slide Times, Speakers, Sections"}</button>
-        <div class="pr-card-pair"><button type="button" class="btn small pr-plan-btn" data-act="pr-remote">${IC.phone} Use Your Phone as the Remote</button><button type="button" class="btn small pr-plan-btn" data-act="pr-friend">${IC.users} Rehearse With a Friend</button></div>
+        <div class="pr-card-pair${onPhone() ? " one" : ""}">${onPhone() ? "" : `<button type="button" class="btn small pr-plan-btn" data-act="pr-remote">${IC.phone} Use Your Phone as the Remote</button>`}<button type="button" class="btn small pr-plan-btn" data-act="pr-friend">${IC.users} Rehearse With a Friend</button></div>
         ${S.sec ? "" : bookHtml(p, "ready")}
         <label class="pr-tog"><span><b>Record Me${lk ? extrasTag() : ""}</b><em>Listen back, read what you said, and get feedback</em></span><input type="checkbox" id="prRecOn" ${S.rec ? "checked" : ""} ${canRec ? "" : "disabled"}></label>
         ${S.rec && canRec && !S.follow ? micLine(S) : ""}
@@ -135616,9 +135616,13 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       P.wait = check; P.tt = setTimeout(fin, 9000); check();
     });
   }
+  // a phone (not an iPad or tablet): its own screen is the remote, so it offers no phone remote or phone mic
+  function onPhone(){ return typeof devPhone === "function" && devPhone(); }
   function micLine(S){
     const R = RM && !RM.friend ? RM : null, ph = R && R.mic;
     if (S.phoneMic) return `<div class="pr-micline on"><span>${IC.phone} <b>Recording through your phone.</b> ${ph && ph.on ? "Its mic is on." : ph && ph.err ? esc(ph.err) : R && R.linked ? "Tap Turn On the Mic on your phone." : "Scan the code with your phone, then turn on its mic."}</span>${!R ? `<button type="button" class="btn small" data-act="pr-mic-phone">${IC.phone} Connect Your Phone</button>` : ""}${S.noMic ? "" : `<button type="button" class="link-btn" data-act="pr-mic-here">Use This Device's Mic</button>`}</div>`;
+    // on a phone, the phone is already the mic and the remote: no "use your phone" buttons
+    if (onPhone()) return S.noMic ? `<div class="pr-micline warn"><span>No microphone found on this device.</span></div>` : `<div class="pr-micline"><span>Recording with this device's mic.</span></div>`;
     return S.noMic ? `<div class="pr-micline warn"><span>No microphone found on this device.</span><button type="button" class="btn small" data-act="pr-mic-phone">${IC.phone} Use Your Phone as the Mic</button></div>`
       : `<div class="pr-micline"><span>Recording with this device's mic.</span><button type="button" class="link-btn" data-act="pr-mic-phone">Use Your Phone as the Mic</button></div>`;
   }
@@ -136636,7 +136640,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       case "pr-aplay": audioToggle(); return true;
       case "pr-coach": coach(); return true;
       case "pr-pro-stats": extrasLocked("Pace and filler words: words a minute and every um, like and so, slide by slide."); return true;
-      case "pr-remote": remoteStart(); return true;
+      case "pr-remote": if (!onPhone()) remoteStart(); return true;
       case "pr-mic-phone": phoneMicOn(STG); return true;
       case "pr-mic-here": phoneMicOff(STG); return true;
       case "pr-friend": remoteStart("friend"); return true;
