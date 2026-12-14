@@ -350,6 +350,85 @@ function pointgrey_glassWing(B, x0, x1, b, h, u, dk, wins, occ) {
   B.slate += pointgrey_cr(x0 - 4 * u, b - h - 5 * u, w + 8 * u, 5 * u, occ);
   for (k = 0; k < nx; k++) for (q = 0; q < ny; q++) { var cx = x0 + w * (k + 0.5) / nx; if (dk && !pointgrey_in(cx, occ) && hash(k * 7 + q * 3 + 1) < 0.3) { B.winLit += pointgrey_r(x0 + w * k / nx + 1.2 * u, b - h * (q + 1) / ny + 1, w / nx - 2.4 * u, h / ny - 4 * u); wins.push([x0 + w * k / nx + 2, b - h * (q + 1) / ny + 2, w / nx - 4, h / ny - 5, 1]); } } }
 
+// ---------- the buildings near the crossing (painted last in their layer, with their own colours) ----------
+// rough ashlar: a few lighter and darker blocks in courses, and the bed joints
+function pointgrey_blocks(F, x0, y0, w, h, v, rnd) { var rh = 2.2 * v, y, x;
+  for (y = y0 + rh; y < y0 + h - 1; y += rh) { F.tex += pointgrey_r(x0, y - 0.15 * v, w, 0.22 * v);
+    for (x = x0 + rnd() * 3 * v; x < x0 + w - 2 * v; x += (3.5 + rnd() * 4.5) * v) { var bw = Math.min((2.5 + rnd() * 4) * v, x0 + w - x); if (rnd() < 0.16) F.tex += pointgrey_r(x, y, bw, rh - 0.3 * v); } } }
+// A stone hall of the 1920s, like the first buildings on the mall: three storeys of paired mullioned windows in granite,
+// a crenellated entrance tower with a Tudor-arched door and an oriel over it, end bays set forward. x0 is the end nearer the mall.
+function pointgrey_oldHall(F, x0, x1, b, h, sd, dk, wins, rnd) {
+  var v = h / 60, w = Math.abs(x1 - x0), L = Math.min(x0, x1), R = Math.max(x0, x1), top = b - h, k, fl;
+  F.stone += pointgrey_r(L, top, w, h) + pointgrey_mer(L, R, top, 3.2 * v);
+  pointgrey_blocks(F, L, top, w, h, v, rnd);
+  F.HI += pointgrey_r(L, top - 0.8 * v, w, 1 * v) + pointgrey_r(L, top + 3 * v, w, 0.8 * v) + pointgrey_r(L, b - h * 0.36, w, 0.7 * v);
+  F.LO += pointgrey_r(L, top + 3.8 * v, w, 0.6 * v) + pointgrey_r(L, b - 3 * v, w, 3 * v);
+  // the end bay at the mall end, set forward: lit on its face, a shadowed return
+  var eb = 16 * v, ex = sd < 0 ? R - eb : L;
+  F.stone += pointgrey_r(ex, top - 2 * v, eb, h + 2 * v) + pointgrey_mer(ex, ex + eb, top - 2 * v, 3.2 * v);
+  pointgrey_blocks(F, ex, top - 2 * v, eb, h + 2 * v, v, rnd);
+  F.LO += pointgrey_r(sd < 0 ? ex - 1.4 * v : ex + eb, top - 2 * v, 1.4 * v, h + 2 * v);
+  F.HI += pointgrey_r(ex, top - 2.8 * v, eb, 1 * v);
+  // the entrance tower
+  var tx = sd < 0 ? R - 48 * v : L + 48 * v, tw = 24 * v, tt = top - 16 * v;
+  F.stone += pointgrey_r(tx - tw / 2, tt, tw, b - tt) + pointgrey_mer(tx - tw / 2, tx + tw / 2, tt, 3.2 * v);
+  pointgrey_blocks(F, tx - tw / 2, tt, tw, b - tt, v, rnd);
+  F.LO += pointgrey_r(tx + tw / 2 - 2.4 * v, tt, 2.4 * v, b - tt) + pointgrey_r(tx + tw / 2, top, 1.6 * v, h);
+  F.HI += pointgrey_r(tx - tw / 2, tt - 0.8 * v, tw, 1 * v) + pointgrey_r(tx - tw / 2, tt, 1.4 * v, b - tt);
+  // windows: paired lights with a mullion, a transom and a sill, on each floor
+  var bay = 11 * v;
+  for (fl = 0; fl < 3; fl++) { var wy = top + 8 * v + fl * 17 * v, wh = fl === 0 ? 9 * v : 10 * v;
+    for (var x = L + 3 * v; x < R - 8 * v; x += bay) { if (Math.abs(x + 4 * v - tx) < tw / 2 + 3 * v) continue; var ww = 8 * v;
+      var lit = dk && rnd() < 0.4; F.LO += pointgrey_r(x + 0.6 * v, wy + 0.6 * v, ww, wh); if (lit) { F.lit += pointgrey_r(x, wy, ww, wh); wins.push([x, wy, ww, wh, 0]); } else F.dark += pointgrey_r(x, wy, ww, wh);
+      F.HI += pointgrey_r(x + ww / 2 - 0.4 * v, wy, 0.8 * v, wh) + pointgrey_r(x, wy + wh * 0.32, ww, 0.6 * v) + pointgrey_r(x - 0.8 * v, wy + wh, ww + 1.6 * v, 1 * v) + pointgrey_r(x - 0.8 * v, wy - 1.4 * v, ww + 1.6 * v, 0.9 * v); } }
+  // the door: a four-centred arch in a moulded surround, and steps; an oriel of three lights over it
+  var dw = 9 * v, dh = 14 * v, dyy = b - 3 * v;
+  F.HI += pointgrey_pg(pointgrey_arch(tx, dyy, dw + 4 * v, dh + 3 * v));
+  F.dark += pointgrey_pg(pointgrey_arch(tx, dyy, dw, dh));
+  if (dk) { F.lit += pointgrey_pg(pointgrey_arch(tx, dyy, dw * 0.7, dh * 0.75)); wins.push([tx - dw * 0.35, dyy - dh * 0.75, dw * 0.7, dh * 0.75, 0]); }
+  F.HI += pointgrey_r(tx - dw, b - 3 * v, dw * 2, 1.2 * v) + pointgrey_r(tx - dw * 1.3, b - 1.6 * v, dw * 2.6, 1.2 * v);
+  var oy = tt + 14 * v, ow = 14 * v, oh = 16 * v;
+  F.stone += pointgrey_pg([[tx - ow / 2 - 1.5 * v, oy - 2 * v], [tx + ow / 2 + 1.5 * v, oy - 2 * v], [tx + ow / 2 + 1.5 * v, oy + oh + 1 * v], [tx + ow * 0.3, oy + oh + 5 * v], [tx - ow * 0.3, oy + oh + 5 * v], [tx - ow / 2 - 1.5 * v, oy + oh + 1 * v]]);
+  F.LO += pointgrey_pg([[tx - ow / 2 - 1.5 * v, oy + oh + 1 * v], [tx + ow / 2 + 1.5 * v, oy + oh + 1 * v], [tx + ow * 0.3, oy + oh + 5 * v], [tx - ow * 0.3, oy + oh + 5 * v]]);
+  if (dk) { F.lit += pointgrey_r(tx - ow / 2, oy, ow, oh); wins.push([tx - ow / 2, oy, ow, oh, 0]); } else F.dark += pointgrey_r(tx - ow / 2, oy, ow, oh);
+  for (k = 1; k < 3; k++) F.HI += pointgrey_r(tx - ow / 2 + ow * k / 3 - 0.5 * v, oy, 1 * v, oh); F.HI += pointgrey_r(tx - ow / 2, oy + oh * 0.3, ow, 0.7 * v);
+  // a plain panel under the parapet of the tower
+  F.LO += pointgrey_r(tx - 5 * v, tt + 4 * v, 10 * v, 6 * v); F.HI += pointgrey_r(tx - 4.2 * v, tt + 4.8 * v, 8.4 * v, 4.4 * v);
+  return {l: L, r: R, top: tt}; }
+// The new library across the crossing: pale stone panels with tall slot windows, a colonnade along its foot,
+// a full-height glazed drum at the corner nearest the mall, a sunshade of slats on the roof. x1 is the end nearer the mall.
+function pointgrey_newLib(F, x0, x1, b, h, sd, dk, wins, rnd) {
+  var v = h / 60, w = Math.abs(x1 - x0), L = Math.min(x0, x1), R = Math.max(x0, x1), top = b - h, k;
+  F.conc += pointgrey_r(L, top, w, h);
+  F.dark += pointgrey_r(L - 1 * v, top - 1.4 * v, w + 2 * v, 1.4 * v);
+  for (k = 1; k < 9; k++) F.LO += pointgrey_r(L, top + h * k / 9, w, 0.25 * v);
+  // two storeys of tall slot windows between the panels
+  var bay = 7 * v;
+  for (var x = L + 3 * v; x < R - 4 * v; x += bay) { var wy = top + 5 * v, wh = 30 * v;
+    var lit = dk && rnd() < 0.45; F.LO += pointgrey_r(x + 2.6 * v, wy, 0.8 * v, wh); if (lit) { F.lit += pointgrey_r(x, wy, 2.6 * v, wh); wins.push([x, wy, 2.6 * v, wh, 1]); } else F.dark += pointgrey_r(x, wy, 2.6 * v, wh);
+    F.HI += pointgrey_r(x, wy + wh * 0.5, 2.6 * v, 0.6 * v); }
+  F.HI += pointgrey_r(L, top + 38 * v, w, 1 * v);
+  // the colonnade: a recessed glazed ground floor behind slender columns under a deep slab
+  F.glass += pointgrey_r(L, top + 41 * v, w, h - 41 * v);
+  F.LO += pointgrey_r(L, top + 41 * v, w, 3 * v);
+  for (k = 0; k < w / (14 * v); k++) { var gx = L + k * 14 * v; F.dark += pointgrey_r(gx + 6 * v, top + 41 * v, 0.6 * v, h - 41 * v); if (dk && rnd() < 0.5) { F.lit += pointgrey_r(gx + 1 * v, top + 45 * v, 12 * v, h - 46 * v); wins.push([gx + 1 * v, top + 45 * v, 12 * v, h - 46 * v, 3]); } }
+  for (k = 0; k < w / (7 * v); k++) { var px = L + k * 7 * v + 2 * v; F.conc += pointgrey_r(px, top + 41 * v, 1.4 * v, h - 41 * v); F.LO += pointgrey_r(px + 1.4 * v, top + 44 * v, 1 * v, h - 44 * v); }
+  F.conc += pointgrey_r(L, top + 39 * v, w, 3 * v);
+  // the glazed drum at the corner, rising above the roof, with its floor bands and mullions
+  var rx = sd < 0 ? R - 2 * v : L + 2 * v, rr = 14 * v, rt = top - 10 * v, ry = rr * 0.18, n = 14;
+  var drum = []; for (k = 0; k <= 16; k++) { var a = Math.PI + k / 16 * Math.PI; drum.push([rx + Math.cos(a) * rr, rt + Math.sin(a) * ry]); }
+  for (k = 16; k >= 0; k--) { var a2 = Math.PI + k / 16 * Math.PI; drum.push([rx + Math.cos(a2) * rr, b - Math.sin(a2) * ry]); }
+  F.glass += pointgrey_pg(drum);
+  if (dk) for (k = 0; k < 4; k++) { if (k === 1) continue; var ly = rt + 6 * v + k * (b - rt - 4 * v) / 4, lh = (b - rt - 4 * v) / 4 - 4 * v; F.lit += pointgrey_r(rx - rr * (0.5 + k * 0.08), ly, rr * (0.9 + k * 0.12), lh); wins.push([rx - rr * 0.5, ly, rr, lh, 1]); }
+  for (k = 1; k < n; k++) { var f = -Math.cos(k / n * Math.PI); F.dark += pointgrey_r(rx + f * rr - 0.3 * v, rt, 0.6 * v, b - rt); }
+  for (k = 0; k < 4; k++) { var by = rt + 4 * v + k * (b - rt - 4 * v) / 4; F.conc += pointgrey_r(rx - rr, by, rr * 2, 1.4 * v); }
+  F.HI += pointgrey_pg([[rx - rr * 0.6, rt], [rx - rr * 0.35, rt], [rx - rr * 0.5, b], [rx - rr * 0.75, b]]);
+  F.conc += pointgrey_e(rx, rt, rr + 1.4 * v, ry + 1 * v); F.dark += pointgrey_r(rx - rr - 1.4 * v, rt - 1.6 * v, rr * 2 + 2.8 * v, 1.6 * v);
+  // the roof's sunshade
+  var sx0 = sd < 0 ? L + 6 * v : L + 22 * v, sw = Math.min(w * 0.5, 50 * v); F.dark += pointgrey_r(sx0, top - 6 * v, sw, 0.8 * v);
+  for (k = 0; k <= sw / (3 * v); k++) F.dark += pointgrey_r(sx0 + k * 3 * v, top - 6 * v, 0.6 * v, 6 * v);
+  return {l: L, r: R, top: rt}; }
+
 // ---------- palette ----------
 var pointgrey_C = {
   L: {glow: 'rgba(255,250,232,0.65)', haze: 'rgba(255,255,255,0.6)', cloud: 'rgba(255,255,255,0.92)', cloudSh: 'rgba(196,214,232,0.75)', star: '#FFFFFF', moon: '#FFFFFF', mare: 'rgba(0,0,0,0)',
@@ -362,6 +441,7 @@ var pointgrey_C = {
     bush: '#3E6A37', rose: '#C8323A', flagW: '#FFFFFF', pole: '#3A3F48',
     conc: '#CFCAC0', glass: '#9CBFD5', zinc: '#A6B0BA', slate: '#5A6370', stone: '#CDC5B3', win: '#3D4D61', winLit: '#3D4D61', glassD: '#7EA2BE', lead: 'rgba(200,214,226,0.35)',
     ivy: '#4C7838', ivyLit: '#79A44F', deep: '#5C5447', LO: 'rgba(60,46,28,0.15)', LO2: 'rgba(30,24,16,0.3)', HI: 'rgba(255,255,248,0.3)', trace: '#E8E2D3',
+    fStone: '#C9C0AC', fConc: '#E2DDD2', fGlass: '#8FB4CC', fDark: '#3A4A5E', fLit: '#3A4A5E', fLO: 'rgba(60,46,28,0.16)', fHI: 'rgba(255,255,248,0.4)',
     tconc: '#CAC5BB', tshade: 'rgba(40,40,50,0.2)', tdark: '#4C4A47', bronze: '#9C7B3C', clock: '#F8F4E8', hands: '#2A2E36',
     shadow: 'rgba(28,52,18,0.22)', leafA: '#C2402C', leafB: '#E8A23A', fshade: '#A59B88', fstone: '#D3CBB9', fwater: '#7EB9D6', fHi: 'rgba(255,255,255,0.6)', spray: 'rgba(255,255,255,0.9)',
     cairn: '#C93A2E', cHi: 'rgba(255,255,255,0.22)', cpaint: '#F3C433', wood: '#9A6B43',
@@ -377,6 +457,7 @@ var pointgrey_C = {
     bush: '#13261A', rose: '#7A2A34', flagW: '#C8C8D0', pole: '#14171F',
     conc: '#555966', glass: '#253A5E', zinc: '#3C4454', slate: '#1A1D26', stone: '#5A5764', win: '#252B40', winLit: '#F2B866', glassD: '#1B2B48', lead: 'rgba(60,40,20,0.35)',
     ivy: '#1A2C22', ivyLit: '#2A4232', deep: '#232129', LO: 'rgba(0,0,12,0.2)', LO2: 'rgba(0,0,10,0.34)', HI: 'rgba(170,180,230,0.1)', trace: '#74707E',
+    fStone: '#55525E', fConc: '#62656F', fGlass: '#24385A', fDark: '#20263A', fLit: '#F2B866', fLO: 'rgba(0,0,12,0.22)', fHI: 'rgba(170,180,230,0.12)',
     tconc: '#545866', tshade: 'rgba(0,0,12,0.25)', tdark: '#1C1E27', bronze: '#6A5232', clock: '#FFF0C4', hands: '#1A1A22',
     shadow: 'rgba(0,6,2,0.3)', leafA: '#6A2A28', leafB: '#7A5A2C', fshade: '#373A46', fstone: '#4E5260', fwater: '#1F3B60', fHi: 'rgba(170,200,255,0.3)', spray: 'rgba(200,220,255,0.6)',
     cairn: '#7A2A28', cHi: 'rgba(255,255,255,0.07)', cpaint: '#8A7030', wood: '#3E2E24',
@@ -488,6 +569,14 @@ SCENES.pointgrey = function (W, H, dk, rnd) {
   var pl = ''; for (k = 1; k < 34; k++) { var yy = yOf(1 / (1 + k * 0.26)); pl += seg(cx - hw(yy), yy, cx + hw(yy), yy); }
   for (k = -2; k <= 2; k++) pl += seg(cx + k * W * 0.0035, gy, cx + k * hw(H + 30) * 0.42, H + 30);
   stk(mid, 's', pl, C.pathLine, 1);
+  // the crossing: a path at right angles to the mall, through a round paved plaza with the fountain in its middle
+  var tf = ph ? 0.36 : 0.4, fy = yOf(tf), frx = hw(fy) * 1.25, fry = frx * 0.24, cy0 = yOf(tf - (ph ? 0.025 : 0.03)), cy1 = yOf(tf + (ph ? 0.03 : 0.035));
+  m.curb += pointgrey_r(-20, cy0 - 2, W + 40, cy1 - cy0 + 4) + pointgrey_e(cx, fy + fry * 0.2, frx * 1.75 + 3, fry * 2 + 2);
+  m.path += pointgrey_r(-20, cy0, W + 40, cy1 - cy0) + pointgrey_e(cx, fy + fry * 0.2, frx * 1.75, fry * 2);
+  var cpl = seg(-20, (cy0 + cy1) / 2, W + 20, (cy0 + cy1) / 2);
+  for (k = -14; k <= 14; k++) { var jx = cx + k * W * 0.045, xa = cx + (jx - cx) * (cy0 - gy) / (fy - gy), xb = cx + (jx - cx) * (cy1 - gy) / (fy - gy); if (Math.abs(jx - cx) > frx * 1.6) cpl += seg(xa, cy0, xb, cy1); }
+  cpl += 'M' + PT(cx - frx * 1.5, fy + fry * 0.2) + ' a' + n1(frx * 1.5) + ' ' + n1(fry * 1.7) + ' 0 1 1 ' + n1(frx * 3) + ' 0 a' + n1(frx * 1.5) + ' ' + n1(fry * 1.7) + ' 0 1 1 ' + n1(-frx * 3) + ' 0 ';
+  stk(mid, 's', cpl, C.pathLine, 1);
   // the lookout at the end of the mall: a paved half-circle behind a balustrade, rose beds either side, the flagpole
   var lr = W * (ph ? 0.12 : 0.065), lry = H * 0.012, bal = '';
   m.curb += pointgrey_e(cx, gy + 1, lr, lry);
@@ -509,9 +598,13 @@ SCENES.pointgrey = function (W, H, dk, rnd) {
   var gx0 = lx + (56 + 106) * lu - 24 * lu, libOcc = [[lx - (56 + 106) * lu, lx + (56 + 106) * lu]];
   pointgrey_glassWing(m, gx0, W + 20, lbY, 96 * lu, lu, dk, wins, libOcc);
   var lib = pointgrey_library(m, lx, lbY, lu, dk, wins, rnd);
+  var F = {stone: '', tex: '', conc: '', glass: '', dark: '', lit: '', LO: '', HI: ''}, fbY = yOf(tf - (ph ? 0.035 : 0.042)), fbH = (H - gy) * (ph ? 0.2 : 0.3);
+  var nlib = pointgrey_newLib(F, ph ? -W * 0.2 : -W * 0.04, ph ? W * 0.2 : W * 0.235, fbY, fbH, -1, dk, wins, rnd);
+  var ohall = pointgrey_oldHall(F, ph ? W * 0.84 : W * 0.765, ph ? W * 1.3 : W * 1.05, fbY, fbH, 1, dk, wins, rnd);
   M.push([m.fir, C.fir], [m.firLit, C.firLit], [m.lawnFar, C.lawnFar], [m.lawn, C.lawn], [m.grass, C.grass], [m.curb, C.curb], [m.path, C.path], [m.bush, C.bush], [m.flagW, C.flagW], [m.rose, C.rose],
-    [m.conc, C.conc], [m.glass, C.glass], [m.zinc, C.zinc], [m.slate, C.slate], [m.stone, C.stone], [m.win, C.win], [m.winLit, C.winLit], [m.glassD, C.glassD], [m.lead, C.lead],
-    [m.ivy, C.ivy], [m.ivyLit, C.ivyLit], [m.deep, C.deep], [m.LO, C.LO], [m.LO2, C.LO2], [m.HI, C.HI], [m.trace, C.trace]);
+    [m.conc, C.conc], [m.glass, C.glass], [m.zinc, C.zinc], [m.slate, C.slate], [m.stone, C.stone], [m.win, C.win], [m.winLit, C.winLit], [m.glassD, C.glassD],
+    [m.ivy, C.ivy], [m.ivyLit, C.ivyLit], [m.deep, C.deep], [m.LO + m.LO2, C.LO], [m.HI + m.lead, C.HI], [m.trace, C.trace],
+    [F.stone, C.fStone], [F.tex, C.fLO], [F.conc, C.fConc], [F.glass, C.fGlass], [F.dark, C.fDark], [F.lit, C.fLit], [F.LO, C.fLO], [F.HI, C.fHI]);
   pointgrey_paint(mid, M);
 
   // ---- the near ground: the clock tower, the fountain, red oaks down both sides with lamps, students on the grass, a painted cairn, benches, roses
@@ -538,7 +631,7 @@ SCENES.pointgrey = function (W, H, dk, rnd) {
   var oN = {trunk: '', tdark: '', crown: '', lite: '', dark: '', gold: ''}, oF = {trunk: '', tdark: '', crown: '', lite: '', dark: '', gold: ''}, oaks = [], lamps = [];
   var rowT = []; for (k = 0; k < 15; k++) { var tz = 1 / (1 + (k + (ph ? 0.9 : 0.75)) * 0.55); if (tz > 0.04) rowT.push(tz); }
   rowT.forEach(function (t, j) { [-1, 1].forEach(function (sd) { var yy = yOf(t), off = hw(yy) + W * (ph ? 0.06 : 0.04) * t + 8 * t, xx = cx + sd * off, s = (ph ? 140 : 200) * S * t;
-    if (t < (ph ? 0.3 : 0.32) && t > 0.07) return;      // the buildings stand here
+    if ((t < (ph ? 0.3 : 0.32) && t > 0.07) || Math.abs(t - tf) < 0.05) return;      // the buildings stand here, and the crossing
     var o2 = t > 0.42 ? oN : oF; oaks.push(pointgrey_oak(xx, yy, s, rnd, o2, t < 0.3));
     n.shadow += pointgrey_e(xx + sd * s * 0.1 + s * 0.12, yy + 1, s * 0.5, s * 0.075);
     var ly = yOf(t * 0.88); lamps.push(pointgrey_lamp(cx + sd * (hw(ly) + 3 * t), ly, (ph ? 70 : 95) * S * t * 0.88, sd, n));
@@ -578,7 +671,7 @@ SCENES.pointgrey = function (W, H, dk, rnd) {
   if (ANIM) {
     ANIM.C = C; ANIM.S = S; ANIM.hz = hz; ANIM.gy = gy; ANIM.ph = ph; ANIM.clock = clock; ANIM.flag = flag; ANIM.wins = wins; ANIM.lamps = lamps; ANIM.oaks = oaks;
     ANIM.mall = {cx: cx, gy: gy, H: H, w0: W * 0.012, w1: W * (ph ? 0.3 : 0.17)}; ANIM.ships = ships;
-    ANIM.tower = [ctX, ctY - ctH, ctW]; ANIM.fountain = {x: cx, y: fy, rx: frx, ry: fry, u: fu}; ANIM.lib = lib; ANIM.drum = drm;
+    ANIM.tower = [ctX, ctY - ctH, ctW]; ANIM.fountain = {x: cx, y: fy, rx: frx, ry: fry, u: fu}; ANIM.lib = lib; ANIM.drum = drm; ANIM.cross = {y0: cy0, y1: cy1};
   }
   return {sky: sky, far: far, refl: bg, mid: mid, near: near, band: {top: hz, bg: sea}};
 };

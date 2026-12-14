@@ -66,6 +66,11 @@ ENGINES.pointgrey = function (A, v, dk) {
   var people = []; for (i = 0; i < (ph ? 7 : 11); i++) people.push(student(0.08 + Math.random() * 1));
   function personXY(p) { var b = Math.max(0, 1 - Math.abs(p.t - ft) / 0.08), bb = pointgrey_ease(b), ln = p.lane + (p.lane < 0 ? -1 : 1) * Math.max(0, 1.5 - Math.abs(p.lane)) * bb;
     var y = yOf(p.t); return [M.cx + ln * hw(p.t), y]; }
+  // people walking along the crossing, left and right through the fountain's plaza
+  var X = A.cross, crossers = [];
+  function crosser(fresh) { var p = student(0.5), d = Math.random() < 0.5 ? 1 : -1; p.y = X.y0 + (X.y1 - X.y0) * (0.25 + Math.random() * 0.6); p.t = (p.y - gy) / (H - gy); p.dir = d;
+    p.x = fresh ? Math.random() * W : (d > 0 ? -30 : W + 30); p.vx = d * (p.bike ? 60 : 24) * S * (0.8 + Math.random() * 0.4) * (ph ? 0.7 : 1); return p; }
+  if (X) for (i = 0; i < (ph ? 2 : 4); i++) crossers.push(crosser(true));
   // crows, flying over and on the lawn
   var flyers = [], nextFly = 2;
   var lawnCrows = [{x: W * (ph ? 0.2 : 0.3), t: 0.78, d: 1, hop: 0, next: 3}, {x: W * (ph ? 0.78 : 0.68), t: 0.86, d: -1, hop: 0, next: 6}];
@@ -83,6 +88,7 @@ ENGINES.pointgrey = function (A, v, dk) {
       var T = t - T0;
       clouds.forEach(function (c) { c.x += c.v * dt * f.s; if (c.x > W + 200) c.x = -200; });
       people.forEach(function (p, j) { p.t += p.dir * p.v * p.t * p.t * dt * f.s * (ph ? 1.2 : 1); p.ph += dt * f.s * (p.bike ? 6 : 7); if (p.t > 1.2 || p.t < 0.045) people[j] = student(); });
+      crossers.forEach(function (p, j) { p.x += p.vx * dt * f.s; p.ph += dt * f.s * (p.bike ? 6 : 7); if (p.x < -40 || p.x > W + 40) crossers[j] = crosser(false); });
       leaves.forEach(function (l, j) { if (l.rest) { l.rest += dt; if (l.rest > 6) leaves[j] = newLeaf(false); return; } l.a = Math.min(1, l.a + dt); l.y += l.vy * dt * f.s; l.x += (Math.sin(t * 1.3 + l.ph) * 14 + 4) * dt * f.a; if (l.y >= l.land) l.rest = 0.01; });
       if (t > nextFly) { nextFly = t + 6 + Math.random() * 8; var n = 1 + Math.floor(Math.random() * 3); for (i = 0; i < n; i++) { var fl = flyer(false); fl.x -= fl.d * i * 26; fl.y += i * 8; flyers.push(fl); } }
       flyers.forEach(function (b) { b.x += b.vx * dt * f.s; b.y += b.vy * dt * f.s; b.vy *= Math.pow(0.6, dt); b.ph += dt * 9; }); flyers = flyers.filter(function (b) { return b.x > -60 && b.x < W + 60 && b.y > -60; });
@@ -128,6 +134,8 @@ ENGINES.pointgrey = function (A, v, dk) {
         c.save(); c.globalAlpha = Math.min(1, (p.t - 0.045) * 30); c.fillStyle = dk ? 'rgba(0,0,0,0.3)' : 'rgba(40,40,30,0.16)'; c.beginPath(); c.ellipse(xy[0], xy[1], s * 0.16, s * 0.035, 0, 0, 7); c.fill();
         c.translate(xy[0], xy[1] - bob); if (p.lane > 0 && !away) c.scale(-1, 1); pointgrey_person(c, s, p, p.ph, away, dk); c.restore(); };
       order.forEach(function (p) { if (p.t < ft + 0.02) drawP(ca, p); });
+      crossers.forEach(function (p) { var s = (ph ? 62 : 76) * S * p.t, bob = p.bike ? 0 : Math.abs(Math.sin(p.ph)) * s * 0.012; ca.save(); ca.fillStyle = dk ? 'rgba(0,0,0,0.3)' : 'rgba(40,40,30,0.16)'; ca.beginPath(); ca.ellipse(p.x, p.y, s * 0.16, s * 0.035, 0, 0, 7); ca.fill();
+        ca.translate(p.x, p.y - bob); if (p.dir < 0) ca.scale(-1, 1); pointgrey_person(ca, s, p, p.ph, false, dk); ca.restore(); });
       order.forEach(function (p) { if (p.t >= ft + 0.02) drawP(cb, p); });
       // the fountain: its spray, droplets and rings on the water
       ripples.forEach(function (r) { var u = r.age / 2.2; cb.strokeStyle = (dk ? 'rgba(160,200,255,' : 'rgba(255,255,255,') + (0.5 * (1 - u)) + ')'; cb.lineWidth = 1; cb.beginPath(); cb.ellipse(r.x, r.y, (3 + u * 18) * F.u, (3 + u * 18) * F.u * 0.24, 0, 0, 7); cb.stroke(); });
