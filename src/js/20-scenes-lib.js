@@ -14284,7 +14284,7 @@ SCENES.pointgrey = function (W, H, dk, rnd) {
     m.grass += pointgrey_pg([[gxx - gs * 0.6, gyy], [gxx - gs * 0.2, gyy - gs * 1.6], [gxx, gyy - gs * 0.4], [gxx + gs * 0.3, gyy - gs * 1.9], [gxx + gs * 0.6, gyy]]); }
   // the mall: curbs, paving, joints, and a path across to the library
   // two walks either side of a lawn median, as the real mall runs
-  var mw = function (yy) { return hw(yy) * 0.36; }, Y1 = H + 30, G0 = gy + H * (ph ? 0.014 : 0.016) * 1.6 - 1;
+  var mw = function (yy) { return hw(yy) * 0.36; }, Y1 = H + 30, G0 = gy + H * (ph ? 0.014 : 0.016) * 0.95 - 1;
   [-1, 1].forEach(function (sd) {
     m.curb += pointgrey_pg([[cx + sd * (mw(G0) - 1.5), G0], [cx + sd * (hw(G0) + 3), G0], [cx + sd * hw(Y1) * 1.06, Y1], [cx + sd * mw(Y1) * 0.94, Y1]]);
     m.sett += pointgrey_pg([[cx + sd * mw(G0), G0], [cx + sd * hw(G0), G0], [cx + sd * hw(Y1), Y1], [cx + sd * mw(Y1), Y1]]);
@@ -14292,10 +14292,10 @@ SCENES.pointgrey = function (W, H, dk, rnd) {
     m.path += pointgrey_pg([[cx + sd * hw(G0) * 0.95, G0], [cx + sd * hw(G0), G0], [cx + sd * hw(Y1), Y1], [cx + sd * hw(Y1) * 0.955, Y1]]) + pointgrey_pg([[cx + sd * mw(G0), G0], [cx + sd * mw(G0) * 1.1, G0], [cx + sd * mw(Y1) * 1.1, Y1], [cx + sd * mw(Y1), Y1]]); });
   // the lawn strip in panels, as on the real mall: a straight cross path of pale concrete between each panel, carried on
   // across both walks, and in each panel one diagonal path, all leaning the same way, from the left walk to the right
-  var zt = []; for (k = 0; k < 14; k++) { var zz = 1 / (1 + (k + 0.15) * 0.7); if (yOf(zz) > G0 + 3) zt.push(zz); }
+  var zt = []; for (k = 0; k < 14; k++) { var zz = 1 / (1 + (k + 0.15) * 1.1); if (zz > (ph ? 0.16 : 0.15)) zt.push(zz); }
   var band = function (t) { return Math.max(0.7, (H - gy) * t * 0.016); }, tfx = ph ? 0.36 : 0.4;
   zt.forEach(function (t) { if (Math.abs(t - tfx) < 0.075) return; var y = yOf(t), th = band(t); m.path += pointgrey_pg([[cx - hw(y - th), y - th], [cx + hw(y - th), y - th], [cx + hw(y), y], [cx - hw(y), y]]); });
-  for (k = 0; k + 1 < zt.length; k++) { var ta = zt[k], tb = zt[k + 1]; if (ta > tfx - 0.02 && tb < tfx + 0.075) continue;
+  for (k = 0; k + 1 < zt.length; k++) { var ta = zt[k], tb = zt[k + 1]; if (ta > tfx - 0.02 && tb < tfx + 0.05) continue;
     var ya = yOf(ta) - band(ta), yb = yOf(tb), tha = band(ta) * 1.1, thb = band(tb) * 1.1;
     m.path += pointgrey_pg([[cx - mw(ya), ya - tha], [cx + mw(yb), yb], [cx + mw(yb), yb + thb], [cx - mw(ya), ya]]); }
   var lbT = ph ? 0.11 : 0.1, lbY = yOf(lbT), lx = ph ? W * 0.78 : W * 0.77, lu = (ph ? 0.72 : 1) * S;
@@ -14324,14 +14324,14 @@ SCENES.pointgrey = function (W, H, dk, rnd) {
   // the view left open on the axis; formal hedged rose beds either side of the circle
   var lr = W * (ph ? 0.13 : 0.075), lry = H * (ph ? 0.014 : 0.016), pcy = gy + lry * 0.55, rq = S * (ph ? 0.85 : 1);
   // a square of pale paving set out in a grid, a round lawn in its middle for the flagpole; a stone balustrade on its far side
-  var pT = pcy - lry * 0.75, pB = pcy + lry * 1.05, pwT = lr * 0.92, pwB = lr * 1.04, pw = function (y) { return pwT + (pwB - pwT) * (y - pT) / (pB - pT); };
+  var pT = pcy - lry * 0.3, pB = pcy + lry * 0.4, pwT = lr * 0.97, pwB = lr * 1.01, pw = function (y) { return pwT + (pwB - pwT) * (y - pT) / (pB - pT); };
   var yRail = function () { return pT - 5 * rq; };
   var hole = function (x, y, rx, ry) { return 'M' + PT(x - rx, y) + ' a' + n1(rx) + ' ' + n1(ry) + ' 0 1 0 ' + n1(2 * rx) + ' 0 a' + n1(rx) + ' ' + n1(ry) + ' 0 1 0 ' + n1(-2 * rx) + ' 0 Z '; };
-  var glr = lr * 0.34, gly = lry * 0.42;
+  var glr = lr * 0.3, gly = lry * 0.17;
   m.curb += pointgrey_pg([[cx - pwT - 2, pT - 1.5], [cx + pwT + 2, pT - 1.5], [cx + pwB + 2, pB + 1.5], [cx - pwB - 2, pB + 1.5]]) + hole(cx, pcy, glr - 0.5, gly - 0.5);
   m.path += pointgrey_pg([[cx - pwT, pT], [cx + pwT, pT], [cx + pwB, pB], [cx - pwB, pB]]) + hole(cx, pcy, glr + 2, gly + 1.2);
   var ppl = '';
-  for (k = 1; k < 7; k++) { var yy2 = pT + (pB - pT) * k / 7; ppl += seg(cx - pw(yy2), yy2, cx - glr - 2, yy2) + seg(cx + glr + 2, yy2, cx + pw(yy2), yy2); }
+  for (k = 1; k < 3; k++) { var yy2 = pT + (pB - pT) * k / 3; ppl += seg(cx - pw(yy2), yy2, cx - glr - 2, yy2) + seg(cx + glr + 2, yy2, cx + pw(yy2), yy2); }
   for (k = -9; k <= 9; k++) { var f2 = k / 9.5, xa2 = cx + f2 * pwT, xb2 = cx + f2 * pwB; if (Math.abs(k) < 4) { var xat = function (y) { return xa2 + (xb2 - xa2) * (y - pT) / (pB - pT); }, yc0 = pcy - gly - 2.5, yc1 = pcy + gly + 2.5; ppl += seg(xa2, pT, xat(yc0), yc0) + seg(xat(yc1), yc1, xb2, pB); } else ppl += seg(xa2, pT, xb2, pB); }
   ppl += 'M' + PT(cx - glr - 4, pcy) + ' a' + n1(glr + 4) + ' ' + n1(gly + 2.4) + ' 0 1 1 ' + n1(2 * glr + 8) + ' 0 a' + n1(glr + 4) + ' ' + n1(gly + 2.4) + ' 0 1 1 ' + n1(-2 * glr - 8) + ' 0 ';
   stk(mid, 's', ppl, C.pathLine, 1);
@@ -14427,9 +14427,9 @@ SCENES.pointgrey = function (W, H, dk, rnd) {
       n.wood += pointgrey_r(bxx - 22 * bs, byy - 12 * bs, 44 * bs, 3 * bs) + pointgrey_r(bxx - 22 * bs, byy - 20 * bs, 44 * bs, 2.6 * bs) + pointgrey_r(bxx - 22 * bs, byy - 24.5 * bs, 44 * bs, 2.6 * bs);
       n.post += pointgrey_r(bxx - 20 * bs, byy - 12 * bs, 2.2 * bs, 12 * bs) + pointgrey_r(bxx + 18 * bs, byy - 12 * bs, 2.2 * bs, 12 * bs) + pointgrey_r(bxx - 20 * bs + sd * 1.5 * bs, byy - 25 * bs, 2 * bs, 13 * bs) + pointgrey_r(bxx + 18 * bs + sd * 1.5 * bs, byy - 25 * bs, 2 * bs, 13 * bs); } }); });
   // at the flagpole plaza: lamps either side of its mouth, benches round its edge, urns of flowers on the balustrade's ends
-  var pmY = pcy + lry * 1.15;
+  var pmY = pB + lry * 0.1;
   [-1, 1].forEach(function (sd) { lamps.push(pointgrey_lamp(cx + sd * (hw(pmY) + 4 * rq), pmY, 30 * rq, sd, n));
-    [0.62, 0.86].forEach(function (f) { var a = Math.PI / 2 - sd * f * 1.1, bxx = cx + Math.cos(a) * lr * 0.93, byy = pcy + Math.sin(a) * lry * 0.93 - lry * 0.15, bs = rq * 0.42;
+    [0.62, 0.86].forEach(function (f) { var a = Math.PI / 2 - sd * f * 1.1, bxx = cx + Math.cos(a) * lr * 0.93, byy = pcy + Math.sin(a) * lry * 0.3, bs = rq * 0.42;
       if (Math.abs(bxx - cx) < hw(byy) + 6 * rq) return;
       n.shadow += pointgrey_e(bxx, byy + 0.5, 20 * bs, 2.4 * bs);
       n.wood += pointgrey_r(bxx - 18 * bs, byy - 10 * bs, 36 * bs, 2.6 * bs) + pointgrey_r(bxx - 18 * bs, byy - 17 * bs, 36 * bs, 2.2 * bs) + pointgrey_r(bxx - 18 * bs, byy - 21 * bs, 36 * bs, 2.2 * bs);
