@@ -3540,6 +3540,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         ${hlTop ? "" : hlBtn}
       </div>
       ${free || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
+      ${free || !window.SBREPLAY || !SBREPLAY.readerBar ? "" : SBREPLAY.readerBar(fid)}
       <div class="pdr-main"><div class="pdr-pages" id="pdrPages" tabindex="0" aria-label="Pages"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span> Opening ${esc(f.name)}…</p></div><aside class="pdr-side" id="pdrSide" hidden></aside></div>
     </div>`);
     const my = R;
@@ -3548,7 +3549,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       if (ofc) {
         const doc = officeDoc(await OFFICE.render(bytes, rev.name || f.name));
         if (R !== my) { doc.destroy(); return; }
-        R.doc = doc; layout(); counts(); return;
+        R.doc = doc; layout(); counts(); pageOn(); return;
       }
       await loadPdfJs();
       let doc = null, pw = "";
@@ -3563,7 +3564,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         }
       }
       if (R !== my) { try { doc.destroy(); } catch (e) {} return; }
-      R.doc = doc; R.pw = !!pw; layout(); counts();
+      R.doc = doc; R.pw = !!pw; layout(); counts(); pageOn();
     } catch (e) {
       if (R !== my) return;
       // the same short, specific messages as the plain viewer (01-notes officeView)
@@ -3880,15 +3881,21 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const tabEl = pg.el.previousElementSibling, top = (tabEl && tabEl.classList.contains("pdr-tab") ? tabEl : pg.el).offsetTop - 12; box.scrollTo({top, behavior: instant || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
     R.going = {top, until: Date.now() + 1200};   // while the scroll travels there, the page number stays on where it's going
     R.cur = n; const inp = $("#pdrPg"); if (inp) inp.value = String(n);
-    keepPage(R.rev, n); taskSeen();
+    keepPage(R.rev, n); taskSeen(); pageOn();
     draw(n);
+  }
+  // the page on screen: the lecture playing with the slides follows it, and a lecture being recorded keeps it
+  function pageOn(){
+    if (!R || !R.doc) return;
+    try { if (window.SBREPLAY && SBREPLAY.readerPage) SBREPLAY.readerPage(R.fid, R.cur); } catch (e) {}
+    try { if (window.SBLEC && SBLEC.turn) SBLEC.turn(R.fid, R.cur); } catch (e) {}
   }
   function trackPage(){
     const box = $("#pdrPages"); if (!box || !R || !R.pages.length) return;
     if (R.going) { if (Math.abs(box.scrollTop - R.going.top) > 3 && Date.now() < R.going.until && box.scrollTop < box.scrollHeight - box.clientHeight - 2) return; R.going = null; }
     const top = box.scrollTop + box.clientHeight * 0.3;
     let cur = 1; for (const p of R.pages) { if (p.el.offsetTop <= top) cur = p.n; else break; }
-    if (cur !== R.cur) { R.cur = cur; const inp = $("#pdrPg"); if (inp && document.activeElement !== inp) inp.value = String(cur); }
+    if (cur !== R.cur) { R.cur = cur; const inp = $("#pdrPg"); if (inp && document.activeElement !== inp) inp.value = String(cur); pageOn(); }
     keepPage(R.rev, R.cur); taskSeen();
   }
 
@@ -4809,7 +4816,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     parts: id => dTx(["parts"], "readonly", t => { const out = []; const r = t.objectStore("parts").openCursor(range(id)); r.onsuccess = () => { const c = r.result; if (!c) return; out.push([String(c.key).slice(id.length + 1), c.value]); c.continue(); }; D._p = out; }).then(() => D._p || []),
     del: id => dTx(["meta", "parts"], "readwrite", t => { t.objectStore("meta").delete(id); t.objectStore("parts").delete(range(id)); }).catch(() => {})
   };
-  const draftMeta = R => ({id: R.draftId, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
+  const draftMeta = R => ({id: R.draftId, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, turns: turnsKept(R), tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
   let draftT = 0;
   const draftSoon = () => { clearTimeout(draftT); draftT = setTimeout(() => { if (REC && REC.draftId) D.meta(draftMeta(REC)).then(loadDrafts); }, 600); };
   const loadDrafts = () => D.list().then(l => { DRAFTS = l.filter(d => !(REC && REC.draftId === d.id)).sort((a, b) => b.at - a.at); if (ui.tab === "courses" && ui.courseId) render(); });
@@ -4826,7 +4833,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (!segs.length || m.cutEnd != null) { cut = cutter(blob.type); try { for (const ch of chunks) { cut.feed(new Uint8Array(await ch.arrayBuffer())); if (cut.state === "bad") break; } } catch (e) {} }
     if (REC && REC.view !== "setup" && REC.view !== "done") { sheet(); return; }
     REC = {view: "review", draftId: id, cid: m.cid, fixed: !!courseOf(m.cid), title: m.title || titleFor(m.cid), blob, url: URL.createObjectURL(blob), dur: m.dur || 0, mime: m.mime, t0: m.at,
-      segs, cut, cutEnd: m.cutEnd != null ? m.cutEnd : null, text: m.text || "", by: m.by || "", marks: m.marks || [], typed: Array.isArray(m.typed) ? m.typed : [], segAt: Array.isArray(m.segAt) ? m.segAt : [], tp: Array.isArray(m.tp) ? m.tp : [], tpLive: !!m.tpLive, pieces: [], chunks: [], keep: !!caps.assets || sbActive() || !!DESK};
+      segs, cut, cutEnd: m.cutEnd != null ? m.cutEnd : null, text: m.text || "", by: m.by || "", marks: m.marks || [], typed: Array.isArray(m.typed) ? m.typed : [], segAt: Array.isArray(m.segAt) ? m.segAt : [], turns: m.turns && typeof m.turns === "object" ? m.turns : {}, tp: Array.isArray(m.tp) ? m.tp : [], tpLive: !!m.tpLive, pieces: [], chunks: [], keep: !!caps.assets || sbActive() || !!DESK};
     lecParts(REC);
     DRAFTS = DRAFTS.filter(d => d.id !== id);
     if (dlg.open) dlg.close();
@@ -4914,6 +4921,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const d = e.data; R.feedQ = R.feedQ.then(() => d.arrayBuffer()).then(b => cutFed(R, new Uint8Array(b))).catch(() => cutFailed(R));
     } };
     R.mr.start(sliceMs());
+    R.turns = {};
+    // a file open in the reader as recording starts: its page is the slide being talked about from the start
+    try { const rr = P.reader && P.reader(); if (rr && rr.doc) lecTurn(rr.fid, rr.cur); } catch (e) {}
     if (REC.free && REC.counted && !REC.saidFree) { REC.saidFree = true; PLAN.freeUsed("lecture"); }
     REC.segTimer = setInterval(() => { if (!REC || REC.view !== "rec" || REC.pauseAt || !REC.seg) return; try { REC.seg.stop(); } catch (e) {} segOn(REC); }, SEG_MS);
     meter(); captionsOn();
@@ -4924,6 +4934,17 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   // the recording is kept by default wherever it can be (signed in, the desktop app, or a connected Google Drive or OneDrive)
   const canKeep = () => !!caps.assets || sbActive() || !!DESK || !!(window.SBCLOUD && SBCLOUD.choices && SBCLOUD.choices().length);
   const elapsed = () => !REC || !REC.t0 ? 0 : (REC.pauseAt || REC.tEnd || Date.now()) - REC.t0 - REC.pausedMs;
+  // The pages turned in the reader while recording: [[ms, page index], ...] per file, saved with the lecture (lec.turns) so each
+  // slide plays exactly what was said while it was on screen, with nothing to match
+  function lecTurn(fid, page){
+    const R = REC; if (!R || R.view !== "rec" || R.uploaded || !R.turns || !state.files[fid]) return;
+    const T = R.turns[fid] || (Object.keys(R.turns).length < 12 ? (R.turns[fid] = []) : null), i = Math.round(Number(page)) - 1;
+    if (!T || !(i >= 0) || T.length >= 1500 || (T.length && T[T.length - 1][1] === i)) return;
+    T.push([Math.round(elapsed()), i]);
+  }
+  // what's kept with a lecture: the note typed while recording, and the files whose pages were turned
+  const keptAtt = (note, turns) => { const att = (note ? [{k: "note", id: note.id}] : []).concat(Object.keys(turns).map(id => ({k: "file", id}))); return att.length ? {att} : {}; };
+  const turnsKept = R => { const o = {}; Object.keys(R.turns || {}).forEach(fid => { const T = R.turns[fid]; if (state.files[fid] && Array.isArray(T) && T.length) o[fid] = T.slice(0, 1500); }); return o; };
   // how often the recorder hands over what it has: saved to the draft, and read for places to cut (a few per caption piece)
   const sliceMs = () => Math.max(1000, Math.min(10000, Math.round(CAP_MS / 3)));
   // a recorder of its own for the transcription parts, as before: only when the recording can't be cut
@@ -5239,10 +5260,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       if (!org || !sum) toast("The AI couldn't finish everything. You can try again from the class.");
     }
     const RP = window.SBREPLAY, fid = uid(), tAt = RP ? RP.anchors(raw, R.tp, R.tpLive) : [];
-    const typedNote = RP ? RP.typedNote(R, fid, R.cid) : null;
+    const typedNote = RP ? RP.typedNote(R, fid, R.cid) : null, turns = turnsKept(R);
     const f = normFile({id: fid, name: R.title, courseId: R.cid, folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), desc: `Recorded ${fmtShort(todayISO())}, ${clock(R.dur)} long.`,
       revs: rev ? [rev] : [], dur: Math.round(R.dur / 1000), ...(R.localCopy && !rev && !cloudRec ? {desc: `Recorded ${fmtShort(todayISO())}, ${clock(R.dur)} long. The recording was saved to the device it was made on.`} : {}), ...(cloudRec ? {cloud: cloudRec, url: cloudRec.url} : {}), tr: raw ? Object.assign({text: raw.slice(0, 200000), by: R.by || "typed", at: Date.now()}, tAt.length ? {tAt} : {}) : null,
-      lec: Object.assign({org: org.slice(0, 200000), sum: sum.slice(0, 20000), at: Date.now()}, R.marks && R.marks.length ? {marks: R.marks.slice(0, 200).map(Math.round)} : {}, typedNote ? {att: [{k: "note", id: typedNote.id}]} : {}, R.free && R.counted ? {taste: true} : {})});
+      lec: Object.assign({org: org.slice(0, 200000), sum: sum.slice(0, 20000), at: Date.now()}, R.marks && R.marks.length ? {marks: R.marks.slice(0, 200).map(Math.round)} : {}, keptAtt(typedNote, turns), Object.keys(turns).length ? {turns} : {}, R.free && R.counted ? {taste: true} : {})});
     ui.courseTab = "lectures"; ui.courseTabFor = R.cid;
     applyChanges([{kind: "file", id: f.id, after: f}].concat(typedNote ? [{kind: "note", id: typedNote.id, after: typedNote}] : []), `Saved “${R.title}” to Classes`);
     if (R.url) URL.revokeObjectURL(R.url);
@@ -5580,7 +5601,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       capture({cid, cls: key, title, text, src: file ? "slides" : "paste", att, taste: g.taste});
     });
   }
-  window.SBLEC = {live: () => REC && (REC.view === "rec" || REC.view === "busy") && !REC.uploaded ? {cid: REC.cid || "", t0: REC.t0 || Date.now(), paused: !!REC.pauseAt} : null, upload: cid => pickUpload(cid), btn: courseBtn, listHtml, isLecture, canAdd: () => !inPreview() && (canRecord() || typeof window.AudioContext === "function"),
+  window.SBLEC = {turn: lecTurn, live: () => REC && (REC.view === "rec" || REC.view === "busy") && !REC.uploaded ? {cid: REC.cid || "", t0: REC.t0 || Date.now(), paused: !!REC.pauseAt} : null, upload: cid => pickUpload(cid), btn: courseBtn, listHtml, isLecture, canAdd: () => !inPreview() && (canRecord() || typeof window.AudioContext === "function"),
     ctx: lecContext, noteText: studyNoteText, clock, capture, addPhotos, addSlides, busy: fid => CAPBUSY.has(fid), open: (fid, then) => { if (dlg.open) dlg.close(); setTimeout(() => lectureSheet(fid, then), 0); }, redraw: fid => { if (dlg.open && dlg.querySelector(".lec-view")) drawLecture(fid, ""); }};
 
   /* Add Lecture > Upload a Recording An audio file made elsewhere */

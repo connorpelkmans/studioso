@@ -12261,6 +12261,16 @@ dialog:has(.sheet.ofv-sheet){width:min(1240px,calc(100% - 24px))}
 /* never over the sidebar (its Style and Settings buttons sit bottom-left) or the round + button on phones */
 @media (min-width:980px){.rp-pill{left:152px;max-width:min(360px,calc(100vw - 168px))}}
 @media (max-width:760px){.rp-pill{bottom:calc(76px + env(safe-area-inset-bottom,0px));max-width:calc(100vw - 98px)}}
+/* The lecture's audio with the slides, in the reader */
+.rp-rbar{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:6px 16px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--accent) 7%,var(--surface));font-size:.88rem;min-width:0}
+.rp-rbar .rp-rb-name{max-width:16em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-rbar select{max-width:14em;min-height:32px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+.rp-rbar .rp-rb-follow[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--surface))}
+.rp-rbar .rp-rb-st{flex:1 1 12em;min-width:0;color:var(--muted)}
+.rp-rbar .rp-dock.compact{flex:1 1 100%;margin-top:0}
+.rp-chip.est{border-style:dashed}
+.rp-also{color:var(--muted);white-space:normal}
+@media (max-width:760px){.rp-rbar{padding:6px 10px;gap:4px 8px}.rp-rbar .rp-rb-name{display:none}.rp-rbar .rp-rb-st{order:5;flex:1 1 9em}.rp-rbar .rp-rb-set{order:6}.rp-rbar .rp-dock.compact{order:7;padding:3px 6px}}
 /* The calculator (99-calculator.js): a handheld scientific calculator, the same in light and dark mode.
    Every colour is a variable: the values below are Classic, and each theme sets its own on .cx (99-calculator-skins.js),
    with a subtle pattern in --deco. Every label is at least 4.5:1 against its key or the body (WCAG AA for small text). */

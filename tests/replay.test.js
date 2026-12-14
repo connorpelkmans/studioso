@@ -203,7 +203,9 @@ t("with no transcript, the pins and estimates between them; with nothing, nothin
 t("pages shown while recording are exact: a page passed in under 3 seconds doesn't count", () => {
   const p = R.turnSpans([[0, 0], [40000, 1], [41000, 2], [41500, 3], [90000, 1], [120000, 4], [9, 99]], 5, 150000);
   assert.deepStrictEqual(p.order.map(x => [x.i, x.a, x.b]), [[0, 0, 40000], [3, 40000, 90000], [1, 90000, 120000], [4, 120000, 150000]], JSON.stringify(p.order));
-  assert.strictEqual(p.slides[1].spans.length, 1); assert.strictEqual(p.slides[2].t, null);
+  assert.strictEqual(p.slides[1].spans.length, 1);
+  assert.strictEqual(R.turnSpans([[30000, 2], [90000, 3]], 4, 120000).order[0].a, 0);
+  assert.strictEqual(R.turnSpans([[600000, 2], [900000, 3]], 4, 990000).order[0].a, 600000); assert.strictEqual(p.slides[2].t, null);
 });
 t("a 3-hour lecture with 120 slides is quick", () => {
   const big = []; for (let k = 0; k < 1200; k++) big.push({t: k * 9000, s: SAY[k % 12].concat(["filler"])[0] + " part " + k + "."});

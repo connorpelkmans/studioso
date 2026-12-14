@@ -30,12 +30,21 @@ function SEED(){
   const notes = [{id: "n1", text: NOTE, color: "yellow", x: 40, y: 40, z: 1, courseId: "c1", created: Date.now() - 864e5}];
   const decks = [{id: "d1", name: "BIO101 Lectures", courseId: "c1", created: 1, quizzes: [], cards: [
     {id: "k1", front: "What does the sodium potassium pump do?", back: "Sends three sodium out and two potassium in", box: 0, due: "", seen: 0, right: 0, wrong: 0, last: "", from: {k: "lecture", id: "L1", at: "2026-01-01"}}]}];
-  return {v: 2, updated: 1, decks, notes, tasks: [], files: [L1], settings: {capacity: 15}, courses: [{id: "c1", name: "Biology", code: "BIO101", color: "#3B6FE0"}]};
+  // a second recording of the same lecture with its slides (a 4-page PDF) kept with it
+  const L2 = Object.assign(JSON.parse(JSON.stringify(L1)), {id: "L2", name: "BIO101 Lecture, With Slides", created: Date.now() - 1000, lec: {org: "", sum: "", at: 1, att: [{k: "file", id: "F1"}]}});
+  const F1 = {id: "F1", name: "Membranes Slides.pdf", courseId: "c1", folderId: "", kind: "file", taskIds: [], desc: "", url: "", created: Date.now() - 864e5, updated: Date.now() - 864e5,
+    revs: [{assetId: "u/test/slides.pdf", size: 9000, type: "application/pdf", at: 1, name: "Membranes Slides.pdf"}]};
+  return {v: 2, updated: 1, decks, notes, tasks: [], files: [L1, L2, F1], settings: {capacity: 15}, courses: [{id: "c1", name: "Biology", code: "BIO101", color: "#3B6FE0"}]};
 }
 (async () => {
   await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/";
   const browser = await chromium.launch({executablePath, args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"]});
   try {
+    // the slides: four pages, each about part of what was said (paraphrased, as slides are)
+    const mk = await browser.newPage();
+    await mk.setContent(["Osmosis and Tonicity: water crosses a semipermeable membrane toward solute", "Diffusion: high to low concentration, facilitated by channel and carrier proteins",
+      "Active Transport: ATP pumps ions against the gradient, the sodium potassium pump", "Endocytosis: phagocytosis by white blood cells wraps the plasma membrane"].map(t => `<div style="page-break-after:always;font:28px sans-serif">${t}</div>`).join(""));
+    const PDF = (await mk.pdf({format: "A5"})).toString("base64"); await mk.close();
     const ctx = await browser.newContext({viewport: {width: 1200, height: 900}, permissions: ["microphone"], serviceWorkers: "block"});
     await ctx.addInitScript(seed => {
       window.__SB_TEST = true;
@@ -45,8 +54,9 @@ function SEED(){
         w(0, "RIFF"); v.setUint32(4, 36 + len * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, len * 2, true);
         const pcm = new Int16Array(buf, 44); for (let i = 0; i < len; i++) pcm[i] = Math.round(Math.sin(i / 8) * 600); return new Blob([buf], {type: "audio/wav"}); };
       const r = indexedDB.open("studyboard-files", 1); r.onupgradeneeded = () => r.result.createObjectStore("f");
-      r.onsuccess = () => { const b = wav(); r.result.transaction("f", "readwrite").objectStore("f").put({blob: b, size: b.size, type: b.type, at: Date.now()}, "u/test/lec1.wav"); };
-    }, SEED());
+      r.onsuccess = () => { const b = wav(), os = r.result.transaction("f", "readwrite").objectStore("f"); os.put({blob: b, size: b.size, type: b.type, at: Date.now()}, "u/test/lec1.wav");
+        const pdf = new Blob([Uint8Array.from(atob(seed.pdf), c => c.charCodeAt(0))], {type: "application/pdf"}); os.put({blob: pdf, size: pdf.size, type: pdf.type, at: Date.now()}, "u/test/slides.pdf"); };
+    }, Object.assign(SEED(), {pdf: PDF}));
     const page = await ctx.newPage(); const errs = [];
     page.on("pageerror", e => errs.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
     await page.goto(base); await page.waitForTimeout(900);
@@ -133,11 +143,44 @@ function SEED(){
     s = await st(); ok(s.fid === "L1" && s.now >= 30000 && s.now < 38000 && s.clipEnd > 0, "Hear It plays 30 seconds from where the card's words were said: " + Math.round(s.now));
     await page.evaluate(() => window.SBREPLAY.stop());
 
+    /* The slides in the reader, with the lecture */
+    await page.evaluate(() => window.SBPRO.openReader("F1", 1)); await page.waitForSelector("#rpRBar", {timeout: 8000});
+    await page.waitForFunction(() => /Slide 1: /.test((document.querySelector("#rpRBar .rp-rb-st") || {}).textContent || ""), null, {timeout: 15000});
+    const map = await page.evaluate(async () => { const m = await window.SBREPLAY.slideMap(state.files.L2, state.files.F1); return {n: m.n, t: m.slides.map(x => x.t), how: m.how}; });
+    ok(map.n === 4 && map.how === "words" && [6000, 18000, 30000, 42000].every((t, i) => Math.abs(map.t[i] - t) <= 6000), "each slide is found where it was talked about: " + JSON.stringify(map));
+    ok(/BIO101 Lecture, With Slides/.test(await page.textContent("#rpRBar")), "the reader shows the lecture the slides go with");
+    await page.click('#rpRBar [data-act="rp-rb-slide"]');
+    await page.waitForFunction(() => { const s = window.SBREPLAY.state(); return s.fid === "L2" && s.playing; }, null, {timeout: 8000});
+    s = await st(); ok(Math.abs(s.now - Math.max(0, map.t[0] - 1500)) < 1500 && s.clipEnd > 0, "Play This Slide plays what was said about it: " + Math.round(s.now));
+    await page.evaluate(() => window.SBPRO.readerGo(3));
+    await page.waitForFunction(t => { const s = window.SBREPLAY.state(); return s.playing && Math.abs(s.now - t) < 2500; }, map.t[2] - 1500, {timeout: 6000});
+    s = await st(); ok(s.clipEnd * 1000 > map.t[2] && s.clipEnd * 1000 <= map.t[3] + 3000, "turning to slide 3 plays its part of the lecture, and stops at its end: " + Math.round(s.now) + " to " + Math.round(s.clipEnd * 1000));
+    await page.click('#rpRBar [data-act="rp-rb-follow"]');
+    await page.evaluate(t => window.SBREPLAY.seek("L2", t, {lead: 0}), map.t[3] + 1000);
+    await page.waitForFunction(() => window.SBPRO.reader().cur === 4, null, {timeout: 6000});
+    ok(true, "Turn With Lecture turns to the slide being talked about");
+    s = await st(); ok(s.playing && s.now >= map.t[3], "and the lecture keeps playing");
+    await page.evaluate(() => window.SBREPLAY.seek("L2", 20000, {lead: 0})); await page.waitForTimeout(300);
+    await page.click('#rpRBar [data-act="rp-rb-follow"]'); await page.evaluate(() => window.SBREPLAY.stop());
+    const cur = await page.evaluate(() => window.SBPRO.reader().cur);
+    await page.evaluate(() => window.SBREPLAY.seek("L2", 50000, {lead: 0})); await page.waitForTimeout(300);
+    await page.click('#rpRBar [data-act="rp-rb-set"]'); await page.waitForTimeout(400);
+    const pin = await page.evaluate(c => (state.files.L2.lec.pins || {}).F1 && state.files.L2.lec.pins.F1["p" + c], cur);
+    ok(pin > 48000 && pin < 52000, `Set This Slide Here keeps slide ${cur} at the moment playing: ${pin}`);
+    await page.waitForFunction(c => /set by you/.test(document.querySelector("#rpRBar .rp-rb-st").textContent), cur, {timeout: 5000});
+    ok(true, "and the bar says so");
+    await page.evaluate(() => { window.SBREPLAY.stop(); dlg.close(); }); await page.waitForTimeout(300);
+    await act("lec-view", "L2"); await page.waitForSelector(".rp-row", {timeout: 5000}); await page.click(".rp-row"); await page.waitForSelector(".rp-lines .rp-line.page", {timeout: 8000});
+    ok(await page.locator(".rp-lines .rp-line.page").count() === 4, "the lecture's view of the slides lists every page with its time");
+    await page.evaluate(() => { window.SBREPLAY.stop(); dlg.close(); }); await page.waitForTimeout(300);
+
     /* Notes typed while recording */
     await page.evaluate(() => { ui.tab = "courses"; render(); }); await act("lec-open", "", {course: "c1"}); await page.waitForTimeout(400);
     await page.click('[data-act="lec-start"]'); await page.waitForSelector("#rpRecNotes", {timeout: 8000});
     await page.click("#rpRecNotes"); await page.keyboard.type("Osmosis: water to more solute"); await page.waitForTimeout(1200);
     await page.keyboard.press("Enter"); await page.keyboard.type("Pump: 3 Na out 2 K in");
+    // the slides turned in the reader while recording are kept with the lecture
+    await page.evaluate(() => window.SBLEC.turn("F1", 1)); await page.waitForTimeout(600); await page.evaluate(() => { window.SBLEC.turn("F1", 2); window.SBLEC.turn("F1", 2); });
     await page.click('[data-act="lec-pause"]'); await page.waitForTimeout(150);
     ok(await page.inputValue("#rpRecNotes") === "Osmosis: water to more solute\nPump: 3 Na out 2 K in", "the notes box keeps its text when the recorder redraws");
     await page.click('[data-act="lec-pause"]'); await page.waitForTimeout(400);
@@ -149,6 +192,10 @@ function SEED(){
     ok(!!saved.f && !!saved.nn && /Typed Notes Day: My Notes\nOsmosis: water to more solute\nPump/.test(saved.nn.text) && saved.nn.courseId === "c1", "the typed notes are saved as a note with the lecture");
     ok(ks.length === 2 && ks[1] > ks[0] + 800 && ks[0] >= 0, "each line keeps when it was written: " + JSON.stringify(saved.nn && saved.nn.rp.k));
     ok(saved.f.lec.att.some(x => x.k === "note" && x.id === saved.nn.id), "and the note is on the lecture's Slides and Notes");
+    const tu = saved.f.lec.turns && saved.f.lec.turns.F1;
+    ok(tu && tu.length === 2 && tu[0][1] === 0 && tu[1][1] === 1 && tu[1][0] >= tu[0][0] + 400 && saved.f.lec.att.some(x => x.k === "file" && x.id === "F1"), "the slides turned while recording are kept with the lecture: " + JSON.stringify(tu));
+    const tm = await page.evaluate(async id => { const m = await window.SBREPLAY.slideMap(state.files[id], state.files.F1); return {how: m.how, t: m.slides.map(x => x.t)}; }, saved.f.id);
+    ok(tm.how === "shown" && tm.t[0] === null && tm.t[1] === 0, "and they set the slides' times exactly (a page shown under 3 seconds doesn't count; the first page has what was said before it): " + JSON.stringify(tm));
     ok(!errs.length, "no errors: " + errs.join(" | "));
     console.log(`\n${n} passed`);
   } finally { await browser.close(); server.close(); }
