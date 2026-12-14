@@ -35,7 +35,15 @@ var diner_FONT = {
   P: [[[0, 6], [0, 0], [3, 0], [4, 1], [4, 2], [3, 3], [0, 3]]],
   R: [[[0, 6], [0, 0], [3, 0], [4, 1], [4, 2], [3, 3], [0, 3]], [[2, 3], [4, 6]]],
   T: [[[0, 0], [4, 0]], [[2, 0], [2, 6]]],
-  U: [[[0, 0], [0, 4.8], [1.2, 6], [2.8, 6], [4, 4.8], [4, 0]]]
+  U: [[[0, 0], [0, 4.8], [1.2, 6], [2.8, 6], [4, 4.8], [4, 0]]],
+  S: [[[4, 0.8], [3.2, 0], [0.8, 0], [0, 0.8], [0, 2.2], [0.8, 3], [3.2, 3], [4, 3.8], [4, 5.2], [3.2, 6], [0.8, 6], [0, 5.2]]],
+  L: [[[0, 0], [0, 6], [4, 6]]],
+  C: [[[4, 0.8], [3.2, 0], [0.8, 0], [0, 0.8], [0, 5.2], [0.8, 6], [3.2, 6], [4, 5.2]]],
+  K: [[[0, 0], [0, 6]], [[4, 0], [0, 3.6]], [[1.4, 2.6], [4, 6]]],
+  1: [[[0.8, 1.2], [2.2, 0], [2.2, 6]]],
+  5: [[[4, 0], [0, 0], [0, 2.8], [3.2, 2.8], [4, 3.6], [4, 5.2], [3.2, 6], [0, 6]]],
+  6: [[[3.6, 0], [0.8, 0], [0, 0.8], [0, 5.2], [0.8, 6], [3.2, 6], [4, 5.2], [4, 3.8], [3.2, 3], [0, 3]]],
+  9: [[[4, 3], [0.8, 3], [0, 2.2], [0, 0.8], [0.8, 0], [3.2, 0], [4, 0.8], [4, 5.2], [3.2, 6], [0.4, 6]]]
 };
 // a word's polylines: its top left corner at (x, y), letters h tall
 function diner_word(s, x, y, h) { var u = h / 6, out = [], cx = x;
@@ -64,7 +72,9 @@ var diner_C = {
     ctTop: '#FDEAF1', ctTopDk: '#F2D3DF', boom: ['#2FA9A6', '#2B2B33', '#F2C23A', '#FF7FA8'], edge: '#E9EEF2', edgeDk: '#A2AEB9', front: '#F8F4EC', frontDk: '#E4DCCC', frontStripe: '#3BB7B0', kick: '#2A8F8A',
     cush: '#2A9F9B', cushTop: '#3FBDB8', cushHi: '#A2E8E3', chrome: '#DDE4EA', chromeDk: '#8F9CA8', shadow: 'rgba(40,30,40,0.18)',
     flA: '#FAF6EC', flB: '#2A2A32', shake: '#FFA9C4', shakeDk: '#F27FA6', cream: '#FFFFFF', creamSh: '#F0E6EA', cherry: '#E0203A', glass: 'rgba(255,255,255,0.55)', glassHi: 'rgba(255,255,255,0.85)', straw: '#FFFFFF', strawSt: '#FF4F6A',
-    mug: '#FFFFFF', coffee: '#5A3420', ketchup: '#D9282E', mustard: '#F2C21E', napkin: '#FFFFFF', cake: '#FFC8D6', cakeLy: '#FFF4E6', cakeTop: '#FF8FAE', dome: 'rgba(255,255,255,0.35)', domeHi: 'rgba(255,255,255,0.8)'},
+    mug: '#FFFFFF', coffee: '#5A3420', ketchup: '#D9282E', mustard: '#F2C21E', napkin: '#FFFFFF', cake: '#FFC8D6', cakeLy: '#FFF4E6', cakeTop: '#FF8FAE', dome: 'rgba(255,255,255,0.35)', domeHi: 'rgba(255,255,255,0.8)',
+    memFr: '#2E2A30', memMat: '#FFFDF6', memGold: '#F2C23A', memGoldDk: '#B8862A', memBack: '#22222A', plate: '#FFF3C8', plateBd: '#2A8F8A', plateTx: '#2A3A8C', pen: '#2FA9A6', penTx: '#FFFFFF', penStick: '#8A5A3A',
+    gtr: '#F28A3A', gtrDk: '#B4502A', gtrEdge: '#5A2A18', gtrNeck: '#7A4A28', gtrGuard: '#FFF6E2', tin: '#FFF6E2', tinBd: '#2FA9A6', tinTx: '#E05A8E', phSky: '#A6DCEA', phGround: '#F2D9A8', phCar: '#FF7FA8', rec45: '#FFD35C'},
   D: {ceil: '#1A1B2A', ceilTrim: '#3A3E52', tube: '#FF4F9A', tubeCore: '#FFD8EA', wall: '#3E2034', wallPat: '#4C2A40', wallPat2: '#2A7A78', rail: '#5A6274', railDk: '#2E3444', chkA: '#121218', chkB: '#8C8EA0',
     wains: '#1C5654', wainsHi: '#256A68', wainsDk: '#144240', base: '#0E0E14',
     sky: ['#120E34', '#1C1442', '#2A1A50', '#3E2058', '#5E2A5E'], sun: '#F4ECD0', sunBand: '#D8CFB0', cloud: '#3A3460', star: '#FFF6E0',
@@ -83,7 +93,9 @@ var diner_C = {
     ctTop: '#6E6C78', ctTopDk: '#5A5866', boom: ['#2A8A88', '#121218', '#B8922A', '#B04A72'], edge: '#6A7284', edgeDk: '#3A4050', front: '#5E5C6A', frontDk: '#4A4856', frontStripe: '#2A8A88', kick: '#0E0E14',
     cush: '#1A6866', cushTop: '#24807C', cushHi: '#4FA8A2', chrome: '#7A8496', chromeDk: '#3E4656', shadow: 'rgba(0,0,0,0.35)',
     flA: '#6E7084', flB: '#121218', shake: '#C87A96', shakeDk: '#A85A7A', cream: '#C8C0C6', creamSh: '#A89EA6', cherry: '#B01A30', glass: 'rgba(200,210,240,0.3)', glassHi: 'rgba(230,236,255,0.55)', straw: '#D8D8E0', strawSt: '#C83A52',
-    mug: '#B8B8C2', coffee: '#2A1810', ketchup: '#A01E24', mustard: '#B89018', napkin: '#C8C8D2', cake: '#B88A9A', cakeLy: '#C8BCAE', cakeTop: '#B85A7A', dome: 'rgba(200,210,240,0.2)', domeHi: 'rgba(230,236,255,0.5)'}
+    mug: '#B8B8C2', coffee: '#2A1810', ketchup: '#A01E24', mustard: '#B89018', napkin: '#C8C8D2', cake: '#B88A9A', cakeLy: '#C8BCAE', cakeTop: '#B85A7A', dome: 'rgba(200,210,240,0.2)', domeHi: 'rgba(230,236,255,0.5)',
+    memFr: '#0E0E14', memMat: '#A8A298', memGold: '#C89A2A', memGoldDk: '#8A6420', memBack: '#121218', plate: '#B0A88A', plateBd: '#1E6A68', plateTx: '#2A3260', pen: '#1E7A78', penTx: '#D8D4DC', penStick: '#4A3020',
+    gtr: '#B0602A', gtrDk: '#7A3A1E', gtrEdge: '#2A140C', gtrNeck: '#4A2C18', gtrGuard: '#A8A090', tin: '#A8A090', tinBd: '#1E7A78', tinTx: '#A84A70', phSky: '#4A6A80', phGround: '#8A7A60', phCar: '#B05A7A', rec45: '#B8962A'}
 };
 
 // ---------- where everything sits ----------
@@ -92,9 +104,48 @@ function diner_geo(W, H) {
   if (ph) return {ph: ph, S: 0.6, ceil: H * 0.04, win: [W * 0.05, H * 0.15, W * 0.6, H * 0.33], menu: [W * 0.66, H * 0.155, W * 0.96, H * 0.25], pass: [W * 0.665, H * 0.275, W * 0.955, H * 0.395],
     clock: [W * 0.84, H * 0.085, 20], sign: [W * 0.06, H * 0.055, W * 0.6, H * 0.118], juke: [W * 0.83, W * 0.27, H * 0.255], bb: H * 0.53, ct: H * 0.6, fl: H * 0.82, cx1: W * 0.66,
     stools: [0.13, 0.4], urn: W * 0.1, mixer: W * 0.45, items: {mug: W * 0.08, napkin: W * 0.27, shake: W * 0.43, cake: W * 0.58}};
-  return {ph: ph, S: 1, ceil: H * 0.055, win: [W * 0.03, H * 0.13, W * 0.34, H * 0.47], menu: [W * 0.39, H * 0.095, W * 0.65, H * 0.245], pass: [W * 0.41, H * 0.285, W * 0.63, H * 0.49],
+  return {ph: ph, S: 1, ceil: H * 0.055, win: [W * 0.03, H * 0.13, W * 0.3, H * 0.47], menu: [W * 0.39, H * 0.095, W * 0.65, H * 0.245], pass: [W * 0.41, H * 0.285, W * 0.63, H * 0.49],
     clock: [W * 0.712, H * 0.32, 34], sign: [W * 0.765, H * 0.085, W * 0.975, H * 0.205], juke: [W * 0.865, W * 0.15, H * 0.5], bb: H * 0.53, ct: H * 0.6, fl: H * 0.85, cx1: W * 0.74,
     stools: [0.07, 0.2, 0.33, 0.46, 0.59], urn: W * 0.372, mixer: W * 0.672, items: {mug: W * 0.12, napkin: W * 0.255, shake: W * 0.4, cake: W * 0.55}};
+}
+
+// the memorabilia on the walls: [kind, x, y, w, h, text]
+function diner_memoAt(W, H, ph) {
+  if (ph) return [['pen', W * 0.06, H * 0.352, W * 0.25, H * 0.04, 'ROCK'], ['plate', W * 0.38, H * 0.352, W * 0.17, H * 0.036, '1956'], ['photo', W * 0.45, H * 0.402, W * 0.1, H * 0.044],
+    ['gold', W * 0.66, H * 0.42, W * 0.14, H * 0.072], ['gtr', W * 0.86, H * 0.405, W * 0.08, H * 0.105]];
+  return [['photo', W * 0.316, H * 0.145, W * 0.058, H * 0.068], ['gold', W * 0.321, H * 0.237, W * 0.048, H * 0.085], ['plate', W * 0.314, H * 0.345, W * 0.062, H * 0.042, '1956'],
+    ['rec', W * 0.33, H * 0.43, W * 0.016, 0], ['poster', W * 0.705, H * 0.112, W * 0.046, H * 0.092], ['pen', W * 0.785, H * 0.232, W * 0.1, H * 0.054, 'ROCK'], ['photo', W * 0.898, H * 0.222, W * 0.054, H * 0.075],
+    ['gtr', W * 0.944, H * 0.315, W * 0.046, H * 0.178], ['tin', W * 0.715, H * 0.415, W * 0.068, H * 0.04, 'MALTS'], ['photo', W * 0.749, H * 0.56, W * 0.036, H * 0.05], ['rec', W * 0.762, H * 0.69, W * 0.014, 0],
+    ['plate', W * 0.944, H * 0.56, W * 0.046, H * 0.032, 'EAT'], ['rec', W * 0.965, H * 0.67, W * 0.017, 0]];
+}
+// a framed thing on the wall, pushed onto list B
+function diner_memo(B, m, C, S) {
+  var t = m[0], x = m[1], y = m[2], w = m[3], h = m[4], f, k;
+  var nail = function (nx, ny) { B.push([diner_c(nx, ny, 1.6 * S + 0.5), C.railDk]); };
+  var word = function (s, cx, cy, th, col) { var tw = diner_wordW(s, th); B.push([diner_text(s, cx - tw / 2, cy - th / 2, th, Math.max(1, th * 0.17)), col]); };
+  if (t === 'photo') { f = 3 * S + 1.4; B.push([diner_r(x, y, w, h), C.memFr], [diner_r(x + f, y + f, w - 2 * f, h - 2 * f), C.memMat]);
+    var px = x + f * 2, py = y + f * 2, pw = w - 4 * f, phh = h - 4 * f; B.push([diner_r(px, py, pw, phh * 0.62), C.phSky], [diner_r(px, py + phh * 0.62, pw, phh * 0.38), C.phGround], [diner_c(px + pw * 0.76, py + phh * 0.24, phh * 0.11), C.memMat]);
+    var cp = diner_carParts(pw / 104, px + pw * 0.5, py + phh * 0.86); B.push([cp.body + cp.fin, C.phCar], [cp.top + cp.trim, C.memMat], [cp.glass + cp.tyre, C.memFr]); }
+  else if (t === 'poster') { f = 3 * S + 1.4; var pcx = x + w * 0.5, pby = y + h - f; B.push([diner_r(x, y, w, h), C.memFr], [diner_r(x + f, y + f, w - 2 * f, h - 2 * f), C.memGold], [diner_c(pcx, y + h * 0.42, w * 0.34), C.tin]);
+    B.push([diner_c(pcx - w * 0.06, y + h * 0.3, w * 0.11) + diner_e(pcx - w * 0.08, y + h * 0.2, w * 0.15, w * 0.07) + diner_pg([[pcx - w * 0.22, pby], [pcx - w * 0.2, y + h * 0.5], [pcx - w * 0.06, y + h * 0.41], [pcx + w * 0.08, y + h * 0.5], [pcx + w * 0.1, pby]])
+      + diner_bar(pcx + w * 0.02, y + h * 0.46, pcx + w * 0.16, y + h * 0.38, w * 0.07) + diner_r(pcx + w * 0.17, y + h * 0.34, w * 0.03, pby - y - h * 0.34) + diner_e(pcx + w * 0.185, y + h * 0.33, w * 0.05, w * 0.07) + diner_r(pcx + w * 0.08, pby - w * 0.04, w * 0.2, w * 0.04), C.memBack]);
+    B.push([diner_r(x + f, y + h * 0.78, w - 2 * f, h * 0.1), C.tinTx]); }
+  else if (t === 'gold') { f = 3 * S + 1.4; var r = Math.min(w, h * 0.8) * 0.36;
+    B.push([diner_r(x, y, w, h), C.memGoldDk], [diner_r(x + f, y + f, w - 2 * f, h - 2 * f), C.memBack], [diner_c(x + w / 2, y + h * 0.42, r), C.memGold], [diner_c(x + w / 2, y + h * 0.42, r * 0.8) + diner_c(x + w / 2, y + h * 0.42, r * 0.56), C.memGoldDk],
+      [diner_c(x + w / 2, y + h * 0.42, r * 0.74) + diner_c(x + w / 2, y + h * 0.42, r * 0.5), C.memGold], [diner_c(x + w / 2, y + h * 0.42, r * 0.3), C.tinTx], [diner_c(x + w / 2, y + h * 0.42, r * 0.06 + 0.6), C.memBack], [diner_r(x + w * 0.28, y + h * 0.8, w * 0.44, h * 0.07), C.memGold]); }
+  else if (t === 'plate') { B.push([diner_rr(x, y, w, h, h * 0.18), C.plateBd], [diner_rr(x + 2 * S + 0.6, y + 2 * S + 0.6, w - 4 * S - 1.2, h - 4 * S - 1.2, h * 0.14), C.plate],
+      [diner_c(x + w * 0.12, y + h * 0.26, 1.2 * S + 0.4) + diner_c(x + w * 0.88, y + h * 0.26, 1.2 * S + 0.4), C.plateBd]); word(m[5], x + w / 2, y + h * 0.56, h * 0.48, C.plateTx); }
+  else if (t === 'rec') { nail(x, y - w * 1.4); B.push([diner_c(x, y, w), C.memBack], [diner_c(x, y, w * 0.82) + diner_c(x, y, w * 0.62), C.chkA], [diner_c(x, y, w * 0.4), C.rec45], [diner_c(x, y, w * 0.16), C.wall]); }
+  else if (t === 'pen') { B.push([diner_r(x - 2 * S, y - h * 0.15, 3 * S + 0.6, h * 1.3), C.penStick], [diner_pg([[x, y], [x + w, y + h * 0.5], [x, y + h]]), C.pen], [diner_r(x, y, w * 0.08, h), C.penStick]);
+    var th = h * 0.3, tw = diner_wordW(m[5], th); B.push([diner_text(m[5], x + w * 0.14, y + h * 0.5 - th / 2, th, Math.max(1, th * 0.17)), C.penTx]); }
+  else if (t === 'tin') { B.push([diner_rr(x, y, w, h, h * 0.3), C.tinBd], [diner_rr(x + 2 * S + 0.6, y + 2 * S + 0.6, w - 4 * S - 1.2, h - 4 * S - 1.2, h * 0.24), C.tin]); word(m[5], x + w / 2, y + h * 0.5, h * 0.44, C.tinTx); }
+  else if (t === 'gtr') { var cx = x + w / 2, by = y + h, bw = w / 2, e = 1.4 * S + 0.6;
+    var body = function (g) { return diner_e(cx, by - bw * 1.05, bw + g, bw * 1.05 + g) + diner_e(cx, by - bw * 2.2, bw * 0.78 + g, bw * 0.8 + g); };
+    B.push([diner_rr(cx - w * 0.1 - e, y - e, w * 0.2 + 2 * e, h * 0.16 + 2 * e, 2 * S) + diner_r(cx - w * 0.07 - e, y + h * 0.1, w * 0.14 + 2 * e, h * 0.5) + body(e), C.gtrEdge]);
+    B.push([diner_rr(cx - w * 0.1, y, w * 0.2, h * 0.16, 2 * S), C.gtrDk], [diner_r(cx - w * 0.07, y + h * 0.1, w * 0.14, h * 0.5), C.gtrNeck], [body(0), C.gtr], [diner_e(cx, by - bw * 1.05, bw * 0.6, bw * 0.62), C.gtrDk === C.gtr ? C.gtr : C.gtrDk]);
+    B.push([diner_e(cx + bw * 0.42, by - bw * 0.9, bw * 0.3, bw * 0.46), C.gtrGuard], [diner_r(cx - bw * 0.36, by - bw * 1.5, bw * 0.72, bw * 0.16) + diner_r(cx - bw * 0.36, by - bw * 1.05, bw * 0.72, bw * 0.16) + diner_r(cx - bw * 0.3, by - bw * 0.55, bw * 0.6, bw * 0.12), C.chrome]);
+    for (k = 0; k < 3; k++) B.push([diner_c(cx - w * 0.12, y + h * (0.03 + k * 0.045), 1 * S + 0.4) + diner_c(cx + w * 0.12, y + h * (0.03 + k * 0.045), 1 * S + 0.4), C.chrome]);
+    nail(cx, y + h * 0.62); }
 }
 
 // ---------- pieces ----------
@@ -169,6 +220,7 @@ SCENES.diner = function (W, H, dk, rnd) {
   B.push([diner_r(-40, cl, W + 80, wallBot - cl + 2) + holeWin, C.wall]);
   // the wallpaper: little four-point stars and boomerangs, kept off the window, menu and sign
   var keep = [[w0 - 14, wy0 - 14, w1 + 14, wy1 + 14], [G.menu[0] - 10, G.menu[1] - 10, G.menu[2] + 10, G.menu[3] + 10], [G.pass[0] - 14, G.pass[1] - 14, G.pass[2] + 14, G.pass[3] + 14], [G.sign[0] - 10, G.sign[1] - 10, G.sign[2] + 10, G.sign[3] + 10], [G.clock[0] - 70 * S, G.clock[1] - 70 * S, G.clock[0] + 70 * S, G.clock[1] + 70 * S]];
+  var memo = diner_memoAt(W, H, ph); memo.forEach(function (m) { var g = 8 * S; keep.push(m[0] === 'rec' ? [m[1] - m[3] - g, m[2] - m[3] * 1.6 - g, m[1] + m[3] + g, m[2] + m[3] + g] : [m[1] - g, m[2] - g, m[1] + m[3] + g, m[2] + m[4] + g]); });
   var free = function (px, py) { return !keep.some(function (r) { return px > r[0] && px < r[2] && py > r[1] && py < r[3]; }); };
   o.p1 = ''; o.p2 = ''; var step = ph ? 46 : 64;
   for (y = cl + step * 0.6, j = 0; y < G.bb - 10; y += step * 0.8, j++) for (x = (j % 2) * step * 0.5 + 10; x < W; x += step) { if (!free(x, y)) continue;
@@ -227,6 +279,8 @@ SCENES.diner = function (W, H, dk, rnd) {
   o.tk = ''; for (k = 0; k < 12; k++) { var a2 = k / 12 * Math.PI * 2; o.tk += diner_c(ck[0] + Math.cos(a2) * cr * 0.78, ck[1] + Math.sin(a2) * cr * 0.78, (k % 3 ? 1.2 : 2.2) * S + 0.4); }
   B.push([o.tk + diner_c(ck[0], ck[1], cr * 0.1), C.hand]);
   if (!ANIM) B.push([diner_bar(ck[0], ck[1], ck[0] + cr * 0.36, ck[1] - cr * 0.3, cr * 0.1) + diner_bar(ck[0], ck[1], ck[0] - cr * 0.1, ck[1] - cr * 0.68, cr * 0.07), C.hand]);
+  // memorabilia: framed photos, a gold record, license plates, a pennant, a tin sign and a guitar
+  memo.forEach(function (m) { diner_memo(B, m, C, S); });
   diner_paint(bg, B);
 
   // ---- behind the counter (mid): the kitchen through the pass, the cook, plates and the bell; the back bar; the jukebox
