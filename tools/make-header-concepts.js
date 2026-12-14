@@ -1,12 +1,17 @@
 // node tools/make-header-concepts.js [outDir]: three App Store header concepts (3840x1646, Apple's header art safe area kept), logo over Hoot, Mochi (jumping) and Packy.
 // Renders three App Store header concepts (3840x1646) with the Studyboard logo above Hoot, Mochi (jumping, cheering) and Packy.
 const {chromium} = require('playwright'); const fs = require('fs'), path = require('path');
-const ROOT = '/home/user/studioso', D = ROOT + '/marketing/merch/_build/';
+const ROOT = path.join(__dirname, '..'), D = ROOT + '/marketing/merch/_build/';
 const OUT = process.argv[2] || path.join(ROOT, 'build-resources/ios-listing/art/concepts');
 const CSS = fs.readFileSync(D + 'comp.css', 'utf8');
 const b64 = f => 'data:image/png;base64,' + fs.readFileSync(f).toString('base64');
 const LOGO_W = b64(ROOT + '/build-resources/brand/studyboard-logo-white.png'), LOGO_N = b64(ROOT + '/build-resources/brand/studyboard-logo-navy.png');
-const W = 3840, H = 1646, SAFE = [1097, 493, 1646, 661], CX = 1920;
+// SIZE=search (3840 x 2560) or SIZE=universal (5244 x 2950): the same art at Apple's other featuring sizes, the logo and trio
+// centred in that size's art safe area (from Apple's Creative Assets template), saved as NAME-SIZE.png
+const SIZES = {header: {w: 3840, h: 1646, safe: [1097, 493, 1646, 661], sc: 1.6},
+  search: {w: 3840, h: 2560, safe: [836, 765, 2168, 1030], sc: 1.6}, universal: {w: 5244, h: 2950, safe: [1921, 660, 1402, 962], sc: 1.25}};
+const SIZE = process.env.SIZE || 'header', SZ = SIZES[SIZE];
+const W = SZ.w, H = SZ.h, SAFE = SZ.safe, CX = W / 2;
 const INK = '#2B2233';
 
 // ---------- characters ----------
@@ -57,7 +62,7 @@ const burstLines = (cx, cy, r1, r2, n, col, w, a0 = -90, spread = 360) => { let 
 // ---------- layout (shared) ----------
 // SC: size of the logo + trio, scaled about the middle of the group, which sits at OY. The iPhone App Store page shows the
 // art's full height and about 2530 px of its width, so 1.6 fills it (past Apple's smaller safe area)
-const SC = +(process.env.SC || 1.6), OY = +(process.env.OY || 900), sy = y => Math.round(OY + (y - 830) * SC);
+const SC = +(process.env.SC || SZ.sc), OY = +(process.env.OY || (SIZE === 'header' ? 900 : Math.round(SAFE[1] + SAFE[3] / 2 - 63 * SC / 1.6))), sy = y => Math.round(OY + (y - 830) * SC);
 // logo and trio nudged down (trio more), sides drawn in
 const NUDGE = SC / 1.24, LDY = Math.round(36 * NUDGE), CDY = Math.round(64 * NUDGE), SPREAD = 420;
 const LOGO = {w: Math.round(820 * SC), top: sy(512) + LDY}; LOGO.h = Math.round(LOGO.w * 240 / 1074); LOGO.left = CX - LOGO.w / 2;
@@ -351,7 +356,8 @@ function bg9() {
     if (op < .012) continue;
     tiles += `<g transform="translate(${x + rr(-20, 20)} ${y + rr(-20, 20)}) rotate(${rr(-25, 25)}) scale(${rr(.85, 1.15)})" opacity="${op.toFixed(2)}">${pick(D)}</g>`;
   }
-  const bg = `background:radial-gradient(1500px 900px at ${CX}px 880px,#2462C2 0%,#173F85 50%,#0E2A56 100%)`;
+  const GLOW = SIZE === 'header' ? 1 : H / 1646 * .9; // the glow grows with the taller canvases
+  const bg = `background:radial-gradient(${Math.round(1500 * GLOW)}px ${Math.round(900 * GLOW)}px at ${CX}px ${SIZE === 'header' ? 880 : sy(880)}px,#2462C2 0%,#173F85 50%,#0E2A56 100%)`;
   const deco = svgLayer(`${gridLines(GS, 'rgba(255,255,255,.04)', 2)}${tiles}${sparkles()}`);
   return page(bg, `${deco}${trio({sh: .4, shc: '3,10,35'})}${logoImg(LOGO_W, 'filter:drop-shadow(0 10px 24px rgba(0,0,0,.35))')}`);
 }
@@ -384,10 +390,11 @@ function bg10() {
   for (const [name, html] of Object.entries(list)) {
     const p = await b.newPage({viewport: {width: W, height: H}, deviceScaleFactor: 1});
     await p.setContent(html, {waitUntil: 'load'}); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(150);
-    await p.screenshot({path: path.join(OUT, name + '.png')});
+    const file = name + (SIZE === 'header' ? '' : '-' + SIZE);
+    await p.screenshot({path: path.join(OUT, file + '.png')});
     if (process.env.CHECK) {
     await p.evaluate(([x, y, w, h]) => { const d = document.createElement('div'); d.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;outline:8px solid #0f0;background:rgba(0,255,0,.10)`; document.body.appendChild(d); }, SAFE);
-    await p.screenshot({path: path.join(OUT, 'check-' + name + '.png')}); }
+    await p.screenshot({path: path.join(OUT, 'check-' + file + '.png')}); }
     console.log('made', name); await p.close();
   }
   await b.close();
