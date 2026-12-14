@@ -141939,10 +141939,10 @@ const AUTOPILOT = (() => {
   function level(){ return effPref() === "off" ? "static" : "full"; }
   const live = () => level() !== "static" && !held && !blurred && !idle && !covered && !desk.locked && !document.hidden;
   // Scenes draw on every screen refresh on a computer (the 4 ms floor only ignores duplicate callbacks). On a phone or tablet
-  // they draw about 30 times a second: redrawing two screen-sized canvases at 60, or 120 on ProMotion iPhones and high-refresh
-  // Android, kept the GPU busy the whole time the app was open and made phones hot. The scenes move slowly and step by the
-  // time that passed, so they look the same at 30.
-  const frameMs = () => (mqTouch && mqTouch.matches ? 33 : 4);
+  // they draw on every refresh up to 60 a second: 60 Hz and 90 Hz screens draw every frame, 120 Hz screens every other one.
+  // Redrawing two screen-sized canvases at 120 kept the GPU busy and made phones hot, and the slow-moving scenes look the
+  // same at 60 (iPhone web views already hold animation at 60).
+  const frameMs = () => (mqTouch && mqTouch.matches ? 10 : 4);
   const dprScale = () => 1;
   const noParticles = () => level() !== "full";
   const pauseWhy = () => held ? "you paused it" : document.hidden ? "the tab is hidden" : blurred ? "the window isn't in front" : idle ? "no activity for a few minutes" : covered ? "a full-screen sheet is open" : "";
