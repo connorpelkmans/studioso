@@ -193,6 +193,41 @@ const CFG = {rows: {paywall: true, item_purchases: true, plus_plan: true, prices
     await page.click('.sbc-sheet [data-act="sbc-back"]');
     await page.evaluate(async () => { window.__crSrv.balance -= 100; await window.SBCREDITS.load(); });
 
+    // The App Store app outside the US: the packs at the App Store's own prices, bought with Apple's in-app purchase
+    // (StudyboardNative.bucks, native-bridge.js); the Bucks come from the server, as after a Stripe checkout
+    await page.evaluate(() => { window.__bk = [];
+      window.StudyboardNative = {platform: "ios", externalPurchase: false, storefront: "CAN", bucks: {prices: async ids => (window.__bkAsk = ids, {credits_100: "€1,49", credits_300: "€3,49", credits_600: "€5,99", credits_1300: "€10,99"}),
+        buy: async (pack, uid) => { window.__bk.push([pack, uid]); return window.__bkNext || {status: "success"}; }}};
+      window.SBCREDITS.packsSheet(); });
+    await page.waitForFunction(() => /€5,99/.test((document.querySelector('.sbc-pack[data-id="credits_600"]') || {}).textContent || ""), null, {timeout: 5000});
+    let st = await page.textContent(".sbc-sheet");
+    ok(/€1,49/.test(st) && /€10,99/.test(st) && !/\$/.test(await page.textContent(".sbc-packs")) && /Apple Account/.test(st) && !/Stripe/.test(st),
+      "in the App Store app, the packs show the App Store's prices and say you pay with your Apple Account, never Stripe");
+    ok(JSON.stringify(await page.evaluate(() => window.__bkAsk)) === JSON.stringify(["credits_100", "credits_300", "credits_600", "credits_1300"]), "it asks the App Store for every pack's price");
+    await page.evaluate(() => { window.__bkNext = {status: "cancelled"}; });
+    await page.click('.sbc-pack[data-id="credits_300"]'); await page.waitForTimeout(400);
+    ok(await page.locator(".sbc-wait").count() === 0 && await page.locator('.sbc-pack[data-id="credits_300"]').count() === 1, "cancelling Apple's sheet leaves the packs as they were");
+    await page.evaluate(() => { window.__bkNext = null; });
+    await page.click('.sbc-pack[data-id="credits_300"]');
+    await page.waitForSelector(".sbc-wait", {timeout: 5000});
+    st = await page.textContent(".sbc-wait");
+    ok(/Adding your Bucks/.test(st) && /300 Bucks/.test(st) && !(await page.$('[data-act="sbc-reopen"]')) && JSON.stringify(await page.evaluate(() => window.__bk.slice(-1)[0])) === JSON.stringify(["credits_300", "11111111-2222-4333-8444-555555555555"]),
+      "a pack bought with Apple: the purchase is for this account, and the sheet waits for the Bucks (no checkout to reopen)");
+    await page.evaluate(async () => { window.__crSrv.balance += 300; await window.SBCREDITS.load(); });
+    await page.waitForSelector(".sbc-done", {timeout: 5000});
+    ok(/300 Bucks added/.test(await page.textContent(".sbc-done")), "and shows them added when the server has them");
+    await page.waitForSelector('.sbc-burst [data-sbc-burst="ok"]', {timeout: 3000}); await page.waitForTimeout(1800);
+    await page.click('.sbc-burst [data-sbc-burst="ok"]'); await page.waitForTimeout(300);
+    await page.click('.sbc-sheet [data-act="sbc-back"]');
+    // the US App Store (and the web): the website's Stripe checkout, as before
+    await page.waitForTimeout(400);
+    await page.evaluate(() => { window.StudyboardNative.externalPurchase = true; window.StudyboardNative.storefront = "USA"; window.SBCREDITS.packsSheet(); });
+    await page.waitForFunction(() => /Stripe/.test((document.querySelector(".sbc-sheet") || {}).textContent || ""), null, {timeout: 5000}).catch(() => {});
+    st = await page.textContent(".sbc-sheet");
+    ok(/Stripe/.test(st) && !/Apple Account/.test(st) && /\$/.test(await page.textContent(".sbc-packs")), "in the US App Store and on the web, the packs are bought with Stripe at the website's prices");
+    await page.click('.sbc-sheet [data-act="sbc-back"]');
+    await page.evaluate(async () => { delete window.StudyboardNative; window.__crSrv.balance -= 300; await window.SBCREDITS.load(); });
+
     // A note shape for 100 credits: its sheet shows the shape, and buying unlocks it
     await page.evaluate(async () => { window.__crSrv.balance += 100; await window.SBCREDITS.load(); window.SBCREDITS.unlock("note", "torn"); });
     await page.waitForSelector('.sbc-sheet[data-kind="note"] [data-act="sbc-buy"]', {timeout: 5000});

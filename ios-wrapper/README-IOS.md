@@ -394,6 +394,15 @@ What the page does with the answer: it shows progress ("Restoring your purchases
 
 **Prices in the person's currency.** Once purchases are set up the bridge reads the current offering and sets `window.StudyboardNative.storePrices = {monthly, quarterly, yearly, currency, amounts}` from each package's `product.priceString` (already in the App Store / Google Play currency, e.g. `"£4.99"`, `"€5,49"`, `"¥800"`), then fires `studyboard:store-prices`. The Pro sheet shows those instead of its US dollar defaults, and redraws if it's open. It asks again whenever the app comes back to the front.
 
+**Studyboard Bucks (consumables, outside the US).** On iOS with purchases set up, the bridge also sets `window.StudyboardNative.bucks`:
+
+| Call | Answers | Meaning |
+| --- | --- | --- |
+| `bucks.prices(["credits_100", ...])` | `{credits_100: "€1,49", ...}` | Each pack's App Store price string (`RC.getProducts`, type `NON_SUBSCRIPTION`, ids `studyboard_<pack>`). |
+| `bucks.buy(pack, userId)` | `{status: "success" / "cancelled" / "error", message?}` | Logs RevenueCat in as `userId`, then `RC.purchaseStoreProduct` for `studyboard_<pack>`. |
+
+The page (97-credits.js) uses it only when `PLAN.storeRoute()` is true, so the US storefront (where `externalPurchase` is true) keeps the website's Stripe checkout. A success never adds Bucks by itself: the page waits for the balance from the server, which RevenueCat's webhook fills (`billing-webhook`, `studyboard_credits_store_order`). See "Bucks in the App Store" in CREDITS-GUIDE.md.
+
 * Reader-app style links to an outside payment page are only allowed under Apple's external-purchase entitlement rules for your storefront; leave them out unless you apply for that entitlement.
 
 ## 8. Security checklist for the wrapper

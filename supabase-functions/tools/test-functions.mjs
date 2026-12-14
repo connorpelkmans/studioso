@@ -356,6 +356,28 @@ await test("revenuecat: the old store semester plan (paid once) gives Pro for 4 
   await wh.handle(rcReq({ ...base, id: "rcs3", type: "NON_RENEWING_PURCHASE", product_id: "studyboard_pro_semester", price: 0 }), deps);
   assert.equal(applied[0].state, "active"); assert.equal(applied[0].paid, undefined, "a $0 purchase isn't a payment");
 });
+await test("revenuecat: Bucks bought in the App Store grant their pack once per transaction, a refund takes them back, Pro never changes", async () => {
+  const base = { app_user_id: UID, store: "APP_STORE", event_timestamp_ms: NOW, environment: "PRODUCTION", purchased_at_ms: NOW };
+  assert.equal(wh.bucksPack("studyboard_credits_600"), "credits_600");
+  assert.equal(wh.bucksPack("studyboard_pro_semester"), ""); assert.equal(wh.bucksPack("credits_600"), ""); assert.equal(wh.bucksPack("studyboard_credits_x"), "");
+  let { deps, applied, credits } = whDeps({ credits: () => "granted" });
+  let r = await wh.handle(rcReq({ ...base, id: "rcb1", type: "NON_RENEWING_PURCHASE", product_id: "studyboard_credits_600", transaction_id: "2000000123456789", price: 4.99 }), deps);
+  assert.deepEqual(await r.json(), { ok: "granted" });
+  assert.equal(applied.length, 0, "a Bucks purchase is never lifetime Pro");
+  assert.equal(credits[0][0], "studyboard_credits_store_order");
+  assert.deepEqual(credits[0][1].p, { txn: "2000000123456789", uid: UID, pack: "credits_600", store: "apple", amount: 499, currency: "usd" });
+  // a refund through Apple takes the Bucks back, and doesn't revoke Pro
+  ({ deps, applied, credits } = whDeps({ credits: () => "reversed" }));
+  r = await wh.handle(rcReq({ ...base, id: "rcb2", type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", product_id: "studyboard_credits_600", transaction_id: "2000000123456789" }), deps);
+  assert.deepEqual(await r.json(), { ok: "reversed" }); assert.equal(applied.length, 0);
+  assert.equal(credits[0][0], "studyboard_credits_reverse"); assert.deepEqual(credits[0][1], { p_payment_intent: "store:2000000123456789", p_ref: "rcb2" });
+  // nothing paid, no transaction id, or not a refund: nothing happens
+  for (const ev of [{ type: "NON_RENEWING_PURCHASE", price: 0, transaction_id: "1" }, { type: "NON_RENEWING_PURCHASE", price: 1.29 }, { type: "CANCELLATION", cancel_reason: "UNSUBSCRIBE", transaction_id: "1" }, { type: "EXPIRATION", transaction_id: "1" }]) {
+    ({ deps, applied, credits } = whDeps({ credits: () => "granted" }));
+    await wh.handle(rcReq({ ...base, id: "rcb3", product_id: "studyboard_credits_100", ...ev }), deps);
+    assert.equal(credits.length, 0, JSON.stringify(ev)); assert.equal(applied.length, 0, JSON.stringify(ev));
+  }
+});
 await test("revenuecat: authorization is checked (constant time), sandbox ignored, events mapped", async () => {
   const ev = { id: "rc1", type: "INITIAL_PURCHASE", app_user_id: UID, store: "APP_STORE", expiration_at_ms: NOW + 86400e3, event_timestamp_ms: NOW, environment: "PRODUCTION", period_type: "TRIAL" };
   for (const auth of ["", "Bearer wrong", "Bearer rc-secret-rc-secret-r", "rc-secret-rc-secret-rcX"]) {

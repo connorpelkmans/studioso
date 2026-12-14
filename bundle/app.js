@@ -84669,6 +84669,11 @@ You can also DO things in Studyboard, but only when the student asks or what the
   const enabled = () => { try { return STORE.paywall && planOk() && !!PLAN.config().item_purchases && !inPreview(); } catch (e) { return false; } };
   const signedIn = () => { const u = usr(); return !!u && !u.is_anonymous; };
   const storeApp = () => { try { return planOk() && PLAN.storeRoute(); } catch (e) { return false; } };
+  // The App Store app outside the United States: Bucks are bought with in-app purchase (StudyboardNative.bucks, native-bridge.js),
+  // at the App Store's own prices. In the US App Store and on the web, storeApp() is false and Bucks are bought on the website (Stripe).
+  const nativeBucks = () => { try { const N = window.StudyboardNative; return storeApp() && !!N && !!N.bucks && typeof N.bucks.buy === "function"; } catch (e) { return false; } };
+  // pack id -> the App Store's price for it ("€1,49"), once asked
+  let storePrices = {}, pricesAsked = "";
 
   // A sticker drawn with its own gradient and clip names (the same sticker often sits on the page twice, and a copy that's
   // hidden would otherwise lend its colours to the visible one, washing it out)
@@ -84885,9 +84890,9 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const list = kind === "skin" && !inside ? contents(id) : [];
     const go = !mineOk ? `<button type="button" class="btn primary" data-act="sbc-signin">Sign In to Buy</button>`
       : enough ? `<button type="button" class="btn primary sbc-go" data-act="sbc-buy" data-kind="${esc(kind)}" data-id="${esc(id)}">Buy It for ${COIN}${bucks(cost)}</button>`
-      : storeApp() ? "" : `<button type="button" class="btn primary" data-act="sbc-packs">Get Bucks</button>`;
+      : storeApp() && !nativeBucks() ? "" : `<button type="button" class="btn primary" data-act="sbc-packs">Get Bucks</button>`;
     const wallet = !mineOk ? `<p class="sbc-note">Bucks belong to your account, so sign in first.</p>`
-      : `<div class="sbc-wallet" role="status"><span class="sbc-wallet-l">Your balance</span><span class="sbc-wallet-n">${COIN}<b>${bal.toLocaleString()}</b></span>${enough ? `<span class="sbc-chip ok">${bal - cost} left after</span>` : `<span class="sbc-chip">${cost - bal} more needed</span>`}</div>${!enough && storeApp() ? `<p class="sbc-note">Buying Bucks isn't available in this app.</p>` : ""}`;
+      : `<div class="sbc-wallet" role="status"><span class="sbc-wallet-l">Your balance</span><span class="sbc-wallet-n">${COIN}<b>${bal.toLocaleString()}</b></span>${enough ? `<span class="sbc-chip ok">${bal - cost} left after</span>` : `<span class="sbc-chip">${cost - bal} more needed</span>`}</div>${!enough && storeApp() && !nativeBucks() ? `<p class="sbc-note">Buying Bucks isn't available in this app.</p>` : ""}`;
     openSheet(`<div class="sheet sbc-sheet sbc-buy" data-kind="${esc(kind)}" data-id="${esc(id)}">${head(nameOf(kind, id))}
       <div class="sheet-body">
         ${note ? `<p class="sbc-note sbc-why">${esc(note)}</p>` : ""}
@@ -84907,6 +84912,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (added || pending) {
       const body = added
         ? `<div class="sbc-done" role="status"><img class="sbc-done-coin" src="${STACK_SRC}" width="96" height="68" alt=""><b>${bucks(added.credits)} added</b><span>You have ${bucks(added.balance)}. Pick anything in the Style Shop to keep it for good.</span></div>`
+        : pending.store ? `<div class="sbc-wait" role="status"><span class="sbc-spin" aria-hidden="true"></span><b>Adding your Bucks</b><span>${pending.credits ? `Your ${bucks(pending.credits)}` : "Your Bucks"} appear here in a moment. You can keep using Studyboard meanwhile.</span></div>`
         : `<div class="sbc-wait" role="status"><span class="sbc-spin" aria-hidden="true"></span><b>Finish paying in the checkout tab</b><span>${pending.credits ? `Your ${bucks(pending.credits)}` : "Your Bucks"} appear here as soon as Stripe confirms the payment. You can keep using Studyboard meanwhile.</span>
             <div class="sbc-wait-acts"><button type="button" class="btn small" data-act="sbc-reopen">Open Checkout Again</button><button type="button" class="btn small" data-act="sbc-check">Check Now</button></div></div>`;
       openSheet(`<div class="sheet sbc-sheet">${head("Studyboard Bucks")}
@@ -84916,7 +84922,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     }
     const m = mine(), packs = m && Array.isArray(m.packs) ? m.packs : null, base = packs && packs[0] ? packs[0].cents / packs[0].credits : 0;
     const body = !signedIn() ? `<p style="margin:0">Bucks belong to your account. Sign in or create a free account first.</p>`
-      : storeApp() ? `<p style="margin:0">Buying Bucks isn't available in this app. Bucks you already have work here.</p>`
+      : storeApp() && !nativeBucks() ? `<p style="margin:0">Buying Bucks isn't available in this app. Bucks you already have work here.</p>`
       : !packs ? `<p class="mini" style="margin:0">Loading…</p>`
       : `<div class="sbc-packs">${packs.map(p => {
           // the extra credits against buying the same money's worth at the smallest pack's rate (a "Bonus" badge from the server
@@ -84924,8 +84930,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
           const bonus = base ? Math.round(p.credits - p.cents / base) : 0, bonusTag = bonus >= 1 ? `+${bonus.toLocaleString()} Bonus Bucks` : "", badge = !p.badge || /bonus/i.test(p.badge) ? bonusTag : p.badge;
           // a pack with its own badge (Best Value) shows its bonus Bucks too, side by side in the corner
           const flags = [bonusTag, badge !== bonusTag ? badge : ""].filter(Boolean);
-          return `<button type="button" class="sbc-pack${p.badge === "Best Value" ? " best" : ""}" data-act="sbc-pack" data-id="${esc(p.id)}">${flags.length ? `<span class="sbc-flags">${flags.map(f => `<span class="pp-flag">${f === bonusTag ? `+${bonus.toLocaleString()} Bonus<span class="sbc-fl-x"> Bucks</span>` : esc(f)}</span>`).join("")}</span>` : ""}<span class="sbc-pack-n">${COIN}<b>${esc(Number(p.credits).toLocaleString())}</b> Bucks</span><span class="sbc-pack-p">${esc(money(p.cents, p.currency))}</span>${bonus >= 1 && badge !== bonusTag ? `<span class="mini">${bonus.toLocaleString()} bonus Bucks compared with the ${esc(Number(packs[0].credits).toLocaleString())} pack</span>` : ""}</button>`; }).join("")}</div>
-        <p class="mini" style="margin:0">A Theme Collection is ${bucks(prices().skin)} (with its companions, its Signature Set, stickers, pins and flashcard style), a sticker pack or flashcard style ${prices().sticker}, a pin ${prices().pin}. Bucks don't expire, and what you keep stays yours even without Pro. You'll pay securely with Stripe on the Studyboard website.</p>`;
+          return `<button type="button" class="sbc-pack${p.badge === "Best Value" ? " best" : ""}" data-act="sbc-pack" data-id="${esc(p.id)}">${flags.length ? `<span class="sbc-flags">${flags.map(f => `<span class="pp-flag">${f === bonusTag ? `+${bonus.toLocaleString()} Bonus<span class="sbc-fl-x"> Bucks</span>` : esc(f)}</span>`).join("")}</span>` : ""}<span class="sbc-pack-n">${COIN}<b>${esc(Number(p.credits).toLocaleString())}</b> Bucks</span><span class="sbc-pack-p">${esc(nativeBucks() ? storePrices[p.id] || "" : money(p.cents, p.currency))}</span>${bonus >= 1 && badge !== bonusTag ? `<span class="mini">${bonus.toLocaleString()} bonus Bucks compared with the ${esc(Number(packs[0].credits).toLocaleString())} pack</span>` : ""}</button>`; }).join("")}</div>
+        <p class="mini" style="margin:0">A Theme Collection is ${bucks(prices().skin)} (with its companions, its Signature Set, stickers, pins and flashcard style), a sticker pack or flashcard style ${prices().sticker}, a pin ${prices().pin}. Bucks don't expire, and what you keep stays yours even without Pro. ${nativeBucks() ? "You'll pay with your Apple Account." : "You'll pay securely with Stripe on the Studyboard website."}</p>`;
     openSheet(`<div class="sheet sbc-sheet">${head("Studyboard Bucks")}
       <div class="sheet-body">
         ${signedIn() ? `<p class="sbc-bal sbc-bal-big" role="status">${COIN}<span>You have <b>${balance().toLocaleString()}</b> ${plural(balance())}</span></p>` : ""}
@@ -84933,6 +84939,13 @@ You can also DO things in Studyboard, but only when the student asks or what the
       </div>
       <div class="sheet-foot"><button type="button" class="btn" data-act="sbc-back">${backToShop ? "Back to Shop" : "Close"}</button><span class="spacer"></span>${signedIn() ? "" : `<button type="button" class="btn primary" data-act="sbc-signin">Sign In</button>`}</div></div>`);
     fitFlags(); requestAnimationFrame(fitFlags);
+    // in the App Store app, each pack's price as the App Store charges it, in the person's currency
+    if (packs && nativeBucks()) {
+      const ids = packs.map(p => p.id), key = ids.join(",");
+      if (pricesAsked !== key) { pricesAsked = key;
+        window.StudyboardNative.bucks.prices(ids).then(m => { if (!m || typeof m !== "object") return; storePrices = Object.assign({}, storePrices, m);
+          if (dlg.open && dlg.querySelector(".sbc-sheet:not([data-kind]) .sbc-packs")) packsSheet(); }, () => { pricesAsked = ""; }); }
+    }
     if (!packs && signedIn()) load().then(() => { if (dlg.open && dlg.querySelector(".sbc-sheet:not([data-kind])")) packsSheet(); });
   }
   /* A pack's corner tags always fit inside its card, whatever the screen width or the numbers: measured once drawn, they step down
@@ -85005,6 +85018,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
   // A checkout that's open in another tab: {pack, credits, url, at, from}. The Credits sheet shows it until the credits arrive.
   let pending = null, added = null;
   async function buyPack(id, btn){
+    if (nativeBucks()) return buyStorePack(id, btn);
     if (!planOk() || !PLAN.checkoutCall) return;
     const all = dlg.querySelectorAll(".sbc-pack"); all.forEach(b => { b.disabled = true; });
     if (btn) btn.classList.add("busy");
@@ -85021,6 +85035,29 @@ You can also DO things in Studyboard, but only when the student asks or what the
     }
     if (PLAN.dropTab) PLAN.dropTab(held);
     toast((r && r.message) || "Couldn't open checkout. Check your connection and try again.");
+  }
+
+  // In the App Store app: Apple's purchase sheet, then the Bucks arrive from the server (RevenueCat tells billing-webhook)
+  let storeBusy = false;
+  async function buyStorePack(id, btn){
+    const u = usr(); if (storeBusy || !u) return;
+    storeBusy = true;
+    const all = dlg.querySelectorAll(".sbc-pack"); all.forEach(b => { b.disabled = true; });
+    if (btn) btn.classList.add("busy");
+    let r = null;
+    try { r = await window.StudyboardNative.bucks.buy(id, u.id); } catch (e) { r = null; }
+    storeBusy = false;
+    all.forEach(b => { if (b.isConnected) b.disabled = false; });
+    if (btn && btn.isConnected) btn.classList.remove("busy");
+    if (r && r.status === "success") {
+      const pk = ((mine() || {}).packs || []).find(x => x.id === id) || {};
+      pending = {pack: id, credits: +pk.credits || 0, store: true, at: Date.now(), from: balance()}; added = null;
+      watch(); load();
+      if (dlg.open && dlg.querySelector(".sbc-sheet:not([data-kind])")) packsSheet();
+      return;
+    }
+    if (r && r.status === "cancelled") return;
+    toast((r && r.message) || "The purchase didn't go through. You weren't charged.");
   }
 
   /* ---------- Hooks ---------- */

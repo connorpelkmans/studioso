@@ -385,6 +385,37 @@
     }).then(function () { result("checkout", "success"); },
       function (e) { isCancel(e) ? result("checkout", "cancelled") : result("checkout", "error", "The purchase didn't go through. You weren't charged."); });
   });
+  // Studyboard Bucks, bought with in-app purchase where Pro is (the App Store outside the United States; in the US the page
+  // sends people to the website's Stripe checkout instead, as for Pro). Each pack is a consumable App Store product named
+  // "studyboard_" + the server's pack id (studyboard_credits_100, _300, _600, _1300). The Bucks themselves come from the
+  // server, when RevenueCat tells billing-webhook about the purchase. StudyboardNative.bucks:
+  //   buy(pack, userId) -> Promise {status: "success" | "cancelled" | "error", message}
+  //   prices([pack, ...]) -> Promise {pack: "€1,49", ...} (the App Store's own prices; packs it doesn't sell are left out)
+  var BUCKS_PRODUCT = function (pack) { return /^credits_\d{1,6}$/.test(String(pack || "")) ? "studyboard_" + pack : ""; };
+  var NON_SUB = "NON_SUBSCRIPTION";
+  if (purchasesAvailable && !isAndroid) native.bucks = {
+    buy: function (pack, userId) {
+      var id = BUCKS_PRODUCT(pack);
+      if (!id || !userId) return Promise.resolve({ status: "error", message: "That pack isn't available right now." });
+      return rcSetup(userId).then(function () { return RC.getProducts({ productIdentifiers: [id], type: NON_SUB }); }).then(function (r) {
+        var p = r && r.products && r.products.filter(function (x) { return x && x.identifier === id; })[0];
+        if (!p) throw new Error("unavailable");
+        return RC.purchaseStoreProduct({ product: p });
+      }).then(function () { return { status: "success" }; }, function (e) {
+        if (isCancel(e)) return { status: "cancelled" };
+        return { status: "error", message: e && e.message === "unavailable" ? "That pack isn't available in the App Store right now." : "The purchase didn't go through. You weren't charged." };
+      });
+    },
+    prices: function (packs) {
+      var ids = (packs || []).map(BUCKS_PRODUCT).filter(Boolean);
+      if (!ids.length) return Promise.resolve({});
+      return rcSetup(null).then(function () { return RC.getProducts({ productIdentifiers: ids, type: NON_SUB }); }).then(function (r) {
+        var out = {};
+        ((r && r.products) || []).forEach(function (p) { if (p && typeof p.priceString === "string" && p.priceString && /^studyboard_credits_\d+$/.test(p.identifier)) out[p.identifier.slice(11)] = p.priceString; });
+        return out;
+      }, function () { return {}; });
+    }
+  };
   // The store's own prices, in the person's currency ("€5,49", "CA$6.99", "¥800"), as App Store / Google Play will charge them:
   // the Pro sheet shows these instead of its US dollar defaults. StudyboardNative.storePrices = {monthly, quarterly, yearly,
   // currency, amounts: {monthly: 5.49, ...}}, announced with the "studyboard:store-prices" event. Asked once purchases are set up,
