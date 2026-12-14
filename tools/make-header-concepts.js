@@ -55,10 +55,11 @@ const burstLines = (cx, cy, r1, r2, n, col, w, a0 = -90, spread = 360) => { let 
   g += `<path d="M${cx + Math.cos(a) * r1} ${cy + Math.sin(a) * r1}L${cx + Math.cos(a) * r2} ${cy + Math.sin(a) * r2}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`; } return g; };
 
 // ---------- layout (shared) ----------
-// SC: size of the logo + trio, scaled about the middle of the group (OY); 1.24 fills the phone crop more
-const SC = +(process.env.SC || 1.24), OY = 830, sy = y => Math.round(OY + (y - OY) * SC);
+// SC: size of the logo + trio, scaled about the middle of the group, which sits at OY. The iPhone App Store page shows the
+// art's full height and about 2530 px of its width, so 1.6 fills it (past Apple's smaller safe area)
+const SC = +(process.env.SC || 1.6), OY = +(process.env.OY || 900), sy = y => Math.round(OY + (y - 830) * SC);
 // logo and trio nudged down (trio more), sides drawn in
-const LDY = 36, CDY = 64, SPREAD = 420;
+const NUDGE = SC / 1.24, LDY = Math.round(36 * NUDGE), CDY = Math.round(64 * NUDGE), SPREAD = 420;
 const LOGO = {w: Math.round(820 * SC), top: sy(512) + LDY}; LOGO.h = Math.round(LOGO.w * 240 / 1074); LOGO.left = CX - LOGO.w / 2;
 const logoImg = (src, shadowCss) => `<img src="${src}" style="position:absolute;left:${LOGO.left}px;top:${LOGO.top}px;width:${LOGO.w}px;height:${LOGO.h}px;${shadowCss || ''}">`;
 const AVOID = [[LOGO.left - 60, LOGO.top - 50, LOGO.w + 120, LOGO.h + 100]];
@@ -276,7 +277,7 @@ function grid5() {
 
 // ================= More backgrounds =================
 const blueGrid = (a = .07, b = .14) => `${gridLines(GS / 2, `rgba(255,255,255,${a})`, 2, gx0 % (GS / 2))}${gridLines(GS * 2, `rgba(255,255,255,${b})`, 3, gx0 % (GS * 2))}`;
-const sparkles = () => { const k = d => Math.round(d * SC); return `${star4(CX - k(330), sy(700) + LDY + 44, k(26), '#FFE45C')}${star4(CX + k(340), sy(720) + LDY, k(20), '#fff')}${star4(CX + k(260), sy(1010) + CDY, k(15), '#FFE45C')}${star4(CX - k(270), sy(1000) + CDY, k(13), '#fff')}`; };
+const sparkles = () => { const k = d => Math.round(d * SC); return `${star4(CX - k(330), sy(700) + LDY + Math.round(44 * NUDGE), k(26), '#FFE45C')}${star4(CX + k(340), sy(720) + LDY, k(20), '#fff')}${star4(CX + k(260), sy(1010) + CDY, k(15), '#FFE45C')}${star4(CX - k(270), sy(1000) + CDY, k(13), '#fff')}`; };
 
 // B6 Paper planes: white planes loop across the grid trailing dashed lines
 function bg6() {
@@ -343,7 +344,7 @@ function bg9() {
   let tiles = ''; const step = 230;
   for (let y = 60, r = 0; y < H + 100; y += step, r++) for (let x = (r % 2) * step / 2 - 40; x < W + 100; x += step) {
     // full strength until just outside the logo and trio, then a short fade
-    const d = Math.hypot((x - CX) / 2.3 / SC, (y - 880 - CDY) / 1.05 / SC);
+    const d = Math.hypot((x - CX) / 2.3 / SC, (y - sy(880) - CDY) / 1.05 / SC);
     const t = Math.min(1, Math.max(0, (d - 190) / 420)), op0 = .24 * t * t * (3 - 2 * t); // smooth ease, no hard edge
     // extra fade around the wordmark so the logo stays clean
     const dl = Math.hypot((x - CX) / 1.9 / SC, (y - sy(600) - LDY) / SC), tl = Math.min(1, Math.max(0, (dl - 150) / 330)), op = op0 * tl * tl * (3 - 2 * tl);
