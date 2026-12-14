@@ -341,8 +341,9 @@ async function bucksEvent(d: Deps, e: any, uid: string, pack: string, source: st
 export const plusMonths = (ms: number, n: number): number => { const t = new Date(ms); t.setUTCMonth(t.getUTCMonth() + n); return t.getTime(); };
 
 async function handleRevenueCat(req: Request, d: Deps, raw: string): Promise<Response> {
-  const want = d.env("REVENUECAT_WEBHOOK_AUTH");
-  const got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  // (spaces and line breaks around the password are dropped on both sides: a pasted secret often carries a trailing newline)
+  const want = d.env("REVENUECAT_WEBHOOK_AUTH").trim();
+  const got = (req.headers.get("authorization") || "").trim().replace(/^Bearer\s+/i, "").trim();
   if (!want || want.length < 16 || !(await secretEqual(got, want))) return json({ error: "not allowed" }, 401);
   let body: any;
   try { body = JSON.parse(raw); } catch (_e) { return json({ error: "bad request" }, 400); }
