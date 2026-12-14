@@ -131,7 +131,7 @@ The price ids live in Supabase, in `studyboard_credit_packs`, not in secrets. Th
   | `credits_1300` | `studyboard_credits_1300` | $9.99 tier |
 
   The Bucks each product gives come from `studyboard_credit_packs`, not from Apple, so the counts can't be changed from the device.
-- **Server:** run `supabase-credits-store.sql` (after `supabase-credits.sql`), then redeploy `billing-webhook`. The webhook sends Bucks products to the Bucks path before anything Pro-related, so a Bucks purchase never grants Pro and a Bucks refund never ends Pro.
+- **Server (done Dec 14, 2026):** `supabase-credits-store.sql` is applied to the live database, and `billing-webhook` is redeployed (version 72). The webhook sends Bucks products to the Bucks path before anything Pro-related, so a Bucks purchase never grants Pro and a Bucks refund never ends Pro.
 - **Review:** each product needs a Review Information screenshot of the packs sheet: `build-resources/ios-listing/review/`.
 
 ### Studyboard Plus
