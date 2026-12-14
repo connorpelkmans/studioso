@@ -3971,6 +3971,8 @@ const SBPOLICY = (() => {
     news: {effort: "none", out: 4000, routine: true}, annintel: {effort: "none", out: 2000, routine: true},
     classify: {effort: "none", out: 2000, routine: true}, triage: {effort: "none", out: 2500, routine: true},
     tag: {effort: "none", out: 1000, routine: true}, line: {effort: "none", out: 2000, routine: true},
+    // Lecture slides the free word match was unsure of: where in the transcript each starts (a sentence number)
+    slidemap: {effort: "low", out: 3000, routine: true},
     // A short description of a whiteboard picture or drawing, so Ask can find it
     describe: {effort: "none", out: 1200, routine: true},
     ping: {effort: "none", out: 400, routine: true}
@@ -121324,7 +121326,10 @@ var SBREPLAY = null;
     pg.forEach(p => { const i = num(p) - 1; if (i < n) { texts[i] = p.s; labels[i] = p.label; } });
     const pins = pinsOf(f, x.id), pinAt = {}; Object.keys(pins).forEach(k => { const i = Number(k.slice(1)) - 1; if (/^p\d+$/.test(k) && i >= 0 && i < n) pinAt[i] = pins[k]; });
     const X = canTime(f) ? timeline(f) : null, turns = turnsOf(f, x.id), dur = durOf(f) || lenOf(f.id);
-    const key = [X ? X.key : "", text.length, n, JSON.stringify(pinAt), turns.length, dur].join("|"), ck = f.id + "|" + x.id, had = SMC.get(ck);
+    // where Studyboard AI Pro placed the slides the word match was unsure of (kept with the lecture; times set by hand win)
+    const AIs = aiSlidesOf(f, x.id, X, text), aiAt = {};
+    if (AIs) Object.keys(AIs.at).forEach(i => { if (Number(i) < n && pinAt[i] == null) aiAt[i] = AIs.at[i]; });
+    const key = [X ? X.key : "", text.length, n, JSON.stringify(pinAt), JSON.stringify(aiAt), turns.length, dur].join("|"), ck = f.id + "|" + x.id, had = SMC.get(ck);
     if (had && had.key === key) return had.map;
     let m;
     if (turns.length) {
@@ -121332,10 +121337,59 @@ var SBREPLAY = null;
       // a time set by hand wins over the record of the pages shown
       Object.keys(pinAt).forEach(i => { m.slides[i] = {spans: [[pinAt[i], pinAt[i]]], t: pinAt[i], conf: 1, how: "pin"}; });
       m.how = "shown";
-    } else { m = R.slideSpans(X ? X.IX : R.index([]), texts, {dur, pins: pinAt}); m.how = X ? "words" : "pins"; }
-    m.n = n; m.texts = texts; m.labels = labels; m.words = texts.some(t => t.trim());
+    } else {
+      m = R.slideSpans(X ? X.IX : R.index([]), texts, {dur, pins: Object.assign({}, aiAt, pinAt)}); m.how = X ? "words" : "pins";
+      Object.keys(aiAt).forEach(i => { const sl = m.slides[i]; if (sl && sl.how === "pin") { sl.how = "ai"; sl.conf = 0.8; } });
+    }
+    m.n = n; m.texts = texts; m.labels = labels; m.words = texts.some(t => t.trim()); m.aiKey = aiKeyOf(X, text); m.aiDone = !!AIs;
     SMC.set(ck, {key, map: m});
     return m;
+  }
+  // Studyboard AI Pro, only where the free match is unsure: slides with words that were skipped, or matched weakly. One small
+  // text-only request per lecture and file (only those slides, and the stretch of transcript between the sure slides around them),
+  // kept with the lecture so it never runs again unless the transcript changes. Picture-only slides stay estimated.
+  const aiKeyOf = (X, text) => X ? (X.key.split("|").slice(1).join("|") + "|" + String(text || "").length) : "";
+  function aiSlidesOf(f, id, X, text){
+    const a = f && f.lec && f.lec.aiSlides && f.lec.aiSlides[id]; if (!a || !X || a.k !== aiKeyOf(X, text)) return null;
+    const at = {}; Object.keys(a.at || {}).forEach(i => { const v = Number(a.at[i]); if (/^\d{1,4}$/.test(i) && Number.isFinite(v) && v >= 0) at[i] = v; }); return {at};
+  }
+  const AIRUN = new Set();
+  const unsureOf = m => m.how !== "words" ? [] : m.slides.map((sl, i) => i).filter(i => m.texts[i].trim().length >= 12 && m.slides[i].how !== "pin" && (m.slides[i].how === "est" || m.slides[i].conf < 0.5));
+  async function aiRefine(f, x, m){
+    const X = canTime(f) ? timeline(f) : null;
+    // (tests stand in for Studyboard AI Pro with window.__sbReplayAi)
+    const hook = window.__SB_TEST && typeof window.__sbReplayAi === "function" ? window.__sbReplayAi : null;
+    if (!X || !m || m.aiDone || !(hook || (typeof aiProAvail === "function" && aiProAvail() && typeof aiCall === "function"))) return false;
+    const want = unsureOf(m); if (!want.length) return false;
+    const rk = f.id + "|" + x.id + "|" + m.aiKey; if (AIRUN.has(rk)) return false; AIRUN.add(rk);
+    const us = X.IX.us, sure = m.slides.map((sl, i) => i).filter(i => !want.includes(i) && m.slides[i].t != null && m.slides[i].how !== "est");
+    // for each unsure slide: from the start of the sure slide before it to the end of the sure slide after it
+    const uAt = ms => { let u = 0; while (u + 1 < us.length && us[u + 1].t <= ms) u++; return u; };
+    const keep = new Set();
+    want.slice(0, 30).forEach(i => {
+      const pv = sure.filter(j => j < i).pop(), nx = sure.find(j => j > i);
+      const a = pv != null ? uAt(m.slides[pv].t) : 0, b = nx != null ? uAt((m.slides[nx].spans[0] || [0, 0])[1] || m.slides[nx].t) : us.length - 1;
+      for (let u = a; u <= Math.min(b, a + 80); u++) keep.add(u);
+    });
+    const lines = [...keep].sort((p, q) => p - q).slice(0, 320);
+    let said = "", last = -2; lines.forEach(u => { if (u !== last + 1) said += "…\n"; said += `${u}. [${clock(us[u].t)}] ${us[u].s.slice(0, 300)}\n`; last = u; });
+    const slidesTxt = want.slice(0, 30).map(i => `Slide ${i + 1}: ${m.texts[i].replace(/\s+/g, " ").trim().slice(0, 500)}`).join("\n");
+    const ctx = sure.map(i => `Slide ${i + 1} starts at sentence ${uAt(m.slides[i].t)}`).join("; ");
+    let r = null;
+    try {
+      r = await (hook || aiCall)({task: "slidemap", auto: false, fast: true, maxTokens: 3000, temperature: 0, timeout: 60000,
+        system: "You match lecture slides to a lecture's transcript. For each slide listed, give the number of the sentence where the lecturer starts talking about that slide's content, or -1 if it is never talked about. Slides are usually shown in order. Answer only from the transcript given.",
+        schema: {type: "OBJECT", properties: {slides: {type: "ARRAY", items: {type: "OBJECT", properties: {slide: {type: "INTEGER"}, sentence: {type: "INTEGER"}}, required: ["slide", "sentence"]}}}, required: ["slides"]},
+        parts: [{text: `Slides to place:\n${slidesTxt}\n\nAlready placed: ${ctx || "none"}\n\nTranscript (numbered sentences, with times):\n${said}`}]});
+    } catch (e) { console.warn("replay: AI slides", e && e.message); return false; }
+    const got = r && r.data, list = got && Array.isArray(got.slides) ? got.slides : [];
+    const at = {}; list.forEach(o => { const i = Number(o && o.slide) - 1, u = o && o.sentence; if (want.includes(i) && Number.isInteger(u) && keep.has(u)) at[i] = Math.round(us[u].t); });
+    const cur = state.files[f.id]; if (!cur) return false;
+    const L = Object.assign({}, cur.lec || {}), all = Object.assign({}, L.aiSlides || {}); all[x.id] = {k: m.aiKey, at, on: Date.now()};
+    Object.keys(all).sort((p, q) => (all[q].on || 0) - (all[p].on || 0)).slice(20).forEach(k => { delete all[k]; });
+    L.aiSlides = all;
+    applyChanges([{kind: "file", id: f.id, after: Object.assign(clone(cur), {updated: Date.now(), lec: L})}], "Slides matched with Studyboard AI Pro", null, {quiet: true});
+    return true;
   }
   async function pageTimes(f, x){
     const m = await slideMap(f, x);
@@ -121408,7 +121462,9 @@ var SBREPLAY = null;
     const top = `<div class="lec-doc-head"><button type="button" class="link-btn" data-act="lec-doc" data-id="${esc(fid)}" data-doc="">‹ ${esc(f.name)}</button><h3>${k === "note" ? IC.note(16) : IC.file(16)} ${esc(name)}${beta()}</h3></div>`;
     let rows = [];
     if (k === "note") rows = noteTimes(f, x);
-    else { b.innerHTML = `${top}<p class="lec-busy"><span class="ai-spin" aria-hidden="true"></span> Reading the file…</p>`; rows = await pageTimes(f, x); if (b.dataset.rpItem !== k + ":" + id) return; }
+    else { b.innerHTML = `${top}<p class="lec-busy"><span class="ai-spin" aria-hidden="true"></span> Reading the file…</p>`; rows = await pageTimes(f, x); if (b.dataset.rpItem !== k + ":" + id) return;
+      // the pages the words couldn't place: Studyboard AI Pro has a look once, then this view is drawn again
+      slideMap(f, x).then(m => aiRefine(f, x, m)).then(did => { if (did && b.dataset.rpItem === k + ":" + id && !VIEW.fix) drawItem(fid, k, id); }).catch(() => {}); }
     const timed = rows.filter(r => r.t != null && r.how !== "est").length, words = rows.filter(r => k === "file" ? !r.none : r.words).length;
     const fix = VIEW.fix, nowT = nowOf(fid);
     const why = !X ? "This lecture has no transcript, so lines can't be matched by their words. Play the recording and use Fix Times to set them."
@@ -121534,6 +121590,9 @@ var SBREPLAY = null;
     const f = state.files[RB.lid], x = state.files[RB.fid], r = rd(), my = RB.my; if (!f || !x) return;
     try { const m = await slideMap(f, x, r && r.doc ? r.doc.numPages : 0); if (RB.my !== my) return; RB.map = m; } catch (e) { console.warn("replay: slides", e); RB.map = null; }
     status();
+    if (RB.map && unsureOf(RB.map).length && !RB.map.aiDone) {
+      if (await aiRefine(state.files[RB.lid], state.files[RB.fid], RB.map) && RB.my === my) { RB.map = await slideMap(state.files[RB.lid], state.files[RB.fid], r && r.doc ? r.doc.numPages : 0); status(); }
+    }
   }
   const pageNow = () => { const r = rd(); return r && r.fid === RB.fid ? r.cur || 1 : 0; };
   function status(){
@@ -121547,7 +121606,7 @@ var SBREPLAY = null;
     else if (m.how === "pins" && (!sl || !sl.spans.length)) t = "This lecture has no transcript to match the slides with. Play it and use Set This Slide Here.";
     else if (!sl || !sl.spans.length) t = `Nothing in the lecture matched slide ${n}.`;
     else { const sp = sl.spans, x = sp[0];
-      t = `Slide ${n}: ${sl.how === "est" ? "about " : ""}${clock(x[0])}–${clock(x[1])}${sl.how === "pin" ? " (set by you)" : sl.how === "est" ? " (estimated)" : ""}${sp.length > 1 ? `, and again at ${sp.slice(1, 4).map(y => clock(y[0])).join(", ")}` : ""}`; }
+      t = `Slide ${n}: ${sl.how === "est" ? "about " : ""}${clock(x[0])}–${clock(x[1])}${sl.how === "pin" ? " (set by you)" : sl.how === "est" ? " (estimated)" : sl.how === "ai" ? " (placed by Studyboard AI Pro)" : ""}${sp.length > 1 ? `, and again at ${sp.slice(1, 4).map(y => clock(y[0])).join(", ")}` : ""}`; }
     if (st.textContent !== t) st.textContent = t;
   }
   // the clip for a slide: its span holding the moment playing now, else its first

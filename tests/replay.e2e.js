@@ -34,7 +34,10 @@ function SEED(){
   const L2 = Object.assign(JSON.parse(JSON.stringify(L1)), {id: "L2", name: "BIO101 Lecture, With Slides", created: Date.now() - 1000, lec: {org: "", sum: "", at: 1, att: [{k: "file", id: "F1"}]}});
   const F1 = {id: "F1", name: "Membranes Slides.pdf", courseId: "c1", folderId: "", kind: "file", taskIds: [], desc: "", url: "", created: Date.now() - 864e5, updated: Date.now() - 864e5,
     revs: [{assetId: "u/test/slides.pdf", size: 9000, type: "application/pdf", at: 1, name: "Membranes Slides.pdf"}]};
-  return {v: 2, updated: 1, decks, notes, tasks: [], files: [L1, L2, F1], settings: {capacity: 15}, courses: [{id: "c1", name: "Biology", code: "BIO101", color: "#3B6FE0"}]};
+  // and a third, whose slides have one page nothing said matches (for Studyboard AI Pro to place)
+  const L3 = Object.assign(JSON.parse(JSON.stringify(L2)), {id: "L3", name: "BIO101 Lecture, Unsure Slide", lec: {org: "", sum: "", at: 1, att: [{k: "file", id: "F2"}]}});
+  const F2 = Object.assign(JSON.parse(JSON.stringify(F1)), {id: "F2", name: "Odd Slides.pdf", revs: [{assetId: "u/test/odd.pdf", size: 9000, type: "application/pdf", at: 1, name: "Odd Slides.pdf"}]});
+  return {v: 2, updated: 1, decks, notes, tasks: [], files: [L1, L2, F1, L3, F2], settings: {capacity: 15}, courses: [{id: "c1", name: "Biology", code: "BIO101", color: "#3B6FE0"}]};
 }
 (async () => {
   await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/";
@@ -44,7 +47,10 @@ function SEED(){
     const mk = await browser.newPage();
     await mk.setContent(["Osmosis and Tonicity: water crosses a semipermeable membrane toward solute", "Diffusion: high to low concentration, facilitated by channel and carrier proteins",
       "Active Transport: ATP pumps ions against the gradient, the sodium potassium pump", "Endocytosis: phagocytosis by white blood cells wraps the plasma membrane"].map(t => `<div style="page-break-after:always;font:28px sans-serif">${t}</div>`).join(""));
-    const PDF = (await mk.pdf({format: "A5"})).toString("base64"); await mk.close();
+    const PDF = (await mk.pdf({format: "A5"})).toString("base64");
+    await mk.setContent(["Osmosis and Tonicity: water crosses a semipermeable membrane toward solute", "Quantum chromodynamics: quarks bound by gluon exchange",
+      "Endocytosis: phagocytosis by white blood cells wraps the plasma membrane"].map(t => `<div style="page-break-after:always;font:28px sans-serif">${t}</div>`).join(""));
+    const ODD = (await mk.pdf({format: "A5"})).toString("base64"); await mk.close();
     const ctx = await browser.newContext({viewport: {width: 1200, height: 900}, permissions: ["microphone"], serviceWorkers: "block"});
     await ctx.addInitScript(seed => {
       window.__SB_TEST = true;
@@ -55,8 +61,9 @@ function SEED(){
         const pcm = new Int16Array(buf, 44); for (let i = 0; i < len; i++) pcm[i] = Math.round(Math.sin(i / 8) * 600); return new Blob([buf], {type: "audio/wav"}); };
       const r = indexedDB.open("studyboard-files", 1); r.onupgradeneeded = () => r.result.createObjectStore("f");
       r.onsuccess = () => { const b = wav(), os = r.result.transaction("f", "readwrite").objectStore("f"); os.put({blob: b, size: b.size, type: b.type, at: Date.now()}, "u/test/lec1.wav");
-        const pdf = new Blob([Uint8Array.from(atob(seed.pdf), c => c.charCodeAt(0))], {type: "application/pdf"}); os.put({blob: pdf, size: pdf.size, type: pdf.type, at: Date.now()}, "u/test/slides.pdf"); };
-    }, Object.assign(SEED(), {pdf: PDF}));
+        const pdf = new Blob([Uint8Array.from(atob(seed.pdf), c => c.charCodeAt(0))], {type: "application/pdf"}); os.put({blob: pdf, size: pdf.size, type: pdf.type, at: Date.now()}, "u/test/slides.pdf");
+        const odd = new Blob([Uint8Array.from(atob(seed.odd), c => c.charCodeAt(0))], {type: "application/pdf"}); os.put({blob: odd, size: odd.size, type: odd.type, at: Date.now()}, "u/test/odd.pdf"); };
+    }, Object.assign(SEED(), {pdf: PDF, odd: ODD}));
     const page = await ctx.newPage(); const errs = [];
     page.on("pageerror", e => errs.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
     await page.goto(base); await page.waitForTimeout(900);
@@ -173,6 +180,21 @@ function SEED(){
     await act("lec-view", "L2"); await page.waitForSelector(".rp-row", {timeout: 5000}); await page.click(".rp-row"); await page.waitForSelector(".rp-lines .rp-line.page", {timeout: 8000});
     ok(await page.locator(".rp-lines .rp-line.page").count() === 4, "the lecture's view of the slides lists every page with its time");
     await page.evaluate(() => { window.SBREPLAY.stop(); dlg.close(); }); await page.waitForTimeout(300);
+
+    /* Studyboard AI Pro, only for the slide the words couldn't place */
+    const plain = await page.evaluate(async () => { const m = await window.SBREPLAY.slideMap(state.files.L3, state.files.F2); return m.slides.map(x => [x.how, x.conf]); });
+    ok(plain[1][0] === "est" && plain[0][0] === "words" && plain[2][0] === "words", "without AI, the slide nothing said matches is estimated: " + JSON.stringify(plain));
+    await page.evaluate(() => { window.__ai = []; window.__sbReplayAi = async o => { window.__ai.push(o); return {data: {slides: [{slide: 2, sentence: 4}]}}; }; });
+    await page.evaluate(() => window.SBPRO.openReader("F2", 2)); await page.waitForSelector("#rpRBar", {timeout: 8000});
+    await page.waitForFunction(() => /Studyboard AI Pro/.test((document.querySelector("#rpRBar .rp-rb-st") || {}).textContent || ""), null, {timeout: 15000});
+    const calls = await page.evaluate(() => window.__ai.map(o => ({task: o.task, text: o.parts[0].text})));
+    ok(calls.length === 1 && calls[0].task === "slidemap" && /Slide 2: Quantum/.test(calls[0].text) && !/Slide 1: Osmosis/.test(calls[0].text) && !/Slide 3:/.test(calls[0].text), "only the unsure slide goes to Studyboard AI Pro, in one request");
+    const ai = await page.evaluate(async () => { const m = await window.SBREPLAY.slideMap(state.files.L3, state.files.F2); return {sl: m.slides[1], kept: state.files.L3.lec.aiSlides.F2}; });
+    ok(ai.sl.how === "ai" && Math.abs(ai.sl.t - 24000) <= 1000 && ai.kept && ai.kept.at[1] === ai.sl.t, "its answer places the slide and is kept with the lecture: " + JSON.stringify(ai));
+    await page.evaluate(() => dlg.close()); await page.waitForTimeout(200);
+    await page.evaluate(() => window.SBPRO.openReader("F2", 1)); await page.waitForSelector("#rpRBar", {timeout: 8000}); await page.waitForTimeout(1500);
+    ok(await page.evaluate(() => window.__ai.length) === 1, "and it isn't asked again");
+    await page.evaluate(() => dlg.close()); await page.waitForTimeout(200);
 
     /* Notes typed while recording */
     await page.evaluate(() => { ui.tab = "courses"; render(); }); await act("lec-open", "", {course: "c1"}); await page.waitForTimeout(400);

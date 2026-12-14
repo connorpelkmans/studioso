@@ -581,6 +581,7 @@ How to use it: tick each box once every bullet under it behaves as written. Test
   - Rehearse with a friend (present-remote page). Group rehearsal.
 - [ ] **Lecture Replay (Pro beta)**
   - Player controls and speed. Mini pill. Jump to a moment. Notes with times. Fix Times. Hear It from a card.
+  - Slides with the lecture: open a lecture's slides in the reader; Play This Slide; turning pages plays each slide's part; Turn With Lecture; Set This Slide Here. Record a lecture with the slides open in the reader and turn pages: the saved lecture's slides play exactly. Recording quality on a phone (no phone-call sound).
 - [ ] **Writing Studio (Pro beta)**
   - Sources: DOI, ISBN, link, PDF, by hand, BibTeX / RIS / CSL. Zotero. Citation styles (offline set plus More Styles).
   - Quotes from PDF highlights. Outline export (Word, Google, text).
