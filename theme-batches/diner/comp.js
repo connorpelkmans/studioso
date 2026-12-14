@@ -3,9 +3,6 @@
   const {INK, O, OW, LG, RG, puff} = COMP_KIT;
   const O2 = OW(2.2);
   const shine = (x, y, rx, ry, a) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(${a} ${x} ${y})" fill="#fff" opacity=".75"/>`;
-  const f1 = v => Math.round(v * 10) / 10;
-  // an arc of the jukebox's light tube, round (60, cy), r wide
-  const arc = (cy, r, y1) => `M${f1(60 - r)} ${y1}V${cy}A${r} ${r} 0 0 1 ${f1(60 + r)} ${cy}V${y1}`;
 
   COMP_DATA.push({
     theme: "diner",
@@ -47,42 +44,46 @@
         }
       },
       {
-        id: "diner-dimes", name: "Dimes", kind: "Little Jukebox", pose: "stand", wearColor: "#FFB23A",
-        bio: "A pint-sized jukebox with bubbling light tubes. Plays your study playlist for a dime and takes requests.",
-        idle: ["bounce", "sway", "sparkle"], cheer: "spin",
+        id: "diner-fizz", name: "Fizz", kind: "Soda Pop Bottle", pose: "stand", wearColor: "#7CCBB0",
+        bio: "An old-fashioned curvy glass soda bottle, ice cold and full of bubbles. Pops its cap whenever you finish something.",
+        idle: ["topBob", "sway", "sparkle"], cheer: "spin",
         parts: {
-          feet: `<rect x="34" y="102" width="52" height="8" rx="3" fill="#DDE4EA" ${O}/><path d="M38 106H82" stroke="#9AA6B2" stroke-width="1.4"/>`,
-          armL: {svg: `<ellipse cx="30" cy="76" rx="5" ry="7.6" transform="rotate(28 30 76)" fill="#C2703A" ${O}/>`, pivot: [35, 71]},
-          armR: {svg: `<ellipse cx="90" cy="76" rx="5" ry="7.6" transform="rotate(-28 90 76)" fill="#C2703A" ${O}/>`, pivot: [85, 71]},
-          body: `${LG("diner-dimes-w", [[0, "#D88A4A"], [1, "#A85A2A"]], 0, 0, 1, 0)}${LG("diner-dimes-p", [[0, "#FFF6E2"], [1, "#F6E2BE"]])}
-            <path d="M34 103V54A26 26 0 0 1 86 54V103Z" fill="url(#diner-dimes-w)" ${O}/>
-            <path d="${arc(54, 22.6, 60)}" fill="none" stroke="#FF5A6A" stroke-width="3.6"/>
-            <path d="${arc(54, 18.8, 60)}" fill="none" stroke="#FFC23A" stroke-width="3.6"/>
-            <path d="${arc(54, 15, 60)}" fill="none" stroke="#5AC8F0" stroke-width="3.6"/>
-            <path d="M47.4 58V54A12.6 12.6 0 0 1 72.6 54V58Z" fill="#2A2D3A" ${OW(1.8)}/>
-            <ellipse cx="60" cy="54" rx="8" ry="2.6" fill="#16161C"/><ellipse cx="60" cy="54" rx="2.4" ry=".9" fill="#FF5A6A"/>
-            <rect x="40" y="60" width="40" height="22" rx="3" fill="url(#diner-dimes-p)" ${OW(2)}/>
-            <rect x="44" y="86" width="32" height="13" rx="3" fill="#3A3D4A" ${OW(1.8)}/>
-            <path d="M49 88.4V96.6M54 88.4V96.6M59 88.4V96.6M64 88.4V96.6M69 88.4V96.6" stroke="#C9D2DA" stroke-width="2" stroke-linecap="round"/>
-            <rect x="36.4" y="64" width="2.8" height="34" rx="1.4" fill="#FFA03A"/><rect x="80.8" y="64" width="2.8" height="34" rx="1.4" fill="#4AB6F2"/>
-            <circle cx="37.8" cy="72" r=".9" fill="#fff"/><circle cx="37.8" cy="84" r=".9" fill="#fff"/><circle cx="82.2" cy="76" r=".9" fill="#fff"/><circle cx="82.2" cy="90" r=".9" fill="#fff"/>
-            ${shine(44, 40, 2.4, 5, 40)}`,
-          top: {svg: `<path d="M64 31V14L74 11V16L68 17.6V31" fill="#2B2233" ${OW(1.4)}/><ellipse cx="60.6" cy="31" rx="4.6" ry="3.4" transform="rotate(-20 60.6 31)" fill="#2B2233"/><ellipse cx="60" cy="30" rx="1.4" ry=".8" fill="#fff" opacity=".6"/>`, pivot: [62, 30]}
+          feet: `<ellipse cx="60" cy="109.6" rx="18" ry="2.8" fill="#7FBFAA" opacity=".55"/>`,
+          armL: {svg: `<ellipse cx="34" cy="80" rx="5.4" ry="7.8" transform="rotate(26 34 80)" fill="#7CC2AA" ${O}/>`, pivot: [39, 76]},
+          armR: {svg: `<ellipse cx="86" cy="80" rx="5.4" ry="7.8" transform="rotate(-26 86 80)" fill="#7CC2AA" ${O}/>`, pivot: [81, 76]},
+          body: `<g transform="translate(60 108) scale(1.2 1.08) translate(-60 -108)">${LG("diner-fizz-g", [[0, "#9ED8C4"], [0.3, "#D8F4EA"], [0.62, "#B4E4D4"], [1, "#7CC2AA"]], 0, 0, 1, 0)}${LG("diner-fizz-s", [[0, "#7A3A22"], [0.5, "#4E2214"], [1, "#2E120A"]])}
+            <defs><clipPath id="diner-fizz-clip"><path d="${"M65 24L65.5 34C66 40 77 46 77 58C77 68 73 71 73 78C73 85 76.5 88 76.5 96C76.5 101 75 104 74 106Q73 108 70 108H50Q47 108 46 106C45 104 43.5 101 43.5 96C43.5 88 47 85 47 78C47 71 43 68 43 58C43 46 54 40 54.5 34L55 24Z"}"/></clipPath></defs>
+            <path d="M65 24L65.5 34C66 40 77 46 77 58C77 68 73 71 73 78C73 85 76.5 88 76.5 96C76.5 101 75 104 74 106Q73 108 70 108H50Q47 108 46 106C45 104 43.5 101 43.5 96C43.5 88 47 85 47 78C47 71 43 68 43 58C43 46 54 40 54.5 34L55 24Z" fill="url(#diner-fizz-g)"/>
+            <g clip-path="url(#diner-fizz-clip)">
+              <path d="M38 41Q49 38.6 60 41T82 41V112H38Z" fill="url(#diner-fizz-s)" opacity=".9"/>
+              <path d="M38 41Q49 38.6 60 41T82 41" fill="none" stroke="#C8845A" stroke-width="1.4" opacity=".8"/>
+              <path d="M45.5 84Q46 94 47.5 104M50.5 84.6Q50.6 95 51.4 105.6M69.5 84.6Q69.4 95 68.6 105.6M74.5 84Q74 94 72.5 104" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" opacity=".28"/>
+              <path d="M47 46Q44.6 52 45.4 62M73 46Q75.4 52 74.6 62" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" opacity=".28"/>
+              <circle cx="66" cy="98" r="1.1" fill="#FFE6CC" opacity=".55"/><circle cx="54" cy="92" r=".9" fill="#FFE6CC" opacity=".5"/><circle cx="64" cy="50" r="1" fill="#FFE6CC" opacity=".5"/><circle cx="56.6" cy="46" r=".8" fill="#FFE6CC" opacity=".5"/>
+            </g>
+            <path d="M65 24L65.5 34C66 40 77 46 77 58C77 68 73 71 73 78C73 85 76.5 88 76.5 96C76.5 101 75 104 74 106Q73 108 70 108H50Q47 108 46 106C45 104 43.5 101 43.5 96C43.5 88 47 85 47 78C47 71 43 68 43 58C43 46 54 40 54.5 34L55 24Z" fill="none" ${O}/>
+            <path d="M47.6 78H72.4" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" opacity=".5"/>
+            <rect x="52.6" y="19.6" width="14.8" height="6" rx="2.4" fill="#C6EADC" ${OW(2.2)}/>
+            ${shine(48, 52, 2, 6.4, 18)}${shine(48.6, 94, 1.6, 5, -6)}<path d="M57 27V36" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></g>`,
+          top: {svg: `<g transform="translate(60 108) scale(1.2 1.08) translate(-60 -108)">${LG("diner-fizz-c", [[0, "#FF6A6A"], [1, "#C8202E"]])}
+            <path d="M51.4 19.6L52.6 15.4L54.4 17.4L56 15L57.8 17.4L60 15L62.2 17.4L64 15L65.6 17.4L67.4 15.4L68.6 19.6Z" fill="url(#diner-fizz-c)" ${OW(1.8)}/>
+            <rect x="52" y="12.6" width="16" height="3.4" rx="1.4" fill="url(#diner-fizz-c)" ${OW(1.8)}/>
+            <circle cx="70" cy="9" r="1.8" fill="#FFFFFF" ${OW(1.2)}/><circle cx="74.6" cy="4.6" r="1.2" fill="#FFFFFF" ${OW(1)}/><circle cx="48" cy="8" r="1.4" fill="#FFFFFF" ${OW(1)}/></g>`, pivot: [60, 16]}
         },
-        eyes: {lx: 51, rx: 69, y: 69, r: 4, style: "round", color: "#2A1E24"},
-        mouth: {x: 60, y: 77, w: 2.6, color: "#2A1E24"},
-        cheeks: {lx: 45, rx: 75, y: 75, w: 3.2, h: 2, color: "#FF8FA8"},
-        anchors: {top: [60, 28, 0.85], neck: [60, 84, 0.85], chest: [60, 92, 0.55], back: [88, 70, 0.75], hands: [60, 96, 0.8]},
+        eyes: {lx: 50.6, rx: 69.4, y: 56.4, r: 4.2, style: "sparkle", color: "#FFF4EA"},
+        mouth: {x: 60, y: 65, w: 2.8, color: "#FFF4EA"},
+        cheeks: {lx: 45, rx: 75, y: 62.6, w: 3.4, h: 2, color: "#FF8A7A"},
+        anchors: {top: [60, 10, 0.75], neck: [60, 37, 0.7], chest: [60, 78, 0.55], back: [80, 68, 0.75], hands: [60, 82, 0.75]},
         lines: {
-          tap: ["Drop a dime and pick a tune! I've got your study playlist ready.", "B-side or A-side, every page counts.", "Let's rock around the clock... the study clock!", "My bubbles only bubble for hard workers. Look at 'em go!", "Spin it again! You're on a hot streak.", "Real gone, daddy-o! That was a great one.", "I never skip a track and you never skip a task.", "Turn it up! This is your song."],
-          pet: ["Hey, careful with the chrome!", "Ooh! My lights went all twinkly!"],
-          hello: ["You're back! Cue the music!", "Hey hey! Welcome back to the diner!"],
-          morning: ["Good morning! First song of the day is on me.", "Rise and shine! Let's spin something upbeat."],
-          night: ["Last song of the night. Time to wind down.", "Goodnight! I'll play you a lullaby."],
-          focus: ["Low volume, high focus.", "Playing something smooth. Get in the groove."],
-          done: ["That session was a number one hit!", "Encore! Encore! What a session!"],
-          task: ["Done! Ding!", "Checked off! Hit record!", "Another one spun!", "Yes! Top of the charts!"],
-          break: ["Intermission! Get up and do the twist!", "Break time! Stretch to the beat."]
+          tap: ["Pop! That's the sound of you getting things done.", "Ice cold and bubbling over with good ideas!", "Stay cool, cool cat. One sip, one step.", "I've got a whole bottle of pep for you!", "Shake me up and watch me fizz! Okay, maybe don't.", "Bubbles go up, and so do your grades!", "You're the bee's knees, daddy-o!", "Cap's off. Let's get to work!"],
+          pet: ["Hehe! That tickles my bubbles!", "Ooh, careful, I'm all fizzy now!"],
+          hello: ["You're back! Grab a straw and a stool.", "Hey hey! Fresh from the cooler!"],
+          morning: ["Good morning! Let's get the bubbles going.", "Rise and shine! Today's gonna be swell."],
+          night: ["Even soda goes flat sometime. Bedtime?", "Goodnight! Keep it cool till tomorrow."],
+          focus: ["Shhh. Just the quiet fizz of focus.", "Staying chill. Focus on!"],
+          done: ["What a session! I'm bubbling over!", "Done! Pop the cap, we're celebrating!"],
+          task: ["Pop! Done!", "Checked off! Fizz!", "Another one! Bubbly!", "Yes! Ice cold!"],
+          break: ["Break time! Have a sip of water.", "Cool down a minute, then back at it!"]
         }
       },
       {

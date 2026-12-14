@@ -6,5 +6,5 @@
 - Finish moment: The order bell dings in golden rings, the jukebox lights race and a fountain of notes bursts out, the neon flashes, the cook tosses a patty sky-high, and the carhop zooms across doing a twirl with a towering sundae topped with a sparkler; notes, cherries, confetti and starbursts fill the screen.
 - Companions:
   1. Shakes, Strawberry Milkshake — "Thick, sweet and never in a rush." idle: topBob, sway, sparkle; cheer: hop
-  2. Dimes, Little Jukebox — "Plays your study playlist for a dime and takes requests." idle: bounce, sway, sparkle; cheer: spin
+  2. Fizz, Soda Pop Bottle — "Ice cold and bubbling over." A curvy old-fashioned glass bottle with no label or brand. idle: topBob, sway, sparkle; cheer: spin
   3. Buns, Cheeseburger — "Builds wins one layer at a time." idle: topBob, headTilt, bounce; cheer: hop
