@@ -4642,6 +4642,119 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     return list.find(m => { try { return !!supported(m); } catch (e) { return false; } }) || "";
   }
   const extOf = mime => /mp4/.test(mime) ? "m4a" : /ogg/.test(mime) ? "ogg" : "webm";
+  // The microphone as a lecture needs it. The voice-call clean-up (echo cancelling, noise suppression, automatic gain) is made
+  // for one person close to the mic: a lecturer across the room is taken for noise and muffled, the level pumps up and down
+  // between sentences, and on a phone echo cancelling puts the mic in phone-call mode (narrow, call-quality sound). So it's
+  // off, and it's one channel, so the whole bitrate goes to it.
+  const LEC_MIC = {echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1};
+  // Opus is clear for speech at 48 kbit/s mono (about 22 MB an hour); AAC (Safari's MP4) needs more for the same
+  const bitsFor = mime => /mp4/.test(mime || "") ? 96000 : 48000;
+  // Cutting the recording into parts that each play on their own. Only the first piece a MediaRecorder gives has the file's
+  // header, so the parts sent for transcription and live captions used to come from more recorders running on the same
+  // microphone at once, which phones (iPhones most of all) handle badly: clicks, gaps and dropouts. Now there's one recorder,
+  // and its file is read as it's made to find where a part can start: a WebM Cluster, or an MP4 fragment (moof). A part is the
+  // header and the clusters (or fragments) from one of those to another, with their times moved to start at 0.
+  // feed(bytes) in order. state: "wait" (no place to cut yet), "ok", or "bad" (not a file this can read: cut nothing more).
+  // head: where the header ends. units: where each part can start: {off, t (ms), fix: [offset, length, value] of its time}.
+  function cutter(mime){
+    const mp4 = /mp4/.test(mime || ""), C = {state: "wait", head: -1, units: [], end: 0};
+    let buf = new Uint8Array(0), at = 0, pos = 0, scale = 1e6, tsc = 0;
+    const bad = () => { C.state = "bad"; buf = new Uint8Array(0); return true; };
+    const num = (i, n) => { let v = 0; for (let k = 0; k < n; k++) v = v * 256 + buf[i + k]; return v; };
+    // an EBML number at buf[i]: an ID keeps its length marker, a size loses it (all ones: size unknown); null: more bytes needed
+    const vint = (i, id) => {
+      if (i >= buf.length) return null;
+      const b = buf[i]; if (!b) return {err: true};
+      let len = 1, m = 0x80; while (!(b & m)) { m >>= 1; len++; }
+      if (len > (id ? 4 : 8)) return {err: true};
+      if (i + len > buf.length) return null;
+      let v = id ? b : b & (m - 1), ones = (b & (m - 1)) === m - 1;
+      for (let k = 1; k < len; k++) { v = v * 256 + buf[i + k]; if (buf[i + k] !== 255) ones = false; }
+      return {len, v, unknown: !id && ones};
+    };
+    // WebM: the Segment, its Info and each Cluster are gone into (their sizes are often unknown while recording); everything
+    // else is stepped over by its size, so a part can start at any Cluster
+    const webm = () => {
+      for (;;) {
+        const i = pos - at, id = vint(i, true); if (!id) return; if (id.err) return bad();
+        if (pos === 0 && id.v !== 0x1A45DFA3) return bad();
+        const sz = vint(i + id.len, false); if (!sz) return; if (sz.err) return bad();
+        const hl = id.len + sz.len, v = id.v;
+        if (v === 0x18538067 || v === 0x1549A966) { pos += hl; continue; }
+        if (v === 0x1F43B675) {
+          if (C.head < 0) C.head = pos;
+          const u = C.units[C.units.length - 1]; if (u && !u.fix) return bad();
+          C.units.push({off: pos, t: 0, fix: null}); pos += hl; continue;
+        }
+        if (sz.unknown) return bad();
+        const u = C.units[C.units.length - 1];
+        if (v === 0x2AD7B1 || (v === 0xE7 && u && !u.fix)) {
+          if (sz.v < 1 || sz.v > 8) return bad();
+          if (i + hl + sz.v > buf.length) return;
+          const val = num(i + hl, sz.v);
+          if (v === 0x2AD7B1) scale = val || 1e6;
+          else { u.t = val * scale / 1e6; u.fix = [pos + hl, sz.v, val]; if (C.state === "wait") C.state = "ok"; }
+        }
+        pos += hl + sz.v;
+      }
+    };
+    // MP4: boxes one after another. The moov gives the timescale; each moof starts a part, its tfdt is its time.
+    const boxes = (i, end, fn) => { for (let p = i; p + 8 <= end;) { let n = num(p, 4), h = 8; if (n === 1) { n = num(p + 8, 8); h = 16; } if (n < h || p + n > end) return false; if (fn(num(p + 4, 4), p, p + h, p + n) === false) return false; p += n; } return true; };
+    const T = s => s.split("").reduce((a, c) => a * 256 + c.charCodeAt(0), 0);
+    const FTYP = T("ftyp"), MOOV = T("moov"), TRAK = T("trak"), MDIA = T("mdia"), MDHD = T("mdhd"), MOOF = T("moof"), TRAF = T("traf"), TFDT = T("tfdt"), MDAT = T("mdat");
+    const mpeg = () => {
+      for (;;) {
+        const i = pos - at; if (i + 8 > buf.length) return;
+        let n = num(i, 4), h = 8; const type = num(i + 4, 4);
+        if (n === 1) { if (i + 16 > buf.length) return; n = num(i + 8, 8); h = 16; }
+        if (n < h || (pos === 0 && type !== FTYP)) return bad();
+        if (type === MOOV || type === MOOF) {
+          if (n > 4e6) return bad();
+          if (i + n > buf.length) return;
+          if (type === MOOV) boxes(i + h, i + n, (t, s, b, e) => t === TRAK ? (boxes(b, e, (t2, s2, b2, e2) => t2 === MDIA ? (boxes(b2, e2, (t3, s3, b3) => { if (t3 === MDHD && !tsc) tsc = num(b3 + (buf[b3] === 1 ? 20 : 12), 4); }), false) : true), false) : true);
+          else {
+            if (C.head < 0) C.head = pos;
+            let fix = null;
+            boxes(i + h, i + n, (t, s, b, e) => t === TRAF ? (boxes(b, e, (t2, s2, b2) => { if (t2 === TFDT && !fix) { const w = buf[b2] === 1 ? 8 : 4; fix = [at + b2 + 4, w, num(b2 + 4, w)]; } }), false) : true);
+            if (!fix || !tsc) return bad();
+            C.units.push({off: pos, t: fix[2] / tsc * 1000, fix}); C.state = "ok";
+          }
+        } else if (type === MDAT && C.head < 0) return bad();
+        pos += n;
+      }
+    };
+    C.feed = bytes => {
+      if (C.state === "bad") { C.end += bytes.length; return C; }
+      const nb = new Uint8Array(buf.length + bytes.length); nb.set(buf); nb.set(bytes, buf.length); buf = nb; C.end += bytes.length;
+      // the part of an element being stepped over that's in these bytes is let go
+      if (pos > at) { const d = Math.min(pos - at, buf.length); buf = buf.slice(d); at += d; }
+      if (!(mp4 ? mpeg() : webm()) && C.state !== "bad" && pos > at) { const d = Math.min(pos - at, buf.length); buf = buf.slice(d); at += d; }
+      // a couple of MB in and still no place to cut: not a recording this can cut
+      if (C.state === "wait" && C.end > 2e6) bad();
+      return C;
+    };
+    return C;
+  }
+  const be = (v, n) => { const x = new Uint8Array(n); for (let k = n - 1; k >= 0; k--) { x[k] = v % 256; v = Math.floor(v / 256); } return x; };
+  // the part from unit a up to unit b (or, past the last, up to byte `end`) of the recording `all` (a Blob), as a file of its own
+  function cutPart(C, all, a, b, end, type){
+    const u = C.units, to = b < u.length ? u[b].off : end, base = u[a].fix[2], out = [all.slice(0, C.head)];
+    let p = u[a].off;
+    for (let k = a; k < u.length && u[k].off < to && u[k].fix; k++) { const [o, n, v] = u[k].fix; out.push(all.slice(p, o), be(v - base, n)); p = o + n; }
+    out.push(all.slice(p, to));
+    return new Blob(out, {type: type || all.type});
+  }
+  // where to cut for transcription: from the start, then at the first place to cut every `every` ms or more after the last
+  function planParts(units, every, end){
+    const out = []; for (let k = 0; k < units.length && units[k].off < end && units[k].fix; k++) if (!out.length || units[k].t - units[out[out.length - 1]].t >= every) out.push(k);
+    return out;
+  }
+  // the recording's parts for transcription, and the time each starts at, from its whole file (up to byte `end`)
+  function cutAll(C, all, end, every){
+    if (!C || C.head < 0 || !C.units.length) return null;
+    const ks = planParts(C.units, every, end); if (!ks.length) return null;
+    return {segs: ks.map((a, i) => cutPart(C, all, a, i + 1 < ks.length ? ks[i + 1] : C.units.length, end)), at: ks.map(k => C.units[k].t)};
+  }
   function joinTranscript(pieces, marks){
     const all = (pieces || []).map(p => ({t: p.t, s: String(p.s || "").trim()})).filter(p => p.s).concat((marks || []).map(t => ({t, mark: true}))).sort((a, b) => a.t - b.t);
     let out = "", para = -1;
@@ -4696,7 +4809,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     parts: id => dTx(["parts"], "readonly", t => { const out = []; const r = t.objectStore("parts").openCursor(range(id)); r.onsuccess = () => { const c = r.result; if (!c) return; out.push([String(c.key).slice(id.length + 1), c.value]); c.continue(); }; D._p = out; }).then(() => D._p || []),
     del: id => dTx(["meta", "parts"], "readwrite", t => { t.objectStore("meta").delete(id); t.objectStore("parts").delete(range(id)); }).catch(() => {})
   };
-  const draftMeta = R => ({id: R.draftId, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], typed: R.typed || [], segAt: R.segAt || [], tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
+  const draftMeta = R => ({id: R.draftId, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
   let draftT = 0;
   const draftSoon = () => { clearTimeout(draftT); draftT = setTimeout(() => { if (REC && REC.draftId) D.meta(draftMeta(REC)).then(loadDrafts); }, 600); };
   const loadDrafts = () => D.list().then(l => { DRAFTS = l.filter(d => !(REC && REC.draftId === d.id)).sort((a, b) => b.at - a.at); if (ui.tab === "courses" && ui.courseId) render(); });
@@ -4708,13 +4821,27 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const chunks = parts.filter(p => p[0][0] === "c").map(p => p[1]), segs = parts.filter(p => p[0][0] === "s").map(p => p[1]);
     if (!chunks.length) { toast("This draft's audio isn't on this device any more."); return; }
     const blob = new Blob(chunks, {type: m.mime || (chunks[0] && chunks[0].type) || "audio/webm"});
+    // the parts to transcribe are cut from the recording again (a draft made before that keeps the parts it saved)
+    let cut = null;
+    if (!segs.length || m.cutEnd != null) { cut = cutter(blob.type); try { for (const ch of chunks) { cut.feed(new Uint8Array(await ch.arrayBuffer())); if (cut.state === "bad") break; } } catch (e) {} }
+    if (REC && REC.view !== "setup" && REC.view !== "done") { sheet(); return; }
     REC = {view: "review", draftId: id, cid: m.cid, fixed: !!courseOf(m.cid), title: m.title || titleFor(m.cid), blob, url: URL.createObjectURL(blob), dur: m.dur || 0, mime: m.mime, t0: m.at,
-      segs: segs.length ? segs : blob.size < 18e6 ? [blob] : [], text: m.text || "", by: m.by || "", marks: m.marks || [], typed: Array.isArray(m.typed) ? m.typed : [], segAt: Array.isArray(m.segAt) ? m.segAt : [], tp: Array.isArray(m.tp) ? m.tp : [], tpLive: !!m.tpLive, pieces: [], chunks: [], keep: !!caps.assets || sbActive() || !!DESK};
+      segs, cut, cutEnd: m.cutEnd != null ? m.cutEnd : null, text: m.text || "", by: m.by || "", marks: m.marks || [], typed: Array.isArray(m.typed) ? m.typed : [], segAt: Array.isArray(m.segAt) ? m.segAt : [], tp: Array.isArray(m.tp) ? m.tp : [], tpLive: !!m.tpLive, pieces: [], chunks: [], keep: !!caps.assets || sbActive() || !!DESK};
+    lecParts(REC);
     DRAFTS = DRAFTS.filter(d => d.id !== id);
     if (dlg.open) dlg.close();
     sheet();
   }
   setTimeout(loadDrafts, 300);
+  // The parts to transcribe: cut from the recording (up to where a recorder of their own took over, if one had to), then
+  // that recorder's. A recording that can't be cut at all goes as one part, when it's small enough.
+  function lecParts(R){
+    const end = R.cutEnd != null ? R.cutEnd : R.blob.size, c = end > 0 ? cutAll(R.cut, R.blob, end, SEG_MS) : null;
+    let cut = c ? c.segs : [], at = c ? c.at : [];
+    if (!c && R.cutEnd && R.cutEnd < 18e6) { cut = [R.blob.slice(0, R.cutEnd, R.blob.type)]; at = [0]; }
+    else if (!c && !R.segs.length && R.blob.size && R.blob.size < 18e6) { cut = [R.blob]; at = [0]; }
+    R.segs = cut.concat(R.segs); R.cutAt = at;
+  }
 
   /* Starting */
   function courseNow(){
@@ -4763,7 +4890,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (REC.aiCaps && !(await aiConsentAsk("gemini"))) { REC.aiCaps = false; REC.captions = false; }
     const winMac = () => /Mac/i.test(navigator.platform || "") ? "System Settings, Privacy & Security, Microphone" : "Windows Settings, Privacy & security, Microphone (and Let desktop apps access your microphone)";
     if (DESK && DESK.mic) { try { const st = await DESK.mic("ask"); if (st === "denied" || st === "restricted") { REC.err = `Your computer is blocking the microphone for Studyboard. Turn it on in ${winMac()}, then try again.`; REC.errBtn = "settings"; draw(); return; } } catch (e) {} }
-    try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}, video: false}); }
+    try { stream = await navigator.mediaDevices.getUserMedia({audio: Object.assign({}, LEC_MIC), video: false}); }
     catch (e) {
       if (e && e.name === "NotAllowedError") {
         let st = ""; try { st = (await navigator.permissions.query({name: "microphone"})).state; } catch (x) {}
@@ -4773,15 +4900,22 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       } else REC.err = e && e.name === "NotFoundError" ? "No microphone was found. Plug one in or turn it on, then try again." : e && e.name === "NotReadableError" ? "Another app is using the microphone. Close it, then try again." : "Couldn't start the microphone.";
       draw(); return;
     }
-    const mime = pickMime(m => MediaRecorder.isTypeSupported(m));
-    Object.assign(REC, {stream, mime, err: "", view: "rec", t0: Date.now(), pausedMs: 0, pauseAt: 0, chunks: [], segs: [], pieces: [], marks: [], typed: [], segAt: []});
-    const mk = () => new MediaRecorder(stream, mime ? {mimeType: mime, audioBitsPerSecond: 32000} : {audioBitsPerSecond: 32000});
+    try { if (window.SBMIC) SBMIC.hold(stream); } catch (e) {}
+    const mime = pickMime(m => MediaRecorder.isTypeSupported(m)), bits = bitsFor(mime);
+    Object.assign(REC, {stream, mime, err: "", view: "rec", t0: Date.now(), pausedMs: 0, pauseAt: 0, chunks: [], segs: [], pieces: [], marks: [], typed: [], segAt: [], cutAt: [], bytes: 0, cut: cutter(CUT_AS || mime), cutEnd: null, fallback: "", seg: null, capAt: null, feedQ: Promise.resolve()});
+    REC.mk = () => new MediaRecorder(stream, mime ? {mimeType: mime, audioBitsPerSecond: bits} : {audioBitsPerSecond: bits});
     REC.draftId = "ld" + uid(); REC.nc = 0; REC.ns = 0; D.meta(draftMeta(REC));
-    REC.mr = mk(); REC.mr.ondataavailable = e => { if (e.data && e.data.size && REC) { REC.chunks.push(e.data); D.part(REC.draftId, "c" + pad(REC.nc++), e.data); D.meta(draftMeta(REC)); } }; REC.mr.start(10000);
+    const R = REC;
+    R.mr = R.mk(); R.mr.ondataavailable = e => { if (e.data && e.data.size && REC === R) {
+      R.chunks.push(e.data); R.bytes += e.data.size; D.part(R.draftId, "c" + pad(R.nc++), e.data);
+      // the recording couldn't be cut: from here on, parts for transcription come from a recorder of their own again
+      if (R.fallback === "flush") { R.fallback = "on"; R.cutEnd = R.bytes; segOn(R); }
+      D.meta(draftMeta(R));
+      const d = e.data; R.feedQ = R.feedQ.then(() => d.arrayBuffer()).then(b => cutFed(R, new Uint8Array(b))).catch(() => cutFailed(R));
+    } };
+    R.mr.start(sliceMs());
     if (REC.free && REC.counted && !REC.saidFree) { REC.saidFree = true; PLAN.freeUsed("lecture"); }
-    const seg = () => { if (!REC || !REC.stream) return; const r = mk(), parts = []; r.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); }; r.onstop = () => { if (parts.length && REC) { const b = new Blob(parts, {type: r.mimeType || mime}); REC.segs.push(b); D.part(REC.draftId, "s" + pad(REC.ns++), b); } }; try { r.start(); REC.seg = r; REC.segAt.push(elapsed()); } catch (e) { REC.seg = null; REC.noSeg = true; } };
-    seg();
-    REC.segTimer = setInterval(() => { if (!REC || REC.view !== "rec" || REC.pauseAt || REC.noSeg) return; try { REC.seg.stop(); } catch (e) {} seg(); }, SEG_MS);
+    REC.segTimer = setInterval(() => { if (!REC || REC.view !== "rec" || REC.pauseAt || !REC.seg) return; try { REC.seg.stop(); } catch (e) {} segOn(REC); }, SEG_MS);
     meter(); captionsOn();
     REC.tick = setInterval(() => { if (!REC) return; if (elapsed() >= MAX_MS) { stop(); toast("Recordings stop after 3 hours."); return; } paintTime(); }, 500);
     window.addEventListener("beforeunload", unloadGuard);
@@ -4790,6 +4924,33 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   // the recording is kept by default wherever it can be (signed in, the desktop app, or a connected Google Drive or OneDrive)
   const canKeep = () => !!caps.assets || sbActive() || !!DESK || !!(window.SBCLOUD && SBCLOUD.choices && SBCLOUD.choices().length);
   const elapsed = () => !REC || !REC.t0 ? 0 : (REC.pauseAt || REC.tEnd || Date.now()) - REC.t0 - REC.pausedMs;
+  // how often the recorder hands over what it has: saved to the draft, and read for places to cut (a few per caption piece)
+  const sliceMs = () => Math.max(1000, Math.min(10000, Math.round(CAP_MS / 3)));
+  // a recorder of its own for the transcription parts, as before: only when the recording can't be cut
+  function segOn(R){
+    if (REC !== R || !R.stream) return;
+    let r; try { r = R.mk(); } catch (e) { R.seg = null; return; }
+    const parts = [];
+    r.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+    r.onstop = () => { if (parts.length && REC === R) { const b = new Blob(parts, {type: r.mimeType || R.mime}); R.segs.push(b); D.part(R.draftId, "s" + pad(R.ns++), b); } };
+    try { r.start(); R.seg = r; R.segAt.push(elapsed()); if (R.pauseAt) r.pause(); } catch (e) { R.seg = null; }
+  }
+  function cutFed(R, bytes){
+    const C = R.cut; if (!C || R.fallback || REC !== R) return;
+    const n = C.units.length; C.feed(bytes);
+    if (C.state === "bad") { cutFailed(R); return; }
+    // places to cut too far apart for captions and parts (a browser that writes one long cluster): as if it couldn't be cut
+    if (C.units.length > n || R.unitAt == null) R.unitAt = elapsed();
+    else if (R.view === "rec" && elapsed() - R.unitAt > Math.max(60000, CAP_MS * 3)) { cutFailed(R); return; }
+    capCut(R, false);
+  }
+  function cutFailed(R){
+    if (R.fallback || REC !== R) return;
+    R.fallback = "flush";
+    if (R.view === "rec" && R.mr && R.mr.state !== "inactive") { try { R.mr.requestData(); } catch (e) { R.fallback = "on"; R.cutEnd = R.bytes; segOn(R); } }
+    else { R.fallback = "on"; R.cutEnd = R.bytes; }
+    if (R.aiCaps && !R.capLegacy) { R.capLegacy = true; if (R.view === "rec" && !R.pauseAt) aiCapsOn(); }
+  }
   const unloadGuard = e => { if (REC && (REC.view === "rec")) { e.preventDefault(); e.returnValue = ""; } };
   function meter(){
     try {
@@ -4818,13 +4979,15 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       r.start(); REC.sr = r;
     } catch (e) { REC.captions = false; }
   }
-  let CAP_MS = 30000;
+  let CAP_MS = 30000, CUT_AS = "";
   function aiCapsOn(){
     const R = REC; if (!R || !R.stream || R.capRec) return;
     R.capQ = R.capQ || []; R.capBusy = R.capBusy || 0; R.capPend = R.capPend || 0; R.capMiss = R.capMiss || 0; R.capAbort = R.capAbort || new AbortController();
+    // cut from the one recording (capCut) while it can be
+    if (R.cut && !R.capLegacy) { if (R.capAt == null) R.capAt = Math.max(0, R.cut.units.length - 1); return; }
     const piece = () => {
       if (REC !== R || R.view !== "rec" || R.pauseAt) { R.capRec = null; return; }
-      let r; try { r = new MediaRecorder(R.stream, R.mime ? {mimeType: R.mime, audioBitsPerSecond: 32000} : {audioBitsPerSecond: 32000}); } catch (e) { R.capRec = null; return; }
+      let r; try { r = R.mk(); } catch (e) { R.capRec = null; return; }
       const parts = [], t = elapsed();
       r.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
       r.onstop = () => { if (parts.length) { R.capQ.push({t, blob: new Blob(parts, {type: r.mimeType || R.mime || "audio/webm"})}); R.capPend++; capWork(R); } };
@@ -4832,6 +4995,16 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       R.capT = setTimeout(() => { try { r.stop(); } catch (e) {} if (REC === R && R.view === "rec" && !R.pauseAt) piece(); else R.capRec = null; }, CAP_MS);
     };
     piece();
+  }
+  // the next caption piece from the recording, once CAP_MS of it can be cut off (the last cluster may still be being written,
+  // so it waits for the one after it); final: all that's left, once the recorder has stopped
+  function capCut(R, final){
+    const C = R.cut;
+    if (!R.aiCaps || R.capLegacy || R.capAt == null || !C || C.state !== "ok" || !R.capQ) return;
+    const u = C.units, last = final ? u.length : u.length - 1;
+    if (last <= R.capAt || !u[R.capAt].fix || (!final && u[last].t - u[R.capAt].t < CAP_MS)) return;
+    const blob = cutPart(C, new Blob(R.chunks, {type: R.mime || "audio/webm"}), R.capAt, last, R.bytes);
+    R.capQ.push({t: u[R.capAt].t, blob}); R.capPend++; R.capAt = last; capWork(R);
   }
   function aiCapsStop(R, flush){ clearTimeout(R.capT); const r = R.capRec; R.capRec = null; if (r && r.state !== "inactive") { if (flush) { try { r.stop(); } catch (e) {} } else { r.onstop = null; try { r.stop(); } catch (e) {} } } }
   async function capWork(R){
@@ -4846,8 +5019,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   }
   function pause(){
     if (!REC || REC.view !== "rec") return;
-    if (REC.pauseAt) { REC.pausedMs += Date.now() - REC.pauseAt; REC.pauseAt = 0; try { REC.mr.resume(); REC.seg.resume(); } catch (e) {} if (REC.sr) try { REC.sr.start(); } catch (e) {} if (REC.aiCaps) aiCapsOn(); }
-    else { REC.pauseAt = Date.now(); try { REC.mr.pause(); REC.seg.pause(); } catch (e) {} if (REC.sr) try { REC.sr.stop(); } catch (e) {} if (REC.aiCaps) aiCapsStop(REC, true); }
+    if (REC.pauseAt) { REC.pausedMs += Date.now() - REC.pauseAt; REC.pauseAt = 0; try { REC.mr.resume(); } catch (e) {} try { if (REC.seg) REC.seg.resume(); } catch (e) {} if (REC.sr) try { REC.sr.start(); } catch (e) {} if (REC.aiCaps) aiCapsOn(); }
+    else { REC.pauseAt = Date.now(); try { REC.mr.requestData(); REC.mr.pause(); } catch (e) {} try { if (REC.seg) REC.seg.pause(); } catch (e) {} if (REC.sr) try { REC.sr.stop(); } catch (e) {} if (REC.aiCaps) aiCapsStop(REC, true); }
     draw(); pill();
   }
   function mark(){ if (!REC || REC.view !== "rec") return; REC.marks.push(elapsed()); toast(`Marked ${clock(elapsed())}`); paintCaps(); }
@@ -4868,6 +5041,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     dlg.querySelectorAll(".lec-foot button").forEach(b => { b.disabled = true; });
     if (REC.aiCaps) aiCapsStop(REC, true);
     await Promise.all([done(REC.mr), done(REC.seg)]);
+    // everything the recorder gave is read, and the last caption piece cut
+    { const R = REC; await Promise.race([R.feedQ, new Promise(r => setTimeout(r, 5000))]); if (REC !== R) return; if (R.fallback === "flush") { R.fallback = "on"; R.cutEnd = R.bytes; } capCut(R, true); }
     release();
     // and as it stops, once the microphone has let go (haptics are back on)
     setTimeout(() => sbHaptic("tap", {force: true}), 150);
@@ -4879,7 +5054,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     REC.blob = new Blob(REC.chunks, {type: (REC.mr && REC.mr.mimeType) || REC.mime || "audio/webm"});
     REC.url = URL.createObjectURL(REC.blob);
     REC.dur = REC.tEnd - REC.t0 - REC.pausedMs;
-    if (!REC.segs.length && REC.blob.size && REC.blob.size < 18e6) REC.segs = [REC.blob];
+    lecParts(REC);
     REC.text = joinTranscript(REC.pieces, REC.marks); REC.by = REC.text ? (REC.aiCaps && !REC.capMiss && !REC.capPend ? "ai" : "live") : "";
     REC.tp = REC.pieces.map(p => ({t: p.t, s: p.s})); REC.tpLive = !REC.aiCaps;
     if (REC.aiCaps && REC.capMiss) toast("A few seconds of captions were missed. Transcribe with AI to fill them in.");
@@ -4962,7 +5137,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (failed.length === n) { R.view = "review"; R.err = `${(failed[0].e && failed[0].e.message) || "Couldn't transcribe the recording."} Your recording is safe: try again, or save it without a transcript.`; draw(); return; }
     const marks = R.marks.length ? "\n\n" + R.marks.map(t => `★ ${clock(t)}`).join("\n") : "";
     // where each part starts in the recording: kept while recording, every 5 minutes for an uploaded recording split here
-    const partAt = i => R.segAt && R.segAt.length === n ? R.segAt[i] : i * SEG_MS;
+    const at = (R.cutAt || []).concat(R.segAt || []), partAt = i => at.length === n ? at[i] : i * SEG_MS;
     const parts = res.map((x, i) => [x.ok ? x.v : `[Part ${i + 1} couldn't be transcribed]`, partAt(i)]);
     R.text = parts.map(p => p[0]).filter(Boolean).join("\n\n") + marks; R.by = "ai";
     R.tp = parts.filter(p => String(p[0] || "").trim()).map(p => ({t: p[1], s: p[0]})); R.tpLive = false;
@@ -5464,7 +5639,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     }
     return false;
   });
-  Object.assign(window.__sbProStudy || {}, {lecFromFile: fromFile, lecSplit: splitAudio, lecCapMs: ms => { CAP_MS = ms; }});
+  Object.assign(window.__sbProStudy || {}, {lecFromFile: fromFile, lecSplit: splitAudio, lecCapMs: ms => { CAP_MS = ms; }, lecCutAs: m => { CUT_AS = m; }});
 
   /* A recording in Files */
   const isAudio = f => !!f && f.kind === "file" && f.revs.length && (/^audio\//.test(curRev(f).type || "") || /\.(webm|m4a|ogg|mp3|wav)$/i.test(curRev(f).name || f.name)) && (f.tr || f.dur);
@@ -5630,7 +5805,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const MIC = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
   P.addFeature({id: "lecture", name: "Capture This Class", where: "On a class in Today's Plan or a course's Classes: record it, or add photos or slides, then get a summary, study notes, cards and exam prep", act: "lec-open", icon: MIC});
   Object.assign(P, {openRecorder: open});
-  Object.assign(window.__sbProStudy || {}, {lecBk: BKT, rec: () => REC, lecture: {joinTranscript, studyNoteText, pickMime, clock}});
+  Object.assign(window.__sbProStudy || {}, {lecBk: BKT, rec: () => REC, lecture: {joinTranscript, studyNoteText, pickMime, clock, cutter, cutAll}});
 
   const css = document.createElement("style");
   css.textContent = `
