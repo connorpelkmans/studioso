@@ -242,10 +242,192 @@ const RPLAY = (() => {
     });
     return out.filter(p => p.s.trim() || p.key);
   }
+  /* Slides to the lecture: which slide was being talked about when, as spans of time (a slide gone back to has more than one).
+     The lecture's ~20-second windows are walked in order, each given to one slide (a Viterbi path): staying on a slide is free,
+     the next slide costs a little, skipping ahead costs more for each slide skipped, and going back costs most, so a slide
+     changes only where the words say so. A window that matches nothing stays with the slide before it (the lecturer is
+     still on it, telling a story or taking a question). Each change is then placed at the sentence where the new slide's words
+     start. Times set by hand (pins: {slide index: ms}) are kept as they are and the path goes through them.
+     Slides with no words to match (a picture, a chart) and slides the path skipped get an estimated share at the end of the
+     slide before them, so playing through the deck still turns every page; they're marked estimated (how: "est").
+     Out: per slide {spans: [[from, to], ...] (ms), t (first from, or null), conf (0 to 1), how ("words", "pin", "est" or "")},
+     and the order the lecture went through them: [{i, a, b}, ...]. */
+  const SL = {next: 0.3, skip: 0.35, back: 1.1, start: 0.35};
+  // The sentence (between units lo and hi) where talk moves from one slide's words to the next's: the split that best puts the
+  // sentences leaning to the old slide before it and those leaning to the new one after; sentences that lean neither way stay
+  // with the old one, so the change comes where the new slide's words start
+  function changeAt(IX, Pold, Pnew, lo, hi){
+    const kn = new Set(Pnew.k), ko = new Set(Pold ? Pold.k : []), d = [];
+    for (let u = lo; u <= hi; u++) { let a = 0, b = 0; new Set(IX.us[u].k).forEach(x => { const w = IX.idf.get(x) || 0; if (kn.has(x)) a += w; if (ko.has(x)) b += w; }); d.push(a - b); }
+    // gain of starting at lo + k: the new slide's lean from k on (the sum of what's before is the same for every k, so leaving it out keeps the order)
+    let best = 0, bk = d.length - 1, run = 0;
+    for (let k = d.length - 1; k >= 0; k--) { run += d[k]; if (run > best + 1e-9) { best = run; bk = k; } }
+    return lo + (best > 0 ? bk : d.findIndex(x => x > 0) >= 0 ? d.findIndex(x => x > 0) : d.length - 1);
+  }
+  // a stretch of sentences (units a..b) as a window, to score slides against
+  function winOf(IX, a, b){
+    const bag = new Map(), us = IX.us.slice(a, b + 1); us.forEach(u => u.k.forEach(w => bag.set(w, (bag.get(w) || 0) + 1)));
+    let sum = 0; bag.forEach((_, k) => { sum += IX.idf.get(k) || 0; });
+    return {a, b, t: us[0].t, bag, bi: bigrams(us.flatMap(u => u.k)), sum};
+  }
+  // how much a sentence leans to slide p over slide q (rarity-weighted shared words)
+  const lean = (IX, p, q, u) => { const kp = new Set(p.k), kq = new Set(q ? q.k : []); let d = 0;
+    new Set(IX.us[u].k).forEach(x => { const w = IX.idf.get(x) || 0; if (kp.has(x)) d += w; if (kq.has(x)) d -= w; }); return d; };
+  const DET = {min: 0.5, lead: 0.3};
+  function slideSpans(IX, texts, o){
+    o = o || {};
+    const n = texts.length, W = IX.wins, m = W.length, dur = Math.max(Number(o.dur) || 0, m ? W[m - 1].t + 1000 : 0);
+    const P = texts.map(s => prep(IX, s)), has = P.map(p => p.n > 0);
+    const pins = {}; Object.keys(o.pins || {}).forEach(k => { const i = Number(k), v = Number(o.pins[k]); if (Number.isInteger(i) && i >= 0 && i < n && okMs(v)) pins[i] = v; });
+    const empty = {slides: texts.map(() => ({spans: [], t: null, conf: 0, how: ""})), order: []};
+    if (!n) return empty;
+    // the windows a pin falls in are its slide's, whatever the words say
+    const force = new Int32Array(m).fill(-1);
+    Object.keys(pins).forEach(k => { const t = pins[k]; let j = 0; while (j + 1 < m && W[j + 1].t <= t) j++; if (m) force[j] = Number(k); });
+    let order = [];
+    if (m) {
+      const S = P.map(p => W.map(w => p.n ? score(IX, p, w) : 0));
+      let prev = new Float64Array(n); const from = [];
+      for (let s = 0; s < n; s++) prev[s] = S[s][0] - SL.start * s - (force[0] >= 0 && force[0] !== s ? 1e9 : 0);
+      for (let j = 1; j < m; j++) {
+        const cur = new Float64Array(n), fr = new Int32Array(n);
+        // the best way into each slide from further back (F, skipping ahead) and from further on (B, going back)
+        let F = -Infinity, Fi = -1; const B = new Float64Array(n + 1), Bi = new Int32Array(n + 1); B[n] = -Infinity; Bi[n] = -1;
+        for (let s = n - 1; s >= 0; s--) { if (B[s + 1] >= prev[s]) { B[s] = B[s + 1]; Bi[s] = Bi[s + 1]; } else { B[s] = prev[s]; Bi[s] = s; } }
+        for (let s = 0; s < n; s++) {
+          if (s >= 2) { const c = prev[s - 2] - SL.skip; if (F - SL.skip >= c) F -= SL.skip; else { F = c; Fi = s - 2; } }
+          let v = prev[s], k = s;
+          if (s >= 1 && prev[s - 1] - SL.next > v) { v = prev[s - 1] - SL.next; k = s - 1; }
+          if (s >= 2 && F - SL.next > v) { v = F - SL.next; k = Fi; }
+          if (s + 1 < n && B[s + 1] - SL.back > v) { v = B[s + 1] - SL.back; k = Bi[s + 1]; }
+          cur[s] = v + S[s][j] - (force[j] >= 0 && force[j] !== s ? 1e9 : 0); fr[s] = k;
+        }
+        from.push(fr); prev = cur;
+      }
+      let s = 0; for (let k = 1; k < n; k++) if (prev[k] > prev[s] + 1e-9) s = k;
+      const path = new Int32Array(m); path[m - 1] = s;
+      for (let j = m - 1; j > 0; j--) { s = from[j - 1][s]; path[j - 1] = s; }
+      // runs of the same slide, each change placed at the sentence where the new slide's words start
+      for (let j = 0; j < m; j++) {
+        const i = path[j];
+        if (order.length && order[order.length - 1].i === i) { order[order.length - 1].j1 = j; continue; }
+        let t = j ? W[j].t : 0;
+        if (j && pins[i] == null && has[i] && (S[i][j] > 0 || S[i][j - 1] > 0)) {
+          // between the sentences that lean to the slide before and those that lean to this one, which can be part way into
+          // the window before (windows overlap by half)
+          const pv = order.length ? order[order.length - 1] : null, lo = Math.max(W[j - 1].a, pv ? pv.u + 1 : 0);
+          const u = changeAt(IX, pv && has[pv.i] ? P[pv.i] : null, P[i], lo, W[j].b);
+          t = Math.max(pv ? pv.a + 1000 : 0, IX.us[u].t);
+          order.push({i, a: t, j0: j, j1: j, u}); continue;
+        }
+        if (pins[i] != null && Math.abs(pins[i] - t) < 120000) t = pins[i];
+        let u = W[j].a; while (u + 1 < IX.us.length && IX.us[u].t < t) u++;
+        order.push({i, a: t, j0: j, j1: j, u});
+      }
+      // A short look back (the lecturer goes back to an earlier slide for a moment, then carries on): a few sentences inside a
+      // slide's run that fit an earlier slide clearly better become a span of that slide. (The path can't afford these: coming
+      // back counts as skipping every slide in between, and a look back is often shorter than a window.)
+      const det = [], NU = IX.us.length;
+      order.forEach((x, k) => {
+        if (pins[x.i] != null) return;
+        const u1 = k + 1 < order.length ? order[k + 1].u - 1 : NU - 1;
+        for (let a = x.u + 1; a <= u1; a++) {
+          let hit = null;
+          for (let L = 2; L <= 4 && a + L - 1 <= u1; L++) {
+            const w = winOf(IX, a, a + L - 1), here = has[x.i] ? score(IX, P[x.i], w) : 0;
+            for (let s = 0; s < x.i; s++) {
+              if (!has[s]) continue;
+              const v = score(IX, P[s], w);
+              if (v >= DET.min && v - here >= DET.lead && (!hit || v - here > hit.gain)) hit = {i: s, ua: a, ub: a + L - 1, gain: v - here, peak: v};
+            }
+          }
+          if (!hit) continue;
+          // grow it while the next sentence still leans to the earlier slide
+          while (hit.ub < u1 && lean(IX, P[hit.i], has[x.i] ? P[x.i] : null, hit.ub + 1) > 0) hit.ub++;
+          if (hit.ub < u1 || k + 1 < order.length) { det.push(Object.assign(hit, {in: x})); a = hit.ub; }
+        }
+        // the same for the next slide or two at the end of a run (a slide talked about for less than a window): it runs to the end
+        const nx = order[k + 1], top = Math.min(n - 1, x.i + 3, nx ? nx.i - 1 : n - 1);
+        if (top <= x.i) return;
+        let hit = null;
+        for (let a = Math.max(x.u + 2, u1 - 3); a < u1; a++) {
+          const w = winOf(IX, a, u1), here = has[x.i] ? score(IX, P[x.i], w) : 0;
+          for (let s = x.i + 1; s <= top; s++) {
+            if (!has[s]) continue;
+            const v = score(IX, P[s], w);
+            if (v >= DET.min && v - here >= DET.lead && (!hit || v - here > hit.gain)) hit = {i: s, ua: a, ub: u1, gain: v - here, peak: v, tail: true};
+          }
+        }
+        if (hit && !det.some(d => d.in === x && d.ub >= hit.ua)) det.push(Object.assign(hit, {in: x}));
+      });
+      if (det.length) {
+        const out = [];
+        order.forEach((x, k) => {
+          const end = k + 1 < order.length ? order[k + 1].a : dur; let cur = x;
+          det.filter(d => d.in === x).forEach(d => {
+            const t0 = IX.us[d.ua].t, t1 = d.ub + 1 < NU ? IX.us[d.ub + 1].t : end;
+            if (t0 <= cur.a + 1000) return;
+            out.push(cur, {i: d.i, a: t0, u: d.ua, peak: d.peak});
+            cur = d.tail ? {a: end} : Object.assign({}, x, {a: t1, u: d.ub + 1});
+          });
+          if (cur.a < end) out.push(cur);
+        });
+        order = out;
+      }
+      // how well each run's words matched at best (its confidence)
+      order.forEach(x => { if (x.j0 == null) return; x.peak = 0; for (let j = x.j0; j <= x.j1; j++) x.peak = Math.max(x.peak, S[x.i][j]); });
+    } else {
+      // no transcript to match: the pins alone, in time order
+      order = Object.keys(pins).map(k => ({i: Number(k), a: pins[k], peak: 0})).sort((x, y) => x.a - y.a);
+    }
+    order.forEach((x, k) => { x.b = k + 1 < order.length ? order[k + 1].a : dur; });
+    // a slide the lecture passed by without a match (no words, or not said) gets a share of the time before the next one
+    // (and the slides before the first one reached, at its start; those after the last, at its end)
+    const seen = new Set(order.map(x => x.i)), est = [];
+    const carve = (x, lo, hi, atStart) => {
+      const miss = []; for (let i = lo; i < hi; i++) if (!seen.has(i)) miss.push(i);
+      const len = x.b - x.a, share = miss.length ? Math.min(45000, len * 0.4 / miss.length) : 0;
+      if (!miss.length || share < 3000) return;
+      let t = atStart ? x.a : x.b - share * miss.length;
+      if (atStart) x.a += share * miss.length; else x.b = t;
+      miss.forEach(i => { est.push({i, a: t, b: t + share, peak: 0, est: true}); seen.add(i); t += share; });
+    };
+    if (order.length) carve(order[0], 0, order[0].i, true);
+    for (let k = 0; k < order.length; k++) { const x = order[k], nx = order[k + 1]; if (nx && nx.i > x.i + 1) carve(x, x.i + 1, nx.i, false); }
+    if (order.length) { const L = order.reduce((a, x) => x.i > a.i ? x : a, order[0]); if (L === order[order.length - 1]) carve(L, L.i + 1, n, false); }
+    order = order.concat(est).sort((x, y) => x.a - y.a);
+    const slides = empty.slides;
+    order.forEach(x => {
+      const sl = slides[x.i]; sl.spans.push([Math.round(x.a), Math.round(x.b)]);
+      if (sl.t == null) sl.t = Math.round(x.a);
+      sl.conf = Math.max(sl.conf, x.est ? 0.1 : Math.min(1, Math.round(x.peak / 0.6 * 100) / 100));
+      sl.how = pins[x.i] != null ? "pin" : sl.how === "words" || (!x.est && x.peak >= THR * 0.5) ? "words" : sl.how || "est";
+    });
+    // a pinned slide always starts where it was set
+    Object.keys(pins).forEach(k => { const sl = slides[k]; if (sl.t == null) { sl.spans.push([pins[k], pins[k]]); sl.t = pins[k]; } sl.how = "pin"; sl.conf = 1; });
+    return {slides, order: order.map(x => ({i: x.i, a: Math.round(x.a), b: Math.round(x.b)}))};
+  }
+  // Slides from a record of the pages shown while recording: [[ms, slide index], ...] in time order (exact, nothing to match)
+  function turnSpans(turns, n, dur){
+    const ok = (Array.isArray(turns) ? turns : []).filter(x => Array.isArray(x) && okMs(x[0]) && Number.isInteger(x[1]) && x[1] >= 0 && x[1] < n).sort((a, b) => a[0] - b[0]);
+    const order = []; let from = null;
+    ok.forEach((x, k) => { const nx = ok[k + 1], b = nx ? nx[0] : Math.max(Number(dur) || 0, x[0]);
+      // a page shown for under 3 seconds was passed on the way to another: the page it led to starts when the paging did
+      if (b - x[0] < 3000 && nx) { if (from == null) from = x[0]; return; }
+      const a = from != null ? from : x[0]; from = null;
+      if (order.length && order[order.length - 1].i === x[1]) { order[order.length - 1].b = b; return; }
+      order.push({i: x[1], a, b}); });
+    for (let k = 0; k + 1 < order.length; k++) order[k].b = order[k + 1].a;
+    const slides = Array.from({length: n}, () => ({spans: [], t: null, conf: 0, how: ""}));
+    order.forEach(x => { const sl = slides[x.i]; sl.spans.push([Math.round(x.a), Math.round(x.b)]); if (sl.t == null) sl.t = Math.round(x.a); sl.conf = 1; sl.how = "shown"; });
+    return {slides, order: order.map(x => ({i: x.i, a: Math.round(x.a), b: Math.round(x.b)}))};
+  }
+  // Which slide is on at a moment (ms), from the order: the slide whose span holds it
+  const slideAt = (order, ms) => { let hit = null; (order || []).forEach(x => { if (x.a <= ms && ms < x.b) hit = x; }); return hit; };
   const cleanPins = (o, max) => { const out = {}; if (!o || typeof o !== "object") return out; let n = 0;
     for (const k of Object.keys(o)) { if (n >= (max || 600)) break; if (/^[\w.:-]{1,24}$/.test(k) && okMs(o[k])) { out[k] = Math.round(Number(o[k])); n++; } } return out; };
 
-  return {toks, clock, parseClock, lineKey, anchorsFor, cleanAt, mapper, joinParts, units, index, align, refineTyped, noteSegs, timeLines, docBlocks, timeBlocks, pageSegs, cleanPins, THR};
+  return {toks, clock, parseClock, lineKey, anchorsFor, cleanAt, mapper, joinParts, units, index, align, refineTyped, noteSegs, timeLines, docBlocks, timeBlocks, pageSegs, cleanPins, THR, slideSpans, turnSpans, slideAt, SL};
 })();
 /*REPLAY-END*/
 var SBREPLAY = null;

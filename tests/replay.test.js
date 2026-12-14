@@ -114,4 +114,102 @@ t("a long lecture is quick to match", () => {
   R.align(BX, Array.from({length: 300}, (_, i) => TOPICS[i % 5][1]));
   assert(Date.now() - t0 < 3000, `took ${Date.now() - t0} ms`);
 });
+
+/* Slides to the lecture */
+// 12 slides; the lecturer paraphrases them (not read out), with words shared between slides ("cell", "membrane"), chatter,
+// a picture-only slide (6), a slide never talked about (9), and a return to slide 2 before slide 10
+const SLIDES = [
+  "Membrane Transport\nBIO 101 Lecture 7\nToday: how molecules cross the cell membrane",
+  "The Lipid Bilayer\nPhospholipids have hydrophilic heads and hydrophobic tails\nCholesterol keeps the membrane fluid",
+  "Simple Diffusion\nSmall nonpolar molecules like oxygen and carbon dioxide slip straight through\nMovement goes down the concentration gradient",
+  "Osmosis\nWater crosses through aquaporins\nHypertonic, hypotonic and isotonic solutions",
+  "Facilitated Diffusion\nChannel proteins and carrier proteins\nGlucose transporters GLUT1",
+  "Active Transport\nATP powers pumps against the gradient\nThe sodium potassium ATPase",
+  "",
+  "Secondary Active Transport\nSymporters and antiporters\nSodium glucose cotransport in the intestine",
+  "Bulk Transport\nEndocytosis, phagocytosis and pinocytosis\nExocytosis releases vesicles",
+  "Membrane Potential\nResting potential near minus seventy millivolts\nNernst equation",
+  "Clinical Link: Cystic Fibrosis\nCFTR chloride channel mutation\nThick mucus in the lungs",
+  "Summary and Review Questions\nWhich transport needs energy\nPredict what happens to red blood cells in salt water"];
+const SAY = [
+  ["Okay everyone let's get started, today is membrane transport", "We want to know how molecules actually cross the cell membrane"],
+  ["First the membrane itself is a lipid bilayer", "Each phospholipid has a hydrophilic head facing the water and hydrophobic tails tucked inside", "Cholesterol sits between them and keeps things fluid at body temperature"],
+  ["The simplest route is simple diffusion", "Oxygen and carbon dioxide are small and nonpolar so they slip right through the bilayer", "They always move down their concentration gradient, from high to low"],
+  ["Now osmosis, which is just water moving", "Water goes through channels called aquaporins", "Put a cell in a hypertonic solution and water leaves, in a hypotonic one water rushes in, isotonic nothing changes"],
+  ["What about glucose, it's too big and polar", "So we need facilitated diffusion with channel proteins or carrier proteins", "The GLUT1 transporter in red blood cells is the classic carrier"],
+  ["Sometimes cells need to push things uphill", "That's active transport and it burns ATP", "The sodium potassium pump, the ATPase, sends three sodium out and two potassium in every cycle"],
+  ["Look at this picture for a second", "See how the shape flips back and forth as it binds and releases", "That conformational change is the whole trick"],
+  ["Secondary active transport borrows energy from the sodium gradient", "A symporter moves two things the same way, an antiporter swaps them", "In your intestine sodium glucose cotransport pulls glucose in with sodium"],
+  ["Big things can't use proteins at all", "So the cell does bulk transport, endocytosis to take things in", "Phagocytosis is cell eating, pinocytosis is cell drinking, and exocytosis dumps vesicles out"],
+  [],
+  ["Quick clinical link before we finish", "Cystic fibrosis comes from a mutation in CFTR, a chloride channel", "Without chloride moving out, the mucus in the lungs gets thick and sticky"],
+  ["To review, which transport needs energy", "And predict what happens to red blood cells dropped in salt water"]];
+const CHAT = ["Remember the quiz is due Friday night on the course site", "Can everyone in the back hear me okay"];
+const truth = [], spoken = []; let clk = 0;
+const say = (i, lines) => { truth.push([i, clk]); lines.forEach(l => { spoken.push({t: clk, s: l + "."}); clk += 9000; }); };
+SAY.forEach((lines, i) => {
+  if (i === 9) return;                                        // slide 9 is never talked about (the lecturer clicks past it)
+  if (i === 4) { spoken.push({t: clk, s: CHAT[0] + "."}); clk += 9000; spoken.push({t: clk, s: CHAT[1] + "."}); clk += 9000; }
+  if (i === 10) say(2, ["Going back to simple diffusion for a second", "Oxygen and carbon dioxide just slip through the bilayer, no protein needed"]);
+  say(i, lines);
+});
+const LDUR = clk, ltext = spoken.map(p => p.s).join(" "), LX = R.index(R.units(ltext, R.anchorsFor(ltext, spoken), LDUR));
+const sp = R.slideSpans(LX, SLIDES, {dur: LDUR});
+const firstTruth = i => (truth.find(x => x[0] === i) || [])[1];
+t("each slide starts where the lecturer starts talking about it (within 15 s, half within 5 s)", () => {
+  const errs = SLIDES.map((_, i) => i).filter(i => i !== 6 && i !== 9).map(i => [i, Math.abs(sp.slides[i].t - firstTruth(i))]);
+  assert(errs.every(e => e[1] <= 15000), JSON.stringify(errs));
+  const sorted = errs.map(e => e[1]).sort((a, b) => a - b);
+  assert(sorted[sorted.length >> 1] <= 5000, JSON.stringify(errs));
+});
+t("the slides are found in the order they were shown, ending where the next begins, and covering the lecture", () => {
+  const o = sp.order;
+  assert(o.every((x, k) => x.b > x.a && (!k || x.a === o[k - 1].b)), JSON.stringify(o));
+  assert.strictEqual(o[0].a, 0); assert.strictEqual(o[o.length - 1].b, LDUR);
+});
+t("going back to a slide gives it a second span", () => {
+  const s2 = sp.slides[2];
+  assert.strictEqual(s2.spans.length, 2, JSON.stringify(s2));
+  const back = truth.filter(x => x[0] === 2)[1][1];
+  assert(Math.abs(s2.spans[1][0] - back) <= 15000, JSON.stringify(s2.spans) + " vs " + back);
+});
+t("a lecture that never goes back gets no second spans", () => {
+  const sp2 = [], c = {t: 0};
+  SAY.forEach((lines, i) => { if (i !== 9) lines.forEach(l => { sp2.push({t: c.t, s: l + "."}); c.t += 9000; }); });
+  const tx = sp2.map(p => p.s).join(" "), X = R.index(R.units(tx, R.anchorsFor(tx, sp2), c.t)), q = R.slideSpans(X, SLIDES, {dur: c.t});
+  assert(q.slides.every(sl => sl.spans.length === 1), JSON.stringify(q.order));
+  assert(q.order.every((x, k) => !k || x.i > q.order[k - 1].i), JSON.stringify(q.order));
+});
+t("chatter stays with the slide being talked about", () => {
+  const q = spoken.find(p => /quiz/.test(p.s)).t, at = R.slideAt(sp.order, q + 1000);
+  assert(at && at.i === 3, JSON.stringify(at));
+});
+t("a picture-only slide and a slide never talked about still get a time, marked estimated", () => {
+  [6, 9].forEach(i => { const sl = sp.slides[i]; assert(sl.t != null && sl.how === "est" && sl.conf < 0.3, i + " " + JSON.stringify(sl)); });
+  assert(sp.slides[6].t > sp.slides[5].t && sp.slides[6].t < sp.slides[7].t && sp.slides[9].t > sp.slides[8].t);
+  assert(sp.slides.filter((_, i) => i !== 6 && i !== 9).every(sl => sl.how === "words" && sl.conf >= 0.5), JSON.stringify(sp.slides.map(x => [x.how, x.conf])));
+});
+t("a time set by hand is kept, and the slides around it follow", () => {
+  const pin = firstTruth(6) + 2000, p = R.slideSpans(LX, SLIDES, {dur: LDUR, pins: {6: pin}});
+  assert.strictEqual(p.slides[6].t, pin); assert.strictEqual(p.slides[6].how, "pin");
+  assert(Math.abs(p.slides[7].t - firstTruth(7)) <= 15000 && p.slides[5].spans[0][1] <= pin, JSON.stringify(p.slides[5]));
+});
+t("with no transcript, the pins and estimates between them; with nothing, nothing", () => {
+  const E = R.index([]), p = R.slideSpans(E, ["a", "b", "c"], {dur: 60000, pins: {0: 0, 2: 30000}});
+  assert.deepStrictEqual(p.order.map(x => [x.i, x.a, x.b]), [[0, 0, 18000], [1, 18000, 30000], [2, 30000, 60000]]);
+  assert.strictEqual(p.slides[1].how, "est");
+  assert.strictEqual(R.slideSpans(E, [], {}).order.length, 0);
+});
+t("pages shown while recording are exact: a page passed in under 3 seconds doesn't count", () => {
+  const p = R.turnSpans([[0, 0], [40000, 1], [41000, 2], [41500, 3], [90000, 1], [120000, 4], [9, 99]], 5, 150000);
+  assert.deepStrictEqual(p.order.map(x => [x.i, x.a, x.b]), [[0, 0, 40000], [3, 40000, 90000], [1, 90000, 120000], [4, 120000, 150000]], JSON.stringify(p.order));
+  assert.strictEqual(p.slides[1].spans.length, 1); assert.strictEqual(p.slides[2].t, null);
+});
+t("a 3-hour lecture with 120 slides is quick", () => {
+  const big = []; for (let k = 0; k < 1200; k++) big.push({t: k * 9000, s: SAY[k % 12].concat(["filler"])[0] + " part " + k + "."});
+  const bt = big.map(p => p.s).join(" "), BX = R.index(R.units(bt, R.anchorsFor(bt, big), 1200 * 9000)), t0 = Date.now();
+  R.slideSpans(BX, Array.from({length: 120}, (_, i) => SLIDES[i % 12] + " " + i), {dur: 1200 * 9000});
+  assert(Date.now() - t0 < 1500, `took ${Date.now() - t0} ms`);
+});
+
 console.log(`\n${n} passed`);

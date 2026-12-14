@@ -5011,7 +5011,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     while (R.capBusy < 2 && R.capQ.length) {
       const job = R.capQ.shift(); R.capBusy++;
       (async () => {
-        try { const s = await speechToText(job.blob, "Thirty seconds of a lecture being recorded now", R.capAbort.signal, 60000); if (s) { R.pieces.push({t: job.t, s}); R.pieces.sort((a, b) => a.t - b.t); } }
+        try { const o = {}, s = await speechToText(job.blob, "Thirty seconds of a lecture being recorded now", R.capAbort.signal, 60000, o);
+          if (s) { if (o.segs) o.segs.forEach(x => R.pieces.push({t: job.t + x[0], s: x[1]})); else R.pieces.push({t: job.t, s}); R.pieces.sort((a, b) => a.t - b.t); } }
         catch (e) { if (!(e && e.code === "cancelled")) R.capMiss++; }
         finally { R.capBusy--; R.capPend--; if (REC === R) { paintCaps(); if (R.view === "rec") draftSoon(); } capWork(R); if (R.capPend <= 0 && R.capDone) R.capDone(); }
       })();
@@ -5093,13 +5094,19 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (res.status === 429) throw aiErr("limit", "OpenAI's limit is reached for now. Try again in a minute.");
     throw aiErr("busy", "OpenAI couldn't transcribe that part right now. Try again in a minute.");
   }
-  async function speechToText(blob, label, outer, limit){
+  // out (optional): out.segs gets the AI's timings when it gives them (Studyboard AI Pro's Whisper): [[ms from the clip's start, text], ...],
+  // and the text returned is then those texts joined by spaces, so each one can be found in it
+  async function speechToText(blob, label, outer, limit, out){
     const ac = new AbortController(); let timedOut = false;
     const kill = () => ac.abort(), t = setTimeout(() => { timedOut = true; ac.abort(); }, limit);
     if (outer) { if (outer.aborted) ac.abort(); else outer.addEventListener("abort", kill, {once: true}); }
     try {
       const who = audioProv();
-      if (who === "studyboard") return String(await proTranscribe(blob, ac.signal, limit) || "").trim();
+      if (who === "studyboard") {
+        const o = {}, text = String(await proTranscribe(blob, ac.signal, limit, o) || "").trim();
+        if (out && o.segs && o.segs.length) { out.segs = o.segs.map(x => [Math.round(x[0] * 1000), x[1]]); return out.segs.map(x => x[1]).join(" "); }
+        return text;
+      }
       if (who === "openai") return await openaiHear(blob, ac.signal, limit);
       const data = await b64(blob), base = (blob.type || (REC && REC.mime) || "audio/webm").split(";")[0];
       // Gemini: through aiCall when it's the chosen AI, or straight to Gemini with the student's key when another AI is chosen
@@ -5125,8 +5132,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     R.busy = n > 1 ? `Transcribing ${n} parts…` : "Transcribing…"; R.view = "busy"; R.err = ""; draw();
     const ac = new AbortController(); R.abort = ac;
     let done = 0;
+    const timed = new Array(n).fill(null);
     const res = await pool(3, R.segs.map((seg, i) => async () => {
-      const t = await speechToText(seg, `Part ${i + 1} of ${n} of the lecture "${R.title}"`, ac.signal, 120000);
+      const o = {}, t = await speechToText(seg, `Part ${i + 1} of ${n} of the lecture "${R.title}"`, ac.signal, 120000, o);
+      if (o.segs) timed[i] = o.segs;
       done++; if (REC === R && R.view === "busy" && n > 1) { R.busy = `Transcribing… ${done} of ${n} parts done`; draw(); }
       return t;
     }));
@@ -5140,7 +5149,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const at = (R.cutAt || []).concat(R.segAt || []), partAt = i => at.length === n ? at[i] : i * SEG_MS;
     const parts = res.map((x, i) => [x.ok ? x.v : `[Part ${i + 1} couldn't be transcribed]`, partAt(i)]);
     R.text = parts.map(p => p[0]).filter(Boolean).join("\n\n") + marks; R.by = "ai";
-    R.tp = parts.filter(p => String(p[0] || "").trim()).map(p => ({t: p[1], s: p[0]})); R.tpLive = false;
+    // a time for each sentence where the AI gave them (Whisper), else one for each part
+    R.tp = [].concat(...parts.map((p, i) => res[i].ok && timed[i] ? timed[i].map(x => ({t: p[1] + x[0], s: x[1]})) : String(p[0] || "").trim() ? [{t: p[1], s: p[0]}] : [])); R.tpLive = false;
     R.view = "review"; R.err = failed.length ? `${failed.length} of ${n} parts couldn't be transcribed in time. Transcribe Again to retry, or fix the gaps by hand.` : ""; draw(); draftSoon();
     void got;
   }
