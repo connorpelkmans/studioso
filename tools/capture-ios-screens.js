@@ -6,6 +6,9 @@ const http = require("http"), fs = require("fs"), path = require("path");
 const {chromium, executablePath} = require("../tests/pw");
 const root = path.join(__dirname, ".."), OUT = process.argv[2] || path.join(root, "build-resources/ios-listing/screenshots");
 const IPAD = process.env.IPAD === "1";
+// the animated themes' scenes are Pro packs the server hands out: answered here from theme-packs/ (made from the source), as the tests do
+const PS = require("../tests/pack-server"), ENT = require("../tests/ent-token-fixture");
+// (its grants are signed with a test key, so the app is served with that key in place of the real one)
 // the screen size in points, the status bar's height, the home indicator's room at the bottom, the scale, and the frame page
 const DEV = IPAD ? {w: 1032, h: 1376, bar: 24, home: 20, scale: 2, frame: "/tools/ios-frame.html?ipad", ua: "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"}
   : {w: 440, h: 956, bar: 54, home: 34, scale: 3, frame: "/tools/ios-frame.html", ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"};
@@ -16,7 +19,8 @@ const {SEED, NOW, WS_SRC, WS_DRAFT, DOI_CSL} = new Function(src.slice(src.indexO
 const MIME = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".png": "image/png", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webp": "image/webp", ".jpg": "image/jpeg"};
 const server = http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.url, "http://x").pathname); if (p === "/") p = "/index.html"; const f = path.join(root, p);
   if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
-  if (p === "/index.html" && /[?&]pro=off\b/.test(q.url)) { r.writeHead(200, {"content-type": "text/html"}); r.end(require("../scripts/csp").apply(require("../scripts/app-files").source().replace("const PRO_ENFORCED = true", "const PRO_ENFORCED = false"))); return; }
+  if (p === "/index.html" && /[?&]pro=off\b/.test(q.url)) { r.writeHead(200, {"content-type": "text/html"}); r.end(require("../scripts/csp").apply(ENT.patchApp(require("../scripts/app-files").source().replace("const PRO_ENFORCED = true", "const PRO_ENFORCED = false")))); return; }
+  if (/\.m?js$/.test(f)) { r.writeHead(200, {"content-type": "text/javascript"}); r.end(ENT.patchApp(fs.readFileSync(f, "utf8"))); return; }
   r.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(r); });
 
 // The companion shot: Mochi dressed up, and a chat about tonight that matches the sample semester (Tuesday, Oct 20)
@@ -37,16 +41,16 @@ const SR = () => { window.SpeechRecognition = class { start() { const me = this;
 const SHOTS = [
   ["01-today", "Your day, planned for you", "classic", "light", "board", ["Today's Plan"]],
   ["02-board", "Every assignment at a glance", "sakura", "light", "board", ["Task Board"]],
-  ["03-due", "Never miss a deadline", "butter", "light", "plan", ["Due Dates", async page => page.evaluate(() => {
+  ["03-due", "Never miss a deadline", "galaxy", "light", "plan", ["Due Dates", async page => page.evaluate(() => {
     // the day the essay draft is due (Thursday the 22nd), so the list under the month has something in it
     const d = document.querySelector('[data-act="pick-day"][data-id="2026-10-22"]');
     if (d) d.click(); })]],
-  ["04-focus", "A focus timer that keeps you going", "galaxy", "light", "board", [async page => page.evaluate(() => { const b = document.getElementById("pomoBtn"); if (b) b.click(); })], {keep: true}],
+  ["04-focus", "A focus timer that keeps you going", "butter", "light", "board", [async page => page.evaluate(() => { const b = document.getElementById("pomoBtn"); if (b) b.click(); })], {keep: true}],
   ["05-grades", "Know where your grades stand", "teal", "light", "courses", ["Grades"]],
   // a review under way: the second card of Heart Terms, its answer showing and the ratings under it
   ["06-cards", "Flashcards that help it stick", "geology", "light", "flashcards", [act("fc-study", "demo-d1"), act("fc-flip"), async page => page.evaluate(() => {
     const b = document.querySelector('[data-act="fc-rate"][data-id="good"]'); if (b) b.click(); }), act("fc-flip")], {keep: true}],
-  ["07-companion", "A study buddy that cheers you on", "forest", "light", "companion", ["Chat", act("cpt-open", "demo-chat"),
+  ["07-companion", "A study buddy that cheers you on", "sage", "light", "companion", ["Chat", act("cpt-open", "demo-chat"),
     // the sample chat, without the "Chat needs AI" note: the picture shows chat set up
     async page => page.addStyleTag({content: ".cpt-gate{display:none!important}"}),
     // the chat from its first question
@@ -107,6 +111,7 @@ async function shoot(browser, [name, , skin, scheme, tab, steps, opt]) {
   if (opt && opt.seed) opt.seed(seed);
   if (opt && opt.init) { await ctx.grantPermissions(["microphone"]); await ctx.addInitScript(opt.init); }
   if (opt && opt.route) await opt.route(ctx);
+  await PS.route(ctx, () => ({kind: "session", ttl: 3600}));
   await ctx.addInitScript(([seed, scheme, ls]) => { try { if (!localStorage.getItem("coursework:v2")) { Object.entries(ls).forEach(([k, v]) => localStorage.setItem(k, v));
     localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1");
     localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:theme", scheme); } } catch (e) {} }, [seed, scheme, (opt && opt.ls) || {}]);
