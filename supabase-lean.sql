@@ -213,14 +213,14 @@ declare
   del text[][] := array[
     ['group_reactions','user_id'], ['group_checkins','user_id'], ['group_stats','user_id'], ['group_rsvps','user_id'],
     ['group_quiz_scores','user_id'], ['group_misses','user_id'], ['group_peer_ratings','from_user'], ['group_peer_ratings','to_user'], ['group_messages','user_id'], ['group_items','user_id'], ['group_board_ops','user_id'], ['group_board_people','user_id'], ['group_map_ops','user_id'], ['group_map_people','user_id'], ['group_blocks','blocker_id'],
-    ['group_blocks','blocked_id'], ['group_pro','user_id'], ['group_bans','user_id'], ['group_members','user_id'], ['shared_decks','owner_id'], ['shared_items','owner_id'], ['share_saves','user_id'], ['share_terms_agreements','user_id'], ['user_schools','user_id'], ['course_presence','user_id'], ['classmates_key_log','user_id'], ['classmates_settings','user_id'], ['friendships','a'], ['friendships','b'], ['friend_codes','user_id'], ['friend_shares','from_user'], ['friend_shares','to_user'], ['study_profiles','user_id'],
+    ['group_blocks','blocked_id'], ['group_pro','user_id'], ['group_bans','user_id'], ['group_members','user_id'], ['shared_decks','owner_id'], ['shared_items','owner_id'], ['share_saves','user_id'], ['share_terms_agreements','user_id'], ['user_schools','user_id'], ['course_presence','user_id'], ['classmates_key_log','user_id'], ['classmates_settings','user_id'], ['class_times','user_id'], ['classtimes_settings','user_id'], ['friendships','a'], ['friendships','b'], ['friend_codes','user_id'], ['friend_shares','from_user'], ['friend_shares','to_user'], ['study_profiles','user_id'],
     ['study_room_people','user_id'], ['study_rooms','started_by'],
     ['capture_idem','user_id'], ['capture_inbox','user_id'], ['capture_tokens','user_id'], ['capture_email','user_id'],
     ['calsync_map','user_id'], ['calsync_accounts','user_id'], ['calsync_trials','user_id'], ['cloud_accounts','user_id'],
     ['reminder_queue','user_id'], ['push_subscriptions','user_id'], ['calendar_feeds','user_id'],
     ['studyboard_deletions','user_id'], ['studyboard_archive','user_id'], ['studyboard_devices','user_id'],
     ['studyboard_device_removals','user_id'], ['studyboard_usage','user_id'], ['studyboard_billing_customers','user_id'],
-    ['group_suspended','user_id'], ['studyboard_founder_themes','user_id'], ['studyboard_early_codes','user_id'], ['studyboard_early_supporters','user_id'],
+    ['group_suspended','user_id'], ['studyboard_founder_themes','user_id'], ['studyboard_early_codes','user_id'], ['studyboard_early_supporters','user_id'], ['studyboard_early_honorary','user_id'],
     ['studyboard_apple_signin','user_id'], ['studyboard_promo_redemptions','user_id'], ['studyboard_entitlements','user_id'], ['studyboard_theme_access','user_id'], ['studyboard_own_key_access','user_id'], ['bug_reports','user_id'], ['items','user_id'],
     -- Studyboard Credits (supabase-credits.sql): the balance, its history and the items kept with it go with the account
     ['studyboard_owned_items','user_id'], ['studyboard_credit_ledger','user_id'], ['studyboard_credit_balances','user_id'],

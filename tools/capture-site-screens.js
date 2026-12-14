@@ -55,9 +55,9 @@ const SEED = {v: 2,
     earn: {q: 20, c: 200}, focusDays: Object.fromEntries(Array.from({length: 12}, (_, i) => [plus(-1 - i), 180]))}, updated: 1};
 
 // The six default (plain theme) companions
-const PLAIN = ["plain-mochi", "plain-inky", "plain-owl", "plain-hilo", "plain-sum", "plain-packy"];
+const PLAIN = ["plain-mochi", "plain-rubi", "plain-owl", "plain-hilo", "plain-sum", "plain-packy"];
 // The seed with another of them picked
-const DATA_ORDER = ["plain-mochi", "plain-inky", "plain-owl", "plain-hilo", "plain-packy", "plain-sum"];
+const DATA_ORDER = ["plain-mochi", "plain-rubi", "plain-owl", "plain-hilo", "plain-packy", "plain-sum"];
 const withComp = id => { const s = JSON.parse(JSON.stringify(SEED)); s.settings.comp = {pick: {plain: DATA_ORDER.indexOf(id)}}; return s; };
 const dismiss = async page => {
   for (let i = 0; i < 4; i++) {

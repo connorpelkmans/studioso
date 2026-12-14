@@ -40,9 +40,12 @@ const EXAMMODE = (() => {
   function order(items, examDue, o){
     const first = [], study = [], after = [], rest = [];
     const key = studyKey(examDue, o, (items || []).filter(it => it.kind === "study").map(it => it.dueMs));
+    // On the exam day itself, work due after the exam waits until it's over, however short of time it is: only what's due
+    // before it (or already overdue) comes ahead of the last review
+    const now = o && o.now != null ? o.now : -Infinity, ahead = it => o && o.examDay ? it.dueMs <= key || it.dueMs < now : leads(it, key);
     (items || []).forEach(it => {
       if (it.kind === "study") study.push(Object.assign(it, {lane: "study"}));
-      else if (it.kind === "work" && it.inWindow && leads(it, key)) first.push(Object.assign(it, {lane: "first"}));
+      else if (it.kind === "work" && it.inWindow && ahead(it)) first.push(Object.assign(it, {lane: "first"}));
       else if (it.kind === "work" && it.inWindow) after.push(Object.assign(it, {lane: "after"}));
       else rest.push(Object.assign(it, {lane: "rest"}));
     });
@@ -96,7 +99,7 @@ const courseTag = t => { const c = courseOf(t.courseId); return c ? courseLabel(
 
 /* Do This Next */
 const SOON_MS = 3 * 36e5;
-const laneOpts = m => { const left = m.exam && m.exam.time ? EXAMMODE.dueMs(m.exam) - Date.now() : Infinity; return {dayEnd: EXAMMODE.dayEnd(m.exam), examDay: m.days <= 0, soon: left > 0 && left <= SOON_MS}; };
+const laneOpts = m => { const left = m.exam && m.exam.time ? EXAMMODE.dueMs(m.exam) - Date.now() : Infinity; return {dayEnd: EXAMMODE.dayEnd(m.exam), examDay: m.days <= 0, soon: left > 0 && left <= SOON_MS, now: Date.now()}; };
 // Short of time counting the other work only: the exam's own study time (Today's Plan counts it) is what this weighs against
 const riskOf = x => x.dl < 0 || (x.behindW ?? x.behind ?? 0) >= 0.5 || (x.own || 0) >= 1 || (x.rhoW ?? x.rho ?? 0) >= 0.9;
 const studyToday = t => { const d0 = new Date(); d0.setHours(0, 0, 0, 0); return (t.history || []).reduce((m, h) => { const mm = /^Focus session:? (\d+)m/.exec(h.text || ""); return mm && h.at >= d0.getTime() ? m + Number(mm[1]) : m; }, 0); };
@@ -104,12 +107,21 @@ const studyToday = t => { const d0 = new Date(); d0.setHours(0, 0, 0, 0); return
 function rankNext(F, scored, pool, focusLen){
   const m = current(); if (!m) return null;
   const ex = m.exam, exDue = EXAMMODE.dueMs(ex), chip = EXAMMODE.tag(ex, m.days);
+  // (once a timed exam has started there's nothing left to study for it: the plan decides what's next, not the exam that's
+  // underway or just over. Ben's card said "Study for Japan Final Exam: exam today at 11:00 AM" at 12:23, while his 15%
+  // slides due at 3:00 waited)
+  if (ex.time && Date.now() >= exDue) return null;
   const items = scored.map(y => {
     const t = y.x.t, study = t.id === ex.id || t.prepFor === ex.id;
     // Today's Plan's own "Study for" entry has no date of its own (it runs up to the exam), so it doesn't move what counts as before studying
-    return {y, id: t.id, kind: study ? "study" : EXAMMODE.isWork(t, ex) ? "work" : "other", dueMs: t.xs ? Infinity : dueDate(t).getTime(), inWindow: y.x.dl <= EXAMMODE.DAYS && !y.x.dead, risk: riskOf(y.x)};
+    return {y, id: t.id, kind: study ? "study" : EXAMMODE.isWork(t, ex) ? "work" : "other", dueMs: t.xs ? Infinity : dueDate(t).getTime(), inWindow: y.x.dl <= EXAMMODE.DAYS && !y.x.dead && !y.x.lostTo, risk: riskOf(y.x)};
   });
-  const ord = EXAMMODE.order(items, exDue, laneOpts(m));
+  let ord = EXAMMODE.order(items, exDue, laneOpts(m));
+  // What Today's Plan kept for tonight (due-now work, and the study or work that won tonight over it) keeps the plan's order
+  // and comes first: the plan already weighed it against the exam. Studying for tomorrow's test that won tonight isn't pushed
+  // behind overdue work, and the 15-minute post due tonight isn't pushed behind it either. (The last hours before a timed
+  // exam are the exception: its review comes first.)
+  if (!laneOpts(m).soon) { const kept = ord.filter(it => it.y.tier === 2).sort((a, b) => scored.indexOf(a.y) - scored.indexOf(b.y)); if (kept.length) ord = kept.concat(ord.filter(it => it.y.tier !== 2)); }
   scored.length = 0;
   ord.forEach(it => {
     scored.push(it.y);

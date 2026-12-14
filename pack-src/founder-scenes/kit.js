@@ -79,6 +79,7 @@ const SCENE_CSS = `
 .s-shim{animation:s-shim 4s ease-in-out infinite}@keyframes s-shim{0%,100%{opacity:.15;transform:translateX(0)}50%{opacity:.9;transform:translateX(var(--sx,12px))}}
 .s-fly{animation:s-fly 34s linear infinite}@keyframes s-fly{0%{transform:translate(-200px,0)}25%{transform:translate(240px,-26px)}50%{transform:translate(680px,8px)}75%{transform:translate(1120px,-18px)}100%{transform:translate(1560px,4px)}}
 .s-flap{transform-origin:50% 50%;animation:s-flap .5s ease-in-out infinite alternate}@keyframes s-flap{from{transform:scaleY(1)}to{transform:scaleY(-.6)}}
+.s-wing{transform-origin:50% 50%;animation:s-wing 1.25s ease-in-out infinite}@keyframes s-wing{0%,100%{transform:scaleY(1)}45%{transform:scaleY(-.5) skewX(-6deg)}}
 .s-breathe{transform-origin:50% 100%;animation:s-breathe 5s ease-in-out infinite}@keyframes s-breathe{50%{transform:scale(1.015,1.03)}}
 .s-flick{animation:s-flick 2.4s steps(1) infinite}@keyframes s-flick{0%,100%{opacity:1}30%{opacity:.55}34%{opacity:1}70%{opacity:.75}}
 .s-ray{transform-origin:50% 0;animation:s-ray 9s ease-in-out infinite alternate}@keyframes s-ray{from{transform:skewX(-4deg);opacity:.5}to{transform:skewX(4deg);opacity:1}}

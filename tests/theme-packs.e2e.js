@@ -358,6 +358,22 @@ const packCalls = id => S.calls.filter(c => c.id === id).length;
       ok(await box() === before, "the layout didn't move");
       S.delay = 0; await pr.ctx.close();
     });
+    await step("switching themes: the theme on screen stays while the next one loads, with a loading note", async () => {
+      const pr = await profile(E); const pg = await openPage(pr, true);
+      await wear(pg, "ocean");
+      await pg.waitForFunction(() => SBPACKS.ready("ocean") && document.documentElement.dataset.skin === "ocean", null, {timeout: 15000});
+      await pg.evaluate(() => { window.__skins = []; new MutationObserver(() => window.__skins.push(document.documentElement.dataset.skin)).observe(document.documentElement, {attributes: true, attributeFilter: ["data-skin"]}); });
+      S.delay = 3000; await wear(pg, "volcano");
+      await pg.waitForTimeout(800);
+      const mid = await pg.evaluate(() => { const n = document.getElementById("skinLoading"); return {skin: document.documentElement.dataset.skin, note: n ? n.textContent : "", shown: !!n && n.classList.contains("show") && getComputedStyle(n).opacity !== "0", eff: __sbCollPreview.shown()}; });
+      ok(mid.skin === "ocean" && mid.eff === "ocean", "the old theme stayed on screen while the next one loaded: " + JSON.stringify(mid));
+      ok(mid.shown && /Loading .+…/.test(mid.note), "a note says the theme is loading: " + JSON.stringify(mid.note));
+      await pg.waitForFunction(() => SBPACKS.ready("volcano") && document.documentElement.dataset.skin === "volcano", null, {timeout: 20000});
+      await pg.waitForFunction(() => !document.getElementById("skinLoading"), null, {timeout: 3000});
+      const seq = await pg.evaluate(() => window.__skins.filter((s, i, a) => s !== a[i - 1]));
+      ok(seq[seq.length - 1] === "volcano" && seq.every(s => s === "ocean" || s === "volcano"), `straight from the old theme to the new one, no plain theme between (${seq.join(" > ")})`);
+      S.delay = 0; await pr.ctx.close();
+    });
     await step("storage full: the pack still works now, just isn't kept", async () => {
       const pr = await profile(E); const pg = await openPage(pr, true);
       await pg.evaluate(() => { const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function(){ if (this.name === "p") throw new DOMException("full", "QuotaExceededError"); return put.apply(this, arguments); }; });
