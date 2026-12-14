@@ -66,7 +66,6 @@ var COMP_KIT = (() => {
         bio: "A squishy eraser in a cozy sleeve who says mistakes are just practice.",
         idle: ["bounce", "sway", "wave"], cheer: "hop",
         parts: {
-          feet: `<path d="M19 109q3.4 -4.6 7.2 -.8q-3.2 3.8 -7.2 .8Z" fill="#FFB3C6" ${OW(1.8)}/><path d="M94 109.5q3 -5 7.2 -1.6q-2.8 4.2 -7.2 1.6Z" fill="#FFB3C6" ${OW(1.8)}/><circle cx="104" cy="103.5" r="2.1" fill="#FFB3C6" ${OW(1.6)}/>`,
           body: `${LG("plain-rubi-p", [[0, "#FFD0DC"], [0.6, "#FFA6BD"], [1, "#F48DA9"]], 0.2, 0, 0.8, 1)}${LG("plain-rubi-s", [[0, "#9DBEF6"], [1, "#6B92E2"]])}
             <path d="M33 51Q33 38 46 38H68Q87 38 87 54V100Q87 108 79 108H41Q33 108 33 100Z" fill="url(#plain-rubi-p)" ${O}/>
             <path d="M33 84H87V100Q87 108 79 108H41Q33 108 33 100Z" fill="url(#plain-rubi-s)" ${O}/>
