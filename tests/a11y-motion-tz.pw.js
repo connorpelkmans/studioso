@@ -30,6 +30,10 @@ async function mk(b, opts, skin, init) {
   ok(res.off.c <= 2 && res.off.lvl === "static", "Off stops the loop");
   ok(res.battery5.lvl === "full" && res.battery15.lvl === "full" && res.battery5.c > 25 && res.battery15.c > 25 && res.battery5.ms === res.auto.ms, "a low battery doesn't lower the scene (On means scenes always play)");
   ok(res.calm.lvl === "full" && res.calm.c > 25 && res.calm.stored === null, "an older Calm choice becomes no choice (follows the device: full)");
+  // Full-screen scenes redrawn at 60/120 Hz made phones hot: a touch screen draws them about 30 times a second
+  ok(res.auto.ms === 4, "a computer draws scenes on every screen refresh");
+  { const {ctx, p} = await mk(b, {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}, "ocean"); await p.goto(F); await p.waitForTimeout(1500);
+    ok(await p.evaluate(() => SBMotion.frameMs()) === 33 && await p.evaluate(() => SBMotion.level()) === "full", "a phone draws scenes at about 30 frames a second, still at full level"); await ctx.close(); }
   { const {ctx, p} = await mk(b, {}, "ocean"); await p.goto(F); await p.waitForTimeout(2000);
     await p.emulateMedia({reducedMotion: "reduce"}); await p.waitForTimeout(300); ok((await count(p)) <= 2, "reduce toggles live (stops)");
     await p.emulateMedia({reducedMotion: "no-preference"}); await p.waitForTimeout(300); ok((await count(p)) > 20, "and back (resumes)");

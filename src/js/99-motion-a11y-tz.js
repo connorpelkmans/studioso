@@ -8,7 +8,7 @@
   const root = document.documentElement;
 
   /* ================= Animations governor ================= */
-  const mqReduce = mm("(prefers-reduced-motion: reduce)"), mqData = mm("(prefers-reduced-data: reduce)"), mqPhone = mm("(max-width:719px)"), mqContrast = mm("(prefers-contrast: more)");
+  const mqReduce = mm("(prefers-reduced-motion: reduce)"), mqData = mm("(prefers-reduced-data: reduce)"), mqPhone = mm("(max-width:719px)"), mqContrast = mm("(prefers-contrast: more)"), mqTouch = mm("(hover: none) and (pointer: coarse)");
   const MODES = ["full", "off"], RANK = {full: 0, static: 1}, KEY = "studyboard:anim";
   const worse = (a, b) => RANK[a] >= RANK[b] ? a : b;
   // Animations are on (full) or off. With no choice stored they follow the device: Off when it asks for Reduce Motion (people
@@ -29,8 +29,11 @@
   const effPref = () => pref || (reduceSys() ? "off" : "full");
   function level(){ return effPref() === "off" ? "static" : "full"; }
   const live = () => level() !== "static" && !held && !blurred && !idle && !covered && !desk.locked && !document.hidden;
-  // Scenes draw on every screen refresh: 60 on most phones, 120 on ProMotion iPhones and high-refresh Android (the 4 ms floor only ignores duplicate callbacks).
-  const frameMs = () => 4;
+  // Scenes draw on every screen refresh on a computer (the 4 ms floor only ignores duplicate callbacks). On a phone or tablet
+  // they draw about 30 times a second: redrawing two screen-sized canvases at 60, or 120 on ProMotion iPhones and high-refresh
+  // Android, kept the GPU busy the whole time the app was open and made phones hot. The scenes move slowly and step by the
+  // time that passed, so they look the same at 30.
+  const frameMs = () => (mqTouch && mqTouch.matches ? 33 : 4);
   const dprScale = () => 1;
   const noParticles = () => level() !== "full";
   const pauseWhy = () => held ? "you paused it" : document.hidden ? "the tab is hidden" : blurred ? "the window isn't in front" : idle ? "no activity for a few minutes" : covered ? "a full-screen sheet is open" : "";
@@ -71,7 +74,7 @@
     if (DESK.getPower) DESK.getPower().then(set).catch(() => {});
     if (DESK.onPower) DESK.onPower(set);
   } } catch (e) {}
-  onMq(mqReduce, () => emit(true)); onMq(mqData, () => emit(true)); onMq(mqContrast, () => applyContrast());
+  onMq(mqReduce, () => emit(true)); onMq(mqData, () => emit(true)); onMq(mqTouch, () => emit(true)); onMq(mqContrast, () => applyContrast());
   window.addEventListener("blur", () => { blurred = true; emit(); });
   window.addEventListener("focus", () => { blurred = false; lastInput = Date.now(); idle = false; emit(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { lastInput = Date.now(); idle = false; } emit(); });
