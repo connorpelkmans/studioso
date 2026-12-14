@@ -195,4 +195,4 @@ ENGINES.diner = function (A, v, dk) {
       hop = newHop(true); }
   };
 };
-UIC.diner = {L: ['#D9343F', '#A8222E', 'rgba(255,255,255,0.86)', '#2A1E24', '#6A5A60', '#D9343F', '#D9343F', '#FF5F8A', '#FFFFFF'], D: ['#3A1A2C', '#1A0E18', 'rgba(26,18,30,0.8)', '#F8EEF2', '#C4B0BA', '#FF6FA8', '#FF6FA8', '#5FD8E6', '#1A0E18']};
+UIC.diner = {L: ['#D63F7A', '#A82A5E', 'rgba(255,255,255,0.86)', '#2A1E24', '#6A5A60', '#D63F7A', '#D63F7A', '#FF5F8A', '#FFFFFF'], D: ['#3A1A2C', '#1A0E18', 'rgba(26,18,30,0.8)', '#F8EEF2', '#C4B0BA', '#FF6FA8', '#FF6FA8', '#5FD8E6', '#1A0E18']};

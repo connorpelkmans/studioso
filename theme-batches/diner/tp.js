@@ -62,7 +62,7 @@
         <path d="M14 22V36M14 22H22M14 29H20M14 36H22M27 36V25L31 21L35 25V36M27 30H35M40 22H50M45 22V36" fill="none" stroke="#FFE3F0" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="M12 41Q32 38 50 41L54 39L52 43" fill="none" stroke="#2FD2E6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="M22 12V6M42 12V6" stroke="${O}" stroke-width="1.6"/>${spark(56, 52, 4, "#FFD35C")}`,
-      diner_badge: `${lg("diner-tp-bd", "#E0404A", "#A8222E")}
+      diner_badge: `${lg("diner-tp-bd", "#E0404A", "#A82A5E")}
         <path d="M32 4L37 10L45 8L46 16L54 19L50 26L55 32L50 38L54 45L46 48L45 56L37 54L32 60L27 54L19 56L18 48L10 45L14 38L9 32L14 26L10 19L18 16L19 8L27 10Z" fill="url(#diner-tp-bd)" ${SO}/>
         <circle cx="32" cy="32" r="17" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-dasharray="2 2.4"/>
         ${T("ORDER", 32, 31, 9, "#FFFFFF", 26)}${T("UP!", 32, 42, 10, "#FFD35C", 18)}`
@@ -77,7 +77,7 @@
         svg: `<svg viewBox="0 0 86 26"><defs><clipPath id="diner-pin-tc"><path d="${tapeEdge}"/></clipPath></defs>
           <g clip-path="url(#diner-pin-tc)" opacity=".95"><rect x="0" y="0" width="86" height="26" fill="#FFFFFF"/>
           ${Array.from({length: 22}, (_, i) => `<rect x="${i * 4}" y="${i % 2 ? 4 : 0}" width="4" height="4" fill="#26262E"/><rect x="${i * 4}" y="${i % 2 ? 22 : 18}" width="4" height="4" fill="#26262E"/>`).join("")}
-          <rect x="0" y="10.4" width="86" height="5.2" fill="#D9343F"/><rect x="0" y="9" width="86" height="1" fill="#8F9CA8"/><rect x="0" y="16" width="86" height="1" fill="#8F9CA8"/></g></svg>`}
+          <rect x="0" y="10.4" width="86" height="5.2" fill="#D63F7A"/><rect x="0" y="9" width="86" height="1" fill="#8F9CA8"/><rect x="0" y="16" width="86" height="1" fill="#8F9CA8"/></g></svg>`}
     ],
     card: {id: "tp-diner", name: "Blue Plate Special", desc: "Crisp white menu card with a milkshake and a jukebox in the corner and a checkerboard strip along the bottom. A neon-lit night diner in dark mode."}
   });

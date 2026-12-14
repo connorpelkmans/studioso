@@ -14514,8 +14514,8 @@ function diner_text(s, x, y, h, w) { var o = ''; diner_word(s, x, y, h).forEach(
 
 // ---------- the colours ----------
 var diner_C = {
-  L: {ceil: '#F7EEDF', ceilTrim: '#CBD4DC', tube: '#FF5FA2', tubeCore: '#FFE0EE', wall: '#BCE6DA', wallPat: '#D6F2E9', wallPat2: '#F4A6BA', rail: '#E2E8EE', railDk: '#9AA7B3', chkA: '#2A2A32', chkB: '#FFFFFF',
-    wains: '#F4A3BE', wainsHi: '#F8BED0', wainsDk: '#E58AA8', base: '#2A2A32',
+  L: {ceil: '#F7EEDF', ceilTrim: '#CBD4DC', tube: '#FF5FA2', tubeCore: '#FFE0EE', wall: '#F5A8C4', wallPat: '#FAC6D9', wallPat2: '#2FA9A6', rail: '#E2E8EE', railDk: '#9AA7B3', chkA: '#2A2A32', chkB: '#FFFFFF',
+    wains: '#3BB7B0', wainsHi: '#6ACFC9', wainsDk: '#2A9690', base: '#2A2A32',
     sky: ['#7FC6EE', '#98D3F1', '#B4E0F2', '#D2EBEF', '#F3E6C8'], sun: '#FFE08A', sunBand: '#FFC25A', cloud: '#FFFFFF', star: '#FFFFFF',
     mesaFar: '#ECB48A', mesa: '#D9814E', mesaSh: '#B9623C', ground: '#EBCB94', groundDk: '#DDB57A', road: '#6E6E78', roadLine: '#FFE27A', cactus: '#4F9A5C', cactusDk: '#3A7A46',
     pole: '#6A5A4E', signBd: '#2C3E8C', signTx: '#FFFFFF', arrow: '#FF5A4E', bulb: '#FFE9A8',
@@ -14529,12 +14529,12 @@ var diner_C = {
     jkWood: '#C2703A', jkWoodDk: '#93502A', jkCream: '#FFF2D8', jkGlass: '#2A2D3A', jkGrille: '#3A3D4A', jkSlat: '#C9D2DA', jkTitle: '#FFFFFF', jkTitleTx: '#E0566A',
     arch: ['#FF5A6A', '#FFA03A', '#FFE05A', '#5AD08A', '#4AB6F2', '#B07AF2'], vinyl: '#16161C', label: '#FF5A6A',
     signBoard: '#22263A', signFr: '#D6DDE4', neon: '#FF4F9A', neonCore: '#FFE3F0', neon2: '#2FD2E6', neon2Core: '#DFFBFF',
-    ctTop: '#D6F1EB', ctTopDk: '#BFE4DC', boom: ['#F07A8E', '#2B2B33', '#F2C23A', '#4FB4C6'], edge: '#E9EEF2', edgeDk: '#A2AEB9', front: '#D9343F', frontDk: '#B2242F', frontStripe: '#EEF2F5', kick: '#26262E',
-    cush: '#E33A48', cushTop: '#F25562', cushHi: '#FF97A0', chrome: '#DDE4EA', chromeDk: '#8F9CA8', shadow: 'rgba(40,30,40,0.18)',
+    ctTop: '#FDEAF1', ctTopDk: '#F2D3DF', boom: ['#2FA9A6', '#2B2B33', '#F2C23A', '#FF7FA8'], edge: '#E9EEF2', edgeDk: '#A2AEB9', front: '#F8F4EC', frontDk: '#E4DCCC', frontStripe: '#3BB7B0', kick: '#2A8F8A',
+    cush: '#2A9F9B', cushTop: '#3FBDB8', cushHi: '#A2E8E3', chrome: '#DDE4EA', chromeDk: '#8F9CA8', shadow: 'rgba(40,30,40,0.18)',
     flA: '#FAF6EC', flB: '#2A2A32', shake: '#FFA9C4', shakeDk: '#F27FA6', cream: '#FFFFFF', creamSh: '#F0E6EA', cherry: '#E0203A', glass: 'rgba(255,255,255,0.55)', glassHi: 'rgba(255,255,255,0.85)', straw: '#FFFFFF', strawSt: '#FF4F6A',
     mug: '#FFFFFF', coffee: '#5A3420', ketchup: '#D9282E', mustard: '#F2C21E', napkin: '#FFFFFF', cake: '#FFC8D6', cakeLy: '#FFF4E6', cakeTop: '#FF8FAE', dome: 'rgba(255,255,255,0.35)', domeHi: 'rgba(255,255,255,0.8)'},
-  D: {ceil: '#1A1B2A', ceilTrim: '#3A3E52', tube: '#FF4F9A', tubeCore: '#FFD8EA', wall: '#1D3A3E', wallPat: '#24464A', wallPat2: '#5A2E48', rail: '#5A6274', railDk: '#2E3444', chkA: '#121218', chkB: '#8C8EA0',
-    wains: '#4A2238', wainsHi: '#5A2C44', wainsDk: '#3A1A2C', base: '#0E0E14',
+  D: {ceil: '#1A1B2A', ceilTrim: '#3A3E52', tube: '#FF4F9A', tubeCore: '#FFD8EA', wall: '#3E2034', wallPat: '#4C2A40', wallPat2: '#2A7A78', rail: '#5A6274', railDk: '#2E3444', chkA: '#121218', chkB: '#8C8EA0',
+    wains: '#1C5654', wainsHi: '#256A68', wainsDk: '#144240', base: '#0E0E14',
     sky: ['#120E34', '#1C1442', '#2A1A50', '#3E2058', '#5E2A5E'], sun: '#F4ECD0', sunBand: '#D8CFB0', cloud: '#3A3460', star: '#FFF6E0',
     mesaFar: '#3E2A50', mesa: '#2E2040', mesaSh: '#221832', ground: '#2A2238', groundDk: '#221C30', road: '#1C1A26', roadLine: '#8A7A4A', cactus: '#1E3A34', cactusDk: '#16302A',
     pole: '#2A2430', signBd: '#1A2250', signTx: '#FFE7B0', arrow: '#FF4F6A', bulb: '#FFE08A',
@@ -14548,8 +14548,8 @@ var diner_C = {
     jkWood: '#7A4224', jkWoodDk: '#56301A', jkCream: '#A89C88', jkGlass: '#12141C', jkGrille: '#1A1C24', jkSlat: '#4E5666', jkTitle: '#B0AA9C', jkTitleTx: '#A04050',
     arch: ['#FF4F6A', '#FF9A3A', '#FFD84A', '#4AD88A', '#3AB8FF', '#B47AFF'], vinyl: '#08080C', label: '#C83A50',
     signBoard: '#0E101C', signFr: '#4E5668', neon: '#FF4F9A', neonCore: '#FFE8F2', neon2: '#2FE0F2', neon2Core: '#E6FDFF',
-    ctTop: '#2E4A4C', ctTopDk: '#263E40', boom: ['#B04A62', '#121218', '#B8922A', '#3A8A9A'], edge: '#6A7284', edgeDk: '#3A4050', front: '#7A1E2E', frontDk: '#5A1420', frontStripe: '#8A92A4', kick: '#0E0E14',
-    cush: '#8A2230', cushTop: '#A0303E', cushHi: '#C8606A', chrome: '#7A8496', chromeDk: '#3E4656', shadow: 'rgba(0,0,0,0.35)',
+    ctTop: '#6E6C78', ctTopDk: '#5A5866', boom: ['#2A8A88', '#121218', '#B8922A', '#B04A72'], edge: '#6A7284', edgeDk: '#3A4050', front: '#5E5C6A', frontDk: '#4A4856', frontStripe: '#2A8A88', kick: '#0E0E14',
+    cush: '#1A6866', cushTop: '#24807C', cushHi: '#4FA8A2', chrome: '#7A8496', chromeDk: '#3E4656', shadow: 'rgba(0,0,0,0.35)',
     flA: '#6E7084', flB: '#121218', shake: '#C87A96', shakeDk: '#A85A7A', cream: '#C8C0C6', creamSh: '#A89EA6', cherry: '#B01A30', glass: 'rgba(200,210,240,0.3)', glassHi: 'rgba(230,236,255,0.55)', straw: '#D8D8E0', strawSt: '#C83A52',
     mug: '#B8B8C2', coffee: '#2A1810', ketchup: '#A01E24', mustard: '#B89018', napkin: '#C8C8D2', cake: '#B88A9A', cakeLy: '#C8BCAE', cakeTop: '#B85A7A', dome: 'rgba(200,210,240,0.2)', domeHi: 'rgba(230,236,255,0.5)'}
 };
@@ -26233,7 +26233,7 @@ ENGINES.diner = function (A, v, dk) {
       hop = newHop(true); }
   };
 };
-UIC.diner = {L: ['#D9343F', '#A8222E', 'rgba(255,255,255,0.86)', '#2A1E24', '#6A5A60', '#D9343F', '#D9343F', '#FF5F8A', '#FFFFFF'], D: ['#3A1A2C', '#1A0E18', 'rgba(26,18,30,0.8)', '#F8EEF2', '#C4B0BA', '#FF6FA8', '#FF6FA8', '#5FD8E6', '#1A0E18']};
+UIC.diner = {L: ['#D63F7A', '#A82A5E', 'rgba(255,255,255,0.86)', '#2A1E24', '#6A5A60', '#D63F7A', '#D63F7A', '#FF5F8A', '#FFFFFF'], D: ['#3A1A2C', '#1A0E18', 'rgba(26,18,30,0.8)', '#F8EEF2', '#C4B0BA', '#FF6FA8', '#FF6FA8', '#5FD8E6', '#1A0E18']};
 // end of engines_diner.js
 
 function setAnim(a) { ANIM = a; }
