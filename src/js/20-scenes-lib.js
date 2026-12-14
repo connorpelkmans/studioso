@@ -14583,7 +14583,7 @@ function diner_memoAt(W, H, ph) {
     ['gold', W * 0.66, H * 0.42, W * 0.14, H * 0.072], ['gtr', W * 0.86, H * 0.405, W * 0.08, H * 0.105], ['rec', W * 0.16, H * 0.455, W * 0.049, 0], ['hubcap', W * 0.29, H * 0.468, W * 0.042, 0]];
   return [['photo', W * 0.316, H * 0.145, W * 0.058, H * 0.068], ['gold', W * 0.321, H * 0.237, W * 0.048, H * 0.085], ['plate', W * 0.314, H * 0.345, W * 0.062, H * 0.042, '1956'],
     ['rec', W * 0.33, H * 0.43, W * 0.016, 0], ['poster', W * 0.705, H * 0.112, W * 0.046, H * 0.092], ['pen', W * 0.785, H * 0.232, W * 0.1, H * 0.054, 'ROCK'], ['shield', W * 0.898, H * 0.212, W * 0.054, H * 0.088],
-    ['gtr', W * 0.944, H * 0.315, W * 0.046, H * 0.178], ['tin', W * 0.715, H * 0.415, W * 0.068, H * 0.04, 'MALTS'], ['skates', W * 0.753, H * 0.55, W * 0.036, H * 0.13],
+    ['gtr', W * 0.944, H * 0.302, W * 0.046, H * 0.178], ['tin', W * 0.715, H * 0.415, W * 0.068, H * 0.04, 'MALTS'], ['skates', W * 0.753, H * 0.55, W * 0.036, H * 0.13],
     ['ad', W * 0.944, H * 0.55, W * 0.046, H * 0.09], ['hubcap', W * 0.967, H * 0.71, W * 0.018, 0]];
 }
 // a framed thing on the wall, pushed onto list B
@@ -14620,13 +14620,19 @@ function diner_memo(B, m, C, S) {
   else if (t === 'pen') { B.push([diner_r(x - 2 * S, y - h * 0.15, 3 * S + 0.6, h * 1.3), C.penStick], [diner_pg([[x, y], [x + w, y + h * 0.5], [x, y + h]]), C.pen], [diner_r(x, y, w * 0.08, h), C.penStick]);
     var th = h * 0.3, tw = diner_wordW(m[5], th); B.push([diner_text(m[5], x + w * 0.14, y + h * 0.5 - th / 2, th, Math.max(1, th * 0.17)), C.penTx]); }
   else if (t === 'tin') { B.push([diner_rr(x, y, w, h, h * 0.3), C.tinBd], [diner_rr(x + 2 * S + 0.6, y + 2 * S + 0.6, w - 4 * S - 1.2, h - 4 * S - 1.2, h * 0.24), C.tin]); word(m[5], x + w / 2, y + h * 0.5, h * 0.44, C.tinTx); }
-  else if (t === 'gtr') { var cx = x + w / 2, by = y + h, bw = w / 2, e = 1.4 * S + 0.6;
-    var body = function (g) { return diner_e(cx, by - bw * 1.05, bw + g, bw * 1.05 + g) + diner_e(cx, by - bw * 2.2, bw * 0.78 + g, bw * 0.8 + g); };
-    B.push([diner_rr(cx - w * 0.1 - e, y - e, w * 0.2 + 2 * e, h * 0.16 + 2 * e, 2 * S) + diner_r(cx - w * 0.07 - e, y + h * 0.1, w * 0.14 + 2 * e, h * 0.5) + body(e), C.gtrEdge]);
-    B.push([diner_rr(cx - w * 0.1, y, w * 0.2, h * 0.16, 2 * S), C.gtrDk], [diner_r(cx - w * 0.07, y + h * 0.1, w * 0.14, h * 0.5), C.gtrNeck], [body(0), C.gtr], [diner_e(cx, by - bw * 1.05, bw * 0.6, bw * 0.62), C.gtrDk === C.gtr ? C.gtr : C.gtrDk]);
-    B.push([diner_e(cx + bw * 0.42, by - bw * 0.9, bw * 0.3, bw * 0.46), C.gtrGuard], [diner_r(cx - bw * 0.36, by - bw * 1.5, bw * 0.72, bw * 0.16) + diner_r(cx - bw * 0.36, by - bw * 1.05, bw * 0.72, bw * 0.16) + diner_r(cx - bw * 0.3, by - bw * 0.55, bw * 0.6, bw * 0.12), C.chrome]);
-    for (k = 0; k < 3; k++) B.push([diner_c(cx - w * 0.12, y + h * (0.03 + k * 0.045), 1 * S + 0.4) + diner_c(cx + w * 0.12, y + h * (0.03 + k * 0.045), 1 * S + 0.4), C.chrome]);
-    nail(cx, y + h * 0.62); }
+  else if (t === 'gtr') { var cx = x + w / 2, by = y + h, bw = w / 2, e = 1.2 * S + 0.6, hd = h * 0.17, nk = h * 0.36, bt0 = y + hd + nk, nw = w * 0.13;
+    var body = function (g) { return diner_e(cx, by - bw * 0.92, bw + g, bw * 0.92 + g) + diner_e(cx, bt0 + bw * 0.62, bw * 0.76 + g, bw * 0.66 + g) + diner_r(cx - bw * 0.7 - g, bt0 + bw * 0.6, bw * 1.4 + 2 * g, by - bw * 0.92 - bt0 - bw * 0.6); };
+    // the hook, then the outline, the headstock, the neck and the body
+    B.push([diner_rr(cx - w * 0.2, y + hd - 2 * S, w * 0.4, 4 * S, 1.5 * S), C.memFr]);
+    B.push([diner_pg([[cx - w * 0.15 - e, y - e], [cx + w * 0.15 + e, y - e], [cx + nw * 0.7 + e, y + hd + e], [cx - nw * 0.7 - e, y + hd + e]]) + diner_r(cx - nw / 2 - e, y + hd, nw + 2 * e, nk + bw) + body(e), C.gtrEdge]);
+    B.push([diner_pg([[cx - w * 0.15, y], [cx + w * 0.15, y], [cx + nw * 0.7, y + hd], [cx - nw * 0.7, y + hd]]), C.gtrNeck], [diner_r(cx - nw / 2, y + hd, nw, nk + bw), C.gtrNeck]);
+    B.push([body(0), C.gtrDk], [diner_e(cx, by - bw * 0.95, bw * 0.78, bw * 0.72) + diner_e(cx, bt0 + bw * 0.7, bw * 0.56, bw * 0.48), C.gtr]);
+    // the fretboard and frets, the sound hole and its ring, the bridge, the strings and the tuning pegs
+    B.push([diner_r(cx - nw * 0.34, y + hd, nw * 0.68, bt0 + bw * 0.7 - y - hd), C.gtrEdge]);
+    o2 = ''; for (k = 1; k < 7; k++) o2 += diner_r(cx - nw * 0.34, y + hd + (bt0 + bw * 0.7 - y - hd) * k / 7, nw * 0.68, 0.7 * S + 0.3); B.push([o2, C.chrome]);
+    var shY = bt0 + bw * 1.1; B.push([diner_c(cx, shY, bw * 0.34), C.gtrGuard], [diner_c(cx, shY, bw * 0.27), C.gtrEdge], [diner_rr(cx - bw * 0.36, by - bw * 0.58, bw * 0.72, bw * 0.14, bw * 0.05), C.gtrEdge]);
+    o2 = ''; for (k = 0; k < 4; k++) { var sx3 = cx + (k - 1.5) * nw * 0.17; o2 += diner_r(sx3 - 0.3, y + hd * 0.8, 0.6, by - bw * 0.52 - y - hd * 0.8); } B.push([o2, 'rgba(255,255,255,0.6)']);
+    o2 = ''; for (k = 0; k < 3; k++) { var py4 = y + hd * (0.2 + k * 0.28); o2 += diner_c(cx - w * 0.15, py4, 1.3 * S + 0.4) + diner_c(cx + w * 0.15, py4, 1.3 * S + 0.4); } B.push([o2, C.chrome]); }
 }
 
 // ---------- pieces ----------
@@ -14773,11 +14779,10 @@ SCENES.diner = function (W, H, dk, rnd) {
   o.tix = ''; o.ttx = ''; var tN = ph ? 4 : 6; for (k = 0; k < tN; k++) { var tx = p0 + pw * (0.08 + k * 0.84 / tN) + (hash(k + 50) - 0.5) * 4 * S, tW = pw * 0.09, tH = phh * (0.16 + hash(k + 9) * 0.06); o.tix += diner_pg([[tx, py0 + phh * 0.08], [tx + tW, py0 + phh * 0.08], [tx + tW + (hash(k) - 0.5) * 3 * S, py0 + phh * 0.08 + tH], [tx + (hash(k) - 0.5) * 3 * S, py0 + phh * 0.08 + tH]]);
     for (j = 0; j < 3; j++) o.ttx += diner_r(tx + tW * 0.18, py0 + phh * 0.08 + tH * (0.25 + j * 0.22), tW * (0.5 + hash(k * 3 + j) * 0.3), Math.max(0.8, tH * 0.06)); }
   M.push([o.tix, C.ticket], [o.ttx, C.ticketTx]);
-  // the cook (the engine draws a moving one)
-  var ckX = p0 + pw * 0.56, ckY = py1 - phh * 0.02, cs2 = (ph ? 0.62 : 1) * S;
-  if (!ANIM) { M.push([diner_pg([[ckX - 30 * cs2, ckY], [ckX - 26 * cs2, ckY - 26 * cs2], [ckX + 26 * cs2, ckY - 26 * cs2], [ckX + 30 * cs2, ckY]]), C.cook], [diner_c(ckX, ckY - 40 * cs2, 15 * cs2), C.face],
-    [diner_r(ckX - 14 * cs2, ckY - 56 * cs2, 28 * cs2, 10 * cs2) + diner_c(ckX - 9 * cs2, ckY - 64 * cs2, 9 * cs2) + diner_c(ckX + 9 * cs2, ckY - 64 * cs2, 9 * cs2) + diner_c(ckX, ckY - 69 * cs2, 10 * cs2), C.hat],
-    [diner_c(ckX - 5 * cs2, ckY - 41 * cs2, 1.7 * cs2) + diner_c(ckX + 5 * cs2, ckY - 41 * cs2, 1.7 * cs2) + diner_bar(ckX - 6 * cs2, ckY - 33 * cs2, ckX + 6 * cs2, ckY - 33 * cs2, 2.6 * cs2), '#3A2A22']); }
+  // the griddle in the kitchen, with patties sizzling on it (the engine adds the steam)
+  var grY = py1 - phh * 0.12, grR = pw * (ph ? 0.08 : 0.06), grP = [0.3, 0.52, 0.74].map(function (q) { return p0 + pw * q; });
+  M.push([diner_r(p0, grY, pw, py1 - grY), C.steelDk], [diner_r(p0, grY, pw, 2 * S), C.steel]);
+  M.push([grP.map(function (gx) { return diner_e(gx, grY + (py1 - grY) * 0.45, grR, grR * 0.32); }).join(''), C.patty]);
   // the frame round the pass and its steel sill, with plates of food and the bell
   M.push([diner_r(p0 - pf, py0 - pf, pw + pf * 2, pf) + diner_r(p0 - pf, py0, pf, phh) + diner_r(p1, py0, pf, phh), C.steel]);
   var sillH = 7 * S + 2; M.push([diner_r(p0 - pf * 2, py1, pw + pf * 4, sillH), C.sill], [diner_r(p0 - pf * 2, py1 + sillH * 0.7, pw + pf * 4, sillH * 0.3), C.sillDk]);
@@ -14789,10 +14794,12 @@ SCENES.diner = function (W, H, dk, rnd) {
   M.push([burger, C.plate], [fries, C.fries], [lett, C.lettuce], [patty, C.patty], [bun, C.bun]);
   var bX = ph ? p0 + pw * 0.52 : p1 - pw * 0.1, bR = (ph ? 8 : 11) * S + 2;
   M.push([diner_e(bX, py1 - 1, bR * 1.3, bR * 0.3), C.bellDk], [diner_pg([[bX - bR, py1 - 2]].concat(diner_arc(bX, py1 - 2, bR, bR * 0.9, Math.PI, Math.PI * 2, 10), [[bX + bR, py1 - 2]])), C.bell], [diner_c(bX, py1 - 2 - bR * 0.95, bR * 0.22), C.bellDk]);
-  // the back bar: a steel top over cabinets
-  var bb = G.bb, bbH = 6 * S + 2;
-  M.push([diner_r(-40, bb + bbH, G.cx1 + 30, G.ct - bb), C.steelDk], [diner_r(-40, bb, G.cx1 + 30, bbH), C.steel], [diner_r(-40, bb, G.cx1 + 30, 1.6 * S), C.steelHi]);
-  o.cab = ''; for (x = 30 * S; x < G.cx1; x += (ph ? 60 : 110) * S) o.cab += diner_r(x, bb + bbH + 6 * S, 2 * S, G.ct - bb - bbH); M.push([o.cab, C.steel]);
+  // the back bar against the wall: a steel top seen from above, cabinet doors, and the shadowed aisle down behind the counter
+  var bb = G.bb, bbH = 6 * S + 2, bbW = G.cx1 - 10 + 40, bbF = G.ct - 14 * S - bb - bbH;
+  M.push([diner_r(-40, bb, bbW, bbH), C.steel], [diner_r(-40, bb, bbW, 1.6 * S), C.steelHi], [diner_r(-40, bb + bbH, bbW, bbF), C.steelDk]);
+  o.cab = ''; o.knob = ''; var dw = (ph ? 44 : 70) * S; for (x = 6 * S; x + dw - 6 * S <= bbW - 40; x += dw) { o.cab += diner_r(x, bb + bbH + 4 * S, dw - 6 * S, bbF - 8 * S); o.knob += diner_r(x + dw * 0.5 - 6 * S, bb + bbH + bbF * 0.3, 2.4 * S, bbF * 0.3); }
+  M.push([o.cab, C.steel], [o.knob, C.steelDk]);
+  M.push([diner_r(-40, bb + bbH + bbF, bbW, G.ct - bb - bbH - bbF + 2), dk ? '#0E0E14' : '#55505E'], [diner_r(-40, bb + bbH + bbF, bbW, 2 * S), dk ? '#22242E' : '#7A7484']);
   // the coffee urn
   var uX = G.urn, uW = (ph ? 26 : 38) * S + 4, uH = uW * 1.6;
   M.push([diner_rr(uX - uW / 2, bb - uH, uW, uH, uW * 0.2) + diner_e(uX, bb - uH, uW * 0.42, uW * 0.14) + diner_c(uX, bb - uH - uW * 0.16, uW * 0.1), C.urn], [diner_r(uX - uW * 0.3, bb - uH * 0.8, uW * 0.14, uH * 0.6) + diner_r(uX + uW * 0.5, bb - uH * 0.34, uW * 0.2, uW * 0.1), C.steelHi], [diner_r(uX - uW * 0.5, bb - uH * 0.5, uW, 2 * S), C.steelDk], [diner_r(uX + uW * 0.6, bb - uH * 0.34, uW * 0.08, uW * 0.24), '#1A1A22']);
@@ -14844,7 +14851,7 @@ SCENES.diner = function (W, H, dk, rnd) {
   N.push([diner_r(-40, fl - 12 * S, cx1 + 40, 14 * S), C.kick]);
   N.push([diner_r(-40, ct + ctD, cx1 + 40, edge) + diner_e(cx1, ct + ctD + edge / 2, 12 * S, edge / 2), C.edge]);
   o.gr = ''; for (k = 1; k < 4; k++) o.gr += diner_r(-40, ct + ctD + edge * k / 4, cx1 + 40, 0.9 * S + 0.3); N.push([o.gr, C.edgeDk]);
-  N.push([diner_r(-40, ct, cx1 + 40, ctD) + diner_e(cx1, ct + ctD / 2, 12 * S, ctD / 2), C.ctTop], [diner_r(-40, ct + ctD * 0.78, cx1 + 40, ctD * 0.22), C.ctTopDk]);
+  N.push([diner_r(-40, ct - 2 * S, cx1 + 40, 2.4 * S), C.edgeDk], [diner_r(-40, ct, cx1 + 40, ctD) + diner_e(cx1, ct + ctD / 2, 12 * S, ctD / 2), C.ctTop], [diner_r(-40, ct + ctD * 0.78, cx1 + 40, ctD * 0.22), C.ctTopDk]);
   o.bm = ['', '', '', '']; for (k = 0; k < (ph ? 30 : 70); k++) { var bx = -20 + rnd() * (cx1 + 10), by2 = ct + ctD * (0.12 + rnd() * 0.66), bsz = (2.2 + rnd() * 2.6) * S + 0.8, ba = rnd() * 6.28, bc = Math.cos(ba), bsn = Math.sin(ba);
     o.bm[k % 4] += diner_pg([[-1, -0.25], [0, 0.35], [1, -0.25], [0.85, 0.05], [0, 0.7], [-0.85, 0.05]].map(function (p) { return [bx + (p[0] * bc - p[1] * bsn) * bsz, by2 + (p[0] * bsn + p[1] * bc) * bsz * 0.45]; })); }
   o.bm.forEach(function (d, q) { N.push([d, C.boom[q]]); });
@@ -14871,7 +14878,7 @@ SCENES.diner = function (W, H, dk, rnd) {
   o.ck2 = ''; for (k = 0; k < 5; k++) o.ck2 += diner_c(kX - kW * 0.7 + k * kW * 0.35, kB - kH - 4 * u2, 3 * u2); N.push([o.ck2, C.cherry]);
   N.push([diner_pg([[kX - kW * 1.12, kB]].concat(diner_arc(kX, kB - kH * 0.2, kW * 1.12, kH * 1.9, Math.PI, Math.PI * 2, 22), [[kX + kW * 1.12, kB]])), C.dome], [diner_bar(kX - kW * 0.8, kB - kH * 0.6, kX - kW * 0.5, kB - kH * 1.6, 3 * u2) + diner_c(kX, kB - kH * 2.15, 4 * u2), C.domeHi]);
   // stools: chrome posts on round bases, red cushions with chrome rims
-  var seatY = ct + (fl - ct) * 0.62, sR = (ph ? 30 : 44) * S + 2, postW = (ph ? 7 : 11) * S, baseY = fl + (H - fl) * 0.6;
+  var sR = (ph ? 30 : 44) * S + 2, postW = (ph ? 7 : 11) * S, baseY = fl + (H - fl) * (ph ? 0.2 : 0.24), seatY = baseY - (fl - ct) * 0.64;
   o.sp = ''; o.sb = ''; o.sh = ''; o.cu = ''; o.ct = ''; o.ch = ''; o.rim = ''; o.rimD = '';
   G.stools.forEach(function (f) { var x0 = W * f;
     o.sh += diner_e(x0, baseY + 2 * S, sR * 0.95, sR * 0.2);
@@ -14889,7 +14896,7 @@ SCENES.diner = function (W, H, dk, rnd) {
     ANIM.ph = ph; ANIM.S = S; ANIM.dk = dk;
     ANIM.panes = [[w0, wy0 + blindH, mull - fw * 0.4 - w0, wy1 - wy0 - blindH], [mull + fw * 0.4, wy0 + blindH, w1 - mull - fw * 0.4, wy1 - wy0 - blindH]];
     ANIM.road = [roadY, roadH]; ANIM.gy = gy; ANIM.win = G.win; ANIM.bulbs = bulbs; ANIM.sun = [sx, sy, sr];
-    ANIM.clock = [ck[0], ck[1], cr]; ANIM.pass = [p0, py0, p1, py1]; ANIM.cook = [ckX, ckY, cs2]; ANIM.bell = [bX, py1 - 2, bR];
+    ANIM.clock = [ck[0], ck[1], cr]; ANIM.pass = [p0, py0, p1, py1]; ANIM.grill = {p: grP, y: grY, r: grR}; ANIM.bell = [bX, py1 - 2, bR];
     ANIM.juke = {x: jx, top: jt, r: jr, w: jw, b: jb, h: jh, ab: ab, yArch: yArch, rec: [jx, recY, recR], tubes: tubes, tubeW: tubeW};
     ANIM.sign = {x0: s0, y0: sy0, x1: s1, y1: sy1, letters: diner_word('DINER', nx, ny, nth), w: nwd};
     ANIM.tube = [cl + 8 * S]; ANIM.lamps = G.lamps.map(function (lx) { return [lx, lampY + 6 * S]; }); ANIM.ct = ct; ANIM.ctD = ctD; ANIM.fl = fl; ANIM.cx1 = cx1; ANIM.mug = [I.mug, on - 22 * u2, u2]; ANIM.shake = [shX, on, u2];
@@ -26114,76 +26121,6 @@ function diner_dot(c, g, x, y, r, a) { if (a <= 0.003 || r <= 0) return; c.save(
 function diner_noteDraw(c, s, two) { c.beginPath(); c.ellipse(-s * 0.18, s * 0.34, s * 0.21, s * 0.15, -0.4, 0, 7); c.fill(); c.fillRect(-s * 0.02, -s * 0.5, s * 0.09, s * 0.86);
   if (two) { c.beginPath(); c.ellipse(s * 0.42, s * 0.24, s * 0.21, s * 0.15, -0.4, 0, 7); c.fill(); c.fillRect(s * 0.58, -s * 0.6, s * 0.09, s * 0.86); c.beginPath(); c.moveTo(-s * 0.02, -s * 0.5); c.lineTo(s * 0.67, -s * 0.6); c.lineTo(s * 0.67, -s * 0.44); c.lineTo(-s * 0.02, -s * 0.34); c.closePath(); c.fill(); }
   else { c.beginPath(); c.moveTo(s * 0.07, -s * 0.5); c.quadraticCurveTo(s * 0.42, -s * 0.3, s * 0.3, -s * 0.06); c.quadraticCurveTo(s * 0.3, -s * 0.24, s * 0.07, -s * 0.3); c.closePath(); c.fill(); } }
-// the carhop on roller skates, standing on (0, 0) and facing right, s tall to the top of her head; ph the push of her stride,
-// tray: 'shake' or 'sundae'
-function diner_hop(c, s, ph, dk, tray, tt) {
-  var u = s / 100, D = function (l, d) { return dk ? d : l; }, sk = D('#F6D2B0', '#B8967C'), pink = D('#FF7FAE', '#C45A86'), pinkDk = D('#F2558F', '#A04070'), white = D('#FFFFFF', '#C8C4CC'), hair = D('#8A4A22', '#5A3018');
-  var st = Math.sin(ph) * 7 * u, fA = -st, fB = st;
-  c.lineCap = 'round'; c.lineJoin = 'round';
-  // legs and skates
-  c.strokeStyle = sk; c.lineWidth = 5 * u; c.beginPath(); c.moveTo(-3 * u, -44 * u); c.lineTo(fA - 2 * u, -11 * u); c.moveTo(3 * u, -44 * u); c.lineTo(fB + 2 * u, -11 * u); c.stroke();
-  [fA - 2 * u, fB + 2 * u].forEach(function (fx, k) {
-    c.fillStyle = white; c.beginPath(); c.moveTo(fx - 5 * u, -14 * u); c.lineTo(fx + 3 * u, -14 * u); c.quadraticCurveTo(fx + 9 * u, -9 * u, fx + 9 * u, -5 * u); c.lineTo(fx - 6 * u, -5 * u); c.closePath(); c.fill();
-    c.fillStyle = D('#E2E6EA', '#7A8496'); c.fillRect(fx - 6 * u, -6 * u, 15 * u, 2 * u);
-    c.fillStyle = k ? D('#5FD0E0', '#3A90A0') : D('#FF5F8A', '#B84466');
-    [-3, 6].forEach(function (wx) { c.beginPath(); c.arc(fx + wx * u, -2.4 * u, 2.6 * u, 0, 7); c.fill(); });
-    c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 0.8 * u; [-3, 6].forEach(function (wx) { var a = tt * 14 + wx; c.beginPath(); c.moveTo(fx + wx * u - Math.cos(a) * 2 * u, -2.4 * u - Math.sin(a) * 2 * u); c.lineTo(fx + wx * u + Math.cos(a) * 2 * u, -2.4 * u + Math.sin(a) * 2 * u); c.stroke(); }); });
-  // the back arm, swinging
-  c.strokeStyle = sk; c.lineWidth = 4 * u; c.beginPath(); c.moveTo(-4 * u, -78 * u); c.lineTo(-10 * u - st * 0.4, -58 * u); c.stroke();
-  // the circle skirt with polka dots and a little apron
-  var sw = Math.sin(ph * 2) * 1.5 * u; c.fillStyle = pink; c.beginPath(); c.moveTo(-7 * u, -64 * u); c.lineTo(7 * u, -64 * u); c.lineTo(21 * u + sw, -42 * u);
-  for (var k = 0; k <= 8; k++) { var hx = 21 * u + sw - k * (41 * u) / 8; c.quadraticCurveTo(hx + 2.6 * u, -38 * u, hx - (41 * u) / 16, -41 * u); }
-  c.lineTo(-20 * u + sw, -42 * u); c.closePath(); c.fill();
-  c.fillStyle = white; [[-12, -46], [-2, -50], [9, -47], [16, -44], [-8, -56], [4, -58]].forEach(function (p) { c.beginPath(); c.arc(p[0] * u + sw * 0.5, p[1] * u, 1.6 * u, 0, 7); c.fill(); });
-  c.beginPath(); c.moveTo(-1 * u, -63 * u); c.lineTo(9 * u, -63 * u); c.lineTo(13 * u, -47 * u); c.quadraticCurveTo(6 * u, -44 * u, 0, -47 * u); c.closePath(); c.fill();
-  // the top, collar and belt
-  c.fillStyle = pink; c.beginPath(); c.moveTo(-7 * u, -64 * u); c.lineTo(-7.5 * u, -80 * u); c.quadraticCurveTo(0, -85 * u, 7.5 * u, -80 * u); c.lineTo(7 * u, -64 * u); c.closePath(); c.fill();
-  c.fillStyle = pinkDk; c.fillRect(-7.4 * u, -66 * u, 14.8 * u, 3 * u);
-  c.fillStyle = white; c.beginPath(); c.moveTo(-5 * u, -82 * u); c.lineTo(0, -77 * u); c.lineTo(5 * u, -82 * u); c.lineTo(0, -84 * u); c.closePath(); c.fill();
-  // the head: a ponytail that bounces, a red bow, a smile
-  var bob = Math.abs(Math.sin(ph)) * 2 * u, hy = -92 * u;
-  c.fillStyle = hair; c.save(); c.translate(-7 * u, hy - 3 * u); c.rotate(-0.5 + Math.sin(ph * 2) * 0.25); c.beginPath(); c.ellipse(-6 * u, 2 * u + bob * 0.5, 7 * u, 3.4 * u, 0.5, 0, 7); c.fill(); c.restore();
-  c.fillStyle = sk; c.fillRect(-2 * u, -86 * u, 4 * u, 4 * u); c.beginPath(); c.arc(0, hy, 8 * u, 0, 7); c.fill();
-  c.fillStyle = hair; c.beginPath(); c.arc(0, hy - 1.5 * u, 8.4 * u, Math.PI * 0.95, Math.PI * 2.05); c.quadraticCurveTo(2 * u, hy - 5 * u, -8.2 * u, hy - 0.5 * u); c.fill();
-  c.fillStyle = D('#E0203A', '#A01A2C'); c.beginPath(); c.moveTo(-6 * u, hy - 8 * u); c.lineTo(-11 * u, hy - 12 * u); c.lineTo(-11 * u, hy - 5 * u); c.closePath(); c.moveTo(-6 * u, hy - 8 * u); c.lineTo(-1 * u, hy - 12 * u); c.lineTo(-1.6 * u, hy - 5 * u); c.closePath(); c.fill(); c.beginPath(); c.arc(-6 * u, hy - 8 * u, 1.6 * u, 0, 7); c.fill();
-  c.fillStyle = D('#2B2233', '#1A141E'); c.beginPath(); c.arc(4 * u, hy + 0.5 * u, 1.1 * u, 0, 7); c.fill();
-  c.strokeStyle = c.fillStyle; c.lineWidth = 0.9 * u; c.beginPath(); c.arc(4.6 * u, hy + 3 * u, 2 * u, 0.3, 1.9); c.stroke();
-  c.fillStyle = 'rgba(255,120,150,0.6)'; c.beginPath(); c.arc(6.4 * u, hy + 2.6 * u, 1.6 * u, 0, 7); c.fill();
-  // the front arm up, holding the tray
-  c.strokeStyle = sk; c.lineWidth = 4 * u; c.beginPath(); c.moveTo(5 * u, -79 * u); c.lineTo(15 * u, -88 * u); c.lineTo(17 * u, -104 * u); c.stroke();
-  c.fillStyle = D('#DDE4EA', '#7A8496'); c.beginPath(); c.ellipse(17 * u, -106 * u, 15 * u, 2.6 * u, 0, 0, 7); c.fill();
-  var tx = 17 * u, ty = -107 * u;
-  if (tray === 'sundae') {
-    c.fillStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.moveTo(tx - 4 * u, ty); c.lineTo(tx + 4 * u, ty); c.lineTo(tx + 1.4 * u, ty - 6 * u); c.lineTo(tx + 9 * u, ty - 14 * u); c.lineTo(tx - 9 * u, ty - 14 * u); c.lineTo(tx - 1.4 * u, ty - 6 * u); c.closePath(); c.fill();
-    [[D('#FFF2D8', '#C8BCA4'), -5, -18, 7], [D('#FF9AB8', '#B86A86'), 5, -18, 7], [D('#8A4A2A', '#5A301C'), 0, -26, 7.4], [D('#FFF2D8', '#C8BCA4'), -3, -33, 6], [D('#FF9AB8', '#B86A86'), 3, -38, 5]].forEach(function (q) { c.fillStyle = q[0]; c.beginPath(); c.arc(tx + q[1] * u, ty + q[2] * u, q[3] * u, 0, 7); c.fill(); });
-    c.fillStyle = D('#FFFFFF', '#D8D0D6'); c.beginPath(); c.arc(tx, ty - 44 * u, 5 * u, 0, 7); c.fill();
-    c.fillStyle = D('#E0203A', '#B01A30'); c.beginPath(); c.arc(tx + 1 * u, ty - 50 * u, 3 * u, 0, 7); c.fill();
-    c.strokeStyle = D('#C8A040', '#8A7030'); c.lineWidth = 0.9 * u; c.beginPath(); c.moveTo(tx - 2 * u, ty - 46 * u); c.lineTo(tx - 6 * u, ty - 60 * u); c.stroke();
-    for (k = 0; k < 7; k++) { var a = tt * 9 + k * 0.9, r = (4 + (k * 3.7 + tt * 30) % 8) * u; c.fillStyle = k % 2 ? '#FFE27A' : '#FFFFFF'; c.beginPath(); c.arc(tx - 6 * u + Math.cos(a) * r, ty - 60 * u + Math.sin(a) * r, 1 * u, 0, 7); c.fill(); }
-  } else {
-    c.fillStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.moveTo(tx - 3 * u, ty); c.lineTo(tx + 3 * u, ty); c.lineTo(tx + 6 * u, ty - 16 * u); c.lineTo(tx - 6 * u, ty - 16 * u); c.closePath(); c.fill();
-    c.fillStyle = D('#FFA9C4', '#C87A96'); c.beginPath(); c.moveTo(tx - 2.6 * u, ty - 1 * u); c.lineTo(tx + 2.6 * u, ty - 1 * u); c.lineTo(tx + 5.2 * u, ty - 15 * u); c.lineTo(tx - 5.2 * u, ty - 15 * u); c.closePath(); c.fill();
-    c.fillStyle = D('#FFFFFF', '#C8C0C6'); [[-3, -17, 3.4], [3, -17, 3.4], [0, -20, 4]].forEach(function (q) { c.beginPath(); c.arc(tx + q[0] * u, ty + q[1] * u, q[2] * u, 0, 7); c.fill(); });
-    c.fillStyle = D('#E0203A', '#B01A30'); c.beginPath(); c.arc(tx, ty - 25 * u, 2.4 * u, 0, 7); c.fill();
-    c.strokeStyle = D('#FF4F6A', '#C83A52'); c.lineWidth = 1.4 * u; c.beginPath(); c.moveTo(tx + 2 * u, ty - 14 * u); c.lineTo(tx + 6 * u, ty - 28 * u); c.stroke(); }
-}
-// the cook behind the pass: coat, face, a tall hat; arm raised by lift (0..1) with a spatula
-function diner_cookDraw(c, s, t, lift, dk, blink) {
-  var u = s, coat = dk ? '#B8BCC4' : '#FFFFFF', face = dk ? '#B8967C' : '#F6D2B0', hat = dk ? '#C0C4CC' : '#FFFFFF', ink = '#3A2A22', bob = Math.sin(t * 2.2) * 1.2 * u;
-  c.fillStyle = coat; c.beginPath(); c.moveTo(-30 * u, 0); c.lineTo(-26 * u, -26 * u + bob); c.lineTo(26 * u, -26 * u + bob); c.lineTo(30 * u, 0); c.closePath(); c.fill();
-  c.fillStyle = dk ? '#A04050' : '#E0566A'; c.beginPath(); c.moveTo(-6 * u, -26 * u + bob); c.lineTo(0, -18 * u + bob); c.lineTo(6 * u, -26 * u + bob); c.closePath(); c.fill();
-  // the spatula arm
-  var ax = 22 * u, ay = -20 * u + bob, ex = ax + 14 * u, ey = ay - 6 * u - lift * 16 * u, hx = ex + 4 * u, hy = ey - 10 * u - lift * 6 * u;
-  c.strokeStyle = coat; c.lineCap = 'round'; c.lineWidth = 8 * u; c.beginPath(); c.moveTo(ax, ay); c.lineTo(ex, ey); c.lineTo(hx, hy); c.stroke();
-  c.fillStyle = face; c.beginPath(); c.arc(hx, hy, 3.6 * u, 0, 7); c.fill();
-  c.strokeStyle = dk ? '#5A4030' : '#7A4A2A'; c.lineWidth = 2 * u; c.beginPath(); c.moveTo(hx, hy); c.lineTo(hx + 6 * u, hy - 10 * u); c.stroke();
-  c.save(); c.translate(hx + 8 * u, hy - 14 * u); c.rotate(-0.5 - lift * 0.6); c.fillStyle = dk ? '#7A8496' : '#C8D0D8'; c.fillRect(-6 * u, -2 * u, 12 * u, 3 * u); c.restore();
-  // the head and hat
-  c.fillStyle = face; c.beginPath(); c.arc(0, -40 * u + bob, 15 * u, 0, 7); c.fill();
-  c.fillStyle = hat; c.fillRect(-14 * u, -56 * u + bob, 28 * u, 10 * u); [[-9, -64, 9], [9, -64, 9], [0, -69, 10]].forEach(function (q) { c.beginPath(); c.arc(q[0] * u, q[1] * u + bob, q[2] * u, 0, 7); c.fill(); });
-  c.fillStyle = ink; if (blink) { c.fillRect(-7 * u, -41 * u + bob, 4 * u, 1.2 * u); c.fillRect(3 * u, -41 * u + bob, 4 * u, 1.2 * u); } else { c.beginPath(); c.arc(-5 * u, -41 * u + bob, 1.7 * u, 0, 7); c.arc(5 * u, -41 * u + bob, 1.7 * u, 0, 7); c.fill(); }
-  c.fillStyle = dk ? '#4A3020' : '#6A3A22'; c.beginPath(); c.ellipse(-3.4 * u, -34.6 * u + bob, 4 * u, 1.6 * u, 0.15, 0, 7); c.ellipse(3.4 * u, -34.6 * u + bob, 4 * u, 1.6 * u, -0.15, 0, 7); c.fill();
-  c.strokeStyle = ink; c.lineWidth = 1.2 * u; c.beginPath(); c.arc(0, -33 * u + bob, 3.4 * u, 0.4, Math.PI - 0.4); c.stroke(); }
 ENGINES.diner = function (A, v, dk) {
   var W = v.bw, H = v.bh, ph = A.ph, S = A.S, T0 = -99, i;
   var J = A.juke, ARCH = dk ? ['#FF4F6A', '#FF9A3A', '#FFD84A', '#4AD88A', '#3AB8FF', '#B47AFF'] : ['#FF5A6A', '#FFA03A', '#FFE05A', '#5AD08A', '#4AB6F2', '#B07AF2'];
@@ -26200,13 +26137,10 @@ ENGINES.diner = function (A, v, dk) {
   J.tubes.forEach(function (tb, q) { for (i = 0; i < 6; i++) bubbles.push({q: q, y: tb[1] + (tb[2] - tb[1]) * Math.random(), r: (0.12 + Math.random() * 0.12) * J.tubeW, v: (14 + Math.random() * 14) * S, ph: Math.random() * 6}); });
   function note(burst) { return {x: J.x + (Math.random() - 0.5) * J.r * (burst ? 1.4 : 0.9), y: J.top + J.r * (burst ? 0.3 : 0.6), vx: (Math.random() - 0.5) * (burst ? 90 : 18) * S - (burst ? 0 : 8 * S), vy: -(burst ? 80 + Math.random() * 90 : 22 + Math.random() * 14) * S,
     s: (ph ? 11 : 16) * S * (0.8 + Math.random() * 0.6), c: ARCH[Math.floor(Math.random() * ARCH.length)], two: Math.random() < 0.35, age: 0, life: burst ? 3.4 : 5.5, ph: Math.random() * 6, rot: (Math.random() - 0.5) * 0.4}; }
-  // the cook's patty flips
-  var flip = null, nextFlip = 3, blinkAt = 2;
+  // the griddle's sizzle: puffs of steam rising off the patties in the kitchen
+  var puffs = [], nextPuff = 0, Gr = A.grill;
   // steam off the coffee
   var steam = [], nextSteam = 0;
-  // the carhop
-  var hop = null, nextHop = 6;
-  function newHop(fin) { var d = fin ? (Math.random() < 0.5 ? 1 : -1) : (Math.random() < 0.5 ? 1 : -1); return {d: d, x: d > 0 ? -80 * S : W + 80 * S, v: (fin ? 330 : 150) * S * (ph ? 0.6 : 1), ph: 0, tray: fin ? 'sundae' : 'shake', fin: fin, spin: 0}; }
   var rings = [];
   return {
     step: function (dt, t, f) {
@@ -26218,13 +26152,10 @@ ENGINES.diner = function (A, v, dk) {
       if (t > nextNote) { nextNote = t + (1.1 + Math.random() * 0.8) / (1 + busy * 2); notes.push(note(false)); }
       notes.forEach(function (n) { n.age += dt; if (n.age < 0) return; n.x += (n.vx + Math.sin(n.age * 2 + n.ph) * 14 * S) * dt * f.s; n.y += n.vy * dt * f.s; n.vy *= Math.pow(0.85, dt); n.vx *= Math.pow(0.6, dt); }); notes = notes.filter(function (n) { return n.age < n.life; });
       bubbles.forEach(function (b) { var tb = J.tubes[b.q]; b.y -= b.v * dt * f.s * (1 + busy); if (b.y < tb[1] + b.r * 2) b.y = tb[2] - b.r * 2; });
-      if (!flip && t > nextFlip) { nextFlip = t + 6 + Math.random() * 5; flip = {age: 0, big: false}; }
-      if (flip) { flip.age += dt; if (flip.age > (flip.big ? 1.8 : 1.2)) flip = null; }
-      if (t > blinkAt + 0.14) blinkAt = t + 2.5 + Math.random() * 3;
+      if (t > nextPuff) { nextPuff = t + (0.35 + Math.random() * 0.3) / (1 + busy * 2); var gp = Gr.p[Math.floor(Math.random() * Gr.p.length)]; puffs.push({x: gp + (Math.random() - 0.5) * Gr.r, y: Gr.y, age: 0, life: 2 + Math.random(), r: Gr.r * (0.35 + Math.random() * 0.3), ph: Math.random() * 6}); }
+      puffs.forEach(function (q) { q.age += dt; q.y -= (10 + busy * 14) * S * dt * f.s; }); puffs = puffs.filter(function (q) { return q.age < q.life; });
       if (t > nextSteam) { nextSteam = t + 0.7; steam.push({age: 0, x: (Math.random() - 0.5) * 6, ph: Math.random() * 6}); }
       steam.forEach(function (s) { s.age += dt; }); steam = steam.filter(function (s) { return s.age < 3; });
-      if (!hop && t > nextHop) { hop = newHop(false); }
-      if (hop) { hop.x += hop.d * hop.v * dt * f.s; hop.ph += dt * f.s * (hop.fin ? 9 : 5); if (hop.fin) hop.spin += dt; if (hop.d > 0 ? hop.x > W + 90 * S : hop.x < -90 * S) { hop = null; nextHop = t + 16 + Math.random() * 12; } }
       rings.forEach(function (r) { r.age += dt; }); rings = rings.filter(function (r) { return r.age < 1.6; });
     },
     draw: function (ca, cb, t, f) {
@@ -26264,12 +26195,10 @@ ENGINES.diner = function (A, v, dk) {
       ca.lineWidth = K[2] * 0.065; ca.beginPath(); ca.moveTo(K[0], K[1]); ca.lineTo(K[0] + Math.sin(mn) * K[2] * 0.7, K[1] - Math.cos(mn) * K[2] * 0.7); ca.stroke();
       ca.strokeStyle = '#E0303E'; ca.lineWidth = Math.max(0.8, K[2] * 0.03); ca.beginPath(); ca.moveTo(K[0] - Math.sin(sc) * K[2] * 0.15, K[1] + Math.cos(sc) * K[2] * 0.15); ca.lineTo(K[0] + Math.sin(sc) * K[2] * 0.78, K[1] - Math.cos(sc) * K[2] * 0.78); ca.stroke();
       ca.fillStyle = '#E0303E'; ca.beginPath(); ca.arc(K[0], K[1], K[2] * 0.08, 0, 7); ca.fill();
-      // ---- the cook behind the pass, flipping patties
-      var Pa = A.pass, Ck = A.cook, lift = 0, fy = 0, fr = 0;
-      if (flip) { var fu = flip.age / (flip.big ? 1.8 : 1.2); lift = Math.sin(Math.min(1, fu * 2.2) * Math.PI); fy = Math.sin(fu * Math.PI) * (flip.big ? 1.9 : 1) * (Pa[3] - Pa[1]) * 0.5; fr = fu * Math.PI * (flip.big ? 4 : 2); }
-      ca.save(); ca.beginPath(); ca.rect(Pa[0], Pa[1], Pa[2] - Pa[0], Pa[3] - Pa[1]); ca.clip(); ca.translate(Ck[0], Ck[1]); diner_cookDraw(ca, Ck[2], tt, lift, dk, t > blinkAt); ca.restore();
-      if (flip) { var px = Ck[0] + 44 * Ck[2], py = Pa[3] - 4 * S - fy; ca.save(); ca.translate(px, py); ca.scale(1, Math.cos(fr)); ca.fillStyle = dk ? '#4A2616' : '#7A3E22'; ca.beginPath(); ca.ellipse(0, 0, 10 * Ck[2], 4 * Ck[2], 0, 0, 7); ca.fill();
-        ca.fillStyle = dk ? '#6A3A22' : '#A0582E'; ca.beginPath(); ca.ellipse(-2 * Ck[2], -1 * Ck[2], 6 * Ck[2], 1.6 * Ck[2], 0, 0, 7); ca.fill(); ca.restore(); }
+      // ---- steam off the griddle, inside the pass
+      var Pa = A.pass; ca.save(); ca.beginPath(); ca.rect(Pa[0], Pa[1], Pa[2] - Pa[0], Pa[3] - Pa[1]); ca.clip();
+      puffs.forEach(function (q) { var u = q.age / q.life; ca.fillStyle = (dk ? 'rgba(210,205,225,' : 'rgba(255,255,255,') + (0.55 * Math.sin(u * Math.PI)) + ')'; ca.beginPath(); ca.arc(q.x + Math.sin(q.age * 2 + q.ph) * 4 * S, q.y, q.r * (1 + u * 1.4), 0, 7); ca.fill(); });
+      ca.restore();
       // ---- the jukebox: the arch's light runs round, bubbles climb the tubes, the record spins
       var cyc = tt * (1.6 + busy * 6), jc = J.top + J.r;
       ca.save(); ca.lineCap = 'butt';
@@ -26281,22 +26210,17 @@ ENGINES.diner = function (A, v, dk) {
       bubbles.forEach(function (b) { var tb = J.tubes[b.q]; ca.fillStyle = 'rgba(255,255,255,0.75)'; ca.beginPath(); ca.arc(tb[0] + J.tubeW / 2 + Math.sin(tt * 3 + b.ph) * J.tubeW * 0.12, b.y, b.r, 0, 7); ca.fill(); });
       var R = J.rec, ra = tt * 3.5; ca.strokeStyle = 'rgba(255,255,255,0.35)'; ca.lineWidth = Math.max(1, R[2] * 0.06);
       [0, Math.PI].forEach(function (o) { ca.beginPath(); ca.ellipse(R[0], R[1], R[2] * 0.72, R[2] * 0.23, 0, ra + o, ra + o + 0.6); ca.stroke(); });
-      // ---- in front: steam off the coffee, notes in the air, the bell's rings, the carhop
+      // ---- in front: steam off the coffee, notes in the air, the bell's rings
       var Mg = A.mug; cb.lineCap = 'round';
       steam.forEach(function (s) { var u = s.age / 3; cb.strokeStyle = (dk ? 'rgba(230,220,240,' : 'rgba(255,255,255,') + (0.6 * Math.sin(u * Math.PI)) + ')'; cb.lineWidth = 2.4 * Mg[2]; cb.beginPath();
         for (k = 0; k <= 8; k++) { var yy = Mg[1] - 2 * Mg[2] - (u * 34 + k * 2.6) * Mg[2], xx = Mg[0] + s.x * Mg[2] + Math.sin(k * 0.7 + s.ph + tt * 2) * 3 * Mg[2]; if (k) cb.lineTo(xx, yy); else cb.moveTo(xx, yy); } cb.stroke(); });
       notes.forEach(function (n) { if (n.age < 0) return; var u = n.age / n.life; cb.save(); cb.globalAlpha = Math.min(1, n.age * 3) * (1 - diner_ease((u - 0.6) / 0.4)); cb.translate(n.x, n.y); cb.rotate(n.rot + Math.sin(n.age * 3 + n.ph) * 0.2); cb.fillStyle = n.c; diner_noteDraw(cb, n.s, n.two); cb.restore(); });
       var Bl = A.bell; rings.forEach(function (r) { if (r.age < 0) return; var u = r.age / 1.6; cb.strokeStyle = (dk ? 'rgba(255,226,160,' : 'rgba(242,194,58,') + (0.9 * (1 - u)) + ')'; cb.lineWidth = 2.2 * S; cb.beginPath(); cb.arc(Bl[0], Bl[1] - Bl[2], Bl[2] * (1.2 + u * 3.2), -Math.PI * 0.9, -Math.PI * 0.1); cb.stroke(); });
-      if (hop) { var hs = (ph ? 150 : 230) * S, hx = hop.x, hy = H - (ph ? 8 : 10) * S, sp = hop.fin ? Math.cos(Math.max(0, Math.min(1, (hop.x / W - 0.35) / 0.3)) * Math.PI * 2) : 1;
-        if (hop.d < 0 && hop.fin) sp = Math.cos(Math.max(0, Math.min(1, (0.65 - hop.x / W) / 0.3)) * Math.PI * 2);
-        cb.save(); cb.fillStyle = dk ? 'rgba(0,0,0,0.3)' : 'rgba(40,30,40,0.16)'; cb.beginPath(); cb.ellipse(hx, hy, hs * 0.16, hs * 0.03, 0, 0, 7); cb.fill();
-        cb.translate(hx, hy - Math.abs(Math.sin(hop.ph)) * hs * 0.01); cb.scale(hop.d * (Math.abs(sp) < 0.12 ? 0.12 * (sp < 0 ? -1 : 1) : sp), 1); diner_hop(cb, hs, hop.ph, dk, hop.tray, tt); cb.restore(); }
     },
     finish: function (t) { T0 = t;
       rings.length = 0; for (i = 0; i < 3; i++) rings.push({age: -i * 0.22});
       for (i = 0; i < (ph ? 12 : 20); i++) { var n = note(true); n.age = -i * 0.04; notes.push(n); }
-      flip = {age: 0, big: true}; nextFlip = t + 8;
-      hop = newHop(true); }
+      nextPuff = t; }
   };
 };
 UIC.diner = {L: ['#D63F7A', '#A82A5E', 'rgba(255,255,255,0.86)', '#2A1E24', '#6A5A60', '#D63F7A', '#D63F7A', '#FF5F8A', '#FFFFFF'], D: ['#3A1A2C', '#1A0E18', 'rgba(26,18,30,0.8)', '#F8EEF2', '#C4B0BA', '#FF6FA8', '#FF6FA8', '#5FD8E6', '#1A0E18']};

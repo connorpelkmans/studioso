@@ -115,7 +115,7 @@ function diner_memoAt(W, H, ph) {
     ['gold', W * 0.66, H * 0.42, W * 0.14, H * 0.072], ['gtr', W * 0.86, H * 0.405, W * 0.08, H * 0.105], ['rec', W * 0.16, H * 0.455, W * 0.049, 0], ['hubcap', W * 0.29, H * 0.468, W * 0.042, 0]];
   return [['photo', W * 0.316, H * 0.145, W * 0.058, H * 0.068], ['gold', W * 0.321, H * 0.237, W * 0.048, H * 0.085], ['plate', W * 0.314, H * 0.345, W * 0.062, H * 0.042, '1956'],
     ['rec', W * 0.33, H * 0.43, W * 0.016, 0], ['poster', W * 0.705, H * 0.112, W * 0.046, H * 0.092], ['pen', W * 0.785, H * 0.232, W * 0.1, H * 0.054, 'ROCK'], ['shield', W * 0.898, H * 0.212, W * 0.054, H * 0.088],
-    ['gtr', W * 0.944, H * 0.315, W * 0.046, H * 0.178], ['tin', W * 0.715, H * 0.415, W * 0.068, H * 0.04, 'MALTS'], ['skates', W * 0.753, H * 0.55, W * 0.036, H * 0.13],
+    ['gtr', W * 0.944, H * 0.302, W * 0.046, H * 0.178], ['tin', W * 0.715, H * 0.415, W * 0.068, H * 0.04, 'MALTS'], ['skates', W * 0.753, H * 0.55, W * 0.036, H * 0.13],
     ['ad', W * 0.944, H * 0.55, W * 0.046, H * 0.09], ['hubcap', W * 0.967, H * 0.71, W * 0.018, 0]];
 }
 // a framed thing on the wall, pushed onto list B
@@ -152,13 +152,19 @@ function diner_memo(B, m, C, S) {
   else if (t === 'pen') { B.push([diner_r(x - 2 * S, y - h * 0.15, 3 * S + 0.6, h * 1.3), C.penStick], [diner_pg([[x, y], [x + w, y + h * 0.5], [x, y + h]]), C.pen], [diner_r(x, y, w * 0.08, h), C.penStick]);
     var th = h * 0.3, tw = diner_wordW(m[5], th); B.push([diner_text(m[5], x + w * 0.14, y + h * 0.5 - th / 2, th, Math.max(1, th * 0.17)), C.penTx]); }
   else if (t === 'tin') { B.push([diner_rr(x, y, w, h, h * 0.3), C.tinBd], [diner_rr(x + 2 * S + 0.6, y + 2 * S + 0.6, w - 4 * S - 1.2, h - 4 * S - 1.2, h * 0.24), C.tin]); word(m[5], x + w / 2, y + h * 0.5, h * 0.44, C.tinTx); }
-  else if (t === 'gtr') { var cx = x + w / 2, by = y + h, bw = w / 2, e = 1.4 * S + 0.6;
-    var body = function (g) { return diner_e(cx, by - bw * 1.05, bw + g, bw * 1.05 + g) + diner_e(cx, by - bw * 2.2, bw * 0.78 + g, bw * 0.8 + g); };
-    B.push([diner_rr(cx - w * 0.1 - e, y - e, w * 0.2 + 2 * e, h * 0.16 + 2 * e, 2 * S) + diner_r(cx - w * 0.07 - e, y + h * 0.1, w * 0.14 + 2 * e, h * 0.5) + body(e), C.gtrEdge]);
-    B.push([diner_rr(cx - w * 0.1, y, w * 0.2, h * 0.16, 2 * S), C.gtrDk], [diner_r(cx - w * 0.07, y + h * 0.1, w * 0.14, h * 0.5), C.gtrNeck], [body(0), C.gtr], [diner_e(cx, by - bw * 1.05, bw * 0.6, bw * 0.62), C.gtrDk === C.gtr ? C.gtr : C.gtrDk]);
-    B.push([diner_e(cx + bw * 0.42, by - bw * 0.9, bw * 0.3, bw * 0.46), C.gtrGuard], [diner_r(cx - bw * 0.36, by - bw * 1.5, bw * 0.72, bw * 0.16) + diner_r(cx - bw * 0.36, by - bw * 1.05, bw * 0.72, bw * 0.16) + diner_r(cx - bw * 0.3, by - bw * 0.55, bw * 0.6, bw * 0.12), C.chrome]);
-    for (k = 0; k < 3; k++) B.push([diner_c(cx - w * 0.12, y + h * (0.03 + k * 0.045), 1 * S + 0.4) + diner_c(cx + w * 0.12, y + h * (0.03 + k * 0.045), 1 * S + 0.4), C.chrome]);
-    nail(cx, y + h * 0.62); }
+  else if (t === 'gtr') { var cx = x + w / 2, by = y + h, bw = w / 2, e = 1.2 * S + 0.6, hd = h * 0.17, nk = h * 0.36, bt0 = y + hd + nk, nw = w * 0.13;
+    var body = function (g) { return diner_e(cx, by - bw * 0.92, bw + g, bw * 0.92 + g) + diner_e(cx, bt0 + bw * 0.62, bw * 0.76 + g, bw * 0.66 + g) + diner_r(cx - bw * 0.7 - g, bt0 + bw * 0.6, bw * 1.4 + 2 * g, by - bw * 0.92 - bt0 - bw * 0.6); };
+    // the hook, then the outline, the headstock, the neck and the body
+    B.push([diner_rr(cx - w * 0.2, y + hd - 2 * S, w * 0.4, 4 * S, 1.5 * S), C.memFr]);
+    B.push([diner_pg([[cx - w * 0.15 - e, y - e], [cx + w * 0.15 + e, y - e], [cx + nw * 0.7 + e, y + hd + e], [cx - nw * 0.7 - e, y + hd + e]]) + diner_r(cx - nw / 2 - e, y + hd, nw + 2 * e, nk + bw) + body(e), C.gtrEdge]);
+    B.push([diner_pg([[cx - w * 0.15, y], [cx + w * 0.15, y], [cx + nw * 0.7, y + hd], [cx - nw * 0.7, y + hd]]), C.gtrNeck], [diner_r(cx - nw / 2, y + hd, nw, nk + bw), C.gtrNeck]);
+    B.push([body(0), C.gtrDk], [diner_e(cx, by - bw * 0.95, bw * 0.78, bw * 0.72) + diner_e(cx, bt0 + bw * 0.7, bw * 0.56, bw * 0.48), C.gtr]);
+    // the fretboard and frets, the sound hole and its ring, the bridge, the strings and the tuning pegs
+    B.push([diner_r(cx - nw * 0.34, y + hd, nw * 0.68, bt0 + bw * 0.7 - y - hd), C.gtrEdge]);
+    o2 = ''; for (k = 1; k < 7; k++) o2 += diner_r(cx - nw * 0.34, y + hd + (bt0 + bw * 0.7 - y - hd) * k / 7, nw * 0.68, 0.7 * S + 0.3); B.push([o2, C.chrome]);
+    var shY = bt0 + bw * 1.1; B.push([diner_c(cx, shY, bw * 0.34), C.gtrGuard], [diner_c(cx, shY, bw * 0.27), C.gtrEdge], [diner_rr(cx - bw * 0.36, by - bw * 0.58, bw * 0.72, bw * 0.14, bw * 0.05), C.gtrEdge]);
+    o2 = ''; for (k = 0; k < 4; k++) { var sx3 = cx + (k - 1.5) * nw * 0.17; o2 += diner_r(sx3 - 0.3, y + hd * 0.8, 0.6, by - bw * 0.52 - y - hd * 0.8); } B.push([o2, 'rgba(255,255,255,0.6)']);
+    o2 = ''; for (k = 0; k < 3; k++) { var py4 = y + hd * (0.2 + k * 0.28); o2 += diner_c(cx - w * 0.15, py4, 1.3 * S + 0.4) + diner_c(cx + w * 0.15, py4, 1.3 * S + 0.4); } B.push([o2, C.chrome]); }
 }
 
 // ---------- pieces ----------
@@ -305,11 +311,10 @@ SCENES.diner = function (W, H, dk, rnd) {
   o.tix = ''; o.ttx = ''; var tN = ph ? 4 : 6; for (k = 0; k < tN; k++) { var tx = p0 + pw * (0.08 + k * 0.84 / tN) + (hash(k + 50) - 0.5) * 4 * S, tW = pw * 0.09, tH = phh * (0.16 + hash(k + 9) * 0.06); o.tix += diner_pg([[tx, py0 + phh * 0.08], [tx + tW, py0 + phh * 0.08], [tx + tW + (hash(k) - 0.5) * 3 * S, py0 + phh * 0.08 + tH], [tx + (hash(k) - 0.5) * 3 * S, py0 + phh * 0.08 + tH]]);
     for (j = 0; j < 3; j++) o.ttx += diner_r(tx + tW * 0.18, py0 + phh * 0.08 + tH * (0.25 + j * 0.22), tW * (0.5 + hash(k * 3 + j) * 0.3), Math.max(0.8, tH * 0.06)); }
   M.push([o.tix, C.ticket], [o.ttx, C.ticketTx]);
-  // the cook (the engine draws a moving one)
-  var ckX = p0 + pw * 0.56, ckY = py1 - phh * 0.02, cs2 = (ph ? 0.62 : 1) * S;
-  if (!ANIM) { M.push([diner_pg([[ckX - 30 * cs2, ckY], [ckX - 26 * cs2, ckY - 26 * cs2], [ckX + 26 * cs2, ckY - 26 * cs2], [ckX + 30 * cs2, ckY]]), C.cook], [diner_c(ckX, ckY - 40 * cs2, 15 * cs2), C.face],
-    [diner_r(ckX - 14 * cs2, ckY - 56 * cs2, 28 * cs2, 10 * cs2) + diner_c(ckX - 9 * cs2, ckY - 64 * cs2, 9 * cs2) + diner_c(ckX + 9 * cs2, ckY - 64 * cs2, 9 * cs2) + diner_c(ckX, ckY - 69 * cs2, 10 * cs2), C.hat],
-    [diner_c(ckX - 5 * cs2, ckY - 41 * cs2, 1.7 * cs2) + diner_c(ckX + 5 * cs2, ckY - 41 * cs2, 1.7 * cs2) + diner_bar(ckX - 6 * cs2, ckY - 33 * cs2, ckX + 6 * cs2, ckY - 33 * cs2, 2.6 * cs2), '#3A2A22']); }
+  // the griddle in the kitchen, with patties sizzling on it (the engine adds the steam)
+  var grY = py1 - phh * 0.12, grR = pw * (ph ? 0.08 : 0.06), grP = [0.3, 0.52, 0.74].map(function (q) { return p0 + pw * q; });
+  M.push([diner_r(p0, grY, pw, py1 - grY), C.steelDk], [diner_r(p0, grY, pw, 2 * S), C.steel]);
+  M.push([grP.map(function (gx) { return diner_e(gx, grY + (py1 - grY) * 0.45, grR, grR * 0.32); }).join(''), C.patty]);
   // the frame round the pass and its steel sill, with plates of food and the bell
   M.push([diner_r(p0 - pf, py0 - pf, pw + pf * 2, pf) + diner_r(p0 - pf, py0, pf, phh) + diner_r(p1, py0, pf, phh), C.steel]);
   var sillH = 7 * S + 2; M.push([diner_r(p0 - pf * 2, py1, pw + pf * 4, sillH), C.sill], [diner_r(p0 - pf * 2, py1 + sillH * 0.7, pw + pf * 4, sillH * 0.3), C.sillDk]);
@@ -321,10 +326,12 @@ SCENES.diner = function (W, H, dk, rnd) {
   M.push([burger, C.plate], [fries, C.fries], [lett, C.lettuce], [patty, C.patty], [bun, C.bun]);
   var bX = ph ? p0 + pw * 0.52 : p1 - pw * 0.1, bR = (ph ? 8 : 11) * S + 2;
   M.push([diner_e(bX, py1 - 1, bR * 1.3, bR * 0.3), C.bellDk], [diner_pg([[bX - bR, py1 - 2]].concat(diner_arc(bX, py1 - 2, bR, bR * 0.9, Math.PI, Math.PI * 2, 10), [[bX + bR, py1 - 2]])), C.bell], [diner_c(bX, py1 - 2 - bR * 0.95, bR * 0.22), C.bellDk]);
-  // the back bar: a steel top over cabinets
-  var bb = G.bb, bbH = 6 * S + 2;
-  M.push([diner_r(-40, bb + bbH, G.cx1 + 30, G.ct - bb), C.steelDk], [diner_r(-40, bb, G.cx1 + 30, bbH), C.steel], [diner_r(-40, bb, G.cx1 + 30, 1.6 * S), C.steelHi]);
-  o.cab = ''; for (x = 30 * S; x < G.cx1; x += (ph ? 60 : 110) * S) o.cab += diner_r(x, bb + bbH + 6 * S, 2 * S, G.ct - bb - bbH); M.push([o.cab, C.steel]);
+  // the back bar against the wall: a steel top seen from above, cabinet doors, and the shadowed aisle down behind the counter
+  var bb = G.bb, bbH = 6 * S + 2, bbW = G.cx1 - 10 + 40, bbF = G.ct - 14 * S - bb - bbH;
+  M.push([diner_r(-40, bb, bbW, bbH), C.steel], [diner_r(-40, bb, bbW, 1.6 * S), C.steelHi], [diner_r(-40, bb + bbH, bbW, bbF), C.steelDk]);
+  o.cab = ''; o.knob = ''; var dw = (ph ? 44 : 70) * S; for (x = 6 * S; x + dw - 6 * S <= bbW - 40; x += dw) { o.cab += diner_r(x, bb + bbH + 4 * S, dw - 6 * S, bbF - 8 * S); o.knob += diner_r(x + dw * 0.5 - 6 * S, bb + bbH + bbF * 0.3, 2.4 * S, bbF * 0.3); }
+  M.push([o.cab, C.steel], [o.knob, C.steelDk]);
+  M.push([diner_r(-40, bb + bbH + bbF, bbW, G.ct - bb - bbH - bbF + 2), dk ? '#0E0E14' : '#55505E'], [diner_r(-40, bb + bbH + bbF, bbW, 2 * S), dk ? '#22242E' : '#7A7484']);
   // the coffee urn
   var uX = G.urn, uW = (ph ? 26 : 38) * S + 4, uH = uW * 1.6;
   M.push([diner_rr(uX - uW / 2, bb - uH, uW, uH, uW * 0.2) + diner_e(uX, bb - uH, uW * 0.42, uW * 0.14) + diner_c(uX, bb - uH - uW * 0.16, uW * 0.1), C.urn], [diner_r(uX - uW * 0.3, bb - uH * 0.8, uW * 0.14, uH * 0.6) + diner_r(uX + uW * 0.5, bb - uH * 0.34, uW * 0.2, uW * 0.1), C.steelHi], [diner_r(uX - uW * 0.5, bb - uH * 0.5, uW, 2 * S), C.steelDk], [diner_r(uX + uW * 0.6, bb - uH * 0.34, uW * 0.08, uW * 0.24), '#1A1A22']);
@@ -376,7 +383,7 @@ SCENES.diner = function (W, H, dk, rnd) {
   N.push([diner_r(-40, fl - 12 * S, cx1 + 40, 14 * S), C.kick]);
   N.push([diner_r(-40, ct + ctD, cx1 + 40, edge) + diner_e(cx1, ct + ctD + edge / 2, 12 * S, edge / 2), C.edge]);
   o.gr = ''; for (k = 1; k < 4; k++) o.gr += diner_r(-40, ct + ctD + edge * k / 4, cx1 + 40, 0.9 * S + 0.3); N.push([o.gr, C.edgeDk]);
-  N.push([diner_r(-40, ct, cx1 + 40, ctD) + diner_e(cx1, ct + ctD / 2, 12 * S, ctD / 2), C.ctTop], [diner_r(-40, ct + ctD * 0.78, cx1 + 40, ctD * 0.22), C.ctTopDk]);
+  N.push([diner_r(-40, ct - 2 * S, cx1 + 40, 2.4 * S), C.edgeDk], [diner_r(-40, ct, cx1 + 40, ctD) + diner_e(cx1, ct + ctD / 2, 12 * S, ctD / 2), C.ctTop], [diner_r(-40, ct + ctD * 0.78, cx1 + 40, ctD * 0.22), C.ctTopDk]);
   o.bm = ['', '', '', '']; for (k = 0; k < (ph ? 30 : 70); k++) { var bx = -20 + rnd() * (cx1 + 10), by2 = ct + ctD * (0.12 + rnd() * 0.66), bsz = (2.2 + rnd() * 2.6) * S + 0.8, ba = rnd() * 6.28, bc = Math.cos(ba), bsn = Math.sin(ba);
     o.bm[k % 4] += diner_pg([[-1, -0.25], [0, 0.35], [1, -0.25], [0.85, 0.05], [0, 0.7], [-0.85, 0.05]].map(function (p) { return [bx + (p[0] * bc - p[1] * bsn) * bsz, by2 + (p[0] * bsn + p[1] * bc) * bsz * 0.45]; })); }
   o.bm.forEach(function (d, q) { N.push([d, C.boom[q]]); });
@@ -403,7 +410,7 @@ SCENES.diner = function (W, H, dk, rnd) {
   o.ck2 = ''; for (k = 0; k < 5; k++) o.ck2 += diner_c(kX - kW * 0.7 + k * kW * 0.35, kB - kH - 4 * u2, 3 * u2); N.push([o.ck2, C.cherry]);
   N.push([diner_pg([[kX - kW * 1.12, kB]].concat(diner_arc(kX, kB - kH * 0.2, kW * 1.12, kH * 1.9, Math.PI, Math.PI * 2, 22), [[kX + kW * 1.12, kB]])), C.dome], [diner_bar(kX - kW * 0.8, kB - kH * 0.6, kX - kW * 0.5, kB - kH * 1.6, 3 * u2) + diner_c(kX, kB - kH * 2.15, 4 * u2), C.domeHi]);
   // stools: chrome posts on round bases, red cushions with chrome rims
-  var seatY = ct + (fl - ct) * 0.62, sR = (ph ? 30 : 44) * S + 2, postW = (ph ? 7 : 11) * S, baseY = fl + (H - fl) * 0.6;
+  var sR = (ph ? 30 : 44) * S + 2, postW = (ph ? 7 : 11) * S, baseY = fl + (H - fl) * (ph ? 0.2 : 0.24), seatY = baseY - (fl - ct) * 0.64;
   o.sp = ''; o.sb = ''; o.sh = ''; o.cu = ''; o.ct = ''; o.ch = ''; o.rim = ''; o.rimD = '';
   G.stools.forEach(function (f) { var x0 = W * f;
     o.sh += diner_e(x0, baseY + 2 * S, sR * 0.95, sR * 0.2);
@@ -421,7 +428,7 @@ SCENES.diner = function (W, H, dk, rnd) {
     ANIM.ph = ph; ANIM.S = S; ANIM.dk = dk;
     ANIM.panes = [[w0, wy0 + blindH, mull - fw * 0.4 - w0, wy1 - wy0 - blindH], [mull + fw * 0.4, wy0 + blindH, w1 - mull - fw * 0.4, wy1 - wy0 - blindH]];
     ANIM.road = [roadY, roadH]; ANIM.gy = gy; ANIM.win = G.win; ANIM.bulbs = bulbs; ANIM.sun = [sx, sy, sr];
-    ANIM.clock = [ck[0], ck[1], cr]; ANIM.pass = [p0, py0, p1, py1]; ANIM.cook = [ckX, ckY, cs2]; ANIM.bell = [bX, py1 - 2, bR];
+    ANIM.clock = [ck[0], ck[1], cr]; ANIM.pass = [p0, py0, p1, py1]; ANIM.grill = {p: grP, y: grY, r: grR}; ANIM.bell = [bX, py1 - 2, bR];
     ANIM.juke = {x: jx, top: jt, r: jr, w: jw, b: jb, h: jh, ab: ab, yArch: yArch, rec: [jx, recY, recR], tubes: tubes, tubeW: tubeW};
     ANIM.sign = {x0: s0, y0: sy0, x1: s1, y1: sy1, letters: diner_word('DINER', nx, ny, nth), w: nwd};
     ANIM.tube = [cl + 8 * S]; ANIM.lamps = G.lamps.map(function (lx) { return [lx, lampY + 6 * S]; }); ANIM.ct = ct; ANIM.ctD = ctD; ANIM.fl = fl; ANIM.cx1 = cx1; ANIM.mug = [I.mug, on - 22 * u2, u2]; ANIM.shake = [shX, on, u2];

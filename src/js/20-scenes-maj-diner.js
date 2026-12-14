@@ -19,7 +19,7 @@
       .concat(fxBurst(W, H, n(14), "dncherry", d ? ["#C8203A", "#E04A60"] : ["#E0203A", "#F2405A"], [[0.3, 1.02], [0.7, 1.02]], {smin: 11, smax: 15}),
         fxFall(W, H, n(26), "confetti", d ? ["#FF6FA8", "#5FD8E6", "#FFD84A", "#FFFFFF"] : ["#FF5F8A", "#3FC8D8", "#FFD35C", "#2A2A32"], {sway: 1.6, flip: true, smin: 6, smax: 10, vmin: 1.2, vmax: 2.4}),
         fxTw(W, H, n(24), "dnstar", d ? ["#FFD84A", "#FFFFFF", "#FF9AC4"] : ["#F2B81E", "#FF5F8A", "#2FB8C8"], {smin: 5, smax: 10, glow: d ? 10 : 3}))},
-    tag: "A 1950s diner: teal vinyl stools at a white chrome-trimmed counter below pink walls, a glowing jukebox, a starburst clock, milkshakes and a roller-skating carhop on a checkerboard floor"
+    tag: "A 1950s diner: teal vinyl stools at a white chrome-trimmed counter below pink walls, a glowing jukebox, a starburst clock, walls of memorabilia and milkshakes on a checkerboard floor"
   });
 })();
 /* end of module 20-scenes-maj-diner.js */
