@@ -48,7 +48,7 @@ const SHOTS = [
   ["04-focus", "A focus timer that keeps you going", "butter", "light", "board", [async page => page.evaluate(() => { const b = document.getElementById("pomoBtn"); if (b) b.click(); })], {keep: true}],
   ["05-grades", "Know where your grades stand", "teal", "light", "courses", ["Grades"]],
   // a review under way: the second card of Heart Terms, its answer showing and the ratings under it
-  ["06-cards", "Flashcards that help it stick", "geology", "light", "flashcards", [act("fc-study", "demo-d1"), act("fc-flip"), async page => page.evaluate(() => {
+  ["06-cards", "Flashcards that help it stick", "ocean", "light", "flashcards", [act("fc-study", "demo-d1"), act("fc-flip"), async page => page.evaluate(() => {
     const b = document.querySelector('[data-act="fc-rate"][data-id="good"]'); if (b) b.click(); }), act("fc-flip")], {keep: true}],
   ["07-companion", "A study buddy that cheers you on", "sage", "light", "companion", ["Chat", act("cpt-open", "demo-chat"),
     // the sample chat, without the "Chat needs AI" note: the picture shows chat set up
