@@ -12271,6 +12271,26 @@ dialog:has(.sheet.ofv-sheet){width:min(1240px,calc(100% - 24px))}
 .rp-chip.est{border-style:dashed}
 .rp-also{color:var(--muted);white-space:normal}
 @media (max-width:760px){.rp-rbar{padding:6px 10px;gap:4px 8px}.rp-rbar .rp-rb-name{display:none}.rp-rbar .rp-rb-st{order:5;flex:1 1 9em}.rp-rbar .rp-rb-set{order:6}.rp-rbar .rp-dock.compact{order:7;padding:3px 6px}}
+/* The slides beside the lecture: picture, time, marks and the student's notes */
+.rp-lines.rp-slides{gap:10px}
+.rp-line.rp-slide{display:flex;align-items:flex-start;gap:12px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.rp-line.rp-slide.rp-on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)}
+.rp-thumb{flex:none;width:150px;aspect-ratio:4/3;padding:0;border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.rp-thumb img{max-width:100%;max-height:100%;display:block}
+.rp-thumb img:not([src]){visibility:hidden}
+.rp-thumb.none{display:none}
+.rp-sbody{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.rp-shead{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+.rp-sbody .rp-txt{margin:0;color:var(--muted)}
+.rp-marks-on{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.84rem}
+.rp-marks-on li{padding:2px 0 2px 8px;border-left:3px solid var(--m)}
+.rp-marks-on q{display:block;color:var(--ink)}
+.rp-marks-on span{display:block;color:var(--muted)}
+.rp-snote-ta{width:100%;box-sizing:border-box;resize:vertical;min-height:34px;padding:6px 9px;border:1px solid var(--line);border-radius:9px;background:color-mix(in srgb,#FFD84D 10%,var(--surface));color:var(--ink);font:inherit;font-size:.9rem}
+.rp-snote-ta:focus{outline:2px solid var(--accent);outline-offset:1px}
+.rp-annot{align-self:flex-start}
+.rp-rbar.locked{gap:8px}
+@media (max-width:560px){.rp-line.rp-slide{flex-direction:column;gap:8px}.rp-thumb{width:auto;height:150px;max-width:100%;aspect-ratio:auto;align-self:flex-start}.rp-thumb img{height:100%;width:auto}}
 /* The calculator (99-calculator.js): a handheld scientific calculator, the same in light and dark mode.
    Every colour is a variable: the values below are Classic, and each theme sets its own on .cx (99-calculator-skins.js),
    with a subtle pattern in --deco. Every label is at least 4.5:1 against its key or the body (WCAG AA for small text). */

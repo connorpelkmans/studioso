@@ -3540,7 +3540,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         ${hlTop ? "" : hlBtn}
       </div>
       ${free || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
-      ${free || !window.SBREPLAY || !SBREPLAY.readerBar ? "" : SBREPLAY.readerBar(fid)}
+      ${!window.SBREPLAY || !SBREPLAY.readerBar ? "" : SBREPLAY.readerBar(fid)}
       <div class="pdr-main"><div class="pdr-pages" id="pdrPages" tabindex="0" aria-label="Pages"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span> Opening ${esc(f.name)}…</p></div><aside class="pdr-side" id="pdrSide" hidden></aside></div>
     </div>`);
     const my = R;
@@ -4282,6 +4282,27 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   });
 
   P.canRead = f => isPdf(f) || isOffice(f);
+  /* A small picture of a PDF's page (for the slides beside a lecture): one document open at a time, kept a minute after its last use */
+  const PIC = {id: "", doc: null, t: 0, q: Promise.resolve()};
+  async function picDoc(f){
+    const rev = curRev(f); if (!rev || !isPdf(f)) return null;
+    clearTimeout(PIC.t); PIC.t = setTimeout(() => { try { if (PIC.doc) PIC.doc.destroy(); } catch (e) {} PIC.doc = null; PIC.id = ""; }, 60000);
+    if (PIC.id === rev.assetId && PIC.doc) return PIC.doc;
+    if (PIC.doc) { try { PIC.doc.destroy(); } catch (e) {} PIC.doc = null; }
+    PIC.id = rev.assetId;
+    const bytes = await bytesOf(rev.assetId); await loadPdfJs();
+    PIC.doc = await window.pdfjsLib.getDocument(Object.assign({data: bytes.slice()}, PDF_OPTS)).promise;
+    return PIC.doc;
+  }
+  P.pageCount = async fid => { try { const d = await picDoc(state.files[fid]); return d ? d.numPages : 0; } catch (e) { return 0; } };
+  // pages drawn one after another (a long deck asks for many at once)
+  P.pageImage = (fid, n, w) => (PIC.q = PIC.q.catch(() => {}).then(async () => {
+    const d = await picDoc(state.files[fid]); if (!d || !(n >= 1 && n <= d.numPages)) return "";
+    const page = await d.getPage(n), base = page.getViewport({scale: 1}), vp = page.getViewport({scale: Math.min(2, (w || 240) * (window.devicePixelRatio || 1) / base.width)});
+    const cv = document.createElement("canvas"); cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+    await page.render({canvasContext: cv.getContext("2d"), viewport: vp}).promise;
+    const u = cv.toDataURL("image/jpeg", 0.82); cv.width = cv.height = 0; return u;
+  }));
   P.fileBtns = f => P.canRead(f) ? `<button type="button" class="btn" data-act="pdr-open" data-id="${esc(f.id)}">Read${hlOf(f).length ? ` <span class="pdr-badge">${hlOf(f).length}</span>` : ""}</button>` : "";
 
   /* The reading a task is for: a Reading task's PDF or Office file, or the one readable file of any other task (exams and prep

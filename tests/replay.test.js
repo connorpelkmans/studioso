@@ -194,6 +194,12 @@ t("a time set by hand is kept, and the slides around it follow", () => {
   assert.strictEqual(p.slides[6].t, pin); assert.strictEqual(p.slides[6].how, "pin");
   assert(Math.abs(p.slides[7].t - firstTruth(7)) <= 15000 && p.slides[5].spans[0][1] <= pin, JSON.stringify(p.slides[5]));
 });
+t("a slide set by hand to after the next ones were talked about doesn't take their times away", () => {
+  const pin = firstTruth(4) + 30000, p = R.slideSpans(LX, SLIDES, {dur: LDUR, pins: {2: pin}});
+  assert(p.slides.every(sl => sl.t != null), JSON.stringify(p.slides.map(x => x.t)));
+  assert(p.slides[2].spans.some(sp => sp[0] === pin) && p.order.every((x, k) => x.b > x.a && (!k || x.a === p.order[k - 1].b)), JSON.stringify(p.order));
+  assert(Math.abs(p.slides[3].t - firstTruth(3)) <= 15000, JSON.stringify(p.slides[3]));
+});
 t("with no transcript, the pins and estimates between them; with nothing, nothing", () => {
   const E = R.index([]), p = R.slideSpans(E, ["a", "b", "c"], {dur: 60000, pins: {0: 0, 2: 30000}});
   assert.deepStrictEqual(p.order.map(x => [x.i, x.a, x.b]), [[0, 0, 18000], [1, 18000, 30000], [2, 30000, 60000]]);

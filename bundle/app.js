@@ -104220,7 +104220,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         ${hlTop ? "" : hlBtn}
       </div>
       ${free || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
-      ${free || !window.SBREPLAY || !SBREPLAY.readerBar ? "" : SBREPLAY.readerBar(fid)}
+      ${!window.SBREPLAY || !SBREPLAY.readerBar ? "" : SBREPLAY.readerBar(fid)}
       <div class="pdr-main"><div class="pdr-pages" id="pdrPages" tabindex="0" aria-label="Pages"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span> Opening ${esc(f.name)}…</p></div><aside class="pdr-side" id="pdrSide" hidden></aside></div>
     </div>`);
     const my = R;
@@ -104962,6 +104962,27 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   });
 
   P.canRead = f => isPdf(f) || isOffice(f);
+  /* A small picture of a PDF's page (for the slides beside a lecture): one document open at a time, kept a minute after its last use */
+  const PIC = {id: "", doc: null, t: 0, q: Promise.resolve()};
+  async function picDoc(f){
+    const rev = curRev(f); if (!rev || !isPdf(f)) return null;
+    clearTimeout(PIC.t); PIC.t = setTimeout(() => { try { if (PIC.doc) PIC.doc.destroy(); } catch (e) {} PIC.doc = null; PIC.id = ""; }, 60000);
+    if (PIC.id === rev.assetId && PIC.doc) return PIC.doc;
+    if (PIC.doc) { try { PIC.doc.destroy(); } catch (e) {} PIC.doc = null; }
+    PIC.id = rev.assetId;
+    const bytes = await bytesOf(rev.assetId); await loadPdfJs();
+    PIC.doc = await window.pdfjsLib.getDocument(Object.assign({data: bytes.slice()}, PDF_OPTS)).promise;
+    return PIC.doc;
+  }
+  P.pageCount = async fid => { try { const d = await picDoc(state.files[fid]); return d ? d.numPages : 0; } catch (e) { return 0; } };
+  // pages drawn one after another (a long deck asks for many at once)
+  P.pageImage = (fid, n, w) => (PIC.q = PIC.q.catch(() => {}).then(async () => {
+    const d = await picDoc(state.files[fid]); if (!d || !(n >= 1 && n <= d.numPages)) return "";
+    const page = await d.getPage(n), base = page.getViewport({scale: 1}), vp = page.getViewport({scale: Math.min(2, (w || 240) * (window.devicePixelRatio || 1) / base.width)});
+    const cv = document.createElement("canvas"); cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+    await page.render({canvasContext: cv.getContext("2d"), viewport: vp}).promise;
+    const u = cv.toDataURL("image/jpeg", 0.82); cv.width = cv.height = 0; return u;
+  }));
   P.fileBtns = f => P.canRead(f) ? `<button type="button" class="btn" data-act="pdr-open" data-id="${esc(f.id)}">Read${hlOf(f).length ? ` <span class="pdr-badge">${hlOf(f).length}</span>` : ""}</button>` : "";
 
   /* The reading a task is for: a Reading task's PDF or Office file, or the one readable file of any other task (exams and prep
@@ -120977,7 +120998,8 @@ const RPLAY = (() => {
     if (!n) return empty;
     // the windows a pin falls in are its slide's, whatever the words say
     const force = new Int32Array(m).fill(-1);
-    Object.keys(pins).forEach(k => { const t = pins[k]; let j = 0; while (j + 1 < m && W[j + 1].t <= t) j++; if (m) force[j] = Number(k); });
+    const fj = {};
+    Object.keys(pins).forEach(k => { const t = pins[k]; let j = 0; while (j + 1 < m && W[j + 1].t <= t) j++; if (m) { force[j] = Number(k); fj[k] = j; } });
     let order = [];
     if (m) {
       const S = P.map(p => W.map(w => p.n ? score(IX, p, w) : 0));
@@ -121014,10 +121036,12 @@ const RPLAY = (() => {
           t = Math.max(pv ? pv.a + 1000 : 0, IX.us[u].t);
           order.push({i, a: t, j0: j, j1: j, u}); continue;
         }
-        if (pins[i] != null && Math.abs(pins[i] - t) < 120000) t = pins[i];
         let u = W[j].a; while (u + 1 < IX.us.length && IX.us[u].t < t) u++;
         order.push({i, a: t, j0: j, j1: j, u});
       }
+      // a time set by hand starts the stretch of its slide that holds it (its other stretches keep their own times)
+      Object.keys(pins).forEach(k => { const i = Number(k), x = order.find(r => r.i === i && r.j0 <= fj[i] && fj[i] <= r.j1); if (x) x.a = Math.max(x.a, pins[i]); });
+      order.forEach((x, k) => { if (k && x.a <= order[k - 1].a) x.a = order[k - 1].a + 1; });
       // A short look back (the lecturer goes back to an earlier slide for a moment, then carries on): a few sentences inside a
       // slide's run that fit an earlier slide clearly better become a span of that slide. (The path can't afford these: coming
       // back counts as skipping every slide in between, and a look back is often shorter than a window.)
@@ -121097,6 +121121,16 @@ const RPLAY = (() => {
       sl.conf = Math.max(sl.conf, x.est ? 0.1 : Math.min(1, Math.round(x.peak / 0.6 * 100) / 100));
       sl.how = pins[x.i] != null ? "pin" : sl.how === "words" || (!x.est && x.peak >= THR * 0.5) ? "words" : sl.how || "est";
     });
+    // any slide still without a time (its part squeezed out between others): an estimate beside the slides around it, so every
+    // page plays something (it isn't added to the order, which stays one slide at a time)
+    if (order.length) slides.forEach((sl, i) => {
+      if (sl.t != null || pins[i] != null) return;
+      let nx = null; for (let k = i + 1; k < n && !nx; k++) if (slides[k].spans.length) nx = slides[k].spans[0];
+      let pv = null; for (let k = i - 1; k >= 0 && !pv; k--) if (slides[k].spans.length) pv = slides[k].spans[0];
+      const sp = nx || pv; if (!sp) return;
+      const a = nx ? Math.max(0, sp[0] - 1) : sp[0], b = Math.max(a + 1, Math.min(nx ? sp[1] : sp[1], a + 20000));
+      sl.spans.push([Math.round(a), Math.round(b)]); sl.t = Math.round(a); sl.conf = 0.1; sl.how = "est";
+    });
     // a pinned slide always starts where it was set
     Object.keys(pins).forEach(k => { const sl = slides[k]; if (sl.t == null) { sl.spans.push([pins[k], pins[k]]); sl.t = pins[k]; } sl.how = "pin"; sl.conf = 1; });
     return {slides, order: order.map(x => ({i: x.i, a: Math.round(x.a), b: Math.round(x.b)}))};
@@ -121130,6 +121164,10 @@ var SBREPLAY = null;
 (() => {
   const R = RPLAY, P = () => window.SBPRO;
   const locked = () => { try { return !!(P() && P().locked()); } catch (e) { return false; } };
+  // Lecture Replay and the slides with a lecture are part of Capture This Class: Pro, or a lecture made with one of the free plan's
+  // free captures (lec.taste), which keeps all of it, as the rest of its class chain does
+  const lockedFor = f => locked() && !(f && f.lec && f.lec.taste);
+  const SLIDES_WHY = "Lecture Replay and slides with the lecture are part of Capture This Class: turn a slide and hear what was said about it. Pro captures every class.";
   const proWhy = why => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(why); };
   const SV = (p, s) => `<svg viewBox="0 0 24 24" width="${s || 18}" height="${s || 18}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${p}</svg>`;
   const IC = {
@@ -121338,7 +121376,9 @@ var SBREPLAY = null;
       Object.keys(pinAt).forEach(i => { m.slides[i] = {spans: [[pinAt[i], pinAt[i]]], t: pinAt[i], conf: 1, how: "pin"}; });
       m.how = "shown";
     } else {
-      m = R.slideSpans(X ? X.IX : R.index([]), texts, {dur, pins: Object.assign({}, aiAt, pinAt)}); m.how = X ? "words" : "pins";
+      // (no words on the slides to match, say a scanned deck: only the times set by hand)
+      const W = X && texts.some(t => t.trim());
+      m = R.slideSpans(W ? X.IX : R.index([]), texts, {dur, pins: Object.assign({}, aiAt, pinAt)}); m.how = W ? "words" : "pins";
       Object.keys(aiAt).forEach(i => { const sl = m.slides[i]; if (sl && sl.how === "pin") { sl.how = "ai"; sl.conf = 0.8; } });
     }
     m.n = n; m.texts = texts; m.labels = labels; m.words = texts.some(t => t.trim()); m.aiKey = aiKeyOf(X, text); m.aiDone = !!AIs;
@@ -121391,9 +121431,11 @@ var SBREPLAY = null;
     applyChanges([{kind: "file", id: f.id, after: Object.assign(clone(cur), {updated: Date.now(), lec: L})}], "Slides matched with Studyboard AI Pro", null, {quiet: true});
     return true;
   }
+  const pdfOf = x => !!x && Array.isArray(x.revs) && x.revs.length && /\.pdf$/i.test((x.revs[x.revs.length - 1] || {}).name || x.name || "");
   async function pageTimes(f, x){
-    const m = await slideMap(f, x);
-    if (!m.n || (!m.words && m.how !== "shown")) {
+    let nP = 0; if (pdfOf(x) && P() && P().pageCount) { try { nP = await P().pageCount(x.id); } catch (e) {} }
+    const m = await slideMap(f, x, nP);
+    if (!m.n) {
       const pins = pinsOf(f, x.id);
       return [Object.assign({key: "p1", label: /^image\//.test(fileTypeOf(x)) ? "Picture" : "Whole File", s: "", none: true}, pins.p1 != null ? {t: pins.p1, how: "pin"} : {t: null, how: ""})];
     }
@@ -121411,7 +121453,7 @@ var SBREPLAY = null;
       ${X && X.est && durOf(f) ? `<p class="mini rp-est">This lecture was saved before times were kept, so its times are estimated from the transcript's length.</p>` : ""}`;
   }
   // A replay button on each row of Slides and Notes
-  const rowBtn = (f, a) => hasAudio(f) ? `<button type="button" class="btn small rp-row" data-act="rp-item" data-id="${esc(f.id)}" data-k="${esc(a.k)}" data-a="${esc(a.id)}" aria-label="Replay the lecture with ${esc(a.k === "note" ? "this note" : "this file")}">${IC.play(14)}Replay</button>` : "";
+  const rowBtn = (f, a) => hasAudio(f) ? `<button type="button" class="btn small rp-row" data-act="rp-item" data-id="${esc(f.id)}" data-k="${esc(a.k)}" data-a="${esc(a.id)}" aria-label="${a.k === "note" ? "Replay the lecture with this note" : "Go over these slides with the lecture"}">${IC.play(14)}${a.k === "note" ? "Replay" : "Review"}${lockedFor(f) ? ` <span class="pro-badge">PRO</span>` : ""}</button>` : "";
   // Notes and files that belong with the lecture without being added to it (typed while recording, its class page, its study notes)
   const extraItems = f => items(f).filter(x => x.why !== "att");
   const chip = (fid, t, how, label) => t == null ? `<span class="rp-chip none" aria-hidden="true">–:––</span>`
@@ -121454,7 +121496,7 @@ var SBREPLAY = null;
   const also = (fid, r) => r.spans && r.spans.length > 1 ? ` <span class="rp-also mini">Also at ${r.spans.slice(1, 6).map(sp => chip(fid, sp[0], "", r.label)).join(" ")}</span>` : "";
   async function drawItem(fid, k, id){
     const f = state.files[fid], b = dlg.querySelector(".lec-view"), ft = dlg.querySelector(".lec-vfoot"); if (!f || !b || !ft) return;
-    if (locked()) { proWhy("Lecture Replay is part of Studyboard Pro: tap a line of your notes or a slide to hear that moment of the lecture."); return; }
+    if (lockedFor(f)) { proWhy(SLIDES_WHY); return; }
     const x = k === "note" ? state.notes[id] : state.files[id];
     if (!x) { toast("That's not here any more."); window.SBLEC && SBLEC.redraw(fid); return; }
     b.dataset.id = fid; b.dataset.rpItem = k + ":" + id;
@@ -121468,19 +121510,75 @@ var SBREPLAY = null;
     const timed = rows.filter(r => r.t != null && r.how !== "est").length, words = rows.filter(r => k === "file" ? !r.none : r.words).length;
     const fix = VIEW.fix, nowT = nowOf(fid);
     const why = !X ? "This lecture has no transcript, so lines can't be matched by their words. Play the recording and use Fix Times to set them."
-      : k === "file" && rows[0] && rows[0].none ? "Studyboard can't read the words in this file, so it can't match it to the lecture. Play the recording and use Fix Times to set when you were on it."
+      : k === "file" && rows[0] && (rows[0].none || (!rows.some(r => r.s.trim()) && !rows.some(r => r.how === "shown"))) ? "Studyboard can't read the words in this file, so it can't match it to the lecture. Play the recording and use Fix Times to set when you were on it."
       : k === "file" && rows.some(r => r.how === "shown") ? "These times are from the pages you had open while recording."
       : timed ? `${timed} of ${rows.length} ${k === "note" ? "lines" : "pages"} matched to the lecture${rows.some(r => r.how === "est") ? ` (≈ marks a time estimated for a picture or a page that wasn't talked about)` : ""}${timed < words ? ". Fix Times sets the rest" : ""}.` : `None of this matched what was said. Use Fix Times to set the times while you listen.`;
     const row = (r, i) => {
       const label = k === "note" ? (r.shown || r.s) : `${r.label}${r.s.trim() ? ": " + r.s.replace(/\s+/g, " ").trim().slice(0, 140) : ""}`;
       if (fix) return `<li class="rp-line fix"><button type="button" class="rp-set" data-act="rp-pin" data-id="${esc(fid)}" data-k="${esc(k)}" data-a="${esc(id)}" data-key="${esc(r.key)}" aria-label="Set “${esc(label.slice(0, 60))}” to the moment playing now">${IC.pin(14)}<span class="rp-set-t">Set to <b class="rp-now">${clock(nowT)}</b></span></button><span class="rp-txt">${r.t != null ? `<span class="mini">${clock(r.t)}${r.how === "pin" ? " (set by you)" : ""}</span> ` : ""}${esc(label)}</span>${r.how === "pin" ? `<button type="button" class="link-btn mini" data-act="rp-unpin" data-id="${esc(fid)}" data-a="${esc(id)}" data-key="${esc(r.key)}">Clear</button>` : ""}</li>`;
+      if (k === "file" && !r.none) return slideRow(f, x, r, i);
       return `<li class="rp-line${r.t == null ? " untimed" : ""}${k === "file" ? " page" : ""}"${r.t != null ? ` data-rp-t="${Math.round(r.t)}"` : ""}>${chip(fid, r.t, r.how, label.slice(0, 60))}<span class="rp-txt">${k === "file" ? `<b>${esc(r.label)}</b> ` : ""}${esc(k === "note" ? r.shown || r.s : r.s.replace(/\s+/g, " ").trim().slice(0, 220))}${also(fid, r)}</span></li>`;
     };
     b.innerHTML = `${top}<div class="rp-ihead"><p class="mini">${esc(why)}</p><button type="button" class="btn small${fix ? " primary" : ""}" data-act="rp-fix" data-id="${esc(fid)}" data-k="${esc(k)}" data-a="${esc(id)}" aria-pressed="${fix}">${IC.pin(14)}${fix ? "Done Fixing" : "Fix Times"}</button></div>
       ${fix ? `<p class="mini rp-fixhint">Play the recording to the moment you want, then tap a ${k === "note" ? "line" : "page"} to set it there.</p>` : ""}
-      <ol class="rp-lines" data-rp-f="${esc(fid)}">${rows.map(row).join("")}</ol>`;
-    ft.innerHTML = `${k === "note" ? `<button type="button" class="btn" data-act="rp-open-note" data-id="${esc(id)}">Open Note</button>` : `<a class="btn" href="${esc(fileHref(x))}" ${typeof fileAttr === "function" ? fileAttr(x) : ""} target="_blank" rel="noopener noreferrer">Open File</a>`}<span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`;
-    paint();
+      <ol class="rp-lines${k === "file" && !fix && rows[0] && !rows[0].none ? " rp-slides" : ""}" data-rp-f="${esc(fid)}">${rows.map(row).join("")}</ol>`;
+    ft.innerHTML = `${k === "note" ? `<button type="button" class="btn" data-act="rp-open-note" data-id="${esc(id)}">Open Note</button>` : canRead(x) ? `<button type="button" class="btn" data-act="rp-annot" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">Open Slides</button>` : `<a class="btn" href="${esc(fileHref(x))}" ${typeof fileAttr === "function" ? fileAttr(x) : ""} target="_blank" rel="noopener noreferrer">Open File</a>`}<span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`;
+    paint(); thumbs(b);
+  }
+  /* The slides beside the lecture, to go over them: each with its picture, its part of the lecture, what's marked on it in the
+     reader, and notes of the student's own, kept on the slide itself (a comment on its page, so the reader shows them too) */
+  const canRead = x => { try { return !!(P() && P().canRead && P().canRead(x)); } catch (e) { return false; } };
+  const revOf = x => (x && Array.isArray(x.revs) && x.revs.length ? x.revs[x.revs.length - 1].assetId : "");
+  const marksOn = (x, p) => (Array.isArray(x.hl) ? x.hl : []).filter(h => h && h.a === revOf(x) && h.p === p);
+  const noteOn = (x, p, lid) => marksOn(x, p).find(h => h.m === "n" && h.lec === lid);
+  function slideRow(f, x, r, i){
+    const p = i + 1, mine = noteOn(x, p, f.id), marks = marksOn(x, p).filter(h => h !== mine && (h.t || h.cm)).slice(0, 12);
+    const MC = {yellow: "#F7D046", green: "#7BD389", blue: "#7DB7F5", pink: "#F59BC6"};
+    return `<li class="rp-line page rp-slide${r.t == null ? " untimed" : ""}"${r.t != null ? ` data-rp-t="${Math.round(r.t)}"` : ""}>
+      ${pdfOf(x) ? `<button type="button" class="rp-thumb" ${r.t != null ? `data-act="rp-at" data-id="${esc(f.id)}" data-t="${Math.round(r.t)}" aria-label="Play from ${clock(r.t)}: ${esc(r.label)}"` : `data-act="rp-annot" data-id="${esc(f.id)}" data-a="${esc(x.id)}" data-p="${p}" aria-label="Open ${esc(r.label)}"`}><img alt="" data-rp-thumb="${esc(x.id)}" data-p="${p}" decoding="async"></button>` : ""}
+      <div class="rp-sbody">
+        <div class="rp-shead">${chip(f.id, r.t, r.how, r.label)}<b>${esc(r.label)}</b>${also(f.id, r)}</div>
+        ${r.s.trim() ? `<p class="rp-txt mini">${esc(r.s.replace(/\s+/g, " ").trim().slice(0, 200))}</p>` : ""}
+        ${marks.length ? `<ul class="rp-marks-on">${marks.map(h => `<li${h.m === "n" ? ` class="cm"` : ""} style="--m:${h.m === "n" ? "#E8B92E" : h.m === "u" ? "#2457C5" : h.m === "s" ? "#C0262D" : MC[h.c] || MC.yellow}">${h.t ? `<q>${esc(String(h.t).slice(0, 160))}</q>` : ""}${h.cm ? `<span>${esc(String(h.cm).slice(0, 300))}</span>` : ""}</li>`).join("")}</ul>` : ""}
+        <label class="rp-snote"><span class="sr">Your notes on ${esc(r.label)}</span><textarea class="rp-snote-ta" rows="${mine && mine.cm ? Math.min(6, String(mine.cm).split("\n").length + 1) : 1}" maxlength="2000" data-lec="${esc(f.id)}" data-f="${esc(x.id)}" data-p="${p}" placeholder="Notes on this slide…">${esc(mine ? mine.cm || "" : "")}</textarea></label>
+        ${canRead(x) ? `<button type="button" class="link-btn mini rp-annot" data-act="rp-annot" data-id="${esc(f.id)}" data-a="${esc(x.id)}" data-p="${p}">Highlight and Draw on It</button>` : ""}
+      </div></li>`;
+  }
+  // a note on a slide: a comment at the top right corner of its page, kept with the file (the reader shows it there)
+  function slideNote(lid, xid, p, text){
+    const x = state.files[xid]; if (!x || !revOf(x)) return;
+    text = String(text || "").trim().slice(0, 2000);
+    const all = Array.isArray(x.hl) ? x.hl.slice() : [], at = all.findIndex(h => h && h.a === revOf(x) && h.p === p && h.m === "n" && h.lec === lid);
+    if (at >= 0 && (all[at].cm || "") === text) return;
+    if (!text) { if (at < 0) return; all.splice(at, 1); }
+    else if (at >= 0) all[at] = Object.assign({}, all[at], {cm: text});
+    else { if (all.filter(h => h && h.a === revOf(x)).length >= 400) { toast("This file can hold 400 highlights and comments."); return; }
+      all.push({id: uid(), a: revOf(x), p, m: "n", r: [[0.955, 0.012, 0.022, 0.022]], t: "", cm: text, c: "yellow", at: Date.now(), lec: lid}); }
+    applyChanges([{kind: "file", id: xid, after: Object.assign(clone(x), {hl: all, updated: Date.now()})}], text ? "Slide note saved" : "Slide note removed", null, {quiet: true});
+  }
+  const noteT = new WeakMap();
+  document.addEventListener("input", e => { const t = e.target; if (!t || !t.classList || !t.classList.contains("rp-snote-ta")) return;
+    t.rows = Math.min(8, Math.max(1, t.value.split("\n").length + (t.value ? 1 : 0)));
+    clearTimeout(noteT.get(t)); noteT.set(t, setTimeout(() => slideNote(t.dataset.lec, t.dataset.f, Number(t.dataset.p), t.value), 900)); });
+  document.addEventListener("change", e => { const t = e.target; if (!t || !t.classList || !t.classList.contains("rp-snote-ta")) return;
+    clearTimeout(noteT.get(t)); slideNote(t.dataset.lec, t.dataset.f, Number(t.dataset.p), t.value); });
+  // the pictures of the slides, drawn as they come into view
+  let thumbIO = null;
+  function thumbs(box){
+    const imgs = [...box.querySelectorAll("img[data-rp-thumb]:not([src])")]; if (!imgs.length || !P() || !P().pageImage) return;
+    const draw = img => { if (img.dataset.busy) return; img.dataset.busy = "1"; P().pageImage(img.dataset.rpThumb, Number(img.dataset.p), 180).then(u => { if (u) img.src = u; else img.closest(".rp-thumb").classList.add("none"); }).catch(() => {}); };
+    if (typeof IntersectionObserver !== "function") { imgs.forEach(draw); return; }
+    if (thumbIO) thumbIO.disconnect();
+    thumbIO = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { thumbIO.unobserve(en.target); draw(en.target); } }), {root: box.closest(".sheet-body") || null, rootMargin: "600px"});
+    imgs.forEach(i => thumbIO.observe(i));
+  }
+  // Highlight and Draw on It: the slides in the reader, at that page, with this lecture's bar (and back to the lecture from there)
+  function annotate(lid, xid, p){
+    const slideFlush = dlg.querySelector(".rp-snote-ta:focus"); if (slideFlush) slideNote(slideFlush.dataset.lec, slideFlush.dataset.f, Number(slideFlush.dataset.p), slideFlush.value);
+    if (!P() || !P().openReader) return;
+    RB.lid = lid; RB.back = {lid, fid: xid};
+    if (dlg.open) dlg.close();
+    setTimeout(() => P().openReader(xid, p), 0);
   }
   function setPin(fid, id, key, ms){
     const cur = state.files[fid]; if (!cur) return;
@@ -121552,11 +121650,11 @@ var SBREPLAY = null;
   function cardHtml(d, c){
     const f = cardLecture(c); if (!f || !d) return "";
     const t = c.from && Number.isFinite(c.from.t) ? c.from.t : TC.get(c.id);
-    return `<div class="rp-hear-row"><button type="button" class="btn small rp-hear" data-act="rp-card" data-deck="${esc(d.id)}" data-id="${esc(c.id)}">${IC.ear(16)}Hear It${beta()}${locked() ? ` <span class="pro-badge">PRO</span>` : ""}</button><span class="mini">${esc(f.name)}${t != null ? ` · ${clock(t)}` : ""}</span></div>`;
+    return `<div class="rp-hear-row"><button type="button" class="btn small rp-hear" data-act="rp-card" data-deck="${esc(d.id)}" data-id="${esc(c.id)}">${IC.ear(16)}Hear It${beta()}${lockedFor(f) ? ` <span class="pro-badge">PRO</span>` : ""}</button><span class="mini">${esc(f.name)}${t != null ? ` · ${clock(t)}` : ""}</span></div>`;
   }
   async function hearCard(deckId, cardId){
-    if (locked()) { proWhy("Hear It is part of Studyboard Pro: hear the 30 seconds of the lecture where a card's answer was taught."); return; }
     const d = state.decks[deckId], c = d && (d.cards || []).find(x => x.id === cardId), f = cardLecture(c); if (!f) return;
+    if (lockedFor(f)) { proWhy("Hear It is part of Studyboard Pro: hear the 30 seconds of the lecture where a card's answer was taught."); return; }
     let t = Number.isFinite(c.from && c.from.t) ? c.from.t : TC.get(c.id);
     if (t == null) { t = timeOf(f.id, `${c.front || ""} ${c.back || ""}`); if (t != null) TC.set(c.id, t); }
     if (t == null) { toast("Couldn't find where this was said. Playing the lecture from the start."); t = 0; }
@@ -121572,8 +121670,10 @@ var SBREPLAY = null;
   const rd = () => { try { return P() && P().reader ? P().reader() : null; } catch (e) { return null; } };
   function readerBar(fid){
     RB.fid = ""; RB.map = null; RB.armed = false; RB.auto = null; RB.my++;
-    if (locked()) return "";
-    const L = lecturesFor(fid); if (!L.length) return "";
+    const all = lecturesFor(fid); if (!all.length) return "";
+    // on the free plan, only the lectures made with a free capture; the others offer Pro
+    const L = all.filter(f => !lockedFor(f));
+    if (!L.length) return `<div class="rp-rbar locked" role="group" aria-label="Lecture audio with the slides"><button type="button" class="btn small" data-act="rp-rb-pro">${IC.play(14)}Hear the Lecture With These Slides <span class="pro-badge">PRO</span></button><span class="rp-rb-st mini">${esc(all[0].name)}</span></div>`;
     Object.assign(RB, {fid, lid: L.some(f => f.id === RB.lid) ? RB.lid : L[0].id, page: 0});
     const f = state.files[RB.lid], my = RB.my;
     setTimeout(() => { if (RB.my === my) loadMap(); }, 0);
@@ -121583,6 +121683,7 @@ var SBREPLAY = null;
       <button type="button" class="btn small rp-rb-follow" data-act="rp-rb-follow" aria-pressed="${RB.follow}">Turn With Lecture</button>
       <span class="rp-rb-st mini" aria-live="polite">Matching the slides to the lecture…</span>
       <button type="button" class="link-btn mini rp-rb-set" data-act="rp-rb-set" hidden>Set This Slide Here</button>
+      ${RB.back && RB.back.fid === fid && RB.back.lid === RB.lid ? `<button type="button" class="link-btn mini rp-rb-back" data-act="rp-rb-back">‹ Back to the Lecture</button>` : ""}
       ${dockHtml(RB.lid, {compact: true})}
     </div>`;
   }
@@ -121651,7 +121752,7 @@ var SBREPLAY = null;
     setPin(RB.lid, RB.fid, "p" + n, ms);
     // the lecture keeps this file with it, so the times set show in its Slides too
     const cur = state.files[RB.lid], att = (cur.lec && Array.isArray(cur.lec.att)) ? cur.lec.att : [];
-    if (!att.some(a => a && a.k === "file" && a.id === RB.fid)) applyChanges([{kind: "file", id: RB.lid, after: Object.assign(clone(cur), {updated: Date.now(), lec: Object.assign({}, cur.lec || {}, {att: att.concat([{k: "file", id: RB.fid}]).slice(0, 60)})})}], "Slides kept with the lecture", null, {quiet: true});
+    if (!att.some(a => a && a.k === "file" && a.id === RB.fid)) applyChanges([{kind: "file", id: RB.lid, after: Object.assign(clone(cur), {updated: Date.now(), lec: Object.assign({}, cur.lec || {}, {att: att.concat([{k: "file", id: RB.fid}]).slice(0, 20)})})}], "Slides kept with the lecture", null, {quiet: true});
     RB.map = null; loadMap();
   }
   document.addEventListener("change", e => { const s = e.target; if (!s || !s.matches || !s.matches(".rp-rb-sel")) return;
@@ -121672,6 +121773,9 @@ var SBREPLAY = null;
         if (RB.follow) { RB.armed = true; PL.clipEnd = 0; if (PL.fid === RB.lid && playing(RB.lid)) rbTick(); else { const n = pageNow(); if (n) playSlide(n); } }
         return true;
       case "rp-rb-set": rbSet(); return true;
+      case "rp-rb-pro": proWhy(SLIDES_WHY); return true;
+      case "rp-annot": annotate(id, el.dataset.a, Number(el.dataset.p) || 1); return true;
+      case "rp-rb-back": { const B = RB.back; if (!B || !window.SBLEC || !SBLEC.open) return true; RB.back = null; VIEW.fix = false; SBLEC.open(B.lid, () => drawItem(B.lid, "file", B.fid)); return true; }
       case "rp-item": VIEW.fix = false; if (!dlg.open || !dlg.querySelector(".lec-view")) { if (window.SBLEC && SBLEC.open) SBLEC.open(id, () => drawItem(id, el.dataset.k, el.dataset.a)); } else drawItem(id, el.dataset.k, el.dataset.a); return true;
       case "rp-fix": VIEW.fix = !VIEW.fix; drawItem(id, el.dataset.k, el.dataset.a); return true;
       case "rp-pin": {

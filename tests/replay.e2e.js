@@ -179,6 +179,24 @@ function SEED(){
     await page.evaluate(() => { window.SBREPLAY.stop(); dlg.close(); }); await page.waitForTimeout(300);
     await act("lec-view", "L2"); await page.waitForSelector(".rp-row", {timeout: 5000}); await page.click(".rp-row"); await page.waitForSelector(".rp-lines .rp-line.page", {timeout: 8000});
     ok(await page.locator(".rp-lines .rp-line.page").count() === 4, "the lecture's view of the slides lists every page with its time");
+    await page.waitForFunction(() => document.querySelectorAll(".rp-slide img[data-rp-thumb][src^='data:image']").length >= 2, null, {timeout: 10000});
+    ok(true, "each slide shows its picture");
+    ok(await page.locator(".rp-slide").nth(1).locator(".rp-marks-on").count() === 0, "a slide with nothing marked shows no marks");
+    await page.locator(".rp-slide").nth(2).locator(".rp-snote-ta").fill("Remember: pump = 3 Na out, 2 K in");
+    await page.locator(".rp-slide").nth(2).locator(".rp-snote-ta").blur(); await page.waitForTimeout(300);
+    const sn = await page.evaluate(() => (state.files.F1.hl || []).filter(h => h.m === "n" && h.lec === "L2"));
+    ok(sn.length === 1 && sn[0].p === 3 && /pump = 3 Na/.test(sn[0].cm) && sn[0].a === "u/test/slides.pdf", "a note typed beside a slide is kept on that slide: " + JSON.stringify(sn));
+    await page.locator(".rp-slide").nth(2).locator("button.rp-annot").click();
+    await page.waitForSelector("#rpRBar .rp-rb-back", {timeout: 8000});
+    await page.waitForFunction(() => window.SBPRO.reader() && window.SBPRO.reader().cur === 3 && window.SBPRO.reader().fid === "F1", null, {timeout: 8000});
+    ok(/With Slides/.test(await page.textContent("#rpRBar")), "Highlight and Draw on It opens the slides at that page, with this lecture's bar");
+    await page.waitForSelector('.pdr-page[data-p="3"] .pdr-note', {timeout: 8000});
+    ok(true, "and the slide's note shows on the page in the reader");
+    await page.click("#rpRBar .rp-rb-back"); await page.waitForSelector(".rp-slide", {timeout: 8000});
+    ok(/pump = 3 Na/.test(await page.locator(".rp-slide").nth(2).locator(".rp-snote-ta").inputValue()), "Back to the Lecture returns to the slides, note and all");
+    await page.evaluate(() => { const f = state.files.F1; f.hl = (f.hl || []).concat([{id: "hx", a: "u/test/slides.pdf", p: 2, r: [[0.1, 0.1, 0.3, 0.05]], t: "channel and carrier proteins", cm: "GLUT1 is a carrier", c: "green", at: 1}]); });
+    await act("rp-item", "L2", {k: "file", a: "F1"}); await page.waitForSelector(".rp-slide .rp-marks-on", {timeout: 8000});
+    ok(/channel and carrier proteins/.test(await page.locator(".rp-slide").nth(1).locator(".rp-marks-on").textContent()) && /GLUT1 is a carrier/.test(await page.locator(".rp-slide").nth(1).textContent()), "what's highlighted and commented on a slide in the reader shows beside it");
     await page.evaluate(() => { window.SBREPLAY.stop(); dlg.close(); }); await page.waitForTimeout(300);
 
     /* Studyboard AI Pro, only for the slide the words couldn't place */
@@ -195,6 +213,19 @@ function SEED(){
     await page.evaluate(() => window.SBPRO.openReader("F2", 1)); await page.waitForSelector("#rpRBar", {timeout: 8000}); await page.waitForTimeout(1500);
     ok(await page.evaluate(() => window.__ai.length) === 1, "and it isn't asked again");
     await page.evaluate(() => dlg.close()); await page.waitForTimeout(200);
+
+    /* On the free plan: a lecture made with a free capture keeps the slides with it; the others offer Pro */
+    await page.evaluate(() => { localStorage.setItem("studyboard:paywall-test", "1"); state.files.L3.lec = Object.assign({}, state.files.L3.lec, {taste: true}); });
+    ok(await page.evaluate(() => window.__sbProStudy && window.SBPRO.locked()), "(the free plan is on)");
+    await page.evaluate(() => window.SBPRO.openReader("F1", 1)); await page.waitForSelector(".rp-rbar.locked", {timeout: 8000});
+    ok(await page.locator('.rp-rbar [data-act="rp-rb-pro"] .pro-badge').count() === 1 && await page.locator("#rpRBar").count() === 0, "slides with a lecture recorded on Pro offer Pro, and play nothing");
+    await page.evaluate(() => dlg.close()); await page.waitForTimeout(200);
+    await page.evaluate(() => window.SBPRO.openReader("F2", 1)); await page.waitForSelector("#rpRBar", {timeout: 8000});
+    ok(true, "slides with a lecture made with a free capture keep the lecture bar");
+    await page.evaluate(() => dlg.close()); await page.waitForTimeout(200);
+    await act("lec-view", "L2"); await page.waitForSelector(".rp-row", {timeout: 5000});
+    ok(await page.locator(".rp-row .pro-badge").count() >= 1, "and in a Pro lecture's sheet, Review shows it's Pro");
+    await page.evaluate(() => { dlg.close(); localStorage.removeItem("studyboard:paywall-test"); }); await page.waitForTimeout(300);
 
     /* Notes typed while recording */
     await page.evaluate(() => { ui.tab = "courses"; render(); }); await act("lec-open", "", {course: "c1"}); await page.waitForTimeout(400);
