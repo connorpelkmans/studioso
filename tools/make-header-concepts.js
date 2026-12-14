@@ -8,7 +8,9 @@ const b64 = f => 'data:image/png;base64,' + fs.readFileSync(f).toString('base64'
 const LOGO_W = b64(ROOT + '/build-resources/brand/studyboard-logo-white.png'), LOGO_N = b64(ROOT + '/build-resources/brand/studyboard-logo-navy.png');
 // SIZE=search (3840 x 2560) or SIZE=universal (5244 x 2950): the same art at Apple's other featuring sizes, the logo and trio
 // centred in that size's art safe area (from Apple's Creative Assets template), saved as NAME-SIZE.png
-const SIZES = {header: {w: 3840, h: 1646, safe: [1097, 493, 1646, 661], sc: 1.6},
+// header: sized for both stores' crops. The iPhone shows the full height and the middle ~2530 px; the iPad shows the full width
+// but only about y 160-1310, under its Today/Games/Apps bar (to y ~380), so the logo and trio sit in y ~390-1290
+const SIZES = {header: {w: 3840, h: 1646, safe: [1097, 493, 1646, 661], sc: 1.37},
   search: {w: 3840, h: 2560, safe: [836, 765, 2168, 1030], sc: 1.6}, universal: {w: 5244, h: 2950, safe: [1921, 660, 1402, 962], sc: 1.25}};
 const SIZE = process.env.SIZE || 'header', SZ = SIZES[SIZE];
 const W = SZ.w, H = SZ.h, SAFE = SZ.safe, CX = W / 2;
@@ -62,7 +64,7 @@ const burstLines = (cx, cy, r1, r2, n, col, w, a0 = -90, spread = 360) => { let 
 // ---------- layout (shared) ----------
 // SC: size of the logo + trio, scaled about the middle of the group, which sits at OY. The iPhone App Store page shows the
 // art's full height and about 2530 px of its width, so 1.6 fills it (past Apple's smaller safe area)
-const SC = +(process.env.SC || SZ.sc), OY = +(process.env.OY || (SIZE === 'header' ? 900 : Math.round(SAFE[1] + SAFE[3] / 2 - 63 * SC / 1.6))), sy = y => Math.round(OY + (y - 830) * SC);
+const SC = +(process.env.SC || SZ.sc), OY = +(process.env.OY || (SIZE === 'header' ? 790 : Math.round(SAFE[1] + SAFE[3] / 2 - 63 * SC / 1.6))), sy = y => Math.round(OY + (y - 830) * SC);
 // logo and trio nudged down (trio more), sides drawn in
 const NUDGE = SC / 1.24, LDY = Math.round(36 * NUDGE), CDY = Math.round(64 * NUDGE), SPREAD = 420;
 const LOGO = {w: Math.round(820 * SC), top: sy(512) + LDY}; LOGO.h = Math.round(LOGO.w * 240 / 1074); LOGO.left = CX - LOGO.w / 2;

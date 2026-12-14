@@ -18,14 +18,16 @@ const NOW = new Date(2026, 9, 20, 8, 50, 0);
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const D = k => { const d = new Date(NOW); d.setDate(d.getDate() + k); return iso(d); };
 const now = NOW.getTime();
-// The same sample semester as the app tour (src/js/49-apptour.js demoPlanner)
+// The app tour's sample semester (src/js/49-apptour.js demoPlanner), with two more courses (Calculus I, General Chemistry)
 const T = (id, title, c, type, due, o) => Object.assign({id: "demo-" + id, title, courseId: "demo-" + c, type, start: D(-3), due, time: "", priority: "med", status: "todo", notes: "", hours: 2,
   checklist: [], pct: 0, dependsOn: [], history: [], created: now, order: 10}, o || {});
 const SEED = {v: 2,
   courses: [
     {id: "demo-bio", name: "Anatomy & Physiology", code: "BIOL 1200", color: "#1E9E74", meetings: [{id: "m1", kind: "Lecture", days: [1, 3], start: "09:30", end: "11:20", where: "SW1 2015"}, {id: "m2", kind: "Lab", days: [4], start: "13:30", end: "16:20", where: "Lab B"}]},
     {id: "demo-psy", name: "Intro to Psychology", code: "PSYC 1010", color: "#3B6FE0", meetings: [{id: "m3", kind: "Lecture", days: [2, 4], start: "11:30", end: "12:50", where: "Hall C"}]},
-    {id: "demo-eng", name: "Academic Writing", code: "ENGL 1100", color: "#D9661F", meetings: [{id: "m4", kind: "Seminar", days: [5], start: "10:00", end: "11:50", where: "Room 214"}]}],
+    {id: "demo-eng", name: "Academic Writing", code: "ENGL 1100", color: "#D9661F", meetings: [{id: "m4", kind: "Seminar", days: [5], start: "10:00", end: "11:50", where: "Room 214"}]},
+    {id: "demo-calc", name: "Calculus I", code: "MATH 1150", color: "#7A5AE0", meetings: [{id: "m5", kind: "Lecture", days: [1, 3, 5], start: "08:30", end: "09:20", where: "MC 105"}, {id: "m6", kind: "Tutorial", days: [2], start: "16:00", end: "16:50", where: "MC 220"}]},
+    {id: "demo-chem", name: "General Chemistry", code: "CHEM 1010", color: "#D94C8A", meetings: [{id: "m7", kind: "Lecture", days: [2, 4], start: "14:00", end: "15:20", where: "Chem 101"}, {id: "m8", kind: "Lab", days: [3], start: "13:30", end: "16:20", where: "Lab 3"}]}],
   tasks: [
     T("t1", "Research Essay Draft", "eng", "Assignment", D(2), {time: "23:59", weight: 20, pct: 40, status: "doing", hours: 4, checklist: [{id: "a", text: "Outline", done: true}, {id: "b", text: "Find 5 sources", done: true}, {id: "c", text: "Write body", done: false}]}),
     // the midterm on Friday afternoon (the banner says "Midterm Friday!")
@@ -38,7 +40,14 @@ const SEED = {v: 2,
     T("t8", "Final Exam", "bio", "Exam", D(40), {weight: 35, hours: 10}),
     T("t9", "Chapter 5 Quiz", "psy", "Quiz", D(-6), {status: "done", doneAt: now - 6 * 864e5, pct: 100, mark: {got: 22, outOf: 25}, weight: 5}),
     T("t10", "Lab Report: Cells", "bio", "Lab", D(-9), {status: "done", doneAt: now - 8 * 864e5, pct: 100, mark: {got: 46, outOf: 50}, weight: 10}),
-    T("t11", "Essay Outline", "eng", "Assignment", D(-4), {status: "done", doneAt: now - 4 * 864e5, pct: 100, mark: {got: 81, outOf: 100}, weight: 5})],
+    T("t11", "Essay Outline", "eng", "Assignment", D(-4), {status: "done", doneAt: now - 4 * 864e5, pct: 100, mark: {got: 81, outOf: 100}, weight: 5}),
+    T("t12", "Problem Set 6", "calc", "Assignment", D(1), {time: "23:59", weight: 4, hours: 2, pct: 30, status: "doing"}),
+    T("t13", "Calculus Midterm", "calc", "Exam", D(9), {time: "08:30", weight: 25, hours: 6, location: "MC 105"}),
+    T("t14", "Problem Set 5", "calc", "Assignment", D(-6), {status: "done", doneAt: now - 6 * 864e5, pct: 100, mark: {got: 18, outOf: 20}, weight: 4}),
+    T("t15", "Quiz 3: Limits", "calc", "Quiz", D(-11), {status: "done", doneAt: now - 11 * 864e5, pct: 100, mark: {got: 8, outOf: 10}, weight: 5}),
+    T("t16", "Chapter 4 Online Homework", "chem", "Assignment", D(2), {time: "23:59", weight: 2, hours: 1}),
+    T("t17", "Lab Report: Titration", "chem", "Lab", D(6), {weight: 8, hours: 3}),
+    T("t18", "Quiz 2: Stoichiometry", "chem", "Quiz", D(-7), {status: "done", doneAt: now - 7 * 864e5, pct: 100, mark: {got: 17, outOf: 20}, weight: 5})],
   events: [{id: "demo-e1", title: "Study Group", courseId: "demo-bio", date: D(2), start: "15:00", end: "16:30", allDay: false, where: "Library", created: now},
     {id: "demo-e2", title: "Part-time Shift", date: D(4), start: "12:00", end: "17:00", allDay: false, created: now}],
   notes: [{id: "demo-n1", text: "Ask about the midterm review session", created: now, courseId: "demo-bio", color: "yellow", x: 540, y: 330, rot: -2, pin: "pin", stickers: [{k: "fstar", x: 84, y: 76, r: 14}]},
@@ -46,7 +55,9 @@ const SEED = {v: 2,
     {id: "demo-n3", text: "Bring calculator Thursday", created: now - 2000, color: "blue", x: 610, y: 40, rot: -1, pin: "pin", stickers: [{k: "think", x: 82, y: 74, r: 8}]}],
   decks: [{id: "demo-d1", name: "Heart Terms", courseId: "demo-bio", cards: [{id: "k1", front: "Systole", back: "When the heart contracts"}, {id: "k2", front: "Diastole", back: "When the heart relaxes and fills"},
     {id: "k3", front: "Preload", back: "How stretched the heart is before it contracts"}, {id: "k4", front: "Afterload", back: "The pressure the heart pushes against"}], quizzes: [], aiQuizzes: []},
-    {id: "demo-d2", name: "Memory and Learning", courseId: "demo-psy", cards: [{id: "k5", front: "Encoding", back: "Getting information into memory"}, {id: "k6", front: "Retrieval", back: "Getting it back out"}], quizzes: [], aiQuizzes: []}],
+    {id: "demo-d2", name: "Memory and Learning", courseId: "demo-psy", cards: [{id: "k5", front: "Encoding", back: "Getting information into memory"}, {id: "k6", front: "Retrieval", back: "Getting it back out"}], quizzes: [], aiQuizzes: []},
+    {id: "demo-d3", name: "Derivative Rules", courseId: "demo-calc", cards: [{id: "k7", front: "d/dx of sin x", back: "cos x"}, {id: "k8", front: "Chain rule", back: "f'(g(x)) · g'(x)"},
+    {id: "k9", front: "Product rule", back: "f'g + fg'"}], quizzes: [], aiQuizzes: []}],
   files: [], settings: {capacity: 15, dailyHours: 3}, updated: 1};
 
 /* Whiteboard: an Anatomy board drawn as the app saves it (strokes packed like 99-whiteboard.js enc(), typed text as items) */

@@ -1,0 +1,20 @@
+// node tools/store-fixtures/make-sleep-deck.js: the sample talk's slides for the store screenshots (PSYC 1010 Group Presentation,
+// "How Sleep Shapes Memory"), five 16:9 slides as a PDF (sleep-deck.pdf), uploaded in Rehearse like a student's own slides
+const path = require("path"), {chromium} = require("playwright");
+const OUT = path.join(__dirname, "sleep-deck.pdf");
+const font = `font-family:"Avenir Next","Segoe UI",system-ui,sans-serif`;
+const slide = (bg, inner) => `<section style="width:1280px;height:720px;position:relative;overflow:hidden;background:${bg};page-break-after:always;${font}">${inner}</section>`;
+const moon = `<svg width="260" height="260" viewBox="0 0 100 100" style="position:absolute;right:110px;top:150px"><path d="M62 10A40 40 0 1 0 90 66 32 32 0 1 1 62 10Z" fill="#FFE08A"/><circle cx="20" cy="18" r="2" fill="#fff"/><circle cx="8" cy="50" r="1.5" fill="#fff"/><circle cx="34" cy="86" r="1.6" fill="#fff"/></svg>`;
+const title = (t, s) => `<div style="position:absolute;left:96px;top:96px;right:96px"><div style="font-size:26px;font-weight:700;letter-spacing:.14em;color:#3B6FE0;text-transform:uppercase">${s}</div><div style="font-size:58px;font-weight:800;color:#13234A;margin-top:12px;line-height:1.1">${t}</div></div>`;
+const bullets = (items, top = 300) => `<ul style="position:absolute;left:96px;top:${top}px;right:96px;margin:0;padding:0;list-style:none">${items.map(x => `<li style="font-size:34px;color:#2A3858;margin:0 0 26px;padding-left:46px;position:relative"><span style="position:absolute;left:0;top:14px;width:20px;height:20px;border-radius:50%;background:#3B6FE0"></span>${x}</li>`).join("")}</ul>`;
+const bar = (label, w, col) => `<div style="display:flex;align-items:center;gap:22px;margin:0 0 22px"><div style="width:190px;font-size:28px;color:#2A3858;font-weight:600">${label}</div><div style="height:46px;width:${w}px;border-radius:12px;background:${col}"></div></div>`;
+const html = `<!doctype html><html><head><style>@page{size:1280px 720px;margin:0}body{margin:0}</style></head><body>
+${slide("linear-gradient(135deg,#13234A,#2B4C9B)", `${moon}<div style="position:absolute;left:96px;top:210px;width:760px"><div style="font-size:28px;font-weight:700;letter-spacing:.14em;color:#9DBBFF">PSYC 1010 · GROUP PRESENTATION</div>
+  <div style="font-size:84px;font-weight:800;color:#fff;line-height:1.02;margin-top:18px">How Sleep Shapes Memory</div><div style="font-size:30px;color:#C9D6F5;margin-top:30px">Maya, Jordan, Priya and Sam</div></div>`)}
+${slide("#F5F8FF", title("A night of sleep, in cycles", "What happens while we sleep") + `<div style="position:absolute;left:96px;top:300px">${bar("Light sleep", 620, "#9DBBFF")}${bar("Deep sleep", 380, "#3B6FE0")}${bar("REM sleep", 300, "#7A5AE0")}${bar("Awake", 60, "#F2994A")}</div>
+  <div style="position:absolute;right:96px;bottom:80px;font-size:24px;color:#5A6A86">4–6 cycles of about 90 minutes a night</div>`)}
+${slide("#F5F8FF", title("Sleep turns today into tomorrow's memory", "Consolidation") + bullets(["Deep sleep replays what you learned and files it away", "REM sleep links new ideas to what you already know", "Pulling an all-nighter skips both steps"]))}
+${slide("#F5F8FF", title("Study smarter, then sleep", "What this means for students") + bullets(["Review a little each day instead of cramming", "Sleep the night after you learn something new", "Quiz yourself in the morning: it sticks better"]))}
+${slide("linear-gradient(135deg,#13234A,#2B4C9B)", `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff"><div style="font-size:96px;font-weight:800">Questions?</div><div style="font-size:30px;color:#C9D6F5;margin-top:20px">Thanks for listening</div></div>`)}
+</body></html>`;
+(async () => { const b = await chromium.launch(); const p = await b.newPage(); await p.setContent(html); await p.pdf({path: OUT, width: "1280px", height: "720px", printBackground: true}); await b.close(); console.log("wrote", OUT); })();
