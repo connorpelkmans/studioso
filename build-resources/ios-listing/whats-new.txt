@@ -1,6 +1,16 @@
-• Meet Rubi the eraser, now in the free companion set
-• Signature Sets for your companion in the Style Shop: holidays, seasons, nature and more
-• Starter AI: try Studyboard AI Pro free for your first 2 months
+A big update with a month of new features:
+
+• Do This Next is smarter: it weighs tonight's homework against exam study and tells you what to start now
+• Teach It Back: explain a topic and get checked, with 3 to 30 questions from what's on your exam
+• Exam readiness: a Quick Check, a forecast of where you'll land and study sessions you can start in a tap
+• Practice presentations: a live timer, your phone as the microphone, and group rehearsals with a shared speaker plan
+• Writing Studio walks your paper through Research, Outline, Draft, Check and Submit, with a Citations tab
+• Two-way sync with Apple Calendar on iPhone and iPad, plus linked calendars from Google, Outlook and more
+• Term Recap: your term in a Wrapped-style story you can share with friends
+• Course pages show your teaching team, class times and room at a glance
 • Smarter time estimates, with Hours Needed shown as a range
-• PDF editor: keeps your PDF's fonts and spacing, Shrink to Fit, and a cleaner phone and tablet layout
-• Many smaller fixes and polish
+• Quick add understands course nicknames and initials
+• PDF editor keeps your PDF's fonts and spacing, with Shrink to Fit
+• Meet Rubi the eraser in the free companions, plus Signature Sets and new patterns in the Style Shop
+• Starter AI: try Studyboard AI Pro free for your first 2 months
+• Hundreds of smaller fixes and improvements
