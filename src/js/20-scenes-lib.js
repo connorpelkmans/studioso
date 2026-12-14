@@ -14189,7 +14189,7 @@ var pointgrey_C = {
     refl: 'rgba(48,82,104,0.2)', wave: 'rgba(255,255,255,0.34)', glit: 'rgba(255,253,236,0.95)',
     hull: '#29303D', hullRed: '#A2392E', white: '#F2F0EA', boxO: '#D8723A', boxB: '#3E6EA2', boxT: '#4A988C',
     fir: '#2A4839', firLit: 'rgba(160,200,120,0.2)', lawnFar: '#7DA857', lawn: '#8BB761', grass: 'rgba(40,82,22,0.2)', curb: '#C8BEAC', path: '#DED6C5', pathLine: 'rgba(120,104,84,0.3)',
-    bush: '#3E6A37', rose: '#C8323A', flagW: '#FFFFFF', pole: '#3A3F48',
+    bush: '#3E6A37', rose: '#C8323A', pink: '#EA7898', yellow: '#F2C94C', flagW: '#FFFFFF', pole: '#3A3F48',
     conc: '#CFCAC0', glass: '#9CBFD5', zinc: '#A6B0BA', slate: '#5A6370', stone: '#CDC5B3', win: '#3D4D61', winLit: '#3D4D61', glassD: '#7EA2BE', lead: 'rgba(200,214,226,0.35)',
     ivy: '#4C7838', ivyLit: '#79A44F', deep: '#5C5447', LO: 'rgba(60,46,28,0.15)', LO2: 'rgba(30,24,16,0.3)', HI: 'rgba(255,255,248,0.3)', trace: '#E8E2D3',
     fStone: '#C9C0AC', fConc: '#E2DDD2', fGlass: '#8FB4CC', fDark: '#3A4A5E', fLit: '#3A4A5E', fLO: 'rgba(60,46,28,0.16)', fHI: 'rgba(255,255,248,0.4)',
@@ -14205,7 +14205,7 @@ var pointgrey_C = {
     refl: 'rgba(120,150,230,0.07)', wave: 'rgba(160,190,255,0.14)', glit: 'rgba(255,244,210,0.8)',
     hull: '#141A26', hullRed: '#3E1A1E', white: '#4E5466', boxO: '#5A3A2A', boxB: '#24304E', boxT: '#1E3A3C',
     fir: '#0B1818', firLit: 'rgba(110,140,210,0.07)', lawnFar: '#1D3626', lawn: '#22402C', grass: 'rgba(0,10,4,0.3)', curb: '#3A3E4A', path: '#484C5A', pathLine: 'rgba(10,10,20,0.4)',
-    bush: '#13261A', rose: '#7A2A34', flagW: '#C8C8D0', pole: '#14171F',
+    bush: '#13261A', rose: '#7A2A34', pink: '#7A3A52', yellow: '#8A7232', flagW: '#C8C8D0', pole: '#14171F',
     conc: '#555966', glass: '#253A5E', zinc: '#3C4454', slate: '#1A1D26', stone: '#5A5764', win: '#252B40', winLit: '#F2B866', glassD: '#1B2B48', lead: 'rgba(60,40,20,0.35)',
     ivy: '#1A2C22', ivyLit: '#2A4232', deep: '#232129', LO: 'rgba(0,0,12,0.2)', LO2: 'rgba(0,0,10,0.34)', HI: 'rgba(170,180,230,0.1)', trace: '#74707E',
     fStone: '#55525E', fConc: '#62656F', fGlass: '#24385A', fDark: '#20263A', fLit: '#F2B866', fLO: 'rgba(0,0,12,0.22)', fHI: 'rgba(170,180,230,0.12)',
@@ -14298,7 +14298,7 @@ SCENES.pointgrey = function (W, H, dk, rnd) {
   pointgrey_paint(bg, R);
 
   // ---- the campus (mid): the cliff-top firs, the lawns and the mall, the rose-garden lookout, the buildings
-  var M = [], m = {fir: '', firLit: '', lawnFar: '', lawn: '', grass: '', curb: '', path: '', bush: '', rose: '', flagW: '', conc: '', glass: '', zinc: '', slate: '', stone: '',
+  var M = [], m = {fir: '', firLit: '', lawnFar: '', lawn: '', grass: '', curb: '', path: '', bush: '', rose: '', pink: '', yellow: '', flagW: '', conc: '', glass: '', zinc: '', slate: '', stone: '',
     win: '', winLit: '', glassD: '', lead: '', ivy: '', ivyLit: '', deep: '', LO: '', LO2: '', HI: '', trace: ''};
   // Douglas firs along the cliff edge, the view left open down the mall
   for (x = -10; x < W + 10; x += (ph ? 12 : 17) * S * (0.6 + rnd() * 0.7)) { var dc = Math.abs(x - cx); if (dc < W * (ph ? 0.15 : 0.12)) continue;
@@ -14311,32 +14311,73 @@ SCENES.pointgrey = function (W, H, dk, rnd) {
   for (k = 0; k < (ph ? 500 : 1200); k++) { var gdp = Math.pow(rnd(), 0.6), gyy = yOf(gdp), gxx = rnd() * W; if (Math.abs(gxx - cx) < hw(gyy) + 4) continue; var gs = (0.5 + gdp * 2.4) * S;
     m.grass += pointgrey_pg([[gxx - gs * 0.6, gyy], [gxx - gs * 0.2, gyy - gs * 1.6], [gxx, gyy - gs * 0.4], [gxx + gs * 0.3, gyy - gs * 1.9], [gxx + gs * 0.6, gyy]]); }
   // the mall: curbs, paving, joints, and a path across to the library
-  m.curb += pointgrey_pg([[cx - hw(gy) - 3, gy], [cx + hw(gy) + 3, gy], [cx + hw(H + 30) * 1.06, H + 30], [cx - hw(H + 30) * 1.06, H + 30]]);
-  m.path += pointgrey_pg([[cx - hw(gy), gy], [cx + hw(gy), gy], [cx + hw(H + 30), H + 30], [cx - hw(H + 30), H + 30]]);
+  // two walks either side of a lawn median, as the real mall runs
+  var mw = function (yy) { return hw(yy) * 0.36; }, Y1 = H + 30;
+  [-1, 1].forEach(function (sd) {
+    m.curb += pointgrey_pg([[cx + sd * (mw(gy) - 1.5), gy], [cx + sd * (hw(gy) + 3), gy], [cx + sd * hw(Y1) * 1.06, Y1], [cx + sd * mw(Y1) * 0.94, Y1]]);
+    m.path += pointgrey_pg([[cx + sd * mw(gy), gy], [cx + sd * hw(gy), gy], [cx + sd * hw(Y1), Y1], [cx + sd * mw(Y1), Y1]]); });
   var lbT = ph ? 0.11 : 0.1, lbY = yOf(lbT), lx = ph ? W * 0.78 : W * 0.77, lu = (ph ? 0.72 : 1) * S;
   var xpY = yOf(lbT + 0.012), xpH = yOf(lbT + (ph ? 0.03 : 0.05)) - xpY;
   m.curb += pointgrey_pg([[cx + hw(xpY), xpY - 1.5], [lx - 26 * lu, xpY - 1.5], [lx - 34 * lu, xpY + xpH + 1.5], [cx + hw(xpY + xpH), xpY + xpH + 1.5]]);
   m.path += pointgrey_pg([[cx + hw(xpY) - 2, xpY], [lx - 24 * lu, xpY], [lx - 32 * lu, xpY + xpH], [cx + hw(xpY + xpH) - 2, xpY + xpH]]);
-  var pl = ''; for (k = 1; k < 34; k++) { var yy = yOf(1 / (1 + k * 0.26)); pl += seg(cx - hw(yy), yy, cx + hw(yy), yy); }
-  for (k = -2; k <= 2; k++) pl += seg(cx + k * W * 0.0035, gy, cx + k * hw(H + 30) * 0.42, H + 30);
+  var pl = ''; for (k = 1; k < 34; k++) { var yy = yOf(1 / (1 + k * 0.26)); pl += seg(cx - hw(yy), yy, cx - mw(yy), yy) + seg(cx + mw(yy), yy, cx + hw(yy), yy); }
+  [-1, 1].forEach(function (sd) { pl += seg(cx + sd * (mw(gy) + hw(gy)) / 2, gy, cx + sd * (mw(Y1) + hw(Y1)) / 2, Y1); });
   stk(mid, 's', pl, C.pathLine, 1);
   // the crossing: a path at right angles to the mall, through a round paved plaza with the fountain in its middle
   var tf = ph ? 0.36 : 0.4, fy = yOf(tf), frx = hw(fy) * 1.25, fry = frx * 0.24, cy0 = yOf(tf - (ph ? 0.025 : 0.03)), cy1 = yOf(tf + (ph ? 0.03 : 0.035));
-  m.curb += pointgrey_r(-20, cy0 - 2, W + 40, cy1 - cy0 + 4) + pointgrey_e(cx, fy + fry * 0.2, frx * 1.75 + 3, fry * 2 + 2);
-  m.path += pointgrey_r(-20, cy0, W + 40, cy1 - cy0) + pointgrey_e(cx, fy + fry * 0.2, frx * 1.75, fry * 2);
-  var cpl = seg(-20, (cy0 + cy1) / 2, W + 20, (cy0 + cy1) / 2);
-  for (k = -14; k <= 14; k++) { var jx = cx + k * W * 0.045, xa = cx + (jx - cx) * (cy0 - gy) / (fy - gy), xb = cx + (jx - cx) * (cy1 - gy) / (fy - gy); if (Math.abs(jx - cx) > frx * 1.6) cpl += seg(xa, cy0, xb, cy1); }
+  var cm0 = cy0 + (cy1 - cy0) * 0.34, cm1 = cy0 + (cy1 - cy0) * 0.64;
+  m.curb += pointgrey_r(-20, cy0 - 2, W + 40, cm0 - cy0 + 3.5) + pointgrey_r(-20, cm1 - 1.5, W + 40, cy1 - cm1 + 3.5) + pointgrey_e(cx, fy + fry * 0.2, frx * 1.75 + 3, fry * 2 + 2);
+  m.path += pointgrey_r(-20, cy0, W + 40, cm0 - cy0) + pointgrey_r(-20, cm1, W + 40, cy1 - cm1) + pointgrey_e(cx, fy + fry * 0.2, frx * 1.75, fry * 2);
+  var cpl = '';
+  for (k = -28; k <= 28; k++) { var jx = cx + k * W * 0.0225, jxa = function (yy) { return cx + (jx - cx) * (yy - gy) / (fy - gy); }; if (Math.abs(jx - cx) > frx * 1.6) cpl += seg(jxa(cy0), cy0, jxa(cm0), cm0) + seg(jxa(cm1), cm1, jxa(cy1), cy1); }
   cpl += 'M' + PT(cx - frx * 1.5, fy + fry * 0.2) + ' a' + n1(frx * 1.5) + ' ' + n1(fry * 1.7) + ' 0 1 1 ' + n1(frx * 3) + ' 0 a' + n1(frx * 1.5) + ' ' + n1(fry * 1.7) + ' 0 1 1 ' + n1(-frx * 3) + ' 0 ';
   stk(mid, 's', cpl, C.pathLine, 1);
-  // the lookout at the end of the mall: a paved half-circle behind a balustrade, rose beds either side, the flagpole
-  var lr = W * (ph ? 0.12 : 0.065), lry = H * 0.012, bal = '';
-  m.curb += pointgrey_e(cx, gy + 1, lr, lry);
-  for (k = 0; k <= 24; k++) { var a = Math.PI + k / 24 * Math.PI, bx = cx + Math.cos(a) * lr, by = gy + 1 + Math.sin(a) * lry; bal += pointgrey_r(bx - 0.5 * S, by - 4 * S, 1 * S, 4 * S); }
-  m.curb += bal + pointgrey_pg([[cx - lr, gy + 1 - 4 * S], [cx - lr * 0.7, gy + 1 - lry * 0.7 - 4.5 * S], [cx, gy + 1 - lry - 4.5 * S], [cx + lr * 0.7, gy + 1 - lry * 0.7 - 4.5 * S], [cx + lr, gy + 1 - 4 * S], [cx + lr, gy + 1 - 3 * S], [cx + lr * 0.7, gy + 1 - lry * 0.7 - 3.5 * S], [cx, gy + 1 - lry - 3.5 * S], [cx - lr * 0.7, gy + 1 - lry * 0.7 - 3.5 * S], [cx - lr, gy + 1 - 3 * S]]);
-  [-1, 1].forEach(function (sd) { for (k = 0; k < 9; k++) { var rx = cx + sd * (lr + 6 * S + k * 5.5 * S), ry2 = gy + 2 + (k % 2) * 1.5 * S; m.bush += pointgrey_e(rx, ry2, 5 * S, 3.4 * S);
-    for (q = 0; q < 3; q++) m.rose += pointgrey_c(rx + (rnd() - 0.5) * 7 * S, ry2 - 1 - rnd() * 3 * S, 0.9 * S); } });
-  var fpH = H * (ph ? 0.085 : 0.1), flag = {x: cx + 1, y: gy - fpH + 2, w: 18 * S, h: 9 * S};
-  stk(mid, 't', seg(cx, gy + 1, cx, gy - fpH) + pointgrey_c(cx, gy - fpH - 1, 1.2), C.pole, 1.6);
+  // the flagpole plaza at the end of the mall: a round paved circle with ring and radial joints, a stepped plinth and the flagpole,
+  // a stone balustrade on its far side with piers and caps; beyond it the rose garden's white pergolas hung with climbing roses,
+  // the view left open on the axis; formal hedged rose beds either side of the circle
+  var lr = W * (ph ? 0.13 : 0.075), lry = H * (ph ? 0.014 : 0.016), pcy = gy + lry * 0.55, rq = S * (ph ? 0.85 : 1);
+  var yRail = function (x) { var f = (x - cx) / lr; return pcy - lry * Math.sqrt(Math.max(0, 1 - f * f)) - 5 * rq; };
+  m.curb += pointgrey_e(cx, pcy, lr + 3, lry + 1.5);
+  m.path += pointgrey_e(cx, pcy, lr, lry);
+  var ppl = '';
+  [0.28, 0.55, 0.82].forEach(function (f) { ppl += 'M' + PT(cx - lr * f, pcy) + ' a' + n1(lr * f) + ' ' + n1(lry * f) + ' 0 1 1 ' + n1(lr * f * 2) + ' 0 a' + n1(lr * f) + ' ' + n1(lry * f) + ' 0 1 1 ' + n1(-lr * f * 2) + ' 0 '; });
+  for (k = 0; k < 24; k++) { var ra = k / 24 * Math.PI * 2; ppl += seg(cx + Math.cos(ra) * lr * 0.28, pcy + Math.sin(ra) * lry * 0.28, cx + Math.cos(ra) * lr, pcy + Math.sin(ra) * lry); }
+  stk(mid, 's', ppl, C.pathLine, 1);
+  // the balustrade along the far half of the circle: balusters, piers with caps, a top rail and a coping
+  var bal = '', piers = '';
+  for (k = 0; k <= 40; k++) { var a = Math.PI + k / 40 * Math.PI, bx = cx + Math.cos(a) * lr, by = pcy + Math.sin(a) * lry;
+    if (k % 5 === 0) { piers += pointgrey_r(bx - 1.3 * rq, by - 6.4 * rq, 2.6 * rq, 6.4 * rq) + pointgrey_r(bx - 1.8 * rq, by - 7.2 * rq, 3.6 * rq, 1 * rq); m.LO += pointgrey_r(bx + 0.4 * rq, by - 6.4 * rq, 0.9 * rq, 6.4 * rq); }
+    else bal += pointgrey_pg([[bx - 0.5 * rq, by], [bx - 0.7 * rq, by - 1.2 * rq], [bx - 0.35 * rq, by - 2.6 * rq], [bx - 0.55 * rq, by - 4 * rq], [bx + 0.55 * rq, by - 4 * rq], [bx + 0.35 * rq, by - 2.6 * rq], [bx + 0.7 * rq, by - 1.2 * rq], [bx + 0.5 * rq, by]]); }
+  var rail = []; for (k = 0; k <= 30; k++) { var a2 = Math.PI + k / 30 * Math.PI; rail.push([cx + Math.cos(a2) * lr, pcy + Math.sin(a2) * lry - 5.2 * rq]); }
+  var railB = rail.slice().reverse().map(function (p2) { return [p2[0], p2[1] + 1.3 * rq]; });
+  m.trace += bal + piers + pointgrey_pg(rail.concat(railB));
+  m.LO += pointgrey_pg(rail.map(function (p2) { return [p2[0], p2[1] + 1.3 * rq]; }).concat(rail.slice().reverse().map(function (p2) { return [p2[0], p2[1] + 1.9 * rq]; })));
+  // the rose garden behind it: rose bushes showing over the rail, two pergolas with climbing roses, the axis open
+  var gb = '', gw2 = '', gred = '', gpink = '', gyel = '';
+  var roses = function (x, y, r, n) { for (var j = 0; j < n; j++) { var px = x + (rnd() - 0.5) * r * 2, py = y + (rnd() - 0.6) * r, rr = (0.7 + rnd() * 0.5) * rq, c = rnd(); if (c < 0.35) gred += pointgrey_c(px, py, rr); else if (c < 0.65) gpink += pointgrey_c(px, py, rr); else if (c < 0.85) gyel += pointgrey_c(px, py, rr); else gw2 += pointgrey_c(px, py, rr); } };
+  for (x = cx - lr * 0.98; x < cx + lr * 0.98; x += 3.2 * rq) { if (Math.abs(x - cx) < lr * 0.1) continue; var ry0 = yRail(x); gb += pointgrey_e(x, ry0 + 0.6 * rq, 2.4 * rq, 2.2 * rq); roses(x, ry0 - 0.6 * rq, 2 * rq, 2); }
+  [-1, 1].forEach(function (sd) { var xa = cx + sd * lr * 0.26, xb = cx + sd * lr * 1.05, top = gy - (ph ? 16 : 19) * rq, x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), np = Math.round((x1 - x0) / (6 * rq));
+    for (k = 0; k <= np; k++) { var px = x0 + (x1 - x0) * k / np, pb = Math.abs(px - cx) < lr ? yRail(px) : gy; gw2 += pointgrey_r(px - 0.6 * rq, top, 1.2 * rq, pb - top); m.LO += pointgrey_r(px + 0.2 * rq, top + 1.6 * rq, 0.4 * rq, pb - top - 1.6 * rq); }
+    gw2 += pointgrey_r(x0 - 2 * rq, top - 0.4 * rq, x1 - x0 + 4 * rq, 1.4 * rq) + pointgrey_r(x0 - 2 * rq, top + 1.6 * rq, x1 - x0 + 4 * rq, 0.8 * rq);
+    for (var rx3 = x0 - 1.5 * rq; rx3 <= x1 + 1.5 * rq; rx3 += 2.2 * rq) gw2 += pointgrey_r(rx3 - 0.3 * rq, top - 1.6 * rq, 0.6 * rq, 1.4 * rq);
+    m.LO += pointgrey_r(x0 - 2 * rq, top + 1 * rq, x1 - x0 + 4 * rq, 0.6 * rq);
+    // the climbing roses: leaves along the beams and down the posts, flowers in them
+    for (k = 0; k < np * 3; k++) { var lx2 = x0 + rnd() * (x1 - x0), ly2 = top + (rnd() < 0.7 ? rnd() * 2.5 * rq : rnd() * 9 * rq); gb += pointgrey_c(lx2, ly2, (1 + rnd() * 1.1) * rq); if (rnd() < 0.6) roses(lx2, ly2, 1.4 * rq, 1); }
+    // hedged rose beds on the lawn beside the circle
+    for (var bi = 0; bi < 2; bi++) { var bx0 = cx + sd * (lr + (6 + bi * 22) * rq), bx1 = bx0 + sd * 18 * rq, by0 = gy + 1 + bi * 0.5 * rq, by1 = by0 + (ph ? 4 : 5) * rq;
+      var L2 = Math.min(bx0, bx1), R2 = Math.max(bx0, bx1);
+      m.LO += pointgrey_r(L2 + 1 * rq, by1, R2 - L2, 1 * rq);
+      gb += pointgrey_r(L2, by0, R2 - L2, by1 - by0);
+      for (k = 0; k < 7; k++) { var fx = L2 + (R2 - L2) * (k + 0.5) / 7; gb += pointgrey_e(fx, by0, 1.6 * rq, 1.8 * rq); roses(fx, by0 - 0.5 * rq, 1.6 * rq, 2); } } });
+  m.bush += gb; m.flagW += gw2; m.rose += gred; m.pink += gpink; m.yellow += gyel;
+  // the flagpole on a two-step plinth: a tapered pole with a gold ball, the flag
+  var fpH = H * (ph ? 0.09 : 0.11), fbx = cx, fby = pcy - lry * 0.05, flag = {x: cx + 1.2 * rq, y: gy - fpH + 3 * rq, w: 24 * S, h: 12 * S};
+  m.trace += pointgrey_e(fbx, fby, 9 * rq, 2.4 * rq) + pointgrey_r(fbx - 9 * rq, fby - 1.6 * rq, 18 * rq, 1.6 * rq) + pointgrey_e(fbx, fby - 1.6 * rq, 9 * rq, 2.4 * rq)
+    + pointgrey_e(fbx, fby - 2 * rq, 5.5 * rq, 1.5 * rq) + pointgrey_r(fbx - 5.5 * rq, fby - 3.6 * rq, 11 * rq, 1.6 * rq) + pointgrey_e(fbx, fby - 3.6 * rq, 5.5 * rq, 1.5 * rq);
+  m.LO += pointgrey_pg([[fbx + 2 * rq, fby + 2.2 * rq], [fbx + 9 * rq, fby], [fbx + 9 * rq, fby - 1.6 * rq], [fbx + 4 * rq, fby + 0.8 * rq]]) + pointgrey_r(fbx + 3 * rq, fby - 3.6 * rq, 2.5 * rq, 1.6 * rq);
+  m.trace += pointgrey_pg([[cx - 1.1 * rq, fby - 3.6 * rq], [cx + 1.1 * rq, fby - 3.6 * rq], [cx + 0.55 * rq, gy - fpH], [cx - 0.55 * rq, gy - fpH]]);
+  m.LO += pointgrey_pg([[cx + 0.2 * rq, fby - 3.6 * rq], [cx + 1.1 * rq, fby - 3.6 * rq], [cx + 0.55 * rq, gy - fpH], [cx + 0.25 * rq, gy - fpH]]);
+  m.yellow += pointgrey_c(cx, gy - fpH - 1.2 * rq, 1.5 * rq);
   if (!ANIM) { m.rose += pointgrey_r(flag.x, flag.y, flag.w * 0.25, flag.h) + pointgrey_r(flag.x + flag.w * 0.75, flag.y, flag.w * 0.25, flag.h);
     m.flagW += pointgrey_r(flag.x + flag.w * 0.25, flag.y, flag.w * 0.5, flag.h);
     m.rose += pointgrey_pg([[flag.x + flag.w * 0.5, flag.y + flag.h * 0.16], [flag.x + flag.w * 0.56, flag.y + flag.h * 0.4], [flag.x + flag.w * 0.64, flag.y + flag.h * 0.36], [flag.x + flag.w * 0.6, flag.y + flag.h * 0.62], [flag.x + flag.w * 0.51, flag.y + flag.h * 0.6], [flag.x + flag.w * 0.51, flag.y + flag.h * 0.82], [flag.x + flag.w * 0.49, flag.y + flag.h * 0.82], [flag.x + flag.w * 0.49, flag.y + flag.h * 0.6], [flag.x + flag.w * 0.4, flag.y + flag.h * 0.62], [flag.x + flag.w * 0.36, flag.y + flag.h * 0.36], [flag.x + flag.w * 0.44, flag.y + flag.h * 0.4]]); }
@@ -14352,9 +14393,9 @@ SCENES.pointgrey = function (W, H, dk, rnd) {
   var F = {stone: '', tex: '', conc: '', glass: '', dark: '', lit: '', LO: '', HI: ''}, fbY = yOf(tf - (ph ? 0.035 : 0.042)), fbH = (H - gy) * (ph ? 0.2 : 0.3);
   var nlib = pointgrey_newLib(F, ph ? -W * 0.2 : -W * 0.04, ph ? W * 0.2 : W * 0.235, fbY, fbH, -1, dk, wins, rnd);
   var ohall = pointgrey_oldHall(F, ph ? W * 0.84 : W * 0.765, ph ? W * 1.3 : W * 1.05, fbY, fbH, 1, dk, wins, rnd);
-  M.push([m.fir, C.fir], [m.firLit, C.firLit], [m.lawnFar, C.lawnFar], [m.lawn, C.lawn], [m.grass, C.grass], [m.curb, C.curb], [m.path, C.path], [m.bush, C.bush], [m.flagW, C.flagW], [m.rose, C.rose],
-    [m.conc, C.conc], [m.glass, C.glass], [m.zinc, C.zinc], [m.slate, C.slate], [m.stone, C.stone], [m.win, C.win], [m.winLit, C.winLit], [m.glassD, C.glassD],
-    [m.ivy, C.ivy], [m.ivyLit, C.ivyLit], [m.deep, C.deep], [m.LO + m.LO2, C.LO], [m.HI + m.lead, C.HI], [m.trace, C.trace],
+  M.push([m.fir, C.fir], [m.lawnFar, C.lawnFar], [m.lawn, C.lawn], [m.grass, C.grass], [m.curb, C.curb], [m.path, C.path], [m.bush, C.bush], [m.flagW, C.flagW], [m.rose, C.rose], [m.pink, C.pink], [m.yellow, C.yellow],
+    [m.conc, C.conc], [m.glass, C.glass], [m.zinc, C.zinc], [m.slate, C.slate], [m.stone, C.stone], [m.win, C.win], [m.winLit, C.winLit],
+    [m.ivy, C.ivy], [m.deep, C.deep], [m.LO + m.LO2 + m.glassD, C.LO], [m.HI + m.lead + m.ivyLit, C.HI], [m.trace, C.trace],
     [F.stone, C.fStone], [F.tex, C.fLO], [F.conc, C.fConc], [F.glass, C.fGlass], [F.dark, C.fDark], [F.lit, C.fLit], [F.LO, C.fLO], [F.HI, C.fHI]);
   pointgrey_paint(mid, M);
 
@@ -14382,7 +14423,7 @@ SCENES.pointgrey = function (W, H, dk, rnd) {
   var oN = {trunk: '', tdark: '', crown: '', lite: '', dark: '', gold: ''}, oF = {trunk: '', tdark: '', crown: '', lite: '', dark: '', gold: ''}, oaks = [], lamps = [];
   var rowT = []; for (k = 0; k < 15; k++) { var tz = 1 / (1 + (k + (ph ? 0.9 : 0.75)) * 0.55); if (tz > 0.04) rowT.push(tz); }
   rowT.forEach(function (t, j) { [-1, 1].forEach(function (sd) { var yy = yOf(t), off = hw(yy) + W * (ph ? 0.06 : 0.04) * t + 8 * t, xx = cx + sd * off, s = (ph ? 140 : 200) * S * t;
-    if ((t < (ph ? 0.3 : 0.32) && t > 0.07) || Math.abs(t - tf) < 0.05) return;      // the buildings stand here, and the crossing
+    if (yy > cy0 - (cy1 - cy0) * 0.3 && yy < cy1 + (cy1 - cy0) * 0.5) return;      // not in the crossing
     var o2 = t > 0.42 ? oN : oF; oaks.push(pointgrey_oak(xx, yy, s, rnd, o2, t < 0.3));
     n.shadow += pointgrey_e(xx + sd * s * 0.1 + s * 0.12, yy + 1, s * 0.5, s * 0.075);
     var ly = yOf(t * 0.88); lamps.push(pointgrey_lamp(cx + sd * (hw(ly) + 3 * t), ly, (ph ? 70 : 95) * S * t * 0.88, sd, n));
@@ -14391,6 +14432,18 @@ SCENES.pointgrey = function (W, H, dk, rnd) {
       n.shadow += pointgrey_e(bxx, byy + 1, 24 * bs, 3 * bs);
       n.wood += pointgrey_r(bxx - 22 * bs, byy - 12 * bs, 44 * bs, 3 * bs) + pointgrey_r(bxx - 22 * bs, byy - 20 * bs, 44 * bs, 2.6 * bs) + pointgrey_r(bxx - 22 * bs, byy - 24.5 * bs, 44 * bs, 2.6 * bs);
       n.post += pointgrey_r(bxx - 20 * bs, byy - 12 * bs, 2.2 * bs, 12 * bs) + pointgrey_r(bxx + 18 * bs, byy - 12 * bs, 2.2 * bs, 12 * bs) + pointgrey_r(bxx - 20 * bs + sd * 1.5 * bs, byy - 25 * bs, 2 * bs, 13 * bs) + pointgrey_r(bxx + 18 * bs + sd * 1.5 * bs, byy - 25 * bs, 2 * bs, 13 * bs); } }); });
+  // at the flagpole plaza: lamps either side of its mouth, benches round its edge, urns of flowers on the balustrade's ends
+  var pmY = pcy + lry * 1.15;
+  [-1, 1].forEach(function (sd) { lamps.push(pointgrey_lamp(cx + sd * (hw(pmY) + 4 * rq), pmY, 30 * rq, sd, n));
+    [0.62, 0.86].forEach(function (f) { var a = Math.PI / 2 - sd * f * 1.1, bxx = cx + Math.cos(a) * lr * 0.93, byy = pcy + Math.sin(a) * lry * 0.93 - lry * 0.15, bs = rq * 0.42;
+      if (Math.abs(bxx - cx) < hw(byy) + 6 * rq) return;
+      n.shadow += pointgrey_e(bxx, byy + 0.5, 20 * bs, 2.4 * bs);
+      n.wood += pointgrey_r(bxx - 18 * bs, byy - 10 * bs, 36 * bs, 2.6 * bs) + pointgrey_r(bxx - 18 * bs, byy - 17 * bs, 36 * bs, 2.2 * bs) + pointgrey_r(bxx - 18 * bs, byy - 21 * bs, 36 * bs, 2.2 * bs);
+      n.post += pointgrey_r(bxx - 16 * bs, byy - 10 * bs, 2 * bs, 10 * bs) + pointgrey_r(bxx + 14 * bs, byy - 10 * bs, 2 * bs, 10 * bs); });
+    var ux = cx + sd * lr, uy = pcy - 7.2 * rq;
+    n.fstone += pointgrey_pg([[ux - 1.2 * rq, uy], [ux - 2.2 * rq, uy - 2.4 * rq], [ux - 1.6 * rq, uy - 3 * rq], [ux + 1.6 * rq, uy - 3 * rq], [ux + 2.2 * rq, uy - 2.4 * rq], [ux + 1.2 * rq, uy]]);
+    n.bush2 += pointgrey_e(ux, uy - 3.4 * rq, 2.6 * rq, 1.8 * rq);
+    for (k = 0; k < 5; k++) n.rose2 += pointgrey_c(ux + (rnd() - 0.5) * 4.4 * rq, uy - 3.6 * rq - rnd() * 1.6 * rq, 0.6 * rq); });
   // fallen leaves on the grass round each oak, and blown along the edges of the mall
   oaks.forEach(function (o3, j) { var cnt = Math.round(o3[2] / 3.5); for (k = 0; k < cnt; k++) { var a = hash(j * 31 + k) * 6.28, d = o3[2] * (0.3 + hash(j * 17 + k) * 1.3), fx = o3[0] + Math.cos(a) * d * 1.4, fy2 = o3[1] + o3[2] * 1.62 + Math.sin(a) * d * 0.2, r2 = Math.max(0.7, o3[2] * 0.03);
     if (Math.abs(fx - cx) > hw(fy2) - 2 || hash(j + k * 3) < 0.25) { var leaf = pointgrey_pg([[fx - r2 * 1.4, fy2], [fx - r2 * 0.4, fy2 - r2 * 0.7], [fx + r2 * 1.4, fy2 - r2 * 0.2], [fx + r2 * 0.3, fy2 + r2 * 0.6]]); if (hash(j * 7 + k) < 0.6) n.leafA += leaf; else n.leafB += leaf; } } });
