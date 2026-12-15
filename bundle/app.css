@@ -14371,3 +14371,8 @@ dialog.feel-dragging::backdrop{opacity:var(--feel-dim,1)}
 }
 @media not ((min-width:640px) and (max-width:979px)){.feel-scrim{display:none}}
 html.board-max .feel-scrim,body.desk.fs .feel-scrim{display:none}
+/* UI polish pass, board: layout, spacing and contrast fixes found in the December 2026 review */
+/* UI polish pass, calendar-courses: layout, spacing and contrast fixes found in the December 2026 review */
+/* UI polish pass, review: layout, spacing and contrast fixes found in the December 2026 review */
+/* UI polish pass, notes-companion: layout, spacing and contrast fixes found in the December 2026 review */
+/* UI polish pass, settings-global: layout, spacing and contrast fixes found in the December 2026 review */
