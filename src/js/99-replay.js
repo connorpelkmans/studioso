@@ -592,6 +592,7 @@ var SBREPLAY = null;
     });
     pill();
     if (RB.fid) { rbTick(); if (!tick) status(); }
+    if (SS.lid) ssTick();
   }
   function pill(){
     let p = document.getElementById("rpPill");
@@ -804,7 +805,7 @@ var SBREPLAY = null;
       if (k === "file" && !r.none) return slideRow(f, x, r, i);
       return `<li class="rp-line${r.t == null ? " untimed" : ""}${k === "file" ? " page" : ""}"${r.t != null ? ` data-rp-t="${Math.round(r.t)}"` : ""}>${chip(fid, r.t, r.how, label.slice(0, 60))}<span class="rp-txt">${k === "file" ? `<b>${esc(r.label)}</b> ` : ""}${esc(k === "note" ? r.shown || r.s : r.s.replace(/\s+/g, " ").trim().slice(0, 220))}${also(fid, r)}</span></li>`;
     };
-    b.innerHTML = `${top}<div class="rp-ihead"><p class="mini">${esc(why)}</p><button type="button" class="btn small${fix ? " primary" : ""}" data-act="rp-fix" data-id="${esc(fid)}" data-k="${esc(k)}" data-a="${esc(id)}" aria-pressed="${fix}">${IC.pin(14)}${fix ? "Done Fixing" : "Fix Times"}</button></div>
+    b.innerHTML = `${top}<div class="rp-ihead"><p class="mini">${esc(why)}</p>${k === "file" && !fix && pdfOf(x) ? `<button type="button" class="btn small primary" data-act="rp-show" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">${IC.play(14)}Slideshow</button>` : ""}<button type="button" class="btn small${fix ? " primary" : ""}" data-act="rp-fix" data-id="${esc(fid)}" data-k="${esc(k)}" data-a="${esc(id)}" aria-pressed="${fix}">${IC.pin(14)}${fix ? "Done Fixing" : "Fix Times"}</button></div>
       ${fix ? `<p class="mini rp-fixhint">Play the recording to the moment you want, then tap a ${k === "note" ? "line" : "page"} to set it there.</p>` : ""}
       <ol class="rp-lines${k === "file" && !fix && rows[0] && !rows[0].none ? " rp-slides" : ""}" data-rp-f="${esc(fid)}">${rows.map(row).join("")}</ol>`;
     ft.innerHTML = `${k === "note" ? `<button type="button" class="btn" data-act="rp-open-note" data-id="${esc(id)}">Open Note</button>` : canRead(x) ? `<button type="button" class="btn" data-act="rp-annot" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">Open Slides</button>` : `<a class="btn" href="${esc(fileHref(x))}" ${typeof fileAttr === "function" ? fileAttr(x) : ""} target="_blank" rel="noopener noreferrer">Open File</a>`}<span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`;
@@ -966,6 +967,7 @@ var SBREPLAY = null;
       ${L.length > 1 ? `<label class="rp-rb-lec"><span class="sr">Lecture</span><select class="rp-rb-sel" aria-label="Lecture">${L.map(x => `<option value="${esc(x.id)}"${x.id === RB.lid ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>` : `<b class="rp-rb-name">${esc(f.name)}</b>`}
       <button type="button" class="btn small primary rp-rb-play" data-act="rp-rb-slide">${IC.play(14)}Play This Slide</button>
       <button type="button" class="btn small rp-rb-follow" data-act="rp-rb-follow" aria-pressed="${RB.follow}">Turn With Lecture</button>
+      ${pdfOf(state.files[fid]) ? `<button type="button" class="btn small rp-rb-show" data-act="rp-show" data-id="${esc(RB.lid)}" data-a="${esc(fid)}">Slideshow</button>` : ""}
       <span class="rp-rb-st mini" aria-live="polite">Matching the slides to the lecture…</span>
       <button type="button" class="link-btn mini rp-rb-set" data-act="rp-rb-set" hidden>Set This Slide Here</button>
       ${RB.back && RB.back.fid === fid && RB.back.lid === RB.lid ? `<button type="button" class="link-btn mini rp-rb-back" data-act="rp-rb-back">‹ Back to the Lecture</button>` : ""}
@@ -1042,7 +1044,124 @@ var SBREPLAY = null;
   }
   document.addEventListener("change", e => { const s = e.target; if (!s || !s.matches || !s.matches(".rp-rb-sel")) return;
     RB.lid = s.value; RB.armed = false; const b = document.getElementById("rpRBar"), d = b && b.querySelector(".rp-dock");
-    if (d) d.outerHTML = dockHtml(RB.lid, {compact: true}); RB.map = null; RB.my++; status(); loadMap(); });
+    if (d) d.outerHTML = dockHtml(RB.lid, {compact: true}); const sb = b && b.querySelector(".rp-rb-show"); if (sb) sb.dataset.id = RB.lid; RB.map = null; RB.my++; status(); loadMap(); });
+
+  /* ---------- Slideshow: the slides full screen, one at a time, with the lecture playing ---------- */
+  // The lecture plays on and the slides turn with it (Turn With Lecture, on to start). Going to another slide (arrows, swipe, a tap
+  // at the side, the buttons) takes the lecture there and keeps it playing, so you can skip ahead or go back and still listen.
+  const SS = {lid: "", fid: "", n: 1, total: 0, map: null, follow: true, pics: new Map(), my: 0, notes: false, auto: 0};
+  const ssOpen = () => { const d = document.getElementById("rpShow"); return d && d.open ? d : null; };
+  async function slideshow(lid, fid, n){
+    const f = state.files[lid], x = state.files[fid]; if (!f || !x) return;
+    if (lockedFor(f)) { proWhy(SLIDES_WHY); return; }
+    if (!pdfOf(x) || !P() || !P().pageImage) { toast("The slideshow works with PDF slides."); return; }
+    const my = ++SS.my;
+    Object.assign(SS, {lid, fid, n: Math.max(1, n || 1), total: 0, map: null, pics: new Map(), auto: 0});
+    let d = document.getElementById("rpShow");
+    if (!d) { d = document.createElement("dialog"); d.id = "rpShow"; d.className = "rp-show"; d.setAttribute("aria-label", "Slideshow"); document.body.appendChild(d);
+      d.addEventListener("close", () => { SS.my++; SS.pics.clear(); try { if (document.fullscreenElement === d) document.exitFullscreen(); } catch (e) {} d.innerHTML = ""; }); }
+    d.innerHTML = `<div class="rp-show-top"><b class="rp-show-name">${esc(x.name)}</b><span class="rp-show-n mini" aria-live="polite"></span><span class="spacer"></span>
+        <button type="button" class="rp-show-tg" data-act="rp-ss-follow" aria-pressed="${SS.follow}">Turn With Lecture</button>
+        <button type="button" class="rp-show-tg" data-act="rp-ss-notes" aria-pressed="${SS.notes}">My Notes</button>
+        ${document.fullscreenEnabled ? `<button type="button" class="rp-show-ic" data-act="rp-ss-full" aria-label="Full screen">${SV('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', 18)}</button>` : ""}
+        <button type="button" class="rp-show-ic" data-act="rp-ss-close" aria-label="Close the slideshow">${SV('<path d="M6 6l12 12M18 6L6 18"/>', 20)}</button></div>
+      <div class="rp-show-stage">
+        <button type="button" class="rp-show-side prev" data-act="rp-ss-go" data-d="-1" aria-label="Previous slide">${SV('<path d="M15 6l-6 6 6 6"/>', 28)}</button>
+        <div class="rp-show-pic"><img alt=""><span class="ai-spin" aria-hidden="true"></span></div>
+        <button type="button" class="rp-show-side next" data-act="rp-ss-go" data-d="1" aria-label="Next slide">${SV('<path d="M9 6l6 6-6 6"/>', 28)}</button>
+      </div>
+      <div class="rp-show-note" hidden></div>
+      <div class="rp-show-bot"><span class="rp-show-st mini"></span>${dockHtml(lid, {compact: true})}</div>`;
+    if (!d.open) d.showModal();
+    wireSwipe(d.querySelector(".rp-show-stage"));
+    let total = 0; try { total = await P().pageCount(fid); } catch (e) {}
+    if (SS.my !== my) return;
+    SS.total = total || 1; SS.n = Math.min(SS.n, SS.total);
+    try { SS.map = await slideMap(f, x, SS.total); } catch (e) { SS.map = null; }
+    if (SS.my !== my) return;
+    ssDraw();
+    // the lecture plays from this slide (or keeps playing where it is, if it's already on it)
+    const sp = ssSpan(SS.n), now = PL.fid === lid ? nowOf(lid) : -1;
+    if (!(playing(lid) && sp && now >= sp[0] - 2000 && now < sp[1])) await seek(lid, sp ? sp[0] : 0, {lead: sp && sp[0] ? 1500 : 0});
+    else { PL.clipEnd = 0; }
+    ssDraw();
+  }
+  const ssSpan = n => { const sl = SS.map && SS.map.slides[n - 1]; if (!sl || !sl.spans.length) return null; const now = PL.fid === SS.lid ? nowOf(SS.lid) : -1; return sl.spans.find(sp => sp[0] <= now && now < sp[1]) || sl.spans[0]; };
+  function ssPic(n){
+    if (SS.pics.has(n)) return SS.pics.get(n);
+    const w = Math.min(2200, Math.max(900, Math.round((window.innerWidth || 1200) * 0.9)));
+    const p = P().pageImage(SS.fid, n, w).catch(() => "");
+    SS.pics.set(n, p);
+    // keep a few around: this one and its neighbours
+    if (SS.pics.size > 8) [...SS.pics.keys()].filter(k => Math.abs(k - n) > 2).slice(0, SS.pics.size - 8).forEach(k => SS.pics.delete(k));
+    return p;
+  }
+  async function ssDraw(){
+    const d = ssOpen(); if (!d) return;
+    const n = SS.n, my = SS.my, img = d.querySelector(".rp-show-pic img"), box = d.querySelector(".rp-show-pic");
+    const lab = d.querySelector(".rp-show-n"); if (lab) lab.textContent = `Slide ${n} of ${SS.total || "…"}`;
+    d.querySelector(".rp-show-side.prev").disabled = n <= 1; d.querySelector(".rp-show-side.next").disabled = !!SS.total && n >= SS.total;
+    ssStatus(); ssNote();
+    box.classList.add("busy");
+    const u = await ssPic(n); if (SS.my !== my || SS.n !== n) return;
+    if (u) { img.src = u; img.alt = `Slide ${n}`; } box.classList.remove("busy");
+    // the next slide, ready before it's needed
+    if (SS.total && n < SS.total) ssPic(n + 1); if (n > 1) ssPic(n - 1);
+  }
+  function ssStatus(){
+    const d = ssOpen(); if (!d) return; const st = d.querySelector(".rp-show-st"); if (!st) return;
+    const sl = SS.map && SS.map.slides[SS.n - 1];
+    const t = !SS.map ? "" : !sl || !sl.spans.length ? "Nothing in the lecture matched this slide." : `${sl.how === "est" ? "About " : ""}${clock(sl.spans[0][0])}–${clock(sl.spans[0][1])}${sl.spans.length > 1 ? `, and again at ${sl.spans.slice(1, 4).map(y => clock(y[0])).join(", ")}` : ""}`;
+    if (st.textContent !== t) st.textContent = t;
+  }
+  // My Notes: what's written on this slide (the notes box from the lecture's slides), to read or add to while listening
+  function ssNote(){
+    const d = ssOpen(); if (!d) return; const box = d.querySelector(".rp-show-note"); if (!box) return;
+    box.hidden = !SS.notes; if (!SS.notes) return;
+    const x = state.files[SS.fid]; if (!x) return;
+    const mine = noteOn(x, SS.n, SS.lid), marks = marksOn(x, SS.n).filter(h => h !== mine && (h.t || h.cm)).slice(0, 8);
+    const ta = box.querySelector(".rp-snote-ta");
+    if (ta && Number(ta.dataset.p) === SS.n && ta === document.activeElement) return;
+    box.innerHTML = `${marks.length ? `<ul class="rp-marks-on">${marks.map(h => `<li style="--m:${h.m === "n" ? "#E8B92E" : "#F7D046"}">${h.t ? `<q>${esc(String(h.t).slice(0, 160))}</q>` : ""}${h.cm ? `<span>${esc(String(h.cm).slice(0, 300))}</span>` : ""}</li>`).join("")}</ul>` : ""}
+      <label><span class="sr">Your notes on slide ${SS.n}</span><textarea class="rp-snote-ta" rows="2" maxlength="2000" data-lec="${esc(SS.lid)}" data-f="${esc(SS.fid)}" data-p="${SS.n}" placeholder="Notes on this slide…">${esc(mine ? mine.cm || "" : "")}</textarea></label>`;
+  }
+  // to another slide: by the student (the lecture goes there and plays on), or by the lecture (Turn With Lecture)
+  function ssGo(n, byLecture){
+    if (!ssOpen()) return;
+    n = Math.max(1, Math.min(SS.total || n, n)); if (n === SS.n) return;
+    const flush = document.querySelector("#rpShow .rp-snote-ta"); if (flush) slideNote(flush.dataset.lec, flush.dataset.f, Number(flush.dataset.p), flush.value);
+    SS.n = n; ssDraw();
+    if (byLecture) return;
+    SS.auto = Date.now() + 1500;
+    const sp = ssSpan(n); if (!sp) return;
+    const was = PL.fid === SS.lid && PL.a && !PL.a.paused;
+    if (was || PL.fid !== SS.lid) seek(SS.lid, sp[0], {lead: sp[0] ? 1500 : 0});
+    else { try { PL.a.currentTime = Math.max(0, sp[0] - 1500) / 1000; } catch (e) {} PL.clipEnd = 0; paint(); }
+  }
+  function ssTick(){
+    if (!ssOpen() || !SS.follow || !SS.map || PL.fid !== SS.lid || !playing(SS.lid) || Date.now() < SS.auto) return;
+    const at = R.slideAt(SS.map.order, nowOf(SS.lid) + 400); if (at && at.i + 1 !== SS.n) ssGo(at.i + 1, true);
+    ssStatus();
+  }
+  function wireSwipe(el){
+    if (!el) return; let x0 = null, y0 = 0;
+    el.addEventListener("pointerdown", e => { if (e.pointerType === "mouse") return; x0 = e.clientX; y0 = e.clientY; });
+    el.addEventListener("pointerup", e => { if (x0 == null) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4) { swiped = Date.now(); ssGo(SS.n + (dx < 0 ? 1 : -1)); } });
+    el.addEventListener("pointercancel", () => { x0 = null; });
+    // a tap on the slide: its left third goes back, the rest goes on
+    let swiped = 0;
+    el.querySelector(".rp-show-pic").addEventListener("click", e => { if (Date.now() - swiped < 500) return; const b = e.currentTarget.getBoundingClientRect(); ssGo(SS.n + (e.clientX - b.left < b.width / 3 ? -1 : 1)); });
+  }
+  document.addEventListener("keydown", e => {
+    if (!ssOpen()) return; const t = e.target, typing = t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT" || t.tagName === "SELECT");
+    if (typing) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); ssGo(SS.n + 1); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); ssGo(SS.n - 1); }
+    else if (e.key === " " && !(t && t.tagName === "BUTTON")) { e.preventDefault(); toggle(SS.lid); }
+    else if (e.key === "Home") { e.preventDefault(); ssGo(1); }
+    else if (e.key === "End" && SS.total) { e.preventDefault(); ssGo(SS.total); }
+  });
 
   /* ---------- Actions ---------- */
   hook("act", (act, el, id) => {
@@ -1059,6 +1178,12 @@ var SBREPLAY = null;
         return true;
       case "rp-rb-set": rbSet(); return true;
       case "rp-rb-pro": proWhy(SLIDES_WHY); return true;
+      case "rp-show": { const r = rd(); slideshow(id, el.dataset.a, Number(el.dataset.p) || (r && r.fid === el.dataset.a ? r.cur : 1)); return true; }
+      case "rp-ss-go": ssGo(SS.n + (Number(el.dataset.d) || 1)); return true;
+      case "rp-ss-close": { const d = ssOpen(); if (d) d.close(); return true; }
+      case "rp-ss-follow": SS.follow = !SS.follow; el.setAttribute("aria-pressed", String(SS.follow)); if (SS.follow) { SS.auto = 0; ssTick(); } return true;
+      case "rp-ss-notes": SS.notes = !SS.notes; el.setAttribute("aria-pressed", String(SS.notes)); ssNote(); return true;
+      case "rp-ss-full": { const d = ssOpen(); if (!d) return true; try { if (document.fullscreenElement) document.exitFullscreen(); else d.requestFullscreen(); } catch (e) {} return true; }
       case "rp-annot": annotate(id, el.dataset.a, Number(el.dataset.p) || 1); return true;
       case "rp-rb-back": { const B = RB.back; if (!B || !window.SBLEC || !SBLEC.open) return true; RB.back = null; VIEW.fix = false; SBLEC.open(B.lid, () => drawItem(B.lid, "file", B.fid)); return true; }
       case "rp-item": VIEW.fix = false; if (!dlg.open || !dlg.querySelector(".lec-view")) { if (window.SBLEC && SBLEC.open) SBLEC.open(id, () => drawItem(id, el.dataset.k, el.dataset.a)); } else drawItem(id, el.dataset.k, el.dataset.a); return true;

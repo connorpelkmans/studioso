@@ -12291,6 +12291,36 @@ dialog:has(.sheet.ofv-sheet){width:min(1240px,calc(100% - 24px))}
 .rp-annot{align-self:flex-start}
 .rp-rbar.locked{gap:8px}
 @media (max-width:560px){.rp-line.rp-slide{flex-direction:column;gap:8px}.rp-thumb{width:auto;height:150px;max-width:100%;aspect-ratio:auto;align-self:flex-start}.rp-thumb img{height:100%;width:auto}}
+/* Slideshow: the slides full screen with the lecture playing */
+.rp-show{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#111316;color:#fff;display:none;flex-direction:column}
+.rp-show[open]{display:flex}
+.rp-show::backdrop{background:#111316}
+.rp-show-top{display:flex;align-items:center;gap:8px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));min-width:0}
+.rp-show-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95rem}
+.rp-show-n{color:#C9CDD4;white-space:nowrap}
+.rp-show-tg{min-height:34px;padding:0 12px;border:1px solid #4A505A;border-radius:999px;background:transparent;color:#E8EAEE;font:600 .82rem var(--body);cursor:pointer;white-space:nowrap}
+.rp-show-tg[aria-pressed="true"]{background:#fff;color:#111316;border-color:#fff}
+.rp-show-ic{width:38px;height:38px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:10px;background:transparent;color:#fff;cursor:pointer}
+.rp-show-ic:hover,.rp-show-tg:hover{background:#2A2E35}
+.rp-show-tg[aria-pressed="true"]:hover{background:#E6E8EC}
+.rp-show-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px;touch-action:pan-y}
+.rp-show-pic{flex:1;min-width:0;height:100%;display:flex;align-items:center;justify-content:center;position:relative}
+.rp-show-pic img{max-width:100%;max-height:100%;object-fit:contain;border-radius:4px;box-shadow:0 6px 30px rgba(0,0,0,.45);background:#fff;user-select:none;-webkit-user-drag:none}
+.rp-show-pic img:not([src]){visibility:hidden}
+.rp-show-pic .ai-spin{position:absolute;display:none}
+.rp-show-pic.busy .ai-spin{display:block}
+.rp-show-side{flex:none;width:52px;height:52px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:999px;background:rgba(255,255,255,.08);color:#fff;cursor:pointer}
+.rp-show-side:hover:not(:disabled){background:rgba(255,255,255,.18)}
+.rp-show-side:disabled{opacity:.25;cursor:default}
+.rp-show-note{max-height:30dvh;overflow:auto;margin:8px auto 0;width:min(760px,calc(100% - 28px));padding:10px;border-radius:12px;background:#1E2126;color:#E8EAEE}
+.rp-show-note .rp-marks-on span{color:#AEB3BB}.rp-show-note .rp-marks-on q{color:#fff}
+.rp-show-note .rp-snote-ta{margin-top:6px;background:#2A2E35;color:#fff;border-color:#3A3F48}
+.rp-show-bot{padding:8px 14px;padding-bottom:max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:4px;width:min(900px,100%);margin:0 auto;box-sizing:border-box}
+.rp-show-st{color:#AEB3BB;text-align:center;min-height:1.2em}
+.rp-show .rp-dock.compact{margin:0;background:#1E2126;border-color:#2F333A;color:#fff;--ink:#fff;--muted:#AEB3BB;--line:#3A3F48;--surface:#1E2126}
+.rp-show .rp-dock .rp-btn,.rp-show .rp-dock .rp-rate{color:#fff}
+.rp-show:fullscreen{background:#000}
+@media (max-width:640px){.rp-show-side{display:none}.rp-show-name{display:none}.rp-show-top{gap:6px;padding-left:10px;padding-right:6px}.rp-show-tg{padding:0 9px;font-size:.76rem}.rp-show-stage{padding:0}.rp-show [data-act="rp-ss-full"]{display:none}.rp-show-bot{padding-left:10px;padding-right:10px}}
 /* The calculator (99-calculator.js): a handheld scientific calculator, the same in light and dark mode.
    Every colour is a variable: the values below are Classic, and each theme sets its own on .cx (99-calculator-skins.js),
    with a subtle pattern in --deco. Every label is at least 4.5:1 against its key or the body (WCAG AA for small text). */

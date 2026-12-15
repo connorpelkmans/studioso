@@ -197,6 +197,31 @@ function SEED(){
     await page.evaluate(() => { const f = state.files.F1; f.hl = (f.hl || []).concat([{id: "hx", a: "u/test/slides.pdf", p: 2, r: [[0.1, 0.1, 0.3, 0.05]], t: "channel and carrier proteins", cm: "GLUT1 is a carrier", c: "green", at: 1}]); });
     await act("rp-item", "L2", {k: "file", a: "F1"}); await page.waitForSelector(".rp-slide .rp-marks-on", {timeout: 8000});
     ok(/channel and carrier proteins/.test(await page.locator(".rp-slide").nth(1).locator(".rp-marks-on").textContent()) && /GLUT1 is a carrier/.test(await page.locator(".rp-slide").nth(1).textContent()), "what's highlighted and commented on a slide in the reader shows beside it");
+
+    /* Slideshow: the slides full screen, the lecture playing */
+    await page.evaluate(() => window.SBREPLAY.stop());
+    await page.click('.rp-ihead [data-act="rp-show"]'); await page.waitForSelector("#rpShow[open] .rp-show-pic img[src^='data:image']", {timeout: 10000});
+    await page.waitForFunction(() => window.SBREPLAY.state().fid === "L2" && window.SBREPLAY.state().playing, null, {timeout: 8000});
+    ok(/Slide 1 of 4/.test(await page.textContent("#rpShow .rp-show-n")) && (await st()).now < 3000, "Slideshow opens on the first slide with the lecture playing from it");
+    const smap = await page.evaluate(async () => (await window.SBREPLAY.slideMap(state.files.L2, state.files.F1)).slides.map(x => x.spans));
+    await page.keyboard.press("ArrowRight"); await page.waitForTimeout(700);
+    s = await st(); ok(/Slide 2 of 4/.test(await page.textContent("#rpShow .rp-show-n")) && s.playing && s.clipEnd === 0 && Math.abs(s.now - Math.max(0, smap[1][0][0] - 1500)) < 2000, "the next slide takes the lecture there and it keeps playing: " + Math.round(s.now));
+    const away = await page.evaluate(async () => (await window.SBREPLAY.slideMap(state.files.L2, state.files.F1)).order.find(o => o.i !== 1 && o.b - o.a > 3000));
+    await page.waitForTimeout(1600); await page.evaluate(t => window.SBREPLAY.seek("L2", t, {lead: 0}), away.a + 1000);
+    await page.waitForFunction(n => new RegExp("Slide " + n + " of 4").test(document.querySelector("#rpShow .rp-show-n").textContent), away.i + 1, {timeout: 6000});
+    ok(true, `the slides turn with the lecture (to slide ${away.i + 1})`);
+    await page.keyboard.press(" "); await page.waitForTimeout(250); const paused = !(await st()).playing;
+    await page.keyboard.press(" "); await page.waitForTimeout(250);
+    ok(paused && (await st()).playing, "the space bar pauses and plays");
+    await page.click('#rpShow [data-act="rp-ss-follow"]'); await page.evaluate(() => { window.SBREPLAY.stop(); });
+    await page.keyboard.press("End"); await page.keyboard.press("ArrowLeft"); await page.waitForTimeout(300);
+    await page.click('#rpShow [data-act="rp-ss-notes"]');
+    ok(/Slide 3 of 4/.test(await page.textContent("#rpShow .rp-show-n")) && /pump = 3 Na/.test(await page.inputValue("#rpShow .rp-snote-ta")), "My Notes shows the slide's notes, to add to while listening");
+    await page.click('#rpShow [data-act="rp-ss-go"][data-d="-1"]'); await page.waitForTimeout(300);
+    ok(/Slide 2 of 4/.test(await page.textContent("#rpShow .rp-show-n")), "the arrows go between slides");
+    s = await st(); ok(s.fid === "L2" && s.playing, "going to a slide plays the lecture from there even when it was stopped");
+    await page.click('#rpShow [data-act="rp-ss-close"]'); await page.waitForTimeout(300);
+    ok(await page.locator("#rpShow[open]").count() === 0 && (await st()).playing && await page.locator(".lec-view .rp-slide").count() === 4, "closing the slideshow goes back to the slides, still listening");
     await page.evaluate(() => { window.SBREPLAY.stop(); dlg.close(); }); await page.waitForTimeout(300);
 
     /* Studyboard AI Pro, only for the slide the words couldn't place */
