@@ -75,7 +75,7 @@ const server = http.createServer((req, res) => {
 
     // its companion: drawn big and alive, sharp (its own drawing once the pack is here, else the large still)
     await act("sbh-try", {kind: "comp", id: "ocean-otter"}); await page.waitForTimeout(800);
-    const cp = await page.evaluate(() => { const c = document.querySelector(".sbh-st-comp"); if (!c) return null; const b = c.querySelector(".cp-breathe"), im = c.querySelector("img");
+    const cp = await page.evaluate(() => { const c = document.querySelector(".sbh-st-comp"); if (!c) return null; const b = c.querySelector(".cp-breathe .cp-rig") || c.querySelector(".cp-breathe"), im = c.querySelector("img");
       return {svg: !!c.querySelector("svg.cp-stage-svg"), img: im ? im.getAttribute("src") : "", anim: getComputedStyle(b).animationName, blink: (getComputedStyle(c.querySelector(".cp-eye") || b).animationName || ""), w: c.getBoundingClientRect().width}; });
     ok(cp && cp.w > 60 && (cp.svg || /^stills\/comp-big\//.test(cp.img)), "Build Your Look's companion is its drawing or the large still: " + JSON.stringify(cp));
     ok(cp.anim === "cpBreathe" || cp.anim === "cpFloat", "and it breathes or floats: " + cp.anim);

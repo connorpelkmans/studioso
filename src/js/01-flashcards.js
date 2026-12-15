@@ -396,13 +396,14 @@ function viewFlashcards(){
     ${reviewHeroHtml()}${decksShown().length || !matchMedia("(min-width:701px) and (pointer:coarse)").matches ? chipsHtml() : ""}${ui.q.trim() ? `<div class="search-note">Showing decks that match “${esc(ui.q.trim())}”. <button class="link-btn" data-act="search-clear">Clear Search</button></div>` : ""}
     ${ds.length ? `<div class="deck-grid rv-grid">${tiles}</div>` : `<div class="empty${decksArr().length ? "" : " sb-es"}" style="margin-top:14px">${decksArr().length ? "" : emptyArt()}<strong>${deckListArr().length ? "No Decks Match" : "No Decks Yet"}</strong>${decksArr().length ? "Try another course or search." : "Add cards or paste a list, then study them." + (inPreview() ? "" : " Or upload slides and let " + esc(aiWho("AI")) + " make them.")}<br><div class="row-actions" style="justify-content:center;margin-top:10px"><button class="btn primary" data-act="fc-new">New Deck</button>${inPreview() || decksArr().length ? "" : `<button class="btn ai-btn" data-act="fc-ai">${AI_ICON} Create with ${esc(aiWho("AI"))}</button>`}</div></div>`}`;
 }
-/* Titles on the Review cards' covers (a deck's front card, a quiz's sheet, a presentation's screen, a paper's page) shrink to fit their
+/* Titles on the Review cards' covers (a deck's front card (fitted by rvTitlesFit, below), a quiz's sheet, a presentation's screen, a paper's page) shrink to fit their
    three lines rather than being cut off: after each render, each one too long for its box gets the largest size that fits (down to 55%;
    past that the "…" stays, for a title that long) */
 const RV_FIT = ".rv-fan .rv-f1 .rv-title, .rv-sheet .rv-qt>span, .rv-pres .pr-pane b, .wsr-page .wsr-t";
 function rvFit(root){
   const fits = el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
   (root || document).querySelectorAll(RV_FIT).forEach(el => {
+    if (el.matches(".rv-fan .rv-f1 .rv-title")) { const card = el.closest(".rv-deck"); if (card) { rvTitlesFit(card); return; } }
     // A title is fitted again only when its card's size or its text changed: other redraws around it (a pop-up opening,
     // the page's scrollbar going away) used to reset it and sometimes leave it at full size, so titles jumped behind pop-ups
     const box = el.parentElement, key = box ? `${box.clientWidth}x${box.clientHeight}|${el.textContent}` : "";
@@ -1389,33 +1390,48 @@ hook("act", (act, el) => {
   if (act === "qz-reveal") { if (!ui.qzHide) return true; const q = el.closest(".qzd-q"); if (q) q.classList.toggle("qzd-shown"); return true; }
   return false;
 });
-// A deck cover's name never sits under the course chip or the card count above it: a long name that reaches up under them slides
-// down on its card while there's room, then drops to fewer lines, then gets a little smaller. The chips stay where they are. Measured
-// at rest with room to spare for the hover lift (the front card rises 4px)
-function rvTitlesFit(){
-  const v = document.getElementById("view"); if (!v) return;
-  for (const card of v.querySelectorAll(".rv-deck")) {
+// A deck cover's name is fitted here, not by rvFit: it has to stay inside its front card (whose card style may pad it) and clear of the
+// course chip and card count above it. It slides down on its card while there's room, and is as large as it can be with the whole name
+// showing: on three lines, or on more (up to six) when they fit on the card and let it be larger, down to 55% of its size (8.5px at least). Showing the whole name comes
+// before keeping it large. Only a name too long even then is cut short with "…", at that smallest size, on as many lines as fit. Measured at rest with room to spare for the hover lift (the front card rises 4px). A title is
+// fitted again only when its card's size, its chips or its text changed
+function rvTitlesFit(scope){
+  const root = scope || document.getElementById("view"); if (!root) return;
+  const cards = root.matches && root.matches(".rv-deck") ? [root] : root.querySelectorAll(".rv-deck");
+  for (const card of cards) {
     const t = card.querySelector(".rv-f1 .rv-title"), face = card.querySelector(".rv-f1"); if (!t || !face) continue;
-    t.style.removeProperty("translate"); t.style.removeProperty("-webkit-line-clamp"); t.style.removeProperty("font-size");
     const tops = [...card.querySelectorAll(".rv-chip, .rv-count")];
-    const limit = () => { const r = t.getBoundingClientRect(); let l = -Infinity; tops.forEach(c => { const b = c.getBoundingClientRect(); if (b.width && b.right > r.left && b.left < r.right) l = Math.max(l, b.bottom + 8); }); return l; };
-    const fits = () => {
-      const r = t.getBoundingClientRect(), l = limit(); if (!r.height || r.top >= l) return true;
-      const room = face.getBoundingClientRect().bottom - 6 - r.bottom, shift = Math.ceil(l - r.top);
-      if (shift <= room) { t.style.translate = `0 ${shift}px`; return true; }
-      return false;
+    const fr = face.getBoundingClientRect(); if (!fr.width || !fr.height) continue;   // not laid out right now: leave it as it is
+    const key = `${Math.round(fr.width)}x${Math.round(fr.height)}|${tops.map(c => Math.round(c.getBoundingClientRect().width)).join(",")}|${t.textContent}`;
+    if (t.dataset.fit === key) continue;
+    t.dataset.fit = key;
+    t.style.removeProperty("translate"); t.style.removeProperty("-webkit-line-clamp"); t.style.removeProperty("font-size");
+    const max = parseFloat(getComputedStyle(t).fontSize) || 15.7, min = Math.max(8.5, max * 0.55);
+    const lines0 = parseInt(getComputedStyle(t).webkitLineClamp, 10) || 3;
+    const limit = r => { let l = fr.top + 4; tops.forEach(c => { const b = c.getBoundingClientRect(); if (b.width && b.right > r.left && b.left < r.right) l = Math.max(l, b.bottom + 8); }); return l; };
+    // at this size and number of lines: does it sit clear of the chips and inside the card (sliding down if need be), and is it whole?
+    const at = (size, lines) => {
+      t.style.fontSize = size + "px"; t.style.setProperty("-webkit-line-clamp", String(lines)); t.style.removeProperty("translate");
+      const r = t.getBoundingClientRect(), l = limit(r), bottom = fr.bottom - 6;
+      if (r.height > bottom - l + 0.5) return {placed: false};
+      const shift = Math.max(0, Math.ceil(l - r.top)) || Math.min(0, Math.floor(bottom - r.bottom));
+      if (shift) t.style.translate = `0 ${shift}px`;
+      return {placed: true, whole: t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1};
     };
-    if (fits()) continue;
-    const lh = parseFloat(getComputedStyle(t).lineHeight) || 18;
-    let lines = Math.max(1, Math.round(t.getBoundingClientRect().height / lh)), size = parseFloat(getComputedStyle(t).fontSize) || 15.7;
-    for (let i = 0; i < 6; i++) {
-      if (lines > 1) { lines--; t.style.setProperty("-webkit-line-clamp", String(lines)); }
-      else { size = Math.max(11, size - 1.5); t.style.fontSize = size + "px"; }
-      t.style.removeProperty("translate");
-      if (fits()) break;
+    const best = at(max, lines0);
+    if (best.placed && best.whole) { t.style.removeProperty("font-size"); t.style.removeProperty("-webkit-line-clamp"); continue; }   // fits as it is
+    // the largest size that shows the whole name, on its usual lines or more while they fit on the card; only if even the smallest can't is it cut short there
+    let fit = 0, fitLines = lines0;
+    for (let lines = lines0; lines <= lines0 + 3; lines++) {
+      const f = at(min, lines); if (!f.placed || !f.whole) continue;
+      let lo = min, hi = max;
+      for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2, g = at(mid, lines); if (g.placed && g.whole) lo = mid; else hi = mid; }
+      if (lo > fit + 0.5) { fit = lo; fitLines = lines; }
     }
+    if (fit) { at(Math.floor(fit * 4) / 4, fitLines); continue; }
+    let lines = lines0 + 3; while (lines > 1 && !at(min, lines).placed) lines--;
   }
 }
-hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(rvTitlesFit); });
-addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(rvTitlesFit); });
+hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(() => rvTitlesFit()); });
+addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(() => rvTitlesFit()); });
 try { document.fonts && document.fonts.ready.then(() => { if (typeof ui !== "undefined" && ui.tab === "flashcards") rvTitlesFit(); }); } catch (e) {}

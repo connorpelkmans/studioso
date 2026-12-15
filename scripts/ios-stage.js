@@ -115,6 +115,14 @@ const WIDGET_ONLY = ["StudyboardWidgets.swift", "StudyboardHomeWidgets.swift"], 
     const txt = fs.readFileSync(pbx, "utf8"), next = txt.replace(/MARKETING_VERSION = [^;]*;/g, `MARKETING_VERSION = ${ver};`);
     if (next !== txt) { fs.writeFileSync(pbx, next); console.log("ios-stage: iPhone app version set to " + ver); }
   }
+  // An Info.plist with its own version written in (e.g. "1.3.2") wins over the project's, so each one is pointed at it
+  const plists = [];
+  const walk = d => { try { fs.readdirSync(d, {withFileTypes: true}).forEach(e => { const f = path.join(d, e.name); if (e.isDirectory() && !/^(Pods|build|DerivedData|public|node_modules)$/.test(e.name) && !e.name.endsWith(".xcassets")) walk(f); else if (e.name === "Info.plist") plists.push(f); }); } catch (e) {} };
+  walk(path.join(wrap, "ios", "App"));
+  plists.forEach(f => {
+    const txt = fs.readFileSync(f, "utf8"), next = txt.replace(/(<key>CFBundleShortVersionString<\/key>\s*<string>)(?!\$\(MARKETING_VERSION\))[^<]*(<\/string>)/, "$1$(MARKETING_VERSION)$2");
+    if (next !== txt) { fs.writeFileSync(f, next); console.log("ios-stage: " + path.relative(wrap, f) + " now uses the app version (" + ver + ")"); }
+  });
 }
 
 // So the same command works from inside ios-wrapper too (where Xcode is opened from), it gets a matching shortcut there
@@ -314,7 +322,12 @@ if (fs.existsSync(path.join(wrap, "ios")) && fs.existsSync(cli)) {
   // Background App Refresh for the widgets: AppDelegate.swift registers the task at launch (scripts/ios-bgrefresh.js)
   try { require("./ios-bgrefresh").setupBackgroundRefresh(wrap); } catch (e) { console.log("ios-stage: couldn't turn on Background App Refresh: " + e.message); }
   console.log("ios-stage: synced into the Xcode project. Open it with: cd ios-wrapper && npx cap open ios");
-} else console.log("ios-stage: no Xcode project yet (ios-wrapper/ios/) or Capacitor not installed there: see TESTING-MAC-IPHONE.md, iPhone step 2.");
+} else if (fs.existsSync(path.join(wrap, "ios"))) {
+  // The Xcode project is there but Capacitor isn't installed beside it: nothing above copied the new app into the project, so a
+  // build would ship the old one. Stop here, plainly, instead of carrying on
+  console.error("\nios-stage: ✗ the new app was NOT copied into the Xcode project: Capacitor isn't installed in ios-wrapper.\n  Fix: cd ios-wrapper && npm install && cd .. && npm run ios:stage");
+  process.exit(1);
+} else console.log("ios-stage: no Xcode project yet (ios-wrapper/ios/): see TESTING-MAC-IPHONE.md, iPhone step 2.");
 
 
 function hapticsCheck(){
