@@ -1167,7 +1167,8 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
   throw aiErr("busy", "Studyboard AI Pro is very busy right now. Try again in a minute.");
 }
 // Speech to text for lecture recordings (Whisper on Cloudflare), for Pro students on Studyboard AI Pro
-async function proTranscribe(blob, signal, ms){
+// out (optional): gets out.segs, Whisper's timings ([[start seconds, text], ...], the texts joined by spaces make the text)
+async function proTranscribe(blob, signal, ms, out){
   const tok = await aiSessionToken();
   if (!tok) throw aiErr("nokey", "Sign in again to use Studyboard AI Pro.");
   const type = String(blob.type || "audio/webm").split(";")[0] || "audio/webm";
@@ -1176,7 +1177,10 @@ async function proTranscribe(blob, signal, ms){
   catch(e) { if (signal && signal.aborted) throw aiErr("cancelled", "Canceled."); if (e && e.name === "AbortError") throw aiErr("slow", "The AI took too long on part of the recording."); throw offlineErr("Studyboard AI Pro"); }
   const j = await res.json().catch(() => ({}));
   aiProSet(j);
-  if (res.ok && typeof j.text === "string") return j.text;
+  if (res.ok && typeof j.text === "string") {
+    if (out && Array.isArray(j.segs)) out.segs = j.segs.filter(x => Array.isArray(x) && Number.isFinite(Number(x[0])) && typeof x[1] === "string" && x[1].trim()).map(x => [Number(x[0]), x[1].trim()]);
+    return j.text;
+  }
   if (j.error === "used_up" || j.error === "today") { aiProPrompt(j.error); throw aiErr("limit", aiProWords()[j.error].err); }
   if (res.status === 413) throw aiErr("long", "That part of the recording is too big. Split the recording into shorter parts.");
   if (res.status === 429) throw aiErr("limit", "Studyboard AI Pro is handling a few requests already. Try again in a minute.");

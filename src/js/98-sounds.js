@@ -58,7 +58,6 @@ var SOUNDS_HOOK = hook;
     egypt: "wind .6, birds .5, stream .4 | wind .4, crickets .7, pad .5",  // sounds-egypt
     canada: "stream .8, birds .7, wind .4 | wind .6, crickets .8, stream .5",  // sounds-canada
     venice: "stream .9, birds .5, city .3 | stream .8, crickets .6, pad .45",  // sounds-venice
-    pointgrey: "birds .6, wind .35, ocean .25 | rain .45, crickets .4, ocean .3",  // sounds-pointgrey
     mexico: "city .55, birds .7, cafe .3 | city .3, crickets .8, pad .45",  // sounds-mexico
     brazil: "ocean 1, birds .6, city .25 | ocean .9, city .3, crickets .7",  // sounds-brazil
   };
