@@ -71,7 +71,7 @@ Most fixes that aren't part of one feature live in `src/css/104-polish-*.css` (o
 59. **What If on phone.** The Solve button no longer drops onto its own line.
 60. **Writing Studio with few papers.** A hint explains what shows up there.
 61. **Empty-state buttons, size.** The second and third buttons now match the main one's size and colour.
-62. **Empty-state buttons, shape.** They are all round pills.
+62. **Empty-state buttons, shape.** The pill-shaped secondary buttons now share the main button's rounded-corner shape.
 
 ## Review (26)
 63. **Deck cards, button row.** On a card with an "Exam Today" chip, the buttons now line up with the cards beside it.
@@ -150,7 +150,7 @@ Most fixes that aren't part of one feature live in `src/css/104-polish-*.css` (o
 132. **Focus ring on coloured title bands.** It is visible there too.
 133. **"How long did it take?" bar in dark mode.** It used colour names that don't exist, so it was a white box with unreadable buttons. It now uses the real theme colours.
 134. **Check-in card on phone.** The title no longer runs into its hint.
-135. **notification-keys.html.** Buttons use the right font and have a 44px tap height.
+135. **notification-keys.html.** Buttons use the right font. The main button is 44px tall and the small Copy buttons 36px.
 136. **Email pages, grey text.** The grey footer text was too faint to pass contrast checks. It is darker now.
 137. **Email pages, code box.** The code is centred.
 138. **Reauthentication email.** The big gap above its footnote is gone.

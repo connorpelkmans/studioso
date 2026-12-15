@@ -1515,7 +1515,7 @@
     const h = b.offsetHeight;
     const tx = Math.ceil(h / 2 * 0.06), ty = Math.ceil(w / 2 * 0.06); PL += tx; PR += tx; PT += ty; PB += ty;
     const lo = Math.max(S.l, g.side + MARGIN) + PL, hi = Math.min(S.r, g.sideR - MARGIN) - PR;
-    const left = Math.max(lo, Math.min(hi - w, cx - w / 2));
+    let left = Math.max(lo, Math.min(hi - w, cx - w / 2));
     const minT = S.t + PT, maxT = S.b - PB - h;
     let top = r.top + r.height * 0.06 - h;
     const topB = r.bottom + 4;
@@ -1541,8 +1541,11 @@
     }
     // A phone's round Add button sits beside the companion in the tab bar: a greeting centred over the companion ran across
     // it (and over its +) for the minute it showed, so the bubble slides left clear of it when there's room
-    const fab = document.querySelector(".fab"), fr = fab && fab.offsetParent ? fab.getBoundingClientRect() : null;
+    // (the button is position:fixed, so offsetParent is always null: ask its style whether it shows)
+    const fab = document.querySelector(".fab"), fs = fab && getComputedStyle(fab), fr = fs && fs.display !== "none" && fs.visibility !== "hidden" ? fab.getBoundingClientRect() : null;
     if (fr && fr.width && top < fr.bottom && top + h > fr.top && left + w > fr.left - 6) left = Math.max(lo, Math.min(left, fr.left - 6 - w));
+    // too wide to slide clear (a long greeting on a narrow phone): it rises above the button instead
+    if (fr && fr.width && top < fr.bottom && top + h > fr.top && left + w > fr.left - 6) top = Math.max(minT, fr.top - 8 - h);
     b.style.left = Math.round(left) + "px"; b.style.top = Math.round(top) + "px";
     b.style.setProperty("--tx", Math.round(Math.max(16, Math.min(w - 16, r.left + r.width / 2 - left))) + "px");
   }

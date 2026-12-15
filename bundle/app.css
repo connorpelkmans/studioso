@@ -14467,7 +14467,7 @@ html.board-max .feel-scrim,body.desk.fs .feel-scrim{display:none}
 
 /* Empty Board and Task Board: the buttons under "Nothing Planned Yet" / "Let's Set Up Your Term" came in two sizes in one row
    (a 48px primary at 1rem beside 42px secondaries at .8rem); they now share one height, radius and type size */
-#view .sb-es .row-actions > .btn:not(.primary){min-height:48px;padding-inline:20px;border-radius:14px;font-size:.95rem}
+#view .sb-es .row-actions > .btn:not(.primary){min-height:48px;padding-inline:20px;border-radius:14px;font-size:1rem}
 @media (max-width:639px){
   /* phones: three buttons wrapped into 2 + 1, the last one alone and centred under the add button. The main one takes the
      full width and the other two share the row under it. */
@@ -14595,8 +14595,6 @@ html.board-max .feel-scrim,body.desk.fs .feel-scrim{display:none}
 /* "Sync School Site · Import a Syllabus · Add a Course" (and "Sync School Site · Add a Task"): the other choices are the same size
    and ink as the main one, just not filled, instead of smaller grey text in a button of the same height */
 .empty.sb-es .row-actions > .btn.small:not(.primary){font-size:1rem;padding-inline:20px;color:var(--ink)}
-/* ...and the same pill shape as them (the filled one had square-ish corners beside two round pills) */
-.empty.sb-es .row-actions > .btn{border-radius:999px}
 
 /* ---- Crunch ---- */
 /* "tap a week for details" sits at the right end of the Coming Weeks heading, as its spacer meant, not glued to the title */

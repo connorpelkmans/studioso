@@ -62,8 +62,6 @@
 /* "Sync School Site · Import a Syllabus · Add a Course" (and "Sync School Site · Add a Task"): the other choices are the same size
    and ink as the main one, just not filled, instead of smaller grey text in a button of the same height */
 .empty.sb-es .row-actions > .btn.small:not(.primary){font-size:1rem;padding-inline:20px;color:var(--ink)}
-/* ...and the same pill shape as them (the filled one had square-ish corners beside two round pills) */
-.empty.sb-es .row-actions > .btn{border-radius:999px}
 
 /* ---- Crunch ---- */
 /* "tap a week for details" sits at the right end of the Coming Weeks heading, as its spacer meant, not glued to the title */

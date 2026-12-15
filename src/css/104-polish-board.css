@@ -67,7 +67,7 @@
 
 /* Empty Board and Task Board: the buttons under "Nothing Planned Yet" / "Let's Set Up Your Term" came in two sizes in one row
    (a 48px primary at 1rem beside 42px secondaries at .8rem); they now share one height, radius and type size */
-#view .sb-es .row-actions > .btn:not(.primary){min-height:48px;padding-inline:20px;border-radius:14px;font-size:.95rem}
+#view .sb-es .row-actions > .btn:not(.primary){min-height:48px;padding-inline:20px;border-radius:14px;font-size:1rem}
 @media (max-width:639px){
   /* phones: three buttons wrapped into 2 + 1, the last one alone and centred under the add button. The main one takes the
      full width and the other two share the row under it. */
