@@ -24224,14 +24224,14 @@ function noteHtml(n){
   const body = editing
     ? `<textarea class="note-text" id="noteText" maxlength="8000" aria-label="Note text" placeholder="Write a note…">${esc(n.text)}</textarea>${window.SBPRO && SBPRO.noteExtra ? SBPRO.noteExtra(n) : ""}
        <div class="note-tools">
-         <div class="note-colors" role="group" aria-label="Note color">${NOTE_COLORS_SHOWN.map(([k, hex]) => `<button type="button" class="nc ${k === n.color ? "on" : ""}" style="background:${noteColor(k)}" data-act="note-color" data-id="${esc(n.id)}" data-color="${k}" aria-label="${k}"></button>`).join("")}${(() => {
+         <div class="note-colors" role="group" aria-label="Note color">${NOTE_COLORS_SHOWN.map(([k, hex]) => `<button type="button" class="nc ${k === n.color ? "on" : ""}" style="background:${noteColor(k)}" data-act="note-color" data-id="${esc(n.id)}" data-color="${k}" aria-label="${esc(k[0].toUpperCase() + k.slice(1))}" title="${esc(k[0].toUpperCase() + k.slice(1))}" aria-pressed="${k === n.color}"></button>`).join("")}${(() => {
            const own = /^#[0-9a-f]{6}$/i.test(n.color || ""), cv = own ? n.color : "#FFD6A5";
            return `<label class="nc nc-any ${own ? "on" : ""}" style="--c:${esc(cv)}" title="Any color"><input type="color" class="nc-pick" data-id="${esc(n.id)}" value="${esc(cv)}" aria-label="Pick any note color"></label>`;
          })()}</div>
          <select class="note-task" data-id="${esc(n.id)}" aria-label="Attach to a task">${noteTaskOpts(n)}</select>
          <select class="note-course" data-id="${esc(n.id)}" aria-label="Course">${`<option value="">No course</option>` + coursesArr().map(x => `<option value="${esc(x.id)}" ${x.id === n.courseId ? "selected" : ""}>${esc(courseLabel(x))}</option>`).join("")}</select>
          ${window.SBPRO && SBPRO.noteBar ? SBPRO.noteBar(n) : ""}
-         <details class="note-moredd"${noteMoreOpen === n.id ? " open" : ""}><summary class="btn small">More<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="note-row2"><select class="note-shape" data-id="${esc(n.id)}" aria-label="Note shape" title="Shape"><option value="">${esc((NOTE_SHAPES.find(x => x.id === styleCfg().note) || NOTE_SHAPES[0]).name)} (default)</option>${NOTE_SHAPES.filter(x => x.id !== (NOTE_SHAPES.find(y => y.id === styleCfg().note) || NOTE_SHAPES[0]).id).map(x => `<option value="${x.id}" ${n.shape === x.id ? "selected" : ""} ${owns("note", x.id) ? "" : "disabled"}>${esc(x.name)}${x.tier === "pro" ? " ✦" : ""}</option>`).join("")}</select><select class="note-pin" data-id="${esc(n.id)}" aria-label="Pin" title="Pin">${pinOptionsHtml(n)}</select></div><div class="note-xbtns" role="group" aria-label="More for this note"><button type="button" class="btn small" data-act="note-versions" data-id="${esc(n.id)}" title="Restore an earlier version of this note">Earlier Versions</button><button type="button" class="btn small" data-act="note-export" data-id="${esc(n.id)}" title="Make a Word or Google Doc from this note">Export</button>${window.SBSHARE ? `<button type="button" class="btn small" data-act="share-link" data-kind="note" data-ref="${esc(n.id)}" title="Make a link anyone can open">Share Link</button>` : ""}</div></details>
+         <details class="note-moredd"${noteMoreOpen === n.id ? " open" : ""}><summary class="btn small">More<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="note-row2"><select class="note-shape" data-id="${esc(n.id)}" aria-label="Note shape" title="Shape"><option value="">${esc((NOTE_SHAPES.find(x => x.id === styleCfg().note) || NOTE_SHAPES[0]).name)} (Default)</option>${NOTE_SHAPES.filter(x => x.id !== (NOTE_SHAPES.find(y => y.id === styleCfg().note) || NOTE_SHAPES[0]).id).map(x => `<option value="${x.id}" ${n.shape === x.id ? "selected" : ""} ${owns("note", x.id) ? "" : "disabled"}>${esc(x.name)}${x.tier === "pro" ? " ✦" : ""}</option>`).join("")}</select><select class="note-pin" data-id="${esc(n.id)}" aria-label="Pin" title="Pin">${pinOptionsHtml(n)}</select></div><div class="note-xbtns" role="group" aria-label="More for this note"><button type="button" class="btn small" data-act="note-versions" data-id="${esc(n.id)}" title="Restore an earlier version of this note">Earlier Versions</button><button type="button" class="btn small" data-act="note-export" data-id="${esc(n.id)}" title="Make a Word or Google Doc from this note">Export</button>${window.SBSHARE ? `<button type="button" class="btn small" data-act="share-link" data-kind="note" data-ref="${esc(n.id)}" title="Make a link anyone can open">Share Link</button>` : ""}</div></details>
          <div class="note-btns">${window.SBONENOTE ? SBONENOTE.noteBtn(n) : ""}<button type="button" class="nb" data-act="note-archive" data-id="${esc(n.id)}" title="Archive" aria-label="Archive note">${ARCHIVE}</button><button type="button" class="nb" data-act="note-trash" data-id="${esc(n.id)}" title="Delete" aria-label="Delete note">${TRASH}</button><span class="nb-sep" aria-hidden="true"></span><button type="button" class="nb" data-act="note-undo" title="Undo your last change (Ctrl+Z also works)" aria-label="Undo change"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" class="nb" data-act="note-redo" title="Redo" aria-label="Redo change"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><button type="button" class="btn small" data-act="note-done">Done</button></div>
        </div>`
     : `<div class="note-body">${n.text.trim() ? noteHeads(window.SBPRO && SBPRO.noteText ? SBPRO.noteText(n) : esc(n.text)) : `<span class="note-empty">Empty note. Tap to write.</span>`}</div>`;
@@ -24548,7 +24548,7 @@ function viewNoteBoard(){
     <div class="nb-wrap"><div class="nb-main">
       ${nbZoomCtl()}
       <div class="nb-targets">
-        <div class="nb-target" data-drop-note="archive" role="button" tabindex="0" data-act="note-archive-open" title="Archive" aria-label="Archive, ${archived} notes">${ARCHIVE}<span>Archive</span></div>
+        <div class="nb-target" data-drop-note="archive" role="button" tabindex="0" data-act="note-archive-open" title="Archive" aria-label="Archive, ${archived} note${archived === 1 ? "" : "s"}">${ARCHIVE}<span>Archive</span></div>
         <div class="nb-target trash" data-drop-note="trash" role="button" tabindex="0" data-act="trash-open" data-kind="note" title="Trash" aria-label="Trash${trashVisible().filter(e => e.kind === "note").length ? ", " + trashVisible().filter(e => e.kind === "note").length + " recently deleted" : ""}. Click to see recently deleted notes, or drag a note here to delete it.">${TRASH}<span>Trash</span></div>
       </div>
       ${boardMaxBtn("nb-max")}
@@ -24856,7 +24856,7 @@ function noteExportSheet(preId){
   const cName = k => k ? courseLabel(courseOf(k)) : "No course";
   openSheet(`<div class="sheet">${head("Notes to Word or Google Docs")}<div class="sheet-body">
     ${live.length ? `<div class="nx-step"><h3 class="nx-sec">Choose Notes</h3><span class="nx-quick" role="group" aria-label="Select"><button type="button" class="btn small" data-nx="all">All (${live.length})</button>${board || noteBoards().length ? `<button type="button" class="btn small" data-nx="board">This Board</button>` : ""}<button type="button" class="btn small" data-nx="none">None</button></span></div>
-    <div class="nx-list" id="nxList">${keys.map(k => `<label class="nx-h"><input type="checkbox" data-nxg="${esc(k)}" aria-label="All notes in ${esc(cName(k))}"><span>${esc(cName(k))}</span><span class="mini">${byCourse.get(k).length}</span></label>${byCourse.get(k).map(n => `<label><input type="checkbox" data-nxc="${esc(n.id)}" ${sel.has(n.id) ? "checked" : ""}><span><span>${esc(first(n))}</span></span></label>`).join("")}`).join("")}</div>
+    <div class="nx-list" id="nxList">${keys.map(k => `<label class="nx-h"><input type="checkbox" data-nxg="${esc(k)}" aria-label="All notes in ${esc(cName(k))}"><span>${esc(cName(k))}</span><span class="mini">${byCourse.get(k).length}</span></label>${byCourse.get(k).map(n => `<label title="${esc(String(n.text || "").trim().slice(0, 300))}"><input type="checkbox" data-nxc="${esc(n.id)}" ${sel.has(n.id) ? "checked" : ""}><span><span>${esc(first(n))}</span></span></label>`).join("")}`).join("")}</div>
     <p class="mini" id="nxCount" style="margin:0"></p>
     <h3 class="nx-sec">Export As</h3>
     <div class="nx-out"><button type="button" class="nx-opt" data-nx="word"><span class="nx-ic" aria-hidden="true">${APP_LOGO.word(24)}</span><b>Word</b><span>Downloads a .docx file</span></button><button type="button" class="nx-opt" data-nx="gdoc"><span class="nx-ic" aria-hidden="true">${APP_LOGO.gdocs(24)}</span><b>Google Docs</b><span>Copies the notes and opens a new doc: paste with Ctrl+V (⌘V on a Mac)</span></button><button type="button" class="nx-opt" data-nx="gdrive"><span class="nx-ic" aria-hidden="true">${APP_LOGO.gdrive(24)}</span><b>Google Drive</b><span>Downloads a Word file to upload, then Open with Google Docs</span></button></div>` : `<p class="status-msg">You have no notes to export yet.</p>`}
@@ -39486,7 +39486,9 @@ Return JSON only.`;
   function syncModeUi(){
     // one name for Ask everywhere (index.html still says "Ask With AI")
     $$('#sxDlg [data-sx="mode"]').forEach(b => { b.setAttribute("aria-pressed", b.dataset.id === S.mode); if (b.dataset.id === "ask" && b.textContent !== "Ask") b.textContent = "Ask"; });
-    $("#sxQ").placeholder = S.mode === "ask" ? (scopeC() ? `Ask about ${courseLabel(scopeC())}` : "Ask or describe what you're looking for") : "Search tasks, cards, notes and files";
+    // (on a phone the long hints were cut off mid-word in the box, so it gets the short ones)
+    const narrow = innerWidth < 480;
+    $("#sxQ").placeholder = S.mode === "ask" ? (scopeC() ? `Ask about ${courseLabel(scopeC())}` : narrow ? "Ask anything" : "Ask or describe what you're looking for") : narrow ? "Search everything" : "Search tasks, cards, notes and files";
     D().classList.toggle("is-ask", S.mode === "ask");
   }
   function warm(){
@@ -73682,7 +73684,18 @@ COMP_SET_PARTS.push((K, T) => {
     else if (!aboveFits && !belowFits) below = (S.b - r.bottom) > (r.top - S.t);
     if (below) top = topB;
     top = Math.max(minT, Math.min(maxT, top));
-    b.classList.toggle("below", below);
+    // Seated in its circle on the Companion page, there's no room above it, and below it the bubble would cover its own
+    // name and bio: it talks from beside the face instead, on whichever side has the room
+    const sideL = r.left - 10 - w, sideR = r.right + 10;
+    const side = spotKind === "slot" && !aboveFits ? (sideR + w <= hi ? "r" : sideL >= lo ? "l" : "") : "";
+    b.classList.toggle("below", below && !side);
+    b.classList.toggle("side-r", side === "r"); b.classList.toggle("side-l", side === "l");
+    if (side) {
+      const st = Math.max(minT, Math.min(maxT, Math.round(r.top + r.height / 2 - h / 2)));
+      b.style.left = Math.round(side === "r" ? sideR : sideL) + "px"; b.style.top = st + "px";
+      b.style.setProperty("--ty", Math.round(Math.max(14, Math.min(h - 14, r.top + r.height / 2 - st))) + "px");
+      return;
+    }
     b.style.left = Math.round(left) + "px"; b.style.top = Math.round(top) + "px";
     b.style.setProperty("--tx", Math.round(Math.max(16, Math.min(w - 16, r.left + r.width / 2 - left))) + "px");
   }
@@ -75335,7 +75348,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
      own looked like theirs. Under it, each piece worn, with a dot in its rarity's colour */
   function wornHtml(wear){
     const on = wear.map(id => ACC.find(x => x.id === id)).filter(Boolean);
-    if (!on.length) return `<span class="mini cp-acc-prev-t">Nothing on</span>`;
+    // (with nothing on, a line saying where to start: "Nothing on" alone, small and grey, left the big preview card looking empty)
+    if (!on.length) return `<span class="cp-acc-prev-t cp-acc-none"><b>Nothing On Yet</b><span class="mini">Pick a hat, glasses or more below to wear it.</span></span>`;
     return `<ul class="cp-acc-worn">${on.map(a => { const r = rarityOf(a), rn = RARITY_NAME[r] || r; return `<li title="${esc(rn)}"><i class="cp-rdot cp-rd-${r}" aria-hidden="true"></i><span>${esc(a.name)}</span><span class="sr">, ${esc(rn)}</span></li>`; }).join("")}</ul>`;
   }
   /* Build Your Look's companion (the Style Shop): drawn big and alive, so it shows what it's like. Its own drawing (sharp at any size)
@@ -83457,7 +83471,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
   const H_FIND = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`;
   function histItems(){
     const chats = rd();
-    if (!chats.length) return `<p class="mini cpt-side-none">Your chats show here. The newest ones sync to your other devices.</p>`;
+    // an empty list reads as an empty state (a chat bubble, a title and the line), not one small grey line atop a tall blank panel
+    if (!chats.length) return `<div class="cpt-side-none"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 10h8M8 13h5"/></svg><b>No Chats Yet</b><p class="mini">Your chats show here. The newest ones sync to your other devices.</p></div>`;
     return `<ul class="cpt-hist">${chats.map(c => `<li class="cpt-h${c.id === T.id ? " on" : ""}" data-q="${esc(String(c.title || "").toLowerCase())}"><button type="button" class="cpt-hmain" data-act="cpt-open" data-id="${esc(c.id)}"${c.id === T.id ? ` aria-current="true"` : ""} title="${esc(c.title)}">${esc(c.title)}</button><button type="button" class="cpt-hdel" data-act="cpt-del" data-id="${esc(c.id)}" aria-label="Delete the chat ${esc(c.title)}">${CLOSE}</button></li>`).join("")}</ul>`;
   }
   function sideHtml(){
@@ -83549,7 +83564,10 @@ You can also DO things in Studyboard, but only when the student asks or what the
   function cptFit(){
     const log = document.querySelector("#view .cpt-pane.cpt-chat .cpt-log"), pn = log && log.closest(".cpt-pane");
     if (!log) return;
-    if (innerWidth < 980 || document.documentElement.classList.contains("ph-lock")) { log.style.removeProperty("height"); log.style.removeProperty("max-height"); return; }
+    // ...except while chat can't start (AI not set up) and there's only the greeting: a window-tall blank log just pushed the
+    // box off to the bottom, so it stays as tall as the greeting (104-polish-notes-companion.css)
+    const idle = !!log.parentElement.querySelector(":scope > .cpt-gate") && log.children.length === 1 && !!log.querySelector(":scope > .cpt-empty");
+    if (idle || innerWidth < 980 || document.documentElement.classList.contains("ph-lock")) { log.style.removeProperty("height"); log.style.removeProperty("max-height"); return; }
     const cur = log.getBoundingClientRect().height, bottom = pn.getBoundingClientRect().bottom + scrollY;
     const h = Math.max(260, Math.round(cur + (innerHeight - 24 - bottom)));
     if (Math.abs(h - cur) < 2) return;
@@ -83692,7 +83710,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt-side-find:focus-within{border-color:color-mix(in srgb,var(--accent) 60%,transparent);background:var(--surface)}
 .cpt-side-h{padding:14px 10px 6px;font:600 .78rem var(--display);color:var(--muted)}
 .cpt-side-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-.cpt-side-none{margin:0;padding:4px 10px}
+.cpt-side-none{margin:0}
 .cpt-hist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
 .cpt-h{position:relative;display:flex;align-items:center;border-radius:12px}
 .cpt-h[hidden]{display:none}
@@ -118801,7 +118819,8 @@ html[data-theme=dark] .wb-empty .wb-tile,html[data-theme=dark] .wb-blank-go{back
 html[data-theme=dark] .wb-blank-go{border-color:#7FB0FF}
 html[data-theme=dark] .wb-blank-go:hover{background:#2C3642}
 html[data-theme=dark] .wb-tpv{background:#1C232C;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
-html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness(1.25) contrast(1.2)}
+/* (brighter than a plain inversion: the faint grid, dots and rules came out near-black on the dark tiles) */
+html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness(3) contrast(1.1)}
 .wb-pp .wb-pimg{width:100%;height:auto;border:1px solid #C6CEDB;border-radius:6px}
 @media (max-width:639px){
   .wb-stage{padding:6px 6px 5px;border-radius:14px;gap:6px}

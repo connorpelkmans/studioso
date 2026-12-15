@@ -1527,7 +1527,18 @@
     else if (!aboveFits && !belowFits) below = (S.b - r.bottom) > (r.top - S.t);
     if (below) top = topB;
     top = Math.max(minT, Math.min(maxT, top));
-    b.classList.toggle("below", below);
+    // Seated in its circle on the Companion page, there's no room above it, and below it the bubble would cover its own
+    // name and bio: it talks from beside the face instead, on whichever side has the room
+    const sideL = r.left - 10 - w, sideR = r.right + 10;
+    const side = spotKind === "slot" && !aboveFits ? (sideR + w <= hi ? "r" : sideL >= lo ? "l" : "") : "";
+    b.classList.toggle("below", below && !side);
+    b.classList.toggle("side-r", side === "r"); b.classList.toggle("side-l", side === "l");
+    if (side) {
+      const st = Math.max(minT, Math.min(maxT, Math.round(r.top + r.height / 2 - h / 2)));
+      b.style.left = Math.round(side === "r" ? sideR : sideL) + "px"; b.style.top = st + "px";
+      b.style.setProperty("--ty", Math.round(Math.max(14, Math.min(h - 14, r.top + r.height / 2 - st))) + "px");
+      return;
+    }
     b.style.left = Math.round(left) + "px"; b.style.top = Math.round(top) + "px";
     b.style.setProperty("--tx", Math.round(Math.max(16, Math.min(w - 16, r.left + r.width / 2 - left))) + "px");
   }
@@ -3180,7 +3191,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
      own looked like theirs. Under it, each piece worn, with a dot in its rarity's colour */
   function wornHtml(wear){
     const on = wear.map(id => ACC.find(x => x.id === id)).filter(Boolean);
-    if (!on.length) return `<span class="mini cp-acc-prev-t">Nothing on</span>`;
+    // (with nothing on, a line saying where to start: "Nothing on" alone, small and grey, left the big preview card looking empty)
+    if (!on.length) return `<span class="cp-acc-prev-t cp-acc-none"><b>Nothing On Yet</b><span class="mini">Pick a hat, glasses or more below to wear it.</span></span>`;
     return `<ul class="cp-acc-worn">${on.map(a => { const r = rarityOf(a), rn = RARITY_NAME[r] || r; return `<li title="${esc(rn)}"><i class="cp-rdot cp-rd-${r}" aria-hidden="true"></i><span>${esc(a.name)}</span><span class="sr">, ${esc(rn)}</span></li>`; }).join("")}</ul>`;
   }
   /* Build Your Look's companion (the Style Shop): drawn big and alive, so it shows what it's like. Its own drawing (sharp at any size)

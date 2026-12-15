@@ -73,6 +73,12 @@ html.cp-grabbing,html.cp-grabbing *{cursor:grabbing!important;user-select:none!i
 .cp-bubble::after{content:"";position:absolute;left:var(--tx,50%);bottom:-6px;width:12px;height:12px;margin-left:-6px;background:inherit;transform:rotate(45deg);border-radius:0 0 3px 0;box-shadow:1.5px 1.5px 0 0 color-mix(in srgb,var(--cp-wear,var(--accent)) 35%,var(--line))}
 .cp-bubble.below{transform-origin:var(--tx,50%) 0}
 .cp-bubble.below::after{bottom:auto;top:-6px;border-radius:3px 0 0 0;box-shadow:-1.5px -1.5px 0 0 color-mix(in srgb,var(--cp-wear,var(--accent)) 35%,var(--line))}
+/* beside the face (the Companion page's circle): the tail points sideways at it */
+.cp-bubble:is(.side-r,.side-l)::after{left:auto;bottom:auto;top:var(--ty,50%);margin:-6px 0 0}
+.cp-bubble.side-r{transform-origin:0 var(--ty,50%)}
+.cp-bubble.side-r::after{left:-6px;border-radius:0 0 0 3px;box-shadow:-1.5px 1.5px 0 0 color-mix(in srgb,var(--cp-wear,var(--accent)) 35%,var(--line))}
+.cp-bubble.side-l{transform-origin:100% var(--ty,50%)}
+.cp-bubble.side-l::after{right:-6px;border-radius:0 3px 0 0;box-shadow:1.5px -1.5px 0 0 color-mix(in srgb,var(--cp-wear,var(--accent)) 35%,var(--line))}
 .cp-bubble.on{opacity:1;transform:none}
 span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height:1.45em;min-width:1.45em;vertical-align:-.38em;flex:none;margin:0 .12em 0 0;line-height:0;color:inherit}
 .cp-ai-face>svg.cp-svg{position:absolute;inset:0;width:100%!important;height:100%!important;overflow:visible;display:block;filter:drop-shadow(0 1px 1.5px rgba(30,20,50,.18))}

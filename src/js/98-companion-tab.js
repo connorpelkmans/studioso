@@ -3106,7 +3106,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
   const H_FIND = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>`;
   function histItems(){
     const chats = rd();
-    if (!chats.length) return `<p class="mini cpt-side-none">Your chats show here. The newest ones sync to your other devices.</p>`;
+    // an empty list reads as an empty state (a chat bubble, a title and the line), not one small grey line atop a tall blank panel
+    if (!chats.length) return `<div class="cpt-side-none"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 10h8M8 13h5"/></svg><b>No Chats Yet</b><p class="mini">Your chats show here. The newest ones sync to your other devices.</p></div>`;
     return `<ul class="cpt-hist">${chats.map(c => `<li class="cpt-h${c.id === T.id ? " on" : ""}" data-q="${esc(String(c.title || "").toLowerCase())}"><button type="button" class="cpt-hmain" data-act="cpt-open" data-id="${esc(c.id)}"${c.id === T.id ? ` aria-current="true"` : ""} title="${esc(c.title)}">${esc(c.title)}</button><button type="button" class="cpt-hdel" data-act="cpt-del" data-id="${esc(c.id)}" aria-label="Delete the chat ${esc(c.title)}">${CLOSE}</button></li>`).join("")}</ul>`;
   }
   function sideHtml(){
@@ -3198,7 +3199,10 @@ You can also DO things in Studyboard, but only when the student asks or what the
   function cptFit(){
     const log = document.querySelector("#view .cpt-pane.cpt-chat .cpt-log"), pn = log && log.closest(".cpt-pane");
     if (!log) return;
-    if (innerWidth < 980 || document.documentElement.classList.contains("ph-lock")) { log.style.removeProperty("height"); log.style.removeProperty("max-height"); return; }
+    // ...except while chat can't start (AI not set up) and there's only the greeting: a window-tall blank log just pushed the
+    // box off to the bottom, so it stays as tall as the greeting (104-polish-notes-companion.css)
+    const idle = !!log.parentElement.querySelector(":scope > .cpt-gate") && log.children.length === 1 && !!log.querySelector(":scope > .cpt-empty");
+    if (idle || innerWidth < 980 || document.documentElement.classList.contains("ph-lock")) { log.style.removeProperty("height"); log.style.removeProperty("max-height"); return; }
     const cur = log.getBoundingClientRect().height, bottom = pn.getBoundingClientRect().bottom + scrollY;
     const h = Math.max(260, Math.round(cur + (innerHeight - 24 - bottom)));
     if (Math.abs(h - cur) < 2) return;
@@ -3341,7 +3345,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt-side-find:focus-within{border-color:color-mix(in srgb,var(--accent) 60%,transparent);background:var(--surface)}
 .cpt-side-h{padding:14px 10px 6px;font:600 .78rem var(--display);color:var(--muted)}
 .cpt-side-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-.cpt-side-none{margin:0;padding:4px 10px}
+.cpt-side-none{margin:0}
 .cpt-hist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
 .cpt-h{position:relative;display:flex;align-items:center;border-radius:12px}
 .cpt-h[hidden]{display:none}

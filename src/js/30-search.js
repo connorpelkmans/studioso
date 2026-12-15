@@ -1870,7 +1870,9 @@ Return JSON only.`;
   function syncModeUi(){
     // one name for Ask everywhere (index.html still says "Ask With AI")
     $$('#sxDlg [data-sx="mode"]').forEach(b => { b.setAttribute("aria-pressed", b.dataset.id === S.mode); if (b.dataset.id === "ask" && b.textContent !== "Ask") b.textContent = "Ask"; });
-    $("#sxQ").placeholder = S.mode === "ask" ? (scopeC() ? `Ask about ${courseLabel(scopeC())}` : "Ask or describe what you're looking for") : "Search tasks, cards, notes and files";
+    // (on a phone the long hints were cut off mid-word in the box, so it gets the short ones)
+    const narrow = innerWidth < 480;
+    $("#sxQ").placeholder = S.mode === "ask" ? (scopeC() ? `Ask about ${courseLabel(scopeC())}` : narrow ? "Ask anything" : "Ask or describe what you're looking for") : narrow ? "Search everything" : "Search tasks, cards, notes and files";
     D().classList.toggle("is-ask", S.mode === "ask");
   }
   function warm(){
