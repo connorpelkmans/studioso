@@ -10562,15 +10562,17 @@ hook("focus-state", () => { const sig = (pomo.running || pomo.left > 0) ? pomo.t
 function nextUpHtml(F, pre){
   const n = arguments.length > 1 ? pre : nextUp(F); if (!n) return "";
   const t0 = n.x.t, t = n.xs && t0.xs ? state.tasks[t0.xs.id] || t0 : t0, c = courseOf(t.courseId);
+  // on the exam's own day there are no days before it left to spread prep over: Plan My Prep would only say so in a toast
+  const examDay = n.study && t.due && t.due <= todayISO();
   if (n.study) return `<div class="next-up nu-nochk${nuOpenCls()}" style="--c:${esc(colorOf(t.courseId))}">
     <div class="nu-top"><span class="nu-label">Do This Next</span>${n.xs && n.x.alloc > 0 ? `<span class="nu-alloc" title="Suggested study time today">${fmtHM(n.x.alloc)}<span class="nu-td"> today</span></span>` : ""}</div>
     <div class="nu-row">
       <div class="nu-body">
         <button class="nu-title" data-act="edit-task" data-id="${esc(t.id)}"><span class="nu-tt">Study for ${esc(t.title)}</span>${c ? ` <span class="tag nu-ctag">${esc(courseLabel(c))}</span>` : ""}</button>${nuMeta(c)}
         <span class="nu-why">${n.why.map(r => r.length <= 28 ? `<span class="nu-chip${/tomorrow/.test(r) ? " soon" : ""}">${esc(r)}</span>` : `<span class="nu-note">${esc(r)}</span>`).join('<span class="nu-sep" aria-hidden="true"> · </span>')}</span>
-        <span class="nu-step">${n.x.cramEve ? "The day before, and you're behind: test yourself on what's most likely to come up (practice questions or flashcards), not rereading. Then stop in time to sleep." : n.x.dl === 1 || n.x.lightEve ? "The day before: light review only. Skim your summary or a few flashcards, then stop early and sleep." : n.hasPlan ? "Test yourself on your weakest topics: flashcards or practice questions, not rereading." : "Test yourself (flashcards or practice questions), or let Plan My Prep spread short sessions over the days before it."}</span>
+        <span class="nu-step">${n.x.cramEve ? "The day before, and you're behind: test yourself on what's most likely to come up (practice questions or flashcards), not rereading. Then stop in time to sleep." : n.x.dl === 1 || n.x.lightEve ? "The day before: light review only. Skim your summary or a few flashcards, then stop early and sleep." : n.hasPlan || examDay ? "Test yourself on your weakest topics: flashcards or practice questions, not rereading." : "Test yourself (flashcards or practice questions), or let Plan My Prep spread short sessions over the days before it."}</span>
       </div>
-      <div class="nu-acts">${nuFocusBtn(t, n.mins, `Study for ${n.mins}m`, true)}${t.courseId && deckListArr().some(x => x.courseId === t.courseId && x.cards.some(c => !c.draft)) ? `<button class="btn small" data-act="fc-study-course" data-course="${esc(t.courseId)}">${FC_ICON}Test Yourself</button>` : ""}${n.hasPlan ? "" : `<button class="btn small" data-act="exam-plan" data-id="${esc(t.id)}">Plan My Prep</button>`}${nuBackBtn()}</div>
+      <div class="nu-acts">${nuFocusBtn(t, n.mins, `Study for ${n.mins}m`, true)}${t.courseId && deckListArr().some(x => x.courseId === t.courseId && x.cards.some(c => !c.draft)) ? `<button class="btn small" data-act="fc-study-course" data-course="${esc(t.courseId)}">${FC_ICON}Test Yourself</button>` : ""}${n.hasPlan || examDay ? "" : `<button class="btn small" data-act="exam-plan" data-id="${esc(t.id)}">Plan My Prep</button>`}${nuBackBtn()}</div>
     </div>
   </div>`;
   return `<div class="next-up${nuOpenCls()}" style="--c:${esc(colorOf(t.courseId))}">
@@ -16034,7 +16036,7 @@ function viewBoard(){
     const nArch = k === "done" ? allTasks().filter(t => autoArchived(t) && !t.archivedTerm && inFilter(t) && matchesQ(t) && (laneId == null || (laneId ? t.courseId === laneId : !(state.courses[t.courseId] && !state.courses[t.courseId].archived)))).length : 0;
     return `<section class="col" data-status="${k}" ${laneId != null ? `data-course="${esc(laneId)}"` : ""} style="--sc:${col}" aria-label="${label}">
       <div class="col-head"><span class="sd"></span>${label}<span class="n">${list.length + gRows.length}</span>${boardManual(k) ? `<button type="button" class="col-resort" data-act="board-resort" data-id="${k}" title="${k === "done" ? "Put the most recently completed first again" : "Order by due date again"}">${k === "done" ? "Newest First" : `<span class="cr-l">Sort by Due</span><span class="cr-s">Sort</span>`}</button>` : ""}</div>
-      <div class="col-list">${merged.slice(0, COL_MAX).map(shown).join("")}</div>
+      <div class="col-list"${merged.length ? "" : ` data-empty="${k === "todo" ? "Nothing to do here" : k === "doing" ? "Drag a card here when you start it" : nArch ? "Nothing finished in the last 2 weeks" : "Finished work lands here"}"`}>${merged.slice(0, COL_MAX).map(shown).join("")}</div>
       ${merged.length > COL_MAX ? (() => { const key = (laneId == null ? "all" : laneId || "none") + ":" + k, more = merged.length - COL_MAX; return `<details class="col-more" data-col="${esc(key)}" ${ui.colOpen[key] ? "open" : ""}><summary><span class="cm-open">Show ${more} more</span><span class="cm-close">Show less</span></summary><div class="col-list">${merged.slice(COL_MAX).map(shown).join("")}</div></details>`; })() : ""}
       ${nArch ? `<button class="arch-link" data-act="archive-open">${ARCHIVE_SM}${nArch} finished more than 2 weeks ago ${nArch === 1 ? "is" : "are"} in the Archive</button>` : ""}
     </section>`;
@@ -16060,7 +16062,7 @@ function viewBoard(){
   return backupNudge() + (window.SBCRUNCH ? SBCRUNCH.cardHtml() : "") + (window.SBOFFERS ? SBOFFERS.noticeHtml() : "") + `<div class="qa-wrap">${qaBarHtml()}</div>` + tabRow + `<div class="bview" data-bview="${bv}"><div class="bpane-plan">${planPane}</div><div class="bpane-board">` + banner + `<section class="board-sec" aria-label="Task Board">
     <div class="board-sec-head"><h2>Task Board</h2></div>
     ${wideBoard && bv === "board" ? "" : chipsHtml(groupCtl)}${searchNote()}${boardHtml}
-    <p class="hint-line tip-everyday">Drag cards between columns to change status.</p></section></div></div>`;
+    ${ts.length ? `<p class="hint-line tip-everyday">Drag cards between columns to change status.</p>` : ""}</section></div></div>`;
 }
 
 // Wide enough for All Courses to sit on the tab line next to Group By (narrower, it keeps its own row)
@@ -16962,9 +16964,10 @@ function dayTimelineHtml(F, todayList, heroId){
   const sd = (F && F.sd) || studyDay(), atT = m => fmtTime(AVAIL.toT(m % 1440));
   // "Day ends 11:00 PM" as a quiet link to Schedule Settings, where the study day's start and end are set
 const eodLink = label => `<button type="button" class="link-btn dtl-eod" data-act="sch-settings" title="Change when your study day ends">${esc(label)}</button>`;
+// (after "Your day hasn't started yet" the time reads "It starts at 7:00 AM", not "Your day" a second time)
 // Before the day starts: nearer last night's end it's "past your end of day", nearer the morning's start it "hasn't started yet"
   const early = sd.night && sd.now >= (sd.end - 1440 + sd.start) / 2;
-  if (sd.past) return `<div class="dtl dtl-over" role="group" aria-label="Today's schedule"><div class="dtl-rail"><div class="dtl-c fr dtl-end" data-anchor><span>${early ? "Your day hasn't started yet" : "Past your end of day"}</span><b>${esc(sd.night ? `Your day starts at ${atT(sd.start)}` : `Your day ended at ${atT(sd.end)}`)}</b>${eodLink("Change")}</div></div></div>`;
+  if (sd.past) return `<div class="dtl dtl-over" role="group" aria-label="Today's schedule"><div class="dtl-rail"><div class="dtl-c fr dtl-end" data-anchor><span>${early ? "Your day hasn't started yet" : "Past your end of day"}</span><b>${esc(sd.night ? `${early ? "It starts" : "Your day starts"} at ${atT(sd.start)}` : `Your day ended at ${atT(sd.end)}`)}</b>${eodLink("Change")}</div></div></div>`;
   const sb = (F && F.slotsBy) || {}, a = F && F.avail, items = [];
   (todayList || []).forEach(x => (sb[x.t.id] || []).forEach(sl => { if (sl && sl.e - sl.s >= 10) items.push({k: "tk", s: sl.s, e: sl.e, t: x.t, pin: !!sl.pin}); }));
   try {
@@ -17242,7 +17245,7 @@ function focusHtml(){
   const sum = [];
   if (todayList.length) sum.push(`<b>${fmtHM(todayList.reduce((s, x) => s + x.alloc, 0))}</b> planned across ${todayList.length} task${todayList.length === 1 ? "" : "s"}`);
   if (overdue) sum.push(`<span class="late"><b>${overdue}</b> overdue</span>`);
-  const pastHtml = pastFixed.length && (!pick || pick === "late") ? `<div class="plan-past" role="region" aria-label="Past exams and quizzes"><ul>${pastFixed.slice(0, 3).map(x => { const t = x.t, c = courseOf(t.courseId); return `<li style="--c:${esc(colorOf(t.courseId))}"><span class="pp-q">Did you take <button class="link-btn" data-act="edit-task" data-id="${esc(t.id)}">${esc(t.title)}</button>?<span class="mini">${x.dl === -1 ? "Yesterday" : esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""}</span></span><span class="pp-acts"><button class="btn small primary" data-act="toggle" data-mark="1" data-id="${esc(t.id)}">Mark Done</button><button class="btn small" data-act="move-date" data-id="${esc(t.id)}">Move Date</button></span></li>`; }).join("")}</ul>${pastFixed.length > 3 ? `<p class="mini">${pastFixed.length - 3} more past ${pastFixed.length - 3 === 1 ? "exam or quiz is" : "exams or quizzes are"} on the Task Board.</p>` : ""}</div>` : "";
+  const pastHtml = pastFixed.length && (!pick || pick === "late") ? `<div class="plan-past" role="region" aria-label="Past exams and quizzes"><ul>${pastFixed.slice(0, 3).map(x => { const t = x.t, c = courseOf(t.courseId); return `<li style="--c:${esc(colorOf(t.courseId))}"><span class="pp-q">Did you take <button class="link-btn" data-act="edit-task" data-id="${esc(t.id)}">${esc(t.title)}<span class="pp-qm">?</span></button><span class="mini">${x.dl === -1 ? "Yesterday" : esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""}</span></span><span class="pp-acts"><button class="btn small primary" data-act="toggle" data-mark="1" data-id="${esc(t.id)}">Mark Done</button><button class="btn small" data-act="move-date" data-id="${esc(t.id)}">Move Date</button></span></li>`; }).join("")}</ul>${pastFixed.length > 3 ? `<p class="mini">${pastFixed.length - 3} more past ${pastFixed.length - 3 === 1 ? "exam or quiz is" : "exams or quizzes are"} on the <button type="button" class="link-btn" data-act="bview" data-id="board">Task Board</button>.</p>` : ""}</div>` : "";
   // After a term ends: one calm card in place of weeks-old work (CO4), with the way to wrap the term up
   const overN = (F.over || []).filter(t => inFilter(t) && matchesQ(t)).length, endC = F.overEnded || [];
   const termHtml = overN && !pick ? `<div class="plan-term" role="region" aria-label="Term over"><span class="pt-q"><b>${F.overAll ? "Looks like your term ended." : esc(endC.length === 1 ? `${courseLabel(endC[0])} has ended.` : `${endC.length} of your courses have ended.`)}</b><span class="mini">${overN} past-due item${overN === 1 ? "" : "s"} from ${F.overAll ? "it" : endC.length === 1 ? "it" : "them"} ${overN === 1 ? "is" : "are"} left out of your plan. ${F.overAll ? "Wrap it up to archive the old work and save the term's grades." : "They're still on the Task Board."}</span></span><span class="pp-acts">${F.overAll ? `<button class="btn small primary" data-act="new-term">Wrap Up This Term</button>` : ""}${endC[0] ? `<button class="btn small" data-act="cls-dates" data-cid="${esc(endC[0].id)}">Change Term Dates</button>` : ""}</span></div>` : "";
@@ -92296,7 +92299,7 @@ function staleScan(){
 }
 
 /* Log time on a task */
-const logHtml = t => `<div class="acc-log" id="accLog" data-id="${esc(t.id)}"><span class="lbl">${esc(tr("acc.logTime", "Log time"))}</span>
+const logHtml = t => `<div class="acc-log" id="accLog" data-id="${esc(t.id)}"><span class="lbl">${esc(tr("acc.logTime", "Log Time"))}</span>
   <span class="acc-log-btns" role="group" aria-label="${esc(tr("acc.logAria", "Add time you spent on this task"))}"><button type="button" class="btn small" data-act="acc-log" data-id="${esc(t.id)}" data-min="15">+15m</button><button type="button" class="btn small" data-act="acc-log" data-id="${esc(t.id)}" data-min="30">+30m</button><button type="button" class="btn small" data-act="acc-log" data-id="${esc(t.id)}" data-min="60">+1h</button><button type="button" class="btn small" data-act="acc-log-custom" data-id="${esc(t.id)}">${esc(tr("acc.custom", "Custom"))}</button></span>
   <span class="mini acc-log-tot" aria-live="polite">${logTotal(t)}</span>${workDaysHtml(t, 5)}</div>`;
 function logTotal(t){
@@ -94452,7 +94455,8 @@ function drawChoose(){
       <button type="button" class="pp-pick-o" data-pp="pick-auto"><b>Plan It for Me</b><span>Tell Studyboard the topics and how much time you have. It spreads study sessions over the days before the exam, with your decks and notes, and moves them if you fall behind.</span></button>
       <button type="button" class="pp-pick-o" data-pp="pick-manual"><b>I'll Make My Own</b><span>Add your own study sessions: pick the day, the topic, what kind of studying and how long. They show up in Today's Plan like any task.</span></button>
     </div>`;
-  foot.innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button>`;
+  // (Cancel on the right, where every other sheet keeps it, not alone at the left edge)
+  foot.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>`;
   const t = $("#ppTitle"); if (t) t.textContent = "Exam Prep";
 }
 /* Making your own plan: add sessions one at a time, then create them all */
@@ -95204,7 +95208,8 @@ function tipOf(picked){
   return "";
 }
 
-const bar = (label, v, cls) => `<div class="ewr-row ${cls}"><span class="ewr-l">${esc(label)}</span><span class="ewr-bar" role="img" aria-label="${esc(label)}: ${v == null ? "not measured" : v + " percent"}"><i style="width:${v == null ? 0 : Math.max(0, Math.min(100, v))}%"></i></span><b>${v == null ? "–" : v + "%"}</b></div>`;
+// (nothing measured: "None yet" in grey, where a lone dash beside an empty bar read like a broken value)
+const bar = (label, v, cls) => `<div class="ewr-row ${cls}"><span class="ewr-l">${esc(label)}</span><span class="ewr-bar" role="img" aria-label="${esc(label)}: ${v == null ? "not measured" : v + " percent"}"><i style="width:${v == null ? 0 : Math.max(0, Math.min(100, v))}%"></i></span>${v == null ? `<b class="ewr-none">None yet</b>` : `<b>${v}%</b>`}</div>`;
 function compareHtml(felt, measured, mark){
   return `<div class="ewr-cmp">${bar("How ready you felt", felt, "felt")}${bar("Your practice scores", measured, "meas")}${bar("Your mark", mark, "mark")}</div>`;
 }
@@ -100879,7 +100884,7 @@ hook("render", tab => {
   const v = $("#view"); if (!v || v.querySelector(".sem-card-b")) return;
   const going = M.since && !M.fin && M.step && M.step !== "courses";
   v.insertAdjacentHTML("afterbegin", `<section class="sem-card-b" aria-labelledby="semCardT"><div class="sem-cb-t"><b id="semCardT">${esc(tr("sem.card.h", "Set Up Your Semester"))}</b><span>${esc(going ? tr("sem.card.resume", "Pick up where you left off. It takes a couple of minutes.") : tr("sem.card.s", "Bring in your syllabi, school site or calendar and see your first week planned in about two minutes."))}</span></div>
-    <div class="sem-cb-b"><button type="button" class="btn primary" data-act="sem-open">${esc(going ? tr("sem.card.go2", "Continue") : tr("sem.card.go", "Start"))}</button><button type="button" class="link-btn" data-act="sem-hide">${esc(tr("sem.card.no", "Not now"))}</button></div></section>`);
+    <div class="sem-cb-b"><button type="button" class="btn primary" data-act="sem-open">${esc(going ? tr("sem.card.go2", "Continue") : tr("sem.card.go", "Start"))}</button><button type="button" class="link-btn" data-act="sem-hide">${esc(tr("sem.card.no", "Not Now"))}</button></div></section>`);
 });
 hook("act", a => {
   if (a === "sem-open") { if (dlg.open) dlg.close(); setTimeout(() => open({from: "ui"}), 30); return true; }

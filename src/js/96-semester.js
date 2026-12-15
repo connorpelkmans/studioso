@@ -421,7 +421,7 @@ hook("render", tab => {
   const v = $("#view"); if (!v || v.querySelector(".sem-card-b")) return;
   const going = M.since && !M.fin && M.step && M.step !== "courses";
   v.insertAdjacentHTML("afterbegin", `<section class="sem-card-b" aria-labelledby="semCardT"><div class="sem-cb-t"><b id="semCardT">${esc(tr("sem.card.h", "Set Up Your Semester"))}</b><span>${esc(going ? tr("sem.card.resume", "Pick up where you left off. It takes a couple of minutes.") : tr("sem.card.s", "Bring in your syllabi, school site or calendar and see your first week planned in about two minutes."))}</span></div>
-    <div class="sem-cb-b"><button type="button" class="btn primary" data-act="sem-open">${esc(going ? tr("sem.card.go2", "Continue") : tr("sem.card.go", "Start"))}</button><button type="button" class="link-btn" data-act="sem-hide">${esc(tr("sem.card.no", "Not now"))}</button></div></section>`);
+    <div class="sem-cb-b"><button type="button" class="btn primary" data-act="sem-open">${esc(going ? tr("sem.card.go2", "Continue") : tr("sem.card.go", "Start"))}</button><button type="button" class="link-btn" data-act="sem-hide">${esc(tr("sem.card.no", "Not Now"))}</button></div></section>`);
 });
 hook("act", a => {
   if (a === "sem-open") { if (dlg.open) dlg.close(); setTimeout(() => open({from: "ui"}), 30); return true; }

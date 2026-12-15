@@ -1470,7 +1470,8 @@ function drawChoose(){
       <button type="button" class="pp-pick-o" data-pp="pick-auto"><b>Plan It for Me</b><span>Tell Studyboard the topics and how much time you have. It spreads study sessions over the days before the exam, with your decks and notes, and moves them if you fall behind.</span></button>
       <button type="button" class="pp-pick-o" data-pp="pick-manual"><b>I'll Make My Own</b><span>Add your own study sessions: pick the day, the topic, what kind of studying and how long. They show up in Today's Plan like any task.</span></button>
     </div>`;
-  foot.innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button>`;
+  // (Cancel on the right, where every other sheet keeps it, not alone at the left edge)
+  foot.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>`;
   const t = $("#ppTitle"); if (t) t.textContent = "Exam Prep";
 }
 /* Making your own plan: add sessions one at a time, then create them all */
