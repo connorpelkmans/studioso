@@ -213,6 +213,34 @@ t("pages shown while recording are exact: a page passed in under 3 seconds doesn
   assert.strictEqual(R.turnSpans([[30000, 2], [90000, 3]], 4, 120000).order[0].a, 0);
   assert.strictEqual(R.turnSpans([[600000, 2], [900000, 3]], 4, 990000).order[0].a, 600000); assert.strictEqual(p.slides[2].t, null);
 });
+t("followed on the slides: the turns inside the stretch (moved back to the words, skipped slides filled in), the words outside it", () => {
+  const S = (i, a, b) => ({i, a, b}), sl = n => Array.from({length: n}, () => ({spans: [], t: null, conf: 0.5, how: "words"}));
+  const words = {slides: sl(6), order: [S(0, 0, 60000), S(1, 60000, 120000), S(2, 120000, 180000), S(3, 180000, 240000), S(4, 240000, 300000), S(5, 300000, 360000)]};
+  // followed 100 s to 330 s: on slide 1 (index) at 100 s, slide 2 turned 9 s late (129 s), slide 3 passed over, slide 4 at 248 s
+  const shown = R.turnSpans([[100000, 1], [129000, 2], [248000, 4]], 6, 360000);
+  const m = R.mixSpans(words, shown, [[100000, 330000]], 6, 360000);
+  const o = m.order.map(x => [x.i, Math.round(x.a / 1000)]);
+  assert.deepStrictEqual(o, [[0, 0], [1, 60], [2, 120], [3, 180], [4, 240], [5, 330]], JSON.stringify(o));
+  assert.strictEqual(m.slides[2].how, "shown"); assert.strictEqual(m.slides[0].how, "words"); assert.strictEqual(m.slides[5].how, "words");
+  // a stretch with no words to snap to: the usual delay comes off
+  const far = {slides: sl(3), order: [S(0, 0, 400000), S(1, 400000, 500000), S(2, 500000, 600000)]};
+  const m2 = R.mixSpans(far, R.turnSpans([[100000, 0], [200000, 1], [300000, 2]], 3, 600000), [[100000, 350000]], 3, 600000);
+  assert.deepStrictEqual(m2.order.map(x => [x.i, Math.round(x.a / 1000)]), [[0, 0], [1, 194], [2, 294]], JSON.stringify(m2.order));
+});
+t("old lectures kept turns but not when the slides were open: a glance isn't following along", () => {
+  const words = {slides: [], order: [{i: 0, a: 0, b: 100000}, {i: 5, a: 700000, b: 900000}]};
+  assert.deepStrictEqual(R.followWins([[626000, 0]], words, 900000), []);
+  assert.deepStrictEqual(R.followWins([[100000, 0], [105000, 3], [160000, 4]], words, 900000), []);
+  assert.deepStrictEqual(R.followWins([[100000, 0], [105000, 3], [160000, 4], [220000, 5]], words, 900000), [[105000, 400000]]);
+  assert.deepStrictEqual(R.followWins([[100000, 1], [160000, 2], [220000, 3]], words, 900000), [[100000, 400000]]);
+});
+t("live captions (no full stops) are cut into parts of about 12 words, each at its own time", () => {
+  const words = Array.from({length: 120}, (_, i) => "word" + i), text = words.join(" ");
+  const us = R.units(text, [[0, 0], [text.length, 120000]], 120000);
+  assert(us.length >= 9 && us.length <= 10, "parts: " + us.length);
+  assert(us.every((u, k) => !k || u.t > us[k - 1].t) && us[us.length - 1].t > 100000 && us[0].t === 0, us.map(u => u.t).join(","));
+  assert.strictEqual(us.map(u => u.s).join(" "), text);
+});
 t("a 3-hour lecture with 120 slides is quick", () => {
   const big = []; for (let k = 0; k < 1200; k++) big.push({t: k * 9000, s: SAY[k % 12].concat(["filler"])[0] + " part " + k + "."});
   const bt = big.map(p => p.s).join(" "), BX = R.index(R.units(bt, R.anchorsFor(bt, big), 1200 * 9000)), t0 = Date.now();

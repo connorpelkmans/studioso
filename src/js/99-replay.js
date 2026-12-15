@@ -107,7 +107,17 @@ const RPLAY = (() => {
     while ((m = re.exec(T))) {
       const s = m[0].trim(); if (!s || MARK.test(s) || /^\[part \d+ couldn/i.test(s)) continue;
       const k = toks(s); if (!k.length) continue;
-      out.push({i: m.index, t: map(m.index), s, k});
+      // live captions have no full stops: a long run of words is cut into parts of about 12, each at its own time (its
+      // place in the text, between the caption pieces' times), so no part spans a minute of the lecture
+      const ws = s.split(/\s+/);
+      if (ws.length <= 24) { out.push({i: m.index, t: map(m.index), s, k}); continue; }
+      const lead = m[0].length - m[0].trimStart().length; let off = 0;
+      for (let a = 0; a < ws.length; a += 12) {
+        const part = ws.slice(a, a + 12 + (ws.length - a - 12 < 6 ? 6 : 0)).join(" "), at = s.indexOf(part.split(" ")[0], off);
+        if (ws.length - a - 12 < 6) a = ws.length;
+        const pos = m.index + lead + Math.max(0, at); off = Math.max(off, at + 1);
+        const pk = toks(part); if (pk.length) out.push({i: pos, t: map(pos), s: part, k: pk});
+      }
     }
     return out;
   }
@@ -461,12 +471,80 @@ const RPLAY = (() => {
     order.forEach(x => { const sl = slides[x.i]; sl.spans.push([Math.round(x.a), Math.round(x.b)]); if (sl.t == null) sl.t = Math.round(x.a); sl.conf = 1; sl.how = "shown"; });
     return {slides, order: order.map(x => ({i: x.i, a: Math.round(x.a), b: Math.round(x.b)}))};
   }
+  /* Pages turned while following along (the slides open in the reader while recording, on the slides or not) are exact while the
+     student follows: inside those stretches (win: [[from ms, to ms], ...]) the slides come from the turns, each turn moved back to
+     where its slide's words start when that is just before it (students turn a few seconds after the lecturer); outside them
+     (before the slides were opened, after they were closed, or a stretch they weren't open) the slides come from the words, as
+     with no turns. words: slideSpans' answer (with the turned slides' times as pins), shown: turnSpans'. Old lectures kept turns
+     but not when the slides were open: then the stretch is from the first turn to the last, and on until the words put the
+     lecture on a later slide (at most 3 minutes) */
+  function followWins(turns, words, dur){
+    let ok = (Array.isArray(turns) ? turns : []).filter(x => Array.isArray(x) && okMs(x[0])).sort((a, b) => a[0] - b[0]);
+    // (the page a file opened on, left within 15 seconds for the one being talked about, wasn't followed)
+    if (ok.length > 1 && ok[1][0] - ok[0][0] < 15000) ok = ok.slice(1);
+    // a look at a page or two isn't following along
+    if (ok.length < 3 || new Set(ok.map(x => x[1])).size < 2) return [];
+    const a = ok[0][0], last = ok[ok.length - 1], cap = Math.min(Number(dur) || Infinity, last[0] + 180000);
+    const nx = ((words && words.order) || []).find(x => x.a > last[0] + 3000 && x.i > last[1]);
+    return [[a, Math.max(last[0] + 1000, Math.min(cap, nx ? nx.a : cap))]];
+  }
+  function mixSpans(words, shown, win, n, dur){
+    dur = Math.max(Number(dur) || 0, 1);
+    const W = (Array.isArray(win) ? win : []).filter(w => Array.isArray(w) && okMs(w[0])).map(w => [Math.max(0, w[0]), Math.min(dur, okMs(w[1]) ? w[1] : dur)]).filter(w => w[1] > w[0]).sort((a, b) => a[0] - b[0]);
+    const wins = []; W.forEach(w => { const l = wins[wins.length - 1]; if (l && w[0] <= l[1] + 1000) l[1] = Math.max(l[1], w[1]); else wins.push(w.slice()); });
+    if (!wins.length) return words;
+    // Students turn a few seconds after the lecturer: each turn is moved back to where the words put its slide's start when that's
+    // up to 30 seconds before (and after the turn before it); the others back by the usual delay of those that matched
+    const ws = {}; ((words && words.order) || []).forEach(x => { (ws[x.i] = ws[x.i] || []).push(x.a); });
+    const so = ((shown && shown.order) || []).map(x => Object.assign({}, x)), lags = [];
+    so.forEach((x, k) => { const prev = k ? so[k - 1].a + 3000 : 0, c = (ws[x.i] || []).filter(t => t <= x.a + 5000 && t >= x.a - 30000 && t > prev).sort((p, q) => Math.abs(x.a - 8000 - p) - Math.abs(x.a - 8000 - q))[0];
+      if (c != null) { lags.push(x.a - c); x.snap = c; } });
+    const lag = lags.length >= 3 ? Math.max(0, Math.min(15000, lags.sort((a, b) => a - b)[lags.length >> 1])) : 6000;
+    so.forEach((x, k) => { const prev = k ? so[k - 1].a + 3000 : 0, to = x.snap != null ? x.snap : Math.max(prev, x.a - lag); if (k && to < x.a) so[k - 1].b = Math.min(so[k - 1].b, to); x.a = Math.max(prev, Math.min(x.a, to)); });
+    // a slide passed over (the student went from 4 to 6): where the words put it between the two turns, it's there
+    const wo0 = ((words && words.order) || []);
+    for (let k = so.length - 2; k >= 0; k--) { const p = so[k], q = so[k + 1]; if (q.i - p.i < 2) continue;
+      const mid = wo0.filter(x => x.i > p.i && x.i < q.i && x.a > p.a + 3000 && x.a < q.a - 3000).sort((a, b) => a.a - b.a);
+      const add = []; mid.forEach(x => { if (!add.length || x.i > add[add.length - 1].i) add.push({i: x.i, a: x.a, b: q.a}); });
+      add.forEach((x, j) => { if (add[j + 1]) x.b = add[j + 1].a; });
+      if (add.length) { p.b = add[0].a; so.splice(k + 1, 0, ...add); } }
+    const clip = (list, inside) => { const out = [];
+      list.forEach(x => { let segs = [[x.a, x.b]];
+        if (inside) segs = wins.map(w => [Math.max(x.a, w[0]), Math.min(x.b, w[1])]).filter(s => s[1] > s[0]);
+        else wins.forEach(w => { segs = segs.flatMap(s => s[1] <= w[0] || s[0] >= w[1] ? [s] : [[s[0], w[0]], [w[1], s[1]]].filter(z => z[1] > z[0])); });
+        segs.forEach(s => out.push({i: x.i, a: s[0], b: s[1], how: inside ? "shown" : ""})); });
+      return out; };
+    // inside a window before its first turn: the slide it was opened on (the first turn's) from the window's start
+    const firstIn = wins.map(w => { const f = so.find(x => x.b > w[0] && x.a < w[1]); return f && f.a > w[0] ? {i: f.i, a: w[0], b: f.a, how: "shown"} : null; }).filter(Boolean);
+    const wo = ((words && words.order) || []).map(x => Object.assign({}, x));
+    // the words' slides keep how each was found
+    const howW = i => (words.slides[i] || {}).how || "words";
+    const inside = clip(so, true).concat(firstIn).sort((p, q) => p.a - q.a);
+    // next to a stretch followed, the words don't go back before the slide the student was on (after it), or past the one they
+    // opened on (before it)
+    const atEdge = (t, end) => { const xs = inside.filter(x => end ? x.b <= t + 1 : x.a >= t - 1); return xs.length ? (end ? xs[xs.length - 1].i : xs[0].i) : null; };
+    const outside = clip(wo, false).map(x => {
+      // (only right beside it: further away the lecture may well have gone back)
+      const pw = wins.filter(w => w[1] <= x.a + 1 && x.a - w[1] < 60000).pop(), nw = wins.find(w => w[0] >= x.b - 1 && w[0] - x.b < 60000);
+      const lo = pw ? atEdge(pw[1], true) : null, hi = nw ? atEdge(nw[0], false) : null;
+      if (lo != null && x.i < lo) return Object.assign(x, {i: lo, how: "shown"});
+      if (hi != null && x.i > hi && (lo == null || hi >= lo)) return Object.assign(x, {i: hi, how: "shown"});
+      return Object.assign(x, {how: howW(x.i)}); });
+    const order = inside.concat(outside).filter(x => x.b - x.a >= 500).sort((p, q) => p.a - q.a);
+    const merged = []; order.forEach(x => { const l = merged[merged.length - 1]; if (l && l.i === x.i && x.a - l.b < 1500) { l.b = Math.max(l.b, x.b); if (x.how === "shown") l.how = "shown"; } else merged.push(x); });
+    const slides = Array.from({length: n}, () => ({spans: [], t: null, conf: 0, how: ""}));
+    merged.forEach(x => { const sl = slides[x.i]; if (!sl) return; sl.spans.push([Math.round(x.a), Math.round(x.b)]); if (sl.t == null) sl.t = Math.round(x.a);
+      const w = words.slides[x.i] || {}; if (x.how === "shown") { sl.how = "shown"; sl.conf = 1; } else if (sl.how !== "shown") { sl.how = w.how || "words"; sl.conf = Math.max(sl.conf, w.conf || 0); } });
+    // slides the words placed but that fall wholly inside a window the student skipped: still findable by their words
+    (words.slides || []).forEach((w, i) => { const sl = slides[i]; if (sl && sl.t == null && w && w.t != null && (w.how === "pin" || w.how === "ai")) { sl.spans = w.spans.slice(); sl.t = w.t; sl.how = w.how; sl.conf = w.how === "pin" ? 1 : 0.8; } });
+    return {slides, order: merged.map(x => ({i: x.i, a: Math.round(x.a), b: Math.round(x.b)})), wins};
+  }
   // Which slide is on at a moment (ms), from the order: the slide whose span holds it
   const slideAt = (order, ms) => { let hit = null; (order || []).forEach(x => { if (x.a <= ms && ms < x.b) hit = x; }); return hit; };
   const cleanPins = (o, max) => { const out = {}; if (!o || typeof o !== "object") return out; let n = 0;
     for (const k of Object.keys(o)) { if (n >= (max || 600)) break; if (/^[\w.:-]{1,24}$/.test(k) && okMs(o[k])) { out[k] = Math.round(Number(o[k])); n++; } } return out; };
 
-  return {toks, clock, parseClock, lineKey, anchorsFor, cleanAt, mapper, joinParts, units, index, align, refineTyped, noteSegs, timeLines, docBlocks, timeBlocks, pageSegs, cleanPins, THR, slideSpans, turnSpans, slideAt, SL};
+  return {toks, clock, parseClock, lineKey, anchorsFor, cleanAt, mapper, joinParts, units, index, align, refineTyped, noteSegs, timeLines, docBlocks, timeBlocks, pageSegs, cleanPins, THR, slideSpans, turnSpans, followWins, mixSpans, slideAt, SL};
 })();
 /*REPLAY-END*/
 var SBREPLAY = null;
@@ -671,6 +749,8 @@ var SBREPLAY = null;
   // in the transcript (RPLAY.slideSpans), with the times set by hand kept. Kept per lecture and file while nothing changes.
   const SMC = new Map();
   const turnsOf = (f, id) => { const T = f && f.lec && f.lec.turns && f.lec.turns[id]; return Array.isArray(T) ? T : []; };
+  // when the slides were open in the reader while recording (lec.follow[file id]: [[from ms, to ms], ...])
+  const followOf = (f, id) => { const T = f && f.lec && f.lec.follow && f.lec.follow[id]; return Array.isArray(T) ? T.filter(w => Array.isArray(w) && Number.isFinite(w[0])).slice(0, 200) : []; };
   async function slideMap(f, x, nPages){
     let text = ""; try { text = window.SBFILETEXT ? await SBFILETEXT(x.id, 400000) : ""; } catch (e) {}
     const pg = R.pageSegs(text), num = p => Number(String(p.key).slice(1)) || 1;
@@ -682,14 +762,23 @@ var SBREPLAY = null;
     // where Studyboard AI Pro placed the slides the word match was unsure of (kept with the lecture; times set by hand win)
     const AIs = aiSlidesOf(f, x.id, X, text), aiAt = {};
     if (AIs) Object.keys(AIs.at).forEach(i => { if (Number(i) < n && pinAt[i] == null) aiAt[i] = AIs.at[i]; });
-    const key = [X ? X.key : "", text.length, n, JSON.stringify(pinAt), JSON.stringify(aiAt), turns.length, dur].join("|"), ck = f.id + "|" + x.id, had = SMC.get(ck);
+    const key = [X ? X.key : "", text.length, n, JSON.stringify(pinAt), JSON.stringify(aiAt), turns.length, JSON.stringify(followOf(f, x.id)), dur].join("|"), ck = f.id + "|" + x.id, had = SMC.get(ck);
     if (had && had.key === key) return had.map;
     let m;
     if (turns.length) {
-      m = R.turnSpans(turns, n, dur);
+      // the pages turned while the slides were open, and the words for the rest of the lecture (see RPLAY.mixSpans)
+      const shown = R.turnSpans(turns, n, dur), W = X && texts.some(t => t.trim()), tp = {};
+      shown.order.forEach(o => { if (tp[o.i] == null) tp[o.i] = o.a; });
+      // (the words alone, with the times set by hand and placed by AI: a turn is a student's, a few seconds late, so not a pin)
+      const words = R.slideSpans(W ? X.IX : R.index([]), texts, {dur, pins: W ? Object.assign({}, aiAt, pinAt) : Object.assign({}, aiAt, tp, pinAt)});
+      if (!W) Object.keys(tp).forEach(i => { const sl = words.slides[i]; if (sl && pinAt[i] == null && aiAt[i] == null && sl.how === "pin") { sl.how = "shown"; sl.conf = 1; } });
+      Object.keys(aiAt).forEach(i => { const sl = words.slides[i]; if (sl && tp[i] == null && sl.how === "pin") { sl.how = "ai"; sl.conf = 0.8; } });
+      // (with no words to match, the pages turned are all there is)
+      const win = followOf(f, x.id).length ? followOf(f, x.id) : R.followWins(turns, words, dur);
+      m = W ? R.mixSpans(words, shown, win, n, dur) : shown;
       // a time set by hand wins over the record of the pages shown
       Object.keys(pinAt).forEach(i => { m.slides[i] = {spans: [[pinAt[i], pinAt[i]]], t: pinAt[i], conf: 1, how: "pin"}; });
-      m.how = "shown";
+      m.how = W ? "shown+words" : "shown";
     } else {
       // (no words on the slides to match, say a scanned deck: only the times set by hand)
       const W = X && texts.some(t => t.trim());
@@ -711,7 +800,7 @@ var SBREPLAY = null;
     const at = {}; Object.keys(a.at || {}).forEach(i => { const v = Number(a.at[i]); if (/^\d{1,4}$/.test(i) && Number.isFinite(v) && v >= 0) at[i] = v; }); return {at};
   }
   const AIRUN = new Set();
-  const unsureOf = m => m.how !== "words" ? [] : m.slides.map((sl, i) => i).filter(i => m.texts[i].trim().length >= 12 && m.slides[i].how !== "pin" && (m.slides[i].how === "est" || m.slides[i].conf < 0.5));
+  const unsureOf = m => !/words/.test(m.how || "") ? [] : m.slides.map((sl, i) => i).filter(i => m.texts[i].trim().length >= 12 && m.slides[i].how !== "pin" && m.slides[i].how !== "shown" && (m.slides[i].how === "est" || m.slides[i].conf < 0.5));
   async function aiRefine(f, x, m){
     const X = canTime(f) ? timeline(f) : null;
     // (tests stand in for Studyboard AI Pro with window.__sbReplayAi)
@@ -939,15 +1028,17 @@ var SBREPLAY = null;
     return {board, z, x: 40 + (on.length % 4) * (NOTE_W() + 30), y: 40 + Math.floor(on.length / 4) * 260};
   }
   // The typed notes become a note filed with the lecture, each line keeping when it was written
-  function typedNote(REC, fid, cid){
+  // ln: the notes page written while recording (Take Notes, 99-lecture-notes.js): its title, and the page itself kept with the
+  // note (doc) to open again. Its paragraphs are the lines.
+  function typedNote(REC, fid, cid, ln){
     const lines = (Array.isArray(REC.typed) ? REC.typed : []).filter(l => l && typeof l.s === "string");
-    if (!lines.some(l => l.s.trim())) return null;
-    const title = `${REC.title || "Lecture"}: My Notes`, text = [title].concat(lines.map(l => l.s)).join("\n").slice(0, 8000);
+    if (!lines.some(l => l.s.trim()) && !(ln && ln.doc)) return null;
+    const title = (ln && String(ln.title || "").trim()) || `${REC.title || "Lecture"}: My Notes`, text = [title].concat(lines.map(l => l.s)).join("\n").slice(0, 8000);
     const segs = R.noteSegs(text), k = {};
     // segment line li is lines[li - 1] (the title is line 0)
     segs.forEach(s => { const l = lines[s.li - 1]; if (l && Number.isFinite(l.t)) k[s.key] = Math.round(l.t); });
     const pl = placeNote(cid);
-    return normNote({id: uid(), text, color: "blue", x: pl.x, y: pl.y, z: pl.z, rot: 0, courseId: cid || "", board: pl.board, created: Date.now(), rp: {f: fid, k}});
+    return normNote(Object.assign({id: uid(), text, color: "blue", x: pl.x, y: pl.y, z: pl.z, rot: 0, courseId: cid || "", board: pl.board, created: Date.now(), rp: {f: fid, k}}, ln && ln.doc ? {doc: String(ln.doc).slice(0, 300000)} : {}));
   }
   // a recording that becomes a class's: its typed notes go with it
   hook("changed", changes => {

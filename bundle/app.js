@@ -104220,11 +104220,14 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const view = false, free = P.locked();
     if (!isPdf(f) && !isOffice(f)) { fileSheet(f); return; }
     close();
+    // Write on Slides (Take Notes while recording): the pen on every device, and the recording's bar under the pages
+    const slides = !!(o && o.slides && window.SBLEC && SBLEC.live());
+    if (slides && window.SBINK && SBINK.allow) SBINK.allow(true);
     const rev = curRev(f), ofc = isOffice(f), PDE = ofc ? null : window.SBPDE;
     // the free plan can edit one PDF a term (SBPDE.freeEdit): "open" when this one used one (Edit and Download are drawn), "left" when it can
     const edit = free && PDE && PDE.freeEdit ? PDE.freeEdit(fid) : "", lite = free && edit !== "open";
     const freeNote = edit === "left" && typeof PLAN !== "undefined" && PLAN ? PLAN.freeLabel("pdfedit") : "";
-    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: 1, side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free, task: taskFor(f, o && o.task), tv: o && o.pageView ? false : null};
+    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: 1, side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free, task: taskFor(f, o && o.task), tv: o && o.pageView ? false : null, slides};
     { const t = R.task && state.tasks[R.task], tr = readOn(t, fid); R.cur = Math.max(1, page || lastPage(rev.assetId) || (tr ? Math.round(Number(tr.last) || Number(tr.p)) : 0) || 1); }
     const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`;
     // on a phone the second row is the reading tools (Read Aloud, Find, Comment, Pen), so Highlights sits with the page number and More
@@ -104243,13 +104246,14 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       <div class="pdr-bar2" role="toolbar" aria-label="Reading tools">
         <span class="pdr-g-read">${ofc ? "" : `<button type="button" class="btn small pdr-tvbtn" data-act="pdr-tv" id="pdrTvBtn" aria-pressed="false">${ico('<path d="M4 6h16M4 10h16M4 14h10M4 18h12"/>')}<span class="pde-lbl">Text View</span></button>`}${PDE && PDE.readerTools ? PDE.readerTools(free) : ""}</span>
         <span class="pdr-g-mark"><span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span>
-        <button type="button" class="btn small pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" title="Put a comment anywhere on the page">${NOTE_ICO}<span class="pde-lbl">Comment</span>${free ? PRO_BADGE : ""}</button>${free ? "" : window.SBINK ? SBINK.readerBtn() : ""}<span class="mini pdr-markhint">Select text to highlight it, comment on it, or make a note or a card</span></span>
+        <button type="button" class="btn small pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" title="Put a comment anywhere on the page">${NOTE_ICO}<span class="pde-lbl">Comment</span>${free ? PRO_BADGE : ""}</button>${free && !slides ? "" : window.SBINK ? SBINK.readerBtn() : ""}<span class="mini pdr-markhint">Select text to highlight it, comment on it, or make a note or a card</span></span>
         <span class="spacer"></span>
         ${hlTop ? "" : hlBtn}
       </div>
       ${free || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
       ${!window.SBREPLAY || !SBREPLAY.readerBar ? "" : SBREPLAY.readerBar(fid)}
       <div class="pdr-main"><div class="pdr-pages" id="pdrPages" tabindex="0" aria-label="Pages"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span> Opening ${esc(f.name)}…</p></div><aside class="pdr-side" id="pdrSide" hidden></aside></div>
+      ${slides ? SBLEC.slidesBar(fid) : ""}
     </div>`);
     const my = R;
     try {
@@ -104257,7 +104261,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       if (ofc) {
         const doc = officeDoc(await OFFICE.render(bytes, rev.name || f.name));
         if (R !== my) { doc.destroy(); return; }
-        R.doc = doc; layout(); counts(); pageOn(); return;
+        R.doc = doc; layout(); counts(); pageOn(); if (R.slides && window.SBLEC) SBLEC.slidesOn(R); return;
       }
       await loadPdfJs();
       let doc = null, pw = "";
@@ -104273,6 +104277,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       }
       if (R !== my) { try { doc.destroy(); } catch (e) {} return; }
       R.doc = doc; R.pw = !!pw; layout(); counts(); pageOn();
+      if (R.slides && window.SBLEC) SBLEC.slidesOn(R);
     } catch (e) {
       if (R !== my) return;
       // the same short, specific messages as the plain viewer (01-notes officeView)
@@ -104298,6 +104303,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!R) return;
     try { taskSave(); } catch (e) {}
     if (window.SBINK) SBINK.readerClose();
+    if (R.slides) { if (window.SBLEC) SBLEC.slidesOff(R.fid); if (window.SBINK && SBINK.allow) SBINK.allow(false); }
     if (window.SBPDE) SBPDE.readerClose();
     try { if (R.io) R.io.disconnect(); } catch (e) {}
     try { if (R.doc) R.doc.destroy(); } catch (e) {}
@@ -104919,6 +104925,10 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   document.addEventListener("touchcancel", pinchEnd);
   let rz = 0; window.addEventListener("resize", () => { if (!R || !R.doc) return; hidePop(); clearTimeout(rz); rz = setTimeout(() => layout(R.cur), 200); });
   dlg.addEventListener("close", () => { if (!dlg.open) close(); });
+  // Write on Slides: another sheet over the slides (the recorder, a note) ends the stretch the slides were followed, and coming
+  // back to them starts another
+  new MutationObserver(() => { if (!R || !R.slides || !window.SBLEC) return; const on = !!dlg.querySelector(".pdr-sheet");
+    if (!on && !R.away) { R.away = true; SBLEC.follow(R.fid, false); } else if (on && R.away) { R.away = false; SBLEC.follow(R.fid, true); } }).observe(dlg, {childList: true});
   // Escape closes what's on top first (a highlight's popup, then a panel: Contents, Ask, Study, Turn In, Highlights), and the reader only when nothing else is open. Edit mode has its own steps (99-pdf-edit.js).
   // Taken on the key, not the dialog's cancel: the browser stops letting a page hold its dialog open after one held Escape
   document.addEventListener("keydown", e => {
@@ -105152,7 +105162,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   P.addFeature({id: "reader", name: "Reader", where: "Open Reading on a reading's task, or any PDF, Word, PowerPoint or Excel file in Files", free: "Read, Highlight, Notes From Highlights", pro: "Ask, Study, Cards From Highlights", icon: '<path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/>'});
   P.addFeature({id: "pdftools", name: "PDF Tools", where: "In Files, and under More in the Reader", act: "pdt-tools", icon: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h4"/><path d="M15 16l2 2 4-4"/>'});
   let refitRaf = 0;
-  Object.assign(P, {openReader: open, reader: () => R, readerBytes: () => R ? bytesOf(R.rev) : Promise.reject(new Error("closed")), readerGo: n => goTo(n),
+  Object.assign(P, {openReader: open, closeReader: () => close(), reader: () => R, readerBytes: () => R ? bytesOf(R.rev) : Promise.reject(new Error("closed")), readerGo: n => goTo(n),
     // a panel docked beside the page (99-pdf-edit.js) takes Highlights' place, and the pages refit once the column has changed width
     readerSideOff: () => { if (R && R.side) { R.side = false; R.card = null; side(); } },
     readerRefit: () => { cancelAnimationFrame(refitRaf); refitRaf = requestAnimationFrame(() => { const pg = $("#pdrPages"), w = pg && pg.clientWidth; if (R && R.doc && w && w !== R.fitW) { R.fitW = w; layout(R.cur); } }); }});
@@ -105618,7 +105628,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     one: (id, blob) => dTx(["parts"], "readwrite", t => { const os = t.objectStore("parts"); os.delete(range(id)); os.put(blob, id + ":c" + pad(0)); }).catch(() => {}),
     del: id => dTx(["meta", "parts"], "readwrite", t => { t.objectStore("meta").delete(id); t.objectStore("parts").delete(range(id)); }).catch(() => {})
   };
-  const draftMeta = R => ({id: R.draftId, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, turns: turnsKept(R), tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
+  const draftMeta = R => ({id: R.draftId, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, turns: turnsKept(R), follow: followKept(R), ln: R.ln ? {doc: String(R.ln.doc || "").slice(0, 300000), title: String(R.ln.title || "").slice(0, 120)} : null, sn: R.sn || {}, tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
   let draftT = 0;
   const draftSoon = () => { clearTimeout(draftT); draftT = setTimeout(() => { if (REC && REC.draftId) D.meta(draftMeta(REC)).then(loadDrafts); }, 600); };
   const loadDrafts = () => D.list().then(l => { DRAFTS = l.filter(d => !(REC && REC.draftId === d.id)).sort((a, b) => b.at - a.at); if (ui.tab === "courses" && ui.courseId) render(); });
@@ -105635,7 +105645,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (!segs.length || m.cutEnd != null) { cut = cutter(blob.type); try { for (const ch of chunks) { cut.feed(new Uint8Array(await ch.arrayBuffer())); if (cut.state === "bad") break; } } catch (e) {} }
     if (REC && REC.view !== "setup" && REC.view !== "done") { sheet(); return; }
     REC = {view: "review", draftId: id, cid: m.cid, fixed: !!courseOf(m.cid), title: m.title || titleFor(m.cid), blob, url: URL.createObjectURL(blob), dur: m.dur || 0, mime: m.mime, t0: m.at,
-      segs, cut, cutEnd: m.cutEnd != null ? m.cutEnd : null, text: m.text || "", by: m.by || "", marks: m.marks || [], typed: Array.isArray(m.typed) ? m.typed : [], segAt: Array.isArray(m.segAt) ? m.segAt : [], turns: m.turns && typeof m.turns === "object" ? m.turns : {}, tp: Array.isArray(m.tp) ? m.tp : [], tpLive: !!m.tpLive, pieces: [], chunks: [], keep: !!caps.assets || sbActive() || !!DESK};
+      segs, cut, cutEnd: m.cutEnd != null ? m.cutEnd : null, text: m.text || "", by: m.by || "", marks: m.marks || [], typed: Array.isArray(m.typed) ? m.typed : [], segAt: Array.isArray(m.segAt) ? m.segAt : [], turns: m.turns && typeof m.turns === "object" ? m.turns : {}, follow: m.follow && typeof m.follow === "object" ? m.follow : {}, ln: m.ln && typeof m.ln === "object" && m.ln.doc ? m.ln : null, sn: m.sn && typeof m.sn === "object" ? m.sn : {}, tp: Array.isArray(m.tp) ? m.tp : [], tpLive: !!m.tpLive, pieces: [], chunks: [], keep: !!caps.assets || sbActive() || !!DESK};
     lecParts(REC);
     DRAFTS = DRAFTS.filter(d => d.id !== id);
     if (dlg.open) dlg.close();
@@ -105740,8 +105750,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     R.mr.onerror = () => micLost(stream);
     R.mr.start(sliceMs());
     R.turns = K ? JSON.parse(JSON.stringify(K.turns || {})) : {};
+    R.follow = K ? JSON.parse(JSON.stringify(K.follow || {})) : {};
     // a file open in the reader as recording starts: its page is the slide being talked about from the start
-    try { const rr = P.reader && P.reader(); if (rr && rr.doc) lecTurn(rr.fid, rr.cur); } catch (e) {}
+    try { const rr = P.reader && P.reader(); if (rr && rr.doc) { lecTurn(rr.fid, rr.cur); if (rr.slides) lecFollow(rr.fid, true); } } catch (e) {}
     if (REC.free && REC.counted && !REC.saidFree) { REC.saidFree = true; PLAN.freeUsed("lecture"); }
     REC.segTimer = setInterval(() => { if (!REC || REC.view !== "rec" || REC.pauseAt || !REC.seg) return; try { REC.seg.stop(); } catch (e) {} segOn(REC); }, SEG_MS);
     meter(); captionsOn();
@@ -105760,6 +105771,109 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (!T || !(i >= 0) || T.length >= 1500 || (T.length && T[T.length - 1][1] === i)) return;
     T.push([Math.round(elapsed()), i]);
   }
+  /* Write on Slides: when the slides were open to follow along (lec.follow[file id]: [[from ms, to ms], ...]). Inside these the
+     pages turned time the recording to each slide; outside them the slides are found by their words (99-replay.js mixSpans) */
+  function lecFollow(fid, on){
+    const R = REC; if (!R || R.view !== "rec" || R.uploaded || !R.follow || !state.files[fid]) return;
+    const W = R.follow[fid] || (on && Object.keys(R.follow).length < 12 ? (R.follow[fid] = []) : null); if (!W) return;
+    const t = Math.round(elapsed()), l = W[W.length - 1];
+    if (on) { if (l && l[1] == null) return; if (l && t - l[1] < 3000) { l[1] = null; return; } if (W.length < 200) W.push([t, null]); }
+    else if (l && l[1] == null) l[1] = t;
+  }
+  const followKept = R => { const o = {}, end = Math.round(R.dur || elapsed()); Object.keys(R.follow || {}).forEach(fid => { const W = R.follow[fid]; if (state.files[fid] && Array.isArray(W) && W.length) o[fid] = W.slice(0, 200).map(w => [w[0], w[1] == null ? end : w[1]]).filter(w => w[1] > w[0]); if (o[fid] && !o[fid].length) delete o[fid]; }); return o; };
+  /* Take Notes (the recorder's button): Write New Notes (a page of its own, 99-lecture-notes.js) or Write on Slides (the class's
+     slides in the reader, with the pen, a note for each slide, and the pages turned timing the recording to the slides) */
+  // a note typed on a slide: R.sn[file id][page] = {s, t (when it was started)}
+  function snSet(fid, page, text){
+    const R = REC; if (!R || !state.files[fid]) return;
+    const S = R.sn || (R.sn = {}), F = S[fid] || (Object.keys(S).length < 12 ? (S[fid] = {}) : null); if (!F) return;
+    const k = String(Math.max(1, Math.round(Number(page) || 1))), v = String(text || "").slice(0, 2000);
+    if (!v.trim()) delete F[k]; else F[k] = {s: v, t: F[k] && F[k].t != null ? F[k].t : (R.view === "rec" ? Math.round(elapsed()) : null)};
+    draftSoon();
+  }
+  // the typed notes, then the notes on the slides (in slide order, each timed when it was started)
+  function typedAll(R){
+    const out = (Array.isArray(R.typed) ? R.typed : []).slice();
+    Object.keys(R.sn || {}).forEach(fid => { const F = R.sn[fid], f = state.files[fid], ks = Object.keys(F || {}).filter(k => F[k] && String(F[k].s || "").trim()).sort((a, b) => a - b); if (!f || !ks.length) return;
+      out.push({s: "", t: null}, {s: `## On ${String(f.name || "the slides").replace(/\.[^.]+$/, "")}`, t: null});
+      ks.forEach(k => out.push({s: `Slide ${k}: ${String(F[k].s).replace(/\s*\n\s*/g, " / ")}`, t: F[k].t})); });
+    return out;
+  }
+  const lnApi = () => ({elapsed: () => elapsed(), live: () => !!REC && REC.view === "rec", paused: () => !REC || REC.view !== "rec" || !!REC.pauseAt,
+    mark: () => { mark(); return elapsed(); }, pause: () => pause(), back: () => { if (REC) sheet(); }, cid: () => (REC && REC.cid) || "",
+    saveDoc: S => { const R = REC; if (!R) return; R.ln = {doc: S.html, title: S.title}; R.typed = S.lines.slice(0, 2000).map(l => ({s: String(l.s).slice(0, 2000), t: Number.isFinite(l.t) ? l.t : null})); draftSoon(); }});
+  function notesPage(){
+    const R = REC; if (!R || !window.SBLNOTES) return;
+    const html = R.ln ? R.ln.doc : (Array.isArray(R.typed) ? R.typed : []).filter(l => l && String(l.s || "").trim()).map(l => `<p${Number.isFinite(l.t) ? ` data-t="${Math.round(l.t)}"` : ""}>${esc(l.s)}</p>`).join("");
+    SBLNOTES.open({api: lnApi(), html, title: R.ln ? R.ln.title : `${R.title || "Lecture"}: Notes`}); pill();
+  }
+  // the slides to write on: the class's own first, then the course's latest
+  function slideChoices(R){
+    const cid = R.cid || "", pend = window.SBCLS && SBCLS.pending ? SBCLS.pending() : null;
+    let key = pend && pend.cid === cid ? pend.key : "";
+    if (!key && window.SBCLS && SBCLS.recKeyOf) try { key = SBCLS.recKeyOf({folderId: "lectures", kind: "file", courseId: cid, created: R.t0 || Date.now()}) || ""; } catch (e) {}
+    const ok = f => f && f.kind === "file" && f.folderId !== "lectures" && Array.isArray(f.revs) && f.revs.length && /\.(pdf|pptx?|odp|key)$/i.test((curRev(f) || {}).name || f.name || "");
+    const all = Object.values(state.files || {}).filter(f => ok(f) && f.courseId === cid), cls = key ? all.filter(f => f.cls === key) : [];
+    const used = Object.keys(R.turns || {}).filter(id => ok(state.files[id]) && !cls.some(f => f.id === id)).map(id => state.files[id]);
+    const rest = all.filter(f => !cls.includes(f) && !used.includes(f)).sort((a, b) => (b.updated || b.created || 0) - (a.updated || a.created || 0)).slice(0, 5);
+    return {key, list: used.concat(cls, rest), cls: new Set(cls.map(f => f.id))};
+  }
+  function tnMenu(step){
+    const pop = dlg.querySelector(".lec-tn-pop"), btn = dlg.querySelector('[data-act="lec-tn"]'); if (!pop || !REC) return;
+    if (!step) { pop.hidden = true; if (btn) btn.setAttribute("aria-expanded", "false"); return; }
+    pop.hidden = false; if (btn) btn.setAttribute("aria-expanded", "true");
+    if (step === "menu") pop.innerHTML = `<button type="button" role="menuitem" class="lec-tn-i" data-act="lec-tn-page">${TN_IC.page}<span><b>Write New Notes</b><span class="mini">A blank page: headings, lists, tables, callouts, drawings and photos of the board. Each paragraph keeps its moment in the lecture.</span></span></button>
+      <button type="button" role="menuitem" class="lec-tn-i" data-act="lec-tn-slides">${TN_IC.slides}<span><b>Write on Slides</b><span class="mini">Open the lecture slides to write, highlight and type notes on them. Turn the pages with the lecturer and the recording is matched to each slide.</span></span></button>`;
+    else {
+      const C = slideChoices(REC), f0 = C.list;
+      pop.innerHTML = `<p class="lec-tn-h"><button type="button" class="icon-btn" data-act="lec-tn" data-id="back" aria-label="Back">${'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>'}</button><b>Which slides?</b></p>
+        ${f0.length ? f0.map(f => `<button type="button" role="menuitem" class="lec-tn-f" data-act="lec-tn-open" data-id="${esc(f.id)}">${TN_IC.file}<span><b>${esc(f.name)}</b><span class="mini">${REC.turns && REC.turns[f.id] ? "Open now" : C.cls.has(f.id) ? "This class's slides" : esc(fmtShort(new Date(f.updated || f.created || Date.now()).toISOString().slice(0, 10)))}</span></span></button>`).join("") : `<p class="mini lec-tn-none">No slides in this course yet.</p>`}
+        <button type="button" role="menuitem" class="lec-tn-f lec-tn-up" data-act="lec-tn-up">${TN_IC.up}<span><b>Upload Slides</b><span class="mini">A PDF or PowerPoint${C.key ? ", kept with this class" : ""}</span></span></button>`;
+    }
+    const first = pop.querySelector("button"); if (first) first.focus();
+  }
+  const TN_IC = {page: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h5"/></svg>',
+    slides: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/><path d="M8 12l3-3 2 2 3-3"/></svg>',
+    file: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>',
+    up: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>'};
+  function openSlides(fid){
+    const R = REC, f = state.files[fid]; if (!R || !f) return;
+    const T = R.turns && R.turns[fid], page = T && T.length ? T[T.length - 1][1] + 1 : 1;
+    P.openReader(fid, page, {slides: true}).then(() => pill(), () => pill()); setTimeout(pill, 0);
+  }
+  function upSlides(){
+    const R = REC; if (!R) return;
+    const C = slideChoices(R), inp = document.createElement("input"); inp.type = "file"; inp.accept = ".pdf,.ppt,.pptx,.odp,.key,application/pdf"; inp.style.display = "none";
+    inp.addEventListener("change", async () => {
+      const list = [...(inp.files || [])]; inp.remove(); if (!list.length) return;
+      const made = await uploadFiles(list, Object.assign({courseId: R.cid || "", folderId: "notes", cloud: true}, C.key ? {cls: C.key} : {}));
+      const f = made && made[0]; if (!f || REC !== R) return;
+      if (C.key && state.files[f.id] && !state.files[f.id].cls) applyChanges([{kind: "file", id: f.id, after: Object.assign(clone(state.files[f.id]), {cls: C.key})}], "");
+      openSlides(f.id);
+    });
+    document.body.appendChild(inp); inp.click();
+  }
+  // under the slides while they're open to write on: the time, a note on this slide, Mark, and back to the recorder
+  const slidesBar = fid => `<div class="pdr-recbar" role="group" aria-label="Recording"><span class="pdr-rec-st"><i class="lec-dot" aria-hidden="true"></i><b class="pdr-rec-t">${clock(elapsed())}</b></span>
+    <label class="pdr-sn"><span class="pdr-sn-l mini">Slide <b id="pdrSnN">1</b> note</span><textarea id="pdrSn" rows="1" maxlength="2000" placeholder="Type a note on this slide" spellcheck="true"></textarea></label>
+    <button type="button" class="btn small" data-act="lec-mark" title="Mark this moment of the lecture">★<span class="pdr-rec-x"> Mark</span></button><button type="button" class="btn small primary" data-act="lec-tn-back">Back to Recorder</button></div>`;
+  function snShow(fid, page){
+    const ta = document.getElementById("pdrSn"), n = document.getElementById("pdrSnN"), rr = P.reader && P.reader(); if (!ta || !rr || rr.fid !== fid || !rr.slides) return;
+    const k = String(Math.round(Number(page) || 1)), F = REC && REC.sn && REC.sn[fid], v = F && F[k] ? F[k].s : "";
+    if (n) n.textContent = k; if (ta.dataset.p !== k) { ta.dataset.p = k; ta.value = v; ta.style.height = ""; }
+  }
+  function slidesOn(rr){
+    if (!rr || !REC) return;
+    lecFollow(rr.fid, true);
+    if (window.SBINK && SBINK.mode) SBINK.mode(true);
+    const ta = document.getElementById("pdrSn");
+    if (ta && !ta.dataset.w) { ta.dataset.w = "1"; ta.addEventListener("input", () => { const r = P.reader && P.reader(); if (r) snSet(r.fid, ta.dataset.p || r.cur, ta.value); ta.style.height = ""; ta.style.height = Math.min(120, ta.scrollHeight) + "px"; });
+      ta.addEventListener("keydown", e => e.stopPropagation()); }
+    snShow(rr.fid, rr.cur);
+    const t = setInterval(() => { const el = dlg.querySelector(".pdr-recbar"); if (!el || !REC || REC.view !== "rec") { if (!el) clearInterval(t); return; }
+      const c = el.querySelector(".pdr-rec-t"); if (c) c.textContent = clock(elapsed()); el.classList.toggle("paused", !!REC.pauseAt); }, 500);
+  }
+  function slidesOff(fid){ lecFollow(fid, false); }
   // what's kept with a lecture: the note typed while recording, and the files whose pages were turned
   const keptAtt = (note, turns) => { const att = (note ? [{k: "note", id: note.id}] : []).concat(Object.keys(turns).map(id => ({k: "file", id}))); return att.length ? {att} : {}; };
   const turnsKept = R => { const o = {}; Object.keys(R.turns || {}).forEach(fid => { const T = R.turns[fid]; if (state.files[fid] && Array.isArray(T) && T.length) o[fid] = T.slice(0, 1500); }); return o; };
@@ -106080,6 +106194,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     REC.blob = new Blob(REC.chunks, {type: (REC.mr && REC.mr.mimeType) || REC.mime || "audio/webm"});
     REC.url = URL.createObjectURL(REC.blob);
     REC.dur = REC.tEnd - REC.t0 - REC.pausedMs;
+    Object.values(REC.follow || {}).forEach(W => { const l = W[W.length - 1]; if (l && l[1] == null) l[1] = Math.round(REC.dur); });
     lecParts(REC);
     REC.text = joinTranscript(REC.pieces, REC.marks); REC.by = REC.text ? (REC.aiCaps && !REC.capMiss && !REC.capPend ? "ai" : "live") : "";
     REC.tp = REC.pieces.map(p => ({t: p.t, s: p.s})); REC.tpLive = !REC.aiCaps;
@@ -106105,14 +106220,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (C0.state !== "ok" || C0.open === false || (now && now.split("/")[1].split(";")[0] !== String(R.blob.type || R.mime).split("/")[1].split(";")[0])) {
       toast("This recording can't be continued on this device. Save it, then record the rest as a new class."); return; }
     R.cont = {blob: R.blob, url: R.url, dur: R.dur, text: String(R.text || ""), by: R.by || "", tp: R.tp || [], tpLive: !!R.tpLive, segs: R.segs || [], at: (R.cutAt || []).concat(R.segAt || []),
-      marks: (R.marks || []).slice(), typed: (R.typed || []).slice(), turns: R.turns || {}, draftId: R.draftId, captions: !!R.captions, cut: R.cut, cutEnd: R.cutEnd};
+      marks: (R.marks || []).slice(), typed: (R.typed || []).slice(), turns: R.turns || {}, follow: R.follow || {}, draftId: R.draftId, captions: !!R.captions, cut: R.cut, cutEnd: R.cutEnd};
     ["text", "by", "tp", "tpLive", "tEnd", "stopping", "full", "lvl", "lvlHint", "zeroAt", "heardAny", "capStop", "capFail", "srFails", "capClash", "capNoTrack", "aiCaps", "capQ", "capPend", "capBusy", "capMiss", "capDone", "capAt", "capRec", "capIn", "err"].forEach(k => { delete R[k]; });
     await start();
     if (REC !== R) return;
     if (R.view !== "rec") {
       // the microphone couldn't open: back to the recording as it was
       const K = R.cont, err = R.err; delete R.cont;
-      Object.assign(R, {view: "review", blob: K.blob, url: K.url, dur: K.dur, text: K.text, by: K.by, tp: K.tp, tpLive: K.tpLive, segs: K.segs, cutAt: K.at, segAt: [], marks: K.marks, typed: K.typed, turns: K.turns, draftId: K.draftId, cut: K.cut, cutEnd: K.cutEnd, err: ""});
+      Object.assign(R, {view: "review", blob: K.blob, url: K.url, dur: K.dur, text: K.text, by: K.by, tp: K.tp, tpLive: K.tpLive, segs: K.segs, cutAt: K.at, segAt: [], marks: K.marks, typed: K.typed, turns: K.turns, follow: K.follow, draftId: K.draftId, cut: K.cut, cutEnd: K.cutEnd, err: ""});
       draw(); if (err) toast(err, null, null, {error: true});
     }
   }
@@ -106151,7 +106266,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       try { if (R.seg && R.seg.state !== "inactive") { R.seg.ondataavailable = null; R.seg.onstop = null; R.seg.stop(); } } catch (e) {}
       release(); if (R.draftId && R.draftId !== R.cont.draftId) draftDrop(R.draftId);
       const K = R.cont; delete R.cont;
-      Object.assign(R, {view: "review", blob: K.blob, url: K.url, dur: K.dur, text: K.text, by: K.by, tp: K.tp, tpLive: K.tpLive, segs: K.segs, cutAt: K.at, segAt: [], marks: K.marks, typed: K.typed, turns: K.turns, draftId: K.draftId, cut: K.cut, cutEnd: K.cutEnd, err: "", stream: null, mr: null, seg: null, pauseAt: 0});
+      Object.assign(R, {view: "review", blob: K.blob, url: K.url, dur: K.dur, text: K.text, by: K.by, tp: K.tp, tpLive: K.tpLive, segs: K.segs, cutAt: K.at, segAt: [], marks: K.marks, typed: K.typed, turns: K.turns, follow: K.follow, draftId: K.draftId, cut: K.cut, cutEnd: K.cutEnd, err: "", stream: null, mr: null, seg: null, pauseAt: 0});
       pill(); sheet(); return;
     }
     if (was === "rec" && !(await askBox({title: "Throw Away This Recording?", text: "Recording stops and nothing is kept.", yes: "Throw Away", no: "Keep Recording", danger: true}))) return;
@@ -106361,10 +106476,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       if (!org || !sum) toast("The AI couldn't finish everything. You can try again from the class.");
     }
     const RP = window.SBREPLAY, fid = uid(), tAt = RP ? RP.anchors(raw, R.tp, R.tpLive) : [];
-    const typedNote = RP ? RP.typedNote(R, fid, R.cid) : null, turns = turnsKept(R);
+    const typedNote = RP ? RP.typedNote(Object.assign({}, R, {typed: typedAll(R)}), fid, R.cid, R.ln) : null, turns = turnsKept(R), follow = followKept(R);
     const f = normFile({id: fid, name: R.title, courseId: R.cid, folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), desc: `Recorded ${fmtShort(todayISO())}, ${clock(R.dur)} long.`,
       revs: rev ? [rev] : [], dur: Math.round(R.dur / 1000), ...(R.localCopy && !rev && !cloudRec ? {desc: `Recorded ${fmtShort(todayISO())}, ${clock(R.dur)} long. The recording was saved to the device it was made on.`} : {}), ...(cloudRec ? {cloud: cloudRec, url: cloudRec.url} : {}), tr: raw ? Object.assign({text: raw.slice(0, 200000), by: R.by || "typed", at: Date.now()}, tAt.length ? {tAt} : {}) : null,
-      lec: Object.assign({org: org.slice(0, 200000), sum: sum.slice(0, 20000), at: Date.now()}, R.marks && R.marks.length ? {marks: R.marks.slice(0, 200).map(Math.round)} : {}, keptAtt(typedNote, turns), Object.keys(turns).length ? {turns} : {}, R.free && R.counted ? {taste: true} : {})});
+      lec: Object.assign({org: org.slice(0, 200000), sum: sum.slice(0, 20000), at: Date.now()}, R.marks && R.marks.length ? {marks: R.marks.slice(0, 200).map(Math.round)} : {}, keptAtt(typedNote, turns), Object.keys(turns).length ? {turns} : {}, Object.keys(follow).length ? {follow} : {}, R.free && R.counted ? {taste: true} : {})});
     ui.courseTab = "lectures"; ui.courseTabFor = R.cid;
     applyChanges([{kind: "file", id: f.id, after: f}].concat(typedNote ? [{kind: "note", id: typedNote.id, after: typedNote}] : []), `Saved “${R.title}” to Classes`);
     if (R.url) URL.revokeObjectURL(R.url);
@@ -106411,9 +106526,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const ta0 = document.getElementById("rpRecNotes"), keepCaret = ta0 && document.activeElement === ta0 ? [ta0.selectionStart, ta0.selectionEnd, ta0.scrollTop] : null;
       b.innerHTML = `<div class="lec-live${REC.pauseAt ? " paused" : ""}"><span class="lec-state"><i class="lec-dot" aria-hidden="true"></i>${REC.pauseAt ? "Paused" : "Recording"}</span><b class="lec-time" aria-live="off">${clock(elapsed())}</b><span class="lec-lvl" aria-hidden="true"><i></i></span><span class="mini">${esc(REC.title)}</span></div>
         <p class="mini lec-lvlhint" role="status"${REC.lvlHint ? "" : " hidden"}>${esc(lvlText(REC.lvlHint || ""))}</p>${REC.micNote ? `<p class="mini lec-micnote">${esc(REC.micNote)}</p>` : ""}
-        <div class="lec-caps" aria-live="off"></div>${window.SBREPLAY ? SBREPLAY.recNotesHtml(REC) : ""}`;
+        <div class="lec-caps" aria-live="off"></div>${tnCards(REC)}${REC.ln || !window.SBREPLAY ? "" : SBREPLAY.recNotesHtml(REC)}`;
       if (window.SBREPLAY) { SBREPLAY.recNotesWire(REC, elapsed, draftSoon); const ta = document.getElementById("rpRecNotes"); if (ta && keepCaret) { ta.focus(); ta.setSelectionRange(keepCaret[0], keepCaret[1]); ta.scrollTop = keepCaret[2]; } }
-      f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span><button type="button" class="btn" data-act="lec-mark">★ Mark This Moment</button><button type="button" class="btn" data-act="lec-pause">${REC.pauseAt ? "Resume" : "Pause"}</button><button type="button" class="btn primary" data-act="lec-stop">Stop</button>`;
+      f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span><span class="lec-tn"><button type="button" class="btn lec-tn-btn" data-act="lec-tn" aria-haspopup="menu" aria-expanded="false">${TN_IC.page.replace(/22/g, "18")}Take Notes</button><div class="lec-tn-pop" role="menu" aria-label="Take Notes" hidden></div></span><button type="button" class="btn" data-act="lec-mark">★ Mark<span class="lec-x"> This Moment</span></button><button type="button" class="btn" data-act="lec-pause">${REC.pauseAt ? "Resume" : "Pause"}</button><button type="button" class="btn primary" data-act="lec-stop">Stop</button>`;
       paintCaps(); return;
     }
     if (REC.view === "busy") {
@@ -106433,7 +106548,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         <audio controls preload="metadata" src="${esc(REC.url)}" class="lec-audio"></audio>
         ${String(REC.text || "").trim() || REC.typing ? `<label class="f"><span class="lh">Transcript${REC.by === "ai" ? " (by AI)" : REC.by === "live" ? " (live captions)" : ""}</span><textarea id="lecText" rows="8" maxlength="200000" placeholder="Type what was covered.">${esc(REC.text || "")}</textarea></label>`
           : `<p class="lec-notr mini" id="lecNoTr">No transcript yet.${REC.segs.length && canHear() ? "" : ` <button type="button" class="link-btn" data-act="lec-type">Type Notes Instead</button>`}</p>`}
-        ${window.SBREPLAY ? SBREPLAY.recNotesHtml(REC, true) : ""}
+        ${tnCards(REC)}${REC.ln || !window.SBREPLAY ? "" : SBREPLAY.recNotesHtml(REC, true)}
         ${REC.segs.length ? (canHear() ? `<div class="row-actions"><button type="button" class="btn small ai-btn" data-act="lec-ai">${AI_ICON} ${REC.by === "ai" ? "Transcribe Again" : "Transcribe with AI"}</button><span class="mini">The audio goes to ${esc(hearWho())}${REC.segs.length > 1 ? ` in ${REC.segs.length} parts` : ""}.</span>${String(REC.text || "").trim() || REC.typing ? "" : `<button type="button" class="link-btn" data-act="lec-type">Type Notes Instead</button>`}</div>` : `<p class="mini">With a Gemini or OpenAI key (Settings, AI Features), the recording can be transcribed by AI.</p>`) : ""}
         <label class="lec-tg"><input type="checkbox" id="lecKeep"${REC.keep && store ? " checked" : ""}${store ? "" : " disabled"}><span><b>Keep the recording</b><span class="mini">${!store ? "Sign in to keep recordings in your file storage." : where !== "studyboard" ? `With the lecture, to listen back. ${mb.toFixed(1)} MB in your ${esc(CLOUD_NAMES[where])}, not your Studyboard storage.` : `With the lecture, to listen back. Uses ${mb.toFixed(1)} MB of your file storage.`}</span></span></label>
         ${clouds.length ? `<label class="f lec-where"><span class="lh">Keep It In</span><select id="lecWhere">${[["studyboard", "Studyboard"]].concat(clouds.map(p => [p, CLOUD_NAMES[p]])).map(([v, n]) => `<option value="${v}"${v === where ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}
@@ -106453,9 +106568,19 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button>${lf ? `<button type="button" class="btn primary" data-act="lec-view" data-id="${esc(REC.fileId)}">Review Notes</button>` : ""}`;
     }
   }
+  // the notes page and the slides written on, as cards in the recorder (each opens again)
+  function tnCards(R){
+    const out = [];
+    if (R.ln) { const n = (R.typed || []).filter(l => l && String(l.s || "").trim()).length;
+      out.push(`<div class="lec-tncard">${TN_IC.page}<span><b>${esc(R.ln.title || "Notes")}</b><span class="mini">${n} paragraph${n === 1 ? "" : "s"}${R.view === "rec" ? ", each kept with its moment in the lecture" : ". Saved as a note with the class."}</span></span><button type="button" class="btn small" data-act="lec-tn-page">Open Notes</button></div>`); }
+    Object.keys(Object.assign({}, R.follow || {}, R.sn || {})).filter(id => state.files[id]).forEach(id => {
+      const f = state.files[id], T = (R.turns && R.turns[id]) || [], sn = Object.keys((R.sn && R.sn[id]) || {}).length, pages = new Set(T.map(x => x[1])).size;
+      out.push(`<div class="lec-tncard">${TN_IC.slides}<span><b>${esc(f.name)}</b><span class="mini">${[pages ? `${pages} slide${pages === 1 ? "" : "s"} followed` : "", sn ? `${sn} slide note${sn === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "Written on while recording"}</span></span>${R.view === "rec" ? `<button type="button" class="btn small" data-act="lec-tn-open" data-id="${esc(id)}">Open Slides</button>` : ""}</div>`); });
+    return out.length ? `<div class="lec-tncards">${out.join("")}</div>` : "";
+  }
   function pill(){
     let el = document.getElementById("lecPill");
-    const show = REC && (REC.view === "rec" || REC.view === "review" || REC.view === "busy") && !(dlg.open && dlg.querySelector(".lec-body"));
+    const show = REC && (REC.view === "rec" || REC.view === "review" || REC.view === "busy") && !(dlg.open && dlg.querySelector(".lec-body, .pdr-recbar, .ln-rec"));
     if (!show) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement("button"); el.type = "button"; el.id = "lecPill"; el.dataset.act = "lec-open"; document.body.appendChild(el); }
     const c = courseOf(REC.cid);
@@ -106736,7 +106861,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const keep = obj => { const out = {}; Object.keys(obj || {}).forEach(k => { if (slides.some(x => x.id === k)) out[k] = obj[k]; }); return Object.keys(out).length ? out : undefined; };
       return {v: 1, name: String(f.name || "Class").slice(0, 200), dur: Number(f.dur) || 0, course: c ? {name: c.name || "", code: c.code || ""} : null,
         tr: f.tr && f.tr.text ? {text: String(f.tr.text).slice(0, FR.text), tAt: Array.isArray(f.tr.tAt) ? f.tr.tAt.slice(0, 3000) : [], by: f.tr.by || ""} : null,
-        lec: {org: String(L.org || "").slice(0, 200000), sum: String(L.sum || "").slice(0, 20000), turns: keep(L.turns), pins: keep(L.pins), aiSlides: keep(L.aiSlides)},
+        lec: {org: String(L.org || "").slice(0, 200000), sum: String(L.sum || "").slice(0, 20000), turns: keep(L.turns), follow: keep(L.follow), pins: keep(L.pins), aiSlides: keep(L.aiSlides)},
         audio: {name: String(r.name || f.name || "Recording").slice(0, 200), type: String(r.type || "audio/webm"), size: Number(r.size) || 0, path: await own(r, f.name)},
         files: (await Promise.all(slides.map(x => fileOf(x, curRev(x))))).filter(Boolean)};
     };
@@ -106766,6 +106891,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const idOf = k => (made.find(m => m.key === k) || {}).f, remap = (obj, clean) => { const out = {}; Object.keys(obj && typeof obj === "object" ? obj : {}).forEach(k => { const nf = idOf(k), v = clean(obj[k]); if (nf && v) out[nf.id] = v; }); return Object.keys(out).length ? out : null; };
     const L = d.lec && typeof d.lec === "object" ? d.lec : {};
     const turns = remap(L.turns, T => Array.isArray(T) ? T.slice(0, 1500).filter(p => Array.isArray(p) && p.length === 2).map(p => [Math.round(num(p[0], 0, 864e5)), Math.round(num(p[1], 0, 9999))]) : null);
+    const follow = remap(L.follow, F => Array.isArray(F) ? F.slice(0, 200).filter(w => Array.isArray(w) && w.length === 2).map(w => [Math.round(num(w[0], 0, 864e5)), Math.round(num(w[1], 0, 864e5))]).filter(w => w[1] > w[0]) : null);
     const pins = remap(L.pins, P => { if (!P || typeof P !== "object") return null; const o2 = {}; Object.keys(P).slice(0, 2000).forEach(k => { if (/^p\d{1,4}$/.test(k)) o2[k] = Math.round(num(P[k], 0, 864e5)); }); return o2; });
     const ai = remap(L.aiSlides, A => { if (!A || typeof A !== "object" || !A.at || typeof A.at !== "object") return null; const at = {}; Object.keys(A.at).slice(0, 2000).forEach(k => { if (/^\d{1,4}$/.test(k)) at[k] = Math.round(num(A.at[k], 0, 864e5)); }); return {k: str(A.k, 200), at, on: Math.round(num(A.on, 0, 1e13))}; });
     const text = str(d.tr && d.tr.text, FR.text), dur = Math.round(num(d.dur, 0, 86400)), name = str(d.name, 200) || "Class from " + by;
@@ -106773,11 +106899,11 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const f = normFile({id: uid(), name, courseId: cid, folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), dur, revs: [rev],
       desc: `Sent by ${by} on ${fmtShort(todayISO())}${dur ? `, ${clock(dur * 1000)} long` : ""}.`,
       ...(text ? {tr: {text, by: ["ai", "pro", "live", "typed"].includes(d.tr.by) ? d.tr.by : "friend", at: Date.now(), tAt}} : {}),
-      lec: Object.assign({org: str(L.org, 200000), sum: str(L.sum, 20000), at: Date.now(), from: by}, made.length ? {att: made.map(m => ({k: "file", id: m.f.id}))} : {}, turns ? {turns} : {}, pins ? {pins} : {}, ai ? {aiSlides: ai} : {})});
+      lec: Object.assign({org: str(L.org, 200000), sum: str(L.sum, 20000), at: Date.now(), from: by}, made.length ? {att: made.map(m => ({k: "file", id: m.f.id}))} : {}, turns ? {turns} : {}, follow ? {follow} : {}, pins ? {pins} : {}, ai ? {aiSlides: ai} : {})});
     applyChanges(made.map(m => ({kind: "file", id: m.f.id, after: m.f})).concat([{kind: "file", id: f.id, after: f}]), "");
     return f;
   }
-  window.SBLEC = {turn: lecTurn, friendPayload, friendAdd, live: () => REC && (REC.view === "rec" || REC.view === "busy") && !REC.uploaded ? {cid: REC.cid || "", t0: REC.t0 || Date.now(), paused: !!REC.pauseAt} : null, upload: cid => pickUpload(cid), btn: courseBtn, listHtml, isLecture, canAdd: () => !inPreview() && (canRecord() || typeof window.AudioContext === "function"),
+  window.SBLEC = {turn: (fid, page) => { lecTurn(fid, page); snShow(fid, page); }, follow: lecFollow, slidesBar, slidesOn, slidesOff, friendPayload, friendAdd, live: () => REC && (REC.view === "rec" || REC.view === "busy") && !REC.uploaded ? {cid: REC.cid || "", t0: REC.t0 || Date.now(), paused: !!REC.pauseAt} : null, upload: cid => pickUpload(cid), btn: courseBtn, listHtml, isLecture, canAdd: () => !inPreview() && (canRecord() || typeof window.AudioContext === "function"),
     ctx: lecContext, noteText: studyNoteText, clock, capture, addPhotos, addSlides, busy: fid => CAPBUSY.has(fid), open: (fid, then) => { if (dlg.open) dlg.close(); setTimeout(() => lectureSheet(fid, then), 0); }, redraw: fid => { if (dlg.open && dlg.querySelector(".lec-view")) drawLecture(fid, ""); }};
 
   /* Add Lecture > Upload a Recording An audio file made elsewhere */
@@ -106973,6 +107099,12 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       case "lec-mic-settings": if (DESK && DESK.mic) DESK.mic("settings"); return true;
       case "lec-pause": pause(); return true;
       case "lec-mark": mark(); return true;
+      case "lec-tn": { const pop = dlg.querySelector(".lec-tn-pop"); tnMenu(id === "back" ? "menu" : pop && !pop.hidden ? "" : "menu"); return true; }
+      case "lec-tn-page": tnMenu(""); notesPage(); return true;
+      case "lec-tn-slides": tnMenu("slides"); return true;
+      case "lec-tn-open": tnMenu(""); openSlides(id); return true;
+      case "lec-tn-up": tnMenu(""); upSlides(); return true;
+      case "lec-tn-back": { const rr = P.reader && P.reader(); if (rr && rr.slides) P.closeReader(); sheet(); return true; }
       case "lec-stop": stop(); return true;
       case "lec-cont": contRec(); return true;
       case "lec-discard": discard(); return true;
@@ -107027,6 +107159,25 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .lec-capwarn{color:var(--warn)}
 .lec-lvlhint{margin:6px 0 0;color:var(--warn)}
 .lec-micnote{margin:4px 0 0}
+.lec-tn{position:relative;display:inline-flex}
+.lec-tn-btn svg{margin-right:6px;vertical-align:-3px}
+.lec-tn-pop{position:absolute;bottom:calc(100% + 8px);right:0;z-index:20;width:min(380px,calc(100vw - 32px));max-height:min(70vh,520px);overflow:auto;display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.18)}
+.lec-tn-pop[hidden]{display:none}
+.lec-tn-i,.lec-tn-f{display:flex;align-items:flex-start;gap:12px;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:10px;border-radius:12px;cursor:pointer}
+.lec-tn-i:hover,.lec-tn-f:hover,.lec-tn-i:focus-visible,.lec-tn-f:focus-visible{background:var(--soft)}
+.lec-tn-i>svg,.lec-tn-f>svg{flex:none;color:var(--accent);margin-top:2px}
+.lec-tn-i>span,.lec-tn-f>span{display:grid;gap:2px;min-width:0}.lec-tn-f b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lec-tn-h{display:flex;align-items:center;gap:6px;margin:0 0 2px}.lec-tn-none{padding:6px 10px;margin:0}
+.lec-tncards{display:grid;gap:8px;margin-top:10px}
+.lec-tncard{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.lec-tncard>svg{flex:none;color:var(--accent)}.lec-tncard>span{flex:1;min-width:0;display:grid;gap:2px}.lec-tncard b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdr-recbar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);background:color-mix(in srgb,#D0342C 6%,var(--surface))}
+.pdr-rec-st{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.pdr-recbar.paused .lec-dot{background:#9AA0A6;animation:none}
+.pdr-sn{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+.pdr-sn-l{white-space:nowrap}
+.pdr-sn textarea{flex:1;min-width:0;resize:none;min-height:36px;max-height:120px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font:inherit;line-height:1.35}
+@media (max-width:760px){.pdr-sn-l,.pdr-rec-x{display:none}.pdr-recbar{gap:6px;padding:6px 8px}.lec-foot .lec-x{display:none}}
 .lec-live{display:grid;justify-items:center;gap:6px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .lec-state{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#C93439}
 .lec-live .lec-dot{animation:lecPulse 1.4s ease-in-out infinite}
@@ -110803,7 +110954,9 @@ var SBINK = null;
     } catch (e) { return false; }
   }
   // THE switch for the pen tools
-  const available = () => lsGet(K_TEST) === "1" || (nativeIOS() && isIPad());
+  // (and while writing on slides during a recording, on every device: Take Notes, Write on Slides in 99-pro.js)
+  let ALLOW = false, fingerWas = null;
+  const available = () => ALLOW || lsGet(K_TEST) === "1" || (nativeIOS() && isIPad());
 
   /* Colours, widths, tools */
   const PEN = [["ink", "Black", "#1F2328"], ["blue", "Blue", "#2457C5"], ["red", "Red", "#D0342C"], ["green", "Green", "#1E8A4C"], ["accent", "Theme Color", ""], ["orange", "Orange", "#D46A12"]];
@@ -110819,7 +110972,7 @@ var SBINK = null;
     return (PEN.find(x => x[0] === s.c) || PEN[0])[2];
   }
   const T = Object.assign({tool: "pen", pen: "ink", hl: "yellow", pw: 1, hw: 1, finger: false}, (() => { try { return JSON.parse(lsGet(K_TOOLS) || "{}") || {}; } catch (e) { return {}; } })());
-  const saveTools = () => lsSet(K_TOOLS, JSON.stringify(T));
+  const saveTools = () => lsSet(K_TOOLS, JSON.stringify(Object.assign({}, T, fingerWas != null ? {finger: fingerWas} : {})));
   const wf = p => 0.4 + 1.2 * Math.max(0, Math.min(1, p));
 
   /* Points: simplify, pack, unpack */
@@ -111199,6 +111352,13 @@ var SBINK = null;
     bar(); ses.store.flush();
   }
   function readerClose(){ if (CUR && CUR.kind === "pdf") endSession(); }
+  // Write on Slides: the pen for this reader, on any device. A touch screen with no Apple Pencil draws with a finger (not kept)
+  function allow(on){
+    ALLOW = !!on;
+    let coarse = false; try { coarse = matchMedia("(pointer: coarse)").matches && !isIPad(); } catch (e) {}
+    if (on && coarse && !T.finger) { fingerWas = false; T.finger = true; }
+    if (!on && fingerWas != null) { T.finger = fingerWas; fingerWas = null; }
+  }
 
   /* On a note */
   const noteInk = n => inkOf(n);
@@ -111263,7 +111423,7 @@ var SBINK = null;
       case "ink-undo": undo(); break;
       case "ink-redo": redo(); break;
       case "ink-clear": clearPage(); break;
-      case "ink-finger": T.finger = !T.finger; saveTools(); bar(); toast(T.finger ? "Your finger draws now." : "Your Apple Pencil draws, and your finger scrolls."); break;
+      case "ink-finger": T.finger = !T.finger; fingerWas = null; saveTools(); bar(); toast(T.finger ? "Your finger draws now." : "Your Apple Pencil draws, and your finger scrolls."); break;
       case "ink-typed": typed(); break;
       default: return false;
     }
@@ -111285,7 +111445,7 @@ var SBINK = null;
     return pending.filter(s => s && s.a === rev && s.p).map(s => { const pts = ptsOf(s), avg = pts.reduce((a, p) => a + p[2], 0) / (pts.length || 1);
       return {id: s.id, p: s.p, pts: pts.map(p => [p[0], p[1]]), c: colorOf(s), hl: s.t === "hl", wf: s.t === "hl" ? s.w / 10000 : s.w / 10000 * wf(avg)}; }).filter(s => s.pts.length);
   }
-  SBINK = window.SBINK = {available, readerBtn, readerPage, readerClose, exportStrokes, noteThumb: n => noteThumb(n, false)};
+  SBINK = window.SBINK = {available, allow, mode: on => setMode(on), readerBtn, readerPage, readerClose, exportStrokes, noteThumb: n => noteThumb(n, false)};
   window.__sbInk = {T, encode, decode, simplify, svgOf, session: () => CUR, flush: flushNow, available, normInk, LIM};
 
   const css = document.createElement("style");
@@ -121317,7 +121477,17 @@ const RPLAY = (() => {
     while ((m = re.exec(T))) {
       const s = m[0].trim(); if (!s || MARK.test(s) || /^\[part \d+ couldn/i.test(s)) continue;
       const k = toks(s); if (!k.length) continue;
-      out.push({i: m.index, t: map(m.index), s, k});
+      // live captions have no full stops: a long run of words is cut into parts of about 12, each at its own time (its
+      // place in the text, between the caption pieces' times), so no part spans a minute of the lecture
+      const ws = s.split(/\s+/);
+      if (ws.length <= 24) { out.push({i: m.index, t: map(m.index), s, k}); continue; }
+      const lead = m[0].length - m[0].trimStart().length; let off = 0;
+      for (let a = 0; a < ws.length; a += 12) {
+        const part = ws.slice(a, a + 12 + (ws.length - a - 12 < 6 ? 6 : 0)).join(" "), at = s.indexOf(part.split(" ")[0], off);
+        if (ws.length - a - 12 < 6) a = ws.length;
+        const pos = m.index + lead + Math.max(0, at); off = Math.max(off, at + 1);
+        const pk = toks(part); if (pk.length) out.push({i: pos, t: map(pos), s: part, k: pk});
+      }
     }
     return out;
   }
@@ -121671,12 +121841,80 @@ const RPLAY = (() => {
     order.forEach(x => { const sl = slides[x.i]; sl.spans.push([Math.round(x.a), Math.round(x.b)]); if (sl.t == null) sl.t = Math.round(x.a); sl.conf = 1; sl.how = "shown"; });
     return {slides, order: order.map(x => ({i: x.i, a: Math.round(x.a), b: Math.round(x.b)}))};
   }
+  /* Pages turned while following along (the slides open in the reader while recording, on the slides or not) are exact while the
+     student follows: inside those stretches (win: [[from ms, to ms], ...]) the slides come from the turns, each turn moved back to
+     where its slide's words start when that is just before it (students turn a few seconds after the lecturer); outside them
+     (before the slides were opened, after they were closed, or a stretch they weren't open) the slides come from the words, as
+     with no turns. words: slideSpans' answer (with the turned slides' times as pins), shown: turnSpans'. Old lectures kept turns
+     but not when the slides were open: then the stretch is from the first turn to the last, and on until the words put the
+     lecture on a later slide (at most 3 minutes) */
+  function followWins(turns, words, dur){
+    let ok = (Array.isArray(turns) ? turns : []).filter(x => Array.isArray(x) && okMs(x[0])).sort((a, b) => a[0] - b[0]);
+    // (the page a file opened on, left within 15 seconds for the one being talked about, wasn't followed)
+    if (ok.length > 1 && ok[1][0] - ok[0][0] < 15000) ok = ok.slice(1);
+    // a look at a page or two isn't following along
+    if (ok.length < 3 || new Set(ok.map(x => x[1])).size < 2) return [];
+    const a = ok[0][0], last = ok[ok.length - 1], cap = Math.min(Number(dur) || Infinity, last[0] + 180000);
+    const nx = ((words && words.order) || []).find(x => x.a > last[0] + 3000 && x.i > last[1]);
+    return [[a, Math.max(last[0] + 1000, Math.min(cap, nx ? nx.a : cap))]];
+  }
+  function mixSpans(words, shown, win, n, dur){
+    dur = Math.max(Number(dur) || 0, 1);
+    const W = (Array.isArray(win) ? win : []).filter(w => Array.isArray(w) && okMs(w[0])).map(w => [Math.max(0, w[0]), Math.min(dur, okMs(w[1]) ? w[1] : dur)]).filter(w => w[1] > w[0]).sort((a, b) => a[0] - b[0]);
+    const wins = []; W.forEach(w => { const l = wins[wins.length - 1]; if (l && w[0] <= l[1] + 1000) l[1] = Math.max(l[1], w[1]); else wins.push(w.slice()); });
+    if (!wins.length) return words;
+    // Students turn a few seconds after the lecturer: each turn is moved back to where the words put its slide's start when that's
+    // up to 30 seconds before (and after the turn before it); the others back by the usual delay of those that matched
+    const ws = {}; ((words && words.order) || []).forEach(x => { (ws[x.i] = ws[x.i] || []).push(x.a); });
+    const so = ((shown && shown.order) || []).map(x => Object.assign({}, x)), lags = [];
+    so.forEach((x, k) => { const prev = k ? so[k - 1].a + 3000 : 0, c = (ws[x.i] || []).filter(t => t <= x.a + 5000 && t >= x.a - 30000 && t > prev).sort((p, q) => Math.abs(x.a - 8000 - p) - Math.abs(x.a - 8000 - q))[0];
+      if (c != null) { lags.push(x.a - c); x.snap = c; } });
+    const lag = lags.length >= 3 ? Math.max(0, Math.min(15000, lags.sort((a, b) => a - b)[lags.length >> 1])) : 6000;
+    so.forEach((x, k) => { const prev = k ? so[k - 1].a + 3000 : 0, to = x.snap != null ? x.snap : Math.max(prev, x.a - lag); if (k && to < x.a) so[k - 1].b = Math.min(so[k - 1].b, to); x.a = Math.max(prev, Math.min(x.a, to)); });
+    // a slide passed over (the student went from 4 to 6): where the words put it between the two turns, it's there
+    const wo0 = ((words && words.order) || []);
+    for (let k = so.length - 2; k >= 0; k--) { const p = so[k], q = so[k + 1]; if (q.i - p.i < 2) continue;
+      const mid = wo0.filter(x => x.i > p.i && x.i < q.i && x.a > p.a + 3000 && x.a < q.a - 3000).sort((a, b) => a.a - b.a);
+      const add = []; mid.forEach(x => { if (!add.length || x.i > add[add.length - 1].i) add.push({i: x.i, a: x.a, b: q.a}); });
+      add.forEach((x, j) => { if (add[j + 1]) x.b = add[j + 1].a; });
+      if (add.length) { p.b = add[0].a; so.splice(k + 1, 0, ...add); } }
+    const clip = (list, inside) => { const out = [];
+      list.forEach(x => { let segs = [[x.a, x.b]];
+        if (inside) segs = wins.map(w => [Math.max(x.a, w[0]), Math.min(x.b, w[1])]).filter(s => s[1] > s[0]);
+        else wins.forEach(w => { segs = segs.flatMap(s => s[1] <= w[0] || s[0] >= w[1] ? [s] : [[s[0], w[0]], [w[1], s[1]]].filter(z => z[1] > z[0])); });
+        segs.forEach(s => out.push({i: x.i, a: s[0], b: s[1], how: inside ? "shown" : ""})); });
+      return out; };
+    // inside a window before its first turn: the slide it was opened on (the first turn's) from the window's start
+    const firstIn = wins.map(w => { const f = so.find(x => x.b > w[0] && x.a < w[1]); return f && f.a > w[0] ? {i: f.i, a: w[0], b: f.a, how: "shown"} : null; }).filter(Boolean);
+    const wo = ((words && words.order) || []).map(x => Object.assign({}, x));
+    // the words' slides keep how each was found
+    const howW = i => (words.slides[i] || {}).how || "words";
+    const inside = clip(so, true).concat(firstIn).sort((p, q) => p.a - q.a);
+    // next to a stretch followed, the words don't go back before the slide the student was on (after it), or past the one they
+    // opened on (before it)
+    const atEdge = (t, end) => { const xs = inside.filter(x => end ? x.b <= t + 1 : x.a >= t - 1); return xs.length ? (end ? xs[xs.length - 1].i : xs[0].i) : null; };
+    const outside = clip(wo, false).map(x => {
+      // (only right beside it: further away the lecture may well have gone back)
+      const pw = wins.filter(w => w[1] <= x.a + 1 && x.a - w[1] < 60000).pop(), nw = wins.find(w => w[0] >= x.b - 1 && w[0] - x.b < 60000);
+      const lo = pw ? atEdge(pw[1], true) : null, hi = nw ? atEdge(nw[0], false) : null;
+      if (lo != null && x.i < lo) return Object.assign(x, {i: lo, how: "shown"});
+      if (hi != null && x.i > hi && (lo == null || hi >= lo)) return Object.assign(x, {i: hi, how: "shown"});
+      return Object.assign(x, {how: howW(x.i)}); });
+    const order = inside.concat(outside).filter(x => x.b - x.a >= 500).sort((p, q) => p.a - q.a);
+    const merged = []; order.forEach(x => { const l = merged[merged.length - 1]; if (l && l.i === x.i && x.a - l.b < 1500) { l.b = Math.max(l.b, x.b); if (x.how === "shown") l.how = "shown"; } else merged.push(x); });
+    const slides = Array.from({length: n}, () => ({spans: [], t: null, conf: 0, how: ""}));
+    merged.forEach(x => { const sl = slides[x.i]; if (!sl) return; sl.spans.push([Math.round(x.a), Math.round(x.b)]); if (sl.t == null) sl.t = Math.round(x.a);
+      const w = words.slides[x.i] || {}; if (x.how === "shown") { sl.how = "shown"; sl.conf = 1; } else if (sl.how !== "shown") { sl.how = w.how || "words"; sl.conf = Math.max(sl.conf, w.conf || 0); } });
+    // slides the words placed but that fall wholly inside a window the student skipped: still findable by their words
+    (words.slides || []).forEach((w, i) => { const sl = slides[i]; if (sl && sl.t == null && w && w.t != null && (w.how === "pin" || w.how === "ai")) { sl.spans = w.spans.slice(); sl.t = w.t; sl.how = w.how; sl.conf = w.how === "pin" ? 1 : 0.8; } });
+    return {slides, order: merged.map(x => ({i: x.i, a: Math.round(x.a), b: Math.round(x.b)})), wins};
+  }
   // Which slide is on at a moment (ms), from the order: the slide whose span holds it
   const slideAt = (order, ms) => { let hit = null; (order || []).forEach(x => { if (x.a <= ms && ms < x.b) hit = x; }); return hit; };
   const cleanPins = (o, max) => { const out = {}; if (!o || typeof o !== "object") return out; let n = 0;
     for (const k of Object.keys(o)) { if (n >= (max || 600)) break; if (/^[\w.:-]{1,24}$/.test(k) && okMs(o[k])) { out[k] = Math.round(Number(o[k])); n++; } } return out; };
 
-  return {toks, clock, parseClock, lineKey, anchorsFor, cleanAt, mapper, joinParts, units, index, align, refineTyped, noteSegs, timeLines, docBlocks, timeBlocks, pageSegs, cleanPins, THR, slideSpans, turnSpans, slideAt, SL};
+  return {toks, clock, parseClock, lineKey, anchorsFor, cleanAt, mapper, joinParts, units, index, align, refineTyped, noteSegs, timeLines, docBlocks, timeBlocks, pageSegs, cleanPins, THR, slideSpans, turnSpans, followWins, mixSpans, slideAt, SL};
 })();
 /*REPLAY-END*/
 var SBREPLAY = null;
@@ -121881,6 +122119,8 @@ var SBREPLAY = null;
   // in the transcript (RPLAY.slideSpans), with the times set by hand kept. Kept per lecture and file while nothing changes.
   const SMC = new Map();
   const turnsOf = (f, id) => { const T = f && f.lec && f.lec.turns && f.lec.turns[id]; return Array.isArray(T) ? T : []; };
+  // when the slides were open in the reader while recording (lec.follow[file id]: [[from ms, to ms], ...])
+  const followOf = (f, id) => { const T = f && f.lec && f.lec.follow && f.lec.follow[id]; return Array.isArray(T) ? T.filter(w => Array.isArray(w) && Number.isFinite(w[0])).slice(0, 200) : []; };
   async function slideMap(f, x, nPages){
     let text = ""; try { text = window.SBFILETEXT ? await SBFILETEXT(x.id, 400000) : ""; } catch (e) {}
     const pg = R.pageSegs(text), num = p => Number(String(p.key).slice(1)) || 1;
@@ -121892,14 +122132,23 @@ var SBREPLAY = null;
     // where Studyboard AI Pro placed the slides the word match was unsure of (kept with the lecture; times set by hand win)
     const AIs = aiSlidesOf(f, x.id, X, text), aiAt = {};
     if (AIs) Object.keys(AIs.at).forEach(i => { if (Number(i) < n && pinAt[i] == null) aiAt[i] = AIs.at[i]; });
-    const key = [X ? X.key : "", text.length, n, JSON.stringify(pinAt), JSON.stringify(aiAt), turns.length, dur].join("|"), ck = f.id + "|" + x.id, had = SMC.get(ck);
+    const key = [X ? X.key : "", text.length, n, JSON.stringify(pinAt), JSON.stringify(aiAt), turns.length, JSON.stringify(followOf(f, x.id)), dur].join("|"), ck = f.id + "|" + x.id, had = SMC.get(ck);
     if (had && had.key === key) return had.map;
     let m;
     if (turns.length) {
-      m = R.turnSpans(turns, n, dur);
+      // the pages turned while the slides were open, and the words for the rest of the lecture (see RPLAY.mixSpans)
+      const shown = R.turnSpans(turns, n, dur), W = X && texts.some(t => t.trim()), tp = {};
+      shown.order.forEach(o => { if (tp[o.i] == null) tp[o.i] = o.a; });
+      // (the words alone, with the times set by hand and placed by AI: a turn is a student's, a few seconds late, so not a pin)
+      const words = R.slideSpans(W ? X.IX : R.index([]), texts, {dur, pins: W ? Object.assign({}, aiAt, pinAt) : Object.assign({}, aiAt, tp, pinAt)});
+      if (!W) Object.keys(tp).forEach(i => { const sl = words.slides[i]; if (sl && pinAt[i] == null && aiAt[i] == null && sl.how === "pin") { sl.how = "shown"; sl.conf = 1; } });
+      Object.keys(aiAt).forEach(i => { const sl = words.slides[i]; if (sl && tp[i] == null && sl.how === "pin") { sl.how = "ai"; sl.conf = 0.8; } });
+      // (with no words to match, the pages turned are all there is)
+      const win = followOf(f, x.id).length ? followOf(f, x.id) : R.followWins(turns, words, dur);
+      m = W ? R.mixSpans(words, shown, win, n, dur) : shown;
       // a time set by hand wins over the record of the pages shown
       Object.keys(pinAt).forEach(i => { m.slides[i] = {spans: [[pinAt[i], pinAt[i]]], t: pinAt[i], conf: 1, how: "pin"}; });
-      m.how = "shown";
+      m.how = W ? "shown+words" : "shown";
     } else {
       // (no words on the slides to match, say a scanned deck: only the times set by hand)
       const W = X && texts.some(t => t.trim());
@@ -121921,7 +122170,7 @@ var SBREPLAY = null;
     const at = {}; Object.keys(a.at || {}).forEach(i => { const v = Number(a.at[i]); if (/^\d{1,4}$/.test(i) && Number.isFinite(v) && v >= 0) at[i] = v; }); return {at};
   }
   const AIRUN = new Set();
-  const unsureOf = m => m.how !== "words" ? [] : m.slides.map((sl, i) => i).filter(i => m.texts[i].trim().length >= 12 && m.slides[i].how !== "pin" && (m.slides[i].how === "est" || m.slides[i].conf < 0.5));
+  const unsureOf = m => !/words/.test(m.how || "") ? [] : m.slides.map((sl, i) => i).filter(i => m.texts[i].trim().length >= 12 && m.slides[i].how !== "pin" && m.slides[i].how !== "shown" && (m.slides[i].how === "est" || m.slides[i].conf < 0.5));
   async function aiRefine(f, x, m){
     const X = canTime(f) ? timeline(f) : null;
     // (tests stand in for Studyboard AI Pro with window.__sbReplayAi)
@@ -122149,15 +122398,17 @@ var SBREPLAY = null;
     return {board, z, x: 40 + (on.length % 4) * (NOTE_W() + 30), y: 40 + Math.floor(on.length / 4) * 260};
   }
   // The typed notes become a note filed with the lecture, each line keeping when it was written
-  function typedNote(REC, fid, cid){
+  // ln: the notes page written while recording (Take Notes, 99-lecture-notes.js): its title, and the page itself kept with the
+  // note (doc) to open again. Its paragraphs are the lines.
+  function typedNote(REC, fid, cid, ln){
     const lines = (Array.isArray(REC.typed) ? REC.typed : []).filter(l => l && typeof l.s === "string");
-    if (!lines.some(l => l.s.trim())) return null;
-    const title = `${REC.title || "Lecture"}: My Notes`, text = [title].concat(lines.map(l => l.s)).join("\n").slice(0, 8000);
+    if (!lines.some(l => l.s.trim()) && !(ln && ln.doc)) return null;
+    const title = (ln && String(ln.title || "").trim()) || `${REC.title || "Lecture"}: My Notes`, text = [title].concat(lines.map(l => l.s)).join("\n").slice(0, 8000);
     const segs = R.noteSegs(text), k = {};
     // segment line li is lines[li - 1] (the title is line 0)
     segs.forEach(s => { const l = lines[s.li - 1]; if (l && Number.isFinite(l.t)) k[s.key] = Math.round(l.t); });
     const pl = placeNote(cid);
-    return normNote({id: uid(), text, color: "blue", x: pl.x, y: pl.y, z: pl.z, rot: 0, courseId: cid || "", board: pl.board, created: Date.now(), rp: {f: fid, k}});
+    return normNote(Object.assign({id: uid(), text, color: "blue", x: pl.x, y: pl.y, z: pl.z, rot: 0, courseId: cid || "", board: pl.board, created: Date.now(), rp: {f: fid, k}}, ln && ln.doc ? {doc: String(ln.doc).slice(0, 300000)} : {}));
   }
   // a recording that becomes a class's: its typed notes go with it
   hook("changed", changes => {
@@ -122450,6 +122701,419 @@ var SBREPLAY = null;
     prime: fid => { const f = state.files[fid]; if (hasAudio(f) && PL.fid !== fid && !PL.loading && !(PL.a && !PL.a.paused)) load(fid); },
     timeOf, seek, paint, stop: stopAll, state: () => ({fid: PL.fid, playing: playing(PL.fid), now: nowOf(PL.fid), clipEnd: PL.clipEnd})
   };
+})();
+/* ===== module: 99-lecture-notes.js ===== */
+/* Take Notes while a lecture records: a notes page (On a Blank Page), and the slides to write on (On the Slides, in 99-pro.js).
+   The notes page is a blank page with a word processor's basics and a student's extras: styles (title, heading, subheading, quote,
+   code), bold, italic, underline, strikethrough, text colour and highlight, bulleted, numbered and check lists, indent, links, tables,
+   a divider, callouts (Key Idea, Definition, Exam Hint, Question), drawing boxes (pen, highlighter, line, arrow, box, circle,
+   eraser), photos (the board), and ★ marks at the moment of the recording. Typing "# ", "## ", "- ", "1. " or "[] " at the start of
+   a line makes a heading or a list. Each paragraph keeps when it was written, so the saved lecture plays that moment from it; the
+   paragraphs are the recording's typed notes (REC.typed), so all that typed notes do (Replay with this note, notes matched to the
+   transcript) works with them. Saved with the lecture as a note whose doc holds the page, and opened again from it to edit.
+   The page is kept as HTML that is cleaned on the way in (allowed tags, classes and colours only), since a synced note can come
+   from another device. */
+var SBLNOTES = null;
+(() => {
+  const P = window.SBPRO;
+  const clk = ms => { ms = Math.max(0, Math.round(Number(ms) || 0) / 1000); const h = Math.floor(ms / 3600), m = Math.floor(ms / 60) % 60, s = Math.floor(ms % 60); return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0"); };
+  const ico = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const IC = {
+    undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+    b: '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/>', i: '<path d="M14 5h-4M14 19h-4M14 5l-4 14"/>', u: '<path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14"/>', s: '<path d="M5 12h14M16 6.5A4 3 0 0 0 12 5c-2.5 0-4 1.3-4 3 0 4 8 3 8 7 0 1.8-1.7 3-4 3a4.5 3.5 0 0 1-4.3-2"/>',
+    color: '<path d="M5 19L12 4l7 15M8 13h8"/>', hl: '<path d="M9 15l-4 4h6M8 14l7-9 4 4-9 7z"/>',
+    ul: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>', ol: '<path d="M10 6h10M10 12h10M10 18h10M4 5l1.5-1V9M3.5 15.5a1.5 1.5 0 0 1 3 0c0 1-3 2-3 3.5h3"/>',
+    todo: '<rect x="3.5" y="4" width="6" height="6" rx="1.5"/><path d="M5 7l1 1 2-2M13 7h8M3.5 14h6v6h-6zM13 17h8"/>', out: '<path d="M11 6h9M11 12h9M11 18h9M7 9l-3 3 3 3"/>', in: '<path d="M11 6h9M11 12h9M11 18h9M4 9l3 3-3 3"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>',
+    hr: '<path d="M4 12h16"/>', draw: '<path d="M4 20c4-1 5-4 8-8s5-6 8-8"/><path d="M15 5l4 4"/>', photo: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M8 6l1.5-2h5L16 6"/><circle cx="12" cy="13" r="3.5"/>',
+    star: '<path d="M12 4l2.4 5 5.6.6-4.2 3.8 1.2 5.6L12 16.3 7 19l1.2-5.6L4 9.6 9.6 9z"/>', clear: '<path d="M6 19h8M9 5l6 14M5 5h14M17 15l4 4M21 15l-4 4"/>', callout: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10h10M7 14h6"/>',
+    pen: '<path d="M4 20l4-1 11-11-3-3L5 16z"/>', marker: '<path d="M9 15l-4 4h6M8 14l7-9 4 4-9 7z"/>', line: '<path d="M5 19L19 5"/>', arrow: '<path d="M5 19L19 5M10 5h9v9"/>', box: '<rect x="4" y="6" width="16" height="12" rx="1"/>', oval: '<ellipse cx="12" cy="12" rx="8" ry="6"/>',
+    erase: '<path d="M8 20h12M5 15l8-8 6 6-5 5H9z"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', pause: '<path d="M8 5v14M16 5v14"/>'
+  };
+  const COLORS = [["", "Automatic", ""], ["red", "Red", "#C62828"], ["orange", "Orange", "#C25E00"], ["green", "Green", "#1E7D44"], ["blue", "Blue", "#1F5FC4"], ["purple", "Purple", "#7440B8"], ["gray", "Gray", "#6B7280"]];
+  const HLS = [["", "None", ""], ["yellow", "Yellow", "#FFF0A0"], ["green", "Green", "#C8F2CF"], ["blue", "Blue", "#CFE6FF"], ["pink", "Pink", "#FFD6E7"], ["orange", "Orange", "#FFE0BF"]];
+  const CALLOUTS = [["key", "Key Idea", "💡"], ["def", "Definition", "📘"], ["exam", "Exam Hint", "🎯"], ["q", "Question", "❓"]];
+  const STYLES = [["p", "Normal Text"], ["h1", "Title"], ["h2", "Heading"], ["h3", "Subheading"], ["blockquote", "Quote"], ["pre", "Code"]];
+  const PENS = [["#1F2328", "Black"], ["#1F5FC4", "Blue"], ["#C62828", "Red"], ["#1E7D44", "Green"], ["#C25E00", "Orange"]];
+
+  /* Cleaning a page that comes in (a synced note can be from anywhere): only these tags, classes, attributes and colours */
+  const TAGS = new Set(["P", "DIV", "BR", "H1", "H2", "H3", "BLOCKQUOTE", "PRE", "CODE", "B", "STRONG", "I", "EM", "U", "S", "STRIKE", "SPAN", "FONT", "UL", "OL", "LI", "A", "TABLE", "THEAD", "TBODY", "TR", "TD", "TH", "HR", "FIGURE", "FIGCAPTION", "IMG", "SVG", "PATH", "LINE", "RECT", "ELLIPSE", "POLYLINE", "G", "MARK", "SUB", "SUP"]);
+  const CLS = /^(ln-[a-z0-9-]+)$/;
+  const SAFE_COLOR = /^(#[0-9a-f]{3,8}|rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(,\s*[\d.]+\s*)?\)|transparent)$/i;
+  function clean(html){
+    // (parsed as a document of its own, where nothing loads or runs, then cleaned)
+    // (event handler attributes are taken out before parsing too: the browser reports any it parses, though none run)
+    let src = String(html || "").slice(0, 300000);
+    for (let i = 0; i < 50; i++) { const nx = src.replace(/(<[^>]*?)\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]*)/gi, "$1"); if (nx === src) break; src = nx; }
+    const box = document.implementation.createHTMLDocument("").body; box.innerHTML = src;
+    const walk = el => {
+      [...el.childNodes].forEach(n => {
+        if (n.nodeType === 3) return;
+        if (n.nodeType !== 1 || !TAGS.has(n.nodeName.toUpperCase())) { if (n.nodeType === 1 && !/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|LINK|META)$/i.test(n.nodeName)) { walk(n); n.replaceWith(...n.childNodes); } else n.remove(); return; }
+        const tag = n.nodeName.toUpperCase();
+        [...n.attributes].forEach(a => {
+          const k = a.name.toLowerCase(), v = a.value;
+          if (k === "class") { const c = v.split(/\s+/).filter(x => CLS.test(x)); if (c.length) n.setAttribute("class", c.join(" ")); else n.removeAttribute("class"); return; }
+          if (k === "data-t" || k === "data-done" || k === "data-file" || k === "data-k") { if (!/^[\w.:-]{0,40}$/.test(v)) n.removeAttribute(k); return; }
+          if (k === "href" && tag === "A") { if (!/^https?:\/\//i.test(v)) n.removeAttribute(k); else { n.setAttribute("target", "_blank"); n.setAttribute("rel", "noopener noreferrer"); } return; }
+          if (k === "target" || k === "rel") return;
+          if (k === "color" && tag === "FONT") { if (!SAFE_COLOR.test(v.trim())) n.removeAttribute(k); return; }
+          if (k === "style") { const keep = []; v.split(";").forEach(d => { const [p, ...r] = d.split(":"), val = r.join(":").trim(), prop = (p || "").trim().toLowerCase();
+            if ((prop === "color" || prop === "background-color") && SAFE_COLOR.test(val)) keep.push(prop + ":" + val); else if ((prop === "text-decoration-line" || prop === "text-decoration") && /^(underline|line-through|underline line-through|none)$/.test(val)) keep.push(prop + ":" + val);
+            else if (prop === "font-weight" && /^(bold|bolder|[5-9]00|normal)$/.test(val)) keep.push(prop + ":" + val); else if (prop === "font-style" && /^(italic|normal)$/.test(val)) keep.push(prop + ":" + val); });
+            if (keep.length) n.setAttribute("style", keep.join(";")); else n.removeAttribute("style"); return; }
+          if (tag === "SVG" && (k === "viewbox" || k === "preserveaspectratio")) return;
+          if (/^(PATH|LINE|RECT|ELLIPSE|POLYLINE)$/.test(tag) && /^(d|points|x|y|x1|y1|x2|y2|cx|cy|rx|ry|width|height|stroke-width|stroke-linecap|stroke-linejoin|fill|stroke|opacity|marker-end)$/.test(k)) {
+            if ((k === "stroke" || k === "fill") && !(SAFE_COLOR.test(v) || v === "none")) n.removeAttribute(k); else if (k === "marker-end" && v !== "url(#lnArrow)") n.removeAttribute(k); else if (k !== "stroke" && k !== "fill" && k !== "marker-end" && !/^[\d\s.,MLQCZmlqcz-]*$/.test(v)) n.removeAttribute(k); return; }
+          if ((k === "colspan" || k === "rowspan") && /^\d{1,2}$/.test(v)) return;
+          if (k === "contenteditable" && (tag === "FIGURE")) return;
+          n.removeAttribute(a.name);
+        });
+        if (tag === "IMG") n.removeAttribute("src");
+        walk(n);
+      });
+    };
+    walk(box);
+    return box.innerHTML;
+  }
+
+  /* The page's paragraphs: what's on each line (as plain text, for the note and the transcript match) and when it was written */
+  const BLOCK = "p,h1,h2,h3,blockquote,pre,li,div.ln-callout,figure,tr";
+  function blocks(doc){
+    const out = [];
+    doc.querySelectorAll(BLOCK).forEach(el => {
+      if (el.matches("li") && el.querySelector("li")) return;
+      if (el.parentElement && el.parentElement.closest("li, .ln-callout, figure") && !el.matches("li")) return;
+      if (el.matches("p, div") && el.closest("li")) return;
+      // (the browser can leave a list or table inside a paragraph: the paragraph's own lines are those)
+      if (el.matches("p, div:not(.ln-callout)") && el.querySelector("ul, ol, table, h1, h2, h3, blockquote, pre, figure, p, div")) return;
+      out.push(el);
+    });
+    return out;
+  }
+  function lineOf(el){
+    const t = (el.matches("figure") ? (el.querySelector("figcaption") || {}).textContent || (el.classList.contains("ln-photo") ? "Photo" : "Drawing") : el.matches("tr") ? ([...el.children].some(c => c.textContent.trim()) ? [...el.children].map(c => c.textContent.trim()).join(" | ") : "") : el.textContent).replace(/\s+/g, " ").trim();
+    if (!t) return "";
+    const tag = el.nodeName;
+    if (tag === "H1" || tag === "H2") return "## " + t;
+    if (tag === "H3") return "### " + t;
+    if (tag === "LI") { const ol = el.parentElement && el.parentElement.nodeName === "OL", todo = el.parentElement && el.parentElement.classList.contains("ln-todo"); return (todo ? (el.dataset.done === "1" ? "☑ " : "☐ ") : ol ? ([...el.parentElement.children].indexOf(el) + 1) + ". " : "• ") + t; }
+    if (el.classList.contains("ln-callout")) { const c = CALLOUTS.find(x => el.classList.contains("ln-c-" + x[0])); return (c ? c[2] + " " + c[1] + ": " : "") + t; }
+    if (tag === "FIGURE") return "[" + t + "]";
+    return t;
+  }
+
+  /* The page */
+  const PG = {on: false, api: null, saveT: 0, tool: "pen", pen: PENS[0][0], my: 0};
+  const $d = s => dlg.querySelector(s);
+  function barHtml(){
+    const tb = (act, id, icon, label, extra) => `<button type="button" class="icon-btn ln-t" data-act="${act}"${id ? ` data-id="${id}"` : ""} title="${label}" aria-label="${label}"${extra || ""}>${ico(icon)}</button>`;
+    const menu = (label, icon, body, cls) => `<details class="ln-menu${cls ? " " + cls : ""}"><summary class="icon-btn ln-t" title="${label}" aria-label="${label}">${ico(icon)}</summary><div class="ln-pop" role="menu">${body}</div></details>`;
+    return `<div class="ln-bar" role="toolbar" aria-label="Formatting">
+      <span class="ln-g">${tb("ln-cmd", "undo", IC.undo, "Undo")}${tb("ln-cmd", "redo", IC.redo, "Redo")}</span>
+      <span class="ln-g"><select id="lnStyle" class="ln-style" aria-label="Text style">${STYLES.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></span>
+      <span class="ln-g">${tb("ln-cmd", "bold", IC.b, "Bold (Ctrl+B)")}${tb("ln-cmd", "italic", IC.i, "Italic (Ctrl+I)")}${tb("ln-cmd", "underline", IC.u, "Underline (Ctrl+U)")}${tb("ln-cmd", "strikeThrough", IC.s, "Strikethrough")}
+        ${menu("Text color", IC.color, COLORS.map(([k, l, hex]) => `<button type="button" role="menuitem" class="ln-sw" data-act="ln-color" data-id="${k}" style="--c:${hex || "var(--ink)"}"><i></i>${l}</button>`).join(""))}
+        ${menu("Highlight", IC.hl, HLS.map(([k, l, hex]) => `<button type="button" role="menuitem" class="ln-sw" data-act="ln-hl" data-id="${k}" style="--c:${hex || "transparent"}"><i></i>${l}</button>`).join(""))}</span>
+      <span class="ln-g">${tb("ln-cmd", "insertUnorderedList", IC.ul, "Bulleted list")}${tb("ln-cmd", "insertOrderedList", IC.ol, "Numbered list")}${tb("ln-todo", "", IC.todo, "Checklist")}${tb("ln-cmd", "outdent", IC.out, "Less indent")}${tb("ln-cmd", "indent", IC.in, "More indent")}</span>
+      <span class="ln-g">${tb("ln-link", "", IC.link, "Link")}${tb("ln-table", "", IC.table, "Table")}${tb("ln-cmd", "insertHorizontalRule", IC.hr, "Divider")}
+        ${menu("Callout", IC.callout, CALLOUTS.map(([k, l, e]) => `<button type="button" role="menuitem" class="ln-mi" data-act="ln-callout" data-id="${k}"><span aria-hidden="true">${e}</span>${l}</button>`).join(""))}
+        ${tb("ln-draw", "", IC.draw, "Drawing")}<label class="icon-btn ln-t" title="Photo (of the board, a handout)" aria-label="Photo">${ico(IC.photo)}<input type="file" id="lnPhoto" accept="image/*" capture="environment" class="sr"></label>
+        ${PG.api && (!PG.api.live || PG.api.live()) ? tb("ln-mark", "", IC.star, "Mark this moment of the lecture") : ""}${tb("ln-cmd", "removeFormat", IC.clear, "Clear formatting")}</span>
+    </div>`;
+  }
+  function recHtml(){
+    const A = PG.api; if (!A || (A.live && !A.live())) return "";
+    return `<div class="ln-rec" role="group" aria-label="Recording"><span class="ln-dot${A.paused() ? " paused" : ""}" aria-hidden="true"></span><b id="lnClock">${clk(A.elapsed())}</b><span class="mini" id="lnRecSt">${A.paused() ? "Paused" : "Recording"}</span>
+      <span class="spacer"></span><button type="button" class="btn small" data-act="ln-pause">${ico(IC.pause)}<span>${A.paused() ? "Resume" : "Pause"}</span></button><button type="button" class="btn small" data-act="ln-back">${ico(IC.mic)}<span>Recorder</span></button></div>`;
+  }
+  /* o: {api (the recording: elapsed, paused, mark, pause, back), html, title, noteId (a saved page, edited again)} */
+  function open(o){
+    o = o || {}; PG.api = o.api || null; PG.noteId = o.noteId || ""; PG.on = true; PG.my++;
+    const n = PG.noteId && state.notes[PG.noteId], html = clean(o.html != null ? o.html : n ? n.doc : "");
+    const title = o.title || (n ? String(n.text || "").split("\n")[0] : "Notes");
+    openSheet(`<div class="sheet ln-sheet">
+      <div class="sheet-head"><input type="text" id="lnTitle" class="ln-title" value="${esc(title)}" maxlength="120" aria-label="Title"><span class="mini ln-saved" id="lnSaved"></span><button type="button" class="btn primary small" data-act="ln-done">Done</button></div>
+      ${recHtml()}${barHtml()}
+      <div class="ln-scroll"><div class="ln-paper"><div class="ln-doc" id="lnDoc" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Your notes">${html || "<p><br></p>"}</div></div>
+        <p class="mini ln-hint">${PG.api && (!PG.api.live || PG.api.live()) ? "Each paragraph keeps the moment of the lecture you wrote it, so you can play it back later." : "Type # for a heading, - for a list, [] for a checklist."}</p></div>
+    </div>`);
+    const doc = $d("#lnDoc"); if (!doc) return;
+    try { document.execCommand("styleWithCSS", false, true); document.execCommand("defaultParagraphSeparator", false, "p"); } catch (e) {}
+    paintTimes(); loadPics();
+    doc.addEventListener("input", onInput);
+    doc.addEventListener("keydown", onKey);
+    doc.addEventListener("click", onClick);
+    doc.addEventListener("paste", onPaste);
+    doc.addEventListener("pointerdown", drawDown);
+    document.addEventListener("selectionchange", syncStyle);
+    const ph = $d("#lnPhoto"); if (ph) ph.addEventListener("change", () => { const f = ph.files && ph.files[0]; ph.value = ""; if (f) addPhoto(f); });
+    const st = $d("#lnStyle"); if (st) st.addEventListener("change", () => { doc.focus(); restoreSel(); document.execCommand("formatBlock", false, "<" + st.value + ">"); changed(); });
+    const ti = $d("#lnTitle"); if (ti) ti.addEventListener("input", () => changed());
+    dlg.querySelectorAll(".ln-bar button, .ln-bar summary, .ln-bar select").forEach(b => b.addEventListener("mousedown", e => { if (!b.matches("select")) e.preventDefault(); keepSel(); }));
+    const my = PG.my, tick = setInterval(() => { if (PG.my !== my || !PG.on || !dlg.open || !$d(".ln-sheet")) { clearInterval(tick); return; } const c = $d("#lnClock"); if (c && PG.api) c.textContent = clk(PG.api.elapsed()); }, 500);
+    setTimeout(() => { doc.focus(); placeEnd(doc); }, 60);
+  }
+  let SEL = null;
+  const keepSel = () => { const s = window.getSelection(); if (s && s.rangeCount && $d("#lnDoc") && $d("#lnDoc").contains(s.anchorNode)) SEL = s.getRangeAt(0).cloneRange(); };
+  const restoreSel = () => { if (!SEL) return; const s = window.getSelection(); s.removeAllRanges(); s.addRange(SEL); };
+  const placeEnd = el => { const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); };
+  function syncStyle(){
+    const doc = $d("#lnDoc"), st = $d("#lnStyle"); if (!doc || !st || !PG.on) return;
+    const s = window.getSelection(); if (!s || !s.anchorNode || !doc.contains(s.anchorNode)) return;
+    keepSel();
+    const el = (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement).closest("h1,h2,h3,blockquote,pre,p,li");
+    const k = el ? el.nodeName.toLowerCase() : "p"; st.value = STYLES.some(x => x[0] === k) ? k : "p";
+  }
+  // each paragraph's time: the moment its first words were typed while recording
+  function stamp(){
+    const doc = $d("#lnDoc"); if (!doc || !PG.api || PG.api.paused()) return;
+    const now = Math.round(PG.api.elapsed());
+    blocks(doc).forEach(el => { if (!el.dataset.t && lineOf(el)) el.dataset.t = String(now); });
+  }
+  function paintTimes(){
+    const doc = $d("#lnDoc"); if (!doc) return;
+    blocks(doc).forEach(el => { const t = Number(el.dataset.t); if (el.dataset.t && Number.isFinite(t)) el.setAttribute("data-tc", clk(t)); else el.removeAttribute("data-tc"); });
+  }
+  function onInput(){ stamp(); paintTimes(); changed(); }
+  // markdown-style starts: "# " title... at the start of a paragraph
+  function onKey(e){
+    if (e.key === "Tab") { e.preventDefault(); document.execCommand(e.shiftKey ? "outdent" : "indent"); return; }
+    if (e.key !== " ") return;
+    const s = window.getSelection(); if (!s || !s.isCollapsed || !s.anchorNode) return;
+    const el = (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement).closest("p,div.ln-doc > div"); if (!el) return;
+    const t = el.textContent, at = s.anchorOffset;
+    const rules = [[/^#$/, () => document.execCommand("formatBlock", false, "<h1>")], [/^##$/, () => document.execCommand("formatBlock", false, "<h2>")], [/^###$/, () => document.execCommand("formatBlock", false, "<h3>")],
+      [/^[-*•]$/, () => document.execCommand("insertUnorderedList")], [/^1[.)]$/, () => document.execCommand("insertOrderedList")], [/^\[\s?\]$/, () => todo()], [/^>$/, () => document.execCommand("formatBlock", false, "<blockquote>")]];
+    const r = rules.find(([re]) => re.test(t) && at === t.length); if (!r) return;
+    e.preventDefault(); el.textContent = ""; el.appendChild(document.createElement("br")); const rg = document.createRange(); rg.setStart(el, 0); rg.collapse(true); s.removeAllRanges(); s.addRange(rg); r[1](); changed();
+  }
+  function onClick(e){
+    const li = e.target.closest && e.target.closest(".ln-todo > li");
+    if (li) { const r = li.getBoundingClientRect(); if (e.clientX - r.left < 26) { li.dataset.done = li.dataset.done === "1" ? "0" : "1"; changed(); e.preventDefault(); } }
+    const a = e.target.closest && e.target.closest("a[href]"); if (a && (e.ctrlKey || e.metaKey)) window.open(a.href, "_blank", "noopener");
+    const x = e.target.closest && e.target.closest(".ln-fig-x"); if (x) { const f = x.closest("figure"); if (f) { f.remove(); changed(); } }
+    const fig = e.target.closest && e.target.closest("figure.ln-sketch"); dlg.querySelectorAll("figure.ln-sketch.on").forEach(f => { if (f !== fig) f.classList.remove("on"); }); if (fig) fig.classList.add("on");
+  }
+  function onPaste(e){
+    const html = e.clipboardData && e.clipboardData.getData("text/html"), text = e.clipboardData && e.clipboardData.getData("text/plain");
+    if (!html && !text) return; e.preventDefault();
+    if (html) document.execCommand("insertHTML", false, clean(html).replace(/ data-t="[^"]*"/g, "")); else document.execCommand("insertText", false, text);
+    changed();
+  }
+  function todo(){
+    document.execCommand("insertUnorderedList");
+    const s = window.getSelection(), li = s && s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement).closest("li");
+    if (!li || !li.parentElement) return;
+    let ul = li.parentElement;
+    // (a bulleted list just above is joined on by the browser: the checklist starts a list of its own)
+    if (!ul.classList.contains("ln-todo") && li.previousElementSibling) { const nu = document.createElement("ul"); ul.after(nu); let x = li; while (x) { const nx = x.nextElementSibling; nu.appendChild(x); x = nx; } ul = nu; caretIn(li); }
+    ul.classList.add("ln-todo"); [...ul.children].forEach(x => { if (!x.dataset.done) x.dataset.done = "0"; });
+  }
+  const caretIn = el => { const r = document.createRange(); r.selectNodeContents(el); r.collapse(true); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); };
+  // inserting a block where the cursor is (or at the end)
+  function insertBlock(html){
+    const doc = $d("#lnDoc"); doc.focus(); restoreSel();
+    const s = window.getSelection(); if (!s.rangeCount || !doc.contains(s.anchorNode)) placeEnd(doc);
+    // a block goes on its own line: after the table, list, callout or drawing the cursor is in, not inside it
+    { let top = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement); while (top && top.parentElement && top.parentElement !== doc) top = top.parentElement;
+      if (top && top !== doc && !(top.matches("p") && !top.textContent.trim())) { const p = document.createElement("p"); p.appendChild(document.createElement("br")); top.after(p); caretIn(p); } }
+    document.execCommand("insertHTML", false, html.replace(/^<(\w+)/, '<$1 data-k="new"') + "<p><br></p>");
+    // the cursor goes into what was put in (a callout's text, a table's first cell)
+    const el = doc.querySelector('[data-k="new"]');
+    if (el) { el.removeAttribute("data-k"); const at = el.matches("table") ? el.querySelector("th, td") : el.matches(".ln-callout") ? el : null; if (at) caretIn(at); }
+    changed();
+  }
+  const sketchHtml = () => `<figure class="ln-sketch on" contenteditable="false"><svg viewBox="0 0 800 360" preserveAspectRatio="none"></svg><figcaption contenteditable="true"></figcaption><button type="button" class="ln-fig-x" aria-label="Remove">×</button></figure>`;
+  function drawBar(){
+    const tb = (k, icon, label) => `<button type="button" class="icon-btn" data-act="ln-pen" data-id="${k}" aria-pressed="${PG.tool === k}" title="${label}" aria-label="${label}">${ico(icon)}</button>`;
+    return `<div class="ln-dbar" role="toolbar" aria-label="Drawing tools">${tb("pen", IC.pen, "Pen")}${tb("marker", IC.marker, "Highlighter")}${tb("line", IC.line, "Line")}${tb("arrow", IC.arrow, "Arrow")}${tb("box", IC.box, "Box")}${tb("oval", IC.oval, "Circle")}${tb("erase", IC.erase, "Eraser")}
+      <span class="ln-dsep"></span>${PENS.map(([c, l]) => `<button type="button" class="ln-dcol" data-act="ln-pencol" data-id="${c}" style="--c:${c}" aria-pressed="${PG.pen === c}" aria-label="${l}"></button>`).join("")}</div>`;
+  }
+  function paintDrawBars(){ dlg.querySelectorAll("figure.ln-sketch").forEach(f => { let b = f.querySelector(".ln-dbar"); if (!b) { f.insertAdjacentHTML("afterbegin", drawBar()); } else b.outerHTML = drawBar(); }); }
+  // drawing in a drawing box: pen and highlighter strokes, lines, arrows, boxes and circles, and the eraser
+  let DR = null;
+  function drawDown(e){
+    const svg = e.target.closest && e.target.closest("figure.ln-sketch > svg"); if (!svg || e.button > 0) return;
+    e.preventDefault(); const fig = svg.closest("figure"); fig.classList.add("on");
+    const r = svg.getBoundingClientRect(), pt = ev => [Math.round((ev.clientX - r.left) / r.width * 800), Math.round((ev.clientY - r.top) / r.height * 360)];
+    const NS = "http://www.w3.org/2000/svg", p0 = pt(e), tool = PG.tool;
+    if (tool === "erase") { const hit = ev => { const el = document.elementFromPoint(ev.clientX, ev.clientY); if (el && el.parentNode === svg && el !== svg) { el.remove(); changed(); } }; hit(e); DR = {hit}; }
+    else {
+      const el = document.createElementNS(NS, tool === "box" ? "rect" : tool === "oval" ? "ellipse" : tool === "line" || tool === "arrow" ? "line" : "path");
+      el.setAttribute("fill", "none"); el.setAttribute("stroke", tool === "marker" ? "#FFD84D" : PG.pen); el.setAttribute("stroke-width", tool === "marker" ? "18" : "3"); el.setAttribute("stroke-linecap", "round"); el.setAttribute("stroke-linejoin", "round");
+      if (tool === "marker") el.setAttribute("opacity", "0.45");
+      if (tool === "arrow") el.setAttribute("marker-end", "url(#lnArrow)");
+      svg.appendChild(el); DR = {el, tool, p0, pts: [p0]};
+    }
+    try { svg.setPointerCapture(e.pointerId); } catch (x) {}
+    const move = ev => { if (!DR) return; if (DR.hit) { DR.hit(ev); return; } const p = pt(ev), D = DR, el = D.el;
+      if (D.tool === "pen" || D.tool === "marker") { const l = D.pts[D.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) < 2) return; D.pts.push(p); el.setAttribute("d", "M" + D.pts.map(q => q.join(" ")).join("L")); }
+      else if (D.tool === "line" || D.tool === "arrow") { el.setAttribute("x1", D.p0[0]); el.setAttribute("y1", D.p0[1]); el.setAttribute("x2", p[0]); el.setAttribute("y2", p[1]); }
+      else if (D.tool === "box") { el.setAttribute("x", Math.min(p[0], D.p0[0])); el.setAttribute("y", Math.min(p[1], D.p0[1])); el.setAttribute("width", Math.abs(p[0] - D.p0[0])); el.setAttribute("height", Math.abs(p[1] - D.p0[1])); }
+      else if (D.tool === "oval") { el.setAttribute("cx", (p[0] + D.p0[0]) / 2); el.setAttribute("cy", (p[1] + D.p0[1]) / 2); el.setAttribute("rx", Math.abs(p[0] - D.p0[0]) / 2); el.setAttribute("ry", Math.abs(p[1] - D.p0[1]) / 2); } };
+    const up = () => { svg.removeEventListener("pointermove", move); svg.removeEventListener("pointerup", up); svg.removeEventListener("pointercancel", up);
+      if (DR && DR.el && DR.tool !== "pen" && DR.tool !== "marker" && !DR.el.getAttribute("x2") && !DR.el.getAttribute("width") && !DR.el.getAttribute("rx")) DR.el.remove();
+      if (DR && DR.el && (DR.tool === "pen" || DR.tool === "marker") && DR.pts.length === 1) DR.el.setAttribute("d", `M${DR.p0.join(" ")}L${DR.p0[0] + 0.5} ${DR.p0[1]}`);
+      DR = null; stamp(); changed();
+      // a stroke that ends outside the box makes a click on what's around it (the sheet's backdrop would close it): not a click
+      const swallow = ev => { if (ev.target === dlg) { ev.stopPropagation(); ev.preventDefault(); } }; window.addEventListener("click", swallow, true); setTimeout(() => window.removeEventListener("click", swallow, true), 300); };
+    svg.addEventListener("pointermove", move); svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
+  }
+  // a photo: made smaller (1600 px), kept as a file of the course, shown from there
+  const URLS = new Map();
+  async function addPhoto(file){
+    if (!/^image\//.test(file.type || "")) { toast("That isn't a photo."); return; }
+    let blob = file;
+    try { const bm = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), cv = document.createElement("canvas"); cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cv.getContext("2d").drawImage(bm, 0, 0, cv.width, cv.height); blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.82)) || file; } catch (e) {}
+    const A = PG.api, cid = A && A.cid ? A.cid() : (state.notes[PG.noteId] || {}).courseId || "";
+    let made = [];
+    try { made = await uploadFiles([new File([blob], `Board photo ${new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}.jpg`, {type: "image/jpeg"})], {courseId: cid, folderId: "notes", cloud: true}) || []; } catch (e) {}
+    const f = made[0];
+    if (!f) { toast("The photo couldn't be kept. Sign in to keep photos with your notes."); return; }
+    URLS.set(f.id, URL.createObjectURL(blob));
+    insertBlock(`<figure class="ln-photo" contenteditable="false"><img data-file="${esc(f.id)}" alt=""><figcaption contenteditable="true"></figcaption><button type="button" class="ln-fig-x" aria-label="Remove">×</button></figure>`);
+    loadPics();
+  }
+  async function loadPics(){
+    const doc = $d("#lnDoc"); if (!doc) return;
+    for (const img of doc.querySelectorAll("img[data-file]")) {
+      if (img.getAttribute("src")) continue;
+      const id = img.dataset.file; let u = URLS.get(id);
+      if (!u) { const f = state.files[id], r = f && f.revs && f.revs[f.revs.length - 1]; if (!r) continue;
+        try { const b = await assetBytes(r.assetId); u = URL.createObjectURL(new Blob([b], {type: r.type || "image/jpeg"})); URLS.set(id, u); } catch (e) { continue; } }
+      img.src = u;
+    }
+  }
+  /* Keeping it: into the recording as it goes (and its draft), or into the saved note */
+  function changed(){
+    const el = $d("#lnSaved"); if (el) el.textContent = "Saving…";
+    clearTimeout(PG.saveT); PG.saveT = setTimeout(save, 500);
+  }
+  function snapshot(){
+    const doc = $d("#lnDoc"); if (!doc) return null;
+    const copy = doc.cloneNode(true);
+    copy.querySelectorAll(".ln-dbar, .ln-fig-x").forEach(x => x.remove()); copy.querySelectorAll("img[src]").forEach(i => i.removeAttribute("src")); copy.querySelectorAll("[data-tc]").forEach(x => x.removeAttribute("data-tc"));
+    copy.querySelectorAll("figure.on").forEach(x => x.classList.remove("on"));
+    const lines = blocks(doc).map(el => ({s: lineOf(el), t: el.dataset.t ? Number(el.dataset.t) : null})).filter(l => l.s);
+    const title = (($d("#lnTitle") || {}).value || "").trim().slice(0, 120) || "Notes";
+    return {html: clean(copy.innerHTML), lines, title};
+  }
+  function save(){
+    const S = snapshot(); if (!S) return;
+    if (PG.api) PG.api.saveDoc(S);
+    else if (PG.noteId && state.notes[PG.noteId]) {
+      const n = state.notes[PG.noteId], text = [S.title].concat(S.lines.map(l => l.s)).join("\n").slice(0, 8000);
+      if (n.doc !== S.html || n.text !== text) applyChanges([{kind: "note", id: n.id, after: Object.assign(clone(n), {doc: S.html, text, updated: Date.now()})}], "");
+    }
+    const el = $d("#lnSaved"); if (el) el.textContent = "Saved";
+  }
+  function close(){
+    if (!PG.on) return; clearTimeout(PG.saveT); save(); PG.on = false; document.removeEventListener("selectionchange", syncStyle);
+  }
+  dlg.addEventListener("close", () => { if (PG.on && !$d(".ln-sheet")) { PG.on = false; document.removeEventListener("selectionchange", syncStyle); } });
+  // (the sheet's content is replaced when something else opens in it: keep what was written first)
+  const mo = new MutationObserver(() => { if (PG.on && !$d(".ln-sheet")) { PG.on = false; document.removeEventListener("selectionchange", syncStyle); } });
+  mo.observe(dlg, {childList: true});
+
+  hook("act", (act, el, id) => {
+    if (!/^ln-/.test(act)) return false;
+    const doc = $d("#lnDoc"); if (!doc && act !== "ln-open") return true;
+    const menuClose = () => dlg.querySelectorAll(".ln-menu[open]").forEach(d => d.removeAttribute("open"));
+    switch (act) {
+      case "ln-open": open({noteId: id}); break;
+      case "ln-cmd": doc.focus(); restoreSel(); document.execCommand(id); if (id === "insertHorizontalRule") document.execCommand("insertHTML", false, "<p><br></p>"); changed(); break;
+      case "ln-color": doc.focus(); restoreSel(); document.execCommand("foreColor", false, (COLORS.find(c => c[0] === id) || COLORS[0])[2] || getComputedStyle(doc).color); menuClose(); changed(); break;
+      case "ln-hl": doc.focus(); restoreSel(); document.execCommand("hiliteColor", false, (HLS.find(c => c[0] === id) || HLS[0])[2] || "transparent"); menuClose(); changed(); break;
+      case "ln-todo": doc.focus(); restoreSel(); todo(); changed(); break;
+      case "ln-link": { doc.focus(); restoreSel(); const s = window.getSelection(), had = s && !s.isCollapsed ? s.toString() : "";
+        askBox({title: "Add a Link", input: {label: "Web address", value: "https://", max: 500}, yes: "Add Link", no: "Cancel"}).then(v => { if (!v || typeof v !== "string") return; const url = /^https?:\/\//i.test(v) ? v : "https://" + v; doc.focus(); restoreSel();
+          if (had) document.execCommand("createLink", false, url); else document.execCommand("insertHTML", false, `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>&nbsp;`); changed(); });
+        break; }
+      case "ln-table": insertBlock(`<table class="ln-tbl"><tbody>${[0, 1, 2].map(r => `<tr>${[0, 1, 2].map(() => r ? "<td><br></td>" : "<th><br></th>").join("")}</tr>`).join("")}</tbody></table>`); break;
+      case "ln-callout": { const c = CALLOUTS.find(x => x[0] === id) || CALLOUTS[0]; menuClose(); doc.focus(); restoreSel(); const s = window.getSelection(), t = s && !s.isCollapsed ? s.toString() : "";
+        insertBlock(`<div class="ln-callout ln-c-${c[0]}">${t ? esc(t) : "<br>"}</div>`); break; }
+      case "ln-draw": insertBlock(sketchHtml()); paintDrawBars(); break;
+      case "ln-pen": PG.tool = id; paintDrawBars(); break;
+      case "ln-pencol": PG.pen = id; if (PG.tool === "erase" || PG.tool === "marker") PG.tool = "pen"; paintDrawBars(); break;
+      case "ln-mark": { if (!PG.api) break; const t = PG.api.mark(); doc.focus(); restoreSel(); document.execCommand("insertHTML", false, `<span class="ln-mk">★ ${clk(t)}</span>&nbsp;`); stamp(); paintTimes(); changed(); break; }
+      case "ln-pause": if (PG.api) { PG.api.pause(); const r = $d(".ln-rec"); if (r) r.outerHTML = recHtml(); } break;
+      case "ln-back": close(); if (PG.api) PG.api.back(); break;
+      case "ln-done": close(); if (PG.api) PG.api.back(); else dlg.close(); break;
+      default: return false;
+    }
+    return true;
+  });
+
+  const css = document.createElement("style");
+  css.textContent = `
+.ln-sheet{width:min(980px,100%);max-width:980px;height:min(100dvh,980px);display:flex;flex-direction:column;padding:0}
+.ln-sheet .sheet-head{display:flex;align-items:center;gap:10px;padding:12px 16px}
+.ln-title{flex:1;min-width:0;border:0;background:none;font:800 1.2rem/1.2 var(--display);color:var(--ink);padding:6px 4px;border-radius:8px}
+.ln-title:focus{outline:2px solid color-mix(in srgb,var(--accent) 40%,transparent);background:var(--field)}
+.ln-saved{white-space:nowrap}
+.ln-rec{display:flex;align-items:center;gap:8px;padding:6px 16px;background:color-mix(in srgb,#D0342C 7%,var(--surface));border-block:1px solid var(--line)}
+.ln-rec b{font-variant-numeric:tabular-nums}
+.ln-dot{width:10px;height:10px;border-radius:50%;background:#D0342C;animation:lnPulse 1.4s infinite}.ln-dot.paused{background:#9AA0A6;animation:none}
+@keyframes lnPulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.ln-dot{animation:none}}
+.ln-rec .btn svg{width:15px;height:15px}
+.ln-bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--surface);position:sticky;top:0;z-index:2}
+.ln-g{display:flex;align-items:center;gap:1px}
+.ln-t{width:34px;height:34px;border-radius:8px}
+.ln-style{height:34px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit;font-size:.9rem;padding:0 6px}
+.ln-menu{position:relative}.ln-menu>summary{list-style:none;display:grid;place-items:center;cursor:pointer}.ln-menu>summary::-webkit-details-marker{display:none}
+.ln-pop{position:absolute;top:38px;left:0;z-index:5;min-width:160px;display:grid;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.14)}
+.ln-sw,.ln-mi{display:flex;align-items:center;gap:8px;border:0;background:none;padding:7px 8px;border-radius:8px;font:inherit;color:var(--ink);cursor:pointer;text-align:left}
+.ln-sw:hover,.ln-mi:hover{background:var(--soft)}
+.ln-sw i{width:16px;height:16px;border-radius:4px;background:var(--c);border:1px solid var(--line)}
+.ln-scroll{flex:1;overflow:auto;background:color-mix(in srgb,var(--ink) 4%,var(--bg,#f4f5f7));padding:18px 12px 40px}
+.ln-paper{max-width:816px;margin:0 auto;background:#fff;color:#1F2328;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.12),0 6px 20px rgba(0,0,0,.06);min-height:900px;padding:56px 64px 56px 72px}
+.ln-doc{outline:none;font:400 1rem/1.6 var(--body,system-ui),system-ui,sans-serif;min-height:780px;color:#1F2328;caret-color:#1F2328}
+.ln-doc>*{position:relative}
+.ln-doc [data-tc]::before{content:attr(data-tc);position:absolute;left:-62px;top:.2em;width:48px;text-align:right;font:600 .7rem/1.6 var(--body,system-ui),sans-serif;color:#9AA0A6;font-variant-numeric:tabular-nums;pointer-events:none}
+.ln-doc li[data-tc]::before{left:-86px}
+.ln-doc h1{font:800 1.9rem/1.2 var(--display,inherit);margin:.4em 0 .3em}.ln-doc h2{font:800 1.4rem/1.25 var(--display,inherit);margin:.8em 0 .3em}.ln-doc h3{font:700 1.12rem/1.3 var(--display,inherit);margin:.7em 0 .2em}
+.ln-doc p{margin:0 0 .4em}.ln-doc blockquote{margin:.4em 0;padding:4px 14px;border-left:4px solid #C9CED6;color:#4B5563}
+.ln-doc pre{background:#F3F4F6;border-radius:8px;padding:10px 12px;font:.9rem/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
+.ln-doc ul,.ln-doc ol{margin:.2em 0 .5em;padding-left:1.6em}
+.ln-doc .ln-todo{list-style:none;padding-left:.2em}.ln-doc .ln-todo>li{padding-left:28px;position:relative}
+.ln-doc .ln-todo>li::after{content:"";position:absolute;left:2px;top:.3em;width:15px;height:15px;border:2px solid #9AA0A6;border-radius:4px;cursor:pointer}
+.ln-doc .ln-todo>li[data-done="1"]{color:#9AA0A6;text-decoration:line-through}
+.ln-doc .ln-todo>li[data-done="1"]::after{background:#2F6FDB;border-color:#2F6FDB;box-shadow:inset 0 0 0 2px #fff}
+.ln-doc a{color:#1F5FC4;text-decoration:underline}
+.ln-doc hr{border:0;border-top:2px solid #E5E7EB;margin:1em 0}
+.ln-doc .ln-tbl{border-collapse:collapse;width:100%;margin:.5em 0}.ln-doc .ln-tbl td,.ln-doc .ln-tbl th{border:1px solid #D1D5DB;padding:6px 8px;vertical-align:top;min-width:60px}.ln-doc .ln-tbl th{background:#F3F4F6;font-weight:700;text-align:left}
+.ln-doc .ln-callout{margin:.5em 0;padding:10px 12px 10px 40px;border-radius:10px;background:#F1F5FF}
+.ln-doc .ln-callout::after{position:absolute;left:12px;top:9px;font-size:1rem}
+.ln-doc .ln-c-key{background:#FFF7D6}.ln-doc .ln-c-key::after{content:"💡"}.ln-doc .ln-c-def{background:#E8F1FF}.ln-doc .ln-c-def::after{content:"📘"}
+.ln-doc .ln-c-exam{background:#FFE9E6}.ln-doc .ln-c-exam::after{content:"🎯"}.ln-doc .ln-c-q{background:#EEE9FF}.ln-doc .ln-c-q::after{content:"❓"}
+.ln-doc .ln-mk{display:inline-block;padding:0 6px;border-radius:6px;background:#FFF0A0;font-weight:700;font-size:.85em}
+.ln-doc figure{margin:.6em 0;position:relative;border:1px solid #E5E7EB;border-radius:10px;padding:6px;user-select:none}
+.ln-doc figure img{display:block;max-width:100%;max-height:520px;margin:0 auto;border-radius:6px}
+.ln-doc figure figcaption{font-size:.85rem;color:#6B7280;padding:4px 2px 0;min-height:1.2em;outline:none;user-select:text}
+.ln-doc figure figcaption:empty::before{content:"Add a caption";color:#B0B5BD}
+.ln-doc .ln-sketch svg{display:block;width:100%;aspect-ratio:800/360;background:repeating-linear-gradient(0deg,transparent 0 23px,#EEF0F3 23px 24px);border-radius:6px;touch-action:none;cursor:crosshair}
+.ln-fig-x{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;border:1px solid #E5E7EB;background:#fff;color:#6B7280;cursor:pointer;opacity:0;transition:opacity .15s}
+.ln-doc figure:hover .ln-fig-x,.ln-doc figure.on .ln-fig-x{opacity:1}
+.ln-dbar{display:none;flex-wrap:wrap;align-items:center;gap:2px;padding:0 0 6px}
+.ln-doc figure.on .ln-dbar{display:flex}
+.ln-dbar .icon-btn{width:32px;height:32px;border-radius:8px;color:#374151}.ln-dbar .icon-btn[aria-pressed="true"]{background:#E8EEFB;color:#1F5FC4}
+.ln-dsep{width:1px;height:20px;background:#E5E7EB;margin:0 6px}
+.ln-dcol{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #D1D5DB;background:var(--c);cursor:pointer;margin:0 2px}.ln-dcol[aria-pressed="true"]{box-shadow:0 0 0 2px #1F5FC4}
+.ln-hint{max-width:816px;margin:10px auto 0;text-align:center}
+@media (max-width:760px){.ln-paper{padding:24px 16px 24px 46px;min-height:70vh}.ln-doc [data-tc]::before{left:-44px;width:38px;font-size:.62rem}.ln-doc li[data-tc]::before{left:-66px}.ln-bar{flex-wrap:nowrap;overflow-x:auto}.ln-sheet{height:100dvh}}
+`;
+  document.head.appendChild(css);
+  // the arrowhead the drawings' arrows use
+  const defs = document.createElementNS("http://www.w3.org/2000/svg", "svg"); defs.setAttribute("width", "0"); defs.setAttribute("height", "0"); defs.style.position = "absolute";
+  defs.innerHTML = '<defs><marker id="lnArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>';
+  document.body.appendChild(defs);
+
+  // a note that is a notes page opens as one
+  const baseBar = P && P.noteBar;
+  if (P) P.noteBar = n => (n && n.doc ? `<div class="np-bar"><button type="button" class="btn small" data-act="ln-open" data-id="${esc(n.id)}">${ico(IC.callout)}Open Notes Page</button></div>` : "") + (baseBar ? baseBar(n) : "");
+  SBLNOTES = window.SBLNOTES = {open, close, isOpen: () => PG.on && !!$d(".ln-sheet"), clean, snapshot: () => snapshot()};
 })();
 /* ===== module: 99-calculator-skins.js: the calculator in the colours of the current theme ===== */
 /* The calculator (99-calculator.js) wears the theme that's on: its body, keys, screen and lettering in the theme's colours,

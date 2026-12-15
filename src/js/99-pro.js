@@ -3512,11 +3512,14 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const view = false, free = P.locked();
     if (!isPdf(f) && !isOffice(f)) { fileSheet(f); return; }
     close();
+    // Write on Slides (Take Notes while recording): the pen on every device, and the recording's bar under the pages
+    const slides = !!(o && o.slides && window.SBLEC && SBLEC.live());
+    if (slides && window.SBINK && SBINK.allow) SBINK.allow(true);
     const rev = curRev(f), ofc = isOffice(f), PDE = ofc ? null : window.SBPDE;
     // the free plan can edit one PDF a term (SBPDE.freeEdit): "open" when this one used one (Edit and Download are drawn), "left" when it can
     const edit = free && PDE && PDE.freeEdit ? PDE.freeEdit(fid) : "", lite = free && edit !== "open";
     const freeNote = edit === "left" && typeof PLAN !== "undefined" && PLAN ? PLAN.freeLabel("pdfedit") : "";
-    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: 1, side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free, task: taskFor(f, o && o.task), tv: o && o.pageView ? false : null};
+    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: 1, side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free, task: taskFor(f, o && o.task), tv: o && o.pageView ? false : null, slides};
     { const t = R.task && state.tasks[R.task], tr = readOn(t, fid); R.cur = Math.max(1, page || lastPage(rev.assetId) || (tr ? Math.round(Number(tr.last) || Number(tr.p)) : 0) || 1); }
     const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`;
     // on a phone the second row is the reading tools (Read Aloud, Find, Comment, Pen), so Highlights sits with the page number and More
@@ -3535,13 +3538,14 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       <div class="pdr-bar2" role="toolbar" aria-label="Reading tools">
         <span class="pdr-g-read">${ofc ? "" : `<button type="button" class="btn small pdr-tvbtn" data-act="pdr-tv" id="pdrTvBtn" aria-pressed="false">${ico('<path d="M4 6h16M4 10h16M4 14h10M4 18h12"/>')}<span class="pde-lbl">Text View</span></button>`}${PDE && PDE.readerTools ? PDE.readerTools(free) : ""}</span>
         <span class="pdr-g-mark"><span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span>
-        <button type="button" class="btn small pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" title="Put a comment anywhere on the page">${NOTE_ICO}<span class="pde-lbl">Comment</span>${free ? PRO_BADGE : ""}</button>${free ? "" : window.SBINK ? SBINK.readerBtn() : ""}<span class="mini pdr-markhint">Select text to highlight it, comment on it, or make a note or a card</span></span>
+        <button type="button" class="btn small pdr-cmbtn" data-act="pdr-cm-mode" id="pdrCmBtn" aria-pressed="false" title="Put a comment anywhere on the page">${NOTE_ICO}<span class="pde-lbl">Comment</span>${free ? PRO_BADGE : ""}</button>${free && !slides ? "" : window.SBINK ? SBINK.readerBtn() : ""}<span class="mini pdr-markhint">Select text to highlight it, comment on it, or make a note or a card</span></span>
         <span class="spacer"></span>
         ${hlTop ? "" : hlBtn}
       </div>
       ${free || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
       ${!window.SBREPLAY || !SBREPLAY.readerBar ? "" : SBREPLAY.readerBar(fid)}
       <div class="pdr-main"><div class="pdr-pages" id="pdrPages" tabindex="0" aria-label="Pages"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span> Opening ${esc(f.name)}…</p></div><aside class="pdr-side" id="pdrSide" hidden></aside></div>
+      ${slides ? SBLEC.slidesBar(fid) : ""}
     </div>`);
     const my = R;
     try {
@@ -3549,7 +3553,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       if (ofc) {
         const doc = officeDoc(await OFFICE.render(bytes, rev.name || f.name));
         if (R !== my) { doc.destroy(); return; }
-        R.doc = doc; layout(); counts(); pageOn(); return;
+        R.doc = doc; layout(); counts(); pageOn(); if (R.slides && window.SBLEC) SBLEC.slidesOn(R); return;
       }
       await loadPdfJs();
       let doc = null, pw = "";
@@ -3565,6 +3569,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       }
       if (R !== my) { try { doc.destroy(); } catch (e) {} return; }
       R.doc = doc; R.pw = !!pw; layout(); counts(); pageOn();
+      if (R.slides && window.SBLEC) SBLEC.slidesOn(R);
     } catch (e) {
       if (R !== my) return;
       // the same short, specific messages as the plain viewer (01-notes officeView)
@@ -3590,6 +3595,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!R) return;
     try { taskSave(); } catch (e) {}
     if (window.SBINK) SBINK.readerClose();
+    if (R.slides) { if (window.SBLEC) SBLEC.slidesOff(R.fid); if (window.SBINK && SBINK.allow) SBINK.allow(false); }
     if (window.SBPDE) SBPDE.readerClose();
     try { if (R.io) R.io.disconnect(); } catch (e) {}
     try { if (R.doc) R.doc.destroy(); } catch (e) {}
@@ -4211,6 +4217,10 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   document.addEventListener("touchcancel", pinchEnd);
   let rz = 0; window.addEventListener("resize", () => { if (!R || !R.doc) return; hidePop(); clearTimeout(rz); rz = setTimeout(() => layout(R.cur), 200); });
   dlg.addEventListener("close", () => { if (!dlg.open) close(); });
+  // Write on Slides: another sheet over the slides (the recorder, a note) ends the stretch the slides were followed, and coming
+  // back to them starts another
+  new MutationObserver(() => { if (!R || !R.slides || !window.SBLEC) return; const on = !!dlg.querySelector(".pdr-sheet");
+    if (!on && !R.away) { R.away = true; SBLEC.follow(R.fid, false); } else if (on && R.away) { R.away = false; SBLEC.follow(R.fid, true); } }).observe(dlg, {childList: true});
   // Escape closes what's on top first (a highlight's popup, then a panel: Contents, Ask, Study, Turn In, Highlights), and the reader only when nothing else is open. Edit mode has its own steps (99-pdf-edit.js).
   // Taken on the key, not the dialog's cancel: the browser stops letting a page hold its dialog open after one held Escape
   document.addEventListener("keydown", e => {
@@ -4444,7 +4454,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   P.addFeature({id: "reader", name: "Reader", where: "Open Reading on a reading's task, or any PDF, Word, PowerPoint or Excel file in Files", free: "Read, Highlight, Notes From Highlights", pro: "Ask, Study, Cards From Highlights", icon: '<path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/>'});
   P.addFeature({id: "pdftools", name: "PDF Tools", where: "In Files, and under More in the Reader", act: "pdt-tools", icon: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"/><path d="M8 8h6M8 12h4"/><path d="M15 16l2 2 4-4"/>'});
   let refitRaf = 0;
-  Object.assign(P, {openReader: open, reader: () => R, readerBytes: () => R ? bytesOf(R.rev) : Promise.reject(new Error("closed")), readerGo: n => goTo(n),
+  Object.assign(P, {openReader: open, closeReader: () => close(), reader: () => R, readerBytes: () => R ? bytesOf(R.rev) : Promise.reject(new Error("closed")), readerGo: n => goTo(n),
     // a panel docked beside the page (99-pdf-edit.js) takes Highlights' place, and the pages refit once the column has changed width
     readerSideOff: () => { if (R && R.side) { R.side = false; R.card = null; side(); } },
     readerRefit: () => { cancelAnimationFrame(refitRaf); refitRaf = requestAnimationFrame(() => { const pg = $("#pdrPages"), w = pg && pg.clientWidth; if (R && R.doc && w && w !== R.fitW) { R.fitW = w; layout(R.cur); } }); }});
@@ -4910,7 +4920,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     one: (id, blob) => dTx(["parts"], "readwrite", t => { const os = t.objectStore("parts"); os.delete(range(id)); os.put(blob, id + ":c" + pad(0)); }).catch(() => {}),
     del: id => dTx(["meta", "parts"], "readwrite", t => { t.objectStore("meta").delete(id); t.objectStore("parts").delete(range(id)); }).catch(() => {})
   };
-  const draftMeta = R => ({id: R.draftId, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, turns: turnsKept(R), tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
+  const draftMeta = R => ({id: R.draftId, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, turns: turnsKept(R), follow: followKept(R), ln: R.ln ? {doc: String(R.ln.doc || "").slice(0, 300000), title: String(R.ln.title || "").slice(0, 120)} : null, sn: R.sn || {}, tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
   let draftT = 0;
   const draftSoon = () => { clearTimeout(draftT); draftT = setTimeout(() => { if (REC && REC.draftId) D.meta(draftMeta(REC)).then(loadDrafts); }, 600); };
   const loadDrafts = () => D.list().then(l => { DRAFTS = l.filter(d => !(REC && REC.draftId === d.id)).sort((a, b) => b.at - a.at); if (ui.tab === "courses" && ui.courseId) render(); });
@@ -4927,7 +4937,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (!segs.length || m.cutEnd != null) { cut = cutter(blob.type); try { for (const ch of chunks) { cut.feed(new Uint8Array(await ch.arrayBuffer())); if (cut.state === "bad") break; } } catch (e) {} }
     if (REC && REC.view !== "setup" && REC.view !== "done") { sheet(); return; }
     REC = {view: "review", draftId: id, cid: m.cid, fixed: !!courseOf(m.cid), title: m.title || titleFor(m.cid), blob, url: URL.createObjectURL(blob), dur: m.dur || 0, mime: m.mime, t0: m.at,
-      segs, cut, cutEnd: m.cutEnd != null ? m.cutEnd : null, text: m.text || "", by: m.by || "", marks: m.marks || [], typed: Array.isArray(m.typed) ? m.typed : [], segAt: Array.isArray(m.segAt) ? m.segAt : [], turns: m.turns && typeof m.turns === "object" ? m.turns : {}, tp: Array.isArray(m.tp) ? m.tp : [], tpLive: !!m.tpLive, pieces: [], chunks: [], keep: !!caps.assets || sbActive() || !!DESK};
+      segs, cut, cutEnd: m.cutEnd != null ? m.cutEnd : null, text: m.text || "", by: m.by || "", marks: m.marks || [], typed: Array.isArray(m.typed) ? m.typed : [], segAt: Array.isArray(m.segAt) ? m.segAt : [], turns: m.turns && typeof m.turns === "object" ? m.turns : {}, follow: m.follow && typeof m.follow === "object" ? m.follow : {}, ln: m.ln && typeof m.ln === "object" && m.ln.doc ? m.ln : null, sn: m.sn && typeof m.sn === "object" ? m.sn : {}, tp: Array.isArray(m.tp) ? m.tp : [], tpLive: !!m.tpLive, pieces: [], chunks: [], keep: !!caps.assets || sbActive() || !!DESK};
     lecParts(REC);
     DRAFTS = DRAFTS.filter(d => d.id !== id);
     if (dlg.open) dlg.close();
@@ -5032,8 +5042,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     R.mr.onerror = () => micLost(stream);
     R.mr.start(sliceMs());
     R.turns = K ? JSON.parse(JSON.stringify(K.turns || {})) : {};
+    R.follow = K ? JSON.parse(JSON.stringify(K.follow || {})) : {};
     // a file open in the reader as recording starts: its page is the slide being talked about from the start
-    try { const rr = P.reader && P.reader(); if (rr && rr.doc) lecTurn(rr.fid, rr.cur); } catch (e) {}
+    try { const rr = P.reader && P.reader(); if (rr && rr.doc) { lecTurn(rr.fid, rr.cur); if (rr.slides) lecFollow(rr.fid, true); } } catch (e) {}
     if (REC.free && REC.counted && !REC.saidFree) { REC.saidFree = true; PLAN.freeUsed("lecture"); }
     REC.segTimer = setInterval(() => { if (!REC || REC.view !== "rec" || REC.pauseAt || !REC.seg) return; try { REC.seg.stop(); } catch (e) {} segOn(REC); }, SEG_MS);
     meter(); captionsOn();
@@ -5052,6 +5063,109 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (!T || !(i >= 0) || T.length >= 1500 || (T.length && T[T.length - 1][1] === i)) return;
     T.push([Math.round(elapsed()), i]);
   }
+  /* Write on Slides: when the slides were open to follow along (lec.follow[file id]: [[from ms, to ms], ...]). Inside these the
+     pages turned time the recording to each slide; outside them the slides are found by their words (99-replay.js mixSpans) */
+  function lecFollow(fid, on){
+    const R = REC; if (!R || R.view !== "rec" || R.uploaded || !R.follow || !state.files[fid]) return;
+    const W = R.follow[fid] || (on && Object.keys(R.follow).length < 12 ? (R.follow[fid] = []) : null); if (!W) return;
+    const t = Math.round(elapsed()), l = W[W.length - 1];
+    if (on) { if (l && l[1] == null) return; if (l && t - l[1] < 3000) { l[1] = null; return; } if (W.length < 200) W.push([t, null]); }
+    else if (l && l[1] == null) l[1] = t;
+  }
+  const followKept = R => { const o = {}, end = Math.round(R.dur || elapsed()); Object.keys(R.follow || {}).forEach(fid => { const W = R.follow[fid]; if (state.files[fid] && Array.isArray(W) && W.length) o[fid] = W.slice(0, 200).map(w => [w[0], w[1] == null ? end : w[1]]).filter(w => w[1] > w[0]); if (o[fid] && !o[fid].length) delete o[fid]; }); return o; };
+  /* Take Notes (the recorder's button): Write New Notes (a page of its own, 99-lecture-notes.js) or Write on Slides (the class's
+     slides in the reader, with the pen, a note for each slide, and the pages turned timing the recording to the slides) */
+  // a note typed on a slide: R.sn[file id][page] = {s, t (when it was started)}
+  function snSet(fid, page, text){
+    const R = REC; if (!R || !state.files[fid]) return;
+    const S = R.sn || (R.sn = {}), F = S[fid] || (Object.keys(S).length < 12 ? (S[fid] = {}) : null); if (!F) return;
+    const k = String(Math.max(1, Math.round(Number(page) || 1))), v = String(text || "").slice(0, 2000);
+    if (!v.trim()) delete F[k]; else F[k] = {s: v, t: F[k] && F[k].t != null ? F[k].t : (R.view === "rec" ? Math.round(elapsed()) : null)};
+    draftSoon();
+  }
+  // the typed notes, then the notes on the slides (in slide order, each timed when it was started)
+  function typedAll(R){
+    const out = (Array.isArray(R.typed) ? R.typed : []).slice();
+    Object.keys(R.sn || {}).forEach(fid => { const F = R.sn[fid], f = state.files[fid], ks = Object.keys(F || {}).filter(k => F[k] && String(F[k].s || "").trim()).sort((a, b) => a - b); if (!f || !ks.length) return;
+      out.push({s: "", t: null}, {s: `## On ${String(f.name || "the slides").replace(/\.[^.]+$/, "")}`, t: null});
+      ks.forEach(k => out.push({s: `Slide ${k}: ${String(F[k].s).replace(/\s*\n\s*/g, " / ")}`, t: F[k].t})); });
+    return out;
+  }
+  const lnApi = () => ({elapsed: () => elapsed(), live: () => !!REC && REC.view === "rec", paused: () => !REC || REC.view !== "rec" || !!REC.pauseAt,
+    mark: () => { mark(); return elapsed(); }, pause: () => pause(), back: () => { if (REC) sheet(); }, cid: () => (REC && REC.cid) || "",
+    saveDoc: S => { const R = REC; if (!R) return; R.ln = {doc: S.html, title: S.title}; R.typed = S.lines.slice(0, 2000).map(l => ({s: String(l.s).slice(0, 2000), t: Number.isFinite(l.t) ? l.t : null})); draftSoon(); }});
+  function notesPage(){
+    const R = REC; if (!R || !window.SBLNOTES) return;
+    const html = R.ln ? R.ln.doc : (Array.isArray(R.typed) ? R.typed : []).filter(l => l && String(l.s || "").trim()).map(l => `<p${Number.isFinite(l.t) ? ` data-t="${Math.round(l.t)}"` : ""}>${esc(l.s)}</p>`).join("");
+    SBLNOTES.open({api: lnApi(), html, title: R.ln ? R.ln.title : `${R.title || "Lecture"}: Notes`}); pill();
+  }
+  // the slides to write on: the class's own first, then the course's latest
+  function slideChoices(R){
+    const cid = R.cid || "", pend = window.SBCLS && SBCLS.pending ? SBCLS.pending() : null;
+    let key = pend && pend.cid === cid ? pend.key : "";
+    if (!key && window.SBCLS && SBCLS.recKeyOf) try { key = SBCLS.recKeyOf({folderId: "lectures", kind: "file", courseId: cid, created: R.t0 || Date.now()}) || ""; } catch (e) {}
+    const ok = f => f && f.kind === "file" && f.folderId !== "lectures" && Array.isArray(f.revs) && f.revs.length && /\.(pdf|pptx?|odp|key)$/i.test((curRev(f) || {}).name || f.name || "");
+    const all = Object.values(state.files || {}).filter(f => ok(f) && f.courseId === cid), cls = key ? all.filter(f => f.cls === key) : [];
+    const used = Object.keys(R.turns || {}).filter(id => ok(state.files[id]) && !cls.some(f => f.id === id)).map(id => state.files[id]);
+    const rest = all.filter(f => !cls.includes(f) && !used.includes(f)).sort((a, b) => (b.updated || b.created || 0) - (a.updated || a.created || 0)).slice(0, 5);
+    return {key, list: used.concat(cls, rest), cls: new Set(cls.map(f => f.id))};
+  }
+  function tnMenu(step){
+    const pop = dlg.querySelector(".lec-tn-pop"), btn = dlg.querySelector('[data-act="lec-tn"]'); if (!pop || !REC) return;
+    if (!step) { pop.hidden = true; if (btn) btn.setAttribute("aria-expanded", "false"); return; }
+    pop.hidden = false; if (btn) btn.setAttribute("aria-expanded", "true");
+    if (step === "menu") pop.innerHTML = `<button type="button" role="menuitem" class="lec-tn-i" data-act="lec-tn-page">${TN_IC.page}<span><b>Write New Notes</b><span class="mini">A blank page: headings, lists, tables, callouts, drawings and photos of the board. Each paragraph keeps its moment in the lecture.</span></span></button>
+      <button type="button" role="menuitem" class="lec-tn-i" data-act="lec-tn-slides">${TN_IC.slides}<span><b>Write on Slides</b><span class="mini">Open the lecture slides to write, highlight and type notes on them. Turn the pages with the lecturer and the recording is matched to each slide.</span></span></button>`;
+    else {
+      const C = slideChoices(REC), f0 = C.list;
+      pop.innerHTML = `<p class="lec-tn-h"><button type="button" class="icon-btn" data-act="lec-tn" data-id="back" aria-label="Back">${'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>'}</button><b>Which slides?</b></p>
+        ${f0.length ? f0.map(f => `<button type="button" role="menuitem" class="lec-tn-f" data-act="lec-tn-open" data-id="${esc(f.id)}">${TN_IC.file}<span><b>${esc(f.name)}</b><span class="mini">${REC.turns && REC.turns[f.id] ? "Open now" : C.cls.has(f.id) ? "This class's slides" : esc(fmtShort(new Date(f.updated || f.created || Date.now()).toISOString().slice(0, 10)))}</span></span></button>`).join("") : `<p class="mini lec-tn-none">No slides in this course yet.</p>`}
+        <button type="button" role="menuitem" class="lec-tn-f lec-tn-up" data-act="lec-tn-up">${TN_IC.up}<span><b>Upload Slides</b><span class="mini">A PDF or PowerPoint${C.key ? ", kept with this class" : ""}</span></span></button>`;
+    }
+    const first = pop.querySelector("button"); if (first) first.focus();
+  }
+  const TN_IC = {page: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h5"/></svg>',
+    slides: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/><path d="M8 12l3-3 2 2 3-3"/></svg>',
+    file: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>',
+    up: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>'};
+  function openSlides(fid){
+    const R = REC, f = state.files[fid]; if (!R || !f) return;
+    const T = R.turns && R.turns[fid], page = T && T.length ? T[T.length - 1][1] + 1 : 1;
+    P.openReader(fid, page, {slides: true}).then(() => pill(), () => pill()); setTimeout(pill, 0);
+  }
+  function upSlides(){
+    const R = REC; if (!R) return;
+    const C = slideChoices(R), inp = document.createElement("input"); inp.type = "file"; inp.accept = ".pdf,.ppt,.pptx,.odp,.key,application/pdf"; inp.style.display = "none";
+    inp.addEventListener("change", async () => {
+      const list = [...(inp.files || [])]; inp.remove(); if (!list.length) return;
+      const made = await uploadFiles(list, Object.assign({courseId: R.cid || "", folderId: "notes", cloud: true}, C.key ? {cls: C.key} : {}));
+      const f = made && made[0]; if (!f || REC !== R) return;
+      if (C.key && state.files[f.id] && !state.files[f.id].cls) applyChanges([{kind: "file", id: f.id, after: Object.assign(clone(state.files[f.id]), {cls: C.key})}], "");
+      openSlides(f.id);
+    });
+    document.body.appendChild(inp); inp.click();
+  }
+  // under the slides while they're open to write on: the time, a note on this slide, Mark, and back to the recorder
+  const slidesBar = fid => `<div class="pdr-recbar" role="group" aria-label="Recording"><span class="pdr-rec-st"><i class="lec-dot" aria-hidden="true"></i><b class="pdr-rec-t">${clock(elapsed())}</b></span>
+    <label class="pdr-sn"><span class="pdr-sn-l mini">Slide <b id="pdrSnN">1</b> note</span><textarea id="pdrSn" rows="1" maxlength="2000" placeholder="Type a note on this slide" spellcheck="true"></textarea></label>
+    <button type="button" class="btn small" data-act="lec-mark" title="Mark this moment of the lecture">★<span class="pdr-rec-x"> Mark</span></button><button type="button" class="btn small primary" data-act="lec-tn-back">Back to Recorder</button></div>`;
+  function snShow(fid, page){
+    const ta = document.getElementById("pdrSn"), n = document.getElementById("pdrSnN"), rr = P.reader && P.reader(); if (!ta || !rr || rr.fid !== fid || !rr.slides) return;
+    const k = String(Math.round(Number(page) || 1)), F = REC && REC.sn && REC.sn[fid], v = F && F[k] ? F[k].s : "";
+    if (n) n.textContent = k; if (ta.dataset.p !== k) { ta.dataset.p = k; ta.value = v; ta.style.height = ""; }
+  }
+  function slidesOn(rr){
+    if (!rr || !REC) return;
+    lecFollow(rr.fid, true);
+    if (window.SBINK && SBINK.mode) SBINK.mode(true);
+    const ta = document.getElementById("pdrSn");
+    if (ta && !ta.dataset.w) { ta.dataset.w = "1"; ta.addEventListener("input", () => { const r = P.reader && P.reader(); if (r) snSet(r.fid, ta.dataset.p || r.cur, ta.value); ta.style.height = ""; ta.style.height = Math.min(120, ta.scrollHeight) + "px"; });
+      ta.addEventListener("keydown", e => e.stopPropagation()); }
+    snShow(rr.fid, rr.cur);
+    const t = setInterval(() => { const el = dlg.querySelector(".pdr-recbar"); if (!el || !REC || REC.view !== "rec") { if (!el) clearInterval(t); return; }
+      const c = el.querySelector(".pdr-rec-t"); if (c) c.textContent = clock(elapsed()); el.classList.toggle("paused", !!REC.pauseAt); }, 500);
+  }
+  function slidesOff(fid){ lecFollow(fid, false); }
   // what's kept with a lecture: the note typed while recording, and the files whose pages were turned
   const keptAtt = (note, turns) => { const att = (note ? [{k: "note", id: note.id}] : []).concat(Object.keys(turns).map(id => ({k: "file", id}))); return att.length ? {att} : {}; };
   const turnsKept = R => { const o = {}; Object.keys(R.turns || {}).forEach(fid => { const T = R.turns[fid]; if (state.files[fid] && Array.isArray(T) && T.length) o[fid] = T.slice(0, 1500); }); return o; };
@@ -5372,6 +5486,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     REC.blob = new Blob(REC.chunks, {type: (REC.mr && REC.mr.mimeType) || REC.mime || "audio/webm"});
     REC.url = URL.createObjectURL(REC.blob);
     REC.dur = REC.tEnd - REC.t0 - REC.pausedMs;
+    Object.values(REC.follow || {}).forEach(W => { const l = W[W.length - 1]; if (l && l[1] == null) l[1] = Math.round(REC.dur); });
     lecParts(REC);
     REC.text = joinTranscript(REC.pieces, REC.marks); REC.by = REC.text ? (REC.aiCaps && !REC.capMiss && !REC.capPend ? "ai" : "live") : "";
     REC.tp = REC.pieces.map(p => ({t: p.t, s: p.s})); REC.tpLive = !REC.aiCaps;
@@ -5397,14 +5512,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (C0.state !== "ok" || C0.open === false || (now && now.split("/")[1].split(";")[0] !== String(R.blob.type || R.mime).split("/")[1].split(";")[0])) {
       toast("This recording can't be continued on this device. Save it, then record the rest as a new class."); return; }
     R.cont = {blob: R.blob, url: R.url, dur: R.dur, text: String(R.text || ""), by: R.by || "", tp: R.tp || [], tpLive: !!R.tpLive, segs: R.segs || [], at: (R.cutAt || []).concat(R.segAt || []),
-      marks: (R.marks || []).slice(), typed: (R.typed || []).slice(), turns: R.turns || {}, draftId: R.draftId, captions: !!R.captions, cut: R.cut, cutEnd: R.cutEnd};
+      marks: (R.marks || []).slice(), typed: (R.typed || []).slice(), turns: R.turns || {}, follow: R.follow || {}, draftId: R.draftId, captions: !!R.captions, cut: R.cut, cutEnd: R.cutEnd};
     ["text", "by", "tp", "tpLive", "tEnd", "stopping", "full", "lvl", "lvlHint", "zeroAt", "heardAny", "capStop", "capFail", "srFails", "capClash", "capNoTrack", "aiCaps", "capQ", "capPend", "capBusy", "capMiss", "capDone", "capAt", "capRec", "capIn", "err"].forEach(k => { delete R[k]; });
     await start();
     if (REC !== R) return;
     if (R.view !== "rec") {
       // the microphone couldn't open: back to the recording as it was
       const K = R.cont, err = R.err; delete R.cont;
-      Object.assign(R, {view: "review", blob: K.blob, url: K.url, dur: K.dur, text: K.text, by: K.by, tp: K.tp, tpLive: K.tpLive, segs: K.segs, cutAt: K.at, segAt: [], marks: K.marks, typed: K.typed, turns: K.turns, draftId: K.draftId, cut: K.cut, cutEnd: K.cutEnd, err: ""});
+      Object.assign(R, {view: "review", blob: K.blob, url: K.url, dur: K.dur, text: K.text, by: K.by, tp: K.tp, tpLive: K.tpLive, segs: K.segs, cutAt: K.at, segAt: [], marks: K.marks, typed: K.typed, turns: K.turns, follow: K.follow, draftId: K.draftId, cut: K.cut, cutEnd: K.cutEnd, err: ""});
       draw(); if (err) toast(err, null, null, {error: true});
     }
   }
@@ -5443,7 +5558,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       try { if (R.seg && R.seg.state !== "inactive") { R.seg.ondataavailable = null; R.seg.onstop = null; R.seg.stop(); } } catch (e) {}
       release(); if (R.draftId && R.draftId !== R.cont.draftId) draftDrop(R.draftId);
       const K = R.cont; delete R.cont;
-      Object.assign(R, {view: "review", blob: K.blob, url: K.url, dur: K.dur, text: K.text, by: K.by, tp: K.tp, tpLive: K.tpLive, segs: K.segs, cutAt: K.at, segAt: [], marks: K.marks, typed: K.typed, turns: K.turns, draftId: K.draftId, cut: K.cut, cutEnd: K.cutEnd, err: "", stream: null, mr: null, seg: null, pauseAt: 0});
+      Object.assign(R, {view: "review", blob: K.blob, url: K.url, dur: K.dur, text: K.text, by: K.by, tp: K.tp, tpLive: K.tpLive, segs: K.segs, cutAt: K.at, segAt: [], marks: K.marks, typed: K.typed, turns: K.turns, follow: K.follow, draftId: K.draftId, cut: K.cut, cutEnd: K.cutEnd, err: "", stream: null, mr: null, seg: null, pauseAt: 0});
       pill(); sheet(); return;
     }
     if (was === "rec" && !(await askBox({title: "Throw Away This Recording?", text: "Recording stops and nothing is kept.", yes: "Throw Away", no: "Keep Recording", danger: true}))) return;
@@ -5653,10 +5768,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       if (!org || !sum) toast("The AI couldn't finish everything. You can try again from the class.");
     }
     const RP = window.SBREPLAY, fid = uid(), tAt = RP ? RP.anchors(raw, R.tp, R.tpLive) : [];
-    const typedNote = RP ? RP.typedNote(R, fid, R.cid) : null, turns = turnsKept(R);
+    const typedNote = RP ? RP.typedNote(Object.assign({}, R, {typed: typedAll(R)}), fid, R.cid, R.ln) : null, turns = turnsKept(R), follow = followKept(R);
     const f = normFile({id: fid, name: R.title, courseId: R.cid, folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), desc: `Recorded ${fmtShort(todayISO())}, ${clock(R.dur)} long.`,
       revs: rev ? [rev] : [], dur: Math.round(R.dur / 1000), ...(R.localCopy && !rev && !cloudRec ? {desc: `Recorded ${fmtShort(todayISO())}, ${clock(R.dur)} long. The recording was saved to the device it was made on.`} : {}), ...(cloudRec ? {cloud: cloudRec, url: cloudRec.url} : {}), tr: raw ? Object.assign({text: raw.slice(0, 200000), by: R.by || "typed", at: Date.now()}, tAt.length ? {tAt} : {}) : null,
-      lec: Object.assign({org: org.slice(0, 200000), sum: sum.slice(0, 20000), at: Date.now()}, R.marks && R.marks.length ? {marks: R.marks.slice(0, 200).map(Math.round)} : {}, keptAtt(typedNote, turns), Object.keys(turns).length ? {turns} : {}, R.free && R.counted ? {taste: true} : {})});
+      lec: Object.assign({org: org.slice(0, 200000), sum: sum.slice(0, 20000), at: Date.now()}, R.marks && R.marks.length ? {marks: R.marks.slice(0, 200).map(Math.round)} : {}, keptAtt(typedNote, turns), Object.keys(turns).length ? {turns} : {}, Object.keys(follow).length ? {follow} : {}, R.free && R.counted ? {taste: true} : {})});
     ui.courseTab = "lectures"; ui.courseTabFor = R.cid;
     applyChanges([{kind: "file", id: f.id, after: f}].concat(typedNote ? [{kind: "note", id: typedNote.id, after: typedNote}] : []), `Saved “${R.title}” to Classes`);
     if (R.url) URL.revokeObjectURL(R.url);
@@ -5703,9 +5818,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const ta0 = document.getElementById("rpRecNotes"), keepCaret = ta0 && document.activeElement === ta0 ? [ta0.selectionStart, ta0.selectionEnd, ta0.scrollTop] : null;
       b.innerHTML = `<div class="lec-live${REC.pauseAt ? " paused" : ""}"><span class="lec-state"><i class="lec-dot" aria-hidden="true"></i>${REC.pauseAt ? "Paused" : "Recording"}</span><b class="lec-time" aria-live="off">${clock(elapsed())}</b><span class="lec-lvl" aria-hidden="true"><i></i></span><span class="mini">${esc(REC.title)}</span></div>
         <p class="mini lec-lvlhint" role="status"${REC.lvlHint ? "" : " hidden"}>${esc(lvlText(REC.lvlHint || ""))}</p>${REC.micNote ? `<p class="mini lec-micnote">${esc(REC.micNote)}</p>` : ""}
-        <div class="lec-caps" aria-live="off"></div>${window.SBREPLAY ? SBREPLAY.recNotesHtml(REC) : ""}`;
+        <div class="lec-caps" aria-live="off"></div>${tnCards(REC)}${REC.ln || !window.SBREPLAY ? "" : SBREPLAY.recNotesHtml(REC)}`;
       if (window.SBREPLAY) { SBREPLAY.recNotesWire(REC, elapsed, draftSoon); const ta = document.getElementById("rpRecNotes"); if (ta && keepCaret) { ta.focus(); ta.setSelectionRange(keepCaret[0], keepCaret[1]); ta.scrollTop = keepCaret[2]; } }
-      f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span><button type="button" class="btn" data-act="lec-mark">★ Mark This Moment</button><button type="button" class="btn" data-act="lec-pause">${REC.pauseAt ? "Resume" : "Pause"}</button><button type="button" class="btn primary" data-act="lec-stop">Stop</button>`;
+      f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span><span class="lec-tn"><button type="button" class="btn lec-tn-btn" data-act="lec-tn" aria-haspopup="menu" aria-expanded="false">${TN_IC.page.replace(/22/g, "18")}Take Notes</button><div class="lec-tn-pop" role="menu" aria-label="Take Notes" hidden></div></span><button type="button" class="btn" data-act="lec-mark">★ Mark<span class="lec-x"> This Moment</span></button><button type="button" class="btn" data-act="lec-pause">${REC.pauseAt ? "Resume" : "Pause"}</button><button type="button" class="btn primary" data-act="lec-stop">Stop</button>`;
       paintCaps(); return;
     }
     if (REC.view === "busy") {
@@ -5725,7 +5840,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         <audio controls preload="metadata" src="${esc(REC.url)}" class="lec-audio"></audio>
         ${String(REC.text || "").trim() || REC.typing ? `<label class="f"><span class="lh">Transcript${REC.by === "ai" ? " (by AI)" : REC.by === "live" ? " (live captions)" : ""}</span><textarea id="lecText" rows="8" maxlength="200000" placeholder="Type what was covered.">${esc(REC.text || "")}</textarea></label>`
           : `<p class="lec-notr mini" id="lecNoTr">No transcript yet.${REC.segs.length && canHear() ? "" : ` <button type="button" class="link-btn" data-act="lec-type">Type Notes Instead</button>`}</p>`}
-        ${window.SBREPLAY ? SBREPLAY.recNotesHtml(REC, true) : ""}
+        ${tnCards(REC)}${REC.ln || !window.SBREPLAY ? "" : SBREPLAY.recNotesHtml(REC, true)}
         ${REC.segs.length ? (canHear() ? `<div class="row-actions"><button type="button" class="btn small ai-btn" data-act="lec-ai">${AI_ICON} ${REC.by === "ai" ? "Transcribe Again" : "Transcribe with AI"}</button><span class="mini">The audio goes to ${esc(hearWho())}${REC.segs.length > 1 ? ` in ${REC.segs.length} parts` : ""}.</span>${String(REC.text || "").trim() || REC.typing ? "" : `<button type="button" class="link-btn" data-act="lec-type">Type Notes Instead</button>`}</div>` : `<p class="mini">With a Gemini or OpenAI key (Settings, AI Features), the recording can be transcribed by AI.</p>`) : ""}
         <label class="lec-tg"><input type="checkbox" id="lecKeep"${REC.keep && store ? " checked" : ""}${store ? "" : " disabled"}><span><b>Keep the recording</b><span class="mini">${!store ? "Sign in to keep recordings in your file storage." : where !== "studyboard" ? `With the lecture, to listen back. ${mb.toFixed(1)} MB in your ${esc(CLOUD_NAMES[where])}, not your Studyboard storage.` : `With the lecture, to listen back. Uses ${mb.toFixed(1)} MB of your file storage.`}</span></span></label>
         ${clouds.length ? `<label class="f lec-where"><span class="lh">Keep It In</span><select id="lecWhere">${[["studyboard", "Studyboard"]].concat(clouds.map(p => [p, CLOUD_NAMES[p]])).map(([v, n]) => `<option value="${v}"${v === where ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}
@@ -5745,9 +5860,19 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button>${lf ? `<button type="button" class="btn primary" data-act="lec-view" data-id="${esc(REC.fileId)}">Review Notes</button>` : ""}`;
     }
   }
+  // the notes page and the slides written on, as cards in the recorder (each opens again)
+  function tnCards(R){
+    const out = [];
+    if (R.ln) { const n = (R.typed || []).filter(l => l && String(l.s || "").trim()).length;
+      out.push(`<div class="lec-tncard">${TN_IC.page}<span><b>${esc(R.ln.title || "Notes")}</b><span class="mini">${n} paragraph${n === 1 ? "" : "s"}${R.view === "rec" ? ", each kept with its moment in the lecture" : ". Saved as a note with the class."}</span></span><button type="button" class="btn small" data-act="lec-tn-page">Open Notes</button></div>`); }
+    Object.keys(Object.assign({}, R.follow || {}, R.sn || {})).filter(id => state.files[id]).forEach(id => {
+      const f = state.files[id], T = (R.turns && R.turns[id]) || [], sn = Object.keys((R.sn && R.sn[id]) || {}).length, pages = new Set(T.map(x => x[1])).size;
+      out.push(`<div class="lec-tncard">${TN_IC.slides}<span><b>${esc(f.name)}</b><span class="mini">${[pages ? `${pages} slide${pages === 1 ? "" : "s"} followed` : "", sn ? `${sn} slide note${sn === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "Written on while recording"}</span></span>${R.view === "rec" ? `<button type="button" class="btn small" data-act="lec-tn-open" data-id="${esc(id)}">Open Slides</button>` : ""}</div>`); });
+    return out.length ? `<div class="lec-tncards">${out.join("")}</div>` : "";
+  }
   function pill(){
     let el = document.getElementById("lecPill");
-    const show = REC && (REC.view === "rec" || REC.view === "review" || REC.view === "busy") && !(dlg.open && dlg.querySelector(".lec-body"));
+    const show = REC && (REC.view === "rec" || REC.view === "review" || REC.view === "busy") && !(dlg.open && dlg.querySelector(".lec-body, .pdr-recbar, .ln-rec"));
     if (!show) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement("button"); el.type = "button"; el.id = "lecPill"; el.dataset.act = "lec-open"; document.body.appendChild(el); }
     const c = courseOf(REC.cid);
@@ -6028,7 +6153,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const keep = obj => { const out = {}; Object.keys(obj || {}).forEach(k => { if (slides.some(x => x.id === k)) out[k] = obj[k]; }); return Object.keys(out).length ? out : undefined; };
       return {v: 1, name: String(f.name || "Class").slice(0, 200), dur: Number(f.dur) || 0, course: c ? {name: c.name || "", code: c.code || ""} : null,
         tr: f.tr && f.tr.text ? {text: String(f.tr.text).slice(0, FR.text), tAt: Array.isArray(f.tr.tAt) ? f.tr.tAt.slice(0, 3000) : [], by: f.tr.by || ""} : null,
-        lec: {org: String(L.org || "").slice(0, 200000), sum: String(L.sum || "").slice(0, 20000), turns: keep(L.turns), pins: keep(L.pins), aiSlides: keep(L.aiSlides)},
+        lec: {org: String(L.org || "").slice(0, 200000), sum: String(L.sum || "").slice(0, 20000), turns: keep(L.turns), follow: keep(L.follow), pins: keep(L.pins), aiSlides: keep(L.aiSlides)},
         audio: {name: String(r.name || f.name || "Recording").slice(0, 200), type: String(r.type || "audio/webm"), size: Number(r.size) || 0, path: await own(r, f.name)},
         files: (await Promise.all(slides.map(x => fileOf(x, curRev(x))))).filter(Boolean)};
     };
@@ -6058,6 +6183,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const idOf = k => (made.find(m => m.key === k) || {}).f, remap = (obj, clean) => { const out = {}; Object.keys(obj && typeof obj === "object" ? obj : {}).forEach(k => { const nf = idOf(k), v = clean(obj[k]); if (nf && v) out[nf.id] = v; }); return Object.keys(out).length ? out : null; };
     const L = d.lec && typeof d.lec === "object" ? d.lec : {};
     const turns = remap(L.turns, T => Array.isArray(T) ? T.slice(0, 1500).filter(p => Array.isArray(p) && p.length === 2).map(p => [Math.round(num(p[0], 0, 864e5)), Math.round(num(p[1], 0, 9999))]) : null);
+    const follow = remap(L.follow, F => Array.isArray(F) ? F.slice(0, 200).filter(w => Array.isArray(w) && w.length === 2).map(w => [Math.round(num(w[0], 0, 864e5)), Math.round(num(w[1], 0, 864e5))]).filter(w => w[1] > w[0]) : null);
     const pins = remap(L.pins, P => { if (!P || typeof P !== "object") return null; const o2 = {}; Object.keys(P).slice(0, 2000).forEach(k => { if (/^p\d{1,4}$/.test(k)) o2[k] = Math.round(num(P[k], 0, 864e5)); }); return o2; });
     const ai = remap(L.aiSlides, A => { if (!A || typeof A !== "object" || !A.at || typeof A.at !== "object") return null; const at = {}; Object.keys(A.at).slice(0, 2000).forEach(k => { if (/^\d{1,4}$/.test(k)) at[k] = Math.round(num(A.at[k], 0, 864e5)); }); return {k: str(A.k, 200), at, on: Math.round(num(A.on, 0, 1e13))}; });
     const text = str(d.tr && d.tr.text, FR.text), dur = Math.round(num(d.dur, 0, 86400)), name = str(d.name, 200) || "Class from " + by;
@@ -6065,11 +6191,11 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const f = normFile({id: uid(), name, courseId: cid, folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), dur, revs: [rev],
       desc: `Sent by ${by} on ${fmtShort(todayISO())}${dur ? `, ${clock(dur * 1000)} long` : ""}.`,
       ...(text ? {tr: {text, by: ["ai", "pro", "live", "typed"].includes(d.tr.by) ? d.tr.by : "friend", at: Date.now(), tAt}} : {}),
-      lec: Object.assign({org: str(L.org, 200000), sum: str(L.sum, 20000), at: Date.now(), from: by}, made.length ? {att: made.map(m => ({k: "file", id: m.f.id}))} : {}, turns ? {turns} : {}, pins ? {pins} : {}, ai ? {aiSlides: ai} : {})});
+      lec: Object.assign({org: str(L.org, 200000), sum: str(L.sum, 20000), at: Date.now(), from: by}, made.length ? {att: made.map(m => ({k: "file", id: m.f.id}))} : {}, turns ? {turns} : {}, follow ? {follow} : {}, pins ? {pins} : {}, ai ? {aiSlides: ai} : {})});
     applyChanges(made.map(m => ({kind: "file", id: m.f.id, after: m.f})).concat([{kind: "file", id: f.id, after: f}]), "");
     return f;
   }
-  window.SBLEC = {turn: lecTurn, friendPayload, friendAdd, live: () => REC && (REC.view === "rec" || REC.view === "busy") && !REC.uploaded ? {cid: REC.cid || "", t0: REC.t0 || Date.now(), paused: !!REC.pauseAt} : null, upload: cid => pickUpload(cid), btn: courseBtn, listHtml, isLecture, canAdd: () => !inPreview() && (canRecord() || typeof window.AudioContext === "function"),
+  window.SBLEC = {turn: (fid, page) => { lecTurn(fid, page); snShow(fid, page); }, follow: lecFollow, slidesBar, slidesOn, slidesOff, friendPayload, friendAdd, live: () => REC && (REC.view === "rec" || REC.view === "busy") && !REC.uploaded ? {cid: REC.cid || "", t0: REC.t0 || Date.now(), paused: !!REC.pauseAt} : null, upload: cid => pickUpload(cid), btn: courseBtn, listHtml, isLecture, canAdd: () => !inPreview() && (canRecord() || typeof window.AudioContext === "function"),
     ctx: lecContext, noteText: studyNoteText, clock, capture, addPhotos, addSlides, busy: fid => CAPBUSY.has(fid), open: (fid, then) => { if (dlg.open) dlg.close(); setTimeout(() => lectureSheet(fid, then), 0); }, redraw: fid => { if (dlg.open && dlg.querySelector(".lec-view")) drawLecture(fid, ""); }};
 
   /* Add Lecture > Upload a Recording An audio file made elsewhere */
@@ -6265,6 +6391,12 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       case "lec-mic-settings": if (DESK && DESK.mic) DESK.mic("settings"); return true;
       case "lec-pause": pause(); return true;
       case "lec-mark": mark(); return true;
+      case "lec-tn": { const pop = dlg.querySelector(".lec-tn-pop"); tnMenu(id === "back" ? "menu" : pop && !pop.hidden ? "" : "menu"); return true; }
+      case "lec-tn-page": tnMenu(""); notesPage(); return true;
+      case "lec-tn-slides": tnMenu("slides"); return true;
+      case "lec-tn-open": tnMenu(""); openSlides(id); return true;
+      case "lec-tn-up": tnMenu(""); upSlides(); return true;
+      case "lec-tn-back": { const rr = P.reader && P.reader(); if (rr && rr.slides) P.closeReader(); sheet(); return true; }
       case "lec-stop": stop(); return true;
       case "lec-cont": contRec(); return true;
       case "lec-discard": discard(); return true;
@@ -6319,6 +6451,25 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .lec-capwarn{color:var(--warn)}
 .lec-lvlhint{margin:6px 0 0;color:var(--warn)}
 .lec-micnote{margin:4px 0 0}
+.lec-tn{position:relative;display:inline-flex}
+.lec-tn-btn svg{margin-right:6px;vertical-align:-3px}
+.lec-tn-pop{position:absolute;bottom:calc(100% + 8px);right:0;z-index:20;width:min(380px,calc(100vw - 32px));max-height:min(70vh,520px);overflow:auto;display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.18)}
+.lec-tn-pop[hidden]{display:none}
+.lec-tn-i,.lec-tn-f{display:flex;align-items:flex-start;gap:12px;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:10px;border-radius:12px;cursor:pointer}
+.lec-tn-i:hover,.lec-tn-f:hover,.lec-tn-i:focus-visible,.lec-tn-f:focus-visible{background:var(--soft)}
+.lec-tn-i>svg,.lec-tn-f>svg{flex:none;color:var(--accent);margin-top:2px}
+.lec-tn-i>span,.lec-tn-f>span{display:grid;gap:2px;min-width:0}.lec-tn-f b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lec-tn-h{display:flex;align-items:center;gap:6px;margin:0 0 2px}.lec-tn-none{padding:6px 10px;margin:0}
+.lec-tncards{display:grid;gap:8px;margin-top:10px}
+.lec-tncard{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.lec-tncard>svg{flex:none;color:var(--accent)}.lec-tncard>span{flex:1;min-width:0;display:grid;gap:2px}.lec-tncard b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdr-recbar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);background:color-mix(in srgb,#D0342C 6%,var(--surface))}
+.pdr-rec-st{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.pdr-recbar.paused .lec-dot{background:#9AA0A6;animation:none}
+.pdr-sn{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+.pdr-sn-l{white-space:nowrap}
+.pdr-sn textarea{flex:1;min-width:0;resize:none;min-height:36px;max-height:120px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font:inherit;line-height:1.35}
+@media (max-width:760px){.pdr-sn-l,.pdr-rec-x{display:none}.pdr-recbar{gap:6px;padding:6px 8px}.lec-foot .lec-x{display:none}}
 .lec-live{display:grid;justify-items:center;gap:6px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .lec-state{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#C93439}
 .lec-live .lec-dot{animation:lecPulse 1.4s ease-in-out infinite}
