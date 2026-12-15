@@ -48,7 +48,8 @@
     CUTS = {st: state, at: state.updated, v: [...v]};
     return CUTS.v;
   }
-  const fmtP = v => { const a = r1(v); return a > v && cutsNow().some(x => v < x - 1e-9 && a >= x - 1e-9) ? Math.floor(v * 100 + 1e-9) / 100 + "%" : a + "%"; };
+  // One decimal at most, like every other percent; where rounding up would cross a letter cutoff (89.96 to 90), it rounds down instead (89.9), so the number and letter still agree
+  const fmtP = v => { const a = r1(v); return a > v && cutsNow().some(x => v < x - 1e-9 && a >= x - 1e-9) ? Math.floor(v * 10 + 1e-9) / 10 + "%" : a + "%"; };
   const fmtW = v => r1(v) + "%";
   // A score you need is rounded up, so reaching the shown number is always enough
   const fmtN = v => Math.ceil(v * 10 - 1e-6) / 10 + "%";

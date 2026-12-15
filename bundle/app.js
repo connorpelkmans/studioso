@@ -17386,8 +17386,8 @@ function viewBars(){
       const icon = `<button class="ms tl-ic ${late ? "late" : ""}" style="left:${x(t.due) + dw / 2 - 13}px" data-act="edit-task" data-id="${esc(t.id)}" data-dueonly="${ms ? "" : 1}" title="${esc(t.type)}: ${esc(t.title)}, due ${esc(fmtShort(t.due))}" aria-label="${esc(t.title)}, ${esc(t.type)}, due ${esc(fmtShort(t.due))}${late ? ", past due" : ""}">${typeIcon(t.type)}</button>`;
       // the due date's spot in the track; an edge hint points to it while it's scrolled out of view (tlEdges)
       rows += `<div class="tl-row" style="--c:${esc(col)}" data-x="${x(t.due) + dw / 2}">
-        <button class="tl-label" style="width:${LW}px" data-act="edit-task" data-id="${esc(t.id)}"><span class="tt">${esc(t.title)}</span><small>${esc([t.type, isNum(t.hours) && !MILESTONE(t.type) ? fmtHM(Number(t.hours)) : ""].filter(Boolean).join(" · "))}</small></button>
-        <div class="tl-track" style="width:${W}px">${icon}<span class="tl-dl${late ? " late" : ""}" style="left:${x(t.due) + dw / 2 + 17}px">${esc(fmtShort(t.due))}${ms ? `<em>${esc(t.type)}</em>` : ""}</span><button class="tl-edge" data-act="tl-edge" data-d="${esc(fmtShort(t.due))}" hidden></button></div>
+        <button class="tl-label" style="width:${LW}px" data-act="edit-task" data-id="${esc(t.id)}" title="${esc(t.title)}"><span class="tt">${esc(t.title)}</span><small>${esc([t.type, isNum(t.hours) && !MILESTONE(t.type) ? fmtHM(Number(t.hours)) : ""].filter(Boolean).join(" · "))}</small></button>
+        <div class="tl-track" style="width:${W}px">${icon}<span class="tl-dl${late ? " late" : ""}${Math.abs(x(today) - x(t.due) - 38) < 23 ? " on-today" : ""}" style="left:${x(t.due) + dw / 2 + 17}px">${esc(fmtShort(t.due))}${ms ? `<em>${esc(t.type)}</em>` : ""}</span><button class="tl-edge" data-act="tl-edge" data-d="${esc(fmtShort(t.due))}" hidden></button></div>
       </div>`;
     });
   });
@@ -17420,12 +17420,20 @@ function tlEdges(sc){
   const lw = Number(tl.dataset.lw || 0), lo = sc.scrollLeft, hi = lo + sc.clientWidth - lw;
   sc.querySelectorAll(".tl-row[data-x]").forEach(r => {
     const b = r.querySelector(".tl-edge"); if (!b) return;
-    const x = Number(r.dataset.x), side = x < lo + 8 ? "l" : x > hi - 8 ? "r" : "";
+    const x = Number(r.dataset.x), side = x < lo + 14 ? "l" : x > hi - 14 ? "r" : ""; // 14: half a marker, so a marker is either whole on screen or replaced by the pointer
+    // while the pointer stands in for the due date, the half-hidden marker and its label at the edge step aside (they'd show as a cut-off "25" or "iz" under the pointer)
+    r.classList.toggle("tl-off", !!side);
     b.hidden = !side; if (!side) return;
     b.textContent = side === "l" ? "← " + b.dataset.d : b.dataset.d + " →";
-    b.className = "tl-edge " + side;
+    b.className = "tl-edge " + side + (r.querySelector(".tl-dl.late") ? " late" : ""); // a past-due pointer stays red, like the marker it stands in for
     b.style.left = (side === "l" ? lo + 6 : hi - 6) + "px";
     b.setAttribute("aria-label", "Scroll to " + b.dataset.d);
+  });
+  // A month whose name no longer fits in the part still on screen hides its name, rather than showing a clipped "nber" at the left or "Ja" at the right
+  sc.querySelectorAll(".tl-m").forEach(m => {
+    const t = m.firstElementChild; if (!t) return;
+    const l = m.offsetLeft, room = Math.min(l + m.offsetWidth, hi) - Math.max(l, lo);
+    m.classList.toggle("tl-m-tight", room < t.offsetWidth + 14);
   });
 }
 function viewCalendar(){
@@ -17468,8 +17476,8 @@ function viewCalendar(){
     const out = d.getMonth() !== m.getMonth();
     const late = ts.filter(t => t.status !== "done" && k < today).length;
     const hl = hol[k] || [], holTxt = hl.map(h => h.name).join(", ");
-    const dots = ts.slice(0, 3).map(t => `<span class="ci-row${t.status !== "done" && k < today ? " late" : ""}${t.status === "done" ? " done" : /^(Exam|Quiz)$/.test(t.type) ? " big" : ""}" style="--c:${esc(colorOf(t.courseId))}"><i class="ci" title="${esc(t.type)}: ${esc(t.title)}${t.status !== "done" && k < today ? ", overdue" : ""}" style="--c:${esc(colorOf(t.courseId))};${t.status === "done" ? "opacity:.35" : ""}">${typeIcon(t.type)}</i><span class="ci-t${t.status === "done" ? " done" : ""}">${esc(t.title)}</span></span>`).join("") + (ts.length > 3 ? `<b class="ci-more">+${ts.length - 3}<span class="ci-mw"> more</span></b>` : "");
-    cells += `<button class="day ${out ? "out" : ""} ${k === today ? "is-today" : ""}${late ? " has-late" : ""}${k < today ? " past" : ""}${d.getDay() === 0 || d.getDay() === 6 ? " wkend" : ""}" data-act="pick-day" data-id="${k}" tabindex="${k === tabDay ? 0 : -1}" aria-pressed="${k === ui.calDay}" aria-label="${esc(d.toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"}))}${holTxt ? ", " + esc(holTxt) + (hl.some(h => h.off) ? ", no classes" : "") : ""}, ${ts.length} task${ts.length === 1 ? "" : "s"} due${late ? `, ${late} overdue` : ""}${evs.length ? `, ${evs.length} event${evs.length === 1 ? "" : "s"}` : ""}"><span class="num">${d.getDate()}${k === today ? `<span class="num-t"> Today</span>` : ""}</span>${holTxt ? `<span class="day-hol${hl.some(h => h.off) ? " off" : ""}" title="${esc(holTxt)}${hl.some(h => h.off) ? " (no classes)" : ""}" aria-hidden="true">${esc(holTxt)}</span>` : ""}<span class="dots">${dots}</span>${evs.length ? `<span class="cal-evs" aria-hidden="true">${evs.slice(0, 2).map(o => `<span class="cal-ev" style="--c:${esc(o.color)}">${o.allDay ? "" : `<b>${esc(evTime(o))}</b> `}${esc(o.title)}</span>`).join("")}${evs.length > 2 ? `<span class="cal-ev more">+${evs.length - 2}</span>` : ""}</span>` : ""}</button>`;
+    const dots = ts.slice(0, 3).map(t => `<span class="ci-row${t.status !== "done" && k < today ? " late" : ""}${t.status === "done" ? " done" : /^(Exam|Quiz)$/.test(t.type) ? " big" : ""}" style="--c:${esc(colorOf(t.courseId))}" title="${esc(t.title)}"><i class="ci" title="${esc(t.type)}: ${esc(t.title)}${t.status !== "done" && k < today ? ", overdue" : ""}" style="--c:${esc(colorOf(t.courseId))};${t.status === "done" ? "opacity:.35" : ""}">${typeIcon(t.type)}</i><span class="ci-t${t.status === "done" ? " done" : ""}">${esc(t.title)}</span></span>`).join("") + (ts.length > 3 ? `<b class="ci-more">+${ts.length - 3}<span class="ci-mw"> more</span></b>` : "");
+    cells += `<button class="day ${out ? "out" : ""} ${k === today ? "is-today" : ""}${late ? " has-late" : ""}${k < today ? " past" : ""}${d.getDay() === 0 || d.getDay() === 6 ? " wkend" : ""}" data-act="pick-day" data-id="${k}" tabindex="${k === tabDay ? 0 : -1}" aria-pressed="${k === ui.calDay}" aria-label="${esc(d.toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"}))}${holTxt ? ", " + esc(holTxt) + (hl.some(h => h.off) ? ", no classes" : "") : ""}, ${ts.length} task${ts.length === 1 ? "" : "s"} due${late ? `, ${late} overdue` : ""}${evs.length ? `, ${evs.length} event${evs.length === 1 ? "" : "s"}` : ""}"><span class="num">${d.getDate()}${k === today ? `<span class="num-t"> Today</span>` : ""}</span>${holTxt ? `<span class="day-hol${hl.some(h => h.off) ? " off" : ""}" title="${esc(holTxt)}${hl.some(h => h.off) ? " (no classes)" : ""}" aria-hidden="true">${esc(holTxt)}</span>` : ""}<span class="dots">${dots}</span>${evs.length ? `<span class="cal-evs" aria-hidden="true">${evs.slice(0, 2).map(o => `<span class="cal-ev" style="--c:${esc(o.color)}" title="${esc((o.allDay ? "" : evTime(o) + " ") + o.title)}">${o.allDay ? "" : `<b>${esc(evTime(o))}</b> `}${esc(o.title)}</span>`).join("")}${evs.length > 2 ? `<span class="cal-ev more">+${evs.length - 2}<span class="ci-mw"> more</span></span>` : ""}</span>` : ""}</button>`;
   }
   const dayTasks = (byDay[ui.calDay] || []).slice().sort(sortTasks), dayEvs = evBy[ui.calDay] || [];
   const dayLabel = parse(ui.calDay).toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"}), noDueAny = !dayTasks.length && !allTasks().some(t => t.due);
@@ -17533,7 +17541,9 @@ function courseNextHtml(open, today){
   const late = dated.filter(t => t.due < today).length, next = dated.find(t => t.due >= today);
   if (!late && !next) return "";
   // late work is counted once, by the pill in the card's footer (courseStatusPill), so the line says nothing is coming up
-  return next ? `<div class="next">Next: <b>${esc(next.title)}</b> · ${esc(fmtShort(next.due))}</div>` : `<div class="next">Nothing coming up</div>`;
+  // today and tomorrow say so: "Final Exam · Dec 15" on Dec 15 read like a date to work out
+  const when = next && (next.due === today ? "Today" : next.due === addDays(today, 1) ? "Tomorrow" : fmtShort(next.due));
+  return next ? `<div class="next">Next: <b>${esc(next.title)}</b> · ${esc(when)}</div>` : `<div class="next">Nothing coming up</div>`;
 }
 // 30 study-topic icons a course can wear in its ring (Edit Course > Icon)
 const COURSE_ICONS = {
@@ -20563,7 +20573,7 @@ function viewSchedule(){
       const bh = Math.max(22, top(it.e) - top(it.s) - 2), slim = (bh >= 38 && bh <= 46 ? " sch-slim" : bh < 38 ? " sch-tiny" : "") + (bh < 50 ? " sch-short sch-short1" : bh < 70 ? " sch-short" : "");
       const pos = `top:${top(it.s)}px;height:${bh}px;left:calc(${it.lane} * 100% / ${it.lanes} + 2px);width:calc(100% / ${it.lanes} - 4px)`;
       if (it.mk) return `<button class="sch-b sch-exam sch-mk" style="top:${Math.min(top(it.s), H - 24)}px;height:22px;left:calc(${it.lane} * 100% / ${it.lanes} + 2px);width:calc(100% / ${it.lanes} - 4px);--c:${esc(colorOf(it.t.courseId))}" data-act="edit-task" data-id="${esc(it.t.id)}" title="${esc(it.t.title)}, due ${esc(fmtTime(it.t.time))}"><span><b>${esc(fmtTime(it.t.time))}</b> Due: ${esc(it.t.title)}</span></button>`;
-      if (it.t) { const c = courseOf(it.t.courseId); return `<button class="sch-b sch-exam${bh < 50 ? " sch-short sch-short1" : bh < 70 ? " sch-short" : ""}" style="${pos};--c:${esc(colorOf(it.t.courseId))}" data-act="edit-task" data-id="${esc(it.t.id)}" data-drag="1" data-type="task" data-dur="60"><b>${esc(it.t.title)}</b><span>${esc(fmtTime(it.t.time))}${c ? " · " + esc(courseLabel(c)) : ""}${it.t.location ? " · " + esc(it.t.location) : ""}</span></button>`; }
+      if (it.t) { const c = courseOf(it.t.courseId); return `<button class="sch-b sch-exam${bh < 50 ? " sch-short sch-short1" : bh < 70 ? " sch-short" : ""}" style="${pos};--c:${esc(colorOf(it.t.courseId))}" data-act="edit-task" data-id="${esc(it.t.id)}" data-drag="1" data-type="task" data-dur="60" title="${esc([it.t.title, fmtTime(it.t.time), c ? courseLabel(c) : "", it.t.location || ""].filter(Boolean).join(" · "))}"><b>${esc(it.t.title)}</b><span>${esc(fmtTime(it.t.time))}${c ? " · " + esc(courseLabel(c)) : ""}${it.t.location ? " · " + esc(it.t.location) : ""}</span></button>`; }
       const o = it.o;
       if (o.type === "meet" && o.label !== "Office Hours" && !o.skipped) classMin += it.e - it.s;
       if (o.type === "avail" && !o.skipped) availMinSum += Math.max(0, it.e - it.s) * (o.avail.kind === "work" || o.avail.kind === "shift" ? 1 : 0);
@@ -51368,7 +51378,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     CUTS = {st: state, at: state.updated, v: [...v]};
     return CUTS.v;
   }
-  const fmtP = v => { const a = r1(v); return a > v && cutsNow().some(x => v < x - 1e-9 && a >= x - 1e-9) ? Math.floor(v * 100 + 1e-9) / 100 + "%" : a + "%"; };
+  // One decimal at most, like every other percent; where rounding up would cross a letter cutoff (89.96 to 90), it rounds down instead (89.9), so the number and letter still agree
+  const fmtP = v => { const a = r1(v); return a > v && cutsNow().some(x => v < x - 1e-9 && a >= x - 1e-9) ? Math.floor(v * 10 + 1e-9) / 10 + "%" : a + "%"; };
   const fmtW = v => r1(v) + "%";
   // A score you need is rounded up, so reaching the shown number is always enough
   const fmtN = v => Math.ceil(v * 10 - 1e-6) / 10 + "%";
@@ -54783,7 +54794,7 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
   function roiHtml(all){
     const m = M(), list = roiItems(all).slice(0, 5); if (list.length < 2) return "";
     const rows = list.map((x, i) => {
-      const c = x.gr.c, why = tr("gr.roi.why", "you usually get {m} on {type}, it's worth {w}, about {h} left", {m: m.fmtP(x.m), type: m.typePl(x.t.type).toLowerCase(), w: m.fmtW(x.w), h: fmtHM(x.hours)});
+      const c = x.gr.c, why = tr("gr.roi.why", "you usually get {m} on {type}, it's worth {w}, about {h} left", {m: m.fmtP(x.m), type: m.typePl(x.t.type).toLowerCase() + (/^(Other|Study)$/.test(x.t.type) ? " work" : ""), w: m.fmtW(x.w), h: fmtHM(x.hours)});
       return `<li style="--c:${esc(c.color)}"><span class="gi-roi-n">${i + 1}</span><span class="gi-roi-t"><b>${esc(x.t.title)}</b><span class="mini">${esc(courseLabel(c))}${x.t.due ? " · " + esc(fmtShort(x.t.due)) : ""} · ${esc(why)}${x.cross ? " · " + esc(tr("gr.roi.cross", "could tip you to {l}", {l: x.up})) : ""}</span></span><span class="gi-roi-v">${esc(tr("gr.roi.v", "+{n} pts/hr", {n: SBI18N.fmtN(r1(x.perHour * 10) / 10)}))}</span></li>`;
     }).join("");
     return `<section class="gi-card gi-roi" aria-labelledby="giRoiH"><h3 id="giRoiH">${esc(tr("gr.roi.title", "Best Use of Your Next Hour"))}</h3><p class="gi-sub">${esc(tr("gr.roi.sub", "Graded work ranked by how much an hour on it could add to that course's grade, if it goes {l} points better than you usually do there.", {l: "10–15"}))}</p><ol class="gi-roi-list">${rows}</ol></section>`;
@@ -90523,7 +90534,7 @@ function viewCrunch(){
   let est = "";
   if (m.noEstimate > 0) {
     let n = 0; try { n = SBEST.count(); } catch (e) {}
-    est = `<p class="cr-note">${m.noEstimate >= m.tasks ? "No time estimates yet, so this uses typical hours for each kind of task. Treat it as a rough guide." : `${m.noEstimate} of ${m.tasks} tasks have no time estimate, so typical hours are used for them.`}${n ? ` <button type="button" class="link-btn" data-act="cr-est">Add Times</button>` : ""}</p>`;
+    est = `<p class="cr-note">${m.noEstimate >= m.tasks ? "No time estimates yet, so this uses typical hours for each kind of task. Treat it as a rough guide." : `${m.noEstimate} of ${m.tasks} tasks ${m.noEstimate === 1 ? "has" : "have"} no time estimate, so typical hours are used for them.`}${n ? ` <button type="button" class="link-btn" data-act="cr-est">Add Times</button>` : ""}</p>`;
   }
   const legend = `<div class="cr-legend" aria-label="Legend">${[0, 1, 2, 3, 4].map(i => `<span class="lg"><span class="cr-sw cr-d lv${i}" style="min-height:0;padding:0"></span>${LV_WORD[i]}</span>`).join("")}${["Exam", "Quiz", "Assignment", "Project", "Lab", "Reading", "Study", "Other"].map(k => `<span class="lg"><i class="mk-ic">${typeIcon(k)}</i> ${esc(k)}</span>`).join("")}<span class="lg">number = items due</span></div>`;
   const shownDays = new Set(); (ui.crAll ? m.weeks : m.weeks.filter(W => !W.past).slice(0, 6)).forEach(W => W.days.forEach(d => shownDays.add(d)));
@@ -103559,7 +103570,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function weekHtml(o){
     const from = PR.week, to = addDays(from, 6), occ = o.classes ? schOccurrences(from, to).filter(x => !x.skipped && x.type !== "avail") : [];
     const due = o.tasks ? allTasks().filter(t => !t.archivedTerm && t.due && t.due >= from && t.due <= to) : [];
-    const exams = due.filter(t => MILESTONE(t.type));
+    // in the order they happen, each with its course (a week of finals is four "Final Exam"s otherwise)
+    const exams = due.filter(t => MILESTONE(t.type)).sort((a, b) => a.due.localeCompare(b.due) || String(a.time || "").localeCompare(String(b.time || "")));
     const day = d => {
       const cls = occ.filter(x => x.date === d).sort((a, b) => String(a.start || "").localeCompare(String(b.start || "")));
       const ts = due.filter(t => t.due === d).sort((a, b) => (MILESTONE(b.type) - MILESTONE(a.type)) || String(a.time || "").localeCompare(String(b.time || "")));
@@ -103571,7 +103583,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     };
     const days = Array.from({length: 7}, (_, i) => day(addDays(from, i))).join("");
     return `<div class="pp-page"><div class="pp-head"><div><h1>Week of ${esc(fmtShort(from))} to ${esc(fmtShort(to))}</h1><p>${esc([P.termName(P.termRange().from), who()].filter(Boolean).join(" · "))}</p></div>
-      ${exams.length ? `<div class="pp-box"><b>Exams and quizzes this week</b>${exams.map(t => `<div>${esc(t.title)} · ${esc(parse(t.due).toLocaleDateString(undefined, {weekday: "short"}))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</div>`).join("")}</div>` : ""}</div>
+      ${exams.length ? `<div class="pp-box"><b>Exams and quizzes this week</b>${exams.map(t => `<div>${esc(t.title)}${cname(t) ? " (" + esc(cname(t)) + ")" : ""} · ${esc(parse(t.due).toLocaleDateString(undefined, {weekday: "short"}))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</div>`).join("")}</div>` : ""}</div>
       <div class="pp-week">${days}<div class="pp-day pp-notes"><div class="pp-dh"><b>Notes</b></div>${Array.from({length: 7}, () => `<div class="pp-ln"></div>`).join("")}</div></div>${foot()}</div>`;
   }
   function termHtml(o){
@@ -103769,7 +103781,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pr-scale .pp-page{min-height:1000px}
 #sbPrint{display:none}
 .pp-page,.pp-page .pp-day,.pp-gc,.pp-pd,.pp-box{background:#fff}
-.pp-page{font:13px/1.35 "Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,sans-serif;color:#0F1F3D;padding:40px 44px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
+.pp-page{font:13px/1.35 "SB Digits","Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,sans-serif;color:#0F1F3D;padding:40px 44px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
 .pp-page h1{font:700 26px/1.15 Lexend,system-ui,sans-serif;margin:0}
 .pp-page h2{font:600 16px Lexend,system-ui,sans-serif;margin:0}
 .pp-page em{font-style:normal;color:#4A576E}
@@ -130772,7 +130784,7 @@ function reviewHtml(){
   const started = ord(list.filter(hasData)), next = ord(list.filter(t => !hasData(t)));
   return `<div class="view-head"><h2>Writing Studio</h2><button class="btn small" data-act="ws-lib"><span class="ws-my">My </span>Library${pro}</button><button class="btn small" data-act="ws-zot">${ZICON} Zotero${pro}</button></div>
     ${typeof chipsHtml === "function" ? chipsHtml() : ""}
-    ${list.length ? `${started.length ? `<ul class="wsr-list" data-rv-kind="writing">${started.map(card).join("")}</ul>` : ""}${next.length ? `<h3 class="plan-sub">Coming Up</h3><ul class="wsr-list" data-rv-kind="writing">${next.map(card).join("")}</ul>` : ""}`
+    ${list.length ? `${started.length ? `<ul class="wsr-list" data-rv-kind="writing">${started.map(card).join("")}</ul>` : ""}${next.length ? `<h3 class="plan-sub">Coming Up</h3><ul class="wsr-list" data-rv-kind="writing">${next.map(card).join("")}</ul>` : ""}${list.length < 3 ? `<p class="hint-line">Essays, reports and projects due in the next 45 days show up here, ready for their sources, quotes and a citation check.</p>` : ""}`
       : `<div class="empty sb-es" style="margin-top:14px">${typeof emptyArt === "function" ? emptyArt("papers") : ""}<strong>No Papers Yet</strong>Essays, reports and projects with a due date show up here, ready for their sources, quotes and a citation check.</div>`}`;
 }
 // Today's Plan: from 3 days before the due date, a saved draft that hasn't been checked since it changed gets one gentle row (the

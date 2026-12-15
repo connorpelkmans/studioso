@@ -2306,7 +2306,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function weekHtml(o){
     const from = PR.week, to = addDays(from, 6), occ = o.classes ? schOccurrences(from, to).filter(x => !x.skipped && x.type !== "avail") : [];
     const due = o.tasks ? allTasks().filter(t => !t.archivedTerm && t.due && t.due >= from && t.due <= to) : [];
-    const exams = due.filter(t => MILESTONE(t.type));
+    // in the order they happen, each with its course (a week of finals is four "Final Exam"s otherwise)
+    const exams = due.filter(t => MILESTONE(t.type)).sort((a, b) => a.due.localeCompare(b.due) || String(a.time || "").localeCompare(String(b.time || "")));
     const day = d => {
       const cls = occ.filter(x => x.date === d).sort((a, b) => String(a.start || "").localeCompare(String(b.start || "")));
       const ts = due.filter(t => t.due === d).sort((a, b) => (MILESTONE(b.type) - MILESTONE(a.type)) || String(a.time || "").localeCompare(String(b.time || "")));
@@ -2318,7 +2319,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     };
     const days = Array.from({length: 7}, (_, i) => day(addDays(from, i))).join("");
     return `<div class="pp-page"><div class="pp-head"><div><h1>Week of ${esc(fmtShort(from))} to ${esc(fmtShort(to))}</h1><p>${esc([P.termName(P.termRange().from), who()].filter(Boolean).join(" · "))}</p></div>
-      ${exams.length ? `<div class="pp-box"><b>Exams and quizzes this week</b>${exams.map(t => `<div>${esc(t.title)} · ${esc(parse(t.due).toLocaleDateString(undefined, {weekday: "short"}))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</div>`).join("")}</div>` : ""}</div>
+      ${exams.length ? `<div class="pp-box"><b>Exams and quizzes this week</b>${exams.map(t => `<div>${esc(t.title)}${cname(t) ? " (" + esc(cname(t)) + ")" : ""} · ${esc(parse(t.due).toLocaleDateString(undefined, {weekday: "short"}))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</div>`).join("")}</div>` : ""}</div>
       <div class="pp-week">${days}<div class="pp-day pp-notes"><div class="pp-dh"><b>Notes</b></div>${Array.from({length: 7}, () => `<div class="pp-ln"></div>`).join("")}</div></div>${foot()}</div>`;
   }
   function termHtml(o){
@@ -2516,7 +2517,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pr-scale .pp-page{min-height:1000px}
 #sbPrint{display:none}
 .pp-page,.pp-page .pp-day,.pp-gc,.pp-pd,.pp-box{background:#fff}
-.pp-page{font:13px/1.35 "Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,sans-serif;color:#0F1F3D;padding:40px 44px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
+.pp-page{font:13px/1.35 "SB Digits","Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,sans-serif;color:#0F1F3D;padding:40px 44px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
 .pp-page h1{font:700 26px/1.15 Lexend,system-ui,sans-serif;margin:0}
 .pp-page h2{font:600 16px Lexend,system-ui,sans-serif;margin:0}
 .pp-page em{font-style:normal;color:#4A576E}

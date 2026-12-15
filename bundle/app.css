@@ -14372,7 +14372,98 @@ dialog.feel-dragging::backdrop{opacity:var(--feel-dim,1)}
 @media not ((min-width:640px) and (max-width:979px)){.feel-scrim{display:none}}
 html.board-max .feel-scrim,body.desk.fs .feel-scrim{display:none}
 /* UI polish pass, board: layout, spacing and contrast fixes found in the December 2026 review */
-/* UI polish pass, calendar-courses: layout, spacing and contrast fixes found in the December 2026 review */
+/* Polish pass: Calendar + Courses tabs. Loaded last so these win cascade ties. */
+
+/* ---- Due Dates timeline ---- */
+/* A row whose due date is scrolled off shows only the "← Nov 27" pointer, not a half marker and a clipped label under it */
+.tl-row.tl-off > .tl-track > :is(.tl-ic,.tl-dl){visibility:hidden}
+/* A month with too little of itself on screen to fit its name fades the name out instead of clipping it */
+.tl-m .tl-mt{transition:opacity .15s}
+.tl-m.tl-m-tight .tl-mt{opacity:0}
+.tl-edge.late{color:var(--late-ink,var(--late));border-color:color-mix(in srgb,var(--late) 45%,var(--line));background:color-mix(in srgb,var(--late) 10%,var(--surface))}
+.tl-edge.late:hover{background:color-mix(in srgb,var(--late) 18%,var(--surface))}
+/* A date label that sits across today's red line gets a solid backing, so the line doesn't show between "Dec" and "14" */
+.tl-track > .tl-dl.on-today{background:var(--surface);padding:2px 4px;margin-left:-4px;border-radius:6px}
+
+/* ---- Due Dates month grid (wide screens) ---- */
+/* Event chips use the same height, radius, font size and spacing as the task chips above them, so a day reads as one list */
+@media (min-width:900px){
+  .cal .cal-evs{gap:3px;margin-top:0}
+  .cal .cal-ev{font-size:.72rem;line-height:1.2;padding:3px 6px;border-radius:6px;border-left:0;box-shadow:inset 3px 0 0 var(--c)}
+  .cal .cal-ev.more,.cal .dots .ci-more{box-shadow:none;padding:1px 6px;font:700 .7rem/1.2 var(--body);color:var(--muted)}
+  .cal .day:hover .cal-ev.more,.cal .day:hover .dots .ci-more{color:var(--ink)}
+}
+
+/* ---- Schedule ---- */
+/* Month's top bar joins the grid like the Week's bar does, instead of a separate rounded card over a grey 4px gap */
+@media (min-width:980px){
+  .sch-month > .sch-bar{margin-bottom:0;border:0;border-radius:0;background:color-mix(in srgb,var(--soft) 55%,var(--surface))}
+}
+
+/* ---- Courses tab ---- */
+/* Coach / Print / Options sit centred on the Courses · Grades · Writing Studio · Files switch (46px tall), not 5px low with only their bottoms lined up */
+@media (min-width:640px){
+  body:is([data-view=courses],[data-view=files]) #view > .pg-rwrap:not(.pg-below) > .pg-right{bottom:calc(100% + 16px + 23px);transform:translateY(50%);align-items:center}
+}
+@media (max-width:600px){
+  /* Grades rows: the marks toggle and grade settings buttons were 34px, under the 40px a thumb needs */
+  .gp-hero .gp-course > .icon-btn{width:40px;height:40px;min-width:40px;min-height:40px;top:6px}
+  .gp-hero .gp-course > .gp-tog{right:40px}
+  .gp-hero .gp-who{padding-right:84px}
+  /* the course ring lines up with the course name at the top of its row, not floating in the middle of a tall row */
+  .gp-hero .gp-ring{align-self:start;margin-top:2px}
+}
+@media (max-width:600px){
+  /* Best Use of Your Next Hour: the "+0.23 pts/hr" sits on the title's line, so the details below get the whole width (they wrapped to 4 lines in a narrow column) */
+  .gi-roi-list li{grid-template-columns:auto minmax(0,1fr) auto;row-gap:2px;align-items:baseline}
+  .gi-roi-list .gi-roi-t{display:contents}
+  .gi-roi-list .gi-roi-n{grid-column:1;grid-row:1 / 3;align-self:center}
+  .gi-roi-list .gi-roi-t > b{grid-column:2;grid-row:1;min-width:0}
+  .gi-roi-list .gi-roi-t > .mini{grid-column:2 / 4;grid-row:2}
+  .gi-roi-list .gi-roi-v{grid-column:3;grid-row:1}
+}
+
+/* ---- Course page ---- */
+/* Study Days: the sticky Mon/Wed/Fri column was see-through (the card's surface is slightly translucent), so scrolled-under
+   squares and a half month name ("Aug") showed through it; it now paints the card's colour over the page's */
+.hm-wd{background:linear-gradient(var(--surface),var(--surface)),var(--bg)}
+/* Marks list: every mark chip is the same width (78.9% made its chip wider than 88%'s), so the column reads as one */
+.gr-mk{min-width:70px}
+/* Fix This Grade: its arrow icon sat flush against the label */
+.fx-btn{display:inline-flex;align-items:center;gap:6px}
+
+/* ---- Empty states ---- */
+/* "Sync School Site · Import a Syllabus · Add a Course" (and "Sync School Site · Add a Task"): the other choices are the same size
+   and ink as the main one, just not filled, instead of smaller grey text in a button of the same height */
+.empty.sb-es .row-actions > .btn.small:not(.primary){font-size:1rem;padding-inline:20px;color:var(--ink)}
+/* ...and the same pill shape as them (the filled one had square-ish corners beside two round pills) */
+.empty.sb-es .row-actions > .btn{border-radius:999px}
+
+/* ---- Crunch ---- */
+/* "tap a week for details" sits at the right end of the Coming Weeks heading, as its spacer meant, not glued to the title */
+.cr2-coming > .fsec{display:flex;align-items:baseline;gap:8px}
+.cr2-coming > .fsec > .spacer{flex:1}
+/* How to Read This matches the Day by Day panel right above it (same corners, height and padding), just in quieter type */
+.cr2-days + .cr-help{margin-top:12px;border-radius:18px}
+.cr2-days + .cr-help > summary{min-height:48px;padding:0 14px;font-size:.95rem}
+/* Course cards: the code ("PSYC 1010") stays on one line and the class times give way with "…", instead of the code breaking
+   onto a second line under the course ring at mid widths */
+.c2-band > .g2-kick{flex:none;white-space:nowrap}
+.c2-band > .c2-sched{flex:0 1 auto}
+/* Course page Overview / Grades / Classes (and Marks / Breakdown / Outlook / What If) in dark mode: the chosen tab was a shade darker than the track, so it hardly showed; it's lifted lighter instead */
+:root[data-theme="dark"] :is(.cd-tabs,.gi-tabs) > [aria-selected="true"]{background:color-mix(in srgb,var(--ink) 16%,var(--surface));box-shadow:0 1px 2px rgba(0,0,0,.3),inset 0 0 0 1px color-mix(in srgb,var(--ink) 14%,transparent)}
+/* Course forecast (Outlook): its sentences share a class with the term forecast's grid rows, so they ran together as
+   "about 19% likely.91% on Final Exam…"; here each sentence is its own line */
+.gr-sub.gi-fc > .gi-fc-lines{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.gr-sub.gi-fc > .gi-fc-lines > li{display:block}
+/* What If on a phone: the item's name takes its own line and the mark box and Solve sit together under it, instead of Solve
+   dropping alone onto a line of its own at the left */
+@media (max-width:600px){
+  .gr-wi-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;padding:6px 0;border-bottom:1px solid var(--line)}
+  .gr-wi-list li > label{grid-column:1 / -1}
+  .gr-wi-list li > input{width:100%}
+  .gr-wi-list li > .gr-wi-over{grid-column:1 / -1}
+}
 /* UI polish pass, review: layout, spacing and contrast fixes found in the December 2026 review */
 /* UI polish pass, notes-companion: layout, spacing and contrast fixes found in the December 2026 review */
 /* UI polish pass, settings-global: layout, spacing and contrast fixes found in the December 2026 review */
