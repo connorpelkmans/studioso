@@ -99,6 +99,7 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [S1], se
     await page.click('.lec-foot [data-act="lec-tn"]'); await page.click('[data-act="lec-tn-slides"]');
     const files = await page.$$eval('.lec-tn-pop [data-act="lec-tn-open"] b', bs => bs.map(b => b.textContent));
     ok(files.includes("Membranes Slides.pdf") && await page.locator('.lec-tn-pop [data-act="lec-tn-up"]').count() === 1, "Write on Slides offers the course's slides, or to upload them: " + files.join(", "));
+    await page.waitForTimeout(500); await shot("tn-2b-pick");
     await page.click('[data-act="lec-tn-open"][data-id="S1"]'); await page.waitForSelector(".pdr-recbar", {timeout: 6000});
     await page.waitForFunction(() => { const R = window.SBPRO.reader(); return R && R.doc && R.pages && R.pages[0] && R.pages[0].done; }, null, {timeout: 10000}).catch(() => {});
     await page.waitForTimeout(600);

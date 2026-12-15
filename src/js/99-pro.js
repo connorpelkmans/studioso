@@ -6469,7 +6469,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-sn{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
 .pdr-sn-l{white-space:nowrap}
 .pdr-sn textarea{flex:1;min-width:0;resize:none;min-height:36px;max-height:120px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);font:inherit;line-height:1.35}
-@media (max-width:760px){.pdr-sn-l,.pdr-rec-x{display:none}.pdr-recbar{gap:6px;padding:6px 8px}.lec-foot .lec-x{display:none}}
+@media (max-width:760px){.pdr-sn-l{display:none}.pdr-recbar{gap:6px;padding:6px 8px;flex-wrap:wrap}.pdr-recbar>[data-act="lec-mark"]{margin-left:auto}.pdr-sn{order:9;flex:1 1 100%}.pdr-sn textarea{max-height:64px;min-height:34px}.lec-foot .lec-x{display:none}}
 .lec-live{display:grid;justify-items:center;gap:6px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .lec-state{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#C93439}
 .lec-live .lec-dot{animation:lecPulse 1.4s ease-in-out infinite}
