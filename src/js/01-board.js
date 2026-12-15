@@ -266,6 +266,9 @@ function leftInfo(t){
   const M = A ? A.ACC : null, p = progress(t).frac, fm = (Number(t.focusMin) || 0) / 60, said = saidOf(t);
   const r = M ? M.left({E: e, h: fm, p, said, lo: sp.lo, hi: sp.hi}) : {h: p === 0 && fm > 0 ? Math.max(e * 0.15, e - fm) : e * (1 - p), lo: 0, hi: 0, how: "est"};
   if (!M) { r.lo = r.h * 0.8; r.hi = r.h * 1.35; }
+  // Planned blocks that went by unanswered may have been worked on without being tracked (93-ledger.js): the low end of the
+  // range allows for it. The middle, which is what gets planned, doesn't move on a guess.
+  if (window.SBLEDGER && r.h > 0) { const u = SBLEDGER.unseen(t); if (u > 0) r.lo = Math.max(r.h * 0.25, Math.min(r.lo, r.h) - u); }
   // Automatic AI's reading of what's left, kept inside a sensible band (your own check-in answer comes first)
   if (!said && autoPlanOn() && t.aiLeft && t.aiLeft.sig === leftSig(t)) {
     const h = Math.max(r.lo * 0.6, Math.min(t.aiLeft.h, Math.max(e * 1.5, r.hi * 1.2))), k = r.h > 0 ? h / r.h : 1;
@@ -513,6 +516,20 @@ function computeFocus(){
   const F = computeFocusNow();
   FOCUS_FOR = {F, rev, st, min};
   return F;
+}
+// The plan as it would be with one task changed: what leads, what gets time today and how much. A check-in is only asked when its
+// answer would change this (93-ledger.js). Nothing is saved, and the plan in use is put back. No arguments: the plan as it is.
+function planIf(id, after){
+  const keepF = FOCUS, keepFor = FOCUS_FOR, real = id ? state.tasks[id] : null;
+  let top = null; try { top = localStorage.getItem(TOP_LS); } catch (e) {}
+  try {
+    if (id) state.tasks[id] = after;
+    const F = id ? computeFocusNow() : computeFocus(), alloc = {};
+    F.ranked.forEach(x => { if (x.alloc > 0) alloc[x.t.id] = x.alloc; });
+    return {lead: nuLead(F), today: Object.keys(alloc).sort().join("|"), moved: F.ranked.some(x => x.moved > 0.05), alloc};
+  } finally {
+    if (id) { state.tasks[id] = real; FOCUS = keepF; FOCUS_FOR = keepFor; try { if (top == null) localStorage.removeItem(TOP_LS); else localStorage.setItem(TOP_LS, top); } catch (e) {} }
+  }
 }
 // Do This Next shouldn't flip between two close calls from one day to the next: that reads as the app changing its mind, and work
 // started yesterday gets left half done. Yesterday's top pick, still open with work left, stays on top today unless the new one
@@ -1036,6 +1053,8 @@ const eodLink = label => `<button type="button" class="link-btn dtl-eod" data-ac
     const hx = F && F.info ? F.info[heroId] : null, want = hx && hx.alloc > 0 ? Math.round(hx.alloc * 60) : focusMinsFor(heroId);
     if (hx && hx.t) items.push({k: "tk", s: nowMin, e: Math.min(sd.end, nowMin + Math.max(5, want)), t: hx.t});
   }
+  // Blocks that have passed stay where they were planned, with what happened to them (93-ledger.js)
+  if (items.length && window.SBLEDGER) { try { SBLEDGER.pastBlocks(sd).forEach(x => { if (!items.some(y => y.s < x.e && y.e > x.s)) items.push(x); }); } catch (e) { console.warn("check-in", e); } }
   if (!items.length) return "";
   // The short breaks between one task's back-to-back sessions are not shown: those sessions read as one card
   items.sort((p, q) => p.s - q.s || p.e - q.e);
@@ -1066,6 +1085,7 @@ const eodLink = label => `<button type="button" class="link-btn dtl-eod" data-ac
     // data-s/data-e: each card's times, so a block dragged along the strip (01-plan-move.js) knows the time under it
     // the day's last free block says when the day ends, as a link to change it (Schedule Settings > Study Time): 11 PM until it's set
     if (x.k === "fr") return `<div class="dtl-c fr${past ? " past" : ""}" data-s="${x.s}" data-e="${x.e}" style="--m:${x.e - x.s}"${at}><span>Free</span><b>${esc(when)}</b>${x.e === dayE && !past ? eodLink(`Day ends ${atT(dayE)}`) : ""}</div>`;
+    if (x.k === "pb") return SBLEDGER.pastCard(x, {when, at, date: sd.date});
     if (x.k === "ev") return `<div class="${cls.trim()} ev" data-s="${x.s}" data-e="${x.e}" style="--c:${esc(x.color)};--m:${x.e - x.s}"${at}><span class="dtl-t">${dtlWhen(when)}</span><b class="dtl-n">${esc(x.title)}</b><span class="dtl-s">${esc(x.label)}${x.where ? " · " + esc(x.where) : ""}</span>${x.cid && window.SBMOMENT ? SBMOMENT.classBtn(x.cid, x.st, x.s, x.e, nowM) : ""}</div>`;
     const hero = x.t.id === heroId;
     // A study block still to come can be moved: dragged along the strip, or with its Move To… menu (01-plan-move.js)

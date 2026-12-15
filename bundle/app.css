@@ -7471,6 +7471,27 @@ body:has(.acc-chip:not([hidden])) #toast.show{width:min(620px,calc(100vw - 24px)
 /* while a question is up, the page can scroll its last row out from under it (the plan's footer buttons sit right where it does) */
 body:has(.acc-chip:not([hidden])){padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 @media (min-width:980px){body:has(.acc-chip:not([hidden])){padding-bottom:120px}}
+/* Planned vs Happened (93-ledger.js) */
+/* the "Did you get to …?" chip: three answers side by side */
+.led-opts{display:flex;flex-wrap:wrap;gap:6px}
+.led-opts .acc-opt{display:inline-flex;align-items:baseline;gap:6px}
+/* a passed block on the day strip, where it was planned, with what happened to it */
+.dtl-c.pb{cursor:pointer;background:color-mix(in srgb,var(--c) 8%,var(--surface));border-color:color-mix(in srgb,var(--c) 30%,var(--line))}
+.dtl-c.pb .dtl-t{color:color-mix(in srgb,var(--c) 50%,var(--ink))}
+.dtl-c.pb .pb-st{overflow:hidden;text-overflow:ellipsis}
+.dtl-c.pb.pb-yes .pb-st::before{content:"\2713\00a0"}
+/* one still waiting for an answer is a little clearer than the rest of the past, and dashed like an open question */
+.dtl-c.past.pb.pb-ask{opacity:.8;border-style:dashed}
+.dtl-c.pb.pb-ask .pb-st{color:var(--accent)}
+html[data-hc="1"] .dtl-c.pb{background:var(--surface)}
+html[data-hc="1"] .dtl-c.pb.pb-ask{opacity:1}
+/* Do This Next, for a task that keeps slipping: another way in */
+.nu-stuck{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--c,var(--accent)) 9%,var(--surface));font-size:.84rem}
+.nu-stuck .ns-t{flex:1 1 14rem;font-weight:600}
+.nu-stuck .ns-acts{display:flex;flex-wrap:wrap;gap:6px}
+@media (max-width:720px){#view .next-up .nu-body > .nu-stuck{grid-column:1 / -1}.nu-stuck .ns-acts .btn{flex:1 1 auto}}
+/* Wrap Up Today: the blocks planned today that nobody answered */
+.wu-pl .wu-li .mini{display:block}
 /* ===== module: 97-notecards.css ===== */
 /* Notes to Flashcards */
 .nc-sheet [hidden]{display:none!important}
