@@ -107502,6 +107502,8 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
   .pdr-sheet.pdr-deck > .pdr-bar .pdr-split > .pdr-dl-more{border-radius:10px}
   .pdr-sheet.pdr-deck > .pdr-bar :is(.icon-btn,.btn){min-height:36px;height:36px}
   .pdr-sheet.pdr-deck .pdr-bar-deckv{position:static;transform:none;margin-left:auto}
+  .pdr-sheet.pdr-deck .pdr-bar > .pdr-modes + .spacer{display:none}
+  .pdr-sheet.pdr-deck .pdr-bar > .pdr-out{margin-left:6px}
   .pdr-sheet.pdr-deck .pdr-bar-deckv .pdr-at{width:36px;height:36px;min-height:36px;padding:0;justify-content:center;border:1px solid var(--line);border-radius:10px}
   .pdr-sheet.pdr-deck .pdr-bar-deckv .pdr-at span{display:none}
   .pdr-sheet.pdr-deck > :is(#inkBar,#pdrAnnoSub,.pde-bar){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:3px 10px;min-height:0}
