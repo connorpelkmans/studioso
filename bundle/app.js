@@ -107413,10 +107413,13 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-at[data-id="cm"],.pdr-at[data-id="add"],.pdr-at-sp + .pdr-at{position:relative}
 .pdr-anno-sub{display:flex;align-items:center;gap:12px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--surface);flex:none;flex-wrap:wrap}
 .pdr-anno-sub[hidden]{display:none}
+/* the chosen tool's options sit centred under the top bar */
+.pdr-sheet.pdr-deck > :is(#inkBar,#pdrAnnoSub),.pdr-sheet.pdr-deck > .pde-bar,.pdr-sheet.pdr-deck > .pde-bar > .pde-sub{justify-content:safe center}
 .pdr-sheet.pdr-noprev > .pdr-strip{display:none}
 .pdr-deckv{display:contents}
 .pdr-bar-deckv{display:none}
 .pdr-bar-deckv .pdr-at-sp{display:none}
+@media (min-width:1100px){.pdr-sheet.pdr-deck > .pdr-bar{position:relative}.pdr-sheet.pdr-deck .pdr-bar-deckv{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}}
 .pdr-sheet.pdr-full > .sheet-head{display:none}
 @media (max-width:760px) and (min-height:501px){.pdr-sheet.pdr-full > .pdr-bar{display:none}}
 @media (min-width:761px),(max-height:500px){
