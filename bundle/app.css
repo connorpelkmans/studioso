@@ -955,13 +955,11 @@ dialog{border-radius:18px;background:var(--surface);color:var(--ink);box-shadow:
 dialog::backdrop{background:rgba(6,15,36,.55)}
 #askDlg{width:min(420px,calc(100% - 32px));margin:auto}
 #askDlg .sheet-foot{display:flex;gap:8px}
-/* Phones: a question with three answers stacks them full width, the main answer on top, then the other choice, then Cancel
-   (three side by side don't fit, and wrapped they put the main answer alone on a second line) */
-@media (max-width:639px){
-  #askDlg .sheet-foot:has(#askAlt){flex-direction:column-reverse;align-items:stretch;gap:8px}
-  #askDlg .sheet-foot:has(#askAlt) > .spacer{display:none}
-  #askDlg .sheet-foot:has(#askAlt) > .btn{width:100%;margin:0;justify-content:center;white-space:normal}
-}
+/* A question with three answers stacks them full width, the main answer on top, then the other choice, then Cancel, on every
+   screen (the box is 420px wide at most: three side by side don't fit, and wrapped they put the main answer alone on a second line) */
+#askDlg .sheet-foot:has(#askAlt){flex-direction:column-reverse;align-items:stretch;gap:8px}
+#askDlg .sheet-foot:has(#askAlt) > .spacer{display:none}
+#askDlg .sheet-foot:has(#askAlt) > .btn{width:100%;margin:0;justify-content:center;white-space:normal}
 .sheet-head{border-bottom:1px solid var(--line);padding-bottom:12px}
 .sheet-body{padding-top:14px}
 /* Advanced settings drawer */
@@ -2836,7 +2834,9 @@ html.board-max .nb-main{display:flex;flex-direction:column;min-height:0;padding:
 html.board-max .nb-scroll{flex:1;height:auto!important;min-height:0}
 html.board-max .env{max-height:none}
 /* full screen, beside the board: as tall as the board, top and bottom level with it (not the page's height under the header) */
-@media (min-width:701px){html.board-max .nb-wrap > .env:not(.closed){align-self:stretch;height:auto!important;margin-top:0!important}}
+@media (min-width:701px){html.board-max .nb-wrap > .env:not(.closed){align-self:stretch;margin-top:0!important}
+  /* (not while it folds or unfolds: an !important height would hold it still) */
+  html.board-max .nb-wrap > .env:not(.closed):not([data-morph]){height:auto!important}}
 html.board-max .wb-host{height:auto!important;min-height:0}
 html.board-max .wb-stage{border-radius:0;padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
 @media (max-width:700px){
@@ -5936,20 +5936,26 @@ html[data-motion="static"] .skin-loading .sl-spin{animation:sl-pulse 1.4s ease-i
 @media (max-width:639px){body.cp-on .wrap{padding-bottom:170px}}
 /* Tablets and computers: room under the last row for the companion (--cp-pad, set where it stands) */
 @media (min-width:640px){body.cp-on .wrap{padding-bottom:max(120px,var(--cp-pad,0px))}}
-.cp-front .cp-breathe{animation:cpBreathe 3.6s ease-in-out infinite}
-.cp-front .cp.cp-float .cp-breathe{animation:cpFloat 3.4s ease-in-out infinite}
+.cp-front .cp-breathe>.cp-svg>.cp-rig{animation:cpBreathe 3.6s ease-in-out infinite}
+.cp-front .cp.cp-float .cp-breathe>.cp-svg>.cp-rig{animation:cpFloat 3.4s ease-in-out infinite}
 .cp-front .cp.cp-float .cp-shadow{animation:cpShadow 3.4s ease-in-out infinite}
-.cp-front .cp.cp-doze .cp-breathe{animation-duration:5.2s}
-.cp-front.cp-still .cp-breathe,.cp-front.cp-still .cp-shadow{animation:none!important}
+.cp-front .cp.cp-doze .cp-breathe>.cp-svg>.cp-rig{animation-duration:5.2s}
+.cp-front.cp-still .cp-breathe>.cp-svg>.cp-rig,.cp-front.cp-still .cp-shadow{animation:none!important}
 .cp-front.cp-paused *{animation-play-state:paused!important}
 html.cp-hover{cursor:pointer}
 /* Drag and drop: lifted while carried (swaying with the way it's carried), then it plops down where it's let go */
 .cp-front .cp.cp-drag{translate:0 -14px;scale:1.06;rotate:var(--cp-tilt,0deg);transition:translate var(--mo-2) ease-out,scale var(--mo-2) ease-out,rotate var(--mo-1) linear;z-index:2}
 .cp-front .cp.cp-drag .cp-shadow{translate:0 10px;scale:.7;opacity:.55;transition:translate var(--mo-2) var(--mo-ease),scale var(--mo-2) var(--mo-ease),opacity var(--mo-2) var(--mo-ease)}
-.cp-front .cp.cp-drag .cp-breathe{animation-play-state:paused}
+.cp-front .cp.cp-drag .cp-breathe>.cp-svg>.cp-rig{animation-play-state:paused}
 .cp-front .cp.cp-plop{transition:opacity var(--mo-3) ease}
 html.cp-grabbing,html.cp-grabbing *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
-.cp-move,.cp-breathe{position:absolute;inset:0;display:block;transform-origin:50% 93%;will-change:transform}
+.cp-move,.cp-breathe{position:absolute;inset:0;display:block;transform-origin:50% 93%}
+.cp-move{will-change:transform}
+/* The breathing and floating move the drawing inside its SVG (.cp-rig), not the box around it. On the box they ran on the compositor,
+   which scales a picture of the companion taken once: fine stripes and dots (candy-cane specs, a garland's berries, lights) smeared
+   and went dim or pink, then snapped back sharp whenever the picture was retaken (the eyes following the mouse, a blink), so the
+   accessories seemed to change brightness as the mouse moved. Drawn inside the SVG, every frame is drawn fresh at its real size */
+.cp-svg>.cp-rig{transform-box:view-box;transform-origin:50% 93%}
 .cp-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
 .cp-shadow{position:absolute;left:24%;right:24%;bottom:4%;height:7%;border-radius:50%;background:radial-gradient(closest-side,rgba(28,20,40,.26),rgba(28,20,40,0));display:block}
 .cp-float .cp-shadow,.cp-prev.cp-float .cp-shadow{left:32%;right:32%;bottom:2%;opacity:.7}
@@ -6029,7 +6035,7 @@ span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height
 .cp-front.cp-still .cp-bubble{animation:none!important;transition:opacity var(--mo-3) var(--mo-ease)!important}
 .cp-front.cp-still .cp-bubble.on{transform:none}
 @media (prefers-reduced-motion:reduce){.cp-bubble{transition:opacity var(--mo-3) var(--mo-ease)}.cp-bubble,.cp-bubble.on{transform:none;animation:none}}
-.cp-still .cp-breathe{animation:none!important}
+.cp-still .cp-breathe>.cp-svg>.cp-rig{animation:none!important}
 .cp-still .cp-move{transform:none}
 /* Picker (sheet and Style Shop tab) */
 .cp-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -6049,9 +6055,9 @@ span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height
 .cp-tile-t b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cp-kind{font:600 .78rem var(--display);color:var(--muted)}
 .cp-prev{position:relative;display:block;width:var(--px);height:var(--px);border-radius:14px;background:radial-gradient(70% 55% at 50% 60%,color-mix(in srgb,var(--cp-wear,var(--accent)) 14%,transparent),transparent 70%)}
-.cp-prev .cp-breathe{animation:cpBreathe 3.6s ease-in-out infinite}
-.cp-prev.cp-float .cp-breathe{animation:cpFloat 3.4s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){.cp-prev .cp-breathe{animation:none!important}}
+.cp-prev .cp-breathe>.cp-svg>.cp-rig,.cp-prev .cp-breathe:has(>.cp-stage-img){animation:cpBreathe 3.6s ease-in-out infinite}
+.cp-prev.cp-float .cp-breathe>.cp-svg>.cp-rig,.cp-prev.cp-float .cp-breathe:has(>.cp-stage-img){animation:cpFloat 3.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.cp-prev .cp-breathe>.cp-svg>.cp-rig,.cp-prev .cp-breathe{animation:none!important}}
 .cp-tile.locked .cp-prev{opacity:.9}
 .cp-name{display:grid;gap:6px;font-weight:600}
 .cp-name-row{display:flex;gap:8px}
@@ -10505,9 +10511,9 @@ html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
   html.ph-lock #view .cpt3-fly svg.ai-ic-orig{display:none}
   /* the copy of the live companion inside the circle: drawn and hovering just like the live one */
   html.ph-lock #view .cpt3-fly .cp-copy{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-  html.ph-lock #view .cpt3-fly .cp-copy .cp-breathe{animation:cpBreathe 3.6s ease-in-out infinite}
-  html.ph-lock #view .cpt3-fly .cp-copy.cp-float .cp-breathe{animation:cpFloat 3.4s ease-in-out infinite}
-  html.ph-lock #view .cpt3-fly .cp-copy.cp-doze .cp-breathe{animation-duration:5.2s}
+  html.ph-lock #view .cpt3-fly .cp-copy .cp-breathe>.cp-svg>.cp-rig{animation:cpBreathe 3.6s ease-in-out infinite}
+  html.ph-lock #view .cpt3-fly .cp-copy.cp-float .cp-breathe>.cp-svg>.cp-rig{animation:cpFloat 3.4s ease-in-out infinite}
+  html.ph-lock #view .cpt3-fly .cp-copy.cp-doze .cp-breathe>.cp-svg>.cp-rig{animation-duration:5.2s}
   html.ph-lock #view .cpt3-fly .cp-copy svg{width:100%;height:100%;overflow:visible}
   /* opening back out: the card, the chat below it and the circle all on one soft curve */
   html.ph-lock.cpt-unfold #view .cpt-head.cpt3{transition:height .52s cubic-bezier(.45,0,.2,1)}
@@ -13243,7 +13249,7 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .pr-stage.pr-day .pr-hero,.pr-stage.pr-day .pr-hero.btn,.pr-stage.pr-day .pr-card .pr-hero.btn:hover{background:var(--pc-grad) border-box no-repeat;color:var(--pc-ink);border-color:transparent}
 
 /* ---------- Rehearse (from the task): remote and friend side by side, booking, since your last run, the free peek ---------- */
-.pr-card-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pr-card-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pr-card-pair.one{grid-template-columns:1fr}
 .pr-card-pair .btn{min-width:0;white-space:normal;line-height:1.25;text-align:center;justify-content:center;padding-top:8px;padding-bottom:8px}
 @media (max-width:360px){.pr-card-pair{grid-template-columns:1fr}}
 .pr-book{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}
