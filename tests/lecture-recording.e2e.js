@@ -62,6 +62,32 @@ function fakeSpeaker(mode){
   }
   window.SpeechRecognition = window.webkitSpeechRecognition = FakeSR;
 }
+// Chrome's newer speech features, as a fake: on-device recognition (available/install, processLocally), word boosting
+// (SpeechRecognitionPhrase, phrases) and a microphone it can't get. Sessions of 3 s, each ending by itself. Every session's settings
+// are kept in __SR.runs; whether it was started straight from onend in __SR.sync.
+function fakeChrome(o){
+  window.__SR = {starts: 0, sync: 0, runs: [], installs: 0};
+  let local = o.avail, inEnd = false;
+  window.SpeechRecognitionPhrase = class { constructor(phrase, boost){ if (typeof phrase !== "string") throw new TypeError("phrase"); this.phrase = phrase; this.boost = boost; } };
+  class FakeSR {
+    constructor(){ this.processLocally = false; this.phrases = []; }
+    static available(q){ return Promise.resolve(q && q.processLocally ? local : "available"); }
+    static install(q){ window.__SR.installs++; return new Promise(r => setTimeout(() => { local = "available"; r(true); }, 300)); }
+    start(){ if (this.on) throw new DOMException("already started", "InvalidStateError"); this.on = true; const S = window.__SR; S.starts++; if (inEnd) S.sync++;
+      const run = {local: !!this.processLocally, phrases: (this.phrases || []).map(p => p.phrase)}; S.runs.push(run);
+      setTimeout(() => this.onstart && this.onstart(), 0);
+      const err = o.captureErr ? "audio-capture" : run.local && o.localErr && !S.localErred ? (S.localErred = true, o.localErr) : run.phrases.length && o.phrasesErr && !S.phrasesErred ? (S.phrasesErred = true, "phrases-not-supported") : "";
+      if (err) { setTimeout(() => { if (!this.on) return; this.on = false; this.onerror && this.onerror({error: err}); this.end(); }, 200); return; }
+      let k = 0; this.iv = setInterval(() => { if (!this.on) return; k++;
+        const r = [{transcript: "word " + k, confidence: 0.9}]; r.isFinal = true; this.onresult && this.onresult({resultIndex: k - 1, results: Object.assign([], {[k - 1]: r})});
+        if (k >= 6) { clearInterval(this.iv); this.on = false; this.end(); } }, 500);
+    }
+    end(){ inEnd = true; try { this.onend && this.onend(); } finally { inEnd = false; } }
+    stop(){ if (!this.on) return; this.on = false; clearInterval(this.iv); setTimeout(() => this.end(), 30); }
+    abort(){ this.stop(); }
+  }
+  window.SpeechRecognition = window.webkitSpeechRecognition = FakeSR;
+}
 const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], settings: {capacity: 15}, courses: [{id: "c1", name: "Nursing", code: "NUR 210", color: "#3B6FE0"}]};
 
 (async () => {
@@ -143,6 +169,47 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], sett
       ok(!e3.length, "no page errors: " + e3.join(" | "));
       await c3.close();
     }
+
+    /* 5. Chrome's newer features, used only where it has them; phones that can't caption and record at once */
+    const SLIDES = "Membrane Transport\nSodium Potassium Pump\nThe Sodium Potassium Pump moves three sodium ions out\nFacilitated Diffusion\nFacilitated Diffusion uses channel proteins\nOsmosis and Tonicity\nOsmosis moves water toward solute";
+    const run5 = async (o, secs, then) => {
+      const c5 = await browser.newContext({viewport: {width: 1200, height: 900}, permissions: ["microphone"], serviceWorkers: "block"});
+      const seed = Object.assign({}, SEED, {files: [{id: "F1", name: "Week 3 Slides.txt", courseId: "c1", folderId: "", kind: "file", taskIds: [], desc: "", url: "", created: 1, updated: 2, revs: [{assetId: "u/test/w3.txt", size: SLIDES.length, type: "text/plain", at: 1, name: "Week 3 Slides.txt"}]}]});
+      await c5.addInitScript(([seed, txt]) => { window.__SB_TEST = true; if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); }
+        const q = indexedDB.open("studyboard-files", 1); q.onupgradeneeded = () => q.result.createObjectStore("f");
+        q.onsuccess = () => { const b = new Blob([txt], {type: "text/plain"}); q.result.transaction("f", "readwrite").objectStore("f").put({blob: b, size: b.size, type: b.type, at: Date.now()}, "u/test/w3.txt"); }; }, [seed, SLIDES]);
+      await c5.addInitScript(fakeChrome, o);
+      const p5 = await c5.newPage(), e5 = []; p5.on("pageerror", e => e5.push(e.message));
+      await p5.goto(base); await p5.waitForTimeout(900);
+      const openRec = async () => { await p5.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-open"; b.dataset.course = "c1"; document.body.appendChild(b); b.click(); b.remove(); }); await p5.waitForSelector('[data-act="lec-start"]', {timeout: 8000}); };
+      await openRec(); await p5.check("#lecCap"); await p5.click('[data-act="lec-start"]');
+      await p5.waitForTimeout(secs * 1000);
+      const out = await p5.evaluate(() => { const R = window.__sbProStudy.rec(); return {S: window.__SR, captions: !!R.captions, clash: R.capClash || "", pieces: R.pieces.length, toast: (document.querySelector("#toastMsg") || {}).textContent || "", flag: localStorage.getItem("studyboard:capClash")}; });
+      if (then) await then(p5, openRec, out);
+      ok(!e5.length, "no page errors: " + e5.join(" | ")); await c5.close(); return out;
+    };
+    // on-device: downloadable, asked for at Start; captions move on device at a restart once it's there
+    let o5 = await run5({avail: "downloadable"}, 12);
+    ok(o5.S.installs === 1 && !o5.S.runs[0].local && o5.S.runs.slice(-2).every(x => x.local), "on-device recognition is downloaded once and used from the next session: " + o5.S.runs.map(x => x.local ? "L" : "c").join(""));
+    ok(o5.S.sync >= 2 && o5.captions, "each session starts again straight from the last one's end, not after a timer (so a tab in the background isn't left without captions)");
+    ok(o5.S.runs.some(x => x.phrases.includes("Sodium Potassium Pump") && x.phrases.includes("Facilitated Diffusion")), "the course's slides boost their terms: " + JSON.stringify((o5.S.runs.find(x => x.phrases.length) || {}).phrases || []).slice(0, 200));
+    // on-device that fails, and boosting Chrome refuses: both off, captions go on
+    o5 = await run5({avail: "available", localErr: "language-not-supported", phrasesErr: true}, 14);
+    const lr = o5.S.runs.map(x => (x.local ? "L" : "c") + (x.phrases.length ? "p" : ""));
+    ok(o5.captions && o5.pieces > 4 && o5.S.runs.slice(-2).every(x => !x.local && !x.phrases.length), "on-device or boosting that fail are turned off and captions go on: " + lr.join(" "));
+    // this phone can't caption and record at once
+    o5 = await run5({captureErr: true}, 3, async (p5, openRec) => {
+      await p5.evaluate(() => { indexedDB.deleteDatabase("studyboard-lecture-drafts"); }); await p5.reload(); await p5.waitForTimeout(900);
+      await p5.evaluate(() => { const d = document.querySelector("dialog[open]"); if (d) d.close(); }); await openRec();
+      ok(!(await p5.isChecked("#lecCap")) && /took the microphone from the recording/.test(await p5.textContent(".lec-capwarn")), "next time on this device, captions start off and say why");
+    });
+    ok(o5.clash === "busy" && !o5.captions && o5.flag === "1" && /can't show live captions and record at the same time/.test(o5.toast), "a microphone the captions can't get: captions off, the recording goes on, and it says so: " + o5.toast);
+    // the recording's microphone muted by the speech service
+    o5 = await run5({avail: "no"}, 2, async p5 => {
+      await p5.evaluate(() => window.__sbProStudy.rec().stream.getAudioTracks()[0].dispatchEvent(new Event("mute"))); await p5.waitForTimeout(400);
+      const r = await p5.evaluate(() => { const R = window.__sbProStudy.rec(); return {clash: R.capClash, view: R.view, mr: R.mr && R.mr.state, captions: !!R.captions}; });
+      ok(r.clash === "muted" && r.view === "rec" && r.mr === "recording" && !r.captions, "the recording's microphone going quiet under captions: captions off, still recording " + JSON.stringify(r));
+    });
 
     /* 3. A class saved before this fix (live captions that stopped after a minute, all stamped at 0:59): Transcribe with AI from its
           More menu transcribes the whole recording again, with the times through it */

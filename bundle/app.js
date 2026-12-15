@@ -105622,7 +105622,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (free && !(typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft("lecture") > 0)) { if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("lecture", LEC_WHY); else proWhy(LEC_WHY); return; }
     if (!canRecord()) { toast("This browser can't record audio."); return; }
     const fixed = !!(cidIn && courseOf(cidIn)), cid = fixed ? cidIn : courseNow();
-    REC = {view: "setup", cid, fixed, title: titleFor(cid), captions: !!capsKind(), pieces: [], interim: "", marks: [], segs: [], chunks: [], typed: [], free};
+    REC = {view: "setup", cid, fixed, title: titleFor(cid), captions: !!capsKind() && !(capsKind() === "browser" && clashed()), pieces: [], interim: "", marks: [], segs: [], chunks: [], typed: [], free};
     sheet();
   }
   function sheet(){
@@ -105636,6 +105636,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     sbHaptic("lift");
     const c = $("#lecCourse"), cap = $("#lecCap");
     REC.cid = c ? c.value : REC.cid; REC.title = titleFor(REC.cid); REC.captions = !!(cap && cap.checked);
+    // on-device captions: checked (and the language asked for, if it can be downloaded) while the tap still counts as one
+    if (REC.captions && !aiCapsHere()) capLocal(true);
     try { if (window.SBGS) SBGS.mark("p_lec"); } catch (e) {}
     try { if (window.SBMOMENT) SBMOMENT.used("lecture"); } catch (e) {}
     // the free plan's free lecture is taken on the server before recording starts
@@ -105660,6 +105662,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     // the microphone taken away mid-class (another app, a call, the system): what was recorded is saved, and it says so,
     // instead of the clock running on over nothing (stopping it ourselves, in release(), doesn't fire "ended")
     stream.getAudioTracks().forEach(t => t.addEventListener("ended", () => micLost(stream)));
+    // the recording's microphone muted while live captions run: the speech service took it (see capClash)
+    stream.getAudioTracks().forEach(t => t.addEventListener("mute", () => { const R = REC; if (R && R.stream === stream && R.sr && !R.pauseAt) capClash(R, "muted"); }));
     const mime = pickMime(m => MediaRecorder.isTypeSupported(m)), bits = bitsFor(mime);
     Object.assign(REC, {stream, mime, err: "", view: "rec", t0: Date.now(), pausedMs: 0, pauseAt: 0, chunks: [], segs: [], pieces: [], marks: [], typed: [], segAt: [], cutAt: [], bytes: 0, cut: cutter(CUT_AS || mime), cutEnd: null, fallback: "", seg: null, capAt: null, feedQ: Promise.resolve()});
     REC.mk = () => new MediaRecorder(stream, mime ? {mimeType: mime, audioBitsPerSecond: bits} : {audioBitsPerSecond: bits});
@@ -105731,7 +105735,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
       REC.ac = new Ctx(); const src = REC.ac.createMediaStreamSource(REC.stream), an = REC.ac.createAnalyser(); an.fftSize = 512; src.connect(an);
       const buf = new Uint8Array(an.fftSize);
-      const loop = () => { if (!REC || !REC.ac) return; an.getByteTimeDomainData(buf); let pk = 0; for (const v of buf) pk = Math.max(pk, Math.abs(v - 128)); const el = document.querySelector(".lec-lvl i"), v = REC.pauseAt ? "0" : Math.min(1, pk / 70).toFixed(2); if (el && el.dataset.v !== v) { el.dataset.v = v; el.style.transform = `scaleX(${v})`; } REC.raf = setTimeout(loop, 100); };
+      const loop = () => { if (!REC || !REC.ac) return; an.getByteTimeDomainData(buf); let pk = 0; for (const v of buf) pk = Math.max(pk, Math.abs(v - 128)); clashWatch(pk); const el = document.querySelector(".lec-lvl i"), v = REC.pauseAt ? "0" : Math.min(1, pk / 70).toFixed(2); if (el && el.dataset.v !== v) { el.dataset.v = v; el.style.transform = `scaleX(${v})`; } REC.raf = setTimeout(loop, 100); };
       loop();
     } catch (e) {}
   }
@@ -105739,9 +105743,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (REC.aiCaps) { aiCapsOn(); return; }
     const S = SR(); if (!S || !REC.captions) return;
     try {
-      const r = new S(); r.continuous = true; r.interimResults = true; r.lang = navigator.language || "en-US";
+      const r = new S(); r.continuous = true; r.interimResults = true; r.lang = capLang();
+      const R0 = REC; capTermsSoon(R0); capPrep(r, R0);
       // each result's growth, kept by its place in this session (a session's results are numbered from 0 again): see capSplit
-      r.onstart = () => { r.grow = {}; r.t0 = r.heard = Date.now(); r.turning = false; };
+      r.onstart = () => { r.grow = {}; r.t0 = r.heard = Date.now(); r.turning = false; r.live = true; };
       r.onresult = ev => {
         let interim = "", fin = false; const now = elapsed(), G = r.grow || (r.grow = {}); r.heard = Date.now();
         for (let i = ev.resultIndex; i < ev.results.length; i++) {
@@ -105767,12 +105772,18 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       };
       r.onerror = e => {
         const k = e && e.error;
+        // on-device recognition or word boosting that this Chrome turns out not to support: off, and the next session goes on without
+        if (r.processLocally && (k === "language-not-supported" || k === "service-not-allowed" || k === "network")) { CAPLOC.st = "off"; return; }
+        if (k === "phrases-not-supported") { R.capNoPhrases = true; return; }
+        // the microphone is taken (by the recording, on phones that can't share it): captions give way to the recording
+        if (k === "audio-capture") { capClash(R, "busy"); return; }
         if (k === "not-allowed" || k === "service-not-allowed") { giveUp(); return; }
         if (k === "no-speech" || k === "aborted") return;
         const now = Date.now(); R.srFails = (R.srFails || []).filter(t => now - t < 120000).concat(now);
         if (R.srFails.length >= 6) giveUp();
       };
-      const again = (n) => { if (REC !== R || R.sr !== r || R.view !== "rec" || R.pauseAt || !R.captions) return;
+      const again = (n) => { if (REC !== R || R.sr !== r || R.view !== "rec" || R.pauseAt || !R.captions || r.live) return;
+        capPrep(r, R);
         try { r.start(); } catch (e) { if (n < 5) setTimeout(() => again(n + 1), 500 * (n + 1)); else giveUp(); } };
       // a session that ends (often with an error) before its last result was made final: what it had heard is kept, at the times
       // its words appeared, rather than lost with the session
@@ -105790,14 +105801,103 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         const now = Date.now(), age = now - r.t0;
         if (age >= CAPTURN.hard || (age >= CAPTURN.soft && now - r.heard >= CAPTURN.quiet)) turn();
       }, 200);
-      r.onend = () => { flush(); r.grow = {}; const planned = r.turning; r.t0 = 0; r.turning = false;
-        if (REC === R && R.sr === r && R.view === "rec" && !R.pauseAt && R.captions) setTimeout(() => again(0), planned ? 0 : 250); };
+      // Started again straight from onend, not after a timer: in a tab in the background (a student looking something up) Chrome
+      // slows timers to once a minute, which would leave captions off that long. If it can't start yet, timers try again, and
+      // coming back to the tab starts it if it's still off.
+      r.onend = () => { flush(); r.grow = {}; r.t0 = 0; r.turning = false; r.live = false;
+        if (REC === R && R.sr === r && R.view === "rec" && !R.pauseAt && R.captions) again(0); };
+      R.capKick = () => again(0);
       r.start(); REC.sr = r;
     } catch (e) { REC.captions = false; }
   }
   let CAP_MS = 30000, CUT_AS = "";
   // when a live caption session starts again by itself (see captionsOn): at a pause after soft ms, at hard ms whatever happens
   const CAPTURN = {soft: 40000, hard: 55000, quiet: 700};
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && REC && REC.view === "rec" && REC.sr && REC.capKick) REC.capKick(); });
+  /* Chrome's newer speech features, used only where this browser says it has them (checked each time, never assumed):
+     - On-device recognition (processLocally): no network, so no "network" cuts, and the audio stays on the device. Asked with
+       SpeechRecognition.available(); if the language can be downloaded, it's asked for once (at Start, not on cellular data or
+       Save-Data). Until it's there captions use the speech service as before, and move on device at a restart once it is. If it
+       fails (an error from it), it's off for this page and the speech service carries on.
+     - Word boosting (phrases): the class's own terms are favoured (from its slides and notes, else the course's latest files),
+       where SpeechRecognitionPhrase exists. If Chrome refuses them, captions go on without. */
+  const CAPLOC = {lang: "", st: "", at: 0, asked: false};
+  const capLang = () => navigator.language || "en-US";
+  async function capLocal(install){
+    const S = window.SpeechRecognition; if (!S || typeof S.available !== "function") return (CAPLOC.st = "no");
+    const lang = capLang(); if (CAPLOC.lang === lang && (CAPLOC.st === "available" || CAPLOC.st === "off" || CAPLOC.st === "no" || CAPLOC.st === "unavailable") && !install) return CAPLOC.st;
+    if (CAPLOC.lang === lang && CAPLOC.st === "off") return "off";
+    let st = "no"; try { st = String(await Promise.race([S.available({langs: [lang], processLocally: true}), new Promise(r => setTimeout(() => r("no"), 3000))])); } catch (e) { st = "no"; }
+    CAPLOC.lang = lang; CAPLOC.st = st; CAPLOC.at = Date.now();
+    const c = navigator.connection;
+    if (install && st === "downloadable" && !CAPLOC.asked && typeof S.install === "function" && !(c && (c.saveData || c.type === "cellular"))) {
+      CAPLOC.asked = true; try { Promise.resolve(S.install({langs: [lang], processLocally: true})).then(ok => { if (ok) CAPLOC.st = "available"; }, () => {}); } catch (e) {}
+    }
+    return CAPLOC.st;
+  }
+  // each session: on device when it's ready, the class's words when Chrome takes them
+  function capPrep(r, R){
+    if ("processLocally" in r) { try { r.processLocally = CAPLOC.st === "available" && CAPLOC.lang === r.lang; } catch (e) {} }
+    if ((CAPLOC.st === "downloadable" || CAPLOC.st === "downloading") && Date.now() - CAPLOC.at > 30000) capLocal(false);
+    const PH = window.SpeechRecognitionPhrase;
+    if (PH && "phrases" in r && R && !R.capNoPhrases && R.capTerms && R.capTerms.length) { try { r.phrases = R.capTerms.map(t => new PH(t, 2)); } catch (e) { R.capNoPhrases = true; try { r.phrases = []; } catch (x) {} } }
+    else if ("phrases" in r && R && R.capNoPhrases) { try { r.phrases = []; } catch (e) {} }
+    if (R) capTermsSoon(R);
+  }
+  // The words a class is likely to use: headings and terms from its slides and notes (named things in capitals count most)
+  const CAPSTOP = new Set(("the and for are was were but not you our its his her how why who all any can will a an of to in on at by or as is it be "+
+    "about above after again against along also among another around because before being below between both cannot could " +
+    "does doing down during each every first from further have having here into itself just last least more most much must next only other over " +
+    "same second should since some such than that their them then there these they third this those three through under until upon very what when " +
+    "where which while with within without would your yours chapter lecture slide slides page week class course figure table example examples using " +
+    "used note notes today review questions question answer answers").split(" "));
+  function capTerms(text, max){
+    max = max || 60; const cnt = new Map(), add = (k, w) => { const key = k.toLowerCase(), x = cnt.get(key) || {t: k, n: 0}; x.n += w; cnt.set(key, x); };
+    const stop = w => CAPSTOP.has(w.toLowerCase());
+    String(text || "").slice(0, 400000).split(/\n+/).forEach(line => {
+      const ws = line.match(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’-]*[A-Za-zÀ-ÿ0-9]/g) || []; if (!ws.length) return;
+      const head = ws.length <= 8 ? 2 : 1;
+      ws.forEach(w => { if (w.length >= 5 && !stop(w)) add(w, head); });
+      for (let i = 0; i < ws.length; i++) { let j = i; while (j < ws.length && /^[A-Z]/.test(ws[j]) && !stop(ws[j])) j++; if (j - i >= 2 && j - i <= 4) add(ws.slice(i, j).join(" "), 2 * head); if (j > i) i = j; }
+    });
+    return [...cnt.values()].filter(x => x.n >= 2).sort((a, b) => b.n * Math.min(12, b.t.length) - a.n * Math.min(12, a.t.length) || (a.t < b.t ? -1 : 1)).slice(0, max).map(x => x.t);
+  }
+  async function capTermsFor(R){
+    const ids = new Set(), texts = [];
+    try { const P = window.SBCLS && SBCLS.pending && SBCLS.pending(); if (P && P.cid === R.cid) { const I = SBCLS.itemsOf(P.cid, P.key); I.files.forEach(x => ids.add(x.id)); I.notes.forEach(n => texts.push(String(n.text || ""))); } } catch (e) {}
+    Object.keys(R.turns || {}).forEach(id => ids.add(id));
+    if (!ids.size && R.cid) Object.values(state.files).filter(f => f && f.courseId === R.cid && f.folderId !== "lectures" && !f.archived && f.kind !== "link" && /\.(pdf|pptx|docx|txt|md)$/i.test(String(f.name || ""))).sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, 2).forEach(f => ids.add(f.id));
+    for (const id of [...ids].slice(0, 4)) { try { if (window.SBFILETEXT) texts.push(String(await SBFILETEXT(id, 80000) || "")); } catch (e) {} }
+    return capTerms(texts.join("\n"));
+  }
+  // worked out once at the start, and again when a slide file is opened while recording (used from the next session on)
+  function capTermsSoon(R){
+    if (!window.SpeechRecognitionPhrase || !R || R.capNoPhrases) return;
+    const n = Object.keys(R.turns || {}).length; if (R.capTermsN === n && R.capTerms) return; R.capTermsN = n;
+    capTermsFor(R).then(t => { if (REC === R) R.capTerms = t; }, () => {});
+  }
+  /* Phones that can't caption and record at once (some Android phones): the speech service takes the microphone and the recording
+     goes silent, or the speech service can't get it. Captions give way at once so the recording is whole; AI captions take over
+     where they can (they work from the recording), else the review says to transcribe it. Kept for this device, so next time
+     captions start off with a note. */
+  const CLASH_LS = "studyboard:capClash";
+  const isAndroid = () => /Android/i.test(navigator.userAgent || "");
+  const clashed = () => { try { return localStorage.getItem(CLASH_LS) === "1"; } catch (e) { return false; } };
+  function capClash(R, how){
+    if (!R || REC !== R || R.capClash || R.view !== "rec") return;
+    R.capClash = how; try { localStorage.setItem(CLASH_LS, "1"); } catch (e) {}
+    const r = R.sr; R.sr = null; try { if (r) r.abort(); } catch (e) {}
+    if (canHear() && aiConsented(audioProv())) { R.aiCaps = true; aiCapsOn(); toast("This device can't show live captions and record at the same time, so captions now come from the recording, about 30 seconds behind. The recording is complete."); }
+    else { R.captions = false; R.capStop = elapsed(); toast("This device can't show live captions and record at the same time, so captions are off. The recording goes on and is complete: transcribe it after class."); }
+    paintCaps();
+  }
+  // the level meter's reading: all zeros (not quiet, nothing at all) for 4 seconds while captions run, on Android, after sound was heard
+  function clashWatch(pk){
+    const R = REC; if (!R || R.view !== "rec" || R.pauseAt) return;
+    if (pk > 0) { R.zeroAt = 0; R.heardAny = true; return; }
+    if (!isAndroid() || !R.sr || !R.heardAny) return;
+    const now = Date.now(); if (!R.zeroAt) R.zeroAt = now; else if (now - R.zeroAt >= 4000) capClash(R, "silent");
+  }
   function aiCapsOn(){
     const R = REC; if (!R || !R.stream || R.capRec) return;
     R.capQ = R.capQ || []; R.capBusy = R.capBusy || 0; R.capPend = R.capPend || 0; R.capMiss = R.capMiss || 0; R.capAbort = R.capAbort || new AbortController();
@@ -105881,7 +105981,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     REC.text = joinTranscript(REC.pieces, REC.marks); REC.by = REC.text ? (REC.aiCaps && !REC.capMiss && !REC.capPend ? "ai" : "live") : "";
     REC.tp = REC.pieces.map(p => ({t: p.t, s: p.s})); REC.tpLive = !REC.aiCaps;
     if (REC.aiCaps && REC.capMiss) toast("A few seconds of captions were missed. Transcribe with AI to fill them in.");
-    else if (REC.capStop && REC.text) toast(`Live captions stopped at ${clock(REC.capStop)}; the recording has the whole class.${canHear() ? " Transcribe with AI for all of it." : ""}`);
+    else if (REC.capStop && REC.text && !REC.capClash) toast(`Live captions stopped at ${clock(REC.capStop)}; the recording has the whole class.${canHear() ? " Transcribe with AI for all of it." : ""}`);
     REC.view = "review"; D.meta(draftMeta(REC)); REC.keep = canKeep();
     pill(); sheet();
     // transcribed by itself when an AI that can listen is set up (and was agreed to): no empty box to fill in
@@ -106122,7 +106222,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (REC.view === "setup") {
       const fc = REC.fixed && courseOf(REC.cid);
       b.innerHTML = `${err}${fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b>. You'll name the class when you stop.</p>` : courseSel()}
-        ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
+        ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}${capsKind() === "browser" && clashed() ? `<span class="mini lec-capwarn">Off on this device: last time, live captions took the microphone from the recording. The recording is what counts; transcribe it after class.</span>` : capsKind() === "browser" && isAndroid() ? `<span class="mini lec-capwarn">Some Android phones can't caption and record at once. If yours can't, captions switch off and the recording goes on.</span>` : ""}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
         ${REC.free ? `<p class="lec-free mini" role="note">${REC.counted ? `<b>This is your free class.</b> The next one comes ${esc(PLAN.runsBack("lecture"))}.` : `<b>Recording uses your free class.</b> ${esc(PLAN.freeLabel("lecture", {as: "line"}))}`} Pro captures every class. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
         <p class="mini">Ask your instructor before you record a class. The microphone is on only while you record, and you can keep using Studyboard: close this window and a Recording button stays on screen.</p>`;
       f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary lec-go" data-act="lec-start"><i class="lec-dot" aria-hidden="true"></i>Start Recording</button>`;
@@ -106732,7 +106832,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const MIC = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
   P.addFeature({id: "lecture", name: "Capture This Class", where: "On a class in Today's Plan or a course's Classes: record it, or add photos or slides, then get a summary, study notes, cards and exam prep", act: "lec-open", icon: MIC});
   Object.assign(P, {openRecorder: open});
-  Object.assign(window.__sbProStudy || {}, {lecBk: BKT, rec: () => REC, lecture: {capSplit, capTurn: CAPTURN, joinTranscript, studyNoteText, pickMime, clock, cutter, cutAll}});
+  Object.assign(window.__sbProStudy || {}, {lecBk: BKT, rec: () => REC, lecture: {capSplit, capTurn: CAPTURN, capTerms, capLocal: () => CAPLOC, joinTranscript, studyNoteText, pickMime, clock, cutter, cutAll}});
 
   const css = document.createElement("style");
   css.textContent = `
@@ -106742,6 +106842,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .lec-go .lec-dot{background:#fff}
 .lec-tg{display:flex;gap:10px;align-items:flex-start}
 .lec-tg>span{display:grid;gap:2px}
+.lec-capwarn{color:var(--warn)}
 .lec-live{display:grid;justify-items:center;gap:6px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .lec-state{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#C93439}
 .lec-live .lec-dot{animation:lecPulse 1.4s ease-in-out infinite}
@@ -120920,7 +121021,7 @@ var SBCLS = null;
   document.addEventListener("submit", e => { const f = e.target; if (!f || !f.matches || !f.matches("form[data-cls-rename]")) return; e.preventDefault(); if (OPEN) nameSave(OPEN.cid, OPEN.key, f.querySelector("input").value); });
   // Escape in the name box cancels the rename, not the whole class page
   document.addEventListener("keydown", e => { if (e.key !== "Escape" || !e.target || e.target.id !== "clsNameIn" || !OPEN) return; e.preventDefault(); e.stopPropagation(); OPEN.edit = false; redraw(); const b = dlg.querySelector('[data-act="cls-name"]'); if (b) b.focus(); }, true);
-  SBCLS = window.SBCLS = {dirOf, classesOf, classOf, itemsOf, termOf, endOf, overOf, listHtml, looseRecs, folderHtml, lecFolders, uploadTo, occRows, open: openClass, recKeyOf};
+  SBCLS = window.SBCLS = {dirOf, classesOf, classOf, itemsOf, termOf, endOf, overOf, listHtml, looseRecs, folderHtml, lecFolders, uploadTo, occRows, open: openClass, recKeyOf, pending: () => PEND && Date.now() - PEND.at < 6 * 36e5 ? {cid: PEND.cid, key: PEND.key} : null};
 })();
 /* ===== module: 99-replay.js: Lecture Replay, notes and transcript linked to the recording ===== */
 /* Lecture Replay (Pro, like Record a Lecture). A saved lecture's recording plays from any moment: tap a transcript paragraph, a ★ mark,
