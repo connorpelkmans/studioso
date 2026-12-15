@@ -24,7 +24,7 @@ var SBLNOTES = null;
     hr: '<path d="M4 12h16"/>', draw: '<path d="M4 20c4-1 5-4 8-8s5-6 8-8"/><path d="M15 5l4 4"/>', photo: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M8 6l1.5-2h5L16 6"/><circle cx="12" cy="13" r="3.5"/>',
     star: '<path d="M12 4l2.4 5 5.6.6-4.2 3.8 1.2 5.6L12 16.3 7 19l1.2-5.6L4 9.6 9.6 9z"/>', clear: '<path d="M6 19h8M9 5l6 14M5 5h14M17 15l4 4M21 15l-4 4"/>', callout: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10h10M7 14h6"/>',
     pen: '<path d="M4 20l4-1 11-11-3-3L5 16z"/>', marker: '<path d="M9 15l-4 4h6M8 14l7-9 4 4-9 7z"/>', line: '<path d="M5 19L19 5"/>', arrow: '<path d="M5 19L19 5M10 5h9v9"/>', box: '<rect x="4" y="6" width="16" height="12" rx="1"/>', oval: '<ellipse cx="12" cy="12" rx="8" ry="6"/>',
-    erase: '<path d="M8 20h12M5 15l8-8 6 6-5 5H9z"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', pause: '<path d="M8 5v14M16 5v14"/>'
+    erase: '<path d="M8 20h12M5 15l8-8 6 6-5 5H9z"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M7 5l12 7-12 7z"/>'
   };
   const COLORS = [["", "Automatic", ""], ["red", "Red", "#C62828"], ["orange", "Orange", "#C25E00"], ["green", "Green", "#1E7D44"], ["blue", "Blue", "#1F5FC4"], ["purple", "Purple", "#7440B8"], ["gray", "Gray", "#6B7280"]];
   const HLS = [["", "None", ""], ["yellow", "Yellow", "#FFF0A0"], ["green", "Green", "#C8F2CF"], ["blue", "Blue", "#CFE6FF"], ["pink", "Pink", "#FFD6E7"], ["orange", "Orange", "#FFE0BF"]];
@@ -121,7 +121,7 @@ var SBLNOTES = null;
   function recHtml(){
     const A = PG.api; if (!A || (A.live && !A.live())) return "";
     return `<div class="ln-rec" role="group" aria-label="Recording"><span class="ln-dot${A.paused() ? " paused" : ""}" aria-hidden="true"></span><b id="lnClock">${clk(A.elapsed())}</b><span class="mini" id="lnRecSt">${A.paused() ? "Paused" : "Recording"}</span>
-      <span class="spacer"></span><button type="button" class="btn small ln-mkbtn" data-act="ln-mark" aria-label="Mark this moment" title="Mark this moment of the lecture">${ico(IC.star)}<span>Mark</span></button><button type="button" class="btn small" data-act="ln-pause">${ico(IC.pause)}<span>${A.paused() ? "Resume" : "Pause"}</span></button><button type="button" class="btn small" data-act="ln-back">${ico(IC.mic)}<span>Recorder</span></button></div>`;
+      <span class="spacer"></span><button type="button" class="btn small ln-mkbtn" data-act="ln-mark" aria-label="Mark this moment" title="Mark this moment of the lecture">${ico(IC.star)}<span>Mark</span></button><button type="button" class="btn small" data-act="ln-pause" aria-label="${A.paused() ? "Resume recording" : "Pause recording"}" title="${A.paused() ? "Resume" : "Pause"}">${ico(A.paused() ? IC.play : IC.pause)}<span>${A.paused() ? "Resume" : "Pause"}</span></button><button type="button" class="btn small" data-act="ln-back" aria-label="Back to the recorder" title="Back to the recorder">${ico(IC.mic)}<span>Recorder</span></button></div>`;
   }
   /* o: {api (the recording: elapsed, paused, mark, pause, back), html, title, noteId (a saved page, edited again), newIn (a new page
      with no recording, for this course id or "": its note is made the first time it has something written on it)} */
@@ -175,6 +175,8 @@ var SBLNOTES = null;
     doc.querySelectorAll("[data-tc]").forEach(el => el.removeAttribute("data-tc"));
     blocks(doc).forEach(el => { const t = Number(el.dataset.t); if (!el.dataset.t || !Number.isFinite(t)) return;
       const at = el.matches("tr") ? el.closest("table") : el; if (at && !at.hasAttribute("data-tc")) at.setAttribute("data-tc", clk(t)); });
+    // the margin for the times only when there are times
+    const pp = $d(".ln-paper"); if (pp) pp.classList.toggle("ln-timed", !!(PG.api || doc.querySelector("[data-tc]")));
   }
   function onInput(){ stamp(); paintTimes(); changed(); }
   // markdown-style starts: "# " title... at the start of a paragraph
@@ -422,12 +424,43 @@ dialog:has(.ln-sheet){width:min(1000px,calc(100% - 24px));max-width:none;height:
 .ln-doc .ln-sketch svg{display:block;width:100%;aspect-ratio:800/360;background:repeating-linear-gradient(0deg,transparent 0 23px,#EEF0F3 23px 24px);border-radius:6px;touch-action:none;cursor:crosshair}
 .ln-fig-x{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;border:1px solid #E5E7EB;background:#fff;color:#6B7280;cursor:pointer;opacity:0;transition:opacity .15s}
 .ln-doc figure:hover .ln-fig-x,.ln-doc figure.on .ln-fig-x{opacity:1}
-.ln-dbar{display:none;flex-wrap:wrap;align-items:center;gap:2px;padding:0 34px 6px 0;border-bottom:1px solid #EEF0F3;margin-bottom:6px}
+.ln-dbar{display:none;flex-wrap:wrap;align-items:center;gap:2px;padding:0 0 6px;margin-right:30px;border-bottom:1px solid #EEF0F3;margin-bottom:6px}
 .ln-doc figure.on .ln-dbar{display:flex}
 .ln-dbar .icon-btn{width:32px;height:32px;min-width:0;border:0;box-shadow:none;background:none;border-radius:8px;color:#374151}.ln-dbar .icon-btn:hover{background:#F3F4F6}.ln-dbar .icon-btn[aria-pressed="true"]{background:#E8EEFB;color:#1F5FC4}
 .ln-dsep{width:1px;height:20px;background:#E5E7EB;margin:0 6px}
 .ln-dcol{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #D1D5DB;background:var(--c);cursor:pointer;margin:0 2px}.ln-dcol[aria-pressed="true"]{box-shadow:0 0 0 2px #1F5FC4}
+.ln-paper:not(.ln-timed){padding-left:72px}
 .ln-hint{max-width:816px;margin:12px auto 0;text-align:center;color:var(--muted)}
+/* a phone on its side: everything above the page on one line each, so the page keeps the height */
+@media (orientation:landscape) and (max-height:460px){
+  dialog:has(.ln-sheet){width:100%;height:100%;max-height:100%;margin:0;border-radius:0}
+  .ln-sheet .sheet-head{padding:4px 10px 4px 16px}
+  .ln-sheet .sheet-head .ln-title{font-size:1rem;padding:4px 8px}
+  .ln-sheet .sheet-head .btn{min-height:34px}
+  .ln-rec{padding:2px 8px 2px 14px}.ln-rec .btn{min-height:32px}
+  .ln-bar{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding:2px 28px 2px 6px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent)}
+  .ln-bar > .ln-g{flex:none}
+  .ln-scroll{padding:10px 12px 24px}.ln-paper{padding-top:24px;min-height:0}
+  .ln-hint{display:none}
+}
+@media (max-width:760px){
+  .ln-sheet .sheet-head{padding:8px 10px 8px 16px}
+  .ln-sheet .sheet-head .ln-title{font-size:1.05rem}
+  .ln-bar{padding:4px 28px 4px 6px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);scrollbar-width:none}
+  .ln-bar::-webkit-scrollbar{display:none}
+  .ln-bar > .ln-g{flex:none;padding:0 6px}
+  .ln-bar .ln-t{width:40px;height:40px}
+  .ln-style{height:40px}
+  .ln-rec{padding:4px 8px 4px 14px}
+  .ln-rec .btn{min-height:36px}
+  .ln-rec .btn:not(.ln-mkbtn){width:40px;padding:0;justify-content:center}
+  .ln-paper:not(.ln-timed){padding-left:18px}
+  .ln-dbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent);padding-right:18px}
+  .ln-dbar > *{flex:none}
+  .ln-dbar .icon-btn{width:34px;height:34px}
+  .ln-dcol{width:22px;height:22px}
+  .ln-hint{padding:0 16px 8px}
+}
 @media (max-width:760px){dialog:has(.ln-sheet){width:100%;height:100%;max-height:100%;margin:0;border-radius:0}.ln-scroll{padding:0}.ln-paper{border-radius:0;box-shadow:none;padding:32px 18px 24px 46px;min-height:70vh}.ln-bar{justify-content:flex-start}.ln-rec .btn span{display:none}.ln-rec .ln-mkbtn span{display:inline}.ln-doc [data-tc]::before{left:-44px;width:38px;font-size:.62rem}.ln-doc li[data-tc]::before{left:-66px}.ln-doc .ln-todo>li[data-tc]::before{left:-47px}.ln-bar{flex-wrap:nowrap;overflow-x:auto}.ln-sheet{height:100dvh}}
 `;
   document.head.appendChild(css);

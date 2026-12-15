@@ -104392,15 +104392,15 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   // Edit Text and the rest). Each tool turns the others off: the pen (SBINK), text selection (highlight), comments, or Edit PDF's
   // Add Text, Shapes, Equation and Picture (SBPDE, kept on the file and drawn again on reopen). Their options show in the row under it
   const ANNO = [
-    ["sel", "Highlight Text", '<path d="M4 20h16"/><path d="M14.5 4.5l5 5L10 19H5v-5z"/>', "Select words on the slide to highlight them"],
+    ["sel", "Highlight Text|Highlight", '<path d="M4 20h16"/><path d="M14.5 4.5l5 5L10 19H5v-5z"/>', "Select words on the slide to highlight them"],
     ["pen", "Pen", '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>', "Write or draw on the slide"],
-    ["hl", "Highlighter", '<path d="M9 15l-4 4h6l2-2"/><path d="M9 15l8-8 3 3-8 8z"/>', "Draw a highlight anywhere"],
+    ["hl", "Highlighter|Marker", '<path d="M9 15l-4 4h6l2-2"/><path d="M9 15l8-8 3 3-8 8z"/>', "Draw a highlight anywhere"],
     ["erase", "Eraser", '<path d="M8 20h12"/><path d="M4 15l9-9 6 6-7 7H8z"/>', "Rub out pen and highlighter strokes"],
     ["cm", "Comment", '<path d="M5 5h14v10H10l-5 4z"/>', "Put a comment anywhere on the slide"],
     ["add", "Text", '<path d="M5 6h14M12 6v13"/>', "Type anywhere on the slide"],
     ["mark", "Shapes", '<path d="M4 12l4 4 8-9"/><rect x="14" y="13" width="7" height="7" rx="1"/>', "Ticks, crosses, boxes and arrows"],
-    ["eq", "Equation", '<path d="M18 5H7l5 7-5 7h11"/>', "Write maths: fractions, powers, roots, symbols"],
-    ["pic", "Picture", '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>', "Add a photo, like the whiteboard"]
+    ["eq", "Equation|Math", '<path d="M18 5H7l5 7-5 7h11"/>', "Write maths: fractions, powers, roots, symbols"],
+    ["pic", "Picture|Photo", '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>', "Add a photo, like the whiteboard"]
   ];
   const ANNO_INK = ["pen", "hl", "erase"], ANNO_PDE = ["add", "mark", "eq", "pic"];
   function annoList(){
@@ -104408,11 +104408,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     return ANNO.filter(([k]) => ANNO_INK.includes(k) ? !!window.SBINK && SBINK.available() && (!R.free || R.slides) : ANNO_PDE.includes(k) ? pdf && !!window.SBPDE && (!R.free || !!(SBPDE.freeEdit && SBPDE.freeEdit(R.fid))) : k === "cm" ? !R.free : true);
   }
   // Previews and Full Screen: in the top bar, or at the end of the tool row on a phone held upright
-  const deckViewBtns = () => { const noPrev = deckPref("noprev"); return `<span class="pdr-at-sp"></span><span class="pdr-deckv"><button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="prev" aria-pressed="${!noPrev}" title="Show or hide the slide previews">${ico('<rect x="3" y="4" width="18" height="10" rx="1.5"/><path d="M4 19h3M10.5 19h3M17 19h3"/>')}<span>Previews</span></button>
-      <button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="full" aria-pressed="false" title="Make the slide as big as the screen">${ico('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>')}<span>Full Screen</span></button></span>`; };
+  const deckViewBtns = () => { const noPrev = deckPref("noprev"); return `<span class="pdr-at-sp"></span><span class="pdr-deckv"><button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="prev" aria-pressed="${!noPrev}" aria-label="Slide previews" title="Show or hide the slide previews">${ico('<rect x="3" y="4" width="18" height="10" rx="1.5"/><path d="M4 19h3M10.5 19h3M17 19h3"/>')}<span>Previews</span></button>
+      <button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="full" aria-pressed="false" aria-label="Full screen" title="Make the slide as big as the screen">${ico('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>')}<span>Full Screen</span></button></span>`; };
   function annoHtml(){
-    return `<div class="pdr-anno" id="pdrAnno" role="toolbar" aria-label="Annotate slides">${annoList().map(([k, name, path, tip]) => `<button type="button" class="pdr-at" data-act="pdr-anno" data-id="${k}" aria-pressed="${k === "sel"}" title="${esc(tip)}">${ico(path)}<span>${name}</span></button>`).join("")}
-${deckViewBtns()}</div>`;
+    return `<div class="pdr-anno" id="pdrAnno" role="toolbar" aria-label="Annotate slides">${annoList().map(([k, nm, path, tip]) => { const [name, short] = nm.split("|"); return `<button type="button" class="pdr-at" data-act="pdr-anno" data-id="${k}" aria-pressed="${k === "sel"}" aria-label="${name}" title="${esc(tip)}">${ico(path)}<span class="pdr-at-l">${name}</span><span class="pdr-at-s" aria-hidden="true">${short || name}</span></button>`; }).join("")}
+</div>`;
   }
   // which tool is on, read from the modules themselves (a comment placed, or Edit PDF closing a panel, changes it)
   function annoCur(){
@@ -104456,8 +104456,16 @@ ${deckViewBtns()}</div>`;
       if (b.dataset.id === "full") b.querySelector("span").textContent = on ? "Exit Full Screen" : "Full Screen"; });
     requestAnimationFrame(() => { if (R && R.doc) layout(R.cur); });
   }
+  const PHONE_UP = "(max-width:760px) and (min-height:501px)";
+  function annoPlace(){
+    const a = $("#pdrAnno"), main = dlg.querySelector(".pdr-deckmain"), sh = dlg.querySelector(".pdr-sheet"); if (!a || !main || !sh) return;
+    let up = false; try { up = matchMedia(PHONE_UP).matches; } catch (e) {}
+    if (up && a.parentElement !== sh) sh.appendChild(a); else if (!up && a.parentElement !== main) main.prepend(a);
+  }
+  try { matchMedia(PHONE_UP).addEventListener("change", () => { if (R && R.deck) annoPlace(); }); } catch (e) {}
   function annoInit(){
     if (!R || !R.deck) return;
+    annoPlace();
     const my = R, mo = new MutationObserver(() => { if (R === my) annoSync(); else mo.disconnect(); });
     ["#inkModeBtn", "#pdeBtn"].forEach(q => { const b = $(q); if (b) mo.observe(b, {attributes: true, attributeFilter: ["aria-pressed"]}); });
     R.annoMo = mo; annoSync();
@@ -106054,7 +106062,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   // under the slides while they're open to write on: the time, a note on this slide, Mark, and back to the recorder
   const slidesBar = fid => `<div class="pdr-recbar" role="group" aria-label="Recording"><span class="pdr-rec-st"><i class="lec-dot" aria-hidden="true"></i><b class="pdr-rec-t">${clock(elapsed())}</b></span>
     <label class="pdr-sn"><span class="pdr-sn-l mini">Slide <b id="pdrSnN">1</b> note</span><textarea id="pdrSn" rows="1" maxlength="2000" placeholder="Type a note on this slide" spellcheck="true"></textarea></label>
-    <button type="button" class="btn small" data-act="lec-mark" title="Mark this moment of the lecture">★<span class="pdr-rec-x"> Mark</span></button><button type="button" class="btn small primary" data-act="lec-tn-back">Back to Recorder</button></div>`;
+    <button type="button" class="btn small" data-act="lec-mark" aria-label="Mark this moment" title="Mark this moment of the lecture">★<span class="pdr-rec-x"> Mark</span></button><button type="button" class="btn small primary" data-act="lec-tn-back"><span class="pdr-rec-x">Back to </span>Recorder</button></div>`;
   function snShow(fid, page){
     const ta = document.getElementById("pdrSn"), n = document.getElementById("pdrSnN"), rr = P.reader && P.reader(); if (!ta || !rr || rr.fid !== fid || !rr.slides) return;
     const k = String(Math.round(Number(page) || 1)), F = REC && REC.sn && REC.sn[fid], v = F && F[k] ? F[k].s : "";
@@ -107413,6 +107421,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-at[data-id="cm"],.pdr-at[data-id="add"],.pdr-at-sp + .pdr-at{position:relative}
 .pdr-anno-sub{display:flex;align-items:center;gap:12px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--surface);flex:none;flex-wrap:wrap}
 .pdr-anno-sub[hidden]{display:none}
+.pdr-at-s{display:none}
+.pdr-anno .pdr-at-sp{display:none}
 /* the chosen tool's options sit centred under the top bar */
 .pdr-sheet.pdr-deck > :is(#inkBar,#pdrAnnoSub),.pdr-sheet.pdr-deck > .pde-bar,.pdr-sheet.pdr-deck > .pde-bar > .pde-sub{justify-content:safe center}
 .pdr-sheet.pdr-noprev > .pdr-strip{display:none}
@@ -107421,10 +107431,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-bar-deckv .pdr-at-sp{display:none}
 @media (min-width:1100px){.pdr-sheet.pdr-deck > .pdr-bar{position:relative}.pdr-sheet.pdr-deck .pdr-bar-deckv{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}}
 .pdr-sheet.pdr-full > .sheet-head{display:none}
-@media (max-width:760px) and (min-height:501px){.pdr-sheet.pdr-full > .pdr-bar{display:none}}
+
 @media (min-width:761px),(max-height:500px){
   .pdr-bar-deckv{display:inline-flex;gap:4px}
-  .pdr-anno .pdr-deckv,.pdr-anno .pdr-at-sp{display:none}
   .pdr-bar-deckv .pdr-at{flex-direction:row;min-height:36px;font-size:.82rem;padding:0 10px}
 }
 dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height:100%;margin:0;border-radius:0}
@@ -107438,6 +107447,80 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
   .pdr-at svg{width:20px;height:20px}
   .pdr-at-sp{flex:1 0 10px}
   .pdr-deckmain .pdr-arr-l{left:96px}
+}
+/* a phone held upright: the slide, its previews, the chosen tool's options, then the tools along the bottom (in reach of a thumb, all
+   nine at once, as a tab bar), then the recording. The top bar keeps the page, Previews, Full Screen and More */
+@media (max-width:760px) and (min-height:501px){
+  .pdr-sheet.pdr-deck::after{display:none}
+  .pdr-sheet.pdr-deck .pdr-bar > :is(.pdr-ai,.pdr-zoom),.pdr-sheet.pdr-deck .pdr-out #pdrSideBtn{display:none !important}
+  .pdr-sheet.pdr-deck .pdr-bar-deckv{display:inline-flex;gap:4px;order:2;margin-left:auto}
+  .pdr-sheet.pdr-deck .pdr-bar-deckv .pdr-at{width:40px;height:40px;min-height:40px;padding:0;justify-content:center;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+  .pdr-sheet.pdr-deck .pdr-bar-deckv .pdr-at span{display:none}
+  .pdr-sheet.pdr-deck .pdr-bar-deckv .pdr-at[aria-pressed="true"]{background:var(--soft)}
+  .pdr-sheet.pdr-deck .pdr-bar > .pdr-out{margin-left:0}
+  .pdr-sheet.pdr-deck > .pdr-main{order:1}
+  .pdr-sheet.pdr-deck > .pdr-strip{order:2}
+  .pdr-sheet.pdr-deck > :is(#pdrAnnoSub,#inkBar,.pde-bar){order:3;border-bottom:0;border-top:1px solid var(--line)}
+  .pdr-sheet.pdr-deck > .pdr-anno{order:4}
+  .pdr-sheet.pdr-deck > .pdr-recbar{order:5}
+  .pdr-deckmain{grid-template-rows:minmax(0,1fr)}
+  .pdr-deckbox{padding:10px 8px}
+  .pdr-sheet.pdr-deck > .pdr-anno{display:flex;gap:0;padding:4px 1px;overflow:visible;border-top:1px solid var(--line);border-bottom:0;background:var(--surface)}
+  .pdr-sheet.pdr-deck > .pdr-anno .pdr-at{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:2px;min-height:50px;padding:4px 0;border-radius:10px;font-size:.6rem;font-weight:600;line-height:1.1;letter-spacing:-.025em}
+  .pdr-sheet.pdr-deck > .pdr-anno .pdr-at svg{width:21px;height:21px}
+  .pdr-sheet.pdr-deck > .pdr-anno .pdr-at-l{display:none}
+  .pdr-sheet.pdr-deck > .pdr-anno .pdr-at-s{display:block;white-space:nowrap}
+  .pdr-sheet.pdr-deck > .pdr-anno .pdr-at[aria-pressed="true"]{border-color:transparent}
+  .pdr-sheet.pdr-deck > .pdr-anno .pdr-at[data-id="cm"],.pdr-sheet.pdr-deck > .pdr-anno .pdr-at[data-id="add"]{margin-left:0}
+  /* the options: one line, scrolled sideways if it must */
+  .pdr-sheet.pdr-deck > #inkBar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:10px;padding:6px 10px}
+  .pdr-sheet.pdr-deck > #inkBar > *{flex:none}
+  .pdr-sheet.pdr-deck > #inkBar .ink-g{gap:3px}
+  .pdr-sheet.pdr-deck > #inkBar .ink-col{width:26px;height:26px}
+  .pdr-sheet.pdr-deck > #inkBar :is(.icon-btn){width:34px;height:34px;min-width:34px}
+  .pdr-sheet.pdr-deck > #inkBar .ink-finger{font-size:0;gap:0;width:34px;height:34px;min-height:34px;padding:0;justify-content:center}
+  .pdr-sheet.pdr-deck > #pdrAnnoSub{flex-wrap:nowrap;justify-content:center;padding:8px 10px}
+  .pdr-sheet.pdr-deck > .pde-bar > .pde-sub:not(:has(> :not(.pde-note,[hidden]))) > .pde-note{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  /* the recording: one line, with the slide's note in the middle */
+  .pdr-sheet.pdr-deck > .pdr-recbar{flex-wrap:nowrap;align-items:flex-end;gap:6px;padding:6px 8px}
+  .pdr-sheet.pdr-deck > .pdr-recbar .pdr-rec-st{align-self:center}
+  .pdr-sheet.pdr-deck > .pdr-recbar .pdr-sn{order:0;flex:1 1 auto}
+  .pdr-sheet.pdr-deck > .pdr-recbar .pdr-sn textarea{min-height:36px;max-height:64px;padding:7px 10px;line-height:1.3}
+  .pdr-sheet.pdr-deck > .pdr-recbar .pdr-rec-x{display:none}
+  .pdr-sheet.pdr-deck > .pdr-recbar .btn{min-height:36px;padding:0 12px;flex:none}
+  .pdr-sheet.pdr-deck > .pdr-recbar > [data-act="lec-mark"]{margin-left:0;width:36px;padding:0;justify-content:center}
+}
+/* a phone on its side: the slide takes the height, so the title bar goes (the top bar's Full Screen, Previews and More stay) */
+@media (orientation:landscape) and (max-height:460px) and (pointer:coarse){
+  .pdr-sheet.pdr-deck > .sheet-head,.pdr-sheet.pdr-deck > .pdr-strip,.pdr-sheet.pdr-deck [data-act="pdr-deckv"][data-id="prev"]{display:none}
+  .pdr-sheet.pdr-deck > .pdr-bar{padding:4px 10px;gap:6px;min-height:0}
+  dialog:has(.pdr-sheet.pdr-deck){width:100%;max-width:100%;height:100%;max-height:100%;margin:0;border-radius:0}
+  .pdr-sheet.pdr-deck > .pdr-bar :is(.pdr-zoom,.pdr-ai,#pdrSideBtn,.pdr-split > .pdr-dl,.pdr-out > a.btn){display:none !important}
+  .pdr-sheet.pdr-deck > .pdr-bar .pdr-split > .pdr-dl-more{border-radius:10px}
+  .pdr-sheet.pdr-deck > .pdr-bar :is(.icon-btn,.btn){min-height:36px;height:36px}
+  .pdr-sheet.pdr-deck .pdr-bar-deckv{position:static;transform:none;margin-left:auto}
+  .pdr-sheet.pdr-deck .pdr-bar-deckv .pdr-at{width:36px;height:36px;min-height:36px;padding:0;justify-content:center;border:1px solid var(--line);border-radius:10px}
+  .pdr-sheet.pdr-deck .pdr-bar-deckv .pdr-at span{display:none}
+  .pdr-sheet.pdr-deck > :is(#inkBar,#pdrAnnoSub,.pde-bar){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:3px 10px;min-height:0}
+  .pdr-sheet.pdr-deck > :is(#inkBar,#pdrAnnoSub) > *,.pdr-sheet.pdr-deck > .pde-bar > .pde-sub > *{flex:none}
+  .pdr-sheet.pdr-deck > .pde-bar > .pde-sub{height:auto;min-height:0}
+  .pdr-sheet.pdr-deck > #inkBar :is(.icon-btn){width:32px;height:32px;min-width:32px}
+  .pdr-sheet.pdr-deck > #inkBar .ink-col{width:24px;height:24px}
+  .pdr-sheet.pdr-deck > #inkBar .ink-finger{font-size:0;gap:0;width:32px;height:32px;min-height:32px;padding:0;justify-content:center}
+  .pdr-sheet.pdr-deck .pde-note{display:none}
+  /* the tools: two columns of icons, so all nine fit beside the slide */
+  .pdr-deckmain{grid-template-columns:auto minmax(0,1fr)}
+  .pdr-deckmain > .pdr-anno{display:grid;grid-template-columns:repeat(2,40px);grid-auto-rows:40px;gap:4px;align-content:center;width:auto;padding:6px;overflow:hidden auto}
+  .pdr-deckmain > .pdr-anno .pdr-at{min-height:0;width:40px;height:40px;padding:0;border-radius:10px}
+  .pdr-deckmain > .pdr-anno .pdr-at :is(.pdr-at-l,.pdr-at-s){display:none}
+  .pdr-deckmain .pdr-arr-l{left:106px}
+  .pdr-deckmain .pdr-arr{width:38px;height:38px}
+  .pdr-deckbox{padding:8px}
+  .pdr-sheet.pdr-deck > .pdr-recbar{flex-wrap:nowrap;gap:8px;padding:4px 10px}
+  .pdr-sheet.pdr-deck > .pdr-recbar .pdr-sn{order:0;flex:1 1 auto}
+  .pdr-sheet.pdr-deck > .pdr-recbar .pdr-sn textarea{min-height:34px;max-height:34px;padding:6px 10px}
+  .pdr-sheet.pdr-deck > .pdr-recbar .btn{min-height:34px;flex:none}
+  .pdr-sheet.pdr-deck > .pdr-recbar > [data-act="lec-mark"]{margin-left:0}
 }
 @media (max-height:500px){.pdr-anno{width:72px}.pdr-anno .pdr-at{min-height:40px;font-size:.62rem}.pdr-deckmain .pdr-arr-l{left:82px}}
 .pdr-arr{position:absolute;top:50%;z-index:5;transform:translateY(-50%);width:46px;height:46px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:color-mix(in srgb,var(--surface) 92%,transparent);color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.16);cursor:pointer}
@@ -123026,7 +123109,7 @@ var SBLNOTES = null;
     hr: '<path d="M4 12h16"/>', draw: '<path d="M4 20c4-1 5-4 8-8s5-6 8-8"/><path d="M15 5l4 4"/>', photo: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M8 6l1.5-2h5L16 6"/><circle cx="12" cy="13" r="3.5"/>',
     star: '<path d="M12 4l2.4 5 5.6.6-4.2 3.8 1.2 5.6L12 16.3 7 19l1.2-5.6L4 9.6 9.6 9z"/>', clear: '<path d="M6 19h8M9 5l6 14M5 5h14M17 15l4 4M21 15l-4 4"/>', callout: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10h10M7 14h6"/>',
     pen: '<path d="M4 20l4-1 11-11-3-3L5 16z"/>', marker: '<path d="M9 15l-4 4h6M8 14l7-9 4 4-9 7z"/>', line: '<path d="M5 19L19 5"/>', arrow: '<path d="M5 19L19 5M10 5h9v9"/>', box: '<rect x="4" y="6" width="16" height="12" rx="1"/>', oval: '<ellipse cx="12" cy="12" rx="8" ry="6"/>',
-    erase: '<path d="M8 20h12M5 15l8-8 6 6-5 5H9z"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', pause: '<path d="M8 5v14M16 5v14"/>'
+    erase: '<path d="M8 20h12M5 15l8-8 6 6-5 5H9z"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', pause: '<path d="M8 5v14M16 5v14"/>', play: '<path d="M7 5l12 7-12 7z"/>'
   };
   const COLORS = [["", "Automatic", ""], ["red", "Red", "#C62828"], ["orange", "Orange", "#C25E00"], ["green", "Green", "#1E7D44"], ["blue", "Blue", "#1F5FC4"], ["purple", "Purple", "#7440B8"], ["gray", "Gray", "#6B7280"]];
   const HLS = [["", "None", ""], ["yellow", "Yellow", "#FFF0A0"], ["green", "Green", "#C8F2CF"], ["blue", "Blue", "#CFE6FF"], ["pink", "Pink", "#FFD6E7"], ["orange", "Orange", "#FFE0BF"]];
@@ -123123,7 +123206,7 @@ var SBLNOTES = null;
   function recHtml(){
     const A = PG.api; if (!A || (A.live && !A.live())) return "";
     return `<div class="ln-rec" role="group" aria-label="Recording"><span class="ln-dot${A.paused() ? " paused" : ""}" aria-hidden="true"></span><b id="lnClock">${clk(A.elapsed())}</b><span class="mini" id="lnRecSt">${A.paused() ? "Paused" : "Recording"}</span>
-      <span class="spacer"></span><button type="button" class="btn small ln-mkbtn" data-act="ln-mark" aria-label="Mark this moment" title="Mark this moment of the lecture">${ico(IC.star)}<span>Mark</span></button><button type="button" class="btn small" data-act="ln-pause">${ico(IC.pause)}<span>${A.paused() ? "Resume" : "Pause"}</span></button><button type="button" class="btn small" data-act="ln-back">${ico(IC.mic)}<span>Recorder</span></button></div>`;
+      <span class="spacer"></span><button type="button" class="btn small ln-mkbtn" data-act="ln-mark" aria-label="Mark this moment" title="Mark this moment of the lecture">${ico(IC.star)}<span>Mark</span></button><button type="button" class="btn small" data-act="ln-pause" aria-label="${A.paused() ? "Resume recording" : "Pause recording"}" title="${A.paused() ? "Resume" : "Pause"}">${ico(A.paused() ? IC.play : IC.pause)}<span>${A.paused() ? "Resume" : "Pause"}</span></button><button type="button" class="btn small" data-act="ln-back" aria-label="Back to the recorder" title="Back to the recorder">${ico(IC.mic)}<span>Recorder</span></button></div>`;
   }
   /* o: {api (the recording: elapsed, paused, mark, pause, back), html, title, noteId (a saved page, edited again), newIn (a new page
      with no recording, for this course id or "": its note is made the first time it has something written on it)} */
@@ -123177,6 +123260,8 @@ var SBLNOTES = null;
     doc.querySelectorAll("[data-tc]").forEach(el => el.removeAttribute("data-tc"));
     blocks(doc).forEach(el => { const t = Number(el.dataset.t); if (!el.dataset.t || !Number.isFinite(t)) return;
       const at = el.matches("tr") ? el.closest("table") : el; if (at && !at.hasAttribute("data-tc")) at.setAttribute("data-tc", clk(t)); });
+    // the margin for the times only when there are times
+    const pp = $d(".ln-paper"); if (pp) pp.classList.toggle("ln-timed", !!(PG.api || doc.querySelector("[data-tc]")));
   }
   function onInput(){ stamp(); paintTimes(); changed(); }
   // markdown-style starts: "# " title... at the start of a paragraph
@@ -123424,12 +123509,43 @@ dialog:has(.ln-sheet){width:min(1000px,calc(100% - 24px));max-width:none;height:
 .ln-doc .ln-sketch svg{display:block;width:100%;aspect-ratio:800/360;background:repeating-linear-gradient(0deg,transparent 0 23px,#EEF0F3 23px 24px);border-radius:6px;touch-action:none;cursor:crosshair}
 .ln-fig-x{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;border:1px solid #E5E7EB;background:#fff;color:#6B7280;cursor:pointer;opacity:0;transition:opacity .15s}
 .ln-doc figure:hover .ln-fig-x,.ln-doc figure.on .ln-fig-x{opacity:1}
-.ln-dbar{display:none;flex-wrap:wrap;align-items:center;gap:2px;padding:0 34px 6px 0;border-bottom:1px solid #EEF0F3;margin-bottom:6px}
+.ln-dbar{display:none;flex-wrap:wrap;align-items:center;gap:2px;padding:0 0 6px;margin-right:30px;border-bottom:1px solid #EEF0F3;margin-bottom:6px}
 .ln-doc figure.on .ln-dbar{display:flex}
 .ln-dbar .icon-btn{width:32px;height:32px;min-width:0;border:0;box-shadow:none;background:none;border-radius:8px;color:#374151}.ln-dbar .icon-btn:hover{background:#F3F4F6}.ln-dbar .icon-btn[aria-pressed="true"]{background:#E8EEFB;color:#1F5FC4}
 .ln-dsep{width:1px;height:20px;background:#E5E7EB;margin:0 6px}
 .ln-dcol{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #D1D5DB;background:var(--c);cursor:pointer;margin:0 2px}.ln-dcol[aria-pressed="true"]{box-shadow:0 0 0 2px #1F5FC4}
+.ln-paper:not(.ln-timed){padding-left:72px}
 .ln-hint{max-width:816px;margin:12px auto 0;text-align:center;color:var(--muted)}
+/* a phone on its side: everything above the page on one line each, so the page keeps the height */
+@media (orientation:landscape) and (max-height:460px){
+  dialog:has(.ln-sheet){width:100%;height:100%;max-height:100%;margin:0;border-radius:0}
+  .ln-sheet .sheet-head{padding:4px 10px 4px 16px}
+  .ln-sheet .sheet-head .ln-title{font-size:1rem;padding:4px 8px}
+  .ln-sheet .sheet-head .btn{min-height:34px}
+  .ln-rec{padding:2px 8px 2px 14px}.ln-rec .btn{min-height:32px}
+  .ln-bar{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding:2px 28px 2px 6px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent)}
+  .ln-bar > .ln-g{flex:none}
+  .ln-scroll{padding:10px 12px 24px}.ln-paper{padding-top:24px;min-height:0}
+  .ln-hint{display:none}
+}
+@media (max-width:760px){
+  .ln-sheet .sheet-head{padding:8px 10px 8px 16px}
+  .ln-sheet .sheet-head .ln-title{font-size:1.05rem}
+  .ln-bar{padding:4px 28px 4px 6px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);scrollbar-width:none}
+  .ln-bar::-webkit-scrollbar{display:none}
+  .ln-bar > .ln-g{flex:none;padding:0 6px}
+  .ln-bar .ln-t{width:40px;height:40px}
+  .ln-style{height:40px}
+  .ln-rec{padding:4px 8px 4px 14px}
+  .ln-rec .btn{min-height:36px}
+  .ln-rec .btn:not(.ln-mkbtn){width:40px;padding:0;justify-content:center}
+  .ln-paper:not(.ln-timed){padding-left:18px}
+  .ln-dbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 20px),transparent);padding-right:18px}
+  .ln-dbar > *{flex:none}
+  .ln-dbar .icon-btn{width:34px;height:34px}
+  .ln-dcol{width:22px;height:22px}
+  .ln-hint{padding:0 16px 8px}
+}
 @media (max-width:760px){dialog:has(.ln-sheet){width:100%;height:100%;max-height:100%;margin:0;border-radius:0}.ln-scroll{padding:0}.ln-paper{border-radius:0;box-shadow:none;padding:32px 18px 24px 46px;min-height:70vh}.ln-bar{justify-content:flex-start}.ln-rec .btn span{display:none}.ln-rec .ln-mkbtn span{display:inline}.ln-doc [data-tc]::before{left:-44px;width:38px;font-size:.62rem}.ln-doc li[data-tc]::before{left:-66px}.ln-doc .ln-todo>li[data-tc]::before{left:-47px}.ln-bar{flex-wrap:nowrap;overflow-x:auto}.ln-sheet{height:100dvh}}
 `;
   document.head.appendChild(css);

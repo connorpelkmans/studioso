@@ -3684,15 +3684,15 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   // Edit Text and the rest). Each tool turns the others off: the pen (SBINK), text selection (highlight), comments, or Edit PDF's
   // Add Text, Shapes, Equation and Picture (SBPDE, kept on the file and drawn again on reopen). Their options show in the row under it
   const ANNO = [
-    ["sel", "Highlight Text", '<path d="M4 20h16"/><path d="M14.5 4.5l5 5L10 19H5v-5z"/>', "Select words on the slide to highlight them"],
+    ["sel", "Highlight Text|Highlight", '<path d="M4 20h16"/><path d="M14.5 4.5l5 5L10 19H5v-5z"/>', "Select words on the slide to highlight them"],
     ["pen", "Pen", '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>', "Write or draw on the slide"],
-    ["hl", "Highlighter", '<path d="M9 15l-4 4h6l2-2"/><path d="M9 15l8-8 3 3-8 8z"/>', "Draw a highlight anywhere"],
+    ["hl", "Highlighter|Marker", '<path d="M9 15l-4 4h6l2-2"/><path d="M9 15l8-8 3 3-8 8z"/>', "Draw a highlight anywhere"],
     ["erase", "Eraser", '<path d="M8 20h12"/><path d="M4 15l9-9 6 6-7 7H8z"/>', "Rub out pen and highlighter strokes"],
     ["cm", "Comment", '<path d="M5 5h14v10H10l-5 4z"/>', "Put a comment anywhere on the slide"],
     ["add", "Text", '<path d="M5 6h14M12 6v13"/>', "Type anywhere on the slide"],
     ["mark", "Shapes", '<path d="M4 12l4 4 8-9"/><rect x="14" y="13" width="7" height="7" rx="1"/>', "Ticks, crosses, boxes and arrows"],
-    ["eq", "Equation", '<path d="M18 5H7l5 7-5 7h11"/>', "Write maths: fractions, powers, roots, symbols"],
-    ["pic", "Picture", '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>', "Add a photo, like the whiteboard"]
+    ["eq", "Equation|Math", '<path d="M18 5H7l5 7-5 7h11"/>', "Write maths: fractions, powers, roots, symbols"],
+    ["pic", "Picture|Photo", '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>', "Add a photo, like the whiteboard"]
   ];
   const ANNO_INK = ["pen", "hl", "erase"], ANNO_PDE = ["add", "mark", "eq", "pic"];
   function annoList(){
@@ -3700,11 +3700,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     return ANNO.filter(([k]) => ANNO_INK.includes(k) ? !!window.SBINK && SBINK.available() && (!R.free || R.slides) : ANNO_PDE.includes(k) ? pdf && !!window.SBPDE && (!R.free || !!(SBPDE.freeEdit && SBPDE.freeEdit(R.fid))) : k === "cm" ? !R.free : true);
   }
   // Previews and Full Screen: in the top bar, or at the end of the tool row on a phone held upright
-  const deckViewBtns = () => { const noPrev = deckPref("noprev"); return `<span class="pdr-at-sp"></span><span class="pdr-deckv"><button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="prev" aria-pressed="${!noPrev}" title="Show or hide the slide previews">${ico('<rect x="3" y="4" width="18" height="10" rx="1.5"/><path d="M4 19h3M10.5 19h3M17 19h3"/>')}<span>Previews</span></button>
-      <button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="full" aria-pressed="false" title="Make the slide as big as the screen">${ico('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>')}<span>Full Screen</span></button></span>`; };
+  const deckViewBtns = () => { const noPrev = deckPref("noprev"); return `<span class="pdr-at-sp"></span><span class="pdr-deckv"><button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="prev" aria-pressed="${!noPrev}" aria-label="Slide previews" title="Show or hide the slide previews">${ico('<rect x="3" y="4" width="18" height="10" rx="1.5"/><path d="M4 19h3M10.5 19h3M17 19h3"/>')}<span>Previews</span></button>
+      <button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="full" aria-pressed="false" aria-label="Full screen" title="Make the slide as big as the screen">${ico('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>')}<span>Full Screen</span></button></span>`; };
   function annoHtml(){
-    return `<div class="pdr-anno" id="pdrAnno" role="toolbar" aria-label="Annotate slides">${annoList().map(([k, name, path, tip]) => `<button type="button" class="pdr-at" data-act="pdr-anno" data-id="${k}" aria-pressed="${k === "sel"}" title="${esc(tip)}">${ico(path)}<span>${name}</span></button>`).join("")}
-${deckViewBtns()}</div>`;
+    return `<div class="pdr-anno" id="pdrAnno" role="toolbar" aria-label="Annotate slides">${annoList().map(([k, nm, path, tip]) => { const [name, short] = nm.split("|"); return `<button type="button" class="pdr-at" data-act="pdr-anno" data-id="${k}" aria-pressed="${k === "sel"}" aria-label="${name}" title="${esc(tip)}">${ico(path)}<span class="pdr-at-l">${name}</span><span class="pdr-at-s" aria-hidden="true">${short || name}</span></button>`; }).join("")}
+</div>`;
   }
   // which tool is on, read from the modules themselves (a comment placed, or Edit PDF closing a panel, changes it)
   function annoCur(){
@@ -3748,8 +3748,16 @@ ${deckViewBtns()}</div>`;
       if (b.dataset.id === "full") b.querySelector("span").textContent = on ? "Exit Full Screen" : "Full Screen"; });
     requestAnimationFrame(() => { if (R && R.doc) layout(R.cur); });
   }
+  const PHONE_UP = "(max-width:760px) and (min-height:501px)";
+  function annoPlace(){
+    const a = $("#pdrAnno"), main = dlg.querySelector(".pdr-deckmain"), sh = dlg.querySelector(".pdr-sheet"); if (!a || !main || !sh) return;
+    let up = false; try { up = matchMedia(PHONE_UP).matches; } catch (e) {}
+    if (up && a.parentElement !== sh) sh.appendChild(a); else if (!up && a.parentElement !== main) main.prepend(a);
+  }
+  try { matchMedia(PHONE_UP).addEventListener("change", () => { if (R && R.deck) annoPlace(); }); } catch (e) {}
   function annoInit(){
     if (!R || !R.deck) return;
+    annoPlace();
     const my = R, mo = new MutationObserver(() => { if (R === my) annoSync(); else mo.disconnect(); });
     ["#inkModeBtn", "#pdeBtn"].forEach(q => { const b = $(q); if (b) mo.observe(b, {attributes: true, attributeFilter: ["aria-pressed"]}); });
     R.annoMo = mo; annoSync();
@@ -5346,7 +5354,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   // under the slides while they're open to write on: the time, a note on this slide, Mark, and back to the recorder
   const slidesBar = fid => `<div class="pdr-recbar" role="group" aria-label="Recording"><span class="pdr-rec-st"><i class="lec-dot" aria-hidden="true"></i><b class="pdr-rec-t">${clock(elapsed())}</b></span>
     <label class="pdr-sn"><span class="pdr-sn-l mini">Slide <b id="pdrSnN">1</b> note</span><textarea id="pdrSn" rows="1" maxlength="2000" placeholder="Type a note on this slide" spellcheck="true"></textarea></label>
-    <button type="button" class="btn small" data-act="lec-mark" title="Mark this moment of the lecture">★<span class="pdr-rec-x"> Mark</span></button><button type="button" class="btn small primary" data-act="lec-tn-back">Back to Recorder</button></div>`;
+    <button type="button" class="btn small" data-act="lec-mark" aria-label="Mark this moment" title="Mark this moment of the lecture">★<span class="pdr-rec-x"> Mark</span></button><button type="button" class="btn small primary" data-act="lec-tn-back"><span class="pdr-rec-x">Back to </span>Recorder</button></div>`;
   function snShow(fid, page){
     const ta = document.getElementById("pdrSn"), n = document.getElementById("pdrSnN"), rr = P.reader && P.reader(); if (!ta || !rr || rr.fid !== fid || !rr.slides) return;
     const k = String(Math.round(Number(page) || 1)), F = REC && REC.sn && REC.sn[fid], v = F && F[k] ? F[k].s : "";
@@ -6705,6 +6713,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-at[data-id="cm"],.pdr-at[data-id="add"],.pdr-at-sp + .pdr-at{position:relative}
 .pdr-anno-sub{display:flex;align-items:center;gap:12px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--surface);flex:none;flex-wrap:wrap}
 .pdr-anno-sub[hidden]{display:none}
+.pdr-at-s{display:none}
+.pdr-anno .pdr-at-sp{display:none}
 /* the chosen tool's options sit centred under the top bar */
 .pdr-sheet.pdr-deck > :is(#inkBar,#pdrAnnoSub),.pdr-sheet.pdr-deck > .pde-bar,.pdr-sheet.pdr-deck > .pde-bar > .pde-sub{justify-content:safe center}
 .pdr-sheet.pdr-noprev > .pdr-strip{display:none}
@@ -6713,10 +6723,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-bar-deckv .pdr-at-sp{display:none}
 @media (min-width:1100px){.pdr-sheet.pdr-deck > .pdr-bar{position:relative}.pdr-sheet.pdr-deck .pdr-bar-deckv{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}}
 .pdr-sheet.pdr-full > .sheet-head{display:none}
-@media (max-width:760px) and (min-height:501px){.pdr-sheet.pdr-full > .pdr-bar{display:none}}
+
 @media (min-width:761px),(max-height:500px){
   .pdr-bar-deckv{display:inline-flex;gap:4px}
-  .pdr-anno .pdr-deckv,.pdr-anno .pdr-at-sp{display:none}
   .pdr-bar-deckv .pdr-at{flex-direction:row;min-height:36px;font-size:.82rem;padding:0 10px}
 }
 dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height:100%;margin:0;border-radius:0}
@@ -6730,6 +6739,80 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
   .pdr-at svg{width:20px;height:20px}
   .pdr-at-sp{flex:1 0 10px}
   .pdr-deckmain .pdr-arr-l{left:96px}
+}
+/* a phone held upright: the slide, its previews, the chosen tool's options, then the tools along the bottom (in reach of a thumb, all
+   nine at once, as a tab bar), then the recording. The top bar keeps the page, Previews, Full Screen and More */
+@media (max-width:760px) and (min-height:501px){
+  .pdr-sheet.pdr-deck::after{display:none}
+  .pdr-sheet.pdr-deck .pdr-bar > :is(.pdr-ai,.pdr-zoom),.pdr-sheet.pdr-deck .pdr-out #pdrSideBtn{display:none !important}
+  .pdr-sheet.pdr-deck .pdr-bar-deckv{display:inline-flex;gap:4px;order:2;margin-left:auto}
+  .pdr-sheet.pdr-deck .pdr-bar-deckv .pdr-at{width:40px;height:40px;min-height:40px;padding:0;justify-content:center;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+  .pdr-sheet.pdr-deck .pdr-bar-deckv .pdr-at span{display:none}
+  .pdr-sheet.pdr-deck .pdr-bar-deckv .pdr-at[aria-pressed="true"]{background:var(--soft)}
+  .pdr-sheet.pdr-deck .pdr-bar > .pdr-out{margin-left:0}
+  .pdr-sheet.pdr-deck > .pdr-main{order:1}
+  .pdr-sheet.pdr-deck > .pdr-strip{order:2}
+  .pdr-sheet.pdr-deck > :is(#pdrAnnoSub,#inkBar,.pde-bar){order:3;border-bottom:0;border-top:1px solid var(--line)}
+  .pdr-sheet.pdr-deck > .pdr-anno{order:4}
+  .pdr-sheet.pdr-deck > .pdr-recbar{order:5}
+  .pdr-deckmain{grid-template-rows:minmax(0,1fr)}
+  .pdr-deckbox{padding:10px 8px}
+  .pdr-sheet.pdr-deck > .pdr-anno{display:flex;gap:0;padding:4px 1px;overflow:visible;border-top:1px solid var(--line);border-bottom:0;background:var(--surface)}
+  .pdr-sheet.pdr-deck > .pdr-anno .pdr-at{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:2px;min-height:50px;padding:4px 0;border-radius:10px;font-size:.6rem;font-weight:600;line-height:1.1;letter-spacing:-.025em}
+  .pdr-sheet.pdr-deck > .pdr-anno .pdr-at svg{width:21px;height:21px}
+  .pdr-sheet.pdr-deck > .pdr-anno .pdr-at-l{display:none}
+  .pdr-sheet.pdr-deck > .pdr-anno .pdr-at-s{display:block;white-space:nowrap}
+  .pdr-sheet.pdr-deck > .pdr-anno .pdr-at[aria-pressed="true"]{border-color:transparent}
+  .pdr-sheet.pdr-deck > .pdr-anno .pdr-at[data-id="cm"],.pdr-sheet.pdr-deck > .pdr-anno .pdr-at[data-id="add"]{margin-left:0}
+  /* the options: one line, scrolled sideways if it must */
+  .pdr-sheet.pdr-deck > #inkBar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:10px;padding:6px 10px}
+  .pdr-sheet.pdr-deck > #inkBar > *{flex:none}
+  .pdr-sheet.pdr-deck > #inkBar .ink-g{gap:3px}
+  .pdr-sheet.pdr-deck > #inkBar .ink-col{width:26px;height:26px}
+  .pdr-sheet.pdr-deck > #inkBar :is(.icon-btn){width:34px;height:34px;min-width:34px}
+  .pdr-sheet.pdr-deck > #inkBar .ink-finger{font-size:0;gap:0;width:34px;height:34px;min-height:34px;padding:0;justify-content:center}
+  .pdr-sheet.pdr-deck > #pdrAnnoSub{flex-wrap:nowrap;justify-content:center;padding:8px 10px}
+  .pdr-sheet.pdr-deck > .pde-bar > .pde-sub:not(:has(> :not(.pde-note,[hidden]))) > .pde-note{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  /* the recording: one line, with the slide's note in the middle */
+  .pdr-sheet.pdr-deck > .pdr-recbar{flex-wrap:nowrap;align-items:flex-end;gap:6px;padding:6px 8px}
+  .pdr-sheet.pdr-deck > .pdr-recbar .pdr-rec-st{align-self:center}
+  .pdr-sheet.pdr-deck > .pdr-recbar .pdr-sn{order:0;flex:1 1 auto}
+  .pdr-sheet.pdr-deck > .pdr-recbar .pdr-sn textarea{min-height:36px;max-height:64px;padding:7px 10px;line-height:1.3}
+  .pdr-sheet.pdr-deck > .pdr-recbar .pdr-rec-x{display:none}
+  .pdr-sheet.pdr-deck > .pdr-recbar .btn{min-height:36px;padding:0 12px;flex:none}
+  .pdr-sheet.pdr-deck > .pdr-recbar > [data-act="lec-mark"]{margin-left:0;width:36px;padding:0;justify-content:center}
+}
+/* a phone on its side: the slide takes the height, so the title bar goes (the top bar's Full Screen, Previews and More stay) */
+@media (orientation:landscape) and (max-height:460px) and (pointer:coarse){
+  .pdr-sheet.pdr-deck > .sheet-head,.pdr-sheet.pdr-deck > .pdr-strip,.pdr-sheet.pdr-deck [data-act="pdr-deckv"][data-id="prev"]{display:none}
+  .pdr-sheet.pdr-deck > .pdr-bar{padding:4px 10px;gap:6px;min-height:0}
+  dialog:has(.pdr-sheet.pdr-deck){width:100%;max-width:100%;height:100%;max-height:100%;margin:0;border-radius:0}
+  .pdr-sheet.pdr-deck > .pdr-bar :is(.pdr-zoom,.pdr-ai,#pdrSideBtn,.pdr-split > .pdr-dl,.pdr-out > a.btn){display:none !important}
+  .pdr-sheet.pdr-deck > .pdr-bar .pdr-split > .pdr-dl-more{border-radius:10px}
+  .pdr-sheet.pdr-deck > .pdr-bar :is(.icon-btn,.btn){min-height:36px;height:36px}
+  .pdr-sheet.pdr-deck .pdr-bar-deckv{position:static;transform:none;margin-left:auto}
+  .pdr-sheet.pdr-deck .pdr-bar-deckv .pdr-at{width:36px;height:36px;min-height:36px;padding:0;justify-content:center;border:1px solid var(--line);border-radius:10px}
+  .pdr-sheet.pdr-deck .pdr-bar-deckv .pdr-at span{display:none}
+  .pdr-sheet.pdr-deck > :is(#inkBar,#pdrAnnoSub,.pde-bar){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:3px 10px;min-height:0}
+  .pdr-sheet.pdr-deck > :is(#inkBar,#pdrAnnoSub) > *,.pdr-sheet.pdr-deck > .pde-bar > .pde-sub > *{flex:none}
+  .pdr-sheet.pdr-deck > .pde-bar > .pde-sub{height:auto;min-height:0}
+  .pdr-sheet.pdr-deck > #inkBar :is(.icon-btn){width:32px;height:32px;min-width:32px}
+  .pdr-sheet.pdr-deck > #inkBar .ink-col{width:24px;height:24px}
+  .pdr-sheet.pdr-deck > #inkBar .ink-finger{font-size:0;gap:0;width:32px;height:32px;min-height:32px;padding:0;justify-content:center}
+  .pdr-sheet.pdr-deck .pde-note{display:none}
+  /* the tools: two columns of icons, so all nine fit beside the slide */
+  .pdr-deckmain{grid-template-columns:auto minmax(0,1fr)}
+  .pdr-deckmain > .pdr-anno{display:grid;grid-template-columns:repeat(2,40px);grid-auto-rows:40px;gap:4px;align-content:center;width:auto;padding:6px;overflow:hidden auto}
+  .pdr-deckmain > .pdr-anno .pdr-at{min-height:0;width:40px;height:40px;padding:0;border-radius:10px}
+  .pdr-deckmain > .pdr-anno .pdr-at :is(.pdr-at-l,.pdr-at-s){display:none}
+  .pdr-deckmain .pdr-arr-l{left:106px}
+  .pdr-deckmain .pdr-arr{width:38px;height:38px}
+  .pdr-deckbox{padding:8px}
+  .pdr-sheet.pdr-deck > .pdr-recbar{flex-wrap:nowrap;gap:8px;padding:4px 10px}
+  .pdr-sheet.pdr-deck > .pdr-recbar .pdr-sn{order:0;flex:1 1 auto}
+  .pdr-sheet.pdr-deck > .pdr-recbar .pdr-sn textarea{min-height:34px;max-height:34px;padding:6px 10px}
+  .pdr-sheet.pdr-deck > .pdr-recbar .btn{min-height:34px;flex:none}
+  .pdr-sheet.pdr-deck > .pdr-recbar > [data-act="lec-mark"]{margin-left:0}
 }
 @media (max-height:500px){.pdr-anno{width:72px}.pdr-anno .pdr-at{min-height:40px;font-size:.62rem}.pdr-deckmain .pdr-arr-l{left:82px}}
 .pdr-arr{position:absolute;top:50%;z-index:5;transform:translateY(-50%);width:46px;height:46px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:color-mix(in srgb,var(--surface) 92%,transparent);color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.16);cursor:pointer}
