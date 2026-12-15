@@ -141306,7 +141306,7 @@ const AUTOPILOT = (() => {
           if (live) {
             const c = live.cloneNode(true); c.removeAttribute("style"); c.classList.add("cp-copy"); c.querySelectorAll(".cp-hit, .cp-fx, .cp-shadow").forEach(e => e.remove());
             copy.appendChild(c); slot.appendChild(copy);
-            const lb = live.querySelector(".cp-breathe"), cb = c.querySelector(".cp-breathe");
+            const lb = live.querySelector(".cp-breathe .cp-rig"), cb = c.querySelector(".cp-breathe .cp-rig");
             const la = lb && lb.getAnimations()[0], ca = cb && cb.getAnimations()[0];
             if (la && ca) try { ca.currentTime = la.currentTime; } catch (e) {}
             head._sync = () => { const a1 = lb && lb.getAnimations()[0], a2 = cb && cb.getAnimations()[0]; if (a1 && a2) try { a1.currentTime = a2.currentTime; } catch (e) {} };
