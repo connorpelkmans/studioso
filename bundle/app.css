@@ -3176,7 +3176,7 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .pmf-call input{margin-top:3px;accent-color:var(--accent)}
 
 /* "About how long did it take?" after marking work done (01-next-up.js askTimeTaken): above the toast, out of the way */
-#timeAsk{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:62;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;max-width:min(560px,calc(100vw - 24px));padding:10px 36px 10px 14px;border-radius:14px;background:var(--card,#fff);color:var(--text,#111);box-shadow:0 6px 24px rgba(0,0,0,.18);border:1px solid var(--line,rgba(0,0,0,.08));font-size:.92rem}
+#timeAsk{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:62;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;max-width:min(560px,calc(100vw - 24px));padding:10px 36px 10px 14px;border-radius:14px;background:var(--surface,#fff);color:var(--ink,#111);box-shadow:0 6px 24px rgba(0,0,0,.18);border:1px solid var(--line,rgba(0,0,0,.08));font-size:.92rem}
 #timeAsk[hidden]{display:none}
 #timeAsk .ta-q{flex:1 1 220px;min-width:0}
 #timeAsk .ta-opts{display:flex;gap:6px;flex-wrap:wrap}
@@ -14775,3 +14775,90 @@ body[data-view="companion"]:has(.cpt-pane.cpt-chat .cpt-form) .acc-chip{bottom:c
    the sentence; it keeps to one line */
 .search-note > .link-btn{flex:none;white-space:nowrap}
 /* UI polish pass, settings-global: layout, spacing and contrast fixes found in the December 2026 review */
+
+/* Settings, dark: the slate (Data and Backups) and brown (Help and About) category colours sat on a dark tile at about 1.5:1, so
+   their icons all but vanished in the list. Unselected icons are drawn in a lighter mix of their colour; the picked one keeps its
+   solid tile. */
+[data-theme=dark] .us-cat:not([aria-selected="true"]) .us-ic{color:color-mix(in srgb,var(--uc,var(--accent)) 55%,#fff)!important;background:color-mix(in srgb,var(--uc,var(--accent)) 24%,var(--surface))!important}
+[data-theme=dark] :is(.us-cat[data-us="data"],#usPane-data){--uc:#64748B}
+
+/* Settings rows that are an on/off switch (Share Anonymous Usage Totals, Send Anonymous Crash Reports) showed a chevron, as if they
+   opened a page. They get the same switch as their neighbours, drawn from aria-checked (the row itself stays the button). */
+.us-pane .menu-list.us-group > button[role="switch"][data-act]::after{width:42px;height:26px;margin-inline-start:12px;border:0;border-radius:999px;transform:none;background:radial-gradient(circle at 13px 50%,#fff 0 9px,rgba(0,0,0,.16) 9.5px 10.5px,transparent 11px),color-mix(in srgb,var(--ink) 26%,var(--surface))}
+.us-pane .menu-list.us-group > button[role="switch"][aria-checked="true"][data-act]::after{background:radial-gradient(circle at 29px 50%,#fff 0 9px,rgba(0,0,0,.16) 9.5px 10.5px,transparent 11px),var(--accent)}
+html[dir="rtl"] .us-pane .menu-list.us-group > button[role="switch"][data-act]::after{transform:scaleX(-1)}
+/* and the On / Off word after it, like the other switches (::before, moved after the switch) */
+.us-pane .menu-list.us-group > button[role="switch"][data-act]::before{content:"Off";content:var(--t-off,"Off") / "";order:3;flex:none;min-width:2.1em;margin-inline-start:-4px;font-size:.92rem;font-weight:600;color:var(--ink)}
+.us-pane .menu-list.us-group > button[role="switch"][aria-checked="true"][data-act]::before{content:"On";content:var(--t-on,"On") / ""}
+
+/* A row with a choice of buttons (Light or Dark) squeezed its name into two lines beside them on a phone; like Text Size, the
+   choices drop under the name when the two don't fit side by side */
+.us-pane .cap-row:has(> .segb){flex-wrap:wrap}
+.us-pane .cap-row:has(> .segb) > span:first-child{min-width:12rem}
+@media (max-width:719px){
+  .us-pane .cap-row:has(> .segb) > .segb:last-child{flex:1 1 100%;display:flex;box-sizing:border-box;max-width:100%}
+  .us-pane .cap-row:has(> .segb) > .segb:last-child > button{flex:1 1 auto;min-width:0;white-space:nowrap}
+}
+
+/* Restore a Device Copy: the time broke as "5:41 / AM" when the copy's details sat beside it. The time stays whole, and the
+   details go under it when there isn't room. */
+.backup-list button{flex-wrap:wrap;align-items:baseline;row-gap:2px}
+.backup-list button > span{white-space:nowrap;font-weight:600}
+
+/* Studyboard Pro: Monthly has no line under its price, so its price slid down to fill the card and sat lower than Quarterly's and
+   Yearly's. Each card's lines start at the top. */
+.plan-price{align-content:start}
+
+/* Clear All Data and other red confirm buttons: white on dark mode's light red was 2.6:1; dark ink reads at over 7:1 */
+[data-theme=dark]{--on-late:#2A0905}
+
+/* Sign-in's "By continuing you agree to the Terms of Service and the Privacy Policy": the phone tap padding on its two inline
+   links pushed the lines of that small sentence far apart */
+.legal-line{line-height:1.6}
+.legal-line .link-btn{display:inline;padding:0;min-height:0;vertical-align:baseline;font-size:inherit}
+
+/* Start a New Term: Save Final Grades to Past Terms had its hint squeezed into a second column; the hint now sits under it */
+.mi-check.nt-hist{align-items:flex-start}
+.mi-check.nt-hist > input{margin-top:2px}
+.mi-check.nt-hist .mini{display:block;font-weight:400;color:var(--muted)}
+
+@media (max-width:979px){
+  /* Phone tab bar: the bar was 94% opaque, so the cards scrolling under it ("Did you take Final Exam?", Mark Done) showed through
+     its labels. It is solid unless a photo background (glass look) is on, which is the one place see-through is wanted. */
+  html:not(.ph-glass) nav.tabs::before{opacity:1}
+}
+
+@media (max-width:600px){
+  /* Style Shop on a phone: the line under the title ran to two lines and pushed the shop down; its tabs already say the same */
+  .ui-shop > .sheet-head.shop-band > .shop-sub{display:none}
+  /* Yours, Your Look Now: the five pieces wrapped in a ragged stack (two, then one, one, one, each its own width); a phone
+     shows them as an even two-column grid */
+  .sbh-now-l{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex-basis:100%}
+  .sbh-now-l > .sbh-now-i{min-width:0}
+  .sbh-now-l > .sbh-now-i > span{min-width:0}
+  .sbh-now-l > .sbh-now-i{gap:6px;padding-inline-end:6px}
+}
+
+/* Settings search: the section you were on (Account) kept its white "picked" card while the results were somewhere else, so it
+   looked like the match. While searching, only the sections with results stand out. */
+@media (min-width:720px){
+  .us.searching .us-cat[aria-selected="true"]:not(.us-has){background:transparent!important;box-shadow:none!important}
+  .us.searching .us-cat[aria-selected="true"]:not(.us-has) .us-ic{background:color-mix(in srgb,var(--uc,var(--accent)) 14%,var(--surface))!important;color:var(--uc,var(--accent))!important}
+}
+/* On a phone the first result's section title sat right against the search box */
+@media (max-width:719px){.us.searching .us-pane.us-hit .us-title{margin-top:12px!important}}
+
+/* Keyboard focus on the navy side nav and tab bar: the accent-blue ring was about 1.6:1 against the navy in the light theme, so
+   you couldn't see which tab you were on. A light blue ring reads in both themes. */
+nav.tabs :is(button,a):focus-visible{outline-color:#9CC3FF!important}
+/* and on the blue title band of every sheet (Back, Close, Shop / Yours): a white ring with a dark edge, readable on any band colour */
+dialog .sheet-head :is(button,a,[role="tab"]):focus-visible{outline:2px solid #fff!important;outline-offset:2px;box-shadow:0 0 0 4px rgba(8,20,50,.55)!important}
+
+/* Style Shop, Build Your Look: a Pro piece's PRO tag sits on its button's corner, half outside, but the piece's card clips what
+   spills out, so only a sliver of orange showed ("PR"). Inside these cards it sits just within the corner. */
+.sbh-slot .sbh-slot-h{position:relative}
+.sbh-slot .sbh-slot-h > .pro-badge{top:7px!important;right:9px!important}
+html[dir="rtl"] .sbh-slot .sbh-slot-h > .pro-badge{right:auto!important;left:9px!important}
+
+/* On a phone the check-in card's shortened title ran into its hint ("take?Planned 45m"), so add a small gap. */
+@media (max-width:719px){.acc-chip .acc-q > .mini{margin-inline-start:6px}}

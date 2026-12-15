@@ -18146,7 +18146,7 @@ function newTermSheet(){
         <label class="mi-check"><input type="checkbox" name="decks" checked> Flashcard decks for these courses</label>
         <label class="mi-check"><input type="checkbox" name="notes" checked> Sticky notes for these courses</label>
       </fieldset>
-      ${window.SBGRADES && SBGRADES.snapCount && SBGRADES.snapCount(cs.map(c => c.id)) ? `<label class="mi-check"><input type="checkbox" name="hist" checked> Save Final Grades to Past Terms <span class="mini">keeps them for your cumulative GPA on the Grades page</span></label>` : ""}
+      ${window.SBGRADES && SBGRADES.snapCount && SBGRADES.snapCount(cs.map(c => c.id)) ? `<label class="mi-check nt-hist"><input type="checkbox" name="hist" checked><span>Save Final Grades to Past Terms<span class="mini">Keeps them for your cumulative GPA on the Grades page</span></span></label>` : ""}
       <label class="mi-check"><input type="checkbox" name="keep" checked> Keep Unfinished Work Due After Today${nAhead ? ` <span class="mini">${nAhead} task${nAhead === 1 ? "" : "s"}</span>` : ""}</label>
       <p class="mini" style="margin:0">Other open tasks are archived too. Move any you're carrying over back to To Do from the Archive.</p>
     </div>
@@ -21186,7 +21186,7 @@ function fitSheetTitle(){
     h.style.fontSize = ""; const base = parseFloat(getComputedStyle(h).fontSize) || 20;
     for (let f = base; h.scrollWidth > h.clientWidth + 1 && f > base * 0.7; ) { f -= 1; h.style.fontSize = f + "px"; }
   };
-  // a plain sheet title that only just wraps ("Notifications and Widgets" on a phone) steps down a little to fit one
+  // a plain sheet title that only just wraps ("Notifications and Widgets" on a phone) steps down a little (to 75%) to fit one
   // line; one that would need to shrink more keeps its size and wraps
   const fit2 = () => {
     const h = dlg.open && dlg.querySelector(".sheet-head:not(.g2-sheet-head) > h2"); if (!h || !h.clientWidth) return;
@@ -21194,7 +21194,8 @@ function fitSheetTitle(){
     h.style.fontSize = ""; const cs = getComputedStyle(h), base = parseFloat(cs.fontSize) || 20;
     const lines = () => Math.round(h.getBoundingClientRect().height / ((parseFloat(getComputedStyle(h).lineHeight) || base * 1.2)));
     if (lines() < 2) return;
-    let f = base; while (lines() > 1 && f > base * 0.8) { f -= 1; h.style.fontSize = f + "px"; }
+    // (marked important: the phone title size in 100-phone.css is, and a plain inline size lost to it, so nothing shrank)
+    let f = base; while (lines() > 1 && f > base * 0.75) { f -= 1; h.style.setProperty("font-size", f + "px", "important"); }
     if (lines() > 1) h.style.fontSize = "";
   };
   fit(); fit2(); requestAnimationFrame(() => requestAnimationFrame(() => { fit(); fit2(); }));
@@ -21854,7 +21855,7 @@ function deleteTask(id){
   if (prep.length) { dlg.close(); applyChanges([t].concat(prep).map(x => ({kind:"task", id:x.id, after:null})), `Deleted ${t.title} and ${prep.length} prep session${prep.length === 1 ? "" : "s"}`); return; }
   if (!later.length) { dlg.close(); applyChanges([{kind:"task", id, after:null}], `Deleted ${t.title}`); return; }
   openSheet(`<form class="sheet">${head("Delete Repeating Task")}<div class="sheet-body"><p style="margin:0">${esc(t.title)} repeats. Delete just this one, or this one and the ${later.length} after it?</p></div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn" id="delOne">Just This One</button><button type="button" class="btn primary" id="delAll" style="background:var(--late);border-color:var(--late);color:#fff">This and Later</button></div></form>`);
+    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn" id="delOne">Just This One</button><button type="button" class="btn primary" id="delAll" style="background:var(--late);border-color:var(--late);color:var(--on-late,#fff)">This and Later</button></div></form>`);
   $("#delOne").addEventListener("click", () => { dlg.close(); applyChanges([{kind:"task", id, after:null}], `Deleted ${t.title}`); });
   $("#delAll").addEventListener("click", () => { dlg.close(); applyChanges([t, ...later].map(x => ({kind:"task", id:x.id, after:null})), `Deleted ${later.length + 1} tasks`); });
 }
@@ -21995,7 +21996,7 @@ function askBox(o){
 }
 function confirmSheet(title, text, label, onYes){
   openSheet(`<form class="sheet">${head(title)}<div class="sheet-body"><p style="margin:0">${esc(text)}</p></div>
-    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit style="background:var(--late);border-color:var(--late);color:#fff">${esc(label)}</button></div></form>`, () => { onYes(); });
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit style="background:var(--late);border-color:var(--late);color:var(--on-late,#fff)">${esc(label)}</button></div></form>`, () => { onYes(); });
 }
 
 function accountRows(){
@@ -22036,8 +22037,8 @@ function menuSheet(){
         : `<button data-act="export"><span>Export a Backup File<span class="sub">Download a file you can keep anywhere, like Google Drive or a USB drive</span></span></button>`; })()}
       <button data-act="backup-now"><span>Save a Copy on This Device<span class="sub">Kept in this browser, which also saves a copy each day. It won't survive clearing the browser.</span></span></button>
       <button data-act="restore"><span>Restore a Device Copy<span class="sub">Go back to a copy saved on this device, or an automatic backup</span></span></button>
-      <button data-act="import"><span>Import from a Backup File</span></button>
-      <button data-act="ia-open"><span>Import From Another App<span class="sub">Anki, Quizlet, Knowt, Todoist or Notion. Read on this device, nothing is uploaded.</span></span></button>
+      <button data-act="import"><span>Import from a Backup File<span class="sub">Bring back a backup file you exported, from this or another device</span></span></button>
+      <button data-act="ia-open"><span>Import from Another App<span class="sub">Anki, Quizlet, Knowt, Todoist or Notion. Read on this device, nothing is uploaded.</span></span></button>
       <button data-act="clear-all" style="color:var(--late)"><span>Clear All Data</span></button>
     </div>
     <p class="summary-sub" style="font-size:.85rem">${inPreview() ? (cloud.on ? "Your data is saved to your account and stays in sync across your devices." : "Your data is saved in this browser only. Export a backup now and then so you don't lose it.") : sbUser ? "Your data syncs to your account, with a copy on this device for offline use." : "Your data is saved in this browser only. Sign in to a Studyboard account, or export a backup file now and then so you don't lose it."}</p>
@@ -30823,7 +30824,7 @@ document.addEventListener("click", e => {
     case "fab-course": fabMenu("Add Course", [["lms-open", "Sync Your School Site", "Canvas, Brightspace or Blackboard. Brings in your courses, due dates and grades", "school"], ["import-syllabus", "Import a Syllabus", "Upload a PDF to add the course and its deadlines", "syllabus"], ["new-course", "Add It Myself", "Name, code, color and class times", "course"]]); break;
     case "fab-file": fabMenu("Add File", [...(caps.assets ? [["f-upload", "Upload File", "PDFs, slides, documents and images", "upload"], ["f-quick", "Quick Add", "Drop files and let " + aiWho("Studyboard") + " sort them into the right course and folder", "", true]] : !inPreview() && sbConfig() ? [["f-upload-in", "Upload File", "Sign in (free) to keep files from your computer", "upload"]] : []), ...(inPreview() ? [] : [["f-sync", "Sync Drive", "Choose the Drive or OneDrive folders Studyboard uses. AI only reads files you've added", "sync"]]), ["f-link", "Add Link", "For files kept in OneDrive, Google Drive or Canvas", "link"]]); break;
     case "fab-note": if (noteEditing) saveNoteText(); newNoteAt(); break;
-    case "fab-deck": fabMenu("Add Deck", [["fc-new", "New Deck", "Add cards yourself or paste a list", "deck"], ...(inPreview() ? [] : [["fc-ai-cards", "Create with " + aiWho("AI"), "Upload slides or notes and get flashcards", "", true]]), ["ia-open", "Import From Another App", "Anki, Quizlet, Knowt or Notion decks, read on this device", "upload"]]); break;
+    case "fab-deck": fabMenu("Add Deck", [["fc-new", "New Deck", "Add cards yourself or paste a list", "deck"], ...(inPreview() ? [] : [["fc-ai-cards", "Create with " + aiWho("AI"), "Upload slides or notes and get flashcards", "", true]]), ["ia-open", "Import from Another App", "Anki, Quizlet, Knowt or Notion decks, read on this device", "upload"]]); break;
     case "qz-add": fabMenu("Add Quiz", [...(inPreview() ? [] : [["qz-ai", "From Slides or Notes", "Upload slides, notes or readings and get a practice quiz or case studies. No flashcards needed.", "", true]]), ["qz-from-deck", "From a Deck", aiReady() ? `${aiWho("AI")} writes questions from your flashcards` : "Questions from your flashcards", "deck"], ["qz-write", "Write Your Own", "Type your own questions and answers", "write"]]); break;
     case "qz-write": quizMaker(); break;
     case "qz-edit": quizMaker(id); break;
@@ -37860,7 +37861,7 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
     add("Export a Backup File", hasStoredFiles() ? "Your data and uploaded files in one ZIP" : "Download your data as a file", act("export"), "download zip");
     add("Import from a Backup File", "Replace your data with a backup file", act("import"), "upload");
     if (window.SBONENOTE && !inPreview()) add("OneNote", "Bring OneNote sections in as notes, and Save to OneNote", act("on-open"), "onenote microsoft notebook section page notes save import sync");
-    add("Import From Another App", "Bring in Anki decks, Quizlet or Knowt sets, Todoist tasks or Notion pages", act("ia-open"), "anki apkg colpkg quizlet knowt todoist notion csv import");
+    add("Import from Another App", "Bring in Anki decks, Quizlet or Knowt sets, Todoist tasks or Notion pages", act("ia-open"), "anki apkg colpkg quizlet knowt todoist notion csv import");
     if (hasStoredFiles()) add("Export Data Only", "Your data without your uploaded files", act("export-json"), "download json small");
     if (!inPreview()) add(sbConfig() || SB_HOSTED ? (sbUser ? "Studyboard Account" : "Sign In or Create Account") : "Sync Across Devices", "Sync your data and files across devices", act(sbConfig() && !sbUser ? "sb-signin" : sbUser ? "menu" : "sb-connect"), "sync account cloud login sign in");
     [["board", "Board"], ["timeline", "Due Dates"], ["schedule", "Schedule"], ["crunch", "Crunch Forecast"], ["flashcards", "Review"], ["notes", "Notes"], ["files", "Files"], ["courses", "Courses"]]
@@ -67440,13 +67441,13 @@ var TP_DATA = [];
   const EMO = {"sb-signin": "🔑", "sb-connect": "☁️", "sb-signout": "🚪", "un-edit": "🙂", "acct-email": "✉️", "acct-pass": "🔒", "pk-manage": "🔐", "sb-issues": "🔀", "sbc-packs": "🪙", "plan-restore": "♻️", "acct-delete": "🗑️",
     "ess-toggle": "👀", "theme-set": "🌗", shop: "🛍️", "scene-moment": "🌅", "comp-open": "🌱", "comp-set": "📌", "anim-mode": "🎞️", "daily-quote": "📖",
     "text-size": "🔠", "a11y-contrast": "👓", "lang-set": "🌐", "spell-set": "🔤",
-    "area-open": "🎓", dailyIn: "⏱️", capIn: "📆", "avail-open": "🗓️", "acc-toggle": "📈", "exm-toggle": "📝", "wrap-toggle": "🌙", "ap-move": "✈️", "ap-tight": "⏳", "ap-cal": "📅", "g-grades": "💯", "wkr-open": "🗒️", "fgs-open": "🔥", "sbk-open": "📔", "snd-settings": "🎧", "ap-mode": "✈️", "ap-pro": "✈️", sfx: "🔊", sfxVol: "🔉", alarmVol: "⏰", "fx-sounds": "🎵",
+    "area-open": "🎓", dailyIn: "⏱️", capIn: "📆", "avail-open": "🗓️", "acc-toggle": "📈", "exm-toggle": "📝", "wrap-toggle": "🌙", "ap-move": "✈️", "ap-tight": "⏳", "ap-cal": "📅", "g-grades": "💯", "wkr-open": "🗒️", "led-toggle": "🧭", "fc-timing": "🃏", "fgs-open": "🔥", "sbk-open": "📔", "snd-settings": "🎧", "ap-mode": "✈️", "ap-pro": "✈️", sfx: "🔊", sfxVol: "🔉", alarmVol: "⏰", "fx-sounds": "🎵",
     "ai-setup": "✨", "aivault-open": "🔐", "sx-settings": "🔍", "bd-new-course": "🧩", "calc-open": "🧮", "pro-pr-open": "🖨️",
     "sem-open": "🏫", "lms-open": "🔗", "import-syllabus": "📄", "school-open": "🍎", "cal-export": "🔄", "cal-sync": "🔄", "grp-page": "👥", "room-notices": "📣",
     "rm-open": "🔔", "tz-shift": "🌍", "cap-try": "⚡", "sbw-open": "🧱", "pwa-install": "📲", install: "📲", "desk-version": "💻",
     "cbk-go": "☁️", "cbk-now": "☁️", "cbk-stop": "☁️", "fsb-choose": "📁", "fsb-resume": "📁", "fsb-stop": "📁", "desk-open": "📁", "desk-choose": "📁", folder: "📁", "backup-now": "💾", "storage-protect": "🛡️", restore: "⏪",
     export: "📤", "export-json": "📤", "export-full": "🗜️", import: "📥", "ia-open": "🔁", "export-data": "📊", "new-term": "🆕", "archive-open": "🗄️", "trash-open": "🗑️", "clear-all": "⚠️",
-    "ob-replay": "👋", "tour-open": "🗺️", "tips-set": "💡", "kbd-help": "⌨️", "invite-friends": "🎁", haptics: "📳", "bug-open": "🐞", "errrep-toggle": "📡", "legal-about": "ℹ️", "legal-privacy": "🔏", "legal-terms": "📜"};
+    "ob-replay": "👋", "tour-open": "🗺️", "tips-set": "💡", "kbd-help": "⌨️", "invite-friends": "🎁", haptics: "📳", "usage-toggle": "📋", "bug-open": "🐞", "errrep-toggle": "📡", "legal-about": "ℹ️", "legal-privacy": "🔏", "legal-terms": "📜"};
   const PICTO = /^\s*(\p{Extended_Pictographic}|\p{Regional_Indicator})/u;
   function addEmoji(r){
     if (r.classList.contains("plan-row") || r.querySelector(".us-emo, .plan-row-ic")) return;
@@ -67610,7 +67611,8 @@ var TP_DATA = [];
     const hd = sheet.querySelector(".sheet-head"), h2 = hd && hd.querySelector("h2");
     if (hd && !hd.querySelector(".us-back")) hd.insertAdjacentHTML("afterbegin", `<button type="button" class="icon-btn us-back" aria-label="Back to all settings" title="Back">${BACK_IC}</button>`);
     const q = wrap.querySelector(".us-q"), empty = wrap.querySelector(".us-empty");
-    const setHead = () => { if (h2) h2.textContent = phone() && wrap.dataset.view === "cat" && !wrap.classList.contains("searching") ? CAT[wrap.dataset.cat].t : "Settings"; };
+    // (the title changes with the section, so it's fitted again: a long name like Notifications and Widgets steps down to one line)
+    const setHead = () => { if (h2) h2.textContent = phone() && wrap.dataset.view === "cat" && !wrap.classList.contains("searching") ? CAT[wrap.dataset.cat].t : "Settings"; try { fitSheetTitle(); } catch (e) {} };
     const select = (k, view, keepScroll) => {
       if (!CAT[k] || !buckets[k].length) k = cats[0].k;
       wrap.dataset.cat = k; wrap.dataset.view = view || "cat";
@@ -73699,6 +73701,10 @@ COMP_SET_PARTS.push((K, T) => {
       b.style.setProperty("--ty", Math.round(Math.max(14, Math.min(h - 14, r.top + r.height / 2 - st))) + "px");
       return;
     }
+    // A phone's round Add button sits beside the companion in the tab bar: a greeting centred over the companion ran across
+    // it (and over its +) for the minute it showed, so the bubble slides left clear of it when there's room
+    const fab = document.querySelector(".fab"), fr = fab && fab.offsetParent ? fab.getBoundingClientRect() : null;
+    if (fr && fr.width && top < fr.bottom && top + h > fr.top && left + w > fr.left - 6) left = Math.max(lo, Math.min(left, fr.left - 6 - w));
     b.style.left = Math.round(left) + "px"; b.style.top = Math.round(top) + "px";
     b.style.setProperty("--tx", Math.round(Math.max(16, Math.min(w - 16, r.left + r.width / 2 - left))) + "px");
   }
@@ -89866,7 +89872,7 @@ const IA = (() => {
   function open(){
     if (sheetResume(IKEY)) return;
     PV = null;
-    openSheet(`<div class="sheet ia-sheet">${head(tr("ia.title", "Import From Another App"))}
+    openSheet(`<div class="sheet ia-sheet">${head(tr("ia.title", "Import from Another App"))}
       <div class="sheet-body">
         <p class="mini" style="margin:0 0 6px">${esc(tr("ia.intro", "Bring in your flashcards, tasks and notes. Files are read on this device and nothing is uploaded."))}</p>
         <div class="menu-list ia-apps">${APPS().map(([id, name, how]) => `<button type="button" data-act="${PASTE[id] ? "ia-paste" : id === "onenote" ? "on-open" : "ia-pick"}" data-id="${id}">${id === "onenote" && window.SBONENOTE ? SBONENOTE.icon(24, "ia-ms") : ""}<span>${esc(name)}<span class="sub">${esc(how)}</span></span></button>`).join("")}</div>
@@ -89877,7 +89883,7 @@ const IA = (() => {
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">${esc(tr("ia.cancel", "Cancel"))}</button></div></div>`);
     const inp = $("#iaFile"), drop = $("#iaDrop"), body = dlg.querySelector(".ia-sheet");
     const job = IJ = {reading: false, dropped: false, el: body};
-    sheetKeep(IKEY, {name: tr("ia.title", "Import From Another App"), dirty: () => false, busy: () => job.reading, drop: () => { job.dropped = true; }});
+    sheetKeep(IKEY, {name: tr("ia.title", "Import from Another App"), dirty: () => false, busy: () => job.reading, drop: () => { job.dropped = true; }});
     inp.addEventListener("change", () => { const f = inp.files && inp.files[0]; inp.value = ""; if (f) take(f); });
     body.addEventListener("dragover", e => { if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files")) { e.preventDefault(); e.stopPropagation(); drop.classList.add("drop-on"); } });
     body.addEventListener("dragleave", e => { if (!body.contains(e.relatedTarget)) drop.classList.remove("drop-on"); });
@@ -89895,7 +89901,7 @@ const IA = (() => {
       if (job) { job.reading = false; if (job.dropped) return; }
       el.querySelectorAll("button").forEach(b => { b.disabled = false; });
       say(e && e.friendly ? e.message : e && e.code === "big" ? e.message : tr("ia.err.read", "Studyboard couldn't read that file. Check that it's an export from Anki, Todoist or Notion and try again."));
-      if (sheetKept(IKEY)) toast(tr("ia.err.away", "Studyboard couldn't read that file. Open Import From Another App again to see why."), null, {label: tr("ia.open", "Open"), fn: () => sheetResume(IKEY)}, {error: true});
+      if (sheetKept(IKEY)) toast(tr("ia.err.away", "Studyboard couldn't read that file. Open Import from Another App again to see why."), null, {label: tr("ia.open", "Open"), fn: () => sheetResume(IKEY)}, {error: true});
       return;
     }
     if (job) { job.reading = false; if (job.dropped) return; }
@@ -141305,10 +141311,10 @@ const AUTOPILOT = (() => {
     const L = locked(), m = mode(), S = window.SBSMART, C = window.SBPRO && SBPRO.calAround, tag = L || tagPro();
     const tight = S && S.state ? S.state() : {on: false, locked: L}, cal = C ? C.state() : {on: false, names: "", locked: L};
     return [
-      sw("move", "Move missed sessions", "The first time you open Studyboard each day, missed study sessions and steps move to your next free time. Due dates never move.", !L && m !== "off",
+      sw("move", "Move Missed Sessions", "The first time you open Studyboard each day, missed study sessions and steps move to your next free time. Due dates never move.", !L && m !== "off",
         !L && m !== "off" ? `<label class="mi-check ap-askme"><input type="checkbox" data-act="ap-sw" data-id="ask" ${m === "ask" ? "checked" : ""}> Ask me first</label>` : "", tag),
-      sw("tight", "Warn me when time is tight", tight.trialEnds ? `When a task needs more time than you have free before it's due, Today's Plan and a reminder say so. Free trial until ${esc(tight.trialEnds)}.` : "When a task needs more time than you have free before it's due, Today's Plan and a reminder say so.", tight.on && !tight.locked, "", tag && !tight.trialEnds),
-      sw("cal", "Plan around my calendar", cal.names ? `Your ${esc(cal.names)} events come in, so study is never booked over them.` : "Connect Google Calendar or Outlook. Your classes and shifts come in, so study is never booked over them.", cal.on, "", tag && !cal.trial)
+      sw("tight", "Warn Me When Time Is Tight", tight.trialEnds ? `When a task needs more time than you have free before it's due, Today's Plan and a reminder say so. Free trial until ${esc(tight.trialEnds)}.` : "When a task needs more time than you have free before it's due, Today's Plan and a reminder say so.", tight.on && !tight.locked, "", tag && !tight.trialEnds),
+      sw("cal", "Plan Around My Calendar", cal.names ? `Your ${esc(cal.names)} events come in, so study is never booked over them.` : "Connect Google Calendar or Outlook. Your classes and shifts come in, so study is never booked over them.", cal.on, "", tag && !cal.trial)
     ].join("");
   });
   function setSwitch(key, on, el){

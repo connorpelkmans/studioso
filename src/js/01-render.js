@@ -433,7 +433,7 @@ function fitSheetTitle(){
     h.style.fontSize = ""; const base = parseFloat(getComputedStyle(h).fontSize) || 20;
     for (let f = base; h.scrollWidth > h.clientWidth + 1 && f > base * 0.7; ) { f -= 1; h.style.fontSize = f + "px"; }
   };
-  // a plain sheet title that only just wraps ("Notifications and Widgets" on a phone) steps down a little to fit one
+  // a plain sheet title that only just wraps ("Notifications and Widgets" on a phone) steps down a little (to 75%) to fit one
   // line; one that would need to shrink more keeps its size and wraps
   const fit2 = () => {
     const h = dlg.open && dlg.querySelector(".sheet-head:not(.g2-sheet-head) > h2"); if (!h || !h.clientWidth) return;
@@ -441,7 +441,8 @@ function fitSheetTitle(){
     h.style.fontSize = ""; const cs = getComputedStyle(h), base = parseFloat(cs.fontSize) || 20;
     const lines = () => Math.round(h.getBoundingClientRect().height / ((parseFloat(getComputedStyle(h).lineHeight) || base * 1.2)));
     if (lines() < 2) return;
-    let f = base; while (lines() > 1 && f > base * 0.8) { f -= 1; h.style.fontSize = f + "px"; }
+    // (marked important: the phone title size in 100-phone.css is, and a plain inline size lost to it, so nothing shrank)
+    let f = base; while (lines() > 1 && f > base * 0.75) { f -= 1; h.style.setProperty("font-size", f + "px", "important"); }
     if (lines() > 1) h.style.fontSize = "";
   };
   fit(); fit2(); requestAnimationFrame(() => requestAnimationFrame(() => { fit(); fit2(); }));
@@ -1101,7 +1102,7 @@ function deleteTask(id){
   if (prep.length) { dlg.close(); applyChanges([t].concat(prep).map(x => ({kind:"task", id:x.id, after:null})), `Deleted ${t.title} and ${prep.length} prep session${prep.length === 1 ? "" : "s"}`); return; }
   if (!later.length) { dlg.close(); applyChanges([{kind:"task", id, after:null}], `Deleted ${t.title}`); return; }
   openSheet(`<form class="sheet">${head("Delete Repeating Task")}<div class="sheet-body"><p style="margin:0">${esc(t.title)} repeats. Delete just this one, or this one and the ${later.length} after it?</p></div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn" id="delOne">Just This One</button><button type="button" class="btn primary" id="delAll" style="background:var(--late);border-color:var(--late);color:#fff">This and Later</button></div></form>`);
+    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn" id="delOne">Just This One</button><button type="button" class="btn primary" id="delAll" style="background:var(--late);border-color:var(--late);color:var(--on-late,#fff)">This and Later</button></div></form>`);
   $("#delOne").addEventListener("click", () => { dlg.close(); applyChanges([{kind:"task", id, after:null}], `Deleted ${t.title}`); });
   $("#delAll").addEventListener("click", () => { dlg.close(); applyChanges([t, ...later].map(x => ({kind:"task", id:x.id, after:null})), `Deleted ${later.length + 1} tasks`); });
 }
@@ -1242,7 +1243,7 @@ function askBox(o){
 }
 function confirmSheet(title, text, label, onYes){
   openSheet(`<form class="sheet">${head(title)}<div class="sheet-body"><p style="margin:0">${esc(text)}</p></div>
-    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit style="background:var(--late);border-color:var(--late);color:#fff">${esc(label)}</button></div></form>`, () => { onYes(); });
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit style="background:var(--late);border-color:var(--late);color:var(--on-late,#fff)">${esc(label)}</button></div></form>`, () => { onYes(); });
 }
 
 function accountRows(){
@@ -1283,8 +1284,8 @@ function menuSheet(){
         : `<button data-act="export"><span>Export a Backup File<span class="sub">Download a file you can keep anywhere, like Google Drive or a USB drive</span></span></button>`; })()}
       <button data-act="backup-now"><span>Save a Copy on This Device<span class="sub">Kept in this browser, which also saves a copy each day. It won't survive clearing the browser.</span></span></button>
       <button data-act="restore"><span>Restore a Device Copy<span class="sub">Go back to a copy saved on this device, or an automatic backup</span></span></button>
-      <button data-act="import"><span>Import from a Backup File</span></button>
-      <button data-act="ia-open"><span>Import From Another App<span class="sub">Anki, Quizlet, Knowt, Todoist or Notion. Read on this device, nothing is uploaded.</span></span></button>
+      <button data-act="import"><span>Import from a Backup File<span class="sub">Bring back a backup file you exported, from this or another device</span></span></button>
+      <button data-act="ia-open"><span>Import from Another App<span class="sub">Anki, Quizlet, Knowt, Todoist or Notion. Read on this device, nothing is uploaded.</span></span></button>
       <button data-act="clear-all" style="color:var(--late)"><span>Clear All Data</span></button>
     </div>
     <p class="summary-sub" style="font-size:.85rem">${inPreview() ? (cloud.on ? "Your data is saved to your account and stays in sync across your devices." : "Your data is saved in this browser only. Export a backup now and then so you don't lose it.") : sbUser ? "Your data syncs to your account, with a copy on this device for offline use." : "Your data is saved in this browser only. Sign in to a Studyboard account, or export a backup file now and then so you don't lose it."}</p>

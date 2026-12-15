@@ -529,10 +529,10 @@ const AUTOPILOT = (() => {
     const L = locked(), m = mode(), S = window.SBSMART, C = window.SBPRO && SBPRO.calAround, tag = L || tagPro();
     const tight = S && S.state ? S.state() : {on: false, locked: L}, cal = C ? C.state() : {on: false, names: "", locked: L};
     return [
-      sw("move", "Move missed sessions", "The first time you open Studyboard each day, missed study sessions and steps move to your next free time. Due dates never move.", !L && m !== "off",
+      sw("move", "Move Missed Sessions", "The first time you open Studyboard each day, missed study sessions and steps move to your next free time. Due dates never move.", !L && m !== "off",
         !L && m !== "off" ? `<label class="mi-check ap-askme"><input type="checkbox" data-act="ap-sw" data-id="ask" ${m === "ask" ? "checked" : ""}> Ask me first</label>` : "", tag),
-      sw("tight", "Warn me when time is tight", tight.trialEnds ? `When a task needs more time than you have free before it's due, Today's Plan and a reminder say so. Free trial until ${esc(tight.trialEnds)}.` : "When a task needs more time than you have free before it's due, Today's Plan and a reminder say so.", tight.on && !tight.locked, "", tag && !tight.trialEnds),
-      sw("cal", "Plan around my calendar", cal.names ? `Your ${esc(cal.names)} events come in, so study is never booked over them.` : "Connect Google Calendar or Outlook. Your classes and shifts come in, so study is never booked over them.", cal.on, "", tag && !cal.trial)
+      sw("tight", "Warn Me When Time Is Tight", tight.trialEnds ? `When a task needs more time than you have free before it's due, Today's Plan and a reminder say so. Free trial until ${esc(tight.trialEnds)}.` : "When a task needs more time than you have free before it's due, Today's Plan and a reminder say so.", tight.on && !tight.locked, "", tag && !tight.trialEnds),
+      sw("cal", "Plan Around My Calendar", cal.names ? `Your ${esc(cal.names)} events come in, so study is never booked over them.` : "Connect Google Calendar or Outlook. Your classes and shifts come in, so study is never booked over them.", cal.on, "", tag && !cal.trial)
     ].join("");
   });
   function setSwitch(key, on, el){

@@ -1539,6 +1539,10 @@
       b.style.setProperty("--ty", Math.round(Math.max(14, Math.min(h - 14, r.top + r.height / 2 - st))) + "px");
       return;
     }
+    // A phone's round Add button sits beside the companion in the tab bar: a greeting centred over the companion ran across
+    // it (and over its +) for the minute it showed, so the bubble slides left clear of it when there's room
+    const fab = document.querySelector(".fab"), fr = fab && fab.offsetParent ? fab.getBoundingClientRect() : null;
+    if (fr && fr.width && top < fr.bottom && top + h > fr.top && left + w > fr.left - 6) left = Math.max(lo, Math.min(left, fr.left - 6 - w));
     b.style.left = Math.round(left) + "px"; b.style.top = Math.round(top) + "px";
     b.style.setProperty("--tx", Math.round(Math.max(16, Math.min(w - 16, r.left + r.width / 2 - left))) + "px");
   }
