@@ -36,7 +36,7 @@
         ${ANSWERS.map(([v, t]) => `<label class="pmf-opt"><input type="radio" name="answer" value="${v}" required><span>${esc(t)}</span></label>`).join("")}</fieldset>
       <label class="f"><span>What's the main benefit you get from Studyboard? <span class="mini">(optional)</span></span><textarea name="benefit" rows="2" maxlength="500"></textarea></label>
       <label class="f"><span>What would make it better for you? <span class="mini">(optional)</span></span><textarea name="missing" rows="2" maxlength="500"></textarea></label>
-      <label class="pmf-call"><input type="checkbox" name="call"><span>I'm happy to do a 15-minute call about how I use Studyboard. You can email me at ${esc(u.email || "my account's email")}.</span></label>
+      <label class="pmf-call"><input type="checkbox" name="call"><span>I'm happy to do a 15-minute call about how I use Studyboard. You can email me at the address on my account.</span></label>
       <p class="mini">One question, asked once. Your answer helps decide what gets built next.</p>
       </div><div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit>Send</button></div></form>`, fd => {
       const answer = String(fd.get("answer") || ""); if (!ANSWERS.some(a => a[0] === answer)) return false;
