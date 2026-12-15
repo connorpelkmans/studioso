@@ -105832,7 +105832,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     lcDraw();
   }
   const LC_IC = {mic: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
-    both: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="5" height="9" rx="2.5"/><path d="M1.5 10a4 4 0 0 0 8 0M5.5 14v3"/><path d="M12 5h6l3 3v13h-9z"/><path d="M15 12h3M15 16h3"/></svg>'};
+    both: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 21.5h-5a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2H13l5 5v2"/><path d="M13 2.5v5h5"/><path d="M8 11h5M8 14.5h2.5"/><circle cx="17.5" cy="17.5" r="5"/><circle class="lc-dot" cx="17.5" cy="17.5" r="2.6" fill="currentColor" stroke="none"/></svg>'};
   function lcDraw(){
     const b = dlg.querySelector(".lcap-body"), f = dlg.querySelector(".lcap-foot"); if (!b || !f || !LC) return;
     const fc = LC.fixed && courseOf(LC.cid), recOk = canRecord() && !inPreview();
@@ -106821,9 +106821,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const isLecture = f => !!f && f.folderId === "lectures";
   const lecturesOf = cid => Object.values(state.files).filter(f => f.courseId === cid && isLecture(f)).sort((a, b) => (b.created || 0) - (a.created || 0));
   const MIC_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+  const CAP_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="12.5" rx="2.2"/><path d="M12 16v3.5M8 20.5h8"/><circle cx="12" cy="9.75" r="3.2" fill="currentColor" stroke="none"/></svg>';
   const DOC_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h2"/></svg>';
   const LISTEN_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg>';
-  const courseBtn = c => canRecord() && !inPreview() ? `<button class="btn small lec-btn" data-act="lec-open" data-course="${esc(c.id)}" data-ra-keep>${MIC_SVG}<span>Lecture Capture</span></button>` : "";
+  const courseBtn = c => canRecord() && !inPreview() ? `<button class="btn small lec-btn" data-act="lec-open" data-course="${esc(c.id)}" data-ra-keep>${CAP_SVG}<span>Lecture Capture</span></button>` : "";
   // o.skip: recordings shown under their class instead (99-class-sessions.js); o.quiet: nothing when there's nothing left
   function listHtml(c, o){
     o = o || {};
@@ -107377,6 +107378,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .lcap-ic{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
 .lcap-tx{flex:1;min-width:0;display:grid;gap:3px}.lcap-tx b{font-size:1.02rem}
 .lcap-go{flex:none;color:var(--muted)}
+.lcap-ic svg{width:32px;height:32px}.lcap-file .lcap-ic svg{width:22px;height:22px}
+.lcap-ic .lc-dot{fill:#e5484d}
 .lcap-file{padding:10px 14px}.lcap-file .lcap-ic{width:38px;height:38px}.lcap-file .lcap-tx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lcap-note{margin:10px 0 0}
 .lec-how{display:grid;gap:8px;margin:12px 0;padding:0;border:0}.lec-how legend{font-weight:700;margin-bottom:6px;padding:0}
@@ -121071,6 +121074,7 @@ var SBCLS = null;
   const IC = {
     note: p => SV('<path d="M4 4h16v10l-6 6H4z"/><path d="M14 20v-6h6"/>', p),
     file: p => SV('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>', p),
+    cap: p => SV('<rect x="2.5" y="3.5" width="19" height="12.5" rx="2.2"/><path d="M12 16v3.5M8 20.5h8"/><circle cx="12" cy="9.75" r="3.2" fill="currentColor" stroke="none"/>', p),
     mic: p => SV('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', p),
     sum: p => SV('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 12l2 2 4-4"/>', p),
     board: p => SV('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 13l3-3 3 2 4-4M8 21l4-4 4 4"/>', p),
@@ -121300,7 +121304,7 @@ var SBCLS = null;
     const x = captureTarget(c), today = todayISO(), key = x ? x.key : "", title = x ? `${c.code || c.name} ${x.title}, ${fmtShort(x.date)}` : "";
     const for_ = x ? (x.date === today ? `${x.title}, today` : `${x.title}, ${day(x.date)}`) : "";
     const free = window.SBPRO && SBPRO.locked && SBPRO.locked() && typeof PLAN !== "undefined" && PLAN && PLAN.freeLabel ? PLAN.freeLabel("lecture", {as: "line"}) : "";
-    const rec = SBLEC.canAdd && SBLEC.canAdd() ? `<button type="button" class="btn small primary" data-act="cls-cap-rec" data-cid="${esc(c.id)}" data-key="${esc(x && x.date === today ? key : "")}">${IC.mic(16)}Lecture Capture</button>` : "";
+    const rec = SBLEC.canAdd && SBLEC.canAdd() ? `<button type="button" class="btn small primary" data-act="cls-cap-rec" data-cid="${esc(c.id)}" data-key="${esc(x && x.date === today ? key : "")}">${IC.cap(16)}Lecture Capture</button>` : "";
     const at = `data-course="${esc(c.id)}" data-key="${esc(key)}" data-title="${esc(title)}"`;
     return `<div class="cls-cap" role="group" aria-label="Capture this class"><div class="cls-cap-b">${rec}<button type="button" class="btn small" data-act="lec-photos" ${at}>${IC.cam(16)}Add Photos</button><button type="button" class="btn small" data-act="lec-slides" ${at}>${IC.file(16)}Add Slides or Notes</button></div>${for_ || free ? `<p class="mini cls-cap-t">${for_ ? `Photos, slides and notes go with ${esc(for_)}.` : ""}${free ? ` ${esc(free)}` : ""}</p>` : ""}</div>`;
   }
@@ -121391,7 +121395,7 @@ var SBCLS = null;
 
         <section class="cls-sec"><h3><span>Capture This Class</span></h3>
           ${I.recs.length ? `<ul class="cls-items">${I.recs.map(recLi).join("")}</ul>${(r => r ? window.SBREPLAY.dockHtml(r.id, {compact: true}) : "")(window.SBREPLAY && I.recs.find(SBREPLAY.hasAudio))}` : `<p class="mini cls-empty">${x.date > todayISO() ? "Record it when it's on, or add photos or slides after, for a summary, study notes and cards." : nowish ? "This class is on now. Record it, or add photos of the board or slides, for a summary, study notes and cards." : "Record it, upload a recording, or add photos or slides, for a summary, study notes and cards."}</p>`}
-          ${window.SBLEC && !I.recs.some(heard) && !inPreview() ? `<div class="cls-acts">${recOk && (nowish || x.date === todayISO()) ? `<button type="button" class="btn small primary" data-act="cls-rec">${IC.mic(16)}Lecture Capture</button>` : ""}${x.date <= todayISO() ? `<button type="button" class="btn small" data-act="lec-photos" data-course="${esc(x.cid)}" data-key="${esc(x.key)}" data-title="${esc(`${c ? c.code || c.name : ""} ${x.title}, ${fmtShort(x.date)}`.trim())}">${IC.cam(16)}Add Photos</button><button type="button" class="btn small" data-act="lec-slides" data-course="${esc(x.cid)}" data-key="${esc(x.key)}" data-title="${esc(`${c ? c.code || c.name : ""} ${x.title}, ${fmtShort(x.date)}`.trim())}">${IC.file(16)}Add Slides or Notes</button>` : ""}${recOk ? `<button type="button" class="btn small" data-act="cls-rec-up">${IC.up(16)}Upload a Recording</button>` : ""}</div>` : ""}
+          ${window.SBLEC && !I.recs.some(heard) && !inPreview() ? `<div class="cls-acts">${recOk && (nowish || x.date === todayISO()) ? `<button type="button" class="btn small primary" data-act="cls-rec">${IC.cap(16)}Lecture Capture</button>` : ""}${x.date <= todayISO() ? `<button type="button" class="btn small" data-act="lec-photos" data-course="${esc(x.cid)}" data-key="${esc(x.key)}" data-title="${esc(`${c ? c.code || c.name : ""} ${x.title}, ${fmtShort(x.date)}`.trim())}">${IC.cam(16)}Add Photos</button><button type="button" class="btn small" data-act="lec-slides" data-course="${esc(x.cid)}" data-key="${esc(x.key)}" data-title="${esc(`${c ? c.code || c.name : ""} ${x.title}, ${fmtShort(x.date)}`.trim())}">${IC.file(16)}Add Slides or Notes</button>` : ""}${recOk ? `<button type="button" class="btn small" data-act="cls-rec-up">${IC.up(16)}Upload a Recording</button>` : ""}</div>` : ""}
         </section>
 
       </div>
