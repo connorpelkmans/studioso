@@ -41,7 +41,8 @@
     "check:secrets": "node scripts/check-secrets.js",
     "ios:upload": "node scripts/ios-upload.js",
     "android:build": "node scripts/android-build.js",
-    "android:debug": "node scripts/android-build.js debug"
+    "android:debug": "node scripts/android-build.js debug",
+    "ios:submit": "node scripts/ios-submit.js"
   },
   "devDependencies": {
     "@cantoo/pdf-lib": "2.11.1",

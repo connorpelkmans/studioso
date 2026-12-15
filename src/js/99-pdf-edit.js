@@ -4259,7 +4259,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
 .pde-on .pde-e.k-n.sel:not(.editing),.pde-on .pde-e.k-w.sel{cursor:move}
 .pde-on .pde-e.k-t:not(.editing) .pde-t,.pde-on .pde-e.k-n:not(.editing) .pde-t{text-decoration:underline dotted color-mix(in srgb,var(--accent) 60%,transparent);text-underline-offset:3px}
 .pde-on .pde-e.sel .pde-t,.pde-on .pde-e.k-w.sel .pde-cover,.pde-e.editing .pde-t{outline:2px solid var(--accent,#2563eb);outline-offset:2px;border-radius:2px}
-.pde-on .pde-e.k-w .pde-cover{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
+@media (hover:hover){.pde-on .pde-e.k-w:not(.sel):hover .pde-cover{box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}}
 .pde-e.editing .pde-t{background:color-mix(in srgb,var(--accent) 7%,transparent)}
 .pde-t.bad{outline-color:var(--late,#c0262d)!important}
 .pde-hover{position:absolute;display:block;pointer-events:none;border:1.5px solid color-mix(in srgb,var(--accent) 70%,transparent);background:color-mix(in srgb,var(--accent) 8%,transparent);border-radius:3px}
