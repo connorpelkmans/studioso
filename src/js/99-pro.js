@@ -5033,17 +5033,19 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     try {
       const r = new S(); r.continuous = true; r.interimResults = true; r.lang = navigator.language || "en-US";
       // each result's growth, kept by its place in this session (a session's results are numbered from 0 again): see capSplit
-      r.onstart = () => { r.grow = {}; };
+      r.onstart = () => { r.grow = {}; r.t0 = r.heard = Date.now(); r.turning = false; };
       r.onresult = ev => {
-        let interim = ""; const now = elapsed(), G = r.grow || (r.grow = {});
+        let interim = "", fin = false; const now = elapsed(), G = r.grow || (r.grow = {}); r.heard = Date.now();
         for (let i = ev.resultIndex; i < ev.results.length; i++) {
           const x = ev.results[i], tx = x[0].transcript, g = G[i] || (G[i] = {cps: []});
           if (!g.cps.length || tx.length > g.cps[g.cps.length - 1][0]) g.cps.push([tx.length, now]);
           g.tx = tx;
-          if (x.isFinal) { if (!g.done) { g.done = true; capSplit(tx, g.cps, now, REC.capLast || 0).forEach(p => REC.pieces.push(p)); REC.capLast = now; } }
+          if (x.isFinal) { fin = true; if (!g.done) { g.done = true; capSplit(tx, g.cps, now, REC.capLast || 0).forEach(p => REC.pieces.push(p)); REC.capLast = now; } }
           else interim += tx;
         }
         REC.interim = interim; paintCaps();
+        // a phrase just ended: a pause, so a session old enough starts again here
+        if (fin && !interim && r.t0 && Date.now() - r.t0 >= CAPTURN.soft) turn();
       };
       // The speech service ends a session now and then: after about a minute, after silence, or with a "network" error. Those
       // go on (onend starts it again). Only a refusal, or many failures close together, stop live captions; then Studyboard AI
@@ -5070,11 +5072,24 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         if (g.done || !g.tx || !g.tx.trim() || !g.cps.length) return; g.done = true; const end = g.cps[g.cps.length - 1][1];
         capSplit(g.tx, g.cps, end, R.capLast || 0).forEach(p => R.pieces.push(p)); R.capLast = Math.max(R.capLast || 0, end); });
         R.interim = ""; paintCaps(); };
-      r.onend = () => { flush(); r.grow = {}; if (REC === R && R.sr === r && R.view === "rec" && !R.pauseAt && R.captions) setTimeout(() => again(0), 250); };
+      // Starting again before the speech service cuts the session itself (often mid-sentence, with an error, about a minute in):
+      // once a session is CAPTURN.soft old it starts again at the next pause (a phrase made final, or a short quiet); if no pause
+      // comes by CAPTURN.hard, it starts again anyway. stop() makes what was heard final first, so nothing is lost.
+      const turn = () => { if (r.turning || R.sr !== r) return; r.turning = true; R.capTurns = (R.capTurns || 0) + 1; try { r.stop(); } catch (e) { r.turning = false; } };
+      const watch = setInterval(() => {
+        if (REC !== R || R.sr !== r || R.view !== "rec") { clearInterval(watch); return; }
+        if (!r.t0 || r.turning || R.pauseAt) return;
+        const now = Date.now(), age = now - r.t0;
+        if (age >= CAPTURN.hard || (age >= CAPTURN.soft && now - r.heard >= CAPTURN.quiet)) turn();
+      }, 200);
+      r.onend = () => { flush(); r.grow = {}; const planned = r.turning; r.t0 = 0; r.turning = false;
+        if (REC === R && R.sr === r && R.view === "rec" && !R.pauseAt && R.captions) setTimeout(() => again(0), planned ? 0 : 250); };
       r.start(); REC.sr = r;
     } catch (e) { REC.captions = false; }
   }
   let CAP_MS = 30000, CUT_AS = "";
+  // when a live caption session starts again by itself (see captionsOn): at a pause after soft ms, at hard ms whatever happens
+  const CAPTURN = {soft: 40000, hard: 55000, quiet: 700};
   function aiCapsOn(){
     const R = REC; if (!R || !R.stream || R.capRec) return;
     R.capQ = R.capQ || []; R.capBusy = R.capBusy || 0; R.capPend = R.capPend || 0; R.capMiss = R.capMiss || 0; R.capAbort = R.capAbort || new AbortController();
@@ -6009,7 +6024,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const MIC = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
   P.addFeature({id: "lecture", name: "Capture This Class", where: "On a class in Today's Plan or a course's Classes: record it, or add photos or slides, then get a summary, study notes, cards and exam prep", act: "lec-open", icon: MIC});
   Object.assign(P, {openRecorder: open});
-  Object.assign(window.__sbProStudy || {}, {lecBk: BKT, rec: () => REC, lecture: {capSplit, joinTranscript, studyNoteText, pickMime, clock, cutter, cutAll}});
+  Object.assign(window.__sbProStudy || {}, {lecBk: BKT, rec: () => REC, lecture: {capSplit, capTurn: CAPTURN, joinTranscript, studyNoteText, pickMime, clock, cutter, cutAll}});
 
   const css = document.createElement("style");
   css.textContent = `

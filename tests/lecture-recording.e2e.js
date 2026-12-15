@@ -38,6 +38,30 @@ function fakeSpeech(SESSION){
   }
   window.SpeechRecognition = window.webkitSpeechRecognition = FakeSR;
 }
+// A speaker for the session's own restarts: phrases of about 2 s, each made final, then a 1 s pause ("pauses"), or talk that never
+// pauses and is never made final ("nonstop"). Sessions don't end by themselves; stop() makes what was heard final, as Chrome's does.
+function fakeSpeaker(mode){
+  window.__SR = {starts: 0, stops: [], said: []};
+  class FakeSR {
+    start(){ if (this.on) throw new DOMException("already started", "InvalidStateError"); this.on = true; window.__SR.starts++; this.t0 = Date.now(); this.text = ""; this.idx = 0;
+      setTimeout(() => this.onstart && this.onstart(), 0);
+      let k = 0; this.iv = setInterval(() => {
+        if (!this.on) return; k++;
+        const phase = mode === "pauses" ? k % 12 : 1;            // 250 ms steps: 8 of talk, then final, then 3 quiet
+        this.quiet = mode === "pauses" && phase >= 9;
+        if (this.quiet) return;
+        if (phase === 0 || (mode === "pauses" && phase === 8)) { this.send(true); return; }
+        this.text = (this.text ? this.text + " " : "") + "w" + Math.round(performance.now()); this.send(false);
+      }, 250);
+    }
+    send(fin){ if (!this.text) return; const r = [{transcript: this.text, confidence: 0.9}]; r.isFinal = fin; const ev = {resultIndex: this.idx, results: []}; ev.results[this.idx] = r;
+      for (let i = 0; i < this.idx; i++) ev.results[i] = Object.assign([{transcript: "", confidence: 1}], {isFinal: true});
+      this.onresult && this.onresult(ev); if (fin) { window.__SR.said.push(this.text); this.text = ""; this.idx++; } }
+    stop(){ if (!this.on) return; window.__SR.stops.push({age: Date.now() - this.t0, quiet: !!this.quiet || !this.text}); this.on = false; clearInterval(this.iv); this.send(true); setTimeout(() => this.onend && this.onend(), 30); }
+    abort(){ this.stop(); }
+  }
+  window.SpeechRecognition = window.webkitSpeechRecognition = FakeSR;
+}
 const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], settings: {capacity: 15}, courses: [{id: "c1", name: "Nursing", code: "NUR 210", color: "#3B6FE0"}]};
 
 (async () => {
@@ -98,6 +122,27 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], sett
     const lost = await page.evaluate(() => ({dur: window.__sbProStudy.rec().dur, size: window.__sbProStudy.rec().blob.size, toast: (document.querySelector("#toastMsg") || {}).textContent || ""}));
     ok(lost.dur >= 3500 && lost.size > 1000 && /microphone stopped at 0:0\d/.test(lost.toast), "a microphone taken away stops the recording there, keeps it and says so: " + JSON.stringify(lost));
     ok(!errs.length, "no page errors: " + errs.slice(0, 3).join(" | "));
+
+    /* 4. Starting again before the speech service cuts it: at a pause once a session is old enough, else at the deadline */
+    for (const mode of ["pauses", "nonstop"]) {
+      const c3 = await browser.newContext({viewport: {width: 1200, height: 900}, permissions: ["microphone"], serviceWorkers: "block"});
+      await c3.addInitScript(seed => { window.__SB_TEST = true; if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); } }, SEED);
+      await c3.addInitScript(fakeSpeaker, mode);
+      const p3 = await c3.newPage(), e3 = []; p3.on("pageerror", e => e3.push(e.message));
+      await p3.goto(base); await p3.waitForTimeout(900);
+      await p3.evaluate(() => Object.assign(window.__sbProStudy.lecture.capTurn, {soft: 3000, hard: 6000, quiet: 700}));
+      await p3.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-open"; b.dataset.course = "c1"; document.body.appendChild(b); b.click(); b.remove(); });
+      await p3.waitForSelector('[data-act="lec-start"]', {timeout: 8000}); await p3.check("#lecCap"); await p3.click('[data-act="lec-start"]');
+      await p3.waitForTimeout(16000);
+      const S = await p3.evaluate(() => window.__SR), kept = await p3.evaluate(() => window.__sbProStudy.rec().pieces.map(p => p.s).join(" "));
+      const R3 = await p3.evaluate(() => { const R = window.__sbProStudy.rec(); return {captions: !!R.captions, fail: !!R.capFail}; });
+      if (mode === "pauses") ok(S.stops.length >= 2 && S.stops.every(x => x.quiet && x.age >= 3000 && x.age < 6000), "a session old enough starts again at a pause, not mid-phrase: " + JSON.stringify(S.stops));
+      else ok(S.stops.length >= 2 && S.stops.every(x => x.age >= 5800 && x.age < 7500), "with no pause, it starts again at the deadline: " + JSON.stringify(S.stops));
+      ok(S.starts === S.stops.length + 1 && R3.captions && !R3.fail, `and goes on each time (${mode}): ${S.starts} sessions`);
+      ok(S.said.length >= 2 && S.said.every(x => kept.includes(x)), `nothing heard is lost (${mode}): ${S.said.length} phrases`);
+      ok(!e3.length, "no page errors: " + e3.join(" | "));
+      await c3.close();
+    }
 
     /* 3. A class saved before this fix (live captions that stopped after a minute, all stamped at 0:59): Transcribe with AI from its
           More menu transcribes the whole recording again, with the times through it */
