@@ -56,7 +56,10 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [S1], se
     await page.click('.lec-foot [data-act="lec-tn"]');
     const menu = await page.$$eval(".lec-tn-pop:not([hidden]) [role=menuitem] b", bs => bs.map(b => b.textContent));
     ok(menu.join("|") === "Write New Notes|Write on Slides", "it offers " + menu.join(" and "));
-    await shot("tn-1-menu");
+    await page.waitForTimeout(500); await shot("tn-1-menu");
+    if (process.env.DBG) console.log("POP", await page.evaluate(() => { const p = document.querySelector(".lec-tn-pop"), r = p.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), cs = getComputedStyle(p);
+      let a = p, ops = []; while (a) { const c = getComputedStyle(a); if (c.opacity !== "1" || c.transform !== "none" || c.filter !== "none") ops.push(a.tagName + "." + a.className + " o=" + c.opacity + " t=" + c.transform); a = a.parentElement; }
+      return {bg: cs.backgroundColor, top: top && top.tagName + "." + top.className, ops, foot: getComputedStyle(p.closest(".lec-foot, footer, .sheet-foot") || p).zIndex}; }));
 
     /* Write New Notes: a page, its paragraphs timed */
     await page.click('[data-act="lec-tn-page"]'); await page.waitForSelector(".ln-sheet #lnDoc", {timeout: 4000});
@@ -72,14 +75,14 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [S1], se
     await page.click('[data-act="ln-draw"]'); await page.waitForSelector("figure.ln-sketch > svg");
     const bx = await page.locator("figure.ln-sketch > svg").boundingBox();
     await page.mouse.move(bx.x + 40, bx.y + 40); await page.mouse.down(); for (let i = 1; i <= 8; i++) await page.mouse.move(bx.x + 40 + i * 25, bx.y + 40 + i * 9); await page.mouse.up();
-    await page.click('[data-act="ln-pen"][data-id="arrow"]'); const b2 = await page.locator("figure.ln-sketch > svg").boundingBox(); await page.mouse.move(b2.x + 300, b2.y + 120); await page.mouse.down(); await page.mouse.move(b2.x + 420, b2.y + 60, {steps: 4}); await page.mouse.up();
+    await page.click('[data-act="ln-pen"][data-id="arrow"]'); await page.locator("figure.ln-sketch > svg").scrollIntoViewIfNeeded(); await page.waitForTimeout(200); const b2 = await page.locator("figure.ln-sketch > svg").boundingBox(); await page.mouse.move(b2.x + 300, b2.y + 120); await page.mouse.down(); await page.mouse.move(b2.x + 420, b2.y + 60, {steps: 4}); await page.mouse.up();
     if (process.env.DBG) console.log("MARKS", await page.evaluate(() => [...document.querySelectorAll('[data-act="ln-mark"]')].map(b => { const r = b.getBoundingClientRect(); let p = b, path = []; while (p && path.length < 6) { path.push(p.tagName + "." + p.className); p = p.parentElement; } return {r: [r.x, r.y, r.width, r.height], path: path.join(" < ")}; })));
     await page.click('[data-act="ln-mark"]'); await page.waitForTimeout(900);
     await shot("tn-2-page");
     let r = await rec();
     const doc = r.ln && r.ln.doc || "";
     if (process.env.DBG) console.log("DOC", doc);
-    ok(/<h1[^>]*>Membranes<\/h1>/.test(doc) && /<ul[^>]*>[\s\S]*isotonic[\s\S]*hypertonic/.test(doc) && /class="ln-todo"/.test(doc) && /ln-callout ln-c-def/.test(doc) && /<table class="ln-tbl">/.test(doc) && /<path[^>]*d="M/.test(doc) && /marker-end="url\(#lnArrow\)"/.test(doc), "the page keeps a heading, a list, a checklist, a callout, a table and a drawing");
+    ok(/<h1[^>]*>Membranes<\/h1>/.test(doc) && /<ul[^>]*>[\s\S]*isotonic[\s\S]*hypertonic/.test(doc) && /class="ln-todo"/.test(doc) && /ln-callout ln-c-def/.test(doc) && /<table class="ln-tbl">/.test(doc) && /<path[^>]*d="M/.test(doc) && /<path[^>]*class="ln-arw"[^>]*d="M[\d ]+L[\d ]+M[\d ]+L[\d ]+L[\d ]+"/.test(doc), "the page keeps a heading, a list, a checklist, a callout, a table and a drawing");
     ok(/font-weight: bold|font-weight:bold|<b>solute<\/b>|<strong>solute/.test(doc), "and bold text");
     const lines = r.typed.filter(l => l.s);
     ok(lines.length >= 6 && lines[0].s === "## Membranes" && lines.some(l => l.s === "• isotonic: no net flow") && lines.some(l => /^☐ review tonicity/.test(l.s)) && lines.some(l => /^📘 Definition: Osmosis/.test(l.s)), "its paragraphs are the recording's notes: " + lines.map(l => l.s).join(" / "));

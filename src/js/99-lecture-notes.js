@@ -169,7 +169,11 @@ var SBLNOTES = null;
   }
   function paintTimes(){
     const doc = $d("#lnDoc"); if (!doc) return;
-    blocks(doc).forEach(el => { const t = Number(el.dataset.t); if (el.dataset.t && Number.isFinite(t)) el.setAttribute("data-tc", clk(t)); else el.removeAttribute("data-tc"); });
+    // (only the lines get a time: a list keeps no time of its own, and a table shows its first timed row's time, since a label
+    // on a row would become a cell of its own)
+    doc.querySelectorAll("[data-tc]").forEach(el => el.removeAttribute("data-tc"));
+    blocks(doc).forEach(el => { const t = Number(el.dataset.t); if (!el.dataset.t || !Number.isFinite(t)) return;
+      const at = el.matches("tr") ? el.closest("table") : el; if (at && !at.hasAttribute("data-tc")) at.setAttribute("data-tc", clk(t)); });
   }
   function onInput(){ stamp(); paintTimes(); changed(); }
   // markdown-style starts: "# " title... at the start of a paragraph
@@ -232,24 +236,27 @@ var SBLNOTES = null;
   function drawDown(e){
     const svg = e.target.closest && e.target.closest("figure.ln-sketch > svg"); if (!svg || e.button > 0) return;
     e.preventDefault(); const fig = svg.closest("figure"); fig.classList.add("on");
-    const r = svg.getBoundingClientRect(), pt = ev => [Math.round((ev.clientX - r.left) / r.width * 800), Math.round((ev.clientY - r.top) / r.height * 360)];
+    const r = svg.getBoundingClientRect(), cl = (v, m) => Math.max(0, Math.min(m, Math.round(v))), pt = ev => [cl((ev.clientX - r.left) / r.width * 800, 800), cl((ev.clientY - r.top) / r.height * 360, 360)];
     const NS = "http://www.w3.org/2000/svg", p0 = pt(e), tool = PG.tool;
     if (tool === "erase") { const hit = ev => { const el = document.elementFromPoint(ev.clientX, ev.clientY); if (el && el.parentNode === svg && el !== svg) { el.remove(); changed(); } }; hit(e); DR = {hit}; }
     else {
-      const el = document.createElementNS(NS, tool === "box" ? "rect" : tool === "oval" ? "ellipse" : tool === "line" || tool === "arrow" ? "line" : "path");
+      const el = document.createElementNS(NS, tool === "box" ? "rect" : tool === "oval" ? "ellipse" : tool === "line" ? "line" : "path");
       el.setAttribute("fill", "none"); el.setAttribute("stroke", tool === "marker" ? "#FFD84D" : PG.pen); el.setAttribute("stroke-width", tool === "marker" ? "18" : "3"); el.setAttribute("stroke-linecap", "round"); el.setAttribute("stroke-linejoin", "round");
       if (tool === "marker") el.setAttribute("opacity", "0.45");
-      if (tool === "arrow") el.setAttribute("marker-end", "url(#lnArrow)");
+      if (tool === "arrow") el.setAttribute("class", "ln-arw");
       svg.appendChild(el); DR = {el, tool, p0, pts: [p0]};
     }
     try { svg.setPointerCapture(e.pointerId); } catch (x) {}
     const move = ev => { if (!DR) return; if (DR.hit) { DR.hit(ev); return; } const p = pt(ev), D = DR, el = D.el;
       if (D.tool === "pen" || D.tool === "marker") { const l = D.pts[D.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) < 2) return; D.pts.push(p); el.setAttribute("d", "M" + D.pts.map(q => q.join(" ")).join("L")); }
-      else if (D.tool === "line" || D.tool === "arrow") { el.setAttribute("x1", D.p0[0]); el.setAttribute("y1", D.p0[1]); el.setAttribute("x2", p[0]); el.setAttribute("y2", p[1]); }
+      // an arrow is one path, its head drawn in (so it shows the same wherever the page is opened)
+      else if (D.tool === "arrow") { const [x0, y0] = D.p0, a = Math.atan2(p[1] - y0, p[0] - x0), L = Math.min(18, Math.hypot(p[0] - x0, p[1] - y0) / 2), h = d => [Math.round(p[0] - L * Math.cos(a + d)), Math.round(p[1] - L * Math.sin(a + d))].join(" ");
+        if (Math.hypot(p[0] - x0, p[1] - y0) >= 4) el.setAttribute("d", `M${x0} ${y0}L${p[0]} ${p[1]}M${h(0.5)}L${p[0]} ${p[1]}L${h(-0.5)}`); }
+      else if (D.tool === "line") { el.setAttribute("x1", D.p0[0]); el.setAttribute("y1", D.p0[1]); el.setAttribute("x2", p[0]); el.setAttribute("y2", p[1]); }
       else if (D.tool === "box") { el.setAttribute("x", Math.min(p[0], D.p0[0])); el.setAttribute("y", Math.min(p[1], D.p0[1])); el.setAttribute("width", Math.abs(p[0] - D.p0[0])); el.setAttribute("height", Math.abs(p[1] - D.p0[1])); }
       else if (D.tool === "oval") { el.setAttribute("cx", (p[0] + D.p0[0]) / 2); el.setAttribute("cy", (p[1] + D.p0[1]) / 2); el.setAttribute("rx", Math.abs(p[0] - D.p0[0]) / 2); el.setAttribute("ry", Math.abs(p[1] - D.p0[1]) / 2); } };
     const up = () => { svg.removeEventListener("pointermove", move); svg.removeEventListener("pointerup", up); svg.removeEventListener("pointercancel", up);
-      if (DR && DR.el && DR.tool !== "pen" && DR.tool !== "marker" && !DR.el.getAttribute("x2") && !DR.el.getAttribute("width") && !DR.el.getAttribute("rx")) DR.el.remove();
+      if (DR && DR.el && DR.tool !== "pen" && DR.tool !== "marker" && !DR.el.getAttribute("x2") && !DR.el.getAttribute("d") && !DR.el.getAttribute("width") && !DR.el.getAttribute("rx")) DR.el.remove();
       if (DR && DR.el && (DR.tool === "pen" || DR.tool === "marker") && DR.pts.length === 1) DR.el.setAttribute("d", `M${DR.p0.join(" ")}L${DR.p0[0] + 0.5} ${DR.p0[1]}`);
       DR = null; stamp(); changed();
       // a stroke that ends outside the box makes a click on what's around it (the sheet's backdrop would close it): not a click
@@ -366,7 +373,7 @@ var SBLNOTES = null;
 .ln-scroll{flex:1;overflow:auto;background:color-mix(in srgb,var(--ink) 4%,var(--bg,#f4f5f7));padding:18px 12px 40px}
 .ln-paper{max-width:816px;margin:0 auto;background:#fff;color:#1F2328;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.12),0 6px 20px rgba(0,0,0,.06);min-height:900px;padding:56px 64px 56px 72px}
 .ln-doc{outline:none;font:400 1rem/1.6 var(--body,system-ui),system-ui,sans-serif;min-height:780px;color:#1F2328;caret-color:#1F2328}
-.ln-doc>*{position:relative}
+.ln-doc>*,.ln-doc li{position:relative}
 .ln-doc [data-tc]::before{content:attr(data-tc);position:absolute;left:-62px;top:.2em;width:48px;text-align:right;font:600 .7rem/1.6 var(--body,system-ui),sans-serif;color:#9AA0A6;font-variant-numeric:tabular-nums;pointer-events:none}
 .ln-doc li[data-tc]::before{left:-86px}
 .ln-doc h1{font:800 1.9rem/1.2 var(--display,inherit);margin:.4em 0 .3em}.ln-doc h2{font:800 1.4rem/1.25 var(--display,inherit);margin:.8em 0 .3em}.ln-doc h3{font:700 1.12rem/1.3 var(--display,inherit);margin:.7em 0 .2em}

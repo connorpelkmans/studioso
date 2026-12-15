@@ -812,12 +812,18 @@ var SBREPLAY = null;
     // for each unsure slide: from the start of the sure slide before it to the end of the sure slide after it
     const uAt = ms => { let u = 0; while (u + 1 < us.length && us[u + 1].t <= ms) u++; return u; };
     const keep = new Set();
+    // a short stretch is sent whole; in a long one, the sentences around each unsure slide's current guess and either end of it
+    // (a run of unsure slides between the same two sure ones shares one stretch, so it must not be cut to its first sentences)
+    const lim = {};
     want.slice(0, 30).forEach(i => {
       const pv = sure.filter(j => j < i).pop(), nx = sure.find(j => j > i);
       const a = pv != null ? uAt(m.slides[pv].t) : 0, b = nx != null ? uAt((m.slides[nx].spans[0] || [0, 0])[1] || m.slides[nx].t) : us.length - 1;
-      for (let u = a; u <= Math.min(b, a + 80); u++) keep.add(u);
+      lim[i] = [a, Math.max(a, b)];
+      if (b - a <= 120) { for (let u = a; u <= b; u++) keep.add(u); return; }
+      const g = m.slides[i].t != null ? uAt(m.slides[i].t) : a;
+      [[a, a + 12], [g - 30, g + 30], [b - 12, b]].forEach(([p, q]) => { for (let u = Math.max(a, p); u <= Math.min(b, q); u++) keep.add(u); });
     });
-    const lines = [...keep].sort((p, q) => p - q).slice(0, 320);
+    const lines = [...keep].sort((p, q) => p - q).slice(0, 600);
     let said = "", last = -2; lines.forEach(u => { if (u !== last + 1) said += "…\n"; said += `${u}. [${clock(us[u].t)}] ${us[u].s.slice(0, 300)}\n`; last = u; });
     const slidesTxt = want.slice(0, 30).map(i => `Slide ${i + 1}: ${m.texts[i].replace(/\s+/g, " ").trim().slice(0, 500)}`).join("\n");
     const ctx = sure.map(i => `Slide ${i + 1} starts at sentence ${uAt(m.slides[i].t)}`).join("; ");
@@ -829,7 +835,11 @@ var SBREPLAY = null;
         parts: [{text: `Slides to place:\n${slidesTxt}\n\nAlready placed: ${ctx || "none"}\n\nTranscript (numbered sentences, with times):\n${said}`}]});
     } catch (e) { console.warn("replay: AI slides", e && e.message); return false; }
     const got = r && r.data, list = got && Array.isArray(got.slides) ? got.slides : [];
-    const at = {}; list.forEach(o => { const i = Number(o && o.slide) - 1, u = o && o.sentence; if (want.includes(i) && Number.isInteger(u) && keep.has(u)) at[i] = Math.round(us[u].t); });
+    const at = {}; list.forEach(o => { const i = Number(o && o.slide) - 1, u = o && o.sentence; if (want.includes(i) && Number.isInteger(u) && keep.has(u) && lines.includes(u) && lim[i] && u >= lim[i][0] && u <= lim[i][1]) at[i] = Math.round(us[u].t); });
+    // answers must keep the slides in order among themselves (an outlier between two agreeing neighbours is dropped)
+    const ks = Object.keys(at).map(Number).sort((p, q) => p - q);
+    ks.forEach((i, k) => { const pv = ks[k - 1], nx = ks[k + 1];
+      if (pv != null && nx != null && at[pv] <= at[nx] && (at[i] < at[pv] || at[i] > at[nx])) delete at[i]; });
     const cur = state.files[f.id]; if (!cur) return false;
     const L = Object.assign({}, cur.lec || {}), all = Object.assign({}, L.aiSlides || {}); all[x.id] = {k: m.aiKey, at, on: Date.now()};
     Object.keys(all).sort((p, q) => (all[q].on || 0) - (all[p].on || 0)).slice(20).forEach(k => { delete all[k]; });

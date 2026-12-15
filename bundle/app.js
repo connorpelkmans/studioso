@@ -106528,7 +106528,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         <p class="mini lec-lvlhint" role="status"${REC.lvlHint ? "" : " hidden"}>${esc(lvlText(REC.lvlHint || ""))}</p>${REC.micNote ? `<p class="mini lec-micnote">${esc(REC.micNote)}</p>` : ""}
         <div class="lec-caps" aria-live="off"></div>${tnCards(REC)}${REC.ln || !window.SBREPLAY ? "" : SBREPLAY.recNotesHtml(REC)}`;
       if (window.SBREPLAY) { SBREPLAY.recNotesWire(REC, elapsed, draftSoon); const ta = document.getElementById("rpRecNotes"); if (ta && keepCaret) { ta.focus(); ta.setSelectionRange(keepCaret[0], keepCaret[1]); ta.scrollTop = keepCaret[2]; } }
-      f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span><span class="lec-tn"><button type="button" class="btn lec-tn-btn" data-act="lec-tn" aria-haspopup="menu" aria-expanded="false">${TN_IC.page.replace(/22/g, "18")}Take Notes</button><div class="lec-tn-pop" role="menu" aria-label="Take Notes" hidden></div></span><button type="button" class="btn" data-act="lec-mark">★ Mark<span class="lec-x"> This Moment</span></button><button type="button" class="btn" data-act="lec-pause">${REC.pauseAt ? "Resume" : "Pause"}</button><button type="button" class="btn primary" data-act="lec-stop">Stop</button>`;
+      f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span><span class="lec-tn"><button type="button" class="btn lec-tn-btn" data-act="lec-tn" aria-haspopup="menu" aria-expanded="false">${TN_IC.page.replace(/22/g, "18")}Take Notes</button><div class="lec-tn-pop" role="menu" aria-label="Take Notes" hidden></div></span><button type="button" class="btn" data-act="lec-mark" aria-label="Mark this moment">★ Mark</button><button type="button" class="btn" data-act="lec-pause">${REC.pauseAt ? "Resume" : "Pause"}</button><button type="button" class="btn primary" data-act="lec-stop">Stop</button>`;
       paintCaps(); return;
     }
     if (REC.view === "busy") {
@@ -107159,9 +107159,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .lec-capwarn{color:var(--warn)}
 .lec-lvlhint{margin:6px 0 0;color:var(--warn)}
 .lec-micnote{margin:4px 0 0}
-.lec-tn{position:relative;display:inline-flex}
+.lec-tn{display:inline-flex}.lec-foot{position:relative}
 .lec-tn-btn svg{margin-right:6px;vertical-align:-3px}
-.lec-tn-pop{position:absolute;bottom:calc(100% + 8px);right:0;z-index:20;width:min(380px,calc(100vw - 32px));max-height:min(70vh,520px);overflow:auto;display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.18)}
+.lec-tn-pop{position:absolute;bottom:calc(100% - 4px);left:12px;z-index:20;width:min(380px,calc(100vw - 32px));max-height:min(70vh,520px);overflow:auto;display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.18)}
 .lec-tn-pop[hidden]{display:none}
 .lec-tn-i,.lec-tn-f{display:flex;align-items:flex-start;gap:12px;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:10px;border-radius:12px;cursor:pointer}
 .lec-tn-i:hover,.lec-tn-f:hover,.lec-tn-i:focus-visible,.lec-tn-f:focus-visible{background:var(--soft)}
@@ -122182,12 +122182,18 @@ var SBREPLAY = null;
     // for each unsure slide: from the start of the sure slide before it to the end of the sure slide after it
     const uAt = ms => { let u = 0; while (u + 1 < us.length && us[u + 1].t <= ms) u++; return u; };
     const keep = new Set();
+    // a short stretch is sent whole; in a long one, the sentences around each unsure slide's current guess and either end of it
+    // (a run of unsure slides between the same two sure ones shares one stretch, so it must not be cut to its first sentences)
+    const lim = {};
     want.slice(0, 30).forEach(i => {
       const pv = sure.filter(j => j < i).pop(), nx = sure.find(j => j > i);
       const a = pv != null ? uAt(m.slides[pv].t) : 0, b = nx != null ? uAt((m.slides[nx].spans[0] || [0, 0])[1] || m.slides[nx].t) : us.length - 1;
-      for (let u = a; u <= Math.min(b, a + 80); u++) keep.add(u);
+      lim[i] = [a, Math.max(a, b)];
+      if (b - a <= 120) { for (let u = a; u <= b; u++) keep.add(u); return; }
+      const g = m.slides[i].t != null ? uAt(m.slides[i].t) : a;
+      [[a, a + 12], [g - 30, g + 30], [b - 12, b]].forEach(([p, q]) => { for (let u = Math.max(a, p); u <= Math.min(b, q); u++) keep.add(u); });
     });
-    const lines = [...keep].sort((p, q) => p - q).slice(0, 320);
+    const lines = [...keep].sort((p, q) => p - q).slice(0, 600);
     let said = "", last = -2; lines.forEach(u => { if (u !== last + 1) said += "…\n"; said += `${u}. [${clock(us[u].t)}] ${us[u].s.slice(0, 300)}\n`; last = u; });
     const slidesTxt = want.slice(0, 30).map(i => `Slide ${i + 1}: ${m.texts[i].replace(/\s+/g, " ").trim().slice(0, 500)}`).join("\n");
     const ctx = sure.map(i => `Slide ${i + 1} starts at sentence ${uAt(m.slides[i].t)}`).join("; ");
@@ -122199,7 +122205,11 @@ var SBREPLAY = null;
         parts: [{text: `Slides to place:\n${slidesTxt}\n\nAlready placed: ${ctx || "none"}\n\nTranscript (numbered sentences, with times):\n${said}`}]});
     } catch (e) { console.warn("replay: AI slides", e && e.message); return false; }
     const got = r && r.data, list = got && Array.isArray(got.slides) ? got.slides : [];
-    const at = {}; list.forEach(o => { const i = Number(o && o.slide) - 1, u = o && o.sentence; if (want.includes(i) && Number.isInteger(u) && keep.has(u)) at[i] = Math.round(us[u].t); });
+    const at = {}; list.forEach(o => { const i = Number(o && o.slide) - 1, u = o && o.sentence; if (want.includes(i) && Number.isInteger(u) && keep.has(u) && lines.includes(u) && lim[i] && u >= lim[i][0] && u <= lim[i][1]) at[i] = Math.round(us[u].t); });
+    // answers must keep the slides in order among themselves (an outlier between two agreeing neighbours is dropped)
+    const ks = Object.keys(at).map(Number).sort((p, q) => p - q);
+    ks.forEach((i, k) => { const pv = ks[k - 1], nx = ks[k + 1];
+      if (pv != null && nx != null && at[pv] <= at[nx] && (at[i] < at[pv] || at[i] > at[nx])) delete at[i]; });
     const cur = state.files[f.id]; if (!cur) return false;
     const L = Object.assign({}, cur.lec || {}), all = Object.assign({}, L.aiSlides || {}); all[x.id] = {k: m.aiKey, at, on: Date.now()};
     Object.keys(all).sort((p, q) => (all[q].on || 0) - (all[p].on || 0)).slice(20).forEach(k => { delete all[k]; });
@@ -122873,7 +122883,11 @@ var SBLNOTES = null;
   }
   function paintTimes(){
     const doc = $d("#lnDoc"); if (!doc) return;
-    blocks(doc).forEach(el => { const t = Number(el.dataset.t); if (el.dataset.t && Number.isFinite(t)) el.setAttribute("data-tc", clk(t)); else el.removeAttribute("data-tc"); });
+    // (only the lines get a time: a list keeps no time of its own, and a table shows its first timed row's time, since a label
+    // on a row would become a cell of its own)
+    doc.querySelectorAll("[data-tc]").forEach(el => el.removeAttribute("data-tc"));
+    blocks(doc).forEach(el => { const t = Number(el.dataset.t); if (!el.dataset.t || !Number.isFinite(t)) return;
+      const at = el.matches("tr") ? el.closest("table") : el; if (at && !at.hasAttribute("data-tc")) at.setAttribute("data-tc", clk(t)); });
   }
   function onInput(){ stamp(); paintTimes(); changed(); }
   // markdown-style starts: "# " title... at the start of a paragraph
@@ -122936,24 +122950,27 @@ var SBLNOTES = null;
   function drawDown(e){
     const svg = e.target.closest && e.target.closest("figure.ln-sketch > svg"); if (!svg || e.button > 0) return;
     e.preventDefault(); const fig = svg.closest("figure"); fig.classList.add("on");
-    const r = svg.getBoundingClientRect(), pt = ev => [Math.round((ev.clientX - r.left) / r.width * 800), Math.round((ev.clientY - r.top) / r.height * 360)];
+    const r = svg.getBoundingClientRect(), cl = (v, m) => Math.max(0, Math.min(m, Math.round(v))), pt = ev => [cl((ev.clientX - r.left) / r.width * 800, 800), cl((ev.clientY - r.top) / r.height * 360, 360)];
     const NS = "http://www.w3.org/2000/svg", p0 = pt(e), tool = PG.tool;
     if (tool === "erase") { const hit = ev => { const el = document.elementFromPoint(ev.clientX, ev.clientY); if (el && el.parentNode === svg && el !== svg) { el.remove(); changed(); } }; hit(e); DR = {hit}; }
     else {
-      const el = document.createElementNS(NS, tool === "box" ? "rect" : tool === "oval" ? "ellipse" : tool === "line" || tool === "arrow" ? "line" : "path");
+      const el = document.createElementNS(NS, tool === "box" ? "rect" : tool === "oval" ? "ellipse" : tool === "line" ? "line" : "path");
       el.setAttribute("fill", "none"); el.setAttribute("stroke", tool === "marker" ? "#FFD84D" : PG.pen); el.setAttribute("stroke-width", tool === "marker" ? "18" : "3"); el.setAttribute("stroke-linecap", "round"); el.setAttribute("stroke-linejoin", "round");
       if (tool === "marker") el.setAttribute("opacity", "0.45");
-      if (tool === "arrow") el.setAttribute("marker-end", "url(#lnArrow)");
+      if (tool === "arrow") el.setAttribute("class", "ln-arw");
       svg.appendChild(el); DR = {el, tool, p0, pts: [p0]};
     }
     try { svg.setPointerCapture(e.pointerId); } catch (x) {}
     const move = ev => { if (!DR) return; if (DR.hit) { DR.hit(ev); return; } const p = pt(ev), D = DR, el = D.el;
       if (D.tool === "pen" || D.tool === "marker") { const l = D.pts[D.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) < 2) return; D.pts.push(p); el.setAttribute("d", "M" + D.pts.map(q => q.join(" ")).join("L")); }
-      else if (D.tool === "line" || D.tool === "arrow") { el.setAttribute("x1", D.p0[0]); el.setAttribute("y1", D.p0[1]); el.setAttribute("x2", p[0]); el.setAttribute("y2", p[1]); }
+      // an arrow is one path, its head drawn in (so it shows the same wherever the page is opened)
+      else if (D.tool === "arrow") { const [x0, y0] = D.p0, a = Math.atan2(p[1] - y0, p[0] - x0), L = Math.min(18, Math.hypot(p[0] - x0, p[1] - y0) / 2), h = d => [Math.round(p[0] - L * Math.cos(a + d)), Math.round(p[1] - L * Math.sin(a + d))].join(" ");
+        if (Math.hypot(p[0] - x0, p[1] - y0) >= 4) el.setAttribute("d", `M${x0} ${y0}L${p[0]} ${p[1]}M${h(0.5)}L${p[0]} ${p[1]}L${h(-0.5)}`); }
+      else if (D.tool === "line") { el.setAttribute("x1", D.p0[0]); el.setAttribute("y1", D.p0[1]); el.setAttribute("x2", p[0]); el.setAttribute("y2", p[1]); }
       else if (D.tool === "box") { el.setAttribute("x", Math.min(p[0], D.p0[0])); el.setAttribute("y", Math.min(p[1], D.p0[1])); el.setAttribute("width", Math.abs(p[0] - D.p0[0])); el.setAttribute("height", Math.abs(p[1] - D.p0[1])); }
       else if (D.tool === "oval") { el.setAttribute("cx", (p[0] + D.p0[0]) / 2); el.setAttribute("cy", (p[1] + D.p0[1]) / 2); el.setAttribute("rx", Math.abs(p[0] - D.p0[0]) / 2); el.setAttribute("ry", Math.abs(p[1] - D.p0[1]) / 2); } };
     const up = () => { svg.removeEventListener("pointermove", move); svg.removeEventListener("pointerup", up); svg.removeEventListener("pointercancel", up);
-      if (DR && DR.el && DR.tool !== "pen" && DR.tool !== "marker" && !DR.el.getAttribute("x2") && !DR.el.getAttribute("width") && !DR.el.getAttribute("rx")) DR.el.remove();
+      if (DR && DR.el && DR.tool !== "pen" && DR.tool !== "marker" && !DR.el.getAttribute("x2") && !DR.el.getAttribute("d") && !DR.el.getAttribute("width") && !DR.el.getAttribute("rx")) DR.el.remove();
       if (DR && DR.el && (DR.tool === "pen" || DR.tool === "marker") && DR.pts.length === 1) DR.el.setAttribute("d", `M${DR.p0.join(" ")}L${DR.p0[0] + 0.5} ${DR.p0[1]}`);
       DR = null; stamp(); changed();
       // a stroke that ends outside the box makes a click on what's around it (the sheet's backdrop would close it): not a click
@@ -123070,7 +123087,7 @@ var SBLNOTES = null;
 .ln-scroll{flex:1;overflow:auto;background:color-mix(in srgb,var(--ink) 4%,var(--bg,#f4f5f7));padding:18px 12px 40px}
 .ln-paper{max-width:816px;margin:0 auto;background:#fff;color:#1F2328;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.12),0 6px 20px rgba(0,0,0,.06);min-height:900px;padding:56px 64px 56px 72px}
 .ln-doc{outline:none;font:400 1rem/1.6 var(--body,system-ui),system-ui,sans-serif;min-height:780px;color:#1F2328;caret-color:#1F2328}
-.ln-doc>*{position:relative}
+.ln-doc>*,.ln-doc li{position:relative}
 .ln-doc [data-tc]::before{content:attr(data-tc);position:absolute;left:-62px;top:.2em;width:48px;text-align:right;font:600 .7rem/1.6 var(--body,system-ui),sans-serif;color:#9AA0A6;font-variant-numeric:tabular-nums;pointer-events:none}
 .ln-doc li[data-tc]::before{left:-86px}
 .ln-doc h1{font:800 1.9rem/1.2 var(--display,inherit);margin:.4em 0 .3em}.ln-doc h2{font:800 1.4rem/1.25 var(--display,inherit);margin:.8em 0 .3em}.ln-doc h3{font:700 1.12rem/1.3 var(--display,inherit);margin:.7em 0 .2em}

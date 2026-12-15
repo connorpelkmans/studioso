@@ -5820,7 +5820,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         <p class="mini lec-lvlhint" role="status"${REC.lvlHint ? "" : " hidden"}>${esc(lvlText(REC.lvlHint || ""))}</p>${REC.micNote ? `<p class="mini lec-micnote">${esc(REC.micNote)}</p>` : ""}
         <div class="lec-caps" aria-live="off"></div>${tnCards(REC)}${REC.ln || !window.SBREPLAY ? "" : SBREPLAY.recNotesHtml(REC)}`;
       if (window.SBREPLAY) { SBREPLAY.recNotesWire(REC, elapsed, draftSoon); const ta = document.getElementById("rpRecNotes"); if (ta && keepCaret) { ta.focus(); ta.setSelectionRange(keepCaret[0], keepCaret[1]); ta.scrollTop = keepCaret[2]; } }
-      f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span><span class="lec-tn"><button type="button" class="btn lec-tn-btn" data-act="lec-tn" aria-haspopup="menu" aria-expanded="false">${TN_IC.page.replace(/22/g, "18")}Take Notes</button><div class="lec-tn-pop" role="menu" aria-label="Take Notes" hidden></div></span><button type="button" class="btn" data-act="lec-mark">★ Mark<span class="lec-x"> This Moment</span></button><button type="button" class="btn" data-act="lec-pause">${REC.pauseAt ? "Resume" : "Pause"}</button><button type="button" class="btn primary" data-act="lec-stop">Stop</button>`;
+      f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span><span class="lec-tn"><button type="button" class="btn lec-tn-btn" data-act="lec-tn" aria-haspopup="menu" aria-expanded="false">${TN_IC.page.replace(/22/g, "18")}Take Notes</button><div class="lec-tn-pop" role="menu" aria-label="Take Notes" hidden></div></span><button type="button" class="btn" data-act="lec-mark" aria-label="Mark this moment">★ Mark</button><button type="button" class="btn" data-act="lec-pause">${REC.pauseAt ? "Resume" : "Pause"}</button><button type="button" class="btn primary" data-act="lec-stop">Stop</button>`;
       paintCaps(); return;
     }
     if (REC.view === "busy") {
@@ -6451,9 +6451,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .lec-capwarn{color:var(--warn)}
 .lec-lvlhint{margin:6px 0 0;color:var(--warn)}
 .lec-micnote{margin:4px 0 0}
-.lec-tn{position:relative;display:inline-flex}
+.lec-tn{display:inline-flex}.lec-foot{position:relative}
 .lec-tn-btn svg{margin-right:6px;vertical-align:-3px}
-.lec-tn-pop{position:absolute;bottom:calc(100% + 8px);right:0;z-index:20;width:min(380px,calc(100vw - 32px));max-height:min(70vh,520px);overflow:auto;display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.18)}
+.lec-tn-pop{position:absolute;bottom:calc(100% - 4px);left:12px;z-index:20;width:min(380px,calc(100vw - 32px));max-height:min(70vh,520px);overflow:auto;display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.18)}
 .lec-tn-pop[hidden]{display:none}
 .lec-tn-i,.lec-tn-f{display:flex;align-items:flex-start;gap:12px;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:10px;border-radius:12px;cursor:pointer}
 .lec-tn-i:hover,.lec-tn-f:hover,.lec-tn-i:focus-visible,.lec-tn-f:focus-visible{background:var(--soft)}
