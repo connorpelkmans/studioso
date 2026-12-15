@@ -26,7 +26,10 @@ function fakeSpeech(SESSION){
       this.iv = setInterval(() => {
         if (!this.on) return;
         const fin = Date.now() - t0 >= SESSION; text = (text ? text + " " : "") + `words said at ${Math.round(performance.now())} ms in the page`;
-        const r = [{transcript: text, confidence: 0.9}]; r.isFinal = fin; this.onresult && this.onresult({resultIndex: 0, results: [r]});
+        // every other session ends with its error before its result is made final (what it heard must not be lost)
+        const r = [{transcript: text, confidence: 0.9}]; r.isFinal = fin; const send = !(fin && window.__SR.starts % 2 === 0);
+        if (send) { this.onresult && this.onresult({resultIndex: 0, results: [r]}); this.sent = text; }
+        if (fin) window.__SR.said = (window.__SR.said || []).concat([this.sent]);
         if (fin) { clearInterval(this.iv); this.on = false; window.__SR.errors++; this.onerror && this.onerror({error: "network"}); this.onend && this.onend(); }
       }, 500);
     }
@@ -73,6 +76,8 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], sett
     await page.click('[data-act="lec-stop"]'); await page.waitForFunction(() => { const R = window.__sbProStudy.rec(); return R && R.view === "review"; }, null, {timeout: 20000});
     r = await R();
     const lateCaps = r.pieces.filter(t => t > 15000).length, distinct = new Set(r.pieces.map(t => Math.round(t / 1000))).size;
+    const kept = await page.evaluate(() => window.__sbProStudy.rec().pieces.map(p => p.s).join(" ")), said = await page.evaluate(() => window.__SR.said);
+    ok(said.length >= 4 && said.every(x => kept.includes(x.split(" ").slice(-12).join(" "))), "what every session heard is kept, also those that ended with an error before their text was final");
     ok(lateCaps > 0, "captions from the end of the recording are kept: " + r.pieces.map(t => Math.round(t / 100) / 10).join(","));
     ok(distinct >= r.pieces.length * 0.6 && r.pieces.every((t, i) => !i || t >= r.pieces[i - 1]), "each caption part has its own time, in order (not all at the end of its session)");
     const audio = await page.evaluate(async () => { const R = window.__sbProStudy.rec(), ac = new AudioContext(); const b = await ac.decodeAudioData(await R.blob.arrayBuffer()); return {sec: b.duration, rec: R.dur / 1000}; });

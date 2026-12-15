@@ -105747,6 +105747,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         for (let i = ev.resultIndex; i < ev.results.length; i++) {
           const x = ev.results[i], tx = x[0].transcript, g = G[i] || (G[i] = {cps: []});
           if (!g.cps.length || tx.length > g.cps[g.cps.length - 1][0]) g.cps.push([tx.length, now]);
+          g.tx = tx;
           if (x.isFinal) { if (!g.done) { g.done = true; capSplit(tx, g.cps, now, REC.capLast || 0).forEach(p => REC.pieces.push(p)); REC.capLast = now; } }
           else interim += tx;
         }
@@ -105771,7 +105772,13 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       };
       const again = (n) => { if (REC !== R || R.sr !== r || R.view !== "rec" || R.pauseAt || !R.captions) return;
         try { r.start(); } catch (e) { if (n < 5) setTimeout(() => again(n + 1), 500 * (n + 1)); else giveUp(); } };
-      r.onend = () => { r.grow = {}; if (REC === R && R.sr === r && R.view === "rec" && !R.pauseAt && R.captions) setTimeout(() => again(0), 250); };
+      // a session that ends (often with an error) before its last result was made final: what it had heard is kept, at the times
+      // its words appeared, rather than lost with the session
+      const flush = () => { if (REC !== R) return; const G = r.grow || {}; Object.keys(G).map(Number).sort((a, b) => a - b).forEach(i => { const g = G[i];
+        if (g.done || !g.tx || !g.tx.trim() || !g.cps.length) return; g.done = true; const end = g.cps[g.cps.length - 1][1];
+        capSplit(g.tx, g.cps, end, R.capLast || 0).forEach(p => R.pieces.push(p)); R.capLast = Math.max(R.capLast || 0, end); });
+        R.interim = ""; paintCaps(); };
+      r.onend = () => { flush(); r.grow = {}; if (REC === R && R.sr === r && R.view === "rec" && !R.pauseAt && R.captions) setTimeout(() => again(0), 250); };
       r.start(); REC.sr = r;
     } catch (e) { REC.captions = false; }
   }
