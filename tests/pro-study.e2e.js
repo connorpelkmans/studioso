@@ -305,7 +305,7 @@ function SEED(){
     await page.waitForSelector(".lec-live", {timeout: 8000});
     ok(await page.evaluate(() => window.__sbProStudy.rec().view === "rec"), "recording");
     const micAsked = await page.evaluate(() => window.__micAsked.audio);
-    ok(micAsked.echoCancellation === false && micAsked.noiseSuppression === false && micAsked.autoGainControl === false && micAsked.channelCount === 1, "the microphone is asked for without the voice-call clean-up that muffles a lecturer: " + JSON.stringify(micAsked));
+    ok(micAsked.echoCancellation === false && micAsked.noiseSuppression === false && micAsked.autoGainControl === false && micAsked.voiceIsolation === false && (micAsked.channelCount === 1 || (micAsked.channelCount && micAsked.channelCount.exact === 1)), "the microphone is asked for without the voice-call clean-up that muffles a lecturer, in one channel: " + JSON.stringify(micAsked));
     await page.waitForTimeout(1300);
     ok(await page.evaluate(() => window.__say("Osmosis moves water across a membrane.")), "live captions are listening");
     await page.click('[data-act="lec-mark"]'); await page.waitForTimeout(200);
@@ -326,7 +326,7 @@ function SEED(){
     ok(/Osmosis moves water across a membrane\.[\s\S]*★ 0:0\d[\s\S]*Diffusion goes/.test(rv.text), "the transcript has the captions with the mark in place: " + JSON.stringify(rv.text));
     ok(rv.segs === 1, "one part to transcribe");
     const recs = await page.evaluate(() => window.__recorders);
-    ok(recs.length === 1 && recs[0].audioBitsPerSecond === 48000, "one recorder on the microphone, at 48 kbit/s: " + JSON.stringify(recs));
+    ok(recs.length === 1 && [48000, 64000].includes(recs[0].audioBitsPerSecond), "one recorder on the microphone, at 48 kbit/s (64 for a microphone that opens in stereo): " + JSON.stringify(recs));
     // a real recording, cut where the browser's file allows: each part plays on its own, and together they're all of it
     // (WebM, and MP4 as Safari records, where this browser can make it)
     for (const mime of ["audio/webm;codecs=opus", "audio/mp4"]) {

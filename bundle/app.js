@@ -105383,6 +105383,34 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   // between sentences, and on a phone echo cancelling puts the mic in phone-call mode (narrow, call-quality sound). So it's
   // off, and it's one channel, so the whole bitrate goes to it.
   const LEC_MIC = {echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1};
+  /* Opening it, as far as a page can choose: one channel asked as exact first (asked as a preference, some browsers open stereo
+     anyway and split the bitrate between two copies of the same sound), voice isolation off (it keeps the voice nearest the mic,
+     which in a lecture is the student's, not the lecturer's), and not a Bluetooth headset's microphone when the device has another:
+     those are made for calls (phone-line sound that loses a voice across the room) and they put the headphones in call mode. A
+     microphone picked in the recorder is used, remembered on this device. */
+  const MIC_LS = "studyboard:lecMic";
+  const btMic = l => /bluetooth|airpods|hands-?free|headset|\bbuds\b|\bbt\b|\bhfp\b/i.test(String(l || ""));
+  const micPicked = () => { try { return localStorage.getItem(MIC_LS) || ""; } catch (e) { return ""; } };
+  async function micList(){
+    try { const d = await navigator.mediaDevices.enumerateDevices(); return d.filter(x => x.kind === "audioinput" && x.label && x.deviceId && x.deviceId !== "default" && x.deviceId !== "communications").map(x => ({id: x.deviceId, label: x.label, bt: btMic(x.label)})); } catch (e) { return []; }
+  }
+  async function openMic(){
+    const base = Object.assign({}, LEC_MIC, {voiceIsolation: false, sampleRate: {ideal: 48000}});
+    const ask = async extra => { const a = Object.assign({}, base, extra || {});
+      try { return await navigator.mediaDevices.getUserMedia({audio: Object.assign({}, a, {channelCount: {exact: 1}}), video: false}); }
+      catch (e) { if (e && (e.name === "OverconstrainedError" || e.name === "TypeError")) return navigator.mediaDevices.getUserMedia({audio: a, video: false}); throw e; } };
+    const want = micPicked();
+    let stream = null;
+    if (want) { try { stream = await ask({deviceId: {exact: want}}); } catch (e) { if (e && e.name === "NotAllowedError") throw e; try { localStorage.removeItem(MIC_LS); } catch (x) {} } }
+    if (!stream) stream = await ask();
+    if (!want) try {
+      const t = stream.getAudioTracks()[0];
+      if (t && btMic(t.label)) { const alt = (await micList()).find(d => !d.bt);
+        if (alt) { const s2 = await ask({deviceId: {exact: alt.id}}).catch(() => null);
+          if (s2) { stream.getTracks().forEach(x => x.stop()); stream = s2; if (REC) REC.micNote = `Recording with ${alt.label}, not the Bluetooth headset: its microphone is made for calls and loses a voice across the room.`; } } }
+    } catch (e) {}
+    return stream;
+  }
   // Opus is clear for speech at 48 kbit/s mono (about 22 MB an hour); AAC (Safari's MP4) needs more for the same
   const bitsFor = mime => /mp4/.test(mime || "") ? 96000 : 48000;
   // Cutting the recording into parts that each play on their own. Only the first piece a MediaRecorder gives has the file's
@@ -105506,7 +105534,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     return chunks.map(c => {
       let t;
       if (grown) { const want = c.at / s.length * top, hit = C.find(x => x[0] >= want) || C[C.length - 1]; t = c.at === 0 ? first : hit[1]; }
-      else t = Math.round(lo + (end - lo) * (c.at / s.length));
+      // (made final at once with nothing to time it by: one short phrase keeps the time it came, as captions always had; a long
+      // one is spread back at a speaking pace)
+      else t = chunks.length === 1 ? end : Math.round(lo + (end - lo) * (c.at / s.length));
       t = Math.max(last, Math.min(end, Math.round(t))); last = t;
       return {t, s: c.s};
     });
@@ -105648,7 +105678,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (REC.aiCaps && !(await aiConsentAsk("gemini"))) { REC.aiCaps = false; REC.captions = false; }
     const winMac = () => /Mac/i.test(navigator.platform || "") ? "System Settings, Privacy & Security, Microphone" : "Windows Settings, Privacy & security, Microphone (and Let desktop apps access your microphone)";
     if (DESK && DESK.mic) { try { const st = await DESK.mic("ask"); if (st === "denied" || st === "restricted") { REC.err = `Your computer is blocking the microphone for Studyboard. Turn it on in ${winMac()}, then try again.`; REC.errBtn = "settings"; draw(); return; } } catch (e) {} }
-    try { stream = await navigator.mediaDevices.getUserMedia({audio: Object.assign({}, LEC_MIC), video: false}); }
+    try { stream = await openMic(); }
     catch (e) {
       if (e && e.name === "NotAllowedError") {
         let st = ""; try { st = (await navigator.permissions.query({name: "microphone"})).state; } catch (x) {}
@@ -105663,8 +105693,12 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     // instead of the clock running on over nothing (stopping it ourselves, in release(), doesn't fire "ended")
     stream.getAudioTracks().forEach(t => t.addEventListener("ended", () => micLost(stream)));
     // the recording's microphone muted while live captions run: the speech service took it (see capClash)
-    stream.getAudioTracks().forEach(t => t.addEventListener("mute", () => { const R = REC; if (R && R.stream === stream && R.sr && !R.pauseAt) capClash(R, "muted"); }));
-    const mime = pickMime(m => MediaRecorder.isTypeSupported(m)), bits = bitsFor(mime);
+    stream.getAudioTracks().forEach(t => t.addEventListener("mute", () => { const R = REC; if (R && R.stream === stream && R.sr && !R.sr.viaTrack && !R.pauseAt) capClash(R, "muted"); }));
+    // (with the voice-call clean-up off, Chrome opens a microphone with all its channels whatever is asked, and laptop microphone
+    // arrays often have two or more: the recorder then gets a third more, so each channel keeps the quality one would have had.
+    // Recording through a Web Audio mix-down instead would go silent wherever the browser suspends audio, as phones can.)
+    let chans = 1; try { chans = Number(stream.getAudioTracks()[0].getSettings().channelCount) || 1; } catch (e) {}
+    const mime = pickMime(m => MediaRecorder.isTypeSupported(m)), bits = Math.round(bitsFor(mime) * (chans > 1 ? 4 / 3 : 1));
     Object.assign(REC, {stream, mime, err: "", view: "rec", t0: Date.now(), pausedMs: 0, pauseAt: 0, chunks: [], segs: [], pieces: [], marks: [], typed: [], segAt: [], cutAt: [], bytes: 0, cut: cutter(CUT_AS || mime), cutEnd: null, fallback: "", seg: null, capAt: null, feedQ: Promise.resolve()});
     REC.mk = () => new MediaRecorder(stream, mime ? {mimeType: mime, audioBitsPerSecond: bits} : {audioBitsPerSecond: bits});
     REC.draftId = "ld" + uid(); REC.nc = 0; REC.ns = 0; D.meta(draftMeta(REC));
@@ -105734,8 +105768,17 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
       REC.ac = new Ctx(); const src = REC.ac.createMediaStreamSource(REC.stream), an = REC.ac.createAnalyser(); an.fftSize = 512; src.connect(an);
+      // what live captions hear, where the browser's speech recognition can take a microphone track (see srStart): the same
+      // microphone as the recording, with the rumble under speech (air handling, desks) taken out and a far voice brought up
+      // (a slow compressor, then gain), the way a speech service hears best. The recording itself stays as the microphone gave it.
+      try { if (REC.ac.createMediaStreamDestination) {
+        const hp = REC.ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 90;
+        const cp = REC.ac.createDynamicsCompressor(); cp.threshold.value = -42; cp.knee.value = 18; cp.ratio.value = 4; cp.attack.value = 0.01; cp.release.value = 0.5;
+        const g = REC.ac.createGain(); g.gain.value = 3.2; const dst = REC.ac.createMediaStreamDestination();
+        src.connect(hp); hp.connect(cp); cp.connect(g); g.connect(dst); REC.capIn = dst.stream.getAudioTracks()[0] || null;
+      } } catch (e) { REC.capIn = null; }
       const buf = new Uint8Array(an.fftSize);
-      const loop = () => { if (!REC || !REC.ac) return; an.getByteTimeDomainData(buf); let pk = 0; for (const v of buf) pk = Math.max(pk, Math.abs(v - 128)); clashWatch(pk); const el = document.querySelector(".lec-lvl i"), v = REC.pauseAt ? "0" : Math.min(1, pk / 70).toFixed(2); if (el && el.dataset.v !== v) { el.dataset.v = v; el.style.transform = `scaleX(${v})`; } REC.raf = setTimeout(loop, 100); };
+      const loop = () => { if (!REC || !REC.ac) return; an.getByteTimeDomainData(buf); let pk = 0; for (const v of buf) pk = Math.max(pk, Math.abs(v - 128)); clashWatch(pk); levelWatch(pk); const el = document.querySelector(".lec-lvl i"), v = REC.pauseAt ? "0" : Math.min(1, pk / 70).toFixed(2); if (el && el.dataset.v !== v) { el.dataset.v = v; el.style.transform = `scaleX(${v})`; } REC.raf = setTimeout(loop, 100); };
       loop();
     } catch (e) {}
   }
@@ -105743,6 +105786,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (REC.aiCaps) { aiCapsOn(); return; }
     const S = SR(); if (!S || !REC.captions) return;
     try {
+      if (REC.capIn) srTrackOk(S);  // (asked before this session's recognizer is made, so it's the last one made)
       const r = new S(); r.continuous = true; r.interimResults = true; r.lang = capLang();
       const R0 = REC; capTermsSoon(R0); capPrep(r, R0);
       // each result's growth, kept by its place in this session (a session's results are numbered from 0 again): see capSplit
@@ -105750,7 +105794,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       r.onresult = ev => {
         let interim = "", fin = false; const now = elapsed(), G = r.grow || (r.grow = {}); r.heard = Date.now();
         for (let i = ev.resultIndex; i < ev.results.length; i++) {
-          const x = ev.results[i], tx = x[0].transcript, g = G[i] || (G[i] = {cps: []});
+          // (a place already made final that comes again with other words is a new result: some speech services reuse places)
+          const x = ev.results[i], tx = x[0].transcript; let g = G[i]; if (!g || (g.done && g.tx !== tx)) g = G[i] = {cps: []};
           if (!g.cps.length || tx.length > g.cps[g.cps.length - 1][0]) g.cps.push([tx.length, now]);
           g.tx = tx;
           if (x.isFinal) { fin = true; if (!g.done) { g.done = true; capSplit(tx, g.cps, now, REC.capLast || 0).forEach(p => REC.pieces.push(p)); REC.capLast = now; } }
@@ -105776,6 +105821,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         if (r.processLocally && (k === "language-not-supported" || k === "service-not-allowed" || k === "network")) { CAPLOC.st = "off"; return; }
         if (k === "phrases-not-supported") { R.capNoPhrases = true; return; }
         // the microphone is taken (by the recording, on phones that can't share it): captions give way to the recording
+        if (k === "audio-capture" && r.viaTrack) { R.capNoTrack = true; return; }
         if (k === "audio-capture") { capClash(R, "busy"); return; }
         if (k === "not-allowed" || k === "service-not-allowed") { giveUp(); return; }
         if (k === "no-speech" || k === "aborted") return;
@@ -105784,7 +105830,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       };
       const again = (n) => { if (REC !== R || R.sr !== r || R.view !== "rec" || R.pauseAt || !R.captions || r.live) return;
         capPrep(r, R);
-        try { r.start(); } catch (e) { if (n < 5) setTimeout(() => again(n + 1), 500 * (n + 1)); else giveUp(); } };
+        try { srStart(r, R); } catch (e) { if (n < 5) setTimeout(() => again(n + 1), 500 * (n + 1)); else giveUp(); } };
       // a session that ends (often with an error) before its last result was made final: what it had heard is kept, at the times
       // its words appeared, rather than lost with the session
       const flush = () => { if (REC !== R) return; const G = r.grow || {}; Object.keys(G).map(Number).sort((a, b) => a - b).forEach(i => { const g = G[i];
@@ -105807,12 +105853,42 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       r.onend = () => { flush(); r.grow = {}; r.t0 = 0; r.turning = false; r.live = false;
         if (REC === R && R.sr === r && R.view === "rec" && !R.pauseAt && R.captions) again(0); };
       R.capKick = () => again(0);
-      r.start(); REC.sr = r;
+      srStart(r, R); REC.sr = r;
     } catch (e) { REC.captions = false; }
   }
   let CAP_MS = 30000, CUT_AS = "";
   // when a live caption session starts again by itself (see captionsOn): at a pause after soft ms, at hard ms whatever happens
   const CAPTURN = {soft: 40000, hard: 55000, quiet: 700};
+  // Live captions from the recording's own microphone (the boosted copy made in meter()) where the browser takes a track:
+  // they hear the same microphone, at a level made for speech, and a phone has one recording of its microphone, not two fighting
+  // over it. Asked by starting a throwaway recognizer with something that isn't a track: a browser that takes tracks refuses it.
+  let SRTRACK = null;
+  function srTrackOk(S){
+    if (SRTRACK != null) return SRTRACK;
+    let r = null; try { r = new S(); r.start("not a track"); SRTRACK = false; } catch (e) { SRTRACK = e instanceof TypeError && /MediaStreamTrack/.test(String(e.message)); }
+    try { if (r && SRTRACK === false) r.abort(); } catch (e) {}
+    return SRTRACK;
+  }
+  function srStart(r, R){
+    const T = R && R.capIn, S = SR();
+    r.viaTrack = !!(T && T.readyState === "live" && !R.capNoTrack && R.ac && R.ac.state === "running" && S && srTrackOk(S));
+    if (r.viaTrack) r.start(T); else r.start();
+  }
+  // How the microphone is hearing the class, from the level meter (10 readings a second, fewer in a background tab): a lecturer
+  // who is barely there for the last 30 seconds, or sound that keeps hitting the top, gets a hint under the meter (until it's better)
+  function levelWatch(pk){
+    const R = REC; if (!R || R.view !== "rec" || R.pauseAt) return;
+    const L = R.lvl || (R.lvl = {n: [], at: Date.now()}); L.n.push(pk); if (L.n.length > 300) L.n.shift();
+    if (Date.now() - L.at < LVL.wait || L.n.length < LVL.min) return;
+    const heard = L.n.filter(v => v >= 4).length / L.n.length, hot = L.n.filter(v => v >= 126).length / L.n.length;
+    const hint = hot > 0.02 ? "loud" : heard < 0.1 ? "far" : "";
+    if (hint === (R.lvlHint || "")) return; R.lvlHint = hint;
+    const el = document.querySelector(".lec-lvlhint"); if (el) { el.textContent = lvlText(hint); el.hidden = !hint; }
+  }
+  const LVL = {wait: 30000, min: 200};
+  const phone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") || (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.platform || ""));
+  const lvlText = h => h === "far" ? (phone() ? "The lecturer sounds far away. Move nearer the front, or turn the bottom edge of your phone (its microphone) toward them." : `The lecturer sounds far away. Move nearer the front, or use a USB or clip-on microphone.${/Win/i.test(navigator.platform || "") ? " If your laptop has voice focus or AI noise reduction on (Windows sound settings), turn it off: it takes a voice across the room for noise." : ""}`)
+    : h === "loud" ? "The sound is too loud and may crackle. Move your device a little further from the speaker or from your typing." : "";
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && REC && REC.view === "rec" && REC.sr && REC.capKick) REC.capKick(); });
   /* Chrome's newer speech features, used only where this browser says it has them (checked each time, never assumed):
      - On-device recognition (processLocally): no network, so no "network" cuts, and the audio stays on the device. Asked with
@@ -105895,7 +105971,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   function clashWatch(pk){
     const R = REC; if (!R || R.view !== "rec" || R.pauseAt) return;
     if (pk > 0) { R.zeroAt = 0; R.heardAny = true; return; }
-    if (!isAndroid() || !R.sr || !R.heardAny) return;
+    if (!isAndroid() || !R.sr || R.sr.viaTrack || !R.heardAny) return;
     const now = Date.now(); if (!R.zeroAt) R.zeroAt = now; else if (now - R.zeroAt >= 4000) capClash(R, "silent");
   }
   function aiCapsOn(){
@@ -106224,14 +106300,21 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       b.innerHTML = `${err}${fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b>. You'll name the class when you stop.</p>` : courseSel()}
         ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}${capsKind() === "browser" && clashed() ? `<span class="mini lec-capwarn">Off on this device: last time, live captions took the microphone from the recording. The recording is what counts; transcribe it after class.</span>` : capsKind() === "browser" && isAndroid() ? `<span class="mini lec-capwarn">Some Android phones can't caption and record at once. If yours can't, captions switch off and the recording goes on.</span>` : ""}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
         ${REC.free ? `<p class="lec-free mini" role="note">${REC.counted ? `<b>This is your free class.</b> The next one comes ${esc(PLAN.runsBack("lecture"))}.` : `<b>Recording uses your free class.</b> ${esc(PLAN.freeLabel("lecture", {as: "line"}))}`} Pro captures every class. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
+        ${REC.mics && REC.mics.length > 1 ? `<label class="f">Microphone<select id="lecMic"><option value="">Automatic${REC.mics.some(m => m.bt) ? " (not a Bluetooth headset)" : ""}</option>${REC.mics.map(m => `<option value="${esc(m.id)}"${m.id === micPicked() ? " selected" : ""}>${esc(m.label)}${m.bt ? " (Bluetooth: made for calls)" : ""}</option>`).join("")}</select></label>` : ""}
+        <p class="mini lec-tip">${phone() ? "For the clearest lecturer: sit near the front and lay your phone face up on the desk, its bottom edge (the microphone) toward them, not in a bag or pocket." : "For the clearest lecturer: sit near the front, and keep typing light near the microphone (usually at the top of the screen). A USB or clip-on microphone helps most in a big room."}</p>
         <p class="mini">Ask your instructor before you record a class. The microphone is on only while you record, and you can keep using Studyboard: close this window and a Recording button stays on screen.</p>`;
       f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary lec-go" data-act="lec-start"><i class="lec-dot" aria-hidden="true"></i>Start Recording</button>`;
       const cs = $("#lecCourse"); if (cs) cs.addEventListener("change", () => { REC.cid = cs.value; REC.title = titleFor(cs.value); });
+      const ms = $("#lecMic"); if (ms) ms.addEventListener("change", () => { try { if (ms.value) localStorage.setItem(MIC_LS, ms.value); else localStorage.removeItem(MIC_LS); } catch (e) {} });
+      const cb = $("#lecCap"); if (cb) cb.addEventListener("change", () => { REC.captions = cb.checked; });
+      // the microphones this device has, by name once the browser has allowed the microphone before (it doesn't name them till then)
+      if (!REC.mics) { REC.mics = []; const R = REC; micList().then(l => { if (REC === R && R.view === "setup" && l.length > 1) { R.mics = l; draw(); } }); }
       return;
     }
     if (REC.view === "rec") {
       const ta0 = document.getElementById("rpRecNotes"), keepCaret = ta0 && document.activeElement === ta0 ? [ta0.selectionStart, ta0.selectionEnd, ta0.scrollTop] : null;
       b.innerHTML = `<div class="lec-live${REC.pauseAt ? " paused" : ""}"><span class="lec-state"><i class="lec-dot" aria-hidden="true"></i>${REC.pauseAt ? "Paused" : "Recording"}</span><b class="lec-time" aria-live="off">${clock(elapsed())}</b><span class="lec-lvl" aria-hidden="true"><i></i></span><span class="mini">${esc(REC.title)}</span></div>
+        <p class="mini lec-lvlhint" role="status"${REC.lvlHint ? "" : " hidden"}>${esc(lvlText(REC.lvlHint || ""))}</p>${REC.micNote ? `<p class="mini lec-micnote">${esc(REC.micNote)}</p>` : ""}
         <div class="lec-caps" aria-live="off"></div>${window.SBREPLAY ? SBREPLAY.recNotesHtml(REC) : ""}`;
       if (window.SBREPLAY) { SBREPLAY.recNotesWire(REC, elapsed, draftSoon); const ta = document.getElementById("rpRecNotes"); if (ta && keepCaret) { ta.focus(); ta.setSelectionRange(keepCaret[0], keepCaret[1]); ta.scrollTop = keepCaret[2]; } }
       f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span><button type="button" class="btn" data-act="lec-mark">★ Mark This Moment</button><button type="button" class="btn" data-act="lec-pause">${REC.pauseAt ? "Resume" : "Pause"}</button><button type="button" class="btn primary" data-act="lec-stop">Stop</button>`;
@@ -106832,7 +106915,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const MIC = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
   P.addFeature({id: "lecture", name: "Capture This Class", where: "On a class in Today's Plan or a course's Classes: record it, or add photos or slides, then get a summary, study notes, cards and exam prep", act: "lec-open", icon: MIC});
   Object.assign(P, {openRecorder: open});
-  Object.assign(window.__sbProStudy || {}, {lecBk: BKT, rec: () => REC, lecture: {capSplit, capTurn: CAPTURN, capTerms, capLocal: () => CAPLOC, joinTranscript, studyNoteText, pickMime, clock, cutter, cutAll}});
+  Object.assign(window.__sbProStudy || {}, {lecBk: BKT, rec: () => REC, lecture: {capSplit, capTurn: CAPTURN, lvl: LVL, capTerms, capLocal: () => CAPLOC, joinTranscript, studyNoteText, pickMime, clock, cutter, cutAll}});
 
   const css = document.createElement("style");
   css.textContent = `
@@ -106843,6 +106926,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .lec-tg{display:flex;gap:10px;align-items:flex-start}
 .lec-tg>span{display:grid;gap:2px}
 .lec-capwarn{color:var(--warn)}
+.lec-lvlhint{margin:6px 0 0;color:var(--warn)}
+.lec-micnote{margin:4px 0 0}
 .lec-live{display:grid;justify-items:center;gap:6px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .lec-state{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#C93439}
 .lec-live .lec-dot{animation:lecPulse 1.4s ease-in-out infinite}

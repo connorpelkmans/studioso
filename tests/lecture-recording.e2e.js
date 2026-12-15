@@ -21,7 +21,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 function fakeSpeech(SESSION){
   window.__SR = {starts: 0, errors: 0};
   class FakeSR {
-    start(){ if (this.on) throw new DOMException("already started", "InvalidStateError"); this.on = true; window.__SR.starts++; const t0 = Date.now(); let text = "";
+    start(arg){ if (typeof arg === "string") return; if (this.on) throw new DOMException("already started", "InvalidStateError"); this.on = true; window.__SR.starts++; const t0 = Date.now(); let text = "";
       setTimeout(() => this.onstart && this.onstart(), 0);
       this.iv = setInterval(() => {
         if (!this.on) return;
@@ -43,7 +43,7 @@ function fakeSpeech(SESSION){
 function fakeSpeaker(mode){
   window.__SR = {starts: 0, stops: [], said: []};
   class FakeSR {
-    start(){ if (this.on) throw new DOMException("already started", "InvalidStateError"); this.on = true; window.__SR.starts++; this.t0 = Date.now(); this.text = ""; this.idx = 0;
+    start(arg){ if (typeof arg === "string") return; if (this.on) throw new DOMException("already started", "InvalidStateError"); this.on = true; window.__SR.starts++; this.t0 = Date.now(); this.text = ""; this.idx = 0;
       setTimeout(() => this.onstart && this.onstart(), 0);
       let k = 0; this.iv = setInterval(() => {
         if (!this.on) return; k++;
@@ -73,7 +73,7 @@ function fakeChrome(o){
     constructor(){ this.processLocally = false; this.phrases = []; }
     static available(q){ return Promise.resolve(q && q.processLocally ? local : "available"); }
     static install(q){ window.__SR.installs++; return new Promise(r => setTimeout(() => { local = "available"; r(true); }, 300)); }
-    start(){ if (this.on) throw new DOMException("already started", "InvalidStateError"); this.on = true; const S = window.__SR; S.starts++; if (inEnd) S.sync++;
+    start(arg){ if (typeof arg === "string") return; if (this.on) throw new DOMException("already started", "InvalidStateError"); this.on = true; const S = window.__SR; S.starts++; if (inEnd) S.sync++;
       const run = {local: !!this.processLocally, phrases: (this.phrases || []).map(p => p.phrase)}; S.runs.push(run);
       setTimeout(() => this.onstart && this.onstart(), 0);
       const err = o.captureErr ? "audio-capture" : run.local && o.localErr && !S.localErred ? (S.localErred = true, o.localErr) : run.phrases.length && o.phrasesErr && !S.phrasesErred ? (S.phrasesErred = true, "phrases-not-supported") : "";
@@ -87,6 +87,22 @@ function fakeChrome(o){
     abort(){ this.stop(); }
   }
   window.SpeechRecognition = window.webkitSpeechRecognition = FakeSR;
+}
+// A speech service that can listen to a microphone track (Chrome's start(track)): anything else given to start() is refused,
+// as the real one does; what it was given is kept in __SR.got
+function fakeTrackSR(){
+  window.__SR = {starts: 0, got: []};
+  class FakeSR {
+    start(t){ if (t !== undefined && !(t instanceof MediaStreamTrack)) throw new TypeError("Failed to execute 'start' on 'SpeechRecognition': parameter 1 is not of type 'MediaStreamTrack'.");
+      if (this.on) throw new DOMException("already started", "InvalidStateError"); this.on = true; window.__SR.starts++;
+      window.__SR.got.push(t ? {id: t.id, kind: t.kind, state: t.readyState} : null); setTimeout(() => this.onstart && this.onstart(), 0); }
+    stop(){ if (!this.on) return; this.on = false; setTimeout(() => this.onend && this.onend(), 30); }
+    abort(){ this.stop(); }
+  }
+  window.SpeechRecognition = window.webkitSpeechRecognition = FakeSR;
+  // what the microphone was asked for
+  const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); window.__asked = [];
+  navigator.mediaDevices.getUserMedia = c => { window.__asked.push(JSON.parse(JSON.stringify(c))); return gum(c); };
 }
 const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], settings: {capacity: 15}, courses: [{id: "c1", name: "Nursing", code: "NUR 210", color: "#3B6FE0"}]};
 
@@ -210,6 +226,39 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], sett
       const r = await p5.evaluate(() => { const R = window.__sbProStudy.rec(); return {clash: R.capClash, view: R.view, mr: R.mr && R.mr.state, captions: !!R.captions}; });
       ok(r.clash === "muted" && r.view === "rec" && r.mr === "recording" && !r.captions, "the recording's microphone going quiet under captions: captions off, still recording " + JSON.stringify(r));
     });
+
+    /* 6. The microphone, as far as a page can choose: one channel, no voice-call clean-up, no voice isolation; live captions hear
+          the recording's own microphone (a boosted copy) where the browser takes a track; the microphone picked is used; a
+          lecturer who is barely there gets a hint */
+    {
+      const c6 = await browser.newContext({viewport: {width: 1200, height: 900}, permissions: ["microphone"], serviceWorkers: "block"});
+      await c6.addInitScript(seed => { window.__SB_TEST = true; if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); } }, SEED);
+      await c6.addInitScript(fakeTrackSR);
+      const p6 = await c6.newPage(), e6 = []; p6.on("pageerror", e => e6.push(e.message));
+      await p6.goto(base); await p6.waitForTimeout(900);
+      const open6 = async () => { await p6.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-open"; b.dataset.course = "c1"; document.body.appendChild(b); b.click(); b.remove(); }); await p6.waitForSelector('[data-act="lec-start"]', {timeout: 8000}); };
+      await open6(); await p6.check("#lecCap"); await p6.click('[data-act="lec-start"]'); await p6.waitForTimeout(2500);
+      const m6 = await p6.evaluate(() => { const R = window.__sbProStudy.rec(), t = R.stream.getAudioTracks()[0]; return {asked: window.__asked[0].audio, ch: t.getSettings().channelCount, bits: R.mr.audioBitsPerSecond, raw: t.id, cap: R.capIn && R.capIn.id, got: window.__SR.got, via: !!(R.sr && R.sr.viaTrack)}; });
+      ok(m6.asked.echoCancellation === false && m6.asked.noiseSuppression === false && m6.asked.autoGainControl === false && m6.asked.voiceIsolation === false && m6.asked.channelCount.exact === 1 && m6.bits === (m6.ch > 1 ? 64000 : 48000), "the microphone is asked for in one channel with no voice-call clean-up or voice isolation (opened in " + m6.ch + ", recorded at " + m6.bits + " bit/s): " + JSON.stringify(m6.asked));
+      ok(m6.via && m6.got.length >= 1 && m6.got[0] && m6.got[0].kind === "audio" && m6.got[0].id === m6.cap && m6.cap !== m6.raw, "live captions hear the recording's microphone, as a boosted copy (not a second microphone)");
+      // a lecturer barely there: the hint (watched over a short window here)
+      await p6.evaluate(() => { const L = window.__sbProStudy.lecture.lvl; L.wait = 0; L.min = 5; const R = window.__sbProStudy.rec(); R.lvl = {n: Array(250).fill(1), at: 0}; });
+      await p6.waitForFunction(() => { const h = document.querySelector(".lec-lvlhint"); return h && !h.hidden; }, null, {timeout: 5000}).catch(() => {});
+      const far = await p6.evaluate(() => { const h = document.querySelector(".lec-lvlhint"); return h && !h.hidden ? h.textContent : ""; });
+      ok(/sounds far away/.test(far), "a lecturer who is barely heard gets a hint: " + far);
+      await p6.click('[data-act="lec-stop"]'); await p6.waitForTimeout(1200);
+      await p6.evaluate(() => { indexedDB.deleteDatabase("studyboard-lecture-drafts"); }); await p6.reload(); await p6.waitForTimeout(900);
+      await p6.evaluate(() => { const d = document.querySelector("dialog[open]"); if (d) d.close(); });
+      // the microphones, by name now the browser has allowed one: picked, and used next time
+      await open6(); await p6.waitForSelector("#lecMic", {timeout: 4000});
+      const opts = await p6.$$eval("#lecMic option", o => o.map(x => ({v: x.value, t: x.textContent})));
+      ok(opts.length >= 3 && opts[0].v === "" && /Automatic/.test(opts[0].t), "the recorder offers this device's microphones by name: " + opts.map(o => o.t).join(", "));
+      await p6.selectOption("#lecMic", opts[2].v); await p6.click('[data-act="lec-start"]'); await p6.waitForTimeout(1200);
+      const a2 = await p6.evaluate(() => window.__asked[window.__asked.length - 1].audio);
+      ok(a2.deviceId && a2.deviceId.exact === opts[2].v && /Fake Audio Input/.test(await p6.evaluate(() => window.__sbProStudy.rec().stream.getAudioTracks()[0].label)), "the microphone picked is the one recorded with");
+      ok(!e6.length, "no page errors: " + e6.join(" | "));
+      await c6.close();
+    }
 
     /* 3. A class saved before this fix (live captions that stopped after a minute, all stamped at 0:59): Transcribe with AI from its
           More menu transcribes the whole recording again, with the times through it */
