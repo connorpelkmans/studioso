@@ -68,7 +68,8 @@
   "99-heatmap.css",
   "01-wrap-up.css",
   "99-card-lift.css",
-  "99-feel.css"
+  "99-feel.css",
+  "99-peer-review.css"
  ],
  "js": [
   "00-core.js",
@@ -315,6 +316,7 @@
   "99-ink.js",
   "99-pdf-edit.js",
   "99-pdf-tools.js",
+  "99-peer-review.js",
   "99-whiteboard.js",
   "99-whiteboard-pro.js",
   "99-whiteboard-ai.js",
