@@ -369,7 +369,8 @@ function pdePage(L, doc, n){
   const fontDict = res instanceof L.PDFDict ? look(res.get(L.PDFName.of("Font"))) : null, seen = {};
   const fontOf = nm => { if (nm in seen) return seen[nm]; const d = fontDict instanceof L.PDFDict ? look(fontDict.get(L.PDFName.of(nm))) : null; return (seen[nm] = pdeFont(L, doc, d, nm)); };
   const xd = res instanceof L.PDFDict ? look(res.get(L.PDFName.of("XObject"))) : null;
-  const xobj = nm => { const x = xd instanceof L.PDFDict ? look(xd.get(L.PDFName.of(nm))) : null, st = x && x.dict ? x.dict.get(L.PDFName.of("Subtype")) : null; return st instanceof L.PDFName ? st.decodeText() : ""; };
+  // a Form XObject Studyboard saved a mark, a stamp or a text box in says so ("SbObj"), so it can be picked and moved later like a picture
+  const xobj = nm => { const x = xd instanceof L.PDFDict ? look(xd.get(L.PDFName.of(nm))) : null, st = x && x.dict ? x.dict.get(L.PDFName.of("Subtype")) : null; const t = st instanceof L.PDFName ? st.decodeText() : ""; return t === "Form" && x.dict.get(L.PDFName.of("SbObj")) ? "SbObj" : t; };
   return {page, node, content, fontOf, xobj, res};
 }
 const pdeRgb = (L, hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "")); const v = m ? parseInt(m[1], 16) : 0; return L.rgb((v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255); };
@@ -658,7 +659,7 @@ function pdeImages(bytes, xobj){
   for (const o of ops) {
     if (o.op === "q") st.push(ctm); else if (o.op === "Q") ctm = st.pop() || [1, 0, 0, 1, 0, 0];
     else if (o.op === "cm") { const a = o.args.map(x => x && x.t === "#" ? x.v : NaN); if (a.length === 6 && a.every(Number.isFinite)) ctm = pdeMul(a, ctm); }
-    else if (o.op === "Do" && o.args[0] && o.args[0].t === "n" && xobj(o.args[0].v) === "Image") out.push({i: out.length, name: o.args[0].v, m: ctm.slice(), s: o.s, e: o.e});
+    else if (o.op === "Do" && o.args[0] && o.args[0].t === "n") { const t = xobj(o.args[0].v); if (t === "Image" || t === "SbObj") out.push(Object.assign({i: out.length, name: o.args[0].v, m: ctm.slice(), s: o.s, e: o.e}, t === "SbObj" ? {sb: true} : {})); }
   }
   return out;
 }
@@ -675,6 +676,38 @@ function pdeImgRewrite(bytes, xobj, eds){
   }
   parts.push(bytes.subarray(at));
   return concatU8(parts);
+}
+
+/* PDF.js often gives one line of a PDF back in pieces ("US$40." and "05", or a word per piece), so a click picked only a piece. Pieces are
+   joined into one when they're the same line: the same direction and baseline, the same size and the same face (font, bold, italic),
+   and no more than a wide word gap between them. Columns, table cells, tab stops, superscripts and a bold or italic word stay apart.
+   items: {str, o, r, w, fs, y0, y1, fn, f, b, i, cf}; their order (the PDF's reading order) is kept, each run where its first piece was */
+function pdeJoinRuns(items){
+  if (!Array.isArray(items) || items.length < 2) return items;
+  const a = items.map((it, k) => { const t = (it.r || 0) * Math.PI / 180, c = Math.cos(t), s = Math.sin(t); return {it, k, along: it.o[0] * c + it.o[1] * s, perp: -it.o[0] * s + it.o[1] * c}; });
+  const same = (x, y) => Math.abs((x.it.r || 0) - (y.it.r || 0)) < 0.5 && Math.abs(x.perp - y.perp) < Math.min(x.it.fs, y.it.fs) * 0.2
+    && Math.abs(x.it.fs - y.it.fs) <= Math.max(x.it.fs, y.it.fs) * 0.08 && x.it.b === y.it.b && x.it.i === y.it.i && x.it.f === y.it.f && (x.it.fn === y.it.fn || x.it.cf === y.it.cf);
+  // pieces on each line, left to right along the line
+  const lines = [];
+  for (const x of a) { const l = lines.find(g => same(g[0], x)); if (l) l.push(x); else lines.push([x]); }
+  const runs = [];
+  for (const l of lines) {
+    l.sort((x, y) => x.along - y.along);
+    let cur = null;
+    for (const x of l) {
+      const fs = x.it.fs, gap = cur ? x.along - cur.end : 0;
+      // joined when they touch or overlap a little, or sit a word space apart (a stretched, justified space included)
+      if (cur && gap > -fs * 0.3 && gap < fs * 0.75) {
+        const tail = cur.parts[cur.parts.length - 1].it.str, space = gap > fs * 0.12 && !/\s$/.test(tail) && !/^\s/.test(x.it.str);
+        cur.parts.push(x); cur.str += (space ? " " : "") + x.it.str; cur.end = Math.max(cur.end, x.along + x.it.w);
+      } else { cur = {parts: [x], str: x.it.str, start: x.along, end: x.along + x.it.w}; runs.push(cur); }
+    }
+  }
+  return runs.map(g => {
+    const first = g.parts[0].it;
+    if (g.parts.length === 1) return Object.assign({k: g.parts[0].k}, first);
+    return Object.assign({}, first, {k: Math.min(...g.parts.map(x => x.k)), str: g.str, w: g.end - g.start, y0: Math.min(...g.parts.map(x => x.it.y0)), y1: Math.max(...g.parts.map(x => x.it.y1))});
+  }).sort((x, y) => x.k - y.k).map(x => { const o = Object.assign({}, x); delete o.k; return o; });
 }
 
 /* Fillable fields found on a flat worksheet: blank lines (drawn, or typed underscores), boxes to write in, and tick boxes.
@@ -744,6 +777,46 @@ function pdeWatermark(L, doc, w, font){
     const at = pdeShown(page, dx, dy);
     page.drawText(text, {x: at.x, y: at.y, size: fs, font, color: col, opacity: w.op != null ? w.op : 0.18, rotate: L.degrees(at.r + ang)});
   });
+}
+/* Something added on top of a page (a mark, a stamp, a text box) saved as its own object: a Form XObject drawn into the unit square, the
+   way a picture is. A later Edit finds it (pdeImages) and can move, resize or take it out, rather than it being part of the page.
+   draw: pdf-lib's page drawing, or ops (content in page units); box: [x0, y0, x1, y1] it fits in. Returns the operators that draw it
+   (nothing when there was nothing to draw) */
+async function pdeObj(L, doc, page, box, kind, draw, ops){
+  const node = page.node, N = L.PDFName.of;
+  let res = node.get(N("Resources"));
+  if (!(res instanceof L.PDFRef)) { res = doc.context.register(node.Resources()); node.set(N("Resources"), res); }
+  let bytes = ops ? enc8(ops) : null;
+  if (draw) {
+    // what pdf-lib draws goes into a stream of its own, which is then taken off the page and kept as the object's content
+    page.contentStream = undefined; page.contentStreamRef = undefined;
+    await draw();
+    const cs = page.contentStream, ref = page.contentStreamRef; page.contentStream = undefined; page.contentStreamRef = undefined;
+    if (!cs || !ref) return "";
+    const arr = node.Contents(); if (arr instanceof L.PDFArray) { const k = arr.indexOf(ref); if (k >= 0) arr.remove(k); }
+    doc.context.delete(ref);
+    bytes = cs.getUnencodedContents();
+  }
+  if (!bytes || !bytes.length) return "";
+  // box: [x0, y0, x1, y1], or a function giving it once drawn
+  const bb = typeof box === "function" ? box() : box, x0 = bb[0], y0 = bb[1], w = Math.max(1, bb[2] - bb[0]), h = Math.max(1, bb[3] - bb[1]);
+  if (![x0, y0, w, h].every(Number.isFinite)) return "";
+  const dict = doc.context.obj({Type: "XObject", Subtype: "Form", BBox: [x0, y0, x0 + w, y0 + h], Matrix: [1 / w, 0, 0, 1 / h, -x0 / w, -y0 / h], Resources: res, SbObj: kind});
+  const form = doc.context.register(doc.context.flateStream(bytes, {}));
+  const st = doc.context.lookup(form); dict.entries().forEach(([k, v]) => st.dict.set(k, v));
+  const name = node.newXObject("SbObj", form).decodeText();
+  return `q ${[w, 0, 0, h, x0, y0].map(pdeFmt).join(" ")} cm /${name} Do Q\n`;
+}
+// the box a turned rectangle (o, w, h, turned r degrees) covers, padded
+function pdeTurnedBox(o, w, h, r, pad){
+  const a = (r || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), pts = [[0, 0], [w, 0], [0, h], [w, h]].map(([u, v]) => [o[0] + u * c - v * s, o[1] + u * s + v * c]);
+  const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]); pad = pad || 0;
+  return [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad];
+}
+function pdeShapeBox(e){
+  const lw = Math.max(0.3, e.lw || 2);
+  if (e.sh === "line" || e.sh === "arrow") { const [x1, y1, x2, y2] = e.pts || [0, 0, 0, 0], pad = lw + (e.sh === "arrow" ? Math.max(6, lw * 4) : 1); return [Math.min(x1, x2) - pad, Math.min(y1, y2) - pad, Math.max(x1, x2) + pad, Math.max(y1, y2) + pad]; }
+  return pdeTurnedBox(e.o, e.w || 10, e.h || 10, e.r, lw + 1);
 }
 /* A stamp: a bordered box with a word (and maybe a date) in it */
 function pdeStampDraw(L, page, e, font){
@@ -872,7 +945,9 @@ async function pdeBake(L, bytes, edits, opts){
       const need = e.k === "w" ? 1 : e.k === "p" ? pdeCount((e.lines[regions.slice(0, j + 1).filter((_, i) => owner[i] === owner[j]).length - 1] || {}).old) : pdeCount(e.old);
       if (e.k === "w" || hits[j] < need) { if (e.k !== "w") report.covered++; cover(rg, e.bg, e.k === "w" ? 0 : e.fs * 0.06); }
     });
-    list.forEach(e => { if (e.k === "s") over += pdeShapeOps(e); });
+    // marks (ticks, boxes, arrows…), stamps and text boxes: each its own object, so they can still be moved after saving
+    let objOps = "";
+    for (const e of list) if (e.k === "s") { const op = await pdeObj(L, doc, page, pdeShapeBox(e), "s", null, pdeShapeOps(e)); objOps += op || pdeShapeOps(e); }
     const infoOf = k => { const j = owner.indexOf(k); return j >= 0 ? info[j] : null; };
     const later = [], fills = [];
     // a run of codes in the PDF's own font, as TJ, spreading the spaces by extra
@@ -968,7 +1043,7 @@ async function pdeBake(L, bytes, edits, opts){
     const overRef = doc.context.register(doc.context.flateStream(enc8(over)));
     node.set(L.PDFName.of("Contents"), doc.context.obj([doc.context.register(doc.context.flateStream(content)), overRef]));
     // stamps
-    for (const e of list) if (e.k === "k") pdeStampDraw(L, page, e, await stdFont("HelveticaBold"));
+    for (const e of list) if (e.k === "k") { const sf = await stdFont("HelveticaBold"); objOps += await pdeObj(L, doc, page, pdeTurnedBox(e.o, e.w, e.h, e.r, Math.max(1, e.h * 0.05)), "k", () => pdeStampDraw(L, page, e, sf)); }
     // links added and taken out
     const ladd = list.filter(e => e.k === "l" && !e.del), ldel = list.filter(e => e.k === "l" && e.del);
     if (ladd.length || ldel.length) pdeLinks(L, doc, page, ladd, ldel);
@@ -980,7 +1055,10 @@ async function pdeBake(L, bytes, edits, opts){
       page.drawImage(pic, {x: e.o[0], y: e.o[1], width: e.w, height: e.h, rotate: L.degrees(e.r || 0), opacity: e.op != null ? e.op : 1});
     }
     // the rest in a standard font or a font someone added (new text, and letters the PDF's font doesn't have)
-    for (const e of later) {
+    for (const e0 of later) {
+      // a text box is drawn into its own object (the box it fills is worked out as it's drawn)
+      const asObj = e0.k === "n", bx = [Infinity, Infinity, -Infinity, -Infinity];
+      const drawIt = async () => { const e = e0;
       const f = await fontFor(e), a = (e.r || 0) * Math.PI / 180;
       if (e.k === "t" || e.k === "p") report.swapped++;
       const color = pdeRgb(L, e.c || "#000000"), wOf = ff => s => ff.widthOfTextAtSize(drawable(ff, s), e.fs);
@@ -1006,8 +1084,14 @@ async function pdeBake(L, bytes, edits, opts){
           const gap = (e.W - (l.ind || 0) - meas(words.join(""))) / spaces; let off = 0;
           words.forEach(w => { if (w) page.drawText(w, {x: x + off * Math.cos(a), y: y + off * Math.sin(a), size: e.fs, font: f, color, rotate: L.degrees(e.r || 0)}); off += meas(w) + gap; });
         } else page.drawText(line, {x, y, size: e.fs, font: f, color, rotate: L.degrees(e.r || 0)});
+        if (asObj) { const lb = pdeTurnedBox([x + e.fs * 0.3 * Math.sin(a), y - e.fs * 0.3 * Math.cos(a)], f.widthOfTextAtSize(line, e.fs), e.fs * 1.3, e.r, 1); bx[0] = Math.min(bx[0], lb[0]); bx[1] = Math.min(bx[1], lb[1]); bx[2] = Math.max(bx[2], lb[2]); bx[3] = Math.max(bx[3], lb[3]); }
       });
+      };
+      if (!asObj) { await drawIt(); continue; }
+      // kept as an object in the box its lines fill (worked out while it's drawn)
+      objOps += await pdeObj(L, doc, page, () => bx, "n", drawIt);
     }
+    if (objOps) node.addContentStream(doc.context.register(doc.context.flateStream(enc8(objOps))));
   }
   // new fillable fields (a worksheet made fillable)
   const newFields = edits.filter(e => e.k === "q" && pages[e.p - 1]);
@@ -1330,7 +1414,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
           f: mono ? "c" : serif ? "t" : "h", b: /bold|black|heavy|semibold|demi/i.test(name) || !!(obj && obj.bold) ? 1 : 0, i: /italic|oblique/i.test(name) || !!(obj && obj.italic) ? 1 : 0,
           cf: cssName(name, mono ? "c" : serif ? "t" : "h")};
       });
-    })());
+    })().then(pdeJoinRuns));
     try { return await S.text.get(n); } catch (e) { return []; }
   }
   // a font's name as CSS, with a look-alike after it ("TimesNewRomanPS-BoldMT" is "Times New Roman")
@@ -1902,8 +1986,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const hitEl = ev.target.closest(".pde-e"), at = local(pg, ev);
     if (ev.target.closest(".pde-picsel") && E.picSel) {
       ev.preventDefault(); const el = ev.target.closest(".pde-picsel");
-      // the picture itself follows the pointer, and its old place shows blank, as it will once it's moved
-      let cover = null; try { const src = cropOf(pg, picBox(E.picSel.m)); if (src) { el.style.background = `url("${src}") center / 100% 100% no-repeat`; cover = document.createElement("i"); cover.className = "pde-cover pde-cover-live"; cover.style.cssText = `left:${el.style.left};top:${el.style.top};width:${el.style.width};height:${el.style.height};background:#fff`; el.before(cover); } } catch (err) {}
+      // the picture itself follows the pointer, and its old place shows what's under it, as it will once it's moved
+      let cover = null; try { const src = cropOf(pg, picBox(E.picSel.m)); if (src) { el.style.background = `url("${src}") center / 100% 100% no-repeat`; cover = document.createElement("i"); cover.className = "pde-cover pde-cover-live"; cover.style.cssText = `left:${el.style.left};top:${el.style.top};width:${el.style.width};height:${el.style.height}`; cover.style.background = underBg(pg, parseFloat(el.style.left) || 0, parseFloat(el.style.top) || 0, E.picSel.bg); el.before(cover); } } catch (err) {}
       E.drag = {kind: "picnew", pg, start: at, el, cover, moved: false}; return;
     }
     if (hitEl && E.multi && E.multi.size > 1 && E.multi.has(hitEl.dataset.e) && !ev.shiftKey) {
@@ -2049,6 +2133,8 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       E.place = null; E.tool = "text"; E.sel = e.id; save(mine().concat([e]), pl.sig ? "Signature added" : pl.eq ? "Equation added" : "Picture added"); E.justMade = Date.now(); return;
     }
     if (ev.target.closest(".pde-picsel")) return;
+    // a mark, stamp or text box saved into the file before: a click picks it (whatever the tool), to move, resize or take out
+    if (E.libv) { const sb = picAt(pg, at.x, at.y); if (sb && sb.sb) { pickPic(pg, sb); return; } }
     // with something picked, a click on the empty page only lets go of it (it doesn't also add a mark or stamp)
     if ((E.tool === "mark" || E.tool === "stamp") && (E.sel || (E.multi && E.multi.size))) { E.sel = null; E.multi = null; repaint(); bar(); return; }
     E.multi = null;
@@ -2083,7 +2169,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     if (scan) { E.picSel = null; if (E.sel) { E.sel = null; repaint(); } E.scanHint = pg.n; bar(); return; }
     if (hadScanHint) bar();
     // no text there: maybe one of the PDF's own pictures
-    if (!it && E.libv) { const pic = picAt(pg, at.x, at.y); if (pic) { const done = mine().find(x => x.k === "x" && x.p === pg.n && x.i === pic.i); if (done) { E.sel = done.id; E.picSel = null; } else { const b = picBox(pic.m), f = frame(pg, b.o, 0); E.picSel = {p: pg.n, i: pic.i, m: pic.m, name: pic.name, bg: sample(pg, {x: f.x, y: f.y - b.h * f.s, w: b.w * f.s, h: b.h * f.s}).bg}; E.sel = null; } repaint(); bar(); return; } }
+    if (!it && E.libv) { const pic = picAt(pg, at.x, at.y); if (pic) { pickPic(pg, pic); return; } }
     E.picSel = null;
     if (!it) { if (E.sel) { E.sel = null; repaint(); bar(); } else if ((await pageInfo(pg.n)).length < 3) { if (Date.now() - hinted > 4000) { hinted = Date.now(); toast("This page is a picture of text. Recognize Text makes its words editable."); } } else hint(); return; }
     const le = lineEdit(pg.n, it, sample(pg, vpBox(pg, it)));
@@ -2627,6 +2713,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       : E.scanHint ? "This page is a scan: a picture of its words. Recognize Text turns them into text you can change."
       : E.place ? (E.place.text != null ? `${T} where “${E.place.text}” goes` : E.place.sig ? `${T} the line your signature goes on` : E.place.eq ? `${T} where the equation goes` : `${T} where the picture goes`)
       : picked().length > 1 ? `${picked().length} picked: drag to move them together, or align them`
+      : E.picSel && E.picSel.sb ? "Saved earlier: drag it to move it, the corner to resize, or take it out"
       : E.picSel ? "One of the PDF's own pictures: drag it to move it, or replace or take it out"
       : e && e.k === "x" ? (e.del ? "This picture is taken out" : "Drag to move, the corner to resize")
       : e && e.k === "q" ? "A field: its name here is its name in the saved PDF"
@@ -2671,7 +2758,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
         ${e && e.k === "t" && Math.abs(e.r || 0) < 0.5 ? `<button type="button" class="btn small" data-act="pde-para" title="Edit the whole paragraph, re-wrapping its lines">${ico(IC.para)}Edit Paragraph</button>` : ""}${e && e.k === "p" && !mine().some(x => x.id === e.id) ? `<button type="button" class="btn small" data-act="pde-line" title="Change a single line instead of the paragraph">${ico(IC.text)}Edit One Line</button>` : ""}
         ${e && e.k === "p" ? `<span class="pde-al" role="group" aria-label="Alignment"><button type="button" class="btn small" data-act="pde-al" data-id="l" aria-pressed="${e.al !== "j"}">Left</button><button type="button" class="btn small" data-act="pde-al" data-id="j" aria-pressed="${e.al === "j"}">Justified</button></span>${longer(e) ? `<button type="button" class="btn small" data-act="pde-fit" title="Make the text a little smaller, so it takes as many lines as it did">${ico(IC.fit)}Shrink to Fit</button>` : ""}` : ""}
       </span>${marks}${find}${E.tool === "stamp" ? `<span class="pde-chips" role="group" aria-label="Stamp">${STAMPS.map(t => `<button type="button" class="btn small" data-act="pde-stamp-t" data-id="${t}" aria-pressed="${(E.stamp || {t: "Draft"}).t === t}">${t}</button>`).join("")}<input type="text" id="pdeStampOwn" maxlength="24" placeholder="Your own" value="${esc(STAMPS.includes((E.stamp || {}).t) ? "" : (E.stamp || {}).t || "")}" aria-label="Your own stamp text" style="width:8em">
-        <span class="pde-cols">${STAMP_COLS.map(([c, nm]) => `<button type="button" class="pde-col" data-act="pde-stamp-c" data-id="${c}" style="--c:${c}" aria-label="${nm}" aria-pressed="${((E.stamp || {}).c || "#c0262d") === c}"></button>`).join("")}</span><label class="pde-chk"><input type="checkbox" id="pdeStampDate"${(E.stamp || {date: true}).date !== false ? " checked" : ""}> With today's date</label></span>` : ""}${E.tool === "field" && !(e && e.k === "q") ? `<span class="pde-chips"><select id="pdeFieldKind" aria-label="Kind of field to draw">${FIELD_KINDS.map(([v, nm]) => `<option value="${v}"${(E.fieldKind || "text") === v ? " selected" : ""}>${nm}</option>`).join("")}</select><button type="button" class="btn small" data-act="pde-tool" data-id="fields">Find Blanks…</button></span>` : ""}${e && e.k === "q" ? `<span class="pde-chips" role="group" aria-label="Field"><input type="text" id="pdeFieldName" maxlength="60" value="${esc(e.name || "")}" aria-label="Field name" placeholder="Field name" style="width:9em"><select id="pdeFieldFt" aria-label="Kind of field">${FIELD_KINDS.map(([v, nm]) => `<option value="${v}"${e.ft === v ? " selected" : ""}>${nm}</option>`).join("")}</select></span>` : ""}${E.picSel || (e && e.k === "x") ? `<span class="pde-chips"><b class="mini">Picture</b><label class="btn small">Replace…<input type="file" id="pdePicFile" accept="image/png,image/jpeg,image/webp" class="sr"></label>${E.picSel ? `<button type="button" class="btn small" data-act="pde-pic-del">Take Out</button>` : ""}</span>` : ""}${picked().length > 1 ? `<span class="pde-chips" role="group" aria-label="Align">${[["l", "Left"], ["c", "Centers"], ["r", "Right"], ["t", "Tops"], ["m", "Middles"], ["b", "Bottoms"], ["h", "Spread Across"], ["v", "Spread Down"]].map(([k, nm]) => `<button type="button" class="btn small" data-act="pde-align" data-id="${k}">${nm}</button>`).join("")}</span>` : ""}${E.tool === "fill" ? `<span class="pde-chips" role="group" aria-label="Quick Fill">${fillChips().map(([k, label, v]) => `<button type="button" class="btn small" data-act="pde-chip" data-id="${k}"${v ? ` title="${esc(v)}"` : " disabled"}>${label}</button>`).join("")}<button type="button" class="link-btn" data-act="pde-me">Your Details…</button>${E.hasTx ? `<button type="button" class="btn small" data-act="pde-fill-fields">Fill Matching Fields</button>` : ""}</span>` : ""}
+        <span class="pde-cols">${STAMP_COLS.map(([c, nm]) => `<button type="button" class="pde-col" data-act="pde-stamp-c" data-id="${c}" style="--c:${c}" aria-label="${nm}" aria-pressed="${((E.stamp || {}).c || "#c0262d") === c}"></button>`).join("")}</span><label class="pde-chk"><input type="checkbox" id="pdeStampDate"${(E.stamp || {date: true}).date !== false ? " checked" : ""}> With today's date</label></span>` : ""}${E.tool === "field" && !(e && e.k === "q") ? `<span class="pde-chips"><select id="pdeFieldKind" aria-label="Kind of field to draw">${FIELD_KINDS.map(([v, nm]) => `<option value="${v}"${(E.fieldKind || "text") === v ? " selected" : ""}>${nm}</option>`).join("")}</select><button type="button" class="btn small" data-act="pde-tool" data-id="fields">Find Blanks…</button></span>` : ""}${e && e.k === "q" ? `<span class="pde-chips" role="group" aria-label="Field"><input type="text" id="pdeFieldName" maxlength="60" value="${esc(e.name || "")}" aria-label="Field name" placeholder="Field name" style="width:9em"><select id="pdeFieldFt" aria-label="Kind of field">${FIELD_KINDS.map(([v, nm]) => `<option value="${v}"${e.ft === v ? " selected" : ""}>${nm}</option>`).join("")}</select></span>` : ""}${E.picSel || (e && e.k === "x") ? `<span class="pde-chips">${pickedSb() ? `<b class="mini">Saved Mark</b>` : `<b class="mini">Picture</b><label class="btn small">Replace…<input type="file" id="pdePicFile" accept="image/png,image/jpeg,image/webp" class="sr"></label>`}${E.picSel ? `<button type="button" class="btn small" data-act="pde-pic-del">Take Out</button>` : ""}</span>` : ""}${picked().length > 1 ? `<span class="pde-chips" role="group" aria-label="Align">${[["l", "Left"], ["c", "Centers"], ["r", "Right"], ["t", "Tops"], ["m", "Middles"], ["b", "Bottoms"], ["h", "Spread Across"], ["v", "Spread Down"]].map(([k, nm]) => `<button type="button" class="btn small" data-act="pde-align" data-id="${k}">${nm}</button>`).join("")}</span>` : ""}${E.tool === "fill" ? `<span class="pde-chips" role="group" aria-label="Quick Fill">${fillChips().map(([k, label, v]) => `<button type="button" class="btn small" data-act="pde-chip" data-id="${k}"${v ? ` title="${esc(v)}"` : " disabled"}>${label}</button>`).join("")}<button type="button" class="link-btn" data-act="pde-me">Your Details…</button>${E.hasTx ? `<button type="button" class="btn small" data-act="pde-fill-fields">Fill Matching Fields</button>` : ""}</span>` : ""}
       ${E.scanHint ? `<span class="pde-chips"><button type="button" class="btn small ai-btn" data-act="pde-tool" data-id="ocr">${AI_ICON}Recognize Text</button></span>` : ""}
       ${e ? `<button type="button" class="icon-btn pde-del" data-act="pde-del" aria-label="${e.k === "t" || e.k === "p" ? "Undo this edit" : "Remove"}" title="${e.k === "t" || e.k === "p" ? "Put the original text back" : "Remove"}">${ico(IC.trash)}</button>` : ""}
       <span class="mini pde-note${E.signed && !e ? " warn" : ""}" id="pdeMsg" aria-live="polite" title="${esc(msg)}">${esc(msg)}</span></div>`;
@@ -3032,9 +3119,10 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       case "pde-toc-add": tocRows(); { const r = R(), list = S.tocItems || []; list.push({t: "Page " + ((r && r.cur) || 1), p: (r && r.cur) || 1, lv: 0}); S.tocItems = list; tocDraw(); } break;
       case "pde-toc-row": { tocRows(); const [k, i0] = String(id).split(":"), i = Number(i0), L0 = S.tocItems; if (k === "up" && i > 0) [L0[i - 1], L0[i]] = [L0[i], L0[i - 1]]; if (k === "down" && i < L0.length - 1) [L0[i + 1], L0[i]] = [L0[i], L0[i + 1]]; if (k === "in") L0[i].lv = 1; if (k === "out") L0[i].lv = 0; if (k === "del") L0.splice(i, 1); tocDraw(); break; }
       case "pde-toc-save": tocSave(); break;
-      case "pde-say": if (SAY.on) sayStop(); else sayFrom((R() || {}).cur || 1, 0); break;
+      case "pde-say": if (SAY.on) sayStop(); else sayPanel(); break;
+      case "pde-say-go": sayGo(id); break;
       case "pde-say-pause": { const t = TTS(); if (!t) break; if (SAY.paused) { SAY.paused = false; sayOne(); } else { SAY.paused = true; t.cancel(); } sayBar(); break; }
-      case "pde-say-step": { const t = TTS(); SAY.paused = false; if (t) t.cancel(); const k = SAY.i + (Number(id) || 1); if (k < 0) sayFrom(Math.max(1, SAY.n - 1), 9999); else if (k >= SAY.list.length) sayFrom(SAY.n + 1, 0); else { SAY.i = k; sayOne(); } sayBar(); break; }
+      case "pde-say-step": { const t = TTS(); SAY.paused = false; if (t) t.cancel(); const k = SAY.i + (Number(id) || 1); if (SAY.only) { if (k >= SAY.list.length) { sayStop(); break; } SAY.i = Math.max(0, k); sayOne(); sayBar(); break; } if (k < 0) sayFrom(Math.max(1, SAY.n - 1), 9999); else if (k >= SAY.list.length) { if (SAY.end && SAY.n >= SAY.end) sayStop(); else sayFrom(SAY.n + 1, 0); } else { SAY.i = k; sayOne(); } sayBar(); break; }
       case "pde-say-stop": sayStop(); break;
       case "pde-link-go": { const [n0, k] = String(id).split(":").map(Number), pg = S.pages.get(n0), Lk = pg && pg.el.querySelector(".pde-links"), a = Lk && Lk.__links && Lk.__links[k]; if (a) goDest(a.dest); break; }
       case "pde-toc": contentsPanel(); break;
@@ -3298,7 +3386,69 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     });
     return out;
   }
-  const SAY = {on: false, n: 1, list: [], i: 0, paused: false};
+  // what's read: pages from n to end (0: to the last page), or only (a list of sentences of their own: a selection, your highlights)
+  const SAY = {on: false, n: 1, list: [], i: 0, paused: false, end: 0, only: null, label: ""};
+  /* Read Aloud asks what to read: the words selected, this page, from here on, some pages, or your highlights */
+  // the text selected on the pages (kept a moment, as pressing a button can clear it on some devices)
+  let lastSel = null;
+  document.addEventListener("selectionchange", () => { try { const s0 = getSelection(); if (!s0 || s0.isCollapsed || !s0.rangeCount) return; const n0 = s0.anchorNode, el = n0 && (n0.nodeType === 1 ? n0 : n0.parentElement); if (!el || !el.closest(".pdr-page")) return; const t = s0.toString().trim(); if (t) lastSel = {t, rects: [...s0.getRangeAt(0).getClientRects()].map(r => ({l: r.left, t: r.top, r: r.right, b: r.bottom})), at: Date.now()}; } catch (e) {} });
+  function selNow(){ try { const s0 = getSelection(); if (s0 && !s0.isCollapsed && s0.rangeCount) { const n0 = s0.anchorNode, el = n0 && (n0.nodeType === 1 ? n0 : n0.parentElement); if (el && el.closest(".pdr-page") && s0.toString().trim()) return {t: s0.toString().trim(), rects: [...s0.getRangeAt(0).getClientRects()].map(r => ({l: r.left, t: r.top, r: r.right, b: r.bottom}))}; } } catch (e) {} return lastSel && Date.now() - lastSel.at < 20000 ? lastSel : null; }
+  // sentences of a piece of text, each with the page's lines that hold it (to mark them while it's read)
+  const splitSentences = t => (String(t).replace(/-\n(?=\p{Ll})/gu, "").replace(/\s+/g, " ").match(/[^.!?]+(?:[.!?]+["”’)]*|$)/g) || []).map(x => x.trim()).filter(Boolean);
+  const normW = t => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  async function selSentences(sel){
+    const out = [];
+    for (const [n, pg] of [...E.pages.entries()].sort((a, b) => a[0] - b[0])) {
+      const pr = pg.el.getBoundingClientRect(), rs = sel.rects.filter(r => r.r > pr.left && r.l < pr.right && r.b > pr.top && r.t < pr.bottom); if (!rs.length) continue;
+      const items = (await pageInfo(n)).filter(it => { const b = vpBox(pg, it), x0 = pr.left + b.x, y0 = pr.top + b.y; return rs.some(r => r.r > x0 + 1 && r.l < x0 + b.w - 1 && r.b > y0 + 1 && r.t < y0 + b.h - 1); });
+      out.push({n, items});
+    }
+    const all = out.flatMap(o => o.items.map(it => ({n: o.n, it, w: normW(it.str)})));
+    return splitSentences(sel.t).map(t => { const nt = normW(t), mine0 = all.filter(x => x.w && (nt.includes(x.w) || x.w.includes(nt) || (x.w.length > 14 && nt.includes(x.w.slice(0, 14))) || (nt.length > 14 && x.w.includes(nt.slice(0, 14)))));
+      return {n: mine0.length ? mine0[0].n : (out[0] || {}).n || 1, t, items: mine0.filter(x => x.n === (mine0[0] || {}).n).map(x => x.it)}; });
+  }
+  function sayPanel(){
+    const r = R(); if (!r || !r.doc) return;
+    const cur = r.cur || 1, last = r.doc.numPages, sel = selNow(), f = fileOf(), hls = (f && Array.isArray(f.hl) ? f.hl : []).filter(h => h && h.a === E.rev && h.t && h.m !== "s");
+    E.saySel = sel;
+    const item = (id, title, sub, dis) => `<button type="button" class="pde-mi pde-ptl" data-act="pde-say-go" data-id="${id}"${dis ? " disabled" : ""}>${ico(IC.speak)}<span><b>${esc(title)}</b><span class="mini">${esc(sub)}</span></span></button>`;
+    panel(`${panelHead("Read Aloud", "Choose what to hear. Each sentence is marked on the page while it's read.")}
+      <div class="pde-pb pde-ptlist">
+        ${item("sel", "What I Selected", sel ? `“${sel.t.length > 70 ? sel.t.slice(0, 70) + "…" : sel.t}”` : "Select some words on the page first, then choose Read Aloud", !sel)}
+        ${item("page", "This Page", `Page ${cur} only`)}
+        ${item("on", "From Here to the End", cur < last ? `Pages ${cur} to ${last}` : `Page ${cur}`)}
+        ${item("hl", "My Highlights", hls.length ? `${hls.length} highlight${hls.length === 1 ? "" : "s"}, in page order` : "Highlight some text first", !hls.length)}
+        <form class="pde-sayrange" id="pdeSayRange"><b>Pages</b><label><span class="sr">From page</span><input type="number" id="pdeSayFrom" min="1" max="${last}" value="${cur}" inputmode="numeric" style="width:5em"></label><span>to</span><label><span class="sr">To page</span><input type="number" id="pdeSayTo" min="1" max="${last}" value="${Math.min(last, cur + 4)}" inputmode="numeric" style="width:5em"></label><button type="submit" class="btn small primary">Read These Pages</button></form>
+      </div>`, "fonts ptools");
+  }
+  async function sayGo(how){
+    const r = R(); if (!r || !r.doc) return;
+    const last = r.doc.numPages, cur = r.cur || 1;
+    if (how === "range") {
+      let a = Math.round(Number(($("#pdeSayFrom") || {}).value) || cur), b = Math.round(Number(($("#pdeSayTo") || {}).value) || a);
+      a = Math.max(1, Math.min(last, a)); b = Math.max(1, Math.min(last, b)); if (b < a) [a, b] = [b, a];
+      closePanel(); Object.assign(SAY, {only: null, end: b, label: ""}); sayFrom(a, 0); return;
+    }
+    if (how === "page") { closePanel(); Object.assign(SAY, {only: null, end: cur, label: ""}); sayFrom(cur, 0); return; }
+    if (how === "on") { closePanel(); Object.assign(SAY, {only: null, end: 0, label: ""}); sayFrom(cur, 0); return; }
+    if (how === "sel") {
+      const sel = E.saySel || selNow(); if (!sel) { toast("Select some words on the page first"); return; }
+      closePanel(); const list = await selSentences(sel); if (!list.length) { toast("Nothing to read in what's selected"); return; }
+      sayList(list, "Selection"); return;
+    }
+    if (how === "hl") {
+      const f = fileOf(), hls = (f && Array.isArray(f.hl) ? f.hl : []).filter(h => h && h.a === E.rev && h.t && h.m !== "s").sort((x, y) => x.p - y.p || (x.r[0] || [0, 0])[1] - (y.r[0] || [0, 0])[1] || (x.r[0] || [0])[0] - (y.r[0] || [0])[0]);
+      closePanel(); if (!hls.length) { toast("Highlight some text first"); return; }
+      sayList(hls.flatMap(h => splitSentences(h.t).map(t => ({n: h.p, t, items: [], boxes: h.r}))), "Highlights");
+    }
+  }
+  // read a list of sentences of its own (a selection, highlights), then stop
+  function sayList(list, label){
+    const t = TTS(); if (!t) { toast("This device can't read aloud."); return; }
+    t.cancel(); Object.assign(SAY, {on: true, only: list, list, i: 0, n: list[0].n, end: 0, paused: false, label}); sayBar();
+    const r = R(); if (P.readerGo && r && r.cur !== list[0].n) P.readerGo(list[0].n);
+    sayOne();
+  }
   function sayBar(){
     const sheet = dlg.querySelector(".pdr-sheet"); if (!sheet) return;
     let b = sheet.querySelector(".pde-saybar");
@@ -3308,7 +3458,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     b.innerHTML = `<button type="button" class="icon-btn" data-act="pde-say-step" data-id="-1" aria-label="Back a sentence">${ico('<path d="M18 6l-8 6 8 6zM6 6v12"/>')}</button>
       <button type="button" class="icon-btn pde-say-play" data-act="pde-say-pause" aria-label="${SAY.paused ? "Play" : "Pause"}">${ico(SAY.paused ? '<path d="M7 5l12 7-12 7z" fill="currentColor"/>' : '<path d="M8 5v14M16 5v14"/>')}</button>
       <button type="button" class="icon-btn" data-act="pde-say-step" data-id="1" aria-label="Next sentence">${ico('<path d="M6 6l8 6-8 6zM18 6v12"/>')}</button>
-      <span class="mini">Page ${SAY.n}</span><select id="pdeSayRate" aria-label="Speed">${[0.75, 1, 1.25, 1.5, 1.75].map(v => `<option value="${v}"${rate === v ? " selected" : ""}>${v}×</option>`).join("")}</select>
+      <span class="mini">${SAY.only ? `${esc(SAY.label || "Reading")} · ${SAY.i + 1} of ${SAY.list.length}` : `Page ${SAY.n}${SAY.end ? ` of ${SAY.end}` : ""}`}</span><select id="pdeSayRate" aria-label="Speed">${[0.75, 1, 1.25, 1.5, 1.75].map(v => `<option value="${v}"${rate === v ? " selected" : ""}>${v}×</option>`).join("")}</select>
       <span class="spacer"></span><button type="button" class="icon-btn" data-act="pde-say-stop" aria-label="Stop reading">${ico(IC.x)}</button>`;
   }
   function sayMark(s){
@@ -3317,21 +3467,26 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const pg = E.pages.get(s.n); if (!pg) return;
     let first = null;
     s.items.forEach(it => { const b = vpBox(pg, it), el = document.createElement("i"); el.className = "pde-saybox"; el.style.cssText = `left:${b.x - 2}px;top:${b.y - 2}px;width:${b.w + 4}px;height:${b.h + 4}px`; pg.el.appendChild(el); if (!first) first = el; });
+    // a highlight's boxes, as shares of the page
+    (s.boxes || []).forEach(q => { const el = document.createElement("i"); el.className = "pde-saybox"; el.style.cssText = `left:${(q[0] * 100).toFixed(3)}%;top:${(q[1] * 100).toFixed(3)}%;width:${(q[2] * 100).toFixed(3)}%;height:${(q[3] * 100).toFixed(3)}%`; pg.el.appendChild(el); if (!first) first = el; });
     const box = $("#pdrPages"); if (first && box) { const fr = first.getBoundingClientRect(), br = box.getBoundingClientRect(); if (fr.top < br.top + 40 || fr.bottom > br.bottom - 80) box.scrollBy({top: fr.top - br.top - box.clientHeight / 3, behavior: "smooth"}); }
   }
   async function sayFrom(n, i){
     const t = TTS(); if (!t) { toast("This device can't read aloud."); return; }
     const r = R(); if (!r || !r.doc) return;
-    t.cancel();
-    while (n <= r.doc.numPages) { SAY.list = await sentencesOf(n); if (SAY.list.length) break; n++; i = 0; }
-    if (n > r.doc.numPages) { sayStop(); toast("Finished reading"); return; }
+    t.cancel(); SAY.only = null;
+    const last = Math.min(r.doc.numPages, SAY.end || r.doc.numPages);
+    while (n <= last) { SAY.list = await sentencesOf(n); if (SAY.list.length) break; n++; i = 0; }
+    if (n > last) { sayStop(); toast("Finished reading"); return; }
     Object.assign(SAY, {on: true, n, i: Math.max(0, Math.min(i, SAY.list.length - 1)), paused: false}); sayBar();
     if (P.readerGo && r.cur !== n) P.readerGo(n);
     sayOne();
   }
   function sayOne(){
     const t = TTS(), s = SAY.list[SAY.i]; if (!t || !SAY.on) return;
-    if (!s) { sayFrom(SAY.n + 1, 0); return; }
+    if (!s) { if (SAY.only || (SAY.end && SAY.n >= SAY.end)) { sayStop(); toast("Finished reading"); } else sayFrom(SAY.n + 1, 0); return; }
+    // a list of its own goes from page to page as it's read
+    if (SAY.only && s.n !== SAY.n) { SAY.n = s.n; const r = R(); if (P.readerGo && r && r.cur !== s.n) P.readerGo(s.n); }
     const u = new SpeechSynthesisUtterance(s.t), v = P.ttsVoice ? P.ttsVoice() : null, my = s;
     if (v) { u.voice = v; u.lang = v.lang; }
     u.rate = ((lsGet(K_SAY) || {}).rate || 1) * (P.ttsRate ? P.ttsRate() || 1 : 1);
@@ -3339,7 +3494,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     setTimeout(() => { if (SAY.on && SAY.list[SAY.i] === my) sayMark(s); }, 120);
     t.speak(u);
   }
-  function sayStop(){ SAY.on = false; SAY.paused = false; const t = TTS(); if (t) t.cancel(); sayMark(null); sayBar(); }
+  function sayStop(){ SAY.on = false; SAY.paused = false; SAY.only = null; SAY.end = 0; const t = TTS(); if (t) t.cancel(); sayMark(null); sayBar(); }
 
   /* Links and the PDF's table of contents */
   const allAnns = page => { if (!E.allAnns) E.allAnns = new Map(); if (!E.allAnns.has(page)) E.allAnns.set(page, page.getAnnotations({intent: "display"}).catch(() => [])); return E.allAnns.get(page); };
@@ -3784,10 +3939,52 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     for (let k = list.length - 1; k >= 0; k--) { const [u, v] = pdeApply(pdeInv(list[k].m), px0, py0); if (u >= 0 && u <= 1 && v >= 0 && v <= 1) return list[k]; }
     return null;
   }
-  // a changed picture: the old place covered (in the page's colour), the picture where it now goes (cut from the drawn page, or the new one)
+  // a picture (or a mark saved into the file) picked on the page: an edit of it already made, or a new pick
+  function pickPic(pg, pic){
+    const done = mine().find(x => x.k === "x" && x.p === pg.n && x.i === pic.i);
+    if (done) { E.sel = done.id; E.picSel = null; }
+    else { const b = picBox(pic.m), f = frame(pg, b.o, 0); E.picSel = {p: pg.n, i: pic.i, m: pic.m, name: pic.name, sb: !!pic.sb, bg: sample(pg, {x: f.x, y: f.y - b.h * f.s, w: b.w * f.s, h: b.h * f.s}).bg}; E.sel = null; }
+    if (E.ed) commit();
+    underOf(pg); repaint(); bar();
+  }
+  // whether what's picked is a mark, stamp or text box saved into the file (not a picture: it can't be swapped for a photo)
+  const pickedSb = () => { if (E.picSel) return !!E.picSel.sb; const e = mine().find(x => x.id === E.sel); return !!(e && e.k === "x" && (picsOf(e.p)[e.i] || {}).sb); };
+  /* What was under the PDF's own pictures: the page drawn again without the ones being moved or taken out, so a moved picture's old
+     place shows what's really there (as the saved file will) instead of a blank. One picture of the page per set of pictures taken off */
+  const UNDER = new Map();
+  function underOf(pg){
+    if (!E || !E.libv || !pg) return null;
+    const idx = [...new Set(mine().filter(x => x.k === "x" && x.p === pg.n).map(x => x.i).concat(E.picSel && E.picSel.p === pg.n ? [E.picSel.i] : []))].sort((a, b) => a - b);
+    if (!idx.length) return null;
+    const key = E.rev + ":" + pg.n + ":" + idx.join(",") + "@" + Math.round(pg.vp.scale * 100), hit = UNDER.get(key);
+    if (hit) return hit.url || null;
+    const job = {url: null}; UNDER.set(key, job);
+    const S = E, n = pg.n;
+    (async () => {
+      const {L, doc} = S.libv, d = await L.PDFDocument.create(), [cp] = await d.copyPages(doc, [n - 1]); d.addPage(cp);
+      const p1 = pdePage(L, d, 1); p1.node.set(L.PDFName.of("Contents"), d.context.register(d.context.flateStream(pdeImgRewrite(p1.content, p1.xobj, idx.map(i => ({i, del: true}))))));
+      const bytes = await d.save(); await loadPdfJs();
+      const pd = await window.pdfjsLib.getDocument({data: bytes, ...PDF_OPTS}).promise;
+      try {
+        const page = await pd.getPage(1), cv0 = pg.el.querySelector(".pdr-cv"), k0 = cv0 ? Math.min(3, cv0.width / (parseFloat(cv0.style.width) || cv0.width)) : (window.devicePixelRatio || 1);
+        const vp = page.getViewport({scale: pg.vp.scale * k0, rotation: pg.vp.rotation}), cv = document.createElement("canvas"); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+        await page.render({canvasContext: cv.getContext("2d"), viewport: vp}).promise;
+        const blob = await new Promise(res => cv.toBlob(res, "image/png")); if (!blob) return;
+        // the pictures made for this page at other sizes aren't needed any more
+        for (const [k, v] of UNDER) if (k !== key && k.startsWith(S.rev + ":" + n + ":") && v.url) { URL.revokeObjectURL(v.url); UNDER.delete(k); }
+        job.url = URL.createObjectURL(blob);
+      } finally { pd.destroy(); }
+      if (E === S && S.pages.has(n)) paint(n);
+    })().catch(() => { UNDER.delete(key); job.failed = true; });
+    return null;
+  }
+  // the page as it is under a box on screen (px), as a CSS background, or the page's colour until that picture is ready
+  const underBg = (pg, x, y, bg) => { const u = underOf(pg); return u ? `url("${u}") ${px(-x)} ${px(-y)} / ${px(pg.vp.width)} ${px(pg.vp.height)} no-repeat` : (bg || "#fff"); };
+  // a changed picture: its old place shows what was under it, the picture where it now goes (cut from the drawn page, or the new one)
   function picHtml(pg, e){
     const b0 = picBox(e.m0), f0 = frame(pg, b0.o, 0), s = f0.s, sel = E.sel === e.id || (E.multi && E.multi.has(e.id));
-    const cover = `<i class="pde-cover" style="left:${px(f0.x)};top:${px(f0.y - b0.h * s)};width:${px(b0.w * s)};height:${px(b0.h * s)};background:${esc(e.bg || "#fff")}"></i>`;
+    const cx = f0.x, cy = f0.y - b0.h * s;
+    const cover = `<i class="pde-cover" style="left:${px(cx)};top:${px(cy)};width:${px(b0.w * s)};height:${px(b0.h * s)};background:${esc(underBg(pg, cx, cy, e.bg))}"></i>`;
     if (e.del) return `<div class="pde-e k-x deleted${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:0;top:0">${cover}</div>`;
     const f = frame(pg, e.o, 0), src = e.img ? imgUrl(e.img) : cropOf(pg, b0);
     return `<div class="pde-e k-x${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:0;top:0">${cover}<i class="pde-pic" style="left:${px(f.x)};top:${px(f.y - e.h * s)};width:${px(e.w * s)};height:${px(e.h * s)}">${src ? `<img src="${esc(src)}" alt="" draggable="false">` : ""}</i>${sel ? `<i class="pde-grip" data-size="1" style="left:${px(f.x + e.w * s)};top:${px(f.y)}"></i>` : ""}</div>`;
@@ -4167,6 +4364,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     } catch (err) { say(esc((err && err.message) || "Couldn't make that. Try again.")); }
     finally { if (go) go.disabled = false; }
   }
+  document.addEventListener("submit", ev => { if (ev.target && ev.target.id === "pdeSayRange") { ev.preventDefault(); sayGo("range"); } });
   document.addEventListener("submit", ev => { if (ev.target && ev.target.id === "pdeAskForm") { ev.preventDefault(); const q = $("#pdeAskQ"); askGo(q.value); q.value = ""; } });
 
   // Phones: when the keyboard comes up (or goes) while typing into the page, the line being typed is scrolled back into view

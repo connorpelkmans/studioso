@@ -3920,7 +3920,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const s = selection();
     if (!s) return;
     PEND = s;
-    showPop(`${colorBtns("pdr-hl-add")}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button>`}<button type="button" class="btn small" data-act="pdr-sel-note">Note</button><button type="button" class="btn small" data-act="pdr-sel-card">Card${R.free ? " " + PRO_BADGE : ""}</button>${!R.free && window.SBASK ? `<button type="button" class="btn small" data-act="pdr-sel-explain">Explain</button>` : ""}${R.free ? "" : window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`, s.end);
+    showPop(`${colorBtns("pdr-hl-add", R.color)}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button>`}<button type="button" class="btn small" data-act="pdr-sel-note">Note</button><button type="button" class="btn small" data-act="pdr-sel-card">Card${R.free ? " " + PRO_BADGE : ""}</button>${!R.free && window.SBASK ? `<button type="button" class="btn small" data-act="pdr-sel-explain">Explain</button>` : ""}${R.free ? "" : window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`, s.end);
   }
   // a change to your highlights can be undone: Undo on its message, or Ctrl+Z (the app's own undo is off while the reader is open)
   function hlDone(before, label){
@@ -4037,14 +4037,14 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const f = fileOf(); if (!f || !h) return;
     if (h.n && state.notes[h.n]) { const id = h.n; if (dlg.open) dlg.close(); if (P.openLink) P.openLink({kind: "note", id}); return; }
     if (to === undefined && noteBoards().length) { askBoard(R.popAt, b => hlNote(h, b)); return; }
-    const n = noteFrom(`“${h.t}”\n${linkTo(f, h.p)}`, f, undefined, to);
+    const n = noteFrom(`“${h.t}”\n${cmLinkTo(f, h.p)}`, f, undefined, to);
     saveHl(mine().map(x => x.id === h.id ? Object.assign({}, x, {n: n.id}) : x)); hidePop(); if (R && R.side) side();
   }
   function allToNote(to){
     if (to === undefined && noteBoards().length) { const b = dlg.querySelector('[data-act="pdr-all-note"]'); askBoard(b && b.getBoundingClientRect(), x => allToNote(x)); return; }
     const f = fileOf(), list = mine().slice().sort((a, b) => a.p - b.p || a.at - b.at); if (!f || !list.length) return;
     let text = `Highlights: ${f.name}\n`;
-    for (const h of list) { const add = `\n“${h.t}” ${linkTo(f, h.p)}\n`; if (text.length + add.length > 7900) { text += "\n…"; break; } text += add; }
+    for (const h of list) { const add = `\n“${h.t}” ${cmLinkTo(f, h.p)}\n`; if (text.length + add.length > 7900) { text += "\n…"; break; } text += add; }
     noteFrom(text, f, `Note made from ${list.length} highlight${list.length === 1 ? "" : "s"}`, to);
   }
   function cardForm(h){
@@ -4120,6 +4120,37 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         : `<p class="mini">Select text on a page to highlight, underline or strike it through, or to comment on it, make a note or a flashcard from it. Comment in the toolbar puts a sticky note anywhere.</p>`}
       ${R.old ? `<p class="mini">${R.old} highlight${R.old === 1 ? " is" : "s are"} on an earlier version of this file.</p>` : ""}`;
   }
+
+  /* Which words a comment is about: pointing at a highlight in the Highlights list (or at a highlight on the page) draws a line from
+     the comment to its words, and rings them. One line at a time, only while pointing, so the page stays clean */
+  let linkId = "";
+  function linkDraw(){
+    let svg = document.getElementById("pdrLink");
+    const off = () => { if (svg) svg.hidden = true; dlg.querySelectorAll(".pdr-linked").forEach(x => x.classList.remove("pdr-linked")); };
+    if (!R || !linkId || !dlg.open) { off(); return; }
+    const sel = `[data-h="${CSS.escape(linkId)}"]`, card = dlg.querySelector(`#pdrSide:not([hidden]) .pdr-li[data-id="${CSS.escape(linkId)}"]`), marks = [...dlg.querySelectorAll(`.pdr-hl ${sel}, .pdr-tv ${sel}`)];
+    dlg.querySelectorAll(".pdr-linked").forEach(x => { if (!marks.includes(x) && !(card && x === card.closest("li"))) x.classList.remove("pdr-linked"); });
+    marks.forEach(x => x.classList.add("pdr-linked")); if (card) card.closest("li").classList.add("pdr-linked");
+    const box = $("#pdrPages"); if (!card || !marks.length || !box) { if (svg) svg.hidden = true; return; }
+    // to the end of the highlight nearest the list, from the card's edge; nothing drawn when the words are scrolled out of sight
+    const br = box.getBoundingClientRect(), mr = marks.map(m => m.getBoundingClientRect()).filter(r => r.bottom > br.top && r.top < br.bottom && r.width + r.height > 0);
+    if (!mr.length) { if (svg) svg.hidden = true; return; }
+    const m = mr.reduce((x, y) => y.right > x.right ? y : x), cr = card.closest("li").getBoundingClientRect(), sheet = dlg.querySelector(".pdr-sheet"), sr = sheet.getBoundingClientRect();
+    if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.id = "pdrLink"; svg.setAttribute("aria-hidden", "true"); svg.innerHTML = '<path fill="none" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 4"/><circle r="4"/><circle r="3.5"/>'; }
+    if (svg.parentNode !== sheet) sheet.appendChild(svg);
+    const right = cr.left > m.right, x1 = (right ? m.right + 2 : m.left - 2) - sr.left, y1 = m.top + m.height / 2 - sr.top, x2 = (right ? cr.left : cr.right) - sr.left, y2 = Math.max(cr.top + 14, Math.min(cr.bottom - 14, cr.top + 22)) - sr.top, dx = (x2 - x1) * 0.5;
+    const col = getComputedStyle(card.closest("li")).getPropertyValue("--h") || "#E8B92E", [path, c1, c2] = svg.children;
+    path.setAttribute("d", `M${x1} ${y1}C${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}`); path.setAttribute("stroke", col);
+    c1.setAttribute("cx", x1); c1.setAttribute("cy", y1); c1.setAttribute("fill", col); c2.setAttribute("cx", x2); c2.setAttribute("cy", y2); c2.setAttribute("fill", col);
+    svg.hidden = false;
+  }
+  const cmLinkTo = id => { if (id === linkId) return; linkId = id || ""; linkDraw(); };
+  dlg.addEventListener("pointerover", ev => { if (!R) return; const c = ev.target.closest && ev.target.closest("#pdrSide .pdr-list li"); if (c) { const b = c.querySelector(".pdr-li"); cmLinkTo(b && b.dataset.id); return; } const h = ev.target.closest && ev.target.closest(".pdr-hl [data-h], .pdr-tv [data-h]"); cmLinkTo(h && R.side ? h.dataset.h : ""); });
+  dlg.addEventListener("focusin", ev => { const b = R && ev.target.closest && ev.target.closest("#pdrSide .pdr-list li"); if (b) { const x = b.querySelector(".pdr-li"); cmLinkTo(x && x.dataset.id); } });
+  dlg.addEventListener("pointerleave", () => cmLinkTo(""));
+  dlg.addEventListener("scroll", () => { if (linkId) requestAnimationFrame(linkDraw); }, true);
+  window.addEventListener("resize", () => { if (linkId) linkDraw(); });
+  hook("changed", () => { if (linkId) setTimeout(linkDraw, 30); });
 
   /* Wiring */
   let downIn = false;
@@ -4231,7 +4262,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       case "pdr-go": goTo(R.cur + (Number(id) || 1)); break;
       case "pdr-zoom": zoomBy(Number(id) || 1); break;
       case "pdr-fit": { R.fitMode = R.fitMode === "page" ? "width" : "page"; R.zoom = 1; try { localStorage.setItem(FIT_KEY, R.fitMode); } catch (e) {} el.setAttribute("aria-pressed", String(R.fitMode === "page")); layout(R.cur); break; }
-      case "pdr-color": R.color = id; state.settings = Object.assign({}, state.settings, {hlColor: id}); saveSettings(); dlg.querySelectorAll('.pdr-bar .pdr-col').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === id))); break;
+      case "pdr-color": R.color = id; state.settings = Object.assign({}, state.settings, {hlColor: id}); saveSettings(); dlg.querySelectorAll('.pdr-col[data-act="pdr-color"]').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === id))); break;
       case "pdr-hl-add": { const h = addFromSel(id); wsOffer(h); break; }
       case "pdr-mk-add": addFromSel(R.color, {m: id}); break;
       case "pdr-sel-cm": { const h = addFromSel(R.color); if (h) cmEdit(h.id); break; }
@@ -4541,6 +4572,11 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-sh{display:flex;align-items:center;justify-content:space-between}
 .pdr-sh h3,.pdr-card h3{margin:0;font:600 1rem var(--display)}
 .pdr-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#pdrLink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:40;overflow:visible}
+#pdrLink[hidden]{display:none}
+.pdr-hl .pdr-linked{outline:2px solid var(--h);outline-offset:1px;border-radius:2px}
+.pdr-tv mark.pdr-linked{outline:2px solid var(--h)}
+.pdr-list li.pdr-linked{box-shadow:0 0 0 2px var(--h)}
 .pdr-list li{border-left:4px solid var(--h);background:color-mix(in srgb,var(--h) 14%,var(--surface));border-radius:4px 10px 10px 4px;padding:6px 10px;display:grid;gap:4px}
 .pdr-li{border:0;background:none;padding:0;text-align:left;display:grid;gap:2px;font:inherit;color:inherit;cursor:pointer}
 .pdr-lt{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:.9rem;line-height:1.4}
