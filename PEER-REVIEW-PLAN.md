@@ -1,5 +1,7 @@
 # Peer Review: friends mark up your paper or slides (plan, and what's built)
 
+> **Status: off.** `PEER_REVIEW_ON` in `src/js/99-peer-review.js` is `false`, so the Files buttons, invites and everything else stay hidden. To switch it on: run `supabase-peer-review.sql` (and the updated `supabase-lean.sql`), then set it to `true` and rebuild with `node scripts/app-files.js`.
+
 Peer Review lets a student send their own paper, presentation or other files to friends. Each friend opens them inside Studyboard, marks them up with the same kinds of tools the PDF editor has (and a few made for feedback), answers the questions the writer asked, and sends the review back. The writer sees every reviewer's marks on the pages, replies, ticks comments off and turns them into to-dos.
 
 **Status: built.**

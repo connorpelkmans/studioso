@@ -104,7 +104,7 @@ const ESSAY = `<html><body style="margin:72px 84px;font-family:Georgia,serif;col
     async function person(uid, withFiles){
       const ctx = await browser.newContext({viewport: {width: W, height: H}, deviceScaleFactor: 2, serviceWorkers: "block", acceptDownloads: true});
       await ctx.exposeFunction("__prSrv", (me, op, a) => { try { return JSON.stringify({ok: srv(me, op, a)}); } catch (e) { return JSON.stringify({err: e.message}); } });
-      await ctx.addInitScript(() => { window.__SB_TEST = true; });
+      await ctx.addInitScript(() => { window.__SB_TEST = true; window.__SB_PEER_REVIEW = true; });
       await ctx.addInitScript(stubInit, {me: uid});
       await ctx.addInitScript(prInit);
       await ctx.addInitScript(([seed, on]) => { try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(on ? seed : Object.assign({}, seed, {files: []}))); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); } } catch (e) {} }, [seed, withFiles]);

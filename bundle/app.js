@@ -117145,9 +117145,14 @@ function prFileKind(name, mime){
 const prPdfSafe = s => String(s || "").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, "-").replace(/…/g, "...").replace(/[^\x20-\x7e\xa0-\xff\n]/g, "?");
 /*PR-END*/
 
+/* Off for now: no Files buttons, no invites, nothing loads. Turn on by setting this to true (the database file
+   supabase-peer-review.sql must be run first). Tests switch it on with window.__SB_PEER_REVIEW. */
+const PEER_REVIEW_ON = false;
+
 (() => {
   const PR = {norm: prNorm, merge: prMerge, can: prCan, threads: prThreads, tally: prTally, todos: prTodos, focusFor: prFocusFor, fileKind: prFileKind, encode: prEncode, decode: prDecode, pdfSafe: prPdfSafe, STAMPS: PR_STAMPS, COLORS: PR_COLORS, FOCUS: PR_FOCUS, RATE: PR_RATE};
   if (typeof document === "undefined" || typeof hook !== "function") { if (typeof module !== "undefined") module.exports = PR; return; }
+  if (!PEER_REVIEW_ON && !window.__SB_PEER_REVIEW) return;
 
   /* Connection (the Study Groups test stand-in works here too) */
   const stub = () => window.__sbGroupsStub || null;
