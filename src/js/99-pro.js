@@ -4783,6 +4783,26 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const ks = planParts(C.units, every, end); if (!ks.length) return null;
     return {segs: ks.map((a, i) => cutPart(C, all, a, i + 1 < ks.length ? ks[i + 1] : C.units.length, end)), at: ks.map(k => C.units[k].t)};
   }
+  /* A live caption result, timed. The browser's speech service can hold one result open for most of a minute and only then call
+     it final, so the time it's final isn't when it was said. While it's being written, how long its text had grown and when
+     (cps: [[length, ms], ...]) says when each part was said; split into short pieces (a sentence, or about 12 words), each has its
+     own time. With no record of it growing (final at once), the times are spread back from its end at speaking pace, not before
+     the last piece (after). */
+  function capSplit(text, cps, end, after){
+    const s = String(text || "").replace(/\s+/g, " ").trim(); if (!s) return [];
+    const words = s.split(" "), chunks = []; let cur = [], at = 0, pos = 0;
+    words.forEach((w, i) => { if (!cur.length) at = pos; cur.push(w); pos += w.length + 1; if (cur.length >= 12 || /[.?!]$/.test(w) && cur.length >= 4 || i === words.length - 1) { chunks.push({at, s: cur.join(" ")}); cur = []; } });
+    const C = (Array.isArray(cps) ? cps : []).filter(c => Array.isArray(c) && c[0] > 0 && Number.isFinite(c[1])), grown = C.length > 1, top = grown ? C[C.length - 1][0] : 0;
+    const lo = Math.max(Number(after) || 0, end - Math.round(words.length / 2.5 * 1000)), first = C.length ? C[0][1] : lo;
+    let last = -1;
+    return chunks.map(c => {
+      let t;
+      if (grown) { const want = c.at / s.length * top, hit = C.find(x => x[0] >= want) || C[C.length - 1]; t = c.at === 0 ? first : hit[1]; }
+      else t = Math.round(lo + (end - lo) * (c.at / s.length));
+      t = Math.max(last, Math.min(end, Math.round(t))); last = t;
+      return {t, s: c.s};
+    });
+  }
   function joinTranscript(pieces, marks){
     const all = (pieces || []).map(p => ({t: p.t, s: String(p.s || "").trim()})).filter(p => p.s).concat((marks || []).map(t => ({t, mark: true}))).sort((a, b) => a.t - b.t);
     let out = "", para = -1;
@@ -4929,6 +4949,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       draw(); return;
     }
     try { if (window.SBMIC) SBMIC.hold(stream); } catch (e) {}
+    // the microphone taken away mid-class (another app, a call, the system): what was recorded is saved, and it says so,
+    // instead of the clock running on over nothing (stopping it ourselves, in release(), doesn't fire "ended")
+    stream.getAudioTracks().forEach(t => t.addEventListener("ended", () => micLost(stream)));
     const mime = pickMime(m => MediaRecorder.isTypeSupported(m)), bits = bitsFor(mime);
     Object.assign(REC, {stream, mime, err: "", view: "rec", t0: Date.now(), pausedMs: 0, pauseAt: 0, chunks: [], segs: [], pieces: [], marks: [], typed: [], segAt: [], cutAt: [], bytes: 0, cut: cutter(CUT_AS || mime), cutEnd: null, fallback: "", seg: null, capAt: null, feedQ: Promise.resolve()});
     REC.mk = () => new MediaRecorder(stream, mime ? {mimeType: mime, audioBitsPerSecond: bits} : {audioBitsPerSecond: bits});
@@ -4941,6 +4964,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       D.meta(draftMeta(R));
       const d = e.data; R.feedQ = R.feedQ.then(() => d.arrayBuffer()).then(b => cutFed(R, new Uint8Array(b))).catch(() => cutFailed(R));
     } };
+    R.mr.onerror = () => micLost(stream);
     R.mr.start(sliceMs());
     R.turns = {};
     // a file open in the reader as recording starts: its page is the slide being talked about from the start
@@ -5008,16 +5032,38 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const S = SR(); if (!S || !REC.captions) return;
     try {
       const r = new S(); r.continuous = true; r.interimResults = true; r.lang = navigator.language || "en-US";
+      // each result's growth, kept by its place in this session (a session's results are numbered from 0 again): see capSplit
+      r.onstart = () => { r.grow = {}; };
       r.onresult = ev => {
-        let interim = "";
-        for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i]; if (x.isFinal) REC.pieces.push({t: elapsed(), s: x[0].transcript}); else interim += x[0].transcript; }
+        let interim = ""; const now = elapsed(), G = r.grow || (r.grow = {});
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const x = ev.results[i], tx = x[0].transcript, g = G[i] || (G[i] = {cps: []});
+          if (!g.cps.length || tx.length > g.cps[g.cps.length - 1][0]) g.cps.push([tx.length, now]);
+          if (x.isFinal) { if (!g.done) { g.done = true; capSplit(tx, g.cps, now, REC.capLast || 0).forEach(p => REC.pieces.push(p)); REC.capLast = now; } }
+          else interim += tx;
+        }
         REC.interim = interim; paintCaps();
       };
-      r.onerror = e => { if (e && (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "network")) {
-        if (REC.sr === r) REC.sr = null;
-        if (canHear() && aiConsented(audioProv()) && REC.view === "rec") { REC.aiCaps = true; aiCapsOn(); paintCaps(); return; }
-        REC.capFail = true; REC.captions = false; paintCaps(); } };
-      r.onend = () => { if (REC && REC.sr === r && REC.view === "rec" && !REC.pauseAt && REC.captions) { try { r.start(); } catch (e) {} } };
+      // The speech service ends a session now and then: after about a minute, after silence, or with a "network" error. Those
+      // go on (onend starts it again). Only a refusal, or many failures close together, stop live captions; then Studyboard AI
+      // takes over where it can, or the review says where they stopped. (A "network" error used to stop them for the rest of
+      // the class, about a minute in.)
+      const R = REC, giveUp = () => {
+        if (R.sr === r) R.sr = null;
+        if (REC !== R || R.view !== "rec") return;
+        if (canHear() && aiConsented(audioProv())) { R.aiCaps = true; aiCapsOn(); paintCaps(); return; }
+        R.capFail = true; R.capStop = elapsed(); R.captions = false; paintCaps();
+      };
+      r.onerror = e => {
+        const k = e && e.error;
+        if (k === "not-allowed" || k === "service-not-allowed") { giveUp(); return; }
+        if (k === "no-speech" || k === "aborted") return;
+        const now = Date.now(); R.srFails = (R.srFails || []).filter(t => now - t < 120000).concat(now);
+        if (R.srFails.length >= 6) giveUp();
+      };
+      const again = (n) => { if (REC !== R || R.sr !== r || R.view !== "rec" || R.pauseAt || !R.captions) return;
+        try { r.start(); } catch (e) { if (n < 5) setTimeout(() => again(n + 1), 500 * (n + 1)); else giveUp(); } };
+      r.onend = () => { r.grow = {}; if (REC === R && R.sr === r && R.view === "rec" && !R.pauseAt && R.captions) setTimeout(() => again(0), 250); };
       r.start(); REC.sr = r;
     } catch (e) { REC.captions = false; }
   }
@@ -5066,6 +5112,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     else { REC.pauseAt = Date.now(); try { REC.mr.requestData(); REC.mr.pause(); } catch (e) {} try { if (REC.seg) REC.seg.pause(); } catch (e) {} if (REC.sr) try { REC.sr.stop(); } catch (e) {} if (REC.aiCaps) aiCapsStop(REC, true); }
     draw(); pill();
   }
+  function micLost(stream){
+    const R = REC; if (!R || R.stream !== stream || R.view !== "rec" || R.stopping) return;
+    stop().then(() => toast(`The microphone stopped at ${clock(R.dur || 0)} (another app or the system took it). What was recorded is kept: save it, then record again to go on.`, null, null, {error: true}));
+  }
   function mark(){ if (!REC || REC.view !== "rec") return; REC.marks.push(elapsed()); toast(`Marked ${clock(elapsed())}`); paintCaps(); }
   function release(){
     if (!REC) return;
@@ -5101,6 +5151,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     REC.text = joinTranscript(REC.pieces, REC.marks); REC.by = REC.text ? (REC.aiCaps && !REC.capMiss && !REC.capPend ? "ai" : "live") : "";
     REC.tp = REC.pieces.map(p => ({t: p.t, s: p.s})); REC.tpLive = !REC.aiCaps;
     if (REC.aiCaps && REC.capMiss) toast("A few seconds of captions were missed. Transcribe with AI to fill them in.");
+    else if (REC.capStop && REC.text) toast(`Live captions stopped at ${clock(REC.capStop)}; the recording has the whole class.${canHear() ? " Transcribe with AI for all of it." : ""}`);
     REC.view = "review"; D.meta(draftMeta(REC)); REC.keep = canKeep();
     pill(); sheet();
     // transcribed by itself when an AI that can listen is set up (and was agreed to): no empty box to fill in
@@ -5923,7 +5974,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const MIC = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
   P.addFeature({id: "lecture", name: "Capture This Class", where: "On a class in Today's Plan or a course's Classes: record it, or add photos or slides, then get a summary, study notes, cards and exam prep", act: "lec-open", icon: MIC});
   Object.assign(P, {openRecorder: open});
-  Object.assign(window.__sbProStudy || {}, {lecBk: BKT, rec: () => REC, lecture: {joinTranscript, studyNoteText, pickMime, clock, cutter, cutAll}});
+  Object.assign(window.__sbProStudy || {}, {lecBk: BKT, rec: () => REC, lecture: {capSplit, joinTranscript, studyNoteText, pickMime, clock, cutter, cutAll}});
 
   const css = document.createElement("style");
   css.textContent = `
