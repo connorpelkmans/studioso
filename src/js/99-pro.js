@@ -5510,7 +5510,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         ${attHtml(f)}
         ${(f.revs.length || f.cloud) && !window.SBREPLAY ? `<div class="lec-audio-slot">${lecUrl ? `<audio controls preload="metadata" src="${esc(lecUrl)}" class="lec-audio"></audio>` : `<p class="mini">Loading the recording…</p>`}</div>` : ""}`;
       // one primary (Done); Rename, Back Up and Delete are rare, so they wait under More
-      ft.innerHTML = `<details class="lec-more"><summary class="btn">More</summary><div class="lec-more-m" role="menu"><button type="button" class="btn" role="menuitem" data-act="lec-ren" data-id="${esc(fid)}">Rename</button>${rec ? `<button type="button" class="btn" role="menuitem" data-act="lec-bk" data-id="${esc(fid)}">Back Up</button>` : ""}<button type="button" class="btn danger" role="menuitem" data-act="lec-del" data-id="${esc(fid)}">Delete</button></div></details><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`;
+      ft.innerHTML = `<details class="lec-more"><summary class="btn">More</summary><div class="lec-more-m" role="menu">${rec && f.revs.length && window.SBFSHARE ? `<button type="button" class="btn" role="menuitem" data-act="fs-send" data-kind="lecture" data-ref="${esc(fid)}">Send to Friends</button>` : ""}<button type="button" class="btn" role="menuitem" data-act="lec-ren" data-id="${esc(fid)}">Rename</button>${rec ? `<button type="button" class="btn" role="menuitem" data-act="lec-bk" data-id="${esc(fid)}">Back Up</button>` : ""}<button type="button" class="btn danger" role="menuitem" data-act="lec-del" data-id="${esc(fid)}">Delete</button></div></details><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`;
       return;
     }
     const text = doc === "sum" ? L.sum : (L.org || raw), name = doc === "sum" ? "Summary" : L.src ? "Full Text" : "Transcript";
@@ -5622,7 +5622,73 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       capture({cid, cls: key, title, text, src: file ? "slides" : "paste", att, taste: g.taste});
     });
   }
-  window.SBLEC = {turn: lecTurn, live: () => REC && (REC.view === "rec" || REC.view === "busy") && !REC.uploaded ? {cid: REC.cid || "", t0: REC.t0 || Date.now(), paused: !!REC.pauseAt} : null, upload: cid => pickUpload(cid), btn: courseBtn, listHtml, isLecture, canAdd: () => !inPreview() && (canRecord() || typeof window.AudioContext === "function"),
+  /* ---------- Sending a class to friends (82-friend-share.js, supabase-friend-shares.sql) ----------
+     What goes: the recording and up to 5 slide files kept with it (as files in the sender's own storage, which the friend's app
+     may download for a while: sbfs_file_ok), and the class's words: transcript with its timings, notes, summary, slide turns,
+     times set by hand and Studyboard AI's slide times. Not your ★ marks, your notes on the slides or your study notes. */
+  const FR = {files: 5, text: 400000};
+  // what the send sheet says, without uploading anything yet; .pack() gets it ready once Send is tapped
+  function friendPayload(fid, o){
+    const f = state.files[fid]; if (!isLecture(f)) return null;
+    const r = curRev(f);
+    if (!r) return {err: f.cloud ? `This recording is kept in ${CLOUD_NAMES[f.cloud.p] || "your cloud drive"}, so send it from there.` : "This class has no recording to send."};
+    const L = f.lec || {}, slides = (L.att || []).filter(a => a && a.k === "file").map(a => state.files[a.id]).filter(x => x && curRev(x)).slice(0, FR.files);
+    const c = courseOf(f.courseId), mins = Math.max(1, Math.round((Number(f.dur) || 0) / 60));
+    const info = [Number(f.dur) > 0 ? `${mins} min recording` : "Recording", f.tr && f.tr.text ? "transcript" : "", slides.length ? FR_PL(slides.length, "slide file") : ""].filter(Boolean).join(", ");
+    const pack = async () => {
+      const own = async (rv, name) => {
+        if (o.me && String(rv.assetId || "").startsWith(o.me + "/")) return rv.assetId;
+        // only on this device (or kept another way): a copy goes up to your storage, for the friend to download
+        const bytes = await assetBytes(rv.assetId);
+        return o.upload(new Blob([bytes], {type: rv.type || "application/octet-stream"}), rv.name || name, rv.type || "application/octet-stream");
+      };
+      // a slide file that can't be read here (only on another computer) is left out, and the sheet says so (out.skipped)
+      const fileOf = async (x, rv) => { try { return {key: x.id, name: String(x.name || rv.name || "Slides").slice(0, 200), type: String(rv.type || ""), size: Number(rv.size) || 0, path: await own(rv, x.name)}; } catch (e) { out.skipped.push(x.name || "Slides"); return null; } };
+      const keep = obj => { const out = {}; Object.keys(obj || {}).forEach(k => { if (slides.some(x => x.id === k)) out[k] = obj[k]; }); return Object.keys(out).length ? out : undefined; };
+      return {v: 1, name: String(f.name || "Class").slice(0, 200), dur: Number(f.dur) || 0, course: c ? {name: c.name || "", code: c.code || ""} : null,
+        tr: f.tr && f.tr.text ? {text: String(f.tr.text).slice(0, FR.text), tAt: Array.isArray(f.tr.tAt) ? f.tr.tAt.slice(0, 3000) : [], by: f.tr.by || ""} : null,
+        lec: {org: String(L.org || "").slice(0, 200000), sum: String(L.sum || "").slice(0, 20000), turns: keep(L.turns), pins: keep(L.pins), aiSlides: keep(L.aiSlides)},
+        audio: {name: String(r.name || f.name || "Recording").slice(0, 200), type: String(r.type || "audio/webm"), size: Number(r.size) || 0, path: await own(r, f.name)},
+        files: (await Promise.all(slides.map(x => fileOf(x, curRev(x))))).filter(Boolean)};
+    };
+    const out = {title: String(f.name || "Class").slice(0, 200), info, pack, skipped: []};
+    return out;
+  }
+  const FR_PL = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  // A friend's class, made yours: its files copied into your storage, then the class saved. o.download(path) → Blob
+  async function friendAdd(d, o){
+    const str = (v, n) => String(v == null ? "" : v).slice(0, n), num = (v, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0; };
+    const pathOk = p => typeof p === "string" && /^[\w-]{1,64}\/[^\s]{1,360}$/.test(p) && !/\.\./.test(p);
+    if (!d || typeof d !== "object" || !d.audio || !pathOk(d.audio.path)) throw new Error("That class couldn't be read. Ask them to send it again.");
+    const assets = o.assets || await getAssets(); if (!assets) throw new Error("Your file storage isn't ready. Try again in a moment.");
+    const cid = o.cid && state.courses[o.cid] ? o.cid : "", by = str(o.by || "A friend", 60);
+    const copy = async (x, folderId, kind) => {
+      let blob; try { blob = await o.download(x.path); } catch (e) { throw new Error(`The ${kind} couldn't be downloaded. Check your connection and try again, or ask ${by} to send it again.`); }
+      const type = str(x.type, 100).split(";")[0] || blob.type || "application/octet-stream", name = (str(x.name, 200) || kind).replace(/[\\/:*?"<>|]+/g, "-");
+      try { const up = await assets.upload(new File([blob], name, {type}), {type, courseId: cid, folderId});
+        return Object.assign({assetId: up.id, size: up.sizeBytes || blob.size, type, at: Date.now(), name}, up.localRel ? {localRel: up.localRel} : {}); }
+      catch (e) { throw new Error(e && e.code === "quota_or_state" ? "Your file storage is full. Make room, then add it again." : e && e.code === "too_large" ? "The recording is too big for your file storage." : `The ${kind} couldn't be saved. Try again.`); }
+    };
+    const files = (Array.isArray(d.files) ? d.files : []).filter(x => x && pathOk(x.path) && typeof x.key === "string").slice(0, FR.files);
+    // the slides first (smaller), then the recording
+    const made = [];
+    for (const x of files) { const rev = await copy(x, "", "slides"); made.push({key: x.key, f: normFile({id: uid(), name: str(x.name, 200) || "Slides", courseId: cid, folderId: "", kind: "file", created: Date.now(), updated: Date.now(), desc: `From ${by}.`, revs: [rev]})}); }
+    const rev = await copy(d.audio, "lectures", "recording");
+    const idOf = k => (made.find(m => m.key === k) || {}).f, remap = (obj, clean) => { const out = {}; Object.keys(obj && typeof obj === "object" ? obj : {}).forEach(k => { const nf = idOf(k), v = clean(obj[k]); if (nf && v) out[nf.id] = v; }); return Object.keys(out).length ? out : null; };
+    const L = d.lec && typeof d.lec === "object" ? d.lec : {};
+    const turns = remap(L.turns, T => Array.isArray(T) ? T.slice(0, 1500).filter(p => Array.isArray(p) && p.length === 2).map(p => [Math.round(num(p[0], 0, 864e5)), Math.round(num(p[1], 0, 9999))]) : null);
+    const pins = remap(L.pins, P => { if (!P || typeof P !== "object") return null; const o2 = {}; Object.keys(P).slice(0, 2000).forEach(k => { if (/^p\d{1,4}$/.test(k)) o2[k] = Math.round(num(P[k], 0, 864e5)); }); return o2; });
+    const ai = remap(L.aiSlides, A => { if (!A || typeof A !== "object" || !A.at || typeof A.at !== "object") return null; const at = {}; Object.keys(A.at).slice(0, 2000).forEach(k => { if (/^\d{1,4}$/.test(k)) at[k] = Math.round(num(A.at[k], 0, 864e5)); }); return {k: str(A.k, 200), at, on: Math.round(num(A.on, 0, 1e13))}; });
+    const text = str(d.tr && d.tr.text, FR.text), dur = Math.round(num(d.dur, 0, 86400)), name = str(d.name, 200) || "Class from " + by;
+    const tAt = text && window.SBREPLAY && SBREPLAY.cleanAt ? SBREPLAY.cleanAt(d.tr.tAt, text.length) : [];
+    const f = normFile({id: uid(), name, courseId: cid, folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), dur, revs: [rev],
+      desc: `Sent by ${by} on ${fmtShort(todayISO())}${dur ? `, ${clock(dur * 1000)} long` : ""}.`,
+      ...(text ? {tr: {text, by: ["ai", "pro", "live", "typed"].includes(d.tr.by) ? d.tr.by : "friend", at: Date.now(), tAt}} : {}),
+      lec: Object.assign({org: str(L.org, 200000), sum: str(L.sum, 20000), at: Date.now(), from: by}, made.length ? {att: made.map(m => ({k: "file", id: m.f.id}))} : {}, turns ? {turns} : {}, pins ? {pins} : {}, ai ? {aiSlides: ai} : {})});
+    applyChanges(made.map(m => ({kind: "file", id: m.f.id, after: m.f})).concat([{kind: "file", id: f.id, after: f}]), "");
+    return f;
+  }
+  window.SBLEC = {turn: lecTurn, friendPayload, friendAdd, live: () => REC && (REC.view === "rec" || REC.view === "busy") && !REC.uploaded ? {cid: REC.cid || "", t0: REC.t0 || Date.now(), paused: !!REC.pauseAt} : null, upload: cid => pickUpload(cid), btn: courseBtn, listHtml, isLecture, canAdd: () => !inPreview() && (canRecord() || typeof window.AudioContext === "function"),
     ctx: lecContext, noteText: studyNoteText, clock, capture, addPhotos, addSlides, busy: fid => CAPBUSY.has(fid), open: (fid, then) => { if (dlg.open) dlg.close(); setTimeout(() => lectureSheet(fid, then), 0); }, redraw: fid => { if (dlg.open && dlg.querySelector(".lec-view")) drawLecture(fid, ""); }};
 
   /* Add Lecture > Upload a Recording An audio file made elsewhere */
@@ -5943,7 +6009,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .lec-more > summary{list-style:none;cursor:pointer}
 .lec-more > summary::-webkit-details-marker{display:none}
 .lec-more-m{position:absolute;bottom:calc(100% + 6px);left:0;z-index:5;display:grid;gap:4px;min-width:160px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
-.lec-more-m .btn{justify-content:flex-start;width:100%}
+.lec-more-m .btn{justify-content:flex-start;width:100%;white-space:nowrap}
 .lec-add .row-actions .btn{display:inline-flex;align-items:center;gap:6px}
 @media (max-width:520px){.lec-files{grid-template-columns:1fr}}
 .lec-tr{white-space:pre-wrap;line-height:1.55;max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:10px 12px}

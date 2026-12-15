@@ -45473,7 +45473,7 @@ hook("boot", boot);
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Continue</button></div></form>`, () => { if (!rightsOk()) return false; dlg.close(); then(); return false; });
   }
   // Before anything is shared: the person confirms it's their own work, not copied course material
-  const rightsBox = kind => `<label class="mi-check sh-rights"><input type="checkbox" id="shRights"> <span>${kind === "pic" ? "These are my own photos or drawings, or I have permission to share them." : kind === "file" ? "I made this file or have permission to share it." : "I made this myself or AI wrote it in its own words. Anything else in it, like slides, textbook content or test questions, I have permission to share."}</span></label>`;
+  const rightsBox = kind => `<label class="mi-check sh-rights"><input type="checkbox" id="shRights"> <span>${kind === "pic" ? "These are my own photos or drawings, or I have permission to share them." : kind === "file" ? "I made this file or have permission to share it." : kind === "rec" ? "I recorded this class myself, and I have permission to share the recording and its slides." : "I made this myself or AI wrote it in its own words. Anything else in it, like slides, textbook content or test questions, I have permission to share."}</span></label>`;
   const rightsOk = () => { const b = $("#shRights"); if (!b || b.checked) return true; toast("Tick the box to confirm this is your own work first."); b.focus(); return false; };
   // pics: picture cards go in too (a link or a published deck, with Pro), their pictures added by attachPics before sending
   function deckPayload(d, withQ, pics){
@@ -50283,15 +50283,15 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   window.SBFRIENDS = {open: openFriends, load, waiting: () => (live() && S.lists ? S.lists.incoming.length : 0), T: {FRIENDS}};
 })();
 /* ===== module: 82-friend-share.js ===== */
-/* Send a deck, quiz or concept map straight to friends, no code needed (supabase-friend-shares.sql). The friend sees it the
+/* Send a deck, quiz, concept map or class recording straight to friends, no code needed (supabase-friend-shares.sql). The friend sees it the
    next time they open Studyboard, or at once if they're online, and chooses Add or No Thanks. */
 (() => {
   /*FS-START*/
   const FS = (() => {
-    const WHAT = {deck: "deck", quiz: "quiz", map: "concept map"};
+    const WHAT = {deck: "deck", quiz: "quiz", map: "concept map", lecture: "class recording"};
     const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
     // "Ann sent you a deck", "Ann and 2 others sent you things"
-    const line = r => `${r.from_name || "A friend"} sent you ${r.kind === "quiz" ? "a quiz" : r.kind === "map" ? "a concept map" : "a deck"}`;
+    const line = r => `${r.from_name || "A friend"} sent you ${r.kind === "quiz" ? "a quiz" : r.kind === "map" ? "a concept map" : r.kind === "lecture" ? "a class recording" : "a deck"}`;
     // Which waiting ones to show now: not already shown (or put off) this session, newest first, at most 5
     const fresh = (rows, seen) => (Array.isArray(rows) ? rows : []).filter(r => r && r.id && !seen.has(r.id)).slice(0, 5);
     return {WHAT, plural, line, fresh};
@@ -50344,20 +50344,31 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       const [cid, mid] = String(ref).split(":"); if (!window.SBCMAPG || !SBCMAPG.friendPayload) return null;
       return SBCMAPG.friendPayload(cid, mid || "main");
     }
+    // a class: its recording (and slides) go as files the friend may download; pack() gets them ready once Send is tapped (99-pro.js)
+    if (kind === "lecture") return window.SBLEC && SBLEC.friendPayload ? SBLEC.friendPayload(ref, {me: (me() || {}).id || "", upload: putFile}) : null;
     return null;
+  }
+
+  // A copy of a file that's only on this device, put in your own storage so a friend can download it: its path
+  async function putFile(blob, name, type){
+    const c = cli(), u = me(); if (!c || !c.storage || !u) throw new Error("Sign in to Studyboard first, then try again.");
+    const path = `${u.id}/${uid()}-${String(name || "file").replace(/[^\w.\-]+/g, "_").slice(-80)}`;
+    const {error} = await c.storage.from(SB_BUCKET).upload(path, blob, {contentType: type, upsert: false});
+    if (error) throw new Error(/SB_STORAGE_LIMIT|quota|exceed/i.test(String(error.message || "")) ? "Your file storage is full, so the recording can't be sent. Make room first." : "The recording couldn't be uploaded. Check your connection and try again.");
+    return path;
   }
 
   /* Sending */
   async function send(kind, ref){
     if (!live()) { toast("Sign in to send things to friends.", null, window.SBGUEST && SBGUEST.signUp ? {label: "Sign In", fn: () => SBGUEST.signUp()} : undefined); return; }
-    const p = payloadOf(kind, ref); if (!p) { toast(kind === "map" ? "Add something to the map first, then send it." : `That ${FS.WHAT[kind]} is empty. Add to it first.`); return; }
+    const p = payloadOf(kind, ref); if (!p || p.err) { toast(p && p.err ? p.err : kind === "map" ? "Add something to the map first, then send it." : kind === "lecture" ? "That class can't be sent." : `That ${FS.WHAT[kind]} is empty. Add to it first.`); return; }
     openSheet(`<div class="sheet fs-sheet">${head("Send to Friends")}<div class="sheet-body"><p class="mini" style="margin:0" role="status">Loading your friends…</p></div></div>`);
     let rows = null;
     try { rows = window.SBFRIENDS && SBFRIENDS.load ? await SBFRIENDS.load(true) : null; } catch (e) { rows = null; }
     if (!dlg.open || !dlg.querySelector(".fs-sheet")) return;
     const friends = (Array.isArray(rows) ? rows : []).filter(r => r && r.status === "accepted");
     if (!friends.length) {
-      openSheet(`<div class="sheet fs-sheet">${head("Send to Friends")}<div class="sheet-body"><p style="margin:0">Add a friend first. Then you can send them decks, quizzes and concept maps without a code.</p></div>
+      openSheet(`<div class="sheet fs-sheet">${head("Send to Friends")}<div class="sheet-body"><p style="margin:0">Add a friend first. Then you can send them decks, quizzes, concept maps and class recordings without a code.</p></div>
         <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" id="fsAdd">Add a Friend</button></div></div>`);
       const b = $("#fsAdd"); if (b) b.addEventListener("click", () => { dlg.close(); if (window.SBFRIENDS && SBFRIENDS.open) SBFRIENDS.open(); });
       return;
@@ -50365,19 +50376,22 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const g = G(), av = r => { try { return g && g.avatar ? g.avatar("", r.user_id, r.display_name, r.face || "") : ""; } catch (e) { return ""; } };
     openSheet(`<form class="sheet fs-sheet">${head("Send to Friends")}<div class="sheet-body">
       <p style="margin:0">Send <b>${esc(p.title)}</b> (${esc(p.info)}). They'll see it the next time they open Studyboard, or right away if they're on now. Nothing changes on your copy.</p>
+      ${kind === "lecture" ? `<p class="mini" style="margin:0">They get the recording, transcript, notes, summary and slides, to keep. Your ★ marks and your notes on the slides stay yours. Some schools don't allow recordings to be passed on, so check first.</p>` : ""}
       ${p.priv ? `<p class="mini" style="margin:0">Boxes for your own notes, files and decks go as plain ideas with just their names.</p>` : ""}
       <ul class="fs-list">${friends.map(r => `<li><label class="fs-pick">${av(r)}<span class="fs-who"><b>${esc(r.display_name || "Friend")}</b>${r.username ? `<span class="mini">@${esc(r.username)}</span>` : ""}</span><input type="checkbox" name="to" value="${esc(r.user_id)}"${friends.length === 1 ? " checked" : ""}></label></li>`).join("")}</ul>
-      ${g && g.rightsBox ? g.rightsBox() : ""}
+      ${g && g.rightsBox ? g.rightsBox(kind === "lecture" ? "rec" : undefined) : ""}
       <p class="mini" id="fsMsg" role="status" style="margin:0"></p></div>
       <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit id="fsGo">Send</button></div></form>`, fd => {
       const to = fd.getAll("to").map(String).filter(Boolean);
       if (!to.length) { $("#fsMsg").textContent = "Pick at least one friend."; return false; }
       if (g && g.rightsOk && !g.rightsOk()) return false;
       const btn = $("#fsGo"); if (btn) btn.disabled = true;
-      rpc("send_to_friends", {p_kind: kind, p_title: p.title, p_info: p.info, p_data: p.data, p_to: to}).then(n => {
+      if (p.pack) { const m = $("#fsMsg"); if (m) m.textContent = "Getting the recording ready…"; }
+      (p.pack ? p.pack() : Promise.resolve(p.data)).then(data => rpc("send_to_friends", {p_kind: kind, p_title: p.title, p_info: p.info, p_data: data, p_to: to})).then(n => {
         if (dlg.open) dlg.close();
         const names = friends.filter(r => to.includes(r.user_id)).map(r => r.display_name || "your friend");
-        toast(n ? `Sent to ${names.length === 1 ? names[0] : names.length + " friends"}. They'll see it when they open Studyboard.` : "Couldn't send it. They may not be your friend any more.", null, null, n ? {done: true} : {error: true});
+        const left = n && p.skipped && p.skipped.length ? ` ${p.skipped.join(", ")} stayed behind: it's only on the computer it was added from.` : "";
+        toast(n ? `Sent to ${names.length === 1 ? names[0] : names.length + " friends"}. They'll see it when they open Studyboard.${left}` : "Couldn't send it. They may not be your friend any more.", null, null, n ? {done: true} : {error: true});
       }).catch(e => { if (btn) btn.disabled = false; const m = $("#fsMsg"); if (m) m.textContent = e.message; });
       return false;
     });
@@ -50405,7 +50419,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   }
   function sheet(r, rest){
     const g = G(), pic = (() => { try { return g && g.avatar ? g.avatar("", r.from_user, r.from_name, r.from_face || "") : ""; } catch (e) { return ""; } })();
-    const where = r.kind === "map" ? "your concept maps" : r.kind === "quiz" ? "your quizzes" : "your flashcards";
+    const where = r.kind === "map" ? "your concept maps" : r.kind === "quiz" ? "your quizzes" : r.kind === "lecture" ? "your recorded classes, with its recording, transcript and slides" : "your flashcards";
     openSheet(`<div class="sheet fs-sheet fs-in">${head(FS.line(r))}<div class="sheet-body">
       <div class="fs-card">${pic}<div class="fs-who"><b>${esc(r.title)}</b><span class="mini">${esc(r.info || FS.WHAT[r.kind])}${r.from_username ? ` · from @${esc(r.from_username)}` : ""}</span></div></div>
       <p class="mini" style="margin:0">Add puts your own copy in ${where}. Tap Later and it waits for 30 days in Flashcards › ${narrow() ? "Import" : "Share or Import"} › Sent to You.</p></div>
@@ -50448,9 +50462,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     catch (e) { if (dlg.open && dlg.querySelector(".fs-sheet")) openSheet(`<div class="sheet fs-sheet">${head("Sent to You")}<div class="sheet-body"><p style="margin:0" role="alert">${esc(e.message)}</p></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`); return; }
     if (!dlg.open || !dlg.querySelector(".fs-sheet")) return;
     const g = G(), pic = r => { try { return g && g.avatar ? g.avatar("", r.from_user, r.from_name, r.from_face || "") : ""; } catch (e) { return ""; } };
-    const list = S.rows.map(r => `<li><button type="button" class="fs-pick fs-open" data-id="${esc(r.id)}">${pic(r)}<span class="fs-who"><b>${esc(r.title || FS.WHAT[r.kind] || "Shared")}</b><span class="mini">${esc([r.kind === "quiz" ? "Quiz" : r.kind === "map" ? "Concept map" : "Deck", r.info, "from " + (r.from_name || "a friend"), ago(r.created_at)].filter(Boolean).join(" · "))}</span></span><span class="fs-go" aria-hidden="true">›</span></button></li>`).join("");
+    const list = S.rows.map(r => `<li><button type="button" class="fs-pick fs-open" data-id="${esc(r.id)}">${pic(r)}<span class="fs-who"><b>${esc(r.title || FS.WHAT[r.kind] || "Shared")}</b><span class="mini">${esc([r.kind === "quiz" ? "Quiz" : r.kind === "map" ? "Concept map" : r.kind === "lecture" ? "Class recording" : "Deck", r.info, "from " + (r.from_name || "a friend"), ago(r.created_at)].filter(Boolean).join(" · "))}</span></span><span class="fs-go" aria-hidden="true">›</span></button></li>`).join("");
     openSheet(`<div class="sheet fs-sheet">${head("Sent to You")}<div class="sheet-body">
-      ${list ? `<p class="mini" style="margin:0">Tap one to add it or say no thanks. Each waits for 30 days.</p><ul class="fs-list">${list}</ul>` : `<p style="margin:0">Nothing waiting. When a friend sends you a deck, quiz or concept map, it shows up here until you add it.</p>`}</div>
+      ${list ? `<p class="mini" style="margin:0">Tap one to add it or say no thanks. Each waits for 30 days.</p><ul class="fs-list">${list}</ul>` : `<p style="margin:0">Nothing waiting. When a friend sends you a deck, quiz, concept map or class recording, it shows up here until you add it.</p>`}</div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`);
     dlg.querySelectorAll(".fs-open").forEach(b => b.addEventListener("click", () => { const r = S.rows.find(x => x.id === b.dataset.id); if (r) { S.seen.add(r.id); sheet(r, []); } }));
   }
@@ -50470,6 +50484,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
         nd => { toast(`Added ${r.title} to your quizzes`, null, nd && nd.aiQuizzes && nd.aiQuizzes[0] && typeof startAiQuiz === "function" ? {label: "Take It", fn: () => startAiQuiz(nd.id, nd.aiQuizzes[0].id)} : null); }, true);
       return;
     }
+    if (r.kind === "lecture") { addLecture(r, data, by); return; }
     if (r.kind === "map") {
       const rec = window.SBCMAPG && SBCMAPG.friendRec ? SBCMAPG.friendRec(data) : null;
       if (!rec || !window.SBCMAP || !SBCMAP.addMapCopy) { toast("That map couldn't be read. Ask them to send it again."); return; }
@@ -50479,6 +50494,19 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
         toast(`Added ${rec.name} to ${w.where}`, null, {label: "Open", fn: () => SBCMAP.open("course", w.course, w.map)});
       } catch (e) { toast(e.message || "Couldn't add the map."); }
     }
+  }
+  // A class: its files are copied into your storage (the server lets you download them for 3 days after Add), then it's saved.
+  // If that fails (offline, storage full), Try Again copies them again.
+  async function addLecture(r, data, by){
+    if (!window.SBLEC || !SBLEC.friendAdd) { toast("That class couldn't be added here."); return; }
+    const g = G(), cid = g && g.matchCourse ? g.matchCourse(data && data.course) : "";
+    toast("Saving the class recording…");
+    try {
+      // (the Study Groups test stand-in has no file storage of its own: its stored files stand in)
+      const assets = stub() ? {upload: async (file, o) => ({id: await putFile(file, file.name, o.type), sizeBytes: file.size})} : null;
+      const f = await SBLEC.friendAdd(data, Object.assign({by, cid, download: path => sbDownload(path, cli())}, assets ? {assets} : {}));
+      toast(`Added ${f.name} to your classes`, null, {label: "Open", fn: () => SBLEC.open(f.id)}, {done: true});
+    } catch (e) { toast((e && e.message) || "That class couldn't be added.", null, {label: "Try Again", fn: () => addLecture(r, data, by)}, {error: true}); }
   }
   // Online: hear about a new one the moment it's sent
   function listen(){
@@ -106190,7 +106218,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         ${attHtml(f)}
         ${(f.revs.length || f.cloud) && !window.SBREPLAY ? `<div class="lec-audio-slot">${lecUrl ? `<audio controls preload="metadata" src="${esc(lecUrl)}" class="lec-audio"></audio>` : `<p class="mini">Loading the recording…</p>`}</div>` : ""}`;
       // one primary (Done); Rename, Back Up and Delete are rare, so they wait under More
-      ft.innerHTML = `<details class="lec-more"><summary class="btn">More</summary><div class="lec-more-m" role="menu"><button type="button" class="btn" role="menuitem" data-act="lec-ren" data-id="${esc(fid)}">Rename</button>${rec ? `<button type="button" class="btn" role="menuitem" data-act="lec-bk" data-id="${esc(fid)}">Back Up</button>` : ""}<button type="button" class="btn danger" role="menuitem" data-act="lec-del" data-id="${esc(fid)}">Delete</button></div></details><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`;
+      ft.innerHTML = `<details class="lec-more"><summary class="btn">More</summary><div class="lec-more-m" role="menu">${rec && f.revs.length && window.SBFSHARE ? `<button type="button" class="btn" role="menuitem" data-act="fs-send" data-kind="lecture" data-ref="${esc(fid)}">Send to Friends</button>` : ""}<button type="button" class="btn" role="menuitem" data-act="lec-ren" data-id="${esc(fid)}">Rename</button>${rec ? `<button type="button" class="btn" role="menuitem" data-act="lec-bk" data-id="${esc(fid)}">Back Up</button>` : ""}<button type="button" class="btn danger" role="menuitem" data-act="lec-del" data-id="${esc(fid)}">Delete</button></div></details><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`;
       return;
     }
     const text = doc === "sum" ? L.sum : (L.org || raw), name = doc === "sum" ? "Summary" : L.src ? "Full Text" : "Transcript";
@@ -106302,7 +106330,73 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       capture({cid, cls: key, title, text, src: file ? "slides" : "paste", att, taste: g.taste});
     });
   }
-  window.SBLEC = {turn: lecTurn, live: () => REC && (REC.view === "rec" || REC.view === "busy") && !REC.uploaded ? {cid: REC.cid || "", t0: REC.t0 || Date.now(), paused: !!REC.pauseAt} : null, upload: cid => pickUpload(cid), btn: courseBtn, listHtml, isLecture, canAdd: () => !inPreview() && (canRecord() || typeof window.AudioContext === "function"),
+  /* ---------- Sending a class to friends (82-friend-share.js, supabase-friend-shares.sql) ----------
+     What goes: the recording and up to 5 slide files kept with it (as files in the sender's own storage, which the friend's app
+     may download for a while: sbfs_file_ok), and the class's words: transcript with its timings, notes, summary, slide turns,
+     times set by hand and Studyboard AI's slide times. Not your ★ marks, your notes on the slides or your study notes. */
+  const FR = {files: 5, text: 400000};
+  // what the send sheet says, without uploading anything yet; .pack() gets it ready once Send is tapped
+  function friendPayload(fid, o){
+    const f = state.files[fid]; if (!isLecture(f)) return null;
+    const r = curRev(f);
+    if (!r) return {err: f.cloud ? `This recording is kept in ${CLOUD_NAMES[f.cloud.p] || "your cloud drive"}, so send it from there.` : "This class has no recording to send."};
+    const L = f.lec || {}, slides = (L.att || []).filter(a => a && a.k === "file").map(a => state.files[a.id]).filter(x => x && curRev(x)).slice(0, FR.files);
+    const c = courseOf(f.courseId), mins = Math.max(1, Math.round((Number(f.dur) || 0) / 60));
+    const info = [Number(f.dur) > 0 ? `${mins} min recording` : "Recording", f.tr && f.tr.text ? "transcript" : "", slides.length ? FR_PL(slides.length, "slide file") : ""].filter(Boolean).join(", ");
+    const pack = async () => {
+      const own = async (rv, name) => {
+        if (o.me && String(rv.assetId || "").startsWith(o.me + "/")) return rv.assetId;
+        // only on this device (or kept another way): a copy goes up to your storage, for the friend to download
+        const bytes = await assetBytes(rv.assetId);
+        return o.upload(new Blob([bytes], {type: rv.type || "application/octet-stream"}), rv.name || name, rv.type || "application/octet-stream");
+      };
+      // a slide file that can't be read here (only on another computer) is left out, and the sheet says so (out.skipped)
+      const fileOf = async (x, rv) => { try { return {key: x.id, name: String(x.name || rv.name || "Slides").slice(0, 200), type: String(rv.type || ""), size: Number(rv.size) || 0, path: await own(rv, x.name)}; } catch (e) { out.skipped.push(x.name || "Slides"); return null; } };
+      const keep = obj => { const out = {}; Object.keys(obj || {}).forEach(k => { if (slides.some(x => x.id === k)) out[k] = obj[k]; }); return Object.keys(out).length ? out : undefined; };
+      return {v: 1, name: String(f.name || "Class").slice(0, 200), dur: Number(f.dur) || 0, course: c ? {name: c.name || "", code: c.code || ""} : null,
+        tr: f.tr && f.tr.text ? {text: String(f.tr.text).slice(0, FR.text), tAt: Array.isArray(f.tr.tAt) ? f.tr.tAt.slice(0, 3000) : [], by: f.tr.by || ""} : null,
+        lec: {org: String(L.org || "").slice(0, 200000), sum: String(L.sum || "").slice(0, 20000), turns: keep(L.turns), pins: keep(L.pins), aiSlides: keep(L.aiSlides)},
+        audio: {name: String(r.name || f.name || "Recording").slice(0, 200), type: String(r.type || "audio/webm"), size: Number(r.size) || 0, path: await own(r, f.name)},
+        files: (await Promise.all(slides.map(x => fileOf(x, curRev(x))))).filter(Boolean)};
+    };
+    const out = {title: String(f.name || "Class").slice(0, 200), info, pack, skipped: []};
+    return out;
+  }
+  const FR_PL = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  // A friend's class, made yours: its files copied into your storage, then the class saved. o.download(path) → Blob
+  async function friendAdd(d, o){
+    const str = (v, n) => String(v == null ? "" : v).slice(0, n), num = (v, lo, hi) => { v = Number(v); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0; };
+    const pathOk = p => typeof p === "string" && /^[\w-]{1,64}\/[^\s]{1,360}$/.test(p) && !/\.\./.test(p);
+    if (!d || typeof d !== "object" || !d.audio || !pathOk(d.audio.path)) throw new Error("That class couldn't be read. Ask them to send it again.");
+    const assets = o.assets || await getAssets(); if (!assets) throw new Error("Your file storage isn't ready. Try again in a moment.");
+    const cid = o.cid && state.courses[o.cid] ? o.cid : "", by = str(o.by || "A friend", 60);
+    const copy = async (x, folderId, kind) => {
+      let blob; try { blob = await o.download(x.path); } catch (e) { throw new Error(`The ${kind} couldn't be downloaded. Check your connection and try again, or ask ${by} to send it again.`); }
+      const type = str(x.type, 100).split(";")[0] || blob.type || "application/octet-stream", name = (str(x.name, 200) || kind).replace(/[\\/:*?"<>|]+/g, "-");
+      try { const up = await assets.upload(new File([blob], name, {type}), {type, courseId: cid, folderId});
+        return Object.assign({assetId: up.id, size: up.sizeBytes || blob.size, type, at: Date.now(), name}, up.localRel ? {localRel: up.localRel} : {}); }
+      catch (e) { throw new Error(e && e.code === "quota_or_state" ? "Your file storage is full. Make room, then add it again." : e && e.code === "too_large" ? "The recording is too big for your file storage." : `The ${kind} couldn't be saved. Try again.`); }
+    };
+    const files = (Array.isArray(d.files) ? d.files : []).filter(x => x && pathOk(x.path) && typeof x.key === "string").slice(0, FR.files);
+    // the slides first (smaller), then the recording
+    const made = [];
+    for (const x of files) { const rev = await copy(x, "", "slides"); made.push({key: x.key, f: normFile({id: uid(), name: str(x.name, 200) || "Slides", courseId: cid, folderId: "", kind: "file", created: Date.now(), updated: Date.now(), desc: `From ${by}.`, revs: [rev]})}); }
+    const rev = await copy(d.audio, "lectures", "recording");
+    const idOf = k => (made.find(m => m.key === k) || {}).f, remap = (obj, clean) => { const out = {}; Object.keys(obj && typeof obj === "object" ? obj : {}).forEach(k => { const nf = idOf(k), v = clean(obj[k]); if (nf && v) out[nf.id] = v; }); return Object.keys(out).length ? out : null; };
+    const L = d.lec && typeof d.lec === "object" ? d.lec : {};
+    const turns = remap(L.turns, T => Array.isArray(T) ? T.slice(0, 1500).filter(p => Array.isArray(p) && p.length === 2).map(p => [Math.round(num(p[0], 0, 864e5)), Math.round(num(p[1], 0, 9999))]) : null);
+    const pins = remap(L.pins, P => { if (!P || typeof P !== "object") return null; const o2 = {}; Object.keys(P).slice(0, 2000).forEach(k => { if (/^p\d{1,4}$/.test(k)) o2[k] = Math.round(num(P[k], 0, 864e5)); }); return o2; });
+    const ai = remap(L.aiSlides, A => { if (!A || typeof A !== "object" || !A.at || typeof A.at !== "object") return null; const at = {}; Object.keys(A.at).slice(0, 2000).forEach(k => { if (/^\d{1,4}$/.test(k)) at[k] = Math.round(num(A.at[k], 0, 864e5)); }); return {k: str(A.k, 200), at, on: Math.round(num(A.on, 0, 1e13))}; });
+    const text = str(d.tr && d.tr.text, FR.text), dur = Math.round(num(d.dur, 0, 86400)), name = str(d.name, 200) || "Class from " + by;
+    const tAt = text && window.SBREPLAY && SBREPLAY.cleanAt ? SBREPLAY.cleanAt(d.tr.tAt, text.length) : [];
+    const f = normFile({id: uid(), name, courseId: cid, folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), dur, revs: [rev],
+      desc: `Sent by ${by} on ${fmtShort(todayISO())}${dur ? `, ${clock(dur * 1000)} long` : ""}.`,
+      ...(text ? {tr: {text, by: ["ai", "pro", "live", "typed"].includes(d.tr.by) ? d.tr.by : "friend", at: Date.now(), tAt}} : {}),
+      lec: Object.assign({org: str(L.org, 200000), sum: str(L.sum, 20000), at: Date.now(), from: by}, made.length ? {att: made.map(m => ({k: "file", id: m.f.id}))} : {}, turns ? {turns} : {}, pins ? {pins} : {}, ai ? {aiSlides: ai} : {})});
+    applyChanges(made.map(m => ({kind: "file", id: m.f.id, after: m.f})).concat([{kind: "file", id: f.id, after: f}]), "");
+    return f;
+  }
+  window.SBLEC = {turn: lecTurn, friendPayload, friendAdd, live: () => REC && (REC.view === "rec" || REC.view === "busy") && !REC.uploaded ? {cid: REC.cid || "", t0: REC.t0 || Date.now(), paused: !!REC.pauseAt} : null, upload: cid => pickUpload(cid), btn: courseBtn, listHtml, isLecture, canAdd: () => !inPreview() && (canRecord() || typeof window.AudioContext === "function"),
     ctx: lecContext, noteText: studyNoteText, clock, capture, addPhotos, addSlides, busy: fid => CAPBUSY.has(fid), open: (fid, then) => { if (dlg.open) dlg.close(); setTimeout(() => lectureSheet(fid, then), 0); }, redraw: fid => { if (dlg.open && dlg.querySelector(".lec-view")) drawLecture(fid, ""); }};
 
   /* Add Lecture > Upload a Recording An audio file made elsewhere */
@@ -106623,7 +106717,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .lec-more > summary{list-style:none;cursor:pointer}
 .lec-more > summary::-webkit-details-marker{display:none}
 .lec-more-m{position:absolute;bottom:calc(100% + 6px);left:0;z-index:5;display:grid;gap:4px;min-width:160px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
-.lec-more-m .btn{justify-content:flex-start;width:100%}
+.lec-more-m .btn{justify-content:flex-start;width:100%;white-space:nowrap}
 .lec-add .row-actions .btn{display:inline-flex;align-items:center;gap:6px}
 @media (max-width:520px){.lec-files{grid-template-columns:1fr}}
 .lec-tr{white-space:pre-wrap;line-height:1.55;max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
@@ -121917,7 +122011,7 @@ var SBREPLAY = null;
   SBREPLAY = window.SBREPLAY = {
     anchors: (text, pieces, live) => { try { return R.anchorsFor(text, pieces, {live: !!live}); } catch (e) { return []; } },
     typedNote, recNotesHtml, recNotesWire, trackLines, dockHtml, mainHtml, rowBtn, extraItems, docHtml, drawItem, cardHtml, hasAudio,
-    readerBar, readerPage, slideMap,
+    readerBar, readerPage, slideMap, cleanAt: R.cleanAt,
     prime: fid => { const f = state.files[fid]; if (hasAudio(f) && PL.fid !== fid && !PL.loading && !(PL.a && !PL.a.paused)) load(fid); },
     timeOf, seek, paint, stop: stopAll, state: () => ({fid: PL.fid, playing: playing(PL.fid), now: nowOf(PL.fid), clipEnd: PL.clipEnd})
   };

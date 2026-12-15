@@ -602,6 +602,7 @@ How to use it: tick each box once every bullet under it behaves as written. Test
 - [ ] **Send to Friends**
   - Deck, quiz or map → friend picker. Receiver gets an Add / No Thanks prompt or a toast.
   - Sent to You keeps items 30 days. Error if no longer friends.
+  - Class recording: a class's More › Send to Friends (only for a recording kept in Studyboard). The friend's Add copies the recording and slides into their storage and opens as a class with its transcript, notes, summary and slide times; your ★ marks don't go. A slide file only on another computer stays behind (the toast says so). If the sender deleted the recording first, Add says it couldn't be downloaded and offers Try Again.
 - [ ] **Create / join groups**
   - Study Group vs Group Project, with templates. Join by code or `?group=` link (signed-out flow).
   - New Code. Free groups max 5 members.
