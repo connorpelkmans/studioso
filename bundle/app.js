@@ -10336,7 +10336,7 @@ function askTimeTaken(id){
   clearTimeout(bar._t);
   const lbl = m => m < 60 ? `${m}m` : m === 240 ? "4h+" : `${m / 60}h`;
   bar.setAttribute("aria-label", "How long it took");
-  bar.innerHTML = `<span class="ta-q">About how long did <b>${esc(t.title)}</b> take?</span><span class="ta-opts">${TIME_OPTS.map(m => `<button type="button" class="btn small" data-ta="${m}">${lbl(m)}</button>`).join("")}</span><button type="button" class="ta-x" data-ta="x" aria-label="Not now">\u00D7</button>`;
+  bar.innerHTML = `<span class="ta-q">About how long did <b>${esc(t.title)}</b> take?</span><span class="ta-opts">${TIME_OPTS.map(m => `<button type="button" class="btn small" data-ta="${m}">${lbl(m)}</button>`).join("")}</span><button type="button" class="ta-x" data-ta="x" aria-label="Not Now">\u00D7</button>`;
   bar.dataset.id = id; bar.hidden = false;
   bar.onclick = e => {
     const b = e.target.closest("[data-ta]"); if (!b) return;
@@ -94782,7 +94782,7 @@ function todayItems(){
 function todayHtml(){
   let items; try { items = todayItems(); } catch (e) { console.warn("prep today", e); return ""; }
   if (!items.length) return "";
-  return `<div class="pp-today" role="region" aria-label="Exam prep">${items.map(i => `<div class="pp-today-row" data-kind="${esc(i.kind)}"><span class="pp-today-t">${esc(i.text)}</span><span class="pp-today-a"><button type="button" class="btn small ${i.kind === "offer" ? "primary" : ""}" data-act="${esc(i.act)}" data-id="${esc(i.id)}">${esc(i.btn)}</button>${i.kind === "offer" ? `<button type="button" class="icon-btn sm" data-act="prep-dismiss" data-id="${esc(i.id)}" aria-label="Not now">${CLOSE}</button>` : ""}</span></div>`).join("")}</div>`;
+  return `<div class="pp-today" role="region" aria-label="Exam prep">${items.map(i => `<div class="pp-today-row" data-kind="${esc(i.kind)}"><span class="pp-today-t">${esc(i.text)}</span><span class="pp-today-a"><button type="button" class="btn small ${i.kind === "offer" ? "primary" : ""}" data-act="${esc(i.act)}" data-id="${esc(i.id)}">${esc(i.btn)}</button>${i.kind === "offer" ? `<button type="button" class="icon-btn sm" data-act="prep-dismiss" data-id="${esc(i.id)}" aria-label="Not Now">${CLOSE}</button>` : ""}</span></div>`).join("")}</div>`;
 }
 /* the exam's own detail sheet and row */
 function formHtml(t){
@@ -109416,7 +109416,7 @@ window.SBHEAT = SBHEAT;
   }
   // the exam's weakest topic, when the free check it gets is a Quick Check (SBPREP.offerFor), else null
   const quickFor = e => { try { const o = window.SBPREP && SBPREP.offerFor ? SBPREP.offerFor(e) : null; return o && o.kind === "quick" && window.SBQUICK ? o.v : null; } catch (er) { return null; } };
-  const card = (kind, id, body, btn) => `<div class="offer-card" data-offer="${kind}"><span class="offer-t">${body}</span><span class="offer-a"><button type="button" class="btn small${kind === "up" ? "" : " primary"}" data-act="offer-go" data-id="${esc(kind + "|" + id)}">${esc(btn)}</button><button type="button" class="icon-btn sm offer-x" data-act="offer-x" data-id="${esc(kind + "|" + id)}" aria-label="Not now">${typeof CLOSE === "string" ? CLOSE : "×"}</button></span></div>`;
+  const card = (kind, id, body, btn) => `<div class="offer-card" data-offer="${kind}"><span class="offer-t">${body}</span><span class="offer-a"><button type="button" class="btn small${kind === "up" ? "" : " primary"}" data-act="offer-go" data-id="${esc(kind + "|" + id)}">${esc(btn)}</button><button type="button" class="icon-btn sm offer-x" data-act="offer-x" data-id="${esc(kind + "|" + id)}" aria-label="Not Now">${typeof CLOSE === "string" ? CLOSE : "×"}</button></span></div>`;
 
   function html(){
     const x = pick(); if (!x) return "";
@@ -141170,7 +141170,7 @@ const AUTOPILOT = (() => {
     const fix = free
       ? `<button type="button" class="link-btn" data-act="ap-fixweek">Fix My Week</button> <span class="free-tag">${esc(PLAN.freeLabel("week"))}</span>`
       : `<button type="button" class="link-btn" data-act="ap-pain">Let Autopilot Fix It</button> ${PRO_BADGE}`;
-    return `<div class="ap-line ap-pain" role="status" data-free="${free ? 1 : 0}"><span class="ap-t">${over.length} study sessions are overdue. Catch Up by hand, or let Autopilot fix it.</span> <span class="ap-a">${ex ? `<button type="button" class="link-btn" data-act="prep-catch" data-id="${esc(ex)}">Catch Up</button><span aria-hidden="true"> · </span>` : ""}${fix}</span><button type="button" class="icon-btn sm ap-x" data-act="ap-pain-no" aria-label="Not now">${CLOSE}</button></div>`;
+    return `<div class="ap-line ap-pain" role="status" data-free="${free ? 1 : 0}"><span class="ap-t">${over.length} study sessions are overdue. Catch Up by hand, or let Autopilot fix it.</span> <span class="ap-a">${ex ? `<button type="button" class="link-btn" data-act="prep-catch" data-id="${esc(ex)}">Catch Up</button><span aria-hidden="true"> · </span>` : ""}${fix}</span><button type="button" class="icon-btn sm ap-x" data-act="ap-pain-no" aria-label="Not Now">${CLOSE}</button></div>`;
   }
   // Fix My Week: Autopilot once, now, on this month's free use (taken only when something can move), with Undo
   let fixing = false;

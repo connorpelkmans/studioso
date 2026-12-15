@@ -388,7 +388,7 @@ const AUTOPILOT = (() => {
     const fix = free
       ? `<button type="button" class="link-btn" data-act="ap-fixweek">Fix My Week</button> <span class="free-tag">${esc(PLAN.freeLabel("week"))}</span>`
       : `<button type="button" class="link-btn" data-act="ap-pain">Let Autopilot Fix It</button> ${PRO_BADGE}`;
-    return `<div class="ap-line ap-pain" role="status" data-free="${free ? 1 : 0}"><span class="ap-t">${over.length} study sessions are overdue. Catch Up by hand, or let Autopilot fix it.</span> <span class="ap-a">${ex ? `<button type="button" class="link-btn" data-act="prep-catch" data-id="${esc(ex)}">Catch Up</button><span aria-hidden="true"> · </span>` : ""}${fix}</span><button type="button" class="icon-btn sm ap-x" data-act="ap-pain-no" aria-label="Not now">${CLOSE}</button></div>`;
+    return `<div class="ap-line ap-pain" role="status" data-free="${free ? 1 : 0}"><span class="ap-t">${over.length} study sessions are overdue. Catch Up by hand, or let Autopilot fix it.</span> <span class="ap-a">${ex ? `<button type="button" class="link-btn" data-act="prep-catch" data-id="${esc(ex)}">Catch Up</button><span aria-hidden="true"> · </span>` : ""}${fix}</span><button type="button" class="icon-btn sm ap-x" data-act="ap-pain-no" aria-label="Not Now">${CLOSE}</button></div>`;
   }
   // Fix My Week: Autopilot once, now, on this month's free use (taken only when something can move), with Undo
   let fixing = false;

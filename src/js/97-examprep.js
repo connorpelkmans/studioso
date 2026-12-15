@@ -1791,7 +1791,7 @@ function todayItems(){
 function todayHtml(){
   let items; try { items = todayItems(); } catch (e) { console.warn("prep today", e); return ""; }
   if (!items.length) return "";
-  return `<div class="pp-today" role="region" aria-label="Exam prep">${items.map(i => `<div class="pp-today-row" data-kind="${esc(i.kind)}"><span class="pp-today-t">${esc(i.text)}</span><span class="pp-today-a"><button type="button" class="btn small ${i.kind === "offer" ? "primary" : ""}" data-act="${esc(i.act)}" data-id="${esc(i.id)}">${esc(i.btn)}</button>${i.kind === "offer" ? `<button type="button" class="icon-btn sm" data-act="prep-dismiss" data-id="${esc(i.id)}" aria-label="Not now">${CLOSE}</button>` : ""}</span></div>`).join("")}</div>`;
+  return `<div class="pp-today" role="region" aria-label="Exam prep">${items.map(i => `<div class="pp-today-row" data-kind="${esc(i.kind)}"><span class="pp-today-t">${esc(i.text)}</span><span class="pp-today-a"><button type="button" class="btn small ${i.kind === "offer" ? "primary" : ""}" data-act="${esc(i.act)}" data-id="${esc(i.id)}">${esc(i.btn)}</button>${i.kind === "offer" ? `<button type="button" class="icon-btn sm" data-act="prep-dismiss" data-id="${esc(i.id)}" aria-label="Not Now">${CLOSE}</button>` : ""}</span></div>`).join("")}</div>`;
 }
 /* the exam's own detail sheet and row */
 function formHtml(t){

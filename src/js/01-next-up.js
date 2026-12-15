@@ -349,7 +349,7 @@ function askTimeTaken(id){
   clearTimeout(bar._t);
   const lbl = m => m < 60 ? `${m}m` : m === 240 ? "4h+" : `${m / 60}h`;
   bar.setAttribute("aria-label", "How long it took");
-  bar.innerHTML = `<span class="ta-q">About how long did <b>${esc(t.title)}</b> take?</span><span class="ta-opts">${TIME_OPTS.map(m => `<button type="button" class="btn small" data-ta="${m}">${lbl(m)}</button>`).join("")}</span><button type="button" class="ta-x" data-ta="x" aria-label="Not now">\u00D7</button>`;
+  bar.innerHTML = `<span class="ta-q">About how long did <b>${esc(t.title)}</b> take?</span><span class="ta-opts">${TIME_OPTS.map(m => `<button type="button" class="btn small" data-ta="${m}">${lbl(m)}</button>`).join("")}</span><button type="button" class="ta-x" data-ta="x" aria-label="Not Now">\u00D7</button>`;
   bar.dataset.id = id; bar.hidden = false;
   bar.onclick = e => {
     const b = e.target.closest("[data-ta]"); if (!b) return;
