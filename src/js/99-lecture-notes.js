@@ -311,7 +311,7 @@ var SBLNOTES = null;
     else if (!PG.noteId && PG.newIn != null) {
       if (!S.lines.some(l => l.s.trim()) || !window.SBREPLAY || !SBREPLAY.pageNote) return;
       const n = SBREPLAY.pageNote(PG.newIn, S); PG.noteId = n.id; PG.newIn = null;
-      applyChanges([{kind: "note", id: n.id, after: n}], "Notes saved to the board");
+      applyChanges([{kind: "note", id: n.id, after: n}], savedMsg(n.courseId));
     }
     else if (PG.noteId && state.notes[PG.noteId]) {
       const n = state.notes[PG.noteId], text = [S.title].concat(S.lines.map(l => l.s)).join("\n").slice(0, 8000);
@@ -319,6 +319,8 @@ var SBLNOTES = null;
     }
     const el = $d("#lnSaved"); if (el) el.textContent = "Saved";
   }
+  // where a page written without a recording went: the course's notes, said plainly
+  const savedMsg = cid => { const c = courseOf(cid); return `Saved to ${c ? courseLabel(c) + " " : ""}Notes`; };
   function close(){
     if (!PG.on) return; clearTimeout(PG.saveT); save(); PG.on = false; document.removeEventListener("selectionchange", syncStyle);
   }
@@ -350,7 +352,8 @@ var SBLNOTES = null;
       case "ln-mark": { if (!PG.api) break; const t = PG.api.mark(); doc.focus(); restoreSel(); document.execCommand("insertHTML", false, `<span class="ln-mk">★ ${clk(t)}</span>&nbsp;`); stamp(); paintTimes(); changed(); break; }
       case "ln-pause": if (PG.api) { PG.api.pause(); const r = $d(".ln-rec"); if (r) r.outerHTML = recHtml(); } break;
       case "ln-back": close(); if (PG.api) PG.api.back(); break;
-      case "ln-done": close(); if (PG.api) PG.api.back(); else dlg.close(); break;
+      case "ln-done": { close(); if (PG.api) { PG.api.back(); break; } const nid = PG.noteId; dlg.close();
+        if (nid && state.notes[nid]) toast(savedMsg(state.notes[nid].courseId), null, {label: "Open", fn: () => open({noteId: nid})}); break; }
       default: return false;
     }
     return true;
@@ -421,6 +424,7 @@ dialog:has(.ln-sheet){width:min(1000px,calc(100% - 24px));max-width:none;height:
 .ln-doc figure img{display:block;max-width:100%;max-height:520px;margin:0 auto;border-radius:6px}
 .ln-doc figure figcaption{font-size:.85rem;color:#6B7280;padding:4px 2px 0;min-height:1.2em;outline:none;user-select:text}
 .ln-doc figure figcaption:empty::before{content:"Add a caption";color:#B0B5BD}
+.ln-doc > p:only-child:has(> br:only-child)::before{content:"Start typing your notes. Headings, lists and checklists are in the toolbar.";color:#9AA1AC;pointer-events:none;position:absolute}
 .ln-doc .ln-sketch svg{display:block;width:100%;aspect-ratio:800/360;background:repeating-linear-gradient(0deg,transparent 0 23px,#EEF0F3 23px 24px);border-radius:6px;touch-action:none;cursor:crosshair}
 .ln-fig-x{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;border:1px solid #E5E7EB;background:#fff;color:#6B7280;cursor:pointer;opacity:0;transition:opacity .15s}
 .ln-doc figure:hover .ln-fig-x,.ln-doc figure.on .ln-fig-x{opacity:1}

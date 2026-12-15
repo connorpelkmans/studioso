@@ -223,9 +223,11 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [S1], se
     ok(await page.isChecked('input[name="lecHow"][value="page"]'), "Record and Take Notes asks how, Write New Notes first");
     await page.check('input[name="lecHow"][value="slides"]'); await page.waitForTimeout(200); await shot("lc-2-both");
     if (await page.isChecked("#lecCap").catch(() => false)) await page.uncheck("#lecCap");
-    await page.click('[data-act="lec-start"]'); await page.waitForSelector('.lec-tn-pop:not([hidden]) [data-act="lec-tn-open"]', {timeout: 8000});
-    ok(true, "as recording starts, it asks which slides");
-    await page.click('[data-act="lec-tn-open"][data-id="S1"]'); await page.waitForSelector(".pdr-recbar", {timeout: 6000}); await page.waitForTimeout(800); await shot("lc-3-deck");
+    ok(await page.isChecked('input[name="lecSlide"][value="S1"]') && await page.locator('input[name="lecSlide"][value="up"]').count() === 1, "Write on Slides lists the course's slides in setup, the first picked, with Upload Slides");
+    ok(/Record and Take Notes/.test(await page.textContent(".lec-sheet .sheet-head")), "the recorder is titled after the option picked");
+    await page.click('[data-act="lec-start"]'); await page.waitForSelector(".pdr-recbar", {timeout: 8000});
+    ok(await page.locator('.lec-tn-pop:not([hidden])').count() === 0, "as recording starts, the slides picked open straight away, with nothing to ask");
+    await page.waitForTimeout(800); await shot("lc-3-deck");
     ok(await page.getAttribute('#pdrAnno [data-id="pen"]', "aria-pressed") === "true", "recording, the slides open with Pen on in the row");
     await page.click('[data-act="lec-tn-back"]'); await page.waitForSelector('[data-act="lec-discard"]'); await page.click('[data-act="lec-discard"]');
     await page.waitForSelector("#askDlg[open]", {timeout: 4000}).then(() => page.click("#askYes")).catch(() => {}); await page.waitForTimeout(400);

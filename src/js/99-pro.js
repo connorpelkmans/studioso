@@ -5180,11 +5180,11 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (free && !(typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft("lecture") > 0)) { if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("lecture", LEC_WHY); else proWhy(LEC_WHY); return; }
     if (!canRecord()) { toast("This browser can't record audio."); return; }
     const fixed = !!(cidIn && courseOf(cidIn)), cid = fixed ? cidIn : courseNow();
-    REC = {view: "setup", both: both ? "page" : "", cid, fixed, title: titleFor(cid), captions: !!capsKind() && !(capsKind() === "browser" && clashed()), pieces: [], interim: "", marks: [], segs: [], chunks: [], typed: [], free};
+    REC = {view: "setup", both: both ? "page" : "", kind: both ? "both" : "rec", cid, fixed, title: titleFor(cid), captions: !!capsKind() && !(capsKind() === "browser" && clashed()), pieces: [], interim: "", marks: [], segs: [], chunks: [], typed: [], free};
     sheet();
   }
   function sheet(){
-    const body = `<div class="sheet lec-sheet">${head("Record This Class")}<div class="sheet-body lec-body"></div><div class="sheet-foot lec-foot"></div></div>`;
+    const body = `<div class="sheet lec-sheet">${head(REC && REC.kind === "both" ? "Record and Take Notes" : "Record Lecture")}<div class="sheet-body lec-body"></div><div class="sheet-foot lec-foot"></div></div>`;
     if (!dlg.open || !dlg.querySelector(".lec-body")) openSheet(body);
     draw();
   }
@@ -5249,14 +5249,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     // a file open in the reader as recording starts: its page is the slide being talked about from the start
     try { const rr = P.reader && P.reader(); if (rr && rr.doc) { lecTurn(rr.fid, rr.cur); if (rr.slides) lecFollow(rr.fid, true); } } catch (e) {}
     // Record and Take Notes: the notes chosen open as the recording starts
-    const both = REC.both; REC.both = "";
+    const both = REC.both, sid = REC.slideId; REC.both = "";
     if (REC.free && REC.counted && !REC.saidFree) { REC.saidFree = true; PLAN.freeUsed("lecture"); }
     REC.segTimer = setInterval(() => { if (!REC || REC.view !== "rec" || REC.pauseAt || !REC.seg) return; try { REC.seg.stop(); } catch (e) {} segOn(REC); }, SEG_MS);
     meter(); captionsOn();
     REC.tick = setInterval(() => { if (!REC) return; if (elapsed() >= MAX_MS) { stop(); toast("Recordings stop after 3 hours."); return; } paintTime(); }, 500);
     window.addEventListener("beforeunload", unloadGuard);
     draw(); pill();
-    if (both === "page") notesPage(); else if (both === "slides") tnMenu("slides");
+    if (both === "page") notesPage(); else if (both === "slides") { if (sid && state.files[sid]) openSlides(sid); else if (sid === "up") upSlides(); else tnMenu("slides"); }
   }
   // the recording is kept by default wherever it can be (signed in, the desktop app, or a connected Google Drive or OneDrive)
   const canKeep = () => !!caps.assets || sbActive() || !!DESK || !!(window.SBCLOUD && SBCLOUD.choices && SBCLOUD.choices().length);
@@ -5334,6 +5334,13 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     slides: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/><path d="M8 12l3-3 2 2 3-3"/></svg>',
     file: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>',
     up: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>'};
+  // Record and Take Notes, Write on Slides: the slides picked before recording starts (the class's own first), or uploaded then
+  function setupSlides(){
+    const C = slideChoices(REC), L = C.list.slice(0, 6);
+    if (REC.slideId == null || (REC.slideId !== "up" && !L.some(f => f.id === REC.slideId))) REC.slideId = L.length ? L[0].id : "up";
+    const o = (v, ic, t, d) => `<label class="lec-sl"><input type="radio" name="lecSlide" value="${esc(v)}"${REC.slideId === v ? " checked" : ""}>${ic}<span><b>${esc(t)}</b><span class="mini">${esc(d)}</span></span></label>`;
+    return `<div class="lec-sls" role="radiogroup" aria-label="Which slides">${L.map(f => o(f.id, TN_IC.file, f.name, C.cls.has(f.id) ? "This class's slides" : fmtShort(new Date(f.updated || f.created || Date.now()).toISOString().slice(0, 10)))).join("")}${o("up", TN_IC.up, "Upload Slides", "A PDF or PowerPoint, chosen as recording starts")}</div>`;
+  }
   function openSlides(fid){
     const R = REC, f = state.files[fid]; if (!R || !f) return;
     const T = R.turns && R.turns[fid], page = T && T.length ? T[T.length - 1][1] + 1 : 1;
@@ -5437,7 +5444,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
           const x = ev.results[i], tx = x[0].transcript; let g = G[i]; if (!g || (g.done && g.tx !== tx)) g = G[i] = {cps: []};
           if (!g.cps.length || tx.length > g.cps[g.cps.length - 1][0]) g.cps.push([tx.length, now]);
           g.tx = tx;
-          if (x.isFinal) { fin = true; if (!g.done) { g.done = true; capSplit(tx, g.cps, now, REC.capLast || 0).forEach(p => REC.pieces.push(p)); REC.capLast = now; } }
+          if (x.isFinal) { fin = true; if (!g.done) { g.done = true; capSplit(tx, g.cps, now, REC.capLast || 0).forEach((p, i, a) => { if (i === a.length - 1) p.e = 1; REC.pieces.push(p); }); REC.capLast = now; } }
           else interim += tx;
         }
         REC.interim = interim; paintCaps();
@@ -5474,7 +5481,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       // its words appeared, rather than lost with the session
       const flush = () => { if (REC !== R) return; const G = r.grow || {}; Object.keys(G).map(Number).sort((a, b) => a - b).forEach(i => { const g = G[i];
         if (g.done || !g.tx || !g.tx.trim() || !g.cps.length) return; g.done = true; const end = g.cps[g.cps.length - 1][1];
-        capSplit(g.tx, g.cps, end, R.capLast || 0).forEach(p => R.pieces.push(p)); R.capLast = Math.max(R.capLast || 0, end); });
+        capSplit(g.tx, g.cps, end, R.capLast || 0).forEach((p, i, a) => { if (i === a.length - 1) p.e = 1; R.pieces.push(p); }); R.capLast = Math.max(R.capLast || 0, end); });
         R.interim = ""; paintCaps(); };
       // Starting again before the speech service cuts the session itself (often mid-sentence, with an error, about a minute in):
       // once a session is CAPTURN.soft old it starts again at the next pause (a phrase made final, or a short quiet); if no pause
@@ -5993,10 +6000,27 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   function paintCaps(){
     const el = document.querySelector(".lec-caps"); if (!el || !REC) return;
     if (!REC.captions) { el.innerHTML = `<p class="mini">${REC.capFail ? (canHear() ? "Live captions aren't available here. Your recording is fine, and you can transcribe it when you stop." : "Live captions aren't available here. Add a Gemini or OpenAI key (Settings, AI Features) for captions written by AI. Your recording is fine.") : "No live captions. You can transcribe the recording when you stop."}</p>`; return; }
-    const txt = joinTranscript(REC.pieces, REC.marks), tail = txt.length > 600 ? "…" + txt.slice(-600) : txt;
+    const txt = joinTranscript(REC.pieces, REC.marks), tail = capLines(REC.pieces, REC.marks);
     const wait = REC.aiCaps ? (REC.capPend > 0 ? "Writing the last 30 seconds…" : "Captions appear here every 30 seconds.") : "Captions appear here as people speak.";
-    el.innerHTML = `<p>${esc(tail)}${REC.interim ? ` <span class="lec-int">${esc(REC.interim)}</span>` : ""}${!txt && !REC.interim ? `<span class="mini">${wait}</span>` : REC.aiCaps && REC.capPend > 0 ? ` <span class="lec-int">…</span>` : ""}</p>`;
+    el.innerHTML = `${tail}${REC.interim || !txt || (REC.aiCaps && REC.capPend > 0) ? `<p class="lec-cl lec-cl-now">${REC.interim || (REC.aiCaps && REC.capPend > 0 && txt) ? `<time>${clock(elapsed())}</time><span class="lec-int">${esc(REC.interim || "…")}</span>` : `<span class="mini">${wait}</span>`}</p>` : ""}`;
     el.scrollTop = el.scrollHeight;
+  }
+  /* Live captions as lines, each with when it was said: a new line after a pause or once a line runs long, a capital to start it
+     and a full stop to end it (shown only; the transcript keeps what the speech service wrote). The last 14 lines. */
+  function capLines(pieces, marks){
+    // e: the last part of what the speech service sent as one result, so a sentence ends there (shown with a full stop)
+    const all = (pieces || []).map(p => ({t: p.t, s: String(p.s || "").trim(), e: !!p.e})).filter(p => p.s).concat((marks || []).map(t => ({t, mark: true}))).sort((a, b) => a.t - b.t);
+    const L = []; let cur = null, last = -1e9, ended = true;
+    const cap = x => x.charAt(0).toUpperCase() + x.slice(1), stop = x => /[.?!…:;,]$/.test(x) ? x : x + ".";
+    all.forEach(p => {
+      if (p.mark) { L.push({t: p.t, mark: true}); cur = null; return; }
+      const s = ended ? cap(p.s) : p.s;
+      // a new line after a pause, or at the end of a sentence once the line is long
+      if (cur && p.t - last < 4000 && !(ended && cur.s.length > 140)) cur.s += " " + s; else L.push(cur = {t: p.t, s});
+      if (p.e) cur.s = stop(cur.s);
+      ended = p.e; last = p.t;
+    });
+    return L.slice(-14).map(l => l.mark ? `<p class="lec-cl lec-cl-mark">★ ${clock(l.t)} <span class="mini">Marked</span></p>` : `<p class="lec-cl"><time>${clock(l.t)}</time><span>${esc(l.s)}</span></p>`).join("");
   }
   function draw(){
     pill();
@@ -6008,17 +6032,18 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const fc = REC.fixed && courseOf(REC.cid);
       const how = (v, t, d) => `<label class="lec-how-o"><input type="radio" name="lecHow" value="${v}"${REC.both === v ? " checked" : ""}><span><b>${t}</b><span class="mini">${d}</span></span></label>`;
       b.innerHTML = `${err}${fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b>. You'll name the class when you stop.</p>` : courseSel()}
-        ${REC.both ? `<fieldset class="lec-how"><legend>How will you take notes?</legend>${how("page", "Write New Notes", "A blank page opens as recording starts.")}${how("slides", "Write on Slides", "Choose the slides as recording starts.")}</fieldset>` : ""}
+        ${REC.both ? `<fieldset class="lec-how"><legend>How will you take notes?</legend>${how("page", "Write New Notes", "A blank page opens as recording starts.")}${how("slides", "Write on Slides", "The slides open as recording starts, ready to write on.")}${REC.both === "slides" ? setupSlides() : ""}</fieldset>` : ""}
         ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}${capsKind() === "browser" && clashed() ? `<span class="mini lec-capwarn">Off on this device: last time, live captions took the microphone from the recording. The recording is what counts; transcribe it after class.</span>` : capsKind() === "browser" && isAndroid() ? `<span class="mini lec-capwarn">Some Android phones can't caption and record at once. If yours can't, captions switch off and the recording goes on.</span>` : ""}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
         ${REC.free ? `<p class="lec-free mini" role="note">${REC.counted ? `<b>This is your free class.</b> The next one comes ${esc(PLAN.runsBack("lecture"))}.` : `<b>Recording uses your free class.</b> ${esc(PLAN.freeLabel("lecture", {as: "line"}))}`} Pro captures every class. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
         ${REC.mics && REC.mics.length > 1 ? `<label class="f">Microphone<select id="lecMic"><option value="">Automatic${REC.mics.some(m => m.bt) ? " (not a Bluetooth headset)" : ""}</option>${REC.mics.map(m => `<option value="${esc(m.id)}"${m.id === micPicked() ? " selected" : ""}>${esc(m.label)}${m.bt ? " (Bluetooth: made for calls)" : ""}</option>`).join("")}</select></label>` : ""}
-        <p class="mini lec-tip">${phone() ? "For the clearest lecturer: sit near the front and lay your phone face up on the desk, its bottom edge (the microphone) toward them, not in a bag or pocket." : "For the clearest lecturer: sit near the front, and keep typing light near the microphone (usually at the top of the screen). A USB or clip-on microphone helps most in a big room."}</p>
-        <p class="mini">Ask your instructor before you record a class. The microphone is on only while you record, and you can keep using Studyboard: close this window and a Recording button stays on screen.</p>`;
+        <div class="lec-tips"><p class="mini lec-tip">${phone() ? "For the clearest lecturer: sit near the front and lay your phone face up on the desk, its bottom edge (the microphone) toward them, not in a bag or pocket." : "For the clearest lecturer: sit near the front, and keep typing light near the microphone (usually at the top of the screen). A USB or clip-on microphone helps most in a big room."}</p>
+        <p class="mini">Ask your instructor before you record a class. The microphone is on only while you record, and you can keep using Studyboard: close this window and a Recording button stays on screen.</p></div>`;
       f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary lec-go" data-act="lec-start"><i class="lec-dot" aria-hidden="true"></i>Start Recording</button>`;
       const cs = $("#lecCourse"); if (cs) cs.addEventListener("change", () => { REC.cid = cs.value; REC.title = titleFor(cs.value); });
       const ms = $("#lecMic"); if (ms) ms.addEventListener("change", () => { try { if (ms.value) localStorage.setItem(MIC_LS, ms.value); else localStorage.removeItem(MIC_LS); } catch (e) {} });
       const cb = $("#lecCap"); if (cb) cb.addEventListener("change", () => { REC.captions = cb.checked; });
-      dlg.querySelectorAll('input[name="lecHow"]').forEach(r => r.addEventListener("change", () => { if (r.checked) REC.both = r.value; }));
+      dlg.querySelectorAll('input[name="lecHow"]').forEach(r => r.addEventListener("change", () => { if (r.checked) { REC.both = r.value; draw(); } }));
+      dlg.querySelectorAll('input[name="lecSlide"]').forEach(r => r.addEventListener("change", () => { if (r.checked) REC.slideId = r.value; }));
       // the microphones this device has, by name once the browser has allowed the microphone before (it doesn't name them till then)
       if (!REC.mics) { REC.mics = []; const R = REC; micList().then(l => { if (REC === R && R.view === "setup" && l.length > 1) { R.mics = l; draw(); } }); }
       return;
@@ -6026,10 +6051,12 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (REC.view === "rec") {
       const ta0 = document.getElementById("rpRecNotes"), keepCaret = ta0 && document.activeElement === ta0 ? [ta0.selectionStart, ta0.selectionEnd, ta0.scrollTop] : null;
       b.innerHTML = `<div class="lec-live${REC.pauseAt ? " paused" : ""}"><span class="lec-state"><i class="lec-dot" aria-hidden="true"></i>${REC.pauseAt ? "Paused" : "Recording"}</span><b class="lec-time" aria-live="off">${clock(elapsed())}</b><span class="lec-lvl" aria-hidden="true"><i></i></span><span class="mini">${esc(REC.title)}</span></div>
+        ${REC.pauseAt ? `<p class="lec-paused" role="status"><b>Paused.</b> Nothing is being recorded. Resume when the lecture goes on; the pause is left out of the recording.</p>` : ""}
         <p class="mini lec-lvlhint" role="status"${REC.lvlHint ? "" : " hidden"}>${esc(lvlText(REC.lvlHint || ""))}</p>${REC.micNote ? `<p class="mini lec-micnote">${esc(REC.micNote)}</p>` : ""}
-        <div class="lec-caps" aria-live="off"></div>${tnCards(REC)}${REC.ln || !window.SBREPLAY ? "" : SBREPLAY.recNotesHtml(REC)}`;
+        <div class="lec-caps" aria-live="off"></div>${tnCards(REC)}${REC.ln || !window.SBREPLAY ? "" : quickNotes(REC)}`;
+      { const qn = dlg.querySelector(".lec-qn"); if (qn) qn.addEventListener("toggle", () => { if (REC) REC.qnOpen = qn.open; }); }
       if (window.SBREPLAY) { SBREPLAY.recNotesWire(REC, elapsed, draftSoon); const ta = document.getElementById("rpRecNotes"); if (ta && keepCaret) { ta.focus(); ta.setSelectionRange(keepCaret[0], keepCaret[1]); ta.scrollTop = keepCaret[2]; } }
-      f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span><span class="lec-tn"><button type="button" class="btn lec-tn-btn" data-act="lec-tn" aria-haspopup="menu" aria-expanded="false">${TN_IC.page.replace(/22/g, "18")}Take Notes</button><div class="lec-tn-pop" role="menu" aria-label="Take Notes" hidden></div></span><button type="button" class="btn" data-act="lec-mark" aria-label="Mark this moment">★ Mark</button><button type="button" class="btn" data-act="lec-pause">${REC.pauseAt ? "Resume" : "Pause"}</button><button type="button" class="btn primary" data-act="lec-stop">Stop</button>`;
+      f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span><span class="lec-tn"><button type="button" class="btn lec-tn-btn" data-act="lec-tn" aria-haspopup="menu" aria-expanded="false">${TN_IC.page.replace(/22/g, "18")}Take Notes</button><div class="lec-tn-pop" role="menu" aria-label="Take Notes" hidden></div></span><button type="button" class="btn" data-act="lec-mark" aria-label="Mark this moment">★ Mark</button><button type="button" class="btn${REC.pauseAt ? " lec-resume" : ""}" data-act="lec-pause">${REC.pauseAt ? "Resume" : "Pause"}</button><button type="button" class="btn primary" data-act="lec-stop">Stop</button>`;
       paintCaps(); return;
     }
     if (REC.view === "busy") {
@@ -6068,6 +6095,12 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       b.innerHTML = `<div class="lec-done"><span class="lec-ok" aria-hidden="true">✓</span><b>Saved</b><p class="mini">${lf ? `“${esc(lf.name)}” is in ${esc(c ? courseLabel(c) : "the course")}'s Classes.` : "Saved to Classes."}</p></div>${lf && window.SBLC ? SBLC.lectureHtml(lf.id) : ""}`;
       f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button>${lf ? `<button type="button" class="btn primary" data-act="lec-view" data-id="${esc(REC.fileId)}">Review Notes</button>` : ""}`;
     }
+  }
+  // the recorder's own notes box: folded to a Quick Notes line while the notes go on the slides (unless something's typed in it)
+  function quickNotes(R){
+    const html = SBREPLAY.recNotesHtml(R), onSlides = Object.keys(Object.assign({}, R.follow || {}, R.sn || {})).some(id => state.files[id]);
+    if (!onSlides || (R.typed || []).some(l => l && String(l.s || "").trim())) return html;
+    return `<details class="lec-qn"${R.qnOpen ? " open" : ""}><summary>Quick Notes <span class="mini">Notes that aren't about one slide</span></summary>${html}</details>`;
   }
   // the notes page and the slides written on, as cards in the recorder (each opens again)
   function tnCards(R){
@@ -6144,6 +6177,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     flush(); endUl(); return h;
   }
   let lecUrl = "";
+  const lcAct2 = (a, id) => { const b = document.createElement("button"); b.dataset.act = a; b.dataset.id = id; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); return true; };
   async function lectureSheet(fid, then){
     const f = state.files[fid]; if (!f) return;
     const RP = window.SBREPLAY;
@@ -6162,6 +6196,20 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const PAPER_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
   const NOTE_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v10l-6 6H4z"/><path d="M14 20v-6h6"/></svg>';
   const noteName = n => (String(n.text || "").split("\n").map(l => l.trim()).find(Boolean) || "Note").slice(0, 80);
+  /* Your Notes from Class: what was written during the class (the slides written on, the notes page or typed notes), near the top
+     of the saved class with a button to open each, not only in the list of Slides and Notes at the bottom */
+  function mineHtml(f){
+    const L = f.lec || {}, att = lecAtt(f), sl = Object.keys(Object.assign({}, L.turns || {}, L.follow || {})).filter(id => state.files[id]);
+    const notes = att.filter(a => a.k === "note" && state.notes[a.id] && !(L.note && a.id === L.note));
+    if (!sl.length && !notes.length) return "";
+    const row = (ic, name, sub, btn) => `<li>${ic}<span><b>${esc(name)}</b><span class="mini">${esc(sub)}</span></span>${btn}</li>`;
+    return `<section class="lec-mine" aria-label="Your notes from class"><h3>Your Notes from Class</h3><ul>
+      ${sl.map(id => { const x = state.files[id], T = (L.turns || {})[id] || [], n = new Set(T.map(t => t[1])).size;
+        return row(TN_IC.slides, x.name, n ? `${n} slide${n === 1 ? "" : "s"} followed, with what you wrote on them` : "What you wrote on the slides", `<button type="button" class="btn small" data-act="lec-mine-slides" data-id="${esc(id)}">Open Slides</button>`); }).join("")}
+      ${notes.map(a => { const n = state.notes[a.id], k = String(n.text || "").split("\n").filter(l => l.trim()).length - 1;
+        return row(TN_IC.page, noteName(n), k > 0 ? `${k} line${k === 1 ? "" : "s"}, each kept with its moment in the lecture` : "Written during the class", `<button type="button" class="btn small" data-act="lec-mine-note" data-id="${esc(a.id)}">Open Notes</button>`); }).join("")}
+    </ul></section>`;
+  }
   function attHtml(f){
     const RP = window.SBREPLAY, at = lecAtt(f), more = RP ? RP.extraItems(f) : [];
     const row = a => { const isN = a.k === "note", x = isN ? state.notes[a.id] : state.files[a.id], nm = isN ? noteName(x) : x.name;
@@ -6221,6 +6269,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
             : CAPBUSY.has(fid) ? `<p class="lec-busy"><span class="ai-spin" aria-hidden="true"></span> Writing the summary…</p>`
             : `<p class="mini">${canSum ? (aiReady() ? "Not written yet." : "Set up AI (Settings, AI Features) for a summary of this class.") : raw ? "This class is too short to summarize." : rec ? "This class was saved without a transcript." : "This class has no text yet."}</p>${canSum && aiReady() ? `<div class="row-actions"><button type="button" class="btn small ai-btn" data-act="lec-make" data-id="${esc(fid)}" data-doc="sum">${AI_ICON} Write It Now</button></div>` : ""}`}</section>
         <div class="lec-files lec-one"><button type="button" class="lec-fopt" data-act="lec-doc" data-id="${esc(fid)}" data-doc="org">${DOC_SVG}<b>${rec ? "Transcript" : "Full Text"}</b><span class="mini">${rec ? (L.org ? "Everything that was said, organized into paragraphs and sections" : raw ? "Everything that was said" : "No transcript was saved") : raw ? "Everything read from the photos, slides or notes" : "No text was saved"}</span></button></div>
+        ${mineHtml(f)}
         ${window.SBREPLAY ? SBREPLAY.mainHtml(f) : ""}
         ${window.SBLC ? SBLC.lectureHtml(fid) : ""}
         ${attHtml(f)}
@@ -6584,6 +6633,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       case "lec-open": { const cid = el && el.dataset.course; if (dlg.open && !dlg.querySelector(".lec-body")) dlg.close(); setTimeout(() => el && el.dataset.go === "rec" ? open(cid) : lectureCapture(cid), 0); return true; }
       case "lcap-rec": case "lcap-both": case "lcap-notes": case "lcap-back": case "lcap-page": case "lcap-slides": case "lcap-open": case "lcap-up": lcAct(act, id); return true;
       case "lec-view": if (dlg.open) dlg.close(); setTimeout(() => lectureSheet(id), 0); return true;
+      case "lec-mine-note": { const n = state.notes[id]; if (n && n.doc && window.SBLNOTES) { if (dlg.open) dlg.close(); setTimeout(() => SBLNOTES.open({noteId: id}), 0); return true; } return lcAct2("lec-att-note", id); }
+      case "lec-mine-slides": if (state.files[id]) { if (dlg.open) dlg.close(); setTimeout(() => P.openReader(id, 1, {slides: true}), 0); } return true;
       case "lec-doc": drawLecture(id, el.dataset.doc || ""); { const b = dlg.querySelector(".lec-view"); if (b) b.scrollTop = 0; } return true;
       case "lec-make": remake(id, el.dataset.doc === "sum" ? "sum" : "org"); return true;
       case "lec-copy": { const f = state.files[id]; if (!f) return true; const t = el.dataset.doc === "sum" ? (f.lec && f.lec.sum) : ((f.lec && f.lec.org) || (f.tr && f.tr.text)); try { navigator.clipboard.writeText(t || ""); toast("Copied"); } catch (e) {} return true; }
@@ -6859,6 +6910,26 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
 .lec-lvl i{display:block;height:100%;background:#E5484D;transform-origin:left;transform:scaleX(0);transition:transform .08s linear}
 .lec-caps{max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--ink) 3%,var(--surface))}
 .lec-caps p{margin:0;line-height:1.5;white-space:pre-wrap}
+.lec-caps .lec-cl{display:grid;grid-template-columns:3.2em 1fr;gap:8px;padding:3px 0}
+.lec-caps .lec-cl time{font-size:.76rem;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;padding-top:.15em}
+.lec-caps .lec-cl:not(:last-child){color:color-mix(in srgb,var(--ink) 78%,transparent)}
+.lec-caps .lec-cl-mark{display:block;font-weight:700;color:var(--accent);font-size:.85rem}
+.lec-caps .lec-cl-now:has(> .mini:only-child){display:block}
+.lec-paused{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#E0A100 14%,var(--surface));border:1px solid color-mix(in srgb,#E0A100 40%,var(--line));font-size:.88rem;line-height:1.4}
+.btn.lec-resume{border-color:var(--accent);color:var(--accent);font-weight:700;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.lec-mine{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.lec-mine h3{margin:0 0 8px;font-size:.95rem}.lec-mine ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.lec-mine li{display:flex;align-items:center;gap:10px}.lec-mine li > svg{flex:none;color:var(--accent)}
+.lec-mine li > span{display:grid;flex:1;min-width:0}.lec-mine li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}
+.lec-tips{display:grid;gap:6px;margin-top:6px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--ink) 4%,var(--surface))}
+.lec-tips p{margin:0}
+.lec-sls{display:grid;gap:6px;margin:2px 0 4px 30px}
+.lec-sl{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer}
+.lec-sl:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+.lec-sl svg{flex:none;color:var(--accent)}.lec-sl > span{display:grid;min-width:0}.lec-sl b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}
+.lec-qn{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--surface)}
+.lec-qn > summary{cursor:pointer;font-weight:700;font-size:.9rem}.lec-qn > summary .mini{font-weight:400;margin-left:6px}
+.lec-qn[open] > summary{margin-bottom:8px}
 .lec-int{color:var(--muted)}
 .lec-busy{display:flex;gap:8px;align-items:center;justify-content:center;padding:28px 0;margin:0}
 .lec-sum{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
@@ -6867,7 +6938,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
 .lec-make legend{font-weight:700;padding:0 4px}
 .lec-make label{display:flex;gap:8px;align-items:center}
 .lec-err{margin:0;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--late) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--late) 40%,var(--line))}
-.lec-done{display:grid;justify-items:center;gap:6px;padding:18px 0;text-align:center}
+.lec-done{display:grid;justify-items:center;gap:6px;padding:12px 0 4px;text-align:center}.lec-done + *{margin-top:12px}
 .lec-ok{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--leaf);color:#fff;font-size:1.5rem}
 .lec-for{margin:0}
 /* the course tabs start their content the same distance under the header (Overview's first heading sits 22px down) */
