@@ -85,6 +85,7 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [S1], se
     await page.click('[data-act="ln-pen"][data-id="arrow"]'); await page.locator("figure.ln-sketch > svg").scrollIntoViewIfNeeded(); await page.waitForTimeout(200); const b2 = await page.locator("figure.ln-sketch > svg").boundingBox(); await page.mouse.move(b2.x + 300, b2.y + 120); await page.mouse.down(); await page.mouse.move(b2.x + 420, b2.y + 60, {steps: 4}); await page.mouse.up();
     if (process.env.DBG) console.log("MARKS", await page.evaluate(() => [...document.querySelectorAll('[data-act="ln-mark"]')].map(b => { const r = b.getBoundingClientRect(); let p = b, path = []; while (p && path.length < 6) { path.push(p.tagName + "." + p.className); p = p.parentElement; } return {r: [r.x, r.y, r.width, r.height], path: path.join(" < ")}; })));
     await page.click('[data-act="ln-mark"]'); await page.waitForTimeout(900);
+    await page.evaluate(() => { document.querySelector(".ln-scroll").scrollTop = 0; }); await page.waitForTimeout(200); await shot("tn-2a-top");
     await shot("tn-2-page");
     let r = await rec();
     const doc = r.ln && r.ln.doc || "";
@@ -233,6 +234,12 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [S1], se
 
     // a phone: the menu and the page fit
     await page.setViewportSize({width: 390, height: 844});
+    await capture(); await page.waitForSelector('[data-act="lcap-notes"]'); await page.click('[data-act="lcap-notes"]'); await page.click('[data-act="lcap-page"]');
+    await page.waitForSelector(".ln-sheet #lnDoc", {timeout: 4000}); await page.click("#lnDoc"); await page.keyboard.type("# Cell transport"); await page.keyboard.press("Enter"); await page.keyboard.type("Passive: no energy needed"); await page.waitForTimeout(300);
+    const fit = await page.evaluate(() => { const d = document.querySelector("dialog[open]").getBoundingClientRect(), p = document.querySelector(".ln-paper").getBoundingClientRect(); return {vw: document.documentElement.clientWidth, dw: Math.round(d.width), pr: Math.round(p.right), bold: document.querySelector('.ln-bar [data-id="bold"]').getAttribute("aria-pressed")}; });
+    ok(fit.dw >= fit.vw - 16 && fit.pr <= fit.vw, "on a phone the notes page fills the screen (less the scroll bar's room the test browser keeps): " + JSON.stringify(fit));
+    await shot("tn-6-phone");
+    await page.click('[data-act="ln-done"]'); await page.waitForTimeout(300);
     console.log(n + " passed");
   } finally { await browser.close(); server.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
