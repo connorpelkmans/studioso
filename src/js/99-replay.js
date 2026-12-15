@@ -475,7 +475,12 @@ var SBREPLAY = null;
   const locked = () => { try { return !!(P() && P().locked()); } catch (e) { return false; } };
   // Lecture Replay and the slides with a lecture are part of Capture This Class: Pro, or a lecture made with one of the free plan's
   // free captures (lec.taste), which keeps all of it, as the rest of its class chain does
-  const lockedFor = f => locked() && !(f && f.lec && f.lec.taste);
+  // A class a friend sent (lec.from) plays its slide sync on the free plan too: the times came with it, worked out on their side,
+  // so following along costs nothing and doesn't use up a free capture. Changing the times (Fix Times, Set This Slide Here) is
+  // the part that stays Pro, as it is for the student's own lectures.
+  const lockedFor = f => locked() && !(f && f.lec && (f.lec.taste || f.lec.from));
+  const fixLocked = f => locked() && !(f && f.lec && f.lec.taste);
+  const FIX_WHY = "Setting slide times yourself is part of Studyboard Pro. This class came with its times from your friend, so it plays along with the slides as it is.";
   const SLIDES_WHY = "Lecture Replay and slides with the lecture are part of Capture This Class: turn a slide and hear what was said about it. Pro captures every class.";
   const proWhy = why => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(why); };
   const SV = (p, s) => `<svg viewBox="0 0 24 24" width="${s || 18}" height="${s || 18}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${p}</svg>`;
@@ -833,7 +838,7 @@ var SBREPLAY = null;
       if (k === "file" && !r.none) return slideRow(f, x, r, i);
       return `<li class="rp-line${r.t == null ? " untimed" : ""}${k === "file" ? " page" : ""}"${r.t != null ? ` data-rp-t="${Math.round(r.t)}"` : ""}>${chip(fid, r.t, r.how, label.slice(0, 60))}<span class="rp-txt">${k === "file" ? `<b>${esc(r.label)}</b> ` : ""}${esc(k === "note" ? r.shown || r.s : r.s.replace(/\s+/g, " ").trim().slice(0, 220))}${also(fid, r)}</span></li>`;
     };
-    b.innerHTML = `${top}<div class="rp-ihead"><p class="mini">${esc(why)}</p>${k === "file" && !fix && pdfOf(x) ? `<button type="button" class="btn small primary" data-act="rp-show" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">${IC.play(14)}Slideshow</button>` : ""}<button type="button" class="btn small${fix ? " primary" : ""}" data-act="rp-fix" data-id="${esc(fid)}" data-k="${esc(k)}" data-a="${esc(id)}" aria-pressed="${fix}">${IC.pin(14)}${fix ? "Done Fixing" : "Fix Times"}</button></div>
+    b.innerHTML = `${top}<div class="rp-ihead"><p class="mini">${esc(why)}</p>${k === "file" && !fix && pdfOf(x) ? `<button type="button" class="btn small primary" data-act="rp-show" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">${IC.play(14)}Slideshow</button>` : ""}<button type="button" class="btn small${fix ? " primary" : ""}" data-act="rp-fix" data-id="${esc(fid)}" data-k="${esc(k)}" data-a="${esc(id)}" aria-pressed="${fix}">${IC.pin(14)}${fix ? "Done Fixing" : "Fix Times"}${fixLocked(f) ? ` <span class="pro-badge">PRO</span>` : ""}</button></div>
       ${fix ? `<p class="mini rp-fixhint">Play the recording to the moment you want, then tap a ${k === "note" ? "line" : "page"} to set it there.</p>` : ""}
       <ol class="rp-lines${k === "file" && !fix && rows[0] && !rows[0].none ? " rp-slides" : ""}" data-rp-f="${esc(fid)}">${rows.map(row).join("")}</ol>`;
     ft.innerHTML = `${k === "note" ? `<button type="button" class="btn" data-act="rp-open-note" data-id="${esc(id)}">Open Note</button>` : canRead(x) ? `<button type="button" class="btn" data-act="rp-annot" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">Open Slides</button>` : `<a class="btn" href="${esc(fileHref(x))}" ${typeof fileAttr === "function" ? fileAttr(x) : ""} target="_blank" rel="noopener noreferrer">Open File</a>`}<span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`;
@@ -1014,7 +1019,7 @@ var SBREPLAY = null;
   function status(){
     const b = document.getElementById("rpRBar"); if (!b) return;
     const st = b.querySelector(".rp-rb-st"), m = RB.map, n = pageNow(), sl = m && n ? m.slides[n - 1] : null;
-    const set = b.querySelector(".rp-rb-set"); if (set) set.hidden = !(PL.fid === RB.lid && PL.url);
+    const set = b.querySelector(".rp-rb-set"); if (set) set.hidden = !(PL.fid === RB.lid && PL.url) || fixLocked(state.files[RB.lid]);
     if (!st) return;
     let t = "";
     if (!m) t = "Matching the slides to the lecture…";
@@ -1205,7 +1210,7 @@ var SBREPLAY = null;
       case "rp-rb-follow": RB.follow = !RB.follow; el.setAttribute("aria-pressed", String(RB.follow));
         if (RB.follow) { RB.armed = true; PL.clipEnd = 0; if (PL.fid === RB.lid && playing(RB.lid)) rbTick(); else { const n = pageNow(); if (n) playSlide(n); } }
         return true;
-      case "rp-rb-set": rbSet(); return true;
+      case "rp-rb-set": if (fixLocked(state.files[RB.lid])) { proWhy(FIX_WHY); return true; } rbSet(); return true;
       case "rp-rb-pro": proWhy(SLIDES_WHY); return true;
       case "rp-show": { const r = rd(); slideshow(id, el.dataset.a, Number(el.dataset.p) || (r && r.fid === el.dataset.a ? r.cur : 1)); return true; }
       case "rp-ss-go": ssGo(SS.n + (Number(el.dataset.d) || 1)); return true;
@@ -1216,11 +1221,11 @@ var SBREPLAY = null;
       case "rp-annot": annotate(id, el.dataset.a, Number(el.dataset.p) || 1); return true;
       case "rp-rb-back": { const B = RB.back; if (!B || !window.SBLEC || !SBLEC.open) return true; RB.back = null; VIEW.fix = false; SBLEC.open(B.lid, () => drawItem(B.lid, "file", B.fid)); return true; }
       case "rp-item": VIEW.fix = false; if (!dlg.open || !dlg.querySelector(".lec-view")) { if (window.SBLEC && SBLEC.open) SBLEC.open(id, () => drawItem(id, el.dataset.k, el.dataset.a)); } else drawItem(id, el.dataset.k, el.dataset.a); return true;
-      case "rp-fix": VIEW.fix = !VIEW.fix; drawItem(id, el.dataset.k, el.dataset.a); return true;
-      case "rp-pin": {
+      case "rp-fix": if (fixLocked(state.files[id])) { proWhy(FIX_WHY); return true; } VIEW.fix = !VIEW.fix; drawItem(id, el.dataset.k, el.dataset.a); return true;
+      case "rp-pin": { if (fixLocked(state.files[id])) { proWhy(FIX_WHY); return true; }
         if (PL.fid !== id || !PL.url) { toast("Play the recording to the moment you want first."); toggle(id); return true; }
         setPin(id, el.dataset.a, el.dataset.key, nowOf(id) + 1000); drawItem(id, el.dataset.k, el.dataset.a); return true; }
-      case "rp-unpin": { const k = state.notes[el.dataset.a] ? "note" : "file"; setPin(id, el.dataset.a, el.dataset.key, null); drawItem(id, k, el.dataset.a); return true; }
+      case "rp-unpin": { if (fixLocked(state.files[id])) { proWhy(FIX_WHY); return true; } const k = state.notes[el.dataset.a] ? "note" : "file"; setPin(id, el.dataset.a, el.dataset.key, null); drawItem(id, k, el.dataset.a); return true; }
       case "rp-open-note": { if (!state.notes[id]) return true; if (dlg.open) dlg.close(); if (P() && P().openLink) P().openLink({kind: "note", id}, 0); else { ui.tab = "notes"; render(); } return true; }
     }
     return false;
