@@ -265,7 +265,7 @@ function SEED(){
     const ib = page.context().aiBodies;
     ok(page.context().luHits >= 2 && ib.some(b => /You pick icons for a student/.test(b) && /flask-conical/.test(b)) && !ib.some(b => /professional icon designer/.test(b)), "icons come from the icon library: the AI only picks (nothing drawn from scratch)");
     ok(page.context().tbHits >= 2 && ib.some(b => /You pick icons for a student/.test(b) && /tb:microscope/.test(b) && !/tb:heart/.test(b)), "Tabler's icons are searched too; one with a Lucide name stays Lucide's");
-    ok(await page.evaluate(() => /Lucide/.test($("#ciAiPrev .ci-src").textContent) && /Tabler/.test($("#ciAiPrev .ci-src").textContent)), "both icon sets are credited when both are shown");
+    ok(await page.evaluate(() => /Lucide/.test(document.querySelector("#ciAiPrev .ci-src").textContent) && /Tabler/.test(document.querySelector("#ciAiPrev .ci-src").textContent)), "both icon sets are credited when both are shown");
     ok(await page.evaluate(() => /class="a"/.test(document.querySelector("#ciAiPrev .ci-cand svg").innerHTML) && /<g transform="translate\(13\.5 13\.5\) scale\(0\.42\)">/.test(document.querySelectorAll("#ciAiPrev .ci-cand svg")[1].innerHTML)), "the library icon takes the course colour, and a badge sits small in the corner");
     await page.click('#ciAiPrev .ci-cand[data-id="2"]'); await page.click('[data-act="ci-ai-use"]'); await page.waitForTimeout(200);
     ok(await page.evaluate(() => { const c = state.settings.customIcons || []; return c.length > 0 && c[0].name === "Beaker"; }), "the chosen one is kept");
@@ -287,9 +287,9 @@ function SEED(){
     await tab(page, "notes");
     ok(await page.locator('[data-act="lec-open"]').count() === 0, "Notes no longer has Record This Class");
     await tab(page, "courses"); await act(page, "open-course", "c1"); await page.waitForTimeout(250);
-    ok(await page.evaluate(() => { const b = document.querySelector('.c2-head [data-act="lec-open"]'); return !!b && b.previousElementSibling && b.previousElementSibling.dataset.act === "ask-course"; }), "a course has Record This Class beside Ask");
+    ok(await page.evaluate(() => { const b = document.querySelector('.c2-head [data-act="lec-open"]'); return !!b && b.previousElementSibling && b.previousElementSibling.dataset.act === "ask-course"; }), "a course has Lecture Capture beside Ask");
     ok(await page.locator('.cd-tabs [data-id="lectures"]').count() === 1, "a course has a Classes tab");
-    await page.click('.c2-head [data-act="lec-open"]'); await page.waitForTimeout(250);
+    await page.click('.c2-head [data-act="lec-open"]'); await page.waitForTimeout(250); await page.click('[data-act="lcap-rec"]'); await page.waitForTimeout(250);
     ok(await page.evaluate(() => /BIO101/.test(document.querySelector(".lec-for").textContent) && !document.getElementById("lecCourse") && !document.getElementById("lecTitle")), "from a course, the recorder is for that course and asks no name yet");
     await page.evaluate(() => { const md = navigator.mediaDevices, orig = md.getUserMedia.bind(md), pq = navigator.permissions.query.bind(navigator.permissions); window.__micState = "denied";
       md.getUserMedia = c => { window.__micAsked = c; return window.__micState ? Promise.reject(Object.assign(new Error("no"), {name: "NotAllowedError"})) : orig(c); };
@@ -452,7 +452,7 @@ function SEED(){
     await page.evaluate(() => dlg.close()); await page.waitForTimeout(150);
     await page.evaluate(() => { window.__srKeep = window.SpeechRecognition; window.SpeechRecognition = window.webkitSpeechRecognition = undefined; window.__sbProStudy.lecCapMs(1500); });
     await tab(page, "courses"); await act(page, "open-course", "c1"); await page.waitForTimeout(250);
-    await page.click('.c2-head [data-act="lec-open"]'); await page.waitForTimeout(250);
+    await page.click('.c2-head [data-act="lec-open"]'); await page.waitForTimeout(250); await page.click('[data-act="lcap-rec"]'); await page.waitForTimeout(250);
     ok(/Written by Google Gemini every 30 seconds/.test(await page.textContent(".lec-body")) && await page.locator("#lecCap").isChecked(), "without the browser's speech service, live captions come from Gemini");
     const before = page.context().aiBodies.length, recsBefore = await page.evaluate(() => window.__recorders.length);
     await page.click('[data-act="lec-start"]'); await page.waitForSelector(".lec-live", {timeout: 8000});
@@ -467,7 +467,7 @@ function SEED(){
     // transcription and the captions, from where cutting stopped, and nothing is lost
     await page.evaluate(() => window.__sbProStudy.lecCutAs("audio/mp4"));
     await tab(page, "courses"); await act(page, "open-course", "c1"); await page.waitForTimeout(250);
-    await page.click('.c2-head [data-act="lec-open"]'); await page.waitForTimeout(250);
+    await page.click('.c2-head [data-act="lec-open"]'); await page.waitForTimeout(250); await page.click('[data-act="lcap-rec"]'); await page.waitForTimeout(250);
     const recsFb = await page.evaluate(() => window.__recorders.length);
     await page.click('[data-act="lec-start"]'); await page.waitForSelector(".lec-live", {timeout: 8000});
     await page.waitForFunction(() => /Today we talk about osmosis/.test((document.querySelector(".lec-caps") || {}).textContent || ""), null, {timeout: 15000});
@@ -485,7 +485,7 @@ function SEED(){
     const lecDrafts = pg => pg.evaluate(() => new Promise(res => { const r = indexedDB.open("studyboard-lecture-drafts", 1); r.onsuccess = () => { const db = r.result; if (!db.objectStoreNames.contains("meta")) { res([]); return; } const q = db.transaction("meta").objectStore("meta").getAll(); q.onsuccess = () => res(q.result); q.onerror = () => res([]); }; r.onerror = () => res([]); }));
     ok((await lecDrafts(page)).length === 0, "the saved lecture left no draft behind");
     await tab(page, "courses"); await act(page, "open-course", "c1"); await page.waitForTimeout(250);
-    await page.click('.c2-head [data-act="lec-open"]'); await page.waitForTimeout(250);
+    await page.click('.c2-head [data-act="lec-open"]'); await page.waitForTimeout(250); await page.click('[data-act="lcap-rec"]'); await page.waitForTimeout(250);
     await page.click('[data-act="lec-start"]'); await page.waitForSelector(".lec-live", {timeout: 8000});
     ok((await lecDrafts(page)).some(d => d.state === "recording" && d.cid === "c1"), "a draft starts as soon as recording does");
     await page.waitForTimeout(1200); await page.click('[data-act="lec-stop"]'); await page.waitForSelector("#lecText", {timeout: 8000});
@@ -663,12 +663,12 @@ function SEED(){
     ok(await free.locator('[data-act="lec-open"]').count() === 0, "free: Notes has no Record This Class (it lives on the course)");
     // free plan: one lecture every two weeks; the recorder opens with a note saying so, and once it's used, the Pro sheet
     ok(await free.evaluate(() => StudyboardPlan.runsLeft("lecture") === 1), "free: one free lecture every two weeks");
-    await act(free, "lec-open"); await free.waitForTimeout(300);
+    await act(free, "lec-open"); await free.waitForTimeout(300); await free.click('[data-act="lcap-rec"]'); await free.waitForTimeout(300);
     if (await free.evaluate(() => !!dlg.querySelector(".lec-body"))) ok(await free.evaluate(() => !!dlg.querySelector(".lec-body .lec-free") && !dlg.querySelector(".plan-sheet")), "free: the recorder opens, saying it's the free lecture for these two weeks");
     await free.evaluate(() => dlg.open && dlg.close());
     await free.evaluate(async () => await StudyboardPlan.takeRun("lecture", null, {quiet: true}));
     ok(await free.evaluate(() => StudyboardPlan.runsLeft("lecture") === 0), "free: once it's used, none are left until the next two weeks");
-    await act(free, "lec-open"); await free.waitForTimeout(300);
+    await act(free, "lec-open"); await free.waitForTimeout(300); await free.click('[data-act="lcap-rec"]'); await free.waitForTimeout(300);
     ok(await free.evaluate(() => !!dlg.querySelector(".plan-sheet") && /1 free captured class every two weeks/.test(dlg.textContent)), "free: with the free captured class used, the recorder opens the Pro sheet, saying when the next one comes");
     await free.evaluate(() => dlg.close());
     ok(/See Studyboard Pro/.test(await free.evaluate(() => window.__sbProStudy.email.box())), "free: Email to Studyboard points to Pro");

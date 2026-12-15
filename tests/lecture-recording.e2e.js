@@ -127,7 +127,7 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], sett
     const page = await ctx.newPage(), errs = [];
     page.on("pageerror", e => errs.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
     await page.goto(base); await page.waitForTimeout(900);
-    const open = () => page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-open"; b.dataset.course = "c1"; document.body.appendChild(b); b.click(); b.remove(); });
+    const open = () => page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-open"; b.dataset.go = "rec"; b.dataset.course = "c1"; document.body.appendChild(b); b.click(); b.remove(); });
     const R = () => page.evaluate(() => { const R = window.__sbProStudy.rec(); return R ? {view: R.view, captions: !!R.captions, fail: !!R.capFail, pieces: R.pieces.map(p => p.t), mr: R.mr && R.mr.state, dur: R.dur || 0} : null; });
 
     /* 1. Twenty seconds with captions: five speech sessions, each ended by a network error */
@@ -173,7 +173,7 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], sett
       const p3 = await c3.newPage(), e3 = []; p3.on("pageerror", e => e3.push(e.message));
       await p3.goto(base); await p3.waitForTimeout(900);
       await p3.evaluate(() => Object.assign(window.__sbProStudy.lecture.capTurn, {soft: 3000, hard: 6000, quiet: 700}));
-      await p3.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-open"; b.dataset.course = "c1"; document.body.appendChild(b); b.click(); b.remove(); });
+      await p3.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-open"; b.dataset.go = "rec"; b.dataset.course = "c1"; document.body.appendChild(b); b.click(); b.remove(); });
       await p3.waitForSelector('[data-act="lec-start"]', {timeout: 8000}); await p3.check("#lecCap"); await p3.click('[data-act="lec-start"]');
       await p3.waitForTimeout(16000);
       const S = await p3.evaluate(() => window.__SR), kept = await p3.evaluate(() => window.__sbProStudy.rec().pieces.map(p => p.s).join(" "));
@@ -197,7 +197,7 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], sett
       await c5.addInitScript(fakeChrome, o);
       const p5 = await c5.newPage(), e5 = []; p5.on("pageerror", e => e5.push(e.message));
       await p5.goto(base); await p5.waitForTimeout(900);
-      const openRec = async () => { await p5.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-open"; b.dataset.course = "c1"; document.body.appendChild(b); b.click(); b.remove(); }); await p5.waitForSelector('[data-act="lec-start"]', {timeout: 8000}); };
+      const openRec = async () => { await p5.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-open"; b.dataset.go = "rec"; b.dataset.course = "c1"; document.body.appendChild(b); b.click(); b.remove(); }); await p5.waitForSelector('[data-act="lec-start"]', {timeout: 8000}); };
       await openRec(); await p5.check("#lecCap"); await p5.click('[data-act="lec-start"]');
       await p5.waitForTimeout(secs * 1000);
       const out = await p5.evaluate(() => { const R = window.__sbProStudy.rec(); return {S: window.__SR, captions: !!R.captions, clash: R.capClash || "", pieces: R.pieces.length, toast: (document.querySelector("#toastMsg") || {}).textContent || "", flag: localStorage.getItem("studyboard:capClash")}; });
@@ -236,7 +236,7 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], sett
       await c6.addInitScript(fakeTrackSR);
       const p6 = await c6.newPage(), e6 = []; p6.on("pageerror", e => e6.push(e.message));
       await p6.goto(base); await p6.waitForTimeout(900);
-      const open6 = async () => { await p6.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-open"; b.dataset.course = "c1"; document.body.appendChild(b); b.click(); b.remove(); }); await p6.waitForSelector('[data-act="lec-start"]', {timeout: 8000}); };
+      const open6 = async () => { await p6.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-open"; b.dataset.go = "rec"; b.dataset.course = "c1"; document.body.appendChild(b); b.click(); b.remove(); }); await p6.waitForSelector('[data-act="lec-start"]', {timeout: 8000}); };
       await open6(); await p6.check("#lecCap"); await p6.click('[data-act="lec-start"]'); await p6.waitForTimeout(2500);
       const m6 = await p6.evaluate(() => { const R = window.__sbProStudy.rec(), t = R.stream.getAudioTracks()[0]; return {asked: window.__asked[0].audio, ch: t.getSettings().channelCount, bits: R.mr.audioBitsPerSecond, raw: t.id, cap: R.capIn && R.capIn.id, got: window.__SR.got, via: !!(R.sr && R.sr.viaTrack)}; });
       ok(m6.asked.echoCancellation === false && m6.asked.noiseSuppression === false && m6.asked.autoGainControl === false && m6.asked.voiceIsolation === false && m6.asked.channelCount.exact === 1 && m6.bits === (m6.ch > 1 ? 64000 : 48000), "the microphone is asked for in one channel with no voice-call clean-up or voice isolation (opened in " + m6.ch + ", recorded at " + m6.bits + " bit/s): " + JSON.stringify(m6.asked));
@@ -267,7 +267,7 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], sett
       await c7.addInitScript(seed => { window.__SB_TEST = true; if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); } }, SEED);
       const p7 = await c7.newPage(), e7 = []; p7.on("pageerror", e => e7.push(e.message));
       await p7.goto(base); await p7.waitForTimeout(900);
-      await p7.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-open"; b.dataset.course = "c1"; document.body.appendChild(b); b.click(); b.remove(); });
+      await p7.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-open"; b.dataset.go = "rec"; b.dataset.course = "c1"; document.body.appendChild(b); b.click(); b.remove(); });
       await p7.waitForSelector('[data-act="lec-start"]', {timeout: 8000});
       if (await p7.isChecked("#lecCap").catch(() => false)) await p7.uncheck("#lecCap");
       await p7.click('[data-act="lec-start"]'); await p7.waitForTimeout(1500);

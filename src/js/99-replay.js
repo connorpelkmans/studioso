@@ -1050,6 +1050,11 @@ var SBREPLAY = null;
     const pl = placeNote(cid);
     return normNote(Object.assign({id: uid(), text, color: "blue", x: pl.x, y: pl.y, z: pl.z, rot: 0, courseId: cid || "", board: pl.board, created: Date.now(), rp: {f: fid, k}}, ln && ln.doc ? {doc: String(ln.doc).slice(0, 300000)} : {}));
   }
+  // a notes page written without a recording (Lecture Capture, Take Notes): a note like any other, that opens as its page
+  function pageNote(cid, S){
+    const title = String(S.title || "Notes").trim() || "Notes", text = [title].concat((S.lines || []).map(l => l.s)).join("\n").slice(0, 8000), pl = placeNote(cid);
+    return normNote({id: uid(), text, color: "blue", x: pl.x, y: pl.y, z: pl.z, rot: 0, courseId: cid || "", board: pl.board, created: Date.now(), doc: String(S.html || "").slice(0, 300000)});
+  }
   // a recording that becomes a class's: its typed notes go with it
   hook("changed", changes => {
     if (!Array.isArray(changes)) return;
@@ -1336,7 +1341,7 @@ var SBREPLAY = null;
 
   SBREPLAY = window.SBREPLAY = {
     anchors: (text, pieces, live) => { try { return R.anchorsFor(text, pieces, {live: !!live}); } catch (e) { return []; } },
-    typedNote, recNotesHtml, recNotesWire, trackLines, dockHtml, mainHtml, rowBtn, extraItems, docHtml, drawItem, cardHtml, hasAudio,
+    typedNote, pageNote, recNotesHtml, recNotesWire, trackLines, dockHtml, mainHtml, rowBtn, extraItems, docHtml, drawItem, cardHtml, hasAudio,
     readerBar, readerPage, slideMap, cleanAt: R.cleanAt,
     prime: fid => { const f = state.files[fid]; if (hasAudio(f) && PL.fid !== fid && !PL.loading && !(PL.a && !PL.a.paused)) load(fid); },
     timeOf, seek, paint, stop: stopAll, state: () => ({fid: PL.fid, playing: playing(PL.fid), now: nowOf(PL.fid), clipEnd: PL.clipEnd})

@@ -416,7 +416,7 @@ var SBINK = null;
     if (box) box.classList.toggle("ink-on", ses.active);
     if (btn) btn.setAttribute("aria-pressed", String(ses.active));
     let el = document.getElementById("inkBar");
-    if (ses.active && !el) { const b = dlg.querySelector(".pdr-bar"); if (b) { el = document.createElement("div"); el.id = "inkBar"; el.className = "ink-bar"; el.setAttribute("role", "toolbar"); el.setAttribute("aria-label", "Pen tools"); b.after(el); } }
+    if (ses.active && !el) { const b = dlg.querySelector(".pdr-bar"); if (b) { el = document.createElement("div"); el.id = "inkBar"; el.className = "ink-bar"; el.setAttribute("role", "toolbar"); el.setAttribute("aria-label", "Pen tools"); (dlg.querySelector("#pdrAnnoSub") || b).after(el); } }
     if (!ses.active && el) el.remove();
     if (ses.active) { try { window.getSelection().removeAllRanges(); } catch (e) {} const pop = dlg.querySelector(".pdr-pop"); if (pop) pop.remove(); }
     const R = P.reader(); if (R && R.pages) R.pages.forEach(pg => { if (pg.done && !pg.el.querySelector(".ink-layer")) readerPage(pg.n, pg.el); });

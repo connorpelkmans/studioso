@@ -61,7 +61,7 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; await page.waitFor
   ok(await page.locator(`.cls-row.is-today[data-key="${TODAYKEY}"]`).count() === 1 && await page.locator(".cls-week.is-now").count() === 1, "today's class and this week are marked");
   ok(!(await page.locator(".lec-tab").count()), "a recording that belongs to a class isn't listed again under Other Recordings");
   ok(await page.locator('[data-act="course-tab"][data-id="lectures"]').textContent() === "Classes", "the tab is called Classes");
-  ok(await page.locator('.cls-cap .btn.primary:has-text("Record This Class")').count() === 1 && await page.locator('.cls-cap [data-act="lec-photos"]:has-text("Add Photos")').count() === 1 && await page.locator('.cls-cap [data-act="lec-slides"]:has-text("Add Slides or Notes")').count() === 1, "next to Record This Class: Add Photos and Add Slides or Notes");
+  ok(await page.locator('.cls-cap .btn.primary:has-text("Lecture Capture")').count() === 1 && await page.locator('.cls-cap [data-act="lec-photos"]:has-text("Add Photos")').count() === 1 && await page.locator('.cls-cap [data-act="lec-slides"]:has-text("Add Slides or Notes")').count() === 1, "next to Record This Class: Add Photos and Add Slides or Notes");
   ok(await page.evaluate(() => { const w = document.querySelector(".cls-week"); return !!w && w.classList.contains("is-now"); }), "this week comes first, then earlier weeks");
   ok(await page.locator(".cls-fold").count() >= 1 && await page.locator(".cls-fold:not([open])").count() >= 1, "older weeks fold away");
   await page.click('.cls-kinds [data-k="Lab"]'); await page.waitForTimeout(150);

@@ -47,9 +47,16 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [S1], se
     ok(!/script|onerror|onclick|onload|javascript|iframe|position|evil/i.test(cl) && /<h1>T<\/h1>/.test(cl) && /href="https:\/\/ok\.example"/.test(cl) && /data-file="F1"/.test(cl) && /color:#c00/.test(cl), "a page is cleaned as it comes in: " + cl);
 
     if (process.env.DBG) console.log("ERRS after clean", errs.length);
+    /* Lecture Capture: three ways in */
+    const capture = () => page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-open"; b.dataset.course = "c1"; document.body.appendChild(b); b.click(); b.remove(); });
+    await capture(); await page.waitForSelector(".lcap-sheet .lcap-opt", {timeout: 8000});
+    const opts = await page.$$eval(".lcap-sheet .lcap-opt b", bs => bs.map(b => b.textContent));
+    ok(opts.join("|") === "Record Lecture|Take Notes|Record and Take Notes" && /Lecture Capture/.test(await page.textContent(".lcap-sheet .sheet-head")), "Lecture Capture offers " + opts.join(", "));
+    await page.waitForTimeout(300); await shot("lc-1-choose");
     /* The recorder: Take Notes at the bottom, with its two ways */
-    await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-open"; b.dataset.course = "c1"; document.body.appendChild(b); b.click(); b.remove(); });
+    await page.click('[data-act="lcap-rec"]');
     await page.waitForSelector('[data-act="lec-start"]', {timeout: 8000});
+    ok(await page.locator(".lec-how").count() === 0, "Record Lecture goes straight to the recorder, with no notes question");
     if (await page.isChecked("#lecCap").catch(() => false)) await page.uncheck("#lecCap");
     await page.click('[data-act="lec-start"]'); await page.waitForSelector('.lec-foot [data-act="lec-tn"]', {timeout: 8000});
     ok(/Take Notes/.test(await page.textContent('.lec-foot [data-act="lec-tn"]')), "recording: a Take Notes button at the bottom");
@@ -110,12 +117,23 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [S1], se
     await page.waitForTimeout(300);
     const strokes = await page.evaluate(() => { const s = window.__sbInk.session(); return s && s.store ? s.store.list().length : -1; });
     ok(strokes >= 1, "writing on a slide with the pen: " + strokes + " stroke");
+    // like a presentation: the one slide, arrows either side, the slides in a strip below with this one marked
+    const deck = () => page.evaluate(() => ({shown: [...document.querySelectorAll(".pdr-page")].filter(p => p.offsetParent).map(p => p.dataset.p), thumbs: document.querySelectorAll("#pdrStrip .pdr-th").length,
+      cur: (document.querySelector('#pdrStrip .pdr-th[aria-current="true"]') || {dataset: {}}).dataset.id, left: document.querySelector(".pdr-arr-l").disabled, right: document.querySelector(".pdr-arr-r").disabled,
+      drawn: document.querySelectorAll("#pdrStrip .pdr-th canvas").length}));
+    await page.waitForTimeout(600);
+    let D = await deck();
+    ok(D.shown.join() === "1" && D.thumbs === 3 && D.cur === "1" && D.left && !D.right && D.drawn === 3, "the slides show one at a time, with a strip of all three below: " + JSON.stringify(D));
     await page.fill("#pdrSn", "Osmosis demo: red blood cells"); await page.waitForTimeout(300);
-    await page.evaluate(() => window.SBPRO.readerGo(2)); await page.waitForTimeout(3600);
+    await page.click(".pdr-arr-r"); await page.waitForTimeout(3600);
+    D = await deck();
+    ok(D.shown.join() === "2" && D.cur === "2" && !D.left, "the arrow on the right goes to the next slide: " + JSON.stringify(D));
     ok(await page.inputValue("#pdrSn") === "" && await page.textContent("#pdrSnN") === "2", "turning the page, the note box is that slide's");
     await page.fill("#pdrSn", "carrier proteins are specific");
-    await page.evaluate(() => window.SBPRO.readerGo(3)); await page.waitForTimeout(1200);
-    await page.evaluate(() => window.SBPRO.readerGo(1)); await page.waitForTimeout(400);
+    await page.click('#pdrStrip [data-id="3"]'); await page.waitForTimeout(1200);
+    D = await deck();
+    ok(D.shown.join() === "3" && D.cur === "3" && D.right, "a slide in the strip goes to it: " + JSON.stringify(D));
+    await page.keyboard.press("Home"); await page.waitForTimeout(200); await page.click('#pdrStrip [data-id="1"]'); await page.waitForTimeout(400);
     ok(await page.inputValue("#pdrSn") === "Osmosis demo: red blood cells", "back on slide 1, its note is there");
     await shot("tn-3-slides");
     await page.click('[data-act="lec-tn-back"]'); await page.waitForSelector(".lec-body .lec-tncards", {timeout: 4000});
@@ -147,7 +165,62 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [S1], se
     ok(await page.evaluate(id => /Membranes and Transport/.test(window.__sbProStudy.state().notes[id].doc) && /Membranes and Transport/.test(window.__sbProStudy.state().notes[id].text), sv.note.id), "edits to it are saved to the note");
     await page.click('[data-act="ln-done"]');
 
-    /* The slides now match the lecture: inside the stretch followed, the turned pages */
+    /* Lecture Capture, Take Notes: no recording */
+    await page.waitForTimeout(400);
+    await capture(); await page.waitForSelector('[data-act="lcap-notes"]', {timeout: 4000}); await page.click('[data-act="lcap-notes"]');
+    const how = await page.$$eval(".lcap-sheet .lcap-opt b", bs => bs.map(b => b.textContent));
+    ok(how.join("|") === "Write New Notes|Write on Slides", "Take Notes offers " + how.join(" and "));
+    const nNotes = () => page.evaluate(() => Object.keys(window.__sbProStudy.state().notes).length), before = await nNotes();
+    await page.click('[data-act="lcap-page"]'); await page.waitForSelector(".ln-sheet #lnDoc", {timeout: 4000}); await page.waitForTimeout(800);
+    ok(await page.locator(".ln-rec").count() === 0 && await nNotes() === before && /^BIO101 Notes/.test(await page.inputValue("#lnTitle")), "Write New Notes opens a page with no recording, and makes no note till something is written");
+    await page.click("#lnDoc"); await page.keyboard.type("Kidney nephron: filtration then reabsorption"); await page.waitForTimeout(1000);
+    const made = await page.evaluate(() => Object.values(window.__sbProStudy.state().notes).filter(n => /Kidney nephron/.test(n.text || "")).map(n => ({c: n.courseId, doc: !!n.doc, rp: !!n.rp})));
+    ok(made.length === 1 && made[0].c === "c1" && made[0].doc && !made[0].rp, "written on, it's a note in the course that opens as its page: " + JSON.stringify(made));
+    await page.click("#lnDoc"); await page.keyboard.type(" (cortex)"); await page.waitForTimeout(900);
+    ok(await page.evaluate(() => Object.values(window.__sbProStudy.state().notes).filter(n => /Kidney nephron/.test(n.text || "")).length) === 1, "and more writing goes to the same note");
+    await page.click('[data-act="ln-done"]'); await page.waitForTimeout(300);
+    await capture(); await page.waitForSelector('[data-act="lcap-notes"]'); await page.click('[data-act="lcap-notes"]'); await page.click('[data-act="lcap-slides"]');
+    ok(await page.locator('.lcap-sheet [data-act="lcap-open"][data-id="S1"]').count() === 1 && await page.locator('.lcap-sheet [data-act="lcap-up"]').count() === 1, "Write on Slides lists the course's slides, or uploads them");
+    await page.click('[data-act="lcap-back"]'); ok(await page.locator('[data-act="lcap-page"]').count() === 1, "Back goes back a step"); await page.click('[data-act="lcap-slides"]');
+    await page.click('[data-act="lcap-open"][data-id="S1"]'); await page.waitForSelector("#pdrStrip .pdr-th", {timeout: 6000}); await page.waitForTimeout(600);
+    D = await deck();
+    ok(D.thumbs === 3 && D.shown.length === 1 && await page.locator(".pdr-recbar").count() === 0, "the slides open like a presentation, with no recording bar: " + JSON.stringify(D));
+    await page.keyboard.press("ArrowRight"); await page.waitForTimeout(400); D = await deck();
+    ok(D.cur === String(Number(D.shown[0])) && D.shown.length === 1, "the arrow keys move between slides: " + JSON.stringify(D));
+    // one row of annotation tools: Read and Edit PDF together, without the tools a student doesn't use in a lecture
+    const anno = () => page.evaluate(() => { const vis = q => { const e = document.querySelector(q); return !!(e && e.offsetParent); };
+      return {tools: [...document.querySelectorAll('#pdrAnno [data-act="pdr-anno"]')].map(b => b.dataset.id), on: (document.querySelector('#pdrAnno [aria-pressed="true"]') || {dataset: {}}).dataset.id,
+        modes: vis(".pdr-bar .pdr-modes"), bar2: vis(".pdr-bar2"), ink: vis("#inkBar"), inkTools: vis('#inkBar [data-act="ink-tool"]'), pde: !!(window.SBPDE && SBPDE.active()), pdeBar: vis(".pde-bar"), pdeTools: vis(".pde-bar .pde-tools"),
+        save: vis(".pdr-save"), marks: vis(".pde-marks"), noting: !!window.SBPRO.reader().noting, cols: vis("#pdrAnnoSub .pdr-col")}; });
+    let A = await anno();
+    ok(A.tools.join() === "sel,pen,hl,erase,cm,add,mark,eq,pic" && !A.modes && !A.bar2, "one row of tools, with Equation and no Sign or Read / Edit switch: " + JSON.stringify(A));
+    ok(A.on === "sel" && A.cols, "Highlight Text is on to start, with its colours: " + JSON.stringify(A));
+    await page.click('#pdrAnno [data-id="pen"]'); await page.waitForTimeout(200); A = await anno();
+    ok(A.on === "pen" && A.ink && !A.inkTools && !A.pde, "Pen: its colours and sizes show under the row: " + JSON.stringify(A));
+    await page.click('#pdrAnno [data-id="add"]'); await page.waitForTimeout(300); A = await anno();
+    ok(A.on === "add" && A.pde && !A.ink && A.pdeBar && !A.pdeTools && !A.save, "Text turns Edit PDF on, with only its options showing: " + JSON.stringify(A));
+    await page.click('#pdrAnno [data-id="mark"]'); await page.waitForTimeout(200); A = await anno();
+    ok(A.on === "mark" && A.marks, "Shapes shows the shapes: " + JSON.stringify(A));
+    await page.click('#pdrAnno [data-id="cm"]'); await page.waitForTimeout(200); A = await anno();
+    ok(A.on === "cm" && !A.pde && A.noting && !A.pdeBar, "Comment turns Edit PDF off: " + JSON.stringify(A));
+    await page.click('#pdrAnno [data-id="hl"]'); await page.waitForTimeout(200); A = await anno();
+    ok(A.on === "hl" && A.ink && !A.noting && await page.evaluate(() => document.querySelector('#inkBar [data-act="ink-tool"][data-id="hl"]').getAttribute("aria-pressed")) === "true", "Highlighter is the pen's highlighter: " + JSON.stringify(A));
+    await shot("lc-4-tools");
+    await page.click('#pdrAnno [data-id="sel"]'); await page.waitForTimeout(200); A = await anno();
+    ok(A.on === "sel" && !A.ink && !A.pde && !A.noting, "Highlight Text turns the rest off: " + JSON.stringify(A));
+    await page.evaluate(() => window.__sbProStudy.dlg().close()); await page.waitForTimeout(300);
+    /* Record and Take Notes: the recorder asks how, and opens that as it starts */
+    await capture(); await page.waitForSelector('[data-act="lcap-both"]'); await page.click('[data-act="lcap-both"]');
+    await page.waitForSelector(".lec-how", {timeout: 4000});
+    ok(await page.isChecked('input[name="lecHow"][value="page"]'), "Record and Take Notes asks how, Write New Notes first");
+    await page.check('input[name="lecHow"][value="slides"]'); await page.waitForTimeout(200); await shot("lc-2-both");
+    if (await page.isChecked("#lecCap").catch(() => false)) await page.uncheck("#lecCap");
+    await page.click('[data-act="lec-start"]'); await page.waitForSelector('.lec-tn-pop:not([hidden]) [data-act="lec-tn-open"]', {timeout: 8000});
+    ok(true, "as recording starts, it asks which slides");
+    await page.click('[data-act="lec-tn-open"][data-id="S1"]'); await page.waitForSelector(".pdr-recbar", {timeout: 6000}); await page.waitForTimeout(800); await shot("lc-3-deck");
+    ok(await page.getAttribute('#pdrAnno [data-id="pen"]', "aria-pressed") === "true", "recording, the slides open with Pen on in the row");
+    await page.click('[data-act="lec-tn-back"]'); await page.waitForSelector('[data-act="lec-discard"]'); await page.click('[data-act="lec-discard"]');
+    await page.waitForSelector("#askDlg[open]", {timeout: 4000}).then(() => page.click("#askYes")).catch(() => {}); await page.waitForTimeout(400);
     await page.waitForTimeout(400);
     ok(!errs.length, "no page errors: " + errs.map(e => e.slice(0, 200)).join(" | "));
 

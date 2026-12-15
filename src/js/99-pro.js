@@ -3514,17 +3514,23 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     close();
     // Write on Slides (Take Notes while recording): the pen on every device, and the recording's bar under the pages
     const slides = !!(o && o.slides && window.SBLEC && SBLEC.live());
-    if (slides && window.SBINK && SBINK.allow) SBINK.allow(true);
+    // Write on Slides (recording or not) shows them like a presentation: one slide fitted whole, arrows either side, the slides in a
+    // strip below it
+    const deck = slides || !!(o && o.deck);
+    // the pen on slides: while recording (free too), and on Write on Slides with Pro
+    const penOk = slides || (deck && !free);
+    if (penOk && window.SBINK && SBINK.allow) SBINK.allow(true);
     const rev = curRev(f), ofc = isOffice(f), PDE = ofc ? null : window.SBPDE;
     // the free plan can edit one PDF a term (SBPDE.freeEdit): "open" when this one used one (Edit and Download are drawn), "left" when it can
     const edit = free && PDE && PDE.freeEdit ? PDE.freeEdit(fid) : "", lite = free && edit !== "open";
     const freeNote = edit === "left" && typeof PLAN !== "undefined" && PLAN ? PLAN.freeLabel("pdfedit") : "";
-    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: 1, side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free, task: taskFor(f, o && o.task), tv: o && o.pageView ? false : null, slides};
+    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: 1, side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free, task: taskFor(f, o && o.task), tv: deck || (o && o.pageView) ? false : null, slides, deck, penOk};
+    if (deck) R.fitMode = "page";
     { const t = R.task && state.tasks[R.task], tr = readOn(t, fid); R.cur = Math.max(1, page || lastPage(rev.assetId) || (tr ? Math.round(Number(tr.last) || Number(tr.p)) : 0) || 1); }
     const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`;
     // on a phone the second row is the reading tools (Read Aloud, Find, Comment, Pen), so Highlights sits with the page number and More
     const hlTop = !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
-    openSheet(`<div class="sheet pdr-sheet" data-mode="read"${free ? ` data-free="1"` : ""}${ofc ? ` data-office="1"` : ""}>${head(f.name)}
+    openSheet(`<div class="sheet pdr-sheet${deck ? " pdr-deck" : ""}" data-mode="read"${free ? ` data-free="1"` : ""}${ofc ? ` data-office="1"` : ""}>${head(f.name)}
       <div class="pdr-bar" role="toolbar" aria-label="Reader">
         <span class="pdr-nav"><button type="button" class="icon-btn" data-act="pdr-go" data-id="-1" aria-label="Previous page">${ico('<path d="M15 6l-6 6 6 6"/>')}</button>
           <label class="pdr-pg"><span class="sr">Page</span><input type="text" inputmode="numeric" id="pdrPg" value="${R.cur}" aria-label="Page"></label><span class="mini" id="pdrOf">of …</span>
@@ -3535,6 +3541,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         <span class="spacer"></span>
         ${PDE && PDE.readerAi ? PDE.readerAi(free) : ""}<span class="pdr-out">${hlTop ? hlBtn : ""}${PDE && PDE.dlBtns ? PDE.dlBtns(lite, f) : `<a class="btn small" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download</a>`}<span id="pdrSaveSlot" class="pdr-saveslot"></span></span>
       </div>
+      ${deck ? annoHtml() : ""}
       <div class="pdr-bar2" role="toolbar" aria-label="Reading tools">
         <span class="pdr-g-read">${ofc ? "" : `<button type="button" class="btn small pdr-tvbtn" data-act="pdr-tv" id="pdrTvBtn" aria-pressed="false">${ico('<path d="M4 6h16M4 10h16M4 14h10M4 18h12"/>')}<span class="pde-lbl">Text View</span></button>`}${PDE && PDE.readerTools ? PDE.readerTools(free) : ""}</span>
         <span class="pdr-g-mark"><span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span>
@@ -3544,7 +3551,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       </div>
       ${free || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
       ${!window.SBREPLAY || !SBREPLAY.readerBar ? "" : SBREPLAY.readerBar(fid)}
-      <div class="pdr-main"><div class="pdr-pages" id="pdrPages" tabindex="0" aria-label="Pages"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span> Opening ${esc(f.name)}…</p></div><aside class="pdr-side" id="pdrSide" hidden></aside></div>
+      <div class="pdr-main"><div class="pdr-pages" id="pdrPages" tabindex="0" aria-label="Pages"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span> Opening ${esc(f.name)}…</p></div><aside class="pdr-side" id="pdrSide" hidden></aside>${deck ? `<button type="button" class="pdr-arr pdr-arr-l" data-act="pdr-go" data-id="-1" aria-label="Previous slide" disabled>${ico('<path d="M15 6l-6 6 6 6"/>')}</button><button type="button" class="pdr-arr pdr-arr-r" data-act="pdr-go" data-id="1" aria-label="Next slide">${ico('<path d="M9 6l6 6-6 6"/>')}</button>` : ""}</div>
+      ${deck ? `<nav class="pdr-strip" id="pdrStrip" aria-label="Slides"></nav>` : ""}
       ${slides ? SBLEC.slidesBar(fid) : ""}
     </div>`);
     const my = R;
@@ -3553,7 +3561,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       if (ofc) {
         const doc = officeDoc(await OFFICE.render(bytes, rev.name || f.name));
         if (R !== my) { doc.destroy(); return; }
-        R.doc = doc; layout(); counts(); pageOn(); if (R.slides && window.SBLEC) SBLEC.slidesOn(R); return;
+        R.doc = doc; if (R.slides && window.SBLEC) SBLEC.follow(R.fid, true); layout(); counts(); pageOn(); if (R.slides && window.SBLEC) SBLEC.slidesOn(R); if (R.deck) annoInit(); return;
       }
       await loadPdfJs();
       let doc = null, pw = "";
@@ -3568,8 +3576,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         }
       }
       if (R !== my) { try { doc.destroy(); } catch (e) {} return; }
-      R.doc = doc; R.pw = !!pw; layout(); counts(); pageOn();
-      if (R.slides && window.SBLEC) SBLEC.slidesOn(R);
+      R.doc = doc; R.pw = !!pw; if (R.slides && window.SBLEC) SBLEC.follow(R.fid, true); layout(); counts(); pageOn();
+      if (R.slides && window.SBLEC) SBLEC.slidesOn(R); if (R.deck) annoInit();
     } catch (e) {
       if (R !== my) return;
       // the same short, specific messages as the plain viewer (01-notes officeView)
@@ -3595,9 +3603,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!R) return;
     try { taskSave(); } catch (e) {}
     if (window.SBINK) SBINK.readerClose();
-    if (R.slides) { if (window.SBLEC) SBLEC.slidesOff(R.fid); if (window.SBINK && SBINK.allow) SBINK.allow(false); }
+    if (R.slides && window.SBLEC) SBLEC.slidesOff(R.fid);
+    if (R.penOk && window.SBINK && SBINK.allow) SBINK.allow(false);
     if (window.SBPDE) SBPDE.readerClose();
     try { if (R.io) R.io.disconnect(); } catch (e) {}
+    try { if (R.thio) R.thio.disconnect(); if (R.annoMo) R.annoMo.disconnect(); } catch (e) {}
     try { if (R.doc) R.doc.destroy(); } catch (e) {}
     R = null;
   }
@@ -3622,7 +3632,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     // comes out at 7 or 8px), so on a phone the words are laid out again at a readable size, page by page (Page View is a tap away)
     if (R.tv == null) R.tv = !O && tvPref() !== "page" && matchMedia("(max-width:760px)").matches && tx && tx.fs > 0 && tx.fs * R.fit < 12;
     tvBtn();
-    box.classList.remove("pdr-tvbox");
+    box.classList.remove("pdr-tvbox"); box.classList.toggle("pdr-deckbox", !!R.deck);
     if (R.tv) { tvLayout(box, target); return; }
     const s = R.fit * R.zoom, w = Math.round(base.width * s), h = Math.round(base.height * s);
     const size = i => O ? `width:${Math.round(O.pages[i].w * s)}px;height:${Math.round(O.pages[i].h * s)}px` : `width:${w}px;height:${h}px`;
@@ -3636,7 +3646,108 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     R.io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) draw(Number(e.target.dataset.p)); }), {root: box, rootMargin: "900px 0px"});
     R.pages.forEach(p => R.io.observe(p.el));
     if (tx) box.scrollLeft = Math.max(0, (tx.l - 8) * s);
+    if (R.deck) { const h0 = box.clientHeight; strip(); if (box.clientHeight !== h0 && !R.refit) { R.refit = 1; layout(target); R.refit = 0; return; } }
     goTo(target, true);
+  }
+  /* Write on Slides: the slides in a strip under the one shown, each a small picture drawn as it comes into view, the one shown
+     marked; tapping one goes to it */
+  function strip(){
+    const el = $("#pdrStrip"); if (!el || !R || !R.doc) return;
+    const my = R, n = R.doc.numPages;
+    if (el.dataset.n !== String(n)) {
+      el.dataset.n = String(n);
+      el.innerHTML = Array.from({length: n}, (_, i) => `<button type="button" class="pdr-th" data-act="pdr-th" data-id="${i + 1}" aria-label="Slide ${i + 1}"><span class="pdr-th-im"></span><span class="pdr-th-n">${i + 1}</span></button>`).join("");
+      if (R.thio) R.thio.disconnect();
+      R.thio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { R.thio.unobserve(e.target); thumb(my, e.target); } }), {root: el, rootMargin: "0px 400px"});
+      el.querySelectorAll(".pdr-th").forEach(b => R.thio.observe(b));
+    }
+  }
+  async function thumb(my, b){
+    if (R !== my || !R.doc) return;
+    const n = Number(b.dataset.id), im = b.querySelector(".pdr-th-im"), H = matchMedia("(max-width:760px)").matches ? 48 : 64;
+    try {
+      if (R.doc.office) {
+        const op = R.doc.office.pages[n - 1], k = H / op.h;
+        im.style.width = Math.round(op.w * k) + "px";
+        im.innerHTML = `<div class="pdr-office" style="width:${op.w}px;height:${op.h}px;transform:scale(${k.toFixed(4)})">${op.html}</div>`;
+        return;
+      }
+      const page = await R.doc.getPage(n); if (R !== my) return;
+      const vp = page.getViewport({scale: H / page.getViewport({scale: 1}).height}), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cv = document.createElement("canvas"); cv.width = Math.floor(vp.width * dpr); cv.height = Math.floor(vp.height * dpr);
+      cv.style.width = Math.round(vp.width) + "px"; cv.style.height = Math.round(vp.height) + "px";
+      await page.render({canvasContext: cv.getContext("2d"), viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null}).promise;
+      if (R !== my) return; im.innerHTML = ""; im.style.width = ""; im.appendChild(cv);
+    } catch (e) {}
+  }
+  // Write on Slides: one row of the tools a student uses on slides in a lecture, Read and Edit PDF together (no Sign, White-Out,
+  // Edit Text and the rest). Each tool turns the others off: the pen (SBINK), text selection (highlight), comments, or Edit PDF's
+  // Add Text, Shapes, Equation and Picture (SBPDE, kept on the file and drawn again on reopen). Their options show in the row under it
+  const ANNO = [
+    ["sel", "Highlight Text", '<path d="M4 20h16"/><path d="M14.5 4.5l5 5L10 19H5v-5z"/>', "Select words on the slide to highlight them"],
+    ["pen", "Pen", '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>', "Write or draw on the slide"],
+    ["hl", "Highlighter", '<path d="M9 15l-4 4h6l2-2"/><path d="M9 15l8-8 3 3-8 8z"/>', "Draw a highlight anywhere"],
+    ["erase", "Eraser", '<path d="M8 20h12"/><path d="M4 15l9-9 6 6-7 7H8z"/>', "Rub out pen and highlighter strokes"],
+    ["cm", "Comment", '<path d="M5 5h14v10H10l-5 4z"/>', "Put a comment anywhere on the slide"],
+    ["add", "Text", '<path d="M5 6h14M12 6v13"/>', "Type anywhere on the slide"],
+    ["mark", "Shapes", '<path d="M4 12l4 4 8-9"/><rect x="14" y="13" width="7" height="7" rx="1"/>', "Ticks, crosses, boxes and arrows"],
+    ["eq", "Equation", '<path d="M18 5H7l5 7-5 7h11"/>', "Write maths: fractions, powers, roots, symbols"],
+    ["pic", "Picture", '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>', "Add a photo, like the whiteboard"]
+  ];
+  const ANNO_INK = ["pen", "hl", "erase"], ANNO_PDE = ["add", "mark", "eq", "pic"];
+  function annoList(){
+    const f = R && state.files[R.fid], pdf = !!(f && !isOffice(f));
+    return ANNO.filter(([k]) => ANNO_INK.includes(k) ? !!window.SBINK && SBINK.available() && (!R.free || R.slides) : ANNO_PDE.includes(k) ? pdf && !!window.SBPDE && (!R.free || !!(SBPDE.freeEdit && SBPDE.freeEdit(R.fid))) : k === "cm" ? !R.free : true);
+  }
+  function annoHtml(){
+    return `<div class="pdr-anno" id="pdrAnno" role="toolbar" aria-label="Annotate slides">${annoList().map(([k, name, path, tip]) => `<button type="button" class="pdr-at" data-act="pdr-anno" data-id="${k}" aria-pressed="${k === "sel"}" title="${esc(tip)}">${ico(path)}<span>${name}</span></button>`).join("")}</div>
+      <div class="pdr-anno-sub" id="pdrAnnoSub"></div>`;
+  }
+  // which tool is on, read from the modules themselves (a comment placed, or Edit PDF closing a panel, changes it)
+  function annoCur(){
+    if (window.SBPDE && SBPDE.active()) return R.annoT && ANNO_PDE.includes(R.annoT) ? R.annoT : "add";
+    const ink = $("#inkModeBtn"); if (ink && ink.getAttribute("aria-pressed") === "true") return ANNO_INK.includes(R.annoT) ? R.annoT : "pen";
+    return R.noting ? "cm" : "sel";
+  }
+  function annoSync(){
+    if (!R || !R.deck) return;
+    const cur = annoCur();
+    dlg.querySelectorAll('#pdrAnno [data-act="pdr-anno"]').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === cur)));
+    const sub = $("#pdrAnnoSub"); if (!sub) return;
+    sub.innerHTML = cur === "sel" ? `<span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span><span class="mini">Select words on the slide to highlight, underline or comment on them.</span>`
+      : cur === "cm" ? `<span class="mini">Tap the slide where the comment goes.</span>` : "";
+    sub.hidden = !sub.innerHTML;
+  }
+  function annoGo(id, el){
+    const ink = on => { const b = $("#inkModeBtn"), is = b && b.getAttribute("aria-pressed") === "true"; if (window.SBINK && is !== on) SBINK.mode(on); };
+    const pdeOff = () => { if (window.SBPDE && SBPDE.active()) SBPDE.setOn(false); R.mode = "read"; const sh = dlg.querySelector(".pdr-sheet"); if (sh) sh.dataset.mode = "read"; };
+    hidePop();
+    if (ANNO_INK.includes(id)) { pdeOff(); setNoting(false); R.annoT = id; ink(true); fire("act", "ink-tool", el, id); }
+    else if (ANNO_PDE.includes(id)) {
+      setNoting(false); ink(false);
+      if (!SBPDE.active()) fire("act", "pde-mode", el);
+      // the free plan may ask first (its one free PDF a term): the tool waits for the answer
+      if (!SBPDE.active()) { annoSync(); return; }
+      R.annoT = id; fire("act", "pde-tool", el, id);
+    }
+    else { pdeOff(); ink(false); R.annoT = id; setNoting(id === "cm"); }
+    annoSync();
+  }
+  // the pen and Edit PDF can be turned on and off from elsewhere (the recording turns the pen on): the row follows their buttons
+  function annoInit(){
+    if (!R || !R.deck) return;
+    const my = R, mo = new MutationObserver(() => { if (R === my) annoSync(); else mo.disconnect(); });
+    ["#inkModeBtn", "#pdeBtn"].forEach(q => { const b = $(q); if (b) mo.observe(b, {attributes: true, attributeFilter: ["aria-pressed"]}); });
+    R.annoMo = mo; annoSync();
+  }
+  function deckOn(n){
+    R.pages.forEach(p => p.el.classList.toggle("on", p.n === n));
+    const a = dlg.querySelector(".pdr-arr-l"), b = dlg.querySelector(".pdr-arr-r");
+    if (a) a.disabled = n <= 1; if (b) b.disabled = n >= R.doc.numPages;
+    const st = $("#pdrStrip"); if (!st) return;
+    st.querySelectorAll(".pdr-th").forEach(t => { const on = Number(t.dataset.id) === n; t.classList.toggle("on", on); if (on) t.setAttribute("aria-current", "true"); else t.removeAttribute("aria-current"); });
+    const cur = st.querySelector(".pdr-th.on");
+    if (cur) { const l = cur.offsetLeft - (st.clientWidth - cur.offsetWidth) / 2; st.scrollTo({left: Math.max(0, l), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); }
   }
   // How far across the first page its text reaches (in its own units), when it leaves real margins; worked out once a file
   async function textSpan(pg, vp){
@@ -3883,6 +3994,13 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!R || !R.doc) return;
     n = Math.max(1, Math.min(R.doc.numPages, Math.round(Number(n) || 1)));
     const pg = R.pages[n - 1], box = $("#pdrPages"); if (!pg || !box) return;
+    if (R.deck) {
+      deckOn(n); box.scrollTo({top: 0, left: 0});
+      R.cur = n; const inp = $("#pdrPg"); if (inp) inp.value = String(n);
+      keepPage(R.rev, n); taskSeen(); pageOn();
+      draw(n); if (n < R.doc.numPages) draw(n + 1);
+      return;
+    }
     // a sheet's name above it (.pdr-tab) stays in view
     const tabEl = pg.el.previousElementSibling, top = (tabEl && tabEl.classList.contains("pdr-tab") ? tabEl : pg.el).offsetTop - 12; box.scrollTo({top, behavior: instant || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
     R.going = {top, until: Date.now() + 1200};   // while the scroll travels there, the page number stays on where it's going
@@ -3897,7 +4015,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     try { if (window.SBLEC && SBLEC.turn) SBLEC.turn(R.fid, R.cur); } catch (e) {}
   }
   function trackPage(){
-    const box = $("#pdrPages"); if (!box || !R || !R.pages.length) return;
+    const box = $("#pdrPages"); if (!box || !R || !R.pages.length || R.deck) return;
     if (R.going) { if (Math.abs(box.scrollTop - R.going.top) > 3 && Date.now() < R.going.until && box.scrollTop < box.scrollHeight - box.clientHeight - 2) return; R.going = null; }
     const top = box.scrollTop + box.clientHeight * 0.3;
     let cur = 1; for (const p of R.pages) { if (p.el.offsetTop <= top) cur = p.n; else break; }
@@ -4002,7 +4120,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (h.m === "n" && !text) { saveHl(mine().filter(x => x.id !== id)); paint(h.p); counts(); hidePop(); if (R.side) side(); return; }
     saveHl(mine().map(x => x.id === id ? Object.assign({}, x, {cm: text}) : x), text ? "Comment saved" : null); paint(h.p); hidePop(); if (R.side) side();
   }
-  function setNoting(on){ if (!R) return; R.noting = !!on; const b = $("#pdrCmBtn"); if (b) b.setAttribute("aria-pressed", String(!!on)); const box = $("#pdrPages"); if (box) box.classList.toggle("pdr-noting", !!on); if (on) toast("Tap where the comment goes"); }
+  function setNoting(on){ if (!R) return; R.noting = !!on; const b = $("#pdrCmBtn"); if (b) b.setAttribute("aria-pressed", String(!!on)); const box = $("#pdrPages"); if (box) box.classList.toggle("pdr-noting", !!on); if (on && !R.deck) toast("Tap where the comment goes"); annoSync(); }
   document.addEventListener("submit", e => { const f = e.target.closest && e.target.closest(".pdr-cmf"); if (!f || !R) return; e.preventDefault(); cmSave(f.dataset.cm, f.querySelector("textarea").value); });
   document.addEventListener("keydown", e => { if (R && e.target && e.target.id === "pdrCm" && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.target.closest("form").requestSubmit(); } });
 
@@ -4246,9 +4364,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const byId = x => mine().find(h => h.id === x);
     switch (act) {
       case "pdr-go": goTo(R.cur + (Number(id) || 1)); break;
+      case "pdr-th": goTo(Number(id)); break;
+      case "pdr-anno": annoGo(id, el); break;
       case "pdr-zoom": zoomBy(Number(id) || 1); break;
       case "pdr-fit": { R.fitMode = R.fitMode === "page" ? "width" : "page"; R.zoom = 1; try { localStorage.setItem(FIT_KEY, R.fitMode); } catch (e) {} el.setAttribute("aria-pressed", String(R.fitMode === "page")); layout(R.cur); break; }
-      case "pdr-color": R.color = id; state.settings = Object.assign({}, state.settings, {hlColor: id}); saveSettings(); dlg.querySelectorAll('.pdr-bar .pdr-col').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === id))); break;
+      case "pdr-color": R.color = id; state.settings = Object.assign({}, state.settings, {hlColor: id}); saveSettings(); dlg.querySelectorAll('.pdr-bar .pdr-col, #pdrAnnoSub .pdr-col').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === id))); break;
       case "pdr-hl-add": { const h = addFromSel(id); wsOffer(h); break; }
       case "pdr-mk-add": addFromSel(R.color, {m: id}); break;
       case "pdr-sel-cm": { const h = addFromSel(R.color); if (h) cmEdit(h.id); break; }
@@ -4970,14 +5090,74 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     return day.find(x => m >= tm(x.start) - 15 && m <= tm(x.end || x.start) + 90) || (day.length === 1 ? day[0] : null); } catch (e) { return null; } };
   const titleFor = cid => { const c = courseOf(cid), x = classNow(c); return `${c ? (c.code || c.name) + " " : ""}${x ? x.title : "Lecture"}, ${fmtShort(todayISO())}`; };
   const LEC_WHY = "Capture This Class: record a class, or add photos or slides, then get a summary, study notes, cards and exam prep from it. Pro captures every class.";
-  function open(cidIn){
+  /* Lecture Capture (every Record button): three ways in, said plainly. Record Lecture (the recorder), Take Notes (a notes page or
+     the slides to write on, with nothing recorded), or Record and Take Notes (the recorder, then the notes chosen, timed to it) */
+  let LC = null;
+  function lectureCapture(cidIn){
+    if (REC && REC.view !== "setup") { sheet(); return; }
+    const fixed = !!(cidIn && courseOf(cidIn));
+    LC = {cid: fixed ? cidIn : courseNow() || "", fixed, step: "pick"};
+    openSheet(`<div class="sheet lcap-sheet">${head("Lecture Capture")}<div class="sheet-body lcap-body"></div><div class="sheet-foot lcap-foot"></div></div>`);
+    lcDraw();
+  }
+  const LC_IC = {mic: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+    both: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="5" height="9" rx="2.5"/><path d="M1.5 10a4 4 0 0 0 8 0M5.5 14v3"/><path d="M12 5h6l3 3v13h-9z"/><path d="M15 12h3M15 16h3"/></svg>'};
+  function lcDraw(){
+    const b = dlg.querySelector(".lcap-body"), f = dlg.querySelector(".lcap-foot"); if (!b || !f || !LC) return;
+    const fc = LC.fixed && courseOf(LC.cid), recOk = canRecord() && !inPreview();
+    const course = fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b></p>` : `<label class="f">Course<select id="lcCourse"><option value="">No course</option>${coursesArr().map(c => `<option value="${esc(c.id)}"${c.id === LC.cid ? " selected" : ""}>${esc(courseLabel(c))}</option>`).join("")}</select></label>`;
+    const opt = (act, ic, title, text, off) => `<button type="button" class="lcap-opt" data-act="${act}"${off ? " disabled" : ""}><span class="lcap-ic">${ic}</span><span class="lcap-tx"><b>${title}</b><span class="mini">${text}</span></span><svg class="lcap-go" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
+    const back = `<button type="button" class="btn" data-act="lcap-back">Back</button>`;
+    if (LC.step === "pick") {
+      b.innerHTML = `${course}<p class="lcap-q">What would you like to do?</p><div class="lcap-opts">
+        ${opt("lcap-rec", LC_IC.mic, "Record Lecture", "Record the class with live captions. When you stop, you get the transcript, a summary and study notes.", !recOk)}
+        ${opt("lcap-notes", TN_IC.page, "Take Notes", "Write notes on a blank page or on the lecture slides, without recording.")}
+        ${opt("lcap-both", LC_IC.both, "Record and Take Notes", "Record the class and write notes as it goes. Each note, and each slide you turn to, is matched to its moment in the recording.", !recOk)}
+        </div>${recOk ? "" : `<p class="mini lcap-note">This browser can't record audio, so only Take Notes is here.</p>`}`;
+      f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>`;
+    } else if (LC.step === "notes") {
+      b.innerHTML = `${course}<p class="lcap-q">How would you like to take notes?</p><div class="lcap-opts">
+        ${opt("lcap-page", TN_IC.page, "Write New Notes", "A blank page with headings, lists, checklists, tables, callouts, drawings and photos of the board.")}
+        ${opt("lcap-slides", TN_IC.slides, "Write on Slides", "Open the lecture slides and write, draw, highlight and comment on them, one slide at a time.")}</div>`;
+      f.innerHTML = `${back}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>`;
+    } else {
+      const C = slideChoices({cid: LC.cid, turns: {}});
+      b.innerHTML = `${course}<p class="lcap-q">Which slides?</p><div class="lcap-opts lcap-files">
+        ${C.list.map(x => `<button type="button" class="lcap-opt lcap-file" data-act="lcap-open" data-id="${esc(x.id)}"><span class="lcap-ic">${TN_IC.file}</span><span class="lcap-tx"><b>${esc(x.name)}</b><span class="mini">${C.cls.has(x.id) ? "This class's slides" : esc(fmtShort(new Date(x.updated || x.created || Date.now()).toISOString().slice(0, 10)))}</span></span></button>`).join("")}
+        ${C.list.length ? "" : `<p class="mini lcap-note">No slides in ${LC.cid && courseOf(LC.cid) ? esc(courseLabel(courseOf(LC.cid))) : "this course"} yet.</p>`}
+        <button type="button" class="lcap-opt lcap-file lcap-up" data-act="lcap-up"><span class="lcap-ic">${TN_IC.up}</span><span class="lcap-tx"><b>Upload Slides</b><span class="mini">A PDF or PowerPoint</span></span></button></div>`;
+      f.innerHTML = `${back}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>`;
+    }
+    const cs = $("#lcCourse"); if (cs) cs.addEventListener("change", () => { LC.cid = cs.value; if (LC.step === "slides") lcDraw(); });
+    const first = b.querySelector(".lcap-opt:not(:disabled)"); if (first && LC.step !== "pick") first.focus();
+  }
+  function lcAct(act, id){
+    if (!LC) return;
+    const cid = LC.cid;
+    if (act === "lcap-rec" || act === "lcap-both") { LC = null; open(cid || undefined, act === "lcap-both"); return; }
+    if (act === "lcap-notes") { LC.step = "notes"; lcDraw(); return; }
+    if (act === "lcap-back") { LC.step = LC.step === "slides" ? "notes" : "pick"; lcDraw(); return; }
+    if (act === "lcap-page") { const c = courseOf(cid); LC = null; if (window.SBLNOTES) SBLNOTES.open({newIn: cid || "", title: `${c ? (c.code || c.name) + " " : ""}Notes, ${fmtShort(todayISO())}`}); return; }
+    if (act === "lcap-slides") { LC.step = "slides"; lcDraw(); return; }
+    if (act === "lcap-open") { LC = null; P.openReader(id, null, {deck: true}); return; }
+    if (act === "lcap-up") {
+      const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".pdf,.ppt,.pptx,.odp,.key,application/pdf"; inp.style.display = "none";
+      inp.addEventListener("change", async () => {
+        const list = [...(inp.files || [])]; inp.remove(); if (!list.length) return;
+        const made = await uploadFiles(list, {courseId: cid || "", folderId: "notes", cloud: true});
+        const f = made && made[0]; if (f) { LC = null; P.openReader(f.id, null, {deck: true}); }
+      });
+      document.body.appendChild(inp); inp.click();
+    }
+  }
+  function open(cidIn, both){
     if (REC && REC.view !== "setup") { sheet(); return; }
     // free plan: one lecture every two weeks (PLAN.runsLeft "lecture"), counted when recording starts
     const free = P.locked();
     if (free && !(typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft("lecture") > 0)) { if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("lecture", LEC_WHY); else proWhy(LEC_WHY); return; }
     if (!canRecord()) { toast("This browser can't record audio."); return; }
     const fixed = !!(cidIn && courseOf(cidIn)), cid = fixed ? cidIn : courseNow();
-    REC = {view: "setup", cid, fixed, title: titleFor(cid), captions: !!capsKind() && !(capsKind() === "browser" && clashed()), pieces: [], interim: "", marks: [], segs: [], chunks: [], typed: [], free};
+    REC = {view: "setup", both: both ? "page" : "", cid, fixed, title: titleFor(cid), captions: !!capsKind() && !(capsKind() === "browser" && clashed()), pieces: [], interim: "", marks: [], segs: [], chunks: [], typed: [], free};
     sheet();
   }
   function sheet(){
@@ -5045,12 +5225,15 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     R.follow = K ? JSON.parse(JSON.stringify(K.follow || {})) : {};
     // a file open in the reader as recording starts: its page is the slide being talked about from the start
     try { const rr = P.reader && P.reader(); if (rr && rr.doc) { lecTurn(rr.fid, rr.cur); if (rr.slides) lecFollow(rr.fid, true); } } catch (e) {}
+    // Record and Take Notes: the notes chosen open as the recording starts
+    const both = REC.both; REC.both = "";
     if (REC.free && REC.counted && !REC.saidFree) { REC.saidFree = true; PLAN.freeUsed("lecture"); }
     REC.segTimer = setInterval(() => { if (!REC || REC.view !== "rec" || REC.pauseAt || !REC.seg) return; try { REC.seg.stop(); } catch (e) {} segOn(REC); }, SEG_MS);
     meter(); captionsOn();
     REC.tick = setInterval(() => { if (!REC) return; if (elapsed() >= MAX_MS) { stop(); toast("Recordings stop after 3 hours."); return; } paintTime(); }, 500);
     window.addEventListener("beforeunload", unloadGuard);
     draw(); pill();
+    if (both === "page") notesPage(); else if (both === "slides") tnMenu("slides");
   }
   // the recording is kept by default wherever it can be (signed in, the desktop app, or a connected Google Drive or OneDrive)
   const canKeep = () => !!caps.assets || sbActive() || !!DESK || !!(window.SBCLOUD && SBCLOUD.choices && SBCLOUD.choices().length);
@@ -5800,7 +5983,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const courseSel = id => `<label class="f">Course<select id="lecCourse"><option value="">Choose a course</option>${coursesArr().map(c => `<option value="${esc(c.id)}"${c.id === REC.cid ? " selected" : ""}>${esc(courseLabel(c))}</option>`).join("")}</select></label>`;
     if (REC.view === "setup") {
       const fc = REC.fixed && courseOf(REC.cid);
+      const how = (v, t, d) => `<label class="lec-how-o"><input type="radio" name="lecHow" value="${v}"${REC.both === v ? " checked" : ""}><span><b>${t}</b><span class="mini">${d}</span></span></label>`;
       b.innerHTML = `${err}${fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b>. You'll name the class when you stop.</p>` : courseSel()}
+        ${REC.both ? `<fieldset class="lec-how"><legend>How will you take notes?</legend>${how("page", "Write New Notes", "A blank page opens as recording starts.")}${how("slides", "Write on Slides", "Choose the slides as recording starts.")}</fieldset>` : ""}
         ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}${capsKind() === "browser" && clashed() ? `<span class="mini lec-capwarn">Off on this device: last time, live captions took the microphone from the recording. The recording is what counts; transcribe it after class.</span>` : capsKind() === "browser" && isAndroid() ? `<span class="mini lec-capwarn">Some Android phones can't caption and record at once. If yours can't, captions switch off and the recording goes on.</span>` : ""}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
         ${REC.free ? `<p class="lec-free mini" role="note">${REC.counted ? `<b>This is your free class.</b> The next one comes ${esc(PLAN.runsBack("lecture"))}.` : `<b>Recording uses your free class.</b> ${esc(PLAN.freeLabel("lecture", {as: "line"}))}`} Pro captures every class. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
         ${REC.mics && REC.mics.length > 1 ? `<label class="f">Microphone<select id="lecMic"><option value="">Automatic${REC.mics.some(m => m.bt) ? " (not a Bluetooth headset)" : ""}</option>${REC.mics.map(m => `<option value="${esc(m.id)}"${m.id === micPicked() ? " selected" : ""}>${esc(m.label)}${m.bt ? " (Bluetooth: made for calls)" : ""}</option>`).join("")}</select></label>` : ""}
@@ -5810,6 +5995,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const cs = $("#lecCourse"); if (cs) cs.addEventListener("change", () => { REC.cid = cs.value; REC.title = titleFor(cs.value); });
       const ms = $("#lecMic"); if (ms) ms.addEventListener("change", () => { try { if (ms.value) localStorage.setItem(MIC_LS, ms.value); else localStorage.removeItem(MIC_LS); } catch (e) {} });
       const cb = $("#lecCap"); if (cb) cb.addEventListener("change", () => { REC.captions = cb.checked; });
+      dlg.querySelectorAll('input[name="lecHow"]').forEach(r => r.addEventListener("change", () => { if (r.checked) REC.both = r.value; }));
       // the microphones this device has, by name once the browser has allowed the microphone before (it doesn't name them till then)
       if (!REC.mics) { REC.mics = []; const R = REC; micList().then(l => { if (REC === R && R.view === "setup" && l.length > 1) { R.mics = l; draw(); } }); }
       return;
@@ -5874,7 +6060,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     let el = document.getElementById("lecPill");
     const show = REC && (REC.view === "rec" || REC.view === "review" || REC.view === "busy") && !(dlg.open && dlg.querySelector(".lec-body, .pdr-recbar, .ln-rec"));
     if (!show) { if (el) el.remove(); return; }
-    if (!el) { el = document.createElement("button"); el.type = "button"; el.id = "lecPill"; el.dataset.act = "lec-open"; document.body.appendChild(el); }
+    if (!el) { el = document.createElement("button"); el.type = "button"; el.id = "lecPill"; el.dataset.act = "lec-open"; el.dataset.go = "rec"; document.body.appendChild(el); }
     const c = courseOf(REC.cid);
     el.style.setProperty("--lc", c ? c.color : "var(--accent)");
     if (REC.view === "rec") {
@@ -5906,7 +6092,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const MIC_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
   const DOC_SVG = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h2"/></svg>';
   const LISTEN_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg>';
-  const courseBtn = c => canRecord() && !inPreview() ? `<button class="btn small lec-btn" data-act="lec-open" data-course="${esc(c.id)}" data-ra-keep>${MIC_SVG}<span>Record<span class="lec-x"> This Class</span></span></button>` : "";
+  const courseBtn = c => canRecord() && !inPreview() ? `<button class="btn small lec-btn" data-act="lec-open" data-course="${esc(c.id)}" data-ra-keep>${MIC_SVG}<span>Lecture Capture</span></button>` : "";
   // o.skip: recordings shown under their class instead (99-class-sessions.js); o.quiet: nothing when there's nothing left
   function listHtml(c, o){
     o = o || {};
@@ -6371,7 +6557,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 
   hook("act", (act, el, id) => {
     switch (act) {
-      case "lec-open": { const cid = el && el.dataset.course; if (dlg.open && !dlg.querySelector(".lec-body")) dlg.close(); setTimeout(() => open(cid), 0); return true; }
+      case "lec-open": { const cid = el && el.dataset.course; if (dlg.open && !dlg.querySelector(".lec-body")) dlg.close(); setTimeout(() => el && el.dataset.go === "rec" ? open(cid) : lectureCapture(cid), 0); return true; }
+      case "lcap-rec": case "lcap-both": case "lcap-notes": case "lcap-back": case "lcap-page": case "lcap-slides": case "lcap-open": case "lcap-up": lcAct(act, id); return true;
       case "lec-view": if (dlg.open) dlg.close(); setTimeout(() => lectureSheet(id), 0); return true;
       case "lec-doc": drawLecture(id, el.dataset.doc || ""); { const b = dlg.querySelector(".lec-view"); if (b) b.scrollTop = 0; } return true;
       case "lec-make": remake(id, el.dataset.doc === "sum" ? "sum" : "org"); return true;
@@ -6451,6 +6638,20 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .lec-capwarn{color:var(--warn)}
 .lec-lvlhint{margin:6px 0 0;color:var(--warn)}
 .lec-micnote{margin:4px 0 0}
+.lcap-q{margin:4px 0 10px;font-weight:700}
+.lcap-opts{display:grid;gap:10px}
+.lcap-opt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+.lcap-opt:hover:not(:disabled),.lcap-opt:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.lcap-opt:disabled{opacity:.5;cursor:not-allowed}
+.lcap-ic{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+.lcap-tx{flex:1;min-width:0;display:grid;gap:3px}.lcap-tx b{font-size:1.02rem}
+.lcap-go{flex:none;color:var(--muted)}
+.lcap-file{padding:10px 14px}.lcap-file .lcap-ic{width:38px;height:38px}.lcap-file .lcap-tx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lcap-note{margin:10px 0 0}
+.lec-how{display:grid;gap:8px;margin:12px 0;padding:0;border:0}.lec-how legend{font-weight:700;margin-bottom:6px;padding:0}
+.lec-how-o{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.lec-how-o:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.lec-how-o input{margin-top:3px;accent-color:var(--accent)}.lec-how-o>span{display:grid;gap:2px}
 .lec-tn{display:inline-flex}.lec-foot{position:relative}
 .lec-tn-btn svg{margin-right:6px;vertical-align:-3px}
 .lec-tn-pop{position:absolute;bottom:calc(100% - 4px);left:12px;z-index:20;width:min(380px,calc(100vw - 32px));max-height:min(70vh,520px);overflow:auto;display:grid;gap:4px;padding:8px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.18)}
@@ -6464,6 +6665,41 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .lec-tncard{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 .lec-tncard>svg{flex:none;color:var(--accent)}.lec-tncard>span{flex:1;min-width:0;display:grid;gap:2px}.lec-tncard b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pdr-recbar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);background:color-mix(in srgb,#D0342C 6%,var(--surface))}
+/* Write on Slides, like a presentation: the slide shown fitted whole, arrows either side of it, the slides in a strip below */
+.pdr-deckbox{justify-content:center}
+.pdr-deckbox .pdr-page{display:none}
+.pdr-deckbox .pdr-page.on{display:block;margin:auto}
+.pdr-sheet.pdr-deck .pdr-bar .pdr-fit{display:none}
+/* one row of annotation tools on slides (Read and Edit PDF together): the Read / Edit switch, the reading row, Edit PDF's own tool
+   row and Save, and the pen's own tool buttons give way to it; their options (colours, sizes, shapes) still show under it */
+.pdr-sheet.pdr-deck :is(.pdr-bar .pdr-modes,.pdr-bar2,#pdrSaveSlot,.pde-bar .pde-tools,#inkBar > .ink-g:first-child){display:none !important}
+.pdr-anno{display:flex;gap:4px;padding:6px 10px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);background:var(--surface);flex:none}
+.pdr-anno::-webkit-scrollbar{display:none}
+.pdr-at{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border:1px solid transparent;border-radius:10px;background:none;color:var(--ink);font:inherit;font-weight:600;font-size:.88rem;cursor:pointer;white-space:nowrap}
+.pdr-at svg{width:18px;height:18px;flex:none}
+.pdr-at:hover{background:var(--soft)}
+.pdr-at[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 13%,var(--surface));border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--accent)}
+.pdr-at:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pdr-at[data-id="cm"],.pdr-at[data-id="add"]{margin-left:10px;position:relative}
+.pdr-at[data-id="cm"]::before,.pdr-at[data-id="add"]::before{content:"";position:absolute;left:-8px;top:8px;bottom:8px;border-left:1px solid var(--line)}
+.pdr-anno-sub{display:flex;align-items:center;gap:12px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--surface);flex:none;flex-wrap:wrap}
+.pdr-anno-sub[hidden]{display:none}
+@media (max-width:760px){.pdr-at{padding:0 9px;min-height:40px;font-size:.82rem}.pdr-anno-sub .mini{display:none}}
+.pdr-arr{position:absolute;top:50%;z-index:5;transform:translateY(-50%);width:46px;height:46px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:color-mix(in srgb,var(--surface) 92%,transparent);color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.16);cursor:pointer}
+.pdr-arr svg{width:24px;height:24px}
+.pdr-arr:hover{background:var(--surface);color:var(--accent)}
+.pdr-arr:disabled{opacity:0;pointer-events:none}
+.pdr-arr-l{left:12px}.pdr-arr-r{right:12px}
+.pdr-main:has(> .pdr-side:not([hidden])) .pdr-arr{display:none}
+.pdr-strip{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:8px 12px 6px;border-top:1px solid var(--line);background:var(--surface);scrollbar-width:thin;flex:none}
+.pdr-th{flex:none;display:grid;justify-items:center;gap:3px;padding:4px;border:2px solid transparent;border-radius:10px;background:none;color:var(--muted);font:inherit;cursor:pointer}
+.pdr-th:hover{background:var(--soft)}
+.pdr-th-im{position:relative;display:block;height:64px;min-width:86px;overflow:hidden;border-radius:3px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22)}
+.pdr-th-im canvas{display:block}
+.pdr-th-n{font-size:.72rem;font-weight:600;line-height:1}
+.pdr-th.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.pdr-th.on .pdr-th-n{color:var(--accent);font-weight:800}
+@media (max-width:760px){.pdr-sheet > :is(.pdr-strip,.pdr-recbar){order:1}.pdr-arr{width:38px;height:38px}.pdr-arr-l{left:6px}.pdr-arr-r{right:6px}.pdr-th-im{height:48px;min-width:64px}}
 .pdr-rec-st{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
 .pdr-recbar.paused .lec-dot{background:#9AA0A6;animation:none}
 .pdr-sn{flex:1;min-width:0;display:flex;align-items:center;gap:8px}

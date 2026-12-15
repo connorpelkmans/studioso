@@ -50,7 +50,7 @@ const addSlides = async (page, text) => {
       await page.evaluate(() => { window.__heard = []; window.SBLISTEN = {open: o => { window.__heard.push(o); }}; });
       await openClasses(page);
       const head = await page.evaluate(() => { const b = document.querySelector('.c2-head [data-act="lec-open"]'); if (!b) return null; const r = b.getBoundingClientRect(); return {t: b.textContent.trim(), shown: r.width > 0 && r.height > 0 && !b.closest("details:not([open]), [hidden]")}; });
-      ok(head && head.shown && /Record This Class/.test(head.t), "on a phone, the course header keeps Record This Class in sight, not under More: " + JSON.stringify(head));
+      ok(head && head.shown && /Lecture Capture/.test(head.t), "on a phone, the course header keeps Lecture Capture in sight, not under More: " + JSON.stringify(head));
       ok(/Your Midterm \(Oct 14\) covers \d+ class(es)?\./.test(await page.textContent(".cls-tab")), "the Classes tab says how many classes the next exam covers");
       await addSlides(page, TR);
       await page.waitForFunction(() => Object.values(window.__sbProStudy.state().files).some(f => f.folderId === "lectures" && f.lec && f.lec.note), null, {timeout: 15000});

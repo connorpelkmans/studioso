@@ -265,7 +265,7 @@ function SEED(){
     await page.evaluate(() => { dlg.close(); localStorage.removeItem("studyboard:paywall-test"); }); await page.waitForTimeout(300);
 
     /* Notes typed while recording */
-    await page.evaluate(() => { ui.tab = "courses"; render(); }); await act("lec-open", "", {course: "c1"}); await page.waitForTimeout(400);
+    await page.evaluate(() => { ui.tab = "courses"; render(); }); await act("lec-open", "", {course: "c1", go: "rec"}); await page.waitForTimeout(400);
     await page.click('[data-act="lec-start"]'); await page.waitForSelector("#rpRecNotes", {timeout: 8000});
     await page.click("#rpRecNotes"); await page.keyboard.type("Osmosis: water to more solute"); await page.waitForTimeout(1200);
     await page.keyboard.press("Enter"); await page.keyboard.type("Pump: 3 Na out 2 K in");

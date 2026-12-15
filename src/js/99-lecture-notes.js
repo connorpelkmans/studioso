@@ -123,9 +123,10 @@ var SBLNOTES = null;
     return `<div class="ln-rec" role="group" aria-label="Recording"><span class="ln-dot${A.paused() ? " paused" : ""}" aria-hidden="true"></span><b id="lnClock">${clk(A.elapsed())}</b><span class="mini" id="lnRecSt">${A.paused() ? "Paused" : "Recording"}</span>
       <span class="spacer"></span><button type="button" class="btn small" data-act="ln-pause">${ico(IC.pause)}<span>${A.paused() ? "Resume" : "Pause"}</span></button><button type="button" class="btn small" data-act="ln-back">${ico(IC.mic)}<span>Recorder</span></button></div>`;
   }
-  /* o: {api (the recording: elapsed, paused, mark, pause, back), html, title, noteId (a saved page, edited again)} */
+  /* o: {api (the recording: elapsed, paused, mark, pause, back), html, title, noteId (a saved page, edited again), newIn (a new page
+     with no recording, for this course id or "": its note is made the first time it has something written on it)} */
   function open(o){
-    o = o || {}; PG.api = o.api || null; PG.noteId = o.noteId || ""; PG.on = true; PG.my++;
+    o = o || {}; PG.api = o.api || null; PG.noteId = o.noteId || ""; PG.newIn = !PG.api && !PG.noteId && o.newIn != null ? String(o.newIn) : null; PG.on = true; PG.my++;
     const n = PG.noteId && state.notes[PG.noteId], html = clean(o.html != null ? o.html : n ? n.doc : "");
     const title = o.title || (n ? String(n.text || "").split("\n")[0] : "Notes");
     openSheet(`<div class="sheet ln-sheet">
@@ -269,7 +270,7 @@ var SBLNOTES = null;
     if (!/^image\//.test(file.type || "")) { toast("That isn't a photo."); return; }
     let blob = file;
     try { const bm = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), cv = document.createElement("canvas"); cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cv.getContext("2d").drawImage(bm, 0, 0, cv.width, cv.height); blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.82)) || file; } catch (e) {}
-    const A = PG.api, cid = A && A.cid ? A.cid() : (state.notes[PG.noteId] || {}).courseId || "";
+    const A = PG.api, cid = A && A.cid ? A.cid() : PG.newIn != null && !PG.noteId ? PG.newIn : (state.notes[PG.noteId] || {}).courseId || "";
     let made = [];
     try { made = await uploadFiles([new File([blob], `Board photo ${new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}.jpg`, {type: "image/jpeg"})], {courseId: cid, folderId: "notes", cloud: true}) || []; } catch (e) {}
     const f = made[0];
@@ -305,6 +306,11 @@ var SBLNOTES = null;
   function save(){
     const S = snapshot(); if (!S) return;
     if (PG.api) PG.api.saveDoc(S);
+    else if (!PG.noteId && PG.newIn != null) {
+      if (!S.lines.some(l => l.s.trim()) || !window.SBREPLAY || !SBREPLAY.pageNote) return;
+      const n = SBREPLAY.pageNote(PG.newIn, S); PG.noteId = n.id; PG.newIn = null;
+      applyChanges([{kind: "note", id: n.id, after: n}], "Notes saved to the board");
+    }
     else if (PG.noteId && state.notes[PG.noteId]) {
       const n = state.notes[PG.noteId], text = [S.title].concat(S.lines.map(l => l.s)).join("\n").slice(0, 8000);
       if (n.doc !== S.html || n.text !== text) applyChanges([{kind: "note", id: n.id, after: Object.assign(clone(n), {doc: S.html, text, updated: Date.now()})}], "");
