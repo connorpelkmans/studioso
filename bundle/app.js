@@ -6961,7 +6961,7 @@ function viewAiQuiz(){
         ${quizAddedHtml(f)}
         <div class="row-actions">${missed.length ? `<button class="btn primary" data-act="ai-retry-missed">Retry the ${missed.length} Missed</button>` : ""}<button class="btn ${missed.length ? "" : "primary"}" data-act="ai-retake">Retake Whole Quiz</button><button class="btn" data-act="fc-exit">Done</button></div>
       </section></div>
-      ${missed.length ? `<h3 class="fsec">Review</h3><ul class="miss-list">${missed.map(y => `<li><span class="q">${esc(y.x.stem)}</span><span class="a">Answer: <b>${esc(ansText(y.x))}</b></span>${y.x.rationale ? `<span class="mini">${esc(y.x.rationale)}</span>` : ""}</li>`).join("")}</ul>` : ""}`;
+      ${/* named as on a flashcard quiz's results (01-flashcards.js): "Review" read as the Review tab */ ""}${missed.length ? `<h3 class="fsec">Missed Questions</h3><ul class="miss-list">${missed.map(y => `<li><span class="q">${esc(y.x.stem)}</span><span class="a">Answer: <b>${esc(ansText(y.x))}</b></span>${y.x.rationale ? `<span class="mini">${esc(y.x.rationale)}</span>` : ""}</li>`).join("")}</ul>` : ""}`;
   }
   const letters = "ABCDEFGH";
   let body = "";
@@ -25527,7 +25527,8 @@ const fcMatches = (d, q) => {
   const c = courseOf(d.courseId);
   return [d.name, c && c.name, c && c.code].join(" ").toLowerCase().includes(q) || d.cards.some(x => (x.front + " " + x.back).toLowerCase().includes(q));
 };
-function masteryPips(box){ return `<span class="pips" title="Level ${box} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= box ? "on" : ""}"></i>`).join("")}</span>`; }
+// role="img": the five bars are one picture, so a screen reader says its name ("Level 3 of 5") rather than skipping a plain span
+function masteryPips(box){ return `<span class="pips" role="img" title="Level ${box} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= box ? "on" : ""}"></i>`).join("")}</span>`; }
 
 /* Review (the Flashcards tab) */
 // Review's views: Flashcards, Quizzes, Concept Maps (99-concept-map.js) and Writing (99-writing-studio.js: papers, My Library and Zotero)
@@ -25542,7 +25543,9 @@ const QZ_GROUP_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 // New quizzes (no qz.order yet) come first, newest first, then the ones you've put in order
 const quizzesAll = archived => { const out = []; decksArr().forEach(d => (d.aiQuizzes || []).forEach(qz => { if (qz && qz.questions && qz.questions.length && !!qz.archived === !!archived) out.push({d, qz}); })); return out.sort((a, b) => (hasOrd(a.qz) - hasOrd(b.qz)) || byOrd(a.qz, b.qz) || (b.qz.created || 0) - (a.qz.created || 0)); };
 const qzFind = ref => { const [did, qid] = String(ref || "").split(":"), d = state.decks[did], qz = d && (d.aiQuizzes || []).find(x => x.id === qid); return qz ? {d, qz} : null; };
-const qzArchBtn = () => { const n = quizzesAll(true).length; return `<button class="btn small trash-btn fc-arch-btn" data-act="qz-arch-open" aria-label="Archived Quizzes${n ? ` (${n})` : ""}" title="Archived Quizzes${n ? ` (${n})` : ""}">${ARCHIVE.replace('width="26" height="26"', 'width="16" height="16"')}${n ? `<span>${n}</span>` : ""}</button>`; };
+// Archive buttons show a storage box, as the Archived Decks list does: the folder the notes use read as "Move to Folder" on a deck
+const FC_ARCH = n => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>`;
+const qzArchBtn = () => { const n = quizzesAll(true).length; return `<button class="btn small trash-btn fc-arch-btn" data-act="qz-arch-open" aria-label="Archived Quizzes${n ? ` (${n})` : ""}" title="Archived Quizzes${n ? ` (${n})` : ""}">${FC_ARCH(16)}${n ? `<span>${n}</span>` : ""}</button>`; };
 function qzSetArchived(ref, on){
   const f = qzFind(ref); if (!f) return;
   const d = clone(f.d), qz = d.aiQuizzes.find(x => x.id === f.qz.id); if (on) qz.archived = true; else delete qz.archived; d.updated = Date.now();
@@ -25608,7 +25611,8 @@ function viewQuizzes(){
   const list = all.filter(({d}) => ui.filter === "all" || d.courseId === ui.filter).filter(({d, qz}) => !q || [qz.title, d.name, qz.style].join(" ").toLowerCase().includes(q));
   const cards = list.map(({d, qz}) => { const c = courseOf(d.courseId), res = qz.results || [], last = res[res.length - 1], n = qz.questions.length, nm = esc(qz.title || "Practice Quiz"), key = esc(d.id + ":" + qz.id);
     const best = res.length ? Math.round(res.reduce((m, r) => Math.max(m, r.total ? r.score / r.total : 0), 0) * 100) : null, lastPct = last && last.total ? Math.round(last.score / last.total * 100) : null;
-    const meta = best != null ? `Best ${best}% · last ${lastPct}%` : `${n} question${n === 1 ? "" : "s"} · from ${esc(quizFrom(d, qz))}`;
+    // the question count is already on the cover's corner, so the footer names where the quiz came from (it was cut off after "from")
+    const meta = best != null ? `Best ${best}% · last ${lastPct}%` : `From ${esc(quizFrom(d, qz))}`;
     return `<article class="rv-card rv-quiz" data-rv="${key}" style="--c:${esc(colorOf(d.courseId))}">
       <button class="rv-peek rv-clip" data-act="qz-open" data-id="${key}" aria-label="Open ${nm}">
         <span class="rv-chip"><span class="fc-ic" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(c ? courseLabel(c) : "General")}</span>
@@ -25617,8 +25621,8 @@ function viewQuizzes(){
         <span class="rv-count">${qz.kind === "case" ? "Case Study" : `${n} question${n === 1 ? "" : "s"}`}</span>
       </button>
       <div class="rv-foot rv-foot-bar">
-      <div class="rv-row"><span class="mini rv-sub">${meta}</span>
-      <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-label="Share ${nm}" title="Share">${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="qz-archive" data-id="${key}" title="Put this quiz away" aria-label="Archive ${nm}">${ARCHIVE.replace('width="26" height="26"', 'width="18" height="18"')}</button><button class="btn small primary rv-go" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">${best == null ? "Start" : "Retake"}</button></div></div></div></article>`; }).join("");
+      <div class="rv-row"><span class="mini rv-sub" title="${meta}">${meta}</span>
+      <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-label="Share ${nm}" title="Share">${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="qz-archive" data-id="${key}" title="Put this quiz away" aria-label="Archive ${nm}">${FC_ARCH(18)}</button><button class="btn small primary rv-go" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">${best == null ? "Start" : "Retake"}</button></div></div></div></article>`; }).join("");
   return `<div class="view-head" data-qz-list><h2>Quizzes</h2>${window.SBSHARE ? SBSHARE.libBtn("quizzes") : ""}<button class="btn small sm-btn" data-act="grp-share-any" data-kind="quiz" aria-label="Share With a Group" title="Share quizzes with a study group: everyone takes them in their own app and sees the best scores">${QZ_GROUP_IC}<span class="sm-lbl">Share With a Group</span></button>${/* nothing to restore yet: skip the archive and trash icons, like Flashcards */ !all.length && !quizzesAll(true).length && !trashBtn("quiz") ? "" : qzArchBtn() + (trashBtn("quiz") || `<button class="btn small trash-btn" data-act="trash-open" data-kind="quiz" aria-label="Recently Deleted" title="Recently Deleted"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`)}</div>
     ${all.length ? chipsHtml() : ""}${q ? `<div class="search-note">Showing quizzes that match “${esc(ui.q.trim())}”. <button class="link-btn" data-act="search-clear">Clear Search</button></div>` : ""}
     ${list.length ? `<div class="qz-grid rv-grid">${cards}</div>` : `<div class="empty${all.length ? "" : " sb-es"}" style="margin-top:14px">${all.length ? "" : emptyArt("quizzes")}<strong>${all.length ? "No Quizzes Match" : "No Quizzes Yet"}</strong>${all.length ? "Try another course or search." : (inPreview() ? "Make a quiz from one of your flashcard decks." : "Upload your slides, notes or readings and " + esc(aiWho("AI")) + " writes a practice quiz. Or make one from a flashcard deck, or write your own.")}<br><div class="row-actions" style="justify-content:center;margin-top:10px">${inPreview() || all.length ? "" : `<button class="btn primary ai-btn" data-act="qz-ai">${AI_ICON} From Slides or Notes</button>`}<button class="btn${inPreview() ? " primary" : ""}" data-act="qz-from-deck">From a Deck</button><button class="btn" data-act="qz-write">Write Your Own</button></div></div>`}
@@ -25712,7 +25716,7 @@ function viewFlashcards(){
       <div class="rv-foot rv-foot-bar">
         <div class="rv-row"><div class="rv-sub">${window.SBEXAM ? SBEXAM.deckTag(d) : ""}<span class="mini rv-due">${st.due || st.fresh ? `<b>${st.due} due</b> · ${st.fresh} new` : st.total ? "All caught up" : "No cards yet"}</span>
         <span class="mastery ${tone}" role="img" aria-label="${st.known}% known" title="${st.known}% known. It rises as you review and rate cards well, and falls when you skip reviews or mark cards as not known."><i style="width:${st.known}%"></i></span></div>
-      <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="fc-share" data-id="${esc(d.id)}" aria-label="Share ${nm}" title="Share" ${st.total ? "" : "disabled"}>${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="fc-archive" data-id="${esc(d.id)}" title="Put this deck away when you're done studying it" aria-label="Archive ${nm}">${ARCHIVE.replace('width="26" height="26"', 'width="18" height="18"')}</button><button class="btn small primary rv-go" data-act="fc-study" data-id="${esc(d.id)}" aria-description="${RV_HOW}" ${st.total ? "" : "disabled"}>Study</button></div></div></div>
+      <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="fc-share" data-id="${esc(d.id)}" aria-label="Share ${nm}" title="Share" ${st.total ? "" : "disabled"}>${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="fc-archive" data-id="${esc(d.id)}" title="Put this deck away when you're done studying it" aria-label="Archive ${nm}">${FC_ARCH(18)}</button><button class="btn small primary rv-go" data-act="fc-study" data-id="${esc(d.id)}" aria-description="${RV_HOW}" ${st.total ? "" : "disabled"}>Study</button></div></div></div>
     </article>`;
   }).join("");
   return reviewSwitchHtml() + `<div class="view-head" data-fc-list><h2>Flashcards</h2>
@@ -25911,7 +25915,7 @@ document.addEventListener("keydown", e => {
 });
 // Decks you put away with Archive (not the ones a finished term moved)
 const archivedDecks = () => Object.values(state.decks || {}).filter(d => d.archived === "Archived").sort((a, b) => a.name.localeCompare(b.name));
-const archBtn = () => { const n = archivedDecks().length; return `<button class="btn small trash-btn fc-arch-btn" data-act="fc-arch-open" aria-label="Archived Decks${n ? ` (${n})` : ""}" title="Archived Decks${n ? ` (${n})` : ""}">${ARCHIVE.replace('width="26" height="26"', 'width="16" height="16"')}${n ? `<span>${n}</span>` : ""}</button>`; };
+const archBtn = () => { const n = archivedDecks().length; return `<button class="btn small trash-btn fc-arch-btn" data-act="fc-arch-open" aria-label="Archived Decks${n ? ` (${n})` : ""}" title="Archived Decks${n ? ` (${n})` : ""}">${FC_ARCH(16)}${n ? `<span>${n}</span>` : ""}</button>`; };
 function archivedDecksSheet(){
   const list = archivedDecks();
   openSheet(`<div class="sheet fc-arch-sheet">${head("Archived Decks")}<div class="sheet-body">
@@ -26015,7 +26019,8 @@ function reviewSheet(){
   const course = ui.filter || "all", ids = decksArr().filter(d => course === "all" || d.courseId === course).map(d => d.id);
   // the same decks as Start Review above it, so the two show the same numbers (new cards in decks with nothing due count too)
   const n = studyCounts(readyDecks(course)), w = weakSpots(ids), c = course !== "all" && courseOf(course);
-  openSheet(`<div class="sheet">${head(c ? `Review ${courseLabel(c)}` : "Review")}
+  // titled as the button that opens it ("Review Options"); a bare "Review" read as the tab's name
+  openSheet(`<div class="sheet">${head(c ? `Review ${courseLabel(c)}` : "Review Options")}
     <div class="sheet-body"><div class="menu-list ml-go">
       <button data-act="fc-review-all" data-ready="1" data-course="${esc(course)}" ${n.due ? "" : "disabled"}><span>Flashcards Due${n.due ? ` (${dueWords(n)})` : ""}<span class="sub">${n.due ? `Study every card that is due today${n.fresh ? `, plus ${n.fresh} new one${n.fresh === 1 ? "" : "s"}` : ""}` : "Nothing is due right now"}</span></span></button>
       <button data-act="fc-weak" ${w.n ? "" : "disabled"}><span>Weak Spots${w.n ? ` (${w.n})` : ""}<span class="sub">${w.n ? "Practice the cards and questions you keep missing" : "Study or take a quiz first, and anything you keep missing shows up here"}</span></span></button>
@@ -26979,7 +26984,7 @@ function studyDoneHtml(f, cards, total, again){
       <div class="sd-tiles">
         <div class="sd-tile${gain ? " gold" : ""}"><b>${gain ? "+" + gain : "0"}</b><span>newly mastered</span></div>
         <div class="sd-tile"><b>${f.best || 0}</b><span>best run</span></div>
-        <div class="sd-tile"><b>${Math.min(g, t)}/${t}</b><span>${g >= t ? "goal done" : "today's goal"}</span></div>
+        <div class="sd-tile"><b>${Math.min(g, t)} / ${t}</b><span>${g >= t ? "goal done" : "today's goal"}</span></div>
       </div>
       ${got ? `<p class="sd-credits">${SBSC.coin(22)}<b>+${got} Credit${got === 1 ? "" : "s"}</b><span class="mini">earned this session</span></p>` : ""}
       ${again ? `<p class="mini">${total} reviews in all: ${again} ${again === 1 ? "was a card" : "were cards"} you missed and saw again.</p>` : ""}

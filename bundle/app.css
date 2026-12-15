@@ -4208,6 +4208,8 @@ button.grp-item-main{cursor:pointer;min-height:44px}
 .grp-link .btn{min-height:40px;flex:none}
 .grp-note{padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--accent) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));font-size:.9rem}
 .grp-code-in{font:700 1.3rem var(--display)!important;letter-spacing:.12em;text-transform:uppercase}
+/* the hint is ordinary text: uppercased and spaced out it read "E.G. K7P4-QD9X" in large bold, like a code already typed in */
+.grp-code-in::placeholder{text-transform:none;letter-spacing:.02em;font-weight:500}
 .grp-code-msg{margin:0;min-height:1.3em;font-size:.9rem;color:var(--muted)}
 
 .grp-prev{position:relative;display:grid;gap:4px;margin-top:18px;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:4px 14px 14px 14px;box-shadow:var(--shadow)}
@@ -4528,7 +4530,12 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
 .sm-btn svg{width:16px;height:16px;flex:none}
 @media (max-width:639px){.sm-btn .sm-lbl{display:none}.sm-btn{padding-inline:12px!important}
   /* a short word with the icon, so "Share or Import" (where Enter a Share Code lives) can be found on phones */
-  .sm-btn::after{content:"Import";font-weight:inherit}}
+  .sm-btn::after{content:"Import";font-weight:inherit}
+  /* only Share or Import is "Import": Share With a Group (Quizzes, Concept Maps) and Join With a Code (Presentations) were
+     labelled "Import" too, and the sort menu showed its own word and "Import" */
+  .sm-btn[data-act="grp-share-any"]::after{content:"Share"}
+  .sm-btn[data-act="pr-join-code"]::after{content:"Join"}
+  .sm-btn.cm-sortb::after{content:none}}
 /* My Group Tasks on the Board: the title inside the card with the tasks, like a group's sections */
 .grp-mine{padding:12px 16px 6px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 2px 8px rgba(14,42,86,.06)}
 .grp-mine > h3.fsec{margin:0 0 12px;align-items:center}
@@ -8101,6 +8108,8 @@ details.pp-group[open]>summary::before{content:"▾"}
 .exm-others .link-btn{font-size:inherit;min-height:32px;display:inline-flex;align-items:center}
 .exm-tag{display:inline-block;max-width:100%;margin-top:4px;padding:2px 9px;border-radius:99px;font-size:.7rem;font-weight:700;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:color-mix(in srgb,var(--c,var(--accent)) 16%,var(--surface));color:var(--ink);border:1px solid color-mix(in srgb,var(--c,var(--accent)) 40%,transparent)}
 .deck-main .exm-tag,.rv-sub .exm-tag{align-self:flex-start;width:fit-content;margin-inline-start:-10px}
+/* on a Review card the tag starts level with the due count under it, not 10px further left */
+.rv-sub .exm-tag{margin:0 0 1px}
 .exm-pomo{margin:0;font-size:.85rem;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .exm-pomo b{margin-right:4px}
 .exm-cd-u,.exm-wk,.exm-x{display:none}
@@ -12638,7 +12647,9 @@ dialog:has(.sheet.ofv-sheet){width:min(1240px,calc(100% - 24px))}
 .rv-info{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:0;margin:0;border:0;background:none;text-align:start;cursor:pointer;color:inherit;font:inherit;margin-top:auto}
 .rv-title{font:700 1rem/1.25 var(--display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 /* the buttons sit along the bottom, with the due count or score beside them, so the title gets the whole width above */
-.rv-row{display:flex;align-items:center;gap:6px;margin-top:auto}
+/* bottoms aligned: a deck with an exam tag ("Exam Today") has a taller left side, and centring lifted its buttons above the
+   buttons on the cards beside it */
+.rv-row{display:flex;align-items:flex-end;gap:6px;margin-top:auto}
 /* when a taller card beside it stretches this one, most of the extra room goes above the title (3 parts) rather than between
    the title and the buttons (1 part), so they stay close; the tallest card is unchanged */
 .rv-foot::before{content:"";flex:3 1 0;margin-bottom:-8px}
@@ -12715,6 +12726,13 @@ html[data-motion="static"] .rv-pres:hover .pr-sh.s3{transform:translate(-14px,17
 .pr-tgt{display:flex;align-items:center;gap:10px}
 .pr-step{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-size:1.4rem;line-height:1;display:grid;place-items:center;cursor:pointer;flex:none}
 .pr-tgt-v{flex:1;text-align:center;font:700 1.9rem var(--display);font-variant-numeric:tabular-nums}
+/* in the Rehearse a Presentation sheet the time stretched across the whole width, leaving − and + 300px from it at the edges:
+   the three stay together in the middle */
+.sheet .pr-tgt{justify-content:center;gap:18px}
+.sheet .pr-tgt-v{flex:0 0 auto;min-width:5ch}
+/* its heading is in a <div> (the stepper's buttons can't sit in a <label>), so it missed the labels' size and weight: "Time Goal"
+   read larger and lighter than "Name" and "Course" above it */
+.sheet div.f:has(> .pr-tgt) > .lh{display:block;font-size:.88rem;font-weight:600}
 .pr-tgt-hint{text-align:center;display:block}
 @media (max-width:520px){.pr-src{grid-template-columns:1fr}.pr-srcb{min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;text-align:start;flex-wrap:wrap}}
 
@@ -13961,6 +13979,9 @@ html[data-motion="static"] :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:non
 
 /* The end of a session */
 .done-card.sd{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center}
+/* the card's gap spaces its lines; a paragraph's own 12px margins on top of it left a 40px hole between the two notes */
+.done-card.sd > p.mini{margin:0;max-width:460px}
+.done-card.sd > p.mini + p.mini{margin-top:-10px}
 .sd-ring{position:relative;width:200px;height:200px}
 .sd-ring svg{display:block}
 .sd-ring-t{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
@@ -14465,5 +14486,75 @@ html.board-max .feel-scrim,body.desk.fs .feel-scrim{display:none}
   .gr-wi-list li > .gr-wi-over{grid-column:1 / -1}
 }
 /* UI polish pass, review: layout, spacing and contrast fixes found in the December 2026 review */
+
+/* ===== Review hero on phones (01-flashcards.js reviewHeroHtml) =====
+   The time and deck names were cut off after a few words ("~12 min · Nervous Syste…") to make room for seven 9px squares with no
+   day letters. Now the line can wrap (up to three lines, so the exam link at its end stays), the week sits beside the daily goal with its letters, and Start Review, Listen and
+   Review Options share one row instead of Listen taking a row of its own */
+@media (max-width:639px){
+  #view .rv-hero{grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"s h h h" "s p p p" "g g w w" "a a a a";row-gap:4px}
+  #view .rv-hero .rv-t p{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;line-height:1.35}
+  #view .rv-hero .rv-week{grid-area:w;justify-self:end;align-self:center;gap:5px;margin-top:10px}
+  #view .rv-hero .rv-wd{font-size:.56rem;gap:4px}
+  #view .rv-hero .rv-wd i{width:16px;height:16px;border-radius:5px}
+  #view .rv-hero .rv-wd.on i svg{display:block;width:10px;height:10px}
+  #view .rv-hero .goal-btn{min-height:44px}
+  #view .rv-hero .rv-cacts{flex-wrap:nowrap;justify-content:stretch;gap:8px}
+  #view .rv-hero .rv-cacts .rv-listen{order:0;flex:none;padding-inline:14px;min-height:44px}
+  /* all caught up: no Start Review, so Review Options was a lone unlabelled 44px icon on a row of its own (103-phone-design.css
+     meant to give it its words back, but its rules name .rv-acts while the buttons' row is .rv-cacts) */
+  #view .rv-hero .rv-cacts > .rv-more:only-child{width:auto;flex:1 1 auto;padding:0 16px}
+  #view .rv-hero .rv-cacts > .rv-more:only-child .rv-more-ic{display:none}
+  #view .rv-hero .rv-cacts > .rv-more:only-child .rv-more-t{display:inline}
+}
+
+/* Study and quiz sessions: the progress bar's track was --soft, nearly the page's own colour, so at the start of a session there was
+   no bar at all and later just a short blue dash; a visible track shows how far there is to go */
+#view > .progress{background:color-mix(in srgb,var(--ink) 11%,transparent)}
+
+/* Edit Deck: Delete Deck was 11px text on a 36px line, the smallest thing in the sheet and hard to hit on a phone; now it reads at
+   the size of the field labels, with a 44px target */
+.dk-del.mini{font-size:.9rem;margin-top:8px}
+.dk-del .link-btn{min-height:44px;font-weight:700}
+
+/* A deck's More menu: only Share and Publish kept their icons, so their words started 21px further right than the five items above
+   them; the menu is a list of words, all starting on one line */
+#view .deck-head .ra-menu > .btn > svg{display:none}
+
+/* Share a deck or quiz: the "I made this myself…" box sat in the middle of its three lines; it starts level with the first line, as
+   the app's other checkboxes with long labels do (102-qol.css) */
+.mi-check.sh-rights{align-items:flex-start}
+.mi-check.sh-rights > input{flex:none;margin-top:2px}
+
+/* Review hero between a phone and a wide screen (an iPad, a small laptop): the four buttons kept their column beside the words, so
+   "Start Review" and "Review Options" broke over two lines, the title over two, the goal ring's "0 / 20" over two, and at 1024px
+   Review Options ran past the card's edge. Here the buttons get their own row under the week and the goal */
+@media (min-width:640px) and (max-width:1279px){
+  .rv-hero{display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"s t t" "s w g" "s a a";align-items:center;gap:12px 22px}
+  .rv-hero>.rv-stack{grid-area:s}
+  .rv-hero>.rv-t{grid-area:t}
+  /* (640-760px had the week wrap onto a line of its own under the goal, 00-base.css) */
+  .rv-hero>.rv-week{grid-area:w;order:0}
+  .rv-hero>.goal-btn{grid-area:g;justify-self:start}
+  .rv-hero>.rv-cacts{grid-area:a;justify-self:start;gap:8px}
+}
+@media (min-width:640px) and (max-width:1279px){
+  .rv-hero .rv-cacts .btn{white-space:nowrap}
+}
+.goal-btn .goal-t b{white-space:nowrap}
+
+/* Taking a quiz: the question card is 880px wide and centred, but the title, "Question 1 of 9", Quit and the progress bar ran the
+   page's full width, so Quit sat 100px past the card's edge. They share the card's column, as a study session's header does
+   (01-study-rewards.css) */
+#view:has(> .q-card) > :is(.sess-head,.progress){max-width:880px;margin-inline:auto}
+
+/* Quiz results: the score card is centred (640px) but the Review list of missed questions under it started at the page's left edge,
+   so the page read as two unrelated columns. The list and its heading sit under the card, at its width */
+#view > .qz-res + h3.fsec,#view > .qz-res ~ .miss-list{max-width:640px;margin-inline:auto;box-sizing:border-box}
+#view > .qz-res + h3.fsec{width:100%}
+
+/* Recently Deleted: Empty Bin was a small button beside a full-size Done in the same footer (34px against 46px tall); the two
+   buttons of the footer are one size */
+.sheet-foot #trEmpty > .btn.small[data-em="ask"]{padding:10px 16px;font-size:1rem;min-height:44px}
 /* UI polish pass, notes-companion: layout, spacing and contrast fixes found in the December 2026 review */
 /* UI polish pass, settings-global: layout, spacing and contrast fixes found in the December 2026 review */
