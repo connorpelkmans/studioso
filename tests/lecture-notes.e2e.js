@@ -206,6 +206,13 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [S1], se
     await page.click('#pdrAnno [data-id="hl"]'); await page.waitForTimeout(200); A = await anno();
     ok(A.on === "hl" && A.ink && !A.noting && await page.evaluate(() => document.querySelector('#inkBar [data-act="ink-tool"][data-id="hl"]').getAttribute("aria-pressed")) === "true", "Highlighter is the pen's highlighter: " + JSON.stringify(A));
     await shot("lc-4-tools");
+    const big = () => page.evaluate(() => { const c = document.querySelector(".pdr-page.on canvas"), r = c && c.getBoundingClientRect(); return {h: r ? Math.round(r.height) : 0, head: !!document.querySelector(".pdr-sheet > .sheet-head").offsetParent, strip: !!document.querySelector("#pdrStrip").offsetParent}; });
+    const B0 = await big();
+    await page.click('[data-act="pdr-deckv"][data-id="full"]:visible'); await page.waitForTimeout(900); const B1 = await big();
+    await page.click('[data-act="pdr-deckv"][data-id="prev"]:visible'); await page.waitForTimeout(900); const B2 = await big();
+    ok(!B1.head && B1.h > B0.h && !B2.strip && B2.h > B1.h, "Full Screen and hiding the previews make the slide bigger: " + JSON.stringify([B0, B1, B2]));
+    await page.click('[data-act="pdr-deckv"][data-id="prev"]:visible'); await page.click('[data-act="pdr-deckv"][data-id="full"]:visible'); await page.waitForTimeout(600);
+    ok((await big()).strip && (await big()).head, "and both come back");
     await page.click('#pdrAnno [data-id="sel"]'); await page.waitForTimeout(200); A = await anno();
     ok(A.on === "sel" && !A.ink && !A.pde && !A.noting, "Highlight Text turns the rest off: " + JSON.stringify(A));
     await page.evaluate(() => window.__sbProStudy.dlg().close()); await page.waitForTimeout(300);

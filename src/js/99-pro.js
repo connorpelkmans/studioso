@@ -3530,18 +3530,18 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`;
     // on a phone the second row is the reading tools (Read Aloud, Find, Comment, Pen), so Highlights sits with the page number and More
     const hlTop = !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
-    openSheet(`<div class="sheet pdr-sheet${deck ? " pdr-deck" : ""}" data-mode="read"${free ? ` data-free="1"` : ""}${ofc ? ` data-office="1"` : ""}>${head(f.name)}
+    openSheet(`<div class="sheet pdr-sheet${deck ? " pdr-deck" + (deckPref("noprev") ? " pdr-noprev" : "") : ""}" data-mode="read"${free ? ` data-free="1"` : ""}${ofc ? ` data-office="1"` : ""}>${head(f.name)}
       <div class="pdr-bar" role="toolbar" aria-label="Reader">
         <span class="pdr-nav"><button type="button" class="icon-btn" data-act="pdr-go" data-id="-1" aria-label="Previous page">${ico('<path d="M15 6l-6 6 6 6"/>')}</button>
           <label class="pdr-pg"><span class="sr">Page</span><input type="text" inputmode="numeric" id="pdrPg" value="${R.cur}" aria-label="Page"></label><span class="mini" id="pdrOf">of …</span>
           <button type="button" class="icon-btn" data-act="pdr-go" data-id="1" aria-label="Next page">${ico('<path d="M9 6l6 6-6 6"/>')}</button></span>
         <span class="pdr-zoom" role="group" aria-label="Zoom"><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="-1" aria-label="Zoom out" title="Zoom Out (-)">${ico('<path d="M5 12h14"/>')}</button><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="1" aria-label="Zoom in" title="Zoom In (+)">${ico('<path d="M12 5v14M5 12h14"/>')}</button><button type="button" class="btn small pdr-fit" data-act="pdr-fit" id="pdrFit" aria-pressed="${R.fitMode === "page"}" title="Fit the whole page on screen">Fit<span class="pdr-fit-p"> Page</span></button></span>
         <span class="spacer"></span>
-        ${PDE ? `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/>')}Read</button>${!free || edit ? PDE.readerBtn(lite, freeNote) : ""}</span>` : ""}
+        ${deck ? `<span class="pdr-bar-deckv">${deckViewBtns()}</span>` : ""}${PDE ? `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/>')}Read</button>${!free || edit ? PDE.readerBtn(lite, freeNote) : ""}</span>` : ""}
         <span class="spacer"></span>
         ${PDE && PDE.readerAi ? PDE.readerAi(free) : ""}<span class="pdr-out">${hlTop ? hlBtn : ""}${PDE && PDE.dlBtns ? PDE.dlBtns(lite, f) : `<a class="btn small" href="${esc(fileHref(f))}" ${fileAttr(f)} target="_blank" rel="noopener noreferrer">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Download</a>`}<span id="pdrSaveSlot" class="pdr-saveslot"></span></span>
       </div>
-      ${deck ? annoHtml() : ""}
+      ${deck ? `<div class="pdr-anno-sub" id="pdrAnnoSub" hidden></div>` : ""}
       <div class="pdr-bar2" role="toolbar" aria-label="Reading tools">
         <span class="pdr-g-read">${ofc ? "" : `<button type="button" class="btn small pdr-tvbtn" data-act="pdr-tv" id="pdrTvBtn" aria-pressed="false">${ico('<path d="M4 6h16M4 10h16M4 14h10M4 18h12"/>')}<span class="pde-lbl">Text View</span></button>`}${PDE && PDE.readerTools ? PDE.readerTools(free) : ""}</span>
         <span class="pdr-g-mark"><span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span>
@@ -3551,7 +3551,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       </div>
       ${free || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
       ${!window.SBREPLAY || !SBREPLAY.readerBar ? "" : SBREPLAY.readerBar(fid)}
-      <div class="pdr-main"><div class="pdr-pages" id="pdrPages" tabindex="0" aria-label="Pages"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span> Opening ${esc(f.name)}…</p></div><aside class="pdr-side" id="pdrSide" hidden></aside>${deck ? `<button type="button" class="pdr-arr pdr-arr-l" data-act="pdr-go" data-id="-1" aria-label="Previous slide" disabled>${ico('<path d="M15 6l-6 6 6 6"/>')}</button><button type="button" class="pdr-arr pdr-arr-r" data-act="pdr-go" data-id="1" aria-label="Next slide">${ico('<path d="M9 6l6 6-6 6"/>')}</button>` : ""}</div>
+      <div class="pdr-main${deck ? " pdr-deckmain" : ""}">${deck ? annoHtml() : ""}<div class="pdr-pages" id="pdrPages" tabindex="0" aria-label="Pages"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span> Opening ${esc(f.name)}…</p></div><aside class="pdr-side" id="pdrSide" hidden></aside>${deck ? `<button type="button" class="pdr-arr pdr-arr-l" data-act="pdr-go" data-id="-1" aria-label="Previous slide" disabled>${ico('<path d="M15 6l-6 6 6 6"/>')}</button><button type="button" class="pdr-arr pdr-arr-r" data-act="pdr-go" data-id="1" aria-label="Next slide">${ico('<path d="M9 6l6 6-6 6"/>')}</button>` : ""}</div>
       ${deck ? `<nav class="pdr-strip" id="pdrStrip" aria-label="Slides"></nav>` : ""}
       ${slides ? SBLEC.slidesBar(fid) : ""}
     </div>`);
@@ -3664,7 +3664,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   }
   async function thumb(my, b){
     if (R !== my || !R.doc) return;
-    const n = Number(b.dataset.id), im = b.querySelector(".pdr-th-im"), H = matchMedia("(max-width:760px)").matches ? 48 : 64;
+    const n = Number(b.dataset.id), im = b.querySelector(".pdr-th-im"), H = matchMedia("(max-width:760px)").matches ? 40 : 52;
     try {
       if (R.doc.office) {
         const op = R.doc.office.pages[n - 1], k = H / op.h;
@@ -3699,9 +3699,12 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const f = R && state.files[R.fid], pdf = !!(f && !isOffice(f));
     return ANNO.filter(([k]) => ANNO_INK.includes(k) ? !!window.SBINK && SBINK.available() && (!R.free || R.slides) : ANNO_PDE.includes(k) ? pdf && !!window.SBPDE && (!R.free || !!(SBPDE.freeEdit && SBPDE.freeEdit(R.fid))) : k === "cm" ? !R.free : true);
   }
+  // Previews and Full Screen: in the top bar, or at the end of the tool row on a phone held upright
+  const deckViewBtns = () => { const noPrev = deckPref("noprev"); return `<span class="pdr-at-sp"></span><span class="pdr-deckv"><button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="prev" aria-pressed="${!noPrev}" title="Show or hide the slide previews">${ico('<rect x="3" y="4" width="18" height="10" rx="1.5"/><path d="M4 19h3M10.5 19h3M17 19h3"/>')}<span>Previews</span></button>
+      <button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="full" aria-pressed="false" title="Make the slide as big as the screen">${ico('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>')}<span>Full Screen</span></button></span>`; };
   function annoHtml(){
-    return `<div class="pdr-anno" id="pdrAnno" role="toolbar" aria-label="Annotate slides">${annoList().map(([k, name, path, tip]) => `<button type="button" class="pdr-at" data-act="pdr-anno" data-id="${k}" aria-pressed="${k === "sel"}" title="${esc(tip)}">${ico(path)}<span>${name}</span></button>`).join("")}</div>
-      <div class="pdr-anno-sub" id="pdrAnnoSub"></div>`;
+    return `<div class="pdr-anno" id="pdrAnno" role="toolbar" aria-label="Annotate slides">${annoList().map(([k, name, path, tip]) => `<button type="button" class="pdr-at" data-act="pdr-anno" data-id="${k}" aria-pressed="${k === "sel"}" title="${esc(tip)}">${ico(path)}<span>${name}</span></button>`).join("")}
+${deckViewBtns()}</div>`;
   }
   // which tool is on, read from the modules themselves (a comment placed, or Edit PDF closing a panel, changes it)
   function annoCur(){
@@ -3734,6 +3737,17 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     annoSync();
   }
   // the pen and Edit PDF can be turned on and off from elsewhere (the recording turns the pen on): the row follows their buttons
+  const DECK_KEY = "sb.deck.v1";
+  function deckPref(k, v){ let o = {}; try { o = JSON.parse(localStorage.getItem(DECK_KEY) || "{}") || {}; } catch (e) {} if (v === undefined) return !!o[k]; o[k] = !!v; try { localStorage.setItem(DECK_KEY, JSON.stringify(o)); } catch (e) {} return !!v; }
+  // Previews hides the strip; Full Screen hides the title and top bars and fills the window. Either way the slide is fitted again
+  function deckView(id){
+    const sh = dlg.querySelector(".pdr-sheet"); if (!sh || !R || !R.deck) return;
+    if (id === "prev") sh.classList.toggle("pdr-noprev", deckPref("noprev", !deckPref("noprev")));
+    if (id === "full") { R.full = !R.full; sh.classList.toggle("pdr-full", R.full); }
+    dlg.querySelectorAll('[data-act="pdr-deckv"]').forEach(b => { const on = b.dataset.id === "prev" ? !sh.classList.contains("pdr-noprev") : !!R.full; b.setAttribute("aria-pressed", String(on));
+      if (b.dataset.id === "full") b.querySelector("span").textContent = on ? "Exit Full Screen" : "Full Screen"; });
+    requestAnimationFrame(() => { if (R && R.doc) layout(R.cur); });
+  }
   function annoInit(){
     if (!R || !R.deck) return;
     const my = R, mo = new MutationObserver(() => { if (R === my) annoSync(); else mo.disconnect(); });
@@ -4366,6 +4380,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       case "pdr-go": goTo(R.cur + (Number(id) || 1)); break;
       case "pdr-th": goTo(Number(id)); break;
       case "pdr-anno": annoGo(id, el); break;
+      case "pdr-deckv": deckView(id); break;
       case "pdr-zoom": zoomBy(Number(id) || 1); break;
       case "pdr-fit": { R.fitMode = R.fitMode === "page" ? "width" : "page"; R.zoom = 1; try { localStorage.setItem(FIT_KEY, R.fitMode); } catch (e) {} el.setAttribute("aria-pressed", String(R.fitMode === "page")); layout(R.cur); break; }
       case "pdr-color": R.color = id; state.settings = Object.assign({}, state.settings, {hlColor: id}); saveSettings(); dlg.querySelectorAll('.pdr-bar .pdr-col, #pdrAnnoSub .pdr-col').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === id))); break;
@@ -6673,18 +6688,47 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 /* one row of annotation tools on slides (Read and Edit PDF together): the Read / Edit switch, the reading row, Edit PDF's own tool
    row and Save, and the pen's own tool buttons give way to it; their options (colours, sizes, shapes) still show under it */
 .pdr-sheet.pdr-deck :is(.pdr-bar .pdr-modes,.pdr-bar2,#pdrSaveSlot,.pde-bar .pde-tools,#inkBar > .ink-g:first-child){display:none !important}
-.pdr-anno{display:flex;gap:4px;padding:6px 10px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line);background:var(--surface);flex:none}
+/* the tools: a row over the slide on a phone held upright; on anything wider, a rail down the left (a slide is wider than tall, so
+   the room beside it is free while the room above it isn't) */
+.pdr-deckmain{grid-template-rows:minmax(0,1fr) auto}
+.pdr-deckmain > .pdr-pages{grid-row:1}
+.pdr-deckmain > .pdr-anno{grid-row:2}
+.pdr-anno{display:flex;gap:4px;padding:6px 10px;overflow-x:auto;scrollbar-width:none;border-top:1px solid var(--line);background:var(--surface);min-width:0}
 .pdr-anno::-webkit-scrollbar{display:none}
-.pdr-at{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border:1px solid transparent;border-radius:10px;background:none;color:var(--ink);font:inherit;font-weight:600;font-size:.88rem;cursor:pointer;white-space:nowrap}
+.pdr-at{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;border:1px solid transparent;border-radius:10px;background:none;color:var(--ink);font:inherit;font-weight:600;font-size:.82rem;cursor:pointer;white-space:nowrap}
 .pdr-at svg{width:18px;height:18px;flex:none}
 .pdr-at:hover{background:var(--soft)}
 .pdr-at[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 13%,var(--surface));border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--accent)}
+.pdr-at.pdr-at-v[aria-pressed="true"]{background:var(--soft);border-color:var(--line);color:var(--ink)}
 .pdr-at:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.pdr-at[data-id="cm"],.pdr-at[data-id="add"]{margin-left:10px;position:relative}
-.pdr-at[data-id="cm"]::before,.pdr-at[data-id="add"]::before{content:"";position:absolute;left:-8px;top:8px;bottom:8px;border-left:1px solid var(--line)}
+.pdr-at-sp{flex:1 0 8px}
+.pdr-at[data-id="cm"],.pdr-at[data-id="add"],.pdr-at-sp + .pdr-at{position:relative}
 .pdr-anno-sub{display:flex;align-items:center;gap:12px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--surface);flex:none;flex-wrap:wrap}
 .pdr-anno-sub[hidden]{display:none}
-@media (max-width:760px){.pdr-at{padding:0 9px;min-height:40px;font-size:.82rem}.pdr-anno-sub .mini{display:none}}
+.pdr-sheet.pdr-noprev > .pdr-strip{display:none}
+.pdr-deckv{display:contents}
+.pdr-bar-deckv{display:none}
+.pdr-bar-deckv .pdr-at-sp{display:none}
+.pdr-sheet.pdr-full > .sheet-head{display:none}
+@media (max-width:760px) and (min-height:501px){.pdr-sheet.pdr-full > .pdr-bar{display:none}}
+@media (min-width:761px),(max-height:500px){
+  .pdr-bar-deckv{display:inline-flex;gap:4px}
+  .pdr-anno .pdr-deckv,.pdr-anno .pdr-at-sp{display:none}
+  .pdr-bar-deckv .pdr-at{flex-direction:row;min-height:36px;font-size:.82rem;padding:0 10px}
+}
+dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height:100%;margin:0;border-radius:0}
+@media (max-width:760px) and (min-height:501px){.pdr-anno-sub .mini{display:none}.pdr-sheet.pdr-deck > .pde-bar{min-height:0;padding:0;flex-wrap:nowrap}.pdr-sheet.pdr-deck > .pde-bar > .pde-sub{position:static;flex:1 1 auto;min-width:0;min-height:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;border:0;border-radius:0;box-shadow:none;padding:6px 10px}.pdr-sheet.pdr-deck > .pde-bar > .pde-sub > .pde-note{display:none}.pdr-sheet.pdr-deck > :is(#pdrAnnoSub,#inkBar,.pde-bar){order:2}.pdr-sheet.pdr-deck > :is(.pdr-strip,.pdr-recbar){order:3}}
+@media (min-width:761px),(max-height:500px){
+  .pdr-deckmain{grid-template-rows:minmax(0,1fr);grid-template-columns:auto minmax(0,1fr)}
+  .pdr-deckmain > :is(.pdr-pages,.pdr-anno){grid-row:1}
+  .pdr-deckmain.with-side{grid-template-columns:auto minmax(0,1fr) minmax(260px,330px)}
+  .pdr-anno{flex-direction:column;gap:2px;padding:8px 6px;width:84px;box-sizing:border-box;overflow:hidden auto;border-top:0;border-right:1px solid var(--line)}
+  .pdr-anno .pdr-at{flex-direction:column;justify-content:center;gap:2px;min-height:48px;padding:4px 2px;font-size:.7rem;line-height:1.1;white-space:normal;text-align:center}
+  .pdr-at svg{width:20px;height:20px}
+  .pdr-at-sp{flex:1 0 10px}
+  .pdr-deckmain .pdr-arr-l{left:96px}
+}
+@media (max-height:500px){.pdr-anno{width:72px}.pdr-anno .pdr-at{min-height:40px;font-size:.62rem}.pdr-deckmain .pdr-arr-l{left:82px}}
 .pdr-arr{position:absolute;top:50%;z-index:5;transform:translateY(-50%);width:46px;height:46px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:color-mix(in srgb,var(--surface) 92%,transparent);color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.16);cursor:pointer}
 .pdr-arr svg{width:24px;height:24px}
 .pdr-arr:hover{background:var(--surface);color:var(--accent)}
@@ -6694,12 +6738,12 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-strip{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:8px 12px 6px;border-top:1px solid var(--line);background:var(--surface);scrollbar-width:thin;flex:none}
 .pdr-th{flex:none;display:grid;justify-items:center;gap:3px;padding:4px;border:2px solid transparent;border-radius:10px;background:none;color:var(--muted);font:inherit;cursor:pointer}
 .pdr-th:hover{background:var(--soft)}
-.pdr-th-im{position:relative;display:block;height:64px;min-width:86px;overflow:hidden;border-radius:3px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22)}
+.pdr-th-im{position:relative;display:block;height:52px;min-width:70px;overflow:hidden;border-radius:3px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22)}
 .pdr-th-im canvas{display:block}
 .pdr-th-n{font-size:.72rem;font-weight:600;line-height:1}
 .pdr-th.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .pdr-th.on .pdr-th-n{color:var(--accent);font-weight:800}
-@media (max-width:760px){.pdr-sheet > :is(.pdr-strip,.pdr-recbar){order:1}.pdr-arr{width:38px;height:38px}.pdr-arr-l{left:6px}.pdr-arr-r{right:6px}.pdr-th-im{height:48px;min-width:64px}}
+@media (max-width:760px){.pdr-sheet > :is(.pdr-strip,.pdr-recbar){order:1}.pdr-arr{width:38px;height:38px}.pdr-arr-l{left:6px}.pdr-arr-r{right:6px}.pdr-th-im{height:40px;min-width:54px}}
 .pdr-rec-st{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
 .pdr-recbar.paused .lec-dot{background:#9AA0A6;animation:none}
 .pdr-sn{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
