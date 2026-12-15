@@ -107407,6 +107407,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 /* one row of annotation tools on slides (Read and Edit PDF together): the Read / Edit switch, the reading row, Edit PDF's own tool
    row and Save, and the pen's own tool buttons give way to it; their options (colours, sizes, shapes) still show under it */
 .pdr-sheet.pdr-deck :is(.pdr-bar .pdr-modes,.pdr-bar2,#pdrSaveSlot,.pde-bar .pde-tools,#inkBar > .ink-g:first-child){display:none !important}
+/* the pen options in groups (colors, sizes, undo, finger) with a hairline and room between them */
+.pdr-sheet.pdr-deck > #inkBar{column-gap:0}
+.pdr-sheet.pdr-deck > #inkBar > :nth-child(n+3){margin-left:12px;padding-left:12px;border-left:1px solid var(--line)}
+.pdr-sheet.pdr-deck > #inkBar > .ink-finger{border-left:0;padding-left:0;margin-left:18px}
+.pdr-sheet.pdr-deck .pde-sub :is(.pde-marks + .pde-cols,.pde-fmt > .pde-cols){margin-left:6px;padding-left:12px;border-left:1px solid var(--line)}
+.pdr-sheet.pdr-deck .pde-sub :is(.pde-cols + select,.pde-fmt > .pde-size,.pde-fmt > .pde-b){margin-left:10px}
+.pdr-sheet.pdr-deck .pde-sub > .pde-del{margin-left:10px}
+@media (max-width:760px){.pdr-sheet.pdr-deck > #inkBar > :nth-child(n+3){margin-left:8px;padding-left:8px}.pdr-sheet.pdr-deck > #inkBar > .ink-finger{margin-left:10px}}
 /* the tools: a row over the slide on a phone held upright; on anything wider, a rail down the left (a slide is wider than tall, so
    the room beside it is free while the room above it isn't) */
 .pdr-deckmain{grid-template-rows:minmax(0,1fr) auto}
