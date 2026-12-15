@@ -260,6 +260,56 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], sett
       await c6.close();
     }
 
+    /* 7. Continue Recording: stopped for a quiz, then more recorded onto it; joined as one file, the transcript and marks going on
+          from where it stopped, one draft. Discard while continuing throws away only the new part. */
+    {
+      const c7 = await browser.newContext({viewport: {width: 1200, height: 900}, permissions: ["microphone"], serviceWorkers: "block"});
+      await c7.addInitScript(seed => { window.__SB_TEST = true; if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); } }, SEED);
+      const p7 = await c7.newPage(), e7 = []; p7.on("pageerror", e => e7.push(e.message));
+      await p7.goto(base); await p7.waitForTimeout(900);
+      await p7.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-open"; b.dataset.course = "c1"; document.body.appendChild(b); b.click(); b.remove(); });
+      await p7.waitForSelector('[data-act="lec-start"]', {timeout: 8000});
+      if (await p7.isChecked("#lecCap").catch(() => false)) await p7.uncheck("#lecCap");
+      await p7.click('[data-act="lec-start"]'); await p7.waitForTimeout(1500);
+      await p7.evaluate(() => { const R = window.__sbProStudy.rec(); R.pieces.push({t: 500, s: "Part one about osmosis."}); });
+      await p7.click('[data-act="lec-mark"]'); await p7.waitForTimeout(1600);
+      await p7.click('[data-act="lec-stop"]'); await p7.waitForSelector('[data-act="lec-cont"]', {timeout: 8000});
+      const one = await p7.evaluate(() => { const R = window.__sbProStudy.rec(); return {dur: R.dur, id: R.draftId, text: R.text}; });
+      ok(one.dur > 2500 && one.dur < 4500 && /Part one/.test(one.text), "stopped: the review screen offers Continue Recording");
+      // a quiz: back later, more recorded onto it
+      await p7.click('[data-act="lec-cont"]'); await p7.waitForSelector('[data-act="lec-stop"]', {timeout: 8000});
+      const rec2 = await p7.evaluate(() => { const R = window.__sbProStudy.rec(); return {view: R.view, el: Date.now() - R.t0 - R.pausedMs, title: R.title}; });
+      ok(rec2.view === "rec" && rec2.el >= one.dur, "recording again, the clock going on from " + Math.round(one.dur) + " ms");
+      // Discard while continuing: only the new part goes
+      await p7.waitForTimeout(800); await p7.click('[data-act="lec-discard"]'); await p7.waitForSelector("#askDlg[open]", {timeout: 4000});
+      ok(/Throw Away the New Part/.test(await p7.textContent("#askDlg")), "Discard while continuing asks about the new part only");
+      await p7.click("#askYes"); await p7.waitForSelector('[data-act="lec-cont"]', {timeout: 6000});
+      const back = await p7.evaluate(() => { const R = window.__sbProStudy.rec(); return {view: R.view, dur: R.dur, id: R.draftId, text: R.text}; });
+      ok(back.view === "review" && back.dur === one.dur && back.id === one.id && /Part one/.test(back.text), "and the recording before it is back as it was");
+      // continue for real
+      await p7.click('[data-act="lec-cont"]'); await p7.waitForSelector('[data-act="lec-stop"]', {timeout: 8000}); await p7.waitForTimeout(800);
+      await p7.evaluate(() => { const R = window.__sbProStudy.rec(); R.pieces.push({t: R.contOff + 400, s: "Part two after the quiz."}); });
+      await p7.click('[data-act="lec-mark"]'); await p7.waitForTimeout(1800);
+      await p7.click('[data-act="lec-stop"]'); await p7.waitForSelector('[data-act="lec-cont"]', {timeout: 8000}); await p7.waitForTimeout(1200);
+      const j = await p7.evaluate(async () => { const R = window.__sbProStudy.rec();
+        let dec = 0; try { const ac = new OfflineAudioContext(1, 48000, 48000); dec = (await ac.decodeAudioData(await R.blob.arrayBuffer())).duration * 1000; } catch (e) { dec = -1; }
+        const ds = await new Promise(res => { const q = indexedDB.open("studyboard-lecture-drafts"); q.onsuccess = () => { const db = q.result, names = [...db.objectStoreNames], out = {}; let left = names.length; if (!left) res(out);
+          names.forEach(n => { const g = db.transaction(n).objectStore(n).getAllKeys(); g.onsuccess = () => { out[n] = g.result; if (!--left) res(out); }; }); }; });
+        return {dur: R.dur, dec, id: R.draftId, text: R.text, marks: R.marks, tp: R.tp.map(p => p.t), toast: (document.querySelector("#toastMsg") || {}).textContent || "", ds, type: R.blob.type}; });
+      ok(j.dur > one.dur + 2000 && j.dur < one.dur + 4500, "the review shows the whole length: " + Math.round(j.dur) + " ms");
+      ok(j.dec > j.dur - 1200 && j.dec < j.dur + 1200, "the joined file plays all of it: decodes to " + Math.round(j.dec) + " ms (" + j.type + ")");
+      ok(/Part one[\s\S]*Part two/.test(j.text) && j.marks.length === 2 && j.marks[1] > one.dur && j.tp.length === 2 && j.tp[1] > one.dur, "the transcript and marks go on from where it stopped: " + JSON.stringify({marks: j.marks, tp: j.tp}));
+      ok(/Joined: 0:0\d in all/.test(j.toast) && j.id === one.id, "it says so, and it's still the same recording: " + j.toast);
+      const keys = Object.values(j.ds).flat().map(String);
+      ok(!keys.some(k => k.indexOf(one.id) < 0 && /^ld/.test(k)), "one draft, the joined one: " + keys.join(","));
+      // saved, it's one class with all of it
+      await p7.click('[data-act="lec-save"]'); await p7.waitForFunction(() => Object.values(window.__sbProStudy.state().files).some(f => f.tr && /Part two/.test(f.tr.text)), null, {timeout: 10000}).catch(() => {});
+      const sv = await p7.evaluate(() => Object.values(window.__sbProStudy.state().files).filter(f => f.tr && /Part one/.test(f.tr.text)).map(f => ({dur: f.dur, two: /Part two/.test(f.tr.text)})));
+      ok(sv.length === 1 && sv[0].two, "saved as one class: " + JSON.stringify(sv));
+      ok(!e7.length, "no page errors: " + e7.join(" | "));
+      await c7.close();
+    }
+
     /* 3. A class saved before this fix (live captions that stopped after a minute, all stamped at 0:59): Transcribe with AI from its
           More menu transcribes the whole recording again, with the times through it */
     const OLD = ["Describe the evolution of therapies for psychiatric disorders.", "Distinguish between dominant theories and associated therapies.", "Identify how theories and therapies are applied in nursing care."];
@@ -268,7 +318,9 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], sett
       revs: [{assetId: "u/test/lec1.wav", size: 480044, type: "audio/wav", at: 1, name: "lec1.wav"}], tr: {text: oldText, by: "live", at: 1, tAt: oldAt}, lec: {org: "", sum: "", at: 1, marks: [12000]}};
     const ctx2 = await browser.newContext({viewport: {width: 1200, height: 900}, serviceWorkers: "block"}); ctx2.aiBodies = [];
     await ctx2.route(/generativelanguage\.googleapis\.com/, route => { const body = route.request().postData() || ""; ctx2.aiBodies.push(body);
-      const reply = /inline_data/.test(body) ? {text: "Welcome back. Today we cover therapies for psychiatric disorders. Then we compare the dominant theories. Last, how nurses apply them in care."} : {text: ""};
+      const reply = /summary of a university lecture/.test(body) ? {overview: "Therapies for psychiatric disorders.", sections: [{heading: "Therapies", points: ["Therapies changed over time."]}], takeaways: ["Theory shapes care."],
+        qa: [{question: "Is ECT still used today?", answer: "Yes, for severe depression that hasn't responded to medication, under anesthesia."}, {question: "", answer: "dropped"}]}
+        : /inline_data/.test(body) ? {text: "Welcome back. Today we cover therapies for psychiatric disorders. Then we compare the dominant theories. Last, how nurses apply them in care."} : {text: ""};
       route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify(reply)}]}, finishReason: "STOP"}]})}); });
     await ctx2.addInitScript(seed => {
       window.__SB_TEST = true; window.__SB_ADULT = true;
@@ -292,6 +344,16 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], sett
     ok(/therapies for psychiatric disorders/.test(f2.tr.text) && /★ 0:12/.test(f2.tr.text) && !/Describe the evolution/.test(f2.tr.text), "the transcript is replaced by the AI's, keeping the marks");
     ok(ctx2.aiBodies.some(b => /inline_data/.test(b) && /audio\/wav/.test(b)), "the saved recording is what was sent");
     ok(/Transcribe Again/.test(await p2.textContent('[data-act="lec-retr"]')) && /transcribed, with times/i.test(await p2.textContent("#toastMsg")), "and it says so: " + await p2.textContent("#toastMsg"));
+    // the summary: a student's question the lecturer answered gets its own Questions and Answers section after it
+    await p2.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-make"; b.dataset.id = "L1"; b.dataset.doc = "sum"; document.body.appendChild(b); b.click(); b.remove(); });
+    await p2.waitForFunction(() => { const f = window.__sbProStudy.state().files.L1; return f.lec && f.lec.sum; }, null, {timeout: 15000});
+    const sumBody = ctx2.aiBodies.find(b => /summary of a university lecture/.test(b)) || "", sum = await p2.evaluate(() => window.__sbProStudy.state().files.L1.lec.sum);
+    ok(/rhetorical questions they answer themselves/.test(sumBody) && /"qa"/.test(sumBody), "the summary asks for students' questions the lecturer answered, not the lecturer's own rhetorical ones");
+    ok(/## Takeaways[\s\S]*## Questions and Answers\n• Q: Is ECT still used today\? A: Yes, for severe depression/.test(sum) && !/dropped/.test(sum), "they come after the summary, as Q and A: " + JSON.stringify(sum.slice(-160)));
+    await p2.evaluate(() => { const d = document.querySelector("dialog[open]"); if (d) d.close(); const b = document.createElement("button"); b.dataset.act = "lec-view"; b.dataset.id = "L1"; document.body.appendChild(b); b.click(); b.remove(); });
+    await p2.waitForSelector(".lec-sumv .lec-q", {timeout: 6000}).catch(() => {});
+    const qa = await p2.evaluate(() => { const q = document.querySelector(".lec-sumv .lec-q"), a = document.querySelector(".lec-sumv .lec-a"); return q && a ? [q.textContent, a.textContent] : null; });
+    ok(qa && /^Q Is ECT/.test(qa[0]) && /^A Yes/.test(qa[1]), "shown with the question and answer on lines of their own: " + JSON.stringify(qa));
     ok(!errs2.length, "no page errors: " + errs2.slice(0, 3).join(" | "));
   } finally { await browser.close(); server.close(); }
   console.log(`lecture-recording e2e: ${n} checks passed`);

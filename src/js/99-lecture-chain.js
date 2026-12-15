@@ -82,7 +82,7 @@ const LECCHAIN = (() => {
   // A class's notes (its summary): the sections it teaches ("## Heading") and how many key points ("• ") are under them.
   // The Key Terms, Takeaways and Questions lists repeat the sections, so they aren't counted again
   function sumParts(text){
-    const heads = [], REPEAT = /^(key terms|terms|takeaways|questions to review)$/i; let cur = "", points = 0;
+    const heads = [], REPEAT = /^(key terms|terms|takeaways|questions to review|questions and answers)$/i; let cur = "", points = 0;
     String(text || "").split(/\r?\n/).forEach(l => {
       const s = l.trim(); if (!s) return;
       if (/^#{1,4}\s+\S/.test(s)) { cur = s.replace(/^#+\s*/, ""); if (!REPEAT.test(cur) && !heads.includes(cur)) heads.push(cur); return; }

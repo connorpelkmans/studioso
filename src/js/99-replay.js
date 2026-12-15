@@ -771,6 +771,8 @@ var SBREPLAY = null;
   const chip = (fid, t, how, label) => t == null ? `<span class="rp-chip none" aria-hidden="true">–:––</span>`
     : `<button type="button" class="rp-chip${how === "pin" ? " pinned" : how === "est" ? " est" : ""}" data-act="rp-at" data-id="${esc(fid)}" data-t="${Math.round(t)}" aria-label="Play from ${how === "est" ? "about " : ""}${clock(t)}${label ? ": " + esc(label) : ""}"${how === "est" ? ` title="Estimated: nothing said matched this page"` : ""}>${how === "pin" ? IC.pin(12) : how === "est" ? "≈" : ""}${clock(t)}</button>`;
   // The transcript or summary with a time on each paragraph and point
+  // a summary's "Q: … A: …" line: question and answer each on a line of its own
+  const qaHtml = s => { const m = /^Q:\s*(.+?)\s+A:\s+(.+)$/.exec(String(s || "")); return m ? `<span class="lec-q"><b>Q</b> ${esc(m[1])}</span><span class="lec-a"><b>A</b> ${esc(m[2])}</span>` : esc(s); };
   function docHtml(f, doc, text){
     const X = canTime(f) ? timeline(f) : null, bl = R.docBlocks(text);
     if (!X || !hasAudio(f)) return null;
@@ -789,7 +791,7 @@ var SBREPLAY = null;
     const endUl = () => { if (ul) { h += "</ul>"; ul = false; } };
     bl.forEach((b, i) => {
       const t = times[i] && times[i].t, on = t != null ? ` data-rp-t="${Math.round(t)}"` : "";
-      if (b.k === "li") { if (!ul) { h += "<ul>"; ul = true; } h += `<li${on}>${t != null ? chip(f.id, t, "", "") + " " : ""}${esc(b.s)}</li>`; return; }
+      if (b.k === "li") { if (!ul) { h += "<ul>"; ul = true; } h += `<li${on}>${t != null ? chip(f.id, t, "", "") + " " : ""}${qaHtml(b.s)}</li>`; return; }
       endUl();
       if (b.k === "h") h += `<h4${on}>${esc(b.s)}</h4>`;
       else if (b.k === "mark") h += `<p class="lec-mk"${on}>${t != null ? chip(f.id, t, "", "your mark") : ""} <span>★ Marked</span></p>`;
