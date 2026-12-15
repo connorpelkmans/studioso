@@ -105955,6 +105955,33 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     R.view = "review"; R.err = failed.length ? `${failed.length} of ${n} parts couldn't be transcribed in time. Transcribe Again to retry, or fix the gaps by hand.` : ""; draw(); draftSoon();
     void got;
   }
+  /* A saved lecture transcribed again by AI from its recording (live captions that stopped part way, or none at all): the transcript and
+     its timings are replaced, so notes and slides are matched over the whole class. The organized notes and summary stay as they are. */
+  const RETR = new Set();
+  async function retranscribe(fid){
+    const f = state.files[fid]; if (!f || !((f.revs && f.revs.length) || f.cloud)) return;
+    if (RETR.has(fid)) { toast("Already transcribing this class."); return; }
+    if (!canHear()) { toast(aiCfg().provider === "anthropic" ? aiClaudeName() + " can't listen to audio. Add a Gemini or OpenAI key (Settings, AI Features) to transcribe recordings." : "AI transcription needs AI set up (Settings, AI Features)."); return; }
+    if (!aiConsented(audioProv()) && !(await aiConsentAsk(audioProv()))) return;
+    RETR.add(fid); toast(`Transcribing “${f.name}”… You can keep using Studyboard.`);
+    const paint = () => { const b = dlg.open && dlg.querySelector(".lec-view"); if (b && b.dataset.id === fid && !b.dataset.rpItem) drawLecture(fid, ""); };
+    paint();
+    try {
+      const rv = curRev(f), blob = new Blob([await fileBytes(f)], {type: (rv && rv.type) || "audio/webm"});
+      const segs = blob.size <= 18e6 ? [blob] : (await splitAudio(blob)).segs, n = segs.length, timed = new Array(n).fill(null);
+      const res = await pool(3, segs.map((seg, i) => async () => { const o = {}, t = await speechToText(seg, `Part ${i + 1} of ${n} of the lecture "${f.name}"`, null, 120000, o); if (o.segs) timed[i] = o.segs; return t; }));
+      if (!res.some(x => x.ok && String(x.v || "").trim())) { const e = (res.find(x => !x.ok) || {}).e; throw e || new Error("Nothing was heard in the recording."); }
+      const parts = res.map((x, i) => [x.ok ? String(x.v || "") : `[Part ${i + 1} couldn't be transcribed]`, i * SEG_MS]);
+      const L = f.lec || {}, marks = Array.isArray(L.marks) && L.marks.length ? "\n\n" + L.marks.map(t => `★ ${clock(t)}`).join("\n") : "";
+      const text = (parts.map(p => p[0]).filter(x => x.trim()).join("\n\n") + marks).slice(0, 200000);
+      const tp = [].concat(...parts.map((p, i) => res[i].ok && timed[i] ? timed[i].map(x => ({t: p[1] + x[0], s: x[1]})) : p[0].trim() ? [{t: p[1], s: p[0]}] : []));
+      const tAt = window.SBREPLAY ? SBREPLAY.anchors(text, tp, false) : [], cur = state.files[fid]; if (!cur) return;
+      applyChanges([{kind: "file", id: fid, after: Object.assign(clone(cur), {updated: Date.now(), tr: Object.assign({text, by: "ai", at: Date.now()}, tAt.length ? {tAt} : {})})}], `Transcribed “${cur.name}” again`, null, {quiet: true});
+      const bad = res.filter(x => !x.ok).length;
+      toast(bad ? `Transcribed, but ${bad} of ${n} parts couldn't be heard in time. Transcribe with AI again to retry them.` : `“${cur.name}” is transcribed, with times all through it. Notes and slides now match the whole class.`);
+    } catch (e) { toast(`Couldn't transcribe “${f.name}”. ${(e && e.message) || "Try again in a minute."}`); }
+    finally { RETR.delete(fid); paint(); }
+  }
   const T_SCHEMA = {type: "OBJECT", properties: {text: {type: "STRING"}}, required: ["text"]};
   async function organize(raw, title, ctx){
     const parts = []; let cur = "";
@@ -106269,7 +106296,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         ${attHtml(f)}
         ${(f.revs.length || f.cloud) && !window.SBREPLAY ? `<div class="lec-audio-slot">${lecUrl ? `<audio controls preload="metadata" src="${esc(lecUrl)}" class="lec-audio"></audio>` : `<p class="mini">Loading the recording…</p>`}</div>` : ""}`;
       // one primary (Done); Rename, Back Up and Delete are rare, so they wait under More
-      ft.innerHTML = `<details class="lec-more"><summary class="btn">More</summary><div class="lec-more-m" role="menu">${rec && f.revs.length && window.SBFSHARE ? `<button type="button" class="btn" role="menuitem" data-act="fs-send" data-kind="lecture" data-ref="${esc(fid)}">Send to Friends</button>` : ""}<button type="button" class="btn" role="menuitem" data-act="lec-ren" data-id="${esc(fid)}">Rename</button>${rec ? `<button type="button" class="btn" role="menuitem" data-act="lec-bk" data-id="${esc(fid)}">Back Up</button>` : ""}<button type="button" class="btn danger" role="menuitem" data-act="lec-del" data-id="${esc(fid)}">Delete</button></div></details><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`;
+      ft.innerHTML = `<details class="lec-more"><summary class="btn">More</summary><div class="lec-more-m" role="menu">${rec && f.revs.length && window.SBFSHARE ? `<button type="button" class="btn" role="menuitem" data-act="fs-send" data-kind="lecture" data-ref="${esc(fid)}">Send to Friends</button>` : ""}${rec ? `<button type="button" class="btn" role="menuitem" data-act="lec-retr" data-id="${esc(fid)}"${RETR.has(fid) ? " disabled" : ""}>${RETR.has(fid) ? "Transcribing…" : f.tr && (f.tr.by === "ai" || f.tr.by === "pro") ? "Transcribe Again" : "Transcribe with AI"}</button>` : ""}<button type="button" class="btn" role="menuitem" data-act="lec-ren" data-id="${esc(fid)}">Rename</button>${rec ? `<button type="button" class="btn" role="menuitem" data-act="lec-bk" data-id="${esc(fid)}">Back Up</button>` : ""}<button type="button" class="btn danger" role="menuitem" data-act="lec-del" data-id="${esc(fid)}">Delete</button></div></details><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`;
       return;
     }
     const text = doc === "sum" ? L.sum : (L.org || raw), name = doc === "sum" ? "Summary" : L.src ? "Full Text" : "Transcript";
@@ -106628,6 +106655,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       case "lec-doc": drawLecture(id, el.dataset.doc || ""); { const b = dlg.querySelector(".lec-view"); if (b) b.scrollTop = 0; } return true;
       case "lec-make": remake(id, el.dataset.doc === "sum" ? "sum" : "org"); return true;
       case "lec-copy": { const f = state.files[id]; if (!f) return true; const t = el.dataset.doc === "sum" ? (f.lec && f.lec.sum) : ((f.lec && f.lec.org) || (f.tr && f.tr.text)); try { navigator.clipboard.writeText(t || ""); toast("Copied"); } catch (e) {} return true; }
+      case "lec-retr": retranscribe(id); return true;
       case "lec-bk": if (dlg.open) dlg.close(); setTimeout(() => bkSheet(id), 0); return true;
       case "lec-bk-go": bkGo(id, el.dataset.where || ""); return true;
       case "lec-ren": { const f = state.files[id]; if (!f) return true; askBox({title: "Rename Class", input: {label: "Class name", value: f.name, max: 120}, yes: "Rename"}).then(n => { if (n && n.trim() && n.trim() !== f.name) { applyChanges([{kind: "file", id, after: Object.assign(clone(f), {name: n.trim().slice(0, 120), updated: Date.now()})}], "Class renamed"); const h = dlg.querySelector(".sheet-head h2"); if (h) h.textContent = n.trim().slice(0, 120); drawLecture(id, ""); } }); return true; }
@@ -120934,12 +120962,30 @@ const RPLAY = (() => {
       if (!(i >= 0 && i <= len && okMs(t)) || i <= li || t < lt) return; out.push([i, t]); li = i; lt = t; });
     return out;
   }
+  // Anchors closer in time than anyone can speak their text (live captions from before each part kept its own time were all
+  // stamped when a minute-long result ended: a whole minute of talk at one moment) are spread back at a speaking pace from the
+  // anchor after them, never before the anchor before them. Anchors at a believable pace are left as they are.
+  const PACE = {fast: 25, talk: 15, slow: 6};
+  function paced(A){
+    const orig = A.map(x => x[1]);
+    for (let k = A.length - 1; k > 0; k--) {
+      const di = A[k][0] - A[k - 1][0];
+      if ((orig[k] - orig[k - 1]) * PACE.fast / 1000 >= di) continue;
+      A[k - 1] = [A[k - 1][0], Math.max(0, Math.min(orig[k - 1], Math.round(A[k][1] - di / PACE.talk * 1000)))];
+    }
+    for (let k = 1; k < A.length; k++) if (A[k][1] < A[k - 1][1]) A[k] = [A[k][0], A[k - 1][1]];
+    return A;
+  }
   // A function from a character position in the transcript to its time in the recording (ms)
   function mapper(at, len, dur){
-    const A = cleanAt(at, len);
+    const A = cleanAt(at, len), real = A.length >= 3 && A[A.length - 1][1] / A.length < 30000;
     if (!A.length || A[0][0] > 0) A.unshift([0, 0]);
+    paced(A);
     const D = okMs(dur) ? Number(dur) : 0, end = A[A.length - 1];
-    if (D > end[1] && len > end[0]) A.push([len, D]);
+    // with captions timed every few seconds, the text after the last anchor is one caption: it runs at most at a slow speaking
+    // pace, not to the end of the recording (live captions that stopped early would otherwise stretch their last line over the
+    // rest of the class). An AI transcript timed once a part runs to the end, as its part does.
+    if (D > end[1] && len > end[0]) A.push([len, real ? Math.min(D, end[1] + Math.max(30000, (len - end[0]) / PACE.slow * 1000)) : D]);
     return i => {
       if (i <= 0) return A[0][1];
       let lo = 0, hi = A.length - 1;
@@ -121263,8 +121309,14 @@ const RPLAY = (() => {
     const seen = new Set(order.map(x => x.i)), est = [];
     const carve = (x, lo, hi, atStart) => {
       const miss = []; for (let i = lo; i < hi; i++) if (!seen.has(i)) miss.push(i);
-      const len = x.b - x.a, share = miss.length ? Math.min(45000, len * 0.4 / miss.length) : 0;
-      if (!miss.length || share < 3000) return;
+      if (!miss.length) return;
+      // a slide set by hand starts where it was set: the slides before it share the time before that, not its own
+      if (atStart && pins[x.i] != null) {
+        const share = Math.min(45000, x.a / miss.length); if (share < 1000) return;
+        let t = x.a - share * miss.length; miss.forEach(i => { est.push({i, a: t, b: t + share, peak: 0, est: true}); seen.add(i); t += share; }); return;
+      }
+      const len = x.b - x.a, share = Math.min(45000, len * 0.4 / miss.length);
+      if (share < 3000) return;
       let t = atStart ? x.a : x.b - share * miss.length;
       if (atStart) x.a += share * miss.length; else x.b = t;
       miss.forEach(i => { est.push({i, a: t, b: t + share, peak: 0, est: true}); seen.add(i); t += share; });
@@ -121541,6 +121593,8 @@ var SBREPLAY = null;
       m = R.slideSpans(W ? X.IX : R.index([]), texts, {dur, pins: Object.assign({}, aiAt, pinAt)}); m.how = W ? "words" : "pins";
       Object.keys(aiAt).forEach(i => { const sl = m.slides[i]; if (sl && sl.how === "pin") { sl.how = "ai"; sl.conf = 0.8; } });
     }
+    // where the transcript stops (live captions that stopped part way): slides after it can't be found by their words
+    const us = X ? X.IX.us : []; m.trEnd = us.length ? us[us.length - 1].t : 0; m.dur = dur;
     m.n = n; m.texts = texts; m.labels = labels; m.words = texts.some(t => t.trim()); m.aiKey = aiKeyOf(X, text); m.aiDone = !!AIs;
     SMC.set(ck, {key, map: m});
     return m;
@@ -121869,6 +121923,7 @@ var SBREPLAY = null;
     else if (!sl || !sl.spans.length) t = `Nothing in the lecture matched slide ${n}.`;
     else { const sp = sl.spans, x = sp[0];
       t = `Slide ${n}: ${sl.how === "est" ? "about " : ""}${clock(x[0])}–${clock(x[1])}${sl.how === "pin" ? " (set by you)" : sl.how === "est" ? " (estimated)" : sl.how === "ai" ? " (placed by Studyboard AI Pro)" : ""}${sp.length > 1 ? `, and again at ${sp.slice(1, 4).map(y => clock(y[0])).join(", ")}` : ""}`; }
+    if (m && m.how === "words" && sl && sl.how === "est" && m.trEnd && m.dur - m.trEnd > 45000) t += `. The transcript stops at ${clock(m.trEnd)}: in the lecture, More, Transcribe with AI covers the rest`;
     if (st.textContent !== t) st.textContent = t;
   }
   // the clip for a slide: its span holding the moment playing now, else its first

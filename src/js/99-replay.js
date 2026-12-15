@@ -60,12 +60,30 @@ const RPLAY = (() => {
       if (!(i >= 0 && i <= len && okMs(t)) || i <= li || t < lt) return; out.push([i, t]); li = i; lt = t; });
     return out;
   }
+  // Anchors closer in time than anyone can speak their text (live captions from before each part kept its own time were all
+  // stamped when a minute-long result ended: a whole minute of talk at one moment) are spread back at a speaking pace from the
+  // anchor after them, never before the anchor before them. Anchors at a believable pace are left as they are.
+  const PACE = {fast: 25, talk: 15, slow: 6};
+  function paced(A){
+    const orig = A.map(x => x[1]);
+    for (let k = A.length - 1; k > 0; k--) {
+      const di = A[k][0] - A[k - 1][0];
+      if ((orig[k] - orig[k - 1]) * PACE.fast / 1000 >= di) continue;
+      A[k - 1] = [A[k - 1][0], Math.max(0, Math.min(orig[k - 1], Math.round(A[k][1] - di / PACE.talk * 1000)))];
+    }
+    for (let k = 1; k < A.length; k++) if (A[k][1] < A[k - 1][1]) A[k] = [A[k][0], A[k - 1][1]];
+    return A;
+  }
   // A function from a character position in the transcript to its time in the recording (ms)
   function mapper(at, len, dur){
-    const A = cleanAt(at, len);
+    const A = cleanAt(at, len), real = A.length >= 3 && A[A.length - 1][1] / A.length < 30000;
     if (!A.length || A[0][0] > 0) A.unshift([0, 0]);
+    paced(A);
     const D = okMs(dur) ? Number(dur) : 0, end = A[A.length - 1];
-    if (D > end[1] && len > end[0]) A.push([len, D]);
+    // with captions timed every few seconds, the text after the last anchor is one caption: it runs at most at a slow speaking
+    // pace, not to the end of the recording (live captions that stopped early would otherwise stretch their last line over the
+    // rest of the class). An AI transcript timed once a part runs to the end, as its part does.
+    if (D > end[1] && len > end[0]) A.push([len, real ? Math.min(D, end[1] + Math.max(30000, (len - end[0]) / PACE.slow * 1000)) : D]);
     return i => {
       if (i <= 0) return A[0][1];
       let lo = 0, hi = A.length - 1;
@@ -389,8 +407,14 @@ const RPLAY = (() => {
     const seen = new Set(order.map(x => x.i)), est = [];
     const carve = (x, lo, hi, atStart) => {
       const miss = []; for (let i = lo; i < hi; i++) if (!seen.has(i)) miss.push(i);
-      const len = x.b - x.a, share = miss.length ? Math.min(45000, len * 0.4 / miss.length) : 0;
-      if (!miss.length || share < 3000) return;
+      if (!miss.length) return;
+      // a slide set by hand starts where it was set: the slides before it share the time before that, not its own
+      if (atStart && pins[x.i] != null) {
+        const share = Math.min(45000, x.a / miss.length); if (share < 1000) return;
+        let t = x.a - share * miss.length; miss.forEach(i => { est.push({i, a: t, b: t + share, peak: 0, est: true}); seen.add(i); t += share; }); return;
+      }
+      const len = x.b - x.a, share = Math.min(45000, len * 0.4 / miss.length);
+      if (share < 3000) return;
       let t = atStart ? x.a : x.b - share * miss.length;
       if (atStart) x.a += share * miss.length; else x.b = t;
       miss.forEach(i => { est.push({i, a: t, b: t + share, peak: 0, est: true}); seen.add(i); t += share; });
@@ -667,6 +691,8 @@ var SBREPLAY = null;
       m = R.slideSpans(W ? X.IX : R.index([]), texts, {dur, pins: Object.assign({}, aiAt, pinAt)}); m.how = W ? "words" : "pins";
       Object.keys(aiAt).forEach(i => { const sl = m.slides[i]; if (sl && sl.how === "pin") { sl.how = "ai"; sl.conf = 0.8; } });
     }
+    // where the transcript stops (live captions that stopped part way): slides after it can't be found by their words
+    const us = X ? X.IX.us : []; m.trEnd = us.length ? us[us.length - 1].t : 0; m.dur = dur;
     m.n = n; m.texts = texts; m.labels = labels; m.words = texts.some(t => t.trim()); m.aiKey = aiKeyOf(X, text); m.aiDone = !!AIs;
     SMC.set(ck, {key, map: m});
     return m;
@@ -995,6 +1021,7 @@ var SBREPLAY = null;
     else if (!sl || !sl.spans.length) t = `Nothing in the lecture matched slide ${n}.`;
     else { const sp = sl.spans, x = sp[0];
       t = `Slide ${n}: ${sl.how === "est" ? "about " : ""}${clock(x[0])}–${clock(x[1])}${sl.how === "pin" ? " (set by you)" : sl.how === "est" ? " (estimated)" : sl.how === "ai" ? " (placed by Studyboard AI Pro)" : ""}${sp.length > 1 ? `, and again at ${sp.slice(1, 4).map(y => clock(y[0])).join(", ")}` : ""}`; }
+    if (m && m.how === "words" && sl && sl.how === "est" && m.trEnd && m.dur - m.trEnd > 45000) t += `. The transcript stops at ${clock(m.trEnd)}: in the lecture, More, Transcribe with AI covers the rest`;
     if (st.textContent !== t) st.textContent = t;
   }
   // the clip for a slide: its span holding the moment playing now, else its first

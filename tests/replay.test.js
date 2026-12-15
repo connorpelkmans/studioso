@@ -220,4 +220,33 @@ t("a 3-hour lecture with 120 slides is quick", () => {
   assert(Date.now() - t0 < 1500, `took ${Date.now() - t0} ms`);
 });
 
+t("a slide set by hand starts where it was set, with unmatched slides before it given the time before it", () => {
+  // the lecture starts on slide 8 (nothing said matches slides 1 to 7), set by hand at 0:20 of a 2:41 lecture
+  const E = R.index([]), p = R.slideSpans(E, Array.from({length: 12}, (_, i) => "slide " + i), {dur: 161000, pins: {7: 19500}});
+  assert.strictEqual(p.slides[7].spans[0][0], 19500, JSON.stringify(p.slides[7]));
+  assert(p.slides[7].spans[0][1] > 60000, JSON.stringify(p.slides[7]));
+  for (let i = 0; i < 7; i++) assert(p.slides[i].spans.every(sp => sp[1] <= 19500), "slide " + (i + 1) + ": " + JSON.stringify(p.slides[i]));
+  // the same with a transcript the path walks through
+  const q = R.slideSpans(LX, SLIDES, {dur: LDUR, pins: {6: 20000}});
+  assert.strictEqual(q.slides[6].t, 20000, JSON.stringify(q.slides[6]));
+});
+t("caption times clumped at one moment are spread back at a speaking pace, and a short transcript doesn't stretch to the end", () => {
+  // a minute of talk all stamped at 0:59 (live captions before each part kept its own time), then nothing till the end at 2:41
+  const lines = ["Describe the evolution of therapies for psychiatric disorders and conditions.", "Distinguish between dominant theories and associated therapies for psychotic alterations.",
+    "Identify how theories and therapies are applied in nursing care.", "Discuss the nurse's role in the care of clients receiving treatment.", "Explain the main classes of medication used and their side effects."];
+  const tx = lines.join(" "), at = []; let i = 0; lines.forEach((l, k) => { at.push([i, k ? 59000 : 1000]); i += l.length + 1; });
+  const us = R.units(tx, at, 161000), ts = us.map(u => u.t);
+  assert(new Set(ts.map(x => Math.round(x / 1000))).size === ts.length, "each sentence its own time: " + ts);
+  assert(ts.every((x, k) => !k || x > ts[k - 1]) && ts[0] >= 1000 && ts[ts.length - 1] <= 59000, ts.join(","));
+  const m = R.mapper(at, tx.length, 161000);
+  assert(m(tx.length) < 100000, "the last line ends near when it was said: " + m(tx.length));
+  // captions at a believable pace are kept exactly
+  const ok = R.mapper([[0, 0], [70, 5000], [140, 10000]], 200, 20000);
+  assert(ok(70) === 5000 && ok(140) === 10000);
+  // an AI transcript timed once per 5-minute part runs to the end of the recording
+  assert.strictEqual(R.mapper([[0, 0], [3000, 300000]], 4000, 480000)(4000), 480000);
+  // no anchors at all: still spread evenly over the recording
+  assert.strictEqual(R.mapper([], 1000, 60000)(500), 30000);
+});
+
 console.log(`\n${n} passed`);

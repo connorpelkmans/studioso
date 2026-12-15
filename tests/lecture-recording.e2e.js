@@ -93,6 +93,40 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], sett
     const lost = await page.evaluate(() => ({dur: window.__sbProStudy.rec().dur, size: window.__sbProStudy.rec().blob.size, toast: (document.querySelector("#toastMsg") || {}).textContent || ""}));
     ok(lost.dur >= 3500 && lost.size > 1000 && /microphone stopped at 0:0\d/.test(lost.toast), "a microphone taken away stops the recording there, keeps it and says so: " + JSON.stringify(lost));
     ok(!errs.length, "no page errors: " + errs.slice(0, 3).join(" | "));
+
+    /* 3. A class saved before this fix (live captions that stopped after a minute, all stamped at 0:59): Transcribe with AI from its
+          More menu transcribes the whole recording again, with the times through it */
+    const OLD = ["Describe the evolution of therapies for psychiatric disorders.", "Distinguish between dominant theories and associated therapies.", "Identify how theories and therapies are applied in nursing care."];
+    const oldText = OLD.join(" "), oldAt = []; { let i = 0; OLD.forEach((l, k) => { oldAt.push([i, k ? 59000 : 1000]); i += l.length + 1; }); }
+    const L1 = {id: "L1", name: "NUR 210 Lecture, Dec 14", courseId: "c1", folderId: "lectures", kind: "file", taskIds: [], desc: "", url: "", dur: 30, created: Date.now() - 864e5, updated: Date.now() - 864e5,
+      revs: [{assetId: "u/test/lec1.wav", size: 480044, type: "audio/wav", at: 1, name: "lec1.wav"}], tr: {text: oldText, by: "live", at: 1, tAt: oldAt}, lec: {org: "", sum: "", at: 1, marks: [12000]}};
+    const ctx2 = await browser.newContext({viewport: {width: 1200, height: 900}, serviceWorkers: "block"}); ctx2.aiBodies = [];
+    await ctx2.route(/generativelanguage\.googleapis\.com/, route => { const body = route.request().postData() || ""; ctx2.aiBodies.push(body);
+      const reply = /inline_data/.test(body) ? {text: "Welcome back. Today we cover therapies for psychiatric disorders. Then we compare the dominant theories. Last, how nurses apply them in care."} : {text: ""};
+      route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify(reply)}]}, finishReason: "STOP"}]})}); });
+    await ctx2.addInitScript(seed => {
+      window.__SB_TEST = true; window.__SB_ADULT = true;
+      localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}}));
+      if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); }
+      const rate = 8000, len = rate * 30, buf = new ArrayBuffer(44 + len * 2), v = new DataView(buf), w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+      w(0, "RIFF"); v.setUint32(4, 36 + len * 2, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, len * 2, true);
+      const pcm = new Int16Array(buf, 44); for (let i = 0; i < len; i++) pcm[i] = Math.round(Math.sin(i / 8) * 600);
+      const r = indexedDB.open("studyboard-files", 1); r.onupgradeneeded = () => r.result.createObjectStore("f");
+      r.onsuccess = () => { const b = new Blob([buf], {type: "audio/wav"}); r.result.transaction("f", "readwrite").objectStore("f").put({blob: b, size: b.size, type: b.type, at: Date.now()}, "u/test/lec1.wav"); };
+    }, Object.assign({}, SEED, {files: [L1]}));
+    const p2 = await ctx2.newPage(), errs2 = [];
+    p2.on("pageerror", e => errs2.push(e.message)); p2.on("console", m => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errs2.push(m.text()); });
+    await p2.goto(base); await p2.waitForTimeout(900);
+    await p2.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-view"; b.dataset.id = "L1"; document.body.appendChild(b); b.click(); b.remove(); });
+    await p2.waitForSelector('.lec-more [data-act="lec-retr"]', {state: "attached", timeout: 6000});
+    ok(/Transcribe with AI/.test(await p2.textContent('[data-act="lec-retr"]')), "a saved class with live captions offers Transcribe with AI under More");
+    await p2.click(".lec-more summary"); await p2.click('[data-act="lec-retr"]');
+    await p2.waitForFunction(() => { const f = window.__sbProStudy.state().files.L1; return f.tr && f.tr.by === "ai"; }, null, {timeout: 15000});
+    const f2 = await p2.evaluate(() => window.__sbProStudy.state().files.L1);
+    ok(/therapies for psychiatric disorders/.test(f2.tr.text) && /★ 0:12/.test(f2.tr.text) && !/Describe the evolution/.test(f2.tr.text), "the transcript is replaced by the AI's, keeping the marks");
+    ok(ctx2.aiBodies.some(b => /inline_data/.test(b) && /audio\/wav/.test(b)), "the saved recording is what was sent");
+    ok(/Transcribe Again/.test(await p2.textContent('[data-act="lec-retr"]')) && /transcribed, with times/i.test(await p2.textContent("#toastMsg")), "and it says so: " + await p2.textContent("#toastMsg"));
+    ok(!errs2.length, "no page errors: " + errs2.slice(0, 3).join(" | "));
   } finally { await browser.close(); server.close(); }
   console.log(`lecture-recording e2e: ${n} checks passed`);
 })().catch(e => { console.error(e); process.exit(1); });
