@@ -33,7 +33,7 @@
         eyes: {lx: 49.5, rx: 70.5, y: 75.5, r: 4.6, style: "dot", color: "#2B2233"},
         mouth: {x: 60, y: 86.5, w: 2.8, style: "cat"},
         cheeks: {lx: 42, rx: 78, y: 84, w: 4.4, h: 2.7},
-        anchors: {top: [60, 54, 1, 0], neck: [60, 96, 1.1, 0, 51, 50], chest: [71, 102, 0.62], back: [89, 82, 0.9], hands: [60, 98, 0.9]},
+        anchors: {top: [60, 54, 1, 0], neck: [60, 96, 1.1, 0, 51, 50], chest: [62, 99, 0.6], back: [89, 82, 0.9], hands: [60, 98, 0.9]},
         lines: {
           tap: ["Oh hi! You made my whole morning!", "Snuffle snuffle! You're here!", "You're doing wonderfully, truly!", "Little by little, look how far you've come!", "Little roots grow into big trees, like you!", "Snack and a sip, then back at it? Yay!", "My mushroom friend is cheering for you too!"],
           pet: ["Soft side up! Hehe, I love this!", "Eee, that tickles! Do it again!"],

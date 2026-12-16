@@ -362,7 +362,7 @@
         }
       },
       {
-        id: "knitting-alpaca", name: "Pompom", kind: "Baby Alpaca", pose: "stand",
+        id: "knitting-alpaca", name: "Pompom", kind: "Baby Alpaca", pose: "stand", wearOnHead: true,
         bio: "A fluffy baby alpaca who shares its softest wool for your next scarf.",
         idle: ["earTwitch", "headTilt", "waddle"], cheer: "hop",
         neck: [60, 72],
@@ -525,7 +525,7 @@
         eyes: {lx: 51, rx: 69, y: 72, r: 4.8, style: "dot", color: "#3A2414"},
         mouth: {x: 60, y: 80.5, w: 3, color: "#3A2414"},
         cheeks: {lx: 43.5, rx: 76.5, y: 79.5, w: 4.2, h: 2.6, color: "#FF8FA0"},
-        anchors: {top: [52, 47, 1.01, 0], neck: [53, 91, 1.2, 0, 69, 41.5], chest: [75, 96.5, 0.6], back: [26, 62, 0.8], hands: [60, 89, 0.85]},
+        anchors: {top: [52, 47, 1.01, 0], neck: [53, 91, 1.2, 0, 69, 41.5], chest: [72, 89, 0.6], back: [26, 62, 0.8], hands: [60, 89, 0.85]},
         lines: {
           tap: ["Hi hi! Pick a color, any color! Yay!", "I'm so glad you're here! Truly!", "Mix it up! You've totally got this!", "Here's a big dab of cheer just for you!", "Paint outside the lines! Be bold!", "So many bright ideas today! Wow!", "Your work is looking amazing!"],
           pet: ["Hehe! I'm all smudged and happy!", "Ooh! A splash of pure joy!"],
