@@ -35,7 +35,7 @@ const STEMS = ["A cyclist speeds up steadily from rest along a straight road. Wh
       ok(await F.noHScroll(page) && await F.dlgScroll(page), "the setup fits a phone");
       ctx.aiReply = paper();
       await page.click("#mkGo"); await page.waitForSelector("#mkStart");
-      const sent = ctx.aiCalls[ctx.aiCalls.length - 1], body = JSON.stringify(sent.contents), sys = JSON.stringify(sent.system_instruction || sent.systemInstruction || "");
+      const sent = ctx.aiCalls.filter(c => /Write a mock exam/.test(JSON.stringify(c.contents))).pop(), body = JSON.stringify(sent.contents), sys = JSON.stringify(sent.system_instruction || sent.systemInstruction || "");
       ok(/## Topic: Kinematics/.test(body) && /Velocity/.test(body) && /Forces \(shaky\)/.test(body) && /exactly 10 questions for 15 minutes/.test(body), "the AI gets the material under each topic, the shaky topic marked, and the length");
       ok(/PAST EXAM FROM THIS COURSE \(an example of format only/.test(body) && /A 2 kg trolley/.test(body) && /FORMAT and WEIGHT ONLY/.test(sys) && /Do NOT reuse/.test(sys), "the past midterm goes along as a format and wording example, not to be reused");
       t = await txt(page, ".mock-setup");
@@ -147,6 +147,51 @@ const STEMS = ["A cyclist speeds up steadily from rest along a straight road. Wh
       await page.clock.runFor(10 * 60000 + 2000); await page.waitForSelector(".mock-done");
       ok(/10%/.test(await txt(page, ".mock-score")) && /The time ran out of 10 minutes/.test(await txt(page, ".mock-score")), "when the time is up it hands itself in and is marked");
       ok(/Retry the 9 Missed/.test(await txt(page, "#mkRetry")), "Retry the Missed is offered");
+      ok(!page.errs.length, "no errors: " + page.errs.join(" | "));
+      await ctx.close();
+    }
+    {
+      // a multi-part problem, a question on what the past exam covers and the notes don't, and the examiner's check that rewrites two
+      const {ctx, page} = await F.mk(browser, 1200, 800, {ai: true});
+      await F.act(page, "mock-open", "ex1"); await page.waitForSelector(".mock-setup");
+      const pastQs = Array.from({length: 12}, (_, i) => `${i + 1}. Question ${i + 1} about motion, forces or waves.`).join("\n");
+      await page.setInputFiles("#mkFile", {name: "Final 2024.txt", mimeType: "text/plain", buffer: Buffer.from(`PHYS 101 Final Exam 2024\nTime allowed: 50 minutes. Answer all questions.\n\n${pastQs}`)});
+      await page.waitForSelector(".mock-fit");
+      ok(/Set to its length: 10 questions, 40 minutes/.test(await txt(page, "#mkPast")) && await page.locator('[data-mk-n="10"][aria-pressed="true"]').count() === 1 && await page.inputValue("#mkMin") === "40", "a past exam's length (12 questions in 50 minutes) sets the paper: 10 questions in 40 minutes");
+      const S1 = "A car starts from rest and speeds up steadily at 2.0 m/s² for 5.0 s, then brakes to a stop.";
+      const sq = (stem, answer, topic, extra) => Object.assign({type: "short", stem, options: [], correct: [], answer, rationale: "Worked out.", optionNotes: [], topic, source: "", hint: ""}, extra || {});
+      const sc = (stem, topic, extra) => Object.assign({type: "single", stem, options: ["Right", "Slip", "Sign error", "Unit error"], correct: [0], answer: "", rationale: "Because.", optionNotes: ["Yes", "No", "No", "No"], topic, source: "", hint: ""}, extra || {});
+      const gen = {blueprint: "Kinematics problem in three parts; forces; waves.", format: "Short problems and four-option questions.", scenarios: [{id: "S1", text: S1}],
+        questions: [sq("How fast is the car moving at 5.0 s? Give m/s.", "10 m/s", "Kinematics", {scenario: "S1"}), sq("How far does it travel in the 5.0 s? Give metres.", "25 m", "Kinematics", {scenario: "S1"}),
+          sq("It then stops in 20 m. What is its deceleration? Give m/s².", "2.5 m/s²", "Kinematics", {scenario: "S1"}),
+          sc("A satellite circles the Earth at a steady speed. What is the direction of the resultant force on it?", "Forces", {source: "Not in your notes"}),
+          {type: "truefalse", stem: "True, false or uncertain: a body moving at constant velocity has no forces on it.", options: ["True", "False"], correct: [1], answer: "", rationale: "Balanced forces.", optionNotes: [], topic: "Forces", source: "", hint: ""},
+          sc("A sound wave passes from air into water. Which property stays the same?", "Waves"), sc("Why does a gun recoil when it fires a bullet forward?", "Forces"), sq("A wave has period 0.25 s. What is its frequency in hertz?", "4 Hz", "Waves")]};
+      const fix = {fixes: [{n: 5, why: "true/false/uncertain asked as True/False", question: sq("True, false or uncertain? A body moving at constant velocity has no forces acting on it. Explain.", "False: the forces on it can balance, so the net force is zero.", "Forces")},
+        {n: 2, why: "a single step", question: sq("Over the whole trip, starting from rest and ending stopped, how far does the car travel? Give metres.", "45 m", "Kinematics")}]};
+      let k = 0; ctx.aiReply = () => (k++ === 0 ? gen : fix);
+      await page.click("#mkGo"); await page.waitForSelector("#mkStart");
+      const chk = ctx.aiCalls.filter(c => /examiner who checks a mock exam/.test(JSON.stringify(c.system_instruction || c.systemInstruction || ""))).pop(), cb = chk ? JSON.stringify(chk.contents) : "";
+      ok(chk && (cb.match(/SCENARIO for the questions that follow/g) || []).length === 1 && /Question 5: a true\/false\/uncertain question asked as a True\/False choice/.test(cb) && /COURSE MATERIAL/.test(cb) && /Kinematics problem in three parts/.test(cb), "the written paper goes to an examiner's check, with the scenario once, the plan, the material and what the app's own checks found");
+      let t = await txt(page, ".mock-setup");
+      ok(/Checked before you sit it: 2 questions were rewritten/.test(t) && /1 question tests what your past exam covered and your notes don't/.test(t) && /8 questions held up/.test(t), "ready: two questions rewritten, one on what the notes don't cover: " + t.slice(0, 300));
+      await page.click("#mkStart"); await page.waitForSelector("form.mock-paper");
+      ok(/Questions 1 to 3/.test(await txt(page, "#mkQ0 .mock-scen")) && /speeds up steadily/.test(await txt(page, "#mkQ0 .mock-scen")) && await page.locator("#mkQ1 .mock-scen, #mkQ2 .mock-scen").count() === 0, "the scenario is shown once, over its three parts");
+      ok(/whole trip/.test(await txt(page, "#mkQ1 .mock-stem")) && await page.locator("#mkQ4 .mock-in").count() === 1 && /Explain/.test(await txt(page, "#mkQ4 .mock-stem")), "the rewritten questions take their places: the part stays in its scenario, the true/false/uncertain one is a typed answer");
+      await page.fill("#mkQ0 .mock-in", "10.0 m/s");
+      ctx.aiReply = {marks: []};
+      await page.click("#mkHand"); await page.waitForTimeout(300); await page.click("#askYes"); await page.waitForSelector(".mock-done");
+      t = await txt(page, ".mock-done");
+      ok(/1 of 8 correct/.test(t) && await page.locator(".mock-done details.mock-scen").count() === 3 && /Not in your notes/.test(await txt(page, ".mock-done .mock-gap")), "marked: 10.0 m/s is right; each part shows its scenario in the review; the question beyond the notes is tagged");
+      const st = await F.store(page), decks = Array.isArray(st.decks) ? st.decks : Object.values(st.decks), qz = decks.flatMap(d => d.aiQuizzes || []).find(q => q.kind === "mock");
+      ok(qz && qz.questions.filter(q => q.scen === S1).length === 3 && qz.questions.filter(q => q.source === "Not in your notes").length === 1, "the saved paper keeps each part's scenario and the tag");
+      await page.click("#mkRetry"); await page.waitForSelector(".q-card.ai-q");
+      // (the retry is shuffled: the quiz is opened here on one missed part alone)
+      const d1 = decks.find(d => (d.aiQuizzes || []).some(q => q.id === qz.id)), part = qz.questions.find(q => q.scen && /whole trip/.test(q.stem));
+      await page.evaluate(([a, b, c]) => { const s = JSON.parse(localStorage.getItem("coursework:v2")), d = (Array.isArray(s.decks) ? s.decks : Object.values(s.decks)).find(x => x.id === a), q = d.aiQuizzes.find(x => x.id === b); q.questions = q.questions.filter(x => x.id === c); localStorage.setItem("coursework:v2", JSON.stringify(s)); }, [d1.id, qz.id, part.id]);
+      await page.reload(); await page.waitForSelector("#view", {state: "attached"}); await page.waitForTimeout(1500);
+      await F.act(page, "ai-quiz-start", qz.id, {deck: d1.id}); await page.waitForSelector(".q-card.ai-q");
+      ok(/speeds up steadily/.test(await txt(page, ".q-card .mock-scen-q")), "Retry the Missed shows a part with its scenario");
       ok(!page.errs.length, "no errors: " + page.errs.join(" | "));
       await ctx.close();
     }

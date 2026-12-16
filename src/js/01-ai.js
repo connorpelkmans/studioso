@@ -2673,6 +2673,7 @@ function viewAiQuiz(){
     <section class="q-card ai-q" style="--c:${esc(colorOf(d ? d.courseId : ""))}">
       <span class="face-label">${label}${q.topic ? ` · ${esc(q.topic)}` : ""}</span>
       ${qz && qz.kind === "case" ? `<details class="case-box" ${f.i === 0 ? "open" : ""}><summary>${esc(qz.title)}</summary><p>${esc(qz.scenario)}</p>${f.qs.slice(0, f.i).filter(x => x.update).map(x => `<p class="case-prev">${esc(x.update)}</p>`).join("")}</details>` : ""}
+      ${q.scen && !(qz && qz.kind === "case") ? `<div class="case-box mock-scen-q"><p>${esc(q.scen)}</p></div>` : ""}
       ${q.update ? `<div class="case-update"><span class="face-label">New Information</span><p>${esc(q.update)}</p></div>` : ""}
       <p class="q-prompt">${esc(q.stem)}</p>
       ${f.grading ? `<p class="status-msg"><span class="ai-spin" aria-hidden="true"></span> Checking your answer…</p>` : ""}

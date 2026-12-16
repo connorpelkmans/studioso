@@ -62,4 +62,37 @@ ok(!X.reused({stem: "An electron is accelerated through a potential of 150 V. Fi
 ok(!X.reused({stem: "x"}, X.reuseIndex("", "")), "no past exam: nothing is reused");
 ok(X.reused({stem: "Find the de Broglie wavelength of an electron moving at 4.0 × 10⁶ m/s."}, X.reuseIndex("Q2 (a) A free electron travels at 4.0 x 106 m/s. Calculate its wavelength in nm, please, quickly.", "wavelength = h / mv")), "a value in scientific notation, however it's written");
 ok(!X.reused({stem: "An electron moves at 3.0 × 10⁶ m/s."}, X.reuseIndex("A free electron travels at 4.0 x 10^6 m/s.", "")), "a different value isn't reused");
+
+// the app's own checks of a written paper (the examiner's review is told what they find)
+{
+  const S = (stem, answer, topic, x) => Object.assign({type: "short", stem, answer, options: [], correct: [], topic}, x || {});
+  const C = (stem, options, k, topic, x) => Object.assign({type: "single", stem, options, correct: [k], answer: "", topic}, x || {});
+  const why = (r, w) => r.flags.filter(f => f.why === w).map(f => f.n);
+  let r = X.check([S("Which organelle, the mitochondrion, makes most of a cell's ATP?", "mitochondrion", "Waves")], topics);
+  eq(why(r, "giveaway"), [1], "a typed answer in its own stem");
+  r = X.check([C("Which force keeps a satellite in orbit?", ["gravitational attraction", "friction", "tension", "lift"], 0, "Forces"), S("Gravitational attraction between the Earth and the Moon causes what?", "tides", "Forces")], topics);
+  eq(why(r, "giveaway"), [2], "a correct option's words in another question's stem");
+  r = X.check([S("An object falls from rest for 3.00 s. How far does it fall? Give metres to 3 s.f.", "44.1 m", "Kinematics"), S("A stone dropped from a 44.1 m cliff: how long does it fall?", "3.00 s", "Kinematics")], topics);
+  ok(why(r, "giveaway").includes(2), "a number with 3 significant figures given away in another stem");
+  r = X.check([S("What year did the war end?", "1865", "Forces"), S("In 1865, which amendment was ratified?", "The 13th", "Forces")], topics);
+  eq(why(r, "giveaway"), [], "a year in another stem is not a giveaway");
+  r = X.check([{type: "truefalse", stem: "True, false or uncertain: a body at constant velocity has no forces on it.", options: ["True", "False"], correct: [1], topic: "Forces"}], topics);
+  eq(why(r, "tfu"), [1], "true, false or uncertain asked as True/False");
+  eq(why(X.check([S("True, false or uncertain? Explain: higher prices always cut demand.", "Uncertain: ...", "Forces")], topics), "tfu"), [], "as a typed answer it's right");
+  eq(why(X.check([S("Using the equation E = hc/λ, find the energy of a 500 nm photon.", "3.98e-19 J", "Waves")], topics), "formula"), [1], "a stem that hands over the formula");
+  eq(why(X.check([S("Recall that v = fλ. A wave of 50 Hz has wavelength 2 m: what is its speed?", "100 m/s", "Waves")], topics), "formula"), [1], "\"recall that …=\" hands it over too");
+  eq(why(X.check([S("Use R_H = 2.18 × 10⁻¹⁸ J. Find the energy of the n = 3 to n = 2 photon.", "3.03e-19 J", "Waves")], topics), "formula"), [], "a constant to use is data, not a formula");
+  r = X.check([S("A hydrogen atom's electron falls from the n = 5 state to the n = 2 state. Find the emitted photon's wavelength.", "434 nm", "Waves"), S("A hydrogen atom's electron falls from the n = 4 state to the n = 2 state. Find the emitted photon's wavelength.", "486 nm", "Waves")], topics);
+  eq(r.flags.filter(f => f.why === "duplicate"), [{n: 2, why: "duplicate", with: 1}], "the same skill on different numbers is a duplicate");
+  r = X.check([S("Let f(x) = x³. Find f'(2). Give the exact value.", "12", "Kinematics"), S("Let g(x) = sin x. Find g'(0). Give the exact value.", "1", "Kinematics")], topics);
+  eq(why(r, "duplicate"), [], "instruction words alone don't make a duplicate");
+  r = X.check([S("How fast is it moving at 5 s?", "10 m/s", "Kinematics", {scen: "A car…"}), S("How fast is it moving at 8 s?", "16 m/s", "Kinematics", {scen: "A car…"})], topics);
+  eq(why(r, "duplicate"), [], "parts of one scenario aren't duplicates of each other");
+  eq(X.check([S("q", "a", "Kinematics"), S("r", "b", "Forces")], topics).missing, ["Waves"], "the topics no question is on");
+}
+// a past exam's length, from its own text
+eq(X.pastShape("PHYS 101 Final\nTime allowed: 50 minutes.\n\n1. First\n2. Second\n   1. a list inside\n3. Third\n4) Fourth\nQ5. Fifth"), {asked: 5, minutes: 50}, "numbered questions in order, and the header's time");
+eq(X.pastShape("Midterm (2 hours)\nProblem 1 (20 points): ...\nProblem 2 (30 points): ...\nProblem 3: ..."), {asked: 3, minutes: 120}, "problems numbered, hours");
+eq(X.pastShape("Answer 40 questions in this booklet.\n1. a\n2. b"), {asked: null, minutes: null}, "two numbered lines are too few to count, and a count isn't a time");
+eq(X.pastShape(""), {asked: null, minutes: null}, "no text");
 console.log(`mock-exam.test.js: ${n} checks passed`);
