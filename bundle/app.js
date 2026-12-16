@@ -117228,9 +117228,9 @@ const PEER_REVIEW_ON = false;
   }
 
   const av = (id, name) => { const g = G(); try { return g && g.avatar ? g.avatar("", id, name, "") : ""; } catch (e) { return ""; } };
-  const statusWord = s => ({invited: "Asked", reviewing: "Reviewing", done: "Sent a review", declined: "Said not now"}[s] || s);
+  const statusWord = s => ({invited: "Asked", reviewing: "Reviewing", done: "Sent a review", declined: "Declined"}[s] || s);
 
-  /* An invitation: Start Reviewing or Not Now */
+  /* An invitation: Start Reviewing, Later (it stays waiting) or Decline (the sender sees it) */
   function invite(r){
     const files = r.files.map(f => `<li>${esc(f.name)}${f.role === "main" ? "" : ' <span class="mini">(extra)</span>'}</li>`).join("");
     openSheet(`<div class="sheet prv-sheet">${head("Review Request")}<div class="sheet-body">
@@ -117239,9 +117239,9 @@ const PEER_REVIEW_ON = false;
       ${r.focus.length ? `<p class="mini" style="margin:0">They'd like a word on: ${r.focus.map(f => `<span class="prv-chip">${esc(f)}</span>`).join(" ")}</p>` : ""}
       <ul class="prv-files">${files}</ul>
       <p class="mini" style="margin:0">Your marks and comments are shared with ${esc(r.owner_name || "them")}${r.open_marks ? " and the others reviewing it" : ""}. The files are only for this review.</p></div>
-      <div class="sheet-foot"><button type="button" class="btn" id="prNo">Not Now</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Later</button><button type="button" class="btn primary" id="prYes">Start Reviewing</button></div></div>`);
+      <div class="sheet-foot"><button type="button" class="btn" id="prNo">Decline</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Later</button><button type="button" class="btn primary" id="prYes">Start Reviewing</button></div></div>`);
     $("#prYes").addEventListener("click", async e => { e.currentTarget.disabled = true; try { await rpc("answer_peer_review", {p_review: r.id, p_accept: true}); r.my_status = "reviewing"; paintBadge(); openReview(r.id); } catch (err) { toast(err.message, null, null, {error: true}); } });
-    $("#prNo").addEventListener("click", async e => { e.currentTarget.disabled = true; try { await rpc("answer_peer_review", {p_review: r.id, p_accept: false}); r.my_status = "declined"; paintBadge(); if (dlg.open) dlg.close(); toast(`Okay. ${r.owner_name || "They"} will see you said not now.`); } catch (err) { toast(err.message, null, null, {error: true}); } });
+    $("#prNo").addEventListener("click", async e => { e.currentTarget.disabled = true; try { await rpc("answer_peer_review", {p_review: r.id, p_accept: false}); r.my_status = "declined"; paintBadge(); if (dlg.open) dlg.close(); toast(`Okay. ${r.owner_name || "They"} will see you declined.`); } catch (err) { toast(err.message, null, null, {error: true}); } });
   }
 
   /* The hub: Peer Review */
