@@ -1,0 +1,184 @@
+// Unit tests for the Worker's group-call routes (cloudflare/ai-pro/src/calls.js): only people in a call reach the SFU, and only
+// for their own session and mic; Call Notes keep a line only with notes on and Include Me; the recap keeps only what the transcript backs.
+// The database (supabase-calls.sql's Worker functions) and Cloudflare's SFU are in-memory stand-ins here.
+const path = require("path"), assert = require("assert"), {pathToFileURL} = require("url");
+let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
+const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); console.log("ok -", m); };
+
+const ANN = "aaaaaaaa-0000-4000-8000-000000000001", BOB = "bbbbbbbb-0000-4000-8000-000000000002", CAT = "cccccccc-0000-4000-8000-000000000003";
+const CALL = "99999999-0000-4000-8000-000000000009", GROUP = "88888888-0000-4000-8000-000000000008";
+const ENV = {CALLS_APP_ID: "app1", CALLS_APP_SECRET: "sek", SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_KEY: "svc"};
+
+function world(){
+  const W = {
+    people: {[ANN]: {here: true, removed: false, included: true, session: null, name: "Ann"}, [BOB]: {here: true, removed: false, included: false, session: null, name: "Bob"}},
+    members: [ANN, BOB], live: true, notes: true, segments: [], recap: null, sfu: [], sessions: 0, saved: [],
+    tasks: [{id: "11111111-0000-4000-8000-0000000000aa", title: "Make the poster", assignee: null, due: null, status: "todo"}]
+  };
+  const rpcs = {
+    call_auth: a => { if (a.p_call !== CALL || !W.members.includes(a.p_user)) return []; const p = W.people[a.p_user] || {};
+      return [{group_id: GROUP, live: W.live, here: !!p.here, removed: !!p.removed, notes_on: W.notes, included: !!p.included, session: p.session || null, pro: true, shut_out: false}]; },
+    call_attach_session: a => { const p = W.people[a.p_user]; if (!p || !p.here || p.removed) return false; p.session = a.p_session; return true; },
+    call_sessions: a => Object.keys(W.people).filter(k => k !== a.p_except && W.people[k].session && W.people[k].here && !W.people[k].removed).map(k => ({user_id: k, session: W.people[k].session})),
+    call_session_owner: a => { const id = Object.keys(W.people).find(k => W.people[k].session === a.p_session && W.people[k].here && !W.people[k].removed); return id || null; },
+    call_add_segment: a => { const p = W.people[a.p_user]; if (!W.notes || !p.included || !p.here) return null; W.segments.push({user: a.p_user, name: p.name, start: a.p_start, end: a.p_end, text: a.p_text}); return W.segments.length; },
+    call_recap_input: () => ({group: {id: GROUP, name: "Bio Squad", course: "BIOL 201", kind: "project"}, members: W.members.map(id => ({id, name: W.people[id].name})),
+      people: Object.keys(W.people).map(id => ({id, name: W.people[id].name, included: W.people[id].included})), segments: W.segments, tasks: W.tasks}),
+    call_recap_save: a => { W.recap = a.p_recap; W.saved.push(a.p_by); return true; }
+  };
+  W.fetch = async (url, init) => {
+    const u = String(url), body = init && init.body ? JSON.parse(init.body) : undefined;
+    const res = (status, j) => ({ok: status < 300, status, json: async () => j});
+    if (u.startsWith("https://db.example/rest/v1/rpc/")) {
+      assert.strictEqual(init.headers.Authorization, "Bearer svc", "the database is asked as the service role");
+      const fn = rpcs[u.split("/").pop()]; return fn ? res(200, fn(body)) : res(404, {});
+    }
+    if (u.startsWith("https://rtc.live.cloudflare.com/v1/apps/app1/")) {
+      assert.strictEqual(init.headers.Authorization, "Bearer sek", "the SFU gets the app secret");
+      W.sfu.push({method: init.method, path: u.slice("https://rtc.live.cloudflare.com/v1/apps/app1/".length), body});
+      if (u.endsWith("/sessions/new")) return res(201, {sessionId: "sess" + (++W.sessions) + "abcdef"});
+      if (u.endsWith("/tracks/new")) return res(200, body.sessionDescription ? {requiresImmediateRenegotiation: false, sessionDescription: {type: "answer", sdp: "v=0 answer"}, tracks: body.tracks}
+        : {requiresImmediateRenegotiation: true, sessionDescription: {type: "offer", sdp: "v=0 offer"}, tracks: body.tracks.map((t, i) => Object.assign({mid: String(i + 1)}, t))});
+      return res(200, {});
+    }
+    if (u.includes("/turn/keys/")) return res(201, {iceServers: [{urls: ["stun:stun.cloudflare.com:3478", "turn:turn.cloudflare.com:443?transport=tcp"], username: "u", credential: "c"}]});
+    throw new Error("unexpected fetch " + u);
+  };
+  return W;
+}
+const req = (pathq, opts = {}) => new Request("https://ai.studyboardapp.com" + pathq, Object.assign({method: "POST", headers: Object.assign({Authorization: "Bearer tok-" + (opts.who || ANN)}, opts.headers || {})}, opts.body !== undefined ? {body: typeof opts.body === "string" || opts.body instanceof Uint8Array ? opts.body : JSON.stringify(opts.body)} : {}, opts.method ? {method: opts.method} : {}));
+const users = {["tok-" + ANN]: {id: ANN}, ["tok-" + BOB]: {id: BOB}, ["tok-" + CAT]: {id: CAT}, "tok-anon": {id: CAT, anonymous: true}};
+
+(async () => {
+  const C = await import(pathToFileURL(path.join(__dirname, "..", "cloudflare", "ai-pro", "src", "calls.js")).href);
+  let W = world(), whisperOut = {text: "I'll do the intro slides by Thursday.", transcription_info: {duration: 3.2}, segments: [{start: 0, text: "I'll do the intro slides by Thursday."}]};
+  let claudeText = "", claudeReqs = [];
+  const deps = () => ({user: async t => users[t] || null, fetch: W.fetch, whisper: async () => whisperOut,
+    claude: {create: async r => { claudeReqs.push(r); return {content: [{type: "text", text: claudeText}], usage: {input_tokens: 1000, output_tokens: 200}}; }},
+    record: () => {}, now: () => Date.parse("2026-12-15T18:00:00Z")});
+  const go = async (p, o, env = ENV) => { const r = await C.callRoute(req(p, o), env, deps()); return r ? {status: r.status, j: await r.json()} : null; };
+
+  /* Settings and who may ask */
+  eq(await C.callRoute(req("/v1/ai"), ENV, deps()), null, "other paths are left to the rest of the Worker");
+  eq((await go("/v1/call/status", {method: "GET"}, {})).j.on, false, "off without the SFU and database settings");
+  eq((await go("/v1/call/status", {method: "GET"})).j, {on: true, notes: true, recap: true}, "on with them");
+  eq((await go("/v1/call/status", {method: "GET"}, Object.assign({}, ENV, {CALLS_OFF: "1"}))).j.on, false, "CALLS_OFF turns calls off");
+  eq((await go("/v1/call/session?call=" + CALL, {}, {})).status, 503, "a call route says off when calls are off");
+  eq((await go("/v1/call/session?call=" + CALL, {who: "nobody"})).status, 401, "signed out: refused");
+  eq((await go("/v1/call/session?call=" + CALL, {who: "anon"})).status, 401, "an anonymous session: refused");
+  eq((await go("/v1/call/session?call=not-a-call")).status, 400, "a made-up call id: refused");
+  eq((await go("/v1/call/session?call=" + CALL, {who: CAT})).j.error, "not_member", "someone outside the group: refused");
+
+  /* Sessions */
+  let r = await go("/v1/call/session?call=" + CALL);
+  ok(r.status === 200 && /^sess1/.test(r.j.sessionId) && r.j.trackName === "mic-" + ANN, "Ann gets a session and her mic's name");
+  eq(W.people[ANN].session, r.j.sessionId, "... attached to her in the database");
+  ok(Array.isArray(r.j.iceServers) && /^stun:/.test(r.j.iceServers[0].urls[0]), "... with Cloudflare's STUN server");
+  eq(W.sfu[0], {method: "POST", path: "sessions/new", body: undefined}, "a new session is asked for with no body, as the SFU wants");
+  r = await go("/v1/call/session?call=" + CALL, {}, Object.assign({}, ENV, {CALLS_TURN_KEY_ID: "k1", CALLS_TURN_KEY_TOKEN: "t1"}));
+  ok(r.j.iceServers.some(s => s.urls.some(u => /^turn:.*443/.test(u))), "with a TURN key: TURN over 443 too");
+  await go("/v1/call/session?call=" + CALL, {who: BOB});
+  W.people[BOB].here = false;
+  eq((await go("/v1/call/session?call=" + CALL, {who: BOB})).j.error, "not_in_call", "someone who left gets no session");
+  W.people[BOB].here = true;
+
+  r = await go("/v1/call/peers?call=" + CALL);
+  eq(r.j.peers, [{user: BOB, sessionId: W.people[BOB].session, trackName: "mic-" + BOB}], "Ann is told Bob's session and mic, not her own");
+  eq((await go("/v1/call/peers?call=" + CALL, {who: CAT})).status, 403, "someone outside the group isn't told anyone's");
+
+  /* Publishing: one audio track, named for you */
+  const offer = {type: "offer", sdp: "v=0 offer"};
+  W.sfu = [];
+  r = await go("/v1/call/sfu?op=push&call=" + CALL, {body: {sessionDescription: offer, tracks: [{location: "local", mid: "0", trackName: "mic-" + ANN}]}});
+  ok(r.status === 200 && r.j.sessionDescription.type === "answer", "Ann publishes her mic and gets the SFU's answer");
+  eq(W.sfu[0].path, "sessions/" + W.people[ANN].session + "/tracks/new", "... on her own session");
+  eq((await go("/v1/call/sfu?op=push&call=" + CALL, {body: {sessionDescription: offer, tracks: [{location: "local", mid: "0", trackName: "mic-" + BOB}]}})).status, 400, "Ann can't publish as Bob");
+  eq((await go("/v1/call/sfu?op=push&call=" + CALL, {body: {sessionDescription: offer, tracks: [{location: "local", mid: "0", trackName: "mic-" + ANN}, {location: "local", mid: "1", trackName: "mic-" + ANN}]}})).status, 400, "only one mic a person");
+  eq((await go("/v1/call/sfu?op=push&call=" + CALL, {body: {sessionDescription: {type: "answer", sdp: "x"}, tracks: [{location: "local", mid: "0", trackName: "mic-" + ANN}]}})).status, 400, "publishing needs an offer");
+  eq((await go("/v1/call/sfu?op=push&call=" + CALL, {body: {sessionDescription: {type: "offer", sdp: "x".repeat(400000)}, tracks: [{location: "local", mid: "0", trackName: "mic-" + ANN}]}})).status, 413, "a huge offer is refused");
+
+  /* Pulling: only mics of people in this call */
+  W.sfu = [];
+  r = await go("/v1/call/sfu?op=pull&call=" + CALL, {body: {tracks: [{location: "remote", sessionId: W.people[BOB].session, trackName: "mic-" + BOB}]}});
+  ok(r.status === 200 && r.j.requiresImmediateRenegotiation && r.j.sessionDescription.type === "offer", "Ann pulls Bob's mic; the SFU makes an offer");
+  ok(!W.sfu[0].body.sessionDescription, "... and no offer is sent with a pull");
+  eq((await go("/v1/call/sfu?op=pull&call=" + CALL, {body: {tracks: [{location: "remote", sessionId: W.people[BOB].session, trackName: "mic-" + ANN}]}})).status, 403, "a session's mic must be its owner's");
+  eq((await go("/v1/call/sfu?op=pull&call=" + CALL, {body: {tracks: [{location: "remote", sessionId: "sessUnknown1", trackName: "mic-" + BOB}]}})).status, 403, "a session from outside the call can't be pulled");
+  eq((await go("/v1/call/sfu?op=renegotiate&call=" + CALL, {body: {sessionDescription: {type: "answer", sdp: "v=0 a"}}})).status, 200, "Ann answers with renegotiate");
+  eq(W.sfu[W.sfu.length - 1].method + " " + W.sfu[W.sfu.length - 1].path, "PUT sessions/" + W.people[ANN].session + "/renegotiate", "... a PUT on her session");
+  eq((await go("/v1/call/sfu?op=renegotiate&call=" + CALL, {body: {sessionDescription: offer}})).status, 400, "renegotiate needs an answer");
+  eq((await go("/v1/call/sfu?op=close&call=" + CALL, {body: {tracks: [{mid: "1"}], sessionDescription: offer}})).status, 200, "Ann closes a track");
+  eq((await go("/v1/call/sfu?op=close&call=" + CALL, {body: {tracks: [{mid: "1"}]}})).status, 400, "closing without force needs an offer");
+  eq((await go("/v1/call/sfu?op=close&call=" + CALL, {body: {tracks: [{mid: "1"}], force: true}})).status, 200, "... or force");
+  eq((await go("/v1/call/sfu?op=steal&call=" + CALL, {body: {}})).status, 400, "an unknown request is refused");
+
+  /* Removed: nothing more from the SFU */
+  W.people[BOB].removed = true; W.people[BOB].here = false;
+  eq((await go("/v1/call/sfu?op=push&call=" + CALL, {who: BOB, body: {sessionDescription: offer, tracks: [{location: "local", mid: "0", trackName: "mic-" + BOB}]}})).j.error, "removed", "someone removed can't publish");
+  eq((await go("/v1/call/sfu?op=pull&call=" + CALL, {body: {tracks: [{location: "remote", sessionId: W.people[BOB].session, trackName: "mic-" + BOB}]}})).status, 403, "... and nobody can pull them");
+  W.people[BOB].removed = false; W.people[BOB].here = true;
+
+  /* Call Notes */
+  const audio = new Uint8Array(4000).fill(7), aud = {headers: {"Content-Type": "audio/webm"}, body: audio};
+  r = await go(`/v1/call/transcribe?call=${CALL}&at=120000&ms=4000`, aud);
+  ok(r.status === 200 && /intro slides/.test(r.j.text) && r.j.at === 120000 && r.j.end === 123200, "Ann's part is transcribed with its time");
+  eq(W.segments[0], {user: ANN, name: "Ann", start: 120000, end: 123200, text: "I'll do the intro slides by Thursday."}, "... and saved as her line");
+  eq((await go(`/v1/call/transcribe?call=${CALL}&at=0&ms=4000`, Object.assign({who: BOB}, aud))).j.error, "not_included", "Bob said Not Me: his part isn't transcribed");
+  W.notes = false;
+  eq((await go(`/v1/call/transcribe?call=${CALL}&at=0&ms=4000`, aud)).j.error, "notes_off", "notes off: nothing is transcribed");
+  W.notes = true;
+  eq((await go(`/v1/call/transcribe?call=${CALL}&at=0&ms=100`, aud)).status, 400, "a part shorter than half a second is refused");
+  eq((await go(`/v1/call/transcribe?call=${CALL}&at=0&ms=4000`, {headers: {"Content-Type": "text/plain"}, body: "hi"})).status, 400, "only audio is transcribed");
+  whisperOut = {text: " [BLANK_AUDIO] ", transcription_info: {duration: 2}};
+  eq((await go(`/v1/call/transcribe?call=${CALL}&at=5000&ms=4000`, aud)).j.text, "", "silence saves nothing");
+  eq(W.segments.length, 1, "... no line for it");
+  whisperOut = {text: "Can you do the methods, Bob?", transcription_info: {duration: 2}};
+  await go(`/v1/call/transcribe?call=${CALL}&at=130000&ms=2000`, aud);
+  // Bob says Include Me now, then speaks
+  W.people[BOB].included = true;
+  whisperOut = {text: "Yes, I'll take the methods section by Friday.", transcription_info: {duration: 3}};
+  await go(`/v1/call/transcribe?call=${CALL}&at=133000&ms=3000`, Object.assign({who: BOB}, aud));
+  eq(W.segments.length, 3, "three lines in the transcript");
+
+  /* The recap */
+  const tasks0 = W.tasks[0].id;
+  claudeText = "```json\n" + JSON.stringify({summary: "Planned the poster.", decisions: ["Use APA"], openQuestions: ["Abstract?"], topics: ["Krebs cycle"], studyNotes: "",
+    actionItems: [
+      {title: "Draft the intro slides", assignee: ANN, due: "2026-12-17", evidence: "I'll do the intro slides by Thursday", atMs: 0, matchesTask: null, confidence: 0.9},
+      {title: "Write the methods section", assignee: BOB, due: "2026-12-18", evidence: "I'll take the methods section by Friday.", matchesTask: tasks0, confidence: 0.8},
+      {title: "Book a room", assignee: BOB, due: null, evidence: "I'll book the library room", confidence: 0.9},
+      {title: "Print it", assignee: CAT, due: "2027-13-40", evidence: "intro slides by Thursday", matchesTask: "11111111-0000-4000-8000-0000000000ff"}
+    ]}) + "\n```";
+  r = await go("/v1/call/recap?call=" + CALL);
+  ok(r.status === 200, "a member makes the recap");
+  const ai = r.j.recap.actionItems;
+  eq(ai.length, 3, "an item whose words aren't in the transcript is dropped");
+  eq([ai[0].assignee, ai[0].due, ai[0].atMs, ai[0].speaker], [ANN, "2026-12-17", 120000, ANN], "the first item keeps Ann, Thursday, and the moment she said it");
+  eq(ai[1].matchesTask, tasks0, "an item can update an open task instead of adding one");
+  eq([ai[2].assignee, ai[2].due, ai[2].matchesTask], [null, null, null], "someone outside the group, a made-up date and an unknown task are all dropped");
+  eq(W.recap, r.j.recap, "the recap is saved for the group");
+  eq(W.saved[0], ANN, "... as made by Ann");
+  const sys = claudeReqs[claudeReqs.length - 1].system, msg = claudeReqs[claudeReqs.length - 1].messages[0].content;
+  ok(/Tuesday, 2026-12-15/.test(sys), "Claude is told today's day and date, to resolve 'by Thursday'");
+  ok(msg.includes("[2:00] Ann: I'll do the intro slides by Thursday.") && msg.includes("Make the poster"), "Claude gets the timed transcript and the open tasks");
+  ok(msg.includes("id " + ANN), "... and the members' ids");
+  claudeText = "Sorry, I can't.";
+  eq((await go("/v1/call/recap?call=" + CALL)).status, 502, "an answer that isn't JSON fails cleanly");
+  W.segments = [];
+  eq((await go("/v1/call/recap?call=" + CALL)).j.error, "empty", "no transcript: no recap");
+
+  /* Catch Me Up */
+  W.segments = [{user: ANN, name: "Ann", start: 0, end: 1000, text: "We picked APA."}];
+  claudeText = "The group picked APA for citations.";
+  r = await go("/v1/call/catchup?call=" + CALL, {who: BOB});
+  eq(r.j.text, "The group picked APA for citations.", "Catch Me Up gives a short summary");
+  eq(claudeReqs[claudeReqs.length - 1].max_tokens, 400, "... kept short");
+
+  /* Pure helpers */
+  eq(C.firstJson('Here: {"a": 1} done'), {a: 1}, "firstJson finds the object in text");
+  eq(C.firstJson("nothing"), null, "... and null when there's none");
+  eq(C.checkPull({tracks: [{location: "remote", sessionId: "short", trackName: "mic-" + BOB}]}), null, "a malformed session id is refused before the database is asked");
+  eq(C.checkClose({tracks: Array.from({length: 40}, (_, i) => ({mid: String(i)})), force: true}), null, "closing at most 25 tracks at once");
+
+  console.log(`calls-worker.test: ${n} checks passed`);
+})().catch(e => { console.error(e); process.exit(1); });

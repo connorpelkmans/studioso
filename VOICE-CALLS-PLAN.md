@@ -1,8 +1,30 @@
-# Group Voice Calls, Call Notes and Tasks From Calls (plan, not built)
+# Group Voice Calls, Call Notes and Tasks From Calls (plan; first version built)
 
 Groups and friends can talk while they study, the way they would on Discord. What Discord can't do is the point: the call knows the group's course, deadlines, tasks and exams, so what's said turns into notes, tasks in each person's planner, and flashcards for the next exam.
 
-**Nothing here is built.** This plan reuses what is already there: study rooms, group tasks, the Capture This Class chain, the AI worker (Whisper and Haiku), group safety tools, and the native iPhone and Android code (the Focus Live Activity and ongoing notification, native push with actions, and Apple's models).
+This plan reuses what is already there: study rooms, group tasks, the Capture This Class chain, the AI worker (Whisper and Haiku), group safety tools, and the native iPhone and Android code (the Focus Live Activity and ongoing notification, native push with actions, and Apple's models).
+
+## 0. As built (first version)
+
+Phases 1 to 4 of section 11 are built, with parts of 5 and 6. Where the build differs from the plan below, the build wins:
+
+- **Calls are their own table, not `study_rooms`.** A room is one timed session and doesn't exist in project groups; a call is open-ended and works in every group. `group_calls` (one live call per group), `call_people`, `call_consents`, `call_segments`, `call_recaps`. Focus Together still uses rooms: while you're in Study Together in the same group your mic mutes, and it opens on the break.
+- **Files:**
+
+| Part | Where |
+|---|---|
+| Database (tables, RLS, functions, Realtime topic `sbcall:<group>`, cleanup job) | `supabase-calls.sql`, self-test `supabase-calls-selftest.sql` (78 checks) |
+| Account deletion | `supabase-lean.sql` (`studyboard_delete_user_data`): a person's lines, consents and seats go; calls and recaps keep no id or name |
+| Worker (SFU sessions, push/pull/renegotiate/close checked per person, peers, transcription, recap, Catch Me Up) | `cloudflare/ai-pro/src/calls.js`, routes `/v1/call/*`, tests `tests/calls-worker.test.js` |
+| App (call card on the group page, docked bar on other tabs, consent, captions, recap sheet, Accept / Not Mine) | `src/js/98-calls.js`, `src/css/98-calls.css`, tests `tests/calls.test.js` and `tests/calls.e2e.js` |
+| Phones (native audio, Lock Screen and notification controls, notes from the native mic) | `ios-wrapper/native/Call/`, `android-wrapper/.../call/`, `StudyboardNative.call` in `native-bridge.js` (section 14), tests `tests/native-call.test.js` |
+
+- **Audio:** each person has one Cloudflare Realtime SFU session, made by the Worker, and publishes one track named `mic-<user id>`. Everyone else in the call pulls it. The Worker lets a person change only their own session, and pull only the mic of someone in the same call right now, checked against the database. Members can't read anyone's session id; the Worker lists the peers.
+- **Notes:** each app sends only its own student's voice, after Include Me, in parts cut at pauses (12 to 30 seconds). Audio is never stored. Each line is saved under the speaker's name and is the source of the captions.
+- **Recap:** Claude Haiku writes it; the Worker drops any task without words from the transcript behind it, any assignee who isn't a member and any due date outside the next year. "Add Tasks" puts them in the group's "From Calls" list with the quote in the task's notes, and each assignee answers Accept or Not Mine (Not Mine unassigns it).
+- **Limits** (`sbc_limits`): free groups hold 8 people and get 2 calls with notes a month; Pro groups hold 25 and get 20 hours of notes a month.
+
+**Not built yet:** push-to-talk, a per-person volume slider, muting someone for everyone, a push notification when a call starts (and joining from it), the agenda, quiz and board inside a call, Ask Our Calls, calls between friends, reporting from inside a call, and the Contribution Report. The native plugins are not yet compiled and tested on devices (see the READMEs).
 
 ## 1. Why use this instead of Discord
 
@@ -91,7 +113,7 @@ A call has to keep going when the screen locks or the student switches to Canvas
 | Keeps going in the background | `UIBackgroundModes` `audio` | A foreground service of type `microphone` |
 | What the student sees | A **call Live Activity** next to the Focus one (Dynamic Island: group name, who's talking, Mute and Leave) | An ongoing **`CallStyle` notification** like `FocusNotification.kt` (Mute and Leave; also on a Wear OS watch) |
 | Joining from a push | "Sam started a call in Bio 201" with **Join**, through `StudyboardNotifActions.swift` | The same through `StudyboardMessagingService.kt` |
-| Page API | `StudyboardNative.call.join({session, tracks}) / mute / leave / onEvent` in `native-bridge.js`; the call bar in `83-calls.js` reads it and falls back to the browser's WebRTC on the web and in Electron | the same |
+| Page API | `StudyboardNative.call.join({session, tracks}) / mute / leave / onEvent` in `native-bridge.js`; the call bar in `98-calls.js` reads it and falls back to the browser's WebRTC on the web and in Electron | the same |
 | Notes | The plugin also hands the page (or the Worker directly) the student's own mic in parts, like Record a Lecture does | the same |
 
 - **CallKit and Android's `ConnectionService`:** not at first. They make a call look like a phone call (the system call screen, a ring), which is too much for a study group and has rules in some countries. The Live Activity and the `CallStyle` notification give the Lock Screen controls without it.
@@ -240,6 +262,8 @@ Voice can't be run through a word filter, so the safety comes from **who can be 
 
 ## 10. Data and API (a new `supabase-calls.sql`)
 
+*This was the first sketch. As built, calls have their own `group_calls` table; see section 0 and `supabase-calls.sql`.*
+
 ```sql
 alter table public.study_rooms add column if not exists voice boolean not null default false;
 alter table public.study_rooms add column if not exists notes_on boolean not null default false;
@@ -282,7 +306,7 @@ create table public.call_recaps (
 
 **Worker routes** (in `cloudflare/ai-pro`): `/call/join`, `/call/leave`, `/call/kick`, `/call/transcribe`, `/call/recap`, `/call/catchup`, `/call/ask`. Each checks the JWT, membership and plan, like the existing routes.
 
-**App:** `src/js/83-calls.js` and `src/css/83-calls.css`, with the call bar docked at the bottom of every tab (so you can keep using your planner during the call), and the recap sheet. Pure parts (dates in "by Thursday", matching items to tasks, consent state) go between `CALLS-START` and `CALLS-END` for unit tests, like `LECCHAIN`.
+**App:** `src/js/98-calls.js` and `src/css/98-calls.css`, with the call bar docked at the bottom of every tab (so you can keep using your planner during the call), and the recap sheet. Pure parts (dates in "by Thursday", matching items to tasks, consent state) go between `CALLS-START` and `CALLS-END` for unit tests, like `LECCHAIN`.
 
 ## 11. Order of work
 

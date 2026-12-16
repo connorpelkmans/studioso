@@ -366,6 +366,34 @@ preflight. `pro.js` calls `attestCheck(request, env, { ...deps, uid: user.id, ti
 `await SBATTEST.header()` to the Studyboard AI request headers and, on `403 attest`, sends once more with `await SBATTEST.renew()`,
 then shows `SBATTEST.note(reason)`.
 
+## Group calls
+
+Voice calls in study and project groups (`src/calls.js`, the app's `src/js/98-calls.js`, the database's `supabase-calls.sql`). The audio
+goes through Cloudflare Realtime's SFU; this Worker makes each person's SFU session and checks every change to it, so the app never
+holds the SFU's secret. Call Notes use the same Whisper as `/v1/transcribe`; the recap and Catch Me Up use Claude Haiku. Their cost goes
+into the usage summary under `whisper`/`call` and `claude`/`call-recap`, `call-catchup`.
+
+To turn calls on:
+
+1. In the Cloudflare dashboard: **Realtime → Serverless SFU → Create** an app. Copy its App ID and App Token.
+2. Optional, for school networks that block UDP: **Realtime → TURN Server → Create** a key. Copy its Key ID and API token.
+3. Add the secrets:
+   ```
+   npx wrangler secret put CALLS_APP_ID
+   npx wrangler secret put CALLS_APP_SECRET
+   npx wrangler secret put CALLS_TURN_KEY_ID        # optional
+   npx wrangler secret put CALLS_TURN_KEY_TOKEN     # optional
+   npx wrangler secret put SUPABASE_SERVICE_KEY     # if not set already: the Worker asks the database who is in which call
+   ```
+   `SUPABASE_URL` must be set too (it already is for the other routes). Deploy.
+4. Run `supabase-calls.sql` (SETUP-GUIDE.md step 8b), and check it with `supabase-calls-selftest.sql`.
+
+To turn every call route off at once: the variable `CALLS_OFF` = `"1"`, and deploy. The app then says calls aren't switched on.
+
+Cost: audio is $0.05 per GB after the first 1,000 GB a month (a four-person call-hour is roughly 0.2 GB). TURN is billed the same way
+and is only used when a direct connection fails. Notes cost one Whisper minute per minute somebody talks with Include Me, and one Haiku
+recap per call.
+
 ## Endpoints
 
 All but `/v1/first-deck` need the student's Supabase access token as `Authorization: Bearer …`.
@@ -383,6 +411,12 @@ All but `/v1/first-deck` need the student's Supabase access token as `Authorizat
 | `POST /v1/attest/challenge` | App check: `{challenge, expiresIn, projectNumber?}` (see "App check") |
 | `POST /v1/attest/session` | App check: `{platform, challenge, keyId + attestation or assertion, or token}` → `{session, expiresAt, expiresIn}`; `403 {error: "attest", reason}` |
 | `GET /v1/owner/attest?days=30` | The app check's counts (needs `OWNER_TOKEN`) |
+| `POST /v1/call/session?call=<id>` | Your SFU session in that call: `{sessionId, trackName, iceServers}` (you must have joined it in the app) |
+| `POST /v1/call/peers?call=<id>` | Whose mics to pull: `{peers: [{user, sessionId, trackName}]}` |
+| `POST /v1/call/sfu?call=<id>&op=push\|pull\|renegotiate\|close` | Your own session's SFU requests, checked (only your own mic out, only the mics of people in the call in) |
+| `POST /v1/call/transcribe?call=<id>&at=<ms>&ms=<ms>` | One part of your own voice (Notes on and Include Me) → `{id, text, at, end}`; the audio isn't kept |
+| `POST /v1/call/recap?call=<id>` / `catchup` | The call's recap (saved for the group) / a 3-sentence catch-up. `409 empty` with no lines |
+| `GET /v1/call/status` | `{on, notes, recap}` |
 | `GET /v1/owner/usage?days=30` | Your usage summary (needs `OWNER_TOKEN`, not a student's sign-in); `?user=<id>` for one student |
 
 Errors: `402` `used_up` or `today`; `429` `rate`; `413` `too_long`; `403` `not_pro` or `unconfirmed`; `422` `refused` or `video`; `503` `busy` or `off`.
@@ -392,6 +426,8 @@ Errors: `402` `used_up` or `today`; `429` `rate`; `413` `too_long`; `403` `not_p
 - `node tests/ai-pro.test.js`: every limit, and the ways around them we could think of.
 - `node tests/ai-attest.test.js`: the app check, with a test CA and keys in Apple's shapes and Google's answers mocked: valid, wrong app id, replayed challenge, counter not increasing, expired and forged sessions, a forged platform header, every `ATTEST_MODE`.
 - `node tests/ai-attest-app.test.js`: `SBATTEST` on the website (no header) and with a mocked plugin: first launch offline, lost keys, account switch, a wrong clock, Google down.
+- `node tests/calls-worker.test.js`: the call routes: only people in a call reach the SFU, only for their own session and mic; lines only with notes on and Include Me; a recap keeps only tasks the transcript backs.
+- `node tests/calls.e2e.js`: three browsers in a call through a stand-in SFU, with real audio, notes, the recap and its tasks.
 - `node tests/ai-first-deck.test.js`: the free first deck never goes past the cap (with Pro jobs running, and a rush of decks at once), once per device, a few per network.
 - `node tests/ai-apple.test.js` and `node tests/ai-apple.e2e.js`: which jobs go to Apple's models, the checks that send them back to Claude, and `/v1/apple`'s hold and charge.
 - `node tests/ai-pro.e2e.js`: the app against the Worker's logic, and Studyboard AI Mode on a Claude key.

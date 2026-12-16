@@ -12,5 +12,10 @@
 -keep class com.studyboardapp.studyboard.focus.StudyboardFocusGuardPlugin { *; }
 -keep class com.studyboardapp.studyboard.notify.StudyboardNotifActionsPlugin { *; }
 -keep class com.studyboardapp.studyboard.notify.StudyboardMessagingService { *; }
+# Group calls: the plugin, its service and receiver, and WebRTC, whose native code calls back into org.webrtc by name (JNI)
+-keep class com.studyboardapp.studyboard.call.StudyboardCallPlugin { *; }
+-keep class com.studyboardapp.studyboard.call.CallService { *; }
+-keep class com.studyboardapp.studyboard.call.CallActionReceiver { *; }
+-keep class org.webrtc.** { *; }
 # RevenueCat and @capacitor/push-notifications ship their own consumer rules; nothing to add for them.
 # org.json and the AndroidKeyStore are platform classes: nothing to keep. Never add -keepattributes that would retain log strings with tokens.

@@ -49984,7 +49984,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   window.SBGROUPS.share = {reportBoard: (gid, bid, info) => { const g = groupOf(gid); if (g) reportSheet(g, "board", bid, info); }, picCards, picNote, proOn, attachPics, picErr, rightsBox, rightsOk, confirmRights, online, cli, myId, ensureName, rememberWebUrl, linkFor, normCode, cleanPayload, cleanQuizPayload, quizPayload, deckPayload, addDeckCopy, previewSheet,
     deckShareSheet, matchCourse, codeKey, copyText, sendText, busyBtn, hashOf, loadingSheet, myName: () => S.name || "",
     // members of a group (for who has a shared whiteboard) and the groups you're in
-    members: gid => (S.members[gid] || []).map(m => ({id: m.user_id, name: m.display_name || "", color: m.color || ""})),
+    members: gid => (S.members[gid] || []).map(m => ({id: m.user_id, name: m.display_name || "", color: m.color || "", role: m.role || "member"})),
     // a member's picture as the group shows it (their companion in their colour, or initials)
     avatar: (gid, id, name, face) => av(name, id, gid, face),
     // Settings > Account > Profile (display name and username together)
@@ -49996,7 +49996,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     // load a group's members (names, colours, companions) when the group page hasn't yet
     // force: ask again even when the list is already here (someone may have joined since)
     loadMembers: async (gid, force) => { if (!gid || !online()) return false; if (!force && (S.members[gid] || []).length) return false; try { const ms = await api.members([gid]); if (ms && ms.length) { S.members[gid] = ms; return true; } } catch (e) {} return false; },
-    groups: () => (Array.isArray(S.groups) ? S.groups : []).map(g => ({id: g.id, name: g.name, kind: g.kind || "study"}))};
+    groups: () => (Array.isArray(S.groups) ? S.groups : []).map(g => ({id: g.id, name: g.name, kind: g.kind || "study", course: g.course || ""}))};
   hook("boot", () => {
     try {
       const u = new URL(location.href), dk = u.searchParams.get("deck"), gp = u.searchParams.get("group"), sh = u.searchParams.get("shared"), fr = fromParam(u.searchParams.get("from"));
@@ -86950,6 +86950,839 @@ You can also DO things in Studyboard, but only when the student asks or what the
 })();
 
 
+/* ===== module: 98-calls.js ===== */
+/* Group voice calls (VOICE-CALLS-PLAN.md). Talk with your group while you work, in any group (study or project), with things Discord
+   can't do because it doesn't know your schoolwork:
+   - Call Notes: off until someone asks, then each person says Include Me or Not Me for themselves. Each app sends only its own
+     student's voice, in parts, to the Worker (cloudflare/ai-pro/src/calls.js), which transcribes it (never keeping the audio) and
+     saves the line with their name. Live captions come from the same lines.
+   - The recap: a summary, decisions, open questions and tasks, each task with the words it came from. "Add Tasks" puts them in the
+     group's task lists (add_group_task), and each assignee answers Accept or Not Mine (call_task_answer). A study call's notes can
+     become a note in the course, then cards (the Capture This Class chain, 99-lecture-chain.js).
+   - Focus Together: while you're in Study Together in the same group (98-rooms.js), your mic mutes for the focus and opens on the break.
+   - Catch Me Up: someone joining late gets a 3-line summary of the call so far.
+   Audio: one Cloudflare Realtime SFU session a person, set up and checked by the Worker (calls.js), each mic published as
+   "mic-<user id>" and pulled by everyone else in the call. On the web and the computer apps it's the browser's RTCPeerConnection; in
+   the iPhone and Android apps it's the native call plugin (StudyboardNative.call, native-bridge.js section 14), which keeps talking with
+   the screen locked and shows the call on the Lock Screen. Server: supabase-calls.sql. The pure part is between CALLS-START and
+   CALLS-END and is unit tested in tests/calls.test.js. */
+(() => {
+  /* Connection (same as the groups module) */
+  const stub = () => window.__sbGroupsStub || null;
+  const cli = () => { const s = stub(); return s ? s.client : (sbActive() ? sb : null); };
+  const me = () => { const s = stub(); return s ? s.user : sbUser; };
+  const online = () => !!cli() && !!me();
+  const myId = () => (me() || {}).id || "";
+  const worker = () => window.__sbCallsWorker || AI_PRO;
+  const token = async () => { const s = stub(); return s ? (s.token || "tok-" + myId()) : aiSessionToken(); };
+  const native = () => window.StudyboardNative && window.StudyboardNative.call ? window.StudyboardNative.call : null;
+
+/*CALLS-START*/
+const CALLS = (() => {
+  const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const at = ms => { const s = Math.max(0, Math.round((Number(ms) || 0) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  const day = iso => { const d = new Date(iso); return isNaN(d) ? "" : `${WD[d.getDay()]}, ${MO[d.getMonth()]} ${d.getDate()}`; };
+  const len = (a, b) => { const m = Math.max(1, Math.round((Date.parse(b) - Date.parse(a)) / 60000)); return isFinite(m) ? (m >= 60 ? `${Math.floor(m / 60)} hr ${m % 60 ? (m % 60) + " min" : ""}`.trim() : `${m} min`) : ""; };
+  // Where you stand on a call's notes: "off" (notes are off), "ask" (on, and you haven't answered), "in" (Include Me), "out" (Not Me)
+  function consent(call, consents, uid){
+    if (!call || !call.notes_on) return "off";
+    const c = (consents || []).find(x => x.user_id === uid);
+    return !c ? "ask" : c.included ? "in" : "out";
+  }
+  // When to cut your voice into the next part for transcribing: after 12 s at a pause of 0.7 s, or at 30 s whatever
+  const cutNow = (elapsedMs, quietMs) => elapsedMs >= 30000 || (elapsedMs >= 12000 && quietMs >= 700);
+  // A part worth sending: someone spoke in it (some loud moments), not just room noise
+  const voiced = (loudMs, partMs) => loudMs >= 400 && partMs >= 500;
+  // Focus Together: "focus" while you're in Study Together in this group, "break" during its short break, else "none"
+  function focus(rooms, gid, now){
+    const m = rooms && rooms.mine;
+    if (!m || m.gid !== gid) return "none";
+    if (!m.done && now < m.endsAt) return "focus";
+    if (m.moment && now < m.moment.endAt + 5 * 60000) return "break";
+    return "none";
+  }
+  // The recap's tasks, ready for the Add Tasks sheet: ticked when sure enough and not already a task
+  function taskRows(recap, members){
+    const ids = new Set((members || []).map(m => m.id));
+    return ((recap && recap.actionItems) || []).map((it, i) => ({i, title: String(it.title || "").slice(0, 200), assignee: it.assignee && ids.has(it.assignee) ? it.assignee : "",
+      due: /^\d{4}-\d{2}-\d{2}$/.test(it.due || "") ? it.due : "", evidence: String(it.evidence || ""), atMs: Number(it.atMs) || 0, matches: it.matchesTask || "",
+      linked: it.taskId || "", answer: it.answer || "", on: !it.taskId && !it.matchesTask && (it.confidence == null || it.confidence >= 0.6)}));
+  }
+  // What a task added from a call carries in its notes: where it came from, in the words that were said
+  const taskNote = (row, started, speaker) => `From the call on ${day(started)}${speaker ? `, ${speaker}` : ""} at ${at(row.atMs)}: “${String(row.evidence).slice(0, 200)}”`;
+  // The recap, as one group message (messages are at most 2000 characters)
+  function chatText(recap, started, nTasks){
+    const parts = [`📝 Notes from the call on ${day(started)}`];
+    if (recap.summary) parts.push(recap.summary);
+    if ((recap.decisions || []).length) parts.push("Decided: " + recap.decisions.slice(0, 5).join("; "));
+    if ((recap.openQuestions || []).length) parts.push("Still open: " + recap.openQuestions.slice(0, 5).join("; "));
+    if (nTasks) parts.push(`${nTasks} task${nTasks === 1 ? "" : "s"} added to the group's tasks.`);
+    let t = parts.join("\n\n");
+    if (t.length > 2000) t = t.slice(0, 1999) + "…";
+    return t;
+  }
+  // Tasks from calls waiting for you to answer
+  function waiting(recaps, uid){
+    const out = [];
+    (recaps || []).forEach(r => ((r.recap && r.recap.actionItems) || []).forEach((it, i) => {
+      if (it.taskId && it.assignee === uid && it.answer === "waiting") out.push({call: r.call_id, i, task: it.taskId, title: it.title, due: it.due || "", started: r.started_at, evidence: it.evidence || ""});
+    }));
+    return out;
+  }
+  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting};
+})();
+/*CALLS-END*/
+
+  const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4.5" height="6" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="6" rx="1.6"/></svg>';
+  const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
+  const MICOFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 9.3V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5M18.5 11a6.5 6.5 0 0 1-1 3.4M5.5 11a6.5 6.5 0 0 0 10 5.5M12 17.5V21M3 3l18 18"/></svg>';
+  const LEAVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5c4.7-4.7 12.3-4.7 17 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2-1.5a1 1 0 0 1-.4-.8v-2a11 11 0 0 0-5 0v2a1 1 0 0 1-.4.8l-2 1.5a1 1 0 0 1-1.3-.1z"/></svg>';
+  const NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>';
+  const CC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 10.2a2.2 2.2 0 1 0 0 3.6M17 10.2a2.2 2.2 0 1 0 0 3.6"/></svg>';
+
+  function cErr(e){
+    const m = String((e && (e.message || e.error_description || e.details)) || e || ""), code = String((e && e.code) || "");
+    if (/fetch|network|Load failed|timed? ?out/i.test(m)) return new Error("Couldn't reach Studyboard. Check your internet connection and try again.");
+    if (["42P01", "42883", "PGRST202", "PGRST205", "PGRST200"].includes(code) || /does not exist|Could not find the (function|table)|schema cache/i.test(m))
+      return Object.assign(new Error(srvSetup("Group calls", "calls.sql")), {setup: true});
+    const k = m.match(/SB_CALL_([A-Z_]+):\s*([\s\S]*)$/);
+    if (k) return Object.assign(new Error(k[2].trim()), {kind: k[1]});
+    if (/Sign in first|JWT|not authenticated/i.test(m)) return new Error("Sign in to Studyboard first, then try again.");
+    if (code === "42501" || /row-level security|permission denied/i.test(m)) return new Error("You don't have permission to do that in this group.");
+    return new Error(m.replace(/^SB_[A-Z0-9_]+:\s*/, "").slice(0, 160) || "Something went wrong. Try again.");
+  }
+  const q = async p => { let r; try { r = await p; } catch(e) { throw cErr(e); } if (r && r.error) throw cErr(r.error); return r ? r.data : null; };
+  const api = {
+    live: gid => q(cli().from("group_calls").select("*").eq("group_id", gid).eq("status", "live").maybeSingle()),
+    call: id => q(cli().from("group_calls").select("*").eq("id", id).maybeSingle()),
+    people: id => q(cli().from("call_people").select("user_id,display_name,here,muted,removed,joined_at").eq("call_id", id)),
+    consents: id => q(cli().from("call_consents").select("user_id,included").eq("call_id", id)),
+    recaps: gid => q(cli().from("call_recaps").select("*").eq("group_id", gid).order("started_at", {ascending: false}).limit(6)),
+    recap: id => q(cli().from("call_recaps").select("*").eq("call_id", id).maybeSingle()),
+    noted: gid => q(cli().from("group_calls").select("id,started_at,ended_at,status,notes_at").eq("group_id", gid).eq("status", "ended").order("started_at", {ascending: false}).limit(6)),
+    lines: id => q(cli().from("call_segments").select("user_id,speaker_name,start_ms,end_ms,text").eq("call_id", id).order("start_ms", {ascending: true})),
+    start: gid => q(cli().rpc("call_start", {p_group: gid})),
+    join: id => q(cli().rpc("call_join", {p_call: id})),
+    leave: id => q(cli().rpc("call_leave", {p_call: id})),
+    ping: (id, muted) => q(cli().rpc("call_ping", {p_call: id, p_muted: muted})),
+    end: id => q(cli().rpc("call_end", {p_call: id})),
+    remove: (id, who) => q(cli().rpc("call_remove", {p_call: id, p_user: who})),
+    notes: (id, on) => q(cli().rpc("call_set_notes", {p_call: id, p_on: on})),
+    consent: (id, inc) => q(cli().rpc("call_consent", {p_call: id, p_included: inc})),
+    dropLines: id => q(cli().rpc("call_delete_my_lines", {p_call: id})),
+    blocked: id => q(cli().rpc("call_blocked_here", {p_call: id})),
+    answer: (id, task, yes) => q(cli().rpc("call_task_answer", {p_call: id, p_task: task, p_accept: yes})),
+    link: (id, i, task) => q(cli().rpc("call_task_link", {p_call: id, p_index: i, p_task: task})),
+    lists: gid => q(cli().from("group_task_lists").select("id,title,archived").eq("group_id", gid)),
+    newList: (gid, title, course) => q(cli().rpc("create_task_list", {p_group: gid, p_title: title, p_course: course})),
+    addTask: (list, title, who, due, notes) => q(cli().rpc("add_group_task", {p_list: list, p_title: title, p_assignee: who || null, p_due: due || null, p_notes: notes, p_priority: null})),
+    updTask: (id, patch) => q(cli().rpc("update_group_task", {p_task: id, p_patch: patch})),
+    post: (gid, body) => q(cli().from("group_messages").insert({group_id: gid, body}).select().single())
+  };
+  // The Worker's call routes
+  async function wk(path, callId, body, extra){
+    const tok = await token();
+    if (!tok) throw new Error("Sign in to Studyboard first, then try again.");
+    const sep = path.includes("?") ? "&" : "?";
+    const opts = {method: "POST", headers: Object.assign({Authorization: "Bearer " + tok}, body instanceof Blob ? {"Content-Type": (body.type || "audio/webm").split(";")[0]} : {"Content-Type": "application/json"}),
+      body: body instanceof Blob ? body : JSON.stringify(body || {}), cache: "no-store"};
+    let res;
+    try { res = await fetchT(`${worker()}/v1/call/${path}${sep}call=${encodeURIComponent(callId)}${extra || ""}`, opts, body instanceof Blob ? 90000 : 30000); }
+    catch(e) { throw new Error("Couldn't reach Studyboard. Check your internet connection and try again."); }
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = {off: "Group calls aren't switched on yet.", removed: "You were removed from this call.", not_in_call: "You're not in this call anymore.", not_member: "That call isn't in one of your groups.",
+        blocked: "You can't join calls in this group.", empty: "Nobody's words are in the notes yet.", auth: "Sign in to Studyboard first, then try again.", notes_off: "Notes are off.", not_included: "You said Not Me for this call's notes."}[j.error];
+      throw Object.assign(new Error(msg || "Studyboard's call server is busy. Try again in a minute."), {code: j.error || "busy", status: res.status});
+    }
+    return j;
+  }
+
+  /* ---------- State ---------- */
+  const C = {uid: undefined, pageGid: null, calls: {}, people: {}, consents: {}, recaps: {}, noted: {}, loaded: {}, loading: {}, err: {}, setup: false,
+    cur: null, busy: false, caps: [], capsOn: true, speaking: new Set(), focusMuted: false, ch: null, chGid: null, tickT: 0, pingT: 0, levelT: 0};
+  const ts = x => { const t = Date.parse(x || ""); return isNaN(t) ? 0 : t; };
+  const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e) {} return null; };
+  const inCall = gid => !!C.cur && (!gid || C.cur.gid === gid);
+  const groupName = gid => { try { const g = (window.SBGROUPS && SBGROUPS.share && SBGROUPS.share.groups ? SBGROUPS.share.groups() : []).find(x => x.id === gid); return g ? g.name : ""; } catch(e) { return ""; } };
+  const members = gid => { try { return window.SBGROUPS ? SBGROUPS.share.members(gid) : []; } catch(e) { return []; } };
+  const nameOf = (gid, id) => { const p = (C.people[C.calls[gid] && C.calls[gid].id] || []).find(x => x.user_id === id); if (p && p.display_name) return p.display_name; const m = members(gid).find(x => x.id === id); return m ? m.name : "Someone"; };
+  const face = (gid, id, name, px) => { try { if (window.SBGROUPS && SBGROUPS.share.avatar) return `<span class="vcall-face" style="--px:${px}px">${SBGROUPS.share.avatar(gid, id, name)}</span>`; } catch(e) {} return `<span class="vcall-face vcall-ini" style="--px:${px}px">${esc((name || "?").slice(0, 1).toUpperCase())}</span>`; };
+  const here = gid => { const c = C.calls[gid]; return c ? (C.people[c.id] || []).filter(p => p.here && !p.removed) : []; };
+
+  // Are calls switched on (the Worker has its SFU settings)? Until it says so, the group page offers no Start a Call.
+  // Unknown (offline) counts as on: the error then says what's wrong.
+  function checkService(){
+    if (C.svc !== undefined || C.svcAsk) return;
+    C.svcAsk = true;
+    fetchT(worker() + "/v1/call/status", {cache: "no-store"}, 8000).then(r => r.json()).then(j => { C.svc = !!(j && j.on); draw(); }).catch(() => {}).then(() => { C.svcAsk = false; });
+  }
+  async function loadGroup(gid, force){
+    checkService();
+    if (!online() || !gid || (C.loading[gid] && !force)) return;
+    C.loading[gid] = true;
+    try {
+      const call = await api.live(gid);
+      C.calls[gid] = call || null;
+      if (call) { const [ps, cs] = await Promise.all([api.people(call.id), api.consents(call.id)]); C.people[call.id] = ps || []; C.consents[call.id] = cs || []; }
+      const [rs, ns] = await Promise.all([api.recaps(gid).catch(() => []), api.noted(gid).catch(() => [])]);
+      C.recaps[gid] = rs || []; C.noted[gid] = (ns || []).filter(c => c.notes_at);
+      C.err[gid] = ""; C.loaded[gid] = true; C.setup = false;
+      if (inCall(gid)) syncMine();
+    } catch(e) { if (e.setup) C.setup = true; else C.err[gid] = e.message; C.loaded[gid] = true; }
+    C.loading[gid] = false;
+    draw();
+  }
+  // What the server says about the call you're in: ended, removed, notes turned on
+  function syncMine(){
+    const m = C.cur; if (!m) return;
+    const call = C.calls[m.gid];
+    if (!call || call.id !== m.id) { if (call === null || (call && call.id !== m.id)) hangUp("The call has ended.", true); return; }
+    const mine = (C.people[call.id] || []).find(p => p.user_id === myId());
+    if (mine && mine.removed) { hangUp("You were removed from the call.", true); return; }
+    if (call.notes_on && !m.notesOn) { m.notesOn = true; if (CALLS.consent(call, C.consents[call.id], myId()) === "ask") consentSheet(); }
+    if (!call.notes_on && m.notesOn) { m.notesOn = false; }
+    applyNotes();
+    T && T.pullAll();
+  }
+
+  /* ---------- The call's live channel: nudges to read again, and captions ---------- */
+  function connect(gid){
+    const c = cli(); if (!c || C.chGid === gid) return;
+    disconnect();
+    try {
+      const ch = c.channel("sbcall:" + gid, {config: {private: true, broadcast: {self: false, ack: false}}});
+      ch.on("broadcast", {event: "nudge"}, () => { if (C.ch === ch) loadSoon(gid); });
+      ch.on("broadcast", {event: "cap"}, m => { if (C.ch === ch) addCap(m && m.payload); });
+      ch.subscribe && ch.subscribe();
+      C.ch = ch; C.chGid = gid;
+    } catch(e) { C.ch = null; C.chGid = null; }
+  }
+  function disconnect(){ if (C.ch) { try { cli() && cli().removeChannel(C.ch); } catch(e) {} } C.ch = null; C.chGid = null; }
+  function send(event, payload){ try { if (C.ch && C.ch.send) C.ch.send({type: "broadcast", event, payload: payload || {}}); } catch(e) {} }
+  const nudge = () => send("nudge", {by: myId()});
+  let loadT = 0;
+  function loadSoon(gid){ clearTimeout(loadT); loadT = setTimeout(() => loadGroup(gid, true), 250); }
+
+  /* ---------- Audio: the peer (the browser's, or the phone's native one) and the SFU ---------- */
+  function browserPeer(){
+    let pc = null, stream = null, track = null, tx = null, ctx = null, an = null, buf = null;
+    const audios = new Map(), handlers = [];
+    const box = () => { let b = $("#vcallAudio"); if (!b) { b = document.createElement("div"); b.id = "vcallAudio"; b.hidden = true; document.body.appendChild(b); } return b; };
+    return {
+      kind: "browser",
+      onEvent: fn => handlers.push(fn),
+      async open(ice){
+        try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}}); }
+        catch(e) { return false; }
+        track = stream.getAudioTracks()[0];
+        pc = new RTCPeerConnection({iceServers: ice, bundlePolicy: "max-bundle"});
+        if (window.__SB_TEST) window.__sbCallPc = pc;
+        pc.ontrack = e => {
+          const mid = e.transceiver && e.transceiver.mid; if (!mid) return;
+          let a = audios.get(mid);
+          if (!a) { const el = document.createElement("audio"); el.autoplay = true; el.dataset.mid = mid; box().appendChild(el); a = {el}; audios.set(mid, a); }
+          a.el.srcObject = new MediaStream([e.track]); const p = a.el.play(); if (p && p.catch) p.catch(() => {});
+        };
+        pc.onconnectionstatechange = () => handlers.forEach(f => f({type: "state", state: pc.connectionState}));
+        try { ctx = new (window.AudioContext || window.webkitAudioContext)(); an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an); buf = new Float32Array(an.fftSize); } catch(e) { an = null; }
+        return true;
+      },
+      async addMic(){ tx = pc.addTransceiver(track, {direction: "sendonly"}); return true; },
+      createOffer: async () => { const d = await pc.createOffer(); return {type: d.type, sdp: d.sdp}; },
+      createAnswer: async () => { const d = await pc.createAnswer(); return {type: d.type, sdp: d.sdp}; },
+      setLocal: async d => { await pc.setLocalDescription(d); return true; },
+      setRemote: async d => { await pc.setRemoteDescription(d); return true; },
+      micMid: async () => tx ? tx.mid : null,
+      mute: async on => { if (track) track.enabled = !on; return true; },
+      volume: async (mid, v) => { const a = audios.get(mid); if (a) a.el.volume = Math.max(0, Math.min(1, v)); return true; },
+      async levels(){
+        const out = {me: 0, mids: {}};
+        if (an && track && track.enabled) { an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; out.me = Math.min(1, Math.sqrt(s / buf.length) * 4); }
+        try { (await pc.getStats()).forEach(r => { if (r.type === "inbound-rtp" && r.kind === "audio" && r.mid != null && typeof r.audioLevel === "number") out.mids[r.mid] = r.audioLevel; }); } catch(e) {}
+        return out;
+      },
+      micTrack: () => track,
+      dropMid: async mid => { const a = audios.get(mid); if (a) { try { a.el.srcObject = null; a.el.remove(); } catch(e) {} audios.delete(mid); } return true; },
+      notes: async () => false,   // the browser records the notes itself (Recorder below)
+      status: async () => true,
+      async close(){ try { pc && pc.close(); } catch(e) {} try { stream && stream.getTracks().forEach(t => t.stop()); } catch(e) {} try { ctx && ctx.close(); } catch(e) {} audios.forEach(a => { try { a.el.remove(); } catch(e) {} }); audios.clear(); pc = null; return true; }
+    };
+  }
+  // the plugin's events reach whichever call is going on (one listener for the app's life: each call would add another)
+  let nativeTo = null, nativeHooked = false;
+  function nativePeer(N){
+    if (!nativeHooked) { nativeHooked = true; N.onEvent(e => { if (nativeTo) nativeTo(e); }); }
+    return {
+      kind: "native",
+      onEvent: fn => { nativeTo = fn; },
+      open: (ice, title) => N.open({iceServers: ice, title: title || ""}),
+      addMic: () => N.addMic(), createOffer: () => N.createOffer(), createAnswer: () => N.createAnswer(),
+      setLocal: d => N.setLocal(d), setRemote: d => N.setRemote(d), micMid: () => N.micMid(),
+      mute: on => N.mute(!!on), volume: (mid, v) => N.volume({mid, v}),
+      levels: async () => (await N.levels()) || {me: 0, mids: {}},
+      micTrack: () => null,
+      dropMid: mid => N.volume({mid, v: 0}),
+      notes: on => N.notes(!!on), status: s => N.status(s), close: () => N.close()
+    };
+  }
+  // One SFU session for you in this call. Every change to it waits for the one before (the SFU wants them one at a time).
+  function transport(call, peer){
+    let chain = Promise.resolve(), session = null, trackName = "", closed = false;
+    const mids = new Map();   // mid -> user id (the mics you listen to)
+    const byUser = new Map(); // user id -> {sid, mid}
+    const failed = new Map(); // user id -> when to try again
+    const one = fn => (chain = chain.then(() => closed ? null : fn()).catch(e => { if (!closed) console.warn("call:", e && e.message); }));
+    const sfu = (op, body) => wk("sfu?op=" + op, call.id, body);
+    async function settle(r){
+      // the SFU made an offer (it adds or takes away a track): answer it
+      if (r && r.requiresImmediateRenegotiation && r.sessionDescription && r.sessionDescription.type === "offer") {
+        if (!(await peer.setRemote(r.sessionDescription))) throw new Error("setRemote");
+        const ans = await peer.createAnswer(); if (!ans || !(await peer.setLocal(ans))) throw new Error("answer");
+        await sfu("renegotiate", {sessionDescription: ans});
+      }
+    }
+    const api = {
+      async start(title){
+        const s = await wk("session", call.id, {});
+        session = s.sessionId; trackName = s.trackName;
+        if (!(await peer.open(s.iceServers || [], title))) throw Object.assign(new Error("Studyboard needs the microphone for calls. Allow it in your settings, then try again."), {code: "mic"});
+        await one(async () => {
+          await peer.addMic();
+          const offer = await peer.createOffer(); if (!offer || !(await peer.setLocal(offer))) throw new Error("offer");
+          const mid = await peer.micMid();
+          const r = await sfu("push", {sessionDescription: offer, tracks: [{location: "local", mid, trackName}]});
+          if (!r.sessionDescription || !(await peer.setRemote(r.sessionDescription))) throw new Error("answer");
+        });
+        return api;
+      },
+      // listen to everyone in the call you aren't listening to yet; stop listening to anyone who left
+      pullAll: () => one(async () => {
+        if (!session) return;
+        const j = await wk("peers", call.id, {});
+        const peers = (j.peers || []).filter(p => p.user !== myId());
+        const want = new Map(peers.map(p => [p.user, p]));
+        const gone = [...byUser.keys()].filter(u => !want.has(u) || want.get(u).sessionId !== byUser.get(u).sid);
+        if (gone.length) {
+          const tracks = gone.map(u => ({mid: byUser.get(u).mid}));
+          gone.forEach(u => { const x = byUser.get(u); mids.delete(x.mid); byUser.delete(u); peer.dropMid(x.mid); });
+          await settle(await sfu("close", {tracks, force: true}).catch(() => null));
+        }
+        const now = Date.now();
+        const add = peers.filter(p => !byUser.has(p.user) && !(failed.get(p.user) > now));
+        if (!add.length) return;
+        const r = await sfu("pull", {tracks: add.map(p => ({location: "remote", sessionId: p.sessionId, trackName: p.trackName}))});
+        await settle(r);
+        (r.tracks || []).forEach(t => {
+          const p = add.find(x => x.sessionId === t.sessionId && x.trackName === t.trackName); if (!p) return;
+          // not published yet (they're still joining): try again shortly
+          if (t.errorCode || !t.mid) { failed.set(p.user, now + 2500); setTimeout(() => api.pullAll(), 2600); return; }
+          mids.set(String(t.mid), p.user); byUser.set(p.user, {sid: p.sessionId, mid: String(t.mid)}); failed.delete(p.user);
+        });
+      }),
+      who: mid => mids.get(String(mid)),
+      listening: () => [...byUser.keys()],
+      close(){ closed = true; return peer.close(); }
+    };
+    return api;
+  }
+
+  /* ---------- Call Notes: your own voice, in parts (the browser; the phones send parts from the native plugin) ---------- */
+  function recorder(call, getTrack, level){
+    let rec = null, chunks = [], partAt = 0, loud = 0, quiet = 0, lastT = 0, t = 0, stopped = true;
+    const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find(x => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(x)) || "";
+    function begin(){
+      const track = getTrack(); if (!track || stopped) return;
+      try { rec = new MediaRecorder(new MediaStream([track]), type ? {mimeType: type, audioBitsPerSecond: 32000} : undefined); } catch(e) { rec = null; return; }
+      chunks = []; partAt = Date.now(); loud = 0; quiet = 0; lastT = Date.now();
+      const startedAt = partAt;
+      rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = () => {
+        const ms = Date.now() - startedAt, blob = new Blob(chunks, {type: (type || "audio/webm").split(";")[0]}), wasLoud = loud;
+        if (!stopped) begin();
+        if (CALLS.voiced(wasLoud, ms) && blob.size > 600) sendPart(call, blob, startedAt, ms);
+      };
+      rec.start();
+    }
+    return {
+      start(){ if (!stopped || !window.MediaRecorder) return; stopped = false; begin(); t = setInterval(() => {
+        if (!rec || rec.state !== "recording") return;
+        const now = Date.now(), dt = now - lastT; lastT = now;
+        if (level() > 0.06) { loud += dt; quiet = 0; } else quiet += dt;
+        const cut = window.__SB_TEST && window.__sbCallCut;   // tests: shorter parts
+        if (cut ? now - partAt >= cut : CALLS.cutNow(now - partAt, quiet)) { try { rec.stop(); } catch(e) {} }
+      }, 100); },
+      stop(){ if (stopped) return; stopped = true; clearInterval(t); try { rec && rec.state === "recording" && rec.stop(); } catch(e) {} rec = null; }
+    };
+  }
+  async function sendPart(call, blob, startedAt, ms){
+    const m = C.cur; if (!m || m.id !== call.id || !m.notesOn) return;
+    const at = Math.max(0, startedAt - ts(call.started_at));
+    try {
+      const j = await wk("transcribe", call.id, blob, `&at=${at}&ms=${Math.round(ms)}`);
+      if (j && j.text) { const cap = {uid: myId(), name: myFirst(), text: j.text, at}; addCap(cap); send("cap", cap); }
+    } catch(e) { if (e.code === "not_included" || e.code === "notes_off") applyNotes(); }
+  }
+  const myFirst = () => { try { return (window.SBGROUPS && SBGROUPS.myName()) || "You"; } catch(e) { return "You"; } };
+  function addCap(c){
+    if (!c || !C.cur || typeof c.text !== "string") return;
+    C.caps.push({uid: String(c.uid || ""), name: String(c.name || "").slice(0, 40), text: c.text.slice(0, 400), at: Number(c.at) || 0, t: Date.now()});
+    C.caps = C.caps.slice(-6);
+    paintCaps();
+  }
+  // Notes recording follows: notes on, you said Include Me, you're not muted (a muted mic is silent, so nothing is sent anyway)
+  function applyNotes(){
+    const m = C.cur; if (!m || !T) return;
+    const call = C.calls[m.gid], st = CALLS.consent(call, C.consents[call && call.id], myId());
+    const want = !!(call && call.notes_on && st === "in");
+    if (want === m.recording) return;
+    m.recording = want;
+    if (P.kind === "native") P.notes(want);
+    else if (want) { R = R || recorder(call, () => P.micTrack(), () => C.myLevel || 0); R.start(); }
+    else if (R) R.stop();
+  }
+
+  /* ---------- Joining and leaving ---------- */
+  let T = null, P = null, R = null;
+  async function joinCall(gid, startNew, btn){
+    if (C.busy || !online()) return;
+    if (inCall() && C.cur.gid !== gid) { toast("You're already in a call in " + (groupName(C.cur.gid) || "another group") + ". Leave it first."); return; }
+    if (!window.RTCPeerConnection && !native()) { toast("This browser can't make calls. Try Chrome, Edge, Safari or the Studyboard app."); return; }
+    C.busy = true; if (btn) btn.disabled = true; draw();
+    try {
+      const existing = C.calls[gid];
+      if (!startNew && existing) {
+        const n = await api.blocked(existing.id).catch(() => 0);
+        if (n > 0 && !(await askYesNo("Someone You Blocked Is in This Call", "You can still join. You'll hear each other while you're both in it. You can leave any time.", "Join Anyway"))) { C.busy = false; draw(); return; }
+      }
+      const row = startNew || !existing ? await api.start(gid) : await api.join(existing.id);
+      const call = Object.assign({}, row); delete call.limits;
+      C.calls[gid] = call;
+      const N = native() && await native().available() ? native() : null;
+      P = N ? nativePeer(N) : browserPeer();
+      P.onEvent(onPeerEvent);
+      C.cur = {id: call.id, gid, joinedAt: Date.now(), muted: false, notesOn: !!call.notes_on, recording: false, wasCaught: false};
+      connect(gid);
+      T = transport(call, P);
+      await T.start(groupName(gid) || "Group Call");
+      ls("sb:call:" + myId(), JSON.stringify({id: call.id, gid}));
+      nudge();
+      await loadGroup(gid, true);
+      await T.pullAll();
+      startTimers();
+      try { fire("call", {type: "join", gid}); } catch(e) {}
+      try { sbHaptic && sbHaptic("success"); } catch(e) {}
+      if (call.notes_on && CALLS.consent(call, C.consents[call.id], myId()) === "ask") consentSheet();
+      // joined a call that already has notes: offer a short summary of what was said before you came
+      if (call.notes_at && !startNew && existing) C.cur.catchUp = true;
+    } catch(e) {
+      // the server has you in the call by now: take you out again, so nobody waits for someone who isn't there
+      const m = C.cur;
+      await cleanup();
+      if (m) { api.leave(m.id).catch(() => {}); nudge(); loadSoon(gid); }
+      const err = cErr(e);
+      if (err.setup) C.setup = true;
+      toast(e.code === "mic" ? e.message : err.message);
+    }
+    C.busy = false; if (btn) btn.disabled = false; draw();
+  }
+  function onPeerEvent(e){
+    if (!e) return;
+    if (e.type === "action") { if (e.action === "mute") setMute(true); else if (e.action === "unmute") setMute(false); else if (e.action === "leave") leaveCall(); }
+    else if (e.type === "chunk" && C.cur && C.cur.recording && typeof e.b64 === "string") {
+      try { const bin = atob(e.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        sendPart(C.calls[C.cur.gid], new Blob([u], {type: String(e.mime || "audio/mp4")}), Number(e.at) || Date.now(), Number(e.ms) || 20000); } catch(x) {}
+    }
+    else if (e.type === "state" && (e.state === "failed")) toast("The call's connection dropped. Trying again…");
+    else if (e.type === "interrupted") setMute(true, true);
+  }
+  async function cleanup(){
+    stopTimers();
+    if (R) { R.stop(); R = null; }
+    nativeTo = null;
+    try { if (T) await T.close(); else if (P) await P.close(); } catch(e) {}
+    T = null; P = null;
+    const m = C.cur; C.cur = null; C.caps = []; C.speaking = new Set(); C.focusMuted = false;
+    ls("sb:call:" + myId(), null);
+    if (m && m.gid !== C.pageGid) disconnect();
+    try { fire("call", {type: "leave"}); } catch(e) {}
+    return m;
+  }
+  async function leaveCall(quiet){
+    const m = C.cur; if (!m) return;
+    const call = C.calls[m.gid];
+    await cleanup();
+    try { await api.leave(m.id); } catch(e) {}
+    send("nudge", {by: myId()});
+    if (!quiet) toast("You left the call.");
+    await loadGroup(m.gid, true);
+    // the last one out makes the notes, when there are some
+    const ended = !C.calls[m.gid] || C.calls[m.gid].id !== m.id;
+    if (ended && call && call.notes_at) makeRecap(m.gid, m.id, true);
+    draw();
+  }
+  function hangUp(msg, keep){ const m = C.cur; cleanup().then(() => { if (msg) toast(msg); if (m && !keep) api.leave(m.id).catch(() => {}); draw(); }); }
+  async function setMute(on, quiet){
+    const m = C.cur; if (!m || !P) return;
+    m.muted = !!on; if (!on) C.focusMuted = false;
+    await P.mute(m.muted);
+    api.ping(m.id, m.muted).catch(() => {});
+    nudge(); statusOut(); draw();
+    if (!quiet) try { sbHaptic && sbHaptic("light"); } catch(e) {}
+  }
+
+  /* ---------- The clock: pings, levels (who's talking), Focus Together ---------- */
+  function startTimers(){
+    stopTimers();
+    C.pingT = setInterval(() => { const m = C.cur; if (m) { api.ping(m.id, m.muted).then(ok => { if (ok === false) loadGroup(m.gid, true); }).catch(() => {}); loadGroup(m.gid, true); } }, 15000);
+    C.levelT = setInterval(levels, 250);
+    C.tickT = setInterval(tick, 1000);
+  }
+  function stopTimers(){ clearInterval(C.pingT); clearInterval(C.levelT); clearInterval(C.tickT); C.pingT = C.levelT = C.tickT = 0; }
+  async function levels(){
+    if (!P || !T || !C.cur) return;
+    let l; try { l = await P.levels(); } catch(e) { return; }
+    const s = new Set();
+    C.myLevel = l.me || 0;
+    if (!C.cur.muted && C.myLevel > 0.08) s.add(myId());
+    Object.entries(l.mids || {}).forEach(([mid, v]) => { const u = T.who(mid); if (u && v > 0.02) s.add(u); });
+    const sig = [...s].sort().join();
+    if (sig !== [...C.speaking].sort().join()) { C.speaking = s; paintTalk(); statusOut(); }
+  }
+  function tick(){
+    const m = C.cur; if (!m) return;
+    // Focus Together: muted for the focus, open again on the break
+    let rooms = null; try { rooms = window.SBROOMS ? SBROOMS.state() : null; } catch(e) {}
+    const f = CALLS.focus(rooms, m.gid, Date.now() + ((rooms && rooms.offset) || 0));
+    if (f === "focus" && !m.muted && !m.talkAnyway) { C.focusMuted = true; setMute(true, true); toast("Muted for Study Together. You'll be heard again on the break."); }
+    if (f !== "focus" && C.focusMuted) { C.focusMuted = false; m.talkAnyway = false; setMute(false, true); if (f === "break") toast("Break time: your mic is on again."); }
+    if (f !== "focus") m.talkAnyway = false;
+    m.focus = f;
+    const el = $("#vcallElapsed"); if (el) el.textContent = fmtClock(Math.max(0, Date.now() - ts(C.calls[m.gid] && C.calls[m.gid].started_at)));
+    updateBar();
+  }
+  function statusOut(){
+    const m = C.cur; if (!m || !P) return;
+    const ps = here(m.gid), talking = [...C.speaking].filter(u => u !== myId()).map(u => nameOf(m.gid, u)).slice(0, 2).join(", ");
+    P.status({title: groupName(m.gid) || "Group Call", sub: `${ps.length} in the call${m.recording ? " · Notes on" : ""}`, muted: !!m.muted, talking, count: ps.length});
+  }
+
+  /* ---------- Drawing: the call card on a group's page ---------- */
+  function ensureSection(gid){
+    const head = $("#grpHead"); if (!head) return null;
+    let sec = $("#callSec");
+    if (sec && sec.dataset.gid !== gid) { sec.remove(); sec = null; }
+    if (!sec) { sec = document.createElement("section"); sec.id = "callSec"; sec.className = "vcall-sec"; sec.dataset.gid = gid; sec.setAttribute("aria-label", "Group Call"); }
+    const room = $("#roomSec"), err = head.nextElementSibling && head.nextElementSibling.classList.contains("grp-err") ? head.nextElementSibling : null;
+    const after = room || err || head;
+    if (after.nextElementSibling !== sec) after.insertAdjacentElement("afterend", sec);
+    return sec;
+  }
+  function draw(){
+    updateBar();
+    const gid = C.pageGid; if (!gid) return;
+    const sec = ensureSection(gid); if (!sec) return;
+    const html = sectionHtml(gid);
+    if (sec._sig === html) return;
+    // a person's ⋯ menu that's open stays open when the card is drawn again (someone mutes, joins or leaves)
+    const open = [...sec.querySelectorAll(".vcall-more[open]")].map(d => d.closest(".vcall-person").dataset.uid);
+    sec._sig = html; sec.innerHTML = html;
+    open.forEach(u => { const d = sec.querySelector(`.vcall-person[data-uid="${CSS.escape(u)}"] .vcall-more`); if (d) d.open = true; });
+    paintTalk(); paintCaps();
+  }
+  const peopleRow = (gid, list, big) => `<ul class="vcall-people${big ? " big" : ""}">${list.map(p => {
+    const mine = p.user_id === myId(), muted = mine ? C.cur && C.cur.muted : p.muted;
+    const host = big && inCall(gid) && !mine && canHost(gid);
+    return `<li class="vcall-person" data-uid="${esc(p.user_id)}">${face(gid, p.user_id, p.display_name, big ? 56 : 30)}${muted ? `<span class="vcall-muted" aria-label="Muted">${MICOFF}</span>` : ""}
+      ${big ? `<span class="vcall-pn">${esc(mine ? "You" : p.display_name || "Member")}</span>` : ""}${host ? `<details class="vcall-more"><summary aria-label="More for ${esc(p.display_name)}">⋯</summary><div class="grp-menu"><button class="btn" data-act="call-remove" data-id="${esc(p.user_id)}">Remove From Call</button></div></details>` : ""}</li>`;
+  }).join("")}</ul>`;
+  // whoever started the call or the group's owner (the server checks again: sbc_can_host)
+  const canHost = gid => { const c = C.calls[gid]; if (!c) return false; if (c.started_by === myId()) return true; return members(gid).some(m => m.id === myId() && m.role === "owner"); };
+  function sectionHtml(gid){
+    const blocks = [];
+    if (C.setup) return `<div class="vcall-card"><div class="vcall-idle"><span class="vcall-ic">${ICON}</span><div class="vcall-txt"><b>Group Call</b><span class="mini">${esc(srvSetup("Group calls", "calls.sql"))}</span></div></div></div>`;
+    const call = C.calls[gid];
+    if (!C.loaded[gid] && call === undefined) blocks.push(`<div class="vcall-card"><div class="vcall-idle"><span class="vcall-ic">${ICON}</span><div class="vcall-txt"><b>Group Call</b><span class="mini"><span class="ai-spin" aria-hidden="true"></span> Checking for a call…</span></div></div></div>`);
+    else if (C.svc === false && !inCall(gid)) blocks.push("");   // calls aren't switched on: only past notes and tasks to answer
+    else if (call && inCall(gid)) blocks.push(inCallHtml(gid, call));
+    else if (call) blocks.push(liveHtml(gid, call));
+    else blocks.push(`<div class="vcall-card" data-state="idle"><div class="vcall-idle"><span class="vcall-ic">${ICON}</span>
+      <div class="vcall-txt"><b>Group Call</b><span class="mini">Talk while you work. Turn on notes and the call's tasks land in everyone's planner.</span></div>
+      <button class="btn primary small" data-act="call-start" ${C.busy ? "disabled" : ""}>${C.busy ? "Starting…" : "Start a Call"}</button></div>${C.err[gid] ? `<p class="vcall-err" role="alert">${esc(C.err[gid])} <button class="link-btn" data-act="call-retry">Try Again</button></p>` : ""}</div>`);
+    const wait = CALLS.waiting(C.recaps[gid], myId());
+    if (wait.length) blocks.push(`<div class="vcall-card vcall-wait">${wait.slice(0, 3).map(w => `<div class="vcall-wrow"><div class="vcall-wtxt"><span class="mini">From the call on ${esc(CALLS.day(w.started))}</span><b>${esc(w.title)}</b>${w.due ? `<span class="mini">Due ${esc(fmtShort(w.due))}</span>` : ""}${w.evidence ? `<q>${esc(w.evidence)}</q>` : ""}</div>
+      <div class="vcall-wbtn"><button class="btn small primary" data-act="call-accept" data-id="${esc(w.call + "|" + w.task)}">Accept</button><button class="btn small" data-act="call-notmine" data-id="${esc(w.call + "|" + w.task)}">Not Mine</button></div></div>`).join("")}</div>`);
+    const past = pastHtml(gid); if (past) blocks.push(past);
+    return blocks.join("");
+  }
+  function liveHtml(gid, call){
+    const ps = here(gid);
+    return `<div class="vcall-card is-live" data-state="live"><div class="vcall-top"><span class="vcall-dot" aria-hidden="true"></span><b>Call Going On</b>
+      <span class="mini">${esc(CALLS.len(call.started_at, new Date().toISOString()))} · started by ${call.started_by === myId() ? "you" : esc(call.starter_name || "a classmate")}</span>${call.notes_on ? `<span class="vcall-badge">${NOTE} Notes On</span>` : ""}</div>
+      ${ps.length ? peopleRow(gid, ps, false) : `<p class="mini">Nobody's talking right now.</p>`}
+      <div class="vcall-join"><button class="btn primary" data-act="call-join" ${C.busy ? "disabled" : ""}>${ICON}<span>${C.busy ? "Joining…" : "Join Call"}</span></button><span class="mini">${ps.length} of ${esc(call.max_people || 8)}</span></div></div>`;
+  }
+  function inCallHtml(gid, call){
+    const m = C.cur, ps = here(gid), st = CALLS.consent(call, C.consents[call.id], myId());
+    const inc = (C.consents[call.id] || []).filter(c => c.included).map(c => nameOf(gid, c.user_id));
+    const notes = call.notes_on
+      ? `<div class="vcall-notes"><span class="vcall-badge on">${NOTE} Notes On</span><span class="mini">${inc.length ? "In the notes: " + esc(inc.join(", ")) : "Nobody has said Include Me yet."}${st === "out" ? " You said Not Me." : ""}</span>
+        ${st === "ask" ? `<button class="btn small primary" data-act="call-consent">Answer</button>` : `<button class="link-btn" data-act="call-consent">${st === "in" ? "Leave Me Out" : "Include Me"}</button>`}</div>`
+      : `<div class="vcall-notes"><span class="mini">Notes are off. Turn them on and everyone is asked first.</span></div>`;
+    const focusBan = m.focus === "focus" ? `<div class="vcall-focus" role="status">🎯 <span>Muted for <b>Study Together</b>. Your mic opens on the break.</span>${m.muted ? `<button class="link-btn" data-act="call-talk">Talk Anyway</button>` : ""}</div>` : m.focus === "break" ? `<div class="vcall-focus is-break" role="status">☕ <span>Break time. Mics are open.</span></div>` : "";
+    return `<div class="vcall-card is-in" data-state="in">
+      <div class="vcall-top"><span class="vcall-dot" aria-hidden="true"></span><b>In the Call</b><span class="mini" id="vcallElapsed">${esc(fmtClock(Math.max(0, Date.now() - ts(call.started_at))))}</span><span class="spacer"></span>
+        ${m.catchUp && call.notes_on ? `<button class="btn small" data-act="call-catchup">Catch Me Up</button>` : ""}</div>
+      ${focusBan}
+      ${peopleRow(gid, ps, true)}
+      <div class="vcall-caps" id="vcallCaps" aria-live="polite" ${C.capsOn && call.notes_on ? "" : "hidden"}></div>
+      ${notes}
+      <div class="vcall-ctrls" role="group" aria-label="Call controls">
+        <button class="vcall-btn${m.muted ? " is-off" : ""}" data-act="call-mute" aria-pressed="${m.muted ? "true" : "false"}">${m.muted ? MICOFF : MIC}<span>${m.muted ? "Unmute" : "Mute"}</span></button>
+        <button class="vcall-btn${call.notes_on ? " is-on" : ""}" data-act="call-notes" aria-pressed="${call.notes_on ? "true" : "false"}">${NOTE}<span>${call.notes_on ? "Notes On" : "Take Notes"}</span></button>
+        <button class="vcall-btn${C.capsOn ? " is-on" : ""}" data-act="call-caps" aria-pressed="${C.capsOn ? "true" : "false"}" ${call.notes_on ? "" : "disabled"}>${CC}<span>Captions</span></button>
+        ${call.notes_at ? `<button class="vcall-btn" data-act="call-recap-now">${NOTE}<span>Notes So Far</span></button>` : ""}
+        <button class="vcall-btn vcall-leave" data-act="call-leave">${LEAVE}<span>Leave</span></button>
+      </div>
+      ${canHost(gid) ? `<p class="mini vcall-host"><button class="link-btn" data-act="call-end">End Call for Everyone</button></p>` : ""}
+    </div>`;
+  }
+  function pastHtml(gid){
+    const rs = C.recaps[gid] || [], have = new Set(rs.map(r => r.call_id));
+    const rows = rs.slice(0, 4).map(r => { const n = ((r.recap && r.recap.actionItems) || []).length;
+      return `<li><button class="vcall-past" data-act="call-open-recap" data-id="${esc(r.call_id)}"><span class="vcall-pic">${NOTE}</span><span class="vcall-ptxt"><b>${esc(CALLS.day(r.started_at))}</b><span class="mini">${esc(String(r.recap && r.recap.summary || "").slice(0, 90))}${r.recap && r.recap.summary && r.recap.summary.length > 90 ? "…" : ""}</span></span><span class="vcall-pn2">${n ? `${n} task${n === 1 ? "" : "s"}` : ""}${r.stale ? " · changed" : ""}</span></button></li>`; });
+    const todo = (C.noted[gid] || []).filter(c => !have.has(c.id)).slice(0, 2).map(c => `<li><div class="vcall-past is-todo"><span class="vcall-pic">${NOTE}</span><span class="vcall-ptxt"><b>${esc(CALLS.day(c.started_at))}</b><span class="mini">This call had notes. Make them into a recap with tasks.</span></span><button class="btn small" data-act="call-make" data-id="${esc(c.id)}">Make Notes</button></div></li>`);
+    if (!rows.length && !todo.length) return "";
+    return `<div class="vcall-card vcall-pastc"><p class="vcall-h">Notes From Calls</p><ul class="vcall-list">${todo.join("")}${rows.join("")}</ul></div>`;
+  }
+  function paintTalk(){ $$("#callSec .vcall-person, #callBar .vcall-person").forEach(li => li.classList.toggle("is-talking", C.speaking.has(li.dataset.uid))); }
+  function paintCaps(){
+    const box = $("#vcallCaps"); if (!box) return;
+    const now = Date.now(), list = C.caps.filter(c => now - c.t < 60000).slice(-3);
+    box.innerHTML = list.length ? list.map(c => `<p><b>${esc(c.uid === myId() ? "You" : c.name || "Someone")}</b> ${esc(c.text)}</p>`).join("") : `<p class="mini">Captions show here as people talk.</p>`;
+  }
+
+  /* The bar that follows you to other tabs while you're in a call */
+  function updateBar(){
+    const m = C.cur, show = !!m && !(ui.tab === "groups" && ui.grp === m.gid && $("#callSec"));
+    let bar = $("#callBar");
+    if (!show) { if (bar) bar.remove(); return; }
+    if (!bar) { bar = document.createElement("div"); bar.id = "callBar"; bar.className = "vcall-bar"; bar.setAttribute("role", "region"); bar.setAttribute("aria-label", "Group call"); document.body.appendChild(bar); }
+    const ps = here(m.gid);
+    const html = `<button class="vcall-bopen" data-act="call-open"><span class="vcall-dot" aria-hidden="true"></span><span class="vcall-bt"><b>${esc(groupName(m.gid) || "Group Call")}</b><span class="mini">${ps.length} in the call${m.recording ? " · Notes on" : ""}${m.focus === "focus" ? " · Focusing" : ""}</span></span></button>
+      <ul class="vcall-people">${ps.slice(0, 4).map(p => `<li class="vcall-person" data-uid="${esc(p.user_id)}">${face(m.gid, p.user_id, p.display_name, 26)}</li>`).join("")}</ul>
+      <button class="vcall-btn sm${m.muted ? " is-off" : ""}" data-act="call-mute" aria-label="${m.muted ? "Unmute" : "Mute"}" aria-pressed="${m.muted ? "true" : "false"}">${m.muted ? MICOFF : MIC}</button>
+      <button class="vcall-btn sm vcall-leave" data-act="call-leave" aria-label="Leave the call">${LEAVE}</button>`;
+    if (bar._sig !== html) { bar._sig = html; bar.innerHTML = html; paintTalk(); }
+  }
+
+  /* ---------- Sheets ---------- */
+  function askYesNo(title, text, yes){ return new Promise(res => { let done = false; confirmSheet(title, text, yes, () => { done = true; res(true); }); const d = dlg; const h = () => { d.removeEventListener("close", h); setTimeout(() => res(done), 0); }; d.addEventListener("close", h); }); }
+  function consentSheet(){
+    const m = C.cur; if (!m) return;
+    const call = C.calls[m.gid]; if (!call || !call.notes_on) return;
+    openSheet(`<form class="sheet vcall-consent">${head("Take Notes on This Call?")}<div class="sheet-body">
+      <p style="margin:0">${esc(call.notes_by === myId() ? "You turned on notes." : nameOf(m.gid, call.notes_by) + " turned on notes.")} If you say <b>Include Me</b>, what you say is turned into text for the group's notes, with your name.</p>
+      <ul class="vcall-facts"><li>Audio is never saved. Only the words are.</li><li>Each person decides for themselves. If you say <b>Not Me</b>, your voice is never turned into text.</li><li>You can change your mind any time, and delete your lines afterwards.</li><li>The transcript is deleted after 30 days. The recap stays with the group.</li></ul>
+    </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="call-consent-no">Not Me</button><button type="button" class="btn primary" data-act="call-consent-yes">Include Me</button></div></form>`);
+  }
+  async function answerConsent(yes){
+    const m = C.cur; if (!m) return;
+    if (dlg.open) dlg.close();
+    try { await api.consent(m.id, yes); const cs = C.consents[m.id] = (C.consents[m.id] || []).filter(c => c.user_id !== myId()); cs.push({user_id: myId(), included: yes}); nudge(); applyNotes(); statusOut(); draw();
+      toast(yes ? "You're in the notes. Your words show with your name." : "You're not in the notes. Your voice won't be turned into text."); }
+    catch(e) { toast(e.message); }
+  }
+  async function toggleNotes(){
+    const m = C.cur; if (!m) return;
+    const call = C.calls[m.gid];
+    if (call && call.notes_on) {
+      confirmSheet("Turn Off Notes?", "Nobody's words are added to the notes after this. What's in them already stays.", "Turn Off", async () => {
+        try { await api.notes(m.id, false); call.notes_on = false; m.notesOn = false; applyNotes(); nudge(); draw(); } catch(e) { toast(e.message); }
+      });
+      return;
+    }
+    openSheet(`<form class="sheet">${head("Take Notes on This Call?")}<div class="sheet-body">
+      <p style="margin:0">Everyone in the call is asked first. Only the people who say <b>Include Me</b> are in the notes. Audio is never saved.</p>
+      <p class="mini" style="margin:0">When the call ends you get a recap: what was decided, what's still open, and the tasks people took on, ready to add to the group's tasks.</p>
+    </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Ask Everyone</button></div></form>`, () => {
+      (async () => {
+        try { const r = await api.notes(m.id, true); const c = Object.assign({}, r); delete c.limits; C.calls[m.gid] = c; m.notesOn = true; nudge(); draw(); consentSheet(); }
+        catch(e) { toast(e.message); }
+      })();
+      return true;
+    });
+  }
+  async function catchUp(){
+    const m = C.cur; if (!m) return;
+    const b = $('[data-act="call-catchup"]'); if (b) { b.disabled = true; b.textContent = "Catching up…"; }
+    try { const j = await wk("catchup", m.id, {}); m.catchUp = false; draw();
+      openSheet(`<div class="sheet">${head("What You Missed")}<div class="sheet-body"><p style="margin:0">${esc(j.text)}</p></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Got It</button></div></div>`); }
+    catch(e) { toast(e.message); if (b) { b.disabled = false; b.textContent = "Catch Me Up"; } }
+  }
+
+  /* The recap */
+  async function makeRecap(gid, callId, quiet){
+    if (!quiet) loadingSheet("Making the notes…");
+    try {
+      const j = await wk("recap", callId, {});
+      C.recaps[gid] = [{call_id: callId, group_id: gid, started_at: (C.noted[gid] || []).concat(C.calls[gid] ? [C.calls[gid]] : []).find(c => c.id === callId)?.started_at || new Date().toISOString(), recap: j.recap, stale: false}]
+        .concat((C.recaps[gid] || []).filter(r => r.call_id !== callId));
+      draw();
+      const fresh = await api.recap(callId).catch(() => null);
+      if (fresh) C.recaps[gid] = [fresh].concat((C.recaps[gid] || []).filter(r => r.call_id !== callId));
+      if (quiet && ui.tab === "groups" && ui.grp === gid && !dlg.open) recapSheet(gid, callId);
+      else if (!quiet) recapSheet(gid, callId);
+      else toast("The notes from your call are ready.", null, {label: "Open", fn: () => { ui.tab = "groups"; ui.grp = gid; render(); setTimeout(() => recapSheet(gid, callId), 300); }});
+    } catch(e) { if (dlg.open && !quiet) dlg.close(); if (!quiet || e.code !== "empty") toast(e.code === "empty" ? "Nobody's words are in the notes yet, so there's nothing to recap." : e.message); }
+  }
+  function loadingSheet(t){ openSheet(`<div class="sheet">${head("Notes From the Call")}<div class="sheet-body"><p class="mini" style="margin:0"><span class="ai-spin" aria-hidden="true"></span> ${esc(t)}</p></div></div>`); }
+  function recapSheet(gid, callId){
+    const r = (C.recaps[gid] || []).find(x => x.call_id === callId); if (!r) return;
+    const rc = r.recap || {}, ms = members(gid), rows = CALLS.taskRows(rc, ms);
+    const opts = sel => `<option value="">Nobody yet</option>${ms.map(mm => `<option value="${esc(mm.id)}" ${mm.id === sel ? "selected" : ""}>${esc(mm.id === myId() ? mm.name + " (You)" : mm.name)}</option>`).join("")}`;
+    const list = (title, xs) => xs && xs.length ? `<section class="vcall-rs"><h3>${esc(title)}</h3><ul>${xs.map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>` : "";
+    const taskHtml = rows.length ? `<section class="vcall-rs"><h3>Tasks From the Call</h3><ul class="vcall-tasks">${rows.map(t => `<li class="vcall-task${t.linked ? " is-added" : ""}" data-i="${t.i}">
+        <label class="vcall-tick">${t.linked ? `<span class="vcall-done" aria-label="Added">✓</span>` : `<input type="checkbox" name="on${t.i}" ${t.on ? "checked" : ""} aria-label="Add this task">`}</label>
+        <div class="vcall-tbody"><input type="text" name="t${t.i}" value="${esc(t.title)}" maxlength="200" aria-label="Task" ${t.linked ? "disabled" : ""}>
+          <div class="vcall-tmeta"><select name="a${t.i}" aria-label="Who" ${t.linked ? "disabled" : ""}>${opts(t.assignee)}</select><input type="date" name="d${t.i}" value="${esc(t.due)}" aria-label="Due" ${t.linked ? "disabled" : ""}>
+          ${t.linked ? `<span class="mini vcall-ans">${t.answer === "accepted" ? "Added · accepted" : t.answer === "not_mine" ? "Added · not theirs, so unassigned" : t.assignee ? "Added · waiting for them to accept" : "Added"}</span>` : t.matches ? `<span class="mini">Already a group task: updates it</span>` : ""}</div>
+          <q>${esc(t.evidence)}</q><span class="mini vcall-when">${esc(nameOf(gid, (rc.actionItems[t.i] || {}).speaker || ""))} at ${esc(CALLS.at(t.atMs))}</span></div></li>`).join("")}</ul></section>` : "";
+    const todo = rows.filter(t => !t.linked).length;
+    openSheet(`<form class="sheet vcall-recap">${head("Notes From the Call")}<div class="sheet-body">
+      <p class="mini vcall-rmeta">${esc(CALLS.day(r.started_at))}${r.ended_at ? " · " + esc(CALLS.len(r.started_at, r.ended_at)) : ""}${(r.people || []).length ? " · " + esc(r.people.map(p => p.name).join(", ")) : ""}${r.stale ? ` · <b>Someone deleted their lines since.</b> <button type="button" class="link-btn" data-act="call-make" data-id="${esc(callId)}">Make Again</button>` : ""}</p>
+      ${rc.summary ? `<p class="vcall-sum">${esc(rc.summary)}</p>` : ""}
+      ${list("Decided", rc.decisions)}${list("Still Open", rc.openQuestions)}${taskHtml}
+      ${rc.studyNotes ? `<section class="vcall-rs"><h3>Study Notes</h3><div class="vcall-study">${esc(rc.studyNotes).replace(/\n/g, "<br>")}</div><button type="button" class="btn small" data-act="call-study" data-id="${esc(callId)}">Save as a Note and Make Cards</button></section>` : ""}
+      <details class="vcall-tr" data-id="${esc(callId)}"><summary>Transcript</summary><div class="vcall-trb"><p class="mini">Loading…</p></div></details>
+    </div><div class="sheet-foot"><button type="button" class="btn" data-act="call-post" data-id="${esc(callId)}">Post to Group Chat</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button>${todo ? `<button type="button" class="btn primary" data-submit id="vcallAdd">Add Tasks</button>` : ""}</div></form>`, fd => {
+      const pick = rows.filter(t => !t.linked && fd.get("on" + t.i)).map(t => Object.assign({}, t, {title: String(fd.get("t" + t.i) || "").trim().slice(0, 200), assignee: String(fd.get("a" + t.i) || ""), due: String(fd.get("d" + t.i) || "")})).filter(t => t.title);
+      if (!pick.length) { toast("Tick the tasks to add."); return false; }
+      addTasks(gid, r, pick);
+      return false;
+    });
+    const f = $("form.vcall-recap", dlg);
+    const count = () => { const n = $$('.vcall-tasks input[type="checkbox"]:checked', f).length, b = $("#vcallAdd"); if (b) b.textContent = n ? `Add ${n} Task${n === 1 ? "" : "s"}` : "Add Tasks"; };
+    if (f) { f.addEventListener("change", count); count();
+      const tr = $(".vcall-tr", f); tr && tr.addEventListener("toggle", () => { if (tr.open && !tr._loaded) { tr._loaded = true; transcript(gid, callId, $(".vcall-trb", tr)); } }); }
+  }
+  async function transcript(gid, callId, box){
+    try {
+      const ls2 = await api.lines(callId) || [];
+      const mine = ls2.some(l => l.user_id === myId());
+      box.innerHTML = (ls2.length ? ls2.map(l => `<p><span class="mini">${esc(CALLS.at(l.start_ms))}</span> <b>${esc(l.user_id === myId() ? "You" : l.speaker_name || "Someone")}</b> ${esc(l.text)}</p>`).join("") : `<p class="mini">The transcript is deleted after 30 days. The recap above stays.</p>`)
+        + (mine ? `<p><button type="button" class="link-btn" data-act="call-droplines" data-id="${esc(callId)}">Delete My Lines</button></p>` : "");
+    } catch(e) { box.innerHTML = `<p class="mini">${esc(e.message)}</p>`; }
+  }
+  async function addTasks(gid, r, pick){
+    const b = $("#vcallAdd"); if (b) { b.disabled = true; b.textContent = "Adding…"; }
+    try {
+      const lists = (await api.lists(gid) || []).filter(l => !l.archived);
+      let list = lists.find(l => l.title === "From Calls") || null;
+      if (!list && pick.some(t => !t.matches)) list = await api.newList(gid, "From Calls", "");
+      let n = 0;
+      for (const t of pick) {
+        const speaker = nameOf(gid, ((r.recap.actionItems || [])[t.i] || {}).speaker || "");
+        let task;
+        if (t.matches) task = await api.updTask(t.matches, Object.assign({}, t.assignee ? {assignee_id: t.assignee} : {}, t.due ? {due_at: t.due} : {}));
+        else task = await api.addTask(list.id, t.title, t.assignee, t.due, CALLS.taskNote(t, r.started_at, speaker));
+        const id = (task && task.id) || t.matches;
+        if (id) { await api.link(r.call_id, t.i, id).catch(() => {}); n++; }
+      }
+      const fresh = await api.recap(r.call_id).catch(() => null);
+      if (fresh) C.recaps[gid] = [fresh].concat((C.recaps[gid] || []).filter(x => x.call_id !== r.call_id));
+      nudge(); draw();
+      toast(`Added ${n} task${n === 1 ? "" : "s"} to the group's tasks. Everyone with a task is asked to accept it.`);
+      recapSheet(gid, r.call_id);
+    } catch(e) { toast(cErr(e).message); if (b) { b.disabled = false; b.textContent = "Add Tasks"; } }
+  }
+  async function postRecap(gid, callId, btn){
+    const r = (C.recaps[gid] || []).find(x => x.call_id === callId); if (!r) return;
+    const n = ((r.recap.actionItems || []).filter(x => x.taskId)).length;
+    if (btn) btn.disabled = true;
+    try { await api.post(gid, CALLS.chatText(r.recap, r.started_at, n)); toast("Posted the notes to the group chat."); }
+    catch(e) { toast(e.message); if (btn) btn.disabled = false; }
+  }
+  function saveStudy(gid, callId){
+    const r = (C.recaps[gid] || []).find(x => x.call_id === callId); if (!r || !r.recap.studyNotes) return;
+    let cid = "";
+    try { const g = (window.SBGROUPS && SBGROUPS.share && SBGROUPS.share.groups ? SBGROUPS.share.groups() : []).find(x => x.id === gid); const c = g && SBGROUPS.share.matchCourse ? SBGROUPS.share.matchCourse(g.course || g.name) : null; cid = c ? (c.id || c) : ""; } catch(e) {}
+    if (typeof cid !== "string") cid = "";
+    const text = `Study call: ${groupName(gid)} (${CALLS.day(r.started_at)})\n\n${r.recap.studyNotes}`.slice(0, 20000);
+    const n = typeof addNoteText === "function" ? addNoteText(text, cid, "blue", {lecAt: new Date(r.started_at).toISOString().slice(0, 10)}) : null;
+    if (dlg.open) dlg.close();
+    if (!n) { toast("Couldn't save the note."); return; }
+    toast("Saved as a note in your Notes.", null, window.SBLC ? {label: "Make Cards", fn: () => SBLC.makeCards(n.id)} : null);
+  }
+
+  /* ---------- Actions ---------- */
+  hook("act", (act, el, id) => {
+    if (!act.startsWith("call-")) return false;
+    const gid = C.pageGid;
+    switch (act) {
+      case "call-start": if (gid) joinCall(gid, true, el); return true;
+      case "call-join": if (gid) joinCall(gid, false, el); return true;
+      case "call-leave": leaveCall(); return true;
+      case "call-mute": if (C.cur) { if (!C.cur.muted && C.focusMuted) C.focusMuted = false; setMute(!C.cur.muted); } return true;
+      case "call-talk": if (C.cur) { C.cur.talkAnyway = true; C.focusMuted = false; setMute(false); } return true;
+      case "call-notes": toggleNotes(); return true;
+      case "call-consent": consentSheet(); return true;
+      case "call-consent-yes": answerConsent(true); return true;
+      case "call-consent-no": answerConsent(false); return true;
+      case "call-caps": C.capsOn = !C.capsOn; draw(); return true;
+      case "call-catchup": catchUp(); return true;
+      case "call-recap-now": if (C.cur) makeRecap(C.cur.gid, C.cur.id, false); return true;
+      case "call-make": if (gid) makeRecap(gid, id, false); return true;
+      case "call-open-recap": if (gid) recapSheet(gid, id); return true;
+      case "call-post": if (gid) postRecap(gid, id, el); return true;
+      case "call-study": if (gid) saveStudy(gid, id); return true;
+      case "call-droplines": confirmSheet("Delete Your Lines?", "Everything you said is removed from this call's transcript. The recap is marked so the group can make it again.", "Delete My Lines", async () => {
+        try { const n = await api.dropLines(id); toast(n ? `Deleted ${n} line${n === 1 ? "" : "s"}.` : "You had no lines in this call."); if (gid) loadGroup(gid, true); } catch(e) { toast(e.message); } }); return true;
+      case "call-accept": case "call-notmine": { const [cid, task] = String(id).split("|"); el.disabled = true;
+        api.answer(cid, task, act === "call-accept").then(() => { toast(act === "call-accept" ? "It's yours. It's in your group's tasks." : "Got it. The task is unassigned for the group."); if (gid) loadGroup(gid, true); nudge(); }).catch(e => { el.disabled = false; toast(e.message); });
+        return true; }
+      case "call-remove": { const m = C.cur; if (!m) return true; const who = nameOf(m.gid, id);
+        confirmSheet(`Remove ${who}?`, `${who} leaves the call and can't come back into this one. They stay in the group.`, "Remove", async () => {
+          try { await api.remove(m.id, id); nudge(); loadGroup(m.gid, true); } catch(e) { toast(e.message); } }); return true; }
+      case "call-end": { const m = C.cur; if (!m) return true;
+        confirmSheet("End the Call for Everyone?", "Everyone leaves the call now. If notes were on, you can make the recap afterwards.", "End Call", async () => {
+          try { await api.end(m.id); nudge(); await leaveCall(true); toast("The call has ended."); } catch(e) { toast(e.message); } }); return true; }
+      case "call-open": if (C.cur) { if (dlg.open) dlg.close(); ui.tab = "groups"; ui.grp = C.cur.gid; render(); window.scrollTo(0, 0); } return true;
+      case "call-retry": if (gid) { C.err[gid] = ""; C.loaded[gid] = false; draw(); loadGroup(gid, true); } return true;
+    }
+    return false;
+  });
+
+  /* ---------- Hooks ---------- */
+  function checkUser(){
+    const id = online() ? myId() : null;
+    if (C.uid === id) return;
+    if (C.cur) cleanup();
+    disconnect();
+    Object.assign(C, {uid: id, calls: {}, people: {}, consents: {}, recaps: {}, noted: {}, loaded: {}, loading: {}, err: {}, setup: false});
+  }
+  hook("render", tab => {
+    checkUser();
+    const gid = tab === "groups" && ui.grp && online() && $("#grpDetail") ? ui.grp : null;
+    C.pageGid = gid;
+    if (gid) {
+      if (!C.loaded[gid] && !C.loading[gid]) loadGroup(gid);
+      connect(C.cur ? C.cur.gid : gid);
+      draw();
+    } else if (!C.cur) disconnect();
+    updateBar();
+  });
+  // A call you were in when the page closed: say so (the audio can't carry on through a reload)
+  hook("boot", () => {
+    setTimeout(() => { try { const s = JSON.parse(ls("sb:call:" + myId()) || "null"); if (s && s.id && !C.cur && online()) { ls("sb:call:" + myId(), null); api.leave(s.id).catch(() => {});
+      toast("You left your group call when Studyboard closed.", null, {label: "Rejoin", fn: () => { ui.tab = "groups"; ui.grp = s.gid; render(); setTimeout(() => joinCall(s.gid, false), 600); }}); } } catch(e) {} }, 2500);
+  });
+  window.addEventListener("pagehide", () => { const m = C.cur; if (m) { try { api.leave(m.id); } catch(e) {} } });
+
+  window.SBCALLS = {CALLS,
+    state: () => ({cur: C.cur ? Object.assign({}, C.cur) : null, speaking: [...C.speaking], caps: C.caps.slice(), listening: T ? T.listening() : [], calls: Object.assign({}, C.calls), recaps: Object.assign({}, C.recaps), focusMuted: C.focusMuted}),
+    inCall: () => !!C.cur};
+})();
 /* ===== module: 98-scrap-art.js ===== */
 /* Studyboard 1.11.0 */
 var SCRAP_ART = (() => {

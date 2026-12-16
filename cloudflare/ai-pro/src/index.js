@@ -2,8 +2,9 @@
 import { DurableObject } from "cloudflare:workers";
 import Anthropic from "@anthropic-ai/sdk";
 import { FreeAllowance, FIRST_DECK_MODEL } from "./first-deck.js";
-import { Meter, Totals, Seen, Starter, handle, verifyUser, planOf, trialEndOf, ageOf, studentCapOf, setupOf, starterKeyOf, takeRunOf, starterCohort, WHISPER_MODEL, EMBED_MODEL, YT } from "./pro.js";
+import { Meter, Totals, Seen, Starter, handle, verifyUser, dayOf, planOf, trialEndOf, ageOf, studentCapOf, setupOf, starterKeyOf, takeRunOf, starterCohort, WHISPER_MODEL, EMBED_MODEL, YT } from "./pro.js";
 import { AttestStore, attestRoute, attestDeps, withAttestCors } from "./attest.js";
+import { callRoute } from "./calls.js";
 
 // One per student, named by their Supabase user id
 export class StudentMeter extends DurableObject {
@@ -88,6 +89,17 @@ export default {
       // No retries inside the SDK: a retried request could be billed twice without being charged twice
       const client = on ? new Anthropic({ apiKey: "unified-billing", baseURL: `${gatewayBase(env)}/anthropic`, maxRetries: 0, timeout: 170000,
         defaultHeaders: { "cf-aig-authorization": `Bearer ${env.CF_AIG_TOKEN}`, "x-api-key": null, Authorization: null } }) : null;
+      // Speech to text (Whisper on Workers AI): lecture recordings and Call Notes
+      const whisper = env.AI ? bytes => env.AI.run(WHISPER_MODEL, { audio: b64(bytes), task: "transcribe", vad_filter: true }) : null;
+      // Group voice calls (calls.js): the SFU's requests, Call Notes and the recap; null for everything else
+      const call = await callRoute(request, env, {
+        user: token => verifyUser(token, env),
+        whisper,
+        claude: client ? { create: req => client.messages.create(req) } : null,
+        // the owner's usage summary counts calls under their own group ("calls")
+        record: (kind, task, usage, cost) => ctx.waitUntil(env.TOTALS.getByName("t:" + dayOf(Date.now())).add(kind, task, usage, cost, "calls", "unknown").catch(() => {}))
+      });
+      if (call) return withAttestCors(call);
       return withAttestCors(await handle(request, env, {
         user: token => verifyUser(token, env),
         plan: (token, uid) => planOf(token, uid, env),
@@ -115,7 +127,7 @@ export default {
         // YouTube links: Google's Gemini API, also through AI Gateway with Unified Billing
         gemini: on ? async body => { const res = await fetch(`${gatewayBase(env)}/google-ai-studio/v1beta/models/${YT.model}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "cf-aig-authorization": `Bearer ${env.CF_AIG_TOKEN}` }, body: JSON.stringify(body) }); return { status: res.status, json: await res.json().catch(() => null) }; } : null,
         embed: env.AI ? texts => env.AI.run(EMBED_MODEL, { text: texts }) : null,
-        whisper: env.AI ? bytes => env.AI.run(WHISPER_MODEL, { audio: b64(bytes), task: "transcribe", vad_filter: true }) : null,
+        whisper,
         // The owner's alerts (the free weeks' monthly ceiling): a Discord or Slack webhook in ALERT_WEBHOOK_URL; none without it
         alert: /^https:\/\/[^\s]+$/.test(String(env.ALERT_WEBHOOK_URL || "")) ? async text => { await fetch(env.ALERT_WEBHOOK_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: text, text }) }).catch(() => {}); } : null,
         // Cloudflare Turnstile: is this token from a real person on Studyboard's page (human.html on studyboardapp.com)?

@@ -1,0 +1,516 @@
+-- Studyboard: group voice calls, Call Notes and tasks from calls (VOICE-CALLS-PLAN.md)
+-- Run after supabase-groups.sql, supabase-moderation.sql, supabase-rooms.sql (sbr_rate_ok) and supabase-plans.sql (Pro groups).
+-- Checked by supabase-calls-selftest.sql (rolls back).
+--
+-- Audio never touches the database: it goes between the apps through Cloudflare Realtime, set up by the AI Worker
+-- (cloudflare/ai-pro/src/calls.js). The Worker is the only writer of SFU session ids and transcript lines (service role), and it
+-- writes a line only for someone who is in the call, with notes on, who said Include Me.
+
+-- Tables
+create table if not exists public.group_calls (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.study_groups(id) on delete cascade,
+  started_by uuid references auth.users(id) on delete set null,
+  starter_name text not null default '',
+  started_at timestamptz not null default now(),
+  ended_at timestamptz,
+  status text not null default 'live' check (status in ('live', 'ended')),
+  max_people int not null default 8 check (max_people between 2 and 100),
+  notes_on boolean not null default false,
+  notes_by uuid references auth.users(id) on delete set null,
+  notes_at timestamptz
+);
+-- one live call per group
+create unique index if not exists group_calls_live_idx on public.group_calls (group_id) where status = 'live';
+create index if not exists group_calls_group_idx on public.group_calls (group_id, started_at desc);
+
+create table if not exists public.call_people (
+  call_id uuid not null references public.group_calls(id) on delete cascade,
+  group_id uuid not null references public.study_groups(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  display_name text not null default '',
+  here boolean not null default true,
+  muted boolean not null default false,
+  removed boolean not null default false,
+  sfu_session text check (sfu_session is null or sfu_session ~ '^[A-Za-z0-9_-]{8,128}$'),
+  first_joined_at timestamptz not null default now(),
+  joined_at timestamptz not null default now(),
+  seen_at timestamptz not null default now(),
+  left_at timestamptz,
+  primary key (call_id, user_id)
+);
+create index if not exists call_people_group_idx on public.call_people (group_id);
+create index if not exists call_people_user_idx on public.call_people (user_id);
+
+create table if not exists public.call_consents (
+  call_id uuid not null references public.group_calls(id) on delete cascade,
+  group_id uuid not null references public.study_groups(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  included boolean not null,
+  at timestamptz not null default now(),
+  primary key (call_id, user_id)
+);
+
+create table if not exists public.call_segments (
+  id bigint generated always as identity primary key,
+  call_id uuid not null references public.group_calls(id) on delete cascade,
+  group_id uuid not null references public.study_groups(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  speaker_name text not null default '',
+  start_ms int not null check (start_ms between 0 and 86400000),
+  end_ms int not null check (end_ms between 0 and 86400000 and end_ms >= start_ms),
+  text text not null check (char_length(text) between 1 and 4000),
+  created_at timestamptz not null default now()
+);
+create index if not exists call_segments_call_idx on public.call_segments (call_id, start_ms);
+create index if not exists call_segments_group_idx on public.call_segments (group_id, created_at);
+
+create table if not exists public.call_recaps (
+  call_id uuid primary key references public.group_calls(id) on delete cascade,
+  group_id uuid not null references public.study_groups(id) on delete cascade,
+  started_at timestamptz not null,
+  ended_at timestamptz,
+  people jsonb not null default '[]'::jsonb,
+  recap jsonb not null check (jsonb_typeof(recap) = 'object' and octet_length(recap::text) < 200000),
+  made_by uuid references auth.users(id) on delete set null,
+  stale boolean not null default false,   -- someone deleted their lines since: the app offers Make Notes Again
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists call_recaps_group_idx on public.call_recaps (group_id, started_at desc);
+
+-- Row level security: members read; nobody writes directly (the functions below do)
+alter table public.group_calls enable row level security;
+alter table public.call_people enable row level security;
+alter table public.call_consents enable row level security;
+alter table public.call_segments enable row level security;
+alter table public.call_recaps enable row level security;
+
+drop policy if exists "call member read" on public.group_calls;
+create policy "call member read" on public.group_calls for select to authenticated using (public.sbg_is_member(group_id));
+drop policy if exists "call people member read" on public.call_people;
+create policy "call people member read" on public.call_people for select to authenticated using (public.sbg_is_member(group_id));
+drop policy if exists "call consents member read" on public.call_consents;
+create policy "call consents member read" on public.call_consents for select to authenticated using (public.sbg_is_member(group_id));
+drop policy if exists "call segments member read" on public.call_segments;
+create policy "call segments member read" on public.call_segments for select to authenticated using (public.sbg_is_member(group_id));
+drop policy if exists "call recaps member read" on public.call_recaps;
+create policy "call recaps member read" on public.call_recaps for select to authenticated using (public.sbg_is_member(group_id));
+
+revoke all on public.group_calls, public.call_people, public.call_consents, public.call_segments, public.call_recaps from anon, authenticated;
+grant select on public.group_calls, public.call_consents, public.call_segments, public.call_recaps to authenticated;
+-- the SFU session ids stay with the Worker: members see everything else about who's in a call
+grant select (call_id, group_id, user_id, display_name, here, muted, removed, first_joined_at, joined_at, seen_at, left_at) on public.call_people to authenticated;
+
+-- Helpers
+-- Limits follow the group: a Pro group (supabase-plans.sql) holds 25 people and has 20 hours of notes a month;
+-- a free group holds 8 and can take notes in 2 calls a month. With the paywall off, everyone gets Pro's.
+create or replace function public.sbc_group_pro(gid uuid) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare r boolean := true;
+begin
+  if to_regprocedure('public.plans_group_is_pro(uuid)') is not null then execute 'select public.plans_group_is_pro($1)' into r using gid;
+  elsif to_regprocedure('public.studyboard_paywall()') is not null then execute 'select not public.studyboard_paywall()' into r;
+  end if;
+  return coalesce(r, false);
+end $$;
+
+create or replace function public.sbc_limits(gid uuid)
+returns table (pro boolean, max_people int, free_note_calls int, note_calls_used int, note_hours int, note_ms_used bigint)
+language plpgsql stable security definer set search_path = public as $$
+declare p boolean := public.sbc_group_pro(gid); m timestamptz := date_trunc('month', now());
+begin
+  return query select p, case when p then 25 else 8 end, 2,
+    (select count(*)::int from public.group_calls c where c.group_id = gid and c.notes_at >= m),
+    20,
+    (select coalesce(sum(s.end_ms - s.start_ms), 0)::bigint from public.call_segments s where s.group_id = gid and s.created_at >= m);
+end $$;
+
+-- suspended from groups, or banned from this one
+create or replace function public.sbc_shut_out(gid uuid, uid uuid) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare r boolean := false;
+begin
+  if to_regclass('public.group_suspended') is not null then execute 'select exists (select 1 from public.group_suspended where user_id = $1)' into r using uid; end if;
+  if not r and to_regclass('public.group_bans') is not null then execute 'select exists (select 1 from public.group_bans where group_id = $1 and user_id = $2)' into r using gid, uid; end if;
+  return coalesce(r, false);
+end $$;
+
+-- A call nobody has pinged for 2 minutes is over
+create or replace function public.call_cleanup() returns integer
+language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  update public.call_people p set here = false, left_at = coalesce(p.left_at, p.seen_at)
+    where p.here and p.seen_at < now() - interval '2 minutes';
+  with gone as (
+    update public.group_calls c set status = 'ended', ended_at = coalesce((select max(p.seen_at) from public.call_people p where p.call_id = c.id), now())
+    where c.status = 'live' and not exists (select 1 from public.call_people p where p.call_id = c.id and p.here)
+    returning 1)
+  select count(*) into n from gone;
+  -- transcript lines are kept 30 days; recaps stay
+  delete from public.call_segments where created_at < now() - interval '30 days';
+  return n;
+end $$;
+
+-- What the app needs about a call, as one row
+create or replace function public.sbc_row(c public.group_calls) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select to_jsonb(c) || jsonb_build_object('limits', (select to_jsonb(l) from public.sbc_limits(c.group_id) l))
+$$;
+
+-- Start a call (or join the one that's already going)
+create or replace function public.call_start(p_group uuid) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare me uuid := auth.uid(); c public.group_calls; l record;
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  if not public.sbg_is_member(p_group) then raise exception 'SB_CALL_MEMBER: Only members of this group can start a call.' using errcode = '42501'; end if;
+  if public.sbc_shut_out(p_group, me) then raise exception 'SB_CALL_BLOCKED: You can''t join calls in this group.' using errcode = '42501'; end if;
+  perform public.call_cleanup();
+  perform 1 from public.study_groups where id = p_group for update;
+  select * into c from public.group_calls where group_id = p_group and status = 'live';
+  if found then return public.call_join(c.id); end if;
+  if not public.sbr_rate_ok('call-start', 20, 3600) then
+    raise exception 'SB_CALL_RATE: That''s a lot of calls started this hour. Try again a bit later.' using errcode = 'P0001';
+  end if;
+  select * into l from public.sbc_limits(p_group);
+  insert into public.group_calls (group_id, started_by, starter_name, max_people) values (p_group, me, public.sbg_my_name(), l.max_people) returning * into c;
+  insert into public.call_people (call_id, group_id, user_id, display_name) values (c.id, p_group, me, public.sbg_my_name());
+  return public.sbc_row(c);
+end $$;
+
+create or replace function public.call_join(p_call uuid) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare me uuid := auth.uid(); c public.group_calls; p public.call_people; n int;
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  select * into c from public.group_calls where id = p_call for update;
+  if not found or not public.sbg_is_member(c.group_id) then raise exception 'SB_CALL_MEMBER: That call isn''t in one of your groups.' using errcode = '42501'; end if;
+  if public.sbc_shut_out(c.group_id, me) then raise exception 'SB_CALL_BLOCKED: You can''t join calls in this group.' using errcode = '42501'; end if;
+  if c.status <> 'live' then raise exception 'SB_CALL_OVER: That call has ended.' using errcode = 'P0001'; end if;
+  select * into p from public.call_people where call_id = p_call and user_id = me;
+  if found and p.removed then raise exception 'SB_CALL_REMOVED: You were removed from this call.' using errcode = '42501'; end if;
+  if not (found and p.here) then
+    if not public.sbr_rate_ok('call-join', 60, 3600) then raise exception 'SB_CALL_RATE: Too many joins this hour. Try again a bit later.' using errcode = 'P0001'; end if;
+    select count(*) into n from public.call_people where call_id = p_call and here and seen_at > now() - interval '2 minutes';
+    if n >= c.max_people then
+      raise exception 'SB_CALL_FULL: The call is full (% people).%', c.max_people,
+        case when not public.sbc_group_pro(c.group_id) then ' A Pro group''s calls hold up to 25.' else '' end using errcode = 'P0001';
+    end if;
+  end if;
+  insert into public.call_people (call_id, group_id, user_id, display_name) values (p_call, c.group_id, me, public.sbg_my_name())
+    on conflict (call_id, user_id) do update set here = true, joined_at = now(), seen_at = now(), left_at = null, display_name = excluded.display_name,
+      sfu_session = case when public.call_people.here then public.call_people.sfu_session else null end;
+  return public.sbc_row(c);
+end $$;
+
+create or replace function public.call_ping(p_call uuid, p_muted boolean) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare me uuid := auth.uid(); c public.group_calls;
+begin
+  select * into c from public.group_calls where id = p_call;
+  if not found or c.status <> 'live' then return false; end if;
+  update public.call_people set seen_at = now(), muted = coalesce(p_muted, false) where call_id = p_call and user_id = me and here and not removed;
+  return found;
+end $$;
+
+create or replace function public.call_leave(p_call uuid) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  update public.call_people set here = false, left_at = now(), sfu_session = null where call_id = p_call and user_id = me;
+  -- the last one out ends it
+  update public.group_calls c set status = 'ended', ended_at = now()
+    where c.id = p_call and c.status = 'live' and not exists (select 1 from public.call_people p where p.call_id = c.id and p.here);
+  return true;
+end $$;
+
+-- whoever started it or the group's owner
+create or replace function public.sbc_can_host(c public.group_calls) returns boolean
+language sql stable security definer set search_path = public as $$
+  select auth.uid() is not null and (c.started_by = auth.uid() or public.sbg_is_owner(c.group_id))
+$$;
+
+create or replace function public.call_end(p_call uuid) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare c public.group_calls;
+begin
+  select * into c from public.group_calls where id = p_call for update;
+  if not found or not public.sbc_can_host(c) then raise exception 'SB_CALL_HOST: Only whoever started the call or the group''s owner can end it for everyone.' using errcode = '42501'; end if;
+  update public.call_people set here = false, left_at = coalesce(left_at, now()), sfu_session = null where call_id = p_call and here;
+  update public.group_calls set status = 'ended', ended_at = coalesce(ended_at, now()) where id = p_call;
+  return true;
+end $$;
+
+-- Remove someone: they leave, can't come back into this call, and the Worker refuses their session from now on
+create or replace function public.call_remove(p_call uuid, p_user uuid) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare c public.group_calls;
+begin
+  select * into c from public.group_calls where id = p_call;
+  if not found or not public.sbc_can_host(c) then raise exception 'SB_CALL_HOST: Only whoever started the call or the group''s owner can remove someone.' using errcode = '42501'; end if;
+  if p_user = auth.uid() then raise exception 'SB_CALL_SELF: Use Leave instead.' using errcode = 'P0001'; end if;
+  update public.call_people set removed = true, here = false, left_at = now(), sfu_session = null where call_id = p_call and user_id = p_user;
+  return found;
+end $$;
+
+-- Notes: anyone in the call can ask to turn them on; each person then says Include Me or Not Me for themselves
+create or replace function public.call_set_notes(p_call uuid, p_on boolean) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare me uuid := auth.uid(); c public.group_calls; l record;
+begin
+  select * into c from public.group_calls where id = p_call for update;
+  if not found or not exists (select 1 from public.call_people where call_id = p_call and user_id = me and here and not removed) then
+    raise exception 'SB_CALL_MEMBER: Join the call first.' using errcode = '42501';
+  end if;
+  if c.status <> 'live' then raise exception 'SB_CALL_OVER: That call has ended.' using errcode = 'P0001'; end if;
+  if coalesce(p_on, false) and not c.notes_on then
+    select * into l from public.sbc_limits(c.group_id);
+    -- a call that had notes before can turn them back on without counting again
+    if not l.pro and c.notes_at is null and l.note_calls_used >= l.free_note_calls then
+      raise exception 'SB_CALL_NOTES_LIMIT: This group has used its % calls with notes this month. A Pro group can take notes in every call.', l.free_note_calls using errcode = 'P0001';
+    end if;
+    if l.pro and l.note_ms_used >= l.note_hours::bigint * 3600000 then
+      raise exception 'SB_CALL_NOTES_LIMIT: This group has used its % hours of notes this month.', l.note_hours using errcode = 'P0001';
+    end if;
+    update public.group_calls set notes_on = true, notes_by = me, notes_at = coalesce(notes_at, now()) where id = p_call returning * into c;
+  elsif not coalesce(p_on, false) then
+    update public.group_calls set notes_on = false where id = p_call returning * into c;
+  end if;
+  return public.sbc_row(c);
+end $$;
+
+create or replace function public.call_consent(p_call uuid, p_included boolean) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare me uuid := auth.uid(); c public.group_calls;
+begin
+  select * into c from public.group_calls where id = p_call;
+  if not found or not public.sbg_is_member(c.group_id) then raise exception 'SB_CALL_MEMBER: That call isn''t in one of your groups.' using errcode = '42501'; end if;
+  insert into public.call_consents (call_id, group_id, user_id, included, at) values (p_call, c.group_id, me, coalesce(p_included, false), now())
+    on conflict (call_id, user_id) do update set included = excluded.included, at = now();
+  return true;
+end $$;
+
+-- Delete everything you said in a call's notes (the recap is marked for making again)
+create or replace function public.call_delete_my_lines(p_call uuid) returns integer
+language plpgsql volatile security definer set search_path = public as $$
+declare n integer;
+begin
+  with gone as (delete from public.call_segments where call_id = p_call and user_id = auth.uid() returning 1) select count(*) into n from gone;
+  if n > 0 then update public.call_recaps set stale = true where call_id = p_call; end if;
+  return n;
+end $$;
+
+-- Before joining: is someone in the call you've blocked, or who blocked you? (the app says so; you can still join)
+create or replace function public.call_blocked_here(p_call uuid) returns integer
+language plpgsql stable security definer set search_path = public as $$
+declare n int := 0;
+begin
+  if to_regclass('public.group_blocks') is null then return 0; end if;
+  execute 'select count(*)::int from public.call_people p join public.group_blocks b
+      on (b.blocker_id = $2 and b.blocked_id = p.user_id) or (b.blocked_id = $2 and b.blocker_id = p.user_id)
+    where p.call_id = $1 and p.here' into n using p_call, auth.uid();
+  return n;
+end $$;
+
+-- The person a recap's task is for answers it: Accept keeps it theirs; Not Mine leaves it unassigned
+create or replace function public.call_task_answer(p_call uuid, p_task uuid, p_accept boolean) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare me uuid := auth.uid(); r public.call_recaps; items jsonb; i int; hit boolean := false;
+begin
+  select * into r from public.call_recaps where call_id = p_call for update;
+  if not found or not public.sbg_is_member(r.group_id) then raise exception 'SB_CALL_MEMBER: That call isn''t in one of your groups.' using errcode = '42501'; end if;
+  items := coalesce(r.recap -> 'actionItems', '[]'::jsonb);
+  for i in 0 .. jsonb_array_length(items) - 1 loop
+    if items -> i ->> 'taskId' = p_task::text and items -> i ->> 'assignee' = me::text then
+      items := jsonb_set(items, array[i::text, 'answer'], to_jsonb(case when p_accept then 'accepted' else 'not_mine' end));
+      hit := true;
+    end if;
+  end loop;
+  if not hit then raise exception 'SB_CALL_TASK: That task isn''t one a call gave you.' using errcode = 'P0001'; end if;
+  if not coalesce(p_accept, false) then
+    update public.group_tasks set assignee_id = null where id = p_task and group_id = r.group_id and assignee_id = me;
+  end if;
+  update public.call_recaps set recap = jsonb_set(recap, '{actionItems}', items), updated_at = now() where call_id = p_call;
+  return true;
+end $$;
+
+-- The app records which group task a recap's item became, so its assignee can answer it
+create or replace function public.call_task_link(p_call uuid, p_index int, p_task uuid) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare r public.call_recaps; t record;
+begin
+  select * into r from public.call_recaps where call_id = p_call for update;
+  if not found or not public.sbg_is_member(r.group_id) then raise exception 'SB_CALL_MEMBER: That call isn''t in one of your groups.' using errcode = '42501'; end if;
+  select id, group_id, assignee_id into t from public.group_tasks where id = p_task;
+  if not found or t.group_id <> r.group_id then raise exception 'SB_CALL_TASK: That task isn''t in this group.' using errcode = 'P0001'; end if;
+  if p_index < 0 or p_index >= jsonb_array_length(coalesce(r.recap -> 'actionItems', '[]'::jsonb)) then return false; end if;
+  update public.call_recaps set recap = jsonb_set(recap, array['actionItems', p_index::text],
+      (recap -> 'actionItems' -> p_index) || jsonb_build_object('taskId', p_task, 'assignee', t.assignee_id, 'answer', 'waiting')), updated_at = now()
+    where call_id = p_call;
+  return true;
+end $$;
+
+-- ---------- For the Worker only (service role) ----------
+-- Who is this, in this call?
+create or replace function public.call_auth(p_call uuid, p_user uuid)
+returns table (group_id uuid, live boolean, here boolean, removed boolean, notes_on boolean, included boolean, session text, pro boolean, shut_out boolean)
+language sql stable security definer set search_path = public as $$
+  select c.group_id, c.status = 'live', coalesce(p.here, false), coalesce(p.removed, false), c.notes_on, coalesce(k.included, false), p.sfu_session,
+    public.sbc_group_pro(c.group_id), public.sbc_shut_out(c.group_id, p_user)
+  from public.group_calls c
+  left join public.call_people p on p.call_id = c.id and p.user_id = p_user
+  left join public.call_consents k on k.call_id = c.id and k.user_id = p_user
+  where c.id = p_call and exists (select 1 from public.group_members m where m.group_id = c.group_id and m.user_id = p_user)
+$$;
+
+create or replace function public.call_attach_session(p_call uuid, p_user uuid, p_session text) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+begin
+  update public.call_people p set sfu_session = p_session
+    where p.call_id = p_call and p.user_id = p_user and p.here and not p.removed
+      and exists (select 1 from public.group_calls c where c.id = p_call and c.status = 'live');
+  return found;
+end $$;
+
+-- Whose session is this? (only someone in this call right now)
+create or replace function public.call_session_owner(p_call uuid, p_session text) returns uuid
+language sql stable security definer set search_path = public as $$
+  select p.user_id from public.call_people p join public.group_calls c on c.id = p.call_id
+  where p.call_id = p_call and p.sfu_session = p_session and p.here and not p.removed and c.status = 'live' limit 1
+$$;
+
+-- Everyone else's session in this call right now (so the Worker can tell an app whose mics to listen to)
+create or replace function public.call_sessions(p_call uuid, p_except uuid) returns table (user_id uuid, session text)
+language sql stable security definer set search_path = public as $$
+  select p.user_id, p.sfu_session from public.call_people p join public.group_calls c on c.id = p.call_id
+  where p.call_id = p_call and c.status = 'live' and p.here and not p.removed and p.sfu_session is not null and p.user_id is distinct from p_except
+$$;
+
+create or replace function public.call_add_segment(p_call uuid, p_user uuid, p_start int, p_end int, p_text text) returns bigint
+language plpgsql volatile security definer set search_path = public as $$
+declare a record; nm text; nid bigint; t text := left(btrim(coalesce(p_text, '')), 4000);
+begin
+  select * into a from public.call_auth(p_call, p_user);
+  if not found or not a.live or not a.here or a.removed or not a.notes_on or not a.included then return null; end if;
+  if t = '' then return null; end if;
+  select display_name into nm from public.call_people where call_id = p_call and user_id = p_user;
+  insert into public.call_segments (call_id, group_id, user_id, speaker_name, start_ms, end_ms, text)
+    values (p_call, a.group_id, p_user, coalesce(nm, ''), greatest(0, least(p_start, 86400000)), greatest(0, least(greatest(p_end, p_start), 86400000)), t)
+    returning id into nid;
+  return nid;
+end $$;
+
+-- Everything the recap needs, as one object
+create or replace function public.call_recap_input(p_call uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'call', jsonb_build_object('id', c.id, 'startedAt', c.started_at, 'endedAt', c.ended_at, 'status', c.status),
+    'group', (select jsonb_build_object('id', g.id, 'name', g.name, 'course', g.course, 'kind', coalesce(to_jsonb(g) ->> 'kind', 'study'), 'projectDue', to_jsonb(g) ->> 'project_due')
+              from public.study_groups g where g.id = c.group_id),
+    'members', coalesce((select jsonb_agg(jsonb_build_object('id', m.user_id, 'name', m.display_name)) from public.group_members m where m.group_id = c.group_id), '[]'::jsonb),
+    'people', coalesce((select jsonb_agg(jsonb_build_object('id', p.user_id, 'name', p.display_name,
+                 'included', coalesce((select k.included from public.call_consents k where k.call_id = c.id and k.user_id = p.user_id), false)))
+               from public.call_people p where p.call_id = c.id and not p.removed), '[]'::jsonb),
+    'segments', coalesce((select jsonb_agg(jsonb_build_object('user', s.user_id, 'name', s.speaker_name, 'start', s.start_ms, 'end', s.end_ms, 'text', s.text) order by s.start_ms, s.id)
+               from public.call_segments s where s.call_id = c.id), '[]'::jsonb),
+    'tasks', case when to_regclass('public.group_tasks') is null then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'title', t.title, 'assignee', t.assignee_id, 'due', t.due_at, 'status', t.status))
+               from public.group_tasks t where t.group_id = c.group_id and t.status <> 'done' and coalesce((to_jsonb(t) ->> 'deleted')::boolean, false) = false), '[]'::jsonb) end)
+  from public.group_calls c where c.id = p_call
+$$;
+
+create or replace function public.call_recap_save(p_call uuid, p_recap jsonb, p_by uuid) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare c public.group_calls;
+begin
+  select * into c from public.group_calls where id = p_call;
+  if not found then return false; end if;
+  insert into public.call_recaps (call_id, group_id, started_at, ended_at, people, recap, made_by, stale)
+    values (p_call, c.group_id, c.started_at, c.ended_at,
+      coalesce((select jsonb_agg(jsonb_build_object('id', p.user_id, 'name', p.display_name)) from public.call_people p where p.call_id = p_call and not p.removed), '[]'::jsonb),
+      p_recap, p_by, false)
+    on conflict (call_id) do update set recap = excluded.recap, people = excluded.people, ended_at = excluded.ended_at, made_by = excluded.made_by, stale = false, updated_at = now();
+  return true;
+end $$;
+
+-- Grants
+revoke all on function public.sbc_group_pro(uuid), public.sbc_limits(uuid), public.sbc_shut_out(uuid, uuid), public.call_cleanup(), public.sbc_row(public.group_calls),
+  public.call_start(uuid), public.call_join(uuid), public.call_ping(uuid, boolean), public.call_leave(uuid), public.sbc_can_host(public.group_calls),
+  public.call_end(uuid), public.call_remove(uuid, uuid), public.call_set_notes(uuid, boolean), public.call_consent(uuid, boolean),
+  public.call_delete_my_lines(uuid), public.call_blocked_here(uuid), public.call_task_answer(uuid, uuid, boolean), public.call_task_link(uuid, int, uuid),
+  public.call_auth(uuid, uuid), public.call_attach_session(uuid, uuid, text), public.call_session_owner(uuid, text), public.call_sessions(uuid, uuid),
+  public.call_add_segment(uuid, uuid, int, int, text), public.call_recap_input(uuid), public.call_recap_save(uuid, jsonb, uuid)
+  from public, anon, authenticated;
+grant execute on function public.call_start(uuid), public.call_join(uuid), public.call_ping(uuid, boolean), public.call_leave(uuid),
+  public.call_end(uuid), public.call_remove(uuid, uuid), public.call_set_notes(uuid, boolean), public.call_consent(uuid, boolean),
+  public.call_delete_my_lines(uuid), public.call_blocked_here(uuid), public.call_task_answer(uuid, uuid, boolean), public.call_task_link(uuid, int, uuid)
+  to authenticated;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'grant execute on function public.call_auth(uuid, uuid), public.call_attach_session(uuid, uuid, text), public.call_session_owner(uuid, text), public.call_sessions(uuid, uuid),
+      public.call_add_segment(uuid, uuid, int, int, text), public.call_recap_input(uuid), public.call_recap_save(uuid, jsonb, uuid), public.call_cleanup() to service_role';
+  end if;
+end $$;
+
+-- Live updates: the call row, who's in it, and the recap when it's made
+do $$
+declare t text;
+begin
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    raise notice 'No supabase_realtime publication found, so calls won''t update live. (On Supabase it is always there.)';
+    return;
+  end if;
+  foreach t in array array['group_calls', 'call_people', 'call_recaps'] loop
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;
+
+-- The call's private channel (sbcall:<group id>): who's talking, captions, a published mic
+create or replace function public.sbc_topic_ok(p_topic text) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if p_topic is null or p_topic !~ '^sbcall:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then return false; end if;
+  return public.sbg_is_member(substr(p_topic, 8)::uuid) and not public.sbc_shut_out(substr(p_topic, 8)::uuid, auth.uid());
+end $$;
+revoke all on function public.sbc_topic_ok(text) from public, anon;
+grant execute on function public.sbc_topic_ok(text) to authenticated;
+
+do $$
+begin
+  if to_regclass('realtime.messages') is null then
+    raise notice 'realtime.messages not found, so the call channel rules were skipped.';
+    return;
+  end if;
+  begin
+    execute 'drop policy if exists "studyboard call listen" on realtime.messages';
+    execute 'create policy "studyboard call listen" on realtime.messages for select to authenticated using (realtime.messages.extension in (''broadcast'', ''presence'') and public.sbc_topic_ok((select realtime.topic())))';
+    execute 'drop policy if exists "studyboard call send" on realtime.messages';
+    execute 'create policy "studyboard call send" on realtime.messages for insert to authenticated with check (realtime.messages.extension in (''broadcast'', ''presence'') and public.sbc_topic_ok((select realtime.topic())))';
+  exception when insufficient_privilege then
+    raise notice 'Skipped the call channel rules (no permission on realtime.messages).';
+  end;
+end $$;
+
+-- Tidy up every 5 minutes, if pg_cron is available
+do $$
+begin
+  begin
+    create extension if not exists pg_cron;
+  exception when others then
+    raise notice 'pg_cron isn''t available: calls are tidied when someone starts one instead.';
+    return;
+  end;
+  begin
+    perform cron.unschedule('studyboard-call-cleanup');
+  exception when others then null;
+  end;
+  begin
+    perform cron.schedule('studyboard-call-cleanup', '*/5 * * * *', 'select public.call_cleanup()');
+  exception when others then
+    raise notice 'Couldn''t schedule the call cleanup: %', sqlerrm;
+  end;
+end $$;

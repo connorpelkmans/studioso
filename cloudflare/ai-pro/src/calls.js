@@ -1,0 +1,305 @@
+// Group voice calls (VOICE-CALLS-PLAN.md): the Worker's part.
+// - Audio goes between the apps through Cloudflare Realtime's SFU. Its app secret stays here: the app asks this Worker, which checks
+//   (with supabase-calls.sql, as the service role) that the person is in the call and only touches their own session, then passes the
+//   request on. A mic is always published as "mic-<user id>", and only someone in the same call can pull it.
+// - Call Notes: each app sends only its own student's voice, in parts. A part is transcribed (Whisper on Workers AI) only when the
+//   student is in the call, notes are on and they said Include Me; then the line is saved with their name. Audio is never kept.
+// - The recap (summary, decisions, open questions, tasks with the words they came from) is written by Claude from the transcript and
+//   the group's open tasks, checked here (cleanRecap), and saved for the whole group.
+// Settings (wrangler secrets/vars): CALLS_APP_ID, CALLS_APP_SECRET; optional CALLS_TURN_KEY_ID, CALLS_TURN_KEY_TOKEN (TURN over 443,
+// for school networks that block UDP); SUPABASE_URL, SUPABASE_SERVICE_KEY; CALLS_OFF="1" turns every call route off.
+import { json, MODEL, costOf, audioCost, MAX_AUDIO_BYTES, timedSegs } from "./pro.js";
+
+export const SFU_BASE = "https://rtc.live.cloudflare.com/v1";
+export const STUN = [{ urls: ["stun:stun.cloudflare.com:3478"] }];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SESSION = /^[A-Za-z0-9_-]{8,128}$/;
+const MID = /^[A-Za-z0-9_-]{1,16}$/;
+const MAX_SDP = 200 * 1024;
+const MAX_PULL = 24;
+// a part of someone's voice: at least half a second, at most 2 minutes
+const PART_MIN_MS = 500, PART_MAX_MS = 120000;
+const RECAP_MAX_TOKENS = 4000, CATCHUP_MAX_TOKENS = 400;
+// at most this much transcript goes to Claude (the most recent part of a very long call)
+const MAX_TRANSCRIPT_CHARS = 120000;
+
+export const callsConfig = env => ({
+  on: String(env.CALLS_OFF || "") !== "1" && !!env.CALLS_APP_ID && !!env.CALLS_APP_SECRET && !!env.SUPABASE_URL && !!env.SUPABASE_SERVICE_KEY,
+  appId: String(env.CALLS_APP_ID || ""), secret: String(env.CALLS_APP_SECRET || ""),
+  turnId: String(env.CALLS_TURN_KEY_ID || ""), turnToken: String(env.CALLS_TURN_KEY_TOKEN || ""),
+  base: String(env.CALLS_SFU_BASE || SFU_BASE).replace(/\/+$/, ""),
+  db: String(env.SUPABASE_URL || "").replace(/\/+$/, ""), service: String(env.SUPABASE_SERVICE_KEY || "")
+});
+export const micName = uid => "mic-" + String(uid).toLowerCase();
+const bearer = request => (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+
+/* ---------- The SFU requests the app may make, checked (pure) ---------- */
+const desc = (d, type) => d && typeof d === "object" && d.type === type && typeof d.sdp === "string" && d.sdp.length > 0 && d.sdp.length <= MAX_SDP ? { type, sdp: d.sdp } : null;
+// push: publish your own mic (one audio track, named for you)
+export function checkPush(body, uid) {
+  const sd = desc(body && body.sessionDescription, "offer"), t = body && Array.isArray(body.tracks) ? body.tracks : null;
+  if (!sd || !t || t.length !== 1) return null;
+  const tr = t[0];
+  if (!tr || tr.location !== "local" || !MID.test(String(tr.mid || "")) || tr.trackName !== micName(uid)) return null;
+  return { sessionDescription: sd, tracks: [{ location: "local", mid: String(tr.mid), trackName: tr.trackName }] };
+}
+// pull: other people's mics in the same call (owners are checked against the database after this)
+export function checkPull(body) {
+  const t = body && Array.isArray(body.tracks) ? body.tracks : null;
+  if (!t || !t.length || t.length > MAX_PULL) return null;
+  const out = [];
+  for (const tr of t) {
+    if (!tr || tr.location !== "remote" || !SESSION.test(String(tr.sessionId || "")) || !/^mic-[0-9a-f-]{36}$/.test(String(tr.trackName || ""))) return null;
+    out.push({ location: "remote", sessionId: String(tr.sessionId), trackName: String(tr.trackName) });
+  }
+  return { tracks: out };
+}
+export function checkRenegotiate(body) { const sd = desc(body && body.sessionDescription, "answer"); return sd ? { sessionDescription: sd } : null; }
+export function checkClose(body) {
+  const t = body && Array.isArray(body.tracks) ? body.tracks : null;
+  if (!t || !t.length || t.length > MAX_PULL + 1 || !t.every(x => x && MID.test(String(x.mid || "")))) return null;
+  const force = body.force === true, sd = force ? null : desc(body.sessionDescription, "offer");
+  if (!force && !sd) return null;
+  return { tracks: t.map(x => ({ mid: String(x.mid) })), force, ...(sd ? { sessionDescription: sd } : {}) };
+}
+
+/* ---------- The recap: the prompt and the check of what comes back (pure) ---------- */
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const WD = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const clip = (s, n) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, n);
+const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const norm = s => String(s || "").toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim();
+export function transcriptText(input, max = MAX_TRANSCRIPT_CHARS) {
+  const lines = (input.segments || []).map(s => `[${mmss(s.start)}] ${clip(s.name, 40) || "Someone"}: ${clip(s.text, 4000)}`);
+  let text = lines.join("\n");
+  if (text.length > max) text = "…\n" + text.slice(text.length - max);
+  return text;
+}
+export function recapPrompt(input, today) {
+  const day = DAY.test(String(today || "")) ? today : new Date().toISOString().slice(0, 10);
+  const wd = WD[new Date(day + "T12:00:00Z").getUTCDay()];
+  const g = input.group || {};
+  const members = (input.members || []).map(m => `- ${clip(m.name, 40)} (id ${m.id})`).join("\n");
+  const notIn = (input.people || []).filter(p => !p.included).map(p => clip(p.name, 40));
+  const tasks = (input.tasks || []).slice(0, 80).map(t => `- id ${t.id}: ${clip(t.title, 120)}${t.assignee ? `, assigned to ${t.assignee}` : ""}${t.due ? `, due ${String(t.due).slice(0, 10)}` : ""}`).join("\n") || "(none)";
+  const system = `You write the notes for a student study group's voice call. Today is ${wd}, ${day}. Be accurate and brief, write for students, and use only what the transcript says.
+Return ONLY one JSON object, no other text:
+{"summary": "3-6 sentences", "decisions": ["..."], "openQuestions": ["..."],
+ "actionItems": [{"title": "short task, starting with a verb", "assignee": "member id or null", "due": "YYYY-MM-DD or null", "evidence": "the exact words from the transcript", "atMs": number, "matchesTask": "open task id or null", "confidence": 0.0-1.0}],
+ "studyNotes": "markdown study notes (what was explained, worked examples, mistakes made) or empty string if the call wasn't about studying content",
+ "topics": ["course topics discussed"]}
+Rules for actionItems:
+- Only real commitments: someone says they'll do something ("I'll...", "I can do..."), or agrees when asked ("Can you...?" "Yes"), or the group agrees someone does it. Ideas, maybes and questions go in openQuestions instead.
+- evidence must be copied word for word from one transcript line (at most 200 characters); atMs is that line's time in milliseconds.
+- assignee is the id of the member who committed (from the member list), or null if unclear.
+- Resolve dates against today ("by Thursday" is the next Thursday). If the day is unclear, due is null. Never guess.
+- If an open task already covers it, set matchesTask to that task's id instead of making a duplicate.
+At most 15 actionItems, 10 decisions, 10 openQuestions, 12 topics.`;
+  const user = `Group: ${clip(g.name, 80)}${g.course ? ` (${clip(g.course, 80)})` : ""}, a ${g.kind === "project" ? "project group" : "study group"}${g.projectDue ? `, project due ${g.projectDue}` : ""}.
+Members:
+${members || "(none)"}
+${notIn.length ? `In the call but not in the notes (their words aren't in the transcript): ${notIn.join(", ")}\n` : ""}Open group tasks:
+${tasks}
+
+Transcript (time, speaker, words):
+${transcriptText(input)}`;
+  return { system, messages: [{ role: "user", content: user }] };
+}
+// the first {...} in the model's text, parsed; null when there isn't one
+export function firstJson(text) {
+  const s = String(text || ""), a = s.indexOf("{");
+  if (a < 0) return null;
+  for (let b = s.lastIndexOf("}"); b > a; b = s.lastIndexOf("}", b - 1)) { try { return JSON.parse(s.slice(a, b + 1)); } catch (e) {} }
+  return null;
+}
+const strList = (v, n, len) => (Array.isArray(v) ? v : []).map(x => clip(x, len)).filter(Boolean).slice(0, n);
+// Keeps only what the transcript backs: an item without words that are really in it is dropped; assignees must be members; due dates
+// must be real days near the call; a matched task must be one of the group's open tasks
+export function cleanRecap(raw, input, today) {
+  if (!raw || typeof raw !== "object") return null;
+  const ids = new Set((input.members || []).map(m => String(m.id).toLowerCase()));
+  const open = new Set((input.tasks || []).map(t => String(t.id).toLowerCase()));
+  const segs = (input.segments || []).map(s => ({ n: norm(s.text), start: Number(s.start) || 0, user: String(s.user || "").toLowerCase() }));
+  const day = DAY.test(String(today || "")) ? today : new Date().toISOString().slice(0, 10), t0 = Date.parse(day + "T00:00:00Z");
+  const items = [];
+  for (const it of (Array.isArray(raw.actionItems) ? raw.actionItems : []).slice(0, 15)) {
+    if (!it || typeof it !== "object") continue;
+    const title = clip(it.title, 200), ev = clip(it.evidence, 200), nev = norm(ev);
+    if (!title || nev.length < 4) continue;
+    const seg = segs.find(s => s.n.includes(nev));
+    if (!seg) continue;
+    let assignee = it.assignee == null ? null : String(it.assignee).toLowerCase();
+    if (assignee && !ids.has(assignee)) assignee = null;
+    let due = typeof it.due === "string" && DAY.test(it.due) ? it.due : null;
+    if (due) { const t = Date.parse(due + "T00:00:00Z"); if (!Number.isFinite(t) || t < t0 - 86400000 || t > t0 + 366 * 86400000 || new Date(t).toISOString().slice(0, 10) !== due) due = null; }
+    const m = it.matchesTask == null ? null : String(it.matchesTask).toLowerCase();
+    const conf = Number(it.confidence);
+    items.push({ title, assignee, due, evidence: ev, atMs: seg.start, speaker: seg.user || null, matchesTask: m && open.has(m) ? m : null, confidence: Number.isFinite(conf) ? Math.min(1, Math.max(0, Math.round(conf * 100) / 100)) : 0.5 });
+  }
+  return {
+    summary: clip(raw.summary, 1500),
+    decisions: strList(raw.decisions, 10, 300),
+    openQuestions: strList(raw.openQuestions, 10, 300),
+    actionItems: items,
+    studyNotes: String(raw.studyNotes == null ? "" : raw.studyNotes).slice(0, 20000).trim(),
+    topics: strList(raw.topics, 12, 80),
+    lines: segs.length, madeAt: new Date().toISOString(), model: "claude"
+  };
+}
+
+/* ---------- Wiring ---------- */
+function dbRpc(cfg, fetchFn) {
+  return async (name, args) => {
+    let res;
+    try { res = await fetchFn(`${cfg.db}/rest/v1/rpc/${name}`, { method: "POST", headers: { apikey: cfg.service, Authorization: "Bearer " + cfg.service, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(args) }); }
+    catch (e) { throw Object.assign(new Error("db"), { status: 503 }); }
+    if (!res.ok) throw Object.assign(new Error("db"), { status: 503 });
+    return res.json().catch(() => null);
+  };
+}
+function sfuApi(cfg, fetchFn) {
+  return async (method, path, body) => {
+    let res;
+    try { res = await fetchFn(`${cfg.base}/apps/${encodeURIComponent(cfg.appId)}/${path}`, { method, headers: { Authorization: "Bearer " + cfg.secret, "Content-Type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }); }
+    catch (e) { return { status: 502, body: { error: "sfu" } }; }
+    const j = await res.json().catch(() => ({}));
+    return { status: res.status, body: j };
+  };
+}
+async function iceServers(cfg, fetchFn) {
+  if (!cfg.turnId || !cfg.turnToken) return STUN;
+  try {
+    const res = await fetchFn(`${SFU_BASE}/turn/keys/${encodeURIComponent(cfg.turnId)}/credentials/generate-ice-servers`, { method: "POST", headers: { Authorization: "Bearer " + cfg.turnToken, "Content-Type": "application/json" }, body: JSON.stringify({ ttl: 4 * 3600 }) });
+    const j = await res.json().catch(() => null);
+    if (res.ok && j && Array.isArray(j.iceServers) && j.iceServers.length) return j.iceServers.slice(0, 6);
+  } catch (e) {}
+  return STUN;
+}
+const first = r => (Array.isArray(r) ? r[0] : r) || null;
+async function readJson(request, max = 300 * 1024) {
+  const raw = await request.text();
+  if (raw.length > max) throw Object.assign(new Error("too_long"), { status: 413 });
+  try { return JSON.parse(raw); } catch (e) { throw Object.assign(new Error("bad"), { status: 400 }); }
+}
+
+// deps: {user(token), fetch, whisper(bytes)?, claude: {create(req)}?, record(kind, task, usage, cost)?, now()?}
+// Returns a Response for /v1/call/*, null for everything else
+export async function callRoute(request, env, deps) {
+  const url = new URL(request.url), path = url.pathname;
+  if (!path.startsWith("/v1/call/")) return null;
+  if (request.method === "OPTIONS") return null;   // pro.js answers every preflight the same way
+  const cfg = callsConfig(env), fetchFn = deps.fetch || fetch;
+  if (path === "/v1/call/status") return json({ on: cfg.on, notes: cfg.on && !!deps.whisper, recap: cfg.on && !!deps.claude });
+  if (!cfg.on) return json({ error: "off" }, 503);
+  if (request.method !== "POST") return json({ error: "method" }, 405);
+  const user = await deps.user(bearer(request));
+  if (!user || user.anonymous) return json({ error: "auth" }, 401);
+  const rpc = dbRpc(cfg, fetchFn), sfu = sfuApi(cfg, fetchFn), now = deps.now ? deps.now() : Date.now();
+  try {
+    const callId = String(url.searchParams.get("call") || "");
+    if (!UUID.test(callId)) return json({ error: "bad" }, 400);
+    const me = first(await rpc("call_auth", { p_call: callId, p_user: user.id }));
+    // not in this group (or no such call)
+    if (!me) return json({ error: "not_member" }, 403);
+    if (me.shut_out) return json({ error: "blocked" }, 403);
+    const inCall = me.live && me.here && !me.removed;
+
+    // A new SFU session for this person in this call, and the servers to reach it
+    if (path === "/v1/call/session") {
+      if (!inCall) return json({ error: me.removed ? "removed" : "not_in_call" }, 403);
+      const r = await sfu("POST", "sessions/new");
+      const sid = r.body && r.body.sessionId;
+      if (r.status >= 300 || !SESSION.test(String(sid || ""))) return json({ error: "sfu", detail: r.body && r.body.errorCode }, 502);
+      if (!(await rpc("call_attach_session", { p_call: callId, p_user: user.id, p_session: sid }))) return json({ error: "not_in_call" }, 403);
+      return json({ sessionId: sid, trackName: micName(user.id), iceServers: await iceServers(cfg, fetchFn) });
+    }
+
+    // Whose mics to listen to: everyone else in the call who has a session
+    if (path === "/v1/call/peers") {
+      if (!inCall) return json({ error: me.removed ? "removed" : "not_in_call" }, 403);
+      const rows = await rpc("call_sessions", { p_call: callId, p_except: user.id });
+      return json({ peers: (Array.isArray(rows) ? rows : []).filter(r => r && SESSION.test(String(r.session || ""))).slice(0, 100).map(r => ({ user: r.user_id, sessionId: r.session, trackName: micName(r.user_id) })) });
+    }
+
+    // The SFU requests, on your own session only
+    if (path === "/v1/call/sfu") {
+      if (!inCall) return json({ error: me.removed ? "removed" : "not_in_call" }, 403);
+      if (!SESSION.test(String(me.session || ""))) return json({ error: "no_session" }, 409);
+      const body = await readJson(request), op = String(url.searchParams.get("op") || ""), sid = encodeURIComponent(me.session);
+      let out, r;
+      if (op === "push") {
+        if (!(out = checkPush(body, user.id))) return json({ error: "bad" }, 400);
+        r = await sfu("POST", `sessions/${sid}/tracks/new`, out);
+      } else if (op === "pull") {
+        if (!(out = checkPull(body))) return json({ error: "bad" }, 400);
+        // each mic has to belong to someone in this call right now, and be theirs by name
+        for (const t of out.tracks) {
+          const owner = await rpc("call_session_owner", { p_call: callId, p_session: t.sessionId });
+          if (!owner || micName(owner) !== t.trackName) return json({ error: "not_in_call", track: t.trackName }, 403);
+        }
+        r = await sfu("POST", `sessions/${sid}/tracks/new`, out);
+      } else if (op === "renegotiate") {
+        if (!(out = checkRenegotiate(body))) return json({ error: "bad" }, 400);
+        r = await sfu("PUT", `sessions/${sid}/renegotiate`, out);
+      } else if (op === "close") {
+        if (!(out = checkClose(body))) return json({ error: "bad" }, 400);
+        r = await sfu("PUT", `sessions/${sid}/tracks/close`, out);
+      } else return json({ error: "bad" }, 400);
+      return json(r.body || {}, r.status >= 200 && r.status < 300 ? 200 : r.status === 502 ? 502 : 400);
+    }
+
+    // Call Notes: one part of your own voice
+    if (path === "/v1/call/transcribe") {
+      if (!deps.whisper) return json({ error: "off" }, 503);
+      if (!inCall) return json({ error: "not_in_call" }, 403);
+      if (!me.notes_on) return json({ error: "notes_off" }, 409);
+      if (!me.included) return json({ error: "not_included" }, 409);
+      const at = Math.round(Number(url.searchParams.get("at"))), ms = Math.round(Number(url.searchParams.get("ms")));
+      if (!Number.isFinite(at) || at < 0 || at > 86400000 || !Number.isFinite(ms) || ms < PART_MIN_MS || ms > PART_MAX_MS) return json({ error: "bad" }, 400);
+      const type = String(request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+      if (!/^audio\/[a-z0-9.+-]{1,40}$/.test(type)) return json({ error: "bad" }, 400);
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      if (!bytes.length) return json({ error: "bad" }, 400);
+      if (bytes.length > MAX_AUDIO_BYTES) return json({ error: "too_long" }, 413);
+      const out = await deps.whisper(bytes);
+      const secs = Number(out && out.transcription_info && out.transcription_info.duration);
+      if (deps.record) deps.record("whisper", "call", Number.isFinite(secs) ? { audio_seconds: secs } : null, audioCost(Number.isFinite(secs) ? secs : ms / 1000));
+      const text = clip(out && out.text, 4000);
+      // silence, or Whisper's usual words for it
+      if (!text || /^(\[?(blank_audio|silence|music)\]?|you\.?|thank you\.?)$/i.test(text)) return json({ text: "" });
+      const segs = timedSegs(out && out.segments), end = at + Math.min(ms, Number.isFinite(secs) ? Math.round(secs * 1000) : ms);
+      const id = await rpc("call_add_segment", { p_call: callId, p_user: user.id, p_start: at, p_end: Math.max(at, end), p_text: text });
+      // notes were turned off, or the person said Not Me, while this part was on its way: nothing was kept
+      if (id == null) return json({ text: "", dropped: true });
+      return json({ id, text, at, end: Math.max(at, end), ...(segs.length ? { segs } : {}) });
+    }
+
+    // The recap, for the whole group (any member can make it, during or after the call)
+    if (path === "/v1/call/recap" || path === "/v1/call/catchup") {
+      if (!deps.claude) return json({ error: "off" }, 503);
+      const input = await rpc("call_recap_input", { p_call: callId });
+      if (!input || !Array.isArray(input.segments) || !input.segments.length) return json({ error: "empty" }, 409);
+      const today = new Date(now).toISOString().slice(0, 10);
+      if (path === "/v1/call/catchup") {
+        const res = await deps.claude.create({ model: MODEL, max_tokens: CATCHUP_MAX_TOKENS,
+          system: "Someone just joined a student study group's call late. In at most 3 short sentences, say what the group has talked about and decided so far, from the transcript only. Plain text, no lists.",
+          messages: [{ role: "user", content: transcriptText(input, 30000) }] });
+        const text = clip((res && res.content || []).filter(c => c.type === "text").map(c => c.text).join(" "), 600);
+        if (deps.record && res && res.usage) deps.record("claude", "call-catchup", res.usage, costOf(res.usage));
+        return text ? json({ text }) : json({ error: "ai_failed" }, 502);
+      }
+      const p = recapPrompt(input, today);
+      const res = await deps.claude.create({ model: MODEL, max_tokens: RECAP_MAX_TOKENS, system: p.system, messages: p.messages });
+      if (deps.record && res && res.usage) deps.record("claude", "call-recap", res.usage, costOf(res.usage));
+      const raw = firstJson((res && res.content || []).filter(c => c.type === "text").map(c => c.text).join(""));
+      const recap = cleanRecap(raw, input, today);
+      if (!recap) return json({ error: "ai_failed" }, 502);
+      await rpc("call_recap_save", { p_call: callId, p_recap: recap, p_by: user.id });
+      return json({ recap });
+    }
+    return json({ error: "not_found" }, 404);
+  } catch (e) {
+    const s = e && e.status;
+    return json({ error: s === 413 ? "too_long" : s === 400 ? "bad" : "busy" }, s === 413 || s === 400 ? s : 503);
+  }
+}

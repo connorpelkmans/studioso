@@ -1,0 +1,237 @@
+-- Studyboard: group calls self-test. Run it in the SQL Editor after supabase-calls.sql. It changes nothing: it rolls back.
+-- Each check that fails stops it with "CALLS TEST FAILED: <which one>". At the end it lists every check that passed.
+
+begin;
+create table public.sbc_log (n serial, name text);
+grant all on public.sbc_log to public;
+grant usage on sequence public.sbc_log_n_seq to public;
+create function public.sbc_ok(c boolean, name text) returns void language plpgsql as $f$
+begin
+  if c is not true then raise exception 'CALLS TEST FAILED: %', name; end if;
+  insert into public.sbc_log (name) values (name);
+end $f$;
+-- runs a statement; 'ok' or the error's text
+create function public.sbc_try(q text) returns text language plpgsql as $f$
+begin execute q; return 'ok'; exception when others then return 'err:' || sqlstate || ':' || sqlerrm; end $f$;
+create function public.sbc_val(q text) returns text language plpgsql as $f$
+declare v text;
+begin execute q into v; return v; exception when others then return 'err:' || sqlstate || ':' || sqlerrm; end $f$;
+grant execute on function public.sbc_ok(boolean, text), public.sbc_try(text), public.sbc_val(text) to public;
+create table public.sbc_ids (k text primary key, v uuid);
+grant all on public.sbc_ids to public;
+
+-- People and a group (as the database owner). Ann owns "Bio Calls"; Bob and Dee are members; Cat isn't; Eve is banned later.
+insert into auth.users (id, email) values
+  ('aaaaaaaa-0000-4000-8000-0000000000c1', 'ann-calls-test@example.com'), ('bbbbbbbb-0000-4000-8000-0000000000c2', 'bob-calls-test@example.com'),
+  ('cccccccc-0000-4000-8000-0000000000c3', 'cat-calls-test@example.com'), ('dddddddd-0000-4000-8000-0000000000c4', 'dee-calls-test@example.com'),
+  ('eeeeeeee-0000-4000-8000-0000000000c5', 'eve-calls-test@example.com');
+insert into public.study_profiles (user_id, display_name) values
+  ('aaaaaaaa-0000-4000-8000-0000000000c1', 'Ann'), ('bbbbbbbb-0000-4000-8000-0000000000c2', 'Bob'), ('cccccccc-0000-4000-8000-0000000000c3', 'Cat'),
+  ('dddddddd-0000-4000-8000-0000000000c4', 'Dee'), ('eeeeeeee-0000-4000-8000-0000000000c5', 'Eve')
+  on conflict (user_id) do update set display_name = excluded.display_name;
+insert into public.study_groups (id, name, course, owner_id, invite_code) values ('99999999-0000-4000-8000-0000000000c9', 'Bio Calls', 'BIOL 201', 'aaaaaaaa-0000-4000-8000-0000000000c1', 'CALL-TEST');
+insert into public.group_members (group_id, user_id, role, display_name) values
+  ('99999999-0000-4000-8000-0000000000c9', 'aaaaaaaa-0000-4000-8000-0000000000c1', 'owner', 'Ann'), ('99999999-0000-4000-8000-0000000000c9', 'bbbbbbbb-0000-4000-8000-0000000000c2', 'member', 'Bob'),
+  ('99999999-0000-4000-8000-0000000000c9', 'dddddddd-0000-4000-8000-0000000000c4', 'member', 'Dee'), ('99999999-0000-4000-8000-0000000000c9', 'eeeeeeee-0000-4000-8000-0000000000c5', 'member', 'Eve');
+
+set local role authenticated;
+
+-- Nobody writes the tables directly, and the Worker's functions are the Worker's
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.sbc_ok(public.sbc_try('insert into public.group_calls (group_id) values (''99999999-0000-4000-8000-0000000000c9'')') like 'err:42501%', 'calls can''t be made directly');
+select public.sbc_ok(public.sbc_try('insert into public.call_segments (call_id, group_id, user_id, start_ms, end_ms, text) values (gen_random_uuid(), ''99999999-0000-4000-8000-0000000000c9'', auth.uid(), 0, 1, ''hi'')') like 'err:42501%', 'transcript lines can''t be written directly');
+select public.sbc_ok(public.sbc_try('select public.call_add_segment(gen_random_uuid(), auth.uid(), 0, 1, ''hi'')') like 'err:42501%', 'only the Worker can add transcript lines');
+select public.sbc_ok(public.sbc_try('select public.call_attach_session(gen_random_uuid(), auth.uid(), ''abcdefgh1'')') like 'err:42501%', 'only the Worker can attach a session');
+select public.sbc_ok(public.sbc_try('select public.call_recap_save(gen_random_uuid(), ''{}''::jsonb, auth.uid())') like 'err:42501%', 'only the Worker can save a recap');
+select public.sbc_ok(public.sbc_try('select * from public.call_auth(gen_random_uuid(), auth.uid())') like 'err:42501%', 'only the Worker can check who''s in a call');
+select public.sbc_ok(public.sbc_try('select * from public.call_sessions(gen_random_uuid(), auth.uid())') like 'err:42501%', 'only the Worker can list sessions');
+
+-- Not a member: no call
+select set_config('request.jwt.claim.sub', 'cccccccc-0000-4000-8000-0000000000c3', true);
+select public.sbc_ok(public.sbc_try('select public.call_start(''99999999-0000-4000-8000-0000000000c9'')') like '%SB_CALL_MEMBER%', 'someone outside the group can''t start a call');
+
+-- Ann starts a call; starting again gives the same call
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+insert into public.sbc_ids values ('call', (public.call_start('99999999-0000-4000-8000-0000000000c9') ->> 'id')::uuid);
+select public.sbc_ok((select status from public.group_calls where id = (select v from public.sbc_ids where k = 'call')) = 'live', 'Ann starts a call');
+select public.sbc_ok((public.call_start('99999999-0000-4000-8000-0000000000c9') ->> 'id')::uuid = (select v from public.sbc_ids where k = 'call'), 'starting again joins the same call');
+select public.sbc_ok((select count(*) from public.group_calls where group_id = '99999999-0000-4000-8000-0000000000c9' and status = 'live') = 1, 'one live call per group');
+select public.sbc_ok(public.call_start('99999999-0000-4000-8000-0000000000c9') -> 'limits' ->> 'max_people' is not null, 'the call comes with the group''s limits');
+
+-- Cat can't join or read it; Bob and Dee join
+select set_config('request.jwt.claim.sub', 'cccccccc-0000-4000-8000-0000000000c3', true);
+select public.sbc_ok(public.sbc_try('select public.call_join(''' || (select v from public.sbc_ids where k = 'call') || ''')') like '%SB_CALL_MEMBER%', 'someone outside the group can''t join');
+select public.sbc_ok((select count(*) from public.group_calls) = 0, '... or see the call');
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
+select public.sbc_ok(public.sbc_try('select public.call_join(''' || (select v from public.sbc_ids where k = 'call') || ''')') = 'ok', 'Bob joins');
+select set_config('request.jwt.claim.sub', 'dddddddd-0000-4000-8000-0000000000c4', true);
+select public.sbc_ok(public.sbc_try('select public.call_join(''' || (select v from public.sbc_ids where k = 'call') || ''')') = 'ok', 'Dee joins');
+select public.sbc_ok((select count(*) from public.call_people where call_id = (select v from public.sbc_ids where k = 'call') and here) = 3, 'members see three people in the call');
+select public.sbc_ok(public.sbc_try('select sfu_session from public.call_people') like 'err:42501%', 'members can''t read anyone''s SFU session');
+select public.sbc_ok(public.call_ping((select v from public.sbc_ids where k = 'call'), true), 'a ping keeps Dee in the call');
+select public.sbc_ok((select muted from public.call_people where call_id = (select v from public.sbc_ids where k = 'call') and user_id = auth.uid()), '... and says she''s muted');
+
+-- The Worker attaches each person's SFU session, and knows whose a session is
+reset role; set local role service_role;
+select public.sbc_ok(public.call_attach_session((select v from public.sbc_ids where k = 'call'), 'aaaaaaaa-0000-4000-8000-0000000000c1', 'sessAnn001'), 'the Worker attaches Ann''s session');
+select public.sbc_ok(public.call_attach_session((select v from public.sbc_ids where k = 'call'), 'bbbbbbbb-0000-4000-8000-0000000000c2', 'sessBob001'), 'the Worker attaches Bob''s session');
+select public.sbc_ok(not public.call_attach_session((select v from public.sbc_ids where k = 'call'), 'cccccccc-0000-4000-8000-0000000000c3', 'sessCat001'), 'no session for someone who isn''t in the call');
+select public.sbc_ok(public.sbc_try('select public.call_attach_session(''' || (select v from public.sbc_ids where k = 'call') || ''', ''bbbbbbbb-0000-4000-8000-0000000000c2'', ''bad session!'')') like 'err:23514%', 'a session id has to look like one');
+select public.sbc_ok(public.call_session_owner((select v from public.sbc_ids where k = 'call'), 'sessBob001') = 'bbbbbbbb-0000-4000-8000-0000000000c2', 'a session belongs to its person');
+select public.sbc_ok(public.call_session_owner((select v from public.sbc_ids where k = 'call'), 'sessNope01') is null, 'an unknown session belongs to nobody');
+select public.sbc_ok((select array_agg(session order by session) from public.call_sessions((select v from public.sbc_ids where k = 'call'), 'aaaaaaaa-0000-4000-8000-0000000000c1')) = array['sessBob001'], 'Ann is told only Bob''s session (Dee has none yet)');
+select public.sbc_ok((select count(*) from public.call_auth((select v from public.sbc_ids where k = 'call'), 'cccccccc-0000-4000-8000-0000000000c3')) = 0, 'call_auth knows nothing for someone outside the group');
+select public.sbc_ok((select here and not notes_on and not included from public.call_auth((select v from public.sbc_ids where k = 'call'), 'bbbbbbbb-0000-4000-8000-0000000000c2')), 'call_auth: Bob is here, notes are off');
+
+-- Notes: off until someone asks; then each person decides for themselves
+select public.sbc_ok(public.call_add_segment((select v from public.sbc_ids where k = 'call'), 'aaaaaaaa-0000-4000-8000-0000000000c1', 0, 1000, 'before notes') is null, 'no line while notes are off');
+reset role; set local role authenticated;
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
+select public.sbc_ok((public.call_set_notes((select v from public.sbc_ids where k = 'call'), true) ->> 'notes_on')::boolean, 'Bob turns notes on');
+reset role; set local role service_role;
+select public.sbc_ok(public.call_add_segment((select v from public.sbc_ids where k = 'call'), 'aaaaaaaa-0000-4000-8000-0000000000c1', 0, 1000, 'not asked yet') is null, 'no line for Ann before she says Include Me');
+reset role; set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.sbc_ok(public.call_consent((select v from public.sbc_ids where k = 'call'), true), 'Ann says Include Me');
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
+select public.sbc_ok(public.call_consent((select v from public.sbc_ids where k = 'call'), false), 'Bob says Not Me');
+reset role; set local role service_role;
+select public.sbc_ok(public.call_add_segment((select v from public.sbc_ids where k = 'call'), 'aaaaaaaa-0000-4000-8000-0000000000c1', 2000, 5000, 'I''ll do the intro slides by Thursday') is not null, 'Ann''s line is kept');
+select public.sbc_ok(public.call_add_segment((select v from public.sbc_ids where k = 'call'), 'bbbbbbbb-0000-4000-8000-0000000000c2', 6000, 8000, 'Bob said no') is null, 'Bob''s line is never kept');
+select public.sbc_ok(public.call_add_segment((select v from public.sbc_ids where k = 'call'), 'aaaaaaaa-0000-4000-8000-0000000000c1', 9000, 9000, '   ') is null, 'an empty line is dropped');
+select public.sbc_ok((select speaker_name from public.call_segments where text like 'I''ll do%') = 'Ann', 'a line carries who said it');
+select public.sbc_ok((public.call_recap_input((select v from public.sbc_ids where k = 'call')) -> 'segments' -> 0 ->> 'text') like 'I''ll do%', 'the recap input has the transcript');
+select public.sbc_ok(jsonb_array_length(public.call_recap_input((select v from public.sbc_ids where k = 'call')) -> 'members') = 4, 'the recap input has the group''s members');
+select public.sbc_ok((select bool_or((p ->> 'included')::boolean) and not bool_and((p ->> 'included')::boolean) from jsonb_array_elements(public.call_recap_input((select v from public.sbc_ids where k = 'call')) -> 'people') p), 'the recap input says who''s in the notes');
+
+-- Changing your mind stops your lines from then on
+reset role; set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.call_consent((select v from public.sbc_ids where k = 'call'), false);
+reset role; set local role service_role;
+select public.sbc_ok(public.call_add_segment((select v from public.sbc_ids where k = 'call'), 'aaaaaaaa-0000-4000-8000-0000000000c1', 10000, 11000, 'after Not Me') is null, 'Not Me stops Ann''s lines straight away');
+reset role; set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.call_consent((select v from public.sbc_ids where k = 'call'), true);
+
+-- Members read the transcript; others don't
+select public.sbc_ok((select count(*) from public.call_segments) = 1, 'members read the call''s transcript');
+select set_config('request.jwt.claim.sub', 'cccccccc-0000-4000-8000-0000000000c3', true);
+select public.sbc_ok((select count(*) from public.call_segments) = 0, 'someone outside the group reads none of it');
+select public.sbc_ok(public.sbc_try('select public.call_consent(''' || (select v from public.sbc_ids where k = 'call') || ''', true)') like '%SB_CALL_MEMBER%', '... and can''t answer for the call');
+
+-- The recap, its tasks and their answers
+reset role; set local role service_role;
+select public.sbc_ok(public.call_recap_save((select v from public.sbc_ids where k = 'call'),
+  '{"summary": "Planned the poster.", "actionItems": [{"title": "Draft the intro slides", "assignee": null}]}'::jsonb, 'aaaaaaaa-0000-4000-8000-0000000000c1'), 'the Worker saves the recap');
+reset role;
+insert into public.group_task_lists (id, group_id, title, created_by) values ('77777777-0000-4000-8000-0000000000c7', '99999999-0000-4000-8000-0000000000c9', 'From Calls', 'aaaaaaaa-0000-4000-8000-0000000000c1');
+insert into public.group_tasks (id, list_id, group_id, title, assignee_id, created_by) values ('66666666-0000-4000-8000-0000000000c6', '77777777-0000-4000-8000-0000000000c7', '99999999-0000-4000-8000-0000000000c9', 'Draft the intro slides', 'bbbbbbbb-0000-4000-8000-0000000000c2', 'aaaaaaaa-0000-4000-8000-0000000000c1');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.sbc_ok(public.call_task_link((select v from public.sbc_ids where k = 'call'), 0, '66666666-0000-4000-8000-0000000000c6'), 'Ann links the recap''s item to the task she added');
+select public.sbc_ok((select recap -> 'actionItems' -> 0 ->> 'answer' = 'waiting' and recap -> 'actionItems' -> 0 ->> 'assignee' = 'bbbbbbbb-0000-4000-8000-0000000000c2' from public.call_recaps), '... and it waits for Bob');
+select public.sbc_ok(public.sbc_try('select public.call_task_answer(''' || (select v from public.sbc_ids where k = 'call') || ''', ''66666666-0000-4000-8000-0000000000c6'', false)') like '%SB_CALL_TASK%', 'Ann can''t answer for Bob');
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
+select public.sbc_ok(public.call_task_answer((select v from public.sbc_ids where k = 'call'), '66666666-0000-4000-8000-0000000000c6', false), 'Bob says Not Mine');
+reset role;
+select public.sbc_ok((select assignee_id is null from public.group_tasks where id = '66666666-0000-4000-8000-0000000000c6'), '... and the task is unassigned');
+select public.sbc_ok((select recap -> 'actionItems' -> 0 ->> 'answer' = 'not_mine' from public.call_recaps), '... and the recap says so');
+set local role authenticated;
+
+-- Deleting your own lines marks the recap for making again
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.sbc_ok(public.call_delete_my_lines((select v from public.sbc_ids where k = 'call')) = 1, 'Ann deletes her lines');
+select public.sbc_ok((select count(*) from public.call_segments) = 0 and (select stale from public.call_recaps), '... they''re gone and the recap is marked');
+
+-- Hosts: only whoever started the call or the owner can remove someone or end it
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
+select public.sbc_ok(public.sbc_try('select public.call_remove(''' || (select v from public.sbc_ids where k = 'call') || ''', ''dddddddd-0000-4000-8000-0000000000c4'')') like '%SB_CALL_HOST%', 'Bob can''t remove Dee');
+select public.sbc_ok(public.sbc_try('select public.call_end(''' || (select v from public.sbc_ids where k = 'call') || ''')') like '%SB_CALL_HOST%', 'Bob can''t end it for everyone');
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.sbc_ok(public.call_remove((select v from public.sbc_ids where k = 'call'), 'bbbbbbbb-0000-4000-8000-0000000000c2'), 'Ann removes Bob');
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
+select public.sbc_ok(public.sbc_try('select public.call_join(''' || (select v from public.sbc_ids where k = 'call') || ''')') like '%SB_CALL_REMOVED%', 'Bob can''t come back into that call');
+reset role; set local role service_role;
+select public.sbc_ok(public.call_session_owner((select v from public.sbc_ids where k = 'call'), 'sessBob001') is null, 'the Worker no longer accepts Bob''s session');
+select public.sbc_ok(not public.call_attach_session((select v from public.sbc_ids where k = 'call'), 'bbbbbbbb-0000-4000-8000-0000000000c2', 'sessBob002'), '... or gives him a new one');
+select public.sbc_ok((select count(*) from public.call_sessions((select v from public.sbc_ids where k = 'call'), 'aaaaaaaa-0000-4000-8000-0000000000c1')) = 0, '... and nobody is told to listen to him');
+
+-- Banned from the group: no calls
+reset role;
+insert into public.group_bans (group_id, user_id) values ('99999999-0000-4000-8000-0000000000c9', 'eeeeeeee-0000-4000-8000-0000000000c5');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'eeeeeeee-0000-4000-8000-0000000000c5', true);
+select public.sbc_ok(public.sbc_try('select public.call_join(''' || (select v from public.sbc_ids where k = 'call') || ''')') like '%SB_CALL_BLOCKED%', 'a banned member can''t join');
+select public.sbc_ok(not public.sbc_topic_ok('sbcall:99999999-0000-4000-8000-0000000000c9'), '... or listen on the call''s channel');
+select set_config('request.jwt.claim.sub', 'dddddddd-0000-4000-8000-0000000000c4', true);
+select public.sbc_ok(public.sbc_topic_ok('sbcall:99999999-0000-4000-8000-0000000000c9'), 'a member can use the call''s channel');
+select public.sbc_ok(not public.sbc_topic_ok('sbcall:not-a-group'), 'a made-up channel name is refused');
+
+-- Blocks: Dee is told before joining that someone she blocked is in the call
+reset role;
+insert into public.group_blocks (blocker_id, blocked_id) values ('dddddddd-0000-4000-8000-0000000000c4', 'aaaaaaaa-0000-4000-8000-0000000000c1');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'dddddddd-0000-4000-8000-0000000000c4', true);
+select public.sbc_ok(public.call_blocked_here((select v from public.sbc_ids where k = 'call')) = 1, 'Dee is told someone she blocked is in the call');
+
+-- A full call
+reset role;
+update public.group_calls set max_people = 2 where id = (select v from public.sbc_ids where k = 'call');
+update public.call_people set here = false where user_id = 'dddddddd-0000-4000-8000-0000000000c4';
+delete from public.group_bans where user_id = 'eeeeeeee-0000-4000-8000-0000000000c5';
+update public.call_people set here = true, removed = false, seen_at = now() where user_id = 'bbbbbbbb-0000-4000-8000-0000000000c2';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'eeeeeeee-0000-4000-8000-0000000000c5', true);
+select public.sbc_ok(public.sbc_try('select public.call_join(''' || (select v from public.sbc_ids where k = 'call') || ''')') like '%SB_CALL_FULL%', 'a full call says so');
+
+-- Leaving: the last one out ends the call
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
+select public.call_leave((select v from public.sbc_ids where k = 'call'));
+select public.sbc_ok((select status from public.group_calls where id = (select v from public.sbc_ids where k = 'call')) = 'live', 'the call goes on while Ann is still in it');
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.call_leave((select v from public.sbc_ids where k = 'call'));
+select public.sbc_ok((select status from public.group_calls where id = (select v from public.sbc_ids where k = 'call')) = 'ended', 'the last one out ends it');
+select public.sbc_ok(public.sbc_try('select public.call_set_notes(''' || (select v from public.sbc_ids where k = 'call') || ''', true)') like '%SB_CALL_MEMBER%', 'notes can''t be turned on in an ended call');
+
+-- A call everyone dropped out of (no pings for 2 minutes) ends by itself
+insert into public.sbc_ids values ('call2', (public.call_start('99999999-0000-4000-8000-0000000000c9') ->> 'id')::uuid);
+reset role;
+update public.call_people set seen_at = now() - interval '5 minutes' where call_id = (select v from public.sbc_ids where k = 'call2');
+select public.sbc_ok(public.call_cleanup() >= 1, 'the cleanup ends a call nobody is pinging');
+select public.sbc_ok((select status from public.group_calls where id = (select v from public.sbc_ids where k = 'call2')) = 'ended', '... and it''s ended');
+
+-- Free groups: notes in 2 calls a month, 8 people a call (where the paywall is on; with it off every group gets Pro's)
+do $$
+begin
+  if to_regclass('public.studyboard_config') is not null and to_regprocedure('public.plans_group_is_pro(uuid)') is not null then
+    insert into public.studyboard_config (key, value) values ('paywall', 'true'::jsonb) on conflict (key) do update set value = 'true'::jsonb;
+  end if;
+end $$;
+create table public.sbc_flags (pro boolean);
+grant select on public.sbc_flags to public;
+insert into public.sbc_flags select public.sbc_group_pro('99999999-0000-4000-8000-0000000000c9');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+insert into public.sbc_ids values ('call3', (public.call_start('99999999-0000-4000-8000-0000000000c9') ->> 'id')::uuid);
+select public.sbc_ok((select max_people from public.group_calls where id = (select v from public.sbc_ids where k = 'call3')) = case when (select pro from public.sbc_flags) then 25 else 8 end, 'a free group''s call holds 8, a Pro group''s 25');
+select public.sbc_ok((select pro from public.sbc_flags)
+  or public.sbc_try('select public.call_set_notes(''' || (select v from public.sbc_ids where k = 'call3') || ''', true)') = 'ok', 'a free group''s second call with notes is allowed');
+reset role;
+update public.group_calls set status = 'ended' where id = (select v from public.sbc_ids where k = 'call3');
+set local role authenticated;
+insert into public.sbc_ids values ('call4', (public.call_start('99999999-0000-4000-8000-0000000000c9') ->> 'id')::uuid);
+select public.sbc_ok((select pro from public.sbc_flags)
+  or public.sbc_try('select public.call_set_notes(''' || (select v from public.sbc_ids where k = 'call4') || ''', true)') like '%SB_CALL_NOTES_LIMIT%', 'a free group''s third call with notes this month is refused');
+select public.sbc_ok(public.sbc_try('select public.sbc_group_pro(''99999999-0000-4000-8000-0000000000c9'')') like 'err:42501%', 'the helpers can''t be run directly');
+
+-- Signed out: nothing
+reset role;
+set local role anon;
+select public.sbc_ok(public.sbc_try('select * from public.group_calls') like 'err:42501%', 'signed-out visitors can''t see calls');
+select public.sbc_ok(public.sbc_try('select public.call_start(''99999999-0000-4000-8000-0000000000c9'')') like 'err:42501%', '... or start one');
+reset role;
+
+select n, name as passed from public.sbc_log order by n;
+select pro as group_was_pro_in_free_checks from public.sbc_flags;
+rollback;
