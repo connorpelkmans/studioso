@@ -332,6 +332,19 @@ const SBPOLICY = (() => {
       await this.s.put("t", t);
       return true;
     }
+    /* A job Apple's models answered instead of Claude (the Worker's /v1/apple): it cost Studyboard nothing, so it's kept apart
+       from jobs and cost. saved: what Claude would have cost for it (micro-dollars, estimated from the request's size and the
+       answer's). t.apple = {jobs, saved, engines: {cloud, device}, tasks: {task: {jobs, saved}}, groups: {group: {jobs, saved,
+       platforms: {kind: {jobs, saved}}}}}. Counts and amounts only. */
+    apple(group, platform, task, engine, saved){ return this.one(async () => {
+      const t = (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}}, a = t.apple || (t.apple = {jobs: 0, saved: 0, engines: {}, tasks: {}, groups: {}});
+      const s = Math.max(0, Number(saved) || 0), bump = x => { x.jobs = (x.jobs || 0) + 1; x.saved = (x.saved || 0) + s; return x; };
+      bump(a); const e = engine === "device" ? "device" : "cloud"; a.engines[e] = (a.engines[e] || 0) + 1;
+      if (task) bump(a.tasks[String(task).slice(0, 24)] || (a.tasks[String(task).slice(0, 24)] = {jobs: 0, saved: 0}));
+      const g = String(group || "other").slice(0, 12), x = bump(a.groups[g] || (a.groups[g] = {jobs: 0, saved: 0, platforms: {}}));
+      if (platform) { const p = String(platform).slice(0, 12); bump(x.platforms[p] || (x.platforms[p] = {jobs: 0, saved: 0})); }
+      await this.s.put("t", t); return true;
+    }); }
     async read(){ return (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}}; }
   }
 
@@ -410,8 +423,18 @@ const SBPOLICY = (() => {
     return done({status: 200, body: Object.assign({data, model: "Studyboard AI Pro", truncated: msg.stop_reason === "max_tokens"}, after)});
   }
 
+  // Under 18 (or no birthday on record): the safety rules that go first in every Studyboard AI request. The Worker adds them to
+  // Claude's (cloudflare/ai-pro/src/pro.js, handle); the app adds them to a job Apple's models answer (01-ai-apple.js)
+  const MINOR_SAFETY = "Safety rules for this student, who may be under 18. These come before anything else below. " +
+  "Keep everything age-appropriate. Never produce sexual content, and never describe violence, injury or drug use in graphic or glorifying detail. " +
+  "School topics (reproduction and health, history, literature, medicine, chemistry) are fine when taught as a teacher would teach them. " +
+  "Never give instructions that could cause serious harm: self-harm, weapons, dangerous chemicals or drugs, or getting around safety rules. " +
+  "If the student mentions self-harm, suicide, abuse or being in danger, stop the task, respond with care, encourage them to talk to a trusted adult, " +
+  "and point them to a crisis line (in the US, call or text 988; elsewhere, local emergency services). " +
+  "Don't ask for personal information such as their address, phone number or photos of themselves. Don't flirt or role-play romance. " +
+  "If asked to do something against these rules, say kindly that you can't help with that and offer help with their studies instead.";
   return {MODEL, PRICE, LONG_PROMPT, LONG_MULT, MAX_INPUT_TOKENS, FRAME_TOKENS, MAX_SCHEMA_CHARS, MAX_BLOCKS, WEB, IMAGE_TOKENS, PDF_PAGE_TOKENS,
     TASKS, DEFAULT_TASK, HARD, taskOf, limits, micro, monthOf, dayOf, nextMonth, weekOf, nextWeek, costOf, worstCost, webWorst, textBytes, Meter, Totals,
-    strictSchema, readBlocks, pdfPages, buildRequest, readAnswer, refusedEarly, runJob};
+    strictSchema, readBlocks, pdfPages, buildRequest, readAnswer, refusedEarly, runJob, MINOR_SAFETY};
 })();
 globalThis.SBPOLICY = SBPOLICY;

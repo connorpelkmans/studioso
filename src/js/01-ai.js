@@ -917,6 +917,12 @@ async function aiCall({system, parts, schema, maxTokens = 24000, temperature, on
     if (cfg.provider === "studyboard") {
       const backup = aiProBackup(cfg.keys || {}) || (aiDevReady() ? "device" : "");
       const st = cfg.starter ? {tool: cfg.starter, item, itemDue} : null, before = st ? Object.assign({}, aiStarter() || {}) : null;
+      // Apple's own models first, for the jobs they do well, where they're available (01-ai-apple.js); otherwise, or if their answer
+      // isn't good enough, Claude as always
+      if (typeof appleTry === "function") {
+        const ap = await appleTry({cfg, task, tool: cfg.starter || tool, item, itemDue, system, parts, schema, maxTokens, temperature: devTemp, search, urlContext, auto, signal, onPartial});
+        if (ap) { if (st) { try { aiStarterDone(st, task, before); } catch (x) {} } return ap; }
+      }
       try { const r = await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, hasBackup: !!backup, starter: st}); if (st) { try { aiStarterDone(st, task, before); } catch (x) {} } return r; }
       catch (e) {
         // Starter AI turned it away: the student's own key or this device's AI takes over when there is one

@@ -86,6 +86,7 @@
   "01-ai.js", "01-attest.js", "01-ai-starter.js",
   "01-page-text.js",
   "01-ai-device.js",
+  "01-ai-apple.js",
   "01-ai-first.js",
   "01-ocr.js",
   "01-phone-cam.js",

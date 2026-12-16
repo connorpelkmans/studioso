@@ -4246,6 +4246,19 @@ const SBPOLICY = (() => {
       await this.s.put("t", t);
       return true;
     }
+    /* A job Apple's models answered instead of Claude (the Worker's /v1/apple): it cost Studyboard nothing, so it's kept apart
+       from jobs and cost. saved: what Claude would have cost for it (micro-dollars, estimated from the request's size and the
+       answer's). t.apple = {jobs, saved, engines: {cloud, device}, tasks: {task: {jobs, saved}}, groups: {group: {jobs, saved,
+       platforms: {kind: {jobs, saved}}}}}. Counts and amounts only. */
+    apple(group, platform, task, engine, saved){ return this.one(async () => {
+      const t = (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}}, a = t.apple || (t.apple = {jobs: 0, saved: 0, engines: {}, tasks: {}, groups: {}});
+      const s = Math.max(0, Number(saved) || 0), bump = x => { x.jobs = (x.jobs || 0) + 1; x.saved = (x.saved || 0) + s; return x; };
+      bump(a); const e = engine === "device" ? "device" : "cloud"; a.engines[e] = (a.engines[e] || 0) + 1;
+      if (task) bump(a.tasks[String(task).slice(0, 24)] || (a.tasks[String(task).slice(0, 24)] = {jobs: 0, saved: 0}));
+      const g = String(group || "other").slice(0, 12), x = bump(a.groups[g] || (a.groups[g] = {jobs: 0, saved: 0, platforms: {}}));
+      if (platform) { const p = String(platform).slice(0, 12); bump(x.platforms[p] || (x.platforms[p] = {jobs: 0, saved: 0})); }
+      await this.s.put("t", t); return true;
+    }); }
     async read(){ return (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}}; }
   }
 
@@ -4324,9 +4337,19 @@ const SBPOLICY = (() => {
     return done({status: 200, body: Object.assign({data, model: "Studyboard AI Pro", truncated: msg.stop_reason === "max_tokens"}, after)});
   }
 
+  // Under 18 (or no birthday on record): the safety rules that go first in every Studyboard AI request. The Worker adds them to
+  // Claude's (cloudflare/ai-pro/src/pro.js, handle); the app adds them to a job Apple's models answer (01-ai-apple.js)
+  const MINOR_SAFETY = "Safety rules for this student, who may be under 18. These come before anything else below. " +
+  "Keep everything age-appropriate. Never produce sexual content, and never describe violence, injury or drug use in graphic or glorifying detail. " +
+  "School topics (reproduction and health, history, literature, medicine, chemistry) are fine when taught as a teacher would teach them. " +
+  "Never give instructions that could cause serious harm: self-harm, weapons, dangerous chemicals or drugs, or getting around safety rules. " +
+  "If the student mentions self-harm, suicide, abuse or being in danger, stop the task, respond with care, encourage them to talk to a trusted adult, " +
+  "and point them to a crisis line (in the US, call or text 988; elsewhere, local emergency services). " +
+  "Don't ask for personal information such as their address, phone number or photos of themselves. Don't flirt or role-play romance. " +
+  "If asked to do something against these rules, say kindly that you can't help with that and offer help with their studies instead.";
   return {MODEL, PRICE, LONG_PROMPT, LONG_MULT, MAX_INPUT_TOKENS, FRAME_TOKENS, MAX_SCHEMA_CHARS, MAX_BLOCKS, WEB, IMAGE_TOKENS, PDF_PAGE_TOKENS,
     TASKS, DEFAULT_TASK, HARD, taskOf, limits, micro, monthOf, dayOf, nextMonth, weekOf, nextWeek, costOf, worstCost, webWorst, textBytes, Meter, Totals,
-    strictSchema, readBlocks, pdfPages, buildRequest, readAnswer, refusedEarly, runJob};
+    strictSchema, readBlocks, pdfPages, buildRequest, readAnswer, refusedEarly, runJob, MINOR_SAFETY};
 })();
 globalThis.SBPOLICY = SBPOLICY;
 /* ===== module: 01-ai.js: the app's core, AI: providers, keys, consent, study sets, quizzes, syllabus reading, settings ===== */
@@ -5248,6 +5271,12 @@ async function aiCall({system, parts, schema, maxTokens = 24000, temperature, on
     if (cfg.provider === "studyboard") {
       const backup = aiProBackup(cfg.keys || {}) || (aiDevReady() ? "device" : "");
       const st = cfg.starter ? {tool: cfg.starter, item, itemDue} : null, before = st ? Object.assign({}, aiStarter() || {}) : null;
+      // Apple's own models first, for the jobs they do well, where they're available (01-ai-apple.js); otherwise, or if their answer
+      // isn't good enough, Claude as always
+      if (typeof appleTry === "function") {
+        const ap = await appleTry({cfg, task, tool: cfg.starter || tool, item, itemDue, system, parts, schema, maxTokens, temperature: devTemp, search, urlContext, auto, signal, onPartial});
+        if (ap) { if (st) { try { aiStarterDone(st, task, before); } catch (x) {} } return ap; }
+      }
       try { const r = await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, hasBackup: !!backup, starter: st}); if (st) { try { aiStarterDone(st, task, before); } catch (x) {} } return r; }
       catch (e) {
         // Starter AI turned it away: the student's own key or this device's AI takes over when there is one
@@ -9570,6 +9599,164 @@ if (window.__SB_TEST) window.__sbDevAI = {state: DEVAI, probe: devProbe, fit: de
 if (window.__SB_TEST) window.__SB_AITASTE = {human: () => aiHumanToken(), notes16: () => aiNotes16Sheet(), weak: () => aiDevWeak(), review: r => aiReviewSheet(r, {sources: ["Lecture 5.pdf"], courseId: ""}), consent: p => aiConsentSet(p), ahead: () => aiTasteAhead(), provider: () => aiCfg().provider, which: () => aiReadyWhich(), dev: DEVAI, out: why => trialOutPop(why), set: j => aiProSet(j), auto: () => autoState(), cfg: () => { const c = aiCfg(); return {p: c.provider, key: !!c.key, gem: !!(c.keys && c.keys.gemini)}; }};
 // (tests only: the texts that used to point students to a Gemini key, tests/ai-gemini-adults.e2e.js)
 if (window.__SB_TEST) window.__SB_GEMTEXT = () => [aiRow(), JSON.stringify(aiProWords()), aiAdult() ? "adult-gemini-offered" : ""].join(" | ");
+/* ===== module: 01-ai-apple.js: Studyboard AI on Apple's own models ===== */
+/* Studyboard AI (paid Pro and Starter AI) on Apple's models, in the app where they're available: the iPhone and iPad app with Apple
+   Intelligence (ios-wrapper/native/StudyboardOnDeviceAI.swift, DEVAI.kind "apple"), and any other app that answers the same calls.
+   Apple's models cost Studyboard nothing, so a job they do well goes to them first, and Claude Haiku 5.5 (the Worker) answers the rest:
+   - APPLE_TASKS: which jobs. Light ones run on the model on the device (free, and none of Apple's daily allowance); everyday ones
+     (chat, summaries, cards, quizzes, plans) on Apple's cloud model (Private Cloud Compute). Marking, rubric checks, solving and
+     teaching back, maths, long documents, pictures and anything on the web always stay on Claude: that's where Apple's models
+     are most likely to fall short.
+   - A job goes to Apple only if it fits whole (it's never cut down to fit: it goes to Claude instead), the student has Apple's
+     allowance left today (when it's nearly used, only big jobs, where it saves the most), and the switch for the tier is on
+     (app_flags apple_pro, apple_starter: off unless set to true).
+   - Apple's answer is checked: an error, a refusal, or an answer with a required part missing or empty goes to Claude instead, with
+     nothing said to the student (they just get Claude's answer).
+   - It's charged to the student's own allowance at what Claude would have cost (the Worker's /v1/apple: begin holds it, end
+     settles it), so everyone has the same amount of AI on every device; what Apple covers is Studyboard's saving. A job the
+     Worker wouldn't run (a limit, a Starter AI rule) isn't run on Apple either: it goes to /v1/ai, which says why.
+   - Under 18, or no birthday on record: the same safety rules the Worker adds go first (SBPOLICY.MINOR_SAFETY).
+   - Free uses (a photo's notes, the week's plan, a lecture) stay on the Worker, which takes and gives them back itself. */
+const APPLE_TASKS = {
+  device: new Set(["quickadd", "classify", "tag", "rewrite", "triage", "annintel", "news", "school", "title", "describe", "ping", "remote"]),
+  cloud: new Set(["chat", "assist", "summary", "explain", "topics", "cards", "cards-light", "quiz", "quiz-light", "capture", "linknotes",
+    "plan", "examplan", "weekly", "groupplan", "breakdown", "estimate", "tune", "coach", "outline"])
+};
+// When Apple says today's allowance is nearly used: only jobs at least this big (tokens in) go to its cloud model
+const APPLE_NEAR_MIN = 3000;
+// The most an answer may be (tokens): the cloud model's, and the model on the device's
+const APPLE_OUT = {cloud: 8000, device: 1800};
+// A job Starter AI counts as a free use (the Worker's starterRunKind): never run on Apple's models
+const appleRunKind = (tool, task) => task === "transcript" || task === "photo" || tool === "week" || (tool === "capture" && task === "photo");
+// The switch for this tier (app_flags; off unless it's true)
+const appleTierOn = cfg => { try { const F = window.SBFLAGS; return !!(F && typeof F.on === "function" && F.on(cfg.starter ? "apple_starter" : "apple_pro")); } catch (e) { return false; } };
+// Apple's models are ready in this app (the plugin's second version: cancel and streaming)
+const appleReady = () => { try { return typeof DEVAI !== "undefined" && DEVAI.kind === "apple" && DEVAI.status === "available" && (DEVAI.api || 1) >= 2 && !!devNative(); } catch (e) { return false; } };
+const appleAdult = () => { try { return !!window.__SB_ADULT || !!(typeof sbUser !== "undefined" && sbUser && aiAge.uid === sbUser.id && aiAge.age != null && aiAge.age >= 18); } catch (e) { return false; } };
+
+/* Where this job would go: "cloud", "device" or "" (Claude). o: {cfg, task, tool, parts, schema, system, maxTokens, search, urlContext, auto} */
+function appleRoute(o){
+  const {cfg, task} = o;
+  if (!cfg || cfg.provider !== "studyboard" || cfg.backup || !appleReady() || !appleTierOn(cfg)) return null;
+  const light = APPLE_TASKS.device.has(task), every = APPLE_TASKS.cloud.has(task);
+  if (!light && !every) return null;
+  if (o.search || o.urlContext) return null;
+  // pictures, PDFs and videos: Claude (it reads them itself; on Apple's they'd be read on the device first)
+  if ((o.parts || []).some(p => !p || typeof p.text !== "string")) return null;
+  if (cfg.starter && appleRunKind(cfg.starter, task)) return null;
+  const sys = appleSystem(o.system), json = devOrdered(toJsonSchema(o.schema || {type: "OBJECT"}));
+  const inTok = devTokens(sys) + (o.parts || []).reduce((n, p) => n + devTokens(p.text), 0) + Math.ceil(devTokens(JSON.stringify(json)) * 0.6) + 150;
+  const want = Number(o.maxTokens) || 4000;
+  // whole, or not at all: room for the request and the answer, with a tenth to spare (devTokens already counts high)
+  const fits = (ctx, out) => ctx > 0 && inTok + out <= ctx * 0.9;
+  const devOut = Math.min(want, APPLE_OUT.device), cloudOut = Math.min(want, APPLE_OUT.cloud);
+  const onDevice = fits(DEVAI.ctx, devOut);
+  const cl = DEVAI.cloud, cloudOk = !!cl && cl.quota !== "out" && fits(cl.ctx, cloudOut);
+  const base = {sys, json, inTok, prompt: (o.parts || []).map(p => p.text).join("\n\n")};
+  // light jobs: the model on the device; the cloud model only if it doesn't fit there
+  if (light && onDevice) return Object.assign(base, {engine: "device", out: devOut});
+  // automatic jobs never use Apple's daily allowance (it's the student's own, for what they ask for)
+  if (o.auto) return null;
+  if (light) return cloudOk ? Object.assign(base, {engine: "cloud", out: cloudOut}) : null;
+  if (!cloudOk) return null;
+  // nearly used for today: only the big jobs go to the cloud model; a short chat goes to the model on the device if it fits
+  if (cl.quota === "near" && inTok < APPLE_NEAR_MIN) return task === "chat" && onDevice ? Object.assign(base, {engine: "device", out: devOut}) : null;
+  return Object.assign(base, {engine: "cloud", out: cloudOut});
+}
+function appleSystem(system){
+  const s = String(system || "") + (typeof DEV_TAIL === "string" ? DEV_TAIL : "");
+  return appleAdult() ? s : SBPOLICY.MINOR_SAFETY + "\n\n" + s;
+}
+
+/* Is Apple's answer good enough to use? Every required part there, and none of them empty (an empty list, blank text). Otherwise
+   Claude answers instead. */
+function appleGood(data, schema){
+  if (data == null || typeof data !== "object") return false;
+  const ok = (v, s) => {
+    if (v == null) return false;
+    const t = String((s && s.type) || "").toLowerCase();
+    if (t === "string") return typeof v === "string" && v.trim().length > 0;
+    if (t === "array") return Array.isArray(v) && v.length > 0;
+    if (t === "object") { if (typeof v !== "object" || Array.isArray(v)) return false; return (s.required || []).every(k => ok(v[k], (s.properties || {})[k])); }
+    return true;
+  };
+  return ok(data, Object.assign({type: "object"}, schema || {}));
+}
+
+// The Worker's /v1/apple (begin, end): the same headers as a Claude job, so it checks and charges exactly as /v1/ai would
+async function appleWorker(phase, body, starter, signal){
+  const tok = await aiSessionToken(); if (!tok) return null;
+  const att = window.SBATTEST ? await SBATTEST.header().catch(() => ({})) : {};
+  const send = async human => {
+    const res = await fetchT(`${AI_PRO}/v1/apple`, {method: "POST", headers: Object.assign({"Content-Type": "application/json", "X-Studyboard-Apple": phase}, aiProHeaders(tok), att,
+      starter ? aiStarterHeaders(starter) : {}, human ? {"X-Studyboard-Human": human} : {}), body: JSON.stringify(Object.assign({phase}, body))}, 15000, phase === "end" ? undefined : signal);
+    return {res, j: await res.json().catch(() => ({}))};
+  };
+  let r = await send("");
+  // the free tiers: once a day the AI server asks for proof of a real person (as for /v1/ai)
+  if (phase === "begin" && r.res.status === 403 && r.j.error === "human") { const h = await aiHumanToken(signal); if (!h) return null; r = await send(h); }
+  return r;
+}
+
+/* Run a Studyboard AI job on Apple's models when appleRoute says so. Answers like proCall ({data, model, provider, truncated}), or
+   null: then the job goes to Claude (/v1/ai) as before. Throws only when the student stopped it. */
+let appleSeq = 0;
+async function appleTry(o){
+  let route; try { route = appleRoute(o); } catch (e) { route = null; }
+  if (!route) return null;
+  const {cfg, task, signal, onPartial, temperature} = o, starter = cfg.starter ? {tool: cfg.starter, item: o.item, itemDue: o.itemDue} : null;
+  const stopped = () => !!(signal && signal.aborted);
+  // the hold, before Apple runs: refused (a limit, a Starter AI rule) or no answer: Claude's path, which says why
+  let b; try { b = await appleWorker("begin", {task, auto: !!o.auto, inTok: route.inTok, outCap: route.out}, starter, signal); } catch (e) { b = null; }
+  if (stopped()) throw aiErr("cancelled", "Canceled.");
+  if (!b || !b.res.ok || !b.j.hold) return null;
+  const hold = b.j.hold;
+  let data = null, outTok = 0, engine = route.engine;
+  try { const r = await appleGenerate(route, {signal, onPartial, temperature}); data = r.data; engine = r.engine; outTok = devTokens(JSON.stringify(data || "")); }
+  catch (e) { data = null; if (stopped()) { appleEnd(hold, false, route, 0, engine, starter, task); throw aiErr("cancelled", "Canceled."); } }
+  const good = appleGood(data, toJsonSchema(o.schema || {type: "OBJECT"}));
+  appleEnd(hold, good, route, outTok, engine, starter, task);
+  if (!good) return null;
+  return {data, model: "Studyboard AI Pro", provider: "studyboard", truncated: false, engine: engine === "cloud" ? "apple-cloud" : "apple-on-device"};
+}
+// The end: settles the hold at what Claude would have cost (or nothing, when Apple's answer wasn't used). Not waited for.
+function appleEnd(hold, ok, route, outTok, engine, starter, task){
+  appleWorker("end", {task, hold, ok, inTok: route.inTok, outTok, engine}, starter).then(r => { if (r && r.res.ok && ok) { try { aiProSet(r.j); scheduleRender(); } catch (e) {} } }).catch(() => {});
+}
+
+// One request to Apple's model, whole (never cut), on the engine chosen; the model on the device if the cloud allowance runs out mid-day
+// and the job fits there. Throws on anything else, and the job goes to Claude.
+async function appleGenerate(route, {signal, onPartial, temperature}){
+  const N = devNative();
+  let engine = route.engine;
+  for (let tries = 0; tries < 2; tries++) {
+    const id = "sba" + Date.now().toString(36) + "-" + (++appleSeq);
+    let sub = null, onAbort = null, dog = null;
+    try {
+      if (onPartial && typeof N.addListener === "function") sub = await Promise.resolve(N.addListener("partial", ev => { if (ev && ev.id === id) { const a = devPartial(String(ev.json || ev.text || "")); if (a) onPartial(a); } })).catch(() => null);
+      const ask = N.generate({id, system: route.sys, prompt: route.prompt, schema: route.json, temperature: temperature == null ? 0.3 : Math.min(0.7, temperature), maxTokens: engine === "cloud" ? APPLE_OUT.cloud : APPLE_OUT.device, images: [], engine, stream: !!sub});
+      const stops = [new Promise((_, no) => { dog = setTimeout(() => no(aiErr("device-stall", "Apple's model stopped answering.")), DEV_MAX_MS); })];
+      if (signal) stops.push(new Promise((_, no) => { onAbort = () => no(aiErr("aborted", "Stopped.")); signal.addEventListener("abort", onAbort, {once: true}); }));
+      let r;
+      try { r = await Promise.race([ask].concat(stops)); }
+      catch (e) { if (typeof N.cancel === "function") { try { Promise.resolve(N.cancel({id})).catch(() => {}); } catch (x) {} } throw e; }
+      if (r && r.quota && DEVAI.cloud) DEVAI.cloud.quota = r.quota === "near" || r.quota === "out" ? r.quota : "ok";
+      return {data: aiParseJson(r && (r.json || r.text)), engine: r && r.engine === "cloud" ? "cloud" : engine};
+    } catch (e) {
+      const code = String((e && (e.code || e.message)) || "");
+      if (engine === "cloud" && /quota|limit/i.test(code)) {
+        if (DEVAI.cloud) DEVAI.cloud.quota = "out";
+        // (the hold was for this job's size: the model on the device only if the whole job fits there)
+        if (route.inTok + Math.min(route.out, APPLE_OUT.device) <= (DEVAI.ctx || 0) * 0.9 && !(signal && signal.aborted)) { engine = "device"; continue; }
+      }
+      throw e;
+    } finally {
+      clearTimeout(dog); if (onAbort && signal) signal.removeEventListener("abort", onAbort);
+      if (sub && typeof sub.remove === "function") { try { sub.remove(); } catch (e) {} }
+    }
+  }
+  throw aiErr("device-failed", "Apple's model couldn't answer.");
+}
 // The free first deck: when Studyboard uses the AI on this device (no key, no Studyboard AI Pro), a new student's first set of flashcards
 // is made by Studyboard's cloud AI instead (Google's Gemma 4 26B on Cloudflare: ai.studyboardapp.com/v1/first-deck), so their first
 // experience is fast and good. Once per device. The server only runs it while it fits in Cloudflare's free daily allowance; when
