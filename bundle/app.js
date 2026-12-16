@@ -128138,15 +128138,16 @@ function settle(list, o){
   out.forEach(q => { delete q.check; });
   return out.slice(0, o.max || 60);
 }
-function cleanOne(raw, scen, reuse){
+// (a question beyond the notes only stands with a past exam to show it: with none, the tag is dropped)
+function cleanOne(raw, scen, reuse, gapOk){
   const q = aiCleanQuestions([raw])[0]; if (!q || q.type === "order") return null;
   q.hint = ""; if (scen) q.scen = scen;
-  if (q.source && q.source.toLowerCase() === GAP.toLowerCase()) q.source = GAP; else q.source = "";
+  q.source = gapOk && q.source && q.source.toLowerCase() === GAP.toLowerCase() ? GAP : "";
   return MOCK.reused({stem: (q.scen ? q.scen + "\n" : "") + q.stem, answer: q.answer, options: q.options}, reuse) ? null : q;
 }
 function paperOf(data, o){
   const scen = {}; (Array.isArray(data.scenarios) ? data.scenarios : []).forEach(x => { const t = x && aiTidyText(x.text); if (x && x.id && t) scen[String(x.id).trim()] = t; });
-  const qs = (Array.isArray(data.questions) ? data.questions : []).map(rq => cleanOne(rq, scen[String((rq && rq.scenario) || "").trim()] || "", o.reuse)).filter(Boolean);
+  const qs = (Array.isArray(data.questions) ? data.questions : []).map(rq => cleanOne(rq, scen[String((rq && rq.scenario) || "").trim()] || "", o.reuse, o.gapOk)).filter(Boolean);
   aiSpreadKey(qs);
   return settle(qs, o);
 }
@@ -128184,7 +128185,7 @@ async function review(qs, o){
   const out = qs.slice(), done = new Set(), cap = Math.ceil(qs.length / 2);
   ((r.data && r.data.fixes) || []).forEach(f => {
     const i = Number(f && f.n) - 1; if (!(i >= 0 && i < qs.length) || done.has(i) || done.size >= cap) return;
-    const q = cleanOne(f.question || {}, qs[i].scen || "", o.reuse); if (!q) return;
+    const q = cleanOne(f.question || {}, qs[i].scen || "", o.reuse, o.gapOk); if (!q) return;
     if (qs[i].source === GAP && !q.source) q.source = GAP;
     out[i] = q; done.add(i);
   });
@@ -128290,12 +128291,13 @@ function open(exId){
       let pastText = S.past && S.past.part && typeof S.past.part.text === "string" ? S.past.part.text : "";
       if (S.past && !pastText && S.past.pdfBytes) { try { pastText = await aiPdfText(S.past.pdfBytes); } catch (e) {} }
       const reuse = pastText ? MOCK.reuseIndex(pastText, mat.text) : null;
-      let qs = paperOf(r.data || {}, {reuse, copy, max: S.n});
+      const gapOk = !!(S.past || S.style);
+      let qs = paperOf(r.data || {}, {reuse, copy, max: S.n, gapOk});
       if (qs.length < Math.min(5, S.n)) throw aiErr("empty", "Couldn't write a full paper from that material. Try again, or link more notes to the exam's topics.");
       // checked before the student sees it: the app's own checks, then the AI as the examiner, who rewrites what's wrong
       let fixed = 0;
       status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Checking the paper…`; S.busy = true;
-      try { const v = await review(qs, {mat, topics, blueprint: String((r.data || {}).blueprint || ""), reuse, copy, max: S.n, ex, signal: ac ? ac.signal : undefined}); if (v) { qs = v.qs; fixed = v.fixed; } }
+      try { const v = await review(qs, {mat, topics, blueprint: String((r.data || {}).blueprint || ""), reuse, copy, max: S.n, gapOk, ex, signal: ac ? ac.signal : undefined}); if (v) { qs = v.qs; fixed = v.fixed; } }
       catch (e) { if (S.dropped || (e && e.code === "cancelled")) return; }
       S.busy = false; if (S.dropped) return;
       const fmtNotes = String((r.data || {}).format || "").trim().slice(0, 1500);
