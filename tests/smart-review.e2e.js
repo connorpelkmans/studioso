@@ -1,6 +1,6 @@
 // node tests/smart-review.e2e.js
 // Smart Review on the deck page: the one mastery figure (% known), the progress panel (exam forecast from the scheduler, Study N Due,
-// the next 7 days, Weak Spots, More Stats; a blurred peek on the free plan), the header (Study, Learn, Practice Quiz, More), exam-aware
+// the next 7 days, Weak Spots, More Stats; a blurred peek on the free plan), the header (Study, Learn, Practice Quiz, More; on a phone Practice Quiz moves under More), exam-aware
 // timing (a card of a deck an exam topic links comes due before the exam), the Review hero's "N due today, M for <exam>", picture
 // card thumbnails, and From Slides or a Photo beside Add Card.
 const assert = require("assert");
@@ -88,8 +88,9 @@ const mk = async (browser, w, h, o) => {
     {
       const {ctx, page} = await mk(browser, 390, 844);
       ok(await F.noHScroll(page), "the deck page fits a phone");
-      const hd = await page.evaluate(() => [...document.querySelectorAll('[data-fc-deck="d1"] .row-actions > .btn, [data-fc-deck="d1"] .row-actions > .ra-more > .ra-more-btn')].filter(b => b.getBoundingClientRect().width > 0).map(b => b.textContent.trim()));
-      ok(JSON.stringify(hd) === JSON.stringify(["Study", "Learn", "Practice Quiz", "More"]), "on a phone too: " + hd.join(", "));
+      // on a phone Study and Learn stay beside More, and Practice Quiz moves under More (97-learn.js)
+      const hd = await page.evaluate(() => ({out: [...document.querySelectorAll('[data-fc-deck="d1"] .row-actions > .btn, [data-fc-deck="d1"] .row-actions > .ra-more > .ra-more-btn')].filter(b => b.getBoundingClientRect().width > 0).map(b => b.textContent.trim()), more: [...document.querySelectorAll('[data-fc-deck="d1"] .ra-menu .btn')].map(b => b.dataset.act)}));
+      ok(JSON.stringify(hd.out) === JSON.stringify(["Study", "Learn", "More"]) && hd.more.includes("fc-quiz"), "on a phone: Study, Learn, More, with Practice Quiz under More: " + hd.out.join(", ") + " | " + hd.more.join(", "));
       ok(page.errs.length === 0, "no console errors (phone): " + page.errs.join(" | "));
       await ctx.close();
     }
