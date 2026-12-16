@@ -2001,7 +2001,7 @@ SCENES.xmas = function (W, H, dk, rnd) {
 
   // the houses: brick or clapboard walls, a roof under thick snow, a chimney with smoke, framed lit windows with curtains,
   // a door with a wreath, and either eave lights or icicles
-  var hs = ph ? [[-0.06, 0.3], [0.2, 0.26]] : [[-0.02, 0.14], [0.13, 0.12], [0.26, 0.15], [0.42, 0.11], [0.86, 0.16]];
+  var hs = ph ? [[-0.04, 0.26], [0.29, 0.22]] : [[-0.02, 0.14], [0.13, 0.12], [0.26, 0.15], [0.42, 0.11], [0.86, 0.16]];
   var fac = dk ? ['#2E2A36', '#3A2E30', '#2A3432'] : ['#C9796A', '#E6D6C0', '#9FB5A0'];
   var tex = '', roof = '', door = '', trim = '', glass = '', curt = '', mull = '', snow = '', ice = '', wreath = '', berry = '', knob = '', eb = ['', '', ''], smoke = '', ewire = '', glow = '';
   hs.forEach(function (h, i) {
@@ -2051,7 +2051,8 @@ SCENES.xmas = function (W, H, dk, rnd) {
   function hwAt(T, y) { return T.hb * Math.max(0, Math.min(1, (y - T.top) / (T.bot - T.top))); }
   function halfAt(y) { var m = 0; TT.forEach(function (T) { if (y >= T.top && y <= T.bot + 6) m = Math.max(m, hwAt(T, y)); }); return m; }
   // where the presents will stand, so no bauble or bulb hangs in front of them
-  var PRES = [[-0.44, 44, 34, 0], [-0.3, 32, 24, 1], [0.27, 40, 30, 1], [0.42, 30, 22, 0], [0.12, 26, 18, 0]], gs0 = ph ? 0.8 : 1;
+  // (spaced so none overlaps another: every red box is drawn after every green one, so a red one would always be in front)
+  var PRES = [[-0.44, 44, 34, 0], [-0.26, 32, 24, 1], [0.27, 40, 30, 1], [0.42, 30, 22, 0], [0.12, 26, 18, 0]], gs0 = ph ? 0.8 : 1;
   function hidByGift(px, py, pr) { return PRES.some(function (q, i) { var w = q[1] * gs0, h = q[2] * gs0, cxq = tx + tw * q[0], bq = tb + 12 + (i % 2) * 4 * gs0, dq = w * 0.26 * (cxq > W / 2 ? -1 : 1); return px + pr > Math.min(cxq - w / 2, cxq - w / 2 + dq) - 2 && px - pr < Math.max(cxq + w / 2, cxq + w / 2 + dq) + 2 && py + pr > bq - h - Math.abs(dq) * 0.55 - 6; }); }
   var tD = '', tL = '', tShB = '', tSn = '', gar = '', tglow = '', bl = ['', '', '', ''], orn = ['', '', ''], oSh = '', oHi = '', caps = '', cane = '', caneSt = '';
   TT.forEach(function (T, t) {
@@ -2116,11 +2117,10 @@ SCENES.xmas = function (W, H, dk, rnd) {
     var cap = []; for (q = 0; q <= 12; q++) { a = (200 + q / 12 * 140) * Math.PI / 180; cap.push([sx + 40 * Math.cos(a), sy2 + 22 * Math.sin(a) - 2]); } for (q = 12; q >= 0; q--) { a = (200 + q / 12 * 140) * Math.PI / 180; cap.push([sx + 36 * Math.cos(a), sy2 + 22 * Math.sin(a) + 4 + Math.abs(Math.sin(q * 1.3)) * 3]); } shrS += b2_polyA(cap);
     for (q = 0; q < 7; q++) { var bx = sx - 33 + q * 11, by = sy2 + 4 + Math.sin(q * 1.7) * 8, d = b2_ellA(bx, by, 2.4, 3); if (ANIM) ANIM.bulbs.push({x: bx, y: by, c: [0, 2, 3][q % 3], sw: 0.6}); if (q % 3 === 0) bD += d; else if (q % 3 === 1) bE += d; else bF += d; gHi += b2_ellA(bx - 0.8, by - 1, 0.6, 1.1); } });
 
-  // strings of bulbs across the top: sockets on a sagging wire, bulbs with a pointed tip and a glint
-  var swY = ph ? H * 0.43 : -2, swDrop = ph ? 40 : 70, nS = ph ? 2 : 3, wire = '', strB = ['', '', ''], sgl = ['', '', ''], sock = '';
-  if (ph) { swY = TT[0].top + 20; swDrop = 26; }
+  // strings of bulbs across the top: sockets on a sagging wire, bulbs with a pointed tip and a glint (on a phone, from just under
+  // the app's header, which covers the top of the scene)
+  var swY = ph ? 92 : -2, swDrop = ph ? 34 : 70, nS = ph ? 2 : 3, wire = '', strB = ['', '', ''], sgl = ['', '', ''], sock = '';
   for (var sI = 0; sI < nS; sI++) { var sh0 = ph ? 0 : 16, x0s = -20 + sh0 + sI * (W + 40) / nS, x1s = -20 + sh0 + (sI + 1) * (W + 40) / nS, y0s = swY, y1s = swY;
-    if (ph) { var ay = TT[0].top + 38, ah = halfAt(ay) - 3; if (sI === 0) { x1s = tx - ah; y1s = ay; } else { x0s = tx + ah; y0s = ay; } }
     var pts2 = b4_qpts(x0s, y0s, (x0s + x1s) / 2, (y0s + y1s) / 2 + swDrop * 2, x1s, y1s, 20); wire += pline(pts2);
     for (var q2 = 1; q2 < 20; q2 += 2) { var p2 = pts2[q2], ci = (q2 + sI) % 3, sbx = p2[0], sby = p2[1] + 7;
       strB[ci] += b2_ellA(sbx, sby + 1, 4.4 * u0, 6.2 * u0) + b2_polyA([[sbx - 2.2 * u0, sby + 6.6 * u0], [sbx + 2.2 * u0, sby + 6.6 * u0], [sbx, sby + 9.6 * u0]]);
