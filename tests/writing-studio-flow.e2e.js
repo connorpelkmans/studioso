@@ -61,7 +61,7 @@ const SEED = () => ({v: 2, updated: 1, settings: {}, courses: [{id: "c2", name: 
   /* The tabs follow the stages; the line under them says when it's due and goes on with the paper */
   await act(page, "ws-open", "t1"); await page.waitForSelector(D + ".ws-tabs");
   await page.waitForFunction(() => !/formatting/.test((document.querySelector(".ws-bibh") || {}).textContent || "formatting"), null, {timeout: 20000});
-  ok((await page.$$eval(D + ".ws-tab", x => x.map(e => e.dataset.wsTab))).join() === "sources,quotes,outline,doc,check,rubric", "the tabs are in the order of the stages");
+  ok((await page.$$eval(D + ".ws-tab", x => x.map(e => e.dataset.wsTab))).join() === "sources,quotes,outline,doc,check,rubric,submit", "the tabs are in the order of the stages, Submit last");
   ok(await page.getAttribute(D + '.ws-tab[aria-selected="true"]', "data-ws-tab") === "sources" && await page.locator(D + ".ws-stg-next").count() === 0, "on the stage's own tab there's no button to go on: you're there");
   ok(/Due tomorrow/.test(await line(page)) && await page.locator(D + ".ws-stg-due.soon").count() === 1, "the line says when the paper is due, marked when it's soon: " + await line(page));
   await tab(page, "quotes"); ok(await page.locator(D + ".ws-stg-next").count() === 0, "Quotes is Research too: still no button");

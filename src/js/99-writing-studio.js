@@ -1525,15 +1525,15 @@ const stepGo = s => s.key === "done" ? "" : STEP_GO[s.key][s.key === "research" 
 const DONE_IC = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
 /* The tracker at the top of Writing Studio: the five stages (each a way to its tab), then where the paper is now in one line */
 function stagesHtml(t, w, line){
-  const s = stageOf(t), here = STAGE_OF_TAB[W.tab] || "";
-  const steps = s.steps.map((x, i) => `<li class="ws-stg is-${x.state}${here === x.k ? " is-here" : ""}"><button type="button" data-ws-go="${stepTab(x.k, s)}" ${x.state === "now" ? 'aria-current="step"' : ""} aria-label="${esc(x.name)}: ${esc(x.state === "done" ? "done" : x.state === "now" ? "now, " + s.sub[x.k] : s.sub[x.k])}"><span class="ws-stg-i" aria-hidden="true">${x.state === "done" ? DONE_IC : i + 1}</span><span class="ws-stg-n">${x.name}</span></button></li>`).join("");
+  const s = stageOf(t);
   // the length, asked once when the instructions don't give one (only once there's a draft to measure)
   const ask = line && !s.g && !w.wt && s.words > 0 && t.status !== "done" ? `<span class="ws-wt"><label><span class="mini">How many words should it be?</span><input type="number" inputmode="numeric" min="100" max="30000" step="50" data-ws-wt aria-label="How many words it should be" data-noenter></label><button type="button" class="btn small" data-ws-wtset>Set</button><button type="button" class="link-btn" data-ws-wtno>Not Sure</button></span>` : "";
   // from any other tab: the one button that goes on with the paper where it is (the same words as on the Board and in Today's Plan)
   const to = stageTab(s), next = line && s.key !== "done" && t.status !== "done" && W.tab !== to && (STAGE_OF_TAB[W.tab] !== s.key || s.key === "check") ? `<button type="button" class="link-btn ws-stg-next" data-ws-go="${to}">${esc(to === "rubric" ? "Check Against the Rubric" : stepGo(s))}<span aria-hidden="true"> →</span></button>` : "";
   // when it is due, so the deadline stays in sight while working
   const dn = t.due && t.status !== "done" ? dayDiff(todayISO(), t.due) : null, due = line && dn != null ? `<span class="ws-stg-due${dn < 0 ? " late" : dn <= 2 ? " soon" : ""}">${esc(relDue(t))}</span>` : "";
-  return `<nav class="ws-stages" aria-label="Where this paper is"><ol>${steps}</ol>${line ? `<p class="ws-stg-line" role="status"><b>${esc(s.key === "done" ? "Submitted" : STAGE.NAME[s.key])}</b>${s.key === "done" ? "" : `<span>${esc(s.sub[s.key])}</span>`}${ask}${next}${due}</p>` : ""}</nav>`;
+  if (!line) return "";
+  return `<nav class="ws-stages" aria-label="Where this paper is">${line ? `<p class="ws-stg-line" role="status"><b>${esc(s.key === "done" ? "Submitted" : STAGE.NAME[s.key])}</b>${s.key === "done" ? "" : `<span>${esc(s.sub[s.key])}</span>`}${ask}${next}${due}</p>` : ""}</nav>`;
 }
 /* Ready to Submit: what can be told from the paper as it is, then Mark Done */
 function readyHtml(t, w){
@@ -1788,10 +1788,12 @@ const wordsIn = s => (String(s || "").match(/\S+/g) || []).length;
 const ago = ms => { const d = Math.floor((Date.now() - ms) / 864e5); return !ms ? "" : d <= 0 ? "today" : d === 1 ? "yesterday" : d < 14 ? `${d} days ago` : "on " + new Date(ms).toLocaleDateString(undefined, {month: "short", day: "numeric"}); };
 const normText = s => String(s || "").toLowerCase().replace(/[‘’“”"']/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 // in the order a paper is written (the same order as the stages above them): Research (Sources, Quotes), Outline, Draft (My Doc), Check (Citations, Rubric)
-const TABS = ["sources", "quotes", "outline", "doc", "check", "rubric"];
-function tabsHtml(w){
-  const tb = (k, l, n) => `<button type="button" role="tab" class="ws-tab" data-ws-tab="${k}" aria-selected="${W.tab === k}" ${W.tab === k ? "" : 'tabindex="-1"'}>${l}${n != null ? ` <span class="ws-n">${n}</span>` : ""}</button>`;
-  return `<div class="ws-tabs" role="tablist" aria-label="Writing Studio">${tb("sources", "Sources", w.src.length)}${tb("quotes", "Quotes", w.q.length)}${tb("outline", "Outline")}${tb("doc", "My Doc")}${tb("check", "Citations")}${window.SBRUBRIC ? tb("rubric", "Rubric") : ""}</div>`;
+const TABS = ["sources", "quotes", "outline", "doc", "check", "rubric", "submit"];
+function tabsHtml(w, t){
+  // the tabs run in the order a paper is written, so they carry its progress too: a tick on each tab whose stage is behind it
+  const st = {}; if (t) stageOf(t).steps.forEach(x => { st[x.k] = x.state; });
+  const tb = (k, l, n) => { const z = st[STAGE_OF_TAB[k]] || ""; return `<button type="button" role="tab" class="ws-tab${z ? " is-" + z : ""}" data-ws-tab="${k}" aria-selected="${W.tab === k}" ${W.tab === k ? "" : 'tabindex="-1"'}>${z === "done" ? `<span class="ws-tk">${DONE_IC}</span>` : ""}${l}${z === "done" ? '<span class="sr">, done</span>' : ""}${n != null ? ` <span class="ws-n">${n}</span>` : ""}</button>`; };
+  return `<div class="ws-tabs" role="tablist" aria-label="Writing Studio">${tb("sources", "Sources", w.src.length)}${tb("quotes", "Quotes", w.q.length)}${tb("outline", "Outline")}${tb("doc", "My Doc")}${tb("check", "Citations")}${window.SBRUBRIC ? tb("rubric", "Rubric") : ""}${tb("submit", "Submit")}</div>`;
 }
 function styleSel(st){
   const ext = extStyles(), ids = BUILT.map(b => b[0]).concat(Object.keys(ext).filter(k => !BUILT_FMT[k]));
@@ -2308,7 +2310,7 @@ function draw(fresh){
   W.rbFoot = RB ? RB.foot : "";
   const body = VIEW ? VIEW[1]() : W.tab === "quotes" ? quotesHtml(t, w) : W.tab === "outline" ? outlineHtml(t, w) : W.tab === "check" ? checkHtml(t, w) : W.tab === "doc" ? docTabHtml(t, w) : W.tab === "rubric" ? (RB ? RB.body : "") : W.tab === "submit" ? readyHtml(t, w) : W.edit ? editHtml(t, w) : sourcesHtml(t, w);
   const inner = `${(VIEW ? x => x : betaHead)(bandHead(VIEW ? VIEW[0] : "Writing Studio", ICON.replace('width="16" height="16"', ""), t.courseId ? colorOf(t.courseId) : "#2F6FE4", "", esc(t.title)))}
-    ${VIEW ? "" : `<div class="ws-bar${W.tab === "rubric" || W.tab === "submit" ? " no-style" : ""}">${tabsHtml(w)}${W.tab === "rubric" || W.tab === "submit" ? "" : styleSel(st)}</div>${stagesHtml(t, w, W.tab !== "rubric")}`}<div class="sheet-body ws-body" role="${VIEW ? "region" : "tabpanel"}">${body}</div><div class="sheet-foot">${footHtml(t, w)}</div>`;
+    ${VIEW ? "" : `<div class="ws-bar${W.tab === "rubric" || W.tab === "submit" ? " no-style" : ""}">${tabsHtml(w, t)}${W.tab === "rubric" || W.tab === "submit" ? "" : styleSel(st)}</div>${stagesHtml(t, w, W.tab !== "rubric")}`}<div class="sheet-body ws-body" role="${VIEW ? "region" : "tabpanel"}">${body}</div><div class="sheet-foot">${footHtml(t, w)}</div>`;
   const y = !fresh && shown() ? (W.el.querySelector(".ws-body") || {}).scrollTop || 0 : 0;
   // the tab strip scrolls sideways on phones: it keeps its place when drawn again, and the chosen tab is kept in view
   const tx = shown() ? (W.el.querySelector(".ws-tabs") || {}).scrollLeft || 0 : 0;
@@ -3431,6 +3433,7 @@ svg.ws-zic{display:block;flex:none}
 .ws-acts > .spacer{flex:1 1 auto}
 .ws-tab{border:0;background:none;color:var(--muted);font:inherit;font-weight:600;padding:9px 10px;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
 .ws-tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent,#2F6FE4)}
+.ws-tk{display:inline-grid;place-items:center;vertical-align:-1px;margin-right:4px;color:color-mix(in srgb,#1D6B3D 85%,var(--ink))}
 .ws-n{display:inline-block;min-width:1.4em;font-size:.72rem;border-radius:9px;padding:0 5px;background:var(--soft,#EEF1F6);color:var(--muted);text-align:center}
 .ws-style{display:flex;align-items:center;gap:8px;padding-bottom:6px;min-width:0}
 .ws-style>span{flex:none;white-space:nowrap;font-size:.8rem;font-weight:700;letter-spacing:.01em;color:var(--muted)}
@@ -3596,19 +3599,6 @@ svg.ws-zic{display:block;flex:none}
 .ws-should-t{flex:1 1 220px;min-width:0;word-break:break-word;font-size:.88rem;line-height:1.4}
 /* the stages at the top of every tab: Research, Outline, Draft, Check, Submit (each a way to its tab), then where the paper is now */
 .ws-stages{padding:6px 20px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--ink) 2.5%,var(--surface));display:grid;gap:4px;min-width:0}
-.ws-stages ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;counter-reset:none}
-.ws-stg{position:relative;min-width:0}
-.ws-stg+.ws-stg::before{content:"";position:absolute;left:-4px;right:calc(100% - 2px);top:50%;height:2px;background:var(--line)}
-.ws-stg button{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;min-width:0;border:1px solid transparent;background:none;font:inherit;font-size:.8rem;font-weight:600;color:var(--muted);padding:4px 4px;border-radius:99px;cursor:pointer}
-.ws-stg button:hover{background:color-mix(in srgb,var(--accent,#2F6FE4) 8%,transparent);color:var(--ink)}
-.ws-stg button:focus-visible{outline:2px solid var(--accent,#2F6FE4);outline-offset:1px}
-.ws-stg-i{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:.7rem;font-weight:800;border:1.5px solid currentColor}
-.ws-stg-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ws-stg.is-done button{color:color-mix(in srgb,#1D6B3D 85%,var(--ink))}
-.ws-stg.is-done .ws-stg-i{background:color-mix(in srgb,#2E8A52 16%,var(--surface));border-color:color-mix(in srgb,#2E8A52 70%,var(--line))}
-.ws-stg.is-now button{color:var(--ink);background:color-mix(in srgb,var(--accent,#2F6FE4) 12%,var(--surface));border-color:color-mix(in srgb,var(--accent,#2F6FE4) 45%,var(--line))}
-.ws-stg.is-now .ws-stg-i{background:var(--accent,#2F6FE4);border-color:var(--accent,#2F6FE4);color:var(--surface)}
-.ws-stg.is-here button{color:var(--ink)}
 .ws-stg-line{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:.84rem;color:var(--muted);min-width:0}
 .ws-stg-line>b{color:var(--ink)}
 .ws-stg-line>b::after{content:":"}
@@ -3719,8 +3709,7 @@ svg.ws-zic{display:block;flex:none}
 @media (prefers-reduced-motion:reduce){.wsr-page{transition:none}.wsr-card:hover .wsr-page{translate:none}}
 .wsr-t{font-weight:700;font-size:1rem;line-height:1.25;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .wsr-l.bad{color:#B42318}
-@media (max-width:560px){.ws-stages{padding:5px 10px}.ws-stg button{font-size:.74rem;gap:3px;padding:3px 2px}.ws-stg-i{width:16px;height:16px;font-size:.64rem}.ws-stg-line{font-size:.8rem}}
-@media (max-width:440px){.ws-stg.is-todo .ws-stg-i{display:none}}
+@media (max-width:560px){.ws-stages{padding:5px 10px}.ws-stg-line{font-size:.8rem}}
 @media (max-width:560px){.ws-bar{padding:4px 12px 0}.ws-tab{padding:9px 6px}.ws-tabs{flex:1 1 100%}.ws-style select{max-width:160px}.ws-add{flex-wrap:wrap}.ws-oq{flex-wrap:wrap}.ws-oq select{max-width:100%;flex:1 1 100%}}
 /* phone: the paper's title sits in the band on one line and the style picker beside the tabs, so the page starts about 130px sooner */
 @media (max-width:560px){.ws-sheet .sheet-head.sh-big{min-height:64px;height:64px;padding:0!important;background-size:100% 100%}
@@ -3732,9 +3721,6 @@ svg.ws-zic{display:block;flex:none}
 .ws-bar .ws-style{flex:none;padding-bottom:0}.ws-bar .ws-style .mini{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .ws-bar .ws-style select{height:34px;min-height:0;width:118px;padding:0 24px 0 8px;text-overflow:ellipsis}
 .ws-stg-next{min-height:0;padding:2px 0}
-.ws-stages ol{grid-template-columns:repeat(5,auto);justify-content:space-between;gap:2px}
-.ws-stg button{min-height:40px;font-size:.86rem;padding:4px 8px;gap:4px}.ws-stg+.ws-stg::before{display:none}}
-@media (max-width:360px){.ws-stg button{font-size:.78rem;padding:4px 5px}.ws-stg .ws-stg-i{display:none}}
 `;
 document.head.appendChild(css);
 

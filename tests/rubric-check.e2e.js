@@ -100,7 +100,7 @@ const REPLY = {summary: "The thesis is clear and the organization works, but the
   ok(await page.locator('#dlg[open] [data-act="rb-check"]').count() === 1, "a task with a rubric has Check Against Rubric in its sheet (beside Writing Studio)");
   await openRub(page, "t1"); await page.waitForSelector("#dlg[open] .ws-tabs [data-rb-rub], #dlg[open] [data-rb-rub]");
   const tabs = await page.$$eval("#dlg[open] .ws-tab", x => x.map(e => e.textContent.replace(/\s*\d+$/, "").trim()));
-  ok(tabs.join() === "Sources,Quotes,Outline,My Doc,Citations,Rubric" && await page.getAttribute('#dlg[open] [data-ws-tab="rubric"]', "aria-selected") === "true", "Writing Studio has a Rubric tab, last, after Citations: " + tabs.join());
+  ok(tabs.join() === "Sources,Quotes,Outline,My Doc,Citations,Rubric,Submit" && await page.getAttribute('#dlg[open] [data-ws-tab="rubric"]', "aria-selected") === "true", "Writing Studio has a Rubric tab, after Citations: " + tabs.join());
   await page.waitForFunction(() => /Clear, arguable thesis/.test(document.querySelector("[data-rb-rub]").value));
   ok(/From this task's notes/.test(await page.textContent("[data-rb-rubsrc]")) && (await page.textContent("[data-rb-cr]")).trim() === "5 criteria found", "the rubric fills in from the task's notes");
   ok(/sent only to Google \(Gemini\), with your own AI key/.test(await page.textContent("#dlg[open] .rbx-priv")), "it says the draft goes only to the student's own AI provider");
