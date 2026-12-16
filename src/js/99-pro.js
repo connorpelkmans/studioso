@@ -1168,22 +1168,36 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
         : fs.s * (1 + Math.exp(W[8]) * (11 - fs.d) * Math.pow(fs.s, -W[9]) * (Math.exp(W[10] * (1 - r)) - 1) * (g === 2 ? W[15] : 1) * (g === 4 ? W[16] : 1));
       return {s: Math.max(0.1, Math.round(s * 1000) / 1000), d: Math.round(d * 1000) / 1000};
     }
-    const days = (fs, rating, retention) => rating === "again" ? 0 : interval(fs.s, retention);
+    // k: how much longer than the model's average this student remembers (personal, learned from their reviews: see fit)
+    const days = (fs, rating, retention, k) => rating === "again" ? 0 : interval(fs.s * (k || 1), retention);
     // Days for each rating from one state, kept Hard < Good < Easy so the choice always matters
-    function spread(prev, elapsed, retention){
-      const n = k => days(next(prev, k, elapsed), k, retention);
+    function spread(prev, elapsed, retention, k){
+      const n = r => days(next(prev, r, elapsed), r, retention, k);
       let h = n("hard"), g = n("good"), e = n("easy");
       // Reviewed before it was due (Review Ahead, or a deck studied again with nothing due): the card was only tested over the
       // days since its last review, so FSRS keeps nearly all of its stability, and Hard would still say months. A Hard there means
       // it was only just remembered after those few days, so it comes back a little after them: 1.2 times the gap actually tested,
       // as SM-2 and Anki do with Hard (at least a day). On time, 1.2 times the gap is above what FSRS gives, so this never bites.
-      if (prev && elapsed != null && elapsed < interval(prev.s, retention)) h = Math.min(h, Math.max(1, Math.round(elapsed * 1.2)));
+      if (prev && elapsed != null && elapsed < interval(prev.s * (k || 1), retention)) h = Math.min(h, Math.max(1, Math.round(elapsed * 1.2)));
       // Hard < Good < Easy, all within the year
       e = Math.max(3, Math.min(MAX, e)); g = Math.max(2, Math.min(g, e - 1)); h = Math.max(1, Math.min(h, g - 1));
       return {again: 0, hard: h, good: g, easy: e};
     }
     const boxFor = n => n <= 0 ? 0 : n <= 1 ? 1 : n <= 3 ? 2 : n <= 8 ? 3 : n <= 20 ? 4 : 5;
-    return {W, R, MAX, interval, seed, next, days, spread, boxFor};
+    /* A student's own forgetting speed. FSRS's weights are an average over many people; one student remembers longer, another
+       forgets sooner, and some press Easy more than they should. k scales every stability for this student: after each review that
+       tested a real gap (a day or more), it moves a small step toward what happened (remembered or not, against the recall the model
+       expected at k). A gradient step on the log-likelihood of the outcome, with each step and k itself held in range. */
+    const K_MIN = 0.3, K_MAX = 3, K_RATE = 0.03;
+    function fit(k, s, elapsed, ok){
+      k = k > 0 ? k : 1;
+      if (!(s > 0) || !(elapsed >= 1)) return k;
+      const x = FACTOR * elapsed / (s * k), p = Math.min(0.999, Math.max(0.001, Math.pow(1 + x, DECAY)));
+      const dp = -DECAY * x * Math.pow(1 + x, DECAY - 1);   // dp/d(ln k)
+      const g = ((ok ? 1 : 0) - p) / (p * (1 - p)) * dp;
+      return Math.min(K_MAX, Math.max(K_MIN, k * Math.exp(Math.max(-0.1, Math.min(0.1, K_RATE * g)))));
+    }
+    return {W, R, MAX, interval, seed, next, days, spread, boxFor, fit};
   })();
   /*FSRS-END*/
   // Smart Review: with Pro every deck reviews on Smart scheduling (FSRS), unless Settings, Study Plan, Flashcards, Review Timing says
@@ -1205,19 +1219,38 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const cap = Math.max(30, 15 * Math.max(1, Math.round((Date.now() - born) / 864e5)));
     return fs.s > cap ? {s: cap, d: fs.d} : fs;
   }
+  // this student's forgetting speed (FSRS.fit), kept in their settings so every device schedules the same way
+  const fsK = () => { const k = Number(state.settings && state.settings.fsK); return k > 0 ? k : 1; };
   function cardRated(d, c, rating){
     const day = todayISO(), rv = Object.assign({}, d.rv || {});
     rv[day] = (Number(rv[day]) || 0) + 1;
     Object.keys(rv).sort().slice(0, Math.max(0, Object.keys(rv).length - 120)).forEach(k => delete rv[k]);
     d.rv = rv;
     if (!smart(d)) return null;
-    const prev = seedOf(d, c), el = elapsedOf(c), fs = FSRS.next(prev, rating, el), n = FSRS.spread(prev, el, target(d))[rating] || 0;
-    c.fs = fs;
+    const prev = seedOf(d, c), el = elapsedOf(c), k = fsK(), fs = FSRS.next(prev, rating, el), n = FSRS.spread(prev, el, target(d), k)[rating] || 0;
+    // learn from a review of a real gap (its last review on record, a day or more ago)
+    if (prev && c.last && isDate(c.last) && el >= 1) {
+      const k2 = FSRS.fit(k, prev.s, el, rating !== "again");
+      if (Math.abs(k2 - k) > 1e-6) { state.settings = Object.assign({}, state.settings, {fsK: Math.round(k2 * 10000) / 10000}); if (typeof saveSettings === "function") try { saveSettings(); } catch (e) {} }
+    }
+    // l: the day it was set, so % known (01-flashcards.js DR) knows it is the card's state as of its last review
+    c.fs = Object.assign({}, fs, {l: day});
     return {due: addDays(day, n), box: FSRS.boxFor(n)};
   }
   function cardPreview(d, c, rating){
     if (!smart(d)) return "";
-    return addDays(todayISO(), FSRS.spread(seedOf(d, c), elapsedOf(c), target(d))[rating] || 0);
+    return addDays(todayISO(), FSRS.spread(seedOf(d, c), elapsedOf(c), target(d), fsK())[rating] || 0);
+  }
+  /* Whether a card will still be remembered on an exam day as well as its deck's target without another review (Smart Review only):
+     the exam pull-in (01-flashcards.js fcPulls) leaves it alone, so the week before an exam goes to the cards that need it.
+     rating: judged as it would be after rating it that way today (the rating buttons); without, from its last review. */
+  const EXAM_SURE = 0.95;
+  function examSafe(d, c, day, rating){
+    if (!smart(d) || !isDate(day) || rating === "again") return false;
+    const fs = rating ? FSRS.next(seedOf(d, c), rating, elapsedOf(c)) : (c.fs && Number(c.fs.s) > 0 ? c.fs : seedOf(d, c));
+    const last = rating ? todayISO() : c.last;
+    if (!fs || !isDate(last)) return false;
+    return FSRS.R(Math.max(0, dayDiff(last, day)), Number(fs.s) * fsK()) >= Math.max(target(d), EXAM_SURE);
   }
 
   /* Deck stats */
@@ -1262,11 +1295,29 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     if (!seen.length || !day || day <= today) return null;
     let sum = 0;
     seen.forEach(c => {
-      const fs = c.fs && Number(c.fs.s) > 0 ? c.fs : FSRS.seed(c), due = typeof cardDueOn === "function" ? cardDueOn(c) : c.due;
-      const from = due && due < day ? (due < today ? today : due) : (c.last && isDate(c.last) ? c.last : today);
-      sum += FSRS.R(Math.max(0, dayDiff(from, day)), Math.max(0.1, Number(fs.s) || 0.1));
+      const fs = c.fs && Number(c.fs.s) > 0 ? c.fs : FSRS.seed(c), last = c.last && isDate(c.last) ? c.last : today;
+      sum += keepUp(fs, last < today ? last : today, day, target(d), 0);
     });
     return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft).length};
+  }
+  /* The recall a card is expected to have on an exam day if you keep up: each review on its due day (the first one today when it's
+     overdue), remembered or not as likely as the model says at that point (a miss is relearned the same day), and the exam's pull-in
+     (01-flashcards.js fcPulls): a card not reviewed in the week before the exam, and not sure to be remembered, gets a review in it.
+     Its last review grows its stability, which the old figure left out, so it said too little for everyone who keeps up. */
+  function keepUp(fs, last, day, tg, depth){
+    const today = todayISO(), k = fsK(), s = Math.max(0.1, Number(fs.s) || 0.1);
+    let at = addDays(last, FSRS.interval(s * k, tg)); if (at < today) at = today;
+    const win = addDays(day, -EXAM_WIN);
+    if (at >= day) {
+      // no review of its own before the exam: the pull-in gives it one in the last week, unless it was reviewed there or is sure
+      if (last >= win || FSRS.R(dayDiff(last, day), s * k) >= Math.max(tg, EXAM_SURE)) return FSRS.R(dayDiff(last, day), s * k);
+      at = addDays(day, -Math.ceil((EXAM_WIN + EXAM_LAST) / 2)); if (at < today) at = today;
+      if (at >= day) return FSRS.R(dayDiff(last, day), s * k);
+    }
+    const el = dayDiff(last, at), p = FSRS.R(el, s * k);
+    const good = keepUp(FSRS.next(fs, "good", el), at, day, tg, depth + 1);
+    if (depth >= 3) return p * good + (1 - p) * good * 0.9;
+    return p * good + (1 - p) * keepUp(FSRS.next(FSRS.next(fs, "again", el), "good", 0), at, day, tg, depth + 1);
   }
   const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   function deckPanel(d){
@@ -2127,7 +2178,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   });
   dlg.addEventListener("close", () => { if (dlg.open) return; OC = null; CF = null; DK = null; DP = null; });
   P.addFeature({id: "cards", name: "Smart Review", where: "On every deck: reviews spaced to how quickly you forget each card and timed for your exam, how much you're on track to remember, and picture cards from your slides", icon: '<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>'});
-  Object.assign(P, {FSRS, cardRated, cardPreview, cardFace: face, cardThumb, deckBtns, deckPanel, rememberOn, openStats, openImageCards: filesSheet, openImageEditor: openEditor, scanImage, scanPdf, cardsFor, studyCard, openDiagramPractice: practiceOpen, imageSets: setsOf, storeImage, imageBlob: blobOf});
+  Object.assign(P, {FSRS, cardRated, cardPreview, examSafe, fsK, cardFace: face, cardThumb, deckBtns, deckPanel, rememberOn, openStats, openImageCards: filesSheet, openImageEditor: openEditor, scanImage, scanPdf, cardsFor, studyCard, openDiagramPractice: practiceOpen, imageSets: setsOf, storeImage, imageBlob: blobOf});
 
   const css = document.createElement("style");
   css.textContent = `

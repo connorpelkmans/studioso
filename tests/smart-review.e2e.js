@@ -1,6 +1,6 @@
 // node tests/smart-review.e2e.js
 // Smart Review on the deck page: the one mastery figure (% known), the progress panel (exam forecast from the scheduler, Study N Due,
-// the next 7 days, Weak Spots, More Stats; a blurred peek on the free plan), the header (Study, Learn, Practice Quiz, More), exam-aware
+// the next 7 days, Weak Spots, More Stats; a blurred peek on the free plan), the header (Study, Learn, Practice Quiz, More; on a phone Practice Quiz moves under More), exam-aware
 // timing (a card of a deck an exam topic links comes due before the exam), the Review hero's "N due today, M for <exam>", picture
 // card thumbnails, and From Slides or a Photo beside Add Card.
 const assert = require("assert");
@@ -70,8 +70,12 @@ const mk = async (browser, w, h, o) => {
       ok(q.includes("k4"), "the strong card is in today's review");
       while ((await page.evaluate(() => { const f = window.__T.ui.fc; return f && f.q[f.i] ? f.q[f.i].cardId : null; })) !== "k4") { await page.click('[data-act="fc-flip"]'); await page.click('[data-act="fc-rate"][data-id="good"]'); await page.waitForTimeout(80); }
       await page.click('[data-act="fc-flip"]'); await page.click('[data-act="fc-rate"][data-id="easy"]'); await page.waitForTimeout(200);
-      const due = await page.evaluate(() => window.__T.state().decks.d1.cards.find(x => x.id === "k4").due);
-      ok(due > F.plus(0) && due <= F.plus(9), `rated Easy, it still comes due before the Midterm (by ${F.plus(9)}, the day before), not after: ` + due);
+      // a card this strong is still remembered on the day (Smart Review's own estimate), so it isn't pulled in: the week before the
+      // Midterm goes to the cards that need it. A weak card's is (its review falls after the exam, and its recall that day is low)
+      const ex = await page.evaluate(E => { const d = window.__T.state().decks.d1, c = d.cards.find(x => x.id === "k4");
+        const weak = Object.assign({}, c, {fs: {s: 4, d: 7}, last: new Date(Date.now() - 864e5).toISOString().slice(0, 10)});
+        return {due: c.due, safe: SBPRO.examSafe(d, c, E), weak: SBPRO.examSafe(d, weak, E)}; }, F.EXAM);
+      ok(ex.due > F.plus(0) && ex.safe && !ex.weak, `rated Easy, a strong card keeps its own schedule (${ex.due}): it's still remembered on the Midterm, and a weak card isn't`);
       await page.evaluate(() => { const T = window.__T; T.ui.fc = null; T.ui.deckId = "d1"; T.render(); }); await page.waitForTimeout(300);
       ok(await page.locator(".fc-cell.fc-pic img.fc-thumb").count() === 3, "picture cards show their picture in the card grid");
       await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "fc-add"; b.dataset.id = "d1"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); });
@@ -84,8 +88,9 @@ const mk = async (browser, w, h, o) => {
     {
       const {ctx, page} = await mk(browser, 390, 844);
       ok(await F.noHScroll(page), "the deck page fits a phone");
-      const hd = await page.evaluate(() => [...document.querySelectorAll('[data-fc-deck="d1"] .row-actions > .btn, [data-fc-deck="d1"] .row-actions > .ra-more > .ra-more-btn')].filter(b => b.getBoundingClientRect().width > 0).map(b => b.textContent.trim()));
-      ok(JSON.stringify(hd) === JSON.stringify(["Study", "Learn", "Practice Quiz", "More"]), "on a phone too: " + hd.join(", "));
+      // on a phone Study and Learn stay beside More, and Practice Quiz moves under More (97-learn.js)
+      const hd = await page.evaluate(() => ({out: [...document.querySelectorAll('[data-fc-deck="d1"] .row-actions > .btn, [data-fc-deck="d1"] .row-actions > .ra-more > .ra-more-btn')].filter(b => b.getBoundingClientRect().width > 0).map(b => b.textContent.trim()), more: [...document.querySelectorAll('[data-fc-deck="d1"] .ra-menu .btn')].map(b => b.dataset.act)}));
+      ok(JSON.stringify(hd.out) === JSON.stringify(["Study", "Learn", "More"]) && hd.more.includes("fc-quiz"), "on a phone: Study, Learn, More, with Practice Quiz under More: " + hd.out.join(", ") + " | " + hd.more.join(", "));
       ok(page.errs.length === 0, "no console errors (phone): " + page.errs.join(" | "));
       await ctx.close();
     }
