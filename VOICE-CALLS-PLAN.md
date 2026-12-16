@@ -2,7 +2,7 @@
 
 Groups and friends can talk while they study, the way they would on Discord. What Discord can't do is the point: the call knows the group's course, deadlines, tasks and exams, so what's said turns into notes, tasks in each person's planner, and flashcards for the next exam.
 
-**Nothing here is built.** This plan reuses what is already there: study rooms, group tasks, the Capture This Class chain, the AI worker (Whisper and Haiku), and group safety tools.
+**Nothing here is built.** This plan reuses what is already there: study rooms, group tasks, the Capture This Class chain, the AI worker (Whisper and Haiku), group safety tools, and the native iPhone and Android code (the Focus Live Activity and ongoing notification, native push with actions, and Apple's models).
 
 ## 1. Why use this instead of Discord
 
@@ -34,8 +34,14 @@ The rest follows `POSITIONING.md`: the plan for tonight stays the core. Calls be
 | Notes, then cards, then Exam Prep | `99-lecture-chain.js` (a "class" is a file in `lectures` with its text in `f.tr`) |
 | Safety | `group_reports`, `group_blocks`, `group_bans`, `group_suspended`, `sbr_rate_ok`, the 13+ birthday check |
 | Focus events | `fire("focus", {type: "start" / "pause" / "stop"})` in `01-focus.js` |
+| One recorder per mic, cut into parts to transcribe | Record a Lecture in `99-pro.js` (one recorder, so iPhones don't click or drop out; parts cut for Whisper and live captions) |
+| Something live on the Lock Screen while the app is closed | iPhone: `ios-wrapper/native/FocusActivity` (Live Activity in the Dynamic Island). Android: `focus/FocusNotification.kt` (ongoing notification, also on Wear OS). Both driven from the page through `StudyboardNative.focusActivity` in `native-bridge.js` |
+| Push with buttons | iPhone: `native/Notifications/StudyboardNotifActions.swift`. Android: `notify/StudyboardMessagingService.kt` and `StudyboardNotifActionsPlugin.kt` |
+| Blocking distractions during focus | FocusGuard: `ios-wrapper/native/FocusGuard` (Screen Time) and `android-wrapper/.../focus/FocusGuard.kt` |
+| Apple's models on iPhone | `src/js/01-ai-apple.js` (`APPLE_TASKS`), `native/StudyboardOnDeviceAI.swift`, the Worker's `/v1/apple` (`APPLE-AI-TURN-ON.md`) |
+| Mic permission | Already asked for by Record a Lecture: `NSMicrophoneUsageDescription` (iOS) and `RECORD_AUDIO` (Android) |
 
-So the only genuinely new parts are **the audio transport** and **consent for transcription**.
+So the only genuinely new parts are **the audio transport** (plus one native call plugin per phone, built like the Focus plugins) and **consent for transcription**.
 
 ## 3. Audio transport
 
@@ -75,15 +81,23 @@ So the only genuinely new parts are **the audio transport** and **consent for tr
 - **Controls:** mute, push-to-talk (desktop: a hotkey; phone: hold), speaking rings around faces, per-person volume, and noise suppression (the browser's own `noiseSuppression` and `echoCancellation`).
 - **Host tools:** the group owner (and whoever started the call) can mute someone for everyone or remove them. Removal ends their SFU session on the server, not only in the app.
 
-### The hard part: phones in the background (do this first)
+### Phones: a native call plugin, built like the Focus plugins
 
-The iPhone and Android apps are web views. A call has to keep going when the screen locks or the student switches to their notes app.
+A call has to keep going when the screen locks or the student switches to Canvas or their notes. The web view's own WebRTC stops when the app goes to the background, so on phones **the audio runs natively** and the page only drives it. This is the same split the apps already use for the Focus timer: the page calls `StudyboardNative.focusActivity.show/end/take/onAction`, and Swift or Kotlin does the part that has to outlive the page.
 
-- **iOS:** WKWebView has WebRTC, but its audio stops when the app goes to the background. It needs a native audio session with the `audio` background mode, and probably CallKit so a call looks like a call. That means a small Swift plugin like the ones in `ios-wrapper`.
-- **Android:** a foreground service of type `microphone` with a persistent notification.
-- **Electron and the web:** no problem.
+| | iPhone (`ios-wrapper/native/Call/`) | Android (`android-wrapper/.../call/`) |
+|---|---|---|
+| Audio | The WebRTC SDK (Swift Package) joins the Cloudflare Realtime session the Worker made. `AVAudioSession` `.playAndRecord`, mode `.voiceChat` (echo cancellation, Bluetooth and AirPods) | The WebRTC SDK (Maven) joins the same session. `AudioManager` `MODE_IN_COMMUNICATION` |
+| Keeps going in the background | `UIBackgroundModes` `audio` | A foreground service of type `microphone` |
+| What the student sees | A **call Live Activity** next to the Focus one (Dynamic Island: group name, who's talking, Mute and Leave) | An ongoing **`CallStyle` notification** like `FocusNotification.kt` (Mute and Leave; also on a Wear OS watch) |
+| Joining from a push | "Sam started a call in Bio 201" with **Join**, through `StudyboardNotifActions.swift` | The same through `StudyboardMessagingService.kt` |
+| Page API | `StudyboardNative.call.join({session, tracks}) / mute / leave / onEvent` in `native-bridge.js`; the call bar in `83-calls.js` reads it and falls back to the browser's WebRTC on the web and in Electron | the same |
+| Notes | The plugin also hands the page (or the Worker directly) the student's own mic in parts, like Record a Lecture does | the same |
 
-**Phase 0 is a spike on two real phones** before anything else is built. If background audio can't be made reliable, phones get "calls stop when you leave the app" at launch and desktop gets the full feature.
+- **CallKit and Android's `ConnectionService`:** not at first. They make a call look like a phone call (the system call screen, a ring), which is too much for a study group and has rules in some countries. The Live Activity and the `CallStyle` notification give the Lock Screen controls without it.
+- **Electron and the web:** the browser's WebRTC, with no native part.
+
+**Phase 0 is a one- to two-week spike** of these two plugins on real phones: the screen locked for 30 minutes, switching apps, AirPods and Bluetooth, a phone call coming in during a study call, and audio on a school network that blocks UDP (TURN over TLS on 443).
 
 ## 4. Call Notes: transcription with consent
 
@@ -102,6 +116,9 @@ Every person sends their own mic to the SFU, so each device also has a clean rec
          The audio chunk is dropped as soon as it's transcribed. Audio is never stored.
  Live captions (optional): segments arrive over sbcall:<group> as they're written (about 5–15 s behind)
 ```
+
+- **Reuse Record a Lecture's recorder** (`99-pro.js`): one recorder per mic, cut into parts. A second recorder on the same mic is what caused clicks and dropouts on iPhones. On phones, the native call plugin owns the mic, so it hands out the parts, not the page.
+- **Later, on iPhone: transcribe on the phone.** Apple's on-device speech transcriber (the Speech framework's `SpeechAnalyzer`) could turn the student's own voice into text on the phone, so on an iPhone their audio never leaves the device, even for notes. Compare it with Whisper on real calls first, as `APPLE-AI-TURN-ON.md` step 6 does for Apple's models.
 
 ### Consent rules (minors, and all-party-consent states)
 
@@ -151,6 +168,8 @@ Haiku returns one JSON recap:
 }
 ```
 
+**Which model:** the recap is one job on the Worker, so it's the same for everyone in the group whatever phone they have. It runs on Claude. Catch Me Up (a short summary for one person) can go through `01-ai-apple.js` like `summary` already does, so on an iPhone it can answer from Apple's model.
+
 ### Rules for the action items (so they can be trusted)
 
 - **Only commitments.** "I'll…", "Can you…?" followed by a yes, or "Let's have X do Y" when X agrees. Ideas and maybes go in Open Questions instead.
@@ -172,7 +191,8 @@ Haiku returns one JSON recap:
 
 | Feature | What it does | Built from |
 |---|---|---|
-| **Focus Together** | The host starts a shared timer (25/5 or the group's own). During focus everyone is muted and a talk button asks to speak; on break, mics open. Focus time earns Studyboard Credits as usual | `01-focus.js` events, the room's timer, Credits rules |
+| **Focus Together** | The host starts a shared timer (25/5 or the group's own). During focus everyone is muted and a talk button asks to speak; on break, mics open. Each phone shows the shared timer in the Focus Live Activity or notification, and FocusGuard blocks distracting apps for anyone who has it on. Focus time earns Studyboard Credits as usual | `01-focus.js` events, the room's timer, `StudyboardNative.focusActivity`, FocusGuard, Credits rules |
+| **Join from anywhere** | "Sam started a call in Bio 201" with **Join** on the push, and a "call going on" line on the Today widget | Native push actions, the home widgets |
 | **Call Agenda** | Before the call: "3 tasks due before the Team Deadline, 2 overdue, exam on Friday covers 4 topics." Tick items off during the call | `group_tasks`, Team Deadline, `SBPREP` |
 | **Catch Me Up** | Someone who joins late (with notes on) gets a 3-line summary of the call so far | Haiku over the segments so far |
 | **Quiz in the Call** | Start the existing live quiz without leaving the call | `sbquiz:<group>` |
@@ -210,7 +230,12 @@ Voice can't be run through a word filter, so the safety comes from **who can be 
 - **Hosts can remove and ban** with the existing `group_bans`. Removal is enforced by the server (the SFU session ends).
 - **Suspensions** (`group_suspended`) block joining and starting calls.
 - **Rate limits** (`sbr_rate_ok`) on starting calls, joining and transcription requests.
-- **App Store age rating:** answer "yes" to messaging and chat with others. Update the Privacy Nutrition Label and the Play Data Safety form for **Audio data**: used for app functionality, not stored, not linked to tracking. Add `NSMicrophoneUsageDescription` and the Android `RECORD_AUDIO` permission, asked only on first joining a call.
+- **App Store age rating:** answer "yes" to messaging and chat with others. Update the Privacy Nutrition Label and the Play Data Safety form for **Audio data**: used for app functionality, not stored, not linked to tracking.
+- **Permissions and native settings:**
+  - The mic permission already exists, but its iPhone wording has to change. `NSMicrophoneUsageDescription` in `ios-wrapper/Info.plist.additions.plist` says the mic is used "only while you record a lecture". Apple reviews these strings, so it becomes: *"Studyboard uses the microphone while you record a lecture or talk in a group call."*
+  - iPhone: add `audio` to `UIBackgroundModes` (next to `remote-notification`). Explain it in the review notes with a demo group that has a call.
+  - Android: add `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MICROPHONE` to `AndroidManifest.additions.xml` (`RECORD_AUDIO` is already there). Declare the microphone foreground service in Play Console with a short video of a call.
+  - Privacy manifest (`build-resources/ios/PrivacyInfo.xcprivacy`): add the WebRTC SDK's own entries if it has any.
 - **Terms and Privacy:** a section on calls and notes (what's kept, for how long, and that each person agrees for themselves).
 
 ## 10. Data and API (a new `supabase-calls.sql`)
@@ -263,8 +288,8 @@ create table public.call_recaps (
 
 | Phase | What | Done when |
 |---|---|---|
-| **0. Spike (1–2 weeks)** | Cloudflare Realtime audio between web, Electron, an iPhone and an Android phone. Background audio on both phones. TURN behind a strict network | Two phones stay in a call with the screen locked for 30 minutes |
-| **1. Voice in groups** | `/call/join`, the call bar, mute, push-to-talk, host mute and remove, reports, limits. Friends' "together" calls once FRIENDS-PLAN step 3 exists | E2E test with two browsers (like `friends.e2e.js`); self-test passes |
+| **0. Spike (1–2 weeks)** | The `/call/join` Worker route, and the native call plugins on iPhone and Android joining the same Cloudflare Realtime session as web and Electron. TURN behind a strict network | Two phones stay in a call with the screen locked for 30 minutes, with AirPods, through an incoming phone call, and on a network that blocks UDP |
+| **1. Voice in groups** | The call bar, mute, push-to-talk, host mute and remove, reports, limits. The call Live Activity and the Android call notification. Join from a push. Friends' "together" calls once FRIENDS-PLAN step 3 exists | E2E test with two browsers (like `friends.e2e.js`); self-test passes; tested on TestFlight and a Play internal test |
 | **2. Focus Together and Agenda** | The shared timer with auto-mute, the agenda, quiz and board in the call | The thing study groups ask for first, and with no AI cost |
 | **3. Call Notes** | Consent, per-person transcription, live captions, the recap posted to chat | Consent tests: nobody's voice is transcribed before they say yes, or after Not Me |
 | **4. Tasks From the Call** | Action items, the Add Tasks sheet, assignee Accept / Not Mine, Today's Plan, Contribution Report | Evaluated on 30 scripted test calls: no item without a quote; false tasks under 10% |
@@ -275,7 +300,7 @@ create table public.call_recaps (
 
 ## 12. Open questions for the owner
 
-1. **Phones at launch:** ship desktop and web first if the Phase 0 background-audio spike is shaky, or wait for all platforms?
+1. **Which platform first:** release calls on every platform at once (the phones need an app update with the call plugin), or on web and desktop first while the phone builds go through review?
 2. **Free notes:** 2 free calls with notes a month, or keep Call Notes Pro-only from the start?
 3. **Under 18:** should calls between under-18s and adults be limited to groups (no friend calls), or treat everyone 13+ the same as groups do today?
 4. **Video and screen share:** wanted soon (project groups presenting slides), or audio only for the first release?
