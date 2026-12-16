@@ -5063,7 +5063,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     one: (id, blob) => dTx(["parts"], "readwrite", t => { const os = t.objectStore("parts"); os.delete(range(id)); os.put(blob, id + ":c" + pad(0)); }).catch(() => {}),
     del: id => dTx(["meta", "parts"], "readwrite", t => { t.objectStore("meta").delete(id); t.objectStore("parts").delete(range(id)); }).catch(() => {})
   };
-  const draftMeta = R => ({id: R.draftId, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, turns: turnsKept(R), follow: followKept(R), ln: R.ln ? {doc: String(R.ln.doc || "").slice(0, 300000), title: String(R.ln.title || "").slice(0, 120)} : null, sn: R.sn || {}, tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
+  const draftMeta = R => ({id: R.draftId, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], mkind: R.mkind || {}, typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, turns: turnsKept(R), follow: followKept(R), ln: R.ln ? {doc: String(R.ln.doc || "").slice(0, 300000), title: String(R.ln.title || "").slice(0, 120)} : null, sn: R.sn || {}, tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
   let draftT = 0;
   const draftSoon = () => { clearTimeout(draftT); draftT = setTimeout(() => { if (REC && REC.draftId) D.meta(draftMeta(REC)).then(loadDrafts); }, 600); };
   const loadDrafts = () => D.list().then(l => { DRAFTS = l.filter(d => !(REC && REC.draftId === d.id)).sort((a, b) => b.at - a.at); if (ui.tab === "courses" && ui.courseId) render(); });
@@ -5080,7 +5080,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (!segs.length || m.cutEnd != null) { cut = cutter(blob.type); try { for (const ch of chunks) { cut.feed(new Uint8Array(await ch.arrayBuffer())); if (cut.state === "bad") break; } } catch (e) {} }
     if (REC && REC.view !== "setup" && REC.view !== "done") { sheet(); return; }
     REC = {view: "review", draftId: id, cid: m.cid, fixed: !!courseOf(m.cid), title: m.title || titleFor(m.cid), blob, url: URL.createObjectURL(blob), dur: m.dur || 0, mime: m.mime, t0: m.at,
-      segs, cut, cutEnd: m.cutEnd != null ? m.cutEnd : null, text: m.text || "", by: m.by || "", marks: m.marks || [], typed: Array.isArray(m.typed) ? m.typed : [], segAt: Array.isArray(m.segAt) ? m.segAt : [], turns: m.turns && typeof m.turns === "object" ? m.turns : {}, follow: m.follow && typeof m.follow === "object" ? m.follow : {}, ln: m.ln && typeof m.ln === "object" && m.ln.doc ? m.ln : null, sn: m.sn && typeof m.sn === "object" ? m.sn : {}, tp: Array.isArray(m.tp) ? m.tp : [], tpLive: !!m.tpLive, pieces: [], chunks: [], keep: !!caps.assets || sbActive() || !!DESK};
+      segs, cut, cutEnd: m.cutEnd != null ? m.cutEnd : null, text: m.text || "", by: m.by || "", marks: m.marks || [], mkind: m.mkind && typeof m.mkind === "object" ? m.mkind : {}, typed: Array.isArray(m.typed) ? m.typed : [], segAt: Array.isArray(m.segAt) ? m.segAt : [], turns: m.turns && typeof m.turns === "object" ? m.turns : {}, follow: m.follow && typeof m.follow === "object" ? m.follow : {}, ln: m.ln && typeof m.ln === "object" && m.ln.doc ? m.ln : null, sn: m.sn && typeof m.sn === "object" ? m.sn : {}, tp: Array.isArray(m.tp) ? m.tp : [], tpLive: !!m.tpLive, pieces: [], chunks: [], keep: !!caps.assets || sbActive() || !!DESK};
     lecParts(REC);
     DRAFTS = DRAFTS.filter(d => d.id !== id);
     if (dlg.open) dlg.close();
@@ -5116,6 +5116,18 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   /* Lecture Capture (every Record button): three ways in, said plainly. Record Lecture (the recorder), Take Notes (a notes page or
      the slides to write on, with nothing recorded), or Record and Take Notes (the recorder, then the notes chosen, timed to it) */
   let LC = null;
+  /* Like last time: how this course was last captured (Record Lecture, or Record and Take Notes on a page or on slides, and
+     captions on or off), kept on this device, so the next class of it starts in one tap from the Lecture Capture menu */
+  const LCAP_KEY = "sb.lcap.v1";
+  const lcPrefs = () => { try { const o = JSON.parse(localStorage.getItem(LCAP_KEY) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+  const lcPref = cid => { const p = lcPrefs()[cid || "_"]; return p && (p.kind === "rec" || p.kind === "both") ? p : null; };
+  const lcRemember = (cid, p) => { try { const o = lcPrefs(); o[cid || "_"] = p; localStorage.setItem(LCAP_KEY, JSON.stringify(o)); } catch (e) {} };
+  function lcAgainHtml(cid){
+    const p = lcPref(cid); if (!p) return "";
+    const sl = p.how === "slides" ? (slideChoices({cid, turns: {}}).list[0] || null) : null;
+    const what = p.kind === "rec" ? "Record Lecture" : p.how === "slides" ? `Record and Take Notes on ${sl ? "“" + sl.name + "”" : "slides"}` : "Record and Take Notes on a new page";
+    return `<button type="button" class="lcap-again" data-act="lcap-again"><span class="lcap-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="12" cy="12" r="7"/></svg></span><span><b>Start Recording</b><span class="mini">Like last time: ${esc(what)}, captions ${p.cap && capsKind() ? "on" : "off"}</span></span></button><p class="lcap-or">Or choose</p>`;
+  }
   function lectureCapture(cidIn){
     if (REC && REC.view !== "setup") { sheet(); return; }
     const fixed = !!(cidIn && courseOf(cidIn));
@@ -5132,7 +5144,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const opt = (act, ic, title, text, off) => `<button type="button" class="lcap-opt" data-act="${act}"${off ? " disabled" : ""}><span class="lcap-ic">${ic}</span><span class="lcap-tx"><b>${title}</b><span class="mini">${text}</span></span><svg class="lcap-go" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
     const back = `<button type="button" class="btn" data-act="lcap-back">Back</button>`;
     if (LC.step === "pick") {
-      b.innerHTML = `${course}<p class="lcap-q">What would you like to do?</p><div class="lcap-opts">
+      b.innerHTML = `${course}${recOk ? lcAgainHtml(LC.cid) : ""}<p class="lcap-q"${recOk && lcPref(LC.cid) ? " hidden" : ""}>What would you like to do?</p><div class="lcap-opts">
         ${opt("lcap-rec", LC_IC.mic, "Record Lecture", "Record the class with live captions. When you stop, you get the transcript, a summary and study notes.", !recOk)}
         ${opt("lcap-notes", TN_IC.page, "Take Notes", "Write notes on a blank page or on the lecture slides, without recording.")}
         ${opt("lcap-both", LC_IC.both, "Record and Take Notes", "Record the class and write notes as it goes. Each note, and each slide you turn to, is matched to its moment in the recording.", !recOk)}
@@ -5151,13 +5163,21 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         <button type="button" class="lcap-opt lcap-file lcap-up" data-act="lcap-up"><span class="lcap-ic">${TN_IC.up}</span><span class="lcap-tx"><b>Upload Slides</b><span class="mini">A PDF or PowerPoint</span></span></button></div>`;
       f.innerHTML = `${back}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>`;
     }
-    const cs = $("#lcCourse"); if (cs) cs.addEventListener("change", () => { LC.cid = cs.value; if (LC.step === "slides") lcDraw(); });
+    const cs = $("#lcCourse"); if (cs) cs.addEventListener("change", () => { LC.cid = cs.value; if (LC.step === "slides" || LC.step === "pick") { lcDraw(); const c2 = $("#lcCourse"); if (c2) c2.focus(); } });
     const first = b.querySelector(".lcap-opt:not(:disabled)"); if (first && LC.step !== "pick") first.focus();
   }
   function lcAct(act, id){
     if (!LC) return;
     const cid = LC.cid;
     if (act === "lcap-rec" || act === "lcap-both") { LC = null; open(cid || undefined, act === "lcap-both"); return; }
+    if (act === "lcap-again") {
+      const p = lcPref(cid); LC = null; if (!p) return;
+      open(cid || undefined, p.kind === "both"); if (!REC || REC.view !== "setup") return;
+      if (p.kind === "both") REC.both = p.how === "slides" ? "slides" : "page";
+      REC.captions = !!p.cap && !!capsKind() && !(capsKind() === "browser" && clashed());
+      if (REC.both === "slides") setupSlides();
+      draw(); start(); return;
+    }
     if (act === "lcap-notes") { LC.step = "notes"; lcDraw(); return; }
     if (act === "lcap-back") { LC.step = LC.step === "slides" ? "notes" : "pick"; lcDraw(); return; }
     if (act === "lcap-page") { const c = courseOf(cid); LC = null; if (window.SBLNOTES) SBLNOTES.open({newIn: cid || "", title: `${c ? (c.code || c.name) + " " : ""}Notes, ${fmtShort(todayISO())}`}); return; }
@@ -5228,10 +5248,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     // Recording through a Web Audio mix-down instead would go silent wherever the browser suspends audio, as phones can.)
     let chans = 1; try { chans = Number(stream.getAudioTracks()[0].getSettings().channelCount) || 1; } catch (e) {}
     const mime = pickMime(m => MediaRecorder.isTypeSupported(m)), bits = Math.round(bitsFor(mime) * (chans > 1 ? 4 / 3 : 1));
-    Object.assign(REC, {stream, mime, err: "", view: "rec", t0: Date.now(), pausedMs: 0, pauseAt: 0, chunks: [], segs: [], pieces: [], marks: [], typed: [], segAt: [], cutAt: [], bytes: 0, cut: cutter(CUT_AS || mime), cutEnd: null, fallback: "", seg: null, capAt: null, feedQ: Promise.resolve()});
+    Object.assign(REC, {stream, mime, err: "", view: "rec", t0: Date.now(), pausedMs: 0, pauseAt: 0, chunks: [], segs: [], pieces: [], marks: [], mkind: {}, typed: [], segAt: [], cutAt: [], bytes: 0, cut: cutter(CUT_AS || mime), cutEnd: null, fallback: "", seg: null, capAt: null, feedQ: Promise.resolve()});
     // Continue Recording: the clock goes on from where the recording stopped, with its marks and typed notes
     REC.contOff = K ? K.dur : 0;
-    if (K) { REC.t0 = Date.now() - K.dur; REC.marks = K.marks.slice(); REC.typed = K.typed.slice(); }
+    if (K) { REC.t0 = Date.now() - K.dur; REC.marks = K.marks.slice(); REC.mkind = Object.assign({}, K.mkind || {}); REC.typed = K.typed.slice(); }
     REC.mk = () => new MediaRecorder(stream, mime ? {mimeType: mime, audioBitsPerSecond: bits} : {audioBitsPerSecond: bits});
     REC.draftId = "ld" + uid(); REC.nc = 0; REC.ns = 0; D.meta(draftMeta(REC));
     const R = REC;
@@ -5250,6 +5270,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     try { const rr = P.reader && P.reader(); if (rr && rr.doc) { lecTurn(rr.fid, rr.cur); if (rr.slides) lecFollow(rr.fid, true); } } catch (e) {}
     // Record and Take Notes: the notes chosen open as the recording starts
     const both = REC.both, sid = REC.slideId; REC.both = "";
+    if (!K) lcRemember(REC.cid, {kind: REC.kind, how: both, cap: !!REC.captions});
     if (REC.free && REC.counted && !REC.saidFree) { REC.saidFree = true; PLAN.freeUsed("lecture"); }
     REC.segTimer = setInterval(() => { if (!REC || REC.view !== "rec" || REC.pauseAt || !REC.seg) return; try { REC.seg.stop(); } catch (e) {} segOn(REC); }, SEG_MS);
     meter(); captionsOn();
@@ -5380,6 +5401,48 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   }
   function slidesOff(fid){ lecFollow(fid, false); }
   // what's kept with a lecture: the note typed while recording, and the files whose pages were turned
+  // what was said around a moment: the caption parts from 15 s before to 10 s after
+  // the captions as whole sentences: the parts of one speech result (the last flagged e) joined, each kept with its start
+  const sents = R => { const out = []; let cur = null;
+    (R.pieces || []).forEach(p => { const x = String(p.s || "").trim(); if (!x) return; if (!cur) cur = {t: p.t, e: p.t, s: ""}; cur.s = (cur.s + " " + x).trim(); cur.e = p.t; if (p.e || /[.?!]$/.test(x)) { out.push(cur); cur = null; } });
+    if (cur) out.push(cur);
+    // parts never flagged (older recordings): sentences of up to ~30 s
+    return out.flatMap(o => o.e - o.t > 30000 || o.s.length > 400 ? o.s.split(/(?<=[.?!])\s+/).map(s2 => ({t: o.t, e: o.e, s: s2})) : [o]); };
+  const dot = x => /[.?!,;:]$/.test(x) ? x : x + ".";
+  const at = (S, t) => { let i = -1; S.forEach((o, k) => { if (o.t <= t + 1500) i = k; }); return i; };
+  // what had just been said at a mark: the sentences up to it (the tap comes a little late), back to about 150 characters
+  const sayAt = (R, t) => { const S = sents(R), i = at(S, t); let q = "";
+    for (let k = i; k >= 0 && q.length < 150 && S[k].e >= t - 40000; k--) q = (dot(S[k].s) + " " + q).trim();
+    return q.length > 260 ? "…" + q.slice(-258).replace(/^\S*\s/, "") : q; };
+  // an exam hint heard by itself: the sentence that said so (with the one before when it's short)
+  const hintSaid = (R, t) => { const S = sents(R), w = S.findIndex(o => o.t <= t && t <= o.e), i = w >= 0 ? w : at(S, t); if (i < 0) return "";
+    const j = EXAM_RE.test(S[i].s) ? i : S[i + 1] && EXAM_RE.test(S[i + 1].s) ? i + 1 : i;
+    return ((S[j].s.length < 50 && S[j - 1] ? dot(S[j - 1].s) + " " : "") + dot(S[j].s)).slice(0, 260); };
+  const mkKept = R => { const L = (R.marks || []).filter(t => mkOf(R, t)).slice(0, 200).map(t => { const k = mkOf(R, t); return {t: Math.round(t), k: k.replace("*", ""), ...(k.endsWith("*") ? {a: 1, q: hintSaid(R, t)} : {q: sayAt(R, t)})}; }); return L.length ? {mk: L} : {}; };
+  /* Due dates heard in class: "problem set 3 is due next Monday", "quiz on Friday". Read on this device by Quick Add's own rules
+     (SBCAPTURE.line), from each caption part with the one after it; an Assignment mark is read too, with or without a date.
+     Each kept as {title, type, due, time, t (ms into the class), q (what was said)}; added to the plan only when the student says */
+  const DUE_KEY = /\b(problem set|p-?set|homework|hw|assignment|lab report|lab|quiz|midterm|final exam|final project|final|exam|test|essay|paper|project|presentation|reading response|reading)(?:\s+(?:number\s+)?(#?\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten))?\b/i;
+  const DUE_WHEN = /\b(?:due|on|by|next|this|until|before|for)\b[^.?!]{0,40}?\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|week|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?|\d{1,2}\/\d{1,2}|the \d{1,2}(?:st|nd|rd|th))\b/i;
+  const DUE_TYPE = w => /quiz/i.test(w) ? "Quiz" : /midterm|exam|test|^final$/i.test(w) ? "Exam" : /lab/i.test(w) ? "Lab" : /^reading$/i.test(w) ? "Reading" : /project|presentation/i.test(w) ? "Project" : "Assignment";
+  const NUMW = {one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10};
+  function dueRead(text, t, mustDate){
+    const k = text.match(DUE_KEY); if (!k && mustDate) return null;
+    const w = (text.match(DUE_WHEN) || [""])[0]; if (!w && mustDate) return null;
+    let d = {}; try { d = window.SBCAPTURE && SBCAPTURE.line ? SBCAPTURE.line(text) || {} : {}; } catch (e) { d = {}; }
+    if (!isDate(d.due || "") && mustDate) return null;
+    const word = k ? k[1] : "", n = k && k[2] ? (NUMW[k[2].toLowerCase()] || k[2].replace("#", "")) : "";
+    const name = word ? word.replace(/^p-?set$/i, "problem set").replace(/^hw$/i, "homework").replace(/\b\w/g, c => c.toUpperCase()) : "Assignment from class";
+    return {title: (name + (n ? " " + n : "")).trim(), type: word ? DUE_TYPE(word) : "Assignment", due: isDate(d.due || "") && d.due >= todayISO() ? d.due : "", time: /^\d\d:\d\d$/.test(d.time || "") ? d.time : "", t: t == null ? null : Math.round(t), q: text.replace(/\s+/g, " ").trim().slice(0, 240)};
+  }
+  function dueKept(R){
+    const out = [], seen = new Set(), add = x => { if (!x) return; const key = (x.title + "|" + x.due).toLowerCase(); if (seen.has(key) || out.length >= 12) return; seen.add(key); out.push(x); };
+    const P = sents(R);
+    if (P.length) P.forEach((p, i) => { if (DUE_KEY.test(p.s)) add(dueRead(p.s, p.t, true) || (P[i + 1] ? dueRead(p.s + " " + P[i + 1].s, p.t, true) : null)); });
+    else String(R.text || "").split(/(?<=[.?!])\s+|\n+/).forEach(x => add(dueRead(x, null, true)));
+    (R.marks || []).filter(t => mkOf(R, t) === "task").forEach(t => { if (out.some(x => x.t != null && Math.abs(x.t - t) < 25000)) return; add(dueRead(sayAt(R, t), t, false)); });
+    return out.length ? {due: out} : {};
+  }
   const keptAtt = (note, turns) => { const att = (note ? [{k: "note", id: note.id}] : []).concat(Object.keys(turns).map(id => ({k: "file", id}))); return att.length ? {att} : {}; };
   const turnsKept = R => { const o = {}; Object.keys(R.turns || {}).forEach(fid => { const T = R.turns[fid]; if (state.files[fid] && Array.isArray(T) && T.length) o[fid] = T.slice(0, 1500); }); return o; };
   // how often the recorder hands over what it has: saved to the draft, and read for places to cut (a few per caption piece)
@@ -5444,7 +5507,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
           const x = ev.results[i], tx = x[0].transcript; let g = G[i]; if (!g || (g.done && g.tx !== tx)) g = G[i] = {cps: []};
           if (!g.cps.length || tx.length > g.cps[g.cps.length - 1][0]) g.cps.push([tx.length, now]);
           g.tx = tx;
-          if (x.isFinal) { fin = true; if (!g.done) { g.done = true; capSplit(tx, g.cps, now, REC.capLast || 0).forEach((p, i, a) => { if (i === a.length - 1) p.e = 1; REC.pieces.push(p); }); REC.capLast = now; } }
+          if (x.isFinal) { fin = true; if (!g.done) { g.done = true; { const ps = capSplit(tx, g.cps, now, REC.capLast || 0); ps.forEach((p, i, a) => { if (i === a.length - 1) p.e = 1; REC.pieces.push(p); }); hintScan(REC, ps); } REC.capLast = now; } }
           else interim += tx;
         }
         REC.interim = interim; paintCaps();
@@ -5481,7 +5544,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       // its words appeared, rather than lost with the session
       const flush = () => { if (REC !== R) return; const G = r.grow || {}; Object.keys(G).map(Number).sort((a, b) => a - b).forEach(i => { const g = G[i];
         if (g.done || !g.tx || !g.tx.trim() || !g.cps.length) return; g.done = true; const end = g.cps[g.cps.length - 1][1];
-        capSplit(g.tx, g.cps, end, R.capLast || 0).forEach((p, i, a) => { if (i === a.length - 1) p.e = 1; R.pieces.push(p); }); R.capLast = Math.max(R.capLast || 0, end); });
+        { const ps = capSplit(g.tx, g.cps, end, R.capLast || 0); ps.forEach((p, i, a) => { if (i === a.length - 1) p.e = 1; R.pieces.push(p); }); hintScan(R, ps); } R.capLast = Math.max(R.capLast || 0, end); });
         R.interim = ""; paintCaps(); };
       // Starting again before the speech service cuts the session itself (often mid-sentence, with an error, about a minute in):
       // once a session is CAPTURN.soft old it starts again at the next pause (a phrase made final, or a short quiet); if no pause
@@ -5652,7 +5715,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const job = R.capQ.shift(); R.capBusy++;
       (async () => {
         try { const o = {}, s = await speechToText(job.blob, "Thirty seconds of a lecture being recorded now", R.capAbort.signal, 60000, o);
-          if (s) { if (o.segs) o.segs.forEach(x => R.pieces.push({t: job.t + x[0], s: x[1]})); else R.pieces.push({t: job.t, s}); R.pieces.sort((a, b) => a.t - b.t); } }
+          if (s) { const ps = o.segs ? o.segs.map(x => ({t: job.t + x[0], s: x[1]})) : [{t: job.t, s}]; ps.forEach(p => R.pieces.push(p)); R.pieces.sort((a, b) => a.t - b.t); hintScan(R, ps); } }
         catch (e) { if (!(e && e.code === "cancelled")) R.capMiss++; }
         finally { R.capBusy--; R.capPend--; if (REC === R) { paintCaps(); if (R.view === "rec") draftSoon(); } capWork(R); if (R.capPend <= 0 && R.capDone) R.capDone(); }
       })();
@@ -5668,7 +5731,25 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const R = REC; if (!R || R.stream !== stream || R.view !== "rec" || R.stopping) return;
     stop().then(() => toast(`The microphone stopped at ${clock(R.dur || 0)} (another app or the system took it). What was recorded is kept: save it, then record again to go on.`, null, null, {error: true}));
   }
-  function mark(){ if (!REC || REC.view !== "rec") return; REC.marks.push(elapsed()); toast(`Marked ${clock(elapsed())}`); paintCaps(); }
+  /* Kinds of mark: a tap on Mark marks the moment at once, and its notice offers what it was (Exam Hint, Confusing, Assignment).
+     R.mkind[ms] = kind ("exam*" when it was heard: the lecturer saying it'll be on the exam, marked by itself) */
+  const MK = {exam: "Exam Hint", confused: "Confusing", task: "Assignment"};
+  const mkOf = (R, t) => String(((R && R.mkind) || {})[Math.round(t)] || "");
+  const setKind = (R, t, k, auto) => { R.mkind = R.mkind || {}; R.mkind[Math.round(t)] = k + (auto ? "*" : ""); };
+  function mark(){
+    if (!REC || REC.view !== "rec") return; const R = REC, t = elapsed(); R.marks.push(t); paintCaps(); draftSoon();
+    toast(`Marked ${clock(t)}. What was it?`, null, Object.keys(MK).map(k => ({label: MK[k], fn: () => { if (REC !== R) return; setKind(R, t, k); toast(`Marked ${clock(t)} as ${MK[k]}`); paintCaps(); draftSoon(); }})));
+  }
+  // the lecturer saying it'll be on the exam: an Exam Hint, marked by itself (not twice within a minute)
+  const EXAM_RE = /\b(?:(?:will|is going to|might|could|may|gonna) (?:definitely |probably |likely |also )?(?:be |show up |come up |appear )?(?:on|in) (?:the |your |an? )?(?:exam|test|midterm|final|quiz)|(?:on|for) (?:the|your) (?:exam|test|midterm|final)\b|exam question|(?:you|you'll|you will) (?:need|have) to know (?:this|that|these)|make sure you (?:know|understand|remember) (?:this|that|these)|(?:will|would|could) be tested|(?:test|quiz|examine) you on (?:this|that|these)|important for (?:the|your) (?:exam|test|midterm|final))/i;
+  function hintScan(R, ps){
+    if (!R || !Array.isArray(ps)) return;
+    // a phrase split between two caption parts counts for the first of them
+    ps.forEach((p, i) => { const a = String(p.s || ""), b = String((ps[i + 1] || {}).s || "");
+      if (!(EXAM_RE.test(a) || (b && EXAM_RE.test(a + " " + b) && !EXAM_RE.test(b)))) return;
+      if ((R.marks || []).some(m => Math.abs(m - p.t) < 60000 && mkOf(R, m).startsWith("exam"))) return;
+      R.marks.push(p.t); setKind(R, p.t, "exam", true); });
+  }
   function release(){
     if (!REC) return;
     clearInterval(REC.tick); clearInterval(REC.segTimer); clearTimeout(REC.raf); clearTimeout(REC.capT);
@@ -5725,7 +5806,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (C0.state !== "ok" || C0.open === false || (now && now.split("/")[1].split(";")[0] !== String(R.blob.type || R.mime).split("/")[1].split(";")[0])) {
       toast("This recording can't be continued on this device. Save it, then record the rest as a new class."); return; }
     R.cont = {blob: R.blob, url: R.url, dur: R.dur, text: String(R.text || ""), by: R.by || "", tp: R.tp || [], tpLive: !!R.tpLive, segs: R.segs || [], at: (R.cutAt || []).concat(R.segAt || []),
-      marks: (R.marks || []).slice(), typed: (R.typed || []).slice(), turns: R.turns || {}, follow: R.follow || {}, draftId: R.draftId, captions: !!R.captions, cut: R.cut, cutEnd: R.cutEnd};
+      marks: (R.marks || []).slice(), mkind: Object.assign({}, R.mkind || {}), typed: (R.typed || []).slice(), turns: R.turns || {}, follow: R.follow || {}, draftId: R.draftId, captions: !!R.captions, cut: R.cut, cutEnd: R.cutEnd};
     ["text", "by", "tp", "tpLive", "tEnd", "stopping", "full", "lvl", "lvlHint", "zeroAt", "heardAny", "capStop", "capFail", "srFails", "capClash", "capNoTrack", "aiCaps", "capQ", "capPend", "capBusy", "capMiss", "capDone", "capAt", "capRec", "capIn", "err"].forEach(k => { delete R[k]; });
     await start();
     if (REC !== R) return;
@@ -5984,7 +6065,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const typedNote = RP ? RP.typedNote(Object.assign({}, R, {typed: typedAll(R)}), fid, R.cid, R.ln) : null, turns = turnsKept(R), follow = followKept(R);
     const f = normFile({id: fid, name: R.title, courseId: R.cid, folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), desc: `Recorded ${fmtShort(todayISO())}, ${clock(R.dur)} long.`,
       revs: rev ? [rev] : [], dur: Math.round(R.dur / 1000), ...(R.localCopy && !rev && !cloudRec ? {desc: `Recorded ${fmtShort(todayISO())}, ${clock(R.dur)} long. The recording was saved to the device it was made on.`} : {}), ...(cloudRec ? {cloud: cloudRec, url: cloudRec.url} : {}), tr: raw ? Object.assign({text: raw.slice(0, 200000), by: R.by || "typed", at: Date.now()}, tAt.length ? {tAt} : {}) : null,
-      lec: Object.assign({org: org.slice(0, 200000), sum: sum.slice(0, 20000), at: Date.now()}, R.marks && R.marks.length ? {marks: R.marks.slice(0, 200).map(Math.round)} : {}, keptAtt(typedNote, turns), Object.keys(turns).length ? {turns} : {}, Object.keys(follow).length ? {follow} : {}, R.free && R.counted ? {taste: true} : {})});
+      lec: Object.assign({org: org.slice(0, 200000), sum: sum.slice(0, 20000), at: Date.now()}, R.marks && R.marks.length ? {marks: R.marks.slice(0, 200).map(Math.round)} : {}, mkKept(R), dueKept(R), keptAtt(typedNote, turns), Object.keys(turns).length ? {turns} : {}, Object.keys(follow).length ? {follow} : {}, R.free && R.counted ? {taste: true} : {})});
     ui.courseTab = "lectures"; ui.courseTabFor = R.cid;
     applyChanges([{kind: "file", id: f.id, after: f}].concat(typedNote ? [{kind: "note", id: typedNote.id, after: typedNote}] : []), `Saved “${R.title}” to Classes`);
     if (R.url) URL.revokeObjectURL(R.url);
@@ -6020,7 +6101,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       if (p.e) cur.s = stop(cur.s);
       ended = p.e; last = p.t;
     });
-    return L.slice(-14).map(l => l.mark ? `<p class="lec-cl lec-cl-mark">★ ${clock(l.t)} <span class="mini">Marked</span></p>` : `<p class="lec-cl"><time>${clock(l.t)}</time><span>${esc(l.s)}</span></p>`).join("");
+    const kn = t => { const k = mkOf(REC, t), b = k.replace("*", ""); return MK[b] ? MK[b] + (k.endsWith("*") ? " (heard)" : "") : "Marked"; };
+    return L.slice(-14).map(l => l.mark ? `<p class="lec-cl lec-cl-mark${mkOf(REC, l.t) ? " k-" + mkOf(REC, l.t).replace("*", "") : ""}">★ ${clock(l.t)} <span class="mini">${esc(kn(l.t))}</span></p>` : `<p class="lec-cl"><time>${clock(l.t)}</time><span>${esc(l.s)}</span></p>`).join("");
   }
   function draw(){
     pill();
@@ -6092,7 +6174,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     }
     if (REC.view === "done") {
       const lf = state.files[REC.fileId], c = courseOf(REC.cid);
-      b.innerHTML = `<div class="lec-done"><span class="lec-ok" aria-hidden="true">✓</span><b>Saved</b><p class="mini">${lf ? `“${esc(lf.name)}” is in ${esc(c ? courseLabel(c) : "the course")}'s Classes.` : "Saved to Classes."}</p></div>${lf && window.SBLC ? SBLC.lectureHtml(lf.id) : ""}`;
+      b.innerHTML = `<div class="lec-done"><span class="lec-ok" aria-hidden="true">✓</span><b>Saved</b><p class="mini">${lf ? `“${esc(lf.name)}” is in ${esc(c ? courseLabel(c) : "the course")}'s Classes.` : "Saved to Classes."}</p></div>${lf ? heardHtml(lf) + momentsHtml(lf) : ""}${lf && window.SBLC ? SBLC.lectureHtml(lf.id) : ""}`;
       f.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button>${lf ? `<button type="button" class="btn primary" data-act="lec-view" data-id="${esc(REC.fileId)}">Review Notes</button>` : ""}`;
     }
   }
@@ -6196,6 +6278,46 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   const PAPER_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
   const NOTE_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v10l-6 6H4z"/><path d="M14 20v-6h6"/></svg>';
   const noteName = n => (String(n.text || "").split("\n").map(l => l.trim()).find(Boolean) || "Note").slice(0, 80);
+  /* Heard in Class: due dates the lecturer said out loud, each one tap from the plan. Rows already in the plan say so */
+  const dueSame = (f, x) => Object.values(state.tasks || {}).some(t => t && !t.deleted && (t.courseId || "") === (f.courseId || "") && t.due === x.due && (t.type === x.type || String(t.title || "").toLowerCase() === x.title.toLowerCase()));
+  function heardHtml(f){
+    const L = f.lec || {}, D = (Array.isArray(L.due) ? L.due : []).map((x, i) => Object.assign({i}, x)).filter(x => !x.off);
+    if (!D.length) return "";
+    const open = D.filter(x => !x.task && !(x.due && dueSame(f, x)));
+    const when = x => x.due ? fmtShort(x.due) + (x.time ? ", " + fmtTime(x.time) : "") : "No date heard";
+    return `<section class="lec-heard" aria-label="Heard in class"><div class="lec-sec-h"><h3>Heard in Class</h3><span class="mini">${open.length ? "Dates said out loud. Add them to your plan." : "All in your plan"}</span></div><ul>
+      ${D.map(x => { const inPlan = x.task || (x.due && dueSame(f, x));
+        return `<li${inPlan ? ' class="done"' : ""}><span class="lec-heard-d"><b>${esc(x.title)}</b><span class="mini">${esc(x.type)} · ${esc(when(x))}${x.t != null ? ` · said at ${clock(x.t)}` : ""}</span>${x.q ? `<q>${esc(x.q)}</q>` : ""}</span>
+        ${inPlan ? `<span class="lec-heard-ok">✓ In Plan</span>` : `<button type="button" class="btn small${x.due ? " primary" : ""}" data-act="lec-due-add" data-id="${esc(f.id)}" data-i="${x.i}">${x.due ? "Add" : "Pick a Date"}</button>`}</li>`; }).join("")}
+    </ul>${open.length ? `<div class="row-actions">${open.filter(x => x.due).length > 1 ? `<button type="button" class="btn small" data-act="lec-due-all" data-id="${esc(f.id)}">Add All</button>` : ""}<button type="button" class="link-btn" data-act="lec-due-off" data-id="${esc(f.id)}">Not Now</button></div>` : ""}</section>`;
+  }
+  function dueAdd(fid, idx, pick){
+    const f = state.files[fid]; if (!f || !f.lec || !Array.isArray(f.lec.due)) return;
+    const go = list => {
+      const D = clone(f.lec.due), ch = [];
+      list.forEach(([i, due]) => { const x = D[i]; if (!x || x.task || !isDate(due)) return;
+        const st = (() => { let s = addDays(due, -(SPAN[x.type] ?? 3)); if (s < todayISO()) s = todayISO(); return s > due ? due : s; })();
+        const t = newTask({title: x.title, type: x.type, courseId: f.courseId || "", due, time: x.time || "", start: st, hours: null, weight: null, priority: x.type === "Exam" ? "high" : "med", difficulty: "med", location: "", reading: "",
+          notes: `Heard in class${f.name ? " (" + f.name + ")" : ""}${x.t != null ? " at " + clock(x.t) : ""}${x.q ? `: “${x.q}”` : ""}`});
+        x.task = t.id; x.due = due; ch.push({kind: "task", id: t.id, after: t}); });
+      if (!ch.length) return;
+      ch.push({kind: "file", id: fid, after: Object.assign(clone(f), {updated: Date.now(), lec: Object.assign({}, f.lec, {due: D})})});
+      applyChanges(ch, ch.length === 2 ? `Added ${D[list[0][0]].title} to your plan` : `Added ${ch.length - 1} to your plan`);
+      if (dlg.open && dlg.querySelector(".lec-view")) drawLecture(fid, ""); else if (REC && REC.view === "done") draw();
+    };
+    if (pick) { const x = f.lec.due[idx]; askBox({title: x.title, input: {label: "Due date", type: "date", value: x.due || addDays(todayISO(), 7)}, yes: "Add to Plan"}).then(v => { if (v && isDate(v)) go([[idx, v]]); }); return; }
+    go(idx == null ? f.lec.due.map((x, i) => [i, x.due]).filter(([i, d]) => d && !dueSame(f, f.lec.due[i])) : [[idx, f.lec.due[idx].due]]);
+  }
+  /* Moments You Marked: the marks given a kind (or heard as exam hints), each with what was said, to play or explain */
+  const MK_IC = {exam: "★", confused: "?", task: "✓"};
+  function momentsHtml(f){
+    const M = (f.lec && Array.isArray(f.lec.mk) ? f.lec.mk : []).filter(m => MK[m.k]); if (!M.length) return "";
+    const order = ["exam", "confused", "task"], au = window.SBREPLAY && f.revs && f.revs.length;
+    return `<section class="lec-moments" aria-label="Moments you marked"><div class="lec-sec-h"><h3>Moments You Marked</h3>${M.some(m => m.k === "exam") ? `<span class="mini">Exam hints go into your study notes</span>` : ""}</div><ul>
+      ${M.slice().sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k) || a.t - b.t).map(m => `<li class="k-${m.k}"><span class="lec-mo-ic" aria-hidden="true">${MK_IC[m.k]}</span><span class="lec-mo-d"><b>${esc(MK[m.k])}</b><span class="mini">${clock(m.t)}${m.a ? " · heard, not tapped" : ""}</span>${m.q ? `<q>${esc(m.q)}</q>` : ""}</span>
+        <span class="lec-mo-b">${au ? `<button type="button" class="btn small" data-act="rp-at" data-id="${esc(f.id)}" data-t="${Math.round(m.t)}" aria-label="Play from ${clock(m.t)}">Play</button>` : ""}${m.k === "confused" && m.q && window.SBASK ? `<button type="button" class="btn small ai-btn" data-act="lec-mo-ex" data-id="${esc(f.id)}" data-t="${Math.round(m.t)}">Explain</button>` : ""}</span></li>`).join("")}
+    </ul></section>`;
+  }
   /* Your Notes from Class: what was written during the class (the slides written on, the notes page or typed notes), near the top
      of the saved class with a button to open each, not only in the list of Slides and Notes at the bottom */
   function mineHtml(f){
@@ -6269,6 +6391,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
             : CAPBUSY.has(fid) ? `<p class="lec-busy"><span class="ai-spin" aria-hidden="true"></span> Writing the summary…</p>`
             : `<p class="mini">${canSum ? (aiReady() ? "Not written yet." : "Set up AI (Settings, AI Features) for a summary of this class.") : raw ? "This class is too short to summarize." : rec ? "This class was saved without a transcript." : "This class has no text yet."}</p>${canSum && aiReady() ? `<div class="row-actions"><button type="button" class="btn small ai-btn" data-act="lec-make" data-id="${esc(fid)}" data-doc="sum">${AI_ICON} Write It Now</button></div>` : ""}`}</section>
         <div class="lec-files lec-one"><button type="button" class="lec-fopt" data-act="lec-doc" data-id="${esc(fid)}" data-doc="org">${DOC_SVG}<b>${rec ? "Transcript" : "Full Text"}</b><span class="mini">${rec ? (L.org ? "Everything that was said, organized into paragraphs and sections" : raw ? "Everything that was said" : "No transcript was saved") : raw ? "Everything read from the photos, slides or notes" : "No text was saved"}</span></button></div>
+        ${heardHtml(f)}
+        ${momentsHtml(f)}
         ${mineHtml(f)}
         ${window.SBREPLAY ? SBREPLAY.mainHtml(f) : ""}
         ${window.SBLC ? SBLC.lectureHtml(fid) : ""}
@@ -6631,9 +6755,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   hook("act", (act, el, id) => {
     switch (act) {
       case "lec-open": { const cid = el && el.dataset.course; if (dlg.open && !dlg.querySelector(".lec-body")) dlg.close(); setTimeout(() => el && el.dataset.go === "rec" ? open(cid) : lectureCapture(cid), 0); return true; }
-      case "lcap-rec": case "lcap-both": case "lcap-notes": case "lcap-back": case "lcap-page": case "lcap-slides": case "lcap-open": case "lcap-up": lcAct(act, id); return true;
+      case "lcap-rec": case "lcap-both": case "lcap-notes": case "lcap-back": case "lcap-page": case "lcap-slides": case "lcap-open": case "lcap-up": case "lcap-again": lcAct(act, id); return true;
       case "lec-view": if (dlg.open) dlg.close(); setTimeout(() => lectureSheet(id), 0); return true;
       case "lec-mine-note": { const n = state.notes[id]; if (n && n.doc && window.SBLNOTES) { if (dlg.open) dlg.close(); setTimeout(() => SBLNOTES.open({noteId: id}), 0); return true; } return lcAct2("lec-att-note", id); }
+      case "lec-due-add": { const f = state.files[id], i = Number(el.dataset.i), x = f && f.lec && (f.lec.due || [])[i]; if (x) dueAdd(id, i, !x.due); return true; }
+      case "lec-due-all": dueAdd(id, null); return true;
+      case "lec-due-off": { const f = state.files[id]; if (!f || !f.lec) return true; applyChanges([{kind: "file", id, after: Object.assign(clone(f), {updated: Date.now(), lec: Object.assign({}, f.lec, {due: (f.lec.due || []).map(x => x.task ? x : Object.assign({}, x, {off: 1}))})})}], "");
+        if (dlg.open && dlg.querySelector(".lec-view")) drawLecture(id, ""); else if (REC && REC.view === "done") draw(); return true; }
+      case "lec-mo-ex": { const f = state.files[id], m = f && ((f.lec || {}).mk || []).find(x => Math.round(x.t) === Number(el.dataset.t)); if (m && window.SBASK) SBASK.explain({text: m.q, courseId: f.courseId || "", source: "lecture"}); return true; }
       case "lec-mine-slides": if (state.files[id]) { if (dlg.open) dlg.close(); setTimeout(() => P.openReader(id, 1, {slides: true}), 0); } return true;
       case "lec-doc": drawLecture(id, el.dataset.doc || ""); { const b = dlg.querySelector(".lec-view"); if (b) b.scrollTop = 0; } return true;
       case "lec-make": remake(id, el.dataset.doc === "sum" ? "sum" : "org"); return true;
@@ -6921,6 +7050,25 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
 .lec-mine h3{margin:0 0 8px;font-size:.95rem}.lec-mine ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .lec-mine li{display:flex;align-items:center;gap:10px}.lec-mine li > svg{flex:none;color:var(--accent)}
 .lec-mine li > span{display:grid;flex:1;min-width:0}.lec-mine li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem}
+.lec-caps .lec-cl-mark.k-exam{color:#B26A00}.lec-caps .lec-cl-mark.k-confused{color:#8A4FD0}.lec-caps .lec-cl-mark.k-task{color:#1F8A5B}
+.lec-heard,.lec-moments{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.lec-heard{border-color:color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 4%,var(--surface))}
+.lec-sec-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}.lec-sec-h h3{margin:0;font-size:.95rem}
+.lec-heard ul,.lec-moments ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.lec-heard li,.lec-moments li{display:flex;align-items:flex-start;gap:10px}
+.lec-heard-d,.lec-mo-d{display:grid;gap:2px;flex:1;min-width:0}.lec-heard-d b,.lec-mo-d b{font-size:.9rem}
+.lec-heard q,.lec-moments q{display:block;font-size:.82rem;line-height:1.4;color:var(--muted);font-style:italic;quotes:"“" "”";overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.lec-heard li > .btn{flex:none;align-self:center}.lec-heard li.done .lec-heard-d{opacity:.7}
+.lec-heard-ok{flex:none;align-self:center;font-size:.8rem;font-weight:700;color:#1F8A5B}
+.lec-heard .row-actions{margin-top:10px;display:flex;align-items:center;gap:12px}
+.lec-mo-ic{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.85rem;color:#fff;background:var(--accent)}
+.lec-moments .k-exam .lec-mo-ic{background:#D98A00}.lec-moments .k-confused .lec-mo-ic{background:#8A4FD0}.lec-moments .k-task .lec-mo-ic{background:#1F8A5B}
+.lec-mo-b{flex:none;display:flex;gap:6px;align-self:center}
+.lcap-again{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;border-radius:14px;border:1.5px solid var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface));color:inherit;font:inherit;cursor:pointer;margin-bottom:12px}
+.lcap-again:hover{background:color-mix(in srgb,var(--accent) 13%,var(--surface))}
+.lcap-again .lcap-go{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff}
+.lcap-again > span:last-child{display:grid;gap:2px;min-width:0}.lcap-again b{font-size:.98rem}
+.lcap-or{margin:0 0 8px;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .lec-tips{display:grid;gap:6px;margin-top:6px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--ink) 4%,var(--surface))}
 .lec-tips p{margin:0}
 .lec-sls{display:grid;gap:6px;margin:2px 0 4px 30px}

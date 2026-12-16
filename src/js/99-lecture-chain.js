@@ -285,6 +285,9 @@ function sumNote(f){
   const text = [String(L.title || "").trim() || f.name, linkLine(f), "", String(L.sum || "").replace(/^#{1,4}\s+/gm, "").trim()].join("\n");
   return text.length > 8000 ? text.slice(0, 7990).replace(/\s\S*$/, "") + " …" : text;
 }
+// the moments the student marked as exam hints (or the lecturer was heard flagging): stressed in the notes as likely exam material
+const hintsLine = f => { const H = ((f.lec && Array.isArray(f.lec.mk)) ? f.lec.mk : []).filter(m => m && m.k === "exam" && String(m.q || "").trim()).slice(0, 12);
+  return H.length ? `\n\nThe lecturer flagged these moments as likely exam material. Make sure the notes cover each one clearly and say it may be on the exam:\n${H.map(m => "- " + String(m.q).trim()).join("\n")}` : ""; };
 async function makeNotes(fid){
   const f = lecOf(fid); if (!f) return;
   if (locked() && !tasted(f)) { proWhy("Study notes from your classes are part of Studyboard Pro, with Capture This Class: record a class, or add photos or slides, then get notes, cards and exam prep from it."); return; }
@@ -300,7 +303,7 @@ async function makeNotes(fid){
     let ctx = ""; try { ctx = window.SBLEC && SBLEC.ctx ? await SBLEC.ctx(f) : ""; } catch (e) { ctx = ""; }
     const c = courseOf(f.courseId);
     const r = await aiCall({task: "summary", tool: "capture", maxTokens: 6000, temperature: 0.3, timeout: 150000, schema: NOTE_SCHEMA, system: NOTE_SYS,
-      parts: [{text: `Course: ${c ? c.name : "not given"}. Lecture: ${f.name}, held on ${parse(lecDate(f)).toLocaleDateString("en-US", {weekday: "long"})} ${lecDate(f)}.\nTranscript:\n${raw.slice(0, 180000)}${ctx ? `\n\nSlides and notes for this lecture:\n${ctx.slice(0, 40000)}` : ""}`}]});
+      parts: [{text: `Course: ${c ? c.name : "not given"}. Lecture: ${f.name}, held on ${parse(lecDate(f)).toLocaleDateString("en-US", {weekday: "long"})} ${lecDate(f)}.\nTranscript:\n${raw.slice(0, 180000)}${ctx ? `\n\nSlides and notes for this lecture:\n${ctx.slice(0, 40000)}` : ""}${hintsLine(f)}`}]});
     d = r && r.data;
   } catch (e) { err = e; }
   delete BUSY["n" + fid];

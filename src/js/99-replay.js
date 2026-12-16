@@ -863,7 +863,9 @@ var SBREPLAY = null;
   // Under the Transcript and Summary buttons: the ★ marks, to play from each
   function mainHtml(f){
     if (!hasAudio(f)) return "";
-    const marks = ((f.lec && Array.isArray(f.lec.marks)) ? f.lec.marks : []).filter(t => Number.isFinite(Number(t)) && t >= 0).slice(0, 60);
+    // a mark with a kind (Exam Hint, Confusing, Assignment) is under Moments You Marked instead, with what was said
+    const kinded = new Set(((f.lec && Array.isArray(f.lec.mk)) ? f.lec.mk : []).map(m => Math.round(m.t)));
+    const marks = ((f.lec && Array.isArray(f.lec.marks)) ? f.lec.marks : []).filter(t => Number.isFinite(Number(t)) && t >= 0 && !kinded.has(Math.round(t))).slice(0, 60);
     const X = timeline(f);
     return `${marks.length ? `<div class="rp-marks" data-rp-f="${esc(f.id)}"><span class="mini">Your marks</span>${marks.map(t => `<button type="button" class="rp-chip" data-act="rp-at" data-id="${esc(f.id)}" data-t="${Math.round(t)}" data-rp-t="${Math.round(t)}" aria-label="Play from your mark at ${clock(t)}">★ ${clock(t)}</button>`).join("")}</div>` : ""}
       ${X && X.est && durOf(f) ? `<p class="mini rp-est">This lecture was saved before times were kept, so its times are estimated from the transcript's length.</p>` : ""}`;
