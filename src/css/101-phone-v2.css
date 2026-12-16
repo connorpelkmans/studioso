@@ -73,6 +73,10 @@
   nav.tabs.ph-seatcut .in :is(.ph-nl,.ph-nr)[aria-current="page"]::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:0;background:var(--spine-hi);pointer-events:none}
   nav.tabs.ph-seatcut .in .ph-nl[aria-current="page"]::before{-webkit-mask:var(--ph-selm-l) 0 0/100% 100% no-repeat;mask:var(--ph-selm-l) 0 0/100% 100% no-repeat}
   nav.tabs.ph-seatcut .in .ph-nr[aria-current="page"]::before{-webkit-mask:var(--ph-selm-r) 0 0/100% 100% no-repeat;mask:var(--ph-selm-r) 0 0/100% 100% no-repeat}
+  /* light bars (data-spine-light): the selected tab is a white wash, not --spine-hi; beside the seat that wash is the cut-out layer
+     (the button's own full-size wash, and the dark side marker the light bars give ::before on a desktop, would show instead) */
+  :root[data-spine-light] nav.tabs.ph-seatcut .in :is(.ph-nl,.ph-nr)[aria-current="page"],:root[data-spine-light] nav.tabs .in [data-tab="companion"][aria-current="page"]{background:transparent!important}
+  :root[data-spine-light] nav.tabs.ph-seatcut .in :is(.ph-nl,.ph-nr)[aria-current="page"]::before{background:rgba(255,255,255,.4)}
   nav.tabs .in [data-tab="companion"][aria-current="page"]::after{box-shadow:0 0 0 4px var(--accent-band,var(--accent)),0 0 0 7px color-mix(in srgb,var(--spine-bg,var(--spine)) 94%,transparent),0 8px 18px rgba(8,20,50,.28)}
   body.cp-docked nav.tabs .in [data-tab="companion"] svg{visibility:hidden}
   /* The Add button */
