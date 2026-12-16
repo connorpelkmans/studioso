@@ -127712,14 +127712,24 @@ const MOCK = (() => {
   const COUNTS = [10, 20, 30, 40];
   const low = s => String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   // "60 questions, 2 hours" / "40 MCQ in 90 min" / "1.5 hr": the count (snapped to what the app offers) and the minutes, or null each
-  function parseFormat(text){
+  // the real exam's question count and minutes, as the student typed them
+  function realOf(text){
     const t = String(text || "").toLowerCase();
     const q = /(\d{1,3})\s*(?:questions?|qs\b|items?|mcqs?|multiple[- ]choice)/.exec(t), h = /(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h\b)/.exec(t), m = /(\d{1,3})\s*(?:minutes?|mins?|m\b)/.exec(t);
-    let minutes = (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0);
-    minutes = minutes >= 5 && minutes <= 300 ? Math.round(minutes) : null;
-    const asked = q ? Number(q[1]) : null, n = asked ? COUNTS.reduce((a, c) => Math.abs(c - asked) < Math.abs(a - asked) ? c : a, COUNTS[0]) : null;
+    const mins = (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0);
+    return {asked: q ? Number(q[1]) : null, minutes: mins >= 5 && mins <= 300 ? Math.round(mins) : null};
+  }
+  // the time for a paper of n questions: the real exam's time, or its share when the real exam has more questions (a paper of 20
+  // for a real exam of 4 long problems in 85 minutes keeps the 85, not 4 times it); a minute and a half a question when unknown
+  function minutesFor(n, text){
+    const r = realOf(text);
+    if (!r.minutes) return defaultMinutes(n);
+    return r.asked && r.asked > n ? Math.max(5, Math.round(r.minutes * n / r.asked / 5) * 5) : r.minutes;
+  }
+  function parseFormat(text){
+    const r = realOf(text), asked = r.asked, n = asked ? COUNTS.reduce((a, c) => Math.abs(c - asked) < Math.abs(a - asked) ? c : a, COUNTS[0]) : null;
     // a paper shorter than the real one gets its share of the real time
-    if (minutes && asked && n && asked > n) minutes = Math.max(5, Math.round(minutes * n / asked / 5) * 5);
+    const minutes = r.minutes ? minutesFor(n || 0, text) : null;
     return {n, minutes, asked};
   }
   const defaultMinutes = n => Math.max(10, Math.round(n * 1.5 / 5) * 5);
@@ -127745,9 +127755,45 @@ const MOCK = (() => {
     const list = Object.values(by).map(b => Object.assign(b, {pct: Math.round(b.right / b.total * 100)})).sort((a, b) => a.pct - b.pct || b.total - a.total);
     return {right, total: qs.length, pct: qs.length ? Math.round(right / qs.length * 100) : 0, byTopic: list};
   }
+  /* A past exam's questions must not come back in the mock (the student has seen them): its long word runs, and its distinctive
+     numbers (8.64, 4.05, 1250: data a question would be built on), less those the course material also has (constants, a formula's
+     coefficients). A question repeating 7 words in a row of it, or one of those numbers with 3 or more significant figures, or two
+     of them, is reused. */
+  const RUN = 7;
+  const words = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const nums = t => (String(t || "").replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) || []).map(x => x.includes(".") ? x.replace(/0+$/, "").replace(/\.$/, "") : x.replace(/^0+(?=\d)/, ""));
+  const sig = x => x.replace(".", "").replace(/^0+/, "").length;
+  // worth noticing: a decimal with 2 or more significant figures (not 0.5), or a whole number of 100 or more that isn't a year or round
+  const distinct = x => x.includes(".") ? sig(x) >= 2 : Number(x) >= 100 && !(Number(x) >= 1800 && Number(x) <= 2099) && Number(x) % 50 !== 0;
+  function reuseIndex(pastText, materialText){
+    const w = words(pastText); if (w.length < RUN) return null;
+    const runs = new Set(); for (let i = 0; i + RUN <= w.length; i++) runs.add(w.slice(i, i + RUN).join(" "));
+    const own = new Set(nums(materialText)), data = new Set(nums(pastText).filter(x => distinct(x) && !own.has(x)));
+    return {runs, data};
+  }
+  function reused(q, idx){
+    if (!idx || !q) return false;
+    const text = [q.stem, q.answer].concat(q.options || []).join(" \n ");
+    const w = words(text);
+    for (let i = 0; i + RUN <= w.length; i++) if (idx.runs.has(w.slice(i, i + RUN).join(" "))) return true;
+    const hit = [...new Set(nums(text))].filter(x => idx.data.has(x));
+    return hit.length >= 2 || hit.some(x => sig(x) >= 3);
+  }
+  // A budget shared among pieces of these lengths: each gets the same share, a piece shorter than its share keeps all of itself, and
+  // what it doesn't use goes to the others (so a long first file can't starve the topics after it)
+  function share(lens, cap){
+    const out = lens.map(() => 0); let left = cap, open = lens.map((_, i) => i).filter(i => lens[i] > 0);
+    while (open.length && left > 0) {
+      const each = Math.floor(left / open.length); if (each <= 0) break;
+      const done = open.filter(i => lens[i] - out[i] <= each);
+      if (!done.length) { open.forEach(i => { out[i] += each; }); left -= each * open.length; break; }
+      done.forEach(i => { left -= lens[i] - out[i]; out[i] = lens[i]; }); open = open.filter(i => !done.includes(i));
+    }
+    return out;
+  }
   const clock = secs => { secs = Math.max(0, Math.round(secs)); const h = Math.floor(secs / 3600), m = Math.floor(secs % 3600 / 60), s = secs % 60; return (h ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + String(s).padStart(2, "0"); };
   const spent = secs => { const m = Math.max(1, Math.round(secs / 60)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`; };
-  return {COUNTS, parseFormat, defaultMinutes, topicOf, isRight, score, clock, spent};
+  return {COUNTS, parseFormat, minutesFor, share, defaultMinutes, topicOf, isRight, score, reuseIndex, reused, clock, spent};
 })();
 /*MOCK-END*/
 
@@ -127783,37 +127829,52 @@ const lastOf = ex => { const m = ex && ex.mock; if (!m || !m.quizId) return null
 
 /* the material: what's linked to the exam's topics, under each topic's name; the whole course when nothing is linked */
 async function material(ex){
-  const out = []; let size = 0, items = 0; const CAP = 70000, unread = [];
-  const put = (head, text) => { text = String(text || "").trim(); if (!text || size > CAP) return; const t = text.slice(0, CAP - size); out.push(head ? `${head}\n${t}` : t); size += t.length; items++; };
+  const CAP = 70000, READ = 40000, unread = [], seen = new Set(), pieces = [];
   const deckText = (d, ids) => d.cards.filter(c => !c.draft && (!ids || ids.has(c.id))).slice(0, 120).map(c => `${clip(c.img ? "(a labelled part of a picture)" : c.front, 300)} => ${clip(c.back, 500)}`).join("\n");
+  const noteText = n => String(n.text || "").replace(/\[\[|\]\]/g, "");
+  // each linked deck, note and file once (one linked to two topics goes under the first), read in full up to READ
   for (const t of topicsOf(ex)) {
-    const bits = [];
     for (const l of (t.links || [])) {
-      if (l.k === "deck" && state.decks[l.id]) bits.push(`Flashcards (${state.decks[l.id].name}):\n` + deckText(state.decks[l.id], l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null));
-      else if (l.k === "note" && state.notes[l.id] && !state.notes[l.id].archived) bits.push("Note:\n" + String(state.notes[l.id].text || "").replace(/\[\[|\]\]/g, "").slice(0, 6000));
-      else if (l.k === "file" && state.files[l.id]) { let tx = ""; try { tx = window.SBFILETEXT ? await SBFILETEXT(l.id, 9000) : ""; } catch (e) {} if (tx && tx.trim()) bits.push(`File (${state.files[l.id].name}):\n` + tx.slice(0, 9000)); else unread.push(state.files[l.id].name); }
+      const key = l.k + ":" + l.id + (l.k === "deck" && l.cardIds && l.cardIds.length ? ":" + l.cardIds.join(",") : ""); if (seen.has(key)) continue; seen.add(key);
+      if (l.k === "deck" && state.decks[l.id]) pieces.push({topic: t.name, head: `Flashcards (${state.decks[l.id].name}):`, text: deckText(state.decks[l.id], l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null)});
+      else if (l.k === "note" && state.notes[l.id] && !state.notes[l.id].archived) pieces.push({topic: t.name, head: "Note:", text: noteText(state.notes[l.id])});
+      else if (l.k === "file" && state.files[l.id]) { let tx = ""; try { tx = window.SBFILETEXT ? await SBFILETEXT(l.id, READ) : ""; } catch (e) {} if (tx && tx.trim()) pieces.push({topic: t.name, head: `File (${state.files[l.id].name}):`, text: tx}); else unread.push(state.files[l.id].name); }
     }
-    if (bits.length) put(`## Topic: ${t.name}`, bits.join("\n\n"));
   }
   let whole = false;
-  if (size < 400 && ex.courseId) {
+  if (pieces.reduce((n, p) => n + p.text.trim().length, 0) < 400 && ex.courseId) {
     whole = true;
-    notesArr().filter(n => n.courseId === ex.courseId && !n.archived && String(n.text || "").trim()).forEach(n => put("## Course note", String(n.text).replace(/\[\[|\]\]/g, "").slice(0, 6000)));
-    decksArr().filter(d => d.courseId === ex.courseId && d.cards.length).forEach(d => put(`## Course flashcards (${d.name})`, deckText(d, null)));
+    notesArr().filter(n => n.courseId === ex.courseId && !n.archived && noteText(n).trim()).forEach(n => pieces.push({topic: "", head: "## Course note", text: noteText(n)}));
+    decksArr().filter(d => d.courseId === ex.courseId && d.cards.length).forEach(d => pieces.push({topic: "", head: `## Course flashcards (${d.name})`, text: deckText(d, null)}));
   }
-  return {text: out.join("\n\n"), size, items, whole, unread};
+  // the budget shared fairly: short pieces whole, the rest split evenly among the long ones (no piece starves the topics after it)
+  const keep = MOCK.share(pieces.map(p => p.text.trim().length), CAP), out = [], byTopic = new Map(); let size = 0, items = 0;
+  pieces.forEach((p, i) => { const t = p.text.trim().slice(0, keep[i]); if (!t) return; size += t.length; items++;
+    if (!p.topic) { out.push(`${p.head}\n${t}`); return; }
+    if (!byTopic.has(p.topic)) { byTopic.set(p.topic, []); out.push(byTopic.get(p.topic)); } byTopic.get(p.topic).push(`${p.head}\n${t}`); });
+  return {text: out.map(x => Array.isArray(x) ? `## Topic: ${[...byTopic].find(e => e[1] === x)[0]}\n${x.join("\n\n")}` : x).join("\n\n"), size, items, whole, unread};
 }
 
-const SYSTEM = `You write a realistic mock exam for a student, from their own course material, to sit under exam conditions.
+const SYSTEM = `You write a realistic mock exam for a student, from their own course material, to sit under exam conditions. Its job is to prepare them for the real exam: test what the real exam will test, the way it will test it, at its difficulty.
 
-The paper:
-- Write exactly the number of questions asked for, spread across the listed topics, with more on the topics marked "shaky". Each question's "topic" must be exactly one of the listed topic names.
-- Question types you may use: 'single' (one best answer, usually 4 options), 'multiple' (select all that apply: 5 or 6 options, 2 or more correct; the app itself shows "Select all that apply", so never write that in the stem), 'truefalse' (options exactly ['True','False']) and 'short' (a typed answer of a few words or one sentence, in 'answer'). 'correct' holds zero-based option indexes; in rationales and notes, name an option by what it says, never by its index, number or letter. A question that would be a long written answer or a full calculation in the real exam becomes a 'short' question on its key result or its key point.
-- Exam difficulty, not revision difficulty: most questions should need applying or connecting ideas, not just recalling a definition. Wrong options must be plausible mistakes a student would really make.
-- Every question gets a 'rationale' (why the answer is right, and the idea being tested) and 'optionNotes' with one short note per option. Leave 'hint' empty: this is an exam.
-- Ground every question in the course material: never test a fact that is not in it, and restate rather than copy its sentences.
+Plan the paper first (in "blueprint", a few lines the student never sees):
+- List the skills this exam will examine: what a student must be able to DO with each topic's material (compute, derive, apply a model to a new case, interpret data, compare, explain why, identify and give significance), not just what the material says. Work through problems, worked examples, formulas and anything marked as on the exam come first.
+- Share out the questions: by how much each topic carries on the past exam when one is given, else evenly; then more on the topics marked "shaky". Each question's "topic" must be exactly one of the listed topic names.
+- Decide the kind of paper. If the material is quantitative (formulas, derivations, calculations, worked problems) or the past exam is mostly problems to work out, at least half the questions must be worked problems: several steps to a single final answer (a number with its unit, an expression, a configuration). Whatever the subject, at most a quarter of the questions may be pure recall of a definition, date or fact. The rest apply ideas to new cases, connect two ideas, or explain why.
 
-A past exam, when one is given, is an example of FORMAT ONLY: copy how its questions are worded and laid out, its mix of question types, how long the stems are, how it gives data, and how hard it is, as closely as the question types above allow. Do NOT reuse or lightly reword any of its questions, and do not test content that appears only in the past exam and not in the course material. In "format", describe that format in 3 to 6 plain sentences (question types and their mix, stem style and length, how numbers or cases are given, difficulty, any section structure), so another paper can follow it later without seeing the file. With no past exam and no format notes, leave "format" empty.
+Writing the questions:
+- Question types: 'single' (one best answer, usually 4 options), 'multiple' (select all that apply: 5 or 6 options, 2 or more correct; the app itself shows "Select all that apply", so never write that in the stem), 'truefalse' (options exactly ['True','False']) and 'short' (a typed answer, in 'answer'). 'correct' holds zero-based option indexes; in rationales and notes, name an option by what it says, never by its index, number or letter.
+- A worked problem is a 'short' question: give every value needed, say what form the answer takes (units, decimal places or significant figures, exact or simplified), and put the final answer alone in 'answer' (the working goes in the rationale). Or a 'single' question whose wrong options are the results of real slips (a sign, a unit conversion, a missed step, the wrong formula).
+- A multi-part problem from the real exam becomes several questions on one scenario: restate the scenario briefly in each stem, so each stands alone, and never let one question give away another's answer.
+- "True, false or uncertain, and explain", "identify and give the significance" and short written answers are 'short' questions whose 'answer' is the key point a marker looks for, in one or two sentences.
+- Use new cases, numbers, functions, compounds and examples. Never reuse the material's own worked examples with the same numbers, and never put the material's own sentence in the correct option (it gives the answer away).
+- Wrong options must be plausible mistakes a student would really make. No question's stem may contain or hint at its own answer or another question's answer.
+- Every question gets a 'rationale' (why the answer is right, the working for a problem, and the idea being tested) and 'optionNotes' with one short note per option. Leave 'hint' empty: this is an exam.
+
+The material is the student's own, and it can be wrong:
+- Test only what the material covers, but mark against the facts of the subject. Where the student's notes or cards get something wrong (a definition reversed, a wrong date, two terms swapped), the answer key follows the correct fact, the rationale says plainly what the notes say and why that's a mistake, and that misconception is worth a question, because the real exam will catch it.
+
+A past exam, when one is given, is the model for FORMAT and WEIGHT ONLY: follow how its questions are worded and laid out, its mix of question kinds, how much each topic carries, how long the stems are, how it gives data, and how hard it is, as closely as the question types above allow. Do NOT reuse any of its questions, scenarios, data, numbers, functions, compounds or examples, reworded or not: the student has seen them. Do not test content that appears only in the past exam and not in the course material. In "format", describe that format in 3 to 6 plain sentences (question kinds and their mix, how much each topic carries, stem style and length, how numbers or cases are given, difficulty, any section structure), so another paper can follow it later without seeing the file. With no past exam and no format notes, leave "format" empty.
 
 Write in the language of the material. Plain text only (no markdown or HTML). Simple maths and chemistry directly (x², H₂O, →); anything harder in LaTeX between single dollar signs. Return JSON only.`;
 
@@ -127836,7 +127897,7 @@ function open(exId){
   sheetDrop("mock");
   const c = courseOf(ex.courseId), P = ex.prep || {}, fmt = MOCK.parseFormat(P.styleText), topics = topicsOf(ex);
   const S = {n: fmt.n || 20, minutes: 0, past: null, pastUrl: "", busy: false, ac: null, dropped: false, style: styles()[ex.courseId || "none"] || null};
-  S.minutes = fmt.minutes || MOCK.defaultMinutes(S.n);
+  S.minutes = MOCK.minutesFor(S.n, P.styleText);
   const fmtLine = [((P.style || []).map(k => ({mc: "Multiple Choice", short: "Short Answer", calc: "Calculation", essay: "Essay", practical: "Practical"})[k]).filter(Boolean).join(", ")), P.styleText].filter(Boolean).join(" · ");
   openSheet(`<form class="sheet ai-sheet mock-setup">${head("Mock Exam")}
     <div class="sheet-body" id="mkBody">
@@ -127870,7 +127931,9 @@ function open(exId){
   drawPast();
   $("#mkPast").addEventListener("click", e => { const b = e.target.closest("[data-mk]"); if (!b) return; if (b.dataset.mk === "pick") $("#mkFile").click(); else if (b.dataset.mk === "rm") { S.past = null; drawPast(); } else if (b.dataset.mk === "forget") { S.style = null; saveStyle(ex.courseId, null); drawPast(); } });
   $("#mkFile").addEventListener("change", async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; plain(); status.textContent = ""; try { const src = await aiSourceFromFile(f); if (aiSourceBytes(src) > AI_LIMIT_BYTES) throw aiErr("big", "That file is too big to send. Try a PDF of just the exam."); S.past = src; drawPast(); } catch (er) { fail(er.message || "Couldn't read that file."); } });
-  form.querySelectorAll("[data-mk-n]").forEach(b => b.addEventListener("click", () => { const was = S.n; S.n = Number(b.dataset.mkN); form.querySelectorAll("[data-mk-n]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); const mi = $("#mkMin"), cur = Number(mi.value) || 0; mi.value = String(Math.max(5, Math.round((cur > 0 ? cur * S.n / was : MOCK.defaultMinutes(S.n)) / 5) * 5)); }));
+  form.querySelectorAll("[data-mk-n]").forEach(b => b.addEventListener("click", () => { const was = S.n; S.n = Number(b.dataset.mkN); form.querySelectorAll("[data-mk-n]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); const mi = $("#mkMin"), cur = Number(mi.value) || 0; mi.value = String(!S.minSet && P.styleText ? MOCK.minutesFor(S.n, P.styleText) : Math.max(5, Math.round((cur > 0 ? cur * S.n / was : MOCK.defaultMinutes(S.n)) / 5) * 5)); }));
+  // a time the student types is theirs: a different number of questions then scales it, instead of going back to the real exam's
+  $("#mkMin").addEventListener("input", () => { S.minSet = true; });
   const again = $("#mkAgain"); if (again) again.addEventListener("click", () => { const L = lastOf(ex); if (!L) return; sheetDrop("mock"); sit({exId, deckId: L.d.id, quizId: L.qz.id, qs: L.qz.questions, ans: {}, start: Date.now(), minutes: (L.qz.mock && L.qz.mock.minutes) || L.m.minutes || MOCK.defaultMinutes(L.qz.questions.length)}); });
 
   $("#mkGo").addEventListener("click", async () => {
@@ -127891,11 +127954,15 @@ function open(exId){
       else if (S.style && S.style.notes) parts.push({text: `FORMAT TO FOLLOW (from a past exam in this course, "${S.style.name}"):\n${S.style.notes}`});
       parts.push({text: `Course: ${c ? c.name : "not given"}. Exam: ${ex.title}.${fmtLine ? ` The student describes the real exam as: ${fmtLine}.` : ""}\nTopics: ${tl}.\n\nWrite a mock exam of exactly ${S.n} questions for ${minutes} minutes.`});
       status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Writing ${S.n} questions${S.past || S.style ? " in your past exam's style" : ""}…`;
-      const schema = Object.assign({}, QUIZ_SCHEMA, {properties: Object.assign({}, QUIZ_SCHEMA.properties, {format: {type: "STRING", description: "The past exam's format in 3 to 6 sentences, or empty"}})});
+      const schema = Object.assign({}, QUIZ_SCHEMA, {properties: Object.assign({blueprint: null}, QUIZ_SCHEMA.properties, {blueprint: {type: "STRING", description: "The plan: the skills examined, questions per topic, and the kind of paper, in a few lines"}, format: {type: "STRING", description: "The past exam's format in 3 to 6 sentences, or empty"}})});
       const r = await aiRetry(() => aiCall({task: "quiz", tool: "exam", item: ex.id, itemDue: ex.due, maxTokens: 32000, temperature: 0.5, schema, system: SYSTEM, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts}));
       S.busy = false; if (S.dropped) return;
       const copy = aiCopyIndex([mat.text].concat(S.past && S.past.part && typeof S.past.part.text === "string" ? [S.past.part.text] : []));
-      const qs = aiGateQuestions(aiCleanQuestions((r.data || {}).questions).filter(q => q.type !== "order").map(q => Object.assign(q, {hint: ""})), {max: S.n, copy}).questions;
+      // the past exam's own questions, data and numbers don't come back (the student has seen them): its text, read here for a PDF
+      let pastText = S.past && S.past.part && typeof S.past.part.text === "string" ? S.past.part.text : "";
+      if (S.past && !pastText && S.past.pdfBytes) { try { pastText = await aiPdfText(S.past.pdfBytes); } catch (e) {} }
+      const reuse = pastText ? MOCK.reuseIndex(pastText, mat.text) : null;
+      const qs = aiGateQuestions(aiCleanQuestions((r.data || {}).questions).filter(q => q.type !== "order" && !MOCK.reused(q, reuse)).map(q => Object.assign(q, {hint: ""})), {max: S.n, copy}).questions;
       if (qs.length < Math.min(5, S.n)) throw aiErr("empty", "Couldn't write a full paper from that material. Try again, or link more notes to the exam's topics.");
       const fmtNotes = String((r.data || {}).format || "").trim().slice(0, 1500);
       if (S.past && fmtNotes) saveStyle(ex.courseId, {name: S.past.name, notes: fmtNotes, at: Date.now()});

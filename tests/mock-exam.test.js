@@ -37,4 +37,25 @@ eq(X.score([], {}, topics).pct, 0, "an empty paper scores 0");
 
 eq([X.clock(0), X.clock(65), X.clock(3600), X.clock(5400 + 9), X.clock(-4)], ["0:00", "1:05", "1:00:00", "1:30:09", "0:00"], "the clock");
 eq([X.spent(20), X.spent(1500), X.spent(4500)], ["1 min", "25 min", "1h 15m"], "time used");
+
+// the time limit follows the real exam: its own length, or its share when the mock has fewer questions than the real one
+eq([X.minutesFor(20, "4 questions, 85 minutes"), X.minutesFor(10, "4 questions, 85 minutes")], [85, 85], "a short paper of long problems keeps the real 85 minutes");
+eq(X.minutesFor(40, "60 questions, 2 hours"), 80, "a smaller mock gets its share of the real time");
+eq(X.minutesFor(20, "1.5 hr"), 90, "only a time: that time");
+eq(X.minutesFor(20, ""), 30, "nothing to read: the default");
+eq(X.parseFormat("4 questions, 85 minutes"), {n: 10, minutes: 85, asked: 4}, "the real count and time");
+
+// a fair share of the material budget
+eq(X.share([100, 200], 70000), [100, 200], "everything fits: all of it");
+eq(X.share([50000, 50000, 10], 70000), [34995, 34995, 10], "a short piece whole, the long ones split the rest");
+eq(X.share([90000, 1000, 1000, 1000], 70000), [67000, 1000, 1000, 1000], "a long first file can't starve the rest");
+eq(X.share([], 100), [], "nothing to share");
+
+// questions reused from the past exam
+const idx = X.reuseIndex("Q5 The ionization energy of a Li 2s electron is 8.64 x 10-19 J. Use h = 6.626 x 10-34. An electron moves at 4.0 x 10^6 m/s through the field of a charged plate.", "Planck constant h = 6.626 x 10-34 J s.");
+ok(X.reused({stem: "A 2s electron in Li needs 8.64 x 10^-19 J to remove."}, idx), "a number with 3 figures from the past exam");
+ok(!X.reused({stem: "Using h = 6.626 x 10^-34 J s, find the energy of a 500 nm photon"}, idx), "a constant from the material is fine");
+ok(X.reused({stem: "Why? An electron moves at 4.0 x 10^6 m/s through the field of a charged plate."}, idx), "a 7-word run from the past exam");
+ok(!X.reused({stem: "An electron is accelerated through a potential of 150 V. Find its speed."}, idx), "a new problem passes");
+ok(!X.reused({stem: "x"}, X.reuseIndex("", "")), "no past exam: nothing is reused");
 console.log(`mock-exam.test.js: ${n} checks passed`);
