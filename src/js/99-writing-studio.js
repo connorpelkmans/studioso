@@ -3608,7 +3608,7 @@ svg.ws-zic{display:block;flex:none}
 .ws-stg.is-done .ws-stg-i{background:color-mix(in srgb,#2E8A52 16%,var(--surface));border-color:color-mix(in srgb,#2E8A52 70%,var(--line))}
 .ws-stg.is-now button{color:var(--ink);background:color-mix(in srgb,var(--accent,#2F6FE4) 12%,var(--surface));border-color:color-mix(in srgb,var(--accent,#2F6FE4) 45%,var(--line))}
 .ws-stg.is-now .ws-stg-i{background:var(--accent,#2F6FE4);border-color:var(--accent,#2F6FE4);color:var(--surface)}
-.ws-stg.is-here button{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
+.ws-stg.is-here button{color:var(--ink)}
 .ws-stg-line{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:.84rem;color:var(--muted);min-width:0}
 .ws-stg-line>b{color:var(--ink)}
 .ws-stg-line>b::after{content:":"}
