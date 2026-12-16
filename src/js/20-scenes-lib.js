@@ -7076,7 +7076,7 @@ SCENES.ruins = function (W, H, dk, rnd) {
   add(mid, 'b', ph ? hl : hr, dk ? '#25336E' : '#8FB4E0');
   var V = {}; if (ph) m5_village(V, W * 0.5, W + 40, hz - H * 0.11, hz + 3, -1, rnd, dk, ph, W); else m5_village(V, -40, W * 0.33, hz - H * 0.17, hz + 3, 1, rnd, dk, ph, W);
   add(refl, 'a', V.cliff, dk ? '#2A3466' : '#E9CFA4'); add(refl, 'b', V.strata, dk ? '#232C5A' : '#D9B888');
-  add(refl, 'c', V.white, dk ? '#E4E8F6' : '#FFFFFF'); add(refl, 'd', V.side, dk ? 'rgba(40,50,120,0.3)' : 'rgba(110,150,210,0.22)');
+  add(refl, 'c', V.white, dk ? '#8F97BC' : '#FFFFFF'); add(refl, 'd', V.side, dk ? 'rgba(40,50,120,0.3)' : 'rgba(110,150,210,0.22)');
   add(refl, 'e', V.dome, dk ? '#3A66D0' : '#2A6BD2'); add(refl, 'f', V.blue, dk ? '#2E56B8' : '#2A68CC'); add(refl, 'g', V.pink, dk ? '#C860A0' : '#F2559E'); add(refl, 'h', V.glass, dk ? '#FFD27A' : '#A9D4F4');
   stk(refl, 's', V.bell, dk ? '#F2C45A' : '#E3A928', 4 * V.u);
   var M = V.mill; add(refl, 'c', rect(M[0] - M[2] * 0.45, M[1] - M[2] * 1.6, M[2] * 0.9, M[2] * 1.6 + 2) + poly([[M[0] - M[2] * 0.55, M[1] - M[2] * 1.6], [M[0], M[1] - M[2] * 2.15], [M[0] + M[2] * 0.55, M[1] - M[2] * 1.6]]));
@@ -7096,7 +7096,7 @@ SCENES.ruins = function (W, H, dk, rnd) {
   (ph ? [[0.95, 1.25], [0.87, 0.85]] : [[0.545, 1.25], [0.565, 0.95], [0.985, 1.35]]).forEach(function (q) { var x = W * q[0]; cy += m5_cypress(x, hillY(x) + 6, ch * 1.05 * q[1], ch * 0.2 * q[1]); cyx.push([x, ch * 0.13 * q[1] + 6]); });
   add(mid, 'e', cy, dk ? '#1A2444' : '#3F8A58');
   var dr = '', de = ''; (ph ? [[0.62, 0.55, 1]] : [[0.5, 1, 0]]).forEach(function (q) { var x = W * q[0], y = (ph ? H * 0.94 : hillY(x) + 22), r = cw * 0.55 * q[1], L = cw * 1.5 * q[1]; dr += rrect(x - L / 2, y - 2 * r, L, 2 * r, r * 0.3); de += ell(x + L / 2, y - r, r * 0.42, r); });
-  add(mid, 'f', dr, dk ? '#C9B994' : '#F6ECD6'); add(mid, 'g', de, dk ? '#A8987A' : '#E6D2AE');
+  add(mid, 'f', dr, dk ? '#988A6E' : '#F6ECD6'); add(mid, 'g', de, dk ? '#7C705C' : '#E6D2AE');
   var bank = m5_fn(W, -60, W + 60, 6, function (x) { var t = Math.max(0, Math.min(1, (x - W * (ph ? 0.05 : 0.04)) / (W * (ph ? 0.9 : 0.42)))); t = t * t * (3 - 2 * t); return H - (ph ? 70 : 96) * (1 - t) + 16 * t + Math.sin(x / 55) * 4 * (1 - t); });
   add(near, 'a', below(bank, H + 10), dk ? '#1E2848' : '#A9C66A');
   var ol = (ph ? [[0.08, 0.95, 0]] : [[0.1, 1.25, 0], [0.27, 0.85, 1]]), tr = '', od = '', oli = '', olv = [];
@@ -7111,8 +7111,8 @@ SCENES.ruins = function (W, H, dk, rnd) {
   if (ph) amp.push([W * 0.3, H * 0.95, ch * 0.3]); else amp.push([W * 0.455, hillY(W * 0.455) + 20, ch * 0.3], [W * 0.475, hillY(W * 0.475) + 22, ch * 0.2]);
   amp.forEach(function (q) { var Am = m5_amph(q[0], q[1], q[2]); ab += Am.body; ag += Am.gold; });
   var fl = '', flOcc = g6_boxesOf(ab + tr, 3); spread(0, H * 0.82, W, H * 0.18, 30, 20, rnd, 1).forEach(function (c) { if (c.q < 0.3 && c.y > m5_yOn(bank, c.x) + 6 && !flOcc.some(function (b) { return c.x > b[0] && c.x < b[2] && c.y > b[1] && c.y < b[3]; })) fl += circ(c.x, c.y, 1.6 + c.r * 1.4); });
-  add(near, 'b', T.m, dk ? '#E2D0AC' : '#FBF4E6'); add(near, 'c', T.sh + T.blue, dk ? 'rgba(80,50,60,0.3)' : 'rgba(150,120,90,0.2)');
-  add(near, 'd', tr, dk ? '#3A3248' : '#7E5E46'); add(near, 'h', T.gold + ag, dk ? '#CDB88E' : '#EADBBE');
+  add(near, 'b', T.m, dk ? '#AE9F84' : '#FBF4E6'); add(near, 'c', T.sh + T.blue, dk ? 'rgba(80,50,60,0.3)' : 'rgba(150,120,90,0.2)');
+  add(near, 'd', tr, dk ? '#3A3248' : '#7E5E46'); add(near, 'h', T.gold + ag, dk ? '#9E8D6E' : '#EADBBE');
   add(near, 'f', ab, dk ? '#A8603E' : '#D88450'); add(near, 'e', od + bl, dk ? '#2C3A58' : '#5E9A50'); add(near, 'g', fl + bou, dk ? '#D060A8' : '#EE4F9A');
   var vb = g6_boxesOf(bou + bl, 0.5);
   stk(near, 's', g6_clipD(T.fl, vb), dk ? 'rgba(120,80,50,0.3)' : 'rgba(170,140,100,0.3)', ph ? 1 : 1.3);
