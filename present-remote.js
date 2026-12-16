@@ -122,7 +122,8 @@
   function micOn(){
     MIC.err = ""; micPaint();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { MIC.err = "This browser can't record. Try your phone's main browser."; micPaint(); return; }
-    navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}).then(function(st){
+    // the voice-call clean-up is off: it muffles a voice held away from the phone and, on an iPhone, puts the mic in phone-call mode
+    navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1}}).then(function(st){
       MIC.stream = st; wake(); sendEv("m", {on: true, sr: MIC.srOk}); micPaint(); if (lastS) micFollow(lastS);
     }).catch(function(e){ MIC.err = e && e.name === "NotAllowedError" ? "Allow the microphone for this page in your browser's settings, then try again." : "Couldn't start this phone's microphone."; micPaint(); sendEv("m", {on: false, err: MIC.err}); });
   }
@@ -146,7 +147,7 @@
   function srHalt(){ var sr = MIC.sr; MIC.sr = null; if (sr) try { sr.stop(); } catch (e) {} }
   function micStart(){
     var mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].filter(function(m){ try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } })[0] || "";
-    var mr; try { mr = new MediaRecorder(MIC.stream, mime ? {mimeType: mime, audioBitsPerSecond: 48000} : {audioBitsPerSecond: 48000}); } catch (e) { MIC.err = "This phone couldn't start recording."; micPaint(); return; }
+    var mr; try { mr = new MediaRecorder(MIC.stream, mime ? {mimeType: mime, audioBitsPerSecond: /mp4/.test(mime) ? 96000 : 48000} : {audioBitsPerSecond: 48000}); } catch (e) { MIC.err = "This phone couldn't start recording."; micPaint(); return; }
     MIC.mr = mr; MIC.mime = mr.mimeType || mime || "audio/webm"; MIC.parts = []; MIC.q = 0; MIC.acc = 0; MIC.done = false;
     mr.ondataavailable = function(e){
       if (!e.data || !e.data.size) return; var q = MIC.q++, last = mr.state === "inactive";

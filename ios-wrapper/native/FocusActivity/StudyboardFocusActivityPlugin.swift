@@ -32,9 +32,13 @@ public class StudyboardFocusActivityPlugin: CAPPlugin, CAPBridgedPlugin, Notific
         DispatchQueue.main.async {
             let session = AVAudioSession.sharedInstance()
             let before = session.category
+            // the microphone is recording (Record This Class): play in its session, and leave the session as it is after
+            let recording = before == .playAndRecord || before == .record
             do {
-                try session.setCategory(.playback, mode: .default, options: [.duckOthers])
-                try session.setActive(true)
+                if !recording {
+                    try session.setCategory(.playback, mode: .default, options: [.duckOthers])
+                    try session.setActive(true)
+                }
                 let p = try AVAudioPlayer(data: data)
                 p.prepareToPlay()
                 guard p.play() else { throw NSError(domain: "preview", code: 1) }
@@ -42,12 +46,13 @@ public class StudyboardFocusActivityPlugin: CAPPlugin, CAPBridgedPlugin, Notific
                 DispatchQueue.main.asyncAfter(deadline: .now() + p.duration + 0.3) { [weak self] in
                     guard let self = self, self.player === p else { return }
                     self.player = nil
+                    if recording { return }
                     try? session.setActive(false, options: .notifyOthersOnDeactivation)
                     try? session.setCategory(before)
                 }
                 call.resolve(["played": true])
             } catch {
-                try? session.setCategory(before)
+                if !recording { try? session.setCategory(before) }
                 call.resolve(["played": false])
             }
         }
