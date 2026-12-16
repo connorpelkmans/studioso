@@ -75674,7 +75674,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const nGot = ACC.filter(isEarned).length, bal = credits();
     const wear = c ? wearOf(c) : [], tints = tintsNow();
     const colOf = id => hexOk(tints[id]) ? tints[id] : ACC_DEF[id] || wearColor(c || {});
-    iconFitMany(ACC.filter(a => !a.gift || isEarned(a)), tints);
+    // Signature Set pieces are gifts but their set tiles show them whether earned or not: measure them in this one batch too,
+    // or each is measured on its own (350 layouts, a 15 s wait for the tab)
+    iconFitMany(ACC.filter(a => !a.gift || a.set || isEarned(a)), tints);
     const accTile = a => {
       const got = isEarned(a), on = wear.includes(a.id), sale = forSale(a), afford = sale && bal >= a.price;
       const icon = propIcon(a, tints);
@@ -77780,7 +77782,7 @@ window.SBFACTS = (() => {
   const DN = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
       const days = m => { if (Array.isArray(m.cyc) && m.cyc.length) { try { return cycLabel(m.cyc); } catch (e) { return ""; } } const d = WEEK_ORDER.filter(x => (m.days || []).includes(x)).map(x => DN[x]); return d.length > 1 ? d.slice(0, -1).join(", ") + " and " + d[d.length - 1] : d[0] || ""; };
       if (!ms.length) return {answer: `${label(c)} doesn't have class times in Studyboard yet. Add them to the course (Courses, then the course, then Edit) and I'll know.`, show: []};
-      const now = nowHM(), nx = occsOn(today, addDays(today, 21)).find(o => o.type === "meet" && o.id === c.id && (o.date > today || (o.end || "") > now) && (!kind || new RegExp(kind, "i").test(o.label || "")));
+      const now = nowHM(), nx = occsOn(today, addDays(today, 21)).find(o => o.type === "meet" && o.id === c.id && (o.date > today || (o.end || "") > now) && !/office/i.test(o.label || "") && (!kind || new RegExp(kind, "i").test(o.label || "")));
       return {answer: `${label(c)}${c.name && c.name !== label(c) ? ` (${c.name})` : ""} meets:\n${ms.map(m => `- ${m.kind || "Class"}: ${days(m)}, ${tm(m.start)}–${tm(m.end)}${m.where ? `, ${m.where}` : ""}`).join("\n")}${nx ? `\nNext: ${occLine(nx, today, true)}.` : ""}`, show: []};
     }
     if (!CQ.test(s) || /\b(add|create|make|move|change|cancel|skip|delete|remove|reschedule)\b/.test(s)) return null;
@@ -77789,7 +77791,7 @@ window.SBFACTS = (() => {
     if (c && /\boffice hours?\b/.test(s)) { const ms = courseMeetings(c).filter(m => /office/i.test(m.kind)); return {answer: ms.length ? `${label(c)} office hours: ${ms.map(m => `${m.days ? m.days.map(d => Wd(addDays("2026-01-04", d)).slice(0, 3)).join("/") + " " : ""}${tm(m.start)}–${tm(m.end)}${m.where ? " in " + m.where : ""}`).join("; ")}.` : c.office ? `${label(c)} office hours: ${c.office}.` : `${label(c)} doesn't list office hours yet.`, show: []}; }
     if (/\bwhen do i have (a |my )?(class|lecture|lab)s?\b|\bwhat time is (my )?(class|lecture|lab)\b|\bnext (class|lecture|lab)\b|\b(class|lecture|lab) next\b|\bwhen is my next\b|\bwhat time is my (class|lecture|lab)\b|\bwhere is my (class|lecture|lab)\b/.test(s) || (c && /\b(when|where|what time)\b/.test(s) && /\b(class|lecture|lab|seminar|meet)\b/.test(s))) {
       const kind = (s.match(/\b(lab|lecture|tutorial|seminar|discussion|recitation)\b/) || [])[1];
-      const now = nowHM(), up0 = occsOn(today, addDays(today, 21)).filter(o => o.type === "meet" && (!c || o.id === c.id) && (o.date > today || (o.end || "") > now)), up = kind && up0.some(o => new RegExp(kind, "i").test(o.label)) ? up0.filter(o => new RegExp(kind, "i").test(o.label)) : up0;
+      const now = nowHM(), up0 = occsOn(today, addDays(today, 21)).filter(o => o.type === "meet" && (!c || o.id === c.id) && (o.date > today || (o.end || "") > now) && !/office/i.test(o.label || "")), up = kind && up0.some(o => new RegExp(kind, "i").test(o.label)) ? up0.filter(o => new RegExp(kind, "i").test(o.label)) : up0;
       if (!up.length) return {answer: c ? `I don't see an upcoming class for ${label(c)} in the next 3 weeks. Its meeting times may not be set yet.` : "I don't see any upcoming classes in the next 3 weeks. Add meeting times to your courses and I'll know.", show: []};
       return {answer: `Your next ${c ? label(c) + " " : ""}class: ${occLine(up[0], today, true)}.`, show: []};
     }
@@ -109805,9 +109807,14 @@ const HM = (() => {
     if (first && next < first) next = first;
     show(g, cellOf(g, next), true);
   }, true);
+  // a tap focuses the grid before its click: show the day pressed, not today, or the grid scrolls today into view and the
+  // days move under the finger before the click lands
+  let pressed = null;
+  document.addEventListener("pointerdown", e => { pressed = (e.target && e.target.closest && e.target.closest(".hm-grid .hm-c")) || null; }, true);
   document.addEventListener("focusin", e => {
     const g = e.target && e.target.classList && e.target.classList.contains("hm-grid") ? e.target : null; if (!g) return;
-    const d = SEL[g.dataset.hm], cell = (d && cellOf(g, d)) || cellOf(g, todayISO()) || g.querySelector(".hm-c:last-of-type");
+    const p = pressed && g.contains(pressed) ? pressed : null; pressed = null;
+    const d = SEL[g.dataset.hm], cell = p || (d && cellOf(g, d)) || cellOf(g, todayISO()) || g.querySelector(".hm-c:last-of-type");
     show(g, cell, true);
   });
   document.addEventListener("focusout", e => { const g = e.target && e.target.classList && e.target.classList.contains("hm-grid") ? e.target : null; if (g && !g.contains(e.relatedTarget)) hide(g); });

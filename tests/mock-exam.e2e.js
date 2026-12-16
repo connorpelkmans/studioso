@@ -49,7 +49,7 @@ const STEMS = ["A cyclist speeds up steadily from rest along a straight road. Wh
       ok(!/Idea 1 follows/.test(t) && !/peek/.test(t) && !/hertz/.test(t), "no answers, reasons or hints on the paper");
       ok(await F.noHScroll(page) && await F.dlgScroll(page), "the paper fits a phone");
       // answer: 3 Kinematics right; Forces 2 right, 1 wrong, 1 blank; Waves 1 right, 1 wrong, the typed one right by meaning
-      for (const [i, k] of [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 1], [7, 0], [8, 2]]) await page.click(`#mkQ${i} .mock-opt:nth-child(${k + 1})`);
+      for (const [i, k] of [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 1], [7, 0], [8, 2]]) await page.locator(`#mkQ${i} .mock-opt`).filter({hasText: ["Right idea", "Common slip", "Sign error", "Unit error"][k]}).click();
       await page.fill("#mkQ9 .mock-in", "Hz");
       ok(/9 of 10 answered/.test(await txt(page, "#mkCount")), "the count of answered questions keeps up");
       // the installed clock also follows real time, so measure from what the clock shows now
@@ -141,7 +141,7 @@ const STEMS = ["A cyclist speeds up steadily from rest along a straight road. Wh
       ctx.aiReply = paper(); await page.click("#mkGo"); await page.waitForSelector("#mkStart");
       ok(/FORMAT TO FOLLOW \(from a past exam in this course, \\"Old Final\.pdf\\"\)/.test(JSON.stringify(ctx.aiCalls.filter(c => /Write a mock exam/.test(JSON.stringify(c.contents))).pop().contents)), "the format remembered from an earlier past exam is followed without the file");
       await page.click("#mkStart"); await page.waitForSelector("form.mock-paper");
-      await page.click("#mkQ0 .mock-opt:nth-child(1)");
+      await page.locator("#mkQ0 .mock-opt").filter({hasText: "Right idea"}).click();
       await page.clock.runFor(10 * 60000 + 2000); await page.waitForSelector(".mock-done");
       ok(/10%/.test(await txt(page, ".mock-score")) && /The time ran out of 10 minutes/.test(await txt(page, ".mock-score")), "when the time is up it hands itself in and is marked");
       ok(/Retry the 9 Missed/.test(await txt(page, "#mkRetry")), "Retry the Missed is offered");

@@ -3258,7 +3258,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const nGot = ACC.filter(isEarned).length, bal = credits();
     const wear = c ? wearOf(c) : [], tints = tintsNow();
     const colOf = id => hexOk(tints[id]) ? tints[id] : ACC_DEF[id] || wearColor(c || {});
-    iconFitMany(ACC.filter(a => !a.gift || isEarned(a)), tints);
+    // Signature Set pieces are gifts but their set tiles show them whether earned or not: measure them in this one batch too,
+    // or each is measured on its own (350 layouts, a 15 s wait for the tab)
+    iconFitMany(ACC.filter(a => !a.gift || a.set || isEarned(a)), tints);
     const accTile = a => {
       const got = isEarned(a), on = wear.includes(a.id), sale = forSale(a), afford = sale && bal >= a.price;
       const icon = propIcon(a, tints);
