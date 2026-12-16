@@ -1099,7 +1099,7 @@ function normTask(t){
   }
   if (t.readySnap != null) {
     const r = t.readySnap, num = v => isNum(v) && Number(v) >= 0 && Number(v) <= 100 ? Math.round(Number(v)) : null;
-    if (!r || typeof r !== "object" || !(Number(r.at) > 0)) delete t.readySnap; else { t.readySnap = {felt: num(r.felt), measured: num(r.measured), at: Number(r.at)}; if (num(r.forecast) != null) t.readySnap.forecast = num(r.forecast); }
+    if (!r || typeof r !== "object" || !(Number(r.at) > 0)) delete t.readySnap; else { t.readySnap = {felt: num(r.felt), measured: num(r.measured), at: Number(r.at)}; if (num(r.forecast) != null) t.readySnap.forecast = num(r.forecast); if (isNum(r.shift) && Math.abs(Number(r.shift)) <= 25) t.readySnap.shift = Math.round(Number(r.shift)); }
   }
   // a reading's page count (its time comes from the pages and the course's reading pace when it has no hours of its own)
   if (t.pages !== undefined) { const n = Math.round(Number(t.pages)); if (n >= 1 && n <= 5000) t.pages = n; else delete t.pages; }
@@ -3859,7 +3859,7 @@ function applyChanges(changes, label, extra, opts){
   if (label !== null && typeof examReadiness === "function") changes.forEach(c => {
     const a = c.kind === "task" && c.after, b = a && getItem("task", c.id);
     if (!a || !MILESTONE(a.type) || a.prepFor || a.status !== "done" || (b && b.status === "done") || a.readySnap) return;
-    try { const xr = examReadiness(Object.assign({}, a, {status: "todo"})); const fc = window.SBPREP && SBPREP.forecastNow ? SBPREP.forecastNow(a) : null; c.after = Object.assign({}, a, {readySnap: Object.assign({felt: xr ? xr.self : null, measured: xr ? xr.measured : null, at: Date.now()}, fc != null ? {forecast: fc} : {})}); } catch (e) { console.warn("readiness snapshot", e); }
+    try { const xr = examReadiness(Object.assign({}, a, {status: "todo"})); const fc = window.SBPREP && SBPREP.forecastNow ? SBPREP.forecastNow(a) : null; c.after = Object.assign({}, a, {readySnap: Object.assign({felt: xr ? xr.self : null, measured: xr ? xr.measured : null, at: Date.now()}, fc != null ? Object.assign({forecast: fc}, SBPREP.shiftNow ? {shift: SBPREP.shiftNow(a)} : {}) : {})}); } catch (e) { console.warn("readiness snapshot", e); }
   });
   changes.forEach(c => setItem(c.kind, c.id, c.after === null ? null : c.after, label !== null));
   if (label !== null) markSignedOutWork();
@@ -93499,6 +93499,43 @@ const EXAMPREP = (() => {
     return {pct: gate && wsum ? Math.round(rsum / wsum * 100) : null, gate, evidence: ev, byTopic};
   }
 
+  /* From readiness to a predicted mark. Readiness above is mostly effort (sessions done), so on its own it can't tell a student who
+     knows the topic from one who doesn't. Questions actually answered on a topic (practice quizzes, a Mock Exam, Quick Checks) are a
+     direct measure on the exam's own scale, so where there are some they lead: each topic's figure is their share right, plus half
+     the remaining gap for each topic's study done after them (by minutes, "full" counts the rest of the plan as done), blended with
+     readiness as if readiness were worth PRIOR_N questions. A topic with no answers keeps its readiness.
+     o.measured: {topicId: [{right, total, date}]} (each source's latest result); o.sessions as readiness's, with date.
+     o.shift: points to move the effort-based part by (how far this student's past forecasts were off, see calibrate). */
+  const PRIOR_N = 6, AFTER_GAIN = 0.5;
+  function predict(o){
+    o = o || {}; const topics = o.topics || [], sess = o.sessions || [], meas = o.measured || {}, R = o.ready || {byTopic: {}}, shift = num(o.shift) ? Number(o.shift) / 100 : 0;
+    let wsum = 0, psum = 0, nAll = 0; const byTopic = {};
+    topics.forEach(t => {
+      const b = R.byTopic[t.id]; if (!b) return;
+      const r = clamp(b.pct / 100 + shift, 0, 1), ms = (meas[t.id] || []).filter(m => Number(m.total) > 0);
+      let p = r, n = 0;
+      if (ms.length) {
+        n = ms.reduce((a, m) => a + Number(m.total), 0); const right = ms.reduce((a, m) => a + clamp(Number(m.right) || 0, 0, Number(m.total)), 0), m0 = right / n;
+        const since = ms.map(m => m.date || "").sort().pop() || "";
+        const mine = sess.filter(s => (s.topicIds || []).includes(t.id)), all = mine.reduce((a, s) => a + (s.min || 0), 0);
+        const after = all ? mine.filter(s => s.done && s.date && s.date > since).reduce((a, s) => a + (s.min || 0), 0) / all : 0;
+        const proj = m0 + (1 - m0) * AFTER_GAIN * after;
+        p = (n * proj + PRIOR_N * r) / (n + PRIOR_N);
+      }
+      nAll += n; byTopic[t.id] = {pct: Math.round(p * 100), measured: n};
+      const w = num(t.weight) && Number(t.weight) > 0 ? Number(t.weight) : 1; wsum += w; psum += w * p;
+    });
+    // questions answered are evidence on their own, so they give a figure even before readiness has one
+    return {pct: (R.pct == null && !nAll) || !wsum ? null : Math.round(psum / wsum * 100), byTopic, measured: nAll};
+  }
+  /* How far this student's forecasts have been off: past exams' [forecast, mark] pairs, newest first (up to 3). The mean miss, shrunk
+     toward none while there are few (one exam moves it by half), and never more than 25 points. */
+  function calibrate(pairs){
+    const ps = (pairs || []).filter(p => num(p.forecast) && num(p.got)).slice(0, 3); if (!ps.length) return 0;
+    const miss = ps.reduce((a, p) => a + (Number(p.got) - Number(p.forecast)), 0) / ps.length;
+    return Math.round(clamp(miss * ps.length / (ps.length + 1), -25, 25));
+  }
+
   /* What the last exam reflection changes in the next plan's defaults (see 97-exam-wrapper.js for what a reflection holds).
      early: started 1-2 days before, the night before, or crammed, and it didn't go as well as hoped: learn new material sooner.
      shaky: felt 15+ points more ready than the mark: new topics start at Shaky, so they get more reviews.
@@ -93517,7 +93554,7 @@ const EXAMPREP = (() => {
     return Object.keys(out).length ? out : null;
   }
 
-  return {plan, lessonOf, readiness, matchTopic, scoreDoc, mkDoc, core, about, flatLinks, suggestTopics, parseTopics, chaptersIn, tokens, keyOf, cleanName, headingsOf, textFor, matOf, KIND_LABEL, STYLES, INTENSITY, HORIZON, SHAKY, GAPS, add, diff, dow, isDate, simplePlace};
+  return {plan, lessonOf, readiness, predict, calibrate, matchTopic, scoreDoc, mkDoc, core, about, flatLinks, suggestTopics, parseTopics, chaptersIn, tokens, keyOf, cleanName, headingsOf, textFor, matOf, KIND_LABEL, STYLES, INTENSITY, HORIZON, SHAKY, GAPS, add, diff, dow, isDate, simplePlace};
 })();
 /*EXAMPREP-END*/
 
@@ -93627,7 +93664,7 @@ function readyTopics(ex, P){
   if (P.topics.length) return P.topics;
   return sessionsOf(ex.id).some(s => s.topicId === "t0") ? [{id: "t0", name: ex.title || "the exam", conf: "ok", weight: null, done: false, links: [], edited: false}] : [];
 }
-function readyFor(ex, doneOf){
+function readyFor(ex, doneOf, opts){
   const P = prepOf(ex), ss = sessionsOf(ex.id), decks = {}, quiz = {};
   // a Mock Exam's score on a topic counts as a quiz on it (99-mock-exam.js); the topic's own links are left as they are
   const mock = window.SBMOCK ? SBMOCK.topicScores(ex) : null;
@@ -93639,7 +93676,22 @@ function readyFor(ex, doneOf){
   }));
   // every check of the topic itself (Teach It Back, Quick Check, Listen, solved problems): one figure a topic (checkPct)
   const checks = {}; topics.forEach(t => { const v = checkPct(ex, t); if (v != null) checks[t.id] = v; });
-  return EXAMPREP.readiness({topics, sessions: ss.map(s => ({topicIds: s.topicId ? [s.topicId] : [], min: minOf(s), part: Number(s.focusMin) || 0, done: doneOf ? !!doneOf(s) : s.status === "done", kind: s.kind})), decks, quiz, checks});
+  const sessions = ss.map(s => ({topicIds: s.topicId ? [s.topicId] : [], min: minOf(s), part: Number(s.focusMin) || 0, done: doneOf ? !!doneOf(s) : s.status === "done", kind: s.kind, date: s.due || ""}));
+  const R = EXAMPREP.readiness({topics, sessions, decks, quiz, checks});
+  // questions actually answered on each topic lead where there are some (EXAMPREP.predict): each linked quiz's latest result, the
+  // latest Quick Check and the Mock Exam's questions on the topic
+  const dayOf = at => Number(at) > 0 ? iso(new Date(Number(at))) : "";
+  const measured = {}; topics.forEach(t => {
+    const m = [];
+    (t.links || []).forEach(l => { if (l.k !== "quiz" || String(l.id).startsWith("mock:")) return; const d = state.decks[l.deckId], q = d && (d.aiQuizzes || []).find(x => x.id === l.id), r = q && (q.results || []).slice(-1)[0]; if (r && r.total) m.push({right: r.score, total: r.total, date: dayOf(r.at)}); });
+    // questions answered cold: a Quick Check and the Mock Exam's part (not Listen, the student's own say, nor problems worked with help)
+    const all = ex.checks && typeof ex.checks === "object" ? ex.checks[t.id] : null;
+    if (all && typeof all === "object") ["quick", "mock"].forEach(k => { const c = all[k]; if (c && Number(c.total) > 0) m.push({right: clamp(Number(c.right) || 0, 0, Number(c.total)), total: Number(c.total), date: dayOf(c.at)}); });
+    if (m.length) measured[t.id] = m;
+  });
+  const pr = EXAMPREP.predict({topics, ready: R, sessions, measured, shift: (opts && opts.shift) || 0});
+  const byTopic = {}; Object.keys(R.byTopic).forEach(id => { byTopic[id] = Object.assign({}, R.byTopic[id], {effort: R.byTopic[id].pct, pct: pr.byTopic[id] ? pr.byTopic[id].pct : R.byTopic[id].pct, answered: pr.byTopic[id] ? pr.byTopic[id].measured : 0}); });
+  return Object.assign({}, R, {pct: pr.pct, effort: R.pct, answered: pr.measured, byTopic});
 }
 /* Exam Day Forecast (Pro): where readiness is heading by the exam, worked out with the plan's own readiness math (sessions done, linked
    flashcard mastery, quiz scores, and each topic's confidence, which Teach It Back sets), never a guess:
@@ -93653,15 +93705,19 @@ function forecastOf(ex){
   const P = prepOf(ex), ss = sessionsOf(ex.id).slice().sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
   const now = readyMemo(ex), dueSoFar = ss.filter(s => s.due < today), doneSoFar = dueSoFar.filter(s => s.status === "done").length;
   const left = ss.filter(s => s.status !== "done" && s.due >= today), rate = dueSoFar.length ? doneSoFar / dueSoFar.length : null;
-  const full = readyFor(ex, () => true), slipped = dueSoFar.length - doneSoFar;
+  // the exam-day figures carry how far this student's past forecasts were off (EXAMPREP.calibrate); today's figure doesn't
+  const shift = shiftFor(ex), nowS = shift ? readyFor(ex, null, {shift}) : now;
+  const full = readyFor(ex, () => true, {shift}), slipped = dueSoFar.length - doneSoFar;
   // at your pace: as far from today's readiness toward finishing the plan as the share of sessions done so far
-  const pace = rate == null || now.pct == null || full.pct == null ? null : Math.round(now.pct + rate * (full.pct - now.pct));
+  const pace = rate == null || nowS.pct == null || full.pct == null ? null : Math.round(nowS.pct + rate * (full.pct - nowS.pct));
   const topics = readyTopics(ex, P).map(t => ({id: t.id, name: t.name, conf: t.conf || "ok", now: (now.byTopic[t.id] || {}).pct || 0, full: (full.byTopic[t.id] || {}).pct || 0}));
   const weakest = topics.slice().sort((a, b) => a.full - b.full || a.now - b.now)[0] || null;
   const days = Math.max(0, Math.round((parse(ex.due) - parse(today)) / 864e5));
   // a forecast never promises a sure thing: doing every session is at most 95%, and the pace never beats it
   const cap = v => v == null ? null : Math.min(95, v), ev = full.evidence || {};
-  return {now: now.pct, pace: cap(pace), full: cap(full.pct), thin: !(ev.cards || ev.quizzes), slipped, rate, dueSoFar: dueSoFar.length, doneSoFar, left: left.length, days, topics, weakest};
+  // answered: questions answered on the exam's topics (quizzes, Quick Checks, a Mock Exam). With none, the forecast is only how much
+  // of the plan gets done, and says so
+  return {now: now.pct, pace: cap(pace), full: cap(full.pct), thin: !(ev.cards || ev.quizzes), answered: now.answered || 0, shift, slipped, rate, dueSoFar: dueSoFar.length, doneSoFar, left: left.length, days, topics, weakest};
 }
 const FC_WHY = "The Exam Day Forecast is part of Studyboard Pro: where your readiness is heading by exam day, and the topic to work on next.";
 /* The three figures on one line: ready today, on exam day at your pace, and if you finish the plan. A figure that can't be worked
@@ -93702,9 +93758,13 @@ function forecastHtml(ex){
   // the best next move: the topic map's Do Next, with its own step (a quiet button: the sheet's main button is in its footer)
   const M = mapOf(ex), nx = M.next, st = nx ? stepBtn(ex, nx, {cls: "btn small", label: (stepFor(ex, nx) || {}).kind === "teach" ? "Teach It Back" : "Start Quick Check"}) : "";
   const nextH = nx && st ? `<div class="pp-fc-next"><span>Do Next: <b>${esc(nx.t.name)}</b> <span class="mini">${esc(LV[nx.lvl])}</span></span>${st}</div>` : "";
+  // what it rests on: with no questions answered on the exam's topics it's only the plan's progress, so it says how to make it real
+  const basisT = (!F.answered ? "So far this is from your plan's progress alone. Answer some questions (a Quick Check, a practice quiz or a Mock Exam) and the forecast follows how you actually do. " : "")
+    + (F.shift ? `Moved ${F.shift > 0 ? "up" : "down"} ${Math.abs(F.shift)} point${Math.abs(F.shift) === 1 ? "" : "s"} for how your last forecasts compared with your marks.` : "");
+  const basis = basisT ? `<p class="mini pp-fc-basis">${esc(basisT.trim())}</p>` : "";
   return `<div class="pp-fc"><div class="pp-fc-h"><b>Exam Day Forecast</b>${freeHere && window.SBPRO && SBPRO.locked() ? `<span class="pill">Free on This Exam</span>` : ""}<span class="mini">${esc(when)}</span></div>
     <div class="pp-fc-big" role="img" aria-label="${esc(figs.map(f => f.aria).join(". "))}">${figs.map(fig).join("")}</div>
-    <p class="pp-fc-why">${esc(why)}</p>${tip ? `<p class="pp-fc-tip">${tip}</p>` : ""}${nextH}</div>`;
+    <p class="pp-fc-why">${esc(why)}</p>${tip ? `<p class="pp-fc-tip">${tip}</p>` : ""}${basis}${nextH}</div>`;
 }
 /* The need line: the mark this exam needs for the course's goal (SBNEED.for, the Grades tab's own maths), beside the forecast.
    The gap is said only where the forecast is shown (Pro, or the free forecast on this exam). */
@@ -93712,7 +93772,8 @@ function needHtml(ex){
   let N = null; try { N = window.SBNEED ? SBNEED.for(ex.id) : null; } catch (e) { N = null; } if (!N) return "";
   const c = courseOf(N.courseId), F = forecastOf(ex), day = F ? (F.pace != null ? F.pace : F.full) : null;
   const P0 = typeof PLAN !== "undefined" && PLAN ? PLAN : null, open = !(window.SBPRO && SBPRO.locked()) || !!(P0 && P0.unlocked && P0.unlocked(ex.id));
-  const need = Math.ceil(N.need - 0.05), gap = day == null || !open ? "" : day >= need ? "Your forecast clears it." : `Your forecast is ${Math.round(need - day)} point${Math.round(need - day) === 1 ? "" : "s"} short.`;
+  // "clears it" only once questions have been answered: a forecast from the plan's progress alone can't say that
+  const need = Math.ceil(N.need - 0.05), gap = day == null || !open ? "" : day >= need ? (F.answered ? "Your forecast clears it." : "A Mock Exam will show if you're on track.") : `Your forecast is ${Math.round(need - day)} point${Math.round(need - day) === 1 ? "" : "s"} short.`;
   const what = N.reach === false ? `Even full marks on this leave you under your ${esc(N.goalLabel)} goal in ${esc(c ? courseLabel(c) : "this course")}.` : `You need ${esc(String(need))}% on this for your ${esc(N.goalLabel)} in ${esc(c ? courseLabel(c) : "this course")}.`;
   return `<p class="pp-need"><b>${what}</b>${gap ? ` <span>${esc(gap)}</span>` : ""}</p>`;
 }
@@ -93722,11 +93783,22 @@ function needHtml(ex){
 const markOfT = t => t && t.mark && Number(t.mark.outOf) > 0 && isNum(t.mark.got) ? Math.round(Number(t.mark.got) / Number(t.mark.outOf) * 100) : null;
 const fcOfT = t => { const v = t && t.readySnap && isNum(t.readySnap.forecast) ? t.readySnap.forecast : t && t.wrap && isNum(t.wrap.forecast) ? t.wrap.forecast : null; return v == null ? null : Math.round(Number(v)); };
 function proof(){
-  return tasksArr().filter(t => MILESTONE(t.type) && !t.prepFor && fcOfT(t) != null && markOfT(t) != null)
-    .map(t => ({examId: t.id, title: t.title, courseId: t.courseId || "", forecast: fcOfT(t), got: markOfT(t), at: (t.readySnap && t.readySnap.at) || (t.wrap && t.wrap.at) || 0}))
+  // every exam, archived ones too: finished work is archived after 14 days (autoArchived), and the next exam is usually later than that
+  return allTasks().filter(t => MILESTONE(t.type) && !t.prepFor && fcOfT(t) != null && markOfT(t) != null)
+    .map(t => ({examId: t.id, title: t.title, courseId: t.courseId || "", forecast: fcOfT(t), got: markOfT(t), shift: t.readySnap && isNum(t.readySnap.shift) ? Number(t.readySnap.shift) : 0, at: (t.readySnap && t.readySnap.at) || (t.wrap && t.wrap.at) || 0}))
     .sort((a, b) => b.at - a.at);
 }
+/* How far this student's forecasts have been off, from their last 3 exams with a forecast and a mark (proof(), the same course first):
+   each forecast less the shift it already carried, so a correction isn't counted twice */
+function shiftFor(ex){
+  try {
+    const all = proof().filter(p => p.examId !== (ex && ex.id)), same = all.filter(p => p.courseId && p.courseId === ((ex && ex.courseId) || ""));
+    const pick = same.concat(all.filter(p => !same.includes(p))).slice(0, 3);
+    return EXAMPREP.calibrate(pick.map(p => ({forecast: p.forecast - (p.shift || 0), got: p.got})));
+  } catch (e) { return 0; }
+}
 // the exam-day figure for the snapshot taken when an exam is marked done (01-undo.js): what the forecast said then
+function shiftNow(ex){ try { const t = ex && Object.assign({}, ex, {status: "todo"}); return t && hasPlan(t) && forecastOf(t) ? shiftFor(t) : 0; } catch (e) { return 0; } }
 function forecastNow(ex){
   try {
     const t = ex && Object.assign({}, ex, {status: "todo"}); if (!t || !hasPlan(t)) return null;
@@ -94899,7 +94971,7 @@ hook("changed", changes => {
     });
   } catch (e) { console.warn("prep changed", e); }
 });
-window.SBPREP = {sortMaterial, sortBusy: id => SORTED.busy.has(id), open, start, offerFor, launchOf, planTopic, bookMock, poolPut, chip: chipHtml, proof, forecastNow, need: needHtml, forecast: forecastOf, verdicts, byNeed, mapOf, mapLine, mapBar, addToPlan, LV, record, examFor, topicFor, pool, poolAdd, stepFor, stepBtn, deep, CHECK_RULE, todayHtml, formHtml, rowBtn, rowLine, courseHtml, courseExams, matBtn, pct: pctOf, summary: summaryOf, offer, offered, ideaValid, runIdea, catchUp, replanChanges, sessions: sessionsOf, EXAMPREP, _state: () => S, _plan: id => { const ex = state.tasks[id], P = prepOf(ex); return EXAMPREP.plan(inputFor(ex, P, P.topics, ex.due)); }};
+window.SBPREP = {sortMaterial, sortBusy: id => SORTED.busy.has(id), open, start, offerFor, launchOf, planTopic, bookMock, poolPut, chip: chipHtml, proof, forecastNow, shiftNow, need: needHtml, forecast: forecastOf, verdicts, byNeed, mapOf, mapLine, mapBar, addToPlan, LV, record, examFor, topicFor, pool, poolAdd, stepFor, stepBtn, deep, CHECK_RULE, todayHtml, formHtml, rowBtn, rowLine, courseHtml, courseExams, matBtn, pct: pctOf, summary: summaryOf, offer, offered, ideaValid, runIdea, catchUp, replanChanges, sessions: sessionsOf, EXAMPREP, _state: () => S, _plan: id => { const ex = state.tasks[id], P = prepOf(ex); return EXAMPREP.plan(inputFor(ex, P, P.topics, ex.due)); }};
 })();
 
 /* ===== module: 97-exammode.js ===== */
@@ -127757,18 +127829,26 @@ const MOCK = (() => {
   }
   /* A past exam's questions must not come back in the mock (the student has seen them): its long word runs, and its distinctive
      numbers (8.64, 4.05, 1250: data a question would be built on), less those the course material also has (constants, a formula's
-     coefficients). A question repeating 7 words in a row of it, or one of those numbers with 3 or more significant figures, or two
-     of them, is reused. */
-  const RUN = 7;
+     coefficients, and the constants an exam lists as "h = 6.6261 x 10-34", or with 5 or more significant figures). A question repeating
+     10 words in a row of it (a shorter run is often just the subject's own wording), or one of those numbers with 3 or more
+     significant figures, or two of them, is reused. */
+  const RUN = 10;
   const words = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  const nums = t => (String(t || "").replace(/(\d),(?=\d{3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g) || []).map(x => x.includes(".") ? x.replace(/0+$/, "").replace(/\.$/, "") : x.replace(/^0+(?=\d)/, ""));
-  const sig = x => x.replace(".", "").replace(/^0+/, "").length;
+  // numbers, with one in scientific notation ("4.0 x 10^6", "4.0 × 10⁶", "4.0 x 106" as a PDF flattens it) kept whole as "4.0e6"
+  const SUP = {"⁰": 0, "¹": 1, "²": 2, "³": 3, "⁴": 4, "⁵": 5, "⁶": 6, "⁷": 7, "⁸": 8, "⁹": 9, "⁻": "-", "−": "-"};
+  const nums = t => {
+    const src = String(t || "").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻−]/g, c => SUP[c]).replace(/(\d),(?=\d{3}\b)/g, "$1");
+    const sci = [], rest = src.replace(/(\d+\.\d+|\d+)\s*[x×*·]\s*10\s*\^?\s*\(?\s*(-?\s*\d{1,2})\)?/g, (m, a, e) => { sci.push(a + "e" + e.replace(/\s/g, "")); return " "; });
+    return sci.concat((rest.match(/\d+(?:\.\d+)?/g) || []).map(x => x.includes(".") ? x.replace(/0+$/, "").replace(/\.$/, "") : x.replace(/^0+(?=\d)/, "")));
+  };
+  const sig = x => x.split("e")[0].replace(".", "").replace(/^0+/, "").length;
   // worth noticing: a decimal with 2 or more significant figures (not 0.5), or a whole number of 100 or more that isn't a year or round
-  const distinct = x => x.includes(".") ? sig(x) >= 2 : Number(x) >= 100 && !(Number(x) >= 1800 && Number(x) <= 2099) && Number(x) % 50 !== 0;
+  const distinct = x => x.includes("e") ? true : x.includes(".") ? sig(x) >= 2 : Number(x) >= 100 && !(Number(x) >= 1800 && Number(x) <= 2099) && Number(x) % 50 !== 0;
   function reuseIndex(pastText, materialText){
     const w = words(pastText); if (w.length < RUN) return null;
     const runs = new Set(); for (let i = 0; i + RUN <= w.length; i++) runs.add(w.slice(i, i + RUN).join(" "));
-    const own = new Set(nums(materialText)), data = new Set(nums(pastText).filter(x => distinct(x) && !own.has(x)));
+    const own = new Set(nums(materialText).concat(nums((String(pastText).match(/(?:^|[\s(,;])[A-Za-z\u211c][A-Za-z0-9]{0,2}\s*=\s*\d+(?:\.\d+)?(?:\s*[x×*·]\s*10\s*\^?\s*\(?\s*[-−⁻]?\s*[\d⁰¹²³⁴⁵⁶⁷⁸⁹]{1,2}\)?)?/g) || []).join(" "))));
+    const data = new Set(nums(pastText).filter(x => distinct(x) && sig(x) < 5 && !own.has(x)));
     return {runs, data};
   }
   function reused(q, idx){
@@ -127777,7 +127857,8 @@ const MOCK = (() => {
     const w = words(text);
     for (let i = 0; i + RUN <= w.length; i++) if (idx.runs.has(w.slice(i, i + RUN).join(" "))) return true;
     const hit = [...new Set(nums(text))].filter(x => idx.data.has(x));
-    return hit.length >= 2 || hit.some(x => sig(x) >= 3);
+    // (a value in scientific notation, matched with its power of ten, is as telling as 3 significant figures)
+    return hit.length >= 2 || hit.some(x => sig(x) >= 3 || x.includes("e"));
   }
   // A budget shared among pieces of these lengths: each gets the same share, a piece shorter than its share keeps all of itself, and
   // what it doesn't use goes to the others (so a long first file can't starve the topics after it)
@@ -127858,18 +127939,21 @@ async function material(ex){
 const SYSTEM = `You write a realistic mock exam for a student, from their own course material, to sit under exam conditions. Its job is to prepare them for the real exam: test what the real exam will test, the way it will test it, at its difficulty.
 
 Plan the paper first (in "blueprint", a few lines the student never sees):
-- List the skills this exam will examine: what a student must be able to DO with each topic's material (compute, derive, apply a model to a new case, interpret data, compare, explain why, identify and give significance), not just what the material says. Work through problems, worked examples, formulas and anything marked as on the exam come first.
+- List the skills this exam will examine: what a student must be able to DO with each topic's material (compute, derive, apply a model to a new case, interpret data, compare, explain why, identify and give significance), not just what the material says. Work through problems, worked examples, formulas and anything marked as on the exam come first: every kind of problem the material works through gets a question before any kind gets a second, and anything the material says will be on the exam is tested.
 - Share out the questions: by how much each topic carries on the past exam when one is given, else evenly; then more on the topics marked "shaky". Each question's "topic" must be exactly one of the listed topic names.
-- Decide the kind of paper. If the material is quantitative (formulas, derivations, calculations, worked problems) or the past exam is mostly problems to work out, at least half the questions must be worked problems: several steps to a single final answer (a number with its unit, an expression, a configuration). Whatever the subject, at most a quarter of the questions may be pure recall of a definition, date or fact. The rest apply ideas to new cases, connect two ideas, or explain why.
+- Decide the kind of paper. If the material is quantitative (formulas, derivations, calculations, worked problems) or the past exam is mostly problems to work out, at least half the questions must be worked problems: several steps to a single final answer (a number with its unit, an expression, a configuration). Whatever the subject, at most a quarter of the questions may be pure recall of a definition, date or fact. The rest apply ideas to new cases, connect two ideas, or explain why. Write down how many questions of each kind (recall, worked problem, application, explanation) the paper will have.
+- Pitch it at the real exam, not below it: one-step questions belong only in the recall quarter.
 
 Writing the questions:
 - Question types: 'single' (one best answer, usually 4 options), 'multiple' (select all that apply: 5 or 6 options, 2 or more correct; the app itself shows "Select all that apply", so never write that in the stem), 'truefalse' (options exactly ['True','False']) and 'short' (a typed answer, in 'answer'). 'correct' holds zero-based option indexes; in rationales and notes, name an option by what it says, never by its index, number or letter.
-- A worked problem is a 'short' question: give every value needed, say what form the answer takes (units, decimal places or significant figures, exact or simplified), and put the final answer alone in 'answer' (the working goes in the rationale). Or a 'single' question whose wrong options are the results of real slips (a sign, a unit conversion, a missed step, the wrong formula).
+- A worked problem takes at least two steps the student must find for themselves (choose the method, convert units, chain one result into the next), as the real exam's problems do. Its stem gives only the situation, the data and the constants a real exam would list: never the formula, the method or the steps. It is a 'short' question: give every value needed, say what form the answer takes (units, decimal places or significant figures, exact or simplified), and put the final answer alone in 'answer' (the working goes in the rationale). Or a 'single' question whose wrong options are the results of real slips (a sign, a unit conversion, a missed step, the wrong formula).
 - A multi-part problem from the real exam becomes several questions on one scenario: restate the scenario briefly in each stem, so each stands alone, and never let one question give away another's answer.
-- "True, false or uncertain, and explain", "identify and give the significance" and short written answers are 'short' questions whose 'answer' is the key point a marker looks for, in one or two sentences.
+- "True, false or uncertain, and explain", "identify and give the significance" and short written answers are 'short' questions whose 'answer' is the key point a marker looks for, in one or two sentences. An identification asks for the significance too, not just the name or date.
+- If the real exam has essays (the past exam, the format notes or the material say so), include one or two 'short' questions that ask for a thesis and the points that support it; the 'answer' lists what a marker looks for.
 - Use new cases, numbers, functions, compounds and examples. Never reuse the material's own worked examples with the same numbers, and never put the material's own sentence in the correct option (it gives the answer away).
 - Wrong options must be plausible mistakes a student would really make. No question's stem may contain or hint at its own answer or another question's answer.
 - Every question gets a 'rationale' (why the answer is right, the working for a problem, and the idea being tested) and 'optionNotes' with one short note per option. Leave 'hint' empty: this is an exam.
+- Before returning, check the paper against the blueprint: count the pure-recall questions and rewrite any over a quarter as applications; make sure no worked problem is a single step or names its formula; and read each stem for words that give its answer, or another's, away.
 
 The material is the student's own, and it can be wrong:
 - Test only what the material covers, but mark against the facts of the subject. Where the student's notes or cards get something wrong (a definition reversed, a wrong date, two terms swapped), the answer key follows the correct fact, the rationale says plainly what the notes say and why that's a mistake, and that misconception is worth a question, because the real exam will catch it.

@@ -52,10 +52,14 @@ eq(X.share([90000, 1000, 1000, 1000], 70000), [67000, 1000, 1000, 1000], "a long
 eq(X.share([], 100), [], "nothing to share");
 
 // questions reused from the past exam
-const idx = X.reuseIndex("Q5 The ionization energy of a Li 2s electron is 8.64 x 10-19 J. Use h = 6.626 x 10-34. An electron moves at 4.0 x 10^6 m/s through the field of a charged plate.", "Planck constant h = 6.626 x 10-34 J s.");
+const idx = X.reuseIndex("Q5 The ionization energy of a Li 2s electron is 8.64 x 10-19 J. Use h = 6.626 x 10-34. An electron moves at 4.0 x 10^6 m/s through the field of a charged plate and is deflected upward.\nConstants: RH = 2.1799 x 10-18 J, NA = 6.022 x 1023", "Planck constant h = 6.626 x 10-34 J s.");
 ok(X.reused({stem: "A 2s electron in Li needs 8.64 x 10^-19 J to remove."}, idx), "a number with 3 figures from the past exam");
 ok(!X.reused({stem: "Using h = 6.626 x 10^-34 J s, find the energy of a 500 nm photon"}, idx), "a constant from the material is fine");
-ok(X.reused({stem: "Why? An electron moves at 4.0 x 10^6 m/s through the field of a charged plate."}, idx), "a 7-word run from the past exam");
+ok(X.reused({stem: "Why? An electron moves at 4.0 x 10^6 m/s through the field of a charged plate and is deflected."}, idx), "a 10-word run from the past exam");
+ok(!X.reused({stem: "A beam passes through the field of a charged plate. Which way does it bend?"}, idx), "a shorter shared phrase is the subject's own wording");
+ok(!X.reused({stem: "Find the ionization energy of He+ in n = 2. Use RH = 2.1799 x 10^-18 J and NA = 6.022 x 10^23."}, idx), "the constants the past exam lists can be used");
 ok(!X.reused({stem: "An electron is accelerated through a potential of 150 V. Find its speed."}, idx), "a new problem passes");
 ok(!X.reused({stem: "x"}, X.reuseIndex("", "")), "no past exam: nothing is reused");
+ok(X.reused({stem: "Find the de Broglie wavelength of an electron moving at 4.0 × 10⁶ m/s."}, X.reuseIndex("Q2 (a) A free electron travels at 4.0 x 106 m/s. Calculate its wavelength in nm, please, quickly.", "wavelength = h / mv")), "a value in scientific notation, however it's written");
+ok(!X.reused({stem: "An electron moves at 3.0 × 10⁶ m/s."}, X.reuseIndex("A free electron travels at 4.0 x 10^6 m/s.", "")), "a different value isn't reused");
 console.log(`mock-exam.test.js: ${n} checks passed`);
