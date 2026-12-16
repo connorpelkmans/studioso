@@ -128090,7 +128090,7 @@ const CITE = (() => {
         "container-title": f("journaltitle") || f("journal") || f("booktitle") || (type === "webpage" ? f("organization") || f("howpublished") : ""),
         volume: f("volume"), page: f("pages").replace(/\s*-+\s*/g, "–"), publisher: f("publisher") || f("school") || f("institution") || (type !== "webpage" ? f("organization") : ""),
         "publisher-place": f("address") || f("location"), DOI: f("doi"), ISBN: f("isbn"), ISSN: f("issn"), URL: f("url") || (/^https?:/.test(f("howpublished")) ? f("howpublished") : ""), edition: f("edition"), "collection-title": f("series"),
-        note: f("note"), genre: kind === "phdthesis" ? "PhD thesis" : kind === "mastersthesis" ? "Master's thesis" : f("type"), "event-title": f("eventtitle"), src: key};
+        note: f("note"), ann: f("annote") || f("annotation"), genre: kind === "phdthesis" ? "PhD thesis" : kind === "mastersthesis" ? "Master's thesis" : f("type"), "event-title": f("eventtitle"), src: key};
       if (type === "article-journal") it.issue = f("number") || f("issue"); else if (f("number")) it.number = f("number");
       const mon = f("month").toLowerCase(), mo = BIB_MON[mon.slice(0, 3)] || Number(mon) || 0;
       it.issued = f("date") ? parseDate(f("date")) : date(f("year"), mo, f("day"));
@@ -128119,7 +128119,7 @@ const CITE = (() => {
       const type = RIS_TYPE[ty] || "document", sn = g("SN"), isbn = sn && /^[\dX-]{10,17}$/i.test(sn.replace(/\s/g, "")) && sn.replace(/[^\dX]/gi, "").length >= 10;
       const it = {type, title: g("TI", "T1", "CT"), author: all("AU", "A1").map(person).filter(Boolean), editor: (type === "chapter" ? all("A2", "ED") : all("ED")).map(person).filter(Boolean),
         "container-title": type === "chapter" ? g("BT", "T2") : g("T2", "JO", "JF", "JA", "BT"), volume: g("VL"), issue: g("IS"), page: [g("SP"), g("EP")].filter(Boolean).join("–"),
-        publisher: g("PB"), "publisher-place": g("CY", "PP"), DOI: g("DO"), URL: g("UR", "L2"), edition: g("ET"), "collection-title": type === "chapter" ? "" : g("T3"), note: g("N1"), genre: g("M3"),
+        publisher: g("PB"), "publisher-place": g("CY", "PP"), DOI: g("DO"), URL: g("UR", "L2"), edition: g("ET"), "collection-title": type === "chapter" ? "" : g("T3"), ann: all("N1", "RN").join("\n"), genre: g("M3"),
         issued: parseDate(g("PY", "Y1", "DA").replace(/\/+$/, "").replace(/\//g, "-")), accessed: parseDate(g("Y2").replace(/\//g, "-"))};
       if (isbn) it.ISBN = sn; else if (sn) it.ISSN = sn;
       return clean(it);

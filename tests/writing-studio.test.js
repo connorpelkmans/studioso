@@ -291,6 +291,10 @@ ok(CMAP.parseSuggest(null, []).links.length === 0, "a garbled reply is nothing")
   ok(CITE.clean({title: "T", ann: "x".repeat(5000)}).ann.length === 2000, "notes are capped");
   ok(/annote = \{Surveys how cities adapt\. Useful for the policy section\.\}/.test(CITE.toBibTeX([a])), "BibTeX carries them as annote");
   ok(/N1 {2}- Surveys how cities adapt\. Useful/.test(CITE.toRIS([a])), "RIS carries them as N1");
+  ok(CITE.parseBibTeX(CITE.toBibTeX([a]))[0].ann === "Surveys how cities adapt. Useful for the policy section.", "and a BibTeX file brings them back");
+  ok(CITE.parseRIS(CITE.toRIS([a]))[0].ann === "Surveys how cities adapt. Useful for the policy section.", "and so does a RIS file");
+  ok(CITE.parseBibTeX("@book{x, title={T}, annotation={Mine}}")[0].ann === "Mine", "biblatex's annotation is read too");
+  ok(!CITE.parseRIS("TY  - BOOK\nTI  - T\nER  - ")[0].ann, "no note, no notes");
   ok(CITE.namesText([{family: "Garcia"}, {family: "Lee", given: "Kim"}, {literal: "World Health Organization"}]) === "Garcia,\nLee, Kim\nWorld Health Organization" && JSON.stringify(CITE.names("Garcia,\nLee, Kim")) === JSON.stringify([{family: "Garcia"}, {family: "Lee", given: "Kim"}]), "a person with only a family name stays a person when the form is opened and saved again");
   const src = [{id: "s1", type: "book", title: "Cities and climate change", author: [{family: "Ng", given: "Mo"}], issued: {"date-parts": [[2019]]}}];
   const R = CITE.check("Heat kills (Garcia, 2020). Planning matters (Ng, 2019).\n\nReferences\n\nNg, M. (2019). Cities and climate change. Routledge.", src, {style: "apa", kind: "author-date", label: "APA", req: "Cite at least 3 sources."});
