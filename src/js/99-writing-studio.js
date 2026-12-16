@@ -3731,7 +3731,10 @@ svg.ws-zic{display:block;flex:none}
 .ws-bar{flex-wrap:nowrap;gap:6px}.ws-bar .ws-tabs{flex:1 1 0;min-width:0}
 .ws-bar .ws-style{flex:none;padding-bottom:0}.ws-bar .ws-style .mini{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .ws-bar .ws-style select{height:34px;min-height:0;width:118px;padding:0 24px 0 8px;text-overflow:ellipsis}
-.ws-stg-next{min-height:0;padding:2px 0}}
+.ws-stg-next{min-height:0;padding:2px 0}
+.ws-stages ol{grid-template-columns:repeat(5,auto);justify-content:space-between;gap:2px}
+.ws-stg button{min-height:40px;font-size:.86rem;padding:4px 8px;gap:4px}.ws-stg+.ws-stg::before{display:none}}
+@media (max-width:360px){.ws-stg button{font-size:.78rem;padding:4px 5px}.ws-stg .ws-stg-i{display:none}}
 `;
 document.head.appendChild(css);
 
