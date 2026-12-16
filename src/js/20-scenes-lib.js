@@ -7038,31 +7038,46 @@ function m5_village(V, x0, x1, top, base, dir, rnd, dk, ph, W0) {
   var prof = m5_fn(0, x0, x1, 6, function (x) { var t = (x - x0) / (x1 - x0); if (dir < 0) t = 1 - t; var s = t < 0.5 ? 0 : (t - 0.5) / 0.5; s = s * s * (3 - 2 * s); return top + (base - top) * s; });
   V.cliff = below(prof, base + 5); var strata = '';
   for (var k = 1; k < 5; k++) { var yy = top + (base - top) * k / 5; prof.forEach(function (p, i) { if (i % 7 === 3 && p[1] < yy - 6 && rnd() < 0.5) strata += poly([[p[0] - 14, yy], [p[0] + 12, yy - 2.5], [p[0] + 16, yy + 1.5], [p[0] - 10, yy + 3]]); }); }
-  V.strata = strata; var u = ph ? 0.72 : 1, white = '', side = '', dome = '', blue = '', glass = '', pink = '', bell = '', wins = [];
-  var w = 30 * u, gap = 5 * u, h = 22 * u, rowH = h + 6 * u, tilt = 1.8 * u, step = w + gap, xs0 = dir > 0 ? Math.max(x0 + 40, 4) : Math.min(x1 - 40, W0 - 4), grid = {};
+  V.strata = strata; var u = ph ? 0.72 : 1, white = '', tint = '', side = '', dome = '', blue = '', glass = '', pink = '', bell = '', wins = [];
+  var w = 30 * u, gap = 5 * u, h = 20 * u, rowH = h + 9 * u, tilt = 1.8 * u, step = w + gap, xs0 = dir > 0 ? Math.max(x0 + 40, 4) : Math.min(x1 - 40, W0 - 4), grid = {};
   function colX(c, r) { var o = (r || 0) * step * 0.5; return dir > 0 ? xs0 + o + c * step : xs0 - o - (c + 1) * step + gap; }
   var nr = Math.min(4, Math.max(3, Math.floor((base - top - 8 * u) / rowH))); for (var r = 0; r < nr; r++) { var yb = top + 3 + (r + 1) * rowH; for (var c = 0; c < 30; c++) { var x = colX(c, r), ybc = yb + c * tilt; if (dir > 0 ? x + w > x1 : x < x0) break; var g1 = m5_yOn(prof, x), g2 = m5_yOn(prof, x + w); if (g1 > ybc - 3 || g2 > ybc - 3) { if (dir > 0) break; else continue; } grid[r + ',' + c] = {x: x, yb: ybc, r: r, c: c}; } }
   var cols = 0; for (c = 0; c < 30; c++) if (grid['0,' + c]) cols = c + 1;
   var cc = Math.max(1, Math.floor(cols * (dir > 0 ? 0.55 : 0.45))), church = grid['0,' + cc]; if (church) { church.church = 1; delete grid['0,' + (cc + 1)]; }
   [[1, Math.max(0, cc - 3)], [2, cc + 1]].forEach(function (q) { var hq = grid[q[0] + ',' + q[1]], up = [(q[0] - 1) + ',' + q[1], (q[0] - 1) + ',' + (q[1] + 1)]; if (!hq || up.some(function (k2) { return grid[k2] && (grid[k2].church || grid[k2].tower); }) || (q[0] - 1 === 0 && (q[1] === cc || q[1] + 1 === cc || q[1] === cc + 1))) return; hq.dome = 1; up.forEach(function (k2) { delete grid[k2]; }); });
   var tower = grid['0,' + (cc - 1)]; if (tower) tower.tower = 1;
+  // Vary the ordinary houses so the village reads as a real town: gaps, different sizes, a little jitter, cave vaults, upper rooms and the odd cream house.
+  function hv(q, n) { return hash(q.r * 53.7 + q.c * 11.3 + n * 3.1 + 0.5); }
+  Object.keys(grid).forEach(function (key) { var q = grid[key]; if (q.church || q.tower || q.dome) return; if (hv(q, 1) < 0.14 && q.c !== cc - 2) { delete grid[key]; } });
+  Object.keys(grid).forEach(function (key) { var q = grid[key]; q.w = w; q.h = h; if (q.church || q.tower || q.dome) return;
+    var open = q.r === 0 || !(grid[(q.r - 1) + ',' + q.c] || grid[(q.r - 1) + ',' + (q.c + 1)]);
+    q.w = w * (0.78 + 0.34 * hv(q, 2)); q.x += (w - q.w) * hv(q, 3) + (hv(q, 4) - 0.5) * 3 * u; q.yb += (hv(q, 5) - 0.5) * 2 * u;
+    q.h = h * (0.86 + 0.34 * hv(q, 6)); if (!open) q.h = Math.min(q.h, h * 1.06);
+    q.vault = hv(q, 7) < 0.22; q.tint = hv(q, 8) < 0.16; q.upper = open && !q.vault && hv(q, 9) < 0.45; q.door = hv(q, 10) < 0.5; });
   Object.keys(grid).forEach(function (key) { var q = grid[key]; if (!q) return; var x = q.x, yb = q.yb, ww = q.church ? w * 2 + gap : w;
     if (q.tower) { var tw = 12 * u, tx = x + w - tw - 2 * u, th = h + 22 * u; white += rect(x, yb - h, w, h + 1) + rect(x - 1.5 * u, yb - h - 2.4 * u, w + 3 * u, 2.6 * u) + rect(tx, yb - th, tw, th - h) + 'M' + PT(tx, yb - th) + ' a' + n1(tw / 2) + ' ' + n1(tw / 2) + ' 0 0 1 ' + n1(tw) + ' 0 Z ';
       side += 'M' + PT(tx + tw * 0.25, yb - h - 4 * u) + ' V' + n1(yb - th + 3 * u) + ' a' + n1(tw * 0.25) + ' ' + n1(tw * 0.25) + ' 0 0 1 ' + n1(tw * 0.5) + ' 0 V' + n1(yb - h - 4 * u) + ' Z ' + rect(x + w * 0.82, yb - h, w * 0.18, h + 1); bell += seg(tx + tw / 2, yb - th + 6 * u, tx + tw / 2, yb - th + 8 * u);
       blue += rrect(x + 5 * u, yb - h * 0.6, 7 * u, h * 0.6, 3.5 * u); return; }
-    white += rect(x, yb - h, ww, h + 1) + rect(x - 1.5 * u, yb - h - 2.4 * u, ww + 3 * u, 2.6 * u); side += rect(x + ww - w * 0.18, yb - h, w * 0.18, h + 1) + rect(x - gap * 0.5, yb + 0.5, ww + gap, 2 * u);
-    var dx = x + (q.c % 2 ? ww - 12 * u : 5 * u); blue += rrect(dx, yb - h * 0.6, 7 * u, h * 0.6, 3.5 * u);
-    var wx = q.c % 2 ? x + 7 * u : x + ww - 15 * u, wy = yb - h * 0.75; glass += rect(wx, wy, 6 * u, 6.5 * u); blue += rect(wx - 3 * u, wy, 2.6 * u, 6.5 * u) + rect(wx + 6.4 * u, wy, 2.6 * u, 6.5 * u); wins.push([wx + 3 * u, wy + 3 * u]);
+    var hh = q.h, body = '', sd = ''; if (!q.church) ww = q.w;
+    if (q.vault) body += rect(x, yb - hh, ww, hh + 1) + 'M' + PT(x, yb - hh + 0.5) + ' a' + n1(ww / 2) + ' ' + n1(ww * 0.22) + ' 0 0 1 ' + n1(ww) + ' 0 Z ';
+    else body += rect(x, yb - hh, ww, hh + 1) + rect(x - 1.5 * u, yb - hh - 2.4 * u, ww + 3 * u, 2.6 * u);
+    sd += rect(x + ww - ww * 0.16, yb - hh, ww * 0.16, hh + 1);
+    if (q.upper) { var uw = ww * 0.52, ux = q.door ? x + ww - uw - 1.5 * u : x + 1.5 * u, uh = hh * 0.5, uy = yb - hh - 2.4 * u; body += rect(ux, uy - uh, uw, uh + 1) + rect(ux - 1.2 * u, uy - uh - 2 * u, uw + 2.4 * u, 2.2 * u); sd += rect(ux + uw * 0.8, uy - uh, uw * 0.2, uh + 1);
+      var uwx = ux + uw * 0.5 - 2.5 * u, uwy = uy - uh * 0.75; glass += rect(uwx, uwy, 5 * u, 5 * u); wins.push([uwx + 2.5 * u, uwy + 2.5 * u]); }
+    if (q.tint) tint += body; else white += body; side += sd;
+    var dx = q.door ? x + ww - 12 * u : x + 4 * u; if (ww < w * 0.85) dx = x + ww * 0.5 - 3.5 * u; blue += rrect(dx, yb - hh * 0.6, 7 * u, hh * 0.6, 3.5 * u);
+    var wx = q.door ? x + Math.min(6 * u, ww * 0.2) : x + ww - 13 * u, wy = yb - hh * 0.75;
+    if (ww >= w * 0.85) { glass += rect(wx, wy, 6 * u, 6.5 * u); blue += rect(wx - 3 * u, wy, 2.6 * u, 6.5 * u) + rect(wx + 6.4 * u, wy, 2.6 * u, 6.5 * u); wins.push([wx + 3 * u, wy + 3 * u]); }
     if (q.church) { glass += rect(x + ww * 0.5 - 3 * u, wy, 6 * u, 6.5 * u); wins.push([x + ww * 0.5, wy + 3 * u]); }
-    if (q.dome || q.church) { var rr = q.church ? 17 * u : 11 * u, cx = x + ww / 2, dy = yb - h - 2.4 * u; white += rect(cx - rr * 0.92, dy - rr * 0.34, rr * 1.84, rr * 0.36);
+    if (q.dome || q.church) { var rr = q.church ? 17 * u : 11 * u, cx = x + ww / 2, dy = yb - hh - 2.4 * u; white += rect(cx - rr * 0.92, dy - rr * 0.34, rr * 1.84, rr * 0.36);
       dome += 'M' + PT(cx - rr, dy - rr * 0.32) + ' a' + n1(rr) + ' ' + n1(rr * 1.08) + ' 0 0 1 ' + n1(2 * rr) + ' 0 Z ' + rect(cx - rr * 0.1, dy - rr * 1.44, rr * 0.2, rr * 0.36); }
-    if ((q.r + q.c) % 5 === 2) for (var p2 = 0; p2 < 6; p2++) pink += m5_circW(x + ww - 2 * u + (rnd() - 0.5) * 5 * u, yb - h * (0.2 + p2 * 0.12), (2 + rnd() * 1.4) * u); });
+    if ((q.r + q.c) % 5 === 2) for (var p2 = 0; p2 < 6; p2++) pink += m5_circW(x + ww - 2 * u + (rnd() - 0.5) * 5 * u, yb - hh * (0.2 + p2 * 0.12), (2 + rnd() * 1.4) * u); });
   // Ground each house on the slope: a soft contact shadow behind its base and a little rise of hillside in front of it.
-  var gsh = '', gnd = ''; Object.keys(grid).forEach(function (key) { var q = grid[key]; if (!q) return; var ww2 = q.church ? w * 2 + gap : w, x = q.x, yb = q.yb;
+  var gsh = '', gnd = ''; Object.keys(grid).forEach(function (key) { var q = grid[key]; if (!q) return; var ww2 = q.church ? w * 2 + gap : q.w, x = q.x, yb = q.yb;
     gsh += ell(x + ww2 / 2, yb + 1.2 * u, ww2 * 0.62, 3 * u);
     gnd += 'M' + PT(x - 4 * u, yb + 2.5 * u) + ' Q' + PT(x + ww2 * 0.5, yb - 3.2 * u) + ' ' + PT(x + ww2 + 4 * u, yb + 2.5 * u) + ' Z '; });
   V.gsh = gsh; V.gnd = gnd;
-  V.white = white; V.side = side; V.dome = dome; V.blue = blue; V.glass = glass; V.pink = pink; V.bell = bell; V.wins = wins; V.prof = prof; V.u = u;
+  V.white = white; V.tint = tint; V.side = side; V.dome = dome; V.blue = blue; V.glass = glass; V.pink = pink; V.bell = bell; V.wins = wins; V.prof = prof; V.u = u;
   var mx = dir > 0 ? Math.max(14 * u, xs0 - 18 * u) : colX(cols, 0) - 12 * u; V.mill = [mx, m5_yOn(prof, mx) + 2, 13 * u];
 }
 
@@ -7082,9 +7097,9 @@ SCENES.ruins = function (W, H, dk, rnd) {
   var V = {}; if (ph) m5_village(V, W * 0.5, W + 40, hz - H * 0.11, hz + 3, -1, rnd, dk, ph, W); else m5_village(V, -40, W * 0.33, hz - H * 0.17, hz + 3, 1, rnd, dk, ph, W);
   add(refl, 'a', V.cliff, dk ? '#2A3466' : '#E9CFA4'); add(refl, 'b', V.strata, dk ? '#232C5A' : '#D9B888');
   var hill = dk ? '#2A3466' : '#E9CFA4'; add(refl, 'c', V.gsh, dk ? 'rgba(10,14,44,0.4)' : 'rgba(150,104,50,0.24)');
-  add(refl, 'd', V.white, dk ? '#8F97BC' : '#FFFFFF'); add(refl, 'e', V.side, dk ? 'rgba(40,50,120,0.3)' : 'rgba(110,150,210,0.22)');
-  add(refl, 'f', V.dome, dk ? '#3A66D0' : '#2A6BD2'); add(refl, 'g', V.blue, dk ? '#2E56B8' : '#2A68CC'); add(refl, 'h', V.pink, dk ? '#C860A0' : '#F2559E'); add(refl, 'i', V.glass, dk ? '#FFD27A' : '#A9D4F4');
-  add(refl, 'j', V.gnd, hill);
+  add(refl, 'd', V.white, dk ? '#8F97BC' : '#FFFFFF'); add(refl, 'e', V.tint, dk ? '#A0939C' : '#F6E2C2'); add(refl, 'f', V.side, dk ? 'rgba(40,50,120,0.3)' : 'rgba(110,150,210,0.22)');
+  add(refl, 'g', V.dome, dk ? '#3A66D0' : '#2A6BD2'); add(refl, 'h', V.blue, dk ? '#2E56B8' : '#2A68CC'); add(refl, 'i', V.pink, dk ? '#C860A0' : '#F2559E'); add(refl, 'j', V.glass, dk ? '#FFD27A' : '#A9D4F4');
+  add(refl, 'k', V.gnd, hill);
   stk(refl, 's', V.bell, dk ? '#F2C45A' : '#E3A928', 4 * V.u);
   var M = V.mill; add(refl, 'd', rect(M[0] - M[2] * 0.45, M[1] - M[2] * 1.6, M[2] * 0.9, M[2] * 1.6 + 2) + poly([[M[0] - M[2] * 0.55, M[1] - M[2] * 1.6], [M[0], M[1] - M[2] * 2.15], [M[0] + M[2] * 0.55, M[1] - M[2] * 1.6]]));
   if (!ANIM) { var sails = ''; for (var k = 0; k < 6; k++) { var a = k / 6 * Math.PI * 2; sails += poly([[M[0], M[1] - M[2] * 1.75], [M[0] + Math.cos(a) * M[2] * 1.3, M[1] - M[2] * 1.75 + Math.sin(a) * M[2] * 1.3], [M[0] + Math.cos(a + 0.35) * M[2] * 1.3, M[1] - M[2] * 1.75 + Math.sin(a + 0.35) * M[2] * 1.3]]); } add(refl, 'd', sails); }
