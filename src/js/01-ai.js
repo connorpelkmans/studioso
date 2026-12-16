@@ -526,6 +526,7 @@ function aiConsentAsk(provider){
     <div class="sheet-body">
       ${provider === "studyboard" ? `<p style="margin:0">${pro ? "Studyboard AI Pro comes with your Pro plan." : "Starter AI is Studyboard AI Pro, free for your first months on Studyboard, so you can try the Pro tools without Pro or a key of your own."} It runs on <b>Anthropic's Claude</b>. To answer, the content of each request goes from this device to Studyboard's AI server (<b>${esc(W.host)}</b>, run on Cloudflare), which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store what you send or keep logs of it, and Anthropic doesn't use it to train its models.</p>`
         : `<p style="margin:0">Studyboard's AI features use <b>${esc(W.company)} ${esc(W.product)}</b> with the API key you added. To answer, they send the content of each request directly from this device to <b>${esc(W.host)}</b>. Studyboard's own servers are not involved.</p>`}
+      ${provider === "studyboard" && typeof appleMayAnswer === "function" && appleMayAnswer() ? `<p style="margin:0">In this app, some requests may instead be answered by <b>Apple's own models</b>: Apple Intelligence on this device, or Apple's Private Cloud Compute, which Apple says keeps nothing and no one can read, Apple included. Those go straight to Apple, not to Studyboard's AI server or Anthropic.</p>` : ""}
       <p style="margin:0"><b>What is sent:</b> what you type into an AI window, plus the material for that job, such as the task, note, flashcards, file, slides or photo you choose, and your course names, deadlines and progress when you ask about your schedule or plan. If Automatic AI is on, short summaries of your tasks and deadlines are also sent in the background.</p>
       <p style="margin:0"><b>What is not sent:</b> your Studyboard password, your email address, or anything when you aren't using an AI feature.</p>
       <p class="mini" style="margin:0">${esc(W.company)} handles it under its own terms and <a href="${esc(W.policy)}" target="_blank" rel="noopener noreferrer">privacy policy</a>${provider === "gemini" ? ". On Google's free tier, Google may use what you send to improve its products" : ""}. Don't send anything private, such as health records or other people's personal details. You can turn AI off at any time in Settings, AI Features.</p>
@@ -917,6 +918,12 @@ async function aiCall({system, parts, schema, maxTokens = 24000, temperature, on
     if (cfg.provider === "studyboard") {
       const backup = aiProBackup(cfg.keys || {}) || (aiDevReady() ? "device" : "");
       const st = cfg.starter ? {tool: cfg.starter, item, itemDue} : null, before = st ? Object.assign({}, aiStarter() || {}) : null;
+      // Apple's own models first, for the jobs they do well, where they're available (01-ai-apple.js); otherwise, or if their answer
+      // isn't good enough, Claude as always
+      if (typeof appleTry === "function") {
+        const ap = await appleTry({cfg, task, tool: cfg.starter || tool, item, itemDue, system, parts, schema, maxTokens, temperature: devTemp, search, urlContext, auto, signal, onPartial});
+        if (ap) { if (st) { try { aiStarterDone(st, task, before); } catch (x) {} } return ap; }
+      }
       try { const r = await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, hasBackup: !!backup, starter: st}); if (st) { try { aiStarterDone(st, task, before); } catch (x) {} } return r; }
       catch (e) {
         // Starter AI turned it away: the student's own key or this device's AI takes over when there is one
@@ -1167,7 +1174,8 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
   throw aiErr("busy", "Studyboard AI Pro is very busy right now. Try again in a minute.");
 }
 // Speech to text for lecture recordings (Whisper on Cloudflare), for Pro students on Studyboard AI Pro
-async function proTranscribe(blob, signal, ms){
+// out (optional): gets out.segs, Whisper's timings ([[start seconds, text], ...], the texts joined by spaces make the text)
+async function proTranscribe(blob, signal, ms, out){
   const tok = await aiSessionToken();
   if (!tok) throw aiErr("nokey", "Sign in again to use Studyboard AI Pro.");
   const type = String(blob.type || "audio/webm").split(";")[0] || "audio/webm";
@@ -1176,7 +1184,10 @@ async function proTranscribe(blob, signal, ms){
   catch(e) { if (signal && signal.aborted) throw aiErr("cancelled", "Canceled."); if (e && e.name === "AbortError") throw aiErr("slow", "The AI took too long on part of the recording."); throw offlineErr("Studyboard AI Pro"); }
   const j = await res.json().catch(() => ({}));
   aiProSet(j);
-  if (res.ok && typeof j.text === "string") return j.text;
+  if (res.ok && typeof j.text === "string") {
+    if (out && Array.isArray(j.segs)) out.segs = j.segs.filter(x => Array.isArray(x) && Number.isFinite(Number(x[0])) && typeof x[1] === "string" && x[1].trim()).map(x => [Number(x[0]), x[1].trim()]);
+    return j.text;
+  }
   if (j.error === "used_up" || j.error === "today") { aiProPrompt(j.error); throw aiErr("limit", aiProWords()[j.error].err); }
   if (res.status === 413) throw aiErr("long", "That part of the recording is too big. Split the recording into shorter parts.");
   if (res.status === 429) throw aiErr("limit", "Studyboard AI Pro is handling a few requests already. Try again in a minute.");
@@ -2630,7 +2641,7 @@ function viewAiQuiz(){
         ${quizAddedHtml(f)}
         <div class="row-actions">${missed.length ? `<button class="btn primary" data-act="ai-retry-missed">Retry the ${missed.length} Missed</button>` : ""}<button class="btn ${missed.length ? "" : "primary"}" data-act="ai-retake">Retake Whole Quiz</button><button class="btn" data-act="fc-exit">Done</button></div>
       </section></div>
-      ${missed.length ? `<h3 class="fsec">Review</h3><ul class="miss-list">${missed.map(y => `<li><span class="q">${esc(y.x.stem)}</span><span class="a">Answer: <b>${esc(ansText(y.x))}</b></span>${y.x.rationale ? `<span class="mini">${esc(y.x.rationale)}</span>` : ""}</li>`).join("")}</ul>` : ""}`;
+      ${/* named as on a flashcard quiz's results (01-flashcards.js): "Review" read as the Review tab */ ""}${missed.length ? `<h3 class="fsec">Missed Questions</h3><ul class="miss-list">${missed.map(y => `<li><span class="q">${esc(y.x.stem)}</span><span class="a">Answer: <b>${esc(ansText(y.x))}</b></span>${y.x.rationale ? `<span class="mini">${esc(y.x.rationale)}</span>` : ""}</li>`).join("")}</ul>` : ""}`;
   }
   const letters = "ABCDEFGH";
   let body = "";

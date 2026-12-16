@@ -743,7 +743,7 @@ const IA = (() => {
   function open(){
     if (sheetResume(IKEY)) return;
     PV = null;
-    openSheet(`<div class="sheet ia-sheet">${head(tr("ia.title", "Import From Another App"))}
+    openSheet(`<div class="sheet ia-sheet">${head(tr("ia.title", "Import from Another App"))}
       <div class="sheet-body">
         <p class="mini" style="margin:0 0 6px">${esc(tr("ia.intro", "Bring in your flashcards, tasks and notes. Files are read on this device and nothing is uploaded."))}</p>
         <div class="menu-list ia-apps">${APPS().map(([id, name, how]) => `<button type="button" data-act="${PASTE[id] ? "ia-paste" : id === "onenote" ? "on-open" : "ia-pick"}" data-id="${id}">${id === "onenote" && window.SBONENOTE ? SBONENOTE.icon(24, "ia-ms") : ""}<span>${esc(name)}<span class="sub">${esc(how)}</span></span></button>`).join("")}</div>
@@ -754,7 +754,7 @@ const IA = (() => {
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">${esc(tr("ia.cancel", "Cancel"))}</button></div></div>`);
     const inp = $("#iaFile"), drop = $("#iaDrop"), body = dlg.querySelector(".ia-sheet");
     const job = IJ = {reading: false, dropped: false, el: body};
-    sheetKeep(IKEY, {name: tr("ia.title", "Import From Another App"), dirty: () => false, busy: () => job.reading, drop: () => { job.dropped = true; }});
+    sheetKeep(IKEY, {name: tr("ia.title", "Import from Another App"), dirty: () => false, busy: () => job.reading, drop: () => { job.dropped = true; }});
     inp.addEventListener("change", () => { const f = inp.files && inp.files[0]; inp.value = ""; if (f) take(f); });
     body.addEventListener("dragover", e => { if (e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files")) { e.preventDefault(); e.stopPropagation(); drop.classList.add("drop-on"); } });
     body.addEventListener("dragleave", e => { if (!body.contains(e.relatedTarget)) drop.classList.remove("drop-on"); });
@@ -772,7 +772,7 @@ const IA = (() => {
       if (job) { job.reading = false; if (job.dropped) return; }
       el.querySelectorAll("button").forEach(b => { b.disabled = false; });
       say(e && e.friendly ? e.message : e && e.code === "big" ? e.message : tr("ia.err.read", "Studyboard couldn't read that file. Check that it's an export from Anki, Todoist or Notion and try again."));
-      if (sheetKept(IKEY)) toast(tr("ia.err.away", "Studyboard couldn't read that file. Open Import From Another App again to see why."), null, {label: tr("ia.open", "Open"), fn: () => sheetResume(IKEY)}, {error: true});
+      if (sheetKept(IKEY)) toast(tr("ia.err.away", "Studyboard couldn't read that file. Open Import from Another App again to see why."), null, {label: tr("ia.open", "Open"), fn: () => sheetResume(IKEY)}, {error: true});
       return;
     }
     if (job) { job.reading = false; if (job.dropped) return; }

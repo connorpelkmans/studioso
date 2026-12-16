@@ -39,7 +39,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); };
   ok(R.cleanSel("photo-\nsynthesis  makes\n sugar") === "photosynthesis makes sugar", "a selection loses hyphenation and line breaks");
 
   /* Lecture */
-  const C = block("/*LECTURE-START*/", "/*LECTURE-END*/", "clock, pickMime, extOf, joinTranscript, studyNoteText, SEG_MS");
+  const C = block("/*LECTURE-START*/", "/*LECTURE-END*/", "clock, pickMime, extOf, joinTranscript, studyNoteText, SEG_MS, LEC_MIC, bitsFor, cutter, cutPart, planParts, cutAll");
   ok(C.clock(0) === "0:00" && C.clock(65000) === "1:05" && C.clock(3725000) === "1:02:05", "clock");
   ok(C.pickMime(m => m === "audio/mp4") === "audio/mp4" && C.pickMime(m => /webm/.test(m)) === "audio/webm;codecs=opus" && C.pickMime(() => false) === "", "the best recording format there is");
   ok(C.extOf("audio/mp4;codecs=x") === "m4a" && C.extOf("audio/webm") === "webm", "file endings");
@@ -48,6 +48,60 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); };
   ok(note === "Osmosis\nOct 11 · 52:00 · [[BIO.webm]]\n\nWater moves.\n\nBasics\n• Needs a membrane\n\nTerms\n• Solute: What is dissolved\n\nQuestions to Review\n• Why?", "study notes become a tidy note: " + JSON.stringify(note));
   ok(C.studyNoteText({title: "T", sections: [{heading: "H", points: ["p ".repeat(6000)]}]}, {title: "x"}).length <= 8000, "never longer than a note can be");
   ok(C.SEG_MS === 300000, "5-minute parts for transcription");
+  ok(C.LEC_MIC.echoCancellation === false && C.LEC_MIC.noiseSuppression === false && C.LEC_MIC.autoGainControl === false && C.LEC_MIC.channelCount === 1, "the microphone is recorded as it is, without the voice-call clean-up, in one channel");
+  ok(C.bitsFor("audio/webm;codecs=opus") === 48000 && C.bitsFor("audio/mp4") === 96000 && C.bitsFor("") === 48000, "bitrates for clear speech");
+
+  /* Lecture: cutting one recording into parts that play on their own */
+  {
+  const cat = (...a) => Uint8Array.from([].concat(...a.map(x => Array.from(x))));
+  const el = (id, body) => { const n = body.length; return cat(id, n < 127 ? [0x80 | n] : [0x40 | (n >> 8), n & 255], body); };
+  const UNK = [0x01, 255, 255, 255, 255, 255, 255, 255];
+  const frame = k => el([0xA3], [0x81, 0, 0, 0x80, ...Array.from({length: 150}, (_, i) => (k * 7 + i) & 255)]);
+  // EBML header, a Segment and Clusters of unknown size (as browsers write them while recording), clusters 1 s apart
+  const cluster = (tc, k) => cat([0x1F, 0x43, 0xB6, 0x75], UNK, el([0xE7], [tc >> 8, tc & 255]), frame(k), frame(k + 1));
+  const webmHead = cat(el([0x1A, 0x45, 0xDF, 0xA3], [0x42, 0x82, 0x84, 0x77, 0x65, 0x62, 0x6D]), [0x18, 0x53, 0x80, 0x67], UNK,
+    el([0x15, 0x49, 0xA9, 0x66], el([0x2A, 0xD7, 0xB1], [0x0F, 0x42, 0x40])), el([0x16, 0x54, 0xAE, 0x6B], [0xAE, 0x83, 1, 2, 3]));
+  const webm = cat(webmHead, ...[0, 1000, 2000, 3000, 4000, 5000].map((t, i) => cluster(t, i * 2)));
+  const feedIn = (C, bytes) => { let seed = 7; for (let i = 0; i < bytes.length;) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; const n = 1 + seed % 13; C.feed(bytes.slice(i, i + n)); i += n; } return C; };
+  const W = feedIn(C.cutter("audio/webm;codecs=opus"), webm);
+  ok(W.state === "ok" && W.head === webmHead.length && W.units.length === 6 && W.units.map(u => u.t).join() === "0,1000,2000,3000,4000,5000", "a WebM recording fed a few bytes at a time: each cluster is a place to cut: " + JSON.stringify(W.units.map(u => u.t)));
+  ok(W.end === webm.length && W.units.every((u, i) => webm[u.off] === 0x1F && webm[u.fix[0]] * 256 + webm[u.fix[0] + 1] === i * 1000 && u.fix[1] === 2 && u.fix[2] === i * 1000), "where each cluster and its time are");
+  const all = new Blob([webm], {type: "audio/webm"});
+  const p2 = new Uint8Array(await C.cutPart(W, all, 2, 4, webm.length).arrayBuffer());
+  const P2 = feedIn(C.cutter("audio/webm"), p2);
+  ok(P2.state === "ok" && P2.units.map(u => u.t).join() === "0,1000" && p2.length === webmHead.length + (W.units[4].off - W.units[2].off), "a part is the header and its clusters, with their times starting at 0: " + JSON.stringify(P2.units.map(u => u.t)));
+  const want = cat(webmHead, webm.slice(W.units[2].off, W.units[4].off)), d0 = webmHead.length - W.units[2].off;
+  [[2, 0], [3, 1000]].forEach(([k, t]) => { want[W.units[k].fix[0] + d0] = t >> 8; want[W.units[k].fix[0] + d0 + 1] = t & 255; });
+  ok(Buffer.from(p2).equals(Buffer.from(want)), "and everything else, the audio itself, is untouched");
+  const cw = C.cutAll(W, all, webm.length, 2000);
+  ok(cw.segs.length === 3 && cw.at.join() === "0,2000,4000" && cw.segs.every(b => b.type === "audio/webm"), "parts for transcription every 2 s: " + JSON.stringify(cw.at));
+  const sz = (await Promise.all(cw.segs.map(b => b.arrayBuffer()))).reduce((n, b) => n + b.byteLength - webmHead.length, 0);
+  ok(sz === webm.length - webmHead.length, "the parts hold all of the recording, once");
+  const cEnd = C.cutAll(W, all, W.units[3].off, 2000);
+  ok(cEnd.segs.length === 2 && cEnd.segs[1].size === webmHead.length + W.units[3].off - W.units[2].off, "up to where another recorder took over");
+  ok(C.planParts(W.units, 300000, webm.length).join() === "0" && C.cutAll(C.cutter("audio/webm"), all, webm.length, 1000) === null, "a short recording is one part; nothing read, nothing cut");
+  ok(C.cutter("audio/webm").feed(Uint8Array.from([0x4F, 0x67, 0x67, 0x53, 0, 2, 0, 0, 0, 0])).state === "bad", "a file that isn't WebM can't be cut");
+  ok(feedIn(C.cutter("audio/webm"), cat(webmHead, [0x1F, 0x43, 0xB6, 0x75], UNK, frame(0), [0x1F, 0x43, 0xB6, 0x75], UNK)).state === "bad", "nor a cluster without its time");
+  const half = C.cutter("audio/webm").feed(webm.slice(0, webmHead.length + 13));
+  ok(half.state === "wait" && half.head === webmHead.length, "it waits for a cluster's time");
+
+  // MP4 (Safari): ftyp, a moov with the timescale, then moof + mdat fragments, the moof's tfdt giving its time
+  const u32 = v => [v >>> 24, (v >> 16) & 255, (v >> 8) & 255, v & 255], b4 = s => Array.from(Buffer.from(s));
+  const mbox = (t, ...body) => { const b = cat(...body); return cat(u32(8 + b.length), b4(t), b); };
+  const moov = mbox("moov", mbox("mvhd", new Array(100).fill(0)), mbox("trak", mbox("tkhd", new Array(84).fill(0)), mbox("mdia", mbox("mdhd", [0, 0, 0, 0], u32(0), u32(0), u32(48000), u32(0), [0, 0, 0, 0]))), mbox("mvex", mbox("trex", new Array(24).fill(0))));
+  const mp4Head = cat(mbox("ftyp", b4("mp42"), u32(0), b4("isom")), moov);
+  const frag = (base, k) => cat(mbox("moof", mbox("mfhd", u32(0), u32(k)), mbox("traf", mbox("tfhd", u32(0x020000), u32(1)), mbox("tfdt", [1, 0, 0, 0], u32(0), u32(base)), mbox("trun", u32(0), u32(0)))), mbox("mdat", Array.from({length: 300}, (_, i) => (i * k) & 255)));
+  const mp4 = cat(mp4Head, ...[0, 48000, 96000, 144000].map((b, i) => frag(b, i + 1)));
+  const M = feedIn(C.cutter("audio/mp4"), mp4);
+  ok(M.state === "ok" && M.head === mp4Head.length && M.units.map(u => u.t).join() === "0,1000,2000,3000" && M.units.every(u => u.fix[1] === 8), "an MP4 recording: each fragment is a place to cut: " + JSON.stringify(M.units.map(u => u.t)));
+  const m2 = new Uint8Array(await C.cutPart(M, new Blob([mp4], {type: "audio/mp4"}), 2, 4, mp4.length).arrayBuffer());
+  const M2 = feedIn(C.cutter("audio/mp4"), m2);
+  ok(M2.state === "ok" && M2.units.map(u => u.t).join() === "0,1000", "an MP4 part starts at 0 too: " + JSON.stringify(M2.units.map(u => u.t)));
+  ok(feedIn(C.cutter("audio/mp4"), cat(mbox("ftyp", b4("mp42")), mbox("mdat", [1, 2, 3]), moov)).state === "bad", "an MP4 that isn't in fragments can't be cut");
+  ok(C.cutter("audio/mp4").feed(webm.slice(0, 64)).state === "bad" && C.cutter("audio/webm").feed(mp4.slice(0, 64)).state === "bad", "nor one in another format than it says");
+  const none = C.cutter("audio/webm"); none.feed(cat(webmHead, [0xEC, 0x01, 0, 0, 0, 0, 0x30, 0, 0])); ok(none.state === "wait", "a Void element is stepped over"); for (let i = 0; i < 30; i++) none.feed(new Uint8Array(1e5));
+  ok(none.state === "bad", "nor one that's still without a place to cut after a couple of MB");
+  }
 
   /* Email */
   const E = block("/*EMAILCAP-START*/", "/*EMAILCAP-END*/", "cleanSubject, dateLines, gmailConfirm");

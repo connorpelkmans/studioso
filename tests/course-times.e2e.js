@@ -43,7 +43,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     a = await ask("when is the biol 1200 final exam");
     ok(!a || (/Final Exam/.test(a) && !/meets:/.test(a)), "a task question (the final exam) isn't answered with class times: " + a);
     a = await ask("when is my next biol 1200 class");
-    ok(a && /^Your next BIOL 1200 class: /.test(a), "\"when is my next ... class\" still gives the next one: " + a);
+    ok(a && /^Your next BIOL 1200 class: /.test(a) && !/office/i.test(a), "\"when is my next ... class\" still gives the next one, not office hours: " + a);
     // the cloud AI (Pro) is given the class times for it too, not just the course's tasks and grades
     { const src = fs.readFileSync(path.join(ROOT, "src", "js", "01-ai.js"), "utf8"), m = /\n\s*schedule: (\/.*\/i),\n/.exec(src), re = m && new Function("return " + m[1])();
       ok(re && ["What times is Biol 1200 at", "when does a&p meet", "what days is bio lab"].every(q => re.test(q)), "the cloud AI gets the class schedule with these questions (aiNeeds), not only tasks"); }

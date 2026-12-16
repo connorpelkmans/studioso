@@ -219,7 +219,7 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
     // Settings > Autopilot: three switches
     await act(o, "menu"); await settle(o, 300); await o.click('dialog[open] .us-cat[data-us="autopilot"]'); await settle(o, 300);
     ok(await o.locator('dialog[open] .us-pane.on [data-act="ap-sw"][role="switch"]').count() === 3, "Settings > Autopilot has three switches");
-    ok(/Move missed sessions/.test(await o.locator('dialog[open] .us-pane.on').textContent()) && /Warn me when time is tight/.test(await o.locator('dialog[open] .us-pane.on').textContent()) && /Plan around my calendar/.test(await o.locator('dialog[open] .us-pane.on').textContent()), "named Move missed sessions, Warn me when time is tight, Plan around my calendar");
+    ok(/Move Missed Sessions/.test(await o.locator('dialog[open] .us-pane.on').textContent()) && /Warn Me When Time Is Tight/.test(await o.locator('dialog[open] .us-pane.on').textContent()) && /Plan Around My Calendar/.test(await o.locator('dialog[open] .us-pane.on').textContent()), "named Move missed sessions, Warn me when time is tight, Plan around my calendar");
     ok(!(await o.locator('dialog[open] [data-act="ap-sw"][data-id="move"]').isChecked()), "Move missed sessions is off (mode Off)");
     await o.click('dialog[open] [data-act="ap-sw"][data-id="move"]'); await settle(o, 300);
     ok((await settings(o)).autopilot.mode === "on" && await o.locator('dialog[open] [data-act="ap-sw"][data-id="move"]').isChecked() && await o.locator('dialog[open] [data-act="ap-sw"][data-id="ask"]').count() === 1, "turning it on is saved, and Ask me first appears under it");
