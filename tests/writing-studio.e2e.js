@@ -311,7 +311,7 @@ const textOf = body => { try { const out = []; const walk = v => { if (typeof v 
   await lp.evaluate(() => { localStorage.removeItem("studyboard:wsFreeHide"); delete window.__sbProStudy.state().tasks.t8; });
   ok(/1 free this term/.test(await lp.textContent('#dlg[open] [data-act="ws-open"]')), "free accounts see 1 free paper this term on the button");
   await lp.click('#dlg[open] [data-act="ws-open"]'); await lp.waitForSelector("#askDlg[open]");
-  ok(/one paper a term/.test(await lp.textContent("#askDlg")) && /Research paper: urban heat/.test(await lp.textContent("#askDlg")), "it asks before using this term's free paper");
+  ok(/one (free )?paper a term/.test(await lp.textContent("#askDlg")) && /Research paper: urban heat/.test(await lp.textContent("#askDlg")), "it asks before using this term's free paper");
   await lp.click("#askDlg #askNo"); await lp.waitForTimeout(250);
   ok(await lp.evaluate(() => StudyboardPlan.runsLeft("writing")) === 1 && await lp.locator("#dlg[open] .ws-tabs").count() === 0, "Not Now uses nothing");
   await lp.click('#dlg[open] [data-act="ws-open"]'); await lp.waitForSelector("#askDlg[open]"); await lp.click("#askDlg #askYes");

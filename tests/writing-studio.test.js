@@ -283,4 +283,23 @@ ok(S.links.length === 1 && S.links[0].label === "feeds", "only links between rea
 ok(S.ideas.length === 1 && S.ideas[0].near.join() === "note:n1", "ideas need at least one real node");
 ok(CMAP.parseSuggest(null, []).links.length === 0, "a garbled reply is nothing");
 
+/* Your notes on a source (an annotated bibliography), and the check's ways on */
+{
+  const a = CITE.clean({type: "book", title: "Cities", author: [{family: "Ng", given: "Mo"}], issued: {"date-parts": [[2019]]}, ann: "  Surveys how cities adapt.\r\n\r\n\r\n\r\nUseful   for the policy section.  "});
+  ok(a.ann === "Surveys how cities adapt.\n\nUseful for the policy section.", "a source keeps your notes on it, as typed (paragraphs too): " + JSON.stringify(a.ann));
+  ok(!("ann" in CITE.clean({type: "book", title: "Cities", ann: "   "})) && !("ann" in CITE.clean({type: "book", title: "Cities", ann: {x: 1}})), "empty notes, or something that isn't text, are nothing");
+  ok(CITE.clean({title: "T", ann: "x".repeat(5000)}).ann.length === 2000, "notes are capped");
+  ok(/annote = \{Surveys how cities adapt\. Useful for the policy section\.\}/.test(CITE.toBibTeX([a])), "BibTeX carries them as annote");
+  ok(/N1 {2}- Surveys how cities adapt\. Useful/.test(CITE.toRIS([a])), "RIS carries them as N1");
+  ok(CITE.namesText([{family: "Garcia"}, {family: "Lee", given: "Kim"}, {literal: "World Health Organization"}]) === "Garcia,\nLee, Kim\nWorld Health Organization" && JSON.stringify(CITE.names("Garcia,\nLee, Kim")) === JSON.stringify([{family: "Garcia"}, {family: "Lee", given: "Kim"}]), "a person with only a family name stays a person when the form is opened and saved again");
+  const src = [{id: "s1", type: "book", title: "Cities and climate change", author: [{family: "Ng", given: "Mo"}], issued: {"date-parts": [[2019]]}}];
+  const R = CITE.check("Heat kills (Garcia, 2020). Planning matters (Ng, 2019).\n\nReferences\n\nNg, M. (2019). Cities and climate change. Routledge.", src, {style: "apa", kind: "author-date", label: "APA", req: "Cite at least 3 sources."});
+  const g = R.issues.find(x => /^Not in your sources/.test(x.t));
+  ok(g && g.addNew && g.addNew.name === "Garcia" && g.addNew.year === "2020" && g.addNew.cite === "(Garcia, 2020)", "a citation with no source says which source to add: " + JSON.stringify(g && g.addNew));
+  const m = R.issues.find(x => /asks for at least 3 sources/.test(x.t));
+  ok(m && m.k === "err" && m.needSrc === 2, "too few sources says how many more: " + JSON.stringify(m));
+  const R2 = CITE.check("Planning matters (Ng, 2019).\n\nReferences\n\nNg, M. (2019). Cities and climate change. Routledge.", src, {style: "apa", kind: "author-date", label: "APA", req: "Cite at least 1 source."});
+  ok(R2.issues.some(x => /asks for at least 1 source/.test(x.t) && x.k === "ok" && !x.needSrc) && !R2.issues.some(x => x.addNew), "enough sources, all known: nothing to add");
+}
+
 console.log(`writing-studio.test: ${n} passed`);
