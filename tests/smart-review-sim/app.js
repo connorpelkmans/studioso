@@ -32,10 +32,13 @@ function load(rand){
     const Date_now = () => parse(CLOCK.today).getTime();
   `;
   const tail = `
-    window.SBPRO.cardPreview = cardPreview; window.SBPRO.cardRated = cardRated; if (typeof examSafe === "function") window.SBPRO.examSafe = examSafe; if (typeof fsK === "function") window.SBPRO.fsK = fsK;
-    return {FSRS, DR, cardRated, cardPreview, rateDues, cardDue, cardNew, cardDueOn, fcPulls, fcExams, nextDue, boxAfter, studyOrder, rememberOn, fsK: typeof fsK === "function" ? fsK : () => 1, topicCap: typeof topicCap === "function" ? topicCap : null, STUDY_MAX, STUDY_NEW, seedOf, target};
+    window.SBPRO.cardPreview = cardPreview; window.SBPRO.cardRated = cardRated; if (typeof examSafe === "function" && !CLOCK.off.safe) window.SBPRO.examSafe = examSafe; if (typeof fsK === "function") window.SBPRO.fsK = fsK;
+    return {FSRS, DR, cardRated, cardPreview, rateDues, cardDue, cardNew, cardDueOn, fcPulls, fcExams, nextDue, boxAfter, studyOrder, rememberOn, fcTopicExam, fsK: typeof fsK === "function" ? fsK : () => 1, topicCap: typeof topicCap === "function" ? topicCap : null, STUDY_MAX, STUDY_NEW, seedOf, target};
   `;
-  const CLOCK = {today: "2027-01-11", free: false};
+  // SR_OFF=safe,k,pin: turn single changes off, to measure what each one does alone (safe: skipping cards sure to be remembered on
+  // exam day; k: the student's own forgetting speed; pin: put back the old pinning of a Prep Plan exam's cards to the day before it)
+  const off = {}; String(process.env.SR_OFF || "").split(",").filter(Boolean).forEach(k => { off[k] = true; });
+  const CLOCK = {today: "2027-01-11", free: false, off};
   const state = {decks: {}, tasks: {}, settings: {}, updated: 1};
   const M = Object.create(Math); M.random = rand;
   // Date.now() in seedOf means "now": the sim's day
@@ -52,6 +55,8 @@ function load(rand){
     if (sm) { c.box = sm.box; c.due = sm.due; }
     if (shown && shown.spread) c.due = shown.due;
     if (api.topicCap) c.due = api.topicCap(c.due, d.id);   // the code before this review pinned a linked exam's cards here
+    else if (CLOCK.off.pin) { const ex = api.fcTopicExam(d.id); if (ex) { const [y, m, dd] = ex.due.split("-").map(Number), e = new Date(y, m - 1, dd - 1), last = e.getFullYear() + "-" + String(e.getMonth() + 1).padStart(2, "0") + "-" + String(e.getDate()).padStart(2, "0"); if (c.due && last > CLOCK.today && c.due > last) c.due = last; } }
+    if (CLOCK.off.k) state.settings.fsK = 1;
     state.updated++;
   };
   api.CLOCK = CLOCK; api.state = state;

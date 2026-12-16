@@ -13,3 +13,7 @@ a separate memory model (FSRS-6 default weights, with personal learning speed an
 Columns: recall on exam morning over every card the exam covers (unseen cards count as 0), cards never seen by the finals,
 study hours, the most cards due at once, the deck page's "on track to remember" error a week before each exam, the
 scheduler's predicted recall at review against what happened, and "% known" against true recall.
+
+## Turning changes off
+
+`SR_OFF=safe,k,pin node tests/smart-review-sim/run.js` runs the current code with parts switched off, to measure what each one adds: `safe` skips the exam-week safety check, `k` stops learning each student's forgetting speed, `pin` brings back pinning Prep Plan cards to the night before the exam. `SR_SRC=<dir>` runs the simulation against another copy of `src/js`.
