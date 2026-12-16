@@ -7057,6 +7057,13 @@ function m5_village(V, x0, x1, top, base, dir, rnd, dk, ph, W0) {
     if (q.dome || q.church) { var rr = q.church ? 17 * u : 11 * u, cx = x + ww / 2, dy = yb - h - 2.4 * u; white += rect(cx - rr * 0.92, dy - rr * 0.34, rr * 1.84, rr * 0.36);
       dome += 'M' + PT(cx - rr, dy - rr * 0.32) + ' a' + n1(rr) + ' ' + n1(rr * 1.08) + ' 0 0 1 ' + n1(2 * rr) + ' 0 Z ' + rect(cx - rr * 0.1, dy - rr * 1.44, rr * 0.2, rr * 0.36); }
     if ((q.r + q.c) % 5 === 2) for (var p2 = 0; p2 < 6; p2++) pink += m5_circW(x + ww - 2 * u + (rnd() - 0.5) * 5 * u, yb - h * (0.2 + p2 * 0.12), (2 + rnd() * 1.4) * u); });
+  // Terraces: each row sits on a stepped retaining wall that runs back into the hill, so the houses stand on ledges instead of floating on a flat slope.
+  var rows = {}; Object.keys(grid).forEach(function (key) { var q = grid[key]; if (!q) return; var ww2 = q.church ? w * 2 + gap : w, R = rows[q.r] || (rows[q.r] = {yb: q.yb, l: 1e9, r: -1e9}); R.l = Math.min(R.l, q.x); R.r = Math.max(R.r, q.x + ww2); });
+  var terr = '', lip = '', tsh = '', lipH = 2.2 * u, ov = gap + 3 * u;
+  Object.keys(rows).forEach(function (k3) { var R = rows[k3], yb = R.yb, a = dir < 0 ? R.l - ov : x0 - 4, b = dir < 0 ? x1 + 4 : R.r + ov;
+    var eh = (rows[+k3 + 1] ? rowH : base + 5 - yb) - lipH; terr += rect(a, yb, b - a, base + 5 - yb); lip += rect(a - 1.5 * u, yb - 0.5, b - a + 3 * u, lipH);
+    tsh += rect(a, yb + lipH - 0.5, b - a, 3 * u) + (dir < 0 ? rect(a, yb + lipH, 2.5 * u, eh) : rect(b - 2.5 * u, yb + lipH, 2.5 * u, eh)); });
+  V.terr = terr; V.lip = lip; V.tsh = tsh;
   V.white = white; V.side = side; V.dome = dome; V.blue = blue; V.glass = glass; V.pink = pink; V.bell = bell; V.wins = wins; V.prof = prof; V.u = u;
   var mx = dir > 0 ? Math.max(14 * u, xs0 - 18 * u) : colX(cols, 0) - 12 * u; V.mill = [mx, m5_yOn(prof, mx) + 2, 13 * u];
 }
@@ -7076,11 +7083,12 @@ SCENES.ruins = function (W, H, dk, rnd) {
   add(mid, 'b', ph ? hl : hr, dk ? '#25336E' : '#8FB4E0');
   var V = {}; if (ph) m5_village(V, W * 0.5, W + 40, hz - H * 0.11, hz + 3, -1, rnd, dk, ph, W); else m5_village(V, -40, W * 0.33, hz - H * 0.17, hz + 3, 1, rnd, dk, ph, W);
   add(refl, 'a', V.cliff, dk ? '#2A3466' : '#E9CFA4'); add(refl, 'b', V.strata, dk ? '#232C5A' : '#D9B888');
-  add(refl, 'c', V.white, dk ? '#8F97BC' : '#FFFFFF'); add(refl, 'd', V.side, dk ? 'rgba(40,50,120,0.3)' : 'rgba(110,150,210,0.22)');
-  add(refl, 'e', V.dome, dk ? '#3A66D0' : '#2A6BD2'); add(refl, 'f', V.blue, dk ? '#2E56B8' : '#2A68CC'); add(refl, 'g', V.pink, dk ? '#C860A0' : '#F2559E'); add(refl, 'h', V.glass, dk ? '#FFD27A' : '#A9D4F4');
+  add(refl, 'c', V.terr, dk ? '#38426E' : '#F1E0C0'); add(refl, 'd', V.tsh, dk ? 'rgba(10,16,50,0.35)' : 'rgba(150,110,60,0.2)'); add(refl, 'e', V.lip, dk ? '#6E77A0' : '#FFF8EA');
+  add(refl, 'f', V.white, dk ? '#8F97BC' : '#FFFFFF'); add(refl, 'g', V.side, dk ? 'rgba(40,50,120,0.3)' : 'rgba(110,150,210,0.22)');
+  add(refl, 'h', V.dome, dk ? '#3A66D0' : '#2A6BD2'); add(refl, 'i', V.blue, dk ? '#2E56B8' : '#2A68CC'); add(refl, 'j', V.pink, dk ? '#C860A0' : '#F2559E'); add(refl, 'k', V.glass, dk ? '#FFD27A' : '#A9D4F4');
   stk(refl, 's', V.bell, dk ? '#F2C45A' : '#E3A928', 4 * V.u);
-  var M = V.mill; add(refl, 'c', rect(M[0] - M[2] * 0.45, M[1] - M[2] * 1.6, M[2] * 0.9, M[2] * 1.6 + 2) + poly([[M[0] - M[2] * 0.55, M[1] - M[2] * 1.6], [M[0], M[1] - M[2] * 2.15], [M[0] + M[2] * 0.55, M[1] - M[2] * 1.6]]));
-  if (!ANIM) { var sails = ''; for (var k = 0; k < 6; k++) { var a = k / 6 * Math.PI * 2; sails += poly([[M[0], M[1] - M[2] * 1.75], [M[0] + Math.cos(a) * M[2] * 1.3, M[1] - M[2] * 1.75 + Math.sin(a) * M[2] * 1.3], [M[0] + Math.cos(a + 0.35) * M[2] * 1.3, M[1] - M[2] * 1.75 + Math.sin(a + 0.35) * M[2] * 1.3]]); } add(refl, 'c', sails); }
+  var M = V.mill; add(refl, 'f', rect(M[0] - M[2] * 0.45, M[1] - M[2] * 1.6, M[2] * 0.9, M[2] * 1.6 + 2) + poly([[M[0] - M[2] * 0.55, M[1] - M[2] * 1.6], [M[0], M[1] - M[2] * 2.15], [M[0] + M[2] * 0.55, M[1] - M[2] * 1.6]]));
+  if (!ANIM) { var sails = ''; for (var k = 0; k < 6; k++) { var a = k / 6 * Math.PI * 2; sails += poly([[M[0], M[1] - M[2] * 1.75], [M[0] + Math.cos(a) * M[2] * 1.3, M[1] - M[2] * 1.75 + Math.sin(a) * M[2] * 1.3], [M[0] + Math.cos(a + 0.35) * M[2] * 1.3, M[1] - M[2] * 1.75 + Math.sin(a + 0.35) * M[2] * 1.3]]); } add(refl, 'f', sails); }
   var pX0 = ph ? 0.02 : 0.24, pX1 = ph ? 0.32 : 0.55, top = H * (ph ? 0.8 : 0.79), low = H * 1.0;
   function hillY(x) { var t = Math.max(0, Math.min(1, (x - W * pX0) / (W * (pX1 - pX0)))); t = t * t * (3 - 2 * t); return low - (low - top) * t + Math.sin(x / 70) * 2.5 * (1 - t) - (ph ? 0 : H * 0.012 * Math.max(0, (x - W * 0.85) / (W * 0.15))); }
   var hill = m5_fn(W, -60, W + 60, 6, hillY);
