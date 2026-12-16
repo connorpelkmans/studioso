@@ -1,0 +1,71 @@
+/* UI polish pass, review: layout, spacing and contrast fixes found in the December 2026 review */
+
+/* ===== Review hero on phones (01-flashcards.js reviewHeroHtml) =====
+   The time and deck names were cut off after a few words ("~12 min · Nervous Syste…") to make room for seven 9px squares with no
+   day letters. Now the line can wrap (up to three lines, so the exam link at its end stays), the week sits beside the daily goal with its letters, and Start Review, Listen and
+   Review Options share one row instead of Listen taking a row of its own */
+@media (max-width:639px){
+  #view .rv-hero{grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"s h h h" "s p p p" "g g w w" "a a a a";row-gap:4px}
+  #view .rv-hero .rv-t p{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;line-height:1.35}
+  #view .rv-hero .rv-week{grid-area:w;justify-self:end;align-self:center;gap:5px;margin-top:10px}
+  #view .rv-hero .rv-wd{font-size:.56rem;gap:4px}
+  #view .rv-hero .rv-wd i{width:16px;height:16px;border-radius:5px}
+  #view .rv-hero .rv-wd.on i svg{display:block;width:10px;height:10px}
+  #view .rv-hero .goal-btn{min-height:44px}
+  #view .rv-hero .rv-cacts{flex-wrap:nowrap;justify-content:stretch;gap:8px}
+  #view .rv-hero .rv-cacts .rv-listen{order:0;flex:none;padding-inline:14px;min-height:44px}
+  /* all caught up: no Start Review, so Review Options was a lone unlabelled 44px icon on a row of its own (103-phone-design.css
+     meant to give it its words back, but its rules name .rv-acts while the buttons' row is .rv-cacts) */
+  #view .rv-hero .rv-cacts > .rv-more:only-child{width:auto;flex:1 1 auto;padding:0 16px}
+  #view .rv-hero .rv-cacts > .rv-more:only-child .rv-more-ic{display:none}
+  #view .rv-hero .rv-cacts > .rv-more:only-child .rv-more-t{display:inline}
+}
+
+/* Study and quiz sessions: the progress bar's track was --soft, nearly the page's own colour, so at the start of a session there was
+   no bar at all and later just a short blue dash; a visible track shows how far there is to go */
+#view > .progress{background:color-mix(in srgb,var(--ink) 11%,transparent)}
+
+/* Edit Deck: Delete Deck was 11px text on a 36px line, the smallest thing in the sheet and hard to hit on a phone; now it reads at
+   the size of the field labels, with a 44px target */
+.dk-del.mini{font-size:.9rem;margin-top:8px}
+.dk-del .link-btn{min-height:44px;font-weight:700}
+
+/* A deck's More menu: only Share and Publish kept their icons, so their words started 21px further right than the five items above
+   them; the menu is a list of words, all starting on one line */
+#view .deck-head .ra-menu > .btn > svg{display:none}
+
+/* Share a deck or quiz: the "I made this myself…" box sat in the middle of its three lines; it starts level with the first line, as
+   the app's other checkboxes with long labels do (102-qol.css) */
+.mi-check.sh-rights{align-items:flex-start}
+.mi-check.sh-rights > input{flex:none;margin-top:2px}
+
+/* Review hero between a phone and a wide screen (an iPad, a small laptop): the four buttons kept their column beside the words, so
+   "Start Review" and "Review Options" broke over two lines, the title over two, the goal ring's "0 / 20" over two, and at 1024px
+   Review Options ran past the card's edge. Here the buttons get their own row under the week and the goal */
+@media (min-width:640px) and (max-width:1279px){
+  .rv-hero{display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"s t t" "s w g" "s a a";align-items:center;gap:12px 22px}
+  .rv-hero>.rv-stack{grid-area:s}
+  .rv-hero>.rv-t{grid-area:t}
+  /* (640-760px had the week wrap onto a line of its own under the goal, 00-base.css) */
+  .rv-hero>.rv-week{grid-area:w;order:0}
+  .rv-hero>.goal-btn{grid-area:g;justify-self:start}
+  .rv-hero>.rv-cacts{grid-area:a;justify-self:start;gap:8px}
+}
+@media (min-width:640px) and (max-width:1279px){
+  .rv-hero .rv-cacts .btn{white-space:nowrap}
+}
+.goal-btn .goal-t b{white-space:nowrap}
+
+/* Taking a quiz: the question card is 880px wide and centred, but the title, "Question 1 of 9", Quit and the progress bar ran the
+   page's full width, so Quit sat 100px past the card's edge. They share the card's column, as a study session's header does
+   (01-study-rewards.css) */
+#view:has(> .q-card) > :is(.sess-head,.progress){max-width:880px;margin-inline:auto}
+
+/* Quiz results: the score card is centred (640px) but the Review list of missed questions under it started at the page's left edge,
+   so the page read as two unrelated columns. The list and its heading sit under the card, at its width */
+#view > .qz-res + h3.fsec,#view > .qz-res ~ .miss-list{max-width:640px;margin-inline:auto;box-sizing:border-box}
+#view > .qz-res + h3.fsec{width:100%}
+
+/* Recently Deleted: Empty Bin was a small button beside a full-size Done in the same footer (34px against 46px tall); the two
+   buttons of the footer are one size */
+.sheet-foot #trEmpty > .btn.small[data-em="ask"]{padding:10px 16px;font-size:1rem;min-height:44px}

@@ -31,6 +31,8 @@ const appleRunKind = (tool, task) => task === "transcript" || task === "photo" |
 const appleTierOn = cfg => { try { const F = window.SBFLAGS; return !!(F && typeof F.on === "function" && F.on(cfg.starter ? "apple_starter" : "apple_pro")); } catch (e) { return false; } };
 // Apple's models are ready in this app (the plugin's second version: cancel and streaming)
 const appleReady = () => { try { return typeof DEVAI !== "undefined" && DEVAI.kind === "apple" && DEVAI.status === "available" && (DEVAI.api || 1) >= 2 && !!devNative(); } catch (e) { return false; } };
+// Whether Apple's models may answer Studyboard AI jobs in this app (said in the consent prompt, 01-ai.js aiConsentAsk)
+const appleMayAnswer = () => { try { return typeof DEVAI !== "undefined" && DEVAI.kind === "apple" && DEVAI.status === "available"; } catch (e) { return false; } };
 const appleAdult = () => { try { return !!window.__SB_ADULT || !!(typeof sbUser !== "undefined" && sbUser && aiAge.uid === sbUser.id && aiAge.age != null && aiAge.age >= 18); } catch (e) { return false; } };
 
 /* Where this job would go: "cloud", "device" or "" (Claude). o: {cfg, task, tool, parts, schema, system, maxTokens, search, urlContext, auto} */

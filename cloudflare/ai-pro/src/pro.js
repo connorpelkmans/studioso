@@ -945,5 +945,20 @@ async function transcribe(request, cfg, deps, meter, lim) {
   }, "whisper");
   if (c.refused) return c.refused;
   if (!c.out || typeof c.out.text !== "string") return json({ error: "ai_failed", ...c.after }, 502);
-  return json({ text: c.out.text.trim(), ...c.after });
+  const segs = timedSegs(c.out.segments);
+  return json({ text: c.out.text.trim(), ...(segs.length ? { segs } : {}), ...c.after });
+}
+// Whisper's own timings, which it gives with every transcription at no extra cost: [[start seconds, text], ...], so the app can
+// play any sentence from its moment and match slides to the minute they were taught (a part's text is these texts joined by spaces)
+export function timedSegs(segments) {
+  const out = [];
+  if (!Array.isArray(segments)) return out;
+  let last = -1;
+  for (const s of segments.slice(0, 4000)) {
+    const t = Number(s && s.start), text = String((s && s.text) || "").replace(/\s+/g, " ").trim();
+    if (!text || !Number.isFinite(t) || t < 0 || t > 86400) continue;
+    const at = Math.max(last, Math.round(t * 10) / 10);
+    out.push([at, text.slice(0, 2000)]); last = at;
+  }
+  return out;
 }

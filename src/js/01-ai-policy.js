@@ -57,6 +57,8 @@ const SBPOLICY = (() => {
     news: {effort: "none", out: 4000, routine: true}, annintel: {effort: "none", out: 2000, routine: true},
     classify: {effort: "none", out: 2000, routine: true}, triage: {effort: "none", out: 2500, routine: true},
     tag: {effort: "none", out: 1000, routine: true}, line: {effort: "none", out: 2000, routine: true},
+    // Lecture slides the free word match was unsure of: where in the transcript each starts (a sentence number)
+    slidemap: {effort: "low", out: 3000, routine: true},
     // A short description of a whiteboard picture or drawing, so Ask can find it
     describe: {effort: "none", out: 1200, routine: true},
     ping: {effort: "none", out: 400, routine: true}

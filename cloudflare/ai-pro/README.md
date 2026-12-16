@@ -165,15 +165,7 @@ Apple's models are free to Studyboard: Private Cloud Compute (the `com.apple.dev
 
 **Your savings.** The usage summary has `apple`: the jobs Apple's models answered (kept apart from `jobs` and `cost`, which stay Claude's real spend), `saved` (what Claude would have cost for them), by engine (`cloud`, `device`), task, and group with its kinds of device. For Starter AI, `events` also counts `apple:<tool>`.
 
-**Turn it on** (off until every step is done; each tier has its own switch, so either can be turned off with no app update):
-1. Apple has assigned the Private Cloud Compute entitlement to your account. Enable it for the app's App ID (Certificates, Identifiers & Profiles, or Signing & Capabilities in Xcode), so the provisioning profile includes it, and add `com.apple.developer.private-cloud-compute` = YES to the App's entitlements.
-2. The App's Info.plist has `StudyboardAppleCloud` = YES (Boolean). Without steps 1 and 2 only the light jobs can run on Apple's models (on the device).
-3. Update the privacy policy and AI Features first: these jobs go to Apple's Private Cloud Compute (Apple says nothing is kept or readable, Apple included) instead of Anthropic.
-4. Deploy this Worker (it has `/v1/apple`) before the app version that uses it.
-5. The switches, in `public.app_flags`: `apple_pro` (paid Pro) and `apple_starter` (Starter AI):
-   `insert into public.app_flags (key, value, note) values ('apple_pro', 'true', 'Paid Pro on Apple models in the iPhone app') on conflict (key) do update set value = 'true', updated_at = now();`
-   Set one to `false` to send its jobs back to Claude. (`apple_cloud` is a separate switch: long requests from students with no Studyboard AI.)
-6. Watch `apple` in the usage summary: `saved`, and the task list. Compare a task's answers before moving it from the Apple column to Claude's or back (`APPLE_TASKS` in `src/js/01-ai-apple.js`).
+**Turn it on** (off until every step is done; each tier has its own switch, so either can be turned off with no app update). Your step-by-step list is `APPLE-AI-TURN-ON.md`. Already in the repo: the entitlement (`ios-wrapper/App.entitlements.template.plist`), `StudyboardAppleCloud` = YES (`ios-wrapper/Info.plist.additions.plist`), the privacy policy, terms and consent prompt naming Apple, and the switches `apple_pro`, `apple_starter` and `apple_cloud` (created off by `supabase-app-flags.sql`). Turn one on with `update public.app_flags set value = 'true', updated_at = now() where key = 'apple_pro';` (`false` sends its jobs back to Claude). Compare a task's answers before moving it between Apple's column and Claude's (`APPLE_TASKS` in `src/js/01-ai-apple.js`).
 
 ## Turn it on
 

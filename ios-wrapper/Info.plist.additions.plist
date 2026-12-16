@@ -93,5 +93,10 @@
   <!-- The Focus timer in the Dynamic Island and on the Lock Screen -->
   <key>NSSupportsLiveActivities</key>
   <true/>
+
+  <!-- Apple's cloud model (Private Cloud Compute): this build may use it (needs the com.apple.developer.private-cloud-compute
+       entitlement too). Still off until the app_flags switches are on: apple_pro, apple_starter, apple_cloud -->
+  <key>StudyboardAppleCloud</key>
+  <true/>
 </dict>
 </plist>
