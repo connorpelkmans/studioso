@@ -1971,7 +1971,7 @@ SCENES.xmas = function (W, H, dk, rnd) {
   if (ANIM) { ANIM.bulbs = []; ANIM.tree = []; }
   var gy = H * (ph ? 0.8 : 0.74);
   var sky = dk ? 'linear-gradient(180deg,#0A1216 0%,#122126 45%,#1C3030 80%,#243A34 100%)' : 'linear-gradient(180deg,#C8D5DE 0%,#DEE0E2 45%,#F2E8E0 80%,#FBF6EF 100%)';
-  var snowB = dk ? 'linear-gradient(180deg,#2C3A40 0%,#1E2A2E 100%)' : 'linear-gradient(180deg,#F6F3EE 0%,#E8E6E4 100%)';
+  var snowB = dk ? 'linear-gradient(180deg,#9AA9B8 0%,#8293A4 100%)' : 'linear-gradient(180deg,#F6F3EE 0%,#E8E6E4 100%)';
   var K = {red: dk ? '#C8383A' : '#E0463E', grn: dk ? '#2F9A55' : '#3FAE62', gld: dk ? '#E8B444' : '#F2C14E', wht: dk ? '#EDE6DA' : '#FFFFFF',
     treeD: dk ? '#123A28' : '#1E5A3A', treeL: dk ? '#1C4E35' : '#2C7A4C', treeSh: dk ? 'rgba(0,14,8,0.42)' : 'rgba(6,36,18,0.3)', snow: dk ? '#C8D4D6' : '#FFFFFF',
     shade: dk ? 'rgba(0,0,0,0.3)' : 'rgba(60,20,20,0.2)', hi: dk ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.75)', iron: dk ? '#141A1C' : '#2E3436',
@@ -1994,10 +1994,10 @@ SCENES.xmas = function (W, H, dk, rnd) {
 
   // the hill behind the village with snowy pines
   var hillY = gy - H * (ph ? 0.1 : 0.14), hill = ridge(W, hillY, [[H * 0.03, 160, 0.5], [H * 0.015, 60, 2]], 8);
-  add(mid, 'a', below(hill, gy + 2), dk ? '#2A3A3E' : '#E6E8EA');
+  add(mid, 'a', below(hill, gy + 2), dk ? '#71818F' : '#E6E8EA');
   var pines = '', pcap = '';
   for (var x = -10; x < W + 10; x += 12 + rnd() * 16) { var ph0 = 16 + rnd() * 22, pb = hillY + H * 0.03 * Math.sin(x / 160 + 0.5) + H * 0.015 * Math.sin(x / 60 + 2) + 3 + rnd() * 3, pp = b2_pine(x, pb, ph0, ph0 * 0.62, 3); pines += pp.d; pcap += pp.snow; }
-  add(mid, 'b', pines, dk ? '#1A2E2A' : '#9DB5A8'); add(mid, 'c', pcap, dk ? '#5E7272' : '#F7F9FA');
+  add(mid, 'b', pines, dk ? '#1A2E2A' : '#9DB5A8'); add(mid, 'c', pcap, dk ? '#A9B7C3' : '#F7F9FA');
 
   // the houses: brick or clapboard walls, a roof under thick snow, a chimney with smoke, framed lit windows with curtains,
   // a door with a wreath, and either eave lights or icicles
@@ -2134,7 +2134,7 @@ SCENES.xmas = function (W, H, dk, rnd) {
   var ss = ph ? 1.55 : 2.2, smx = W * (ph ? 0.14 : 0.26), smy = H * (ph ? 0.9 : 0.915);
   var fp = b4_qpts(smx + 30 * ss, smy + 2, smx + (ph ? 90 : 160), smy + 8, smx + (ph ? 150 : 260), smy - (ph ? 20 : 40), ph ? 7 : 10);
   fp.forEach(function (p, j) { if (!j) return; var a = Math.atan2(p[1] - fp[j - 1][1], p[0] - fp[j - 1][0]), sd = j % 2 ? 1 : -1; shad += rotE(p[0] - Math.sin(a) * 3 * sd, p[1] + Math.cos(a) * 3 * sd, 3.4 * u0, 1.7 * u0, a * 180 / Math.PI); });
-  add(near, 'a', below(dr, H + 40), dk ? '#34444A' : '#FFFFFF');
+  add(near, 'a', below(dr, H + 40), dk ? '#AEBBC8' : '#FFFFFF');
   add(near, 'b', shad, K.gnd); add(near, 'c', pools, dk ? 'rgba(255,210,130,0.18)' : 'rgba(255,236,190,0.35)');
   add(near, 'd', R4(tx - 9 * u0, tb - th * 0.09, 18 * u0, th * 0.09 + 6), dk ? '#3A2618' : '#6E4428');
   add(near, 'e', skirt, dk ? '#8E2C2E' : '#C2423C'); add(near, 'f', fluff, K.wht);
