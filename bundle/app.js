@@ -131563,6 +131563,16 @@ svg.ws-zic{display:block;flex:none}
 @media (max-width:560px){.ws-stages{padding:5px 10px}.ws-stg button{font-size:.74rem;gap:3px;padding:3px 2px}.ws-stg-i{width:16px;height:16px;font-size:.64rem}.ws-stg-line{font-size:.8rem}}
 @media (max-width:440px){.ws-stg.is-todo .ws-stg-i{display:none}}
 @media (max-width:560px){.ws-bar{padding:4px 12px 0}.ws-tab{padding:9px 6px}.ws-tabs{flex:1 1 100%}.ws-style select{max-width:160px}.ws-add{flex-wrap:wrap}.ws-oq{flex-wrap:wrap}.ws-oq select{max-width:100%;flex:1 1 100%}}
+/* phone: the paper's title sits in the band on one line and the style picker beside the tabs, so the page starts about 130px sooner */
+@media (max-width:560px){.ws-sheet .sheet-head.sh-big{min-height:64px;height:64px;padding:0!important;background-size:100% 100%}
+.ws-sheet .sheet-head.sh-big .sh-ring{width:44px!important;height:44px!important;left:12px!important;top:10px!important}
+.ws-sheet .sheet-head.sh-big .sh-kick{left:68px!important;top:9px!important;font-size:.8rem}
+.ws-sheet .sheet-head.sh-big .sh-t{position:absolute;left:68px;right:62px;top:29px;display:block}
+.ws-sheet .sheet-head.sh-big h2.sh-name{display:block;font-size:1.1rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--hd-ink,#fff);text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.ws-bar{flex-wrap:nowrap;gap:6px}.ws-bar .ws-tabs{flex:1 1 0;min-width:0}
+.ws-bar .ws-style{flex:none;padding-bottom:0}.ws-bar .ws-style .mini{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ws-bar .ws-style select{height:34px;min-height:0;width:118px;padding:0 24px 0 8px;text-overflow:ellipsis}
+.ws-stg-next{min-height:0;padding:2px 0}}
 `;
 document.head.appendChild(css);
 
