@@ -128167,7 +128167,7 @@ function paperOf(data, o){
   const P = o.plan, raw = Array.isArray(data.questions) ? data.questions : [], byPlan = !!P && raw.length === P.items.length;
   if (P) P.scenarios.forEach(x => { scen[x.id] = x.text; });
   const qs = raw.map((rq, i) => { const it = byPlan ? P.items[i] : null;
-    if (it && rq && typeof rq === "object") { rq = Object.assign({}, rq, {topic: it.topic, scenario: it.scenario || rq.scenario || ""}); if (it.source) rq.source = it.source; }
+    if (it && rq && typeof rq === "object") { rq = Object.assign({}, rq, {topic: it.topic || rq.topic, scenario: it.scenario || rq.scenario || ""}); if (it.source) rq.source = it.source; }
     return cleanOne(rq, scen[String((rq && rq.scenario) || "").trim()] || "", o.reuse, o.gapOk); }).filter(Boolean);
   aiSpreadKey(qs);
   return settle(qs, o);
@@ -128204,11 +128204,12 @@ const PLAN_SCHEMA = () => ({type: "OBJECT", properties: {
   required: ["blueprint", "items"]});
 // the plan as the writer and the examiner read it
 function planText(p){
-  return `${p.blueprint}\n\n${p.scenarios.length ? "Scenarios:\n" + p.scenarios.map(x => `${x.id}: ${x.text}`).join("\n") + "\n\n" : ""}Questions:\n${p.items.map((it, i) => `${i + 1}. [${it.type}, ${it.kind}] Topic: ${it.topic}${it.scenario ? ` · part of ${it.scenario}` : ""}${it.source ? ` · source: ${it.source}` : ""}\n   Tests: ${it.skill}\n   Asks: ${it.brief}`).join("\n")}`;
+  return `${p.blueprint}\n\n${p.scenarios.length ? "Scenarios:\n" + p.scenarios.map(x => `${x.id}: ${x.text}`).join("\n") + "\n\n" : ""}Questions:\n${p.items.map((it, i) => `${i + 1}. [${it.type}, ${it.kind}]${it.topic ? ` Topic: ${it.topic}` : ""}${it.scenario ? ` · part of ${it.scenario}` : ""}${it.source ? ` · source: ${it.source}` : ""}\n   Tests: ${it.skill}\n   Asks: ${it.brief}`).join("\n")}`;
 }
 // the plan, cleaned: items on listed topics only (else the first), scenarios used by at least one item, exactly n items at most
 function planOf(data, o){
-  const names = (o.topics || []).map(t => t.name), pick = t => names.find(n => n.toLowerCase() === String(t || "").trim().toLowerCase()) || names[0] || o.title || "";
+  // a listed topic, matched loosely (the prompt marks some "(shaky)", and a model may copy that); none left blank, so the writer's own stands
+  const tops = o.topics || [], pick = t => { const id = MOCK.topicOf(String(t || "").replace(/\s*\((?:shaky|weak)\)\s*$/i, ""), tops); return (tops.find(x => x.id === id) || {}).name || ""; };
   const scen = (Array.isArray(data.scenarios) ? data.scenarios : []).map(x => ({id: String((x && x.id) || "").trim(), text: aiTidyText((x && x.text) || "")})).filter(x => x.id && x.text);
   const ids = new Set(scen.map(x => x.id));
   const items = (Array.isArray(data.items) ? data.items : []).filter(it => it && String(it.brief || "").trim()).slice(0, o.n).map(it => ({
