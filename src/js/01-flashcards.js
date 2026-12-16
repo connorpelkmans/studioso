@@ -28,12 +28,15 @@ const dStat = (v, label, cls, extra) => `<span class="ds${cls ? " " + cls : ""}"
 const srcWords = x => String(x).replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
 const deckListArr = () => decksArr().filter(d => !isQuizHolder(d));
 /* Exams and flashcards. Review helps most close to a test (the gap since the last review should be short next to how long
-   until the exam), so every card in a course with an exam coming up is reviewed at least once in the week before it.
-   - Only exams that matter count: an Exam, or anything worth 10% or more. A weekly 2% quiz doesn't pull the whole deck in.
-   - A card already reviewed in that last week is left alone. Otherwise, if its next review would land after the day
-     before the exam, it's pulled in to a day in the week before (7 to 2 days out). Each card keeps the same day (from its
-     id), the weakest cards get first claim on a day, and no day takes more than 30 pulled cards per course, so the reviews
-     come spread over the week instead of in one pile.
+   until the exam), so every card that counts toward an exam coming up is reviewed in the week before it, unless it doesn't need to be.
+   - A card counts toward its course's nearest exam that matters (an Exam, or anything worth 10% or more: a weekly 2% quiz doesn't
+     pull the whole deck in), or toward a nearer exam whose Prep Plan topic links its deck. Its deck's exam (deckExam) is the nearer one.
+   - A card already reviewed in that last week is left alone, and so is one whose next review already comes before the exam. With Smart
+     Review, so is a card the scheduler expects you to still remember on the day as well as the deck's target (recall on the exam day
+     at least 90%, from its own memory model): another review would be work that doesn't change the exam.
+   - The rest are pulled in to a day in the week before (7 to 2 days out). Each card keeps the same day (from its id), the weakest
+     cards get first claim on a day, and the days share the cards evenly (at least 30 a day each exam can hold), so the reviews come
+     spread over the week instead of in one pile on the night before.
    The card's own schedule isn't changed; the exam only pulls the date in. */
 const EXAM_WIN = 7, EXAM_LAST = 2, PULL_CAP = 30;
 let FC_EXAMS = {k: "", m: {}};
@@ -56,25 +59,40 @@ const cardCourse = c => {
   return FC_CARD_COURSE.m[c.id] || "";
 };
 const cardHash = id => { let h = 2166136261; for (const ch of String(id)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
-// Whether a card still needs a review before an exam: seen before, not reviewed in its last week, next review after the day before
-const needsPull = (c, ex) => c.seen > 0 && !c.draft && !(c.last && c.last >= addDays(ex.due, -EXAM_WIN)) && !(c.due && c.due <= addDays(ex.due, -1));
+// Whether a card still needs a review before an exam: seen before, not reviewed in its last week, next review after the day before,
+// and (Smart Review) not already expected to be remembered on the day as well as its deck's target (SBPRO.examSafe)
+const needsPull = (c, ex, d) => c.seen > 0 && !c.draft && !(c.last && c.last >= addDays(ex.due, -EXAM_WIN)) && !(c.due && c.due <= addDays(ex.due, -1))
+  && !(d && window.SBPRO && SBPRO.examSafe && SBPRO.examSafe(d, c, ex.due));
+// The exam a deck's cards are reviewed for: its course's nearest exam that matters, or a nearer one whose Prep Plan links the deck
+function deckExam(d){
+  if (!d) return null;
+  const a = d.courseId ? fcExams()[d.courseId] : null, b = fcTopicExam(d.id);
+  return !a ? b : !b ? a : b.due < a.due ? b : a;
+}
 // The day each pulled card comes due: {cardId: date}
 let FC_PULL = {k: "", m: {}};
 function fcPulls(){
   const today = todayISO(), k = today + "|" + (state.updated || 0);
   if (FC_PULL.k === k) return FC_PULL.m;
-  const m = {}, ex = fcExams();
-  Object.keys(ex).forEach(cid => {
-    const e = ex[cid], last = addDays(e.due, -1), first = addDays(e.due, -EXAM_WIN), span = EXAM_WIN - EXAM_LAST + 1, used = {};
-    const cards = Object.values(state.decks || {}).filter(d => !d.archived && d.courseId === cid).flatMap(d => d.cards || []).filter(c => needsPull(c, e))
-      .sort((a, b) => (a.box || 0) - (b.box || 0) || cardHash(a.id) - cardHash(b.id));
+  const m = {}, groups = new Map();
+  Object.values(state.decks || {}).forEach(d => {
+    if (!d || d.archived) return;
+    const e = deckExam(d); if (!e) return;
+    if (!groups.has(e.id)) groups.set(e.id, {e, cards: []});
+    (d.cards || []).forEach(c => { if (needsPull(c, e, d)) groups.get(e.id).cards.push(c); });
+  });
+  groups.forEach(({e, cards}) => {
+    const last = addDays(e.due, -1), first = addDays(e.due, -EXAM_WIN), span = EXAM_WIN - EXAM_LAST + 1, used = {};
+    cards.sort((a, b) => (a.box || 0) - (b.box || 0) || cardHash(a.id) - cardHash(b.id));
     // every day a pulled card may land on: the week before (7 to 2 days out), then the day before; never before today
     const days = []; for (let d = first; d <= last; d = addDays(d, 1)) if (d >= today) days.push(d);
     if (!days.length) return;
+    // at least PULL_CAP a day, more when the exam has more cards than that over its days, so none is left out
+    const cap = Math.max(PULL_CAP, Math.ceil(cards.length / days.length));
     cards.forEach(c => {
       let want = addDays(first, cardHash(c.id) % span); if (want < today) want = today;
       const order = days.filter(d => d >= want && d < last).concat(days.filter(d => d < want).reverse(), [last]);
-      const day = order.find(d => (used[d] || 0) < PULL_CAP);
+      const day = order.find(d => (used[d] || 0) < cap);
       if (day) { used[day] = (used[day] || 0) + 1; m[c.id] = day; }
     });
   });
@@ -84,8 +102,8 @@ function fcPulls(){
 const DUE_MAX = 365;
 const dueHeld = c => { const due = c.due; if (!due || !c.last) return due; const mx = addDays(c.last, DUE_MAX); return due > mx ? mx : due; };
 const cardDueOn = c => { const p = fcPulls()[c.id], due = dueHeld(c); return p && (!due || p < due) ? p : due; };
-/* Exam-aware review: a deck an exam's Prep Plan topic links counts toward that exam, so each of its cards comes due at least once
-   before it. The next review is never later than the day before the exam (when that is still to come). */
+/* Exam-aware review: a deck an exam's Prep Plan topic links counts toward that exam (deckExam), so its cards are pulled in to the
+   week before it like a course exam's (fcPulls), spread over the days rather than all on the day before. */
 let FC_TOPIC_EX = {k: "", m: {}};
 // The nearest exam still to come whose topics link this deck: {id, title, due, days} or null
 function fcTopicExam(deckId){
@@ -100,12 +118,13 @@ function fcTopicExam(deckId){
   }
   return FC_TOPIC_EX.m[deckId] || null;
 }
-const topicCap = (due, deckId) => { const ex = deckId && fcTopicExam(deckId), last = ex && addDays(ex.due, -1); return due && last && last > todayISO() && due > last ? last : due; };
-// For the rating buttons: the next review date after rating today, pulled in when the exam needs it
-function examDueCap(due, cid, cardId){
-  const ex = cid && fcExams()[cid], today = todayISO(); if (!ex || !due) return due;
+// For the rating buttons: the next review date after rating today, pulled in when the deck's exam needs it (the same day fcPulls
+// would give it: before the exam's last week, a card is pulled in unless Smart Review expects it to be remembered on the day anyway)
+function examDueCap(due, d, c, rating){
+  const ex = deckExam(d), today = todayISO(); if (!ex || !due) return due;
   if (today >= addDays(ex.due, -EXAM_WIN) || due <= addDays(ex.due, -1)) return due;
-  const p = fcPulls()[cardId], span = EXAM_WIN - EXAM_LAST + 1, want = addDays(ex.due, -EXAM_WIN + (cardHash(cardId) % span));
+  if (window.SBPRO && SBPRO.examSafe && SBPRO.examSafe(d, c, ex.due, rating)) return due;
+  const p = fcPulls()[c.id], span = EXAM_WIN - EXAM_LAST + 1, want = addDays(ex.due, -EXAM_WIN + (cardHash(c.id) % span));
   return p && p < due ? p : want < due ? want : due;
 }
 // The next review for each rating, as the buttons say it. Near an exam the cap can land Hard, Good and Easy on the same
@@ -113,9 +132,9 @@ function examDueCap(due, cid, cardId){
 // pre-exam day, Easy on the last day of the pre-exam window), every one still before the exam. spread: the rating's day was moved this way.
 function rateDues(d, c){
   const today = todayISO(), out = {};
-  ["again", "hard", "good", "easy"].forEach(r => { const due0 = (window.SBPRO && SBPRO.cardPreview ? SBPRO.cardPreview(d, c, r) : "") || nextDue(boxAfter(c, r), r); out[r] = {due0, due: topicCap(examDueCap(due0, d.courseId, c.id), d.id)}; });
+  ["again", "hard", "good", "easy"].forEach(r => { const due0 = (window.SBPRO && SBPRO.cardPreview ? SBPRO.cardPreview(d, c, r) : "") || nextDue(boxAfter(c, r), r); out[r] = {due0, due: examDueCap(due0, d, c, r)}; });
   // the spread stays inside the pre-exam window the cap uses (the last slot is EXAM_LAST days before the exam)
-  const ex = d.courseId && fcExams()[d.courseId], n = ex ? dayDiff(today, addDays(ex.due, -EXAM_LAST)) : 0;
+  const ex = deckExam(d), n = ex ? dayDiff(today, addDays(ex.due, -EXAM_LAST)) : 0;
   const off = r => dayDiff(today, out[r].due), cap = r => out[r].due < out[r].due0, H = off("hard"), G = off("good"), E = off("easy");
   if (ex && n >= 2 && (cap("hard") || cap("good") || cap("easy")) && !(H < G && G < E)) {
     const h = cap("hard") ? Math.min(H, 1) : H, g = Math.min(n, Math.max(G, h + 1)), e = Math.min(n, Math.max(cap("easy") ? n : E, g + 1));
@@ -136,8 +155,15 @@ const DR = (() => {
     if (Number.isFinite(num(c.due))) return num(c.due) - (c.box > 0 ? GAP[Math.min(5, c.box)] : 0);
     return NaN;
   }
+  // Smart Review's own estimate, when the card's state was set at its last review (fs.l): its recall today, at this student's
+  // forgetting speed. The levels below are a rougher guess, kept for Classic timing (and cards from before)
+  const fsk = () => { try { return typeof SBPRO !== "undefined" && SBPRO && SBPRO.fsK ? SBPRO.fsK() : 1; } catch (e) { return 1; } };
   function card(c, today){
     if (!(c.seen > 0)) return 0;
+    if (c.fs && Number(c.fs.s) > 0 && c.fs.l && c.fs.l === c.last && Number.isFinite(num(c.last))) {
+      const t = Math.max(0, num(today) - num(c.last));
+      return Math.max(0, Math.min(1, Math.pow(1 + 19 / 81 * t / (Number(c.fs.s) * fsk()), -0.5)));
+    }
     const box = Math.max(0, Math.min(5, c.box | 0)), t = num(today), l = lastDay(c);
     const age = Number.isFinite(l) ? Math.max(0, t - l) : 45;
     const gap = GAP[box], late = Math.max(0, age - gap), fade = late ? Math.max(0.15, 1 / (1 + late / Math.max(gap, 3))) : 1;
@@ -160,10 +186,10 @@ const allDueCount = () => decksArr().reduce((s, d) => s + d.cards.filter(cardDue
 // What a review session of these decks holds: every due card (up to 60) and up to 20 new ones
 const STUDY_MAX = 60, STUDY_NEW = 20;
 function studyCounts(deckIds){
-  let due = 0, fresh = 0;
-  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.draft) return; if (cardDue(c)) due++; else if (cardNew(c)) fresh++; }); });
-  due = Math.min(due, STUDY_MAX); fresh = Math.min(fresh, STUDY_NEW, STUDY_MAX - due);
-  return {due, fresh};
+  const due = [], fresh = [];
+  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.draft) return; if (cardDue(c)) due.push({deckId: id, cardId: c.id, c}); else if (cardNew(c)) fresh.push({deckId: id, cardId: c.id, c}); }); });
+  const p = sessionPlan(due, fresh);
+  return {due: p.owed.length + p.early.length, fresh: p.fresh.length};
 }
 // The Review tab shows how many cards are due
 // A deck's face is cut to its rounded shape in one piece (100-phone.css): its own corner radius, which differs by card style,
@@ -756,11 +782,43 @@ function weave(items){
   }
   return out;
 }
-// Which cards a capped session keeps: an upcoming exam's cards first (nearest exam first), then the rest at random
+/* What a session holds when there's more than fits (STUDY_MAX cards).
+   - owed: cards whose own next review has come. The most overdue for their spacing first (an upcoming exam's first, nearest exam first).
+   - fresh: new cards. Never squeezed out by reviews: a session keeps at least the pace that sees every new card before its exam (the
+     unseen cards each exam counts, over the days left to it), and at least NEW_MIN, up to STUDY_NEW. Cards never seen count for
+     nothing on an exam, so a backlog of reviews mustn't stop new ones for days.
+   - early: cards pulled in to the week before an exam (fcPulls) though their own review hasn't come. They fill what's left.
+   Order: the reviews kept (woven, an exam's cards most at the start), with the new cards spread among them, so stopping halfway
+   still learns some. */
+const NEW_MIN = 5;
 const examFirst = list => shuffle(list.slice()).sort((a, b) => examWeight((state.decks[b.deckId] || {}).courseId) - examWeight((state.decks[a.deckId] || {}).courseId));
+// how overdue a card is for its spacing: days past due over the gap it was given (a card a week late on a 2-day gap first)
+const lateness = c => { const due = dueHeld(c), t = todayISO(); if (!due || !c.last) return 0; return (dayDiff(due, t) + 1) / Math.max(1, dayDiff(c.last, due)); };
+const byNeed = list => shuffle(list.slice()).sort((a, b) => (examWeight((state.decks[b.deckId] || {}).courseId) - examWeight((state.decks[a.deckId] || {}).courseId)) || (lateness(b.c) - lateness(a.c)));
+// new cards a session keeps at least: enough each day to see every one before its exam
+function newPace(fresh){
+  const by = {};
+  fresh.forEach(x => { const e = deckExam(state.decks[x.deckId]); if (e && e.days > 0) { if (!by[e.id]) by[e.id] = {n: 0, days: e.days}; by[e.id].n++; } });
+  const pace = Object.values(by).reduce((s2, g) => s2 + Math.ceil(g.n / Math.max(1, g.days - 1)), 0);
+  return Math.min(STUDY_NEW, Math.max(NEW_MIN, pace));
+}
+function sessionPlan(due, fresh){
+  const today = todayISO(), own = x => { const h = dueHeld(x.c); return !h || h <= today; };
+  const owed = byNeed(due.filter(own)), early = examFirst(due.filter(x => !own(x)));
+  const nNew = Math.min(fresh.length, STUDY_NEW, Math.max(STUDY_MAX - owed.length - early.length, fresh.length ? newPace(fresh) : 0));
+  const f = examFirst(fresh).slice(0, nNew), o = owed.slice(0, STUDY_MAX - f.length), e = early.slice(0, Math.max(0, STUDY_MAX - f.length - o.length));
+  return {owed: o, fresh: f, early: e};
+}
+// b spread evenly through a
+function mixIn(a, b){
+  if (!b.length) return a.slice(); if (!a.length) return b.slice();
+  const out = [], step = (a.length + 1) / (b.length + 1); let j = 0;
+  a.forEach((x, i) => { while (j < b.length && (j + 1) * step <= i + 1) out.push(b[j++]); out.push(x); });
+  return out.concat(b.slice(j));
+}
 function studyOrder(due, fresh){
-  const d = examFirst(due).slice(0, STUDY_MAX), f = examFirst(fresh).slice(0, Math.min(STUDY_NEW, STUDY_MAX - d.length));
-  return weave(d).concat(weave(f));
+  const p = sessionPlan(due, fresh);
+  return mixIn(weave(p.owed.concat(p.early)), weave(p.fresh));
 }
 /* Study (flip cards and rate yourself) */
 function startStudy(deckIds, onlyIds){
@@ -806,7 +864,6 @@ function rateCard(rating){
     c.due = nextDue(c.box, rating);
     if (sm) { c.box = sm.box; c.due = sm.due; }
     if (shown && shown.spread) c.due = shown.due;
-    c.due = topicCap(c.due, d.id);
     d.updated = Date.now();
     saveDeck(d, null);
     fire("fc-rated", {rating, deckId: it.deckId, cardId: it.cardId});
