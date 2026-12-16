@@ -57,7 +57,7 @@ function viewBars(){
       // the due date's spot in the track; an edge hint points to it while it's scrolled out of view (tlEdges)
       rows += `<div class="tl-row" style="--c:${esc(col)}" data-x="${x(t.due) + dw / 2}">
         <button class="tl-label" style="width:${LW}px" data-act="edit-task" data-id="${esc(t.id)}" data-tipfull="${esc(t.title)}"><span class="tt">${esc(t.title)}</span><small>${esc([t.type, isNum(t.hours) && !MILESTONE(t.type) ? fmtHM(Number(t.hours)) : ""].filter(Boolean).join(" · "))}</small></button>
-        <div class="tl-track" style="width:${W}px">${icon}<span class="tl-dl${late ? " late" : ""}${Math.abs(x(today) - x(t.due) - 38) < 23 ? " on-today" : ""}" style="left:${x(t.due) + dw / 2 + 17}px">${esc(fmtShort(t.due))}${ms ? `<em>${esc(t.type)}</em>` : ""}</span><button class="tl-edge" data-act="tl-edge" data-d="${esc(fmtShort(t.due))}" hidden></button></div>
+        <div class="tl-track" style="width:${W}px">${icon}<span class="tl-dl${late ? " late" : ""}" style="left:${x(t.due) + dw / 2 + 17}px">${esc(fmtShort(t.due))}${ms ? `<em>${esc(t.type)}</em>` : ""}</span><button class="tl-edge" data-act="tl-edge" data-d="${esc(fmtShort(t.due))}" hidden></button></div>
       </div>`;
     });
   });
@@ -90,20 +90,12 @@ function tlEdges(sc){
   const lw = Number(tl.dataset.lw || 0), lo = sc.scrollLeft, hi = lo + sc.clientWidth - lw;
   sc.querySelectorAll(".tl-row[data-x]").forEach(r => {
     const b = r.querySelector(".tl-edge"); if (!b) return;
-    const x = Number(r.dataset.x), side = x < lo + 14 ? "l" : x > hi - 14 ? "r" : ""; // 14: half a marker, so a marker is either whole on screen or replaced by the pointer
-    // while the pointer stands in for the due date, the half-hidden marker and its label at the edge step aside (they'd show as a cut-off "25" or "iz" under the pointer)
-    r.classList.toggle("tl-off", !!side);
+    const x = Number(r.dataset.x), side = x < lo + 8 ? "l" : x > hi - 8 ? "r" : "";
     b.hidden = !side; if (!side) return;
     b.textContent = side === "l" ? "← " + b.dataset.d : b.dataset.d + " →";
-    b.className = "tl-edge " + side + (r.querySelector(".tl-dl.late") ? " late" : ""); // a past-due pointer stays red, like the marker it stands in for
+    b.className = "tl-edge " + side;
     b.style.left = (side === "l" ? lo + 6 : hi - 6) + "px";
     b.setAttribute("aria-label", "Scroll to " + b.dataset.d);
-  });
-  // A month whose name no longer fits in the part still on screen hides its name, rather than showing a clipped "nber" at the left or "Ja" at the right
-  sc.querySelectorAll(".tl-m").forEach(m => {
-    const t = m.firstElementChild; if (!t) return;
-    const l = m.offsetLeft, room = Math.min(l + m.offsetWidth, hi) - Math.max(l, lo);
-    m.classList.toggle("tl-m-tight", room < t.offsetWidth + 14);
   });
 }
 function viewCalendar(){
@@ -747,7 +739,8 @@ function courseFilesHtml(c){
 
 
 /* Archive */
-const ARCHIVE_SM = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/></svg>';
+// the app's archive box (ARCHIVE in 01-notes.js, which loads after this file), small
+const ARCHIVE_SM = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>';
 function archRow(t){
   const c = courseOf(t.courseId), lab = statusLabels(t.type)[t.status] || STATUS_LABEL[t.status];
   const meta = [c ? courseLabel(c) : "", t.type, t.due ? "Due " + fmtShort(t.due) : "", t.status === "done" ? "Finished " + new Date(doneTime(t)).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}) : ""].filter(Boolean);

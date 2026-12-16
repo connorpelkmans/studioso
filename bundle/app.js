@@ -17390,7 +17390,7 @@ function viewBars(){
       // the due date's spot in the track; an edge hint points to it while it's scrolled out of view (tlEdges)
       rows += `<div class="tl-row" style="--c:${esc(col)}" data-x="${x(t.due) + dw / 2}">
         <button class="tl-label" style="width:${LW}px" data-act="edit-task" data-id="${esc(t.id)}" data-tipfull="${esc(t.title)}"><span class="tt">${esc(t.title)}</span><small>${esc([t.type, isNum(t.hours) && !MILESTONE(t.type) ? fmtHM(Number(t.hours)) : ""].filter(Boolean).join(" · "))}</small></button>
-        <div class="tl-track" style="width:${W}px">${icon}<span class="tl-dl${late ? " late" : ""}${Math.abs(x(today) - x(t.due) - 38) < 23 ? " on-today" : ""}" style="left:${x(t.due) + dw / 2 + 17}px">${esc(fmtShort(t.due))}${ms ? `<em>${esc(t.type)}</em>` : ""}</span><button class="tl-edge" data-act="tl-edge" data-d="${esc(fmtShort(t.due))}" hidden></button></div>
+        <div class="tl-track" style="width:${W}px">${icon}<span class="tl-dl${late ? " late" : ""}" style="left:${x(t.due) + dw / 2 + 17}px">${esc(fmtShort(t.due))}${ms ? `<em>${esc(t.type)}</em>` : ""}</span><button class="tl-edge" data-act="tl-edge" data-d="${esc(fmtShort(t.due))}" hidden></button></div>
       </div>`;
     });
   });
@@ -17423,20 +17423,12 @@ function tlEdges(sc){
   const lw = Number(tl.dataset.lw || 0), lo = sc.scrollLeft, hi = lo + sc.clientWidth - lw;
   sc.querySelectorAll(".tl-row[data-x]").forEach(r => {
     const b = r.querySelector(".tl-edge"); if (!b) return;
-    const x = Number(r.dataset.x), side = x < lo + 14 ? "l" : x > hi - 14 ? "r" : ""; // 14: half a marker, so a marker is either whole on screen or replaced by the pointer
-    // while the pointer stands in for the due date, the half-hidden marker and its label at the edge step aside (they'd show as a cut-off "25" or "iz" under the pointer)
-    r.classList.toggle("tl-off", !!side);
+    const x = Number(r.dataset.x), side = x < lo + 8 ? "l" : x > hi - 8 ? "r" : "";
     b.hidden = !side; if (!side) return;
     b.textContent = side === "l" ? "← " + b.dataset.d : b.dataset.d + " →";
-    b.className = "tl-edge " + side + (r.querySelector(".tl-dl.late") ? " late" : ""); // a past-due pointer stays red, like the marker it stands in for
+    b.className = "tl-edge " + side;
     b.style.left = (side === "l" ? lo + 6 : hi - 6) + "px";
     b.setAttribute("aria-label", "Scroll to " + b.dataset.d);
-  });
-  // A month whose name no longer fits in the part still on screen hides its name, rather than showing a clipped "nber" at the left or "Ja" at the right
-  sc.querySelectorAll(".tl-m").forEach(m => {
-    const t = m.firstElementChild; if (!t) return;
-    const l = m.offsetLeft, room = Math.min(l + m.offsetWidth, hi) - Math.max(l, lo);
-    m.classList.toggle("tl-m-tight", room < t.offsetWidth + 14);
   });
 }
 function viewCalendar(){
@@ -18080,7 +18072,8 @@ function courseFilesHtml(c){
 
 
 /* Archive */
-const ARCHIVE_SM = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/></svg>';
+// the app's archive box (ARCHIVE in 01-notes.js, which loads after this file), small
+const ARCHIVE_SM = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>';
 function archRow(t){
   const c = courseOf(t.courseId), lab = statusLabels(t.type)[t.status] || STATUS_LABEL[t.status];
   const meta = [c ? courseLabel(c) : "", t.type, t.due ? "Due " + fmtShort(t.due) : "", t.status === "done" ? "Finished " + new Date(doneTime(t)).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}) : ""].filter(Boolean);
@@ -24130,7 +24123,8 @@ const noteTagInk = (c, paper) => { const tint = hexBlend(hexBlend(paper, "#FFFFF
 // One width on every screen
 const NOTE_W = () => 200;
 const TRASH = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7M6 7l1 13a1.5 1.5 0 0 0 1.5 1.4h7a1.5 1.5 0 0 0 1.5-1.4L18 7M10 11v6M14 11v6"/></svg>';
-const ARCHIVE = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M9 13h6"/></svg>';
+// The archive box every Archive button in the app uses (notes, courses, decks, quizzes): a folder read as "Move to Folder"
+const ARCHIVE = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>';
 function normNote(n){
   n = Object.assign({text:"", color:"yellow", x:40, y:40, z:1, rot:0, courseId:"", archived:false, shape:"", pin:"", stickers:[]}, n);
   // a note from an old backup, an import or a synced copy can come without its text (null, or a number): it's an empty note, not one that stops the Notes tab
@@ -25550,8 +25544,8 @@ const QZ_GROUP_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 // New quizzes (no qz.order yet) come first, newest first, then the ones you've put in order
 const quizzesAll = archived => { const out = []; decksArr().forEach(d => (d.aiQuizzes || []).forEach(qz => { if (qz && qz.questions && qz.questions.length && !!qz.archived === !!archived) out.push({d, qz}); })); return out.sort((a, b) => (hasOrd(a.qz) - hasOrd(b.qz)) || byOrd(a.qz, b.qz) || (b.qz.created || 0) - (a.qz.created || 0)); };
 const qzFind = ref => { const [did, qid] = String(ref || "").split(":"), d = state.decks[did], qz = d && (d.aiQuizzes || []).find(x => x.id === qid); return qz ? {d, qz} : null; };
-// Archive buttons show a storage box, as the Archived Decks list does: the folder the notes use read as "Move to Folder" on a deck
-const FC_ARCH = n => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>`;
+// Archive buttons show the app's archive box (ARCHIVE, 01-notes.js), the same on every page
+const FC_ARCH = n => ARCHIVE.replace('width="26" height="26"', `width="${n}" height="${n}"`).replace('stroke-width="1.8"', 'stroke-width="2"');
 const qzArchBtn = () => { const n = quizzesAll(true).length; return `<button class="btn small trash-btn fc-arch-btn" data-act="qz-arch-open" aria-label="Archived Quizzes${n ? ` (${n})` : ""}" title="Archived Quizzes${n ? ` (${n})` : ""}">${FC_ARCH(16)}${n ? `<span>${n}</span>` : ""}</button>`; };
 function qzSetArchived(ref, on){
   const f = qzFind(ref); if (!f) return;
@@ -33208,7 +33202,7 @@ window.__sbPlanObj = () => PLAN;
     const tile = (id, cls, inner) => `<button type="button" class="plan-price${cls}" data-act="plan-pick" data-id="${id}" role="radio" aria-checked="${pick === id}">${inner}</button>`;
     return `<div class="plan-prices${qm ? " three" : ""}" role="radiogroup" aria-label="Choose a plan">
         ${tile("monthly", "", `<span class="pp-name">Monthly</span><span class="pp-amt">${esc(pr.monthly)}<small> / month</small></span>${trial ? `<span class="pp-sub">${esc(trial)}</span>` : ""}`)}
-        ${qm ? tile("quarterly", "", `<span class="pp-name">Quarterly</span><span class="pp-amt">${esc(qPrice())}<small> / 3 months</small></span><span class="pp-sub">${esc(["Renews every 3 months", trial, "About " + per(qm, 3, qPrice())].filter(Boolean).join(" · "))}</span>`) : ""}
+        ${qm ? tile("quarterly", "", `<span class="pp-name">Quarterly</span><span class="pp-amt">${esc(qPrice())}<small> / 3 months</small></span><span class="pp-sub">${esc([trial, "About " + per(qm, 3, qPrice())].filter(Boolean).join(" · "))}</span>`) : ""}
         ${tile("yearly", " best", yi
           ? `<span class="pp-flag">${introName(yi)}</span><span class="pp-name">Yearly</span><span class="pp-was"><s aria-label="Regular price ${esc(pr.yearly)} a year">${esc(pr.yearly)}</s> First year, until ${esc(yi.until)}</span><span class="pp-amt">${esc(yi.price)}<small> / first year</small></span><span class="pp-sub">${esc([yi.chargeOn ? `Nothing to pay until ${yi.chargeOn}, when your free Pro ends` : trial, "Just " + per(y, 12, yi.price), `then ${pr.yearly} a year`].filter(Boolean).join(" · "))}</span>`
           : `${save ? `<span class="pp-flag">Save ${save}%</span>` : ""}<span class="pp-name">Yearly</span><span class="pp-amt">${esc(pr.yearly)}<small> / year</small></span><span class="pp-sub">${esc([trial, y && "Just " + per(y, 12, pr.yearly)].filter(Boolean).join(" · "))}</span>`)}
@@ -51392,8 +51386,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     CUTS = {st: state, at: state.updated, v: [...v]};
     return CUTS.v;
   }
-  // One decimal at most, like every other percent; where rounding up would cross a letter cutoff (89.96 to 90), it rounds down instead (89.9), so the number and letter still agree
-  const fmtP = v => { const a = r1(v); return a > v && cutsNow().some(x => v < x - 1e-9 && a >= x - 1e-9) ? Math.floor(v * 10 + 1e-9) / 10 + "%" : a + "%"; };
+  const fmtP = v => { const a = r1(v); return a > v && cutsNow().some(x => v < x - 1e-9 && a >= x - 1e-9) ? Math.floor(v * 100 + 1e-9) / 100 + "%" : a + "%"; };
   const fmtW = v => r1(v) + "%";
   // A score you need is rounded up, so reaching the shown number is always enough
   const fmtN = v => Math.ceil(v * 10 - 1e-6) / 10 + "%";
@@ -73680,7 +73673,7 @@ COMP_SET_PARTS.push((K, T) => {
     const h = b.offsetHeight;
     const tx = Math.ceil(h / 2 * 0.06), ty = Math.ceil(w / 2 * 0.06); PL += tx; PR += tx; PT += ty; PB += ty;
     const lo = Math.max(S.l, g.side + MARGIN) + PL, hi = Math.min(S.r, g.sideR - MARGIN) - PR;
-    let left = Math.max(lo, Math.min(hi - w, cx - w / 2));
+    const left = Math.max(lo, Math.min(hi - w, cx - w / 2));
     const minT = S.t + PT, maxT = S.b - PB - h;
     let top = r.top + r.height * 0.06 - h;
     const topB = r.bottom + 4;
@@ -73692,25 +73685,7 @@ COMP_SET_PARTS.push((K, T) => {
     else if (!aboveFits && !belowFits) below = (S.b - r.bottom) > (r.top - S.t);
     if (below) top = topB;
     top = Math.max(minT, Math.min(maxT, top));
-    // Seated in its circle on the Companion page, there's no room above it, and below it the bubble would cover its own
-    // name and bio: it talks from beside the face instead, on whichever side has the room
-    const sideL = r.left - 10 - w, sideR = r.right + 10;
-    const side = spotKind === "slot" && !aboveFits ? (sideR + w <= hi ? "r" : sideL >= lo ? "l" : "") : "";
-    b.classList.toggle("below", below && !side);
-    b.classList.toggle("side-r", side === "r"); b.classList.toggle("side-l", side === "l");
-    if (side) {
-      const st = Math.max(minT, Math.min(maxT, Math.round(r.top + r.height / 2 - h / 2)));
-      b.style.left = Math.round(side === "r" ? sideR : sideL) + "px"; b.style.top = st + "px";
-      b.style.setProperty("--ty", Math.round(Math.max(14, Math.min(h - 14, r.top + r.height / 2 - st))) + "px");
-      return;
-    }
-    // A phone's round Add button sits beside the companion in the tab bar: a greeting centred over the companion ran across
-    // it (and over its +) for the minute it showed, so the bubble slides left clear of it when there's room
-    // (the button is position:fixed, so offsetParent is always null: ask its style whether it shows)
-    const fab = document.querySelector(".fab"), fs = fab && getComputedStyle(fab), fr = fs && fs.display !== "none" && fs.visibility !== "hidden" ? fab.getBoundingClientRect() : null;
-    if (fr && fr.width && top < fr.bottom && top + h > fr.top && left + w > fr.left - 6) left = Math.max(lo, Math.min(left, fr.left - 6 - w));
-    // too wide to slide clear (a long greeting on a narrow phone): it rises above the button instead
-    if (fr && fr.width && top < fr.bottom && top + h > fr.top && left + w > fr.left - 6) top = Math.max(minT, fr.top - 8 - h);
+    b.classList.toggle("below", below);
     b.style.left = Math.round(left) + "px"; b.style.top = Math.round(top) + "px";
     b.style.setProperty("--tx", Math.round(Math.max(16, Math.min(w - 16, r.left + r.width / 2 - left))) + "px");
   }
@@ -83579,10 +83554,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
   function cptFit(){
     const log = document.querySelector("#view .cpt-pane.cpt-chat .cpt-log"), pn = log && log.closest(".cpt-pane");
     if (!log) return;
-    // ...except while chat can't start (AI not set up) and there's only the greeting: a window-tall blank log just pushed the
-    // box off to the bottom, so it stays as tall as the greeting (104-polish-notes-companion.css)
-    const idle = !!log.parentElement.querySelector(":scope > .cpt-gate") && log.children.length === 1 && !!log.querySelector(":scope > .cpt-empty");
-    if (idle || innerWidth < 980 || document.documentElement.classList.contains("ph-lock")) { log.style.removeProperty("height"); log.style.removeProperty("max-height"); return; }
+    if (innerWidth < 980 || document.documentElement.classList.contains("ph-lock")) { log.style.removeProperty("height"); log.style.removeProperty("max-height"); return; }
     const cur = log.getBoundingClientRect().height, bottom = pn.getBoundingClientRect().bottom + scrollY;
     const h = Math.max(260, Math.round(cur + (innerHeight - 24 - bottom)));
     if (Math.abs(h - cur) < 2) return;

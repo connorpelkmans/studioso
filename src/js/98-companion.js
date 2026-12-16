@@ -1515,7 +1515,7 @@
     const h = b.offsetHeight;
     const tx = Math.ceil(h / 2 * 0.06), ty = Math.ceil(w / 2 * 0.06); PL += tx; PR += tx; PT += ty; PB += ty;
     const lo = Math.max(S.l, g.side + MARGIN) + PL, hi = Math.min(S.r, g.sideR - MARGIN) - PR;
-    let left = Math.max(lo, Math.min(hi - w, cx - w / 2));
+    const left = Math.max(lo, Math.min(hi - w, cx - w / 2));
     const minT = S.t + PT, maxT = S.b - PB - h;
     let top = r.top + r.height * 0.06 - h;
     const topB = r.bottom + 4;
@@ -1527,25 +1527,7 @@
     else if (!aboveFits && !belowFits) below = (S.b - r.bottom) > (r.top - S.t);
     if (below) top = topB;
     top = Math.max(minT, Math.min(maxT, top));
-    // Seated in its circle on the Companion page, there's no room above it, and below it the bubble would cover its own
-    // name and bio: it talks from beside the face instead, on whichever side has the room
-    const sideL = r.left - 10 - w, sideR = r.right + 10;
-    const side = spotKind === "slot" && !aboveFits ? (sideR + w <= hi ? "r" : sideL >= lo ? "l" : "") : "";
-    b.classList.toggle("below", below && !side);
-    b.classList.toggle("side-r", side === "r"); b.classList.toggle("side-l", side === "l");
-    if (side) {
-      const st = Math.max(minT, Math.min(maxT, Math.round(r.top + r.height / 2 - h / 2)));
-      b.style.left = Math.round(side === "r" ? sideR : sideL) + "px"; b.style.top = st + "px";
-      b.style.setProperty("--ty", Math.round(Math.max(14, Math.min(h - 14, r.top + r.height / 2 - st))) + "px");
-      return;
-    }
-    // A phone's round Add button sits beside the companion in the tab bar: a greeting centred over the companion ran across
-    // it (and over its +) for the minute it showed, so the bubble slides left clear of it when there's room
-    // (the button is position:fixed, so offsetParent is always null: ask its style whether it shows)
-    const fab = document.querySelector(".fab"), fs = fab && getComputedStyle(fab), fr = fs && fs.display !== "none" && fs.visibility !== "hidden" ? fab.getBoundingClientRect() : null;
-    if (fr && fr.width && top < fr.bottom && top + h > fr.top && left + w > fr.left - 6) left = Math.max(lo, Math.min(left, fr.left - 6 - w));
-    // too wide to slide clear (a long greeting on a narrow phone): it rises above the button instead
-    if (fr && fr.width && top < fr.bottom && top + h > fr.top && left + w > fr.left - 6) top = Math.max(minT, fr.top - 8 - h);
+    b.classList.toggle("below", below);
     b.style.left = Math.round(left) + "px"; b.style.top = Math.round(top) + "px";
     b.style.setProperty("--tx", Math.round(Math.max(16, Math.min(w - 16, r.left + r.width / 2 - left))) + "px");
   }

@@ -72,9 +72,9 @@ const SEED = {v: 2, updated: 1, settings: {grades: {prompt: false, pass: 60}}, e
     const clk = sel => page.evaluate(sel => { const el = document.querySelector(sel); if (!el) throw new Error("no " + sel); el.click(); }, sel).then(() => page.waitForTimeout(150));
     const parse = (s, sc) => page.evaluate(([s, sc]) => window.__sbGrades.parseMark(s, sc), [s, sc]);
 
-    // GR8: 44.98/50 is 89.96%, a B+: shown as 89.9% (one decimal, rounded down so it doesn't read as 90%): the number, letter and mark agree
+    // GR8: 44.98/50 is 89.96%, a B+: the number, letter and mark agree
     let t = await card("rnd");
-    ok(/89\.9% B\+/.test(t) && !/\b90% B\+/.test(t) && /44\.98\/50/.test(t), "a grade next to a cutoff keeps its decimals and the mark is shown as typed");
+    ok(/89\.96% B\+/.test(t) && !/\b90% B\+/.test(t) && /44\.98\/50/.test(t), "a grade next to a cutoff keeps its decimals and the mark is shown as typed");
     // GR17: earned bonus is in the current grade
     t = await card("bon");
     ok(/Current Grade\s*85% B/.test(t) && /5% bonus \(80% \+ 5%\)/.test(t), "earned bonus counts in the current grade");

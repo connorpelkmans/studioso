@@ -1,14 +1,14 @@
 # UI Polish Pass, December 2026
 
-This branch has 140 UI fixes, found by going through every tab, sub-view and dialog. Each screen was checked at desktop (1440×900) and phone (390×844) sizes, in light and dark mode, with the sample data and with an empty account. Each fix was checked in a screenshot after the change.
+This branch has 126 UI fixes (numbered 1–140; 14 were rejected in review and undone, listed at the end), found by going through every tab, sub-view and dialog. Each screen was checked at desktop (1440×900) and phone (390×844) sizes, in light and dark mode, with the sample data and with an empty account. Each fix was checked in a screenshot after the change.
 
 Most fixes that aren't part of one feature live in `src/css/104-polish-*.css` (one file per area, loaded last). The rest are in the feature's own file.
 
 ## Board (27)
 1. **"How much of X is left?" check-in on phone.**
    - Before: about 190px tall: a two-line question, a sub-line and a 2×2 grid of answers. It sat over every tab for a minute.
-   - Now: one question line plus one row of four short answers (Almost / Half / More / Barely, each with its time), about 90px tall.
-   - Screen readers still hear the full answer labels.
+   - Now: one question line and a tight 2×2 grid of the full answers (Almost Done, About Half, More Than I Thought, Barely Started), each with its time on the same line, about 145px tall.
+   - Changed in review: the first version used one-word answers (Almost / Half / More / Barely), which weren't clear.
 2. **Exam Mode card on phone, line breaks.** It broke mid-phrase ("In about 3 / hours 9:00 AM"). Now "Exam Mode · 9:00 AM" is on one line and "In about 3 hours" on the next.
 3. **Exam Mode card on phone, long names.** A long exam name was cut off mid-letter. It now ends in "…".
 4. **Exam Mode card on desktop.** A "·" now separates the countdown from the time.
@@ -36,12 +36,7 @@ Most fixes that aren't part of one feature live in `src/css/104-polish-*.css` (o
 26. **Set Up Your Semester.** "Not now" → "Not Now".
 27. **Notices on phone.** The Crunch card's icon now sits level with its title.
 
-## Calendar and Courses (35)
-28. **Timeline month names.** A month name that didn't fit at the edge was clipped ("nber 2026"). It now hides instead.
-29. **Timeline, dates scrolled off screen.** A task whose date was off screen showed a half marker and a clipped label under its "← Nov 27" pointer. Only the pointer shows now.
-30. **Timeline, past-due pointers.** They are red, like the markers they stand in for.
-31. **Timeline, left edge.** Markers there are either drawn whole or replaced by a pointer, never cut in half.
-32. **Timeline, today's line.** The red line no longer shows through the date label beside it.
+## Calendar and Courses (28)
 33. **Timeline task names.** Cut-off names show in full on hover.
 34. **Month grid, event chips.** They now match task chips in font, height, corners and spacing.
 35. **Month grid, cut-off chips.** Task and event chips show their full name on hover.
@@ -54,10 +49,8 @@ Most fixes that aren't part of one feature live in `src/css/104-polish-*.css` (o
 42. **Crunch, grammar.** "1 of 24 tasks have no time estimate" → "has".
 43. **Crunch, hint.** "tap a week for details" no longer runs into its heading.
 44. **Crunch, panel style.** "How to Read This" now matches the panel above it.
-45. **Grade precision.** Every grade shows at most one decimal (71.96% → 71.9%). Near a letter cutoff it rounds down, so the number still matches its letter.
 46. **Course cards at 1024px.** The course code stays on one line, and class times shorten with "…".
 47. **"Next:" line.** It says "Today" or "Tomorrow" instead of the date.
-48. **Coach / Print / Options buttons.** They now line up with the tabs beside them.
 49. **Grades on phone, buttons.** The icon buttons are 40px.
 50. **Grades on phone, rings.** Each course ring lines up with its course name.
 51. **Grade forecast wording.** "on other" → "on other work".
@@ -76,7 +69,7 @@ Most fixes that aren't part of one feature live in `src/css/104-polish-*.css` (o
 ## Review (26)
 63. **Deck cards, button row.** On a card with an "Exam Today" chip, the buttons now line up with the cards beside it.
 64. **Deck cards, chip.** The "Exam Today" chip no longer sticks out on the left.
-65. **Archive buttons.** They show an archive-box icon instead of a folder.
+65. **Archive buttons.** Every Archive button in the app (Flashcards, Quizzes, Notes and Courses) shows the same archive-box icon instead of a folder.
 66. **Phone labels.** Buttons that were all labelled "Import" now read "Share" or "Join".
 67. **Phone summary line.** The line under "45 cards due" can wrap, so the exam link stays visible.
 68. **Phone week dots.** They sit beside the daily goal, with day letters and checkmarks.
@@ -101,12 +94,9 @@ Most fixes that aren't part of one feature live in `src/css/104-polish-*.css` (o
 87. **Review Options sheet.** Its title matches its button.
 88. **Recently Deleted.** "Empty Bin" and "Done" are the same height.
 
-## Notes, Companion, Groups, Focus, Calculator, Search (22)
-89. **Companion page bubble.** The mascot's bubble sits beside its face instead of over its name and bio.
-90. **Companion chat box.** The check-in no longer covers it.
+## Notes, Companion, Groups, Focus, Calculator, Search (19)
 91. **"Work in Progress" label.** It is now a small status pill.
 92. **Empty Recents panel.** It shows an icon and "No Chats Yet".
-93. **Chat area without AI set up.** It no longer stretches to fill the window.
 94. **Archive count.** The label reads "1 note" instead of "1 notes".
 95. **Note colour swatches.** They have proper names, tooltips and a selected state.
 96. **Notes board corner buttons.** They have 44px tap areas on touch screens.
@@ -125,8 +115,7 @@ Most fixes that aren't part of one feature live in `src/css/104-polish-*.css` (o
 109. **Search placeholder on phone.** It is shorter and no longer cut off.
 110. **"Clear Search".** It no longer wraps on phone.
 
-## Settings, Style Shop, navigation, first run, email pages (30)
-111. **Settings category icons in dark mode.** Unselected icons are visible.
+## Settings, Style Shop, navigation, first run, email pages (26)
 112. **On/off settings.** They show a real switch instead of a "go to" arrow.
 113. **Settings row emoji.** Three rows that had no emoji now have one.
 114. **Autopilot settings.** Their labels are in Title Case.
@@ -135,17 +124,14 @@ Most fixes that aren't part of one feature live in `src/css/104-polish-*.css` (o
 117. **Two-choice rows on phone.** Rows like Light or Dark wrap, with equal-size buttons.
 118. **Long sheet titles.** They shrink to fit on one line, and fit again when you switch section.
 119. **Restore-backup times.** They no longer break mid-time.
-120. **Pro price cards.** They line up at the top.
-121. **Red confirm buttons in dark mode.** Their text is readable.
+120. **Pro price cards.** They line up at the top. The Quarterly card no longer says "Renews every 3 months" (its "/ 3 months" price and the store terms say so).
 122. **Sign-in legal links.** Terms and Privacy flow as normal text.
 123. **Start a New Term checkbox.** Its label is "Save Final Grades to Past Terms", with the hint on its own line.
-124. **Phone tab bar.** It is no longer see-through.
 125. **Style Shop header on phone.** It is less crowded.
-126. **"Your Look Now" tiles on phone.** They form an even two-column grid.
+126. **"Your Look Now" tiles on phone.** They form an even two-column grid, with room between the words and each tile's right edge.
 127. **PRO tags on Build Your Look tiles.** They are no longer clipped at the corner.
 128. **Settings search.** The selected tab fades when it has no matches.
 129. **Settings search results on phone.** Section titles no longer run into the result above.
-130. **Mascot bubble on phone.** It moves aside instead of covering the Add button.
 131. **Focus ring on the side nav.** It is visible against the navy background.
 132. **Focus ring on coloured title bands.** It is visible there too.
 133. **"How long did it take?" bar in dark mode.** It used colour names that don't exist, so it was a white box with unreadable buttons. It now uses the real theme colours.
@@ -156,6 +142,24 @@ Most fixes that aren't part of one feature live in `src/css/104-polish-*.css` (o
 138. **Reauthentication email.** The big gap above its footnote is gone.
 139. **change-email.html.** Long email addresses wrap.
 140. **Dismiss buttons.** Their screen-reader labels say "Not Now" in Offers, Exam Prep, Do This Next and Autopilot.
+
+## Rejected in review and undone (14)
+These were in the first version of the branch. They were turned down in the before/after review and their code was taken back out.
+
+- 28. **Timeline month names.** A month name that didn't fit at the edge was clipped ("nber 2026"). It now hides instead.
+- 29. **Timeline, dates scrolled off screen.** A task whose date was off screen showed a half marker and a clipped label under its "← Nov 27" pointer. Only the pointer shows now.
+- 30. **Timeline, past-due pointers.** They are red, like the markers they stand in for.
+- 31. **Timeline, left edge.** Markers there are either drawn whole or replaced by a pointer, never cut in half.
+- 32. **Timeline, today's line.** The red line no longer shows through the date label beside it.
+- 45. **Grade precision.** Every grade shows at most one decimal (71.96% → 71.9%). Near a letter cutoff it rounds down, so the number still matches its letter.
+- 48. **Coach / Print / Options buttons.** They now line up with the tabs beside them.
+- 89. **Companion page bubble.** The mascot's bubble sits beside its face instead of over its name and bio.
+- 90. **Companion chat box.** The check-in no longer covers it.
+- 93. **Chat area without AI set up.** It no longer stretches to fill the window.
+- 111. **Settings category icons in dark mode.** Unselected icons are visible.
+- 121. **Red confirm buttons in dark mode.** Their text is readable.
+- 124. **Phone tab bar.** It is no longer see-through.
+- 130. **Mascot bubble on phone.** It moves aside instead of covering the Add button.
 
 ## Open questions
 - **Overlaps on desktop after loading.** For up to a minute after the app opens, the mascot's greeting bubble and the "How much is left?" bar sit over plan rows. Fixing this needs a design decision on where they should go.

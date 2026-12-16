@@ -1,12 +1,5 @@
 /* UI polish pass, notes-companion: layout, spacing and contrast fixes found in the December 2026 review */
 
-/* Companion chat: a check-in ("How much of … is left?") sat right on the message box, so you couldn't type until it went.
-   On the chat it floats just above the box and its fine print instead */
-body[data-view="companion"]:has(.cpt-pane.cpt-chat .cpt-form) .acc-chip{bottom:calc(108px + env(safe-area-inset-bottom,0px))}
-@media (max-width:979px){
-  body[data-view="companion"]:has(.cpt-pane.cpt-chat .cpt-form) .acc-chip{bottom:calc(var(--sb-snack-b,90px) + 118px)}
-}
-
 /* Companion header: "Work in Progress" was loose capitals floating in the colour band; it reads as a status badge now (a
    frosted pill with a dot), and its tooltip says what it means */
 .cpt3-wip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 9px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.34);color:#fff;font:800 .66rem/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;cursor:help}
@@ -18,11 +11,6 @@ body[data-view="companion"]:has(.cpt-pane.cpt-chat .cpt-form) .acc-chip{bottom:c
 .cpt-side-none svg{width:44px;height:44px;padding:9px;box-sizing:border-box;border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);margin-bottom:4px}
 .cpt-side-none b{font:700 .95rem var(--display);color:var(--ink)}
 .cpt-side-none .mini{margin:0;max-width:220px;line-height:1.45}
-
-/* Chat that can't start yet (AI isn't set up, so the box is off): the log held only the greeting above a tall blank area,
-   with the box pushed to the bottom of the screen. Until there's a chat to show it's only as tall as the greeting */
-.cpt-main:has(> .cpt-gate) > .cpt-log:has(> .cpt-empty:only-child){height:auto!important;min-height:0!important}
-.cpt-main:has(> .cpt-gate) > .cpt-log > .cpt-empty:only-child{min-height:0}
 
 /* Touch screens: the board's round Archive, Trash and Expand buttons (36px) and the whiteboard's corner pill (28-30px) were
    smaller than a fingertip. Each gets an invisible 44px tap area and keeps its look (as the notes zoom buttons already do) */

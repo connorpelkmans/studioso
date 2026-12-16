@@ -6002,12 +6002,6 @@ html.cp-grabbing,html.cp-grabbing *{cursor:grabbing!important;user-select:none!i
 .cp-bubble::after{content:"";position:absolute;left:var(--tx,50%);bottom:-6px;width:12px;height:12px;margin-left:-6px;background:inherit;transform:rotate(45deg);border-radius:0 0 3px 0;box-shadow:1.5px 1.5px 0 0 color-mix(in srgb,var(--cp-wear,var(--accent)) 35%,var(--line))}
 .cp-bubble.below{transform-origin:var(--tx,50%) 0}
 .cp-bubble.below::after{bottom:auto;top:-6px;border-radius:3px 0 0 0;box-shadow:-1.5px -1.5px 0 0 color-mix(in srgb,var(--cp-wear,var(--accent)) 35%,var(--line))}
-/* beside the face (the Companion page's circle): the tail points sideways at it */
-.cp-bubble:is(.side-r,.side-l)::after{left:auto;bottom:auto;top:var(--ty,50%);margin:-6px 0 0}
-.cp-bubble.side-r{transform-origin:0 var(--ty,50%)}
-.cp-bubble.side-r::after{left:-6px;border-radius:0 0 0 3px;box-shadow:-1.5px 1.5px 0 0 color-mix(in srgb,var(--cp-wear,var(--accent)) 35%,var(--line))}
-.cp-bubble.side-l{transform-origin:100% var(--ty,50%)}
-.cp-bubble.side-l::after{right:-6px;border-radius:0 3px 0 0;box-shadow:1.5px -1.5px 0 0 color-mix(in srgb,var(--cp-wear,var(--accent)) 35%,var(--line))}
 .cp-bubble.on{opacity:1;transform:none}
 span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height:1.45em;min-width:1.45em;vertical-align:-.38em;flex:none;margin:0 .12em 0 0;line-height:0;color:inherit}
 .cp-ai-face>svg.cp-svg{position:absolute;inset:0;width:100%!important;height:100%!important;overflow:visible;display:block;filter:drop-shadow(0 1px 1.5px rgba(30,20,50,.18))}
@@ -14423,19 +14417,19 @@ html.board-max .feel-scrim,body.desk.fs .feel-scrim{display:none}
 }
 
 /* "How much of … is left?" on phones: it stood about 190px tall (a two-line question, a sub-line and a 2x2 grid of answers),
-   covering a third of every page for a minute. Now it's one question line and one row of four short answers ("Almost",
-   "Half", "More", "Barely", each with its time), about 100px. The full answer names stay for screen readers. */
+   covering a third of every page for a minute. Now it's one question line and a tight 2x2 grid of the full answers
+   ("Almost Done", "About Half", ...), each with its time on the same line. */
 @media (max-width:639px){
   .acc-chip[data-kind="left"]{padding:8px 4px 10px 14px;row-gap:6px}
   .acc-chip[data-kind="left"] .acc-q{display:flex;align-items:baseline;white-space:nowrap;font-size:.88rem;line-height:1.3}
   .acc-chip[data-kind="left"] .acc-q .acc-t{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .acc-chip[data-kind="left"] .acc-sub{display:none}
   .acc-chip[data-kind="left"] .acc-x{min-height:40px;margin:-8px -2px -8px auto}
-  .acc-chip[data-kind="left"] .acc-left{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding-right:10px}
-  .acc-chip[data-kind="left"] .acc-left .acc-opt:not(.link){min-height:44px;padding:5px 4px;justify-items:center;text-align:center;border-radius:12px;font-weight:700}
-  .acc-chip[data-kind="left"] .acc-left .acc-l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .acc-chip[data-kind="left"] .acc-left .acc-s{display:block;font-size:.84rem}
-  .acc-chip[data-kind="left"] .acc-left .acc-tm{font-size:.72rem}
+  .acc-chip[data-kind="left"] .acc-left{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-right:10px}
+  .acc-chip[data-kind="left"] .acc-left .acc-opt:not(.link){display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:42px;padding:6px 10px 6px 12px;text-align:left;border-radius:12px;font-weight:700}
+  .acc-chip[data-kind="left"] .acc-left .acc-l{display:block;min-width:0;font-size:.84rem;line-height:1.2;white-space:normal}
+  .acc-chip[data-kind="left"] .acc-left .acc-s{display:none}
+  .acc-chip[data-kind="left"] .acc-left .acc-tm{flex:none;font-size:.74rem}
   .acc-chip[data-kind="left"] .acc-left .acc-opt.link{min-height:32px;padding:2px 4px}
 }
 
@@ -14533,17 +14527,6 @@ html.board-max .feel-scrim,body.desk.fs .feel-scrim{display:none}
 @media (min-width:601px){.plan-foot > .pf-toggles{column-gap:14px}.plan-foot:has(> .pf-toggles){column-gap:14px}}
 /* Polish pass: Calendar + Courses tabs. Loaded last so these win cascade ties. */
 
-/* ---- Due Dates timeline ---- */
-/* A row whose due date is scrolled off shows only the "← Nov 27" pointer, not a half marker and a clipped label under it */
-.tl-row.tl-off > .tl-track > :is(.tl-ic,.tl-dl){visibility:hidden}
-/* A month with too little of itself on screen to fit its name fades the name out instead of clipping it */
-.tl-m .tl-mt{transition:opacity .15s}
-.tl-m.tl-m-tight .tl-mt{opacity:0}
-.tl-edge.late{color:var(--late-ink,var(--late));border-color:color-mix(in srgb,var(--late) 45%,var(--line));background:color-mix(in srgb,var(--late) 10%,var(--surface))}
-.tl-edge.late:hover{background:color-mix(in srgb,var(--late) 18%,var(--surface))}
-/* A date label that sits across today's red line gets a solid backing, so the line doesn't show between "Dec" and "14" */
-.tl-track > .tl-dl.on-today{background:var(--surface);padding:2px 4px;margin-left:-4px;border-radius:6px}
-
 /* ---- Due Dates month grid (wide screens) ---- */
 /* Event chips use the same height, radius, font size and spacing as the task chips above them, so a day reads as one list */
 @media (min-width:900px){
@@ -14560,10 +14543,6 @@ html.board-max .feel-scrim,body.desk.fs .feel-scrim{display:none}
 }
 
 /* ---- Courses tab ---- */
-/* Coach / Print / Options sit centred on the Courses · Grades · Writing Studio · Files switch (46px tall), not 5px low with only their bottoms lined up */
-@media (min-width:640px){
-  body:is([data-view=courses],[data-view=files]) #view > .pg-rwrap:not(.pg-below) > .pg-right{bottom:calc(100% + 16px + 23px);transform:translateY(50%);align-items:center}
-}
 @media (max-width:600px){
   /* Grades rows: the marks toggle and grade settings buttons were 34px, under the 40px a thumb needs */
   .gp-hero .gp-course > .icon-btn{width:40px;height:40px;min-width:40px;min-height:40px;top:6px}
@@ -14694,13 +14673,6 @@ html.board-max .feel-scrim,body.desk.fs .feel-scrim{display:none}
 .sheet-foot #trEmpty > .btn.small[data-em="ask"]{padding:10px 16px;font-size:1rem;min-height:44px}
 /* UI polish pass, notes-companion: layout, spacing and contrast fixes found in the December 2026 review */
 
-/* Companion chat: a check-in ("How much of … is left?") sat right on the message box, so you couldn't type until it went.
-   On the chat it floats just above the box and its fine print instead */
-body[data-view="companion"]:has(.cpt-pane.cpt-chat .cpt-form) .acc-chip{bottom:calc(108px + env(safe-area-inset-bottom,0px))}
-@media (max-width:979px){
-  body[data-view="companion"]:has(.cpt-pane.cpt-chat .cpt-form) .acc-chip{bottom:calc(var(--sb-snack-b,90px) + 118px)}
-}
-
 /* Companion header: "Work in Progress" was loose capitals floating in the colour band; it reads as a status badge now (a
    frosted pill with a dot), and its tooltip says what it means */
 .cpt3-wip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 9px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.34);color:#fff;font:800 .66rem/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;cursor:help}
@@ -14712,11 +14684,6 @@ body[data-view="companion"]:has(.cpt-pane.cpt-chat .cpt-form) .acc-chip{bottom:c
 .cpt-side-none svg{width:44px;height:44px;padding:9px;box-sizing:border-box;border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);margin-bottom:4px}
 .cpt-side-none b{font:700 .95rem var(--display);color:var(--ink)}
 .cpt-side-none .mini{margin:0;max-width:220px;line-height:1.45}
-
-/* Chat that can't start yet (AI isn't set up, so the box is off): the log held only the greeting above a tall blank area,
-   with the box pushed to the bottom of the screen. Until there's a chat to show it's only as tall as the greeting */
-.cpt-main:has(> .cpt-gate) > .cpt-log:has(> .cpt-empty:only-child){height:auto!important;min-height:0!important}
-.cpt-main:has(> .cpt-gate) > .cpt-log > .cpt-empty:only-child{min-height:0}
 
 /* Touch screens: the board's round Archive, Trash and Expand buttons (36px) and the whiteboard's corner pill (28-30px) were
    smaller than a fingertip. Each gets an invisible 44px tap area and keeps its look (as the notes zoom buttons already do) */
@@ -14774,12 +14741,6 @@ body[data-view="companion"]:has(.cpt-pane.cpt-chat .cpt-form) .acc-chip{bottom:c
 .search-note > .link-btn{flex:none;white-space:nowrap}
 /* UI polish pass, settings-global: layout, spacing and contrast fixes found in the December 2026 review */
 
-/* Settings, dark: the slate (Data and Backups) and brown (Help and About) category colours sat on a dark tile at about 1.5:1, so
-   their icons all but vanished in the list. Unselected icons are drawn in a lighter mix of their colour; the picked one keeps its
-   solid tile. */
-[data-theme=dark] .us-cat:not([aria-selected="true"]) .us-ic{color:color-mix(in srgb,var(--uc,var(--accent)) 55%,#fff)!important;background:color-mix(in srgb,var(--uc,var(--accent)) 24%,var(--surface))!important}
-[data-theme=dark] :is(.us-cat[data-us="data"],#usPane-data){--uc:#64748B}
-
 /* Settings rows that are an on/off switch (Share Anonymous Usage Totals, Send Anonymous Crash Reports) showed a chevron, as if they
    opened a page. They get the same switch as their neighbours, drawn from aria-checked (the row itself stays the button). */
 .us-pane .menu-list.us-group > button[role="switch"][data-act]::after{width:42px;height:26px;margin-inline-start:12px;border:0;border-radius:999px;transform:none;background:radial-gradient(circle at 13px 50%,#fff 0 9px,rgba(0,0,0,.16) 9.5px 10.5px,transparent 11px),color-mix(in srgb,var(--ink) 26%,var(--surface))}
@@ -14807,9 +14768,6 @@ html[dir="rtl"] .us-pane .menu-list.us-group > button[role="switch"][data-act]::
    Yearly's. Each card's lines start at the top. */
 .plan-price{align-content:start}
 
-/* Clear All Data and other red confirm buttons: white on dark mode's light red was 2.6:1; dark ink reads at over 7:1 */
-[data-theme=dark]{--on-late:#2A0905}
-
 /* Sign-in's "By continuing you agree to the Terms of Service and the Privacy Policy": the phone tap padding on its two inline
    links pushed the lines of that small sentence far apart */
 .legal-line{line-height:1.6}
@@ -14820,12 +14778,6 @@ html[dir="rtl"] .us-pane .menu-list.us-group > button[role="switch"][data-act]::
 .mi-check.nt-hist > input{margin-top:2px}
 .mi-check.nt-hist .mini{display:block;font-weight:400;color:var(--muted)}
 
-@media (max-width:979px){
-  /* Phone tab bar: the bar was 94% opaque, so the cards scrolling under it ("Did you take Final Exam?", Mark Done) showed through
-     its labels. It is solid unless a photo background (glass look) is on, which is the one place see-through is wanted. */
-  html:not(.ph-glass) nav.tabs::before{opacity:1}
-}
-
 @media (max-width:600px){
   /* Style Shop on a phone: the line under the title ran to two lines and pushed the shop down; its tabs already say the same */
   .ui-shop > .sheet-head.shop-band > .shop-sub{display:none}
@@ -14834,7 +14786,10 @@ html[dir="rtl"] .us-pane .menu-list.us-group > button[role="switch"][data-act]::
   .sbh-now-l{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex-basis:100%}
   .sbh-now-l > .sbh-now-i{min-width:0}
   .sbh-now-l > .sbh-now-i > span{min-width:0}
-  .sbh-now-l > .sbh-now-i{gap:6px;padding-inline-end:6px}
+  /* and the words keep clear of the tile's right edge ("COMPANION" ran up against it): a slimmer picture, tighter caps, room on the right */
+  .sbh-now-l > .sbh-now-i{gap:8px;padding-inline-end:12px}
+  .sbh-now-l > .sbh-now-i .sbh-pic{width:46px;height:40px}
+  .sbh-now-l > .sbh-now-i em{letter-spacing:.02em;overflow-wrap:anywhere}
 }
 
 /* Settings search: the section you were on (Account) kept its white "picked" card while the results were somewhere else, so it

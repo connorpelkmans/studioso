@@ -1,11 +1,5 @@
 /* UI polish pass, settings-global: layout, spacing and contrast fixes found in the December 2026 review */
 
-/* Settings, dark: the slate (Data and Backups) and brown (Help and About) category colours sat on a dark tile at about 1.5:1, so
-   their icons all but vanished in the list. Unselected icons are drawn in a lighter mix of their colour; the picked one keeps its
-   solid tile. */
-[data-theme=dark] .us-cat:not([aria-selected="true"]) .us-ic{color:color-mix(in srgb,var(--uc,var(--accent)) 55%,#fff)!important;background:color-mix(in srgb,var(--uc,var(--accent)) 24%,var(--surface))!important}
-[data-theme=dark] :is(.us-cat[data-us="data"],#usPane-data){--uc:#64748B}
-
 /* Settings rows that are an on/off switch (Share Anonymous Usage Totals, Send Anonymous Crash Reports) showed a chevron, as if they
    opened a page. They get the same switch as their neighbours, drawn from aria-checked (the row itself stays the button). */
 .us-pane .menu-list.us-group > button[role="switch"][data-act]::after{width:42px;height:26px;margin-inline-start:12px;border:0;border-radius:999px;transform:none;background:radial-gradient(circle at 13px 50%,#fff 0 9px,rgba(0,0,0,.16) 9.5px 10.5px,transparent 11px),color-mix(in srgb,var(--ink) 26%,var(--surface))}
@@ -33,9 +27,6 @@ html[dir="rtl"] .us-pane .menu-list.us-group > button[role="switch"][data-act]::
    Yearly's. Each card's lines start at the top. */
 .plan-price{align-content:start}
 
-/* Clear All Data and other red confirm buttons: white on dark mode's light red was 2.6:1; dark ink reads at over 7:1 */
-[data-theme=dark]{--on-late:#2A0905}
-
 /* Sign-in's "By continuing you agree to the Terms of Service and the Privacy Policy": the phone tap padding on its two inline
    links pushed the lines of that small sentence far apart */
 .legal-line{line-height:1.6}
@@ -46,12 +37,6 @@ html[dir="rtl"] .us-pane .menu-list.us-group > button[role="switch"][data-act]::
 .mi-check.nt-hist > input{margin-top:2px}
 .mi-check.nt-hist .mini{display:block;font-weight:400;color:var(--muted)}
 
-@media (max-width:979px){
-  /* Phone tab bar: the bar was 94% opaque, so the cards scrolling under it ("Did you take Final Exam?", Mark Done) showed through
-     its labels. It is solid unless a photo background (glass look) is on, which is the one place see-through is wanted. */
-  html:not(.ph-glass) nav.tabs::before{opacity:1}
-}
-
 @media (max-width:600px){
   /* Style Shop on a phone: the line under the title ran to two lines and pushed the shop down; its tabs already say the same */
   .ui-shop > .sheet-head.shop-band > .shop-sub{display:none}
@@ -60,7 +45,10 @@ html[dir="rtl"] .us-pane .menu-list.us-group > button[role="switch"][data-act]::
   .sbh-now-l{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex-basis:100%}
   .sbh-now-l > .sbh-now-i{min-width:0}
   .sbh-now-l > .sbh-now-i > span{min-width:0}
-  .sbh-now-l > .sbh-now-i{gap:6px;padding-inline-end:6px}
+  /* and the words keep clear of the tile's right edge ("COMPANION" ran up against it): a slimmer picture, tighter caps, room on the right */
+  .sbh-now-l > .sbh-now-i{gap:8px;padding-inline-end:12px}
+  .sbh-now-l > .sbh-now-i .sbh-pic{width:46px;height:40px}
+  .sbh-now-l > .sbh-now-i em{letter-spacing:.02em;overflow-wrap:anywhere}
 }
 
 /* Settings search: the section you were on (Account) kept its white "picked" card while the results were somewhere else, so it

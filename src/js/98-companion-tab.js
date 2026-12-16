@@ -3199,10 +3199,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
   function cptFit(){
     const log = document.querySelector("#view .cpt-pane.cpt-chat .cpt-log"), pn = log && log.closest(".cpt-pane");
     if (!log) return;
-    // ...except while chat can't start (AI not set up) and there's only the greeting: a window-tall blank log just pushed the
-    // box off to the bottom, so it stays as tall as the greeting (104-polish-notes-companion.css)
-    const idle = !!log.parentElement.querySelector(":scope > .cpt-gate") && log.children.length === 1 && !!log.querySelector(":scope > .cpt-empty");
-    if (idle || innerWidth < 980 || document.documentElement.classList.contains("ph-lock")) { log.style.removeProperty("height"); log.style.removeProperty("max-height"); return; }
+    if (innerWidth < 980 || document.documentElement.classList.contains("ph-lock")) { log.style.removeProperty("height"); log.style.removeProperty("max-height"); return; }
     const cur = log.getBoundingClientRect().height, bottom = pn.getBoundingClientRect().bottom + scrollY;
     const h = Math.max(260, Math.round(cur + (innerHeight - 24 - bottom)));
     if (Math.abs(h - cur) < 2) return;

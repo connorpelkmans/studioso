@@ -218,8 +218,8 @@ const QZ_GROUP_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 // New quizzes (no qz.order yet) come first, newest first, then the ones you've put in order
 const quizzesAll = archived => { const out = []; decksArr().forEach(d => (d.aiQuizzes || []).forEach(qz => { if (qz && qz.questions && qz.questions.length && !!qz.archived === !!archived) out.push({d, qz}); })); return out.sort((a, b) => (hasOrd(a.qz) - hasOrd(b.qz)) || byOrd(a.qz, b.qz) || (b.qz.created || 0) - (a.qz.created || 0)); };
 const qzFind = ref => { const [did, qid] = String(ref || "").split(":"), d = state.decks[did], qz = d && (d.aiQuizzes || []).find(x => x.id === qid); return qz ? {d, qz} : null; };
-// Archive buttons show a storage box, as the Archived Decks list does: the folder the notes use read as "Move to Folder" on a deck
-const FC_ARCH = n => `<svg viewBox="0 0 24 24" width="${n}" height="${n}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>`;
+// Archive buttons show the app's archive box (ARCHIVE, 01-notes.js), the same on every page
+const FC_ARCH = n => ARCHIVE.replace('width="26" height="26"', `width="${n}" height="${n}"`).replace('stroke-width="1.8"', 'stroke-width="2"');
 const qzArchBtn = () => { const n = quizzesAll(true).length; return `<button class="btn small trash-btn fc-arch-btn" data-act="qz-arch-open" aria-label="Archived Quizzes${n ? ` (${n})` : ""}" title="Archived Quizzes${n ? ` (${n})` : ""}">${FC_ARCH(16)}${n ? `<span>${n}</span>` : ""}</button>`; };
 function qzSetArchived(ref, on){
   const f = qzFind(ref); if (!f) return;

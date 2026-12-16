@@ -23,19 +23,19 @@
 }
 
 /* "How much of … is left?" on phones: it stood about 190px tall (a two-line question, a sub-line and a 2x2 grid of answers),
-   covering a third of every page for a minute. Now it's one question line and one row of four short answers ("Almost",
-   "Half", "More", "Barely", each with its time), about 100px. The full answer names stay for screen readers. */
+   covering a third of every page for a minute. Now it's one question line and a tight 2x2 grid of the full answers
+   ("Almost Done", "About Half", ...), each with its time on the same line. */
 @media (max-width:639px){
   .acc-chip[data-kind="left"]{padding:8px 4px 10px 14px;row-gap:6px}
   .acc-chip[data-kind="left"] .acc-q{display:flex;align-items:baseline;white-space:nowrap;font-size:.88rem;line-height:1.3}
   .acc-chip[data-kind="left"] .acc-q .acc-t{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .acc-chip[data-kind="left"] .acc-sub{display:none}
   .acc-chip[data-kind="left"] .acc-x{min-height:40px;margin:-8px -2px -8px auto}
-  .acc-chip[data-kind="left"] .acc-left{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding-right:10px}
-  .acc-chip[data-kind="left"] .acc-left .acc-opt:not(.link){min-height:44px;padding:5px 4px;justify-items:center;text-align:center;border-radius:12px;font-weight:700}
-  .acc-chip[data-kind="left"] .acc-left .acc-l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  .acc-chip[data-kind="left"] .acc-left .acc-s{display:block;font-size:.84rem}
-  .acc-chip[data-kind="left"] .acc-left .acc-tm{font-size:.72rem}
+  .acc-chip[data-kind="left"] .acc-left{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-right:10px}
+  .acc-chip[data-kind="left"] .acc-left .acc-opt:not(.link){display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:42px;padding:6px 10px 6px 12px;text-align:left;border-radius:12px;font-weight:700}
+  .acc-chip[data-kind="left"] .acc-left .acc-l{display:block;min-width:0;font-size:.84rem;line-height:1.2;white-space:normal}
+  .acc-chip[data-kind="left"] .acc-left .acc-s{display:none}
+  .acc-chip[data-kind="left"] .acc-left .acc-tm{flex:none;font-size:.74rem}
   .acc-chip[data-kind="left"] .acc-left .acc-opt.link{min-height:32px;padding:2px 4px}
 }
 

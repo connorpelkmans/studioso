@@ -1,16 +1,5 @@
 /* Polish pass: Calendar + Courses tabs. Loaded last so these win cascade ties. */
 
-/* ---- Due Dates timeline ---- */
-/* A row whose due date is scrolled off shows only the "← Nov 27" pointer, not a half marker and a clipped label under it */
-.tl-row.tl-off > .tl-track > :is(.tl-ic,.tl-dl){visibility:hidden}
-/* A month with too little of itself on screen to fit its name fades the name out instead of clipping it */
-.tl-m .tl-mt{transition:opacity .15s}
-.tl-m.tl-m-tight .tl-mt{opacity:0}
-.tl-edge.late{color:var(--late-ink,var(--late));border-color:color-mix(in srgb,var(--late) 45%,var(--line));background:color-mix(in srgb,var(--late) 10%,var(--surface))}
-.tl-edge.late:hover{background:color-mix(in srgb,var(--late) 18%,var(--surface))}
-/* A date label that sits across today's red line gets a solid backing, so the line doesn't show between "Dec" and "14" */
-.tl-track > .tl-dl.on-today{background:var(--surface);padding:2px 4px;margin-left:-4px;border-radius:6px}
-
 /* ---- Due Dates month grid (wide screens) ---- */
 /* Event chips use the same height, radius, font size and spacing as the task chips above them, so a day reads as one list */
 @media (min-width:900px){
@@ -27,10 +16,6 @@
 }
 
 /* ---- Courses tab ---- */
-/* Coach / Print / Options sit centred on the Courses · Grades · Writing Studio · Files switch (46px tall), not 5px low with only their bottoms lined up */
-@media (min-width:640px){
-  body:is([data-view=courses],[data-view=files]) #view > .pg-rwrap:not(.pg-below) > .pg-right{bottom:calc(100% + 16px + 23px);transform:translateY(50%);align-items:center}
-}
 @media (max-width:600px){
   /* Grades rows: the marks toggle and grade settings buttons were 34px, under the 40px a thumb needs */
   .gp-hero .gp-course > .icon-btn{width:40px;height:40px;min-width:40px;min-height:40px;top:6px}
