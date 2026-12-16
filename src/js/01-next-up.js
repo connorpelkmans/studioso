@@ -349,7 +349,7 @@ function askTimeTaken(id){
   clearTimeout(bar._t);
   const lbl = m => m < 60 ? `${m}m` : m === 240 ? "4h+" : `${m / 60}h`;
   bar.setAttribute("aria-label", "How long it took");
-  bar.innerHTML = `<span class="ta-q">About how long did <b>${esc(t.title)}</b> take?</span><span class="ta-opts">${TIME_OPTS.map(m => `<button type="button" class="btn small" data-ta="${m}">${lbl(m)}</button>`).join("")}</span><button type="button" class="ta-x" data-ta="x" aria-label="Not now">\u00D7</button>`;
+  bar.innerHTML = `<span class="ta-q">About how long did <b>${esc(t.title)}</b> take?</span><span class="ta-opts">${TIME_OPTS.map(m => `<button type="button" class="btn small" data-ta="${m}">${lbl(m)}</button>`).join("")}</span><button type="button" class="ta-x" data-ta="x" aria-label="Not Now">\u00D7</button>`;
   bar.dataset.id = id; bar.hidden = false;
   bar.onclick = e => {
     const b = e.target.closest("[data-ta]"); if (!b) return;
@@ -575,15 +575,17 @@ hook("focus-state", () => { const sig = (pomo.running || pomo.left > 0) ? pomo.t
 function nextUpHtml(F, pre){
   const n = arguments.length > 1 ? pre : nextUp(F); if (!n) return "";
   const t0 = n.x.t, t = n.xs && t0.xs ? state.tasks[t0.xs.id] || t0 : t0, c = courseOf(t.courseId);
+  // on the exam's own day there are no days before it left to spread prep over: Plan My Prep would only say so in a toast
+  const examDay = n.study && t.due && t.due <= todayISO();
   if (n.study) return `<div class="next-up nu-nochk${nuOpenCls()}" style="--c:${esc(colorOf(t.courseId))}">
     <div class="nu-top"><span class="nu-label">Do This Next</span>${n.xs && n.x.alloc > 0 ? `<span class="nu-alloc" title="Suggested study time today">${fmtHM(n.x.alloc)}<span class="nu-td"> today</span></span>` : ""}</div>
     <div class="nu-row">
       <div class="nu-body">
         <button class="nu-title" data-act="edit-task" data-id="${esc(t.id)}"><span class="nu-tt">Study for ${esc(t.title)}</span>${c ? ` <span class="tag nu-ctag">${esc(courseLabel(c))}</span>` : ""}</button>${nuMeta(c)}
         <span class="nu-why">${n.why.map(r => r.length <= 28 ? `<span class="nu-chip${/tomorrow/.test(r) ? " soon" : ""}">${esc(r)}</span>` : `<span class="nu-note">${esc(r)}</span>`).join('<span class="nu-sep" aria-hidden="true"> · </span>')}</span>
-        <span class="nu-step">${n.x.cramEve ? "The day before, and you're behind: test yourself on what's most likely to come up (practice questions or flashcards), not rereading. Then stop in time to sleep." : n.x.dl === 1 || n.x.lightEve ? "The day before: light review only. Skim your summary or a few flashcards, then stop early and sleep." : n.hasPlan ? "Test yourself on your weakest topics: flashcards or practice questions, not rereading." : "Test yourself (flashcards or practice questions), or let Plan My Prep spread short sessions over the days before it."}</span>
+        <span class="nu-step">${n.x.cramEve ? "The day before, and you're behind: test yourself on what's most likely to come up (practice questions or flashcards), not rereading. Then stop in time to sleep." : n.x.dl === 1 || n.x.lightEve ? "The day before: light review only. Skim your summary or a few flashcards, then stop early and sleep." : n.hasPlan || examDay ? "Test yourself on your weakest topics: flashcards or practice questions, not rereading." : "Test yourself (flashcards or practice questions), or let Plan My Prep spread short sessions over the days before it."}</span>
       </div>
-      <div class="nu-acts">${nuFocusBtn(t, n.mins, `Study for ${n.mins}m`, true)}${t.courseId && deckListArr().some(x => x.courseId === t.courseId && x.cards.some(c => !c.draft)) ? `<button class="btn small" data-act="fc-study-course" data-course="${esc(t.courseId)}">${FC_ICON}Test Yourself</button>` : ""}${n.hasPlan ? "" : `<button class="btn small" data-act="exam-plan" data-id="${esc(t.id)}">Plan My Prep</button>`}${nuBackBtn()}</div>
+      <div class="nu-acts">${nuFocusBtn(t, n.mins, `Study for ${n.mins}m`, true)}${t.courseId && deckListArr().some(x => x.courseId === t.courseId && x.cards.some(c => !c.draft)) ? `<button class="btn small" data-act="fc-study-course" data-course="${esc(t.courseId)}">${FC_ICON}Test Yourself</button>` : ""}${n.hasPlan || examDay ? "" : `<button class="btn small" data-act="exam-plan" data-id="${esc(t.id)}">Plan My Prep</button>`}${nuBackBtn()}</div>
     </div>
   </div>`;
   return `<div class="next-up${nuOpenCls()}" style="--c:${esc(colorOf(t.courseId))}">
@@ -593,7 +595,7 @@ function nextUpHtml(F, pre){
       <div class="nu-body">
         <button class="nu-title" ${gtOpenAttrs(t)}><span class="nu-tt">${esc(t.title)}</span>${t.gt ? ` <span class="tag gt-chip">${esc(t.gt.name)}</span>` : ""}${c ? ` <span class="tag nu-ctag">${esc(courseLabel(c))}</span>` : ""}${MILESTONE(t.type) ? ` <span class="tag rx-tag nu-rx-in" title="${esc(remoteOf(t).why || "Can be taken from home")}">${NU_HOME}Take-home</span>` : ""}</button>${nuMeta(c, MILESTONE(t.type) ? `<span class="tag rx-tag nu-rx-out" title="${esc(remoteOf(t).why || "Can be taken from home")}">${NU_HOME}Take-home</span>` : "")}
         <span class="nu-why">${n.why.map(r => r.length <= 28 ? `<span class="nu-chip${/^Overdue/.test(r) ? " late" : /^Due (today|at)/.test(r) ? " soon" : ""}">${esc(r)}</span>` : `<span class="nu-note">${esc(r)}</span>`).join('<span class="nu-sep" aria-hidden="true"> · </span>')}${(sl => sl && sl.length ? `<span class="nu-chip nu-slot" title="${esc(availSlotText(sl))} in your free time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${sl.map(x => esc(availMin(x.s))).join(" · ")}<span class="pt-sr"> in your free time</span></span>` : "")(F.slotsBy ? F.slotsBy[t.id] : null)}</span>
-        ${n.step ? `<span class="nu-step">Next step: ${esc(n.step.text)}</span>` : ""}${(w => w ? `<span class="nu-ws">${w}</span>` : "")(window.SBWRITE ? SBWRITE.chip(t, {stage: true}) : "")}${window.SBSMART && SBSMART.chipHtml ? SBSMART.chipHtml(t) : ""}
+        ${n.step ? `<span class="nu-step">Next step: ${esc(n.step.text)}</span>` : ""}${(w => w ? `<span class="nu-ws">${w}</span>` : "")(window.SBWRITE ? SBWRITE.chip(t, {stage: true}) : "")}${window.SBSMART && SBSMART.chipHtml ? SBSMART.chipHtml(t) : ""}${window.SBLEDGER ? SBLEDGER.stuckHtml(t0) : ""}
       </div>
       ${lmsGoBtn(t)}
       <div class="nu-acts">${(rb => rb ? rb + nuFocusBtn(t, n.mins, `Start a ${n.mins}m Focus`).replace('class="btn primary small"', 'class="btn small"') : nuFocusBtn(t, n.mins, `Start a ${n.mins}m Focus`))((window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "row") : "") || (window.SBPRESENT && SBPRESENT.rowBtn ? SBPRESENT.rowBtn(t) : ""))}${window.SBPREP ? SBPREP.matBtn(t) : ""}${window.SBMOMENT ? SBMOMENT.rowBtn(t) : ""}${t.type === "Study" && (t.studyDecks || []).length && !t.matKind ? `<button class="btn small" data-act="fc-study-plan" data-id="${esc(t.id)}">Study Cards</button>` : ""}${t.gt ? "" : `<button class="btn small" data-act="log-time" data-id="${esc(t.id)}" title="Type in time you worked on this">Log Time</button><button class="btn small" data-act="nu-enough" data-id="${esc(t.id)}" title="You have done enough on this today, so move on. It stays on your list.">Enough for Today</button>`}${nuBackBtn()}</div>

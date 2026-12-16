@@ -137,7 +137,8 @@ const DOC = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     ok(await page.evaluate(() => window.__sbProStudy.reader().cur) === 1, "and goes to them");
 
     /* Read aloud */
-    await page.click("#pdeSayBtn"); await page.waitForFunction(() => window.__said.some(t => /shrink/.test(t)), null, {timeout: 8000});
+    // Read Aloud asks what to read: from the page on screen to the end
+    await page.click("#pdeSayBtn"); await page.click('[data-act="pde-say-go"][data-id="on"]'); await page.waitForFunction(() => window.__said.some(t => /shrink/.test(t)), null, {timeout: 8000});
     const said = await page.evaluate(() => window.__said.join(" | "));
     ok(/^Lab 4: Osmosis \| Read the method first\. \| The full handout is on the course site\. \|/.test(said) && /Cells in salt water shrink\./.test(said), "Listen reads the page a sentence at a time, the heading on its own: " + said.slice(0, 120));
     ok(await page.locator(".pde-saybar").count() === 1, "with play, pause, skip and speed controls");

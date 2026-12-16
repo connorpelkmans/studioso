@@ -3180,7 +3180,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
      own looked like theirs. Under it, each piece worn, with a dot in its rarity's colour */
   function wornHtml(wear){
     const on = wear.map(id => ACC.find(x => x.id === id)).filter(Boolean);
-    if (!on.length) return `<span class="mini cp-acc-prev-t">Nothing on</span>`;
+    // (with nothing on, a line saying where to start: "Nothing on" alone, small and grey, left the big preview card looking empty)
+    if (!on.length) return `<span class="cp-acc-prev-t cp-acc-none"><b>Nothing On Yet</b><span class="mini">Pick a hat, glasses or more below to wear it.</span></span>`;
     return `<ul class="cp-acc-worn">${on.map(a => { const r = rarityOf(a), rn = RARITY_NAME[r] || r; return `<li title="${esc(rn)}"><i class="cp-rdot cp-rd-${r}" aria-hidden="true"></i><span>${esc(a.name)}</span><span class="sr">, ${esc(rn)}</span></li>`; }).join("")}</ul>`;
   }
   /* Build Your Look's companion (the Style Shop): drawn big and alive, so it shows what it's like. Its own drawing (sharp at any size)

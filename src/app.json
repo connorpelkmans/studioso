@@ -32,6 +32,7 @@
   "96-semester.css",
   "96-school.css",
   "92-accuracy.css",
+  "93-ledger.css",
   "97-notecards.css",
   "90-grade-trend.css",
   "90-grade-insights.css",
@@ -67,7 +68,12 @@
   "99-heatmap.css",
   "01-wrap-up.css",
   "99-card-lift.css",
-  "99-feel.css"
+  "99-feel.css",
+  "104-polish-board.css",
+  "104-polish-calendar-courses.css",
+  "104-polish-review.css",
+  "104-polish-notes-companion.css",
+  "104-polish-settings-global.css"
  ],
  "js": [
   "00-core.js",
@@ -286,6 +292,7 @@
   "96-capture-inbox.js",
   "96-siri.js",
   "92-accuracy.js",
+  "93-ledger.js",
   "97-examprep.js",
   "97-exammode.js",
   "97-exam-wrapper.js",

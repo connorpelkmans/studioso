@@ -228,7 +228,8 @@ const fcMatches = (d, q) => {
   const c = courseOf(d.courseId);
   return [d.name, c && c.name, c && c.code].join(" ").toLowerCase().includes(q) || d.cards.some(x => (x.front + " " + x.back).toLowerCase().includes(q));
 };
-function masteryPips(box){ return `<span class="pips" title="Level ${box} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= box ? "on" : ""}"></i>`).join("")}</span>`; }
+// role="img": the five bars are one picture, so a screen reader says its name ("Level 3 of 5") rather than skipping a plain span
+function masteryPips(box){ return `<span class="pips" role="img" title="Level ${box} of 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= box ? "on" : ""}"></i>`).join("")}</span>`; }
 
 /* Review (the Flashcards tab) */
 // Review's views: Flashcards, Quizzes, Concept Maps (99-concept-map.js) and Writing (99-writing-studio.js: papers, My Library and Zotero)
@@ -243,7 +244,9 @@ const QZ_GROUP_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 // New quizzes (no qz.order yet) come first, newest first, then the ones you've put in order
 const quizzesAll = archived => { const out = []; decksArr().forEach(d => (d.aiQuizzes || []).forEach(qz => { if (qz && qz.questions && qz.questions.length && !!qz.archived === !!archived) out.push({d, qz}); })); return out.sort((a, b) => (hasOrd(a.qz) - hasOrd(b.qz)) || byOrd(a.qz, b.qz) || (b.qz.created || 0) - (a.qz.created || 0)); };
 const qzFind = ref => { const [did, qid] = String(ref || "").split(":"), d = state.decks[did], qz = d && (d.aiQuizzes || []).find(x => x.id === qid); return qz ? {d, qz} : null; };
-const qzArchBtn = () => { const n = quizzesAll(true).length; return `<button class="btn small trash-btn fc-arch-btn" data-act="qz-arch-open" aria-label="Archived Quizzes${n ? ` (${n})` : ""}" title="Archived Quizzes${n ? ` (${n})` : ""}">${ARCHIVE.replace('width="26" height="26"', 'width="16" height="16"')}${n ? `<span>${n}</span>` : ""}</button>`; };
+// Archive buttons show the app's archive box (ARCHIVE, 01-notes.js), the same on every page
+const FC_ARCH = n => ARCHIVE.replace('width="26" height="26"', `width="${n}" height="${n}"`).replace('stroke-width="1.8"', 'stroke-width="2"');
+const qzArchBtn = () => { const n = quizzesAll(true).length; return `<button class="btn small trash-btn fc-arch-btn" data-act="qz-arch-open" aria-label="Archived Quizzes${n ? ` (${n})` : ""}" title="Archived Quizzes${n ? ` (${n})` : ""}">${FC_ARCH(16)}${n ? `<span>${n}</span>` : ""}</button>`; };
 function qzSetArchived(ref, on){
   const f = qzFind(ref); if (!f) return;
   const d = clone(f.d), qz = d.aiQuizzes.find(x => x.id === f.qz.id); if (on) qz.archived = true; else delete qz.archived; d.updated = Date.now();
@@ -309,7 +312,8 @@ function viewQuizzes(){
   const list = all.filter(({d}) => ui.filter === "all" || d.courseId === ui.filter).filter(({d, qz}) => !q || [qz.title, d.name, qz.style].join(" ").toLowerCase().includes(q));
   const cards = list.map(({d, qz}) => { const c = courseOf(d.courseId), res = qz.results || [], last = res[res.length - 1], n = qz.questions.length, nm = esc(qz.title || "Practice Quiz"), key = esc(d.id + ":" + qz.id);
     const best = res.length ? Math.round(res.reduce((m, r) => Math.max(m, r.total ? r.score / r.total : 0), 0) * 100) : null, lastPct = last && last.total ? Math.round(last.score / last.total * 100) : null;
-    const meta = best != null ? `Best ${best}% · last ${lastPct}%` : `${n} question${n === 1 ? "" : "s"} · from ${esc(quizFrom(d, qz))}`;
+    // the question count is already on the cover's corner, so the footer names where the quiz came from (it was cut off after "from")
+    const meta = best != null ? `Best ${best}% · last ${lastPct}%` : `From ${esc(quizFrom(d, qz))}`;
     return `<article class="rv-card rv-quiz" data-rv="${key}" style="--c:${esc(colorOf(d.courseId))}">
       <button class="rv-peek rv-clip" data-act="qz-open" data-id="${key}" aria-label="Open ${nm}">
         <span class="rv-chip"><span class="fc-ic" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(c ? courseLabel(c) : "General")}</span>
@@ -318,8 +322,8 @@ function viewQuizzes(){
         <span class="rv-count">${qz.kind === "case" ? "Case Study" : `${n} question${n === 1 ? "" : "s"}`}</span>
       </button>
       <div class="rv-foot rv-foot-bar">
-      <div class="rv-row"><span class="mini rv-sub">${meta}</span>
-      <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-label="Share ${nm}" title="Share">${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="qz-archive" data-id="${key}" title="Put this quiz away" aria-label="Archive ${nm}">${ARCHIVE.replace('width="26" height="26"', 'width="18" height="18"')}</button><button class="btn small primary rv-go" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">${best == null ? "Start" : "Retake"}</button></div></div></div></article>`; }).join("");
+      <div class="rv-row"><span class="mini rv-sub" title="${meta}">${meta}</span>
+      <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-label="Share ${nm}" title="Share">${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="qz-archive" data-id="${key}" title="Put this quiz away" aria-label="Archive ${nm}">${FC_ARCH(18)}</button><button class="btn small primary rv-go" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">${best == null ? "Start" : "Retake"}</button></div></div></div></article>`; }).join("");
   return `<div class="view-head" data-qz-list><h2>Quizzes</h2>${window.SBSHARE ? SBSHARE.libBtn("quizzes") : ""}<button class="btn small sm-btn" data-act="grp-share-any" data-kind="quiz" aria-label="Share With a Group" title="Share quizzes with a study group: everyone takes them in their own app and sees the best scores">${QZ_GROUP_IC}<span class="sm-lbl">Share With a Group</span></button>${/* nothing to restore yet: skip the archive and trash icons, like Flashcards */ !all.length && !quizzesAll(true).length && !trashBtn("quiz") ? "" : qzArchBtn() + (trashBtn("quiz") || `<button class="btn small trash-btn" data-act="trash-open" data-kind="quiz" aria-label="Recently Deleted" title="Recently Deleted"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`)}</div>
     ${all.length ? chipsHtml() : ""}${q ? `<div class="search-note">Showing quizzes that match “${esc(ui.q.trim())}”. <button class="link-btn" data-act="search-clear">Clear Search</button></div>` : ""}
     ${list.length ? `<div class="qz-grid rv-grid">${cards}</div>` : `<div class="empty${all.length ? "" : " sb-es"}" style="margin-top:14px">${all.length ? "" : emptyArt("quizzes")}<strong>${all.length ? "No Quizzes Match" : "No Quizzes Yet"}</strong>${all.length ? "Try another course or search." : (inPreview() ? "Make a quiz from one of your flashcard decks." : "Upload your slides, notes or readings and " + esc(aiWho("AI")) + " writes a practice quiz. Or make one from a flashcard deck, or write your own.")}<br><div class="row-actions" style="justify-content:center;margin-top:10px">${inPreview() || all.length ? "" : `<button class="btn primary ai-btn" data-act="qz-ai">${AI_ICON} From Slides or Notes</button>`}<button class="btn${inPreview() ? " primary" : ""}" data-act="qz-from-deck">From a Deck</button><button class="btn" data-act="qz-write">Write Your Own</button></div></div>`}
@@ -413,7 +417,7 @@ function viewFlashcards(){
       <div class="rv-foot rv-foot-bar">
         <div class="rv-row"><div class="rv-sub">${window.SBEXAM ? SBEXAM.deckTag(d) : ""}<span class="mini rv-due">${st.due || st.fresh ? `<b>${st.due} due</b> · ${st.fresh} new` : st.total ? "All caught up" : "No cards yet"}</span>
         <span class="mastery ${tone}" role="img" aria-label="${st.known}% known" title="${st.known}% known. It rises as you review and rate cards well, and falls when you skip reviews or mark cards as not known."><i style="width:${st.known}%"></i></span></div>
-      <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="fc-share" data-id="${esc(d.id)}" aria-label="Share ${nm}" title="Share" ${st.total ? "" : "disabled"}>${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="fc-archive" data-id="${esc(d.id)}" title="Put this deck away when you're done studying it" aria-label="Archive ${nm}">${ARCHIVE.replace('width="26" height="26"', 'width="18" height="18"')}</button><button class="btn small primary rv-go" data-act="fc-study" data-id="${esc(d.id)}" aria-description="${RV_HOW}" ${st.total ? "" : "disabled"}>Study</button></div></div></div>
+      <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="fc-share" data-id="${esc(d.id)}" aria-label="Share ${nm}" title="Share" ${st.total ? "" : "disabled"}>${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="fc-archive" data-id="${esc(d.id)}" title="Put this deck away when you're done studying it" aria-label="Archive ${nm}">${FC_ARCH(18)}</button><button class="btn small primary rv-go" data-act="fc-study" data-id="${esc(d.id)}" aria-description="${RV_HOW}" ${st.total ? "" : "disabled"}>Study</button></div></div></div>
     </article>`;
   }).join("");
   return reviewSwitchHtml() + `<div class="view-head" data-fc-list><h2>Flashcards</h2>
@@ -422,13 +426,14 @@ function viewFlashcards(){
     ${reviewHeroHtml()}${decksShown().length || !matchMedia("(min-width:701px) and (pointer:coarse)").matches ? chipsHtml() : ""}${ui.q.trim() ? `<div class="search-note">Showing decks that match “${esc(ui.q.trim())}”. <button class="link-btn" data-act="search-clear">Clear Search</button></div>` : ""}
     ${ds.length ? `<div class="deck-grid rv-grid">${tiles}</div>` : `<div class="empty${decksArr().length ? "" : " sb-es"}" style="margin-top:14px">${decksArr().length ? "" : emptyArt()}<strong>${deckListArr().length ? "No Decks Match" : "No Decks Yet"}</strong>${decksArr().length ? "Try another course or search." : "Add cards or paste a list, then study them." + (inPreview() ? "" : " Or upload slides and let " + esc(aiWho("AI")) + " make them.")}<br><div class="row-actions" style="justify-content:center;margin-top:10px"><button class="btn primary" data-act="fc-new">New Deck</button>${inPreview() || decksArr().length ? "" : `<button class="btn ai-btn" data-act="fc-ai">${AI_ICON} Create with ${esc(aiWho("AI"))}</button>`}</div></div>`}`;
 }
-/* Titles on the Review cards' covers (a deck's front card, a quiz's sheet, a presentation's screen, a paper's page) shrink to fit their
+/* Titles on the Review cards' covers (a deck's front card (fitted by rvTitlesFit, below), a quiz's sheet, a presentation's screen, a paper's page) shrink to fit their
    three lines rather than being cut off: after each render, each one too long for its box gets the largest size that fits (down to 55%;
    past that the "…" stays, for a title that long) */
 const RV_FIT = ".rv-fan .rv-f1 .rv-title, .rv-sheet .rv-qt>span, .rv-pres .pr-pane b, .wsr-page .wsr-t";
 function rvFit(root){
   const fits = el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1;
   (root || document).querySelectorAll(RV_FIT).forEach(el => {
+    if (el.matches(".rv-fan .rv-f1 .rv-title")) { const card = el.closest(".rv-deck"); if (card) { rvTitlesFit(card); return; } }
     // A title is fitted again only when its card's size or its text changed: other redraws around it (a pop-up opening,
     // the page's scrollbar going away) used to reset it and sometimes leave it at full size, so titles jumped behind pop-ups
     const box = el.parentElement, key = box ? `${box.clientWidth}x${box.clientHeight}|${el.textContent}` : "";
@@ -611,7 +616,7 @@ document.addEventListener("keydown", e => {
 });
 // Decks you put away with Archive (not the ones a finished term moved)
 const archivedDecks = () => Object.values(state.decks || {}).filter(d => d.archived === "Archived").sort((a, b) => a.name.localeCompare(b.name));
-const archBtn = () => { const n = archivedDecks().length; return `<button class="btn small trash-btn fc-arch-btn" data-act="fc-arch-open" aria-label="Archived Decks${n ? ` (${n})` : ""}" title="Archived Decks${n ? ` (${n})` : ""}">${ARCHIVE.replace('width="26" height="26"', 'width="16" height="16"')}${n ? `<span>${n}</span>` : ""}</button>`; };
+const archBtn = () => { const n = archivedDecks().length; return `<button class="btn small trash-btn fc-arch-btn" data-act="fc-arch-open" aria-label="Archived Decks${n ? ` (${n})` : ""}" title="Archived Decks${n ? ` (${n})` : ""}">${FC_ARCH(16)}${n ? `<span>${n}</span>` : ""}</button>`; };
 function archivedDecksSheet(){
   const list = archivedDecks();
   openSheet(`<div class="sheet fc-arch-sheet">${head("Archived Decks")}<div class="sheet-body">
@@ -715,7 +720,8 @@ function reviewSheet(){
   const course = ui.filter || "all", ids = decksArr().filter(d => course === "all" || d.courseId === course).map(d => d.id);
   // the same decks as Start Review above it, so the two show the same numbers (new cards in decks with nothing due count too)
   const n = studyCounts(readyDecks(course)), w = weakSpots(ids), c = course !== "all" && courseOf(course);
-  openSheet(`<div class="sheet">${head(c ? `Review ${courseLabel(c)}` : "Review")}
+  // titled as the button that opens it ("Review Options"); a bare "Review" read as the tab's name
+  openSheet(`<div class="sheet">${head(c ? `Review ${courseLabel(c)}` : "Review Options")}
     <div class="sheet-body"><div class="menu-list ml-go">
       <button data-act="fc-review-all" data-ready="1" data-course="${esc(course)}" ${n.due ? "" : "disabled"}><span>Flashcards Due${n.due ? ` (${dueWords(n)})` : ""}<span class="sub">${n.due ? `Study every card that is due today${n.fresh ? `, plus ${n.fresh} new one${n.fresh === 1 ? "" : "s"}` : ""}` : "Nothing is due right now"}</span></span></button>
       <button data-act="fc-weak" ${w.n ? "" : "disabled"}><span>Weak Spots${w.n ? ` (${w.n})` : ""}<span class="sub">${w.n ? "Practice the cards and questions you keep missing" : "Study or take a quiz first, and anything you keep missing shows up here"}</span></span></button>
@@ -1446,33 +1452,48 @@ hook("act", (act, el) => {
   if (act === "qz-reveal") { if (!ui.qzHide) return true; const q = el.closest(".qzd-q"); if (q) q.classList.toggle("qzd-shown"); return true; }
   return false;
 });
-// A deck cover's name never sits under the course chip or the card count above it: a long name that reaches up under them slides
-// down on its card while there's room, then drops to fewer lines, then gets a little smaller. The chips stay where they are. Measured
-// at rest with room to spare for the hover lift (the front card rises 4px)
-function rvTitlesFit(){
-  const v = document.getElementById("view"); if (!v) return;
-  for (const card of v.querySelectorAll(".rv-deck")) {
+// A deck cover's name is fitted here, not by rvFit: it has to stay inside its front card (whose card style may pad it) and clear of the
+// course chip and card count above it. It slides down on its card while there's room, and is as large as it can be with the whole name
+// showing: on three lines, or on more (up to six) when they fit on the card and let it be larger, down to 55% of its size (8.5px at least). Showing the whole name comes
+// before keeping it large. Only a name too long even then is cut short with "…", at that smallest size, on as many lines as fit. Measured at rest with room to spare for the hover lift (the front card rises 4px). A title is
+// fitted again only when its card's size, its chips or its text changed
+function rvTitlesFit(scope){
+  const root = scope || document.getElementById("view"); if (!root) return;
+  const cards = root.matches && root.matches(".rv-deck") ? [root] : root.querySelectorAll(".rv-deck");
+  for (const card of cards) {
     const t = card.querySelector(".rv-f1 .rv-title"), face = card.querySelector(".rv-f1"); if (!t || !face) continue;
-    t.style.removeProperty("translate"); t.style.removeProperty("-webkit-line-clamp"); t.style.removeProperty("font-size");
     const tops = [...card.querySelectorAll(".rv-chip, .rv-count")];
-    const limit = () => { const r = t.getBoundingClientRect(); let l = -Infinity; tops.forEach(c => { const b = c.getBoundingClientRect(); if (b.width && b.right > r.left && b.left < r.right) l = Math.max(l, b.bottom + 8); }); return l; };
-    const fits = () => {
-      const r = t.getBoundingClientRect(), l = limit(); if (!r.height || r.top >= l) return true;
-      const room = face.getBoundingClientRect().bottom - 6 - r.bottom, shift = Math.ceil(l - r.top);
-      if (shift <= room) { t.style.translate = `0 ${shift}px`; return true; }
-      return false;
+    const fr = face.getBoundingClientRect(); if (!fr.width || !fr.height) continue;   // not laid out right now: leave it as it is
+    const key = `${Math.round(fr.width)}x${Math.round(fr.height)}|${tops.map(c => Math.round(c.getBoundingClientRect().width)).join(",")}|${t.textContent}`;
+    if (t.dataset.fit === key) continue;
+    t.dataset.fit = key;
+    t.style.removeProperty("translate"); t.style.removeProperty("-webkit-line-clamp"); t.style.removeProperty("font-size");
+    const max = parseFloat(getComputedStyle(t).fontSize) || 15.7, min = Math.max(8.5, max * 0.55);
+    const lines0 = parseInt(getComputedStyle(t).webkitLineClamp, 10) || 3;
+    const limit = r => { let l = fr.top + 4; tops.forEach(c => { const b = c.getBoundingClientRect(); if (b.width && b.right > r.left && b.left < r.right) l = Math.max(l, b.bottom + 8); }); return l; };
+    // at this size and number of lines: does it sit clear of the chips and inside the card (sliding down if need be), and is it whole?
+    const at = (size, lines) => {
+      t.style.fontSize = size + "px"; t.style.setProperty("-webkit-line-clamp", String(lines)); t.style.removeProperty("translate");
+      const r = t.getBoundingClientRect(), l = limit(r), bottom = fr.bottom - 6;
+      if (r.height > bottom - l + 0.5) return {placed: false};
+      const shift = Math.max(0, Math.ceil(l - r.top)) || Math.min(0, Math.floor(bottom - r.bottom));
+      if (shift) t.style.translate = `0 ${shift}px`;
+      return {placed: true, whole: t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1};
     };
-    if (fits()) continue;
-    const lh = parseFloat(getComputedStyle(t).lineHeight) || 18;
-    let lines = Math.max(1, Math.round(t.getBoundingClientRect().height / lh)), size = parseFloat(getComputedStyle(t).fontSize) || 15.7;
-    for (let i = 0; i < 6; i++) {
-      if (lines > 1) { lines--; t.style.setProperty("-webkit-line-clamp", String(lines)); }
-      else { size = Math.max(11, size - 1.5); t.style.fontSize = size + "px"; }
-      t.style.removeProperty("translate");
-      if (fits()) break;
+    const best = at(max, lines0);
+    if (best.placed && best.whole) { t.style.removeProperty("font-size"); t.style.removeProperty("-webkit-line-clamp"); continue; }   // fits as it is
+    // the largest size that shows the whole name, on its usual lines or more while they fit on the card; only if even the smallest can't is it cut short there
+    let fit = 0, fitLines = lines0;
+    for (let lines = lines0; lines <= lines0 + 3; lines++) {
+      const f = at(min, lines); if (!f.placed || !f.whole) continue;
+      let lo = min, hi = max;
+      for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2, g = at(mid, lines); if (g.placed && g.whole) lo = mid; else hi = mid; }
+      if (lo > fit + 0.5) { fit = lo; fitLines = lines; }
     }
+    if (fit) { at(Math.floor(fit * 4) / 4, fitLines); continue; }
+    let lines = lines0 + 3; while (lines > 1 && !at(min, lines).placed) lines--;
   }
 }
-hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(rvTitlesFit); });
-addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(rvTitlesFit); });
+hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(() => rvTitlesFit()); });
+addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(() => rvTitlesFit()); });
 try { document.fonts && document.fonts.ready.then(() => { if (typeof ui !== "undefined" && ui.tab === "flashcards") rvTitlesFit(); }); } catch (e) {}

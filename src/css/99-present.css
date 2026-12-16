@@ -41,6 +41,13 @@ html[data-motion="static"] .rv-pres:hover .pr-sh.s3{transform:translate(-14px,17
 .pr-tgt{display:flex;align-items:center;gap:10px}
 .pr-step{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-size:1.4rem;line-height:1;display:grid;place-items:center;cursor:pointer;flex:none}
 .pr-tgt-v{flex:1;text-align:center;font:700 1.9rem var(--display);font-variant-numeric:tabular-nums}
+/* in the Rehearse a Presentation sheet the time stretched across the whole width, leaving − and + 300px from it at the edges:
+   the three stay together in the middle */
+.sheet .pr-tgt{justify-content:center;gap:18px}
+.sheet .pr-tgt-v{flex:0 0 auto;min-width:5ch}
+/* its heading is in a <div> (the stepper's buttons can't sit in a <label>), so it missed the labels' size and weight: "Time Goal"
+   read larger and lighter than "Name" and "Course" above it */
+.sheet div.f:has(> .pr-tgt) > .lh{display:block;font-size:.88rem;font-weight:600}
 .pr-tgt-hint{text-align:center;display:block}
 @media (max-width:520px){.pr-src{grid-template-columns:1fr}.pr-srcb{min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;text-align:start;flex-wrap:wrap}}
 
