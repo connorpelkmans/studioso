@@ -12,14 +12,25 @@ const server = http.createServer((req, res) => {
 });
 const OUT = require("os").tmpdir() + "/sbfriend";
 const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) process.exitCode = 1; };
+// the realtime channel, relayed between the pages (any client either page makes)
+const RELAY = () => {
+  const chans = new Map();
+  window.__rtRecv = (name, ev, payload) => { const c = chans.get(name); if (c) (c.h[ev] || []).forEach(f => f({payload})); };
+  const fake = () => ({channel: name => { const c = {h: {}, on: (t, f, cb) => { (c.h[f.event] = c.h[f.event] || []).push(cb); return c; },
+    subscribe: cb => { chans.set(name, c); setTimeout(() => cb && cb("SUBSCRIBED"), 50); return c; }, send: m => { window.__rtSend(name, m.event, m.payload); return Promise.resolve("ok"); }}; return c; },
+    removeChannel: c => { chans.forEach((v, k) => { if (v === c) chans.delete(k); }); }});
+  let lib; Object.defineProperty(window, "supabase", {configurable: true, get: () => lib, set: v => { lib = v && Object.assign({}, v, {createClient: (u, k, o) => (o && o.auth && /^sb-present-(rt|remote)$/.test(o.auth.storageKey)) ? fake() : v.createClient(u, k, o)}); }});
+};
 (async () => {
   await new Promise(r => server.listen(0, "127.0.0.1", r));
   const base = "http://127.0.0.1:" + server.address().port;
   const b = await chromium.launch({executablePath});
-  const hc = await b.newContext({viewport: {width: 1280, height: 800}, serviceWorkers: "block"});
+  const PAGES = [];
+  const wire = async (ctx, who) => { await ctx.exposeFunction("__rtSend", (name, ev, payload) => { PAGES.forEach(q => { if (q.who !== who) q.p.evaluate(a => window.__rtRecv && window.__rtRecv(a[0], a[1], a[2]), [name, ev, payload]).catch(() => {}); }); }); await ctx.addInitScript(RELAY); };
+  const hc = await b.newContext({viewport: {width: 1280, height: 800}, serviceWorkers: "block"}); await wire(hc, "host");
   await hc.addInitScript(() => { window.__SB_TEST = true; localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1");
     new MutationObserver(() => document.querySelectorAll(".cpu").forEach(x => { try { x.hidePopover(); } catch (e) {} x.remove(); })).observe(document, {childList: true, subtree: true}); });
-  const H = await hc.newPage(); const errs = []; H.on("pageerror", e => errs.push("host: " + e.message));
+  const H = await hc.newPage(); PAGES.push({who: "host", p: H}); const errs = []; H.on("pageerror", e => errs.push("host: " + e.message));
   await H.goto(base + "/index.html");
   await H.waitForFunction(() => window.SBPRESENT && window.__sbSync, null, {timeout: 20000}); await H.waitForTimeout(500);
   await H.evaluate(() => window.SBPRESENT.add("")); await H.waitForSelector("#prFile", {state: "attached"});
@@ -32,8 +43,8 @@ const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) process
   await H.screenshot({path: OUT + "-host.png"});
 
   // the friend: the join page, the code and their name
-  const fc = await b.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: 2});
-  const F = await fc.newPage(); F.on("pageerror", e => errs.push("friend: " + e.message));
+  const fc = await b.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: 2}); await wire(fc, "friend");
+  const F = await fc.newPage(); PAGES.push({who: "friend", p: F}); F.on("pageerror", e => errs.push("friend: " + e.message));
   await F.goto(base + "/present-remote.html");
   await F.waitForSelector("#join:not([hidden])");
   await F.fill("#jcode", "nope"); await F.fill("#jname", "Sam"); await F.click("#join button"); await F.waitForTimeout(200);
