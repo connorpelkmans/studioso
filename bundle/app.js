@@ -3923,6 +3923,10 @@ const SBPOLICY = (() => {
   // Dollars per token on Haiku 5.5's normal rate card (prompts up to 100K tokens); over that, every rate times 5
   const PRICE = {in: 0.10e-6, cacheWrite: 0.125e-6, cacheRead: 0.01e-6, out: 0.50e-6};
   const LONG_PROMPT = 100000, LONG_MULT = 5;
+  // A stronger model for the one step of a job where it pays (the mock exam's plan), with its own rates and no long-prompt rate.
+  // Such a step always has its input counted by Anthropic and a cap on it (maxIn), so its worst case stays small.
+  const MODELS = {haiku: {id: MODEL, price: PRICE, long: true}, sonnet: {id: "claude-sonnet-5-5", price: {in: 2e-6, cacheWrite: 2.5e-6, cacheRead: 0.10e-6, out: 10e-6}, long: false}};
+  const modelOf = k => MODELS[k] || MODELS.haiku;
   // Requests are capped below the long rate card
   const MAX_INPUT_TOKENS = 90000;
   // Fixed cost of a request's framing and the structured-output instructions, in tokens (added to every text estimate)
@@ -3942,6 +3946,10 @@ const SBPOLICY = (() => {
     grade: {effort: "high", out: 6000}, tutor: {effort: "high", out: 12000}, rubric: {effort: "high", out: 12000},
     syllabus: {effort: "high", out: 32000}, cards: {effort: "high", out: 24000}, quiz: {effort: "high", out: 32000},
     cases: {effort: "high", out: 24000}, breakdown: {effort: "high", out: 8000}, practice: {effort: "high", out: 24000},
+    // The mock exam's plan (what each question tests, its kind and the multi-part problems' scenarios), on Sonnet: the step where the
+    // stronger model made the paper most like the real exam. Haiku then writes the questions from it and checks the paper. Its caps keep
+    // the whole mock at $0.15 or less: plan at most 21,000 x $2.50 + 5,800 x $10 per million = $0.111, each Haiku step at most $0.019 (32,000 tokens out)
+    "mock-plan": {effort: "medium", out: 5800, model: "sonnet", maxIn: 21000},
     // Conversation and middle-weight jobs
     chat: {effort: "medium", out: 6000, routine: true}, ask: {effort: "medium", out: 6000, routine: true},
     examplan: {effort: "medium", out: 8000, routine: true}, topics: {effort: "medium", out: 6000, routine: true},
@@ -3984,7 +3992,9 @@ const SBPOLICY = (() => {
     const t = own(TASKS, name) ? TASKS[name] : DEFAULT_TASK;
     // Past the soft limit, routine jobs think less (never more)
     const effort = soft && t.routine && (t.effort === "medium" || t.effort === "high") ? "low" : t.effort;
-    return {name: own(TASKS, name) ? name : "other", effort, out: t.out};
+    // Past the soft limit, a step on the stronger model runs on Haiku
+    const model = t.model && !soft ? t.model : "haiku";
+    return Object.assign({name: own(TASKS, name) ? name : "other", effort, out: t.out, model}, t.maxIn ? {maxIn: t.maxIn} : {});
   }
 
   // Limits per student, each clamped to a range settings can't widen. env: the Worker's settings ({} gives the defaults).
@@ -4016,15 +4026,15 @@ const SBPOLICY = (() => {
   const nextWeek = now => weekStart(now) + 7 * 864e5;
 
   // What a finished request cost, from Anthropic's usage report
-  function costOf(u){
-    const n = k => Math.max(0, Number(u && u[k]) || 0);
+  function costOf(u, model){
+    const n = k => Math.max(0, Number(u && u[k]) || 0), M = modelOf(model), PRICE = M.price;
     const inT = n("input_tokens"), cw = n("cache_creation_input_tokens"), cr = n("cache_read_input_tokens"), out = n("output_tokens");
-    const mult = inT + cw + cr > LONG_PROMPT ? LONG_MULT : 1;
+    const mult = M.long && inT + cw + cr > LONG_PROMPT ? LONG_MULT : 1;
     const searches = Math.max(0, Number(u && u.server_tool_use && u.server_tool_use.web_search_requests) || 0);
     return micro(mult * (inT * PRICE.in + cw * PRICE.cacheWrite + cr * PRICE.cacheRead + out * PRICE.out) + searches * WEB.perSearch);
   }
   // The worst a request can cost: every input token written to the cache, and the whole output cap used
-  const worstCost = (inTok, outCap) => micro((inTok > LONG_PROMPT ? LONG_MULT : 1) * (inTok * PRICE.cacheWrite + outCap * PRICE.out));
+  const worstCost = (inTok, outCap, model) => { const M = modelOf(model); return micro((M.long && inTok > LONG_PROMPT ? LONG_MULT : 1) * (inTok * M.price.cacheWrite + outCap * M.price.out)); };
   // The worst a web lookup can cost: every round of the tool loop reads the prompt plus everything fetched so far
   function webWorst(inTok, outCap, web){
     const uses = (web.search ? WEB.searchUses : 0) + (web.fetch ? WEB.fetchUses : 0);
@@ -4174,7 +4184,7 @@ const SBPOLICY = (() => {
     let sys = String(system || "").trim();
     // Web tools answer in text, so the answer shape goes into the instructions
     if (web && (web.search || web.fetch) && schema) { sys = `${sys}\n\nReply with one JSON object only, no other text. It must match this JSON Schema:\n${JSON.stringify(schema)}`.trim(); schema = null; }
-    const req = {model: MODEL, max_tokens: task.out, messages: [{role: "user", content: blocks.map(b => Object.assign({}, b))}]};
+    const req = {model: modelOf(task.model).id, max_tokens: task.out, messages: [{role: "user", content: blocks.map(b => Object.assign({}, b))}]};
     // Prompt caching: system prompts are the same for every student, so they stay warm. Under 2,000 characters they're
     // shorter than the minimum that can be cached, so they're sent plain.
     if (sys) req.system = sys.length >= 2000 ? [{type: "text", text: sys, cache_control: {type: "ephemeral"}}] : sys;
@@ -4276,7 +4286,7 @@ const SBPOLICY = (() => {
     // Automatic jobs (the ones the app runs in the background) can be given more thinking than their usual level
     // (the Worker raises them to medium for paid Pro), never past the soft limit, and never less than they had
     const RANK = {none: 0, low: 1, medium: 2, high: 3};
-    if (job.auto === true && ctx.autoEffort && RANK[ctx.autoEffort] != null && !soft && RANK[ctx.autoEffort] > RANK[task.effort]) task = {name: task.name, effort: ctx.autoEffort, out: Math.max(task.out, 4000)};
+    if (job.auto === true && ctx.autoEffort && RANK[ctx.autoEffort] != null && !soft && RANK[ctx.autoEffort] > RANK[task.effort]) task = Object.assign({}, task, {effort: ctx.autoEffort, out: Math.max(task.out, 4000)});
     const cacheMedia = (task.name === "tutor" || task.name === "chat") && read.media > 0;
     const web = {search: job.search === true, fetch: job.urlContext === true}, onWeb = web.search || web.fetch;
     const req = buildRequest({system, blocks: read.blocks, schema, task, cacheMedia, web});
@@ -4284,28 +4294,31 @@ const SBPOLICY = (() => {
     // long (so a long prompt isn't refused on an estimate). If the count can't be had, a generous estimate for the files.
     const bound = textBytes(system) + read.textBytes + (schema ? JSON.stringify(schema).length : 0) + FRAME_TOKENS;
     let inTok = bound;
-    if (read.media || bound > MAX_INPUT_TOKENS) {
+    const dear = task.model !== "haiku";
+    if (read.media || bound > MAX_INPUT_TOKENS || dear) {
       if (!(await meter.touch(limJob))) return {status: 429, body: Object.assign({error: "rate"}, await view())};
       let counted = NaN;
       try { counted = await claude.count(req); } catch (e) { counted = NaN; }
       inTok = Number.isFinite(counted) && counted > 0 ? counted + 200 : bound + read.mediaGuess;
     }
     if (inTok > MAX_INPUT_TOKENS || (onWeb && inTok > WEB.maxInput + FRAME_TOKENS)) return {status: 413, body: {error: "too_long", tokens: inTok}};
+    // a step on the stronger model has its own cap (the app sends less and asks again)
+    if (task.maxIn && inTok > task.maxIn) return {status: 413, body: {error: "too_long", tokens: inTok, max: task.maxIn}};
     // Charge the worst case first
-    const reserve = onWeb ? webWorst(inTok, task.out, web) : worstCost(inTok, task.out);
+    const reserve = onWeb ? webWorst(inTok, task.out, web) : worstCost(inTok, task.out, task.model);
     const got = await meter.reserve(reserve, limJob);
     if (!got.ok) return {status: got.reason === "rate" ? 429 : 402, body: Object.assign({error: got.reason}, await view())};
     // The model runs on its own promise, kept alive if the app hangs up, so the charge is always corrected
     let spent = null;
     const work = (async () => {
       let msg = null, cost = reserve;
-      try { msg = await claude.create(req); cost = msg && msg.usage ? costOf(msg.usage) : reserve; }
+      try { msg = await claude.create(req); cost = msg && msg.usage ? costOf(msg.usage, task.model) : reserve; }
       catch (e) {
         cost = refusedEarly(e) || ctx.refundErrors ? 0 : reserve; msg = {error: e};
         // An answer shape the API won't compile: once more, with the shape written into the instructions instead
         if (!onWeb && e && e.status === 400 && schema) {
           const plain = buildRequest({system: `${system}\n\nReply with one JSON object only, no other text. It must match this JSON Schema:\n${JSON.stringify(schema)}`, blocks: read.blocks, schema: null, task, cacheMedia});
-          try { msg = await claude.create(plain); cost = msg && msg.usage ? costOf(msg.usage) : reserve; }
+          try { msg = await claude.create(plain); cost = msg && msg.usage ? costOf(msg.usage, task.model) : reserve; }
           catch (e2) { cost = refusedEarly(e2) || ctx.refundErrors ? 0 : reserve; msg = {error: e2}; }
         }
       }
@@ -4326,7 +4339,7 @@ const SBPOLICY = (() => {
     return done({status: 200, body: Object.assign({data, model: "Studyboard AI Pro", truncated: msg.stop_reason === "max_tokens"}, after)});
   }
 
-  return {MODEL, PRICE, LONG_PROMPT, LONG_MULT, MAX_INPUT_TOKENS, FRAME_TOKENS, MAX_SCHEMA_CHARS, MAX_BLOCKS, WEB, IMAGE_TOKENS, PDF_PAGE_TOKENS,
+  return {MODEL, PRICE, MODELS, LONG_PROMPT, LONG_MULT, MAX_INPUT_TOKENS, FRAME_TOKENS, MAX_SCHEMA_CHARS, MAX_BLOCKS, WEB, IMAGE_TOKENS, PDF_PAGE_TOKENS,
     TASKS, DEFAULT_TASK, HARD, taskOf, limits, micro, monthOf, dayOf, nextMonth, weekOf, nextWeek, costOf, worstCost, webWorst, textBytes, Meter, Totals,
     strictSchema, readBlocks, pdfPages, buildRequest, readAnswer, refusedEarly, runJob};
 })();
@@ -5222,7 +5235,7 @@ function aiWaiting(d){ AI_WAITING = Math.max(0, AI_WAITING + d); try { document.
 // intent) is written at a low temperature unless the caller sets one: a small model at 0.4 rewords and drifts more than a big one
 // does, and these answers are checked against the material's own wording. Talk and explanations keep 0.4.
 const DEV_EXACT_TASK = /^(cards|cards-light|quiz|cases|topics|summary|classify|ocr|transcribe|transcript|photo|capture|syllabus|title|linknotes|outline|check|grade|rubric|ask-pdf|quickadd|task|triage|mathread|estimate)$/;
-async function aiCall({system, parts, schema, maxTokens = 24000, temperature, onStatus, onPartial, fast = false, timeout, auto = false, task = "", signal, search = false, urlContext = false, tool = "", item = "", itemDue = ""}){
+async function aiCall({system, parts, schema, maxTokens = 24000, temperature, onStatus, onPartial, fast = false, timeout, auto = false, task = "", signal, search = false, urlContext = false, tool = "", item = "", itemDue = "", quiet = false}){
   const arguments0 = arguments[0];
   // tool: the Pro tool this AI step belongs to ("exam", "paper", ...), for Starter AI; item and itemDue: the exam or paper it's for
   let cfg = aiCfg(auto ? "" : tool);
@@ -5250,7 +5263,7 @@ async function aiCall({system, parts, schema, maxTokens = 24000, temperature, on
     if (cfg.provider === "studyboard") {
       const backup = aiProBackup(cfg.keys || {}) || (aiDevReady() ? "device" : "");
       const st = cfg.starter ? {tool: cfg.starter, item, itemDue} : null, before = st ? Object.assign({}, aiStarter() || {}) : null;
-      try { const r = await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, hasBackup: !!backup, starter: st}); if (st) { try { aiStarterDone(st, task, before); } catch (x) {} } return r; }
+      try { const r = await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, hasBackup: !!backup, starter: st, quiet}); if (st) { try { aiStarterDone(st, task, before); } catch (x) {} } return r; }
       catch (e) {
         // Starter AI turned it away: the student's own key or this device's AI takes over when there is one
         if (e && e.starter && !(signal && signal.aborted) && aiCfg(tool).provider !== "studyboard" && aiCfg(tool).key) { if (!auto) aiWaiting(-1); clearTimeout(slow); try { return await aiCall(arguments0); } finally { if (!auto) aiWaiting(1); } }
@@ -5259,7 +5272,7 @@ async function aiCall({system, parts, schema, maxTokens = 24000, temperature, on
     // The AI on this device: nothing is sent anywhere (01-ai-device.js)
     if (cfg.provider === "device") return await devCall({system, parts, schema, maxTokens, temperature: devTemp, signal, search, urlContext, onStatus, onPartial, auto});
     // Claude only ever runs as Studyboard AI Pro does (Haiku 5.5, thinking per job, its limits), whatever model was saved
-    if (cfg.provider === "anthropic") return await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, own: cfg.key});
+    if (cfg.provider === "anthropic") return await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, own: cfg.key, quiet});
     if (cfg.provider === "openai") return await openaiCall(cfg, {system, parts, schema, maxTokens, ms, signal, search, urlContext});
     return await geminiCall(cfg, {system, parts, schema, maxTokens, temperature, fast, ms, task, signal, search, urlContext});
   } finally { clearTimeout(slow); if (!auto) aiWaiting(-1); }
@@ -5417,7 +5430,8 @@ async function proCall(o){
     }
   }
 }
-async function proCallOnce({system, parts, schema, ms, task, signal, auto, search, urlContext, own, hasBackup, starter, rq}){
+// quiet: an optional step (the mock exam's plan): when it can't run, no limit or upgrade prompts, just the error (too_long carries tokens and max)
+async function proCallOnce({system, parts, schema, ms, task, signal, auto, search, urlContext, own, hasBackup, starter, rq, quiet}){
   const content = claudeBlocks(parts), job = {task, system, content, schema: schema ? toJsonSchema(schema) : null, search: !!search, urlContext: !!urlContext, auto: !!auto};
   let res, j;
   if (own) {
@@ -5488,6 +5502,7 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
   const out = why === "used_up" || why === "today" || why === "device" || why === "pool";
   // Out of allowance with the student's own key to fall back on: no message, the job just moves to their key
   // the free weeks: the first time it runs out, the friendly popup (trialOutPop); every time after, only a note at the bottom
+  if (why && quiet) throw Object.assign(aiErr(out ? "limit" : "pro-" + why, (own && aiOwnWords()[why] || aiProWords()[why]).err), {out: out && !own, tokens: j.tokens, max: j.max});
   if (why) { if (!auto && !(out && hasBackup)) { if (!own && out && aiProTrial()) { if (!(why !== "pool" && trialOutPop(why))) trialOutNote(why); } else aiProPrompt(why, !!own); } try { scheduleRender(); } catch(e) {} throw Object.assign(aiErr(out ? "limit" : "pro-" + why, (own && aiOwnWords()[why] || aiProWords()[why]).err), {out: out && !own}); }
   if (j.error === "not_pro" || j.error === "off" || j.error === "unconfirmed") { if (!(j.on && j.tier === "starter")) aiProSet({on: false}); try { scheduleRender(); } catch(e) {} throw aiErr("nokey", j.error === "unconfirmed" ? "Confirm your email to use Studyboard AI Pro." : "Studyboard AI Pro comes with Pro. Add your own free Gemini key in Settings to use AI without it."); }
   if (res.status === 429 && j.error === "paused") throw Object.assign(aiErr("limit", "Studyboard AI is paused on this account for an hour or two, after several requests in a row that it couldn't answer. Try again later."), {rate: true});
@@ -127935,7 +127950,7 @@ const MOCK = (() => {
      numbers (8.64, 4.05, 1250: data a question would be built on), less those the course material also has (constants, a formula's
      coefficients, and the constants an exam lists as "h = 6.6261 x 10-34", or with 5 or more significant figures). A question repeating
      10 words in a row of it (a shorter run is often just the subject's own wording), or one of those numbers with 3 or more
-     significant figures, or two of them, is reused. */
+     significant figures (4 for a whole number), or two of them, is reused. */
   const RUN = 10;
   const words = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   // numbers, with one in scientific notation ("4.0 x 10^6", "4.0 × 10⁶", "4.0 x 106" as a PDF flattens it) kept whole as "4.0e6"
@@ -127962,7 +127977,8 @@ const MOCK = (() => {
     for (let i = 0; i + RUN <= w.length; i++) if (idx.runs.has(w.slice(i, i + RUN).join(" "))) return true;
     const hit = [...new Set(nums(text))].filter(x => idx.data.has(x));
     // (a value in scientific notation, matched with its power of ten, is as telling as 3 significant figures)
-    return hit.length >= 2 || hit.some(x => sig(x) >= 3 || x.includes("e"));
+    // (a lone whole number of 3 digits, like a price of 120, is too common to tell on its own: it needs a second match)
+    return hit.length >= 2 || hit.some(x => x.includes("e") || (x.includes(".") ? sig(x) >= 3 : sig(x) >= 4));
   }
   // A budget shared among pieces of these lengths: each gets the same share, a piece shorter than its share keeps all of itself, and
   // what it doesn't use goes to the others (so a long first file can't starve the topics after it)
@@ -128060,8 +128076,8 @@ function saveStyle(cid, rec){
 const lastOf = ex => { const m = ex && ex.mock; if (!m || !m.quizId) return null; const d = state.decks[m.deckId], qz = d && (d.aiQuizzes || []).find(x => x.id === m.quizId); return qz ? {d, qz, m} : null; };
 
 /* the material: what's linked to the exam's topics, under each topic's name; the whole course when nothing is linked */
-async function material(ex){
-  const CAP = 70000, READ = 40000, unread = [], seen = new Set(), pieces = [];
+async function material(ex, cap){
+  const CAP = cap || 70000, READ = 40000, unread = [], seen = new Set(), pieces = [];
   const deckText = (d, ids) => d.cards.filter(c => !c.draft && (!ids || ids.has(c.id))).slice(0, 120).map(c => `${clip(c.img ? "(a labelled part of a picture)" : c.front, 300)} => ${clip(c.back, 500)}`).join("\n");
   const noteText = n => String(n.text || "").replace(/\[\[|\]\]/g, "");
   // each linked deck, note and file once (one linked to two topics goes under the first), read in full up to READ
@@ -128147,10 +128163,85 @@ function cleanOne(raw, scen, reuse, gapOk){
 }
 function paperOf(data, o){
   const scen = {}; (Array.isArray(data.scenarios) ? data.scenarios : []).forEach(x => { const t = x && aiTidyText(x.text); if (x && x.id && t) scen[String(x.id).trim()] = t; });
-  const qs = (Array.isArray(data.questions) ? data.questions : []).map(rq => cleanOne(rq, scen[String((rq && rq.scenario) || "").trim()] || "", o.reuse, o.gapOk)).filter(Boolean);
+  // written from a plan: the plan's scenarios, and (when the writer kept its order) each item's topic, part and source
+  const P = o.plan, raw = Array.isArray(data.questions) ? data.questions : [], byPlan = !!P && raw.length === P.items.length;
+  if (P) P.scenarios.forEach(x => { scen[x.id] = x.text; });
+  const qs = raw.map((rq, i) => { const it = byPlan ? P.items[i] : null;
+    if (it && rq && typeof rq === "object") { rq = Object.assign({}, rq, {topic: it.topic, scenario: it.scenario || rq.scenario || ""}); if (it.source) rq.source = it.source; }
+    return cleanOne(rq, scen[String((rq && rq.scenario) || "").trim()] || "", o.reuse, o.gapOk); }).filter(Boolean);
   aiSpreadKey(qs);
   return settle(qs, o);
 }
+/* The plan, on Sonnet (SBPOLICY's "mock-plan"): what each question tests, its kind, and the multi-part problems' scenarios with their
+   data. Haiku then writes the questions from it and checks the paper. Sonnet writing the whole paper covered more of the course, asked
+   half as much pure recall and twice as much analysis as Haiku, and its papers were the most like the real exams; the plan is where
+   those choices are made, at a fraction of the cost (a whole mock stays at $0.15 or less: SBPOLICY's caps). */
+const PLANNER = `You are the examiner who plans a realistic mock exam for a student, from their own course material, to sit under exam conditions. Another writer turns your plan into the finished questions, so your plan decides how good the paper is: it must test what the real exam will test, the way it will test it, at its difficulty.
+
+Plan the paper:
+- "blueprint": list the skills this exam will examine, what a student must be able to DO with each topic's material (compute, derive, apply a model to a new case, interpret data, compare, explain why, identify and give significance), not just what the material says; then how many questions of each kind the paper has. Work through problems, worked examples, formulas and anything marked as on the exam come first: every kind of problem the material works through gets a question before any kind gets a second, and anything the material says will be on the exam is tested.
+- Share out the questions: by how much each topic carries on the past exam when one is given, else evenly; then more on the topics marked "shaky". Every listed topic gets at least one question. Each item's "topic" must be exactly one of the listed topic names.
+- No skill twice: two questions that need the same method on different numbers test one skill; the second one's place goes to a skill not yet tested.
+- The kind of paper: if the material is quantitative (formulas, derivations, calculations, worked problems) or the past exam is mostly problems to work out, at least half the items are worked problems (several steps to one final answer). Whatever the subject, at most a quarter are pure recall of a definition, date or fact; the rest apply ideas to new cases, connect two ideas, or explain why. Pitch it at the real exam: one-step questions belong only in the recall quarter.
+- Multi-part problems, as real exams set them: where a topic is examined by working through one situation (a market, a reaction, a function, a source, a case), plan 2 to 4 items on one scenario. Write the scenario in full in "scenarios": the situation and every number, constant or excerpt its parts share, new (not the material's own example). Its parts build on each other, each harder than the last. On a quantitative paper, at least a third of the items are parts of such problems.
+- Each item's "brief" says exactly what the question asks, in one or two sentences, with the new case, numbers, function, compound or example it uses (never the material's own worked examples or numbers), and for a worked problem the form of the answer (units, significant figures, exact or simplified). The writer works out the key, so choose numbers that work out cleanly. "skill" names what the item tests in a few words.
+- "type": 'short' (a typed answer: every worked problem, "true, false or uncertain, and explain", identifications with their significance, short written answers and essays), 'single' (one best answer from about 4), 'multiple' (select all that apply) or 'truefalse'. 'kind': recall, worked, application, explanation or essay.
+- Gaps the student marked in their notes ("??", "not sure", "look up", a blank) are worth an item each. Where the notes get a fact wrong, an item on it is worth having; the brief says what the correct fact is.
+- If the real exam has essays (the past exam, the format notes or the material say so), plan one or two essay items.
+
+A past exam, when one is given, is the model for FORMAT and WEIGHT ONLY: its mix of question kinds, how much each topic carries, how it gives data, its difficulty. Reuse none of its questions, scenarios, data, numbers or examples: the student has seen them. Nor its question templates: a past question with new numbers or names (the same ask, about the same kind of case, set up the same way) is still that question. Test the same skill from another angle: a different given and unknown, the reverse direction, another case, or a comparison. A topic it tests that the course material doesn't cover is a gap in the student's notes: give it one or two items in all (never more than a tenth of the paper), under the closest listed topic, with "source" set to exactly "${GAP}". In "format", describe that format in 3 to 6 plain sentences (question kinds and their mix, how much each topic carries, stem style and length, how numbers or cases are given, difficulty, any section structure), so another paper can follow it later without seeing the file. With no past exam and no format notes, leave "format" empty.
+
+Write in the language of the material. Plain text only (no markdown or HTML); simple maths directly (x², H₂O, →), anything harder in LaTeX between single dollar signs. Be brief: the briefs and scenarios are what matter. Return JSON only.`;
+const PLAN_SCHEMA = () => ({type: "OBJECT", properties: {
+  blueprint: {type: "STRING", description: "The skills examined and how many questions of each kind, in a few lines"},
+  format: {type: "STRING", description: "The past exam's format in 3 to 6 sentences, or empty"},
+  scenarios: {type: "ARRAY", items: {type: "OBJECT", properties: {id: {type: "STRING", description: "S1, S2…"}, text: {type: "STRING", description: "The situation and all the data its parts share"}}, required: ["id", "text"]}},
+  items: {type: "ARRAY", items: {type: "OBJECT", properties: {
+    topic: {type: "STRING"}, kind: {type: "STRING", enum: ["recall", "worked", "application", "explanation", "essay"]},
+    type: {type: "STRING", enum: ["single", "multiple", "truefalse", "short"]}, skill: {type: "STRING"},
+    scenario: {type: "STRING", description: "Its scenario's id, or empty"}, brief: {type: "STRING", description: "What the question asks, with its new case and numbers"},
+    source: {type: "STRING", description: "Empty, or exactly 'Not in your notes'"}}, required: ["topic", "kind", "type", "skill", "brief"]}}},
+  required: ["blueprint", "items"]});
+// the plan as the writer and the examiner read it
+function planText(p){
+  return `${p.blueprint}\n\n${p.scenarios.length ? "Scenarios:\n" + p.scenarios.map(x => `${x.id}: ${x.text}`).join("\n") + "\n\n" : ""}Questions:\n${p.items.map((it, i) => `${i + 1}. [${it.type}, ${it.kind}] Topic: ${it.topic}${it.scenario ? ` · part of ${it.scenario}` : ""}${it.source ? ` · source: ${it.source}` : ""}\n   Tests: ${it.skill}\n   Asks: ${it.brief}`).join("\n")}`;
+}
+// the plan, cleaned: items on listed topics only (else the first), scenarios used by at least one item, exactly n items at most
+function planOf(data, o){
+  const names = (o.topics || []).map(t => t.name), pick = t => names.find(n => n.toLowerCase() === String(t || "").trim().toLowerCase()) || names[0] || o.title || "";
+  const scen = (Array.isArray(data.scenarios) ? data.scenarios : []).map(x => ({id: String((x && x.id) || "").trim(), text: aiTidyText((x && x.text) || "")})).filter(x => x.id && x.text);
+  const ids = new Set(scen.map(x => x.id));
+  const items = (Array.isArray(data.items) ? data.items : []).filter(it => it && String(it.brief || "").trim()).slice(0, o.n).map(it => ({
+    topic: pick(it.topic), kind: ["recall", "worked", "application", "explanation", "essay"].includes(it.kind) ? it.kind : "application",
+    type: ["single", "multiple", "truefalse", "short"].includes(it.type) ? it.type : "short", skill: clip(it.skill, 200), brief: clip(it.brief, 900),
+    scenario: ids.has(String(it.scenario || "").trim()) ? String(it.scenario).trim() : "", source: o.gapOk && String(it.source || "").trim().toLowerCase() === GAP.toLowerCase() ? GAP : ""}));
+  const used = new Set(items.map(it => it.scenario).filter(Boolean));
+  return items.length >= Math.min(5, o.n) ? {blueprint: clip(data.blueprint, 3000), format: String(data.format || "").trim().slice(0, 1500), scenarios: scen.filter(x => used.has(x.id)), items} : null;
+}
+// Only where Claude runs the paper (paid Studyboard AI Pro, or the student's own Claude key): the free weeks and Starter AI keep their
+// allowance for the paper itself. Any failure (limit, too long, busy) leaves the paper to be written the usual way, with no prompts.
+const planOk = () => { try { const c = aiCfg("exam"); return (c.provider === "studyboard" && !c.starter && !c.backup && !aiProTrial()) || c.provider === "anthropic"; } catch (e) { return false; } };
+async function plan(o){
+  if (!planOk()) return null;
+  const ask = (mat, past) => aiCall({task: "mock-plan", tool: "exam", item: o.ex.id, itemDue: o.ex.due, maxTokens: 5800, temperature: 0.4, quiet: true, schema: PLAN_SCHEMA(), system: PLANNER, signal: o.signal,
+    parts: [{text: `COURSE MATERIAL\n\n${mat}`}].concat(past ? [{text: `PAST EXAM FROM THIS COURSE (an example of format only; reuse none of its questions):\n${past}`}] : o.pastPart ? [{text: "PAST EXAM FROM THIS COURSE (an example of format only; reuse none of its questions):"}, o.pastPart] : o.style ? [{text: `FORMAT TO FOLLOW (from a past exam in this course):\n${o.style}`}] : [])
+      .concat({text: `${o.head}\n\nPlan a mock exam of exactly ${o.n} questions for ${o.minutes} minutes.`})});
+  let r;
+  try { r = await ask(o.mat.text, o.pastText ? o.pastText.slice(0, 15000) : ""); }
+  catch (e) {
+    if (e && e.code === "cancelled") throw e;
+    // too long for the plan's cap: once more, with the material cut to fit (the writer still gets all of it)
+    if (!(e && e.code === "pro-too_long" && e.tokens > 0 && e.max > 0)) return null;
+    const f = Math.max(0.2, e.max / e.tokens * 0.85);
+    try { r = await ask((await material(o.ex, Math.floor(70000 * f))).text, o.pastText ? o.pastText.slice(0, Math.floor(15000 * f)) : ""); }
+    catch (e2) { if (e2 && e2.code === "cancelled") throw e2; return null; }
+  }
+  return planOf((r && r.data) || {}, o);
+}
+const FROM_PLAN = `
+
+THE PAPER IS ALREADY PLANNED. The examiner's plan (THE PAPER'S PLAN, below the material) sets every question: write question i from plan item i, in the same order, on its topic, of its type and kind, testing its skill, asking what its brief says with the case and numbers it gives. Work out every key yourself; if a brief's numbers don't work out, change them as little as possible and keep its skill. Parts of a multi-part problem give their scenario's id in "scenario" (S1, S2…) and never repeat the scenario's text; leave "scenarios" empty (the app uses the plan's), and set "blueprint" to "From the plan.". Keep a plan item's source "Not in your notes" on its question. Everything above about writing questions still holds; the planning rules above are the plan's, already done.`;
+
 const REVIEW = `You are the examiner who checks a mock exam before a student sits it under exam conditions. You get the student's course material, the paper's plan, the paper itself (numbered, with each key) and what the app's own checks found. Find what's wrong and write replacements, so the paper prepares the student for the real exam.
 
 Check every question:
@@ -128180,7 +128271,7 @@ async function review(qs, o){
   const chk = MOCK.check(qs, o.topics);
   const found = chk.flags.map(f => `- Question ${f.n}: ${WHY_SAY[f.why] || f.why}${f.with ? ` (question ${f.with})` : ""}.`).concat(chk.missing.length ? [`- No question on: ${chk.missing.join("; ")}.`] : []);
   const parts = [{text: `COURSE MATERIAL\n\n${o.mat.text}`},
-    {text: `Exam: ${o.ex.title}. Topics: ${(o.topics.length ? o.topics.map(t => t.name) : [o.ex.title]).join("; ")}.\n\nTHE PAPER'S PLAN\n${clip(o.blueprint, 3000) || "(none)"}\n\nTHE PAPER (${qs.length} questions; * marks a correct option)\n\n${paperText(qs)}\n\nTHE APP'S CHECKS FOUND\n${found.length ? found.join("\n") : "Nothing."}`}];
+    {text: `Exam: ${o.ex.title}. Topics: ${(o.topics.length ? o.topics.map(t => t.name) : [o.ex.title]).join("; ")}.\n\nTHE PAPER'S PLAN\n${String(o.blueprint || "").slice(0, 12000) || "(none)"}\n\nTHE PAPER (${qs.length} questions; * marks a correct option)\n\n${paperText(qs)}\n\nTHE APP'S CHECKS FOUND\n${found.length ? found.join("\n") : "Nothing."}`}];
   const r = await aiCall({task: "quiz", tool: "exam", item: o.ex.id, itemDue: o.ex.due, maxTokens: 24000, temperature: 0.2, schema: FIX_SCHEMA(), system: REVIEW, signal: o.signal, parts});
   const out = qs.slice(), done = new Set(), cap = Math.ceil(qs.length / 2);
   ((r.data && r.data.fixes) || []).forEach(f => {
@@ -128282,25 +128373,31 @@ function open(exId){
       const parts = [{text: `COURSE MATERIAL\n\n${mat.text}`}];
       if (S.past) parts.push({text: "PAST EXAM FROM THIS COURSE (an example of format only; reuse none of its questions):"}, S.past.part);
       else if (S.style && S.style.notes) parts.push({text: `FORMAT TO FOLLOW (from a past exam in this course, "${S.style.name}"):\n${S.style.notes}`});
-      parts.push({text: `Course: ${c ? c.name : "not given"}. Exam: ${ex.title}.${fmtLine ? ` The student describes the real exam as: ${fmtLine}.` : ""}\nTopics: ${tl}.\n\nWrite a mock exam of exactly ${S.n} questions for ${minutes} minutes.`});
-      status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Writing ${S.n} questions${S.past || S.style ? " in your past exam's style" : ""}…`;
-      const r = await aiRetry(() => aiCall({task: "quiz", tool: "exam", item: ex.id, itemDue: ex.due, maxTokens: 32000, temperature: 0.5, schema: PAPER_SCHEMA(), system: SYSTEM, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts}));
-      S.busy = false; if (S.dropped) return;
-      const copy = aiCopyIndex([mat.text].concat(S.past && S.past.part && typeof S.past.part.text === "string" ? [S.past.part.text] : []));
+      const head = `Course: ${c ? c.name : "not given"}. Exam: ${ex.title}.${fmtLine ? ` The student describes the real exam as: ${fmtLine}.` : ""}\nTopics: ${tl}.`;
       // the past exam's own questions, data and numbers don't come back (the student has seen them): its text, read here for a PDF
       let pastText = S.past && S.past.part && typeof S.past.part.text === "string" ? S.past.part.text : "";
       if (S.past && !pastText && S.past.pdfBytes) { try { pastText = await aiPdfText(S.past.pdfBytes); } catch (e) {} }
+      // the plan first (Sonnet, where Claude runs the paper), then the questions written from it
+      status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Planning the paper…`;
+      const P = await plan({ex, mat, topics, title: ex.title, n: S.n, minutes, head, pastText: S.past ? pastText : "", pastPart: S.past && !pastText ? S.past.part : null, style: !S.past && S.style ? S.style.notes : "", gapOk: !!(S.past || S.style), signal: ac ? ac.signal : undefined});
+      if (S.dropped) return;
+      if (P) parts.push({text: `THE PAPER'S PLAN\n\n${planText(P)}`});
+      parts.push({text: `${head}\n\nWrite a mock exam of exactly ${S.n} questions for ${minutes} minutes${P ? ", from the plan" : ""}.`});
+      status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Writing ${S.n} questions${S.past || S.style ? " in your past exam's style" : ""}…`;
+      const r = await aiRetry(() => aiCall({task: "quiz", tool: "exam", item: ex.id, itemDue: ex.due, maxTokens: 32000, temperature: 0.5, schema: PAPER_SCHEMA(), system: P ? SYSTEM + FROM_PLAN : SYSTEM, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts}));
+      S.busy = false; if (S.dropped) return;
+      const copy = aiCopyIndex([mat.text].concat(S.past && S.past.part && typeof S.past.part.text === "string" ? [S.past.part.text] : []));
       const reuse = pastText ? MOCK.reuseIndex(pastText, mat.text) : null;
       const gapOk = !!(S.past || S.style);
-      let qs = paperOf(r.data || {}, {reuse, copy, max: S.n, gapOk});
+      let qs = paperOf(r.data || {}, {reuse, copy, max: S.n, gapOk, plan: P});
       if (qs.length < Math.min(5, S.n)) throw aiErr("empty", "Couldn't write a full paper from that material. Try again, or link more notes to the exam's topics.");
       // checked before the student sees it: the app's own checks, then the AI as the examiner, who rewrites what's wrong
       let fixed = 0;
       status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Checking the paper…`; S.busy = true;
-      try { const v = await review(qs, {mat, topics, blueprint: String((r.data || {}).blueprint || ""), reuse, copy, max: S.n, gapOk, ex, signal: ac ? ac.signal : undefined}); if (v) { qs = v.qs; fixed = v.fixed; } }
+      try { const v = await review(qs, {mat, topics, blueprint: P ? planText(P) : String((r.data || {}).blueprint || ""), reuse, copy, max: S.n, gapOk, ex, signal: ac ? ac.signal : undefined}); if (v) { qs = v.qs; fixed = v.fixed; } }
       catch (e) { if (S.dropped || (e && e.code === "cancelled")) return; }
       S.busy = false; if (S.dropped) return;
-      const fmtNotes = String((r.data || {}).format || "").trim().slice(0, 1500);
+      const fmtNotes = ((P && P.format) || String((r.data || {}).format || "")).trim().slice(0, 1500);
       if (S.past && fmtNotes) saveStyle(ex.courseId, Object.assign({name: S.past.name, notes: fmtNotes, at: Date.now()}, S.shape && S.shape.asked ? {asked: S.shape.asked} : {}, S.shape && S.shape.minutes ? {minutes: S.shape.minutes} : {}));
       // saved as a quiz in the course's deck (a quiz-only deck is made when the course has none)
       const cur = decksArr().find(d => d.courseId === (ex.courseId || "") && !isQuizHolder(d)) || decksArr().find(d => d.courseId === (ex.courseId || ""));
@@ -128552,7 +128649,7 @@ hook("act", act => {
   scheduleRender(); return true;
 });
 if (window.SBPRO && SBPRO.addFeature) SBPRO.addFeature({id: "mock", name: "Mock Exam", free: "1 a term", pro: "Unlimited", where: "In an exam's Prep Plan, under the forecast, and on its timed practice sessions: a timed paper from your own material, marked by topic", act: "mock-open", icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'});
-window.SBMOCK = {open, openAny, planHtml, sessBtn, topicScores, finalsNote, T: {MOCK, material, paperOf, review, run: () => RUN}};
+window.SBMOCK = {open, openAny, planHtml, sessBtn, topicScores, finalsNote, T: {MOCK, material, paperOf, review, plan, planOf, planText, run: () => RUN}};
 hook("act", (act, el, id) => { if (act !== "mock-book") return false; if (window.SBPREP && SBPREP.bookMock) SBPREP.bookMock(id); return true; });
 hook("act", (act, el) => { if (act !== "mock-open") return false; const id = el && el.dataset ? el.dataset.id || "" : ""; if (id) open(id); else openAny(); return true; });
 

@@ -7,7 +7,7 @@ import "../../../src/js/01-ai-policy.js";
 import { firstDeck, neuronsOf } from "./first-deck.js";
 import { attestCheck } from "./attest.js";
 const P = globalThis.SBPOLICY;
-export const { MODEL, PRICE, LONG_PROMPT, LONG_MULT, MAX_INPUT_TOKENS, FRAME_TOKENS, MAX_SCHEMA_CHARS, MAX_BLOCKS, WEB, IMAGE_TOKENS, PDF_PAGE_TOKENS,
+export const { MODEL, PRICE, MODELS, LONG_PROMPT, LONG_MULT, MAX_INPUT_TOKENS, FRAME_TOKENS, MAX_SCHEMA_CHARS, MAX_BLOCKS, WEB, IMAGE_TOKENS, PDF_PAGE_TOKENS,
   TASKS, DEFAULT_TASK, HARD, taskOf, limits, micro, monthOf, dayOf, nextMonth, weekOf, nextWeek, costOf, worstCost, webWorst, textBytes, Meter, Totals,
   strictSchema, readBlocks, pdfPages, buildRequest, readAnswer, refusedEarly, runJob } = P;
 

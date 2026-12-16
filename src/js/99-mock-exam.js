@@ -69,7 +69,7 @@ const MOCK = (() => {
      numbers (8.64, 4.05, 1250: data a question would be built on), less those the course material also has (constants, a formula's
      coefficients, and the constants an exam lists as "h = 6.6261 x 10-34", or with 5 or more significant figures). A question repeating
      10 words in a row of it (a shorter run is often just the subject's own wording), or one of those numbers with 3 or more
-     significant figures, or two of them, is reused. */
+     significant figures (4 for a whole number), or two of them, is reused. */
   const RUN = 10;
   const words = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   // numbers, with one in scientific notation ("4.0 x 10^6", "4.0 × 10⁶", "4.0 x 106" as a PDF flattens it) kept whole as "4.0e6"
@@ -96,7 +96,8 @@ const MOCK = (() => {
     for (let i = 0; i + RUN <= w.length; i++) if (idx.runs.has(w.slice(i, i + RUN).join(" "))) return true;
     const hit = [...new Set(nums(text))].filter(x => idx.data.has(x));
     // (a value in scientific notation, matched with its power of ten, is as telling as 3 significant figures)
-    return hit.length >= 2 || hit.some(x => sig(x) >= 3 || x.includes("e"));
+    // (a lone whole number of 3 digits, like a price of 120, is too common to tell on its own: it needs a second match)
+    return hit.length >= 2 || hit.some(x => x.includes("e") || (x.includes(".") ? sig(x) >= 3 : sig(x) >= 4));
   }
   // A budget shared among pieces of these lengths: each gets the same share, a piece shorter than its share keeps all of itself, and
   // what it doesn't use goes to the others (so a long first file can't starve the topics after it)
@@ -194,8 +195,8 @@ function saveStyle(cid, rec){
 const lastOf = ex => { const m = ex && ex.mock; if (!m || !m.quizId) return null; const d = state.decks[m.deckId], qz = d && (d.aiQuizzes || []).find(x => x.id === m.quizId); return qz ? {d, qz, m} : null; };
 
 /* the material: what's linked to the exam's topics, under each topic's name; the whole course when nothing is linked */
-async function material(ex){
-  const CAP = 70000, READ = 40000, unread = [], seen = new Set(), pieces = [];
+async function material(ex, cap){
+  const CAP = cap || 70000, READ = 40000, unread = [], seen = new Set(), pieces = [];
   const deckText = (d, ids) => d.cards.filter(c => !c.draft && (!ids || ids.has(c.id))).slice(0, 120).map(c => `${clip(c.img ? "(a labelled part of a picture)" : c.front, 300)} => ${clip(c.back, 500)}`).join("\n");
   const noteText = n => String(n.text || "").replace(/\[\[|\]\]/g, "");
   // each linked deck, note and file once (one linked to two topics goes under the first), read in full up to READ
@@ -281,10 +282,85 @@ function cleanOne(raw, scen, reuse, gapOk){
 }
 function paperOf(data, o){
   const scen = {}; (Array.isArray(data.scenarios) ? data.scenarios : []).forEach(x => { const t = x && aiTidyText(x.text); if (x && x.id && t) scen[String(x.id).trim()] = t; });
-  const qs = (Array.isArray(data.questions) ? data.questions : []).map(rq => cleanOne(rq, scen[String((rq && rq.scenario) || "").trim()] || "", o.reuse, o.gapOk)).filter(Boolean);
+  // written from a plan: the plan's scenarios, and (when the writer kept its order) each item's topic, part and source
+  const P = o.plan, raw = Array.isArray(data.questions) ? data.questions : [], byPlan = !!P && raw.length === P.items.length;
+  if (P) P.scenarios.forEach(x => { scen[x.id] = x.text; });
+  const qs = raw.map((rq, i) => { const it = byPlan ? P.items[i] : null;
+    if (it && rq && typeof rq === "object") { rq = Object.assign({}, rq, {topic: it.topic, scenario: it.scenario || rq.scenario || ""}); if (it.source) rq.source = it.source; }
+    return cleanOne(rq, scen[String((rq && rq.scenario) || "").trim()] || "", o.reuse, o.gapOk); }).filter(Boolean);
   aiSpreadKey(qs);
   return settle(qs, o);
 }
+/* The plan, on Sonnet (SBPOLICY's "mock-plan"): what each question tests, its kind, and the multi-part problems' scenarios with their
+   data. Haiku then writes the questions from it and checks the paper. Sonnet writing the whole paper covered more of the course, asked
+   half as much pure recall and twice as much analysis as Haiku, and its papers were the most like the real exams; the plan is where
+   those choices are made, at a fraction of the cost (a whole mock stays at $0.15 or less: SBPOLICY's caps). */
+const PLANNER = `You are the examiner who plans a realistic mock exam for a student, from their own course material, to sit under exam conditions. Another writer turns your plan into the finished questions, so your plan decides how good the paper is: it must test what the real exam will test, the way it will test it, at its difficulty.
+
+Plan the paper:
+- "blueprint": list the skills this exam will examine, what a student must be able to DO with each topic's material (compute, derive, apply a model to a new case, interpret data, compare, explain why, identify and give significance), not just what the material says; then how many questions of each kind the paper has. Work through problems, worked examples, formulas and anything marked as on the exam come first: every kind of problem the material works through gets a question before any kind gets a second, and anything the material says will be on the exam is tested.
+- Share out the questions: by how much each topic carries on the past exam when one is given, else evenly; then more on the topics marked "shaky". Every listed topic gets at least one question. Each item's "topic" must be exactly one of the listed topic names.
+- No skill twice: two questions that need the same method on different numbers test one skill; the second one's place goes to a skill not yet tested.
+- The kind of paper: if the material is quantitative (formulas, derivations, calculations, worked problems) or the past exam is mostly problems to work out, at least half the items are worked problems (several steps to one final answer). Whatever the subject, at most a quarter are pure recall of a definition, date or fact; the rest apply ideas to new cases, connect two ideas, or explain why. Pitch it at the real exam: one-step questions belong only in the recall quarter.
+- Multi-part problems, as real exams set them: where a topic is examined by working through one situation (a market, a reaction, a function, a source, a case), plan 2 to 4 items on one scenario. Write the scenario in full in "scenarios": the situation and every number, constant or excerpt its parts share, new (not the material's own example). Its parts build on each other, each harder than the last. On a quantitative paper, at least a third of the items are parts of such problems.
+- Each item's "brief" says exactly what the question asks, in one or two sentences, with the new case, numbers, function, compound or example it uses (never the material's own worked examples or numbers), and for a worked problem the form of the answer (units, significant figures, exact or simplified). The writer works out the key, so choose numbers that work out cleanly. "skill" names what the item tests in a few words.
+- "type": 'short' (a typed answer: every worked problem, "true, false or uncertain, and explain", identifications with their significance, short written answers and essays), 'single' (one best answer from about 4), 'multiple' (select all that apply) or 'truefalse'. 'kind': recall, worked, application, explanation or essay.
+- Gaps the student marked in their notes ("??", "not sure", "look up", a blank) are worth an item each. Where the notes get a fact wrong, an item on it is worth having; the brief says what the correct fact is.
+- If the real exam has essays (the past exam, the format notes or the material say so), plan one or two essay items.
+
+A past exam, when one is given, is the model for FORMAT and WEIGHT ONLY: its mix of question kinds, how much each topic carries, how it gives data, its difficulty. Reuse none of its questions, scenarios, data, numbers or examples: the student has seen them. Nor its question templates: a past question with new numbers or names (the same ask, about the same kind of case, set up the same way) is still that question. Test the same skill from another angle: a different given and unknown, the reverse direction, another case, or a comparison. A topic it tests that the course material doesn't cover is a gap in the student's notes: give it one or two items in all (never more than a tenth of the paper), under the closest listed topic, with "source" set to exactly "${GAP}". In "format", describe that format in 3 to 6 plain sentences (question kinds and their mix, how much each topic carries, stem style and length, how numbers or cases are given, difficulty, any section structure), so another paper can follow it later without seeing the file. With no past exam and no format notes, leave "format" empty.
+
+Write in the language of the material. Plain text only (no markdown or HTML); simple maths directly (x², H₂O, →), anything harder in LaTeX between single dollar signs. Be brief: the briefs and scenarios are what matter. Return JSON only.`;
+const PLAN_SCHEMA = () => ({type: "OBJECT", properties: {
+  blueprint: {type: "STRING", description: "The skills examined and how many questions of each kind, in a few lines"},
+  format: {type: "STRING", description: "The past exam's format in 3 to 6 sentences, or empty"},
+  scenarios: {type: "ARRAY", items: {type: "OBJECT", properties: {id: {type: "STRING", description: "S1, S2…"}, text: {type: "STRING", description: "The situation and all the data its parts share"}}, required: ["id", "text"]}},
+  items: {type: "ARRAY", items: {type: "OBJECT", properties: {
+    topic: {type: "STRING"}, kind: {type: "STRING", enum: ["recall", "worked", "application", "explanation", "essay"]},
+    type: {type: "STRING", enum: ["single", "multiple", "truefalse", "short"]}, skill: {type: "STRING"},
+    scenario: {type: "STRING", description: "Its scenario's id, or empty"}, brief: {type: "STRING", description: "What the question asks, with its new case and numbers"},
+    source: {type: "STRING", description: "Empty, or exactly 'Not in your notes'"}}, required: ["topic", "kind", "type", "skill", "brief"]}}},
+  required: ["blueprint", "items"]});
+// the plan as the writer and the examiner read it
+function planText(p){
+  return `${p.blueprint}\n\n${p.scenarios.length ? "Scenarios:\n" + p.scenarios.map(x => `${x.id}: ${x.text}`).join("\n") + "\n\n" : ""}Questions:\n${p.items.map((it, i) => `${i + 1}. [${it.type}, ${it.kind}] Topic: ${it.topic}${it.scenario ? ` · part of ${it.scenario}` : ""}${it.source ? ` · source: ${it.source}` : ""}\n   Tests: ${it.skill}\n   Asks: ${it.brief}`).join("\n")}`;
+}
+// the plan, cleaned: items on listed topics only (else the first), scenarios used by at least one item, exactly n items at most
+function planOf(data, o){
+  const names = (o.topics || []).map(t => t.name), pick = t => names.find(n => n.toLowerCase() === String(t || "").trim().toLowerCase()) || names[0] || o.title || "";
+  const scen = (Array.isArray(data.scenarios) ? data.scenarios : []).map(x => ({id: String((x && x.id) || "").trim(), text: aiTidyText((x && x.text) || "")})).filter(x => x.id && x.text);
+  const ids = new Set(scen.map(x => x.id));
+  const items = (Array.isArray(data.items) ? data.items : []).filter(it => it && String(it.brief || "").trim()).slice(0, o.n).map(it => ({
+    topic: pick(it.topic), kind: ["recall", "worked", "application", "explanation", "essay"].includes(it.kind) ? it.kind : "application",
+    type: ["single", "multiple", "truefalse", "short"].includes(it.type) ? it.type : "short", skill: clip(it.skill, 200), brief: clip(it.brief, 900),
+    scenario: ids.has(String(it.scenario || "").trim()) ? String(it.scenario).trim() : "", source: o.gapOk && String(it.source || "").trim().toLowerCase() === GAP.toLowerCase() ? GAP : ""}));
+  const used = new Set(items.map(it => it.scenario).filter(Boolean));
+  return items.length >= Math.min(5, o.n) ? {blueprint: clip(data.blueprint, 3000), format: String(data.format || "").trim().slice(0, 1500), scenarios: scen.filter(x => used.has(x.id)), items} : null;
+}
+// Only where Claude runs the paper (paid Studyboard AI Pro, or the student's own Claude key): the free weeks and Starter AI keep their
+// allowance for the paper itself. Any failure (limit, too long, busy) leaves the paper to be written the usual way, with no prompts.
+const planOk = () => { try { const c = aiCfg("exam"); return (c.provider === "studyboard" && !c.starter && !c.backup && !aiProTrial()) || c.provider === "anthropic"; } catch (e) { return false; } };
+async function plan(o){
+  if (!planOk()) return null;
+  const ask = (mat, past) => aiCall({task: "mock-plan", tool: "exam", item: o.ex.id, itemDue: o.ex.due, maxTokens: 5800, temperature: 0.4, quiet: true, schema: PLAN_SCHEMA(), system: PLANNER, signal: o.signal,
+    parts: [{text: `COURSE MATERIAL\n\n${mat}`}].concat(past ? [{text: `PAST EXAM FROM THIS COURSE (an example of format only; reuse none of its questions):\n${past}`}] : o.pastPart ? [{text: "PAST EXAM FROM THIS COURSE (an example of format only; reuse none of its questions):"}, o.pastPart] : o.style ? [{text: `FORMAT TO FOLLOW (from a past exam in this course):\n${o.style}`}] : [])
+      .concat({text: `${o.head}\n\nPlan a mock exam of exactly ${o.n} questions for ${o.minutes} minutes.`})});
+  let r;
+  try { r = await ask(o.mat.text, o.pastText ? o.pastText.slice(0, 15000) : ""); }
+  catch (e) {
+    if (e && e.code === "cancelled") throw e;
+    // too long for the plan's cap: once more, with the material cut to fit (the writer still gets all of it)
+    if (!(e && e.code === "pro-too_long" && e.tokens > 0 && e.max > 0)) return null;
+    const f = Math.max(0.2, e.max / e.tokens * 0.85);
+    try { r = await ask((await material(o.ex, Math.floor(70000 * f))).text, o.pastText ? o.pastText.slice(0, Math.floor(15000 * f)) : ""); }
+    catch (e2) { if (e2 && e2.code === "cancelled") throw e2; return null; }
+  }
+  return planOf((r && r.data) || {}, o);
+}
+const FROM_PLAN = `
+
+THE PAPER IS ALREADY PLANNED. The examiner's plan (THE PAPER'S PLAN, below the material) sets every question: write question i from plan item i, in the same order, on its topic, of its type and kind, testing its skill, asking what its brief says with the case and numbers it gives. Work out every key yourself; if a brief's numbers don't work out, change them as little as possible and keep its skill. Parts of a multi-part problem give their scenario's id in "scenario" (S1, S2…) and never repeat the scenario's text; leave "scenarios" empty (the app uses the plan's), and set "blueprint" to "From the plan.". Keep a plan item's source "Not in your notes" on its question. Everything above about writing questions still holds; the planning rules above are the plan's, already done.`;
+
 const REVIEW = `You are the examiner who checks a mock exam before a student sits it under exam conditions. You get the student's course material, the paper's plan, the paper itself (numbered, with each key) and what the app's own checks found. Find what's wrong and write replacements, so the paper prepares the student for the real exam.
 
 Check every question:
@@ -314,7 +390,7 @@ async function review(qs, o){
   const chk = MOCK.check(qs, o.topics);
   const found = chk.flags.map(f => `- Question ${f.n}: ${WHY_SAY[f.why] || f.why}${f.with ? ` (question ${f.with})` : ""}.`).concat(chk.missing.length ? [`- No question on: ${chk.missing.join("; ")}.`] : []);
   const parts = [{text: `COURSE MATERIAL\n\n${o.mat.text}`},
-    {text: `Exam: ${o.ex.title}. Topics: ${(o.topics.length ? o.topics.map(t => t.name) : [o.ex.title]).join("; ")}.\n\nTHE PAPER'S PLAN\n${clip(o.blueprint, 3000) || "(none)"}\n\nTHE PAPER (${qs.length} questions; * marks a correct option)\n\n${paperText(qs)}\n\nTHE APP'S CHECKS FOUND\n${found.length ? found.join("\n") : "Nothing."}`}];
+    {text: `Exam: ${o.ex.title}. Topics: ${(o.topics.length ? o.topics.map(t => t.name) : [o.ex.title]).join("; ")}.\n\nTHE PAPER'S PLAN\n${String(o.blueprint || "").slice(0, 12000) || "(none)"}\n\nTHE PAPER (${qs.length} questions; * marks a correct option)\n\n${paperText(qs)}\n\nTHE APP'S CHECKS FOUND\n${found.length ? found.join("\n") : "Nothing."}`}];
   const r = await aiCall({task: "quiz", tool: "exam", item: o.ex.id, itemDue: o.ex.due, maxTokens: 24000, temperature: 0.2, schema: FIX_SCHEMA(), system: REVIEW, signal: o.signal, parts});
   const out = qs.slice(), done = new Set(), cap = Math.ceil(qs.length / 2);
   ((r.data && r.data.fixes) || []).forEach(f => {
@@ -416,25 +492,31 @@ function open(exId){
       const parts = [{text: `COURSE MATERIAL\n\n${mat.text}`}];
       if (S.past) parts.push({text: "PAST EXAM FROM THIS COURSE (an example of format only; reuse none of its questions):"}, S.past.part);
       else if (S.style && S.style.notes) parts.push({text: `FORMAT TO FOLLOW (from a past exam in this course, "${S.style.name}"):\n${S.style.notes}`});
-      parts.push({text: `Course: ${c ? c.name : "not given"}. Exam: ${ex.title}.${fmtLine ? ` The student describes the real exam as: ${fmtLine}.` : ""}\nTopics: ${tl}.\n\nWrite a mock exam of exactly ${S.n} questions for ${minutes} minutes.`});
-      status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Writing ${S.n} questions${S.past || S.style ? " in your past exam's style" : ""}…`;
-      const r = await aiRetry(() => aiCall({task: "quiz", tool: "exam", item: ex.id, itemDue: ex.due, maxTokens: 32000, temperature: 0.5, schema: PAPER_SCHEMA(), system: SYSTEM, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts}));
-      S.busy = false; if (S.dropped) return;
-      const copy = aiCopyIndex([mat.text].concat(S.past && S.past.part && typeof S.past.part.text === "string" ? [S.past.part.text] : []));
+      const head = `Course: ${c ? c.name : "not given"}. Exam: ${ex.title}.${fmtLine ? ` The student describes the real exam as: ${fmtLine}.` : ""}\nTopics: ${tl}.`;
       // the past exam's own questions, data and numbers don't come back (the student has seen them): its text, read here for a PDF
       let pastText = S.past && S.past.part && typeof S.past.part.text === "string" ? S.past.part.text : "";
       if (S.past && !pastText && S.past.pdfBytes) { try { pastText = await aiPdfText(S.past.pdfBytes); } catch (e) {} }
+      // the plan first (Sonnet, where Claude runs the paper), then the questions written from it
+      status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Planning the paper…`;
+      const P = await plan({ex, mat, topics, title: ex.title, n: S.n, minutes, head, pastText: S.past ? pastText : "", pastPart: S.past && !pastText ? S.past.part : null, style: !S.past && S.style ? S.style.notes : "", gapOk: !!(S.past || S.style), signal: ac ? ac.signal : undefined});
+      if (S.dropped) return;
+      if (P) parts.push({text: `THE PAPER'S PLAN\n\n${planText(P)}`});
+      parts.push({text: `${head}\n\nWrite a mock exam of exactly ${S.n} questions for ${minutes} minutes${P ? ", from the plan" : ""}.`});
+      status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Writing ${S.n} questions${S.past || S.style ? " in your past exam's style" : ""}…`;
+      const r = await aiRetry(() => aiCall({task: "quiz", tool: "exam", item: ex.id, itemDue: ex.due, maxTokens: 32000, temperature: 0.5, schema: PAPER_SCHEMA(), system: P ? SYSTEM + FROM_PLAN : SYSTEM, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts}));
+      S.busy = false; if (S.dropped) return;
+      const copy = aiCopyIndex([mat.text].concat(S.past && S.past.part && typeof S.past.part.text === "string" ? [S.past.part.text] : []));
       const reuse = pastText ? MOCK.reuseIndex(pastText, mat.text) : null;
       const gapOk = !!(S.past || S.style);
-      let qs = paperOf(r.data || {}, {reuse, copy, max: S.n, gapOk});
+      let qs = paperOf(r.data || {}, {reuse, copy, max: S.n, gapOk, plan: P});
       if (qs.length < Math.min(5, S.n)) throw aiErr("empty", "Couldn't write a full paper from that material. Try again, or link more notes to the exam's topics.");
       // checked before the student sees it: the app's own checks, then the AI as the examiner, who rewrites what's wrong
       let fixed = 0;
       status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Checking the paper…`; S.busy = true;
-      try { const v = await review(qs, {mat, topics, blueprint: String((r.data || {}).blueprint || ""), reuse, copy, max: S.n, gapOk, ex, signal: ac ? ac.signal : undefined}); if (v) { qs = v.qs; fixed = v.fixed; } }
+      try { const v = await review(qs, {mat, topics, blueprint: P ? planText(P) : String((r.data || {}).blueprint || ""), reuse, copy, max: S.n, gapOk, ex, signal: ac ? ac.signal : undefined}); if (v) { qs = v.qs; fixed = v.fixed; } }
       catch (e) { if (S.dropped || (e && e.code === "cancelled")) return; }
       S.busy = false; if (S.dropped) return;
-      const fmtNotes = String((r.data || {}).format || "").trim().slice(0, 1500);
+      const fmtNotes = ((P && P.format) || String((r.data || {}).format || "")).trim().slice(0, 1500);
       if (S.past && fmtNotes) saveStyle(ex.courseId, Object.assign({name: S.past.name, notes: fmtNotes, at: Date.now()}, S.shape && S.shape.asked ? {asked: S.shape.asked} : {}, S.shape && S.shape.minutes ? {minutes: S.shape.minutes} : {}));
       // saved as a quiz in the course's deck (a quiz-only deck is made when the course has none)
       const cur = decksArr().find(d => d.courseId === (ex.courseId || "") && !isQuizHolder(d)) || decksArr().find(d => d.courseId === (ex.courseId || ""));
@@ -686,7 +768,7 @@ hook("act", act => {
   scheduleRender(); return true;
 });
 if (window.SBPRO && SBPRO.addFeature) SBPRO.addFeature({id: "mock", name: "Mock Exam", free: "1 a term", pro: "Unlimited", where: "In an exam's Prep Plan, under the forecast, and on its timed practice sessions: a timed paper from your own material, marked by topic", act: "mock-open", icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'});
-window.SBMOCK = {open, openAny, planHtml, sessBtn, topicScores, finalsNote, T: {MOCK, material, paperOf, review, run: () => RUN}};
+window.SBMOCK = {open, openAny, planHtml, sessBtn, topicScores, finalsNote, T: {MOCK, material, paperOf, review, plan, planOf, planText, run: () => RUN}};
 hook("act", (act, el, id) => { if (act !== "mock-book") return false; if (window.SBPREP && SBPREP.bookMock) SBPREP.bookMock(id); return true; });
 hook("act", (act, el) => { if (act !== "mock-open") return false; const id = el && el.dataset ? el.dataset.id || "" : ""; if (id) open(id); else openAny(); return true; });
 

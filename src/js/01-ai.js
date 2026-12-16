@@ -889,7 +889,7 @@ function aiWaiting(d){ AI_WAITING = Math.max(0, AI_WAITING + d); try { document.
 // intent) is written at a low temperature unless the caller sets one: a small model at 0.4 rewords and drifts more than a big one
 // does, and these answers are checked against the material's own wording. Talk and explanations keep 0.4.
 const DEV_EXACT_TASK = /^(cards|cards-light|quiz|cases|topics|summary|classify|ocr|transcribe|transcript|photo|capture|syllabus|title|linknotes|outline|check|grade|rubric|ask-pdf|quickadd|task|triage|mathread|estimate)$/;
-async function aiCall({system, parts, schema, maxTokens = 24000, temperature, onStatus, onPartial, fast = false, timeout, auto = false, task = "", signal, search = false, urlContext = false, tool = "", item = "", itemDue = ""}){
+async function aiCall({system, parts, schema, maxTokens = 24000, temperature, onStatus, onPartial, fast = false, timeout, auto = false, task = "", signal, search = false, urlContext = false, tool = "", item = "", itemDue = "", quiet = false}){
   const arguments0 = arguments[0];
   // tool: the Pro tool this AI step belongs to ("exam", "paper", ...), for Starter AI; item and itemDue: the exam or paper it's for
   let cfg = aiCfg(auto ? "" : tool);
@@ -917,7 +917,7 @@ async function aiCall({system, parts, schema, maxTokens = 24000, temperature, on
     if (cfg.provider === "studyboard") {
       const backup = aiProBackup(cfg.keys || {}) || (aiDevReady() ? "device" : "");
       const st = cfg.starter ? {tool: cfg.starter, item, itemDue} : null, before = st ? Object.assign({}, aiStarter() || {}) : null;
-      try { const r = await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, hasBackup: !!backup, starter: st}); if (st) { try { aiStarterDone(st, task, before); } catch (x) {} } return r; }
+      try { const r = await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, hasBackup: !!backup, starter: st, quiet}); if (st) { try { aiStarterDone(st, task, before); } catch (x) {} } return r; }
       catch (e) {
         // Starter AI turned it away: the student's own key or this device's AI takes over when there is one
         if (e && e.starter && !(signal && signal.aborted) && aiCfg(tool).provider !== "studyboard" && aiCfg(tool).key) { if (!auto) aiWaiting(-1); clearTimeout(slow); try { return await aiCall(arguments0); } finally { if (!auto) aiWaiting(1); } }
@@ -926,7 +926,7 @@ async function aiCall({system, parts, schema, maxTokens = 24000, temperature, on
     // The AI on this device: nothing is sent anywhere (01-ai-device.js)
     if (cfg.provider === "device") return await devCall({system, parts, schema, maxTokens, temperature: devTemp, signal, search, urlContext, onStatus, onPartial, auto});
     // Claude only ever runs as Studyboard AI Pro does (Haiku 5.5, thinking per job, its limits), whatever model was saved
-    if (cfg.provider === "anthropic") return await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, own: cfg.key});
+    if (cfg.provider === "anthropic") return await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, own: cfg.key, quiet});
     if (cfg.provider === "openai") return await openaiCall(cfg, {system, parts, schema, maxTokens, ms, signal, search, urlContext});
     return await geminiCall(cfg, {system, parts, schema, maxTokens, temperature, fast, ms, task, signal, search, urlContext});
   } finally { clearTimeout(slow); if (!auto) aiWaiting(-1); }
@@ -1084,7 +1084,8 @@ async function proCall(o){
     }
   }
 }
-async function proCallOnce({system, parts, schema, ms, task, signal, auto, search, urlContext, own, hasBackup, starter, rq}){
+// quiet: an optional step (the mock exam's plan): when it can't run, no limit or upgrade prompts, just the error (too_long carries tokens and max)
+async function proCallOnce({system, parts, schema, ms, task, signal, auto, search, urlContext, own, hasBackup, starter, rq, quiet}){
   const content = claudeBlocks(parts), job = {task, system, content, schema: schema ? toJsonSchema(schema) : null, search: !!search, urlContext: !!urlContext, auto: !!auto};
   let res, j;
   if (own) {
@@ -1155,6 +1156,7 @@ async function proCallOnce({system, parts, schema, ms, task, signal, auto, searc
   const out = why === "used_up" || why === "today" || why === "device" || why === "pool";
   // Out of allowance with the student's own key to fall back on: no message, the job just moves to their key
   // the free weeks: the first time it runs out, the friendly popup (trialOutPop); every time after, only a note at the bottom
+  if (why && quiet) throw Object.assign(aiErr(out ? "limit" : "pro-" + why, (own && aiOwnWords()[why] || aiProWords()[why]).err), {out: out && !own, tokens: j.tokens, max: j.max});
   if (why) { if (!auto && !(out && hasBackup)) { if (!own && out && aiProTrial()) { if (!(why !== "pool" && trialOutPop(why))) trialOutNote(why); } else aiProPrompt(why, !!own); } try { scheduleRender(); } catch(e) {} throw Object.assign(aiErr(out ? "limit" : "pro-" + why, (own && aiOwnWords()[why] || aiProWords()[why]).err), {out: out && !own}); }
   if (j.error === "not_pro" || j.error === "off" || j.error === "unconfirmed") { if (!(j.on && j.tier === "starter")) aiProSet({on: false}); try { scheduleRender(); } catch(e) {} throw aiErr("nokey", j.error === "unconfirmed" ? "Confirm your email to use Studyboard AI Pro." : "Studyboard AI Pro comes with Pro. Add your own free Gemini key in Settings to use AI without it."); }
   if (res.status === 429 && j.error === "paused") throw Object.assign(aiErr("limit", "Studyboard AI is paused on this account for an hour or two, after several requests in a row that it couldn't answer. Try again later."), {rate: true});

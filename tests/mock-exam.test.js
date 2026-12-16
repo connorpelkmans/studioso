@@ -60,6 +60,9 @@ ok(!X.reused({stem: "A beam passes through the field of a charged plate. Which w
 ok(!X.reused({stem: "Find the ionization energy of He+ in n = 2. Use RH = 2.1799 x 10^-18 J and NA = 6.022 x 10^23."}, idx), "the constants the past exam lists can be used");
 ok(!X.reused({stem: "An electron is accelerated through a potential of 150 V. Find its speed."}, idx), "a new problem passes");
 ok(!X.reused({stem: "x"}, X.reuseIndex("", "")), "no past exam: nothing is reused");
+{ const ix = X.reuseIndex("Q3 A consumer has utility 120 minus the price she pays, and buys at most one unit from the store.", "");
+  ok(!X.reused({stem: "Five bidders have values uniform on [0, 120]. Find the expected revenue."}, ix), "a lone 3-digit whole number from the past exam isn't a copy");
+  ok(X.reused({stem: "Values are uniform on [0, 120]; utility is 120 minus 4375 per unit."}, X.reuseIndex("utility 120 minus 4375 per unit of the good bought today", "")), "a 4-digit one is"); }
 ok(X.reused({stem: "Find the de Broglie wavelength of an electron moving at 4.0 × 10⁶ m/s."}, X.reuseIndex("Q2 (a) A free electron travels at 4.0 x 106 m/s. Calculate its wavelength in nm, please, quickly.", "wavelength = h / mv")), "a value in scientific notation, however it's written");
 ok(!X.reused({stem: "An electron moves at 3.0 × 10⁶ m/s."}, X.reuseIndex("A free electron travels at 4.0 x 10^6 m/s.", "")), "a different value isn't reused");
 

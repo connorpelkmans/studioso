@@ -195,6 +195,47 @@ const STEMS = ["A cyclist speeds up steadily from rest along a straight road. Wh
       ok(!page.errs.length, "no errors: " + page.errs.join(" | "));
       await ctx.close();
     }
+    {
+      // Where Claude runs the paper (here a student's own Claude key, so the app's own copy of the AI rules runs for real): the plan on
+      // Sonnet, then Haiku writes the questions from it and checks the paper
+      const {ctx, page} = await F.mk(browser, 1200, 800, {ai: true, seed: (() => { const S = F.SEED(); S.settings = Object.assign({}, S.settings, {ai: {provider: "anthropic", model: "studyboard"}}); return S; })()});
+      await page.evaluate(() => { localStorage.setItem("studyboard:aiKeys", JSON.stringify({anthropic: "sk-ant-api03-TESTTESTTESTTESTTESTTESTTESTTEST"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({anthropic: {v: 1, at: 1}})); });
+      await page.reload(); await page.waitForTimeout(1200);
+      const plan = {blueprint: "Kinematics problems, forces applied, waves explained.", format: "", scenarios: [{id: "S1", text: "A cart of mass 2.0 kg starts from rest on a level track and is pushed with a constant 6.0 N force for 4.0 s."}],
+        items: T.map((topic, i) => ({topic: i === 3 ? "forces " : topic, kind: i < 2 ? "worked" : "application", type: i < 2 ? "short" : "single", skill: `skill ${i + 1}`, brief: `Ask about idea ${i + 1} with a new case.`, scenario: i < 2 ? "S1" : "", source: ""}))};
+      const sq = (stem, answer) => ({type: "short", stem, options: [], correct: [], answer, rationale: "Worked out.", optionNotes: [], topic: "Waves", source: "", hint: ""});
+      const gen = paper(); gen.questions[0] = Object.assign(sq("What is the cart's acceleration? Give m/s².", "3.0 m/s²"), {scenario: "S1"}); gen.questions[1] = Object.assign(sq("How far does it travel in the 4.0 s? Give metres.", "24 m"), {scenario: "S1"});
+      gen.questions[9].stem = "A wave question: name the unit of frequency for any periodic motion.";
+      const reqs = [], counts = []; let mode = "ok";
+      await ctx.route(/api\.anthropic\.com/, async route => {
+        const url = route.request().url(), b = JSON.parse(route.request().postData() || "{}");
+        if (/count_tokens/.test(url)) { counts.push(b.model); return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({input_tokens: mode === "long" && counts.length === 1 ? 40000 : 9000})}); }
+        reqs.push(b); const sys = JSON.stringify(b.system || ""), isPlan = /plans a realistic mock exam/.test(sys), isCheck = /examiner who checks/.test(sys);
+        if (isPlan && mode === "fail") return route.fulfill({status: 529, contentType: "application/json", body: JSON.stringify({type: "error", error: {type: "overloaded_error", message: "busy"}})});
+        const out = isPlan ? plan : isCheck ? {fixes: []} : gen;
+        return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({id: "m", type: "message", role: "assistant", model: b.model, content: [{type: "text", text: JSON.stringify(out)}], stop_reason: "end_turn", usage: {input_tokens: 9000, output_tokens: 3000}})});
+      });
+      const run = async () => { await F.act(page, "prep-plan", "ex1"); await page.waitForSelector(".pp-mock"); await page.click('.pp-mock [data-act="mock-open"]'); await page.waitForSelector(".mock-setup"); await page.click('[data-mk-n="10"]'); await page.click("#mkGo"); await page.waitForSelector("#mkStart", {timeout: 30000}); };
+      await run();
+      const [p1, w1, c1] = reqs, user = r => JSON.stringify(r.messages);
+      ok(reqs.length === 3 && p1.model === "claude-sonnet-5-5" && p1.max_tokens === 5800 && w1.model === "claude-haiku-5-5" && c1.model === "claude-haiku-5-5", "three steps: the plan on Sonnet (at most 5,800 tokens out), the questions and the check on Haiku: " + reqs.map(r => r.model).join(", "));
+      ok(/Plan a mock exam of exactly 10 questions/.test(user(p1)) && /COURSE MATERIAL/.test(user(p1)) && /THE PAPER'S PLAN/.test(user(w1)) && /Asks: Ask about idea 3 with a new case/.test(user(w1)) && /THE PAPER IS ALREADY PLANNED/.test(JSON.stringify(w1.system)) && /Tests: skill 1/.test(user(c1)), "the writer gets the material and the plan; the examiner's check gets the plan too");
+      let st = await F.store(page), qz = (Array.isArray(st.decks) ? st.decks : Object.values(st.decks)).flatMap(d => d.aiQuizzes || []).find(q => q.kind === "mock");
+      ok(qz && qz.questions.length === 10 && qz.questions.slice(0, 2).every(q => /6\.0 N force/.test(q.scen)) && qz.questions[0].topic === "Kinematics" && qz.questions[3].topic === "Forces" && qz.questions[9].topic === "Waves", "the paper keeps the plan's scenario on its parts and each item's topic (the writer's own topic for a part is corrected to the plan's)");
+      // a plan too long for its cap: asked once more with less material
+      mode = "long"; reqs.length = 0; counts.length = 0; await page.click('[data-act="close"]').catch(() => {}); await page.keyboard.press("Escape").catch(() => {});
+      await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("coursework:v2")); (Array.isArray(s.tasks) ? s.tasks : []).forEach(t => { if (t.id === "ex1") delete t.mock; }); localStorage.setItem("coursework:v2", JSON.stringify(s)); });
+      await page.reload(); await page.waitForTimeout(1200); await run();
+      ok(reqs.length === 3 && reqs[0].model === "claude-sonnet-5-5" && counts.filter(m => m === "claude-sonnet-5-5").length === 2, "a plan over its 21,000-token cap is sent again with less material, and runs");
+      // the plan fails: the paper is written the usual way, with no message about it
+      mode = "fail"; reqs.length = 0;
+      await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("coursework:v2")); (Array.isArray(s.tasks) ? s.tasks : []).forEach(t => { if (t.id === "ex1") delete t.mock; }); localStorage.setItem("coursework:v2", JSON.stringify(s)); });
+      await page.reload(); await page.waitForTimeout(1200); await run();
+      const w2 = reqs.find(r => r.model === "claude-haiku-5-5");
+      ok(w2 && !/THE PAPER IS ALREADY PLANNED/.test(JSON.stringify(w2.system)) && !/THE PAPER'S PLAN/.test(JSON.stringify(w2.messages)) && await page.locator(".pro-sheet, .ai-pro-prompt").count() === 0, "when the plan can't run, Haiku plans and writes the paper itself, and nothing pops up");
+      ok(!page.errs.length, "no errors: " + page.errs.join(" | "));
+      await ctx.close();
+    }
     console.log(`\nmock-exam.e2e.js: ${n} checks passed`);
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
