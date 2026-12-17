@@ -281,7 +281,7 @@
     // the library makes its sprite canvases with document.createElement and reads window.devicePixelRatio
     self.window = self; self.document = {createElement: () => new OffscreenCanvas(1, 1)};
     const stop = () => { if (raf > 0) cancelAnimationFrame(raf); clearTimeout(rafT); raf = 0; rafT = 0; };
-    const gapNow = () => (performance.now() < hold60 ? 14 : gap);
+    const gapNow = () => (performance.now() < hold60 ? Math.max(14, gap) : gap);
     const running = () => !hidden && (live || performance.now() < finUntil);
     const next = () => { const g = gapNow(), wait = last ? g - (performance.now() - last) + 1 : 0; if (g > 45 && wait > 4) { rafT = setTimeout(() => { rafT = 0; if (raf === -1) raf = requestAnimationFrame(tick); }, wait); return -1; } return requestAnimationFrame(tick); };
     function draw(){
@@ -385,7 +385,8 @@
   const stopLoop = () => { if (cur && cur.wk) return; cancelAnimationFrame(raf); clearTimeout(rafT); raf = 0; rafT = 0; };
   // Sleep between frames
   let cost2 = 0, hold60 = 0;
-  const gapNow = () => (performance.now() < hold60 ? 14 : (MO() ? MO().frameMs() : FRAME_MS));
+  // a scene that can't keep up holds at 60 for a while, but never draws faster than the frame rate it was given
+  const gapNow = () => { const g = MO() ? MO().frameMs() : FRAME_MS; return performance.now() < hold60 ? Math.max(14, g) : g; };
   const nextFrame = () => { const gap = gapNow(), wait = last ? gap - (performance.now() - last) + 1 : 0; if (gap > 45 && wait > 4) { rafT = setTimeout(() => { rafT = 0; if (raf === -1) raf = requestAnimationFrame(tick); }, wait); return -1; } return requestAnimationFrame(tick); };
   const broken = new Set();
   // the Shop's live preview of a scene is running (live(), below): the board's own scene waits under it
