@@ -415,7 +415,7 @@ All but `/v1/first-deck` need the student's Supabase access token as `Authorizat
 | `POST /v1/call/peers?call=<id>` | Whose mics to pull: `{peers: [{user, sessionId, trackName}]}` |
 | `POST /v1/call/sfu?call=<id>&op=push\|pull\|renegotiate\|close` | Your own session's SFU requests, checked (only your own mic out, only the mics of people in the call in) |
 | `POST /v1/call/transcribe?call=<id>&at=<ms>&ms=<ms>` | One part of your own voice (Notes on and Include Me) → `{id, text, at, end}`; the audio isn't kept |
-| `POST /v1/call/recap?call=<id>` / `catchup` | The call's recap (saved for the group) / a 3-sentence catch-up. `409 empty` with no lines |
+| `POST /v1/call/recap?call=<id>` / `catchup` | The call's recap (saved for the group) / a 3-sentence catch-up. `409 empty` with no lines. With `&live=1` (a project call's Tasks Heard) the saved recap comes back as is (`cached: true`) when no new line was said or it's under 45 seconds old |
 | `GET /v1/call/status` | `{on, notes, recap}` |
 | `GET /v1/owner/usage?days=30` | Your usage summary (needs `OWNER_TOKEN`, not a student's sign-in); `?user=<id>` for one student |
 

@@ -19,7 +19,7 @@ const MAX_SDP = 200 * 1024;
 const MAX_PULL = 24;
 // a part of someone's voice: at least half a second, at most 2 minutes
 const PART_MIN_MS = 500, PART_MAX_MS = 120000;
-const RECAP_MAX_TOKENS = 4000, CATCHUP_MAX_TOKENS = 400;
+const RECAP_MAX_TOKENS = 4000, CATCHUP_MAX_TOKENS = 400, LIVE_EVERY_MS = 45000;
 // at most this much transcript goes to Claude (the most recent part of a very long call)
 const MAX_TRANSCRIPT_CHARS = 120000;
 
@@ -91,7 +91,8 @@ Return ONLY one JSON object, no other text:
 Rules for actionItems:
 - Only real commitments: someone says they'll do something ("I'll...", "I can do..."), or agrees when asked ("Can you...?" "Yes"), or the group agrees someone does it. Ideas, maybes and questions go in openQuestions instead.
 - evidence must be copied word for word from one transcript line (at most 200 characters); atMs is that line's time in milliseconds.
-- assignee is the id of the member who committed (from the member list), or null if unclear.
+- assignee is the id of the member who committed (from the member list), or null if unclear. Someone asked by name ("Maya, can you...") who agrees is the assignee; "I'll do it" means the speaker.${input.group && input.group.kind === "project" ? `
+- This is a project group: also list work the group agrees must get done even when nobody took it yet, with assignee null.` : ""}
 - Resolve dates against today ("by Thursday" is the next Thursday). If the day is unclear, due is null. Never guess.
 - If an open task already covers it, set matchesTask to that task's id instead of making a duplicate.
 At most 15 actionItems, 10 decisions, 10 openQuestions, 12 topics.`;
@@ -106,6 +107,16 @@ ${transcriptText(input)}`;
   return { system, messages: [{ role: "user", content: user }] };
 }
 // the first {...} in the model's text, parsed; null when there isn't one
+// A short name for an item that stays the same when the list is made again during the call: from the words it came from (and its
+// title, when two items came from the same words). People's choices (added, set aside) follow it from one list to the next.
+export function itemKey(evidence, title, used) {
+  const h = s => { let x = 0x811c9dc5; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 0x01000193) >>> 0; } return x.toString(36); };
+  let k = "k" + h(norm(evidence));
+  if (used && used.has(k)) k = "k" + h(norm(evidence) + "|" + norm(title));
+  for (let n = 2; used && used.has(k); n++) k = "k" + h(norm(evidence) + "|" + norm(title) + "|" + n);
+  if (used) used.add(k);
+  return k;
+}
 export function firstJson(text) {
   const s = String(text || ""), a = s.indexOf("{");
   if (a < 0) return null;
@@ -121,7 +132,7 @@ export function cleanRecap(raw, input, today) {
   const open = new Set((input.tasks || []).map(t => String(t.id).toLowerCase()));
   const segs = (input.segments || []).map(s => ({ n: norm(s.text), start: Number(s.start) || 0, user: String(s.user || "").toLowerCase() }));
   const day = DAY.test(String(today || "")) ? today : new Date().toISOString().slice(0, 10), t0 = Date.parse(day + "T00:00:00Z");
-  const items = [];
+  const items = [], used = new Set();
   for (const it of (Array.isArray(raw.actionItems) ? raw.actionItems : []).slice(0, 15)) {
     if (!it || typeof it !== "object") continue;
     const title = clip(it.title, 200), ev = clip(it.evidence, 200), nev = norm(ev);
@@ -134,7 +145,7 @@ export function cleanRecap(raw, input, today) {
     if (due) { const t = Date.parse(due + "T00:00:00Z"); if (!Number.isFinite(t) || t < t0 - 86400000 || t > t0 + 366 * 86400000 || new Date(t).toISOString().slice(0, 10) !== due) due = null; }
     const m = it.matchesTask == null ? null : String(it.matchesTask).toLowerCase();
     const conf = Number(it.confidence);
-    items.push({ title, assignee, due, evidence: ev, atMs: seg.start, speaker: seg.user || null, matchesTask: m && open.has(m) ? m : null, confidence: Number.isFinite(conf) ? Math.min(1, Math.max(0, Math.round(conf * 100) / 100)) : 0.5 });
+    items.push({ key: itemKey(ev, title, used), title, assignee, due, evidence: ev, atMs: seg.start, speaker: seg.user || null, matchesTask: m && open.has(m) ? m : null, confidence: Number.isFinite(conf) ? Math.min(1, Math.max(0, Math.round(conf * 100) / 100)) : 0.5 });
   }
   return {
     summary: clip(raw.summary, 1500),
@@ -288,12 +299,18 @@ export async function callRoute(request, env, deps) {
         if (deps.record && res && res.usage) deps.record("claude", "call-catchup", res.usage, costOf(res.usage));
         return text ? json({ text }) : json({ error: "ai_failed" }, 502);
       }
+      // While the call goes on, the list of tasks heard is made again now and then: the last one is given back unless there's
+      // something new to read and it's been a little while
+      const prev = input.recap && typeof input.recap === "object" ? input.recap : null;
+      if (url.searchParams.get("live") === "1" && prev && (prev.lines >= input.segments.length || now - (Date.parse(prev.madeAt) || 0) < LIVE_EVERY_MS))
+        return json({ recap: prev, cached: true });
       const p = recapPrompt(input, today);
       const res = await deps.claude.create({ model: MODEL, max_tokens: RECAP_MAX_TOKENS, system: p.system, messages: p.messages });
       if (deps.record && res && res.usage) deps.record("claude", "call-recap", res.usage, costOf(res.usage));
       const raw = firstJson((res && res.content || []).filter(c => c.type === "text").map(c => c.text).join(""));
       const recap = cleanRecap(raw, input, today);
       if (!recap) return json({ error: "ai_failed" }, 502);
+      recap.madeAt = new Date(now).toISOString();
       await rpc("call_recap_save", { p_call: callId, p_recap: recap, p_by: user.id });
       return json({ recap });
     }

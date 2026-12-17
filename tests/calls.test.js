@@ -46,4 +46,19 @@ ok(/Notes from the call/.test(chat) && /Decided: D1/.test(chat) && /Still open: 
 ok(CALLS.chatText({summary: "x".repeat(5000)}, "2026-12-16T15:00:00Z", 0).length === 2000, "the chat message fits a group message (2000 characters)");
 eq(CALLS.waiting([{call_id: "c1", started_at: "2026-12-16T15:00:00Z", recap}], "u2").map(w => w.task), ["t9"], "waiting() finds the added tasks you haven't answered");
 eq(CALLS.waiting([{call_id: "c1", recap}], "u1"), [], "and none for someone with nothing waiting");
+// Tasks Heard in a project call
+const live = {actionItems: [
+  {key: "kb", title: "Book the printer", assignee: null, evidence: "someone has to book the printer", atMs: 9000},
+  {key: "ka", title: "Make slides", assignee: "u1", evidence: "I'll make slides", atMs: 5000, taskId: "t1", answer: "waiting"},
+  {key: "kc", title: "Order pizza", assignee: null, evidence: "pizza", atMs: 1000, dismissed: true},
+  {key: "kd", title: "Write intro", assignee: "u2", evidence: "Maya can you write the intro", atMs: 7000}]};
+eq(CALLS.heard(live, [{id: "u1"}, {id: "u2"}]).map(t => t.key), ["kd", "kb", "ka"], "Tasks Heard: still to decide first (in the order said), added ones last, set-aside ones gone");
+eq(CALLS.taskRows(live, []).find(t => t.key === "kc").on, false, "a set-aside item isn't ticked in the recap");
+eq(CALLS.driver({notes_by: "u2"}, [{user_id: "u3", here: true}, {user_id: "u2", here: true}]), "u2", "whoever turned on notes makes the list while they're in the call");
+eq(CALLS.driver({notes_by: "u2"}, [{user_id: "u3", here: true}, {user_id: "u2", here: false}, {user_id: "u1", here: true, removed: true}]), "u3", "... otherwise the first person still in it");
+eq(CALLS.driver({}, []), "", "... and nobody in an empty call");
+ok(CALLS.liveDue(2, 60000) && !CALLS.liveDue(1, 600000) && !CALLS.liveDue(5, 30000) && CALLS.liveDue(2, 3000, 2000), "the list is made again after 2 new lines and a minute");
+eq(CALLS.pickList([{id: "a", archived: true}, {id: "b"}, {id: "c"}], "c"), "c", "a project's tasks go in the list picked last time");
+eq(CALLS.pickList([{id: "a", archived: true}, {id: "b"}, {id: "c"}], "gone"), "b", "... else its first open list");
+eq(CALLS.pickList([], ""), "", "... and none when it has no list yet");
 console.log(`calls: ${n} checks passed`);

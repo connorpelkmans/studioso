@@ -87004,9 +87004,28 @@ const CALLS = (() => {
   // The recap's tasks, ready for the Add Tasks sheet: ticked when sure enough and not already a task
   function taskRows(recap, members){
     const ids = new Set((members || []).map(m => m.id));
-    return ((recap && recap.actionItems) || []).map((it, i) => ({i, title: String(it.title || "").slice(0, 200), assignee: it.assignee && ids.has(it.assignee) ? it.assignee : "",
+    return ((recap && recap.actionItems) || []).map((it, i) => ({i, key: String(it.key || ""), dismissed: !!it.dismissed, title: String(it.title || "").slice(0, 200), assignee: it.assignee && ids.has(it.assignee) ? it.assignee : "",
       due: /^\d{4}-\d{2}-\d{2}$/.test(it.due || "") ? it.due : "", evidence: String(it.evidence || ""), atMs: Number(it.atMs) || 0, matches: it.matchesTask || "",
-      linked: it.taskId || "", answer: it.answer || "", on: !it.taskId && !it.matchesTask && (it.confidence == null || it.confidence >= 0.6)}));
+      linked: it.taskId || "", answer: it.answer || "", on: !it.taskId && !it.matchesTask && !it.dismissed && (it.confidence == null || it.confidence >= 0.6)}));
+  }
+  // Who makes the list of tasks heard again while a project call goes on, so it's asked for once, not by everyone: whoever turned
+  // on notes, while they're in the call; otherwise the person in the call whose id sorts first
+  function driver(call, people){
+    const ids = (people || []).filter(p => p.here && !p.removed).map(p => p.user_id).sort();
+    if (!call || !ids.length) return "";
+    return call.notes_by && ids.includes(call.notes_by) ? call.notes_by : ids[0];
+  }
+  // Time to make the list again: at least 2 new lines heard and a minute since the last one
+  const liveDue = (newLines, sinceMs, everyMs) => newLines >= 2 && sinceMs >= (everyMs || 60000);
+  // The tasks heard so far in a project call, for the panel: the ones still to decide first, set-aside ones left out
+  function heard(recap, members){
+    return taskRows(recap, members).filter(t => !t.dismissed && t.key).sort((a, b) => (a.linked ? 1 : 0) - (b.linked ? 1 : 0) || a.atMs - b.atMs);
+  }
+  // Where a project call's tasks go: the list picked last time, else the project's first list; "" when it has none yet
+  function pickList(lists, saved){
+    const open = (lists || []).filter(l => !l.archived);
+    const l = open.find(x => x.id === saved) || open[0];
+    return l ? l.id : "";
   }
   // What a task added from a call carries in its notes: where it came from, in the words that were said
   const taskNote = (row, started, speaker) => `From the call on ${day(started)}${speaker ? `, ${speaker}` : ""} at ${at(row.atMs)}: “${String(row.evidence).slice(0, 200)}”`;
@@ -87029,7 +87048,7 @@ const CALLS = (() => {
     }));
     return out;
   }
-  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting};
+  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting, driver, liveDue, heard, pickList};
 })();
 /*CALLS-END*/
 
@@ -87072,8 +87091,9 @@ const CALLS = (() => {
     dropLines: id => q(cli().rpc("call_delete_my_lines", {p_call: id})),
     blocked: id => q(cli().rpc("call_blocked_here", {p_call: id})),
     answer: (id, task, yes) => q(cli().rpc("call_task_answer", {p_call: id, p_task: task, p_accept: yes})),
-    link: (id, i, task) => q(cli().rpc("call_task_link", {p_call: id, p_index: i, p_task: task})),
-    lists: gid => q(cli().from("group_task_lists").select("id,title,archived").eq("group_id", gid)),
+    link: (id, key, task) => q(cli().rpc("call_task_link", {p_call: id, p_key: key, p_task: task})),
+    dismiss: (id, key, yes) => q(cli().rpc("call_task_dismiss", {p_call: id, p_key: key, p_dismissed: yes})),
+    lists: gid => q(cli().from("group_task_lists").select("id,title,archived,created_at").eq("group_id", gid).order("created_at", {ascending: true})),
     newList: (gid, title, course) => q(cli().rpc("create_task_list", {p_group: gid, p_title: title, p_course: course})),
     addTask: (list, title, who, due, notes) => q(cli().rpc("add_group_task", {p_list: list, p_title: title, p_assignee: who || null, p_due: due || null, p_notes: notes, p_priority: null})),
     updTask: (id, patch) => q(cli().rpc("update_group_task", {p_task: id, p_patch: patch})),
@@ -87100,7 +87120,7 @@ const CALLS = (() => {
 
   /* ---------- State ---------- */
   const C = {uid: undefined, pageGid: null, calls: {}, people: {}, consents: {}, recaps: {}, noted: {}, loaded: {}, loading: {}, err: {}, setup: false,
-    cur: null, busy: false, caps: [], capsOn: true, speaking: new Set(), focusMuted: false, ch: null, chGid: null, tickT: 0, pingT: 0, levelT: 0};
+    cur: null, busy: false, caps: [], pick: {}, lists: {}, listPick: {}, capsOn: true, speaking: new Set(), focusMuted: false, ch: null, chGid: null, tickT: 0, pingT: 0, levelT: 0};
   const ts = x => { const t = Date.parse(x || ""); return isNaN(t) ? 0 : t; };
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e) {} return null; };
   const inCall = gid => !!C.cur && (!gid || C.cur.gid === gid);
@@ -87108,6 +87128,8 @@ const CALLS = (() => {
   const members = gid => { try { return window.SBGROUPS ? SBGROUPS.share.members(gid) : []; } catch(e) { return []; } };
   const nameOf = (gid, id) => { const p = (C.people[C.calls[gid] && C.calls[gid].id] || []).find(x => x.user_id === id); if (p && p.display_name) return p.display_name; const m = members(gid).find(x => x.id === id); return m ? m.name : "Someone"; };
   const face = (gid, id, name, px) => { try { if (window.SBGROUPS && SBGROUPS.share.avatar) return `<span class="vcall-face" style="--px:${px}px">${SBGROUPS.share.avatar(gid, id, name)}</span>`; } catch(e) {} return `<span class="vcall-face vcall-ini" style="--px:${px}px">${esc((name || "?").slice(0, 1).toUpperCase())}</span>`; };
+  const groupOf = gid => { try { return (window.SBGROUPS && SBGROUPS.share && SBGROUPS.share.groups ? SBGROUPS.share.groups() : []).find(x => x.id === gid) || null; } catch(e) { return null; } };
+  const isProject = gid => { const g = groupOf(gid); return !!g && g.kind === "project"; };
   const here = gid => { const c = C.calls[gid]; return c ? (C.people[c.id] || []).filter(p => p.here && !p.removed) : []; };
 
   // Are calls switched on (the Worker has its SFU settings)? Until it says so, the group page offers no Start a Call.
@@ -87328,6 +87350,7 @@ const CALLS = (() => {
     if (!c || !C.cur || typeof c.text !== "string") return;
     C.caps.push({uid: String(c.uid || ""), name: String(c.name || "").slice(0, 40), text: c.text.slice(0, 400), at: Number(c.at) || 0, t: Date.now()});
     C.caps = C.caps.slice(-6);
+    C.newLines = (C.newLines || 0) + 1;
     paintCaps();
   }
   // Notes recording follows: notes on, you said Include Me, you're not muted (a muted mic is silent, so nothing is sent anyway)
@@ -87437,6 +87460,7 @@ const CALLS = (() => {
     C.pingT = setInterval(() => { const m = C.cur; if (m) { api.ping(m.id, m.muted).then(ok => { if (ok === false) loadGroup(m.gid, true); }).catch(() => {}); loadGroup(m.gid, true); } }, 15000);
     C.levelT = setInterval(levels, 250);
     C.tickT = setInterval(tick, 1000);
+    C.liveAt = Date.now(); C.newLines = 0;
   }
   function stopTimers(){ clearInterval(C.pingT); clearInterval(C.levelT); clearInterval(C.tickT); C.pingT = C.levelT = C.tickT = 0; }
   async function levels(){
@@ -87458,6 +87482,7 @@ const CALLS = (() => {
     if (f !== "focus" && C.focusMuted) { C.focusMuted = false; m.talkAnyway = false; setMute(false, true); if (f === "break") toast("Break time: your mic is on again."); }
     if (f !== "focus") m.talkAnyway = false;
     m.focus = f;
+    liveTick();
     const el = $("#vcallElapsed"); if (el) el.textContent = fmtClock(Math.max(0, Date.now() - ts(C.calls[m.gid] && C.calls[m.gid].started_at)));
     updateBar();
   }
@@ -87472,7 +87497,11 @@ const CALLS = (() => {
     const head = $("#grpHead"); if (!head) return null;
     let sec = $("#callSec");
     if (sec && sec.dataset.gid !== gid) { sec.remove(); sec = null; }
-    if (!sec) { sec = document.createElement("section"); sec.id = "callSec"; sec.className = "vcall-sec"; sec.dataset.gid = gid; sec.setAttribute("aria-label", "Group Call"); }
+    if (!sec) { sec = document.createElement("section"); sec.id = "callSec"; sec.className = "vcall-sec"; sec.dataset.gid = gid; sec.setAttribute("aria-label", "Group Call");
+      // what you chose in Tasks Heard stays chosen when the card is drawn again
+      sec.addEventListener("change", e => { const el = e.target, m = C.cur;
+        if (el.classList.contains("vcall-who") && m) C.pick[m.id + "|" + el.dataset.key] = el.value;
+        if (el.classList.contains("vcall-list-pick")) { C.listPick[gid] = el.value; ls("sb:calllist:" + gid, el.value); } }); }
     const room = $("#roomSec"), err = head.nextElementSibling && head.nextElementSibling.classList.contains("grp-err") ? head.nextElementSibling : null;
     const after = room || err || head;
     if (after.nextElementSibling !== sec) after.insertAdjacentElement("afterend", sec);
@@ -87537,6 +87566,7 @@ const CALLS = (() => {
       ${peopleRow(gid, ps, true)}
       <div class="vcall-caps" id="vcallCaps" aria-live="polite" ${C.capsOn && call.notes_on ? "" : "hidden"}></div>
       ${notes}
+      ${isProject(gid) && call.notes_on ? heardHtml(gid, call) : ""}
       <div class="vcall-ctrls" role="group" aria-label="Call controls">
         <button class="vcall-btn${m.muted ? " is-off" : ""}" data-act="call-mute" aria-pressed="${m.muted ? "true" : "false"}">${m.muted ? MICOFF : MIC}<span>${m.muted ? "Unmute" : "Mute"}</span></button>
         <button class="vcall-btn${call.notes_on ? " is-on" : ""}" data-act="call-notes" aria-pressed="${call.notes_on ? "true" : "false"}">${NOTE}<span>${call.notes_on ? "Notes On" : "Take Notes"}</span></button>
@@ -87547,8 +87577,78 @@ const CALLS = (() => {
       ${canHost(gid) ? `<p class="mini vcall-host"><button class="link-btn" data-act="call-end">End Call for Everyone</button></p>` : ""}
     </div>`;
   }
+  // A project call's Tasks Heard: what people took on (or the group said needs doing), each ready to add to the project's tasks
+  function heardHtml(gid, call){
+    const r = (C.recaps[gid] || []).find(x => x.call_id === call.id), ms = members(gid), rows = CALLS.heard(r && r.recap, ms);
+    if (C.lists[gid] === undefined) setTimeout(() => loadLists(gid), 0);
+    const lists = (C.lists[gid] || []).filter(l => !l.archived), listId = CALLS.pickList(lists, C.listPick[gid]);
+    const who = (t) => { const sel = C.pick[call.id + "|" + t.key] !== undefined ? C.pick[call.id + "|" + t.key] : t.assignee;
+      return `<select class="vcall-who" data-key="${esc(t.key)}" aria-label="Who does it">${t.assignee ? "" : `<option value="" ${sel ? "" : "selected"}>Choose who…</option>`}${ms.map(mm => `<option value="${esc(mm.id)}" ${mm.id === sel ? "selected" : ""}>${esc(mm.id === myId() ? mm.name + " (You)" : mm.name)}</option>`).join("")}${t.assignee ? `<option value="" ${sel ? "" : "selected"}>Nobody yet</option>` : ""}</select>`; };
+    const item = t => {
+      const speaker = nameOf(gid, ((r.recap.actionItems || [])[t.i] || {}).speaker || "");
+      if (t.linked) return `<li class="vcall-heard-i is-added" data-key="${esc(t.key)}"><span class="vcall-done" aria-hidden="true">✓</span><div class="vcall-tbody"><b>${esc(t.title)}</b>
+        <span class="mini">${t.assignee ? `Added for ${esc(t.assignee === myId() ? "you" : nameOf(gid, t.assignee))}${t.answer === "accepted" ? " · accepted" : t.answer === "not_mine" ? " · not theirs, so it's open" : ""}` : "Added · open for anyone to take"}</span></div></li>`;
+      return `<li class="vcall-heard-i" data-key="${esc(t.key)}"><div class="vcall-tbody"><b>${esc(t.title)}</b>
+        <q>${esc(t.evidence)}</q><span class="mini vcall-when">${esc(speaker)} at ${esc(CALLS.at(t.atMs))}${t.due ? ` · due ${esc(fmtShort(t.due))}` : ""}${t.matches ? " · already a project task: updates it" : ""}</span>
+        ${t.assignee ? "" : `<span class="mini vcall-open">Nobody was named. Choose who, or add it open.</span>`}
+        <div class="vcall-heard-b">${who(t)}<button type="button" class="btn small primary" data-act="call-heard-add" data-id="${esc(t.key)}">Add to Project</button><button type="button" class="link-btn" data-act="call-heard-no" data-id="${esc(t.key)}">Not a Task</button></div></div></li>`;
+    };
+    const ago = r && r.recap && r.recap.madeAt ? Math.max(0, Date.now() - ts(r.recap.madeAt)) : -1;
+    return `<div class="vcall-heard" id="vcallHeard"><div class="vcall-heard-h"><b>Tasks Heard</b><span class="mini">${C.liveBusy ? `<span class="ai-spin" aria-hidden="true"></span> Listening for tasks…` : ago >= 0 ? `Checked ${ago < 60000 ? "just now" : Math.round(ago / 60000) + " min ago"}` : "Tasks people take on show here."}</span><span class="spacer"></span>
+      ${call.notes_at && !C.liveBusy ? `<button type="button" class="link-btn" data-act="call-heard-check">Check Now</button>` : ""}</div>
+      ${lists.length > 1 ? `<label class="vcall-heard-l mini">Add to <select class="vcall-list-pick" aria-label="Task list">${lists.map(l => `<option value="${esc(l.id)}" ${l.id === listId ? "selected" : ""}>${esc(l.title)}</option>`).join("")}</select></label>` : ""}
+      ${rows.length ? `<ul class="vcall-heard-ul">${rows.map(item).join("")}</ul>` : `<p class="mini vcall-heard-e">When someone says "I'll do…" or the group agrees something needs doing, it shows here, ready to add to the project.</p>`}</div>`;
+  }
+  // Ask for the list of tasks heard again (one person in the call does it, then nudges the others)
+  async function liveCheck(force){
+    const m = C.cur; if (!m || C.liveBusy) return;
+    const call = C.calls[m.gid]; if (!call || !call.notes_on) return;
+    C.liveBusy = true; C.liveAt = Date.now(); C.newLines = 0; draw();
+    try { await wk("recap", m.id, {}, force ? "" : "&live=1"); const fresh = await api.recap(m.id); if (fresh) { C.recaps[m.gid] = [fresh].concat((C.recaps[m.gid] || []).filter(x => x.call_id !== m.id)); nudge(); } }
+    catch(e) { if (force && e.code !== "empty") toast(e.message); else if (force) toast("Nobody's words are in the notes yet."); }
+    C.liveBusy = false; draw();
+  }
+  function liveTick(){
+    const m = C.cur; if (!m || !isProject(m.gid)) return;
+    const call = C.calls[m.gid]; if (!call || !call.notes_on || CALLS.driver(call, C.people[call.id]) !== myId()) return;
+    if (C.lists[m.gid] === undefined) loadLists(m.gid);
+    if (CALLS.liveDue(C.newLines || 0, Date.now() - (C.liveAt || 0), window.__SB_TEST && window.__sbCallLiveMs)) liveCheck(false);
+  }
+  async function loadLists(gid){
+    C.lists[gid] = C.lists[gid] || [];
+    try { C.lists[gid] = await api.lists(gid) || []; if (!C.listPick[gid]) C.listPick[gid] = ls("sb:calllist:" + gid) || ""; draw(); } catch(e) {}
+  }
+  // The list a call's tasks go in: a project's own list (the one picked, else its first; one named after it when it has none),
+  // a study group's "From Calls" list
+  async function targetList(gid){
+    const lists = (await api.lists(gid) || []).filter(l => !l.archived); C.lists[gid] = lists;
+    if (isProject(gid)) {
+      const id = CALLS.pickList(lists, C.listPick[gid] || ls("sb:calllist:" + gid));
+      if (id) return lists.find(l => l.id === id);
+      const g = groupOf(gid); return await api.newList(gid, (g && g.name) || "Project Tasks", (g && g.course) || "");
+    }
+    return lists.find(l => l.title === "From Calls") || await api.newList(gid, "From Calls", "");
+  }
+  async function heardAdd(gid, key, btn){
+    const m = C.cur, call = m && C.calls[gid]; if (!call) return;
+    const r = (C.recaps[gid] || []).find(x => x.call_id === call.id); if (!r) return;
+    const t = CALLS.taskRows(r.recap, members(gid)).find(x => x.key === key); if (!t || t.linked) return;
+    const li = btn && btn.closest(".vcall-heard-i"), sel = li && li.querySelector(".vcall-who");
+    const who = sel ? sel.value : t.assignee;
+    if (btn) { btn.disabled = true; btn.textContent = "Adding…"; }
+    const n = await addTasks(gid, r, [Object.assign({}, t, {assignee: who})], true);
+    if (n) { delete C.pick[call.id + "|" + key]; toast(who ? `Added to the project for ${who === myId() ? "you" : nameOf(gid, who)}. They're asked to accept it.` : "Added to the project, open for anyone to take."); }
+    else if (btn) { btn.disabled = false; btn.textContent = "Add to Project"; }
+  }
+  async function heardNo(gid, key){
+    const m = C.cur; if (!m) return;
+    try { if (!(await api.dismiss(m.id, key, true))) { loadGroup(gid, true); return; } const fresh = await api.recap(m.id); if (fresh) C.recaps[gid] = [fresh].concat((C.recaps[gid] || []).filter(x => x.call_id !== m.id)); nudge(); draw();
+      toast("Set aside. It won't be suggested again in this call.", () => { api.dismiss(m.id, key, false).then(() => loadGroup(gid, true)).then(nudge).catch(e => toast(e.message)); }); }
+    catch(e) { toast(e.message); }
+  }
   function pastHtml(gid){
-    const rs = C.recaps[gid] || [], have = new Set(rs.map(r => r.call_id));
+    const live = C.calls[gid] && C.calls[gid].id;
+    const rs = (C.recaps[gid] || []).filter(r => !inCall(gid) || r.call_id !== live), have = new Set(rs.map(r => r.call_id));
     const rows = rs.slice(0, 4).map(r => { const n = ((r.recap && r.recap.actionItems) || []).length;
       return `<li><button class="vcall-past" data-act="call-open-recap" data-id="${esc(r.call_id)}"><span class="vcall-pic">${NOTE}</span><span class="vcall-ptxt"><b>${esc(CALLS.day(r.started_at))}</b><span class="mini">${esc(String(r.recap && r.recap.summary || "").slice(0, 90))}${r.recap && r.recap.summary && r.recap.summary.length > 90 ? "…" : ""}</span></span><span class="vcall-pn2">${n ? `${n} task${n === 1 ? "" : "s"}` : ""}${r.stale ? " · changed" : ""}</span></button></li>`; });
     const todo = (C.noted[gid] || []).filter(c => !have.has(c.id)).slice(0, 2).map(c => `<li><div class="vcall-past is-todo"><span class="vcall-pic">${NOTE}</span><span class="vcall-ptxt"><b>${esc(CALLS.day(c.started_at))}</b><span class="mini">This call had notes. Make them into a recap with tasks.</span></span><button class="btn small" data-act="call-make" data-id="${esc(c.id)}">Make Notes</button></div></li>`);
@@ -87639,10 +87739,10 @@ const CALLS = (() => {
   function loadingSheet(t){ openSheet(`<div class="sheet">${head("Notes From the Call")}<div class="sheet-body"><p class="mini" style="margin:0"><span class="ai-spin" aria-hidden="true"></span> ${esc(t)}</p></div></div>`); }
   function recapSheet(gid, callId){
     const r = (C.recaps[gid] || []).find(x => x.call_id === callId); if (!r) return;
-    const rc = r.recap || {}, ms = members(gid), rows = CALLS.taskRows(rc, ms);
-    const opts = sel => `<option value="">Nobody yet</option>${ms.map(mm => `<option value="${esc(mm.id)}" ${mm.id === sel ? "selected" : ""}>${esc(mm.id === myId() ? mm.name + " (You)" : mm.name)}</option>`).join("")}`;
+    const rc = r.recap || {}, ms = members(gid), rows = CALLS.taskRows(rc, ms).filter(t => !t.dismissed), proj = isProject(gid);
+    const opts = sel => `<option value="">${sel || !proj ? "Nobody yet" : "Choose who… (or leave open)"}</option>${ms.map(mm => `<option value="${esc(mm.id)}" ${mm.id === sel ? "selected" : ""}>${esc(mm.id === myId() ? mm.name + " (You)" : mm.name)}</option>`).join("")}`;
     const list = (title, xs) => xs && xs.length ? `<section class="vcall-rs"><h3>${esc(title)}</h3><ul>${xs.map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>` : "";
-    const taskHtml = rows.length ? `<section class="vcall-rs"><h3>Tasks From the Call</h3><ul class="vcall-tasks">${rows.map(t => `<li class="vcall-task${t.linked ? " is-added" : ""}" data-i="${t.i}">
+    const taskHtml = rows.length ? `<section class="vcall-rs"><h3>${proj ? "Tasks for the Project" : "Tasks From the Call"}</h3><ul class="vcall-tasks">${rows.map(t => `<li class="vcall-task${t.linked ? " is-added" : ""}" data-i="${t.i}">
         <label class="vcall-tick">${t.linked ? `<span class="vcall-done" aria-label="Added">✓</span>` : `<input type="checkbox" name="on${t.i}" ${t.on ? "checked" : ""} aria-label="Add this task">`}</label>
         <div class="vcall-tbody"><input type="text" name="t${t.i}" value="${esc(t.title)}" maxlength="200" aria-label="Task" ${t.linked ? "disabled" : ""}>
           <div class="vcall-tmeta"><select name="a${t.i}" aria-label="Who" ${t.linked ? "disabled" : ""}>${opts(t.assignee)}</select><input type="date" name="d${t.i}" value="${esc(t.due)}" aria-label="Due" ${t.linked ? "disabled" : ""}>
@@ -87655,14 +87755,14 @@ const CALLS = (() => {
       ${list("Decided", rc.decisions)}${list("Still Open", rc.openQuestions)}${taskHtml}
       ${rc.studyNotes ? `<section class="vcall-rs"><h3>Study Notes</h3><div class="vcall-study">${esc(rc.studyNotes).replace(/\n/g, "<br>")}</div><button type="button" class="btn small" data-act="call-study" data-id="${esc(callId)}">Save as a Note and Make Cards</button></section>` : ""}
       <details class="vcall-tr" data-id="${esc(callId)}"><summary>Transcript</summary><div class="vcall-trb"><p class="mini">Loading…</p></div></details>
-    </div><div class="sheet-foot"><button type="button" class="btn" data-act="call-post" data-id="${esc(callId)}">Post to Group Chat</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button>${todo ? `<button type="button" class="btn primary" data-submit id="vcallAdd">Add Tasks</button>` : ""}</div></form>`, fd => {
+    </div><div class="sheet-foot"><button type="button" class="btn" data-act="call-post" data-id="${esc(callId)}">Post to Group Chat</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button>${todo ? `<button type="button" class="btn primary" data-submit id="vcallAdd">${proj ? "Add to Project" : "Add Tasks"}</button>` : ""}</div></form>`, fd => {
       const pick = rows.filter(t => !t.linked && fd.get("on" + t.i)).map(t => Object.assign({}, t, {title: String(fd.get("t" + t.i) || "").trim().slice(0, 200), assignee: String(fd.get("a" + t.i) || ""), due: String(fd.get("d" + t.i) || "")})).filter(t => t.title);
       if (!pick.length) { toast("Tick the tasks to add."); return false; }
       addTasks(gid, r, pick);
       return false;
     });
     const f = $("form.vcall-recap", dlg);
-    const count = () => { const n = $$('.vcall-tasks input[type="checkbox"]:checked', f).length, b = $("#vcallAdd"); if (b) b.textContent = n ? `Add ${n} Task${n === 1 ? "" : "s"}` : "Add Tasks"; };
+    const count = () => { const n = $$('.vcall-tasks input[type="checkbox"]:checked', f).length, b = $("#vcallAdd"); if (b) b.textContent = n ? `Add ${n} Task${n === 1 ? "" : "s"}${proj ? " to Project" : ""}` : proj ? "Add to Project" : "Add Tasks"; };
     if (f) { f.addEventListener("change", count); count();
       const tr = $(".vcall-tr", f); tr && tr.addEventListener("toggle", () => { if (tr.open && !tr._loaded) { tr._loaded = true; transcript(gid, callId, $(".vcall-trb", tr)); } }); }
   }
@@ -87674,12 +87774,10 @@ const CALLS = (() => {
         + (mine ? `<p><button type="button" class="link-btn" data-act="call-droplines" data-id="${esc(callId)}">Delete My Lines</button></p>` : "");
     } catch(e) { box.innerHTML = `<p class="mini">${esc(e.message)}</p>`; }
   }
-  async function addTasks(gid, r, pick){
-    const b = $("#vcallAdd"); if (b) { b.disabled = true; b.textContent = "Adding…"; }
+  async function addTasks(gid, r, pick, quiet){
+    const b = quiet ? null : $("#vcallAdd"); if (b) { b.disabled = true; b.textContent = "Adding…"; }
     try {
-      const lists = (await api.lists(gid) || []).filter(l => !l.archived);
-      let list = lists.find(l => l.title === "From Calls") || null;
-      if (!list && pick.some(t => !t.matches)) list = await api.newList(gid, "From Calls", "");
+      const list = pick.some(t => !t.matches) ? await targetList(gid) : null;
       let n = 0;
       for (const t of pick) {
         const speaker = nameOf(gid, ((r.recap.actionItems || [])[t.i] || {}).speaker || "");
@@ -87687,14 +87785,16 @@ const CALLS = (() => {
         if (t.matches) task = await api.updTask(t.matches, Object.assign({}, t.assignee ? {assignee_id: t.assignee} : {}, t.due ? {due_at: t.due} : {}));
         else task = await api.addTask(list.id, t.title, t.assignee, t.due, CALLS.taskNote(t, r.started_at, speaker));
         const id = (task && task.id) || t.matches;
-        if (id) { await api.link(r.call_id, t.i, id).catch(() => {}); n++; }
+        if (id) { if (t.key) await api.link(r.call_id, t.key, id).catch(() => {}); n++; }
       }
       const fresh = await api.recap(r.call_id).catch(() => null);
       if (fresh) C.recaps[gid] = [fresh].concat((C.recaps[gid] || []).filter(x => x.call_id !== r.call_id));
       nudge(); draw();
-      toast(`Added ${n} task${n === 1 ? "" : "s"} to the group's tasks. Everyone with a task is asked to accept it.`);
+      if (quiet) return n;
+      toast(`Added ${n} task${n === 1 ? "" : "s"} to ${isProject(gid) ? `the project${list ? ` (${list.title})` : ""}` : "the group's tasks"}. Everyone with a task is asked to accept it.`);
       recapSheet(gid, r.call_id);
-    } catch(e) { toast(cErr(e).message); if (b) { b.disabled = false; b.textContent = "Add Tasks"; } }
+      return n;
+    } catch(e) { toast(cErr(e).message); if (b) { b.disabled = false; b.textContent = "Add Tasks"; } return 0; }
   }
   async function postRecap(gid, callId, btn){
     const r = (C.recaps[gid] || []).find(x => x.call_id === callId); if (!r) return;
@@ -87734,6 +87834,9 @@ const CALLS = (() => {
       case "call-recap-now": if (C.cur) makeRecap(C.cur.gid, C.cur.id, false); return true;
       case "call-make": if (gid) makeRecap(gid, id, false); return true;
       case "call-open-recap": if (gid) recapSheet(gid, id); return true;
+      case "call-heard-add": if (gid) heardAdd(gid, id, el); return true;
+      case "call-heard-no": if (gid) heardNo(gid, id); return true;
+      case "call-heard-check": liveCheck(true); return true;
       case "call-post": if (gid) postRecap(gid, id, el); return true;
       case "call-study": if (gid) saveStudy(gid, id); return true;
       case "call-droplines": confirmSheet("Delete Your Lines?", "Everything you said is removed from this call's transcript. The recap is marked so the group can make it again.", "Delete My Lines", async () => {
@@ -87759,7 +87862,7 @@ const CALLS = (() => {
     if (C.uid === id) return;
     if (C.cur) cleanup();
     disconnect();
-    Object.assign(C, {uid: id, calls: {}, people: {}, consents: {}, recaps: {}, noted: {}, loaded: {}, loading: {}, err: {}, setup: false});
+    Object.assign(C, {uid: id, calls: {}, people: {}, consents: {}, recaps: {}, noted: {}, loaded: {}, loading: {}, err: {}, setup: false, pick: {}, lists: {}, listPick: {}});
   }
   hook("render", tab => {
     checkUser();

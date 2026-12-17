@@ -28,10 +28,14 @@ const server = http.createServer((req, res) => {
 /* ---------- The server: the group, its tasks and chat, and the calls (supabase-calls.sql's rules) ---------- */
 const NAMES = {"aaaaaaaa-0000-4000-8000-00000000c001": "Connor", "bbbbbbbb-0000-4000-8000-00000000c002": "Maya", "cccccccc-0000-4000-8000-00000000c003": "Jo"};
 const DB = {
-  study_groups: [{id: "g1", name: "Bio Squad", owner_id: "aaaaaaaa-0000-4000-8000-00000000c001", invite_code: "ABCD-EFGH", course: "BIO 101", kind: "study", created_at: "2026-01-01T00:00:00Z"}],
-  group_members: Object.keys(NAMES).map((u, i) => ({group_id: "g1", user_id: u, role: u === "aaaaaaaa-0000-4000-8000-00000000c001" ? "owner" : "member", display_name: NAMES[u], joined_at: `2026-01-0${i + 1}T00:00:00Z`})),
+  study_groups: [{id: "g1", name: "Bio Squad", owner_id: "aaaaaaaa-0000-4000-8000-00000000c001", invite_code: "ABCD-EFGH", course: "BIO 101", kind: "study", created_at: "2026-01-01T00:00:00Z"},
+    {id: "p1", name: "Enzyme Poster", owner_id: "aaaaaaaa-0000-4000-8000-00000000c001", invite_code: "PROJ-ECTS", course: "BIO 101", kind: "project", project_due: "2027-01-15", created_at: "2026-01-02T00:00:00Z"}],
+  group_members: Object.keys(NAMES).map((u, i) => ({group_id: "g1", user_id: u, role: u === "aaaaaaaa-0000-4000-8000-00000000c001" ? "owner" : "member", display_name: NAMES[u], joined_at: `2026-01-0${i + 1}T00:00:00Z`}))
+    .concat(["aaaaaaaa-0000-4000-8000-00000000c001", "bbbbbbbb-0000-4000-8000-00000000c002"].map((u, i) => ({group_id: "p1", user_id: u, role: i ? "member" : "owner", display_name: NAMES[u], joined_at: "2026-01-02T00:00:00Z"}))),
   study_profiles: Object.keys(NAMES).map(u => ({user_id: u, display_name: NAMES[u]})),
-  group_messages: [], group_task_lists: [], group_tasks: [],
+  group_messages: [], group_tasks: [],
+  group_task_lists: [{id: "pl1", group_id: "p1", title: "Poster Tasks", course_code: "BIO 101", created_by: "aaaaaaaa-0000-4000-8000-00000000c001", created_at: "2026-01-02T00:00:00Z", archived: false},
+    {id: "pl2", group_id: "p1", title: "Presentation", course_code: "BIO 101", created_by: "aaaaaaaa-0000-4000-8000-00000000c001", created_at: "2026-01-03T00:00:00Z", archived: false}],
   group_calls: [], call_people: [], call_consents: [], call_segments: [], call_recaps: []
 };
 const member = (gid, u) => DB.group_members.some(m => m.group_id === gid && m.user_id === u);
@@ -108,8 +112,13 @@ const RPC = {
   call_task_link(me, a){
     const r = DB.call_recaps.find(x => x.call_id === a.p_call), t = DB.group_tasks.find(x => x.id === a.p_task);
     if (!r || !t || t.group_id !== r.group_id || !member(r.group_id, me)) return E("SB_CALL_NO_RECAP: No notes for that call.");
-    const items = r.recap.actionItems || []; if (!items[a.p_index]) return {data: false};
-    Object.assign(items[a.p_index], {taskId: t.id, assignee: t.assignee_id, answer: "waiting"}); return {data: true};
+    const it = (r.recap.actionItems || []).find(x => x.key === a.p_key); if (!it) return {data: false};
+    delete it.dismissed; Object.assign(it, {taskId: t.id, assignee: t.assignee_id, answer: t.assignee_id ? "waiting" : "open"}); return {data: true};
+  },
+  call_task_dismiss(me, a){
+    const r = DB.call_recaps.find(x => x.call_id === a.p_call); if (!r || !member(r.group_id, me)) return E("SB_CALL_MEMBER: You're not in that group.");
+    const it = (r.recap.actionItems || []).find(x => x.key === a.p_key); if (!it || it.taskId) return {data: false};
+    if (a.p_dismissed) it.dismissed = true; else delete it.dismissed; return {data: true};
   },
   create_task_list(me, a){ if (!member(a.p_group, me)) return E("You're not in that group"); const l = {id: crypto.randomUUID(), group_id: a.p_group, title: a.p_title, course_code: a.p_course || "", created_by: me, created_at: now(), archived: false}; DB.group_task_lists.push(l); return {data: l}; },
   add_group_task(me, a){ const l = DB.group_task_lists.find(x => x.id === a.p_list); if (!l || !member(l.group_id, me)) return E("That list isn't in one of your groups");
@@ -137,8 +146,13 @@ const SERVICE = {
       members: DB.group_members.filter(m => m.group_id === g.id).map(m => ({id: m.user_id, name: m.display_name})),
       people: DB.call_people.filter(p => p.call_id === c.id).map(p => ({id: p.user_id, name: p.display_name, included: DB.call_consents.some(k => k.call_id === c.id && k.user_id === p.user_id && k.included)})),
       segments: DB.call_segments.filter(s => s.call_id === c.id).sort((x, y) => x.start_ms - y.start_ms).map(s => ({user: s.user_id, name: s.speaker_name, start: s.start_ms, end: s.end_ms, text: s.text})),
-      tasks: DB.group_tasks.filter(t => t.group_id === g.id && !t.deleted && t.status !== "done").map(t => ({id: t.id, title: t.title, assignee: t.assignee_id, due: t.due_at, status: t.status}))}; },
+      tasks: DB.group_tasks.filter(t => t.group_id === g.id && !t.deleted && t.status !== "done").map(t => ({id: t.id, title: t.title, assignee: t.assignee_id, due: t.due_at, status: t.status})),
+      recap: (DB.call_recaps.find(r => r.call_id === c.id) || {}).recap || null}; },
   call_recap_save: a => { const c = callOf(a.p_call);
+    // what people did with the last list (added, set aside) carries over, by key, as in supabase-calls.sql
+    const old = ((DB.call_recaps.find(r => r.call_id === c.id) || {}).recap || {}).actionItems || [], items = a.p_recap.actionItems || [];
+    items.forEach(it => { const o = old.find(x => x.key === it.key); if (o && o.taskId) Object.assign(it, {taskId: o.taskId, answer: o.answer, assignee: o.assignee, title: o.title, due: o.due}); else if (o && o.dismissed) it.dismissed = true; });
+    old.filter(o => (o.taskId || o.dismissed) && !items.some(x => x.key === o.key)).forEach(o => items.push(o));
     DB.call_recaps = DB.call_recaps.filter(r => r.call_id !== c.id);
     DB.call_recaps.push({call_id: c.id, group_id: c.group_id, started_at: c.started_at, ended_at: c.ended_at, people: DB.call_people.filter(p => p.call_id === c.id && !p.removed).map(p => ({id: p.user_id, name: p.display_name})), recap: a.p_recap, made_by: a.p_by, stale: false, created_at: now(), updated_at: now()});
     return true; }
@@ -153,6 +167,17 @@ const LINES = {
 const said = {"aaaaaaaa-0000-4000-8000-00000000c001": 0, "bbbbbbbb-0000-4000-8000-00000000c002": 0, "cccccccc-0000-4000-8000-00000000c003": 0};
 const iso = d => d.toISOString().slice(0, 10);
 const next = wd => { const d = new Date(); d.setUTCHours(12, 0, 0, 0); do d.setUTCDate(d.getUTCDate() + 1); while (d.getUTCDay() !== wd); return iso(d); };
+// A project call: Maya is asked by name and agrees; the printer is agreed on but nobody takes it; snacks aren't project work
+const PLINES = {
+  "aaaaaaaa-0000-4000-8000-00000000c001": ["Maya, can you build the results graphs by Friday?", "Someone still has to book the printer for Thursday."],
+  "bbbbbbbb-0000-4000-8000-00000000c002": ["Sure, I'll build the results graphs.", "And I'll bring snacks to the next meeting."]
+};
+const PRECAP = () => JSON.stringify({summary: "The group planned the enzyme poster's results and printing.", decisions: [], openQuestions: [], topics: [], studyNotes: "",
+  actionItems: [
+    {title: "Build the results graphs", assignee: "bbbbbbbb-0000-4000-8000-00000000c002", due: next(5), evidence: "Sure, I'll build the results graphs.", atMs: 0, matchesTask: null, confidence: 0.9},
+    {title: "Book the printer for Thursday", assignee: null, due: next(4), evidence: "Someone still has to book the printer for Thursday.", atMs: 0, matchesTask: null, confidence: 0.8},
+    {title: "Bring snacks", assignee: "bbbbbbbb-0000-4000-8000-00000000c002", due: null, evidence: "I'll bring snacks to the next meeting.", atMs: 0, matchesTask: null, confidence: 0.7}
+  ].filter(it => DB.call_segments.some(s => s.text.toLowerCase().includes(it.evidence.toLowerCase().slice(0, 20))))});
 const RECAP = () => JSON.stringify({
   summary: "The group split up the BIO 101 poster, which is due Friday. Connor is writing the methods, Maya is making the results graphs tonight, and Jo will proofread on Thursday.",
   decisions: ["The poster is split into methods, results graphs and proofreading.", "Everything is ready by Thursday so Friday is free for printing."],
@@ -283,7 +308,7 @@ function fake(o){
     if (u.startsWith(pre)) { assert.strictEqual(init.headers.Authorization, "Bearer sek"); const r = await sfuPage.evaluate(([m, p, b]) => window.SFU.handle(m, p, b), [init.method, u.slice(pre.length), body]); return res(r.status, r.body); }
     throw new Error("unexpected fetch " + u);
   };
-  const workerCalls = []; let OFF = false;
+  const workerCalls = []; let OFF = false, PROJECT = false, skew = 0;
   async function worker(route){
     const rq = route.request(), cors = {"access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, POST, OPTIONS"};
     if (rq.method() === "OPTIONS") return route.fulfill({status: 204, headers: cors});
@@ -291,9 +316,10 @@ function fake(o){
     const body = rq.postDataBuffer();
     const req = new Request(rq.url(), {method: rq.method(), headers: {Authorization: hdr.authorization || "", "Content-Type": hdr["content-type"] || "application/json"}, body: rq.method() === "POST" && body ? body : undefined});
     workerCalls.push([who, new URL(rq.url()).pathname + (new URL(rq.url()).searchParams.get("op") ? "?op=" + new URL(rq.url()).searchParams.get("op") : "")]);
-    const deps = {user: async t => /^tok-[0-9a-f-]{36}$/.test(t) ? {id: t.slice(4)} : null, fetch: wfetch, record: () => {},
-      whisper: async () => { const l = LINES[who] || [], t = l[said[who]++] || ""; return {text: t, transcription_info: {duration: 3}, segments: t ? [{start: 0, end: 3, text: t}] : []}; },
-      claude: {create: async r => ({content: [{type: "text", text: r.max_tokens <= 400 ? "The group is splitting up the poster due Friday: Connor has the methods, and Maya is making the results graphs tonight. They haven't picked color or black and white printing yet." : RECAP()}], usage: {input_tokens: 900, output_tokens: 300}})}};
+    // (in the project call the Worker's clock runs fast, so it makes the live list again without waiting its 45 seconds)
+    const deps = {now: () => Date.now() + (PROJECT ? 50000 * (++skew) : 0), user: async t => /^tok-[0-9a-f-]{36}$/.test(t) ? {id: t.slice(4)} : null, fetch: wfetch, record: () => {},
+      whisper: async () => { const l = (PROJECT ? PLINES : LINES)[who] || [], t = l[said[who]++] || ""; return {text: t, transcription_info: {duration: 3}, segments: t ? [{start: 0, end: 3, text: t}] : []}; },
+      claude: {create: async r => ({content: [{type: "text", text: r.max_tokens <= 400 ? "The group is splitting up the poster due Friday: Connor has the methods, and Maya is making the results graphs tonight. They haven't picked color or black and white printing yet." : /a project group/.test(r.messages[0].content) ? PRECAP() : RECAP()}], usage: {input_tokens: 900, output_tokens: 300}})}};
     let r; try { r = await C.callRoute(req, OFF ? Object.assign({}, ENV, {CALLS_OFF: "1"}) : ENV, deps); } catch (e) { console.error("worker threw", e); return route.fulfill({status: 500, headers: cors, body: "{}"}); }
     if (!r) return route.fulfill({status: 404, headers: cors, body: "{}"});
     return route.fulfill({status: r.status, headers: Object.assign({"content-type": "application/json"}, cors), body: await r.text()});
@@ -498,6 +524,71 @@ function fake(o){
     if (await A.$("dialog[open]")) await A.click('dialog[open] [data-act="close"]').catch(() => {});
     await shot(A, "15-after", "#callSec");
     const sfuLog = await sfuPage.evaluate(() => window.SFU.log);
+
+    /* A project call: Tasks Heard while you talk, each added to the project's own list; who does it is chosen when nobody was named */
+    PROJECT = true; Object.keys(said).forEach(k => { said[k] = 0; });
+    const nTasks0 = DB.group_tasks.length;
+    for (const p of [A, B]) {
+      await p.evaluate(() => { window.__sbCallLiveMs = 2500; });
+      await act(p, "grp-page"); await p.waitForSelector('[data-act="grp-open"][data-id="p1"]'); await p.click('[data-act="grp-open"][data-id="p1"]');
+      await p.waitForSelector('#callSec [data-act="call-start"]');
+    }
+    await A.click('#callSec [data-act="call-start"]');
+    await until(A, () => !!window.SBCALLS.state().cur && window.SBCALLS.state().cur.gid === "p1");
+    const pCall = (await st(A)).cur.id;
+    await until(B, () => !!document.querySelector('#callSec [data-act="call-join"]'));
+    await B.click('#callSec [data-act="call-join"]');
+    await until(B, () => !!window.SBCALLS.state().cur);
+    await A.click('#callSec [data-act="call-notes"]'); await A.waitForSelector('dialog[open] [data-submit]'); await A.click("dialog[open] [data-submit]");
+    await A.waitForSelector('dialog[open] [data-act="call-consent-yes"]'); await A.click('dialog[open] [data-act="call-consent-yes"]');
+    await B.waitForSelector('dialog[open] [data-act="call-consent-yes"]', {timeout: 10000}); await B.click('dialog[open] [data-act="call-consent-yes"]');
+    ok(/Tasks Heard/.test(await A.locator("#callSec").innerText()), "a project call with notes on shows Tasks Heard");
+    await untilNode(() => DB.call_segments.filter(s => s.call_id === pCall).length >= 4, 40000);
+    await until(A, () => document.querySelectorAll("#vcallHeard .vcall-heard-i").length === 3, null, 30000);
+    ok(true, "while the call goes on, the tasks people take on show up in Tasks Heard (no need to end the call)");
+    const recapsBy = who => workerCalls.filter(([w, p]) => w === who && p === "/v1/call/recap").length;
+    ok(recapsBy("aaaaaaaa-0000-4000-8000-00000000c001") >= 1 && recapsBy("bbbbbbbb-0000-4000-8000-00000000c002") === 0, "only one person's app (whoever turned on notes) asks for the list; the others are nudged");
+    await until(B, () => document.querySelectorAll("#vcallHeard .vcall-heard-i").length === 3, null, 15000);
+    ok(true, "Maya sees the same Tasks Heard");
+    const heardTxt = await A.locator("#vcallHeard").innerText();
+    ok(/Book the printer/.test(heardTxt) && /Nobody was named/.test(heardTxt), "a task nobody took says so");
+    const keyOf = t => DB.call_recaps.find(r => r.call_id === pCall).recap.actionItems.find(i => i.title === t).key;
+    const [kGraphs, kPrinter, kSnacks] = ["Build the results graphs", "Book the printer for Thursday", "Bring snacks"].map(keyOf);
+    ok(await A.locator(`#vcallHeard .vcall-heard-i[data-key="${kGraphs}"] select`).inputValue() === "bbbbbbbb-0000-4000-8000-00000000c002", "Maya was asked by name and said yes, so the graphs are hers");
+    ok(await A.locator(`#vcallHeard .vcall-heard-i[data-key="${kPrinter}"] select`).inputValue() === "" && /Choose who/.test(await A.locator(`#vcallHeard .vcall-heard-i[data-key="${kPrinter}"] select`).innerText()), "the printer is left open: Choose who…");
+    ok(await A.locator("#vcallHeard .vcall-list-pick").inputValue() === "pl1", "a project with two lists offers both, starting with its first");
+    await shot(A, "16-project-tasks-heard", "#callSec");
+    await A.click(`#vcallHeard .vcall-heard-i[data-key="${kGraphs}"] [data-act="call-heard-add"]`);
+    await untilNode(() => DB.group_tasks.length === nTasks0 + 1);
+    const gt = DB.group_tasks[DB.group_tasks.length - 1];
+    ok(gt.list_id === "pl1" && gt.group_id === "p1" && gt.assignee_id === "bbbbbbbb-0000-4000-8000-00000000c002" && gt.due_at === next(5) && /Sure, I'll build the results graphs/.test(gt.notes), "Add to Project puts it in the project's list, for Maya, with its due date and her words");
+    ok(!DB.group_task_lists.some(l => l.group_id === "p1" && l.title === "From Calls"), "... not in a From Calls list");
+    await until(A, () => !!document.querySelector("#vcallHeard .vcall-heard-i.is-added"));
+    // Maya chooses who books the printer (nobody was named): Connor, in the Presentation list
+    await until(B, () => !!document.querySelector("#vcallHeard .vcall-heard-i.is-added"), null, 15000);
+    await B.selectOption("#vcallHeard .vcall-list-pick", "pl2");
+    await B.selectOption(`#vcallHeard .vcall-heard-i[data-key="${kPrinter}"] select`, "aaaaaaaa-0000-4000-8000-00000000c001");
+    await B.click(`#vcallHeard .vcall-heard-i[data-key="${kPrinter}"] [data-act="call-heard-add"]`);
+    await untilNode(() => DB.group_tasks.length === nTasks0 + 2);
+    const pt = DB.group_tasks[DB.group_tasks.length - 1];
+    ok(/printer/.test(pt.title) && pt.assignee_id === "aaaaaaaa-0000-4000-8000-00000000c001" && pt.list_id === "pl2", "Maya chose Connor for the printer, and the list she picked");
+    await until(A, () => !!document.querySelector('#callSec .vcall-wait [data-act="call-accept"]'), null, 15000);
+    ok(/Book the printer/.test(await A.locator("#callSec .vcall-wait").innerText()), "Connor is asked to accept the task Maya gave him");
+    await A.click(`#vcallHeard .vcall-heard-i[data-key="${kSnacks}"] [data-act="call-heard-no"]`);
+    await untilNode(() => DB.call_recaps.find(r => r.call_id === pCall).recap.actionItems.find(i => i.key === kSnacks).dismissed);
+    await until(A, k => !document.querySelector(`#vcallHeard .vcall-heard-i[data-key="${k}"]`), kSnacks);
+    ok(true, "Not a Task sets it aside");
+    await shot(A, "17-project-tasks-added", "#callSec");
+    // the list is made again: what was added stays added, what was set aside stays aside
+    await A.click('#vcallHeard [data-act="call-heard-check"]');
+    await untilNode(() => DB.call_recaps.find(r => r.call_id === pCall).made_by && workerCalls.filter(([w, p]) => p === "/v1/call/recap").length >= 2);
+    await A.waitForTimeout(800);
+    const its = DB.call_recaps.find(r => r.call_id === pCall).recap.actionItems;
+    ok(its.length === 3 && its.filter(i => i.taskId).length === 2 && its.find(i => i.key === kSnacks).dismissed, "made again, the list keeps the added tasks and the one set aside");
+    ok(DB.group_tasks.length === nTasks0 + 2, "... and nothing is added twice");
+    await B.click('#callSec [data-act="call-leave"]'); await until(B, () => !window.SBCALLS.state().cur);
+    await A.click('#callSec [data-act="call-leave"]'); await until(A, () => !window.SBCALLS.state().cur);
+    PROJECT = false;
     ok(sfuLog.filter(x => x === "POST sessions/new").length === 3 && sfuLog.some(x => x === "PUT sessions/:id/renegotiate") && sfuLog.some(x => x === "PUT sessions/:id/tracks/close"), "the SFU saw 3 sessions, renegotiations and a closed track");
     /* Calls not switched on (the Worker has no SFU settings): no Start a Call, and a call that can't connect leaves no one behind */
     OFF = true;
@@ -505,7 +596,7 @@ function fake(o){
     await B2.waitForTimeout(800);
     ok(!(await B2.$('#callSec [data-act="call-start"]')) && /Notes From Calls/i.test(await B2.locator("#callSec").innerText()), "with calls off, the group page offers no call, but still shows the notes from calls");
     await act(B2, "call-start");
-    await untilNode(() => DB.group_calls.length === 2 && DB.group_calls[1].status === "ended", 10000);
+    await untilNode(() => DB.group_calls.length === 3 && DB.group_calls[2].status === "ended", 10000);
     ok(!(await st(B2)).cur && /switched on/.test(await B2.locator("#toast").innerText()), "a call the Worker refuses says so, and the app leaves it on the server (no one left behind in it)");
     for (const [who, p] of Object.entries(pages)) ok(!p.errs.length, `${NAMES[who]}'s page had no errors${p.errs.length ? ": " + p.errs.join(" | ") : ""}`);
     console.log(`calls e2e: ${n} checks passed`);

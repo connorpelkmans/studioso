@@ -123,20 +123,42 @@ select public.sbc_ok(public.sbc_try('select public.call_consent(''' || (select v
 -- The recap, its tasks and their answers
 reset role; set local role service_role;
 select public.sbc_ok(public.call_recap_save((select v from public.sbc_ids where k = 'call'),
-  '{"summary": "Planned the poster.", "actionItems": [{"title": "Draft the intro slides", "assignee": null}]}'::jsonb, 'aaaaaaaa-0000-4000-8000-0000000000c1'), 'the Worker saves the recap');
+  '{"summary": "Planned the poster.", "actionItems": [{"key": "k-intro", "title": "Draft the intro slides", "assignee": null}, {"key": "k-logo", "title": "Make a logo", "assignee": null}]}'::jsonb, 'aaaaaaaa-0000-4000-8000-0000000000c1'), 'the Worker saves the recap');
 reset role;
 insert into public.group_task_lists (id, group_id, title, created_by) values ('77777777-0000-4000-8000-0000000000c7', '99999999-0000-4000-8000-0000000000c9', 'From Calls', 'aaaaaaaa-0000-4000-8000-0000000000c1');
 insert into public.group_tasks (id, list_id, group_id, title, assignee_id, created_by) values ('66666666-0000-4000-8000-0000000000c6', '77777777-0000-4000-8000-0000000000c7', '99999999-0000-4000-8000-0000000000c9', 'Draft the intro slides', 'bbbbbbbb-0000-4000-8000-0000000000c2', 'aaaaaaaa-0000-4000-8000-0000000000c1');
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
-select public.sbc_ok(public.call_task_link((select v from public.sbc_ids where k = 'call'), 0, '66666666-0000-4000-8000-0000000000c6'), 'Ann links the recap''s item to the task she added');
+select public.sbc_ok(public.call_task_link((select v from public.sbc_ids where k = 'call'), 'k-intro', '66666666-0000-4000-8000-0000000000c6'), 'Ann links the recap''s item to the task she added');
 select public.sbc_ok((select recap -> 'actionItems' -> 0 ->> 'answer' = 'waiting' and recap -> 'actionItems' -> 0 ->> 'assignee' = 'bbbbbbbb-0000-4000-8000-0000000000c2' from public.call_recaps), '... and it waits for Bob');
+select public.sbc_ok(not public.call_task_link((select v from public.sbc_ids where k = 'call'), 'k-none', '66666666-0000-4000-8000-0000000000c6'), 'an item that isn''t in the recap links nothing');
+select public.sbc_ok(public.call_task_dismiss((select v from public.sbc_ids where k = 'call'), 'k-logo', true), 'Ann sets "Make a logo" aside: Not a Task');
+select public.sbc_ok(not public.call_task_dismiss((select v from public.sbc_ids where k = 'call'), 'k-intro', true), 'a task already added can''t be set aside');
+select set_config('request.jwt.claim.sub', 'cccccccc-0000-4000-8000-0000000000c3', true);
+select public.sbc_ok(public.sbc_try('select public.call_task_dismiss(''' || (select v from public.sbc_ids where k = 'call') || ''', ''k-logo'', false)') like '%SB_CALL_MEMBER%', 'someone outside the group can''t');
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+-- the list is made again while the call goes on: what people did with it stays
+reset role; set local role service_role;
+select public.sbc_ok(public.call_recap_save((select v from public.sbc_ids where k = 'call'),
+  '{"summary": "Planned more.", "actionItems": [{"key": "k-new", "title": "Book the printer", "assignee": null}, {"key": "k-logo", "title": "Make a logo", "assignee": null}, {"key": "k-intro", "title": "Draft intro", "assignee": "aaaaaaaa-0000-4000-8000-0000000000c1"}]}'::jsonb, 'aaaaaaaa-0000-4000-8000-0000000000c1'), 'the Worker saves the list again');
+reset role;
+select public.sbc_ok((select jsonb_array_length(recap -> 'actionItems') = 3 from public.call_recaps), 'still three items, nothing doubled');
+select public.sbc_ok((select x ->> 'taskId' = '66666666-0000-4000-8000-0000000000c6' and x ->> 'assignee' = 'bbbbbbbb-0000-4000-8000-0000000000c2' and x ->> 'title' = 'Draft the intro slides' and x ->> 'answer' = 'waiting'
+  from public.call_recaps, jsonb_array_elements(recap -> 'actionItems') x where x ->> 'key' = 'k-intro'), 'the added task keeps its task, person, title and answer');
+select public.sbc_ok((select (x ->> 'dismissed')::boolean from public.call_recaps, jsonb_array_elements(recap -> 'actionItems') x where x ->> 'key' = 'k-logo'), 'Not a Task stays set aside');
+reset role; set local role service_role;
+select public.sbc_ok(public.call_recap_save((select v from public.sbc_ids where k = 'call'),
+  '{"summary": "Shorter.", "actionItems": [{"key": "k-new", "title": "Book the printer", "assignee": null}]}'::jsonb, 'aaaaaaaa-0000-4000-8000-0000000000c1'), 'a list that leaves items out');
+reset role;
+select public.sbc_ok((select count(*) = 3 and bool_or(x ->> 'key' = 'k-intro') from public.call_recaps, jsonb_array_elements(recap -> 'actionItems') x), '... still keeps the added task and the one set aside');
+select public.sbc_ok((select recap ->> 'summary' = 'Shorter.' from public.call_recaps), '... with the new summary');
+set local role authenticated;
 select public.sbc_ok(public.sbc_try('select public.call_task_answer(''' || (select v from public.sbc_ids where k = 'call') || ''', ''66666666-0000-4000-8000-0000000000c6'', false)') like '%SB_CALL_TASK%', 'Ann can''t answer for Bob');
 select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
 select public.sbc_ok(public.call_task_answer((select v from public.sbc_ids where k = 'call'), '66666666-0000-4000-8000-0000000000c6', false), 'Bob says Not Mine');
 reset role;
 select public.sbc_ok((select assignee_id is null from public.group_tasks where id = '66666666-0000-4000-8000-0000000000c6'), '... and the task is unassigned');
-select public.sbc_ok((select recap -> 'actionItems' -> 0 ->> 'answer' = 'not_mine' from public.call_recaps), '... and the recap says so');
+select public.sbc_ok((select x ->> 'answer' = 'not_mine' from public.call_recaps, jsonb_array_elements(recap -> 'actionItems') x where x ->> 'key' = 'k-intro'), '... and the recap says so');
 set local role authenticated;
 
 -- Deleting your own lines marks the recap for making again

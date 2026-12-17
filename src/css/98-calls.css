@@ -68,6 +68,23 @@
 .vcall-btn.sm.vcall-leave{background:var(--late);color:#fff;margin:0}
 .vcall-host{margin:8px 0 0;text-align:right}
 
+/* A project call's Tasks Heard */
+.vcall-heard{margin-top:12px;padding:12px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:14px;background:color-mix(in srgb,var(--accent) 4%,var(--surface))}
+.vcall-heard-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.vcall-heard-h b{font:700 .95rem var(--display)}
+.vcall-heard-h .spacer{flex:1}
+.vcall-heard-l{display:flex;align-items:center;gap:6px;margin-top:6px}
+.vcall-heard-l select{min-height:32px;width:auto;max-width:220px}
+.vcall-heard-ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.vcall-heard-i{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.vcall-heard-i.is-added{background:color-mix(in srgb,#1E9E74 6%,var(--surface));align-items:center}
+.vcall-heard-i q{font-size:.84rem;color:var(--muted);font-style:italic}
+.vcall-heard-i .vcall-when{margin-top:-4px}
+.vcall-open{color:color-mix(in srgb,var(--accent) 80%,var(--ink));font-weight:600}
+.vcall-heard-b{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.vcall-heard-b select{min-height:36px;width:auto;flex:1 1 150px;max-width:220px}
+.vcall-heard-e{margin:8px 0 0}
+
 /* Tasks waiting for your answer */
 .vcall-wait{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
 .vcall-wrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}

@@ -336,18 +336,37 @@ begin
   return true;
 end $$;
 
--- The app records which group task a recap's item became, so its assignee can answer it
-create or replace function public.call_task_link(p_call uuid, p_index int, p_task uuid) returns boolean
+-- The app records which group task a recap's item became, so its assignee can answer it. Items are found by their key (the Worker
+-- makes it from the item's quote), not their place: the list is made again during a call, and the order can change.
+-- (the first version took the item's index)
+drop function if exists public.call_task_link(uuid, int, uuid);
+create or replace function public.call_task_link(p_call uuid, p_key text, p_task uuid) returns boolean
 language plpgsql volatile security definer set search_path = public as $$
-declare r public.call_recaps; t record;
+declare r public.call_recaps; t record; i int;
 begin
   select * into r from public.call_recaps where call_id = p_call for update;
   if not found or not public.sbg_is_member(r.group_id) then raise exception 'SB_CALL_MEMBER: That call isn''t in one of your groups.' using errcode = '42501'; end if;
   select id, group_id, assignee_id into t from public.group_tasks where id = p_task;
   if not found or t.group_id <> r.group_id then raise exception 'SB_CALL_TASK: That task isn''t in this group.' using errcode = 'P0001'; end if;
-  if p_index < 0 or p_index >= jsonb_array_length(coalesce(r.recap -> 'actionItems', '[]'::jsonb)) then return false; end if;
-  update public.call_recaps set recap = jsonb_set(recap, array['actionItems', p_index::text],
-      (recap -> 'actionItems' -> p_index) || jsonb_build_object('taskId', p_task, 'assignee', t.assignee_id, 'answer', 'waiting')), updated_at = now()
+  select x.n - 1 into i from jsonb_array_elements(coalesce(r.recap -> 'actionItems', '[]'::jsonb)) with ordinality x(item, n) where x.item ->> 'key' = p_key limit 1;
+  if i is null then return false; end if;
+  update public.call_recaps set recap = jsonb_set(recap, array['actionItems', i::text],
+      ((recap -> 'actionItems' -> i) - 'dismissed') || jsonb_build_object('taskId', p_task, 'assignee', t.assignee_id, 'answer', case when t.assignee_id is null then 'open' else 'waiting' end)), updated_at = now()
+    where call_id = p_call;
+  return true;
+end $$;
+
+-- "Not a Task": anyone in the group can set a suggested task aside (or bring it back). It stays aside when the list is made again.
+create or replace function public.call_task_dismiss(p_call uuid, p_key text, p_dismissed boolean) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare r public.call_recaps; i int;
+begin
+  select * into r from public.call_recaps where call_id = p_call for update;
+  if not found or not public.sbg_is_member(r.group_id) then raise exception 'SB_CALL_MEMBER: That call isn''t in one of your groups.' using errcode = '42501'; end if;
+  select x.n - 1 into i from jsonb_array_elements(coalesce(r.recap -> 'actionItems', '[]'::jsonb)) with ordinality x(item, n) where x.item ->> 'key' = p_key limit 1;
+  if i is null or (r.recap -> 'actionItems' -> i) ? 'taskId' then return false; end if;
+  update public.call_recaps set recap = jsonb_set(recap, array['actionItems', i::text],
+      case when coalesce(p_dismissed, true) then (recap -> 'actionItems' -> i) || '{"dismissed": true}'::jsonb else (recap -> 'actionItems' -> i) - 'dismissed' end), updated_at = now()
     where call_id = p_call;
   return true;
 end $$;
@@ -416,16 +435,40 @@ language sql stable security definer set search_path = public as $$
     'segments', coalesce((select jsonb_agg(jsonb_build_object('user', s.user_id, 'name', s.speaker_name, 'start', s.start_ms, 'end', s.end_ms, 'text', s.text) order by s.start_ms, s.id)
                from public.call_segments s where s.call_id = c.id), '[]'::jsonb),
     'tasks', case when to_regclass('public.group_tasks') is null then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'title', t.title, 'assignee', t.assignee_id, 'due', t.due_at, 'status', t.status))
-               from public.group_tasks t where t.group_id = c.group_id and t.status <> 'done' and coalesce((to_jsonb(t) ->> 'deleted')::boolean, false) = false), '[]'::jsonb) end)
+               from public.group_tasks t where t.group_id = c.group_id and t.status <> 'done' and coalesce((to_jsonb(t) ->> 'deleted')::boolean, false) = false), '[]'::jsonb) end,
+    -- the recap so far (the Worker doesn't ask Claude again when nothing new was said)
+    'recap', (select r.recap from public.call_recaps r where r.call_id = c.id))
   from public.group_calls c where c.id = p_call
 $$;
 
+-- Saving a recap again (during a call the task list is made again as people talk) keeps what people did with the last one, by each
+-- item's key: the task it became and its answer, a "Not a Task", and items already added that the new list leaves out. In one step,
+-- with the row locked, so an Add Tasks at the same moment isn't lost.
 create or replace function public.call_recap_save(p_call uuid, p_recap jsonb, p_by uuid) returns boolean
 language plpgsql volatile security definer set search_path = public as $$
-declare c public.group_calls;
+declare c public.group_calls; old jsonb; items jsonb := '[]'::jsonb; it jsonb; o jsonb; keys text[] := '{}';
 begin
   select * into c from public.group_calls where id = p_call;
   if not found then return false; end if;
+  select r.recap into old from public.call_recaps r where r.call_id = p_call for update;
+  for it in select x from jsonb_array_elements(coalesce(p_recap -> 'actionItems', '[]'::jsonb)) x loop
+    o := null;
+    if old is not null and it ? 'key' then
+      select x into o from jsonb_array_elements(coalesce(old -> 'actionItems', '[]'::jsonb)) x where x ->> 'key' = it ->> 'key' limit 1;
+    end if;
+    if o is not null and o ? 'taskId' then
+      it := it || jsonb_build_object('taskId', o -> 'taskId', 'answer', o -> 'answer', 'assignee', o -> 'assignee', 'title', o -> 'title', 'due', o -> 'due');
+    elsif o is not null and (o ->> 'dismissed')::boolean then
+      it := it || '{"dismissed": true}'::jsonb;
+    end if;
+    items := items || jsonb_build_array(it);
+    keys := keys || coalesce(it ->> 'key', '');
+  end loop;
+  if old is not null then
+    items := items || coalesce((select jsonb_agg(x) from jsonb_array_elements(coalesce(old -> 'actionItems', '[]'::jsonb)) x
+      where (x ? 'taskId' or coalesce((x ->> 'dismissed')::boolean, false)) and not (coalesce(x ->> 'key', '') = any(keys))), '[]'::jsonb);
+  end if;
+  p_recap := jsonb_set(p_recap, '{actionItems}', items);
   insert into public.call_recaps (call_id, group_id, started_at, ended_at, people, recap, made_by, stale)
     values (p_call, c.group_id, c.started_at, c.ended_at,
       coalesce((select jsonb_agg(jsonb_build_object('id', p.user_id, 'name', p.display_name)) from public.call_people p where p.call_id = p_call and not p.removed), '[]'::jsonb),
@@ -438,13 +481,13 @@ end $$;
 revoke all on function public.sbc_group_pro(uuid), public.sbc_limits(uuid), public.sbc_shut_out(uuid, uuid), public.call_cleanup(), public.sbc_row(public.group_calls),
   public.call_start(uuid), public.call_join(uuid), public.call_ping(uuid, boolean), public.call_leave(uuid), public.sbc_can_host(public.group_calls),
   public.call_end(uuid), public.call_remove(uuid, uuid), public.call_set_notes(uuid, boolean), public.call_consent(uuid, boolean),
-  public.call_delete_my_lines(uuid), public.call_blocked_here(uuid), public.call_task_answer(uuid, uuid, boolean), public.call_task_link(uuid, int, uuid),
+  public.call_delete_my_lines(uuid), public.call_blocked_here(uuid), public.call_task_answer(uuid, uuid, boolean), public.call_task_link(uuid, text, uuid), public.call_task_dismiss(uuid, text, boolean),
   public.call_auth(uuid, uuid), public.call_attach_session(uuid, uuid, text), public.call_session_owner(uuid, text), public.call_sessions(uuid, uuid),
   public.call_add_segment(uuid, uuid, int, int, text), public.call_recap_input(uuid), public.call_recap_save(uuid, jsonb, uuid)
   from public, anon, authenticated;
 grant execute on function public.call_start(uuid), public.call_join(uuid), public.call_ping(uuid, boolean), public.call_leave(uuid),
   public.call_end(uuid), public.call_remove(uuid, uuid), public.call_set_notes(uuid, boolean), public.call_consent(uuid, boolean),
-  public.call_delete_my_lines(uuid), public.call_blocked_here(uuid), public.call_task_answer(uuid, uuid, boolean), public.call_task_link(uuid, int, uuid)
+  public.call_delete_my_lines(uuid), public.call_blocked_here(uuid), public.call_task_answer(uuid, uuid, boolean), public.call_task_link(uuid, text, uuid), public.call_task_dismiss(uuid, text, boolean)
   to authenticated;
 do $$
 begin

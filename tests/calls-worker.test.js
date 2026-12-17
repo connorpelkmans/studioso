@@ -23,7 +23,7 @@ function world(){
     call_session_owner: a => { const id = Object.keys(W.people).find(k => W.people[k].session === a.p_session && W.people[k].here && !W.people[k].removed); return id || null; },
     call_add_segment: a => { const p = W.people[a.p_user]; if (!W.notes || !p.included || !p.here) return null; W.segments.push({user: a.p_user, name: p.name, start: a.p_start, end: a.p_end, text: a.p_text}); return W.segments.length; },
     call_recap_input: () => ({group: {id: GROUP, name: "Bio Squad", course: "BIOL 201", kind: "project"}, members: W.members.map(id => ({id, name: W.people[id].name})),
-      people: Object.keys(W.people).map(id => ({id, name: W.people[id].name, included: W.people[id].included})), segments: W.segments, tasks: W.tasks}),
+      people: Object.keys(W.people).map(id => ({id, name: W.people[id].name, included: W.people[id].included})), segments: W.segments, tasks: W.tasks, recap: W.recap}),
     call_recap_save: a => { W.recap = a.p_recap; W.saved.push(a.p_by); return true; }
   };
   W.fetch = async (url, init) => {
@@ -158,6 +158,25 @@ const users = {["tok-" + ANN]: {id: ANN}, ["tok-" + BOB]: {id: BOB}, ["tok-" + C
   eq([ai[2].assignee, ai[2].due, ai[2].matchesTask], [null, null, null], "someone outside the group, a made-up date and an unknown task are all dropped");
   eq(W.recap, r.j.recap, "the recap is saved for the group");
   eq(W.saved[0], ANN, "... as made by Ann");
+  ok(ai.every(i => /^k[0-9a-z]+$/.test(i.key)) && new Set(ai.map(i => i.key)).size === 3, "every item has its own key");
+  eq(C.itemKey("I'll do the intro slides by Thursday", "Other title"), ai[0].key, "the key comes from the words, so it stays the same when the list is made again");
+  const used = new Set(); const k1 = C.itemKey("I'll do slides and the poster", "Do slides", used), k2 = C.itemKey("I'll do slides and the poster", "Do the poster", used);
+  ok(k1 !== k2, "two tasks from the same words get different keys");
+  ok(/This is a project group: also list work/.test(claudeReqs[claudeReqs.length - 1].system), "a project group's tasks nobody took yet are asked for too");
+  ok(/asked by name/.test(claudeReqs[claudeReqs.length - 1].system), "... and who was asked by name");
+  /* While the call goes on */
+  let asked = claudeReqs.length;
+  r = await go("/v1/call/recap?live=1&call=" + CALL);
+  eq([r.j.cached, claudeReqs.length], [true, asked], "live: nothing new said, the last list is given back without asking Claude");
+  W.segments.push({user: ANN, name: "Ann", start: 140000, end: 142000, text: "Bob, can you print the poster?"});
+  r = await go("/v1/call/recap?live=1&call=" + CALL);
+  eq([r.j.cached, claudeReqs.length], [true, asked], "live: something new, but too soon after the last list");
+  W.recap = Object.assign({}, W.recap, {madeAt: "2026-12-15T17:58:00Z"});
+  r = await go("/v1/call/recap?live=1&call=" + CALL);
+  eq([!!r.j.cached, claudeReqs.length], [false, asked + 1], "live: something new and a minute later, the list is made again");
+  eq(W.recap.madeAt, "2026-12-15T18:00:00.000Z", "... with when it was made");
+  r = await go("/v1/call/recap?call=" + CALL);
+  eq(claudeReqs.length, asked + 2, "a recap asked for by hand is always made");
   const sys = claudeReqs[claudeReqs.length - 1].system, msg = claudeReqs[claudeReqs.length - 1].messages[0].content;
   ok(/Tuesday, 2026-12-15/.test(sys), "Claude is told today's day and date, to resolve 'by Thursday'");
   ok(msg.includes("[2:00] Ann: I'll do the intro slides by Thursday.") && msg.includes("Make the poster"), "Claude gets the timed transcript and the open tasks");
