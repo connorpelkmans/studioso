@@ -394,7 +394,7 @@
         eyes: {lx: 50, rx: 70, y: 68, r: 4.6, style: "sparkle", color: "#3A1A2A"},
         mouth: {x: 60, y: 77, w: 2.8, color: "#3A1A2A"},
         cheeks: {lx: 43, rx: 77, y: 75, w: 4, h: 2.6, color: "#FF7AA0"},
-        anchors: {top: [60, 33.5, 0.9, 0], neck: [60, 84.5, 0.85, 0, 80, 74], chest: [74, 90, 0.55], back: [94, 66, 0.75], hands: [60, 100, 0.8]},
+        anchors: {top: [60, 33.5, 0.9, 0], neck: [60, 84.5, 0.85, 0, 74, 74], chest: [74, 90, 0.55], back: [94, 66, 0.75], hands: [60, 100, 0.8]},
         lines: {
           tap: ["Hi hi! *happy spin* Wheee!", "You're on a roll! A swirly one!", "Round and round, task by task!", "I'm the cutest topping and you're the best student!", "Spin spin! You've got this!", "Snack break? I'm not a snack, just a friend!", "Your focus is making me dizzy with joy!"],
           pet: ["Wheee! You made me spin again!", "Hehe! My swirl is blushing pink!"],

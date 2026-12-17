@@ -41,7 +41,7 @@
         eyes: {lx: 48, rx: 72, y: 52, r: 4.6, style: "sparkle", color: "#2A2440"},
         mouth: {x: 49, y: 66, w: 2.4, color: "#2A2440"},
         cheeks: {lx: 40, rx: 80, y: 60, w: 4, h: 2.4, color: "#FF8FB0"},
-        anchors: {top: [60, 21, 0.95, 0], neck: [60, 75, 1, 0, 49, 59], bow: [60, 88, 0.6], chest: [72, 81, 0.6], back: [84, 80, 0.8], hands: [60, 94, 0.8]},
+        anchors: {top: [60, 21, 0.95, 0], neck: [60, 75, 1, 0, 49, 59], bow: [60, 88, 0.6], chest: [49, 85, 0.6], back: [84, 80, 0.8], hands: [60, 94, 0.8]},
         lines: {
           tap: ["Paoo! Hi! Shall I carry that heavy task?", "My trunk is curled up in a big smile for you!", "Big ears, big heart, big cheers!", "Step by step, like an elephant. We'll get there!", "An elephant never forgets, and neither will you!", "You're stronger than you think, little one!", "One slow stomp at a time. Steady wins!", "I painted my ears pink just for today!"],
           pet: ["Paoo! That tickles behind my ears!", "Hehe! More pats, please! I'm very soft."],

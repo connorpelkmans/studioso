@@ -223,7 +223,7 @@
         eyes: {lx: 50.5, rx: 69.5, y: 63, r: 5, style: "dot"},
         mouth: {x: 60, y: 72.5, w: 3.2},
         cheeks: {lx: 44, rx: 76, y: 71, w: 4.2, h: 2.6, color: "#FF8A9E"},
-        anchors: {top: [60, 31, 0.9, 0], neck: [60, 81.5, 1, 0, 66, 56], chest: [72, 87.5, 0.61], back: [88, 52, 0.85], hands: [60, 86, 0.9]},
+        anchors: {top: [60, 31, 0.9, 0], neck: [60, 81.5, 1, 0, 56, 56], chest: [72, 87.5, 0.61], back: [88, 52, 0.85], hands: [60, 86, 0.9]},
         lines: {
           tap: ["Boing! Hi hi!", "Bouncing with joy for you!", "Keep the ball rolling! You're great!", "Sun's out, fun's out!", "You're totally on the ball today!", "Float on, superstar!", "Having a ball with you!"],
           pet: ["Boing boing! Hehe!", "Whee, spin me again!"],
@@ -372,7 +372,7 @@
         eyes: {lx: 50, rx: 70, y: 57, r: 4.6, style: "dot", color: "#2B1E18"},
         mouth: {x: 60, y: 67.5, w: 2.6, style: "cat"},
         cheeks: {lx: 43, rx: 77, y: 65, w: 4.2, h: 2.6, color: "#FF9AA8"},
-        anchors: {top: [60, 37, 0.95, 0], neck: [60, 79, 1.05, 0, 50, 59], chest: [70, 82.5, 0.7], back: [34, 90, 0.85], hands: [60, 93, 0.9]},
+        anchors: {top: [60, 37, 0.95, 0], neck: [60, 79, 1.05, 0, 50, 59], chest: [76, 83, 0.62], back: [34, 90, 0.85], hands: [60, 93, 0.9]},
         lines: {
           tap: ["Hi! Floating by to cheer you on!", "You're doing amazing!", "Hold my paw, we've got this!", "Ride the wave! You're doing great!", "Little splashes add up to big waves!", "Water, snack, then back to it?", "Calm seas, clear mind, brilliant you!"],
           pet: ["Aww, that's so nice! Happy otter!", "Hehe, my whiskers are wiggling!"],
@@ -405,7 +405,7 @@
         eyes: {lx: 48.5, rx: 71.5, y: 60, r: 5.4, style: "sparkle", color: "#2B1E30"},
         mouth: {x: 60, y: 68.5, w: 3.2},
         cheeks: {lx: 42.5, rx: 77.5, y: 67, w: 4.4, h: 2.8, color: "#FF6F8E"},
-        anchors: {top: [60, 19, 1, 0], neck: [60, 77.5, 0.95, 0, 60, 50], chest: [73, 85.5, 0.6], back: [88, 52, 0.85], hands: [60, 82, 0.9]},
+        anchors: {top: [60, 19, 1, 0], neck: [60, 77.5, 0.95, 0, 50, 50], chest: [73, 85.5, 0.6], back: [88, 52, 0.85], hands: [60, 82, 0.9]},
         lines: {
           tap: ["Hi! I'm waving all eight arms!", "Cheering for you with every arm!", "You've got this, times eight!", "Go with the flow! You're doing great!", "Small waves make big tides!", "Water, snack, then back to it?", "You're doing amazing, sea buddy!"],
           pet: ["Eight-armed hug! Squeeze!", "Hehe, I'm blushing pink with joy!"],
@@ -446,7 +446,7 @@
         eyes: {lx: 51, rx: 69, y: 71, r: 4.6, style: "dot", color: "#0B2B33"},
         mouth: {x: 60, y: 79.5, w: 3, color: "#0B2B33"},
         cheeks: {lx: 44, rx: 76, y: 78, w: 4, h: 2.5, color: "#FF8FA3"},
-        anchors: {top: [60, 21.5, 0.7, 0], neck: [60, 88.5, 1, 0, 62, 70], chest: [72, 95, 0.62], back: [85, 70, 0.85], hands: [60, 87, 0.85]},
+        anchors: {top: [60, 21.5, 0.7, 0], neck: [60, 88.5, 1, 0, 55, 70], chest: [72, 95, 0.62], back: [85, 70, 0.85], hands: [60, 87, 0.85]},
         lines: {
           tap: ["Hi! My light is on just for you!", "Shining your way! You're amazing!", "Steady as the shore, that's you!", "Every wave passes, and you stay strong!", "Guiding you, one bright page at a time!", "You light up the whole room!", "Keep that warm glow going!"],
           pet: ["Hehe, I'm all aglow!", "Beaming with joy!"],

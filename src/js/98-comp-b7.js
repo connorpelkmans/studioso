@@ -32,7 +32,7 @@
         eyes: {lx: 49, rx: 71, y: 78, r: 4.8, style: "dot", color: "#3A1A14"},
         mouth: {x: 60, y: 86.5, w: 3.2, color: "#3A1A14"},
         cheeks: {lx: 41, rx: 79, y: 85, w: 4.6, h: 2.8, color: "#FF8FA3"},
-        anchors: {top: [60, 53, 0.9, 0], neck: [60, 96.5, 1.15, 0, 51, 50], chest: [75, 102, 0.6], back: [89, 76, 0.9], hands: [60, 96, 0.9]},
+        anchors: {top: [60, 53, 0.9, 0], neck: [60, 96.5, 1.15, 0, 44, 50], chest: [75, 102, 0.6], back: [89, 76, 0.9], hands: [60, 96, 0.9]},
         lines: {
           tap: ["Hi! My flame glows brighter for you!", "You're shining so bright today!", "Look at you, lighting the way!", "Every win makes me glow!", "You're doing wonderfully!", "You've got this! Glow on!", "Warm light and big cheers for you!"],
           pet: ["Hehe! My little flame is dancing!", "Aww! I'm glowing so warm now!"],

@@ -299,7 +299,7 @@ var COMP_KIT = (() => {
         eyes: {lx: 51, rx: 69, y: 62, r: 4.8, style: "sparkle", color: "#2B3560"},
         mouth: {x: 60, y: 71, w: 3, color: "#2B3560"},
         cheeks: {lx: 43, rx: 77, y: 69.5, w: 4.4, h: 2.8, color: "#FFB3C8"},
-        anchors: {top: [60, 38.5, 0.95, 0], neck: [60, 82, 1.05, 0, 51, 41], chest: [71, 88, 0.6], back: [85, 58, 0.8], hands: [60, 81, 0.85]},
+        anchors: {top: [60, 38.5, 0.95, 0], neck: [60, 82, 1.05, 0, 39, 41], chest: [71, 88, 0.6], back: [85, 58, 0.8], hands: [60, 81, 0.85]},
         lines: {
           tap: ["Twinkle twinkle, hi hi!", "You sparkle so bright when you study!", "A little extra shine, just for you!", "You're doing so well today!", "I'm so proud of you, sparkly friend!", "Keep shining, bright mind!", "Every bit of practice makes magic!"],
           pet: ["Hehe, that tickles my sparkles!", "Wheee, I'm all aglow!"],
@@ -336,7 +336,7 @@ var COMP_KIT = (() => {
         eyes: {lx: 50.5, rx: 69.5, y: 70, r: 4.8, style: "dot"},
         mouth: {x: 60, y: 79, w: 3.2, color: "#2B1A10"},
         cheeks: {lx: 43, rx: 77, y: 78, w: 4.4, h: 2.8, color: "#FF9FA8"},
-        anchors: {top: [60, 46.5, 0.9, 0], neck: [60.5, 90, 1.1, 0, 56.5, 48.5], chest: [71, 96, 0.6], back: [84, 68, 0.85], hands: [60, 93, 0.9]},
+        anchors: {top: [60, 46.5, 0.9, 0], neck: [60.5, 90, 1.1, 0, 47, 48.5], chest: [71, 96, 0.6], back: [84, 68, 0.85], hands: [60, 93, 0.9]},
         lines: {
           tap: ["Hi! Freshly roasted and so ready!", "You're brewing something great!", "A little perk, just for you!", "Small sips, big progress!", "Sip, study, smile! You're amazing!", "You're doing really, really well!", "Take your time! I'm right here cheering!"],
           pet: ["Ooh, that's so nice! Thank you!", "Hehe, I feel all warm and toasty!"],
