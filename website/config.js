@@ -20,7 +20,7 @@ window.STUDYBOARD_SITE = {
   // and `npm run check:release` fails while those urls are older than package.json (upload the installers, then bump the links).
   // The Mac links use .../releases/latest/download/...: each signed release (pushing a v* tag) uploads a copy under that fixed
   // name, so the newest signed DMG is on the website without changing these links (they show no version)
-  VERSION: "1.15.8",
+  VERSION: "1.15.10",
 
   // Where each installer lives
   DOWNLOADS: {
