@@ -13,7 +13,7 @@ Phases 1 to 4 of section 11 are built, with parts of 5 and 6. Where the build di
 
 | Part | Where |
 |---|---|
-| Database (tables, RLS, functions, Realtime topic `sbcall:<group>`, cleanup job) | `supabase-calls.sql`, self-test `supabase-calls-selftest.sql` (120 checks) |
+| Database (tables, RLS, functions, Realtime topic `sbcall:<group>`, cleanup job) | `supabase-calls.sql`, self-test `supabase-calls-selftest.sql` (129 checks) |
 | Account deletion | `supabase-lean.sql` (`studyboard_delete_user_data`): a person's lines, consents and seats go; calls and recaps keep no id or name |
 | Worker (SFU sessions, push/pull/renegotiate/close checked per person, peers, transcription, recap, Catch Me Up) | `cloudflare/ai-pro/src/calls.js`, routes `/v1/call/*`, tests `tests/calls-worker.test.js` |
 | App (call card on the group page, docked bar on other tabs, consent, captions, recap sheet, Accept / Not Mine) | `src/js/98-calls.js`, `src/css/98-calls.css`, tests `tests/calls.test.js` and `tests/calls.e2e.js` |
@@ -27,7 +27,9 @@ Phases 1 to 4 of section 11 are built, with parts of 5 and 6. Where the build di
 - **Ask Your Calls** (the plan's Ask Our Calls; no embeddings: Claude reads the calls directly): a box over "Notes From Calls" takes a question ("What did we decide about citations?"). The Worker (`/v1/call/ask`) gives Claude Haiku the group's last 40 calls (recaps first, then the transcripts still kept), keeps only sources whose words are really in that call, and the answer shows them with the day, who said it and when; a source opens that call's notes. 10 questions a day per person (40 in Pro groups), counted in `call_asks`. It works with calls switched off, so past calls stay searchable.
 - **Limits** (`sbc_limits`): free groups hold 8 people and get 2 calls with notes a month; Pro groups hold 25 and get 20 hours of notes a month.
 
-**Not built yet:** push-to-talk, a per-person volume slider, muting someone for everyone, a push notification when a call starts (and joining from it), the agenda and board inside a call, calls between friends, reporting from inside a call, and the Contribution Report. The native plugins are not yet compiled and tested on devices (see the READMEs).
+- **Show a Board**: the call's Board button lists the group's shared whiteboards and concept maps (with their pictures). Picking one puts it up for everyone in the call (`group_calls.shared`, set by `call_share`, checked against the group's boards): each person sees "Connor is showing Cell Diagram" with Open, and Open adds their own live copy of the group's board (or map) the first time and opens it. The call bar stays on screen on the board with a button back to it. Anyone in the call can switch it or stop it. Nothing is streamed: it's the group's live board, so what people draw stays on it after the call.
+
+**Not built yet:** push-to-talk, a per-person volume slider, muting someone for everyone, a push notification when a call starts (and joining from it), the agenda inside a call, calls between friends, reporting from inside a call, and the Contribution Report. The native plugins are not yet compiled and tested on devices (see the READMEs).
 
 ## 1. Why use this instead of Discord
 

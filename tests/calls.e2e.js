@@ -37,6 +37,13 @@ const DB = {
   group_task_lists: [{id: "pl1", group_id: "f2f2f2f2-0000-4000-8000-0000000000f2", title: "Poster Tasks", course_code: "BIO 101", created_by: "aaaaaaaa-0000-4000-8000-00000000c001", created_at: "2026-01-02T00:00:00Z", archived: false},
     {id: "pl2", group_id: "f2f2f2f2-0000-4000-8000-0000000000f2", title: "Presentation", course_code: "BIO 101", created_by: "aaaaaaaa-0000-4000-8000-00000000c001", created_at: "2026-01-03T00:00:00Z", archived: false}],
   group_calls: [], call_people: [], call_consents: [], call_segments: [], call_recaps: [], call_quizzes: [], call_quiz_answers: [],
+  // the group's live whiteboards and concept maps (Show a Board puts one up in the call); the deleted one isn't offered
+  group_boards: [{id: "b0a1d000-0000-4000-8000-0000000000b1", group_id: "f1f1f1f1-0000-4000-8000-0000000000f1", created_by: "aaaaaaaa-0000-4000-8000-00000000c001", name: "Cell Diagram", tpl: "blank", deleted: false, preview: null, updated_at: "2026-01-06T00:00:00Z"},
+    {id: "b0a1d000-0000-4000-8000-0000000000b2", group_id: "f1f1f1f1-0000-4000-8000-0000000000f1", created_by: "aaaaaaaa-0000-4000-8000-00000000c001", name: "Old Board", tpl: "blank", deleted: true, preview: null, updated_at: "2026-01-04T00:00:00Z"}],
+  group_maps: [{id: "c0a1d000-0000-4000-8000-0000000000c3", group_id: "f1f1f1f1-0000-4000-8000-0000000000f1", created_by: "aaaaaaaa-0000-4000-8000-00000000c001", name: "Krebs Cycle", course: "BIO 101", deleted: false, updated_at: "2026-01-06T00:00:00Z",
+    preview: {n: [{id: "root", l: "Krebs Cycle", r: 1}, {id: "n1", l: "Citrate"}, {id: "n2", l: "Isocitrate"}, {id: "n3", l: "Succinyl-CoA"}, {id: "n4", l: "Fumarate"}, {id: "n5", l: "Oxaloacetate"}],
+      e: [["root", "n1"], ["n1", "n2"], ["n2", "n3"], ["n3", "n4"], ["n4", "n5"], ["n5", "n1"]], p: {root: [0, 0], n1: [0, -150], n2: [150, -60], n3: [130, 110], n4: [-130, 110], n5: [-150, -60]}}}],
+  group_board_people: [], group_map_people: [], group_board_ops: [], group_map_ops: [],
   // a deck Connor shared with the study group (Quiz Together asks its cards)
   group_items: [{id: "it-cell", group_id: "f1f1f1f1-0000-4000-8000-0000000000f1", user_id: "aaaaaaaa-0000-4000-8000-00000000c001", author_name: "Connor", kind: "deck", ref_id: "d-cell", title: "Cell Bio",
     data: {v: 1, app: "studyboard", type: "deck", name: "Cell Bio", course: null, quizzes: [], hash: "h1", cards: [
@@ -45,7 +52,7 @@ const DB = {
 };
 const member = (gid, u) => DB.group_members.some(m => m.group_id === gid && m.user_id === u);
 const now = () => new Date().toISOString();
-const GROUPED = new Set(["group_members", "group_messages", "group_task_lists", "group_tasks", "group_calls", "call_people", "call_consents", "call_segments", "call_recaps", "group_items"]);
+const GROUPED = new Set(["group_members", "group_messages", "group_task_lists", "group_tasks", "group_calls", "call_people", "call_consents", "call_segments", "call_recaps", "group_items", "group_boards", "group_maps", "group_board_people", "group_map_people", "group_board_ops", "group_map_ops"]);
 function serve(me, req){
   const t = req.t, rows0 = DB[t] || [];
   const pass = r => (req.f || []).every(([k, c, v]) => k === "eq" ? r[c] === v : k === "neq" ? r[c] !== v : k === "in" ? v.includes(r[c]) : true);
@@ -56,6 +63,8 @@ function serve(me, req){
     if (out.some(r => !member(r.group_id, me))) return {error: {code: "42501", message: "row-level security"}};
     DB.group_messages.push(...out); return {data: req.one ? out[0] : out};
   }
+  // who has a group board or map (99-whiteboard-share, 99-concept-map-groups add themselves)
+  if (req.op === "upsert" && /^group_(board|map)_people$/.test(t)) { [].concat(req.rows).forEach(r => { if (member(r.group_id, me) && !DB[t].some(x => x.user_id === me && (x.board_id || x.map_id) === (r.board_id || r.map_id))) DB[t].push(Object.assign({user_id: me, added_at: now()}, r)); }); return {data: null}; }
   if (req.op !== "select") return {data: null};
   let rows = rows0.filter(r => visible(r) && pass(r));
   if (req.order) rows = rows.slice().sort((a, b) => (a[req.order[0]] > b[req.order[0]] ? 1 : a[req.order[0]] < b[req.order[0]] ? -1 : 0) * (req.order[1] ? 1 : -1));
@@ -71,6 +80,14 @@ const row = c => Object.assign(JSON.parse(JSON.stringify(c)), {limits: {pro: tru
 const canHost = (c, me) => c.started_by === me || DB.study_groups.some(g => g.id === c.group_id && g.owner_id === me);
 const inCallNow = (id, u) => { const c = callOf(id), p = personOf(id, u); return !!c && c.status === "live" && !!p && p.here && !p.removed; };
 const RPC = {
+  // Show a Board, as supabase-calls.sql does it
+  call_share(me, a){
+    const c = callOf(a.p_call); if (!c || !inCallNow(c.id, me)) return E("SB_CALL_MEMBER: Join the call first.");
+    if (a.p_kind == null) { c.shared = null; return {data: row(c)}; }
+    const t = a.p_kind === "board" ? DB.group_boards : a.p_kind === "map" ? DB.group_maps : null; if (!t) return E("SB_CALL_SHARE: Pick a whiteboard or a concept map.");
+    const b = t.find(x => x.id === a.p_id && x.group_id === c.group_id && !x.deleted); if (!b) return E("SB_CALL_SHARE: That isn't one of this group's boards anymore.");
+    c.shared = {kind: a.p_kind, id: b.id, name: b.name, by: me, byName: NAMES[me], at: now()}; return {data: row(c)};
+  },
   // Quiz Together, as supabase-calls.sql does it
   call_quiz_start(me, a){
     const c = callOf(a.p_call); if (!c || !inCallNow(c.id, me)) return E("SB_CALL_MEMBER: Join the call first.");
@@ -347,6 +364,12 @@ function fake(o){
   await sfuPage.route(base + "sfu", r => r.fulfill({status: 200, contentType: "text/html", body: "<!doctype html><title>SFU</title>"}));
   await sfuPage.goto(base + "sfu"); await sfuPage.evaluate(sfuInit);
   await sfuPage.evaluate(() => navigator.mediaDevices.getUserMedia({audio: true}).then(s => { window.__keep = s; }));
+  // the group whiteboard's picture, as the app saves it: a sketch of a cell
+  DB.group_boards[0].preview = await sfuPage.evaluate(() => { const c = document.createElement("canvas"); c.width = 480; c.height = 300; const x = c.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, 480, 300); x.lineWidth = 4; x.strokeStyle = "#2F6FE4"; x.beginPath(); x.ellipse(240, 150, 190, 115, 0, 0, Math.PI * 2); x.stroke();
+    x.fillStyle = "#E8EEFF"; x.strokeStyle = "#7C5CFF"; x.beginPath(); x.arc(250, 150, 42, 0, Math.PI * 2); x.fill(); x.stroke();
+    x.strokeStyle = "#E4572E"; x.beginPath(); x.ellipse(140, 110, 34, 16, 0.4, 0, Math.PI * 2); x.stroke(); x.beginPath(); x.ellipse(340, 200, 34, 16, -0.3, 0, Math.PI * 2); x.stroke();
+    x.fillStyle = "#1C2433"; x.font = "bold 18px sans-serif"; x.fillText("Nucleus", 214, 214); x.fillText("Mitochondria", 60, 160); return c.toDataURL("image/png"); });
   const pages = {};
   const ENV = {CALLS_APP_ID: "app1", CALLS_APP_SECRET: "sek", SUPABASE_URL: "https://db.test", SUPABASE_SERVICE_KEY: "svc"};
   // the Worker's outside world: the database (service role) and Cloudflare's SFU
@@ -385,7 +408,7 @@ function fake(o){
     await ctx.exposeFunction("__chsend", (name, m) => { relay(me, name, m); });
     await ctx.addInitScript(fake, {me, name: NAMES[me], phone: me === "cccccccc-0000-4000-8000-00000000c003"});
     const page = await ctx.newPage(); page.errs = [];
-    page.on("pageerror", e => page.errs.push(e.message));
+    page.on("pageerror", e => { page.errs.push(e.message); if (process.env.CALL_DEBUG) console.log("PAGEERR", me, e.stack); });
     await page.goto(base); await page.waitForFunction(() => window.SBCALLS && window.SBGROUPS && SBGROUPS.share);
     await page.waitForTimeout(600); await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
     await act(page, "grp-page"); await page.waitForSelector('[data-act="grp-open"][data-id="f1f1f1f1-0000-4000-8000-0000000000f1"]'); await page.click('[data-act="grp-open"][data-id="f1f1f1f1-0000-4000-8000-0000000000f1"]');
@@ -605,6 +628,46 @@ function fake(o){
     const md = await A.evaluate(() => Object.values(window.__sbApp.state.decks).find(d => d.callMiss === "f1f1f1f1-0000-4000-8000-0000000000f1"));
     ok(md.name === "Missed in Bio Squad Quizzes" && md.cards.length === 1 && md.cards[0].front === qz().questions[2].stem && md.cards[0].back === qz().questions[2].answer && md.cards[0].due === today, "Connor has no copy of the deck, so his miss becomes a card due today in a Missed in Bio Squad Quizzes deck");
     ok(!(await A.$("#vcallQuiz")), "reviewed, the results close");
+
+    /* Show a Board: Connor puts the group's whiteboard up for everyone in the call, then its concept map */
+    await A.click('#callSec [data-act="call-board"]');
+    await A.waitForSelector("dialog[open] #vcallShowGo");
+    const pickTxt = await A.locator("dialog[open]").innerText();
+    ok(/Cell Diagram/.test(pickTxt) && /Krebs Cycle/.test(pickTxt) && !/Old Board/.test(pickTxt), "Board lists the group's whiteboards and concept maps (not deleted ones)");
+    ok(await A.locator("dialog[open] .vcall-bitem .vcall-bpic img").count() === 1 && await A.locator("dialog[open] .vcall-bitem .vcall-bpic svg").count() === 1, "... each with its picture");
+    await shot(A, "23-board-pick", "dialog[open] .sheet");
+    await A.check('dialog[open] input[name="b"][value="board|b0a1d000-0000-4000-8000-0000000000b1"]', {force: true});
+    await A.click("#vcallShowGo");
+    await untilNode(() => DB.group_calls[0].shared && DB.group_calls[0].shared.id === "b0a1d000-0000-4000-8000-0000000000b1", 10000);
+    ok(DB.group_calls[0].shared.by === "aaaaaaaa-0000-4000-8000-00000000c001" && DB.group_calls[0].shared.name === "Cell Diagram", "the call says Connor is showing Cell Diagram");
+    const onBoard = () => { const id = window.SBWB.curId && window.SBWB.curId(), n = id && window.__sbApp.state.notes[id]; return !!(n && n.wb && n.wb.g && n.wb.g.bid === "b0a1d000-0000-4000-8000-0000000000b1"); };
+    await until(A, onBoard, null, 15000);
+    ok(true, "... and it opens for him, as his live copy of the group's board");
+    for (const p of [B, J]) await until(p, () => /Connor is showing a Whiteboard/.test((document.getElementById("vcallShow") || {}).innerText || "") && /Cell Diagram/.test(document.getElementById("vcallShow").innerText), null, 15000);
+    ok(true, "Maya and Jo see what Connor is showing in the call card");
+    ok(/Connor is showing “Cell Diagram”/.test(await B.locator("#toast").innerText()), "... and are told, with Open");
+    await shot(B, "24-board-showing", "#callSec");
+    await B.click('#vcallShow [data-act="call-show-open"]');
+    await until(B, onBoard, null, 15000);
+    ok(DB.group_board_people.some(r => r.board_id === "b0a1d000-0000-4000-8000-0000000000b1" && r.user_id === "bbbbbbbb-0000-4000-8000-00000000c002"), "Open adds Maya's copy of the group's board and opens it");
+    ok(await B.locator("#callBar .vcall-bshow").count() === 1, "on the board, the call bar keeps the call and a button back to what's showing");
+    await shot(B, "25-board-open-with-call-bar");
+    // back to the group: Connor switches to the concept map, then stops
+    await act(A, "call-open"); await A.waitForSelector("#callSec .vcall-card.is-in");
+    await act(B, "call-open"); await B.waitForSelector("#callSec .vcall-card.is-in");
+    await A.click('#callSec [data-act="call-board"]'); await A.waitForSelector("dialog[open] #vcallShowGo");
+    await A.check('dialog[open] input[name="b"][value="map|c0a1d000-0000-4000-8000-0000000000c3"]', {force: true});
+    await A.click("#vcallShowGo");
+    await until(B, () => /Krebs Cycle/.test((document.getElementById("vcallShow") || {}).innerText || "") && /Concept Map/.test(document.getElementById("vcallShow").innerText), null, 15000);
+    ok(true, "switching to the concept map shows it to everyone");
+    await B.click('#vcallShow [data-act="call-show-open"]');
+    await until(B, () => !!document.querySelector("dialog[open] .cm-sheet"), null, 15000);
+    ok(/Krebs Cycle/.test(await B.locator("dialog[open] .cm-sheet").innerText()), "Open adds Maya's copy of the group's concept map and opens it");
+    await shot(B, "26-map-open");
+    for (const p of [A, B]) await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+    await J.click('#vcallShow [data-act="call-show-stop"]');
+    for (const p of [A, B]) await until(p, () => !document.getElementById("vcallShow"), null, 15000);
+    ok(DB.group_calls[0].shared === null, "anyone in the call (Jo, on her phone) can stop showing it");
 
     /* Connor (who started it) removes Jo */
     await A.waitForSelector('#callSec .vcall-person[data-uid="cccccccc-0000-4000-8000-00000000c003"] summary');

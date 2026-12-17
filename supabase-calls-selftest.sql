@@ -301,6 +301,28 @@ select public.sbc_ok(public.call_quiz_start((select v from public.sbc_ids where 
 select set_config('request.jwt.claim.sub', 'cccccccc-0000-4000-8000-0000000000c3', true);
 select public.sbc_ok(public.sbc_try('select public.call_quiz_state(''' || (select v from public.sbc_ids where k = 'call4') || ''')') like '%SB_CALL_MEMBER%', 'someone outside the group can''t see the quiz');
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+-- Show a Board: in Ann's call (call4), with Bob in it; Dee is in the group but not the call
+reset role;
+insert into public.group_boards (id, group_id, created_by, name) values ('88888888-0000-4000-8000-0000000000b1', '99999999-0000-4000-8000-0000000000c9', 'aaaaaaaa-0000-4000-8000-0000000000c1', 'Cell Diagram');
+insert into public.group_boards (id, group_id, created_by, name, deleted) values ('88888888-0000-4000-8000-0000000000b2', '99999999-0000-4000-8000-0000000000c9', 'aaaaaaaa-0000-4000-8000-0000000000c1', 'Old Board', true);
+insert into public.group_maps (id, group_id, created_by, name) values ('88888888-0000-4000-8000-0000000000b3', '99999999-0000-4000-8000-0000000000c9', 'aaaaaaaa-0000-4000-8000-0000000000c1', 'Krebs Cycle');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
+select public.sbc_ok((select x -> 'shared' ->> 'name' = 'Cell Diagram' and x -> 'shared' ->> 'kind' = 'board' and x -> 'shared' ->> 'by' = 'bbbbbbbb-0000-4000-8000-0000000000c2'
+  from (select public.call_share((select v from public.sbc_ids where k = 'call4'), 'board', '88888888-0000-4000-8000-0000000000b1') x) y), 'Bob shows the group''s whiteboard in the call');
+select public.sbc_ok((select shared ->> 'id' from public.group_calls where id = (select v from public.sbc_ids where k = 'call4')) = '88888888-0000-4000-8000-0000000000b1', '... and everyone in the group sees what''s showing');
+select public.sbc_ok(public.sbc_try('select public.call_share(''' || (select v from public.sbc_ids where k = 'call4') || ''', ''board'', ''88888888-0000-4000-8000-0000000000b2'')') like '%SB_CALL_SHARE%', 'a deleted board can''t be shown');
+select public.sbc_ok(public.sbc_try('select public.call_share(''' || (select v from public.sbc_ids where k = 'call4') || ''', ''board'', ''88888888-0000-4000-8000-0000000000b3'')') like '%SB_CALL_SHARE%', '... nor a concept map passed off as a board');
+select public.sbc_ok(public.sbc_try('select public.call_share(''' || (select v from public.sbc_ids where k = 'call4') || ''', ''deck'', ''88888888-0000-4000-8000-0000000000b1'')') like '%SB_CALL_SHARE%', '... nor anything that isn''t a board or a map');
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.sbc_ok((public.call_share((select v from public.sbc_ids where k = 'call4'), 'map', '88888888-0000-4000-8000-0000000000b3') -> 'shared' ->> 'name') = 'Krebs Cycle', 'Ann switches to the group''s concept map');
+select set_config('request.jwt.claim.sub', 'dddddddd-0000-4000-8000-0000000000c4', true);
+select public.sbc_ok(public.sbc_try('select public.call_share(''' || (select v from public.sbc_ids where k = 'call4') || ''', null, null)') like '%SB_CALL_MEMBER%', 'someone not in the call can''t change what''s showing');
+select set_config('request.jwt.claim.sub', 'cccccccc-0000-4000-8000-0000000000c3', true);
+select public.sbc_ok(public.sbc_try('select public.call_share(''' || (select v from public.sbc_ids where k = 'call4') || ''', ''board'', ''88888888-0000-4000-8000-0000000000b1'')') like '%SB_CALL_MEMBER%', '... nor someone outside the group');
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
+select public.sbc_ok(public.call_share((select v from public.sbc_ids where k = 'call4'), null, null) -> 'shared' = 'null'::jsonb, 'anyone in the call can stop showing it');
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
 select public.sbc_ok(public.sbc_try('select public.call_ask_input(''99999999-0000-4000-8000-0000000000c9'', auth.uid())') like 'err:42501%', 'only the Worker can read the calls for Ask Our Calls');
 
 -- Ask Our Calls (the Worker)

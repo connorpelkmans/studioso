@@ -712,7 +712,11 @@ function previewSoon(bid, now){
   }, 300);
 }
 
-Object.assign(GM, {live: () => L, queue: () => Q, discover: gid => loadGroup(gid, true), send: bid => send(bid)});
+Object.assign(GM, {live: () => L, queue: () => Q, discover: gid => loadGroup(gid, true), send: bid => send(bid),
+  // for a group call's Show a Board: the group's maps, a map's picture, and opening one (adding your copy first)
+  rows: gid => { const c = GB.get(gid); return c && c.rows ? c.rows : null; },
+  pic: (r, gid) => { const pv = CMG.readPreview(r.preview); return pv && B.peekSvg ? B.peekSvg(pv, grpCol(gid)) : ""; },
+  open: (bid, gid) => openFromGroup(bid, gid, false)});
 
 const css = document.createElement("style");
 css.textContent = `

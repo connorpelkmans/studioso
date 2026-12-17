@@ -21,6 +21,8 @@ create table if not exists public.group_calls (
   notes_at timestamptz
 );
 -- one live call per group
+-- what someone is showing everyone in the call: a group whiteboard or concept map ({kind, id, name, by, byName, at}); set by call_share
+alter table public.group_calls add column if not exists shared jsonb;
 create unique index if not exists group_calls_live_idx on public.group_calls (group_id) where status = 'live';
 create index if not exists group_calls_group_idx on public.group_calls (group_id, started_at desc);
 
@@ -422,6 +424,31 @@ language sql stable security definer set search_path = public as $$
     where c.id = p_call and c.status = 'live' and p.user_id = uid and p.here and not p.removed and not public.sbc_shut_out(c.group_id, uid))
 $$;
 
+-- Show a group whiteboard or concept map to everyone in the call (anyone in the call can; p_kind null stops showing it).
+-- The board itself is the group's live board: whatever people draw on it stays on it after the call.
+create or replace function public.call_share(p_call uuid, p_kind text, p_id uuid) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare me uuid := auth.uid(); c public.group_calls; nm text;
+begin
+  select * into c from public.group_calls where id = p_call for update;
+  if not found or not public.sbc_in_call(p_call, me) then raise exception 'SB_CALL_MEMBER: Join the call first.' using errcode = '42501'; end if;
+  if p_kind is null then
+    update public.group_calls set shared = null where id = p_call returning * into c;
+    return public.sbc_row(c);
+  end if;
+  if p_kind = 'board' then
+    select b.name into nm from public.group_boards b where b.id = p_id and b.group_id = c.group_id and not b.deleted;
+  elsif p_kind = 'map' then
+    select m.name into nm from public.group_maps m where m.id = p_id and m.group_id = c.group_id and not m.deleted;
+  else
+    raise exception 'SB_CALL_SHARE: Pick a whiteboard or a concept map.' using errcode = 'P0001';
+  end if;
+  if nm is null then raise exception 'SB_CALL_SHARE: That isn''t one of this group''s boards anymore.' using errcode = 'P0001'; end if;
+  update public.group_calls set shared = jsonb_build_object('kind', p_kind, 'id', p_id, 'name', left(nm, 80), 'by', me, 'byName', public.sbg_my_name(), 'at', now())
+    where id = p_call returning * into c;
+  return public.sbc_row(c);
+end $$;
+
 -- Start a quiz: 1 to 20 questions, each a stem with 2 to 6 answers, one of them right. Returns the quiz's id.
 create or replace function public.call_quiz_start(p_call uuid, p_item uuid, p_title text, p_questions jsonb) returns uuid
 language plpgsql volatile security definer set search_path = public as $$
@@ -654,12 +681,12 @@ revoke all on function public.sbc_group_pro(uuid), public.sbc_limits(uuid), publ
   public.call_auth(uuid, uuid), public.call_attach_session(uuid, uuid, text), public.call_session_owner(uuid, text), public.call_sessions(uuid, uuid),
   public.call_add_segment(uuid, uuid, int, int, text), public.call_recap_input(uuid), public.call_recap_save(uuid, jsonb, uuid),
   public.sbc_in_call(uuid, uuid), public.call_quiz_start(uuid, uuid, text, jsonb), public.call_quiz_answer(uuid, int, int), public.call_quiz_step(uuid, int, text),
-  public.call_quiz_state(uuid), public.call_ask_input(uuid, uuid)
+  public.call_quiz_state(uuid), public.call_ask_input(uuid, uuid), public.call_share(uuid, text, uuid)
   from public, anon, authenticated;
 grant execute on function public.call_start(uuid), public.call_join(uuid), public.call_ping(uuid, boolean), public.call_leave(uuid),
   public.call_end(uuid), public.call_remove(uuid, uuid), public.call_set_notes(uuid, boolean), public.call_consent(uuid, boolean),
   public.call_delete_my_lines(uuid), public.call_blocked_here(uuid), public.call_task_answer(uuid, uuid, boolean), public.call_task_link(uuid, text, uuid), public.call_task_dismiss(uuid, text, boolean),
-  public.call_quiz_start(uuid, uuid, text, jsonb), public.call_quiz_answer(uuid, int, int), public.call_quiz_step(uuid, int, text), public.call_quiz_state(uuid)
+  public.call_quiz_start(uuid, uuid, text, jsonb), public.call_quiz_answer(uuid, int, int), public.call_quiz_step(uuid, int, text), public.call_quiz_state(uuid), public.call_share(uuid, text, uuid)
   to authenticated;
 do $$
 begin

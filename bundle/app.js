@@ -87098,6 +87098,7 @@ const CALLS = (() => {
   const NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>';
   const QUIZ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.6-2.4 2.1-2.4 3.6M12 17.2h.01"/></svg>';
   const ASK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>';
+  const BOARD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v3M8 21h8M7 13l3-3 2 2 4-4"/></svg>';
   const CC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 10.2a2.2 2.2 0 1 0 0 3.6M17 10.2a2.2 2.2 0 1 0 0 3.6"/></svg>';
 
   function cErr(e){
@@ -87142,6 +87143,7 @@ const CALLS = (() => {
     quizStart: (id, item, title, qs) => q(cli().rpc("call_quiz_start", {p_call: id, p_item: item, p_title: title, p_questions: qs})),
     quizAnswer: (z, i, c) => q(cli().rpc("call_quiz_answer", {p_quiz: z, p_q: i, p_choice: c})),
     quizStep: (z, at, step) => q(cli().rpc("call_quiz_step", {p_quiz: z, p_at: at, p_step: step})),
+    share: (id, kind, bid) => q(cli().rpc("call_share", {p_call: id, p_kind: kind, p_id: bid})),
     items: gid => q(cli().from("group_items").select("id,kind,title,data,user_id,ref_id").eq("group_id", gid)),
     item: id => q(cli().from("group_items").select("id,kind,title,user_id,ref_id").eq("id", id).maybeSingle()),
     post: (gid, body) => q(cli().from("group_messages").insert({group_id: gid, body}).select().single())
@@ -87212,6 +87214,7 @@ const CALLS = (() => {
     if (mine && mine.removed) { hangUp("You were removed from the call.", true); return; }
     if (call.notes_on && !m.notesOn) { m.notesOn = true; if (CALLS.consent(call, C.consents[call.id], myId()) === "ask") consentSheet(); }
     if (!call.notes_on && m.notesOn) { m.notesOn = false; }
+    noticeShown(m.gid, call);
     applyNotes();
     T && T.pullAll();
   }
@@ -87515,6 +87518,7 @@ const CALLS = (() => {
   async function levels(){
     if (!P || !T || !C.cur) return;
     let l; try { l = await P.levels(); } catch(e) { return; }
+    if (!C.cur || !l) return;   // left the call while the levels were read
     const s = new Set();
     C.myLevel = l.me || 0;
     if (!C.cur.muted && C.myLevel > 0.08) s.add(myId());
@@ -87617,6 +87621,7 @@ const CALLS = (() => {
         ${m.catchUp && call.notes_on ? `<button class="btn small" data-act="call-catchup">Catch Me Up</button>` : ""}</div>
       ${focusBan}
       ${peopleRow(gid, ps, true)}
+      ${showHtml(gid)}
       ${quizHtml(gid, call)}
       <div class="vcall-caps" id="vcallCaps" aria-live="polite" ${C.capsOn && call.notes_on ? "" : "hidden"}></div>
       ${notes}
@@ -87625,6 +87630,7 @@ const CALLS = (() => {
         <button class="vcall-btn${m.muted ? " is-off" : ""}" data-act="call-mute" aria-pressed="${m.muted ? "true" : "false"}">${m.muted ? MICOFF : MIC}<span>${m.muted ? "Unmute" : "Mute"}</span></button>
         <button class="vcall-btn${call.notes_on ? " is-on" : ""}" data-act="call-notes" aria-pressed="${call.notes_on ? "true" : "false"}">${NOTE}<span>${call.notes_on ? "Notes On" : "Take Notes"}</span></button>
         <button class="vcall-btn${C.capsOn ? " is-on" : ""}" data-act="call-caps" aria-pressed="${C.capsOn ? "true" : "false"}" ${call.notes_on ? "" : "disabled"}>${CC}<span>Captions</span></button>
+        <button class="vcall-btn${sharedOf(gid) ? " is-on" : ""}" data-act="call-board">${BOARD}<span>Board</span></button>
         <button class="vcall-btn" data-act="call-quiz" ${quizGoing(call.id) ? "disabled" : ""}>${QUIZ}<span>Quiz</span></button>
         ${call.notes_at ? `<button class="vcall-btn" data-act="call-recap-now">${NOTE}<span>Notes So Far</span></button>` : ""}
         <button class="vcall-btn vcall-leave" data-act="call-leave">${LEAVE}<span>Leave</span></button>
@@ -87700,6 +87706,74 @@ const CALLS = (() => {
     try { if (!(await api.dismiss(m.id, key, true))) { loadGroup(gid, true); return; } const fresh = await api.recap(m.id); if (fresh) C.recaps[gid] = [fresh].concat((C.recaps[gid] || []).filter(x => x.call_id !== m.id)); nudge(); draw();
       toast("Set aside. It won't be suggested again in this call.", () => { api.dismiss(m.id, key, false).then(() => loadGroup(gid, true)).then(nudge).catch(e => toast(e.message)); }); }
     catch(e) { toast(e.message); }
+  }
+  /* ---------- Show a Board: one of the group's live whiteboards or concept maps, for everyone in the call ---------- */
+  // The boards are the group's own live boards (99-whiteboard-share, 99-concept-map-groups): what people draw stays on them afterwards.
+  const BOARD_MODS = {board: () => window.SBWB && window.SBWB.share, map: () => window.SBCMAPG};
+  const KIND_NAME = {board: "Whiteboard", map: "Concept Map"};
+  async function boardRows(gid){
+    const mods = Object.entries(BOARD_MODS).map(([k, f]) => [k, f()]).filter(([, s]) => s && s.rows);
+    await Promise.all(mods.map(([, s]) => Promise.resolve(s.discover(gid)).catch(() => {})));
+    // a load that was already going finishes on its own: wait for it a little
+    for (let i = 0; i < 30 && mods.some(([, s]) => !s.rows(gid)); i++) await new Promise(r => setTimeout(r, 100));
+    return mods.flatMap(([kind, s]) => (s.rows(gid) || []).map(r => ({kind, id: r.id, name: r.name || KIND_NAME[kind], pic: (() => { try { return s.pic(r, gid) || ""; } catch(e) { return ""; } })()})));
+  }
+  const sharedOf = gid => { const c = C.calls[gid]; return c && c.status === "live" && c.shared && c.shared.id ? c.shared : null; };
+  const showKey = sh => sh ? sh.kind + "|" + sh.id + "|" + sh.at : "";
+  async function boardPicker(gid){
+    const m = C.cur; if (!m) return;
+    loadingSheet("Finding the group's whiteboards and concept maps…", "Show a Board");
+    let rows; try { rows = await boardRows(gid); } catch(e) { rows = []; }
+    if (!C.cur || C.cur.gid !== gid) { if (dlg.open) dlg.close(); return; }
+    const sh = sharedOf(gid);
+    const item = (r, i) => `<label class="vcall-bitem"><input type="radio" name="b" value="${esc(r.kind + "|" + r.id)}" ${(sh ? sh.id === r.id : !i) ? "checked" : ""}>
+      <span class="vcall-bpic" aria-hidden="true">${r.pic || `<span class="vcall-bph">${r.kind === "map" ? "Map" : "Board"}</span>`}</span><span class="vcall-btxt"><b>${esc(r.name)}</b><span class="mini">${KIND_NAME[r.kind]}</span></span></label>`;
+    const body = rows.length ? `<p class="mini" style="margin:0 0 10px">Everyone in the call gets it on their screen and can draw on it with you, live. It stays with the group afterwards.</p>
+      <div class="vcall-bpick" role="radiogroup" aria-label="Board to show">${rows.map(item).join("")}</div>`
+      : `<p style="margin:0">This group has no shared whiteboards or concept maps yet. Share one, then show it here.</p>`;
+    const share = `<button type="button" class="btn" data-act="grp-wb-share" data-id="${esc(gid)}">Share a Whiteboard</button>${BOARD_MODS.map() ? `<button type="button" class="btn" data-act="grp-cm-share" data-id="${esc(gid)}">Share a Concept Map</button>` : ""}`;
+    openSheet(`<form class="sheet vcall-boards">${head("Show a Board")}<div class="sheet-body">${body}</div><div class="sheet-foot">${rows.length ? `<button type="button" class="link-btn" data-act="grp-wb-share" data-id="${esc(gid)}">Share a Whiteboard</button>` : share}<span class="spacer"></span>
+      <button type="button" class="btn" data-act="close">Cancel</button>${rows.length ? `<button type="submit" class="btn primary" data-submit id="vcallShowGo">Show Everyone</button>` : ""}</div></form>`, fd => {
+      const [kind, id] = String(fd.get("b") || "").split("|"); if (!kind || !id) { toast("Pick a board."); return false; }
+      showBoard(gid, kind, id);
+      return true;
+    });
+  }
+  async function showBoard(gid, kind, id){
+    const m = C.cur; if (!m) return;
+    try { const row = await api.share(m.id, kind, id); if (row) { C.calls[gid] = Object.assign({}, C.calls[gid], row); m.shown = showKey(row.shared); } nudge(); draw(); openShown(gid); }
+    catch(e) { toast(e.message); }
+  }
+  async function stopShow(gid){
+    const m = C.cur; if (!m) return;
+    try { const row = await api.share(m.id, null, null); if (row) { C.calls[gid] = Object.assign({}, C.calls[gid], row); m.shown = ""; } nudge(); draw(); toast("Stopped showing the board. It's still in the group's Shared tab."); }
+    catch(e) { toast(e.message); }
+  }
+  // open what's showing: your own copy of the group's board (added the first time), live with everyone
+  async function openShown(gid){
+    const sh = sharedOf(gid), f = sh && BOARD_MODS[sh.kind], s = f && f();
+    if (!sh) return;
+    if (!s || !s.open) { toast("Update Studyboard to open boards from a call."); return; }
+    if (!(s.rows(gid) || []).some(r => r.id === sh.id)) await boardRows(gid);
+    if (!(s.rows(gid) || []).some(r => r.id === sh.id)) { toast("That board isn't in the group anymore."); return; }
+    try { sbHaptic("tap"); } catch(e) {}
+    await s.open(sh.id, gid);
+  }
+  // someone else put a board up (or took it down): say so, with Open
+  function noticeShown(gid, call){
+    const m = C.cur; if (!m) return;
+    const sh = sharedOf(gid), k = showKey(sh);
+    if (m.shown === undefined) { m.shown = k; if (!sh || sh.by === myId()) return; }
+    else if (m.shown === k) return;
+    m.shown = k;
+    if (!sh || sh.by === myId()) return;
+    toast(`${sh.byName || nameOf(gid, sh.by)} is showing “${String(sh.name || KIND_NAME[sh.kind]).slice(0, 40)}”.`, null, {label: "Open", fn: () => openShown(gid)});
+  }
+  function showHtml(gid){
+    const sh = sharedOf(gid); if (!sh) return "";
+    const who = sh.by === myId() ? "You're" : esc(sh.byName || nameOf(gid, sh.by)) + " is";
+    return `<div class="vcall-show" id="vcallShow" data-kind="${esc(sh.kind)}"><span class="vcall-show-ic" aria-hidden="true">${BOARD}</span><div class="vcall-show-t"><span class="mini">${who} showing a ${esc(KIND_NAME[sh.kind] || "board")}</span><b>${esc(sh.name || "Board")}</b></div>
+      <span class="spacer"></span><button type="button" class="btn small primary" data-act="call-show-open">Open</button><button type="button" class="link-btn" data-act="call-show-stop">Stop</button></div>`;
   }
   /* ---------- Quiz Together ---------- */
   const quizGoing = callId => { const st = C.quiz[callId]; return !!st && st.phase !== "done"; };
@@ -87862,6 +87936,7 @@ const CALLS = (() => {
     const ps = here(m.gid);
     const html = `<button class="vcall-bopen" data-act="call-open"><span class="vcall-dot" aria-hidden="true"></span><span class="vcall-bt"><b>${esc(groupName(m.gid) || "Group Call")}</b><span class="mini">${ps.length} in the call${m.recording ? " · Notes on" : ""}${m.focus === "focus" ? " · Focusing" : ""}</span></span></button>
       <ul class="vcall-people">${ps.slice(0, 4).map(p => `<li class="vcall-person" data-uid="${esc(p.user_id)}">${face(m.gid, p.user_id, p.display_name, 26)}</li>`).join("")}</ul>
+      ${(sh => sh ? `<button class="vcall-btn sm vcall-bshow" data-act="call-show-open" aria-label="Open ${esc(sh.name || "the board")}, showing in the call">${BOARD}</button>` : "")(sharedOf(m.gid))}
       <button class="vcall-btn sm${m.muted ? " is-off" : ""}" data-act="call-mute" aria-label="${m.muted ? "Unmute" : "Mute"}" aria-pressed="${m.muted ? "true" : "false"}">${m.muted ? MICOFF : MIC}</button>
       <button class="vcall-btn sm vcall-leave" data-act="call-leave" aria-label="Leave the call">${LEAVE}</button>`;
     if (bar._sig !== html) { bar._sig = html; bar.innerHTML = html; paintTalk(); }
@@ -88028,6 +88103,9 @@ const CALLS = (() => {
       case "call-heard-add": if (gid) heardAdd(gid, id, el); return true;
       case "call-heard-no": if (gid) heardNo(gid, id); return true;
       case "call-heard-check": liveCheck(true); return true;
+      case "call-board": if (C.cur) boardPicker(C.cur.gid); return true;
+      case "call-show-open": if (C.cur) openShown(C.cur.gid); return true;
+      case "call-show-stop": if (C.cur) stopShow(C.cur.gid); return true;
       case "call-quiz": if (C.cur) quizPicker(C.cur.gid); return true;
       case "call-quiz-pick": quizPick(Number(id)); return true;
       case "call-quiz-step": quizStep(id); return true;
@@ -121742,7 +121820,9 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
     }
     return false;
   });
-  Object.assign(W, {shareSrc, shareView, share: {discover: gid => loadGroup(gid, true), live: () => L, send: () => L && send(L), picData, access: bid => access(bid, true)}});
+  Object.assign(W, {shareSrc, shareView, share: {discover: gid => loadGroup(gid, true), live: () => L, send: () => L && send(L), picData, access: bid => access(bid, true),
+    // for a group call's Show a Board: the group's boards, a board's picture, and opening one (adding your copy first)
+    rows: gid => { const c = GB.get(gid); return c && c.rows ? c.rows : null; }, pic: r => okPv(pvOf(r)) ? `<img src="${esc(pvOf(r))}" alt="">` : "", open: (bid, gid) => openFromGroup(bid, gid, false)}});
 
   const css = document.createElement("style");
   css.textContent = `
@@ -141468,7 +141548,11 @@ function previewSoon(bid, now){
   }, 300);
 }
 
-Object.assign(GM, {live: () => L, queue: () => Q, discover: gid => loadGroup(gid, true), send: bid => send(bid)});
+Object.assign(GM, {live: () => L, queue: () => Q, discover: gid => loadGroup(gid, true), send: bid => send(bid),
+  // for a group call's Show a Board: the group's maps, a map's picture, and opening one (adding your copy first)
+  rows: gid => { const c = GB.get(gid); return c && c.rows ? c.rows : null; },
+  pic: (r, gid) => { const pv = CMG.readPreview(r.preview); return pv && B.peekSvg ? B.peekSvg(pv, grpCol(gid)) : ""; },
+  open: (bid, gid) => openFromGroup(bid, gid, false)});
 
 const css = document.createElement("style");
 css.textContent = `

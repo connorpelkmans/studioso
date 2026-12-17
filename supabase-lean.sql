@@ -333,6 +333,9 @@ begin
   if to_regclass('public.call_quizzes') is not null then
     update public.call_quizzes set started_by = null where started_by = p_uid;
   end if;
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'group_calls' and column_name = 'shared') then   -- a board they were showing in a call
+    update public.group_calls set shared = null where shared ->> 'by' = p_uid::text;
+  end if;
   if to_regclass('public.group_task_lists') is not null then
     update public.group_task_lists set created_by = null where created_by = p_uid;
   end if;
