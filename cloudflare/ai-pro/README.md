@@ -144,7 +144,28 @@ With `SUPABASE_SERVICE_KEY`, the same rows go to `public.studyboard_starter_dail
 
 ## Students under 18
 
-Anthropic allows products used by minors when they add safeguards ([guidelines for organizations serving minors](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors)). The Worker reads the student's age with their own sign-in (`my_age`, from the birthday asked at sign-up). When they're under 18, or no birthday is on record, `MINOR_SAFETY` in `src/pro.js` goes first in every request's instructions. It keeps content age-appropriate, refuses harmful instructions, and on any mention of self-harm, abuse or danger points the student to a trusted adult and a crisis line. Schoolwork is unchanged. Adults' requests are exactly as the app sends them. The app can't add or remove the rules (they're added here, outside the app's own instructions). Redeploy the Worker after changing them.
+Anthropic allows products used by minors when they add safeguards ([guidelines for organizations serving minors](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors)). The Worker reads the student's age with their own sign-in (`my_age`, from the birthday asked at sign-up). When they're under 18, or no birthday is on record, `MINOR_SAFETY` (kept in `src/js/01-ai-policy.js`, the rules file the Worker and the app share) goes first in every request's instructions. It keeps content age-appropriate, refuses harmful instructions, and on any mention of self-harm, abuse or danger points the student to a trusted adult and a crisis line. Schoolwork is unchanged. Adults' requests are exactly as the app sends them. The app can't add or remove the rules (they're added here, outside the app's own instructions). Redeploy the Worker after changing them. The app adds the same rules, from the same file, to a job Apple's models answer (below).
+
+## Apple's models: Studyboard AI that costs nothing (iPhone app)
+
+Apple's models are free to Studyboard: Private Cloud Compute (the `com.apple.developer.private-cloud-compute` entitlement, for App Store Small Business Program developers under 2 million first-time downloads) and the model on the device. In the iPhone and iPad app, `src/js/01-ai-apple.js` sends the jobs they do well to them first, for paid Pro and for Starter AI, and Claude answers everything else, exactly as before.
+
+| Job | Who answers |
+| --- | --- |
+| Light jobs: `quickadd`, `classify`, `tag`, `rewrite`, `triage`, `annintel`, `news`, `school`, `title`, `describe`, `ping`, `remote` | The model on the device (free, and none of Apple's daily allowance); the cloud model if it doesn't fit |
+| Everyday jobs: `chat`, `assist`, `summary`, `explain`, `topics`, `cards`, `cards-light`, `quiz`, `quiz-light`, `capture`, `linknotes`, `plan`, `examplan`, `weekly`, `groupplan`, `breakdown`, `estimate`, `tune`, `coach`, `outline` | Apple's cloud model |
+| Marking (`grade`, `rubric`, `check`, `proofread`), reasoning (`tutor`, `hint`, `mathread`, `practice`, `cases`, `ask`), long documents (`syllabus`, `transcript`), and everything else | Claude Haiku 5.5 |
+| Anything with a picture, PDF or video, a web search or link, or too long to fit Apple's model **whole** (it's never cut down) | Claude Haiku 5.5 |
+| Apple's answer has an error, a refusal, or a required part missing or empty | Claude Haiku 5.5, with nothing said to the student |
+| Apple's daily allowance nearly used (`near`) | Only jobs of 3,000 tokens or more (where it saves the most); a short chat goes to the model on the device |
+| Apple's daily allowance used up (`out`), or an automatic job | Claude (an automatic light job still runs on the device) |
+| Starter AI's free uses (a photo's notes, the week's plan, a lecture) | The Worker, which takes and gives those back itself |
+
+**The same allowance on every device.** Each Apple job is charged to the student's own allowance (paid Pro's 7 days, or the Starter AI ledger with its device meter and the shared ceiling) at what Claude Haiku would have cost for its size, so a subscriber gets the same amount of AI on an iPhone as anywhere else, and what Apple covers is Studyboard's saving. `POST /v1/apple` does it in two steps, after every check `/v1/ai` makes (plan, Starter AI rules, the app check, Turnstile): `begin` holds the job's worst case (refused exactly as `/v1/ai` would be: the app then sends the job to `/v1/ai`, which says why), `end` settles the hold at what Claude would have cost, or at nothing when Apple's answer wasn't used. Only a hold `begin` made can be settled, and never above 4 times the hold. The estimate counts the request and the visible answer, not Claude's thinking, so an Apple job costs the student slightly less of their allowance than the same job on Claude.
+
+**Your savings.** The usage summary has `apple`: the jobs Apple's models answered (kept apart from `jobs` and `cost`, which stay Claude's real spend), `saved` (what Claude would have cost for them), by engine (`cloud`, `device`), task, and group with its kinds of device. For Starter AI, `events` also counts `apple:<tool>`.
+
+**Turn it on** (off until every step is done; each tier has its own switch, so either can be turned off with no app update). Your step-by-step list is `APPLE-AI-TURN-ON.md`. Already in the repo: the entitlement (`ios-wrapper/App.entitlements.template.plist`), `StudyboardAppleCloud` = YES (`ios-wrapper/Info.plist.additions.plist`), the privacy policy, terms and consent prompt naming Apple, and the switches `apple_pro`, `apple_starter` and `apple_cloud` (created off by `supabase-app-flags.sql`). Turn one on with `update public.app_flags set value = 'true', updated_at = now() where key = 'apple_pro';` (`false` sends its jobs back to Claude). Compare a task's answers before moving it between Apple's column and Claude's (`APPLE_TASKS` in `src/js/01-ai-apple.js`).
 
 ## Turn it on
 
@@ -353,6 +374,7 @@ All but `/v1/first-deck` need the student's Supabase access token as `Authorizat
 |---|---|
 | `GET /v1/status` | `{on, tier, usedPct, soft, resets, transcribe, youtube, youtubeLeft, youtubeMonthly}` |
 | `POST /v1/ai` | `{task, system, content: [blocks], schema, search?, urlContext?}` → `{data, truncated, usedPct, soft, resets}` |
+| `POST /v1/apple` | A job Apple's models answer in the app: `{phase: "begin", task, inTok, outCap}` → `{hold}` (or `402`/`403`/`429` as `/v1/ai`); `{phase: "end", task, hold, ok, inTok, outTok, engine}` → `{ok, usedPct, ...}` |
 | `POST /v1/embed` | `{texts: [up to 100]}` → `{vectors}` |
 | `POST /v1/transcribe` | raw audio (up to 20 MB), `Content-Type: audio/*` → `{text}` |
 | `POST /v1/youtube` | `{url}` → `{title, transcript, onScreen}` |
@@ -371,4 +393,5 @@ Errors: `402` `used_up` or `today`; `429` `rate`; `413` `too_long`; `403` `not_p
 - `node tests/ai-attest.test.js`: the app check, with a test CA and keys in Apple's shapes and Google's answers mocked: valid, wrong app id, replayed challenge, counter not increasing, expired and forged sessions, a forged platform header, every `ATTEST_MODE`.
 - `node tests/ai-attest-app.test.js`: `SBATTEST` on the website (no header) and with a mocked plugin: first launch offline, lost keys, account switch, a wrong clock, Google down.
 - `node tests/ai-first-deck.test.js`: the free first deck never goes past the cap (with Pro jobs running, and a rush of decks at once), once per device, a few per network.
+- `node tests/ai-apple.test.js` and `node tests/ai-apple.e2e.js`: which jobs go to Apple's models, the checks that send them back to Claude, and `/v1/apple`'s hold and charge.
 - `node tests/ai-pro.e2e.js`: the app against the Worker's logic, and Studyboard AI Mode on a Claude key.

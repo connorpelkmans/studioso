@@ -318,6 +318,10 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
   H = harness(); eq((await tcall(H, audio(P.MAX_AUDIO_BYTES + 1))).s, 413, "over 20 MB is refused");
   H = harness(); eq((await tcall(H, audio(1000), {...ENV, WHISPER_OFF: "1"})).s, 503, "transcription can be turned off on its own");
   H = harness({tier: "none"}); eq((await tcall(H, audio(1000))).s, 403, "free accounts can't transcribe");
+  H = harness({whisper: () => ({text: "Cells. Membranes now.", transcription_info: {duration: 30}, segments: [{start: 0.04, end: 2, text: " Cells."}, {start: 12.345, end: 14, text: "  Membranes\n now. "}, {start: 11, text: "out of order"}, {start: NaN, text: "x"}, {start: 20, text: "  "}]})});
+  x = await tcall(H, audio(240000));
+  eq(x.j.segs, [[0, "Cells."], [12.3, "Membranes now."], [12.3, "out of order"]], "Whisper's sentence timings come back too, tidy and in order");
+  H = harness(); x = await tcall(H, audio(240000)); eq(x.j.segs, undefined, "and nothing extra without them");
 
 
   /* Search by meaning */

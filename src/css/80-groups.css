@@ -180,6 +180,8 @@ button.grp-item-main{cursor:pointer;min-height:44px}
 .grp-link .btn{min-height:40px;flex:none}
 .grp-note{padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--accent) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));font-size:.9rem}
 .grp-code-in{font:700 1.3rem var(--display)!important;letter-spacing:.12em;text-transform:uppercase}
+/* the hint is ordinary text: uppercased and spaced out it read "E.G. K7P4-QD9X" in large bold, like a code already typed in */
+.grp-code-in::placeholder{text-transform:none;letter-spacing:.02em;font-weight:500}
 .grp-code-msg{margin:0;min-height:1.3em;font-size:.9rem;color:var(--muted)}
 
 .grp-prev{position:relative;display:grid;gap:4px;margin-top:18px;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:4px 14px 14px 14px;box-shadow:var(--shadow)}
@@ -500,7 +502,12 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
 .sm-btn svg{width:16px;height:16px;flex:none}
 @media (max-width:639px){.sm-btn .sm-lbl{display:none}.sm-btn{padding-inline:12px!important}
   /* a short word with the icon, so "Share or Import" (where Enter a Share Code lives) can be found on phones */
-  .sm-btn::after{content:"Import";font-weight:inherit}}
+  .sm-btn::after{content:"Import";font-weight:inherit}
+  /* only Share or Import is "Import": Share With a Group (Quizzes, Concept Maps) and Join With a Code (Presentations) were
+     labelled "Import" too, and the sort menu showed its own word and "Import" */
+  .sm-btn[data-act="grp-share-any"]::after{content:"Share"}
+  .sm-btn[data-act="pr-join-code"]::after{content:"Join"}
+  .sm-btn.cm-sortb::after{content:none}}
 /* My Group Tasks on the Board: the title inside the card with the tasks, like a group's sections */
 .grp-mine{padding:12px 16px 6px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 2px 8px rgba(14,42,86,.06)}
 .grp-mine > h3.fsec{margin:0 0 12px;align-items:center}

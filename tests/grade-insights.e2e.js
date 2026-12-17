@@ -20,7 +20,7 @@ const txt = async loc => ((await loc.textContent()) || "").replace(/\s+/g, " ");
   const browser = await chromium.launch({executablePath});
   try {
     for (const vp of [{width: 1100, height: 900, name: "desktop"}, {width: 390, height: 844, name: "phone"}]) {
-      const ctx = await browser.newContext({viewport: {width: vp.width, height: vp.height}});
+      const ctx = await browser.newContext({viewport: {width: vp.width, height: vp.height}}); await ctx.route(/\.supabase\.co\//, r => r.fulfill({status: 200, contentType: "application/json", body: "[]"}));
       await ctx.addInitScript(SEED_INIT, SEED());
       await ctx.addInitScript(() => { window.__sbDigestAny = true; window.__SB_TEST = true; });
       const page = await ctx.newPage(); const errs = [];
@@ -140,7 +140,7 @@ const txt = async loc => ((await loc.textContent()) || "").replace(/\s+/g, " ");
     }
     // The Term Recap with Pro: this build enforces Pro and a test has no account, so the page gets the bundle with enforcement off
     {
-      const ctx = await browser.newContext({viewport: {width: 1100, height: 900}});
+      const ctx = await browser.newContext({viewport: {width: 1100, height: 900}}); await ctx.route(/\.supabase\.co\//, r => r.fulfill({status: 200, contentType: "application/json", body: "[]"}));
       await ctx.route(/\/bundle\/app\.js/, async route => { const r = await route.fetch(); const body = (await r.text()).replace("const PRO_ENFORCED = true;", "const PRO_ENFORCED = false;"); await route.fulfill({response: r, body}); });
       await ctx.addInitScript(SEED_INIT, SEED());
       const page = await ctx.newPage(); const errs = [];

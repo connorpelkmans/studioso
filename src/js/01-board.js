@@ -98,7 +98,7 @@ function viewBoard(){
     const nArch = k === "done" ? allTasks().filter(t => autoArchived(t) && !t.archivedTerm && inFilter(t) && matchesQ(t) && (laneId == null || (laneId ? t.courseId === laneId : !(state.courses[t.courseId] && !state.courses[t.courseId].archived)))).length : 0;
     return `<section class="col" data-status="${k}" ${laneId != null ? `data-course="${esc(laneId)}"` : ""} style="--sc:${col}" aria-label="${label}">
       <div class="col-head"><span class="sd"></span>${label}<span class="n">${list.length + gRows.length}</span>${boardManual(k) ? `<button type="button" class="col-resort" data-act="board-resort" data-id="${k}" title="${k === "done" ? "Put the most recently completed first again" : "Order by due date again"}">${k === "done" ? "Newest First" : `<span class="cr-l">Sort by Due</span><span class="cr-s">Sort</span>`}</button>` : ""}</div>
-      <div class="col-list">${merged.slice(0, COL_MAX).map(shown).join("")}</div>
+      <div class="col-list"${merged.length ? "" : ` data-empty="${k === "todo" ? "Nothing to do here" : k === "doing" ? "Drag a card here when you start it" : nArch ? "Nothing finished in the last 2 weeks" : "Finished work lands here"}"`}>${merged.slice(0, COL_MAX).map(shown).join("")}</div>
       ${merged.length > COL_MAX ? (() => { const key = (laneId == null ? "all" : laneId || "none") + ":" + k, more = merged.length - COL_MAX; return `<details class="col-more" data-col="${esc(key)}" ${ui.colOpen[key] ? "open" : ""}><summary><span class="cm-open">Show ${more} more</span><span class="cm-close">Show less</span></summary><div class="col-list">${merged.slice(COL_MAX).map(shown).join("")}</div></details>`; })() : ""}
       ${nArch ? `<button class="arch-link" data-act="archive-open">${ARCHIVE_SM}${nArch} finished more than 2 weeks ago ${nArch === 1 ? "is" : "are"} in the Archive</button>` : ""}
     </section>`;
@@ -124,7 +124,7 @@ function viewBoard(){
   return backupNudge() + (window.SBCRUNCH ? SBCRUNCH.cardHtml() : "") + (window.SBOFFERS ? SBOFFERS.noticeHtml() : "") + `<div class="qa-wrap">${qaBarHtml()}</div>` + tabRow + `<div class="bview" data-bview="${bv}"><div class="bpane-plan">${planPane}</div><div class="bpane-board">` + banner + `<section class="board-sec" aria-label="Task Board">
     <div class="board-sec-head"><h2>Task Board</h2></div>
     ${wideBoard && bv === "board" ? "" : chipsHtml(groupCtl)}${searchNote()}${boardHtml}
-    <p class="hint-line tip-everyday">Drag cards between columns to change status.</p></section></div></div>`;
+    ${ts.length ? `<p class="hint-line tip-everyday">Drag cards between columns to change status.</p>` : ""}</section></div></div>`;
 }
 
 // Wide enough for All Courses to sit on the tab line next to Group By (narrower, it keeps its own row)
@@ -266,6 +266,9 @@ function leftInfo(t){
   const M = A ? A.ACC : null, p = progress(t).frac, fm = (Number(t.focusMin) || 0) / 60, said = saidOf(t);
   const r = M ? M.left({E: e, h: fm, p, said, lo: sp.lo, hi: sp.hi}) : {h: p === 0 && fm > 0 ? Math.max(e * 0.15, e - fm) : e * (1 - p), lo: 0, hi: 0, how: "est"};
   if (!M) { r.lo = r.h * 0.8; r.hi = r.h * 1.35; }
+  // Planned blocks that went by unanswered may have been worked on without being tracked (93-ledger.js): the low end of the
+  // range allows for it. The middle, which is what gets planned, doesn't move on a guess.
+  if (window.SBLEDGER && r.h > 0) { const u = SBLEDGER.unseen(t); if (u > 0) r.lo = Math.max(r.h * 0.25, Math.min(r.lo, r.h) - u); }
   // Automatic AI's reading of what's left, kept inside a sensible band (your own check-in answer comes first)
   if (!said && autoPlanOn() && t.aiLeft && t.aiLeft.sig === leftSig(t)) {
     const h = Math.max(r.lo * 0.6, Math.min(t.aiLeft.h, Math.max(e * 1.5, r.hi * 1.2))), k = r.h > 0 ? h / r.h : 1;
@@ -513,6 +516,20 @@ function computeFocus(){
   const F = computeFocusNow();
   FOCUS_FOR = {F, rev, st, min};
   return F;
+}
+// The plan as it would be with one task changed: what leads, what gets time today and how much. A check-in is only asked when its
+// answer would change this (93-ledger.js). Nothing is saved, and the plan in use is put back. No arguments: the plan as it is.
+function planIf(id, after){
+  const keepF = FOCUS, keepFor = FOCUS_FOR, real = id ? state.tasks[id] : null;
+  let top = null; try { top = localStorage.getItem(TOP_LS); } catch (e) {}
+  try {
+    if (id) state.tasks[id] = after;
+    const F = id ? computeFocusNow() : computeFocus(), alloc = {};
+    F.ranked.forEach(x => { if (x.alloc > 0) alloc[x.t.id] = x.alloc; });
+    return {lead: nuLead(F), today: Object.keys(alloc).sort().join("|"), moved: F.ranked.some(x => x.moved > 0.05), alloc};
+  } finally {
+    if (id) { state.tasks[id] = real; FOCUS = keepF; FOCUS_FOR = keepFor; try { if (top == null) localStorage.removeItem(TOP_LS); else localStorage.setItem(TOP_LS, top); } catch (e) {} }
+  }
 }
 // Do This Next shouldn't flip between two close calls from one day to the next: that reads as the app changing its mind, and work
 // started yesterday gets left half done. Yesterday's top pick, still open with work left, stays on top today unless the new one
@@ -1009,9 +1026,10 @@ function dayTimelineHtml(F, todayList, heroId){
   const sd = (F && F.sd) || studyDay(), atT = m => fmtTime(AVAIL.toT(m % 1440));
   // "Day ends 11:00 PM" as a quiet link to Schedule Settings, where the study day's start and end are set
 const eodLink = label => `<button type="button" class="link-btn dtl-eod" data-act="sch-settings" title="Change when your study day ends">${esc(label)}</button>`;
+// (after "Your day hasn't started yet" the time reads "It starts at 7:00 AM", not "Your day" a second time)
 // Before the day starts: nearer last night's end it's "past your end of day", nearer the morning's start it "hasn't started yet"
   const early = sd.night && sd.now >= (sd.end - 1440 + sd.start) / 2;
-  if (sd.past) return `<div class="dtl dtl-over" role="group" aria-label="Today's schedule"><div class="dtl-rail"><div class="dtl-c fr dtl-end" data-anchor><span>${early ? "Your day hasn't started yet" : "Past your end of day"}</span><b>${esc(sd.night ? `Your day starts at ${atT(sd.start)}` : `Your day ended at ${atT(sd.end)}`)}</b>${eodLink("Change")}</div></div></div>`;
+  if (sd.past) return `<div class="dtl dtl-over" role="group" aria-label="Today's schedule"><div class="dtl-rail"><div class="dtl-c fr dtl-end" data-anchor><span>${early ? "Your day hasn't started yet" : "Past your end of day"}</span><b>${esc(sd.night ? `${early ? "It starts" : "Your day starts"} at ${atT(sd.start)}` : `Your day ended at ${atT(sd.end)}`)}</b>${eodLink("Change")}</div></div></div>`;
   const sb = (F && F.slotsBy) || {}, a = F && F.avail, items = [];
   (todayList || []).forEach(x => (sb[x.t.id] || []).forEach(sl => { if (sl && sl.e - sl.s >= 10) items.push({k: "tk", s: sl.s, e: sl.e, t: x.t, pin: !!sl.pin}); }));
   try {
@@ -1036,6 +1054,8 @@ const eodLink = label => `<button type="button" class="link-btn dtl-eod" data-ac
     const hx = F && F.info ? F.info[heroId] : null, want = hx && hx.alloc > 0 ? Math.round(hx.alloc * 60) : focusMinsFor(heroId);
     if (hx && hx.t) items.push({k: "tk", s: nowMin, e: Math.min(sd.end, nowMin + Math.max(5, want)), t: hx.t});
   }
+  // Blocks that have passed stay where they were planned, with what happened to them (93-ledger.js)
+  if (items.length && window.SBLEDGER) { try { SBLEDGER.pastBlocks(sd).forEach(x => { if (!items.some(y => y.s < x.e && y.e > x.s)) items.push(x); }); } catch (e) { console.warn("check-in", e); } }
   if (!items.length) return "";
   // The short breaks between one task's back-to-back sessions are not shown: those sessions read as one card
   items.sort((p, q) => p.s - q.s || p.e - q.e);
@@ -1066,6 +1086,7 @@ const eodLink = label => `<button type="button" class="link-btn dtl-eod" data-ac
     // data-s/data-e: each card's times, so a block dragged along the strip (01-plan-move.js) knows the time under it
     // the day's last free block says when the day ends, as a link to change it (Schedule Settings > Study Time): 11 PM until it's set
     if (x.k === "fr") return `<div class="dtl-c fr${past ? " past" : ""}" data-s="${x.s}" data-e="${x.e}" style="--m:${x.e - x.s}"${at}><span>Free</span><b>${esc(when)}</b>${x.e === dayE && !past ? eodLink(`Day ends ${atT(dayE)}`) : ""}</div>`;
+    if (x.k === "pb") return SBLEDGER.pastCard(x, {when, at, date: sd.date});
     if (x.k === "ev") return `<div class="${cls.trim()} ev" data-s="${x.s}" data-e="${x.e}" style="--c:${esc(x.color)};--m:${x.e - x.s}"${at}><span class="dtl-t">${dtlWhen(when)}</span><b class="dtl-n">${esc(x.title)}</b><span class="dtl-s">${esc(x.label)}${x.where ? " · " + esc(x.where) : ""}</span>${x.cid && window.SBMOMENT ? SBMOMENT.classBtn(x.cid, x.st, x.s, x.e, nowM) : ""}</div>`;
     const hero = x.t.id === heroId;
     // A study block still to come can be moved: dragged along the strip, or with its Move To… menu (01-plan-move.js)
@@ -1286,7 +1307,7 @@ function focusHtml(){
   const sum = [];
   if (todayList.length) sum.push(`<b>${fmtHM(todayList.reduce((s, x) => s + x.alloc, 0))}</b> planned across ${todayList.length} task${todayList.length === 1 ? "" : "s"}`);
   if (overdue) sum.push(`<span class="late"><b>${overdue}</b> overdue</span>`);
-  const pastHtml = pastFixed.length && (!pick || pick === "late") ? `<div class="plan-past" role="region" aria-label="Past exams and quizzes"><ul>${pastFixed.slice(0, 3).map(x => { const t = x.t, c = courseOf(t.courseId); return `<li style="--c:${esc(colorOf(t.courseId))}"><span class="pp-q">Did you take <button class="link-btn" data-act="edit-task" data-id="${esc(t.id)}">${esc(t.title)}</button>?<span class="mini">${x.dl === -1 ? "Yesterday" : esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""}</span></span><span class="pp-acts"><button class="btn small primary" data-act="toggle" data-mark="1" data-id="${esc(t.id)}">Mark Done</button><button class="btn small" data-act="move-date" data-id="${esc(t.id)}">Move Date</button></span></li>`; }).join("")}</ul>${pastFixed.length > 3 ? `<p class="mini">${pastFixed.length - 3} more past ${pastFixed.length - 3 === 1 ? "exam or quiz is" : "exams or quizzes are"} on the Task Board.</p>` : ""}</div>` : "";
+  const pastHtml = pastFixed.length && (!pick || pick === "late") ? `<div class="plan-past" role="region" aria-label="Past exams and quizzes"><ul>${pastFixed.slice(0, 3).map(x => { const t = x.t, c = courseOf(t.courseId); return `<li style="--c:${esc(colorOf(t.courseId))}"><span class="pp-q">Did you take <button class="link-btn" data-act="edit-task" data-id="${esc(t.id)}">${esc(t.title)}<span class="pp-qm">?</span></button><span class="mini">${x.dl === -1 ? "Yesterday" : esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""}</span></span><span class="pp-acts"><button class="btn small primary" data-act="toggle" data-mark="1" data-id="${esc(t.id)}">Mark Done</button><button class="btn small" data-act="move-date" data-id="${esc(t.id)}">Move Date</button></span></li>`; }).join("")}</ul>${pastFixed.length > 3 ? `<p class="mini">${pastFixed.length - 3} more past ${pastFixed.length - 3 === 1 ? "exam or quiz is" : "exams or quizzes are"} on the <button type="button" class="link-btn" data-act="bview" data-id="board">Task Board</button>.</p>` : ""}</div>` : "";
   // After a term ends: one calm card in place of weeks-old work (CO4), with the way to wrap the term up
   const overN = (F.over || []).filter(t => inFilter(t) && matchesQ(t)).length, endC = F.overEnded || [];
   const termHtml = overN && !pick ? `<div class="plan-term" role="region" aria-label="Term over"><span class="pt-q"><b>${F.overAll ? "Looks like your term ended." : esc(endC.length === 1 ? `${courseLabel(endC[0])} has ended.` : `${endC.length} of your courses have ended.`)}</b><span class="mini">${overN} past-due item${overN === 1 ? "" : "s"} from ${F.overAll ? "it" : endC.length === 1 ? "it" : "them"} ${overN === 1 ? "is" : "are"} left out of your plan. ${F.overAll ? "Wrap it up to archive the old work and save the term's grades." : "They're still on the Task Board."}</span></span><span class="pp-acts">${F.overAll ? `<button class="btn small primary" data-act="new-term">Wrap Up This Term</button>` : ""}${endC[0] ? `<button class="btn small" data-act="cls-dates" data-cid="${esc(endC[0].id)}">Change Term Dates</button>` : ""}</span></div>` : "";
