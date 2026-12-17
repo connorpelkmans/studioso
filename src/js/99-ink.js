@@ -25,7 +25,9 @@ var SBINK = null;
     } catch (e) { return false; }
   }
   // THE switch for the pen tools
-  const available = () => lsGet(K_TEST) === "1" || (nativeIOS() && isIPad());
+  // (and while writing on slides during a recording, on every device: Take Notes, Write on Slides in 99-pro.js)
+  let ALLOW = false, fingerWas = null;
+  const available = () => ALLOW || lsGet(K_TEST) === "1" || (nativeIOS() && isIPad());
 
   /* Colours, widths, tools */
   const PEN = [["ink", "Black", "#1F2328"], ["blue", "Blue", "#2457C5"], ["red", "Red", "#D0342C"], ["green", "Green", "#1E8A4C"], ["accent", "Theme Color", ""], ["orange", "Orange", "#D46A12"]];
@@ -41,7 +43,7 @@ var SBINK = null;
     return (PEN.find(x => x[0] === s.c) || PEN[0])[2];
   }
   const T = Object.assign({tool: "pen", pen: "ink", hl: "yellow", pw: 1, hw: 1, finger: false}, (() => { try { return JSON.parse(lsGet(K_TOOLS) || "{}") || {}; } catch (e) { return {}; } })());
-  const saveTools = () => lsSet(K_TOOLS, JSON.stringify(T));
+  const saveTools = () => lsSet(K_TOOLS, JSON.stringify(Object.assign({}, T, fingerWas != null ? {finger: fingerWas} : {})));
   const wf = p => 0.4 + 1.2 * Math.max(0, Math.min(1, p));
 
   /* Points: simplify, pack, unpack */
@@ -414,13 +416,20 @@ var SBINK = null;
     if (box) box.classList.toggle("ink-on", ses.active);
     if (btn) btn.setAttribute("aria-pressed", String(ses.active));
     let el = document.getElementById("inkBar");
-    if (ses.active && !el) { const b = dlg.querySelector(".pdr-bar"); if (b) { el = document.createElement("div"); el.id = "inkBar"; el.className = "ink-bar"; el.setAttribute("role", "toolbar"); el.setAttribute("aria-label", "Pen tools"); b.after(el); } }
+    if (ses.active && !el) { const b = dlg.querySelector(".pdr-bar"); if (b) { el = document.createElement("div"); el.id = "inkBar"; el.className = "ink-bar"; el.setAttribute("role", "toolbar"); el.setAttribute("aria-label", "Pen tools"); (dlg.querySelector("#pdrAnnoSub") || b).after(el); } }
     if (!ses.active && el) el.remove();
     if (ses.active) { try { window.getSelection().removeAllRanges(); } catch (e) {} const pop = dlg.querySelector(".pdr-pop"); if (pop) pop.remove(); }
     const R = P.reader(); if (R && R.pages) R.pages.forEach(pg => { if (pg.done && !pg.el.querySelector(".ink-layer")) readerPage(pg.n, pg.el); });
     bar(); ses.store.flush();
   }
   function readerClose(){ if (CUR && CUR.kind === "pdf") endSession(); }
+  // Write on Slides: the pen for this reader, on any device. A touch screen with no Apple Pencil draws with a finger (not kept)
+  function allow(on){
+    ALLOW = !!on;
+    let coarse = false; try { coarse = matchMedia("(pointer: coarse)").matches && !isIPad(); } catch (e) {}
+    if (on && coarse && !T.finger) { fingerWas = false; T.finger = true; }
+    if (!on && fingerWas != null) { T.finger = fingerWas; fingerWas = null; }
+  }
 
   /* On a note */
   const noteInk = n => inkOf(n);
@@ -485,7 +494,7 @@ var SBINK = null;
       case "ink-undo": undo(); break;
       case "ink-redo": redo(); break;
       case "ink-clear": clearPage(); break;
-      case "ink-finger": T.finger = !T.finger; saveTools(); bar(); toast(T.finger ? "Your finger draws now." : "Your Apple Pencil draws, and your finger scrolls."); break;
+      case "ink-finger": T.finger = !T.finger; fingerWas = null; saveTools(); bar(); toast(T.finger ? "Your finger draws now." : "Your Apple Pencil draws, and your finger scrolls."); break;
       case "ink-typed": typed(); break;
       default: return false;
     }
@@ -507,7 +516,7 @@ var SBINK = null;
     return pending.filter(s => s && s.a === rev && s.p).map(s => { const pts = ptsOf(s), avg = pts.reduce((a, p) => a + p[2], 0) / (pts.length || 1);
       return {id: s.id, p: s.p, pts: pts.map(p => [p[0], p[1]]), c: colorOf(s), hl: s.t === "hl", wf: s.t === "hl" ? s.w / 10000 : s.w / 10000 * wf(avg)}; }).filter(s => s.pts.length);
   }
-  SBINK = window.SBINK = {available, readerBtn, readerPage, readerClose, exportStrokes, noteThumb: n => noteThumb(n, false)};
+  SBINK = window.SBINK = {available, allow, mode: on => setMode(on), readerBtn, readerPage, readerClose, exportStrokes, noteThumb: n => noteThumb(n, false)};
   window.__sbInk = {T, encode, decode, simplify, svgOf, session: () => CUR, flush: flushNow, available, normInk, LIM};
 
   const css = document.createElement("style");
