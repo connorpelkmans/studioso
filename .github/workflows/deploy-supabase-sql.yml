@@ -94,6 +94,7 @@ jobs:
           ORDER="supabase-setup.sql supabase-groups.sql supabase-moderation.sql supabase-calendar-feed.sql
             supabase-rooms.sql supabase-bug-reports.sql supabase-error-reports.sql supabase-app-flags.sql
             supabase-plans.sql supabase-calls.sql supabase-credits.sql supabase-credits-bundle.sql supabase-credits-sets.sql supabase-bucks-grant.sql supabase-vip-accessories.sql supabase-founder-themes.sql supabase-usernames.sql supabase-sharing.sql
+            supabase-friends.sql supabase-friend-shares.sql supabase-peer-review.sql
             supabase-takedowns.sql supabase-lean.sql
             supabase-capture.sql supabase-sync-conflicts.sql supabase-calsync.sql supabase-theme-access.sql
             supabase-own-keys.sql supabase-cloud.sql supabase-lms-districts.sql supabase-lms-find.sql supabase-apple-signin.sql

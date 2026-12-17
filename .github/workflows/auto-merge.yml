@@ -70,8 +70,9 @@ jobs:
             # what the merge changed on main, for the deploys a push to main would have started
             parent=$(gh api "repos/$REPO/commits/$commit" --jq '.parents[0].sha')
             mapfile -t files < <(gh api "repos/$REPO/compare/$parent...$commit" --jq '.files[].filename')
-            sql=$(printf '%s\n' "${files[@]}" | grep -E '^supabase-[^/]*\.sql$' | tr '\n' ' ' | sed 's/ *$//')
-            fns=$(printf '%s\n' "${files[@]}" | grep -E '^(supabase-functions/|supabase/config\.toml$)' | head -1)
+            # (GitHub runs this with bash -e: a grep that finds nothing must not end the run before the refresh below starts)
+            sql=$( { printf '%s\n' "${files[@]}" | grep -E '^supabase-[^/]*\.sql$' || true; } | tr '\n' ' ' | sed 's/ *$//')
+            fns=$( { printf '%s\n' "${files[@]}" | grep -E '^(supabase-functions/|supabase/config\.toml$)' || true; } | head -1)
             if [ -n "$sql" ]; then gh workflow run deploy-supabase-sql.yml --ref main -f files="$sql" && echo "#$n: started the SQL deploy for $sql"; fi
             if [ -n "$fns" ]; then gh workflow run deploy-supabase-functions.yml --ref main && echo "#$n: started the functions deploy"; fi
           done
