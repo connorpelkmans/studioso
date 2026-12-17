@@ -265,7 +265,7 @@ function SEED(){
     const ib = page.context().aiBodies;
     ok(page.context().luHits >= 2 && ib.some(b => /You pick icons for a student/.test(b) && /flask-conical/.test(b)) && !ib.some(b => /professional icon designer/.test(b)), "icons come from the icon library: the AI only picks (nothing drawn from scratch)");
     ok(page.context().tbHits >= 2 && ib.some(b => /You pick icons for a student/.test(b) && /tb:microscope/.test(b) && !/tb:heart/.test(b)), "Tabler's icons are searched too; one with a Lucide name stays Lucide's");
-    ok(await page.evaluate(() => /Lucide/.test($("#ciAiPrev .ci-src").textContent) && /Tabler/.test($("#ciAiPrev .ci-src").textContent)), "both icon sets are credited when both are shown");
+    ok(await page.evaluate(() => /Lucide/.test(document.querySelector("#ciAiPrev .ci-src").textContent) && /Tabler/.test(document.querySelector("#ciAiPrev .ci-src").textContent)), "both icon sets are credited when both are shown");
     ok(await page.evaluate(() => /class="a"/.test(document.querySelector("#ciAiPrev .ci-cand svg").innerHTML) && /<g transform="translate\(13\.5 13\.5\) scale\(0\.42\)">/.test(document.querySelectorAll("#ciAiPrev .ci-cand svg")[1].innerHTML)), "the library icon takes the course colour, and a badge sits small in the corner");
     await page.click('#ciAiPrev .ci-cand[data-id="2"]'); await page.click('[data-act="ci-ai-use"]'); await page.waitForTimeout(200);
     ok(await page.evaluate(() => { const c = state.settings.customIcons || []; return c.length > 0 && c[0].name === "Beaker"; }), "the chosen one is kept");
@@ -661,15 +661,15 @@ function SEED(){
     await free.evaluate(() => dlg.close()); await free.waitForTimeout(100);
     await tab(free, "notes");
     ok(await free.locator('[data-act="lec-open"]').count() === 0, "free: Notes has no Record This Class (it lives on the course)");
-    // free plan: one lecture every two weeks; the recorder opens with a note saying so, and once it's used, the Pro sheet
-    ok(await free.evaluate(() => StudyboardPlan.runsLeft("lecture") === 1), "free: one free lecture every two weeks");
+    // free plan: two captured classes a month (RUN_RULES.lecture in 10-plan.js); the recorder opens with a note saying so, and once they're used, the Pro sheet
+    ok(await free.evaluate(() => StudyboardPlan.runsLeft("lecture") === 2), "free: two free captured classes a month");
     await act(free, "lec-open"); await free.waitForTimeout(300);
-    if (await free.evaluate(() => !!dlg.querySelector(".lec-body"))) ok(await free.evaluate(() => !!dlg.querySelector(".lec-body .lec-free") && !dlg.querySelector(".plan-sheet")), "free: the recorder opens, saying it's the free lecture for these two weeks");
+    if (await free.evaluate(() => !!dlg.querySelector(".lec-body"))) ok(await free.evaluate(() => !!dlg.querySelector(".lec-body .lec-free") && !dlg.querySelector(".plan-sheet")), "free: the recorder opens, saying it uses a free captured class");
     await free.evaluate(() => dlg.open && dlg.close());
-    await free.evaluate(async () => await StudyboardPlan.takeRun("lecture", null, {quiet: true}));
-    ok(await free.evaluate(() => StudyboardPlan.runsLeft("lecture") === 0), "free: once it's used, none are left until the next two weeks");
+    await free.evaluate(async () => { await StudyboardPlan.takeRun("lecture", null, {quiet: true}); await StudyboardPlan.takeRun("lecture", null, {quiet: true}); });
+    ok(await free.evaluate(() => StudyboardPlan.runsLeft("lecture") === 0), "free: once both are used, none are left until next month");
     await act(free, "lec-open"); await free.waitForTimeout(300);
-    ok(await free.evaluate(() => !!dlg.querySelector(".plan-sheet") && /1 free captured class every two weeks/.test(dlg.textContent)), "free: with the free captured class used, the recorder opens the Pro sheet, saying when the next one comes");
+    ok(await free.evaluate(() => !!dlg.querySelector(".plan-sheet") && /2 free captured classes a month/.test(dlg.textContent)), "free: with the free captured classes used, the recorder opens the Pro sheet, saying when the next one comes");
     await free.evaluate(() => dlg.close());
     ok(/See Studyboard Pro/.test(await free.evaluate(() => window.__sbProStudy.email.box())), "free: Email to Studyboard points to Pro");
     await act(free, "cal-sync"); await free.waitForTimeout(250);
