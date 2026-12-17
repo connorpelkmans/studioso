@@ -1168,22 +1168,36 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
         : fs.s * (1 + Math.exp(W[8]) * (11 - fs.d) * Math.pow(fs.s, -W[9]) * (Math.exp(W[10] * (1 - r)) - 1) * (g === 2 ? W[15] : 1) * (g === 4 ? W[16] : 1));
       return {s: Math.max(0.1, Math.round(s * 1000) / 1000), d: Math.round(d * 1000) / 1000};
     }
-    const days = (fs, rating, retention) => rating === "again" ? 0 : interval(fs.s, retention);
+    // k: how much longer than the model's average this student remembers (personal, learned from their reviews: see fit)
+    const days = (fs, rating, retention, k) => rating === "again" ? 0 : interval(fs.s * (k || 1), retention);
     // Days for each rating from one state, kept Hard < Good < Easy so the choice always matters
-    function spread(prev, elapsed, retention){
-      const n = k => days(next(prev, k, elapsed), k, retention);
+    function spread(prev, elapsed, retention, k){
+      const n = r => days(next(prev, r, elapsed), r, retention, k);
       let h = n("hard"), g = n("good"), e = n("easy");
       // Reviewed before it was due (Review Ahead, or a deck studied again with nothing due): the card was only tested over the
       // days since its last review, so FSRS keeps nearly all of its stability, and Hard would still say months. A Hard there means
       // it was only just remembered after those few days, so it comes back a little after them: 1.2 times the gap actually tested,
       // as SM-2 and Anki do with Hard (at least a day). On time, 1.2 times the gap is above what FSRS gives, so this never bites.
-      if (prev && elapsed != null && elapsed < interval(prev.s, retention)) h = Math.min(h, Math.max(1, Math.round(elapsed * 1.2)));
+      if (prev && elapsed != null && elapsed < interval(prev.s * (k || 1), retention)) h = Math.min(h, Math.max(1, Math.round(elapsed * 1.2)));
       // Hard < Good < Easy, all within the year
       e = Math.max(3, Math.min(MAX, e)); g = Math.max(2, Math.min(g, e - 1)); h = Math.max(1, Math.min(h, g - 1));
       return {again: 0, hard: h, good: g, easy: e};
     }
     const boxFor = n => n <= 0 ? 0 : n <= 1 ? 1 : n <= 3 ? 2 : n <= 8 ? 3 : n <= 20 ? 4 : 5;
-    return {W, R, MAX, interval, seed, next, days, spread, boxFor};
+    /* A student's own forgetting speed. FSRS's weights are an average over many people; one student remembers longer, another
+       forgets sooner, and some press Easy more than they should. k scales every stability for this student: after each review that
+       tested a real gap (a day or more), it moves a small step toward what happened (remembered or not, against the recall the model
+       expected at k). A gradient step on the log-likelihood of the outcome, with each step and k itself held in range. */
+    const K_MIN = 0.3, K_MAX = 3, K_RATE = 0.03;
+    function fit(k, s, elapsed, ok){
+      k = k > 0 ? k : 1;
+      if (!(s > 0) || !(elapsed >= 1)) return k;
+      const x = FACTOR * elapsed / (s * k), p = Math.min(0.999, Math.max(0.001, Math.pow(1 + x, DECAY)));
+      const dp = -DECAY * x * Math.pow(1 + x, DECAY - 1);   // dp/d(ln k)
+      const g = ((ok ? 1 : 0) - p) / (p * (1 - p)) * dp;
+      return Math.min(K_MAX, Math.max(K_MIN, k * Math.exp(Math.max(-0.1, Math.min(0.1, K_RATE * g)))));
+    }
+    return {W, R, MAX, interval, seed, next, days, spread, boxFor, fit};
   })();
   /*FSRS-END*/
   // Smart Review: with Pro every deck reviews on Smart scheduling (FSRS), unless Settings, Study Plan, Flashcards, Review Timing says
@@ -1205,19 +1219,38 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const cap = Math.max(30, 15 * Math.max(1, Math.round((Date.now() - born) / 864e5)));
     return fs.s > cap ? {s: cap, d: fs.d} : fs;
   }
+  // this student's forgetting speed (FSRS.fit), kept in their settings so every device schedules the same way
+  const fsK = () => { const k = Number(state.settings && state.settings.fsK); return k > 0 ? k : 1; };
   function cardRated(d, c, rating){
     const day = todayISO(), rv = Object.assign({}, d.rv || {});
     rv[day] = (Number(rv[day]) || 0) + 1;
     Object.keys(rv).sort().slice(0, Math.max(0, Object.keys(rv).length - 120)).forEach(k => delete rv[k]);
     d.rv = rv;
     if (!smart(d)) return null;
-    const prev = seedOf(d, c), el = elapsedOf(c), fs = FSRS.next(prev, rating, el), n = FSRS.spread(prev, el, target(d))[rating] || 0;
-    c.fs = fs;
+    const prev = seedOf(d, c), el = elapsedOf(c), k = fsK(), fs = FSRS.next(prev, rating, el), n = FSRS.spread(prev, el, target(d), k)[rating] || 0;
+    // learn from a review of a real gap (its last review on record, a day or more ago)
+    if (prev && c.last && isDate(c.last) && el >= 1) {
+      const k2 = FSRS.fit(k, prev.s, el, rating !== "again");
+      if (Math.abs(k2 - k) > 1e-6) { state.settings = Object.assign({}, state.settings, {fsK: Math.round(k2 * 10000) / 10000}); if (typeof saveSettings === "function") try { saveSettings(); } catch (e) {} }
+    }
+    // l: the day it was set, so % known (01-flashcards.js DR) knows it is the card's state as of its last review
+    c.fs = Object.assign({}, fs, {l: day});
     return {due: addDays(day, n), box: FSRS.boxFor(n)};
   }
   function cardPreview(d, c, rating){
     if (!smart(d)) return "";
-    return addDays(todayISO(), FSRS.spread(seedOf(d, c), elapsedOf(c), target(d))[rating] || 0);
+    return addDays(todayISO(), FSRS.spread(seedOf(d, c), elapsedOf(c), target(d), fsK())[rating] || 0);
+  }
+  /* Whether a card will still be remembered on an exam day as well as its deck's target without another review (Smart Review only):
+     the exam pull-in (01-flashcards.js fcPulls) leaves it alone, so the week before an exam goes to the cards that need it.
+     rating: judged as it would be after rating it that way today (the rating buttons); without, from its last review. */
+  const EXAM_SURE = 0.95;
+  function examSafe(d, c, day, rating){
+    if (!smart(d) || !isDate(day) || rating === "again") return false;
+    const fs = rating ? FSRS.next(seedOf(d, c), rating, elapsedOf(c)) : (c.fs && Number(c.fs.s) > 0 ? c.fs : seedOf(d, c));
+    const last = rating ? todayISO() : c.last;
+    if (!fs || !isDate(last)) return false;
+    return FSRS.R(Math.max(0, dayDiff(last, day)), Number(fs.s) * fsK()) >= Math.max(target(d), EXAM_SURE);
   }
 
   /* Deck stats */
@@ -1262,11 +1295,29 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     if (!seen.length || !day || day <= today) return null;
     let sum = 0;
     seen.forEach(c => {
-      const fs = c.fs && Number(c.fs.s) > 0 ? c.fs : FSRS.seed(c), due = typeof cardDueOn === "function" ? cardDueOn(c) : c.due;
-      const from = due && due < day ? (due < today ? today : due) : (c.last && isDate(c.last) ? c.last : today);
-      sum += FSRS.R(Math.max(0, dayDiff(from, day)), Math.max(0.1, Number(fs.s) || 0.1));
+      const fs = c.fs && Number(c.fs.s) > 0 ? c.fs : FSRS.seed(c), last = c.last && isDate(c.last) ? c.last : today;
+      sum += keepUp(fs, last < today ? last : today, day, target(d), 0);
     });
     return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft).length};
+  }
+  /* The recall a card is expected to have on an exam day if you keep up: each review on its due day (the first one today when it's
+     overdue), remembered or not as likely as the model says at that point (a miss is relearned the same day), and the exam's pull-in
+     (01-flashcards.js fcPulls): a card not reviewed in the week before the exam, and not sure to be remembered, gets a review in it.
+     Its last review grows its stability, which the old figure left out, so it said too little for everyone who keeps up. */
+  function keepUp(fs, last, day, tg, depth){
+    const today = todayISO(), k = fsK(), s = Math.max(0.1, Number(fs.s) || 0.1);
+    let at = addDays(last, FSRS.interval(s * k, tg)); if (at < today) at = today;
+    const win = addDays(day, -EXAM_WIN);
+    if (at >= day) {
+      // no review of its own before the exam: the pull-in gives it one in the last week, unless it was reviewed there or is sure
+      if (last >= win || FSRS.R(dayDiff(last, day), s * k) >= Math.max(tg, EXAM_SURE)) return FSRS.R(dayDiff(last, day), s * k);
+      at = addDays(day, -Math.ceil((EXAM_WIN + EXAM_LAST) / 2)); if (at < today) at = today;
+      if (at >= day) return FSRS.R(dayDiff(last, day), s * k);
+    }
+    const el = dayDiff(last, at), p = FSRS.R(el, s * k);
+    const good = keepUp(FSRS.next(fs, "good", el), at, day, tg, depth + 1);
+    if (depth >= 3) return p * good + (1 - p) * good * 0.9;
+    return p * good + (1 - p) * keepUp(FSRS.next(FSRS.next(fs, "again", el), "good", 0), at, day, tg, depth + 1);
   }
   const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   function deckPanel(d){
@@ -2127,7 +2178,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   });
   dlg.addEventListener("close", () => { if (dlg.open) return; OC = null; CF = null; DK = null; DP = null; });
   P.addFeature({id: "cards", name: "Smart Review", where: "On every deck: reviews spaced to how quickly you forget each card and timed for your exam, how much you're on track to remember, and picture cards from your slides", icon: '<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>'});
-  Object.assign(P, {FSRS, cardRated, cardPreview, cardFace: face, cardThumb, deckBtns, deckPanel, rememberOn, openStats, openImageCards: filesSheet, openImageEditor: openEditor, scanImage, scanPdf, cardsFor, studyCard, openDiagramPractice: practiceOpen, imageSets: setsOf, storeImage, imageBlob: blobOf});
+  Object.assign(P, {FSRS, cardRated, cardPreview, examSafe, fsK, cardFace: face, cardThumb, deckBtns, deckPanel, rememberOn, openStats, openImageCards: filesSheet, openImageEditor: openEditor, scanImage, scanPdf, cardsFor, studyCard, openDiagramPractice: practiceOpen, imageSets: setsOf, storeImage, imageBlob: blobOf});
 
   const css = document.createElement("style");
   css.textContent = `
@@ -2306,7 +2357,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function weekHtml(o){
     const from = PR.week, to = addDays(from, 6), occ = o.classes ? schOccurrences(from, to).filter(x => !x.skipped && x.type !== "avail") : [];
     const due = o.tasks ? allTasks().filter(t => !t.archivedTerm && t.due && t.due >= from && t.due <= to) : [];
-    const exams = due.filter(t => MILESTONE(t.type));
+    // in the order they happen, each with its course (a week of finals is four "Final Exam"s otherwise)
+    const exams = due.filter(t => MILESTONE(t.type)).sort((a, b) => a.due.localeCompare(b.due) || String(a.time || "").localeCompare(String(b.time || "")));
     const day = d => {
       const cls = occ.filter(x => x.date === d).sort((a, b) => String(a.start || "").localeCompare(String(b.start || "")));
       const ts = due.filter(t => t.due === d).sort((a, b) => (MILESTONE(b.type) - MILESTONE(a.type)) || String(a.time || "").localeCompare(String(b.time || "")));
@@ -2318,7 +2370,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     };
     const days = Array.from({length: 7}, (_, i) => day(addDays(from, i))).join("");
     return `<div class="pp-page"><div class="pp-head"><div><h1>Week of ${esc(fmtShort(from))} to ${esc(fmtShort(to))}</h1><p>${esc([P.termName(P.termRange().from), who()].filter(Boolean).join(" · "))}</p></div>
-      ${exams.length ? `<div class="pp-box"><b>Exams and quizzes this week</b>${exams.map(t => `<div>${esc(t.title)} · ${esc(parse(t.due).toLocaleDateString(undefined, {weekday: "short"}))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</div>`).join("")}</div>` : ""}</div>
+      ${exams.length ? `<div class="pp-box"><b>Exams and quizzes this week</b>${exams.map(t => `<div>${esc(t.title)}${cname(t) ? " (" + esc(cname(t)) + ")" : ""} · ${esc(parse(t.due).toLocaleDateString(undefined, {weekday: "short"}))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</div>`).join("")}</div>` : ""}</div>
       <div class="pp-week">${days}<div class="pp-day pp-notes"><div class="pp-dh"><b>Notes</b></div>${Array.from({length: 7}, () => `<div class="pp-ln"></div>`).join("")}</div></div>${foot()}</div>`;
   }
   function termHtml(o){
@@ -2516,7 +2568,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pr-scale .pp-page{min-height:1000px}
 #sbPrint{display:none}
 .pp-page,.pp-page .pp-day,.pp-gc,.pp-pd,.pp-box{background:#fff}
-.pp-page{font:13px/1.35 "Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,sans-serif;color:#0F1F3D;padding:40px 44px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
+.pp-page{font:13px/1.35 "SB Digits","Atkinson Hyperlegible Next","Atkinson Hyperlegible",system-ui,sans-serif;color:#0F1F3D;padding:40px 44px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
 .pp-page h1{font:700 26px/1.15 Lexend,system-ui,sans-serif;margin:0}
 .pp-page h2{font:600 16px Lexend,system-ui,sans-serif;margin:0}
 .pp-page em{font-style:normal;color:#4A576E}
@@ -4073,7 +4125,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const s = selection();
     if (!s) return;
     PEND = s;
-    showPop(`${colorBtns("pdr-hl-add")}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button>`}<button type="button" class="btn small" data-act="pdr-sel-note">Note</button><button type="button" class="btn small" data-act="pdr-sel-card">Card${R.free ? " " + PRO_BADGE : ""}</button>${!R.free && window.SBASK ? `<button type="button" class="btn small" data-act="pdr-sel-explain">Explain</button>` : ""}${R.free ? "" : window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`, s.end);
+    showPop(`${colorBtns("pdr-hl-add", R.color)}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button>`}<button type="button" class="btn small" data-act="pdr-sel-note">Note</button><button type="button" class="btn small" data-act="pdr-sel-card">Card${R.free ? " " + PRO_BADGE : ""}</button>${!R.free && window.SBASK ? `<button type="button" class="btn small" data-act="pdr-sel-explain">Explain</button>` : ""}${R.free ? "" : window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`, s.end);
   }
   // a change to your highlights can be undone: Undo on its message, or Ctrl+Z (the app's own undo is off while the reader is open)
   function hlDone(before, label){
@@ -4190,14 +4242,14 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const f = fileOf(); if (!f || !h) return;
     if (h.n && state.notes[h.n]) { const id = h.n; if (dlg.open) dlg.close(); if (P.openLink) P.openLink({kind: "note", id}); return; }
     if (to === undefined && noteBoards().length) { askBoard(R.popAt, b => hlNote(h, b)); return; }
-    const n = noteFrom(`“${h.t}”\n${linkTo(f, h.p)}`, f, undefined, to);
+    const n = noteFrom(`“${h.t}”\n${cmLinkTo(f, h.p)}`, f, undefined, to);
     saveHl(mine().map(x => x.id === h.id ? Object.assign({}, x, {n: n.id}) : x)); hidePop(); if (R && R.side) side();
   }
   function allToNote(to){
     if (to === undefined && noteBoards().length) { const b = dlg.querySelector('[data-act="pdr-all-note"]'); askBoard(b && b.getBoundingClientRect(), x => allToNote(x)); return; }
     const f = fileOf(), list = mine().slice().sort((a, b) => a.p - b.p || a.at - b.at); if (!f || !list.length) return;
     let text = `Highlights: ${f.name}\n`;
-    for (const h of list) { const add = `\n“${h.t}” ${linkTo(f, h.p)}\n`; if (text.length + add.length > 7900) { text += "\n…"; break; } text += add; }
+    for (const h of list) { const add = `\n“${h.t}” ${cmLinkTo(f, h.p)}\n`; if (text.length + add.length > 7900) { text += "\n…"; break; } text += add; }
     noteFrom(text, f, `Note made from ${list.length} highlight${list.length === 1 ? "" : "s"}`, to);
   }
   function cardForm(h){
@@ -4273,6 +4325,37 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         : `<p class="mini">Select text on a page to highlight, underline or strike it through, or to comment on it, make a note or a flashcard from it. Comment in the toolbar puts a sticky note anywhere.</p>`}
       ${R.old ? `<p class="mini">${R.old} highlight${R.old === 1 ? " is" : "s are"} on an earlier version of this file.</p>` : ""}`;
   }
+
+  /* Which words a comment is about: pointing at a highlight in the Highlights list (or at a highlight on the page) draws a line from
+     the comment to its words, and rings them. One line at a time, only while pointing, so the page stays clean */
+  let linkId = "";
+  function linkDraw(){
+    let svg = document.getElementById("pdrLink");
+    const off = () => { if (svg) svg.hidden = true; dlg.querySelectorAll(".pdr-linked").forEach(x => x.classList.remove("pdr-linked")); };
+    if (!R || !linkId || !dlg.open) { off(); return; }
+    const sel = `[data-h="${CSS.escape(linkId)}"]`, card = dlg.querySelector(`#pdrSide:not([hidden]) .pdr-li[data-id="${CSS.escape(linkId)}"]`), marks = [...dlg.querySelectorAll(`.pdr-hl ${sel}, .pdr-tv ${sel}`)];
+    dlg.querySelectorAll(".pdr-linked").forEach(x => { if (!marks.includes(x) && !(card && x === card.closest("li"))) x.classList.remove("pdr-linked"); });
+    marks.forEach(x => x.classList.add("pdr-linked")); if (card) card.closest("li").classList.add("pdr-linked");
+    const box = $("#pdrPages"); if (!card || !marks.length || !box) { if (svg) svg.hidden = true; return; }
+    // to the end of the highlight nearest the list, from the card's edge; nothing drawn when the words are scrolled out of sight
+    const br = box.getBoundingClientRect(), mr = marks.map(m => m.getBoundingClientRect()).filter(r => r.bottom > br.top && r.top < br.bottom && r.width + r.height > 0);
+    if (!mr.length) { if (svg) svg.hidden = true; return; }
+    const m = mr.reduce((x, y) => y.right > x.right ? y : x), cr = card.closest("li").getBoundingClientRect(), sheet = dlg.querySelector(".pdr-sheet"), sr = sheet.getBoundingClientRect();
+    if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.id = "pdrLink"; svg.setAttribute("aria-hidden", "true"); svg.innerHTML = '<path fill="none" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 4"/><circle r="4"/><circle r="3.5"/>'; }
+    if (svg.parentNode !== sheet) sheet.appendChild(svg);
+    const right = cr.left > m.right, x1 = (right ? m.right + 2 : m.left - 2) - sr.left, y1 = m.top + m.height / 2 - sr.top, x2 = (right ? cr.left : cr.right) - sr.left, y2 = Math.max(cr.top + 14, Math.min(cr.bottom - 14, cr.top + 22)) - sr.top, dx = (x2 - x1) * 0.5;
+    const col = getComputedStyle(card.closest("li")).getPropertyValue("--h") || "#E8B92E", [path, c1, c2] = svg.children;
+    path.setAttribute("d", `M${x1} ${y1}C${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}`); path.setAttribute("stroke", col);
+    c1.setAttribute("cx", x1); c1.setAttribute("cy", y1); c1.setAttribute("fill", col); c2.setAttribute("cx", x2); c2.setAttribute("cy", y2); c2.setAttribute("fill", col);
+    svg.hidden = false;
+  }
+  const cmLinkTo = id => { if (id === linkId) return; linkId = id || ""; linkDraw(); };
+  dlg.addEventListener("pointerover", ev => { if (!R) return; const c = ev.target.closest && ev.target.closest("#pdrSide .pdr-list li"); if (c) { const b = c.querySelector(".pdr-li"); cmLinkTo(b && b.dataset.id); return; } const h = ev.target.closest && ev.target.closest(".pdr-hl [data-h], .pdr-tv [data-h]"); cmLinkTo(h && R.side ? h.dataset.h : ""); });
+  dlg.addEventListener("focusin", ev => { const b = R && ev.target.closest && ev.target.closest("#pdrSide .pdr-list li"); if (b) { const x = b.querySelector(".pdr-li"); cmLinkTo(x && x.dataset.id); } });
+  dlg.addEventListener("pointerleave", () => cmLinkTo(""));
+  dlg.addEventListener("scroll", () => { if (linkId) requestAnimationFrame(linkDraw); }, true);
+  window.addEventListener("resize", () => { if (linkId) linkDraw(); });
+  hook("changed", () => { if (linkId) setTimeout(linkDraw, 30); });
 
   /* Wiring */
   let downIn = false;
@@ -4391,7 +4474,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       case "pdr-deckv": deckView(id); break;
       case "pdr-zoom": zoomBy(Number(id) || 1); break;
       case "pdr-fit": { R.fitMode = R.fitMode === "page" ? "width" : "page"; R.zoom = 1; try { localStorage.setItem(FIT_KEY, R.fitMode); } catch (e) {} el.setAttribute("aria-pressed", String(R.fitMode === "page")); layout(R.cur); break; }
-      case "pdr-color": R.color = id; state.settings = Object.assign({}, state.settings, {hlColor: id}); saveSettings(); dlg.querySelectorAll('.pdr-bar .pdr-col, #pdrAnnoSub .pdr-col').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === id))); break;
+      case "pdr-color": R.color = id; state.settings = Object.assign({}, state.settings, {hlColor: id}); saveSettings(); dlg.querySelectorAll('.pdr-col[data-act="pdr-color"]').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === id))); break;
       case "pdr-hl-add": { const h = addFromSel(id); wsOffer(h); break; }
       case "pdr-mk-add": addFromSel(R.color, {m: id}); break;
       case "pdr-sel-cm": { const h = addFromSel(R.color); if (h) cmEdit(h.id); break; }
@@ -4722,6 +4805,11 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-sh{display:flex;align-items:center;justify-content:space-between}
 .pdr-sh h3,.pdr-card h3{margin:0;font:600 1rem var(--display)}
 .pdr-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#pdrLink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:40;overflow:visible}
+#pdrLink[hidden]{display:none}
+.pdr-hl .pdr-linked{outline:2px solid var(--h);outline-offset:1px;border-radius:2px}
+.pdr-tv mark.pdr-linked{outline:2px solid var(--h)}
+.pdr-list li.pdr-linked{box-shadow:0 0 0 2px var(--h)}
 .pdr-list li{border-left:4px solid var(--h);background:color-mix(in srgb,var(--h) 14%,var(--surface));border-radius:4px 10px 10px 4px;padding:6px 10px;display:grid;gap:4px}
 .pdr-li{border:0;background:none;padding:0;text-align:left;display:grid;gap:2px;font:inherit;color:inherit;cursor:pointer}
 .pdr-lt{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:.9rem;line-height:1.4}

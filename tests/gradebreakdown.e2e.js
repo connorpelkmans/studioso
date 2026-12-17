@@ -25,7 +25,7 @@ const SEED = () => ({v: 2, updated: 1, settings: {}, courses: [
   await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/";
   const browser = await chromium.launch({executablePath});
   try {
-    const ctx = await browser.newContext({viewport: {width: 390, height: 844}});
+    const ctx = await browser.newContext({viewport: {width: 390, height: 844}}); await ctx.route(/\.supabase\.co\//, r => r.fulfill({status: 200, contentType: "application/json", body: "[]"}));
     await ctx.addInitScript(seed => {
       try {
         if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done"); }

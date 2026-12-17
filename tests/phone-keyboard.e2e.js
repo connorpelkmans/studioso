@@ -12,7 +12,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
   try {
     const ctx = await b.newContext({viewport: {width: 402, height: 874}, isMobile: true, hasTouch: true});
     const seed = {v: 2, updated: 1, settings: {}, courses: [], tasks: [], notes: []};
-    await ctx.addInitScript(s => { window.__SB_TEST = true; try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(s)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); localStorage.setItem("studyboard:comp:chats", JSON.stringify([{id: "ch1", title: "Grades", at: Date.now(), msgs: [{q: "How am I doing?", at: 1, a: {answer: Array.from({length: 30}, (_, i) => "Line " + (i + 1) + " of a long answer.").join("\\n\\n"), sources: ["Course Grades: BSNC 1055", "Notes"], followUps: [], actions: []}}]}])); } } catch (e) {} }, seed);
+    await ctx.addInitScript(s => { window.__SB_TEST = true; window.__SB_ADULT = true; try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(s)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); localStorage.setItem("studyboard:comp:chats", JSON.stringify([{id: "ch1", title: "Grades", at: Date.now(), msgs: [{q: "How am I doing?", at: 1, a: {answer: Array.from({length: 30}, (_, i) => "Line " + (i + 1) + " of a long answer.").join("\\n\\n"), sources: ["Course Grades: BSNC 1055", "Notes"], followUps: [], actions: []}}]}])); } } catch (e) {} }, seed);
     await ctx.addInitScript(KB => { let open = false; const vv = window.visualViewport; Object.defineProperty(vv, "height", {configurable: true, get: () => innerHeight - (open ? KB : 0)}); window.__kb = on => { open = on; vv.dispatchEvent(new Event("resize")); }; }, KB);
     const page = await ctx.newPage(); const errs = []; page.on("pageerror", e => errs.push(e.message));
     await page.goto("http://localhost:" + server.address().port + "/"); await page.waitForFunction(() => window.__sbSync); await page.waitForTimeout(500);
@@ -30,7 +30,8 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 
     // the companion chat: opening its tab never flashes the small title-bar face (the page's fade-in used to show it briefly)
     await page.evaluate(() => { window.__miniSeen = 0; const t0 = performance.now(), look = () => { const f = document.querySelector(".cpt3-mini > :first-child"); if (f && !document.documentElement.classList.contains("cpt-typing")) window.__miniSeen = Math.max(window.__miniSeen, Number(getComputedStyle(f).opacity)); if (performance.now() - t0 < 900) requestAnimationFrame(look); }; requestAnimationFrame(look); });
-    await page.tap('nav.tabs [data-tab="companion"]'); await page.waitForSelector("#cptIn"); await page.waitForTimeout(900);
+    // on a phone the companion sits in the tab bar in the Companion tab's place (body.cp-docked): tapping it opens the tab
+    await page.tap(await page.evaluate(() => document.body.classList.contains("cp-docked")) ? "#compFront .cp-hit" : 'nav.tabs [data-tab="companion"]'); await page.waitForSelector("#cptIn"); await page.waitForTimeout(900);
     ok(await page.evaluate(() => window.__miniSeen) === 0, "opening the Companion tab, the small title-bar face stays hidden (" + await page.evaluate(() => window.__miniSeen) + ")");
     const card = () => page.evaluate(() => { const h = document.querySelector(".cpt-head.cpt3"), f = document.querySelector(".cpt-face-slot").getBoundingClientRect(), log = document.getElementById("cptLog");
       const sp = [...document.querySelectorAll("[data-px]")].map(e => e.getBoundingClientRect()).find(r => r.width > 30);
@@ -73,7 +74,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     await page.focus("#cptIn"); await page.evaluate(() => window.__kb(true)); await page.waitForTimeout(700);
     const same = await page.evaluate(() => new Promise(res => { document.getElementById("cptIn").blur(); window.__kb(false); setTimeout(() => {
       const c = document.querySelector(".cpt3-fly .cp-copy"), l = document.querySelector(".cp-front .cp"); if (!c || !l) { res(null); return; }
-      const sv = e => e.querySelector("svg"), a1 = l.querySelector(".cp-breathe").getAnimations()[0], a2 = c.querySelector(".cp-breathe").getAnimations()[0];
+      const sv = e => e.querySelector("svg"), a1 = l.querySelector(".cp-breathe .cp-rig").getAnimations()[0], a2 = c.querySelector(".cp-breathe .cp-rig").getAnimations()[0];
       res({eyes: sv(c).getAttribute("data-e") === sv(l).getAttribute("data-e"), pose: c.className.replace(" cp-copy", "") === l.className, phase: a1 && a2 ? Math.round(Math.abs(a1.currentTime - a2.currentTime)) : -1});
     }, 200); }));
     ok(same && same.eyes && same.pose, "the circle carries the live companion as it is (same eyes and pose): " + JSON.stringify(same));

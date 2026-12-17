@@ -13,18 +13,18 @@
 <p style="margin:0 0 20px;font-size:15px;line-height:1.55;color:#3A4A66">You're one step away from keeping your planner in sync on all your devices. Type this code into Studyboard to confirm your email:</p>
 <div style="margin:0 0 20px;padding:16px;border-radius:14px;background:#F2F6FD;border:1px solid #DCE6F7;text-align:center">
 <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#6B7A93;margin-bottom:6px">Your code</div>
-<div style="font-size:32px;font-weight:800;letter-spacing:8px;color:#0B1F44;font-family:'SF Mono',Menlo,Consolas,monospace">{{ .Token }}</div>
+<div style="font-size:32px;font-weight:800;letter-spacing:8px;padding-left:8px;color:#0B1F44;font-family:'SF Mono',Menlo,Consolas,monospace">{{ .Token }}</div>
 </div>
 <p style="margin:0 0 22px;font-size:15px;line-height:1.55;color:#3A4A66">Or confirm with one tap:</p>
 <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:12px;background:#1F6FEB">
 <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 24px;font-size:15px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:12px">Confirm My Email</a>
 </td></tr></table>
-<p style="margin:14px 0 0;font-size:12px;line-height:1.5;color:#7A879C">If the button doesn't work, copy this link into your browser:<br><span style="word-break:break-all">{{ .ConfirmationURL }}</span></p>
+<p style="margin:14px 0 0;font-size:12px;line-height:1.5;color:#5E6B82">If the button doesn't work, copy this link into your browser:<br><span style="word-break:break-all">{{ .ConfirmationURL }}</span></p>
 </td></tr>
 <tr><td style="padding:22px 28px 28px">
-<p style="margin:0;font-size:13px;line-height:1.5;color:#7A879C">The code works for 1 hour. If you didn't make a Studyboard account, you can ignore this email.</p>
+<p style="margin:0;font-size:13px;line-height:1.5;color:#5E6B82">The code works for 1 hour. If you didn't make a Studyboard account, you can ignore this email.</p>
 </td></tr>
 </table>
-<p style="margin:18px 0 0;font-size:12px;line-height:1.5;color:#8A95A8">Studyboard, the planner made by a student for students.<br>Sent to {{ .Email }} because of an action on a Studyboard account. <a href="{{ .SiteURL }}" style="color:#8A95A8">Studyboard website</a></p>
+<p style="margin:18px 0 0;font-size:12px;line-height:1.5;color:#5E6B82">Studyboard, the planner made by a student for students.<br>Sent to {{ .Email }} because of an action on a Studyboard account. <a href="{{ .SiteURL }}" style="color:#5E6B82">Studyboard website</a></p>
 </td></tr></table>
 </body></html>

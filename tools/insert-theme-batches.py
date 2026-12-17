@@ -1,60 +1,63 @@
 #!/usr/bin/env python3
-"""Puts theme batches from theme-batches/<batch>/ into index.html, each part in the same place the existing batches use.
+"""Puts theme batches from theme-batches/<batch>/ into src/, each part in the same place the existing batches use.
 Run from the repo root:   python3 tools/insert-theme-batches.py [batch ...]     (no names: every folder in theme-batches/)
-Safe to run again: a batch's earlier copy is taken out before the new one goes in.
+Safe to run again: a batch's earlier copy is replaced. Then build: node scripts/csp.js
 
 A batch folder can hold any of these files (all optional):
-  scenes.js   -> the scene library (inside SCN20), as "// ---- scenes_<batch>.js", before lib_tail.js
-  engines.js  -> the scene library (inside SCN20), as "// ---- engines_<batch>.js", before setAnim (put the UIC.<id> lines here too)
-  maj.js      -> module 20-scenes-maj-<batch>.js (MAJ_THEMES.push calls), before 20-scenes-majors.js
-  tp.css      -> module 96-tp-<batch>.css, before 96-tp-zreg.css
-  tp.js       -> module 96-tp-<batch>.js (TP_DATA.push calls), before 96-tp-zreg.js
-  comp.js     -> module 98-comp-<batch>.js (COMP_DATA.push calls), before 98-companion.js
-  sounds.json -> {"<theme id>": "<mix>"} entries added to the ambient sound mixes in 98-sounds.js"""
+  scenes.js   -> src/js/20-scenes-lib.js, between "// scenes_<batch>.js" and "// end of scenes_<batch>.js", before lib_tail.js
+  engines.js  -> src/js/20-scenes-lib.js, as "// engines_<batch>.js", before setAnim (put the UIC.<id> lines here too)
+  maj.js      -> src/js/20-scenes-maj-<batch>.js (MAJ_THEMES.push calls), listed in src/app.json before 20-scenes-maj-founders.js
+  tp.css      -> src/css/96-tp-<batch>.css, in the lazy tp.css list before 96-tp-cityofgold.css
+  tp.js       -> src/js/96-tp-<batch>.js (TP_DATA.push calls), before 96-tp-zreg.js
+  comp.js     -> src/js/98-comp-<batch>.js (COMP_DATA.push calls), before 98-comp-founders.js
+  sounds.json -> {"<theme id>": "<mix>"} entries added to the ambient sound mixes in src/js/98-sounds.js"""
 import json, os, re, sys
 
 ROOT = "theme-batches"
-# The app is split into files (index.html, css/, js/; scripts/app-files.js)
-import subprocess, tempfile
-_tmp = tempfile.NamedTemporaryFile(suffix=".html", delete=False).name
-subprocess.run(["node", "scripts/app-files.js", "--bundle", _tmp], check=True, stdout=subprocess.DEVNULL)
-src = open(_tmp, encoding="utf-8").read().split("\n")
-
-def find(pred, start=0, what=""):
-    for i in range(start, len(src)):
-        if pred(src[i]): return i
-    sys.exit("not found: " + what)
-
-# Each inserted part sits between its head line and a matching end line
-def remove_block(head, end):
-    global src
-    while head in src:
-        a = src.index(head)
-        b = src.index(end, a) if end in src[a:] else sys.exit("no end line for " + head)
-        src = src[:a] + src[b + 1:]
+LIB = "src/js/20-scenes-lib.js"
+APP = "src/app.json"
+SND = "src/js/98-sounds.js"
+lib = open(LIB, encoding="utf-8").read().split("\n")
+app = open(APP, encoding="utf-8").read().split("\n")
+snd = open(SND, encoding="utf-8").read().split("\n")
 
 def put_lib(name, text, before):
-    head, end = "// ---- %s" % name, "// ---- end of %s" % name
-    remove_block(head, end)
-    i = find(lambda l: l.startswith(before), 0, before)
-    src[i:i] = [head] + text.rstrip("\n").split("\n") + [end, ""]
+    global lib
+    head, end = "// %s" % name, "// end of %s" % name
+    while head in lib:
+        a = lib.index(head)
+        if end not in lib[a:]: sys.exit("no end line for " + head)
+        b = lib.index(end, a)
+        lib = lib[:a] + lib[b + 1:]
+        if a < len(lib) and lib[a] == "": del lib[a]
+    i = next((k for k, l in enumerate(lib) if l.startswith(before)), None)
+    if i is None: sys.exit("not found in the scene library: " + before)
+    lib[i:i] = [head] + text.rstrip("\n").split("\n") + [end, ""]
 
 def put_module(name, text, before):
-    head, end = "/* ===== module: %s ===== */" % name, "/* end of module %s */" % name
-    remove_block(head, end)
-    i = find(lambda l: l.startswith("/* ===== module: %s ===== */" % before), 0, before)
-    src[i:i] = [head] + text.rstrip("\n").split("\n") + [end, "", ""]
+    folder = "src/css" if name.endswith(".css") else "src/js"
+    open(os.path.join(folder, name), "w", encoding="utf-8").write(
+        "/* ===== module: %s ===== */\n%s\n/* end of module %s */\n\n\n" % (name, text.rstrip("\n"), name))
+    if any(l.strip().rstrip(",") == '"%s"' % name for l in app): return
+    # every list that names the anchor gets the new module just before it (the css is listed twice)
+    k, found = 0, False
+    while k < len(app):
+        if app[k].strip().rstrip(",") == '"%s"' % before:
+            app.insert(k, app[k].replace(before, name).rstrip(",") + ","); k += 1; found = True
+        k += 1
+    if not found: sys.exit("not found in src/app.json: " + before)
 
 def put_sounds(batch, mixes):
-    global src
+    global snd
     tag = "  // sounds-" + batch
-    src = [l for l in src if not l.endswith(tag)]
-    i = find(lambda l: 'sketchcity: "library 1, city .4"' in l, 0, "sounds anchor")
-    if not src[i].rstrip().endswith(","): src[i] = src[i].rstrip() + ","
-    j = i + 1
-    while not src[j].strip().startswith("};"): j += 1
     line = "    " + ", ".join("%s: %s" % (k, json.dumps(v)) for k, v in mixes.items()) + "," + tag
-    src.insert(j, line)
+    old = [k for k, l in enumerate(snd) if l.endswith(tag)]
+    if old: snd[old[0]] = line; return
+    i = next((k for k, l in enumerate(snd) if 'sketchcity: "library 1, city .4"' in l), None)
+    if i is None: sys.exit("not found: sounds anchor")
+    j = i + 1
+    while not snd[j].strip().startswith("};"): j += 1
+    snd.insert(j, line)
 
 batches = sys.argv[1:] or sorted(d for d in os.listdir(ROOT) if os.path.isdir(os.path.join(ROOT, d)))
 for b in batches:
@@ -66,17 +69,17 @@ for b in batches:
     t = rd("engines.js")
     if t: put_lib("engines_%s.js" % b, t, "function setAnim(a)")
     t = rd("maj.js")
-    if t: put_module("20-scenes-maj-%s.js" % b, t, "20-scenes-majors.js")
+    if t: put_module("20-scenes-maj-%s.js" % b, t, "20-scenes-maj-founders.js")
     t = rd("tp.css")
-    if t: put_module("96-tp-%s.css" % b, t, "96-tp-zreg.css")
+    if t: put_module("96-tp-%s.css" % b, t, "96-tp-cityofgold.css")
     t = rd("tp.js")
     if t: put_module("96-tp-%s.js" % b, t, "96-tp-zreg.js")
     t = rd("comp.js")
-    if t: put_module("98-comp-%s.js" % b, t, "98-companion.js")
+    if t: put_module("98-comp-%s.js" % b, t, "98-comp-founders.js")
     t = rd("sounds.json")
     if t: put_sounds(b, json.loads(t))
     print("inserted", b)
 
-open(_tmp, "w", encoding="utf-8").write("\n".join(src))
-subprocess.run(["node", "scripts/app-split.js", _tmp], check=True)
-os.unlink(_tmp)
+open(LIB, "w", encoding="utf-8").write("\n".join(lib))
+open(APP, "w", encoding="utf-8").write("\n".join(app))
+open(SND, "w", encoding="utf-8").write("\n".join(snd))

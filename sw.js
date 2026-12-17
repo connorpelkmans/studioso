@@ -127,11 +127,13 @@ function sbrData(d) {
   return {sbRem: 1, rid: s(d.rid || d.tag, 200), taskId: s(d.taskId, 200), title: s(d.title, 200) || "Studyboard", body: s(d.body, 1000),
     url: s(d.url, 500), tok: s(d.tok, 100), api: s(d.api, 300), k: s(d.k, 1000)};
 }
+const sbrCheckin = d => /^r:k:/.test((d && d.rid) || "");
 self.addEventListener("push", e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = {title: "Studyboard", body: e.data ? e.data.text() : ""}; }
   const data = sbrData(d);
-  const actions = [{action: "snooze", title: sbrSnoozeLabel(sbrSnoozeMin(data))}].concat(data.taskId ? [{action: "done", title: "Mark Done"}] : []);
+  // A check-in after a planned block ("Did you get to …?", id r:k:…) carries its own answers
+  const actions = sbrCheckin(data) ? [{action: "some", title: "Did Some"}, {action: "done", title: "Done"}] : [{action: "snooze", title: sbrSnoozeLabel(sbrSnoozeMin(data))}].concat(data.taskId ? [{action: "done", title: "Mark Done"}] : []);
   e.waitUntil(self.registration.showNotification(data.title, {body: data.body, tag: data.rid || undefined, data, icon: SBR_ICON, badge: SBR_ICON, actions, timestamp: Date.now()}));
 });
 // The browser renewed this device's subscription
@@ -159,14 +161,15 @@ function sbrSnoozeLabel(m){ return m % 60 === 0 ? `Snooze ${m / 60} Hour${m === 
 self.addEventListener("notificationclick", e => {
   const n = e.notification, d = n.data || {};
   if (!d.sbRem) return;
-  const act = e.action === "snooze" || e.action === "done" ? e.action : "open";
+  const act = e.action === "snooze" || e.action === "done" || e.action === "some" ? e.action : "open";
   n.close();
   e.waitUntil((async () => {
     const scope = self.registration.scope;
     const wins = (await self.clients.matchAll({type: "window", includeUncontrolled: true})).filter(c => c.url.startsWith(scope));
     const msg = {type: "sb-reminder", action: act, rid: d.rid, taskId: d.taskId, title: d.title, body: d.body, minutes: sbrSnoozeMin(d)};
     if (act !== "open") {
-      if (await sbrServer(d, act)) {
+      // (Did Some is logged by the page: the server only knows Mark Done and Snooze)
+      if (act !== "some" && await sbrServer(d, act)) {
         try {
           await self.registration.showNotification(act === "done" ? "Marked Done" : sbrSnoozeLabel(sbrSnoozeMin(d)).replace(/^Snooze/, "Snoozed for"), {body: d.title, tag: "sbr-ack", icon: SBR_ICON, silent: true});
           await new Promise(r => setTimeout(r, 4000));
@@ -184,6 +187,7 @@ self.addEventListener("notificationclick", e => {
     const url = new URL(scope);
     if (d.taskId) url.searchParams.set("sbtask", d.taskId);
     if (act !== "open") { url.searchParams.set("sbrem", act); if (d.rid) url.searchParams.set("sbrid", d.rid); }
+    else if (sbrCheckin(d)) url.searchParams.set("sbrid", d.rid);
     await self.clients.openWindow(url.href);
   })());
 });

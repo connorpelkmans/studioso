@@ -777,9 +777,9 @@ html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
   html.ph-lock #view .cpt3-fly svg.ai-ic-orig{display:none}
   /* the copy of the live companion inside the circle: drawn and hovering just like the live one */
   html.ph-lock #view .cpt3-fly .cp-copy{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-  html.ph-lock #view .cpt3-fly .cp-copy .cp-breathe{animation:cpBreathe 3.6s ease-in-out infinite}
-  html.ph-lock #view .cpt3-fly .cp-copy.cp-float .cp-breathe{animation:cpFloat 3.4s ease-in-out infinite}
-  html.ph-lock #view .cpt3-fly .cp-copy.cp-doze .cp-breathe{animation-duration:5.2s}
+  html.ph-lock #view .cpt3-fly .cp-copy .cp-breathe>.cp-svg>.cp-rig{animation:cpBreathe 3.6s ease-in-out infinite}
+  html.ph-lock #view .cpt3-fly .cp-copy.cp-float .cp-breathe>.cp-svg>.cp-rig{animation:cpFloat 3.4s ease-in-out infinite}
+  html.ph-lock #view .cpt3-fly .cp-copy.cp-doze .cp-breathe>.cp-svg>.cp-rig{animation-duration:5.2s}
   html.ph-lock #view .cpt3-fly .cp-copy svg{width:100%;height:100%;overflow:visible}
   /* opening back out: the card, the chat below it and the circle all on one soft curve */
   html.ph-lock.cpt-unfold #view .cpt-head.cpt3{transition:height .52s cubic-bezier(.45,0,.2,1)}

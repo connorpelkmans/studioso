@@ -19,7 +19,7 @@ const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) process
 (async () => {
   await new Promise(r => server.listen(0, "127.0.0.1", r));
   const port = server.address().port;
-  const b = await chromium.launch({executablePath, args: ["--autoplay-policy=no-user-gesture-required"]});
+  const b = await chromium.launch({executablePath, args: ["--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]});
   // a PDF like Keynote or Beamer prints a build: one page per step
   const mk = await b.newPage();
   const pg = (h) => `<section style="width:960px;height:540px;padding:40px;box-sizing:border-box;font:28px sans-serif;page-break-after:always">${h}</section>`;
