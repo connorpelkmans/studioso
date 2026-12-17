@@ -1759,7 +1759,8 @@ html[data-theme=dark] .wb-empty .wb-tile,html[data-theme=dark] .wb-blank-go{back
 html[data-theme=dark] .wb-blank-go{border-color:#7FB0FF}
 html[data-theme=dark] .wb-blank-go:hover{background:#2C3642}
 html[data-theme=dark] .wb-tpv{background:#1C232C;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
-html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness(1.25) contrast(1.2)}
+/* (brighter than a plain inversion: the faint grid, dots and rules came out near-black on the dark tiles) */
+html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness(3) contrast(1.1)}
 .wb-pp .wb-pimg{width:100%;height:auto;border:1px solid #C6CEDB;border-radius:6px}
 @media (max-width:639px){
   .wb-stage{padding:6px 6px 5px;border-radius:14px;gap:6px}

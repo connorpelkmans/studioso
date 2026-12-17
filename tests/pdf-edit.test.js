@@ -4,7 +4,7 @@ const assert = require("assert"), path = require("path");
 const L = require("pdf-lib");
 const src = require("../scripts/app-files").source();
 const block = (a, b, names) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i > 0 && j > i, "markers " + a); return new Function(src.slice(i + a.length, j) + `; return {${names}};`)(); };
-const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces, pdeMark, pdeSegs, pdeUnmark, pdeRunsMap, pdeMeasureMix, pdeFamOf");
+const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces, pdeMark, pdeSegs, pdeUnmark, pdeRunsMap, pdeMeasureMix, pdeFamOf, pdeJoinRuns");
 const T = block("/*PDFTOOLS-START*/", "/*PDFTOOLS-END*/", "pdtParagraphs, pdtDocxBody, pdtTokens");
 const RV = block("/*REVIEW-START*/", "/*REVIEW-END*/", "REVIEW_ON, reviewNorm, reviewMerge, reviewCan, reviewKey, reviewMemoryStore");
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
@@ -238,10 +238,32 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
   const txB4 = (await pB4.getTextContent()).items.map(i => i.str).join("|");
   ok(/DRAFT/.test(txB4) && /GRADED/.test(txB4) && /Nov 2, 2026/.test(txB4), "the watermark and stamp are on the page");
   const opsB4 = await pB4.getOperatorList(), paintIdxB = opsB4.fnArray.findIndex(f => f === pdfjs.OPS.paintImageXObject);
-  const movedB = await L.PDFDocument.load(rB4.bytes), mpB = E.pdeImages(E.pdePage(L, movedB, 1).content, E.pdePage(L, movedB, 1).xobj);
+  const movedB = await L.PDFDocument.load(rB4.bytes), mpB = E.pdeImages(E.pdePage(L, movedB, 1).content, E.pdePage(L, movedB, 1).xobj).filter(o => !o.sb);
   ok(paintIdxB >= 0 && mpB.length === 1 && Math.round(mpB[0].m[4]) === 100 && Math.round(mpB[0].m[5]) === 100, "the picture is moved to its new place");
   const rB5 = await E.pdeBake(L, wsB, [{id: "x2", k: "x", p: 1, i: 0, mB0, del: true}]), pB5 = await (await pdfjs.getDocument({data: rB5.bytes.slice(), verbosity: 0}).promise).getPage(1);
   ok(!(await pB5.getOperatorList()).fnArray.includes(pdfjs.OPS.paintImageXObject), "a picture taken out is gone from the page");
+  /* Pieces of one line (as PDF.js gives them) are joined; other text isn't */
+  const pc = (str, x, o) => Object.assign({str, o: [x, 700], r: 0, w: str.length * 6, fs: 12, y0: -2.6, y1: 10.8, fn: "g1", f: "h", b: 0, i: 0, cf: "Helvetica"}, o);
+  const jr = E.pdeJoinRuns([pc("US$40.", 72), pc("05", 108), pc("Total", 300), pc("bold", 340, {b: 1, fn: "g2"}), pc("2", 110 + 30, {o: [140, 705], fs: 7, w: 4}), pc("next line", 72, {o: [72, 680]})]);
+  ok(jr.some(x => x.str === "US$40.05" && x.w === 48), "a line PDF.js split (“US$40.” and “05”) is one piece of text: " + jr.map(x => x.str).join("|"));
+  ok(jr.some(x => x.str === "Total") && jr.some(x => x.str === "bold") && jr.some(x => x.str === "2") && jr.some(x => x.str === "next line"), "far-off text (another column), a bold word, a superscript and the next line stay apart");
+  const jw = E.pdeJoinRuns([pc("most", 158), pc("Mitochondria", 72, {w: 44}), pc("produce", 72 + 44 + 3, {w: 36})]);
+  ok(jw.length === 1 && jw[0].str === "Mitochondria produce most", "word pieces a space apart join in order along the line, with the space: " + jw.map(x => x.str).join("|"));
+
+  /* Marks, stamps and text boxes stay movable after saving: each is its own object that a later edit finds, moves or takes out */
+  const blankO = await (async () => { const d = await L.PDFDocument.create(), pg = d.addPage([612, 792]), f = await d.embedFont(L.StandardFonts.Helvetica); pg.drawText("Under the stamp", {x: 410, y: 670, size: 10, font: f}); return d.save(); })();
+  const rO = await E.pdeBake(L, blankO, [{id: "s1", k: "s", p: 1, sh: "check", o: [100, 100], w: 20, h: 20, r: 0, c: "#c0262d", lw: 2}, {id: "k1", k: "k", p: 1, o: [400, 650], w: 120, h: 44, r: 0, t: "GRADED", c: "#c0262d"},
+    {id: "n1", k: "n", p: 1, o: [72, 500], fs: 12, t: "Hello there\nline two", c: "#000000"}]);
+  const dO = await L.PDFDocument.load(rO.bytes), pgO = E.pdePage(L, dO, 1), objsO = E.pdeImages(pgO.content, pgO.xobj);
+  ok(objsO.length === 3 && objsO.every(o => o.sb), "a saved mark, stamp and text box are each an object a later edit can pick: " + objsO.length);
+  const stampO = objsO.find(o => o.m[4] > 390 && o.m[4] < 400 && o.m[0] > 120);
+  ok(stampO && Math.abs(stampO.m[3] - 46.2) < 3, "the stamp's object fits its box");
+  const txO = (await textOf(rO.bytes)).map(i => i.s).join("|");
+  ok(/GRADED/.test(txO) && /Hello there/.test(txO) && /line two/.test(txO) && /Under the stamp/.test(txO), "their words are still on the page (and the words under the stamp too): " + txO);
+  const rO2 = await E.pdeBake(L, rO.bytes, [{id: "x1", k: "x", p: 1, i: stampO.i, m0: stampO.m, m: [stampO.m[0], 0, 0, stampO.m[3], 60, 300]}, {id: "x2", k: "x", p: 1, i: objsO.find(o => o !== stampO && o.m[5] > 400).i, m0: [1, 0, 0, 1, 0, 0], del: true}]);
+  const tO2 = await textOf(rO2.bytes), gO2 = tO2.find(i => /GRADED/.test(i.s));
+  ok(gO2 && gO2.x > 60 && gO2.x < 80 && gO2.y > 300 && gO2.y < 350, "a saved stamp moves to its new place: " + JSON.stringify(gO2));
+  ok(!tO2.some(i => /Hello there/.test(i.s)) && tO2.some(i => /Under the stamp/.test(i.s)), "a saved text box taken out is gone, and what was under the stamp shows (nothing was covered)");
   const LCB = require("@cantoo/pdf-lib"), lockedB = await E.pdeProtect(LCB, rB4.bytes, {pw: "abc123", print: true, copy: false});
   let needsB = false; try { await pdfjs.getDocument({data: new Uint8Array(lockedB), verbosity: 0}).promise; } catch (e) { needsB = e.name === "PasswordException"; }
   ok(needsB, "a protected PDF needs its password to open");

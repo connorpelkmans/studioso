@@ -100,7 +100,7 @@ const DOC = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     await page.click('[data-act="pde-more"]');
     ok(await page.locator(".pde-menu .pde-mi[data-act=pde-tool]").count() + await page.locator(".pde-tools > .pde-tool[data-fit]").count() === 6, "the row and More have the six editing tools: Quick Fill, Find, Pages, Recognize Text, History and Equation");
     await page.click('.pde-menu [data-act="pde-ptools"]'); await page.waitForSelector(".pde-ptlist");
-    ok((await page.locator(".pde-ptlist .pde-ptl").allInnerTexts()).map(t => t.split("\n")[0]).join() === "Header and Page Numbers,Stamp,Watermark,Make Fillable,Links,Bookmarks,Password,Compare Versions,Convert", "the file tools are under More, then PDF Tools");
+    ok((await page.locator(".pde-ptlist .pde-ptl").allInnerTexts()).map(t => t.split("\n")[0]).join() === "Header and Page Numbers,Stamp,Watermark,Make Fillable,Links,Bookmarks,Password,Compare Versions,Pull Out a Reading,Convert", "the file tools are under More, then PDF Tools");
     await page.keyboard.press("Escape");
     await tool("fields"); await page.waitForFunction(() => /Found|No blank/.test((document.getElementById("pdeFdMsg") || {}).textContent || ""), null, {timeout: 15000});
     const names = await page.$$eval("[data-fdn]", l => l.map(x => x.value));

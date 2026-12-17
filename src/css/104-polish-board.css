@@ -1,0 +1,133 @@
+/* UI polish pass, board: layout, spacing and contrast fixes found in the December 2026 review */
+
+/* Exam Mode card: "In about 3 hours 9:00 AM" read as one run-on phrase; a dot sets the time apart from the countdown */
+.exm-when b + span::before{content:"· ";color:var(--muted)}
+@media (max-width:639px){
+  /* phones: the line broke mid-phrase ("Exam Mode · In about 3 / hours 9:00 AM"); now the time joins the kicker
+     ("Exam Mode · 9:00 AM") and the countdown has a line of its own */
+  .exm-when{display:flex;flex-wrap:wrap;align-items:baseline;-webkit-line-clamp:unset}
+  .exm-when > *{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .exm-when .exm-wk{order:0;white-space:pre;font-size:.74rem}
+  .exm-when b + span{order:1;flex:1 1 0;font-size:.74rem;font-weight:700;color:var(--c-text)}
+  .exm-when b + span::before{content:none}
+  .exm-when .exm-wk + b{order:2;flex:1 0 100%;font-weight:600;color:var(--ink)}
+  /* a long exam name was cut off mid-letter ("Weekly quiz: Im"): a button never takes its line's "…", so it ellipsizes itself */
+  .exm-title .exm-name{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
+}
+
+/* Do This Next on phones, for studying (no check circle): the empty check column left the title indented 38px from the
+   card's edge and from the buttons under it */
+@media (max-width:639px){
+  #view .next-up.nu-nochk .nu-row{grid-template-columns:0 auto minmax(0,1fr);column-gap:0}
+  #view .next-up.nu-nochk .nu-meta > .nu-more{padding-left:12px}
+}
+
+/* "How much of … is left?" on phones: it stood about 190px tall (a two-line question, a sub-line and a 2x2 grid of answers),
+   covering a third of every page for a minute. Now it's one question line and a tight 2x2 grid of the full answers
+   ("Almost Done", "About Half", ...), each with its time on the same line. */
+@media (max-width:639px){
+  .acc-chip[data-kind="left"]{padding:8px 4px 10px 14px;row-gap:6px}
+  .acc-chip[data-kind="left"] .acc-q{display:flex;align-items:baseline;white-space:nowrap;font-size:.88rem;line-height:1.3}
+  .acc-chip[data-kind="left"] .acc-q .acc-t{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .acc-chip[data-kind="left"] .acc-sub{display:none}
+  .acc-chip[data-kind="left"] .acc-x{min-height:40px;margin:-8px -2px -8px auto}
+  .acc-chip[data-kind="left"] .acc-left{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-right:10px}
+  .acc-chip[data-kind="left"] .acc-left .acc-opt:not(.link){display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:42px;padding:6px 10px 6px 12px;text-align:left;border-radius:12px;font-weight:700}
+  .acc-chip[data-kind="left"] .acc-left .acc-l{display:block;min-width:0;font-size:.84rem;line-height:1.2;white-space:normal}
+  .acc-chip[data-kind="left"] .acc-left .acc-s{display:none}
+  .acc-chip[data-kind="left"] .acc-left .acc-tm{flex:none;font-size:.74rem}
+  .acc-chip[data-kind="left"] .acc-left .acc-opt.link{min-height:32px;padding:2px 4px}
+}
+
+/* Exam Mode's "Also coming up" line: its links were 32px-tall boxes, so once the line wrapped (a laptop-width window) each
+   line of the sentence sat a full button-height apart. They're links in running text: they flow with it. */
+.exm-others{line-height:1.55}
+.exm-others .link-btn{display:inline;min-height:0;padding:0;vertical-align:baseline;line-height:inherit}
+
+/* Today's Plan rows: the Why column moved left and right from row to row, because each row sized its time column to its own
+   text ("2h 30m" vs "45m"); a shared minimum width keeps Why, the time and the hover buttons in straight columns */
+@media (min-width:601px){
+  .plan-row > .plan-side{min-width:7.25rem;box-sizing:border-box}
+}
+
+/* The plan's footer tabs (Free Time, Calendar, Estimates…): on computers the open one only turned its chevron over, so it was
+   hard to tell which panel you were looking at. It takes the accent colour with a line under it, like a tab. */
+@media (min-width:601px){
+  .plan-foot .pf-link.pt-tab{position:relative}
+  .plan-foot .pf-link.pt-tab[aria-expanded="true"]{color:var(--accent)}
+  .plan-foot .pf-link.pt-tab[aria-expanded="true"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:2px;background:currentColor}
+  .plan-foot .pf-link.pt-tab[aria-expanded="true"] .pe-dot{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+}
+
+/* Small "don't suggest this" X buttons beside a pill button (Plan My Prep offers, "This looks big"): a raised square box next to
+   a round pill looked like a second, unrelated control. They're quiet round ghost buttons now, filled on hover. */
+.pp-today-a .icon-btn.sm,.bd-panel .icon-btn.bd-x{border-radius:999px;border-color:transparent;background:transparent;box-shadow:none;color:var(--muted)}
+.pp-today-a .icon-btn.sm:hover,.bd-panel .icon-btn.bd-x:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.pp-today-a .icon-btn.sm svg,.bd-panel .icon-btn.bd-x svg{width:16px;height:16px}
+
+/* Empty Board and Task Board: the buttons under "Nothing Planned Yet" / "Let's Set Up Your Term" came in two sizes in one row
+   (a 48px primary at 1rem beside 42px secondaries at .8rem); they now share one height, radius and type size */
+#view .sb-es .row-actions > .btn:not(.primary){min-height:48px;padding-inline:20px;border-radius:14px;font-size:1rem}
+@media (max-width:639px){
+  /* phones: three buttons wrapped into 2 + 1, the last one alone and centred under the add button. The main one takes the
+     full width and the other two share the row under it. */
+  #view .sb-es .row-actions{width:100%;max-width:400px;margin-inline:auto}
+  #view .sb-es .row-actions > .btn{flex:1 1 0;min-width:0;justify-content:center;padding-inline:12px}
+  #view .sb-es .row-actions:has(> .btn:nth-child(3)) > .btn.primary{flex-basis:100%}
+}
+
+/* Task Board: an empty column was a blank box (Complete with nothing in the last 2 weeks showed 70px of nothing above its
+   Archive link). It says what goes there, quietly, inside the same drop area, so dragging onto it still works. */
+.col-list:empty[data-empty]{display:grid;place-items:center;min-height:84px;border:1.5px dashed color-mix(in srgb,var(--line) 85%,transparent);border-radius:12px;box-sizing:border-box}
+.col-list:empty[data-empty]::before{content:attr(data-empty);padding:10px 14px;font:600 .82rem/1.35 var(--body);color:var(--muted);text-align:center}
+/* the Archive link under it: one tidy line with its icon, not a centred paragraph that wrapped mid-word */
+.arch-link{justify-content:flex-start;text-align:start;line-height:1.35;padding:8px 12px}
+.arch-link > svg{flex:none}
+@media (max-width:639px){#view .sb-es .row-actions > .btn:not(.primary){font-size:.88rem;padding-inline:8px;white-space:nowrap}}
+
+/* Phones: two small text buttons on Today's Plan were hard to hit: a row's "Why" (24px tall) and the day strip's "Change"
+   (16px). Each gets an invisible 44px-tall hit area, without moving anything. */
+@media (pointer:coarse),(max-width:639px){
+  .plan-row button.pr-why,.dtl .link-btn.dtl-eod{position:relative}
+  .plan-row button.pr-why::after,.dtl .link-btn.dtl-eod::after{content:"";position:absolute;left:-6px;right:-6px;top:50%;height:44px;transform:translateY(-50%)}
+  .dtl .link-btn.dtl-eod{overflow:visible}
+}
+
+/* Do This Next on computers: with just two buttons (a focus button and one more, e.g. Test Yourself) the second sat in half of a
+   two-column grid, a different width from the one above it. A lone button under the main one now matches its width. */
+@media (min-width:640px){
+  html:not(.x) #view .next-up .nu-acts:has(> .btn.primary:first-child + .btn:last-child){grid-template-columns:auto}
+}
+
+/* How Did It Go? (Reflect): an unmeasured line shows "None yet" in grey instead of a lone dash; the value column is a touch
+   wider so it fits on one line, the same for every row so the bars still line up */
+.ewr-row{grid-template-columns:minmax(0,11rem) 1fr 3.9rem}
+.ewr-row b.ewr-none{font:600 .76rem/1.2 var(--body);color:var(--muted);white-space:nowrap}
+@media (max-width:600px){.ewr-row{grid-template-columns:minmax(0,8rem) 1fr 3.6rem}}
+
+/* Task view's checklist (Study Steps, Steps…): the browser's 13px checkboxes sat high against 16px text and were a small
+   target. Bigger boxes centred on their line, a whole-row hover, and each row at least 40px tall to tap. */
+.tv-cl label{align-items:center;min-height:40px;box-sizing:border-box;padding:4px 8px;margin:0 -8px;border-radius:10px}
+.tv-cl label:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.tv-cl input{width:18px;height:18px;margin:0;flex:none}
+
+/* Task editor: "Log time" was the one field label in regular 16px type (every other label is 14px semibold, Title Case);
+   it now matches them and reads "Log Time" */
+.acc-log > .lbl{font-size:.88rem;font-weight:600;color:var(--ink);min-width:4.5rem}
+.acc-log .acc-log-tot{color:var(--muted)}
+
+/* "Did you take Quiz 4: Nervous System?": a button is always an unbreakable box, so a long name pushed its "?" onto a line of
+   its own on phones. The "?" is inside the button now (in the sentence's own colour), so it stays with the last word. */
+.plan-past .pp-q .link-btn{text-align:start;line-height:inherit}
+.plan-past .pp-q .pp-qm{color:var(--ink)}
+.plan-past > .mini .link-btn{min-height:0;padding:0;font:inherit;font-weight:700;vertical-align:baseline}
+
+/* Notices on phones: the Crunch ahead card's icon floated halfway down its six lines of text, beside nothing in particular;
+   it sits level with the card's title now */
+@media (max-width:639px){
+  #view > .rw-banner{align-items:flex-start}
+  #view > .rw-banner > .rw-ic{margin-top:2px}
+  #view > .rw-banner > .rw-acts{align-self:stretch}
+}
+/* (and a slightly tighter gap between them, so on a 1440px screen "How This Is Ranked" no longer drops alone onto a second line) */
+@media (min-width:601px){.plan-foot > .pf-toggles{column-gap:14px}.plan-foot:has(> .pf-toggles){column-gap:14px}}

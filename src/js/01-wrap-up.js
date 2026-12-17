@@ -8,6 +8,9 @@
      away today's plan time; it never deletes or changes the task otherwise.
    - The first task also gets task.firstOn = tomorrow's date: Do This Next (nextUp, 01-next-up.js) shows it first that day until a
      focus session on it, even after its pinned block has passed.
+   - "Planned today" lists the blocks the plan gave a time today that passed without the app knowing what happened (93-ledger.js),
+     one row per task: Done / Did Some / Not Yet, with Did Some already chosen where the task's material was opened. Done ticks the
+     task off, Did Some adds the planned time as time worked, and a row left blank says nothing.
    - Everything is one step: one Undo puts the tasks, the note and the "wrapped up" mark back.
    - After wrapping up the row says "Wrapped up. See you tomorrow." and stays quiet. Settings > Study Plan turns the row off.
    The settings live in state.settings.wrapUp ({off, day, at}), so they sync. Which items were planned today is remembered on this
@@ -168,6 +171,13 @@ const SBDAYWRAP = (() => {
   const dot = id => `<span class="wu-dot" style="background:${esc(colorOf(id))}" aria-hidden="true"></span>`;
   const longDay = d => parse(d).toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"});
   const MOVES = [["tomorrow", "Tomorrow"], ["day", "Pick a Day"], ["go", "Let It Go"]];
+  const ANS = [["done", "Done"], ["some", "Did Some"], ["no", "Not Yet"]];
+  // A task with blocks planned today that nobody answered: did you get to it?
+  function blockHtml(r, i){
+    const when = r.ranges.slice(0, 2).join(", ") + (r.ranges.length > 2 ? ` and ${r.ranges.length - 2} more` : ""), c = courseTxt(r.courseId);
+    return `<li class="wu-pl" data-b="${i}">${dot(r.courseId)}<span class="wu-li"><b>${esc(r.title)}</b><span class="mini">${esc([c, "planned " + when].filter(Boolean).join(" · "))}</span></span>
+      <span class="wu-seg" role="group" aria-label="${esc("Did you get to " + r.title + "?")}">${ANS.map(([k, l]) => `<button type="button" class="wu-mv" data-act="wrap-ans" data-b="${i}" data-v="${k}" aria-pressed="${r.v === k}">${l}</button>`).join("")}</span></li>`;
+  }
   function itemHtml(o, i){
     const r = WRAPUP.dayRange(W.nd, o.due), c = courseTxt(o.courseId);
     return `<li class="wu-it" data-i="${i}">${dot(o.courseId)}<span class="wu-li"><b>${esc(o.title)}</b><span class="mini">${esc([c, o.due ? "due " + fmtDate(o.due) : ""].filter(Boolean).join(" · "))}</span></span>
@@ -182,6 +192,7 @@ const SBDAYWRAP = (() => {
       h += `<p class="wu-big">${done.length ? `<b>${done.length}</b> task${done.length === 1 ? "" : "s"} finished` : "No tasks finished"}${mins ? `<span class="wu-plus"> · <b>${esc(fmtMins(mins))}</b> of focus</span>` : ""}</p>`;
       if (done.length) h += `<ul class="wu-list wu-donelist">${done.slice(0, 5).map(t => `<li>${dot(t.courseId)}<span class="wu-li"><span>${esc(t.title)}</span><span class="mini">${esc(courseTxt(t.courseId))}</span></span></li>`).join("")}${done.length > 5 ? `<li class="mini">and ${done.length - 5} more</li>` : ""}</ul>`;
     } else h += `<p>A quiet day. That happens, and tomorrow is a fresh start.</p>`;
+    if (W.blocks.length) h += `</section><section class="wu-sec wu-planned"><h3>Planned today</h3><p class="mini wu-lead">Did you get to these? Did Some adds the planned time as time worked. Leave one blank if you'd rather not say.</p><ul class="wu-list">${W.blocks.map(blockHtml).join("")}</ul>`;
     h += `</section><section class="wu-sec"><h3>Still open from today</h3>`;
     if (W.items.length) h += `<p class="mini wu-lead">Choose for each one, or leave it and Studyboard plans it as usual. Let It Go only clears today's plan time.</p><ul class="wu-list wu-open">${W.items.map(itemHtml).join("")}</ul>`;
     else h += `<p>Everything planned for today is done. Nice work.</p>`;
@@ -195,7 +206,8 @@ const SBDAYWRAP = (() => {
     const F = FOCUS || computeFocus(), sd = F.sd || studyDay(), date = sd.date;
     remember(F, date);
     const list = items(F, date).map(o => Object.assign(o, {move: "", day: ""}));
-    W = {date, nd: addDays(date, 1), items: list, first: firstChoices(F, list), pick: "", note: ""};
+    let blocks = []; try { blocks = window.SBLEDGER ? SBLEDGER.wrapRows(date) : []; } catch (e) { console.warn("wrap up planned", e); }
+    W = {date, nd: addDays(date, 1), items: list, first: firstChoices(F, list), pick: "", note: "", blocks};
     if (dlg.open) dlg.close();
     openSheet(`<div class="sheet wu-sheet">${head("Wrap Up Today")}<div class="sheet-body wu-body"></div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="wrap-done">Wrap Up</button></div></div>`);
@@ -212,6 +224,13 @@ const SBDAYWRAP = (() => {
     const lab = li.querySelector(".wu-day"), inp = lab && lab.querySelector("input");
     if (lab) lab.hidden = o.move !== "day";
     if (inp && o.move === "day") inp.value = o.day;
+  }
+  // An answer for a planned block: tap again to leave it blank. A task answered Done needs no choice below.
+  function setAns(i, v){
+    const r = W && W.blocks[i]; if (!r) return;
+    r.v = r.v === v ? "" : v;
+    const li = dlg.querySelector(`.wu-pl[data-b="${i}"]`); if (li) li.querySelectorAll(".wu-mv").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === r.v)));
+    W.items.forEach((o, k) => { if (o.host === r.h) { const it = dlg.querySelector(`.wu-it[data-i="${k}"]`); if (it) it.hidden = r.v === "done"; } });
   }
   // Free time tomorrow, and what's pinned there already, for the new blocks
   function tomorrowSlots(lens){
@@ -230,7 +249,15 @@ const SBDAYWRAP = (() => {
     if (!W) return;
     const w = W, noteEl = dlg.querySelector("#wuNote"), note = noteEl ? noteEl.value.trim().slice(0, 200) : "";
     dlg.querySelectorAll("[data-wu-day]").forEach(inp => { const o = w.items[+inp.dataset.wuDay]; if (o && /^\d{4}-\d{2}-\d{2}$/.test(inp.value)) o.day = inp.value < w.nd ? w.nd : inp.value; });
-    const pickEl = dlg.querySelector('input[name="wuFirst"]:checked'), first = pickEl ? pickEl.value : "";
+    const pickEl = dlg.querySelector('input[name="wuFirst"]:checked');
+    // The answers for today's planned blocks: Done ticks the task off, Did Some adds the planned time as time worked
+    const work = {}, gone = new Set(), logged = [], said = (w.blocks || []).filter(r => r.v);
+    said.forEach(r => {
+      const t = state.tasks[r.h]; if (!t || t.status === "done") return;
+      if (r.v === "done") { const n = clone(t); n.status = "done"; n.doneAt = Date.now(); if (!MILESTONE(t.type)) n.pct = 100; n.order = nextOrder("done"); work[r.h] = n; gone.add(r.h); }
+      else if (r.v === "some") { work[r.h] = addWork(clone(t), r.min, "log", w.date); logged.push(r.min); }
+    });
+    const first = pickEl && !gone.has(pickEl.value) ? pickEl.value : "";
     const by = {}; w.items.forEach(o => { by[o.host] = o; });
     // tomorrow's blocks: the first task first, then each item moved to tomorrow, in the plan's order
     const lens = [];
@@ -240,13 +267,14 @@ const SBDAYWRAP = (() => {
     const changes = [];
     const hosts = new Set(w.items.filter(o => o.move).map(o => o.host)); if (first) hosts.add(first);
     hosts.forEach(id => {
-      const t = state.tasks[id]; if (!t) return;
+      const t = work[id] || state.tasks[id]; if (!t || gone.has(id)) return;
       const o = by[id] || {move: ""}, isF = id === first;
       const kind = isF && (o.move === "day" || !o.move) ? "tomorrow" : o.move;
       const slot = kind === "tomorrow" ? (slots[id] ? Object.assign({date: w.nd}, slots[id]) : null) : kind === "day" ? daySlot(o.day || w.nd, o.len) : null;
       const n = WRAPUP.moveTask(t, {kind: o.move, first: isF, date: w.date, nd: w.nd, day: o.day, slot});
       changes.push({kind: "task", id, after: n});
     });
+    Object.keys(work).forEach(id => { if (!changes.some(c => c.kind === "task" && c.id === id)) changes.push({kind: "task", id, after: work[id]}); });
     if (note) {
       const all = notesArr().filter(n => !n.archived && noteBoardOf(n) === noteBoardId()), z = all.reduce((m, n) => Math.max(m, n.z || 0), 0) + 1, col = all.length % 5, row = Math.floor(all.length / 5) % 4;
       const nn = normNote({id: uid(), board: noteBoardId(), text: `On my mind, ${fmtDate(w.date)}\n${note}`, color: "yellow", x: 40 + col * (NOTE_W() + 30), y: 40 + row * 240, z, rot: 0, courseId: "", created: Date.now()});
@@ -259,6 +287,9 @@ const SBDAYWRAP = (() => {
     const before = Object.assign({}, wrapCfg());
     let step = null;
     if (changes.length) { applyChanges(changes, label, null, {quiet: true}); step = applyChanges.last; }
+    // time said to be worked counts toward the day's study time, like time typed in (92-accuracy.js logTime)
+    logged.forEach(m => { try { SBSTATS.addFocus(m, "log", false, w.date); } catch (e) {} });
+    let unsay = null; try { unsay = said.length && window.SBLEDGER ? SBLEDGER.wrapCommit(w.date, said) : null; } catch (e) { console.warn("wrap up planned", e); }
     wrapSetCfg({day: w.date, at: Date.now()});
     // One Undo for all of it: the tasks, the note and the "wrapped up" mark. The toast's Undo and Ctrl+Z both run it, once.
     const inner = step && step.undo, own = step || {label, at: Date.now(), done: false, quiet: true};
@@ -266,6 +297,8 @@ const SBDAYWRAP = (() => {
       if (own.undone) return 0; own.undone = true;
       const kept = inner ? inner() : 0;
       own.done = true;
+      logged.forEach(m => { try { SBSTATS.takeFocus(m, w.date); } catch (e) {} });
+      if (unsay) { try { unsay(); } catch (e) {} }
       if (wrapCfg().day === w.date) wrapSetCfg({day: before.day, at: before.at});
       focusStale(); scheduleRender();
       toast(kept ? "Undone: wrap-up. Changes you made after it were kept." : "Undone: wrap-up");
@@ -293,6 +326,7 @@ const SBDAYWRAP = (() => {
       case "wrap-open": open(); return true;
       case "wrap-now": open(); return true;
       case "wrap-move": setMove(+el.dataset.i, el.dataset.k); return true;
+      case "wrap-ans": setAns(+el.dataset.b, el.dataset.v); return true;
       case "wrap-done": finish(); return true;
       case "wrap-toggle": {
         const on = !!el.checked;

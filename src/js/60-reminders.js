@@ -7,6 +7,8 @@ const RM_CORE = (() => {
   const DEF = {tasks: true, dayBefore: true, dayTime: "18:00", hoursBefore: true, hours: 2, exams: true,
     events: true, eventLead: 15, classes: false, morning: false, morningTime: "07:30",
     nudges: true, nudgeTime: "16:00", cards: false, cardsTime: "19:00", smart: true,
+    // After a planned study block: "Did you get to …?" five minutes after its end, two a day at most (93-ledger.js)
+    checkin: true,
     quiet: true, quietFrom: "22:00", quietTo: "07:00", vapid: "", push: false,
     // Keep Reminding Until Done: after a task's last reminder, it comes again every nagEvery minutes, up to nagTimes times,
     // until the task is ticked off (off by default; a task can turn it on or off for itself with t.nag)
@@ -146,6 +148,7 @@ const RM_CORE = (() => {
         .forEach(([m, code, title, body]) => { const ms = open - m * 60000; if (ok(ms)) out.push({id: `${key}:${code}`, at: ms, title, body: body + note, taskId: "", kind: "reg"}); });
     }
     if (c.smart) (inp.smart || []).forEach(s => { if (s && s.id && s.taskId && ok(s.at) && !inQuiet(s.at, c)) out.push({id: s.id, at: s.at, title: s.title || "Task", body: s.body || "", taskId: s.taskId, kind: "smart", key: s.key || ""}); });
+    if (c.checkin) (inp.checkins || []).forEach(s => { if (s && s.id && s.taskId && ok(s.at) && !inQuiet(s.at, c)) out.push({id: s.id, at: s.at, title: s.title || "Task", body: s.body || "", taskId: s.taskId, kind: "checkin"}); });
     (inp.snoozes || []).forEach(s => { if (s && s.id && ok(s.at)) out.push({id: s.id, at: s.at, title: s.title || "Reminder", body: s.body || "", taskId: s.taskId || "", kind: "snooze"}); });
     out.forEach(r => { if (r._t) { const p = phrase(r._t, r.at); r.body = r.kind === "nag" ? (r.at > dueMs(r._t) ? `Still not done. Was due ${p.replace(/^(Due|Read by|Exam|Quiz) /, "")}` : `Still to do. ${p}`) : p; delete r._t; } });
     out.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
@@ -222,7 +225,9 @@ const RM_CORE = (() => {
     const snoozes = lsGet(LS_SNOOZE, []).filter(s => s && s.at > now - 36e5);
     let smart = [];
     if (c.smart && SBSMART) { try { smart = SBSMART.list(c, now); } catch (e) { console.warn("reminders: smart", e); } }
-    return {now, tasks, occ, cards, cfg: c, top, snoozes, smart, fmtTime, fmtDay: s => fmtDate(s)};
+    let checkins = [];
+    if (c.checkin && window.SBLEDGER) { try { checkins = SBLEDGER.checkins(now); } catch (e) { console.warn("reminders: check-ins", e); } }
+    return {now, tasks, occ, cards, cfg: c, top, snoozes, smart, checkins, fmtTime, fmtDay: s => fmtDate(s)};
   }
   function refresh(){
     let list = [];
@@ -260,8 +265,16 @@ const RM_CORE = (() => {
   }
   async function show(r, force){
     const visible = !force && document.visibilityState === "visible" && document.hasFocus();
+    // A check-in: not once its block is answered; with the app in front it's the chip itself, else a notification with its answers
+    const check = r.kind === "checkin" && !!window.SBLEDGER;
+    if (check) {
+      if (!SBLEDGER.live(r.id)) return;
+      if (document.visibilityState === "visible") SBLEDGER.askRid(r.id, true);
+      if (visible) return;
+      SBLEDGER.sentRid(r.id);
+    }
     if (visible || perm() !== "granted") {
-      if (document.visibilityState === "visible") { const sm = SBSMART && SBSMART.action(r), op = r.taskId && state.tasks[r.taskId] ? {label: "Open", fn: () => openTask(r.taskId)} : null;
+      if (document.visibilityState === "visible" && !check) { const sm = SBSMART && SBSMART.action(r), op = r.taskId && state.tasks[r.taskId] ? {label: "Open", fn: () => openTask(r.taskId)} : null;
         toast(`${r.title}${r.body ? ": " + r.body : ""}`, null, sm ? [sm, op || {label: "Snooze", fn: () => snoozeSheet(r)}] : [op, {label: "Snooze", fn: () => snoozeSheet(r)}], {close: true}); }
       if (visible) return;
     }
@@ -271,7 +284,7 @@ const RM_CORE = (() => {
     const reg = await swReg();
     if (reg && reg.showNotification) {
       try {
-        const actions = [{action: "snooze", title: RM_CORE.snoozeLabel(sn)}].concat(r.taskId ? [{action: "done", title: "Mark Done"}] : []);
+        const actions = check ? [{action: "some", title: "Did Some"}, {action: "done", title: "Done"}] : [{action: "snooze", title: RM_CORE.snoozeLabel(sn)}].concat(r.taskId ? [{action: "done", title: "Mark Done"}] : []);
         await reg.showNotification(r.title, {body: r.body, tag: r.id, data, icon: "icons/icon-192.png", badge: "icons/icon-192.png", actions});
         return;
       } catch (e) {}
@@ -314,6 +327,8 @@ const RM_CORE = (() => {
     if (!msg || typeof msg !== "object") return;
     const act = msg.action, rid = String(msg.rid || ""), taskId = String(msg.taskId || "");
     const r = LIST.find(x => x.id === rid) || {id: rid, title: msg.title || "Reminder", body: msg.body || "", taskId};
+    // A check-in's own answers; a tap on it opens the question rather than the task
+    if (window.SBLEDGER && SBLEDGER.isCheckin(rid) && (act === "some" || act === "done" ? SBLEDGER.answerRid(rid, act) : act !== "snooze" && SBLEDGER.askRid(rid))) return;
     if (act === "snooze") snooze(Object.assign({}, r, {taskId: r.taskId || taskId}), Number(msg.minutes) || 0);
     else if (act === "done" && taskId) markDone(taskId);
     else if (taskId) openTask(taskId);
@@ -357,7 +372,7 @@ const RM_CORE = (() => {
   async function queueSync(){
     if (!cloudOk() || !rmCfg().push || Q.missing || Q.busy) return;
     const items = LIST.filter(r => r.at > Date.now() - 60000).map(r => ({id: r.id.slice(0, 200), fire_at: new Date(r.at).toISOString(), title: r.title.slice(0, 200), body: (r.body || "").slice(0, 1000),
-      url: appUrl() ? appUrl() + "?" + new URLSearchParams(Object.assign(r.taskId ? {sbtask: r.taskId} : {}, {sbsn: String(rmCfg().snooze)})) : "", task_id: r.taskId || ""}));
+      url: appUrl() ? appUrl() + "?" + new URLSearchParams(Object.assign(r.taskId ? {sbtask: r.taskId} : {}, r.kind === "checkin" ? {sbrid: r.id} : {}, {sbsn: String(rmCfg().snooze)})) : "", task_id: r.taskId || ""}));
     const sig = JSON.stringify(items);
     if (sig === Q.sig) return;
     Q.busy = true; Q.at = Date.now();
@@ -557,6 +572,8 @@ const RM_CORE = (() => {
         <fieldset class="rm-nudges"><legend>Study Nudges</legend>
           <div class="rm-row">${cb("nudges", c.nudges, "At a set time on study days:")}${tIn("nudgeTime", c.nudgeTime)}</div>
           <p class="mini" style="margin:0">For planned study sessions, like the ones from an exam study plan. Study sessions with a set time get a nudge 10 minutes before.</p>
+          ${cb("checkin", c.checkin, "After a planned block: did you get to it?")}
+          <p class="mini" style="margin:0">Five minutes after a block on Today's Plan ends, two a day at most, and not once you've answered or the timer ran on it.</p>
           ${SBSMART ? SBSMART.row(c) : ""}
         </fieldset>
         <fieldset><legend>Flashcards Due</legend>

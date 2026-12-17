@@ -1470,7 +1470,8 @@ function drawChoose(){
       <button type="button" class="pp-pick-o" data-pp="pick-auto"><b>Plan It for Me</b><span>Tell Studyboard the topics and how much time you have. It spreads study sessions over the days before the exam, with your decks and notes, and moves them if you fall behind.</span></button>
       <button type="button" class="pp-pick-o" data-pp="pick-manual"><b>I'll Make My Own</b><span>Add your own study sessions: pick the day, the topic, what kind of studying and how long. They show up in Today's Plan like any task.</span></button>
     </div>`;
-  foot.innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button>`;
+  // (Cancel on the right, where every other sheet keeps it, not alone at the left edge)
+  foot.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>`;
   const t = $("#ppTitle"); if (t) t.textContent = "Exam Prep";
 }
 /* Making your own plan: add sessions one at a time, then create them all */
@@ -1790,7 +1791,7 @@ function todayItems(){
 function todayHtml(){
   let items; try { items = todayItems(); } catch (e) { console.warn("prep today", e); return ""; }
   if (!items.length) return "";
-  return `<div class="pp-today" role="region" aria-label="Exam prep">${items.map(i => `<div class="pp-today-row" data-kind="${esc(i.kind)}"><span class="pp-today-t">${esc(i.text)}</span><span class="pp-today-a"><button type="button" class="btn small ${i.kind === "offer" ? "primary" : ""}" data-act="${esc(i.act)}" data-id="${esc(i.id)}">${esc(i.btn)}</button>${i.kind === "offer" ? `<button type="button" class="icon-btn sm" data-act="prep-dismiss" data-id="${esc(i.id)}" aria-label="Not now">${CLOSE}</button>` : ""}</span></div>`).join("")}</div>`;
+  return `<div class="pp-today" role="region" aria-label="Exam prep">${items.map(i => `<div class="pp-today-row" data-kind="${esc(i.kind)}"><span class="pp-today-t">${esc(i.text)}</span><span class="pp-today-a"><button type="button" class="btn small ${i.kind === "offer" ? "primary" : ""}" data-act="${esc(i.act)}" data-id="${esc(i.id)}">${esc(i.btn)}</button>${i.kind === "offer" ? `<button type="button" class="icon-btn sm" data-act="prep-dismiss" data-id="${esc(i.id)}" aria-label="Not Now">${CLOSE}</button>` : ""}</span></div>`).join("")}</div>`;
 }
 /* the exam's own detail sheet and row */
 function formHtml(t){
