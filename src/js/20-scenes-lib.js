@@ -348,7 +348,7 @@ SCENES.arctic = function (W, H, dk, rnd) {
   var sy = H * (ph ? 0.83 : 0.84), sh = ridge(W, sy, [[10, 160, 1.2], [5, 60, 0.4]], 10), sh2 = ridge(W, sy + (ph ? 40 : 50), [[12, 200, 2.6], [5, 70, 1.4]], 10);
   var sheen = ''; spread(0, hz + 12, W, sy - hz - 20, 150, 26, rnd, 1).forEach(function (c) { if (c.q < 0.5) { if (ANIM) (ANIM.sheen = ANIM.sheen || []).push({x: c.x, y: c.y, w: 20 + c.r * 60, k: c.k}); sheen += seg(c.x, c.y, c.x + 20 + c.r * 60, c.y); } });
   if (!ANIM) stk(mid, 's', sheen, dk ? 'rgba(150,230,210,0.22)' : 'rgba(255,255,255,0.6)', 1.5);
-  add(near, 'a', below(sh, H + 10), dk ? '#1A2B40' : '#E6EEF8'); add(near, 'b', below(sh2, H + 10), dk ? '#22364E' : '#F7FAFE');
+  add(near, 'a', below(sh, H + 10), dk ? '#5B7290' : '#E6EEF8'); add(near, 'b', below(sh2, H + 10), dk ? '#7289A6' : '#F7FAFE');
   stk(mid, 't', pline(sh.map(function (p) { return [p[0], p[1] - 1]; })), dk ? 'rgba(160,210,255,0.35)' : 'rgba(255,255,255,0.9)', 2);
   var pn = '', pn2 = '', pines = [], groups = ph ? [[0.02, 5, 1.3], [0.97, 3, 1.1]] : [[0.03, 6, 1.5], [0.97, 4, 1.3], [0.62, 3, 0.8]];
   groups.forEach(function (g) { for (var i = 0; i < g[1]; i++) { var x = W * g[0] + (i - g[1] / 2) * 26 * g[2] + (rnd() - 0.5) * 12, h = (70 + rnd() * 60) * g[2] * (ph ? 0.8 : 1), yb = sy + 10 + rnd() * 24; pines.push([x, yb, h]); if (i % 2) pn += b1_pine(x, yb, h); else pn2 += b1_pine(x, yb, h); } });
@@ -1971,7 +1971,7 @@ SCENES.xmas = function (W, H, dk, rnd) {
   if (ANIM) { ANIM.bulbs = []; ANIM.tree = []; }
   var gy = H * (ph ? 0.8 : 0.74);
   var sky = dk ? 'linear-gradient(180deg,#0A1216 0%,#122126 45%,#1C3030 80%,#243A34 100%)' : 'linear-gradient(180deg,#C8D5DE 0%,#DEE0E2 45%,#F2E8E0 80%,#FBF6EF 100%)';
-  var snowB = dk ? 'linear-gradient(180deg,#2C3A40 0%,#1E2A2E 100%)' : 'linear-gradient(180deg,#F6F3EE 0%,#E8E6E4 100%)';
+  var snowB = dk ? 'linear-gradient(180deg,#9AA9B8 0%,#8293A4 100%)' : 'linear-gradient(180deg,#F6F3EE 0%,#E8E6E4 100%)';
   var K = {red: dk ? '#C8383A' : '#E0463E', grn: dk ? '#2F9A55' : '#3FAE62', gld: dk ? '#E8B444' : '#F2C14E', wht: dk ? '#EDE6DA' : '#FFFFFF',
     treeD: dk ? '#123A28' : '#1E5A3A', treeL: dk ? '#1C4E35' : '#2C7A4C', treeSh: dk ? 'rgba(0,14,8,0.42)' : 'rgba(6,36,18,0.3)', snow: dk ? '#C8D4D6' : '#FFFFFF',
     shade: dk ? 'rgba(0,0,0,0.3)' : 'rgba(60,20,20,0.2)', hi: dk ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.75)', iron: dk ? '#141A1C' : '#2E3436',
@@ -1994,14 +1994,14 @@ SCENES.xmas = function (W, H, dk, rnd) {
 
   // the hill behind the village with snowy pines
   var hillY = gy - H * (ph ? 0.1 : 0.14), hill = ridge(W, hillY, [[H * 0.03, 160, 0.5], [H * 0.015, 60, 2]], 8);
-  add(mid, 'a', below(hill, gy + 2), dk ? '#2A3A3E' : '#E6E8EA');
+  add(mid, 'a', below(hill, gy + 2), dk ? '#71818F' : '#E6E8EA');
   var pines = '', pcap = '';
   for (var x = -10; x < W + 10; x += 12 + rnd() * 16) { var ph0 = 16 + rnd() * 22, pb = hillY + H * 0.03 * Math.sin(x / 160 + 0.5) + H * 0.015 * Math.sin(x / 60 + 2) + 3 + rnd() * 3, pp = b2_pine(x, pb, ph0, ph0 * 0.62, 3); pines += pp.d; pcap += pp.snow; }
-  add(mid, 'b', pines, dk ? '#1A2E2A' : '#9DB5A8'); add(mid, 'c', pcap, dk ? '#5E7272' : '#F7F9FA');
+  add(mid, 'b', pines, dk ? '#1A2E2A' : '#9DB5A8'); add(mid, 'c', pcap, dk ? '#A9B7C3' : '#F7F9FA');
 
   // the houses: brick or clapboard walls, a roof under thick snow, a chimney with smoke, framed lit windows with curtains,
   // a door with a wreath, and either eave lights or icicles
-  var hs = ph ? [[-0.06, 0.3], [0.2, 0.26]] : [[-0.02, 0.14], [0.13, 0.12], [0.26, 0.15], [0.42, 0.11], [0.86, 0.16]];
+  var hs = ph ? [[-0.04, 0.26], [0.29, 0.22]] : [[-0.02, 0.14], [0.13, 0.12], [0.26, 0.15], [0.42, 0.11], [0.86, 0.16]];
   var fac = dk ? ['#2E2A36', '#3A2E30', '#2A3432'] : ['#C9796A', '#E6D6C0', '#9FB5A0'];
   var tex = '', roof = '', door = '', trim = '', glass = '', curt = '', mull = '', snow = '', ice = '', wreath = '', berry = '', knob = '', eb = ['', '', ''], smoke = '', ewire = '', glow = '';
   hs.forEach(function (h, i) {
@@ -2051,7 +2051,8 @@ SCENES.xmas = function (W, H, dk, rnd) {
   function hwAt(T, y) { return T.hb * Math.max(0, Math.min(1, (y - T.top) / (T.bot - T.top))); }
   function halfAt(y) { var m = 0; TT.forEach(function (T) { if (y >= T.top && y <= T.bot + 6) m = Math.max(m, hwAt(T, y)); }); return m; }
   // where the presents will stand, so no bauble or bulb hangs in front of them
-  var PRES = [[-0.44, 44, 34, 0], [-0.3, 32, 24, 1], [0.27, 40, 30, 1], [0.42, 30, 22, 0], [0.12, 26, 18, 0]], gs0 = ph ? 0.8 : 1;
+  // (spaced so none overlaps another: every red box is drawn after every green one, so a red one would always be in front)
+  var PRES = [[-0.44, 44, 34, 0], [-0.26, 32, 24, 1], [0.27, 40, 30, 1], [0.42, 30, 22, 0], [0.12, 26, 18, 0]], gs0 = ph ? 0.8 : 1;
   function hidByGift(px, py, pr) { return PRES.some(function (q, i) { var w = q[1] * gs0, h = q[2] * gs0, cxq = tx + tw * q[0], bq = tb + 12 + (i % 2) * 4 * gs0, dq = w * 0.26 * (cxq > W / 2 ? -1 : 1); return px + pr > Math.min(cxq - w / 2, cxq - w / 2 + dq) - 2 && px - pr < Math.max(cxq + w / 2, cxq + w / 2 + dq) + 2 && py + pr > bq - h - Math.abs(dq) * 0.55 - 6; }); }
   var tD = '', tL = '', tShB = '', tSn = '', gar = '', tglow = '', bl = ['', '', '', ''], orn = ['', '', ''], oSh = '', oHi = '', caps = '', cane = '', caneSt = '';
   TT.forEach(function (T, t) {
@@ -2116,11 +2117,10 @@ SCENES.xmas = function (W, H, dk, rnd) {
     var cap = []; for (q = 0; q <= 12; q++) { a = (200 + q / 12 * 140) * Math.PI / 180; cap.push([sx + 40 * Math.cos(a), sy2 + 22 * Math.sin(a) - 2]); } for (q = 12; q >= 0; q--) { a = (200 + q / 12 * 140) * Math.PI / 180; cap.push([sx + 36 * Math.cos(a), sy2 + 22 * Math.sin(a) + 4 + Math.abs(Math.sin(q * 1.3)) * 3]); } shrS += b2_polyA(cap);
     for (q = 0; q < 7; q++) { var bx = sx - 33 + q * 11, by = sy2 + 4 + Math.sin(q * 1.7) * 8, d = b2_ellA(bx, by, 2.4, 3); if (ANIM) ANIM.bulbs.push({x: bx, y: by, c: [0, 2, 3][q % 3], sw: 0.6}); if (q % 3 === 0) bD += d; else if (q % 3 === 1) bE += d; else bF += d; gHi += b2_ellA(bx - 0.8, by - 1, 0.6, 1.1); } });
 
-  // strings of bulbs across the top: sockets on a sagging wire, bulbs with a pointed tip and a glint
-  var swY = ph ? H * 0.43 : -2, swDrop = ph ? 40 : 70, nS = ph ? 2 : 3, wire = '', strB = ['', '', ''], sgl = ['', '', ''], sock = '';
-  if (ph) { swY = TT[0].top + 20; swDrop = 26; }
+  // strings of bulbs across the top: sockets on a sagging wire, bulbs with a pointed tip and a glint (on a phone, from just under
+  // the app's header, which covers the top of the scene)
+  var swY = ph ? 92 : -2, swDrop = ph ? 34 : 70, nS = ph ? 2 : 3, wire = '', strB = ['', '', ''], sgl = ['', '', ''], sock = '';
   for (var sI = 0; sI < nS; sI++) { var sh0 = ph ? 0 : 16, x0s = -20 + sh0 + sI * (W + 40) / nS, x1s = -20 + sh0 + (sI + 1) * (W + 40) / nS, y0s = swY, y1s = swY;
-    if (ph) { var ay = TT[0].top + 38, ah = halfAt(ay) - 3; if (sI === 0) { x1s = tx - ah; y1s = ay; } else { x0s = tx + ah; y0s = ay; } }
     var pts2 = b4_qpts(x0s, y0s, (x0s + x1s) / 2, (y0s + y1s) / 2 + swDrop * 2, x1s, y1s, 20); wire += pline(pts2);
     for (var q2 = 1; q2 < 20; q2 += 2) { var p2 = pts2[q2], ci = (q2 + sI) % 3, sbx = p2[0], sby = p2[1] + 7;
       strB[ci] += b2_ellA(sbx, sby + 1, 4.4 * u0, 6.2 * u0) + b2_polyA([[sbx - 2.2 * u0, sby + 6.6 * u0], [sbx + 2.2 * u0, sby + 6.6 * u0], [sbx, sby + 9.6 * u0]]);
@@ -2134,7 +2134,7 @@ SCENES.xmas = function (W, H, dk, rnd) {
   var ss = ph ? 1.55 : 2.2, smx = W * (ph ? 0.14 : 0.26), smy = H * (ph ? 0.9 : 0.915);
   var fp = b4_qpts(smx + 30 * ss, smy + 2, smx + (ph ? 90 : 160), smy + 8, smx + (ph ? 150 : 260), smy - (ph ? 20 : 40), ph ? 7 : 10);
   fp.forEach(function (p, j) { if (!j) return; var a = Math.atan2(p[1] - fp[j - 1][1], p[0] - fp[j - 1][0]), sd = j % 2 ? 1 : -1; shad += rotE(p[0] - Math.sin(a) * 3 * sd, p[1] + Math.cos(a) * 3 * sd, 3.4 * u0, 1.7 * u0, a * 180 / Math.PI); });
-  add(near, 'a', below(dr, H + 40), dk ? '#34444A' : '#FFFFFF');
+  add(near, 'a', below(dr, H + 40), dk ? '#AEBBC8' : '#FFFFFF');
   add(near, 'b', shad, K.gnd); add(near, 'c', pools, dk ? 'rgba(255,210,130,0.18)' : 'rgba(255,236,190,0.35)');
   add(near, 'd', R4(tx - 9 * u0, tb - th * 0.09, 18 * u0, th * 0.09 + 6), dk ? '#3A2618' : '#6E4428');
   add(near, 'e', skirt, dk ? '#8E2C2E' : '#C2423C'); add(near, 'f', fluff, K.wht);
@@ -4280,7 +4280,8 @@ SCENES.thanksgiving = function (W, H, dk, rnd) {
   var sx = W * (ph ? 0.72 : 0.76), sy = hz - (ph ? 62 : 110), sr0 = ph ? 26 : 40, cl = [];
   add(far, 'a', circ(sx, sy, ph ? 95 : 150), dk ? 'rgba(255,170,90,0.32)' : 'rgba(255,214,150,0.9)'); add(far, 'd', circ(sx, sy, sr0 * 1.5), dk ? 'rgba(255,200,130,0.28)' : 'rgba(255,236,200,0.6)');
   add(near, 'a', b2_ellA(sx, sy, sr0, sr0), dk ? '#F6CB86' : '#FFF2D8');
-  add(near, 'N', b2_ellA(sx - sr0 * 0.32, sy - sr0 * 0.2, sr0 * 0.2, sr0 * 0.17) + b2_ellA(sx + sr0 * 0.34, sy + sr0 * 0.14, sr0 * 0.14, sr0 * 0.12) + b2_ellA(sx - sr0 * 0.06, sy + sr0 * 0.44, sr0 * 0.11, sr0 * 0.09) + b2_ellA(sx + sr0 * 0.16, sy - sr0 * 0.46, sr0 * 0.08, sr0 * 0.07), dk ? 'rgba(196,120,60,0.26)' : 'rgba(232,196,150,0.4)');
+  // (the craters are the moon's: the sun by day has none)
+  if (dk) add(near, 'N', b2_ellA(sx - sr0 * 0.32, sy - sr0 * 0.2, sr0 * 0.2, sr0 * 0.17) + b2_ellA(sx + sr0 * 0.34, sy + sr0 * 0.14, sr0 * 0.14, sr0 * 0.12) + b2_ellA(sx - sr0 * 0.06, sy + sr0 * 0.44, sr0 * 0.11, sr0 * 0.09) + b2_ellA(sx + sr0 * 0.16, sy - sr0 * 0.46, sr0 * 0.08, sr0 * 0.07), 'rgba(196,120,60,0.26)');
   spread(0, 0, W, hz * 0.8, ph ? 220 : 340, ph ? 150 : 170, rnd, 0.8).forEach(function (c) { if (c.q < 0.6) { var s = 0.6 + c.r * 0.7; if (Math.abs(c.y - sy) < sr0 + 30 * s && c.x + 104 * s > sx - sr0 - 8 && c.x - 104 * s < sx + sr0 + 8) return; cl.push([c.x, c.y - 4 * s, 110 * s, 34 * s]);
     add(far, 'b', ell(c.x, c.y, 80 * s, 16 * s) + ell(c.x - 26 * s, c.y - 10 * s, 36 * s, 16 * s) + ell(c.x + 22 * s, c.y - 12 * s, 40 * s, 18 * s), dk ? 'rgba(120,76,100,0.35)' : 'rgba(255,248,236,0.85)');
     add(far, 'c', ell(c.x + 6 * s, c.y + 6 * s, 70 * s, 8 * s), dk ? 'rgba(60,30,50,0.3)' : 'rgba(230,200,180,0.5)'); } });
@@ -4974,7 +4975,7 @@ SCENES.terraces = function (W, H, dk, rnd) {
   function cy(x, base, t) { var y = base; spurs.forEach(function (s, k) { var d = (x - W * s[0]) / (W * s[1] * (0.7 + t * 0.9)); y += Math.exp(-d * d) * (18 + t * 70) * (k % 2 ? 0.8 : 1); }); return y + Math.sin(x / 70 + base * 0.05) * (2 + t * 3); }
   var y = y0, i = 0, bands = [];
   while (y < H + 40) { var t = Math.max(0, (y - y0) / (H - y0)), bh = (ph ? 20 : 18) + t * (ph ? 40 : 46); bands.push({y: y, t: t, bh: bh, i: i}); y += bh; i++; }
-  var water = dk ? ['#5B5E8E', '#50558A'] : ['#D2E5DC', '#C4DDD2'], young = dk ? ['#32543F', '#2E4C3A'] : ['#A9D08E', '#9CC77F'], ripe = dk ? '#4A5A3A' : '#D6CB84';
+  var water = dk ? ['#3C4874', '#36426C'] : ['#D2E5DC', '#C4DDD2'], young = dk ? ['#32543F', '#2E4C3A'] : ['#A9D08E', '#9CC77F'], ripe = dk ? '#4A5A3A' : '#D6CB84';
   var lip = '', hl = '', tufts = '', sheen = '', edges = [];
   bands.forEach(function (b, idx) { var pts = [], nx = bands[idx + 1], nxt = []; for (var x = -40; x <= W + 40; x += 8) { pts.push([x, cy(x, b.y, b.t)]); nxt.push([x, nx ? cy(x, nx.y, nx.t) + 1 : H + 40]); }
     var kind = (idx * 7 + 3) % 5, L = b.t < 0.08 ? mid : near, key, col;
@@ -7037,26 +7038,46 @@ function m5_village(V, x0, x1, top, base, dir, rnd, dk, ph, W0) {
   var prof = m5_fn(0, x0, x1, 6, function (x) { var t = (x - x0) / (x1 - x0); if (dir < 0) t = 1 - t; var s = t < 0.5 ? 0 : (t - 0.5) / 0.5; s = s * s * (3 - 2 * s); return top + (base - top) * s; });
   V.cliff = below(prof, base + 5); var strata = '';
   for (var k = 1; k < 5; k++) { var yy = top + (base - top) * k / 5; prof.forEach(function (p, i) { if (i % 7 === 3 && p[1] < yy - 6 && rnd() < 0.5) strata += poly([[p[0] - 14, yy], [p[0] + 12, yy - 2.5], [p[0] + 16, yy + 1.5], [p[0] - 10, yy + 3]]); }); }
-  V.strata = strata; var u = ph ? 0.72 : 1, white = '', side = '', dome = '', blue = '', glass = '', pink = '', bell = '', wins = [];
-  var w = 30 * u, gap = 5 * u, h = 22 * u, rowH = h + 3 * u, step = w + gap, xs0 = dir > 0 ? Math.max(x0 + 40, 4) : Math.min(x1 - 40, W0 - 4), grid = {};
+  V.strata = strata; var u = ph ? 0.72 : 1, white = '', tint = '', side = '', dome = '', blue = '', glass = '', pink = '', bell = '', wins = [];
+  var w = 30 * u, gap = 5 * u, h = 20 * u, rowH = h + 9 * u, tilt = 1.8 * u, step = w + gap, xs0 = dir > 0 ? Math.max(x0 + 40, 4) : Math.min(x1 - 40, W0 - 4), grid = {};
   function colX(c, r) { var o = (r || 0) * step * 0.5; return dir > 0 ? xs0 + o + c * step : xs0 - o - (c + 1) * step + gap; }
-  var nr = Math.min(4, Math.max(3, Math.floor((base - top - 8 * u) / rowH))); for (var r = 0; r < nr; r++) { var yb = top + 3 + (r + 1) * rowH; for (var c = 0; c < 30; c++) { var x = colX(c, r); if (dir > 0 ? x + w > x1 : x < x0) break; var g1 = m5_yOn(prof, x), g2 = m5_yOn(prof, x + w); if (g1 > yb - 3 || g2 > yb - 3) { if (dir > 0) break; else continue; } grid[r + ',' + c] = {x: x, yb: yb, r: r, c: c}; } }
+  var nr = Math.min(4, Math.max(3, Math.floor((base - top - 8 * u) / rowH))); for (var r = 0; r < nr; r++) { var yb = top + 3 + (r + 1) * rowH; for (var c = 0; c < 30; c++) { var x = colX(c, r), ybc = yb + c * tilt; if (dir > 0 ? x + w > x1 : x < x0) break; var g1 = m5_yOn(prof, x), g2 = m5_yOn(prof, x + w); if (g1 > ybc - 3 || g2 > ybc - 3) { if (dir > 0) break; else continue; } grid[r + ',' + c] = {x: x, yb: ybc, r: r, c: c}; } }
   var cols = 0; for (c = 0; c < 30; c++) if (grid['0,' + c]) cols = c + 1;
   var cc = Math.max(1, Math.floor(cols * (dir > 0 ? 0.55 : 0.45))), church = grid['0,' + cc]; if (church) { church.church = 1; delete grid['0,' + (cc + 1)]; }
   [[1, Math.max(0, cc - 3)], [2, cc + 1]].forEach(function (q) { var hq = grid[q[0] + ',' + q[1]], up = [(q[0] - 1) + ',' + q[1], (q[0] - 1) + ',' + (q[1] + 1)]; if (!hq || up.some(function (k2) { return grid[k2] && (grid[k2].church || grid[k2].tower); }) || (q[0] - 1 === 0 && (q[1] === cc || q[1] + 1 === cc || q[1] === cc + 1))) return; hq.dome = 1; up.forEach(function (k2) { delete grid[k2]; }); });
   var tower = grid['0,' + (cc - 1)]; if (tower) tower.tower = 1;
+  // Vary the ordinary houses so the village reads as a real town: gaps, different sizes, a little jitter, cave vaults, upper rooms and the odd cream house.
+  function hv(q, n) { return hash(q.r * 53.7 + q.c * 11.3 + n * 3.1 + 0.5); }
+  Object.keys(grid).forEach(function (key) { var q = grid[key]; if (q.church || q.tower || q.dome) return; if (hv(q, 1) < 0.14 && q.c !== cc - 2) { delete grid[key]; } });
+  Object.keys(grid).forEach(function (key) { var q = grid[key]; q.w = w; q.h = h; if (q.church || q.tower || q.dome) return;
+    var open = q.r === 0 || !(grid[(q.r - 1) + ',' + q.c] || grid[(q.r - 1) + ',' + (q.c + 1)]);
+    q.w = w * (0.78 + 0.34 * hv(q, 2)); q.x += (w - q.w) * hv(q, 3) + (hv(q, 4) - 0.5) * 3 * u; q.yb += (hv(q, 5) - 0.5) * 2 * u;
+    q.h = h * (0.86 + 0.34 * hv(q, 6)); if (!open) q.h = Math.min(q.h, h * 1.06);
+    q.vault = hv(q, 7) < 0.22; q.tint = hv(q, 8) < 0.16; q.upper = open && !q.vault && hv(q, 9) < 0.45; q.door = hv(q, 10) < 0.5; });
   Object.keys(grid).forEach(function (key) { var q = grid[key]; if (!q) return; var x = q.x, yb = q.yb, ww = q.church ? w * 2 + gap : w;
     if (q.tower) { var tw = 12 * u, tx = x + w - tw - 2 * u, th = h + 22 * u; white += rect(x, yb - h, w, h + 1) + rect(x - 1.5 * u, yb - h - 2.4 * u, w + 3 * u, 2.6 * u) + rect(tx, yb - th, tw, th - h) + 'M' + PT(tx, yb - th) + ' a' + n1(tw / 2) + ' ' + n1(tw / 2) + ' 0 0 1 ' + n1(tw) + ' 0 Z ';
       side += 'M' + PT(tx + tw * 0.25, yb - h - 4 * u) + ' V' + n1(yb - th + 3 * u) + ' a' + n1(tw * 0.25) + ' ' + n1(tw * 0.25) + ' 0 0 1 ' + n1(tw * 0.5) + ' 0 V' + n1(yb - h - 4 * u) + ' Z ' + rect(x + w * 0.82, yb - h, w * 0.18, h + 1); bell += seg(tx + tw / 2, yb - th + 6 * u, tx + tw / 2, yb - th + 8 * u);
       blue += rrect(x + 5 * u, yb - h * 0.6, 7 * u, h * 0.6, 3.5 * u); return; }
-    white += rect(x, yb - h, ww, h + 1) + rect(x - 1.5 * u, yb - h - 2.4 * u, ww + 3 * u, 2.6 * u); side += rect(x + ww - w * 0.18, yb - h, w * 0.18, h + 1) + rect(x - gap * 0.5, yb + 0.5, ww + gap, 2 * u);
-    var dx = x + (q.c % 2 ? ww - 12 * u : 5 * u); blue += rrect(dx, yb - h * 0.6, 7 * u, h * 0.6, 3.5 * u);
-    var wx = q.c % 2 ? x + 7 * u : x + ww - 15 * u, wy = yb - h * 0.75; glass += rect(wx, wy, 6 * u, 6.5 * u); blue += rect(wx - 3 * u, wy, 2.6 * u, 6.5 * u) + rect(wx + 6.4 * u, wy, 2.6 * u, 6.5 * u); wins.push([wx + 3 * u, wy + 3 * u]);
+    var hh = q.h, body = '', sd = ''; if (!q.church) ww = q.w;
+    if (q.vault) body += rect(x, yb - hh, ww, hh + 1) + 'M' + PT(x, yb - hh + 0.5) + ' a' + n1(ww / 2) + ' ' + n1(ww * 0.22) + ' 0 0 1 ' + n1(ww) + ' 0 Z ';
+    else body += rect(x, yb - hh, ww, hh + 1) + rect(x - 1.5 * u, yb - hh - 2.4 * u, ww + 3 * u, 2.6 * u);
+    sd += rect(x + ww - ww * 0.16, yb - hh, ww * 0.16, hh + 1);
+    if (q.upper) { var uw = ww * 0.52, ux = q.door ? x + ww - uw - 1.5 * u : x + 1.5 * u, uh = hh * 0.5, uy = yb - hh - 2.4 * u; body += rect(ux, uy - uh, uw, uh + 1) + rect(ux - 1.2 * u, uy - uh - 2 * u, uw + 2.4 * u, 2.2 * u); sd += rect(ux + uw * 0.8, uy - uh, uw * 0.2, uh + 1);
+      var uwx = ux + uw * 0.5 - 2.5 * u, uwy = uy - uh * 0.75; glass += rect(uwx, uwy, 5 * u, 5 * u); wins.push([uwx + 2.5 * u, uwy + 2.5 * u]); }
+    if (q.tint) tint += body; else white += body; side += sd;
+    var dx = q.door ? x + ww - 12 * u : x + 4 * u; if (ww < w * 0.85) dx = x + ww * 0.5 - 3.5 * u; blue += rrect(dx, yb - hh * 0.6, 7 * u, hh * 0.6, 3.5 * u);
+    var wx = q.door ? x + Math.min(6 * u, ww * 0.2) : x + ww - 13 * u, wy = yb - hh * 0.75;
+    if (ww >= w * 0.85) { glass += rect(wx, wy, 6 * u, 6.5 * u); blue += rect(wx - 3 * u, wy, 2.6 * u, 6.5 * u) + rect(wx + 6.4 * u, wy, 2.6 * u, 6.5 * u); wins.push([wx + 3 * u, wy + 3 * u]); }
     if (q.church) { glass += rect(x + ww * 0.5 - 3 * u, wy, 6 * u, 6.5 * u); wins.push([x + ww * 0.5, wy + 3 * u]); }
-    if (q.dome || q.church) { var rr = q.church ? 17 * u : 11 * u, cx = x + ww / 2, dy = yb - h - 2.4 * u; white += rect(cx - rr * 0.92, dy - rr * 0.34, rr * 1.84, rr * 0.36);
+    if (q.dome || q.church) { var rr = q.church ? 17 * u : 11 * u, cx = x + ww / 2, dy = yb - hh - 2.4 * u; white += rect(cx - rr * 0.92, dy - rr * 0.34, rr * 1.84, rr * 0.36);
       dome += 'M' + PT(cx - rr, dy - rr * 0.32) + ' a' + n1(rr) + ' ' + n1(rr * 1.08) + ' 0 0 1 ' + n1(2 * rr) + ' 0 Z ' + rect(cx - rr * 0.1, dy - rr * 1.44, rr * 0.2, rr * 0.36); }
-    if ((q.r + q.c) % 5 === 2) for (var p2 = 0; p2 < 6; p2++) pink += m5_circW(x + ww - 2 * u + (rnd() - 0.5) * 5 * u, yb - h * (0.2 + p2 * 0.12), (2 + rnd() * 1.4) * u); });
-  V.white = white; V.side = side; V.dome = dome; V.blue = blue; V.glass = glass; V.pink = pink; V.bell = bell; V.wins = wins; V.prof = prof; V.u = u;
+    if ((q.r + q.c) % 5 === 2) for (var p2 = 0; p2 < 6; p2++) pink += m5_circW(x + ww - 2 * u + (rnd() - 0.5) * 5 * u, yb - hh * (0.2 + p2 * 0.12), (2 + rnd() * 1.4) * u); });
+  // Ground each house on the slope: a soft contact shadow behind its base and a little rise of hillside in front of it.
+  var gsh = '', gnd = ''; Object.keys(grid).forEach(function (key) { var q = grid[key]; if (!q) return; var ww2 = q.church ? w * 2 + gap : q.w, x = q.x, yb = q.yb;
+    gsh += ell(x + ww2 / 2, yb + 1.2 * u, ww2 * 0.62, 3 * u);
+    gnd += 'M' + PT(x - 4 * u, yb + 2.5 * u) + ' Q' + PT(x + ww2 * 0.5, yb - 3.2 * u) + ' ' + PT(x + ww2 + 4 * u, yb + 2.5 * u) + ' Z '; });
+  V.gsh = gsh; V.gnd = gnd;
+  V.white = white; V.tint = tint; V.side = side; V.dome = dome; V.blue = blue; V.glass = glass; V.pink = pink; V.bell = bell; V.wins = wins; V.prof = prof; V.u = u;
   var mx = dir > 0 ? Math.max(14 * u, xs0 - 18 * u) : colX(cols, 0) - 12 * u; V.mill = [mx, m5_yOn(prof, mx) + 2, 13 * u];
 }
 
@@ -7075,11 +7096,13 @@ SCENES.ruins = function (W, H, dk, rnd) {
   add(mid, 'b', ph ? hl : hr, dk ? '#25336E' : '#8FB4E0');
   var V = {}; if (ph) m5_village(V, W * 0.5, W + 40, hz - H * 0.11, hz + 3, -1, rnd, dk, ph, W); else m5_village(V, -40, W * 0.33, hz - H * 0.17, hz + 3, 1, rnd, dk, ph, W);
   add(refl, 'a', V.cliff, dk ? '#2A3466' : '#E9CFA4'); add(refl, 'b', V.strata, dk ? '#232C5A' : '#D9B888');
-  add(refl, 'c', V.white, dk ? '#E4E8F6' : '#FFFFFF'); add(refl, 'd', V.side, dk ? 'rgba(40,50,120,0.3)' : 'rgba(110,150,210,0.22)');
-  add(refl, 'e', V.dome, dk ? '#3A66D0' : '#2A6BD2'); add(refl, 'f', V.blue, dk ? '#2E56B8' : '#2A68CC'); add(refl, 'g', V.pink, dk ? '#C860A0' : '#F2559E'); add(refl, 'h', V.glass, dk ? '#FFD27A' : '#A9D4F4');
+  var hill = dk ? '#2A3466' : '#E9CFA4'; add(refl, 'c', V.gsh, dk ? 'rgba(10,14,44,0.4)' : 'rgba(150,104,50,0.24)');
+  add(refl, 'd', V.white, dk ? '#8F97BC' : '#FFFFFF'); add(refl, 'e', V.tint, dk ? '#A0939C' : '#F6E2C2'); add(refl, 'f', V.side, dk ? 'rgba(40,50,120,0.3)' : 'rgba(110,150,210,0.22)');
+  add(refl, 'g', V.dome, dk ? '#3A66D0' : '#2A6BD2'); add(refl, 'h', V.blue, dk ? '#2E56B8' : '#2A68CC'); add(refl, 'i', V.pink, dk ? '#C860A0' : '#F2559E'); add(refl, 'j', V.glass, dk ? '#FFD27A' : '#A9D4F4');
+  add(refl, 'k', V.gnd, hill);
   stk(refl, 's', V.bell, dk ? '#F2C45A' : '#E3A928', 4 * V.u);
-  var M = V.mill; add(refl, 'c', rect(M[0] - M[2] * 0.45, M[1] - M[2] * 1.6, M[2] * 0.9, M[2] * 1.6 + 2) + poly([[M[0] - M[2] * 0.55, M[1] - M[2] * 1.6], [M[0], M[1] - M[2] * 2.15], [M[0] + M[2] * 0.55, M[1] - M[2] * 1.6]]));
-  if (!ANIM) { var sails = ''; for (var k = 0; k < 6; k++) { var a = k / 6 * Math.PI * 2; sails += poly([[M[0], M[1] - M[2] * 1.75], [M[0] + Math.cos(a) * M[2] * 1.3, M[1] - M[2] * 1.75 + Math.sin(a) * M[2] * 1.3], [M[0] + Math.cos(a + 0.35) * M[2] * 1.3, M[1] - M[2] * 1.75 + Math.sin(a + 0.35) * M[2] * 1.3]]); } add(refl, 'c', sails); }
+  var M = V.mill; add(refl, 'd', rect(M[0] - M[2] * 0.45, M[1] - M[2] * 1.6, M[2] * 0.9, M[2] * 1.6 + 2) + poly([[M[0] - M[2] * 0.55, M[1] - M[2] * 1.6], [M[0], M[1] - M[2] * 2.15], [M[0] + M[2] * 0.55, M[1] - M[2] * 1.6]]));
+  if (!ANIM) { var sails = ''; for (var k = 0; k < 6; k++) { var a = k / 6 * Math.PI * 2; sails += poly([[M[0], M[1] - M[2] * 1.75], [M[0] + Math.cos(a) * M[2] * 1.3, M[1] - M[2] * 1.75 + Math.sin(a) * M[2] * 1.3], [M[0] + Math.cos(a + 0.35) * M[2] * 1.3, M[1] - M[2] * 1.75 + Math.sin(a + 0.35) * M[2] * 1.3]]); } add(refl, 'd', sails); }
   var pX0 = ph ? 0.02 : 0.24, pX1 = ph ? 0.32 : 0.55, top = H * (ph ? 0.8 : 0.79), low = H * 1.0;
   function hillY(x) { var t = Math.max(0, Math.min(1, (x - W * pX0) / (W * (pX1 - pX0)))); t = t * t * (3 - 2 * t); return low - (low - top) * t + Math.sin(x / 70) * 2.5 * (1 - t) - (ph ? 0 : H * 0.012 * Math.max(0, (x - W * 0.85) / (W * 0.15))); }
   var hill = m5_fn(W, -60, W + 60, 6, hillY);
@@ -7090,12 +7113,12 @@ SCENES.ruins = function (W, H, dk, rnd) {
   var tx0 = W * (ph ? 0.12 : 0.57), tx1 = W * (ph ? 0.9 : 0.94), gy = top + (ph ? 12 : 14), ch = ph ? H * 0.165 : H * 0.225, cw = ph ? 17 : Math.min(30, H * 0.032);
   var hts = ph ? [1, 1, 0.58, 0.13, 0.8, 1] : [1, 1, 1, 0.62, 0.14, 0.82, 0.45, 1];
   var T = m5_temple(tx0, tx1, gy, ch, cw, hts, [0, ph ? 1 : 2]);
-  if (dk) add(far, 'e', ell((tx0 + tx1) / 2, T.sy - ch * 0.5, (tx1 - tx0) * 0.62, ch * 0.95), 'rgba(255,196,96,0.3)');
+  if (dk) add(far, 'e', ell((tx0 + tx1) / 2, T.sy - ch * 0.5, (tx1 - tx0) * 0.62, ch * 0.95), 'rgba(255,224,170,0.13)');
   var cy = '', cyx = [];
   (ph ? [[0.95, 1.25], [0.87, 0.85]] : [[0.545, 1.25], [0.565, 0.95], [0.985, 1.35]]).forEach(function (q) { var x = W * q[0]; cy += m5_cypress(x, hillY(x) + 6, ch * 1.05 * q[1], ch * 0.2 * q[1]); cyx.push([x, ch * 0.13 * q[1] + 6]); });
   add(mid, 'e', cy, dk ? '#1A2444' : '#3F8A58');
   var dr = '', de = ''; (ph ? [[0.62, 0.55, 1]] : [[0.5, 1, 0]]).forEach(function (q) { var x = W * q[0], y = (ph ? H * 0.94 : hillY(x) + 22), r = cw * 0.55 * q[1], L = cw * 1.5 * q[1]; dr += rrect(x - L / 2, y - 2 * r, L, 2 * r, r * 0.3); de += ell(x + L / 2, y - r, r * 0.42, r); });
-  add(mid, 'f', dr, dk ? '#C9B994' : '#F6ECD6'); add(mid, 'g', de, dk ? '#A8987A' : '#E6D2AE');
+  add(mid, 'f', dr, dk ? '#988A6E' : '#F6ECD6'); add(mid, 'g', de, dk ? '#7C705C' : '#E6D2AE');
   var bank = m5_fn(W, -60, W + 60, 6, function (x) { var t = Math.max(0, Math.min(1, (x - W * (ph ? 0.05 : 0.04)) / (W * (ph ? 0.9 : 0.42)))); t = t * t * (3 - 2 * t); return H - (ph ? 70 : 96) * (1 - t) + 16 * t + Math.sin(x / 55) * 4 * (1 - t); });
   add(near, 'a', below(bank, H + 10), dk ? '#1E2848' : '#A9C66A');
   var ol = (ph ? [[0.08, 0.95, 0]] : [[0.1, 1.25, 0], [0.27, 0.85, 1]]), tr = '', od = '', oli = '', olv = [];
@@ -7110,8 +7133,8 @@ SCENES.ruins = function (W, H, dk, rnd) {
   if (ph) amp.push([W * 0.3, H * 0.95, ch * 0.3]); else amp.push([W * 0.455, hillY(W * 0.455) + 20, ch * 0.3], [W * 0.475, hillY(W * 0.475) + 22, ch * 0.2]);
   amp.forEach(function (q) { var Am = m5_amph(q[0], q[1], q[2]); ab += Am.body; ag += Am.gold; });
   var fl = '', flOcc = g6_boxesOf(ab + tr, 3); spread(0, H * 0.82, W, H * 0.18, 30, 20, rnd, 1).forEach(function (c) { if (c.q < 0.3 && c.y > m5_yOn(bank, c.x) + 6 && !flOcc.some(function (b) { return c.x > b[0] && c.x < b[2] && c.y > b[1] && c.y < b[3]; })) fl += circ(c.x, c.y, 1.6 + c.r * 1.4); });
-  add(near, 'b', T.m, dk ? '#E2D0AC' : '#FBF4E6'); add(near, 'c', T.sh + T.blue, dk ? 'rgba(80,50,60,0.3)' : 'rgba(150,120,90,0.2)');
-  add(near, 'd', tr, dk ? '#3A3248' : '#7E5E46'); add(near, 'h', T.gold + ag, dk ? '#CDB88E' : '#EADBBE');
+  add(near, 'b', T.m, dk ? '#AE9F84' : '#FBF4E6'); add(near, 'c', T.sh + T.blue, dk ? 'rgba(80,50,60,0.3)' : 'rgba(150,120,90,0.2)');
+  add(near, 'd', tr, dk ? '#3A3248' : '#7E5E46'); add(near, 'h', T.gold + ag, dk ? '#9E8D6E' : '#EADBBE');
   add(near, 'f', ab, dk ? '#A8603E' : '#D88450'); add(near, 'e', od + bl, dk ? '#2C3A58' : '#5E9A50'); add(near, 'g', fl + bou, dk ? '#D060A8' : '#EE4F9A');
   var vb = g6_boxesOf(bou + bl, 0.5);
   stk(near, 's', g6_clipD(T.fl, vb), dk ? 'rgba(120,80,50,0.3)' : 'rgba(170,140,100,0.3)', ph ? 1 : 1.3);
@@ -10084,7 +10107,7 @@ SCENES.diadelosmuertos = function (W, H, dk, rnd) {
   add(mid, 'a', walls[0], C.pink); add(mid, 'b', walls[1], C.teal); add(mid, 'c', walls[2], C.yel); add(mid, 'd', trim, C.trim); add(mid, 'e', door, C.door); add(mid, 'h', glass, C.glass); add(mid, 'g', shade, C.shade); stk(mid, 't', bars, C.bars, 1.3);
   var cob = ''; for (var ry = gy + 6, rr = 0; ry < H + 10; rr++) { var hgt = 6 + (ry - gy) * 0.1, cw = 14 + (ry - gy) * 0.3; for (var cx = (rr % 2) * cw * 0.5 - 10; cx < W + 10; cx += cw) cob += 'M' + PT(cx + 2, ry + hgt * 0.5) + ' Q' + PT(cx + cw / 2, ry - 1) + ' ' + PT(cx + cw - 2, ry + hgt * 0.5) + ' Q' + PT(cx + cw / 2, ry + hgt + 1) + ' ' + PT(cx + 2, ry + hgt * 0.5) + ' '; ry += hgt + 2; }
   add(mid, 'f', rect(-10, gy, W + 20, H - gy + 10), C.street); stk(mid, 's', cob, C.cob, 1);
-  var S = ph ? 1 : Math.max(0.55, Math.min(1.1, H / 820)), ox = W * (ph ? 0.3 : 0.2), ob = H * (ph ? 0.985 : 0.972), tw = (ph ? [196, 152, 110] : [300, 234, 170]).map(function (v) { return v * S; }), th = (ph ? 27 : 40) * S, cloth = '', mag = '', ora = '', yel = '', leafs = '', wood = '', nsh = '', folds = '', tiers = [];
+  var S = ph ? 1 : Math.max(0.55, Math.min(1.1, H / 820)), ox = W * (ph ? 0.3 : 0.2), ob = H * (ph ? 0.9 : 0.972), tw = (ph ? [196, 152, 110] : [300, 234, 170]).map(function (v) { return v * S; }), th = (ph ? 27 : 40) * S, cloth = '', mag = '', ora = '', yel = '', leafs = '', wood = '', nsh = '', folds = '', tiers = [];
   var cb = ph ? 8 : 10 * S;
   for (i = 0; i < 3; i++) { var tb = ob - i * th, tt = tb - th, tx0 = ox - tw[i] / 2;
     mag += rect(tx0, tt + cb - 2, tw[i], th - cb + 2 + (i ? 0 : 2));
@@ -10325,7 +10348,7 @@ SCENES.ramadan = function (W, H, dk, rnd) {
     rib += pline(fr); for (k2 = 2; k2 < 10; k2++) { var P1 = fr[k2], P0 = fr[k2 - 1], ang2 = Math.atan2(P1[1] - P0[1], P1[0] - P0[0]) * 57.3, ll = (ph ? 9 : 13) * (1 - k2 / 14); palm += n4_leaf(P1[0], P1[1], ll, ll * 0.24, ang2 - 55) + n4_leaf(P1[0], P1[1], ll, ll * 0.24, ang2 + 55); } }
   pot2 += n4_e(pX, pY - 33, 15, 3.4);
   add(near, 'e', pot2); add(near, 'f', palm); stk(near, 't', rib);
-  var lines = ph ? [[-12, H * 0.1, W * 0.6, H * 0.095, H * 0.05]] : [[-24, H * 0.01, W * 0.46, -6, H * 0.09], [W * 0.46, -6, W * 0.74, -6, H * 0.075]];
+  var lines = ph ? [[-12, H * 0.1, W + 12, H * 0.095, H * 0.05]] : [[-24, H * 0.01, W * 0.46, -6, H * 0.09], [W * 0.46, -6, W * 0.74, -6, H * 0.075]];
   var starLine = ph ? [-12, H * 0.2, W + 12, H * 0.185, H * 0.04] : [-24, H * 0.2, W + 24, H * 0.245, H * 0.05];
   if (ANIM) { ANIM.moon = moon; ANIM.stars = stars; ANIM.wins = wins; ANIM.roofs = roofs; ANIM.pt = pt; ANIM.fl = fl; ANIM.palm = {x: pX, y: pY - 34, s: ph ? 0.75 : 1}; ANIM.floorLan = {x: rx + rw * (ph ? 0.62 : 0.66), y: ry2 + 4, s: ph ? 0.85 : 1.15}; ANIM.C = C; ANIM.lines = lines; ANIM.starLine = starLine; }
   else {
@@ -10350,7 +10373,8 @@ var n4_MAC = {
 };
 SCENES.midautumn = function (W, H, dk, rnd) {
   var ph = H > W, far = Lay(14), bg = Lay(1.2), mid = Lay(0), near = Lay(0), C = n4_MAC[dk ? 'D' : 'L'], i, j, x;
-  var ry0 = H * (ph ? 0.68 : 0.66), by = H * (ph ? 0.88 : 0.87);
+  // (on a phone the shore, the pavilion and the table sit higher, clear of the tab bar)
+  var ry0 = H * (ph ? 0.6 : 0.66), by = H * (ph ? 0.8 : 0.87);
   var sky = dk ? 'linear-gradient(180deg,#141B3A 0%,#26305A 42%,#5A4A7A 72%,#2E3260 100%)' : 'linear-gradient(180deg,#F2D6A2 0%,#F8E8C9 42%,#E7C6A0 72%,#DDBB98 100%)';
   var S = ph ? 1 : Math.max(0.55, Math.min(1.1, H / 820)), moon = [W * (ph ? 0.66 : 0.7), H * (ph ? 0.2 : 0.2), (ph ? 66 : 106) * (ph ? 1 : S)];
   add(far, 'a', n4_c(moon[0], moon[1], moon[2] * (dk ? 2.2 : 2.6)), dk ? 'rgba(150,165,245,0.18)' : 'rgba(255,250,236,0.7)');
@@ -10363,7 +10387,7 @@ SCENES.midautumn = function (W, H, dk, rnd) {
   add(bg, 'b', below(r2.map(function (p) { return [p[0], p[1] + H * 0.03]; }), ry0 + 4), C.m2);
   var shoreT = ''; for (x = -10; x < W + 10; x += ph ? 14 : 18) { var s = (ph ? 5 : 7) + rnd() * (ph ? 6 : 9); shoreT += n4_c(x, ry0 - s * 0.4, s) + n4_c(x + s * 0.7, ry0 - s * 0.1, s * 0.7); }
   add(bg, 'd', shoreT + rect(-10, ry0 - 3, W + 20, 6), C.shore);
-  var px = W * (ph ? 0.24 : 0.13), pw = (ph ? 110 : 205) * S, pb = H * (ph ? 0.962 : 0.915), colH = H * (ph ? 0.075 : 0.11), rb = pb - colH, rs = pw / 230;
+  var px = W * (ph ? 0.24 : 0.13), pw = (ph ? 110 : 205) * S, pb = H * (ph ? 0.882 : 0.915), colH = H * (ph ? 0.075 : 0.11), rb = pb - colH, rs = pw / 230;
   var shine = ''; spread(0, ry0 + 8, W, by - ry0 - 8, ph ? 90 : 140, 18, rnd, 1).forEach(function (c) { if (c.q < 0.55 && !(c.x + 44 > px - pw * 0.75 && c.x < px + pw * 0.75 && c.y > rb - 130 * rs)) shine += seg(c.x, c.y, c.x + 14 + c.r * 30, c.y); });
   add(mid, 'a', rect(-10, ry0, W + 20, H - ry0 + 10), C.river); stk(mid, 's', shine, C.shine, 1.2);
   var stone = rect(px - pw * 0.62, pb, pw * 1.24, H * 0.03) + rect(px - pw * 0.7, pb + H * 0.03, pw * 1.4, H * 0.02) + rect(px - pw * 0.56, pb - 8 * rs, pw * 1.12, 9 * rs);
@@ -11332,7 +11356,7 @@ SCENES.morocco = function (W, H, dk, rnd) {
   if (ph) candles = [[fx - frx - 18 * S, fyy + fh * 0.9, 1], [fx + frx + 16 * S, fyy + fh * 0.95, 0.85]];
   candles.forEach(function (c) { var cs = c[2] * S * (ph ? 1.2 : 1), ch = 22 * cs, fy2 = c[1] - 0.6 * cs, body = [[c[0] - 4 * cs, c[1] - ch]].concat(morocco_ep(c[0], fy2, 4 * cs, 1.4 * cs, 16).filter(function (p) { return p[1] >= fy2; }).sort(function (a, b) { return a[0] - b[0]; }), [[c[0] + 4 * cs, c[1] - ch]]);
     gold += morocco_under(morocco_ep(c[0], c[1], 9 * cs, 2.6 * cs, 72), function (x) { var u = (x - c[0]) / (4 * cs); return u * u < 1 ? fy2 + 1.4 * cs * Math.sqrt(1 - u * u) : null; }); ncream += morocco_pg(body) + morocco_e(c[0], c[1] - ch, 4 * cs, 1.4 * cs); nc += seg(c[0], c[1] - ch - 1, c[0], c[1] - ch - 4 * cs); gsh += morocco_e(c[0] + 4, c[1] + 2, 10 * cs, 2.4 * cs); c.push(c[1] - ch - 4 * cs, cs); });
-  var trees = [[W - pw - (ph ? 50 : 96) * S, H * (ph ? 0.965 : 0.975), ph ? 0.85 : 1.05], [pw + (ph ? 46 : 64) * S, H * (ph ? 0.97 : 0.985), ph ? 0.8 : 0.95]], tdat = [];
+  var trees = [[W - pw - (ph ? 60 : 96) * S, H * (ph ? 0.965 : 0.975), ph ? 0.85 : 1.05], [pw + (ph ? 46 : 64) * S, H * (ph ? 0.97 : 0.985), ph ? 0.8 : 0.95]], tdat = [];
   trees.forEach(function (q, n) { var px = q[0], py = q[1], s = q[2] * S * (ph ? 1.2 : 1), fq = fk(py), R = function (h) { return h > 46 ? 34 - (h - 46) / 16 * 4 : 24 + 10 * h / 46; }, by = 24 * s * fq, yc = function (h) { return py - by - h * s; };
     var arc = function (h, r, a0, a1, m) { var out = []; for (var u = 0; u <= m; u++) { var a = a0 + (a1 - a0) * u / m; out.push([px + Math.cos(a) * r * s, yc(h) + Math.sin(a) * r * s * fq]); } return out; };
     var prof = [62, 46, 0], left = prof.map(function (h) { return [px - R(h) * s, yc(h)]; }), right = prof.slice().reverse().map(function (h) { return [px + R(h) * s, yc(h)]; });
@@ -13085,7 +13109,9 @@ SCENES.venice = function (W, H, dk, rnd) {
   var backWins = [], bc = Math.max(2, Math.round(gw / (34 * s)));
   for (i = 0; i < 3; i++) for (j = 0; j < bc; j++) { var bwx = g0x + gw * (j + 0.5) / bc, bwy = yB - hb2 + 22 * s + i * (hb2 - 30 * s) / 3, bp = venice_pg(venice_round(bwx, 0, 11 * s, 22 * s).map(function (p) { return [p[0], bwy + 22 * s - p[1]]; }));
     if (bwy + 22 * s > yB - 20 * s) continue; Z.win += bp; backWins.push({p: bp, x: bwx, y: bwy + 22 * s, w: 11 * s, h: 22 * s, k: rnd()}); }
-  Z.rf += rect(g0x, yB, gw, hb2 * 0.8); Z.win += venice_pg(venice_round(gx, 0, 20 * s, 30 * s).map(function (p) { return [p[0], yB - p[1]]; })); Z.shade += rect(g0x, yB - 8 * s, gw, 8 * s);
+  // its reflection breaks into thinning strips like the palazzos' (venice_palazzo's rstrips), not one solid block
+  var rdH = Math.max(hb2, (B[iL].h + B[iR].h) / 2); for (var rd0 = 0; rd0 < rdH + 14 * s; rd0 += 5 * s) { var rf0 = rd0 / (rdH * 1.05), rth = 5 * s * Math.min(1.08, 1.5 - 1.3 * rf0); if (rth < 0.8) continue; Z.rf += rect(g0x + Math.sin(rd0 * 0.11 / s + g0x * 0.01) * 3 * s * rf0, yB + rd0, gw, rth); }
+  Z.win += venice_pg(venice_round(gx, 0, 20 * s, 30 * s).map(function (p) { return [p[0], yB - p[1]]; })); Z.shade += rect(g0x, yB - 8 * s, gw, 8 * s);
   B.forEach(function (b) { venice_palazzo(Z, b, yB, s, rnd, dk); });
   Z.shade += rect(g0x, yB - hb2 - 10 * s, gw, hb2 + 10 * s);
   // the fondamenta either side of the side canal, the bridge over it, lanterns
