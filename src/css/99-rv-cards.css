@@ -64,7 +64,9 @@
 .rv-info{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:0;margin:0;border:0;background:none;text-align:start;cursor:pointer;color:inherit;font:inherit;margin-top:auto}
 .rv-title{font:700 1rem/1.25 var(--display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 /* the buttons sit along the bottom, with the due count or score beside them, so the title gets the whole width above */
-.rv-row{display:flex;align-items:center;gap:6px;margin-top:auto}
+/* bottoms aligned: a deck with an exam tag ("Exam Today") has a taller left side, and centring lifted its buttons above the
+   buttons on the cards beside it */
+.rv-row{display:flex;align-items:flex-end;gap:6px;margin-top:auto}
 /* when a taller card beside it stretches this one, most of the extra room goes above the title (3 parts) rather than between
    the title and the buttons (1 part), so they stay close; the tallest card is unchanged */
 .rv-foot::before{content:"";flex:3 1 0;margin-bottom:-8px}

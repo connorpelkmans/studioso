@@ -313,11 +313,37 @@ export function isSemesterProduct(d: Deps, id: unknown): boolean {
   const list = (d.env("RC_SEMESTER_PRODUCTS") || "").split(",").map(s => s.trim()).filter(Boolean);
   return list.length ? list.includes(p) : /semester/i.test(p);
 }
+// Studyboard Bucks bought in the App Store (outside the US; ios-wrapper/native-bridge.js): consumable products named
+// "studyboard_" + the server's pack id. Returns the pack id ("credits_300"), or "" for any other product. These are matched
+// before anything else, so a Bucks purchase can never be taken for Pro (an unknown one-time product would otherwise be lifetime)
+export function bucksPack(id: unknown): string {
+  const m = /^studyboard_(credits_\d{1,6})$/.exec(String(id || "").trim());
+  return m ? m[1] : "";
+}
+// A Bucks purchase grants its pack once per store transaction (studyboard_credits_store_order, supabase-credits-store.sql);
+// a refund (RevenueCat: CANCELLATION with cancel_reason CUSTOMER_SUPPORT) takes them back, as a Stripe refund does. Pro is never touched.
+async function bucksEvent(d: Deps, e: any, uid: string, pack: string, source: string): Promise<Response> {
+  const txn = String(e.transaction_id || e.store_transaction_id || "").trim();
+  if (!txn || !/^[A-Za-z0-9._:-]{1,100}$/.test(txn)) return json({ ignored: "no store transaction id" });
+  if (e.type === "NON_RENEWING_PURCHASE" || e.type === "INITIAL_PURCHASE") {
+    if ((typeof e.price === "number" && e.price <= 0) || (typeof e.price_in_purchased_currency === "number" && e.price_in_purchased_currency <= 0)) return json({ ignored: "nothing paid" });
+    const out = await rpc(d, "studyboard_credits_store_order", { p: { txn, uid, pack, store: source,
+      amount: typeof e.price === "number" ? Math.round(e.price * 100) : null, currency: "usd" } });
+    if (out === null) throw new Error("studyboard_credits_store_order is missing: run supabase-credits-store.sql");
+    return json({ ok: String(out) });
+  }
+  if (e.type === "CANCELLATION" && e.cancel_reason === "CUSTOMER_SUPPORT") {
+    const out = await rpc(d, "studyboard_credits_reverse", { p_payment_intent: "store:" + txn, p_ref: String(e.id) });
+    return json({ ok: String(out) });
+  }
+  return json({ ignored: "Bucks: " + e.type });
+}
 export const plusMonths = (ms: number, n: number): number => { const t = new Date(ms); t.setUTCMonth(t.getUTCMonth() + n); return t.getTime(); };
 
 async function handleRevenueCat(req: Request, d: Deps, raw: string): Promise<Response> {
-  const want = d.env("REVENUECAT_WEBHOOK_AUTH");
-  const got = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  // (spaces and line breaks around the password are dropped on both sides: a pasted secret often carries a trailing newline)
+  const want = d.env("REVENUECAT_WEBHOOK_AUTH").trim();
+  const got = (req.headers.get("authorization") || "").trim().replace(/^Bearer\s+/i, "").trim();
   if (!want || want.length < 16 || !(await secretEqual(got, want))) return json({ error: "not allowed" }, 401);
   let body: any;
   try { body = JSON.parse(raw); } catch (_e) { return json({ error: "bad request" }, 400); }
@@ -342,6 +368,8 @@ async function handleRevenueCat(req: Request, d: Deps, raw: string): Promise<Res
   }
   const uid = rcUser(e);
   if (!uid) return json({ ignored: "app_user_id is not a Studyboard user id" });
+  const pack = bucksPack(e.product_id);
+  if (pack) return await bucksEvent(d, e, uid, pack, source);
   const exp = e.expiration_at_ms ? Number(e.expiration_at_ms) : null;
   const ext = String(e.app_user_id || "");
 

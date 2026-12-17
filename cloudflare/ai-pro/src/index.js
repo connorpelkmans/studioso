@@ -44,6 +44,7 @@ export class DayTotals extends DurableObject {
   add(kind, task, usage, cost, group, platform) { return this.t.add(kind, task, usage, cost, group, platform); }
   starter(kind, key, n, cost) { return this.t.starter(kind, key, n, cost); }
   tally(group, field, platform) { return this.t.tally(group, field, platform); }
+  apple(group, platform, task, engine, saved) { return this.t.apple(group, platform, task, engine, saved); }
   mark(group, h, platform) { return this.seenSet.mark(group, h, platform); }
   read() { return this.t.read(); }
   // The day's Workers AI ledger (and, by other names, the free first deck's per-device and per-network limits): see first-deck.js

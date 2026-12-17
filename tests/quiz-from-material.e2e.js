@@ -24,7 +24,7 @@ const SEED = {v: 2, updated: 1, courses: [{id: "c1", name: "Biology", code: "BIO
   await page.click("#arSave"); await page.waitForTimeout(400);
   const st = await page.evaluate(() => { const ds = Object.values(__sbSync.state.decks); const h = ds.find(d => d.quizOnly); return {n: ds.length, h: h && {name: h.name, cards: h.cards.length, q: h.aiQuizzes.length, course: h.courseId}}; });
   ok(st.h && st.h.cards === 0 && st.h.q === 1 && st.h.name === "Lecture 5 Quiz" && st.h.course === "c1", "the quiz is saved on its own, in the course");
-  ok(await page.evaluate(() => __sbSync.ui.rvView === "quizzes" && /Lecture 5 Quiz/.test(document.querySelector("#view .qz-grid").textContent) && /from Lecture 5\b/.test(document.querySelector("#view .qz-grid").textContent)), "it shows in Quizzes, from the slides it came from");
+  ok(await page.evaluate(() => __sbSync.ui.rvView === "quizzes" && /Lecture 5 Quiz/.test(document.querySelector("#view .qz-grid").textContent) && /[Ff]rom Lecture 5\b/.test(document.querySelector("#view .qz-grid").textContent)), "it shows in Quizzes, from the slides it came from");
   await page.evaluate(() => { __sbSync.ui.rvView = "cards"; __sbSync.ui.deckId = null; __sbSync.render(); }); await page.waitForTimeout(200);
   ok(await page.evaluate(() => document.querySelectorAll("#view .rv-deck").length === 1 && !/Lecture 5 Quiz/.test(document.querySelector("#view .deck-grid").textContent)), "it never shows up as an empty deck in Flashcards");
   await page.evaluate(() => { __sbSync.ui.rvView = "quizzes"; __sbSync.render(); }); await page.waitForTimeout(200);

@@ -181,6 +181,11 @@ if it's missing. No entitlement, capability or Info.plist key is needed for the 
   Apple gives each person a daily allowance (bigger with iCloud+); when it's used up, the phone's model answers, cut to fit. **Before
   turning it on**, change the texts that say nothing leaves the device (AI Features, the privacy policy): the cloud model sends the
   request to Apple's Private Cloud Compute (Apple says nothing is kept or readable, Apple included). Never used for Ask Studyboard.
+* **Studyboard AI (paid Pro and Starter AI) on Apple's models, `src/js/01-ai-apple.js`, off by default.** With the same entitlement and
+  Info.plist key, Studyboard AI's everyday jobs (chat, summaries, cards, quizzes, plans) go to Apple's cloud model and light jobs to
+  the model on the phone, charged to the student's allowance at what Claude would have cost; marking, solving, long documents,
+  pictures and web searches stay on Claude. Switches: `app_flags` `apple_pro` and `apple_starter`. How it works and how to turn it
+  on: cloudflare/ai-pro/README.md, "Apple's models".
 * **Not on device:** YouTube videos (paste the transcript instead) need Studyboard AI or a key, and say so.
 * **Web pages (Cards From a Link):** `readPage` opens the page in an invisible WKWebView on the phone (a private data store, nothing
   kept, 15 seconds at most), lets its scripts run, and returns the HTML; the app extracts its text (`src/js/01-page-text.js`). If it
@@ -393,6 +398,15 @@ What the page does with the answer: it shows progress ("Restoring your purchases
 `native-bridge.js` section 6 is a minimal working example of the native side with `@revenuecat/purchases-capacitor` (set `RC_KEYS.ios` to the `appl_...` public key and `RC_KEYS.android` to the `goog_...` key, an offering with monthly and annual packages, and an entitlement named `pro`). The key is picked by `Capacitor.getPlatform()`. **`window.StudyboardNative.purchasesAvailable`** is `false` when the plugin is missing or the key for this platform is still a placeholder: then the bridge does not claim `plan-checkout` / `plan-restore` (the page shows "isn't available in this build"), and the page should hide the Buy buttons. Manage opens RevenueCat's `managementURL`, else the App Store / Google Play subscriptions page. Restore Purchases is reachable from: the Pro sheet, Settings (the "Restore Purchases" row under Studyboard Pro), and every paywall prompt (they all open the Pro sheet).
 
 **Prices in the person's currency.** Once purchases are set up the bridge reads the current offering and sets `window.StudyboardNative.storePrices = {monthly, quarterly, yearly, currency, amounts}` from each package's `product.priceString` (already in the App Store / Google Play currency, e.g. `"£4.99"`, `"€5,49"`, `"¥800"`), then fires `studyboard:store-prices`. The Pro sheet shows those instead of its US dollar defaults, and redraws if it's open. It asks again whenever the app comes back to the front.
+
+**Studyboard Bucks (consumables, outside the US).** On iOS with purchases set up, the bridge also sets `window.StudyboardNative.bucks`:
+
+| Call | Answers | Meaning |
+| --- | --- | --- |
+| `bucks.prices(["credits_100", ...])` | `{credits_100: "€1,49", ...}` | Each pack's App Store price string (`RC.getProducts`, type `NON_SUBSCRIPTION`, ids `studyboard_<pack>`). |
+| `bucks.buy(pack, userId)` | `{status: "success" / "cancelled" / "error", message?}` | Logs RevenueCat in as `userId`, then `RC.purchaseStoreProduct` for `studyboard_<pack>`. |
+
+The page (97-credits.js) uses it only when `PLAN.storeRoute()` is true, so the US storefront (where `externalPurchase` is true) keeps the website's Stripe checkout. A success never adds Bucks by itself: the page waits for the balance from the server, which RevenueCat's webhook fills (`billing-webhook`, `studyboard_credits_store_order`). See "Bucks in the App Store" in CREDITS-GUIDE.md.
 
 * Reader-app style links to an outside payment page are only allowed under Apple's external-purchase entitlement rules for your storefront; leave them out unless you apply for that entitlement.
 

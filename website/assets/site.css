@@ -125,7 +125,7 @@ footer.site a:hover{color:var(--accent)}
 .hero{padding-block:clamp(14px,1.4vw,18px) clamp(40px,6vw,72px)}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.3fr);gap:clamp(32px,5vw,64px);align-items:center}
 @media (max-width:920px){.hero .wrap{grid-template-columns:1fr}}
-.hero h1{font-size:clamp(2.3rem,5.4vw,3.9rem);line-height:1.04;letter-spacing:-.025em;margin:14px 0 0}
+.hero h1{font-size:clamp(2.1rem,3.4vw,3rem);line-height:1.06;letter-spacing:-.025em;margin:14px 0 0}
 .hl{background:linear-gradient(transparent 58%,var(--mark) 58%,var(--mark) 90%,transparent 90%);padding-inline:.06em;margin-inline:-.06em}
 .lede{font-size:clamp(1.05rem,1.6vw,1.2rem);color:var(--muted);max-width:34em;margin-top:18px}
 

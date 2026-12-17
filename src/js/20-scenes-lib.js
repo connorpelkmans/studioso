@@ -13748,6 +13748,7 @@ SCENES.brazil = function (W, H, dk, rnd) {
 };
 // end of scenes_brazil.js
 
+
 // ---- lib_tail.js
 var UIC = {
   balloons: {L: ['#2F6E9E', '#1E4A73', 'rgba(255,255,255,0.84)', '#1B2B3A', '#566878', '#B8483A', '#B8483A', '#C9692E', '#FFFFFF'], D: ['#2A2556', '#16132F', 'rgba(26,22,50,0.78)', '#F3EEFA', '#B5ABCB', '#F2A25C', '#F2A25C', '#F7C27A', '#1D1733']},
@@ -24787,6 +24788,7 @@ ENGINES.brazil = function (A, v, dk) {
 };
 UIC.brazil = {L: ['#1E8A5A', '#11603E', 'rgba(255,253,246,0.86)', '#163026', '#4C6A5C', '#13804E', '#13804E', '#E8A21E', '#FFFFFF'], D: ['#1E2C5E', '#0C1838', 'rgba(16,24,58,0.8)', '#F2F2FA', '#B4B8D6', '#FFD24A', '#FFD24A', '#7FE0A0', '#0C1838']};
 // end of engines_brazil.js
+
 
 function setAnim(a) { ANIM = a; }
 // buildScene at any size

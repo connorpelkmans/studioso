@@ -311,9 +311,12 @@ public class StudyboardSoundsPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerD
         if let d = v as? Double { return d }
         return nil
     }
-    // the app's sound: plays on silent, mixed with other apps' sound (set again each time: the page's own audio can change it)
+    // the app's sound: plays on silent, mixed with other apps' sound (set again each time: the page's own audio can change it).
+    // Not while the microphone is recording (Record This Class, a presentation): the page has the session in playAndRecord,
+    // and moving it to playback takes the microphone away mid-recording. The sound then plays in the recording's session.
     private func takeSound() {
         let s = AVAudioSession.sharedInstance()
+        if s.category == .playAndRecord || s.category == .record { return }
         if s.category != .playback || !s.categoryOptions.contains(.mixWithOthers) {
             try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
         }

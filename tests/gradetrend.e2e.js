@@ -11,20 +11,21 @@ const server = http.createServer((req, res) => {
 });
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 const T = (id, title, course, due, w, mark, extra) => Object.assign({id, title, courseId: course, type: "Assignment", due, start: due, status: mark ? "done" : "todo", priority: "med", weight: w, created: 1000 + Number(id.replace(/\D/g, "")), mark: mark ? {got: mark, outOf: 100} : undefined}, extra || {});
+const day = k => { const d = new Date(); d.setDate(d.getDate() + k); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const SEED = () => ({v: 2, updated: 1, settings: {}, courses: [
   {id: "c1", name: "Marine Biology", code: "BIO210", color: "#3B6FE0", grading: {goal: 80}},
   {id: "c2", name: "Statistics", code: "STA101", color: "#1E9E74"},
   {id: "c3", name: "Art History", code: "ART100", color: "#C79A12"}], tasks: [
   T("1", "Quiz 1", "c1", "2026-09-01", 10, 70), T("2", "Lab report", "c1", "2026-09-10", 20, 78),
   T("3", "Midterm", "c1", "2026-09-20", 30, 84, {cv: {key: "cv|c1|midterm", ou: "1"}, mark: {got: 84, outOf: 100, src: "cv"}}), T("4", "Quiz 2", "c1", "2026-09-27", 10, 90),
-  T("5", "Final", "c1", "2026-12-15", 30, null),
-  T("6", "Assignment 1", "c2", "2026-09-05", 25, 88), T("7", "Assignment 2", "c2", "2026-12-05", 25, null),
-  T("8", "Essay", "c3", "2026-12-01", null, null)].filter(Boolean)});
+  T("5", "Final", "c1", day(30), 30, null),
+  T("6", "Assignment 1", "c2", "2026-09-05", 25, 88), T("7", "Assignment 2", "c2", day(20), 25, null),
+  T("8", "Essay", "c3", day(15), null, null)].filter(Boolean)});
 (async () => {
   await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/";
   const browser = await chromium.launch({executablePath});
   const mkCtx = async (o = {}) => {
-    const ctx = await browser.newContext({viewport: {width: o.w || 390, height: o.h || 844}});
+    const ctx = await browser.newContext({viewport: {width: o.w || 390, height: o.h || 844}}); await ctx.route(/\.supabase\.co\//, r => r.fulfill({status: 200, contentType: "application/json", body: "[]"}));
     await ctx.addInitScript(([seed, stubGroups, backedUp]) => {
       try {
         if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done"); if (backedUp) localStorage.setItem("studioso:lastExport", String(Date.now())); }
@@ -213,7 +214,7 @@ const SEED = () => ({v: 2, updated: 1, settings: {}, courses: [
       await noOverflow(page, nm); noErr(page, nm); await ctx.close();
     }
     {
-      const ctx = await browser.newContext({viewport: {width: 390, height: 780}, reducedMotion: "reduce"});
+      const ctx = await browser.newContext({viewport: {width: 390, height: 780}, reducedMotion: "reduce"}); await ctx.route(/\.supabase\.co\//, r => r.fulfill({status: 200, contentType: "application/json", body: "[]"}));
       await ctx.addInitScript(seed => { try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studyboard:textsize", "xl"); } } catch (e) {} }, SEED());
       const page = await open(ctx);
       await page.evaluate(() => { document.documentElement.dataset.ts = "xl"; }); await page.waitForTimeout(300);
