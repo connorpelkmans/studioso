@@ -97,7 +97,7 @@
         eyes: {lx: 52.5, rx: 67.5, y: 55, r: 4.4, style: "sparkle", color: "#3A2A1A"},
         mouth: {x: 60, y: 63.5, w: 2.8, color: "#3A2A1A"},
         cheeks: {lx: 46, rx: 74, y: 62, w: 3.6, h: 2.3, color: "#FF9A8A"},
-        anchors: {top: [60, 24.5, 0.95, 0], neck: [60, 85, 0.95, 0, 38, 31], chest: [70, 90.5, 0.55], back: [34, 60, 0.8], hands: [60, 88, 0.8]},
+        anchors: {top: [60, 24.5, 0.95, 0], neck: [60, 85, 0.95, 0, 25, 31], chest: [70, 90.5, 0.55], back: [34, 60, 0.8], hands: [60, 88, 0.8]},
         lines: {
           tap: ["And the spotlight goes to... you!", "Shining my brightest beam on you!", "You're glowing today, I can tell!", "Center stage suits you!", "Hard work looks brilliant under the lights!", "I see a star in the making!", "Ready for your close-up?"],
           pet: ["Ooh, I'm all warmed up now!", "Hehe! My lens is blushing!"],
@@ -138,7 +138,7 @@
         eyes: {lx: 52, rx: 68, y: 72, r: 4.8, style: "sparkle", color: "#3A2010"},
         mouth: {x: 60, y: 81, w: 3, color: "#3A2010"},
         cheeks: {lx: 45, rx: 75, y: 79.5, w: 4, h: 2.5, color: "#FF8F8F"},
-        anchors: {top: [60, 9.5, 0.85, 0], neck: [60, 90, 1, 0, 51, 62], chest: [70, 96, 0.6], back: [80, 80, 0.8], hands: [60, 90, 0.82]},
+        anchors: {top: [60, 9.5, 0.85, 0], neck: [60, 90, 1, 0, 45, 62], chest: [70, 96, 0.6], back: [80, 80, 0.8], hands: [60, 90, 0.82]},
         lines: {
           tap: ["Whisk whisk! Hi there, chef!", "You're whipping through this!", "Light and fluffy, like your progress!", "A little spin makes everything better!", "Stiff peaks of brilliance! Look at you!", "Mixing up something wonderful today!", "Whirr! I'm so happy you're here!"],
           pet: ["Wheee! You made me spin!", "Hehe! My wires are all tingly!"],
@@ -203,7 +203,7 @@
         eyes: {lx: 50, rx: 70, y: 64, r: 5, style: "sparkle", color: "#1E3A1A"},
         mouth: {x: 60, y: 73.5, w: 3, color: "#1E3A1A"},
         cheeks: {lx: 41.5, rx: 78.5, y: 72, w: 4.4, h: 2.7, color: "#FF9A9A"},
-        anchors: {top: [60, 38, 0.9, 0], neck: [60, 83.5, 1.1, 0, 65, 55], chest: [72, 89.5, 0.6], back: [88, 64, 0.8], hands: [60, 84, 0.85]},
+        anchors: {top: [60, 38, 0.9, 0], neck: [60, 83.5, 1.1, 0, 54, 55], chest: [72, 89.5, 0.6], back: [88, 64, 0.8], hands: [60, 84, 0.85]},
         lines: {
           tap: ["Fresh hello from your favorite herb!", "You're growing so well today!", "A little sunshine, a little water, a lot of you!", "Smells like success in here!", "You add flavor to everything!", "Leafing through your notes? Love it!", "Sprouting with pride over here!"],
           pet: ["Hehe! You made me extra fragrant!", "Aww, my leaves are all perky now!"],
