@@ -60,12 +60,30 @@ const RPLAY = (() => {
       if (!(i >= 0 && i <= len && okMs(t)) || i <= li || t < lt) return; out.push([i, t]); li = i; lt = t; });
     return out;
   }
+  // Anchors closer in time than anyone can speak their text (live captions from before each part kept its own time were all
+  // stamped when a minute-long result ended: a whole minute of talk at one moment) are spread back at a speaking pace from the
+  // anchor after them, never before the anchor before them. Anchors at a believable pace are left as they are.
+  const PACE = {fast: 25, talk: 15, slow: 6};
+  function paced(A){
+    const orig = A.map(x => x[1]);
+    for (let k = A.length - 1; k > 0; k--) {
+      const di = A[k][0] - A[k - 1][0];
+      if ((orig[k] - orig[k - 1]) * PACE.fast / 1000 >= di) continue;
+      A[k - 1] = [A[k - 1][0], Math.max(0, Math.min(orig[k - 1], Math.round(A[k][1] - di / PACE.talk * 1000)))];
+    }
+    for (let k = 1; k < A.length; k++) if (A[k][1] < A[k - 1][1]) A[k] = [A[k][0], A[k - 1][1]];
+    return A;
+  }
   // A function from a character position in the transcript to its time in the recording (ms)
   function mapper(at, len, dur){
-    const A = cleanAt(at, len);
+    const A = cleanAt(at, len), real = A.length >= 3 && A[A.length - 1][1] / A.length < 30000;
     if (!A.length || A[0][0] > 0) A.unshift([0, 0]);
+    paced(A);
     const D = okMs(dur) ? Number(dur) : 0, end = A[A.length - 1];
-    if (D > end[1] && len > end[0]) A.push([len, D]);
+    // with captions timed every few seconds, the text after the last anchor is one caption: it runs at most at a slow speaking
+    // pace, not to the end of the recording (live captions that stopped early would otherwise stretch their last line over the
+    // rest of the class). An AI transcript timed once a part runs to the end, as its part does.
+    if (D > end[1] && len > end[0]) A.push([len, real ? Math.min(D, end[1] + Math.max(30000, (len - end[0]) / PACE.slow * 1000)) : D]);
     return i => {
       if (i <= 0) return A[0][1];
       let lo = 0, hi = A.length - 1;
@@ -89,7 +107,17 @@ const RPLAY = (() => {
     while ((m = re.exec(T))) {
       const s = m[0].trim(); if (!s || MARK.test(s) || /^\[part \d+ couldn/i.test(s)) continue;
       const k = toks(s); if (!k.length) continue;
-      out.push({i: m.index, t: map(m.index), s, k});
+      // live captions have no full stops: a long run of words is cut into parts of about 12, each at its own time (its
+      // place in the text, between the caption pieces' times), so no part spans a minute of the lecture
+      const ws = s.split(/\s+/);
+      if (ws.length <= 24) { out.push({i: m.index, t: map(m.index), s, k}); continue; }
+      const lead = m[0].length - m[0].trimStart().length; let off = 0;
+      for (let a = 0; a < ws.length; a += 12) {
+        const part = ws.slice(a, a + 12 + (ws.length - a - 12 < 6 ? 6 : 0)).join(" "), at = s.indexOf(part.split(" ")[0], off);
+        if (ws.length - a - 12 < 6) a = ws.length;
+        const pos = m.index + lead + Math.max(0, at); off = Math.max(off, at + 1);
+        const pk = toks(part); if (pk.length) out.push({i: pos, t: map(pos), s: part, k: pk});
+      }
     }
     return out;
   }
@@ -389,8 +417,14 @@ const RPLAY = (() => {
     const seen = new Set(order.map(x => x.i)), est = [];
     const carve = (x, lo, hi, atStart) => {
       const miss = []; for (let i = lo; i < hi; i++) if (!seen.has(i)) miss.push(i);
-      const len = x.b - x.a, share = miss.length ? Math.min(45000, len * 0.4 / miss.length) : 0;
-      if (!miss.length || share < 3000) return;
+      if (!miss.length) return;
+      // a slide set by hand starts where it was set: the slides before it share the time before that, not its own
+      if (atStart && pins[x.i] != null) {
+        const share = Math.min(45000, x.a / miss.length); if (share < 1000) return;
+        let t = x.a - share * miss.length; miss.forEach(i => { est.push({i, a: t, b: t + share, peak: 0, est: true}); seen.add(i); t += share; }); return;
+      }
+      const len = x.b - x.a, share = Math.min(45000, len * 0.4 / miss.length);
+      if (share < 3000) return;
       let t = atStart ? x.a : x.b - share * miss.length;
       if (atStart) x.a += share * miss.length; else x.b = t;
       miss.forEach(i => { est.push({i, a: t, b: t + share, peak: 0, est: true}); seen.add(i); t += share; });
@@ -437,12 +471,80 @@ const RPLAY = (() => {
     order.forEach(x => { const sl = slides[x.i]; sl.spans.push([Math.round(x.a), Math.round(x.b)]); if (sl.t == null) sl.t = Math.round(x.a); sl.conf = 1; sl.how = "shown"; });
     return {slides, order: order.map(x => ({i: x.i, a: Math.round(x.a), b: Math.round(x.b)}))};
   }
+  /* Pages turned while following along (the slides open in the reader while recording, on the slides or not) are exact while the
+     student follows: inside those stretches (win: [[from ms, to ms], ...]) the slides come from the turns, each turn moved back to
+     where its slide's words start when that is just before it (students turn a few seconds after the lecturer); outside them
+     (before the slides were opened, after they were closed, or a stretch they weren't open) the slides come from the words, as
+     with no turns. words: slideSpans' answer (with the turned slides' times as pins), shown: turnSpans'. Old lectures kept turns
+     but not when the slides were open: then the stretch is from the first turn to the last, and on until the words put the
+     lecture on a later slide (at most 3 minutes) */
+  function followWins(turns, words, dur){
+    let ok = (Array.isArray(turns) ? turns : []).filter(x => Array.isArray(x) && okMs(x[0])).sort((a, b) => a[0] - b[0]);
+    // (the page a file opened on, left within 15 seconds for the one being talked about, wasn't followed)
+    if (ok.length > 1 && ok[1][0] - ok[0][0] < 15000) ok = ok.slice(1);
+    // a look at a page or two isn't following along
+    if (ok.length < 3 || new Set(ok.map(x => x[1])).size < 2) return [];
+    const a = ok[0][0], last = ok[ok.length - 1], cap = Math.min(Number(dur) || Infinity, last[0] + 180000);
+    const nx = ((words && words.order) || []).find(x => x.a > last[0] + 3000 && x.i > last[1]);
+    return [[a, Math.max(last[0] + 1000, Math.min(cap, nx ? nx.a : cap))]];
+  }
+  function mixSpans(words, shown, win, n, dur){
+    dur = Math.max(Number(dur) || 0, 1);
+    const W = (Array.isArray(win) ? win : []).filter(w => Array.isArray(w) && okMs(w[0])).map(w => [Math.max(0, w[0]), Math.min(dur, okMs(w[1]) ? w[1] : dur)]).filter(w => w[1] > w[0]).sort((a, b) => a[0] - b[0]);
+    const wins = []; W.forEach(w => { const l = wins[wins.length - 1]; if (l && w[0] <= l[1] + 1000) l[1] = Math.max(l[1], w[1]); else wins.push(w.slice()); });
+    if (!wins.length) return words;
+    // Students turn a few seconds after the lecturer: each turn is moved back to where the words put its slide's start when that's
+    // up to 30 seconds before (and after the turn before it); the others back by the usual delay of those that matched
+    const ws = {}; ((words && words.order) || []).forEach(x => { (ws[x.i] = ws[x.i] || []).push(x.a); });
+    const so = ((shown && shown.order) || []).map(x => Object.assign({}, x)), lags = [];
+    so.forEach((x, k) => { const prev = k ? so[k - 1].a + 3000 : 0, c = (ws[x.i] || []).filter(t => t <= x.a + 5000 && t >= x.a - 30000 && t > prev).sort((p, q) => Math.abs(x.a - 8000 - p) - Math.abs(x.a - 8000 - q))[0];
+      if (c != null) { lags.push(x.a - c); x.snap = c; } });
+    const lag = lags.length >= 3 ? Math.max(0, Math.min(15000, lags.sort((a, b) => a - b)[lags.length >> 1])) : 6000;
+    so.forEach((x, k) => { const prev = k ? so[k - 1].a + 3000 : 0, to = x.snap != null ? x.snap : Math.max(prev, x.a - lag); if (k && to < x.a) so[k - 1].b = Math.min(so[k - 1].b, to); x.a = Math.max(prev, Math.min(x.a, to)); });
+    // a slide passed over (the student went from 4 to 6): where the words put it between the two turns, it's there
+    const wo0 = ((words && words.order) || []);
+    for (let k = so.length - 2; k >= 0; k--) { const p = so[k], q = so[k + 1]; if (q.i - p.i < 2) continue;
+      const mid = wo0.filter(x => x.i > p.i && x.i < q.i && x.a > p.a + 3000 && x.a < q.a - 3000).sort((a, b) => a.a - b.a);
+      const add = []; mid.forEach(x => { if (!add.length || x.i > add[add.length - 1].i) add.push({i: x.i, a: x.a, b: q.a}); });
+      add.forEach((x, j) => { if (add[j + 1]) x.b = add[j + 1].a; });
+      if (add.length) { p.b = add[0].a; so.splice(k + 1, 0, ...add); } }
+    const clip = (list, inside) => { const out = [];
+      list.forEach(x => { let segs = [[x.a, x.b]];
+        if (inside) segs = wins.map(w => [Math.max(x.a, w[0]), Math.min(x.b, w[1])]).filter(s => s[1] > s[0]);
+        else wins.forEach(w => { segs = segs.flatMap(s => s[1] <= w[0] || s[0] >= w[1] ? [s] : [[s[0], w[0]], [w[1], s[1]]].filter(z => z[1] > z[0])); });
+        segs.forEach(s => out.push({i: x.i, a: s[0], b: s[1], how: inside ? "shown" : ""})); });
+      return out; };
+    // inside a window before its first turn: the slide it was opened on (the first turn's) from the window's start
+    const firstIn = wins.map(w => { const f = so.find(x => x.b > w[0] && x.a < w[1]); return f && f.a > w[0] ? {i: f.i, a: w[0], b: f.a, how: "shown"} : null; }).filter(Boolean);
+    const wo = ((words && words.order) || []).map(x => Object.assign({}, x));
+    // the words' slides keep how each was found
+    const howW = i => (words.slides[i] || {}).how || "words";
+    const inside = clip(so, true).concat(firstIn).sort((p, q) => p.a - q.a);
+    // next to a stretch followed, the words don't go back before the slide the student was on (after it), or past the one they
+    // opened on (before it)
+    const atEdge = (t, end) => { const xs = inside.filter(x => end ? x.b <= t + 1 : x.a >= t - 1); return xs.length ? (end ? xs[xs.length - 1].i : xs[0].i) : null; };
+    const outside = clip(wo, false).map(x => {
+      // (only right beside it: further away the lecture may well have gone back)
+      const pw = wins.filter(w => w[1] <= x.a + 1 && x.a - w[1] < 60000).pop(), nw = wins.find(w => w[0] >= x.b - 1 && w[0] - x.b < 60000);
+      const lo = pw ? atEdge(pw[1], true) : null, hi = nw ? atEdge(nw[0], false) : null;
+      if (lo != null && x.i < lo) return Object.assign(x, {i: lo, how: "shown"});
+      if (hi != null && x.i > hi && (lo == null || hi >= lo)) return Object.assign(x, {i: hi, how: "shown"});
+      return Object.assign(x, {how: howW(x.i)}); });
+    const order = inside.concat(outside).filter(x => x.b - x.a >= 500).sort((p, q) => p.a - q.a);
+    const merged = []; order.forEach(x => { const l = merged[merged.length - 1]; if (l && l.i === x.i && x.a - l.b < 1500) { l.b = Math.max(l.b, x.b); if (x.how === "shown") l.how = "shown"; } else merged.push(x); });
+    const slides = Array.from({length: n}, () => ({spans: [], t: null, conf: 0, how: ""}));
+    merged.forEach(x => { const sl = slides[x.i]; if (!sl) return; sl.spans.push([Math.round(x.a), Math.round(x.b)]); if (sl.t == null) sl.t = Math.round(x.a);
+      const w = words.slides[x.i] || {}; if (x.how === "shown") { sl.how = "shown"; sl.conf = 1; } else if (sl.how !== "shown") { sl.how = w.how || "words"; sl.conf = Math.max(sl.conf, w.conf || 0); } });
+    // slides the words placed but that fall wholly inside a window the student skipped: still findable by their words
+    (words.slides || []).forEach((w, i) => { const sl = slides[i]; if (sl && sl.t == null && w && w.t != null && (w.how === "pin" || w.how === "ai")) { sl.spans = w.spans.slice(); sl.t = w.t; sl.how = w.how; sl.conf = w.how === "pin" ? 1 : 0.8; } });
+    return {slides, order: merged.map(x => ({i: x.i, a: Math.round(x.a), b: Math.round(x.b)})), wins};
+  }
   // Which slide is on at a moment (ms), from the order: the slide whose span holds it
   const slideAt = (order, ms) => { let hit = null; (order || []).forEach(x => { if (x.a <= ms && ms < x.b) hit = x; }); return hit; };
   const cleanPins = (o, max) => { const out = {}; if (!o || typeof o !== "object") return out; let n = 0;
     for (const k of Object.keys(o)) { if (n >= (max || 600)) break; if (/^[\w.:-]{1,24}$/.test(k) && okMs(o[k])) { out[k] = Math.round(Number(o[k])); n++; } } return out; };
 
-  return {toks, clock, parseClock, lineKey, anchorsFor, cleanAt, mapper, joinParts, units, index, align, refineTyped, noteSegs, timeLines, docBlocks, timeBlocks, pageSegs, cleanPins, THR, slideSpans, turnSpans, slideAt, SL};
+  return {toks, clock, parseClock, lineKey, anchorsFor, cleanAt, mapper, joinParts, units, index, align, refineTyped, noteSegs, timeLines, docBlocks, timeBlocks, pageSegs, cleanPins, THR, slideSpans, turnSpans, followWins, mixSpans, slideAt, SL};
 })();
 /*REPLAY-END*/
 var SBREPLAY = null;
@@ -451,7 +553,12 @@ var SBREPLAY = null;
   const locked = () => { try { return !!(P() && P().locked()); } catch (e) { return false; } };
   // Lecture Replay and the slides with a lecture are part of Capture This Class: Pro, or a lecture made with one of the free plan's
   // free captures (lec.taste), which keeps all of it, as the rest of its class chain does
-  const lockedFor = f => locked() && !(f && f.lec && f.lec.taste);
+  // A class a friend sent (lec.from) plays its slide sync on the free plan too: the times came with it, worked out on their side,
+  // so following along costs nothing and doesn't use up a free capture. Changing the times (Fix Times, Set This Slide Here) is
+  // the part that stays Pro, as it is for the student's own lectures.
+  const lockedFor = f => locked() && !(f && f.lec && (f.lec.taste || f.lec.from));
+  const fixLocked = f => locked() && !(f && f.lec && f.lec.taste);
+  const FIX_WHY = "Setting slide times yourself is part of Studyboard Pro. This class came with its times from your friend, so it plays along with the slides as it is.";
   const SLIDES_WHY = "Lecture Replay and slides with the lecture are part of Capture This Class: turn a slide and hear what was said about it. Pro captures every class.";
   const proWhy = why => { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(why); };
   const SV = (p, s) => `<svg viewBox="0 0 24 24" width="${s || 18}" height="${s || 18}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${p}</svg>`;
@@ -642,6 +749,8 @@ var SBREPLAY = null;
   // in the transcript (RPLAY.slideSpans), with the times set by hand kept. Kept per lecture and file while nothing changes.
   const SMC = new Map();
   const turnsOf = (f, id) => { const T = f && f.lec && f.lec.turns && f.lec.turns[id]; return Array.isArray(T) ? T : []; };
+  // when the slides were open in the reader while recording (lec.follow[file id]: [[from ms, to ms], ...])
+  const followOf = (f, id) => { const T = f && f.lec && f.lec.follow && f.lec.follow[id]; return Array.isArray(T) ? T.filter(w => Array.isArray(w) && Number.isFinite(w[0])).slice(0, 200) : []; };
   async function slideMap(f, x, nPages){
     let text = ""; try { text = window.SBFILETEXT ? await SBFILETEXT(x.id, 400000) : ""; } catch (e) {}
     const pg = R.pageSegs(text), num = p => Number(String(p.key).slice(1)) || 1;
@@ -653,20 +762,31 @@ var SBREPLAY = null;
     // where Studyboard AI Pro placed the slides the word match was unsure of (kept with the lecture; times set by hand win)
     const AIs = aiSlidesOf(f, x.id, X, text), aiAt = {};
     if (AIs) Object.keys(AIs.at).forEach(i => { if (Number(i) < n && pinAt[i] == null) aiAt[i] = AIs.at[i]; });
-    const key = [X ? X.key : "", text.length, n, JSON.stringify(pinAt), JSON.stringify(aiAt), turns.length, dur].join("|"), ck = f.id + "|" + x.id, had = SMC.get(ck);
+    const key = [X ? X.key : "", text.length, n, JSON.stringify(pinAt), JSON.stringify(aiAt), turns.length, JSON.stringify(followOf(f, x.id)), dur].join("|"), ck = f.id + "|" + x.id, had = SMC.get(ck);
     if (had && had.key === key) return had.map;
     let m;
     if (turns.length) {
-      m = R.turnSpans(turns, n, dur);
+      // the pages turned while the slides were open, and the words for the rest of the lecture (see RPLAY.mixSpans)
+      const shown = R.turnSpans(turns, n, dur), W = X && texts.some(t => t.trim()), tp = {};
+      shown.order.forEach(o => { if (tp[o.i] == null) tp[o.i] = o.a; });
+      // (the words alone, with the times set by hand and placed by AI: a turn is a student's, a few seconds late, so not a pin)
+      const words = R.slideSpans(W ? X.IX : R.index([]), texts, {dur, pins: W ? Object.assign({}, aiAt, pinAt) : Object.assign({}, aiAt, tp, pinAt)});
+      if (!W) Object.keys(tp).forEach(i => { const sl = words.slides[i]; if (sl && pinAt[i] == null && aiAt[i] == null && sl.how === "pin") { sl.how = "shown"; sl.conf = 1; } });
+      Object.keys(aiAt).forEach(i => { const sl = words.slides[i]; if (sl && tp[i] == null && sl.how === "pin") { sl.how = "ai"; sl.conf = 0.8; } });
+      // (with no words to match, the pages turned are all there is)
+      const win = followOf(f, x.id).length ? followOf(f, x.id) : R.followWins(turns, words, dur);
+      m = W ? R.mixSpans(words, shown, win, n, dur) : shown;
       // a time set by hand wins over the record of the pages shown
       Object.keys(pinAt).forEach(i => { m.slides[i] = {spans: [[pinAt[i], pinAt[i]]], t: pinAt[i], conf: 1, how: "pin"}; });
-      m.how = "shown";
+      m.how = W ? "shown+words" : "shown";
     } else {
       // (no words on the slides to match, say a scanned deck: only the times set by hand)
       const W = X && texts.some(t => t.trim());
       m = R.slideSpans(W ? X.IX : R.index([]), texts, {dur, pins: Object.assign({}, aiAt, pinAt)}); m.how = W ? "words" : "pins";
       Object.keys(aiAt).forEach(i => { const sl = m.slides[i]; if (sl && sl.how === "pin") { sl.how = "ai"; sl.conf = 0.8; } });
     }
+    // where the transcript stops (live captions that stopped part way): slides after it can't be found by their words
+    const us = X ? X.IX.us : []; m.trEnd = us.length ? us[us.length - 1].t : 0; m.dur = dur;
     m.n = n; m.texts = texts; m.labels = labels; m.words = texts.some(t => t.trim()); m.aiKey = aiKeyOf(X, text); m.aiDone = !!AIs;
     SMC.set(ck, {key, map: m});
     return m;
@@ -680,7 +800,7 @@ var SBREPLAY = null;
     const at = {}; Object.keys(a.at || {}).forEach(i => { const v = Number(a.at[i]); if (/^\d{1,4}$/.test(i) && Number.isFinite(v) && v >= 0) at[i] = v; }); return {at};
   }
   const AIRUN = new Set();
-  const unsureOf = m => m.how !== "words" ? [] : m.slides.map((sl, i) => i).filter(i => m.texts[i].trim().length >= 12 && m.slides[i].how !== "pin" && (m.slides[i].how === "est" || m.slides[i].conf < 0.5));
+  const unsureOf = m => !/words/.test(m.how || "") ? [] : m.slides.map((sl, i) => i).filter(i => m.texts[i].trim().length >= 12 && m.slides[i].how !== "pin" && m.slides[i].how !== "shown" && (m.slides[i].how === "est" || m.slides[i].conf < 0.5));
   async function aiRefine(f, x, m){
     const X = canTime(f) ? timeline(f) : null;
     // (tests stand in for Studyboard AI Pro with window.__sbReplayAi)
@@ -692,12 +812,18 @@ var SBREPLAY = null;
     // for each unsure slide: from the start of the sure slide before it to the end of the sure slide after it
     const uAt = ms => { let u = 0; while (u + 1 < us.length && us[u + 1].t <= ms) u++; return u; };
     const keep = new Set();
+    // a short stretch is sent whole; in a long one, the sentences around each unsure slide's current guess and either end of it
+    // (a run of unsure slides between the same two sure ones shares one stretch, so it must not be cut to its first sentences)
+    const lim = {};
     want.slice(0, 30).forEach(i => {
       const pv = sure.filter(j => j < i).pop(), nx = sure.find(j => j > i);
       const a = pv != null ? uAt(m.slides[pv].t) : 0, b = nx != null ? uAt((m.slides[nx].spans[0] || [0, 0])[1] || m.slides[nx].t) : us.length - 1;
-      for (let u = a; u <= Math.min(b, a + 80); u++) keep.add(u);
+      lim[i] = [a, Math.max(a, b)];
+      if (b - a <= 120) { for (let u = a; u <= b; u++) keep.add(u); return; }
+      const g = m.slides[i].t != null ? uAt(m.slides[i].t) : a;
+      [[a, a + 12], [g - 30, g + 30], [b - 12, b]].forEach(([p, q]) => { for (let u = Math.max(a, p); u <= Math.min(b, q); u++) keep.add(u); });
     });
-    const lines = [...keep].sort((p, q) => p - q).slice(0, 320);
+    const lines = [...keep].sort((p, q) => p - q).slice(0, 600);
     let said = "", last = -2; lines.forEach(u => { if (u !== last + 1) said += "…\n"; said += `${u}. [${clock(us[u].t)}] ${us[u].s.slice(0, 300)}\n`; last = u; });
     const slidesTxt = want.slice(0, 30).map(i => `Slide ${i + 1}: ${m.texts[i].replace(/\s+/g, " ").trim().slice(0, 500)}`).join("\n");
     const ctx = sure.map(i => `Slide ${i + 1} starts at sentence ${uAt(m.slides[i].t)}`).join("; ");
@@ -709,7 +835,11 @@ var SBREPLAY = null;
         parts: [{text: `Slides to place:\n${slidesTxt}\n\nAlready placed: ${ctx || "none"}\n\nTranscript (numbered sentences, with times):\n${said}`}]});
     } catch (e) { console.warn("replay: AI slides", e && e.message); return false; }
     const got = r && r.data, list = got && Array.isArray(got.slides) ? got.slides : [];
-    const at = {}; list.forEach(o => { const i = Number(o && o.slide) - 1, u = o && o.sentence; if (want.includes(i) && Number.isInteger(u) && keep.has(u)) at[i] = Math.round(us[u].t); });
+    const at = {}; list.forEach(o => { const i = Number(o && o.slide) - 1, u = o && o.sentence; if (want.includes(i) && Number.isInteger(u) && keep.has(u) && lines.includes(u) && lim[i] && u >= lim[i][0] && u <= lim[i][1]) at[i] = Math.round(us[u].t); });
+    // answers must keep the slides in order among themselves (an outlier between two agreeing neighbours is dropped)
+    const ks = Object.keys(at).map(Number).sort((p, q) => p - q);
+    ks.forEach((i, k) => { const pv = ks[k - 1], nx = ks[k + 1];
+      if (pv != null && nx != null && at[pv] <= at[nx] && (at[i] < at[pv] || at[i] > at[nx])) delete at[i]; });
     const cur = state.files[f.id]; if (!cur) return false;
     const L = Object.assign({}, cur.lec || {}), all = Object.assign({}, L.aiSlides || {}); all[x.id] = {k: m.aiKey, at, on: Date.now()};
     Object.keys(all).sort((p, q) => (all[q].on || 0) - (all[p].on || 0)).slice(20).forEach(k => { delete all[k]; });
@@ -733,7 +863,9 @@ var SBREPLAY = null;
   // Under the Transcript and Summary buttons: the ★ marks, to play from each
   function mainHtml(f){
     if (!hasAudio(f)) return "";
-    const marks = ((f.lec && Array.isArray(f.lec.marks)) ? f.lec.marks : []).filter(t => Number.isFinite(Number(t)) && t >= 0).slice(0, 60);
+    // a mark with a kind (Exam Hint, Confusing, Assignment) is under Moments You Marked instead, with what was said
+    const kinded = new Set(((f.lec && Array.isArray(f.lec.mk)) ? f.lec.mk : []).map(m => Math.round(m.t)));
+    const marks = ((f.lec && Array.isArray(f.lec.marks)) ? f.lec.marks : []).filter(t => Number.isFinite(Number(t)) && t >= 0 && !kinded.has(Math.round(t))).slice(0, 60);
     const X = timeline(f);
     return `${marks.length ? `<div class="rp-marks" data-rp-f="${esc(f.id)}"><span class="mini">Your marks</span>${marks.map(t => `<button type="button" class="rp-chip" data-act="rp-at" data-id="${esc(f.id)}" data-t="${Math.round(t)}" data-rp-t="${Math.round(t)}" aria-label="Play from your mark at ${clock(t)}">★ ${clock(t)}</button>`).join("")}</div>` : ""}
       ${X && X.est && durOf(f) ? `<p class="mini rp-est">This lecture was saved before times were kept, so its times are estimated from the transcript's length.</p>` : ""}`;
@@ -745,6 +877,8 @@ var SBREPLAY = null;
   const chip = (fid, t, how, label) => t == null ? `<span class="rp-chip none" aria-hidden="true">–:––</span>`
     : `<button type="button" class="rp-chip${how === "pin" ? " pinned" : how === "est" ? " est" : ""}" data-act="rp-at" data-id="${esc(fid)}" data-t="${Math.round(t)}" aria-label="Play from ${how === "est" ? "about " : ""}${clock(t)}${label ? ": " + esc(label) : ""}"${how === "est" ? ` title="Estimated: nothing said matched this page"` : ""}>${how === "pin" ? IC.pin(12) : how === "est" ? "≈" : ""}${clock(t)}</button>`;
   // The transcript or summary with a time on each paragraph and point
+  // a summary's "Q: … A: …" line: question and answer each on a line of its own
+  const qaHtml = s => { const m = /^Q:\s*(.+?)\s+A:\s+(.+)$/.exec(String(s || "")); return m ? `<span class="lec-q"><b>Q</b> ${esc(m[1])}</span><span class="lec-a"><b>A</b> ${esc(m[2])}</span>` : esc(s); };
   function docHtml(f, doc, text){
     const X = canTime(f) ? timeline(f) : null, bl = R.docBlocks(text);
     if (!X || !hasAudio(f)) return null;
@@ -763,7 +897,7 @@ var SBREPLAY = null;
     const endUl = () => { if (ul) { h += "</ul>"; ul = false; } };
     bl.forEach((b, i) => {
       const t = times[i] && times[i].t, on = t != null ? ` data-rp-t="${Math.round(t)}"` : "";
-      if (b.k === "li") { if (!ul) { h += "<ul>"; ul = true; } h += `<li${on}>${t != null ? chip(f.id, t, "", "") + " " : ""}${esc(b.s)}</li>`; return; }
+      if (b.k === "li") { if (!ul) { h += "<ul>"; ul = true; } h += `<li${on}>${t != null ? chip(f.id, t, "", "") + " " : ""}${qaHtml(b.s)}</li>`; return; }
       endUl();
       if (b.k === "h") h += `<h4${on}>${esc(b.s)}</h4>`;
       else if (b.k === "mark") h += `<p class="lec-mk"${on}>${t != null ? chip(f.id, t, "", "your mark") : ""} <span>★ Marked</span></p>`;
@@ -805,7 +939,7 @@ var SBREPLAY = null;
       if (k === "file" && !r.none) return slideRow(f, x, r, i);
       return `<li class="rp-line${r.t == null ? " untimed" : ""}${k === "file" ? " page" : ""}"${r.t != null ? ` data-rp-t="${Math.round(r.t)}"` : ""}>${chip(fid, r.t, r.how, label.slice(0, 60))}<span class="rp-txt">${k === "file" ? `<b>${esc(r.label)}</b> ` : ""}${esc(k === "note" ? r.shown || r.s : r.s.replace(/\s+/g, " ").trim().slice(0, 220))}${also(fid, r)}</span></li>`;
     };
-    b.innerHTML = `${top}<div class="rp-ihead"><p class="mini">${esc(why)}</p>${k === "file" && !fix && pdfOf(x) ? `<button type="button" class="btn small primary" data-act="rp-show" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">${IC.play(14)}Slideshow</button>` : ""}<button type="button" class="btn small${fix ? " primary" : ""}" data-act="rp-fix" data-id="${esc(fid)}" data-k="${esc(k)}" data-a="${esc(id)}" aria-pressed="${fix}">${IC.pin(14)}${fix ? "Done Fixing" : "Fix Times"}</button></div>
+    b.innerHTML = `${top}<div class="rp-ihead"><p class="mini">${esc(why)}</p>${k === "file" && !fix && pdfOf(x) ? `<button type="button" class="btn small primary" data-act="rp-show" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">${IC.play(14)}Slideshow</button>` : ""}<button type="button" class="btn small${fix ? " primary" : ""}" data-act="rp-fix" data-id="${esc(fid)}" data-k="${esc(k)}" data-a="${esc(id)}" aria-pressed="${fix}">${IC.pin(14)}${fix ? "Done Fixing" : "Fix Times"}${fixLocked(f) ? ` <span class="pro-badge">PRO</span>` : ""}</button></div>
       ${fix ? `<p class="mini rp-fixhint">Play the recording to the moment you want, then tap a ${k === "note" ? "line" : "page"} to set it there.</p>` : ""}
       <ol class="rp-lines${k === "file" && !fix && rows[0] && !rows[0].none ? " rp-slides" : ""}" data-rp-f="${esc(fid)}">${rows.map(row).join("")}</ol>`;
     ft.innerHTML = `${k === "note" ? `<button type="button" class="btn" data-act="rp-open-note" data-id="${esc(id)}">Open Note</button>` : canRead(x) ? `<button type="button" class="btn" data-act="rp-annot" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">Open Slides</button>` : `<a class="btn" href="${esc(fileHref(x))}" ${typeof fileAttr === "function" ? fileAttr(x) : ""} target="_blank" rel="noopener noreferrer">Open File</a>`}<span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`;
@@ -906,15 +1040,22 @@ var SBREPLAY = null;
     return {board, z, x: 40 + (on.length % 4) * (NOTE_W() + 30), y: 40 + Math.floor(on.length / 4) * 260};
   }
   // The typed notes become a note filed with the lecture, each line keeping when it was written
-  function typedNote(REC, fid, cid){
+  // ln: the notes page written while recording (Take Notes, 99-lecture-notes.js): its title, and the page itself kept with the
+  // note (doc) to open again. Its paragraphs are the lines.
+  function typedNote(REC, fid, cid, ln){
     const lines = (Array.isArray(REC.typed) ? REC.typed : []).filter(l => l && typeof l.s === "string");
-    if (!lines.some(l => l.s.trim())) return null;
-    const title = `${REC.title || "Lecture"}: My Notes`, text = [title].concat(lines.map(l => l.s)).join("\n").slice(0, 8000);
+    if (!lines.some(l => l.s.trim()) && !(ln && ln.doc)) return null;
+    const title = (ln && String(ln.title || "").trim()) || `${REC.title || "Lecture"}: My Notes`, text = [title].concat(lines.map(l => l.s)).join("\n").slice(0, 8000);
     const segs = R.noteSegs(text), k = {};
     // segment line li is lines[li - 1] (the title is line 0)
     segs.forEach(s => { const l = lines[s.li - 1]; if (l && Number.isFinite(l.t)) k[s.key] = Math.round(l.t); });
     const pl = placeNote(cid);
-    return normNote({id: uid(), text, color: "blue", x: pl.x, y: pl.y, z: pl.z, rot: 0, courseId: cid || "", board: pl.board, created: Date.now(), rp: {f: fid, k}});
+    return normNote(Object.assign({id: uid(), text, color: "blue", x: pl.x, y: pl.y, z: pl.z, rot: 0, courseId: cid || "", board: pl.board, created: Date.now(), rp: {f: fid, k}}, ln && ln.doc ? {doc: String(ln.doc).slice(0, 300000)} : {}));
+  }
+  // a notes page written without a recording (Lecture Capture, Take Notes): a note like any other, that opens as its page
+  function pageNote(cid, S){
+    const title = String(S.title || "Notes").trim() || "Notes", text = [title].concat((S.lines || []).map(l => l.s)).join("\n").slice(0, 8000), pl = placeNote(cid);
+    return normNote({id: uid(), text, color: "blue", x: pl.x, y: pl.y, z: pl.z, rot: 0, courseId: cid || "", board: pl.board, created: Date.now(), doc: String(S.html || "").slice(0, 300000)});
   }
   // a recording that becomes a class's: its typed notes go with it
   hook("changed", changes => {
@@ -986,7 +1127,7 @@ var SBREPLAY = null;
   function status(){
     const b = document.getElementById("rpRBar"); if (!b) return;
     const st = b.querySelector(".rp-rb-st"), m = RB.map, n = pageNow(), sl = m && n ? m.slides[n - 1] : null;
-    const set = b.querySelector(".rp-rb-set"); if (set) set.hidden = !(PL.fid === RB.lid && PL.url);
+    const set = b.querySelector(".rp-rb-set"); if (set) set.hidden = !(PL.fid === RB.lid && PL.url) || fixLocked(state.files[RB.lid]);
     if (!st) return;
     let t = "";
     if (!m) t = "Matching the slides to the lecture…";
@@ -995,6 +1136,7 @@ var SBREPLAY = null;
     else if (!sl || !sl.spans.length) t = `Nothing in the lecture matched slide ${n}.`;
     else { const sp = sl.spans, x = sp[0];
       t = `Slide ${n}: ${sl.how === "est" ? "about " : ""}${clock(x[0])}–${clock(x[1])}${sl.how === "pin" ? " (set by you)" : sl.how === "est" ? " (estimated)" : sl.how === "ai" ? " (placed by Studyboard AI Pro)" : ""}${sp.length > 1 ? `, and again at ${sp.slice(1, 4).map(y => clock(y[0])).join(", ")}` : ""}`; }
+    if (m && m.how === "words" && sl && sl.how === "est" && m.trEnd && m.dur - m.trEnd > 45000) t += `. The transcript stops at ${clock(m.trEnd)}: in the lecture, More, Transcribe with AI covers the rest`;
     if (st.textContent !== t) st.textContent = t;
   }
   // the clip for a slide: its span holding the moment playing now, else its first
@@ -1176,7 +1318,7 @@ var SBREPLAY = null;
       case "rp-rb-follow": RB.follow = !RB.follow; el.setAttribute("aria-pressed", String(RB.follow));
         if (RB.follow) { RB.armed = true; PL.clipEnd = 0; if (PL.fid === RB.lid && playing(RB.lid)) rbTick(); else { const n = pageNow(); if (n) playSlide(n); } }
         return true;
-      case "rp-rb-set": rbSet(); return true;
+      case "rp-rb-set": if (fixLocked(state.files[RB.lid])) { proWhy(FIX_WHY); return true; } rbSet(); return true;
       case "rp-rb-pro": proWhy(SLIDES_WHY); return true;
       case "rp-show": { const r = rd(); slideshow(id, el.dataset.a, Number(el.dataset.p) || (r && r.fid === el.dataset.a ? r.cur : 1)); return true; }
       case "rp-ss-go": ssGo(SS.n + (Number(el.dataset.d) || 1)); return true;
@@ -1187,11 +1329,11 @@ var SBREPLAY = null;
       case "rp-annot": annotate(id, el.dataset.a, Number(el.dataset.p) || 1); return true;
       case "rp-rb-back": { const B = RB.back; if (!B || !window.SBLEC || !SBLEC.open) return true; RB.back = null; VIEW.fix = false; SBLEC.open(B.lid, () => drawItem(B.lid, "file", B.fid)); return true; }
       case "rp-item": VIEW.fix = false; if (!dlg.open || !dlg.querySelector(".lec-view")) { if (window.SBLEC && SBLEC.open) SBLEC.open(id, () => drawItem(id, el.dataset.k, el.dataset.a)); } else drawItem(id, el.dataset.k, el.dataset.a); return true;
-      case "rp-fix": VIEW.fix = !VIEW.fix; drawItem(id, el.dataset.k, el.dataset.a); return true;
-      case "rp-pin": {
+      case "rp-fix": if (fixLocked(state.files[id])) { proWhy(FIX_WHY); return true; } VIEW.fix = !VIEW.fix; drawItem(id, el.dataset.k, el.dataset.a); return true;
+      case "rp-pin": { if (fixLocked(state.files[id])) { proWhy(FIX_WHY); return true; }
         if (PL.fid !== id || !PL.url) { toast("Play the recording to the moment you want first."); toggle(id); return true; }
         setPin(id, el.dataset.a, el.dataset.key, nowOf(id) + 1000); drawItem(id, el.dataset.k, el.dataset.a); return true; }
-      case "rp-unpin": { const k = state.notes[el.dataset.a] ? "note" : "file"; setPin(id, el.dataset.a, el.dataset.key, null); drawItem(id, k, el.dataset.a); return true; }
+      case "rp-unpin": { if (fixLocked(state.files[id])) { proWhy(FIX_WHY); return true; } const k = state.notes[el.dataset.a] ? "note" : "file"; setPin(id, el.dataset.a, el.dataset.key, null); drawItem(id, k, el.dataset.a); return true; }
       case "rp-open-note": { if (!state.notes[id]) return true; if (dlg.open) dlg.close(); if (P() && P().openLink) P().openLink({kind: "note", id}, 0); else { ui.tab = "notes"; render(); } return true; }
     }
     return false;
@@ -1201,8 +1343,8 @@ var SBREPLAY = null;
 
   SBREPLAY = window.SBREPLAY = {
     anchors: (text, pieces, live) => { try { return R.anchorsFor(text, pieces, {live: !!live}); } catch (e) { return []; } },
-    typedNote, recNotesHtml, recNotesWire, trackLines, dockHtml, mainHtml, rowBtn, extraItems, docHtml, drawItem, cardHtml, hasAudio,
-    readerBar, readerPage, slideMap,
+    typedNote, pageNote, recNotesHtml, recNotesWire, trackLines, dockHtml, mainHtml, rowBtn, extraItems, docHtml, drawItem, cardHtml, hasAudio,
+    readerBar, readerPage, slideMap, cleanAt: R.cleanAt,
     prime: fid => { const f = state.files[fid]; if (hasAudio(f) && PL.fid !== fid && !PL.loading && !(PL.a && !PL.a.paused)) load(fid); },
     timeOf, seek, paint, stop: stopAll, state: () => ({fid: PL.fid, playing: playing(PL.fid), now: nowOf(PL.fid), clipEnd: PL.clipEnd})
   };
