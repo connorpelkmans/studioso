@@ -39,7 +39,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     });
     const page = await ctx.newPage(); const errs = []; page.on("pageerror", e => errs.push(e.message));
     await page.goto(base); await page.waitForFunction(() => window.SBLMS && SBLMS.brightspace && window.__sbRelog, null, {timeout: 40000});
-    await page.evaluate(() => { SBLMS.brightspace.save({mode: "api", host: "learn.example.edu", map: {"7": "c1"}, last: Date.now()}); });
+    await page.evaluate(() => { SBLMS.brightspace.save({mode: "api", auto: false, host: "learn.example.edu", map: {"7": "c1"}, last: Date.now()}); /* no automatic sync: a successful one clears the sign-in prompt this test checks */ });
     const pill = () => page.evaluate(() => { const e = document.querySelector("#lmsRelog"); if (!e) return null; const r = e.getBoundingClientRect(); return {t: e.textContent.replace(/\s+/g, " ").trim(), cx: r.left + r.width / 2, mid: parseFloat(getComputedStyle(document.getElementById("toast")).left), tb: parseFloat(getComputedStyle(document.getElementById("toast")).bottom), bottom: innerHeight - r.bottom, shown: getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden"}; });
     await page.evaluate(() => window.__sbRelog.keepAlive()); await page.waitForTimeout(200);
     ok(await page.evaluate(() => window.__pings.some(p => p[0] === "brightspace" && p[1] === "learn.example.edu")), "the check asks the desktop app about the connected school");

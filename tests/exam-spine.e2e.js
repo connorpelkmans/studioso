@@ -84,7 +84,7 @@ const graded = () => { const s = F.SEED(); s.courses[0].grading = {goal: 80}; s.
       const sent = JSON.stringify(ctx.aiCalls.filter(x => /practice exam questions/i.test(JSON.stringify(x))).slice(-1)[0] || {});
       ok(/v = u \+ at/.test(sent) && /Motion definitions/.test(sent) && !/Newton's second law/.test(sent), "it asks from the topic's own linked cards and note");
       await page.waitForTimeout(500); await page.screenshot({path: path.join(OUT, `qc-question-${W}.png`)});
-      await page.click('.qc-sheet [data-qc="opt"][data-k="0"]'); await page.waitForSelector(".qc-fb.ok");
+      await page.click('.qc-sheet [data-qc="opt"]:has-text("How fast velocity changes")'); await page.waitForSelector(".qc-fb.ok");
       ok(/Right\./.test(await page.textContent(".qc-fb")) && /From /.test(await page.textContent(".qc-fb")), "a right answer says so, with where it came from");
       await page.waitForTimeout(500); await page.screenshot({path: path.join(OUT, `qc-feedback-${W}.png`)});
       await page.click('.qc-sheet [data-qc="next"]');
@@ -93,7 +93,7 @@ const graded = () => { const s = F.SEED(); s.courses[0].grading = {goal: 80}; s.
       await page.click('.qc-sheet [data-qc="next"]'); await page.waitForSelector("#qcIn");
       await page.fill("#qcIn", "velocity goes up"); await page.press("#qcIn", "Enter"); await page.waitForSelector(".qc-fb.no", {timeout: 8000});
       ok(/v = u \+ at/.test(await page.textContent(".qc-fb")), "a typed answer is checked, and explained");
-      await page.click('.qc-sheet [data-qc="next"]'); await page.click('.qc-sheet [data-qc="opt"][data-k="1"]'); await page.waitForSelector(".qc-fb.ok");
+      await page.click('.qc-sheet [data-qc="next"]'); await page.click('.qc-sheet [data-qc="opt"]:has-text("Velocity")'); await page.waitForSelector(".qc-fb.ok");
       await page.click('.qc-sheet [data-qc="next"]'); await page.click('.qc-sheet [data-qc="opt"][data-k="1"]'); await page.waitForSelector(".qc-fb.ok");
       await page.click('.qc-sheet [data-qc="next"]'); await page.waitForSelector(".qc-sheet .tb-score");
       t = await dlgText(page);

@@ -150,8 +150,13 @@ const SFX = (() => {
   // too, over any music. Recordings go by name (the app has sounds/ too); a sound made here (the wheel's ticks, stand-ins) is
   // made once as a WAV and sent once, then played by its key.
   let natReg = null; const natSent = new Set(), natMaking = new Map();
+  // Not while the microphone is recording (Record This Class, a presentation: window.SBMIC): the app's player moves iOS's
+  // audio to playback, which takes the microphone away mid-recording. The page plays the sound instead.
+  // hold(stream): a recording's microphone stream; it counts while any of its tracks is live, so nothing needs letting go
+  window.SBMIC = window.SBMIC || {s: new Set(), hold(st){ if (st) this.s.add(st); }, live(){ for (const st of this.s) { try { if (st.getAudioTracks().some(t => t.readyState === "live")) return true; } catch (e) {} this.s.delete(st); } return false; }};
   function nat(){
     try {
+      if (window.SBMIC.live()) return null;
       const C = window.Capacitor; if (!iosApp() || !C || (C.isPluginAvailable && !C.isPluginAvailable("StudyboardSounds"))) return null;
       if (C.Plugins && C.Plugins.StudyboardSounds) return C.Plugins.StudyboardSounds;
       if (!natReg && typeof C.registerPlugin === "function") natReg = C.registerPlugin("StudyboardSounds");
