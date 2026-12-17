@@ -30,7 +30,7 @@
         eyes: {lx: 51.5, rx: 68.5, y: 82, r: 4.7, style: "dot", color: "#3A1A2A"},
         mouth: {x: 60, y: 90.5, w: 3, color: "#3A1A2A"},
         cheeks: {lx: 44, rx: 76, y: 89.5, w: 4.4, h: 2.7, color: "#FF5F7E"},
-        anchors: {top: [60, 62, 0.85, 0], neck: [60, 100, 1.1, 0, 65, 53], chest: [72, 106, 0.62], back: [90, 72, 0.85], hands: [60, 101, 0.9]},
+        anchors: {top: [60, 62, 0.85, 0], neck: [60, 100, 1.1, 0, 52, 53], chest: [72, 106, 0.62], back: [90, 72, 0.85], hands: [60, 101, 0.9]},
         lines: {
           tap: ["Oh! Hi there! So happy to see you!", "Come out of your shell! You're amazing!", "You're going to do great! I know it!", "Sideways steps count too! Go you!", "I love your company so much!", "The sunset's lovely, and so are you!", "One wave at a time! You've got this!"],
           pet: ["Hehe, that tickles! Click click!", "Aww, thank you, friend! So sweet!"],
@@ -105,7 +105,7 @@
         },
         mouth: {x: 60, y: 68, w: 3},
         cheeks: {lx: 42.5, rx: 77.5, y: 67.5, w: 4.2, h: 2.7, color: "#FF8FA8"},
-        anchors: {top: [60, 38, 0.9, 0], neck: [60, 80, 1.05, 0, 52, 47], chest: [71, 86, 0.61], back: [84, 60, 0.8], hands: [60, 80, 0.85]},
+        anchors: {top: [60, 38, 0.9, 0], neck: [60, 80, 1.05, 0, 43, 47], chest: [71, 86, 0.61], back: [84, 60, 0.8], hands: [60, 80, 0.85]},
         lines: {
           tap: ["Hi! Riding the breeze to see you!", "Gliding along right beside you!", "You're doing great! Squawk!", "Wings out, chin up! You've got this!", "Such a golden evening with you!", "Every flap counts! Look at you go!", "You make it look so breezy!"],
           pet: ["Squawk! So fluffy! Hehe!", "Hehe, ruffled feathers! I love it!"],
@@ -144,7 +144,7 @@
         eyes: {lx: 49, rx: 71, y: 53, r: 5, style: "dot", color: "#1E2A24"},
         mouth: {x: 60, y: 62, w: 3.2, color: "#1E2A24"},
         cheeks: {lx: 41, rx: 79, y: 61, w: 4.4, h: 2.8, color: "#FF9FB7"},
-        anchors: {top: [58, 32.5, 0.95, 0], neck: [59.5, 73, 1.3, 0, 71, 62.5], chest: [66, 78.5, 0.6], back: [88, 52, 0.85], hands: [60, 79, 0.85]},
+        anchors: {top: [58, 32.5, 0.95, 0], neck: [59.5, 73, 1.3, 0, 59.5, 62.5], chest: [66, 78.5, 0.6], back: [88, 52, 0.85], hands: [60, 79, 0.85]},
         lines: {
           tap: ["Hi! Stay cool, friend! Yay!", "So glad you're here!", "Nice and steady! You're amazing!", "One scoop at a time! You've got this!", "Cool and calm, that's you!", "You're doing a great job! Wow!", "Fresh ideas, coming right up!"],
           pet: ["Brr, hehe! So happy!", "I'm melting with joy! Hehe!"],
@@ -498,7 +498,7 @@
         eyes: {lx: 49.5, rx: 70.5, y: 60.5, r: 5.2, style: "sparkle", color: "#2D1F3D"},
         mouth: {x: 60, y: 70.5, w: 3, color: "#2D1F3D"},
         cheeks: {lx: 41, rx: 79, y: 69.5, w: 4.6, h: 2.7, color: "#FF7FB5"},
-        anchors: {top: [60, 35, 1, 0], neck: [60, 81, 1.2, 0, 53, 50], chest: [74, 86.5, 0.61], back: [84, 48, 0.85], hands: [60, 84, 0.9]},
+        anchors: {top: [60, 35, 1, 0], neck: [60, 81, 1.2, 0, 47, 50], chest: [74, 86.5, 0.61], back: [84, 48, 0.85], hands: [60, 84, 0.9]},
         lines: {
           tap: ["Hi hi! It's so sweet to see you!", "You're a real treat, you know that?", "You're doing so well today! I'm thrilled!", "So many bright ideas today! Wow!", "Here's a big twirly cheer just for you!", "You're doing so sweetly! Keep it up!", "Keep twirling! You've totally got this!"],
           pet: ["Crinkle crinkle! Hehe, so happy!", "The sweetest pats ever! Thank you!"],
@@ -631,7 +631,7 @@
         eyes: {lx: 47.5, rx: 64.5, y: 57, r: 4.6, style: "dot", color: "#1A1033"},
         mouth: {x: 56, y: 66, w: 3, color: "#1A1033"},
         cheeks: {lx: 40.5, rx: 71.5, y: 65, w: 4, h: 2.5, color: "#FF7FB5"},
-        anchors: {top: [50.5, 24.5, 0.95, 0], neck: [50.5, 75, 0.95, 0, 67, 72], chest: [84, 80.5, 0.55], back: [34, 54, 0.85], hands: [56, 80, 0.8]},
+        anchors: {top: [50.5, 24.5, 0.95, 0], neck: [58, 75, 0.95, 0, 60, 72], chest: [84, 80.5, 0.55], back: [34, 54, 0.85], hands: [56, 80, 0.8]},
         lines: {
           tap: ["Hey hey! Let's roll! I'm so glad you're here!", "You're on a roll today! Look at you!", "Really great work! I'm spinning with joy!", "Glide right through it! You've got this!", "Smooth moves, friend! So impressive!", "Four wheels, zero worries, all cheers!", "Keep rolling! You're unstoppable!"],
           pet: ["Wheee! Spin me again!", "Hehe! My wheels are doing a happy spin!"],

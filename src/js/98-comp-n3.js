@@ -109,7 +109,7 @@
         eyes: {lx: 50, rx: 70, y: 70, r: 5, style: "sparkle", color: "#14304A"},
         mouth: {x: 60, y: 79, w: 3.1, color: "#14304A"},
         cheeks: {lx: 43, rx: 77, y: 77.5, w: 4.3, h: 2.6, color: "#FF9FC0"},
-        anchors: {top: [62, 19, 0.85, 0], neck: [60, 88, 0.95, 0, 63, 57], chest: [73, 94, 0.6], back: [86, 72, 0.8], hands: [60, 96, 0.85]},
+        anchors: {top: [62, 19, 0.85, 0], neck: [60, 88, 0.95, 0, 57, 57], chest: [73, 94, 0.6], back: [86, 72, 0.8], hands: [60, 96, 0.85]},
         lines: {
           tap: ["Psst! A little spritz of encouragement!", "Hi! You're looking fresh today!", "Mist-ion accepted: cheer you on!", "Fine mist, finer focus! You've got this!", "A refreshing hello from me to you!", "Stay hydrated, stay amazing!", "Sprinkling good vibes everywhere!", "Ready to spritz some motivation?"],
           pet: ["Hehe! That tickles my spray nozzle!", "Ooh, sloshy happy feelings!"],
@@ -182,7 +182,7 @@
         eyes: {lx: 50, rx: 70, y: 72, r: 5, style: "sparkle", color: "#14204A"},
         mouth: {x: 60, y: 81, w: 3.1, color: "#14204A"},
         cheeks: {lx: 42, rx: 78, y: 79.5, w: 4.4, h: 2.7, color: "#FF9FC8"},
-        anchors: {top: [60, 32.5, 0.9, 0], neck: [60, 90, 1, 0, 67, 61], chest: [74, 96, 0.6], back: [88, 70, 0.8], hands: [60, 98, 0.85]},
+        anchors: {top: [60, 32.5, 0.9, 0], neck: [60, 90, 1, 0, 61, 61], chest: [74, 96, 0.6], back: [88, 70, 0.8], hands: [60, 98, 0.85]},
         lines: {
           tap: ["Hi! I'm feeling extra blue today, the good kind!", "Swirl, swirl! You're doing great!", "Every layer makes the finish shine!", "You bring out my best colors!", "Dip into the next task, you've got this!", "Glossy goals, here we come!", "One coat at a time, beautifully done!", "I shimmer when you focus!"],
           pet: ["Hehe! My swirl just went teal!", "Ooh, careful, I might drip with joy!"],
@@ -362,7 +362,7 @@
         eyes: {lx: 51.5, rx: 68.5, y: 68, r: 4.6, style: "sparkle", color: "#10203E"},
         mouth: {x: 60, y: 77, w: 3, color: "#10203E"},
         cheeks: {lx: 44.5, rx: 75.5, y: 75.5, w: 3.8, h: 2.4, color: "#FF9FC0"},
-        anchors: {top: [60, 45.5, 0.85, 0], neck: [60, 85, 0.85, 0, 46, 52], chest: [70, 91, 0.55], back: [88, 62, 0.8], hands: [60, 86, 0.8]},
+        anchors: {top: [60, 45.5, 0.85, 0], neck: [60, 85, 0.85, 0, 40, 52], chest: [70, 91, 0.55], back: [88, 62, 0.8], hands: [60, 86, 0.8]},
         lines: {
           tap: ["Wheee! Hi there, you!", "Gliding over to say you're great!", "Loop-de-loop! That's how happy I am!", "Smooth sailing through that list!", "Flap, flap, focus! You've got this!", "Riding the current right beside you!", "You make the whole tank sparkle!", "Swooping in with good vibes!"],
           pet: ["Hehe! That tickles my wings!", "Ooh, soft and swirly!"],
