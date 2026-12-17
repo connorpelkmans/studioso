@@ -41,7 +41,7 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       ok(sv.length >= 1 && sv.every(x => /Problem Set 4|Worksheet 5/.test(x.row) && x.t === "Stuck?") && !b.some(x => x.k === "solve" && /essay/i.test(x.row)), "Stuck? on the homework rows, and not on the essay: " + JSON.stringify(sv));
       const tile = await page.evaluate(() => { const b = document.querySelector(".dtl-c.ev .dtl-act"); return b ? {t: b.textContent, card: b.closest(".dtl-c").innerText.replace(/\s+/g, " "), now: b.closest(".dtl-c").classList.contains("now")} : null; });
       const pc = await page.evaluate(() => { const c = document.querySelector(".pmo-card"); return c ? {t: c.innerText.replace(/\s+/g, " "), prim: [...c.querySelectorAll(".btn.primary")].map(b => b.textContent.trim())} : null; });
-      ok(pc && /PHYS 101 Lecture \d+ is on now/.test(pc.t) && /Add Photos/.test(pc.t) && /Add Slides or Notes/.test(pc.t) && /Midterm/.test(pc.t) && pc.prim.length === 1 && /Record This Class/.test(pc.prim[0]), "on a phone, the class on now gets a card in Today's Plan: one primary Record This Class, Add Photos, Add Slides or Notes, and the exam it counts toward: " + JSON.stringify(pc));
+      ok(pc && /PHYS 101 Lecture \d+ is on now/.test(pc.t) && /Add Photos/.test(pc.t) && /Add Slides or Notes/.test(pc.t) && /Midterm/.test(pc.t) && pc.prim.length === 1 && /Lecture Capture/.test(pc.prim[0]), "on a phone, the class on now gets a card in Today's Plan: one primary Record This Class, Add Photos, Add Slides or Notes, and the exam it counts toward: " + JSON.stringify(pc));
       ok(!tile && await F.noHScroll(page), "while the card shows, the class's tile has no second Record, and it fits a phone");
       await page.click('.pmo-card [data-act="pm-no"]'); await page.waitForTimeout(300);
       const tile2 = await page.evaluate(() => { const b = document.querySelector(".dtl-c.ev .dtl-act"); return b ? {t: b.textContent, card: b.closest(".dtl-c").innerText.replace(/\s+/g, " "), now: b.closest(".dtl-c").classList.contains("now")} : null; });
@@ -82,7 +82,7 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       ok(await page.locator(".pmo-card .btn.primary").count() === 1 && await page.locator(".dtl-act.rec").count() === 0, "a wide screen gets the card in Today's Plan, with one Record This Class (none on the tile as well)");
       await page.click('[data-act="bview"][data-id="board"]'); await page.waitForSelector(".pmo-card");
       const card = await page.evaluate(() => document.querySelector(".pmo-card").innerText.replace(/\s+/g, " "));
-      ok(/PHYS 101 Lecture \d+ is on now/.test(card) && /Record This Class/.test(card) && /Not Now/.test(card) && !/\$|Get Pro|Pro\b/.test(card), "the class on now gets a Record This Class card, with no price or Get Pro: " + card);
+      ok(/PHYS 101 Lecture \d+ is on now/.test(card) && /Lecture Capture/.test(card) && /Not Now/.test(card) && !/\$|Get Pro|Pro\b/.test(card), "the class on now gets a Record This Class card, with no price or Get Pro: " + card);
       ok(await page.locator(".gs-card, .sem-card-b").count() === 1, "it's the only card on the Board");
       ok(!((((await F.store(page)).settings.moments || {}).lecture || {}).classes || []).length, "showing it counts nothing against it: there is no cap on classes");
       await page.click('.pmo-card [data-act="pm-no"]'); await page.waitForTimeout(300);

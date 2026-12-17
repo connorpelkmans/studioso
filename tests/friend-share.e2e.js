@@ -1,4 +1,4 @@
-// Browser checks for sending decks, quizzes and concept maps to friends (src/js/82-friend-share.js, supabase-friend-shares.sql)
+// Browser checks for sending decks, quizzes, concept maps and class recordings to friends (src/js/82-friend-share.js, supabase-friend-shares.sql)
 const path = require("path"), fs = require("fs"), assert = require("assert");
 const file = path.resolve(__dirname, "..", "index.html");
 const shots = path.resolve(process.argv[2] || path.join(__dirname, "..", "tests-out"));
@@ -10,10 +10,13 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); };
 // On top of the groups stand-in: friends, and the three sending functions
 function friendsInit(o){
   const wait = v => new Promise(r => setTimeout(() => r(v), 20));
-  const S = window.__FS = {sent: [], waiting: o.waiting || [], taken: []};
+  const S = window.__FS = {sent: [], waiting: o.waiting || [], taken: [], dl: [], up: []};
   const tick = setInterval(() => {
     const st = window.__sbGroupsStub; if (!st || st.__fs) return; st.__fs = true; clearInterval(tick);
     const base = st.client.rpc.bind(st.client);
+    // stored files: a friend's class recording and slides download; a copy of a file only on this device uploads
+    st.client.storage = {from: () => ({download: async p => { S.dl.push(p); if (o.missing && p === o.missing) return {data: null, error: {message: "Object not found"}}; return wait({data: new Blob([/\.pdf$/.test(p) ? "%PDF-1.4 slides" : "audio bytes"], {type: /\.pdf$/.test(p) ? "application/pdf" : "audio/webm"}), error: null}); },
+      upload: async (p, b) => { S.up.push({p, size: b.size}); return wait({data: {path: p}, error: null}); }})};
     st.client.rpc = (name, a) => {
       if (name === "my_friends") return wait({data: [{user_id: "u2", display_name: "Sam", username: "sam.lee", status: "accepted", mine: false, via: "username", since: "2026-11-01", face: ""},
         {user_id: "u3", display_name: "Jo", username: "jo", status: "accepted", mine: true, via: "link", since: "2026-11-02", face: ""}]});
@@ -27,6 +30,13 @@ function friendsInit(o){
     const seed = {v: 2, updated: 1, tasks: [], notes: [], settings: {capacity: 15, dailyHours: 3}, courses: [{id: "c1", name: "Biology", code: "BIOL 201", color: "#3B6FE0", maps: [{id: "m1", name: "Cells", auto: false, created: 1, at: 1,
         add: [{id: "i1", label: "Mitochondria"}, {id: "i2", label: "Nucleus"}, {id: "i3", label: "ATP"}],
         links: [{a: "root", b: "idea:i1"}, {a: "root", b: "idea:i2"}, {a: "idea:i1", b: "idea:i3"}], pos: {}, styles: {}, names: {}, hide: [], cut: []}]}],
+      // a recorded class: its recording in your storage, its slides only kept on this device
+      files: [{id: "L1", name: "Cell Biology, Week 3", courseId: "c1", folderId: "lectures", kind: "file", taskIds: [], desc: "", url: "", dur: 2586, created: 1, updated: 1,
+        revs: [{assetId: "u1/rec-week3.webm", size: 16000000, type: "audio/webm", at: 1, name: "Week 3.webm"}],
+        tr: {text: "Welcome back. Today is the cell membrane.", by: "pro", at: 1, tAt: [[0, 0], [14, 3000]]},
+        lec: {org: "## Membranes", sum: "Membranes.", at: 1, marks: [36500], att: [{k: "file", id: "S1"}], turns: {S1: [[0, 0], [60000, 1]]}, pins: {S1: {p2: 61000}}}},
+        {id: "S1", name: "Week 3 Slides.pdf", courseId: "c1", folderId: "", kind: "file", taskIds: [], desc: "", url: "", created: 1, updated: 1,
+        revs: [{assetId: "dev/slides3.pdf", size: 15, type: "application/pdf", at: 1, name: "Week 3 Slides.pdf"}]}],
       decks: [{id: "d1", name: "Cells", courseId: "c1", created: 1, cards: [{id: "k1", front: "Mitochondria", back: "Powerhouse", box: 1, due: "", seen: 0}, {id: "k2", front: "Ribosome", back: "Makes protein", box: 1, due: "", seen: 0}]}]};
     if (!localStorage.getItem("coursework:v2")) localStorage.setItem("coursework:v2", JSON.stringify(seed));
     localStorage.setItem("studioso:sb", JSON.stringify("local"));
@@ -129,6 +139,65 @@ function friendsInit(o){
     ok(await page.evaluate(() => Object.values(window.__sbBreakdown.state().decks).some(d => d.name === "Organic Chem")), "Add from there makes your copy");
     ok(await page.evaluate(() => !document.querySelector('[data-act="grp-share-menu"] .fs-dot')), "and the count goes away");
     ok(!errs.length, "no page errors (Sent to You): " + errs.join(" | "));
+    await ctx.close();
+
+    // 5. A class recording: sent from the class's More menu, its recording and slides going as files your friend may download
+    ctx = await browser.newContext({viewport: {width: 1280, height: 900}}); page = await ctx.newPage(); errs = [];
+    page.on("pageerror", e => errs.push(e.message));
+    await page.addInitScript(stubInit, {me: "u1"}); await page.addInitScript(friendsInit, {});
+    await page.goto("file://" + file); await page.waitForTimeout(1500);
+    await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-view"; b.dataset.id = "L1"; document.body.appendChild(b); b.click(); b.remove(); });
+    await page.waitForSelector("dialog[open] .lec-more", {timeout: 6000});
+    await page.click("dialog[open] .lec-more > summary"); await page.waitForTimeout(400);
+    ok(await page.locator('dialog[open] .lec-more-m [data-act="fs-send"][data-kind="lecture"]').count() === 1, "a class's More menu has Send to Friends");
+    await page.screenshot({path: shots + "/fs-lecture-more.png"});
+    const lp = await page.evaluate(() => { const p = window.SBFSHARE.T.payloadOf("lecture", "L1"); return {title: p.title, info: p.info, pack: typeof p.pack}; });
+    ok(lp.title === "Cell Biology, Week 3" && /43 min recording, transcript, 1 slide file/.test(lp.info) && lp.pack === "function", "it says what goes: " + JSON.stringify(lp));
+    // the slides are only on this device: a copy goes up to your storage when you send
+    await page.evaluate(() => new Promise(res => { const r = indexedDB.open("studyboard-files", 1); r.onupgradeneeded = () => r.result.createObjectStore("f");
+      r.onsuccess = () => { const b = new Blob(["%PDF-1.4 slides"], {type: "application/pdf"}), t = r.result.transaction("f", "readwrite"); t.objectStore("f").put({blob: b, size: b.size, type: b.type, at: Date.now()}, "dev/slides3.pdf"); t.oncomplete = res; }; }));
+    await page.click('dialog[open] .lec-more-m [data-act="fs-send"]');
+    await page.waitForSelector("dialog[open] .fs-list input[name=to]");
+    ok(/recording, transcript, notes, summary and slides/.test(await page.textContent("dialog[open] .fs-sheet")), "the sheet says what they get");
+    await page.screenshot({path: shots + "/fs-lecture-send.png"});
+    await page.check('dialog[open] input[name=to][value=u2]');
+    if (await page.locator("#shRights").count()) await page.check("#shRights");
+    await page.click("#fsGo"); await page.waitForFunction(() => window.__FS.sent.length === 1 || /couldn|only on/i.test((document.querySelector("#fsMsg") || {}).textContent || ""), null, {timeout: 6000});
+    const ls = await page.evaluate(() => ({sent: window.__FS.sent, up: window.__FS.up, msg: (document.querySelector("#fsMsg") || {}).textContent || ""}));
+    const d0 = ls.sent[0] && ls.sent[0].p_data;
+    ok(d0 && ls.sent[0].p_kind === "lecture" && d0.audio.path === "u1/rec-week3.webm" && d0.files.length === 1 && /^u1\//.test(d0.files[0].path) && d0.files[0].key === "S1", "the class goes with its recording's path and its slides' new copy: " + JSON.stringify(ls).slice(0, 400));
+    ok(ls.up.length === 1 && ls.up[0].p === d0.files[0].path, "only the slides (only on this device) were uploaded");
+    ok(d0.tr.text.startsWith("Welcome back") && d0.tr.tAt.length === 2 && d0.lec.turns.S1.length === 2 && d0.lec.pins.S1.p2 === 61000 && d0.course.code === "BIOL 201", "with its transcript and timings, slide turns and set times, and course");
+    ok(!("marks" in d0.lec) && !JSON.stringify(d0).includes("36500"), "your ★ marks stay yours");
+    ok(!errs.length, "no page errors (sending a class): " + errs.join(" | "));
+    await ctx.close();
+
+    // 6. Receiving it: Add copies the recording and slides into your storage and saves the class, slides and timings joined up
+    const lec = {id: "s5", kind: "lecture", title: "Cell Biology, Week 3", info: "43 min recording, transcript, 1 slide file", created_at: "2026-11-26T12:00:00Z", from_user: "u2", from_name: "Sam", from_username: "sam.lee", from_face: "",
+      data: Object.assign({}, d0, {audio: Object.assign({}, d0.audio, {path: "u2/rec-week3.webm"}), files: [Object.assign({}, d0.files[0], {path: "u2/slides.pdf"})]})};
+    ctx = await browser.newContext({viewport: {width: 1280, height: 900}}); page = await ctx.newPage(); errs = [];
+    page.on("pageerror", e => errs.push(e.message));
+    await page.addInitScript(stubInit, {me: "u3"}); await page.addInitScript(friendsInit, {waiting: [lec], missing: "u2/none.webm"});
+    await page.goto("file://" + file);
+    await page.waitForSelector("dialog[open] .fs-in", {timeout: 9000});
+    ok(/Sam sent you a class recording/.test(await page.textContent("dialog[open] .sheet-head")) && /recorded classes/.test(await page.textContent("dialog[open] .fs-in")), "it pops up as a class recording");
+    await page.screenshot({path: shots + "/fs-lecture-receive.png"});
+    await page.click("#fsYes");
+    await page.waitForFunction(() => Object.values(window.__sbBreakdown.state().files).some(f => f.folderId === "lectures" && f.lec && f.lec.from === "Sam"), null, {timeout: 8000}).catch(async e => { throw new Error(e.message + " / " + await page.evaluate(() => (document.querySelector("#toastMsg") || {}).textContent + " / " + JSON.stringify(window.__FS.dl)) + " / " + errs.join("|")); });
+    const got = await page.evaluate(() => { const fs = Object.values(window.__sbBreakdown.state().files), L = fs.find(f => f.lec && f.lec.from === "Sam"), S = L && fs.find(f => f.id === (L.lec.att || [])[0].id);
+      return {L, S, dl: window.__FS.dl, toast: (document.querySelector("#toastMsg") || {}).textContent || ""}; });
+    ok(got.L.name === "Cell Biology, Week 3" && got.L.revs.length === 1 && !/^u2\//.test(got.L.revs[0].assetId) && got.L.dur === 2586 && /Sent by Sam/.test(got.L.desc), "the class is yours, its recording in your own storage: " + JSON.stringify(got.L.revs));
+    ok(got.L.tr.text.startsWith("Welcome back") && got.L.tr.tAt.length === 2 && got.L.lec.org === "## Membranes", "with the transcript, its timings and the notes");
+    ok(got.S && got.S.name === "Week 3 Slides.pdf" && got.S.revs.length === 1 && got.L.lec.turns[got.S.id].length === 2 && got.L.lec.pins[got.S.id].p2 === 61000, "and its slides, with the slide turns and set times joined to your copy");
+    ok(got.dl.sort().join() === "u2/rec-week3.webm,u2/slides.pdf", "it downloaded just the two files: " + got.dl.join());
+    ok(/Added Cell Biology, Week 3/.test(got.toast), "it says it was added: " + got.toast);
+    // a recording that's gone: it says so, and offers Try Again, adding nothing half-made
+    const n0 = await page.evaluate(() => Object.keys(window.__sbBreakdown.state().files).length);
+    await page.evaluate(() => { window.__FS.waiting.push({id: "s6", kind: "lecture", title: "Gone", info: "", created_at: "2026-11-26T13:00:00Z", from_user: "u2", from_name: "Sam", from_face: "", data: {v: 1, name: "Gone", audio: {path: "u2/none.webm", name: "x.webm", type: "audio/webm"}, files: []}}); window.SBFSHARE.check(); });
+    await page.waitForSelector("dialog[open] .fs-in", {timeout: 4000}); await page.click("#fsYes");
+    await page.waitForFunction(() => /couldn't be downloaded/.test((document.querySelector("#toastMsg") || {}).textContent || ""), null, {timeout: 6000});
+    ok(await page.evaluate(() => Object.keys(window.__sbBreakdown.state().files).length) === n0 && /Try Again/.test(await page.textContent("#toast")), "a missing recording adds nothing and offers Try Again");
+    ok(!errs.length, "no page errors (receiving a class): " + errs.join(" | "));
     await ctx.close();
   } finally { await browser.close(); }
   console.log(`friend-share e2e: ${n} checks passed`);
