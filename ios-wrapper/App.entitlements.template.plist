@@ -30,6 +30,12 @@
        either way unless this says production) -->
   <key>com.apple.developer.devicecheck.appattest-environment</key>
   <string>production</string>
+  <!-- Apple's cloud model, Private Cloud Compute (native/StudyboardOnDeviceAI.swift; src/js/01-ai-apple.js). Apple assigned this managed
+       capability to the account: enable "Private Cloud Compute" for the App ID (Certificates, Identifiers & Profiles, or Signing &
+       Capabilities > + Capability) so the provisioning profile includes it, or signing fails. Used only while StudyboardAppleCloud is
+       YES in Info.plist and the app_flags switches are on (cloudflare/ai-pro/README.md, "Apple's models") -->
+  <key>com.apple.developer.private-cloud-compute</key>
+  <true/>
   <!-- In-app purchase needs the capability switched on in Xcode but no entitlement key -->
   <!-- Block distracting apps during Focus (README-IOS.md 3f): add only once Apple has granted Family Controls (Distribution) for this
        app AND the StudyboardFocusGuardMonitor extension (same key in the extension's entitlements), then set StudyboardFamilyControls

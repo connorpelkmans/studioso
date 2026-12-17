@@ -50,6 +50,9 @@
 
 /* The end of a session */
 .done-card.sd{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center}
+/* the card's gap spaces its lines; a paragraph's own 12px margins on top of it left a 40px hole between the two notes */
+.done-card.sd > p.mini{margin:0;max-width:460px}
+.done-card.sd > p.mini + p.mini{margin-top:-10px}
 .sd-ring{position:relative;width:200px;height:200px}
 .sd-ring svg{display:block}
 .sd-ring-t{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
