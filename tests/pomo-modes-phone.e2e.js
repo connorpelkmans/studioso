@@ -1,5 +1,5 @@
 // node tests/pomo-modes-phone.e2e.js
-// The Focus timer's Focus / Short Break / Long Break switch on a phone: the chosen one is marked by the pill alone, with no second,
+// The Focus timer's Focus / Short Break / Long Break switch on a phone: the chosen one is marked by one pill, with no second,
 // taller tinted shape around it (the timer sheet's own tint used to fill the whole button as well)
 const assert = require("assert"), path = require("path");
 const {chromium, executablePath} = require("./pw");
@@ -18,9 +18,11 @@ const SEED = {v: 2, updated: 1, settings: {}, tasks: [], notes: [], files: [], e
       await page.waitForSelector("#pomoDlg .pomo-modes"); await page.waitForTimeout(400);
       for (const m of ["focus", "short"]) {
         if (m !== "focus") { await page.click(`#pomoDlg .pomo-modes [data-id="${m}"]`); await page.waitForTimeout(300); }
-        const g = await page.evaluate(m => { const b = document.querySelector(`#pomoDlg .pomo-modes [data-id="${m}"]`), cs = getComputedStyle(b), be = getComputedStyle(b, "::before"); return {pressed: b.getAttribute("aria-pressed"), bg: cs.backgroundColor, pill: be.backgroundColor}; }, m);
+        const g = await page.evaluate(m => { const b = document.querySelector(`#pomoDlg .pomo-modes [data-id="${m}"]`), cs = getComputedStyle(b), be = getComputedStyle(b, "::before"); return {pressed: b.getAttribute("aria-pressed"), bg: cs.backgroundColor, pill: be.display === "none" || be.content === "none" ? "none" : be.backgroundColor}; }, m);
         ok(g.pressed === "true", `${scheme}: ${m} is chosen`);
-        ok(/rgba\(0, 0, 0, 0\)|transparent/.test(g.bg) && !/rgba\(0, 0, 0, 0\)/.test(g.pill), `${scheme}: only the pill marks it, the button itself isn't tinted (button ${g.bg}, pill ${g.pill})`);
+        // one shape marks it: since 73d399f the button itself is the pill (its ::before hidden); before, a tinted ::before inside a clear button
+        const clear = c => c === "none" || /rgba\(0, 0, 0, 0\)|transparent/.test(c);
+        ok(clear(g.bg) !== clear(g.pill), `${scheme}: one pill marks it, not a second tinted shape around it (button ${g.bg}, pill ${g.pill})`);
       }
       await ctx.close();
     }

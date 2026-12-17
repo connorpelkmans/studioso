@@ -53,7 +53,7 @@ const fake = () => {
   const port = server.address().port, b = await chromium.launch({executablePath});
   const open = async (ios) => {
     const ctx = await b.newContext({viewport: {width: 1200, height: 900}, serviceWorkers: "block"});
-    await ctx.addInitScript({content: `(${fake})();` + (ios ? `window.__iosGets = []; window.Capacitor = {isNativePlatform: () => true, getPlatform: () => "ios", isPluginAvailable: n => false, registerPlugin: () => ({}), Plugins: {CapacitorHttp: {get: async o => { window.__iosGets.push(o.url); return {status: 200, url: o.url, headers: {"Content-Type": "text/html"}, data: ${JSON.stringify(ARTICLE)}}; }}}};` : "")});
+    await ctx.addInitScript({content: `(${fake})();` + (ios ? `window.__iosGets = []; window.Capacitor = {isNativePlatform: () => true, getPlatform: () => "ios", isPluginAvailable: n => false, registerPlugin: n => n === "StudyboardOnDeviceAI" ? null : ({}), Plugins: {CapacitorHttp: {get: async o => { window.__iosGets.push(o.url); return {status: 200, url: o.url, headers: {"Content-Type": "text/html"}, data: ${JSON.stringify(ARTICLE)}}; }}}};` : "")});
     await ctx.addInitScript(() => { window.__SB_TEST = true; window.__SB_DEV16 = true; window.__SB_DEVICE_AI_TEST = true;
       localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"}));
       localStorage.setItem("coursework:v2", JSON.stringify({v: 2, updated: 1, tasks: [], files: [], notes: [], events: [], decks: [], settings: {}, courses: [{id: "c1", name: "Biology", code: "BIO 110", color: "#3B6FE0"}]})); });

@@ -245,7 +245,7 @@
     add("Export a Backup File", hasStoredFiles() ? "Your data and uploaded files in one ZIP" : "Download your data as a file", act("export"), "download zip");
     add("Import from a Backup File", "Replace your data with a backup file", act("import"), "upload");
     if (window.SBONENOTE && !inPreview()) add("OneNote", "Bring OneNote sections in as notes, and Save to OneNote", act("on-open"), "onenote microsoft notebook section page notes save import sync");
-    add("Import From Another App", "Bring in Anki decks, Quizlet or Knowt sets, Todoist tasks or Notion pages", act("ia-open"), "anki apkg colpkg quizlet knowt todoist notion csv import");
+    add("Import from Another App", "Bring in Anki decks, Quizlet or Knowt sets, Todoist tasks or Notion pages", act("ia-open"), "anki apkg colpkg quizlet knowt todoist notion csv import");
     if (hasStoredFiles()) add("Export Data Only", "Your data without your uploaded files", act("export-json"), "download json small");
     if (!inPreview()) add(sbConfig() || SB_HOSTED ? (sbUser ? "Studyboard Account" : "Sign In or Create Account") : "Sync Across Devices", "Sync your data and files across devices", act(sbConfig() && !sbUser ? "sb-signin" : sbUser ? "menu" : "sb-connect"), "sync account cloud login sign in");
     [["board", "Board"], ["timeline", "Due Dates"], ["schedule", "Schedule"], ["crunch", "Crunch Forecast"], ["flashcards", "Review"], ["notes", "Notes"], ["files", "Files"], ["courses", "Courses"]]
@@ -1893,7 +1893,9 @@ Return JSON only.`;
   function syncModeUi(){
     // one name for Ask everywhere (index.html still says "Ask With AI")
     $$('#sxDlg [data-sx="mode"]').forEach(b => { b.setAttribute("aria-pressed", b.dataset.id === S.mode); if (b.dataset.id === "ask" && b.textContent !== "Ask") b.textContent = "Ask"; });
-    $("#sxQ").placeholder = S.mode === "ask" ? (scopeC() ? `Ask about ${courseLabel(scopeC())}` : "Ask or describe what you're looking for") : "Search tasks, cards, notes and files";
+    // (on a phone the long hints were cut off mid-word in the box, so it gets the short ones)
+    const narrow = innerWidth < 480;
+    $("#sxQ").placeholder = S.mode === "ask" ? (scopeC() ? `Ask about ${courseLabel(scopeC())}` : narrow ? "Ask anything" : "Ask or describe what you're looking for") : narrow ? "Search everything" : "Search tasks, cards, notes and files";
     D().classList.toggle("is-ask", S.mode === "ask");
   }
   function warm(){

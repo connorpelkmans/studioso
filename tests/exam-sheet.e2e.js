@@ -148,7 +148,7 @@ function seedWith(o = {}){
       console.log("== free");
       const {page} = await F.mk(browser, 390, 844, {free: true, seed: seedWith()});
       await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(500);
-      ok(/Free on 1 exam/.test(await txt(page, "#ppBody .lk-go")), "free: the button says it's free on one exam");
+      ok(/Free on 1 exam/i.test(await txt(page, "#ppBody .lk-go")), "free: the button says it's free on one exam");
       await page.click("#ppBody .lk-go"); await page.waitForSelector(".lk-sheet");
       const N = await page.locator(".lk-it").count();
       ok(N > 3 && await page.locator(".lk-it:not(.lk-hid)").count() === 3 && await page.locator(".lk-locked .lk-hid").count() === N - 3, "free: the first 3 show, the rest are blurred");

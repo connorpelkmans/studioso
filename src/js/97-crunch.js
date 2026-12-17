@@ -494,7 +494,7 @@ function viewCrunch(){
   let est = "";
   if (m.noEstimate > 0) {
     let n = 0; try { n = SBEST.count(); } catch (e) {}
-    est = `<p class="cr-note">${m.noEstimate >= m.tasks ? "No time estimates yet, so this uses typical hours for each kind of task. Treat it as a rough guide." : `${m.noEstimate} of ${m.tasks} tasks have no time estimate, so typical hours are used for them.`}${n ? ` <button type="button" class="link-btn" data-act="cr-est">Add Times</button>` : ""}</p>`;
+    est = `<p class="cr-note">${m.noEstimate >= m.tasks ? "No time estimates yet, so this uses typical hours for each kind of task. Treat it as a rough guide." : `${m.noEstimate} of ${m.tasks} tasks ${m.noEstimate === 1 ? "has" : "have"} no time estimate, so typical hours are used for them.`}${n ? ` <button type="button" class="link-btn" data-act="cr-est">Add Times</button>` : ""}</p>`;
   }
   const legend = `<div class="cr-legend" aria-label="Legend">${[0, 1, 2, 3, 4].map(i => `<span class="lg"><span class="cr-sw cr-d lv${i}" style="min-height:0;padding:0"></span>${LV_WORD[i]}</span>`).join("")}${["Exam", "Quiz", "Assignment", "Project", "Lab", "Reading", "Study", "Other"].map(k => `<span class="lg"><i class="mk-ic">${typeIcon(k)}</i> ${esc(k)}</span>`).join("")}<span class="lg">number = items due</span></div>`;
   const shownDays = new Set(); (ui.crAll ? m.weeks : m.weeks.filter(W => !W.past).slice(0, 6)).forEach(W => W.days.forEach(d => shownDays.add(d)));

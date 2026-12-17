@@ -1,0 +1,68 @@
+/* UI polish pass, notes-companion: layout, spacing and contrast fixes found in the December 2026 review */
+
+/* Companion header: "Work in Progress" was loose capitals floating in the colour band; it reads as a status badge now (a
+   frosted pill with a dot), and its tooltip says what it means */
+.cpt3-wip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 9px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.34);color:#fff;font:800 .66rem/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;cursor:help}
+.cpt3-wip::before{content:"";width:6px;height:6px;border-radius:50%;background:#FFD54F;box-shadow:0 0 0 2px rgba(255,213,79,.3)}
+
+/* Chat history with no chats yet: a centred empty state fills the panel instead of one small line at the top of it */
+.cpt-side-list:has(> .cpt-side-none){display:flex;flex-direction:column}
+.cpt-side-none{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;margin:0;padding:clamp(24px,8vh,72px) 18px 24px;text-align:center;color:var(--muted)}
+.cpt-side-none svg{width:44px;height:44px;padding:9px;box-sizing:border-box;border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);margin-bottom:4px}
+.cpt-side-none b{font:700 .95rem var(--display);color:var(--ink)}
+.cpt-side-none .mini{margin:0;max-width:220px;line-height:1.45}
+
+/* Touch screens: the board's round Archive, Trash and Expand buttons (36px) and the whiteboard's corner pill (28-30px) were
+   smaller than a fingertip. Each gets an invisible 44px tap area and keeps its look (as the notes zoom buttons already do) */
+@media (pointer:coarse),(max-width:719px){
+  .nb-main .nb-target{position:relative}
+  .nb-main .nb-target::after,.board-max-btn::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+  .wb-stage .wb-zoom button{position:relative}
+  .wb-stage .wb-zoom button::after{content:"";position:absolute;inset:-8px -2px}
+}
+
+/* Focus timer, How the Pomodoro Method Works: the steps and the note under them ran out to the box's edge, left of the
+   heading above them; they line up with the heading now, with room at the bottom */
+.pomo-how > .pomo-how-b{padding:2px 14px 12px}
+
+/* Groups, signed out: under the narrow centred invitation, the Share Without an Account card stretched the whole page
+   width with its buttons stranded on the left; on wider screens it's as wide as the invitation and centred under it */
+@media (min-width:701px){
+  #view .grp-offline.sb-es + .grp-file{box-sizing:border-box;max-width:560px;margin-inline:auto}
+}
+
+/* An open note: its task and shape pickers had lost their dropdown arrow (their tinted background replaces it), so
+   "No task attached" read as plain text, unlike the course picker beside it. Both show the arrow again */
+.note :is(select.note-task,select.note-shape){-webkit-appearance:none;appearance:none;padding-right:30px!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232A2418' stroke-opacity='.65' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/13px 13px,rgba(255,255,255,.55)!important;cursor:pointer}
+
+/* An open note's small print ("Type [[ to link…", "Mentioned in") used the page's grey, which in dark mode is a pale grey
+   on the pastel note and could hardly be read. It takes the note's own ink, as the rest of the note does */
+.note .nl-extra .mini{color:rgba(42,36,24,.72)}
+.note.note-dark .nl-extra .mini{color:rgba(255,255,255,.78)}
+
+/* Wardrobe with nothing worn: a title and a line saying where to start, instead of a lone small grey "Nothing on" */
+.cp-acc-none{display:grid;gap:2px;font-weight:400}
+.cp-acc-none b{font:700 1rem var(--display);color:var(--ink)}
+.cp-acc-none .mini{color:var(--muted);line-height:1.4}
+
+/* On a computer the chats panel beside the chat has its own New Chat button, so the second New Chat tacked onto the end of
+   the AI fine print under the box was the same button twice; it stays on phones and tablets, where the panel is hidden */
+@media (min-width:980px){.cpt-priv > [data-act="cpt-new"]{display:none}}
+
+/* Touch screens: Chat and Wardrobe (34px tall) and Search Everywhere's Search Settings link get a 44px tap area, same look */
+@media (pointer:coarse),(max-width:719px){
+  .cpt3-tabs [role="tab"],#sxDlg .link-btn{position:relative}
+  .cpt3-tabs [role="tab"]::after{content:"";position:absolute;inset:-5px 0}
+  #sxDlg .link-btn::after{content:"";position:absolute;inset:-5px -4px}
+}
+
+/* Search Everywhere, Ask About: on a computer the course chips run past the dialog's edge too ("HI…" cut off) and gave no
+   sign there's more. Their edges fade while there's more to scroll, as they already do on phones (103-phone-design.css) */
+@media (min-width:601px){
+  #sxDlg .sx-scope{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent)}
+  @supports (animation-timeline:scroll()){#sxDlg .sx-scope{animation:gt-a linear both,gt-b linear both;animation-timeline:scroll(self inline),scroll(self inline);animation-range:0 32px,calc(100% - 32px) 100%}}
+}
+
+/* "Notes that don't match … are faded. Clear Search": on a phone the link broke onto two lines ("Clear / Search") beside
+   the sentence; it keeps to one line */
+.search-note > .link-btn{flex:none;white-space:nowrap}
