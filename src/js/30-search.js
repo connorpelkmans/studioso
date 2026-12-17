@@ -194,7 +194,7 @@
   }
 
   /* Everything that isn't a file's contents */
-  const GROUPS = [["tasks", "Tasks"], ["courses", "Courses"], ["cards", "Flashcards"], ["notes", "Notes"], ["schedule", "Events and Classes"], ["files", "Files"], ["study", "Study Sets and Quizzes"], ["actions", "Actions"]];
+  const GROUPS = [["tasks", "Tasks"], ["writing", "Writing Studio"], ["courses", "Courses"], ["cards", "Flashcards"], ["notes", "Notes"], ["schedule", "Events and Classes"], ["files", "Files"], ["study", "Study Sets and Quizzes"], ["actions", "Actions"]];
   const GLABEL = Object.fromEntries(GROUPS);
   const CHIP = {all: "All", tasks: "Tasks", courses: "Courses", cards: "Flashcards", notes: "Notes", schedule: "Schedule", files: "Files", study: "Study Sets", actions: "Actions"};
   const cName = id => { const c = courseOf(id); return c ? `${c.code || ""} ${c.name || ""}` : ""; };
@@ -216,6 +216,10 @@
     add("Import a Calendar", "From Apple Calendar, Google Calendar or Outlook", tabAct("schedule", "sch-ics"), "ics");
     add("Review Due Flashcards", "Study every card that's due today", act("fc-review-all"), "study spaced");
     add("Focus Timer", "Pomodoro timer for a study session", act("pomo-open"), "pomodoro study");
+    if (window.SBWRITE && !inPreview()) {
+      add("Writing Studio", "Your papers: sources, quotes, an outline and a citation check", () => runAct("cf-view", {id: "writing"}), "essay paper report citation citations cite reference references bibliography works cited apa mla chicago sources quotes outline draft zotero");
+      add("My Library", "Every source in every paper, to copy or add to another paper", () => SBWRITE.openHub("library"), "writing studio sources references citations bibliography zotero library");
+    }
     add("Rehearse a Presentation", "Time yourself on your slides, slide by slide, and record a run", act("pr-new"), "presentation speech talk slides powerpoint google slides rehearse practice timer");
     if (!inPreview()) {
       add("Create Flashcards with AI", "Make cards and practice questions from your slides or notes", tabAct("flashcards", "fc-ai"), "study set quiz generate");
@@ -277,6 +281,22 @@
       if (arch) boost = 0.6; else if (t.status === "done") boost = 0.82; else if (t.due && t.due >= today && dayDiff(today, t.due) <= 14) boost = 1.15;
       const d = put({g: "tasks", type: "task", id: t.id, cid: t.courseId || "", date: t.due || "", boost, arch, done: t.status === "done"}, t.title, text, `${t.type} ${cName(t.courseId)} ${arch ? "archived" : ""}`);
       semAdd(d, t.title, `${t.title}. ${t.type}${c ? " for " + c.name : ""}${t.due ? ", due " + t.due : ""}. ${text}`);
+    });
+    // Writing Studio: a paper's sources (by title, author, year, journal or DOI) and its quotes, each a way into that paper
+    if (window.SBWRITE && !inPreview()) allTasks().forEach(t => {
+      const w = t.ws; if (!w || typeof w !== "object" || isArchived(t)) return;
+      const boost = t.status === "done" ? 0.7 : 0.9, C = SBWRITE.CITE, who = x => (x.author || x.editor || []).map(a => a.literal || [a.given, a.family].filter(Boolean).join(" ")).filter(Boolean);
+      const srcs = Array.isArray(w.src) ? w.src.filter(x => x && x.id) : [];
+      srcs.slice(0, 150).forEach(x => {
+        const by = who(x), yr = C.yearOf(x);
+        const doc = put({g: "writing", type: "wsrc", id: t.id + "#" + x.id, tid: t.id, cid: t.courseId || "", boost}, x.title || "Untitled source", [by.slice(0, 3).join(", ") + (by.length > 3 ? " et al." : ""), yr, x["container-title"] || x.publisher].filter(Boolean).join(" · "), `${by.join(" ")} ${x.DOI || ""} ${x.ISBN || ""} ${x.ann || ""} ${t.title} source reference citation writing studio`);
+        if (x.ann) semAdd(doc, x.title || "Source", `${x.title || ""}. ${x.ann}`);
+      });
+      (Array.isArray(w.q) ? w.q : []).filter(x => x && x.id && x.t).slice(0, 300).forEach(x => {
+        const sc = srcs.find(y => y.id === x.sid), fam = sc ? C.familyOf((sc.author || sc.editor || [])[0]) : "";
+        const doc = put({g: "writing", type: "wquote", id: t.id + "#" + x.id, tid: t.id, cid: t.courseId || "", boost: boost * 0.95}, "“" + String(x.t).slice(0, 140) + (x.t.length > 140 ? "…" : "") + "”", [[fam, sc && C.yearOf(sc)].filter(Boolean).join(" "), x.p ? "p. " + x.p : "", x.n].filter(Boolean).join(" · "), `${x.t} ${sc ? sc.title || "" : ""} ${t.title} quote writing studio`);
+        semAdd(doc, t.title, `Quote${fam ? " from " + fam : ""}: ${x.t}${x.n ? "\n" + x.n : ""}`);
+      });
     });
     allCourses().forEach(c => {
       let meets = ""; try { meets = courseMeetings(c).map(m => `${m.kind} ${meetWhen(m)} ${fmtTime(m.start)}-${fmtTime(m.end)}${m.where ? " " + m.where : ""}`).join("; "); } catch(e) {}
@@ -1518,6 +1538,7 @@ Return JSON only.`;
       case "card": { openDeck(doc.pid); const dk = state.decks[doc.pid]; setTimeout(() => flash(`.fc-cell[data-id="${CSS.escape(doc.id)}"]`), 40); if (dk) cardSheet(dk, doc.id); break; }
       case "quiz": case "question": { openDeck(doc.pid); const qid = doc.type === "quiz" ? doc.id : doc.qid; setTimeout(() => { const b = $(`.aiq-list [data-act="ai-quiz-start"][data-id="${CSS.escape(qid)}"]`); flash(b ? b.closest("li") : ".aiq-sec"); }, 40); break; }
       case "note": openNote(doc.id); break;
+      case "wsrc": case "wquote": if (window.SBWRITE && state.tasks[doc.tid]) SBWRITE.open(doc.tid, doc.type === "wsrc" ? "sources" : "quotes"); break;
       case "board": { const b = state.notes[doc.id]; if (!b || !window.SBWB) break; if (b.archived) archiveSheet(); else { SBWB.open(doc.id); window.scrollTo(0, 0); } break; }
       case "event": case "class": openSchedule(doc); break;
       case "file": {
@@ -1539,6 +1560,7 @@ Return JSON only.`;
     courses: '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/>',
     cards: '<rect x="3" y="7" width="14" height="13" rx="2"/><path d="M7 4h12a2 2 0 0 1 2 2v11"/>',
     notes: '<path d="M4 4h16v10l-6 6H4z"/><path d="M14 20v-6h6"/>',
+    writing: '<path d="M4 19.5V5a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 1.5zM4 19.5A2 2 0 0 0 6 21h12"/><path d="M9 7h6M9 11h4"/>',
     schedule: '<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/>',
     files: '<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/>',
     actions: '<path d="M13 3L5 13h6l-1 8 8-10h-6z"/>',
@@ -1557,6 +1579,7 @@ Return JSON only.`;
     const c = doc.type === "chunk" ? courseOf((state.files[doc.fid] || {}).courseId) : courseOf(doc.cid);
     const bits = [];
     if (doc.type === "task") { const t = state.tasks[doc.id]; if (t) { if (doc.arch) bits.push("Archived"); else if (t.status === "done") bits.push("Complete"); if (t.due) bits.push(esc(fmtShort(t.due))); } }
+    if (doc.type === "wsrc" || doc.type === "wquote") { const t = state.tasks[doc.tid]; bits.push(doc.type === "wsrc" ? "Source" : "Quote"); if (t) bits.push(esc(String(t.title).slice(0, 60))); }
     if ((doc.type === "note" || doc.type === "board") && doc.arch) bits.push("Archived");
     if (doc.type === "board") bits.push("Whiteboard");
     if (doc.type === "card") { const d = state.decks[doc.pid]; if (d) bits.push(esc(d.name)); }

@@ -111,8 +111,8 @@ const OL = {"ISBN:9780374275631": {title: "Thinking, Fast and Slow", authors: [{
   /* Check first: the attached draft is offered */
   await act(page, "ws-open", "t1"); await page.waitForSelector("#dlg[open] .ws-tab");
   ok(/^Sources/.test(await selTab(page)), "a paper with nothing in it yet opens on its stage: Research, on Sources");
-  ok((await page.$$eval("#dlg[open] .ws-tab", x => x.map(e => e.textContent.replace(/\s*\d+$/, "").trim()))).join() === "My Doc,Citations,Sources,Quotes,Outline,Rubric", "the tabs: My Doc, Citations, Sources, Quotes, Outline, Rubric");
-  ok((await page.$$eval("#dlg[open] .ws-stg", x => x.map(e => e.textContent.trim()))).join() === "1Research,2Outline,3Draft,4Check,5Submit", "the stages: Research, Outline, Draft, Check, Submit");
+  ok((await page.$$eval("#dlg[open] .ws-tab", x => x.map(e => e.textContent.replace(/\s*\d+$/, "").trim()))).join() === "Sources,Quotes,Outline,My Doc,Citations,Rubric,Submit", "the tabs, in the order of the stages: Sources, Quotes, Outline, My Doc, Citations, Rubric, Submit");
+  ok(await page.locator("#dlg[open] .ws-stg").count() === 0 && await page.getAttribute("#dlg[open] .ws-tab.is-now", "data-ws-tab") === "sources", "one row: the tabs carry the stages (Research is now, on Sources)");
   await page.click('#dlg[open] [data-ws-tab="doc"]'); await page.waitForSelector("#dlg[open] .ws-offer");
   ok(/Use Essay draft\.txt\?/.test(await page.textContent("#dlg[open] .ws-offer")), "the draft attached to the assignment is offered");
   ok(/Research\s*0 of 3 sources/.test(await page.textContent("#dlg[open] .ws-stg-line")), "where the paper is: " + (await page.textContent("#dlg[open] .ws-stg-line")).replace(/\s+/g, " ").trim());
@@ -141,14 +141,14 @@ const OL = {"ISBN:9780374275631": {title: "Thinking, Fast and Slow", authors: [{
   ok(await fits(page), "Check fits at 1280px");
   // the strip and the tab keys
   { const line = (await page.textContent("#dlg[open] .ws-stg-line")).replace(/\s+/g, " ").trim(), t1n = await task(page, "t1");
-    ok(new RegExp(`^Check ?${t1n.ws.chk.err} citations? to fix`).test(line) && /How many words should it be\?/.test(line) && await page.locator("#dlg[open] .ws-stg.is-done").count() === 2, "the stages follow (4 sources, a checked draft): " + line); }
+    ok(new RegExp(`^Check ?${t1n.ws.chk.err} citations? to fix`).test(line) && /How many words should it be\?/.test(line) && (await page.$$eval("#dlg[open] .ws-tab.is-done", x => x.map(e => e.dataset.wsTab))).join() === "sources,quotes,doc", "the stages follow (4 sources, a checked draft): " + line); }
   await page.focus('#dlg[open] [data-ws-tab="check"]'); await page.keyboard.press("ArrowRight");
-  ok(/^Sources/.test(await selTab(page)) && await page.evaluate(() => document.activeElement.dataset.wsTab) === "sources", "Arrow Right goes from Check to Sources");
+  ok(/^Rubric/.test(await selTab(page)) && await page.evaluate(() => document.activeElement.dataset.wsTab) === "rubric", "Arrow Right goes from Citations to Rubric");
   await page.keyboard.press("ArrowLeft"); await page.keyboard.press("ArrowLeft");
-  ok(/^My Doc/.test(await selTab(page)), "Arrow Left goes back through Check to My Doc");
-  await page.keyboard.press("ArrowLeft");
-  ok(/^Rubric/.test(await selTab(page)), "and wraps from My Doc to the last tab, Rubric");
-  await page.click('#dlg[open] .ws-stages [data-ws-go="sources"]'); await page.waitForSelector("#dlg[open] .ws-refs");
+  ok(/^My Doc/.test(await selTab(page)), "Arrow Left goes back through Citations to My Doc");
+  await page.keyboard.press("Home"); await page.keyboard.press("ArrowLeft");
+  ok(/Submit/.test(await selTab(page)), "and wraps from the first tab, Sources, to the last, Submit");
+  await page.click('#dlg[open] [data-ws-tab="sources"]'); await page.waitForSelector("#dlg[open] .ws-refs");
   const srcTxt = (await page.textContent("#dlg[open] .ws-refs")).replace(/\s+/g, " ");
   ok(/Quoted once · Cited in draft ✓/.test(srcTxt) && /No quotes yet · Cited in draft ✓/.test(srcTxt), "sources show their use");
   ok(/4 of 3 sources the assignment asks for ✓/.test(await page.textContent("#dlg[open] .ws-goal")), "the assignment's minimum, as a bar");
@@ -257,7 +257,7 @@ const OL = {"ISBN:9780374275631": {title: "Thinking, Fast and Slow", authors: [{
     const res = (await mp.textContent("#dlg[open] .ws-res")).replace(/\s+/g, " ");
     ok(/2 citations put a comma between the author and the page/.test(res) && /In MLA, write \(Walker 112\), not \(Walker, 112\): no comma between the author and the page/.test(res), "MLA: (Walker, 112) is caught, with the right form, and grouped with the other one");
     ok(/In MLA, write \(Carskadon\)/.test(res) && /MLA citations have no year/.test(res), "MLA: (Carskadon 2011) is caught: no year in MLA");
-    ok(await mp.locator("#dlg[open] .ws-stages .ws-stg").count() === 5 && await mp.locator("#dlg[open] [data-ws-style]").count() === 1, "the stages and the citation style sit above the citation check");
+    ok(await mp.locator("#dlg[open] .ws-stg-line").count() === 1 && await mp.locator("#dlg[open] [data-ws-style]").count() === 1, "where the paper is and the citation style sit above the citation check");
     ok(/In MLA, the list is called Works Cited/.test(res) && /Yours is called “References”/.test(res), "MLA: the References heading is caught");
     ok(!/\(Lo et al\.\)|\(Ray 30\)/.test(res.replace(/Show the others:.*?(?=Should|$)/, "")), "(Lo et al.) and (Ray 30) are right in MLA, so they aren't flagged");
     ok(/Works Cited: fix the entry for Walker \(2017\)/.test(res) && /Add the publisher: Scribner/.test(res) && /Should be: ?Walker, Matthew\. Why We Sleep: Unlocking the Power of Sleep and Dreams\. Scribner, 2017\./.test(res), "a Works Cited entry: what's missing and the right version");
@@ -293,7 +293,7 @@ const OL = {"ISBN:9780374275631": {title: "Thinking, Fast and Slow", authors: [{
   ok(await fits(pp), "Check, with the draft's sources added, fits at 390px");
   await pp.locator("#dlg[open] .ws-is-b", {hasText: "Johnson"}).click(); await pp.waitForSelector("#dlg[open] .ws-dv .ws-mark");
   ok(await fits(pp), "the draft view fits at 390px");
-  await pp.click('#dlg[open] [data-ws-go="sources"]'); await pp.waitForTimeout(200);
+  await pp.click('#dlg[open] [data-ws-tab="sources"]'); await pp.waitForTimeout(200);
   ok(await fits(pp), "Sources with the strip fits at 390px");
   await pp.click('#dlg[open] [data-ws-tab="quotes"]'); await pp.click("#dlg[open] [data-ws-hlpdf]"); await pp.waitForSelector("#dlg[open] .ws-flist");
   ok(await fits(pp), "the PDF picker fits at 390px");
@@ -306,7 +306,7 @@ const OL = {"ISBN:9780374275631": {title: "Thinking, Fast and Slow", authors: [{
   await fp.click('nav.tabs [data-tab="courses"]'); await fp.waitForTimeout(300); await act(fp, "cf-view", "writing"); await fp.waitForSelector(".wsr-card");
   ok(/^1 Free$/i.test((await fp.textContent(".wsr-card .wsr-badge")).trim()) && !/PRO/.test(await fp.textContent(".wsr-card .btn")), "free accounts see 1 Free in the card's corner while this term's paper is unused (not on Open)");
   await fp.click(".wsr-card .btn >> nth=0"); await fp.waitForSelector("#askDlg[open]");
-  ok(/one paper a term/.test(await fp.textContent("#askDlg")), "which offers this term's free paper first");
+  ok(/one (free )?paper a term/.test(await fp.textContent("#askDlg")), "which offers this term's free paper first");
   await fp.click("#askDlg #askAlt"); await fp.waitForSelector("#dlg[open] .plan-sheet");
   ok(/Writing Studio is part of Studyboard Pro/.test(await fp.textContent("#dlg[open]")), "See Pro opens the Pro sheet");
   await fctx.close();
