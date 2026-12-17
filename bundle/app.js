@@ -34394,7 +34394,7 @@ const SCN20 = (() => {
     // the library makes its sprite canvases with document.createElement and reads window.devicePixelRatio
     self.window = self; self.document = {createElement: () => new OffscreenCanvas(1, 1)};
     const stop = () => { if (raf > 0) cancelAnimationFrame(raf); clearTimeout(rafT); raf = 0; rafT = 0; };
-    const gapNow = () => (performance.now() < hold60 ? 14 : gap);
+    const gapNow = () => (performance.now() < hold60 ? Math.max(14, gap) : gap);
     const running = () => !hidden && (live || performance.now() < finUntil);
     const next = () => { const g = gapNow(), wait = last ? g - (performance.now() - last) + 1 : 0; if (g > 45 && wait > 4) { rafT = setTimeout(() => { rafT = 0; if (raf === -1) raf = requestAnimationFrame(tick); }, wait); return -1; } return requestAnimationFrame(tick); };
     function draw(){
@@ -34498,7 +34498,8 @@ const SCN20 = (() => {
   const stopLoop = () => { if (cur && cur.wk) return; cancelAnimationFrame(raf); clearTimeout(rafT); raf = 0; rafT = 0; };
   // Sleep between frames
   let cost2 = 0, hold60 = 0;
-  const gapNow = () => (performance.now() < hold60 ? 14 : (MO() ? MO().frameMs() : FRAME_MS));
+  // a scene that can't keep up holds at 60 for a while, but never draws faster than the frame rate it was given
+  const gapNow = () => { const g = MO() ? MO().frameMs() : FRAME_MS; return performance.now() < hold60 ? Math.max(14, g) : g; };
   const nextFrame = () => { const gap = gapNow(), wait = last ? gap - (performance.now() - last) + 1 : 0; if (gap > 45 && wait > 4) { rafT = setTimeout(() => { rafT = 0; if (raf === -1) raf = requestAnimationFrame(tick); }, wait); return -1; } return requestAnimationFrame(tick); };
   const broken = new Set();
   // the Shop's live preview of a scene is running (live(), below): the board's own scene waits under it
@@ -144288,7 +144289,7 @@ const AUTOPILOT = (() => {
   const root = document.documentElement;
 
   /* ================= Animations governor ================= */
-  const mqReduce = mm("(prefers-reduced-motion: reduce)"), mqData = mm("(prefers-reduced-data: reduce)"), mqPhone = mm("(max-width:719px)"), mqContrast = mm("(prefers-contrast: more)");
+  const mqReduce = mm("(prefers-reduced-motion: reduce)"), mqData = mm("(prefers-reduced-data: reduce)"), mqPhone = mm("(max-width:719px)"), mqContrast = mm("(prefers-contrast: more)"), mqTouch = mm("(hover: none) and (pointer: coarse)");
   const MODES = ["full", "off"], RANK = {full: 0, static: 1}, KEY = "studyboard:anim";
   const worse = (a, b) => RANK[a] >= RANK[b] ? a : b;
   // Animations are on (full) or off. With no choice stored they follow the device: Off when it asks for Reduce Motion (people
@@ -144309,8 +144310,11 @@ const AUTOPILOT = (() => {
   const effPref = () => pref || (reduceSys() ? "off" : "full");
   function level(){ return effPref() === "off" ? "static" : "full"; }
   const live = () => level() !== "static" && !held && !blurred && !idle && !covered && !desk.locked && !document.hidden;
-  // Scenes draw on every screen refresh: 60 on most phones, 120 on ProMotion iPhones and high-refresh Android (the 4 ms floor only ignores duplicate callbacks).
-  const frameMs = () => 4;
+  // Scenes draw on every screen refresh on a computer (the 4 ms floor only ignores duplicate callbacks). On a phone or tablet
+  // they draw on every refresh up to 60 a second: 60 Hz and 90 Hz screens draw every frame, 120 Hz screens every other one.
+  // Redrawing two screen-sized canvases at 120 kept the GPU busy and made phones hot, and the slow-moving scenes look the
+  // same at 60 (iPhone web views already hold animation at 60).
+  const frameMs = () => (mqTouch && mqTouch.matches ? 10 : 4);
   const dprScale = () => 1;
   const noParticles = () => level() !== "full";
   const pauseWhy = () => held ? "you paused it" : document.hidden ? "the tab is hidden" : blurred ? "the window isn't in front" : idle ? "no activity for a few minutes" : covered ? "a full-screen sheet is open" : "";
@@ -144351,7 +144355,7 @@ const AUTOPILOT = (() => {
     if (DESK.getPower) DESK.getPower().then(set).catch(() => {});
     if (DESK.onPower) DESK.onPower(set);
   } } catch (e) {}
-  onMq(mqReduce, () => emit(true)); onMq(mqData, () => emit(true)); onMq(mqContrast, () => applyContrast());
+  onMq(mqReduce, () => emit(true)); onMq(mqData, () => emit(true)); onMq(mqTouch, () => emit(true)); onMq(mqContrast, () => applyContrast());
   window.addEventListener("blur", () => { blurred = true; emit(); });
   window.addEventListener("focus", () => { blurred = false; lastInput = Date.now(); idle = false; emit(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { lastInput = Date.now(); idle = false; } emit(); });
