@@ -53,6 +53,12 @@ function COMP_SET_KIT(K){
   const {OUT, WEAR, INK} = K, f = n => Math.round(n * 100) / 100;
   const WF = WEAR, WS = def => `style="stroke:var(--cp-wear,${def || "#5B7FD6"})"`;
   const GOLD = "#F5C542", GOLD_D = "#D9A21F", GOLD_L = "#FFE58A", SILVER = "#DDE2EA", SILVER_D = "#9AA3B2", BRASS = "#D4A04A", BRASS_D = "#9C6B26";
+  /* clear(e, side, x0, x1, y0, y1): how far a part hanging down one side of the head (side 1 right, -1 left; from x0 to x1 out from
+     the middle and y0 to y1 under the band, in the hat's units) must move out to keep off that eye. e is where the eyes are in the hat's
+     own space ({lx, rx, ly, ry, r}: a head piece marked aroundEyes is given it; without it, as on its wardrobe tile, nothing moves).
+     It returns {d, yt, yb}: the move (0 when the eye is clear of the part) and the eye's top and bottom */
+  const clear = (e, side, x0, x1, y0, y1) => { if (!e) return {d: 0, yt: 0, yb: 0}; const x = side > 0 ? e.rx : -e.lx, y = side > 0 ? e.ry : e.ly, r = e.r;
+    if (!(x + r > x0 - .5 && x - r < x1 - .5 && y + r > y0 && y - r < y1)) return {d: 0, yt: 0, yb: 0}; return {d: f(Math.max(0, x + r + 1.4 - x0)), yt: f(y - r), yb: f(y + r)}; };
   const A = (k, inner, st) => `<g class="cpa cpa-${k}"${st ? ` style="${st}"` : ""}>${inner}</g>`;
   const line2 = (d, w, col) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${f(w + 2)}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" ${col.indexOf("style=") === 0 ? col : `stroke="${col}"`} stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const ny = (hw, y0, dip, x) => f(y0 + dip * (1 - (x / hw) * (x / hw)));
@@ -82,7 +88,7 @@ function COMP_SET_KIT(K){
   const bolt = (x, y, s, fill) => `<path d="M${f(x + 1 * s)} ${f(y - 6 * s)}L${f(x - 3 * s)} ${f(y + .6 * s)}H${f(x)}L${f(x - 1.4 * s)} ${f(y + 6 * s)}L${f(x + 3.4 * s)} ${f(y - 1 * s)}H${f(x + .4 * s)}Z" fill="${fill}" ${OUT(Math.max(.8, s))}/>`;
   const feath = (x, y, a, l, w, fill) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 0Q${-w} ${f(-l * .5)} 0 ${-l}Q${w} ${f(-l * .5)} 0 0Z" ${fill} ${OUT(1.1)}/><path d="M0 -1V${f(-l * .82)}" stroke="#D9D4E6" stroke-width=".6"/></g>`;
   const bell = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${GOLD}" ${OUT(Math.max(.8, r * .45))}/><path d="M${f(x - r * .6)} ${f(y + r * .2)}H${f(x + r * .6)}" stroke="${GOLD_D}" stroke-width="${f(r * .3)}"/><circle cx="${f(x - r * .35)}" cy="${f(y - r * .35)}" r="${f(r * .28)}" fill="#fff"/>`;
-  return {f, WF, WS, GOLD, GOLD_D, GOLD_L, SILVER, SILVER_D, BRASS, BRASS_D, A, line2, ny, along, band, bandD, arcP, star, spark, pair, bridge, temples, shine, rr, gem, pearl, heart, gear, tartan, puffs, bolt, feath, bell};
+  return {f, WF, WS, GOLD, GOLD_D, GOLD_L, SILVER, SILVER_D, BRASS, BRASS_D, A, line2, ny, along, band, bandD, arcP, star, spark, pair, bridge, temples, shine, rr, gem, pearl, heart, gear, tartan, puffs, bolt, feath, bell, clear};
 }
 var COMP_SET_PARTS = [];
 (function(){
@@ -90,7 +96,7 @@ var COMP_SET_PARTS = [];
   COMP_ACC_MORE = K => base(K).concat(COMP_SET_ITEMS(K));
 })();
 function COMP_SET_ITEMS(K){
-  const {OUT, WEAR, INK} = K, {f, WF, WS, GOLD, GOLD_D, GOLD_L, SILVER, SILVER_D, BRASS, BRASS_D, A, line2, ny, along, band, bandD, arcP, star, spark, pair, bridge, temples, shine, rr, gem, pearl, heart, gear, tartan, puffs, bolt, feath, bell} = COMP_SET_KIT(K);
+  const {OUT, WEAR, INK} = K, {f, WF, WS, GOLD, GOLD_D, GOLD_L, SILVER, SILVER_D, BRASS, BRASS_D, A, line2, ny, along, band, bandD, arcP, star, spark, pair, bridge, temples, shine, rr, gem, pearl, heart, gear, tartan, puffs, bolt, feath, bell, clear} = COMP_SET_KIT(K);
   /* ================= Head ================= */
   const HEAD = [
     // Nurse: the folded cap with the red cross, scrubs-coloured band
@@ -104,7 +110,7 @@ function COMP_SET_ITEMS(K){
       <path d="M-11.9 -5.6Q0 -3.6 11.9 -5.6V-1.4Q0 .6 -11.9 -1.4Z" fill="${SILVER}" ${OUT(1.6)}/><path d="M7.2 -5V-1" stroke="${SILVER_D}" stroke-width="1.6"/><path d="M8.6 -4.9V-1.1" stroke="${SILVER_D}" stroke-width=".8"/>
       <path d="M-24 -1.6Q-14 2.6 0 2.4Q14 2.6 24 -5.6Q24.6 4.6 0 6Q-24.4 5 -24 -1.6Z" ${WF} ${OUT(2.4)}/><path d="M-20.4 .4Q-10 4.6 0 4.4Q10 4.6 20.4 .4" fill="none" stroke="${INK}" stroke-opacity=".2" stroke-width="1.4"/>`},
     // Aviator: a leather flying cap with fleece trim and a gold wing badge
-    {id: "set-flightcap", name: "Leather Flight Cap", def: "#8A5A36", art: () =>
+    {id: "set-flightcap", name: "Leather Flight Cap", def: "#8A5A36", lift: {"venice-pippo": -2}, art: () =>
       `<path d="M-15.5 4C-16.5 -10 -9 -17.5 0 -17.5S16.5 -10 15.5 4Q15 9.5 12 10.5Q9.6 6 10 1Q0 3 -10 1Q-9.6 6 -12 10.5Q-15 9.5 -15.5 4Z" ${WF} ${OUT(2.4)}/><path d="M0 -17.3V1.6" stroke="${INK}" stroke-opacity=".28" stroke-width="1.2" stroke-dasharray="1.6 1.4"/><path d="M-9.4 -13.6Q-12 -7 -12 0" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2.2" stroke-linecap="round"/>
       <path d="M-15.2 1.8Q0 5 15.2 1.8" fill="none" stroke="${INK}" stroke-width="5.6" stroke-linecap="round"/><path d="M-15.2 1.8Q0 5 15.2 1.8" fill="none" stroke="#F4E9D4" stroke-width="3.6" stroke-linecap="round"/>${[-12, -7, -2, 3, 8, 13].map(x => `<circle cx="${x}" cy="${f(2.4 + 1.4 * (1 - x * x / 230))}" r=".55" fill="#D8C7A6"/>`).join("")}
       <path d="M-5.6 -8.4Q-3 -9.6 -1.3 -8.4L0 -9.2L1.3 -8.4Q3 -9.6 5.6 -8.4Q3.4 -6.4 1.1 -6.8L0 -5.8L-1.1 -6.8Q-3.4 -6.4 -5.6 -8.4Z" fill="${GOLD}" ${OUT(1)}/><circle cx="0" cy="-7.8" r="1.2" fill="${GOLD_D}"/>`},
@@ -127,7 +133,7 @@ function COMP_SET_ITEMS(K){
         <path d="M-12.5 -6Q-17 -3 -15 3Q-12 2 -10.5 -1Z" fill="#7C5F3E" ${OUT(1.6)}/><path d="M12.5 -6Q17 -3 15 3Q12 2 10.5 -1Z" fill="#7C5F3E" ${OUT(1.6)}/>
         <path d="M-2.4 -17.6Q-6.4 -21.6 -4 -22.8Q-1.4 -22.8 0 -18.6Q1.4 -22.8 4 -22.8Q6.4 -21.6 2.4 -17.6Z" fill="#5A3B22" ${OUT(1.3)}/><circle cx="0" cy="-17.6" r="1.4" fill="#5A3B22" ${OUT(1)}/>`; }},
     // Judge: a curled barrister's wig, rows of rolls down each side
-    {id: "set-wig", name: "Barrister's Wig", def: "#E9E4D8", icon: [8, .85], art: () => {
+    {id: "set-wig", name: "Barrister's Wig", def: "#E9E4D8", icon: [8, .85], lift: {"rainforest-dart": -2}, art: () => {
       const roll = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="3.8" ry="2.5" ${WF} ${OUT(1.4)}/><path d="M${f(x - 2)} ${f(y - .2)}Q${x} ${f(y + 1.4)} ${f(x + 2)} ${f(y - .2)}" fill="none" stroke="#A69E8C" stroke-width="1"/>`;
       return `<path d="M-15 3C-16.5 -10 -9 -17.5 0 -17.5S16.5 -10 15 3Q0 0 -15 3Z" ${WF} ${OUT(2.4)}/>${[-10, -5, 0, 5, 10].map(x => `<path d="M${x} -16Q${x - 1.6} -8 ${x} 0" fill="none" stroke="#B3AB98" stroke-width="1.1" stroke-linecap="round"/>`).join("")}
         ${[[-15.5, -6], [-16.6, -1.4], [-17, 3.2], [-16.6, 7.8]].map(([x, y]) => roll(x, y)).join("")}${[[15.5, -6], [16.6, -1.4], [17, 3.2], [16.6, 7.8]].map(([x, y]) => roll(x, y)).join("")}
@@ -163,10 +169,12 @@ function COMP_SET_ITEMS(K){
       <g transform="translate(10 -15)">${A("spin", gear(4.8, 8, BRASS, .3), "animation-duration:6s")}</g><g transform="translate(13.6 -9.4)">${A("spinr", gear(2.8, 6, BRASS_D, .34), "animation-duration:3.5s")}</g>
       <path d="M-18 1Q-18 -3.2 -10 -2.2Q0 0 10 -2.2Q18 -3.2 18 1Q18 5 0 5Q-18 5 -18 1Z" ${WF} ${OUT(2.4)}/>`},
     // Cyber: a headset arching over the head, glowing fins and ear pieces
-    {id: "set-synthset", name: "Synth Headset", def: "#2B2D3A", anim: true, icon: [4, .9], lift: {"valentines-heart": -2}, art: () =>
-      // the arch rests on the crown (the band's line, y 0 to 4) and comes down the sides to cups level with the top of the face
-      `${line2("M-16.4 8Q-17.6 -6.6 0 -6.8Q17.6 -6.6 16.4 8", 3, "style=\"stroke:var(--cp-wear,#2B2D3A)\"")}<path d="M-12.6 -1.6Q-11 -4.8 0 -5Q11 -4.8 12.6 -1.6" fill="none" stroke="#3CF2FF" stroke-width=".9" stroke-linecap="round" opacity=".9"/>
-      ${[-1, 1].map(s => `<g transform="scale(${s} 1)"><path d="M5.4 -6.2L9.4 -14L10.4 -5.4Z" fill="#1E1B26" ${OUT(1.3)}/>${A("glow", `<path d="M6.8 -6.6L9.2 -11L9.6 -6.4Z" fill="#FF3CAC"/>`, s > 0 ? "animation-delay:-1.1s" : "")}<rect x="13.4" y="3.2" width="6.4" height="10.4" rx="3" ${WF} ${OUT(1.8)}/><rect x="15.2" y="5.2" width="2.8" height="6.4" rx="1.4" fill="#3CF2FF"/>${A("glow", `<rect x="14.4" y="4.4" width="4.4" height="8" rx="2.2" fill="#3CF2FF" opacity=".6"/>`)}</g>`).join("")}`},
+    {id: "set-synthset", name: "Synth Headset", def: "#2B2D3A", anim: true, aroundEyes: true, icon: [4, .9], lift: {"valentines-heart": -2}, art: e => {
+      // the arch rests on the crown (the band's line, y 0 to 4) and comes down the sides to cups level with the top of the face;
+      // on a face whose eyes sit wide or high the cups move out beside them (the arch widens to meet them) rather than cover them
+      const dR = clear(e, 1, 13.4, 19.8, 3.2, 13.6).d, dL = clear(e, -1, 13.4, 19.8, 3.2, 13.6).d;
+      return `${line2(`M${f(-16.4 - dL)} 8Q${f(-17.6 - dL)} -6.6 0 -6.8Q${f(17.6 + dR)} -6.6 ${f(16.4 + dR)} 8`, 3, "style=\"stroke:var(--cp-wear,#2B2D3A)\"")}<path d="M-12.6 -1.6Q-11 -4.8 0 -5Q11 -4.8 12.6 -1.6" fill="none" stroke="#3CF2FF" stroke-width=".9" stroke-linecap="round" opacity=".9"/>
+      ${[-1, 1].map(s => `<g transform="scale(${s} 1)"><path d="M5.4 -6.2L9.4 -14L10.4 -5.4Z" fill="#1E1B26" ${OUT(1.3)}/>${A("glow", `<path d="M6.8 -6.6L9.2 -11L9.6 -6.4Z" fill="#FF3CAC"/>`, s > 0 ? "animation-delay:-1.1s" : "")}<g${(s > 0 ? dR : dL) ? ` transform="translate(${s > 0 ? dR : dL} 0)"` : ""}><rect x="13.4" y="3.2" width="6.4" height="10.4" rx="3" ${WF} ${OUT(1.8)}/><rect x="15.2" y="5.2" width="2.8" height="6.4" rx="1.4" fill="#3CF2FF"/>${A("glow", `<rect x="14.4" y="4.4" width="4.4" height="8" rx="2.2" fill="#3CF2FF" opacity=".6"/>`)}</g></g>`).join("")}`; }},
     {id: "set-bicorne", name: "Captain's Bicorne", def: "#1E1B26", icon: [12, .8], art: () =>
       `<path d="M2 -14Q-4 -30 -20 -28Q-12 -25 -11 -18Q-8 -12 -2 -9Z" fill="#E5484D" ${OUT(2)}/><path d="M-2 -12Q-8 -24 -17 -26.4M-6 -18.4l2.6 -1.6M-9.4 -22l2 -2M-12 -17.4l2.4 -.2" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.1" stroke-linecap="round"/>
       <path d="M-24 2Q-17 -6 -10 -11Q-4 -21 0 -21Q4 -21 10 -11Q17 -6 24 2Q12 5.6 0 4Q-12 5.6 -24 2Z" ${WF} ${OUT(2.4)}/><path d="M-22 1Q-16 -5 -9.6 -9.4Q-4 -19 0 -19.2Q4 -19 9.6 -9.4Q16 -5 22 1" fill="none" stroke="${GOLD}" stroke-width="1.6" stroke-linecap="round"/><path d="M-21.6 2.2Q-12 4.6 0 3Q12 4.6 21.6 2.2" fill="none" stroke="${GOLD}" stroke-width="1.6" stroke-linecap="round"/>
@@ -179,9 +187,26 @@ function COMP_SET_ITEMS(K){
       <path d="M-16 -.4Q0 -4.4 16 -.4V3Q0 -1 -16 3Z" ${WF} ${OUT(2)}/>${[-11, -5.5, 5.5, 11].map(x => `<circle cx="${x}" cy="${f(.4 + Math.abs(x) * .06)}" r="1.1" fill="#B57BFF" ${OUT(.6)}/>`).join("")}
       <g>${A("swing", `<path d="M0 1V5" stroke="${GOLD_D}" stroke-width=".9"/><path d="M0 4.6L2.2 7.6L0 11L-2.2 7.6Z" fill="#7A5BFF" ${OUT(1.1)}/><path d="M-.7 6.8L0 5.8" stroke="#fff" stroke-width=".7"/>`, "animation-duration:2.4s")}</g>`},
     // Pharaoh: the striped nemes with lappets and a cobra on the brow
-    {id: "set-nemes", name: "Nemes Headdress", def: "#2E5AAC", icon: [6, .7], lift: {"valentines-heart": -5}, art: () => {
-      const N = "M-15 1C-16 -10 -9 -17 0 -17S16 -10 15 1L20 16Q17 18 13.6 16.6L12 5Q0 2.4 -12 5L-13.6 16.6Q-17 18 -20 16Z";
-      let st = ""; for (let y = -16; y < 18; y += 3.2) st += `<path d="M-30 ${f(y)}Q0 ${f(y - 4)} 30 ${f(y)}" stroke="${GOLD}" stroke-width="1.6" fill="none"/>`;
+    {id: "set-nemes", name: "Nemes Headdress", def: "#2E5AAC", aroundEyes: true, icon: [6, .7], lift: {"valentines-heart": -5}, art: e => {
+      // the lappets hang beside the face: where the eyes sit wide or high they flare out past them (and reach a little below them)
+      // instead of hanging over them
+      const R = clear(e, 1, 12, 20, 1, 16.6), L = clear(e, -1, 12, 20, 1, 16.6);
+      // one side's lappet (k 1 right, -1 left), from the dome's edge: as drawn, it slants out and down to its outer bottom corner, curls
+      // under and goes up its inner edge. Moved out past an eye, the cloth first runs out above the eye, then hangs straight down
+      // beside it, and its inner top corner stays above the eye so the front's lower edge passes over it
+      const lap = (k, c) => { const d = c.d, x = v => f(k * (v + d));
+        if (!d) return `L${f(k * 20)} 16Q${f(k * 17)} 18 ${f(k * 13.6)} 16.6L${f(k * 12)} 5`;
+        const yt = Math.min(5, Math.max(3.4, c.yt - .6)), yb = Math.max(16, c.yb + 2.6);
+        return `Q${x(14)} ${f(Math.min(1, yt - 2.4))} ${x(20)} ${f(yt)}L${x(20)} ${f(yb)}Q${x(17)} ${f(yb + 2)} ${x(13.6)} ${f(yb + .6)}L${x(12)} ${f(yt)}`; };
+      // the left side is the same path run backwards
+      const lapL = c => { const d = c.d, x = v => f(-(v + d));
+        if (!d) return `L-13.6 16.6Q-17 18 -20 16`;
+        const yt = Math.min(5, Math.max(3.4, c.yt - .6)), yb = Math.max(16, c.yb + 2.6);
+        return `L${x(13.6)} ${f(yb + .6)}Q${x(17)} ${f(yb + 2)} ${x(20)} ${f(yb)}L${x(20)} ${f(yt)}Q${x(14)} ${f(Math.min(1, yt - 2.4))} -15 1`; };
+      const N = `M-15 1C-16 -10 -9 -17 0 -17S16 -10 15 1${lap(1, R)}Q0 2.4 ${f(-(12 + L.d))} ${L.d ? f(Math.min(5, Math.max(3.4, L.yt - .6))) : 5}${lapL(L)}Z`;
+      // the stripes reach as far out and down as the lappets do
+      const w = 30 + Math.max(R.d, L.d), y1 = Math.max(18, R.d ? R.yb + 5.6 : 0, L.d ? L.yb + 5.6 : 0);
+      let st = ""; for (let y = -16; y < y1; y += 3.2) st += `<path d="M${f(-w)} ${f(y)}Q0 ${f(y - 4)} ${f(w)} ${f(y)}" stroke="${GOLD}" stroke-width="1.6" fill="none"/>`;
       return `<clipPath id="cpsNem"><path d="${N}"/></clipPath><path d="${N}" ${WF}/><g clip-path="url(#cpsNem)">${st}</g><path d="${N}" fill="none" ${OUT(2.4)}/>
         <path d="M-15.4 -1.6Q0 -4.6 15.4 -1.6V3.4Q0 .4 -15.4 3.4Z" fill="${GOLD}" ${OUT(1.8)}/>${[-10, -5, 0, 5, 10].map(x => `<path d="M${x} ${f(-2.4 + .01 * x * x)}V${f(2.4 + .01 * x * x)}" stroke="${GOLD_D}" stroke-width=".9"/>`).join("")}
         <path d="M0 -1.6Q-3.4 -5 -1.6 -8.6Q0 -11 1.8 -9.2Q3 -7.6 1.2 -6.2Q.4 -4 1.6 -1.6Z" fill="${GOLD}" ${OUT(1.2)}/><path d="M-1.2 -9.6Q-3.6 -10.4 -3.6 -8Q-2.6 -6.6 -1.4 -7.6" fill="${GOLD}" ${OUT(.9)}/><circle cx=".4" cy="-8.6" r=".6" fill="#C21837"/>`; }},
@@ -386,13 +411,13 @@ function COMP_SET_ITEMS(K){
       const t = f(hw + 7), side = s => `<path d="M${f(s * hw * .4)} 1Q${f(s * (hw + 2))} -2 ${f(s * t)} -20Q${f(s * (hw + 9))} -10 ${f(s * (hw + 6))} 2Q${f(s * hw * .8)} 4 ${f(s * hw * .4)} 1Z" fill="#1E1B26" ${OUT(2)}/><path d="M${f(s * hw * .5)} 0Q${f(s * (hw + 1))} -2 ${f(s * (t - 1.4))} -17Q${f(s * (hw + 5.6))} -8 ${f(s * (hw + 4))} 1Z" ${WF}/>`;
       return `${side(-1)}${side(1)}<path d="M${f(-hw)} -4Q0 3 ${f(hw)} -4V0Q0 7 ${f(-hw)} 0Z" fill="#1E1B26" ${OUT(2)}/>${line2("M-6 3Q0 6 6 3", 1, GOLD)}<path d="M0 1.6L2.8 4.6L0 7.8L-2.8 4.6Z" fill="${GOLD}" ${OUT(1.1)}/>${gem(0, 4.6, 1.9, "#C21837", .7)}`; }},
     // Elf: a green ranger's cloak collar, hood folds behind, a gold leaf clasp
-    {id: "set-rangercloak", name: "Ranger's Cloak", def: "#2F7A44", icon: [-6, .8], art: hw => {
+    {id: "set-rangercloak", name: "Ranger's Cloak", def: "#2F7A44", icon: [-6, .8], lift: {"japan-musu": 8, "france-coco": 4, "cafe-latte": 1}, art: hw => {
       const b = f(hw + 4);
       return `<path d="M${f(-hw - 2)} -3Q${-b} -12 ${f(-hw * .4)} -9Q0 -7 ${f(hw * .4)} -9Q${b} -12 ${f(hw + 2)} -3Z" ${WF} ${OUT(2)}/><path d="M${f(-hw - 2)} -3Q${-b} -12 ${f(-hw * .4)} -9Q0 -7 ${f(hw * .4)} -9Q${b} -12 ${f(hw + 2)} -3Z" fill="${INK}" opacity=".22"/>
         <path d="M${f(-hw)} -4Q0 3 ${f(hw)} -4L${b} 10Q0 15 ${-b} 10Z" ${WF} ${OUT(2.2)}/><path d="M${f(-hw * .5)} 2Q${f(-hw * .6)} 6 ${f(-hw * .7)} 11M${f(hw * .5)} 2Q${f(hw * .6)} 6 ${f(hw * .7)} 11" fill="none" stroke="${INK}" stroke-opacity=".2" stroke-width="1.2"/>
         <path d="M0 0Q4.6 3.6 0 9Q-4.6 3.6 0 0Z" fill="${GOLD}" ${OUT(1.2)}/><path d="M0 1.6V8M0 4L1.8 2.8M0 6L-1.8 4.8" stroke="${GOLD_D}" stroke-width=".7" stroke-linecap="round"/>`; }},
     // Frost: a fluffy snow-white stole with an icy clasp
-    {id: "set-snowstole", name: "Snow Fox Stole", def: "#FFFFFF", icon: [-8, .85], art: hw => {
+    {id: "set-snowstole", name: "Snow Fox Stole", def: "#FFFFFF", icon: [-8, .85], lift: {"japan-musu": 1.5}, art: hw => {
       const pts = along(hw, -1, 3.6, Math.max(7, Math.round(hw / 2.8)), .98);
       return `${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.6" fill="${INK}" stroke="${INK}" stroke-width="3.2"/>`).join("")}${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.6" ${WF}/>`).join("")}${pts.map(([x, y], i) => `<path d="M${f(x - 2)} ${f(y - 1)}q1 -1.4 2.6 -1" fill="none" stroke="#D6EAF7" stroke-width=".9" stroke-linecap="round"/>${i % 3 === 1 ? `<path d="M${x} ${f(y + 1.6)}v1.6" stroke="#9AB8D0" stroke-width=".9" stroke-linecap="round"/>` : ""}`).join("")}
         <path d="M0 2.4L3.4 6.6L0 10.8L-3.4 6.6Z" fill="#9BE3FF" ${OUT(1.3)}/><path d="M0 4V9.4M-1.8 6.6H1.8" stroke="#fff" stroke-width=".7" stroke-linecap="round"/>`; }},
@@ -569,7 +594,7 @@ function COMP_SET_ITEMS(K){
       return `${wing}<g transform="scale(-1 1)">${wing}</g><path d="M-15.6 -1Q0 -4 15.6 -1V2.8Q0 -.2 -15.6 2.8Z" fill="${GOLD}" ${OUT(1.8)}/>${gem(0, .4, 2, "#9AD8FF", .8)}
         ${A("bob", `<ellipse cx="0" cy="-16" rx="11" ry="3.4" fill="none" stroke="${INK}" stroke-width="4.4"/><ellipse cx="0" cy="-16" rx="11" ry="3.4" fill="none" stroke="#FFE07A" stroke-width="2.4"/><path d="M-7 -18.6Q-2 -19.6 3 -19.4" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round"/>`, "animation-duration:2.6s")}`; }},
     // Imp: little red horns and a flame flickering between them
-    {id: "set-imphorns", name: "Imp Horns", def: "#D93A2F", anim: true, icon: [8, .9], art: () => {
+    {id: "set-imphorns", name: "Imp Horns", def: "#D93A2F", anim: true, icon: [8, .9], lift: {"arcade-tape": 2, "cats-toebean": 2}, art: () => {
       const horn = `<path d="M-12.6 1Q-15 -6 -12 -11.6Q-10.4 -14 -8 -14.6Q-10.6 -10.6 -9 -6.6Q-8 -4 -6.4 -1Z" ${WF} ${OUT(2)}/><path d="M-11.6 -3l2.4 -.6M-11.8 -7.2l2.2 -.2" stroke="#fff" stroke-opacity=".4" stroke-width="1" stroke-linecap="round"/>`;
       return `${horn}<g transform="scale(-1 1)">${horn}</g><g transform="translate(0 -3)">${A("flicker", `<path d="M0 0C-3.6 -1 -3.8 -5.6 -1.2 -9.4C-1 -6.6 .4 -6 .6 -8.2C3 -6 3.8 -1.6 0 0Z" fill="#FF7A2F" ${OUT(1)}/><path d="M0 -.6C-1.6 -1.2 -1.6 -3.4 -.4 -5C.2 -3.8 1.6 -3.2 1.4 -2.2C1.4 -1.4 .8 -.6 0 -.6Z" fill="#FFE07A"/>`)}</g>`; }},
     // Jester: a three-pointed cap in two colours, bells that swing on the tips
