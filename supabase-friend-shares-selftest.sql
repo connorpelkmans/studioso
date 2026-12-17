@@ -68,6 +68,29 @@ select public.sbx_ok(public.sbx_try($$select public.take_friend_share((select id
 reset role;
 select public.sbx_ok(not exists (select 1 from public.friend_share_data where id in (select id from ids)), 'The content is deleted once answered');
 
+-- A class recording: only your own files go, and the friend may download just those
+set local role authenticated;
+select public.sbx_as('a2000000-0000-4000-8000-00000000000a');
+select public.sbx_ok(public.sbx_try($$select public.send_to_friends('lecture', 'Lecture 1', '43 min', '{"audio":{"path":"b2000000-0000-4000-8000-00000000000b/x.webm"}}', array['b2000000-0000-4000-8000-00000000000b']::uuid[])$$) like 'err:%your own files%', 'A class can''t name someone else''s file');
+select public.sbx_ok(public.sbx_try($$select public.send_to_friends('lecture', 'Lecture 1', '43 min', '{"files":[]}', array['b2000000-0000-4000-8000-00000000000b']::uuid[])$$) like 'err:%no recording%', 'A class needs its recording');
+select public.sbx_ok(public.send_to_friends('lecture', 'Lecture 1', '43 min', '{"audio":{"path":"a2000000-0000-4000-8000-00000000000a/1-lec.webm"},"files":[{"path":"a2000000-0000-4000-8000-00000000000a/2-slides.pdf"}]}',
+  array['b2000000-0000-4000-8000-00000000000b']::uuid[]) = 1, 'A class recording with its slides');
+select public.sbx_ok(not public.sbfs_file_ok('a2000000-0000-4000-8000-00000000000a/1-lec.webm'), 'The sender isn''t let in by the share');
+select public.sbx_ok(public.sbx_try($$select * from public.friend_share_files$$) like 'err:42501%', 'The file list can''t be read directly');
+select public.sbx_as('b2000000-0000-4000-8000-00000000000b');
+select public.sbx_ok(public.sbfs_file_ok('a2000000-0000-4000-8000-00000000000a/1-lec.webm') and public.sbfs_file_ok('a2000000-0000-4000-8000-00000000000a/2-slides.pdf'), 'Bob may download the recording and slides while it waits');
+select public.sbx_ok(not public.sbfs_file_ok('a2000000-0000-4000-8000-00000000000a/3-other.pdf'), 'but nothing else of Ann''s');
+select public.sbx_ok(public.take_friend_share((select id from public.my_friend_shares() where kind = 'lecture'), true) #>> '{data,audio,path}' = 'a2000000-0000-4000-8000-00000000000a/1-lec.webm', 'Add returns the class');
+select public.sbx_ok(public.sbfs_file_ok('a2000000-0000-4000-8000-00000000000a/1-lec.webm'), 'and the files stay open to Bob for a few days, to copy');
+select public.sbx_as('c2000000-0000-4000-8000-00000000000c');
+select public.sbx_ok(not public.sbfs_file_ok('a2000000-0000-4000-8000-00000000000a/1-lec.webm'), 'Cat can''t download them');
+reset role;
+update public.friend_shares set answered_at = now() - interval '4 days' where kind = 'lecture';
+set local role authenticated;
+select public.sbx_as('b2000000-0000-4000-8000-00000000000b');
+select public.sbx_ok(not public.sbfs_file_ok('a2000000-0000-4000-8000-00000000000a/1-lec.webm'), 'After 3 days Bob can''t any more');
+reset role;
+
 -- Account deletion clears it
 set local role authenticated;
 select public.sbx_as('a2000000-0000-4000-8000-00000000000a');

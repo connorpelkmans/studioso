@@ -2994,7 +2994,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     if (!E.on) { if (b) b.remove(); return; }
     const ae = document.activeElement, focusId = ae && b && b.contains(ae) ? ae.id || ae.dataset.act + (ae.dataset.id || "") : "", caret = ae && ae.id && /^pdeFind/.test(ae.id) ? ae.selectionStart : null;
     const fresh = !b;
-    if (!b) { b = document.createElement("div"); b.className = "pde-bar sm-skip"; b.setAttribute("role", "toolbar"); b.setAttribute("aria-label", "Edit PDF"); sheet.querySelector(".pdr-bar").after(b); b.classList.add("pde-in"); b.addEventListener("animationend", ev => { if (ev.target === b) b.classList.remove("pde-in"); }); }
+    if (!b) { b = document.createElement("div"); b.className = "pde-bar sm-skip"; b.setAttribute("role", "toolbar"); b.setAttribute("aria-label", "Edit PDF"); (sheet.querySelector("#pdrAnnoSub") || sheet.querySelector(".pdr-bar")).after(b); b.classList.add("pde-in"); b.addEventListener("animationend", ev => { if (ev.target === b) b.classList.remove("pde-in"); }); }
     // the pages stay put under the pointer even if the bar's height changes
     const pgs = $("#pdrPages"), y0 = pgs ? pgs.getBoundingClientRect().top : 0;
     b.classList.toggle("compact", !!E.compact); b.classList.toggle("paneled", !!E.panel);
