@@ -257,7 +257,7 @@
         eyes: {lx: 51, rx: 71, y: 45, r: 5.2, style: "dot"},
         mouth: {x: 61, y: 54.5, w: 3.2},
         cheeks: {lx: 43.5, rx: 78.5, y: 53, w: 4.4, h: 2.7, color: "#FF8F8F"},
-        anchors: {top: [61, 23, 0.9, 0], neck: [49.5, 68.5, 0.75, 0, 21.5, 24.5], chest: [67, 72, 0.55], back: [77, 50, 0.75], hands: [61, 76, 0.8]},
+        anchors: {top: [61, 23, 0.9, 0], neck: [49.5, 68.5, 0.75, 0, 21.5, 24.5], chest: [51, 83, 0.5], back: [77, 50, 0.75], hands: [61, 76, 0.8]},
         lines: {
           tap: ["Grab! Hi there! I caught a smile!", "Pinch pinch! You're amazing!", "I'd lift you up if I could!", "Precision cheering activated!", "You're building great things!", "Reach high! You've got this!", "My claws are clapping for you!", "Best project partner ever!"],
           pet: ["Whirr! My joints feel so loose!", "Hehe! Pinchy happy dance!"],
@@ -294,7 +294,7 @@
         eyes: {lx: 48, rx: 72, y: 72, r: 5.2, style: "dot"},
         mouth: {x: 60, y: 81, w: 3.4},
         cheeks: {lx: 38.5, rx: 81.5, y: 80, w: 5, h: 3, color: "#FFB0B8"},
-        anchors: {top: [60, 31.5, 1, 0], neck: [60, 91, 1.15, 0, 77, 90], chest: [80, 96.5, 0.6], back: [92, 72, 0.95], hands: [60, 98, 0.9]},
+        anchors: {top: [60, 31.5, 1, 0], neck: [60, 91, 1.15, 0, 67, 90], chest: [80, 96.5, 0.6], back: [92, 72, 0.95], hands: [60, 98, 0.9]},
         lines: {
           tap: ["Hi! You're the apple of my eye!", "Gold star for showing up today!", "You're learning so much! Wow!", "Crunch crunch! That's happy noise!", "Teacher's pet? No, YOU'RE the star!", "Every lesson makes you shine!", "You've got this! Apple-solutely!", "So proud of you, friend!"],
           pet: ["Hehe! I'm extra shiny now!", "Aww! My leaf is all wiggly!"],

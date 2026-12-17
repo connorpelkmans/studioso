@@ -185,7 +185,7 @@
         eyes: {lx: 48, rx: 72, y: 54, r: 4.6, style: "sparkle", color: "#2A2440"},
         mouth: {x: 49, y: 68, w: 2.6, color: "#2A2440"},
         cheeks: {lx: 40, rx: 80, y: 62, w: 4, h: 2.4, color: "#FF7AB8"},
-        anchors: {top: [60, 30.5, 0.95, 0], neck: [60, 76, 1, 0, 49, 59], bow: [60, 85, 0.65], chest: [72, 82.5, 0.62], back: [84, 80, 0.8], hands: [60, 94, 0.8]},
+        anchors: {top: [60, 30.5, 0.95, 0], neck: [60, 76, 1, 0, 49, 59], bow: [60, 85, 0.65], chest: [49, 84, 0.62], back: [84, 80, 0.8], hands: [60, 94, 0.8]},
         lines: {
           tap: ["Toot! Hi! Look at all my colors!", "I'm painted for good luck, and so are you!", "Big ears, big ideas, big cheers!", "You're doing trunk-tastic!", "Every color on me is a cheer for you!", "Stomp stomp! Look how far you've come!", "An elephant never forgets, and neither will you!", "You make my whole day colorful!"],
           pet: ["Toot toot! That tickles my ears!", "Hehe! More pats, please!"],
@@ -219,7 +219,7 @@
         eyes: {lx: 50, rx: 70, y: 64, r: 4.6, style: "sparkle", color: "#1E2A48"},
         mouth: {x: 60, y: 73, w: 3, color: "#1E2A48"},
         cheeks: {lx: 43, rx: 77, y: 71, w: 3.8, h: 2.4, color: "#FF8AC8"},
-        anchors: {top: [60, 49.5, 0.9, 0], neck: [60, 82, 0.95, 0, 63, 57], chest: [72, 88.5, 0.62], back: [86, 70, 0.8], hands: [60, 92, 0.86]},
+        anchors: {top: [60, 49.5, 0.9, 0], neck: [60, 82, 0.95, 0, 57, 57], chest: [72, 88.5, 0.62], back: [86, 70, 0.8], hands: [60, 92, 0.86]},
         lines: {
           tap: ["Psssht! Hi! A tiny splash hello!", "Pump it up! You're doing great!", "Splish splash, look at you go!", "I'm full of colorful cheers!", "Keep going and I'll spray a rainbow!", "Fresh, bright and ready to help!", "One more page, one more splash!", "You're making a big splash today!"],
           pet: ["Hehe! Careful, I might spritz you!", "Psssht! Happy little bubbles!"],
@@ -264,7 +264,7 @@
         eyes: {lx: 53, rx: 67, y: 64, r: 3.8, style: "sparkle", color: "#3A1A10"},
         mouth: {x: 60, y: 73, w: 2.6, color: "#3A1A10"},
         cheeks: {lx: 47, rx: 73, y: 71, w: 3, h: 2, color: "#FFB0A0"},
-        anchors: {top: [60, 23.5, 0.9, 0], neck: [60, 81.5, 0.95, 0, 53, 56], chest: [70, 87.5, 0.6], back: [84, 60, 0.8], hands: [60, 92, 0.86]},
+        anchors: {top: [60, 23.5, 0.9, 0], neck: [60, 81.5, 0.95, 0, 47, 56], chest: [70, 87.5, 0.6], back: [84, 60, 0.8], hands: [60, 92, 0.86]},
         lines: {
           tap: ["Hello! I've got a little light for you!", "Every page you read makes me glow brighter!", "Look at the stars I'm throwing on the wall!", "Warm light, kind heart, clear mind!", "You're shining tonight!", "Little by little, the whole street lights up!", "Patience and light, that's the way!", "So glad to glow beside you!"],
           pet: ["Hehe! My glass panes are blushing!", "Aww, that makes my flame dance!"],
