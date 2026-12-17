@@ -18,4 +18,6 @@
     <string name="sbn_focus_channel_desc">The running focus session, with Pause and Stop</string>
     <string name="sbn_reminder_channel">Reminders</string>
     <string name="sbn_reminder_channel_desc">Deadline reminders, with Mark Done and Snooze 1 Hour</string>
+    <string name="sbn_call_channel">Group calls</string>
+    <string name="sbn_call_channel_desc">The group call you\'re in, with Mute and Leave</string>
 </resources>

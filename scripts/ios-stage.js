@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Stages the iPhone/iPad app's web files in one step
 "use strict";
-const fs = require("fs"), path = require("path"), {execFileSync} = require("child_process"), {mergePlist} = require("./plist-merge");
+const fs = require("fs"), path = require("path"), {execFileSync} = require("child_process"), {mergePlist, rewordPlist} = require("./plist-merge");
 const root = path.join(__dirname, ".."), www = path.join(root, "ios-www"), wrap = path.join(root, "ios-wrapper");
 
 execFileSync(process.execPath, [path.join(root, "prepare.js")], {cwd: root, stdio: "inherit", env: Object.assign({}, process.env, {STUDYBOARD_OUT: "ios-www", STUDYBOARD_BASE: "capacitor://localhost/"})});
@@ -29,8 +29,12 @@ console.log("ios-stage: staged ios-wrapper/ios-www/ (with native-bridge.js)");
 const plistFile = path.join(wrap, "ios", "App", "App", "Info.plist");
 if (fs.existsSync(plistFile)) {
   const add = mergePlist(fs.readFileSync(plistFile, "utf8"), fs.readFileSync(path.join(wrap, "Info.plist.additions.plist"), "utf8"));
-  if (add.added.length) { fs.writeFileSync(plistFile, add.text); console.log("ios-stage: added to Info.plist: " + add.added.join(", ")); }
+  // and wording Studyboard has changed since (the microphone reason now names group calls), where it's still the old text
+  const re = rewordPlist(add.text, fs.readFileSync(path.join(wrap, "Info.plist.additions.plist"), "utf8"));
+  if (add.added.length || re.changed.length) fs.writeFileSync(plistFile, re.text);
+  if (add.added.length) console.log("ios-stage: added to Info.plist: " + add.added.join(", "));
   else console.log("ios-stage: Info.plist already has the camera, photo and other keys it needs");
+  if (re.changed.length) console.log("ios-stage: reworded in Info.plist: " + re.changed.join(", "));
 }
 
 // Plugins the page relies on that an older setup may not have installed yet: installed here, so the app gets them with
@@ -49,7 +53,7 @@ if (fs.existsSync(plistFile)) {
 }
 
 // Swift files that belong to the StudyboardWidgets target only, and those that both the app and the widgets use
-const WIDGET_ONLY = ["StudyboardWidgets.swift", "StudyboardHomeWidgets.swift"], WIDGET_BOTH = ["StudyboardHomeWidgetData.swift"];
+const WIDGET_ONLY = ["StudyboardWidgets.swift", "StudyboardHomeWidgets.swift", "StudyboardCallWidget.swift"], WIDGET_BOTH = ["StudyboardHomeWidgetData.swift", "StudyboardCallAttributes.swift"];
 // Swift files dragged into Xcode with "Copy items if needed" are copies, so later fixes to ios-wrapper/native/ would never
 // reach the app. Any of them found in the Xcode project are refreshed here (files you haven't added are left out).
 {
@@ -252,6 +256,11 @@ let homeWidgets = {ok: false};
 try { if (fs.existsSync(path.join(wrap, "ios", "App", "App.xcodeproj"))) homeWidgets = require("./ios-widgets").setupHomeWidgets(wrap, m => console.log("ios-stage: widgets: " + m)); }
 catch (e) { console.log("ios-stage: widgets: couldn't add them to the Xcode project (" + e.message + "). They stay off; the rest of the app is unaffected."); }
 
+// Group voice calls (ios-wrapper/native/Call): the plugin and the Live Activity's model into the App, the card into the widget
+// extension (with STUDYBOARD_CALL on it), and the WebRTC Swift package (scripts/ios-call.js)
+try { if (fs.existsSync(path.join(wrap, "ios", "App", "App.xcodeproj"))) require("./ios-call").setupCall(wrap, m => console.log("ios-stage: calls: " + m)); }
+catch (e) { console.log("ios-stage: calls: couldn't add them to the Xcode project (" + e.message + "). Calls on iPhone then use the web view's own WebRTC (they stop when the app goes to the background)."); }
+
 // Native files for the App alone (Apple Intelligence: scripts/ios-native-app-files.js) put into the Xcode project, so they aren't
 // left out because nobody added them by hand
 try { if (fs.existsSync(path.join(wrap, "ios", "App", "App.xcodeproj"))) require("./ios-native-app-files").setupAppFiles(wrap, m => console.log("ios-stage: " + m)); }
@@ -263,7 +272,7 @@ catch (e) { console.log("ios-stage: couldn't add the App's native files to the X
   const pbx = path.join(wrap, "ios", "App", "App.xcodeproj", "project.pbxproj");
   try {
     const txt = fs.existsSync(pbx) ? fs.readFileSync(pbx, "utf8") : "";
-    const need = [["StudyboardHomeWidgets.swift", "Home Screen and Lock Screen widgets"], ["StudyboardHomeWidgetData.swift", "Home Screen and Lock Screen widgets"], ["StudyboardHomeWidgetsPlugin.swift", "Home Screen and Lock Screen widgets"], ["StudyboardLms.swift", "school site sign-in"], ["StudyboardLmsScripts.swift", "school site sign-in"], ["StudyboardPlugins.swift", "quick capture and the share sheet"], ["SBSiriData.swift", "asking Siri about your work"], ["StudyboardEntities.swift", "asking Siri about your work"], ["StudyboardAskIntents.swift", "asking Siri about your work"], ["StudyboardPlanIntents.swift", "Siri for today's plan, the focus timer and marking tasks done"], ["StudyboardReminders27.swift", "the new Siri on iOS 27 (tasks as reminders)"], ["StudyboardOnDeviceAI.swift", "free AI with no setup (Apple Intelligence on the iPhone)"], ["StudyboardCalendar.swift", "two-way sync with Apple Calendar"], ["StudyboardAskAI.swift", "Ask Studyboard, and NEEDED TO BUILD: StudyboardShortcuts.swift uses it"], ["StudyboardAskSearch.swift", "Ask Studyboard searching notes, files and events, and NEEDED TO BUILD: StudyboardAskAI.swift and StudyboardPlugins.swift use it"]]
+    const need = [["StudyboardHomeWidgets.swift", "Home Screen and Lock Screen widgets"], ["StudyboardHomeWidgetData.swift", "Home Screen and Lock Screen widgets"], ["StudyboardHomeWidgetsPlugin.swift", "Home Screen and Lock Screen widgets"], ["StudyboardLms.swift", "school site sign-in"], ["StudyboardLmsScripts.swift", "school site sign-in"], ["StudyboardPlugins.swift", "quick capture and the share sheet"], ["SBSiriData.swift", "asking Siri about your work"], ["StudyboardEntities.swift", "asking Siri about your work"], ["StudyboardAskIntents.swift", "asking Siri about your work"], ["StudyboardPlanIntents.swift", "Siri for today's plan, the focus timer and marking tasks done"], ["StudyboardReminders27.swift", "the new Siri on iOS 27 (tasks as reminders)"], ["StudyboardOnDeviceAI.swift", "free AI with no setup (Apple Intelligence on the iPhone)"], ["StudyboardCalendar.swift", "two-way sync with Apple Calendar"], ["StudyboardCallPlugin.swift", "group voice calls that keep going with the screen locked"], ["StudyboardAskAI.swift", "Ask Studyboard, and NEEDED TO BUILD: StudyboardShortcuts.swift uses it"], ["StudyboardAskSearch.swift", "Ask Studyboard searching notes, files and events, and NEEDED TO BUILD: StudyboardAskAI.swift and StudyboardPlugins.swift use it"]]
       .filter(([f]) => txt && !txt.includes(f) && !(homeWidgets.ok && /^StudyboardHomeWidget/.test(f)));
     if (need.length) {
       console.log("ios-stage: NOT IN THE XCODE PROJECT YET (so these are off in the app):");
@@ -307,7 +316,7 @@ if (fs.existsSync(path.join(wrap, "ios")) && fs.existsSync(cli)) {
   try {
     const cfg = path.join(wrap, "ios", "App", "App", "capacitor.config.json"), pbx = path.join(wrap, "ios", "App", "App.xcodeproj", "project.pbxproj");
     const txt = fs.existsSync(pbx) ? fs.readFileSync(pbx, "utf8") : "";
-    const ours = [["StudyboardFocusActivityPlugin.swift", "StudyboardFocusActivityPlugin"], ["StudyboardHomeWidgetsPlugin.swift", "StudyboardHomeWidgetsPlugin"], ["StudyboardLms.swift", "StudyboardLmsPlugin"], ["StudyboardPlugins.swift", "StudyboardCaptureTokenPlugin"], ["StudyboardPlugins.swift", "StudyboardSharedQueuePlugin"], ["StudyboardPlugins.swift", "StudyboardSiriDataPlugin"], ["MainViewController.swift", "StudyboardSignInPlugin"], ["MainViewController.swift", "StudyboardStorePlugin"], ["MainViewController.swift", "StudyboardHapticsPlugin"], ["MainViewController.swift", "StudyboardSoundsPlugin"], ["StudyboardOnDeviceAI.swift", "StudyboardOnDeviceAIPlugin"], ["StudyboardFocusGuardPlugin.swift", "StudyboardFocusGuardPlugin"], ["StudyboardNotifActions.swift", "StudyboardNotifActionsPlugin"], ["StudyboardAttest.swift", "StudyboardAttestPlugin"], ["StudyboardCalendar.swift", "StudyboardCalendarPlugin"]]
+    const ours = [["StudyboardFocusActivityPlugin.swift", "StudyboardFocusActivityPlugin"], ["StudyboardCallPlugin.swift", "StudyboardCallPlugin"], ["StudyboardHomeWidgetsPlugin.swift", "StudyboardHomeWidgetsPlugin"], ["StudyboardLms.swift", "StudyboardLmsPlugin"], ["StudyboardPlugins.swift", "StudyboardCaptureTokenPlugin"], ["StudyboardPlugins.swift", "StudyboardSharedQueuePlugin"], ["StudyboardPlugins.swift", "StudyboardSiriDataPlugin"], ["MainViewController.swift", "StudyboardSignInPlugin"], ["MainViewController.swift", "StudyboardStorePlugin"], ["MainViewController.swift", "StudyboardHapticsPlugin"], ["MainViewController.swift", "StudyboardSoundsPlugin"], ["StudyboardOnDeviceAI.swift", "StudyboardOnDeviceAIPlugin"], ["StudyboardFocusGuardPlugin.swift", "StudyboardFocusGuardPlugin"], ["StudyboardNotifActions.swift", "StudyboardNotifActionsPlugin"], ["StudyboardAttest.swift", "StudyboardAttestPlugin"], ["StudyboardCalendar.swift", "StudyboardCalendarPlugin"]]
       .filter(([f]) => txt.includes(f)).map(([, c]) => c);
     if (ours.length && fs.existsSync(cfg)) {
       const j = JSON.parse(fs.readFileSync(cfg, "utf8")); const list = Array.isArray(j.packageClassList) ? j.packageClassList : [];

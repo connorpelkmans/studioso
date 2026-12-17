@@ -404,7 +404,9 @@
     }
     return false;
   });
-  Object.assign(W, {shareSrc, shareView, share: {discover: gid => loadGroup(gid, true), live: () => L, send: () => L && send(L), picData, access: bid => access(bid, true)}});
+  Object.assign(W, {shareSrc, shareView, share: {discover: gid => loadGroup(gid, true), live: () => L, send: () => L && send(L), picData, access: bid => access(bid, true),
+    // for a group call's Show a Board: the group's boards, a board's picture, and opening one (adding your copy first)
+    rows: gid => { const c = GB.get(gid); return c && c.rows ? c.rows : null; }, pic: r => okPv(pvOf(r)) ? `<img src="${esc(pvOf(r))}" alt="">` : "", open: (bid, gid) => openFromGroup(bid, gid, false)}});
 
   const css = document.createElement("style");
   css.textContent = `
