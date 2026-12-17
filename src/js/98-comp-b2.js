@@ -552,7 +552,7 @@
         eyes: {lx: 50, rx: 70, y: 66, r: 5, style: "dot", color: "#3A2410"},
         mouth: {x: 60, y: 75, w: 3, color: "#3A2410"},
         cheeks: {lx: 42, rx: 78, y: 73.5, w: 4.4, h: 2.7, color: "#FF9A8A"},
-        anchors: {top: [60, 41, 0.85, 0], neck: [60, 82.5, 0.75, 0, 61, 53], chest: [71, 89.5, 0.62], back: [84, 54, 0.8], hands: [60, 87, 0.85]},
+        anchors: {top: [60, 41, 0.85, 0], neck: [60, 82.5, 0.75, 0, 53, 53], chest: [71, 89.5, 0.62], back: [84, 54, 0.8], hands: [60, 87, 0.85]},
         lines: {
           tap: ["Blink blink! Hi, friend!", "You light up the whole room!", "Glowing with pride for you!", "Bright idea incoming! Ooh!", "Little lights add up! Yay!", "Stay warm and keep shining!", "Twinkle on! You're amazing!"],
           pet: ["I'm all aglow! Hehe!", "Ooh, full brightness! Thank you!"],

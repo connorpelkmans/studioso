@@ -294,7 +294,7 @@
         eyes: {lx: 48, rx: 72, y: 72, r: 5.2, style: "dot"},
         mouth: {x: 60, y: 81, w: 3.4},
         cheeks: {lx: 38.5, rx: 81.5, y: 80, w: 5, h: 3, color: "#FFB0B8"},
-        anchors: {top: [60, 31.5, 1, 0], neck: [60, 91, 1.15, 0, 77, 90], chest: [80, 96.5, 0.6], back: [92, 72, 0.95], hands: [60, 98, 0.9]},
+        anchors: {top: [60, 31.5, 1, 0], neck: [60, 91, 1.15, 0, 67, 90], chest: [80, 96.5, 0.6], back: [92, 72, 0.95], hands: [60, 98, 0.9]},
         lines: {
           tap: ["Hi! You're the apple of my eye!", "Gold star for showing up today!", "You're learning so much! Wow!", "Crunch crunch! That's happy noise!", "Teacher's pet? No, YOU'RE the star!", "Every lesson makes you shine!", "You've got this! Apple-solutely!", "So proud of you, friend!"],
           pet: ["Hehe! I'm extra shiny now!", "Aww! My leaf is all wiggly!"],
