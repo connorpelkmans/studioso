@@ -96,6 +96,8 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     ok(/61/.test(a) && /Midterm 1/.test(a), "\"what did i get on the a&p midterm\": the marked one: " + a);
 
     // through the chat on the device: the app's answer, not the model's
+    // the "how much is left" check-in chip (92-accuracy.js) can sit over the chat's Ask button: close it first
+    await p.evaluate(() => { const x = document.querySelector("#accChip:not([hidden]) [data-act=acc-dismiss]"); if (x) x.click(); });
     await p.evaluate(() => SBCOMPTAB.open()); await p.waitForSelector("#cptIn");
     const last = () => p.evaluate(() => { try { const u = window.__sbApp.ui.cpt, c = SBCOMPTAB.chats().find(x => x.id === u.id), m = c && c.msgs[c.msgs.length - 1]; return m ? JSON.stringify([c.msgs.length, m.q, m.at, m.a && m.a.answer, m.err]) : ""; } catch (e) { return ""; } });
     const chat = async q => { const n0 = await last(); await p.fill("#cptIn", q); await p.click("#cptGo");

@@ -73,7 +73,7 @@
   }
   // the exam's weakest topic, when the free check it gets is a Quick Check (SBPREP.offerFor), else null
   const quickFor = e => { try { const o = window.SBPREP && SBPREP.offerFor ? SBPREP.offerFor(e) : null; return o && o.kind === "quick" && window.SBQUICK ? o.v : null; } catch (er) { return null; } };
-  const card = (kind, id, body, btn) => `<div class="offer-card" data-offer="${kind}"><span class="offer-t">${body}</span><span class="offer-a"><button type="button" class="btn small${kind === "up" ? "" : " primary"}" data-act="offer-go" data-id="${esc(kind + "|" + id)}">${esc(btn)}</button><button type="button" class="icon-btn sm offer-x" data-act="offer-x" data-id="${esc(kind + "|" + id)}" aria-label="Not now">${typeof CLOSE === "string" ? CLOSE : "×"}</button></span></div>`;
+  const card = (kind, id, body, btn) => `<div class="offer-card" data-offer="${kind}"><span class="offer-t">${body}</span><span class="offer-a"><button type="button" class="btn small${kind === "up" ? "" : " primary"}" data-act="offer-go" data-id="${esc(kind + "|" + id)}">${esc(btn)}</button><button type="button" class="icon-btn sm offer-x" data-act="offer-x" data-id="${esc(kind + "|" + id)}" aria-label="Not Now">${typeof CLOSE === "string" ? CLOSE : "×"}</button></span></div>`;
 
   function html(){
     const x = pick(); if (!x) return "";

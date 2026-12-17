@@ -69,7 +69,12 @@
   "01-wrap-up.css",
   "99-card-lift.css",
   "99-feel.css",
-  "99-peer-review.css"
+  "99-peer-review.css",
+  "104-polish-board.css",
+  "104-polish-calendar-courses.css",
+  "104-polish-review.css",
+  "104-polish-notes-companion.css",
+  "104-polish-settings-global.css"
  ],
  "js": [
   "00-core.js",
@@ -87,6 +92,7 @@
   "01-ai.js", "01-attest.js", "01-ai-starter.js",
   "01-page-text.js",
   "01-ai-device.js",
+  "01-ai-apple.js",
   "01-ai-first.js",
   "01-ocr.js",
   "01-phone-cam.js",
