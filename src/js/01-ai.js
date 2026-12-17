@@ -526,6 +526,7 @@ function aiConsentAsk(provider){
     <div class="sheet-body">
       ${provider === "studyboard" ? `<p style="margin:0">${pro ? "Studyboard AI Pro comes with your Pro plan." : "Starter AI is Studyboard AI Pro, free for your first months on Studyboard, so you can try the Pro tools without Pro or a key of your own."} It runs on <b>Anthropic's Claude</b>. To answer, the content of each request goes from this device to Studyboard's AI server (<b>${esc(W.host)}</b>, run on Cloudflare), which passes it to Anthropic and sends the answer back. Studyboard's server doesn't store what you send or keep logs of it, and Anthropic doesn't use it to train its models.</p>`
         : `<p style="margin:0">Studyboard's AI features use <b>${esc(W.company)} ${esc(W.product)}</b> with the API key you added. To answer, they send the content of each request directly from this device to <b>${esc(W.host)}</b>. Studyboard's own servers are not involved.</p>`}
+      ${provider === "studyboard" && typeof appleMayAnswer === "function" && appleMayAnswer() ? `<p style="margin:0">In this app, some requests may instead be answered by <b>Apple's own models</b>: Apple Intelligence on this device, or Apple's Private Cloud Compute, which Apple says keeps nothing and no one can read, Apple included. Those go straight to Apple, not to Studyboard's AI server or Anthropic.</p>` : ""}
       <p style="margin:0"><b>What is sent:</b> what you type into an AI window, plus the material for that job, such as the task, note, flashcards, file, slides or photo you choose, and your course names, deadlines and progress when you ask about your schedule or plan. If Automatic AI is on, short summaries of your tasks and deadlines are also sent in the background.</p>
       <p style="margin:0"><b>What is not sent:</b> your Studyboard password, your email address, or anything when you aren't using an AI feature.</p>
       <p class="mini" style="margin:0">${esc(W.company)} handles it under its own terms and <a href="${esc(W.policy)}" target="_blank" rel="noopener noreferrer">privacy policy</a>${provider === "gemini" ? ". On Google's free tier, Google may use what you send to improve its products" : ""}. Don't send anything private, such as health records or other people's personal details. You can turn AI off at any time in Settings, AI Features.</p>
@@ -917,6 +918,12 @@ async function aiCall({system, parts, schema, maxTokens = 24000, temperature, on
     if (cfg.provider === "studyboard") {
       const backup = aiProBackup(cfg.keys || {}) || (aiDevReady() ? "device" : "");
       const st = cfg.starter ? {tool: cfg.starter, item, itemDue} : null, before = st ? Object.assign({}, aiStarter() || {}) : null;
+      // Apple's own models first, for the jobs they do well, where they're available (01-ai-apple.js); otherwise, or if their answer
+      // isn't good enough, Claude as always
+      if (typeof appleTry === "function") {
+        const ap = await appleTry({cfg, task, tool: cfg.starter || tool, item, itemDue, system, parts, schema, maxTokens, temperature: devTemp, search, urlContext, auto, signal, onPartial});
+        if (ap) { if (st) { try { aiStarterDone(st, task, before); } catch (x) {} } return ap; }
+      }
       try { const r = await proCall({system, parts, schema, ms, task, signal, auto, search, urlContext, hasBackup: !!backup, starter: st, quiet}); if (st) { try { aiStarterDone(st, task, before); } catch (x) {} } return r; }
       catch (e) {
         // Starter AI turned it away: the student's own key or this device's AI takes over when there is one
