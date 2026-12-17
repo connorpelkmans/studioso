@@ -63,8 +63,8 @@ const CALLS = (() => {
     if (!call || !ids.length) return "";
     return call.notes_by && ids.includes(call.notes_by) ? call.notes_by : ids[0];
   }
-  // Time to make the list again: at least 2 new lines heard and a minute since the last one
-  const liveDue = (newLines, sinceMs, everyMs) => newLines >= 2 && sinceMs >= (everyMs || 60000);
+  // Time to make the list again: 2 new lines and a minute since the last one, or a last line on its own after two minutes
+  const liveDue = (newLines, sinceMs, everyMs) => { const e = everyMs || 60000; return (newLines >= 2 && sinceMs >= e) || (newLines >= 1 && sinceMs >= 2 * e); };
   // The tasks heard so far in a project call, for the panel: the ones still to decide first, set-aside ones left out
   function heard(recap, members){
     return taskRows(recap, members).filter(t => !t.dismissed && t.key).sort((a, b) => (a.linked ? 1 : 0) - (b.linked ? 1 : 0) || a.atMs - b.atMs);
@@ -96,7 +96,46 @@ const CALLS = (() => {
     }));
     return out;
   }
-  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting, driver, liveDue, heard, pickList};
+  /* Quiz Together */
+  const txt = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+  const mix = (a, rand) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  // The questions a group's shared deck or quiz can give: a card asks its front, with its back and up to 3 other cards' backs to pick
+  // from; a quiz gives its one-answer questions (single choice, true or false) as they are
+  function quizPool(item){
+    const d = (item && item.data) || {};
+    if (item && item.kind === "deck") {
+      const cards = (Array.isArray(d.cards) ? d.cards : []).filter(c => c && !c.img && txt(c.front, 1000) && txt(c.back, 300));
+      if (new Set(cards.map(c => txt(c.back, 300).toLowerCase())).size < 2) return [];
+      return cards.map(c => ({id: String(c.id || "").slice(0, 60), kind: "card", stem: txt(c.front, 1000), answer: txt(c.back, 300), others: cards.filter(x => txt(x.back, 300).toLowerCase() !== txt(c.back, 300).toLowerCase()).map(x => txt(x.back, 300))}));
+    }
+    if (item && item.kind === "quiz") {
+      return ((d.quiz && Array.isArray(d.quiz.questions)) ? d.quiz.questions : []).filter(q => q && (q.type === "single" || q.type === "truefalse") && Array.isArray(q.options) && q.options.length >= 2 && q.options.length <= 6
+        && Array.isArray(q.correct) && q.correct.length === 1 && q.options[q.correct[0]] != null && txt(q.stem, 1000) && q.options.every(o => txt(o, 300)))
+        .map(q => ({id: String(q.id || "").slice(0, 60), kind: "question", stem: txt(q.stem, 1000), options: q.options.map(o => txt(o, 300)), correct: q.correct[0], tf: q.type === "truefalse"}));
+    }
+    return [];
+  }
+  // n questions from the pool, shuffled; a card's answers are its own and up to 3 others, in a shuffled order
+  function quizBuild(item, n, rand){
+    rand = rand || Math.random;
+    return mix(quizPool(item), rand).slice(0, Math.max(1, Math.min(20, n || 10))).map(q => {
+      if (q.kind === "question") {
+        if (q.tf) return {id: q.id, kind: q.kind, stem: q.stem, options: q.options, correct: q.correct, answer: q.options[q.correct]};
+        const order = mix(q.options.map((_, i) => i), rand);
+        return {id: q.id, kind: q.kind, stem: q.stem, options: order.map(i => q.options[i]), correct: order.indexOf(q.correct), answer: q.options[q.correct]};
+      }
+      const seen = new Set(), others = q.others.filter(o => !seen.has(o.toLowerCase()) && seen.add(o.toLowerCase()));
+      const wrong = mix(others, rand).slice(0, 3), opts = mix([q.answer].concat(wrong), rand);
+      return {id: q.id, kind: q.kind, stem: q.stem, options: opts, correct: opts.indexOf(q.answer), answer: q.answer};
+    });
+  }
+  // What you missed in a finished quiz: the questions you got wrong or didn't answer
+  function quizMissed(st){
+    if (!st || st.phase !== "done" || !Array.isArray(st.questions)) return [];
+    const mine = new Map((st.mine || []).map(a => [a.q, a]));
+    return st.questions.map((q, i) => Object.assign({i}, q)).filter(q => { const a = mine.get(q.i); return !a || a.correct === false; });
+  }
+  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting, driver, liveDue, heard, pickList, quizPool, quizBuild, quizMissed};
 })();
 /*CALLS-END*/
 
@@ -105,6 +144,8 @@ const CALLS = (() => {
   const MICOFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 9.3V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5M18.5 11a6.5 6.5 0 0 1-1 3.4M5.5 11a6.5 6.5 0 0 0 10 5.5M12 17.5V21M3 3l18 18"/></svg>';
   const LEAVE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5c4.7-4.7 12.3-4.7 17 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2-1.5a1 1 0 0 1-.4-.8v-2a11 11 0 0 0-5 0v2a1 1 0 0 1-.4.8l-2 1.5a1 1 0 0 1-1.3-.1z"/></svg>';
   const NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>';
+  const QUIZ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.6-2.4 2.1-2.4 3.6M12 17.2h.01"/></svg>';
+  const ASK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>';
   const CC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 10.2a2.2 2.2 0 1 0 0 3.6M17 10.2a2.2 2.2 0 1 0 0 3.6"/></svg>';
 
   function cErr(e){
@@ -145,6 +186,12 @@ const CALLS = (() => {
     newList: (gid, title, course) => q(cli().rpc("create_task_list", {p_group: gid, p_title: title, p_course: course})),
     addTask: (list, title, who, due, notes) => q(cli().rpc("add_group_task", {p_list: list, p_title: title, p_assignee: who || null, p_due: due || null, p_notes: notes, p_priority: null})),
     updTask: (id, patch) => q(cli().rpc("update_group_task", {p_task: id, p_patch: patch})),
+    quizState: id => q(cli().rpc("call_quiz_state", {p_call: id})),
+    quizStart: (id, item, title, qs) => q(cli().rpc("call_quiz_start", {p_call: id, p_item: item, p_title: title, p_questions: qs})),
+    quizAnswer: (z, i, c) => q(cli().rpc("call_quiz_answer", {p_quiz: z, p_q: i, p_choice: c})),
+    quizStep: (z, at, step) => q(cli().rpc("call_quiz_step", {p_quiz: z, p_at: at, p_step: step})),
+    items: gid => q(cli().from("group_items").select("id,kind,title,data,user_id,ref_id").eq("group_id", gid)),
+    item: id => q(cli().from("group_items").select("id,kind,title,user_id,ref_id").eq("id", id).maybeSingle()),
     post: (gid, body) => q(cli().from("group_messages").insert({group_id: gid, body}).select().single())
   };
   // The Worker's call routes
@@ -155,12 +202,13 @@ const CALLS = (() => {
     const opts = {method: "POST", headers: Object.assign({Authorization: "Bearer " + tok}, body instanceof Blob ? {"Content-Type": (body.type || "audio/webm").split(";")[0]} : {"Content-Type": "application/json"}),
       body: body instanceof Blob ? body : JSON.stringify(body || {}), cache: "no-store"};
     let res;
-    try { res = await fetchT(`${worker()}/v1/call/${path}${sep}call=${encodeURIComponent(callId)}${extra || ""}`, opts, body instanceof Blob ? 90000 : 30000); }
+    try { res = await fetchT(`${worker()}/v1/call/${path}${callId === null ? "" : `${sep}call=${encodeURIComponent(callId)}`}${extra || ""}`, opts, body instanceof Blob ? 90000 : 30000); }
     catch(e) { throw new Error("Couldn't reach Studyboard. Check your internet connection and try again."); }
     const j = await res.json().catch(() => ({}));
     if (!res.ok) {
       const msg = {off: "Group calls aren't switched on yet.", removed: "You were removed from this call.", not_in_call: "You're not in this call anymore.", not_member: "That call isn't in one of your groups.",
-        blocked: "You can't join calls in this group.", empty: "Nobody's words are in the notes yet.", auth: "Sign in to Studyboard first, then try again.", notes_off: "Notes are off.", not_included: "You said Not Me for this call's notes."}[j.error];
+        blocked: "You can't join calls in this group.", empty: "Nobody's words are in the notes yet.", auth: "Sign in to Studyboard first, then try again.", notes_off: "Notes are off.", not_included: "You said Not Me for this call's notes.",
+        limit: "You've asked your calls as many questions as you can today. Try again tomorrow."}[j.error];
       throw Object.assign(new Error(msg || "Studyboard's call server is busy. Try again in a minute."), {code: j.error || "busy", status: res.status});
     }
     return j;
@@ -168,7 +216,7 @@ const CALLS = (() => {
 
   /* ---------- State ---------- */
   const C = {uid: undefined, pageGid: null, calls: {}, people: {}, consents: {}, recaps: {}, noted: {}, loaded: {}, loading: {}, err: {}, setup: false,
-    cur: null, busy: false, caps: [], pick: {}, lists: {}, listPick: {}, capsOn: true, speaking: new Set(), focusMuted: false, ch: null, chGid: null, tickT: 0, pingT: 0, levelT: 0};
+    cur: null, busy: false, caps: [], pick: {}, lists: {}, listPick: {}, quiz: {}, quizHide: {}, capsOn: true, speaking: new Set(), focusMuted: false, ch: null, chGid: null, tickT: 0, pingT: 0, levelT: 0};
   const ts = x => { const t = Date.parse(x || ""); return isNaN(t) ? 0 : t; };
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e) {} return null; };
   const inCall = gid => !!C.cur && (!gid || C.cur.gid === gid);
@@ -185,7 +233,7 @@ const CALLS = (() => {
   function checkService(){
     if (C.svc !== undefined || C.svcAsk) return;
     C.svcAsk = true;
-    fetchT(worker() + "/v1/call/status", {cache: "no-store"}, 8000).then(r => r.json()).then(j => { C.svc = !!(j && j.on); draw(); }).catch(() => {}).then(() => { C.svcAsk = false; });
+    fetchT(worker() + "/v1/call/status", {cache: "no-store"}, 8000).then(r => r.json()).then(j => { C.svc = !!(j && j.on); C.ask = !!(j && j.ask); draw(); }).catch(() => {}).then(() => { C.svcAsk = false; });
   }
   async function loadGroup(gid, force){
     checkService();
@@ -198,7 +246,7 @@ const CALLS = (() => {
       const [rs, ns] = await Promise.all([api.recaps(gid).catch(() => []), api.noted(gid).catch(() => [])]);
       C.recaps[gid] = rs || []; C.noted[gid] = (ns || []).filter(c => c.notes_at);
       C.err[gid] = ""; C.loaded[gid] = true; C.setup = false;
-      if (inCall(gid)) syncMine();
+      if (inCall(gid)) { syncMine(); if (call) loadQuiz(call.id); }
     } catch(e) { if (e.setup) C.setup = true; else C.err[gid] = e.message; C.loaded[gid] = true; }
     C.loading[gid] = false;
     draw();
@@ -224,6 +272,7 @@ const CALLS = (() => {
       const ch = c.channel("sbcall:" + gid, {config: {private: true, broadcast: {self: false, ack: false}}});
       ch.on("broadcast", {event: "nudge"}, () => { if (C.ch === ch) loadSoon(gid); });
       ch.on("broadcast", {event: "cap"}, m => { if (C.ch === ch) addCap(m && m.payload); });
+      ch.on("broadcast", {event: "quiz"}, () => { if (C.ch === ch && C.cur) loadQuiz(C.cur.id); });
       ch.subscribe && ch.subscribe();
       C.ch = ch; C.chGid = gid;
     } catch(e) { C.ch = null; C.chGid = null; }
@@ -549,7 +598,8 @@ const CALLS = (() => {
       // what you chose in Tasks Heard stays chosen when the card is drawn again
       sec.addEventListener("change", e => { const el = e.target, m = C.cur;
         if (el.classList.contains("vcall-who") && m) C.pick[m.id + "|" + el.dataset.key] = el.value;
-        if (el.classList.contains("vcall-list-pick")) { C.listPick[gid] = el.value; ls("sb:calllist:" + gid, el.value); } }); }
+        if (el.classList.contains("vcall-list-pick")) { C.listPick[gid] = el.value; ls("sb:calllist:" + gid, el.value); } });
+      sec.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.classList.contains("vcall-ask-in")) { e.preventDefault(); askCalls(sec.dataset.gid, e.target.value); } }); }
     const room = $("#roomSec"), err = head.nextElementSibling && head.nextElementSibling.classList.contains("grp-err") ? head.nextElementSibling : null;
     const after = room || err || head;
     if (after.nextElementSibling !== sec) after.insertAdjacentElement("afterend", sec);
@@ -563,7 +613,10 @@ const CALLS = (() => {
     if (sec._sig === html) return;
     // a person's ⋯ menu that's open stays open when the card is drawn again (someone mutes, joins or leaves)
     const open = [...sec.querySelectorAll(".vcall-more[open]")].map(d => d.closest(".vcall-person").dataset.uid);
+    // what you're typing in Ask Your Calls stays when the card is drawn again
+    const ai = sec.querySelector(".vcall-ask-in"), aVal = ai ? ai.value : "", aFocus = ai && document.activeElement === ai;
     sec._sig = html; sec.innerHTML = html;
+    const ai2 = sec.querySelector(".vcall-ask-in"); if (ai2 && aVal) { ai2.value = aVal; } if (ai2 && aFocus) ai2.focus();
     open.forEach(u => { const d = sec.querySelector(`.vcall-person[data-uid="${CSS.escape(u)}"] .vcall-more`); if (d) d.open = true; });
     paintTalk(); paintCaps();
   }
@@ -612,6 +665,7 @@ const CALLS = (() => {
         ${m.catchUp && call.notes_on ? `<button class="btn small" data-act="call-catchup">Catch Me Up</button>` : ""}</div>
       ${focusBan}
       ${peopleRow(gid, ps, true)}
+      ${quizHtml(gid, call)}
       <div class="vcall-caps" id="vcallCaps" aria-live="polite" ${C.capsOn && call.notes_on ? "" : "hidden"}></div>
       ${notes}
       ${isProject(gid) && call.notes_on ? heardHtml(gid, call) : ""}
@@ -619,6 +673,7 @@ const CALLS = (() => {
         <button class="vcall-btn${m.muted ? " is-off" : ""}" data-act="call-mute" aria-pressed="${m.muted ? "true" : "false"}">${m.muted ? MICOFF : MIC}<span>${m.muted ? "Unmute" : "Mute"}</span></button>
         <button class="vcall-btn${call.notes_on ? " is-on" : ""}" data-act="call-notes" aria-pressed="${call.notes_on ? "true" : "false"}">${NOTE}<span>${call.notes_on ? "Notes On" : "Take Notes"}</span></button>
         <button class="vcall-btn${C.capsOn ? " is-on" : ""}" data-act="call-caps" aria-pressed="${C.capsOn ? "true" : "false"}" ${call.notes_on ? "" : "disabled"}>${CC}<span>Captions</span></button>
+        <button class="vcall-btn" data-act="call-quiz" ${quizGoing(call.id) ? "disabled" : ""}>${QUIZ}<span>Quiz</span></button>
         ${call.notes_at ? `<button class="vcall-btn" data-act="call-recap-now">${NOTE}<span>Notes So Far</span></button>` : ""}
         <button class="vcall-btn vcall-leave" data-act="call-leave">${LEAVE}<span>Leave</span></button>
       </div>
@@ -694,6 +749,141 @@ const CALLS = (() => {
       toast("Set aside. It won't be suggested again in this call.", () => { api.dismiss(m.id, key, false).then(() => loadGroup(gid, true)).then(nudge).catch(e => toast(e.message)); }); }
     catch(e) { toast(e.message); }
   }
+  /* ---------- Quiz Together ---------- */
+  const quizGoing = callId => { const st = C.quiz[callId]; return !!st && st.phase !== "done"; };
+  async function loadQuiz(callId){
+    let st; try { st = await api.quizState(callId); } catch(e) { return; }
+    const was = C.quiz[callId];
+    C.quiz[callId] = st || null;
+    // a new question or an answer shown: a tap on phones
+    if (st && was && (was.id !== st.id || was.at !== st.at || was.phase !== st.phase) && st.phase !== "done") { try { sbHaptic("tick"); } catch(e) {} }
+    draw();
+  }
+  function quizHtml(gid, call){
+    const st = C.quiz[call.id];
+    if (!st || (st.phase === "done" && C.quizHide[st.id])) return "";
+    const ps = here(gid), q = st.q || {}, mine = (st.mine || []).find(a => a.q === st.at), me = myId();
+    const top = `<div class="vcall-qtop"><span class="vcall-qic">${QUIZ}</span><b>Quiz Together</b><span class="mini">${esc(st.title || "Group quiz")}${st.phase === "done" ? "" : ` · Question ${st.at + 1} of ${st.total}`}</span><span class="spacer"></span>
+      ${st.phase !== "done" && (st.startedBy === me || canHost(gid)) ? `<button type="button" class="link-btn" data-act="call-quiz-step" data-id="end">End Quiz</button>` : ""}</div>`;
+    if (st.phase === "done") {
+      const total = st.total || 0, missed = CALLS.quizMissed(st).length;
+      const rows = (st.scores || []).map((r, i) => `<li class="vcall-qrow${r.user === me ? " is-me" : ""}"><span class="vcall-qrank">${i + 1}</span>${face(gid, r.user, r.name, 28)}<b>${esc(r.user === me ? "You" : r.name || nameOf(gid, r.user))}</b><span class="spacer"></span><span class="vcall-qscore">${r.right} of ${total}</span></li>`).join("");
+      return `<div class="vcall-quiz is-done" id="vcallQuiz">${top}
+        ${rows ? `<ol class="vcall-qboard">${rows}</ol>` : `<p class="mini">Nobody answered this one.</p>`}
+        <div class="vcall-qfoot">${missed ? `<button type="button" class="btn small primary" data-act="call-quiz-review">Review the ${missed} You Missed</button>` : `<span class="mini">You got every one right.</span>`}<span class="spacer"></span>
+          <button type="button" class="link-btn" data-act="call-quiz-hide" data-id="${esc(st.id)}">Close</button><button type="button" class="btn small" data-act="call-quiz">New Quiz</button></div></div>`;
+    }
+    const picks = st.picks || [], answered = new Set(st.answered || []);
+    const opts = (q.options || []).map((o, i) => {
+      const right = st.phase === "reveal" && i === q.correct, wrong = st.phase === "reveal" && mine && mine.choice === i && i !== q.correct, who = picks.filter(p => p.choice === i);
+      return `<li><button type="button" class="vcall-qopt${mine && mine.choice === i ? " is-picked" : ""}${right ? " is-right" : ""}${wrong ? " is-wrong" : ""}" data-act="call-quiz-pick" data-id="${i}" ${mine || st.phase !== "ask" ? "disabled" : ""}>
+        <span class="vcall-qletter">${"ABCDEF"[i]}</span><span class="vcall-qtext">${esc(o)}</span>${who.length ? `<span class="vcall-qwho">${who.slice(0, 5).map(p => face(gid, p.user, nameOf(gid, p.user), 22)).join("")}</span>` : ""}</button></li>`;
+    }).join("");
+    let foot;
+    if (st.phase === "ask") {
+      const waiting = ps.filter(p => !answered.has(p.user_id)).map(p => p.user_id === me ? "you" : p.display_name || "someone");
+      foot = `<span class="mini" role="status">${answered.size} of ${ps.length} answered${waiting.length && waiting.length <= 3 ? ` · waiting for ${esc(waiting.join(", "))}` : ""}</span><span class="spacer"></span><button type="button" class="link-btn" data-act="call-quiz-step" data-id="reveal">Show Answer</button>`;
+    } else {
+      const res = !mine ? "You didn't answer this one." : mine.correct ? "You got it." : "Not this time.";
+      const nRight = picks.filter(p => p.correct).length;
+      foot = `<span class="vcall-qres${mine && mine.correct ? " ok" : ""}" role="status">${res} <span class="mini">${nRight} of ${picks.length} got it right.</span></span><span class="spacer"></span>
+        <button type="button" class="btn small primary" data-act="call-quiz-step" data-id="next">${st.at + 1 < st.total ? "Next Question" : "See Results"}</button>`;
+    }
+    return `<div class="vcall-quiz" id="vcallQuiz" data-phase="${esc(st.phase)}">${top}<p class="vcall-qstem">${esc(q.stem || "")}</p><ul class="vcall-qopts">${opts}</ul>
+      <div class="vcall-qfoot">${foot}</div></div>`;
+  }
+  async function quizPicker(gid){
+    const m = C.cur; if (!m) return;
+    loadingSheet("Finding the group's decks and quizzes…", "Quiz Together");
+    let items;
+    try { items = (await api.items(gid) || []).filter(it => (it.kind === "deck" || it.kind === "quiz") && CALLS.quizPool(it).length); }
+    catch(e) { if (dlg.open) dlg.close(); toast(e.message); return; }
+    if (!C.cur) { if (dlg.open) dlg.close(); return; }
+    C.items = C.items || {}; C.items[gid] = items;
+    const body = items.length ? `<p class="mini" style="margin:0 0 10px">Everyone in the call answers on their own screen, one question at a time. What you miss goes into your review.</p>
+      <div class="vcall-qpick" role="radiogroup" aria-label="Deck or quiz">${items.map((it, i) => { const n = CALLS.quizPool(it).length;
+        return `<label class="vcall-qitem"><input type="radio" name="item" value="${esc(it.id)}" ${i ? "" : "checked"}><span><b>${esc(it.title || (it.kind === "deck" ? "Deck" : "Quiz"))}</b><span class="mini">${it.kind === "deck" ? "Deck" : "Quiz"} · ${n} question${n === 1 ? "" : "s"}</span></span></label>`; }).join("")}</div>
+      <label class="vcall-qn">Questions <select name="n"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option></select></label>`
+      : `<p style="margin:0">Share a deck or a quiz with the group first. Then everyone in the call can answer its questions together.</p>`;
+    openSheet(`<form class="sheet">${head("Quiz Together")}<div class="sheet-body">${body}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">${items.length ? "Cancel" : "Got It"}</button>${items.length ? `<button type="button" class="btn primary" data-submit id="vcallQuizGo">Start Quiz</button>` : ""}</div></form>`, fd => {
+      const it = items.find(x => x.id === fd.get("item")); if (!it) { toast("Pick a deck or a quiz."); return false; }
+      startQuiz(gid, it, Number(fd.get("n")) || 10);
+      return true;
+    });
+  }
+  async function startQuiz(gid, it, n){
+    const m = C.cur; if (!m) return;
+    try { await api.quizStart(m.id, it.id, String(it.title || "").slice(0, 300), CALLS.quizBuild(it, n)); C.quizHide = {}; send("quiz"); await loadQuiz(m.id); const el = $("#vcallQuiz"); el && el.scrollIntoView && el.scrollIntoView({block: "nearest", behavior: "smooth"}); }
+    catch(e) { toast(e.message); loadQuiz(m.id); }
+  }
+  async function quizPick(i){
+    const m = C.cur, st = m && C.quiz[m.id]; if (!st || st.phase !== "ask") return;
+    if ((st.mine || []).some(a => a.q === st.at)) return;
+    st.mine = (st.mine || []).concat([{q: st.at, choice: i, correct: null}]); st.answered = (st.answered || []).concat([myId()]); draw();
+    try { await api.quizAnswer(st.id, st.at, i); send("quiz"); } catch(e) { toast(e.message); }
+    loadQuiz(m.id);
+  }
+  async function quizStep(step){
+    const m = C.cur, st = m && C.quiz[m.id]; if (!st) return;
+    const go = async () => { try { await api.quizStep(st.id, st.at, step); send("quiz"); } catch(e) { toast(e.message); } loadQuiz(m.id); };
+    if (step === "end") confirmSheet("End the Quiz?", "It stops for everyone in the call. The scores so far stay.", "End Quiz", go); else go();
+  }
+  const courseFor = gid => { try { const g = (window.SBGROUPS && SBGROUPS.share && SBGROUPS.share.groups ? SBGROUPS.share.groups() : []).find(x => x.id === gid); const c = g && SBGROUPS.share.matchCourse ? SBGROUPS.share.matchCourse(g.course || g.name) : null; const id = c ? (c.id || c) : ""; return typeof id === "string" ? id : ""; } catch(e) { return ""; } };
+  // What you missed goes into your own review: a card from a deck you have (yours, or your copy of the group's) is due today; anything
+  // else becomes a card in your "Missed in <group> Quizzes" deck, due today
+  async function quizReview(gid){
+    const m = C.cur, st = m && C.quiz[m.id]; if (!st) return;
+    const missed = CALLS.quizMissed(st); if (!missed.length) return;
+    let item = null; if (st.itemId) { try { item = await api.item(st.itemId); } catch(e) {} }
+    const today = todayISO(), changed = new Map();
+    let deck = null;
+    if (item && item.kind === "deck") deck = item.user_id === myId() ? state.decks[item.ref_id] : decksArr().find(d => d.sharedFrom && d.sharedFrom.i === item.id);
+    let moved = 0, added = 0;
+    for (const q of missed) {
+      const card = deck && q.kind === "card" ? deck.cards.find(c => (item.user_id === myId() ? c.id : c.sid) === q.id) : null;
+      if (card) {
+        const d = changed.get(deck.id) || clone(deck), c = d.cards.find(x => x.id === card.id);
+        Object.assign(c, {due: today, seen: Math.max(1, c.seen | 0), wrong: (c.wrong | 0) + 1, box: 0}); changed.set(deck.id, d); moved++;
+        continue;
+      }
+      let md = [...changed.values()].find(d => d.callMiss === gid) || decksArr().find(d => d.callMiss === gid);
+      md = md ? (changed.get(md.id) || clone(md)) : normDeck({id: uid(), created: Date.now(), name: `Missed in ${groupName(gid) || "Group"} Quizzes`.slice(0, 120), courseId: courseFor(gid), cards: [], callMiss: gid});
+      const front = String(q.stem || "").slice(0, 5000), back = String(q.answer || (q.options || [])[q.correct] || "").slice(0, 5000);
+      const ex = md.cards.find(c => c.front === front);
+      if (ex) Object.assign(ex, {due: today, seen: Math.max(1, ex.seen | 0), wrong: (ex.wrong | 0) + 1, box: 0});
+      else md.cards.push({id: uid(), front, back, box: 0, due: today, seen: 1, right: 0, wrong: 1});
+      changed.set(md.id, md); added++;
+    }
+    changed.forEach(d => saveDeck(d, null));
+    C.quizHide[st.id] = true; draw();
+    const n = moved + added;
+    toast(`${n} card${n === 1 ? " is" : "s are"} in your review for today.`, null, {label: "Review", fn: () => { ui.tab = "flashcards"; ui.fc = null; render(); window.scrollTo(0, 0); }});
+  }
+
+  /* ---------- Ask Your Calls ---------- */
+  async function askCalls(gid, q){
+    q = String(q || "").trim();
+    if (q.length < 3) { toast("Type a question first."); const i = $("#callSec .vcall-ask-in"); i && i.focus(); return; }
+    loadingSheet("Reading your group's calls…", "Ask Your Calls");
+    let j;
+    try { j = await wk("ask", null, {q}, `?group=${encodeURIComponent(gid)}`); }
+    catch(e) { if (dlg.open) dlg.close(); toast(e.code === "empty" ? "Your group has no notes from calls yet." : e.message); return; }
+    if (!dlg.open && C.pageGid !== gid) return;
+    const src = (j.sources || []).map(x => `<li><button type="button" class="vcall-src" data-act="call-src" data-id="${esc(x.call)}"><span class="mini">${esc(CALLS.day(x.startedAt))}${x.atMs != null ? ` · ${esc(x.who || "Someone")} at ${esc(CALLS.at(x.atMs))}` : " · recap"}</span><q>${esc(x.quote)}</q></button></li>`).join("");
+    openSheet(`<div class="sheet vcall-asks">${head("Ask Your Calls")}<div class="sheet-body"><p class="vcall-askq">${esc(q)}</p><p class="vcall-askans${j.found ? "" : " is-none"}">${esc(j.answer)}</p>
+      ${src ? `<p class="vcall-h">From Your Calls</p><ul class="vcall-srcs">${src}</ul>` : ""}<p class="mini" style="margin:12px 0 0">AI answers from your calls' recaps and transcripts. Check the quotes.</p></div>
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button><button type="button" class="btn primary" data-act="call-ask-again">Ask Another</button></div></div>`);
+    const i = $("#callSec .vcall-ask-in"); if (i) i.value = "";
+  }
+  async function openSource(gid, callId){
+    if (!(C.recaps[gid] || []).some(r => r.call_id === callId)) {
+      const r = await api.recap(callId).catch(() => null);
+      if (!r) { toast("That call's notes aren't there anymore."); return; }
+      C.recaps[gid] = (C.recaps[gid] || []).concat([r]);
+    }
+    recapSheet(gid, callId);
+  }
+
   function pastHtml(gid){
     const live = C.calls[gid] && C.calls[gid].id;
     const rs = (C.recaps[gid] || []).filter(r => !inCall(gid) || r.call_id !== live), have = new Set(rs.map(r => r.call_id));
@@ -701,7 +891,8 @@ const CALLS = (() => {
       return `<li><button class="vcall-past" data-act="call-open-recap" data-id="${esc(r.call_id)}"><span class="vcall-pic">${NOTE}</span><span class="vcall-ptxt"><b>${esc(CALLS.day(r.started_at))}</b><span class="mini">${esc(String(r.recap && r.recap.summary || "").slice(0, 90))}${r.recap && r.recap.summary && r.recap.summary.length > 90 ? "…" : ""}</span></span><span class="vcall-pn2">${n ? `${n} task${n === 1 ? "" : "s"}` : ""}${r.stale ? " · changed" : ""}</span></button></li>`; });
     const todo = (C.noted[gid] || []).filter(c => !have.has(c.id)).slice(0, 2).map(c => `<li><div class="vcall-past is-todo"><span class="vcall-pic">${NOTE}</span><span class="vcall-ptxt"><b>${esc(CALLS.day(c.started_at))}</b><span class="mini">This call had notes. Make them into a recap with tasks.</span></span><button class="btn small" data-act="call-make" data-id="${esc(c.id)}">Make Notes</button></div></li>`);
     if (!rows.length && !todo.length) return "";
-    return `<div class="vcall-card vcall-pastc"><p class="vcall-h">Notes From Calls</p><ul class="vcall-list">${todo.join("")}${rows.join("")}</ul></div>`;
+    const askBox = C.ask && rows.length ? `<div class="vcall-ask"><span class="vcall-ask-ic">${ASK}</span><input type="search" class="vcall-ask-in" maxlength="300" enterkeyhint="search" placeholder="Ask your calls: what did we decide about…?" aria-label="Ask your group's calls a question"><button type="button" class="btn small" data-act="call-ask">Ask</button></div>` : "";
+    return `<div class="vcall-card vcall-pastc"><p class="vcall-h">Notes From Calls</p>${askBox}<ul class="vcall-list">${todo.join("")}${rows.join("")}</ul></div>`;
   }
   function paintTalk(){ $$("#callSec .vcall-person, #callBar .vcall-person").forEach(li => li.classList.toggle("is-talking", C.speaking.has(li.dataset.uid))); }
   function paintCaps(){
@@ -784,7 +975,7 @@ const CALLS = (() => {
       else toast("The notes from your call are ready.", null, {label: "Open", fn: () => { ui.tab = "groups"; ui.grp = gid; render(); setTimeout(() => recapSheet(gid, callId), 300); }});
     } catch(e) { if (dlg.open && !quiet) dlg.close(); if (!quiet || e.code !== "empty") toast(e.code === "empty" ? "Nobody's words are in the notes yet, so there's nothing to recap." : e.message); }
   }
-  function loadingSheet(t){ openSheet(`<div class="sheet">${head("Notes From the Call")}<div class="sheet-body"><p class="mini" style="margin:0"><span class="ai-spin" aria-hidden="true"></span> ${esc(t)}</p></div></div>`); }
+  function loadingSheet(t, title){ openSheet(`<div class="sheet">${head(title || "Notes From the Call")}<div class="sheet-body"><p class="mini" style="margin:0"><span class="ai-spin" aria-hidden="true"></span> ${esc(t)}</p></div></div>`); }
   function recapSheet(gid, callId){
     const r = (C.recaps[gid] || []).find(x => x.call_id === callId); if (!r) return;
     const rc = r.recap || {}, ms = members(gid), rows = CALLS.taskRows(rc, ms).filter(t => !t.dismissed), proj = isProject(gid);
@@ -885,6 +1076,14 @@ const CALLS = (() => {
       case "call-heard-add": if (gid) heardAdd(gid, id, el); return true;
       case "call-heard-no": if (gid) heardNo(gid, id); return true;
       case "call-heard-check": liveCheck(true); return true;
+      case "call-quiz": if (C.cur) quizPicker(C.cur.gid); return true;
+      case "call-quiz-pick": quizPick(Number(id)); return true;
+      case "call-quiz-step": quizStep(id); return true;
+      case "call-quiz-review": if (C.cur) quizReview(C.cur.gid); return true;
+      case "call-quiz-hide": C.quizHide[id] = true; draw(); return true;
+      case "call-ask": { const i = $("#callSec .vcall-ask-in"); if (gid) askCalls(gid, i ? i.value : ""); return true; }
+      case "call-ask-again": { if (dlg.open) dlg.close(); const i = $("#callSec .vcall-ask-in"); if (i) { i.scrollIntoView && i.scrollIntoView({block: "center"}); i.focus(); } return true; }
+      case "call-src": if (gid) openSource(gid, id); return true;
       case "call-post": if (gid) postRecap(gid, id, el); return true;
       case "call-study": if (gid) saveStudy(gid, id); return true;
       case "call-droplines": confirmSheet("Delete Your Lines?", "Everything you said is removed from this call's transcript. The recap is marked so the group can make it again.", "Delete My Lines", async () => {
@@ -910,7 +1109,7 @@ const CALLS = (() => {
     if (C.uid === id) return;
     if (C.cur) cleanup();
     disconnect();
-    Object.assign(C, {uid: id, calls: {}, people: {}, consents: {}, recaps: {}, noted: {}, loaded: {}, loading: {}, err: {}, setup: false, pick: {}, lists: {}, listPick: {}});
+    Object.assign(C, {uid: id, calls: {}, people: {}, consents: {}, recaps: {}, noted: {}, loaded: {}, loading: {}, err: {}, setup: false, pick: {}, lists: {}, listPick: {}, quiz: {}, quizHide: {}});
   }
   hook("render", tab => {
     checkUser();

@@ -57,8 +57,25 @@ eq(CALLS.taskRows(live, []).find(t => t.key === "kc").on, false, "a set-aside it
 eq(CALLS.driver({notes_by: "u2"}, [{user_id: "u3", here: true}, {user_id: "u2", here: true}]), "u2", "whoever turned on notes makes the list while they're in the call");
 eq(CALLS.driver({notes_by: "u2"}, [{user_id: "u3", here: true}, {user_id: "u2", here: false}, {user_id: "u1", here: true, removed: true}]), "u3", "... otherwise the first person still in it");
 eq(CALLS.driver({}, []), "", "... and nobody in an empty call");
-ok(CALLS.liveDue(2, 60000) && !CALLS.liveDue(1, 600000) && !CALLS.liveDue(5, 30000) && CALLS.liveDue(2, 3000, 2000), "the list is made again after 2 new lines and a minute");
+ok(CALLS.liveDue(2, 60000) && !CALLS.liveDue(1, 90000) && !CALLS.liveDue(5, 30000) && CALLS.liveDue(2, 3000, 2000), "the list is made again after 2 new lines and a minute");
+ok(CALLS.liveDue(1, 120000) && !CALLS.liveDue(0, 600000), "... or after a last line on its own, two minutes on (and never with nothing new)");
 eq(CALLS.pickList([{id: "a", archived: true}, {id: "b"}, {id: "c"}], "c"), "c", "a project's tasks go in the list picked last time");
 eq(CALLS.pickList([{id: "a", archived: true}, {id: "b"}, {id: "c"}], "gone"), "b", "... else its first open list");
 eq(CALLS.pickList([], ""), "", "... and none when it has no list yet");
+// Quiz Together
+let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const deck = {kind: "deck", data: {cards: [{id: "c1", front: "Powerhouse of the cell?", back: "Mitochondria"}, {id: "c2", front: "Makes proteins?", back: "Ribosome"},
+  {id: "c3", front: "Holds DNA?", back: "Nucleus"}, {id: "c4", front: "Packages proteins?", back: "Golgi"}, {id: "c5", front: "Pictures only", back: "x", img: {k: "p"}}, {id: "c6", front: "Copy", back: "mitochondria"}]}};
+const dq = CALLS.quizBuild(deck, 10, rnd);
+eq(dq.length, 5, "a deck gives one question per card with words (a picture card is left out)");
+ok(dq.every(q => q.options.length >= 2 && q.options.length <= 4 && q.options[q.correct] === q.answer && new Set(q.options.map(o => o.toLowerCase())).size === q.options.length), "each card's answers are its back and other cards' backs, never the same answer twice");
+eq(CALLS.quizBuild(deck, 3, rnd).length, 3, "the quiz is as long as asked");
+eq(CALLS.quizPool({kind: "deck", data: {cards: [{id: "a", front: "Q", back: "Same"}, {id: "b", front: "Q2", back: "same"}]}}), [], "a deck whose cards all have the same answer can't make a quiz");
+const qz = {kind: "quiz", data: {quiz: {questions: [{id: "q1", type: "single", stem: "2+2?", options: ["3", "4", "5"], correct: [1]}, {id: "q2", type: "truefalse", stem: "Sky is blue", options: ["True", "False"], correct: [0]},
+  {id: "q3", type: "multiple", stem: "Pick all", options: ["a", "b"], correct: [0, 1]}, {id: "q4", type: "short", stem: "Name it", options: [], correct: [], answer: "x"}]}}};
+const qq = CALLS.quizBuild(qz, 10, rnd);
+eq(qq.map(q => q.id).sort(), ["q1", "q2"], "a quiz gives its one-answer questions (choose-all and written ones are left out)");
+ok(qq.every(q => q.options[q.correct] === q.answer) && qq.find(q => q.id === "q2").options.join() === "True,False", "the right answer follows its place when the answers are shuffled; True stays before False");
+eq(CALLS.quizMissed({phase: "done", questions: [{stem: "a"}, {stem: "b"}, {stem: "c"}], mine: [{q: 0, correct: true}, {q: 1, correct: false}]}).map(q => q.i), [1, 2], "missed: the ones you got wrong or didn't answer");
+eq(CALLS.quizMissed({phase: "reveal", questions: [{stem: "a"}], mine: []}), [], "... only once the quiz is over");
 console.log(`calls: ${n} checks passed`);

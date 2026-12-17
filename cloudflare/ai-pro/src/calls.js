@@ -19,7 +19,9 @@ const MAX_SDP = 200 * 1024;
 const MAX_PULL = 24;
 // a part of someone's voice: at least half a second, at most 2 minutes
 const PART_MIN_MS = 500, PART_MAX_MS = 120000;
-const RECAP_MAX_TOKENS = 4000, CATCHUP_MAX_TOKENS = 400, LIVE_EVERY_MS = 45000;
+const RECAP_MAX_TOKENS = 4000, CATCHUP_MAX_TOKENS = 400, LIVE_EVERY_MS = 45000, ASK_MAX_TOKENS = 700;
+// at most this much of the group's past calls goes to Claude for one Ask Our Calls question (recaps first, then transcripts)
+const MAX_ASK_CHARS = 60000;
 // at most this much transcript goes to Claude (the most recent part of a very long call)
 const MAX_TRANSCRIPT_CHARS = 120000;
 
@@ -28,7 +30,9 @@ export const callsConfig = env => ({
   appId: String(env.CALLS_APP_ID || ""), secret: String(env.CALLS_APP_SECRET || ""),
   turnId: String(env.CALLS_TURN_KEY_ID || ""), turnToken: String(env.CALLS_TURN_KEY_TOKEN || ""),
   base: String(env.CALLS_SFU_BASE || SFU_BASE).replace(/\/+$/, ""),
-  db: String(env.SUPABASE_URL || "").replace(/\/+$/, ""), service: String(env.SUPABASE_SERVICE_KEY || "")
+  db: String(env.SUPABASE_URL || "").replace(/\/+$/, ""), service: String(env.SUPABASE_SERVICE_KEY || ""),
+  // Ask Our Calls reads only the database, so it works without the SFU settings (past calls stay searchable)
+  ask: String(env.CALLS_OFF || "") !== "1" && !!env.SUPABASE_URL && !!env.SUPABASE_SERVICE_KEY
 });
 export const micName = uid => "mic-" + String(uid).toLowerCase();
 const bearer = request => (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
@@ -158,6 +162,64 @@ export function cleanRecap(raw, input, today) {
   };
 }
 
+/* ---------- Ask Our Calls: a question about the group's past calls, answered from them (pure) ---------- */
+// The calls as text, newest first, each with a label (C1, C2...) the answer cites. Every recap fits before any transcript does.
+export function askCorpus(input, max = MAX_ASK_CHARS) {
+  const calls = (input && Array.isArray(input.calls) ? input.calls : []).slice(0, 40).map((c, i) => {
+    const r = c.recap && typeof c.recap === "object" ? c.recap : {}, day = String(c.startedAt || "").slice(0, 10);
+    const lines = [`### C${i + 1}: call on ${day}`];
+    if (r.summary) lines.push("Summary: " + clip(r.summary, 1500));
+    if ((r.decisions || []).length) lines.push("Decided: " + r.decisions.slice(0, 10).map(x => clip(x, 300)).join(" | "));
+    if ((r.openQuestions || []).length) lines.push("Still open: " + r.openQuestions.slice(0, 10).map(x => clip(x, 300)).join(" | "));
+    (r.actionItems || []).slice(0, 15).forEach(t => t && !t.dismissed && lines.push(`Task: ${clip(t.title, 200)}${t.evidence ? ` ("${clip(t.evidence, 200)}")` : ""}`));
+    if (r.studyNotes) lines.push("Study notes: " + clip(r.studyNotes, 3000));
+    if ((r.topics || []).length) lines.push("Topics: " + r.topics.slice(0, 12).map(x => clip(x, 80)).join(", "));
+    const tr = (Array.isArray(c.lines) ? c.lines : []).map(l => `[${mmss(l.start)}] ${clip(l.name, 40) || "Someone"}: ${clip(l.text, 4000)}`);
+    return { id: String(c.id || ""), startedAt: c.startedAt || null, label: "C" + (i + 1), head: lines.join("\n"), tr, lines: Array.isArray(c.lines) ? c.lines : [] };
+  });
+  let used = calls.reduce((n, c) => n + c.head.length + 2, 0), text = "";
+  const kept = new Map();
+  for (const c of calls) {   // transcripts, newest call first, while there's room
+    const out = [];
+    for (const l of c.tr) { if (used + l.length + 1 > max) break; out.push(l); used += l.length + 1; }
+    kept.set(c.label, out);
+  }
+  text = calls.map(c => c.head + (kept.get(c.label).length ? "\nTranscript:\n" + kept.get(c.label).join("\n") : "")).join("\n\n");
+  if (text.length > max) text = text.slice(0, max);
+  return { text, calls };
+}
+export function askPrompt(input, question, corpus) {
+  const g = (input && input.group) || {};
+  const system = `You answer a student's question about their ${g.kind === "project" ? "project group" : "study group"}'s past voice calls, using only the call notes below (recaps and transcripts). Be brief and direct: 1-4 sentences. If the notes don't answer it, say so plainly and don't guess.
+Return ONLY one JSON object, no other text:
+{"found": true or false, "answer": "your answer", "sources": [{"call": "C1", "quote": "words copied exactly from that call's notes, at most 200 characters"}]}
+Give at most 3 sources, the lines that back the answer. Quotes must be copied word for word.`;
+  const user = `Group: ${clip(g.name, 80)}${g.course ? ` (${clip(g.course, 80)})` : ""}
+
+Call notes, newest first:
+${corpus.text}
+
+Question: ${clip(question, 300)}`;
+  return { system, messages: [{ role: "user", content: user }] };
+}
+// Keeps only sources whose words really are in that call's notes; a quote from a transcript line gets that line's time
+export function cleanAnswer(raw, corpus) {
+  if (!raw || typeof raw !== "object") return null;
+  const answer = clip(raw.answer, 1200);
+  if (!answer) return null;
+  const by = new Map(corpus.calls.map(c => [c.label, c])), seen = new Set(), sources = [];
+  for (const s of (Array.isArray(raw.sources) ? raw.sources : []).slice(0, 6)) {
+    const c = s && by.get(String(s.call || "").toUpperCase()), q = clip(s && s.quote, 200), nq = norm(q);
+    if (!c || nq.length < 4 || seen.has(c.label + nq)) continue;
+    const line = c.lines.find(l => norm(l.text).includes(nq));
+    if (!line && !norm(c.head).includes(nq)) continue;
+    seen.add(c.label + nq);
+    sources.push({ call: c.id, startedAt: c.startedAt, quote: q, atMs: line ? Number(line.start) || 0 : null, who: line ? clip(line.name, 40) : "" });
+    if (sources.length >= 3) break;
+  }
+  return { found: raw.found !== false && (sources.length > 0 || raw.found === true), answer, sources };
+}
+
 /* ---------- Wiring ---------- */
 function dbRpc(cfg, fetchFn) {
   return async (name, args) => {
@@ -193,6 +255,34 @@ async function readJson(request, max = 300 * 1024) {
   try { return JSON.parse(raw); } catch (e) { throw Object.assign(new Error("bad"), { status: 400 }); }
 }
 
+// Ask Our Calls: POST /v1/call/ask?group=<id> {q}. Any member of the group; each question counts toward a daily limit.
+async function askRoute(request, url, cfg, fetchFn, deps) {
+  if (!cfg.ask || !deps.claude) return json({ error: "off" }, 503);
+  if (request.method !== "POST") return json({ error: "method" }, 405);
+  const user = await deps.user(bearer(request));
+  if (!user || user.anonymous) return json({ error: "auth" }, 401);
+  const gid = String(url.searchParams.get("group") || "");
+  if (!UUID.test(gid)) return json({ error: "bad" }, 400);
+  try {
+    const body = await readJson(request, 8 * 1024), q = clip(body && body.q, 300);
+    if (q.length < 3) return json({ error: "bad" }, 400);
+    const rpc = dbRpc(cfg, fetchFn), input = await rpc("call_ask_input", { p_group: gid, p_user: user.id });
+    if (!input) return json({ error: "not_member" }, 403);
+    if (input.error === "blocked") return json({ error: "blocked" }, 403);
+    if (input.error === "limit") return json({ error: "limit", limit: input.limit }, 429);
+    const corpus = askCorpus(input);
+    if (!corpus.calls.length) return json({ error: "empty" }, 409);
+    const p = askPrompt(input, q, corpus);
+    const res = await deps.claude.create({ model: MODEL, max_tokens: ASK_MAX_TOKENS, system: p.system, messages: p.messages });
+    if (deps.record && res && res.usage) deps.record("claude", "call-ask", res.usage, costOf(res.usage));
+    const out = cleanAnswer(firstJson((res && res.content || []).filter(c => c.type === "text").map(c => c.text).join("")), corpus);
+    return out ? json(out) : json({ error: "ai_failed" }, 502);
+  } catch (e) {
+    const st = e && e.status;
+    return json({ error: st === 413 ? "too_long" : st === 400 ? "bad" : "busy" }, st === 413 || st === 400 ? st : 503);
+  }
+}
+
 // deps: {user(token), fetch, whisper(bytes)?, claude: {create(req)}?, record(kind, task, usage, cost)?, now()?}
 // Returns a Response for /v1/call/*, null for everything else
 export async function callRoute(request, env, deps) {
@@ -200,7 +290,8 @@ export async function callRoute(request, env, deps) {
   if (!path.startsWith("/v1/call/")) return null;
   if (request.method === "OPTIONS") return null;   // pro.js answers every preflight the same way
   const cfg = callsConfig(env), fetchFn = deps.fetch || fetch;
-  if (path === "/v1/call/status") return json({ on: cfg.on, notes: cfg.on && !!deps.whisper, recap: cfg.on && !!deps.claude });
+  if (path === "/v1/call/status") return json({ on: cfg.on, notes: cfg.on && !!deps.whisper, recap: cfg.on && !!deps.claude, ask: cfg.ask && !!deps.claude });
+  if (path === "/v1/call/ask") return askRoute(request, url, cfg, fetchFn, deps);
   if (!cfg.on) return json({ error: "off" }, 503);
   if (request.method !== "POST") return json({ error: "method" }, 405);
   const user = await deps.user(bearer(request));

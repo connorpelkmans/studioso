@@ -12,7 +12,11 @@ const ENV = {CALLS_APP_ID: "app1", CALLS_APP_SECRET: "sek", SUPABASE_URL: "https
 function world(){
   const W = {
     people: {[ANN]: {here: true, removed: false, included: true, session: null, name: "Ann"}, [BOB]: {here: true, removed: false, included: false, session: null, name: "Bob"}},
-    members: [ANN, BOB], live: true, notes: true, segments: [], recap: null, sfu: [], sessions: 0, saved: [],
+    members: [ANN, BOB], live: true, notes: true, segments: [], recap: null, sfu: [], sessions: 0, saved: [], asks: [], askErr: "",
+    past: [
+      {id: "c0000002-0000-4000-8000-000000000002", startedAt: "2026-12-14T18:00:00Z", recap: {summary: "We picked APA for citations and split the poster.", decisions: ["Use APA citations"], actionItems: [{title: "Write methods", evidence: "I'll take the methods section"}], model: "claude"},
+        lines: [{name: "Ann", start: 65000, text: "Let's just use APA, the rubric says so."}, {name: "Bob", start: 70000, text: "Fine by me."}]},
+      {id: "c0000001-0000-4000-8000-000000000001", startedAt: "2026-12-01T18:00:00Z", recap: {summary: "Reviewed glycolysis for the midterm.", studyNotes: "Glycolysis makes 2 net ATP."}, lines: []}],
     tasks: [{id: "11111111-0000-4000-8000-0000000000aa", title: "Make the poster", assignee: null, due: null, status: "todo"}]
   };
   const rpcs = {
@@ -24,6 +28,8 @@ function world(){
     call_add_segment: a => { const p = W.people[a.p_user]; if (!W.notes || !p.included || !p.here) return null; W.segments.push({user: a.p_user, name: p.name, start: a.p_start, end: a.p_end, text: a.p_text}); return W.segments.length; },
     call_recap_input: () => ({group: {id: GROUP, name: "Bio Squad", course: "BIOL 201", kind: "project"}, members: W.members.map(id => ({id, name: W.people[id].name})),
       people: Object.keys(W.people).map(id => ({id, name: W.people[id].name, included: W.people[id].included})), segments: W.segments, tasks: W.tasks, recap: W.recap}),
+    call_ask_input: a => { W.asks.push(a); if (!W.members.includes(a.p_user)) return null; if (W.askErr) return {error: W.askErr, limit: 10};
+      return {group: {id: GROUP, name: "Bio Squad", kind: "study"}, calls: W.past}; },
     call_recap_save: a => { W.recap = a.p_recap; W.saved.push(a.p_by); return true; }
   };
   W.fetch = async (url, init) => {
@@ -61,7 +67,7 @@ const users = {["tok-" + ANN]: {id: ANN}, ["tok-" + BOB]: {id: BOB}, ["tok-" + C
   /* Settings and who may ask */
   eq(await C.callRoute(req("/v1/ai"), ENV, deps()), null, "other paths are left to the rest of the Worker");
   eq((await go("/v1/call/status", {method: "GET"}, {})).j.on, false, "off without the SFU and database settings");
-  eq((await go("/v1/call/status", {method: "GET"})).j, {on: true, notes: true, recap: true}, "on with them");
+  eq((await go("/v1/call/status", {method: "GET"})).j, {on: true, notes: true, recap: true, ask: true}, "on with them");
   eq((await go("/v1/call/status", {method: "GET"}, Object.assign({}, ENV, {CALLS_OFF: "1"}))).j.on, false, "CALLS_OFF turns calls off");
   eq((await go("/v1/call/session?call=" + CALL, {}, {})).status, 503, "a call route says off when calls are off");
   eq((await go("/v1/call/session?call=" + CALL, {who: "nobody"})).status, 401, "signed out: refused");
@@ -185,6 +191,32 @@ const users = {["tok-" + ANN]: {id: ANN}, ["tok-" + BOB]: {id: BOB}, ["tok-" + C
   eq((await go("/v1/call/recap?call=" + CALL)).status, 502, "an answer that isn't JSON fails cleanly");
   W.segments = [];
   eq((await go("/v1/call/recap?call=" + CALL)).j.error, "empty", "no transcript: no recap");
+
+  /* Ask Our Calls */
+  const ask = (q, o = {}) => go("/v1/call/ask?group=" + (o.group || GROUP), Object.assign({body: {q}}, o));
+  claudeText = JSON.stringify({found: true, answer: "APA. Ann said the rubric asks for it.", sources: [
+    {call: "C1", quote: "use APA, the rubric says so"}, {call: "C1", quote: "Use APA citations"}, {call: "C2", quote: "words nobody said"}, {call: "C9", quote: "Glycolysis makes"}]});
+  r = await ask("Which citation style did we pick?");
+  eq(r.status, 200, "a member asks the group's calls a question");
+  eq(r.j.answer, "APA. Ann said the rubric asks for it.", "... and gets the answer");
+  eq(r.j.sources.map(x => [x.call, x.atMs, x.who]), [["c0000002-0000-4000-8000-000000000002", 65000, "Ann"], ["c0000002-0000-4000-8000-000000000002", null, ""]], "sources keep only words really in that call: a transcript line with its time and who said it, a recap line; made-up words and calls are dropped");
+  const ap = claudeReqs[claudeReqs.length - 1];
+  ok(/### C1: call on 2026-12-14/.test(ap.messages[0].content) && /\[1:05\] Ann: Let's just use APA/.test(ap.messages[0].content) && /Glycolysis makes 2 net ATP/.test(ap.messages[0].content) && /Question: Which citation style/.test(ap.messages[0].content), "Claude gets the recaps and transcripts, newest first, and the question");
+  eq(W.asks[W.asks.length - 1], {p_group: GROUP, p_user: ANN}, "the database checks the asker is in the group (and counts the question)");
+  const big = C.askCorpus({calls: [{id: "x", startedAt: "2026-12-14", recap: {summary: "S".repeat(500)}, lines: Array.from({length: 400}, (_, i) => ({name: "Ann", start: i * 1000, text: "line " + i + " " + "w".repeat(100)}))}]}, 5000);
+  ok(big.text.length <= 5000 && /S{100}/.test(big.text) && /line 0 /.test(big.text) && !/line 399 /.test(big.text), "a long history is cut to fit, recaps first");
+  claudeText = JSON.stringify({found: false, answer: "Your calls don't say when the exam is.", sources: []});
+  r = await ask("When is the exam?");
+  eq([r.j.found, r.j.sources.length], [false, 0], "when the calls don't say, the answer says so");
+  eq((await ask("hi", {who: CAT})).status, 400, "a question needs at least a few letters");
+  eq((await ask("What did we decide?", {who: CAT})).j.error, "not_member", "someone outside the group gets nothing");
+  eq((await ask("What did we decide?", {group: "nope"})).status, 400, "a group that isn't an id is refused");
+  eq((await ask("What did we decide?", {who: "anon", headers: {Authorization: "Bearer tok-anon"}})).status, 401, "signed out, no answers");
+  W.askErr = "limit"; r = await ask("What did we decide?"); eq([r.status, r.j.error], [429, "limit"], "past the day's questions, it says so"); W.askErr = "";
+  const was = W.past; W.past = []; eq((await ask("What did we decide?")).j.error, "empty", "a group with no notes from calls has nothing to search"); W.past = was;
+  claudeText = "nope"; eq((await ask("What did we decide?")).status, 502, "an answer that isn't JSON fails cleanly");
+  ok((await go("/v1/call/ask?group=" + GROUP, {body: {q: "What did we decide?"}}, {SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_KEY: "svc"})).status !== 503, "Ask Our Calls works without the SFU settings (past calls stay searchable)");
+  eq((await go("/v1/call/ask?group=" + GROUP, {body: {q: "What did we decide?"}}, Object.assign({}, ENV, {CALLS_OFF: "1"}))).j.error, "off", "CALLS_OFF turns it off too");
 
   /* Catch Me Up */
   W.segments = [{user: ANN, name: "Ann", start: 0, end: 1000, text: "We picked APA."}];

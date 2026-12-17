@@ -215,7 +215,7 @@ declare
     ['group_quiz_scores','user_id'], ['group_misses','user_id'], ['group_peer_ratings','from_user'], ['group_peer_ratings','to_user'], ['group_messages','user_id'], ['group_items','user_id'], ['group_board_ops','user_id'], ['group_board_people','user_id'], ['group_map_ops','user_id'], ['group_map_people','user_id'], ['group_blocks','blocker_id'],
     ['group_blocks','blocked_id'], ['group_pro','user_id'], ['group_bans','user_id'], ['group_members','user_id'], ['shared_decks','owner_id'], ['shared_items','owner_id'], ['share_saves','user_id'], ['share_terms_agreements','user_id'], ['user_schools','user_id'], ['course_presence','user_id'], ['classmates_key_log','user_id'], ['classmates_settings','user_id'], ['class_times','user_id'], ['classtimes_settings','user_id'], ['friendships','a'], ['friendships','b'], ['friend_codes','user_id'], ['friend_shares','from_user'], ['friend_shares','to_user'], ['study_profiles','user_id'],
     ['study_room_people','user_id'], ['study_rooms','started_by'],
-    ['call_segments','user_id'], ['call_consents','user_id'], ['call_people','user_id'],
+    ['call_segments','user_id'], ['call_consents','user_id'], ['call_quiz_answers','user_id'], ['call_asks','user_id'], ['call_people','user_id'],
     ['capture_idem','user_id'], ['capture_inbox','user_id'], ['capture_tokens','user_id'], ['capture_email','user_id'],
     ['calsync_map','user_id'], ['calsync_accounts','user_id'], ['calsync_trials','user_id'], ['cloud_accounts','user_id'],
     ['reminder_queue','user_id'], ['push_subscriptions','user_id'], ['calendar_feeds','user_id'],
@@ -329,6 +329,9 @@ begin
       people = coalesce((select jsonb_agg(x) from jsonb_array_elements(people) x where x ->> 'id' is distinct from p_uid::text), '[]'::jsonb)
       where made_by = p_uid or people @> jsonb_build_array(jsonb_build_object('id', p_uid));
     get diagnostics n = row_count; res := res || jsonb_build_object('call_recaps_unlinked', n);
+  end if;
+  if to_regclass('public.call_quizzes') is not null then
+    update public.call_quizzes set started_by = null where started_by = p_uid;
   end if;
   if to_regclass('public.group_task_lists') is not null then
     update public.group_task_lists set created_by = null where created_by = p_uid;

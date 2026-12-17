@@ -79,12 +79,55 @@ create table if not exists public.call_recaps (
 );
 create index if not exists call_recaps_group_idx on public.call_recaps (group_id, started_at desc);
 
+-- Quiz Together: someone in a call starts a quiz from a deck or quiz shared with the group; everyone in the call answers on their own
+-- device, one question at a time. The questions are copied in when it starts (a card's answers are made from the deck's other cards).
+create table if not exists public.call_quizzes (
+  id uuid primary key default gen_random_uuid(),
+  call_id uuid not null references public.group_calls(id) on delete cascade,
+  group_id uuid not null references public.study_groups(id) on delete cascade,
+  item_id uuid,
+  title text not null default '' check (char_length(title) <= 300),
+  started_by uuid references auth.users(id) on delete set null,
+  started_at timestamptz not null default now(),
+  questions jsonb not null check (jsonb_typeof(questions) = 'array' and octet_length(questions::text) < 200000),
+  at int not null default 0,
+  phase text not null default 'ask' check (phase in ('ask', 'reveal', 'done')),
+  updated_at timestamptz not null default now()
+);
+-- one quiz going at a time in a call
+create unique index if not exists call_quizzes_open_idx on public.call_quizzes (call_id) where phase <> 'done';
+create index if not exists call_quizzes_call_idx on public.call_quizzes (call_id, started_at desc);
+create table if not exists public.call_quiz_answers (
+  quiz_id uuid not null references public.call_quizzes(id) on delete cascade,
+  group_id uuid not null references public.study_groups(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  q int not null,
+  choice int not null,
+  correct boolean not null,
+  at timestamptz not null default now(),
+  primary key (quiz_id, user_id, q)
+);
+create index if not exists call_quiz_answers_user_idx on public.call_quiz_answers (user_id);
+
+-- Ask Our Calls: how many questions each person asked today (it uses AI)
+create table if not exists public.call_asks (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  day date not null default current_date,
+  n int not null default 0,
+  primary key (user_id, day)
+);
+
 -- Row level security: members read; nobody writes directly (the functions below do)
 alter table public.group_calls enable row level security;
 alter table public.call_people enable row level security;
 alter table public.call_consents enable row level security;
 alter table public.call_segments enable row level security;
 alter table public.call_recaps enable row level security;
+-- read only through call_quiz_state (it keeps an unrevealed question's answer, and who picked what, until it's shown)
+alter table public.call_quizzes enable row level security;
+alter table public.call_quiz_answers enable row level security;
+alter table public.call_asks enable row level security;
+revoke all on public.call_quizzes, public.call_quiz_answers, public.call_asks from anon, authenticated;
 
 drop policy if exists "call member read" on public.group_calls;
 create policy "call member read" on public.group_calls for select to authenticated using (public.sbg_is_member(group_id));
@@ -371,6 +414,108 @@ begin
   return true;
 end $$;
 
+-- ---------- Quiz Together ----------
+-- Someone in the call right now (here, not removed, not shut out of the group)
+create or replace function public.sbc_in_call(p_call uuid, uid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.group_calls c join public.call_people p on p.call_id = c.id
+    where c.id = p_call and c.status = 'live' and p.user_id = uid and p.here and not p.removed and not public.sbc_shut_out(c.group_id, uid))
+$$;
+
+-- Start a quiz: 1 to 20 questions, each a stem with 2 to 6 answers, one of them right. Returns the quiz's id.
+create or replace function public.call_quiz_start(p_call uuid, p_item uuid, p_title text, p_questions jsonb) returns uuid
+language plpgsql volatile security definer set search_path = public as $$
+declare c public.group_calls; qs jsonb := '[]'::jsonb; x jsonb; opts jsonb; o jsonb; k int; nid uuid;
+begin
+  select * into c from public.group_calls where id = p_call;
+  if not found or not public.sbc_in_call(p_call, auth.uid()) then raise exception 'SB_CALL_MEMBER: Join the call first.' using errcode = '42501'; end if;
+  if exists (select 1 from public.call_quizzes where call_id = p_call and phase <> 'done') then raise exception 'SB_CALL_QUIZ: A quiz is already going in this call.' using errcode = '23505'; end if;
+  if p_item is not null and not exists (select 1 from public.group_items i where i.id = p_item and i.group_id = c.group_id) then
+    raise exception 'SB_CALL_QUIZ: That deck isn''t shared with this group.' using errcode = '22023'; end if;
+  if jsonb_typeof(p_questions) is distinct from 'array' or jsonb_array_length(p_questions) not between 1 and 20 then
+    raise exception 'SB_CALL_QUIZ: A quiz has 1 to 20 questions.' using errcode = '22023'; end if;
+  for x in select * from jsonb_array_elements(p_questions) loop
+    opts := '[]'::jsonb;
+    if jsonb_typeof(x -> 'options') = 'array' then
+      for o in select * from jsonb_array_elements(x -> 'options') loop opts := opts || to_jsonb(left(btrim(coalesce(o #>> '{}', '')), 300)); end loop;
+    end if;
+    k := case when jsonb_typeof(x -> 'correct') = 'number' then (x ->> 'correct')::numeric::int end;
+    if btrim(coalesce(x ->> 'stem', '')) = '' or jsonb_array_length(opts) not between 2 and 6 or k is null or k < 0 or k >= jsonb_array_length(opts)
+      or exists (select 1 from jsonb_array_elements_text(opts) t where t = '') then
+      raise exception 'SB_CALL_QUIZ: One of the questions can''t be used.' using errcode = '22023'; end if;
+    qs := qs || jsonb_build_object('id', left(coalesce(x ->> 'id', ''), 60), 'kind', case when x ->> 'kind' = 'question' then 'question' else 'card' end,
+      'stem', left(btrim(x ->> 'stem'), 1000), 'options', opts, 'correct', k, 'answer', left(coalesce(x ->> 'answer', opts ->> k), 1000));
+  end loop;
+  insert into public.call_quizzes (call_id, group_id, item_id, title, started_by, questions)
+    values (p_call, c.group_id, p_item, left(btrim(coalesce(p_title, '')), 300), auth.uid(), qs) returning id into nid;
+  return nid;
+end $$;
+
+-- Answer the question being asked (your first answer counts). When everyone in the call has answered, the answer is shown.
+create or replace function public.call_quiz_answer(p_quiz uuid, p_q int, p_choice int) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare z public.call_quizzes; q jsonb; n int;
+begin
+  select * into z from public.call_quizzes where id = p_quiz for update;
+  if not found or not public.sbc_in_call(z.call_id, auth.uid()) then raise exception 'SB_CALL_MEMBER: Join the call first.' using errcode = '42501'; end if;
+  if z.phase <> 'ask' or z.at <> p_q then return false; end if;
+  q := z.questions -> z.at;
+  if p_choice is null or p_choice < 0 or p_choice >= jsonb_array_length(q -> 'options') then raise exception 'SB_CALL_QUIZ: Pick one of the answers.' using errcode = '22023'; end if;
+  insert into public.call_quiz_answers (quiz_id, group_id, user_id, q, choice, correct)
+    values (z.id, z.group_id, auth.uid(), z.at, p_choice, p_choice = (q ->> 'correct')::int) on conflict do nothing;
+  if not found then return false; end if;
+  select count(*) into n from public.call_people p where p.call_id = z.call_id and p.here and not p.removed
+    and not exists (select 1 from public.call_quiz_answers a where a.quiz_id = z.id and a.q = z.at and a.user_id = p.user_id);
+  if n = 0 then update public.call_quizzes set phase = 'reveal', updated_at = now() where id = z.id; end if;
+  return true;
+end $$;
+
+-- Move the quiz on: 'reveal' shows the answer, 'next' asks the next question (or ends it after the last), 'end' stops it.
+-- p_at is the question the person was looking at, so two people pressing Next at once move it on once.
+create or replace function public.call_quiz_step(p_quiz uuid, p_at int, p_step text) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare z public.call_quizzes;
+begin
+  select * into z from public.call_quizzes where id = p_quiz for update;
+  if not found or not public.sbc_in_call(z.call_id, auth.uid()) then raise exception 'SB_CALL_MEMBER: Join the call first.' using errcode = '42501'; end if;
+  if z.phase = 'done' or z.at <> p_at then return false; end if;
+  if p_step = 'reveal' and z.phase = 'ask' then update public.call_quizzes set phase = 'reveal', updated_at = now() where id = z.id;
+  elsif p_step = 'next' and z.phase = 'reveal' then
+    if z.at + 1 >= jsonb_array_length(z.questions) then update public.call_quizzes set phase = 'done', updated_at = now() where id = z.id;
+    else update public.call_quizzes set at = z.at + 1, phase = 'ask', updated_at = now() where id = z.id; end if;
+  elsif p_step = 'end' then update public.call_quizzes set phase = 'done', updated_at = now() where id = z.id;
+  else return false; end if;
+  return true;
+end $$;
+
+-- The call's quiz as the app shows it: the one going on, else the last one. While a question is being asked, its answer and who
+-- picked what stay hidden (only who has answered); scores count only questions already shown.
+create or replace function public.call_quiz_state(p_call uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare c public.group_calls; z public.call_quizzes; ph text; q jsonb; shown int;
+begin
+  select * into c from public.group_calls where id = p_call;
+  if not found or not public.sbg_is_member(c.group_id) then raise exception 'SB_CALL_MEMBER: That call isn''t in one of your groups.' using errcode = '42501'; end if;
+  select * into z from public.call_quizzes where call_id = p_call order by (phase <> 'done') desc, started_at desc limit 1;
+  if not found then return null; end if;
+  ph := case when c.status <> 'live' then 'done' else z.phase end;
+  q := z.questions -> z.at;
+  shown := case when ph = 'ask' then z.at else z.at + 1 end;   -- questions 0 .. shown-1 have their answers out
+  return jsonb_build_object('id', z.id, 'itemId', z.item_id, 'title', z.title, 'startedBy', z.started_by, 'at', z.at, 'phase', ph,
+    'total', jsonb_array_length(z.questions),
+    'q', case when ph = 'ask' then q - 'correct' - 'answer' else q end,
+    'answered', coalesce((select jsonb_agg(a.user_id) from public.call_quiz_answers a where a.quiz_id = z.id and a.q = z.at), '[]'::jsonb),
+    'picks', case when ph = 'ask' then '[]'::jsonb else coalesce((select jsonb_agg(jsonb_build_object('user', a.user_id, 'choice', a.choice, 'correct', a.correct))
+       from public.call_quiz_answers a where a.quiz_id = z.id and a.q = z.at), '[]'::jsonb) end,
+    'scores', coalesce((select jsonb_agg(jsonb_build_object('user', s.user_id, 'name', s.name, 'right', s.r, 'answered', s.n) order by s.r desc, s.name)
+       from (select a.user_id, coalesce(max(p.display_name), '') name, count(*) filter (where a.correct) r, count(*) n
+             from public.call_quiz_answers a left join public.call_people p on p.call_id = z.call_id and p.user_id = a.user_id
+             where a.quiz_id = z.id and a.q < shown group by a.user_id) s), '[]'::jsonb),
+    'mine', coalesce((select jsonb_agg(jsonb_build_object('q', a.q, 'choice', a.choice, 'correct', case when a.q < shown then a.correct end) order by a.q)
+       from public.call_quiz_answers a where a.quiz_id = z.id and a.user_id = auth.uid()), '[]'::jsonb),
+    'questions', case when ph = 'done' then z.questions end);
+end $$;
+
 -- ---------- For the Worker only (service role) ----------
 -- Who is this, in this call?
 create or replace function public.call_auth(p_call uuid, p_user uuid)
@@ -477,23 +622,50 @@ begin
   return true;
 end $$;
 
+-- Ask Our Calls: everything the group's calls left (recaps, and the transcripts still kept), newest first, for a member who hasn't
+-- asked too many questions today (Pro groups 40 a day, others 10). Counts the question.
+create or replace function public.call_ask_input(p_group uuid, p_user uuid) returns jsonb
+language plpgsql volatile security definer set search_path = public as $$
+declare lim int; n int;
+begin
+  if not exists (select 1 from public.group_members m where m.group_id = p_group and m.user_id = p_user) then return null; end if;
+  if public.sbc_shut_out(p_group, p_user) then return jsonb_build_object('error', 'blocked'); end if;
+  lim := case when public.sbc_group_pro(p_group) then 40 else 10 end;
+  insert into public.call_asks (user_id, day, n) values (p_user, current_date, 1)
+    on conflict (user_id, day) do update set n = public.call_asks.n + 1 returning call_asks.n into n;
+  if n > lim then return jsonb_build_object('error', 'limit', 'limit', lim); end if;
+  return jsonb_build_object(
+    'group', (select jsonb_build_object('id', g.id, 'name', g.name, 'course', g.course, 'kind', coalesce(to_jsonb(g) ->> 'kind', 'study')) from public.study_groups g where g.id = p_group),
+    'calls', coalesce((select jsonb_agg(x order by x ->> 'startedAt' desc) from (
+      select jsonb_build_object('id', c.id, 'startedAt', c.started_at, 'endedAt', c.ended_at,
+        'recap', (select r.recap - 'model' - 'lines' - 'madeAt' from public.call_recaps r where r.call_id = c.id),
+        'lines', coalesce((select jsonb_agg(jsonb_build_object('name', s.speaker_name, 'start', s.start_ms, 'text', s.text) order by s.start_ms, s.id)
+                  from public.call_segments s where s.call_id = c.id), '[]'::jsonb)) x
+      from public.group_calls c
+      where c.group_id = p_group and (exists (select 1 from public.call_recaps r where r.call_id = c.id) or exists (select 1 from public.call_segments s where s.call_id = c.id))
+      order by c.started_at desc limit 40) y), '[]'::jsonb));
+end $$;
+
 -- Grants
 revoke all on function public.sbc_group_pro(uuid), public.sbc_limits(uuid), public.sbc_shut_out(uuid, uuid), public.call_cleanup(), public.sbc_row(public.group_calls),
   public.call_start(uuid), public.call_join(uuid), public.call_ping(uuid, boolean), public.call_leave(uuid), public.sbc_can_host(public.group_calls),
   public.call_end(uuid), public.call_remove(uuid, uuid), public.call_set_notes(uuid, boolean), public.call_consent(uuid, boolean),
   public.call_delete_my_lines(uuid), public.call_blocked_here(uuid), public.call_task_answer(uuid, uuid, boolean), public.call_task_link(uuid, text, uuid), public.call_task_dismiss(uuid, text, boolean),
   public.call_auth(uuid, uuid), public.call_attach_session(uuid, uuid, text), public.call_session_owner(uuid, text), public.call_sessions(uuid, uuid),
-  public.call_add_segment(uuid, uuid, int, int, text), public.call_recap_input(uuid), public.call_recap_save(uuid, jsonb, uuid)
+  public.call_add_segment(uuid, uuid, int, int, text), public.call_recap_input(uuid), public.call_recap_save(uuid, jsonb, uuid),
+  public.sbc_in_call(uuid, uuid), public.call_quiz_start(uuid, uuid, text, jsonb), public.call_quiz_answer(uuid, int, int), public.call_quiz_step(uuid, int, text),
+  public.call_quiz_state(uuid), public.call_ask_input(uuid, uuid)
   from public, anon, authenticated;
 grant execute on function public.call_start(uuid), public.call_join(uuid), public.call_ping(uuid, boolean), public.call_leave(uuid),
   public.call_end(uuid), public.call_remove(uuid, uuid), public.call_set_notes(uuid, boolean), public.call_consent(uuid, boolean),
-  public.call_delete_my_lines(uuid), public.call_blocked_here(uuid), public.call_task_answer(uuid, uuid, boolean), public.call_task_link(uuid, text, uuid), public.call_task_dismiss(uuid, text, boolean)
+  public.call_delete_my_lines(uuid), public.call_blocked_here(uuid), public.call_task_answer(uuid, uuid, boolean), public.call_task_link(uuid, text, uuid), public.call_task_dismiss(uuid, text, boolean),
+  public.call_quiz_start(uuid, uuid, text, jsonb), public.call_quiz_answer(uuid, int, int), public.call_quiz_step(uuid, int, text), public.call_quiz_state(uuid)
   to authenticated;
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     execute 'grant execute on function public.call_auth(uuid, uuid), public.call_attach_session(uuid, uuid, text), public.call_session_owner(uuid, text), public.call_sessions(uuid, uuid),
-      public.call_add_segment(uuid, uuid, int, int, text), public.call_recap_input(uuid), public.call_recap_save(uuid, jsonb, uuid), public.call_cleanup() to service_role';
+      public.call_add_segment(uuid, uuid, int, int, text), public.call_recap_input(uuid), public.call_recap_save(uuid, jsonb, uuid), public.call_cleanup(), public.call_ask_input(uuid, uuid) to service_role';
   end if;
 end $$;
 

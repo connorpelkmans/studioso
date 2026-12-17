@@ -247,6 +247,77 @@ select public.sbc_ok((select pro from public.sbc_flags)
   or public.sbc_try('select public.call_set_notes(''' || (select v from public.sbc_ids where k = 'call4') || ''', true)') like '%SB_CALL_NOTES_LIMIT%', 'a free group''s third call with notes this month is refused');
 select public.sbc_ok(public.sbc_try('select public.sbc_group_pro(''99999999-0000-4000-8000-0000000000c9'')') like 'err:42501%', 'the helpers can''t be run directly');
 
+-- Quiz Together, in Ann's call (call4): Bob joins; Dee is in the group but not in the call; Cat isn't in the group
+reset role;
+insert into public.group_items (id, group_id, user_id, author_name, kind, ref_id, title, data)
+  values ('77777777-0000-4000-8000-0000000000c7', '99999999-0000-4000-8000-0000000000c9', 'aaaaaaaa-0000-4000-8000-0000000000c1', 'Ann', 'deck', 'd1', 'Cell Bio', '{"cards": []}');
+create table public.sbc_q (q jsonb);
+grant all on public.sbc_q to public;
+insert into public.sbc_q values ('[{"id": "c1", "kind": "card", "stem": "Powerhouse of the cell?", "options": ["Ribosome", "Mitochondria", "Nucleus"], "correct": 1},
+  {"id": "q2", "kind": "question", "stem": "ATP stands for?", "options": ["Adenosine triphosphate", "Amino tri-protein"], "correct": 0, "answer": "Adenosine triphosphate"}]');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
+select public.call_join((select v from public.sbc_ids where k = 'call4'));
+select set_config('request.jwt.claim.sub', 'cccccccc-0000-4000-8000-0000000000c3', true);
+select public.sbc_ok(public.sbc_try('select public.call_quiz_start(''' || (select v from public.sbc_ids where k = 'call4') || ''', null, ''x'', (select q from public.sbc_q))') like '%SB_CALL_MEMBER%', 'someone outside the group can''t start a quiz');
+select set_config('request.jwt.claim.sub', 'dddddddd-0000-4000-8000-0000000000c4', true);
+select public.sbc_ok(public.sbc_try('select public.call_quiz_start(''' || (select v from public.sbc_ids where k = 'call4') || ''', null, ''x'', (select q from public.sbc_q))') like '%SB_CALL_MEMBER%', '... nor a member who isn''t in the call');
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.sbc_ok(public.sbc_try('select public.call_quiz_start(''' || (select v from public.sbc_ids where k = 'call4') || ''', null, ''x'', ''[{"stem": "One answer only", "options": ["A"], "correct": 0}]'')') like '%SB_CALL_QUIZ%', 'a question with one answer is refused');
+select public.sbc_ok(public.sbc_try('select public.call_quiz_start(''' || (select v from public.sbc_ids where k = 'call4') || ''', null, ''x'', ''[{"stem": "Out of range", "options": ["A", "B"], "correct": 2}]'')') like '%SB_CALL_QUIZ%', '... and one whose right answer isn''t there');
+select public.sbc_ok(public.sbc_try('select public.call_quiz_start(''' || (select v from public.sbc_ids where k = 'call4') || ''', gen_random_uuid(), ''x'', (select q from public.sbc_q))') like '%SB_CALL_QUIZ%', '... and a deck that isn''t the group''s');
+insert into public.sbc_ids values ('quiz', public.call_quiz_start((select v from public.sbc_ids where k = 'call4'), '77777777-0000-4000-8000-0000000000c7', 'Cell Bio', (select q from public.sbc_q)));
+select public.sbc_ok((select v from public.sbc_ids where k = 'quiz') is not null, 'Ann starts a quiz from the group''s deck');
+select public.sbc_ok(public.sbc_try('select public.call_quiz_start(''' || (select v from public.sbc_ids where k = 'call4') || ''', null, ''x'', (select q from public.sbc_q))') like '%SB_CALL_QUIZ%', 'one quiz at a time in a call');
+select public.sbc_ok(public.sbc_try('select * from public.call_quizzes') like 'err:42501%' and public.sbc_try('select * from public.call_quiz_answers') like 'err:42501%', 'the quiz tables can''t be read directly');
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
+select public.sbc_ok((select x -> 'q' ->> 'stem' = 'Powerhouse of the cell?' and not (x -> 'q' ? 'correct') and x ->> 'phase' = 'ask' and (x ->> 'total')::int = 2
+  from (select public.call_quiz_state((select v from public.sbc_ids where k = 'call4')) x) y), 'Bob sees the first question, without its answer');
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.sbc_ok(public.call_quiz_answer((select v from public.sbc_ids where k = 'quiz'), 0, 1), 'Ann answers');
+select public.sbc_ok(not public.call_quiz_answer((select v from public.sbc_ids where k = 'quiz'), 0, 0), '... and her first answer is the one that counts');
+select public.sbc_ok(not public.call_quiz_answer((select v from public.sbc_ids where k = 'quiz'), 1, 0), 'nobody can answer a question before it''s asked');
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
+select public.sbc_ok((select jsonb_array_length(x -> 'answered') = 1 and jsonb_array_length(x -> 'picks') = 0 and jsonb_array_length(x -> 'scores') = 0 and (x -> 'mine') = '[]'::jsonb
+  from (select public.call_quiz_state((select v from public.sbc_ids where k = 'call4')) x) y), 'Bob sees that Ann answered, but not what she picked, and no scores yet');
+select set_config('request.jwt.claim.sub', 'dddddddd-0000-4000-8000-0000000000c4', true);
+select public.sbc_ok(public.sbc_try('select public.call_quiz_answer(''' || (select v from public.sbc_ids where k = 'quiz') || ''', 0, 1)') like '%SB_CALL_MEMBER%', 'Dee, not in the call, can''t answer');
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
+select public.sbc_ok(public.sbc_try('select public.call_quiz_answer(''' || (select v from public.sbc_ids where k = 'quiz') || ''', 0, 7)') like '%SB_CALL_QUIZ%', 'an answer that isn''t one of the choices is refused');
+select public.sbc_ok(public.call_quiz_answer((select v from public.sbc_ids where k = 'quiz'), 0, 0), 'Bob answers (wrong)');
+select public.sbc_ok((select x ->> 'phase' = 'reveal' and (x -> 'q' ->> 'correct')::int = 1 and jsonb_array_length(x -> 'picks') = 2
+    and x -> 'scores' -> 0 ->> 'name' = 'Ann' and (x -> 'scores' -> 0 ->> 'right')::int = 1 and (x -> 'scores' -> 1 ->> 'right')::int = 0 and (x -> 'mine' -> 0 ->> 'correct')::boolean = false
+  from (select public.call_quiz_state((select v from public.sbc_ids where k = 'call4')) x) y), 'everyone in the call answered, so the answer shows, with who picked what and the scores');
+select public.sbc_ok(public.call_quiz_step((select v from public.sbc_ids where k = 'quiz'), 0, 'next'), 'Bob moves on to the next question');
+select public.sbc_ok(not public.call_quiz_step((select v from public.sbc_ids where k = 'quiz'), 0, 'next'), '... and a second Next on the same question does nothing');
+select public.sbc_ok((select (x ->> 'at')::int = 1 and x ->> 'phase' = 'ask' and jsonb_array_length(x -> 'answered') = 0 from (select public.call_quiz_state((select v from public.sbc_ids where k = 'call4')) x) y), 'question 2 is asked');
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.sbc_ok(not public.call_quiz_step((select v from public.sbc_ids where k = 'quiz'), 1, 'next'), 'Next needs the answer shown first');
+select public.sbc_ok(public.call_quiz_step((select v from public.sbc_ids where k = 'quiz'), 1, 'reveal'), 'Ann shows the answer before everyone has answered');
+select public.sbc_ok(public.call_quiz_step((select v from public.sbc_ids where k = 'quiz'), 1, 'next'), 'Next after the last question ...');
+select public.sbc_ok((select x ->> 'phase' = 'done' and jsonb_array_length(x -> 'questions') = 2 and x -> 'questions' -> 1 ->> 'answer' = 'Adenosine triphosphate'
+  from (select public.call_quiz_state((select v from public.sbc_ids where k = 'call4')) x) y), '... ends the quiz, and its questions and answers are there to review');
+select public.sbc_ok(public.call_quiz_start((select v from public.sbc_ids where k = 'call4'), null, 'Again', (select q from public.sbc_q)) is not null, 'a new quiz can start once the last one is done');
+select set_config('request.jwt.claim.sub', 'cccccccc-0000-4000-8000-0000000000c3', true);
+select public.sbc_ok(public.sbc_try('select public.call_quiz_state(''' || (select v from public.sbc_ids where k = 'call4') || ''')') like '%SB_CALL_MEMBER%', 'someone outside the group can''t see the quiz');
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.sbc_ok(public.sbc_try('select public.call_ask_input(''99999999-0000-4000-8000-0000000000c9'', auth.uid())') like 'err:42501%', 'only the Worker can read the calls for Ask Our Calls');
+
+-- Ask Our Calls (the Worker)
+reset role; set local role service_role;
+select public.sbc_ok(public.call_ask_input('99999999-0000-4000-8000-0000000000c9', 'cccccccc-0000-4000-8000-0000000000c3') is null, 'Ask Our Calls: nothing for someone outside the group');
+select public.sbc_ok((select x -> 'group' ->> 'name' = 'Bio Calls' and jsonb_array_length(x -> 'calls') >= 1 and x -> 'calls' -> -1 -> 'recap' ->> 'summary' = 'Shorter.' and not (x -> 'calls' -> -1 -> 'recap' ? 'model')
+  from (select public.call_ask_input('99999999-0000-4000-8000-0000000000c9', 'bbbbbbbb-0000-4000-8000-0000000000c2') x) y), 'a member gets the group''s calls with their recaps');
+reset role;
+update public.call_asks set n = 40 where user_id = 'bbbbbbbb-0000-4000-8000-0000000000c2';
+set local role service_role;
+select public.sbc_ok(public.call_ask_input('99999999-0000-4000-8000-0000000000c9', 'bbbbbbbb-0000-4000-8000-0000000000c2') ->> 'error' = 'limit', '... up to a number of questions a day');
+reset role;
+insert into public.group_bans (group_id, user_id) values ('99999999-0000-4000-8000-0000000000c9', 'dddddddd-0000-4000-8000-0000000000c4');
+set local role service_role;
+select public.sbc_ok(public.call_ask_input('99999999-0000-4000-8000-0000000000c9', 'dddddddd-0000-4000-8000-0000000000c4') ->> 'error' = 'blocked', '... and not for someone banned from the group');
+reset role;
+
 -- Signed out: nothing
 reset role;
 set local role anon;

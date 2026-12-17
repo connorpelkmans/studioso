@@ -28,15 +28,20 @@ const server = http.createServer((req, res) => {
 /* ---------- The server: the group, its tasks and chat, and the calls (supabase-calls.sql's rules) ---------- */
 const NAMES = {"aaaaaaaa-0000-4000-8000-00000000c001": "Connor", "bbbbbbbb-0000-4000-8000-00000000c002": "Maya", "cccccccc-0000-4000-8000-00000000c003": "Jo"};
 const DB = {
-  study_groups: [{id: "g1", name: "Bio Squad", owner_id: "aaaaaaaa-0000-4000-8000-00000000c001", invite_code: "ABCD-EFGH", course: "BIO 101", kind: "study", created_at: "2026-01-01T00:00:00Z"},
-    {id: "p1", name: "Enzyme Poster", owner_id: "aaaaaaaa-0000-4000-8000-00000000c001", invite_code: "PROJ-ECTS", course: "BIO 101", kind: "project", project_due: "2027-01-15", created_at: "2026-01-02T00:00:00Z"}],
-  group_members: Object.keys(NAMES).map((u, i) => ({group_id: "g1", user_id: u, role: u === "aaaaaaaa-0000-4000-8000-00000000c001" ? "owner" : "member", display_name: NAMES[u], joined_at: `2026-01-0${i + 1}T00:00:00Z`}))
-    .concat(["aaaaaaaa-0000-4000-8000-00000000c001", "bbbbbbbb-0000-4000-8000-00000000c002"].map((u, i) => ({group_id: "p1", user_id: u, role: i ? "member" : "owner", display_name: NAMES[u], joined_at: "2026-01-02T00:00:00Z"}))),
+  study_groups: [{id: "f1f1f1f1-0000-4000-8000-0000000000f1", name: "Bio Squad", owner_id: "aaaaaaaa-0000-4000-8000-00000000c001", invite_code: "ABCD-EFGH", course: "BIO 101", kind: "study", created_at: "2026-01-01T00:00:00Z"},
+    {id: "f2f2f2f2-0000-4000-8000-0000000000f2", name: "Enzyme Poster", owner_id: "aaaaaaaa-0000-4000-8000-00000000c001", invite_code: "PROJ-ECTS", course: "BIO 101", kind: "project", project_due: "2027-01-15", created_at: "2026-01-02T00:00:00Z"}],
+  group_members: Object.keys(NAMES).map((u, i) => ({group_id: "f1f1f1f1-0000-4000-8000-0000000000f1", user_id: u, role: u === "aaaaaaaa-0000-4000-8000-00000000c001" ? "owner" : "member", display_name: NAMES[u], joined_at: `2026-01-0${i + 1}T00:00:00Z`}))
+    .concat(["aaaaaaaa-0000-4000-8000-00000000c001", "bbbbbbbb-0000-4000-8000-00000000c002"].map((u, i) => ({group_id: "f2f2f2f2-0000-4000-8000-0000000000f2", user_id: u, role: i ? "member" : "owner", display_name: NAMES[u], joined_at: "2026-01-02T00:00:00Z"}))),
   study_profiles: Object.keys(NAMES).map(u => ({user_id: u, display_name: NAMES[u]})),
   group_messages: [], group_tasks: [],
-  group_task_lists: [{id: "pl1", group_id: "p1", title: "Poster Tasks", course_code: "BIO 101", created_by: "aaaaaaaa-0000-4000-8000-00000000c001", created_at: "2026-01-02T00:00:00Z", archived: false},
-    {id: "pl2", group_id: "p1", title: "Presentation", course_code: "BIO 101", created_by: "aaaaaaaa-0000-4000-8000-00000000c001", created_at: "2026-01-03T00:00:00Z", archived: false}],
-  group_calls: [], call_people: [], call_consents: [], call_segments: [], call_recaps: []
+  group_task_lists: [{id: "pl1", group_id: "f2f2f2f2-0000-4000-8000-0000000000f2", title: "Poster Tasks", course_code: "BIO 101", created_by: "aaaaaaaa-0000-4000-8000-00000000c001", created_at: "2026-01-02T00:00:00Z", archived: false},
+    {id: "pl2", group_id: "f2f2f2f2-0000-4000-8000-0000000000f2", title: "Presentation", course_code: "BIO 101", created_by: "aaaaaaaa-0000-4000-8000-00000000c001", created_at: "2026-01-03T00:00:00Z", archived: false}],
+  group_calls: [], call_people: [], call_consents: [], call_segments: [], call_recaps: [], call_quizzes: [], call_quiz_answers: [],
+  // a deck Connor shared with the study group (Quiz Together asks its cards)
+  group_items: [{id: "it-cell", group_id: "f1f1f1f1-0000-4000-8000-0000000000f1", user_id: "aaaaaaaa-0000-4000-8000-00000000c001", author_name: "Connor", kind: "deck", ref_id: "d-cell", title: "Cell Bio",
+    data: {v: 1, app: "studyboard", type: "deck", name: "Cell Bio", course: null, quizzes: [], hash: "h1", cards: [
+      {id: "cb1", front: "Powerhouse of the cell?", back: "Mitochondria"}, {id: "cb2", front: "Where are proteins made?", back: "Ribosome"}, {id: "cb3", front: "What holds the DNA?", back: "Nucleus"}]},
+    created_at: "2026-01-05T00:00:00Z", updated_at: "2026-01-05T00:00:00Z"}]
 };
 const member = (gid, u) => DB.group_members.some(m => m.group_id === gid && m.user_id === u);
 const now = () => new Date().toISOString();
@@ -64,7 +69,46 @@ const callOf = id => DB.group_calls.find(c => c.id === id);
 const personOf = (id, u) => DB.call_people.find(p => p.call_id === id && p.user_id === u);
 const row = c => Object.assign(JSON.parse(JSON.stringify(c)), {limits: {pro: true, max_people: 25}});
 const canHost = (c, me) => c.started_by === me || DB.study_groups.some(g => g.id === c.group_id && g.owner_id === me);
+const inCallNow = (id, u) => { const c = callOf(id), p = personOf(id, u); return !!c && c.status === "live" && !!p && p.here && !p.removed; };
 const RPC = {
+  // Quiz Together, as supabase-calls.sql does it
+  call_quiz_start(me, a){
+    const c = callOf(a.p_call); if (!c || !inCallNow(c.id, me)) return E("SB_CALL_MEMBER: Join the call first.");
+    if (DB.call_quizzes.some(z => z.call_id === c.id && z.phase !== "done")) return E("SB_CALL_QUIZ: A quiz is already going in this call.");
+    const qs = a.p_questions; if (!Array.isArray(qs) || !qs.length || qs.length > 20 || qs.some(q => !q.stem || !Array.isArray(q.options) || q.options.length < 2 || q.options.length > 6 || !(q.correct >= 0 && q.correct < q.options.length))) return E("SB_CALL_QUIZ: One of the questions can't be used.");
+    const z = {id: crypto.randomUUID(), call_id: c.id, group_id: c.group_id, item_id: a.p_item, title: a.p_title || "", started_by: me, started_at: now(), questions: JSON.parse(JSON.stringify(qs)).map(q => Object.assign(q, {answer: q.answer || q.options[q.correct]})), at: 0, phase: "ask"};
+    DB.call_quizzes.push(z); return {data: z.id};
+  },
+  call_quiz_answer(me, a){
+    const z = DB.call_quizzes.find(x => x.id === a.p_quiz); if (!z || !inCallNow(z.call_id, me)) return E("SB_CALL_MEMBER: Join the call first.");
+    if (z.phase !== "ask" || z.at !== a.p_q || DB.call_quiz_answers.some(x => x.quiz_id === z.id && x.q === z.at && x.user_id === me)) return {data: false};
+    DB.call_quiz_answers.push({quiz_id: z.id, user_id: me, q: z.at, choice: a.p_choice, correct: a.p_choice === z.questions[z.at].correct});
+    if (DB.call_people.filter(p => p.call_id === z.call_id && p.here && !p.removed).every(p => DB.call_quiz_answers.some(x => x.quiz_id === z.id && x.q === z.at && x.user_id === p.user_id))) z.phase = "reveal";
+    return {data: true};
+  },
+  call_quiz_step(me, a){
+    const z = DB.call_quizzes.find(x => x.id === a.p_quiz); if (!z || !inCallNow(z.call_id, me)) return E("SB_CALL_MEMBER: Join the call first.");
+    if (z.phase === "done" || z.at !== a.p_at) return {data: false};
+    if (a.p_step === "reveal" && z.phase === "ask") z.phase = "reveal";
+    else if (a.p_step === "next" && z.phase === "reveal") { if (z.at + 1 >= z.questions.length) z.phase = "done"; else { z.at++; z.phase = "ask"; } }
+    else if (a.p_step === "end") z.phase = "done";
+    else return {data: false};
+    return {data: true};
+  },
+  call_quiz_state(me, a){
+    const c = callOf(a.p_call); if (!c || !member(c.group_id, me)) return E("SB_CALL_MEMBER: That call isn't in one of your groups.");
+    const z = DB.call_quizzes.filter(x => x.call_id === c.id).sort((x, y) => (x.phase === "done") - (y.phase === "done") || (y.started_at > x.started_at ? 1 : -1))[0];
+    if (!z) return {data: null};
+    const ph = c.status !== "live" ? "done" : z.phase, shown = ph === "ask" ? z.at : z.at + 1, ans = DB.call_quiz_answers.filter(x => x.quiz_id === z.id), q = Object.assign({}, z.questions[z.at]);
+    if (ph === "ask") { delete q.correct; delete q.answer; }
+    const by = {}; ans.filter(x => x.q < shown).forEach(x => { const b = by[x.user_id] = by[x.user_id] || {user: x.user_id, name: (personOf(c.id, x.user_id) || {}).display_name || "", right: 0, answered: 0}; b.answered++; if (x.correct) b.right++; });
+    return {data: {id: z.id, itemId: z.item_id, title: z.title, startedBy: z.started_by, at: z.at, phase: ph, total: z.questions.length, q,
+      answered: ans.filter(x => x.q === z.at).map(x => x.user_id),
+      picks: ph === "ask" ? [] : ans.filter(x => x.q === z.at).map(x => ({user: x.user_id, choice: x.choice, correct: x.correct})),
+      scores: Object.values(by).sort((x, y) => y.right - x.right || x.name.localeCompare(y.name)),
+      mine: ans.filter(x => x.user_id === me).sort((x, y) => x.q - y.q).map(x => ({q: x.q, choice: x.choice, correct: x.q < shown ? x.correct : null})),
+      questions: ph === "done" ? z.questions : null}};
+  },
   call_start(me, a){
     if (!member(a.p_group, me)) return E("SB_CALL_MEMBER: That call isn't in one of your groups.");
     const live = DB.group_calls.find(c => c.group_id === a.p_group && c.status === "live");
@@ -132,6 +176,11 @@ const rpc = (me, fn, a) => { if (!/^(group_stats|my_|sbg_)/.test(fn)) DB.rpcLog 
 
 // The Worker's own database calls (service role)
 const SERVICE = {
+  call_ask_input: a => { if (!member(a.p_group, a.p_user)) return null; const g = DB.study_groups.find(x => x.id === a.p_group);
+    return {group: {id: g.id, name: g.name, course: g.course, kind: g.kind},
+      calls: DB.group_calls.filter(c => c.group_id === g.id && (DB.call_recaps.some(r => r.call_id === c.id) || DB.call_segments.some(s => s.call_id === c.id))).sort((x, y) => (y.started_at > x.started_at ? 1 : -1))
+        .map(c => ({id: c.id, startedAt: c.started_at, endedAt: c.ended_at, recap: (DB.call_recaps.find(r => r.call_id === c.id) || {}).recap || null,
+          lines: DB.call_segments.filter(s => s.call_id === c.id).sort((x, y) => x.start_ms - y.start_ms).map(s => ({name: s.speaker_name, start: s.start_ms, text: s.text}))}))}; },
   call_auth: a => { const c = callOf(a.p_call); if (!c || !member(c.group_id, a.p_user)) return [];
     const p = personOf(c.id, a.p_user) || {}, k = DB.call_consents.find(x => x.call_id === c.id && x.user_id === a.p_user);
     return [{group_id: c.group_id, live: c.status === "live", here: !!p.here, removed: !!p.removed, notes_on: c.notes_on, included: !!(k && k.included), session: p.sfu_session || null, pro: true, shut_out: false}]; },
@@ -319,7 +368,8 @@ function fake(o){
     // (in the project call the Worker's clock runs fast, so it makes the live list again without waiting its 45 seconds)
     const deps = {now: () => Date.now() + (PROJECT ? 50000 * (++skew) : 0), user: async t => /^tok-[0-9a-f-]{36}$/.test(t) ? {id: t.slice(4)} : null, fetch: wfetch, record: () => {},
       whisper: async () => { const l = (PROJECT ? PLINES : LINES)[who] || [], t = l[said[who]++] || ""; return {text: t, transcription_info: {duration: 3}, segments: t ? [{start: 0, end: 3, text: t}] : []}; },
-      claude: {create: async r => ({content: [{type: "text", text: r.max_tokens <= 400 ? "The group is splitting up the poster due Friday: Connor has the methods, and Maya is making the results graphs tonight. They haven't picked color or black and white printing yet." : /a project group/.test(r.messages[0].content) ? PRECAP() : RECAP()}], usage: {input_tokens: 900, output_tokens: 300}})}};
+      claude: {create: async r => ({content: [{type: "text", text: /past voice calls/.test(r.system || "") ? JSON.stringify({found: true, answer: "Connor is writing the methods section, due Wednesday. Maya has the results graphs.",
+        sources: [{call: "C1", quote: "I'll write the methods section by Wednesday."}, {call: "C1", quote: "words that were never said"}]}) : r.max_tokens <= 400 ? "The group is splitting up the poster due Friday: Connor has the methods, and Maya is making the results graphs tonight. They haven't picked color or black and white printing yet." : /a project group/.test(r.messages[0].content) ? PRECAP() : RECAP()}], usage: {input_tokens: 900, output_tokens: 300}})}};
     let r; try { r = await C.callRoute(req, OFF ? Object.assign({}, ENV, {CALLS_OFF: "1"}) : ENV, deps); } catch (e) { console.error("worker threw", e); return route.fulfill({status: 500, headers: cors, body: "{}"}); }
     if (!r) return route.fulfill({status: 404, headers: cors, body: "{}"});
     return route.fulfill({status: r.status, headers: Object.assign({"content-type": "application/json"}, cors), body: await r.text()});
@@ -338,7 +388,7 @@ function fake(o){
     page.on("pageerror", e => page.errs.push(e.message));
     await page.goto(base); await page.waitForFunction(() => window.SBCALLS && window.SBGROUPS && SBGROUPS.share);
     await page.waitForTimeout(600); await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
-    await act(page, "grp-page"); await page.waitForSelector('[data-act="grp-open"][data-id="g1"]'); await page.click('[data-act="grp-open"][data-id="g1"]');
+    await act(page, "grp-page"); await page.waitForSelector('[data-act="grp-open"][data-id="f1f1f1f1-0000-4000-8000-0000000000f1"]'); await page.click('[data-act="grp-open"][data-id="f1f1f1f1-0000-4000-8000-0000000000f1"]');
     await page.waitForSelector(OFF ? "#callSec" : "#callSec .vcall-card", {state: "attached"});
     pages[me] = page; return page;
   };
@@ -414,11 +464,11 @@ function fake(o){
     await shot(A, "05-notes-captions", "#callSec");
 
     /* Focus Together: Maya starts studying together in this group, so her mic mutes, then opens on the break */
-    await B.evaluate(() => { const o = window.SBROOMS; window.__roomsOrig = o; window.SBROOMS = Object.assign({}, o, {state: () => Object.assign(o.state(), {mine: {gid: "g1", rid: "r1", done: false, endsAt: Date.now() + 25 * 60000}, offset: 0})}); });
+    await B.evaluate(() => { const o = window.SBROOMS; window.__roomsOrig = o; window.SBROOMS = Object.assign({}, o, {state: () => Object.assign(o.state(), {mine: {gid: "f1f1f1f1-0000-4000-8000-0000000000f1", rid: "r1", done: false, endsAt: Date.now() + 25 * 60000}, offset: 0})}); });
     await until(B, () => window.SBCALLS.state().cur.muted && window.SBCALLS.state().focusMuted);
     ok(/Muted for Study Together/.test(await B.locator("#callSec").innerText()), "in Study Together Maya is muted, with a banner that says why");
     await shot(B, "06-focus-together", "#callSec");
-    await B.evaluate(() => { const o = window.__roomsOrig; window.SBROOMS = Object.assign({}, o, {state: () => Object.assign(o.state(), {mine: {gid: "g1", rid: "r1", done: true, endsAt: Date.now() - 1000, moment: {endAt: Date.now()}}, offset: 0})}); });
+    await B.evaluate(() => { const o = window.__roomsOrig; window.SBROOMS = Object.assign({}, o, {state: () => Object.assign(o.state(), {mine: {gid: "f1f1f1f1-0000-4000-8000-0000000000f1", rid: "r1", done: true, endsAt: Date.now() - 1000, moment: {endAt: Date.now()}}, offset: 0})}); });
     await until(B, () => !window.SBCALLS.state().cur.muted);
     ok(/Break time/.test(await B.locator("#callSec").innerText()), "on the break her mic opens again");
     await B.evaluate(() => { window.SBROOMS = window.__roomsOrig; });
@@ -501,6 +551,61 @@ function fake(o){
     await untilNode(() => DB.group_tasks.find(t => /Proofread/.test(t.title)).assignee_id === null);
     ok(true, "Not Mine unassigns the task for the group");
 
+    /* Quiz Together: Connor starts a quiz from the group's Cell Bio deck; everyone answers on their own screen */
+    // Maya has her own copy of the deck (missed cards come due there); Connor doesn't (his misses get a new deck)
+    await B.evaluate(() => window.__sbHaptic.apply([{kind: "deck", id: "dMaya", after: {id: "dMaya", name: "Cell Bio", courseId: "", created: Date.now(), quizzes: [], aiQuizzes: [], sharedFrom: {g: "f1f1f1f1-0000-4000-8000-0000000000f1", i: "it-cell", v: "2026-01-05T00:00:00Z"},
+      cards: [["mc1", "cb1", "Powerhouse of the cell?", "Mitochondria"], ["mc2", "cb2", "Where are proteins made?", "Ribosome"], ["mc3", "cb3", "What holds the DNA?", "Nucleus"]].map(([id, sid, front, back]) => ({id, sid, front, back, box: 3, due: "2099-01-01", seen: 4, right: 4, wrong: 0}))}}]));
+    await A.click('#callSec [data-act="call-quiz"]');
+    await A.waitForSelector("dialog[open] #vcallQuizGo");
+    ok(/Cell Bio/.test(await A.locator("dialog[open]").innerText()) && /3 questions/.test(await A.locator("dialog[open]").innerText()), "Quiz lists the decks shared with the group, with how many questions each can ask");
+    await shot(A, "18-quiz-pick", "dialog[open] .sheet");
+    await A.click("#vcallQuizGo");
+    for (const p of [A, B, J]) await until(p, () => !!document.querySelector('#vcallQuiz[data-phase="ask"] .vcall-qopt'), null, 15000);
+    ok(true, "the quiz shows up for everyone in the call, the phone too");
+    const qz = () => DB.call_quizzes[DB.call_quizzes.length - 1], right = () => qz().questions[qz().at].correct, wrongOf = () => (right() + 1) % qz().questions[qz().at].options.length;
+    ok(qz().questions.length === 3 && qz().questions.every(q => q.options.length === 3 && q.options[q.correct] === q.answer), "three questions, each card's answer among the deck's other answers");
+    ok(!(await B.evaluate(() => JSON.stringify(window.SBCALLS.state()))).includes('"correct":' + right() + ',"answer"'), "while a question is asked, the app isn't told its answer");
+    const pick = async (p, i) => { await p.click(`#vcallQuiz .vcall-qopt[data-id="${i}"]`); };
+    await pick(A, right()); await pick(B, wrongOf());
+    await until(J, () => /2 of 3 answered/.test(document.getElementById("vcallQuiz").innerText), null, 15000);
+    ok(/waiting for you/.test(await J.locator("#vcallQuiz").innerText()), "Jo sees 2 of 3 have answered and that they're waiting for her");
+    await shot(J, "19-phone-quiz");
+    await pick(J, right());
+    for (const p of [A, B, J]) await until(p, () => !!document.querySelector('#vcallQuiz[data-phase="reveal"]'), null, 15000);
+    ok(true, "once everyone has answered, the answer shows");
+    ok(/You got it/.test(await A.locator("#vcallQuiz").innerText()) && /Not this time/.test(await B.locator("#vcallQuiz").innerText()) && /2 of 3 got it right/.test(await B.locator("#vcallQuiz").innerText()), "each sees whether they got it, and how the group did");
+    ok(await B.locator("#vcallQuiz .vcall-qopt.is-wrong").count() === 1 && await B.locator("#vcallQuiz .vcall-qopt.is-right .vcall-qwho .vcall-face").count() === 2, "the right answer is marked with who picked it, and Maya's wrong pick is marked");
+    await shot(A, "20-quiz-reveal", "#callSec");
+    await J.click('#vcallQuiz [data-act="call-quiz-step"][data-id="next"]');
+    for (const p of [A, B]) await until(p, () => /Question 2 of 3/.test(document.getElementById("vcallQuiz").innerText) && !!document.querySelector('#vcallQuiz[data-phase="ask"]'), null, 15000);
+    ok(true, "Next (from Jo's phone) moves everyone on");
+    await pick(A, right());
+    await A.click('#vcallQuiz [data-act="call-quiz-step"][data-id="reveal"]');
+    await until(B, () => !!document.querySelector('#vcallQuiz[data-phase="reveal"]'), null, 15000);
+    ok(/You didn't answer/.test(await B.locator("#vcallQuiz").innerText()), "Show Answer doesn't wait for everyone");
+    await A.click('#vcallQuiz [data-act="call-quiz-step"][data-id="next"]');
+    await until(B, () => /Question 3 of 3/.test(document.getElementById("vcallQuiz").innerText), null, 15000);
+    await pick(A, wrongOf()); await pick(B, right()); await pick(J, right());
+    await until(B, () => /See Results/.test(document.getElementById("vcallQuiz").innerText), null, 15000);
+    await B.click('#vcallQuiz [data-act="call-quiz-step"][data-id="next"]');
+    for (const p of [A, B, J]) await until(p, () => !!document.querySelector("#vcallQuiz.is-done .vcall-qboard"), null, 15000);
+    const board = await A.locator("#vcallQuiz .vcall-qboard").innerText();
+    ok(/You[\s\S]*2 of 3/.test(board) && /Jo[\s\S]*2 of 3/.test(board) && /Maya[\s\S]*1 of 3/.test(board) && board.indexOf("Maya") > board.indexOf("Jo"), "the results rank everyone by how many they got right");
+    await shot(A, "21-quiz-results", "#callSec");
+    // Maya missed two: both come due today in her own copy of the deck
+    await B.click('#vcallQuiz [data-act="call-quiz-review"]');
+    const today = await B.evaluate(() => window.__sbHaptic.today());
+    await until(B, t => window.__sbApp.state.decks.dMaya.cards.filter(c => c.due === t).length === 2, today, 10000);
+    const mc = await B.evaluate(() => window.__sbApp.state.decks.dMaya.cards);
+    const missedB = qz().questions.filter((q, i) => i !== 2).map(q => q.id).sort();
+    ok(JSON.stringify(mc.filter(c => c.due === today).map(c => c.sid).sort()) === JSON.stringify(missedB) && mc.filter(c => c.due === today).every(c => c.wrong === 1 && c.box === 0), "Maya's two misses come due today in her copy of the deck");
+    ok(/2 cards are in your review/.test(await B.locator("#toast").innerText()), "... and she's told");
+    await A.click('#vcallQuiz [data-act="call-quiz-review"]');
+    await until(A, () => Object.values(window.__sbApp.state.decks).some(d => d.callMiss === "f1f1f1f1-0000-4000-8000-0000000000f1"), null, 10000);
+    const md = await A.evaluate(() => Object.values(window.__sbApp.state.decks).find(d => d.callMiss === "f1f1f1f1-0000-4000-8000-0000000000f1"));
+    ok(md.name === "Missed in Bio Squad Quizzes" && md.cards.length === 1 && md.cards[0].front === qz().questions[2].stem && md.cards[0].back === qz().questions[2].answer && md.cards[0].due === today, "Connor has no copy of the deck, so his miss becomes a card due today in a Missed in Bio Squad Quizzes deck");
+    ok(!(await A.$("#vcallQuiz")), "reviewed, the results close");
+
     /* Connor (who started it) removes Jo */
     await A.waitForSelector('#callSec .vcall-person[data-uid="cccccccc-0000-4000-8000-00000000c003"] summary');
     await A.click('#callSec .vcall-person[data-uid="cccccccc-0000-4000-8000-00000000c003"] summary');
@@ -523,6 +628,21 @@ function fake(o){
     ok(/Notes From Calls/i.test(await A.locator("#callSec").innerText()), "the group page lists the call's notes afterwards");
     if (await A.$("dialog[open]")) await A.click('dialog[open] [data-act="close"]').catch(() => {});
     await shot(A, "15-after", "#callSec");
+
+    /* Ask Your Calls: a question about the group's calls, answered from them, with the words it came from */
+    await A.waitForSelector("#callSec .vcall-ask-in");
+    await A.fill("#callSec .vcall-ask-in", "Who is writing the methods section?");
+    await A.press("#callSec .vcall-ask-in", "Enter");
+    await A.waitForSelector("dialog[open] .vcall-asks", {timeout: 15000});
+    const askTxt = await A.locator("dialog[open]").innerText();
+    ok(/Connor is writing the methods section/.test(askTxt), "Ask Your Calls answers from the group's calls");
+    ok(await A.locator("dialog[open] .vcall-src").count() === 1 && /I'll write the methods section by Wednesday/.test(askTxt), "... with the quote it came from (a made-up quote is dropped)");
+    ok(workerCalls.some(([w, p]) => w === "aaaaaaaa-0000-4000-8000-00000000c001" && p === "/v1/call/ask"), "... asked through the Worker");
+    await shot(A, "22-ask-calls", "dialog[open] .sheet");
+    await A.click("dialog[open] .vcall-src");
+    await A.waitForSelector("dialog[open] form.vcall-recap");
+    ok(true, "the quote opens that call's notes");
+    await A.click('dialog[open] [data-act="close"]');
     const sfuLog = await sfuPage.evaluate(() => window.SFU.log);
 
     /* A project call: Tasks Heard while you talk, each added to the project's own list; who does it is chosen when nobody was named */
@@ -530,11 +650,11 @@ function fake(o){
     const nTasks0 = DB.group_tasks.length;
     for (const p of [A, B]) {
       await p.evaluate(() => { window.__sbCallLiveMs = 2500; });
-      await act(p, "grp-page"); await p.waitForSelector('[data-act="grp-open"][data-id="p1"]'); await p.click('[data-act="grp-open"][data-id="p1"]');
+      await act(p, "grp-page"); await p.waitForSelector('[data-act="grp-open"][data-id="f2f2f2f2-0000-4000-8000-0000000000f2"]'); await p.click('[data-act="grp-open"][data-id="f2f2f2f2-0000-4000-8000-0000000000f2"]');
       await p.waitForSelector('#callSec [data-act="call-start"]');
     }
     await A.click('#callSec [data-act="call-start"]');
-    await until(A, () => !!window.SBCALLS.state().cur && window.SBCALLS.state().cur.gid === "p1");
+    await until(A, () => !!window.SBCALLS.state().cur && window.SBCALLS.state().cur.gid === "f2f2f2f2-0000-4000-8000-0000000000f2");
     const pCall = (await st(A)).cur.id;
     await until(B, () => !!document.querySelector('#callSec [data-act="call-join"]'));
     await B.click('#callSec [data-act="call-join"]');
@@ -561,8 +681,8 @@ function fake(o){
     await A.click(`#vcallHeard .vcall-heard-i[data-key="${kGraphs}"] [data-act="call-heard-add"]`);
     await untilNode(() => DB.group_tasks.length === nTasks0 + 1);
     const gt = DB.group_tasks[DB.group_tasks.length - 1];
-    ok(gt.list_id === "pl1" && gt.group_id === "p1" && gt.assignee_id === "bbbbbbbb-0000-4000-8000-00000000c002" && gt.due_at === next(5) && /Sure, I'll build the results graphs/.test(gt.notes), "Add to Project puts it in the project's list, for Maya, with its due date and her words");
-    ok(!DB.group_task_lists.some(l => l.group_id === "p1" && l.title === "From Calls"), "... not in a From Calls list");
+    ok(gt.list_id === "pl1" && gt.group_id === "f2f2f2f2-0000-4000-8000-0000000000f2" && gt.assignee_id === "bbbbbbbb-0000-4000-8000-00000000c002" && gt.due_at === next(5) && /Sure, I'll build the results graphs/.test(gt.notes), "Add to Project puts it in the project's list, for Maya, with its due date and her words");
+    ok(!DB.group_task_lists.some(l => l.group_id === "f2f2f2f2-0000-4000-8000-0000000000f2" && l.title === "From Calls"), "... not in a From Calls list");
     await until(A, () => !!document.querySelector("#vcallHeard .vcall-heard-i.is-added"));
     // Maya chooses who books the printer (nobody was named): Connor, in the Presentation list
     await until(B, () => !!document.querySelector("#vcallHeard .vcall-heard-i.is-added"), null, 15000);

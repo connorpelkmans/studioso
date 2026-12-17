@@ -371,7 +371,7 @@ then shows `SBATTEST.note(reason)`.
 Voice calls in study and project groups (`src/calls.js`, the app's `src/js/98-calls.js`, the database's `supabase-calls.sql`). The audio
 goes through Cloudflare Realtime's SFU; this Worker makes each person's SFU session and checks every change to it, so the app never
 holds the SFU's secret. Call Notes use the same Whisper as `/v1/transcribe`; the recap and Catch Me Up use Claude Haiku. Their cost goes
-into the usage summary under `whisper`/`call` and `claude`/`call-recap`, `call-catchup`.
+into the usage summary under `whisper`/`call` and `claude`/`call-recap`, `call-catchup`, `call-ask`.
 
 To turn calls on:
 
@@ -416,7 +416,8 @@ All but `/v1/first-deck` need the student's Supabase access token as `Authorizat
 | `POST /v1/call/sfu?call=<id>&op=push\|pull\|renegotiate\|close` | Your own session's SFU requests, checked (only your own mic out, only the mics of people in the call in) |
 | `POST /v1/call/transcribe?call=<id>&at=<ms>&ms=<ms>` | One part of your own voice (Notes on and Include Me) → `{id, text, at, end}`; the audio isn't kept |
 | `POST /v1/call/recap?call=<id>` / `catchup` | The call's recap (saved for the group) / a 3-sentence catch-up. `409 empty` with no lines. With `&live=1` (a project call's Tasks Heard) the saved recap comes back as is (`cached: true`) when no new line was said or it's under 45 seconds old |
-| `GET /v1/call/status` | `{on, notes, recap}` |
+| `POST /v1/call/ask?group=<id>` `{q}` | Ask Your Calls: an answer from the group's past calls, `{found, answer, sources: [{call, startedAt, quote, atMs, who}]}` (only quotes really in that call). Members only; `429 limit` past 10 questions a day (40 in Pro groups); works without the SFU settings |
+| `GET /v1/call/status` | `{on, notes, recap, ask}` |
 | `GET /v1/owner/usage?days=30` | Your usage summary (needs `OWNER_TOKEN`, not a student's sign-in); `?user=<id>` for one student |
 
 Errors: `402` `used_up` or `today`; `429` `rate`; `413` `too_long`; `403` `not_pro` or `unconfirmed`; `422` `refused` or `video`; `503` `busy` or `off`.
