@@ -6623,7 +6623,7 @@ html .cp-tint-any > .pro-badge{position:absolute;top:auto!important;left:auto!im
 .scr-kick.ch-kick{color:#fff;background:color-mix(in srgb,var(--ch) 70%,#111)}
 .ch-legendary .scr-kick.ch-kick{color:#3A2A00;background:var(--ch)}
 .scr-ch-stage{position:relative;width:220px;height:210px;border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center}
-.scr-ch-stage .scr-chest{width:190px;position:relative;z-index:1;filter:drop-shadow(0 0 18px var(--ch-glow))}
+.scr-ch-stage .scr-chest{width:190px;margin-top:-47px;position:relative;z-index:1;filter:drop-shadow(0 0 18px var(--ch-glow))}
 .scr-ch:not(.is-open) .scr-ch-stage .scr-chest{animation:ch-bob 1.6s ease-in-out infinite}
 @keyframes ch-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 .scr-ch-rays{position:absolute;inset:-40px;border-radius:50%;background:repeating-conic-gradient(from 0deg,var(--ch-glow) 0deg 8deg,transparent 8deg 24deg);-webkit-mask:radial-gradient(circle,#000 20%,transparent 66%);mask:radial-gradient(circle,#000 20%,transparent 66%);opacity:.35;transition:opacity var(--mo-5) var(--mo-ease)}
@@ -9838,6 +9838,10 @@ html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:
   nav.tabs.ph-seatcut .in :is(.ph-nl,.ph-nr)[aria-current="page"]::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:0;background:var(--spine-hi);pointer-events:none}
   nav.tabs.ph-seatcut .in .ph-nl[aria-current="page"]::before{-webkit-mask:var(--ph-selm-l) 0 0/100% 100% no-repeat;mask:var(--ph-selm-l) 0 0/100% 100% no-repeat}
   nav.tabs.ph-seatcut .in .ph-nr[aria-current="page"]::before{-webkit-mask:var(--ph-selm-r) 0 0/100% 100% no-repeat;mask:var(--ph-selm-r) 0 0/100% 100% no-repeat}
+  /* light bars (data-spine-light): the selected tab is a white wash, not --spine-hi; beside the seat that wash is the cut-out layer
+     (the button's own full-size wash, and the dark side marker the light bars give ::before on a desktop, would show instead) */
+  :root[data-spine-light] nav.tabs.ph-seatcut .in :is(.ph-nl,.ph-nr)[aria-current="page"],:root[data-spine-light] nav.tabs .in [data-tab="companion"][aria-current="page"]{background:transparent!important}
+  :root[data-spine-light] nav.tabs.ph-seatcut .in :is(.ph-nl,.ph-nr)[aria-current="page"]::before{background:rgba(255,255,255,.4)}
   nav.tabs .in [data-tab="companion"][aria-current="page"]::after{box-shadow:0 0 0 4px var(--accent-band,var(--accent)),0 0 0 7px color-mix(in srgb,var(--spine-bg,var(--spine)) 94%,transparent),0 8px 18px rgba(8,20,50,.28)}
   body.cp-docked nav.tabs .in [data-tab="companion"] svg{visibility:hidden}
   /* The Add button */
