@@ -41019,7 +41019,7 @@ document.head.appendChild(AREA_CSS);
 /* ===== module: 49-feedback.js ===== */
 /* Report a Bug or Send Feedback */
 (() => {
-  const APP_VERSION = "1.15.9";
+  const APP_VERSION = "1.15.10";
   const QKEY = "studyboard:bugq", CID = "studyboard:bugcid", LASTSEND = "studyboard:bugsent";
   const MAX_SHOT = 280000;
   let shot = "", busy = false, flushing = false;
@@ -41205,7 +41205,7 @@ document.head.appendChild(AREA_CSS);
 
 /* ===== module: 49-errreport.js ===== */
 /* Anonymous crash and error reports */
-const APP_VERSION = "1.15.9";
+const APP_VERSION = "1.15.10";
 const BUILD_ID = "dev";
 const ERROR_REPORTING = {
   dsn: "",
@@ -100742,7 +100742,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
 /* ===== module: 99-release.js ===== */
 /* Studyboard 1.13.0 release polish */
 (() => {
-  const VERSION = "1.15.9";
+  const VERSION = "1.15.10";
   // The support address shown in the policies and About
   const SUPPORT = "support@studyboardapp.com";
   const UPDATED = "December 16, 2026", TERMS_UPDATED = "December 16, 2026";
@@ -101788,6 +101788,11 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
   /* ---------- What's New ---------- */
   // Newest first. Each: [title, one sentence, optional {label, act}]. Add an entry under the new version when you release.
   const NOTES = {
+    "1.15.10": [
+      ["Signature Sets", "Matching accessory sets for your companion, for holidays, seasons, nature and more, in the Style Shop."],
+      ["Meet Rubi", "A squishy eraser who says mistakes are just practice joins the free companions."],
+      ["A Better PDF Editor", "Edits keep your PDF's own fonts and spacing, and Shrink to Fit makes longer text fit its line."]
+    ],
     "1.15.9": [
       ["Learn and Match Earn Credits", "Every card you learn and every pair you match earns credits for your companion's wardrobe."],
       ["Patterns for More Outfits", "Stripes, dots, plaid and stars on 46 accessories, Legendary and Epic ones included."],

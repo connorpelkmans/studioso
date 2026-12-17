@@ -60,7 +60,7 @@ const STUB = () => {
   };
 
   // 1. No account: the check-in counts once a day; the rule is applied; a broken version pauses syncing
-  { const {ctx, page} = await device({extra: `localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"}));`});
+  { const {ctx, page} = await device({extra: `localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.10"}));`});
     await page.waitForTimeout(3800);
     ok(ctx.checkins.length === 1, "the app checks in once on opening: " + ctx.checkins.length);
     const c = ctx.checkins[0];
@@ -106,7 +106,7 @@ const STUB = () => {
   for (const w of [1100, 390]) {
     const {ctx, page} = await device({signedIn: true, w, extra: `
       localStorage.setItem("studyboard:ref", JSON.stringify({code: "K7PQ2MZX", via: "group", at: Date.now()}));
-      localStorage.setItem("studyboard:refRewards", "0"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"}));
+      localStorage.setItem("studyboard:refRewards", "0"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.10"}));
       window.__RPC = {studyboard_checkin: {policy: {}, rewards: 1, friend_rewards: 0, reward_days: 14, friend_days: 14}, studyboard_claim_invite: {ok: true},
         studyboard_my_invites: {code: "MAYA2345", need: 1, cap: 6, days: 14, friendDays: 14, joined: 4, qualified: 3, toward: 0, waiting: 1, rewards: 3, earned_days: 42, year: 3, promo_until: new Date(Date.now() + 20 * 864e5).toISOString()}};`});
     await page.waitForTimeout(4200);
@@ -130,7 +130,7 @@ const STUB = () => {
 
   // 3b. The friend's side: an account that joined from someone's link is told about its own two weeks, once
   { const {ctx, page} = await device({signedIn: true, w: 1100, extra: `
-      localStorage.setItem("studyboard:refRewards", "0"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"}));
+      localStorage.setItem("studyboard:refRewards", "0"); localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.10"}));
       window.__RPC = {studyboard_checkin: {policy: {}, rewards: 0, friend_rewards: 1, reward_days: 14, friend_days: 14}};`});
     await page.waitForFunction(() => /joined from a friend's invite, so you both get two weeks of Pro free/.test((document.querySelector(".toast") || {}).textContent || ""), null, {timeout: 9000});
     ok(true, "the friend who joined is told they both got two weeks");
@@ -139,7 +139,7 @@ const STUB = () => {
     await ctx.close(); }
   // 3c. An older rule from the server (3 friends, a month, inviter only) still reads right
   { const {ctx, page} = await device({signedIn: true, w: 1100, extra: `
-      localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"}));
+      localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.10"}));
       window.__RPC = {studyboard_checkin: {policy: {}, rewards: 1}, studyboard_my_invites: {code: "MAYA2345", need: 3, cap: 6, joined: 4, qualified: 3, toward: 2, waiting: 0, rewards: 1, year: 1}};`});
     await page.waitForTimeout(3500);
     await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "invite-friends"; document.body.appendChild(b); b.click(); b.remove(); });
@@ -156,7 +156,7 @@ const STUB = () => {
     await page.waitForTimeout(500);
     await page.screenshot({path: path.join(SHOTS, `launch-whatsnew-${w < 600 ? "phone" : "desk"}.png`)});
     await page.click('dialog[open] .sheet-foot [data-act="close"]');
-    ok(await page.evaluate(() => JSON.parse(localStorage.getItem("studyboard:whatsNew")).v === "1.15.9" && window.__sbLaunch.whatsNewDue() === null), "and only once");
+    ok(await page.evaluate(() => JSON.parse(localStorage.getItem("studyboard:whatsNew")).v === "1.15.10" && window.__sbLaunch.whatsNewDue() === null), "and only once");
     await ctx.close();
   }
   { const {ctx, page} = await device({seed: null, extra: `window.__SB_WHATSNEW_TEST = true;`});
@@ -167,7 +167,7 @@ const STUB = () => {
   // 5. Anonymous usage totals: yesterday's tally is sent once, the next day, with no id of any kind; today's starts fresh;
   //    Settings turns it off (and forgets the tally), and Global Privacy Control means off unless turned on
   const YESTERDAY = `const _d = new Date(Date.now() - 864e5), _y = _d.getFullYear() + "-" + String(_d.getMonth() + 1).padStart(2, "0") + "-" + String(_d.getDate()).padStart(2, "0");`;
-  { const {ctx, page} = await device({extra: `localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"})); ${YESTERDAY}
+  { const {ctx, page} = await device({extra: `localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.10"})); ${YESTERDAY}
       localStorage.setItem("studyboard:usage", JSON.stringify({day: _y, f: {tab_board: 1, focus: 1, study_cards: 1}, focus: 25, cards: 12, load: "1_2s"}));`});
     await page.waitForTimeout(4200);
     ok(ctx.usage.length === 1, "yesterday's usage is sent once, after the check-in: " + ctx.usage.length);
@@ -192,7 +192,7 @@ const STUB = () => {
     ok(await page.evaluate(() => localStorage.getItem("studyboard:usage") === null), "and nothing is noted while it's off");
     ok(!page.errs.length, "no page errors: " + page.errs.join(" | "));
     await ctx.close(); }
-  { const {ctx, page} = await device({extra: `localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.9"})); ${YESTERDAY}
+  { const {ctx, page} = await device({extra: `localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.10"})); ${YESTERDAY}
       Object.defineProperty(navigator, "globalPrivacyControl", {get: () => true});
       localStorage.setItem("studyboard:usage", JSON.stringify({day: _y, f: {tab_board: 1}, focus: 0, cards: 0}));`});
     await page.waitForTimeout(4200);
