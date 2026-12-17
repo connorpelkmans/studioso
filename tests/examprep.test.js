@@ -349,4 +349,32 @@ ok(dates(mk(14))[0] === T0 && dates(mk(14)).length >= 6, "14 days starts today")
   const tight = E.plan({today: T0, due: E.add(T0, 3), topics: four(), intensity: 90, dayInfo: () => ({cap: 60}), need: 600});
   ok(tight.warnings.some(w => /This plan has .* and this exam needs about 10h/.test(w)), "too little free time for the need: it says so: " + JSON.stringify(tight.warnings));
 }
+
+// predict: questions answered lead the forecast; readiness (effort) is only its prior
+{
+  const topics = [{id: "a", conf: "ok", links: []}, {id: "b", conf: "ok", links: []}];
+  const sessions = [{topicIds: ["a"], min: 60, done: true, date: "2026-03-02"}, {topicIds: ["b"], min: 60, done: true, date: "2026-03-02"}];
+  const R = E.readiness({topics, sessions});
+  const none = E.predict({topics, ready: R, sessions, measured: {}});
+  eq([none.pct, none.measured], [R.pct, 0], "with nothing answered the forecast is readiness");
+  const low = E.predict({topics, ready: R, sessions, measured: {a: [{right: 3, total: 20, date: "2026-03-03"}], b: [{right: 3, total: 20, date: "2026-03-03"}]}});
+  ok(R.pct >= 70 && low.pct <= 35, `sessions done but 3 of 20 answered right: a low forecast (${R.pct}% ready, forecast ${low.pct}%)`);
+  const high = E.predict({topics, ready: E.readiness({topics, sessions: []}), sessions: [], measured: {a: [{right: 19, total: 20, date: "2026-03-01"}], b: [{right: 18, total: 20, date: "2026-03-01"}]}});
+  ok(high.pct >= 75 && E.readiness({topics, sessions: []}).pct == null, "no sessions yet but 37 of 40 right: a forecast, and a high one (" + high.pct + "%)");
+  const one = E.predict({topics, ready: R, sessions, measured: {a: [{right: 0, total: 1, date: "2026-03-03"}]}});
+  ok(one.byTopic.a.pct > 50 && one.byTopic.b.pct === R.byTopic.b.pct, "one question barely moves a topic; a topic with none keeps its readiness");
+  const before = E.predict({topics, ready: R, sessions, measured: {a: [{right: 10, total: 20, date: "2026-03-01"}]}}), after = E.predict({topics, ready: R, sessions, measured: {a: [{right: 10, total: 20, date: "2026-03-05"}]}});
+  ok(before.byTopic.a.pct > after.byTopic.a.pct, "study done after a quiz adds to its score; study before it is already in it");
+  const up = E.predict({topics, ready: R, sessions, measured: {}, shift: -15});
+  eq(up.pct, R.pct - 15, "a shift moves the effort-based figure");
+  eq(E.predict({topics, ready: {pct: null, byTopic: {}}, sessions: []}).pct, null, "no readiness: no forecast");
+}
+// calibrate: how far this student's forecasts have been off, shrunk while there are few
+{
+  eq(E.calibrate([]), 0, "no history: no shift");
+  eq(E.calibrate([{forecast: 80, got: 60}]), -10, "one exam 20 under: half of it");
+  eq(E.calibrate([{forecast: 80, got: 60}, {forecast: 75, got: 59}, {forecast: 70, got: 52}]), -13, "three exams about 17 under: three quarters of it");
+  eq(E.calibrate([{forecast: 50, got: 100}, {forecast: 40, got: 100}]), 25, "never more than 25 points");
+  eq(E.calibrate([{forecast: 70, got: 70}, {forecast: null, got: 40}]), 0, "a pair without a forecast is skipped");
+}
 console.log(`examprep.test.js: ${n} checks passed`);
