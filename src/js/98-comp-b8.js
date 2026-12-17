@@ -109,7 +109,7 @@
         eyes: {lx: 51, rx: 69, y: 58, r: 4.8, style: "sparkle", color: "#4A2616"},
         mouth: {x: 60, y: 66.5, w: 3, color: "#4A2616"},
         cheeks: {lx: 43, rx: 77, y: 65, w: 4.4, h: 2.8, color: "#FF8F8F"},
-        anchors: {top: [60, 39.5, 0.9, 0], neck: [60, 75.5, 1, 0, 50, 40], chest: [71, 82, 0.62], back: [83, 55, 0.8], hands: [60, 76, 0.85]},
+        anchors: {top: [60, 39.5, 0.9, 0], neck: [60, 75.5, 1, 0, 39, 40], chest: [71, 82, 0.62], back: [83, 55, 0.8], hands: [60, 76, 0.85]},
         lines: {
           tap: ["Swirl swirl! Hi! I'm glowing just for you!", "You light up the dunes like a sunset!", "Look at you, shining brighter every day!", "Whoosh! You're on fire today!", "Every grain of effort adds up! Wow!", "Showing up again? I'm swirling with joy!", "Warm wishes and big cheers, all for you!"],
           pet: ["Ooh! I'm swirling in happy little circles!", "Hehe! My glow just got so much warmer!"],
@@ -303,7 +303,7 @@
         eyes: {lx: 51.5, rx: 68.5, y: 73, r: 4.4, style: "dot", color: "#1C2E16"},
         mouth: {x: 60, y: 80.5, w: 3, color: "#1C2E16"},
         cheeks: {lx: 46, rx: 74, y: 79.5, w: 3.8, h: 2.5, color: "#FF9A9A"},
-        anchors: {top: [60, 35, 0.85, 0], neck: [60, 89, 0.9, 0, 49, 43], chest: [68, 94.5, 0.55], back: [79, 70, 0.8], hands: [60, 90, 0.8]},
+        anchors: {top: [60, 35, 0.85, 0], neck: [60, 89, 0.9, 0, 43, 43], chest: [68, 94.5, 0.55], back: [79, 70, 0.8], hands: [60, 90, 0.8]},
         lines: {
           tap: ["Hi hi! I grew a little just seeing you!", "Look at us growing together! Wow!", "You're on fire today! Sprout sprout!", "Every little effort helps us both grow tall!", "Showing up again! I'm so proud!", "Rooting for you, all the way down!", "Taller and stronger every day, that's you!"],
           pet: ["Ooh! My leaves are rustling with joy!", "Hehe! I think I just grew an inch!"],
@@ -339,7 +339,7 @@
         eyes: {lx: 51, rx: 69, y: 55, r: 4.8, style: "sparkle", color: "#1C2E16"},
         mouth: {x: 60, y: 63.5, w: 3, color: "#1C2E16"},
         cheeks: {lx: 43, rx: 77, y: 62, w: 4.4, h: 2.7, color: "#FF9A9A"},
-        anchors: {top: [60, 36.5, 0.9, 0], neck: [60, 72.5, 1, 0, 46, 41], chest: [72, 78.5, 0.6], back: [83, 50, 0.8], hands: [60, 73, 0.85]},
+        anchors: {top: [60, 36.5, 0.9, 0], neck: [60, 72.5, 1, 0, 35, 41], chest: [72, 78.5, 0.6], back: [83, 50, 0.8], hands: [60, 73, 0.85]},
         lines: {
           tap: ["Blink blink! Hi! I lit up for you!", "You light up the whole grove! Wow!", "Look at you glowing today!", "Every little spark counts! Keep shining!", "Showing up again! My light is so bright!", "I'll be your little lantern, always!", "You're on fire today, in the best way!"],
           pet: ["Ooh! I'm blinking with happiness!", "Hehe! My glow just got so warm!"],
@@ -422,7 +422,7 @@
         eyes: {lx: 50.5, rx: 69.5, y: 77, r: 4.6, style: "dot", color: "#2E2240"},
         mouth: {x: 60, y: 85.5, w: 3, color: "#2E2240"},
         cheeks: {lx: 42.5, rx: 77.5, y: 84, w: 4.4, h: 2.7, color: "#FF9FB7"},
-        anchors: {top: [60, 35.5, 0.85, 0], neck: [60, 93.5, 0.85, 0, 67, 60], chest: [72, 100, 0.62], back: [86, 78, 0.85], hands: [60, 96, 0.85]},
+        anchors: {top: [60, 35.5, 0.85, 0], neck: [60, 93.5, 0.85, 0, 60, 60], chest: [72, 100, 0.62], back: [86, 78, 0.85], hands: [60, 96, 0.85]},
         lines: {
           tap: ["Hi hi! I'm full of happy thoughts for you!", "You're doing so well! Sweet cheers!", "Look at you, calm and capable! Wow!", "Every breath in smells like success!", "Showing up again! I'm so proud of you!", "Stuffed full of good vibes, just for you!", "You make my little linen heart happy!"],
           pet: ["Ooh! A lovely puff of lavender for you!", "Hehe! I'm so squishy and happy now!"],
@@ -545,7 +545,7 @@
         eyes: {lx: 50, rx: 70, y: 69, r: 4.8, style: "dot", color: "#2B1A1A"},
         mouth: {x: 60, y: 77.5, w: 3.2, color: "#2B1A1A"},
         cheeks: {lx: 42.5, rx: 77.5, y: 76, w: 4.4, h: 2.7, color: "#FF8F8F"},
-        anchors: {top: [60, 25.5, 0.75, 0], neck: [60, 88.5, 1.25, 0, 70, 64], chest: [74, 94, 0.62], back: [89, 66, 0.85], hands: [60, 86, 0.9]},
+        anchors: {top: [60, 25.5, 0.75, 0], neck: [60, 88.5, 1.25, 0, 62, 64], chest: [74, 94, 0.62], back: [89, 66, 0.85], hands: [60, 86, 0.9]},
         wearColor: "#3F80BD",
         lines: {
           tap: ["Hello up here! I'm so glad you came!", "Steady and strong, that's you! Wow!", "Look at you, showing up again! Yay!", "I've got your back from way up top!", "You're on fire today! Keep it flowing!", "Every bit of effort fills you up!", "Best view from the top? You, doing great!"],

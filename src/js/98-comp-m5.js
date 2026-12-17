@@ -103,7 +103,7 @@
         eyes: {lx: 51, rx: 69, y: 65, r: 5, style: "sparkle", color: "#3A2414"},
         mouth: {x: 60, y: 74, w: 3.1, color: "#3A2414"},
         cheeks: {lx: 43.5, rx: 76.5, y: 72.5, w: 4.3, h: 2.7, color: "#FF8F8F"},
-        anchors: {top: [56, 47.5, 0.85, 0], neck: [60, 83, 0.95, 0, 49, 38], chest: [72, 89.5, 0.62], back: [36, 58, 0.8], hands: [60, 85, 0.85]},
+        anchors: {top: [56, 47.5, 0.85, 0], neck: [60, 83, 0.95, 0, 36, 38], chest: [72, 89.5, 0.62], back: [36, 58, 0.8], hands: [60, 85, 0.85]},
         lines: {
           tap: ["Zoom zoom! Hi there, superstar!", "Whoosh! You're on a roll today!", "Look at you streaking through your list!", "You leave a sparkly trail everywhere!", "Full speed ahead! You've got this!", "Making a wish, and it's all for you!", "You're the brightest thing in the sky!", "Every lap around the sun, you grow!"],
           pet: ["Wheee! My tail is all sparkly!", "Hehe! That gave me a speed boost!"],
@@ -224,7 +224,7 @@
         eyes: {lx: 50.5, rx: 69.5, y: 58, r: 4.8, style: "dot", color: "#3A2414"},
         mouth: {x: 60, y: 67, w: 3, color: "#3A2414"},
         cheeks: {lx: 43, rx: 77, y: 65.5, w: 4.3, h: 2.7, color: "#FF9F9F"},
-        anchors: {top: [60, 20, 0.95, 0], neck: [60, 76.5, 1.08, 0, 60, 81], chest: [72, 83.5, 0.68], back: [88, 60, 0.85], hands: [60, 88, 0.88]},
+        anchors: {top: [60, 20, 0.95, 0], neck: [60, 76.5, 1.08, 0, 53, 81], chest: [72, 83.5, 0.68], back: [88, 60, 0.85], hands: [60, 88, 0.88]},
         lines: {
           tap: ["Hi! I'm writing you into the history books!", "You're making legendary progress!", "Every great story starts with today!", "Unroll the fun! You're doing great!", "You're the hero of this chapter!", "A scroll full of wins, all yours!", "I'm keeping a record of your awesomeness!", "Wise scholars long ago would cheer for you!"],
           pet: ["Hehe! I'm curling up with joy!", "Aww! My edges are all crinkly happy!"],
@@ -351,7 +351,7 @@
         eyes: {lx: 49, rx: 71, y: 75, r: 5, style: "dot", color: "#1F3320"},
         mouth: {x: 60, y: 83.5, w: 3.2, color: "#1F3320"},
         cheeks: {lx: 40.5, rx: 79.5, y: 82, w: 4.8, h: 3, color: "#FF9FA8"},
-        anchors: {top: [60, 44.5, 1, 0], neck: [60, 93.5, 1.15, 0, 67, 83], chest: [79, 99.5, 0.62], back: [90, 76, 0.9], hands: [60, 99, 0.9]},
+        anchors: {top: [60, 44.5, 1, 0], neck: [60, 93.5, 1.15, 0, 56, 83], chest: [79, 99.5, 0.62], back: [90, 76, 0.9], hands: [60, 99, 0.9]},
         lines: {
           tap: ["Hi! I'm a fuzzy ball of cheer for you!", "Soft and steady, and you're thriving!", "Growing a little every day, just like you!", "Bloop! You're doing wonderfully!", "Fuzzy hugs for my favorite studier!", "You make my moss extra green!", "Slow growth is still growth! Go you!", "I'm rolling around with pride for you!"],
           pet: ["Hehe! So fuzzy, so happy!", "Bloop bloop! That's the best feeling!"],
@@ -396,7 +396,7 @@
         eyes: {lx: 50, rx: 70, y: 71, r: 4.8, style: "dot", color: "#2E2233"},
         mouth: {x: 60, y: 79.5, w: 3},
         cheeks: {lx: 43, rx: 77, y: 78, w: 4.3, h: 2.7, color: "#FF9FA8"},
-        anchors: {top: [60, 33.5, 0.9, 0], neck: [60, 91, 1.12, 0, 59, 53], chest: [76, 97, 0.62], back: [86, 74, 0.85], hands: [60, 95, 0.88]},
+        anchors: {top: [60, 33.5, 0.9, 0], neck: [60, 91, 1.12, 0, 52, 53], chest: [76, 97, 0.62], back: [86, 74, 0.85], hands: [60, 95, 0.88]},
         lines: {
           tap: ["Hi! Welcome home, friend!", "You're building something amazing!", "Brick by brick, you're doing great!", "My door is always open for you!", "Solid foundations, that's you!", "You've got this! Strong walls, strong you!", "Lights on, heart full, cheering for you!", "You make this place feel like home!"],
           pet: ["Hehe! My chimney is puffing happily!", "Aww! Cozy and warm all over!"],
