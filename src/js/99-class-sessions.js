@@ -17,6 +17,7 @@ var SBCLS = null;
   const IC = {
     note: p => SV('<path d="M4 4h16v10l-6 6H4z"/><path d="M14 20v-6h6"/>', p),
     file: p => SV('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>', p),
+    cap: p => SV('<rect x="2.5" y="3.5" width="19" height="12.5" rx="2.2"/><path d="M12 16v3.5M8 20.5h8"/><circle cx="12" cy="9.75" r="3.2" fill="currentColor" stroke="none"/>', p),
     mic: p => SV('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', p),
     sum: p => SV('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 12l2 2 4-4"/>', p),
     board: p => SV('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 13l3-3 3 2 4-4M8 21l4-4 4 4"/>', p),
@@ -246,7 +247,7 @@ var SBCLS = null;
     const x = captureTarget(c), today = todayISO(), key = x ? x.key : "", title = x ? `${c.code || c.name} ${x.title}, ${fmtShort(x.date)}` : "";
     const for_ = x ? (x.date === today ? `${x.title}, today` : `${x.title}, ${day(x.date)}`) : "";
     const free = window.SBPRO && SBPRO.locked && SBPRO.locked() && typeof PLAN !== "undefined" && PLAN && PLAN.freeLabel ? PLAN.freeLabel("lecture", {as: "line"}) : "";
-    const rec = SBLEC.canAdd && SBLEC.canAdd() ? `<button type="button" class="btn small primary" data-act="cls-cap-rec" data-cid="${esc(c.id)}" data-key="${esc(x && x.date === today ? key : "")}">${IC.mic(16)}Record This Class</button>` : "";
+    const rec = SBLEC.canAdd && SBLEC.canAdd() ? `<button type="button" class="btn small primary" data-act="cls-cap-rec" data-cid="${esc(c.id)}" data-key="${esc(x && x.date === today ? key : "")}">${IC.cap(16)}Lecture Capture</button>` : "";
     const at = `data-course="${esc(c.id)}" data-key="${esc(key)}" data-title="${esc(title)}"`;
     return `<div class="cls-cap" role="group" aria-label="Capture this class"><div class="cls-cap-b">${rec}<button type="button" class="btn small" data-act="lec-photos" ${at}>${IC.cam(16)}Add Photos</button><button type="button" class="btn small" data-act="lec-slides" ${at}>${IC.file(16)}Add Slides or Notes</button></div>${for_ || free ? `<p class="mini cls-cap-t">${for_ ? `Photos, slides and notes go with ${esc(for_)}.` : ""}${free ? ` ${esc(free)}` : ""}</p>` : ""}</div>`;
   }
@@ -318,6 +319,7 @@ var SBCLS = null;
     const recLi = f => `<li class="cls-it k-rec">${srcOf(f) === "photo" ? IC.cam(16) : srcOf(f) ? IC.file(16) : IC.mic(16)}<button type="button" class="cls-it-main" data-act="lec-view" data-id="${esc(f.id)}"><b>${esc(f.name)}</b><span class="mini">${esc([f.dur && window.SBLEC ? SBLEC.clock(f.dur * 1000) : "", srcOf(f) === "photo" ? "From photos" : srcOf(f) ? "From slides or notes" : f.tr && f.tr.text ? "Transcript" : "", hasSum(f) ? "Summary" : ""].filter(Boolean).join(" · ") || "Recording")}</span>${chainChips({recs: [f]})}</button>${hasSum(f) ? `<button type="button" class="btn small primary" data-act="lec-view" data-id="${esc(f.id)}">Review Notes</button>` : ""}</li>`;
     const nowish = x.date === todayISO() && minOfDay(Date.now()) >= tMin(x.start) - 20 && minOfDay(Date.now()) <= tMin(x.end) + 10;
     const recOk = window.SBLEC && SBLEC.canAdd && SBLEC.canAdd();
+    // slides, notes or photos added first don't take away recording it: the buttons stay until the class has a recording
     const nav = (y, dir) => y ? `<button type="button" class="btn small cls-nav is-${dir === "p" ? "prev" : "next"}" data-act="cls-go" data-key="${esc(y.key)}" aria-label="${dir === "p" ? "Previous" : "Next"} class: ${esc(y.title)}, ${esc(day(y.date))}">${dir === "p" ? IC.prev(16) : ""}<span>${esc(y.title)}</span>${dir === "n" ? IC.next(16) : ""}</button>` : `<span></span>`;
     return `<div class="sheet occv cls-sheet" style="--c:${esc(c ? c.color : "var(--accent)")}">
       <div class="occv-band">${c ? `<span class="occv-ic" aria-hidden="true">${courseRingHtml(c)}</span><b>${esc(courseLabel(c))}</b>` : ""}<button type="button" class="icon-btn occv-x" data-act="close" aria-label="Close">${CLOSE}</button></div>
@@ -336,7 +338,7 @@ var SBCLS = null;
 
         <section class="cls-sec"><h3><span>Capture This Class</span></h3>
           ${I.recs.length ? `<ul class="cls-items">${I.recs.map(recLi).join("")}</ul>${(r => r ? window.SBREPLAY.dockHtml(r.id, {compact: true}) : "")(window.SBREPLAY && I.recs.find(SBREPLAY.hasAudio))}` : `<p class="mini cls-empty">${x.date > todayISO() ? "Record it when it's on, or add photos or slides after, for a summary, study notes and cards." : nowish ? "This class is on now. Record it, or add photos of the board or slides, for a summary, study notes and cards." : "Record it, upload a recording, or add photos or slides, for a summary, study notes and cards."}</p>`}
-          ${window.SBLEC && !I.recs.length && !inPreview() ? `<div class="cls-acts">${recOk && (nowish || x.date === todayISO()) ? `<button type="button" class="btn small primary" data-act="cls-rec">${IC.mic(16)}Record This Class</button>` : ""}${x.date <= todayISO() ? `<button type="button" class="btn small" data-act="lec-photos" data-course="${esc(x.cid)}" data-key="${esc(x.key)}" data-title="${esc(`${c ? c.code || c.name : ""} ${x.title}, ${fmtShort(x.date)}`.trim())}">${IC.cam(16)}Add Photos</button><button type="button" class="btn small" data-act="lec-slides" data-course="${esc(x.cid)}" data-key="${esc(x.key)}" data-title="${esc(`${c ? c.code || c.name : ""} ${x.title}, ${fmtShort(x.date)}`.trim())}">${IC.file(16)}Add Slides or Notes</button>` : ""}${recOk ? `<button type="button" class="btn small" data-act="cls-rec-up">${IC.up(16)}Upload a Recording</button>` : ""}</div>` : ""}
+          ${window.SBLEC && !I.recs.some(heard) && !inPreview() ? `<div class="cls-acts">${recOk && (nowish || x.date === todayISO()) ? `<button type="button" class="btn small primary" data-act="cls-rec">${IC.cap(16)}Lecture Capture</button>` : ""}${x.date <= todayISO() ? `<button type="button" class="btn small" data-act="lec-photos" data-course="${esc(x.cid)}" data-key="${esc(x.key)}" data-title="${esc(`${c ? c.code || c.name : ""} ${x.title}, ${fmtShort(x.date)}`.trim())}">${IC.cam(16)}Add Photos</button><button type="button" class="btn small" data-act="lec-slides" data-course="${esc(x.cid)}" data-key="${esc(x.key)}" data-title="${esc(`${c ? c.code || c.name : ""} ${x.title}, ${fmtShort(x.date)}`.trim())}">${IC.file(16)}Add Slides or Notes</button>` : ""}${recOk ? `<button type="button" class="btn small" data-act="cls-rec-up">${IC.up(16)}Upload a Recording</button>` : ""}</div>` : ""}
         </section>
 
       </div>
@@ -489,6 +491,17 @@ var SBCLS = null;
       openClass(x.cid, x.key);
     });
   }
+  // a captured class that's a recording (not one made from photos, slides or notes)
+  const heard = f => !!f && !(f.lec && f.lec.src) && ((Array.isArray(f.revs) && f.revs.length > 0) || !!f.cloud);
+  // The class's slides and notes files, and those of its captures from slides or photos, go with its recording (lec.att), so the
+  // recording plays with its slides (Lecture Replay) and its summary reads them
+  function joinFiles(f, key){
+    const I = itemsOf(f.courseId, key), att = (f.lec && Array.isArray(f.lec.att) ? f.lec.att : []).slice(), has = new Set(att.map(a => a && a.k + ":" + a.id));
+    const add = (k, id) => { if (id && !has.has(k + ":" + id) && att.length < 20) { has.add(k + ":" + id); att.push({k, id}); } };
+    I.files.forEach(x => add("file", x.id));
+    I.recs.filter(r => r.id !== f.id && !heard(r)).forEach(r => (r.lec && Array.isArray(r.lec.att) ? r.lec.att : []).forEach(a => { if (a && (a.k === "file" || a.k === "note")) add(a.k, a.id); }));
+    return att.length > ((f.lec && f.lec.att) || []).length ? att : null;
+  }
   // A recording started or uploaded from a class page belongs to that class
   let PEND = null;
   hook("changed", (changes, inverse) => {
@@ -496,7 +509,9 @@ var SBCLS = null;
     const hit = changes.find((c, i) => c && c.kind === "file" && c.after && isLec(c.after) && c.after.courseId === PEND.cid && !c.after.cls && !(inverse && inverse[i] && inverse[i].after));
     if (!hit) return;
     const key = PEND.key, id = hit.id; PEND = null;
-    setTimeout(() => { const f = state.files[id]; if (f && !f.cls) applyChanges([{kind: "file", id, after: Object.assign(clone(f), {cls: key})}], ""); }, 0);
+    setTimeout(() => { const f = state.files[id]; if (!f || f.cls) return;
+      const after = Object.assign(clone(f), {cls: key}), att = heard(f) ? joinFiles(f, key) : null; if (att) after.lec = Object.assign({}, after.lec || {}, {att});
+      applyChanges([{kind: "file", id, after}], ""); }, 0);
   });
   // the recorder (or whatever opened instead) closed with no recording going on or saved, or the file picker was cancelled:
   // the next recording isn't this class's
@@ -664,5 +679,5 @@ var SBCLS = null;
   document.addEventListener("submit", e => { const f = e.target; if (!f || !f.matches || !f.matches("form[data-cls-rename]")) return; e.preventDefault(); if (OPEN) nameSave(OPEN.cid, OPEN.key, f.querySelector("input").value); });
   // Escape in the name box cancels the rename, not the whole class page
   document.addEventListener("keydown", e => { if (e.key !== "Escape" || !e.target || e.target.id !== "clsNameIn" || !OPEN) return; e.preventDefault(); e.stopPropagation(); OPEN.edit = false; redraw(); const b = dlg.querySelector('[data-act="cls-name"]'); if (b) b.focus(); }, true);
-  SBCLS = window.SBCLS = {dirOf, classesOf, classOf, itemsOf, termOf, endOf, overOf, listHtml, looseRecs, folderHtml, lecFolders, uploadTo, occRows, open: openClass, recKeyOf};
+  SBCLS = window.SBCLS = {dirOf, classesOf, classOf, itemsOf, termOf, endOf, overOf, listHtml, looseRecs, folderHtml, lecFolders, uploadTo, occRows, open: openClass, recKeyOf, pending: () => PEND && Date.now() - PEND.at < 6 * 36e5 ? {cid: PEND.cid, key: PEND.key} : null};
 })();

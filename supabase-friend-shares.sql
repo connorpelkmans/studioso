@@ -1,4 +1,4 @@
--- Studyboard: send a deck, quiz or concept map straight to friends (no code needed)
+-- Studyboard: send a deck, quiz, concept map or class recording straight to friends (no code needed)
 -- The friend sees it the next time they open Studyboard, or at once if they're online, and chooses Add or No Thanks.
 -- Only to accepted friends who haven't blocked you (either way), and only while neither of you is suspended from groups.
 -- Run it after supabase-friends.sql (and supabase-lean.sql again after, so account deletion clears it). Safe to run again.
@@ -12,7 +12,7 @@ create table if not exists public.friend_shares (
   id uuid primary key default gen_random_uuid(),
   from_user uuid not null references auth.users(id) on delete cascade,
   to_user uuid not null references auth.users(id) on delete cascade,
-  kind text not null check (kind in ('deck', 'quiz', 'map')),
+  kind text not null,
   title text not null check (char_length(btrim(title)) between 1 and 200),
   info text not null default '' check (char_length(info) <= 120),        -- "15 cards", "10 questions", "12 ideas"
   status text not null default 'pending' check (status in ('pending', 'added', 'declined')),
@@ -22,6 +22,9 @@ create table if not exists public.friend_shares (
 );
 create index if not exists friend_shares_to_idx on public.friend_shares (to_user, status, created_at desc);
 create index if not exists friend_shares_from_idx on public.friend_shares (from_user, created_at desc);
+-- 'lecture': a class recording (its audio and slide files stay in the sender's storage; see friend_share_files below)
+alter table public.friend_shares drop constraint if exists friend_shares_kind_check;
+alter table public.friend_shares add constraint friend_shares_kind_check check (kind in ('deck', 'quiz', 'map', 'lecture'));
 alter table public.friend_shares enable row level security;
 revoke all on public.friend_shares from public, anon, authenticated;
 -- The receiver may read the small rows sent to them (that's how their app hears at once that one arrived)
@@ -36,6 +39,17 @@ create table if not exists public.friend_share_data (
 alter table public.friend_share_data enable row level security;
 revoke all on public.friend_share_data from public, anon, authenticated;
 
+-- The sender's own stored files a class recording names (its audio, its slides): the receiver may download just these, while
+-- the share waits and for 3 days after they tap Add (their app copies them into their own storage then). Nobody reads this table.
+create table if not exists public.friend_share_files (
+  share_id uuid not null references public.friend_shares(id) on delete cascade,
+  path text not null check (char_length(path) between 3 and 400),
+  primary key (share_id, path)
+);
+create index if not exists friend_share_files_path_idx on public.friend_share_files (path);
+alter table public.friend_share_files enable row level security;
+revoke all on public.friend_share_files from public, anon, authenticated;
+
 -- Friends right now: accepted, not blocked either way, neither suspended
 create or replace function public.sbfs_friends(x uuid, y uuid) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -47,15 +61,23 @@ $$;
 -- Send to up to 20 friends at once. Returns how many it went to. At most 60 sends a day.
 create or replace function public.send_to_friends(p_kind text, p_title text, p_info text, p_data jsonb, p_to uuid[]) returns int
 language plpgsql security definer set search_path = public as $$
-declare me uuid := auth.uid(); t uuid; n int := 0; nid uuid;
+declare me uuid := auth.uid(); t uuid; n int := 0; nid uuid; fp text[] := '{}';
 begin
   if me is null then raise exception 'Sign in first'; end if;
   if not public.sbf_eligible(me) then raise exception 'SB_FRIENDS_OFF: Sharing with friends isn''t available on this account.'; end if;
-  if p_kind not in ('deck', 'quiz', 'map') then raise exception 'SB_BAD: Only decks, quizzes and concept maps.'; end if;
+  if p_kind not in ('deck', 'quiz', 'map', 'lecture') then raise exception 'SB_BAD: Only decks, quizzes, concept maps and class recordings.'; end if;
   if p_data is null or jsonb_typeof(p_data) <> 'object' then raise exception 'SB_BAD: Nothing to send.'; end if;
   if octet_length(p_data::text) >= 1000000 then raise exception 'SB_BIG: That''s too big to send. Try a smaller one.'; end if;
   if p_to is null or cardinality(p_to) = 0 then raise exception 'SB_BAD: Pick a friend first.'; end if;
   if cardinality(p_to) > 20 then raise exception 'SB_BAD: Up to 20 friends at a time.'; end if;
+  -- a class recording names its files: only your own (the first part of the path is your account), at most 12
+  if p_kind = 'lecture' then
+    select coalesce(array_agg(distinct x), '{}') into fp from (
+      select p_data #>> '{audio,path}' x union all select e ->> 'path' from jsonb_array_elements(case when jsonb_typeof(p_data -> 'files') = 'array' then p_data -> 'files' else '[]'::jsonb end) e) q where x is not null;
+    if cardinality(fp) = 0 or p_data #>> '{audio,path}' is null then raise exception 'SB_BAD: That class has no recording to send.'; end if;
+    if cardinality(fp) > 12 then raise exception 'SB_BAD: Too many files to send with one class.'; end if;
+    if exists (select 1 from unnest(fp) x where split_part(x, '/', 1) <> me::text or x like '%..%' or char_length(x) > 400) then raise exception 'SB_BAD: Only your own files can be sent.'; end if;
+  end if;
   if not public.sbf_rate('share', 60, 86400) then raise exception 'SB_SLOW: You''ve sent a lot today. Try again tomorrow.'; end if;
   for t in select distinct x from unnest(p_to) x loop
     if not public.sbfs_friends(me, t) then continue; end if;
@@ -66,6 +88,7 @@ begin
     insert into public.friend_shares (from_user, to_user, kind, title, info)
       values (me, t, p_kind, left(coalesce(nullif(btrim(p_title), ''), 'Untitled'), 200), left(coalesce(p_info, ''), 120)) returning id into nid;
     insert into public.friend_share_data (id, data) values (nid, p_data);
+    if cardinality(fp) > 0 then insert into public.friend_share_files (share_id, path) select nid, x from unnest(fp) x; end if;
     n := n + 1;
   end loop;
   return n;
@@ -100,6 +123,16 @@ begin
   return jsonb_build_object('kind', s.kind, 'title', s.title, 'from', (select coalesce(display_name, 'A friend') from public.study_profiles where user_id = s.from_user), 'data', d);
 end $$;
 
+-- May the signed-in user download this stored file because a friend sent it to them? (the storage read rule below)
+create or replace function public.sbfs_file_ok(p_name text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select auth.uid() is not null and exists (
+    select 1 from public.friend_share_files ff join public.friend_shares s on s.id = ff.share_id
+    where ff.path = p_name and s.to_user = auth.uid() and s.kind = 'lecture' and split_part(p_name, '/', 1) = s.from_user::text
+      and ((s.status = 'pending' and s.created_at > now() - interval '30 days') or (s.status = 'added' and s.answered_at > now() - interval '3 days'))
+      and public.sbfs_friends(s.from_user, auth.uid()))
+$$;
+
 -- Tidying up (daily, with pg_cron): unanswered after 30 days, answered rows after 7
 create or replace function public.friend_shares_purge() returns void
 language sql security definer set search_path = public as $$
@@ -107,6 +140,19 @@ language sql security definer set search_path = public as $$
 $$;
 
 revoke all on function public.sbfs_friends(uuid, uuid), public.friend_shares_purge() from public, anon, authenticated;
+revoke all on function public.sbfs_file_ok(text) from public, anon;
+grant execute on function public.sbfs_file_ok(text) to authenticated;
+
+-- A friend's class recording: they can download the files it names (see sbfs_file_ok), nothing else of yours
+do $$
+begin
+  begin
+    execute 'drop policy if exists "friend share files read" on storage.objects';
+    execute 'create policy "friend share files read" on storage.objects for select to authenticated using (bucket_id = ''studioso-files'' and public.sbfs_file_ok(name))';
+  exception when insufficient_privilege then
+    raise notice 'Skipped the friend share file rule (no permission on storage.objects). Class recordings sent to friends can''t be downloaded until it is added.';
+  end;
+end $$;
 revoke all on function public.send_to_friends(text, text, text, jsonb, uuid[]), public.my_friend_shares(), public.take_friend_share(uuid, boolean) from public, anon;
 grant execute on function public.send_to_friends(text, text, text, jsonb, uuid[]), public.my_friend_shares(), public.take_friend_share(uuid, boolean) to authenticated;
 

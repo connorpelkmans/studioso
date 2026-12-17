@@ -151,7 +151,7 @@ function classBtn(cid, start, s, e, now){
     const free = freeTag("lecture");
     if (ph === "after") return `<button type="button" class="dtl-act" data-act="pm-up" data-id="${esc(cid)}" aria-label="Add a recording of today's ${esc(name)} class${esc(free)}">${MIC}<span>Add</span><span class="dtl-x">&nbsp;Recording</span></button>`;
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return "";
-    return `<button type="button" class="dtl-act rec" data-act="pm-go" data-kind="lecture" data-id="${esc(cid)}" aria-label="Record ${esc(name)}${ph === "before" ? ", starting soon" : ", on now"}${esc(free)}"><i aria-hidden="true"></i>Record</button>`;
+    return `<button type="button" class="dtl-act rec" data-act="pm-go" data-kind="lecture" data-go="rec" data-id="${esc(cid)}" aria-label="Record ${esc(name)}${ph === "before" ? ", starting soon" : ", on now"}${esc(free)}"><i aria-hidden="true"></i>Record</button>`;
   } catch (e) { return ""; }
 }
 
@@ -195,7 +195,7 @@ function cardHtml(){
   }
   const rec = live && live.cid === x.c.id
     ? `<button type="button" class="btn primary pmo-rec" data-act="pm-go" data-kind="lecture" data-id="${esc(x.c.id)}"><i class="pmo-dot" aria-hidden="true"></i>Recording · Open</button>`
-    : navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn primary pmo-rec" data-act="pm-go" data-kind="lecture" data-id="${esc(x.c.id)}" aria-label="Record This Class${locked() ? ", " + esc(freeWords("lecture")) : ""}"><i class="pmo-dot" aria-hidden="true"></i>Record This Class</button>` : "";
+    : navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn primary pmo-rec" data-act="pm-go" data-kind="lecture" data-id="${esc(x.c.id)}" aria-label="Lecture Capture${locked() ? ", " + esc(freeWords("lecture")) : ""}"><i class="pmo-dot" aria-hidden="true"></i>Lecture Capture</button>` : "";
   const at = `data-course="${esc(x.c.id)}" data-key="${esc(x.cls)}" data-title="${esc(`${x.c.code || x.c.name} ${x.title || "Class"}, ${fmtShort(todayISO())}`)}"`;
   const why = ex ? `Get a summary, study notes and cards for your ${ex.title}, ${fmtShort(ex.due)}.` : "Get a summary, study notes and cards from it.";
   return `<section class="sem-card-b pmo-card" aria-labelledby="pmT" style="--c:${esc(colorOf(x.c.id))}"><div class="sem-cb-t"><b id="pmT">${esc(name)} ${x.on ? "is on now" : `starts at ${esc(fmtTime(x.start))}`}</b><span>${esc(why)}${free ? ` <span class="free-tag">${esc(free)}</span>` : ""}</span></div>
@@ -249,7 +249,7 @@ hook("act", (act, el) => {
   if (act === "pm-no") { const r = S().lecture || {}, x = classNow(); try { if (window.SBPACE && locked() && !(freeLeft("lecture") > 0)) SBPACE.no("up:class"); } catch (e) {} put("lecture", Object.assign({}, r, {lastNo: x ? x.key : ""})); render(); return true; }
   if (kind === "mock") fire("act", "mock-open", el, id);
   else if (kind === "solve") { const t = state.tasks[id]; SBSOLVE.open({courseId: t ? t.courseId : "", taskId: t ? t.id : ""}); }
-  else if (kind === "lecture") { const b = document.createElement("button"); b.dataset.course = id; fire("act", "lec-open", b, ""); }
+  else if (kind === "lecture") { const b = document.createElement("button"); b.dataset.course = id; if (el && el.dataset.go) b.dataset.go = el.dataset.go; fire("act", "lec-open", b, ""); }
   return true;
 });
 window.SBMOMENT = {rowBtn, classBtn, used, cardHtml: classCard, T: {MOMENTS, classNow}};
