@@ -73,7 +73,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     await page.focus("#cptIn"); await page.evaluate(() => window.__kb(true)); await page.waitForTimeout(700);
     const same = await page.evaluate(() => new Promise(res => { document.getElementById("cptIn").blur(); window.__kb(false); setTimeout(() => {
       const c = document.querySelector(".cpt3-fly .cp-copy"), l = document.querySelector(".cp-front .cp"); if (!c || !l) { res(null); return; }
-      const sv = e => e.querySelector("svg"), a1 = l.querySelector(".cp-breathe").getAnimations()[0], a2 = c.querySelector(".cp-breathe").getAnimations()[0];
+      const sv = e => e.querySelector("svg"), a1 = l.querySelector(".cp-breathe .cp-rig").getAnimations()[0], a2 = c.querySelector(".cp-breathe .cp-rig").getAnimations()[0];
       res({eyes: sv(c).getAttribute("data-e") === sv(l).getAttribute("data-e"), pose: c.className.replace(" cp-copy", "") === l.className, phase: a1 && a2 ? Math.round(Math.abs(a1.currentTime - a2.currentTime)) : -1});
     }, 200); }));
     ok(same && same.eyes && same.pose, "the circle carries the live companion as it is (same eyes and pose): " + JSON.stringify(same));
