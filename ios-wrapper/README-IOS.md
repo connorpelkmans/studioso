@@ -181,6 +181,11 @@ if it's missing. No entitlement, capability or Info.plist key is needed for the 
   Apple gives each person a daily allowance (bigger with iCloud+); when it's used up, the phone's model answers, cut to fit. **Before
   turning it on**, change the texts that say nothing leaves the device (AI Features, the privacy policy): the cloud model sends the
   request to Apple's Private Cloud Compute (Apple says nothing is kept or readable, Apple included). Never used for Ask Studyboard.
+* **Studyboard AI (paid Pro and Starter AI) on Apple's models, `src/js/01-ai-apple.js`, off by default.** With the same entitlement and
+  Info.plist key, Studyboard AI's everyday jobs (chat, summaries, cards, quizzes, plans) go to Apple's cloud model and light jobs to
+  the model on the phone, charged to the student's allowance at what Claude would have cost; marking, solving, long documents,
+  pictures and web searches stay on Claude. Switches: `app_flags` `apple_pro` and `apple_starter`. How it works and how to turn it
+  on: cloudflare/ai-pro/README.md, "Apple's models".
 * **Not on device:** YouTube videos (paste the transcript instead) need Studyboard AI or a key, and say so.
 * **Web pages (Cards From a Link):** `readPage` opens the page in an invisible WKWebView on the phone (a private data store, nothing
   kept, 15 seconds at most), lets its scripts run, and returns the HTML; the app extracts its text (`src/js/01-page-text.js`). If it

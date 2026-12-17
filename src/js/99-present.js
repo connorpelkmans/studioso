@@ -1661,10 +1661,13 @@
   const SRC = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
   async function recStart(S){
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}});
+      // the voice-call clean-up is off (as for lectures, 99-pro.js LEC_MIC): it muffles a speaker standing back from the mic, and on a
+      // phone puts the mic in phone-call mode
+      const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1}});
       if (STG !== S) { stream.getTracks().forEach(t => t.stop()); return; }
+      try { if (window.SBMIC) SBMIC.hold(stream); } catch (e) {}
       const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }) || "";
-      const mr = new MediaRecorder(stream, mime ? {mimeType: mime, audioBitsPerSecond: 48000} : {audioBitsPerSecond: 48000});
+      const mr = new MediaRecorder(stream, mime ? {mimeType: mime, audioBitsPerSecond: /mp4/.test(mime) ? 96000 : 48000} : {audioBitsPerSecond: 48000});
       S.chunks = []; S.mime = mr.mimeType || mime || "audio/webm";
       mr.ondataavailable = e => { if (e.data && e.data.size) S.chunks.push(e.data); };
       mr.start(1000);
