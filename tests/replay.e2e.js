@@ -250,10 +250,22 @@ function SEED(){
     await page.evaluate(() => dlg.close()); await page.waitForTimeout(200);
     await act("lec-view", "L2"); await page.waitForSelector(".rp-row", {timeout: 5000});
     ok(await page.locator(".rp-row .pro-badge").count() >= 1, "and in a Pro lecture's sheet, Review shows it's Pro");
+    // a class a friend sent: its slide sync plays on the free plan; setting times yourself stays Pro
+    await page.evaluate(() => { dlg.close(); state.files.L2.lec = Object.assign({}, state.files.L2.lec, {from: "Sam"}); }); await page.waitForTimeout(200);
+    await act("lec-view", "L2"); await page.waitForSelector(".rp-row", {timeout: 5000});
+    ok(await page.locator(".rp-row .pro-badge").count() === 0, "a class from a friend: Review isn't Pro on the free plan");
+    await page.locator(".rp-row").first().click(); await page.waitForSelector('[data-act="rp-fix"]', {timeout: 5000});
+    ok(await page.locator('[data-act="rp-fix"] .pro-badge').count() === 1 && await page.locator(".rp-line").count() > 0, "it opens with its times, and Fix Times shows it's Pro");
+    await page.click('[data-act="rp-fix"]'); await page.waitForTimeout(500);
+    ok(await page.locator('[data-act="rp-pin"]').count() === 0 && /Setting slide times yourself/.test(await page.evaluate(() => document.body.innerText)), "Fix Times explains it's Pro instead of changing the times");
+    await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); }); await page.waitForTimeout(200);
+    await page.evaluate(() => window.SBPRO.openReader("F1", 1)); await page.waitForSelector("#rpRBar", {timeout: 8000}).catch(() => {});
+    ok(await page.locator("#rpRBar").count() === 1, "and the slides play along with it in the reader");
+    await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); state.files.L2.lec = Object.assign({}, state.files.L2.lec); delete state.files.L2.lec.from; }); await page.waitForTimeout(200);
     await page.evaluate(() => { dlg.close(); localStorage.removeItem("studyboard:paywall-test"); }); await page.waitForTimeout(300);
 
     /* Notes typed while recording */
-    await page.evaluate(() => { ui.tab = "courses"; render(); }); await act("lec-open", "", {course: "c1"}); await page.waitForTimeout(400);
+    await page.evaluate(() => { ui.tab = "courses"; render(); }); await act("lec-open", "", {course: "c1", go: "rec"}); await page.waitForTimeout(400);
     await page.click('[data-act="lec-start"]'); await page.waitForSelector("#rpRecNotes", {timeout: 8000});
     await page.click("#rpRecNotes"); await page.keyboard.type("Osmosis: water to more solute"); await page.waitForTimeout(1200);
     await page.keyboard.press("Enter"); await page.keyboard.type("Pump: 3 Na out 2 K in");
