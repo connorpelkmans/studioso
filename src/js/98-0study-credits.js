@@ -228,7 +228,9 @@ var SBSC = (() => {
   // the chest, drawn: a wooden chest with metal bands and a rim in its rarity's colour (lid apart, so it can open)
   function chestSvg(t, small){
     const rim = RIM[t] || RIM.common, id = "ch" + Math.random().toString(36).slice(2, 7);
-    return `<svg class="scr-chest${small ? " sm" : ""}" viewBox="0 0 120 112" aria-hidden="true"><defs>
+    // the big one (the opening screen) has room above it for the lid to fly up into: iOS Safari clips an SVG with a drop-shadow
+    // filter to its viewBox, overflow:visible or not
+    return `<svg class="scr-chest${small ? " sm" : ""}" viewBox="${small ? "0 0 120 112" : "0 -30 120 142"}" aria-hidden="true"><defs>
       <linearGradient id="${id}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B5763A"/><stop offset="1" stop-color="#7A4A1E"/></linearGradient>
       <linearGradient id="${id}l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C98A48"/><stop offset="1" stop-color="#94592A"/></linearGradient></defs>
       ${small ? "" : `<ellipse cx="60" cy="104" rx="46" ry="6" fill="rgba(0,0,0,.18)"/>`}
