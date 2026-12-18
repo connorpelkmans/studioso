@@ -482,6 +482,17 @@ function fake(o){
     await hears(A, "bbbbbbbb-0000-4000-8000-00000000c002");
     ok(true, "unmuted, Maya is heard again");
 
+    /* Feedback: a screech on Maya's mic (CALLS.howl, tested on real audio in calls-howl.e2e.js) mutes her at once, and says why */
+    await B.evaluate(() => { window.__sbHowl = true; });
+    await until(B, () => window.SBCALLS.state().cur.muted);
+    await B.evaluate(() => { window.__sbHowl = false; });
+    ok(/picked up a screech \(feedback\)/.test(await B.locator("#toast").innerText()), "a screech on Maya's mic mutes her straight away, and she's told why and what to do");
+    await until(A, () => !!document.querySelector('#callSec .vcall-person[data-uid="bbbbbbbb-0000-4000-8000-00000000c002"] .vcall-muted'));
+    ok(true, "... and Connor sees her muted");
+    await B.click('#callSec [data-act="call-mute"]');
+    await hears(A, "bbbbbbbb-0000-4000-8000-00000000c002");
+    ok(true, "she turns her mic back on and is heard again");
+
     /* Call Notes: Connor asks, everyone answers for themselves */
     await A.click('#callSec [data-act="call-notes"]');
     await A.waitForSelector('dialog[open] [data-submit]');

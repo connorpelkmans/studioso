@@ -87519,7 +87519,27 @@ const CALLS = (() => {
       off
     };
   }
-  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting, driver, liveDue, heard, pickList, quizPool, quizBuild, quizMissed, QUIET, voice, gate, quietGate};
+  /* Feedback (the screech): two phones or computers in the same call close together, or a loudspeaker turned right up, and each
+     mic picks up the other's speaker until the sound goes round and round as a howl. Echo cancelling only takes out a device's own
+     speaker, so nothing else stops it. A howl is one note, louder and louder: nearly all of the mic's sound in one narrow band,
+     staying on the same pitch. Speech spreads over many harmonics and moves, so it never looks like that for a whole second.
+     howl() takes the mic's spectrum (an AnalyserNode's getFloatFrequencyData: dB per bin, 0 to half the sample rate) a few times a
+     second and says true once it has looked like a howl for 'reads' looks in a row. */
+  const HOWL = {reads: 4, share: 0.8, loud: -45, lo: 200, hi: 8000, drift: 2};
+  function howl(opts){
+    const o = Object.assign({}, HOWL, opts);
+    let run = 0, last = -99;
+    return (db, rate) => {
+      const N = db.length, hz = rate / 2 / N, a = Math.max(1, Math.floor(o.lo / hz)), b = Math.min(N - 1, Math.ceil(o.hi / hz));
+      let tot = 0, k = -1, top = -Infinity; const p = new Float64Array(N);
+      for (let i = a; i <= b; i++) { const x = db[i]; p[i] = x > -200 && isFinite(x) ? Math.pow(10, x / 10) : 0; tot += p[i]; if (x > top) { top = x; k = i; } }
+      let near = 0; for (let i = Math.max(a, k - 2); i <= Math.min(b, k + 2); i++) near += p[i];
+      const tone = k >= 0 && top > o.loud && tot > 0 && near / tot >= o.share;
+      run = tone && (run === 0 || Math.abs(k - last) <= o.drift) ? run + 1 : tone ? 1 : 0; last = k;
+      return run >= o.reads;
+    };
+  }
+  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting, driver, liveDue, heard, pickList, quizPool, quizBuild, quizMissed, QUIET, voice, gate, quietGate, HOWL, howl};
 })();
 /*CALLS-END*/
 
@@ -87684,7 +87704,7 @@ const CALLS = (() => {
 
   /* ---------- Audio: the peer (the browser's, or the phone's native one) and the SFU ---------- */
   function browserPeer(){
-    let pc = null, stream = null, track = null, tx = null, ctx = null, an = null, buf = null, shut = false, gateOff = null; const rxSeen = new Map(); let rxAll = 0;
+    let pc = null, stream = null, track = null, tx = null, ctx = null, an = null, buf = null, spec = null, shut = false, gateOff = null; const howls = CALLS.howl(); const rxSeen = new Map(); let rxAll = 0;
     const audios = new Map(), handlers = [];
     const box = () => { let b = $("#vcallAudio"); if (!b) { b = document.createElement("div"); b.id = "vcallAudio"; b.hidden = true; document.body.appendChild(b); } return b; };
     return {
@@ -87705,7 +87725,7 @@ const CALLS = (() => {
           a.el.srcObject = new MediaStream([e.track]); const p = a.el.play(); if (p && p.catch) p.catch(() => {});
         };
         pc.onconnectionstatechange = () => handlers.forEach(f => f({type: "state", state: pc.connectionState}));
-        try { ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === "suspended" && ctx.resume) ctx.resume().catch(() => {}); an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an); buf = new Float32Array(an.fftSize); } catch(e) { an = null; }
+        try { ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === "suspended" && ctx.resume) ctx.resume().catch(() => {}); an = ctx.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = 0; ctx.createMediaStreamSource(stream).connect(an); buf = new Float32Array(an.fftSize); spec = new Float32Array(an.frequencyBinCount); } catch(e) { an = null; }
         return true;
       },
       async addMic(){
@@ -87727,7 +87747,8 @@ const CALLS = (() => {
       volume: async (mid, v) => { const a = audios.get(mid); if (a) a.el.volume = Math.max(0, Math.min(1, v)); return true; },
       async levels(){
         const out = {me: 0, mids: {}};
-        if (an && track && track.enabled) { an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; out.me = Math.min(1, Math.sqrt(s / buf.length) * 4); }
+        if (an && track && track.enabled) { an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; out.me = Math.min(1, Math.sqrt(s / buf.length) * 4);
+          an.getFloatFrequencyData(spec); out.howl = howls(spec, ctx.sampleRate) || !!(window.__SB_TEST && window.__sbHowl); }
         // and all the call data received so far (what Cloudflare bills for: calls stay free, supabase-calls.sql call_usage): every
         // connection's bytes plus 48 bytes of IP and UDP headers a packet, added up as they grow (a connection gone keeps its count)
         try { (await pc.getStats()).forEach(r => {
@@ -88017,6 +88038,11 @@ const CALLS = (() => {
     const s = new Set();
     C.myLevel = l.me || 0;
     if (typeof l.rx === "number") C.rxNow = l.rx;
+    // a screech (feedback between devices close together): mute this mic at once, which breaks the loop, and say why
+    if (l.howl && !C.cur.muted && Date.now() - (C.howlAt || 0) > 3000) {
+      C.howlAt = Date.now(); setMute(true, true);
+      toast("Your mic was muted because it picked up a screech (feedback). Is another phone or computer in this call near you? Use headphones, or keep just one of them in the call, then turn your mic back on.");
+    }
     if (!C.cur.muted && C.myLevel > 0.08) s.add(myId());
     Object.entries(l.mids || {}).forEach(([mid, v]) => { const u = T.who(mid); if (u && v > 0.02) s.add(u); });
     if (s.size) C.lastVoice = Date.now();
