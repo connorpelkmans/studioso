@@ -4753,6 +4753,13 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   // For 97-sharing.js (public links and the Course Library)
   window.SBGROUPS.share = {reportBoard: (gid, bid, info) => { const g = groupOf(gid); if (g) reportSheet(g, "board", bid, info); }, picCards, picNote, proOn, attachPics, picErr, rightsBox, rightsOk, confirmRights, online, cli, myId, ensureName, rememberWebUrl, linkFor, normCode, cleanPayload, cleanQuizPayload, quizPayload, deckPayload, addDeckCopy, previewSheet,
     deckShareSheet, matchCourse, codeKey, copyText, sendText, busyBtn, hashOf, loadingSheet, myName: () => S.name || "",
+    // the Assign Pro sheet for a group (from its call card)
+    proSheet: gid => { const g = groupOf(gid); if (g) gxProSheet(g); },
+    // a group's Pro status, for the call card: on, who gave it (a member), and what you could do about it ("assign", "full", "upgrade")
+    groupPro: gid => { const g = groupOf(gid); if (!g) return null; const x = S.gpro[gid] || {};
+      let on = true, mine = false, room = true; try { on = gxOn(g); mine = meGroupPro(); room = gxMine() < GX_MAX; } catch(e) {}
+      const by = x.by ? (S.members[gid] || []).find(m => m.user_id === x.by) : null;
+      return {on, by: x.by || "", byName: x.by === myId() ? "you" : by ? (by.display_name || "") : "", act: on ? "" : mine ? (room ? "assign" : "full") : "upgrade"}; },
     // members of a group (for who has a shared whiteboard) and the groups you're in
     members: gid => (S.members[gid] || []).map(m => ({id: m.user_id, name: m.display_name || "", color: m.color || "", role: m.role || "member"})),
     // a member's picture as the group shows it (their companion in their colour, or initials)

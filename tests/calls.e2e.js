@@ -126,6 +126,11 @@ const RPC = {
       mine: ans.filter(x => x.user_id === me).sort((x, y) => x.q - y.q).map(x => ({q: x.q, choice: x.choice, correct: x.q < shown ? x.correct : null})),
       questions: ph === "done" ? z.questions : null}};
   },
+  call_group_info(me, a){
+    if (!member(a.p_group, me)) return E("SB_CALL_MEMBER: That call isn't in one of your groups.");
+    const pro = !!DB.proGroup;
+    return {data: {pro, max_people: 25, free_note_calls: 2, note_calls_used: pro ? 0 : 1, note_hours: 20, note_ms_used: 0, max_minutes: pro ? 480 : 240, history_days: pro ? 0 : 60, asks_per_day: pro ? 40 : 5, hidden_recaps: pro ? 0 : 3}};
+  },
   call_start(me, a){
     if (!member(a.p_group, me)) return E("SB_CALL_MEMBER: That call isn't in one of your groups.");
     const live = DB.group_calls.find(c => c.group_id === a.p_group && c.status === "live");
@@ -781,6 +786,17 @@ function fake(o){
     await act(B2, "call-start");
     await untilNode(() => DB.group_calls.length === 3 && DB.group_calls[2].status === "ended", 10000);
     ok(!(await st(B2)).cur && /switched on/.test(await B2.locator("#toast").innerText()), "a call the Worker refuses says so, and the app leaves it on the server (no one left behind in it)");
+    /* Free and Pro groups: the call card says what this group's calls get, and how to get more */
+    OFF = false;
+    const planOf = async () => { await A.evaluate(() => { const d = document.querySelector("dialog[open]"); if (d) d.close(); }); await A.evaluate(() => { window.__sbCallPaywall = true; return window.SBCALLS.refresh(); }); await A.waitForTimeout(400); const l = await A.$("#callSec .vcall-plan"); return l ? l.innerText() : ""; };
+    const free = await planOf();
+    ok(/free and unlimited/.test(free) && /1 of 2 calls with notes left/.test(free), "a free group's call card: calls are unlimited, and how many calls with notes are left this month");
+    ok(/3 older call recaps are saved/.test(await A.locator("#callSec").innerText()), "... and says older recaps are kept, not lost");
+    await shot(A, "18-free-group-plan", "#callSec");
+    DB.proGroup = true;
+    const pro = await planOf();
+    ok(/PRO/.test(pro) && /8-hour calls/.test(pro) && /every recap kept/.test(pro) && !(await A.$("#callSec .vcall-older")), "a Pro group's call card lists its perks, with no older-recaps line");
+    await shot(A, "19-pro-group-plan", "#callSec");
     for (const [who, p] of Object.entries(pages)) ok(!p.errs.length, `${NAMES[who]}'s page had no errors${p.errs.length ? ": " + p.errs.join(" | ") : ""}`);
     console.log(`calls e2e: ${n} checks passed`);
   } finally {

@@ -50160,6 +50160,13 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   // For 97-sharing.js (public links and the Course Library)
   window.SBGROUPS.share = {reportBoard: (gid, bid, info) => { const g = groupOf(gid); if (g) reportSheet(g, "board", bid, info); }, picCards, picNote, proOn, attachPics, picErr, rightsBox, rightsOk, confirmRights, online, cli, myId, ensureName, rememberWebUrl, linkFor, normCode, cleanPayload, cleanQuizPayload, quizPayload, deckPayload, addDeckCopy, previewSheet,
     deckShareSheet, matchCourse, codeKey, copyText, sendText, busyBtn, hashOf, loadingSheet, myName: () => S.name || "",
+    // the Assign Pro sheet for a group (from its call card)
+    proSheet: gid => { const g = groupOf(gid); if (g) gxProSheet(g); },
+    // a group's Pro status, for the call card: on, who gave it (a member), and what you could do about it ("assign", "full", "upgrade")
+    groupPro: gid => { const g = groupOf(gid); if (!g) return null; const x = S.gpro[gid] || {};
+      let on = true, mine = false, room = true; try { on = gxOn(g); mine = meGroupPro(); room = gxMine() < GX_MAX; } catch(e) {}
+      const by = x.by ? (S.members[gid] || []).find(m => m.user_id === x.by) : null;
+      return {on, by: x.by || "", byName: x.by === myId() ? "you" : by ? (by.display_name || "") : "", act: on ? "" : mine ? (room ? "assign" : "full") : "upgrade"}; },
     // members of a group (for who has a shared whiteboard) and the groups you're in
     members: gid => (S.members[gid] || []).map(m => ({id: m.user_id, name: m.display_name || "", color: m.color || "", role: m.role || "member"})),
     // a member's picture as the group shows it (their companion in their colour, or initials)
@@ -87445,6 +87452,7 @@ const CALLS = (() => {
     consents: id => q(cli().from("call_consents").select("user_id,included").eq("call_id", id)),
     recaps: gid => q(cli().from("call_recaps").select("*").eq("group_id", gid).order("started_at", {ascending: false}).limit(6)),
     recap: id => q(cli().from("call_recaps").select("*").eq("call_id", id).maybeSingle()),
+    info: gid => q(cli().rpc("call_group_info", {p_group: gid})),
     noted: gid => q(cli().from("group_calls").select("id,started_at,ended_at,status,notes_at").eq("group_id", gid).eq("status", "ended").order("started_at", {ascending: false}).limit(6)),
     lines: id => q(cli().from("call_segments").select("user_id,speaker_name,start_ms,end_ms,text").eq("call_id", id).order("start_ms", {ascending: true})),
     start: gid => q(cli().rpc("call_start", {p_group: gid})),
@@ -87494,7 +87502,7 @@ const CALLS = (() => {
   }
 
   /* ---------- State ---------- */
-  const C = {uid: undefined, pageGid: null, calls: {}, people: {}, consents: {}, recaps: {}, noted: {}, loaded: {}, loading: {}, err: {}, setup: false,
+  const C = {uid: undefined, pageGid: null, calls: {}, people: {}, consents: {}, recaps: {}, noted: {}, info: {}, loaded: {}, loading: {}, err: {}, setup: false,
     cur: null, busy: false, caps: [], pick: {}, lists: {}, listPick: {}, quiz: {}, quizHide: {}, capsOn: true, speaking: new Set(), focusMuted: false, ch: null, chGid: null, tickT: 0, pingT: 0, levelT: 0};
   const ts = x => { const t = Date.parse(x || ""); return isNaN(t) ? 0 : t; };
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e) {} return null; };
@@ -87522,19 +87530,21 @@ const CALLS = (() => {
       const call = await api.live(gid);
       C.calls[gid] = call || null;
       if (call) { const [ps, cs] = await Promise.all([api.people(call.id), api.consents(call.id)]); C.people[call.id] = ps || []; C.consents[call.id] = cs || []; }
-      const [rs, ns] = await Promise.all([api.recaps(gid).catch(() => []), api.noted(gid).catch(() => [])]);
+      const [rs, ns, inf] = await Promise.all([api.recaps(gid).catch(() => []), api.noted(gid).catch(() => []), api.info(gid).catch(() => null)]);
       C.recaps[gid] = rs || []; C.noted[gid] = (ns || []).filter(c => c.notes_at);
+      if (inf) C.info[gid] = inf;
       C.err[gid] = ""; C.loaded[gid] = true; C.setup = false;
       if (inCall(gid)) { syncMine(); if (call) loadQuiz(call.id); }
     } catch(e) { if (e.setup) C.setup = true; else C.err[gid] = e.message; C.loaded[gid] = true; }
     C.loading[gid] = false;
     draw();
   }
+  const overLimit = m => { const i = C.info[m.gid]; return !!(i && i.max_minutes && m.startedAt && Date.now() - ts(m.startedAt) >= i.max_minutes * 60000 - 60000); };
   // What the server says about the call you're in: ended, removed, notes turned on
   function syncMine(){
     const m = C.cur; if (!m) return;
     const call = C.calls[m.gid];
-    if (!call || call.id !== m.id) { if (call === null || (call && call.id !== m.id)) hangUp(groupOf(m.gid) ? "The call has ended." : "You're no longer in this group, so you've left its call.", true); return; }
+    if (!call || call.id !== m.id) { if (call === null || (call && call.id !== m.id)) hangUp(overLimit(m) ? `The call reached its ${Math.round(C.info[m.gid].max_minutes / 60)}-hour limit. Start a new one any time.` : groupOf(m.gid) ? "The call has ended." : "You're no longer in this group, so you've left its call.", true); return; }
     const mine = (C.people[call.id] || []).find(p => p.user_id === myId());
     if (mine && mine.removed) { hangUp("You were removed from the call.", true); return; }
     // after 2 minutes without a ping (the phone slept, the network dropped) the server takes you out: others can't hear you now
@@ -87773,7 +87783,7 @@ const CALLS = (() => {
       const N = native() && await native().available() ? native() : null;
       P = N ? nativePeer(N) : browserPeer();
       P.onEvent(onPeerEvent);
-      cur = C.cur = {id: call.id, gid, joinedAt: Date.now(), muted: false, notesOn: !!call.notes_on, recording: false, wasCaught: false};
+      cur = C.cur = {id: call.id, gid, startedAt: call.started_at, joinedAt: Date.now(), muted: false, notesOn: !!call.notes_on, recording: false, wasCaught: false};
       const stillJoining = () => { if (C.cur !== cur) throw Object.assign(new Error("left"), {code: "left"}); };
       connect(gid);
       T = transport(call, P);
@@ -87870,7 +87880,7 @@ const CALLS = (() => {
     C.pingT = setInterval(() => { const m = C.cur; if (m) { api.ping(m.id, m.muted).then(ok => { if (ok === false) loadGroup(m.gid, true); }).catch(() => {}); loadGroup(m.gid, true); } }, 15000);
     C.levelT = setInterval(levels, 250);
     C.tickT = setInterval(tick, 1000);
-    C.liveAt = Date.now(); C.newLines = 0;
+    C.liveAt = Date.now(); C.newLines = 0; C.lastVoice = Date.now();
   }
   function stopTimers(){ clearInterval(C.pingT); clearInterval(C.levelT); clearInterval(C.tickT); C.pingT = C.levelT = C.tickT = 0; }
   async function levels(){
@@ -87881,6 +87891,7 @@ const CALLS = (() => {
     C.myLevel = l.me || 0;
     if (!C.cur.muted && C.myLevel > 0.08) s.add(myId());
     Object.entries(l.mids || {}).forEach(([mid, v]) => { const u = T.who(mid); if (u && v > 0.02) s.add(u); });
+    if (s.size) C.lastVoice = Date.now();
     const sig = [...s].sort().join();
     if (sig !== [...C.speaking].sort().join()) { C.speaking = s; paintTalk(); statusOut(); }
   }
@@ -87893,15 +87904,67 @@ const CALLS = (() => {
     if (f !== "focus" && C.focusMuted) { C.focusMuted = false; m.talkAnyway = false; setMute(false, true); if (f === "break") toast("Break time: your mic is on again."); }
     if (f !== "focus") m.talkAnyway = false;
     m.focus = f;
+    // the group's longest call: a warning 10 minutes before (then the server ends it, and a new one can start straight away)
+    const lim = (C.info[m.gid] || {}).max_minutes, call = C.calls[m.gid];
+    if (lim && call) {
+      const left = lim * 60000 - (Date.now() - ts(call.started_at));
+      if (left > 0 && left <= 10 * 60000 && !m.endWarned) { m.endWarned = true;
+        toast(`This call ends in ${Math.max(1, Math.round(left / 60000))} min (calls last up to ${Math.round(lim / 60)} hours${isProGroup(m.gid) ? "" : " in free groups"}). Start a new one right after.`, null, upsell(m.gid, "Pro groups' calls last up to 8 hours.")); }
+    }
+    // nobody has said anything for a long while: a phone left in a call, or everyone gone quiet
+    const idleMs = (window.__SB_TEST && window.__sbCallIdleMs) || 90 * 60000;
+    if (!m.idleAsk && f !== "focus" && Date.now() - (C.lastVoice || Date.now()) > idleMs) stillHere(m, idleMs);
     liveTick();
     paintClock();
     updateBar();
+  }
+  function stillHere(m, idleMs){
+    const tok = m.idleAsk = Date.now(), grace = (window.__SB_TEST && window.__sbCallIdleGrace) || 120000;
+    const t = setTimeout(() => {
+      if (C.cur !== m || m.idleAsk !== tok) return;
+      m.idleAsk = 0; if (dlg.open) dlg.close();
+      leaveCall(true).then(() => toast("You left the call: nobody had said anything for a while."));
+    }, grace);
+    askYesNo("Still in the Call?", `Nobody has said anything for ${Math.round(idleMs / 60000)} minutes. Stay in it, or leave so it doesn't keep running.`, "Stay").then(stay => {
+      if (C.cur !== m || m.idleAsk !== tok) return;
+      clearTimeout(t); m.idleAsk = 0;
+      if (stay) C.lastVoice = Date.now(); else leaveCall();
+    });
   }
   function paintClock(){ const m = C.cur, el = $("#vcallElapsed"); if (m && el) el.textContent = fmtClock(Math.max(0, Date.now() - ts(C.calls[m.gid] && C.calls[m.gid].started_at))); }
   function statusOut(){
     const m = C.cur; if (!m || !P) return;
     const ps = here(m.gid), talking = [...C.speaking].filter(u => u !== myId()).map(u => nameOf(m.gid, u)).slice(0, 2).join(", ");
     P.status({title: groupName(m.gid) || "Group Call", sub: `${ps.length} in the call${m.recording ? " · Notes on" : ""}`, muted: !!m.muted, talking, count: ps.length});
+  }
+
+  /* ---------- Free and Pro groups: what a group's calls get (call_group_info), and how to get more ---------- */
+  const paywallOn = () => { if (window.__SB_TEST && window.__sbCallPaywall) return true; try { return typeof PLAN !== "undefined" && !!PLAN && !!PLAN.paywall(); } catch(e) { return false; } };
+  const proOf = gid => { try { return window.SBGROUPS && SBGROUPS.share.groupPro ? SBGROUPS.share.groupPro(gid) : null; } catch(e) { return null; } };
+  const isProGroup = gid => { const i = C.info[gid]; if (i) return !!i.pro; const p = proOf(gid); return !p || !!p.on; };
+  const hrs = min => `${Math.round(min / 60)}-hour`;
+  // what makes this group Pro: Make It a Pro Group (you have Pro to give it) or Go Pro
+  function proBtn(gid, why){
+    const p = proOf(gid); if (!p || !p.act || p.act === "full") return "";
+    return p.act === "assign" ? `<button type="button" class="link-btn" data-act="call-pro" data-id="assign">Make It a Pro Group</button>`
+      : `<button type="button" class="link-btn" data-act="call-pro" data-id="upgrade" data-r="${esc(why || "")}">Go Pro</button>`;
+  }
+  function proGo(gid, how, why){
+    if (how === "assign") { try { SBGROUPS.share.proSheet(gid); } catch(e) {} return; }
+    try { PLAN.openSheet(why || "Pro groups get notes in every call, 25 people and 8-hour calls."); } catch(e) {}
+  }
+  // the same, as a toast's button (only where it's free and something can be done)
+  function upsell(gid, why){
+    const p = proOf(gid); if (!paywallOn() || isProGroup(gid) || !p || !p.act || p.act === "full") return null;
+    return {label: p.act === "assign" ? "Make It Pro" : "Go Pro", fn: () => proGo(gid, p.act, why)};
+  }
+  // one quiet line: what this group's calls get
+  function planLine(gid){
+    const i = C.info[gid]; if (!i || !paywallOn()) return "";
+    if (i.pro) { const p = proOf(gid);
+      return `<p class="vcall-plan is-pro"><span class="pro-badge">PRO</span><span>Notes in every call · up to ${esc(i.max_people)} people · ${esc(hrs(i.max_minutes))} calls · every recap kept${p && p.byName ? ` · thanks to ${esc(p.byName)}` : ""}</span></p>`; }
+    const left = Math.max(0, (i.free_note_calls | 0) - (i.note_calls_used | 0));
+    return `<p class="vcall-plan"><span>Calls are free and unlimited. ${left} of ${esc(i.free_note_calls)} calls with notes left this month.</span> ${proBtn(gid, "Pro groups take notes in every call.")}</p>`;
   }
 
   /* ---------- Drawing: the call card on a group's page ---------- */
@@ -87953,7 +88016,7 @@ const CALLS = (() => {
     else if (call) blocks.push(liveHtml(gid, call));
     else blocks.push(`<div class="vcall-card" data-state="idle"><div class="vcall-idle"><span class="vcall-ic">${ICON}</span>
       <div class="vcall-txt"><b>Group Call</b><span class="mini">Talk while you work. Turn on notes and the call's tasks land in everyone's planner.</span></div>
-      <button class="btn primary small" data-act="call-start" ${C.busy ? "disabled" : ""}>${C.busy ? "Starting…" : "Start a Call"}</button></div>${C.err[gid] ? `<p class="vcall-err" role="alert">${esc(C.err[gid])} <button class="link-btn" data-act="call-retry">Try Again</button></p>` : ""}</div>`);
+      <button class="btn primary small" data-act="call-start" ${C.busy ? "disabled" : ""}>${C.busy ? "Starting…" : "Start a Call"}</button></div>${planLine(gid)}${C.err[gid] ? `<p class="vcall-err" role="alert">${esc(C.err[gid])} <button class="link-btn" data-act="call-retry">Try Again</button></p>` : ""}</div>`);
     const wait = CALLS.waiting(C.recaps[gid], myId());
     if (wait.length) blocks.push(`<div class="vcall-card vcall-wait">${wait.slice(0, 3).map(w => `<div class="vcall-wrow"><div class="vcall-wtxt"><span class="mini">From the call on ${esc(CALLS.day(w.started))}</span><b>${esc(w.title)}</b>${w.due ? `<span class="mini">Due ${esc(fmtShort(w.due))}</span>` : ""}${w.evidence ? `<q>${esc(w.evidence)}</q>` : ""}</div>
       <div class="vcall-wbtn"><button class="btn small primary" data-act="call-accept" data-id="${esc(w.call + "|" + w.task)}">Accept</button><button class="btn small" data-act="call-notmine" data-id="${esc(w.call + "|" + w.task)}">Not Mine</button></div></div>`).join("")}</div>`);
@@ -87995,6 +88058,7 @@ const CALLS = (() => {
         <button class="vcall-btn vcall-leave" data-act="call-leave">${LEAVE}<span>Leave</span></button>
       </div>
       ${canHost(gid) ? `<p class="mini vcall-host"><button class="link-btn" data-act="call-end">End Call for Everyone</button></p>` : ""}
+      ${planLine(gid)}
     </div>`;
   }
   // A project call's Tasks Heard: what people took on (or the group said needs doing), each ready to add to the project's tasks
@@ -88252,7 +88316,12 @@ const CALLS = (() => {
     loadingSheet("Reading your group's calls…", "Ask Your Calls");
     let j;
     try { j = await wk("ask", null, {q}, `?group=${encodeURIComponent(gid)}`); }
-    catch(e) { if (dlg.open) dlg.close(); toast(e.code === "empty" ? "Your group has no notes from calls yet." : e.message); return; }
+    catch(e) {
+      if (dlg.open) dlg.close();
+      const per = (C.info[gid] || {}).asks_per_day;
+      if (e.code === "limit" && per && !isProGroup(gid)) { toast(`You've asked today's ${per} questions. Pro groups get 40 a day.`, null, upsell(gid, "Pro groups ask their calls 40 questions a day.")); return; }
+      toast(e.code === "empty" ? "Your group has no notes from calls yet." : e.message); return;
+    }
     if (!dlg.open && C.pageGid !== gid) return;
     const src = (j.sources || []).map(x => `<li><button type="button" class="vcall-src" data-act="call-src" data-id="${esc(x.call)}"><span class="mini">${esc(CALLS.day(x.startedAt))}${x.atMs != null ? ` · ${esc(x.who || "Someone")} at ${esc(CALLS.at(x.atMs))}` : " · recap"}</span><q>${esc(x.quote)}</q></button></li>`).join("");
     openSheet(`<div class="sheet vcall-asks">${head("Ask Your Calls")}<div class="sheet-body"><p class="vcall-askq">${esc(q)}</p><p class="vcall-askans${j.found ? "" : " is-none"}">${esc(j.answer)}</p>
@@ -88274,10 +88343,12 @@ const CALLS = (() => {
     const rs = (C.recaps[gid] || []).filter(r => !inCall(gid) || r.call_id !== live), have = new Set(rs.map(r => r.call_id));
     const rows = rs.slice(0, 4).map(r => { const n = ((r.recap && r.recap.actionItems) || []).length;
       return `<li><button class="vcall-past" data-act="call-open-recap" data-id="${esc(r.call_id)}"><span class="vcall-pic">${NOTE}</span><span class="vcall-ptxt"><b>${esc(CALLS.day(r.started_at))}</b><span class="mini">${esc(String(r.recap && r.recap.summary || "").slice(0, 90))}${r.recap && r.recap.summary && r.recap.summary.length > 90 ? "…" : ""}</span></span><span class="vcall-pn2">${n ? `${n} task${n === 1 ? "" : "s"}` : ""}${r.stale ? " · changed" : ""}</span></button></li>`; });
-    const todo = (C.noted[gid] || []).filter(c => !have.has(c.id)).slice(0, 2).map(c => `<li><div class="vcall-past is-todo"><span class="vcall-pic">${NOTE}</span><span class="vcall-ptxt"><b>${esc(CALLS.day(c.started_at))}</b><span class="mini">This call had notes. Make them into a recap with tasks.</span></span><button class="btn small" data-act="call-make" data-id="${esc(c.id)}">Make Notes</button></div></li>`);
-    if (!rows.length && !todo.length) return "";
+    const hd = (C.info[gid] || {}).history_days | 0, hid = (C.info[gid] || {}).hidden_recaps | 0;
+    const todo = (C.noted[gid] || []).filter(c => !have.has(c.id) && (!hd || Date.now() - ts(c.started_at) < hd * 86400000)).slice(0, 2).map(c => `<li><div class="vcall-past is-todo"><span class="vcall-pic">${NOTE}</span><span class="vcall-ptxt"><b>${esc(CALLS.day(c.started_at))}</b><span class="mini">This call had notes. Make them into a recap with tasks.</span></span><button class="btn small" data-act="call-make" data-id="${esc(c.id)}">Make Notes</button></div></li>`);
+    const older = hid && paywallOn() && !isProGroup(gid) ? `<p class="mini vcall-older">${hid} older call ${hid === 1 ? "recap is" : "recaps are"} saved for your group. Free groups see the last ${hd} days; Pro groups see them all. ${proBtn(gid, "Pro groups see every call's notes.")}</p>` : "";
+    if (!rows.length && !todo.length) return older ? `<div class="vcall-card vcall-pastc"><p class="vcall-h">Notes From Calls</p>${older}</div>` : "";
     const askBox = C.ask && rows.length ? `<div class="vcall-ask"><span class="vcall-ask-ic">${ASK}</span><input type="search" class="vcall-ask-in" maxlength="300" enterkeyhint="search" placeholder="Ask your calls: what did we decide about…?" aria-label="Ask your group's calls a question"><button type="button" class="btn small" data-act="call-ask">Ask</button></div>` : "";
-    return `<div class="vcall-card vcall-pastc"><p class="vcall-h">Notes From Calls</p>${askBox}<ul class="vcall-list">${todo.join("")}${rows.join("")}</ul></div>`;
+    return `<div class="vcall-card vcall-pastc"><p class="vcall-h">Notes From Calls</p>${askBox}<ul class="vcall-list">${todo.join("")}${rows.join("")}</ul>${older}</div>`;
   }
   function paintTalk(){ $$("#callSec .vcall-person, #callBar .vcall-person").forEach(li => li.classList.toggle("is-talking", C.speaking.has(li.dataset.uid))); }
   function paintCaps(){
@@ -88332,8 +88403,8 @@ const CALLS = (() => {
       <p class="mini" style="margin:0">When the call ends you get a recap: what was decided, what's still open, and the tasks people took on, ready to add to the group's tasks.</p>
     </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Ask Everyone</button></div></form>`, () => {
       (async () => {
-        try { const r = await api.notes(m.id, true); const c = Object.assign({}, r); delete c.limits; C.calls[m.gid] = c; m.notesOn = true; nudge(); draw(); consentSheet(); }
-        catch(e) { toast(e.message); }
+        try { const r = await api.notes(m.id, true); const c = Object.assign({}, r); delete c.limits; C.calls[m.gid] = c; m.notesOn = true; nudge(); draw(); consentSheet(); loadGroup(m.gid, true); }
+        catch(e) { toast(e.message, null, e.kind === "NOTES_LIMIT" ? upsell(m.gid, "Pro groups take notes in every call.") : null); }
       })();
       return true;
     });
@@ -88454,6 +88525,7 @@ const CALLS = (() => {
       case "call-consent": consentSheet(); return true;
       case "call-consent-yes": answerConsent(true); return true;
       case "call-consent-no": answerConsent(false); return true;
+      case "call-pro": { const g2 = gid || (C.cur && C.cur.gid); if (g2) proGo(g2, id, el.dataset.r); return true; }
       case "call-caps": {
         // captions come from the notes: with notes off, say so instead of a dead button
         const cg = C.cur && C.calls[C.cur.gid];
@@ -88503,7 +88575,7 @@ const CALLS = (() => {
     if (C.uid === id) return;
     if (C.cur) cleanup();
     disconnect();
-    Object.assign(C, {uid: id, calls: {}, people: {}, consents: {}, recaps: {}, noted: {}, loaded: {}, loading: {}, err: {}, setup: false, pick: {}, lists: {}, listPick: {}, quiz: {}, quizHide: {}});
+    Object.assign(C, {uid: id, calls: {}, people: {}, consents: {}, recaps: {}, noted: {}, info: {}, loaded: {}, loading: {}, err: {}, setup: false, pick: {}, lists: {}, listPick: {}, quiz: {}, quizHide: {}});
   }
   hook("render", tab => {
     checkUser();
@@ -88524,8 +88596,10 @@ const CALLS = (() => {
   window.addEventListener("pagehide", () => { const m = C.cur; if (m) { try { api.leave(m.id); } catch(e) {} } });
 
   window.SBCALLS = {CALLS,
-    state: () => ({cur: C.cur ? Object.assign({}, C.cur) : null, speaking: [...C.speaking], caps: C.caps.slice(), listening: T ? T.listening() : [], calls: Object.assign({}, C.calls), recaps: Object.assign({}, C.recaps), focusMuted: C.focusMuted}),
-    inCall: () => !!C.cur};
+    state: () => ({cur: C.cur ? Object.assign({}, C.cur) : null, speaking: [...C.speaking], caps: C.caps.slice(), listening: T ? T.listening() : [], calls: Object.assign({}, C.calls), recaps: Object.assign({}, C.recaps), info: Object.assign({}, C.info), focusMuted: C.focusMuted}),
+    inCall: () => !!C.cur,
+    // fetch a group's calls, notes and Free/Pro limits again (after Pro is given to or taken from it)
+    refresh: gid => loadGroup(gid || C.pageGid, true).then(draw)};
 })();
 /* ===== module: 98-scrap-art.js ===== */
 /* Studyboard 1.11.0 */

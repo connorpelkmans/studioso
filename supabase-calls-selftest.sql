@@ -262,6 +262,28 @@ select public.sbc_ok((select pro from public.sbc_flags)
   or public.sbc_try('select public.call_set_notes(''' || (select v from public.sbc_ids where k = 'call4') || ''', true)') like '%SB_CALL_NOTES_LIMIT%', 'a free group''s third call with notes this month is refused');
 select public.sbc_ok(public.sbc_try('select public.sbc_group_pro(''99999999-0000-4000-8000-0000000000c9'')') like 'err:42501%', 'the helpers can''t be run directly');
 
+-- What a group's calls get, how long a call lasts, and how far back recaps go (free: 4 hours, 60 days, 5 questions a day)
+select public.sbc_ok((select (x ->> 'max_minutes')::int = case when f.pro then 480 else 240 end and (x ->> 'history_days')::int = case when f.pro then 0 else 60 end
+  and (x ->> 'asks_per_day')::int = case when f.pro then 40 else 5 end from (select public.call_group_info('99999999-0000-4000-8000-0000000000c9') x) y, public.sbc_flags f),
+  'call_group_info: a free group''s calls last 4 hours, show 60 days of recaps and answer 5 questions a day (Pro: 8 hours, all, 40)');
+select set_config('request.jwt.claim.sub', 'cccccccc-0000-4000-8000-0000000000c3', true);
+select public.sbc_ok(public.sbc_try('select public.call_group_info(''99999999-0000-4000-8000-0000000000c9'')') like '%SB_CALL_MEMBER%', '... only for its members');
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+reset role;
+savepoint sbc_long;
+update public.group_calls set started_at = now() - interval '9 hours' where id = (select v from public.sbc_ids where k = 'call4');
+insert into public.call_recaps (call_id, group_id, started_at, recap) values ((select v from public.sbc_ids where k = 'call4'), '99999999-0000-4000-8000-0000000000c9', now() - interval '90 days', '{"summary": "Old."}');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.sbc_ok((select pro from public.sbc_flags) or not exists (select 1 from public.call_recaps where call_id = (select v from public.sbc_ids where k = 'call4')), 'a free group doesn''t see recaps older than 60 days');
+select public.sbc_ok((select pro from public.sbc_flags) or (public.call_group_info('99999999-0000-4000-8000-0000000000c9') ->> 'hidden_recaps')::int = 1, '... and is told how many it keeps for when it goes Pro');
+select public.sbc_ok(not public.call_ping((select v from public.sbc_ids where k = 'call4'), false), 'a call past its group''s longest ends at the next ping');
+select public.sbc_ok((select status = 'ended' and not exists (select 1 from public.call_people p where p.call_id = c.id and p.here) from public.group_calls c where c.id = (select v from public.sbc_ids where k = 'call4')), '... for everyone');
+reset role;
+rollback to savepoint sbc_long;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+
 -- Quiz Together, in Ann's call (call4): Bob joins; Dee is in the group but not in the call; Cat isn't in the group
 reset role;
 insert into public.group_items (id, group_id, user_id, author_name, kind, ref_id, title, data)

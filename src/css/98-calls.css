@@ -226,3 +226,10 @@ body:has(#callBar) .toast{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
 .vcall-btxt{display:flex;flex-direction:column;min-width:0}
 .vcall-btxt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vcall-bshow{color:var(--accent)}
+
+/* Free and Pro groups: one quiet line about what this group's calls get */
+.vcall-plan{margin:10px 0 0;font-size:.82rem;line-height:1.4;color:var(--muted,#6b7280);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.vcall-plan .link-btn{font-size:inherit;font-weight:600}
+.vcall-plan.is-pro{align-items:center}
+.vcall-older{margin:10px 0 0;color:var(--muted,#6b7280)}
+.vcall-older .link-btn{font-weight:600}

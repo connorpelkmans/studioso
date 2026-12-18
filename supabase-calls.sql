@@ -140,7 +140,7 @@ create policy "call consents member read" on public.call_consents for select to 
 drop policy if exists "call segments member read" on public.call_segments;
 create policy "call segments member read" on public.call_segments for select to authenticated using (public.sbg_is_member(group_id));
 drop policy if exists "call recaps member read" on public.call_recaps;
-create policy "call recaps member read" on public.call_recaps for select to authenticated using (public.sbg_is_member(group_id));
+create policy "call recaps member read" on public.call_recaps for select to authenticated using (public.sbg_is_member(group_id));   -- narrowed below (sbc_recap_visible)
 
 revoke all on public.group_calls, public.call_people, public.call_consents, public.call_segments, public.call_recaps from anon, authenticated;
 grant select on public.group_calls, public.call_consents, public.call_segments, public.call_recaps to authenticated;
@@ -148,8 +148,10 @@ grant select on public.group_calls, public.call_consents, public.call_segments, 
 grant select (call_id, group_id, user_id, display_name, here, muted, removed, first_joined_at, joined_at, seen_at, left_at) on public.call_people to authenticated;
 
 -- Helpers
--- Limits follow the group: a Pro group (supabase-plans.sql) holds 25 people and has 20 hours of notes a month;
--- a free group holds 8 and can take notes in 2 calls a month. With the paywall off, everyone gets Pro's.
+-- Limits follow the group: a Pro group (supabase-plans.sql) holds 25 people, has 20 hours of notes a month, calls up to 8 hours,
+-- keeps every recap and asks its calls 40 questions a day. A free group holds 8, takes notes in 2 calls a month, calls up to
+-- 4 hours (then simply starts another), sees the last 60 days of recaps (older ones are kept, for when it goes Pro) and asks
+-- 5 questions a day. Calls themselves are never counted. With the paywall off, everyone gets Pro's.
 create or replace function public.sbc_group_pro(gid uuid) returns boolean
 language plpgsql stable security definer set search_path = public as $$
 declare r boolean := true;
@@ -160,16 +162,38 @@ begin
   return coalesce(r, false);
 end $$;
 
+-- (the first version had fewer columns: a function's columns can't change in place)
+do $$ begin
+  if exists (select 1 from pg_proc where oid = to_regprocedure('public.sbc_limits(uuid)') and pg_get_function_result(oid) not like '%max_minutes%') then
+    drop function public.sbc_limits(uuid);
+  end if;
+end $$;
 create or replace function public.sbc_limits(gid uuid)
-returns table (pro boolean, max_people int, free_note_calls int, note_calls_used int, note_hours int, note_ms_used bigint)
+returns table (pro boolean, max_people int, free_note_calls int, note_calls_used int, note_hours int, note_ms_used bigint,
+  max_minutes int, history_days int, asks_per_day int)
 language plpgsql stable security definer set search_path = public as $$
 declare p boolean := public.sbc_group_pro(gid); m timestamptz := date_trunc('month', now());
 begin
   return query select p, case when p then 25 else 8 end, 2,
     (select count(*)::int from public.group_calls c where c.group_id = gid and c.notes_at >= m),
     20,
-    (select coalesce(sum(s.end_ms - s.start_ms), 0)::bigint from public.call_segments s where s.group_id = gid and s.created_at >= m);
+    (select coalesce(sum(s.end_ms - s.start_ms), 0)::bigint from public.call_segments s where s.group_id = gid and s.created_at >= m),
+    case when p then 480 else 240 end,
+    case when p then 0 else 60 end,   -- 0: every recap
+    case when p then 40 else 5 end;
 end $$;
+-- A call past its group's longest is over (a phone forgotten in a call doesn't keep it going all night)
+create or replace function public.sbc_overtime(c public.group_calls) returns boolean
+language sql stable security definer set search_path = public as $$
+  select c.status = 'live' and c.started_at < now() - make_interval(mins => (select l.max_minutes from public.sbc_limits(c.group_id) l))
+$$;
+-- Can this group's members see a recap from then? (a free group sees the last 60 days; the rest waits for Pro)
+create or replace function public.sbc_recap_visible(gid uuid, started timestamptz) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select l.history_days = 0 or started > now() - make_interval(days => l.history_days) from public.sbc_limits(gid) l), true)
+$$;
+drop policy if exists "call recaps member read" on public.call_recaps;
+create policy "call recaps member read" on public.call_recaps for select to authenticated using (public.sbg_is_member(group_id) and public.sbc_recap_visible(group_id, started_at));
 
 -- suspended from groups, or banned from this one
 create or replace function public.sbc_shut_out(gid uuid, uid uuid) returns boolean
@@ -192,6 +216,9 @@ begin
   update public.call_people p set here = false, left_at = coalesce(p.left_at, now()), sfu_session = null
     where p.here and (not exists (select 1 from public.group_members m where m.group_id = p.group_id and m.user_id = p.user_id)
       or public.sbc_shut_out(p.group_id, p.user_id));
+  -- past the group's longest call: over, everyone out (they can start a new one)
+  update public.call_people p set here = false, left_at = coalesce(p.left_at, now()), sfu_session = null
+    from public.group_calls c where c.id = p.call_id and p.here and public.sbc_overtime(c);
   with gone as (
     update public.group_calls c set status = 'ended', ended_at = coalesce((select max(p.seen_at) from public.call_people p where p.call_id = c.id), now())
     where c.status = 'live' and not exists (select 1 from public.call_people p where p.call_id = c.id and p.here)
@@ -219,6 +246,11 @@ begin
   perform public.call_cleanup();
   perform 1 from public.study_groups where id = p_group for update;
   select * into c from public.group_calls where group_id = p_group and status = 'live';
+  if found and public.sbc_overtime(c) then
+    update public.call_people set here = false, left_at = coalesce(left_at, now()), sfu_session = null where call_id = c.id and here;
+    update public.group_calls set status = 'ended', ended_at = now() where id = c.id;
+    found := false;
+  end if;
   if found then return public.call_join(c.id); end if;
   if not public.sbr_rate_ok('call-start', 20, 3600) then
     raise exception 'SB_CALL_RATE: That''s a lot of calls started this hour. Try again a bit later.' using errcode = 'P0001';
@@ -238,6 +270,7 @@ begin
   if not found or not public.sbg_is_member(c.group_id) then raise exception 'SB_CALL_MEMBER: That call isn''t in one of your groups.' using errcode = '42501'; end if;
   if public.sbc_shut_out(c.group_id, me) then raise exception 'SB_CALL_BLOCKED: You can''t join calls in this group.' using errcode = '42501'; end if;
   if c.status <> 'live' then raise exception 'SB_CALL_OVER: That call has ended.' using errcode = 'P0001'; end if;
+  if public.sbc_overtime(c) then raise exception 'SB_CALL_OVER: That call reached its time limit. Start a new one.' using errcode = 'P0001'; end if;
   select * into p from public.call_people where call_id = p_call and user_id = me;
   if found and p.removed then raise exception 'SB_CALL_REMOVED: You were removed from this call.' using errcode = '42501'; end if;
   if not (found and p.here) then
@@ -260,6 +293,11 @@ declare me uuid := auth.uid(); c public.group_calls;
 begin
   select * into c from public.group_calls where id = p_call;
   if not found or c.status <> 'live' then return false; end if;
+  if public.sbc_overtime(c) then
+    update public.call_people set here = false, left_at = coalesce(left_at, now()), sfu_session = null where call_id = p_call and here;
+    update public.group_calls set status = 'ended', ended_at = now() where id = p_call and status = 'live';
+    return false;
+  end if;
   -- no longer in the group (or shut out of it): out of the call, not kept in it by pinging
   if not public.sbg_is_member(c.group_id) or public.sbc_shut_out(c.group_id, me) then
     update public.call_people set here = false, left_at = coalesce(left_at, now()), sfu_session = null where call_id = p_call and user_id = me and here;
@@ -666,11 +704,11 @@ end $$;
 -- asked too many questions today (Pro groups 40 a day, others 10). Counts the question.
 create or replace function public.call_ask_input(p_group uuid, p_user uuid) returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
-declare lim int; n int;
+declare lim int; n int; hd int;
 begin
   if not exists (select 1 from public.group_members m where m.group_id = p_group and m.user_id = p_user) then return null; end if;
   if public.sbc_shut_out(p_group, p_user) then return jsonb_build_object('error', 'blocked'); end if;
-  lim := case when public.sbc_group_pro(p_group) then 40 else 10 end;
+  select l.asks_per_day, l.history_days into lim, hd from public.sbc_limits(p_group) l;
   insert into public.call_asks (user_id, day, n) values (p_user, current_date, 1)
     on conflict (user_id, day) do update set n = public.call_asks.n + 1 returning call_asks.n into n;
   if n > lim then return jsonb_build_object('error', 'limit', 'limit', lim); end if;
@@ -682,11 +720,30 @@ begin
         'lines', coalesce((select jsonb_agg(jsonb_build_object('name', s.speaker_name, 'start', s.start_ms, 'text', s.text) order by s.start_ms, s.id)
                   from public.call_segments s where s.call_id = c.id), '[]'::jsonb)) x
       from public.group_calls c
-      where c.group_id = p_group and (exists (select 1 from public.call_recaps r where r.call_id = c.id) or exists (select 1 from public.call_segments s where s.call_id = c.id))
+      where c.group_id = p_group and (hd = 0 or c.started_at > now() - make_interval(days => hd)) and (exists (select 1 from public.call_recaps r where r.call_id = c.id) or exists (select 1 from public.call_segments s where s.call_id = c.id))
       order by c.started_at desc limit 40) y), '[]'::jsonb));
 end $$;
 
+-- What the group's calls get (free or Pro), for the app: its limits, how much of the month's notes is used, and how many older
+-- recaps a free group keeps for when it goes Pro
+create or replace function public.call_group_info(p_group uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare l record; hidden int := 0;
+begin
+  if not public.sbg_is_member(p_group) then raise exception 'SB_CALL_MEMBER: That isn''t one of your groups.' using errcode = '42501'; end if;
+  select * into l from public.sbc_limits(p_group);
+  if l.history_days > 0 then
+    select count(*)::int into hidden from public.call_recaps r where r.group_id = p_group and r.started_at <= now() - make_interval(days => l.history_days);
+  end if;
+  return to_jsonb(l) || jsonb_build_object('hidden_recaps', hidden);
+end $$;
+
 -- Grants
+revoke all on function public.sbc_overtime(public.group_calls), public.call_group_info(uuid) from public, anon, authenticated;
+grant execute on function public.call_group_info(uuid) to authenticated;
+-- used by the recaps' read rule, so a signed-in member's query can call it
+revoke all on function public.sbc_recap_visible(uuid, timestamptz) from public, anon;
+grant execute on function public.sbc_recap_visible(uuid, timestamptz) to authenticated;
 revoke all on function public.sbc_group_pro(uuid), public.sbc_limits(uuid), public.sbc_shut_out(uuid, uuid), public.call_cleanup(), public.sbc_row(public.group_calls),
   public.call_start(uuid), public.call_join(uuid), public.call_ping(uuid, boolean), public.call_leave(uuid), public.sbc_can_host(public.group_calls),
   public.call_end(uuid), public.call_remove(uuid, uuid), public.call_set_notes(uuid, boolean), public.call_consent(uuid, boolean),
