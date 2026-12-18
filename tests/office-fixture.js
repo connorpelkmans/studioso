@@ -79,7 +79,8 @@ const P_NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xm
 const sp = (id, name, ph, xfrm, body, fill) => `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvSpPr/><p:nvPr>${ph || ""}</p:nvPr></p:nvSpPr><p:spPr>${xfrm || ""}${fill || ""}</p:spPr>${body ? `<p:txBody><a:bodyPr/><a:lstStyle/>${body}</p:txBody>` : ""}</p:sp>`;
 const xf = (x, y, w, h) => `<a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm>`;
 const tree = inner => `<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${inner}</p:spTree></p:cSld>`;
-function pptx(){
+// more: {slide, rels} adds a third slide (pptxLook)
+function pptx(more){
   const theme = `<?xml version="1.0"?><a:theme ${P_NS} name="T"><a:themeElements><a:clrScheme name="c"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="44546A"/></a:dk2><a:lt2><a:srgbClr val="E7E6E6"/></a:lt2><a:accent1><a:srgbClr val="4472C4"/></a:accent1><a:accent2><a:srgbClr val="ED7D31"/></a:accent2><a:accent3><a:srgbClr val="A5A5A5"/></a:accent3><a:accent4><a:srgbClr val="FFC000"/></a:accent4><a:accent5><a:srgbClr val="5B9BD5"/></a:accent5><a:accent6><a:srgbClr val="70AD47"/></a:accent6><a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme><a:fontScheme name="f"><a:majorFont><a:latin typeface="Calibri Light"/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>`;
   const master = `<?xml version="1.0"?><p:sldMaster ${P_NS}>${tree(sp(2, "Title", '<p:ph type="title"/>', xf(838200, 365125, 10515600, 1325563), '<a:p><a:r><a:t>Master title</a:t></a:r></a:p>') + sp(3, "Logo bar", "", xf(0, 6400800, 12192000, 457200), "", '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val="accent2"/></a:solidFill>'))}<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:txStyles><p:titleStyle><a:lvl1pPr algn="ctr"><a:defRPr sz="4400"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mj-lt"/></a:defRPr></a:lvl1pPr></p:titleStyle><p:bodyStyle><a:lvl1pPr marL="228600" indent="-228600"><a:buFont typeface="Arial"/><a:buChar char="•"/><a:defRPr sz="2800"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill></a:defRPr></a:lvl1pPr></p:bodyStyle><p:otherStyle/></p:txStyles></p:sldMaster>`;
   const layout = `<?xml version="1.0"?><p:sldLayout ${P_NS}>${tree(sp(2, "Title 1", '<p:ph type="title"/>', xf(838200, 365125, 10515600, 1325563), "") + sp(3, "Body", '<p:ph idx="1"/>', xf(838200, 1825625, 10515600, 4351338), ""))}</p:sldLayout>`;
@@ -94,13 +95,13 @@ function pptx(){
   const tbl = `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="30" name="Table"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="952500" y="4762500"/><a:ext cx="3810000" cy="740000"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1" bandRow="1"/><a:tblGrid><a:gridCol w="1905000"/><a:gridCol w="1905000"/></a:tblGrid><a:tr h="370000"><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:t>Organelle</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:t>Role</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc></a:tr><a:tr h="370000"><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:t>Nucleus</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:t>DNA</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc></a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
   const slide2 = `<?xml version="1.0"?><p:sld ${P_NS}>${tree(sp(2, "Title", '<p:ph type="title"/>', "", '<a:p><a:r><a:t>Second slide</a:t></a:r></a:p>') + grp + pic + tbl)}</p:sld>`;
   const notes = `<?xml version="1.0"?><p:notes ${P_NS}>${tree(sp(2, "Notes", '<p:ph type="body" idx="1"/>', "", '<a:p><a:r><a:t>Remember the powerhouse joke</a:t></a:r></a:p>'))}</p:notes>`;
-  const pres = `<?xml version="1.0"?><p:presentation ${P_NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst><p:sldId id="256" r:id="rId3"/><p:sldId id="257" r:id="rId2"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/></p:presentation>`;
-  return zip({
+  const pres = `<?xml version="1.0"?><p:presentation ${P_NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst><p:sldId id="256" r:id="rId3"/><p:sldId id="257" r:id="rId2"/>${more ? '<p:sldId id="258" r:id="rId4"/>' : ""}</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/></p:presentation>`;
+  return zip(Object.assign(more ? {"ppt/slides/slide3.xml": more.slide, "ppt/slides/_rels/slide3.xml.rels": rels([["rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"]].concat(more.rels || []))} : {}, {
     "[Content_Types].xml": CT,
     "_rels/.rels": rels([["rId1", "officeDocument", "ppt/presentation.xml"]]),
     "ppt/presentation.xml": pres,
     // slide order comes from sldIdLst: slide2.xml is shown first
-    "ppt/_rels/presentation.xml.rels": rels([["rId1", "slideMaster", "slideMasters/slideMaster1.xml"], ["rId3", "slide", "slides/slide2.xml"], ["rId2", "slide", "slides/slide1.xml"]]),
+    "ppt/_rels/presentation.xml.rels": rels([["rId1", "slideMaster", "slideMasters/slideMaster1.xml"], ["rId3", "slide", "slides/slide2.xml"], ["rId2", "slide", "slides/slide1.xml"]].concat(more ? [["rId4", "slide", "slides/slide3.xml"]] : [])),
     "ppt/slides/slide2.xml": slide1, "ppt/slides/slide1.xml": slide2,
     "ppt/slides/_rels/slide2.xml.rels": rels([["rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"], ["rId9", "notesSlide", "../notesSlides/notesSlide1.xml"]]),
     "ppt/slides/_rels/slide1.xml.rels": rels([["rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"], ["rId2", "image", "../media/image1.png"]]),
@@ -108,7 +109,24 @@ function pptx(){
     "ppt/slideLayouts/slideLayout1.xml": layout, "ppt/slideLayouts/_rels/slideLayout1.xml.rels": rels([["rId1", "slideMaster", "../slideMasters/slideMaster1.xml"]]),
     "ppt/slideMasters/slideMaster1.xml": master, "ppt/slideMasters/_rels/slideMaster1.xml.rels": rels([["rId1", "theme", "../theme/theme1.xml"]]),
     "ppt/theme/theme1.xml": theme, "ppt/media/image1.png": PNG,
-  });
+  }));
+}
+// A deck whose third slide uses what designed templates use: a dark slide in a light deck (overrideClrMapping), a shape filled
+// with the slide's background (useBgFill), a freeform (custGeom), an arrow callout with adjust values, a recoloured and tiled
+// picture fill (duotone, tile), SmartArt-style words in their own box (txXfrm) and text PowerPoint shrinks to fit (normAutofit)
+function pptxLook(){
+  const raw = (id, name, attrs, spPr, tx, after) => `<p:sp${attrs || ""}><p:nvSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${spPr}</p:spPr>${tx || ""}${after || ""}</p:sp>`;
+  const acc = '<p:style><a:lnRef idx="0"><a:schemeClr val="accent1"/></a:lnRef><a:fillRef idx="1"><a:schemeClr val="accent1"/></a:fillRef><a:effectRef idx="0"><a:schemeClr val="accent1"/></a:effectRef><a:fontRef idx="minor"><a:schemeClr val="lt1"/></a:fontRef></p:style>';
+  const long = "Photosynthesis turns light into sugar in the chloroplast. ".repeat(2);
+  const slide = `<?xml version="1.0"?><p:sld ${P_NS}><p:cSld><p:bg><p:bgPr><a:solidFill><a:schemeClr val="bg1"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>`
+    + raw(40, "Panel", ' useBgFill="1"', xf(0, 0, 952500, 952500) + '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>', acc)
+    + raw(41, "Freeform", "", xf(952500, 0, 952500, 952500) + '<a:custGeom><a:avLst/><a:gdLst/><a:pathLst><a:path w="100" h="200"><a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="100" y="0"/></a:lnTo><a:cubicBezTo><a:pt x="100" y="100"/><a:pt x="50" y="200"/><a:pt x="50" y="200"/></a:cubicBezTo><a:close/></a:path></a:pathLst></a:custGeom><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:ln><a:noFill/></a:ln>')
+    + raw(42, "Callout", "", `<a:xfrm rot="10800000"><a:off x="1905000" y="0"/><a:ext cx="1905000" cy="952500"/></a:xfrm>` + '<a:prstGeom prst="upArrowCallout"><a:avLst><a:gd name="adj1" fmla="val 5000"/><a:gd name="adj2" fmla="val 10000"/><a:gd name="adj3" fmla="val 15000"/><a:gd name="adj4" fmla="val 64977"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="00B050"/></a:solidFill>',
+        '<p:txBody><a:bodyPr anchor="ctr"><a:noAutofit/></a:bodyPr><a:lstStyle/><a:p><a:r><a:rPr sz="1200"/><a:t>Describe</a:t></a:r></a:p></p:txBody>', '<p:txXfrm rot="-10800000"><a:off x="1905000" y="0"/><a:ext cx="1905000" cy="619125"/></p:txXfrm>')
+    + raw(43, "Tiled", "", xf(3810000, 0, 952500, 952500) + '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:blipFill><a:blip r:embed="rId2"><a:duotone><a:srgbClr val="002060"/><a:prstClr val="white"/></a:duotone></a:blip><a:srcRect/><a:tile tx="0" ty="0" sx="2000000" sy="2000000" flip="none" algn="tl"/></a:blipFill>')
+    + raw(44, "Fit", "", xf(952500, 1905000, 3810000, 952500), `<p:txBody><a:bodyPr><a:normAutofit/></a:bodyPr><a:lstStyle/><a:p><a:r><a:rPr sz="2800"/><a:t>${long}</a:t></a:r></a:p></p:txBody>`)
+    + `</p:spTree></p:cSld><p:clrMapOvr><a:overrideClrMapping bg1="dk1" tx1="lt1" bg2="dk2" tx2="lt2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/></p:clrMapOvr></p:sld>`;
+  return pptx({slide, rels: [["rId2", "image", "../media/image1.png"]]});
 }
 
 function xlsx(){
@@ -132,4 +150,4 @@ function xlsx(){
 
 const csv = () => Buffer.from('﻿Name;Score;Note\r\n"Smith; Ann";91.5;"said ""hi"""\r\nLee;78;<b>bold?</b>\r\n', "utf8");
 
-module.exports = {zip, docx, pptx, xlsx, csv, PNG};
+module.exports = {zip, docx, pptx, pptxLook, xlsx, csv, PNG};

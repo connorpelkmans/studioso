@@ -26,6 +26,12 @@
 .ofc-page .ofc-hd2{font-size:17.33px;font-weight:700;padding-top:8px}
 .ofc-page :is(.ofc-hd3,.ofc-hd4,.ofc-hd5,.ofc-hd6){font-weight:700;padding-top:6px}
 /* PowerPoint */
+/* Stand-ins for Office theme fonts a device may not have (Tw Cen MT is on Windows with Office, not on iPads or Chromebooks):
+   Arial drawn a little smaller, so each line holds about the words it holds in PowerPoint */
+@font-face{font-family:'ofc-twcen';src:local('Arial'),local('ArialMT'),local('Liberation Sans'),local('Arimo'),local('Helvetica');size-adjust:88%}
+@font-face{font-family:'ofc-twcen';font-weight:700;src:local('Arial Bold'),local('Arial-BoldMT'),local('Liberation Sans Bold'),local('LiberationSans-Bold'),local('Arimo Bold'),local('Helvetica Bold');size-adjust:88%}
+@font-face{font-family:'ofc-twcen-cd';src:local('Arial'),local('ArialMT'),local('Liberation Sans'),local('Arimo'),local('Helvetica');size-adjust:74%}
+@font-face{font-family:'ofc-twcen-cd';font-weight:700;src:local('Arial Bold'),local('Arial-BoldMT'),local('Liberation Sans Bold'),local('LiberationSans-Bold'),local('Arimo Bold'),local('Helvetica Bold');size-adjust:74%}
 .ofc-pptx .ofc-sp{position:absolute;transform-origin:50% 50%}
 .ofc-pptx .ofc-clip{overflow:hidden}
 .ofc-pptx .ofc-geo{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden}

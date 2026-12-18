@@ -3491,7 +3491,10 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const COLORS = [["yellow", "Yellow", "#FFD84D"], ["green", "Green", "#7DDB8A"], ["blue", "Blue", "#7CC4FF"], ["pink", "Pink", "#FF9EC4"]];
   const colorHex = c => (COLORS.find(x => x[0] === c) || COLORS[0])[2];
   // underlines and strike-throughs have their own colours; sticky notes are yellow
-  const MARKS = {u: ["Underline", "#2457C5"], s: ["Strike-Through", "#C0262D"], n: ["Comment", "#E8B92E"]};
+  const MARKS = {u: ["Underline", "#2457C5"], s: ["Strike-Through", "#C0262D"], n: ["Comment", "#E8B92E"], b: ["Text", "#5B6472"], p: ["Picture", "#5B6472"]};
+  // Text typed on a page (m "b"): where its top left corner is and how wide it is, as parts of the page; its words are in cm
+  const BOX_COLS = [["k", "Black", "#111111"], ["b", "Blue", "#1F3A93"], ["r", "Red", "#C0262D"], ["g", "Green", "#1D7A3A"]];
+  const boxHex = h => /^#[0-9a-f]{6}$/i.test(h.c || "") ? h.c : (BOX_COLS.find(x => x[0] === h.c) || BOX_COLS[0])[2];
   const markHex = h => h.m && MARKS[h.m] ? MARKS[h.m][1] : colorHex(h.c);
   const NOTE_ICO = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4" fill="#FFD84D" stroke="#9A7A10" stroke-width="1.4"/><path d="M7 9h10M7 13h10M7 17h6" stroke="#7A5F00" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const MAX_HL = 400;
@@ -3587,7 +3590,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         <span class="pdr-nav"><button type="button" class="icon-btn" data-act="pdr-go" data-id="-1" aria-label="Previous page">${ico('<path d="M15 6l-6 6 6 6"/>')}</button>
           <label class="pdr-pg"><span class="sr">Page</span><input type="text" inputmode="numeric" id="pdrPg" value="${R.cur}" aria-label="Page"></label><span class="mini" id="pdrOf">of …</span>
           <button type="button" class="icon-btn" data-act="pdr-go" data-id="1" aria-label="Next page">${ico('<path d="M9 6l6 6-6 6"/>')}</button></span>
-        <span class="pdr-zoom" role="group" aria-label="Zoom"><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="-1" aria-label="Zoom out" title="Zoom Out (-)">${ico('<path d="M5 12h14"/>')}</button><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="1" aria-label="Zoom in" title="Zoom In (+)">${ico('<path d="M12 5v14M5 12h14"/>')}</button><button type="button" class="btn small pdr-fit" data-act="pdr-fit" id="pdrFit" aria-pressed="${R.fitMode === "page"}" title="Fit the whole page on screen">Fit<span class="pdr-fit-p"> Page</span></button></span>
+        <span class="pdr-zoom" role="group" aria-label="Zoom"><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="-1" aria-label="Zoom out" title="Zoom Out (-)">${ico(deck ? '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6"/>' : '<path d="M5 12h14"/>')}</button>${deck ? `<button type="button" class="btn small pdr-zpct" data-act="pdr-zoom" data-id="0" id="pdrZp" aria-label="Zoom: 100%. Show the whole slide" title="Show the whole slide">100%</button>` : ""}<button type="button" class="icon-btn" data-act="pdr-zoom" data-id="1" aria-label="Zoom in" title="Zoom In (+)">${ico(deck ? '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6M10.5 7.5v6"/>' : '<path d="M12 5v14M5 12h14"/>')}</button><button type="button" class="btn small pdr-fit" data-act="pdr-fit" id="pdrFit" aria-pressed="${R.fitMode === "page"}" title="Fit the whole page on screen">Fit<span class="pdr-fit-p"> Page</span></button></span>
         <span class="spacer"></span>
         ${deck ? `<span class="pdr-bar-deckv">${deckViewBtns()}</span>` : ""}${PDE ? `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/>')}Read</button>${!free || edit ? PDE.readerBtn(lite, freeNote) : ""}</span>` : ""}
         <span class="spacer"></span>
@@ -3736,21 +3739,28 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   // Edit Text and the rest). Each tool turns the others off: the pen (SBINK), text selection (highlight), comments, or Edit PDF's
   // Add Text, Shapes, Equation and Picture (SBPDE, kept on the file and drawn again on reopen). Their options show in the row under it
   const ANNO = [
-    ["sel", "Highlight Text|Highlight", '<path d="M4 20h16"/><path d="M14.5 4.5l5 5L10 19H5v-5z"/>', "Select words on the slide to highlight them"],
+    ["sel", "Highlight", '<path d="M4 20h16"/><path d="M14.5 4.5l5 5L10 19H5v-5z"/>', "Highlight words, or draw a highlight anywhere"],
     ["pen", "Pen", '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>', "Write or draw on the slide"],
     ["hl", "Highlighter|Marker", '<path d="M9 15l-4 4h6l2-2"/><path d="M9 15l8-8 3 3-8 8z"/>', "Draw a highlight anywhere"],
     ["erase", "Eraser", '<path d="M8 20h12"/><path d="M4 15l9-9 6 6-7 7H8z"/>', "Rub out pen and highlighter strokes"],
-    ["cm", "Comment", '<path d="M5 5h14v10H10l-5 4z"/>', "Put a comment anywhere on the slide"],
+    ["tx", "Text", '<path d="M5 6h14M12 6v13"/>', "Type anywhere on the slide"],
+    ["ph", "Picture|Photo", '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>', "Add a photo, like the whiteboard. It sits on top of the slide: nothing under it is removed"],
     ["add", "Text", '<path d="M5 6h14M12 6v13"/>', "Type anywhere on the slide"],
     ["mark", "Shapes", '<path d="M4 12l4 4 8-9"/><rect x="14" y="13" width="7" height="7" rx="1"/>', "Ticks, crosses, boxes and arrows"],
     ["eq", "Equation|Math", '<path d="M18 5H7l5 7-5 7h11"/>', "Write maths: fractions, powers, roots, symbols"],
     ["pic", "Picture|Photo", '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>', "Add a photo, like the whiteboard"]
   ];
   const ANNO_INK = ["pen", "hl", "erase"], ANNO_PDE = ["add", "mark", "eq", "pic"];
+  const inkOk = () => !!window.SBINK && SBINK.available() && (!R.free || R.slides);
+  // Highlight is one tool with two ways to do it (the row above it): Select Text (sel) and Draw (hl, the pen's highlighter).
+  // Text: on a PDF it's Edit PDF's Add Text (add, written into the file on Download); on PowerPoint slides it's a text box kept
+  // with the highlights (tx)
   function annoList(){
     const f = R && state.files[R.fid], pdf = !!(f && !isOffice(f));
-    return ANNO.filter(([k]) => ANNO_INK.includes(k) ? !!window.SBINK && SBINK.available() && (!R.free || R.slides) : ANNO_PDE.includes(k) ? pdf && !!window.SBPDE && (!R.free || !!(SBPDE.freeEdit && SBPDE.freeEdit(R.fid))) : k === "cm" ? !R.free : true);
+    const pde = pdf && !!window.SBPDE && (!R.free || !!(SBPDE.freeEdit && SBPDE.freeEdit(R.fid)));
+    return ANNO.filter(([k]) => k === "hl" ? false : ANNO_INK.includes(k) ? inkOk() : ANNO_PDE.includes(k) ? pde : (k === "tx" || k === "ph") ? !pde : true);
   }
+  const hiModes = cur => inkOk() ? `<span class="pdr-seg" role="group" aria-label="How to highlight">${[["sel", "Select Text", "Select words on the slide to highlight them"], ["hl", "Draw", "Draw a highlight anywhere"]].map(([k, name, tip]) => `<button type="button" data-act="pdr-anno" data-id="${k}" aria-pressed="${cur === k}" title="${tip}">${name}</button>`).join("")}</span>` : "";
   // Previews and Full Screen: in the top bar, or at the end of the tool row on a phone held upright
   const deckViewBtns = () => { const noPrev = deckPref("noprev"); return `<span class="pdr-at-sp"></span><span class="pdr-deckv"><button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="prev" aria-pressed="${!noPrev}" aria-label="Slide previews" title="Show or hide the slide previews">${ico('<rect x="3" y="4" width="18" height="10" rx="1.5"/><path d="M4 19h3M10.5 19h3M17 19h3"/>')}<span>Previews</span></button>
       <button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="full" aria-pressed="false" aria-label="Full screen" title="Make the slide as big as the screen">${ico('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>')}<span>Full Screen</span></button></span>`; };
@@ -3762,21 +3772,27 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function annoCur(){
     if (window.SBPDE && SBPDE.active()) return R.annoT && ANNO_PDE.includes(R.annoT) ? R.annoT : "add";
     const ink = $("#inkModeBtn"); if (ink && ink.getAttribute("aria-pressed") === "true") return ANNO_INK.includes(R.annoT) ? R.annoT : "pen";
-    return R.noting ? "cm" : "sel";
+    return R.boxing ? "tx" : R.noting ? "cm" : "sel";
   }
   function annoSync(){
     if (!R || !R.deck) return;
     const cur = annoCur();
-    dlg.querySelectorAll('#pdrAnno [data-act="pdr-anno"]').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === cur)));
+    dlg.querySelectorAll('#pdrAnno [data-act="pdr-anno"]').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === cur || (b.dataset.id === "sel" && cur === "hl"))));
     const sub = $("#pdrAnnoSub"); if (!sub) return;
-    sub.innerHTML = cur === "sel" ? `<span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span><span class="mini">Select words on the slide to highlight, underline or comment on them.</span>`
+    sub.innerHTML = cur === "sel" ? `${hiModes(cur)}<span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span><span class="mini">Select words on the slide to highlight them. Tap a highlight to change it or comment on it.</span>`
+      : cur === "tx" ? `<span class="pdr-cols" role="group" aria-label="Text color">${BOX_COLS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-box-col" data-id="${k}" style="--h:${hex}" aria-label="${name}" title="${name}" aria-pressed="${(R.boxCol || "k") === k}"></button>`).join("")}<label class="pdr-anycol${/^#/.test(R.boxCol || "") ? " on" : ""}" title="Any color"><span class="sr">Any color</span><input type="color" id="pdrBoxAny" value="${esc(boxHex({c: R.boxCol || "k"}))}"></label></span><span class="mini">Tap the slide and type. Drag a text box to move it; clear its words to remove it.</span>`
       : cur === "cm" ? `<span class="mini">Tap the slide where the comment goes.</span>` : "";
     sub.hidden = !sub.innerHTML;
   }
   function annoGo(id, el){
     const ink = on => { const b = $("#inkModeBtn"), is = b && b.getAttribute("aria-pressed") === "true"; if (window.SBINK && is !== on) SBINK.mode(on); };
     const pdeOff = () => { if (window.SBPDE && SBPDE.active()) SBPDE.setOn(false); R.mode = "read"; const sh = dlg.querySelector(".pdr-sheet"); if (sh) sh.dataset.mode = "read"; };
-    hidePop();
+    hidePop(); boxDone();
+    if (id === "ph") { picPick(); return; }   // not a tool that stays on: it asks for the photo and puts it on this slide
+    // Highlight opens the way it was last used
+    if (id === "sel" && el && el.closest("#pdrAnno") && deckPref("hidraw") && inkOk()) id = "hl";
+    if (id === "sel" || id === "hl") deckPref("hidraw", id === "hl");
+    setBoxing(id === "tx");
     if (ANNO_INK.includes(id)) { pdeOff(); setNoting(false); R.annoT = id; ink(true); fire("act", "ink-tool", el, id); }
     else if (ANNO_PDE.includes(id)) {
       setNoting(false); ink(false);
@@ -3810,6 +3826,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function annoInit(){
     if (!R || !R.deck) return;
     annoPlace();
+    if (window.SBINK) SBINK.barLead = () => R && R.deck && annoCur() === "hl" ? hiModes("hl") : "";
     const my = R, mo = new MutationObserver(() => { if (R === my) annoSync(); else mo.disconnect(); });
     ["#inkModeBtn", "#pdeBtn"].forEach(q => { const b = $(q); if (b) mo.observe(b, {attributes: true, attributeFilter: ["aria-pressed"]}); });
     R.annoMo = mo; annoSync();
@@ -3957,7 +3974,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       pg.el.querySelectorAll(".pdr-tv-body span[data-i]").forEach(sp => {
         // (a line-break hyphen is kept in the words, so every letter still lines up with the page, but isn't shown)
         const it = items[Number(sp.dataset.i)], L = it.s.length, V = L - (it.hy ? 1 : 0), mark = new Array(L).fill(null);
-        hs.forEach(h => { if (h.m === "n") return; (h.r || []).forEach(r => {
+        hs.forEach(h => { if (h.m === "n" || h.m === "b" || h.m === "p") return; (h.r || []).forEach(r => {
           const ov = Math.min(r[1] + r[3], it.y + it.h) - Math.max(r[1], it.y); if (ov < it.h * 0.4) return;
           for (let c = 0; c < L; c++) { const mid = it.x + it.w * (c + 0.5) / L; if (mid >= r[0] && mid <= r[0] + r[2]) mark[c] = h; }
         }); });
@@ -4055,10 +4072,114 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (R.tv) { tvPaint(n); return; }
     const list = mine(), pages = n ? [R.pages[n - 1]] : R.pages;
     pages.forEach(pg => { if (!pg) return; const L = pg.el.querySelector(".pdr-hl"); if (!L) return;
-      L.innerHTML = list.filter(h => h.p === pg.n).map(h => h.m === "n"
+      const fs = Math.max(6, (pg.el.clientHeight || parseFloat(pg.el.style.height) || 540) * BOX_FS);
+      L.innerHTML = list.filter(h => h.p === pg.n && (h.m !== "b" || R.boxing || String(h.cm || "").trim())).map(h => h.m === "p" ? picHtml(h) : h.m === "b"
+        ? `<div class="pdr-box" data-h="${esc(h.id)}" style="left:${(h.r[0][0] * 100).toFixed(3)}%;top:${(h.r[0][1] * 100).toFixed(3)}%;max-width:${(Math.max(0.05, Math.min(1 - h.r[0][0], h.r[0][2] || 1)) * 100).toFixed(3)}%;font-size:${fs.toFixed(2)}px;color:${boxHex(h)}">${esc(h.cm || "")}</div>`
+        : h.m === "n"
         ? `<b class="pdr-note" data-h="${esc(h.id)}" style="left:${(h.r[0][0] * 100).toFixed(3)}%;top:${(h.r[0][1] * 100).toFixed(3)}%" title="${esc(h.cm || "Comment")}">${NOTE_ICO}</b>`
         : h.r.map((r, k) => `<i data-h="${esc(h.id)}" class="${h.m ? "m-" + h.m : ""}" style="left:${(r[0] * 100).toFixed(3)}%;top:${(r[1] * 100).toFixed(3)}%;width:${(r[2] * 100).toFixed(3)}%;height:${(r[3] * 100).toFixed(3)}%;--h:${markHex(h)}">${h.cm && k === h.r.length - 1 ? `<b class="pdr-cm" aria-hidden="true"></b>` : ""}</i>`).join("")).join(""); });
   }
+  /* Text boxes: typed on the page with the Text tool (Write on Slides), kept with the highlights. Tap one to type in it again,
+     drag it to move it, clear its words to remove it. The letters are a set part of the page's height, so they grow with the zoom */
+  const BOX_FS = 0.03;
+  function setBoxing(on){ if (!R) return; if (R.boxing && !on) boxTidy(); R.boxing = !!on; const box = $("#pdrPages"); if (box) box.classList.toggle("pdr-boxing", !!on); }
+  function boxEdit(id){
+    const el = dlg.querySelector(`.pdr-box[data-h="${CSS.escape(id)}"]`); if (!el || el.isContentEditable) return;
+    hidePop();
+    try { el.contentEditable = "plaintext-only"; } catch (e) { el.contentEditable = "true"; }
+    if (el.contentEditable !== "plaintext-only") el.contentEditable = "true";
+    el.classList.add("editing"); el.spellcheck = true;
+    el.focus({preventScroll: true});
+    try { const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } catch (e) {}
+  }
+  // what was typed is kept when the box is left (a box with no words goes)
+  function boxSave(el, keepEmpty){
+    if (!R || !el || !el.classList.contains("editing")) return;
+    R.boxLeft = Date.now(); R.boxLast = el.dataset.h;
+    el.classList.remove("editing"); el.removeAttribute("contenteditable");
+    const id = el.dataset.h, h = mine().find(x => x.id === id); if (!h) return;
+    const text = String(el.innerText || "").replace(/\u00a0/g, " ").replace(/\r/g, "").replace(/\n+$/, "").slice(0, 2000);
+    if (keepEmpty && !text.trim()) return;   // picking its colour before typing: the box waits
+    if (text === (h.cm || "")) { if (!text.trim()) { saveHl(mine().filter(x => x.id !== id)); paint(h.p); counts(); if (R.side) side(); } return; }
+    const before = mine();
+    if (!text.trim()) { saveHl(before.filter(x => x.id !== id)); if (h.cm) hlDone(before, "Text removed"); }
+    else { saveHl(before.map(x => x.id === id ? Object.assign({}, x, {cm: text}) : x)); if (!h.cm) hlDone(before.filter(x => x.id !== id), "Text added"); }
+    paint(h.p); counts(); if (R.side) side();
+  }
+  // the colour for new text, and for the box being typed in (or the one typed in last, while the colours are being picked)
+  function boxColor(c, live){
+    if (!R) return;
+    R.boxCol = c;
+    const ed = dlg.querySelector(".pdr-box.editing"), id = ed ? ed.dataset.h : Date.now() - (R.boxLeft || 0) < 60000 ? R.boxLast : "", h = id && mine().find(x => x.id === id);
+    if (h) { saveHl(mine().map(x => x.id === h.id ? Object.assign({}, x, {c}) : x)); if (ed) ed.style.color = boxHex({c}); else paint(h.p); }
+    if (!live) { annoSync(); if (h && R.boxing) boxEdit(h.id); }
+  }
+  document.addEventListener("input", e => { if (R && e.target && e.target.id === "pdrBoxAny") { boxColor(e.target.value, true); const l = e.target.closest(".pdr-anycol"); if (l) l.classList.add("on"); dlg.querySelectorAll('[data-act="pdr-box-col"]').forEach(b => b.setAttribute("aria-pressed", "false")); } });
+  function boxDone(){ const el = dlg.querySelector(".pdr-box.editing"); if (el) el.blur(); }
+  function boxNew(pgEl, x, y){
+    if (mine().length >= MAX_HL) { toast(`A file can hold ${MAX_HL} highlights and text boxes.`); return; }
+    x = Math.max(0, Math.min(0.94, x)); y = Math.max(0, Math.min(0.95, y - BOX_FS * 0.7));
+    const h = {id: uid(), a: R.rev, p: Number(pgEl.dataset.p), m: "b", r: [[x, y, Math.min(0.6, 1 - x), BOX_FS * 1.4]], t: "", cm: "", c: R.boxCol || "k", at: Date.now()};
+    saveHl(mine().filter(z => z.m !== "b" || String(z.cm || "").trim()).concat([h])); paint();
+    setTimeout(() => boxEdit(h.id), 0);
+  }
+  document.addEventListener("focusout", e => { const el = e.target && e.target.closest && e.target.closest(".pdr-box.editing"); if (el) boxSave(el, !!(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("#pdrAnnoSub"))); });
+  /* Pictures: a photo put on a slide with the Picture tool (Write on Slides, PowerPoint slides; a PDF uses Edit PDF's Picture).
+     Like a text box it is a mark drawn over the slide, never part of it: whatever is under the photo is still there, and shows
+     again when the photo is moved, resized or removed. The mark keeps where it is; the photo itself is kept on this device */
+  const PICS = new Map();
+  function picUrl(id){
+    if (PICS.has(id)) return PICS.get(id);
+    PICS.set(id, "");
+    idbGet("hlimg:" + id).then(v => { if (!v || !v.bytes) return; PICS.set(id, URL.createObjectURL(new Blob([v.bytes], {type: v.type || "image/jpeg"}))); if (R) paint(); }).catch(() => {});
+    return "";
+  }
+  function picHtml(h){
+    const r = h.r[0], url = picUrl(h.img), on = R.pic === h.id;
+    return `<div class="pdr-pic${on ? " sel" : ""}" data-h="${esc(h.id)}" style="left:${(r[0] * 100).toFixed(3)}%;top:${(r[1] * 100).toFixed(3)}%;width:${(r[2] * 100).toFixed(3)}%;height:${(r[3] * 100).toFixed(3)}%">${url ? `<img src="${esc(url)}" alt="Photo you added" draggable="false">` : `<span class="pdr-pic-none">This photo is kept on the device it was added on.</span>`}${on ? `<button type="button" class="pdr-pic-x" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove photo" title="Remove photo">${CLOSE}</button><span class="pdr-pic-rs" title="Drag to resize"></span>` : ""}</div>`;
+  }
+  function picPick(){
+    if (!R) return;
+    if (mine().length >= MAX_HL) { toast(`A file can hold ${MAX_HL} highlights, text boxes and photos.`); return; }
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.id = "pdrPicIn"; inp.hidden = true;
+    inp.addEventListener("change", () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) picAdd(f); });
+    const old = document.getElementById("pdrPicIn"); if (old) old.remove();
+    dlg.appendChild(inp); inp.click();
+  }
+  async function picAdd(file){
+    if (!R || !file) return;
+    const fid = R.fid, n = R.cur, pg = R.pages[n - 1]; if (!pg) return;
+    let bmp; try { bmp = await createImageBitmap(file); } catch (e) { toast("That picture couldn't be opened. Try a JPEG or PNG."); return; }
+    try {
+      const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), w = Math.max(1, Math.round(bmp.width * k)), hgt = Math.max(1, Math.round(bmp.height * k));
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = hgt; cv.getContext("2d").drawImage(bmp, 0, 0, w, hgt);
+      const type = /png|gif|webp|svg/i.test(file.type || "") ? "image/png" : "image/jpeg";   // a see-through picture stays see-through
+      const blob = await new Promise(res => cv.toBlob(res, type, 0.88)); if (!blob) throw new Error("image");
+      const id = uid(), bytes = new Uint8Array(await blob.arrayBuffer());
+      if (!(await idbSet("hlimg:" + id, {bytes, type, w, h: hgt}))) throw new Error("store");
+      PICS.set(id, URL.createObjectURL(blob));
+      if (!R || R.fid !== fid) return;
+      // half the slide wide at most, in the middle, its own shape
+      const pw = pg.el.clientWidth || 4, ph = pg.el.clientHeight || 3;
+      let fw = Math.min(0.5, Math.max(0.3, w / 1600)), fh = fw * (hgt / w) * (pw / ph);
+      if (fh > 0.6) { fw *= 0.6 / fh; fh = 0.6; }
+      const before = mine(), h = {id: uid(), a: R.rev, p: n, m: "p", r: [[(1 - fw) / 2, (1 - fh) / 2, fw, fh]], t: "", cm: "", c: "k", img: id, at: Date.now()};
+      saveHl(before.concat([h])); R.pic = h.id; paint(n); counts(); if (R.side) side();
+      hlDone(before, "Picture added");
+    } catch (e) { toast("That picture couldn't be added. This device may be out of storage."); }
+    finally { try { bmp.close(); } catch (e) {} }
+  }
+  // boxes left with no words (a colour picked, then nothing typed) go
+  function boxTidy(){ if (!R) return; const all = mine(), keep = all.filter(h => h.m !== "b" || String(h.cm || "").trim()); if (keep.length !== all.length) { saveHl(keep); paint(); counts(); } }
+  document.addEventListener("keydown", e => {
+    const el = e.target && e.target.closest && e.target.closest(".pdr-box.editing"); if (!el) return;
+    e.stopPropagation();   // typing in a text box isn't the reader's keys (arrows, + and -, Escape closing the sheet)
+    if (e.key === "Escape") { e.preventDefault(); el.blur(); }
+  }, true);
+  document.addEventListener("paste", e => {
+    const el = e.target && e.target.closest && e.target.closest(".pdr-box.editing"); if (!el) return;
+    e.preventDefault(); const t = (e.clipboardData && e.clipboardData.getData("text/plain")) || ""; try { document.execCommand("insertText", false, t.slice(0, 2000)); } catch (err) {}
+  });
   function counts(){
     const f = fileOf(), all = hlOf(f), n = all.filter(h => h.a === R.rev).length, old = all.length - n;
     const el = $("#pdrN"); if (el) el.textContent = String(n);
@@ -4102,6 +4223,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function selection(){
     const sel = window.getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
     const range = sel.getRangeAt(0), pgEl = pageOfNode(range.startContainer); if (!pgEl || !$("#pdrPages") || !$("#pdrPages").contains(pgEl)) return null;
+    const inBox = nd => { const el = nd && (nd.nodeType === 1 ? nd : nd.parentElement); return !!(el && el.closest(".pdr-box")); };
+    if (R.boxing || inBox(range.startContainer) || inBox(range.endContainer)) return null;
     const text = cleanSel(sel.toString()); if (!text) return null;
     if (R.tv) { const r = tvRects(pgEl, range); return r.length ? {p: Number(pgEl.dataset.p), r, t: text, end: range.getBoundingClientRect()} : null; }
     const box = pgEl.getBoundingClientRect(), r = rectsOn(range.getClientRects(), box); if (!r.length) return null;
@@ -4125,6 +4248,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const s = selection();
     if (!s) return;
     PEND = s;
+    // Write on Slides with Highlight Text picked: the words are highlighted as soon as they're selected, in the colour picked in the
+    // row above (tap the highlight to change its colour, comment on it or remove it)
+    if (R.deck && annoCur() === "sel") { addFromSel(R.color); return; }
     showPop(`${colorBtns("pdr-hl-add", R.color)}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button>`}<button type="button" class="btn small" data-act="pdr-sel-note">Note</button><button type="button" class="btn small" data-act="pdr-sel-card">Card${R.free ? " " + PRO_BADGE : ""}</button>${!R.free && window.SBASK ? `<button type="button" class="btn small" data-act="pdr-sel-explain">Explain</button>` : ""}${R.free ? "" : window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`, s.end);
   }
   // a change to your highlights can be undone: Undo on its message, or Ctrl+Z (the app's own undo is off while the reader is open)
@@ -4157,6 +4283,13 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const sel = window.getSelection(); if (sel && !sel.isCollapsed) return;
     const pgEl = e.target.closest && e.target.closest(".pdr-page"); if (!pgEl) { hidePop(); return; }
     const b = pgEl.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+    const pc = e.target.closest(".pdr-pic");
+    if (pc) { if (R.pic !== pc.dataset.h) { R.pic = pc.dataset.h; paint(Number(pgEl.dataset.p)); } return; }
+    if (R.pic) { R.pic = ""; paint(); }
+    const bx = e.target.closest(".pdr-box");
+    if (bx) { if (!bx.classList.contains("editing")) boxEdit(bx.dataset.h); return; }
+    if (dlg.querySelector(".pdr-box.editing")) { boxDone(); return; }   // a tap outside the box being typed in only finishes it
+    if (R.boxing) { if (Date.now() - (R.boxLeft || 0) > 250) boxNew(pgEl, x, y); return; }
     if (R.noting) {
       // a sticky note where you tap, its comment typed straight away
       if (mine().length >= MAX_HL) { toast(`A file can hold ${MAX_HL} highlights and comments.`); return; }
@@ -4167,7 +4300,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const tapped = e.target.closest(".pdr-note"); if (tapped && tapped.dataset.h) { cmEdit(tapped.dataset.h); return; }
     const mk = R.tv && e.target.closest("mark[data-h]");
     if (R.tv) { const hh = mk && mine().find(z => z.id === mk.dataset.h); if (!hh) { hidePop(); return; } tvPop(hh, mk.getBoundingClientRect()); return; }
-    const h = hitAt(mine(), Number(pgEl.dataset.p), x, y);
+    const h = hitAt(mine().filter(z => z.m !== "b" && z.m !== "p"), Number(pgEl.dataset.p), x, y);
     if (!h) { hidePop(); return; }
     if (h.m === "n") { cmEdit(h.id); return; }
     const r = h.r[h.r.length - 1]; tvPop(h, {left: b.left + r[0] * b.width, width: r[2] * b.width, top: b.top + r[1] * b.height, bottom: b.top + (r[1] + r[3]) * b.height});
@@ -4367,10 +4500,10 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   // Dragging a sticky note moves it (a tap without moving still opens its comment)
   let noteDrag = null, noteMoved = false;
   document.addEventListener("pointerdown", e => {
-    const el = e.target.closest && e.target.closest(".pdr-note"); if (!el || !R || e.button > 0 || (window.SBPDE && SBPDE.active())) return;
+    const el = e.target.closest && e.target.closest(".pdr-note, .pdr-box, .pdr-pic"); if (!el || !R || e.button > 0 || e.target.closest(".pdr-pic-x") || (window.SBPDE && SBPDE.active()) || el.classList.contains("editing")) return;
     const h = mine().find(x => x.id === el.dataset.h), pgEl = el.closest(".pdr-page"); if (!h || !pgEl) return;
     e.preventDefault();
-    noteDrag = {h, el, pgEl, b: pgEl.getBoundingClientRect(), sx: e.clientX, sy: e.clientY, ox: h.r[0][0], oy: h.r[0][1], x: h.r[0][0], y: h.r[0][1], moved: false};
+    noteDrag = {h, el, pgEl, b: pgEl.getBoundingClientRect(), sx: e.clientX, sy: e.clientY, ox: h.r[0][0], oy: h.r[0][1], x: h.r[0][0], y: h.r[0][1], w: h.r[0][2], hh: h.r[0][3], rs: !!e.target.closest(".pdr-pic-rs"), moved: false};
     try { el.setPointerCapture(e.pointerId); } catch (err) {}
   });
   document.addEventListener("pointermove", e => {
@@ -4378,14 +4511,18 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
     if (!d.moved && Math.hypot(dx, dy) < 5) return;
     d.moved = true; d.el.classList.add("dragging");
+    if (d.rs) {   // the corner handle: bigger or smaller, the photo keeping its shape
+      const r = d.h.r[0], k = Math.max(0.04 / r[2], Math.min((1.2 - d.ox) / r[2], (r[2] + dx / d.b.width) / r[2]));
+      d.w = r[2] * k; d.hh = r[3] * k; d.el.style.width = (d.w * 100).toFixed(3) + "%"; d.el.style.height = (d.hh * 100).toFixed(3) + "%"; return;
+    }
     d.x = Math.max(0, Math.min(0.97, d.ox + dx / d.b.width)); d.y = Math.max(0, Math.min(0.97, d.oy + dy / d.b.height));
     d.el.style.left = (d.x * 100).toFixed(3) + "%"; d.el.style.top = (d.y * 100).toFixed(3) + "%";
   });
   const noteDrop = () => {
     const d = noteDrag; noteDrag = null; if (!d || !d.moved) return;
     d.el.classList.remove("dragging"); noteMoved = true; setTimeout(() => { noteMoved = false; }, 60);
-    const r = d.h.r[0];
-    saveHl(mine().map(x => x.id === d.h.id ? Object.assign({}, x, {r: [[d.x, d.y, r[2], r[3]]]}) : x)); paint(d.h.p); if (R.side) side();
+    if (d.h.m === "p") R.pic = d.h.id;
+    saveHl(mine().map(x => x.id === d.h.id ? Object.assign({}, x, {r: [[d.x, d.y, d.w, d.hh]]}) : x)); paint(d.h.p); if (R.side) side();
   };
   document.addEventListener("pointerup", noteDrop); document.addEventListener("pointercancel", noteDrop);
   document.addEventListener("click", e => { if (noteMoved) { noteMoved = false; return; } if (R && e.target.closest && e.target.closest(".pdr-pages") && !e.target.closest(".pdr-pop")) onTap(e); });
@@ -4396,6 +4533,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   document.addEventListener("keydown", e => {
     if (!R || !R.doc || !dlg.open || !dlg.querySelector(".pdr-sheet") || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) || dlg.querySelector(".pdr-side .pdr-card textarea:focus")) return;
+    if (R.pic && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); fire("act", "pdr-hl-del", null, R.pic); R.pic = ""; return; }
     const go = {ArrowLeft: -1, PageUp: -1, ArrowRight: 1, PageDown: 1}[e.key];
     if (go) { e.preventDefault(); hidePop(); goTo(R.cur + go); return; }
     if (e.key === "Home" || e.key === "End") { e.preventDefault(); hidePop(); goTo(e.key === "Home" ? 1 : R.doc.numPages); return; }
@@ -4411,13 +4549,25 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   P.fitBar = fitBar;
   let fbT = 0; window.addEventListener("resize", () => { clearTimeout(fbT); fbT = setTimeout(() => { if (R) fitBar(); }, 100); });
   const ZOOMS = [0.5, 0.6, 0.75, 0.9, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+  const zoomSay = () => { const b = $("#pdrZp"); if (b && R) { const t = Math.round(R.zoom * 100) + "%"; b.textContent = t; b.setAttribute("aria-label", `Zoom: ${t}. Show the whole slide`); } };
   function zoomBy(step){
-    const i = ZOOMS.findIndex(z => Math.abs(z - R.zoom) < 0.001), next = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (i < 0 ? ZOOMS.indexOf(1) : i) + step))];
+    // from a pinched size, the next step up or down from there; 0 is back to the whole page
+    const up = ZOOMS.find(z => z > R.zoom + 0.001), down = ZOOMS.slice().reverse().find(z => z < R.zoom - 0.001);
+    const next = !step ? 1 : step > 0 ? up || R.zoom : down || R.zoom;
     if (next === R.zoom) return;
-    R.zoom = next;
+    R.zoom = next; zoomSay();
     if (R.tv) { const box = $("#pdrPages"); if (box) box.style.setProperty("--pdr-tvz", String(next)); return; }
     layout(R.cur);
   }
+  // Ctrl and the wheel (a pinch on a laptop's trackpad arrives this way too) zoom the page, a step at a time
+  let wheelAcc = 0, wheelAt = 0;
+  document.addEventListener("wheel", e => {
+    if (!R || !R.doc || R.tv || !(e.ctrlKey || e.metaKey) || !e.target.closest || !e.target.closest("#pdrPages")) return;
+    e.preventDefault();
+    if (Date.now() - wheelAt > 400) wheelAcc = 0;
+    wheelAt = Date.now(); wheelAcc += e.deltaY;
+    if (Math.abs(wheelAcc) >= 40) { zoomBy(wheelAcc < 0 ? 1 : -1); wheelAcc = 0; }
+  }, {passive: false});
   // Pinch to zoom on a touch screen: the pages scale as you pinch and are drawn sharp when you let go
   let pinch = null;
   document.addEventListener("touchstart", e => {
@@ -4434,7 +4584,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const pinchEnd = () => {
     if (!pinch) return;
     const p = pinch; pinch = null; p.box.classList.remove("pinching"); p.box.style.removeProperty("--pdr-pinch");
-    if (R && Math.abs(p.s - 1) > 0.04) { R.zoom = Math.round(Math.max(0.5, Math.min(3, p.z * p.s)) * 100) / 100; layout(R.cur); }
+    if (R && Math.abs(p.s - 1) > 0.04) { R.zoom = Math.round(Math.max(0.5, Math.min(3, p.z * p.s)) * 100) / 100; zoomSay(); layout(R.cur); }
   };
   document.addEventListener("touchend", e => { if (pinch && e.touches.length < 2) pinchEnd(); });
   document.addEventListener("touchcancel", pinchEnd);
@@ -4480,6 +4630,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       case "pdr-sel-cm": { const h = addFromSel(R.color); if (h) cmEdit(h.id); break; }
       case "pdr-cm": cmEdit(id); break;
       case "pdr-cm-mode": hidePop(); setNoting(!R.noting); break;
+      case "pdr-box-col": boxColor(id); break;
       case "pdr-mode": {
         // Read (highlight, comment, note, card and pen all live here): the way back from Edit PDF
         R.mode = "read";
@@ -4501,7 +4652,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       case "pdr-paper": toPaper(byId(id), el.getBoundingClientRect()); break;
       case "pdr-paper-to": { const h = byId(id); hidePop(); if (h && window.SBWRITE) SBWRITE.addQuote(el.dataset.t, R.fid, h, {text: firstText}); break; }
       case "pdr-ws-back": if (dlg.open) dlg.close(); if (window.SBWRITE) SBWRITE.fromReader(id); break;
-      case "pdr-hl-del": { const h = byId(id); if (!h) break; const before = mine(); saveHl(before.filter(x => x.id !== id)); hidePop(); paint(h.p); counts(); if (R.side) side(); hlDone(before, "Highlight removed"); break; }
+      case "pdr-hl-del": { const h = byId(id); if (!h) break; const before = mine(); saveHl(before.filter(x => x.id !== id)); hidePop(); paint(h.p); counts(); if (R.side) side(); hlDone(before, h.m === "p" ? "Picture removed" : h.m === "b" ? "Text removed" : "Highlight removed"); break; }
       case "pdr-side": R.side = !R.side; R.card = null; if (R.side && window.SBPDE && SBPDE.closePanel) SBPDE.closePanel(); side(); break;   // Highlights takes the side column from a docked panel
       case "pdr-go-h": { const h = byId(id); if (h) goTo(h.p); break; }
       case "pdr-all-note": allToNote(); break;
@@ -4781,6 +4932,31 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-note{position:absolute;display:block;width:22px;height:22px;pointer-events:auto;touch-action:none;cursor:grab;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
 .pdr-note.dragging{cursor:grabbing;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
 .pdr-cmbtn[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--surface));border-color:var(--accent)}
+.pdr-box{position:absolute;z-index:3;box-sizing:border-box;min-width:1.2em;min-height:1.3em;padding:.08em .3em;border-radius:.2em;background:rgba(255,255,255,.88);font-family:Arial,"Helvetica Neue",Helvetica,"Liberation Sans",sans-serif;font-weight:400;font-style:normal;line-height:1.25;letter-spacing:normal;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;outline:1px dashed transparent}
+.pdr-box:hover,.pdr-boxing .pdr-box{outline-color:rgba(60,70,90,.45)}
+.pdr-box.dragging{cursor:grabbing;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.pdr-box.editing{cursor:text;touch-action:auto;-webkit-user-select:text;user-select:text;outline:2px solid var(--accent);background:#fff}
+.pdr-hl > .pdr-pic{z-index:2}
+.pdr-pic{position:absolute;box-sizing:border-box;pointer-events:auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;outline:1px dashed transparent}
+.pdr-pic img{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
+.pdr-pic:hover{outline-color:rgba(60,70,90,.45)}
+.pdr-pic.sel{outline:2px solid var(--accent)}
+.pdr-pic.dragging{cursor:grabbing;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.pdr-pic-none{display:grid;place-items:center;width:100%;height:100%;padding:6px;box-sizing:border-box;background:rgba(240,242,246,.92);color:#444;font:500 12px/1.3 system-ui,sans-serif;text-align:center;border:1px dashed #9aa3b2}
+.pdr-pic-x{position:absolute;right:-12px;top:-12px;width:28px;height:28px;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.pdr-pic-x svg{width:14px;height:14px}
+.pdr-pic-rs{position:absolute;right:-9px;bottom:-9px;width:18px;height:18px;border-radius:50%;background:var(--accent);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);cursor:nwse-resize;touch-action:none}
+.pdr-boxing .pdr-page{cursor:text}
+.pdr-boxing .pdr-page :is(.textLayer,.pdr-office){pointer-events:none}
+.pdr-seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+.pdr-seg button{appearance:none;border:0;background:var(--surface);color:var(--ink);font:inherit;font-size:.85rem;font-weight:600;padding:6px 12px;min-height:32px;cursor:pointer}
+.pdr-seg button + button{border-left:1px solid var(--line)}
+.pdr-seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent)}
+.pdr-seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.pdr-anycol{position:relative;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;flex:none;cursor:pointer;background:conic-gradient(#e53935,#fdd835,#43a047,#00acc1,#1e88e5,#8e24aa,#e53935);border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line)}
+.pdr-anycol.on{box-shadow:0 0 0 2px var(--ink)}
+.pdr-anycol input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.pdr-zpct{min-width:58px;justify-content:center;font-variant-numeric:tabular-nums}
 .pdr-noting .pdr-page{cursor:copy}
 .pdr-noting .pdr-page .textLayer{pointer-events:none}
 .pdr-mk{font:700 1rem var(--body);width:32px;height:32px}

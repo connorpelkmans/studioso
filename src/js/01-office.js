@@ -200,34 +200,69 @@ const OFFICE = (() => {
   function newCtx(textOnly){ return {textOnly: !!textOnly, warnings: [], imgs: [], urls: [], byPath: new Map(), warned: new Set()}; }
   const warn = (ctx, m) => { if (!ctx.warned.has(m)) { ctx.warned.add(m); ctx.warnings.push(m); } };
   // A stand-in for a picture; filled in by fillImgs() once the bytes are read. path null → a "Picture" box.
-  function imgTok(ctx, p, style, alt, label){
+  // o.duo: [dark, light] six-digit colours the picture is recoloured between (PowerPoint's duotone);
+  // o.tile: {w, h, sx, sy, ox, oy, flip} the picture repeated across a w×h box at sx×sy of its own size
+  function imgTok(ctx, p, style, alt, label, o){
     if (ctx.textOnly) return "";
     if (ctx.imgs.length >= MAX_IMGS) { warn(ctx, "Only the first " + MAX_IMGS + " pictures are shown."); p = null; }
-    ctx.imgs.push({p, style, alt: String(alt || "").slice(0, 300), label: label || "Picture"});
+    const duo = o && o.duo && hex6(o.duo[0]) && hex6(o.duo[1]) ? [hex6(o.duo[0]), hex6(o.duo[1])] : null;
+    ctx.imgs.push({p, k: p && duo ? p + "|" + duo.join("-") : p, duo, tile: (o && o.tile) || null, style, alt: String(alt || "").slice(0, 300), label: label || "Picture"});
     return "\u0001" + (ctx.imgs.length - 1) + "\u0001";
   }
   function b64(u8){ let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
   async function loadImgs(z, ctx){
+    if (!ctx.dims) ctx.dims = new Map();
     for (const im of ctx.imgs) {
-      if (!im.p || ctx.byPath.has(im.p)) continue;
+      if (!im.p || ctx.byPath.has(im.k)) continue;
       let url = null;
       try {
         const b = await z.bytes(im.p), mime = sniff(b);
         if (mime) {
-          if (typeof URL !== "undefined" && URL.createObjectURL) url = URL.createObjectURL(new Blob([b], {type: mime}));
+          let blob = typeof Blob !== "undefined" ? new Blob([b], {type: mime}) : null;
+          // recoloured or repeated pictures are opened here: the first for its new colours, the second for its size
+          if (blob && (im.duo || im.tile) && typeof createImageBitmap === "function") {
+            try {
+              const bm = await createImageBitmap(blob);
+              ctx.dims.set(im.k, [bm.width, bm.height]);
+              if (im.duo && bm.width * bm.height <= 16e6) {
+                const k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), cw = Math.max(1, Math.round(bm.width * k)), ch = Math.max(1, Math.round(bm.height * k));
+                const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+                const c2 = cv.getContext("2d"); c2.drawImage(bm, 0, 0, cw, ch);
+                const id = c2.getImageData(0, 0, cw, ch), d = id.data, A = rgbOf(im.duo[0]), B = rgbOf(im.duo[1]);
+                for (let i = 0; i < d.length; i += 4) { const t = (d[i] * .299 + d[i + 1] * .587 + d[i + 2] * .114) / 255; d[i] = A[0] + (B[0] - A[0]) * t; d[i + 1] = A[1] + (B[1] - A[1]) * t; d[i + 2] = A[2] + (B[2] - A[2]) * t; }
+                c2.putImageData(id, 0, 0);
+                const nb = await new Promise(res => cv.toBlob(res, "image/png"));
+                if (nb) blob = nb;
+              }
+              if (bm.close) bm.close();
+            } catch (e) {}
+          }
+          if (blob && typeof URL !== "undefined" && URL.createObjectURL) url = URL.createObjectURL(blob);
           else if (b.length < 4e6) url = "data:" + mime + ";base64," + b64(b);
           if (url && url.startsWith("blob:")) ctx.urls.push(url);
         } else if (b) warn(ctx, "Some pictures are in a format Studyboard can't show (like EMF or TIFF).");
       } catch (e) { if (e && e.code === "big") warn(ctx, "Some pictures were too big to show."); }
-      ctx.byPath.set(im.p, url);
+      ctx.byPath.set(im.k, url);
     }
   }
   function fillImgs(html, ctx){
     if (html.indexOf("\u0001") < 0) return html;
     return html.replace(/\u0001(\d+)\u0001/g, (m, i) => {
       const im = ctx.imgs[Number(i)]; if (!im) return "";
-      const url = im.p ? ctx.byPath.get(im.p) : null;
-      if (url && /^(blob:|data:image\/(png|jpeg|gif|webp|bmp);base64,)/.test(url)) return `<img class="ofc-img" src="${esc(url)}" alt="${esc(im.alt)}" draggable="false" style="${qa(im.style)}">`;
+      const url = im.p ? ctx.byPath.get(im.k) : null, okUrl = url && /^(blob:|data:image\/(png|jpeg|gif|webp|bmp);base64,)/.test(url);
+      const dim = im.tile && ctx.dims ? ctx.dims.get(im.k) : null;
+      if (okUrl && dim) {
+        const T = im.tile, tw = dim[0] * T.sx, th = dim[1] * T.sy;
+        if (tw >= 4 && th >= 4 && Math.ceil(T.w / tw + 1) * Math.ceil(T.h / th + 1) <= 600) {
+          const x0 = ((T.ox % tw) + tw) % tw - tw, y0 = ((T.oy % th) + th) % th - th; let out = "";
+          for (let y = y0, r = 0; y < T.h; y += th, r++) for (let x = x0, c = 0; x < T.w; x += tw, c++) {
+            const fx = /x/.test(T.flip) && c % 2 ? -1 : 1, fy = /y/.test(T.flip) && r % 2 ? -1 : 1;
+            out += `<img class="ofc-img" src="${esc(url)}" alt="" draggable="false" style="position:absolute;left:${R(x)}px;top:${R(y)}px;width:${R(tw + .5)}px;height:${R(th + .5)}px${fx < 0 || fy < 0 ? `;transform:scale(${fx},${fy})` : ""}">`;
+          }
+          return out;
+        }
+      }
+      if (okUrl) return `<img class="ofc-img" src="${esc(url)}" alt="${esc(im.alt)}" draggable="false" style="${qa(im.style)}">`;
       return `<span class="ofc-pic" role="img" aria-label="${esc(im.alt || im.label)}" style="${qa(im.style)}"><span>${esc(im.label)}</span></span>`;
     });
   }
@@ -249,6 +284,14 @@ const OFFICE = (() => {
     "palatino linotype": "'Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif", palatino: "Palatino,'Palatino Linotype',Georgia,serif", constantia: "Constantia,Georgia,serif",
     "courier new": "'Courier New','Liberation Mono',Cousine,Courier,monospace", courier: "Courier,'Courier New',monospace", consolas: "Consolas,Menlo,Monaco,'Courier New',monospace",
     "lucida console": "'Lucida Console',Menlo,Consolas,monospace",
+    // Office's own theme fonts: the real one where it's installed, then the closest face each system has, then Arial drawn
+    // smaller (the ofc-* faces in 97-office.css) so lines break about where they do in PowerPoint
+    "tw cen mt": "'Tw Cen MT',Futura,'Century Gothic','Avenir Next',Avenir,'ofc-twcen',Arial,sans-serif",
+    "tw cen mt condensed": "'Tw Cen MT Condensed','Avenir Next Condensed','Bahnschrift Condensed','Roboto Condensed','Arial Narrow','Liberation Sans Narrow','ofc-twcen-cd',Arial,sans-serif",
+    "tw cen mt condensed extra bold": "'Tw Cen MT Condensed Extra Bold','Tw Cen MT Condensed','Avenir Next Condensed','Bahnschrift Condensed','Roboto Condensed','Arial Narrow','ofc-twcen-cd',Arial,sans-serif",
+    "gill sans nova": "'Gill Sans Nova','Gill Sans','Gill Sans MT',Calibri," + SANS, "century schoolbook": "'Century Schoolbook','New Century Schoolbook',Georgia,serif",
+    rockwell: "Rockwell,'Roboto Slab',Georgia,serif", corbel: "Corbel,Calibri,Carlito," + SANS, candara: "Candara,Calibri,Carlito," + SANS,
+    "avenir next lt pro": "'Avenir Next LT Pro','Avenir Next',Avenir,'Century Gothic'," + SANS, "bahnschrift": "Bahnschrift,'DIN Alternate'," + SANS,
   };
   function fontCss(name){
     const n = String(name || "").trim(), k = n.toLowerCase();
@@ -872,6 +915,7 @@ const OFFICE = (() => {
     if (v("strike") != null) o.s = v("strike") !== "noStrike";
     if (v("baseline") != null) o.base = num(v("baseline"));
     if (v("cap") != null) o.cap = v("cap");
+    if (v("spc") != null) o.spc = clamp(num(v("spc")), -2000, 8000);
     const f = kid(e, "a:solidFill") || (kid(e, "a:gradFill") && path(e, "a:gradFill", "a:gsLst", "a:gs"));
     if (f) { const c = dmlColor(f, th); if (c) o.color = css(c); }
     if (kid(e, "a:noFill")) o.color = "transparent";
@@ -916,9 +960,10 @@ const OFFICE = (() => {
       if (!b) continue;
       for (const k of ["anchor", "lIns", "tIns", "rIns", "bIns", "wrap", "vert"]) if (at(b, k) != null) bp[k] = at(b, k);
       const na = kid(b, "a:normAutofit");
-      if (na) { bp.scale = clamp(num(at(na, "fontScale"), 100000) / 100000, .1, 1); bp.lnRed = clamp(num(at(na, "lnSpcReduction")) / 100000, 0, .9); }
-      else if (kid(b, "a:noAutofit") || kid(b, "a:spAutoFit")) { bp.scale = 1; bp.lnRed = 0; }
+      if (na) { bp.scale = clamp(num(at(na, "fontScale"), 100000) / 100000, .1, 1); bp.lnRed = clamp(num(at(na, "lnSpcReduction")) / 100000, 0, .9); bp.fit = true; }
+      else if (kid(b, "a:noAutofit") || kid(b, "a:spAutoFit")) { bp.scale = 1; bp.lnRed = 0; bp.fit = false; }
     }
+    T.scale = bp.scale;
     const lists = [...T.lists, kid(tx, "a:lstStyle")], th = T.th;
     const cnt = [];
     let html = "", pi = -1;
@@ -976,7 +1021,9 @@ const OFFICE = (() => {
     const ins = (k, d) => R(clamp(emu(bp[k] != null ? bp[k] : d), 0, 2000));
     const just = bp.anchor === "ctr" ? "center" : bp.anchor === "b" ? "flex-end" : "flex-start";
     const extra = (bp.wrap === "none" ? ";white-space:pre" : "") + (/^(vert|eaVert|wordArtVert|mongolianVert)$/.test(bp.vert || "") ? ";writing-mode:vertical-rl" : bp.vert === "vert270" ? ";writing-mode:vertical-rl;transform:rotate(180deg)" : "");
-    return `<div class="ofc-tx" style="padding:${ins("tIns", 45720)}px ${ins("rIns", 91440)}px ${ins("bIns", 45720)}px ${ins("lIns", 91440)}px;justify-content:${just}${extra}">${html}</div>`;
+    // data-fit: PowerPoint keeps this text in its box (1: shrunk to fit inside the margins; 2: a title or SmartArt label, sized
+    // by PowerPoint to fit the shape); fitText() does the same for the fonts this device has
+    return `<div class="ofc-tx"${(bp.fit || T.fit) && bp.wrap !== "none" && !extra ? ` data-fit="${bp.fit ? 1 : 2}"` : ""} style="padding:${ins("tIns", 45720)}px ${ins("rIns", 91440)}px ${ins("bIns", 45720)}px ${ins("lIns", 91440)}px;justify-content:${just}${extra}">${html}</div>`;
   }
   function pRun(t, rp, sz, T){
     const s = [`font-size:${R(clamp(sz, 1, 4000) * 4 / 3 * (rp.base ? .7 : 1))}px`];
@@ -987,6 +1034,7 @@ const OFFICE = (() => {
     if (rp.base) s.push("vertical-align:" + (rp.base > 0 ? "super" : "sub"));
     if (rp.cap === "all") s.push("text-transform:uppercase"); else if (rp.cap === "small") s.push("font-variant:small-caps");
     if (rp.hl) s.push("background-color:" + rp.hl);
+    if (rp.spc) s.push(`letter-spacing:${R(rp.spc / 100 * 4 / 3 * (T.scale || 1))}px`);
     const rel = rp.link ? T.rels[rp.link] : null, url = rel && rel.ext ? safeUrl(rel.target) : null;
     if (url) s.push("color:" + (rp.color && rp.color !== T.color ? rp.color : "#" + (scheme(T.th, "hlink") || "0563C1")));
     else if (rp.color) s.push("color:" + rp.color);
@@ -1008,12 +1056,24 @@ const OFFICE = (() => {
         const stops = gs.slice(0, 10).map(g => `${css(g.c)} ${R(g.pos)}%`).join(",");
         return {bg: kid(c, "a:path") ? `radial-gradient(circle,${stops})` : `linear-gradient(${R(ang + 90)}deg,${stops})`, solid: gs[0].c};
       }
-      if (c.n === "a:blipFill") { const b = kid(c, "a:blip"), rel = env && b ? env.rels[at(b, "r:embed")] : null; return {img: rel && !rel.ext ? rel.target : null}; }
+      if (c.n === "a:blipFill") {
+        const b = kid(c, "a:blip"), rel = env && b ? env.rels[at(b, "r:embed")] : null, tl = kid(c, "a:tile"), o = {img: rel && !rel.ext ? rel.target : null};
+        const duo = duoOf(b, th, ph); if (duo) o.duo = duo;
+        if (tl) o.tile = {sx: clamp(num(at(tl, "sx"), 100000) / 100000, .01, 20), sy: clamp(num(at(tl, "sy"), 100000) / 100000, .01, 20), ox: clamp(emu(at(tl, "tx")), -4000, 4000), oy: clamp(emu(at(tl, "ty")), -4000, 4000), flip: at(tl, "flip") || ""};
+        return o;
+      }
       if (c.n === "a:pattFill") { const k = dmlColor(kid(c, "a:fgClr"), th, ph); return k ? {bg: css(k), solid: k} : null; }
       if (c.n === "a:grpFill") return env && env.grpFill ? env.grpFill : null;
     }
     return null;
   }
+  // a picture recoloured between two colours (a:duotone) → [dark, light]
+  function duoOf(blip, th, ph){
+    const d = kid(blip, "a:duotone"); if (!d) return null;
+    const cs = d.c.filter(isEl).map(x => dmlColor({c: [x]}, th, ph)).filter(Boolean);
+    return cs.length === 2 ? [cs[0].hex, cs[1].hex] : null;
+  }
+  const imgOpt = (f, w, h) => f && (f.duo || f.tile) ? {duo: f.duo, tile: f.tile ? Object.assign({w, h}, f.tile) : null} : undefined;
   function pLine(spPr, th, ph){
     const l = kid(spPr, "a:ln");
     if (!l) return null;
@@ -1030,13 +1090,61 @@ const OFFICE = (() => {
     pentagon: (w, h) => `M${w / 2} 0L${w} ${h * .38}L${w * .81} ${h}L${w * .19} ${h}L0 ${h * .38}Z`, hexagon: (w, h) => `M${w * .25} 0L${w * .75} 0L${w} ${h / 2}L${w * .75} ${h}L${w * .25} ${h}L0 ${h / 2}Z`,
     octagon: (w, h) => `M${w * .29} 0L${w * .71} 0L${w} ${h * .29}L${w} ${h * .71}L${w * .71} ${h}L${w * .29} ${h}L0 ${h * .71}L0 ${h * .29}Z`,
     homePlate: (w, h) => `M0 0L${w - Math.min(w, h) / 2} 0L${w} ${h / 2}L${w - Math.min(w, h) / 2} ${h}L0 ${h}Z`, chevron: (w, h) => { const k = Math.min(w, h) / 2; return `M0 0L${w - k} 0L${w} ${h / 2}L${w - k} ${h}L0 ${h}L${k} ${h / 2}Z`; },
-    rightArrow: (w, h) => { const k = Math.min(w, h) / 2; return `M0 ${h * .25}L${w - k} ${h * .25}L${w - k} 0L${w} ${h / 2}L${w - k} ${h}L${w - k} ${h * .75}L0 ${h * .75}Z`; },
-    leftArrow: (w, h) => { const k = Math.min(w, h) / 2; return `M${w} ${h * .25}L${k} ${h * .25}L${k} 0L0 ${h / 2}L${k} ${h}L${k} ${h * .75}L${w} ${h * .75}Z`; },
-    upArrow: (w, h) => { const k = Math.min(w, h) / 2; return `M${w * .25} ${h}L${w * .25} ${k}L0 ${k}L${w / 2} 0L${w} ${k}L${w * .75} ${k}L${w * .75} ${h}Z`; },
-    downArrow: (w, h) => { const k = Math.min(w, h) / 2; return `M${w * .25} 0L${w * .25} ${h - k}L0 ${h - k}L${w / 2} ${h}L${w} ${h - k}L${w * .75} ${h - k}L${w * .75} 0Z`; },
     star5: (w, h) => { let d = ""; for (let i = 0; i < 10; i++) { const r = i % 2 ? .38 : .5, a = -Math.PI / 2 + i * Math.PI / 5; d += (i ? "L" : "M") + R(w / 2 + Math.cos(a) * w * r) + " " + R(h / 2 + Math.sin(a) * h * r * 1.05 + h * .03); } return d + "Z"; },
     plus: (w, h) => { const a = w * .25, b = h * .25; return `M${a} 0L${w - a} 0L${w - a} ${b}L${w} ${b}L${w} ${h - b}L${w - a} ${h - b}L${w - a} ${h}L${a} ${h}L${a} ${h - b}L0 ${h - b}L0 ${b}L${a} ${b}Z`; },
   };
+  // Block arrows and arrow callouts (a box with an arrow out of one side), from the shape's own adjust values (a: {adj1..adj4}).
+  // Worked out for an arrow pointing up in a w×h box, then turned for the other three
+  function arrowUp(w, h, a, call){
+    const ss = Math.max(1, Math.min(w, h)), hc = w / 2, g = (k, d) => a[k] == null ? d : a[k], pin = (lo, x, hi) => Math.min(Math.max(hi, lo), Math.max(lo, x));
+    if (!call) {
+      const a2 = pin(0, g("adj2", 50000), 100000 * h / ss), a1 = pin(0, g("adj1", 50000), 100000), y1 = ss * a2 / 100000, dx = w * a1 / 200000;
+      return [[hc - dx, h], [hc - dx, y1], [0, y1], [hc, 0], [w, y1], [hc + dx, y1], [hc + dx, h]];
+    }
+    const a2 = pin(0, g("adj2", 25000), 50000 * w / ss), a1 = pin(0, g("adj1", 25000), a2 * 2), a3 = pin(0, g("adj3", 25000), 100000 * h / ss), a4 = pin(0, g("adj4", 64977), 100000 - a3 * ss / h);
+    const dx1 = ss * a2 / 100000, dx2 = ss * a1 / 200000, y1 = ss * a3 / 100000, y2 = h - h * a4 / 100000;
+    return [[0, y2], [hc - dx2, y2], [hc - dx2, y1], [hc - dx1, y1], [hc, 0], [hc + dx1, y1], [hc + dx2, y1], [hc + dx2, y2], [w, y2], [w, h], [0, h]];
+  }
+  const TXIN = {};   // where a callout's words go: [left, top, right, bottom] kept clear, in px
+  for (const [dir, name] of [["u", "up"], ["d", "down"], ["l", "left"], ["r", "right"]]) for (const call of [false, true]) {
+    const v = dir === "u" || dir === "d", key = name + "Arrow" + (call ? "Callout" : "");
+    PATHS[key] = (w, h, a) => arrowUp(v ? w : h, v ? h : w, a || {}, call).map(([x, y], i) => { const q = dir === "u" ? [x, y] : dir === "d" ? [x, h - y] : dir === "l" ? [y, x] : [w - y, x]; return (i ? "L" : "M") + R(q[0]) + " " + R(q[1]); }).join("") + "Z";
+    if (call) TXIN[key] = (w, h, a) => { const k = arrowUp(v ? w : h, v ? h : w, a || {}, true)[0][1]; return dir === "u" ? [0, k, 0, 0] : dir === "d" ? [0, 0, 0, k] : dir === "l" ? [k, 0, 0, 0] : [0, 0, k, 0]; };
+  }
+  // A shape drawn point by point (a:custGeom) → [{d, fill, stroke}] in the shape's own px, or null (then it's drawn as a box)
+  function custPath(cg, bw, bh, cx, cy){
+    const out = []; let n = 0;
+    const r1 = v => String(Math.round(v * 10) / 10);
+    for (const p of kids(kid(cg, "a:pathLst"), "a:path")) {
+      const pw = num(at(p, "w")) || cx, phh = num(at(p, "h")) || cy; if (!(pw > 0) || !(phh > 0)) return null;
+      const sx = bw / pw, sy = bh / phh; let d = "", cur = [0, 0], bad = false;
+      const pt = e => { const x = Number(at(e, "x")), y = Number(at(e, "y")); if (at(e, "x") == null || !Number.isFinite(x) || !Number.isFinite(y)) { bad = true; return [0, 0]; } return [x * sx, y * sy]; };
+      const P = q => r1(q[0]) + " " + r1(q[1]);
+      for (const c of p.c) {
+        if (!isEl(c)) continue;
+        const ps = kids(c, "a:pt").map(pt), k = ln(c.n);
+        if ((n += ps.length + 1) > 30000) return null;
+        if (k === "moveTo" && ps.length === 1) { d += "M" + P(ps[0]); cur = ps[0]; }
+        else if (k === "lnTo" && ps.length === 1) { d += "L" + P(ps[0]); cur = ps[0]; }
+        else if (k === "cubicBezTo" && ps.length === 3) { d += "C" + ps.map(P).join(" "); cur = ps[2]; }
+        else if (k === "quadBezTo" && ps.length === 2) { d += "Q" + ps.map(P).join(" "); cur = ps[1]; }
+        else if (k === "close") d += "Z";
+        else if (k === "arcTo") {
+          const wR = Number(at(c, "wR")) * sx, hR = Number(at(c, "hR")) * sy, st = Number(at(c, "stAng")) / 60000 * Math.PI / 180, sw = Number(at(c, "swAng")) / 60000 * Math.PI / 180;
+          if (![wR, hR, st, sw].every(Number.isFinite) || !(wR > 0) || !(hR > 0) || !sw) { bad = true; continue; }
+          // the file's angles are the ones seen on the page; the ellipse wants its own
+          const tt = a => Math.atan2(wR * Math.sin(a), hR * Math.cos(a)) + Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
+          const t1 = tt(st), t2 = Math.abs(sw) >= 2 * Math.PI - 1e-6 ? t1 + Math.sign(sw) * 2 * Math.PI : tt(st + sw), c0 = [cur[0] - wR * Math.cos(t1), cur[1] - hR * Math.sin(t1)];
+          const steps = Math.abs(t2 - t1) > Math.PI * 1.5 ? 3 : Math.abs(t2 - t1) > Math.PI * .9 ? 2 : 1;
+          for (let i = 1; i <= steps; i++) { const t = t1 + (t2 - t1) * i / steps; cur = [c0[0] + wR * Math.cos(t), c0[1] + hR * Math.sin(t)]; d += `A${r1(wR)} ${r1(hR)} 0 0 ${sw > 0 ? 1 : 0} ${P(cur)}`; }
+        }
+        else bad = true;
+      }
+      if (bad) return null;
+      if (d) out.push({d, fill: at(p, "fill") !== "none", stroke: at(p, "stroke") !== "0"});
+    }
+    return out.length ? out : null;
+  }
   PATHS.flowChartDecision = PATHS.diamond; PATHS.flowChartInputOutput = PATHS.parallelogram; PATHS.mathPlus = PATHS.plus; PATHS.flowChartExtract = PATHS.triangle;
   const LINES = /^(line|straightConnector1|bentConnector[2-5]|curvedConnector[2-5])$/;
   // One shape → HTML
@@ -1080,7 +1188,7 @@ const OFFICE = (() => {
       const rad = geom === "ellipse" ? ";border-radius:50%" : geom === "roundRect" ? ";border-radius:8%" : "";
       const flip = fh || fv ? `;transform:scale(${fh ? -1 : 1},${fv ? -1 : 1})` : "";
       env.out.picture = true;
-      return `<div class="ofc-sp ofc-clip" style="${qa(pos + rad)}">${imgTok(env.ctx, rel && !rel.ext ? rel.target : null, ist + flip, alt)}</div>`;
+      return `<div class="ofc-sp ofc-clip" style="${qa(pos + rad)}">${imgTok(env.ctx, rel && !rel.ext ? rel.target : null, ist + flip, alt, undefined, imgOpt({duo: duoOf(b, th)}))}</div>`;
     }
     if (nm === "graphicFrame") {
       const gd = path(e, "a:graphic", "a:graphicData"), uri = at(gd, "uri") || "";
@@ -1092,7 +1200,8 @@ const OFFICE = (() => {
     // sp / cxnSp
     const style = kid(e, "p:style");
     const refColor = n => { const r = kid(style, "a:" + n); return r && num(at(r, "idx")) > 0 ? dmlColor(r, th) : null; };
-    let fill = pFill(spPr, th, env);
+    // useBgFill: the shape is filled with the slide's own background (a white panel on a white slide), whatever its style says
+    let fill = at(e, "useBgFill") === "1" && env.bg ? env.bg : pFill(spPr, th, env);
     for (const i of inh) if (!fill) fill = pFill(i.spPr, th, env);
     if (!fill) { const c = refColor("fillRef"); if (c) fill = {bg: css(c), solid: c}; }
     let line = pLine(spPr, th);
@@ -1104,13 +1213,19 @@ const OFFICE = (() => {
     const prst = at(kid(spPr, "a:prstGeom"), "prst") || (inh.map(i => at(kid(i.spPr, "a:prstGeom"), "prst")).find(Boolean)) || "rect";
     let geo = "";
     const hasFill = fill && !fill.none, hasLine = line && !line.none;
-    if (LINES.test(prst) || nm === "cxnSp") {
+    const av = {}; for (const g of kids(path(spPr, "a:prstGeom", "a:avLst"), "a:gd")) { const m = /^val (-?\d{1,9})$/.exec(at(g, "fmla") || ""); if (m && /^adj\d?$/.test(at(g, "name") || "")) av[at(g, "name")] = Number(m[1]); }
+    const cust = kid(spPr, "a:custGeom") && (hasFill || hasLine) ? custPath(kid(spPr, "a:custGeom"), Math.max(bw, 1), Math.max(bh, 1), num(at(ext, "cx")), num(at(ext, "cy"))) : null;
+    const svgBox = `class="ofc-geo" style="width:${R(Math.max(bw, 1))}px;height:${R(Math.max(bh, 1))}px;overflow:visible${fh || fv ? `;transform:scale(${fh ? -1 : 1},${fv ? -1 : 1})` : ""}" viewBox="0 0 ${R(Math.max(bw, 1))} ${R(Math.max(bh, 1))}"`;
+    if (cust) {
+      const fc = hasFill ? (fill.solid ? css(fill.solid) : "#ccc") : "none";
+      geo = `<svg ${svgBox}>${cust.map(c => `<path d="${c.d}" style="fill:${c.fill ? qa(fc) : "none"};fill-rule:evenodd;stroke:${hasLine && c.stroke ? qa(line.c) : "none"};stroke-width:${hasLine && c.stroke ? R(line.w) : 0}px"/>`).join("")}</svg>`;
+    } else if (LINES.test(prst) || nm === "cxnSp") {
       if (hasLine) {
         const x1 = fh ? bw : 0, x2 = fh ? 0 : bw, y1 = fv ? bh : 0, y2 = fv ? 0 : bh;
         geo = `<svg class="ofc-geo" style="width:${R(Math.max(bw, 1))}px;height:${R(Math.max(bh, 1))}px;overflow:visible" viewBox="0 0 ${R(Math.max(bw, 1))} ${R(Math.max(bh, 1))}"><line x1="${R(x1)}" y1="${R(y1)}" x2="${R(x2)}" y2="${R(y2)}" style="stroke:${qa(line.c)};stroke-width:${R(line.w)}px${line.dash ? `;stroke-dasharray:${line.dash === "dotted" ? R(line.w) + " " + R(line.w * 2) : R(line.w * 4) + " " + R(line.w * 3)}` : ""}"/></svg>`;
       }
     } else if (PATHS[prst] && (hasFill || hasLine)) {
-      const d = PATHS[prst](Math.max(bw, 1), Math.max(bh, 1)).replace(/-?\d+\.\d{3,}/g, m => String(R(Number(m))));
+      const d = PATHS[prst](Math.max(bw, 1), Math.max(bh, 1), av).replace(/-?\d+\.\d{3,}/g, m => String(R(Number(m))));
       const fc = hasFill ? (fill.solid ? css(fill.solid) : "#ccc") : "none";
       geo = `<svg class="ofc-geo" style="width:${R(Math.max(bw, 1))}px;height:${R(Math.max(bh, 1))}px;overflow:visible${fh || fv ? `;transform:scale(${fh ? -1 : 1},${fv ? -1 : 1})` : ""}" viewBox="0 0 ${R(Math.max(bw, 1))} ${R(Math.max(bh, 1))}"><path d="${d}" style="fill:${qa(fc)};stroke:${hasLine ? qa(line.c) : "none"};stroke-width:${hasLine ? R(line.w) : 0}px"/></svg>`;
     } else if (hasFill || hasLine) {
@@ -1119,9 +1234,9 @@ const OFFICE = (() => {
       if (hasLine) s.push(`border:${R(line.w)}px ${line.dash || "solid"} ${line.c}`);
       if (prst === "ellipse" || prst === "flowChartConnector") s.push("border-radius:50%");
       else if (prst === "roundRect" || prst === "flowChartAlternateProcess") s.push(`border-radius:${R(Math.min(bw, bh) * .1667)}px`);
-      geo = `<div class="ofc-geo" style="${qa(s.join(";"))}">${hasFill && fill.img !== undefined ? imgTok(env.ctx, fill.img, "position:absolute;inset:0;width:100%;height:100%", "") : ""}</div>`;
+      geo = `<div class="ofc-geo" style="${qa(s.join(";"))}">${hasFill && fill.img !== undefined ? imgTok(env.ctx, fill.img, "position:absolute;inset:0;width:100%;height:100%", "", undefined, imgOpt(fill, bw, bh)) : ""}</div>`;
     }
-    if (hasFill && fill.img !== undefined && !geo) geo = `<div class="ofc-geo">${imgTok(env.ctx, fill.img, "position:absolute;inset:0;width:100%;height:100%", "")}</div>`;
+    if (hasFill && fill.img !== undefined && !geo) geo = `<div class="ofc-geo">${imgTok(env.ctx, fill.img, "position:absolute;inset:0;width:100%;height:100%", "", undefined, imgOpt(fill, bw, bh))}</div>`;
     let txt = "";
     const tx = kid(e, "p:txBody");
     if (tx) {
@@ -1132,9 +1247,17 @@ const OFFICE = (() => {
       else lists.push(env.defText);
       for (let k = inh.length - 1; k >= 0; k--) lists.push(kid(inh[k].txBody, "a:lstStyle"));
       const fref = kid(style, "a:fontRef"), fc = fref ? dmlColor(fref, th) : null;
-      txt = pText(tx, {lists, bodyPrs: inh.slice().reverse().map(i => kid(i.txBody, "a:bodyPr")), th, rels: env.rels, ctx: env.ctx, color: fc ? css(fc) : null, out: env.text, defSz: 1800});
+      txt = pText(tx, {lists, bodyPrs: inh.slice().reverse().map(i => kid(i.txBody, "a:bodyPr")), th, rels: env.rels, ctx: env.ctx, color: fc ? css(fc) : null, out: env.text, defSz: 1800, fit: env.layer === "diagram" || isTitle});
     }
     if (!geo && !txt) return "";
+    // SmartArt keeps each shape's words in a box of their own (txXfrm): an arrow turned upside down still reads the right way up
+    const tf = txt ? kid(e, "p:txXfrm") : null, to = kid(tf, "a:off"), te = kid(tf, "a:ext");
+    if (to && te) {
+      const trot = (rot + num(at(tf, "rot")) / 60000) % 360;   // its own turn is on top of the shape's
+      const tpos = `left:${R(useXf.ax * num(at(to, "x")) + useXf.bx)}px;top:${R(useXf.ay * num(at(to, "y")) + useXf.by)}px;width:${R(clamp(useXf.ax * num(at(te, "cx")), 0, 40000))}px;height:${R(clamp(useXf.ay * num(at(te, "cy")), 0, 40000))}px` + (trot ? `;transform:rotate(${R(trot)}deg)` : "");
+      return (geo ? `<div class="ofc-sp" style="${qa(pos)}">${geo}</div>` : "") + `<div class="ofc-sp" style="${qa(tpos)}">${txt}</div>`;
+    }
+    if (txt && TXIN[prst] && !cust) { const q = TXIN[prst](Math.max(bw, 1), Math.max(bh, 1), av).map(v => R(clamp(v, 0, 40000))); txt = `<div class="ofc-sp" style="left:${q[0]}px;top:${q[1]}px;right:${q[2]}px;bottom:${q[3]}px">${txt}</div>`; }
     return `<div class="ofc-sp" style="${qa(pos)}">${geo}${txt}</div>`;
   }
   function pTable(tbl, env, bw){
@@ -1221,7 +1344,13 @@ const OFFICE = (() => {
       const x = await z.xml(sp); if (!x) continue;
       const rels = await relsOf(z, sp), lr = relType(rels, "slideLayout");
       const layout = lr ? await loadPart(lr.target, "layout") : null, master = layout && layout.master ? layout.master : {th: readTheme(null), tx: {}, ph: [], x: null, rels: {}};
-      const th = master.th;
+      // a slide (or its layout) may swap the theme's light and dark colours (a dark slide in a light deck)
+      let th = master.th;
+      for (const part of [layout && layout.x, x]) {
+        const o = path(part, "p:clrMapOvr", "a:overrideClrMapping"); if (!o) continue;
+        th = Object.assign({}, th, {map: Object.assign({}, th.map)});
+        for (const k in o.a) if (/^[a-z]+\d?$/i.test(k) && DEF_THEME[o.a[k]] !== undefined) th.map[k] = o.a[k];
+      }
       const findPh = ph => {
         const type = at(ph, "type") || "body", idx = at(ph, "idx"), out = [];
         const L = layout ? layout.ph : [];
@@ -1233,7 +1362,7 @@ const OFFICE = (() => {
       };
       const text = [], cells = [];
       const baseXf = {ax: 1 / EMU, bx: 0, ay: 1 / EMU, by: 0};
-      const mkEnv = (part, layer) => ({th, rels: part.rels, ctx, findPh, master, defText, layer, count: {n: 0}, text: layer === "slide" ? text : null, cells, baseXf, out: {}, diagram: null});
+      const mkEnv = (part, layer) => ({th, rels: part.rels, ctx, findPh, master, defText, layer, count: {n: 0}, text: layer === "slide" ? text : null, cells, baseXf, out: {}, diagram: null, bg});
       const draw = (part, layer) => {
         const env = mkEnv(part, layer), tree = kid(kid(part.x, "p:cSld"), "p:spTree");
         if (layer === "slide") {
@@ -1265,14 +1394,14 @@ const OFFICE = (() => {
         });
       }
       const showM = p => !p || !p.x || at(p.x, "showMasterSp") !== "0";
+      const bgEnv = p => ({rels: p.rels});
+      const bg = bgOf(x, th, bgEnv({rels})) || (layout && bgOf(layout.x, th, bgEnv(layout))) || (master.x && bgOf(master.x, th, bgEnv(master))) || {bg: "#" + (scheme(th, "bg1") || "FFFFFF")};
       let body = "";
       if (master.x && showM(layout) && at(x, "showMasterSp") !== "0") body += draw(master, "master");
       if (layout && layout.x && at(x, "showMasterSp") !== "0") body += draw(layout, "layout");
       body += draw({x, rels}, "slide");
-      const bgEnv = p => ({rels: p.rels});
-      const bg = bgOf(x, th, bgEnv({rels})) || (layout && bgOf(layout.x, th, bgEnv(layout))) || (master.x && bgOf(master.x, th, bgEnv(master))) || {bg: "#" + (scheme(th, "bg1") || "FFFFFF")};
       let bgHtml = "", bgCss = "background:#fff";
-      if (bg.img !== undefined) bgHtml = imgTok(ctx, bg.img, "position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill", "");
+      if (bg.img !== undefined) bgHtml = imgTok(ctx, bg.img, "position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill", "", undefined, imgOpt(bg, W, H));
       else if (bg.bg) bgCss = "background:" + bg.bg;
       // speaker notes
       let notes = "";
@@ -1644,6 +1773,51 @@ const OFFICE = (() => {
     return pages;
   }
 
+  // Text PowerPoint keeps inside its box (data-fit): on a device without the deck's fonts the same words can run longer, so
+  // they're made a step smaller until they fit again (never bigger, never below half size). Measured off-screen, once
+  async function fitText(pages){
+    if (typeof document === "undefined" || !document.body) return pages;
+    const todo = pages.filter(p => p.html.indexOf(' data-fit="') >= 0); if (!todo.length) return pages;
+    // the stand-in fonts (97-office.css) are only read when first used: measured before that, every line would be too long
+    try {
+      if (document.fonts && document.fonts.load && todo.some(p => p.html.indexOf("ofc-twcen") >= 0))
+        await Promise.race([Promise.all(["ofc-twcen", "ofc-twcen-cd"].flatMap(f => [document.fonts.load(`400 16px '${f}'`), document.fonts.load(`700 16px '${f}'`)])), new Promise(res => setTimeout(res, 1500))]);
+    } catch (e) {}
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;left:-40000px;top:0;visibility:hidden;pointer-events:none";
+    document.body.appendChild(host);
+    const PROPS = ["fontSize", "paddingTop", "paddingBottom", "letterSpacing", "lineHeight"];
+    try {
+      for (const p of todo) {
+        host.innerHTML = p.html;
+        const pg = host.firstElementChild; if (!pg) continue;
+        let changed = false;
+        for (const tx of pg.querySelectorAll(".ofc-tx[data-fit]")) {
+          const boxH = tx.clientHeight, boxW = tx.clientWidth; if (boxH < 4 || boxW < 4) continue;
+          const cs = getComputedStyle(tx), padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+          const ps = [...tx.children];
+          for (const el of ps) el.style.overflowWrap = "normal";   // a word too long for the box counts as not fitting (rather than being cut in two)
+          // the space after the last line and before the first isn't text; a label may use its shape's margins
+          const loose = tx.getAttribute("data-fit") === "2", px = v => parseFloat(v) || 0, jc = tx.style.justifyContent;
+          const fits = () => {
+            let h = !loose ? padV : jc === "center" ? 0 : jc === "flex-end" ? px(cs.paddingBottom) : px(cs.paddingTop); for (const el of ps) { h += el.offsetHeight; if (el.scrollWidth > el.clientWidth) return false; }
+            if (ps.length) h -= px(ps[0].style.paddingTop) + px(ps[ps.length - 1].style.paddingBottom);
+            return h <= boxH + 1.5;
+          };
+          if (!fits()) {
+            const els = [...tx.querySelectorAll("[style]")].map(el => ({el, v: PROPS.map(k => /px$/.test(el.style[k]) ? parseFloat(el.style[k]) : null)}));
+            let k = 1;
+            do { k -= .05; for (const o of els) o.v.forEach((v, i) => { if (v != null) o.el.style[PROPS[i]] = R(v * k) + "px"; }); } while (!fits() && k > .5);
+            changed = true;
+          }
+          for (const el of ps) el.style.overflowWrap = "";
+        }
+        if (changed) p.html = host.innerHTML;
+      }
+    } catch (e) {} finally { host.remove(); }
+    return pages;
+  }
+
   /* ================= the API ================= */
   const toU8 = b => b instanceof Uint8Array ? b : b instanceof ArrayBuffer ? new Uint8Array(b) : ArrayBuffer.isView(b) ? new Uint8Array(b.buffer, b.byteOffset, b.byteLength) : new Uint8Array(0);
   const LEGACY_MSG = {doc: "an older Word file (.doc)", xls: "an older Excel file (.xls)", ppt: "an older PowerPoint file (.ppt)", xlsb: "an Excel binary workbook (.xlsb)", odt: "an OpenDocument file", odp: "an OpenDocument file", ods: "an OpenDocument file", pages: "a Pages file", key: "a Keynote file", numbers: "a Numbers file", rtf: "a Rich Text file"};
@@ -1690,6 +1864,7 @@ const OFFICE = (() => {
       else {
         pages = M.pages.map(p => Object.assign(p, {html: fillImgs(p.html, ctx)}));
         if (M.kind === "xlsx" || M.kind === "csv") pages = gridLayout(pages);
+        else if (M.kind === "pptx") pages = await fitText(pages);
       }
       const text = M.text.length > MAX_TEXT ? M.text.slice(0, MAX_TEXT) : M.text;
       const res = {kind: M.kind, pages, text, warnings: ctx.warnings.slice()};
