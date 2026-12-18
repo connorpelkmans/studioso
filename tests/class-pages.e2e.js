@@ -61,7 +61,7 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; await page.waitFor
   ok(await page.locator(`.cls-row.is-today[data-key="${TODAYKEY}"]`).count() === 1 && await page.locator(".cls-week.is-now").count() === 1, "today's class and this week are marked");
   ok(!(await page.locator(".lec-tab").count()), "a recording that belongs to a class isn't listed again under Other Recordings");
   ok(await page.locator('[data-act="course-tab"][data-id="lectures"]').textContent() === "Classes", "the tab is called Classes");
-  ok(await page.locator('.cls-cap .btn.primary:has-text("Record This Class")').count() === 1 && await page.locator('.cls-cap [data-act="lec-photos"]:has-text("Add Photos")').count() === 1 && await page.locator('.cls-cap [data-act="lec-slides"]:has-text("Add Slides or Notes")').count() === 1, "next to Record This Class: Add Photos and Add Slides or Notes");
+  ok(await page.locator('.cls-cap .btn.primary:has-text("Lecture Capture")').count() === 1 && await page.locator('.cls-cap [data-act="lec-photos"]:has-text("Add Photos")').count() === 1 && await page.locator('.cls-cap [data-act="lec-slides"]:has-text("Add Slides or Notes")').count() === 1, "next to Record This Class: Add Photos and Add Slides or Notes");
   ok(await page.evaluate(() => { const w = document.querySelector(".cls-week"); return !!w && w.classList.contains("is-now"); }), "this week comes first, then earlier weeks");
   ok(await page.locator(".cls-fold").count() >= 1 && await page.locator(".cls-fold:not([open])").count() >= 1, "older weeks fold away");
   await page.click('.cls-kinds [data-k="Lab"]'); await page.waitForTimeout(150);
@@ -146,6 +146,27 @@ const shot = async (page, name, sel) => { if (!SHOTS) return; await page.waitFor
     await page.evaluate(() => window.__sbProStudy.applyChanges([{kind: "file", id: "r9", after: null}], null));
     await act(page, "sch-occ", "c1", {type: "meet", key: TODAYKEY}); await page.waitForSelector("#dlg .occv-rows"); await page.click('#dlg [data-act="cls-open"]'); await page.waitForSelector("#dlg .cls-sheet");
   } else ok(false, "Record This Class is offered for today's class");
+  // Slides or notes added first (a capture from slides) keep Record This Class and Upload a Recording; a recording made then
+  // takes the class's slides along, so it plays with them
+  await page.evaluate(k => { const P = window.__sbProStudy, ch = [
+      {kind: "file", id: "sl1", after: {id: "sl1", name: "Lecture 9 Slides.pdf", courseId: "c1", folderId: "notes", kind: "file", cls: k, revs: [{assetId: "u/sl1.pdf", size: 9, type: "application/pdf", at: 1, name: "Lecture 9 Slides.pdf"}], taskIds: [], created: Date.now()}},
+      {kind: "file", id: "sl2", after: {id: "sl2", name: "Handout.pdf", courseId: "c1", folderId: "other", kind: "file", revs: [{assetId: "u/sl2.pdf", size: 9, type: "application/pdf", at: 1, name: "Handout.pdf"}], taskIds: [], created: Date.now()}},
+      {kind: "file", id: "r8", after: {id: "r8", name: "Lecture 9 from slides", courseId: "c1", folderId: "lectures", kind: "file", cls: k, revs: [], taskIds: [], created: Date.now(), lec: {src: "slides", org: "", sum: "", at: 1, att: [{k: "file", id: "sl2"}]}}}];
+    P.applyChanges(ch, null); }, TODAYKEY);
+  await page.evaluate(() => document.querySelector("#dlg").close());
+  await act(page, "sch-occ", "c1", {type: "meet", key: TODAYKEY}); await page.waitForSelector("#dlg .occv-rows"); await page.click('#dlg [data-act="cls-open"]'); await page.waitForSelector("#dlg .cls-sheet");
+  ok(await page.locator('#dlg .cls-items [data-act="lec-view"][data-id="r8"]').count() === 1 && await page.locator('#dlg [data-act="cls-rec"]').count() === 1 && await page.locator('#dlg [data-act="cls-rec-up"]').count() === 1,
+    "with slides captured, the class still offers Record This Class and Upload a Recording");
+  await shot(page, "2b-slides-then-record", "#dlg .sheet");
+  await page.click('#dlg [data-act="cls-rec"]'); await page.waitForTimeout(400);
+  await page.evaluate(() => window.__sbProStudy.applyChanges([{kind: "file", id: "r10", after: {id: "r10", name: "Lecture 9 recording", courseId: "c1", folderId: "lectures", kind: "file", revs: [{assetId: "u/r10.webm", size: 9, type: "audio/webm", at: 1, name: "r10.webm"}], taskIds: [], created: Date.now(), lec: {org: "", sum: "", at: 1}}}], null));
+  await page.waitForTimeout(300);
+  { const r = (await store(page)).files.find(x => x.id === "r10"), att = ((r.lec || {}).att || []).map(a => a.k + ":" + a.id).sort().join();
+    ok(r.cls === TODAYKEY && /file:sl1/.test(att) && /file:sl2/.test(att), "the recording joins the class with its slides and files (the class's own and the capture's): " + JSON.stringify({cls: r.cls, att})); }
+  await page.evaluate(() => { const d = document.querySelector("#dlg"); if (d.open) d.close(); });
+  await act(page, "sch-occ", "c1", {type: "meet", key: TODAYKEY}); await page.waitForSelector("#dlg .occv-rows"); await page.click('#dlg [data-act="cls-open"]'); await page.waitForSelector("#dlg .cls-sheet");
+  ok(await page.locator('#dlg [data-act="cls-rec"]').count() === 0 && await page.locator('#dlg [data-act="cls-rec-up"]').count() === 0, "once it has a recording, the recording buttons go");
+  await page.evaluate(() => window.__sbProStudy.applyChanges(["sl1", "sl2", "r8", "r10"].map(id => ({kind: "file", id, after: null})), null));
   await page.evaluate(() => document.querySelector("#dlg").close());
 
   // 3. The Schedule's class sheet opens the class page

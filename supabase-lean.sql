@@ -213,8 +213,9 @@ declare
   del text[][] := array[
     ['group_reactions','user_id'], ['group_checkins','user_id'], ['group_stats','user_id'], ['group_rsvps','user_id'],
     ['group_quiz_scores','user_id'], ['group_misses','user_id'], ['group_peer_ratings','from_user'], ['group_peer_ratings','to_user'], ['group_messages','user_id'], ['group_items','user_id'], ['group_board_ops','user_id'], ['group_board_people','user_id'], ['group_map_ops','user_id'], ['group_map_people','user_id'], ['group_blocks','blocker_id'],
-    ['group_blocks','blocked_id'], ['group_pro','user_id'], ['group_bans','user_id'], ['group_members','user_id'], ['shared_decks','owner_id'], ['shared_items','owner_id'], ['share_saves','user_id'], ['share_terms_agreements','user_id'], ['user_schools','user_id'], ['course_presence','user_id'], ['classmates_key_log','user_id'], ['classmates_settings','user_id'], ['class_times','user_id'], ['classtimes_settings','user_id'], ['friendships','a'], ['friendships','b'], ['friend_codes','user_id'], ['friend_shares','from_user'], ['friend_shares','to_user'], ['study_profiles','user_id'],
+    ['group_blocks','blocked_id'], ['group_pro','user_id'], ['group_bans','user_id'], ['group_members','user_id'], ['shared_decks','owner_id'], ['shared_items','owner_id'], ['share_saves','user_id'], ['share_terms_agreements','user_id'], ['user_schools','user_id'], ['course_presence','user_id'], ['classmates_key_log','user_id'], ['classmates_settings','user_id'], ['class_times','user_id'], ['classtimes_settings','user_id'], ['friendships','a'], ['friendships','b'], ['friend_codes','user_id'], ['friend_shares','from_user'], ['friend_shares','to_user'], ['peer_review_marks','user_id'], ['peer_review_people','user_id'], ['peer_reviews','owner_id'], ['study_profiles','user_id'],
     ['study_room_people','user_id'], ['study_rooms','started_by'],
+    ['call_segments','user_id'], ['call_consents','user_id'], ['call_quiz_answers','user_id'], ['call_asks','user_id'], ['call_people','user_id'],
     ['capture_idem','user_id'], ['capture_inbox','user_id'], ['capture_tokens','user_id'], ['capture_email','user_id'],
     ['calsync_map','user_id'], ['calsync_accounts','user_id'], ['calsync_trials','user_id'], ['cloud_accounts','user_id'],
     ['reminder_queue','user_id'], ['push_subscriptions','user_id'], ['calendar_feeds','user_id'],
@@ -313,6 +314,27 @@ begin
       completed_by = case when completed_by = p_uid then null else completed_by end
       where p_uid in (assignee_id, created_by, updated_by, completed_by);
     get diagnostics n = row_count; res := res || jsonb_build_object('group_tasks_unlinked', n);
+  end if;
+  -- group calls (supabase-calls.sql): their lines, consents and seats went with the list above; the group keeps its calls and
+  -- recaps, without the account's id or name in them (a task it took on is unassigned in group_tasks above)
+  if to_regclass('public.group_calls') is not null then
+    update public.group_calls set started_by = case when started_by = p_uid then null else started_by end,
+      starter_name = case when started_by = p_uid then '' else starter_name end,
+      notes_by = case when notes_by = p_uid then null else notes_by end
+      where p_uid in (started_by, notes_by);
+    get diagnostics n = row_count; res := res || jsonb_build_object('group_calls_unlinked', n);
+  end if;
+  if to_regclass('public.call_recaps') is not null then
+    update public.call_recaps set made_by = case when made_by = p_uid then null else made_by end,
+      people = coalesce((select jsonb_agg(x) from jsonb_array_elements(people) x where x ->> 'id' is distinct from p_uid::text), '[]'::jsonb)
+      where made_by = p_uid or people @> jsonb_build_array(jsonb_build_object('id', p_uid));
+    get diagnostics n = row_count; res := res || jsonb_build_object('call_recaps_unlinked', n);
+  end if;
+  if to_regclass('public.call_quizzes') is not null then
+    update public.call_quizzes set started_by = null where started_by = p_uid;
+  end if;
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'group_calls' and column_name = 'shared') then   -- a board they were showing in a call
+    update public.group_calls set shared = null where shared ->> 'by' = p_uid::text;
   end if;
   if to_regclass('public.group_task_lists') is not null then
     update public.group_task_lists set created_by = null where created_by = p_uid;

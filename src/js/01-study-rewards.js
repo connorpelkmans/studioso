@@ -217,7 +217,7 @@ function studyDoneHtml(f, cards, total, again){
       <div class="sd-tiles">
         <div class="sd-tile${gain ? " gold" : ""}"><b>${gain ? "+" + gain : "0"}</b><span>newly mastered</span></div>
         <div class="sd-tile"><b>${f.best || 0}</b><span>best run</span></div>
-        <div class="sd-tile"><b>${Math.min(g, t)}/${t}</b><span>${g >= t ? "goal done" : "today's goal"}</span></div>
+        <div class="sd-tile"><b>${Math.min(g, t)} / ${t}</b><span>${g >= t ? "goal done" : "today's goal"}</span></div>
       </div>
       ${got ? `<p class="sd-credits">${SBSC.coin(22)}<b>+${got} Credit${got === 1 ? "" : "s"}</b><span class="mini">earned this session</span></p>` : ""}
       ${again ? `<p class="mini">${total} reviews in all: ${again} ${again === 1 ? "was a card" : "were cards"} you missed and saw again.</p>` : ""}

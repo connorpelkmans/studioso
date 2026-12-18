@@ -181,6 +181,11 @@ if it's missing. No entitlement, capability or Info.plist key is needed for the 
   Apple gives each person a daily allowance (bigger with iCloud+); when it's used up, the phone's model answers, cut to fit. **Before
   turning it on**, change the texts that say nothing leaves the device (AI Features, the privacy policy): the cloud model sends the
   request to Apple's Private Cloud Compute (Apple says nothing is kept or readable, Apple included). Never used for Ask Studyboard.
+* **Studyboard AI (paid Pro and Starter AI) on Apple's models, `src/js/01-ai-apple.js`, off by default.** With the same entitlement and
+  Info.plist key, Studyboard AI's everyday jobs (chat, summaries, cards, quizzes, plans) go to Apple's cloud model and light jobs to
+  the model on the phone, charged to the student's allowance at what Claude would have cost; marking, solving, long documents,
+  pictures and web searches stay on Claude. Switches: `app_flags` `apple_pro` and `apple_starter`. How it works and how to turn it
+  on: cloudflare/ai-pro/README.md, "Apple's models".
 * **Not on device:** YouTube videos (paste the transcript instead) need Studyboard AI or a key, and say so.
 * **Web pages (Cards From a Link):** `readPage` opens the page in an invisible WKWebView on the phone (a private data store, nothing
   kept, 15 seconds at most), lets its scripts run, and returns the HTML; the app extracts its text (`src/js/01-page-text.js`). If it
@@ -307,6 +312,78 @@ Nothing in it has been compiled. Before release, on a real iPhone:
 6. Disconnect and Delete the Studyboard Calendar: the calendar goes away in Calendar.
 
 `tests/applecal.test.js` checks the sync plan and `tests/applecal.e2e.js` the screens, with a stand-in for the plugin.
+
+### 3i. Group calls that keep going with the screen locked (UNTESTED Swift, needs a device)
+
+Study-group voice calls (`src/js/98-calls.js`, the call bar) go through Cloudflare Realtime. On the web and in Electron the page uses the
+browser's own WebRTC; in the iPhone app the web view's WebRTC stops as soon as the app goes to the background, so the call's sound runs
+natively instead. The page still does all of the negotiation (sessions, tracks, renegotiation) in JavaScript; the plugin
+`StudyboardCall` (`native/Call/StudyboardCallPlugin.swift`) only stands in for `RTCPeerConnection` and owns the microphone and the
+speaker. Files: `native/Call/`.
+
+* **Sound:** `AVAudioSession` `.playAndRecord`, mode `.voiceChat` (echo cancelling), options `.allowBluetooth`,
+  `.allowBluetoothA2DP`, `.defaultToSpeaker` (AirPods and other headsets when connected, else the loudspeaker), through WebRTC's
+  `RTCAudioSession`. `UIBackgroundModes` has `audio`, so the call goes on with the screen locked or another app in front. Explain it in
+  the App Review notes, with a demo group that has a call to join.
+* **Lock Screen and Dynamic Island:** a call Live Activity (`StudyboardCallWidget.swift`, in the `StudyboardWidgets` extension next to
+  the Focus one): the group's name, who's talking, how many are in the call and for how long, with **Mute / Unmute** and **Leave**
+  (iOS 17+; App Intent `StudyboardCallControl` in `StudyboardCallAttributes.swift`, which is in both targets). A press is done natively at
+  once (the page may be asleep while the phone is locked) and then reported to the page as an `action` event. No CallKit: a study call
+  doesn't take over the phone's call screen.
+* **Call notes:** `notes(true)` records the student's **own** mic only, in parts of about 20 to 30 seconds cut at a pause, each a complete
+  `.m4a` (AAC, 16 kHz mono, 32 kbit/s) sent to the page as a `chunk` event for transcription. Nothing is recorded while muted (the part
+  so far is finished on mute, a new one starts on unmute) or during an interruption. It's an `AVAudioRecorder` on the same audio session
+  as WebRTC: check on a device that it records alongside WebRTC's voice-processing unit (step 4 below). If it records silence there,
+  the fallback is WebRTC's own audio processing hook (the LiveKit build of WebRTC, `capturePostProcessingDelegate`).
+* **Interruptions:** a phone call, Siri or an alarm (`AVAudioSession.interruptionNotification`) sends `interrupted`, then `resumed`.
+
+**WebRTC:** the Swift package **https://github.com/stasel/WebRTC**, product `WebRTC`, **exact version 159.0.0** (the latest tag on
+2026-12-16; Google's WebRTC M159 built for Apple platforms). Check for a newer tag before a release and change `WEBRTC_VERSION` in
+`scripts/ios-call.js`. Without the package the plugin still builds (`#if canImport(WebRTC)`): `available()` is false and the page uses
+the web view's WebRTC (which stops in the background).
+
+Set up: **automatic.** `npm run ios:stage` (`scripts/ios-call.js`) puts `StudyboardCallPlugin.swift` in the App,
+`StudyboardCallAttributes.swift` in the App and the widget extension, `StudyboardCallWidget.swift` in the widget extension, adds the
+WebRTC package to the App target, turns on `STUDYBOARD_CALL` in the widget extension (so `StudyboardWidgets.swift` lists the call's Live
+Activity), adds `StudyboardCallPlugin` to Capacitor's plugin list (and `MainViewController` registers it too), merges `audio` into
+`UIBackgroundModes` and rewords `NSMicrophoneUsageDescription` in an existing Info.plist (to *"Studyboard uses the microphone while you
+record a lecture or talk in a group call."*, only where it still has the old wording). The widget extension has to exist (3c); without it
+calls work but there is no Lock Screen card. Xcode resolves the package the first time the project opens (File > Packages > Resolve
+Package Versions if it doesn't).
+
+Page API (`native-bridge.js` section 14, `window.StudyboardNative.call`, only when the plugin is in the build; every method resolves,
+never rejects, with false / null when something failed or the plugin didn't answer in time):
+
+```
+available(): Promise<boolean>
+open({iceServers: [{urls, username?, credential?}], title}): Promise<boolean>   // asks for the mic first; false when refused
+addMic(): Promise<boolean>                    // a sendonly audio transceiver with the mic
+createOffer(): Promise<{type: "offer", sdp} | null>, createAnswer(): Promise<{type: "answer", sdp} | null>
+setLocal({type, sdp}): Promise<boolean>, setRemote({type, sdp}): Promise<boolean>
+micMid(): Promise<string | null>              // the mic transceiver's mid once negotiated
+mute(on): Promise<boolean>                    // the mic track only
+volume({mid, v}): Promise<boolean>            // one incoming voice, 0..1
+levels(): Promise<{me, mids: {[mid]: level}} | null>   // 0..1, from the connection's stats, for the speaking rings
+notes(on): Promise<boolean>                   // the student's own mic in parts, as "chunk" events
+status({title, sub, muted, talking, count}): Promise<boolean>   // the Live Activity; true while it shows
+close(): Promise<boolean>                     // ends the connection, the audio session and the Live Activity
+onEvent(fn)   // {type: "state", state: "connected"|"disconnected"|"failed"|"closed"}, {type: "action", action: "mute"|"unmute"|"leave"},
+              // {type: "chunk", b64, mime: "audio/mp4", at, ms}, {type: "interrupted"}, {type: "resumed"}
+```
+
+The bridge checks everything on the way in and out: ICE servers with only `stun:`, `turn:` and `turns:` urls (at most 6), SDP under
+200 KB, mids matching `^[\w-]{1,16}$`, volumes clamped to 0..1, the card's text trimmed to 80 characters, counts 0..500.
+`tests/native-call.test.js` checks the bridge with a stand-in plugin, and `ios-call.js` on Capacitor's own Xcode project.
+
+Nothing in it has been compiled. On two real iPhones (and one Android phone, README-ANDROID.md 13), in the same group call:
+1. Build. Expect small fixes against the WebRTC package's Swift names (the delegate methods, `peerConnection(with:constraints:delegate:)`).
+2. **Screen locked for 30 minutes:** both still hear each other; the Lock Screen card shows who's talking; Mute and Leave work from it.
+3. **AirPods and other Bluetooth headsets:** connect and disconnect them mid-call; the sound moves with them and back to the loudspeaker.
+4. **Call notes:** turn them on, talk, and check that the parts arrive (the page's transcript), that they hold your voice and not
+   silence, and that nothing is recorded while muted.
+5. **Incoming phone call:** answer it, hang up; the page shows the interruption and the call's sound comes back.
+6. **A network that blocks UDP** (a school or office Wi-Fi, or a firewall): the call connects through TURN over TCP/TLS (`turns:`).
+7. Switch Live Activities off for Studyboard in Settings: the call still works, with no card.
 
 ## 4. Build, test and submit
 

@@ -7,7 +7,8 @@ import WidgetKit
 // The Focus timer's Live Activity, and the Home Screen and Lock Screen widgets (native/HomeWidgets: add StudyboardHomeWidgets.swift and
 // StudyboardHomeWidgetData.swift to this target too, see README-IOS.md 3d). The widgets are left out until their files are in the
 // project: npm run ios:stage sets STUDYBOARD_HOME_WIDGETS for this target once StudyboardHomeWidgets.swift is there, so a project
-// without them still builds with the Focus timer alone.
+// without them still builds with the Focus timer alone. The group call's Live Activity (native/Call/StudyboardCallWidget.swift) is
+// listed the same way under STUDYBOARD_CALL, which ios:stage sets once that file is in this target (scripts/ios-call.js).
 // iOS 18+ (and so watchOS 11+ on a paired Apple Watch) gets the Live Activity with a layout made for the watch's Smart Stack;
 // older iOS gets the plain one. One or the other, never both (two configurations for the same attributes would clash). The choice
 // is made in a plain main() rather than inside the bundle: WidgetBundleBuilder rejects #unavailable and if/else, and an
@@ -27,6 +28,9 @@ struct StudyboardWidgetsMain {
 struct StudyboardWidgets18: WidgetBundle {
     var body: some Widget {
         StudyboardFocusLiveActivityWatch()
+        #if STUDYBOARD_CALL
+        StudyboardCallLiveActivity()
+        #endif
         #if STUDYBOARD_HOME_WIDGETS
         StudyboardTodayWidget()
         StudyboardLockWidget()
@@ -37,6 +41,9 @@ struct StudyboardWidgets18: WidgetBundle {
 struct StudyboardWidgets: WidgetBundle {
     var body: some Widget {
         StudyboardFocusLiveActivity()
+        #if STUDYBOARD_CALL
+        StudyboardCallLiveActivity()
+        #endif
         #if STUDYBOARD_HOME_WIDGETS
         StudyboardTodayWidget()
         StudyboardLockWidget()

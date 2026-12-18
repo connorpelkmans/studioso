@@ -117,7 +117,7 @@
         eyes: {lx: 49, rx: 71, y: 72, r: 5, style: "dot", color: "#1F2A4A"},
         mouth: {x: 60, y: 81, w: 3.2, color: "#1F2A4A"},
         cheeks: {lx: 39.5, rx: 80.5, y: 80, w: 4.6, h: 2.8, color: "#FF9FB7"},
-        anchors: {top: [60, 41, 1.12, 0], neck: [60, 92, 1.15, 0, 77, 71], chest: [80, 98, 0.62], back: [91, 74, 0.95], hands: [60, 98, 0.9]},
+        anchors: {top: [60, 41, 1.12, 0], neck: [60, 92, 1.15, 0, 70, 71], chest: [80, 98, 0.62], back: [91, 74, 0.95], hands: [60, 98, 0.9]},
         lines: {
           tap: ["Hi hi! I vote for YOU! Every time!", "Unanimous! You're doing amazing!", "Your ideas count, and so do you!", "All in favor of you? Every hand up!", "A landslide of cheers, just for you!", "Pop in a question, I love those!", "Look at you, showing up again!", "You've got my vote, superstar!"],
           pet: ["Hehe! My slot is smiling!", "Eek! My little ballot is wiggling!"],

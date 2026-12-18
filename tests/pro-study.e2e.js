@@ -7,7 +7,7 @@ const root = path.join(__dirname, "..");
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, "http://x"); let p = decodeURIComponent(u.pathname); if (p === "/") p = "/index.html";
   const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end("no"); return; }
-  const ext = path.extname(f), mime = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".webmanifest": "application/manifest+json"};
+  const ext = path.extname(f), mime = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".webmanifest": "application/manifest+json", ".wasm": "application/wasm"};
   res.writeHead(200, {"content-type": mime[ext] || "application/octet-stream"});
   if (p === "/index.html" || /^\/bundle\/[^/]+\.js$/.test(p)) { res.end((/\.html$/.test(p) ? csp.apply : String)(fs.readFileSync(f, "utf8").replace("const PRO_ENFORCED = true;", "const PRO_ENFORCED = false;").replace('const CAPTURE_EMAIL_DOMAIN = "";', 'const CAPTURE_EMAIL_DOMAIN = "in.studyboard.test";')
     // Quick Capture (and with it Email to Studyboard) is switched off for now in 01-helpers.js; switched on here so it stays tested for when it's back
@@ -93,6 +93,8 @@ function SEED(){
       route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify(reply)}]}, finishReason: "STOP"}]})});
     });
     await ctx.addInitScript(([seed, free, ai]) => {
+      // (a Gemini key counts only for an account Studyboard allows: on a signed-out test page, an "adult" stands for one)
+      if (ai) { window.__SB_TEST = true; window.__SB_ADULT = true; }
       if (ai) { localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); }
       window.SpeechRecognition = window.webkitSpeechRecognition = function(){ const me = this; window.__sr = me; this.start = () => { me.on = true; }; this.stop = () => { me.on = false; setTimeout(() => me.onend && me.onend(), 0); }; };
       window.__say = text => { const r = window.__sr; if (!r || !r.on || !r.onresult) return false; const res = [{transcript: text}]; res.isFinal = true; r.onresult({resultIndex: 0, results: [res]}); return true; };
@@ -263,7 +265,7 @@ function SEED(){
     const ib = page.context().aiBodies;
     ok(page.context().luHits >= 2 && ib.some(b => /You pick icons for a student/.test(b) && /flask-conical/.test(b)) && !ib.some(b => /professional icon designer/.test(b)), "icons come from the icon library: the AI only picks (nothing drawn from scratch)");
     ok(page.context().tbHits >= 2 && ib.some(b => /You pick icons for a student/.test(b) && /tb:microscope/.test(b) && !/tb:heart/.test(b)), "Tabler's icons are searched too; one with a Lucide name stays Lucide's");
-    ok(await page.evaluate(() => /Lucide/.test($("#ciAiPrev .ci-src").textContent) && /Tabler/.test($("#ciAiPrev .ci-src").textContent)), "both icon sets are credited when both are shown");
+    ok(await page.evaluate(() => /Lucide/.test(document.querySelector("#ciAiPrev .ci-src").textContent) && /Tabler/.test(document.querySelector("#ciAiPrev .ci-src").textContent)), "both icon sets are credited when both are shown");
     ok(await page.evaluate(() => /class="a"/.test(document.querySelector("#ciAiPrev .ci-cand svg").innerHTML) && /<g transform="translate\(13\.5 13\.5\) scale\(0\.42\)">/.test(document.querySelectorAll("#ciAiPrev .ci-cand svg")[1].innerHTML)), "the library icon takes the course colour, and a badge sits small in the corner");
     await page.click('#ciAiPrev .ci-cand[data-id="2"]'); await page.click('[data-act="ci-ai-use"]'); await page.waitForTimeout(200);
     ok(await page.evaluate(() => { const c = state.settings.customIcons || []; return c.length > 0 && c[0].name === "Beaker"; }), "the chosen one is kept");
@@ -285,12 +287,13 @@ function SEED(){
     await tab(page, "notes");
     ok(await page.locator('[data-act="lec-open"]').count() === 0, "Notes no longer has Record This Class");
     await tab(page, "courses"); await act(page, "open-course", "c1"); await page.waitForTimeout(250);
-    ok(await page.evaluate(() => { const b = document.querySelector('.c2-head [data-act="lec-open"]'); return !!b && b.previousElementSibling && b.previousElementSibling.dataset.act === "ask-course"; }), "a course has Record This Class beside Ask");
+    ok(await page.evaluate(() => { const b = document.querySelector('.c2-head [data-act="lec-open"]'); return !!b && b.previousElementSibling && b.previousElementSibling.dataset.act === "ask-course"; }), "a course has Lecture Capture beside Ask");
     ok(await page.locator('.cd-tabs [data-id="lectures"]').count() === 1, "a course has a Classes tab");
-    await page.click('.c2-head [data-act="lec-open"]'); await page.waitForTimeout(250);
+    await page.click('.c2-head [data-act="lec-open"]'); await page.waitForTimeout(250); await page.click('[data-act="lcap-rec"]'); await page.waitForTimeout(250);
     ok(await page.evaluate(() => /BIO101/.test(document.querySelector(".lec-for").textContent) && !document.getElementById("lecCourse") && !document.getElementById("lecTitle")), "from a course, the recorder is for that course and asks no name yet");
     await page.evaluate(() => { const md = navigator.mediaDevices, orig = md.getUserMedia.bind(md), pq = navigator.permissions.query.bind(navigator.permissions); window.__micState = "denied";
-      md.getUserMedia = c => window.__micState ? Promise.reject(Object.assign(new Error("no"), {name: "NotAllowedError"})) : orig(c);
+      md.getUserMedia = c => { window.__micAsked = c; return window.__micState ? Promise.reject(Object.assign(new Error("no"), {name: "NotAllowedError"})) : orig(c); };
+      const MR = window.MediaRecorder; window.__recorders = []; window.MediaRecorder = class extends MR { constructor(s, o){ super(s, o); window.__recorders.push(o || {}); } };
       navigator.permissions.query = d => d && d.name === "microphone" && window.__micState ? Promise.resolve({state: window.__micState}) : pq(d); });
     await page.click('[data-act="lec-start"]'); await page.waitForSelector(".lec-err", {timeout: 4000});
     ok(/address bar, set Microphone to Allow/.test(await page.textContent(".lec-err")), "a blocked microphone says how to allow it");
@@ -301,6 +304,8 @@ function SEED(){
     await page.click('[data-act="lec-start"]');
     await page.waitForSelector(".lec-live", {timeout: 8000});
     ok(await page.evaluate(() => window.__sbProStudy.rec().view === "rec"), "recording");
+    const micAsked = await page.evaluate(() => window.__micAsked.audio);
+    ok(micAsked.echoCancellation === false && micAsked.noiseSuppression === false && micAsked.autoGainControl === false && micAsked.voiceIsolation === false && (micAsked.channelCount === 1 || (micAsked.channelCount && micAsked.channelCount.exact === 1)), "the microphone is asked for without the voice-call clean-up that muffles a lecturer, in one channel: " + JSON.stringify(micAsked));
     await page.waitForTimeout(1300);
     ok(await page.evaluate(() => window.__say("Osmosis moves water across a membrane.")), "live captions are listening");
     await page.click('[data-act="lec-mark"]'); await page.waitForTimeout(200);
@@ -320,6 +325,24 @@ function SEED(){
     ok(rv.size > 0 && rv.audio, "stopping gives a recording to listen to (" + rv.size + " bytes)");
     ok(/Osmosis moves water across a membrane\.[\s\S]*★ 0:0\d[\s\S]*Diffusion goes/.test(rv.text), "the transcript has the captions with the mark in place: " + JSON.stringify(rv.text));
     ok(rv.segs === 1, "one part to transcribe");
+    const recs = await page.evaluate(() => window.__recorders);
+    ok(recs.length === 1 && [48000, 64000].includes(recs[0].audioBitsPerSecond), "one recorder on the microphone, at 48 kbit/s (64 for a microphone that opens in stereo): " + JSON.stringify(recs));
+    // a real recording, cut where the browser's file allows: each part plays on its own, and together they're all of it
+    // (WebM, and MP4 as Safari records, where this browser can make it)
+    for (const mime of ["audio/webm;codecs=opus", "audio/mp4"]) {
+    if (!(await page.evaluate(m => MediaRecorder.isTypeSupported(m), mime))) continue;
+    const cutReal = await page.evaluate(async mime => {
+      const L = window.__sbProStudy.lecture, st = await navigator.mediaDevices.getUserMedia({audio: true});
+      const mr = new MediaRecorder(st, {mimeType: mime, audioBitsPerSecond: 48000}), C = L.cutter(mime), chunks = []; let q = Promise.resolve();
+      mr.ondataavailable = e => { chunks.push(e.data); const d = e.data; q = q.then(() => d.arrayBuffer()).then(b => C.feed(new Uint8Array(b))); };
+      mr.start(500); await new Promise(r => setTimeout(r, 4600)); await new Promise(r => { mr.onstop = r; mr.stop(); }); await q; st.getTracks().forEach(t => t.stop());
+      const all = new Blob(chunks, {type: mime}), parts = L.cutAll(C, all, all.size, 1500), ac = new OfflineAudioContext(1, 1, 48000);
+      const durs = []; for (const b of parts.segs) durs.push((await ac.decodeAudioData(await b.arrayBuffer())).duration);
+      return {state: C.state, at: parts.at, durs, whole: (await ac.decodeAudioData(await all.arrayBuffer())).duration};
+    }, mime);
+    const sum = cutReal.durs.reduce((a, b) => a + b, 0);
+    ok(cutReal.state === "ok" && cutReal.durs.length >= 2 && cutReal.durs.every(d => d > 0.4) && Math.abs(sum - cutReal.whole) < 0.3 && cutReal.at[0] === 0, `a real ${mime} recording cut into parts: each plays on its own, and together they're all of it: ` + JSON.stringify(cutReal));
+    }
     ok(await page.locator("#lecKeep").isDisabled(), "without file storage, keeping the recording isn't offered");
     await page.click('[data-act="lec-ai"]');
     await page.waitForFunction(() => { const t = document.getElementById("lecText"); return t && /Today we talk about osmosis/.test(t.value); }, null, {timeout: 15000});
@@ -429,21 +452,40 @@ function SEED(){
     await page.evaluate(() => dlg.close()); await page.waitForTimeout(150);
     await page.evaluate(() => { window.__srKeep = window.SpeechRecognition; window.SpeechRecognition = window.webkitSpeechRecognition = undefined; window.__sbProStudy.lecCapMs(1500); });
     await tab(page, "courses"); await act(page, "open-course", "c1"); await page.waitForTimeout(250);
-    await page.click('.c2-head [data-act="lec-open"]'); await page.waitForTimeout(250);
+    await page.click('.c2-head [data-act="lec-open"]'); await page.waitForTimeout(250); await page.click('[data-act="lcap-rec"]'); await page.waitForTimeout(250);
     ok(/Written by Google Gemini every 30 seconds/.test(await page.textContent(".lec-body")) && await page.locator("#lecCap").isChecked(), "without the browser's speech service, live captions come from Gemini");
-    const before = page.context().aiBodies.length;
+    const before = page.context().aiBodies.length, recsBefore = await page.evaluate(() => window.__recorders.length);
     await page.click('[data-act="lec-start"]'); await page.waitForSelector(".lec-live", {timeout: 8000});
     await page.waitForFunction(() => /Today we talk about osmosis/.test((document.querySelector(".lec-caps") || {}).textContent || ""), null, {timeout: 15000});
     ok(true, "captions appear while recording");
     ok(page.context().aiBodies.slice(before).some(b => /inline_data/.test(b) && /Thirty seconds of a lecture/.test(b)), "each short piece goes to Gemini as it's recorded");
+    ok(await page.evaluate(() => window.__recorders.length) === recsBefore + 1, "cut from the one recording, not from a second recorder on the microphone");
     await page.click('[data-act="lec-stop"]'); await page.waitForSelector("#lecText", {timeout: 20000});
     ok(await page.evaluate(() => /Today we talk about osmosis/.test(document.getElementById("lecText").value) && window.__sbProStudy.rec().by === "ai"), "when it stops, the transcript is already written");
     await page.click('[data-act="lec-discard"]'); await page.waitForSelector("#askDlg[open]", {timeout: 4000}); await page.click("#askYes"); await page.waitForTimeout(300);
+    // a recording that can't be cut (here: read as the wrong format): a recorder of their own takes over the parts for
+    // transcription and the captions, from where cutting stopped, and nothing is lost
+    await page.evaluate(() => window.__sbProStudy.lecCutAs("audio/mp4"));
+    await tab(page, "courses"); await act(page, "open-course", "c1"); await page.waitForTimeout(250);
+    await page.click('.c2-head [data-act="lec-open"]'); await page.waitForTimeout(250); await page.click('[data-act="lcap-rec"]'); await page.waitForTimeout(250);
+    const recsFb = await page.evaluate(() => window.__recorders.length);
+    await page.click('[data-act="lec-start"]'); await page.waitForSelector(".lec-live", {timeout: 8000});
+    await page.waitForFunction(() => /Today we talk about osmosis/.test((document.querySelector(".lec-caps") || {}).textContent || ""), null, {timeout: 15000});
+    await page.waitForTimeout(1500);
+    await page.click('[data-act="lec-stop"]'); await page.waitForSelector("#lecText", {timeout: 20000});
+    const fb = await page.evaluate(async () => { const R = window.__sbProStudy.rec(), ac = new OfflineAudioContext(1, 1, 48000), durs = [];
+      for (const b of R.segs) durs.push((await ac.decodeAudioData(await b.arrayBuffer())).duration);
+      return {fallback: R.fallback, cutEnd: R.cutEnd, durs, whole: (await ac.decodeAudioData(await R.blob.arrayBuffer())).duration, recs: window.__recorders.length, text: document.getElementById("lecText").value}; });
+    const fbSum = fb.durs.reduce((a, b) => a + b, 0);
+    ok(fb.fallback === "on" && fb.cutEnd > 0 && fb.durs.length === 2 && Math.abs(fbSum - fb.whole) < 0.5, "when it can't be cut, the start and the rest go as parts of their own, all of it: " + JSON.stringify(fb));
+    ok(fb.recs - recsFb >= 3 && /Today we talk about osmosis/.test(fb.text), "with recorders of their own for parts and captions, which still come");
+    await page.click('[data-act="lec-discard"]'); await page.waitForSelector("#askDlg[open]", {timeout: 4000}); await page.click("#askYes"); await page.waitForTimeout(300);
+    await page.evaluate(() => window.__sbProStudy.lecCutAs(""));
     await page.evaluate(() => { window.SpeechRecognition = window.webkitSpeechRecognition = window.__srKeep; window.__sbProStudy.lecCapMs(30000); });
     const lecDrafts = pg => pg.evaluate(() => new Promise(res => { const r = indexedDB.open("studyboard-lecture-drafts", 1); r.onsuccess = () => { const db = r.result; if (!db.objectStoreNames.contains("meta")) { res([]); return; } const q = db.transaction("meta").objectStore("meta").getAll(); q.onsuccess = () => res(q.result); q.onerror = () => res([]); }; r.onerror = () => res([]); }));
     ok((await lecDrafts(page)).length === 0, "the saved lecture left no draft behind");
     await tab(page, "courses"); await act(page, "open-course", "c1"); await page.waitForTimeout(250);
-    await page.click('.c2-head [data-act="lec-open"]'); await page.waitForTimeout(250);
+    await page.click('.c2-head [data-act="lec-open"]'); await page.waitForTimeout(250); await page.click('[data-act="lcap-rec"]'); await page.waitForTimeout(250);
     await page.click('[data-act="lec-start"]'); await page.waitForSelector(".lec-live", {timeout: 8000});
     ok((await lecDrafts(page)).some(d => d.state === "recording" && d.cid === "c1"), "a draft starts as soon as recording does");
     await page.waitForTimeout(1200); await page.click('[data-act="lec-stop"]'); await page.waitForSelector("#lecText", {timeout: 8000});
@@ -619,15 +661,15 @@ function SEED(){
     await free.evaluate(() => dlg.close()); await free.waitForTimeout(100);
     await tab(free, "notes");
     ok(await free.locator('[data-act="lec-open"]').count() === 0, "free: Notes has no Record This Class (it lives on the course)");
-    // free plan: one lecture every two weeks; the recorder opens with a note saying so, and once it's used, the Pro sheet
-    ok(await free.evaluate(() => StudyboardPlan.runsLeft("lecture") === 1), "free: one free lecture every two weeks");
-    await act(free, "lec-open"); await free.waitForTimeout(300);
-    if (await free.evaluate(() => !!dlg.querySelector(".lec-body"))) ok(await free.evaluate(() => !!dlg.querySelector(".lec-body .lec-free") && !dlg.querySelector(".plan-sheet")), "free: the recorder opens, saying it's the free lecture for these two weeks");
+    // free plan: two captured classes a month (RUN_RULES.lecture in 10-plan.js); the recorder opens with a note saying so, and once they're used, the Pro sheet
+    ok(await free.evaluate(() => StudyboardPlan.runsLeft("lecture") === 2), "free: two free captured classes a month");
+    await act(free, "lec-open"); await free.waitForTimeout(300); await free.click('[data-act="lcap-rec"]'); await free.waitForTimeout(300);
+    if (await free.evaluate(() => !!dlg.querySelector(".lec-body"))) ok(await free.evaluate(() => !!dlg.querySelector(".lec-body .lec-free") && !dlg.querySelector(".plan-sheet")), "free: the recorder opens, saying it uses a free captured class");
     await free.evaluate(() => dlg.open && dlg.close());
-    await free.evaluate(async () => await StudyboardPlan.takeRun("lecture", null, {quiet: true}));
-    ok(await free.evaluate(() => StudyboardPlan.runsLeft("lecture") === 0), "free: once it's used, none are left until the next two weeks");
-    await act(free, "lec-open"); await free.waitForTimeout(300);
-    ok(await free.evaluate(() => !!dlg.querySelector(".plan-sheet") && /1 free captured class every two weeks/.test(dlg.textContent)), "free: with the free captured class used, the recorder opens the Pro sheet, saying when the next one comes");
+    await free.evaluate(async () => { await StudyboardPlan.takeRun("lecture", null, {quiet: true}); await StudyboardPlan.takeRun("lecture", null, {quiet: true}); });
+    ok(await free.evaluate(() => StudyboardPlan.runsLeft("lecture") === 0), "free: once both are used, none are left until next month");
+    await act(free, "lec-open"); await free.waitForTimeout(300); await free.click('[data-act="lcap-rec"]'); await free.waitForTimeout(300);
+    ok(await free.evaluate(() => !!dlg.querySelector(".plan-sheet") && /2 free captured classes a month/.test(dlg.textContent)), "free: with the free captured classes used, the recorder opens the Pro sheet, saying when the next one comes");
     await free.evaluate(() => dlg.close());
     ok(/See Studyboard Pro/.test(await free.evaluate(() => window.__sbProStudy.email.box())), "free: Email to Studyboard points to Pro");
     await act(free, "cal-sync"); await free.waitForTimeout(250);

@@ -73,6 +73,10 @@
   nav.tabs.ph-seatcut .in :is(.ph-nl,.ph-nr)[aria-current="page"]::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:0;background:var(--spine-hi);pointer-events:none}
   nav.tabs.ph-seatcut .in .ph-nl[aria-current="page"]::before{-webkit-mask:var(--ph-selm-l) 0 0/100% 100% no-repeat;mask:var(--ph-selm-l) 0 0/100% 100% no-repeat}
   nav.tabs.ph-seatcut .in .ph-nr[aria-current="page"]::before{-webkit-mask:var(--ph-selm-r) 0 0/100% 100% no-repeat;mask:var(--ph-selm-r) 0 0/100% 100% no-repeat}
+  /* light bars (data-spine-light): the selected tab is a white wash, not --spine-hi; beside the seat that wash is the cut-out layer
+     (the button's own full-size wash, and the dark side marker the light bars give ::before on a desktop, would show instead) */
+  :root[data-spine-light] nav.tabs.ph-seatcut .in :is(.ph-nl,.ph-nr)[aria-current="page"],:root[data-spine-light] nav.tabs .in [data-tab="companion"][aria-current="page"]{background:transparent!important}
+  :root[data-spine-light] nav.tabs.ph-seatcut .in :is(.ph-nl,.ph-nr)[aria-current="page"]::before{background:rgba(255,255,255,.4)}
   nav.tabs .in [data-tab="companion"][aria-current="page"]::after{box-shadow:0 0 0 4px var(--accent-band,var(--accent)),0 0 0 7px color-mix(in srgb,var(--spine-bg,var(--spine)) 94%,transparent),0 8px 18px rgba(8,20,50,.28)}
   body.cp-docked nav.tabs .in [data-tab="companion"] svg{visibility:hidden}
   /* The Add button */
@@ -555,12 +559,13 @@ dialog:has(> .sheet > .g2-sheet-head){background:transparent}
   @media (max-width:350px){.next-up .nu-alloc .nu-td{display:none}}
 }
 
-/* Phones stay upright: sideways shows a "turn your phone" screen, except in full-screen notes and whiteboard. Only on
+/* Phones stay upright: sideways shows a "turn your phone" screen, except in full-screen notes and whiteboard, slides being written
+   on (a slide is wider than tall, so it's biggest sideways) and a notes page. Only on
    phone-short screens, and never while typing (a keyboard can leave a small phone's page wider than it is tall) */
 @media (orientation:landscape) and (max-height:460px) and (pointer:coarse){
-  html:not(.board-max):not(.kb-open):not(:has(:is(input,textarea,[contenteditable]):focus)){overflow:hidden}
-  html:not(.board-max):not(.kb-open):not(:has(:is(input,textarea,[contenteditable]):focus)) :is(body,dialog,.fab){visibility:hidden!important}
-  html:not(.board-max):not(.kb-open):not(:has(:is(input,textarea,[contenteditable]):focus))::before{content:"Turn your phone upright to keep using Studyboard.\A Notes and the whiteboard can go sideways in full screen.";white-space:pre-wrap;position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px 48px;background:var(--bg,#f4f6fa);color:var(--ink,#1a2238);font:700 1.05rem/1.5 var(--display,system-ui)}
+  html:not(.board-max):not(.kb-open):not(:has(:is(input,textarea,[contenteditable]):focus)):not(:has(dialog[open] :is(.pdr-deck,.ln-sheet))){overflow:hidden}
+  html:not(.board-max):not(.kb-open):not(:has(:is(input,textarea,[contenteditable]):focus)):not(:has(dialog[open] :is(.pdr-deck,.ln-sheet))) :is(body,dialog,.fab){visibility:hidden!important}
+  html:not(.board-max):not(.kb-open):not(:has(:is(input,textarea,[contenteditable]):focus)):not(:has(dialog[open] :is(.pdr-deck,.ln-sheet)))::before{content:"Turn your phone upright to keep using Studyboard.\A Notes, slides and the whiteboard can go sideways in full screen.";white-space:pre-wrap;position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px 48px;background:var(--bg,#f4f6fa);color:var(--ink,#1a2238);font:700 1.05rem/1.5 var(--display,system-ui)}
 }
 
 /* Group page on phones: a smaller banner and icon, and the section tabs in one row that scrolls sideways and stays at the

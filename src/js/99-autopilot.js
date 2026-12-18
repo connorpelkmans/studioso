@@ -388,7 +388,7 @@ const AUTOPILOT = (() => {
     const fix = free
       ? `<button type="button" class="link-btn" data-act="ap-fixweek">Fix My Week</button> <span class="free-tag">${esc(PLAN.freeLabel("week"))}</span>`
       : `<button type="button" class="link-btn" data-act="ap-pain">Let Autopilot Fix It</button> ${PRO_BADGE}`;
-    return `<div class="ap-line ap-pain" role="status" data-free="${free ? 1 : 0}"><span class="ap-t">${over.length} study sessions are overdue. Catch Up by hand, or let Autopilot fix it.</span> <span class="ap-a">${ex ? `<button type="button" class="link-btn" data-act="prep-catch" data-id="${esc(ex)}">Catch Up</button><span aria-hidden="true"> · </span>` : ""}${fix}</span><button type="button" class="icon-btn sm ap-x" data-act="ap-pain-no" aria-label="Not now">${CLOSE}</button></div>`;
+    return `<div class="ap-line ap-pain" role="status" data-free="${free ? 1 : 0}"><span class="ap-t">${over.length} study sessions are overdue. Catch Up by hand, or let Autopilot fix it.</span> <span class="ap-a">${ex ? `<button type="button" class="link-btn" data-act="prep-catch" data-id="${esc(ex)}">Catch Up</button><span aria-hidden="true"> · </span>` : ""}${fix}</span><button type="button" class="icon-btn sm ap-x" data-act="ap-pain-no" aria-label="Not Now">${CLOSE}</button></div>`;
   }
   // Fix My Week: Autopilot once, now, on this month's free use (taken only when something can move), with Undo
   let fixing = false;
@@ -529,10 +529,10 @@ const AUTOPILOT = (() => {
     const L = locked(), m = mode(), S = window.SBSMART, C = window.SBPRO && SBPRO.calAround, tag = L || tagPro();
     const tight = S && S.state ? S.state() : {on: false, locked: L}, cal = C ? C.state() : {on: false, names: "", locked: L};
     return [
-      sw("move", "Move missed sessions", "The first time you open Studyboard each day, missed study sessions and steps move to your next free time. Due dates never move.", !L && m !== "off",
+      sw("move", "Move Missed Sessions", "The first time you open Studyboard each day, missed study sessions and steps move to your next free time. Due dates never move.", !L && m !== "off",
         !L && m !== "off" ? `<label class="mi-check ap-askme"><input type="checkbox" data-act="ap-sw" data-id="ask" ${m === "ask" ? "checked" : ""}> Ask me first</label>` : "", tag),
-      sw("tight", "Warn me when time is tight", tight.trialEnds ? `When a task needs more time than you have free before it's due, Today's Plan and a reminder say so. Free trial until ${esc(tight.trialEnds)}.` : "When a task needs more time than you have free before it's due, Today's Plan and a reminder say so.", tight.on && !tight.locked, "", tag && !tight.trialEnds),
-      sw("cal", "Plan around my calendar", cal.names ? `Your ${esc(cal.names)} events come in, so study is never booked over them.` : "Connect Google Calendar or Outlook. Your classes and shifts come in, so study is never booked over them.", cal.on, "", tag && !cal.trial)
+      sw("tight", "Warn Me When Time Is Tight", tight.trialEnds ? `When a task needs more time than you have free before it's due, Today's Plan and a reminder say so. Free trial until ${esc(tight.trialEnds)}.` : "When a task needs more time than you have free before it's due, Today's Plan and a reminder say so.", tight.on && !tight.locked, "", tag && !tight.trialEnds),
+      sw("cal", "Plan Around My Calendar", cal.names ? `Your ${esc(cal.names)} events come in, so study is never booked over them.` : "Connect Google Calendar or Outlook. Your classes and shifts come in, so study is never booked over them.", cal.on, "", tag && !cal.trial)
     ].join("");
   });
   function setSwitch(key, on, el){

@@ -169,7 +169,7 @@
         eyes: {lx: 48.5, rx: 71.5, y: 59, r: 5.2, style: "sparkle", color: "#4A1430"},
         mouth: {x: 60, y: 68.5, w: 3, color: "#4A1430"},
         cheeks: {lx: 40, rx: 80, y: 67, w: 4.4, h: 2.7, color: "#FF5C8A"},
-        anchors: {top: [60, 34, 0.9, 0], neck: [60, 77, 0.9, 0, 64, 55], chest: [72, 83.5, 0.6], back: [86, 48, 0.8], hands: [60, 92, 0.85]},
+        anchors: {top: [60, 34, 0.9, 0], neck: [60, 77, 0.9, 0, 54, 55], chest: [72, 83.5, 0.6], back: [86, 48, 0.8], hands: [60, 92, 0.85]},
         lines: {
           tap: ["Ba-dum! Ba-dum! Hi hi!", "My heart beats faster when you're here!", "You care so much, and it shows!", "Every beat is cheering for you!", "You've got the biggest heart around!", "Steady rhythm, happy you!", "Kindness looks great on you!", "I love you a whole heartbeat's worth!"],
           pet: ["Ba-dum! That made me skip a beat!", "Aww! I'm all warm and fluttery!"],
@@ -289,7 +289,7 @@
         eyes: {lx: 49, rx: 71, y: 74, r: 5.4, style: "dot", color: "#3A1A34"},
         mouth: {x: 60, y: 83, w: 3, color: "#3A1A34"},
         cheeks: {lx: 40.5, rx: 79.5, y: 81.5, w: 4.4, h: 2.7, color: "#FF6F9A"},
-        anchors: {top: [60, 42.5, 0.95, 0], neck: [60, 93, 1.15, 0, 74, 63], chest: [77, 99, 0.62], back: [91, 68, 0.9], hands: [60, 97, 0.9]},
+        anchors: {top: [60, 42.5, 0.95, 0], neck: [60, 93, 1.15, 0, 58, 63], chest: [77, 99, 0.62], back: [91, 68, 0.9], hands: [60, 97, 0.9]},
         lines: {
           tap: ["Ding! Idea alert! Hi hi!", "Your neurons are firing so bright!", "Ooh, I love how you think!", "Big thoughts, happy brain!", "Curiosity looks amazing on you!", "Every question grows a new idea!", "My light bulb is on because of you!", "You're wired for wonderful things!"],
           pet: ["Hehe! That tickles my wrinkles!", "Ooh! Happy brain chemicals!"],
@@ -357,7 +357,7 @@
         eyes: {lx: 50, rx: 70, y: 58, r: 5, style: "sparkle", color: "#3A3160"},
         mouth: {x: 60, y: 67, w: 3, color: "#3A3160"},
         cheeks: {lx: 41.5, rx: 78.5, y: 65.5, w: 4.4, h: 2.7, color: "#FF9EC0"},
-        anchors: {top: [60, 29.5, 0.95, 0], neck: [60, 76, 1, 0, 66, 58], chest: [76, 82, 0.6], back: [86, 50, 0.8], hands: [60, 80, 0.85]},
+        anchors: {top: [60, 29.5, 0.95, 0], neck: [60, 76, 1, 0, 57, 58], chest: [76, 82, 0.6], back: [86, 50, 0.8], hands: [60, 80, 0.85]},
         lines: {
           tap: ["Ooh! I just had a thought: you rock!", "What if today is your best day yet?", "I wonder how amazing you'll be today!", "Thinking happy thoughts about you!", "Curious minds go the farthest!", "Pop! Another great idea!", "Your thoughts are so bright!", "Floating by to say you're wonderful!"],
           pet: ["Hehe! I'm all floaty and fizzy!", "Ooh! That gave me happy thoughts!"],

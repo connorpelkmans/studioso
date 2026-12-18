@@ -228,7 +228,7 @@
         eyes: {lx: 52, rx: 68, y: 62, r: 4.6, style: "sparkle", color: "#3A2A10"},
         mouth: {x: 60, y: 71, w: 2.9, color: "#3A2A10"},
         cheeks: {lx: 45, rx: 75, y: 69, w: 4, h: 2.5, color: "#FF9F8F"},
-        anchors: {top: [60, 32.5, 0.85, 0], neck: [60, 79.5, 0.9, 0, 46, 37], chest: [72, 86, 0.6], back: [88, 54, 0.8], hands: [60, 84, 0.85]},
+        anchors: {top: [60, 32.5, 0.85, 0], neck: [60, 79.5, 0.9, 0, 36, 37], chest: [72, 86, 0.6], back: [88, 54, 0.8], hands: [60, 84, 0.85]},
         lines: {
           tap: ["Hi! A leaf for you, and another!", "Every win counts, even the tiny ones!", "You're a champion of showing up!", "Victory is made of little steps!", "Crowning you with leaves today!", "Big win, small win, all wins!", "Glowing with pride for you!"],
           pet: ["Hehe! My leaves are rustling!", "Aww! That's a golden pat!"],
@@ -432,7 +432,7 @@
         eyes: {lx: 51, rx: 69, y: 68, r: 4.8, style: "sparkle", color: "#2A1648"},
         mouth: {x: 60, y: 77, w: 3, color: "#2A1648"},
         cheeks: {lx: 44, rx: 76, y: 75, w: 4.2, h: 2.6, color: "#FF9FD8"},
-        anchors: {top: [60, 34.5, 0.8, 0], neck: [60, 85, 0.85, 0, 51, 45], chest: [70, 90.5, 0.55], back: [86, 62, 0.8], hands: [60, 92, 0.85]},
+        anchors: {top: [60, 34.5, 0.8, 0], neck: [60, 85, 0.85, 0, 45, 45], chest: [70, 90.5, 0.55], back: [86, 62, 0.8], hands: [60, 92, 0.85]},
         lines: {
           tap: ["Hmmmm! That's my happy hum!", "You make me glow brighter!", "Focus makes crystals grow. Let's grow!", "Bright mind, bright day!", "I'll light the way, you take the steps!", "Little light, big belief in you!", "Shine on, study star!"],
           pet: ["Hehe! I'm humming all over!", "Aww! Now I'm extra sparkly!"],

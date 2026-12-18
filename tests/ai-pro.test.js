@@ -318,6 +318,10 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
   H = harness(); eq((await tcall(H, audio(P.MAX_AUDIO_BYTES + 1))).s, 413, "over 20 MB is refused");
   H = harness(); eq((await tcall(H, audio(1000), {...ENV, WHISPER_OFF: "1"})).s, 503, "transcription can be turned off on its own");
   H = harness({tier: "none"}); eq((await tcall(H, audio(1000))).s, 403, "free accounts can't transcribe");
+  H = harness({whisper: () => ({text: "Cells. Membranes now.", transcription_info: {duration: 30}, segments: [{start: 0.04, end: 2, text: " Cells."}, {start: 12.345, end: 14, text: "  Membranes\n now. "}, {start: 11, text: "out of order"}, {start: NaN, text: "x"}, {start: 20, text: "  "}]})});
+  x = await tcall(H, audio(240000));
+  eq(x.j.segs, [[0, "Cells."], [12.3, "Membranes now."], [12.3, "out of order"]], "Whisper's sentence timings come back too, tidy and in order");
+  H = harness(); x = await tcall(H, audio(240000)); eq(x.j.segs, undefined, "and nothing extra without them");
 
 
   /* Search by meaning */
@@ -403,9 +407,30 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
   let allHaiku = true;
   for (const name of Object.keys(P.TASKS).concat(["unknown-job", "__proto__"])) for (const soft of [false, true]) for (const web of [null, {search: true, fetch: true}]) {
     const t = P.taskOf(name, soft), r = P.buildRequest({system: "s", blocks: [{type: "text", text: "q"}], schema: {type: "object", properties: {}, additionalProperties: false}, task: t, web});
-    if (r.model !== "claude-haiku-5-5" || !["low", "medium", "high"].includes(r.output_config.effort) || (t.effort === "none") !== (r.thinking.type === "disabled")) allHaiku = false;
+    const want = name === "mock-plan" && !soft ? "claude-sonnet-5-5" : "claude-haiku-5-5";
+    if (r.model !== want || !["low", "medium", "high"].includes(r.output_config.effort) || (t.effort === "none") !== (r.thinking.type === "disabled")) allHaiku = false;
   }
-  ok(allHaiku, "every job, before and past the soft limit, with or without web lookups: Haiku 5.5 at its own effort (thinking off only for the no-thinking jobs)");
+  ok(allHaiku, "every job, before and past the soft limit, with or without web lookups: Haiku 5.5 at its own effort (thinking off only for the no-thinking jobs), except the mock exam's plan: Sonnet 5.5, and Haiku past the soft limit");
+  eq(Object.entries(P.TASKS).filter(([, t]) => t.model).map(([k, t]) => k + ":" + t.model), ["mock-plan:sonnet"], "Sonnet for one step only");
+
+  /* The mock exam's plan on Sonnet: its own prices, its input always counted and capped, so a whole mock costs $0.15 or less */
+  const SON = P.MODELS.sonnet.price, plan = P.TASKS["mock-plan"];
+  eq([SON.in, SON.out, SON.cacheWrite], [2e-6, 10e-6, 2.5e-6], "Sonnet 5.5's rates: $2 in, $10 out, $2.50 cache writes per million");
+  eq(P.costOf({input_tokens: 20000, output_tokens: 5000}, "sonnet"), 90000, "a plan of 20,000 tokens in and 5,000 out costs 9 cents");
+  eq(P.costOf({input_tokens: 20000, output_tokens: 5000}), 4500, "the same on Haiku: under half a cent");
+  eq(P.costOf({input_tokens: 150000, output_tokens: 0}, "sonnet"), 300000, "no long-prompt rate on Sonnet");
+  const planWorst = P.worstCost(plan.maxIn, plan.out, "sonnet"), haikuWorst = P.worstCost(30000, P.TASKS.quiz.out) / 2;
+  ok(planWorst <= 111000, `the plan's worst case is 11.1 cents or less (${planWorst})`);
+  ok(planWorst + 2 * P.worstCost(25000, P.TASKS.quiz.out) <= 150000, "the plan, then two Haiku steps at their worst (every output token used): 15 cents or less");
+  void haikuWorst;
+  H = harness({count: () => 30000});
+  x = await J(await call(H, job({task: "mock-plan", content: [{type: "text", text: "material ".repeat(4000)}]})));
+  eq([x.s, x.j.error, x.j.tokens, x.j.max], [413, "too_long", 30200, 21000], "a plan over its cap is turned away, with its size and the cap (the app sends less)");
+  ok(H.counts.length === 1 && H.calls.length === 0, "counted by Anthropic, never run");
+  H = harness({count: () => 15000});
+  x = await J(await call(H, job({task: "mock-plan"})));
+  ok(x.s === 200 && H.counts.length === 1 && H.calls[0].model === "claude-sonnet-5-5" && H.calls[0].max_tokens === 5800, "a short plan is counted too (its charge is reserved at its real size) and runs on Sonnet, at most 5,800 tokens out");
+  eq(H.meterOf().s.m.get("days") ? Object.values(H.meterOf().s.m.get("days"))[0] : null, P.costOf({input_tokens: 1000, output_tokens: 200}, "sonnet"), "and is charged at Sonnet's rates");
   eq(Object.entries(P.TASKS).filter(([, t]) => t.effort === "high").map(([k]) => k).sort(), ["breakdown", "cards", "cases", "grade", "practice", "quiz", "rubric", "syllabus", "tutor"], "the high-thinking jobs");
   eq(Object.entries(P.TASKS).filter(([, t]) => t.effort === "none").map(([k]) => k).sort(), ["annintel", "classify", "describe", "line", "news", "ping", "quickadd", "remote", "tag", "triage"], "the no-thinking jobs");
 

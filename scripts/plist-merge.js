@@ -45,4 +45,22 @@ function mergePlist(target, additions){
   if (at < 0) throw new Error("ios-stage: Info.plist has no closing </dict>");
   return {text: target.slice(0, at) + ins + "\n" + target.slice(at), added};
 }
-module.exports = {plistPairs, mergePlist};
+// Wording Studyboard has changed since it was first merged (Apple reviews these strings, and keys already there are otherwise kept):
+// each [key, old text] is given the additions' new text, but only where the Info.plist still has Studyboard's old text word for word,
+// so wording the owner changed by hand stays
+const REWORDED = [["NSMicrophoneUsageDescription", "Studyboard uses the microphone only while you record a lecture, so you can turn the class into notes."]];
+function rewordPlist(target, additions, list){
+  const theirs = new Map(plistPairs(additions)), changed = [];
+  for (const [k, old] of list || REWORDED) {
+    const v = theirs.get(k), m = v && /^<string>([^<]*)<\/string>$/.exec(v.trim());
+    if (!m || m[1] === old) continue;
+    const from = "<key>" + k + "</key>", at = target.indexOf(from);
+    if (at < 0) continue;
+    const s = target.indexOf("<string>", at), e = target.indexOf("</string>", s);
+    if (s < 0 || e < 0 || target.slice(at + from.length, s).trim() !== "" || target.slice(s + 8, e) !== old) continue;
+    target = target.slice(0, s + 8) + m[1] + target.slice(e);
+    changed.push(k);
+  }
+  return {text: target, changed};
+}
+module.exports = {plistPairs, mergePlist, rewordPlist, REWORDED};

@@ -272,6 +272,11 @@
     // and goes under anything worn on the body (its shape is cut out of the blush), while a beak or snout stays in front of a scarf
     // a neck item's back (back(hw)): drawn behind the body at the neck, like the stethoscope's tube round the back of the neck
     // lift: {companionId: dy}, a neck or head item's own nudge up (negative) or down on one companion
+    // where the eyes are in a hat's own space at T (anchors.top: x, y, scale, turn), for a head piece that hangs down beside the face
+    // (aroundEyes: art(e) keeps its sides clear of them; 98-comp-sets.js clear)
+    const hatEyes = T => { const e = c.eyes; if (!pt(T) || !e || !num(e.lx) || !num(e.rx) || !num(e.y)) return null; const s = num(T[2]) ? T[2] : 1, a = (num(T[3]) ? T[3] : 0) * Math.PI / 180;
+      const inv = x => { const dx = x - T[0], dy = e.y - T[1]; return [f1((dx * Math.cos(a) + dy * Math.sin(a)) / s), f1((-dx * Math.sin(a) + dy * Math.cos(a)) / s)]; };
+      const L = inv(e.lx), R = inv(e.rx); return {lx: L[0], ly: L[1], rx: R[0], ry: R[1], r: f1((num(e.r) ? e.r : 4) / s)}; };
     const lifted = (a, art) => a.lift && num(a.lift[c.id]) ? `<g transform="translate(0 ${a.lift[c.id]})">${art}</g>` : art;
     // pinScale: a side-pinned chest item worn with it is that much smaller, so the two sit side by side
     const pinK = MORE.filter(a => a.slot === "neck" && num(a.pinScale) && worn.includes(a.id)).reduce((k, a) => Math.min(k, a.pinScale), 1);
@@ -301,7 +306,7 @@
     const svg = `<svg class="cp-svg" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="${o.eyes || "open"}" data-m="${o.mouth || "neutral"}" data-prop="${o.prop || ""}">
       <g class="cp-rig">${capeBack}${vipBack}${neckBack}${g("back")}${g("tail")}${g("wingL")}${g("wingR")}${hasHead ? "" : g("earL") + g("earR")}${g("feet")}
         <g class="cp-bodyg">${g("body")}${c.wearOnHead || c.scarfOverArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${c.scarfOverArms && !c.wearOnHead ? bodyWear : ""}</g>
-        <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => a.fit ? acc(a.id, [0, 0, 1], a.fit(vipG)) : acc(a.id, a.lift && num(a.lift[c.id]) && pt(A.top) ? [A.top[0], A.top[1] + a.lift[c.id]].concat(A.top.slice(2)) : A.top)).join("")}
+        <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => { if (a.fit) return acc(a.id, [0, 0, 1], a.fit(vipG)); const T = a.lift && num(a.lift[c.id]) && pt(A.top) ? [A.top[0], A.top[1] + a.lift[c.id]].concat(A.top.slice(2)) : A.top; return acc(a.id, T, a.aroundEyes ? a.art(hatEyes(T)) : ""); }).join("")}
           <g class="cp-zs"><text x="${f1((c.eyes.rx || 72) + 14)}" y="${f1((c.eyes.y || 60) - 12)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="11" fill="#8C87A8" stroke="#fff" stroke-width="3" paint-order="stroke">z</text><text x="${f1((c.eyes.rx || 72) + 22)}" y="${f1((c.eyes.y || 60) - 22)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="8" fill="#8C87A8" stroke="#fff" stroke-width="2.5" paint-order="stroke">z</text></g>
         </g>
       </g></svg>`;
@@ -2887,7 +2892,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     return changed;
   }
   // (for tests and scripts/theme-stills.js: a companion's drawing as a picture, and the theme each one lives in)
-  if (window.__SB_TEST) window.__sbComp = {still: id => BYID[id] ? stillUrl(BYID[id]) : null, stub: id => !!(BYID[id] && BYID[id].stub), themes: () => Object.keys(REG).map(th => ({theme: th, ids: REG[th].list.map(c => c.id)})), current: () => { const c = current(); return c ? c.id : null; }, rig: (id, wear, tint) => BYID[id] ? rigSvg(BYID[id], {wear, tint: tint || {}}) : "", vip: () => MORE.filter(a => a.vip).map(a => a.id), bad: () => Object.keys(BYID).filter(id => !BYID[id].anchors || !BYID[id].neck).map(id => id + ":" + Object.keys(BYID[id]).join("+"))};
+  if (window.__SB_TEST) window.__sbComp = {still: id => BYID[id] ? stillUrl(BYID[id]) : null, stub: id => !!(BYID[id] && BYID[id].stub), themes: () => Object.keys(REG).map(th => ({theme: th, ids: REG[th].list.map(c => c.id)})), current: () => { const c = current(); return c ? c.id : null; }, rig: (id, wear, tint) => BYID[id] ? rigSvg(BYID[id], {wear, tint: tint || {}}) : "", vip: () => MORE.filter(a => a.vip).map(a => a.id), neck: () => MORE.filter(a => a.slot === "neck").map(a => ({id: a.id, set: a.set || ""})), bad: () => Object.keys(BYID).filter(id => !BYID[id].anchors || !BYID[id].neck).map(id => id + ":" + Object.keys(BYID[id]).join("+"))};
   if (typeof SBPACKS !== "undefined") SBPACKS.onChange(() => { if (packComps()) { curSig = ""; try { build(); } catch (e) {} try { refreshPicker(); } catch (e) {} try { restage(); } catch (e) {} } });
   // Build Your Look's companion, drawn from its still while the pack was on its way: its drawing now (or the still again, the pack gone)
   function restage(){ document.querySelectorAll(".cp-stage[data-cid]").forEach(el => { const c = BYID[el.dataset.cid]; if (c && !!el.querySelector("img.cp-stage-img") !== !!c.stub) el.outerHTML = stageHtml(c); }); }
@@ -3180,7 +3185,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
      own looked like theirs. Under it, each piece worn, with a dot in its rarity's colour */
   function wornHtml(wear){
     const on = wear.map(id => ACC.find(x => x.id === id)).filter(Boolean);
-    if (!on.length) return `<span class="mini cp-acc-prev-t">Nothing on</span>`;
+    // (with nothing on, a line saying where to start: "Nothing on" alone, small and grey, left the big preview card looking empty)
+    if (!on.length) return `<span class="cp-acc-prev-t cp-acc-none"><b>Nothing On Yet</b><span class="mini">Pick a hat, glasses or more below to wear it.</span></span>`;
     return `<ul class="cp-acc-worn">${on.map(a => { const r = rarityOf(a), rn = RARITY_NAME[r] || r; return `<li title="${esc(rn)}"><i class="cp-rdot cp-rd-${r}" aria-hidden="true"></i><span>${esc(a.name)}</span><span class="sr">, ${esc(rn)}</span></li>`; }).join("")}</ul>`;
   }
   /* Build Your Look's companion (the Style Shop): drawn big and alive, so it shows what it's like. Its own drawing (sharp at any size)
@@ -3257,7 +3263,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const nGot = ACC.filter(isEarned).length, bal = credits();
     const wear = c ? wearOf(c) : [], tints = tintsNow();
     const colOf = id => hexOk(tints[id]) ? tints[id] : ACC_DEF[id] || wearColor(c || {});
-    iconFitMany(ACC.filter(a => !a.gift || isEarned(a)), tints);
+    // Signature Set pieces are gifts but their set tiles show them whether earned or not: measure them in this one batch too,
+    // or each is measured on its own (350 layouts, a 15 s wait for the tab)
+    iconFitMany(ACC.filter(a => !a.gift || a.set || isEarned(a)), tints);
     const accTile = a => {
       const got = isEarned(a), on = wear.includes(a.id), sale = forSale(a), afford = sale && bal >= a.price;
       const icon = propIcon(a, tints);

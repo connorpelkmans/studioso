@@ -581,6 +581,7 @@ How to use it: tick each box once every bullet under it behaves as written. Test
   - Rehearse with a friend (present-remote page). Group rehearsal.
 - [ ] **Lecture Replay (Pro beta)**
   - Player controls and speed. Mini pill. Jump to a moment. Notes with times. Fix Times. Hear It from a card.
+  - Slides with the lecture: open a lecture's slides in the reader; Play This Slide; turning pages plays each slide's part; Turn With Lecture; Set This Slide Here. Record a lecture with the slides open in the reader and turn pages: the saved lecture's slides play exactly. Recording quality on a phone (no phone-call sound). Review on the slides in a lecture: pictures, times, marks, notes beside each slide (and in the reader), Highlight and Draw on It and back. Free plan: a free capture's lecture keeps its slides; other lectures' slides show the Pro tag. Slideshow on a phone and a computer: swipe and arrows go between slides and the lecture follows; the slides turn with the lecture; My Notes; full screen; closing keeps it playing.
 - [ ] **Writing Studio (Pro beta)**
   - Sources: DOI, ISBN, link, PDF, by hand, BibTeX / RIS / CSL. Zotero. Citation styles (offline set plus More Styles).
   - Quotes from PDF highlights. Outline export (Word, Google, text).
@@ -601,6 +602,7 @@ How to use it: tick each box once every bullet under it behaves as written. Test
 - [ ] **Send to Friends**
   - Deck, quiz or map → friend picker. Receiver gets an Add / No Thanks prompt or a toast.
   - Sent to You keeps items 30 days. Error if no longer friends.
+  - Class recording: a class's More › Send to Friends (only for a recording kept in Studyboard). The friend's Add copies the recording and slides into their storage and opens as a class with its transcript, notes, summary and slide times; your ★ marks don't go. A slide file only on another computer stays behind (the toast says so). If the sender deleted the recording first, Add says it couldn't be downloaded and offers Try Again.
 - [ ] **Create / join groups**
   - Study Group vs Group Project, with templates. Join by code or `?group=` link (signed-out flow).
   - New Code. Free groups max 5 members.

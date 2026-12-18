@@ -50,6 +50,7 @@ The rest of this file explains what each part does.
 | `.../focus/StudyboardFocusActivityPlugin.kt`, `FocusNotification.kt` | same | The Focus timer's ongoing notification with Pause/Stop and the Wear OS ongoing activity (plugin `StudyboardFocusActivity`, section 9). |
 | `.../focus/FocusGuard.kt` | same | Do Not Disturb during Focus (plugin `StudyboardFocusGuard`, section 10). |
 | `.../notify/` (`ReminderNotifications.kt`, `StudyboardMessagingService.kt`, `StudyboardNotifActionsPlugin.kt`) | same | Reminders with Mark Done and Snooze 1 Hour (plugin `StudyboardNotifActions`, section 11). |
+| `.../call/` (`StudyboardCallPlugin.kt`, `CallEngine.kt`, `CallService.kt`, `CallNotification.kt`, `CallNotes.kt`) | same | Group calls that keep going with the screen off: WebRTC, the microphone foreground service and its CallStyle notification, call notes (plugin `StudyboardCall`, section 13). |
 | `app/src/test/.../widgets/HomeWidgetsTest.kt` | `app/src/test/` | JVM tests (Robolectric): the widgets' model, the tick queue, and both layouts drawn to PNG. |
 | `app/src/main/res/xml/{shortcuts,network_security_config,backup_rules,data_extraction_rules,sbw_today_info,sbw_countdown_info}.xml`, `res/values/strings.xml`, `res/values*/sbw_*.xml`, `res/layout/sbw_*.xml`, `res/drawable/*` | `res/` | Resources (every folder is copied; `strings.xml` goes in as `studyboard_strings.xml`). |
 | `build.gradle.additions.txt`, `proguard-rules.additions.pro` | Gradle files | SDK levels, Kotlin, coroutines, exifinterface, keep rules. |
@@ -257,6 +258,50 @@ in `MainActivity` and adds `com.google.android.play:integrity:1.4.0` (check for 
    sends the project's number to the app with each challenge (`ATTEST_GCP_PROJECT_NUMBER`), so nothing is hard-coded here.
 2. Test: Play Integrity only says `PLAY_RECOGNIZED` for an install from Google Play (internal testing track is fine), not a debug
    build from Android Studio, which is reported `app_not_recognized` in the Worker's counts.
+
+## 13. Group calls that keep going with the screen off (UNTESTED on a device)
+
+Study-group voice calls (`src/js/98-calls.js`) go through Cloudflare Realtime. The web view's own WebRTC doesn't keep a call going once
+the app is in the background, so in the Android app the call's sound runs natively: the page still does all of the negotiation in
+JavaScript, and the plugin `StudyboardCall` (`app/src/main/java/com/studyboardapp/studyboard/call/`) stands in for `RTCPeerConnection`
+and owns the microphone and the speaker. It is the same plugin name and the same methods as on iPhone, so the page has no Android-only
+code (the API is in `ios-wrapper/README-IOS.md` 3i and `native-bridge.js` section 14).
+
+* `CallEngine.kt`: one WebRTC peer connection (**`io.github.webrtc-sdk:android:150.7871.10`**, package `org.webrtc`, the latest on Maven
+  Central on 2026-12-16; `android:build` adds it, and so does `build.gradle.additions.txt`), `MODE_IN_COMMUNICATION`, a Bluetooth or wired
+  headset when there is one, else the loudspeaker (following headsets as they come and go), and audio focus: a phone call or another
+  app's call sends `interrupted`, then `resumed`.
+* `CallService.kt`: a **foreground service of type `microphone`**, started by `open()` while the app is on screen (Android 14+ only
+  allows that) and after the mic permission is granted (`open()` asks for `RECORD_AUDIO`, and on Android 13+ for notifications too). Swiping
+  the app away from Recents ends the call.
+* `CallNotification.kt`: the call's ongoing notification, **`CallStyle.forOngoingCall`** on Android 12+ (the system's call look, Leave as
+  its hang-up button) and the same buttons as a plain ongoing notification on older Android: the group's name, who's talking, the call's
+  running time, **Mute / Unmute** and **Leave**. A press is done natively at once (the page may be asleep) and then reported to the page
+  as an `action` event. On a Wear OS watch it's marked as an Ongoing Activity, like the Focus notification (section 9, with the same
+  caveat about what reaches a paired watch).
+* `CallNotes.kt`: call notes from the student's **own** mic only, in parts of about 20 to 30 seconds cut at a pause, each a complete
+  `.m4a` (AAC-LC, mono, 32 kbit/s), sent to the page as `chunk` events. They are encoded with MediaCodec from WebRTC's own mic samples
+  (`JavaAudioDeviceModule.setSamplesReadyCallback`), **not** a MediaRecorder: WebRTC already holds the mic, and on Android 10+ a second
+  recorder in the same app gets silence or takes the mic from the call, depending on the phone. Nothing is recorded while muted or
+  during an interruption.
+* Manifest (merged by `android:build`): `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` (with `RECORD_AUDIO`, already there), the
+  service `.call.CallService` with `android:foregroundServiceType="microphone"`, and the receiver `.call.CallActionReceiver` (not exported).
+
+**Play Console:** App content > **Foreground service permissions**: declare **Microphone**, describe it ("A study group voice call keeps
+its sound going while the screen is off or the student switches apps; the ongoing call notification shows Mute and Leave"), and attach a
+**short video of a call**: join a group call, lock the screen, keep talking, unlock, press Leave on the notification. Without the
+declaration Play rejects a release that targets Android 14+ with this service.
+
+The Kotlin was compiled (kotlinc 2.2.20, JVM 21) against Android 16's `android.jar`, androidx.core 1.15.0, wear-ongoing 1.0.0, Capacitor
+8.7.1 and webrtc-sdk 150.7871.10, with a stand-in `R`; it has not run on a device. `tests/native-call.test.js` checks the bridge, the
+manifest, Gradle and registration. On a real phone (with two iPhones, README-IOS.md 3i), in the same group call:
+1. **Screen off for 30 minutes**, and with another app in front: both still hear each other; the notification shows who's talking; Mute and
+   Leave work from it (and from a Wear OS watch, where it shows).
+2. **Bluetooth headsets and wired earphones:** connect and disconnect them mid-call; the sound moves with them and back to the loudspeaker.
+3. **Call notes:** the parts arrive, hold your voice (not silence), and nothing is recorded while muted.
+4. **Incoming phone call:** answer it, hang up; the page shows the interruption and the call comes back.
+5. **A network that blocks UDP:** the call connects through TURN over TCP/TLS (`turns:`).
+6. Android 14+: deny the mic: `open()` resolves false and nothing starts. Notifications off: the call still works (no notification).
 
 ## Optional later: Gemini AppFunctions
 

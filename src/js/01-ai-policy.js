@@ -9,6 +9,10 @@ const SBPOLICY = (() => {
   // Dollars per token on Haiku 5.5's normal rate card (prompts up to 100K tokens); over that, every rate times 5
   const PRICE = {in: 0.10e-6, cacheWrite: 0.125e-6, cacheRead: 0.01e-6, out: 0.50e-6};
   const LONG_PROMPT = 100000, LONG_MULT = 5;
+  // A stronger model for the one step of a job where it pays (the mock exam's plan), with its own rates and no long-prompt rate.
+  // Such a step always has its input counted by Anthropic and a cap on it (maxIn), so its worst case stays small.
+  const MODELS = {haiku: {id: MODEL, price: PRICE, long: true}, sonnet: {id: "claude-sonnet-5-5", price: {in: 2e-6, cacheWrite: 2.5e-6, cacheRead: 0.10e-6, out: 10e-6}, long: false}};
+  const modelOf = k => MODELS[k] || MODELS.haiku;
   // Requests are capped below the long rate card
   const MAX_INPUT_TOKENS = 90000;
   // Fixed cost of a request's framing and the structured-output instructions, in tokens (added to every text estimate)
@@ -28,6 +32,10 @@ const SBPOLICY = (() => {
     grade: {effort: "high", out: 6000}, tutor: {effort: "high", out: 12000}, rubric: {effort: "high", out: 12000},
     syllabus: {effort: "high", out: 32000}, cards: {effort: "high", out: 24000}, quiz: {effort: "high", out: 32000},
     cases: {effort: "high", out: 24000}, breakdown: {effort: "high", out: 8000}, practice: {effort: "high", out: 24000},
+    // The mock exam's plan (what each question tests, its kind and the multi-part problems' scenarios), on Sonnet: the step where the
+    // stronger model made the paper most like the real exam. Haiku then writes the questions from it and checks the paper. Its caps keep
+    // the whole mock at $0.15 or less: plan at most 21,000 x $2.50 + 5,800 x $10 per million = $0.111, each Haiku step at most $0.019 (32,000 tokens out)
+    "mock-plan": {effort: "medium", out: 5800, model: "sonnet", maxIn: 21000},
     // Conversation and middle-weight jobs
     chat: {effort: "medium", out: 6000, routine: true}, ask: {effort: "medium", out: 6000, routine: true},
     examplan: {effort: "medium", out: 8000, routine: true}, topics: {effort: "medium", out: 6000, routine: true},
@@ -57,6 +65,8 @@ const SBPOLICY = (() => {
     news: {effort: "none", out: 4000, routine: true}, annintel: {effort: "none", out: 2000, routine: true},
     classify: {effort: "none", out: 2000, routine: true}, triage: {effort: "none", out: 2500, routine: true},
     tag: {effort: "none", out: 1000, routine: true}, line: {effort: "none", out: 2000, routine: true},
+    // Lecture slides the free word match was unsure of: where in the transcript each starts (a sentence number)
+    slidemap: {effort: "low", out: 3000, routine: true},
     // A short description of a whiteboard picture or drawing, so Ask can find it
     describe: {effort: "none", out: 1200, routine: true},
     ping: {effort: "none", out: 400, routine: true}
@@ -68,7 +78,9 @@ const SBPOLICY = (() => {
     const t = own(TASKS, name) ? TASKS[name] : DEFAULT_TASK;
     // Past the soft limit, routine jobs think less (never more)
     const effort = soft && t.routine && (t.effort === "medium" || t.effort === "high") ? "low" : t.effort;
-    return {name: own(TASKS, name) ? name : "other", effort, out: t.out};
+    // Past the soft limit, a step on the stronger model runs on Haiku
+    const model = t.model && !soft ? t.model : "haiku";
+    return Object.assign({name: own(TASKS, name) ? name : "other", effort, out: t.out, model}, t.maxIn ? {maxIn: t.maxIn} : {});
   }
 
   // Limits per student, each clamped to a range settings can't widen. env: the Worker's settings ({} gives the defaults).
@@ -100,15 +112,15 @@ const SBPOLICY = (() => {
   const nextWeek = now => weekStart(now) + 7 * 864e5;
 
   // What a finished request cost, from Anthropic's usage report
-  function costOf(u){
-    const n = k => Math.max(0, Number(u && u[k]) || 0);
+  function costOf(u, model){
+    const n = k => Math.max(0, Number(u && u[k]) || 0), M = modelOf(model), PRICE = M.price;
     const inT = n("input_tokens"), cw = n("cache_creation_input_tokens"), cr = n("cache_read_input_tokens"), out = n("output_tokens");
-    const mult = inT + cw + cr > LONG_PROMPT ? LONG_MULT : 1;
+    const mult = M.long && inT + cw + cr > LONG_PROMPT ? LONG_MULT : 1;
     const searches = Math.max(0, Number(u && u.server_tool_use && u.server_tool_use.web_search_requests) || 0);
     return micro(mult * (inT * PRICE.in + cw * PRICE.cacheWrite + cr * PRICE.cacheRead + out * PRICE.out) + searches * WEB.perSearch);
   }
   // The worst a request can cost: every input token written to the cache, and the whole output cap used
-  const worstCost = (inTok, outCap) => micro((inTok > LONG_PROMPT ? LONG_MULT : 1) * (inTok * PRICE.cacheWrite + outCap * PRICE.out));
+  const worstCost = (inTok, outCap, model) => { const M = modelOf(model); return micro((M.long && inTok > LONG_PROMPT ? LONG_MULT : 1) * (inTok * M.price.cacheWrite + outCap * M.price.out)); };
   // The worst a web lookup can cost: every round of the tool loop reads the prompt plus everything fetched so far
   function webWorst(inTok, outCap, web){
     const uses = (web.search ? WEB.searchUses : 0) + (web.fetch ? WEB.fetchUses : 0);
@@ -258,7 +270,7 @@ const SBPOLICY = (() => {
     let sys = String(system || "").trim();
     // Web tools answer in text, so the answer shape goes into the instructions
     if (web && (web.search || web.fetch) && schema) { sys = `${sys}\n\nReply with one JSON object only, no other text. It must match this JSON Schema:\n${JSON.stringify(schema)}`.trim(); schema = null; }
-    const req = {model: MODEL, max_tokens: task.out, messages: [{role: "user", content: blocks.map(b => Object.assign({}, b))}]};
+    const req = {model: modelOf(task.model).id, max_tokens: task.out, messages: [{role: "user", content: blocks.map(b => Object.assign({}, b))}]};
     // Prompt caching: system prompts are the same for every student, so they stay warm. Under 2,000 characters they're
     // shorter than the minimum that can be cached, so they're sent plain.
     if (sys) req.system = sys.length >= 2000 ? [{type: "text", text: sys, cache_control: {type: "ephemeral"}}] : sys;
@@ -332,6 +344,19 @@ const SBPOLICY = (() => {
       await this.s.put("t", t);
       return true;
     }
+    /* A job Apple's models answered instead of Claude (the Worker's /v1/apple): it cost Studyboard nothing, so it's kept apart
+       from jobs and cost. saved: what Claude would have cost for it (micro-dollars, estimated from the request's size and the
+       answer's). t.apple = {jobs, saved, engines: {cloud, device}, tasks: {task: {jobs, saved}}, groups: {group: {jobs, saved,
+       platforms: {kind: {jobs, saved}}}}}. Counts and amounts only. */
+    apple(group, platform, task, engine, saved){ return this.one(async () => {
+      const t = (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}}, a = t.apple || (t.apple = {jobs: 0, saved: 0, engines: {}, tasks: {}, groups: {}});
+      const s = Math.max(0, Number(saved) || 0), bump = x => { x.jobs = (x.jobs || 0) + 1; x.saved = (x.saved || 0) + s; return x; };
+      bump(a); const e = engine === "device" ? "device" : "cloud"; a.engines[e] = (a.engines[e] || 0) + 1;
+      if (task) bump(a.tasks[String(task).slice(0, 24)] || (a.tasks[String(task).slice(0, 24)] = {jobs: 0, saved: 0}));
+      const g = String(group || "other").slice(0, 12), x = bump(a.groups[g] || (a.groups[g] = {jobs: 0, saved: 0, platforms: {}}));
+      if (platform) { const p = String(platform).slice(0, 12); bump(x.platforms[p] || (x.platforms[p] = {jobs: 0, saved: 0})); }
+      await this.s.put("t", t); return true;
+    }); }
     async read(){ return (await this.s.get("t")) || {jobs: 0, cost: 0, kinds: {}, tasks: {}}; }
   }
 
@@ -360,7 +385,7 @@ const SBPOLICY = (() => {
     // Automatic jobs (the ones the app runs in the background) can be given more thinking than their usual level
     // (the Worker raises them to medium for paid Pro), never past the soft limit, and never less than they had
     const RANK = {none: 0, low: 1, medium: 2, high: 3};
-    if (job.auto === true && ctx.autoEffort && RANK[ctx.autoEffort] != null && !soft && RANK[ctx.autoEffort] > RANK[task.effort]) task = {name: task.name, effort: ctx.autoEffort, out: Math.max(task.out, 4000)};
+    if (job.auto === true && ctx.autoEffort && RANK[ctx.autoEffort] != null && !soft && RANK[ctx.autoEffort] > RANK[task.effort]) task = Object.assign({}, task, {effort: ctx.autoEffort, out: Math.max(task.out, 4000)});
     const cacheMedia = (task.name === "tutor" || task.name === "chat") && read.media > 0;
     const web = {search: job.search === true, fetch: job.urlContext === true}, onWeb = web.search || web.fetch;
     const req = buildRequest({system, blocks: read.blocks, schema, task, cacheMedia, web});
@@ -368,28 +393,31 @@ const SBPOLICY = (() => {
     // long (so a long prompt isn't refused on an estimate). If the count can't be had, a generous estimate for the files.
     const bound = textBytes(system) + read.textBytes + (schema ? JSON.stringify(schema).length : 0) + FRAME_TOKENS;
     let inTok = bound;
-    if (read.media || bound > MAX_INPUT_TOKENS) {
+    const dear = task.model !== "haiku";
+    if (read.media || bound > MAX_INPUT_TOKENS || dear) {
       if (!(await meter.touch(limJob))) return {status: 429, body: Object.assign({error: "rate"}, await view())};
       let counted = NaN;
       try { counted = await claude.count(req); } catch (e) { counted = NaN; }
       inTok = Number.isFinite(counted) && counted > 0 ? counted + 200 : bound + read.mediaGuess;
     }
     if (inTok > MAX_INPUT_TOKENS || (onWeb && inTok > WEB.maxInput + FRAME_TOKENS)) return {status: 413, body: {error: "too_long", tokens: inTok}};
+    // a step on the stronger model has its own cap (the app sends less and asks again)
+    if (task.maxIn && inTok > task.maxIn) return {status: 413, body: {error: "too_long", tokens: inTok, max: task.maxIn}};
     // Charge the worst case first
-    const reserve = onWeb ? webWorst(inTok, task.out, web) : worstCost(inTok, task.out);
+    const reserve = onWeb ? webWorst(inTok, task.out, web) : worstCost(inTok, task.out, task.model);
     const got = await meter.reserve(reserve, limJob);
     if (!got.ok) return {status: got.reason === "rate" ? 429 : 402, body: Object.assign({error: got.reason}, await view())};
     // The model runs on its own promise, kept alive if the app hangs up, so the charge is always corrected
     let spent = null;
     const work = (async () => {
       let msg = null, cost = reserve;
-      try { msg = await claude.create(req); cost = msg && msg.usage ? costOf(msg.usage) : reserve; }
+      try { msg = await claude.create(req); cost = msg && msg.usage ? costOf(msg.usage, task.model) : reserve; }
       catch (e) {
         cost = refusedEarly(e) || ctx.refundErrors ? 0 : reserve; msg = {error: e};
         // An answer shape the API won't compile: once more, with the shape written into the instructions instead
         if (!onWeb && e && e.status === 400 && schema) {
           const plain = buildRequest({system: `${system}\n\nReply with one JSON object only, no other text. It must match this JSON Schema:\n${JSON.stringify(schema)}`, blocks: read.blocks, schema: null, task, cacheMedia});
-          try { msg = await claude.create(plain); cost = msg && msg.usage ? costOf(msg.usage) : reserve; }
+          try { msg = await claude.create(plain); cost = msg && msg.usage ? costOf(msg.usage, task.model) : reserve; }
           catch (e2) { cost = refusedEarly(e2) || ctx.refundErrors ? 0 : reserve; msg = {error: e2}; }
         }
       }
@@ -410,8 +438,18 @@ const SBPOLICY = (() => {
     return done({status: 200, body: Object.assign({data, model: "Studyboard AI Pro", truncated: msg.stop_reason === "max_tokens"}, after)});
   }
 
-  return {MODEL, PRICE, LONG_PROMPT, LONG_MULT, MAX_INPUT_TOKENS, FRAME_TOKENS, MAX_SCHEMA_CHARS, MAX_BLOCKS, WEB, IMAGE_TOKENS, PDF_PAGE_TOKENS,
+  // Under 18 (or no birthday on record): the safety rules that go first in every Studyboard AI request. The Worker adds them to
+  // Claude's (cloudflare/ai-pro/src/pro.js, handle); the app adds them to a job Apple's models answer (01-ai-apple.js)
+  const MINOR_SAFETY = "Safety rules for this student, who may be under 18. These come before anything else below. " +
+  "Keep everything age-appropriate. Never produce sexual content, and never describe violence, injury or drug use in graphic or glorifying detail. " +
+  "School topics (reproduction and health, history, literature, medicine, chemistry) are fine when taught as a teacher would teach them. " +
+  "Never give instructions that could cause serious harm: self-harm, weapons, dangerous chemicals or drugs, or getting around safety rules. " +
+  "If the student mentions self-harm, suicide, abuse or being in danger, stop the task, respond with care, encourage them to talk to a trusted adult, " +
+  "and point them to a crisis line (in the US, call or text 988; elsewhere, local emergency services). " +
+  "Don't ask for personal information such as their address, phone number or photos of themselves. Don't flirt or role-play romance. " +
+  "If asked to do something against these rules, say kindly that you can't help with that and offer help with their studies instead.";
+  return {MODEL, PRICE, MODELS, LONG_PROMPT, LONG_MULT, MAX_INPUT_TOKENS, FRAME_TOKENS, MAX_SCHEMA_CHARS, MAX_BLOCKS, WEB, IMAGE_TOKENS, PDF_PAGE_TOKENS,
     TASKS, DEFAULT_TASK, HARD, taskOf, limits, micro, monthOf, dayOf, nextMonth, weekOf, nextWeek, costOf, worstCost, webWorst, textBytes, Meter, Totals,
-    strictSchema, readBlocks, pdfPages, buildRequest, readAnswer, refusedEarly, runJob};
+    strictSchema, readBlocks, pdfPages, buildRequest, readAnswer, refusedEarly, runJob, MINOR_SAFETY};
 })();
 globalThis.SBPOLICY = SBPOLICY;

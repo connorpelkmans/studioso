@@ -462,6 +462,43 @@ const EXAMPREP = (() => {
     return {pct: gate && wsum ? Math.round(rsum / wsum * 100) : null, gate, evidence: ev, byTopic};
   }
 
+  /* From readiness to a predicted mark. Readiness above is mostly effort (sessions done), so on its own it can't tell a student who
+     knows the topic from one who doesn't. Questions actually answered on a topic (practice quizzes, a Mock Exam, Quick Checks) are a
+     direct measure on the exam's own scale, so where there are some they lead: each topic's figure is their share right, plus half
+     the remaining gap for each topic's study done after them (by minutes, "full" counts the rest of the plan as done), blended with
+     readiness as if readiness were worth PRIOR_N questions. A topic with no answers keeps its readiness.
+     o.measured: {topicId: [{right, total, date}]} (each source's latest result); o.sessions as readiness's, with date.
+     o.shift: points to move the effort-based part by (how far this student's past forecasts were off, see calibrate). */
+  const PRIOR_N = 6, AFTER_GAIN = 0.5;
+  function predict(o){
+    o = o || {}; const topics = o.topics || [], sess = o.sessions || [], meas = o.measured || {}, R = o.ready || {byTopic: {}}, shift = num(o.shift) ? Number(o.shift) / 100 : 0;
+    let wsum = 0, psum = 0, nAll = 0; const byTopic = {};
+    topics.forEach(t => {
+      const b = R.byTopic[t.id]; if (!b) return;
+      const r = clamp(b.pct / 100 + shift, 0, 1), ms = (meas[t.id] || []).filter(m => Number(m.total) > 0);
+      let p = r, n = 0;
+      if (ms.length) {
+        n = ms.reduce((a, m) => a + Number(m.total), 0); const right = ms.reduce((a, m) => a + clamp(Number(m.right) || 0, 0, Number(m.total)), 0), m0 = right / n;
+        const since = ms.map(m => m.date || "").sort().pop() || "";
+        const mine = sess.filter(s => (s.topicIds || []).includes(t.id)), all = mine.reduce((a, s) => a + (s.min || 0), 0);
+        const after = all ? mine.filter(s => s.done && s.date && s.date > since).reduce((a, s) => a + (s.min || 0), 0) / all : 0;
+        const proj = m0 + (1 - m0) * AFTER_GAIN * after;
+        p = (n * proj + PRIOR_N * r) / (n + PRIOR_N);
+      }
+      nAll += n; byTopic[t.id] = {pct: Math.round(p * 100), measured: n};
+      const w = num(t.weight) && Number(t.weight) > 0 ? Number(t.weight) : 1; wsum += w; psum += w * p;
+    });
+    // questions answered are evidence on their own, so they give a figure even before readiness has one
+    return {pct: (R.pct == null && !nAll) || !wsum ? null : Math.round(psum / wsum * 100), byTopic, measured: nAll};
+  }
+  /* How far this student's forecasts have been off: past exams' [forecast, mark] pairs, newest first (up to 3). The mean miss, shrunk
+     toward none while there are few (one exam moves it by half), and never more than 25 points. */
+  function calibrate(pairs){
+    const ps = (pairs || []).filter(p => num(p.forecast) && num(p.got)).slice(0, 3); if (!ps.length) return 0;
+    const miss = ps.reduce((a, p) => a + (Number(p.got) - Number(p.forecast)), 0) / ps.length;
+    return Math.round(clamp(miss * ps.length / (ps.length + 1), -25, 25));
+  }
+
   /* What the last exam reflection changes in the next plan's defaults (see 97-exam-wrapper.js for what a reflection holds).
      early: started 1-2 days before, the night before, or crammed, and it didn't go as well as hoped: learn new material sooner.
      shaky: felt 15+ points more ready than the mark: new topics start at Shaky, so they get more reviews.
@@ -480,7 +517,7 @@ const EXAMPREP = (() => {
     return Object.keys(out).length ? out : null;
   }
 
-  return {plan, lessonOf, readiness, matchTopic, scoreDoc, mkDoc, core, about, flatLinks, suggestTopics, parseTopics, chaptersIn, tokens, keyOf, cleanName, headingsOf, textFor, matOf, KIND_LABEL, STYLES, INTENSITY, HORIZON, SHAKY, GAPS, add, diff, dow, isDate, simplePlace};
+  return {plan, lessonOf, readiness, predict, calibrate, matchTopic, scoreDoc, mkDoc, core, about, flatLinks, suggestTopics, parseTopics, chaptersIn, tokens, keyOf, cleanName, headingsOf, textFor, matOf, KIND_LABEL, STYLES, INTENSITY, HORIZON, SHAKY, GAPS, add, diff, dow, isDate, simplePlace};
 })();
 /*EXAMPREP-END*/
 
@@ -590,7 +627,7 @@ function readyTopics(ex, P){
   if (P.topics.length) return P.topics;
   return sessionsOf(ex.id).some(s => s.topicId === "t0") ? [{id: "t0", name: ex.title || "the exam", conf: "ok", weight: null, done: false, links: [], edited: false}] : [];
 }
-function readyFor(ex, doneOf){
+function readyFor(ex, doneOf, opts){
   const P = prepOf(ex), ss = sessionsOf(ex.id), decks = {}, quiz = {};
   // a Mock Exam's score on a topic counts as a quiz on it (99-mock-exam.js); the topic's own links are left as they are
   const mock = window.SBMOCK ? SBMOCK.topicScores(ex) : null;
@@ -602,7 +639,22 @@ function readyFor(ex, doneOf){
   }));
   // every check of the topic itself (Teach It Back, Quick Check, Listen, solved problems): one figure a topic (checkPct)
   const checks = {}; topics.forEach(t => { const v = checkPct(ex, t); if (v != null) checks[t.id] = v; });
-  return EXAMPREP.readiness({topics, sessions: ss.map(s => ({topicIds: s.topicId ? [s.topicId] : [], min: minOf(s), part: Number(s.focusMin) || 0, done: doneOf ? !!doneOf(s) : s.status === "done", kind: s.kind})), decks, quiz, checks});
+  const sessions = ss.map(s => ({topicIds: s.topicId ? [s.topicId] : [], min: minOf(s), part: Number(s.focusMin) || 0, done: doneOf ? !!doneOf(s) : s.status === "done", kind: s.kind, date: s.due || ""}));
+  const R = EXAMPREP.readiness({topics, sessions, decks, quiz, checks});
+  // questions actually answered on each topic lead where there are some (EXAMPREP.predict): each linked quiz's latest result, the
+  // latest Quick Check and the Mock Exam's questions on the topic
+  const dayOf = at => Number(at) > 0 ? iso(new Date(Number(at))) : "";
+  const measured = {}; topics.forEach(t => {
+    const m = [];
+    (t.links || []).forEach(l => { if (l.k !== "quiz" || String(l.id).startsWith("mock:")) return; const d = state.decks[l.deckId], q = d && (d.aiQuizzes || []).find(x => x.id === l.id), r = q && (q.results || []).slice(-1)[0]; if (r && r.total) m.push({right: r.score, total: r.total, date: dayOf(r.at)}); });
+    // questions answered cold: a Quick Check and the Mock Exam's part (not Listen, the student's own say, nor problems worked with help)
+    const all = ex.checks && typeof ex.checks === "object" ? ex.checks[t.id] : null;
+    if (all && typeof all === "object") ["quick", "mock"].forEach(k => { const c = all[k]; if (c && Number(c.total) > 0) m.push({right: clamp(Number(c.right) || 0, 0, Number(c.total)), total: Number(c.total), date: dayOf(c.at)}); });
+    if (m.length) measured[t.id] = m;
+  });
+  const pr = EXAMPREP.predict({topics, ready: R, sessions, measured, shift: (opts && opts.shift) || 0});
+  const byTopic = {}; Object.keys(R.byTopic).forEach(id => { byTopic[id] = Object.assign({}, R.byTopic[id], {effort: R.byTopic[id].pct, pct: pr.byTopic[id] ? pr.byTopic[id].pct : R.byTopic[id].pct, answered: pr.byTopic[id] ? pr.byTopic[id].measured : 0}); });
+  return Object.assign({}, R, {pct: pr.pct, effort: R.pct, answered: pr.measured, byTopic});
 }
 /* Exam Day Forecast (Pro): where readiness is heading by the exam, worked out with the plan's own readiness math (sessions done, linked
    flashcard mastery, quiz scores, and each topic's confidence, which Teach It Back sets), never a guess:
@@ -616,15 +668,19 @@ function forecastOf(ex){
   const P = prepOf(ex), ss = sessionsOf(ex.id).slice().sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
   const now = readyMemo(ex), dueSoFar = ss.filter(s => s.due < today), doneSoFar = dueSoFar.filter(s => s.status === "done").length;
   const left = ss.filter(s => s.status !== "done" && s.due >= today), rate = dueSoFar.length ? doneSoFar / dueSoFar.length : null;
-  const full = readyFor(ex, () => true), slipped = dueSoFar.length - doneSoFar;
+  // the exam-day figures carry how far this student's past forecasts were off (EXAMPREP.calibrate); today's figure doesn't
+  const shift = shiftFor(ex), nowS = shift ? readyFor(ex, null, {shift}) : now;
+  const full = readyFor(ex, () => true, {shift}), slipped = dueSoFar.length - doneSoFar;
   // at your pace: as far from today's readiness toward finishing the plan as the share of sessions done so far
-  const pace = rate == null || now.pct == null || full.pct == null ? null : Math.round(now.pct + rate * (full.pct - now.pct));
+  const pace = rate == null || nowS.pct == null || full.pct == null ? null : Math.round(nowS.pct + rate * (full.pct - nowS.pct));
   const topics = readyTopics(ex, P).map(t => ({id: t.id, name: t.name, conf: t.conf || "ok", now: (now.byTopic[t.id] || {}).pct || 0, full: (full.byTopic[t.id] || {}).pct || 0}));
   const weakest = topics.slice().sort((a, b) => a.full - b.full || a.now - b.now)[0] || null;
   const days = Math.max(0, Math.round((parse(ex.due) - parse(today)) / 864e5));
   // a forecast never promises a sure thing: doing every session is at most 95%, and the pace never beats it
   const cap = v => v == null ? null : Math.min(95, v), ev = full.evidence || {};
-  return {now: now.pct, pace: cap(pace), full: cap(full.pct), thin: !(ev.cards || ev.quizzes), slipped, rate, dueSoFar: dueSoFar.length, doneSoFar, left: left.length, days, topics, weakest};
+  // answered: questions answered on the exam's topics (quizzes, Quick Checks, a Mock Exam). With none, the forecast is only how much
+  // of the plan gets done, and says so
+  return {now: now.pct, pace: cap(pace), full: cap(full.pct), thin: !(ev.cards || ev.quizzes), answered: now.answered || 0, shift, slipped, rate, dueSoFar: dueSoFar.length, doneSoFar, left: left.length, days, topics, weakest};
 }
 const FC_WHY = "The Exam Day Forecast is part of Studyboard Pro: where your readiness is heading by exam day, and the topic to work on next.";
 /* The three figures on one line: ready today, on exam day at your pace, and if you finish the plan. A figure that can't be worked
@@ -665,9 +721,13 @@ function forecastHtml(ex){
   // the best next move: the topic map's Do Next, with its own step (a quiet button: the sheet's main button is in its footer)
   const M = mapOf(ex), nx = M.next, st = nx ? stepBtn(ex, nx, {cls: "btn small", label: (stepFor(ex, nx) || {}).kind === "teach" ? "Teach It Back" : "Start Quick Check"}) : "";
   const nextH = nx && st ? `<div class="pp-fc-next"><span>Do Next: <b>${esc(nx.t.name)}</b> <span class="mini">${esc(LV[nx.lvl])}</span></span>${st}</div>` : "";
+  // what it rests on: with no questions answered on the exam's topics it's only the plan's progress, so it says how to make it real
+  const basisT = (!F.answered ? "So far this is from your plan's progress alone. Answer some questions (a Quick Check, a practice quiz or a Mock Exam) and the forecast follows how you actually do. " : "")
+    + (F.shift ? `Moved ${F.shift > 0 ? "up" : "down"} ${Math.abs(F.shift)} point${Math.abs(F.shift) === 1 ? "" : "s"} for how your last forecasts compared with your marks.` : "");
+  const basis = basisT ? `<p class="mini pp-fc-basis">${esc(basisT.trim())}</p>` : "";
   return `<div class="pp-fc"><div class="pp-fc-h"><b>Exam Day Forecast</b>${freeHere && window.SBPRO && SBPRO.locked() ? `<span class="pill">Free on This Exam</span>` : ""}<span class="mini">${esc(when)}</span></div>
     <div class="pp-fc-big" role="img" aria-label="${esc(figs.map(f => f.aria).join(". "))}">${figs.map(fig).join("")}</div>
-    <p class="pp-fc-why">${esc(why)}</p>${tip ? `<p class="pp-fc-tip">${tip}</p>` : ""}${nextH}</div>`;
+    <p class="pp-fc-why">${esc(why)}</p>${tip ? `<p class="pp-fc-tip">${tip}</p>` : ""}${basis}${nextH}</div>`;
 }
 /* The need line: the mark this exam needs for the course's goal (SBNEED.for, the Grades tab's own maths), beside the forecast.
    The gap is said only where the forecast is shown (Pro, or the free forecast on this exam). */
@@ -675,7 +735,8 @@ function needHtml(ex){
   let N = null; try { N = window.SBNEED ? SBNEED.for(ex.id) : null; } catch (e) { N = null; } if (!N) return "";
   const c = courseOf(N.courseId), F = forecastOf(ex), day = F ? (F.pace != null ? F.pace : F.full) : null;
   const P0 = typeof PLAN !== "undefined" && PLAN ? PLAN : null, open = !(window.SBPRO && SBPRO.locked()) || !!(P0 && P0.unlocked && P0.unlocked(ex.id));
-  const need = Math.ceil(N.need - 0.05), gap = day == null || !open ? "" : day >= need ? "Your forecast clears it." : `Your forecast is ${Math.round(need - day)} point${Math.round(need - day) === 1 ? "" : "s"} short.`;
+  // "clears it" only once questions have been answered: a forecast from the plan's progress alone can't say that
+  const need = Math.ceil(N.need - 0.05), gap = day == null || !open ? "" : day >= need ? (F.answered ? "Your forecast clears it." : "A Mock Exam will show if you're on track.") : `Your forecast is ${Math.round(need - day)} point${Math.round(need - day) === 1 ? "" : "s"} short.`;
   const what = N.reach === false ? `Even full marks on this leave you under your ${esc(N.goalLabel)} goal in ${esc(c ? courseLabel(c) : "this course")}.` : `You need ${esc(String(need))}% on this for your ${esc(N.goalLabel)} in ${esc(c ? courseLabel(c) : "this course")}.`;
   return `<p class="pp-need"><b>${what}</b>${gap ? ` <span>${esc(gap)}</span>` : ""}</p>`;
 }
@@ -685,11 +746,22 @@ function needHtml(ex){
 const markOfT = t => t && t.mark && Number(t.mark.outOf) > 0 && isNum(t.mark.got) ? Math.round(Number(t.mark.got) / Number(t.mark.outOf) * 100) : null;
 const fcOfT = t => { const v = t && t.readySnap && isNum(t.readySnap.forecast) ? t.readySnap.forecast : t && t.wrap && isNum(t.wrap.forecast) ? t.wrap.forecast : null; return v == null ? null : Math.round(Number(v)); };
 function proof(){
-  return tasksArr().filter(t => MILESTONE(t.type) && !t.prepFor && fcOfT(t) != null && markOfT(t) != null)
-    .map(t => ({examId: t.id, title: t.title, courseId: t.courseId || "", forecast: fcOfT(t), got: markOfT(t), at: (t.readySnap && t.readySnap.at) || (t.wrap && t.wrap.at) || 0}))
+  // every exam, archived ones too: finished work is archived after 14 days (autoArchived), and the next exam is usually later than that
+  return allTasks().filter(t => MILESTONE(t.type) && !t.prepFor && fcOfT(t) != null && markOfT(t) != null)
+    .map(t => ({examId: t.id, title: t.title, courseId: t.courseId || "", forecast: fcOfT(t), got: markOfT(t), shift: t.readySnap && isNum(t.readySnap.shift) ? Number(t.readySnap.shift) : 0, at: (t.readySnap && t.readySnap.at) || (t.wrap && t.wrap.at) || 0}))
     .sort((a, b) => b.at - a.at);
 }
+/* How far this student's forecasts have been off, from their last 3 exams with a forecast and a mark (proof(), the same course first):
+   each forecast less the shift it already carried, so a correction isn't counted twice */
+function shiftFor(ex){
+  try {
+    const all = proof().filter(p => p.examId !== (ex && ex.id)), same = all.filter(p => p.courseId && p.courseId === ((ex && ex.courseId) || ""));
+    const pick = same.concat(all.filter(p => !same.includes(p))).slice(0, 3);
+    return EXAMPREP.calibrate(pick.map(p => ({forecast: p.forecast - (p.shift || 0), got: p.got})));
+  } catch (e) { return 0; }
+}
 // the exam-day figure for the snapshot taken when an exam is marked done (01-undo.js): what the forecast said then
+function shiftNow(ex){ try { const t = ex && Object.assign({}, ex, {status: "todo"}); return t && hasPlan(t) && forecastOf(t) ? shiftFor(t) : 0; } catch (e) { return 0; } }
 function forecastNow(ex){
   try {
     const t = ex && Object.assign({}, ex, {status: "todo"}); if (!t || !hasPlan(t)) return null;
@@ -1470,7 +1542,8 @@ function drawChoose(){
       <button type="button" class="pp-pick-o" data-pp="pick-auto"><b>Plan It for Me</b><span>Tell Studyboard the topics and how much time you have. It spreads study sessions over the days before the exam, with your decks and notes, and moves them if you fall behind.</span></button>
       <button type="button" class="pp-pick-o" data-pp="pick-manual"><b>I'll Make My Own</b><span>Add your own study sessions: pick the day, the topic, what kind of studying and how long. They show up in Today's Plan like any task.</span></button>
     </div>`;
-  foot.innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button>`;
+  // (Cancel on the right, where every other sheet keeps it, not alone at the left edge)
+  foot.innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>`;
   const t = $("#ppTitle"); if (t) t.textContent = "Exam Prep";
 }
 /* Making your own plan: add sessions one at a time, then create them all */
@@ -1790,7 +1863,7 @@ function todayItems(){
 function todayHtml(){
   let items; try { items = todayItems(); } catch (e) { console.warn("prep today", e); return ""; }
   if (!items.length) return "";
-  return `<div class="pp-today" role="region" aria-label="Exam prep">${items.map(i => `<div class="pp-today-row" data-kind="${esc(i.kind)}"><span class="pp-today-t">${esc(i.text)}</span><span class="pp-today-a"><button type="button" class="btn small ${i.kind === "offer" ? "primary" : ""}" data-act="${esc(i.act)}" data-id="${esc(i.id)}">${esc(i.btn)}</button>${i.kind === "offer" ? `<button type="button" class="icon-btn sm" data-act="prep-dismiss" data-id="${esc(i.id)}" aria-label="Not now">${CLOSE}</button>` : ""}</span></div>`).join("")}</div>`;
+  return `<div class="pp-today" role="region" aria-label="Exam prep">${items.map(i => `<div class="pp-today-row" data-kind="${esc(i.kind)}"><span class="pp-today-t">${esc(i.text)}</span><span class="pp-today-a"><button type="button" class="btn small ${i.kind === "offer" ? "primary" : ""}" data-act="${esc(i.act)}" data-id="${esc(i.id)}">${esc(i.btn)}</button>${i.kind === "offer" ? `<button type="button" class="icon-btn sm" data-act="prep-dismiss" data-id="${esc(i.id)}" aria-label="Not Now">${CLOSE}</button>` : ""}</span></div>`).join("")}</div>`;
 }
 /* the exam's own detail sheet and row */
 function formHtml(t){
@@ -1861,6 +1934,6 @@ hook("changed", changes => {
     });
   } catch (e) { console.warn("prep changed", e); }
 });
-window.SBPREP = {sortMaterial, sortBusy: id => SORTED.busy.has(id), open, start, offerFor, launchOf, planTopic, bookMock, poolPut, chip: chipHtml, proof, forecastNow, need: needHtml, forecast: forecastOf, verdicts, byNeed, mapOf, mapLine, mapBar, addToPlan, LV, record, examFor, topicFor, pool, poolAdd, stepFor, stepBtn, deep, CHECK_RULE, todayHtml, formHtml, rowBtn, rowLine, courseHtml, courseExams, matBtn, pct: pctOf, summary: summaryOf, offer, offered, ideaValid, runIdea, catchUp, replanChanges, sessions: sessionsOf, EXAMPREP, _state: () => S, _plan: id => { const ex = state.tasks[id], P = prepOf(ex); return EXAMPREP.plan(inputFor(ex, P, P.topics, ex.due)); }};
+window.SBPREP = {sortMaterial, sortBusy: id => SORTED.busy.has(id), open, start, offerFor, launchOf, planTopic, bookMock, poolPut, chip: chipHtml, proof, forecastNow, shiftNow, need: needHtml, forecast: forecastOf, verdicts, byNeed, mapOf, mapLine, mapBar, addToPlan, LV, record, examFor, topicFor, pool, poolAdd, stepFor, stepBtn, deep, CHECK_RULE, todayHtml, formHtml, rowBtn, rowLine, courseHtml, courseExams, matBtn, pct: pctOf, summary: summaryOf, offer, offered, ideaValid, runIdea, catchUp, replanChanges, sessions: sessionsOf, EXAMPREP, _state: () => S, _plan: id => { const ex = state.tasks[id], P = prepOf(ex); return EXAMPREP.plan(inputFor(ex, P, P.topics, ex.due)); }};
 })();
 
