@@ -127,6 +127,9 @@
   // like the Galaxy Scarf's band): hidden by an attribute, so stills drawn as pictures leave it out too
   const PAT_ONLY = ' data-patonly="1" display="none"';
   // The scarf, the cape and its collar are drawn to a half-width hw, so they wrap the whole body (anchors.neck's 5th number: the body's width there)
+  // how far a neck item's sides reach past its half-width hw: the scarf's rounded ends, outline and all (an item that reaches
+  // further sets reach: a fluffy boa, a stole)
+  const NECK_REACH = 3;
   const scarfArt = hw => { const k = f1(hw * 0.45 - 9.5), e = f1(hw + 4), h = f1(hw - 2);
     return `<path d="M${-hw} -5Q0 2 ${hw} -5Q${e} 0 ${hw} 5.5Q0 12 ${-hw} 5.5Q${-e} 0 ${-hw} -5Z" ${WEAR} ${OUT(2.4)}/><path d="M${-h} -1.5Q0 5 ${h} -1.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/><g${k ? ` transform="translate(${k} 0)"` : ""}><path d="M6 4L9 21L18 19.5L13 3Z" ${WEAR} ${OUT(2.4)}/><path d="M10.5 14.5L16 13.6" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/><path d="M10 21.4l-.4 2.6M13.4 20.8l-.2 2.6M16.6 20.2l.2 2.6" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/><circle cx="9.5" cy="4" r="4.4" ${WEAR} ${OUT(2.4)}/></g>`; };
   // the cape flares to at least bw (half-width), so it shows past a wide body (anchors.neck's 6th number: the body's widest point under the neck; a 7th sets the collar's width)
@@ -241,8 +244,15 @@
     };
     const worn = wornList(o.wear), tints = o.tint || tintsNow();
     const na = pt(A.neck) ? A.neck : [60, c.neck[1], 1], ns = num(na[2]) ? na[2] : 1, capeA = [na[0], na[1], f1(ns * 0.95)];
-    // the body's width at the neck: the scarf's rounded ends and the collar reach just past its outline (under a separate head the collar hugs the narrower neck); the bow tie stays well inside it
-    const wrapW = num(na[4]) ? na[4] : 0, drapeW = num(na[5]) ? na[5] : 0, hwAt = s => wrapW ? f1(Math.max(12, (wrapW / 2 + 1) / s - 2)) : 0, collarAt = s => num(na[6]) ? f1(na[6] / 2 / s) : wrapW ? f1(Math.max(12, (wrapW / 2 + (partSvg(P.head) ? -3.5 : 0.4)) / s)) : 0;
+    // the body's width at the neck (anchors.neck's 5th number): the bow tie stays well inside it
+    const wrapW = num(na[4]) ? na[4] : 0;
+    // fitW: the width neckwear wraps to, the body's own outline there as measured from the drawing (98-companion-neckfit.js), else
+    // that 5th number. A neck item's sides reach NECK_REACH past its half-width hw (a scarf's rounded ends and their outline), so hw
+    // is set for them to end at the body's outline and not stand out past it; an item that reaches further says so (reach)
+    const fitW = typeof COMP_NECK_FIT === "object" && COMP_NECK_FIT && num(COMP_NECK_FIT[c.id]) && wrapW ? Math.min(wrapW, COMP_NECK_FIT[c.id]) : wrapW;
+    const drapeW = num(na[5]) ? na[5] : 0, hwAt = (s, reach) => fitW ? f1(Math.max(12, fitW / 2 / s - (num(reach) ? reach : NECK_REACH))) : 0;
+    // the cape's collar (its edge reaches 1 past hw): to the outline too (a 7th number sets it outright)
+    const collarAt = s => num(na[6]) ? f1(na[6] / 2 / s) : fitW ? f1(Math.max(12, fitW / 2 / s - 1)) : 0;
     // anchors.bow (optional): where the bow tie goes when something hangs over the neck (a toucan's beak)
     const bowA = pt(A.bow) ? A.bow : wrapW ? [na[0], na[1], f1(Math.max(0.5, Math.min(ns, wrapW * 0.6 / 41))), na[3] || 0] : na;
     const chestA = pt(A.chest) ? [A.chest[0], A.chest[1], f1((num(A.chest[2]) ? A.chest[2] : 1) * 1.3)] : A.chest;
@@ -281,7 +291,7 @@
     const pinItem = MORE.find(a => a.slot === "chest" && a.at !== "mid" && worn.includes(a.id));
     const clearFor = a => { if (!pinItem || !pt(pinA)) return null; const b = Array.isArray(pinItem.box) ? pinItem.box : [-8, -8, 8, 8], k = (num(pinA[2]) ? pinA[2] : 1) / ns, dy = a.lift && num(a.lift[c.id]) ? a.lift[c.id] : 0;
       const X = (pinA[0] - na[0]) / ns, Y = (pinA[1] - na[1]) / ns - dy; return {x1: X + b[0] * k, y1: Y + b[1] * k, x2: X + b[2] * k, y2: Y + b[3] * k}; };
-    const neckArt = (a, part) => lifted(a, a[part](wrapW ? hwAt(ns) : 21, clearFor(a)));
+    const neckArt = (a, part) => lifted(a, a[part](wrapW ? hwAt(ns, a.reach) : 21, clearFor(a)));
     const neckBack = MORE.filter(a => a.slot === "neck" && a.back && worn.includes(a.id)).map(a => acc(a.id, A.neck, neckArt(a, "back"))).join("");
     // a neck item's front (over(hw)): drawn after the chest items, so a pinned badge never covers it (the stethoscope's chest piece)
     const neckOver = MORE.filter(a => a.slot === "neck" && a.over && worn.includes(a.id)).map(a => acc(a.id, A.neck, neckArt(a, "over"))).join("");

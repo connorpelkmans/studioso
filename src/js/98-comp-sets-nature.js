@@ -195,7 +195,7 @@ COMP_SET_PARTS.push((K, T) => {
         <path d="${rr(-6.6, 8.8, 13.2, 5.4, 1.4)}" ${WF} ${OUT(1.5)}/><path d="${rr(-6.6, 8.8, 13.2, 5.4, 1.4)}" fill="#fff" opacity=".15"/><path d="M-5.2 10.2H5.2" stroke="#fff" stroke-opacity=".5" stroke-width=".6" stroke-dasharray="1 1"/><path d="M0 8.8V14.2" stroke="${INK}" stroke-opacity=".3" stroke-width=".8"/>
         ${[-6.4, 6.4].map(x => `<circle cx="${x}" cy="5" r="1.1" fill="${SILVER}" ${OUT(.7)}/>`).join("")}`; }},
     // Aquarium: a sea anemone worn as a ruff, plump tentacles with pale tips, and a clownfish nestled in it
-    {id: "set-anemoneruff", name: "Anemone Ruff", def: "#C77DFF", anim: true, icon: [-8, .85], art: hw => {
+    {id: "set-anemoneruff", name: "Anemone Ruff", reach: 3.5, def: "#C77DFF", anim: true, icon: [-8, .85], art: hw => {
       const n = Math.max(9, Math.round(hw / 2)), pts = along(hw, -.8, 3.6, n, .97), dy = (x, k) => { const sl = -2 * 3.6 * x / (hw * hw), m = Math.hypot(1, sl); return [f(-sl / m * k), f(1 / m * k)]; };
       const ten = ([x, y], i, L) => { const [nx, ny2] = dy(+x, L), tx = f(+x + +nx * 1 + (i % 2 ? .8 : -.8)), ty = f(+y + +ny2); return `<path d="M${x} ${y}Q${f(+x + +nx * .5 + (i % 2 ? -1 : 1))} ${f(+y + +ny2 * .5)} ${tx} ${ty}" fill="none" stroke="${INK}" stroke-width="4.4" stroke-linecap="round"/><path d="M${x} ${y}Q${f(+x + +nx * .5 + (i % 2 ? -1 : 1))} ${f(+y + +ny2 * .5)} ${tx} ${ty}" fill="none" ${WS("#C77DFF")} stroke-width="2.4" stroke-linecap="round"/><circle cx="${tx}" cy="${ty}" r="1.4" fill="#FFD6F0" stroke="${INK}" stroke-width=".5"/>`; };
       const fx = f(-Math.min(hw * .36, 8)), fy = f(ny(hw, -.8, 3.6, fx) + 4.4);
