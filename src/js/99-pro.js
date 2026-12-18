@@ -4127,16 +4127,48 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   /* Pictures: a photo put on a slide with the Picture tool (Write on Slides, PowerPoint slides; a PDF uses Edit PDF's Picture).
      Like a text box it is a mark drawn over the slide, never part of it: whatever is under the photo is still there, and shows
      again when the photo is moved, resized or removed. The mark keeps where it is; the photo itself is kept on this device */
-  const PICS = new Map();
-  function picUrl(id){
+  const PICS = new Map(), PICUP = new Map();
+  // The photo is kept on this device (shown at once, and offline) and in the account's file storage (h.as), so the student's
+  // other devices get it: a device without it downloads it once and keeps its own copy. "" while loading, null when it can't be had
+  function picUrl(h){
+    const id = h.img, fid = R.fid;
     if (PICS.has(id)) return PICS.get(id);
     PICS.set(id, "");
-    idbGet("hlimg:" + id).then(v => { if (!v || !v.bytes) return; PICS.set(id, URL.createObjectURL(new Blob([v.bytes], {type: v.type || "image/jpeg"}))); if (R) paint(); }).catch(() => {});
+    (async () => {
+      let v = null; try { v = await idbGet("hlimg:" + id); } catch (e) {}
+      if (v && v.bytes) { if (!h.as) picUp(fid, h.id, id); }
+      else if (h.as) {
+        try {
+          const bytes = await assetBytes(h.as), type = bytes[0] === 0x89 && bytes[1] === 0x50 ? "image/png" : "image/jpeg";
+          v = {bytes, type}; idbSet("hlimg:" + id, v).catch(() => {});
+        } catch (e) { v = null; }
+      }
+      PICS.set(id, v && v.bytes ? URL.createObjectURL(new Blob([v.bytes], {type: v.type || "image/jpeg"})) : null);
+      if (!PICS.get(id)) setTimeout(() => { if (PICS.get(id) === null) PICS.delete(id); }, 20000);   // it's asked for again later (back online)
+      if (R) paint();
+    })();
     return "";
   }
+  // puts a photo in the account's file storage and writes where on its mark (once; tried again the next time the slides open)
+  async function picUp(fid, markId, imgId, blob){
+    if (Date.now() - (PICUP.get(imgId) || 0) < 30000) return; PICUP.set(imgId, Date.now());   // one try at a time, and not over and over
+    try {
+      const assets = await getAssets(); if (!assets) return;
+      if (!blob) { const v = await idbGet("hlimg:" + imgId); if (!v || !v.bytes) return; blob = new Blob([v.bytes], {type: v.type || "image/jpeg"}); }
+      const f0 = state.files[fid]; if (!f0 || !(f0.hl || []).some(x => x.id === markId && !x.as)) return;
+      const type = blob.type === "image/png" ? "image/png" : "image/jpeg";
+      const up = await assets.upload(new File([blob], "slide-photo." + (type === "image/png" ? "png" : "jpg"), {type}), {type, courseId: f0.courseId || "", folderId: "other"});
+      const f = state.files[fid];
+      if (!up || !up.id || !f || !(f.hl || []).some(x => x.id === markId)) { if (up && up.id) cleanupAssets([up.id], 1000); return; }
+      const put = list => list.map(x => x && x.id === markId ? Object.assign({}, x, {as: up.id}) : x);
+      applyChanges([{kind: "file", id: f.id, after: Object.assign(clone(f), {hl: put(f.hl || []), updated: Date.now()})}], null);
+      if (R && R.fid === fid && R.hlHist) R.hlHist.forEach(x => { x.before = put(x.before); });   // Undo keeps it
+    } catch (e) {}
+  }
   function picHtml(h){
-    const r = h.r[0], url = picUrl(h.img), on = R.pic === h.id;
-    return `<div class="pdr-pic${on ? " sel" : ""}" data-h="${esc(h.id)}" style="left:${(r[0] * 100).toFixed(3)}%;top:${(r[1] * 100).toFixed(3)}%;width:${(r[2] * 100).toFixed(3)}%;height:${(r[3] * 100).toFixed(3)}%">${url ? `<img src="${esc(url)}" alt="Photo you added" draggable="false">` : `<span class="pdr-pic-none">This photo is kept on the device it was added on.</span>`}${on ? `<button type="button" class="pdr-pic-x" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove photo" title="Remove photo">${CLOSE}</button><span class="pdr-pic-rs" title="Drag to resize"></span>` : ""}</div>`;
+    const r = h.r[0], url = picUrl(h), on = R.pic === h.id;
+    if (url && !h.as) picUp(R.fid, h.id, h.img);   // not stored for the other devices yet (it was added offline): try again
+    return `<div class="pdr-pic${on ? " sel" : ""}" data-h="${esc(h.id)}" style="left:${(r[0] * 100).toFixed(3)}%;top:${(r[1] * 100).toFixed(3)}%;width:${(r[2] * 100).toFixed(3)}%;height:${(r[3] * 100).toFixed(3)}%">${url ? `<img src="${esc(url)}" alt="Photo you added" draggable="false">` : `<span class="pdr-pic-none">${url === null ? (h.as ? "This photo couldn't be loaded. Check your connection." : "This photo hasn't synced from the device it was added on yet. Open these slides there, online.") : "Loading photo…"}</span>`}${on ? `<button type="button" class="pdr-pic-x" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove photo" title="Remove photo">${CLOSE}</button><span class="pdr-pic-rs" title="Drag to resize"></span>` : ""}</div>`;
   }
   function picPick(){
     if (!R) return;
@@ -4166,6 +4198,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       const before = mine(), h = {id: uid(), a: R.rev, p: n, m: "p", r: [[(1 - fw) / 2, (1 - fh) / 2, fw, fh]], t: "", cm: "", c: "k", img: id, at: Date.now()};
       saveHl(before.concat([h])); R.pic = h.id; paint(n); counts(); if (R.side) side();
       hlDone(before, "Picture added");
+      picUp(fid, h.id, id, blob);
     } catch (e) { toast("That picture couldn't be added. This device may be out of storage."); }
     finally { try { bmp.close(); } catch (e) {} }
   }
@@ -4652,7 +4685,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       case "pdr-paper": toPaper(byId(id), el.getBoundingClientRect()); break;
       case "pdr-paper-to": { const h = byId(id); hidePop(); if (h && window.SBWRITE) SBWRITE.addQuote(el.dataset.t, R.fid, h, {text: firstText}); break; }
       case "pdr-ws-back": if (dlg.open) dlg.close(); if (window.SBWRITE) SBWRITE.fromReader(id); break;
-      case "pdr-hl-del": { const h = byId(id); if (!h) break; const before = mine(); saveHl(before.filter(x => x.id !== id)); hidePop(); paint(h.p); counts(); if (R.side) side(); hlDone(before, h.m === "p" ? "Picture removed" : h.m === "b" ? "Text removed" : "Highlight removed"); break; }
+      case "pdr-hl-del": { const h = byId(id); if (!h) break; const before = mine(); saveHl(before.filter(x => x.id !== id)); hidePop(); paint(h.p); counts(); if (R.side) side(); if (h.as) cleanupAssets([h.as], 90000);   /* its stored photo goes too, unless Undo brings the mark back first */ hlDone(before, h.m === "p" ? "Picture removed" : h.m === "b" ? "Text removed" : "Highlight removed"); break; }
       case "pdr-side": R.side = !R.side; R.card = null; if (R.side && window.SBPDE && SBPDE.closePanel) SBPDE.closePanel(); side(); break;   // Highlights takes the side column from a docked panel
       case "pdr-go-h": { const h = byId(id); if (h) goTo(h.p); break; }
       case "pdr-all-note": allToNote(); break;
