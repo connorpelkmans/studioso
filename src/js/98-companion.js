@@ -130,6 +130,8 @@
   // how far a neck item's sides reach past its half-width hw: the scarf's rounded ends, outline and all (an item that reaches
   // further sets reach: a fluffy boa, a stole)
   const NECK_REACH = 3;
+  // and how far past the body's outline those sides go, so a piece reads as going round the body, not stopping at its edges
+  const NECK_WRAP = 1.5;
   const scarfArt = hw => { const k = f1(hw * 0.45 - 9.5), e = f1(hw + 4), h = f1(hw - 2);
     return `<path d="M${-hw} -5Q0 2 ${hw} -5Q${e} 0 ${hw} 5.5Q0 12 ${-hw} 5.5Q${-e} 0 ${-hw} -5Z" ${WEAR} ${OUT(2.4)}/><path d="M${-h} -1.5Q0 5 ${h} -1.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/><g${k ? ` transform="translate(${k} 0)"` : ""}><path d="M6 4L9 21L18 19.5L13 3Z" ${WEAR} ${OUT(2.4)}/><path d="M10.5 14.5L16 13.6" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/><path d="M10 21.4l-.4 2.6M13.4 20.8l-.2 2.6M16.6 20.2l.2 2.6" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/><circle cx="9.5" cy="4" r="4.4" ${WEAR} ${OUT(2.4)}/></g>`; };
   // the cape flares to at least bw (half-width), so it shows past a wide body (anchors.neck's 6th number: the body's widest point under the neck; a 7th sets the collar's width)
@@ -249,8 +251,11 @@
     // fitW: the width neckwear wraps to, the body's own outline there as measured from the drawing (98-companion-neckfit.js), else
     // that 5th number. A neck item's sides reach NECK_REACH past its half-width hw (a scarf's rounded ends and their outline), so hw
     // is set for them to end at the body's outline and not stand out past it; an item that reaches further says so (reach)
+    // over the arms: a companion whose arms start level with its neckwear (their upper part where it sits) wears it over them, one
+    // whose arms only meet it lower down, under (scarfOverArms says so by hand; 98-companion-neckfit.js from the drawing)
+    const overArms = !!(c.scarfOverArms || typeof COMP_NECK_OVER === "object" && COMP_NECK_OVER && COMP_NECK_OVER[c.id]);
     const fitW = typeof COMP_NECK_FIT === "object" && COMP_NECK_FIT && num(COMP_NECK_FIT[c.id]) && wrapW ? Math.min(wrapW, COMP_NECK_FIT[c.id]) : wrapW;
-    const drapeW = num(na[5]) ? na[5] : 0, hwAt = (s, reach) => fitW ? f1(Math.max(12, fitW / 2 / s - (num(reach) ? reach : NECK_REACH))) : 0;
+    const drapeW = num(na[5]) ? na[5] : 0, hwAt = (s, reach) => fitW ? f1(Math.max(12, fitW / 2 / s - (num(reach) ? reach : NECK_REACH) + NECK_WRAP)) : 0;
     // the cape's collar (its edge reaches 1 past hw): to the outline too (a 7th number sets it outright)
     const collarAt = s => num(na[6]) ? f1(na[6] / 2 / s) : fitW ? f1(Math.max(12, fitW / 2 / s - 1)) : 0;
     // anchors.bow (optional): where the bow tie goes when something hangs over the neck (a toucan's beak)
@@ -315,7 +320,7 @@
     const face = `${g("face")}${cheeks}${eyesSvg(c.eyes)}${mouthSvg(c)}${worn.includes("glasses") ? glassesSvg(c.eyes, tintOf("glasses")) : ""}${MORE.filter(a => a.slot === "face" && worn.includes(a.id)).map(a => `<g class="cp-acc cp-acc-${a.id}${a.anim ? " cp-legend" : ""}" style="--cp-wear:${tintOf(a.id) || ACC_DEF[a.id] || colOf(a.id)}">${a.art(faceFit(c.eyes, c))}</g>`).join("")}${vipOn.filter(a => a.face).map(a => acc(a.id, [0, 0, 1], a.face(vipG))).join("")}`;
     const svg = `<svg class="cp-svg" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="${o.eyes || "open"}" data-m="${o.mouth || "neutral"}" data-prop="${o.prop || ""}">
       <g class="cp-rig">${capeBack}${vipBack}${neckBack}${g("back")}${g("tail")}${g("wingL")}${g("wingR")}${hasHead ? "" : g("earL") + g("earR")}${g("feet")}
-        <g class="cp-bodyg">${g("body")}${c.wearOnHead || c.scarfOverArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${c.scarfOverArms && !c.wearOnHead ? bodyWear : ""}</g>
+        <g class="cp-bodyg">${g("body")}${c.wearOnHead || overArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${overArms && !c.wearOnHead ? bodyWear : ""}</g>
         <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => { if (a.fit) return acc(a.id, [0, 0, 1], a.fit(vipG)); const T = a.lift && num(a.lift[c.id]) && pt(A.top) ? [A.top[0], A.top[1] + a.lift[c.id]].concat(A.top.slice(2)) : A.top; return acc(a.id, T, a.aroundEyes ? a.art(hatEyes(T)) : ""); }).join("")}
           <g class="cp-zs"><text x="${f1((c.eyes.rx || 72) + 14)}" y="${f1((c.eyes.y || 60) - 12)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="11" fill="#8C87A8" stroke="#fff" stroke-width="3" paint-order="stroke">z</text><text x="${f1((c.eyes.rx || 72) + 22)}" y="${f1((c.eyes.y || 60) - 22)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="8" fill="#8C87A8" stroke="#fff" stroke-width="2.5" paint-order="stroke">z</text></g>
         </g>

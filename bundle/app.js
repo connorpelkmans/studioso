@@ -72925,54 +72925,70 @@ COMP_SET_PARTS.push((K, T) => {
    scarf, the cape's collar and every other neck item to it, so they end at the outline instead of standing out past it.
    A companion not listed wraps to anchors.neck's 5th number (it's measured no narrower than that) */
 var COMP_NECK_FIT = {
-  "alpine-edelweiss":45,"alpine-goat":33,"alpine-peak":78.5,"aquarium-curly":20.5,"aquarium-glide":34,"aquarium-puff":46.5,
-  "arcade-skate":56.5,"arcade-sun":47,"arcade-tape":80.5,"arctic-bear":42.5,"arctic-narwhal":49,"arctic-seal":60,
-  "atlantis-hippocampus":51.5,"atlantis-kraken":51.5,"atlantis-turtle":51.5,"autumn-acorn":29,"autumn-fawn":29.5,"autumn-leaf":64,
-  "baking-cupcake":42.5,"baking-macaron":62.5,"baking-piglet":33.5,"balloons-balloon":57,"balloons-hamster":38.5,
-  "bamboo-firefly":22.5,"bamboo-panda":39.5,"bamboo-stalk":40.5,"biology-amoeba":67.5,"biology-dna":40.5,"biology-tardigrade":66,
-  "birthday-cake":68,"birthday-popper":33.5,"bokeh-jar":50.5,"bokeh-orb":29.5,"brazil-cocada":64,"brazil-mico":40,"brazil-tuca":40.5,
-  "business-bull":31,"business-case":74,"business-piggy":25.5,"cafe-bean":41,"campfire-lumen":48.5,"campfire-moosey":35,
-  "campfire-smory":66.5,"canada-bucky":51,"canada-mapleton":44.5,"canada-mooska":58.5,"candy-gummy":33.5,"candy-mallow":64,
-  "candy-wrap":33,"cats-box":59,"cats-kitten":43.5,"cats-toebean":49.5,"chem-beaker":58.5,"chem-flask":72,"chem-molecule":32,
-  "cityofgold-frog":51.5,"cityofgold-jaguar":51.5,"cityofgold-macaw":51.5,"civics-ballot":68.5,"civics-gavel":80.5,
-  "civics-scales":30.5,"comms-megaphone":62.5,"comms-mic":30.5,"comms-radio":82.5,"compsci-duck":39.5,"compsci-floppy":63.5,
-  "compsci-robot":27,"concert-metronome":70.5,"concert-piano":79.5,"concert-violin":48,"culinary-basil":42.5,"culinary-toque":35.5,
-  "culinary-twirly":42.5,"diadelosmuertos-cempa":54,"diadelosmuertos-dulce":37.5,"diadelosmuertos-xolo":42,"diwali-diya":33.5,
+  "alpine-edelweiss":45,"alpine-goat":33,"alpine-peak":79,"aquarium-curly":20.5,"aquarium-glide":38.5,"aquarium-puff":49.5,
+  "arcade-skate":56.5,"arcade-sun":49.5,"arcade-tape":80.5,"arctic-bear":42.5,"arctic-narwhal":55.5,"arctic-seal":63,
+  "atlantis-hippocampus":51.5,"atlantis-kraken":51.5,"atlantis-turtle":51.5,"autumn-acorn":33.5,"autumn-fawn":29.5,"autumn-leaf":64,
+  "baking-cupcake":43.5,"baking-macaron":62.5,"baking-piglet":33.5,"balloons-balloon":60,"balloons-hamster":38.5,
+  "bamboo-firefly":29.5,"bamboo-panda":39.5,"bamboo-stalk":40.5,"biology-amoeba":67.5,"biology-dna":49.5,"biology-tardigrade":66,
+  "birthday-cake":68.5,"birthday-popper":34.5,"bokeh-jar":50.5,"bokeh-orb":37.5,"brazil-cocada":66,"brazil-mico":40,
+  "brazil-tuca":40.5,"business-bull":31,"business-case":78.5,"business-piggy":26,"cafe-bean":44.5,"campfire-lumen":48.5,
+  "campfire-moosey":35,"campfire-smory":66.5,"canada-bucky":51,"canada-mapleton":44.5,"canada-mooska":58.5,"candy-gummy":33.5,
+  "candy-mallow":65,"candy-wrap":42.5,"cats-box":59,"cats-kitten":43.5,"cats-toebean":56,"chem-beaker":58.5,"chem-flask":72,
+  "chem-molecule":39,"cityofgold-frog":51.5,"cityofgold-jaguar":51.5,"cityofgold-macaw":51.5,"civics-ballot":68.5,"civics-gavel":81,
+  "civics-scales":38.5,"comms-megaphone":62.5,"comms-mic":36.5,"comms-radio":82.5,"compsci-duck":39.5,"compsci-floppy":63.5,
+  "compsci-robot":27,"concert-metronome":70.5,"concert-piano":83.5,"concert-violin":52.5,"culinary-basil":51,"culinary-toque":35.5,
+  "culinary-twirly":42.5,"diadelosmuertos-cempa":60,"diadelosmuertos-dulce":37.5,"diadelosmuertos-xolo":42,"diwali-diya":42.5,
   "diwali-kandil":44.5,"diwali-peacock":56.5,"dragonpeak-hatchling":51.5,"dragonpeak-redpanda":51.5,"dragonpeak-snowleopard":51.5,
-  "dunes-camel":23,"dunes-fennec":30,"dunes-wisp":28.5,"easter-carrot":45,"easter-chick":63.5,"easter-egg":60,"education-apple":63.5,
-  "education-bus":76.5,"egypt-kheper":65.5,"egypt-miu":43,"engineering-arm":14.5,"engineering-beaver":39.5,"film-clappy":29,
-  "film-poppy":56.5,"film-spotty":17,"forest-hedgehog":41.5,"forest-pinecone":55,"forest-squirrel":28.5,"france-bijou":40.5,
-  "france-mac":64,"galaxy-alien":33,"galaxy-moonrock":71.5,"galaxy-planet":46.5,"gaming-potion":29,"gaming-slime":68,
-  "gardening-ladybug":22.5,"gardening-pot":50,"geology-geode":76,"geology-sprite":42,"graduation-diploma":46.5,
-  "graduation-laurel":26,"greece-elia":48.5,"greece-glafka":48,"greece-kiki":42,"greenhouse-misty":54.5,"greenhouse-prickles":47.5,
-  "halloween-ghost":64.5,"halloween-pumpkin":61,"hanukkah-candle":40.5,"hanukkah-donut":33,"hanukkah-dreidel":45.5,"holi-puffy":52.5,
-  "holi-rang":47,"holi-spritz":54.5,"italy-brio":59.5,"italy-gela":37,"italy-limo":51.5,"japan-daru":77,"japan-kuri":51.5,
-  "jelly-jellyfish":42.5,"jelly-seaslug":79,"july4-eaglet":49.5,"july4-rocket":40.5,"july4-star":52,"justice-beagle":34,
-  "justice-lens":43.5,"justice-print":54,"knitting-alpaca":31,"knitting-mitten":34,"knitting-yarn":40.5,"koi-frog":50.5,"koi-koi":38,
-  "koi-lotus":31.5,"lavenderfields-moth":30,"lavenderfields-sachet":56.5,"lemonade-bird":23.5,"lemonade-glass":55,
-  "lemonade-lemon":55,"lunarnewyear-dragon":23.5,"lunarnewyear-dumpling":77,"lunarnewyear-lantern":47,"marinebio-kelpie":46,
-  "marinebio-subby":67.5,"math-cube":74,"math-nautilus":26.5,"math-pi":48.5,"mexico-concha":35,"mexico-pico":36.5,"mexico-tito":43.5,
-  "midautumn-bing":60,"midautumn-osma":63,"midautumn-tuzi":45,"mint-axolotl":39,"mint-nib":46,"mint-scoop":48.5,"morocco-fenn":43.5,
-  "morocco-limoun":54,"morocco-nana":50,"mushrooms-fiddle":20.5,"mushrooms-toadie":47.5,"music-bird":60.5,"music-drum":51.5,
-  "music-note":24.5,"neon-boba":47,"neon-glider":31,"neon-vendi":56.5,"newyear-clock":43,"newyear-disco":39.5,"newyear-hat":65.5,
-  "nighttrain-choo":74.5,"nighttrain-satchel":82.5,"nighttrain-stub":46.5,"nursing-bandage":58.5,"nursing-heart":49.5,
-  "nursing-teddy":32,"observatory-atom":34,"observatory-comet":26,"observatory-scope":35,"ocean-lighthouse":52,"ocean-octopus":36,
-  "ocean-otter":39.5,"onsen-kapi":58.5,"onsen-momo":37,"onsen-yuzu":42.5,"painting-chameleon":34.5,"painting-palette":64.5,
-  "painting-tube":46,"photography-camera":82.5,"photography-film":48.5,"photography-raccoon":41,"plain-owl":65,"plain-packy":66.5,
-  "plain-sum":56.5,"pottery-glaze":58.5,"pottery-lumpy":76,"pottery-steepy":48,"pride-flamingo":12.5,"pride-prism":66,
-  "pride-ribbon":27.5,"psych-brain":47,"psych-bubble":45,"psych-sheep":22,"rain-cloud":63,"rain-duck":43,"rain-snail":78,
-  "rainforest-dart":68,"rainforest-tiko":26.5,"ramadan-hilal":28,"ramadan-kahki":55.5,"ramadan-nuri":44.5,"ramen-naru":71.5,
-  "ramen-nori":51,"ramen-yolky":64,"reading-book":68.5,"reading-quill":36.5,"reading-worm":23.5,"rooftops-moon":24,
-  "rooftops-tower":61,"ruins-knight":32,"ruins-scroll":50.5,"sakura-dango":34.5,"sakura-shiba":41,"savanna-sentry":28,
-  "savanna-stretch":16,"sketchcity-compass":23.5,"sketchcity-crane":50.5,"sketchcity-house":50.5,"spring-butterfly":27,
-  "spring-mole":47.5,"spring-tulip":30.5,"stpatricks-leprechaun":32.5,"stpatricks-pot":42.5,"stpatricks-shamrock":30,
-  "summer-ball":48,"summer-melon":69.5,"summer-scoop":42.5,"sunflowers-bale":78.5,"sunflowers-chirpy":35,"sunflowers-sole":30,
-  "sunset-crab":40.5,"sunset-gull":40.5,"sunset-starfish":39,"thailand-chang":46.5,"thailand-mamuang":77,"thailand-tukky":77,
-  "thanksgiving-corn":45.5,"thanksgiving-pie":72.5,"thanksgiving-turkey":52,"tidepool-annie":46.5,"tidepool-pippin":43,
-  "tidepool-spike":44,"track-watch":53,"valentines-heart":42.5,"valentines-lovebird":61,"valley-earth":32,"valley-moss":48.5,
-  "valley-turbine":24,"venice-gondi":73.5,"venice-masca":32.5,"venice-pippo":33,"volcano-ember":51.5,"volcano-iggy":41,
-  "volcano-pumi":52,"winter-bunny":40.5,"winter-penguin":51,"winter-sprite":24.5,"writing-pen":35,"writing-raven":64.5,
-  "writing-typewriter":74,"xmas-bulb":48.5,"xmas-gift":60.5,"xmas-reindeer":34.5
+  "dunes-camel":23,"dunes-fennec":30,"dunes-wisp":36,"easter-carrot":46,"easter-chick":63.5,"easter-egg":61,"education-apple":65.5,
+  "education-bus":76.5,"egypt-kheper":66,"egypt-miu":43,"engineering-arm":14.5,"engineering-beaver":39.5,"film-clappy":30.5,
+  "film-poppy":57,"film-spotty":19.5,"forest-hedgehog":46.5,"forest-pinecone":57,"forest-squirrel":28.5,"france-bijou":40.5,
+  "france-mac":64,"galaxy-alien":33,"galaxy-moonrock":73.5,"gaming-potion":35,"gaming-slime":72.5,"gardening-ladybug":22.5,
+  "gardening-pot":50.5,"geology-geode":76.5,"geology-sprite":42.5,"graduation-diploma":46.5,"graduation-laurel":33,
+  "greece-elia":50.5,"greece-glafka":48,"greece-kiki":42,"greenhouse-misty":54.5,"greenhouse-prickles":48.5,"halloween-ghost":64.5,
+  "halloween-pumpkin":68,"hanukkah-candle":40.5,"hanukkah-donut":31,"hanukkah-dreidel":50.5,"holi-puffy":57.5,"holi-rang":48.5,
+  "holi-spritz":54.5,"italy-brio":62.5,"italy-gela":39,"italy-limo":57,"japan-daru":77.5,"japan-kuri":51.5,"jelly-jellyfish":42.5,
+  "jelly-seaslug":81,"july4-eaglet":49.5,"july4-rocket":40.5,"july4-star":52,"justice-beagle":34,"justice-lens":48.5,
+  "justice-print":56.5,"knitting-alpaca":31,"knitting-mitten":34,"knitting-yarn":48.5,"koi-frog":50.5,"koi-koi":34.5,
+  "koi-lotus":31.5,"lavenderfields-moth":30,"lavenderfields-sachet":57.5,"lemonade-bird":30.5,"lemonade-glass":55.5,
+  "lemonade-lemon":56.5,"lunarnewyear-dragon":23.5,"lunarnewyear-lantern":53,"marinebio-kelpie":46,"marinebio-subby":72,
+  "math-cube":78.5,"math-nautilus":28,"math-pi":48.5,"mexico-concha":36.5,"mexico-pico":36.5,"mexico-tito":43.5,
+  "midautumn-bing":62.5,"midautumn-osma":63,"midautumn-tuzi":45,"mint-axolotl":39,"mint-nib":52,"mint-scoop":55,"morocco-fenn":43.5,
+  "morocco-limoun":57.5,"mushrooms-fiddle":20.5,"mushrooms-toadie":47.5,"music-bird":62.5,"music-drum":63.5,"music-note":29.5,
+  "neon-boba":47,"neon-glider":31,"neon-vendi":56.5,"newyear-clock":49.5,"newyear-disco":44,"newyear-hat":65.5,
+  "nighttrain-choo":74.5,"nighttrain-satchel":82.5,"nighttrain-stub":46.5,"nursing-bandage":58.5,"nursing-heart":52.5,
+  "nursing-teddy":32,"observatory-atom":31.5,"observatory-comet":33.5,"observatory-scope":40.5,"ocean-lighthouse":52,
+  "ocean-octopus":36,"ocean-otter":39.5,"onsen-kapi":58.5,"onsen-momo":37,"onsen-yuzu":47.5,"painting-chameleon":34.5,
+  "painting-palette":43.5,"painting-tube":46,"photography-camera":82.5,"photography-film":48.5,"photography-raccoon":41,
+  "plain-owl":66.5,"plain-packy":66.5,"plain-sum":56.5,"pottery-glaze":58.5,"pottery-lumpy":76,"pottery-steepy":53.5,
+  "pride-flamingo":12.5,"pride-prism":66,"pride-ribbon":35,"psych-brain":50.5,"psych-bubble":53,"psych-sheep":22,"rain-cloud":65.5,
+  "rain-duck":43,"rain-snail":78,"rainforest-dart":68.5,"rainforest-tiko":26.5,"ramadan-hilal":28.5,"ramadan-kahki":59,
+  "ramadan-nuri":44.5,"ramen-naru":71.5,"ramen-nori":51.5,"ramen-yolky":66.5,"reading-book":68.5,"reading-quill":39,
+  "reading-worm":23.5,"rooftops-moon":30,"rooftops-tower":61,"ruins-knight":32,"ruins-scroll":50.5,"sakura-dango":34.5,
+  "sakura-shiba":41,"savanna-sentry":28,"savanna-stretch":16,"sketchcity-compass":23.5,"sketchcity-crane":50.5,
+  "sketchcity-house":50.5,"spring-butterfly":33.5,"spring-mole":51,"spring-tulip":38,"stpatricks-leprechaun":32.5,
+  "stpatricks-pot":52.5,"stpatricks-shamrock":29,"summer-ball":53,"summer-melon":69.5,"summer-scoop":48.5,"sunflowers-bale":78.5,
+  "sunflowers-chirpy":35,"sunflowers-sole":30,"sunset-crab":49.5,"sunset-gull":41,"sunset-starfish":39,"thailand-chang":48.5,
+  "thailand-mamuang":77,"thailand-tukky":77,"thanksgiving-corn":45.5,"thanksgiving-pie":72.5,"thanksgiving-turkey":54,
+  "tidepool-annie":46.5,"tidepool-pippin":43,"tidepool-spike":48,"track-watch":57,"valentines-heart":48,"valentines-lovebird":62,
+  "valley-earth":39.5,"valley-moss":55.5,"valley-turbine":24,"venice-gondi":81.5,"venice-masca":32.5,"venice-pippo":33,
+  "volcano-ember":55,"volcano-iggy":41,"volcano-pumi":59,"winter-bunny":40.5,"winter-penguin":51,"winter-sprite":30,
+  "writing-pen":42.5,"writing-raven":65,"writing-typewriter":74,"xmas-bulb":50.5,"xmas-gift":60.5,"xmas-reindeer":34.5
+};
+/* The companions whose arms start level with their neckwear: they wear it over their arms (the rest, under) */
+var COMP_NECK_OVER = {
+  "alpine-goat":1,"arctic-bear":1,"atlantis-hippocampus":1,"atlantis-kraken":1,"atlantis-turtle":1,"baking-macaron":1,
+  "balloons-dog":1,"balloons-hamster":1,"bamboo-panda":1,"biology-tardigrade":1,"bokeh-dandelion":1,"brazil-mico":1,"brazil-tuca":1,
+  "business-bull":1,"cafe-croissant":1,"cafe-latte":1,"canada-bucky":1,"candy-gummy":1,"cityofgold-frog":1,"cityofgold-jaguar":1,
+  "cityofgold-macaw":1,"comms-megaphone":1,"comms-mic":1,"compsci-duck":1,"compsci-robot":1,"diadelosmuertos-dulce":1,"diner-buns":1,
+  "diwali-peacock":1,"dragonpeak-hatchling":1,"dragonpeak-redpanda":1,"dragonpeak-snowleopard":1,"dunes-fennec":1,"easter-carrot":1,
+  "easter-chick":1,"egypt-miu":1,"engineering-beaver":1,"forest-hedgehog":1,"france-coco":1,"france-mac":1,"galaxy-alien":1,
+  "graduation-cap":1,"greece-glafka":1,"greece-kiki":1,"hanukkah-candle":1,"italy-limo":1,"japan-kuri":1,"japan-musu":1,
+  "jelly-clam":1,"jelly-jellyfish":1,"july4-eaglet":1,"justice-beagle":1,"koi-frog":1,"koi-lotus":1,"mexico-tito":1,
+  "midautumn-tuzi":1,"morocco-fenn":1,"neon-vendi":1,"nighttrain-stub":1,"ocean-otter":1,"onsen-kapi":1,"onsen-momo":1,
+  "painting-palette":1,"photography-camera":1,"photography-raccoon":1,"plain-rubi":1,"plain-sum":1,"pottery-lumpy":1,"rain-duck":1,
+  "rainforest-dart":1,"rainforest-mosey":1,"reading-worm":1,"rooftops-pigeon":1,"ruins-hourglass":1,"ruins-knight":1,
+  "savanna-sentry":1,"sketchcity-compass":1,"spring-mole":1,"stpatricks-leprechaun":1,"summer-scoop":1,"venice-masca":1,
+  "winter-penguin":1
 };
 /* ===== module: 98-companion.js ===== */
 /* Studyboard 1.11.0 */
@@ -73106,6 +73122,8 @@ var COMP_NECK_FIT = {
   // how far a neck item's sides reach past its half-width hw: the scarf's rounded ends, outline and all (an item that reaches
   // further sets reach: a fluffy boa, a stole)
   const NECK_REACH = 3;
+  // and how far past the body's outline those sides go, so a piece reads as going round the body, not stopping at its edges
+  const NECK_WRAP = 1.5;
   const scarfArt = hw => { const k = f1(hw * 0.45 - 9.5), e = f1(hw + 4), h = f1(hw - 2);
     return `<path d="M${-hw} -5Q0 2 ${hw} -5Q${e} 0 ${hw} 5.5Q0 12 ${-hw} 5.5Q${-e} 0 ${-hw} -5Z" ${WEAR} ${OUT(2.4)}/><path d="M${-h} -1.5Q0 5 ${h} -1.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/><g${k ? ` transform="translate(${k} 0)"` : ""}><path d="M6 4L9 21L18 19.5L13 3Z" ${WEAR} ${OUT(2.4)}/><path d="M10.5 14.5L16 13.6" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/><path d="M10 21.4l-.4 2.6M13.4 20.8l-.2 2.6M16.6 20.2l.2 2.6" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/><circle cx="9.5" cy="4" r="4.4" ${WEAR} ${OUT(2.4)}/></g>`; };
   // the cape flares to at least bw (half-width), so it shows past a wide body (anchors.neck's 6th number: the body's widest point under the neck; a 7th sets the collar's width)
@@ -73225,8 +73243,11 @@ var COMP_NECK_FIT = {
     // fitW: the width neckwear wraps to, the body's own outline there as measured from the drawing (98-companion-neckfit.js), else
     // that 5th number. A neck item's sides reach NECK_REACH past its half-width hw (a scarf's rounded ends and their outline), so hw
     // is set for them to end at the body's outline and not stand out past it; an item that reaches further says so (reach)
+    // over the arms: a companion whose arms start level with its neckwear (their upper part where it sits) wears it over them, one
+    // whose arms only meet it lower down, under (scarfOverArms says so by hand; 98-companion-neckfit.js from the drawing)
+    const overArms = !!(c.scarfOverArms || typeof COMP_NECK_OVER === "object" && COMP_NECK_OVER && COMP_NECK_OVER[c.id]);
     const fitW = typeof COMP_NECK_FIT === "object" && COMP_NECK_FIT && num(COMP_NECK_FIT[c.id]) && wrapW ? Math.min(wrapW, COMP_NECK_FIT[c.id]) : wrapW;
-    const drapeW = num(na[5]) ? na[5] : 0, hwAt = (s, reach) => fitW ? f1(Math.max(12, fitW / 2 / s - (num(reach) ? reach : NECK_REACH))) : 0;
+    const drapeW = num(na[5]) ? na[5] : 0, hwAt = (s, reach) => fitW ? f1(Math.max(12, fitW / 2 / s - (num(reach) ? reach : NECK_REACH) + NECK_WRAP)) : 0;
     // the cape's collar (its edge reaches 1 past hw): to the outline too (a 7th number sets it outright)
     const collarAt = s => num(na[6]) ? f1(na[6] / 2 / s) : fitW ? f1(Math.max(12, fitW / 2 / s - 1)) : 0;
     // anchors.bow (optional): where the bow tie goes when something hangs over the neck (a toucan's beak)
@@ -73291,7 +73312,7 @@ var COMP_NECK_FIT = {
     const face = `${g("face")}${cheeks}${eyesSvg(c.eyes)}${mouthSvg(c)}${worn.includes("glasses") ? glassesSvg(c.eyes, tintOf("glasses")) : ""}${MORE.filter(a => a.slot === "face" && worn.includes(a.id)).map(a => `<g class="cp-acc cp-acc-${a.id}${a.anim ? " cp-legend" : ""}" style="--cp-wear:${tintOf(a.id) || ACC_DEF[a.id] || colOf(a.id)}">${a.art(faceFit(c.eyes, c))}</g>`).join("")}${vipOn.filter(a => a.face).map(a => acc(a.id, [0, 0, 1], a.face(vipG))).join("")}`;
     const svg = `<svg class="cp-svg" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="${o.eyes || "open"}" data-m="${o.mouth || "neutral"}" data-prop="${o.prop || ""}">
       <g class="cp-rig">${capeBack}${vipBack}${neckBack}${g("back")}${g("tail")}${g("wingL")}${g("wingR")}${hasHead ? "" : g("earL") + g("earR")}${g("feet")}
-        <g class="cp-bodyg">${g("body")}${c.wearOnHead || c.scarfOverArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${c.scarfOverArms && !c.wearOnHead ? bodyWear : ""}</g>
+        <g class="cp-bodyg">${g("body")}${c.wearOnHead || overArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${overArms && !c.wearOnHead ? bodyWear : ""}</g>
         <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => { if (a.fit) return acc(a.id, [0, 0, 1], a.fit(vipG)); const T = a.lift && num(a.lift[c.id]) && pt(A.top) ? [A.top[0], A.top[1] + a.lift[c.id]].concat(A.top.slice(2)) : A.top; return acc(a.id, T, a.aroundEyes ? a.art(hatEyes(T)) : ""); }).join("")}
           <g class="cp-zs"><text x="${f1((c.eyes.rx || 72) + 14)}" y="${f1((c.eyes.y || 60) - 12)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="11" fill="#8C87A8" stroke="#fff" stroke-width="3" paint-order="stroke">z</text><text x="${f1((c.eyes.rx || 72) + 22)}" y="${f1((c.eyes.y || 60) - 22)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="8" fill="#8C87A8" stroke="#fff" stroke-width="2.5" paint-order="stroke">z</text></g>
         </g>

@@ -3,8 +3,10 @@
 //   node tools/companion-neck-fit.js --check [--out dir]  every neck item on every companion: how far it reaches past the body's outline
 //        [--only ids/themes] [--items ids] [--sheets]     (writes <dir>/neck-fit.json, <dir>/neck-flags.txt and, with --sheets, contact sheets)
 // The width is the body's own outline (no arms, wings, tail or feet) where a scarf's rounded ends stand out most, around anchors.neck:
-// the narrowest of those rows, so a wrap ends at the outline instead of standing out past it like a pool ring. It's never wider than
-// anchors.neck's 5th number, and a companion whose drawing has no body there (a stem, tentacles) keeps that number.
+// the narrowest of those rows, so a wrap ends at the outline (98-companion.js then takes it 1.5 past, NECK_WRAP, to go round the body)
+// instead of standing out past it like a pool ring. It's never wider than anchors.neck's 5th number, and a companion whose drawing
+// has no body there (a stem, tentacles) keeps that number.
+// --write also lists the companions whose arms start level with their neckwear: those wear it over their arms (COMP_NECK_OVER).
 // After changing a companion's body or anchors.neck, run --write again (then node scripts/csp.js).
 "use strict";
 const http = require("http"), fs = require("fs"), path = require("path");
@@ -36,8 +38,15 @@ const HELPERS = () => {
   const body = async id => { const b = band(SBCOMP.fit(id).anchors.neck); return rows(prep(SBCOMP.rigSvg(id, {wear: []}), LIMBS), (d, i) => d[i + 3] > 40, b[0] - 2 * S, b[1] + 2 * S); };
   // a scarf's rounded end, as drawn (98-companion.js scarfArt): from (hw, -5) bulging out to hw + 2 and back to (hw, 5.5); with its
   // outline it stands 1.2 further. As [row, how far past hw] pairs, at scale 1
-  const CAP = []; for (let k = 0; k <= 40; k++) { const t = k / 40; CAP.push([-5 * (1 - t) * (1 - t) + 5.5 * t * t, 8 * t * (1 - t) + 1.2]); }
-  window.__nf = {S, CW, PAD, draw, prep, rows, body, toY, u, band,
+  // (low on a round body that curves in under it, a scarf's ends may stand out up to LOW at their bottom tips: held to the
+  // outline there too, a small round companion's scarf shrinks to a bib under its chin)
+  const LOW = 4; const CAP = []; for (let k = 0; k <= 40; k++) { const t = k / 40; CAP.push([-5 * (1 - t) * (1 - t) + 5.5 * t * t, 8 * t * (1 - t) + 1.2]); }
+  // the arms alone (or wings worn as arms): the first and last rows they're drawn on, in the rig's own units
+  const ARMS_ONLY = ".cp-rig *{visibility:hidden}.cp-armL,.cp-armL *,.cp-armR,.cp-armR *{visibility:visible}";
+  const arms = async id => { const r = await rows(prep(SBCOMP.rigSvg(id, {wear: []}), ARMS_ONLY), (d, i) => d[i + 3] > 40, 0, CW - 1);
+    let top = -1, bot = -1; for (let y = 0; y < CW; y++) if (r.L[y] >= 0) { if (top < 0) top = y; bot = y; }
+    return top < 0 ? null : [u(top) - 40, u(bot) - 40]; };
+  window.__nf = {S, CW, PAD, draw, prep, rows, body, toY, u, band, arms,
     // the widest a scarf can be with its rounded ends inside the body's outline on every row they cover (on both sides of
   // anchors.neck, which it's centred on: a body that isn't, a boot's leg, fits by its nearer side). A row counts where the
     // body goes on at least 2 further down (the last sliver of a rounded bottom doesn't, nor rows a low scarf hangs below it).
@@ -47,7 +56,7 @@ const HELPERS = () => {
     width: async id => { const fit = SBCOMP.fit(id), na = fit.anchors.neck, s = na[2] || 1, b = await body(id), ax = (na[0] + 40) * S,
         half = y => b.L[y] < 0 ? -1 : Math.max(0, u(Math.min(ax - b.L[y], b.R[y] + 1 - ax)));
       let w = Infinity, narrow = Infinity, wide = 0;
-      for (const [dy, out] of CAP) { const y = toY(na[1] + dy * s); if (half(y) < 0 || half(y + Math.round(2 * S)) < 0) continue; w = Math.min(w, 2 * (half(y) - s * (out - 3))); }
+      for (const [dy, out] of CAP) { const y = toY(na[1] + dy * s); if (half(y) < 0 || half(y + Math.round(2 * S)) < 0) continue; w = Math.min(w, 2 * (half(y) - s * (out - 3 - LOW * Math.max(0, dy) / 5.5))); }
       for (let y = toY(na[1] - 3 * s); y <= toY(na[1] + 5.5 * s); y++) { const h = half(y); if (h < 0) continue; if (y <= toY(na[1] + s)) narrow = Math.min(narrow, 2 * h); wide = Math.max(wide, 2 * h); }
       const r = v => v === Infinity ? 0 : Math.round(v * 2) / 2;
       return {na, head: fit.head, w: r(w), narrow: r(narrow), wide: r(wide)}; },
@@ -90,7 +99,7 @@ const server = http.createServer((q, r) => { let p = decodeURIComponent(new URL(
 
   if (WRITE) {
     const res = [];
-    for (const c of list) res.push(Object.assign({id: c.id}, await page.evaluate(id => __nf.width(id), c.id)));
+    for (const c of list) res.push(Object.assign({id: c.id}, await page.evaluate(async id => Object.assign(await __nf.width(id), {arms: await __nf.arms(id)}), c.id)));
     const keep = [], table = {};
     res.forEach(r => { const decl = r.na[4];
       if (!(decl > 0)) return;
@@ -101,6 +110,9 @@ const server = http.createServer((q, r) => { let p = decodeURIComponent(new URL(
       let m = r.w < decl * 0.6 || !r.w ? r.narrow : Math.min(r.w, r.narrow);
       if (m < decl * 0.6) { m = r.wide; keep.push(`${r.id} (${r.narrow} at its narrowest, ${m < decl * 0.6 ? decl + " kept" : m + " used, its widest"})`); if (m < decl * 0.6) return; }
       const w = Math.min(decl, m); if (w < decl) table[r.id] = w; });
+    // over the arms: arms that start level with the scarf's band (from 4 above its top to 1 short of its bottom) have their upper
+    // part where it sits, so it goes over them; arms that start higher only meet it with their lower part, so it goes under
+    const over = res.filter(r => { if (!r.arms) return false; const s = r.na[2] || 1, t = r.arms[0] - (r.na[1] - 5 * s); return t >= -4 && t < 10.5 * s - 1; }).map(r => r.id).sort();
     const ids = Object.keys(table).sort();
     const body = ids.map(id => `"${id}":${table[id]}`).reduce((lines, e) => { const last = lines[lines.length - 1]; if (last && last.length + e.length < 130) lines[lines.length - 1] = last + "," + e; else lines.push(e); return lines; }, []);
     const text = `/* ===== module: 98-companion-neckfit.js ===== */
@@ -111,9 +123,13 @@ const server = http.createServer((q, r) => { let p = decodeURIComponent(new URL(
 var COMP_NECK_FIT = {
   ${body.join(",\n  ")}
 };
+/* The companions whose arms start level with their neckwear: they wear it over their arms (the rest, under) */
+var COMP_NECK_OVER = {
+  ${over.map(id => `"${id}":1`).reduce((lines, e) => { const last = lines[lines.length - 1]; if (last && last.length + e.length < 130) lines[lines.length - 1] = last + "," + e; else lines.push(e); return lines; }, []).join(",\n  ")}
+};
 `;
     fs.writeFileSync(TABLE, text);
-    console.log(`${list.length} companions measured, ${ids.length} narrower than anchors.neck says; wrote ${path.relative(root, TABLE)}`);
+    console.log(`${list.length} companions measured, ${ids.length} narrower than anchors.neck says, ${over.length} wear it over their arms; wrote ${path.relative(root, TABLE)}`);
     if (keep.length) console.log("narrow necks:\n  " + keep.join("\n  "));
   }
 
@@ -128,7 +144,8 @@ var COMP_NECK_FIT = {
       report[i] = {id, items: await pg.evaluate(async ([id, items]) => { const b = await __nf.body(id), o = {}; for (const it of items) o[it] = await __nf.over(id, it, b); return o; }, [id, items])};
       if (++done % 25 === 0) console.log(`  ${done} of ${list.length}`); } }));
     fs.writeFileSync(path.join(OUT, "neck-fit.json"), JSON.stringify(report));
-    const LIMIT = Number(arg("--limit")) || 1.5, flags = [];
+    // (every piece goes NECK_WRAP, 1.5 at its scale, past the outline on purpose, so it reads as going round the body: flagged past 3.5)
+    const LIMIT = Number(arg("--limit")) || 3.5, flags = [];
     report.forEach(r => Object.keys(r.items).forEach(it => { const m = r.items[it], o = Math.max(m.l, m.r); if (o > LIMIT) flags.push([o, `${r.id} ${it}: ${m.l} past the outline on the left, ${m.r} on the right`]); }));
     flags.sort((a, b) => b[0] - a[0]);
     fs.writeFileSync(path.join(OUT, "neck-flags.txt"), flags.map(f => f[1]).join("\n") + "\n");
