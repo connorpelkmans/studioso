@@ -643,7 +643,7 @@ function fake(o){
     const onBoard = () => { const id = window.SBWB.curId && window.SBWB.curId(), n = id && window.__sbApp.state.notes[id]; return !!(n && n.wb && n.wb.g && n.wb.g.bid === "b0a1d000-0000-4000-8000-0000000000b1"); };
     await until(A, onBoard, null, 15000);
     ok(true, "... and it opens for him, as his live copy of the group's board");
-    for (const p of [B, J]) await until(p, () => /Connor is showing a Whiteboard/.test((document.getElementById("vcallShow") || {}).innerText || "") && /Cell Diagram/.test(document.getElementById("vcallShow").innerText), null, 15000);
+    for (const p of [B, J]) await until(p, () => /Connor is showing a whiteboard/.test((document.getElementById("vcallShow") || {}).innerText || "") && /Cell Diagram/.test(document.getElementById("vcallShow").innerText), null, 15000);
     ok(true, "Maya and Jo see what Connor is showing in the call card");
     ok(/Connor is showing “Cell Diagram”/.test(await B.locator("#toast").innerText()), "... and are told, with Open");
     await shot(B, "24-board-showing", "#callSec");
@@ -658,7 +658,7 @@ function fake(o){
     await A.click('#callSec [data-act="call-board"]'); await A.waitForSelector("dialog[open] #vcallShowGo");
     await A.check('dialog[open] input[name="b"][value="map|c0a1d000-0000-4000-8000-0000000000c3"]', {force: true});
     await A.click("#vcallShowGo");
-    await until(B, () => /Krebs Cycle/.test((document.getElementById("vcallShow") || {}).innerText || "") && /Concept Map/.test(document.getElementById("vcallShow").innerText), null, 15000);
+    await until(B, () => /Krebs Cycle/.test((document.getElementById("vcallShow") || {}).innerText || "") && /concept map/.test(document.getElementById("vcallShow").innerText), null, 15000);
     ok(true, "switching to the concept map shows it to everyone");
     await B.click('#vcallShow [data-act="call-show-open"]');
     await until(B, () => !!document.querySelector("dialog[open] .cm-sheet"), null, 15000);

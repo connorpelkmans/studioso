@@ -188,6 +188,10 @@ declare n integer;
 begin
   update public.call_people p set here = false, left_at = coalesce(p.left_at, p.seen_at)
     where p.here and p.seen_at < now() - interval '2 minutes';
+  -- someone who left the group, or was removed, suspended or banned from it, is out of its call too
+  update public.call_people p set here = false, left_at = coalesce(p.left_at, now()), sfu_session = null
+    where p.here and (not exists (select 1 from public.group_members m where m.group_id = p.group_id and m.user_id = p.user_id)
+      or public.sbc_shut_out(p.group_id, p.user_id));
   with gone as (
     update public.group_calls c set status = 'ended', ended_at = coalesce((select max(p.seen_at) from public.call_people p where p.call_id = c.id), now())
     where c.status = 'live' and not exists (select 1 from public.call_people p where p.call_id = c.id and p.here)
@@ -256,6 +260,11 @@ declare me uuid := auth.uid(); c public.group_calls;
 begin
   select * into c from public.group_calls where id = p_call;
   if not found or c.status <> 'live' then return false; end if;
+  -- no longer in the group (or shut out of it): out of the call, not kept in it by pinging
+  if not public.sbg_is_member(c.group_id) or public.sbc_shut_out(c.group_id, me) then
+    update public.call_people set here = false, left_at = coalesce(left_at, now()), sfu_session = null where call_id = p_call and user_id = me and here;
+    return false;
+  end if;
   update public.call_people set seen_at = now(), muted = coalesce(p_muted, false) where call_id = p_call and user_id = me and here and not removed;
   return found;
 end $$;
@@ -421,7 +430,8 @@ end $$;
 create or replace function public.sbc_in_call(p_call uuid, uid uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.group_calls c join public.call_people p on p.call_id = c.id
-    where c.id = p_call and c.status = 'live' and p.user_id = uid and p.here and not p.removed and not public.sbc_shut_out(c.group_id, uid))
+    where c.id = p_call and c.status = 'live' and p.user_id = uid and p.here and not p.removed and not public.sbc_shut_out(c.group_id, uid)
+      and exists (select 1 from public.group_members m where m.group_id = c.group_id and m.user_id = uid))
 $$;
 
 -- Show a group whiteboard or concept map to everyone in the call (anyone in the call can; p_kind null stops showing it).
@@ -569,7 +579,8 @@ end $$;
 create or replace function public.call_session_owner(p_call uuid, p_session text) returns uuid
 language sql stable security definer set search_path = public as $$
   select p.user_id from public.call_people p join public.group_calls c on c.id = p.call_id
-  where p.call_id = p_call and p.sfu_session = p_session and p.here and not p.removed and c.status = 'live' limit 1
+  where p.call_id = p_call and p.sfu_session = p_session and p.here and not p.removed and c.status = 'live'
+    and exists (select 1 from public.group_members m where m.group_id = c.group_id and m.user_id = p.user_id) and not public.sbc_shut_out(c.group_id, p.user_id) limit 1
 $$;
 
 -- Everyone else's session in this call right now (so the Worker can tell an app whose mics to listen to)
@@ -577,6 +588,8 @@ create or replace function public.call_sessions(p_call uuid, p_except uuid) retu
 language sql stable security definer set search_path = public as $$
   select p.user_id, p.sfu_session from public.call_people p join public.group_calls c on c.id = p.call_id
   where p.call_id = p_call and c.status = 'live' and p.here and not p.removed and p.sfu_session is not null and p.user_id is distinct from p_except
+    -- only people still in the group (someone removed from it mid-call isn't listened to)
+    and exists (select 1 from public.group_members m where m.group_id = c.group_id and m.user_id = p.user_id) and not public.sbc_shut_out(c.group_id, p.user_id)
 $$;
 
 create or replace function public.call_add_segment(p_call uuid, p_user uuid, p_start int, p_end int, p_text text) returns bigint

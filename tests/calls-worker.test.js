@@ -10,7 +10,7 @@ const CALL = "99999999-0000-4000-8000-000000000009", GROUP = "88888888-0000-4000
 const ENV = {CALLS_APP_ID: "app1", CALLS_APP_SECRET: "sek", SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_KEY: "svc"};
 
 function world(){
-  const W = {
+  const W = {rates: [], 
     people: {[ANN]: {here: true, removed: false, included: true, session: null, name: "Ann"}, [BOB]: {here: true, removed: false, included: false, session: null, name: "Bob"}},
     members: [ANN, BOB], live: true, notes: true, segments: [], recap: null, sfu: [], sessions: 0, saved: [], asks: [], askErr: "",
     past: [
@@ -30,7 +30,8 @@ function world(){
       people: Object.keys(W.people).map(id => ({id, name: W.people[id].name, included: W.people[id].included})), segments: W.segments, tasks: W.tasks, recap: W.recap}),
     call_ask_input: a => { W.asks.push(a); if (!W.members.includes(a.p_user)) return null; if (W.askErr) return {error: W.askErr, limit: 10};
       return {group: {id: GROUP, name: "Bio Squad", kind: "study"}, calls: W.past}; },
-    call_recap_save: a => { W.recap = a.p_recap; W.saved.push(a.p_by); return true; }
+    call_recap_save: a => { W.recap = a.p_recap; W.saved.push(a.p_by); return true; },
+    studyboard_rate_hit: a => { W.rates.push(a.p_key); return W.rateOk !== false; }
   };
   W.fetch = async (url, init) => {
     const u = String(url), body = init && init.body ? JSON.parse(init.body) : undefined;
@@ -224,6 +225,22 @@ const users = {["tok-" + ANN]: {id: ANN}, ["tok-" + BOB]: {id: BOB}, ["tok-" + C
   r = await go("/v1/call/catchup?call=" + CALL, {who: BOB});
   eq(r.j.text, "The group picked APA for citations.", "Catch Me Up gives a short summary");
   eq(claudeReqs[claudeReqs.length - 1].max_tokens, 400, "... kept short");
+
+  /* Limits: each kind of request that costs something, per person per hour */
+  W.rateOk = false;
+  r = await go("/v1/call/catchup?call=" + CALL, {who: BOB});
+  eq([r.status, r.j.error], [429, "rate"], "past the hour's Catch Me Ups, it says so (and Claude isn't asked)");
+  ok(W.rates.includes("call-catchup:" + BOB), "... counted for that person");
+  r = await go("/v1/call/recap?call=" + CALL, {who: BOB});
+  eq(r.j.error, "rate", "the recap has a limit too");
+  W.rateOk = true;
+  eq((await go("/v1/call/catchup?call=" + CALL, {who: BOB})).status, 200, "under the limit, it works");
+
+  /* Two devices on one account: requests for the older session are refused */
+  r = await go("/v1/call/sfu?op=close&sid=sessOLDabcdef&call=" + CALL, {body: {tracks: [{mid: "1"}], force: true}});
+  eq([r.status, r.j.error], [409, "moved"], "the other device's session isn't touched");
+  r = await go(`/v1/call/sfu?op=close&sid=${encodeURIComponent(W.people[ANN].session)}&call=` + CALL, {body: {tracks: [{mid: "1"}], force: true}});
+  eq(r.status, 200, "... and the current one works");
 
   /* Pure helpers */
   eq(C.firstJson('Here: {"a": 1} done'), {a: 1}, "firstJson finds the object in text");

@@ -80,6 +80,21 @@ select public.sbc_ok(public.sbc_try('select public.call_attach_session(''' || (s
 select public.sbc_ok(public.call_session_owner((select v from public.sbc_ids where k = 'call'), 'sessBob001') = 'bbbbbbbb-0000-4000-8000-0000000000c2', 'a session belongs to its person');
 select public.sbc_ok(public.call_session_owner((select v from public.sbc_ids where k = 'call'), 'sessNope01') is null, 'an unknown session belongs to nobody');
 select public.sbc_ok((select array_agg(session order by session) from public.call_sessions((select v from public.sbc_ids where k = 'call'), 'aaaaaaaa-0000-4000-8000-0000000000c1')) = array['sessBob001'], 'Ann is told only Bob''s session (Dee has none yet)');
+-- Someone taken out of the group mid-call isn't listened to, and can't stay in by pinging (put back after)
+reset role;
+savepoint sbc_left;
+delete from public.group_members where group_id = '99999999-0000-4000-8000-0000000000c9' and user_id = 'bbbbbbbb-0000-4000-8000-0000000000c2';
+set local role service_role;
+select public.sbc_ok(not exists (select 1 from public.call_sessions((select v from public.sbc_ids where k = 'call'), 'aaaaaaaa-0000-4000-8000-0000000000c1')), 'someone out of the group isn''t offered to listen to');
+select public.sbc_ok(public.call_session_owner((select v from public.sbc_ids where k = 'call'), 'sessBob001') is null, '... and their mic can''t be pulled');
+select public.sbc_ok(not public.sbc_in_call((select v from public.sbc_ids where k = 'call'), 'bbbbbbbb-0000-4000-8000-0000000000c2'), '... and they''re not counted as in the call');
+reset role; set local role authenticated;
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
+select public.sbc_ok(not public.call_ping((select v from public.sbc_ids where k = 'call'), false), '... and a ping doesn''t keep them in');
+reset role;
+select public.sbc_ok(not (select here from public.call_people where call_id = (select v from public.sbc_ids where k = 'call') and user_id = 'bbbbbbbb-0000-4000-8000-0000000000c2'), '... it takes them out');
+rollback to savepoint sbc_left;
+set local role service_role;
 select public.sbc_ok((select count(*) from public.call_auth((select v from public.sbc_ids where k = 'call'), 'cccccccc-0000-4000-8000-0000000000c3')) = 0, 'call_auth knows nothing for someone outside the group');
 select public.sbc_ok((select here and not notes_on and not included from public.call_auth((select v from public.sbc_ids where k = 'call'), 'bbbbbbbb-0000-4000-8000-0000000000c2')), 'call_auth: Bob is here, notes are off');
 

@@ -305,6 +305,8 @@ export async function callRoute(request, env, deps) {
     if (!me) return json({ error: "not_member" }, 403);
     if (me.shut_out) return json({ error: "blocked" }, 403);
     const inCall = me.live && me.here && !me.removed;
+    // At most n of this person's requests of a kind an hour (studyboard_rate_hit, supabase-lean.sql). Without the function: no limit.
+    const underLimit = async (kind, n) => { try { return (await rpc("studyboard_rate_hit", { p_key: `call-${kind}:${user.id}`, p_max: n, p_window: 3600 })) !== false; } catch (e) { return true; } };
 
     // A new SFU session for this person in this call, and the servers to reach it
     if (path === "/v1/call/session") {
@@ -327,6 +329,9 @@ export async function callRoute(request, env, deps) {
     if (path === "/v1/call/sfu") {
       if (!inCall) return json({ error: me.removed ? "removed" : "not_in_call" }, 403);
       if (!SESSION.test(String(me.session || ""))) return json({ error: "no_session" }, 409);
+      // the same account joined on another device since: that device's session is the one in the call now
+      const asked = url.searchParams.get("sid");
+      if (asked && asked !== me.session) return json({ error: "moved" }, 409);
       const body = await readJson(request), op = String(url.searchParams.get("op") || ""), sid = encodeURIComponent(me.session);
       let out, r;
       if (op === "push") {
@@ -356,6 +361,8 @@ export async function callRoute(request, env, deps) {
       if (!inCall) return json({ error: "not_in_call" }, 403);
       if (!me.notes_on) return json({ error: "notes_off" }, 409);
       if (!me.included) return json({ error: "not_included" }, 409);
+      // one person talking all hour sends a part every 12 to 30 seconds
+      if (!(await underLimit("transcribe", 400))) return json({ error: "rate" }, 429);
       const at = Math.round(Number(url.searchParams.get("at"))), ms = Math.round(Number(url.searchParams.get("ms")));
       if (!Number.isFinite(at) || at < 0 || at > 86400000 || !Number.isFinite(ms) || ms < PART_MIN_MS || ms > PART_MAX_MS) return json({ error: "bad" }, 400);
       const type = String(request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
@@ -381,6 +388,10 @@ export async function callRoute(request, env, deps) {
       if (!deps.claude) return json({ error: "off" }, 503);
       const input = await rpc("call_recap_input", { p_call: callId });
       if (!input || !Array.isArray(input.segments) || !input.segments.length) return json({ error: "empty" }, 409);
+      const isCatchup = path === "/v1/call/catchup", livePrev = input.recap && typeof input.recap === "object" ? input.recap : null;
+      const cachedLive = !isCatchup && url.searchParams.get("live") === "1" && livePrev && (livePrev.lines >= input.segments.length || now - (Date.parse(livePrev.madeAt) || 0) < LIVE_EVERY_MS);
+      // each of these asks Claude: a few an hour per person is plenty (Tasks Heard asks at most every 45 seconds)
+      if (!cachedLive && !(await underLimit(isCatchup ? "catchup" : "recap", isCatchup ? 12 : 90))) return json({ error: "rate" }, 429);
       const today = new Date(now).toISOString().slice(0, 10);
       if (path === "/v1/call/catchup") {
         const res = await deps.claude.create({ model: MODEL, max_tokens: CATCHUP_MAX_TOKENS,
