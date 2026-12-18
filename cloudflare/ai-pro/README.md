@@ -390,6 +390,31 @@ To turn calls on:
 
 To turn every call route off at once: the variable `CALLS_OFF` = `"1"`, and deploy. The app then says calls aren't switched on.
 
+### Calls never cost anything
+
+Cloudflare Realtime is free for the first 1,000 GB it sends out a month, and has no spending cap of its own. So every 5 minutes (the
+cron in `wrangler.jsonc`, `checkCap` in `src/calls.js`) the Worker adds up what Realtime sent out over the **last 31 days** (31, so it
+stays under whichever day Cloudflare's month starts on) and sets the pause the database checks (`call_pause` in `supabase-calls.sql`):
+
+- Past `CALLS_CAP_GB` (950): no new call starts and nobody new joins. Calls going on carry on; nobody is cut off mid-sentence.
+- `CALLS_CAP_END_GB` (40) later, at 990: calls going on end too, at their next ping.
+- Calls come back on their own once the last 31 days are under 95% of the line again. The group page says calls are paused and when
+  they're back.
+
+Which count: **Cloudflare's own**, when the Worker can read it. Make an API token (My Profile → API Tokens → Create Token → Custom)
+with only **Account → Account Analytics → Read** for this account, then:
+```
+npx wrangler secret put CALLS_USAGE_TOKEN
+```
+(`CF_ACCOUNT_ID` is already set for AI Gateway.) It reads `callsUsageAdaptiveGroups` (the SFU) and, with TURN keys,
+`callsTurnUsageAdaptiveGroups` from the GraphQL Analytics API. Without the token, if Cloudflare's count can't be read, or if it sees far
+less than the apps counted, the **apps' own count** is used instead, from `CALLS_CAP_COUNT_GB` (850; calls going on end at 890): each
+computer says at every ping how much call data it received, and a phone counts as 64 kbit/s for every voice it hears. The
+lower line leaves room for that count being a little off. None of these can be set past 1,000.
+
+Check it: `select * from public.call_pause;` in the SQL editor shows the level, until when, which count (`meter`, or `count:` and why
+not the meter) and the GB.
+
 Cost: audio is $0.05 per GB after the first 1,000 GB a month (a four-person call-hour is roughly 0.2 GB). TURN is billed the same way
 and is only used when a direct connection fails. Notes cost one Whisper minute per minute somebody talks with Include Me, and one Haiku
 recap per call.

@@ -135,7 +135,107 @@ const CALLS = (() => {
     const mine = new Map((st.mine || []).map(a => [a.q, a]));
     return st.questions.map((q, i) => Object.assign({i}, q)).filter(q => { const a = mine.get(q.i); return !a || a.correct === false; });
   }
-  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting, driver, liveDue, heard, pickList, quizPool, quizBuild, quizMissed};
+  /* Quiet calls: while you're quiet, your mic sends (almost) nothing, and no word is cut off.
+     Opus codes your mic every 20 ms as always; the app picks which of those frames go out (an RTCRtpScriptTransform on your mic's
+     sender). A voice detector in the audio thread (an AudioWorklet) looks at each 10 ms of your mic, after the browser's noise
+     suppression, against the quietest your room has been in the last 2 s: 9 dB over that, or louder than -45 dBFS, is a voice. So a
+     soft "s", a whisper or a word fading out all count (Opus's own silence detection, DTX, cut up to 140 ms off quiet starts in tests,
+     which is why it isn't used). Frames go out while there was a voice in the last 0.6 s, so a pause between words never stops them,
+     and the 2 frames before a voice starts go out with it, so the listener's decoder has settled by its first sound. In a long quiet,
+     one frame every 0.5 s keeps the connection warm. And it fails open, never shut: when the detector hasn't been heard from for 1 s
+     (it stopped, or the page's audio was suspended), every frame goes out. Tested end to end in tests/calls-dtx.e2e.js. */
+  const QUIET = {hang: 600, pre: 2, beat: 500, stale: 1000, warm: 1500, margin: 9, loud: -45, least: -80, floorMs: 2000};
+  // The voice detector: each 10 ms loudness (dBFS) in, voice (true) or not out. For its first 'warm' ms it learns the room (voice).
+  function voice(opts){
+    const o = Object.assign({}, QUIET, opts), n = Math.round(o.floorMs / 100), mins = [];
+    let cur = Infinity, k = 0, t = 0;
+    return db => {
+      t += 10;
+      // the room: the quietest 10 ms in each 100 ms, over the last floorMs
+      cur = Math.min(cur, db);
+      if (++k === 10) { mins.push(cur); if (mins.length > n) mins.shift(); cur = Infinity; k = 0; }
+      const floor = Math.min(cur, ...mins);
+      return t <= o.warm || db > o.loud || (db > o.least && db > floor + o.margin);
+    };
+  }
+  // The gate: what the detector said (hear) and each frame Opus made (frame), to the frames to send now, in order
+  function gate(opts){
+    const o = Object.assign({}, QUIET, opts), held = [];
+    let said = -Infinity, heard = -Infinity, beat = -Infinity, start = null;
+    return {
+      hear(now, v){ heard = now; if (v) said = now; },
+      frame(now, f){
+        if (start == null) start = now;
+        if (now - start < o.warm || now - heard > o.stale || now - said < o.hang) { const out = held.splice(0, held.length); out.push(f); beat = now; return out; }
+        held.push(f); if (held.length > o.pre) held.shift();
+        if (now - beat >= o.beat) { beat = now; held.length = 0; return [f]; }
+        return [];
+      }
+    };
+  }
+  // In the AudioWorklet (with QUIET and voice() put before it): your mic's loudness every 10 ms, to the gate's worker as 1 (voice) or
+  // 0 (none: sent every 100 ms, so the worker knows the detector is still going)
+  function voiceProc(){
+    registerProcessor("sb-voice", class extends AudioWorkletProcessor {
+      constructor(o){ super(); this.n = Math.round(sampleRate / 100); this.s = 0; this.k = 0; this.b = 0; this.sent = -99; this.v = voice(o.processorOptions); this.out = null;
+        this.port.onmessage = e => { if (e.data && e.data.port) this.out = e.data.port; }; }
+      process(ins){
+        const ch = ins[0] && ins[0][0]; if (!ch) return true;
+        for (let i = 0; i < ch.length; i++) {
+          this.s += ch[i] * ch[i];
+          if (++this.k < this.n) continue;
+          const v = this.v(10 * Math.log10(this.s / this.n + 1e-13)); this.s = 0; this.k = 0; this.b++;
+          if (this.out && (v || this.b - this.sent >= 10)) { this.sent = this.b; this.out.postMessage(v ? 1 : 0); }
+        }
+        return true;
+      }
+    });
+  }
+  // In the gate's worker (with QUIET and gate() put before it): each frame of your mic, sent or held back. A mistake sends the frame.
+  function gateProc(){
+    self.onrtctransform = e => {
+      const t = e.transformer, o = t.options || {}, g = gate(o.quiet);
+      if (o.port) o.port.onmessage = m => g.hear(performance.now(), m.data === 1);
+      t.readable.pipeThrough(new TransformStream({transform(f, c){
+        let out; try { out = g.frame(performance.now(), f); } catch(err) { out = [f]; }
+        for (const x of out) c.enqueue(x);
+      }})).pipeTo(t.writable).catch(() => {});
+    };
+  }
+  // Get the gate ready for your mic (the browser's call; the phones' native calls send every frame): the detector running, the worker
+  // loaded. Then attach(sender) puts it on your mic's sender, straight after the sender is made (Chrome ignores a transform put on an
+  // audio sender later than that), and returns what takes it off again. Null where this browser can't: every frame goes out, as before.
+  const LIVE_GATES = new Set();
+  async function quietGate(stream, ctx, opts){
+    if (!stream || !ctx || !ctx.audioWorklet || typeof RTCRtpScriptTransform === "undefined" || typeof AudioWorkletNode === "undefined") return null;
+    const q = Object.assign({}, QUIET, opts);
+    const head = `const QUIET = ${JSON.stringify(q)};\nconst voice = ${voice};\nconst gate = ${gate};\n`;
+    const urls = [voiceProc, gateProc].map(f => URL.createObjectURL(new Blob([head + `(${f})();\n`], {type: "text/javascript"})));
+    // the gate holds on to its parts while it's on (else the browser may collect them, and the gate would fail open)
+    const parts = {}; LIVE_GATES.add(parts);
+    const off = () => {
+      LIVE_GATES.delete(parts);
+      try { if (parts.sender) parts.sender.transform = null; } catch(e) {}
+      try { parts.src && parts.src.disconnect(); } catch(e) {} try { parts.node && parts.node.port.close(); } catch(e) {} try { parts.worker && parts.worker.terminate(); } catch(e) {}
+    };
+    try {
+      await ctx.audioWorklet.addModule(urls[0]);
+      parts.node = new AudioWorkletNode(ctx, "sb-voice", {numberOfInputs: 1, numberOfOutputs: 0, processorOptions: q});
+      parts.src = ctx.createMediaStreamSource(stream); parts.src.connect(parts.node);
+      parts.worker = new Worker(urls[1]);
+      parts.ch = new MessageChannel();
+      parts.node.port.postMessage({port: parts.ch.port1}, [parts.ch.port1]);
+    } catch(e) { off(); return null; }
+    finally { setTimeout(() => urls.forEach(u => URL.revokeObjectURL(u)), 30000); }
+    return {
+      attach(sender){
+        try { sender.transform = new RTCRtpScriptTransform(parts.worker, {port: parts.ch.port2, quiet: q}, [parts.ch.port2]); parts.sender = sender; return off; }
+        catch(e) { off(); return null; }
+      },
+      off
+    };
+  }
+  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting, driver, liveDue, heard, pickList, quizPool, quizBuild, quizMissed, QUIET, voice, gate, quietGate};
 })();
 /*CALLS-END*/
 
@@ -161,6 +261,8 @@ const CALLS = (() => {
     return new Error(m.replace(/^SB_[A-Z0-9_]+:\s*/, "").slice(0, 160) || "Something went wrong. Try again.");
   }
   const q = async p => { let r; try { r = await p; } catch(e) { throw cErr(e); } if (r && r.error) throw cErr(r.error); return r ? r.data : null; };
+  let noRx = false;
+  const withRx = (rx, go) => rx == null || noRx ? go(null) : go(rx).catch(e => { if (!e.setup) throw e; noRx = true; return go(null); });
   const api = {
     live: gid => q(cli().from("group_calls").select("*").eq("group_id", gid).eq("status", "live").maybeSingle()),
     call: id => q(cli().from("group_calls").select("*").eq("id", id).maybeSingle()),
@@ -168,12 +270,14 @@ const CALLS = (() => {
     consents: id => q(cli().from("call_consents").select("user_id,included").eq("call_id", id)),
     recaps: gid => q(cli().from("call_recaps").select("*").eq("group_id", gid).order("started_at", {ascending: false}).limit(6)),
     recap: id => q(cli().from("call_recaps").select("*").eq("call_id", id).maybeSingle()),
+    info: gid => q(cli().rpc("call_group_info", {p_group: gid})),
     noted: gid => q(cli().from("group_calls").select("id,started_at,ended_at,status,notes_at").eq("group_id", gid).eq("status", "ended").order("started_at", {ascending: false}).limit(6)),
     lines: id => q(cli().from("call_segments").select("user_id,speaker_name,start_ms,end_ms,text").eq("call_id", id).order("start_ms", {ascending: true})),
     start: gid => q(cli().rpc("call_start", {p_group: gid})),
     join: id => q(cli().rpc("call_join", {p_call: id})),
-    leave: id => q(cli().rpc("call_leave", {p_call: id})),
-    ping: (id, muted) => q(cli().rpc("call_ping", {p_call: id, p_muted: muted})),
+    // rx: call data received since the last ping (an older database without it: asked without it, from then on)
+    leave: (id, rx) => withRx(rx, r => q(cli().rpc("call_leave", r == null ? {p_call: id} : {p_call: id, p_rx: r}))),
+    ping: (id, muted, rx) => withRx(rx, r => q(cli().rpc("call_ping", r == null ? {p_call: id, p_muted: muted} : {p_call: id, p_muted: muted, p_rx: r}))),
     end: id => q(cli().rpc("call_end", {p_call: id})),
     remove: (id, who) => q(cli().rpc("call_remove", {p_call: id, p_user: who})),
     notes: (id, on) => q(cli().rpc("call_set_notes", {p_call: id, p_on: on})),
@@ -209,7 +313,7 @@ const CALLS = (() => {
     const j = await res.json().catch(() => ({}));
     if (!res.ok) {
       const msg = {off: "Group calls aren't switched on yet.", removed: "You were removed from this call.", not_in_call: "You're not in this call anymore.", not_member: "That call isn't in one of your groups.",
-        blocked: "You can't join calls in this group.", empty: "Nobody's words are in the notes yet.", auth: "Sign in to Studyboard first, then try again.", notes_off: "Notes are off.", not_included: "You said Not Me for this call's notes.",
+        blocked: "You can't join calls in this group.", moved: "You joined this call on another device.", rate: "That's a lot for one hour. Try again a little later.", empty: "Nobody's words are in the notes yet.", auth: "Sign in to Studyboard first, then try again.", notes_off: "Notes are off.", not_included: "You said Not Me for this call's notes.",
         limit: "You've asked your calls as many questions as you can today. Try again tomorrow."}[j.error];
       throw Object.assign(new Error(msg || "Studyboard's call server is busy. Try again in a minute."), {code: j.error || "busy", status: res.status});
     }
@@ -217,7 +321,7 @@ const CALLS = (() => {
   }
 
   /* ---------- State ---------- */
-  const C = {uid: undefined, pageGid: null, calls: {}, people: {}, consents: {}, recaps: {}, noted: {}, loaded: {}, loading: {}, err: {}, setup: false,
+  const C = {uid: undefined, pageGid: null, calls: {}, people: {}, consents: {}, recaps: {}, noted: {}, info: {}, loaded: {}, loading: {}, err: {}, setup: false,
     cur: null, busy: false, caps: [], pick: {}, lists: {}, listPick: {}, quiz: {}, quizHide: {}, capsOn: true, speaking: new Set(), focusMuted: false, ch: null, chGid: null, tickT: 0, pingT: 0, levelT: 0};
   const ts = x => { const t = Date.parse(x || ""); return isNaN(t) ? 0 : t; };
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e) {} return null; };
@@ -245,21 +349,29 @@ const CALLS = (() => {
       const call = await api.live(gid);
       C.calls[gid] = call || null;
       if (call) { const [ps, cs] = await Promise.all([api.people(call.id), api.consents(call.id)]); C.people[call.id] = ps || []; C.consents[call.id] = cs || []; }
-      const [rs, ns] = await Promise.all([api.recaps(gid).catch(() => []), api.noted(gid).catch(() => [])]);
+      const [rs, ns, inf] = await Promise.all([api.recaps(gid).catch(() => []), api.noted(gid).catch(() => []), api.info(gid).catch(() => null)]);
       C.recaps[gid] = rs || []; C.noted[gid] = (ns || []).filter(c => c.notes_at);
+      if (inf) C.info[gid] = inf;
       C.err[gid] = ""; C.loaded[gid] = true; C.setup = false;
       if (inCall(gid)) { syncMine(); if (call) loadQuiz(call.id); }
     } catch(e) { if (e.setup) C.setup = true; else C.err[gid] = e.message; C.loaded[gid] = true; }
     C.loading[gid] = false;
     draw();
   }
+  // Calls paused (the Worker keeps them free: supabase-calls.sql call_pause): 'new' (no new calls or joins) or 'all'
+  const pausedOf = gid => { const i = C.info[gid]; return i && (i.paused === "new" || i.paused === "all") ? i.paused : ""; };
+  const pausedText = gid => { const u = C.info[gid] && Date.parse(C.info[gid].paused_until || "");
+    return "This month's free call time is used up." + (u ? ` Calls are back on ${new Date(u).toLocaleDateString(undefined, {month: "long", day: "numeric"})}.` : " They'll be back soon."); };
+  const overLimit = m => { const i = C.info[m.gid]; return !!(i && i.max_minutes && m.startedAt && Date.now() - ts(m.startedAt) >= i.max_minutes * 60000 - 60000); };
   // What the server says about the call you're in: ended, removed, notes turned on
   function syncMine(){
     const m = C.cur; if (!m) return;
     const call = C.calls[m.gid];
-    if (!call || call.id !== m.id) { if (call === null || (call && call.id !== m.id)) hangUp("The call has ended.", true); return; }
+    if (!call || call.id !== m.id) { if (call === null || (call && call.id !== m.id)) hangUp(pausedOf(m.gid) === "all" ? "Calls are paused for now. " + pausedText(m.gid) : overLimit(m) ? `The call reached its ${Math.round(C.info[m.gid].max_minutes / 60)}-hour limit. Start a new one any time.` : groupOf(m.gid) ? "The call has ended." : "You're no longer in this group, so you've left its call.", true); return; }
     const mine = (C.people[call.id] || []).find(p => p.user_id === myId());
     if (mine && mine.removed) { hangUp("You were removed from the call.", true); return; }
+    // after 2 minutes without a ping (the phone slept, the network dropped) the server takes you out: others can't hear you now
+    if ((!mine || !mine.here) && Date.now() - m.joinedAt > 20000) { dropped("You were disconnected from the call."); return; }
     if (call.notes_on && !m.notesOn) { m.notesOn = true; if (CALLS.consent(call, C.consents[call.id], myId()) === "ask") consentSheet(); }
     if (!call.notes_on && m.notesOn) { m.notesOn = false; }
     noticeShown(m.gid, call);
@@ -288,7 +400,7 @@ const CALLS = (() => {
 
   /* ---------- Audio: the peer (the browser's, or the phone's native one) and the SFU ---------- */
   function browserPeer(){
-    let pc = null, stream = null, track = null, tx = null, ctx = null, an = null, buf = null;
+    let pc = null, stream = null, track = null, tx = null, ctx = null, an = null, buf = null, shut = false, gateOff = null; const rxSeen = new Map(); let rxAll = 0;
     const audios = new Map(), handlers = [];
     const box = () => { let b = $("#vcallAudio"); if (!b) { b = document.createElement("div"); b.id = "vcallAudio"; b.hidden = true; document.body.appendChild(b); } return b; };
     return {
@@ -297,6 +409,8 @@ const CALLS = (() => {
       async open(ice){
         try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}}); }
         catch(e) { return false; }
+        // left while the browser asked for the mic: let it go again
+        if (shut) { try { stream.getTracks().forEach(t => t.stop()); } catch(e) {} stream = null; return false; }
         track = stream.getAudioTracks()[0];
         pc = new RTCPeerConnection({iceServers: ice, bundlePolicy: "max-bundle"});
         if (window.__SB_TEST) window.__sbCallPc = pc;
@@ -307,10 +421,19 @@ const CALLS = (() => {
           a.el.srcObject = new MediaStream([e.track]); const p = a.el.play(); if (p && p.catch) p.catch(() => {});
         };
         pc.onconnectionstatechange = () => handlers.forEach(f => f({type: "state", state: pc.connectionState}));
-        try { ctx = new (window.AudioContext || window.webkitAudioContext)(); an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an); buf = new Float32Array(an.fftSize); } catch(e) { an = null; }
+        try { ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === "suspended" && ctx.resume) ctx.resume().catch(() => {}); an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an); buf = new Float32Array(an.fftSize); } catch(e) { an = null; }
         return true;
       },
-      async addMic(){ tx = pc.addTransceiver(track, {direction: "sendonly"}); return true; },
+      async addMic(){
+        // quiet calls: while you're quiet, (almost) nothing is sent (CALLS.quietGate). Where it can't run, every frame goes out.
+        let g = null;
+        if (ctx) { try { g = await CALLS.quietGate(stream, ctx, window.__SB_TEST && window.__sbQuiet); } catch(e) { g = null; } }
+        if (shut || !pc) { if (g) g.off(); return false; }
+        tx = pc.addTransceiver(track, {direction: "sendonly"});
+        gateOff = g ? g.attach(tx.sender) : null;
+        if (window.__SB_TEST) window.__sbCallGate = !!gateOff;
+        return true;
+      },
       createOffer: async () => { const d = await pc.createOffer(); return {type: d.type, sdp: d.sdp}; },
       createAnswer: async () => { const d = await pc.createAnswer(); return {type: d.type, sdp: d.sdp}; },
       setLocal: async d => { await pc.setLocalDescription(d); return true; },
@@ -321,14 +444,19 @@ const CALLS = (() => {
       async levels(){
         const out = {me: 0, mids: {}};
         if (an && track && track.enabled) { an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; out.me = Math.min(1, Math.sqrt(s / buf.length) * 4); }
-        try { (await pc.getStats()).forEach(r => { if (r.type === "inbound-rtp" && r.kind === "audio" && r.mid != null && typeof r.audioLevel === "number") out.mids[r.mid] = r.audioLevel; }); } catch(e) {}
+        // and all the call data received so far (what Cloudflare bills for: calls stay free, supabase-calls.sql call_usage): every
+        // connection's bytes plus 48 bytes of IP and UDP headers a packet, added up as they grow (a connection gone keeps its count)
+        try { (await pc.getStats()).forEach(r => {
+          if (r.type === "inbound-rtp" && r.kind === "audio" && r.mid != null && typeof r.audioLevel === "number") out.mids[r.mid] = r.audioLevel;
+          if (r.type === "candidate-pair" && typeof r.bytesReceived === "number") { const v = r.bytesReceived + 48 * (r.packetsReceived || 0), was = rxSeen.get(r.id) || 0; if (v > was) { rxAll += v - was; rxSeen.set(r.id, v); } }
+        }); out.rx = rxAll; } catch(e) {}
         return out;
       },
       micTrack: () => track,
       dropMid: async mid => { const a = audios.get(mid); if (a) { try { a.el.srcObject = null; a.el.remove(); } catch(e) {} audios.delete(mid); } return true; },
       notes: async () => false,   // the browser records the notes itself (Recorder below)
       status: async () => true,
-      async close(){ try { pc && pc.close(); } catch(e) {} try { stream && stream.getTracks().forEach(t => t.stop()); } catch(e) {} try { ctx && ctx.close(); } catch(e) {} audios.forEach(a => { try { a.el.remove(); } catch(e) {} }); audios.clear(); pc = null; return true; }
+      async close(){ shut = true; try { gateOff && gateOff(); } catch(e) {} gateOff = null; try { pc && pc.close(); } catch(e) {} try { stream && stream.getTracks().forEach(t => t.stop()); } catch(e) {} try { ctx && ctx.close(); } catch(e) {} audios.forEach(a => { try { a.el.remove(); } catch(e) {} }); audios.clear(); pc = null; return true; }
     };
   }
   // the plugin's events reach whichever call is going on (one listener for the app's life: each call would add another)
@@ -354,8 +482,8 @@ const CALLS = (() => {
     const mids = new Map();   // mid -> user id (the mics you listen to)
     const byUser = new Map(); // user id -> {sid, mid}
     const failed = new Map(); // user id -> when to try again
-    const one = fn => (chain = chain.then(() => closed ? null : fn()).catch(e => { if (!closed) console.warn("call:", e && e.message); }));
-    const sfu = (op, body) => wk("sfu?op=" + op, call.id, body);
+    const one = fn => (chain = chain.then(() => closed ? null : fn()).catch(e => { if (closed) return; if (e && e.code === "moved") { closed = true; hangUp(e.message, true); return; } console.warn("call:", e && e.message); }));
+    const sfu = (op, body) => wk("sfu?op=" + op + (session ? "&sid=" + encodeURIComponent(session) : ""), call.id, body);
     async function settle(r){
       // the SFU made an offer (it adds or takes away a track): answer it
       if (r && r.requiresImmediateRenegotiation && r.sessionDescription && r.sessionDescription.type === "offer") {
@@ -369,13 +497,17 @@ const CALLS = (() => {
         const s = await wk("session", call.id, {});
         session = s.sessionId; trackName = s.trackName;
         if (!(await peer.open(s.iceServers || [], title))) throw Object.assign(new Error("Studyboard needs the microphone for calls. Allow it in your settings, then try again."), {code: "mic"});
-        await one(async () => {
+        // publishing your mic is the join itself: if it fails, the join fails (and says so) instead of leaving you in a call nobody hears
+        const pub = (async () => {
           await peer.addMic();
           const offer = await peer.createOffer(); if (!offer || !(await peer.setLocal(offer))) throw new Error("offer");
           const mid = await peer.micMid();
           const r = await sfu("push", {sessionDescription: offer, tracks: [{location: "local", mid, trackName}]});
           if (!r.sessionDescription || !(await peer.setRemote(r.sessionDescription))) throw new Error("answer");
-        });
+        })();
+        chain = pub.catch(() => {});
+        try { await pub; }
+        catch(e) { throw e && e.code ? e : Object.assign(new Error("Couldn't connect your microphone to the call. Try joining again."), {code: "publish"}); }
         return api;
       },
       // listen to everyone in the call you aren't listening to yet; stop listening to anyone who left
@@ -448,7 +580,10 @@ const CALLS = (() => {
   const myFirst = () => { try { return (window.SBGROUPS && SBGROUPS.myName()) || "You"; } catch(e) { return "You"; } };
   function addCap(c){
     if (!c || !C.cur || typeof c.text !== "string") return;
-    C.caps.push({uid: String(c.uid || ""), name: String(c.name || "").slice(0, 40), text: c.text.slice(0, 400), at: Number(c.at) || 0, t: Date.now()});
+    // anyone in the group can send on its channel: show only lines from someone in this call, under the name the call has for them
+    const uid = String(c.uid || "");
+    if (uid !== myId() && !here(C.cur.gid).some(p => p.user_id === uid)) return;
+    C.caps.push({uid, name: uid === myId() ? String(c.name || "").slice(0, 40) : nameOf(C.cur.gid, uid), text: c.text.slice(0, 400), at: Number(c.at) || 0, t: Date.now()});
     C.caps = C.caps.slice(-6);
     C.newLines = (C.newLines || 0) + 1;
     paintCaps();
@@ -472,6 +607,7 @@ const CALLS = (() => {
     if (inCall() && C.cur.gid !== gid) { toast("You're already in a call in " + (groupName(C.cur.gid) || "another group") + ". Leave it first."); return; }
     if (!window.RTCPeerConnection && !native()) { toast("This browser can't make calls. Try Chrome, Edge, Safari or the Studyboard app."); return; }
     C.busy = true; if (btn) btn.disabled = true; draw();
+    let cur = null;
     try {
       const existing = C.calls[gid];
       if (!startNew && existing) {
@@ -483,15 +619,20 @@ const CALLS = (() => {
       C.calls[gid] = call;
       const N = native() && await native().available() ? native() : null;
       P = N ? nativePeer(N) : browserPeer();
+      C.rxNow = null; C.rxBase = 0; C.rxOwed = 0;
       P.onEvent(onPeerEvent);
-      C.cur = {id: call.id, gid, joinedAt: Date.now(), muted: false, notesOn: !!call.notes_on, recording: false, wasCaught: false};
+      cur = C.cur = {id: call.id, gid, startedAt: call.started_at, joinedAt: Date.now(), muted: false, notesOn: !!call.notes_on, recording: false, wasCaught: false};
+      const stillJoining = () => { if (C.cur !== cur) throw Object.assign(new Error("left"), {code: "left"}); };
       connect(gid);
       T = transport(call, P);
       await T.start(groupName(gid) || "Group Call");
+      stillJoining();
       ls("sb:call:" + myId(), JSON.stringify({id: call.id, gid}));
       nudge();
       await loadGroup(gid, true);
+      stillJoining();
       await T.pullAll();
+      stillJoining();
       startTimers();
       try { fire("call", {type: "join", gid}); } catch(e) {}
       try { sbHaptic && sbHaptic("success"); } catch(e) {}
@@ -499,13 +640,17 @@ const CALLS = (() => {
       // joined a call that already has notes: offer a short summary of what was said before you came
       if (call.notes_at && !startNew && existing) C.cur.catchUp = true;
     } catch(e) {
+      // you pressed Leave while it was joining: leaving already tidied up
+      if (e.code === "left" || (cur && C.cur !== cur)) { C.busy = false; if (btn) btn.disabled = false; draw(); return; }
       // the server has you in the call by now: take you out again, so nobody waits for someone who isn't there
       const m = C.cur;
       await cleanup();
-      if (m) { api.leave(m.id).catch(() => {}); nudge(); loadSoon(gid); }
+      if (m) { api.leave(m.id, rxTake()).catch(() => {}); nudge(); loadSoon(gid); }
       const err = cErr(e);
       if (err.setup) C.setup = true;
-      toast(e.code === "mic" ? e.message : err.message);
+      // calls were just paused (kept free): the page shows it, and until when
+      if (err.kind === "PAUSED") loadGroup(gid, true);
+      toast(e.code === "mic" || e.code === "publish" ? e.message : err.message);
     }
     C.busy = false; if (btn) btn.disabled = false; draw();
   }
@@ -516,7 +661,7 @@ const CALLS = (() => {
       try { const bin = atob(e.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
         sendPart(C.calls[C.cur.gid], new Blob([u], {type: String(e.mime || "audio/mp4")}), Number(e.at) || Date.now(), Number(e.ms) || 20000); } catch(x) {}
     }
-    else if (e.type === "state" && (e.state === "failed")) toast("The call's connection dropped. Trying again…");
+    else if (e.type === "state" && (e.state === "failed")) dropped("The call's connection dropped.");
     else if (e.type === "interrupted") setMute(true, true);
   }
   async function cleanup(){
@@ -532,10 +677,11 @@ const CALLS = (() => {
     return m;
   }
   async function leaveCall(quiet){
-    const m = C.cur; if (!m) return;
+    const m = C.cur; if (!m || m.leaving) return;
+    m.leaving = true;
     const call = C.calls[m.gid];
     await cleanup();
-    try { await api.leave(m.id); } catch(e) {}
+    try { await api.leave(m.id, rxTake()); } catch(e) {}
     send("nudge", {by: myId()});
     if (!quiet) toast("You left the call.");
     await loadGroup(m.gid, true);
@@ -544,23 +690,40 @@ const CALLS = (() => {
     if (ended && call && call.notes_at) makeRecap(m.gid, m.id, true);
     draw();
   }
-  function hangUp(msg, keep){ const m = C.cur; cleanup().then(() => { if (msg) toast(msg); if (m && !keep) api.leave(m.id).catch(() => {}); draw(); }); }
+  // You're no longer connected (the connection failed, or the server stopped counting you after the app was asleep): leave cleanly
+  // and offer to come back
+  function dropped(msg){
+    const m = C.cur; if (!m) return;
+    cleanup().then(() => {
+      api.leave(m.id, rxTake()).catch(() => {}).then(() => { nudge(); loadSoon(m.gid); });
+      toast(msg, null, {label: "Rejoin", fn: () => { if (C.pageGid !== m.gid) { ui.tab = "groups"; ui.grp = m.gid; render(); window.scrollTo(0, 0); } joinCall(m.gid, false); }});
+      draw();
+    });
+  }
+  function hangUp(msg, keep){ const m = C.cur; cleanup().then(() => { if (msg) toast(msg); if (m && !keep) api.leave(m.id, rxTake()).catch(() => {}); draw(); }); }
   async function setMute(on, quiet){
     const m = C.cur; if (!m || !P) return;
+    const was = m.muted;
     m.muted = !!on; if (!on) C.focusMuted = false;
-    await P.mute(m.muted);
-    api.ping(m.id, m.muted).catch(() => {});
+    // unmuting yourself during Study Together's focus means talk anyway (or the next tick would mute you again)
+    if (!on && !quiet && m.focus === "focus") m.talkAnyway = true;
+    let okMute = false; try { okMute = await P.mute(m.muted); } catch(e) {}
+    if (okMute === false && C.cur === m) { m.muted = was; draw(); toast(on ? "Couldn't mute your microphone. Try again." : "Couldn't turn your microphone back on. Try again."); return; }
+    pingNow(m).catch(() => {});
     nudge(); statusOut(); draw();
     if (!quiet) try { sbHaptic && sbHaptic("light"); } catch(e) {}
   }
 
   /* ---------- The clock: pings, levels (who's talking), Focus Together ---------- */
+  // The call data received since the last ping that got through (null on a phone: the server counts the time instead)
+  function rxTake(){ const now = C.rxNow; if (typeof now !== "number") return null; const d = Math.max(0, now - (C.rxBase || 0)) + (C.rxOwed || 0); C.rxBase = now; C.rxOwed = 0; return Math.round(d); }
+  function pingNow(m){ const d = rxTake(); return api.ping(m.id, m.muted, d).catch(e => { if (d) C.rxOwed = (C.rxOwed || 0) + d; throw e; }); }
   function startTimers(){
     stopTimers();
-    C.pingT = setInterval(() => { const m = C.cur; if (m) { api.ping(m.id, m.muted).then(ok => { if (ok === false) loadGroup(m.gid, true); }).catch(() => {}); loadGroup(m.gid, true); } }, 15000);
+    C.pingT = setInterval(() => { const m = C.cur; if (m) { pingNow(m).then(ok => { if (ok === false) loadGroup(m.gid, true); }).catch(() => {}); loadGroup(m.gid, true); } }, 15000);
     C.levelT = setInterval(levels, 250);
     C.tickT = setInterval(tick, 1000);
-    C.liveAt = Date.now(); C.newLines = 0;
+    C.liveAt = Date.now(); C.newLines = 0; C.lastVoice = Date.now();
   }
   function stopTimers(){ clearInterval(C.pingT); clearInterval(C.levelT); clearInterval(C.tickT); C.pingT = C.levelT = C.tickT = 0; }
   async function levels(){
@@ -569,8 +732,10 @@ const CALLS = (() => {
     if (!C.cur || !l) return;   // left the call while the levels were read
     const s = new Set();
     C.myLevel = l.me || 0;
+    if (typeof l.rx === "number") C.rxNow = l.rx;
     if (!C.cur.muted && C.myLevel > 0.08) s.add(myId());
     Object.entries(l.mids || {}).forEach(([mid, v]) => { const u = T.who(mid); if (u && v > 0.02) s.add(u); });
+    if (s.size) C.lastVoice = Date.now();
     const sig = [...s].sort().join();
     if (sig !== [...C.speaking].sort().join()) { C.speaking = s; paintTalk(); statusOut(); }
   }
@@ -583,14 +748,67 @@ const CALLS = (() => {
     if (f !== "focus" && C.focusMuted) { C.focusMuted = false; m.talkAnyway = false; setMute(false, true); if (f === "break") toast("Break time: your mic is on again."); }
     if (f !== "focus") m.talkAnyway = false;
     m.focus = f;
+    // the group's longest call: a warning 10 minutes before (then the server ends it, and a new one can start straight away)
+    const lim = (C.info[m.gid] || {}).max_minutes, call = C.calls[m.gid];
+    if (lim && call) {
+      const left = lim * 60000 - (Date.now() - ts(call.started_at));
+      if (left > 0 && left <= 10 * 60000 && !m.endWarned) { m.endWarned = true;
+        toast(`This call ends in ${Math.max(1, Math.round(left / 60000))} min (calls last up to ${Math.round(lim / 60)} hours${isProGroup(m.gid) ? "" : " in free groups"}). Start a new one right after.`, null, upsell(m.gid, "Pro groups' calls last up to 8 hours.")); }
+    }
+    // nobody has said anything for a long while: a phone left in a call, or everyone gone quiet
+    const idleMs = (window.__SB_TEST && window.__sbCallIdleMs) || 90 * 60000;
+    if (!m.idleAsk && f !== "focus" && Date.now() - (C.lastVoice || Date.now()) > idleMs) stillHere(m, idleMs);
     liveTick();
-    const el = $("#vcallElapsed"); if (el) el.textContent = fmtClock(Math.max(0, Date.now() - ts(C.calls[m.gid] && C.calls[m.gid].started_at)));
+    paintClock();
     updateBar();
   }
+  function stillHere(m, idleMs){
+    const tok = m.idleAsk = Date.now(), grace = (window.__SB_TEST && window.__sbCallIdleGrace) || 120000;
+    const t = setTimeout(() => {
+      if (C.cur !== m || m.idleAsk !== tok) return;
+      m.idleAsk = 0; if (dlg.open) dlg.close();
+      leaveCall(true).then(() => toast("You left the call: nobody had said anything for a while."));
+    }, grace);
+    askYesNo("Still in the Call?", `Nobody has said anything for ${Math.round(idleMs / 60000)} minutes. Stay in it, or leave so it doesn't keep running.`, "Stay").then(stay => {
+      if (C.cur !== m || m.idleAsk !== tok) return;
+      clearTimeout(t); m.idleAsk = 0;
+      if (stay) C.lastVoice = Date.now(); else leaveCall();
+    });
+  }
+  function paintClock(){ const m = C.cur, el = $("#vcallElapsed"); if (m && el) el.textContent = fmtClock(Math.max(0, Date.now() - ts(C.calls[m.gid] && C.calls[m.gid].started_at))); }
   function statusOut(){
     const m = C.cur; if (!m || !P) return;
     const ps = here(m.gid), talking = [...C.speaking].filter(u => u !== myId()).map(u => nameOf(m.gid, u)).slice(0, 2).join(", ");
     P.status({title: groupName(m.gid) || "Group Call", sub: `${ps.length} in the call${m.recording ? " · Notes on" : ""}`, muted: !!m.muted, talking, count: ps.length});
+  }
+
+  /* ---------- Free and Pro groups: what a group's calls get (call_group_info), and how to get more ---------- */
+  const paywallOn = () => { if (window.__SB_TEST && window.__sbCallPaywall) return true; try { return typeof PLAN !== "undefined" && !!PLAN && !!PLAN.paywall(); } catch(e) { return false; } };
+  const proOf = gid => { try { return window.SBGROUPS && SBGROUPS.share.groupPro ? SBGROUPS.share.groupPro(gid) : null; } catch(e) { return null; } };
+  const isProGroup = gid => { const i = C.info[gid]; if (i) return !!i.pro; const p = proOf(gid); return !p || !!p.on; };
+  const hrs = min => `${Math.round(min / 60)}-hour`;
+  // what makes this group Pro: Make It a Pro Group (you have Pro to give it) or Go Pro
+  function proBtn(gid, why){
+    const p = proOf(gid); if (!p || !p.act || p.act === "full") return "";
+    return p.act === "assign" ? `<button type="button" class="link-btn" data-act="call-pro" data-id="assign">Make It a Pro Group</button>`
+      : `<button type="button" class="link-btn" data-act="call-pro" data-id="upgrade" data-r="${esc(why || "")}">Go Pro</button>`;
+  }
+  function proGo(gid, how, why){
+    if (how === "assign") { try { SBGROUPS.share.proSheet(gid); } catch(e) {} return; }
+    try { PLAN.openSheet(why || "Pro groups get notes in every call, 25 people and 8-hour calls."); } catch(e) {}
+  }
+  // the same, as a toast's button (only where it's free and something can be done)
+  function upsell(gid, why){
+    const p = proOf(gid); if (!paywallOn() || isProGroup(gid) || !p || !p.act || p.act === "full") return null;
+    return {label: p.act === "assign" ? "Make It Pro" : "Go Pro", fn: () => proGo(gid, p.act, why)};
+  }
+  // one quiet line: what this group's calls get
+  function planLine(gid){
+    const i = C.info[gid]; if (!i || !paywallOn()) return "";
+    if (i.pro) { const p = proOf(gid);
+      return `<p class="vcall-plan is-pro"><span class="pro-badge">PRO</span><span>Notes in every call · up to ${esc(i.max_people)} people · ${esc(hrs(i.max_minutes))} calls · every recap kept${p && p.byName ? ` · thanks to ${esc(p.byName)}` : ""}</span></p>`; }
+    const left = Math.max(0, (i.free_note_calls | 0) - (i.note_calls_used | 0));
+    return `<p class="vcall-plan"><span>Calls are free and unlimited. ${left} of ${esc(i.free_note_calls)} calls with notes left this month.</span> ${proBtn(gid, "Pro groups take notes in every call.")}</p>`;
   }
 
   /* ---------- Drawing: the call card on a group's page ---------- */
@@ -622,12 +840,12 @@ const CALLS = (() => {
     sec._sig = html; sec.innerHTML = html;
     const ai2 = sec.querySelector(".vcall-ask-in"); if (ai2 && aVal) { ai2.value = aVal; } if (ai2 && aFocus) ai2.focus();
     open.forEach(u => { const d = sec.querySelector(`.vcall-person[data-uid="${CSS.escape(u)}"] .vcall-more`); if (d) d.open = true; });
-    paintTalk(); paintCaps();
+    paintClock(); paintTalk(); paintCaps();
   }
   const peopleRow = (gid, list, big) => `<ul class="vcall-people${big ? " big" : ""}">${list.map(p => {
     const mine = p.user_id === myId(), muted = mine ? C.cur && C.cur.muted : p.muted;
     const host = big && inCall(gid) && !mine && canHost(gid);
-    return `<li class="vcall-person" data-uid="${esc(p.user_id)}">${face(gid, p.user_id, p.display_name, big ? 56 : 30)}${muted ? `<span class="vcall-muted" aria-label="Muted">${MICOFF}</span>` : ""}
+    return `<li class="vcall-person" data-uid="${esc(p.user_id)}"${big ? "" : ` aria-label="${esc(mine ? "You" : p.display_name || "Member")}${muted ? ", muted" : ""}"`}>${face(gid, p.user_id, p.display_name, big ? 56 : 30)}${muted ? `<span class="vcall-muted" role="img" aria-label="Muted">${MICOFF}</span>` : ""}
       ${big ? `<span class="vcall-pn">${esc(mine ? "You" : p.display_name || "Member")}</span>` : ""}${host ? `<details class="vcall-more"><summary aria-label="More for ${esc(p.display_name)}">⋯</summary><div class="grp-menu"><button class="btn" data-act="call-remove" data-id="${esc(p.user_id)}">Remove From Call</button></div></details>` : ""}</li>`;
   }).join("")}</ul>`;
   // whoever started the call or the group's owner (the server checks again: sbc_can_host)
@@ -640,9 +858,11 @@ const CALLS = (() => {
     else if (C.svc === false && !inCall(gid)) blocks.push("");   // calls aren't switched on: only past notes and tasks to answer
     else if (call && inCall(gid)) blocks.push(inCallHtml(gid, call));
     else if (call) blocks.push(liveHtml(gid, call));
+    else if (pausedOf(gid)) blocks.push(`<div class="vcall-card" data-state="paused"><div class="vcall-idle"><span class="vcall-ic">${ICON}</span>
+      <div class="vcall-txt"><b>Calls Are Paused for Now</b><span class="mini">${esc(pausedText(gid))}</span></div></div></div>`);
     else blocks.push(`<div class="vcall-card" data-state="idle"><div class="vcall-idle"><span class="vcall-ic">${ICON}</span>
       <div class="vcall-txt"><b>Group Call</b><span class="mini">Talk while you work. Turn on notes and the call's tasks land in everyone's planner.</span></div>
-      <button class="btn primary small" data-act="call-start" ${C.busy ? "disabled" : ""}>${C.busy ? "Starting…" : "Start a Call"}</button></div>${C.err[gid] ? `<p class="vcall-err" role="alert">${esc(C.err[gid])} <button class="link-btn" data-act="call-retry">Try Again</button></p>` : ""}</div>`);
+      <button class="btn primary small" data-act="call-start" ${C.busy ? "disabled" : ""}>${C.busy ? "Starting…" : "Start a Call"}</button></div>${planLine(gid)}${C.err[gid] ? `<p class="vcall-err" role="alert">${esc(C.err[gid])} <button class="link-btn" data-act="call-retry">Try Again</button></p>` : ""}</div>`);
     const wait = CALLS.waiting(C.recaps[gid], myId());
     if (wait.length) blocks.push(`<div class="vcall-card vcall-wait">${wait.slice(0, 3).map(w => `<div class="vcall-wrow"><div class="vcall-wtxt"><span class="mini">From the call on ${esc(CALLS.day(w.started))}</span><b>${esc(w.title)}</b>${w.due ? `<span class="mini">Due ${esc(fmtShort(w.due))}</span>` : ""}${w.evidence ? `<q>${esc(w.evidence)}</q>` : ""}</div>
       <div class="vcall-wbtn"><button class="btn small primary" data-act="call-accept" data-id="${esc(w.call + "|" + w.task)}">Accept</button><button class="btn small" data-act="call-notmine" data-id="${esc(w.call + "|" + w.task)}">Not Mine</button></div></div>`).join("")}</div>`);
@@ -654,7 +874,8 @@ const CALLS = (() => {
     return `<div class="vcall-card is-live" data-state="live"><div class="vcall-top"><span class="vcall-dot" aria-hidden="true"></span><b>Call Going On</b>
       <span class="mini">${esc(CALLS.len(call.started_at, new Date().toISOString()))} · started by ${call.started_by === myId() ? "you" : esc(call.starter_name || "a classmate")}</span>${call.notes_on ? `<span class="vcall-badge">${NOTE} Notes On</span>` : ""}</div>
       ${ps.length ? peopleRow(gid, ps, false) : `<p class="mini">Nobody's talking right now.</p>`}
-      <div class="vcall-join"><button class="btn primary" data-act="call-join" ${C.busy ? "disabled" : ""}>${ICON}<span>${C.busy ? "Joining…" : "Join Call"}</span></button><span class="mini">${ps.length} of ${esc(call.max_people || 8)}</span></div></div>`;
+      ${pausedOf(gid) && !ps.some(p => p.user_id === myId()) ? `<p class="vcall-paused mini" role="status"><b>Calls are paused for now.</b> ${esc(pausedText(gid))}</p>`
+        : `<div class="vcall-join"><button class="btn primary" data-act="call-join" ${C.busy ? "disabled" : ""}>${ICON}<span>${C.busy ? "Joining…" : "Join Call"}</span></button><span class="mini">${ps.length} in the call · room for ${esc(call.max_people || 8)}</span></div>`}</div>`;
   }
   function inCallHtml(gid, call){
     const m = C.cur, ps = here(gid), st = CALLS.consent(call, C.consents[call.id], myId());
@@ -665,7 +886,7 @@ const CALLS = (() => {
       : `<div class="vcall-notes"><span class="mini">Notes are off. Turn them on and everyone is asked first.</span></div>`;
     const focusBan = m.focus === "focus" ? `<div class="vcall-focus" role="status">🎯 <span>Muted for <b>Study Together</b>. Your mic opens on the break.</span>${m.muted ? `<button class="link-btn" data-act="call-talk">Talk Anyway</button>` : ""}</div>` : m.focus === "break" ? `<div class="vcall-focus is-break" role="status">☕ <span>Break time. Mics are open.</span></div>` : "";
     return `<div class="vcall-card is-in" data-state="in">
-      <div class="vcall-top"><span class="vcall-dot" aria-hidden="true"></span><b>In the Call</b><span class="mini" id="vcallElapsed">${esc(fmtClock(Math.max(0, Date.now() - ts(call.started_at))))}</span><span class="spacer"></span>
+      <div class="vcall-top"><span class="vcall-dot" aria-hidden="true"></span><b>In the Call</b><span class="mini" id="vcallElapsed"></span><span class="spacer"></span>
         ${m.catchUp && call.notes_on ? `<button class="btn small" data-act="call-catchup">Catch Me Up</button>` : ""}</div>
       ${focusBan}
       ${peopleRow(gid, ps, true)}
@@ -675,15 +896,16 @@ const CALLS = (() => {
       ${notes}
       ${isProject(gid) && call.notes_on ? heardHtml(gid, call) : ""}
       <div class="vcall-ctrls" role="group" aria-label="Call controls">
-        <button class="vcall-btn${m.muted ? " is-off" : ""}" data-act="call-mute" aria-pressed="${m.muted ? "true" : "false"}">${m.muted ? MICOFF : MIC}<span>${m.muted ? "Unmute" : "Mute"}</span></button>
+        <button class="vcall-btn${m.muted ? " is-off" : ""}" data-act="call-mute">${m.muted ? MICOFF : MIC}<span>${m.muted ? "Unmute" : "Mute"}</span></button>
         <button class="vcall-btn${call.notes_on ? " is-on" : ""}" data-act="call-notes" aria-pressed="${call.notes_on ? "true" : "false"}">${NOTE}<span>${call.notes_on ? "Notes On" : "Take Notes"}</span></button>
-        <button class="vcall-btn${C.capsOn ? " is-on" : ""}" data-act="call-caps" aria-pressed="${C.capsOn ? "true" : "false"}" ${call.notes_on ? "" : "disabled"}>${CC}<span>Captions</span></button>
+        <button class="vcall-btn${C.capsOn ? " is-on" : ""}" data-act="call-caps" aria-pressed="${C.capsOn ? "true" : "false"}"${call.notes_on ? "" : ' aria-disabled="true"'}>${CC}<span>Captions</span></button>
         <button class="vcall-btn${sharedOf(gid) ? " is-on" : ""}" data-act="call-board">${BOARD}<span>Board</span></button>
         <button class="vcall-btn" data-act="call-quiz" ${quizGoing(call.id) ? "disabled" : ""}>${QUIZ}<span>Quiz</span></button>
         ${call.notes_at ? `<button class="vcall-btn" data-act="call-recap-now">${NOTE}<span>Notes So Far</span></button>` : ""}
         <button class="vcall-btn vcall-leave" data-act="call-leave">${LEAVE}<span>Leave</span></button>
       </div>
       ${canHost(gid) ? `<p class="mini vcall-host"><button class="link-btn" data-act="call-end">End Call for Everyone</button></p>` : ""}
+      ${planLine(gid)}
     </div>`;
   }
   // A project call's Tasks Heard: what people took on (or the group said needs doing), each ready to add to the project's tasks
@@ -820,7 +1042,7 @@ const CALLS = (() => {
   function showHtml(gid){
     const sh = sharedOf(gid); if (!sh) return "";
     const who = sh.by === myId() ? "You're" : esc(sh.byName || nameOf(gid, sh.by)) + " is";
-    return `<div class="vcall-show" id="vcallShow" data-kind="${esc(sh.kind)}"><span class="vcall-show-ic" aria-hidden="true">${BOARD}</span><div class="vcall-show-t"><span class="mini">${who} showing a ${esc(KIND_NAME[sh.kind] || "board")}</span><b>${esc(sh.name || "Board")}</b></div>
+    return `<div class="vcall-show" id="vcallShow" data-kind="${esc(sh.kind)}"><span class="vcall-show-ic" aria-hidden="true">${BOARD}</span><div class="vcall-show-t"><span class="mini">${who} showing a ${esc(String(KIND_NAME[sh.kind] || "board").toLowerCase())}</span><b>${esc(sh.name || "Board")}</b></div>
       <span class="spacer"></span><button type="button" class="btn small primary" data-act="call-show-open">Open</button><button type="button" class="link-btn" data-act="call-show-stop">Stop</button></div>`;
   }
   /* ---------- Quiz Together ---------- */
@@ -941,7 +1163,12 @@ const CALLS = (() => {
     loadingSheet("Reading your group's calls…", "Ask Your Calls");
     let j;
     try { j = await wk("ask", null, {q}, `?group=${encodeURIComponent(gid)}`); }
-    catch(e) { if (dlg.open) dlg.close(); toast(e.code === "empty" ? "Your group has no notes from calls yet." : e.message); return; }
+    catch(e) {
+      if (dlg.open) dlg.close();
+      const per = (C.info[gid] || {}).asks_per_day;
+      if (e.code === "limit" && per && !isProGroup(gid)) { toast(`You've asked today's ${per} questions. Pro groups get 40 a day.`, null, upsell(gid, "Pro groups ask their calls 40 questions a day.")); return; }
+      toast(e.code === "empty" ? "Your group has no notes from calls yet." : e.message); return;
+    }
     if (!dlg.open && C.pageGid !== gid) return;
     const src = (j.sources || []).map(x => `<li><button type="button" class="vcall-src" data-act="call-src" data-id="${esc(x.call)}"><span class="mini">${esc(CALLS.day(x.startedAt))}${x.atMs != null ? ` · ${esc(x.who || "Someone")} at ${esc(CALLS.at(x.atMs))}` : " · recap"}</span><q>${esc(x.quote)}</q></button></li>`).join("");
     openSheet(`<div class="sheet vcall-asks">${head("Ask Your Calls")}<div class="sheet-body"><p class="vcall-askq">${esc(q)}</p><p class="vcall-askans${j.found ? "" : " is-none"}">${esc(j.answer)}</p>
@@ -963,10 +1190,12 @@ const CALLS = (() => {
     const rs = (C.recaps[gid] || []).filter(r => !inCall(gid) || r.call_id !== live), have = new Set(rs.map(r => r.call_id));
     const rows = rs.slice(0, 4).map(r => { const n = ((r.recap && r.recap.actionItems) || []).length;
       return `<li><button class="vcall-past" data-act="call-open-recap" data-id="${esc(r.call_id)}"><span class="vcall-pic">${NOTE}</span><span class="vcall-ptxt"><b>${esc(CALLS.day(r.started_at))}</b><span class="mini">${esc(String(r.recap && r.recap.summary || "").slice(0, 90))}${r.recap && r.recap.summary && r.recap.summary.length > 90 ? "…" : ""}</span></span><span class="vcall-pn2">${n ? `${n} task${n === 1 ? "" : "s"}` : ""}${r.stale ? " · changed" : ""}</span></button></li>`; });
-    const todo = (C.noted[gid] || []).filter(c => !have.has(c.id)).slice(0, 2).map(c => `<li><div class="vcall-past is-todo"><span class="vcall-pic">${NOTE}</span><span class="vcall-ptxt"><b>${esc(CALLS.day(c.started_at))}</b><span class="mini">This call had notes. Make them into a recap with tasks.</span></span><button class="btn small" data-act="call-make" data-id="${esc(c.id)}">Make Notes</button></div></li>`);
-    if (!rows.length && !todo.length) return "";
+    const hd = (C.info[gid] || {}).history_days | 0, hid = (C.info[gid] || {}).hidden_recaps | 0;
+    const todo = (C.noted[gid] || []).filter(c => !have.has(c.id) && (!hd || Date.now() - ts(c.started_at) < hd * 86400000)).slice(0, 2).map(c => `<li><div class="vcall-past is-todo"><span class="vcall-pic">${NOTE}</span><span class="vcall-ptxt"><b>${esc(CALLS.day(c.started_at))}</b><span class="mini">This call had notes. Make them into a recap with tasks.</span></span><button class="btn small" data-act="call-make" data-id="${esc(c.id)}">Make Notes</button></div></li>`);
+    const older = hid && paywallOn() && !isProGroup(gid) ? `<p class="mini vcall-older">${hid} older call ${hid === 1 ? "recap is" : "recaps are"} saved for your group. Free groups see the last ${hd} days; Pro groups see them all. ${proBtn(gid, "Pro groups see every call's notes.")}</p>` : "";
+    if (!rows.length && !todo.length) return older ? `<div class="vcall-card vcall-pastc"><p class="vcall-h">Notes From Calls</p>${older}</div>` : "";
     const askBox = C.ask && rows.length ? `<div class="vcall-ask"><span class="vcall-ask-ic">${ASK}</span><input type="search" class="vcall-ask-in" maxlength="300" enterkeyhint="search" placeholder="Ask your calls: what did we decide about…?" aria-label="Ask your group's calls a question"><button type="button" class="btn small" data-act="call-ask">Ask</button></div>` : "";
-    return `<div class="vcall-card vcall-pastc"><p class="vcall-h">Notes From Calls</p>${askBox}<ul class="vcall-list">${todo.join("")}${rows.join("")}</ul></div>`;
+    return `<div class="vcall-card vcall-pastc"><p class="vcall-h">Notes From Calls</p>${askBox}<ul class="vcall-list">${todo.join("")}${rows.join("")}</ul>${older}</div>`;
   }
   function paintTalk(){ $$("#callSec .vcall-person, #callBar .vcall-person").forEach(li => li.classList.toggle("is-talking", C.speaking.has(li.dataset.uid))); }
   function paintCaps(){
@@ -985,7 +1214,7 @@ const CALLS = (() => {
     const html = `<button class="vcall-bopen" data-act="call-open"><span class="vcall-dot" aria-hidden="true"></span><span class="vcall-bt"><b>${esc(groupName(m.gid) || "Group Call")}</b><span class="mini">${ps.length} in the call${m.recording ? " · Notes on" : ""}${m.focus === "focus" ? " · Focusing" : ""}</span></span></button>
       <ul class="vcall-people">${ps.slice(0, 4).map(p => `<li class="vcall-person" data-uid="${esc(p.user_id)}">${face(m.gid, p.user_id, p.display_name, 26)}</li>`).join("")}</ul>
       ${(sh => sh ? `<button class="vcall-btn sm vcall-bshow" data-act="call-show-open" aria-label="Open ${esc(sh.name || "the board")}, showing in the call">${BOARD}</button>` : "")(sharedOf(m.gid))}
-      <button class="vcall-btn sm${m.muted ? " is-off" : ""}" data-act="call-mute" aria-label="${m.muted ? "Unmute" : "Mute"}" aria-pressed="${m.muted ? "true" : "false"}">${m.muted ? MICOFF : MIC}</button>
+      <button class="vcall-btn sm${m.muted ? " is-off" : ""}" data-act="call-mute" aria-label="${m.muted ? "Unmute" : "Mute"}">${m.muted ? MICOFF : MIC}</button>
       <button class="vcall-btn sm vcall-leave" data-act="call-leave" aria-label="Leave the call">${LEAVE}</button>`;
     if (bar._sig !== html) { bar._sig = html; bar.innerHTML = html; paintTalk(); }
   }
@@ -1021,8 +1250,8 @@ const CALLS = (() => {
       <p class="mini" style="margin:0">When the call ends you get a recap: what was decided, what's still open, and the tasks people took on, ready to add to the group's tasks.</p>
     </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Ask Everyone</button></div></form>`, () => {
       (async () => {
-        try { const r = await api.notes(m.id, true); const c = Object.assign({}, r); delete c.limits; C.calls[m.gid] = c; m.notesOn = true; nudge(); draw(); consentSheet(); }
-        catch(e) { toast(e.message); }
+        try { const r = await api.notes(m.id, true); const c = Object.assign({}, r); delete c.limits; C.calls[m.gid] = c; m.notesOn = true; nudge(); draw(); consentSheet(); loadGroup(m.gid, true); }
+        catch(e) { toast(e.message, null, e.kind === "NOTES_LIMIT" ? upsell(m.gid, "Pro groups take notes in every call.") : null); }
       })();
       return true;
     });
@@ -1143,7 +1372,13 @@ const CALLS = (() => {
       case "call-consent": consentSheet(); return true;
       case "call-consent-yes": answerConsent(true); return true;
       case "call-consent-no": answerConsent(false); return true;
-      case "call-caps": C.capsOn = !C.capsOn; draw(); return true;
+      case "call-pro": { const g2 = gid || (C.cur && C.cur.gid); if (g2) proGo(g2, id, el.dataset.r); return true; }
+      case "call-caps": {
+        // captions come from the notes: with notes off, say so instead of a dead button
+        const cg = C.cur && C.calls[C.cur.gid];
+        if (cg && !cg.notes_on) { toast("Captions come from the call's notes. Tap Take Notes to turn them on."); return true; }
+        C.capsOn = !C.capsOn; draw(); return true;
+      }
       case "call-catchup": catchUp(); return true;
       case "call-recap-now": if (C.cur) makeRecap(C.cur.gid, C.cur.id, false); return true;
       case "call-make": if (gid) makeRecap(gid, id, false); return true;
@@ -1187,7 +1422,7 @@ const CALLS = (() => {
     if (C.uid === id) return;
     if (C.cur) cleanup();
     disconnect();
-    Object.assign(C, {uid: id, calls: {}, people: {}, consents: {}, recaps: {}, noted: {}, loaded: {}, loading: {}, err: {}, setup: false, pick: {}, lists: {}, listPick: {}, quiz: {}, quizHide: {}});
+    Object.assign(C, {uid: id, calls: {}, people: {}, consents: {}, recaps: {}, noted: {}, info: {}, loaded: {}, loading: {}, err: {}, setup: false, pick: {}, lists: {}, listPick: {}, quiz: {}, quizHide: {}});
   }
   hook("render", tab => {
     checkUser();
@@ -1205,9 +1440,11 @@ const CALLS = (() => {
     setTimeout(() => { try { const s = JSON.parse(ls("sb:call:" + myId()) || "null"); if (s && s.id && !C.cur && online()) { ls("sb:call:" + myId(), null); api.leave(s.id).catch(() => {});
       toast("You left your group call when Studyboard closed.", null, {label: "Rejoin", fn: () => { ui.tab = "groups"; ui.grp = s.gid; render(); setTimeout(() => joinCall(s.gid, false), 600); }}); } } catch(e) {} }, 2500);
   });
-  window.addEventListener("pagehide", () => { const m = C.cur; if (m) { try { api.leave(m.id); } catch(e) {} } });
+  window.addEventListener("pagehide", () => { const m = C.cur; if (m) { try { api.leave(m.id, rxTake()); } catch(e) {} } });
 
   window.SBCALLS = {CALLS,
-    state: () => ({cur: C.cur ? Object.assign({}, C.cur) : null, speaking: [...C.speaking], caps: C.caps.slice(), listening: T ? T.listening() : [], calls: Object.assign({}, C.calls), recaps: Object.assign({}, C.recaps), focusMuted: C.focusMuted}),
-    inCall: () => !!C.cur};
+    state: () => ({cur: C.cur ? Object.assign({}, C.cur) : null, speaking: [...C.speaking], caps: C.caps.slice(), listening: T ? T.listening() : [], calls: Object.assign({}, C.calls), recaps: Object.assign({}, C.recaps), info: Object.assign({}, C.info), focusMuted: C.focusMuted}),
+    inCall: () => !!C.cur,
+    // fetch a group's calls, notes and Free/Pro limits again (after Pro is given to or taken from it)
+    refresh: gid => loadGroup(gid || C.pageGid, true).then(draw)};
 })();

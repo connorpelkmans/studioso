@@ -27,7 +27,10 @@ const server = http.createServer((req, res) => {
 
 /* ---------- The server: the group, its tasks and chat, and the calls (supabase-calls.sql's rules) ---------- */
 const NAMES = {"aaaaaaaa-0000-4000-8000-00000000c001": "Connor", "bbbbbbbb-0000-4000-8000-00000000c002": "Maya", "cccccccc-0000-4000-8000-00000000c003": "Jo"};
+const PAUSED_MSG = "SB_CALL_PAUSED: Calls are paused for now (this month's free call time is used up). They're back on January 3.";
 const DB = {
+  // what each app said it received at its pings (calls stay free: supabase-calls.sql call_usage), and the Worker's pause
+  rx: [], paused: null,
   study_groups: [{id: "f1f1f1f1-0000-4000-8000-0000000000f1", name: "Bio Squad", owner_id: "aaaaaaaa-0000-4000-8000-00000000c001", invite_code: "ABCD-EFGH", course: "BIO 101", kind: "study", created_at: "2026-01-01T00:00:00Z"},
     {id: "f2f2f2f2-0000-4000-8000-0000000000f2", name: "Enzyme Poster", owner_id: "aaaaaaaa-0000-4000-8000-00000000c001", invite_code: "PROJ-ECTS", course: "BIO 101", kind: "project", project_due: "2027-01-15", created_at: "2026-01-02T00:00:00Z"}],
   group_members: Object.keys(NAMES).map((u, i) => ({group_id: "f1f1f1f1-0000-4000-8000-0000000000f1", user_id: u, role: u === "aaaaaaaa-0000-4000-8000-00000000c001" ? "owner" : "member", display_name: NAMES[u], joined_at: `2026-01-0${i + 1}T00:00:00Z`}))
@@ -126,10 +129,17 @@ const RPC = {
       mine: ans.filter(x => x.user_id === me).sort((x, y) => x.q - y.q).map(x => ({q: x.q, choice: x.choice, correct: x.q < shown ? x.correct : null})),
       questions: ph === "done" ? z.questions : null}};
   },
+  call_group_info(me, a){
+    if (!member(a.p_group, me)) return E("SB_CALL_MEMBER: That call isn't in one of your groups.");
+    const pro = !!DB.proGroup;
+    return {data: {pro, max_people: 25, free_note_calls: 2, note_calls_used: pro ? 0 : 1, note_hours: 20, note_ms_used: 0, max_minutes: pro ? 480 : 240, history_days: pro ? 0 : 60, asks_per_day: pro ? 40 : 5, hidden_recaps: pro ? 0 : 3,
+      paused: DB.paused ? DB.paused.level : "none", paused_until: DB.paused ? DB.paused.until : null}};
+  },
   call_start(me, a){
     if (!member(a.p_group, me)) return E("SB_CALL_MEMBER: That call isn't in one of your groups.");
     const live = DB.group_calls.find(c => c.group_id === a.p_group && c.status === "live");
     if (live) return RPC.call_join(me, {p_call: live.id});
+    if (DB.paused) return E(PAUSED_MSG);
     const c = {id: crypto.randomUUID(), group_id: a.p_group, started_by: me, starter_name: NAMES[me], started_at: now(), ended_at: null, status: "live", max_people: 25, notes_on: false, notes_by: null, notes_at: null};
     DB.group_calls.push(c); return RPC.call_join(me, {p_call: c.id});
   },
@@ -138,12 +148,14 @@ const RPC = {
     if (c.status !== "live") return E("SB_CALL_OVER: That call has ended.");
     let p = personOf(c.id, me);
     if (p && p.removed) return E("SB_CALL_REMOVED: You were removed from this call.");
+    if (DB.paused && !(p && p.here)) return E(PAUSED_MSG);
     if (!p) { p = {call_id: c.id, group_id: c.group_id, user_id: me}; DB.call_people.push(p); }
     Object.assign(p, {display_name: NAMES[me], sfu_session: p.here ? p.sfu_session : null, here: true, muted: false, removed: false, joined_at: now(), seen_at: now(), left_at: null});
     return {data: row(c)};
   },
-  call_ping(me, a){ const c = callOf(a.p_call); if (!c || c.status !== "live") return {data: false}; const p = personOf(a.p_call, me); if (p && p.here && !p.removed) { p.seen_at = now(); p.muted = !!a.p_muted; } return {data: !!p}; },
+  call_ping(me, a){ DB.rx.push({me, rx: a.p_rx, kind: "ping"}); const c = callOf(a.p_call); if (!c || c.status !== "live") return {data: false}; const p = personOf(a.p_call, me); if (p && p.here && !p.removed) { p.seen_at = now(); p.muted = !!a.p_muted; } return {data: !!p}; },
   call_leave(me, a){
+    DB.rx.push({me, rx: a.p_rx, kind: "leave"});
     const p = personOf(a.p_call, me); if (p) Object.assign(p, {here: false, left_at: now(), sfu_session: null});
     const c = callOf(a.p_call); if (c && c.status === "live" && !DB.call_people.some(x => x.call_id === c.id && x.here)) Object.assign(c, {status: "ended", ended_at: now()});
     return {data: true};
@@ -448,6 +460,10 @@ function fake(o){
     ok(true, "each pulls the other's mic from the SFU (pull, then renegotiate)");
     await hears(A, "bbbbbbbb-0000-4000-8000-00000000c002"); await hears(B, "aaaaaaaa-0000-4000-8000-00000000c001");
     ok(true, "real audio arrives both ways: Connor hears Maya and Maya hears Connor (their levels light up the speaking ring)");
+    ok(await A.evaluate(() => window.__sbCallGate === true) && await B.evaluate(() => window.__sbCallGate === true), "both computers send through the quiet gate (nothing sent while it's quiet), and are still heard");
+    await untilNode(() => ["aaaaaaaa-0000-4000-8000-00000000c001", "bbbbbbbb-0000-4000-8000-00000000c002"].every(u => DB.rx.some(r => r.me === u && r.kind === "ping" && r.rx > 2000)), 40000);
+    const rxA = DB.rx.filter(r => r.me === "aaaaaaaa-0000-4000-8000-00000000c001" && r.rx > 0);
+    ok(rxA.every(r => Number.isInteger(r.rx) && r.rx < 15 * 16000 * 3), `each computer's ping says how much call data it received since the last one (${rxA.map(r => r.rx).join(", ")} bytes), so the month's free call time is counted`);
     const audioEls = await A.evaluate(() => [...document.querySelectorAll("#vcallAudio audio")].map(a => a.srcObject && a.srcObject.getAudioTracks()[0].readyState));
     ok(audioEls.length === 1 && audioEls[0] === "live", "Connor's page plays one live audio track (Maya's)");
     await until(A, () => document.querySelectorAll("#callSec .vcall-people.big .vcall-person").length === 2);
@@ -514,6 +530,8 @@ function fake(o){
     await until(J, () => window.SBCALLS.state().listening.length === 2, null, 20000);
     await hears(J, "aaaaaaaa-0000-4000-8000-00000000c001"); await hears(A, "cccccccc-0000-4000-8000-00000000c003");
     ok(true, "the phone's native peer hears Connor, and Connor hears Jo");
+    const jo0 = DB.rx.length; await untilNode(() => DB.rx.slice(jo0).some(r => r.me === "cccccccc-0000-4000-8000-00000000c003" && r.kind === "ping"), 25000);
+    ok(DB.rx.slice(jo0).filter(r => r.me === "cccccccc-0000-4000-8000-00000000c003").every(r => r.rx == null), "the phone's pings say nothing about data received (the server counts its time in the call instead)");
     await J.waitForSelector('#callSec [data-act="call-catchup"]');
     await J.click('#callSec [data-act="call-catchup"]');
     await J.waitForSelector("dialog[open] .sheet");
@@ -643,7 +661,7 @@ function fake(o){
     const onBoard = () => { const id = window.SBWB.curId && window.SBWB.curId(), n = id && window.__sbApp.state.notes[id]; return !!(n && n.wb && n.wb.g && n.wb.g.bid === "b0a1d000-0000-4000-8000-0000000000b1"); };
     await until(A, onBoard, null, 15000);
     ok(true, "... and it opens for him, as his live copy of the group's board");
-    for (const p of [B, J]) await until(p, () => /Connor is showing a Whiteboard/.test((document.getElementById("vcallShow") || {}).innerText || "") && /Cell Diagram/.test(document.getElementById("vcallShow").innerText), null, 15000);
+    for (const p of [B, J]) await until(p, () => /Connor is showing a whiteboard/.test((document.getElementById("vcallShow") || {}).innerText || "") && /Cell Diagram/.test(document.getElementById("vcallShow").innerText), null, 15000);
     ok(true, "Maya and Jo see what Connor is showing in the call card");
     ok(/Connor is showing “Cell Diagram”/.test(await B.locator("#toast").innerText()), "... and are told, with Open");
     await shot(B, "24-board-showing", "#callSec");
@@ -658,7 +676,7 @@ function fake(o){
     await A.click('#callSec [data-act="call-board"]'); await A.waitForSelector("dialog[open] #vcallShowGo");
     await A.check('dialog[open] input[name="b"][value="map|c0a1d000-0000-4000-8000-0000000000c3"]', {force: true});
     await A.click("#vcallShowGo");
-    await until(B, () => /Krebs Cycle/.test((document.getElementById("vcallShow") || {}).innerText || "") && /Concept Map/.test(document.getElementById("vcallShow").innerText), null, 15000);
+    await until(B, () => /Krebs Cycle/.test((document.getElementById("vcallShow") || {}).innerText || "") && /concept map/.test(document.getElementById("vcallShow").innerText), null, 15000);
     ok(true, "switching to the concept map shows it to everyone");
     await B.click('#vcallShow [data-act="call-show-open"]');
     await until(B, () => !!document.querySelector("dialog[open] .cm-sheet"), null, 15000);
@@ -781,6 +799,26 @@ function fake(o){
     await act(B2, "call-start");
     await untilNode(() => DB.group_calls.length === 3 && DB.group_calls[2].status === "ended", 10000);
     ok(!(await st(B2)).cur && /switched on/.test(await B2.locator("#toast").innerText()), "a call the Worker refuses says so, and the app leaves it on the server (no one left behind in it)");
+    /* Free and Pro groups: the call card says what this group's calls get, and how to get more */
+    OFF = false;
+    const planOf = async () => { await A.evaluate(() => { const d = document.querySelector("dialog[open]"); if (d) d.close(); }); await A.evaluate(() => { window.__sbCallPaywall = true; return window.SBCALLS.refresh(); }); await A.waitForTimeout(400); const l = await A.$("#callSec .vcall-plan"); return l ? l.innerText() : ""; };
+    const free = await planOf();
+    ok(/free and unlimited/.test(free) && /1 of 2 calls with notes left/.test(free), "a free group's call card: calls are unlimited, and how many calls with notes are left this month");
+    ok(/3 older call recaps are saved/.test(await A.locator("#callSec").innerText()), "... and says older recaps are kept, not lost");
+    await shot(A, "18-free-group-plan", "#callSec");
+    DB.proGroup = true;
+    const pro = await planOf();
+    ok(/PRO/.test(pro) && /8-hour calls/.test(pro) && /every recap kept/.test(pro) && !(await A.$("#callSec .vcall-older")), "a Pro group's call card lists its perks, with no older-recaps line");
+    await shot(A, "19-pro-group-plan", "#callSec");
+    /* This month's free call time used up: the Worker paused calls. No Start a Call, and when they're back */
+    DB.paused = {level: "new", until: "2027-01-03T00:00:00Z"};
+    await A.evaluate(() => window.SBCALLS.refresh()); await A.waitForTimeout(500);
+    const pTxt = await A.locator("#callSec").innerText();
+    ok(/Calls Are Paused for Now/i.test(pTxt) && /free call time is used up/.test(pTxt) && /January 3/.test(pTxt) && !(await A.$('#callSec [data-act="call-start"]')), "calls paused: the group page says so and when they're back, with no Start a Call");
+    await shot(A, "20-calls-paused", "#callSec");
+    DB.paused = null;
+    await A.evaluate(() => window.SBCALLS.refresh()); await A.waitForTimeout(500);
+    ok(!!(await A.$('#callSec [data-act="call-start"]')), "... and Start a Call is back once they are");
     for (const [who, p] of Object.entries(pages)) ok(!p.errs.length, `${NAMES[who]}'s page had no errors${p.errs.length ? ": " + p.errs.join(" | ") : ""}`);
     console.log(`calls e2e: ${n} checks passed`);
   } finally {

@@ -4,7 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { FreeAllowance, FIRST_DECK_MODEL } from "./first-deck.js";
 import { Meter, Totals, Seen, Starter, handle, verifyUser, dayOf, planOf, trialEndOf, ageOf, studentCapOf, setupOf, starterKeyOf, takeRunOf, starterCohort, WHISPER_MODEL, EMBED_MODEL, YT } from "./pro.js";
 import { AttestStore, attestRoute, attestDeps, withAttestCors } from "./attest.js";
-import { callRoute } from "./calls.js";
+import { callRoute, checkCap } from "./calls.js";
 
 // One per student, named by their Supabase user id
 export class StudentMeter extends DurableObject {
@@ -80,6 +80,8 @@ const b64 = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000
 const gatewayBase = env => env.AI_GATEWAY_BASE || `https://gateway.ai.cloudflare.com/v1/${env.CF_ACCOUNT_ID}/${env.AI_GATEWAY_ID}`;
 
 export default {
+  // Every 5 minutes (wrangler.jsonc, triggers): keep calls free (calls.js, checkCap). With no database settings it does nothing.
+  async scheduled(event, env, ctx) { ctx.waitUntil(checkCap(env).catch(() => {})); },
   async fetch(request, env, ctx) {
     try {
       // The app check's own endpoints (/v1/attest/*, /v1/owner/attest); null for everything else

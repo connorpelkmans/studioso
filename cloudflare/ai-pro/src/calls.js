@@ -8,6 +8,11 @@
 //   the group's open tasks, checked here (cleanRecap), and saved for the whole group.
 // Settings (wrangler secrets/vars): CALLS_APP_ID, CALLS_APP_SECRET; optional CALLS_TURN_KEY_ID, CALLS_TURN_KEY_TOKEN (TURN over 443,
 // for school networks that block UDP); SUPABASE_URL, SUPABASE_SERVICE_KEY; CALLS_OFF="1" turns every call route off.
+// - Calls never cost anything (checkCap, every 5 minutes): Cloudflare Realtime is free for the first 1,000 GB it sends out a month.
+//   Past CALLS_CAP_GB (950) of Cloudflare's own count no new call starts and nobody new joins (calls going on carry on); 40 GB later
+//   calls going on end too. Cloudflare's count is read with CALLS_USAGE_TOKEN (an API token with Account Analytics: Read) and
+//   CF_ACCOUNT_ID; without it, or if it can't be read, the apps' own count (supabase-calls.sql, call_usage) is used, from
+//   CALLS_CAP_COUNT_GB (850). Both over the last 31 days, so whichever day Cloudflare's month starts on, it stays under.
 import { json, MODEL, costOf, audioCost, MAX_AUDIO_BYTES, timedSegs } from "./pro.js";
 
 export const SFU_BASE = "https://rtc.live.cloudflare.com/v1";
@@ -220,6 +225,46 @@ export function cleanAnswer(raw, corpus) {
   return { found: raw.found !== false && (sources.length > 0 || raw.found === true), answer, sources };
 }
 
+/* ---------- Calls never cost anything: the pause (pure) ---------- */
+const GB = 1e9, MS_DAY = 86400000, WINDOW_DAYS = 31;
+const num = (v, d) => { const x = Number(v); return v === undefined || v === null || v === "" || !Number.isFinite(x) ? d : x; };
+export const capConfig = env => {
+  const meterGb = Math.min(num(env.CALLS_CAP_GB, 950), 990), countGb = Math.min(num(env.CALLS_CAP_COUNT_GB, 850), 990), end = Math.max(0, num(env.CALLS_CAP_END_GB, 40));
+  return { meterGb, meterEndGb: Math.min(meterGb + end, 1000), countGb, countEndGb: Math.min(countGb + end, 1000),
+    account: String(env.CF_ACCOUNT_ID || ""), token: String(env.CALLS_USAGE_TOKEN || ""), turn: !!(env.CALLS_TURN_KEY_ID && env.CALLS_TURN_KEY_TOKEN) };
+};
+export const dayStr = t => new Date(t).toISOString().slice(0, 10);
+// Days as [{day: "YYYY-MM-DD", bytes}] -> one total a day, only the last 31 days (today and the 30 before, UTC)
+export function windowDays(days, now) {
+  const first = dayStr(now - (WINDOW_DAYS - 1) * MS_DAY), last = dayStr(now), out = new Map();
+  for (const d of Array.isArray(days) ? days : []) {
+    const day = String(d && d.day || "").slice(0, 10), b = Number(d && d.bytes);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < first || day > last || !Number.isFinite(b) || b <= 0) continue;
+    out.set(day, (out.get(day) || 0) + b);
+  }
+  return out;
+}
+// What to do: 'none', 'new' (no new calls) or 'all' (calls going on end too), and until when (the first day the last 31 days
+// are back under 95% of the line, the days to come counting as nothing)
+export function capDecision(days, now, soft, hard) {
+  const w = windowDays(days, now); let total = 0; for (const b of w.values()) total += b;
+  const gb = Math.round(total / GB * 10) / 10;
+  const level = total >= hard * GB ? "all" : total >= soft * GB ? "new" : "none";
+  if (level === "none") return { level, until: null, gb };
+  const today = Date.parse(dayStr(now) + "T00:00:00Z");
+  for (let k = 1; k <= WINDOW_DAYS; k++) {
+    const from = dayStr(today + (k - WINDOW_DAYS + 1) * MS_DAY); let left = 0;
+    for (const [day, b] of w) if (day >= from) left += b;
+    if (left < soft * GB * 0.95) return { level, until: new Date(today + k * MS_DAY).toISOString(), gb };
+  }
+  return { level, until: new Date(today + WINDOW_DAYS * MS_DAY).toISOString(), gb };
+}
+// Cloudflare's count is used only when it sees the calls: at least half what the apps counted (they count phones generously)
+export function meterTrusted(meter, count, now) {
+  const sum = m => { let t = 0; for (const b of windowDays(m, now).values()) t += b; return t; };
+  const c = sum(count); return c < 5 * GB || sum(meter) >= c / 2;
+}
+
 /* ---------- Wiring ---------- */
 function dbRpc(cfg, fetchFn) {
   return async (name, args) => {
@@ -247,6 +292,40 @@ async function iceServers(cfg, fetchFn) {
     if (res.ok && j && Array.isArray(j.iceServers) && j.iceServers.length) return j.iceServers.slice(0, 6);
   } catch (e) {}
   return STUN;
+}
+// Cloudflare's own count of what Realtime sent out each day (its SFU and, with TURN keys, its TURN), from the GraphQL Analytics API
+export const GRAPHQL = "https://api.cloudflare.com/client/v4/graphql";
+async function meterDays(cap, fetchFn, now) {
+  const from = dayStr(now - (WINDOW_DAYS - 1) * MS_DAY), to = dayStr(now);
+  const ask = async ds => {
+    const query = `query { viewer { accounts(filter: {accountTag: ${JSON.stringify(cap.account)}}) { ${ds}(limit: 100, filter: {date_geq: "${from}", date_leq: "${to}"}) { dimensions { date } sum { egressBytes } } } } }`;
+    const res = await fetchFn(GRAPHQL, { method: "POST", headers: { Authorization: "Bearer " + cap.token, "Content-Type": "application/json" }, body: JSON.stringify({ query }) });
+    const j = await res.json().catch(() => null), acc = j && j.data && j.data.viewer && Array.isArray(j.data.viewer.accounts) ? j.data.viewer.accounts[0] : null;
+    if (!res.ok || !j || (Array.isArray(j.errors) && j.errors.length) || !acc || !Array.isArray(acc[ds])) throw new Error("meter");
+    return acc[ds].map(r => ({ day: r && r.dimensions && r.dimensions.date, bytes: Number(r && r.sum && r.sum.egressBytes) || 0 }));
+  };
+  const sfu = await ask("callsUsageAdaptiveGroups");
+  // without TURN keys the calls don't use TURN: its count is added if there is one
+  const turn = await ask("callsTurnUsageAdaptiveGroups").catch(e => { if (cap.turn) throw e; return []; });
+  return sfu.concat(turn);
+}
+// Every 5 minutes (the Worker's cron): count, decide, and set the pause the database checks (call_pause_set)
+// deps: {fetch?, now()?}. Returns the decision (and where its count came from), or null without the database.
+export async function checkCap(env, deps = {}) {
+  const cfg = callsConfig(env), cap = capConfig(env), fetchFn = deps.fetch || fetch, now = deps.now ? deps.now() : Date.now();
+  if (!cfg.db || !cfg.service) return null;
+  const rpc = dbRpc(cfg, fetchFn);
+  const rows = await rpc("call_usage_days", { p_days: WINDOW_DAYS });
+  const count = (Array.isArray(rows) ? rows : []).map(r => ({ day: r && r.day, bytes: Number(r && r.bytes) || 0 }));
+  let meter = null, why = "";
+  if (cap.account && cap.token) {
+    try { meter = await meterDays(cap, fetchFn, now); if (!meterTrusted(meter, count, now)) { why = "meter_low"; meter = null; } }
+    catch (e) { why = "meter_unreadable"; meter = null; }
+  } else why = "no_meter";
+  const d = meter ? capDecision(meter, now, cap.meterGb, cap.meterEndGb) : capDecision(count, now, cap.countGb, cap.countEndGb);
+  const source = meter ? "meter" : "count";
+  await rpc("call_pause_set", { p_level: d.level, p_until: d.until, p_source: source + (why ? ":" + why : ""), p_gb: d.gb });
+  return { ...d, source, why };
 }
 const first = r => (Array.isArray(r) ? r[0] : r) || null;
 async function readJson(request, max = 300 * 1024) {
@@ -305,6 +384,8 @@ export async function callRoute(request, env, deps) {
     if (!me) return json({ error: "not_member" }, 403);
     if (me.shut_out) return json({ error: "blocked" }, 403);
     const inCall = me.live && me.here && !me.removed;
+    // At most n of this person's requests of a kind an hour (studyboard_rate_hit, supabase-lean.sql). Without the function: no limit.
+    const underLimit = async (kind, n) => { try { return (await rpc("studyboard_rate_hit", { p_key: `call-${kind}:${user.id}`, p_max: n, p_window: 3600 })) !== false; } catch (e) { return true; } };
 
     // A new SFU session for this person in this call, and the servers to reach it
     if (path === "/v1/call/session") {
@@ -327,6 +408,9 @@ export async function callRoute(request, env, deps) {
     if (path === "/v1/call/sfu") {
       if (!inCall) return json({ error: me.removed ? "removed" : "not_in_call" }, 403);
       if (!SESSION.test(String(me.session || ""))) return json({ error: "no_session" }, 409);
+      // the same account joined on another device since: that device's session is the one in the call now
+      const asked = url.searchParams.get("sid");
+      if (asked && asked !== me.session) return json({ error: "moved" }, 409);
       const body = await readJson(request), op = String(url.searchParams.get("op") || ""), sid = encodeURIComponent(me.session);
       let out, r;
       if (op === "push") {
@@ -356,6 +440,8 @@ export async function callRoute(request, env, deps) {
       if (!inCall) return json({ error: "not_in_call" }, 403);
       if (!me.notes_on) return json({ error: "notes_off" }, 409);
       if (!me.included) return json({ error: "not_included" }, 409);
+      // one person talking all hour sends a part every 12 to 30 seconds
+      if (!(await underLimit("transcribe", 400))) return json({ error: "rate" }, 429);
       const at = Math.round(Number(url.searchParams.get("at"))), ms = Math.round(Number(url.searchParams.get("ms")));
       if (!Number.isFinite(at) || at < 0 || at > 86400000 || !Number.isFinite(ms) || ms < PART_MIN_MS || ms > PART_MAX_MS) return json({ error: "bad" }, 400);
       const type = String(request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
@@ -381,6 +467,10 @@ export async function callRoute(request, env, deps) {
       if (!deps.claude) return json({ error: "off" }, 503);
       const input = await rpc("call_recap_input", { p_call: callId });
       if (!input || !Array.isArray(input.segments) || !input.segments.length) return json({ error: "empty" }, 409);
+      const isCatchup = path === "/v1/call/catchup", livePrev = input.recap && typeof input.recap === "object" ? input.recap : null;
+      const cachedLive = !isCatchup && url.searchParams.get("live") === "1" && livePrev && (livePrev.lines >= input.segments.length || now - (Date.parse(livePrev.madeAt) || 0) < LIVE_EVERY_MS);
+      // each of these asks Claude: a few an hour per person is plenty (Tasks Heard asks at most every 45 seconds)
+      if (!cachedLive && !(await underLimit(isCatchup ? "catchup" : "recap", isCatchup ? 12 : 90))) return json({ error: "rate" }, 429);
       const today = new Date(now).toISOString().slice(0, 10);
       if (path === "/v1/call/catchup") {
         const res = await deps.claude.create({ model: MODEL, max_tokens: CATCHUP_MAX_TOKENS,

@@ -60,7 +60,7 @@
 .vcall-ctrls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .vcall-btn{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:68px;min-height:56px;padding:6px 10px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 .74rem var(--display);cursor:pointer}
 .vcall-btn svg{width:20px;height:20px}
-.vcall-btn:disabled{opacity:.45;cursor:default}
+.vcall-btn:disabled,.vcall-btn[aria-disabled="true"]{opacity:.45;cursor:default}
 .vcall-btn.is-on{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent)}
 .vcall-btn.is-off{background:var(--late);border-color:var(--late);color:#fff}
 .vcall-btn.vcall-leave{background:color-mix(in srgb,var(--late) 12%,var(--surface));border-color:color-mix(in srgb,var(--late) 40%,var(--line));color:var(--late);margin-left:auto}
@@ -194,6 +194,10 @@ body:has(#callBar) .room-pill{bottom:calc(146px + env(safe-area-inset-bottom,0px
 body:has(#callBar) .fab{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
 body:has(#callBar) .toast{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
 @media (max-width:639px){
+  /* the call controls in an even grid (Leave sits in the last cell instead of alone on its own row) */
+  .vcall-ctrls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .vcall-ctrls .vcall-btn{min-width:0;padding:6px 4px;text-align:center}
+  .vcall-ctrls .vcall-btn.vcall-leave{margin-left:0}
   .vcall-bar{bottom:var(--sb-snack-b,calc(84px + env(safe-area-inset-bottom,0px)))}
   body:has(#callBar) #toast.toast{bottom:calc(var(--sb-snack-b,84px) + 62px)}
   body:has(#callBar) .room-pill{bottom:calc(var(--sb-snack-b,84px) + 62px)}
@@ -222,3 +226,10 @@ body:has(#callBar) .toast{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
 .vcall-btxt{display:flex;flex-direction:column;min-width:0}
 .vcall-btxt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vcall-bshow{color:var(--accent)}
+
+/* Free and Pro groups: one quiet line about what this group's calls get */
+.vcall-plan{margin:10px 0 0;font-size:.82rem;line-height:1.4;color:var(--muted,#6b7280);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.vcall-plan .link-btn{font-size:inherit;font-weight:600}
+.vcall-plan.is-pro{align-items:center}
+.vcall-older{margin:10px 0 0;color:var(--muted,#6b7280)}
+.vcall-older .link-btn{font-weight:600}
