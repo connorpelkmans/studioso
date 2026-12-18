@@ -1,4 +1,4 @@
-# Uploads the Pro theme packs to the private Storage bucket whenever main changes (THEME-PACKS.md, owner step 3).
+# Uploads the Pro theme packs to the private Storage bucket whenever main changes, and every 3 hours as a fallback (THEME-PACKS.md, owner step 3).
 # The app asks for each pack by the SHA-256 it was built with, so a push that changes a scene, a companion or a sound
 # needs its packs in the bucket, or every Pro theme answers 404 and shows the plain theme.
 # Packs already in the bucket are skipped (a pack's name is its SHA-256), so a push that changes no pack uploads nothing.
@@ -7,7 +7,10 @@ name: Upload theme packs
 on:
   push:
     branches: [main]
-  workflow_dispatch:   # run it by hand from the Actions tab
+  workflow_dispatch:   # run it by hand from the Actions tab; Auto-merge starts it this way after each merge, because a merge
+                       # made with a workflow's token doesn't trigger the push above
+  schedule:
+    - cron: "23 */3 * * *"   # a safety net every 3 hours, in case a start was missed (uploads nothing when all packs are there)
 
 permissions:
   contents: read

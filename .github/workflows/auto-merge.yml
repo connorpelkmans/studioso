@@ -9,7 +9,8 @@
 # To keep a pull request from merging by itself, give it the "no-auto-merge" label (or make it a draft).
 #
 # A merge made with this workflow's token doesn't start the workflows that a push to main normally starts, so after merging this
-# starts them itself: Refresh pull request branches always, and the Supabase deploys when the merge changed their files.
+# starts them itself: Refresh pull request branches and Upload theme packs always, and the Supabase deploys when the merge changed
+# their files.
 name: Auto-merge
 
 on:
@@ -78,3 +79,7 @@ jobs:
           done
           # the other open pull requests now conflict on the generated files: bring them up to date with the new main
           if [ "$merged" -gt 0 ]; then gh workflow run refresh-pr-branches.yml --ref main && echo "Started Refresh pull request branches."; fi
+          # the new main may ask for theme packs that aren't in the bucket yet (every Pro theme would answer 404): upload them.
+          # It skips packs already there, so a merge that changed no theme uploads nothing. (|| true: a failure here must not
+          # stop the run; the upload's own schedule tries again)
+          if [ "$merged" -gt 0 ]; then gh workflow run upload-theme-packs.yml --ref main && echo "Started Upload theme packs." || true; fi
