@@ -79,7 +79,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     await p3.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
     await p3.evaluate(() => window.__sbPlanObj().openSheet()); await p3.waitForSelector("dialog[open] .plan-sheet", {timeout: 5000});
     const q = await p3.evaluate(() => { const b = document.querySelector('dialog[open] [data-act="plan-pick"][data-id="quarterly"]'); return {btn: b ? b.textContent : "", legal: (document.getElementById("planLegal") || {}).textContent || ""}; });
-    ok(/\$11\.99\s*\/ 3 months/.test(q.btn) && /Renews every 3 months/.test(q.btn) && /\$11\.99 every 3 months/.test(q.legal) && /Apple ID/.test(q.legal), "with storeQuarterly set, the App Store sheet sells a quarterly plan that renews every 3 months: " + q.btn);
+    ok(/\$11\.99\s*\/ 3 months/.test(q.btn) && !/Renews every 3 months/.test(q.btn) && /\$11\.99 every 3 months/.test(q.legal) && /Apple ID/.test(q.legal), "with storeQuarterly set, the App Store sheet sells a quarterly plan that renews every 3 months: " + q.btn);
     await ctx3.close();
 
     // 4. the bridge buys the store's 3-month package for the quarterly plan

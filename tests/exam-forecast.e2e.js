@@ -36,6 +36,35 @@ const seedWith = done => {
       await ctx.close();
     }
 
+    // What it rests on: from the plan's progress alone until questions are answered; a Mock Exam's marks then lead; and a student whose
+    // last forecasts ran high gets a lower one
+    {
+      const {ctx, page} = await F.mk(browser, 1280, 800, {seed: seedWith(true)});
+      const f0 = await fc(page);
+      ok(f0.answered === 0 && f0.shift === 0, "nothing answered and no past exams: " + JSON.stringify({answered: f0.answered, shift: f0.shift}));
+      await F.act(page, "exam-plan", "ex1"); await page.waitForSelector("#ppBody .pp-fc");
+      ok(/from your plan's progress alone/.test(await page.textContent("#ppBody .pp-fc-basis")), "with nothing answered it says the forecast is the plan's progress alone");
+      await ctx.close();
+      // the same student, after a Mock Exam: 2 of 10 right on every topic
+      const s = seedWith(true), ex = s.tasks.find(t => t.id === "ex1"), at = Date.parse(F.plus(-1) + "T20:00:00");
+      ex.checks = {}; (ex.prep.topics || []).forEach(t => { ex.checks[t.id] = {mock: {at, right: 2, total: 10}}; });
+      const m = await F.mk(browser, 1280, 800, {seed: s}), f1 = await fc(m.page);
+      ok(f1.answered === 10 * ex.prep.topics.length && f1.full <= f0.full - 15 && f1.now < f0.now, "a Mock Exam at 20% pulls the forecast well down: " + JSON.stringify({before: f0.full, after: f1.full, nowBefore: f0.now, nowAfter: f1.now, answered: f1.answered}));
+      await F.act(m.page, "exam-plan", "ex1"); await m.page.waitForSelector("#ppBody .pp-fc");
+      ok(await m.page.locator("#ppBody .pp-fc-basis").count() === 0, "with questions answered, no note about the plan's progress");
+      await m.ctx.close();
+      // a past exam where the forecast said 85% and the mark was 55%: this one comes down by half the miss
+      const s2 = seedWith(true), old = Object.assign(JSON.parse(JSON.stringify(s2.tasks.find(t => t.id === "ex1"))), {id: "exOld", title: "PHYS 101 Quiz 1", status: "done", due: F.plus(-30), prep: undefined,
+        readySnap: {felt: null, measured: null, at: Date.parse(F.plus(-30) + "T12:00:00"), forecast: 85}, mark: {got: 55, outOf: 100}});
+      s2.tasks.push(old);
+      const h = await F.mk(browser, 1280, 800, {seed: s2}), f2 = await fc(h.page);
+      ok(f2.shift === -15 && f2.full === f0.full - 15, "last time 30 points under: this forecast is 15 lower: " + JSON.stringify({shift: f2.shift, before: f0.full, after: f2.full}));
+      await F.act(h.page, "exam-plan", "ex1"); await h.page.waitForSelector("#ppBody .pp-fc");
+      ok(/Moved down 15 points for how your last forecasts compared with your marks/.test(await h.page.textContent("#ppBody .pp-fc-basis")), "it says it was moved, and why");
+      ok(h.page.errs.length === 0, "no page errors: " + h.page.errs.join(" | "));
+      await h.ctx.close();
+    }
+
     // Pro, one session came due and was done: at your pace = every session
     {
       const {ctx, page} = await F.mk(browser, 1280, 800, {seed: seedWith(true)});

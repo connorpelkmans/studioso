@@ -144,7 +144,28 @@ With `SUPABASE_SERVICE_KEY`, the same rows go to `public.studyboard_starter_dail
 
 ## Students under 18
 
-Anthropic allows products used by minors when they add safeguards ([guidelines for organizations serving minors](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors)). The Worker reads the student's age with their own sign-in (`my_age`, from the birthday asked at sign-up). When they're under 18, or no birthday is on record, `MINOR_SAFETY` in `src/pro.js` goes first in every request's instructions. It keeps content age-appropriate, refuses harmful instructions, and on any mention of self-harm, abuse or danger points the student to a trusted adult and a crisis line. Schoolwork is unchanged. Adults' requests are exactly as the app sends them. The app can't add or remove the rules (they're added here, outside the app's own instructions). Redeploy the Worker after changing them.
+Anthropic allows products used by minors when they add safeguards ([guidelines for organizations serving minors](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors)). The Worker reads the student's age with their own sign-in (`my_age`, from the birthday asked at sign-up). When they're under 18, or no birthday is on record, `MINOR_SAFETY` (kept in `src/js/01-ai-policy.js`, the rules file the Worker and the app share) goes first in every request's instructions. It keeps content age-appropriate, refuses harmful instructions, and on any mention of self-harm, abuse or danger points the student to a trusted adult and a crisis line. Schoolwork is unchanged. Adults' requests are exactly as the app sends them. The app can't add or remove the rules (they're added here, outside the app's own instructions). Redeploy the Worker after changing them. The app adds the same rules, from the same file, to a job Apple's models answer (below).
+
+## Apple's models: Studyboard AI that costs nothing (iPhone app)
+
+Apple's models are free to Studyboard: Private Cloud Compute (the `com.apple.developer.private-cloud-compute` entitlement, for App Store Small Business Program developers under 2 million first-time downloads) and the model on the device. In the iPhone and iPad app, `src/js/01-ai-apple.js` sends the jobs they do well to them first, for paid Pro and for Starter AI, and Claude answers everything else, exactly as before.
+
+| Job | Who answers |
+| --- | --- |
+| Light jobs: `quickadd`, `classify`, `tag`, `rewrite`, `triage`, `annintel`, `news`, `school`, `title`, `describe`, `ping`, `remote` | The model on the device (free, and none of Apple's daily allowance); the cloud model if it doesn't fit |
+| Everyday jobs: `chat`, `assist`, `summary`, `explain`, `topics`, `cards`, `cards-light`, `quiz`, `quiz-light`, `capture`, `linknotes`, `plan`, `examplan`, `weekly`, `groupplan`, `breakdown`, `estimate`, `tune`, `coach`, `outline` | Apple's cloud model |
+| Marking (`grade`, `rubric`, `check`, `proofread`), reasoning (`tutor`, `hint`, `mathread`, `practice`, `cases`, `ask`), long documents (`syllabus`, `transcript`), and everything else | Claude Haiku 5.5 |
+| Anything with a picture, PDF or video, a web search or link, or too long to fit Apple's model **whole** (it's never cut down) | Claude Haiku 5.5 |
+| Apple's answer has an error, a refusal, or a required part missing or empty | Claude Haiku 5.5, with nothing said to the student |
+| Apple's daily allowance nearly used (`near`) | Only jobs of 3,000 tokens or more (where it saves the most); a short chat goes to the model on the device |
+| Apple's daily allowance used up (`out`), or an automatic job | Claude (an automatic light job still runs on the device) |
+| Starter AI's free uses (a photo's notes, the week's plan, a lecture) | The Worker, which takes and gives those back itself |
+
+**The same allowance on every device.** Each Apple job is charged to the student's own allowance (paid Pro's 7 days, or the Starter AI ledger with its device meter and the shared ceiling) at what Claude Haiku would have cost for its size, so a subscriber gets the same amount of AI on an iPhone as anywhere else, and what Apple covers is Studyboard's saving. `POST /v1/apple` does it in two steps, after every check `/v1/ai` makes (plan, Starter AI rules, the app check, Turnstile): `begin` holds the job's worst case (refused exactly as `/v1/ai` would be: the app then sends the job to `/v1/ai`, which says why), `end` settles the hold at what Claude would have cost, or at nothing when Apple's answer wasn't used. Only a hold `begin` made can be settled, and never above 4 times the hold. The estimate counts the request and the visible answer, not Claude's thinking, so an Apple job costs the student slightly less of their allowance than the same job on Claude.
+
+**Your savings.** The usage summary has `apple`: the jobs Apple's models answered (kept apart from `jobs` and `cost`, which stay Claude's real spend), `saved` (what Claude would have cost for them), by engine (`cloud`, `device`), task, and group with its kinds of device. For Starter AI, `events` also counts `apple:<tool>`.
+
+**Turn it on** (off until every step is done; each tier has its own switch, so either can be turned off with no app update). Your step-by-step list is `APPLE-AI-TURN-ON.md`. Already in the repo: the entitlement (`ios-wrapper/App.entitlements.template.plist`), `StudyboardAppleCloud` = YES (`ios-wrapper/Info.plist.additions.plist`), the privacy policy, terms and consent prompt naming Apple, and the switches `apple_pro`, `apple_starter` and `apple_cloud` (created off by `supabase-app-flags.sql`). Turn one on with `update public.app_flags set value = 'true', updated_at = now() where key = 'apple_pro';` (`false` sends its jobs back to Claude). Compare a task's answers before moving it between Apple's column and Claude's (`APPLE_TASKS` in `src/js/01-ai-apple.js`).
 
 ## Turn it on
 
@@ -345,6 +366,59 @@ preflight. `pro.js` calls `attestCheck(request, env, { ...deps, uid: user.id, ti
 `await SBATTEST.header()` to the Studyboard AI request headers and, on `403 attest`, sends once more with `await SBATTEST.renew()`,
 then shows `SBATTEST.note(reason)`.
 
+## Group calls
+
+Voice calls in study and project groups (`src/calls.js`, the app's `src/js/98-calls.js`, the database's `supabase-calls.sql`). The audio
+goes through Cloudflare Realtime's SFU; this Worker makes each person's SFU session and checks every change to it, so the app never
+holds the SFU's secret. Call Notes use the same Whisper as `/v1/transcribe`; the recap and Catch Me Up use Claude Haiku. Their cost goes
+into the usage summary under `whisper`/`call` and `claude`/`call-recap`, `call-catchup`, `call-ask`.
+
+To turn calls on:
+
+1. In the Cloudflare dashboard: **Realtime → Serverless SFU → Create** an app. Copy its App ID and App Token.
+2. Optional, for school networks that block UDP: **Realtime → TURN Server → Create** a key. Copy its Key ID and API token.
+3. Add the secrets:
+   ```
+   npx wrangler secret put CALLS_APP_ID
+   npx wrangler secret put CALLS_APP_SECRET
+   npx wrangler secret put CALLS_TURN_KEY_ID        # optional
+   npx wrangler secret put CALLS_TURN_KEY_TOKEN     # optional
+   npx wrangler secret put SUPABASE_SERVICE_KEY     # if not set already: the Worker asks the database who is in which call
+   ```
+   `SUPABASE_URL` must be set too (it already is for the other routes). Deploy.
+4. Run `supabase-calls.sql` (SETUP-GUIDE.md step 8b), and check it with `supabase-calls-selftest.sql`.
+
+To turn every call route off at once: the variable `CALLS_OFF` = `"1"`, and deploy. The app then says calls aren't switched on.
+
+### Calls never cost anything
+
+Cloudflare Realtime is free for the first 1,000 GB it sends out a month, and has no spending cap of its own. So every 5 minutes (the
+cron in `wrangler.jsonc`, `checkCap` in `src/calls.js`) the Worker adds up what Realtime sent out over the **last 31 days** (31, so it
+stays under whichever day Cloudflare's month starts on) and sets the pause the database checks (`call_pause` in `supabase-calls.sql`):
+
+- Past `CALLS_CAP_GB` (950): no new call starts and nobody new joins. Calls going on carry on; nobody is cut off mid-sentence.
+- `CALLS_CAP_END_GB` (40) later, at 990: calls going on end too, at their next ping.
+- Calls come back on their own once the last 31 days are under 95% of the line again. The group page says calls are paused and when
+  they're back.
+
+Which count: **Cloudflare's own**, when the Worker can read it. Make an API token (My Profile → API Tokens → Create Token → Custom)
+with only **Account → Account Analytics → Read** for this account, then:
+```
+npx wrangler secret put CALLS_USAGE_TOKEN
+```
+(`CF_ACCOUNT_ID` is already set for AI Gateway.) It reads `callsUsageAdaptiveGroups` (the SFU) and, with TURN keys,
+`callsTurnUsageAdaptiveGroups` from the GraphQL Analytics API. Without the token, if Cloudflare's count can't be read, or if it sees far
+less than the apps counted, the **apps' own count** is used instead, from `CALLS_CAP_COUNT_GB` (850; calls going on end at 890): each
+computer says at every ping how much call data it received, and a phone counts as 64 kbit/s for every voice it hears. The
+lower line leaves room for that count being a little off. None of these can be set past 1,000.
+
+Check it: `select * from public.call_pause;` in the SQL editor shows the level, until when, which count (`meter`, or `count:` and why
+not the meter) and the GB.
+
+Cost: audio is $0.05 per GB after the first 1,000 GB a month (a four-person call-hour is roughly 0.2 GB). TURN is billed the same way
+and is only used when a direct connection fails. Notes cost one Whisper minute per minute somebody talks with Include Me, and one Haiku
+recap per call.
+
 ## Endpoints
 
 All but `/v1/first-deck` need the student's Supabase access token as `Authorization: Bearer …`.
@@ -353,6 +427,7 @@ All but `/v1/first-deck` need the student's Supabase access token as `Authorizat
 |---|---|
 | `GET /v1/status` | `{on, tier, usedPct, soft, resets, transcribe, youtube, youtubeLeft, youtubeMonthly}` |
 | `POST /v1/ai` | `{task, system, content: [blocks], schema, search?, urlContext?}` → `{data, truncated, usedPct, soft, resets}` |
+| `POST /v1/apple` | A job Apple's models answer in the app: `{phase: "begin", task, inTok, outCap}` → `{hold}` (or `402`/`403`/`429` as `/v1/ai`); `{phase: "end", task, hold, ok, inTok, outTok, engine}` → `{ok, usedPct, ...}` |
 | `POST /v1/embed` | `{texts: [up to 100]}` → `{vectors}` |
 | `POST /v1/transcribe` | raw audio (up to 20 MB), `Content-Type: audio/*` → `{text}` |
 | `POST /v1/youtube` | `{url}` → `{title, transcript, onScreen}` |
@@ -361,6 +436,13 @@ All but `/v1/first-deck` need the student's Supabase access token as `Authorizat
 | `POST /v1/attest/challenge` | App check: `{challenge, expiresIn, projectNumber?}` (see "App check") |
 | `POST /v1/attest/session` | App check: `{platform, challenge, keyId + attestation or assertion, or token}` → `{session, expiresAt, expiresIn}`; `403 {error: "attest", reason}` |
 | `GET /v1/owner/attest?days=30` | The app check's counts (needs `OWNER_TOKEN`) |
+| `POST /v1/call/session?call=<id>` | Your SFU session in that call: `{sessionId, trackName, iceServers}` (you must have joined it in the app) |
+| `POST /v1/call/peers?call=<id>` | Whose mics to pull: `{peers: [{user, sessionId, trackName}]}` |
+| `POST /v1/call/sfu?call=<id>&op=push\|pull\|renegotiate\|close` | Your own session's SFU requests, checked (only your own mic out, only the mics of people in the call in) |
+| `POST /v1/call/transcribe?call=<id>&at=<ms>&ms=<ms>` | One part of your own voice (Notes on and Include Me) → `{id, text, at, end}`; the audio isn't kept |
+| `POST /v1/call/recap?call=<id>` / `catchup` | The call's recap (saved for the group) / a 3-sentence catch-up. `409 empty` with no lines. With `&live=1` (a project call's Tasks Heard) the saved recap comes back as is (`cached: true`) when no new line was said or it's under 45 seconds old |
+| `POST /v1/call/ask?group=<id>` `{q}` | Ask Your Calls: an answer from the group's past calls, `{found, answer, sources: [{call, startedAt, quote, atMs, who}]}` (only quotes really in that call). Members only; `429 limit` past 10 questions a day (40 in Pro groups); works without the SFU settings |
+| `GET /v1/call/status` | `{on, notes, recap, ask}` |
 | `GET /v1/owner/usage?days=30` | Your usage summary (needs `OWNER_TOKEN`, not a student's sign-in); `?user=<id>` for one student |
 
 Errors: `402` `used_up` or `today`; `429` `rate`; `413` `too_long`; `403` `not_pro` or `unconfirmed`; `422` `refused` or `video`; `503` `busy` or `off`.
@@ -370,5 +452,8 @@ Errors: `402` `used_up` or `today`; `429` `rate`; `413` `too_long`; `403` `not_p
 - `node tests/ai-pro.test.js`: every limit, and the ways around them we could think of.
 - `node tests/ai-attest.test.js`: the app check, with a test CA and keys in Apple's shapes and Google's answers mocked: valid, wrong app id, replayed challenge, counter not increasing, expired and forged sessions, a forged platform header, every `ATTEST_MODE`.
 - `node tests/ai-attest-app.test.js`: `SBATTEST` on the website (no header) and with a mocked plugin: first launch offline, lost keys, account switch, a wrong clock, Google down.
+- `node tests/calls-worker.test.js`: the call routes: only people in a call reach the SFU, only for their own session and mic; lines only with notes on and Include Me; a recap keeps only tasks the transcript backs.
+- `node tests/calls.e2e.js`: three browsers in a call through a stand-in SFU, with real audio, notes, the recap and its tasks.
 - `node tests/ai-first-deck.test.js`: the free first deck never goes past the cap (with Pro jobs running, and a rush of decks at once), once per device, a few per network.
+- `node tests/ai-apple.test.js` and `node tests/ai-apple.e2e.js`: which jobs go to Apple's models, the checks that send them back to Claude, and `/v1/apple`'s hold and charge.
 - `node tests/ai-pro.e2e.js`: the app against the Worker's logic, and Studyboard AI Mode on a Claude key.

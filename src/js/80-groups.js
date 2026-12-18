@@ -595,7 +595,7 @@
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Continue</button></div></form>`, () => { if (!rightsOk()) return false; dlg.close(); then(); return false; });
   }
   // Before anything is shared: the person confirms it's their own work, not copied course material
-  const rightsBox = kind => `<label class="mi-check sh-rights"><input type="checkbox" id="shRights"> <span>${kind === "pic" ? "These are my own photos or drawings, or I have permission to share them." : kind === "file" ? "I made this file or have permission to share it." : "I made this myself or AI wrote it in its own words. Anything else in it, like slides, textbook content or test questions, I have permission to share."}</span></label>`;
+  const rightsBox = kind => `<label class="mi-check sh-rights"><input type="checkbox" id="shRights"> <span>${kind === "pic" ? "These are my own photos or drawings, or I have permission to share them." : kind === "file" ? "I made this file or have permission to share it." : kind === "rec" ? "I recorded this class myself, and I have permission to share the recording and its slides." : "I made this myself or AI wrote it in its own words. Anything else in it, like slides, textbook content or test questions, I have permission to share."}</span></label>`;
   const rightsOk = () => { const b = $("#shRights"); if (!b || b.checked) return true; toast("Tick the box to confirm this is your own work first."); b.focus(); return false; };
   // pics: picture cards go in too (a link or a published deck, with Pro), their pictures added by attachPics before sending
   function deckPayload(d, withQ, pics){
@@ -1304,8 +1304,8 @@
     $$("#grpDetail .grp-pane").forEach(p => { p.hidden = p.dataset.pane !== t; });
     newsSeen(g.id, t);
     $$("#grpDetail .grp-tabs [role=tab]").forEach(b => { const on = b.dataset.t === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
-    // phones: past the first tab the header folds to a slim title row (103-phone-design.css), so the section starts near the top
-    if (hd) { hd.classList.toggle("grp-sub", t !== tabsOf(g)[0][0]); setTimeout(stickTabs, 0); }
+    // the header stays the same on every tab (it used to fold to a slim title row past the first one, which read as the page jumping)
+    if (hd) setTimeout(stickTabs, 0);
     if (was) hd._html = drawKey(headHtml(g));   // the tab row now matches a fresh draw, so a live update needn't redraw the header for it
     // phones, with the tab row stuck at the top: the new section starts right under it
     const h = $("#grpHead"), tb = h && h.style.getPropertyValue("--grp-stick") && $(".grp-tabs", h), pn = $("#grpPane-" + t);
@@ -1335,7 +1335,7 @@
     const ms = S.members[g.id] || [], its = S.items[g.id] || [], proj = isProj(g), n = k => its.filter(x => x.kind === k && (k !== "task" || forGroupCourse(g, x.data))).length;
     const bits = [plural(ms.length, "Member")].concat(proj ? (GTL.isDay(g.project_due) ? ["Due " + fmtShort(g.project_due)] : [])
       : [[n("deck"), "Deck", "Decks"], [n("quiz"), "Quiz", "Quizzes"], [n("qa"), "Question", "Questions"], [n("task"), "Deadline", "Deadlines"]].filter(x => x[0]).map(x => plural(x[0], x[1], x[2])));
-    return `<div class="deck-head grp-head g2-head k-${proj ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}${curTab(g) !== tabsOf(g)[0][0] ? " grp-sub" : ""}" id="grpHead" style="--c:${esc(grpColor(g))}">
+    return `<div class="deck-head grp-head g2-head k-${proj ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}" id="grpHead" style="--c:${esc(grpColor(g))}">
       <div class="g2-band"><span class="g2-kick">${proj ? `<span class="g2-kick-x">Group </span>Project` /* the first word drops on narrow phones, where the whole label was cut to "Group Proje…" */ : isHub(g) ? "Course Hub" : "Study Group"}</span>
         <div class="row-actions">${proj || !featOn(g, "together") ? "" : `<button class="btn g2-session" data-act="room-start">Study Together Now</button>`}${isHub(g) ? "" : `<button class="btn primary" data-act="grp-invite" data-id="${esc(g.id)}">${proj ? "Invite Teammates" : "Invite Classmates"}</button>`}${isOwner(g) ? `<button class="btn" data-act="grp-edit" data-id="${esc(g.id)}" aria-label="${proj ? "Edit project" : "Edit group"}">Edit</button>` : `<button class="btn" data-act="grp-leave" data-id="${esc(g.id)}" aria-label="Leave group">Leave</button>`}</div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${ringIcon(g)}</span>
@@ -4753,8 +4753,15 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   // For 97-sharing.js (public links and the Course Library)
   window.SBGROUPS.share = {reportBoard: (gid, bid, info) => { const g = groupOf(gid); if (g) reportSheet(g, "board", bid, info); }, picCards, picNote, proOn, attachPics, picErr, rightsBox, rightsOk, confirmRights, online, cli, myId, ensureName, rememberWebUrl, linkFor, normCode, cleanPayload, cleanQuizPayload, quizPayload, deckPayload, addDeckCopy, previewSheet,
     deckShareSheet, matchCourse, codeKey, copyText, sendText, busyBtn, hashOf, loadingSheet, myName: () => S.name || "",
+    // the Assign Pro sheet for a group (from its call card)
+    proSheet: gid => { const g = groupOf(gid); if (g) gxProSheet(g); },
+    // a group's Pro status, for the call card: on, who gave it (a member), and what you could do about it ("assign", "full", "upgrade")
+    groupPro: gid => { const g = groupOf(gid); if (!g) return null; const x = S.gpro[gid] || {};
+      let on = true, mine = false, room = true; try { on = gxOn(g); mine = meGroupPro(); room = gxMine() < GX_MAX; } catch(e) {}
+      const by = x.by ? (S.members[gid] || []).find(m => m.user_id === x.by) : null;
+      return {on, by: x.by || "", byName: x.by === myId() ? "you" : by ? (by.display_name || "") : "", act: on ? "" : mine ? (room ? "assign" : "full") : "upgrade"}; },
     // members of a group (for who has a shared whiteboard) and the groups you're in
-    members: gid => (S.members[gid] || []).map(m => ({id: m.user_id, name: m.display_name || "", color: m.color || ""})),
+    members: gid => (S.members[gid] || []).map(m => ({id: m.user_id, name: m.display_name || "", color: m.color || "", role: m.role || "member"})),
     // a member's picture as the group shows it (their companion in their colour, or initials)
     avatar: (gid, id, name, face) => av(name, id, gid, face),
     // Settings > Account > Profile (display name and username together)
@@ -4766,7 +4773,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     // load a group's members (names, colours, companions) when the group page hasn't yet
     // force: ask again even when the list is already here (someone may have joined since)
     loadMembers: async (gid, force) => { if (!gid || !online()) return false; if (!force && (S.members[gid] || []).length) return false; try { const ms = await api.members([gid]); if (ms && ms.length) { S.members[gid] = ms; return true; } } catch (e) {} return false; },
-    groups: () => (Array.isArray(S.groups) ? S.groups : []).map(g => ({id: g.id, name: g.name, kind: g.kind || "study"}))};
+    groups: () => (Array.isArray(S.groups) ? S.groups : []).map(g => ({id: g.id, name: g.name, kind: g.kind || "study", course: g.course || ""}))};
   hook("boot", () => {
     try {
       const u = new URL(location.href), dk = u.searchParams.get("deck"), gp = u.searchParams.get("group"), sh = u.searchParams.get("shared"), fr = fromParam(u.searchParams.get("from"));

@@ -65,7 +65,7 @@
         eyes: {lx: 48, rx: 72, y: 80, r: 5.4, style: "round"},
         mouth: {x: 60, y: 90, w: 3.2, color: "#FFF1DC"},
         cheeks: {lx: 39.5, rx: 80.5, y: 89, w: 4.6, h: 2.8, color: "#FF8FAE"},
-        anchors: {top: [60, 38.5, 1.06, 0], neck: [60, 101.5, 1.35, 0, 68, 64], chest: [75, 106.5, 0.6], back: [91, 76, 0.9], hands: [60, 99, 0.9]},
+        anchors: {top: [60, 38.5, 1.06, 0], neck: [60, 101.5, 1.35, 0, 60, 64], chest: [75, 106.5, 0.6], back: [91, 76, 0.9], hands: [60, 99, 0.9]},
         lines: {
           tap: ["You found me! Lucky, lucky you!", "Your effort is worth its weight in gold!", "Every bit of study is treasure!", "Clink clink! Hello!", "You're a golden learner!", "So happy to see you!", "Small coins add up! So do your notes!"],
           pet: ["Hehe! My coins are jingling!", "Pure gold feelings!"],

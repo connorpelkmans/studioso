@@ -113,7 +113,7 @@ const REPLY = {summary: "The thesis is clear and the essay is well organized, bu
   await act(page, "edit-task", "t1"); await page.waitForSelector("#dlg[open] .ws-tsk-l");
   await page.click("#dlg[open] .ws-tsk-l"); await page.waitForSelector("#dlg[open] .ws-stages");
   ok(await selTab(page) === "doc", "the stage line opens Writing Studio on the stage's tab (My Doc)");
-  ok((await page.$$eval("#dlg[open] .ws-stg", x => x.map(e => e.className.match(/is-(done|now|todo)/)[1]))).join() === "todo,todo,now,todo,todo" && /Draft\s*208 of 1,200 words/.test(await page.textContent("#dlg[open] .ws-stg-line")), "the tracker: Draft now (2 of 3 sources: Research not done; the outline has no quotes placed)");
+  ok((await page.$$eval("#dlg[open] .ws-tab", x => x.map(e => e.dataset.wsTab + ":" + e.className.match(/is-(done|now|todo)/)[1]))).join() === "sources:todo,quotes:todo,outline:todo,doc:now,check:todo,rubric:todo,submit:todo" && /Draft\s*208 of 1,200 words/.test(await page.textContent("#dlg[open] .ws-stg-line")), "the tracker: Draft now (2 of 3 sources: Research not done; the outline has no quotes placed)");
   ok(await page.locator("#dlg[open] [data-ws-style]").count() === 1 && /Citations/.test(await page.textContent('#dlg[open] [data-ws-tab="check"]')), "the citation tab is called Citations, with the style picker");
   // progress from the words, on the citation check that saves the draft's check
   await page.click('#dlg[open] [data-ws-tab="check"]'); await page.click("#dlg[open] [data-ws-check]"); await page.waitForTimeout(1200);
@@ -133,7 +133,7 @@ const REPLY = {summary: "The thesis is clear and the essay is well organized, bu
   t1 = await task(page, "t1");
   ok(t1.rubricRuns.length === 2 && t1.rubricRuns[1].sc.mid === 70 && t1.rubricRuns[0].sc.mid === 59, "each check is kept on the task");
   // Ready to Submit
-  await page.click('#dlg[open] .ws-stg button[data-ws-go="submit"]'); await page.waitForSelector("#dlg[open] .ws-ready");
+  await page.click('#dlg[open] [data-ws-tab="submit"]'); await page.waitForSelector("#dlg[open] .ws-ready");
   const rdy = await page.$$eval("#dlg[open] .ws-rdy", x => x.map(e => e.className.replace("ws-rdy ", "") + ":" + e.querySelector("b").textContent));
   ok(rdy.length === 4 && /^todo:\d+ citations? to fix$|^ok:Every citation/.test(rdy[0]) && rdy[1] === "ok:Your Works Cited has every source" && rdy[2] === "todo:208 words" && rdy[3] === "ok:Likely around 70 of 100", "Ready to Submit, from the paper: " + rdy.join(" | "));
   ok(/992 short of 1,200/.test(await page.textContent("#dlg[open] .ws-ready")) && (await txt(page, "#dlg[open] .sheet-foot .btn.primary")) === "Mark Done", "how far short of the length, then Mark Done");
@@ -168,10 +168,10 @@ const REPLY = {summary: "The thesis is clear and the essay is well organized, bu
   await act(page, "edit-task", "t1"); await page.waitForSelector("#dlg[open] .ws-tsk-l");
   ok(await fits(page), "the task sheet fits at 390px");
   await act(page, "ws-open", "t1"); await page.waitForSelector("#dlg[open] .ws-stages");
-  ok(await fits(page) && await page.evaluate(() => [...document.querySelectorAll("#dlg[open] .ws-stg-n")].every(e => e.scrollWidth <= e.clientWidth + 1)), "the stages fit at 390px, every name whole");
+  ok(await fits(page) && await page.locator("#dlg[open] .ws-stg, #dlg[open] .ws-stages ol").count() === 0 && await page.locator("#dlg[open] .ws-stg-line").isVisible(), "at 390px there's one row of tabs and the line that says where the paper is");
   await page.click('#dlg[open] [data-ws-tab="rubric"]'); await runRubric(page);
   ok(await fits(page) && await page.evaluate(() => { const r = document.querySelector("#dlg[open] .rbx-score").getBoundingClientRect(); return r.top < 400; }), "the likely score is near the top of the Rubric tab on a phone");
-  await page.click('#dlg[open] .ws-stg button[data-ws-go="submit"]'); await page.waitForSelector("#dlg[open] .ws-ready");
+  await page.click('#dlg[open] [data-ws-tab="submit"]'); await page.waitForSelector("#dlg[open] .ws-ready");
   ok(await fits(page) && await page.isVisible("#dlg[open] [data-ws-markdone]"), "Ready to Submit fits at 390px, Mark Done in view");
   await page.click("#dlg[open] [data-ws-markdone]"); await page.waitForTimeout(400);
   ok((await task(page, "t1")).status === "done", "Mark Done marks the paper done");

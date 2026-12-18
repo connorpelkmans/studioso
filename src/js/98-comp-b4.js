@@ -169,7 +169,7 @@
         eyes: {lx: 45.5, rx: 65.5, y: 74, r: 5, style: "sparkle", color: "#3A1F45"},
         mouth: {x: 55.5, y: 83, w: 3, color: "#3A1F45"},
         cheeks: {lx: 37.5, rx: 73.5, y: 82, w: 4.4, h: 2.7, color: "#FF6F9F"},
-        anchors: {top: [52, 57, 0.95, 0], neck: [53, 92, 1.1, 0, 51, 39], chest: [67, 98, 0.62], back: [30, 66, 0.8], hands: [56, 90, 0.85]},
+        anchors: {top: [52, 57, 0.95, 0], neck: [53, 92, 1.1, 0, 35.5, 39], chest: [67, 98, 0.62], back: [30, 66, 0.8], hands: [56, 90, 0.85]},
         lines: {
           tap: ["La la! Hello hello! So glad you're here!", "You're hitting all the right notes today!", "Studying in a major key! I love it!", "One bar at a time, and it sounds amazing!", "Hmm hmm! Oh, it's you! Yay!", "Keep that melody going! You've got this!", "You're doing such lovely work! Wow!"],
           pet: ["Tra-la-la! Hehe, that's my happy song!", "Mmm! You made me ring a happy chord!"],
@@ -243,7 +243,7 @@
         eyes: {lx: 51, rx: 71, y: 63.5, r: 4.8, style: "dot", color: "#2B1F1C"},
         mouth: {x: 61, y: 72.5, w: 3, color: "#2B1F1C"},
         cheeks: {lx: 46.5, rx: 75.5, y: 72, w: 3.8, h: 2.5, color: "#FF9AA8"},
-        anchors: {top: [58, 25, 1, 0], neck: [60.5, 84, 1.35, 0, 77.5, 71.5], chest: [73, 90, 0.66], back: [30, 60, 0.9], hands: [60, 92, 0.9]},
+        anchors: {top: [58, 25, 1, 0], neck: [60.5, 84, 1.35, 0, 70, 71.5], chest: [73, 90, 0.66], back: [30, 60, 0.9], hands: [60, 92, 0.9]},
         lines: {
           tap: ["Hello, reader! I'm so happy you're here!", "Every page makes you wiser! Look at you!", "Yay, reading time with you! My favorite!", "Chapter by chapter, you're amazing!", "Your story is going so wonderfully!", "Wow, your notes are coming along great!", "I love keeping you company! Let's go!"],
           pet: ["Hehe! My pages are rustling with joy!", "Aww! A warm hug for me! Thank you!"],
@@ -348,7 +348,7 @@
         eyes: {lx: 48, rx: 72, y: 79, r: 5.2, style: "dot"},
         mouth: {x: 60, y: 87.5, w: 3.2},
         cheeks: {lx: 39.5, rx: 80.5, y: 87, w: 4.6, h: 2.8, color: "#FF7E9E"},
-        anchors: {top: [52, 57, 1, 0], neck: [60.5, 98, 1.15, 0, 63, 52], chest: [78, 104, 0.62], back: [90, 74, 0.9], hands: [60, 99, 0.9]},
+        anchors: {top: [52, 57, 1, 0], neck: [60.5, 98, 1.15, 0, 50, 52], chest: [78, 104, 0.62], back: [90, 74, 0.9], hands: [60, 99, 0.9]},
         lines: {
           tap: ["Hi hi! All wound up and so excited to see you!", "Knit one, purl one, you're doing great!", "Stitch by stitch, you've totally got this!", "You're a real natural! Look at you!", "Loop it in, slow and steady! Love it!", "Cozy thoughts and a clear mind! Yay!", "Keep that thread going! You're amazing!"],
           pet: ["Hehe! So squishy and soft!", "Aww! You're so gentle! I love it!"],
@@ -362,7 +362,7 @@
         }
       },
       {
-        id: "knitting-alpaca", name: "Pompom", kind: "Baby Alpaca", pose: "stand",
+        id: "knitting-alpaca", name: "Pompom", kind: "Baby Alpaca", pose: "stand", wearOnHead: true,
         bio: "A fluffy baby alpaca who shares its softest wool for your next scarf.",
         idle: ["earTwitch", "headTilt", "waddle"], cheer: "hop",
         neck: [60, 72],
@@ -417,7 +417,7 @@
         eyes: {lx: 52.5, rx: 71.5, y: 59, r: 4.6, style: "dot", color: "#3A2A18"},
         mouth: {x: 62, y: 67.5, w: 3, color: "#3A2A18"},
         cheeks: {lx: 47, rx: 77, y: 66.5, w: 4, h: 2.5, color: "#FF8C8C"},
-        anchors: {top: [62, 39, 0.95, 0], neck: [62, 77, 1.05, 0, 52.5, 58], chest: [74, 83, 0.6], back: [82, 58, 0.85], hands: [62, 82, 0.85]},
+        anchors: {top: [62, 39, 0.95, 0], neck: [57, 77, 1.05, 0, 52.5, 58], chest: [74, 83, 0.6], back: [82, 58, 0.85], hands: [62, 82, 0.85]},
         lines: {
           tap: ["Thumbs up from me! You're amazing!", "Warm hands, warm heart! Love it!", "You're knitting it all together! Wow!", "Snug as a mitten and twice as awesome!", "High five, mitten style! Yay!", "Keep cozy and carry on! You've got this!", "I've got you covered! Let's go!"],
           pet: ["Hehe! So warm and fuzzy!", "A big mitten hug right back at you!"],
@@ -525,7 +525,7 @@
         eyes: {lx: 51, rx: 69, y: 72, r: 4.8, style: "dot", color: "#3A2414"},
         mouth: {x: 60, y: 80.5, w: 3, color: "#3A2414"},
         cheeks: {lx: 43.5, rx: 76.5, y: 79.5, w: 4.2, h: 2.6, color: "#FF8FA0"},
-        anchors: {top: [52, 47, 1.01, 0], neck: [53, 91, 1.2, 0, 69, 41.5], chest: [75, 96.5, 0.6], back: [26, 62, 0.8], hands: [60, 89, 0.85]},
+        anchors: {top: [52, 47, 1.01, 0], neck: [57, 84, 1.2, 0, 66, 41.5], chest: [72, 89, 0.6], back: [26, 62, 0.8], hands: [60, 89, 0.85]},
         lines: {
           tap: ["Hi hi! Pick a color, any color! Yay!", "I'm so glad you're here! Truly!", "Mix it up! You've totally got this!", "Here's a big dab of cheer just for you!", "Paint outside the lines! Be bold!", "So many bright ideas today! Wow!", "Your work is looking amazing!"],
           pet: ["Hehe! I'm all smudged and happy!", "Ooh! A splash of pure joy!"],

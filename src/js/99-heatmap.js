@@ -297,9 +297,14 @@ const HM = (() => {
     if (first && next < first) next = first;
     show(g, cellOf(g, next), true);
   }, true);
+  // a tap focuses the grid before its click: show the day pressed, not today, or the grid scrolls today into view and the
+  // days move under the finger before the click lands
+  let pressed = null;
+  document.addEventListener("pointerdown", e => { pressed = (e.target && e.target.closest && e.target.closest(".hm-grid .hm-c")) || null; }, true);
   document.addEventListener("focusin", e => {
     const g = e.target && e.target.classList && e.target.classList.contains("hm-grid") ? e.target : null; if (!g) return;
-    const d = SEL[g.dataset.hm], cell = (d && cellOf(g, d)) || cellOf(g, todayISO()) || g.querySelector(".hm-c:last-of-type");
+    const p = pressed && g.contains(pressed) ? pressed : null; pressed = null;
+    const d = SEL[g.dataset.hm], cell = p || (d && cellOf(g, d)) || cellOf(g, todayISO()) || g.querySelector(".hm-c:last-of-type");
     show(g, cell, true);
   });
   document.addEventListener("focusout", e => { const g = e.target && e.target.classList && e.target.classList.contains("hm-grid") ? e.target : null; if (g && !g.contains(e.relatedTarget)) hide(g); });

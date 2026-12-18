@@ -134,6 +134,29 @@ const server = http.createServer((req, res) => {
     ok(!bad.length, "pptx: nothing unsafe in the DOM: " + bad.join(" "));
     await shot("pptx");
 
+    // ---- PowerPoint: what designed templates use ----
+    const pl = await render(F.pptxLook(), "Look.pptx");
+    const lk = await page.evaluate(() => {
+      const pg = document.querySelector('#ofcTest .pg[data-i="2"]'), pr = pg.getBoundingClientRect(), S = id => pg.querySelector(`.ofc-a[data-sp="${id}"]`);
+      const box = e => { const r = e.getBoundingClientRect(); return [r.left - pr.left, r.top - pr.top, r.width, r.height].map(Math.round); };
+      const call = S(42), words = [...call.querySelectorAll(".ofc-sp")].find(e => e.querySelector(".ofc-tx")), fit = S(44).querySelector(".ofc-tx"), fitP = fit.querySelector(".ofc-p");
+      return {bg: getComputedStyle(pg.querySelector(".ofc-page")).backgroundColor, panel: getComputedStyle(S(40).querySelector(".ofc-geo")).backgroundColor,
+        free: S(41).querySelector("svg path").getAttribute("d"), freeFill: getComputedStyle(S(41).querySelector("svg path")).fill,
+        callPts: (call.querySelector("svg path").getAttribute("d").match(/[ML]/g) || []).length, callTurn: getComputedStyle(call.querySelector("svg").parentElement).transform, wordsTurn: getComputedStyle(words).transform, wordsBox: box(words),
+        tiles: S(43).querySelectorAll("img").length, tileSrc: S(43).querySelector("img").getAttribute("src"),
+        fitSize: parseFloat(fit.querySelector("span").style.fontSize), fitH: fitP.offsetHeight, fitBox: fit.clientHeight};
+    });
+    ok(pl.n === 3 && lk.bg === "rgb(0, 0, 0)", "a slide that swaps the theme's light and dark (overrideClrMapping) is dark: " + lk.bg);
+    ok(lk.panel === "rgb(0, 0, 0)", "useBgFill: the shape takes the slide's background, not its style's accent: " + lk.panel);
+    ok(lk.free === "M0 0L100 0C100 50 50 100 50 100Z" && lk.freeFill === "rgb(255, 255, 255)", "a freeform (custGeom) is drawn point by point, in the swapped text colour: " + lk.free + " " + lk.freeFill);
+    ok(lk.callPts === 11 && /^matrix\(-1, .*, -1, 0, 0\)$/.test(lk.callTurn) && (lk.wordsTurn === "none" || /^matrix\(1, 0, 0, 1, 0, 0\)$/.test(lk.wordsTurn)) && JSON.stringify(lk.wordsBox) === "[200,0,200,65]",
+      "an arrow callout turned upside down keeps its words the right way up, in their own box (txXfrm): " + JSON.stringify([lk.callPts, lk.callTurn, lk.wordsTurn, lk.wordsBox]));
+    ok(lk.tiles > 4 && /^blob:/.test(lk.tileSrc), "a tiled picture fill repeats (and is recoloured to a new picture): " + lk.tiles);
+    ok(lk.fitSize < 37.33 && lk.fitSize >= 18.6 && lk.fitH <= lk.fitBox, "text PowerPoint shrinks to fit is shrunk to fit here too: " + JSON.stringify([lk.fitSize, lk.fitH, lk.fitBox]));
+    bad = await safety();
+    ok(!bad.length, "pptx look: nothing unsafe in the DOM: " + bad.join(" "));
+    await shot("pptx-look");
+
     // ---- Excel ----
     const x = await render(F.xlsx(), "Grades.xlsx");
     ok(x.kind === "xlsx" && x.n === 2 && x.pages[0].label === "Sheet: Grades" && x.pages[1].label === "Sheet: Budget", "one page per visible sheet");

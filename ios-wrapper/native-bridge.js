@@ -26,6 +26,8 @@
    6b. Home Screen widgets on iPhone, iPad and Android: StudyboardNative.homeWidgets (save/drain/ack/clear), the same on both.
    12. Block distracting apps during Focus: StudyboardNative.focusGuard (Android Do Not Disturb, iPhone Screen Time), only when the plugin exists.
    13. Mark Done / Snooze 1 Hour on reminders: StudyboardNative.notifActions (drain/ack), drained by src/js/71-native-actions.js.
+   14. Group voice calls: StudyboardNative.call, a native stand-in for RTCPeerConnection that keeps the call's sound going with the screen
+       locked (src/js/98-calls.js), only when the plugin exists.
 
    Needs these Capacitor plugins installed (README-IOS.md section 2, README-ANDROID.md section 2): @capacitor/app, @capacitor/browser, @capacitor/push-notifications, @capacitor/filesystem + @capacitor/share (saveBlob in src/js/01-pwa.js),
    capacitor-secure-storage-plugin, @revenuecat/purchases-capacitor (section 6), @capacitor/screen-orientation (section 8), @capacitor/keyboard (section 9), plus the two local plugins in ios-wrapper/native (StudyboardCaptureToken, StudyboardSharedQueue) for section 5. */
@@ -596,6 +598,110 @@
         ack: function (ids) {
           if (typeof NA.ack !== "function") return Promise.resolve();
           return Promise.resolve().then(function () { return NA.ack({ids: (ids || []).filter(function (x) { return typeof x === "string"; }).slice(0, 100)}); }).then(function () {}, function () {});
+        }
+      }
+    });
+  }
+
+  /* 14. Group voice calls (UNTESTED on a device). The page (src/js/98-calls.js) keeps all of the Cloudflare Realtime negotiation; on
+         phones the plugin StudyboardCall stands in for the browser's RTCPeerConnection and owns the mic and the sound natively, so the
+         call goes on with the screen locked or the app in the background (iPhone: ios-wrapper/native/Call, Android: .../call/).
+         Defined only when this build has the plugin. Every method resolves (never rejects): false or null when it didn't work.
+         StudyboardNative.call = {
+           available(): Promise<boolean>,
+           open({iceServers: [{urls, username?, credential?}], title}): Promise<boolean>   // false when the mic is refused
+           addMic(): Promise<boolean>, createOffer(): Promise<{type: "offer", sdp}|null>, createAnswer(): Promise<{type: "answer", sdp}|null>,
+           setLocal({type, sdp}): Promise<boolean>, setRemote({type, sdp}): Promise<boolean>, micMid(): Promise<string|null>,
+           mute(on): Promise<boolean>, volume({mid, v}): Promise<boolean>, levels(): Promise<{me, mids: {mid: level}}|null>,
+           notes(on): Promise<boolean>, status({title, sub, muted, talking, count}): Promise<boolean>, close(): Promise<boolean>,
+           onEvent(fn)   // fn({type: "state", state}), ({type: "action", action}), ({type: "chunk", b64, mime, at, ms}), ({type: "interrupted"}), ({type: "resumed"})
+         } */
+  var CL = P.StudyboardCall;
+  try { if (!CL && C.isPluginAvailable && C.isPluginAvailable("StudyboardCall") && C.registerPlugin) CL = C.registerPlugin("StudyboardCall"); } catch (e) {}
+  if (CL) {
+    // the plugin's answer, or null when it fails, throws or doesn't answer in time (open waits longer: it may be asking for the mic)
+    var clCall = function (name, arg, wait) {
+      if (typeof CL[name] !== "function") return Promise.resolve(null);
+      return new Promise(function (resolve) {
+        var t = 0, done = function (v) { if (t) clearTimeout(t); t = -1; resolve(v); };
+        t = setTimeout(function () { t = 0; done(null); }, wait || 20000);
+        Promise.resolve().then(function () { return CL[name](arg); }).then(function (r) { if (t !== -1) done(r || null); }, function () { if (t !== -1) done(null); });
+      });
+    };
+    var clYes = function (r) { return !!(r && r.value === true); };
+    var clMid = /^[\w-]{1,16}$/;
+    var clText = function (v) { return String(v == null ? "" : v).trim().slice(0, 80).trim(); };
+    var clLevel = function (v) { v = Number(v); return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; };
+    var clDesc = function (d) { return !!d && (d.type === "offer" || d.type === "answer") && typeof d.sdp === "string" && d.sdp.length > 0 && d.sdp.length < 200000; };
+    // only STUN and TURN servers (no other schemes reach the native side), at most 6, each with at most 6 addresses
+    var clIce = function (list) {
+      return (Array.isArray(list) ? list : []).map(function (x) {
+        if (!x || typeof x !== "object") return null;
+        var urls = (Array.isArray(x.urls) ? x.urls : [x.urls]).filter(function (u) { return typeof u === "string" && u.length < 512 && /^(stun|turn|turns):[^\s]+$/.test(u); }).slice(0, 6);
+        if (!urls.length) return null;
+        var o = {urls: urls};
+        if (typeof x.username === "string" && x.username.length < 512) o.username = x.username;
+        if (typeof x.credential === "string" && x.credential.length < 512) o.credential = x.credential;
+        return o;
+      }).filter(Boolean).slice(0, 6);
+    };
+    var clDescribe = function (name, type) {
+      return clCall(name).then(function (r) { return r && r.type === type && typeof r.sdp === "string" && r.sdp.length > 0 && r.sdp.length < 200000 ? {type: type, sdp: r.sdp} : null; });
+    };
+    var CL_MIME = ["audio/mp4", "audio/m4a", "audio/x-m4a", "audio/aac"];
+    // what the native side says, checked before the page sees it
+    var clEvent = function (e) {
+      if (!e || typeof e !== "object") return null;
+      if (e.type === "state") return ["connected", "disconnected", "failed", "closed"].indexOf(e.state) >= 0 ? {type: "state", state: e.state} : null;
+      if (e.type === "action") return ["mute", "unmute", "leave"].indexOf(e.action) >= 0 ? {type: "action", action: e.action} : null;
+      if (e.type === "interrupted" || e.type === "resumed") return {type: e.type};
+      if (e.type === "chunk") {
+        var at = Number(e.at), ms = Number(e.ms);
+        if (typeof e.b64 !== "string" || !e.b64 || e.b64.length > 6000000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(e.b64) || CL_MIME.indexOf(e.mime) < 0 || !(at > 0) || !(ms > 0)) return null;
+        return {type: "chunk", b64: e.b64, mime: e.mime, at: at, ms: Math.round(ms)};
+      }
+      return null;
+    };
+    window.StudyboardNative = Object.assign(window.StudyboardNative || {}, {
+      call: {
+        available: function () { return clCall("available").then(clYes); },
+        open: function (o) {
+          o = o || {};
+          return clCall("open", {iceServers: clIce(o.iceServers), title: clText(o.title)}, 120000).then(clYes);
+        },
+        addMic: function () { return clCall("addMic").then(clYes); },
+        createOffer: function () { return clDescribe("createOffer", "offer"); },
+        createAnswer: function () { return clDescribe("createAnswer", "answer"); },
+        setLocal: function (d) { return clDesc(d) ? clCall("setLocal", {type: d.type, sdp: d.sdp}).then(clYes) : Promise.resolve(false); },
+        setRemote: function (d) { return clDesc(d) ? clCall("setRemote", {type: d.type, sdp: d.sdp}).then(clYes) : Promise.resolve(false); },
+        micMid: function () { return clCall("micMid").then(function (r) { return r && typeof r.mid === "string" && clMid.test(r.mid) ? r.mid : null; }); },
+        mute: function (on) { return clCall("mute", {on: !!on}).then(clYes); },
+        volume: function (o) {
+          o = o || {};
+          var v = Number(o.v);
+          if (typeof o.mid !== "string" || !clMid.test(o.mid) || o.v == null || !isFinite(v)) return Promise.resolve(false);
+          return clCall("volume", {mid: o.mid, v: Math.max(0, Math.min(1, v))}).then(clYes);
+        },
+        levels: function () {
+          return clCall("levels").then(function (r) {
+            if (!r) return null;
+            var mids = {}, src = r.mids && typeof r.mids === "object" ? r.mids : {};
+            Object.keys(src).slice(0, 500).forEach(function (k) { if (clMid.test(k)) mids[k] = clLevel(src[k]); });
+            return {me: clLevel(r.me), mids: mids};
+          });
+        },
+        notes: function (on) { return clCall("notes", {on: !!on}).then(clYes); },
+        status: function (o) {
+          o = o || {};
+          var n = Math.round(Number(o.count));
+          return clCall("status", {title: clText(o.title), sub: clText(o.sub), muted: !!o.muted, talking: clText(o.talking), count: isFinite(n) ? Math.max(0, Math.min(500, n)) : 0}).then(clYes);
+        },
+        close: function () { return clCall("close").then(clYes); },
+        onEvent: function (fn) {
+          if (typeof fn !== "function") return;
+          try {
+            if (CL.addListener) CL.addListener("event", function (e) { var x = clEvent(e); if (x) try { fn(x); } catch (err) {} });
+          } catch (e) {}
         }
       }
     });

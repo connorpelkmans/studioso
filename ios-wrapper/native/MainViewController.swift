@@ -14,7 +14,7 @@ class MainViewController: CAPBridgeViewController, WKScriptMessageHandler {
 
     override func capacitorDidLoad() {
         // Studyboard's own plugins, each only if its file is in the project (so this file builds whatever you've added)
-        for name in ["StudyboardFocusActivityPlugin", "StudyboardHomeWidgetsPlugin", "StudyboardCaptureTokenPlugin", "StudyboardSharedQueuePlugin", "StudyboardSiriDataPlugin", "StudyboardLmsPlugin", "StudyboardSignInPlugin", "StudyboardStorePlugin", "StudyboardHapticsPlugin", "StudyboardSoundsPlugin", "StudyboardOnDeviceAIPlugin", "StudyboardFocusGuardPlugin", "StudyboardNotifActionsPlugin", "StudyboardAttestPlugin", "StudyboardCalendarPlugin"] {
+        for name in ["StudyboardFocusActivityPlugin", "StudyboardCallPlugin", "StudyboardHomeWidgetsPlugin", "StudyboardCaptureTokenPlugin", "StudyboardSharedQueuePlugin", "StudyboardSiriDataPlugin", "StudyboardLmsPlugin", "StudyboardSignInPlugin", "StudyboardStorePlugin", "StudyboardHapticsPlugin", "StudyboardSoundsPlugin", "StudyboardOnDeviceAIPlugin", "StudyboardFocusGuardPlugin", "StudyboardNotifActionsPlugin", "StudyboardAttestPlugin", "StudyboardCalendarPlugin"] {
             // (ios:stage also lists them for Capacitor, which then connects them itself; never twice)
             if let type = NSClassFromString(name) as? CAPPlugin.Type, let plugin = (type as NSObject.Type).init() as? CAPPlugin,
                bridge?.plugin(withName: (plugin as? CAPBridgedPlugin)?.jsName ?? "") == nil {
@@ -311,9 +311,12 @@ public class StudyboardSoundsPlugin: CAPPlugin, CAPBridgedPlugin, AVAudioPlayerD
         if let d = v as? Double { return d }
         return nil
     }
-    // the app's sound: plays on silent, mixed with other apps' sound (set again each time: the page's own audio can change it)
+    // the app's sound: plays on silent, mixed with other apps' sound (set again each time: the page's own audio can change it).
+    // Not while the microphone is recording (Record This Class, a presentation): the page has the session in playAndRecord,
+    // and moving it to playback takes the microphone away mid-recording. The sound then plays in the recording's session.
     private func takeSound() {
         let s = AVAudioSession.sharedInstance()
+        if s.category == .playAndRecord || s.category == .record { return }
         if s.category != .playback || !s.categoryOptions.contains(.mixWithOthers) {
             try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
         }

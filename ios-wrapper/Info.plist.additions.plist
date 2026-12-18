@@ -32,10 +32,12 @@
   <string>Studyboard uses the camera only when you choose to take a photo, to turn a picture of a page, a schedule or a board into tasks, notes or flashcards.</string>
 
   <!-- Push reminders are real in the wrapper; fetch: Background App Refresh brings the widgets up to date (MainViewController.swift,
-       StudyboardBackgroundRefresh) -->
+       StudyboardBackgroundRefresh); audio: a group call keeps going with the screen locked or the app in the background
+       (native/Call/StudyboardCallPlugin.swift; explain it in the review notes with a demo group that has a call) -->
   <key>UIBackgroundModes</key>
   <array>
     <string>remote-notification</string>
+    <string>audio</string>
     <string>fetch</string>
     <string>processing</string>
   </array>
@@ -48,9 +50,9 @@
     <string>com.studyboardapp.studyboard.schoolsync</string>
   </array>
 
-  <!-- The microphone, for Record a Lecture (Pro) -->
+  <!-- The microphone, for Record a Lecture (Pro) and group calls -->
   <key>NSMicrophoneUsageDescription</key>
-  <string>Studyboard uses the microphone only while you record a lecture, so you can turn the class into notes.</string>
+  <string>Studyboard uses the microphone while you record a lecture or talk in a group call.</string>
   <!-- Live captions while recording (the web view's speech recognition uses Apple's recognizer) -->
   <key>NSSpeechRecognitionUsageDescription</key>
   <string>Studyboard writes live captions while you record a lecture.</string>
@@ -90,8 +92,13 @@
   <key>UIRequiresFullScreen</key>
   <false/>
 
-  <!-- The Focus timer in the Dynamic Island and on the Lock Screen -->
+  <!-- The Focus timer and a group call in the Dynamic Island and on the Lock Screen -->
   <key>NSSupportsLiveActivities</key>
+  <true/>
+
+  <!-- Apple's cloud model (Private Cloud Compute): this build may use it (needs the com.apple.developer.private-cloud-compute
+       entitlement too). Still off until the app_flags switches are on: apple_pro, apple_starter, apple_cloud -->
+  <key>StudyboardAppleCloud</key>
   <true/>
 </dict>
 </plist>

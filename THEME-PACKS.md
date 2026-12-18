@@ -70,6 +70,8 @@ Do these once, in this order, before releasing a version built from this code. N
    It makes the private bucket `theme-packs` if it isn't there (check it shows as private under Storage) and uploads the packs and
    `manifest.json`. Do this for every release, **before** the new app goes out: an app asks for the exact packs it was built with,
    and older versions stay in the bucket for apps that haven't updated.
+   The "Upload theme packs" workflow does this by itself: on a push to main, after each merge Auto-merge makes, and every 3 hours
+   (it needs the `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF` Actions secrets). Run it from the Actions tab to upload now.
 4. **Check.** Sign in as a Pro account and wear a Pro theme; sign in as a free account and start a preview (3 left becomes 2).
 5. **Optional, monthly:** `select public.studyboard_prune_theme_previews();` clears guests' old preview counts.
 

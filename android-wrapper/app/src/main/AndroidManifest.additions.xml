@@ -12,6 +12,10 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- ...and it is put back after a phone restart in the middle of a session (focus/FocusGuard.kt) -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Group calls (call/): a foreground service of type microphone keeps the call going with the screen off. Play Console needs the
+         foreground-service declaration for it (README-ANDROID.md section 13) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <!-- (1) On the existing <application ...> element add these attributes -->
     <application
@@ -75,7 +79,7 @@
             </intent-filter>
         </service>
 
-        <!-- BEGIN sb-native: widgets, the Focus notification, Do Not Disturb, reminder buttons. scripts/android-build.js merges this
+        <!-- BEGIN sb-native: widgets, the Focus notification, Do Not Disturb, reminder buttons, group calls. scripts/android-build.js merges this
              block as one, before </application>. The manifest root needs xmlns:tools="http://schemas.android.com/tools". -->
         <!-- Home-screen widgets (widgets/HomeWidgets.kt). The providers must be exported for the launcher; ticks and redraws go
              through WidgetActionReceiver, which is not. -->
@@ -121,6 +125,9 @@
             </intent-filter>
         </service>
         <service android:name="com.capacitorjs.plugins.pushnotifications.MessagingService" tools:node="remove" />
+        <!-- Group calls (call/): the call's foreground service (microphone) and its notification's Mute / Leave buttons -->
+        <service android:name=".call.CallService" android:exported="false" android:foregroundServiceType="microphone" />
+        <receiver android:name=".call.CallActionReceiver" android:exported="false" />
         <!-- END sb-native -->
 
     </application>

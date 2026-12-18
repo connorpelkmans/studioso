@@ -9,7 +9,8 @@
 # To keep a pull request from merging by itself, give it the "no-auto-merge" label (or make it a draft).
 #
 # A merge made with this workflow's token doesn't start the workflows that a push to main normally starts, so after merging this
-# starts them itself: Refresh pull request branches always, and the Supabase deploys when the merge changed their files.
+# starts them itself: Refresh pull request branches and Upload theme packs always, and the Supabase deploys when the merge changed
+# their files.
 name: Auto-merge
 
 on:
@@ -44,6 +45,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          # gh workflow run needs to know the repository, and this job has no checkout to read it from
+          GH_REPO: ${{ github.repository }}
           CHECK: Lint and unit tests
         run: |
           set -uo pipefail
@@ -70,10 +73,15 @@ jobs:
             # what the merge changed on main, for the deploys a push to main would have started
             parent=$(gh api "repos/$REPO/commits/$commit" --jq '.parents[0].sha')
             mapfile -t files < <(gh api "repos/$REPO/compare/$parent...$commit" --jq '.files[].filename')
-            sql=$(printf '%s\n' "${files[@]}" | grep -E '^supabase-[^/]*\.sql$' | tr '\n' ' ' | sed 's/ *$//')
-            fns=$(printf '%s\n' "${files[@]}" | grep -E '^(supabase-functions/|supabase/config\.toml$)' | head -1)
+            # (GitHub runs this with bash -e: a grep that finds nothing must not end the run before the refresh below starts)
+            sql=$( { printf '%s\n' "${files[@]}" | grep -E '^supabase-[^/]*\.sql$' || true; } | tr '\n' ' ' | sed 's/ *$//')
+            fns=$( { printf '%s\n' "${files[@]}" | grep -E '^(supabase-functions/|supabase/config\.toml$)' || true; } | head -1)
             if [ -n "$sql" ]; then gh workflow run deploy-supabase-sql.yml --ref main -f files="$sql" && echo "#$n: started the SQL deploy for $sql"; fi
             if [ -n "$fns" ]; then gh workflow run deploy-supabase-functions.yml --ref main && echo "#$n: started the functions deploy"; fi
           done
           # the other open pull requests now conflict on the generated files: bring them up to date with the new main
           if [ "$merged" -gt 0 ]; then gh workflow run refresh-pr-branches.yml --ref main && echo "Started Refresh pull request branches."; fi
+          # the new main may ask for theme packs that aren't in the bucket yet (every Pro theme would answer 404): upload them.
+          # It skips packs already there, so a merge that changed no theme uploads nothing. (|| true: a failure here must not
+          # stop the run; the upload's own schedule tries again)
+          if [ "$merged" -gt 0 ]; then gh workflow run upload-theme-packs.yml --ref main && echo "Started Upload theme packs." || true; fi

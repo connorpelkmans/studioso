@@ -11,6 +11,8 @@
   "routes": [{ "pattern": "ai.studyboardapp.com", "custom_domain": true }],
   // Nothing students send is logged
   "observability": { "enabled": false },
+  // Every 5 minutes: keep group calls free (src/calls.js, checkCap: pauses calls before Cloudflare Realtime's free 1,000 GB a month)
+  "triggers": { "crons": ["*/5 * * * *"] },
   // Whisper (lecture transcription) and bge-m3 (search by meaning) on Workers AI
   "ai": { "binding": "AI" },
   "durable_objects": {
@@ -78,6 +80,12 @@
     // Play Console > Test and release > App integrity > App signing key certificate SHA-256 (comma-separated: old and new during a key change)
     "ATTEST_ANDROID_CERT_SHA256": "",
     "ATTEST_GCP_PROJECT_NUMBER": "",
-    "ATTEST_SESSION_MINUTES": "60"
+    "ATTEST_SESSION_MINUTES": "60",
+    // Group calls stay free (src/calls.js, checkCap): no new calls past this many GB that Cloudflare Realtime sent out over the last
+    // 31 days, by Cloudflare's own count (needs the secret CALLS_USAGE_TOKEN: an API token with Account Analytics: Read; and CF_ACCOUNT_ID).
+    // Without that count, the apps' own count from CALLS_CAP_COUNT_GB. CALLS_CAP_END_GB later, calls going on end too. At most 1,000.
+    "CALLS_CAP_GB": "950",
+    "CALLS_CAP_COUNT_GB": "850",
+    "CALLS_CAP_END_GB": "40"
   }
 }

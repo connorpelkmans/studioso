@@ -46,7 +46,7 @@ if (!fs.existsSync(path.join(wrap, "node_modules", "@capacitor", "android"))) { 
 if (!fs.existsSync(proj)) { log("creating the Android project"); run(npx, ["cap", "add", "android"], wrap); }
 log("syncing"); run(npx, ["cap", "sync", "android"], wrap);
 
-// 3. Kotlin sources: every package folder under android-wrapper/app/src/main/java/com/studyboardapp/studyboard (capture, widgets, focus, notify)
+// 3. Kotlin sources: every package folder under android-wrapper/app/src/main/java/com/studyboardapp/studyboard (capture, widgets, focus, notify, call, ...)
 const kt = path.join(app, "src", "main", "java", ...PKG.split("."));
 const ktRoot = path.join(wrap, "app", "src", "main", "java", ...PKG.split("."));
 for (const sub of fs.readdirSync(ktRoot, {withFileTypes: true}).filter(d => d.isDirectory()).map(d => d.name)) {
@@ -77,6 +77,7 @@ write(path.join(kt, "MainActivity.kt"), `package ${PKG}
 import android.os.Bundle
 import com.getcapacitor.BridgeActivity
 import ${PKG}.attest.StudyboardAttestPlugin
+import ${PKG}.call.StudyboardCallPlugin
 import ${PKG}.capture.StudyboardCaptureTokenPlugin
 import ${PKG}.capture.StudyboardLmsPlugin
 import ${PKG}.capture.StudyboardSharedQueuePlugin
@@ -96,6 +97,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(StudyboardFocusGuardPlugin::class.java)      // Do Not Disturb during Focus (focus/FocusGuard.kt)
         registerPlugin(StudyboardNotifActionsPlugin::class.java)    // Mark Done / Snooze on reminders (notify/)
         registerPlugin(StudyboardAttestPlugin::class.java)          // Play Integrity, the app check for Studyboard AI (attest/)
+        registerPlugin(StudyboardCallPlugin::class.java)            // group calls that keep going with the screen off (call/)
         super.onCreate(savedInstanceState)
     }
 }
@@ -188,6 +190,10 @@ repositories {`);
     implementation "androidx.wear:wear-ongoing:1.0.0"                         // Focus notification as a Wear OS ongoing activity
     implementation "com.google.firebase:firebase-messaging:25.0.1"             // notify/StudyboardMessagingService (same version as @capacitor/push-notifications)
 `);
+  // WebRTC for group calls (call/: the call's sound runs natively so it keeps going with the screen off)
+  if (!g.includes("io.github.webrtc-sdk:android")) g = g.replace("dependencies {\n", `dependencies {
+    implementation "io.github.webrtc-sdk:android:150.7871.10"                  // call/: WebRTC (org.webrtc) for group calls
+`);
   // Play Integrity (attest/StudyboardAttestPlugin.kt: the app check for Studyboard AI)
   if (!g.includes("com.google.android.play:integrity")) g = g.replace("dependencies {\n", `dependencies {
     implementation "com.google.android.play:integrity:1.4.0"                  // attest/: Play Integrity standard requests
@@ -207,7 +213,8 @@ repositories {`);
   write(ap, g);
   const pro = path.join(app, "proguard-rules.pro"), extra = read(path.join(wrap, "proguard-rules.additions.pro"));
   if (!read(pro).includes("StudyboardCaptureTokenPlugin")) fs.appendFileSync(pro, "\n" + extra);
-  else if (!read(pro).includes("StudyboardHomeWidgetsPlugin")) fs.appendFileSync(pro, "\n" + extra.split("\n").filter(l => /widgets|focus|notify/.test(l)).join("\n") + "\n");
+  else if (!read(pro).includes("StudyboardHomeWidgetsPlugin")) fs.appendFileSync(pro, "\n" + extra.split("\n").filter(l => /widgets|focus|notify|call|webrtc/.test(l)).join("\n") + "\n");
+  else if (!read(pro).includes("StudyboardCallPlugin")) fs.appendFileSync(pro, "\n" + extra.split("\n").filter(l => /call|webrtc|Group calls/.test(l)).join("\n") + "\n");
   // the sdk location, when ANDROID_HOME is set
   const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT, lp = path.join(proj, "local.properties");
   if (sdk && !fs.existsSync(lp)) write(lp, "sdk.dir=" + sdk.replace(/\\/g, "\\\\") + "\n");

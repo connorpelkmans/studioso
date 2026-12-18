@@ -30,7 +30,7 @@ const SEED = () => ({v: 2, updated: 1, settings: {grades: {prompt: false}}, cour
   await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/";
   const browser = await chromium.launch({executablePath});
   const mkCtx = async (o = {}) => {
-    const ctx = await browser.newContext({viewport: {width: o.w || 390, height: o.h || 844}});
+    const ctx = await browser.newContext({viewport: {width: o.w || 390, height: o.h || 844}}); await ctx.route(/\.supabase\.co\//, r => r.fulfill({status: 200, contentType: "application/json", body: "[]"}));
     await ctx.addInitScript(seed => {
       try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done"); } } catch (e) {}
     }, o.seed ? o.seed(SEED()) : SEED());
@@ -58,8 +58,9 @@ const SEED = () => ({v: 2, updated: 1, settings: {grades: {prompt: false}}, cour
     ok(r("b6") && r("b6").reasons.some(x => /target/.test(x)), "a study session for the course's graded exam gets the lift too");
     ok(r("h3").reasons.some(x => /pass/i.test(x)) && !r("h3").reasons.some(x => /target/.test(x)), "a course near its pass mark keeps the pass reason, not a target one");
     ok(r("a2") && !r("a2").reasons.some(x => /target/.test(x)), "a course already above its target gets no lift");
-    const liftB = r("b4").score / r("s4").score;
-    ok(liftB > 1.05 && liftB < 1.2, "the lift is gentle (" + liftB.toFixed(3) + "), below a pass-mark risk");
+    // __sbPlan rounds scores to whole numbers, so allow for half a point either way
+    const liftB = r("b4").score / r("s4").score, liftLo = (r("b4").score - 0.5) / (r("s4").score + 0.5), liftHi = (r("b4").score + 0.5) / (r("s4").score - 0.5);
+    ok(liftHi > 1.05 && liftLo < 1.2, "the lift is gentle (" + liftB.toFixed(3) + "), below a pass-mark risk");
 
     /* The field on the course page */
     await goCourse(page, "c1");

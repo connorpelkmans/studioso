@@ -7,7 +7,7 @@ import "../../../src/js/01-ai-policy.js";
 import { firstDeck, neuronsOf } from "./first-deck.js";
 import { attestCheck } from "./attest.js";
 const P = globalThis.SBPOLICY;
-export const { MODEL, PRICE, LONG_PROMPT, LONG_MULT, MAX_INPUT_TOKENS, FRAME_TOKENS, MAX_SCHEMA_CHARS, MAX_BLOCKS, WEB, IMAGE_TOKENS, PDF_PAGE_TOKENS,
+export const { MODEL, PRICE, MODELS, LONG_PROMPT, LONG_MULT, MAX_INPUT_TOKENS, FRAME_TOKENS, MAX_SCHEMA_CHARS, MAX_BLOCKS, WEB, IMAGE_TOKENS, PDF_PAGE_TOKENS,
   TASKS, DEFAULT_TASK, HARD, taskOf, limits, micro, monthOf, dayOf, nextMonth, weekOf, nextWeek, costOf, worstCost, webWorst, textBytes, Meter, Totals,
   strictSchema, readBlocks, pdfPages, buildRequest, readAnswer, refusedEarly, runJob } = P;
 
@@ -148,14 +148,8 @@ export const withCap = (lim, capUsd) => capUsd == null || !(capUsd < lim.capUsd)
 // Under 18 (or no birthday on record, to be safe): these rules come first in every Studyboard AI request, as Anthropic asks of
 // products used by minors (support.claude.com, "Responsible use of Anthropic's models: guidelines for organizations serving minors").
 // Schoolwork is unchanged: biology, health, history and literature are taught as they would be in class.
-export const MINOR_SAFETY = "Safety rules for this student, who may be under 18. These come before anything else below. " +
-  "Keep everything age-appropriate. Never produce sexual content, and never describe violence, injury or drug use in graphic or glorifying detail. " +
-  "School topics (reproduction and health, history, literature, medicine, chemistry) are fine when taught as a teacher would teach them. " +
-  "Never give instructions that could cause serious harm: self-harm, weapons, dangerous chemicals or drugs, or getting around safety rules. " +
-  "If the student mentions self-harm, suicide, abuse or being in danger, stop the task, respond with care, encourage them to talk to a trusted adult, " +
-  "and point them to a crisis line (in the US, call or text 988; elsewhere, local emergency services). " +
-  "Don't ask for personal information such as their address, phone number or photos of themselves. Don't flirt or role-play romance. " +
-  "If asked to do something against these rules, say kindly that you can't help with that and offer help with their studies instead.";
+// (kept in src/js/01-ai-policy.js, so the app adds the very same rules to a job Apple's models answer: 01-ai-apple.js)
+export const MINOR_SAFETY = P.MINOR_SAFETY;
 // paid: a Pro plan someone pays for (or lifetime). Everything else gets no Studyboard AI: the free week, Pro from a grant or a
 // promo code, a lapsed plan, a free account, and Studyboard Plus (ai_included false: Pro without Studyboard AI). A grant or code sets
 // its own columns (grant_*, promo_*), never plan and pro_until; ai_included is written only by the billing webhook.
@@ -559,13 +553,18 @@ export async function ownerUsage(request, env, deps) {
   if (!deps.totals) return json({ error: "off" }, 503);
   const url = new URL(request.url), n = Math.min(62, Math.max(1, Math.floor(Number(url.searchParams.get("days")) || 30))), now = deps.now ? deps.now() : Date.now();
   const days = [];
-  for (let i = 0; i < n; i++) { const d = dayOf(now - i * 86400000), t = await deps.totals(d).read(); if (t.jobs) days.push({ day: d, ...t }); }
+  for (let i = 0; i < n; i++) { const d = dayOf(now - i * 86400000), t = await deps.totals(d).read(); if (t.jobs || (t.apple && t.apple.jobs)) days.push({ day: d, ...t }); }
   const sum = { jobs: 0, cost: 0, kinds: {}, tasks: {}, groups: {} };
   const addTasks = (into, from) => Object.entries(from || {}).forEach(([k, v]) => { const x = into[k] || (into[k] = { jobs: 0, cost: 0 }); x.jobs += v.jobs || 0; x.cost += v.cost || 0; });
   days.forEach(d => {
     sum.jobs += d.jobs; sum.cost += d.cost;
     Object.entries(d.kinds).forEach(([k, v]) => { const s2 = sum.kinds[k] || (sum.kinds[k] = {}); Object.entries(v).forEach(([f, x]) => { s2[f] = (s2[f] || 0) + x; }); });
     addTasks(sum.tasks, d.tasks);
+    // jobs Apple's models answered instead of Claude (free to Studyboard): their count and what Claude would have cost
+    if (d.apple) { const A = sum.apple || (sum.apple = { jobs: 0, saved: 0, engines: {}, tasks: {}, groups: {} }), add = (into, v) => { into.jobs = (into.jobs || 0) + (v.jobs || 0); into.saved = (into.saved || 0) + (v.saved || 0); return into; };
+      add(A, d.apple); Object.entries(d.apple.engines || {}).forEach(([e, k]) => { A.engines[e] = (A.engines[e] || 0) + k; });
+      Object.entries(d.apple.tasks || {}).forEach(([k, v]) => add(A.tasks[k] || (A.tasks[k] = {}), v));
+      Object.entries(d.apple.groups || {}).forEach(([g, v]) => { const x = add(A.groups[g] || (A.groups[g] = { platforms: {} }), v); Object.entries(v.platforms || {}).forEach(([p, w]) => add(x.platforms[p] || (x.platforms[p] = {}), w)); }); }
     // by group (paid, trial): students is the sum of each day's students (a student who came back on 3 days counts 3 times: "student-days")
     Object.entries(d.groups || {}).forEach(([g, v]) => { const x = sum.groups[g] || (sum.groups[g] = { jobs: 0, cost: 0, students: 0, limitHits: 0, poolFull: 0, tasks: {} });
       ["jobs", "cost", "students", "limitHits", "poolFull"].forEach(f => { x[f] += v[f] || 0; }); addTasks(x.tasks, v.tasks);
@@ -576,7 +575,9 @@ export async function ownerUsage(request, env, deps) {
   // each kind of device's jobs and cost, most costly first, with its share of the group's cost (costPct)
   const platformsUsd = v => v.platforms ? Object.fromEntries(Object.entries(v.platforms).sort((a, b) => b[1].cost - a[1].cost)
     .map(([p, w]) => [p, { ...w, cost: usd(w.cost), costPct: v.cost > 0 ? Math.round(1000 * w.cost / v.cost) / 10 : 0 }])) : undefined;
-  const show = t => ({ ...t, cost: usd(t.cost), kinds: Object.fromEntries(Object.entries(t.kinds || {}).map(([k, v]) => [k, { ...v, cost: usd(v.cost) }])), tasks: tasksUsd(t.tasks),
+  const savedUsd = o => Object.fromEntries(Object.entries(o || {}).sort((a, b) => (b[1].saved || 0) - (a[1].saved || 0)).map(([k, v]) => [k, { ...v, saved: usd(v.saved || 0), ...(v.platforms ? { platforms: savedUsd(v.platforms) } : {}) }]));
+  const appleUsd = a => a ? { jobs: a.jobs, saved: usd(a.saved || 0), engines: a.engines, tasks: savedUsd(a.tasks), groups: savedUsd(a.groups) } : undefined;
+  const show = t => ({ ...t, apple: appleUsd(t.apple), cost: usd(t.cost), kinds: Object.fromEntries(Object.entries(t.kinds || {}).map(([k, v]) => [k, { ...v, cost: usd(v.cost) }])), tasks: tasksUsd(t.tasks),
     groups: t.groups ? Object.fromEntries(Object.entries(t.groups).map(([g, v]) => [g, { ...v, cost: usd(v.cost), tasks: tasksUsd(v.tasks), platforms: platformsUsd(v) }])) : undefined });
   // the free weeks' calendar month so far, against its ceiling (from the shared meter, reservations included)
   let freeWeeksMonth;
@@ -590,7 +591,7 @@ export async function ownerUsage(request, env, deps) {
     for (let i = 0; i < Math.ceil(n / 7) + 3; i++) { const w = weekOf(now - i * 7 * 86400000), x = (await deps.totals(w).read()).starter || {}; if (!rows.some(r => r.cohortWeek === w)) rows.push({ day: w, cohortWeek: w, starter: { cohort: x.cohort } }); }
     starter = { on: sc.on, ceiling: sc.month, usedPct: stp.usedPct, ...starterView(rows) };
   } catch (e) { starter = undefined; }
-  return json({ days: days.map(show), total: show(sum), freeWeeksMonth, starter, note: "Costs are what Studyboard AI computed from each provider's usage report, in US dollars; compare with your Anthropic Console (or Cloudflare) bill. unreported: jobs that came back without a usage report (charged at their worst case). groups: paid Pro and trial (the free weeks' taste); students: distinct students who used the AI each day (summed over days: student-days); limitHits: a student reached today's or the week's limit; poolFull: the free weeks' shared daily ceiling was reached. platforms: each group by the kind of device (iphone-ai: iOS 27 or later with Apple Intelligence on, the iPhones that could use Apple's models; iphone-ai26: iOS 26 with it on; iphone: the rest; the same for ipad; mac-app, win-app, linux-app: the desktop app; web-*: a browser; unknown: an older app), with costPct, its share of the group's cost; a student on two kinds of device counts in both. Counts only: nothing a student sent, and no one's id." });
+  return json({ days: days.map(show), total: show(sum), freeWeeksMonth, starter, note: "Costs are what Studyboard AI computed from each provider's usage report, in US dollars; compare with your Anthropic Console (or Cloudflare) bill. unreported: jobs that came back without a usage report (charged at their worst case). groups: paid Pro and trial (the free weeks' taste); students: distinct students who used the AI each day (summed over days: student-days); limitHits: a student reached today's or the week's limit; poolFull: the free weeks' shared daily ceiling was reached. apple: jobs Apple's models answered instead of Claude (free to Studyboard; not in jobs or cost), with saved, what Claude would have cost for them (estimated from their size), by engine (cloud: Private Cloud Compute, device: the model on the device), task and group with its kinds of device. platforms: each group by the kind of device (iphone-ai: iOS 27 or later with Apple Intelligence on, the iPhones that could use Apple's models; iphone-ai26: iOS 26 with it on; iphone: the rest; the same for ipad; mac-app, win-app, linux-app: the desktop app; web-*: a browser; unknown: an older app), with costPct, its share of the group's cost; a student on two kinds of device counts in both. Counts only: nothing a student sent, and no one's id." });
 }
 // The kind of device a request came from, from the app's X-Studyboard-Platform header (01-ai.js, aiPlatform), for the owner's
 // usage summary only: never for limits, since the app could say anything. An older app sends none: "unknown".
@@ -671,7 +672,7 @@ export async function handle(request, env, deps) {
   if (url.pathname === "/v1/owner/usage" && request.method === "GET") return ownerUsage(request, env, deps);
   // A new student's free first deck (no account needed; never past Workers AI's free daily allowance: see first-deck.js)
   if (url.pathname === "/v1/first-deck") return firstDeck(request, env, { ai: deps.ai, allowance: deps.allowance, now: deps.now, record: (kind, usage, cost) => record(deps, kind, "", usage, cost) }, json);
-  if (!["/v1/status", "/v1/ai", "/v1/transcribe", "/v1/embed", "/v1/youtube", "/v1/me"].includes(url.pathname)) return json({ error: "not_found" }, 404);
+  if (!["/v1/status", "/v1/ai", "/v1/apple", "/v1/transcribe", "/v1/embed", "/v1/youtube", "/v1/me"].includes(url.pathname)) return json({ error: "not_found" }, 404);
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   const user = await deps.user(token);
   // signed out, a token Supabase refused or an expired one, or an anonymous session: no Studyboard AI at all (no Starter AI either),
@@ -743,10 +744,11 @@ export async function handle(request, env, deps) {
   if (!att.ok) return json({ on: true, error: "attest", reason: att.reason }, 403);
   if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY_BYTES) return json({ error: "too_long" }, 413);
   // Transcription, YouTube and search by meaning stay Pro (transcription and search run on Workers AI's free daily allowance)
-  if (free && url.pathname !== "/v1/ai") return json({ on: false, error: "not_pro" }, 403);
+  if (free && url.pathname !== "/v1/ai" && url.pathname !== "/v1/apple") return json({ on: false, error: "not_pro" }, 403);
   // The free weeks: a real person, checked once a UTC day per account with Cloudflare Turnstile (the app sends the token as
   // X-Studyboard-Human), so scripts making accounts can't use the free AI. On when the Worker has TURNSTILE_SECRET.
-  if (free && deps.human) {
+  // (an Apple job's end only settles the hold its begin made, which passed this check)
+  if (free && deps.human && !(url.pathname === "/v1/apple" && request.headers.get("X-Studyboard-Apple") === "end")) {
     const hk = "human-" + dayOf(now);
     if ((await meter.used(hk)) < 1) {
       const tok = request.headers.get("X-Studyboard-Human") || "";
@@ -776,6 +778,9 @@ export async function handle(request, env, deps) {
     jobMeter = allMeters(starterMeter(st, bucket, slim, g => { if (g && g.spilled) spilled = true; }), [{ meter: deps.meter(dev), lim: starterDeviceLimits(sc), why: r => r === "used_up" || r === "today" ? "device" : r },
       { meter: deps.meter(STARTER_POOL_ID), lim: poolLimits(sc), why: r => r === "rate" ? "rate" : "pool" }]);
   }
+  // A job Apple's models answer on the student's device (01-ai-apple.js): everything above has checked who may run it; appleJob holds
+  // and charges what Claude would have cost, so every student has the same allowance on every device
+  if (url.pathname === "/v1/apple") return appleJob(body, { deps, tier, tool, task, plat, jobMeter, lim, starter: tier === "starter" });
   // Free AI (Starter and the free weeks): jobs that keep failing after the model did the work (it refused, or its answer couldn't be
   // read) cost the owner while giving nothing back, and a Starter one even returns the free use. FAIL_PAUSE of them in this clock hour
   // and the last pauses the student's AI until they age out (one to two hours). Outages on the AI's side cost nothing and don't count.
@@ -825,6 +830,46 @@ export async function handle(request, env, deps) {
   // the free weeks' month: tell the owner as it nears the ceiling
   if (free && (r.spent || r.status === 402)) { const p = poolAlert(deps, tier === "starter" ? sc : trialConfig(env), r.status === 402 && r.body && r.body.error === "pool", tier).catch(() => {}); if (deps.defer) deps.defer(p); }
   return json(r.body, r.status);
+}
+
+/* Apple's models (Private Cloud Compute, or the model on the device) answering a Studyboard AI job in the iPhone or Mac app
+   (src/js/01-ai-apple.js). They cost Studyboard nothing, but the job is charged to the student's own allowance (paid Pro's 7 days,
+   or the Starter AI ledger, its device and the shared ceiling) at what Claude Haiku would have cost for it, so a student gets the
+   same amount of AI on every device and what Apple covers is Studyboard's saving. Two calls, both after handle's checks:
+   - begin {phase, task, inTok, outCap}: refused as /v1/ai would refuse it (402 with the reason; the app then sends the job to
+     /v1/ai, which says why); otherwise holds the worst case (inTok in, outCap out) and answers {hold}.
+   - end {phase, hold, ok, inTok, outTok, engine}: settles the hold at what Claude would have cost (nothing when Apple's answer
+     wasn't used: the app then sends the job to /v1/ai, which charges it as usual). Only a hold this begin made can be settled,
+     and never above 4 times the hold (Meter.settle).
+   Free uses (a photo's notes, the week's plan, a lecture) aren't run this way: the Worker takes and gives those back itself.
+   What the app reports can only lower its own count, never anyone else's, and never what Studyboard pays (Apple's models are free). */
+export const APPLE_MAX_IN = 40000, APPLE_MAX_OUT = 16000;
+export const appleCost = (inTok, outTok) => micro(Math.max(0, inTok) * PRICE.in + Math.max(0, outTok) * PRICE.out);
+const APPLE_HOLD = /^[A-Za-z0-9_|-]{8,240}$/;
+async function appleJob(body, x) {
+  const { deps, tier, tool, task, plat, jobMeter, lim, starter } = x;
+  const n = (v, max) => Math.min(max, Math.max(0, Math.floor(Number(v) || 0)));
+  if (!body || !task) return json({ error: "bad" }, 400);
+  if (body.phase === "begin") {
+    if (starter && starterRunKind(tool, task)) return json({ on: true, tier, error: "apple_task" }, 403);
+    const inTok = n(body.inTok, APPLE_MAX_IN), outCap = n(body.outCap, APPLE_MAX_OUT);
+    if (!inTok || !outCap) return json({ error: "bad" }, 400);
+    const got = await jobMeter.reserve(appleCost(inTok, outCap), lim);
+    if (!got.ok) return json({ on: true, tier, error: got.reason }, got.reason === "rate" ? 429 : 402);
+    return json({ hold: got.id });
+  }
+  if (body.phase === "end") {
+    const hold = String(body.hold || "");
+    if (!APPLE_HOLD.test(hold)) return json({ error: "bad" }, 400);
+    const used = body.ok === true, saved = used ? appleCost(n(body.inTok, APPLE_MAX_IN), n(body.outTok, APPLE_MAX_OUT)) : 0;
+    await jobMeter.settle(hold, saved);
+    if (used) {
+      if (deps.totals) { const p = deps.totals(dayOf(deps.now ? deps.now() : Date.now())).apple(tier, plat, task, body.engine, saved).catch(() => {}); if (deps.defer) deps.defer(p); }
+      if (starter) starterNote(deps, "event", "apple:" + tool);
+    }
+    return json({ ok: true, ...(await jobMeter.status(lim)) });
+  }
+  return json({ error: "bad" }, 400);
 }
 
 // Reserve, run, settle: the same shape for the Cloudflare-only jobs
@@ -900,5 +945,20 @@ async function transcribe(request, cfg, deps, meter, lim) {
   }, "whisper");
   if (c.refused) return c.refused;
   if (!c.out || typeof c.out.text !== "string") return json({ error: "ai_failed", ...c.after }, 502);
-  return json({ text: c.out.text.trim(), ...c.after });
+  const segs = timedSegs(c.out.segments);
+  return json({ text: c.out.text.trim(), ...(segs.length ? { segs } : {}), ...c.after });
+}
+// Whisper's own timings, which it gives with every transcription at no extra cost: [[start seconds, text], ...], so the app can
+// play any sentence from its moment and match slides to the minute they were taught (a part's text is these texts joined by spaces)
+export function timedSegs(segments) {
+  const out = [];
+  if (!Array.isArray(segments)) return out;
+  let last = -1;
+  for (const s of segments.slice(0, 4000)) {
+    const t = Number(s && s.start), text = String((s && s.text) || "").replace(/\s+/g, " ").trim();
+    if (!text || !Number.isFinite(t) || t < 0 || t > 86400) continue;
+    const at = Math.max(last, Math.round(t * 10) / 10);
+    out.push([at, text.slice(0, 2000)]); last = at;
+  }
+  return out;
 }
