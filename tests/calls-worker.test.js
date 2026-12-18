@@ -248,5 +248,58 @@ const users = {["tok-" + ANN]: {id: ANN}, ["tok-" + BOB]: {id: BOB}, ["tok-" + C
   eq(C.checkPull({tracks: [{location: "remote", sessionId: "short", trackName: "mic-" + BOB}]}), null, "a malformed session id is refused before the database is asked");
   eq(C.checkClose({tracks: Array.from({length: 40}, (_, i) => ({mid: String(i)})), force: true}), null, "closing at most 25 tracks at once");
 
+  /* Calls never cost anything: the pause */
+  {
+    const NOW = Date.parse("2026-12-18T15:00:00Z"), GBb = 1e9, d = k => new Date(NOW - k * 86400000).toISOString().slice(0, 10);
+    const even = (gb, n = 31) => Array.from({length: n}, (_, k) => ({day: d(k), bytes: gb / n * GBb}));
+    eq(C.capConfig({}), {meterGb: 950, meterEndGb: 990, countGb: 850, countEndGb: 890, account: "", token: "", turn: false}, "the pause: 950 GB by Cloudflare's count, 850 by the apps' own, and calls going on end 40 GB later");
+    eq(C.capConfig({CALLS_CAP_GB: "2000", CALLS_CAP_COUNT_GB: "995", CALLS_CAP_END_GB: "100"}).meterEndGb, 1000, "... never set past the free 1,000 GB");
+    const w = C.windowDays([{day: d(0), bytes: 5}, {day: d(30), bytes: 7}, {day: d(31), bytes: 100}, {day: d(-1), bytes: 100}, {day: "junk", bytes: 1}, {day: d(0), bytes: 2}], NOW);
+    eq([...w.entries()].sort(), [[d(0), 7], [d(30), 7]].sort(), "only the last 31 days count (today and the 30 before), a day's rows added up");
+    eq(C.capDecision(even(900), NOW, 950, 990), {level: "none", until: null, gb: 900}, "under the line: calls are on");
+    const nw = C.capDecision(even(960), NOW, 950, 990);
+    ok(nw.level === "new" && nw.gb === 960 && nw.until && Date.parse(nw.until) > NOW, "past 950: no new calls, until a day to come");
+    // 960 GB spread evenly: back under 95% of 950 (902.5) once 2 days have rolled off (960 - 2 * 30.97 = 898)
+    eq(nw.until, "2026-12-20T00:00:00.000Z", "... the first day the last 31 days are back under the line, with room to spare");
+    eq(C.capDecision(even(995), NOW, 950, 990).level, "all", "past 990: calls going on end too");
+    eq(C.capDecision([{day: d(0), bytes: 980 * GBb}], NOW, 950, 990).until, new Date(Date.parse(d(-31) + "T00:00:00Z")).toISOString(), "all of it today: back when today rolls off, 31 days on");
+    ok(C.meterTrusted([], [{day: d(1), bytes: 2 * GBb}], NOW) && !C.meterTrusted([{day: d(1), bytes: 1 * GBb}], [{day: d(1), bytes: 40 * GBb}], NOW) && C.meterTrusted([{day: d(1), bytes: 30 * GBb}], [{day: d(1), bytes: 40 * GBb}], NOW),
+      "Cloudflare's count is trusted unless it sees far less than the apps counted");
+
+    // checkCap: the database's count, Cloudflare's, and the pause it sets
+    const cw = opts => { const W = {set: [], gql: []};
+      W.fetch = async (url, init) => { const u = String(url), body = JSON.parse(init.body), res = (status, j) => ({ok: status < 300, status, json: async () => j});
+        if (u === "https://db.example/rest/v1/rpc/call_usage_days") return res(200, opts.count || []);
+        if (u === "https://db.example/rest/v1/rpc/call_pause_set") { W.set.push(body); return res(200, true); }
+        if (u === C.GRAPHQL) { W.gql.push(body.query); assert.strictEqual(init.headers.Authorization, "Bearer an-token", "Cloudflare's count is read with the analytics token");
+          const ds = /(callsTurnUsageAdaptiveGroups|callsUsageAdaptiveGroups)/.exec(body.query)[1], r = opts[ds];
+          if (r === "error") return res(200, {data: null, errors: [{message: "unknown field"}]});
+          return res(200, {data: {viewer: {accounts: [{[ds]: (r || []).map(x => ({dimensions: {date: x.day}, sum: {egressBytes: x.bytes}}))}]}}, errors: null}); }
+        throw new Error("unexpected fetch " + u); };
+      return W; };
+    const env2 = Object.assign({}, ENV, {CF_ACCOUNT_ID: "acc1", CALLS_USAGE_TOKEN: "an-token"});
+    let W2 = cw({count: [{day: d(1), bytes: 500 * GBb}], callsUsageAdaptiveGroups: [{day: d(1), bytes: 960 * GBb}]});
+    let r2 = await C.checkCap(env2, {fetch: W2.fetch, now: () => NOW});
+    ok(r2.source === "meter" && r2.level === "new" && W2.set[0].p_level === "new" && /^meter/.test(W2.set[0].p_source) && W2.set[0].p_gb === 960, "Cloudflare's count past 950 GB: new calls are paused in the database");
+    ok(/accountTag: "acc1"/.test(W2.gql[0]) && /date_geq: "2026-11-18", date_leq: "2026-12-18"/.test(W2.gql[0]), "... reading the account's last 31 days");
+    W2 = cw({count: [{day: d(1), bytes: 860 * GBb}], callsUsageAdaptiveGroups: "error"});
+    r2 = await C.checkCap(env2, {fetch: W2.fetch, now: () => NOW});
+    ok(r2.source === "count" && r2.why === "meter_unreadable" && r2.level === "new" && W2.set[0].p_source === "count:meter_unreadable", "Cloudflare's count can't be read: the apps' own, paused from 850 GB");
+    W2 = cw({count: [{day: d(1), bytes: 860 * GBb}], callsUsageAdaptiveGroups: [{day: d(1), bytes: 10 * GBb}]});
+    r2 = await C.checkCap(env2, {fetch: W2.fetch, now: () => NOW});
+    ok(r2.source === "count" && r2.why === "meter_low" && r2.level === "new", "Cloudflare's count sees far less than the apps did: the apps' own is used");
+    W2 = cw({count: [{day: d(1), bytes: 100 * GBb}], callsUsageAdaptiveGroups: [{day: d(1), bytes: 400 * GBb}], callsTurnUsageAdaptiveGroups: [{day: d(1), bytes: 560 * GBb}]});
+    r2 = await C.checkCap(env2, {fetch: W2.fetch, now: () => NOW});
+    ok(r2.level === "new" && r2.gb === 960, "TURN's count is added to the SFU's (they share the free 1,000 GB)");
+    W2 = cw({count: [], callsUsageAdaptiveGroups: [{day: d(1), bytes: 10 * GBb}], callsTurnUsageAdaptiveGroups: "error"});
+    ok((await C.checkCap(env2, {fetch: W2.fetch, now: () => NOW})).source === "meter", "... and without TURN keys, TURN's count not being there doesn't matter");
+    W2 = cw({count: [], callsUsageAdaptiveGroups: [{day: d(1), bytes: 10 * GBb}], callsTurnUsageAdaptiveGroups: "error"});
+    ok((await C.checkCap(Object.assign({}, env2, {CALLS_TURN_KEY_ID: "k", CALLS_TURN_KEY_TOKEN: "t"}), {fetch: W2.fetch, now: () => NOW})).source === "count", "... but with TURN keys it does (the apps' own count instead)");
+    W2 = cw({count: [{day: d(2), bytes: 100 * GBb}]});
+    r2 = await C.checkCap(ENV, {fetch: W2.fetch, now: () => NOW});
+    ok(r2.source === "count" && r2.why === "no_meter" && r2.level === "none" && W2.set[0].p_level === "none" && W2.set[0].p_until === null && W2.gql.length === 0, "without the analytics token: the apps' own count, and calls stay on under the line");
+    eq(await C.checkCap({}, {fetch: W2.fetch}), null, "without the database it does nothing");
+  }
+
   console.log(`calls-worker.test: ${n} checks passed`);
 })().catch(e => { console.error(e); process.exit(1); });

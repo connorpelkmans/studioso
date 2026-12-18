@@ -377,6 +377,86 @@ set local role service_role;
 select public.sbc_ok(public.call_ask_input('99999999-0000-4000-8000-0000000000c9', 'dddddddd-0000-4000-8000-0000000000c4') ->> 'error' = 'blocked', '... and not for someone banned from the group');
 reset role;
 
+-- Calls never cost anything: what each person receives is counted, and the Worker can pause calls (a new group, "Pause Calls")
+reset role;
+create table public.sbc_num (k text primary key, v bigint);
+grant all on public.sbc_num to public;
+insert into public.study_groups (id, name, course, owner_id, invite_code) values ('77777777-0000-4000-8000-0000000000c7', 'Pause Calls', 'BIOL 201', 'aaaaaaaa-0000-4000-8000-0000000000c1', 'CALL-PAUSE');
+insert into public.group_members (group_id, user_id, role, display_name) values
+  ('77777777-0000-4000-8000-0000000000c7', 'aaaaaaaa-0000-4000-8000-0000000000c1', 'owner', 'Ann'), ('77777777-0000-4000-8000-0000000000c7', 'bbbbbbbb-0000-4000-8000-0000000000c2', 'member', 'Bob'),
+  ('77777777-0000-4000-8000-0000000000c7', 'cccccccc-0000-4000-8000-0000000000c3', 'member', 'Cat');
+insert into public.study_groups (id, name, course, owner_id, invite_code) values ('66666666-0000-4000-8000-0000000000c6', 'Quiet Group', 'BIOL 201', 'bbbbbbbb-0000-4000-8000-0000000000c2', 'CALL-QUIET');
+insert into public.group_members (group_id, user_id, role, display_name) values ('66666666-0000-4000-8000-0000000000c6', 'bbbbbbbb-0000-4000-8000-0000000000c2', 'owner', 'Bob');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+insert into public.sbc_ids values ('call5', (public.call_start('77777777-0000-4000-8000-0000000000c7') ->> 'id')::uuid);
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
+select public.sbc_ok(public.sbc_try('select public.call_join(''' || (select v from public.sbc_ids where k = 'call5') || ''')') = 'ok', 'Bob joins Ann''s call in Pause Calls');
+select public.sbc_ok(public.sbc_try('select * from public.call_usage') like 'err:42501%' and public.sbc_try('select * from public.call_pause') like 'err:42501%', 'members can''t read or change the calls'' usage or the pause');
+select public.sbc_ok(public.sbc_try('select public.call_pause_set(''none'', null, ''me'', 0)') like 'err:42501%' and public.sbc_try('select * from public.call_usage_days(31)') like 'err:42501%', '... and only the Worker sets the pause and reads the usage');
+reset role; set local role service_role;
+select public.call_attach_session((select v from public.sbc_ids where k = 'call5'), 'aaaaaaaa-0000-4000-8000-0000000000c1', 'sessAnn005');
+select public.call_attach_session((select v from public.sbc_ids where k = 'call5'), 'bbbbbbbb-0000-4000-8000-0000000000c2', 'sessBob005');
+insert into public.sbc_num values ('base', coalesce((select bytes from public.call_usage_days(31) where day = (now() at time zone 'UTC')::date), 0));
+reset role;
+update public.call_people set seen_at = now() - interval '30 seconds' where call_id = (select v from public.sbc_ids where k = 'call5') and user_id = 'aaaaaaaa-0000-4000-8000-0000000000c1';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.sbc_ok(public.call_ping((select v from public.sbc_ids where k = 'call5'), false, 50000), 'Ann pings, saying what she received');
+reset role;
+select public.sbc_ok((select sum(bytes) from public.call_usage where day = (now() at time zone 'UTC')::date) = (select v from public.sbc_num where k = 'base') + 50000, '... and exactly that is counted');
+update public.call_people set seen_at = now() - interval '10 seconds' where call_id = (select v from public.sbc_ids where k = 'call5') and user_id = 'aaaaaaaa-0000-4000-8000-0000000000c1';
+set local role authenticated;
+select public.sbc_ok(public.call_ping((select v from public.sbc_ids where k = 'call5'), false), 'a ping that can''t say what it received (a phone)');
+reset role;
+select public.sbc_ok((select sum(bytes) from public.call_usage where day = (now() at time zone 'UTC')::date) - (select v from public.sbc_num where k = 'base') - 50000 between 79000 and 82000, '... counts 64 kbit/s for the one voice she hears (10 s: 80 kB)');
+update public.sbc_num set v = (select sum(bytes) from public.call_usage where day = (now() at time zone 'UTC')::date) where k = 'base';
+update public.call_people set seen_at = now() - interval '10 seconds' where call_id = (select v from public.sbc_ids where k = 'call5') and user_id = 'aaaaaaaa-0000-4000-8000-0000000000c1';
+set local role authenticated;
+select public.call_ping((select v from public.sbc_ids where k = 'call5'), false, 999999999999);
+reset role;
+select public.sbc_ok((select sum(bytes) from public.call_usage where day = (now() at time zone 'UTC')::date) - (select v from public.sbc_num where k = 'base') between 158000 and 164000, 'an app can''t claim more than 128 kbit/s a voice');
+update public.sbc_num set v = (select sum(bytes) from public.call_usage where day = (now() at time zone 'UTC')::date) where k = 'base';
+update public.call_people set seen_at = now() - interval '1 hour' where call_id = (select v from public.sbc_ids where k = 'call5') and user_id = 'aaaaaaaa-0000-4000-8000-0000000000c1';
+set local role authenticated;
+select public.call_ping((select v from public.sbc_ids where k = 'call5'), false);
+reset role;
+select public.sbc_ok((select sum(bytes) from public.call_usage where day = (now() at time zone 'UTC')::date) - (select v from public.sbc_num where k = 'base') between 950000 and 970000, 'a ping after a long gap counts at most 2 minutes');
+set local role service_role;
+select public.sbc_ok((select bytes from public.call_usage_days(31) where day = (now() at time zone 'UTC')::date) = (select sum(bytes) from public.call_usage where day = (now() at time zone 'UTC')::date), 'the Worker reads each day''s total');
+
+-- Paused for new calls: nobody starts one or joins, but the call already going carries on
+select public.sbc_ok(public.call_pause_set('new', now() + interval '3 days', 'meter', 950.5), 'the Worker pauses new calls');
+reset role; set local role authenticated;
+select set_config('request.jwt.claim.sub', 'cccccccc-0000-4000-8000-0000000000c3', true);
+select public.sbc_ok(public.sbc_try('select public.call_join(''' || (select v from public.sbc_ids where k = 'call5') || ''')') like '%SB_CALL_PAUSED: Calls are paused for now%They''re back on%', 'Cat can''t join while calls are paused, and is told when they''re back');
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
+select public.sbc_ok(public.sbc_try('select public.call_start(''66666666-0000-4000-8000-0000000000c6'')') like '%SB_CALL_PAUSED%', '... and nobody starts a new call');
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.sbc_ok(public.call_ping((select v from public.sbc_ids where k = 'call5'), false), 'Ann''s call carries on (nobody is cut off)');
+select public.sbc_ok(public.sbc_try('select public.call_join(''' || (select v from public.sbc_ids where k = 'call5') || ''')') = 'ok', '... and she can still reconnect to it');
+select public.sbc_ok(public.call_group_info('77777777-0000-4000-8000-0000000000c7') ->> 'paused' = 'new' and (public.call_group_info('77777777-0000-4000-8000-0000000000c7') ->> 'paused_until') is not null, 'the group page knows calls are paused, and until when');
+-- once "until" has passed it's over by itself
+reset role; update public.call_pause set until = now() - interval '1 minute'; set local role authenticated;
+select set_config('request.jwt.claim.sub', 'cccccccc-0000-4000-8000-0000000000c3', true);
+select public.sbc_ok(public.sbc_try('select public.call_join(''' || (select v from public.sbc_ids where k = 'call5') || ''')') = 'ok', 'when the pause runs out, Cat joins');
+-- Paused all the way: calls going on end at the next ping
+reset role; set local role service_role;
+select public.call_pause_set('all', now() + interval '2 days', 'count', 890);
+reset role; set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.sbc_ok(not public.call_ping((select v from public.sbc_ids where k = 'call5'), false, 1000), 'paused all the way: the next ping ends the call');
+reset role;
+select public.sbc_ok((select status from public.group_calls where id = (select v from public.sbc_ids where k = 'call5')) = 'ended'
+  and not exists (select 1 from public.call_people where call_id = (select v from public.sbc_ids where k = 'call5') and here), '... with everyone out of it');
+set local role authenticated;
+select public.sbc_ok(public.sbc_try('select public.call_start(''77777777-0000-4000-8000-0000000000c7'')') like '%SB_CALL_PAUSED%', '... and no new one starts');
+reset role; set local role service_role;
+select public.sbc_ok(public.call_pause_set('none', null, 'meter', 12) and not public.call_pause_set('maybe', null, 'x', 0), 'the Worker turns calls back on (and only sets a pause it knows)');
+reset role; set local role authenticated;
+select public.sbc_ok(public.sbc_try('select public.call_start(''77777777-0000-4000-8000-0000000000c7'')') = 'ok', 'calls start again');
+reset role;
+
 -- Signed out: nothing
 reset role;
 set local role anon;
