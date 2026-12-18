@@ -453,6 +453,7 @@ function fake(o){
     ok(true, "each pulls the other's mic from the SFU (pull, then renegotiate)");
     await hears(A, "bbbbbbbb-0000-4000-8000-00000000c002"); await hears(B, "aaaaaaaa-0000-4000-8000-00000000c001");
     ok(true, "real audio arrives both ways: Connor hears Maya and Maya hears Connor (their levels light up the speaking ring)");
+    ok(await A.evaluate(() => window.__sbCallGate === true) && await B.evaluate(() => window.__sbCallGate === true), "both computers send through the quiet gate (nothing sent while it's quiet), and are still heard");
     const audioEls = await A.evaluate(() => [...document.querySelectorAll("#vcallAudio audio")].map(a => a.srcObject && a.srcObject.getAudioTracks()[0].readyState));
     ok(audioEls.length === 1 && audioEls[0] === "live", "Connor's page plays one live audio track (Maya's)");
     await until(A, () => document.querySelectorAll("#callSec .vcall-people.big .vcall-person").length === 2);

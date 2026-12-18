@@ -135,7 +135,107 @@ const CALLS = (() => {
     const mine = new Map((st.mine || []).map(a => [a.q, a]));
     return st.questions.map((q, i) => Object.assign({i}, q)).filter(q => { const a = mine.get(q.i); return !a || a.correct === false; });
   }
-  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting, driver, liveDue, heard, pickList, quizPool, quizBuild, quizMissed};
+  /* Quiet calls: while you're quiet, your mic sends (almost) nothing, and no word is cut off.
+     Opus codes your mic every 20 ms as always; the app picks which of those frames go out (an RTCRtpScriptTransform on your mic's
+     sender). A voice detector in the audio thread (an AudioWorklet) looks at each 10 ms of your mic, after the browser's noise
+     suppression, against the quietest your room has been in the last 2 s: 9 dB over that, or louder than -45 dBFS, is a voice. So a
+     soft "s", a whisper or a word fading out all count (Opus's own silence detection, DTX, cut up to 140 ms off quiet starts in tests,
+     which is why it isn't used). Frames go out while there was a voice in the last 0.6 s, so a pause between words never stops them,
+     and the 2 frames before a voice starts go out with it, so the listener's decoder has settled by its first sound. In a long quiet,
+     one frame every 0.5 s keeps the connection warm. And it fails open, never shut: when the detector hasn't been heard from for 1 s
+     (it stopped, or the page's audio was suspended), every frame goes out. Tested end to end in tests/calls-dtx.e2e.js. */
+  const QUIET = {hang: 600, pre: 2, beat: 500, stale: 1000, warm: 1500, margin: 9, loud: -45, least: -80, floorMs: 2000};
+  // The voice detector: each 10 ms loudness (dBFS) in, voice (true) or not out. For its first 'warm' ms it learns the room (voice).
+  function voice(opts){
+    const o = Object.assign({}, QUIET, opts), n = Math.round(o.floorMs / 100), mins = [];
+    let cur = Infinity, k = 0, t = 0;
+    return db => {
+      t += 10;
+      // the room: the quietest 10 ms in each 100 ms, over the last floorMs
+      cur = Math.min(cur, db);
+      if (++k === 10) { mins.push(cur); if (mins.length > n) mins.shift(); cur = Infinity; k = 0; }
+      const floor = Math.min(cur, ...mins);
+      return t <= o.warm || db > o.loud || (db > o.least && db > floor + o.margin);
+    };
+  }
+  // The gate: what the detector said (hear) and each frame Opus made (frame), to the frames to send now, in order
+  function gate(opts){
+    const o = Object.assign({}, QUIET, opts), held = [];
+    let said = -Infinity, heard = -Infinity, beat = -Infinity, start = null;
+    return {
+      hear(now, v){ heard = now; if (v) said = now; },
+      frame(now, f){
+        if (start == null) start = now;
+        if (now - start < o.warm || now - heard > o.stale || now - said < o.hang) { const out = held.splice(0, held.length); out.push(f); beat = now; return out; }
+        held.push(f); if (held.length > o.pre) held.shift();
+        if (now - beat >= o.beat) { beat = now; held.length = 0; return [f]; }
+        return [];
+      }
+    };
+  }
+  // In the AudioWorklet (with QUIET and voice() put before it): your mic's loudness every 10 ms, to the gate's worker as 1 (voice) or
+  // 0 (none: sent every 100 ms, so the worker knows the detector is still going)
+  function voiceProc(){
+    registerProcessor("sb-voice", class extends AudioWorkletProcessor {
+      constructor(o){ super(); this.n = Math.round(sampleRate / 100); this.s = 0; this.k = 0; this.b = 0; this.sent = -99; this.v = voice(o.processorOptions); this.out = null;
+        this.port.onmessage = e => { if (e.data && e.data.port) this.out = e.data.port; }; }
+      process(ins){
+        const ch = ins[0] && ins[0][0]; if (!ch) return true;
+        for (let i = 0; i < ch.length; i++) {
+          this.s += ch[i] * ch[i];
+          if (++this.k < this.n) continue;
+          const v = this.v(10 * Math.log10(this.s / this.n + 1e-13)); this.s = 0; this.k = 0; this.b++;
+          if (this.out && (v || this.b - this.sent >= 10)) { this.sent = this.b; this.out.postMessage(v ? 1 : 0); }
+        }
+        return true;
+      }
+    });
+  }
+  // In the gate's worker (with QUIET and gate() put before it): each frame of your mic, sent or held back. A mistake sends the frame.
+  function gateProc(){
+    self.onrtctransform = e => {
+      const t = e.transformer, o = t.options || {}, g = gate(o.quiet);
+      if (o.port) o.port.onmessage = m => g.hear(performance.now(), m.data === 1);
+      t.readable.pipeThrough(new TransformStream({transform(f, c){
+        let out; try { out = g.frame(performance.now(), f); } catch(err) { out = [f]; }
+        for (const x of out) c.enqueue(x);
+      }})).pipeTo(t.writable).catch(() => {});
+    };
+  }
+  // Get the gate ready for your mic (the browser's call; the phones' native calls send every frame): the detector running, the worker
+  // loaded. Then attach(sender) puts it on your mic's sender, straight after the sender is made (Chrome ignores a transform put on an
+  // audio sender later than that), and returns what takes it off again. Null where this browser can't: every frame goes out, as before.
+  const LIVE_GATES = new Set();
+  async function quietGate(stream, ctx, opts){
+    if (!stream || !ctx || !ctx.audioWorklet || typeof RTCRtpScriptTransform === "undefined" || typeof AudioWorkletNode === "undefined") return null;
+    const q = Object.assign({}, QUIET, opts);
+    const head = `const QUIET = ${JSON.stringify(q)};\nconst voice = ${voice};\nconst gate = ${gate};\n`;
+    const urls = [voiceProc, gateProc].map(f => URL.createObjectURL(new Blob([head + `(${f})();\n`], {type: "text/javascript"})));
+    // the gate holds on to its parts while it's on (else the browser may collect them, and the gate would fail open)
+    const parts = {}; LIVE_GATES.add(parts);
+    const off = () => {
+      LIVE_GATES.delete(parts);
+      try { if (parts.sender) parts.sender.transform = null; } catch(e) {}
+      try { parts.src && parts.src.disconnect(); } catch(e) {} try { parts.node && parts.node.port.close(); } catch(e) {} try { parts.worker && parts.worker.terminate(); } catch(e) {}
+    };
+    try {
+      await ctx.audioWorklet.addModule(urls[0]);
+      parts.node = new AudioWorkletNode(ctx, "sb-voice", {numberOfInputs: 1, numberOfOutputs: 0, processorOptions: q});
+      parts.src = ctx.createMediaStreamSource(stream); parts.src.connect(parts.node);
+      parts.worker = new Worker(urls[1]);
+      parts.ch = new MessageChannel();
+      parts.node.port.postMessage({port: parts.ch.port1}, [parts.ch.port1]);
+    } catch(e) { off(); return null; }
+    finally { setTimeout(() => urls.forEach(u => URL.revokeObjectURL(u)), 30000); }
+    return {
+      attach(sender){
+        try { sender.transform = new RTCRtpScriptTransform(parts.worker, {port: parts.ch.port2, quiet: q}, [parts.ch.port2]); parts.sender = sender; return off; }
+        catch(e) { off(); return null; }
+      },
+      off
+    };
+  }
+  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting, driver, liveDue, heard, pickList, quizPool, quizBuild, quizMissed, QUIET, voice, gate, quietGate};
 })();
 /*CALLS-END*/
 
@@ -293,7 +393,7 @@ const CALLS = (() => {
 
   /* ---------- Audio: the peer (the browser's, or the phone's native one) and the SFU ---------- */
   function browserPeer(){
-    let pc = null, stream = null, track = null, tx = null, ctx = null, an = null, buf = null, shut = false;
+    let pc = null, stream = null, track = null, tx = null, ctx = null, an = null, buf = null, shut = false, gateOff = null;
     const audios = new Map(), handlers = [];
     const box = () => { let b = $("#vcallAudio"); if (!b) { b = document.createElement("div"); b.id = "vcallAudio"; b.hidden = true; document.body.appendChild(b); } return b; };
     return {
@@ -314,10 +414,19 @@ const CALLS = (() => {
           a.el.srcObject = new MediaStream([e.track]); const p = a.el.play(); if (p && p.catch) p.catch(() => {});
         };
         pc.onconnectionstatechange = () => handlers.forEach(f => f({type: "state", state: pc.connectionState}));
-        try { ctx = new (window.AudioContext || window.webkitAudioContext)(); an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an); buf = new Float32Array(an.fftSize); } catch(e) { an = null; }
+        try { ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === "suspended" && ctx.resume) ctx.resume().catch(() => {}); an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an); buf = new Float32Array(an.fftSize); } catch(e) { an = null; }
         return true;
       },
-      async addMic(){ tx = pc.addTransceiver(track, {direction: "sendonly"}); return true; },
+      async addMic(){
+        // quiet calls: while you're quiet, (almost) nothing is sent (CALLS.quietGate). Where it can't run, every frame goes out.
+        let g = null;
+        if (ctx) { try { g = await CALLS.quietGate(stream, ctx, window.__SB_TEST && window.__sbQuiet); } catch(e) { g = null; } }
+        if (shut || !pc) { if (g) g.off(); return false; }
+        tx = pc.addTransceiver(track, {direction: "sendonly"});
+        gateOff = g ? g.attach(tx.sender) : null;
+        if (window.__SB_TEST) window.__sbCallGate = !!gateOff;
+        return true;
+      },
       createOffer: async () => { const d = await pc.createOffer(); return {type: d.type, sdp: d.sdp}; },
       createAnswer: async () => { const d = await pc.createAnswer(); return {type: d.type, sdp: d.sdp}; },
       setLocal: async d => { await pc.setLocalDescription(d); return true; },
@@ -335,7 +444,7 @@ const CALLS = (() => {
       dropMid: async mid => { const a = audios.get(mid); if (a) { try { a.el.srcObject = null; a.el.remove(); } catch(e) {} audios.delete(mid); } return true; },
       notes: async () => false,   // the browser records the notes itself (Recorder below)
       status: async () => true,
-      async close(){ shut = true; try { pc && pc.close(); } catch(e) {} try { stream && stream.getTracks().forEach(t => t.stop()); } catch(e) {} try { ctx && ctx.close(); } catch(e) {} audios.forEach(a => { try { a.el.remove(); } catch(e) {} }); audios.clear(); pc = null; return true; }
+      async close(){ shut = true; try { gateOff && gateOff(); } catch(e) {} gateOff = null; try { pc && pc.close(); } catch(e) {} try { stream && stream.getTracks().forEach(t => t.stop()); } catch(e) {} try { ctx && ctx.close(); } catch(e) {} audios.forEach(a => { try { a.el.remove(); } catch(e) {} }); audios.clear(); pc = null; return true; }
     };
   }
   // the plugin's events reach whichever call is going on (one listener for the app's life: each call would add another)

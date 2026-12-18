@@ -78,4 +78,42 @@ eq(qq.map(q => q.id).sort(), ["q1", "q2"], "a quiz gives its one-answer question
 ok(qq.every(q => q.options[q.correct] === q.answer) && qq.find(q => q.id === "q2").options.join() === "True,False", "the right answer follows its place when the answers are shuffled; True stays before False");
 eq(CALLS.quizMissed({phase: "done", questions: [{stem: "a"}, {stem: "b"}, {stem: "c"}], mine: [{q: 0, correct: true}, {q: 1, correct: false}]}).map(q => q.i), [1, 2], "missed: the ones you got wrong or didn't answer");
 eq(CALLS.quizMissed({phase: "reveal", questions: [{stem: "a"}], mine: []}), [], "... only once the quiz is over");
+/* quiet calls: the voice detector and the gate */
+{
+  const Q = CALLS.QUIET, run = (v, dbs) => dbs.map(v);
+  const warm = Math.round(Q.warm / 10);
+  ok(run(CALLS.voice(), Array(warm).fill(-120)).every(Boolean), "voice: everything counts as voice for the first moments, before it knows the room");
+  const v = CALLS.voice(); run(v, Array(400).fill(-60));
+  ok(!v(-60) && !v(-55) && v(-60 + Q.margin + 1), "voice: a sound counts once it's clearly above the room's noise (not the noise itself, not a bit above it)");
+  const loud = CALLS.voice(); run(loud, Array(400).fill(-40));
+  ok(loud(Q.loud + 1), "voice: anything loud counts even in a noisy room");
+  const dead = CALLS.voice(); run(dead, Array(400).fill(-140));
+  ok(!dead(-90), "voice: in digital silence, a whisper of noise far below anything audible doesn't count");
+  const adapt = CALLS.voice(); run(adapt, Array(400).fill(-70)); run(adapt, Array(Q.floorMs / 10 + 200).fill(-50));
+  ok(!adapt(-50), "voice: when the room gets louder (a fan turns on), its new noise stops counting as voice after a couple of seconds");
+}
+{
+  const Q = CALLS.QUIET, g = CALLS.gate(), f = t => "f" + t, sent = [];
+  const tick = (t, v) => { if (v != null) g.hear(t, v); const o = g.frame(t, f(t)); sent.push(...o); return o; };
+  for (let t = 0; t < Q.warm; t += 20) tick(t, false);
+  eq(sent.length, Q.warm / 20, "gate: every frame goes out while the call warms up");
+  sent.length = 0; let t = Q.warm;
+  for (; t < Q.warm + 3000; t += 20) tick(t, false);
+  const quietPps = sent.length / 3;
+  ok(quietPps >= 1.5 && quietPps <= 2.5, `gate: while it's quiet, one frame every ${Q.beat} ms keeps the line alive (${quietPps.toFixed(1)} a second)`);
+  sent.length = 0;
+  tick(t, false); tick(t += 20, false); g.hear(t += 20, true); const o = g.frame(t, f(t));
+  eq(o, [f(t - 40), f(t - 20), f(t)].slice(-(Q.pre + 1)), `gate: when someone starts talking, the ${Q.pre} frames just before go out first, in order, so the start of the word isn't lost`);
+  sent.length = 0;
+  for (let k = 0; k < 10; k++) tick(t += 20, k === 0 ? true : false);
+  eq(sent.length, 10, "gate: it keeps sending while the voice goes on and just after");
+  sent.length = 0; g.hear(t, true); const said = t;
+  for (; t < said + Q.hang - 20; ) tick(t += 20, false);
+  ok(sent.length === Math.floor((Q.hang - 20) / 20), `gate: it keeps sending for ${Q.hang} ms after the last voice, so word endings aren't cut`);
+  sent.length = 0; for (let k = 0; k < 10; k++) tick(t += 20, false);
+  ok(sent.length <= 1, "gate: ... then stops");
+  const lastHeard = t; for (; t < lastHeard + Q.stale; ) tick(t += 20);
+  sent.length = 0; for (let k = 0; k < 100; k++) tick(t += 20);
+  eq(sent.length, 100 + Q.pre, "gate: if the voice detector goes quiet (stopped, stalled), within a second every frame goes out again: it fails open, never shut");
+}
 console.log(`calls: ${n} checks passed`);
