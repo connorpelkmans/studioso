@@ -574,12 +574,14 @@ SCENES.winter = function (W, H, dk, rnd) {
   var roof = poly([[cx - 54 * s, cy - 34 * s], [cx, cy - 72 * s], [cx + 54 * s, cy - 34 * s], [cx + 50 * s, cy - 30 * s], [cx - 50 * s, cy - 30 * s]]) + ell(cx + 23.5 * s, cy - 76 * s, 8 * s, 3.5 * s);
   var under = poly([[cx - 48 * s, cy - 31 * s], [cx + 48 * s, cy - 31 * s], [cx + 44 * s, cy - 27 * s], [cx - 44 * s, cy - 27 * s]]) + rrect(cx - 8 * s, cy - 24 * s, 16 * s, 24 * s, 2);
   var fence = '', rails = '', rl = [];
-  for (var fx = cx + 60 * s; fx < W + 20; fx += 26 * s) { var fy = b2_y(b2b, w2, fx) + 22 * s; fence += rrect(fx - 2.5 * s, fy - 22 * s, 5 * s, 24 * s, 2); }
-  for (fx = cx + 58 * s; fx < W + 30; fx += 13 * s) rl.push([fx, b2_y(b2b, w2, fx) + 8 * s]);
-  fence += b2_band(rl, ph ? 2.4 : 2.8) + b2_circA(rl[0][0], rl[0][1], (ph ? 2.4 : 2.8) / 2);
+  var fcap = '', rl2 = [];
+  for (var fx = cx + 60 * s; fx < W + 20; fx += 26 * s) { var fy = b2_y(b2b, w2, fx) + 22 * s; fence += rrect(fx - 2.5 * s, fy - 22 * s, 5 * s, 24 * s, 2); fcap += b2_ellA(fx, fy - 22.6 * s, 3.6 * s, 2.3 * s); }
+  for (fx = cx + 58 * s; fx < W + 30; fx += 13 * s) { rl.push([fx, b2_y(b2b, w2, fx) + 8 * s]); rl2.push([fx, b2_y(b2b, w2, fx) + 17 * s]); }
+  // a top and a lower rail, like a real post-and-rail fence
+  fence += b2_band(rl, ph ? 2.4 : 2.8) + b2_circA(rl[0][0], rl[0][1], (ph ? 2.4 : 2.8) / 2) + b2_band(rl2, ph ? 2.2 : 2.5) + b2_circA(rl2[0][0], rl2[0][1], (ph ? 2.2 : 2.5) / 2);
   add(mid, 'f', pt, dk ? '#1A2848' : '#4E7288'); add(mid, 'g', psn, dk ? '#8697C2' : '#FBFDFF');
   
-  add(near, 'd', roof, dk ? '#B6C2DE' : '#FBFDFF');
+  add(near, 'd', roof + fcap, dk ? '#B6C2DE' : '#FBFDFF');
   var snx = ph ? W * 0.27 : pdx + W * 0.2, sny = pdy + (ph ? 34 : 44), ss = ph ? 2.2 : 2.6;
   var SM = b2_snowman(near, snx, sny, ss, dk, !!ANIM);
   if (ANIM) ANIM.snowman = {x: snx, y: sny, ss: ss, c: SM.coal, red: SM.red, hi: SM.hi, twig: SM.twig, win: [[cx - 32 * s, cy - 24 * s, 16 * s, 13 * s], [cx + 16 * s, cy - 24 * s, 16 * s, 13 * s]]};
@@ -594,9 +596,12 @@ SCENES.winter = function (W, H, dk, rnd) {
   var w3 = [[12, 180, 1.0], [6, 60, 2.5]], b3 = H - H * (ph ? 0.1 : 0.12);
   add(near, 'a', below(b2_ridge(W, b3, w3, 10), H + 10), dk ? '#566A9E' : '#FCFDFF');
   
-  var big = ph ? [[-8, H - 50, 250], [W + 6, H - 40, 210]] : [[18, H - 30, 330], [W - 26, H - 10, 420], [W - 110, H - 30, 250]], bp = '', bs = '';
-  big.forEach(function (b) { var p = b2_pine(b[0], b[1], b[2], b[2] * 0.48, 5); bp += p.d; bs += p.snow; });
+  var big = ph ? [[-8, H - 50, 250], [W + 6, H - 40, 210]] : [[18, H - 30, 330], [W - 26, H - 10, 420], [W - 110, H - 30, 250]], bp = '', bs = '', bp2 = '', bs2 = '';
+  // the smaller pine stands in front of the big one beside it: it gets its own fill and snow slots after the big one's,
+  // so the big pine's snow bands no longer run across the front pine's branches
+  big.forEach(function (b, i) { var p = b2_pine(b[0], b[1], b[2], b[2] * 0.48, 5); if (i === 2) { bp2 += p.d; bs2 += p.snow; } else { bp += p.d; bs += p.snow; } });
   add(near, 'g', bp, dk ? '#14203C' : '#3E6275'); add(near, 'h', bs, dk ? '#7E90BC' : '#FBFDFF');
+  if (bp2) { near.A = E(); near.B = E(); add(near, 'A', bp2, dk ? '#14203C' : '#3E6275'); add(near, 'B', bs2, dk ? '#7E90BC' : '#FBFDFF'); }
   if (ANIM) { ANIM.flakes = []; ANIM.dots = []; ANIM.soft = []; ANIM.dk = dk; stk(near, 't', '', dk ? 'rgba(235,242,255,0.85)' : 'rgba(110,150,210,0.7)', dk ? 1.1 : 1.6); }
   if (dk) {
     spread(0, 0, W, H, 24, 24, rnd, 1).forEach(function (c) { if (c.q < 0.6) { if (ANIM) ANIM.dots.push({x: c.x, y: c.y, r: 0.8 + c.r * 1.5}); else add(mid, 'h', circ(c.x, c.y, 0.8 + c.r * 1.5), 'rgba(240,245,255,0.85)'); } });
