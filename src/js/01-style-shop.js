@@ -57,7 +57,7 @@ const SKINS = [
     dark: ["#181114", "rgba(240,139,176,.08)", "#22181C", "#F4E8EC", "#B89AA5", "#3A2A30", "#2E1D24", "#1D1418", "#F08BB0", "#F3A2C0", "#2A0F1A", "#8F546A", "#3A1E2A", "#E9D3DC", "#8C7713"]},
   {id: "lavender", name: "Lavender", tier: "free", group: "plain", desc: "Gentle purple.", plain: true,
     light: ["#F6F4FB", "rgba(116,87,201,.10)", "#FFFFFF", "#251F36", "#6B6485", "#E3DEF0", "#EDE9F7", "#FAFAFD", "#7457C9", "#9781D6", "#FFFFFF", "#413369", "#5B479E", "#D1CBE4", "#FFF3A3"],
-    dark: ["#13111A", "rgba(179,157,255,.08)", "#1C1926", "#EDEAF7", "#A9A2C2", "#2E2A3E", "#231F31", "#181520", "#B39DFF", "#C2B1FF", "#1A1033", "#6B5E98", "#2A2342", "#C3C1CA", "#5C5214"]},
+    dark: ["#13111A", "rgba(179,157,255,.08)", "#1C1926", "#EDEAF7", "#A9A2C2", "#2E2A3E", "#231F31", "#181520", "#B39DFF", "#C2B1FF", "#1A1033", "#6B5E98", "#2A2342", "#DAD4F0", "#8C7713"]},
   {id: "sky", name: "Sky", tier: "free", group: "plain", desc: "Clear light blue.", plain: true,
     light: ["#F2F7FB", "rgba(47,125,196,.10)", "#FFFFFF", "#152433", "#5B6E80", "#DAE6F0", "#E4EEF7", "#F8FBFD", "#2F7DC4", "#639ED3", "#FFFFFF", "#1E4366", "#2F6596", "#C5D4E2", "#FFF3A3"],
     dark: ["#0F141A", "rgba(125,187,242,.08)", "#161E27", "#E6EEF5", "#97A8B8", "#26323F", "#1A2530", "#121920", "#7DBBF2", "#97C9F5", "#0A1F33", "#4C7091", "#1C2A38", "#BFC3C7", "#5C5214"]},
