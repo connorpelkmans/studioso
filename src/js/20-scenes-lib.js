@@ -2721,8 +2721,9 @@ SCENES.reading = function (W, H, dk, rnd) {
   // the window: depth along the inner frame, glass glints, a few houses on the far hill
   var X = w.x, Y = w.y, ww = w.w, wh = w.h, hz = Y + wh * 0.66;
   add(refl, 'i', rect(X, Y, ww, fr0 * 0.7) + rect(X, Y, fr0 * 0.55, wh), dk ? 'rgba(0,0,0,0.28)' : 'rgba(90,60,40,0.14)');
-  if (!ph) { var hs = '', hw2 = ''; [[0.16, 1], [0.34, 0.8], [0.7, 0.9], [0.86, 1.1]].forEach(function (q, i) { var hx = X + ww * q[0], hy = hz + wh * 0.05 + (i % 2) * 4, s2 = ww * 0.045 * q[1]; hs += rect(hx - s2, hy - s2 * 1.1, s2 * 2, s2 * 1.1) + poly([[hx - s2 * 1.25, hy - s2 * 1.05], [hx, hy - s2 * 2.1], [hx + s2 * 1.25, hy - s2 * 1.05]]); hw2 += rect(hx - s2 * 0.55, hy - s2 * 0.75, s2 * 0.4, s2 * 0.38) + rect(hx + s2 * 0.15, hy - s2 * 0.75, s2 * 0.4, s2 * 0.38); });
-    add(refl, 'j', hs, dk ? '#2A2C48' : '#D8C6AE'); add(refl, 'k', hw2, dk ? '#F6C870' : '#8A7468'); }
+  // the houses get roofs of their own colour and a chimney (at night they were flat blobs with two lit windows, like eyes)
+  if (!ph) { var hs = '', hr = '', hw2 = ''; [[0.16, 1], [0.34, 0.8], [0.7, 0.9], [0.86, 1.1]].forEach(function (q, i) { var hx = X + ww * q[0], hy = hz + wh * 0.05 + (i % 2) * 4, s2 = ww * 0.045 * q[1]; hs += rect(hx - s2, hy - s2 * 1.1, s2 * 2, s2 * 1.1); hr += poly([[hx - s2 * 1.25, hy - s2 * 1.05], [hx, hy - s2 * 2.1], [hx + s2 * 1.25, hy - s2 * 1.05]]) + rect(hx + s2 * 0.45, hy - s2 * 1.95, s2 * 0.3, s2 * 0.6); hw2 += rect(hx - s2 * 0.55, hy - s2 * 0.75, s2 * 0.4, s2 * 0.38) + rect(hx + s2 * 0.15, hy - s2 * 0.75, s2 * 0.4, s2 * 0.38); });
+    add(refl, 'j', hs, dk ? '#3A3858' : '#E2D2BC'); add(refl, 'n', hr, dk ? '#22223A' : '#B98A7A'); add(refl, 'k', hw2, dk ? '#F6C870' : '#8A7468'); }
   add(refl, 'l', b2_polyA([[X + ww * 0.08, Y + wh * 0.42], [X + ww * 0.2, Y + wh * 0.04], [X + ww * 0.27, Y + wh * 0.04], [X + ww * 0.15, Y + wh * 0.42]]) + b2_polyA([[X + ww * 0.62, Y + wh * 0.42], [X + ww * 0.72, Y + wh * 0.06], [X + ww * 0.75, Y + wh * 0.06], [X + ww * 0.65, Y + wh * 0.42]]), dk ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.28)');
   // floor grain
   var grain = ''; spread(0, fy + 10, W, H - fy - 10, 70, 26, rnd, 1).forEach(function (p) { if (p.q < 0.6) grain += rrect(p.x, p.y, 18 + p.r * 40, 1.3, 0.6); });
@@ -2747,13 +2748,14 @@ SCENES.reading = function (W, H, dk, rnd) {
   // window seat: panelled base with drawers, an upholstered cushion with piping, two pillows and a folded throw
   var sl = R.sill, seatTop = sl.y + (ph ? 26 : 44), sx0 = sl.x, sw0 = sl.w, ch = ph ? 13 : 18, det = '';
   var base = rect(sx0, seatTop, sw0, fy + 6 - seatTop) + rect(sx0 - 3, fy - 2, sw0 + 6, 8);
-  var drw = '', knob = ''; for (var d = 0; d < 3; d++) { var dx = sx0 + sw0 * (0.05 + d * 0.32), dw = sw0 * 0.26, dy = seatTop + (ph ? 9 : 14), dh = fy - seatTop - (ph ? 18 : 28); drw += rrect(dx, dy, dw, dh, 3); knob += circ(dx + dw / 2, dy + dh * 0.3, ph ? 2.2 : 3.2); det += 'M' + PT(dx + 4, dy + dh - 3) + ' L' + PT(dx + dw - 4, dy + dh - 3) + ' '; }
+  var bl0 = sx0 + sw0 * 0.68, bl1 = sx0 + sw0 * 0.9; // the folded throw's span (no knob or piping is drawn over it)
+  var drw = '', knob = ''; for (var d = 0; d < 3; d++) { var dx = sx0 + sw0 * (0.05 + d * 0.32), dw = sw0 * 0.26, dy = seatTop + (ph ? 9 : 14), dh = fy - seatTop - (ph ? 18 : 28); drw += rrect(dx, dy, dw, dh, 3); if (dx + dw / 2 < bl0 - 6 || dx + dw / 2 > bl1 + 8) knob += circ(dx + dw / 2, dy + dh * 0.3, ph ? 2.2 : 3.2); det += 'M' + PT(dx + 4, dy + dh - 3) + ' L' + PT(dx + dw - 4, dy + dh - 3) + ' '; }
   var cTop = b2_polyA([[sx0 - 6, seatTop - ch * 0.45], [sx0 - 2, seatTop - ch], [sx0 + sw0 + 2, seatTop - ch], [sx0 + sw0 + 6, seatTop - ch * 0.45]]);
   var cFront = rrect(sx0 - 6, seatTop - ch * 0.5, sw0 + 12, ch * 0.9, ch * 0.4);
-  det += 'M' + PT(sx0 - 4, seatTop - ch * 0.48) + ' L' + PT(sx0 + sw0 + 4, seatTop - ch * 0.48) + ' ';
+  det += 'M' + PT(sx0 - 4, seatTop - ch * 0.48) + ' L' + PT(bl0 - 4, seatTop - ch * 0.48) + ' M' + PT(bl1 + 6, seatTop - ch * 0.48) + ' L' + PT(sx0 + sw0 + 4, seatTop - ch * 0.48) + ' ';
   var pr = ph ? 18 : 30, P1 = rd_pillow(sx0 + sw0 * 0.15, seatTop - ch - pr * 0.62, pr, -10), P2 = rd_pillow(sx0 + sw0 * 0.33, seatTop - ch - pr * 0.5, pr * 0.8, 8);
   det += P1.seam + P2.seam;
-  var bl0 = sx0 + sw0 * 0.68, bl1 = sx0 + sw0 * 0.9, blTop = seatTop - ch * 1.1, blBot = fy - (ph ? 16 : 26);
+  var blTop = seatTop - ch * 1.1, blBot = fy - (ph ? 16 : 26);
   var throwD = b2_polyA([[bl0 - 4, blTop + 2], [bl1 + 6, blTop], [bl1 + 4, seatTop + ch * 0.2], [bl1, blBot], [bl0 + 2, blBot + 4], [bl0 - 2, seatTop + ch * 0.2]]), stripes = '';
   for (var sq = 0; sq < 3; sq++) { var sxs = lerp(bl0 + 6, bl1 - 6, (sq + 0.5) / 3); stripes += rect(sxs - 1.6, seatTop + ch * 0.25, 3.2, blBot - seatTop - ch * 0.25 - 2); }
   for (sq = 0; sq < 4; sq++) { var sys = lerp(seatTop + ch * 0.5, blBot - 6, sq / 3); stripes += rect(bl0 + 1, sys - 1.4, bl1 - bl0 - 2, 2.8); }
