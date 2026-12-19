@@ -3442,8 +3442,10 @@ SCENES.gaming = function (W, H, dk, rnd) {
   function onPad(x, y, m) { return x > pKx - pKw * 0.33 - pKh * 0.44 - m && x < pKx + pKw * 0.33 + pKh * 0.44 + m && y > pKy - pKh * 0.56 - m && y < pKy + pKh * 0.66 + m; }
   add(mid, 'a', below(gA, H + 20), dk ? '#244256' : '#B4E5CA'); add(mid, 'b', below(gB, H + 20), dk ? '#1F3950' : '#A2DBBE');
   // stepping stones: a lighter top over a darker side, each with a soft shadow
-  var stS = '', stT = '', stones = [];
-  for (var st = 0; st < 9; st++) { var tt = st / 8, sxp = (ph ? W * 0.02 : W * 0.04) + tt * (ph ? W * 0.55 : W * 0.5) + Math.sin(tt * 5) * (ph ? 20 : 40), syp = H - 20 - tt * (H - gy - 50), srr = (1 - tt * 0.55) * (ph ? 20 : 26); stones.push([sxp, syp, srr]); stS += gn_ell(sxp, syp + srr * 0.18, srr, srr * 0.42); stT += gn_ell(sxp, syp, srr * 0.97, srr * 0.36); add(far, 'f', ell(sxp + srr * 0.1, syp + srr * 0.4, srr * 1.05, srr * 0.3), dk ? 'rgba(0,0,0,0.35)' : 'rgba(90,70,170,0.22)'); }
+  // contact shadows of the things standing on the grass (stones, pipe, mushrooms, controller): they were in the far layer,
+  // under the ground, so none of them showed; they now sit on the ground, under the things themselves
+  var stS = '', stT = '', stones = [], gSh = '';
+  for (var st = 0; st < 9; st++) { var tt = st / 8, sxp = (ph ? W * 0.02 : W * 0.04) + tt * (ph ? W * 0.55 : W * 0.5) + Math.sin(tt * 5) * (ph ? 20 : 40), syp = H - 20 - tt * (H - gy - 50), srr = (1 - tt * 0.55) * (ph ? 20 : 26); stones.push([sxp, syp, srr]); stS += gn_ell(sxp, syp + srr * 0.18, srr, srr * 0.42); stT += gn_ell(sxp, syp, srr * 0.97, srr * 0.36); gSh += gn_ell(sxp + srr * 0.1, syp + srr * 0.4, srr * 1.05, srr * 0.3); }
   function onStone(x, y, m) { return stones.some(function (s) { return Math.pow((x - s[0]) / (s[2] + m), 2) + Math.pow((y - s[1]) / (s[2] * 0.42 + m), 2) < 1; }); }
   add(mid, 'd', stS, C.stoneD); add(mid, 'e', stT, C.stone);
   // a green pipe on the grass (desktop)
@@ -3453,7 +3455,7 @@ SCENES.gaming = function (W, H, dk, rnd) {
     pd += b2_polyA([[pX + pw * 0.22, pB], [pX + pw * 0.22, pB - pH + 20], [pX + pw / 2, pB - pH + 20], [pX + pw / 2, pB]]) + b2_polyA([[pX + pw * 0.3, pB - pH + 20], [pX + pw / 2 + 7, pB - pH + 20], [pX + pw / 2 + 7, pB - pH + 2], [pX + pw * 0.3, pB - pH + 2]]) + b2_polyA([[pX - pw / 2, pB - pH + 20], [pX + pw / 2, pB - pH + 20], [pX + pw / 2, pB - pH + 24], [pX - pw / 2, pB - pH + 24]]);
     pl += gn_rr(pX - pw / 2 + 5, pB - pH + 26, 6, pH - 30, 3) + gn_rr(pX - pw / 2 - 2, pB - pH + 3, 7, 14, 3);
     gn_slot(mid, 'f', body, C.pipe); gn_slot(mid, 'g', pd, C.pipeD); gn_slot(mid, 'h', pl, C.pipeL); gn_slot(mid, 'i', gn_ell(pX, pB - pH + 1, pw / 2 + 4, 4.5), C.hole);
-    add(far, 'f', ell(pX + 8, pB + 4, pw * 0.85, 8), dk ? 'rgba(0,0,0,0.4)' : 'rgba(90,70,170,0.25)'); pipeBox = [pX - pw / 2 - 10, pB - pH - 6, pX + pw / 2 + 10, pB + 8]; occ.push(pipeBox); }
+    gSh += gn_ell(pX + 6, pB + 1, pw * 0.8, 6.5); pipeBox = [pX - pw / 2 - 10, pB - pH - 6, pX + pw / 2 + 10, pB + 8]; occ.push(pipeBox); }
   function onPipe(x, y, m) { return pipeBox && x > pipeBox[0] - m && x < pipeBox[2] + m && y > pipeBox[1] - m && y < pipeBox[3] + m; }
   // floating islands
   var plats = ph ? [[W * 0.24, H * 0.57, 110], [W * 0.76, H * 0.52, 96]] : [[W * 0.53, H * 0.5, 170], [W * 0.78, H * 0.36, 130], [W * 0.95, H * 0.56, 150]];
@@ -3498,7 +3500,7 @@ SCENES.gaming = function (W, H, dk, rnd) {
     for (var k = 0; k < 5; k++) { var a = k * 72 - 90; pet += gn_ell(c.x + Math.cos(a * Math.PI / 180) * r * 0.75, c.y + Math.sin(a * Math.PI / 180) * r * 0.75, r * 0.7, r * 0.5, a); }
     fcen += gn_ell(c.x, c.y, r * 0.42, r * 0.42); fsh += gn_ell(c.x - r * 0.12, c.y - r * 0.14, r * 0.16, r * 0.1); } });
   function leafPts(x, y, len, w, ang) { var pts = [], k; for (k = 0; k <= 12; k++) { var t = k / 12; pts.push([t * len, w * Math.sin(Math.PI * t) * (1 - 0.35 * t)]); } for (k = 11; k > 0; k--) { var v = k / 12; pts.push([v * len, -w * 0.7 * Math.sin(Math.PI * v) * (1 - 0.35 * v)]); } return rotp(pts, x, y, ang); }
-  gn_slot(mid, 'c', tuft, C.tuft);
+  gn_slot(mid, 'n', tuft, C.tuft);
   // the heart HUD
   var hs = ph ? 12 : 16, hx = ph ? 30 : W * 0.86, hy = ph ? H * 0.448 : 50, hd = hs * 2.6, hO = '', hB = '', hSh = '';
   if (ANIM) ANIM.hud = {x: hx, y: hy, s: hs, d: hd, pink: C.pink, ol: C.pinkD, hl: shine};
@@ -3512,7 +3514,7 @@ SCENES.gaming = function (W, H, dk, rnd) {
     stemSh += b2_polyA([[x + ms * 0.1, y0 + ms * 0.12], [x + ms * 0.3, y0 + ms * 0.12], [x + ms * 0.4, y - ms * 0.3], [x + ms * 0.36, y], [x + ms * 0.14, y]]);
     spots += gn_ell(x - ms * 0.5, y0 - ms * 0.55, ms * 0.2, ms * 0.17) + gn_ell(x + ms * 0.32, y0 - ms * 0.78, ms * 0.17, ms * 0.14) + gn_ell(x + ms * 0.05, y0 - ms * 0.3, ms * 0.12, ms * 0.1) + gn_ell(x + ms * 0.74, y0 - ms * 0.3, ms * 0.1, ms * 0.09);
     capSh += gn_ell(x - ms * 0.42, y0 - ms * 0.92, ms * 0.22, ms * 0.08, -28);
-    add(far, 'g', ell(x + ms * 0.15, y + 2, ms * 1.1, ms * 0.25), dk ? 'rgba(0,0,0,0.4)' : 'rgba(90,70,170,0.25)'); });
+    gSh += gn_ell(x + ms * 0.15, y + 1, ms * 0.95, ms * 0.22); });
   // the controller sits bottom left (the Add button floats at the bottom right): a rounded body with depth, D-pad, sticks and face buttons
   var kx = pKx, ky = pKy, kw = pKw, kh = pKh, u = kh * 0.1;
   if (ANIM) ANIM.pad = {x: kx, y: ky, w: kw, h: kh};
@@ -3525,7 +3527,7 @@ SCENES.gaming = function (W, H, dk, rnd) {
     + gn_ell(s1[0], s1[1] - kh * 0.005, kh * 0.095, kh * 0.09) + gn_ell(s2[0], s2[1] - kh * 0.005, kh * 0.095, kh * 0.09) + gn_ell(kx, ky, kh * 0.055, kh * 0.055);
   var btnHi = '';
   [[bx, by - bo], [bx - bo, by], [bx + bo, by], [bx, by + bo], [s1[0], s1[1] - kh * 0.03], [s2[0], s2[1] - kh * 0.03]].forEach(function (q, k) { var r = k < 4 ? br : kh * 0.06; btnHi += 'M' + PT(q[0] - r * 0.62, q[1] - r * 0.1) + ' Q' + PT(q[0] - r * 0.55, q[1] - r * 0.62) + ' ' + PT(q[0] - r * 0.05, q[1] - r * 0.66) + ' '; });
-  add(far, 'g', ell(kx, ky + kh * 0.64, kw * 0.58, kh * 0.14), dk ? 'rgba(0,0,0,0.45)' : 'rgba(90,70,170,0.3)');
+  gSh += gn_ell(kx, ky + kh * 0.6, kw * 0.56, kh * 0.13); add(mid, 'c', gSh, dk ? 'rgba(0,0,0,0.32)' : 'rgba(90,70,170,0.2)');
   // near slots, back to front: sparkles, coins, star, hearts and mushrooms and flowers, then the controller in front
   add(near, 'a', sp, C.spark);
   if (!ANIM) { add(near, 'b', cEdge, C.slit); add(near, 'c', cFace, C.coin); add(near, 'd', cRing, C.ring);
