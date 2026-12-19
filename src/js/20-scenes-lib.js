@@ -8616,14 +8616,19 @@ SCENES.culinary = function (W, H, dk, rnd) {
   var bwood = board ? rect(board[0] - 8, board[1] - 8, board[2] + 16, board[3] + 16) + rect(board[0] - 4, board[1] + board[3] + 6, board[2] + 8, 5) : '';
   P.f(C.frame, frame).f(C.wood, rect(wx - fr * 2, wy + wh, ww + fr * 4, fr * 1.2) + bwood);
   if (board) P.f(dk ? '#22362E' : '#2F4A3E', rect(board[0], board[1], board[2], board[3]));
-  var hb = [wx + ww * 0.06, wy + wh + fr * 1.2, ww * 0.88, ph ? 16 : 26], herbs = [];
+  // the window box sits on the sill with its rim just above the sill's top, so the herbs grow out of the box and not out of
+  // the sill board (it used to hang beneath the sill with the herbs sprouting from the wood above it)
+  var hb = [wx + ww * 0.06, wy + wh - (ph ? 3 : 5), ww * 0.88, ph ? 18 : 28], herbs = [];
   var nh = ph ? 7 : 9; for (k = 0; k < nh; k++) herbs.push({x: hb[0] + hb[2] * (k + 0.5) / nh, y: hb[1] + 4, kind: k % 3, s: (ph ? 0.7 : 1) * (0.85 + 0.3 * ((k * 37) % 7) / 7)});
   // the pot rack
   var pots = [], rack = null, bar = '';
-  if (!ph) { rack = [W * 0.255, W * 0.61, H * 0.06]; bar = rect(rack[0], rack[2], rack[1] - rack[0], 6) + n6_circ(rack[0], rack[2] + 3, 5) + n6_circ(rack[1], rack[2] + 3, 5) + n6_line(rack[0] + 20, rack[2], rack[0] + 50, -10, 2.4) + n6_line(rack[1] - 20, rack[2], rack[1] - 50, -10, 2.4);
-    var items = [['pan', 0.05, 0.06, 6], ['pot', 0.058, 0.1, 14], ['pan', 0.06, 0.08, 4], ['pot', 0.05, 0.11, 18], ['pan', 0.045, 0.07, 8], ['ladle', 0.034, 0.09, 4]];
+  // (phones get a shorter rack of their own low on the wall, which used to be a bare stretch of tiles above the range)
+  { rack = ph ? [W * 0.12, W * 0.88, H * 0.4] : [W * 0.255, W * 0.61, H * 0.06]; bar = rect(rack[0], rack[2], rack[1] - rack[0], 6) + n6_circ(rack[0], rack[2] + 3, 5) + n6_circ(rack[1], rack[2] + 3, 5) + n6_line(rack[0] + 20, rack[2], rack[0] + 50, -10, 2.4) + n6_line(rack[1] - 20, rack[2], rack[1] - 50, -10, 2.4);
+    var items = ph ? [['pan', 0.13, 0.05, 6], ['pot', 0.15, 0.065, 12], ['ladle', 0.085, 0.07, 4], ['pan', 0.115, 0.045, 10]] : [['pan', 0.05, 0.06, 6], ['pot', 0.058, 0.1, 14], ['pan', 0.06, 0.08, 4], ['pot', 0.05, 0.11, 18], ['pan', 0.045, 0.07, 8], ['ladle', 0.034, 0.09, 4]];
     var span = function (q) { return W * q[1] + (q[0] === 'pot' ? H * q[2] * 0.7 * 0.32 + 4 : 0); }, tot = items.reduce(function (a, q) { return a + span(q); }, 0), gap = (rack[1] - rack[0] - 12 - tot) / (items.length - 1), px = rack[0] + 6;
-    items.forEach(function (q) { var w = span(q), cx = px + w / 2, hook = rack[2] + 6; px += w + gap; bar += n6_line(cx, rack[2] + 3, cx, hook + q[3], 2) + n6_arc(cx, hook + q[3] + 2, 2, 3.6, -Math.PI * 0.2, Math.PI * 1.1, 6); pots.push({x: cx, y: hook + q[3] + 4, kind: q[0], w: W * q[1], h: H * q[2]}); });
+    items.forEach(function (q) { var w = span(q), cx = px + w / 2, hook = rack[2] + 6; px += w + gap; bar += n6_line(cx, rack[2] + 3, cx, hook + q[3], 2) + n6_arc(cx, hook + q[3] + 2, 2, 3.6, -Math.PI * 0.2, Math.PI * 1.1, 6); pots.push({x: cx, y: hook + q[3] + 4, kind: q[0], w: W * q[1], h: H * q[2]});
+      // a lidded pot hangs from its hook by a wire bail to its two side lugs (it used to float below an empty hook)
+      if (q[0] === 'pot') { var bpw = W * q[1] / 2, bph = H * q[2] * 0.7, by0 = hook + q[3] + 8 + H * q[2] * 0.3 + bph * 0.3, bAp = hook + q[3] + 5.4; bar += n6_line(cx - 1, bAp, cx - bpw - bph * 0.06, by0, 1.8) + n6_line(cx + 1, bAp, cx + bpw + bph * 0.06, by0, 1.8); } });
   }
   // the pass: hood with heat lamps, the ticket rail and the shelf with plated dishes
   var ps = ph ? [W * 0.52, W * 0.98, H * 0.0, H * 0.215] : [W * 0.67, W * 0.985, H * 0.0, H * 0.27], pw = ps[1] - ps[0], lamps = [], tickets = [];
