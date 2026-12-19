@@ -776,7 +776,9 @@ hook("act", (act, el) => { if (act !== "mock-open") return false; const id = el 
 const css = document.createElement("style");
 css.textContent = `
 .pp-mock{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 0;padding:10px 12px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
-.pp-mock-t{flex:1;min-width:12em;line-height:1.35}.pp-mock-t .mini{display:block}
+.pp-mock-t{flex:1;min-width:12em;line-height:1.35}.pp-mock-t .mini:not(.free-tag){display:block}
+/* the "1 free this term" tag is a .mini too, but it stays a small tag beside the title instead of a full-width green band */
+.pp-mock-t .free-tag{margin-left:4px;vertical-align:2px}
 .mock-setup fieldset{min-width:0}
 .mock-n{display:flex}.mock-n button{flex:1;min-width:0}
 .mock-last,.mock-past{margin:0;line-height:1.45}

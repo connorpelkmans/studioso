@@ -5143,8 +5143,9 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 .est-pick{min-width:42px;padding:5px 8px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:600 .82rem var(--display,inherit);cursor:pointer}
 .est-pick:hover{border-color:var(--accent)}
 .est-pick[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+/* the own-time box: its placeholder used to be "h" beside the "h" after it, so it read "h h"; it says "Other" now, with room for it */
 .est-own{display:inline-flex;align-items:center;gap:3px;font-size:.82rem;color:var(--muted)}
-.est-own input{width:58px;padding:5px 6px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit}
+.est-own input{width:68px;padding:5px 6px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit}
 .est-sug{border:1px dashed color-mix(in srgb,var(--accent) 55%,var(--line));background:transparent;color:var(--accent);border-radius:999px;padding:5px 10px;font:600 .8rem var(--display,inherit);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
 .est-sug.used{background:color-mix(in srgb,var(--accent) 12%,transparent);border-style:solid}
 .est-sug .ai-ic{width:13px;height:13px}
@@ -7732,7 +7733,9 @@ body:has(.acc-chip:not([hidden])){padding-bottom:calc(150px + env(safe-area-inse
 /* a passed block on the day strip, where it was planned, with what happened to it */
 .dtl-c.pb{cursor:pointer;background:color-mix(in srgb,var(--c) 8%,var(--surface));border-color:color-mix(in srgb,var(--c) 30%,var(--line))}
 .dtl-c.pb .dtl-t{color:color-mix(in srgb,var(--c) 50%,var(--ink))}
-.dtl-c.pb .pb-st{overflow:hidden;text-overflow:ellipsis}
+/* what happened wraps onto a second line: kept to one, a narrow block cut the question to "Did you get t…" */
+.dtl-c.pb .dtl-m{white-space:normal;overflow:visible}
+.dtl-c.pb .pb-st{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2}
 .dtl-c.pb.pb-yes .pb-st::before{content:"\2713\00a0"}
 /* one still waiting for an answer is a little clearer than the rest of the past, and dashed like an open question */
 .dtl-c.past.pb.pb-ask{opacity:.8;border-style:dashed}
@@ -15312,7 +15315,68 @@ html[dir="rtl"] .sbh-slot .sbh-slot-h > .pro-badge{right:auto!important;left:9px
 
 /* On a phone the check-in card's shortened title ran into its hint ("take?Planned 45m"), so add a small gap. */
 @media (max-width:719px){.acc-chip .acc-q > .mini{margin-inline-start:6px}}
-/* Second UI polish pass (December 2026): Board, Today's Plan, Calendar, Schedule, Exam Mode. Loaded last so these win cascade ties. */
+/* Second UI polish pass, planning (Board, Today's Plan, Calendar, Schedule, Exam Mode, Crunch): fixes found in the December 2026 review */
+
+/* Today's Plan day strip: in a narrow block a long length ("1h 45m") pushed the Now / Next pill past the block's edge, where it
+   was cut to "NEX". The pill now drops under the length when the two don't fit side by side */
+.dtl-c.tk .dtl-m{flex-wrap:wrap;row-gap:4px;overflow:visible}
+
+/* Day strip: the "Day ends 11:00 PM" link on the last free block was kept on one line, so in a narrow free block it was cut to
+   "Day ends 1". It wraps under the times now, as "Day ends" and then the time (01-board.js keeps "Day ends" together) */
+.dtl-c.fr .dtl-eod{white-space:normal}
+
+/* Today's Plan footer on computers: Free Time, Calendar and the other tabs show the open one in the accent colour with a line under
+   it (104-polish-board.css), but Full Ranking and How This Is Ranked, in the same row, only turned a shade darker. They open the
+   same way, so they show it the same way */
+@media (min-width:601px){
+  .plan-foot .pf-toggles .pf-link{position:relative}
+  .plan-foot .pf-toggles .pf-link[aria-expanded="true"]{color:var(--accent)}
+  .plan-foot .pf-toggles .pf-link[aria-expanded="true"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:2px;background:currentColor}
+}
+
+/* Today's Plan > Calendar: three rows all read "Final Exam", told apart only by a coloured edge. Each now names its course after
+   the title (01-board.js), as the plan rows above do */
+.plan-fixed .plan-main .pf-course{margin-left:8px;font:700 .72rem/1 var(--display);letter-spacing:.04em;color:color-mix(in srgb,var(--c,var(--muted)) 55%,var(--muted))}
+
+/* Schedule (Month) and Due Dates: the day's list under the month. Each row sized its own time column, so "All day", "9:00 AM" and
+   "11:30 AM–12:50 PM" pushed the event names to three different starting points. The rows now share one time column (a subgrid
+   of the list), which wraps a long time range rather than growing past about 9em */
+.cal-evlist{display:grid;grid-template-columns:fit-content(9em) minmax(0,1fr);gap:8px 0}
+.cal-evlist:has(> .smc-row){grid-template-columns:auto fit-content(9em) minmax(0,1fr)}
+.cal-evlist > .cal-evrow{grid-column:1 / -1;grid-template-columns:subgrid}
+/* on a phone a narrower shared time column (a long range takes two lines) leaves the event names room, so they don't wrap more than before */
+@media (max-width:600px){.cal-evlist{grid-template-columns:fit-content(5.6em) minmax(0,1fr)}.cal-evlist:has(> .smc-row){grid-template-columns:auto fit-content(5.6em) minmax(0,1fr)}}
+
+/* Crunch > a week's sheet, the day columns: a button centres what's in it, so Mon, Sat and Sun (no "due" line) sat lower than the
+   other days and the bars and day names didn't line up. On a phone "3h 30m" and "4h 15m" also broke over two lines. Columns now
+   start at the top, and a day's hours stay on one line (a little smaller on a narrow phone) */
+.cr3-day{align-content:start}
+.cr3-day > span:not(.cr3-due){white-space:nowrap}
+@media (max-width:420px){.cr3-days{gap:4px}.cr3-day{padding-inline:0}.cr3-day > span:not(.cr3-due){font-size:.68rem;letter-spacing:-.01em}}
+
+/* Do This Next on phones: "Planned 2 times and not started yet" and its buttons are meant to run the card's full width
+   (93-ledger.css), but the later phone-design rule that indents everything under the title won, so the box sat 38px in from the
+   Writing Studio line and the Focus button above and below it. It lines up with them now */
+@media (max-width:639px){#view .next-up .nu-body > .nu-stuck.nu-stuck{grid-column:1 / -1}}
+
+
+/* Task sheet: Chrome pads the inside of date and time boxes by 1px top and bottom, so Due Date, Time and Start Date stood 2px taller than the menus beside them */
+.sheet input:is([type=date],[type=time],[type=datetime-local])::-webkit-datetime-edit-fields-wrapper{padding-block:0}
+
+/* "About how long did … take?": with left:50% the box could only use the right half of the screen, so on a phone it squeezed into a
+   tall narrow column; max-content lets it take its real width (still capped by its max-width) */
+#timeAsk{width:max-content}
+
+/* Empty Schedule "Add Your Class Times": each tile centred its own content, so on a phone "Import Calendar" (two lines) lifted its icon
+   above the other two; starting from the top keeps the three icons and titles on one line */
+.sch-setup .ss-tile{justify-content:flex-start}
+
+/* Board cards: a narrow column left one word alone on a title's last line ("Discussion Post / 4"); balanced wrapping evens the lines out, as headings already do */
+.card .card-title > span:not([class]){text-wrap:balance}
+
+/* "How Did It Go?" check-in: the course code had no style here, so "Chapter 6 Quiz PSYC 1010" read as one title; it now matches the
+   small muted course code beside the Do This Next title */
+.ewr .sheet-body > p:first-child > .tag{margin-left:8px;font:700 .72rem var(--body);letter-spacing:.04em;color:var(--muted);vertical-align:1px}
 /* Second polish pass: Courses, Grades, Writing Studio, Files, classes. Loaded last so these win cascade ties. */
 
 /* ---- Archive ---- */

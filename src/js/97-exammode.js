@@ -92,7 +92,8 @@ function current(){
 const examTitle = t => t ? t.title : "";
 const whenText = (t, cap) => {
   const d = dayDiff(todayISO(), t.due), w = EXAMMODE.rel(d);
-  return (cap ? w.charAt(0).toUpperCase() + w.slice(1) : w) + (t.time ? ` at ${fmtTime(t.time)}` : "");
+  // a non-breaking space keeps "6:30 PM" on one line in the card's "Also coming up" sentence
+  return (cap ? w.charAt(0).toUpperCase() + w.slice(1) : w) + (t.time ? ` at ${fmtTime(t.time).replace(/\s(?=[AP]M)/i, "\u00a0")}` : "");
 };
 const dueText = t => { const d = dayDiff(todayISO(), t.due); return (d < 0 ? `overdue since ${fmtShort(t.due)}` : d <= 1 ? EXAMMODE.rel(d) : parse(t.due).toLocaleDateString(undefined, {weekday: "long"})) + (t.time ? ` ${fmtTime(t.time)}` : ""); };
 const courseTag = t => { const c = courseOf(t.courseId); return c ? courseLabel(c) : ""; };

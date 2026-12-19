@@ -338,6 +338,8 @@ const store = {
 .cr-d.lv3{background:var(--cr3);color:var(--cr-t3)}
 .cr-d.lv4{background:var(--cr4);color:var(--cr-t4);border:2px solid var(--cr-ring);padding:2px 2px 1px}
 .cr-d.is-past{opacity:.45;background:transparent;border-style:dashed;cursor:default}
+/* a past day is a plain span, not a button, so its date sat at the top while every button centres its date; centred the same way */
+.cr-d.is-past{display:flex;flex-direction:column;justify-content:center}
 .cr-d.is-today{z-index:2;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
 button.cr-d:hover{filter:brightness(.95)}
 .cr-d .dn{font-weight:700;font-size:.8rem}

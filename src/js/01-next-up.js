@@ -351,6 +351,10 @@ function askTimeTaken(id){
   bar.setAttribute("aria-label", "How long it took");
   bar.innerHTML = `<span class="ta-q">About how long did <b>${esc(t.title)}</b> take?</span><span class="ta-opts">${TIME_OPTS.map(m => `<button type="button" class="btn small" data-ta="${m}">${lbl(m)}</button>`).join("")}</span><button type="button" class="ta-x" data-ta="x" aria-label="Not Now">\u00D7</button>`;
   bar.dataset.id = id; bar.hidden = false;
+  // the "Completed …" toast with Undo is usually still up: stand just above it and centred on it, rather than sitting on top of it
+  const tr = document.querySelector("#toast.show")?.getBoundingClientRect();
+  bar.style.bottom = tr && tr.height ? Math.round(innerHeight - tr.top + 8) + "px" : "";
+  bar.style.left = tr && tr.width ? Math.round(tr.left + tr.width / 2) + "px" : "";
   bar.onclick = e => {
     const b = e.target.closest("[data-ta]"); if (!b) return;
     bar.hidden = true; clearTimeout(bar._t);

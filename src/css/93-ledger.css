@@ -5,7 +5,9 @@
 /* a passed block on the day strip, where it was planned, with what happened to it */
 .dtl-c.pb{cursor:pointer;background:color-mix(in srgb,var(--c) 8%,var(--surface));border-color:color-mix(in srgb,var(--c) 30%,var(--line))}
 .dtl-c.pb .dtl-t{color:color-mix(in srgb,var(--c) 50%,var(--ink))}
-.dtl-c.pb .pb-st{overflow:hidden;text-overflow:ellipsis}
+/* what happened wraps onto a second line: kept to one, a narrow block cut the question to "Did you get t…" */
+.dtl-c.pb .dtl-m{white-space:normal;overflow:visible}
+.dtl-c.pb .pb-st{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2}
 .dtl-c.pb.pb-yes .pb-st::before{content:"\2713\00a0"}
 /* one still waiting for an answer is a little clearer than the rest of the past, and dashed like an open question */
 .dtl-c.past.pb.pb-ask{opacity:.8;border-style:dashed}
