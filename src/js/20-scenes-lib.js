@@ -4001,9 +4001,9 @@ SCENES.halloween = function (W, H, dk, rnd) {
   add(far, 'd', ell(W * 0.5, hz + 20, W * 0.8, 30) + ell(W * 0.3, y2 + 10, W * 0.5, 22), dk ? 'rgba(150,110,170,0.25)' : 'rgba(255,255,255,0.55)');
   add(refl, 'n', below(ridge(W, y2, w2, 10), H + 10), dk ? '#1C1226' : '#9A7FA2');
   // tombstones on the near hill: rounded slabs, a cross, a leaning one, with a shaded side, cracks, words and moss
-  var tS = '', tSide = '', tDet = '', moss = '', crestG = '', ts = ph ? 0.95 : 1.3;
+  var tS = '', tSide = '', tDet = '', moss = '', crestG = '', ts = ph ? 0.95 : 1.3, tombX = [];
   (ph ? [[0.2, 0, 4], [0.5, 1, -3], [0.78, 2, 8]] : [[0.17, 0, -4], [0.25, 1, 3], [0.34, 2, 9], [0.43, 0, -2], [0.52, 1, -7]]).forEach(function (q, i) {
-    var x = W * q[0], y = h2y(x) + 9 * ts, k = q[1], a = q[2], s = ts * (0.85 + (i % 3) * 0.12);
+    var x = W * q[0], y = h2y(x) + 9 * ts, k = q[1], a = q[2], s = ts * (0.85 + (i % 3) * 0.12); tombX.push([x, 13 * s]);
     function T(pts) { return b2_polyA(rotp(pts.map(function (p) { return [p[0] * s, p[1] * s]; }), x, y, a)); }
     function TP(px, py) { return rotp([[px * s, py * s]], x, y, a)[0]; }
     if (k === 1) { tSide += T([[2, 0], [5, -2], [5, -30], [2, -32]]) + T([[9, -21], [12, -23], [12, -17], [9, -15]]); tS += T([[-2, 0], [2, 0], [2, -32], [-2, -32]]) + T([[-9, -21], [9, -21], [9, -15], [-9, -15]]); }
@@ -4013,7 +4013,7 @@ SCENES.halloween = function (W, H, dk, rnd) {
       tDet += b2_limb(TP(3, top + 3), TP(4.8, top + 7), TP(3.4, top + 10), 0.9 * s, 0.3 * s, 5); }
     moss += b2_ellA(TP(-4, -1)[0], TP(-4, -1)[1], 5 * s, 2.2 * s) + b2_ellA(TP(4, -2)[0], TP(4, -2)[1], 3.4 * s, 1.8 * s);
     if (k !== 1) moss += b2_ellA(TP(-4, -26 + (k === 2 ? 6 : 0))[0], TP(-4, -26 + (k === 2 ? 6 : 0))[1], 2.6 * s, 1.4 * s); });
-  for (var cx2 = -6; cx2 < W + 6; cx2 += 9 + rnd() * 10) { var cy2 = h2y(cx2) + 2, gh = (3 + rnd() * 4) * ts; crestG += 'M' + PT(cx2 - 2, cy2 + 2) + ' L' + PT(cx2 - 3, cy2 - gh) + ' M' + PT(cx2, cy2 + 2) + ' L' + PT(cx2 + 1, cy2 - gh * 1.3) + ' M' + PT(cx2 + 2, cy2 + 2) + ' L' + PT(cx2 + 4, cy2 - gh * 0.8) + ' '; }
+  for (var cx2 = -6; cx2 < W + 6; cx2 += 9 + rnd() * 10) { var cy2 = h2y(cx2) + 2, gh = (3 + rnd() * 4) * ts; if (tombX.some(function (tq) { return Math.abs(cx2 - tq[0]) < tq[1]; })) continue; crestG += 'M' + PT(cx2 - 2, cy2 + 2) + ' L' + PT(cx2 - 3, cy2 - gh) + ' M' + PT(cx2, cy2 + 2) + ' L' + PT(cx2 + 1, cy2 - gh * 1.3) + ' M' + PT(cx2 + 2, cy2 + 2) + ' L' + PT(cx2 + 4, cy2 - gh * 0.8) + ' '; }
   add(refl, 'o', tS, dk ? '#5A5068' : '#B8ACC0'); add(refl, 'p', tSide, dk ? '#3A3246' : '#94869E');
   add(refl, 'A', tDet, dk ? '#262030' : '#6E6278'); add(refl, 'B', moss, dk ? '#3A5236' : '#7FA36A');
   stk(refl, 's', crestG, dk ? '#140C1C' : '#86699A', 1.2);
@@ -4173,7 +4173,7 @@ SCENES.halloween = function (W, H, dk, rnd) {
     var bt = hw_bat(q[0] * W, q[1] * H, s, q[3], q[4]); S.bwing += bt.wing; S.sil += bt.body; S.eye += bt.eye; });
   if (dk && !ANIM) spread(0, y2, W, H - y2, 140, 90, rnd, 1).forEach(function (c) { if (c.q < 0.3 && !onThing(c.x, c.y, 6)) { add(mid, 'h', b2_ellA(c.x, c.y, 9, 9), 'rgba(230,255,150,0.4)'); S.ff += b2_ellA(c.x, c.y, 1.6, 1.6); } });
   var leafC = dk ? ['#A8501E', '#8A3A2C', '#B8862A'] : ['#D9722E', '#B8483A', '#E0A83A'];
-  var order = [['sh', dk ? 'rgba(0,0,0,0.4)' : 'rgba(60,30,60,0.22)'], ['lfA', leafC[0]], ['lfB', leafC[1]], ['bwing', dk ? '#1C1226' : '#6E4C86'], ['sil', sil], ['bark', dk ? '#241830' : '#664282'],
+  var order = [['sh', dk ? 'rgba(0,0,0,0.4)' : 'rgba(60,30,60,0.22)'], ['lfA', leafC[0]], ['lfB', leafC[1]], ['bwing', dk ? '#36264E' : '#6E4C86'], ['sil', sil], ['bark', dk ? '#241830' : '#664282'],
     ['mStem', dk ? '#CFC2B0' : '#F4ECDC'], ['mCap', dk ? '#8E3448' : '#C8506A'], ['owl', dk ? '#4A3436' : '#8A6650'], ['owlW', dk ? '#36262A' : '#72523E'], ['board', dk ? '#54402E' : '#9E7A58'], ['owlF', dk ? '#6E5654' : '#C8A890'],
     ['eye', dk ? '#FFC24A' : '#F2B33A'], ['pkB', dk ? '#A84812' : '#D9661F'], ['pkM', dk ? '#C85E1C' : '#EE8030'], ['pkF', dk ? '#DC742A' : '#F7A04A'], ['pkH', dk ? '#EA8C3C' : '#FBB866'],
     ['ghost', dk ? '#CFC7D6' : '#F4EFE6'], ['ghostM', dk ? '#BAB2C4' : '#E6DEDC'], ['ghostS', dk ? '#A49CB0' : '#D4CACE'], ['gourd', dk ? '#B8902A' : '#E8B83A'], ['rib', dk ? '#8A3A0C' : '#B84C14'], ['ghostG', dk ? '#867D94' : '#B8ACB4'],
@@ -4183,7 +4183,7 @@ SCENES.halloween = function (W, H, dk, rnd) {
   order.forEach(function (o, k) { add(near, keys[k], S[o[0]], o[1]); });
   stk(near, 's', vines + gr, dk ? '#3E4A2C' : '#6E8A3E', ph ? 1.6 : 2);
   stk(near, 't', veins, dk ? 'rgba(40,16,10,0.55)' : 'rgba(110,50,30,0.5)', 1);
-  if (ANIM) { ANIM.lanterns = lanterns; ANIM.face = S.glow; ANIM.batColor = sil; ANIM.batWing = dk ? '#1C1226' : '#6E4C86'; ANIM.batEye = dk ? '#FFC24A' : '#F2B33A'; ANIM.tree = [tx, ty - th * 0.7]; ANIM.leafC = leafC; ANIM.hz = hz; ANIM.y2 = y2; }
+  if (ANIM) { ANIM.lanterns = lanterns; ANIM.face = S.glow; ANIM.batColor = sil; ANIM.batWing = dk ? '#36264E' : '#6E4C86'; ANIM.batEye = dk ? '#FFC24A' : '#F2B33A'; ANIM.tree = [tx, ty - th * 0.7]; ANIM.leafC = leafC; ANIM.hz = hz; ANIM.y2 = y2; }
   return {sky: sky, far: far, refl: refl, mid: mid, near: near};
 };
 
