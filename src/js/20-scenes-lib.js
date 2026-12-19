@@ -2182,7 +2182,7 @@ SCENES.xmas = function (W, H, dk, rnd) {
     if (t < tiers - 1) { var wN = hwAt(TT[t + 1], T.bot + 4) - 6, sb2 = bot.filter(function (p) { return Math.abs(p[0] - tx) < wN; }); if (sb2.length > 2) tShB += b2_polyA(sb2.concat(sb2.map(function (p) { return [p[0], p[1] + 9]; }).reverse())); }
     bot.forEach(function (p, j) { if (j % 2 === 0 && rnd() < 0.8) tSn += b2_ellA(p[0], p[1] - 2.4, (4.2 + rnd() * 2) * u0, 2.3 * u0); });
     for (q = 0; q < 2 + t; q++) { var sy0 = T.top + (T.bot - T.top) * (0.3 + rnd() * 0.4), sw0 = hwAt(T, sy0) * 0.8; tSn += b2_ellA(tx - sw0 + rnd() * 2 * sw0, sy0, (3 + rnd() * 3) * u0, 1.6 * u0); }
-    if (t > 0) { var ya = T.top + (T.bot - T.top) * 0.48, yb = T.top + (T.bot - T.top) * 0.8; if (t % 2 === 0) { var tmp = ya; ya = yb; yb = tmp; } var xa = tx - hwAt(T, ya) * 0.9, xb = tx + hwAt(T, yb) * 0.9; gar += b2_band(b4_qpts(xa, ya, (xa + xb) / 2, (ya + yb) / 2 + 16 * u0, xb, yb, 18), 3.2 * u0); }
+    if (t > 0) { var ya = T.top + (T.bot - T.top) * 0.48, yb = T.top + (T.bot - T.top) * 0.8; if (t % 2 === 0) { var tmp = ya; ya = yb; yb = tmp; } var xa = tx - halfAt(ya) * 0.93, xb = tx + halfAt(yb) * 0.93; /* ends at the tree's visible edge (the tier above overhangs this one's upper part) */ gar += b2_band(b4_qpts(xa, ya, (xa + xb) / 2, (ya + yb) / 2 + 16 * u0, xb, yb, 18), 3.2 * u0); }
     var yr = T.top + (T.bot - T.top) * (t ? 0.66 : 0.7), wr = hwAt(T, yr) * 0.86, nb = 5 + t * 2;
     for (q = 0; q <= nb; q++) { u = q / nb; var bx = tx - wr + u * 2 * wr, by = yr + Math.sin(Math.PI * u) * 8 + (t % 2 ? -3 : 3) * (u - 0.5), c = (q + t) % 4; if (hidByGift(bx, by, 4)) continue; bl[c] += b2_ellA(bx, by, 2.6 * u0, 3.3 * u0); tglow += circ(bx, by, 11); if (ANIM) ANIM.tree.push({x: bx, y: by, g: t, u: u, c: c}); }
     bot.filter(function (p, j) { return j % 2 === 0 && Math.abs(p[0] - tx) < hb * 0.86; }).forEach(function (p, j) { if ((j + t) % 2) return; var r = (4 + t * 0.5) * u0, ox = p[0], oy = p[1] + r + 1.5, kk = (j + t * 3) % 3; if (hidByGift(ox, oy, r + 3)) return;
@@ -2339,7 +2339,10 @@ SCENES.newyear = function (W, H, dk, rnd) {
   occ.push([tx - 18, base - H * 0.24, 36], [tx - 10, base - H * 0.28, 20], [tx - 3, base - H * 0.28 - 44, 6], [tx - 27, base - H * 0.14, 54], [tx - 23, base - H * 0.19, 46]);
   // a lit billboard on the skyline that counts down to the next new year (the engine writes the time on it, in the device's time zone)
   var sgW = ph ? 96 : 128, sgH = ph ? 36 : 44, sgX = W * (ph ? 0.3 : 0.69) - sgW / 2, sgY = base - H * (ph ? 0.16 : 0.2), sgL = base - H * 0.05, sgF = '', sgS = '', sgB = '';
-  sgF += rect(sgX + sgW * 0.2, sgY + sgH, 3, sgL - sgY - sgH) + rect(sgX + sgW * 0.8 - 3, sgY + sgH, 3, sgL - sgY - sgH) + rect(sgX + sgW * 0.2, sgY + sgH + 8, sgW * 0.6, 2.5) + rrect(sgX - 4, sgY - 4, sgW + 8, sgH + 8, 4);
+  // the legs and their brace are part of the near skyline's silhouette and run down into the rooftops (they used to stop
+  // short in mid-air over the facades, drawn on top of the buildings)
+  skN += rect(sgX + sgW * 0.2, sgY + sgH, 3, base - sgY - sgH + 2) + rect(sgX + sgW * 0.8 - 3, sgY + sgH, 3, base - sgY - sgH + 2) + rect(sgX + sgW * 0.2, sgY + sgH + 8, sgW * 0.6, 2.5);
+  sgF += rrect(sgX - 4, sgY - 4, sgW + 8, sgH + 8, 4);
   sgS += rrect(sgX, sgY, sgW, sgH, 2);
   for (var sbx = sgX + 2; sbx < sgX + sgW - 1; sbx += 8) sgB += circ(sbx, sgY - 6.5, 1.1);
   occ.push([sgX - 4, sgY - 8, sgW + 8]);
@@ -4489,6 +4492,8 @@ SCENES.thanksgiving = function (W, H, dk, rnd) {
   // the cornucopia and its harvest
   var R = ph ? 44 : 70, gyH = ph ? H * 0.885 : H * 0.9, mx = ph ? W * 0.5 : W * 0.72;
   var hn = tg_horn(near, mx, gyH, R, ph ? 170 : 280, dk);
+  // the horn and the spilled harvest sit in a soft shadow like the turkey's (they used to float on the bare ground)
+  if (!bg.K) bg.K = E(); add(bg, 'K', b2_ellA(mx - R * 0.35, gyH + R * 0.02, R * 2.75, R * 0.15) + b2_ellA(mx + R * 1.1, gyH - R * 0.02, R * 1.55, R * 0.12), dk ? 'rgba(10,4,2,0.4)' : 'rgba(110,60,20,0.22)');
   var col = dk ? {d: '#D2742E', e: '#B83A30', f: '#D8A444', g: '#6A3E7A', h: '#4A2E18', t: '#B88A3E'} : {d: '#EC8A36', e: '#CC3B32', f: '#EBC05A', g: '#7E4E96', h: '#6A4020', t: '#C9993E'};
   var green = dk ? '#6E7A2E' : '#7E8E34', my = hn.my, wheat = '', wheatD = '';
   if (ANIM) { ANIM.horn = {mx: mx, my: my, R: R, gy: gyH, apple: col.e, stem: col.h, leaf: green}; ANIM.gy = gy; ANIM.leaves = []; ANIM.veinC = dk ? 'rgba(50,20,8,0.4)' : 'rgba(110,40,10,0.32)'; }
@@ -4607,10 +4612,15 @@ SCENES.hanukkah = function (W, H, dk, rnd) {
   for (var gx = -step / 2; gx < W + step; gx += step) { var pts = b8_cat(gx, gy0, gx + step, gy0, sag, Math.round(step / (ph ? 9 : 12))); str += pline(pts); pts.forEach(function (p, i) { beads += circ(p[0], p[1], i % 2 ? (ph ? 2.2 : 3) : (ph ? 3.2 : 4.2)); });
     var sr = ph ? 8 : 12, mxp = gx + step / 2; str += seg(mxp, gy0 + sag, mxp, gy0 + sag + sr * 1.2); stars += b8_hex(mxp, gy0 + sag + sr * 2.1, sr); str += seg(gx + step, gy0, gx + step, gy0 + sr * 0.8); stars += b8_hex(gx + step, gy0 + sr * 1.4, sr * 0.7); }
   var GL = ANIM ? Lay(0) : mid; if (ANIM) ANIM.garland = GL;
-  add(GL, 'd', beads, dk ? '#B4C4E2' : '#AEBBD2'); stk(GL, 's', str, dk ? '#8FA2C8' : '#9AA8C2', 1); stk(GL, 't', stars, dk ? '#D4E0F8' : '#6F8BC4', ph ? 1.8 : 2.4);
+  // (by day the beads and string are gold like the curtain rod; the old pale blue all but vanished against the daylight sky)
+  add(GL, 'd', beads, dk ? '#B4C4E2' : '#DDBB60'); stk(GL, 's', str, dk ? '#8FA2C8' : '#C4A24E', 1); stk(GL, 't', stars, dk ? '#D4E0F8' : '#6F8BC4', ph ? 1.8 : 2.4);
   add(mid, 'f', rect(-10, sy, W + 20, surf - sy), dk ? '#26314F' : '#F1F4FA');
   add(mid, 'g', rect(-10, surf, W + 20, H - surf + 10), dk ? '#1A2340' : '#CFD9EA');
   add(mid, 'h', rect(-10, surf, W + 20, ph ? 4 : 6) + rect(-10, surf + (ph ? 16 : 24), W + 20, 2), dk ? '#303C60' : '#C6D0E2');
+  // raised wainscot panels under the sill (the wall there used to be one flat, empty band)
+  var wpN = ph ? 3 : 5, wpG = ph ? 12 : 22, wpT = surf + (ph ? 28 : 40), wpH = Math.max(20, Math.min(H - wpT - (ph ? 14 : 18), ph ? 120 : 140)), wpW = (W - wpG * (wpN + 1)) / wpN, wpF = '', wpS = '';
+  for (var wp = 0; wp < wpN; wp++) { var wpx = wpG + wp * (wpW + wpG); wpS += rrect(wpx, wpT, wpW, wpH, 4) ; wpF += rrect(wpx + 3, wpT + 3, wpW - 6, wpH - 6, 3); }
+  add(mid, 'i', wpS, dk ? '#141B33' : '#BAC6DA'); add(mid, 'j', wpF, dk ? '#1E2846' : '#D6DFEC');
   var by = sy + (surf - sy) * 0.62, ms = ph ? 0.95 : 1.28, mx = ph ? W * 0.5 : W * 0.76;
   b8_menorah(near, glow, mx, by, ms, dk);
   var ds = ph ? 1.05 : 1.5, dx = ph ? W * 0.13 : W * 0.5, dy = by + 5, dw = 30 * ds, dh = 30 * ds;
@@ -8617,12 +8627,14 @@ function n6_dots(pts) { return pts.map(function (p) { return 'M' + PT(p[0], p[1]
 function n6_tomb(x, y, w, h, r) { r = Math.min(r, w / 2, h); var o = [[x, y + h]], i; for (i = 0; i <= 8; i++) { var a = Math.PI + i / 8 * Math.PI / 2; o.push([x + r + Math.cos(a) * r, y + r + Math.sin(a) * r]); } for (i = 0; i <= 8; i++) { a = -Math.PI / 2 + i / 8 * Math.PI / 2; o.push([x + w - r + Math.cos(a) * r, y + r + Math.sin(a) * r]); } o.push([x + w, y + h]); return n6_poly(o); }
 
 // n6:film
-function n6_curtain(xo, xi, y0, y1, ty, pinch, nf) {
+// yS (optional): where the fold stripes start, so they begin under the valance instead of being painted over it
+function n6_curtain(xo, xi, y0, y1, ty, pinch, nf, yS) {
   function inner(y) { var u; if (y < ty) { u = (y - y0) / (ty - y0); return xi + (xo + (xi - xo) * pinch - xi) * Math.pow(u, 2.2); } u = (y - ty) / (y1 - ty); return xo + (xi - xo) * pinch + (xi - xo) * (1 - pinch) * 0.62 * Math.pow(u, 0.75); }
   var ys = [], y; for (y = y0; y <= y1 + 0.01; y += (y1 - y0) / 36) ys.push(y);
-  function band(u0, u1) { var Lp = ys.map(function (y) { var a = inner(y); return [xo + (a - xo) * u0, y]; }), Rp = ys.map(function (y) { var a = inner(y); return [xo + (a - xo) * u1, y]; }); return n6_poly(Lp.concat(Rp.reverse())); }
+  var ysF = yS > y0 ? [yS].concat(ys.filter(function (q) { return q > yS; })) : ys;
+  function band(u0, u1, yy) { yy = yy || ys; var Lp = yy.map(function (y) { var a = inner(y); return [xo + (a - xo) * u0, y]; }), Rp = yy.map(function (y) { var a = inner(y); return [xo + (a - xo) * u1, y]; }); return n6_poly(Lp.concat(Rp.reverse())); }
   var dark = '', light = '';
-  for (var k = 0; k < nf; k++) { var u = k / nf; dark += band(u + 0.55 / nf, u + 0.95 / nf); light += band(u + 0.12 / nf, u + 0.3 / nf); }
+  for (var k = 0; k < nf; k++) { var u = k / nf; dark += band(u + 0.55 / nf, u + 0.95 / nf, ysF); light += band(u + 0.12 / nf, u + 0.3 / nf, ysF); }
   return {base: band(0, 1), dark: dark, light: light, tie: [xo + (inner(ty) - xo) * 0.96, ty], inner: inner};
 }
 // a row of theatre seats seen from behind; returns {back, shade, hi, arm}
@@ -8670,7 +8682,7 @@ SCENES.film = function (W, H, dk, rnd) {
   P.f(C.goldL, flu);
   P.f(C.open, rect(px0 + fw, oy0, px1 - px0 - 2 * fw, stY - oy0));
   P.f(C.scr, rect(sx0, sy0, sx1 - sx0, sy1 - sy0));
-  var tieY = sy0 + (sy1 - sy0) * 0.62, cL = n6_curtain(px0 + fw, sx0 + 2, oy0, stY, tieY, 0.25, ph ? 3 : 4), cR = n6_curtain(px1 - fw, sx1 - 2, oy0, stY, tieY, 0.25, ph ? 3 : 4);
+  var tieY = sy0 + (sy1 - sy0) * 0.62, cL = n6_curtain(px0 + fw, sx0 + 2, oy0, stY, tieY, 0.25, ph ? 3 : 4, sy0 - 1), cR = n6_curtain(px1 - fw, sx1 - 2, oy0, stY, tieY, 0.25, ph ? 3 : 4, sy0 - 1);
   if (!ANIM) {
     var clipX = function (y) { return [Math.max(sx0, cL.inner(y) + 12), Math.min(sx1, cR.inner(y) - 12)]; };
     var hA = function (u) { return 0.62 + 0.06 * Math.sin(u * 7 + 1) + 0.03 * Math.sin(u * 17); }, hB = function (u) { return 0.75 + 0.05 * Math.sin(u * 5 + 3) + 0.02 * Math.sin(u * 13 + 1); };
@@ -8688,6 +8700,10 @@ SCENES.film = function (W, H, dk, rnd) {
   // the stage plane
   var apH = ph ? H * 0.022 : H * 0.035, foot = [], ax0 = px0 - (ph ? 0 : W * 0.02), aw = px1 - px0 + (ph ? 0 : W * 0.04);
   P.f(C.stage, rect(ax0, stY, aw, apH));
+  // the auditorium floor, from the foot of the walls and the stage to the stalls, with a skirting board (it used to stop at the
+  // first row, so the bare wall showed under the stage and the popcorn cart stood on nothing). Drawn in the wall layer's spare slots,
+  // so the stage, the cart and the seats all stand on it
+  add(far, 'i', rect(-20, stY + apH - 1, W + 40, H), C.floor); add(far, 'j', rect(-20, stY + apH - 1, W + 40, ph ? 3 : 5), dk ? '#120910' : '#6E3A36');
   if (!ANIM) { var sun = [cx, sy0 + (sy1 - sy0) * 0.4, (sy1 - sy0) * 0.12], rays = ''; for (k = 0; k < 12; k++) { var ra = k * Math.PI / 6; rays += 'M' + PT(sun[0] + Math.cos(ra) * sun[2] * 1.3, sun[1] + Math.sin(ra) * sun[2] * 1.3) + 'L' + PT(sun[0] + Math.cos(ra) * sun[2] * 1.75, sun[1] + Math.sin(ra) * sun[2] * 1.75); }
     P.s('#EBCB82', n1(sun[2] * 2), 'M' + PT(sun[0], sun[1]) + 'l0 0'); P.s('#EBCB82', 3, rays); }
   var mw = ph ? W * 0.62 : W * 0.3, mh = ph ? H * 0.06 : H * 0.07, mx = cx - mw / 2, my = ph ? H * 0.092 : H * 0.01, bulbs = [];
@@ -8772,14 +8788,19 @@ SCENES.culinary = function (W, H, dk, rnd) {
   var bwood = board ? rect(board[0] - 8, board[1] - 8, board[2] + 16, board[3] + 16) + rect(board[0] - 4, board[1] + board[3] + 6, board[2] + 8, 5) : '';
   P.f(C.frame, frame).f(C.wood, rect(wx - fr * 2, wy + wh, ww + fr * 4, fr * 1.2) + bwood);
   if (board) P.f(dk ? '#22362E' : '#2F4A3E', rect(board[0], board[1], board[2], board[3]));
-  var hb = [wx + ww * 0.06, wy + wh + fr * 1.2, ww * 0.88, ph ? 16 : 26], herbs = [];
+  // the window box sits on the sill with its rim just above the sill's top, so the herbs grow out of the box and not out of
+  // the sill board (it used to hang beneath the sill with the herbs sprouting from the wood above it)
+  var hb = [wx + ww * 0.06, wy + wh - (ph ? 3 : 5), ww * 0.88, ph ? 18 : 28], herbs = [];
   var nh = ph ? 7 : 9; for (k = 0; k < nh; k++) herbs.push({x: hb[0] + hb[2] * (k + 0.5) / nh, y: hb[1] + 4, kind: k % 3, s: (ph ? 0.7 : 1) * (0.85 + 0.3 * ((k * 37) % 7) / 7)});
   // the pot rack
   var pots = [], rack = null, bar = '';
-  if (!ph) { rack = [W * 0.255, W * 0.61, H * 0.06]; bar = rect(rack[0], rack[2], rack[1] - rack[0], 6) + n6_circ(rack[0], rack[2] + 3, 5) + n6_circ(rack[1], rack[2] + 3, 5) + n6_line(rack[0] + 20, rack[2], rack[0] + 50, -10, 2.4) + n6_line(rack[1] - 20, rack[2], rack[1] - 50, -10, 2.4);
-    var items = [['pan', 0.05, 0.06, 6], ['pot', 0.058, 0.1, 14], ['pan', 0.06, 0.08, 4], ['pot', 0.05, 0.11, 18], ['pan', 0.045, 0.07, 8], ['ladle', 0.034, 0.09, 4]];
+  // (phones get a shorter rack of their own low on the wall, which used to be a bare stretch of tiles above the range)
+  { rack = ph ? [W * 0.12, W * 0.88, H * 0.4] : [W * 0.255, W * 0.61, H * 0.06]; bar = rect(rack[0], rack[2], rack[1] - rack[0], 6) + n6_circ(rack[0], rack[2] + 3, 5) + n6_circ(rack[1], rack[2] + 3, 5) + (ph ? /* on phones the rail is held by wall brackets, as ceiling rods would cross the window */ rrect(rack[0] + 14, rack[2] - 16, 8, 14, 2) + rrect(rack[1] - 22, rack[2] - 16, 8, 14, 2) + rect(rack[0] + 16.5, rack[2] - 4, 3, 6) + rect(rack[1] - 19.5, rack[2] - 4, 3, 6) : n6_line(rack[0] + 20, rack[2], rack[0] + 50, -10, 2.4) + n6_line(rack[1] - 20, rack[2], rack[1] - 50, -10, 2.4));
+    var items = ph ? [['pan', 0.13, 0.05, 6], ['pot', 0.15, 0.065, 12], ['ladle', 0.085, 0.07, 4], ['pan', 0.115, 0.045, 10]] : [['pan', 0.05, 0.06, 6], ['pot', 0.058, 0.1, 14], ['pan', 0.06, 0.08, 4], ['pot', 0.05, 0.11, 18], ['pan', 0.045, 0.07, 8], ['ladle', 0.034, 0.09, 4]];
     var span = function (q) { return W * q[1] + (q[0] === 'pot' ? H * q[2] * 0.7 * 0.32 + 4 : 0); }, tot = items.reduce(function (a, q) { return a + span(q); }, 0), gap = (rack[1] - rack[0] - 12 - tot) / (items.length - 1), px = rack[0] + 6;
-    items.forEach(function (q) { var w = span(q), cx = px + w / 2, hook = rack[2] + 6; px += w + gap; bar += n6_line(cx, rack[2] + 3, cx, hook + q[3], 2) + n6_arc(cx, hook + q[3] + 2, 2, 3.6, -Math.PI * 0.2, Math.PI * 1.1, 6); pots.push({x: cx, y: hook + q[3] + 4, kind: q[0], w: W * q[1], h: H * q[2]}); });
+    items.forEach(function (q) { var w = span(q), cx = px + w / 2, hook = rack[2] + 6; px += w + gap; bar += n6_line(cx, rack[2] + 3, cx, hook + q[3], 2) + n6_arc(cx, hook + q[3] + 2, 2, 3.6, -Math.PI * 0.2, Math.PI * 1.1, 6); pots.push({x: cx, y: hook + q[3] + 4, kind: q[0], w: W * q[1], h: H * q[2]});
+      // a lidded pot hangs from its hook by a wire bail to its two side lugs (it used to float below an empty hook)
+      if (q[0] === 'pot') { var bpw = W * q[1] / 2, bph = H * q[2] * 0.7, by0 = hook + q[3] + 8 + H * q[2] * 0.3 + bph * 0.3, bAp = hook + q[3] + 5.4; bar += n6_line(cx - 1, bAp, cx - bpw - bph * 0.06, by0, 1.8) + n6_line(cx + 1, bAp, cx + bpw + bph * 0.06, by0, 1.8); } });
   }
   // the pass: hood with heat lamps, the ticket rail and the shelf with plated dishes
   var ps = ph ? [W * 0.52, W * 0.98, H * 0.0, H * 0.215] : [W * 0.67, W * 0.985, H * 0.0, H * 0.27], pw = ps[1] - ps[0], lamps = [], tickets = [];
@@ -8854,12 +8875,12 @@ function n6_kelpGeom(x, y, h, b, seed) { var pts = [], bl = [], n = 18, r = SR(s
   return {pts: pts, bl: bl}; }
 function n6_kelpPath(g, w) { var d = n6_thick(g.pts, w), bl = '', bd = ''; g.bl.forEach(function (q) { bl += n6_leaf(q[0], q[1], q[2], q[3], q[4]); bd += n6_circ(q[0] + Math.cos(q[4] * Math.PI / 180) * w * 0.8, q[1] + Math.sin(q[4] * Math.PI / 180) * w * 0.8, w * 0.55); }); return {stem: d, blades: bl, bladders: bd}; }
 // a spiky sea urchin and a five-armed starfish
-function n6_urchin(x, y, r) { var o = []; for (var i = 0; i < 40; i++) { var a = Math.PI + i / 39 * Math.PI, q = i % 2 ? r : r * 1.7; o.push([x + Math.cos(a) * q, y + Math.sin(a) * q * 0.9]); } return n6_poly(o); }
+function n6_urchin(x, y, r) { var o = []; for (var i = 0; i < 40; i++) { var a = Math.PI + i / 39 * Math.PI, q = i % 2 ? r : r * 1.95; o.push([x + Math.cos(a) * q, y + Math.sin(a) * q * 0.9]); } return n6_poly(o); }
 function n6_starfish(x, y, r, rot) { var o = []; for (var i = 0; i < 10; i++) { var a = rot + -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.42 : r; o.push([x + Math.cos(a) * q, y + Math.sin(a) * q * 0.6]); } return n6_poly(o); }
 SCENES.marinebio = function (W, H, dk, rnd) {
   var ph = H > W, far = Lay(4), refl = Lay(0), mid = Lay(0), near = Lay(0), P = n6_painter([refl, mid, near]);
   var sky = dk ? 'linear-gradient(180deg,#1E4E52 0%,#123E48 10%,#0E3440 40%,#0A2834 72%,#08202A 100%)' : 'linear-gradient(180deg,#C8EBDD 0%,#A8DFD0 8%,#8FD0C2 30%,#6CBDB4 62%,#5FB6B0 100%)';
-  var C = dk ? {ray: 'rgba(150,220,220,0.06)', reef1: '#123C46', reef2: '#0E3440', kelpF: '#1A4A44', kelpF2: '#174238', sand: '#1C3E3E', sandL: '#24504A', sandD: '#163432', rock: '#1E3A44', rockL: '#2A4C56', rockD: '#142A32', urch: '#4A2E5E', star: '#B8584A', anem: '#B8487A', anemL: '#E07AA8', shell: '#C8B8A0', kelp: '#5A6A2E', kelpL: '#7A8A3A', blad: '#8A8A3A', snow: 'rgba(200,240,240,0.35)'}
+  var C = dk ? {ray: 'rgba(150,220,220,0.06)', reef1: '#123C46', reef2: '#0E3440', kelpF: '#1A4A44', kelpF2: '#174238', sand: '#1C3E3E', sandL: '#24504A', sandD: '#163432', rock: '#1E3A44', rockL: '#2A4C56', rockD: '#142A32', urch: '#6A3E86', star: '#B8584A', anem: '#B8487A', anemL: '#E07AA8', shell: '#C8B8A0', kelp: '#5A6A2E', kelpL: '#7A8A3A', blad: '#8A8A3A', snow: 'rgba(200,240,240,0.35)'}
     : {ray: 'rgba(255,255,240,0.16)', reef1: '#6FB8B0', reef2: '#5AA8A4', kelpF: '#7CBCA6', kelpF2: '#72B29C', sand: '#D8E2B8', sandL: '#E8EECC', sandD: '#BCCCA0', rock: '#6E9AA0', rockL: '#8EB8BA', rockD: '#557E86', urch: '#7A4A9A', star: '#F07A5A', anem: '#F07AA8', anemL: '#FFB0CC', shell: '#FFF4E4', kelp: '#A8902E', kelpL: '#C8B048', blad: '#D8BC4A', snow: 'rgba(255,255,255,0.5)'};
   var x, y, k, floorY = H * (ph ? 0.86 : 0.84);
   // far: sunbeams, a distant reef and faded kelp (softly blurred)
@@ -8879,7 +8900,8 @@ SCENES.marinebio = function (W, H, dk, rnd) {
   var ripples = ''; for (k = 0; k < 9; k++) { var ry = floorY + 18 + k * (H - floorY) / 9; for (x = (k % 2) * 40 - 30; x < W + 30; x += 90 + (k * 13) % 40) ripples += n6_thick(n6_fnP(x, x + 46, 6, function (xx) { return ry + Math.sin((xx - x) / 46 * Math.PI) * -3; }), 2); }
   P.f(C.sandD, ripples);
   var kelps = [], kx = ph ? [0.06, 0.24, 0.62, 0.86, 0.97] : [0.03, 0.115, 0.23, 0.33, 0.5, 0.775, 0.875, 0.965];
-  kx.forEach(function (f, i) { var h = (floorY + 10) * (0.9 + 0.12 * ((i * 37) % 5) / 5), xx = W * f; kelps.push({x: xx, y: floorY + 14, h: h, b: (i % 2 ? 1 : -1) * W * 0.03, seed: i * 11 + 5, w: (ph ? 4.5 : 6.5) * (0.85 + 0.3 * ((i * 17) % 4) / 4)}); });
+  // (heights are capped so the fronds stop just under the rippling surface instead of poking up through it)
+  kx.forEach(function (f, i) { var h = Math.min((floorY + 10) * (0.9 + 0.12 * ((i * 37) % 5) / 5), floorY + 14 - H * 0.07 - ((i * 29) % 4) * H * 0.012), xx = W * f; kelps.push({x: xx, y: floorY + 14, h: h, b: (i % 2 ? 1 : -1) * W * 0.03, seed: i * 11 + 5, w: (ph ? 4.5 : 6.5) * (0.85 + 0.3 * ((i * 17) % 4) / 4)}); });
   if (!ANIM) { var st = '', bls = '', bds = ''; kelps.forEach(function (q) { var kp = n6_kelpPath(n6_kelpGeom(q.x, q.y, q.h, q.b, q.seed), q.w); st += kp.stem; bls += kp.blades; bds += kp.bladders; }); P.f(C.kelp, st).f(C.kelpL, bls).f(C.blad, bds); }
   // near: rocks, urchins, starfish, anemones, shells, the sand front
   var rocks = '', rockL = '', rockD = '', urch = '', star = '', anem = [], shells = '';
@@ -8892,7 +8914,7 @@ SCENES.marinebio = function (W, H, dk, rnd) {
   function freeSpot(x, y, r) { if (onRock(x - r, y) || onRock(x + r, y) || onRock(x, y - r * 1.4)) return false; return !used.some(function (q) { return Math.hypot(q[0] - x, q[1] - y) < q[2] + r + 10; }); }
   [['a', ph ? 3 : 5], ['u', ph ? 3 : 5], ['s', ph ? 3 : 5]].forEach(function (kind, ki) {
     for (var n = 0, tries = 0; n < kind[1] && tries < 60; tries++) {
-      var gx = W * (0.04 + rnd() * 0.92), gy = floorY + 24 + rnd() * (H - floorY - (ph ? 60 : 80)), sc = 0.75 + 0.5 * (gy - floorY) / (H - floorY), r = u0 * sc * (kind[0] === 'a' ? 0.34 : kind[0] === 'u' ? 0.17 : 0.3);
+      var gx = W * (0.04 + rnd() * 0.92), gy = floorY + 24 + rnd() * (H - floorY - (ph ? 60 : 80)), sc = 0.75 + 0.5 * (gy - floorY) / (H - floorY), r = u0 * sc * (kind[0] === 'a' ? 0.34 : kind[0] === 'u' ? 0.22 : 0.3);
       if (!freeSpot(gx, gy, r)) continue; used.push([gx, gy, r]); n++;
       if (kind[0] === 'a') anem.push([gx, gy, r]); else if (kind[0] === 'u') urch += n6_urchin(gx, gy - r * 0.2, r); else star += n6_starfish(gx, gy, r, rnd() * 6.28);
     } });
@@ -9398,7 +9420,8 @@ function n3_mr(x, y, len, w, ang, bend) { bend = bend || 0; var t = Math.min(w *
 // a fern frond: a curving rachis with paired pinnae that shrink toward the tip
 function n3_fernFrond(x, y, len, ang, w, droop, o, kA, kB) { var pts = [], i, a0 = ang * Math.PI / 180, n = 9;
   for (i = 0; i <= n; i++) { var t = i / n; pts.push([x + Math.cos(a0) * len * t, y + Math.sin(a0) * len * t + droop * len * t * t]); }
-  o.stem += n3_R(n3_cw([[pts[0][0] - w * 0.12, pts[0][1]], pts[n], [pts[0][0] + w * 0.12, pts[0][1]]]));
+  // the midrib follows the frond's droop (it used to be a straight spike from base to tip, crossing its own leaflets)
+  o.stem += n3_tube(pts, w * 0.24, w * 0.05);
   for (i = 1; i < n; i++) { var p = pts[i], q = pts[i + 1], dir = Math.atan2(q[1] - p[1], q[0] - p[0]), l2 = w * 2.6 * (1 - i / (n + 1)), ww = l2 * 0.22;
     [-1, 1].forEach(function (sg) { var a = dir + sg * 1.0, c = Math.cos(a), sn = Math.sin(a), dx = Math.cos(dir), dy = Math.sin(dir);
       o[sg < 0 ? kA : kB] += n3_R(n3_cw([[p[0], p[1]], [p[0] + c * l2 * 0.45 + dx * ww, p[1] + sn * l2 * 0.45 + dy * ww], [p[0] + c * l2, p[1] + sn * l2], [p[0] + c * l2 * 0.5 - dx * ww * 0.5, p[1] + sn * l2 * 0.5 - dy * ww * 0.5]])); }); } }
@@ -9524,8 +9547,8 @@ SCENES.greenhouse = function (W, H, dk, rnd) {
     if (lr() < 0.55) fallen += n3_P(flat(n3_leafPts(fp[0], fp[1], 9 * sz, 3 * sz, lr() * 360, 0.1), fp[1], 0.45));
     else for (var pq = 0; pq < 3; pq++) petals += n3_E(fp[0] + (lr() - 0.5) * 8 * sz, fp[1] + (lr() - 0.5) * 2 * sz, 2.2 * sz, 1 * sz); }
   add(mid, 'e', Mo.acc1 + petals, G.acc1); add(mid, 'f', Mo.acc2, G.acc2); add(refl, 'k', trunks, dk ? '#4A3A2C' : '#A47A55'); /* behind the bed's plants, so the ones in front hide its base */ add(mid, 'c', fallen);
-  // hanging baskets, grow lamps and misting nozzles hang from the ribs
-  var baskets = []; (ph ? [[1.72, -0.6], [1.3, 0.62], [1.72, 0.12]] : [[1.3, -0.46], [1.3, 0.56], [1.72, -0.74], [1.72, 0.28], [2.38, -0.16]]).forEach(function (q, j) { var m = q[0], a = arch(m, q[1]), s = m * (ph ? 0.6 : 0.8);
+  // hanging baskets, grow lamps and misting nozzles hang from the ribs (the left baskets hang clear of the palm trunks)
+  var baskets = []; (ph ? [[1.72, -0.44], [1.3, 0.62], [1.72, 0.12]] : [[1.3, -0.46], [1.3, 0.56], [1.72, -0.58], [1.72, 0.28], [2.38, -0.16]]).forEach(function (q, j) { var m = q[0], a = arch(m, q[1]), s = m * (ph ? 0.6 : 0.8);
     baskets.push({x: a[0], y: Math.max(-12, a[1]), len: (30 + (j % 3) * 20) * s, s: s, k: j, m: m}); });
   var lamps = (ph ? [[-0.3, 1.3]] : [[-0.12, 1.3], [0.5, 1.72]]).map(function (q) { var a = arch(q[1], q[0]); return {x: a[0], top: Math.max(-20, a[1]), y: Math.max(-20, a[1]) + (ph ? 40 : 64) * q[1] * 0.7, s: q[1] * (ph ? 0.6 : 0.8), m: q[1]}; });
   var noz = []; (ph ? [-0.7, 0.08, 0.7] : [-0.84, -0.52, 0.12, 0.44, 0.84]).forEach(function (c) { var a = arch(1.3, c); if (a[1] > 4) noz.push({x: a[0], y: a[1] + 3, s: ph ? 0.8 : 1}); });
@@ -9811,6 +9834,10 @@ function cf_tongue(x0, y, w, h, sw) { var P = [[x0 - w, y]]; cf_bez([x0 - w, y],
 function cf_stick(A, C, B, s) { var t1 = 0.8, q1 = b2_qpt(A, C, B, t1), c1 = [lerp(A[0], C[0], t1), lerp(A[1], C[1], t1)], c2 = [lerp(C[0], B[0], t1), lerp(C[1], B[1], t1)];
   var nb = b2_qpt(A, C, B, 0.46), tg = [B[0] - A[0], B[1] - A[1]], tl = Math.hypot(tg[0], tg[1]) || 1, nn = [tg[1] / tl, -tg[0] / tl], ne = [nb[0] + nn[0] * 9 * s + tg[0] / tl * 4 * s, nb[1] + nn[1] * 9 * s + tg[1] / tl * 4 * s];
   return {bark: b2_limb(A, c1, q1, 4.4 * s, 2.7 * s, 14), peel: b2_limb(q1, c2, B, 2.75 * s, 2.1 * s, 6), nub: b2_limb(nb, [(nb[0] + ne[0]) / 2, (nb[1] + ne[1]) / 2], ne, 2.3 * s, 1.1 * s, 4)}; }
+// a big shoreline pine: the same four tiers as n3_pine, but the top tier narrows to a point (n3_pine's top is cut almost flat,
+// which shows on the tall trees at the edges)
+function cf_pine(x, y, h, w) { w = w || h * 0.36; var p = [[x - w, y + 1]], k, a, b, ww, w2; for (k = 0; k < 4; k++) { a = k / 4; b = (k + 1) / 4; ww = w * (1 - a * 0.78); w2 = w * (1 - b * 0.78) * (k === 3 ? 0.35 : 1); p.push([x - ww * 0.55, y - h * (a + 0.12)]); p.push([x - w2 * 1.05, y - h * (b - 0.02) - (k === 3 ? h * 0.02 : 0)]); }
+  p.push([x, y - h * 1.08]); for (k = 3; k >= 0; k--) { a = k / 4; b = (k + 1) / 4; ww = w * (1 - a * 0.78); w2 = w * (1 - b * 0.78) * (k === 3 ? 0.35 : 1); p.push([x + w2 * 1.05, y - h * (b - 0.02) - (k === 3 ? h * 0.02 : 0)]); p.push([x + ww * 0.55, y - h * (a + 0.12)]); } p.push([x + w, y + 1]); return n3_P(p); }
 function cf_mallow(A, C, B, s, ex, ey) { var ang = Math.atan2(B[1] - A[1], B[0] - A[0]), co = Math.cos(ang), si = Math.sin(ang), k = 1.35, mx = -3 * s, mw = 15 * s, mh = 12 * s, rr = 4 * s, P = [], i, x = ex === undefined ? B[0] : ex, y = ey === undefined ? B[1] : ey;
   function T(px, py) { return [x + (px * co - py * si) * k, y + (px * si + py * co) * k]; }
   [[mx + mw - rr, -mh / 2 + rr, -Math.PI / 2], [mx + mw - rr, mh / 2 - rr, 0], [mx + rr, mh / 2 - rr, Math.PI / 2], [mx + rr, -mh / 2 + rr, Math.PI]].forEach(function (c) { for (i = 0; i <= 4; i++) { var a = c[2] + i / 4 * Math.PI / 2; P.push(T(c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr)); } });
@@ -9853,7 +9880,7 @@ SCENES.campfire = function (W, H, dk, rnd) {
   add(refl, 'd', stars, 'rgba(255,248,230,0.85)');
   // side pines (midground, both sides) and rocks on the near shore
   var sp = '', sp2 = '';
-  [[0.02, 1.0], [0.07, 0.8], [0.12, 0.65], [0.9, 0.75], [0.95, 0.95], [0.99, 1.1]].forEach(function (q, j) { if (ph && j % 2) return; var xx = W * q[0], hh = H * 0.3 * q[1] * (ph ? 0.8 : 1); var pn2 = n3_pine(xx, shore + 6, hh, hh * 0.3); if (j % 2) sp += pn2; else sp2 += pn2; });
+  [[0.02, 1.0], [0.07, 0.8], [0.12, 0.65], [0.9, 0.75], [0.95, 0.95], [0.99, 1.1]].forEach(function (q, j) { if (ph && j % 2) return; var xx = W * q[0], hh = H * 0.3 * q[1] * (ph ? 0.8 : 1); var pn2 = cf_pine(xx, shore + 6, hh, hh * 0.3); if (j % 2) sp += pn2; else sp2 += pn2; });
   add(mid, 'd', sp, dk ? '#0F1626' : '#3C6A54'); add(mid, 'e', sp2, dk ? '#121A2C' : '#467860');
   // the near shore
   var ground = n3_fn(-40, W + 40, 10, function (x) { return shore + Math.sin(x / 90 + 1) * 4 + Math.sin(x / 31) * 1.5; });
@@ -9906,7 +9933,8 @@ SCENES.campfire = function (W, H, dk, rnd) {
     [0.78, 0.55, 0.32].forEach(function (rr) { var q = c.cap(c.r * rr); q.push(q[0]); lgLines.push(q); });
     var cc = c.P(c.e * c.L / 2, 0, 0), ce = c.P(c.e * c.L / 2, 0.9, c.r * 0.86), cm = c.P(c.e * c.L / 2, 0.75, c.r * 0.45); lgLines.push([cc, cm, ce]); });
   // the marshmallow stick: planted in the ground left of the log, its tip over the fire
-  var stA = [fx - 175 * fs, fyy + 5 * fs], stB = [fx - 40 * fs, fyy - 96 * fs], stCtl = [(stA[0] + stB[0]) / 2 - 2 * fs, (stA[1] + stB[1]) / 2 - 6 * fs];
+  // (the tip holds the marshmallow just above the flame tips; it used to dangle high above the fire, out of the heat)
+  var stA = [fx - 175 * fs, fyy + 5 * fs], stB = [fx - 30 * fs, fyy - 63 * fs], stCtl = [(stA[0] + stB[0]) / 2 - 2 * fs, (stA[1] + stB[1]) / 2 - 6 * fs];
   var stPts = []; for (k = 0; k <= 16; k++) stPts.push(b2_qpt(stA, stCtl, stB, k / 16));
   function nearStick(p) { for (var j = 0; j < stPts.length; j++) if (Math.hypot(p[0] - stPts[j][0], p[1] - stPts[j][1]) < 6 * fs) return true; return false; }
   var bark = ''; lgLines.forEach(function (q) { var run = []; q.forEach(function (pp) { if (nearStick(pp)) { if (run.length > 1) bark += pline(run); run = []; } else run.push(pp); }); if (run.length > 1) bark += pline(run); });
@@ -10159,6 +10187,12 @@ SCENES.aquarium = function (W, H, dk, rnd) {
       bLeg += n3_P([P(ma, xl, y + st), P(mb, xl, y + st), P(mb, xl, fB), P(ma, xl, fB)]) + n3_P([P(mb, xl, y + st), P(mb, xr, y + st), P(mb, xr, fB), P(mb, xl, fB)]); bPolys.push([P(ma, xl, y + st), P(mb, xl, y + st), P(mb, xl, fB), P(ma, xl, fB)], [P(mb, xl, y + st), P(mb, xr, y + st), P(mb, xr, fB), P(mb, xl, fB)]); });
     bPolys.push([P(m2, xo, y), P(m2, xi, y), P(m2, xi, y + st), P(m2, xo, y + st)]); });
   add(near, 'e', bLeg + bFace, dk ? '#0E1E34' : '#2A4660'); add(near, 'h', bTop, dk ? '#2C5478' : '#8FB4CC'); add(near, 'i', bSlat, dk ? '#0E1E34' : '#2A4660');
+  // each bench casts a soft shadow on the walkway like the corals do on the sand (they used to stand on the floor without one).
+  // It paints late (after the corals), so only the floor in front of the seat is shaded, with a notch where the front leg stands
+  var bSh = ''; [[-1, ph ? 1.7 : 1.9, ph ? 2.5 : 2.8], [1, 1.25, 1.6]].forEach(function (b) { var sd = b[0], m1 = b[1], m2 = b[2], mA = Math.max(m1, m2 * 0.835), mB = m2 * 1.07, mb = m1 + (m2 - m1) * 0.88, X = function (k) { return sd * af * k; };
+    bSh += n3_P([P(mb, X(0.58), fB), P(mb, X(0.9), fB), P(mB, X(0.86), fB), P(mB, X(0.62), fB)]);
+    if (mb > mA) bSh += n3_P([P(mA, X(0.58), fB), P(mA, X(0.655 * mb / mA), fB), P(mb, X(0.655), fB), P(mb, X(0.58), fB)]) + n3_P([P(mA, X(0.805 * mb / mA), fB), P(mA, X(0.9), fB), P(mb, X(0.9), fB), P(mb, X(0.805), fB)]); });
+  if (!near.I) near.I = E(); add(near, 'I', bSh, dk ? 'rgba(0,8,22,0.45)' : 'rgba(20,40,64,0.34)');
   var inB = function (x, y) { return bPolys.some(function (P2) { var c = false; for (var i2 = 0, j2 = P2.length - 1; i2 < P2.length; j2 = i2++) { var a2 = P2[i2], b2 = P2[j2]; if ((a2[1] > y) !== (b2[1] > y) && x < (b2[0] - a2[0]) * (y - a2[1]) / (b2[1] - a2[1]) + a2[0]) c = !c; } return c; }); };
   var seams = '', seamsFar = '';
   seamL.forEach(function (R) { var pl = R.pts, out = '', run = []; for (var s2 = 1; s2 < pl.length; s2++) { var a = pl[s2 - 1], b = pl[s2], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)); for (var q = s2 === 1 ? 0 : 1; q <= n; q++) { var px2 = a[0] + (b[0] - a[0]) * q / n, py2 = a[1] + (b[1] - a[1]) * q / n;
@@ -22104,7 +22138,8 @@ ENGINES.nighttrain = function (A, v, dk) {
       o.fillStyle = C.cover; o.fill(new Path2D(p.cloth)); o.fill(new Path2D(p.lace)); shade(o, p.cloth, s.top, s.top + 140 * S, 'rgba(255,255,255,0.25)', dk ? 'rgba(80,60,100,0.18)' : 'rgba(170,140,120,0.18)'); o.fillStyle = dk ? 'rgba(60,40,80,0.22)' : 'rgba(150,120,100,0.2)'; o.fill(new Path2D(p.clothFold)); });
     o.fillStyle = 'rgba(255,255,255,0.22)'; o.fill(new Path2D(rrect(G.tbl[0] - 22 * S, TB.front - 1 * S, G.tbl[1] - G.tbl[0] + 44 * S, 2.5 * S, 1.2 * S)));
     if (ph) return;
-    var mx = G.x1 + G.fr + 18, mw = W - G.seat.bf - 14 - mx, my = G.y0 + 6, mh = Math.min(mw * 0.72, G.seat.top - 50 - my);
+    // the route map hangs clear of the right-hand curtain (its frame used to overlap the curtain's outer edge)
+    var mw = W - G.seat.bf - 14 - (G.x1 + G.fr + 18), mx = G.x1 + G.fr + 18 * S + 16, my = G.y0 + 6, mh = Math.min(mw * 0.72, G.seat.top - 50 - my);
     if (mw > 50 && mh > 34) { o.fillStyle = dk ? '#2C1C28' : '#7A4A30'; o.fill(new Path2D(rrect(mx - 6, my - 6, mw + 12, mh + 12, 5))); o.fillStyle = dk ? '#CFC2AC' : '#F6EBD2'; o.fillRect(mx, my, mw, mh);
       o.fillStyle = dk ? '#8AA89A' : '#B8DCA8'; o.beginPath(); o.ellipse(mx + mw * 0.3, my + mh * 0.62, mw * 0.25, mh * 0.24, 0.3, 0, 7); o.ellipse(mx + mw * 0.72, my + mh * 0.32, mw * 0.2, mh * 0.18, -0.3, 0, 7); o.fill(); o.fillStyle = dk ? '#7A9AC0' : '#A8D8F2'; o.fillRect(mx + mw * 0.58, my + mh * 0.64, mw * 0.42, mh * 0.36);
       o.strokeStyle = '#B8484C'; o.lineWidth = 2; o.setLineDash([4, 3]); o.beginPath(); o.moveTo(mx + 8, my + mh - 10); o.quadraticCurveTo(mx + mw * 0.5, my + 8, mx + mw - 10, my + 14); o.stroke(); o.setLineDash([]);
