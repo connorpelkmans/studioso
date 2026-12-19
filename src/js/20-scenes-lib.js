@@ -10101,10 +10101,11 @@ SCENES.diadelosmuertos = function (W, H, dk, rnd) {
   else { var st = ''; spread(0, 0, W, gy - H * 0.32, 34, 34, rnd, 1).forEach(function (c) { if (c.q < 0.3 && Math.hypot(c.x - moon[0], c.y - moon[1]) > moon[2] + 10) st += n4_c(c.x, c.y, 0.5 + c.r * 0.9); }); add(bg, 'h', st, 'rgba(255,236,230,0.75)'); add(far, 'c', n4_c(moon[0], moon[1], moon[2] * 2.6), 'rgba(255,220,200,0.25)'); add(bg, 'g', n4_c(moon[0], moon[1], moon[2]), C.moon); }
   var hl = ridge(W, gy - H * (ph ? 0.2 : 0.24), [[H * 0.05, 210, 1.2], [H * 0.015, 70, 0.3]], 8), hA = '', hB = '', hC = '', hw = '';
   add(bg, 'a', below(hl, gy + 4), C.hill);
-  add(bg, 'b', below(ridge(W, gy - H * (ph ? 0.12 : 0.14), [[H * 0.03, 160, 2.2], [H * 0.01, 50, 1]], 8), gy + 4), C.hill2);
+  var hRoof = '', hill2 = below(ridge(W, gy - H * (ph ? 0.12 : 0.14), [[H * 0.03, 160, 2.2], [H * 0.01, 50, 1]], 8), gy + 4);
   spread(0, gy - H * 0.34, W, H * 0.3, ph ? 22 : 30, ph ? 16 : 20, rnd, 0.9).forEach(function (c) { var top = n4_yOn(hl, c.x); if (c.y < top + 6 || c.q < 0.25) return; var w = (ph ? 10 : 14) + c.r * (ph ? 8 : 12), h = (ph ? 7 : 10) + c.k * 8, s = rect(c.x - w / 2, c.y - h, w, h);
-    if (c.q < 0.5) hA += s; else if (c.q < 0.75) hB += s; else hC += s; if (dk ? c.r < 0.6 : c.r < 0.4) hw += rect(c.x - 1.5, c.y - h * 0.65, 3, 3.5); });
-  add(bg, 'c', hA, C.hA); add(bg, 'd', hB, C.hB); add(bg, 'e', hC, C.hC); add(bg, 'f', hw, C.hWin);
+    if (c.q < 0.5) hA += s; else if (c.q < 0.75) hB += s; else hC += s; if (dk ? c.r < 0.6 : c.r < 0.4) hw += rect(c.x - 1.5, c.y - h * 0.65, 3, 3.5); hRoof += rect(c.x - w / 2 - 1, c.y - h - 2, w + 2, 3) + rect(c.x + w / 2 - 2.5, c.y - h + 1, 2.5, h - 1); });
+  add(bg, 'b', hA, C.hA); add(bg, 'c', hB, C.hB); add(bg, 'd', hC, C.hC); add(bg, 'e', hRoof, dk ? 'rgba(20,6,30,0.45)' : 'rgba(170,90,60,0.35)'); add(bg, 'f', hw, C.hWin);
+  add(bg, 'g', hill2, C.hill2);
   var walls = ['', '', ''], trim = '', door = '', glass = '', shade = '', bars = '', wins = [];
   x = -20 - rnd() * 30; k = 0;
   while (x < W + 20) { var w = (ph ? 110 : 170) + rnd() * (ph ? 40 : 70), h = H * ((ph ? 0.15 : 0.19) + rnd() * 0.07), top = gy - h, ci = k % 3;
@@ -10121,7 +10122,7 @@ SCENES.diadelosmuertos = function (W, H, dk, rnd) {
     x += w; k++; }
   add(mid, 'a', walls[0], C.pink); add(mid, 'b', walls[1], C.teal); add(mid, 'c', walls[2], C.yel); add(mid, 'd', trim, C.trim); add(mid, 'e', door, C.door); add(mid, 'h', glass, C.glass); add(mid, 'g', shade, C.shade); stk(mid, 't', bars, C.bars, 1.3);
   var cob = ''; for (var ry = gy + 6, rr = 0; ry < H + 10; rr++) { var hgt = 6 + (ry - gy) * 0.1, cw = 14 + (ry - gy) * 0.3; for (var cx = (rr % 2) * cw * 0.5 - 10; cx < W + 10; cx += cw) cob += 'M' + PT(cx + 2, ry + hgt * 0.5) + ' Q' + PT(cx + cw / 2, ry - 1) + ' ' + PT(cx + cw - 2, ry + hgt * 0.5) + ' Q' + PT(cx + cw / 2, ry + hgt + 1) + ' ' + PT(cx + 2, ry + hgt * 0.5) + ' '; ry += hgt + 2; }
-  add(mid, 'f', rect(-10, gy, W + 20, H - gy + 10), C.street); stk(mid, 's', cob, C.cob, 1);
+  add(mid, 'f', rect(-10, gy, W + 20, H - gy + 10), C.street); add(mid, 'i', rect(-10, gy, W + 20, 6), C.shade); add(mid, 'j', rect(-10, gy + 6, W + 20, 2), dk ? 'rgba(255,200,190,0.12)' : 'rgba(255,240,222,0.55)'); stk(mid, 's', cob, C.cob, 1);
   var S = ph ? 1 : Math.max(0.55, Math.min(1.1, H / 820)), ox = W * (ph ? 0.3 : 0.2), ob = H * (ph ? 0.9 : 0.972), tw = (ph ? [196, 152, 110] : [300, 234, 170]).map(function (v) { return v * S; }), th = (ph ? 27 : 40) * S, cloth = '', mag = '', ora = '', yel = '', leafs = '', wood = '', nsh = '', folds = '', tiers = [];
   var cb = ph ? 8 : 10 * S;
   for (i = 0; i < 3; i++) { var tb = ob - i * th, tt = tb - th, tx0 = ox - tw[i] / 2;
@@ -10145,7 +10146,7 @@ SCENES.diadelosmuertos = function (W, H, dk, rnd) {
   var pw0 = (ph ? 16 : 30) * S;
   path.forEach(function (p, j) { var wd = pw0 * (1 - j / 40 * 0.45); for (var q = 0; q < 12; q++) { var ox2 = (rnd() - 0.5) * wd * 2, oy2 = (rnd() - 0.5) * wd * 0.55, s = (ph ? 2.9 : 4.2) * S * (1 - j / 90), pp = n4_re(p[0] + ox2, p[1] + oy2, s * 1.3, s * 0.72, rnd() * 180); if (q % 3 === 0) yel += pp; else ora += pp; }
     if (j % 4 === 2 && j < 38) { var side = (j / 4) % 2 ? 1 : -1; if (j % 8 === 2) ora += n4_mari(p[0] + side * wd * 0.85, p[1] + side * wd * 0.12, (ph ? 4.6 : 6.8) * S); else yel += n4_mari(p[0] + side * wd * 0.8, p[1] + side * wd * 0.12, (ph ? 4.2 : 6.2) * S); } });
-  add(near, 'a', cloth, C.cloth); add(near, 'b', mag, C.mag); add(near, 'c', ora, C.ora); add(near, 'd', yel, C.yel2); add(near, 'e', wood, C.wood); add(near, 'f', leafs, C.leaf); add(near, 'h', nsh, C.nsh);
+  add(near, 'a', cloth, C.cloth); add(near, 'b', mag, C.mag); add(near, 'c', wood, C.wood); add(near, 'd', leafs, C.leaf); add(near, 'e', ora, C.ora); add(near, 'f', yel, C.yel2); add(near, 'h', nsh, C.nsh);
   var candles = [], treats, ts = (ph ? 0.75 : 1) * Math.min(1, S);
   tiers.forEach(function (T, ti) { var w = T.x1 - T.x0, n = ti === 0 ? 4 : 2; for (var q = 0; q < n; q++) { var cx2 = n === 2 ? T.x0 + w * (q ? 0.93 : 0.07) : T.x0 + w * (0.05 + q / (n - 1) * 0.9), ch = (ph ? 12 : 18) * S * (0.8 + ((q + ti) % 3) * 0.2); candles.push({x: cx2, y: T.y - ch, b: T.y, w: (ph ? 4 : 5.5) * S, h: ch}); } });
   var jh = (ph ? 15 : 22) * S, jw = (ph ? 5.2 : 7) * S, jars = [[ox - tw[0] / 2 - (ph ? 20 : 30) * S, ob + 1], [path[14][0], path[14][1] - pw0 * 0.7], [path[26][0], path[26][1] - pw0 * 0.6]];
@@ -10162,8 +10163,8 @@ SCENES.diadelosmuertos = function (W, H, dk, rnd) {
       else if (T.ti === 1) { [[-0.27, 16], [0.27, 14]].forEach(function (q) { var bx = cx + q[0] * w, r = q[1] * s, d2 = []; for (var k2 = 0; k2 <= 12; k2++) { var a2 = Math.PI * k2 / 12; d2.push([bx - Math.cos(a2) * r, T.y - Math.sin(a2) * r * 0.62]); } sE += n4_pg(d2); }); skull(cx - w * 0.04, T.y - 11 * s, 10 * s); skull(cx + w * 0.1, T.y - 9 * s, 8 * s); }
       else { [-0.36, -0.28, 0.24, 0.32].forEach(function (q, k2) { if (k2 % 2) sD += n4_c(cx + q * w, T.y - 7 * s, 7 * s); else sC += n4_c(cx + q * w, T.y - 7 * s, 7 * s); }); skull(cx - w * 0.1, T.y - 9 * s, 8 * s); skull(cx + w * 0.06, T.y - 9 * s, 8 * s); } });
     candles.forEach(function (c) { var fh = c.h * 0.6; sC += n4_flame(c.x, c.y - 1, fh, c.w * 0.75); sD += n4_flame(c.x, c.y - 1, fh * 0.55, c.w * 0.4); });
-    add(near, 'a', sA); add(near, 'b', sB); add(near, 'c', sC); add(near, 'd', sD); add(near, 'e', sE);
-    var fwS = (ph ? 26 : 34) * Math.min(1, S * (ph ? 1 : 1.05)), fhS = fwS * 1.25, PK = ['b', 'c', 'f', 'd'], strs = ''; pic.forEach(function (s, si) { strs += pline(n4_cat(s[0], s[1], s[2], s[3], s[4], 30)); var n = Math.floor((s[2] - s[0]) / (fwS + 14)); for (var q = 0; q < n; q++) { var p = n4_at(s[0], s[1], s[2], s[3], s[4], (q + 0.5) / n), fl = [[p[0] - fwS / 2, p[1]], [p[0] + fwS / 2, p[1]]]; for (var z = 0; z <= 6; z++) fl.push([p[0] + fwS / 2 - z * fwS / 6, p[1] + fhS * (z % 2 ? 1 : 0.86)]); add(near, PK[(q + si * 2) % 4], n4_pg(fl)); } });
+    add(near, 'a', sA); add(near, 'b', sB); add(near, 'e', sC); add(near, 'f', sD); add(near, 'c', sE);
+    var fwS = (ph ? 26 : 34) * Math.min(1, S * (ph ? 1 : 1.05)), fhS = fwS * 1.25, PK = ['b', 'e', 'd', 'f'], strs = ''; pic.forEach(function (s, si) { strs += pline(n4_cat(s[0], s[1], s[2], s[3], s[4], 30)); var n = Math.floor((s[2] - s[0]) / (fwS + 14)); for (var q = 0; q < n; q++) { var p = n4_at(s[0], s[1], s[2], s[3], s[4], (q + 0.5) / n), fl = [[p[0] - fwS / 2, p[1]], [p[0] + fwS / 2, p[1]]]; for (var z = 0; z <= 6; z++) fl.push([p[0] + fwS / 2 - z * fwS / 6, p[1] + fhS * (z % 2 ? 1 : 0.86)]); add(near, PK[(q + si * 2) % 4], n4_pg(fl)); } });
     stk(near, 's', strs, C.ink, 1);
   }
   return {sky: sky, far: far, refl: bg, mid: mid, near: near};
