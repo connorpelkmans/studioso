@@ -12421,6 +12421,14 @@ SCENES.greece = function (W, H, dk, rnd) {
   greece_bloom(bl0, s, rnd, B); greece_bloom(bl2, s, rnd, B);
   var trA = [], trB = []; for (y = hG - 8 * s; y >= hT; y -= 6 * s) { var tq = (hG - y) / (hG - hT), tcx2 = dX + dW + 8 * s + Math.sin(y / (14 * s)) * 4 * s + tq * 6 * s, tw3 = (3.4 - tq * 1.6) * s; trA.push([tcx2 - tw3 / 2, y]); trB.unshift([tcx2 + tw3 / 2, y]); }
   N.f += greece_pg(trA.concat(trB));
+  // the climbing stem from the pot to the roof was a bare wavy brown line (read as a rope); give it leaves along its length and a few blooms
+  // near the top where it meets the roof-line bougainvillea (deterministic, so the scene's random sequence is unchanged)
+  (function () { var lf = function (x, y, side, L, tilt) { var a = side > 0 ? -0.45 - tilt : Math.PI + 0.45 + tilt, ca = Math.cos(a), sa = Math.sin(a), nx = -sa, ny = ca, w = L * 0.3, l = [], r = [];
+      for (var m = 0; m <= 6; m++) { var t = m / 6, ww = Math.sin(Math.PI * Math.pow(t, 0.8)) * w, bx = x + ca * L * t, by = y + sa * L * t + t * t * L * 0.18; l.push([bx + nx * ww, by + ny * ww]); r.unshift([bx - nx * ww, by - ny * ww]); }
+      return greece_pg(l.concat(r.slice(1, -1))); };
+    for (var k = 1; k < trA.length - 1; k++) { var q = (trA[k][1] - hT) / Math.max(1, hG - hT), x = (trA[k][0] + trB[trB.length - 1 - k][0]) / 2, y = trA[k][1], side = k % 2 ? 1 : -1, L = (6.5 + (1 - q) * 2.5 + (k % 3) * 0.8) * s;
+      N.d += lf(x, y, side, L, (k % 3) * 0.15); if (k % 4 === 0) N.d += lf(x, y - 3 * s, -side, L * 0.75, 0.3);
+      if (q < 0.4 && k % 2 === 0) N.e += greece_c(x - side * 4.5 * s, y - 1.5 * s, 2.2 * s) + greece_c(x - side * 6.8 * s, y + 1.2 * s, 1.8 * s) + greece_c(x - side * 3.2 * s, y + 2.2 * s, 1.6 * s); } })();
   var lx = dX - 16 * s, ly = hG - dH - 2 * s; N.g += rect(lx - 0.8 * s, ly - 10 * s, 1.6 * s, 6 * s) + greece_pg([[lx - 5 * s, ly - 4 * s], [lx + 5 * s, ly - 4 * s], [lx + 3.5 * s, ly + 9 * s], [lx - 3.5 * s, ly + 9 * s]]); N.h += rect(lx - 3 * s, ly - 1.5 * s, 6 * s, 8.5 * s); nearWin.push([lx, ly + 3 * s, 10 * s]);
   N.b += rect(-12, hG - 5 * s, dX - 6 * s + 12, 5 * s) + rect(dX + dW + 6 * s, hG - 5 * s, hx1 - dX - dW - 14 * s, 5 * s);
   greece_pot(dX + dW + 7 * s, hG + 2 * s, s * 1.1, P2);
