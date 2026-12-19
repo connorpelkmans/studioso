@@ -368,7 +368,9 @@ SCENES.arctic = function (W, H, dk, rnd) {
   stk(refl, 's', sG, dk ? 'rgba(120,255,190,0.2)' : 'rgba(90,200,165,0.22)', 2.2); stk(refl, 't', sV, dk ? 'rgba(190,150,255,0.2)' : 'rgba(160,130,235,0.2)', 2.2); }
   var back = ridge(W, hz - H * (ph ? 0.1 : 0.18), [[H * (ph ? 0.06 : 0.12), 120, 0.9], [H * 0.03, 47, 2.1]], 6, true);
   var front = ridge(W, hz - H * (ph ? 0.035 : 0.06), [[H * (ph ? 0.03 : 0.05), 90, 3.1], [H * 0.015, 33, 0.7]], 6, true);
-  var snl = hz - H * (ph ? 0.075 : 0.13), snow = back.map(function (p) { return [p[0], Math.max(p[1], Math.min(p[1] + 30, snl))]; });
+  // snow reaches further down the peaks, with a ragged lower edge, so it follows each mountain's shoulders instead of
+  // sitting on the very tip like a small paper hat
+  var snl = hz - H * (ph ? 0.062 : 0.108), snow = back.map(function (p) { var jag = 5 * Math.sin(p[0] / 9) + 4 * Math.sin(p[0] / 23 + 1.3); return [p[0], Math.max(p[1], Math.min(p[1] + (ph ? 40 : 58), snl + jag))]; });
   function mir(pts) { return pts.map(function (p) { return [p[0], hz + (hz - p[1]) * 0.85]; }); }
   if (ANIM) { ANIM.back = back; ANIM.backM = mir(back); ANIM.front = front; ANIM.snow = snow; }
   add(mid, 'b', below(back, hz + 2), dk ? '#1A2D48' : '#9FB4D2'); add(mid, 'c', poly(back.concat(snow.slice().reverse())), dk ? '#7C92B4' : '#F6F9FD');
