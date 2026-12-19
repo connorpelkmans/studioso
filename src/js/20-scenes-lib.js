@@ -10267,7 +10267,7 @@ SCENES.ramadan = function (W, H, dk, rnd) {
   // a pointed (Moorish) arch: straight sides up to the springing line, then two arcs meeting in a point
   function arch(x, y, w, h) { var r = w / 2, sp = y + r * 1.1, p = [[x - r, y + h], [x - r, sp]]; for (var k = 1; k <= 8; k++) { var u = k / 8; p.push([x - r * Math.cos(u * Math.PI / 2) * (1 - 0.15 * u), sp - r * 1.1 * Math.sin(u * Math.PI / 2)]); } for (k = 7; k >= 0; k--) { var u2 = k / 8; p.push([x + r * Math.cos(u2 * Math.PI / 2) * (1 - 0.15 * u2), sp - r * 1.1 * Math.sin(u2 * Math.PI / 2)]); } p.push([x + r, y + h]); return n4_pg(p); }
   function cres(x, y, r) { return n4_cres(x, y, r, r * 0.42, -r * 0.2, r * 0.82); }
-  var rim = '', domeHi = '', sill = '';
+  var rim = '', domeHi = '', sill = '', dShade = '', tShade = '', tRim = '', tDoor = '';
   var hwin = [], cb2 = pt + 4, bA = '', bB = '', dome = '', win = '', tower = '', shade = '', door = '', gold = '', wins = [], roofs = [];
   x = -30 + rnd() * 20; var bi = 0;
   while (x < W + 30) { w = (ph ? 60 : 90) + rnd() * (ph ? 50 : 80); h = H * ((ph ? 0.06 : 0.07) + rnd() * (ph ? 0.08 : 0.1)); var top = cb2 - h, body = rect(x, top, w, h + 6) + rect(x - 3, top - 4, w + 6, 5);
@@ -10282,23 +10282,25 @@ SCENES.ramadan = function (W, H, dk, rnd) {
   bA += rect(gdx - gdr * 1.15, gdy, gdr * 2.3, cb2 - gdy + 6) + rect(gdx - gdr * 0.95, gdy - gdr * 0.25, gdr * 1.9, gdr * 0.28);
   dome += n4_dome(gdx, gdy - gdr * 0.24, gdr * 0.88, gdr * 0.95) + n4_dome(gdx - gdr * 1.6, gdy + gdr * 0.5, gdr * 0.4, gdr * 0.42) + n4_dome(gdx + gdr * 1.6, gdy + gdr * 0.5, gdr * 0.4, gdr * 0.42);
   // moonlit sheen on the left of each dome, shade on the right, and a band of little arches round the main drum
-  [[gdx, gdy - gdr * 0.24, gdr * 0.88, gdr * 0.95], [gdx - gdr * 1.6, gdy + gdr * 0.5, gdr * 0.4, gdr * 0.42], [gdx + gdr * 1.6, gdy + gdr * 0.5, gdr * 0.4, gdr * 0.42]].forEach(function (d) { domeHi += n4_dome(d[0] - d[2] * 0.42, d[1], d[2] * 0.38, d[3] * 0.8); shade += n4_dome(d[0] + d[2] * 0.5, d[1], d[2] * 0.42, d[3] * 0.78); });
+  [[gdx, gdy - gdr * 0.24, gdr * 0.88, gdr * 0.95], [gdx - gdr * 1.6, gdy + gdr * 0.5, gdr * 0.4, gdr * 0.42], [gdx + gdr * 1.6, gdy + gdr * 0.5, gdr * 0.4, gdr * 0.42]].forEach(function (d) { domeHi += n4_dome(d[0] - d[2] * 0.42, d[1], d[2] * 0.38, d[3] * 0.8); dShade += n4_dome(d[0] + d[2] * 0.5, d[1], d[2] * 0.42, d[3] * 0.78); });
   for (j = -3; j <= 3; j++) door += arch(gdx + j * gdr * 0.24, gdy - gdr * 0.2, gdr * 0.1, gdr * 0.2);
   bB += rect(gdx - gdr * 2.05, gdy + gdr * 0.5, gdr * 0.9, cb2 - gdy) + rect(gdx + gdr * 1.15, gdy + gdr * 0.5, gdr * 0.9, cb2 - gdy);
   for (j = -2; j <= 2; j++) { door += rect(gdx + j * gdr * 0.38 - gdr * 0.09, gdy + gdr * 0.25, gdr * 0.18, gdr * 0.35) + n4_e(gdx + j * gdr * 0.38, gdy + gdr * 0.25, gdr * 0.09, gdr * 0.09); wins.push({x: gdx + j * gdr * 0.38, y: gdy + gdr * 0.4, b: 99}); }
   gold += rect(gdx - 1.5, gdy - gdr * 1.36, 3, gdr * 0.24) + n4_c(gdx, gdy - gdr * 1.3, 3) + cres(gdx, gdy - gdr * 1.36 - 6, ph ? 5 : 7) + rect(gdx - gdr * 1.15, gdy - 2, gdr * 2.3, 3) + rect(gdx - gdr * 1.15, gdy + gdr * 0.2, gdr * 2.3, 1.6);
-  [[gdx - gdr * 2.6, 1], [gdx + gdr * 2.6, 0.9], [W * (ph ? 0.9 : 0.15), 0.8]].forEach(function (q) { var th = H * (ph ? 0.22 : 0.27) * q[1], tw = ph ? 9 : 13; tower += n4_tower(q[0], cb2, tw, th); gold += rect(q[0] - 1, cb2 - th - tw * 2.6 - 8, 2, 8) + cres(q[0], cb2 - th - tw * 2.6 - 12, ph ? 3.4 : 4.6) + rect(q[0] - tw * 0.8, cb2 - th * 0.62 + tw * 0.35 - 1.6, tw * 1.6, 1.6); rim += rect(q[0] - tw * 0.5, cb2 - th, tw * 0.25, th); shade += rect(q[0] + tw * 0.15, cb2 - th, tw * 0.35, th); for (var k = 0; k < 3; k++) wins.push({x: q[0], y: cb2 - th * (0.25 + k * 0.22), b: 98}); door += rect(q[0] - 2, cb2 - th * 0.3, 4, 7) + rect(q[0] - 2, cb2 - th * 0.52, 4, 7); });
+  [[gdx - gdr * 2.6, 1], [gdx + gdr * 2.6, 0.9], [W * (ph ? 0.9 : 0.15), 0.8]].forEach(function (q) { var th = H * (ph ? 0.22 : 0.27) * q[1], tw = ph ? 9 : 13; tower += n4_tower(q[0], cb2, tw, th); gold += rect(q[0] - 1, cb2 - th - tw * 2.6 - 8, 2, 8) + cres(q[0], cb2 - th - tw * 2.6 - 12, ph ? 3.4 : 4.6) + rect(q[0] - tw * 0.8, cb2 - th * 0.62 + tw * 0.35 - 1.6, tw * 1.6, 1.6); tRim += rect(q[0] - tw * 0.5, cb2 - th, tw * 0.25, th); tShade += rect(q[0] + tw * 0.15, cb2 - th, tw * 0.35, th); for (var k = 0; k < 3; k++) wins.push({x: q[0], y: cb2 - th * (0.25 + k * 0.22), b: 98}); tDoor += rect(q[0] - 2, cb2 - th * 0.3, 4, 7) + rect(q[0] - 2, cb2 - th * 0.52, 4, 7); });
   var blk = [[gdx - gdr * 1.15, gdy, gdx + gdr * 1.15], [gdx - gdr * 2.05, gdy + gdr * 0.5, gdx - gdr * 1.15], [gdx + gdr * 1.15, gdy + gdr * 0.5, gdx + gdr * 2.05]], twr = [[gdx - gdr * 2.6, 1], [gdx + gdr * 2.6, 0.9], [W * (ph ? 0.9 : 0.15), 0.8]];
+  var dms = [[gdx, gdy - gdr * 0.24, gdr * 0.88, gdr * 0.95], [gdx - gdr * 1.6, gdy + gdr * 0.5, gdr * 0.4, gdr * 0.42], [gdx + gdr * 1.6, gdy + gdr * 0.5, gdr * 0.4, gdr * 0.42]];
   var inBlk = function (x, y) { return blk.some(function (b) { return x >= b[0] && x <= b[2] && y >= b[1]; }); };
   hwin.forEach(function (h) { var wx = h[0], wy = h[1], cs = [[wx - 3.5, wy - 3.5], [wx + 3.5, wy - 3.5], [wx - 3.5, wy + 9], [wx + 3.5, wy + 9]], n = cs.filter(function (c) { return inBlk(c[0], c[1]); }).length, tw = ph ? 9 : 13;
-    if (n > 0 && n < 4) return; if (twr.some(function (q) { return Math.abs(wx - q[0]) < 3.5 + tw * 0.85 && wy + 9 > cb2 - H * (ph ? 0.22 : 0.27) * q[1] - tw * 2.6; })) return;
+    if (n > 0 && n < 4) return; if (dms.some(function (d) { return Math.abs(wx - d[0]) < d[2] * 1.15 + 4 && wy + 9 > d[1] - d[3] * 1.3 && wy - 5 < d[1]; })) return; if (twr.some(function (q) { return Math.abs(wx - q[0]) < 3.5 + tw * 0.85 && wy + 9 > cb2 - H * (ph ? 0.22 : 0.27) * q[1] - tw * 2.6; })) return;
     win += arch(wx, wy - 4, 7.5, 13.5); sill += rect(wx - 5, wy + 9.4, 10, 1.8); wins.push({x: wx, y: wy + 3, b: h[2]}); });
   roofs = roofs.filter(function (r) { return !inBlk(r.x, r.y - 6) && !inBlk(r.x, r.y - 14) && !twr.some(function (q) { return Math.abs(r.x - q[0]) < 20 * (ph ? 0.7 : 1); }) && !(Math.abs(r.x - gdx) < gdr * 1.1 && r.y - 14 > gdy - gdr * 1.3); });
-  add(mid, 'a', bA, C.bA); add(mid, 'b', bB, C.bB); add(mid, 'c', dome, C.dome); add(mid, 'd', win, C.win); add(mid, 'e', tower, C.tower); add(mid, 'f', shade, C.shade); add(mid, 'g', door, C.door); add(mid, 'h', gold, C.gold);
-  add(mid, 'i', rim, dk ? 'rgba(160,170,255,0.16)' : 'rgba(255,248,230,0.55)'); add(mid, 'j', domeHi, dk ? 'rgba(170,190,255,0.16)' : 'rgba(255,255,255,0.3)'); add(mid, 'k', sill, dk ? 'rgba(150,160,240,0.3)' : 'rgba(255,240,210,0.75)');
+  var rimC = dk ? 'rgba(160,170,255,0.16)' : 'rgba(255,248,230,0.55)';
+  add(mid, 'a', bA, C.bA); add(mid, 'b', bB, C.bB); add(mid, 'c', shade, C.shade); add(mid, 'd', rim, rimC); add(mid, 'e', win, C.win); add(mid, 'f', sill, dk ? 'rgba(150,160,240,0.3)' : 'rgba(255,240,210,0.75)'); add(mid, 'g', door, C.door);
+  add(mid, 'h', dome, C.dome); add(mid, 'i', dShade, C.shade); add(mid, 'j', domeHi, dk ? 'rgba(170,190,255,0.16)' : 'rgba(255,255,255,0.3)'); add(mid, 'k', tower, C.tower); add(mid, 'l', tShade, C.shade); add(mid, 'm', tRim, rimC); add(mid, 'n', tDoor, C.door); add(mid, 'o', gold, C.gold);
   var par = rect(-10, pt, W + 20, fl - pt + 2), parIn = '', floor = rect(-10, fl, W + 20, H - fl + 10), nsh = '', joint = '', line = '';
   par += rect(-10, pt - 6, W + 20, 7);
-  var ps = ph ? 26 : 34; for (x = ps / 2 - 10; x < W + 10; x += ps) { parIn += n4_star8(x, (pt + fl) / 2 + 2, (fl - pt) * 0.3); line += seg(x + ps / 2, pt + 4, x + ps / 2, fl - 2); }
+  var ps = ph ? 26 : 34; for (x = ps / 2 - 10; x < W + 10; x += ps) { parIn += n4_star8(x, (pt + fl) / 2 + 2, (fl - pt) * 0.3) + rect(x + ps / 2 - 0.6, pt + 4, 1.2, fl - pt - 6); }
   nsh += rect(-10, fl, W + 20, 8) + rect(-10, pt + 1, W + 20, 3);
   var jS = []; for (var ry = fl + 10, rr = 0; ry < H + 10; rr++) { jS.push([-10, ry, W + 10, ry]); var stp = 50 + (ry - fl) * 0.8; for (var jx = (rr % 2) * stp * 0.5 - W * 0.2; jx < W * 1.2; jx += stp) jS.push([jx, ry, jx + (jx - W / 2) * 0.06, ry + 12 + (ry - fl) * 0.2]); ry += 12 + (ry - fl) * 0.2; }
   var S = ph ? 1 : Math.max(0.55, Math.min(1.1, H / 820)), rx = W * (ph ? 0.32 : 0.24), ry2 = H * (ph ? 0.945 : 0.935), rw = (ph ? 150 : 240) * S, rh = (ph ? 32 : 44) * S, rug = n4_pg([[rx - rw / 2 + 14, ry2 - rh / 2], [rx + rw / 2 - 14, ry2 - rh / 2], [rx + rw / 2 + 10, ry2 + rh / 2], [rx - rw / 2 - 10, ry2 + rh / 2]]), rugG = '';
@@ -10347,7 +10349,11 @@ SCENES.ramadan = function (W, H, dk, rnd) {
     for (var k2 = 0; k2 <= 10; k2++) { var u2 = k2 / 10, aa = a + droop * u2 * u2 * 2.2, r2 = L * u2; fr.push([pX + Math.cos(a) * r2 * 0.6 + Math.cos(aa) * r2 * 0.4, pY - 34 + Math.sin(a) * r2 * 0.6 + Math.sin(aa) * r2 * 0.4 + u2 * u2 * L * 0.25 * Math.abs(Math.cos(a))]); }
     rib += pline(fr); for (k2 = 2; k2 < 10; k2++) { var P1 = fr[k2], P0 = fr[k2 - 1], ang2 = Math.atan2(P1[1] - P0[1], P1[0] - P0[0]) * 57.3, ll = (ph ? 9 : 13) * (1 - k2 / 14); palm += n4_leaf(P1[0], P1[1], ll, ll * 0.24, ang2 - 55) + n4_leaf(P1[0], P1[1], ll, ll * 0.24, ang2 + 55); } }
   pot2 += n4_e(pX, pY - 33, 15, 3.4);
-  add(near, 'e', pot2); add(near, 'f', palm); stk(near, 't', rib);
+  'GHIJKL'.split('').forEach(function (k) { if (!near[k]) near[k] = E(); });
+  add(near, 'G', n4_e(pX + 6, pY + 4, 30, 6) + n4_e(pX + 3, pY + 3, 19, 4), dk ? 'rgba(0,0,20,0.4)' : 'rgba(90,40,20,0.2)');
+  add(near, 'H', pot2, C.rugG); add(near, 'I', n4_pg([[pX + 4, pY - 28], [pX + 16.6, pY - 28], [pX + 12.6, pY + 4], [pX + 3, pY + 4]]) + rect(pX + 6, pY - 34, 15, 6), dk ? 'rgba(10,5,30,0.3)' : 'rgba(120,60,10,0.2)');
+  add(near, 'J', rect(pX - 21, pY - 34, 42, 1.6) + rect(pX - 15, pY - 22, 30, 1.4) + rect(pX - 13.5, pY - 10, 27, 1.4), dk ? 'rgba(255,230,160,0.35)' : 'rgba(255,246,214,0.6)');
+  add(near, 'K', palm, dk ? '#2E7A78' : C.cushA); stk(near, 't', rib);
   var lines = ph ? [[-12, H * 0.1, W + 12, H * 0.095, H * 0.05]] : [[-24, H * 0.01, W * 0.46, -6, H * 0.09], [W * 0.46, -6, W * 0.74, -6, H * 0.075]];
   var starLine = ph ? [-12, H * 0.2, W + 12, H * 0.185, H * 0.04] : [-24, H * 0.2, W + 24, H * 0.245, H * 0.05];
   if (ANIM) { ANIM.moon = moon; ANIM.stars = stars; ANIM.wins = wins; ANIM.roofs = roofs; ANIM.pt = pt; ANIM.fl = fl; ANIM.palm = {x: pX, y: pY - 34, s: ph ? 0.75 : 1}; ANIM.floorLan = {x: rx + rw * (ph ? 0.62 : 0.66), y: ry2 + 4, s: ph ? 0.85 : 1.15}; ANIM.C = C; ANIM.lines = lines; ANIM.starLine = starLine; }
