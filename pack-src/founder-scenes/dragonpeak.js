@@ -262,9 +262,10 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
   const t0 = sp[0], [ttx, tty] = tan(0);
   dF += AN("s-sway", `<g transform="translate(${n1(t0.x)} ${n1(t0.y)}) rotate(${n1(Math.atan2(tty, ttx) * 180 / Math.PI + 180)})">${P("M-2 0C10 -16 30 -20 44 -12C34 -10 30 -6 40 0C30 6 34 10 44 12C30 20 10 16 -2 0Z", c.fin)}${P("M2 0C12 -8 24 -10 32 -6C24 -2 24 2 32 6C24 10 12 8 2 0Z", c.horn, `opacity=".9"`)}</g>`, "--a:8deg;animation-duration:2.6s;transform-origin:0% 50%");
   b += dF;
-  // wisps of cloud wrap the two places where the coil passes behind the peak
+  // wisps of cloud wrap the two places where the coil passes behind the peak, big and low enough to hide the cut end of the
+  // front run (and the 8px the wisp drifts), so no stub of body pokes out beneath them
   const wisp = (x, y, w, h, d) => `<g class="sa s-cloudx" style="--x:8px;animation-duration:9s;animation-delay:${d}s">${cloudArt(puffs(x, y, w, h), h, T.front)}</g>`;
-  runs(true).forEach(r => [r[0], r[r.length - 1]].forEach(i => { if (i > 0 && i < N) { const p = sp[i]; b += wisp(n1(p.x + (p.x > cx ? 10 : -10)), n1(p.y + 10), 150, 62, n1(-i % 7)); } }));
+  runs(true).forEach(r => [r[0], r[r.length - 1]].forEach(i => { if (i > 0 && i < N) { const p = sp[i]; b += wisp(n1(p.x + (p.x > cx ? 14 : -14)), n1(p.y + 18), 186, 77, n1(-i % 7)); } }));
   // the head, resting on the ledge, eyes closed; front paws over the edge
   const hp = sp[N], hx = n1(hp.x - 8), hy = n1(hp.y + 2);
   // the belly runs on unbroken from the neck along the throat to the chin: its first stretch traces the body's own belly band
