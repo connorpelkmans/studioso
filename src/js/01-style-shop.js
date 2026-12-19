@@ -51,7 +51,7 @@ const SKINS = [
     dark: ["#13171C", "rgba(134,168,218,.08)", "#1B2129", "#E4E9EF", "#97A3B3", "#2C3440", "#222932", "#171C23", "#86A8DA", "#A2BDE5", "#0E1826", "#4A5E7A", "#0B0E12", "#AAB6C6", "#8C7713"]},
   {id: "sand", name: "Sand", tier: "free", group: "plain", desc: "Soft warm neutrals.", plain: true,
     light: ["#F8F0E2", "rgba(176,122,59,.11)", "#FFFCF6", "#2E271E", "#7A6B57", "#EADCC5", "#F3E8D6", "#FFFAF1", "#B07A3B", "#CFA066", "#FFFFFF", "#7A5226", "#7E5A30", "#F7EAD3", "#FFE3A0"],
-    dark: ["#1A1610", "rgba(214,170,110,.08)", "#241E16", "#F2E8D8", "#B9A88E", "#3D3326", "#2E271D", "#1F1A13", "#E0B47A", "#EAC796", "#2A1C08", "#8A6A40", "#2E2418", "#EAD7B8", "#5E4A1A"]},
+    dark: ["#1A1610", "rgba(214,170,110,.08)", "#241E16", "#F2E8D8", "#B9A88E", "#3D3326", "#2E271D", "#1F1A13", "#E0B47A", "#EAC796", "#2A1C08", "#8A6A40", "#2E2418", "#EAD7B8", "#8F6F17"]},
   {id: "blush", name: "Blush", tier: "free", group: "plain", desc: "Soft pink.", plain: true,
     light: ["#FBF3F5", "rgba(194,77,120,.10)", "#FFFFFF", "#2E1F25", "#7A6069", "#EFDDE3", "#F7E7EC", "#FDF9FA", "#C24D78", "#D17A9A", "#FFFFFF", "#622F42", "#9C4A6B", "#E3CCD6", "#FFF3A3"],
     dark: ["#181114", "rgba(240,139,176,.08)", "#22181C", "#F4E8EC", "#B89AA5", "#3A2A30", "#2E1D24", "#1D1418", "#F08BB0", "#F3A2C0", "#2A0F1A", "#8F546A", "#3A1E2A", "#C8C0C3", "#5C5214"]},
