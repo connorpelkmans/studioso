@@ -13926,8 +13926,9 @@ var diner_C = {
 // ---------- where everything sits ----------
 function diner_geo(W, H) {
   var ph = H > W;
-  if (ph) return {ph: ph, S: 0.6, ceil: H * 0.04, win: [W * 0.05, H * 0.15, W * 0.6, H * 0.33], menu: [W * 0.66, H * 0.155, W * 0.96, H * 0.25], pass: [W * 0.665, H * 0.275, W * 0.955, H * 0.395],
-    clock: [W * 0.84, H * 0.085, 20], sign: [W * 0.06, H * 0.055, W * 0.6, H * 0.118], juke: [W * 0.83, W * 0.27, H * 0.255], bb: H * 0.53, ct: H * 0.6, fl: H * 0.82, cx1: W * 0.66,
+  // (on phones the top ~8% is under the app's header bar, so the ceiling, the neon sign and the clock start below it)
+  if (ph) return {ph: ph, S: 0.6, ceil: H * 0.082, win: [W * 0.05, H * 0.166, W * 0.6, H * 0.335], menu: [W * 0.66, H * 0.155, W * 0.96, H * 0.25], pass: [W * 0.665, H * 0.275, W * 0.955, H * 0.395],
+    clock: [W * 0.84, H * 0.118, 20], sign: [W * 0.06, H * 0.093, W * 0.6, H * 0.143], juke: [W * 0.83, W * 0.27, H * 0.255], bb: H * 0.53, ct: H * 0.6, fl: H * 0.82, cx1: W * 0.66,
     stools: [0.13, 0.4], urn: W * 0.1, mixer: W * 0.45, items: {mug: W * 0.08, napkin: W * 0.27, shake: W * 0.43, cake: W * 0.58}};
   return {ph: ph, S: 1, ceil: H * 0.055, win: [W * 0.03, H * 0.13, W * 0.3, H * 0.47], menu: [W * 0.39, H * 0.095, W * 0.65, H * 0.245], pass: [W * 0.41, H * 0.285, W * 0.63, H * 0.49],
     clock: [W * 0.712, H * 0.32, 34], sign: [W * 0.765, H * 0.085, W * 0.975, H * 0.205], juke: [W * 0.865, W * 0.15, H * 0.5], bb: H * 0.53, ct: H * 0.6, fl: H * 0.85, cx1: W * 0.74,
