@@ -2633,7 +2633,9 @@ function viewAiQuiz(){
     if (!f.done) aiFinish();
     const right = f.ans.filter(x => x && x.correct).length, total = f.qs.length, pct = total ? Math.round(right / total * 100) : 0;
     const missed = f.qs.map((x, i) => ({x, a: f.ans[i]})).filter(y => !(y.a && y.a.correct));
-    const msg = pct >= 90 ? "Excellent. You know this material." : pct >= 75 ? "Solid. Read the rationales for the ones you missed." : pct >= 50 ? "Getting there. Review the rationales, then retry the missed questions." : "Keep going. Study the material and the rationales below, then try again.";
+    // a quiz made from flashcards has no rationales, so the advice points at the answers the list below does show
+    const why = missed.some(y => y.x.rationale) ? "rationales" : "answers";
+    const msg = pct >= 90 ? "Excellent. You know this material." : pct >= 75 ? `Solid. Read the ${why} for the ones you missed.` : pct >= 50 ? `Getting there. Review the ${why}, then retry the missed questions.` : `Keep going. Study the material and the ${why} below, then try again.`;
     const ansText = x => x.type === "short" ? x.answer : x.type === "order" ? x.correct.map((ix, k) => `${k + 1}. ${x.options[ix]}`).join("  ") : x.correct.map(i => x.options[i]).join("; ");
     return `<div class="qz-res${missed.length ? "" : " solo"}"><div class="view-head"><h2>${esc(qz ? qz.title : "Quiz")} Results</h2></div>
       <section class="done-card">

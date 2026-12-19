@@ -7002,7 +7002,9 @@ function viewAiQuiz(){
     if (!f.done) aiFinish();
     const right = f.ans.filter(x => x && x.correct).length, total = f.qs.length, pct = total ? Math.round(right / total * 100) : 0;
     const missed = f.qs.map((x, i) => ({x, a: f.ans[i]})).filter(y => !(y.a && y.a.correct));
-    const msg = pct >= 90 ? "Excellent. You know this material." : pct >= 75 ? "Solid. Read the rationales for the ones you missed." : pct >= 50 ? "Getting there. Review the rationales, then retry the missed questions." : "Keep going. Study the material and the rationales below, then try again.";
+    // a quiz made from flashcards has no rationales, so the advice points at the answers the list below does show
+    const why = missed.some(y => y.x.rationale) ? "rationales" : "answers";
+    const msg = pct >= 90 ? "Excellent. You know this material." : pct >= 75 ? `Solid. Read the ${why} for the ones you missed.` : pct >= 50 ? `Getting there. Review the ${why}, then retry the missed questions.` : `Keep going. Study the material and the ${why} below, then try again.`;
     const ansText = x => x.type === "short" ? x.answer : x.type === "order" ? x.correct.map((ix, k) => `${k + 1}. ${x.options[ix]}`).join("  ") : x.correct.map(i => x.options[i]).join("; ");
     return `<div class="qz-res${missed.length ? "" : " solo"}"><div class="view-head"><h2>${esc(qz ? qz.title : "Quiz")} Results</h2></div>
       <section class="done-card">
@@ -25831,11 +25833,12 @@ function viewQuizDetail(d, qz){
   const c = courseOf(d.courseId), res = qz.results || [], last = res[res.length - 1], best = res.reduce((m, r) => Math.max(m, r.total ? r.score / r.total : 0), 0);
   const TL = {single: "One answer", multiple: "Select all that apply", order: "Put in order", truefalse: "True or false", short: "Short answer"};
   const CHK = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+  // True and False are lettered T and F, as on the question while it's taken (they were A and B here)
   const hide = !!ui.qzHide, L = k => String.fromCharCode(65 + k);
   const ans = (q, i) => {
     if (q.type === "short") return `<div class="qzd-ans qzd-hide" data-act="qz-reveal" data-i="${i}"><span class="qzd-ck">${CHK}</span><span>${esc(q.answer)}</span></div>`;
     if (q.type === "order") return `<ol class="qzd-opts qzd-hide" data-act="qz-reveal" data-i="${i}">${q.correct.map((ix, k) => `<li><span class="qzd-l">${k + 1}</span><span>${esc(q.options[ix])}</span></li>`).join("")}</ol>`;
-    return `<ul class="qzd-opts qzd-mc" data-act="qz-reveal" data-i="${i}">${q.options.map((o, k) => { const ok = q.correct.includes(k); return `<li class="${ok ? "ok" : ""}"><span class="qzd-l"><i class="lt">${L(k)}</i>${ok ? `<i class="ck">${CHK}</i>` : ""}</span><span>${esc(o)}</span></li>`; }).join("")}</ul>`;
+    return `<ul class="qzd-opts qzd-mc" data-act="qz-reveal" data-i="${i}">${q.options.map((o, k) => { const ok = q.correct.includes(k); return `<li class="${ok ? "ok" : ""}"><span class="qzd-l"><i class="lt">${q.type === "truefalse" && /^(true|false)$/i.test(String(o).trim()) ? String(o).trim()[0].toUpperCase() : L(k)}</i>${ok ? `<i class="ck">${CHK}</i>` : ""}</span><span>${esc(o)}</span></li>`; }).join("")}</ul>`;
   };
   const qs = qz.questions.map((q, i) => `<li class="qzd-q${typeof aiFresh === "function" && aiFresh(q.id) ? " ai-new" : ""}"><span class="qzd-n">${i + 1}</span><div class="qzd-body">
       <span class="qzd-type">${esc(TL[q.type] || "Question")}</span>
@@ -25846,7 +25849,7 @@ function viewQuizDetail(d, qz){
   return `<button class="back" data-act="qz-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>All Quizzes</button>
     <div class="deck-head g2-head dk2" style="--c:${esc(colorOf(d.courseId))}">
       <div class="g2-band"><span class="g2-kick g2-kick2"><span class="g2-k1">${esc(c ? courseLabel(c) : "General")}</span><span class="g2-k2">${qz.kind === "case" ? "Case Study" : "Quiz"}</span></span>
-        <div class="row-actions"><button class="btn primary" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-description="${RV_HOW}">Start</button><button class="btn" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">Share</button><button class="btn" data-act="qz-edit" data-id="${esc(ref)}">Edit</button><button class="btn" data-act="qz-archive" data-id="${esc(ref)}">Archive</button><button class="btn" data-act="ai-quiz-del" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">Delete</button></div></div>
+        <div class="row-actions"><button class="btn primary" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-description="${RV_HOW}">${/* the same word as its card's button */ res.length ? "Retake" : "Start"}</button><button class="btn" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">Share</button><button class="btn" data-act="qz-edit" data-id="${esc(ref)}">Edit</button><button class="btn" data-act="qz-archive" data-id="${esc(ref)}">Archive</button><button class="btn" data-act="ai-quiz-del" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">Delete</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>
         <div class="g2-txt"><h2>${esc(qz.title || "Practice Quiz")}</h2>
           <p class="deck-src">From <b>${esc(quizFrom(d, qz))}</b></p>
@@ -25854,7 +25857,7 @@ function viewQuizDetail(d, qz){
     </div>
     ${typeof aiLiveBar === "function" ? aiLiveBar(d.id) : ""}${qz.kind === "case" && qz.scenario ? `<p class="qzd-scen">${esc(qz.scenario)}</p>` : ""}
     <section class="c2-card2 c2-box qzd-card${hide ? " qzd-hidden" : ""}" style="--c:${esc(colorOf(d.courseId))}"><div class="qzd-head">${c2Head("goals", "Questions", qz.questions.length)}<button type="button" class="btn small" data-act="qz-hide" aria-pressed="${hide}">${hide ? "Show Answers" : "Hide Answers"}</button></div>
-      ${hide ? `<p class="mini qzd-hint">Answers are hidden. Tap one to check it.</p>` : ""}<ol class="qzd-list">${qs}</ol></section>`;
+      ${hide ? `<p class="mini qzd-hint">Answers are hidden. ${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} one to check it.</p>` : ""}<ol class="qzd-list">${qs}</ol></section>`;
 }
 // A quiz's cover: its first question on the sheet, with empty answer bubbles. The right answer is never marked, and never listed first
 function qzSheet(qz){
@@ -25872,7 +25875,8 @@ function viewQuizzes(){
   const cards = list.map(({d, qz}) => { const c = courseOf(d.courseId), res = qz.results || [], last = res[res.length - 1], n = qz.questions.length, nm = esc(qz.title || "Practice Quiz"), key = esc(d.id + ":" + qz.id);
     const best = res.length ? Math.round(res.reduce((m, r) => Math.max(m, r.total ? r.score / r.total : 0), 0) * 100) : null, lastPct = last && last.total ? Math.round(last.score / last.total * 100) : null;
     // the question count is already on the cover's corner, so the footer names where the quiz came from (it was cut off after "from")
-    const meta = best != null ? `Best ${best}% · last ${lastPct}%` : `From ${esc(quizFrom(d, qz))}`;
+    // each score keeps its word: a narrow card wrapped "Best 0% · last" above a lone "0%"
+    const meta = best != null ? `Best\u00a0${best}% · last\u00a0${lastPct}%` : `From ${esc(quizFrom(d, qz))}`;
     return `<article class="rv-card rv-quiz" data-rv="${key}" style="--c:${esc(colorOf(d.courseId))}">
       <button class="rv-peek rv-clip" data-act="qz-open" data-id="${key}" aria-label="Open ${nm}">
         <span class="rv-chip"><span class="fc-ic" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(c ? courseLabel(c) : "General")}</span>
@@ -26488,7 +26492,7 @@ function viewStudy(){
     ${fcChipsHtml(c, f)}
     ${c.img && window.SBPRO && SBPRO.studyCard ? SBPRO.studyCard(d, c, f) : `<button class="flip flip-cs cs-${cardStyleOf(d)} ${f.flipped ? "is-flipped" : ""}${c.img ? " has-img" : ""}" data-act="fc-flip" style="--c:${esc(colorOf(d.courseId))}" aria-label="${f.flipped ? "Flip card back to the front" : "Flip card"}" aria-describedby="fcFaceNow">
       <span class="flip-inner">
-        <span class="face front"${f.flipped ? ` aria-hidden="true"` : ` id="fcFaceNow"`}><span class="face-label">Front${(f.deckIds || []).length > 1 && d ? `<span class="face-deck"> · ${esc(d.name)}${(ex => ex && ex.days <= EXAM_SOON ? ` (${esc(ex.title)})` : "")(fcExams()[d.courseId])}</span>` : ""}</span>${c.img && window.SBPRO && SBPRO.cardFace ? SBPRO.cardFace(c, false) : `<span class="face-text">${esc(c.front)}</span>`}<span class="face-hint" aria-hidden="true">Tap<span class="kbd-only"> or press Space</span> to flip</span></span>
+        <span class="face front"${f.flipped ? ` aria-hidden="true"` : ` id="fcFaceNow"`}><span class="face-label">Front${(f.deckIds || []).length > 1 && d ? `<span class="face-deck"> · ${esc(d.name)}${(ex => ex && ex.days <= EXAM_SOON ? ` (${esc(ex.title)})` : "")(fcExams()[d.courseId])}</span>` : ""}</span>${c.img && window.SBPRO && SBPRO.cardFace ? SBPRO.cardFace(c, false) : `<span class="face-text">${esc(c.front)}</span>`}<span class="face-hint" aria-hidden="true">${/* a mouse clicks the card; "Tap" read wrong on a laptop */ matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"}<span class="kbd-only"> or press Space</span> to flip</span></span>
         <span class="face back"${f.flipped ? ` id="fcFaceNow"` : ` aria-hidden="true"`}><span class="face-label">${esc(tr("fc.side.back", "Back"))}</span>${c.img && window.SBPRO && SBPRO.cardFace ? SBPRO.cardFace(c, true) : `<span class="face-text">${esc(c.back)}</span><span class="face-hint" aria-hidden="true">${esc(c.front)}</span>`}</span>
       </span>
     </button>`}
@@ -99919,7 +99923,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
   function draw(){
     openSheet(`<div class="sheet mt-sheet${still() ? " mt-still" : ""}" data-mt-play>${head("Match")}<div class="sheet-body">
       <div class="mt-bar"><span class="mt-name">${esc(R.src.name || "Deck")}</span><span class="mt-clock"><span id="mtTime" role="timer" aria-label="Time in seconds">0.0</span><span class="mt-pen" id="mtPen" aria-hidden="true">+1s</span></span></div>
-      <p class="mini mt-help">Tap a term, then its definition. The clock starts on your first tap, and a wrong pair adds 1 second.</p>
+      <p class="mini mt-help">${(t => `${t} a term, then its definition. The clock starts on your first ${t.toLowerCase()}, and a wrong pair adds 1 second.`)(matchMedia("(pointer:coarse)").matches ? "Tap" : "Click")}</p>
       <div class="mt-grid" role="group" aria-label="Terms and definitions to match">${R.tiles.map(tileHtml).join("")}</div>
       <p class="sr" id="mtSay" aria-live="polite"></p></div>
       <div class="sheet-foot"><span class="mini" id="mtLeft">${pl(R.left, "pair")} to go</span><span class="spacer"></span><button type="button" class="btn" data-act="close">Quit</button><button type="button" class="btn" data-act="mt-again" title="Shuffle the cards and start the clock again">Restart</button></div></div>`);
@@ -105116,7 +105120,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const schedCard = `<p class="mini dk-timing">${sm ? "Smart Review spaces each card's reviews to how quickly you forget it." : "Reviews come back after 1, 3, 7, 14 and 30 days as you get them right."} <button type="button" class="link-btn" data-act="pro-dk-timing">Review Timing</button></p>`;
     const statsCard = `<section class="pro-card"><div class="fh-tot"><span><b>${seen.length ? known + "%" : "—"}</b><span class="mini">known</span></span><span><b>${due}</b><span class="mini">due today</span></span><span><b>${fresh}</b><span class="mini">still new</span></span></div>
         <h3>Reviews Coming Up</h3>
-        <div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map(x => `${fmtShort(x.day)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack"><i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}).slice(0, 2) : "Today")}</span></span>`).join("")}</div>
+        <div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map(x => `${fmtShort(x.day)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em style="--h:${(x.n / mx * 100).toFixed(1)}%">${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}).slice(0, 3) : "Today")}</span></span>`).join("")}</div>
         <h3>Last 12 Weeks</h3>
         <div class="dk-heat" role="img" aria-label="${esc(`${Object.values(rv).reduce((s, v) => s + Number(v), 0)} reviews in the last 12 weeks`)}">${cells.map(x => `<span title="${esc(fmtShort(x.day))}: ${x.v}" style="--a:${x.v ? Math.round(25 + x.v / cm * 75) : 0}%"></span>`).join("")}</div>
         ${drafts ? `<button type="button" class="pro-linkrow" data-act="pro-ic-drafts" data-id="${esc(d.id)}"><span>${drafts} draft card${drafts === 1 ? "" : "s"} to check</span><span class="spacer"></span></button>` : ""}</section>`;
@@ -105192,7 +105196,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       <div class="dk-pm">${line}
         <p class="dk-pk"><b>${st.known}%</b> known<span class="mini"> · ${st.due ? pl(st.due, "card") + " due today" : "nothing due today"}${st.fresh ? ` · ${st.fresh} new` : ""}</span></p>
         ${st.due ? `<div class="dk-go"><button type="button" class="btn primary" data-act="fc-study" data-id="${esc(d.id)}">Study ${st.due} Due</button>${lis}</div>` : lis ? `<div class="dk-go">${lis}</div>` : ""}
-        <div class="dk-wk"><h4>Next 7 Days</h4><div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map((x, i) => `${dayLbl(x, i)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em>${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? dayLbl(x, i).slice(0, 3) : "Today")}</span></span>`).join("")}</div></div>
+        <div class="dk-wk"><h4>Next 7 Days</h4><div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map((x, i) => `${dayLbl(x, i)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em style="--h:${(x.n / mx * 100).toFixed(1)}%">${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? dayLbl(x, i).slice(0, 3) : "Today")}</span></span>`).join("")}</div></div>
       </div>
       <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(x.c.front)}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">Study These ${wk.length}</button>`
         : `<p class="mini">${live.some(c => c.seen > 0) ? "Nothing you keep missing. Cards you get wrong often show up here." : "Study the deck, and cards you keep missing show up here."}</p>`}
@@ -106042,8 +106046,11 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 .dk-go .btn{display:inline-flex;align-items:center;gap:6px}
 .dk-wk{display:grid;gap:6px}
 .dk-prog .dk-ahead{height:84px;margin-top:14px}
-.dk-prog .fh-stack{position:relative}
-.dk-prog .fh-stack em{position:absolute;left:0;right:0;top:-1.2em;font:600 .7rem var(--display);font-style:normal;text-align:center;color:var(--muted)}
+/* More Stats' chart reads as the deck page's Next 7 Days: the same day names (it had "We", "Th") and each day's count just over
+   its own bar (a short bar's count floated at the top of the chart) */
+.pro-card .dk-ahead{margin-top:18px}
+.dk-ahead .fh-stack{position:relative}
+.dk-ahead .fh-stack em{position:absolute;left:0;right:0;bottom:calc(var(--h) + 2px);font:600 .7rem var(--display);font-style:normal;text-align:center;color:var(--muted)}
 .dk-wl{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .dk-wc{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 0;color:inherit;font:inherit;cursor:pointer}
 .dk-wc span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -133998,7 +134005,7 @@ function open(exId){
       ${last ? `<p class="mock-last">Last mock: <b>${last.m.pct}%</b> (${last.m.right} of ${last.m.total}) on ${esc(fmtDate(iso(new Date(last.m.at))))}. <button type="button" class="link-btn" id="mkAgain">Sit That Paper Again</button></p>` : ""}
       <fieldset><legend>Questions</legend>
         <div class="segb mock-n" role="group" aria-label="Number of questions">${MOCK.COUNTS.map(k => `<button type="button" data-mk-n="${k}" aria-pressed="${S.n === k}" aria-label="${k} questions">${k}</button>`).join("")}</div>
-        <label class="f" style="margin-top:8px"><span class="lh">Time allowed <span class="hint">minutes</span></span><input type="number" id="mkMin" min="5" max="300" step="5" inputmode="numeric" value="${S.minutes}"></label>
+        <label class="f" style="margin-top:8px"><span class="lh">${/* Title Case like the Questions and A Past Exam to Follow headings beside it */ "Time Allowed"} <span class="hint">minutes</span></span><input type="number" id="mkMin" min="5" max="300" step="5" inputmode="numeric" value="${S.minutes}"></label>
         ${fmtLine ? `<p class="mini" style="margin:6px 0 0">From your Prep Plan's exam format: ${esc(fmtLine)}.${fmt.asked && fmt.asked > 40 ? ` The real exam has ${fmt.asked} questions; a mock is at most 40, with its share of the time.` : ""}</p>` : ""}
       </fieldset>
       <fieldset><legend>A Past Exam to Follow <span class="hint">optional</span></legend>
@@ -134371,11 +134378,13 @@ details.mock-scen > div{margin-top:6px}
 .mock-opt:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
 .mock-opt:has(input:checked) .key{background:var(--accent);border-color:var(--accent);color:#fff}
 .mock-opt:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
-.mock-in{width:calc(100% - 1.6em);margin:8px 0 0 1.6em}
+/* #dlg: the dialog's own full-width input rule won, so the indented answer box ran 1.6em past the paper's right edge */
+.mock-in,#dlg .mock-in{width:calc(100% - 1.6em);margin:8px 0 0 1.6em}
 .mock-score{padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--field)}
 .mock-topics{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 #dlg .mock-topics li{border:0;padding:0}
-.mock-tp{display:flex;justify-content:space-between;gap:8px;margin-bottom:3px}
+/* the topic's score shares its name's baseline (stretched, the smaller "1 of 3" sat a few pixels above the name) */
+.mock-tp{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:3px}
 .mock-next{margin:0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .mock-next p{margin:0;line-height:1.45}
 .mock-next .btn{max-width:100%;white-space:normal;text-align:center}
@@ -134392,6 +134401,11 @@ details.mock-scen > div{margin-top:6px}
 .mock-rv{padding-left:10px;border-left:4px solid var(--line)!important}
 .mock-rv.ok{border-left-color:var(--leaf)!important}.mock-rv.no{border-left-color:#D9534F!important}
 .mock-rv-a{margin:6px 0 0 1.6em;line-height:1.45}.mock-rv-n{margin:4px 0 0 1.6em}
+/* the review list is also .mock-qs, whose #dlg rule zeroed the padding: the number touched the red or green bar. And the answer,
+   the reason (smaller text, so its 1.6em was less) and Explain each started at a different place; all start under the question's
+   words now, past its number */
+#dlg .mock-qs > li.mock-rv{padding-left:12px}
+.mock-rv > .mock-rv-a,.mock-rv > .mock-rv-n,.mock-rv > .mock-exp{margin-left:calc(1.6rem + 8px)}
 .mock-done .sheet-body{display:flex;flex-direction:column;gap:12px}
 `;
 document.head.appendChild(css);
@@ -141547,12 +141561,13 @@ function listHtml(){
   const cards = list.map(x => {
     const c = courseOf(x.cid), pk = mapPeek(x), n = pk, head = sort === "course" && cl(x) !== lastCourse ? (lastCourse = cl(x), `<h3 class="fsec cm-grp">${esc(cl(x))}</h3>`) : "";
     const open = `data-act="cm-open" data-kind="${x.exam ? "exam" : "course"}" data-id="${esc(x.exam ? x.id : x.cid)}" data-map="${esc(x.exam ? "" : x.id)}"`;
-    const meta = [n ? `${n.items} idea${n.items === 1 ? "" : "s"} · ${n.links} link${n.links === 1 ? "" : "s"}` : "", x.exam ? "from the Prep Plan" : "", ago(x.at)].filter(Boolean).join(" · ");
+    // each part keeps its words together, so a narrow card breaks between parts, not "from the Prep" over a lone "Plan"
+    const meta = [n ? `${n.items} idea${n.items === 1 ? "" : "s"}` : "", n ? `${n.links} link${n.links === 1 ? "" : "s"}` : "", x.exam ? "from the Prep Plan" : "", ago(x.at)].filter(Boolean).map(t => `<span class="cm-mpart">${esc(t)}</span>`).join(" · ");
     const ic = (d, w) => `<svg viewBox="0 0 24 24" width="${w || 17}" height="${w || 17}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
     return `${head}<article class="cm-mapcard" data-rv="${esc(rvKey(x))}" style="--c:${esc(colorOf(x.cid))}">
       <button class="cm-peekb" ${open} aria-label="Open ${esc(x.name)}">${peekSvg(pk, colorOf(x.cid), {label: x.name})}<span class="cm-cchip"><span class="fc-ic" aria-hidden="true">${c && !isGen(c) ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(cl(x))}</span>${x.exam ? `<span class="cm-exam">Exam</span>` : x.rec && x.rec.g ? `<span class="cm-exam cm-grpb">Group</span>` : ""}</button>
       <div class="cm-cfoot cm-cfoot-bar">
-      <div class="cm-crow"><span class="mini cm-csub">${esc(meta)}</span>
+      <div class="cm-crow"><span class="mini cm-csub">${meta}</span>
       <div class="cm-cacts">${x.exam ? "" : `<button class="icon-btn" data-act="cm-ren" data-course="${esc(x.cid)}" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.name)}" title="Edit">${ic('<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>')}</button><button class="icon-btn cm-del" data-act="cm-del" data-course="${esc(x.cid)}" data-id="${esc(x.id)}" aria-label="Delete ${esc(x.name)}" title="Delete">${ic('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`}<button class="btn small primary cm-openb" ${open}>Open${pro}</button></div></div></div>
     </article>`;
   }).join("");
@@ -142975,7 +142990,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const inOrder = arr => { const s = arr.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0)); return window.SBRV ? SBRV.order("pres", s, p => p.id) : s; };
     const list = inOrder(LIST.filter(p => !f || p.courseId === f).filter(p => !q || [p.name, p.title, (courseOf(p.courseId) || {}).name].join(" ").toLowerCase().includes(q)));
     rvFull = inOrder(LIST).map(p => p.id);
-    const head = `<div class="view-head" data-pr-list><h2>Presentations</h2><button class="btn small sm-btn" data-act="pr-join-code" title="Join a friend's rehearsal with the code they sent">${IC.users}<span class="sm-lbl">Join With a Code</span></button></div>${typeof chipsHtml === "function" ? chipsHtml() : ""}`;
+    const head = `<div class="view-head" data-pr-list><h2>Presentations</h2><button class="btn small sm-btn" data-act="pr-join-code" title="Join a friend's rehearsal with the code they sent">${IC.users}<span class="sm-lbl">Join With a Code</span></button></div>${/* no course chips over an empty list, as on Quizzes */ LIST.length && typeof chipsHtml === "function" ? chipsHtml() : ""}`;
     if (!LOADED) return head;
     const extra = fire("pr-list-extra").filter(Boolean).join("");
     if (!list.length) return head + extra + `<div class="empty${LIST.length ? "" : " sb-es"}" style="margin-top:14px">${LIST.length ? "" : emptyArt("present")}<strong>${LIST.length ? "No Presentations Match" : "No Presentations Yet"}</strong>${LIST.length ? "Try another course or search." : "Add your slides and set a target time, or press Rehearse on a presentation task. Studyboard times each slide as you practice, and can record you so you can listen back and read what you said."}${LIST.length ? "" : `<div class="row-actions" style="justify-content:center;margin-top:12px"><button class="btn primary" data-act="pr-new">Rehearse a Presentation</button></div>`}</div>`;
@@ -143510,7 +143525,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
         ${p.source === "canva" && p.cid ? `<button type="button" class="btn small" data-act="pr-cfresh">Get Latest From Canva</button>` : ""}
         ${S.note ? `<p class="mini pr-card-note">${esc(S.note)}</p>` : ""}
         <div class="pr-card-go"><button type="button" class="pr-play" data-act="pr-play" aria-label="Start: the clock starts now">${IC.play}</button>
-        <span class="pr-card-sub">The clock starts when you press play. Space or → for the next slide.</span></div>
+        <span class="pr-card-sub">The clock starts when you press play. ${/* a phone has no Space key: there you tap the slide */ matchMedia("(pointer:coarse)").matches ? "Tap the slide for the next one." : "Space or → for the next slide."}</span></div>
       </div>
       <div class="pr-plan" id="prPlan" ${S.planOpen ? "" : "hidden"}></div></div>`;
     const bind = (sel, fn) => { const x = box.querySelector(sel); if (x) x.addEventListener("change", () => fn(x)); };
@@ -143594,12 +143609,14 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const S = STG; if (!S || !S.d || !S.el.isConnected) return;
     const t = slideTimes(S), el = clockMs(S), tgt = S.tgt;
     const ck = S.el.querySelector("#prClock"); if (ck) ck.textContent = fmt(S.qa ? S.qaStart : el);
+    const narrow = matchMedia("(max-width:700px)").matches;
     S.el.querySelectorAll(".pr-th").forEach(b => {
       const k = Number(b.dataset.i), done = t[k] > 0, bar = b.querySelector(".pr-th-bar i"), lbl = b.querySelector(".pr-th-t");
       const live = k === S.i && S.started && !S.qa;
       bar.style.width = Math.min(100, t[k] / (S.b[k] || 1) * 100) + "%"; bar.className = "t-" + (live ? liveTone : tone)(t[k], S.b[k]);
       lbl.className = "pr-th-t" + (live ? " t-" + liveTone(t[k], S.b[k]) : "");
-      lbl.textContent = k === S.i && S.started && !S.qa ? `${fmt(t[k])} · target ${fmt(S.b[k])}` : done ? fmt(t[k]) : fmt(S.b[k]);
+      // a phone's 76px thumbnail cut "0:01 · target 1:00" to "0:01 · targe…"; there it reads "0:01 of 1:00", like the clock's "of 6:00"
+      lbl.textContent = k === S.i && S.started && !S.qa ? (narrow ? `${fmt(t[k])} of ${fmt(S.b[k])}` : `${fmt(t[k])} · target ${fmt(S.b[k])}`) : done ? fmt(t[k]) : fmt(S.b[k]);
       b.classList.toggle("done", done && k !== S.i);
     });
     // Studyboard Credits this run has earned so far (98-0study-credits.js): each finished slide that stayed inside its time
@@ -144479,7 +144496,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     // a recorded talk against the task's rubric (Rubric Check reads the transcript as its draft)
     const rub = hasTr && !lk && !locked() && !run.short && task && window.SBRUBRIC && SBRUBRIC.open && ((SBRUBRIC.found && SBRUBRIC.found(task)) || (SBRUBRIC.lastRun && SBRUBRIC.lastRun(task)));
     R.el.innerHTML = `<div class="pr-rtop">
-        <div class="pr-rtitle"><span class="pr-eyebrow">${esc(p.name)} · ${run.short ? "Too short to count" : run.early ? "Ended early, not counted" : `Run ${num}`}${run.sec ? ` · slides ${run.sec[0] + 1} to ${run.sec[1] + 1}` : ""} · ${esc(when.toLocaleDateString(undefined, {month: "short", day: "numeric"}))}, ${esc(when.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"}))}</span><b>${fmt(run.total)} <span>${lim ? `limit ${esc(lim.txt)}` : `of ${fmt(run.target * 1000)} ${run.sec ? "section target" : "target"}`}</span></b></div>
+        <div class="pr-rtitle"><span class="pr-eyebrow">${esc(p.name)} · ${run.short ? "Too short to count" : run.early ? "Ended early, not counted" : `Run ${num}`}${run.sec ? ` · slides ${run.sec[0] + 1} to ${run.sec[1] + 1}` : ""} · <span style="white-space:nowrap">${/* the date and time stay on one line: a phone broke "Dec 15," from "8:00 AM" */ esc(when.toLocaleDateString(undefined, {month: "short", day: "numeric"}))}, ${esc(when.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"}))}</span></span><b>${fmt(run.total)} <span>${lim ? `limit ${esc(lim.txt)}` : `of ${fmt(run.target * 1000)} ${run.sec ? "section target" : "target"}`}</span></b></div>
         ${run.short ? `<span class="pr-chip c-early" title="Under a quarter of your target time, so it isn't in your history and earns nothing">Too short</span>` : run.early ? `<span class="pr-chip c-early" title="It ended before the last slide, so it isn't in your history or best time">Ended early</span>` : `<span class="pr-chip c-${chip[0]}"${lim ? ` title="Your target is ${fmt(run.target * 1000)}"` : ""}>${chip[1]}</span>`}
         ${(p.runs || []).length ? `<button type="button" class="btn" data-act="pr-hist" data-id="${esc(p.id)}">${IC.history} History</button>` : ""}
         <button type="button" class="btn" data-act="pr-close">Close</button>

@@ -1,1 +1,24 @@
-/* Second UI polish pass (December 2026): Review: flashcards, quizzes, Smart Review, Mock Exam, Exam Prep. Loaded last so these win cascade ties. */
+/* UI polish pass 2, review: layout, spacing and contrast fixes found in the second December 2026 review */
+
+/* Prep Plan, What's on Your exam: the check rule kept a paragraph's default margins, so it sat a blank line below the
+   "From your Prep Plan" note; and on a phone the inline Add Study Guide link's 8px tap padding pushed that note's two
+   lines apart. The note and rule now sit together like the rows below them; the link keeps its tap area, drawn round it. */
+.tm .tm-rule{margin:0}
+.tm-from .link-btn{padding-block:0;position:relative}
+.tm-from .link-btn::after{content:"";position:absolute;inset:-8px -4px}
+
+/* Concept Maps card: each part of the "5 ideas · 5 links · from the Prep Plan" line keeps its words together, so a
+   narrow card breaks between parts rather than leaving "Plan" alone on the second line (99-concept-map.js) */
+.cm-csub .cm-mpart{white-space:nowrap}
+
+/* Rehearse stage on a phone: the clock, pace, "+3 credits" chip and buttons came to more than the screen's width, so
+   the End button sat past the right edge and the pause button was squeezed to 20px. The chip keeps its coin and
+   number (its title still says what they are), and the round buttons keep their size. (99-present.css) */
+@media (max-width:700px){
+  .pr-top .pr-cr .scr-live-t{display:none}
+  .pr-top .pr-pp,.pr-top .pr-end,.pr-top .pr-ib{flex:none}
+}
+
+/* Rehearse result chip ("On target", "Too short"...): the course pill's colour dot came with the .pr-chip class but has no
+   course colour here, so it drew nothing and still pushed the word 11px right of the pill's middle (99-present.css) */
+.pr-chip:is(.c-ok,.c-warn,.c-over,.c-early)::before{display:none}

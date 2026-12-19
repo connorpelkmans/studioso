@@ -8124,6 +8124,8 @@ dialog:has(.sheet.mt-sheet){width:min(780px,calc(100% - 24px))}
 .mt-pen.show{animation:mtPen .9s ease-out}
 @keyframes mtPen{0%{opacity:0;transform:translateY(6px)}20%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
 .mt-help{margin:0}
+/* "6 pairs to go" sat at the top of the footer, above the middle of Quit and Restart; it lines up with them, as in Learn */
+.mt-sheet .sheet-foot{align-items:center}
 .mt-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(104px,1fr);gap:10px;position:relative}
 .mt-tile{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--field,var(--surface));color:var(--ink);font:600 1rem/1.25 var(--body);text-align:center;cursor:pointer;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform var(--mo-2) ease,border-color var(--mo-2) ease,background-color var(--mo-2) ease,box-shadow var(--mo-2) ease}
 .mt-tile.is-def{font-weight:500}
@@ -12940,6 +12942,9 @@ dialog:has(.sheet.ofv-sheet){width:min(1240px,calc(100% - 24px))}
 .rv-quiz .rv-stamp{width:36px;height:36px;right:6px;bottom:7px;border-width:2px;font-size:.66rem}
 .rv-quiz .rv-stamp.new{font-size:.5rem}
 .rv-sheet .rv-qt>span{font:800 .98rem/1.18 var(--display);color:#1E1824;text-align:center;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+/* on a desktop-width card the board is narrow: at full size a three-word name took three lines and its last line ran under the card's
+   footer ("Nervous / System Terms / Qui"); a little smaller it fits in two, with the first question showing below */
+@media (min-width:640px){.rv-quiz .rv-sheet .rv-qt>span{font-size:.86rem}}
 .rv-qn{font-size:.56rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#9A8090}
 .rv-q{font:700 .74rem/1.25 var(--display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rv-opt{display:flex;align-items:center;gap:6px;min-width:0;font-size:.66rem;color:#5A4A55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -14298,7 +14303,9 @@ html[data-motion="static"] :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:non
 .sd-ring-t span{color:var(--muted);font-size:.92rem}
 .sd-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;max-width:460px}
 .sd-tile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px;border-radius:16px;border:1px solid var(--line);background:var(--surface)}
-.sd-tile b{font-family:var(--display);font-size:1.45rem;font-variant-numeric:tabular-nums}
+.sd-tile b{font-family:var(--display);font-size:1.45rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* the goal reads "12 / 20" on one line; a phone's third-width tile broke it into "12 /" over "20" */
+.sd-tile span{text-align:center}
 .sd-tile span{font-size:.8rem;color:var(--muted)}
 .sd-tile.gold{border-color:#E9C46A;background:color-mix(in srgb,#F8E7B8 45%,var(--surface))}
 .sd-tile.gold b{color:#8A5A00}
@@ -15403,7 +15410,30 @@ label.btn.ws-pick{display:inline-flex;align-items:center;justify-content:center}
 @media (min-width:561px){
   .ws-bar.no-style{min-height:59px;box-sizing:border-box}
 }
-/* Second UI polish pass (December 2026): Review: flashcards, quizzes, Smart Review, Mock Exam, Exam Prep. Loaded last so these win cascade ties. */
+/* UI polish pass 2, review: layout, spacing and contrast fixes found in the second December 2026 review */
+
+/* Prep Plan, What's on Your exam: the check rule kept a paragraph's default margins, so it sat a blank line below the
+   "From your Prep Plan" note; and on a phone the inline Add Study Guide link's 8px tap padding pushed that note's two
+   lines apart. The note and rule now sit together like the rows below them; the link keeps its tap area, drawn round it. */
+.tm .tm-rule{margin:0}
+.tm-from .link-btn{padding-block:0;position:relative}
+.tm-from .link-btn::after{content:"";position:absolute;inset:-8px -4px}
+
+/* Concept Maps card: each part of the "5 ideas · 5 links · from the Prep Plan" line keeps its words together, so a
+   narrow card breaks between parts rather than leaving "Plan" alone on the second line (99-concept-map.js) */
+.cm-csub .cm-mpart{white-space:nowrap}
+
+/* Rehearse stage on a phone: the clock, pace, "+3 credits" chip and buttons came to more than the screen's width, so
+   the End button sat past the right edge and the pause button was squeezed to 20px. The chip keeps its coin and
+   number (its title still says what they are), and the round buttons keep their size. (99-present.css) */
+@media (max-width:700px){
+  .pr-top .pr-cr .scr-live-t{display:none}
+  .pr-top .pr-pp,.pr-top .pr-end,.pr-top .pr-ib{flex:none}
+}
+
+/* Rehearse result chip ("On target", "Too short"...): the course pill's colour dot came with the .pr-chip class but has no
+   course colour here, so it drew nothing and still pushed the word 11px right of the pill's middle (99-present.css) */
+.pr-chip:is(.c-ok,.c-warn,.c-over,.c-early)::before{display:none}
 /* Second polish pass: Groups, Calls, Notes, Companion, Focus, Calculator, Whiteboard, Search. Loaded last. */
 
 /* Group cards: each part of the line under the name ("Group Project · 3 Members · You Own It") keeps its words together, so a
