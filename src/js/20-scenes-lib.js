@@ -21903,7 +21903,7 @@ ENGINES.nighttrain = function (A, v, dk) {
     o.fillStyle = 'rgba(255,255,255,0.22)'; o.fill(new Path2D(rrect(G.tbl[0] - 22 * S, TB.front - 1 * S, G.tbl[1] - G.tbl[0] + 44 * S, 2.5 * S, 1.2 * S)));
     if (ph) return;
     // the route map hangs clear of the right-hand curtain (its frame used to overlap the curtain's outer edge)
-    var mx = G.x1 + G.fr + 18 * S + 18, mw = W - G.seat.bf - 14 - mx, my = G.y0 + 6, mh = Math.min(mw * 0.72, G.seat.top - 50 - my);
+    var mw = W - G.seat.bf - 14 - (G.x1 + G.fr + 18), mx = G.x1 + G.fr + 18 * S + 16, my = G.y0 + 6, mh = Math.min(mw * 0.72, G.seat.top - 50 - my);
     if (mw > 50 && mh > 34) { o.fillStyle = dk ? '#2C1C28' : '#7A4A30'; o.fill(new Path2D(rrect(mx - 6, my - 6, mw + 12, mh + 12, 5))); o.fillStyle = dk ? '#CFC2AC' : '#F6EBD2'; o.fillRect(mx, my, mw, mh);
       o.fillStyle = dk ? '#8AA89A' : '#B8DCA8'; o.beginPath(); o.ellipse(mx + mw * 0.3, my + mh * 0.62, mw * 0.25, mh * 0.24, 0.3, 0, 7); o.ellipse(mx + mw * 0.72, my + mh * 0.32, mw * 0.2, mh * 0.18, -0.3, 0, 7); o.fill(); o.fillStyle = dk ? '#7A9AC0' : '#A8D8F2'; o.fillRect(mx + mw * 0.58, my + mh * 0.64, mw * 0.42, mh * 0.36);
       o.strokeStyle = '#B8484C'; o.lineWidth = 2; o.setLineDash([4, 3]); o.beginPath(); o.moveTo(mx + 8, my + mh - 10); o.quadraticCurveTo(mx + mw * 0.5, my + 8, mx + mw - 10, my + 14); o.stroke(); o.setLineDash([]);
