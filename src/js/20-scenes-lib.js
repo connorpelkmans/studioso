@@ -3619,13 +3619,13 @@ SCENES.easter = function (W, H, dk, rnd) {
     function hit(ax, ay, bx2, by2) { return x1 > ax && x0 < bx2 && c.y > ay && yt < by2; }
     return !(hit(bx - 48 * bs0, byy - 102 * bs0, bx + 48 * bs0, byy + 40 * bs0) || hit(bx - 14 * bs0, byy + 8 * bs0, W + 50, H + 50)); });
   tul.forEach(function (c) { var sc = 0.75 + (c.y - y3) / (H - y3) * 0.85, hh = (46 + c.r * 26) * sc, lean = (c.k - 0.5) * 14, tx = c.x + lean * 0.4, ty = c.y - hh;
-    stems += 'M' + PT(c.x, c.y) + ' Q' + PT(c.x + lean * 0.1, c.y - hh * 0.5) + ' ' + PT(tx, ty) + ' ';
-    add(near, 'a', leafA(c.x, c.y - 1, hh * 0.62, 6.5 * sc, -110 + lean) + (c.r < 0.6 ? leafA(c.x, c.y - 1, hh * 0.5, 6 * sc, -70 + lean) : ''), dk ? '#3E6A45' : '#6FAE63');
-    var col = c.k < 0.36 ? 'b' : c.k < 0.7 ? 'c' : 'd'; if (ANIM) (ANIM.cups = ANIM.cups || []).push({y: c.y, d: b7_tulip(tx, ty + 2, 17 * sc, 21 * sc, lean * 0.6), col: col === 'b' ? cP : col === 'c' ? cV : cY}); else add(near, col, b7_tulip(tx, ty + 2, 17 * sc, 21 * sc, lean * 0.6), col === 'b' ? cP : col === 'c' ? cV : cY);
+    var stD = 'M' + PT(c.x, c.y) + ' Q' + PT(c.x + lean * 0.1, c.y - hh * 0.5) + ' ' + PT(tx, ty) + ' ', lfD = leafA(c.x, c.y - 1, hh * 0.62, 6.5 * sc, -110 + lean) + (c.r < 0.6 ? leafA(c.x, c.y - 1, hh * 0.5, 6 * sc, -70 + lean) : '');
+    if (!ANIM) { stems += stD; add(near, 'a', lfD, dk ? '#3E6A45' : '#6FAE63'); }
+    var col = c.k < 0.36 ? 'b' : c.k < 0.7 ? 'c' : 'd'; if (ANIM) (ANIM.cups = ANIM.cups || []).push({y: c.y, d: b7_tulip(tx, ty + 2, 17 * sc, 21 * sc, lean * 0.6), col: col === 'b' ? cP : col === 'c' ? cV : cY, st: b7_blades(stD, 2, 1.6) + lfD}); else add(near, col, b7_tulip(tx, ty + 2, 17 * sc, 21 * sc, lean * 0.6), col === 'b' ? cP : col === 'c' ? cV : cY);
     c.tx = tx; c.ty = ty - 21 * sc; c.sc = sc; c.hh = hh; c.lean = lean; if (ANIM) (ANIM.tulips = ANIM.tulips || []).push({x: tx, y: ty - 21 * sc + 2, sc: sc});
     if (dk && c.r < 0.2) add(far, 'c', circ(tx, ty - 6, 14 * sc), 'rgba(200,170,255,0.35)'); });
   add(near, 'b', '', cP); add(near, 'c', '', cV); add(near, 'd', '', cY);
-  var bands = '', dots = '';
+  var bands = '', dots = '', eggSh = '';
   function tulipHits(ex, ey, rx, ry) { return tul.some(function (t) { var pts = [], j; for (j = 0; j <= 10; j++) { var u = j / 10; pts.push([(1 - u) * (1 - u) * t.x + 2 * u * (1 - u) * (t.x + t.lean * 0.1) + u * u * t.tx, (1 - u) * (1 - u) * t.y + 2 * u * (1 - u) * (t.y - t.hh * 0.5) + u * u * (t.ty + 21 * t.sc)]); }
       [[-110, 0.62, 6.5], [-70, 0.5, 6]].forEach(function (l) { var a = (l[0] + t.lean) * Math.PI / 180; for (j = 1; j <= 5; j++) pts.push([t.x + Math.cos(a) * t.hh * l[1] * j / 5, t.y + Math.sin(a) * t.hh * l[1] * j / 5]); });
       for (j = 0; j < 8; j++) pts.push([t.tx + Math.cos(j * 0.785) * 9 * t.sc, t.ty + 11 * t.sc + Math.sin(j * 0.785) * 10 * t.sc]);
@@ -3634,6 +3634,7 @@ SCENES.easter = function (W, H, dk, rnd) {
     if (tulipHits(c.x, c.y - ry, rx, ry)) { var moved = false; [10, -10, 20, -20, 30, -30, 40, -40, 52, -52].some(function (dx) { return [0, 8, -8].some(function (dy) { var nx = c.x + dx, ny = c.y + dy; if (nx < rx + 6 || nx > W - rx - 6 || ny > H - 8 || (Math.abs(nx - bx) < 90 && Math.abs(ny - byy) < 100) || tulipHits(nx, ny - ry, rx, ry)) return false; c.x = nx; c.y = ny; moved = true; return true; }); });
       if (!moved) { if (ANIM) ANIM.skip = (ANIM.skip || 0) + 1; return; } }
     if (ANIM) ANIM.kept = (ANIM.kept || 0) + 1;
+    eggSh += ell(c.x + rx * 0.25, c.y - ry * 0.06, rx * 1.15, ry * 0.2);
     var sl = ['b', 'c', 'd', 'e'][k];
     if (ANIM) (ANIM.eggs = ANIM.eggs || []).push({x: c.x, y: c.y, rx: rx, ry: ry, deg: deg, col: [cP, cV, cY, cM][k], q: c.q});
     else { add(near, sl, b7_egg(c.x, c.y, rx, ry, deg), [cP, cV, cY, cM][k]);
@@ -3642,12 +3643,17 @@ SCENES.easter = function (W, H, dk, rnd) {
     grass += 'M' + PT(c.x - rx * 1.1, c.y + 2) + ' q1 ' + n1(-8 * sc) + ' -3 ' + n1(-11 * sc) + 'M' + PT(c.x + rx * 0.9, c.y + 2) + ' q0 ' + n1(-7 * sc) + ' 3 ' + n1(-10 * sc) + ' ';
     if (dk) add(far, 'd', circ(c.x, c.y - ry, rx * 2), 'rgba(185,162,255,0.3)'); });
   add(near, 'e', '', cM); add(near, 'g', bands + dots, dk ? 'rgba(255,250,240,0.8)' : '#FFFFFF');
+  add(mid, 'i', eggSh, dk ? 'rgba(0,6,2,0.35)' : 'rgba(40,90,30,0.22)');
   var bs = ph ? 0.85 : 1.15, hx = bx, hyy = byy, bd = dk ? '#CFC4DE' : '#F3EEF0', inner = dk ? '#E3A7C4' : '#F5B8CE';
-  var bunBody = ell(hx + 60 * bs, hyy + 70 * bs, 70 * bs, 60 * bs) + leaf(hx - 14 * bs, hyy - 26 * bs, 70 * bs, 15 * bs, -100) + leaf(hx + 12 * bs, hyy - 28 * bs, 66 * bs, 14 * bs, -72) + ell(hx, hyy, 36 * bs, 31 * bs) + ell(hx - 18 * bs, hyy + 12 * bs, 18 * bs, 14 * bs) + ell(hx + 16 * bs, hyy + 13 * bs, 18 * bs, 14 * bs);
+  var bunBody = ell(hx + 60 * bs, hyy + 70 * bs, 70 * bs, 60 * bs) + leaf(hx - 14 * bs, hyy - 26 * bs, 70 * bs, 15 * bs, -100) + leaf(hx + 12 * bs, hyy - 28 * bs, 66 * bs, 14 * bs, -72);
+  var bunHead = ell(hx, hyy, 36 * bs, 31 * bs) + ell(hx - 18 * bs, hyy + 12 * bs, 18 * bs, 14 * bs) + ell(hx + 16 * bs, hyy + 13 * bs, 18 * bs, 14 * bs) + ell(hx + 4 * bs, hyy + 46 * bs, 10 * bs, 7 * bs) + ell(hx + 26 * bs, hyy + 48 * bs, 10 * bs, 7 * bs);
+  var bunSh = ell(hx + 22 * bs, hyy + 31 * bs, 32 * bs, 12 * bs) + ell(hx + 15 * bs, hyy + 53 * bs, 22 * bs, 3.5 * bs), bunShC = dk ? 'rgba(40,28,80,0.16)' : 'rgba(110,90,130,0.11)';
   var bunIn = leaf(hx - 14 * bs, hyy - 32 * bs, 56 * bs, 7 * bs, -100) + leaf(hx + 12 * bs, hyy - 34 * bs, 52 * bs, 6.5 * bs, -72) + ell(hx, hyy + 7 * bs, 4.5 * bs, 3.4 * bs) + ell(hx - 22 * bs, hyy + 8 * bs, 6 * bs, 3.5 * bs) + ell(hx + 22 * bs, hyy + 8 * bs, 6 * bs, 3.5 * bs);
   var ink = dk ? '#241C36' : '#3A2F48', bodyL = '';
-  var bunInk = circ(hx - 12 * bs, hyy - 3 * bs, 1.4 * bs) + circ(hx + 12 * bs, hyy - 3 * bs, 1.4 * bs) + 'M' + PT(hx, hyy + 10 * bs) + ' l0 ' + n1(4 * bs) + ' m0 0 q' + n1(-4 * bs) + ' ' + n1(4 * bs) + ' ' + n1(-7 * bs) + ' 0 m' + n1(7 * bs) + ' 0 q' + n1(4 * bs) + ' ' + n1(4 * bs) + ' ' + n1(7 * bs) + ' 0 ';
-  if (ANIM) ANIM.bun = {body: bunBody, inner: bunIn, ink: bunInk, bd: bd, innerCol: inner}; else { add(near, 'f', bunBody, bd); add(near, 'h', bunIn, inner); bodyL += bunInk; }
+  var bunInk = circ(hx - 12 * bs, hyy - 3 * bs, 1.4 * bs) + circ(hx + 12 * bs, hyy - 3 * bs, 1.4 * bs) + 'M' + PT(hx, hyy + 10 * bs) + ' l0 ' + n1(4 * bs) + ' m0 0 q' + n1(-4 * bs) + ' ' + n1(4 * bs) + ' ' + n1(-7 * bs) + ' 0 m' + n1(7 * bs) + ' 0 q' + n1(4 * bs) + ' ' + n1(4 * bs) + ' ' + n1(7 * bs) + ' 0 '
+    + 'M' + PT(hx + 1 * bs, hyy + 49 * bs) + ' l0 ' + n1(-3 * bs) + ' M' + PT(hx + 6 * bs, hyy + 49 * bs) + ' l0 ' + n1(-3 * bs) + ' M' + PT(hx + 23 * bs, hyy + 51 * bs) + ' l0 ' + n1(-3 * bs) + ' M' + PT(hx + 28 * bs, hyy + 51 * bs) + ' l0 ' + n1(-3 * bs) + ' '
+    + 'M' + PT(hx - 22 * bs, hyy + 4 * bs) + ' l' + n1(-16 * bs) + ' ' + n1(-3 * bs) + ' M' + PT(hx - 22 * bs, hyy + 9 * bs) + ' l' + n1(-15 * bs) + ' ' + n1(3 * bs) + ' M' + PT(hx + 22 * bs, hyy + 4 * bs) + ' l' + n1(16 * bs) + ' ' + n1(-3 * bs) + ' M' + PT(hx + 22 * bs, hyy + 9 * bs) + ' l' + n1(15 * bs) + ' ' + n1(3 * bs) + ' ';
+  if (ANIM) ANIM.bun = {body: bunBody, head: bunHead, sh: bunSh, shC: bunShC, inner: bunIn, ink: bunInk, bd: bd, innerCol: inner}; else { 'BCD'.split('').forEach(function (k) { if (!near[k]) near[k] = E(); }); add(near, 'f', bunBody, bd); add(near, 'h', '', inner); add(near, 'B', bunSh, bunShC); add(near, 'C', bunHead, bd); add(near, 'D', bunIn, inner); bodyL += bunInk; }
   grass += 'M' + PT(hx - 40 * bs, hyy + 44 * bs) + ' q2 -14 -6 -24 M' + PT(hx - 30 * bs, hyy + 46 * bs) + ' l1 -26 M' + PT(hx - 18 * bs, hyy + 48 * bs) + ' q0 -12 5 -20 M' + PT(hx + 20 * bs, hyy + 50 * bs) + ' q-2 -14 4 -22 ';
   if (dk) add(far, 'e', circ(hx, hyy, 70), 'rgba(200,185,240,0.2)');
   var wUp = '', wLo = '';
@@ -3662,7 +3668,7 @@ SCENES.easter = function (W, H, dk, rnd) {
   add(near, 'h', wLo);
   add(near, 'd', wUp, cY);
   if (dk) spread(0, hz - 60, W, H - hz, 150, 130, rnd, 1).forEach(function (c) { if (c.q < 0.4) { add(far, 'f', circ(c.x, c.y, 9), 'rgba(255,236,150,0.55)'); add(near, 'e', circ(c.x, c.y, 1.8), cM); } });
-  add(near, 'a', b7_blades(stems, 2, 1.6) + b7_blades(grass, 2.6, 0), dk ? '#3E6A45' : '#6FAE63');
+  add(near, 'a', (stems ? b7_blades(stems, 2, 1.6) : '') + b7_blades(grass, 2.6, 0), dk ? '#3E6A45' : '#6FAE63'); if (ANIM) ANIM.leafCol = dk ? '#3E6A45' : '#6FAE63';
   stk(near, 't', bodyL, ink, 1.6);
   return {sky: sky, far: far, mid: mid, near: near};
 };
@@ -16685,7 +16691,7 @@ ENGINES.easter = function (A, v, dk) {
     if (e.q < 0.3) deco = b7_eggBand(0, 0, rx, ry, 0, -0.1, 0.18, true); else if (e.q < 0.45) deco = b7_eggBand(0, 0, rx, ry, 0, -0.35, -0.2, false) + b7_eggBand(0, 0, rx, ry, 0, 0.15, 0.3, false);
     else [[-rx * 0.45, -ry * 0.1], [rx * 0.35, -ry * 0.35], [rx * 0.3, ry * 0.35], [-rx * 0.2, ry * 0.5]].forEach(function (p) { deco += circ(p[0], p[1] - ry, rx * 0.16); });
     var zig = [], n = 8; for (var j = 0; j <= n; j++) zig.push([-rx * 1.4 + j * rx * 2.8 / n, -ry * 1.22 + (j % 2 ? -1 : 1) * ry * 0.1]);
-    eggs.push({x: e.x, y: e.y, rx: rx, ry: ry, deg: e.deg * Math.PI / 180, col: e.col, shell: new Path2D(b7_egg(0, 0, rx, ry, 0)), deco: new Path2D(deco), ph: hash(i + 3) * 6.28, w: 0.25 + hash(i + 5) * 0.2,
+    eggs.push({x: e.x, y: e.y, rx: rx, ry: ry, deg: e.deg * Math.PI / 180, col: e.col, shell: new Path2D(b7_egg(0, 0, rx, ry, 0)), deco: new Path2D(deco), sh: new Path2D(ell(rx * 0.62, -ry * 0.92, rx * 0.75, ry * 1.25)), gl: new Path2D(b2_ellA(-rx * 0.42, -ry * 1.42, rx * 0.17, ry * 0.3)), ph: hash(i + 3) * 6.28, w: 0.25 + hash(i + 5) * 0.2,
       lo: new Path2D(poly(zig.concat([[rx * 2, 6], [-rx * 2, 6]]))), hi: new Path2D(poly(zig.concat([[rx * 2, -ry * 3], [-rx * 2, -ry * 3]]))), crack: new Path2D(pline(zig.slice(1, n)))});
   });
   // a butterfly: curved fore and hind wings with a darker edge band and white spots near the tips, a rounded body, clubbed antennae
@@ -16699,8 +16705,8 @@ ENGINES.easter = function (A, v, dk) {
     return {fw: new Path2D(f), hw: new Path2D(h), fi: new Path2D(fi), hi: new Path2D(hi), sp: new Path2D(sp), body: new Path2D(b2_ellA(0, s * 0.02, s * 0.075, s * 0.34) + circ(0, -s * 0.34, s * 0.085) + cl), ant: new Path2D(an)}; }
   var BFP = dk ? [['#C9772A', '#FFD66B', '#FFB0C8'], ['#5A44B0', '#C2AEFF', '#E2D8FF'], ['#2E6E9E', '#9ED8F0', '#D0EFFA'], ['#B83E6A', '#FFA8C4', '#FFE08A']]
                : [['#E08A2B', '#FFD66B', '#FFB8CE'], ['#6E56C8', '#BFA8F6', '#DCD0FF'], ['#3E86B8', '#9ED8F0', '#CDEEFB'], ['#D0527E', '#FFADC6', '#FFE08A']];
-  var items = [], bun = A.bun ? {body: new Path2D(A.bun.body), inner: new Path2D(A.bun.inner), ink: new Path2D(A.bun.ink)} : null;
-  (A.cups || []).forEach(function (c) { items.push({y: c.y, cup: new Path2D(c.d), col: c.col}); });
+  var items = [], bun = A.bun ? {body: new Path2D(A.bun.body), head: new Path2D(A.bun.head || ''), sh: new Path2D(A.bun.sh || ''), inner: new Path2D(A.bun.inner), ink: new Path2D(A.bun.ink)} : null;
+  (A.cups || []).forEach(function (c) { items.push({y: c.y, cup: new Path2D(c.d), col: c.col, st: c.st ? new Path2D(c.st) : null}); });
   eggs.forEach(function (e) { items.push({y: e.y + 0.01, egg: e}); });
   items.sort(function (a, b) { return a.y - b.y; });
   var okT = tul.filter(function (p) { return openOK(p.x, p.y); });
@@ -16718,7 +16724,7 @@ ENGINES.easter = function (A, v, dk) {
     var best = null, bs = -1e9; eggs.forEach(function (e) { if (!openOK(e.x, e.y - e.ry) || e.y > H - 30 || Math.hypot(e.x - A.bunny[0], e.y - A.bunny[1]) < 200 * A.bunny[2]) return; if (e.x < 60 || e.x > W - 60) return; var sc = e.rx - Math.abs(e.x - W * (v.desk ? 0.6 : 0.5)) / 30 + hash(e.x + t) * 8; if (e.col === A.wingUp) sc -= 40; tul.forEach(function (p) { if (Math.abs(p.x - e.x) < 45 && p.y < e.y && p.y > e.y - e.ry * 2 - 70) sc -= 25; }); if (sc > bs) { bs = sc; best = e; } });
     if (best) { mom = {e: best, t0: t}; best.hatch = true; }
   }
-  function drawEgg(c, e, rot, part) { c.save(); c.translate(e.x, e.y); if (e.hatch && mom) { var zs = 1 + 0.35 * b7_ease((t_ - mom.t0) / 0.6) * (1 - b7_ease((t_ - mom.t0 - 4.4) / 0.6)); c.scale(zs, zs); } c.rotate(rot); if (part) c.clip(part); c.fillStyle = e.col; c.fill(e.shell); c.fillStyle = A.deco; c.fill(e.deco); c.restore(); }
+  function drawEgg(c, e, rot, part) { c.save(); c.translate(e.x, e.y); if (e.hatch && mom) { var zs = 1 + 0.35 * b7_ease((t_ - mom.t0) / 0.6) * (1 - b7_ease((t_ - mom.t0 - 4.4) / 0.6)); c.scale(zs, zs); } c.rotate(rot); if (part) c.clip(part); c.fillStyle = e.col; c.fill(e.shell); c.fillStyle = A.deco; c.fill(e.deco); c.clip(e.shell); c.fillStyle = dk ? 'rgba(20,10,50,0.2)' : 'rgba(80,60,110,0.12)'; c.fill(e.sh); c.fillStyle = dk ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.55)'; c.fill(e.gl); c.restore(); }
   function chick(c, e, T) {
     var zs = 1 + 0.35 * b7_ease(T / 0.6) * (1 - b7_ease((T - 4.4) / 0.6));
     var rx = e.rx, ry = e.ry, up = b7_ease((T - 1.15) / 0.5) * (1 - b7_ease((T - 3.9) / 0.55)), r = rx * 0.78, cx = 0, cy = -ry * 1.25 - up * ry * 0.75, look = Math.sin((T - 1.6) * 2.4) * 0.18 * up;
@@ -16748,8 +16754,8 @@ ENGINES.easter = function (A, v, dk) {
     },
     draw: function (ca, cb, t, f) {
       t_ = t;
-      items.forEach(function (it) { if (it.cup) { cb.fillStyle = it.col; cb.fill(it.cup); return; } var e = it.egg; if (e.hatch) { hatchDraw(); return; } var wob = Math.pow(Math.max(0, Math.sin(t * e.w * f.s + e.ph)), 8) * Math.sin(t * 6 * f.s + e.ph) * 0.1 * f.a; drawEgg(cb, e, e.deg + wob, null); });
-      if (bun) { cb.fillStyle = A.bun.bd; cb.fill(bun.body); cb.fillStyle = A.bun.innerCol; cb.fill(bun.inner); cb.strokeStyle = A.ink; cb.lineWidth = 1.6; cb.lineCap = 'round'; cb.stroke(bun.ink); }
+      items.forEach(function (it) { if (it.cup) { if (it.st) { cb.fillStyle = A.leafCol; cb.fill(it.st); } cb.fillStyle = it.col; cb.fill(it.cup); return; } var e = it.egg; if (e.hatch) { hatchDraw(); return; } var wob = Math.pow(Math.max(0, Math.sin(t * e.w * f.s + e.ph)), 8) * Math.sin(t * 6 * f.s + e.ph) * 0.1 * f.a; drawEgg(cb, e, e.deg + wob, null); });
+      if (bun) { cb.fillStyle = A.bun.bd; cb.fill(bun.body); if (A.bun.sh) { cb.fillStyle = A.bun.shC; cb.fill(bun.sh); cb.fillStyle = A.bun.bd; cb.fill(bun.head); } cb.fillStyle = A.bun.innerCol; cb.fill(bun.inner); cb.strokeStyle = A.ink; cb.lineWidth = 1.6; cb.lineCap = 'round'; cb.stroke(bun.ink); }
       function hatchDraw() { if (!mom) return; var e = mom.e, T = t - mom.t0, shake = b7_bell(T / 1.1) * Math.sin(T * 16) * 0.16 + Math.max(0, 1 - Math.abs(T - 4.5) / 0.3) * Math.sin(T * 20) * 0.05, rot = e.deg + shake;
         var cap = b7_ease((T - 1.05) / 0.4) * (1 - b7_ease((T - 3.95) / 0.5));
         if (cap > 0) { chick(cb, e, T); drawEgg(cb, e, rot, e.lo); cb.save(); cb.translate(e.x, e.y); var zs = 1 + 0.35 * b7_ease(T / 0.6) * (1 - b7_ease((T - 4.4) / 0.6)); cb.scale(zs, zs); cb.rotate(rot); cb.translate(e.rx * 0.9 * cap, -e.ry * 1.25 - e.ry * 0.95 * cap); cb.rotate(0.7 * cap); cb.translate(0, e.ry * 1.25); cb.clip(e.hi); cb.fillStyle = e.col; cb.fill(e.shell); cb.fillStyle = A.deco; cb.fill(e.deco); cb.restore(); }
