@@ -8455,12 +8455,14 @@ function n6_dots(pts) { return pts.map(function (p) { return 'M' + PT(p[0], p[1]
 function n6_tomb(x, y, w, h, r) { r = Math.min(r, w / 2, h); var o = [[x, y + h]], i; for (i = 0; i <= 8; i++) { var a = Math.PI + i / 8 * Math.PI / 2; o.push([x + r + Math.cos(a) * r, y + r + Math.sin(a) * r]); } for (i = 0; i <= 8; i++) { a = -Math.PI / 2 + i / 8 * Math.PI / 2; o.push([x + w - r + Math.cos(a) * r, y + r + Math.sin(a) * r]); } o.push([x + w, y + h]); return n6_poly(o); }
 
 // n6:film
-function n6_curtain(xo, xi, y0, y1, ty, pinch, nf) {
+// yS (optional): where the fold stripes start, so they begin under the valance instead of being painted over it
+function n6_curtain(xo, xi, y0, y1, ty, pinch, nf, yS) {
   function inner(y) { var u; if (y < ty) { u = (y - y0) / (ty - y0); return xi + (xo + (xi - xo) * pinch - xi) * Math.pow(u, 2.2); } u = (y - ty) / (y1 - ty); return xo + (xi - xo) * pinch + (xi - xo) * (1 - pinch) * 0.62 * Math.pow(u, 0.75); }
   var ys = [], y; for (y = y0; y <= y1 + 0.01; y += (y1 - y0) / 36) ys.push(y);
-  function band(u0, u1) { var Lp = ys.map(function (y) { var a = inner(y); return [xo + (a - xo) * u0, y]; }), Rp = ys.map(function (y) { var a = inner(y); return [xo + (a - xo) * u1, y]; }); return n6_poly(Lp.concat(Rp.reverse())); }
+  var ysF = yS > y0 ? [yS].concat(ys.filter(function (q) { return q > yS; })) : ys;
+  function band(u0, u1, yy) { yy = yy || ys; var Lp = yy.map(function (y) { var a = inner(y); return [xo + (a - xo) * u0, y]; }), Rp = yy.map(function (y) { var a = inner(y); return [xo + (a - xo) * u1, y]; }); return n6_poly(Lp.concat(Rp.reverse())); }
   var dark = '', light = '';
-  for (var k = 0; k < nf; k++) { var u = k / nf; dark += band(u + 0.55 / nf, u + 0.95 / nf); light += band(u + 0.12 / nf, u + 0.3 / nf); }
+  for (var k = 0; k < nf; k++) { var u = k / nf; dark += band(u + 0.55 / nf, u + 0.95 / nf, ysF); light += band(u + 0.12 / nf, u + 0.3 / nf, ysF); }
   return {base: band(0, 1), dark: dark, light: light, tie: [xo + (inner(ty) - xo) * 0.96, ty], inner: inner};
 }
 // a row of theatre seats seen from behind; returns {back, shade, hi, arm}
@@ -8508,7 +8510,7 @@ SCENES.film = function (W, H, dk, rnd) {
   P.f(C.goldL, flu);
   P.f(C.open, rect(px0 + fw, oy0, px1 - px0 - 2 * fw, stY - oy0));
   P.f(C.scr, rect(sx0, sy0, sx1 - sx0, sy1 - sy0));
-  var tieY = sy0 + (sy1 - sy0) * 0.62, cL = n6_curtain(px0 + fw, sx0 + 2, oy0, stY, tieY, 0.25, ph ? 3 : 4), cR = n6_curtain(px1 - fw, sx1 - 2, oy0, stY, tieY, 0.25, ph ? 3 : 4);
+  var tieY = sy0 + (sy1 - sy0) * 0.62, cL = n6_curtain(px0 + fw, sx0 + 2, oy0, stY, tieY, 0.25, ph ? 3 : 4, sy0 - 1), cR = n6_curtain(px1 - fw, sx1 - 2, oy0, stY, tieY, 0.25, ph ? 3 : 4, sy0 - 1);
   if (!ANIM) {
     var clipX = function (y) { return [Math.max(sx0, cL.inner(y) + 12), Math.min(sx1, cR.inner(y) - 12)]; };
     var hA = function (u) { return 0.62 + 0.06 * Math.sin(u * 7 + 1) + 0.03 * Math.sin(u * 17); }, hB = function (u) { return 0.75 + 0.05 * Math.sin(u * 5 + 3) + 0.02 * Math.sin(u * 13 + 1); };
@@ -8526,6 +8528,10 @@ SCENES.film = function (W, H, dk, rnd) {
   // the stage plane
   var apH = ph ? H * 0.022 : H * 0.035, foot = [], ax0 = px0 - (ph ? 0 : W * 0.02), aw = px1 - px0 + (ph ? 0 : W * 0.04);
   P.f(C.stage, rect(ax0, stY, aw, apH));
+  // the auditorium floor, from the foot of the walls and the stage to the stalls, with a skirting board (it used to stop at the
+  // first row, so the bare wall showed under the stage and the popcorn cart stood on nothing). Drawn in the wall layer's spare slots,
+  // so the stage, the cart and the seats all stand on it
+  add(far, 'i', rect(-20, stY + apH - 1, W + 40, H), C.floor); add(far, 'j', rect(-20, stY + apH - 1, W + 40, ph ? 3 : 5), dk ? '#120910' : '#6E3A36');
   if (!ANIM) { var sun = [cx, sy0 + (sy1 - sy0) * 0.4, (sy1 - sy0) * 0.12], rays = ''; for (k = 0; k < 12; k++) { var ra = k * Math.PI / 6; rays += 'M' + PT(sun[0] + Math.cos(ra) * sun[2] * 1.3, sun[1] + Math.sin(ra) * sun[2] * 1.3) + 'L' + PT(sun[0] + Math.cos(ra) * sun[2] * 1.75, sun[1] + Math.sin(ra) * sun[2] * 1.75); }
     P.s('#EBCB82', n1(sun[2] * 2), 'M' + PT(sun[0], sun[1]) + 'l0 0'); P.s('#EBCB82', 3, rays); }
   var mw = ph ? W * 0.62 : W * 0.3, mh = ph ? H * 0.06 : H * 0.07, mx = cx - mw / 2, my = ph ? H * 0.092 : H * 0.01, bulbs = [];
