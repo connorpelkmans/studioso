@@ -67,6 +67,15 @@ SCENES.ocean = function (W, H, dk, rnd) {
   add(mid, 'i', poly([[bx - 8 * s, by], [bx + 8 * s, by], [bx + 5.5 * s, by - th], [bx - 5.5 * s, by - th]]) + rect(bx - 8 * s, by - th - 3 * s, 16 * s, 3 * s), dk ? '#B9C8C8' : '#FBF8F0');
   add(mid, 'j', poly([[bx - 7.4 * s, by - th * 0.3], [bx + 7.4 * s, by - th * 0.3], [bx + 6.8 * s, by - th * 0.5], [bx - 6.8 * s, by - th * 0.5]]) + poly([[bx - 6.3 * s, by - th * 0.7], [bx + 6.3 * s, by - th * 0.7], [bx + 5.8 * s, by - th * 0.88], [bx - 5.8 * s, by - th * 0.88]]) + poly([[bx - 7 * s, by - th - 12 * s], [bx + 7 * s, by - th - 12 * s], [bx, by - th - 20 * s]]), dk ? '#8E3A3A' : '#D8574E');
   add(mid, 'k', rect(bx - 4.5 * s, by - th - 12 * s, 9 * s, 9 * s), dk ? '#FFE9A8' : '#F6E6B8');
+  // lighthouse detail: glazing bars in the lantern room, a railing round the gallery, and two small windows up the tower
+  var lhd = rect(bx - 0.6 * s, by - th - 12 * s, 1.2 * s, 9 * s) + rect(bx - 4.5 * s, by - th - 12 * s, 9 * s, 1 * s)
+    + rect(bx - 8 * s, by - th - 6.4 * s, 16 * s, 0.9 * s) + rect(bx - 8 * s, by - th - 6.4 * s, 0.9 * s, 3.6 * s) + rect(bx + 7.1 * s, by - th - 6.4 * s, 0.9 * s, 3.6 * s) + rect(bx - 0.45 * s, by - th - 6.4 * s, 0.9 * s, 3.6 * s)
+    + rrect(bx - 1.4 * s, by - th * 0.62, 2.8 * s, 4.2 * s, 1.2 * s) + rrect(bx - 1.6 * s, by - th * 0.2, 3.2 * s, 4.6 * s, 1.2 * s);
+  add(mid, 'n', lhd, dk ? '#2A3438' : '#3E4A50');
+  // the island meets the sea in a broken line of surf instead of a ruler-straight cut
+  var foam = '', frn = SR(5309);
+  for (var fxx = lx - R * 0.98; fxx < lx + R * 0.98; fxx += 7 + frn() * 9) foam += ell(fxx, hz + 2.2, 4 + frn() * 7, 1.1);
+  add(mid, 'o', foam, dk ? 'rgba(170,230,235,0.35)' : 'rgba(255,255,255,0.85)');
   if (dk) { var lyy = by - th - 7 * s; add(far, 'c', circ(bx, lyy, 40), 'rgba(255,230,160,0.55)');
     if (ANIM) ANIM.beam = {x: bx, y: lyy, L: W * 0.45}; else add(far, 'd', poly([[bx, lyy - 3], [bx - W * 0.45, lyy - 40], [bx - W * 0.45, lyy + 30], [bx, lyy + 3]]), 'rgba(255,235,180,0.09)'); }
   if (ANIM) { ANIM.hz = hz; ANIM.n = ph ? 13 : 10; ANIM.sun = [sx, sy]; ANIM.isl = [lx, R]; }
