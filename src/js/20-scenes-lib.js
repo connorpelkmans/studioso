@@ -3693,6 +3693,9 @@ SCENES.stpatricks = function (W, H, dk, rnd) {
   var cx0 = W * (ph ? 0.72 : 0.7), cy0 = b7_hAt(W, y2, w2, cx0) + 4;
   add(mid, 'f', rect(cx0 - 22, cy0 - 18, 44, 18), dk ? '#8C9A90' : '#FBF8EE'); add(mid, 'g', poly([[cx0 - 26, cy0 - 17], [cx0 - 16, cy0 - 32], [cx0 + 16, cy0 - 32], [cx0 + 26, cy0 - 17]]), dk ? '#3A3A2E' : '#C9A866');
   add(mid, 'h', rect(cx0 - 14, cy0 - 12, 6, 6) + rect(cx0 + 8, cy0 - 12, 6, 6) + rect(cx0 - 3, cy0 - 12, 6, 12), dk ? '#FFD88A' : '#5E7A6A');
+  add(mid, 'i', rect(cx0 + 9, cy0 - 38, 5, 9) + rect(cx0 + 8, cy0 - 39, 7, 2), dk ? '#4E5248' : '#B4AC9A');
+  add(mid, 'j', poly([[cx0 + 2, cy0 - 32], [cx0 + 16, cy0 - 32], [cx0 + 26, cy0 - 17], [cx0 + 8, cy0 - 17]]) + rect(cx0 - 22, cy0 - 17, 44, 2.5) + rect(cx0 + 14, cy0 - 14.5, 8, 14.5), dk ? 'rgba(0,10,5,0.28)' : 'rgba(90,70,30,0.16)');
+  add(mid, 'k', circ(cx0 + 12, cy0 - 43, 2.6) + circ(cx0 + 13.5, cy0 - 47, 3.3) + circ(cx0 + 16, cy0 - 51.5, 3.9) + circ(cx0 + 19.5, cy0 - 56, 4.4) + circ(cx0 + 24, cy0 - 60, 4.8) + circ(cx0 + 29.5, cy0 - 63, 4.6), dk ? 'rgba(200,215,205,0.2)' : 'rgba(255,255,255,0.75)');
   if (dk) add(far, 'd', circ(cx0, cy0 - 10, 32), 'rgba(255,210,130,0.45)');
   add(near, 'a', below(h3, H + 10), dk ? '#15301F' : '#86BE74');
   add(near, 'b', below(h4, H + 10), dk ? '#10281A' : '#6FB062');
@@ -16794,7 +16797,9 @@ ENGINES.stpatricks = function (A, v, dk) {
       var per = 11, tw0 = t * f.s + 2.2 * Math.sin(t * 0.17 * f.s) + 1.1 * Math.sin(t * 0.053 + 2), q = (((tw0 % per) + per) % per) / per, a0 = Math.PI * 0.95, a1 = Math.PI * 1.75, pos = a0 - 0.2 + (a1 - a0 + 0.4) * q, amp = (dk ? 0.09 : 0.26) * (0.65 + 0.35 * hash(Math.floor(tw0 / per) + 3.7));
       if (sweep) { var sq = (t - sweep.t0) / sweep.dur; if (sq >= 1) sweep = null; else if (sq > 0) { pos = a0 - 0.2 + (a1 - a0 + 0.4) * sq; amp = dk ? 0.22 : 0.5; } }
       if (dk) ca.globalCompositeOperation = 'lighter';
-      for (var j = -4; j <= 4; j++) { var al = amp * Math.exp(-j * j / 6); ca.strokeStyle = 'rgba(255,255,255,' + al + ')'; ca.beginPath(); ca.arc(rb.cx, rb.cy, r, pos + j * 0.03, pos + j * 0.03 + 0.031); ca.stroke(); }
+      if (ca.createConicGradient) { var cg = ca.createConicGradient(0, rb.cx, rb.cy), TAU = Math.PI * 2, mid0 = pos + 0.0155; for (var j = -14; j <= 14; j++) { var da = j * 0.011; cg.addColorStop((mid0 + da) / TAU, 'rgba(255,255,255,' + (amp * Math.exp(-(da / 0.03) * (da / 0.03) / 6)).toFixed(4) + ')'); }
+        ca.strokeStyle = cg; ca.beginPath(); ca.arc(rb.cx, rb.cy, r, mid0 - 0.16, mid0 + 0.16); ca.stroke(); }
+      else for (var j = -4; j <= 4; j++) { var al = amp * Math.exp(-j * j / 6); ca.strokeStyle = 'rgba(255,255,255,' + al + ')'; ca.beginPath(); ca.arc(rb.cx, rb.cy, r, pos + j * 0.03, pos + j * 0.03 + 0.03); ca.stroke(); }
       ca.restore();
       ca.save(); ca.globalCompositeOperation = 'destination-out'; ca.fillStyle = '#000'; ca.fill(bush); ca.restore();
       cl.forEach(function (c) {
