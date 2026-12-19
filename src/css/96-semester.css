@@ -19,6 +19,8 @@
 .sem-st.skip .sem-n{border-style:dashed}
 .sem-l{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:520px){.sem-st:not(.cur) .sem-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+/* (on a phone only the current step's name shows, and its narrow column cut it to "Your wo…"; it may spill past the column) */
+@media (max-width:520px){.sem-st.cur .sem-l{max-width:none;overflow:visible}}
 .sem-body{align-content:start}
 .sem-h{margin:0;font:700 1.15rem var(--display)}
 .sem-h:focus{outline:none}

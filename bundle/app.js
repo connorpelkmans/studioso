@@ -17876,7 +17876,7 @@ const CI_CRAFT = `How to make it look good:
 // Icons from Lucide (ISC licence, lucide.dev): ~1,800 professionally drawn 24x24 icons in the same rounded-stroke style as these.
 // The library loads from the jsDelivr CDN only when you make an icon
 const LU_BASE = "https://cdn.jsdelivr.net/npm/lucide-static@1.49.0/";
-// Lucide's licence (and Feather's, for the icons Lucide took from it), shown in full under Settings, About, Credits and licenses
+// Lucide's licence (and Feather's, for the icons Lucide took from it), shown in full under Settings, About, Credits and Licenses
 const LU_LICENSE = "ISC License\n\nCopyright (c) 2026 Lucide Icons and Contributors\n\nPermission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES\nWITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF\nMERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR\nANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN\nACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF\nOR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.\n\nSome Lucide icons are derived from the Feather project:\nairplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out\n\nThe MIT License (MIT) (for the Lucide icons derived from Feather)\n\nCopyright (c) 2013-present Cole Bemis\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.";
 // Tabler Icons (MIT licence, tabler.io): ~5,500 more icons drawn the same way (24x24, 2-unit round strokes), searched together with
 // Lucide. An icon both have under the same name comes from Lucide. Also loaded from jsDelivr only when you make an icon
@@ -18366,8 +18366,8 @@ function newTermSheet(){
         ${loose ? `<label class="mi-check nt-row"><input type="checkbox" name="loose" checked><span class="sd" style="--c:#8A94A6"></span><span><b>Tasks with no course</b> <span class="mini">${loose} task${loose === 1 ? "" : "s"}</span></span></label>` : ""}
       </div></fieldset>
       <fieldset><legend>Also Archive</legend>
-        <label class="mi-check"><input type="checkbox" name="decks" checked> Flashcard decks for these courses</label>
-        <label class="mi-check"><input type="checkbox" name="notes" checked> Sticky notes for these courses</label>
+        <label class="mi-check"><input type="checkbox" name="decks" checked> Flashcard Decks for These Courses</label>
+        <label class="mi-check"><input type="checkbox" name="notes" checked> Sticky Notes for These Courses</label>
       </fieldset>
       ${window.SBGRADES && SBGRADES.snapCount && SBGRADES.snapCount(cs.map(c => c.id)) ? `<label class="mi-check nt-hist"><input type="checkbox" name="hist" checked><span>Save Final Grades to Past Terms<span class="mini">Keeps them for your cumulative GPA on the Grades page</span></span></label>` : ""}
       <label class="mi-check"><input type="checkbox" name="keep" checked> Keep Unfinished Work Due After Today${nAhead ? ` <span class="mini">${nAhead} task${nAhead === 1 ? "" : "s"}</span>` : ""}</label>
@@ -41864,7 +41864,7 @@ const ERRCORE = (() => {
     scrub: m => { try { return ERRCORE.scrubText(m, 240, ERRCORE.redactor(secrets()), own()); } catch (e) { return "[hidden]"; } }};
   hook("menu", () => {
     const on = enabled();
-    return `<button data-act="errrep-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Send Anonymous Crash Reports<span class="sub">${on ? "On. When Studyboard hits an error it can send a short, anonymous report (no tasks, notes, courses or account details). Tap to turn off." : "Off. Nothing is sent when something breaks. Tap to turn on and help us fix bugs."}</span></span></button>`;
+    return `<button data-act="errrep-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Send Anonymous Crash Reports<span class="sub">${on ? "When Studyboard hits an error it can send a short, anonymous report (no tasks, notes, courses or account details)." : "Nothing is sent when something breaks. Turning it on helps us fix bugs."}</span></span></button>`;
   });
   hook("act", act => {
     if (act !== "errrep-toggle") return false;
@@ -42932,9 +42932,9 @@ function csChoosePane(){
       ${pick('data-cs-tab="two" data-cs-prov="google"', "Google Calendar", why, st("google") + pro)}
       ${pick('data-cs-tab="two" data-cs-prov="microsoft"', "Outlook", why, st("microsoft") + pro)}
       ${apple ? "" : pick('data-cs-tab="link" data-cs-app="icloud"', "Apple Calendar", "Linked both ways. Your classes and shifts come in, so study is never booked over them, and your deadlines go out to Apple Calendar." + (locked ? " One calendar free." : ""), lk("icloud"))}
-      ${pick('data-cs-tab="link" data-cs-app="other"', "School, work or another calendar", "Linked by its link. Its events come in, and your deadlines, exams and classes go out to your calendar app." + (locked ? " One calendar free." : ""), lk("other"))}
+      ${pick('data-cs-tab="link" data-cs-app="other"', "School, Work or Another Calendar", "Linked by its link. Its events come in, and your deadlines, exams and classes go out to your calendar app." + (locked ? " One calendar free." : ""), lk("other"))}
     </div>
-    <p class="cs-filelink"><button type="button" class="link-btn" data-cs-tab="files">Import or download a calendar file</button></p>`;
+    <p class="cs-filelink"><button type="button" class="link-btn" data-cs-tab="files">Import or Download a Calendar File</button></p>`;
 }
 const csBack = () => `<button type="button" class="link-btn cs-backlink" data-cs-tab="choose">&larr; Where's your calendar?</button>`;
 function csFilesPane(){
@@ -68156,7 +68156,8 @@ var TP_DATA = [];
       sum: () => safe(() => `${dailyHours()} h a day`, "Study hours and planning")},
     {k: "autopilot", t: "Autopilot",
       lead: "Missed sessions moved, a warning when time is tight, and study planned around your calendar.",
-      sum: () => safe(() => { const v = state.settings && state.settings.autopilot; return v && v.mode === "off" ? "Moving missed sessions is off" : "Moves missed sessions, warns when time is tight"; }, "Missed sessions, tight deadlines, calendar")},
+      // (without Pro its switches all read Off, so the summary says so instead of promising what it isn't doing)
+      sum: () => safe(() => { const v = state.settings && state.settings.autopilot; return window.SBPRO && SBPRO.locked() ? "Off. Comes with Studyboard Pro" : v && v.mode === "off" ? "Moving missed sessions is off" : "Moves missed sessions, warns when time is tight"; }, "Missed sessions, tight deadlines, calendar")},
     {k: "ai", t: "AI and Tools",
       lead: "AI helpers, search and the calculator.",
       sum: () => safe(() => `AI ${aiReady() ? "on" : "off"}`, "AI, search and tools")},
@@ -102059,7 +102060,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
       <button type="button" data-act="legal-terms"><span>Terms of Service</span></button>
       <button type="button" data-act="bug-open"><span>Report a Bug or Send Feedback</span></button>
     </div>
-    <h3>Credits and licenses</h3>
+    <h3>Credits and Licenses</h3>
     <ul class="about-credits">
       <li><b>Atkinson Hyperlegible</b> and <b>Atkinson Hyperlegible Next</b> typefaces, by the Braille Institute. SIL Open Font License 1.1.</li>
       <li><b>Lexend</b> typeface, by the Lexend Project Authors. SIL Open Font License 1.1.</li>
@@ -102083,7 +102084,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
   function legalSheet(title, html, back){
     backFn = back || null;
     openSheet(`<div class="sheet legal-sheet">${head(title)}<div class="sheet-body legal" tabindex="0">${html}</div>
-      <div class="sheet-foot">${back ? `<button type="button" class="btn" data-act="legal-back">Back</button>` : ""}<span class="spacer"></span><button type="button" class="btn primary" data-act="close">Close</button></div></div>`);
+      <div class="sheet-foot">${back ? `<button type="button" class="btn${back.settings ? " lg-to-set" : ""}" data-act="legal-back">Back</button>` : ""}<span class="spacer"></span><button type="button" class="btn primary" data-act="close">Close</button></div></div>`);
     const b = dlg.querySelector(".legal"); if (b) b.scrollTop = 0;
   }
   const showPrivacy = back => legalSheet("Privacy Policy", PRIVACY(), back);
@@ -102098,7 +102099,8 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
     }
     if (el && el.closest(".plan-sheet") && window.PLAN && PLAN.openSheet) return () => PLAN.openSheet();
     if (el && el.closest(".about-links")) { const keep = backFn; return () => showAbout(keep); }
-    return () => menuSheet();
+    const toSettings = () => menuSheet(); toSettings.settings = true;
+    return toSettings;
   }
   // One line for the sign-in screen
   function line(){
@@ -102796,7 +102798,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
   try { if (typeof aiCall === "function") { const orig = aiCall; aiCall = async function(o){ const r = await orig.apply(this, arguments); try { if (!(o && o.auto)) mark("ai"); } catch (e) {} return r; }; } } catch (e) {}
   hook("menu", () => {
     const on = useOn();
-    return `<button data-act="usage-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Share Anonymous Usage Totals<span class="sub">${on ? "On. Once a day, adds one to the totals for the parts of Studyboard you used (like Flashcards or Focus), with no account, device or content. Tap to turn off." : "Off. Nothing about how you use Studyboard is sent. Tap to turn on and help us see what to improve."}</span></span></button>`;
+    return `<button data-act="usage-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Share Anonymous Usage Totals<span class="sub">${on ? "Once a day, adds one to the totals for the parts of Studyboard you used (like Flashcards or Focus), with no account, device or content." : "Nothing about how you use Studyboard is sent. Turning it on helps us see what to improve."}</span></span></button>`;
   });
 
   /* ---------- invite rewards ---------- */
@@ -103042,8 +103044,8 @@ let M = read();
 const save = patch => { M = Object.assign({}, M, patch); try { localStorage.setItem(LS, JSON.stringify(M)); } catch (e) {} };
 const IDS = ["courses", "work", "review", "times", "prep", "week"];
 const stepName = id => ({
-  courses: tr("sem.step.courses", "Courses"), work: tr("sem.step.work", "Your work"), review: tr("sem.step.review", "Review"),
-  times: tr("sem.step.times", "Times"), prep: tr("sem.step.prep", "Prep"), week: tr("sem.step.week", "Your week")})[id] || id;
+  courses: tr("sem.step.courses", "Courses"), work: tr("sem.step.work", "Your Work"), review: tr("sem.step.review", "Review"),
+  times: tr("sem.step.times", "Times"), prep: tr("sem.step.prep", "Prep"), week: tr("sem.step.week", "Your Week")})[id] || id;
 const R = {away: false, before: null, queue: [], qTotal: 0, scope: "new", msg: "", removed: [], showAll: false, since: null, solo: false};
 const ico = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const CHECK = ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
@@ -103076,7 +103078,8 @@ const snap = () => ({t: allTasks().length, c: allCourses().length});
 /* The sheet */
 function announce(text){ const l = $("#semLive"); if (!l) return; l.textContent = ""; setTimeout(() => { l.textContent = text; }, 40); }
 function shell(){
-  return `<div class="sheet sem-sheet" role="group" aria-labelledby="semH"><p class="sr" id="semLive" role="status" aria-live="polite"></p><div class="sem-main"></div></div>`;
+  // (the title band is there from the start, so a sheet opened from Settings gets its Back to Settings arrow; paint keeps it)
+  return `<div class="sheet sem-sheet" role="group" aria-labelledby="semH"><p class="sr" id="semLive" role="status" aria-live="polite"></p><div class="sem-main">${head(tr("sem.title", "Set Up Your Semester"))}</div></div>`;
 }
 function stepper(){
   const cur = stepIdx();
@@ -103101,7 +103104,9 @@ function foot(){
 function paint(keep, focusHead, say){
   const main = dlg.querySelector(".sem-sheet .sem-main"); if (!main) return;
   const old = main.querySelector(".sem-body"), top = old ? old.scrollTop : 0, id = R.solo ? "review" : IDS[stepIdx()];
+  const ret = main.querySelector(".sheet-head > .us-ret");
   main.innerHTML = head(R.solo ? tr("sem.solo.title", "Check What We Found") : tr("sem.title", "Set Up Your Semester")) + (R.solo ? "" : stepper()) + `<div class="sheet-body sem-body">${VIEW[id]()}</div>` + foot();
+  if (ret) { const h = main.querySelector(".sheet-head"); if (h) h.insertAdjacentElement("afterbegin", ret); }
   const b = main.querySelector(".sem-body"); if (keep && b) b.scrollTop = top;
   if (focusHead) { const h = $("#semH"); if (h) try { h.focus({preventScroll: true}); } catch (e) { } }
   if (say) announce(say === true ? tr("sem.live.step", "Step {i} of {n}: {name}", {i: stepIdx() + 1, n: IDS.length, name: stepName(id)}) : say);
@@ -103159,7 +103164,7 @@ dlg.addEventListener("close", () => { if (R.solo) { R.solo = false; R.since = nu
 /* Step 1: courses */
 function vCourses(){
   const cs = coursesArr();
-  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.courses.h", "Which classes are you taking?"))}</h3>
+  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.courses.h", "Which Classes Are You Taking?"))}</h3>
     <p class="sem-lead">${esc(tr("sem.courses.lead", "Add each class so its work gets its own color. Skipping is fine: a syllabus adds its own course in the next step."))}</p>
     ${cs.length ? `<ul class="sem-chips" aria-label="${esc(tr("sem.courses.list", "Your courses"))}">${cs.map(c => `<li style="--c:${esc(c.color || "#8A94A6")}"><span class="sem-dot" aria-hidden="true"></span><b>${esc(courseLabel(c))}</b>${c.code && c.name && c.name !== c.code ? ` <span class="mini">${esc(c.name)}</span>` : ""}</li>`).join("")}</ul>` : ""}
     <div class="sem-add">
@@ -103192,22 +103197,22 @@ function qPanel(){
     <button type="button" class="btn small" data-sem="q-next">${esc(tr("sem.q.next", "Read Next One"))}</button><button type="button" class="link-btn" data-sem="q-clear">${esc(tr("sem.q.clear", "Clear"))}</button></div>`;
 }
 function typeBox(){
-  return `<label class="f"><span class="lbl">${esc(tr("sem.type.l", "Or type a few things, one per line"))}</span>
+  return `<label class="f"><span class="lbl">${esc(tr("sem.type.l", "Or Type a Few Things, One per Line"))}</span>
     <textarea id="semType" rows="3" data-noenter placeholder="${esc(tr("sem.type.ph", "Bio quiz Friday 2pm\nEssay 1 due Oct 20\nMidterm Nov 3"))}"></textarea></label>
     <div class="sem-row-btns"><button type="button" class="btn" data-sem="type-add">${esc(tr("sem.type.add", "Add These"))}</button></div>`;
 }
 function vWork(){
-  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.work.h", "Bring in your work"))}</h3>
+  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.work.h", "Bring In Your Work"))}</h3>
     <p class="sem-lead">${esc(tr("sem.work.lead", "Use whichever is easiest, or more than one. You'll check everything in the next step."))}</p>
     <div class="sem-card sem-drop" id="semDrop"><div><b>${esc(tr("sem.work.pdf", "Syllabus PDFs"))}</b><span class="mini">${esc(tr("sem.work.pdf.s", "Choose one per course, or all at once. They're read here on your device."))}</span></div>
       <div class="sem-row-btns"><button type="button" class="btn primary" data-sem="pdf">${esc(tr("sem.work.pdf.b", "Choose PDFs"))}</button><button type="button" class="btn" data-sem="paste">${esc(tr("sem.work.paste", "Paste Text"))}</button></div>
       <input type="file" id="semPdf" class="sr" tabindex="-1" multiple accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain${aiOn() ? ",image/*" : ""}" aria-label="${esc(tr("sem.work.pdf.b", "Choose PDFs"))}">
       ${qPanel()}</div>
-    <div class="sem-card"><div><b>${esc(tr("sem.work.lms", "Your school's site"))}</b><span class="mini">${esc((() => { try { return window.SBLMS && SBLMS.grabOk && SBLMS.grabOk(); } catch (e) { return false; } })()
+    <div class="sem-card"><div><b>${esc(tr("sem.work.lms", "Your School's Site"))}</b><span class="mini">${esc((() => { try { return window.SBLMS && SBLMS.grabOk && SBLMS.grabOk(); } catch (e) { return false; } })()
         ? tr("sem.work.lms.web", "Brightspace, Canvas or Blackboard: due dates, grades and announcements, through the School Sync extension in desktop Chrome or Edge, or your school's calendar link. Read only.")
         : tr("sem.work.lms.s", "Brightspace, Canvas or Blackboard. Studyboard only reads from it."))}</span></div>
       <div class="sem-row-btns"><button type="button" class="btn" data-sem="lms">${esc(tr("sem.work.lms.b", "Connect School Site"))}</button></div></div>
-    <div class="sem-card"><div><b>${esc(tr("sem.work.ics", "A calendar file"))}</b><span class="mini">${esc(tr("sem.work.ics.s", "A .ics file from Google, Apple or Outlook, or your school's calendar export."))}</span></div>
+    <div class="sem-card"><div><b>${esc(tr("sem.work.ics", "A Calendar File"))}</b><span class="mini">${esc(tr("sem.work.ics.s", "A .ics file from Google, Apple or Outlook, or your school's calendar export."))}</span></div>
       <div class="sem-row-btns"><button type="button" class="btn" data-sem="ics">${esc(tr("sem.work.ics.b", "Choose Calendar File"))}</button></div>
       <input type="file" id="semIcs" class="sr" tabindex="-1" accept=".ics,.ical,.icalendar,text/calendar" aria-label="${esc(tr("sem.work.ics.b", "Choose Calendar File"))}"></div>
     <div class="sem-card sem-type">${typeBox()}</div>
@@ -103252,7 +103257,7 @@ function vReview(){
   const L = found(), cs = coursesArr(), dupes = dupesOf(L);
   const LIM = 60, shown = R.showAll ? L : L.slice(0, LIM);
   const undo = R.removed.length ? `<button type="button" class="link-btn" data-sem="undo-rm">${esc(tr("sem.rv.undo", "Undo Remove"))}</button>` : "";
-  const scope = `<div class="segb" role="group" aria-label="${esc(tr("sem.rv.scope", "Which items"))}"><button type="button" data-sem="scope" data-id="new" aria-pressed="${R.scope === "new"}">${esc(tr("sem.rv.new", "Added in this setup"))}</button><button type="button" data-sem="scope" data-id="all" aria-pressed="${R.scope === "all"}">${esc(tr("sem.rv.all", "Everything coming up"))}</button></div>`;
+  const scope = `<div class="segb" role="group" aria-label="${esc(tr("sem.rv.scope", "Which items"))}"><button type="button" data-sem="scope" data-id="new" aria-pressed="${R.scope === "new"}">${esc(tr("sem.rv.new", "Added in This Setup"))}</button><button type="button" data-sem="scope" data-id="all" aria-pressed="${R.scope === "all"}">${esc(tr("sem.rv.all", "Everything Coming Up"))}</button></div>`;
   const rows = shown.map(t => {
     const fl = flagsOf(t, dupes), tt = t.title;
     return `<li class="sem-r${fl.length ? " chk" : ""}" data-id="${esc(t.id)}" style="--c:${esc(colorOf(t.courseId))}">
@@ -103267,7 +103272,7 @@ function vReview(){
   }).join("");
   const empty = `<div class="empty sem-empty"><strong>${esc(tr("sem.rv.none", "Nothing Found Yet"))}</strong>${esc(tr("sem.rv.none.s", "That is fine. Type a few things below and they will show up here, or go back and try another way."))}
     <div class="sem-type sem-card">${typeBox()}</div></div>`;
-  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.rv.h", "Check what we found"))}</h3>
+  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.rv.h", "Check What We Found"))}</h3>
     <p class="sem-lead">${esc(tr("sem.rv.lead", "Fix a title, a type or a date right here. Changes save as you go."))}</p>
     <div class="sem-bar">${scope}<span class="spacer"></span>${undo}</div>
     <p class="status-msg sem-msg" id="semMsg">${esc(R.msg)}</p>
@@ -103321,7 +103326,7 @@ function undoRemove(){
 function vTimes(){
   const L = needTimes(), have = found().filter(t => !MILESTONE(t.type) && isNum(t.hours) && Number(t.hours) > 0).length;
   const rows = L.slice(0, 40).map(t => { const c = courseOf(t.courseId); return `<li class="sem-r1" style="--c:${esc(colorOf(t.courseId))}"><span class="sem-r1t"><b>${esc(t.title)}</b><span class="mini">${c ? esc(courseLabel(c)) + " · " : ""}${esc(t.type || "")} · ${esc(relDue(t))}</span></span><span class="sem-est">${esc(hrs(suggestH(t)))}</span></li>`; }).join("");
-  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.t.h", "How long will each take?"))}</h3>
+  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.t.h", "How Long Will Each Take?"))}</h3>
     <p class="sem-lead">${esc(tr("sem.t.lead", "Today's Plan uses these to spread work out. Change any later."))}</p>
     <p class="status-msg sem-msg" id="semMsg">${esc(R.msg)}</p>
     ${L.length ? `<div class="sem-bar"><button type="button" class="btn primary" data-sem="est-all">${esc(trn("sem.t.all", L.length, "Use Suggested Time|Use Suggested Times ({n})"))}</button><button type="button" class="btn" data-sem="est-open">${esc(tr("sem.t.one", "Choose One by One"))}</button></div>
@@ -103344,12 +103349,12 @@ function vPrep(){
     <button type="button" class="btn small" data-sem="prep" data-id="${esc(t.id)}" aria-label="${esc(has ? tr("sem.p.view", "View prep plan for {t}", {t: t.title}) : tr("sem.p.plan", "Plan prep for {t}", {t: t.title}))}">${esc(has ? tr("sem.p.made", "Plan Made") : tr("sem.p.btn", "Plan My Prep"))}</button></li>`; }).join("");
   const bigRows = big.map(t => `<li class="sem-r1" style="--c:${esc(colorOf(t.courseId))}"><span class="sem-r1t"><b>${esc(t.title)}</b><span class="mini">${meta(t)}</span></span>
     <button type="button" class="btn small" data-sem="bd" data-id="${esc(t.id)}" aria-label="${esc(tr("sem.p.bd.l", "Break down {t}", {t: t.title}))}">${esc(tr("sem.p.bd", "Break It Down"))}</button></li>`).join("");
-  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.p.h", "Get ahead of the big ones"))}</h3>
+  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.p.h", "Get Ahead of the Big Ones"))}</h3>
     <p class="sem-lead">${esc(tr("sem.p.lead", "Exams get a study plan worked back from the date, and big assignments split into smaller steps. Both are optional and quick."))}</p>
     <p class="status-msg sem-msg" id="semMsg">${esc(R.msg)}</p>
     ${!ex.length && !big.length ? `<div class="empty sem-empty"><strong>${esc(tr("sem.p.none", "Nothing Needs This Right Now"))}</strong>${esc(tr("sem.p.none.s", "No upcoming exams or big assignments were found. You can plan prep any time from an exam."))}</div>` : ""}
-    ${ex.length ? `<h4 class="sem-h4">${esc(tr("sem.p.ex", "Exams and quizzes"))}</h4><ul class="sem-list">${exRows}</ul>` : ""}
-    ${big.length ? `<h4 class="sem-h4">${esc(tr("sem.p.big", "Big assignments"))}</h4>
+    ${ex.length ? `<h4 class="sem-h4">${esc(tr("sem.p.ex", "Exams and Quizzes"))}</h4><ul class="sem-list">${exRows}</ul>` : ""}
+    ${big.length ? `<h4 class="sem-h4">${esc(tr("sem.p.big", "Big Assignments"))}</h4>
       <div class="sem-bar"><button type="button" class="btn" data-sem="bd-all">${esc(trn("sem.p.bd.all", big.length, "Break It Down|Break Down All ({n})"))}</button><span class="mini">${esc(tr("sem.p.bd.s", "Quick version, on this device. Open one to tune the steps."))}</span></div><ul class="sem-list">${bigRows}</ul>` : ""}`;
 }
 function bdAll(){
@@ -103372,18 +103377,21 @@ function vWeek(){
   const soon = tasksArr().filter(t => mine(t) && t.status !== "done" && t.due && t.due >= t0 && t.due <= lim).sort(sortTasks);
   const wk = weeksAhead(), worst = wk.reduce((a, w) => Math.max(a, w.levelIdx || 0), 0);
   const total = Math.round(tasksArr().filter(t => mine(t) && t.status !== "done").reduce((s, t) => s + (Number(t.hours) || 0), 0) * 10) / 10;
-  const summary = !L.length ? tr("sem.w.empty", "Nothing is planned yet, and that's okay. Add things from the Board any time, or go back and bring some in.")
+  // (nothing found in this setup isn't the same as nothing planned: work already on the Board shows below, so say that instead)
+  const open0 = !L.length && tasksArr().some(t => mine(t) && t.status !== "done");
+  const summary = open0 ? tr("sem.w.none", "Nothing new was added in this setup. Here is what's already coming up.")
+    : !L.length ? tr("sem.w.empty", "Nothing is planned yet, and that's okay. Add things from the Board any time, or go back and bring some in.")
     : tr("sem.w.sum", "{items} across {courses}{exams}. {done} have a time or a set date.", {
       items: trn("sem.n.items", L.length, "{n} item|{n} items"), courses: trn("sem.n.courses", cs, "{n} course|{n} courses"),
       exams: ex ? tr("sem.w.incl", ", including {x}", {x: trn("sem.sum.ex", ex, "{n} exam or quiz|{n} exams and quizzes")}) : "", done: withT});
   const tone = worst >= 3 ? tr("sem.w.heavy", "One of the coming weeks looks heavy. The Crunch Forecast shows where, and how to spread it out.")
     : wk.length && L.length ? tr("sem.w.calm", "The weeks ahead look manageable. Today's Plan will fit your work into your study hours.") : "";
-  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.w.h", "Here is your week"))}</h3>
+  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.w.h", "Here Is Your Week"))}</h3>
     <p class="sem-lead sem-ok">${CHECK}<span>${esc(summary)}${total > 0 ? " " + esc(tr("sem.w.hours", "About {h} of work in all.", {h: hrs(total)})) : ""}</span></p>
-    <h4 class="sem-h4">${esc(tr("sem.w.next", "Due in the next 7 days"))}</h4>
+    <h4 class="sem-h4">${esc(tr("sem.w.next", "Due in the Next 7 Days"))}</h4>
     ${soon.length ? `<ul class="sem-list">${soon.slice(0, 8).map(t => { const c = courseOf(t.courseId); return `<li class="sem-r1" style="--c:${esc(colorOf(t.courseId))}"><span class="sem-r1t"><b>${esc(t.title)}</b><span class="mini">${c ? esc(courseLabel(c)) + " · " : ""}${esc(t.type || "")}</span></span><span class="sem-est">${esc(relDue(t))}</span></li>`; }).join("")}</ul>${soon.length > 8 ? `<p class="mini">${esc(tr("sem.w.more", "And {n} more.", {n: soon.length - 8}))}</p>` : ""}`
       : `<p class="empty-note mini">${esc(tr("sem.w.quiet", "Nothing is due in the next 7 days. A calm start."))}</p>`}
-    ${wk.length ? `<h4 class="sem-h4">${esc(tr("sem.w.fc", "The weeks ahead"))}</h4><ul class="sem-weeks">${wk.map(w => `<li class="lv${w.levelIdx || 0}"><b>${esc(tr("sem.w.of", "Week of {d}", {d: fmtShort(w.start)}))}</b> <span>${esc(LEVEL(w.level))}</span></li>`).join("")}</ul>` : ""}
+    ${wk.length ? `<h4 class="sem-h4">${esc(tr("sem.w.fc", "The Weeks Ahead"))}</h4><ul class="sem-weeks">${wk.map(w => `<li class="lv${w.levelIdx || 0}"><b>${esc(tr("sem.w.of", "Week of {d}", {d: fmtShort(w.start)}))}</b> <span>${esc(LEVEL(w.level))}</span></li>`).join("")}</ul>` : ""}
     ${tone ? `<p class="sem-lead">${esc(tone)}</p>` : ""}${typeof aiReadyLine === "function" ? aiReadyLine() : ""}`;
 }
 
@@ -150745,15 +150753,16 @@ const AUTOPILOT = (() => {
     if (!inPreview()) { saveBlob(name, blob, type === "json" ? "application/json" : "application/zip"); return true; }
     toast("Downloads aren't available here"); return false;
   }
+  // each part's name and its "(34) · grades.csv" note share one span: as two flex items they split into two ragged columns on a phone
   function exportSheet(){
     openSheet(`<div class="sheet">${head("Export My Data")}<div class="sheet-body">
       <p style="margin:0">Take a copy of your term with you: open it in a spreadsheet, keep it as a safety copy, or move it somewhere else. It is made on this device and works offline. AI keys, sign-in details and other devices' ids are never included.</p>
-      <fieldset class="xp-set"><legend class="lh">What to include</legend>${PARTS.map(([k, l, f]) => `<label class="mi-check"><input type="checkbox" name="xp" value="${k}" ${k === "trash" ? "" : "checked"}> ${esc(l)} <span class="mini">(${countOf(k)})${f ? " · " + esc(f) : ""}</span></label>`).join("")}</fieldset>
+      <fieldset class="xp-set"><legend class="lh">What to include</legend>${PARTS.map(([k, l, f]) => `<label class="mi-check"><input type="checkbox" name="xp" value="${k}" ${k === "trash" ? "" : "checked"}> <span>${esc(l)} <span class="mini">(${countOf(k)})${f ? " · " + esc(f) : ""}</span></span></label>`).join("")}</fieldset>
       <fieldset class="xp-set"><legend class="lh">Format</legend>
         <label class="mi-check"><input type="radio" name="xpf" value="zip" checked> ZIP: one JSON file with everything plus a spreadsheet file for each part</label>
         <label class="mi-check"><input type="radio" name="xpf" value="json"> JSON only (can be imported back into Studyboard)</label>
         <label class="mi-check"><input type="radio" name="xpf" value="csv"> Spreadsheet files only (in a ZIP)</label></fieldset>
-      <p class="mini" style="margin:0">Uploaded files aren't inside this export. Use Export Backup with Files in Settings for those. The JSON file can be restored with Settings, Import from a Backup File.</p>
+      <p class="mini" style="margin:0">Uploaded files aren't inside this export. Use Export a Backup File in Settings for those. The JSON file can be restored with Settings, Import from a Backup File.</p>
       <progress id="xpBar" max="1" value="0" hidden style="width:100%"></progress><p class="status-msg" id="xpMsg" role="status" style="margin:0"></p>
     </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="xpGo">Export</button></div></div>`);
     $("#xpGo").addEventListener("click", async ev => {

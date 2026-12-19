@@ -3861,6 +3861,9 @@ canvas.ob-fx{position:fixed;inset:0;z-index:5}
   .ob[data-step="done"] .ob-foot .spacer{display:none}
   dialog#dlg .sheet.ob[data-step="done"] .ob-foot > .btn{flex:0 0 auto}
   .ob-foot .btn{white-space:nowrap}
+  /* Step 1 keeps an invisible Back button as a placeholder, so on a phone (where the buttons share the row) Get Started sat off
+     to the right beside an empty gap; there it's taken out, and Get Started takes the full width */
+  .ob-foot > .ob-back[hidden]{display:none!important}
 }
 
 
@@ -7571,6 +7574,8 @@ button.snd-head:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .sem-st.skip .sem-n{border-style:dashed}
 .sem-l{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:520px){.sem-st:not(.cur) .sem-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+/* (on a phone only the current step's name shows, and its narrow column cut it to "Your wo…"; it may spill past the column) */
+@media (max-width:520px){.sem-st.cur .sem-l{max-width:none;overflow:visible}}
 .sem-body{align-content:start}
 .sem-h{margin:0;font:700 1.15rem var(--display)}
 .sem-h:focus{outline:none}
@@ -15561,4 +15566,54 @@ label.btn.ws-pick{display:inline-flex;align-items:center;justify-content:center}
    the row's equal-height labels stretched the Focus box to fill the gap, so it stood taller than the other two. The label text
    takes the spare room now and the three boxes are the same height, side by side */
 #pomoSetD .three > label.f{grid-template-rows:1fr auto}
-/* Second UI polish pass (December 2026): Settings, Style Shop, Pro, first run, navigation, themes. Loaded last so these win cascade ties. */
+/* Second UI polish pass, settings: Settings, Style Shop, Pro, first run, the app shell and the standalone pages (December 2026) */
+
+/* Settings on a phone: a category's one-line summary was cut off ("Moves missed sessions, warns when time i…"); it may take a
+   second line */
+@media (max-width:719px){
+  .us-sheet .us-cat .us-cs{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+}
+
+/* App Tour: the first card (no spotlight, centred) showed for a moment in the window's top-left corner, over the logo, before
+   it was placed. It stays see-through until it has a place (opacity, not visibility, so its Start button can still take focus). */
+.tour:not(.center) .tour-card:not([style*="left"]){opacity:0}
+
+/* Style Shop theme pictures: the Light / Dark tag sat straight on the scene, so on busy or pale artwork (Spring, Summer,
+   Ocean Waves) it couldn't be read. It gets a small backing in the theme's own card colour. */
+.skin-prev .sp-mode{right:4px;bottom:3px;padding:1px 5px;border-radius:5px;background:color-mix(in srgb,var(--surface) 86%,transparent);color:var(--ink)}
+
+/* Style Shop, Your Look Now and Build Your Look: the theme's picture shrank to a dot-sized sliver of a preview (two rules
+   fought: one fills the box, one scales a full-size preview down). The preview is drawn full size and scaled to fill the box. */
+.sheet.shop .sbh-now-i .sbh-pic > .skin-prev{margin:0;width:128px!important;height:100px!important;--ms:.44}
+.sheet.shop .sbh-slot-h .sbh-pic > .skin-prev{margin:0;width:124px!important;height:100px!important;--ms:.42}
+
+/* Sheets opened from Settings have a Back to Settings arrow in their title band. About, Privacy, Terms and Recently Deleted
+   also had their own older Back / "‹ Settings" button in the footer, doing the same thing; with the arrow there, it's hidden.
+   (A Back that goes somewhere else, like Privacy opened from Sign In, stays.) */
+.sheet:has(> .sheet-head .us-ret) :is(.sheet-foot > .lg-to-set,#trBack){display:none}
+
+/* Toasts with two actions ("Completed Final Exam · Add Mark · Undo"): Undo had a button's edge, but the second action was bare
+   text, so it read as a caption rather than something to tap. It gets the same faint edge, without Undo's fill. */
+#toast.toast #toastExtra:not([hidden]){box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 22%,transparent)}
+
+/* Invite Friends (signed out): the sheet body is a grid with its own gap, so the paragraphs' default margins doubled the space
+   and left a big empty band between the offer and the note under it */
+.inv-sheet .sheet-body > p{margin:0}
+
+/* Reminders: "5 times" only needs a narrow box; the shared 118px minimum pushed it alone onto its own line under
+   "Keep reminding me until it's done" on a laptop, so the sentence no longer read as one row */
+.rm-row select.rm-sel[data-rm="nagTimes"]{min-width:0}
+
+/* Search Settings (and any sheet list that mixes the two): the rows with a switch sat bare on the sheet with a bottom rule while
+   the tappable rows around them were boxed cards, so one list looked like two styles. Give switch rows the same card */
+dialog .sheet-body > .menu-list:not(.fm-list) > .cap-row{min-height:44px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+
+/* Yours, Your Look Now on a phone: the fifth piece (Concept Map Style) sat alone in half the row and its name broke over four
+   lines ("Concept / Map Style / Match My / Theme") next to an empty half. An odd last tile takes the whole row */
+@media (max-width:600px){
+  .sbh-now-l > .sbh-now-i:last-child:nth-child(odd){grid-column:1 / -1}
+}
+
+/* Widgets and Desktop: the line "Here's what works on this device." kept its own bottom margin on top of the sheet's grid gap,
+   so a 30px hole cut it off from the list it introduces */
+.sheet-body > p.status-msg:has(+ .sbw-set){margin-bottom:0}

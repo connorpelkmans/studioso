@@ -222,6 +222,9 @@ canvas.ob-fx{position:fixed;inset:0;z-index:5}
   .ob[data-step="done"] .ob-foot .spacer{display:none}
   dialog#dlg .sheet.ob[data-step="done"] .ob-foot > .btn{flex:0 0 auto}
   .ob-foot .btn{white-space:nowrap}
+  /* Step 1 keeps an invisible Back button as a placeholder, so on a phone (where the buttons share the row) Get Started sat off
+     to the right beside an empty gap; there it's taken out, and Get Started takes the full width */
+  .ob-foot > .ob-back[hidden]{display:none!important}
 }
 
 
