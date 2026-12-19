@@ -1023,6 +1023,16 @@ SCENES.forest = function (W, H, dk, rnd) {
   });
   var gb = H * (ph ? 0.87 : 0.86), gw = [[10, 170, 0.8], [5, 60, 2.0]];
   add(near, 'a', below(b2_ridge(W, gb, gw, 10), H + 10), dk ? '#0C1712' : '#3F6E4A');
+  // a deer and her fawn in the misty clearing in front of the nearest treeline, which was an empty band of flat colour
+  function b2_deer(x, y, k, fl) { function P(u, v) { return [x + u * k * fl, y + v * k]; } var d = '';
+    d += b2_ellA(x, y - 24 * k, 17 * k, 7.5 * k) + b2_ellA(x + 9 * k * fl, y - 25 * k, 9 * k, 7 * k);
+    d += b2_polyA([P(11, -30), P(17, -48), P(22, -48), P(19, -28)]) + b2_ellA(x + 21.5 * k * fl, y - 50 * k, 5.2 * k, 3.6 * k) + b2_polyA([P(23, -52), P(30, -49), P(30, -46.5), P(23, -47)]);
+    d += b2_polyA([P(18, -52), P(14, -59), P(16.5, -59.5), P(20.5, -53)]) + b2_polyA([P(-16, -27), P(-21, -31), P(-19, -24)]);
+    [[-12, -1], [-7, 1], [8, -1], [13, 1]].forEach(function (l) { d += b2_polyA([P(l[0] - 1.6, -22), P(l[0] + 1.6, -22), P(l[0] + 1.1 + l[1], 0), P(l[0] - 1.1 + l[1], 0)]); });
+    return d; }
+  var dx0 = W * (ph ? 0.2 : 0.2), dy0 = H * (ph ? 0.815 : 0.815), dks = ph ? 0.75 : 1;
+  add(mid, 'd', b2_ellA(dx0 + 4 * dks, dy0 + 1, 24 * dks, 3 * dks) + b2_ellA(dx0 + 44 * dks, dy0 + 5 * dks, 15 * dks, 2 * dks), dk ? 'rgba(0,0,0,0.25)' : 'rgba(40,70,50,0.16)');
+  add(mid, 'e', b2_deer(dx0, dy0, dks, 1) + b2_deer(dx0 + 42 * dks, dy0 + 4 * dks, 0.62 * dks, 1), dk ? '#14231B' : '#5E7A62');
   var big = ph ? [[-4, H - 40, 330], [W + 4, H - 50, 280]] : [[20, H - 20, 420], [W - 20, H, 560], [W - 120, H - 30, 380]], bp = '';
   var solid = [];
   var bigP = ''; big.forEach(function (b) { bigP += b2_pine(b[0], b[1], b[2], b[2] * 0.4, 6).d; solid.push({r: 1, y: b[1], tri: [b[0], b[1] - b[2], b[2] * 0.2]}); });
