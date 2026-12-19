@@ -4477,10 +4477,15 @@ SCENES.hanukkah = function (W, H, dk, rnd) {
   for (var gx = -step / 2; gx < W + step; gx += step) { var pts = b8_cat(gx, gy0, gx + step, gy0, sag, Math.round(step / (ph ? 9 : 12))); str += pline(pts); pts.forEach(function (p, i) { beads += circ(p[0], p[1], i % 2 ? (ph ? 2.2 : 3) : (ph ? 3.2 : 4.2)); });
     var sr = ph ? 8 : 12, mxp = gx + step / 2; str += seg(mxp, gy0 + sag, mxp, gy0 + sag + sr * 1.2); stars += b8_hex(mxp, gy0 + sag + sr * 2.1, sr); str += seg(gx + step, gy0, gx + step, gy0 + sr * 0.8); stars += b8_hex(gx + step, gy0 + sr * 1.4, sr * 0.7); }
   var GL = ANIM ? Lay(0) : mid; if (ANIM) ANIM.garland = GL;
-  add(GL, 'd', beads, dk ? '#B4C4E2' : '#AEBBD2'); stk(GL, 's', str, dk ? '#8FA2C8' : '#9AA8C2', 1); stk(GL, 't', stars, dk ? '#D4E0F8' : '#6F8BC4', ph ? 1.8 : 2.4);
+  // (by day the beads and string are gold like the curtain rod; the old pale blue all but vanished against the daylight sky)
+  add(GL, 'd', beads, dk ? '#B4C4E2' : '#DDBB60'); stk(GL, 's', str, dk ? '#8FA2C8' : '#C4A24E', 1); stk(GL, 't', stars, dk ? '#D4E0F8' : '#6F8BC4', ph ? 1.8 : 2.4);
   add(mid, 'f', rect(-10, sy, W + 20, surf - sy), dk ? '#26314F' : '#F1F4FA');
   add(mid, 'g', rect(-10, surf, W + 20, H - surf + 10), dk ? '#1A2340' : '#CFD9EA');
   add(mid, 'h', rect(-10, surf, W + 20, ph ? 4 : 6) + rect(-10, surf + (ph ? 16 : 24), W + 20, 2), dk ? '#303C60' : '#C6D0E2');
+  // raised wainscot panels under the sill (the wall there used to be one flat, empty band)
+  var wpN = ph ? 3 : 5, wpG = ph ? 12 : 22, wpT = surf + (ph ? 28 : 40), wpH = Math.max(20, Math.min(H - wpT - (ph ? 14 : 18), ph ? 120 : 140)), wpW = (W - wpG * (wpN + 1)) / wpN, wpF = '', wpS = '';
+  for (var wp = 0; wp < wpN; wp++) { var wpx = wpG + wp * (wpW + wpG); wpS += rrect(wpx, wpT, wpW, wpH, 4) ; wpF += rrect(wpx + 3, wpT + 3, wpW - 6, wpH - 6, 3); }
+  add(mid, 'i', wpS, dk ? '#141B33' : '#BAC6DA'); add(mid, 'j', wpF, dk ? '#1E2846' : '#D6DFEC');
   var by = sy + (surf - sy) * 0.62, ms = ph ? 0.95 : 1.28, mx = ph ? W * 0.5 : W * 0.76;
   b8_menorah(near, glow, mx, by, ms, dk);
   var ds = ph ? 1.05 : 1.5, dx = ph ? W * 0.13 : W * 0.5, dy = by + 5, dw = 30 * ds, dh = 30 * ds;
