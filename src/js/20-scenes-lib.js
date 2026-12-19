@@ -18294,7 +18294,11 @@ ENGINES.biology = function (A, v, dk) {
   function sprite(type, r, seed, ov) {
     var ext = r * (type === 'plant' ? 1.35 : type === 'animal' ? 1.3 : 1.05) + 10, S = Math.ceil(ext * 2), O = m1_off(S, S, K), o = O.o; o.translate(S / 2, S / 2);
     o.lineCap = o.lineJoin = 'round';
-    m1_cell(type, r, seed).forEach(function (p) { var col = (ov && ov[p[0]]) || BC[p[0]], P = new Path2D(p[2]); if (dk && GLOWS[p[0]]) { o.shadowBlur = GLOWS[p[0]]; o.shadowColor = col; } else o.shadowBlur = 0; if (p[1] === 'f') { o.fillStyle = col; o.fill(P); } else { o.strokeStyle = col; o.lineWidth = p[3] || 1.2; o.stroke(P); } });
+    m1_cell(type, r, seed).forEach(function (p) { var col = (ov && ov[p[0]]) || BC[p[0]], P = new Path2D(p[2]);
+      // at night the cytoplasm tint is almost clear, so the DNA helix and microbes behind showed straight through a cell
+      // (even across its nucleus): a dim body under the tint keeps them behind it
+      if (dk && p[1] === 'f' && (p[0] === 'cyto' || p[0] === 'cyto2' || p[0] === 'flagB' || p[0] === 'dia')) { o.shadowBlur = 0; o.fillStyle = 'rgba(10,16,50,0.74)'; o.fill(P); }
+      if (dk && GLOWS[p[0]]) { o.shadowBlur = GLOWS[p[0]]; o.shadowColor = col; } else o.shadowBlur = 0; if (p[1] === 'f') { o.fillStyle = col; o.fill(P); } else { o.strokeStyle = col; o.lineWidth = p[3] || 1.2; o.stroke(P); } });
     return {cv: O.cv, S: S};
   }
   function addCell(c, extra) { var h = hashN(c.seed), vi = Math.floor(hashN(c.seed + 3) * 5), sp = sprite(c.type, c.r, c.seed, c.type === 'animal' || c.type === 'plant' && hashN(c.seed + 5) < 0.5 ? vcol(vi) : null); var o = {type: c.type, x: c.x, y: c.y, r: c.r, rot: (c.rot || 0) * Math.PI / 180, vr: (h - 0.5) * 0.06, ph: h * 6.28, sp: sp, hd: (c.rot || 0) * Math.PI / 180, spd: 10 + h * 8, a: extra ? 0 : 1, extra: extra}; o.face = (c.type === 'animal' || c.type === 'plant' || c.type === 'centric') && hashN(c.seed + 9) < 0.6; o.fseed = h * 10; cells.push(o); return o; }
@@ -18314,7 +18318,7 @@ ENGINES.biology = function (A, v, dk) {
   function glowOn(c, col, b) { if (dk) { c.shadowBlur = b; c.shadowColor = col; } }
   function nucleus(c, x, y, r, a) { if (a <= 0.01) return; c.save(); c.globalAlpha *= a; c.fillStyle = BC.nuc; c.beginPath(); c.arc(x, y, r * 0.34, 0, 7); c.fill(); glowOn(c, BC.nucR, 5); c.strokeStyle = BC.nucR; c.lineWidth = 1.4; c.stroke(); c.shadowBlur = 0; c.fillStyle = BC.nuc2; c.beginPath(); c.arc(x + r * 0.09, y - r * 0.04, r * 0.11, 0, 7); c.fill(); c.restore(); }
   function body(c, r, ex, pinch, t, side) {
-    var pts = memPts(r, ex, pinch, t); c.fillStyle = BC.cyto; fillPts(c, pts); c.fill(); glowOn(c, BC.mem, 8); c.strokeStyle = BC.mem; c.lineWidth = 2; c.stroke(); c.shadowBlur = 0;
+    var pts = memPts(r, ex, pinch, t); if (dk) { c.fillStyle = 'rgba(10,16,50,0.74)'; fillPts(c, pts); c.fill(); } c.fillStyle = BC.cyto; fillPts(c, pts); c.fill(); glowOn(c, BC.mem, 8); c.strokeStyle = BC.mem; c.lineWidth = 2; c.stroke(); c.shadowBlur = 0;
     c.fillStyle = BC.mito; mitos.forEach(function (m) { var mx = Math.cos(m.a) * m.d * r, my = Math.sin(m.a) * m.d * r * 0.9; if (side && Math.sign(mx || 1) !== side) return; capsule(c, mx * (1 + ex), my * (1 - pinch * 0.3), r * 0.3, r * 0.12, m.an + Math.sin(t * 0.3 + m.a) * 0.1); });
     c.fillStyle = BC.ves; ves.forEach(function (q) { var vx = Math.cos(q.a + t * 0.05) * q.d * r, vy = Math.sin(q.a + t * 0.05) * q.d * r * 0.9; if (side && Math.sign(vx || 1) !== side) return; c.beginPath(); c.arc(vx * (1 + ex), vy, q.r * r, 0, 7); c.fill(); });
   }
