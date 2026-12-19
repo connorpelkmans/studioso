@@ -7612,7 +7612,10 @@ SCENES.rainforest = function (W, H, dk, rnd) {
   var f2x = wx - cw * 0.61, f2t = tp(f2x) + 2, f2w = ww * 0.36; fall(f2x, f2t, cB - H * 0.01, f2w, 3, H * 0.004);
   for (mi = 0; mi < 11; mi++) { var fa = (mi - 5) / 5; water += n1_C(wx + fa * ww * 2.1, cB + H * 0.008 + Math.abs(fa) * H * 0.006, ww * (0.42 - Math.abs(fa) * 0.18) + rnd() * ww * 0.12); }
   var mi; for (mi = 0; mi < 9; mi++) { var ma = (mi - 4) / 4; mist += n1_E(wx + ma * ww * 1.7, cB - H * 0.004 - (1 - Math.abs(ma)) * H * 0.02, ww * (0.75 - Math.abs(ma) * 0.25), H * (0.026 - Math.abs(ma) * 0.01)); }
-  mist += n1_E(f2x, cB - H * 0.012, f2w * 1.6, H * 0.012) + n1_E(wx, cB - H * 0.05, ww * 0.7, H * 0.03);
+  // the thin fall lands in a churn of foam and a bumpy cloud of spray (it used to end on one flat white disc, like a plate)
+  for (mi = 0; mi < 7; mi++) { var fb = (mi - 3) / 3; water += n1_C(f2x + fb * f2w * 1.5, cB - H * 0.01 + Math.abs(fb) * H * 0.004, f2w * (0.55 - Math.abs(fb) * 0.22) + rnd() * f2w * 0.12);
+    mist += n1_E(f2x + fb * f2w * 1.9, cB - H * 0.014 - (1 - Math.abs(fb)) * H * 0.012, f2w * (0.9 - Math.abs(fb) * 0.35), H * (0.014 - Math.abs(fb) * 0.005)); }
+  mist += n1_E(wx, cB - H * 0.05, ww * 0.7, H * 0.03);
   if (!ANIM) rings += n1_E(wx, cB + H * 0.024, ww * 2.2, H * 0.006 + 1);
   for (mi = 0; mi < 14; mi++) bright += n1_C(wx + (rnd() - 0.5) * ww * 2.6, cB - rnd() * H * 0.04, 1 + rnd() * 1.6);
   add(refl, 'a', n1_P(cl), dk ? '#244C47' : '#80AF9B');
