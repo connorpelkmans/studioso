@@ -694,7 +694,9 @@ SCENES.spring = function (W, H, dk, rnd) {
   var fl = ph ? [[0.25, 0.63], [0.7, 0.55]] : [[0.62, 0.62], [0.86, 0.52], [0.5, 0.76]], fw = '';
   fl.forEach(function (p) { var ang = (rnd() - 0.5) * 50; if (ANIM) { ANIM.bflies.push({x: W * p[0], y: H * p[1], s: ph ? 18 : 22, ang: ang, head: -1}); return; } var bf = b2_bfly(W * p[0], H * p[1], ph ? 18 : 22, true, ang); fw += bf.w; bb += bf.b; ba += bf.ant; });
   add(near, 'g', bw + fw, dk ? '#E8A45A' : '#F59A32');
-  add(mid, 'h', below(b2_ridge(W, H * (ph ? 0.9 : 0.93), [[8, 120, 0.4], [4, 50, 1.1]], 12), H + 10), dk ? '#1E3420' : '#7AB05C');
+  // the strip of grass the near tulips grow from: drawn after the field's rows and flower heads (slot p), so the far field's
+  // heads stop at its edge instead of being painted over it
+  add(mid, 'p', below(b2_ridge(W, H * (ph ? 0.9 : 0.93), [[8, 120, 0.4], [4, 50, 1.1]], 12), H + 10), dk ? '#1E3420' : '#7AB05C');
   add(near, 'h', bb, dk ? '#1E1A18' : '#3A2A22');
   stk(near, 't', ba, dk ? '#3A302A' : '#3A2A22', 1);
   if (ANIM) ANIM.ff = [];
@@ -14992,11 +14994,15 @@ function b2_wrap(p, W, H, m) { if (p.x > W + m) p.x -= W + 2 * m; else if (p.x <
 function b2_drawFly(c, x, y, s, ang, o, k, wc, bc) {
   var sp = 0.45 + 0.55 * o, off = 0.4 + sp * 0.6, rx = 0.5 + sp * 0.5, aU = (-70 + 40 * o) * Math.PI / 180, aL = (-40 + 70 * o) * Math.PI / 180;
   c.save(); c.translate(x, y); c.rotate(ang * Math.PI / 180);
-  c.save(); c.scale(k, 1); c.fillStyle = wc;
-  for (var sg = -1; sg <= 1; sg += 2) {
-    c.beginPath(); c.ellipse(sg * 0.5 * s * off, -0.55 * s, 0.55 * s * rx, 0.36 * s, sg * aU, 0, 7); c.fill();
-    c.beginPath(); c.ellipse(sg * 0.36 * s * off, -0.05 * s, 0.36 * s * rx, 0.26 * s, sg * aL, 0, 7); c.fill();
-  }
+  c.save(); c.scale(k, 1);
+  // each wing: a dark rim, the coloured wing inside it, and a pale spot near the tip, like a real swallowtail/monarch marking
+  var rim = mix(wc, bc, 0.55), spot = mix(wc, '#FFFFFF', 0.65), W2 = [[0.5 * off, -0.55, 0.55 * rx, 0.36, aU], [0.36 * off, -0.05, 0.36 * rx, 0.26, aL]];
+  for (var sg = -1; sg <= 1; sg += 2) W2.forEach(function (w, j) {
+    var wx = sg * w[0] * s, wy = w[1] * s, a = sg * w[4];
+    c.fillStyle = rim; c.beginPath(); c.ellipse(wx, wy, w[2] * s, w[3] * s, a, 0, 7); c.fill();
+    c.fillStyle = wc; c.beginPath(); c.ellipse(wx - sg * 0.04 * s, wy + 0.02 * s, w[2] * s * 0.78, w[3] * s * 0.72, a, 0, 7); c.fill();
+    if (!j) { var ca = Math.cos(a), sa = Math.sin(a), d = w[2] * s * 0.62; c.fillStyle = spot; c.beginPath(); c.ellipse(wx + sg * ca * d * 0.9, wy + sg * sa * d * 0.9 - 0.06 * s, 0.07 * s, 0.06 * s, 0, 0, 7); c.fill(); }
+  });
   c.restore();
   c.fillStyle = bc; c.beginPath(); c.ellipse(0, -0.3 * s, 0.07 * s, 0.42 * s, 0, 0, 7); c.fill();
   c.strokeStyle = bc; c.lineWidth = 1; c.beginPath(); c.moveTo(-0.25 * s, -1.15 * s); c.lineTo(0, -0.7 * s); c.lineTo(0.25 * s, -1.15 * s); c.stroke();
