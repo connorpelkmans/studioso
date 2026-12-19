@@ -2222,7 +2222,10 @@ SCENES.newyear = function (W, H, dk, rnd) {
   occ.push([tx - 18, base - H * 0.24, 36], [tx - 10, base - H * 0.28, 20], [tx - 3, base - H * 0.28 - 44, 6], [tx - 27, base - H * 0.14, 54], [tx - 23, base - H * 0.19, 46]);
   // a lit billboard on the skyline that counts down to the next new year (the engine writes the time on it, in the device's time zone)
   var sgW = ph ? 96 : 128, sgH = ph ? 36 : 44, sgX = W * (ph ? 0.3 : 0.69) - sgW / 2, sgY = base - H * (ph ? 0.16 : 0.2), sgL = base - H * 0.05, sgF = '', sgS = '', sgB = '';
-  sgF += rect(sgX + sgW * 0.2, sgY + sgH, 3, sgL - sgY - sgH) + rect(sgX + sgW * 0.8 - 3, sgY + sgH, 3, sgL - sgY - sgH) + rect(sgX + sgW * 0.2, sgY + sgH + 8, sgW * 0.6, 2.5) + rrect(sgX - 4, sgY - 4, sgW + 8, sgH + 8, 4);
+  // the legs and their brace are part of the near skyline's silhouette and run down into the rooftops (they used to stop
+  // short in mid-air over the facades, drawn on top of the buildings)
+  skN += rect(sgX + sgW * 0.2, sgY + sgH, 3, base - sgY - sgH + 2) + rect(sgX + sgW * 0.8 - 3, sgY + sgH, 3, base - sgY - sgH + 2) + rect(sgX + sgW * 0.2, sgY + sgH + 8, sgW * 0.6, 2.5);
+  sgF += rrect(sgX - 4, sgY - 4, sgW + 8, sgH + 8, 4);
   sgS += rrect(sgX, sgY, sgW, sgH, 2);
   for (var sbx = sgX + 2; sbx < sgX + sgW - 1; sbx += 8) sgB += circ(sbx, sgY - 6.5, 1.1);
   occ.push([sgX - 4, sgY - 8, sgW + 8]);
