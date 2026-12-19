@@ -7898,7 +7898,7 @@ SCENES.volcano = function (W, H, dk, rnd) {
   (ph ? [[0.1, 1.0, 1.1], [0.5, 1.03, 0.8], [0.9, 1.0, 1.1]] : [[0.08, 1.0, 1.7], [0.22, 1.02, 1.2], [0.4, 1.04, 0.9], [0.62, 1.04, 1.0], [0.8, 1.02, 1.3], [0.95, 1.0, 1.6]]).forEach(function (q) { bush(W * q[0], H * q[1], q[2] * S); });
   add(near, 'b', bl2, dk ? '#1E2E28' : '#3E8A50'); add(near, 'c', bl, dk ? '#26382E' : '#5AA65E'); add(near, 'd', fl, dk ? '#C84A5A' : '#F2486A'); add(near, 'e', fc, dk ? '#E8B060' : '#FFD45A');
   if (ANIM) {
-    ANIM.crowns = crowns; ANIM.rmask = rmask; ANIM.lava = lava; ANIM.vents = vents; ANIM.crater = [vx, top + 2, rimW]; ANIM.beach = beach; ANIM.hz = hz; ANIM.S = S * (ph ? 0.9 : 1); ANIM.sun = [sx, sy];
+    ANIM.crowns = crowns; ANIM.rmask = rmask; ANIM.tmask = tr; ANIM.lava = lava; ANIM.vents = vents; ANIM.crater = [vx, top + 2, rimW]; ANIM.beach = beach; ANIM.hz = hz; ANIM.S = S * (ph ? 0.9 : 1); ANIM.sun = [sx, sy];
     ANIM.spots = []; for (i = 0; i < 40; i++) { var sgn = i % 2 ? 1 : -1, u = 0.3 + rnd() * 0.6, x = vx + sgn * u * hw * 0.92, yt = Math.max(coneY(x), treeY(x)) + 6; ANIM.spots.push([x, yt + (base - 4 - yt) * rnd() * 0.8]); }
   } else {
     var fr = ''; crowns.forEach(function (c) { for (var k = 0; k < 8; k++) fr += n1_frond(c.x, c.y, -Math.PI + k * Math.PI / 7 - 0.2, c.L * (0.8 + (k % 2) * 0.2), 0.9); });
@@ -20579,7 +20579,7 @@ function n1_flower(c, x, y, r, k, sc, t) { if (sc <= 0) return; var C = [['#FF4F
 ENGINES.volcano = function (A, v, dk) {
   var W = v.bw, H = v.bh, ph = !v.desk, S = A.S, Cr = A.crater, i;
   var puffG = n1_rg(dk ? 'rgba(110,70,90,0.7)' : 'rgba(250,246,242,0.92)', [0.55, 0.5]), shadeG = n1_rg(dk ? 'rgba(40,20,40,0.5)' : 'rgba(170,150,150,0.35)', [0.5, 0.4]), lavaG = n1_rg('rgba(255,120,40,0.65)', [0.3, 0.3]), hotG = n1_rg('rgba(255,170,80,0.6)', [0.35, 0.3]), sparkG = n1_rg('rgba(255,220,120,0.9)', [0.25, 0.4]), emberG = n1_rg('rgba(255,120,40,0.95)', [0.35, 0.55]), steamG = n1_rg(dk ? 'rgba(230,200,210,0.5)' : 'rgba(255,255,255,0.85)', [0.5, 0.45]);
-  var hiss = [], puffs = [], lastPuff = -1, wisps = [], fronds = {}, sparks = [], flowers = [], burp = null, rmask = new Path2D(A.rmask);
+  var hiss = [], puffs = [], lastPuff = -1, wisps = [], fronds = {}, sparks = [], flowers = [], burp = null, tmask = new Path2D(A.tmask || ''), rmask = [new Path2D(A.rmask), tmask]; // the palm trunks stand on the beach in front of the sea, so the surf wash, its foam line, the swell lines and the boat are cut out around them as the wash is around the rocks
   function frondPath(L) { var k = Math.round(L); return fronds[k] || (fronds[k] = new Path2D(n1_frond(0, 0, 0, L, 0.9))); }
   var vents = A.vents.map(function (p, j) { return {x: p[0], y: p[1], next: 1 + j * 2.3, burst: -9}; });
   var lavaLen = A.lava.map(function (pts) { var L = 0; for (var j = 1; j < pts.length; j++) L += Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]); return L; });
@@ -20614,6 +20614,7 @@ ENGINES.volcano = function (A, v, dk) {
       var B = A.beach; n1_occl(ca, rmask, function (ca) { for (var w = 0; w < 2; w++) { var u2 = ((tt / 5.5) + w * 0.5) % 1, k2 = u2 < 0.45 ? n1_ease(u2 / 0.45) : 1 - n1_ease((u2 - 0.45) / 0.55), d = H * (ph ? 0.025 : 0.035) * k2 * (w ? 0.6 : 1);
         ca.fillStyle = dk ? 'rgba(120,70,110,' + (0.35 * k2) + ')' : 'rgba(120,215,215,' + (0.55 * k2) + ')'; ca.beginPath(); ca.moveTo(B[0][0], B[0][1] - 4); B.forEach(function (p) { ca.lineTo(p[0], p[1] + d + Math.sin(p[0] / 40 + tt) * 2); }); for (var bk = B.length - 1; bk >= 0; bk--) ca.lineTo(B[bk][0], B[bk][1] - 4); ca.fill();
         ca.strokeStyle = dk ? 'rgba(255,200,190,' + (0.55 * k2) + ')' : 'rgba(255,255,255,' + (0.95 * k2) + ')'; ca.lineWidth = 2.4 * S + 0.6; ca.beginPath(); B.forEach(function (p, m) { var yy = p[1] + d + Math.sin(p[0] / 40 + tt) * 2; if (m) ca.lineTo(p[0], yy); else ca.moveTo(p[0], yy); }); ca.stroke();  } });
+      n1_occl(ca, tmask, function (ca) {
       ca.strokeStyle = dk ? 'rgba(255,190,170,0.4)' : 'rgba(255,255,255,0.7)'; ca.lineWidth = 1.6; for (i = 0; i < 4; i++) { var u3 = ((tt * 0.07 + i / 4) % 1), yy3 = A.hz + 16 + 9 * S + Math.pow(u3, 1.5) * (B[0][1] - A.hz - 22 - 9 * S); ca.globalAlpha = Math.sin(Math.PI * u3); ca.beginPath(); for (var x = -10; x <= W + 10; x += 24) { var y4 = yy3 + Math.sin(x / 60 + i * 3 + tt * 0.5) * 2; if (x === -10) ca.moveTo(x, y4); else ca.lineTo(x, y4); } ca.stroke(); } ca.globalAlpha = 1;
       // the boat after the wave lines, so they pass under it
       var cu = ((tt / (ph ? 70 : 110)) + 0.35) % 1, cxp = -60 + (W + 120) * cu, cyp = A.hz + (A.beach[0][1] - A.hz) * 0.42, cs = (ph ? 0.85 : 1.35) * S, bob = Math.sin(tt * 1.6) * 1.2;
@@ -20625,7 +20626,7 @@ ENGINES.volcano = function (A, v, dk) {
       ca.strokeStyle = dk ? '#2A1A24' : '#5A3A28'; ca.lineWidth = 1.4; ca.beginPath(); ca.moveTo(2, 0); ca.lineTo(4, -30); ca.stroke();
       ca.fillStyle = dk ? '#C88A7A' : '#FFE6C0'; ca.beginPath(); ca.moveTo(4, -32); ca.quadraticCurveTo(18, -18, 16, -2); ca.lineTo(5, -1); ca.closePath(); ca.fill();
       ca.fillStyle = dk ? '#B0503E' : '#E8603A'; ca.beginPath(); ca.moveTo(4.5, -24); ca.quadraticCurveTo(14, -15, 13.4, -9); ca.lineTo(5.2, -9); ca.closePath(); ca.fill();
-      ca.restore();
+      ca.restore(); });
       flowers.forEach(function (q) { var k = (t - q.t0) / 0.45, sc = (k >= 1 ? 1 : n1_ease(k) * (1 + 0.35 * Math.sin(Math.PI * k))) * (1 - n1_ease((t - q.t0 - 36) / 4)); n1_flower(ca, q.x, q.y, q.r, q.k, sc, tt); });
       if (burp) { var T = t - burp.t0; if (T < 1.6) { var kk = T / 1.6; ca.strokeStyle = dk ? 'rgba(255,200,150,' + (0.8 * (1 - kk)) + ')' : 'rgba(255,255,255,' + (0.9 * (1 - kk)) + ')'; ca.lineWidth = (6 - kk * 4) * S + 1; n1_ell(ca, Cr[0], Cr[1] - kk * 50 * S, Cr[2] * (0.6 + kk * 1.4), Cr[2] * (0.25 + kk * 0.5)); ca.stroke(); } }
       cb.save(); if (dk) cb.globalCompositeOperation = 'lighter';
