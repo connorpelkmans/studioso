@@ -75,7 +75,7 @@ const SKINS = [
     dark: ["#0E1615", "rgba(111,209,197,.08)", "#152120", "#E3F2F0", "#93B2AE", "#243533", "#182927", "#121C1A", "#6FD1C5", "#8CDAD1", "#06231F", "#437D76", "#1A2B29", "#CBE6E2", "#8C7713"]},
   {id: "mocha", name: "Mocha", tier: "free", group: "plain", desc: "Coffee brown.", plain: true,
     light: ["#F6EFE8", "rgba(154,99,64,.10)", "#FFFCFA", "#2B211B", "#78665A", "#E6D9CD", "#EFE4DA", "#FCF8F4", "#9A6340", "#C08A63", "#FFFFFF", "#6B4329", "#5A3B28", "#F3E2D3", "#FFE3A0"],
-    dark: ["#16110D", "rgba(220,170,128,.08)", "#211913", "#F3EAE2", "#B8A493", "#3A2D24", "#2B2019", "#1B1511", "#DCAA80", "#E6BE9C", "#2A1608", "#87654A", "#2E2018", "#EBD6C4", "#5C4A1A"]},
+    dark: ["#16110D", "rgba(220,170,128,.08)", "#211913", "#F3EAE2", "#B8A493", "#3A2D24", "#2B2019", "#1B1511", "#DCAA80", "#E6BE9C", "#2A1608", "#87654A", "#2E2018", "#EBD6C4", "#8F6F17"]},
   {id: "plum", name: "Plum", tier: "free", group: "plain", desc: "Rich purple.", plain: true,
     light: ["#F8F2F7", "rgba(142,59,132,.10)", "#FFFFFF", "#2C1A2A", "#74606F", "#EBDCE8", "#F1E5EF", "#FCF8FB", "#8E3B84", "#AA6CA3", "#FFFFFF", "#4E264A", "#6E2E66", "#D6C4D4", "#FFF3A3"],
     dark: ["#161015", "rgba(224,138,212,.08)", "#20171F", "#F3E8F1", "#B69CB0", "#372835", "#2A1C28", "#1B141A", "#E08AD4", "#E6A1DD", "#2A0B25", "#85537E", "#301F2D", "#C5C0C4", "#5C5214"]},
