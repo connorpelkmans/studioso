@@ -67,6 +67,15 @@ SCENES.ocean = function (W, H, dk, rnd) {
   add(mid, 'i', poly([[bx - 8 * s, by], [bx + 8 * s, by], [bx + 5.5 * s, by - th], [bx - 5.5 * s, by - th]]) + rect(bx - 8 * s, by - th - 3 * s, 16 * s, 3 * s), dk ? '#B9C8C8' : '#FBF8F0');
   add(mid, 'j', poly([[bx - 7.4 * s, by - th * 0.3], [bx + 7.4 * s, by - th * 0.3], [bx + 6.8 * s, by - th * 0.5], [bx - 6.8 * s, by - th * 0.5]]) + poly([[bx - 6.3 * s, by - th * 0.7], [bx + 6.3 * s, by - th * 0.7], [bx + 5.8 * s, by - th * 0.88], [bx - 5.8 * s, by - th * 0.88]]) + poly([[bx - 7 * s, by - th - 12 * s], [bx + 7 * s, by - th - 12 * s], [bx, by - th - 20 * s]]), dk ? '#8E3A3A' : '#D8574E');
   add(mid, 'k', rect(bx - 4.5 * s, by - th - 12 * s, 9 * s, 9 * s), dk ? '#FFE9A8' : '#F6E6B8');
+  // lighthouse detail: glazing bars in the lantern room, a railing round the gallery, and two small windows up the tower
+  var lhd = rect(bx - 0.6 * s, by - th - 12 * s, 1.2 * s, 9 * s) + rect(bx - 4.5 * s, by - th - 12 * s, 9 * s, 1 * s)
+    + rect(bx - 8 * s, by - th - 6.4 * s, 16 * s, 0.9 * s) + rect(bx - 8 * s, by - th - 6.4 * s, 0.9 * s, 3.6 * s) + rect(bx + 7.1 * s, by - th - 6.4 * s, 0.9 * s, 3.6 * s) + rect(bx - 0.45 * s, by - th - 6.4 * s, 0.9 * s, 3.6 * s)
+    + rrect(bx - 1.4 * s, by - th * 0.62, 2.8 * s, 4.2 * s, 1.2 * s) + rrect(bx - 1.6 * s, by - th * 0.2, 3.2 * s, 4.6 * s, 1.2 * s);
+  add(mid, 'n', lhd, dk ? '#2A3438' : '#3E4A50');
+  // the island meets the sea in a broken line of surf instead of a ruler-straight cut
+  var foam = '', frn = SR(5309);
+  for (var fxx = lx - R * 0.98; fxx < lx + R * 0.98; fxx += 7 + frn() * 9) foam += ell(fxx, hz + 2.2, 4 + frn() * 7, 1.1);
+  add(mid, 'o', foam, dk ? 'rgba(170,230,235,0.35)' : 'rgba(255,255,255,0.85)');
   if (dk) { var lyy = by - th - 7 * s; add(far, 'c', circ(bx, lyy, 40), 'rgba(255,230,160,0.55)');
     if (ANIM) ANIM.beam = {x: bx, y: lyy, L: W * 0.45}; else add(far, 'd', poly([[bx, lyy - 3], [bx - W * 0.45, lyy - 40], [bx - W * 0.45, lyy + 30], [bx, lyy + 3]]), 'rgba(255,235,180,0.09)'); }
   if (ANIM) { ANIM.hz = hz; ANIM.n = ph ? 13 : 10; ANIM.sun = [sx, sy]; ANIM.isl = [lx, R]; }
@@ -129,9 +138,12 @@ SCENES.summer = function (W, H, dk, rnd) {
   var shade = '', uA = '', uB = '', uC = '', towA = '', towB = '', stripes = '', det = '', ring = '', fr = '', mr = '', hulls = '', deck = '', wake = '', glow = '', fire = '';
   var ang = a * 180 / Math.PI - 90, sp = ph ? spread(0, H * 0.5, W, H * 0.46, 150, 120, rnd, 0.7) : spread(0, 0, W, H, 170, 135, rnd, 0.75);
   var cnt = 0, U = [];
-  function onSandSpot(c) { var o = offAt(c.x, c.y); return !(o > -80 || o < (ph ? -400 : -640) || c.q > 0.78 || (!ph && c.x < 540 && c.y < 400) || (!ph && c.x < 260 && c.y > 560)); }
+  // the palms' crowns: no umbrella (or its towel) is planted half under one
+  var PALMS = (ph ? [[0.1, 0.93], [0.92, 0.76]] : [[0.05, 0.7], [0.22, 0.95], [0.08, 0.98]]).map(function (p) { return [W * p[0], H * p[1], ph ? 64 : 80]; });
+  function underPalm(x, y, r) { return PALMS.some(function (q) { return Math.hypot(x - q[0], y - q[1]) < q[2] + r; }); }
+  function onSandSpot(c) { var o = offAt(c.x, c.y); return !(o > -80 || o < (ph ? -400 : -640) || c.q > 0.78 || (!ph && c.x < 540 && c.y < 400) || (!ph && c.x < 260 && c.y > 560) || underPalm(c.x, c.y, (ph ? 26 : 32) + c.r * 10 + 6)); }
   sp.forEach(function (c) { if (!onSandSpot(c)) return; var r = (ph ? 26 : 32) + c.r * 10; for (var j = 0; j < U.length; j++) if (Math.hypot(c.x - U[j][0], c.y - U[j][1]) < r + U[j][2] + 4) { c.b1_skip = 1; return; } U.push([c.x, c.y, r]); });
-  function towelFree(x, y, me) { for (var j = 0; j < U.length; j++) if (U[j][0] !== me && Math.hypot(x - U[j][0], y - U[j][1]) < U[j][2] + 24) return false; return true; }
+  function towelFree(x, y, me) { for (var j = 0; j < U.length; j++) if (U[j][0] !== me && Math.hypot(x - U[j][0], y - U[j][1]) < U[j][2] + 24) return false; return !underPalm(x, y, 26); }
   sp.forEach(function (c) { if (!onSandSpot(c) || c.b1_skip) return;
     var r = (ph ? 26 : 32) + c.r * 10, uu = b1_umb(c.x, c.y, r, c.k * 3); shade += circ(c.x + r * 0.3, c.y + r * 0.35, r);
     if (cnt % 2) { uA += uu[0]; uB += uu[1]; } else { uC += uu[0]; uB += uu[1]; } det += circ(c.x, c.y, 3);
@@ -155,14 +167,23 @@ SCENES.summer = function (W, H, dk, rnd) {
       var dm = 1e9; U.forEach(function (u) { dm = Math.min(dm, Math.hypot(gx - u[0], gy - u[1]) - u[2], Math.hypot(gx - (u[0] + T[0] * (u[2] + 18)), gy - (u[1] + T[1] * (u[2] + 18))) - 30); });
       pal.forEach(function (q) { dm = Math.min(dm, Math.hypot(gx - W * q[0], gy - H * q[1]) - (ph ? 64 : 80)); });
       if (dm > best) { best = dm; fp = [gx, gy]; } }
-    if (fp && best > 18) { if (ANIM) (ANIM.umb = ANIM.umb || []).push({x: fp[0], y: fp[1], r: 30}); fire += circ(fp[0], fp[1], 8); for (k = 0; k < 8; k++) det += circ(fp[0] + Math.cos(k * 0.785) * 13, fp[1] + Math.sin(k * 0.785) * 13, 3.4); glow += circ(fp[0], fp[1], 60); } }
+    if (fp && best > 18) { if (ANIM) (ANIM.umb = ANIM.umb || []).push({x: fp[0], y: fp[1], r: 30});
+      // a beach bonfire seen from above: a ring of grey stones, crossed driftwood logs, and a flame with a bright heart
+      // (it used to be a yellow dot ringed by yellow dots, which read as a flower or a sun icon)
+      var fx = fp[0], fy = fp[1], stn = '', lgs = '', fl = '', hot = '';
+      for (k = 0; k < 11; k++) { var sa = k / 11 * Math.PI * 2 + 0.2, sr = 2.6 + (k % 3) * 0.55; stn += rotEll(fx + Math.cos(sa) * 19, fy + Math.sin(sa) * 19, sr * 1.3, sr, sa * 57.3); }
+      [[25, 31], [-35, 29], [95, 27]].forEach(function (lg) { lgs += b1_rr(fx, fy, 4.4, lg[1], lg[0]); });
+      for (k = 0; k < 8; k++) { var fa = k / 8 * Math.PI * 2 + 0.3, fr2 = k % 2 ? 13 : 9.5; fl += leaf(fx, fy, fr2, 4.8, fa * 57.3); }
+      fl += circ(fx, fy, 7); hot = circ(fx, fy, 4.4) + leaf(fx, fy, 8.5, 3, -60) + leaf(fx, fy, 8, 3, 150) + leaf(fx, fy, 7, 2.6, 40);
+      add(near, 'i', stn, '#8A7266'); add(near, 'j', lgs, '#5A3A26'); add(near, 'k', fl, '#F08A3C'); add(near, 'l', hot, '#FFE08A');
+      glow += circ(fp[0], fp[1], 60); } }
   add(near, 'a', shade, dk ? 'rgba(10,10,24,0.35)' : 'rgba(150,104,60,0.25)');
   add(near, 'b', towA, dk ? '#8E7640' : '#FFCB5C'); add(near, 'c', towB, dk ? '#2E6484' : '#56B8E8');
   add(near, 'd', uA, dk ? '#B25C4C' : '#F2775C'); add(near, 'e', uC, dk ? '#2C7E86' : '#2DB3B0'); add(near, 'f', uB + stripes + hulls, dk ? '#CFC8BA' : '#FFFBF2');
   add(near, 'g', fr, dk ? '#2F5A46' : '#5FA05A'); add(near, 'h', det + deck, dk ? '#FFD58A' : '#E9A45A');
   stk(near, 's', mr, dk ? '#23463A' : '#4A8448', 1.4); stk(near, 't', ring, dk ? '#D86A5A' : '#FF6F61', 5);
   add(mid, 'f', wake, dk ? 'rgba(120,230,245,0.25)' : 'rgba(255,255,255,0.5)');
-  if (dk) { add(far, 'g', glow, 'rgba(255,190,110,0.55)'); add(far, 'h', fire, 'rgba(255,150,70,0.9)'); add(near, 'h', fire); }
+  if (dk) { add(far, 'g', glow, 'rgba(255,190,110,0.55)'); }
   return {sky: sky, far: far, mid: mid, near: near};
 };
 
@@ -285,6 +306,15 @@ SCENES.galaxy = function (W, H, dk, rnd) {
   add(near, 'c', circ(pcx, pcy, PR), dk ? '#221A58' : '#C9BCF5');
   var pb = ''; for (i = 1; i < 6; i++) { var yb = pcy - PR + i * (ph ? 22 : 28), hw = Math.sqrt(Math.max(0, PR * PR - (yb - pcy) * (yb - pcy))); pb += ell(pcx, yb, hw * 0.98, (ph ? 5 : 7) + i); }
   add(near, 'd', pb, dk ? 'rgba(120,100,220,0.25)' : 'rgba(255,255,255,0.35)');
+  // the big planet was a flat disc with stripes: shade its night side and give the surface a storm and a few craters,
+  // foreshortened because they lie on the curve of the planet
+  add(near, 'i', b2_cres(pcx, pcy, PR, pcx - PR * 0.16, pcy - PR * 0.03, PR * 1.01), dk ? 'rgba(8,4,30,0.4)' : 'rgba(110,80,190,0.16)');
+  var crt = '', crh = '', vis = ph ? 120 : 150;
+  [[-0.32, 0.42, 26, 1], [0.05, 0.62, 18, 0], [0.3, 0.3, 14, 0], [-0.08, 0.2, 11, 0], [0.42, 0.75, 22, 1]].forEach(function (q) { var cxq = pcx + q[0] * PR * (ph ? 1.2 : 0.9), top = pcy - Math.sqrt(Math.max(0, PR * PR - (cxq - pcx) * (cxq - pcx))), cyq = top + 12 + q[1] * (H - top - 20), r = q[2] * (ph ? 0.75 : 1);
+    if (cyq > H - 6 || top > H - 20) return; var flat = 0.32 + 0.5 * (cyq - top) / vis;
+    if (q[3]) { crh += b2_ellA(cxq, cyq, r * 1.9, r * 0.55 * Math.min(1, flat)); crt += b2_ellA(cxq + r * 0.3, cyq + r * 0.12, r * 1.1, r * 0.3 * Math.min(1, flat)); }
+    else { crt += b2_ellA(cxq, cyq, r, r * Math.min(0.9, flat)); crh += b2_ellA(cxq - r * 0.15, cyq + r * 0.3 * Math.min(0.9, flat), r * 0.75, r * 0.55 * Math.min(0.9, flat)); } });
+  add(near, 'j', crt, dk ? 'rgba(10,6,40,0.35)' : 'rgba(120,95,200,0.22)'); add(near, 'k', crh, dk ? 'rgba(150,130,255,0.18)' : 'rgba(255,255,255,0.4)');
   stk(near, 't', 'M' + PT(pcx - PR * 0.98, pcy - PR * 0.2) + ' A' + PR + ' ' + PR + ' 0 0 1 ' + PT(pcx + PR * 0.98, pcy - PR * 0.2) + ' ', dk ? 'rgba(190,175,255,0.8)' : 'rgba(255,255,255,0.85)', 3);
   add(far, 'g', circ(rx0, ry0, R * 2.1), dk ? 'rgba(200,140,255,0.4)' : 'rgba(255,200,230,0.5)');
   stk(mid, 's', b1_arc(rx0, ry0, R * 2.1, R * 0.52, tilt, false), dk ? RINGD1 : '#D59DE8', R * 0.22);
@@ -302,6 +332,9 @@ SCENES.galaxy = function (W, H, dk, rnd) {
   add(near, 'h', poly(ib.concat(ob)) + circ(ib[0][0] / 2 + ob[40][0] / 2, ib[0][1] / 2 + ob[40][1] / 2, hwb) + circ(ib[40][0] / 2 + ob[0][0] / 2, ib[40][1] / 2 + ob[0][1] / 2, hwb), dk ? RINGD2 : '#C1B1FA');
   add(far, 'h', circ(m[0], m[1], m[2] * 2.2), dk ? 'rgba(180,220,255,0.35)' : 'rgba(170,210,255,0.5)');
   add(mid, 'h', circ(m[0], m[1], m[2]), dk ? '#A9C4F2' : '#BFD6F7');
+  // the small moon: a shaded side and a few craters, so it reads as a moon rather than a flat blue dot
+  add(near, 'l', b2_cres(m[0], m[1], m[2], m[0] - m[2] * 0.3, m[1] - m[2] * 0.22, m[2] * 1.0), dk ? 'rgba(30,40,110,0.35)' : 'rgba(110,140,210,0.3)');
+  add(near, 'm', b2_ellA(m[0] - m[2] * 0.3, m[1] - m[2] * 0.2, m[2] * 0.22, m[2] * 0.2) + b2_ellA(m[0] + m[2] * 0.25, m[1] + m[2] * 0.3, m[2] * 0.16, m[2] * 0.14) + b2_ellA(m[0] + m[2] * 0.15, m[1] - m[2] * 0.42, m[2] * 0.1, m[2] * 0.09) + b2_ellA(m[0] - m[2] * 0.05, m[1] + m[2] * 0.08, m[2] * 0.08, m[2] * 0.07), dk ? 'rgba(60,80,150,0.35)' : 'rgba(130,160,215,0.45)');
   var ss = ph ? [W * 0.9, H * 0.46] : [W * 0.6, H * 0.36], sl = ph ? 110 : 170;
   if (ANIM) { ANIM.ring = [rx0, ry0, R]; ANIM.planet = [pcx, pcy, PR]; ANIM.moon = m; ANIM.ss = [ss[0], ss[1], sl]; }
   else { add(mid, 'g', poly([[ss[0], ss[1] - 2.2], [ss[0] + sl * 0.88, ss[1] - sl * 0.47], [ss[0], ss[1] + 2.2]]), dk ? 'rgba(255,245,230,0.75)' : 'rgba(140,110,240,0.6)');
@@ -335,7 +368,9 @@ SCENES.arctic = function (W, H, dk, rnd) {
   stk(refl, 's', sG, dk ? 'rgba(120,255,190,0.2)' : 'rgba(90,200,165,0.22)', 2.2); stk(refl, 't', sV, dk ? 'rgba(190,150,255,0.2)' : 'rgba(160,130,235,0.2)', 2.2); }
   var back = ridge(W, hz - H * (ph ? 0.1 : 0.18), [[H * (ph ? 0.06 : 0.12), 120, 0.9], [H * 0.03, 47, 2.1]], 6, true);
   var front = ridge(W, hz - H * (ph ? 0.035 : 0.06), [[H * (ph ? 0.03 : 0.05), 90, 3.1], [H * 0.015, 33, 0.7]], 6, true);
-  var snl = hz - H * (ph ? 0.075 : 0.13), snow = back.map(function (p) { return [p[0], Math.max(p[1], Math.min(p[1] + 30, snl))]; });
+  // snow reaches further down the peaks, with a ragged lower edge, so it follows each mountain's shoulders instead of
+  // sitting on the very tip like a small paper hat
+  var snl = hz - H * (ph ? 0.062 : 0.108), snow = back.map(function (p) { var jag = 5 * Math.sin(p[0] / 9) + 4 * Math.sin(p[0] / 23 + 1.3); return [p[0], Math.max(p[1], Math.min(p[1] + (ph ? 40 : 58), snl + jag))]; });
   function mir(pts) { return pts.map(function (p) { return [p[0], hz + (hz - p[1]) * 0.85]; }); }
   if (ANIM) { ANIM.back = back; ANIM.backM = mir(back); ANIM.front = front; ANIM.snow = snow; }
   add(mid, 'b', below(back, hz + 2), dk ? '#1A2D48' : '#9FB4D2'); add(mid, 'c', poly(back.concat(snow.slice().reverse())), dk ? '#7C92B4' : '#F6F9FD');
@@ -574,12 +609,14 @@ SCENES.winter = function (W, H, dk, rnd) {
   var roof = poly([[cx - 54 * s, cy - 34 * s], [cx, cy - 72 * s], [cx + 54 * s, cy - 34 * s], [cx + 50 * s, cy - 30 * s], [cx - 50 * s, cy - 30 * s]]) + ell(cx + 23.5 * s, cy - 76 * s, 8 * s, 3.5 * s);
   var under = poly([[cx - 48 * s, cy - 31 * s], [cx + 48 * s, cy - 31 * s], [cx + 44 * s, cy - 27 * s], [cx - 44 * s, cy - 27 * s]]) + rrect(cx - 8 * s, cy - 24 * s, 16 * s, 24 * s, 2);
   var fence = '', rails = '', rl = [];
-  for (var fx = cx + 60 * s; fx < W + 20; fx += 26 * s) { var fy = b2_y(b2b, w2, fx) + 22 * s; fence += rrect(fx - 2.5 * s, fy - 22 * s, 5 * s, 24 * s, 2); }
-  for (fx = cx + 58 * s; fx < W + 30; fx += 13 * s) rl.push([fx, b2_y(b2b, w2, fx) + 8 * s]);
-  fence += b2_band(rl, ph ? 2.4 : 2.8) + b2_circA(rl[0][0], rl[0][1], (ph ? 2.4 : 2.8) / 2);
+  var fcap = '', rl2 = [];
+  for (var fx = cx + 60 * s; fx < W + 20; fx += 26 * s) { var fy = b2_y(b2b, w2, fx) + 22 * s; fence += rrect(fx - 2.5 * s, fy - 22 * s, 5 * s, 24 * s, 2); fcap += b2_ellA(fx, fy - 22.6 * s, 3.6 * s, 2.3 * s); }
+  for (fx = cx + 58 * s; fx < W + 30; fx += 13 * s) { rl.push([fx, b2_y(b2b, w2, fx) + 8 * s]); rl2.push([fx, b2_y(b2b, w2, fx) + 17 * s]); }
+  // a top and a lower rail, like a real post-and-rail fence
+  fence += b2_band(rl, ph ? 2.4 : 2.8) + b2_circA(rl[0][0], rl[0][1], (ph ? 2.4 : 2.8) / 2) + b2_band(rl2, ph ? 2.2 : 2.5) + b2_circA(rl2[0][0], rl2[0][1], (ph ? 2.2 : 2.5) / 2);
   add(mid, 'f', pt, dk ? '#1A2848' : '#4E7288'); add(mid, 'g', psn, dk ? '#8697C2' : '#FBFDFF');
   
-  add(near, 'd', roof, dk ? '#B6C2DE' : '#FBFDFF');
+  add(near, 'd', roof + fcap, dk ? '#B6C2DE' : '#FBFDFF');
   var snx = ph ? W * 0.27 : pdx + W * 0.2, sny = pdy + (ph ? 34 : 44), ss = ph ? 2.2 : 2.6;
   var SM = b2_snowman(near, snx, sny, ss, dk, !!ANIM);
   if (ANIM) ANIM.snowman = {x: snx, y: sny, ss: ss, c: SM.coal, red: SM.red, hi: SM.hi, twig: SM.twig, win: [[cx - 32 * s, cy - 24 * s, 16 * s, 13 * s], [cx + 16 * s, cy - 24 * s, 16 * s, 13 * s]]};
@@ -594,9 +631,12 @@ SCENES.winter = function (W, H, dk, rnd) {
   var w3 = [[12, 180, 1.0], [6, 60, 2.5]], b3 = H - H * (ph ? 0.1 : 0.12);
   add(near, 'a', below(b2_ridge(W, b3, w3, 10), H + 10), dk ? '#566A9E' : '#FCFDFF');
   
-  var big = ph ? [[-8, H - 50, 250], [W + 6, H - 40, 210]] : [[18, H - 30, 330], [W - 26, H - 10, 420], [W - 110, H - 30, 250]], bp = '', bs = '';
-  big.forEach(function (b) { var p = b2_pine(b[0], b[1], b[2], b[2] * 0.48, 5); bp += p.d; bs += p.snow; });
+  var big = ph ? [[-8, H - 50, 250], [W + 6, H - 40, 210]] : [[18, H - 30, 330], [W - 26, H - 10, 420], [W - 110, H - 30, 250]], bp = '', bs = '', bp2 = '', bs2 = '';
+  // the smaller pine stands in front of the big one beside it: it gets its own fill and snow slots after the big one's,
+  // so the big pine's snow bands no longer run across the front pine's branches
+  big.forEach(function (b, i) { var p = b2_pine(b[0], b[1], b[2], b[2] * 0.48, 5); if (i === 2) { bp2 += p.d; bs2 += p.snow; } else { bp += p.d; bs += p.snow; } });
   add(near, 'g', bp, dk ? '#14203C' : '#3E6275'); add(near, 'h', bs, dk ? '#7E90BC' : '#FBFDFF');
+  if (bp2) { near.A = E(); near.B = E(); add(near, 'A', bp2, dk ? '#14203C' : '#3E6275'); add(near, 'B', bs2, dk ? '#7E90BC' : '#FBFDFF'); }
   if (ANIM) { ANIM.flakes = []; ANIM.dots = []; ANIM.soft = []; ANIM.dk = dk; stk(near, 't', '', dk ? 'rgba(235,242,255,0.85)' : 'rgba(110,150,210,0.7)', dk ? 1.1 : 1.6); }
   if (dk) {
     spread(0, 0, W, H, 24, 24, rnd, 1).forEach(function (c) { if (c.q < 0.6) { if (ANIM) ANIM.dots.push({x: c.x, y: c.y, r: 0.8 + c.r * 1.5}); else add(mid, 'h', circ(c.x, c.y, 0.8 + c.r * 1.5), 'rgba(240,245,255,0.85)'); } });
@@ -689,7 +729,9 @@ SCENES.spring = function (W, H, dk, rnd) {
   var fl = ph ? [[0.25, 0.63], [0.7, 0.55]] : [[0.62, 0.62], [0.86, 0.52], [0.5, 0.76]], fw = '';
   fl.forEach(function (p) { var ang = (rnd() - 0.5) * 50; if (ANIM) { ANIM.bflies.push({x: W * p[0], y: H * p[1], s: ph ? 18 : 22, ang: ang, head: -1}); return; } var bf = b2_bfly(W * p[0], H * p[1], ph ? 18 : 22, true, ang); fw += bf.w; bb += bf.b; ba += bf.ant; });
   add(near, 'g', bw + fw, dk ? '#E8A45A' : '#F59A32');
-  add(mid, 'h', below(b2_ridge(W, H * (ph ? 0.9 : 0.93), [[8, 120, 0.4], [4, 50, 1.1]], 12), H + 10), dk ? '#1E3420' : '#7AB05C');
+  // the strip of grass the near tulips grow from: drawn after the field's rows and flower heads (slot p), so the far field's
+  // heads stop at its edge instead of being painted over it
+  add(mid, 'p', below(b2_ridge(W, H * (ph ? 0.9 : 0.93), [[8, 120, 0.4], [4, 50, 1.1]], 12), H + 10), dk ? '#1E3420' : '#7AB05C');
   add(near, 'h', bb, dk ? '#1E1A18' : '#3A2A22');
   stk(near, 't', ba, dk ? '#3A302A' : '#3A2A22', 1);
   if (ANIM) ANIM.ff = [];
@@ -728,7 +770,9 @@ SCENES.autumn = function (W, H, dk, rnd) {
       if (rnd() < 0.07) { var ph2 = r * 1.9; s += b2_polyA([[x, yy - ph2], [x + r * 0.55, yy - ph2 * 0.35], [x + r * 0.7, yy], [x - r * 0.7, yy], [x - r * 0.55, yy - ph2 * 0.35]]); lit += b2_polyA([[x, yy - ph2], [x - r * 0.12, yy - ph2 * 0.55], [x - r * 0.4, yy - ph2 * 0.38]]); continue; }
       s += b2_ellA(x, yy - r * 0.55, r, r * 0.85) + b2_ellA(x - r * 0.55, yy - r * 0.3, r * 0.62, r * 0.55) + b2_ellA(x + r * 0.6, yy - r * 0.28, r * 0.66, r * 0.58);
       lit += b2_ellA(x - r * 0.28, yy - r * 1.02, r * 0.42, r * 0.24) + b2_ellA(x + r * 0.25, yy - r * 0.95, r * 0.26, r * 0.15); out.push([x, yy, r]); }
-    return {d: s + below(b2_ridge(W, base - rMin * 0.1, wv, 10), hz + 30), lit: lit, pts: out}; }
+    // the canopy's solid base stops just under the near tree line's understory (which reaches hz + 4); running it on to
+    // hz + 30 left a pink strip of forest colour lying on the field below the trees
+    return {d: s + below(b2_ridge(W, base - rMin * 0.1, wv, 10), hz + 3), lit: lit, pts: out}; }
   var L1 = canopy(hz - H * 0.04, w2, ph ? 7 : 10, ph ? 6 : 9, ph ? 11 : 15);
   add(refl, 'd', L1.d, dk ? '#55282C' : '#E2B392'); add(refl, 'e', L1.lit, dk ? 'rgba(170,90,66,0.42)' : 'rgba(250,216,180,0.5)');
   // the nearer tree line: clustered crowns packed shoulder to shoulder in three warm colours, standing on a dark understory
@@ -839,7 +883,7 @@ SCENES.autumn = function (W, H, dk, rnd) {
     fShadow(x0 + s * 0.4, y0 + 1, w * 0.62, s * 0.3); }
   var shadowsMid = '';
   function fShadow(x0, y0, rx, ry) { shadowsMid += b2_ellA(x0, y0, rx, ry); }
-  for (var pkI = 0, nPut = 0; pkI < 120 && nPut < (ph ? 5 : 8); pkI++) { var py2 = hz + (H - hz) * (0.28 + rnd() * 0.66), pe = pathAt(py2), side = rnd() < 0.5, pr2 = (ph ? 6 : 8) * (0.6 + (py2 - hz) / (H - hz) * 1.2), px2 = side ? pe[1] + pr2 * (2.4 + rnd() * 2.5) : pe[0] - pr2 * (2.4 + rnd() * 2.5);
+  for (var pkI = 0, nPut = 0; pkI < 900 && nPut < (ph ? 5 : 8); pkI++) { var py2 = hz + (H - hz) * (0.28 + rnd() * 0.66), pe = pathAt(py2), side = rnd() < 0.5, pr2 = (ph ? 6 : 8) * (0.6 + (py2 - hz) / (H - hz) * 1.2), px2 = side ? pe[1] + pr2 * (2.4 + rnd() * 2.5) : pe[0] - pr2 * (2.4 + rnd() * 2.5);
     var pb = [px2 - pr2 * 2.4, py2 - pr2 * 2.4, px2 + pr2 * 2.4, py2 + 3];
     if (hit(keepOut, pb) || hit(taken, pb) || !offPath(pb)) continue; taken.push(pb); nPut++;
     if (nPut % 4 === 2) { bale(px2, py2, pr2 * 1.05); continue; }
@@ -910,6 +954,8 @@ SCENES.sakura = function (W, H, dk, rnd) {
   var lowerEdge = []; for (i = 0; i <= 10; i++) { var xx = lerp(top[top.length - 1][0], top[0][0], i / 10); lowerEdge.push([xx, sl + (i % 2 ? 10 : -4) * (ph ? 0.7 : 1)]); }
   add(refl, 'c', poly(top.concat(lowerEdge)), dk ? '#A695B8' : '#FCFAFD');
   add(refl, 'd', poly(mt.map(function (p) { return [p[0], hz + (hz - p[1]) * 0.55]; }).concat([[W + 60, hz], [-60, hz]])), dk ? 'rgba(80,50,90,0.35)' : 'rgba(190,175,210,0.35)');
+  // the snowcap shows in the reflection too, as a pale tip at the bottom of the mirrored mountain
+  add(refl, 'e', poly(top.concat(lowerEdge).map(function (p) { return [p[0], hz + (hz - p[1]) * 0.55]; })), dk ? 'rgba(170,150,190,0.28)' : 'rgba(255,255,255,0.45)');
   add(far, 'c', ell(W / 2, hz - 6, W * 0.8, 30), dk ? 'rgba(200,120,160,0.25)' : 'rgba(255,255,255,0.8)');
   var sw = [[4, 140, 0.5], [2, 50, 1.4]], shore = b2_ridge(W, hz, sw, 12), bl1 = '', bl2 = '', tk = '', rf = '';
   add(mid, 'a', poly(shore.concat([[W + 60, hz + 6], [-60, hz + 6]])), dk ? '#3A2436' : '#B7A6B6');
@@ -921,6 +967,12 @@ SCENES.sakura = function (W, H, dk, rnd) {
   for (i = 0; i < 4; i++) { var ry = gy - 14 * gs - i * 17 * gs, rw = (30 - i * 5) * gs; pg += poly([[gx - rw, ry], [gx - rw * 0.6, ry - 6 * gs], [gx + rw * 0.6, ry - 6 * gs], [gx + rw, ry], [gx + rw * 0.8, ry + 3 * gs], [gx - rw * 0.8, ry + 3 * gs]]) + rect(gx - rw * 0.5, ry + 2, rw, 13 * gs); }
   pg += rect(gx - 1.5 * gs, gy - 96 * gs, 3 * gs, 28 * gs);
   add(mid, 'f', pg, dk ? '#2A1424' : '#8A4A56');
+  // the pagoda's reflection: every cherry tree along the shore has one, the pagoda had none
+  var pgr = '';
+  function pgm(pts) { return poly(pts.map(function (q) { return [q[0], gy + (gy - q[1]) * 0.55 + 3]; })); }
+  for (i = 0; i < 4; i++) { var ry2 = gy - 14 * gs - i * 17 * gs, rw2 = (30 - i * 5) * gs; pgr += pgm([[gx - rw2, ry2], [gx - rw2 * 0.6, ry2 - 6 * gs], [gx + rw2 * 0.6, ry2 - 6 * gs], [gx + rw2, ry2], [gx + rw2 * 0.8, ry2 + 3 * gs], [gx - rw2 * 0.8, ry2 + 3 * gs]]) + pgm([[gx - rw2 * 0.5, ry2 + 2], [gx + rw2 * 0.5, ry2 + 2], [gx + rw2 * 0.5, ry2 + 2 + 13 * gs], [gx - rw2 * 0.5, ry2 + 2 + 13 * gs]]); }
+  pgr += pgm([[gx - 1.5 * gs, gy - 96 * gs], [gx + 1.5 * gs, gy - 96 * gs], [gx + 1.5 * gs, gy - 68 * gs], [gx - 1.5 * gs, gy - 68 * gs]]);
+  add(mid, 'g', pgr, dk ? 'rgba(42,20,36,0.45)' : 'rgba(138,74,86,0.22)');
   if (dk) add(far, 'd', circ(gx, gy - 40, 40), 'rgba(255,160,120,0.35)');
   var rip = [], gl = [];
   spread(0, hz + 12, W, H - hz - 20, 110, 26, rnd, 1).forEach(function (c) { if (c.q < 0.5) rip.push([c.x, c.x + 14 + c.r * 50, c.y]); });
@@ -928,11 +980,21 @@ SCENES.sakura = function (W, H, dk, rnd) {
   var fp = ''; spread(0, hz + 14, W, H - hz, 70, 40, rnd, 1).forEach(function (c) { if (c.q < 0.35) fp += ell(c.x, c.y, 3 + c.r * 2, 1.4 + c.r); });
   add(near, 'a', fp, dk ? 'rgba(240,150,190,0.6)' : '#F6B8CC');
   var lxp = W * (ph ? 0.12 : 0.9), lb = ph ? H - 70 : H - 18, ls = ph ? 0.85 : 1.1;
-  var bank = ell(lxp, lb + 30 * ls, ph ? 120 : 190, 44 * ls);
+  // the grassy bank reaches down past the bottom edge (on a phone it used to stop short, a green island floating on the water)
+  var bkTop = lb - 14 * ls, bkBot = Math.max(lb + 74 * ls, H + 10), bkCy = (bkTop + bkBot) / 2, bkRy = (bkBot - bkTop) / 2, bkRx = ph ? 120 : 190;
+  var bank = ell(lxp, bkCy, bkRx, bkRy);
   var toro = rect(lxp - 7 * ls, lb - 40 * ls, 14 * ls, 40 * ls) + rect(lxp - 16 * ls, lb - 6 * ls, 32 * ls, 8 * ls) + rect(lxp - 14 * ls, lb - 46 * ls, 28 * ls, 7 * ls) + rect(lxp - 12 * ls, lb - 66 * ls, 3.5 * ls, 20 * ls) + rect(lxp + 8.5 * ls, lb - 66 * ls, 3.5 * ls, 20 * ls) + poly([[lxp - 24 * ls, lb - 66 * ls], [lxp, lb - 80 * ls], [lxp + 24 * ls, lb - 66 * ls], [lxp + 18 * ls, lb - 62 * ls], [lxp - 18 * ls, lb - 62 * ls]]) + b2_circA(lxp, lb - 83 * ls, 4 * ls);
   add(near, 'b', bank, dk ? '#2A1A26' : '#A5B08E');
   add(near, 'c', toro, dk ? '#4A3A48' : '#9A949A');
   add(near, 'g', rect(lxp - 8.5 * ls, lb - 62 * ls, 17 * ls, 16 * ls), dk ? '#FFD08A' : '#6E686E');
+  // the stone lantern was flat grey: shade its right-hand faces, and give the bank grass tufts and a few fallen petals
+  var tsh = rect(lxp + 2 * ls, lb - 40 * ls, 5 * ls, 40 * ls) + rect(lxp + 6 * ls, lb - 6 * ls, 10 * ls, 8 * ls) + rect(lxp + 5 * ls, lb - 46 * ls, 9 * ls, 7 * ls) + rect(lxp + 8.5 * ls, lb - 66 * ls, 3.5 * ls, 20 * ls) + poly([[lxp, lb - 80 * ls], [lxp + 24 * ls, lb - 66 * ls], [lxp + 18 * ls, lb - 62 * ls], [lxp, lb - 62 * ls]]);
+  add(near, 'i', tsh, dk ? 'rgba(10,0,10,0.3)' : 'rgba(60,50,70,0.22)');
+  var tufts = '', bpet = '', trn = SR(811);
+  for (var tq = 0; tq < 16; tq++) { var tax = lxp + (trn() * 2 - 1) * bkRx * 0.85, ty0 = bkCy - bkRy * Math.sqrt(Math.max(0, 1 - Math.pow((tax - lxp) / bkRx, 2))); if (ty0 > H - 4 || Math.abs(tax - lxp) < 20 * ls) continue; var tyy = ty0 + 6 + trn() * 14, th3 = 7 + trn() * 6;
+    tufts += leaf(tax, tyy, th3, 1.6, -100 - trn() * 15) + leaf(tax + 2, tyy, th3 * 0.85, 1.5, -75 + trn() * 10) + leaf(tax - 2, tyy, th3 * 0.75, 1.4, -125); }
+  for (tq = 0; tq < 9; tq++) { var pxq = lxp + (trn() * 2 - 1) * bkRx * 0.8, pyq = bkCy - bkRy * Math.sqrt(Math.max(0, 1 - Math.pow((pxq - lxp) / bkRx, 2))) + 8 + trn() * 22; if (pyq < H) bpet += b2_petal(pxq, pyq, 5 + trn() * 3, 3.5, trn() * 360); }
+  add(near, 'j', tufts, dk ? '#3A2A36' : '#8C9A74'); add(near, 'k', bpet, dk ? 'rgba(240,150,190,0.55)' : '#F4B4C8');
   if (dk) { add(far, 'e', circ(lxp, lb - 54 * ls, 50), 'rgba(255,190,120,0.55)'); add(far, 'f', ell(lxp, lb + 20, 60, 90), 'rgba(255,180,120,0.2)'); }
   var br = '', twigs = [], flowers1 = '', flowers2 = '', cent = '', buds = '';
   var P = ph ? [[W + 30, H * 0.7], [W * 0.62, H * 0.62], [W * 0.14, H * 0.66]] : [[W + 30, H * 0.06], [W * 0.82, H * 0.3], [W * 0.5, H * 0.36]];
@@ -942,7 +1004,7 @@ SCENES.sakura = function (W, H, dk, rnd) {
   var budL = [], flw = [];
   twigs.forEach(function (tw) { [0.3, 0.55, 0.8, 1].forEach(function (t) { var p = b2_qpt(tw[0], tw[1], tw[2], t); for (var q = 0; q < 2; q++) { var r = (ph ? 6 : 8) + rnd() * 4, fx = p[0] + (rnd() - 0.5) * 14, fy = p[1] + (rnd() - 0.5) * 14; if (rnd() < 0.5) flowers1 += b2_blossom(fx, fy, r); else flowers2 += b2_blossom(fx, fy, r); cent += circ(fx, fy, r * 0.22); flw.push([fx, fy]); } }); });
   for (var t = 0.1; t < 0.98; t += 0.09) { var p = b2_qpt(P[0], P[1], P[2], t), r = (ph ? 8 : 11) + rnd() * 4, ox2 = (rnd() - 0.5) * 16, oy2 = (rnd() - 0.5) * 16; if (rnd() < 0.5) flowers1 += b2_blossom(p[0] + ox2, p[1] + oy2, r); else flowers2 += b2_blossom(p[0] + ox2, p[1] + oy2, r); cent += circ(p[0] + ox2, p[1] + oy2, r * 0.22); flw.push([p[0] + ox2, p[1] + oy2]); if (rnd() < 0.6) { buds += circ(p[0] - ox2, p[1] - oy2 + 8, 3.5); budL.push({x: p[0] - ox2, y: p[1] - oy2 + 8, t: t}); } }
-  var blk = [function (x, y) { return Math.pow((x - lxp) / (ph ? 124 : 194), 2) + Math.pow((y - lb - 30 * ls) / (44 * ls + 4), 2) < 1; }, function (x, y) { return Math.abs(x - lxp) < 28 * ls && y > lb - 90 * ls && y < lb + 4; }];
+  var blk = [function (x, y) { return Math.pow((x - lxp) / (bkRx + 4), 2) + Math.pow((y - bkCy) / (bkRy + 4), 2) < 1; }, function (x, y) { return Math.abs(x - lxp) < 28 * ls && y > lb - 90 * ls && y < lb + 4; }];
   if (!ANIM) { var hit = flw.map(function (f) { return [f[0], f[1], ph ? 16 : 20]; }); for (var q = 0; q <= 24; q++) { var bp = b2_qpt(P[0], P[1], P[2], q / 24); hit.push([bp[0], bp[1], lerp(ph ? 10 : 13, 4, q / 24)]); } twigs.forEach(function (tw) { for (var q = 0; q <= 6; q++) { var tp = b2_qpt(tw[0], tw[1], tw[2], q / 6); hit.push([tp[0], tp[1], 6]); } }); blk.push(function (x, y) { for (var i = 0; i < hit.length; i++) if (Math.abs(x - hit[i][0]) < hit[i][2] && Math.abs(y - hit[i][1]) < hit[i][2]) return true; return false; }); }
   function b2_lines(list, pad) { var d = ''; list.forEach(function (l) { var on = false, st = 0; for (var x = l[0]; x <= l[1] + 0.01; x += 2) { var free = !blk.some(function (f) { return f(x, l[2]); }); if (free && !on) { on = true; st = x > l[0] ? x + pad : x; } else if (!free && on) { on = false; if (x - 2 - pad - st > 3) d += seg(st, l[2], x - 2 - pad, l[2]); } } if (on && l[1] - st > 3) d += seg(st, l[2], l[1], l[2]); }); return d; }
   stk(near, 's', b2_lines(rip, 2), dk ? 'rgba(255,200,230,0.18)' : 'rgba(255,255,255,0.7)', 1.4);
@@ -975,6 +1037,16 @@ SCENES.forest = function (W, H, dk, rnd) {
   });
   var gb = H * (ph ? 0.87 : 0.86), gw = [[10, 170, 0.8], [5, 60, 2.0]];
   add(near, 'a', below(b2_ridge(W, gb, gw, 10), H + 10), dk ? '#0C1712' : '#3F6E4A');
+  // a deer and her fawn in the misty clearing in front of the nearest treeline, which was an empty band of flat colour
+  function b2_deer(x, y, k, fl) { function P(u, v) { return [x + u * k * fl, y + v * k]; } var d = '';
+    d += b2_ellA(x, y - 24 * k, 17 * k, 7.5 * k) + b2_ellA(x + 9 * k * fl, y - 25 * k, 9 * k, 7 * k);
+    d += b2_polyA([P(11, -30), P(17, -48), P(22, -48), P(19, -28)]) + b2_ellA(x + 21.5 * k * fl, y - 50 * k, 5.2 * k, 3.6 * k) + b2_polyA([P(23, -52), P(30, -49), P(30, -46.5), P(23, -47)]);
+    d += b2_polyA([P(18, -52), P(14, -59), P(16.5, -59.5), P(20.5, -53)]) + b2_polyA([P(-16, -27), P(-21, -31), P(-19, -24)]);
+    [[-12, -1], [-7, 1], [8, -1], [13, 1]].forEach(function (l) { d += b2_polyA([P(l[0] - 1.6, -22), P(l[0] + 1.6, -22), P(l[0] + 1.1 + l[1], 0), P(l[0] - 1.1 + l[1], 0)]); });
+    return d; }
+  var dx0 = W * (ph ? 0.2 : 0.2), dy0 = H * (ph ? 0.815 : 0.815), dks = ph ? 0.75 : 1;
+  add(mid, 'd', b2_ellA(dx0 + 4 * dks, dy0 + 1, 24 * dks, 3 * dks) + b2_ellA(dx0 + 44 * dks, dy0 + 5 * dks, 15 * dks, 2 * dks), dk ? 'rgba(0,0,0,0.25)' : 'rgba(40,70,50,0.16)');
+  add(mid, 'e', b2_deer(dx0, dy0, dks, 1) + b2_deer(dx0 + 42 * dks, dy0 + 4 * dks, 0.62 * dks, 1), dk ? '#14231B' : '#5E7A62');
   var big = ph ? [[-4, H - 40, 330], [W + 4, H - 50, 280]] : [[20, H - 20, 420], [W - 20, H, 560], [W - 120, H - 30, 380]], bp = '';
   var solid = [];
   var bigP = ''; big.forEach(function (b) { bigP += b2_pine(b[0], b[1], b[2], b[2] * 0.4, 6).d; solid.push({r: 1, y: b[1], tri: [b[0], b[1] - b[2], b[2] * 0.2]}); });
@@ -1132,7 +1204,7 @@ SCENES.lemonade = function (W, H, dk, rnd) {
     for (var x = -s + (ri % 2) * s * 1.3; x < W + s * 2; x += s * (2.7 + rnd() * 0.5)) b3_tree(L, keys, x, y0 + (rnd() - 0.5) * s * 0.3, s, rnd, tc); });
   if (dk) spread(0, hz, W, H - hz, 120, 90, rnd, 1).forEach(function (c) { if (c.q < 0.4) { if (c.y > gy - 10) { if (c.y > gy + 70 || (!ph && (c.x < W * 0.74 - 315 || c.x > W * 0.74 + 275))) stk(near, 's', circ(c.x, c.y, 0.7)); } else add(mid, 'g', circ(c.x, c.y, 1.6), '#FFF0A0'); add(far, 'c', circ(c.x, c.y, 9), 'rgba(255,230,120,0.55)'); } });
   var gr = ridge(W, gy, [[5, 210, 1], [3, 70, 0]], 10);
-  add(near, 'a', below(gr, H + 10), dk ? '#1E2513' : '#9CC478');
+  add(mid, 'h', below(gr, H + 10), dk ? '#1E2513' : '#9CC478');
   var tuft = ''; spread(0, gy + 6, W, H - gy, 80, 40, rnd, 1).forEach(function (c) { if (c.q < 0.6) tuft += leaf(c.x, c.y + 6, 10 + c.r * 6, 1.6, -95 - c.k * 20) + leaf(c.x + 2, c.y + 6, 9 + c.r * 5, 1.5, -70 + c.k * 10); });
   gr.forEach(function (p, i) { if (i % 2 === 0) tuft += leaf(p[0], p[1] + 3, 8 + rnd() * 6, 1.6, -90 + (rnd() - 0.5) * 50); });
   var sx = W * (ph ? 0.55 : 0.74), sw = ph ? 270 : 370, ch = (ph ? 100 : 124) * u, ct = gy - ch + 14 * u, postH = (ph ? 150 : 175) * u, ay = ct - postH;
@@ -1204,6 +1276,8 @@ SCENES.lemonade = function (W, H, dk, rnd) {
   add(near, 'g', crL); add(near, 'c', rect(cx0, cy0 - chh, cw, chh)); add(near, 'd', rect(cx0 + 4, cy0 - chh + 4, cw - 8, chh * 0.38) + rect(cx0 + 4, cy0 - chh * 0.5, cw - 8, chh * 0.38));
   var sgx = sx + sw / 2 + (ph ? -8 : 46) * u, sgy = gy + (ph ? 50 : 30) * u, sgw = (ph ? 46 : 64) * u, sgh = sgw * 1.25;
   if (ph) sgx = W * 0.93;
+  // ground shadows: the stand, the crate and the sign used to float on the grass with nothing under them
+  add(mid, 'i', ell(sx + 16 * u, gy + 20, sw * 0.62, 11 * u) + ell(cx0 + cw / 2 + 7 * u, cy0, cw * 0.66, 6 * u) + ell(sgx + 6 * u, sgy, sgw * 0.66, 5 * u), dk ? 'rgba(0,0,0,0.38)' : 'rgba(64,96,36,0.26)');
   add(near, 'c', poly([[sgx - sgw / 2, sgy], [sgx - sgw * 0.32, sgy - sgh], [sgx + sgw * 0.32, sgy - sgh], [sgx + sgw / 2, sgy], [sgx + sgw / 2 - 6, sgy], [sgx, sgy - sgh + 8], [sgx - sgw / 2 + 6, sgy]]));
   add(near, 'e', rrect(sgx - sgw * 0.36, sgy - sgh + 6, sgw * 0.72, sgh * 0.62, 4));
   b3_slice(near, sgx, sgy - sgh * 0.66, sgw * 0.22, 0.5, rind, segc, pith);
@@ -1279,6 +1353,8 @@ SCENES.cafe = function (W, H, dk, rnd) {
   var fw = 14 * u, nm = ph ? 1 : 2, fr = rect(wx0 - fw, wy0 - fw, ww + 2 * fw, fw) + rect(wx0 - fw, wy0 - fw, fw, wh + fw) + rect(wx1, wy0 - fw, fw, wh + fw), tb = ph ? wy0 : wy0 + wh * 0.26;
   for (var m = 1; m <= nm; m++) fr += rect(wx0 + ww * m / (nm + 1) - fw * 0.4, wy0, fw * 0.8, wh);
   if (!ph) fr += rect(wx0, tb, ww, fw * 0.7);
+  // a bottom rail, so the mullions end on a sill instead of running straight into the counter
+  fr += rect(wx0 - fw, wy1 - fw * 0.9, ww + 2 * fw, fw * 0.9);
   add(mid, 'b', fr, dk ? '#3A271A' : '#6E4B32');
   // glare streaks; on a phone they run right up to the top of the window (each edge carried up along its own slant)
   var sh = '', gy = function (x1, y1, x2, y2, y0) { return [x1 + (x2 - x1) * (y0 - y1) / (y2 - y1), y0]; };
@@ -1369,6 +1445,10 @@ SCENES.cafe = function (W, H, dk, rnd) {
     legs += b3_annulus(ro, ri);
     sside += b2_ellA(x, y + 14, 61, 15) + b2_polyA([[x - 61, y], [x + 61, y], [x + 61, y + 14], [x - 61, y + 14]]);
     stop += b2_ellA(x, y, 61, 15); var sh2 = []; for (var q2 = 0; q2 <= 12; q2++) { var a2 = Math.PI * (1.08 + q2 / 12 * 0.5); sh2.push([x + Math.cos(a2) * 50, y - 1 + Math.sin(a2) * 10.5]); } for (q2 = 12; q2 >= 0; q2--) { a2 = Math.PI * (1.08 + q2 / 12 * 0.5); sh2.push([x + Math.cos(a2) * 46, y + 0.5 + Math.sin(a2) * 8.2]); } shine += b2_polyA(sh2); });
+  // the counter top overhangs its front: a soft shadow just under the edge, so the two stop reading as one flat colour step
+  near.A = E(); near.B = E();
+  add(near, 'A', rect(-10, ct + cs, W + 20, 9 * u), dk ? 'rgba(0,0,0,0.22)' : 'rgba(60,30,10,0.16)');
+  add(near, 'B', rect(-10, ct + cs, W + 20, 3 * u), dk ? 'rgba(0,0,0,0.3)' : 'rgba(60,30,10,0.22)');
   add(near, 'c', gr + legs); add(near, 'e', sside, dk ? '#1F3026' : '#2E4636'); add(near, 'g', stop); add(near, 'h', shine);
   stk(near, 't', cords, dk ? '#24170F' : '#5E3E26', 2.2);
   return b3_out({sky: sky, far: far, refl: refl, mid: mid, near: near});
@@ -4627,10 +4707,12 @@ SCENES.lunarnewyear = function (W, H, dk, rnd) {
   var rows = ph ? [[-20, 8, W + 20, 14, 40, 78, 26], [-20, H * 0.42, W + 20, H * 0.4, 44, 95, 25]] : [[-20, 6, W + 30, 14, 70, 130, 34], [W * 0.46, lerp(6, 14, (W * 0.46 + 20) / (W + 50)) + 70 * 4 * ((W * 0.46 + 20) / (W + 50)) * (1 - (W * 0.46 + 20) / (W + 50)), W + 30, H * 0.2, 60, 150, 36]];
   rows.forEach(function (rw, ri) { var pts = b8_cat(rw[0], rw[1], rw[2], rw[3], rw[4], 60); stk(mid, 's', pline(pts), '', 0);
     var n = Math.floor((rw[2] - rw[0]) / rw[5]); for (var i = 0; i < n; i++) { var t = (i + 0.5) / n, x = lerp(rw[0], rw[2], t), y = lerp(rw[1], rw[3], t) + rw[4] * 4 * t * (1 - t), drop = 8 + ((i * 7 + ri * 3) % 5) * (ph ? 7 : 12), r = rw[6] * (0.8 + ((i * 3 + ri) % 4) * 0.1);
-      if (ANIM) { var TL = Lay(0), TM = Lay(0), TG = Lay(0); var lcy = b8_lan(TL, TM, TG, 0, drop, r, dk); (ANIM.lan = ANIM.lan || []).push({x: x, y: y, cy: lcy, r: r, L: TL, M: TM}); continue; }
       (rw.st = rw.st || []).push([x, y, drop, r]); } });
-  if (!ANIM) rows.forEach(function (rw, ri) { (rw.st || []).forEach(function (q) {
+  // where the two strings cross, a lantern of the upper string that would hang into one of the lower string is left out
+  // (the animated scene used to skip this check, so two lanterns overlapped in the middle of the sky)
+  rows.forEach(function (rw, ri) { (rw.st || []).forEach(function (q) {
     if (!ri && rows.slice(1).some(function (o) { return (o.st || []).some(function (u) { return Math.abs(u[0] - q[0]) < (u[3] + q[3]) * 1.05 && Math.abs((u[1] + u[2] + u[3]) - (q[1] + q[2] + q[3])) < (u[3] + q[3]) * 1.9; }); })) return;
+    if (ANIM) { var TL = Lay(0), TM = Lay(0), TG = Lay(0); var lcy = b8_lan(TL, TM, TG, 0, q[2], q[3], dk); (ANIM.lan = ANIM.lan || []).push({x: q[0], y: q[1], cy: lcy, r: q[3], L: TL, M: TM}); return; }
     stk(mid, 's', seg(q[0], q[1], q[0], q[1] + q[2]), '', 0); b8_lan(near, mid, far, q[0], q[1] + q[2], q[3], dk); }); });
   var BP = dk ? {e: '#6A4038', f: '#F08AA2', g: '#FBE6B0', h: '#D0485A', t: '#E8B24A'} : {e: '#5A3A34', f: '#F2A2B2', g: '#FFF1C8', h: '#C8384A', t: '#C98A2E'};
   near.e.c = BP.e; near.f.c = BP.f; near.g.c = BP.g; near.h.c = BP.h; near.t.c = BP.t; near.t.w = 0.9;
@@ -4644,6 +4726,11 @@ SCENES.lunarnewyear = function (W, H, dk, rnd) {
   main.forEach(function (p, j) { if (j > 1 && j % 2 === 1) fls.push([p[0] + (rnd() - 0.5) * 10, p[1] - (ph ? 6 : 9), 0]); if (j > 2 && j % 3 === 0) buds.push([p[0] + 6, p[1] + 5, ph ? 2.8 : 3.6]); });
   add(near, 'h', buds.filter(function (u) { return !fls.some(function (f) { return Math.hypot(f[0] - u[0], f[1] - u[1]) < (ph ? 11 : 16) + u[2]; }); }).map(function (u) { return circ(u[0], u[1], u[2]); }).join(''), '');
   fls.forEach(function (f) { b8_plum(near, f[0], f[1], (ph ? 8 : 11) + rnd() * (ph ? 3 : 5)); });
+  // the main branch used to end in a bare stick: finish it with an opening blossom and a pair of buds (no rnd(), so
+  // the falling petals keep their places)
+  var tip = main[main.length - 1], tq = main[main.length - 2], ta = Math.atan2(tip[1] - tq[1], tip[0] - tq[0]), ts = ph ? 0.75 : 1;
+  b8_plum(near, tip[0] - Math.cos(ta) * 2 * ts, tip[1] - Math.sin(ta) * 2 * ts, 11 * ts);
+  add(near, 'h', circ(tip[0] - Math.cos(ta) * 22 * ts + Math.sin(ta) * 4 * ts, tip[1] - Math.sin(ta) * 22 * ts - Math.cos(ta) * 4 * ts, 3.6 * ts) + circ(tip[0] - Math.cos(ta) * 36 * ts - Math.sin(ta) * 4 * ts, tip[1] - Math.sin(ta) * 36 * ts + Math.cos(ta) * 4 * ts, 3.2 * ts), '');
   if (ANIM) { var pj = ph ? 7 : 10, pp = main[pj], pn = main[pj + 1]; ANIM.perch = {x: pp[0], y: pp[1], x2: pn[0], y2: pn[1], th: lerp(ph ? 16 : 22, 2.5, pj / main.length), bird: ph ? 1.5 : 2.1}; ANIM.petals = []; ANIM.petalC = BP.f; }
   spread(0, 0, W, H, ph ? 70 : 110, ph ? 90 : 110, rnd, 1).forEach(function (c) { if (c.q < 0.22 && ANIM) { ANIM.petals.push({x: c.x, y: c.y, r: ph ? 3.4 : 4.2, k: c.k, q: c.r}); return; } if (c.q < 0.22) add(mid, 'a', ell(c.x, c.y, ph ? 3.4 : 4.2, ph ? 2.2 : 2.8), dk ? 'rgba(240,138,162,0.75)' : 'rgba(236,140,160,0.7)'); });
   if (ANIM) ANIM.petalA = dk ? 'rgba(240,138,162,0.75)' : 'rgba(236,140,160,0.7)';
@@ -14987,11 +15074,15 @@ function b2_wrap(p, W, H, m) { if (p.x > W + m) p.x -= W + 2 * m; else if (p.x <
 function b2_drawFly(c, x, y, s, ang, o, k, wc, bc) {
   var sp = 0.45 + 0.55 * o, off = 0.4 + sp * 0.6, rx = 0.5 + sp * 0.5, aU = (-70 + 40 * o) * Math.PI / 180, aL = (-40 + 70 * o) * Math.PI / 180;
   c.save(); c.translate(x, y); c.rotate(ang * Math.PI / 180);
-  c.save(); c.scale(k, 1); c.fillStyle = wc;
-  for (var sg = -1; sg <= 1; sg += 2) {
-    c.beginPath(); c.ellipse(sg * 0.5 * s * off, -0.55 * s, 0.55 * s * rx, 0.36 * s, sg * aU, 0, 7); c.fill();
-    c.beginPath(); c.ellipse(sg * 0.36 * s * off, -0.05 * s, 0.36 * s * rx, 0.26 * s, sg * aL, 0, 7); c.fill();
-  }
+  c.save(); c.scale(k, 1);
+  // each wing: a dark rim, the coloured wing inside it, and a pale spot near the tip, like a real swallowtail/monarch marking
+  var rim = mix(wc, bc, 0.55), spot = mix(wc, '#FFFFFF', 0.65), W2 = [[0.5 * off, -0.55, 0.55 * rx, 0.36, aU], [0.36 * off, -0.05, 0.36 * rx, 0.26, aL]];
+  for (var sg = -1; sg <= 1; sg += 2) W2.forEach(function (w, j) {
+    var wx = sg * w[0] * s, wy = w[1] * s, a = sg * w[4];
+    c.fillStyle = rim; c.beginPath(); c.ellipse(wx, wy, w[2] * s, w[3] * s, a, 0, 7); c.fill();
+    c.fillStyle = wc; c.beginPath(); c.ellipse(wx - sg * 0.04 * s, wy + 0.02 * s, w[2] * s * 0.78, w[3] * s * 0.72, a, 0, 7); c.fill();
+    if (!j) { var ca = Math.cos(a), sa = Math.sin(a), d = w[2] * s * 0.62; c.fillStyle = spot; c.beginPath(); c.ellipse(wx + sg * ca * d * 0.9, wy + sg * sa * d * 0.9 - 0.06 * s, 0.07 * s, 0.06 * s, 0, 0, 7); c.fill(); }
+  });
   c.restore();
   c.fillStyle = bc; c.beginPath(); c.ellipse(0, -0.3 * s, 0.07 * s, 0.42 * s, 0, 0, 7); c.fill();
   c.strokeStyle = bc; c.lineWidth = 1; c.beginPath(); c.moveTo(-0.25 * s, -1.15 * s); c.lineTo(0, -0.7 * s); c.lineTo(0.25 * s, -1.15 * s); c.stroke();
