@@ -44,8 +44,8 @@ const SVGH = (vb, body, ar = "none") => `<svg xmlns='http://www.w3.org/2000/svg'
 const SKINS = [
   {id: "classic", name: "Classic", tier: "free", group: "plain", desc: "The original notebook blue on graph paper."},
   {id: "paper", name: "Plain Paper", tier: "free", group: "plain", desc: "Clean white, nothing extra.", plain: true,
-    light: ["#FAFAF7", "rgba(47,111,219,.10)", "#FFFFFF", "#1F2328", "#656D76", "#E3E3DF", "#F0F0EC", "#F7F7F4", "#2F6FDB", "#4D86E5", "#FFFFFF", "#24292F", "#24292F", "#D0D7DE", "#FFF3A3"],
-    dark: ["#111315", "rgba(108,160,255,.08)", "#1A1D21", "#E6E8EA", "#9AA1A9", "#2B3036", "#22262B", "#16191C", "#6CA0FF", "#8BB4FF", "#0B1530", "#3A4250", "#0B0C0E", "#AEB6BF", "#5C5214"]},
+    light: ["#F4F4F0", "rgba(36,41,47,.065)", "#FFFFFF", "#1F2328", "#656D76", "#E3E3DF", "#F0F0EC", "#F7F7F4", "#2F6FDB", "#4D86E5", "#FFFFFF", "#24292F", "#24292F", "#D0D7DE", "#FFF3A3"],
+    dark: ["#111315", "rgba(220,224,230,.045)", "#1A1D21", "#E6E8EA", "#9AA1A9", "#2B3036", "#22262B", "#16191C", "#6CA0FF", "#8BB4FF", "#0B1530", "#3A4250", "#0B0C0E", "#AEB6BF", "#8C7713"]},
   {id: "slate", name: "Slate", tier: "free", group: "plain", desc: "Calm cool gray.", plain: true,
     light: ["#F1F3F6", "rgba(74,111,165,.10)", "#FFFFFF", "#1E2733", "#5F6B7A", "#D8DEE6", "#E7EBF0", "#F7F9FB", "#4A6FA5", "#6386BA", "#FFFFFF", "#2E3A4A", "#2E3A4A", "#CDD6E2", "#FFE9A8"],
     dark: ["#13171C", "rgba(134,168,218,.08)", "#1B2129", "#E4E9EF", "#97A3B3", "#2C3440", "#222932", "#171C23", "#86A8DA", "#A2BDE5", "#0E1826", "#4A5E7A", "#0B0E12", "#AAB6C6", "#5A4E1C"]},
