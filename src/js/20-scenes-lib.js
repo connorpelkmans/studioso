@@ -1460,16 +1460,24 @@ SCENES.mint = function (W, H, dk, rnd) {
   var bs = spread(0, H, W, 1, ph ? 70 : 110, 10, rnd, 0.8);
   bs.forEach(function (c) { b3_sprig(near, c.x, H + 10, H * (ph ? 0.14 : 0.18) * (0.7 + c.r * 0.6), (c.k - 0.5) * 50 * u, (ph ? 34 : 42) * (0.85 + c.q * 0.3), rnd, ['a', 'a', 'a', ANIM ? 't' : null], 3); });
   var hero = ph ? [[0.14, 0.4, 30, 50], [0.56, 0.47, -40, 58], [0.94, 0.36, -30, 50]] : [[0.08, 0.3, 30, 70], [0.5, 0.5, 50, 86], [0.7, 0.4, -40, 76], [0.9, 0.56, -60, 90], [0.3, 0.3, 20, 66]];
-  if (ANIM) { ANIM.sprigs = []; ANIM.rows = [R[0].sc, R[1].sc]; ANIM.ph = ph; ANIM.u = u; ANIM.hz = hz; ANIM.col = {stem: dk ? '#2A6A4A' : '#4A9660', lo: dk ? '#1C6E4A' : '#2A8C5C', hi: dk ? '#2A9064' : '#48B07A', vein: dk ? 'rgba(160,240,200,0.3)' : 'rgba(215,250,230,0.55)', ice: cols, chip: chip}; }
+  if (ANIM) { ANIM.sprigs = []; ANIM.rows = [R[0].sc, R[1].sc]; ANIM.ph = ph; ANIM.u = u; ANIM.hz = hz; ANIM.col = {stem: dk ? '#3E8E64' : '#4A9660', lo: dk ? '#1C6E4A' : '#2A8C5C', hi: dk ? '#2A9064' : '#48B07A', vein: dk ? 'rgba(160,240,200,0.3)' : 'rgba(215,250,230,0.55)', ice: cols, chip: chip}; }
   hero.forEach(function (p) { if (ANIM) { ANIM.sprigs.push(b3_mintParts(W * p[0], H + 10, H * p[1], p[2] * u, p[3], rnd)); if (dk) add(far, 'c', circ(W * p[0] + p[2] * u * 0.6, H * (1 - p[1] * 0.75), 90), 'rgba(70,230,160,0.14)'); return; } b3_mintSprig(near, W * p[0], H + 10, H * p[1], p[2] * u, p[3], rnd); if (dk) add(far, 'c', circ(W * p[0] + p[2] * u * 0.6, H * (1 - p[1] * 0.75), 90), 'rgba(70,230,160,0.14)'); });
   add(near, 'a', '', dk ? '#164834' : '#3C9A6C');
   if (dk) spread(0, H * 0.5, W, H * 0.5, 130, 110, rnd, 1).forEach(function (c) { if (c.q < 0.4) { if (ANIM) ANIM.flies = (ANIM.flies || '') + circ(c.x, c.y, 1.7); else add(near, 'h', circ(c.x, c.y, 1.7), '#D8FFB0'); add(far, 'd', circ(c.x, c.y, 10), 'rgba(200,255,150,0.5)'); } });
-  add(near, 'b', '', dk ? '#2A6A4A' : '#4A9660');
+  add(near, 'b', '', dk ? '#3E8E64' : '#4A9660'); // dark mode: the stems were the same green as the ice cream behind them, so the leaves seemed to float
   add(near, 'c', '', dk ? '#1C6E4A' : '#2A8C5C'); add(near, 'd', '', dk ? '#2A9064' : '#48B07A'); stk(near, 't', '', dk ? 'rgba(160,240,200,0.3)' : 'rgba(215,250,230,0.55)', 1.1);
-  var cu = '', cuh = ''; (ph ? [[0.32, 0.86], [0.76, 0.84]] : [[0.4, 0.9], [0.8, 0.86], [0.6, 0.96], [0.2, 0.94]]).forEach(function (p) { var x = W * p[0], y = H * p[1], r = 16 * u + rnd() * 8; var a1 = (rnd() - 0.5) * 50, a2 = a1 + 40 + rnd() * 50; cu += rotEll(x, y, r * 1.1, r * 0.42, a1) + rotEll(x + r * 2, y + 6, r * 0.85, r * 0.36, a2); cuh += rotEll(x - r * 0.1, y - r * 0.14, r * 0.8, r * 0.1, a1) + rotEll(x + r * 1.9, y + 6 - r * 0.12, r * 0.6, r * 0.08, a2) + circ(x + r * 0.95, y, r * 0.22) + circ(x + r * 2.7, y + 6, r * 0.18); });
-  if (ANIM) ANIM.curls = {d: cu, h: cuh, c: dk ? '#3A2418' : '#5A3A28', ch: dk ? '#5A3A28' : '#8A6048'};
+  // chocolate curls: rolled shavings (a tube with a rounded end, its open end showing the spiral, a sheen along the top)
+  // resting on the ice cream with a soft shadow; they used to be two loose ovals with a dot floating off one end
+  var cu = '', cuh = '', cur = '', cus = '';
+  function m3_curl(x, y, L, T, a) { var pts = [[-L / 2, -T / 2], [L / 2, -T / 2]], i; for (i = 1; i < 12; i++) { var q = -Math.PI / 2 + i / 12 * Math.PI; pts.push([L / 2 + Math.cos(q) * T / 2, Math.sin(q) * T / 2]); } pts.push([L / 2, T / 2], [-L / 2, T / 2]);
+    var e = rotp([[-L / 2, 0], [-L / 2 + T * 0.04, T * 0.04]], x, y, a);
+    cu += b2_polyA(rotp(pts, x, y, a)); cuh += rotEll(e[0][0], e[0][1], T * 0.3, T * 0.5, a) + b2_polyA(rotp([[-L / 2 + T * 0.35, -T * 0.34], [L / 2 - T * 0.15, -T * 0.34], [L / 2 - T * 0.05, -T * 0.22], [-L / 2 + T * 0.35, -T * 0.22]], x, y, a));
+    cur += rotEll(e[1][0], e[1][1], T * 0.16, T * 0.3, a); cus += ell(x + T * 0.2, y + T * 0.62, L * 0.62, T * 0.22); }
+  (ph ? [[0.32, 0.86], [0.76, 0.84]] : [[0.4, 0.9], [0.8, 0.86], [0.6, 0.96], [0.2, 0.94]]).forEach(function (p) { var x = W * p[0], y = H * p[1], r = 16 * u + rnd() * 8; var a1 = (rnd() - 0.5) * 30, a2 = a1 + 25 + rnd() * 30;
+    m3_curl(x, y, r * 2.3, r * 0.78, a1); m3_curl(x + r * 2.3, y + 8, r * 1.7, r * 0.62, a2); });
+  if (ANIM) ANIM.curls = {d: cu, h: cuh, r: cur, s: cus, c: dk ? '#3A2418' : '#5A3A28', ch: dk ? '#6A4632' : '#9A6E52', sc: dk ? 'rgba(0,16,10,0.3)' : 'rgba(30,100,70,0.2)'};
   // chocolate curls sit behind the mint plants: on the layer under them (or the canvas under them when animated)
-  else { add(mid, 'i', cu, dk ? '#3A2418' : '#5A3A28'); add(mid, 'j', cuh, dk ? '#5A3A28' : '#8A6048'); }
+  else { add(mid, 'i', cus, dk ? 'rgba(0,16,10,0.3)' : 'rgba(30,100,70,0.2)'); add(mid, 'j', cu, dk ? '#3A2418' : '#5A3A28'); add(mid, 'k', cuh, dk ? '#6A4632' : '#9A6E52'); add(mid, 'l', cur, dk ? '#3A2418' : '#5A3A28'); }
   return b3_out({sky: sky, far: far, refl: refl, mid: mid, near: near});
 };
 
@@ -15427,7 +15435,7 @@ ENGINES.mint = function (A, v, dk) {
   var ballC = dk ? '#3E8C70' : '#9FDCC0', ball = new Path2D(circ(0, 0, bowlR * 0.62)), chipP = new Path2D(ell(-bowlR * 0.2, -bowlR * 0.2, 4 * u, 2.6 * u) + ell(bowlR * 0.25, bowlR * 0.05, 3.5 * u, 2.4 * u) + ell(-bowlR * 0.05, bowlR * 0.3, 3.2 * u, 2.2 * u));
   var sScale = 0, PH = 3;
   function buildSprites(S) { sScale = S; sprigs.forEach(function (Sp) { Sp.L.forEach(function (l) { l.sp = []; for (var k = 0; k < PH; k++) l.sp.push(b3_leafSprite(l.list, C, S, k / PH)); }); }); }
-  var curlD = A.curls ? new Path2D(A.curls.d) : null, curlH = A.curls ? new Path2D(A.curls.h) : null, flies = A.flies ? new Path2D(A.flies) : null;
+  var curlD = A.curls ? new Path2D(A.curls.d) : null, curlH = A.curls ? new Path2D(A.curls.h) : null, curlR = A.curls && A.curls.r ? new Path2D(A.curls.r) : null, curlS = A.curls && A.curls.s ? new Path2D(A.curls.s) : null, flies = A.flies ? new Path2D(A.flies) : null;
   function sprigBend(S, t, f) { return (Math.sin(t * 0.55 * f.s + S.ph) * 0.035 + Math.sin(t * 1.1 * f.s + S.ph * 2) * 0.012) * f.a; }
   return {
     step: function (dt, t, f) {
@@ -15453,7 +15461,7 @@ ENGINES.mint = function (A, v, dk) {
         cb.globalAlpha = low; cb.save(); cb.transform(c * p.s, sn * p.s, -sn * sy, c * sy, p.x, p.y); cb.drawImage(sp.c, sp.x, sp.y, sp.w, sp.h); cb.restore(); });
       cb.globalAlpha = 1;
       var T = cb.getTransform(), sc = Math.abs(T.a) || 1; if (Math.abs(sc - sScale) > 0.01) buildSprites(sc);
-      if (curlD) { ca.fillStyle = A.curls.c; ca.fill(curlD); ca.fillStyle = A.curls.ch; ca.fill(curlH); }
+      if (curlD) { if (curlS) { ca.fillStyle = A.curls.sc; ca.fill(curlS); } ca.fillStyle = A.curls.c; ca.fill(curlD); ca.fillStyle = A.curls.ch; ca.fill(curlH); if (curlR) { ca.fillStyle = A.curls.c; ca.fill(curlR); } }
       sprigs.forEach(function (S) {
         var B = sprigBend(S, t, f), h = S.h;
         function off(tt) { return S.lean * tt * tt + B * h * tt * tt; }
