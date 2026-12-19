@@ -1953,7 +1953,11 @@ SCENES.arcade = function (W, H, dk, rnd) {
   var floor = dk ? 'linear-gradient(180deg,#2C0C44 0%,#1A0830 40%,#0A0616 100%)' : 'linear-gradient(180deg,#EACBEF 0%,#DCC6F2 45%,#D2C4F4 100%)';
   var cx = W * (ph ? 0.5 : 0.64), R = ph ? 112 : 158, cy = hz - R * 0.28;
   var ast = []; if (dk) spread(0, 0, W, hz * 0.75, 42, 42, rnd, 1).forEach(function (c) { if (c.q < 0.45 && Math.hypot(c.x - cx, c.y - cy) > R + 3) ast.push([c.x, c.y, 0.6 + c.r * 0.9]); });
-  add(far, 'a', circ(cx, cy, R * 1.6), dk ? 'rgba(255,60,160,0.35)' : 'rgba(255,170,160,0.45)');
+  // the sun's halo stays in the sky (its lower half used to sit on the grid floor as a round blob); the floor gets a
+  // tall, narrow reflection of the sun instead
+  var halo = []; for (var hi0 = 0; hi0 <= 48; hi0++) { var ha = hi0 / 48 * Math.PI * 2; halo.push([cx + Math.cos(ha) * R * 1.6, Math.min(hz, cy + Math.sin(ha) * R * 1.6)]); }
+  add(far, 'a', poly(halo), dk ? 'rgba(255,60,160,0.35)' : 'rgba(255,170,160,0.45)');
+  add(far, 'c', ell(cx, hz + (H - hz) * 0.26, R * 0.5, (H - hz) * 0.27), dk ? 'rgba(255,110,170,0.22)' : 'rgba(255,190,170,0.4)');
   add(far, 'b', ell(W / 2, hz, W * 0.75, 40), dk ? 'rgba(255,80,180,0.5)' : 'rgba(255,190,200,0.8)');
   var tones = dk ? ['#FFE680', '#FFC070', '#FF9070', '#FF5F92', '#FF2FB3'] : ['#FFE08E', '#FFC78E', '#FFA894', '#FF8CAE', '#F06CB8'], sk = ['a', 'b', 'c', 'd', 'e'];
   var y = cy - R, band = 0;
@@ -1980,11 +1984,19 @@ SCENES.arcade = function (W, H, dk, rnd) {
   stk(mid, 't', gl, dk ? 'rgba(255,47,179,0.55)' : 'rgba(208,16,127,0.3)', 1.2);
   stk(far, 's', gl, dk ? 'rgba(255,47,179,0.6)' : 'rgba(255,120,190,0.35)', 5);
   add(near, 'c', rect(-10, hz - 0.8, W + 20, 1.6), dk ? '#FF9ADF' : 'rgba(208,16,127,0.55)');
-  var trunk = '', fr = '';
-  function palm(x, base, h, lean, sc) { var pts = b4_qpts(x, base, x + lean * 0.2, base - h * 0.55, x + lean, base - h, 12), L = [], Rr = []; pts.forEach(function (p, k) { var w = (7 - k * 0.35) * sc; L.push([p[0] - w, p[1]]); Rr.unshift([p[0] + w, p[1]]); }); trunk += poly(L.concat(Rr)); var tx = x + lean, ty = base - h; [-170, -140, -110, -70, -40, -10, 20, 200].forEach(function (a, j) { fr += b4_curveLeaf(tx, ty, (70 + (j % 3) * 18) * sc, 9 * sc, a, a < -90 || a > 90 ? -0.35 : 0.35); }); fr += circ(tx, ty, 8 * sc); }
-  if (ph) { palm(W * 0.9, H + 10, H * 0.42, -30, 0.9); palm(W * 0.06, H + 10, H * 0.3, 20, 0.7); }
-  else { palm(W * 0.93, H + 10, H * 0.62, -40, 1.25); palm(W * 0.84, H + 10, H * 0.42, 24, 0.95); palm(W * 0.04, H + 10, H * 0.36, 26, 0.9); }
-  add(near, 'f', trunk, dk ? '#150626' : '#7E5AA8'); add(near, 'g', fr, dk ? '#1C0833' : '#8C63B8');
+  // palms: the big front palm gets its own slots, drawn after the smaller ones behind it (they shared one trunk slot and one
+  // frond slot, so the back palm's fronds were painted over the front palm's trunk); the crown knot has its own slot (in
+  // the frond path its opposite winding cut a pie of holes); the trunks get ring scars
+  var PG = [{t: '', r: '', f: '', k: ''}, {t: '', r: '', f: '', k: ''}];
+  function palm(x, base, h, lean, sc, g) { var G = PG[g], pts = b4_qpts(x, base, x + lean * 0.2, base - h * 0.55, x + lean, base - h, 12), L = [], Rr = []; pts.forEach(function (p, k) { var w = (7 - k * 0.35) * sc; L.push([p[0] - w, p[1]]); Rr.unshift([p[0] + w, p[1]]); }); G.t += poly(L.concat(Rr));
+    var dense = b4_qpts(x, base, x + lean * 0.2, base - h * 0.55, x + lean, base - h, 48); for (var k = 3; k < 46; k += 2) { var p = dense[k], w = (7 - k / 4 * 0.35) * sc * 0.96; G.r += ell(p[0], p[1], w, 1.1 * sc); }
+    var tx = x + lean, ty = base - h; [-170, -140, -110, -70, -40, -10, 20, 200].forEach(function (a, j) { G.f += b4_curveLeaf(tx, ty, (70 + (j % 3) * 18) * sc, 9 * sc, a, a < -90 || a > 90 ? -0.35 : 0.35); }); G.k += circ(tx, ty, 8 * sc) + circ(tx - 3 * sc, ty + 6 * sc, 4 * sc) + circ(tx + 4 * sc, ty + 5 * sc, 4 * sc); }
+  if (ph) { palm(W * 0.9, H + 10, H * 0.42, -30, 0.9, 1); palm(W * 0.06, H + 10, H * 0.3, 20, 0.7, 0); }
+  else { palm(W * 0.93, H + 10, H * 0.62, -40, 1.25, 1); palm(W * 0.84, H + 10, H * 0.42, 24, 0.95, 0); palm(W * 0.04, H + 10, H * 0.36, 26, 0.9, 0); }
+  var pcT = dk ? '#150626' : '#7E5AA8', pcR = dk ? '#2A0E44' : '#6A4894', pcF = dk ? '#1C0833' : '#8C63B8', pcK = dk ? '#3A1458' : '#6A4894';
+  /* back palms are a touch hazier than the front one so the overlap reads as depth */
+  var pcB = dk ? ['#251040', '#371856', '#2C1248', '#45205F'] : ['#8A68B2', '#76569E', '#9470C0', '#76569E'];
+  [['f', 'g', 'h', 'i'], ['j', 'k', 'l', 'm']].forEach(function (sl, g) { var c = g ? [pcT, pcR, pcF, pcK] : pcB; add(near, sl[0], PG[g].t, c[0]); add(near, sl[1], PG[g].r, c[1]); add(near, sl[2], PG[g].f, c[2]); add(near, sl[3], PG[g].k, c[3]); });
   return {sky: sky, far: far, mid: mid, near: near, band: {top: hz, bg: floor}};
 };
 
