@@ -4701,10 +4701,12 @@ SCENES.lunarnewyear = function (W, H, dk, rnd) {
   var rows = ph ? [[-20, 8, W + 20, 14, 40, 78, 26], [-20, H * 0.42, W + 20, H * 0.4, 44, 95, 25]] : [[-20, 6, W + 30, 14, 70, 130, 34], [W * 0.46, lerp(6, 14, (W * 0.46 + 20) / (W + 50)) + 70 * 4 * ((W * 0.46 + 20) / (W + 50)) * (1 - (W * 0.46 + 20) / (W + 50)), W + 30, H * 0.2, 60, 150, 36]];
   rows.forEach(function (rw, ri) { var pts = b8_cat(rw[0], rw[1], rw[2], rw[3], rw[4], 60); stk(mid, 's', pline(pts), '', 0);
     var n = Math.floor((rw[2] - rw[0]) / rw[5]); for (var i = 0; i < n; i++) { var t = (i + 0.5) / n, x = lerp(rw[0], rw[2], t), y = lerp(rw[1], rw[3], t) + rw[4] * 4 * t * (1 - t), drop = 8 + ((i * 7 + ri * 3) % 5) * (ph ? 7 : 12), r = rw[6] * (0.8 + ((i * 3 + ri) % 4) * 0.1);
-      if (ANIM) { var TL = Lay(0), TM = Lay(0), TG = Lay(0); var lcy = b8_lan(TL, TM, TG, 0, drop, r, dk); (ANIM.lan = ANIM.lan || []).push({x: x, y: y, cy: lcy, r: r, L: TL, M: TM}); continue; }
       (rw.st = rw.st || []).push([x, y, drop, r]); } });
-  if (!ANIM) rows.forEach(function (rw, ri) { (rw.st || []).forEach(function (q) {
+  // where the two strings cross, a lantern of the upper string that would hang into one of the lower string is left out
+  // (the animated scene used to skip this check, so two lanterns overlapped in the middle of the sky)
+  rows.forEach(function (rw, ri) { (rw.st || []).forEach(function (q) {
     if (!ri && rows.slice(1).some(function (o) { return (o.st || []).some(function (u) { return Math.abs(u[0] - q[0]) < (u[3] + q[3]) * 1.05 && Math.abs((u[1] + u[2] + u[3]) - (q[1] + q[2] + q[3])) < (u[3] + q[3]) * 1.9; }); })) return;
+    if (ANIM) { var TL = Lay(0), TM = Lay(0), TG = Lay(0); var lcy = b8_lan(TL, TM, TG, 0, q[2], q[3], dk); (ANIM.lan = ANIM.lan || []).push({x: q[0], y: q[1], cy: lcy, r: q[3], L: TL, M: TM}); return; }
     stk(mid, 's', seg(q[0], q[1], q[0], q[1] + q[2]), '', 0); b8_lan(near, mid, far, q[0], q[1] + q[2], q[3], dk); }); });
   var BP = dk ? {e: '#6A4038', f: '#F08AA2', g: '#FBE6B0', h: '#D0485A', t: '#E8B24A'} : {e: '#5A3A34', f: '#F2A2B2', g: '#FFF1C8', h: '#C8384A', t: '#C98A2E'};
   near.e.c = BP.e; near.f.c = BP.f; near.g.c = BP.g; near.h.c = BP.h; near.t.c = BP.t; near.t.w = 0.9;
@@ -4718,6 +4720,11 @@ SCENES.lunarnewyear = function (W, H, dk, rnd) {
   main.forEach(function (p, j) { if (j > 1 && j % 2 === 1) fls.push([p[0] + (rnd() - 0.5) * 10, p[1] - (ph ? 6 : 9), 0]); if (j > 2 && j % 3 === 0) buds.push([p[0] + 6, p[1] + 5, ph ? 2.8 : 3.6]); });
   add(near, 'h', buds.filter(function (u) { return !fls.some(function (f) { return Math.hypot(f[0] - u[0], f[1] - u[1]) < (ph ? 11 : 16) + u[2]; }); }).map(function (u) { return circ(u[0], u[1], u[2]); }).join(''), '');
   fls.forEach(function (f) { b8_plum(near, f[0], f[1], (ph ? 8 : 11) + rnd() * (ph ? 3 : 5)); });
+  // the main branch used to end in a bare stick: finish it with an opening blossom and a pair of buds (no rnd(), so
+  // the falling petals keep their places)
+  var tip = main[main.length - 1], tq = main[main.length - 2], ta = Math.atan2(tip[1] - tq[1], tip[0] - tq[0]), ts = ph ? 0.75 : 1;
+  b8_plum(near, tip[0] - Math.cos(ta) * 2 * ts, tip[1] - Math.sin(ta) * 2 * ts, 11 * ts);
+  add(near, 'h', circ(tip[0] - Math.cos(ta) * 22 * ts + Math.sin(ta) * 4 * ts, tip[1] - Math.sin(ta) * 22 * ts - Math.cos(ta) * 4 * ts, 3.6 * ts) + circ(tip[0] - Math.cos(ta) * 36 * ts - Math.sin(ta) * 4 * ts, tip[1] - Math.sin(ta) * 36 * ts + Math.cos(ta) * 4 * ts, 3.2 * ts), '');
   if (ANIM) { var pj = ph ? 7 : 10, pp = main[pj], pn = main[pj + 1]; ANIM.perch = {x: pp[0], y: pp[1], x2: pn[0], y2: pn[1], th: lerp(ph ? 16 : 22, 2.5, pj / main.length), bird: ph ? 1.5 : 2.1}; ANIM.petals = []; ANIM.petalC = BP.f; }
   spread(0, 0, W, H, ph ? 70 : 110, ph ? 90 : 110, rnd, 1).forEach(function (c) { if (c.q < 0.22 && ANIM) { ANIM.petals.push({x: c.x, y: c.y, r: ph ? 3.4 : 4.2, k: c.k, q: c.r}); return; } if (c.q < 0.22) add(mid, 'a', ell(c.x, c.y, ph ? 3.4 : 4.2, ph ? 2.2 : 2.8), dk ? 'rgba(240,138,162,0.75)' : 'rgba(236,140,160,0.7)'); });
   if (ANIM) ANIM.petalA = dk ? 'rgba(240,138,162,0.75)' : 'rgba(236,140,160,0.7)';
