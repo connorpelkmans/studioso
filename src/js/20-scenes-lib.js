@@ -3835,10 +3835,10 @@ SCENES.july4 = function (W, H, dk, rnd) {
     add(mid, 'J', b2_limb([x, y0], [x + 2, (y0 + y - 56) / 2], [x - 1, y - 56], 0.2, 1.8, 8) + b2_ellA(x - 1, y - 57, 2.2, 2.2), dk ? 'rgba(255,230,180,0.85)' : 'rgba(200,120,90,0.6)'); });
   // the waterfront fair: a Ferris wheel strung with red, white and blue lights, a striped tent, a lighthouse, and bunting along the shore
   ['A', 'B', 'C', 'D', 'E', 'F', 'G'].forEach(function (k) { if (!mid[k]) mid[k] = E(); });
-  var fr = '', tW = '', tR = '', lhW = '', lhR = '', lc = ['', '', ''], glowF = '', bun = ['', '', ''], solid = '';
+  var gon = ['', '', ''], gonW = '', fr = '', tW = '', tR = '', lhW = '', lhR = '', lc = ['', '', ''], glowF = '', bun = ['', '', ''], solid = '';
   var fx = W * (ph ? 0.14 : 0.1), fR = H * (ph ? 0.085 : 0.13), fy = hz - fR - 10;
   for (var sp = 0; sp < 16; sp++) { var an = sp / 16 * Math.PI * 2, ex = fx + Math.cos(an) * fR, ey = fy + Math.sin(an) * fR; fr += b2_limb([fx, fy], [(fx + ex) / 2, (fy + ey) / 2], [ex, ey], 1.2, 1.2, 2);
-    lc[sp % 3] += circ(ex, ey, ph ? 1.8 : 2.4); glowF += circ(ex, ey, 6); if (sp % 2 === 0) fr += rrect(ex - 3, ey + 1, 6, 5, 1.5); }
+    lc[sp % 3] += circ(ex, ey, ph ? 1.8 : 2.4); glowF += circ(ex, ey, 6); var gs = ph ? 0.75 : 1; fr += rect(ex - 0.6, ey, 1.2, 3.5 * gs); gon[sp % 3] += rrect(ex - 5 * gs, ey + 3 * gs, 10 * gs, 8 * gs, 2.6 * gs) + rect(ex - 6 * gs, ey + 2.4 * gs, 12 * gs, 1.6 * gs); gonW += rect(ex - 3.6 * gs, ey + 5.2 * gs, 7.2 * gs, 2.6 * gs); }
   for (var rq = 0; rq < 48; rq++) { var a0 = rq / 48 * Math.PI * 2, a1 = (rq + 1) / 48 * Math.PI * 2; fr += b2_limb([fx + Math.cos(a0) * fR, fy + Math.sin(a0) * fR], [fx + Math.cos((a0 + a1) / 2) * fR, fy + Math.sin((a0 + a1) / 2) * fR], [fx + Math.cos(a1) * fR, fy + Math.sin(a1) * fR], 2, 2, 2); }
   fr += circ(fx, fy, 4) + poly([[fx - 3, fy], [fx + 3, fy], [fx + fR * 0.55 + 3, hz + 2], [fx + fR * 0.55 - 3, hz + 2]]) + poly([[fx - 3, fy], [fx + 3, fy], [fx - fR * 0.55 + 3, hz + 2], [fx - fR * 0.55 - 3, hz + 2]]);
   var tx0 = fx + fR + (ph ? 14 : 26), tw0 = ph ? 34 : 54, th0 = ph ? 22 : 34;
@@ -3849,6 +3849,7 @@ SCENES.july4 = function (W, H, dk, rnd) {
   var lx = W * (ph ? 0.9 : 0.94), lh = H * (ph ? 0.12 : 0.17), lb = ph ? 9 : 12, lt = ph ? 6 : 8;
   for (var lq = 0; lq < 5; lq++) { var y0 = hz - lh * lq / 5, y1 = hz - lh * (lq + 1) / 5, w0 = lb - (lb - lt) * lq / 5, w1 = lb - (lb - lt) * (lq + 1) / 5, pq = poly([[lx - w0, y0 + 1], [lx + w0, y0 + 1], [lx + w1, y1], [lx - w1, y1]]); if (lq % 2) lhW += pq; else lhR += pq; }
   lhR += rect(lx - lt - 3, hz - lh - 3, lt * 2 + 6, 3) + poly([[lx - lt, hz - lh - 13], [lx, hz - lh - 22], [lx + lt, hz - lh - 13]]); lhW += rect(lx - lt + 1.5, hz - lh - 12, lt * 2 - 3, 9);
+  var lyL = hz - lh - 7.5, lamp = rect(lx - lt + 1.5, hz - lh - 12, lt * 2 - 3, 9);
   glowF += circ(lx, hz - lh - 8, 14); solid += poly([[lx - lb, hz + 1], [lx + lb, hz + 1], [lx + lt, hz - lh - 22], [lx - lt, hz - lh - 22]]);
   // bunting along the shore: little triangles on a sagging line between the buildings
   var bx0 = tx0 + tw0 + 10, bx1 = lx - 20, seg0 = ph ? 50 : 80;
@@ -3859,6 +3860,11 @@ SCENES.july4 = function (W, H, dk, rnd) {
     for (var bk2 = 0; bk2 < nq; bk2++) { var bu = (bk2 + 0.5) / nq, px2 = bxs + (bxe - bxs) * bu, py2 = by0 + Math.sin(Math.PI * bu) * 5; bun[bk2 % 3] += poly([[px2 - 3, py2], [px2 + 3, py2], [px2, py2 + 6]]); } }
   var cS = dk ? '#3A3F66' : '#8E9BBE', cR2 = dk ? '#D0485A' : '#D9727E', cW2 = dk ? '#E8E6F0' : '#F6F2F2', cB2 = dk ? '#4E6EC8' : '#7088C8';
   add(mid, 'n', fr, cS); add(mid, 'o', tW, cW2); add(mid, 'p', tR, cR2); add(mid, 'A', lhW, cW2); add(mid, 'B', lhR, cR2);
+  'KLMNOP'.split('').forEach(function (k) { if (!mid[k]) mid[k] = E(); });
+  add(mid, 'K', gon[0], dk ? '#A83A4A' : cR2); add(mid, 'L', gon[1], dk ? '#B8B4C8' : cW2); add(mid, 'M', gon[2], dk ? '#3A52A0' : cB2); add(mid, 'N', gonW, dk ? 'rgba(255,224,160,0.9)' : 'rgba(255,255,255,0.75)');
+  if (dk) { add(mid, 'O', circ(lx, lyL, lt * 1.6), 'rgba(255,226,150,0.13)'); add(mid, 'P', lamp, '#FFE6A0');
+    // the beam fades with distance (nested, ever shorter wedges stack up) instead of ending in a hard cut-off edge
+    var bL = W * (ph ? 0.22 : 0.13), bU = ph ? 12 : 18, bD = ph ? 8 : 12; ['F', 'G', 'H', 'I'].forEach(function (k, i) { var u = 1 - i * 0.24; if (!mid[k]) mid[k] = E(); add(mid, k, poly([[lx - 2, lyL - 2.5], [lx - 2 - (bL - 2) * u, lyL - 2.5 - (bU - 2.5) * u], [lx - 2 - (bL - 2) * u, lyL + 2.5 + (bD - 2.5) * u], [lx - 2, lyL + 2.5]]), 'rgba(255,226,150,0.045)'); }); }
   add(mid, 'C', lc[0] + bun[0], dk ? '#FF6A7A' : cR2); add(mid, 'D', lc[1] + bun[1], dk ? '#FFF4DC' : '#FFFFFF'); add(mid, 'E', lc[2] + bun[2], dk ? '#7FA6FF' : cB2);
   add(far, 'b', glowF, dk ? 'rgba(255,220,170,0.4)' : 'rgba(255,255,255,0.5)');
   if (ANIM) ANIM.town = town + backT + solid;
