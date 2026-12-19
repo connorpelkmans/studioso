@@ -1721,7 +1721,8 @@ SCENES.baking = function (W, H, dk, rnd) {
       else if (k === 1) { doi(xx + s * 0.05, y, s * 0.78); macStack(xx - s * 0.3, y, s * 0.6, 3, i % 3); macStack(xx + s * 0.4, y, s * 0.6, 2, (i + 1) % 3); }
       else if (k === 2) cupcake(xx, y, s * 0.9, si * 31 + i * 9);
       else tart(xx, y, s * 0.9);
-      if (si === shelfY.length - 1 && i % 2 === 1) { var tx2 = xx + s * 0.62; tags += RR(tx2 - 12 * u, y - 13 * u, 24 * u, 12 * u, 2 * u); tagT += seg(tx2 - 7 * u, y - 8 * u, tx2 + 7 * u, y - 8 * u) + seg(tx2 - 4 * u, y - 4.5 * u, tx2 + 4 * u, y - 4.5 * u); } } });
+      // price cards clip to the case's front rail under their treat (they used to stand on the shelf poking into the macarons)
+      if (si === shelfY.length - 1 && i % 2 === 1) { var tx2 = xx, ty2 = y + 7 * u; tags += RR(tx2 - 12 * u, ty2, 24 * u, 12 * u, 2 * u) + RR(tx2 - 2 * u, ty2 - 4 * u, 4 * u, 5 * u, 1 * u); tagT += seg(tx2 - 7 * u, ty2 + 5 * u, tx2 + 7 * u, ty2 + 5 * u) + seg(tx2 - 4 * u, ty2 + 8.5 * u, tx2 + 4 * u, ty2 + 8.5 * u); } } });
   // the cake on its stand
   var kx = ph ? W * 0.52 : W * 0.72, kw = (ph ? 130 : 170) * u, kh = (ph ? 96 : 112) * u, ky = cty - 66 * u, PRd = kw * 0.66, pry = PRd * 0.12, Rk = kw / 2, cry = Rk * 0.12, cb = ky + 4 * u, topY = cb - kh;
   stand += EL(kx, ky + 4 * u, PRd, pry) + P(AP(kx, ky + 4 * u, PRd, pry, 0, PI, 24).concat(AP(kx, ky + 9 * u, PRd * 0.97, pry, PI, 0, 24)));
