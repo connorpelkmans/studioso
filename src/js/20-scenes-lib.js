@@ -306,6 +306,15 @@ SCENES.galaxy = function (W, H, dk, rnd) {
   add(near, 'c', circ(pcx, pcy, PR), dk ? '#221A58' : '#C9BCF5');
   var pb = ''; for (i = 1; i < 6; i++) { var yb = pcy - PR + i * (ph ? 22 : 28), hw = Math.sqrt(Math.max(0, PR * PR - (yb - pcy) * (yb - pcy))); pb += ell(pcx, yb, hw * 0.98, (ph ? 5 : 7) + i); }
   add(near, 'd', pb, dk ? 'rgba(120,100,220,0.25)' : 'rgba(255,255,255,0.35)');
+  // the big planet was a flat disc with stripes: shade its night side and give the surface a storm and a few craters,
+  // foreshortened because they lie on the curve of the planet
+  add(near, 'i', b2_cres(pcx, pcy, PR, pcx - PR * 0.16, pcy - PR * 0.03, PR * 1.01), dk ? 'rgba(8,4,30,0.4)' : 'rgba(110,80,190,0.16)');
+  var crt = '', crh = '', vis = ph ? 120 : 150;
+  [[-0.32, 0.42, 26, 1], [0.05, 0.62, 18, 0], [0.3, 0.3, 14, 0], [-0.08, 0.2, 11, 0], [0.42, 0.75, 22, 1]].forEach(function (q) { var cxq = pcx + q[0] * PR * (ph ? 1.2 : 0.9), top = pcy - Math.sqrt(Math.max(0, PR * PR - (cxq - pcx) * (cxq - pcx))), cyq = top + 12 + q[1] * (H - top - 20), r = q[2] * (ph ? 0.75 : 1);
+    if (cyq > H - 6 || top > H - 20) return; var flat = 0.32 + 0.5 * (cyq - top) / vis;
+    if (q[3]) { crh += b2_ellA(cxq, cyq, r * 1.9, r * 0.55 * Math.min(1, flat)); crt += b2_ellA(cxq + r * 0.3, cyq + r * 0.12, r * 1.1, r * 0.3 * Math.min(1, flat)); }
+    else { crt += b2_ellA(cxq, cyq, r, r * Math.min(0.9, flat)); crh += b2_ellA(cxq - r * 0.15, cyq + r * 0.3 * Math.min(0.9, flat), r * 0.75, r * 0.55 * Math.min(0.9, flat)); } });
+  add(near, 'j', crt, dk ? 'rgba(10,6,40,0.35)' : 'rgba(120,95,200,0.22)'); add(near, 'k', crh, dk ? 'rgba(150,130,255,0.18)' : 'rgba(255,255,255,0.4)');
   stk(near, 't', 'M' + PT(pcx - PR * 0.98, pcy - PR * 0.2) + ' A' + PR + ' ' + PR + ' 0 0 1 ' + PT(pcx + PR * 0.98, pcy - PR * 0.2) + ' ', dk ? 'rgba(190,175,255,0.8)' : 'rgba(255,255,255,0.85)', 3);
   add(far, 'g', circ(rx0, ry0, R * 2.1), dk ? 'rgba(200,140,255,0.4)' : 'rgba(255,200,230,0.5)');
   stk(mid, 's', b1_arc(rx0, ry0, R * 2.1, R * 0.52, tilt, false), dk ? RINGD1 : '#D59DE8', R * 0.22);
@@ -323,6 +332,9 @@ SCENES.galaxy = function (W, H, dk, rnd) {
   add(near, 'h', poly(ib.concat(ob)) + circ(ib[0][0] / 2 + ob[40][0] / 2, ib[0][1] / 2 + ob[40][1] / 2, hwb) + circ(ib[40][0] / 2 + ob[0][0] / 2, ib[40][1] / 2 + ob[0][1] / 2, hwb), dk ? RINGD2 : '#C1B1FA');
   add(far, 'h', circ(m[0], m[1], m[2] * 2.2), dk ? 'rgba(180,220,255,0.35)' : 'rgba(170,210,255,0.5)');
   add(mid, 'h', circ(m[0], m[1], m[2]), dk ? '#A9C4F2' : '#BFD6F7');
+  // the small moon: a shaded side and a few craters, so it reads as a moon rather than a flat blue dot
+  add(near, 'l', b2_cres(m[0], m[1], m[2], m[0] - m[2] * 0.3, m[1] - m[2] * 0.22, m[2] * 1.0), dk ? 'rgba(30,40,110,0.35)' : 'rgba(110,140,210,0.3)');
+  add(near, 'm', b2_ellA(m[0] - m[2] * 0.3, m[1] - m[2] * 0.2, m[2] * 0.22, m[2] * 0.2) + b2_ellA(m[0] + m[2] * 0.25, m[1] + m[2] * 0.3, m[2] * 0.16, m[2] * 0.14) + b2_ellA(m[0] + m[2] * 0.15, m[1] - m[2] * 0.42, m[2] * 0.1, m[2] * 0.09) + b2_ellA(m[0] - m[2] * 0.05, m[1] + m[2] * 0.08, m[2] * 0.08, m[2] * 0.07), dk ? 'rgba(60,80,150,0.35)' : 'rgba(130,160,215,0.45)');
   var ss = ph ? [W * 0.9, H * 0.46] : [W * 0.6, H * 0.36], sl = ph ? 110 : 170;
   if (ANIM) { ANIM.ring = [rx0, ry0, R]; ANIM.planet = [pcx, pcy, PR]; ANIM.moon = m; ANIM.ss = [ss[0], ss[1], sl]; }
   else { add(mid, 'g', poly([[ss[0], ss[1] - 2.2], [ss[0] + sl * 0.88, ss[1] - sl * 0.47], [ss[0], ss[1] + 2.2]]), dk ? 'rgba(255,245,230,0.75)' : 'rgba(140,110,240,0.6)');
