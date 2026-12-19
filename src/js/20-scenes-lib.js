@@ -207,7 +207,12 @@ SCENES.sunset = function (W, H, dk, rnd) {
   if (sd) add(mid, 'f', sd, 'rgba(255,240,235,0.85)');
   var hx = ph ? W * 0.02 : W * 0.02, hw = ph ? W * 0.45 : W * 0.3, hd = [];
   for (i = 0; i <= 20; i++) { var u = i / 20; hd.push([hx - hw * 0.4 + u * hw * 1.4, hz + 1 - (ph ? 26 : 38) * Math.pow(Math.max(0, 1 - u), 0.6) * (1 + 0.1 * Math.sin(u * 14))]); }
-  add(mid, 'c', poly(hd), dk ? '#3E1E44' : '#C98A92');
+  // the headland sits on the horizon: close its outline along the waterline (a bare poly() left a thin sliver floating in the sky)
+  var hdTop = hd.filter(function (p) { return p[0] > -40; }), hdT = '';
+  add(mid, 'c', poly(hd.concat([[hd[hd.length - 1][0], hz + 2], [hd[0][0], hz + 2]])), dk ? '#3E1E44' : '#C98A92');
+  hdTop.forEach(function (p, j) { var hh = hz + 1 - p[1]; if (j % 2 || hh < 9) return; var r = Math.min(9, 3 + hh * 0.2) * (ph ? 0.8 : 1); hdT += circ(p[0] + (j % 4 ? 4 : -3), p[1] - r * 0.15, r) + circ(p[0] + 4 + r, p[1] + r * 0.2, r * 0.75); });
+  add(mid, 'i', hdT, dk ? '#3E1E44' : '#C98A92');
+  add(mid, 'k', poly(hd.map(function (p) { return [p[0], p[1] + Math.max(0, hz + 1 - p[1]) * 0.55]; }).concat([[hd[hd.length - 1][0], hz + 2], [hd[0][0], hz + 2]])), dk ? '#331838' : '#B77882');
   var gl = '', wl = ''; for (var yy = hz + 3; yy < shore; yy += 4 + rnd() * 6) { var q = (yy - hz) / (shore - hz), w2 = 3 + (8 + q * (ph ? 50 : 90)) * rnd(), ox = (rnd() - 0.5) * (sr * 1.2 + q * 60); if (rnd() < 0.85) gl += seg(sx + ox - w2, yy, sx + ox + w2, yy); }
   stk(refl, 's', gl, dk ? 'rgba(255,190,150,0.6)' : 'rgba(255,245,200,0.95)', 2);
   add(refl, 'a', ell(sx, hz + 18, sr * 1.1, 22), dk ? 'rgba(255,150,120,0.35)' : 'rgba(255,230,170,0.6)');
@@ -229,14 +234,16 @@ SCENES.sunset = function (W, H, dk, rnd) {
   if (ANIM) { ANIM.crown = pc; ANIM.palmX = pb[0]; add(near, 'd', rings, dk ? '#1E0E1E' : '#6E4436'); }
   else { add(near, 'c', fronds, dk ? '#2A1A30' : '#6A7A48');
   add(near, 'd', rings + circ(pc[0] + 6, pc[1] + 8, 6) + circ(pc[0] - 5, pc[1] + 9, 6) + circ(pc[0], pc[1] + 15, 6), dk ? '#1E0E1E' : '#6E4436'); }
-  var peb = '', sa = '', sb = '', rib = '', star = '', crabB = '', crabL = '', eyes = '', gl2 = '';
+  var peb = '', sa = '', sb = '', rib = '', sRib = '', shellSh = '', star = '', crabB = '', crabL = '', eyes = '', gl2 = '';
   var top = shore + (ph ? 44 : 56), cells = spread(0, top, W, H - top - (ph ? 30 : 10), ph ? 105 : 150, ph ? 90 : 85, rnd, 0.85);
   var crabs = ph ? [[0.34, 0.79, 1.25, 0], [0.76, 0.86, 1.4, 1]] : [[0.52, 0.8, 1.45, 0], [0.76, 0.91, 1.65, 1], [0.3, 0.93, 1.35, 1]];
   cells.forEach(function (c, idx) { if (c.q > 0.8) { if (c.q > 0.9) peb += ell(c.x, c.y, 3 + c.r * 3, 2 + c.r * 2); return; } if (!ph && Math.abs(c.x - pb[0]) < 50) return; if (crabs.some(function (cb) { return Math.abs(c.x - W * cb[0]) < 60 && Math.abs(c.y - H * cb[1]) < 50; })) return;
     var r = (ph ? 14 : 19) + c.r * 10 + (c.y - top) / H * 30, deg = (c.k - 0.5) * 70, kind = idx % 4;
-    if (kind === 0 || kind === 2) { var sc = b1_scallop(c.x, c.y, r, deg); if (kind === 0) sa += sc.body; else sb += sc.body; rib += sc.rib; }
+    if (kind === 0 || kind === 2) { var sc = b1_scallop(c.x, c.y, r, deg); if (kind === 0) sa += sc.body; else sb += sc.body; sRib += sc.rib; }
     else if (kind === 1) { var cn = b1_conch(c.x, c.y, r * 1.1, deg - 20); sb += cn.body; rib += cn.band; }
     else star += b1_starfish(c.x, c.y, r * 0.95, c.k * 70);
+    // a soft contact shadow under every shell and starfish (they used to float on the sand; the crabs already had one)
+    shellSh += ell(c.x + r * 0.12, c.y + r * (kind === 3 ? 0.5 : 0.32), r * (kind === 3 ? 0.85 : 0.95), r * 0.24);
     if (dk) gl2 += circ(c.x, c.y, r * 1.6); });
   crabs.forEach(function (cb) { if (ANIM) { (ANIM.crabs = ANIM.crabs || []).push({x: W * cb[0], y: H * cb[1], s: cb[2]}); ANIM.sandTop = top; return; } var cr = b1_crab(W * cb[0], H * cb[1], cb[2], cb[3]); crabB += cr.body; crabL += cr.legs; eyes += cr.eyes; });
   add(near, 'a', eyes, '#2A1420'); add(mid, 'h', peb, null);
@@ -244,6 +251,9 @@ SCENES.sunset = function (W, H, dk, rnd) {
   add(near, 'g', star, dk ? '#E08A5A' : '#F08A4E'); add(near, 'h', crabB, dk ? '#C8505A' : '#E0584E');
   stk(near, 's', crabL, dk ? '#C8505A' : '#E0584E', 2.2);
   stk(near, 't', rib, dk ? 'rgba(120,50,80,0.55)' : 'rgba(200,110,95,0.55)', 1.3);
+  // scallop ribs are thin wedges: fill them (stroking their outlines drew hollow double lines)
+  add(near, 'i', sRib, dk ? 'rgba(120,50,80,0.5)' : 'rgba(200,110,95,0.5)');
+  add(mid, 'j', shellSh, dk ? 'rgba(30,8,30,0.3)' : 'rgba(190,130,90,0.28)');
   if (dk) add(far, 'c', gl2, 'rgba(255,190,200,0.12)');
   if (ANIM) ANIM.gulls = (ph ? [[0.62, 0.44], [0.7, 0.42], [0.55, 0.45]] : [[0.56, 0.12], [0.61, 0.09], [0.66, 0.13], [0.78, 0.26]]).map(function (b) { return {x: W * b[0], y: H * b[1]}; });
   else if (!dk) { var bd = ''; (ph ? [[0.62, 0.44], [0.7, 0.42], [0.55, 0.45]] : [[0.56, 0.12], [0.61, 0.09], [0.66, 0.13], [0.78, 0.26]]).forEach(function (b) { bd += b1_bird(W * b[0], H * b[1], 1.1); }); stk(mid, 's', bd, '#8A4A5A', 1.5); }
