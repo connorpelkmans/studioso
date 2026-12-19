@@ -1,9 +1,19 @@
 /* ===== module: 20-scenes.css ===== */
 /* Full-scene themes */
 #sceneArt{position:fixed;z-index:-1;pointer-events:none;overflow:hidden;contain:strict}
-/* a scene runs to the window's right edge: no empty gutter kept for a scroll bar there (Windows, Linux), which showed as a flat strip
-   down the scene's side; a page that does scroll still gets its scroll bar, a thin one */
-html.sc-on{scrollbar-gutter:auto;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ink) 38%,transparent) transparent}
+/* Scene themes where the system's scroll bar takes room (Windows, Linux: html.sb-classic, 20-scenes.js): the native bar is hidden, so
+   no gutter is kept for it (it showed as a flat strip down the scene's side) and the page is the same width on every tab, scrolling
+   or not, so nothing moves when you switch. A thin bar drawn over the scene (#scBar) shows where you are and can be dragged. */
+html.sc-on.sb-classic{scrollbar-width:none}
+html.sc-on.sb-classic::-webkit-scrollbar{display:none}
+#scBar{position:fixed;top:calc(var(--tb,0px) + 3px);bottom:3px;right:1px;width:14px;z-index:390;display:none;touch-action:none}
+html.sc-on.sb-classic #scBar.can{display:block}
+#scBar::before{content:"";position:absolute;inset:0 2px;border-radius:7px;background:color-mix(in srgb,var(--paper) 55%,transparent);opacity:0;transition:opacity .2s}
+#scBar i{position:absolute;right:3px;width:6px;border-radius:6px;background:color-mix(in srgb,var(--ink) 46%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--paper) 55%,transparent);opacity:0;transition:opacity .35s,width .15s,right .15s}
+#scBar.show i,#scBar:hover i,#scBar.drag i{opacity:1}
+#scBar:hover::before,#scBar.drag::before{opacity:1}
+#scBar:hover i,#scBar.drag i{width:9px;right:2.5px;background:color-mix(in srgb,var(--ink) 62%,transparent)}
+@media (prefers-reduced-motion:reduce){#scBar::before,#scBar i{transition:none}}
 #sceneArt .sc-l,#sceneArt .sc-cv,#sceneArt .sc-band{position:absolute;overflow:visible}
 #sceneArt .sc-band{left:0;width:100%}
 #sceneArt .sc-cv{left:0;top:0}
