@@ -6832,6 +6832,9 @@ SCENES.chem = function (W, H, dk, rnd) {
   for (var fr = 0; fr < 2; fr++) for (var g2 = 2; g2 < 17; g2++) cells[fr ? 0 : 2] += rect(px0 + 8 + g2 * cw + 0.6, py0 + 18 + (7.5 + fr) * chh + 0.6, cw - 1.2, chh - 1.2);
   cells[1] += rect(px0 + 8, py0 + 6, pw * 0.42, 5);
   add(mid, 'c', cells[0], C.cells[0]); add(mid, 'd', cells[1], C.cells[1]); add(mid, 'e', cells[2], C.cells[2]);
+  // the chart hung on nothing: a soft drop shadow on the wall and two strips of tape over its top corners
+  add(far, 'f', rrect(px0 + 5, py0 + 8, pw, phh, 4), dk ? 'rgba(0,4,12,0.4)' : 'rgba(40,100,90,0.16)');
+  var tpL = ph ? 12 : 16; add(mid, 'i', poly(rotp([[-tpL, -5], [tpL, -5], [tpL, 5], [-tpL, 5]], px0 + 6, py0 + 2, -38)) + poly(rotp([[-tpL, -5], [tpL, -5], [tpL, 5], [-tpL, 5]], px0 + pw - 6, py0 + 2, 38)), dk ? 'rgba(214,196,150,0.55)' : 'rgba(255,226,170,0.78)');
   var grout = '', ty0 = H * (ph ? 0.6 : 0.6), tsz = ph ? 18 : 24;
   for (var yy = top; yy > ty0; yy -= tsz) { grout += seg(-40, yy, W + 40, yy); for (var xx = ((Math.round((top - yy) / tsz) % 2) ? tsz : 0) - 40; xx < W + 40; xx += tsz * 2) grout += seg(xx, yy, xx, Math.max(ty0, yy - tsz)); }
   grout += seg(-40, ty0, W + 40, ty0);
