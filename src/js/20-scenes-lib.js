@@ -8401,7 +8401,7 @@ SCENES.geology = function (W, H, dk, rnd) {
     add(near, 'A', b2_ellA(g, gy2, gr * 1.2, gr * 0.18), dk ? 'rgba(10,4,20,0.4)' : 'rgba(40,20,60,0.25)');
     add(near, 'B', GP.rock, dk ? '#8A7A70' : '#B4A494'); add(near, 'C', GP.shade, dk ? 'rgba(30,18,30,0.4)' : 'rgba(70,50,50,0.3)'); add(near, 'D', GP.hi, 'rgba(255,255,255,0.25)'); add(near, 'E', GP.seam, dk ? '#D6B4FF' : '#B98AF0');
     var Lx = W * (ph ? 0.14 : 0.08), Ly = yF(Lx) - 2, LP = n5_lantern(Lx, Ly, ph ? 0.9 : 1.2);
-    add(near, 'F', LP.glass, dk ? 'rgba(255,214,140,0.55)' : 'rgba(255,226,160,0.85)'); add(near, 'G', LP.frame, '#4E3E50'); add(near, 'H', LP.flame, '#FFF2C6');
+    add(near, 'F', LP.glass, dk ? '#FFCB78' : 'rgba(255,226,160,0.85)'); add(near, 'G', LP.frame, dk ? '#1C1222' : '#4E3E50'); add(near, 'H', LP.flame, '#FFF2C6');
   }
   return {sky: sky, far: far, refl: refl, mid: mid, near: near};
 };
@@ -21227,10 +21227,11 @@ ENGINES.geology = function (A, v, dk) {
         if (k < 0.25) { cb.fillStyle = dk ? 'rgba(180,210,255,0.8)' : 'rgba(255,255,255,0.9)'; for (j = -1; j <= 1; j += 2) { cb.beginPath(); cb.arc(r.x + j * k * 30, r.y - Math.sin(k / 0.25 * Math.PI) * 10, 1.4, 0, 7); cb.fill(); } } });
       var L = A.lantern, ls = ph ? 0.9 : 1.2; cb.save(); cb.translate(L[0], L[1]); cb.scale(ls, ls);
       if (!dk) m5_dot(cb, warmG, 0, -16, 70, 0.75 + 0.1 * flick(tt, 2));
-      if (dk) m5_dot(cb, warmG, 0, -16, 46, 0.45 + 0.1 * flick(tt, 2));
-      cb.fillStyle = dk ? 'rgba(255,214,140,0.55)' : 'rgba(255,226,160,0.85)'; cb.fill(LPp.glass);
+      // at night the lantern is the brightest warm light in the cave: a wider additive glow, a pool of light on the floor, solid lit glass
+      if (dk) { cb.save(); cb.globalCompositeOperation = 'lighter'; m5_dot(cb, warmG, 0, -16, 78, 0.6 + 0.12 * flick(tt, 2)); cb.restore(); cb.save(); cb.translate(0, 2); cb.scale(1, 0.16); m5_dot(cb, warmG, 0, 0, 46, 0.75 + 0.1 * flick(tt, 2)); cb.restore(); }
+      cb.fillStyle = dk ? '#FFCB78' : 'rgba(255,226,160,0.85)'; cb.fill(LPp.glass);
       cb.save(); cb.translate(0, -15); cb.scale(1, 0.85 + 0.25 * flick(tt, 1)); cb.translate(0, 15); cb.fillStyle = '#FFF2C6'; cb.fill(LPp.flame); cb.restore();
-      cb.fillStyle = '#4E3E50'; cb.fill(LPp.frame); cb.restore();
+      cb.fillStyle = dk ? '#1C1222' : '#4E3E50'; cb.fill(LPp.frame); if (dk) { cb.strokeStyle = 'rgba(255,196,120,0.4)'; cb.lineWidth = 0.8; cb.stroke(LPp.frame); } cb.restore();
       geode(cb, t);
       rays.forEach(function (r) { var a = Math.min(1, (t - r.t0) * 3) * Math.max(0, 1 - (t - r.t0) / r.life), s = (5 + Math.sin(t * 5 + r.ph) * 2) * (r.s || 1); cb.save(); cb.translate(r.x, r.y); cb.rotate(t + r.ph); cb.globalAlpha = a; cb.fillStyle = CC[r.c][1]; cb.beginPath(); cb.moveTo(0, -s); cb.lineTo(s * 0.2, -s * 0.2); cb.lineTo(s, 0); cb.lineTo(s * 0.2, s * 0.2); cb.lineTo(0, s); cb.lineTo(-s * 0.2, s * 0.2); cb.lineTo(-s, 0); cb.lineTo(-s * 0.2, -s * 0.2); cb.fill(); cb.restore(); });
       var B = A.bat; n5_bat(ca, B[0], B[1] - 2, ph ? 1 : 1.3, tt, dk || !!mom, mom ? Math.abs(Math.sin(tt * 10)) * Math.max(0, 1 - (t - mom.t0) / 3) : 0);
