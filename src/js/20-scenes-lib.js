@@ -9662,6 +9662,10 @@ function cf_tongue(x0, y, w, h, sw) { var P = [[x0 - w, y]]; cf_bez([x0 - w, y],
 function cf_stick(A, C, B, s) { var t1 = 0.8, q1 = b2_qpt(A, C, B, t1), c1 = [lerp(A[0], C[0], t1), lerp(A[1], C[1], t1)], c2 = [lerp(C[0], B[0], t1), lerp(C[1], B[1], t1)];
   var nb = b2_qpt(A, C, B, 0.46), tg = [B[0] - A[0], B[1] - A[1]], tl = Math.hypot(tg[0], tg[1]) || 1, nn = [tg[1] / tl, -tg[0] / tl], ne = [nb[0] + nn[0] * 9 * s + tg[0] / tl * 4 * s, nb[1] + nn[1] * 9 * s + tg[1] / tl * 4 * s];
   return {bark: b2_limb(A, c1, q1, 4.4 * s, 2.7 * s, 14), peel: b2_limb(q1, c2, B, 2.75 * s, 2.1 * s, 6), nub: b2_limb(nb, [(nb[0] + ne[0]) / 2, (nb[1] + ne[1]) / 2], ne, 2.3 * s, 1.1 * s, 4)}; }
+// a big shoreline pine: the same four tiers as n3_pine, but the top tier narrows to a point (n3_pine's top is cut almost flat,
+// which shows on the tall trees at the edges)
+function cf_pine(x, y, h, w) { w = w || h * 0.36; var p = [[x - w, y + 1]], k, a, b, ww, w2; for (k = 0; k < 4; k++) { a = k / 4; b = (k + 1) / 4; ww = w * (1 - a * 0.78); w2 = w * (1 - b * 0.78) * (k === 3 ? 0.35 : 1); p.push([x - ww * 0.55, y - h * (a + 0.12)]); p.push([x - w2 * 1.05, y - h * (b - 0.02) - (k === 3 ? h * 0.02 : 0)]); }
+  p.push([x, y - h * 1.08]); for (k = 3; k >= 0; k--) { a = k / 4; b = (k + 1) / 4; ww = w * (1 - a * 0.78); w2 = w * (1 - b * 0.78) * (k === 3 ? 0.35 : 1); p.push([x + w2 * 1.05, y - h * (b - 0.02) - (k === 3 ? h * 0.02 : 0)]); p.push([x + ww * 0.55, y - h * (a + 0.12)]); } p.push([x + w, y + 1]); return n3_P(p); }
 function cf_mallow(A, C, B, s, ex, ey) { var ang = Math.atan2(B[1] - A[1], B[0] - A[0]), co = Math.cos(ang), si = Math.sin(ang), k = 1.35, mx = -3 * s, mw = 15 * s, mh = 12 * s, rr = 4 * s, P = [], i, x = ex === undefined ? B[0] : ex, y = ey === undefined ? B[1] : ey;
   function T(px, py) { return [x + (px * co - py * si) * k, y + (px * si + py * co) * k]; }
   [[mx + mw - rr, -mh / 2 + rr, -Math.PI / 2], [mx + mw - rr, mh / 2 - rr, 0], [mx + rr, mh / 2 - rr, Math.PI / 2], [mx + rr, -mh / 2 + rr, Math.PI]].forEach(function (c) { for (i = 0; i <= 4; i++) { var a = c[2] + i / 4 * Math.PI / 2; P.push(T(c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr)); } });
@@ -9704,7 +9708,7 @@ SCENES.campfire = function (W, H, dk, rnd) {
   add(refl, 'd', stars, 'rgba(255,248,230,0.85)');
   // side pines (midground, both sides) and rocks on the near shore
   var sp = '', sp2 = '';
-  [[0.02, 1.0], [0.07, 0.8], [0.12, 0.65], [0.9, 0.75], [0.95, 0.95], [0.99, 1.1]].forEach(function (q, j) { if (ph && j % 2) return; var xx = W * q[0], hh = H * 0.3 * q[1] * (ph ? 0.8 : 1); var pn2 = n3_pine(xx, shore + 6, hh, hh * 0.3); if (j % 2) sp += pn2; else sp2 += pn2; });
+  [[0.02, 1.0], [0.07, 0.8], [0.12, 0.65], [0.9, 0.75], [0.95, 0.95], [0.99, 1.1]].forEach(function (q, j) { if (ph && j % 2) return; var xx = W * q[0], hh = H * 0.3 * q[1] * (ph ? 0.8 : 1); var pn2 = cf_pine(xx, shore + 6, hh, hh * 0.3); if (j % 2) sp += pn2; else sp2 += pn2; });
   add(mid, 'd', sp, dk ? '#0F1626' : '#3C6A54'); add(mid, 'e', sp2, dk ? '#121A2C' : '#467860');
   // the near shore
   var ground = n3_fn(-40, W + 40, 10, function (x) { return shore + Math.sin(x / 90 + 1) * 4 + Math.sin(x / 31) * 1.5; });
@@ -9757,7 +9761,8 @@ SCENES.campfire = function (W, H, dk, rnd) {
     [0.78, 0.55, 0.32].forEach(function (rr) { var q = c.cap(c.r * rr); q.push(q[0]); lgLines.push(q); });
     var cc = c.P(c.e * c.L / 2, 0, 0), ce = c.P(c.e * c.L / 2, 0.9, c.r * 0.86), cm = c.P(c.e * c.L / 2, 0.75, c.r * 0.45); lgLines.push([cc, cm, ce]); });
   // the marshmallow stick: planted in the ground left of the log, its tip over the fire
-  var stA = [fx - 175 * fs, fyy + 5 * fs], stB = [fx - 40 * fs, fyy - 96 * fs], stCtl = [(stA[0] + stB[0]) / 2 - 2 * fs, (stA[1] + stB[1]) / 2 - 6 * fs];
+  // (the tip holds the marshmallow just above the flame tips; it used to dangle high above the fire, out of the heat)
+  var stA = [fx - 175 * fs, fyy + 5 * fs], stB = [fx - 30 * fs, fyy - 63 * fs], stCtl = [(stA[0] + stB[0]) / 2 - 2 * fs, (stA[1] + stB[1]) / 2 - 6 * fs];
   var stPts = []; for (k = 0; k <= 16; k++) stPts.push(b2_qpt(stA, stCtl, stB, k / 16));
   function nearStick(p) { for (var j = 0; j < stPts.length; j++) if (Math.hypot(p[0] - stPts[j][0], p[1] - stPts[j][1]) < 6 * fs) return true; return false; }
   var bark = ''; lgLines.forEach(function (q) { var run = []; q.forEach(function (pp) { if (nearStick(pp)) { if (run.length > 1) bark += pline(run); run = []; } else run.push(pp); }); if (run.length > 1) bark += pline(run); });
