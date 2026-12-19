@@ -8819,6 +8819,9 @@ body.wide .course-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 #grpDetail .grp-pane > :empty{display:none}
 #grpDetail .grp-sec{margin:0;padding:14px 16px 16px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 2px 8px rgba(14,42,86,.06)}
 #grpDetail .grp-sec > h3.fsec{margin-top:0}
+/* The call card and its notes sit in the Chat tab: same gap, corners and shadow as the other modules */
+#grpDetail .grp-pane > .vcall-sec{margin:0;gap:16px}
+#grpDetail .grp-pane > .vcall-sec > .vcall-card{border-radius:18px;box-shadow:0 2px 8px rgba(14,42,86,.06)}
 #grpDetail .grp-sec > h3.fsec > svg:first-child{box-sizing:border-box;width:30px;height:30px;padding:6px;border-radius:50%;background:color-mix(in srgb,var(--c) 15%,var(--surface));color:var(--c);flex:none}
 #grpDetail .grp-none{border:0;background:color-mix(in srgb,var(--c) 6%,var(--surface));border-radius:12px}
 #grpDetail .score-bar i,#grpDetail .grp-lb .bar i{background:var(--c)}
