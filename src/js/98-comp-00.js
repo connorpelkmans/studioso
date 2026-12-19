@@ -412,7 +412,7 @@ var COMP_KIT = (() => {
         eyes: {lx: 51.5, rx: 68.5, y: 68, r: 4.6, style: "dot", color: "#2B1A10"},
         mouth: {x: 60, y: 76.5, w: 3, color: "#2B1A10"},
         cheeks: {lx: 45.5, rx: 74.5, y: 75, w: 4.2, h: 2.6, color: "#FF8F8F"},
-        anchors: {top: [60, 44.5, 0.9, 0], neck: [60, 88.5, 0.8, 0, 44, 92], chest: [70, 92.5, 0.61], back: [60, 62, 0.9], hands: [60, 92, 0.85]},
+        anchors: {top: [60, 44.5, 0.9, 0], neck: [60, 88.5, 0.8, 0, 60, 92], chest: [70, 92.5, 0.61], back: [60, 62, 0.9], hands: [60, 92, 0.85]},
         lines: {
           tap: ["Bonjour! Hi hi!", "You're on a roll! Literally!", "Steady and golden, that's you!", "Layer by layer, you've got this!", "A warm and buttery hello!", "Rise and shine, just like dough!", "All those crumbs of progress add up!"],
           pet: ["Hehe, crumbs everywhere! So happy!", "Oh la la, merci beaucoup!"],
