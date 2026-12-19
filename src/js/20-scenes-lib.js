@@ -5570,10 +5570,10 @@ SCENES.compsci = function (W, H, dk, rnd) {
   var dots = ''; for (var gy = 14; gy < H; gy += 26) for (var gx = 14 + (Math.round(gy / 26) % 2) * 13; gx < W; gx += 26) dots += rect(gx - 0.8, gy - 0.8, 1.6, 1.6); add(refl, 'b', dots, C.dot);
   stk(refl, 's', traceD, C.trace, 3.2); stk(refl, 't', silk, C.silk, 1.3); add(mid, 'g', rimD, C.side); add(mid, 'h', waterD, C.water); stk(mid, 's', ripD, 'rgba(255,255,255,0.75)', 1.4);
   add(mid, 'a', shadow, C.shadow); add(mid, 'b', viaD, C.via); add(mid, 'c', viaR, dk ? '#0A1A22' : '#F6FBF8');
-  add(mid, 'd', pins, C.metal); add(mid, 'e', smd, dk ? '#2F3E46' : '#5E6E76'); add(mid, 'f', smdEnd, C.metal);
+  add(mid, 'd', pins, dk ? C.metal : '#B3B8CE'); add(mid, 'e', smd, dk ? '#2F3E46' : '#5E6E76'); add(mid, 'f', smdEnd, C.metal);
   add(near, 'a', sideD, C.side); add(near, 'b', topD, C.top); add(near, 'c', metalD, C.metal); add(near, 'd', sleeveD, C.sleeve); add(near, 'e', accD, C.accent); add(near, 'f', dieD + duckD, C.die); add(near, 'g', ledD, C.led); add(near, 'h', hiD, C.hi);
   stk(near, 't', marks + faceE, C.mark, 1.8);
-  var gl = ph ? [['{}', 0.2, 0.22, 44], ['</>', 0.5, 0.53, 40], ['/', 0.86, 0.06, 26], ['>', 0.1, 0.48, 30]] : [['{}', 0.14, 0.58, 58], ['</>', 0.6, 0.16, 50], ['<', 0.95, 0.88, 40], ['/', 0.36, 0.86, 34], ['{}', 0.94, 0.42, 38], ['>', 0.42, 0.08, 30]];
+  var gl = ph ? [['{}', 0.2, 0.22, 44], ['</>', 0.5, 0.53, 40], ['/', 0.86, 0.06, 26], ['>', 0.1, 0.48, 30]] : [['{}', 0.14, 0.58, 58], ['</>', 0.6, 0.16, 50], ['<', 0.95, 0.88, 40], ['/', 0.36, 0.86, 34], ['{}', 0.955, 0.525, 38], ['>', 0.42, 0.08, 30]];
   var G1 = '', G2 = '';
   gl.forEach(function (g, i) { var x = W * g[1], y = H * g[2], s = g[3] * Z; if (ANIM) { (ANIM.glyphs = ANIM.glyphs || []).push({ch: g[0], x: x, y: y, s: s, cur: i === 1}); return; } G1 += m2_glyph(g[0], x, y, s); G2 += m2_glyph(g[0], x + 10, y + 16, s); if (i === 1) G1 += rect(x + s * 0.72, y - s * 0.32, s * 0.12, s * 0.64); });
   if (!ANIM) { stk(mid, 't', G2, C.gsh, 5); stk(near, 's', G1, C.glyph, 4.5); }
