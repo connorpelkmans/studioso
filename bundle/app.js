@@ -87321,8 +87321,8 @@ const CALLS = (() => {
     const c = (consents || []).find(x => x.user_id === uid);
     return !c ? "ask" : c.included ? "in" : "out";
   }
-  // When to cut your voice into the next part for transcribing: after 12 s at a pause of 0.7 s, or at 30 s whatever
-  const cutNow = (elapsedMs, quietMs) => elapsedMs >= 30000 || (elapsedMs >= 12000 && quietMs >= 700);
+  // When to cut your voice into the next part for transcribing: after 4 s at a pause of 0.6 s, or at 15 s whatever (so captions and Tasks Heard follow soon after)
+  const cutNow = (elapsedMs, quietMs) => elapsedMs >= 15000 || (elapsedMs >= 4000 && quietMs >= 600);
   // A part worth sending: someone spoke in it (some loud moments), not just room noise
   const voiced = (loudMs, partMs) => loudMs >= 400 && partMs >= 500;
   // Focus Together: "focus" while you're in Study Together in this group, "break" during its short break, else "none"
@@ -87348,7 +87348,11 @@ const CALLS = (() => {
     return call.notes_by && ids.includes(call.notes_by) ? call.notes_by : ids[0];
   }
   // Time to make the list again: 2 new lines and a minute since the last one, or a last line on its own after two minutes
-  const liveDue = (newLines, sinceMs, everyMs) => { const e = everyMs || 60000; return (newLines >= 2 && sinceMs >= e) || (newLines >= 1 && sinceMs >= 2 * e); };
+  // Tasks Heard checks again: soon after a line that sounds like a task ("I'll...", "can you...", "we need to..."), else about once a
+  // minute while people talk (each check reads the whole call so far, so not after every line)
+  const liveDue = (newLines, sinceMs, everyMs, cue) => { const e = everyMs || 60000; return (cue && newLines >= 1 && sinceMs >= e / 3) || (newLines >= 2 && sinceMs >= e) || (newLines >= 1 && sinceMs >= 2 * e); };
+  const TASK_CUE = /\b(i(?:'|’)?ll|i will|i can|i could|i(?:'|’)?m (?:going to|gonna)|let me|can you|could you|will you|would you|we (?:need|have|should|must|gotta)|needs? to|has to|have to|by (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|next week)|due)\b/i;
+  const taskCue = text => TASK_CUE.test(String(text || ""));
   // The tasks heard so far in a project call, for the panel: the ones still to decide first, set-aside ones left out
   function heard(recap, members){
     return taskRows(recap, members).filter(t => !t.dismissed && t.key).sort((a, b) => (a.linked ? 1 : 0) - (b.linked ? 1 : 0) || a.atMs - b.atMs);
@@ -87525,6 +87529,8 @@ const CALLS = (() => {
      staying on the same pitch. Speech spreads over many harmonics and moves, so it never looks like that for a whole second.
      howl() takes the mic's spectrum (an AnalyserNode's getFloatFrequencyData: dB per bin, 0 to half the sample rate) a few times a
      second and says true once it has looked like a howl for 'reads' looks in a row. */
+  // the language a part is in, for the speech-to-text: the device's (two letters), English when it isn't one
+  const langOf = l => { const m = /^([a-z]{2})(?:[-_]|$)/i.exec(String(l || "")); return m ? m[1].toLowerCase() : "en"; };
   const HOWL = {reads: 4, share: 0.8, loud: -45, lo: 200, hi: 8000, drift: 2};
   function howl(opts){
     const o = Object.assign({}, HOWL, opts);
@@ -87539,7 +87545,7 @@ const CALLS = (() => {
       return run >= o.reads;
     };
   }
-  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting, driver, liveDue, heard, pickList, quizPool, quizBuild, quizMissed, QUIET, voice, gate, quietGate, HOWL, howl};
+  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting, driver, liveDue, heard, pickList, quizPool, quizBuild, quizMissed, QUIET, voice, gate, quietGate, HOWL, howl, langOf, taskCue};
 })();
 /*CALLS-END*/
 
@@ -87878,7 +87884,7 @@ const CALLS = (() => {
     const m = C.cur; if (!m || m.id !== call.id || !m.notesOn) return;
     const at = Math.max(0, startedAt - ts(call.started_at));
     try {
-      const j = await wk("transcribe", call.id, blob, `&at=${at}&ms=${Math.round(ms)}`);
+      const j = await wk("transcribe", call.id, blob, `&at=${at}&ms=${Math.round(ms)}&lang=${CALLS.langOf(navigator.language || document.documentElement.lang)}`);
       if (j && j.text) { const cap = {uid: myId(), name: myFirst(), text: j.text, at}; addCap(cap); send("cap", cap); }
     } catch(e) { if (e.code === "not_included" || e.code === "notes_off") applyNotes(); }
   }
@@ -87891,6 +87897,7 @@ const CALLS = (() => {
     C.caps.push({uid, name: uid === myId() ? String(c.name || "").slice(0, 40) : nameOf(C.cur.gid, uid), text: c.text.slice(0, 400), at: Number(c.at) || 0, t: Date.now()});
     C.caps = C.caps.slice(-6);
     C.newLines = (C.newLines || 0) + 1;
+    if (CALLS.taskCue(c.text)) { C.liveCue = true; liveTick(); }
     paintCaps();
   }
   // Notes recording follows: notes on, you said Include Me, you're not muted (a muted mic is silent, so nothing is sent anyway)
@@ -88132,15 +88139,17 @@ const CALLS = (() => {
         if (el.classList.contains("vcall-who") && m) C.pick[m.id + "|" + el.dataset.key] = el.value;
         if (el.classList.contains("vcall-list-pick")) { C.listPick[gid] = el.value; ls("sb:calllist:" + gid, el.value); } });
       sec.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.classList.contains("vcall-ask-in")) { e.preventDefault(); askCalls(sec.dataset.gid, e.target.value); } }); }
-    const room = $("#roomSec"), err = head.nextElementSibling && head.nextElementSibling.classList.contains("grp-err") ? head.nextElementSibling : null;
-    const after = room || err || head;
-    if (after.nextElementSibling !== sec) after.insertAdjacentElement("afterend", sec);
+    // the call lives in the group's Chat tab, at its top (no Chat tab, no call card: the bar below still shows a call you're in)
+    const pane = $("#grpPane-chat");
+    if (!pane) { sec.remove(); return null; }
+    if (pane.firstElementChild !== sec) pane.insertAdjacentElement("afterbegin", sec);
     return sec;
   }
   function draw(){
+    const gid = C.pageGid;
+    const sec = gid ? ensureSection(gid) : null;
     updateBar();
-    const gid = C.pageGid; if (!gid) return;
-    const sec = ensureSection(gid); if (!sec) return;
+    if (!sec) return;
     const html = sectionHtml(gid);
     if (sec._sig === html) return;
     // a person's ⋯ menu that's open stays open when the card is drawn again (someone mutes, joins or leaves)
@@ -88244,16 +88253,24 @@ const CALLS = (() => {
   async function liveCheck(force){
     const m = C.cur; if (!m || C.liveBusy) return;
     const call = C.calls[m.gid]; if (!call || !call.notes_on) return;
-    C.liveBusy = true; C.liveAt = Date.now(); C.newLines = 0; draw();
-    try { await wk("recap", m.id, {}, force ? "" : "&live=1"); const fresh = await api.recap(m.id); if (fresh) { C.recaps[m.gid] = [fresh].concat((C.recaps[m.gid] || []).filter(x => x.call_id !== m.id)); nudge(); } }
-    catch(e) { if (force && e.code !== "empty") toast(e.message); else if (force) toast("Nobody's words are in the notes yet."); }
+    C.liveBusy = true; C.liveAt = Date.now(); C.newLines = 0; C.liveCue = false; draw();
+    // Check Now always says what it found (the list itself may not change)
+    const keysOf = () => { const r = (C.recaps[m.gid] || []).find(x => x.call_id === m.id); return new Set(CALLS.heard(r && r.recap, members(m.gid)).map(t => t.key)); };
+    const before = force ? keysOf() : null;
+    try {
+      await wk("recap", m.id, {}, force ? "" : "&live=1"); const fresh = await api.recap(m.id);
+      if (fresh) { C.recaps[m.gid] = [fresh].concat((C.recaps[m.gid] || []).filter(x => x.call_id !== m.id)); nudge(); }
+      if (force) { const n = [...keysOf()].filter(k => !before.has(k)).length;
+        toast(n ? `Found ${n} new task${n === 1 ? "" : "s"}.` : "No new tasks yet. Words reach the notes a few seconds after they're said."); }
+    }
+    catch(e) { if (force && e.code !== "empty") toast(e.message); else if (force) toast("Nobody's words are in the notes yet. They arrive a few seconds after someone talks."); }
     C.liveBusy = false; draw();
   }
   function liveTick(){
     const m = C.cur; if (!m || !isProject(m.gid)) return;
     const call = C.calls[m.gid]; if (!call || !call.notes_on || CALLS.driver(call, C.people[call.id]) !== myId()) return;
     if (C.lists[m.gid] === undefined) loadLists(m.gid);
-    if (CALLS.liveDue(C.newLines || 0, Date.now() - (C.liveAt || 0), window.__SB_TEST && window.__sbCallLiveMs)) liveCheck(false);
+    if (CALLS.liveDue(C.newLines || 0, Date.now() - (C.liveAt || 0), window.__SB_TEST && window.__sbCallLiveMs, C.liveCue)) liveCheck(false);
   }
   async function loadLists(gid){
     C.lists[gid] = C.lists[gid] || [];
@@ -88411,7 +88428,10 @@ const CALLS = (() => {
         return `<label class="vcall-qitem"><input type="radio" name="item" value="${esc(it.id)}" ${i ? "" : "checked"}><span><b>${esc(it.title || (it.kind === "deck" ? "Deck" : "Quiz"))}</b><span class="mini">${it.kind === "deck" ? "Deck" : "Quiz"} · ${n} question${n === 1 ? "" : "s"}</span></span></label>`; }).join("")}</div>
       <label class="vcall-qn">Questions <select name="n"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option></select></label>`
       : `<p style="margin:0">Share a deck or a quiz with the group first. Then everyone in the call can answer its questions together.</p>`;
-    openSheet(`<form class="sheet">${head("Quiz Together")}<div class="sheet-body">${body}</div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">${items.length ? "Cancel" : "Got It"}</button>${items.length ? `<button type="button" class="btn primary" data-submit id="vcallQuizGo">Start Quiz</button>` : ""}</div></form>`, fd => {
+    // sharing one from here: the group's own Share a Quiz and Share a Deck (the call stays on); then Quiz Together again
+    const share = items.length ? `<button type="button" class="link-btn" data-act="grp-share-quiz" data-id="${esc(gid)}">Share a Quiz</button>`
+      : `<button type="button" class="btn" data-act="grp-share-deck" data-id="${esc(gid)}">Share a Deck</button><button type="button" class="btn primary" data-act="grp-share-quiz" data-id="${esc(gid)}">Share a Quiz</button>`;
+    openSheet(`<form class="sheet">${head("Quiz Together")}<div class="sheet-body">${body}</div><div class="sheet-foot">${items.length ? share : ""}<span class="spacer"></span>${items.length ? `<button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit id="vcallQuizGo">Start Quiz</button>` : share}</div></form>`, fd => {
       const it = items.find(x => x.id === fd.get("item")); if (!it) { toast("Pick a deck or a quiz."); return false; }
       startQuiz(gid, it, Number(fd.get("n")) || 10);
       return true;
@@ -88514,9 +88534,10 @@ const CALLS = (() => {
     box.innerHTML = list.length ? list.map(c => `<p><b>${esc(c.uid === myId() ? "You" : c.name || "Someone")}</b> ${esc(c.text)}</p>`).join("") : `<p class="mini">Captions show here as people talk.</p>`;
   }
 
-  /* The bar that follows you to other tabs while you're in a call */
+  /* The bar that follows you to other tabs while you're in a call (and to the group's other tabs: the call card is in Chat) */
+  document.addEventListener("click", e => { if (C.cur && e.target.closest && e.target.closest('[data-act="grp-tab"]')) setTimeout(updateBar, 0); });
   function updateBar(){
-    const m = C.cur, show = !!m && !(ui.tab === "groups" && ui.grp === m.gid && $("#callSec"));
+    const sec = $("#callSec"), m = C.cur, show = !!m && !(ui.tab === "groups" && ui.grp === m.gid && sec && sec.dataset.gid === m.gid && !sec.closest("[hidden]"));
     let bar = $("#callBar");
     if (!show) { if (bar) bar.remove(); return; }
     if (!bar) { bar = document.createElement("div"); bar.id = "callBar"; bar.className = "vcall-bar"; bar.setAttribute("role", "region"); bar.setAttribute("aria-label", "Group call"); document.body.appendChild(bar); }

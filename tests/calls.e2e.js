@@ -400,7 +400,7 @@ function fake(o){
     const body = rq.postDataBuffer();
     const req = new Request(rq.url(), {method: rq.method(), headers: {Authorization: hdr.authorization || "", "Content-Type": hdr["content-type"] || "application/json"}, body: rq.method() === "POST" && body ? body : undefined});
     workerCalls.push([who, new URL(rq.url()).pathname + (new URL(rq.url()).searchParams.get("op") ? "?op=" + new URL(rq.url()).searchParams.get("op") : "")]);
-    // (in the project call the Worker's clock runs fast, so it makes the live list again without waiting its 45 seconds)
+    // (in the project call the Worker's clock runs fast, so it makes the live list again without waiting its 20 seconds)
     const deps = {now: () => Date.now() + (PROJECT ? 50000 * (++skew) : 0), user: async t => /^tok-[0-9a-f-]{36}$/.test(t) ? {id: t.slice(4)} : null, fetch: wfetch, record: () => {},
       whisper: async () => { const l = (PROJECT ? PLINES : LINES)[who] || [], t = l[said[who]++] || ""; return {text: t, transcription_info: {duration: 3}, segments: t ? [{start: 0, end: 3, text: t}] : []}; },
       claude: {create: async r => ({content: [{type: "text", text: /past voice calls/.test(r.system || "") ? JSON.stringify({found: true, answer: "Connor is writing the methods section, due Wednesday. Maya has the results graphs.",
@@ -424,9 +424,12 @@ function fake(o){
     await page.goto(base); await page.waitForFunction(() => window.SBCALLS && window.SBGROUPS && SBGROUPS.share);
     await page.waitForTimeout(600); await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
     await act(page, "grp-page"); await page.waitForSelector('[data-act="grp-open"][data-id="f1f1f1f1-0000-4000-8000-0000000000f1"]'); await page.click('[data-act="grp-open"][data-id="f1f1f1f1-0000-4000-8000-0000000000f1"]');
+    await toChat(page);
     await page.waitForSelector(OFF ? "#callSec" : "#callSec .vcall-card", {state: "attached"});
     pages[me] = page; return page;
   };
+  // the call card is in the group's Chat tab
+  const toChat = async page => { await page.waitForSelector('#grpDetail [data-act="grp-tab"][data-t="chat"]'); await page.click('#grpDetail [data-act="grp-tab"][data-t="chat"]'); };
   const act = (page, a, id) => page.evaluate(([a, id]) => { const b = document.createElement("button"); b.dataset.act = a; if (id) b.dataset.id = id; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, [a, id || ""]);
   const st = page => page.evaluate(() => window.SBCALLS.state());
   const until = async (page, fn, arg, ms) => page.waitForFunction(fn, arg, {timeout: ms || 15000, polling: 100});
@@ -440,7 +443,7 @@ function fake(o){
     A = await boot("aaaaaaaa-0000-4000-8000-00000000c001", {width: 1180, height: 900});
     B = await boot("bbbbbbbb-0000-4000-8000-00000000c002", {width: 1180, height: 900});
     ok(/Start a Call/.test(await A.locator("#callSec").innerText()), "a group with no call offers Start a Call");
-    ok(await A.evaluate(() => { const s = document.getElementById("callSec"), h = document.getElementById("grpHead"); return !!s && !!h && !!(h.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING); }), "the call card sits under the group's header (after Study Together)");
+    ok(await A.evaluate(() => { const s = document.getElementById("callSec"), p = document.getElementById("grpPane-chat"); return !!s && !!p && p.firstElementChild === s && !s.closest("[hidden]"); }), "the call card sits at the top of the group's Chat tab");
     await shot(A, "01-idle", "#callSec");
 
     /* Connor starts a call; Maya sees it and joins */
@@ -469,6 +472,15 @@ function fake(o){
     await until(A, () => document.querySelectorAll("#callSec .vcall-people.big .vcall-person").length === 2);
     await until(A, () => !!document.querySelector('#callSec .vcall-person.is-talking'));
     await shot(A, "03-in-call", "#callSec");
+    {
+      const other = await A.evaluate(() => { const b = [...document.querySelectorAll('#grpDetail [data-act="grp-tab"]')].find(x => x.dataset.t !== "chat"); return b ? b.dataset.t : ""; });
+      await A.click(`#grpDetail [data-act="grp-tab"][data-t="${other}"]`);
+      await until(A, () => !!document.getElementById("callBar"));
+      ok(await A.evaluate(() => !!document.getElementById("callSec").closest("[hidden]")), `on the group's ${other} tab there's no call card, only the call bar (the card is in Chat)`);
+      await toChat(A);
+      await until(A, () => !document.getElementById("callBar"));
+      ok(true, "... and back in Chat the card is there and the bar goes");
+    }
 
     /* Mute */
     await B.click('#callSec [data-act="call-mute"]');
@@ -611,6 +623,14 @@ function fake(o){
     await A.waitForSelector("dialog[open] #vcallQuizGo");
     ok(/Cell Bio/.test(await A.locator("dialog[open]").innerText()) && /3 questions/.test(await A.locator("dialog[open]").innerText()), "Quiz lists the decks shared with the group, with how many questions each can ask");
     await shot(A, "18-quiz-pick", "dialog[open] .sheet");
+    // sharing another quiz from here opens the group's own Share a Quiz
+    await A.click('dialog[open] [data-act="grp-share-quiz"]');
+    // (Connor has no quizzes of his own here, so it tells him how to make one; with one, the group's Share a Quiz sheet opens)
+    await until(A, () => (/Share a Quiz/.test((document.querySelector("dialog[open] .sheet") || {}).innerText || "") && !document.querySelector("dialog[open] #vcallQuizGo")) || /You have no quizzes yet/.test((document.querySelector("#toast") || {}).innerText || ""));
+    ok(true, "Quiz Together has Share a Quiz, which goes to the group's Share a Quiz");
+    await A.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+    await A.click('#callSec [data-act="call-quiz"]');
+    await A.waitForSelector("dialog[open] #vcallQuizGo");
     await A.click("#vcallQuizGo");
     for (const p of [A, B, J]) await until(p, () => !!document.querySelector('#vcallQuiz[data-phase="ask"] .vcall-qopt'), null, 15000);
     ok(true, "the quiz shows up for everyone in the call, the phone too");
@@ -742,7 +762,7 @@ function fake(o){
     const nTasks0 = DB.group_tasks.length;
     for (const p of [A, B]) {
       await p.evaluate(() => { window.__sbCallLiveMs = 2500; });
-      await act(p, "grp-page"); await p.waitForSelector('[data-act="grp-open"][data-id="f2f2f2f2-0000-4000-8000-0000000000f2"]'); await p.click('[data-act="grp-open"][data-id="f2f2f2f2-0000-4000-8000-0000000000f2"]');
+      await act(p, "grp-page"); await p.waitForSelector('[data-act="grp-open"][data-id="f2f2f2f2-0000-4000-8000-0000000000f2"]'); await p.click('[data-act="grp-open"][data-id="f2f2f2f2-0000-4000-8000-0000000000f2"]'); await toChat(p);
       await p.waitForSelector('#callSec [data-act="call-start"]');
     }
     await A.click('#callSec [data-act="call-start"]');
@@ -762,6 +782,11 @@ function fake(o){
     ok(recapsBy("aaaaaaaa-0000-4000-8000-00000000c001") >= 1 && recapsBy("bbbbbbbb-0000-4000-8000-00000000c002") === 0, "only one person's app (whoever turned on notes) asks for the list; the others are nudged");
     await until(B, () => document.querySelectorAll("#vcallHeard .vcall-heard-i").length === 3, null, 15000);
     ok(true, "Maya sees the same Tasks Heard");
+    await until(A, () => !!document.querySelector('#vcallHeard [data-act="call-heard-check"]'), null, 15000);
+    await A.click('#vcallHeard [data-act="call-heard-check"]');
+    await until(A, () => /No new tasks yet|Found \d+ new task/.test((document.querySelector("#toast") || {}).innerText || ""), null, 15000);
+    ok(true, "Check Now always says what it found, even when nothing is new");
+    ok(await A.locator("#vcallHeard .vcall-heard-i").count() === 3, "... and the tasks already heard stay in the list");
     const heardTxt = await A.locator("#vcallHeard").innerText();
     ok(/Book the printer/.test(heardTxt) && /Nobody was named/.test(heardTxt), "a task nobody took says so");
     const keyOf = t => DB.call_recaps.find(r => r.call_id === pCall).recap.actionItems.find(i => i.title === t).key;

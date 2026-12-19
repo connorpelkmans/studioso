@@ -24,7 +24,7 @@ const MAX_SDP = 200 * 1024;
 const MAX_PULL = 24;
 // a part of someone's voice: at least half a second, at most 2 minutes
 const PART_MIN_MS = 500, PART_MAX_MS = 120000;
-const RECAP_MAX_TOKENS = 4000, CATCHUP_MAX_TOKENS = 400, LIVE_EVERY_MS = 45000, ASK_MAX_TOKENS = 700;
+const RECAP_MAX_TOKENS = 4000, CATCHUP_MAX_TOKENS = 400, LIVE_EVERY_MS = 20000, ASK_MAX_TOKENS = 700;
 // at most this much of the group's past calls goes to Claude for one Ask Our Calls question (recaps first, then transcripts)
 const MAX_ASK_CHARS = 60000;
 // at most this much transcript goes to Claude (the most recent part of a very long call)
@@ -84,6 +84,18 @@ export function transcriptText(input, max = MAX_TRANSCRIPT_CHARS) {
   if (text.length > max) text = "…\n" + text.slice(text.length - max);
   return text;
 }
+// Whisper's segments, without the ones it made up: on a part that's mostly a breath, a cough or a chair, it writes words anyway
+// (often in another language). Each segment says how sure it is: likely no speech and unsure of the words, very unsure, or words
+// repeated over and over (compression_ratio) are dropped. Null when Whisper gave no segments (its text is used as it is).
+export function heardSegments(segments) {
+  if (!Array.isArray(segments) || !segments.length) return null;
+  const num = (x, d) => { const v = Number(x); return Number.isFinite(v) ? v : d; };
+  return segments.filter(s => {
+    if (!s || typeof s !== "object") return false;
+    const ns = num(s.no_speech_prob, 0), lp = num(s.avg_logprob, 0), cr = num(s.compression_ratio, 1);
+    return !(ns > 0.6 && lp < -0.7) && lp >= -1.2 && cr <= 2.4;
+  });
+}
 export function recapPrompt(input, today) {
   const day = DAY.test(String(today || "")) ? today : new Date().toISOString().slice(0, 10);
   const wd = WD[new Date(day + "T12:00:00Z").getUTCDay()];
@@ -135,6 +147,8 @@ export function firstJson(text) {
 const strList = (v, n, len) => (Array.isArray(v) ? v : []).map(x => clip(x, len)).filter(Boolean).slice(0, n);
 // Keeps only what the transcript backs: an item without words that are really in it is dropped; assignees must be members; due dates
 // must be real days near the call; a matched task must be one of the group's open tasks
+// the speaker taking something on themselves: "I'll...", "I will...", "I can do...", "I'm going to...", "let me...", "I've got it"
+const SELF_PROMISE = /^\W*(?:(?:ok(?:ay)?|yeah|yes|sure|fine|alright|so|and|then|um+|uh+)\W+)*(?:i(?:'|’)?ll|i will|i can|i could|i(?:'|’)?m going to|i am going to|i(?:'|’)?m gonna|i(?:'|’)?ll take|let me|i(?:'|’)?ve got|i got)\b/i;
 export function cleanRecap(raw, input, today) {
   if (!raw || typeof raw !== "object") return null;
   const ids = new Set((input.members || []).map(m => String(m.id).toLowerCase()));
@@ -150,6 +164,8 @@ export function cleanRecap(raw, input, today) {
     if (!seg) continue;
     let assignee = it.assignee == null ? null : String(it.assignee).toLowerCase();
     if (assignee && !ids.has(assignee)) assignee = null;
+    // "I'll do it" is the speaker's own promise: theirs, when the AI left it unclear
+    if (!assignee && seg.user && ids.has(seg.user) && SELF_PROMISE.test(ev)) assignee = seg.user;
     let due = typeof it.due === "string" && DAY.test(it.due) ? it.due : null;
     if (due) { const t = Date.parse(due + "T00:00:00Z"); if (!Number.isFinite(t) || t < t0 - 86400000 || t > t0 + 366 * 86400000 || new Date(t).toISOString().slice(0, 10) !== due) due = null; }
     const m = it.matchesTask == null ? null : String(it.matchesTask).toLowerCase();
@@ -440,8 +456,8 @@ export async function callRoute(request, env, deps) {
       if (!inCall) return json({ error: "not_in_call" }, 403);
       if (!me.notes_on) return json({ error: "notes_off" }, 409);
       if (!me.included) return json({ error: "not_included" }, 409);
-      // one person talking all hour sends a part every 12 to 30 seconds
-      if (!(await underLimit("transcribe", 400))) return json({ error: "rate" }, 429);
+      // one person talking all hour sends a part every 4 to 15 seconds
+      if (!(await underLimit("transcribe", 1000))) return json({ error: "rate" }, 429);
       const at = Math.round(Number(url.searchParams.get("at"))), ms = Math.round(Number(url.searchParams.get("ms")));
       if (!Number.isFinite(at) || at < 0 || at > 86400000 || !Number.isFinite(ms) || ms < PART_MIN_MS || ms > PART_MAX_MS) return json({ error: "bad" }, 400);
       const type = String(request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
@@ -449,13 +465,16 @@ export async function callRoute(request, env, deps) {
       const bytes = new Uint8Array(await request.arrayBuffer());
       if (!bytes.length) return json({ error: "bad" }, 400);
       if (bytes.length > MAX_AUDIO_BYTES) return json({ error: "too_long" }, 413);
-      const out = await deps.whisper(bytes);
+      // the language the student's device is set to: Whisper left to guess hears a cough or a breath as a word in some other language
+      const lang = /^[a-z]{2}$/.test(String(url.searchParams.get("lang") || "")) ? url.searchParams.get("lang") : null;
+      const out = await deps.whisper(bytes, lang ? { language: lang } : {});
       const secs = Number(out && out.transcription_info && out.transcription_info.duration);
       if (deps.record) deps.record("whisper", "call", Number.isFinite(secs) ? { audio_seconds: secs } : null, audioCost(Number.isFinite(secs) ? secs : ms / 1000));
-      const text = clip(out && out.text, 4000);
+      const kept = heardSegments(out && out.segments);
+      const text = clip(kept ? kept.map(x => String(x.text || "").trim()).filter(Boolean).join(" ") : out && out.text, 4000);
       // silence, or Whisper's usual words for it
       if (!text || /^(\[?(blank_audio|silence|music)\]?|you\.?|thank you\.?)$/i.test(text)) return json({ text: "" });
-      const segs = timedSegs(out && out.segments), end = at + Math.min(ms, Number.isFinite(secs) ? Math.round(secs * 1000) : ms);
+      const segs = timedSegs(kept || (out && out.segments)), end = at + Math.min(ms, Number.isFinite(secs) ? Math.round(secs * 1000) : ms);
       const id = await rpc("call_add_segment", { p_call: callId, p_user: user.id, p_start: at, p_end: Math.max(at, end), p_text: text });
       // notes were turned off, or the person said Not Me, while this part was on its way: nothing was kept
       if (id == null) return json({ text: "", dropped: true });
@@ -469,8 +488,8 @@ export async function callRoute(request, env, deps) {
       if (!input || !Array.isArray(input.segments) || !input.segments.length) return json({ error: "empty" }, 409);
       const isCatchup = path === "/v1/call/catchup", livePrev = input.recap && typeof input.recap === "object" ? input.recap : null;
       const cachedLive = !isCatchup && url.searchParams.get("live") === "1" && livePrev && (livePrev.lines >= input.segments.length || now - (Date.parse(livePrev.madeAt) || 0) < LIVE_EVERY_MS);
-      // each of these asks Claude: a few an hour per person is plenty (Tasks Heard asks at most every 45 seconds)
-      if (!cachedLive && !(await underLimit(isCatchup ? "catchup" : "recap", isCatchup ? 12 : 90))) return json({ error: "rate" }, 429);
+      // each of these asks Claude: Tasks Heard asks at most every 20 seconds, and only after new words
+      if (!cachedLive && !(await underLimit(isCatchup ? "catchup" : "recap", isCatchup ? 12 : 150))) return json({ error: "rate" }, 429);
       const today = new Date(now).toISOString().slice(0, 10);
       if (path === "/v1/call/catchup") {
         const res = await deps.claude.create({ model: MODEL, max_tokens: CATCHUP_MAX_TOKENS,

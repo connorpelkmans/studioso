@@ -18,7 +18,6 @@ eq([CALLS.consent(null, [], "a"), CALLS.consent({notes_on: false}, [{user_id: "a
   ["off", "off", "ask", "in", "out", "ask"], "consent: off with notes off, ask until you answer, then in or out (only your own answer counts)");
 
 /* cutting a voice into parts */
-ok(!CALLS.cutNow(5000, 2000) && !CALLS.cutNow(12000, 300) && CALLS.cutNow(12000, 700) && CALLS.cutNow(30000, 0), "a part ends at a pause after 12 s, or at 30 s whatever");
 ok(!CALLS.voiced(300, 20000) && !CALLS.voiced(1000, 400) && CALLS.voiced(400, 3000), "a part is sent only when someone spoke in it");
 
 /* Focus Together */
@@ -59,6 +58,9 @@ eq(CALLS.driver({notes_by: "u2"}, [{user_id: "u3", here: true}, {user_id: "u2", 
 eq(CALLS.driver({}, []), "", "... and nobody in an empty call");
 ok(CALLS.liveDue(2, 60000) && !CALLS.liveDue(1, 90000) && !CALLS.liveDue(5, 30000) && CALLS.liveDue(2, 3000, 2000), "the list is made again after 2 new lines and a minute");
 ok(CALLS.liveDue(1, 120000) && !CALLS.liveDue(0, 600000), "... or after a last line on its own, two minutes on (and never with nothing new)");
+ok(CALLS.liveDue(1, 20000, undefined, true) && !CALLS.liveDue(1, 15000, undefined, true) && !CALLS.liveDue(0, 60000, undefined, true), "... or 20 s after a line that sounds like a task (never with nothing new)");
+eq(["I'll do our homework for us.", "Can you print it?", "We need to finish the slides", "it's due Friday", "That's great.", "Yeah I like the blue one"].map(CALLS.taskCue), [true, true, true, true, false, false], "lines that sound like a task are noticed; chatter isn't");
+ok(!CALLS.cutNow(3000, 2000) && CALLS.cutNow(4000, 600) && !CALLS.cutNow(10000, 300) && CALLS.cutNow(15000, 0), "a part of your voice ends at a pause after 4 s, or at 15 s whatever (so words reach the notes soon)");
 eq(CALLS.pickList([{id: "a", archived: true}, {id: "b"}, {id: "c"}], "c"), "c", "a project's tasks go in the list picked last time");
 eq(CALLS.pickList([{id: "a", archived: true}, {id: "b"}, {id: "c"}], "gone"), "b", "... else its first open list");
 eq(CALLS.pickList([], ""), "", "... and none when it has no list yet");
@@ -116,6 +118,8 @@ eq(CALLS.quizMissed({phase: "reveal", questions: [{stem: "a"}], mine: []}), [], 
   sent.length = 0; for (let k = 0; k < 100; k++) tick(t += 20);
   eq(sent.length, 100 + Q.pre, "gate: if the voice detector goes quiet (stopped, stalled), within a second every frame goes out again: it fails open, never shut");
 }
+eq(["en-US", "pt_BR", "fr", "", null, "zh-Hant-TW", "x"].map(CALLS.langOf), ["en", "pt", "fr", "en", "en", "zh", "en"], "a part's language for the speech-to-text: the device's, in two letters, else English");
+
 /* feedback: the howl detector */
 {
   // a spectrum the way an AnalyserNode makes one (fftSize 1024, Blackman window, magnitude over N, in dB)
