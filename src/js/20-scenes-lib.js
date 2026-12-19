@@ -13721,7 +13721,10 @@ SCENES.brazil = function (W, H, dk, rnd) {
   var favEnd = ph ? W * 0.5 : W * 0.545, FV = brazil_favela(FH, -14, favEnd, hz - 1.5 * S, (ph ? 1.3 : 1.65) * S, ph), wins = FV.wins;
   if (!ANIM) { FV.col.forEach(function (d, n) { fav[n] += d; }); ink += FV.ink; wire += FV.line; }
   ink += rect(-40, hz - 1.6 * S, favEnd + 40, 2.4 * S);
-  var s1x = ux + W * (ph ? 0.03 : 0.015), s1y = brazil_yAt(UR, s1x) + 2 * S, s2x = midX(stop + sh * 0.03) - wl * 0.18, s2y = brazil_yAt(LF, s2x) + 3 * S, bs = (ph ? 0.75 : 1) * S;
+  var bs = (ph ? 0.75 : 1) * S;
+  // each station sits on the lowest point of the ground under its whole width, so neither end hangs over the slope
+  var footY = function (pts, x0, hw) { var m = -1e9; for (var q = -1; q <= 1.001; q += 0.25) m = Math.max(m, brazil_yAt(pts, x0 + q * hw)); return m; };
+  var s1x = ux + W * (ph ? 0.03 : 0.015), s1y = footY(UR, s1x, 15 * bs) + 2 * S, s2x = midX(stop + sh * 0.03) - wl * 0.18, s2y = footY(LF, s2x, 13 * bs) + 3 * S;
   if (!ANIM) fav[0] += rect(s1x - 15 * bs, s1y - 12 * bs, 30 * bs, 12 * bs) + rect(s2x - 12 * bs, s2y - 10 * bs, 24 * bs, 10 * bs);
   if (!ANIM) ink += rect(s1x - 17 * bs, s1y - 14 * bs, 34 * bs, 2.4 * bs) + rect(s2x - 14 * bs, s2y - 12 * bs, 28 * bs, 2.4 * bs);
   if (!ANIM) [[s1x, s1y, 12], [s2x, s2y, 10]].forEach(function (q) { for (k = 0; k < 4; k++) { var wx = q[0] - q[2] * bs * 0.8 + k * q[2] * bs * 0.45; ink += rect(wx, q[1] - q[2] * bs * 0.7, 3 * bs, 3.6 * bs); wins.push([wx, q[1] - q[2] * bs * 0.7, 3 * bs, 3.6 * bs, 0.05 + k * 0.02]); } });
