@@ -747,7 +747,9 @@ SCENES.autumn = function (W, H, dk, rnd) {
       if (rnd() < 0.07) { var ph2 = r * 1.9; s += b2_polyA([[x, yy - ph2], [x + r * 0.55, yy - ph2 * 0.35], [x + r * 0.7, yy], [x - r * 0.7, yy], [x - r * 0.55, yy - ph2 * 0.35]]); lit += b2_polyA([[x, yy - ph2], [x - r * 0.12, yy - ph2 * 0.55], [x - r * 0.4, yy - ph2 * 0.38]]); continue; }
       s += b2_ellA(x, yy - r * 0.55, r, r * 0.85) + b2_ellA(x - r * 0.55, yy - r * 0.3, r * 0.62, r * 0.55) + b2_ellA(x + r * 0.6, yy - r * 0.28, r * 0.66, r * 0.58);
       lit += b2_ellA(x - r * 0.28, yy - r * 1.02, r * 0.42, r * 0.24) + b2_ellA(x + r * 0.25, yy - r * 0.95, r * 0.26, r * 0.15); out.push([x, yy, r]); }
-    return {d: s + below(b2_ridge(W, base - rMin * 0.1, wv, 10), hz + 30), lit: lit, pts: out}; }
+    // the canopy's solid base stops just under the near tree line's understory (which reaches hz + 4); running it on to
+    // hz + 30 left a pink strip of forest colour lying on the field below the trees
+    return {d: s + below(b2_ridge(W, base - rMin * 0.1, wv, 10), hz + 3), lit: lit, pts: out}; }
   var L1 = canopy(hz - H * 0.04, w2, ph ? 7 : 10, ph ? 6 : 9, ph ? 11 : 15);
   add(refl, 'd', L1.d, dk ? '#55282C' : '#E2B392'); add(refl, 'e', L1.lit, dk ? 'rgba(170,90,66,0.42)' : 'rgba(250,216,180,0.5)');
   // the nearer tree line: clustered crowns packed shoulder to shoulder in three warm colours, standing on a dark understory
@@ -858,7 +860,7 @@ SCENES.autumn = function (W, H, dk, rnd) {
     fShadow(x0 + s * 0.4, y0 + 1, w * 0.62, s * 0.3); }
   var shadowsMid = '';
   function fShadow(x0, y0, rx, ry) { shadowsMid += b2_ellA(x0, y0, rx, ry); }
-  for (var pkI = 0, nPut = 0; pkI < 120 && nPut < (ph ? 5 : 8); pkI++) { var py2 = hz + (H - hz) * (0.28 + rnd() * 0.66), pe = pathAt(py2), side = rnd() < 0.5, pr2 = (ph ? 6 : 8) * (0.6 + (py2 - hz) / (H - hz) * 1.2), px2 = side ? pe[1] + pr2 * (2.4 + rnd() * 2.5) : pe[0] - pr2 * (2.4 + rnd() * 2.5);
+  for (var pkI = 0, nPut = 0; pkI < 900 && nPut < (ph ? 5 : 8); pkI++) { var py2 = hz + (H - hz) * (0.28 + rnd() * 0.66), pe = pathAt(py2), side = rnd() < 0.5, pr2 = (ph ? 6 : 8) * (0.6 + (py2 - hz) / (H - hz) * 1.2), px2 = side ? pe[1] + pr2 * (2.4 + rnd() * 2.5) : pe[0] - pr2 * (2.4 + rnd() * 2.5);
     var pb = [px2 - pr2 * 2.4, py2 - pr2 * 2.4, px2 + pr2 * 2.4, py2 + 3];
     if (hit(keepOut, pb) || hit(taken, pb) || !offPath(pb)) continue; taken.push(pb); nPut++;
     if (nPut % 4 === 2) { bale(px2, py2, pr2 * 1.05); continue; }
