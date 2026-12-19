@@ -11190,7 +11190,7 @@ var morocco_PAL = {
     grout: 'rgba(40,40,90,0.3)', carve: 'rgba(150,95,45,0.42)', wgrout: 'rgba(130,85,50,0.3)', wcarve: 'rgba(130,70,40,0.4)', haze: 'rgba(255,240,220,0.8)', glow: 'rgba(255,250,235,0.7)'},
   D: {mtn: '#2C3066', snow: '#8E94C8', cityA: '#3E2650', cityB: '#342046', mina: '#4A2C58', palm: '#24394A', trunk: '#2E2234', gold: '#E8B860',
     wall: '#30254C', cream: '#3A2E58', cob: '#1C2E66', grn: '#1A4E50', white: '#5E5890', cedar: '#2E1C2A', shade: 'rgba(10,5,30,0.3)', open: '#160F28',
-    rug: '#6E2034', water: '#24506C', ncream: '#4A3E70', norange: '#D07A2A', nshade: 'rgba(5,0,20,0.35)', leaf: '#1F4A40',
+    rug: '#6E2034', water: '#24506C', brass: '#A9824A', ncream: '#4A3E70', norange: '#D07A2A', nshade: 'rgba(5,0,20,0.35)', leaf: '#1F4A40',
     grout: 'rgba(10,5,30,0.4)', carve: 'rgba(20,10,40,0.45)', wgrout: 'rgba(10,5,30,0.35)', wcarve: 'rgba(15,8,35,0.45)', haze: 'rgba(140,90,150,0.35)', glow: 'rgba(255,220,160,0.18)'}
 };
 SCENES.morocco = function (W, H, dk, rnd) {
@@ -11292,7 +11292,7 @@ SCENES.morocco = function (W, H, dk, rnd) {
   add(mid, 'a', wall, C.wall); add(mid, 'b', cream + floor, C.cream); add(mid, 'c', cob, C.cob); add(mid, 'd', grn, C.grn); add(mid, 'e', white, C.white); add(mid, 'f', cedar, C.cedar); add(mid, 'g', shade, C.shade); add(mid, 'h', open, C.open);
   stk(mid, 's', fl, C.wgrout, 1); stk(mid, 't', wl + wc, C.wcarve, ph ? 0.8 : 1.1);
   // the near things
-  var rug = '', water = '', ncob = '', ncream = '', ngrn = '', nor = '', gold = '', nsh = '', gsh = '', ng = '', nc = '';
+  var rug = '', water = '', ncob = '', ncream = '', ngrn = '', nor = '', gold = '', nsh = '', gsh = '', ng = '', nc = '', brass = '';
   var fx = W * (ph ? 0.5 : 0.56), fyy = H * (ph ? 0.875 : 0.89), frx = (ph ? 118 : 160) * S * (ph ? 1.25 : 1), fry = frx * fk(H * (ph ? 0.875 : 0.89)), fh = (ph ? 26 : 36) * S, rim = (ph ? 6 : 9) * S;
   var lob = function (rx, ry, yy) { var p = []; for (var q = 0; q < 96; q++) { var t = q / 96 * Math.PI * 2, f = 1 + 0.035 * Math.abs(Math.cos(t * 6)); p.push([fx + Math.cos(t) * rx * f, yy + Math.sin(t) * ry * f]); } return p; };
   gsh += morocco_e(fx, fyy + fh + 4, frx * 1.08, fry * 1.25);
@@ -11342,16 +11342,18 @@ SCENES.morocco = function (W, H, dk, rnd) {
     for (j = 0; j <= 20; j++) { var fxr = rugP[3][0] + j * (rugP[2][0] - rugP[3][0]) / 20, fyr = rY + rh2 / 2, fdx = fxr - W / 2, fdy = fyr - vy, fdl = Math.hypot(fdx, fdy); nc += seg(fxr, fyr, fxr + fdx / fdl * 4 * S, fyr + fdy / fdl * 4 * S); }
     cush.forEach(function (q) { var cx = rX + q[0] * rw, cy = rY - rh2 * 0.45, cw2 = q[2] * S, chh = q[3] * S, s = morocco_pg(morocco_ep(cx, cy, cw2, chh, 30));
       nsh += morocco_under(morocco_ep(cx + 4 * S, cy + chh * 0.78, cw2 * 1.05, chh * 0.32, 90), function (x) { var u = (x - cx) / cw2; return u * u < 1 ? cy + chh * Math.sqrt(1 - u * u) : null; });
-      if (q[1] === 'a') rug += s; else if (q[1] === 'c') ncob += s; else gold += s;
+      if (q[1] === 'a') rug += s; else if (q[1] === 'c') ncob += s; else if (dk) brass += s; else gold += s;
       ng += 'M' + PT(cx - cw2 * 0.85, cy) + ' Q' + PT(cx, cy + chh * 0.35) + ' ' + PT(cx + cw2 * 0.85, cy) + ' ' + morocco_c(cx, cy - chh * 0.2, 1.6 * S); nor += morocco_star(cx, cy - chh * 0.2, chh * 0.38, 0.55, 8, 0, 0.8); });
     ncob += morocco_pg([[tX - 34 * tS, tY - 16 * tS], [tX + 34 * tS, tY - 16 * tS], [tX + 30 * tS, tY], [tX + 22 * tS, tY], [tX + 22 * tS, tY - 8 * tS], [tX - 22 * tS, tY - 8 * tS], [tX - 22 * tS, tY], [tX - 30 * tS, tY]]);
     nsh += morocco_under(morocco_ep(tX + 5 * tS, tY - 1 * tS, 36 * tS, 4 * tS, 90), function (x) { var dx = Math.abs(x - tX); return dx < 22 * tS ? tY - 8 * tS : dx < 30 * tS ? tY : null; });
     nor += rect(tX - 30 * tS, tY - 14 * tS, 60 * tS, 2.4 * tS); ngrn += morocco_dia(tX, tY - 8 * tS, 5 * tS, 3 * tS);
-    gold += morocco_pg(morocco_ep(tX, tY - 18 * tS, 40 * tS, 40 * tS * fk(tY) * 0.85, 36));
+    var tg = morocco_pg(morocco_ep(tX, tY - 18 * tS, 40 * tS, 40 * tS * fk(tY) * 0.85, 36));
     var tp = [tX - 8 * tS, tY - 22 * tS];
-    gold += morocco_pg([[tp[0] - 11 * tS, tp[1]], [tp[0] + 11 * tS, tp[1]], [tp[0] + 13 * tS, tp[1] - 9 * tS], [tp[0] + 8 * tS, tp[1] - 17 * tS], [tp[0] - 8 * tS, tp[1] - 17 * tS], [tp[0] - 13 * tS, tp[1] - 9 * tS]]);
-    gold += morocco_pg([[tp[0] - 6 * tS, tp[1] - 17 * tS], [tp[0] + 6 * tS, tp[1] - 17 * tS], [tp[0] + 3 * tS, tp[1] - 24 * tS], [tp[0] - 3 * tS, tp[1] - 24 * tS]]) + morocco_c(tp[0], tp[1] - 27 * tS, 3 * tS);
-    gold += morocco_pg([[tp[0] + 11 * tS, tp[1] - 6 * tS], [tp[0] + 26 * tS, tp[1] - 22 * tS], [tp[0] + 28 * tS, tp[1] - 20 * tS], [tp[0] + 13 * tS, tp[1] - 2 * tS]]);
+    tg += morocco_pg([[tp[0] - 11 * tS, tp[1]], [tp[0] + 11 * tS, tp[1]], [tp[0] + 13 * tS, tp[1] - 9 * tS], [tp[0] + 8 * tS, tp[1] - 17 * tS], [tp[0] - 8 * tS, tp[1] - 17 * tS], [tp[0] - 13 * tS, tp[1] - 9 * tS]]);
+    tg += morocco_pg([[tp[0] - 6 * tS, tp[1] - 17 * tS], [tp[0] + 6 * tS, tp[1] - 17 * tS], [tp[0] + 3 * tS, tp[1] - 24 * tS], [tp[0] - 3 * tS, tp[1] - 24 * tS]]) + morocco_c(tp[0], tp[1] - 27 * tS, 3 * tS);
+    tg += morocco_pg([[tp[0] + 11 * tS, tp[1] - 6 * tS], [tp[0] + 26 * tS, tp[1] - 22 * tS], [tp[0] + 28 * tS, tp[1] - 20 * tS], [tp[0] + 13 * tS, tp[1] - 2 * tS]]);
+    // by night the brass tray, teapot and gold pouf sit in the dusk like everything else (only the lanterns and candles glow)
+    if (dk) brass += tg; else gold += tg;
     ng += 'M' + PT(tp[0] - 12 * tS, tp[1] - 6 * tS) + ' Q' + PT(tp[0] - 22 * tS, tp[1] - 12 * tS) + ' ' + PT(tp[0] - 10 * tS, tp[1] - 16 * tS) + ' ' + seg(tp[0] - 10 * tS, tp[1] - 9 * tS, tp[0] + 10 * tS, tp[1] - 9 * tS);
     for (j = 0; j < 3; j++) { var gx = tX + (8 + j * 9) * tS, gy = tY - 19 * tS - (j === 1 ? 2 * tS : 0); nor += morocco_pg([[gx - 3.4 * tS, gy - 10 * tS], [gx + 3.4 * tS, gy - 10 * tS], [gx + 2.6 * tS, gy], [gx - 2.6 * tS, gy]]); ngrn += rect(gx - 1 * tS, gy - 13 * tS, 2 * tS, 3.4 * tS); ncream += rect(gx - 3 * tS, gy - 10 * tS, 6 * tS, 2 * tS); }
   }
@@ -11400,7 +11402,7 @@ SCENES.morocco = function (W, H, dk, rnd) {
     nor += rect(jx0 + (sd < 0 ? 20 : 0), zt - 5, pw, 4);
     if (!ph) { var cx = sd < 0 ? pw - 9 : W - pw + 9; ncream += rect(cx - 5, ARC.cy + 40 * S, 10, zt - ARC.cy - 46 * S); nc += seg(cx - 2, ARC.cy + 48 * S, cx - 2, zt - 10) + seg(cx + 2, ARC.cy + 48 * S, cx + 2, zt - 10); gold += rect(cx - 8, ARC.cy + 34 * S, 16, 7) + rect(cx - 7, zt - 12, 14, 5); nsh += rect(cx + 1.5, ARC.cy + 41 * S, 3.5, zt - ARC.cy - 53 * S) + rect(cx + 3, ARC.cy + 34 * S, 5, 7) + rect(cx + 2.5, zt - 12, 4.5, 5); }
     nsh += rect(sd < 0 ? pw - 3 : W - pw, aOpen[1][1], 3, H + 20 - aOpen[1][1]); });
-  add(mid, 'g', gsh, C.shade); add(near, 'a', rug + flagRed, C.rug); add(near, 'b', water, C.water); add(near, 'c', ncob, C.cob); add(near, 'd', ncream, C.ncream); add(near, 'e', ngrn + flagStar, C.grn); add(near, 'f', nor, C.norange); add(near, 'g', gold + flagPole, C.gold); add(near, 'h', nsh, C.nshade);
+  add(mid, 'g', gsh, C.shade); add(near, 'a', rug + flagRed, C.rug); add(near, 'b', water, C.water); add(near, 'c', ncob, C.cob); add(near, 'd', ncream, C.ncream); add(near, 'e', ngrn + flagStar, C.grn); add(near, 'f', nor, C.norange); add(near, 'g', gold + flagPole, C.gold); add(near, 'h', nsh, C.nshade); if (brass) add(near, 'i', brass, C.brass);
   stk(near, 's', ng, C.grout, ph ? 0.7 : 1); stk(near, 't', nc, C.carve, ph ? 0.8 : 1.2);
   if (ANIM) { ANIM.C = C; ANIM.stars = stars; ANIM.lan = lan; ANIM.trees = tdat; ANIM.arches = arches; ANIM.candles = candles; ANIM.yw = yw; ANIM.yf = yf; ANIM.ARC = ARC; ANIM.pw = pw; ANIM.soffit = [aOpen, aIn];
     ANIM.fount = {x: fx, y: fyy, rx: frx - rim * 0.55, ry: fry - rim * 0.28, rimRx: frx + rim, rimRy: fry + rim * 0.45, bowlY: bowlY, brx: brx, bry: bry, spout: bowlY - 12 * S, s: S, fh: fh}; }
