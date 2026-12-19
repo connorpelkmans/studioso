@@ -12869,6 +12869,16 @@ SCENES.canada = function (W, H, dk, rnd) {
     var runs = function (pts) { var out = '', cur = []; pts.forEach(function (pt) { if (cover(pt[0], pt[1])) { if (cur.length > 1) out += pline(cur); cur = []; } else cur.push(pt); }); if (cur.length > 1) out += pline(cur); return out; };
     lines += runs(dens([[r.x - r.rx * 0.3, r.y - r.ry * 0.5], [r.x - r.rx * 0.18, r.y - r.ry * 0.15], [r.x - r.rx * 0.23, r.y + r.ry * 0.15]], false));
     if (j > 0) { var behind = rocks.slice(0, j), ol = dens(r.p, true).concat([r.p[0]]), cur3 = []; ol.forEach(function (pt) { var on = behind.some(function (o) { return inPoly(o.p, pt[0], pt[1]); }) && !cover(pt[0], pt[1]); if (on) cur3.push(pt); else { if (cur3.length > 1) lines += pline(cur3); cur3 = []; } }); if (cur3.length > 1) lines += pline(cur3); } });
+  // the rocks standing out in the lake had no waterline, so they seemed to float on the water; give each one a soft reflection, a band of
+  // foam where it meets the water and a couple of ripples round it (all on the water layer, under the rocks and the shore, which hide what is on land)
+  (function () { var wr = '', wf = '', wrip = '';
+    rocks.forEach(function (r, j) { var b = r.y + r.ry * 0.55, g = gnd(r.x); if (b > g - 3 * S) return;
+      wr += canada_pg(r.p.map(function (pt) { return [r.x + (pt[0] - r.x) * 1.02, b + Math.max(0, b - pt[1]) * 0.45 + 1]; }));
+      wf += canada_e(r.x + r.rx * 0.04, b - 0.5 * S, r.rx * 1.06, 3 * S);
+      for (var k = 0; k < 2; k++) { var w = r.rx * (1.22 + k * 0.3), yy = b + (3.5 + k * 4) * S, ox = (j % 2 ? 1 : -1) * r.rx * 0.08, pts = [];
+        for (var m = 0; m <= 10; m++) { var t = -0.8 + 1.6 * m / 10; pts.push([r.x + ox + Math.sin(t) * w, yy - (1 - Math.cos(t)) * w * 0.22]); }
+        wrip += pline(pts.slice(0, 4)) + pline(pts.slice(6)); } });
+    add(mid, 'i', wr, C.mrefl); add(mid, 'j', wf, C.ripple); stk(mid, 't', wrip, C.ripple, 1.2); })();
   var dy = H * (ph ? 0.842 : 0.835), dx0 = W * (ph ? 0.5 : 0.555), dx1 = W * (ph ? 0.76 : 0.775), dt = 6 * S;
   wood += rect(dx0, dy, dx1 - dx0, dt); woodD += rect(dx0, dy + dt, dx1 - dx0, 4 * S);
   for (x = dx0 + 6 * S; x < dx1; x += 34 * S) { woodD += rect(x - 2.4 * S, dy + dt, 4.8 * S, 18 * S); sh += canada_e(x, dy + dt + 18 * S, 7 * S, 1.6 * S); }
