@@ -3319,9 +3319,9 @@ SCENES.photography = function (W, H, dk, rnd) {
   var kx = ph ? W * 0.76 : W * 0.84, ky = ph ? H * 0.77 : H * 0.825, ks = ph ? 0.62 : 0.95, gY = H - 12, body = '', metal = '', lens = '', shine = '';
   if (ANIM) ANIM.cam = {x: kx, y: ky, s: ks};
   function K(u, v) { return [kx + u * ks, ky + v * ks]; }
-  var hub = K(0, 66);
-  [[-1, 0], [1, 0], [0.2, -12]].forEach(function (q) { var foot = [kx + q[0] * 64 * ks, gY + q[1] * ks]; body += b2_limb(hub, [(hub[0] + foot[0]) / 2, (hub[1] + foot[1]) / 2], foot, 4.4 * ks, 3 * ks, 6); metal += b2_ellA(foot[0], foot[1], 4.6 * ks, 2 * ks); var mid2 = [lerp(hub[0], foot[0], 0.5), lerp(hub[1], foot[1], 0.5)]; metal += b2_ellA(mid2[0], mid2[1], 3.6 * ks, 2.4 * ks); });
-  body += b2_polyA([K(-4, 44), K(4, 44), K(4, 70), K(-4, 70)]) + b2_polyA([K(-18, 40), K(18, 40), K(14, 48), K(-14, 48)]);
+  var hub = K(0, 66), legs = '', legM = '';
+  [[-1, 0], [1, 0], [0.2, -12]].forEach(function (q) { var foot = [kx + q[0] * 64 * ks, gY + q[1] * ks]; legs += b2_limb(hub, [(hub[0] + foot[0]) / 2, (hub[1] + foot[1]) / 2], foot, 4.4 * ks, 3 * ks, 6); legM += b2_ellA(foot[0], foot[1], 4.6 * ks, 2 * ks); var mid2 = [lerp(hub[0], foot[0], 0.5), lerp(hub[1], foot[1], 0.5)]; legM += b2_ellA(mid2[0], mid2[1], 3.6 * ks, 2.4 * ks); });
+  legs += b2_polyA([K(-4, 44), K(4, 44), K(4, 70), K(-4, 70)]) + b2_polyA([K(-18, 40), K(18, 40), K(14, 48), K(-14, 48)]);
   body += b2_polyA([K(-84, -30), K(84, -30), K(84, 34), K(-84, 34)]);
   metal += b2_polyA([K(-85, -26), K(-85, -40), K(-78, -48), K(78, -48), K(85, -40), K(85, -26)]) + b2_polyA([K(-85, 32), K(85, 32), K(82, 40), K(-82, 40)]) + b2_polyA([K(-28, -48), K(28, -48), K(20, -66), K(-20, -66)]);
   metal += b2_polyA([K(-52, -48), K(-38, -48), K(-38, -56), K(-52, -56)]) + b2_ellA(kx - 45 * ks, ky - 57 * ks, 8 * ks, 2.4 * ks) + b2_polyA([K(32, -48), K(58, -48), K(58, -54), K(32, -54)]);
@@ -3333,6 +3333,8 @@ SCENES.photography = function (W, H, dk, rnd) {
   var cres = []; for (k = 0; k <= 12; k++) { var ca2 = Math.PI * (1.05 + k / 12 * 0.6); cres.push([kx + Math.cos(ca2) * 21 * ks, ky + 4 * ks + Math.sin(ca2) * 21 * ks]); } for (k = 12; k >= 0; k--) { var cb2 = Math.PI * (1.05 + k / 12 * 0.6); cres.push([kx - 3 * ks + Math.cos(cb2) * 16 * ks, ky + 7 * ks + Math.sin(cb2) * 16 * ks]); }
   shine += b2_polyA(cres) + b2_ellA(kx + 9 * ks, ky + 14 * ks, 3.4 * ks, 3.4 * ks) + b2_polyA([K(-80, -47), K(80, -47), K(80, -45), K(-80, -45)]) + b2_polyA([K(-70, -42), K(-64, -42), K(-68, -34), K(-71, -34)]) + b2_polyA([K(56, -34), K(62, -34), K(58, -24), K(55, -24)]);
   add(near, 'E', body, dk ? '#1C1C20' : '#2E2C30'); add(near, 'F', metal, dk ? '#9A9AA2' : '#D6D6DA'); add(near, 'G', lens, dk ? '#141C2E' : '#1E2A44'); add(near, 'H', shine, dk ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.75)');
+  // tripod legs in their own slot: in dark mode they were the camera body's near-black on the night lawn, so the camera hovered
+  near.I = E(); near.J = E(); add(near, 'I', legs, dk ? '#5C5C68' : '#2E2C30'); add(near, 'J', legM, dk ? '#A8A8B2' : '#D6D6DA');
   add(far, 'f', ell(kx + 6 * ks, gY + 2, 80 * ks, 9 * ks));
   return {sky: sky, far: far, refl: refl, mid: mid, near: near, band: {top: hz, bg: lawn}};
 };
