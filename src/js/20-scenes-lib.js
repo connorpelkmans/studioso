@@ -4357,6 +4357,8 @@ SCENES.thanksgiving = function (W, H, dk, rnd) {
   // the cornucopia and its harvest
   var R = ph ? 44 : 70, gyH = ph ? H * 0.885 : H * 0.9, mx = ph ? W * 0.5 : W * 0.72;
   var hn = tg_horn(near, mx, gyH, R, ph ? 170 : 280, dk);
+  // the horn and the spilled harvest sit in a soft shadow like the turkey's (they used to float on the bare ground)
+  if (!bg.K) bg.K = E(); add(bg, 'K', b2_ellA(mx - R * 0.35, gyH + R * 0.02, R * 2.75, R * 0.15) + b2_ellA(mx + R * 1.1, gyH - R * 0.02, R * 1.55, R * 0.12), dk ? 'rgba(10,4,2,0.4)' : 'rgba(110,60,20,0.22)');
   var col = dk ? {d: '#D2742E', e: '#B83A30', f: '#D8A444', g: '#6A3E7A', h: '#4A2E18', t: '#B88A3E'} : {d: '#EC8A36', e: '#CC3B32', f: '#EBC05A', g: '#7E4E96', h: '#6A4020', t: '#C9993E'};
   var green = dk ? '#6E7A2E' : '#7E8E34', my = hn.my, wheat = '', wheatD = '';
   if (ANIM) { ANIM.horn = {mx: mx, my: my, R: R, gy: gyH, apple: col.e, stem: col.h, leaf: green}; ANIM.gy = gy; ANIM.leaves = []; ANIM.veinC = dk ? 'rgba(50,20,8,0.4)' : 'rgba(110,40,10,0.32)'; }
