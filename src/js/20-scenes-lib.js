@@ -17860,7 +17860,9 @@ function m1_nurseLife(A, v, dk) {
   var clip = new Path2D(rect(-20, -20, W + 40, H + 40) + rect(wr[0] - ft, wr[1] - ft, wr[2] - wr[0] + 2 * ft, wr[3] - wr[1] + 2 * ft) + A.doors.map(function (d) { return rect(d.x - 6, d.top - 6, d.w + 12, d.bot - d.top + 6); }).join('') + (ph ? '' : rect(cx1 - 10, fy, W - cx1 + 30, H - fy + 10)));
   o.save(); o.clip(clip, 'evenodd'); o.fillStyle = P.pat; for (var y = 14; y < H; y += 30) for (var x = ((y / 30) % 2) * 18 + 8; x < W; x += 36) o.fill(new Path2D(poly(m1_heartPts(x, y, 0.32, 14)))); o.restore();
   var wb = A.wb; o.fillStyle = P.board; rr(o, wb[0], wb[1], wb[2], wb[3], 3); o.fill();
-  o.fillStyle = 'rgba(160,180,210,0.12)'; o.fillRect(wb[0] + wb[2] * 0.62, wb[1] + 4, wb[2] * 0.3, wb[3] * 0.25);
+  // a soft diagonal sheen across the board's right side (was a flat grey box sitting behind the heading)
+  o.save(); rr(o, wb[0], wb[1], wb[2], wb[3], 3); o.clip(); o.fillStyle = dk ? 'rgba(150,170,220,0.12)' : 'rgba(150,175,215,0.1)';
+  [[0.7, 0.07], [0.81, 0.025]].forEach(function (g) { var gx = wb[0] + wb[2] * g[0], gw = wb[2] * g[1], sk = wb[3] * 0.35; o.beginPath(); o.moveTo(gx + sk, wb[1]); o.lineTo(gx + sk + gw, wb[1]); o.lineTo(gx + gw - sk * 0.2, wb[1] + wb[3]); o.lineTo(gx - sk * 0.2, wb[1] + wb[3]); o.fill(); }); o.restore();
   var bx = wb[0] + 14, by = wb[1] + 18, lh = ph ? 14 : Math.min(22, wb[3] / 9), fs = ph ? 11 : 13;
   txt(o, "You've got this!", wb[0] + wb[2] * (ph ? 0.5 : 0.5), wb[1] + wb[3] * (ph ? 0.2 : 0.14), ph ? 15 : 17, P.ink2, 'italic 800 ');
   o.strokeStyle = P.ink2; o.lineWidth = 1.6; o.fill(new Path2D(poly(m1_heartPts(wb[0] + wb[2] * (ph ? 0.88 : 0.88), wb[1] + wb[3] * (ph ? 0.2 : 0.14), 0.42, 20))));
@@ -17892,6 +17894,12 @@ function m1_nurseLife(A, v, dk) {
     return [bgx, bgy + 40]; }
   var drip = null, bal = null, dog = null;
   if (!ph) {
+    // floor tile joints first, so they run under the cart, the pole and the wheelchair rather than across them
+    o.strokeStyle = dk ? 'rgba(200,180,255,0.12)' : 'rgba(120,190,180,0.35)'; o.lineWidth = 1; for (var tx2 = cx1; tx2 < W + 40; tx2 += 44) { o.beginPath(); o.moveTo(tx2, fy); o.lineTo(tx2 + (tx2 - W * 0.8) * 0.5, H); o.stroke(); } [0.35, 0.7].forEach(function (q) { o.beginPath(); o.moveTo(cx1, fy + (H - fy) * q); o.lineTo(W, fy + (H - fy) * q); o.stroke(); });
+    // a skirting board where the wall meets the floor (not across the door openings), and soft contact shadows
+    o.fillStyle = dk ? '#4E3E74' : '#EFB2C2'; var sk0 = cx1 - 10; A.doors.concat([{x: W + 30, w: 0}]).forEach(function (d) { if (d.x - 6 > sk0) o.fillRect(sk0, fy - 10, d.x - 6 - sk0, 10); sk0 = d.x + d.w + 6; });
+    o.fillStyle = dk ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.7)'; sk0 = cx1 - 10; A.doors.concat([{x: W + 30, w: 0}]).forEach(function (d) { if (d.x - 6 > sk0) o.fillRect(sk0, fy - 10, d.x - 6 - sk0, 2.5); sk0 = d.x + d.w + 6; });
+    o.fillStyle = dk ? 'rgba(8,6,24,0.35)' : 'rgba(90,140,130,0.2)'; [[W * 0.6 + W * 0.031, fy + 1, W * 0.036, 4], [W * 0.828, fy + 1, 24, 3.4], [W * 0.925 - 8, fy + (H - fy) * 0.78 + 1, 70, 7]].forEach(function (e) { o.beginPath(); o.ellipse(e[0], e[1], e[2], e[3], 0, 0, 7); o.fill(); });
     var mcx = W * 0.6, mcw = W * 0.062, mch = H * 0.16; o.fillStyle = P.cart; rr(o, mcx, fy - mch, mcw, mch - 6, 6); o.fill(); for (i = 0; i < 4; i++) { o.fillStyle = P.cart2; rr(o, mcx + 5, fy - mch + 8 + i * (mch - 20) / 4, mcw - 10, (mch - 20) / 4 - 4, 3); o.fill(); o.fillStyle = '#FFFFFF'; rr(o, mcx + mcw / 2 - 7, fy - mch + 8 + i * (mch - 20) / 4 + (mch - 20) / 8 - 3, 14, 4, 2); o.fill(); }
     o.fillStyle = '#6A6A80'; [mcx + 8, mcx + mcw - 8].forEach(function (q) { o.beginPath(); o.arc(q, fy - 3, 4, 0, 7); o.fill(); });
     var ppx = mcx + mcw / 2, ppy = fy - mch; o.fillStyle = '#FF9FB0'; o.beginPath(); o.moveTo(ppx - 12, ppy - 18); o.lineTo(ppx + 12, ppy - 18); o.lineTo(ppx + 9, ppy); o.lineTo(ppx - 9, ppy); o.fill(); o.fillStyle = '#5CC08A'; [[-120, 26], [-90, 32], [-60, 24], [-140, 18], [-40, 18]].forEach(function (L) { o.fill(new Path2D(leaf(ppx, ppy - 18, L[1], 6, L[0]))); });
@@ -17902,7 +17910,6 @@ function m1_nurseLife(A, v, dk) {
     o.strokeStyle = '#5A5A72'; o.lineWidth = 4; o.beginPath(); o.arc(0, -24, 22, 0, 7); o.stroke(); o.strokeStyle = P.metal; o.lineWidth = 1.2; for (i = 0; i < 8; i++) { var aw = i / 8 * 6.28; o.beginPath(); o.moveTo(0, -24); o.lineTo(Math.cos(aw) * 20, -24 + Math.sin(aw) * 20); o.stroke(); } o.strokeStyle = P.chair; o.lineWidth = 1.6; o.beginPath(); o.arc(0, -24, 16, 0, 7); o.stroke();
     o.fillStyle = '#5A5A72'; o.beginPath(); o.arc(-22, -4, 4.5, 0, 7); o.fill(); o.fillStyle = '#FFFFFF'; o.fill(new Path2D(poly(m1_heartPts(13, -60, 0.2, 12)))); o.restore();
     bal = {ax: wcx + 24 * WS, ay: wcy - 80 * WS, x: wcx - 30, y: fy - 260};
-    o.strokeStyle = dk ? 'rgba(200,180,255,0.12)' : 'rgba(120,190,180,0.35)'; o.lineWidth = 1; for (var tx2 = cx1; tx2 < W + 40; tx2 += 44) { o.beginPath(); o.moveTo(tx2, fy); o.lineTo(tx2 + (tx2 - W * 0.8) * 0.5, H); o.stroke(); } [0.35, 0.7].forEach(function (q) { o.beginPath(); o.moveTo(cx1, fy + (H - fy) * q); o.lineTo(W, fy + (H - fy) * q); o.stroke(); });
     dog = {x: W * 0.735, y: fy + (H - fy) * 0.62};
     o.fillStyle = '#FF9FB0'; o.beginPath(); o.ellipse(dog.x, dog.y + 2, 56, 12, 0, 0, 7); o.fill(); o.fillStyle = '#FFC4D0'; o.beginPath(); o.ellipse(dog.x, dog.y - 1, 50, 9, 0, 0, 7); o.fill();
   } else { drip = ivPole(W * 0.06, H * 0.585, ct); bal = {ax: W * 0.06, ay: H * 0.585, x: W * 0.24, y: H * 0.6}; }
