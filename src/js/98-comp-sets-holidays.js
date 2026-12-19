@@ -196,7 +196,7 @@ COMP_SET_PARTS.push((K, T) => {
       const ribs = [...Array(Math.round(hw / 1.6))].map((_, i, a) => { const x = -hw + 1 + (2 * hw - 2) * i / (a.length - 1); return `<path d="M${f(x)} ${f(+ny(hw, y0, dp, x) + .4)}v1.2M${f(x)} ${f(+ny(hw, y1, 3.4, x) - 1.4)}v1.2" stroke="${INK}" stroke-opacity=".25" stroke-width=".8" stroke-linecap="round"/>`; }).join("");
       return `${band(hw, y0, dp, y1, 3.4, WF, 2.4)}${ribs}${cx.map(x => `<path d="M${f(x - 2.6)} ${f(+ny(hw, y0, dp, x) + 1.6)}V${f(+ny(hw, y1, 3.4, x) - 1.6)}M${f(x + 2.6)} ${f(+ny(hw, y0, dp, x) + 1.6)}V${f(+ny(hw, y1, 3.4, x) - 1.6)}" stroke="${INK}" stroke-opacity=".25" stroke-width=".9"/>${cable(x)}`).join("")}`; }},
     // Christmas: a garland of holly leaves and berries, a red bow and a jingle bell in front
-    {id: "set-hollycollar", name: "Holly Garland", def: "#2F8F4E", anim: true, icon: [-8, .85], art: hw => {
+    {id: "set-hollycollar", name: "Holly Garland", reach: 3.3, def: "#2F8F4E", anim: true, icon: [-8, .85], art: hw => {
       const L = "M-5 0L-4 -1.4L-2.8 -.9L-1.7 -2.2L-.4 -1.4L.9 -2.3L2 -1.2L3.4 -1.8L5 0L3.4 1.8L2 1.2L.9 2.3L-.4 1.4L-1.7 2.2L-2.8 .9L-4 1.4Z";
       const n = Math.max(6, Math.round(hw / 2.8)), pts = along(hw, -2.8, 3.4, n, .95);
       return `${pts.map(([x, y], i) => `<g transform="translate(${x} ${y}) rotate(${f(+tilt(hw, 3.4, +x) + (i % 2 ? 28 : -28))}) scale(.9)"><path d="${L}" ${WF} ${OUT(1.2)}/><path d="M-4 0H4" stroke="#fff" stroke-opacity=".4" stroke-width=".6"/></g>`).join("")}

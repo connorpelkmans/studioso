@@ -257,7 +257,7 @@ var SBINK = null;
     try { S.host.setPointerCapture(e.pointerId); } catch (err) {}
     if (pen) penAt = Date.now();
     const r = S.host.getBoundingClientRect();
-    DRAW = {S, id: e.pointerId, pen, pts: [], r, tool: T.tool, gone: [], k: r.width ? S.W / r.width : 1};
+    DRAW = {S, id: e.pointerId, pen, pts: [], r, tool: T.tool, gone: [], made: [], k: r.width ? S.W / r.width : 1};
     const live = S.cv[2]; live.classList.toggle("hl", T.tool === "hl");
     addPt(e);
   }
@@ -298,7 +298,7 @@ var SBINK = null;
   function finish(){
     const D = DRAW; if (!D || !CUR) return;
     const S = D.S;
-    if (D.tool === "erase") { if (D.gone.length) record({del: D.gone}); return; }
+    if (D.tool === "erase") { if (D.gone.length) record({del: D.gone, add: D.made}); return; }
     clearLive(S);
     if (!D.pts.length) return;
     const pts = simplify(D.pts, 0.45).map(([x, y, p]) => [x / S.W, y / S.H, p]);
@@ -316,23 +316,39 @@ var SBINK = null;
     if (usedAll() - saved + here + s.d.length > LIM.all) { toast("Your drawings are using all the room this device keeps for them. Erase some to keep writing."); return false; }
     return true;
   }
+  // The eraser rubs out only what it passes over: a stroke it crosses is cut there, and the pieces either side stay
   function eraseAt(x, y){
     const D = DRAW, S = D.S, r = 10 * D.k;
-    const hits = CUR.on(S).filter(s => {
+    const cut = [];
+    CUR.on(S).forEach(s => {
       const b = bbOf(s), half = s.w / 10000 * S.W, pad = r + half;
-      if (x < b[0] * S.W - pad || x > b[2] * S.W + pad || y < b[1] * S.H - pad || y > b[3] * S.H + pad) return false;
-      const pts = ptsOf(s), lim = (r + half / 2) ** 2;
-      if (pts.length === 1) return (pts[0][0] * S.W - x) ** 2 + (pts[0][1] * S.H - y) ** 2 <= lim;
+      if (x < b[0] * S.W - pad || x > b[2] * S.W + pad || y < b[1] * S.H - pad || y > b[3] * S.H + pad) return;
+      const pts = ptsOf(s).map(q => [q[0] * S.W, q[1] * S.H, q[2]]), lim = (r + half / 2) ** 2;
+      const inside = q => (q[0] - x) ** 2 + (q[1] - y) ** 2 <= lim;
+      if (!pts.length) return;
+      if (pts.length === 1) { if (inside(pts[0])) cut.push([s, []]); return; }
+      // the stroke as close-set points, so the cut lands where the eraser's edge is
+      const fine = [pts[0]];
       for (let i = 1; i < pts.length; i++) {
-        const ax = pts[i - 1][0] * S.W, ay = pts[i - 1][1] * S.H, bx = pts[i][0] * S.W, by = pts[i][1] * S.H, dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
-        const t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)) : 0;
-        if ((ax + t * dx - x) ** 2 + (ay + t * dy - y) ** 2 <= lim) return true;
+        const A = pts[i - 1], B = pts[i], n = Math.max(1, Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 1.5));
+        for (let k = 1; k <= n; k++) fine.push([A[0] + (B[0] - A[0]) * k / n, A[1] + (B[1] - A[1]) * k / n, A[2] + (B[2] - A[2]) * k / n]);
       }
-      return false;
+      if (!fine.some(inside)) return;
+      const runs = []; let run = [];
+      fine.forEach(q => { if (inside(q)) { if (run.length) runs.push(run); run = []; } else run.push(q); });
+      if (run.length) runs.push(run);
+      const parts = runs.filter(g => { let L = 0; for (let i = 1; i < g.length; i++) L += Math.hypot(g[i][0] - g[i - 1][0], g[i][1] - g[i - 1][1]); return L >= 2; })
+        .map(g => Object.assign({}, s, {id: uid(), d: encode(simplify(g, 0.45).map(([px, py, pr]) => [px / S.W, py / S.H, pr]))}));
+      cut.push([s, parts]);
     });
-    if (!hits.length) return;
-    D.gone.push(...hits);
-    CUR.store.remove(hits.map(s => s.id));
+    if (!cut.length) return;
+    cut.forEach(([s, parts]) => {
+      // a piece this same rub left behind was never there before it: only what was there goes into Undo
+      const i = D.made.indexOf(s); if (i >= 0) D.made.splice(i, 1); else D.gone.push(s);
+      D.made.push(...parts);
+    });
+    CUR.store.remove(cut.map(c => c[0].id));
+    const parts = cut.flatMap(c => c[1]); if (parts.length) CUR.store.add(parts);
     redraw(S);
   }
 
@@ -386,11 +402,11 @@ var SBINK = null;
     const near = (a, b) => { const m = x => /^#[0-9a-f]{6}$/i.test(x) ? [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)) : null, p = m(a), q = m(b); return !!p && !!q && Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 60; };
     const tool = T.tool, hl = tool === "hl", cur = hl ? T.hl : T.pen, cols = hl ? HLC : PEN.filter(([k]) => k !== "accent" || cur === "accent" || !PEN.some(x => near(x[2], accent()))), wi = hl ? T.hw : T.pw;
     const tb = (k, name) => `<button type="button" class="icon-btn ink-t" data-act="ink-tool" data-id="${k}" aria-pressed="${tool === k}" aria-label="${name}" title="${name}">${IC[k]}</button>`;
-    return `<span class="ink-g" role="group" aria-label="Tool">${tb("pen", "Pen")}${tb("hl", "Highlighter")}${tb("erase", "Eraser")}</span>
-      ${tool === "erase" ? `<span class="mini ink-tip">Touch a stroke to erase it.</span>` : `<span class="ink-g" role="group" aria-label="Color">${cols.map(([k, name, hex]) => `<button type="button" class="ink-col" data-act="ink-color" data-id="${k}" style="--h:${esc(hex || accent())}" aria-pressed="${cur === k}" aria-label="${name}" title="${name}"></button>`).join("")}</span>
+    return `<span class="ink-g" role="group" aria-label="Tool">${tb("pen", "Pen")}${tb("hl", "Highlighter")}${tb("erase", "Eraser")}</span>${SBINK && typeof SBINK.barLead === "function" ? SBINK.barLead() : ""}
+      ${tool === "erase" ? `<span class="mini ink-tip">Rub over ink to erase it.</span>` : `<span class="ink-g" role="group" aria-label="Color">${cols.map(([k, name, hex]) => `<button type="button" class="ink-col" data-act="ink-color" data-id="${k}" style="--h:${esc(hex || accent())}" aria-pressed="${cur === k}" aria-label="${name}" title="${name}"></button>`).join("")}</span>
       <span class="ink-g" role="group" aria-label="Thickness">${[0, 1, 2].map(i => `<button type="button" class="icon-btn ink-w" data-act="ink-width" data-id="${i}" aria-pressed="${wi === i}" aria-label="${WNAME[i]}" title="${WNAME[i]}"><i style="--d:${hl ? 6 + i * 4 : 3 + i * 3}px"></i></button>`).join("")}</span>`}
       <span class="ink-g"><button type="button" class="icon-btn" data-act="ink-undo" aria-label="Undo" title="Undo"${CUR && CUR.undo.length ? "" : " disabled"}>${IC.undo}</button><button type="button" class="icon-btn" data-act="ink-redo" aria-label="Redo" title="Redo"${CUR && CUR.redo.length ? "" : " disabled"}>${IC.redo}</button><button type="button" class="icon-btn" data-act="ink-clear" aria-label="${CUR && CUR.kind === "note" ? "Clear Drawing" : "Clear Page"}" title="${CUR && CUR.kind === "note" ? "Clear Drawing" : "Clear Page"}">${IC.clear}</button></span>
-      <button type="button" class="btn small ink-finger" data-act="ink-finger" aria-pressed="${!!T.finger}" title="Off: your Apple Pencil writes and fingers scroll. On: fingers write too.">${IC.hand}Draw with Finger</button>`;
+      ${isIPad() ? `<button type="button" class="btn small ink-finger" data-act="ink-finger" aria-pressed="${!!T.finger}" title="Off: your Apple Pencil writes and fingers scroll. On: fingers write too.">${IC.hand}Draw with Finger</button>` : ""}`;
   }
   function bar(){ const el = document.getElementById("inkBar"); if (el) el.innerHTML = barHtml(); syncTouch(); }
   // Draw with Finger off

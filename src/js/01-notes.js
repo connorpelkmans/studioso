@@ -151,7 +151,9 @@ function cleanupAssets(ids, delay = 0){
     if (typeof sbUser !== "undefined" && sbUser && !cloud.on) { cleanupAssets(ids, 30000); return; }
     const a = await getAssets(); if (!a) return;
     const used = new Set(Object.values(state.files).flatMap(f => f.revs.map(r => r.assetId)));
-    trashList().forEach(e => e.items.forEach(i => { if (i.kind === "file") (i.data.revs || []).forEach(r => used.add(r.assetId)); }));
+    // (a photo put on a slide is stored too: the mark on the file names it, see 99-pro.js picUp)
+    Object.values(state.files).forEach(f => (f.hl || []).forEach(h => { if (h && h.as) used.add(h.as); }));
+    trashList().forEach(e => e.items.forEach(i => { if (i.kind === "file") { (i.data.revs || []).forEach(r => used.add(r.assetId)); (i.data.hl || []).forEach(h => { if (h && h.as) used.add(h.as); }); } }));
     for (const id of ids) if (id && !used.has(id)) { try { await a.delete(id); } catch(e) {} }
   }, delay);
 }

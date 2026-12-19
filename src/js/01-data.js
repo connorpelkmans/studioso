@@ -753,7 +753,7 @@ function trashFlush(){
 window.addEventListener("pagehide", () => { try { trashFlush(); } catch(e) {} });
 // Stored files only go away when the bin lets go of them
 function trashAssets(entries){
-  const ids = (entries || []).flatMap(e => (e.items || []).filter(i => i.kind === "file").flatMap(i => (i.data.revs || []).map(r => r.assetId))).filter(Boolean);
+  const ids = (entries || []).flatMap(e => (e.items || []).filter(i => i.kind === "file").flatMap(i => (i.data.revs || []).map(r => r.assetId).concat((i.data.hl || []).map(h => h && h.as)))).filter(Boolean);
   if (ids.length) cleanupAssets([...new Set(ids)], 0);
 }
 // A note with nothing in it (no text, drawing, photo or sticker) isn't worth keeping in Recently Deleted
