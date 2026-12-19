@@ -69434,7 +69434,8 @@ var COMP_EXTRA = [{"id":"extra-cosmo","name":"Cosmo","kind":"Fluffy Tabby","pose
    Each one fits the companion the way the Tiny Hat, Round Glasses and Cozy Scarf do:
    - head: drawn around (0,0) at anchors.top in the hat's space (its band sits at y 0 to 4, about 34 wide)
    - face: art(g) from the eyes, g = {lx, rx, y, R, mx, gap}: R is the lens radius, kept apart on narrow faces
-   - neck: art(hw) for a body hw wide (half) at anchors.neck, like the scarf
+   - neck: art(hw) for a body hw wide (half) at anchors.neck, like the scarf. Its sides may reach 3 past hw (the scarf's rounded ends):
+     hw is set so that much ends at the body's outline. A piece that reaches further (a fluffy boa, a stole) says how far, reach: n
    Read by 98-companion.js (COMP_ACC_MORE(kit)), which has the drawing helpers. */
 var COMP_ACC_MORE = K => {
   const {OUT, WEAR, INK} = K, f = n => Math.round(n * 100) / 100;
@@ -69662,7 +69663,7 @@ var COMP_ACC_MORE = K => {
     {id: "lei", name: "Flower Lei", rarity: "rare", def: "#FF7A9C", art: hw => {
       const n = Math.max(5, Math.round(hw / 5.2)), pts = along(hw, -1.5, 6, n, .86), lv = along(hw, -.5, 6.4, n - 1, .66);
       return `${lv.map(([x, y], i) => `<ellipse cx="${x}" cy="${f(y + 2.2)}" rx="3.2" ry="1.6" transform="rotate(${i % 2 ? 25 : -25} ${x} ${f(y + 2.2)})" fill="#7ED19B" ${OUT(1.1)}/>`).join("")}${pts.map(([x, y], i) => flower(x, y, 4, WF, i % 3 === 1 ? "#FF9A3C" : "#FFD35A")).join("")}`; }},
-    {id: "sailor", name: "Sailor Collar", rarity: "rare", pat: true, def: "#2F4A8A", art: hw => {
+    {id: "sailor", name: "Sailor Collar", reach: 3.5, rarity: "rare", pat: true, def: "#2F4A8A", art: hw => {
       const e = f(hw + 1.5);
       return `<path d="M${-e} -4Q0 3 ${e} -4L${f(e + 1)} 4.6Q${f(hw * .45)} 6.8 0 14.5Q${f(-hw * .45)} 6.8 ${f(-e - 1)} 4.6Z" ${WF} ${OUT(2.2)}/><path d="M${f(e - 1.6)} 2.6Q${f(hw * .45)} 4.4 0 10.6Q${f(-hw * .45)} 4.4 ${f(-e + 1.6)} 2.6" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>
         <path d="M0 13L-5.4 10.4L-5 16.4Z" fill="#E5484D" ${OUT(1.4)}/><path d="M0 13L5.4 10.4L5 16.4Z" fill="#E5484D" ${OUT(1.4)}/><path d="M-1 13.6L-3 20.4M1 13.6L3 20.4" stroke="#E5484D" stroke-width="2.4" stroke-linecap="round"/><circle cx="0" cy="13" r="2" fill="#E5484D" ${OUT(1.3)}/>`; }},
@@ -69670,7 +69671,7 @@ var COMP_ACC_MORE = K => {
       const n = Math.max(7, Math.round(hw * 2 / 5.2) + 1), pts = along(hw, -1, 4, n, .92);
       return `${pts.map(([x, y]) => `<ellipse cx="${x}" cy="${f(y + .6)}" rx="3.8" ry="5.2" ${WF} ${OUT(1.5)}/><path d="M${x} ${f(y - 2.6)}V${f(y + 3.4)}" stroke="#C9C3D6" stroke-width=".9" stroke-linecap="round"/>`).join("")}`; }},
     // Epic
-    {id: "boa", name: "Feather Boa", rarity: "rare", pat: true, def: "#FF7AC8", icon: [-8, .9], art: hw => {
+    {id: "boa", name: "Feather Boa", reach: 6, rarity: "rare", pat: true, def: "#FF7AC8", icon: [-8, .9], art: hw => {
       const pts = along(hw, -1.5, 5, Math.max(8, Math.round(hw / 2.6)), 1).concat([[f(hw * .55 + 1), 12], [f(hw * .55 + 2), 17], [f(hw * .55 + 2.4), 22]]);
       return `${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.3" fill="${INK}" stroke="${INK}" stroke-width="3.4"/>`).join("")}${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.3" ${WF}/>`).join("")}${pts.map(([x, y], i) => `<path d="M${f(x - 2)} ${f(y - 1.2)}q1.2 -1.8 3 -1.4M${f(x + .4)} ${f(y + 2)}q1.4 -.6 2 -2" fill="none" stroke="#fff" stroke-opacity="${i % 2 ? .55 : .35}" stroke-width="1.1" stroke-linecap="round"/>`).join("")}`; }},
     {id: "crystal", name: "Crystal Pendant", rarity: "exotic", def: "#8E6BE0", art: hw =>
@@ -69687,7 +69688,7 @@ var COMP_ACC_MORE = K => {
       const pts = along(hw, -2, 6, Math.max(6, Math.round(hw / 4.2)), .9), cols = [null, null, null, null];
       return `<path d="${arcP(hw, -2, 6, 1)}" fill="none" stroke="#3E7A4A" stroke-width="1.5"/>${pts.map(([x, y], i) => { const c = cols[i % 4], fl = c ? `fill="${c}"` : WF, a = f(-x / hw * 25); return `<g transform="translate(${x} ${f(y + 1)}) rotate(${a})"><circle cy="3" r="4.4" ${fl} opacity=".3"/><rect x="-1.1" y="-.6" width="2.2" height="1.8" rx=".4" fill="#3E7A4A"/><ellipse cy="3.2" rx="1.9" ry="2.6" ${fl} ${OUT(1)}/><circle cx="-.6" cy="2.4" r=".6" fill="#fff"/></g>`; }).join("")}`; }},
     // Legendary
-    {id: "pharaoh", name: "Pharaoh's Collar", rarity: "exotic", def: "#2F6FD6", icon: [-8, .9], art: hw => {
+    {id: "pharaoh", name: "Pharaoh's Collar", reach: 3.3, rarity: "exotic", def: "#2F6FD6", icon: [-8, .9], art: hw => {
       const e = f(hw + 1), drops = along(hw, 8.4, 6, Math.max(7, Math.round(hw / 3)), .78);
       return `<path d="M${-e} -4.5Q0 2 ${e} -4.5L${f(e + 1.4)} 2Q${f(hw * .6)} 14.5 0 14.8Q${f(-hw * .6)} 14.5 ${f(-e - 1.4)} 2Z" fill="${GOLD}" ${OUT(2.2)}/>
         <path d="M${f(-hw)} -1.6Q0 7.4 ${f(hw)} -1.6" fill="none" ${WS("#2F6FD6")} stroke-width="2.8"/><path d="M${f(-hw)} 1.8Q0 13 ${f(hw)} 1.8" fill="none" stroke="#2FC9B5" stroke-width="2.4"/><path d="M${f(-hw)} -3.4Q0 4.6 ${f(hw)} -3.4M${f(-hw)} .1Q0 10.2 ${f(hw)} .1M${f(-hw)} 3.6Q0 15.6 ${f(hw)} 3.6" fill="none" stroke="${GOLD_D}" stroke-width=".8"/>
@@ -69698,13 +69699,13 @@ var COMP_ACC_MORE = K => {
       return `${line2(arcP(hw, -2.5, 9.5, .9), 1.6, WS("#F5C542")).replace(`stroke-width="1.6"`, `stroke-width="1.6" stroke-dasharray="1.6 1"`)}<circle cx="0" cy="13" r="11" fill="#FFE58A" opacity=".35"/><path d="${rays}" ${WF} ${OUT(1)}/>
         <circle cx="0" cy="13" r="6.4" ${WF} ${OUT(1.8)}/><circle cx="0" cy="13" r="4.2" fill="#E5484D" ${OUT(1.2)}/><path d="M-2.4 12.8a2.4 2.4 0 0 1 2.4 -2.4" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/><circle cx="1.4" cy="14.6" r=".7" fill="#fff" opacity=".7"/>
         ${tw(-10, 6, 2.8, 0)}${tw(10.5, 19, 2.6, 1)}${tw(f(hw * .7), -6, 2.2, 1.7)}`; }},
-    {id: "phoenixstole", name: "Phoenix Stole", rarity: "exotic", def: "#FF5A2B", icon: [-7, .85], art: hw => {
+    {id: "phoenixstole", name: "Phoenix Stole", reach: 7.4, rarity: "exotic", def: "#FF5A2B", icon: [-7, .85], art: hw => {
       // plumes fanned along the neck from the sides in, each a fire-red feather with a gold heart, then two long tail plumes
       const n = Math.max(6, Math.round(hw / 3.4)), pts = along(hw, -.5, 4.5, n, .9).map((p, i) => [p, i]).sort((a, b) => Math.abs(b[0][0]) - Math.abs(a[0][0]));
       const plume = ([x, y], len, wd) => `<g transform="translate(${x} ${y}) rotate(${f(180 - 62 * x / hw)})">${feather(len, wd, WF, 1.6)}${feather(len * .62, wd * .5, `fill="#FFD35A"`)}<path d="M0 -1V${f(-len * .78)}" stroke="#fff" stroke-opacity=".55" stroke-width=".9" stroke-linecap="round"/></g>`;
       const tail = (x, l, a) => `<g transform="translate(${f(x)} ${ny(hw, -.5, 4.5, x)}) rotate(${a})">${feather(l, 4.6, WF, 1.6)}${feather(l * .68, 2.2, `fill="#FFD35A"`)}<path d="M0 -1V${f(-l * .82)}" stroke="#fff" stroke-opacity=".55" stroke-width=".9"/><circle cy="${f(-l * .86)}" r="1.5" fill="#FFF3B0"/></g>`;
       return `${tail(hw * .42, 24, 170)}${tail(hw * .42 + 3.4, 19, 152)}${band(hw, -4.5, 3.2, 1.5, 3.2, WF, 2)}${pts.map(([p]) => plume(p, 12, 5.4)).join("")}<path d="M${f(-hw + 2)} -2.2Q0 3.4 ${f(hw - 2)} -2.2" fill="none" stroke="#FFD35A" stroke-width="1.4" stroke-linecap="round"/>${tw(f(-hw - 2), -6, 2.8, 0)}${tw(f(hw * .42 + 11), 22, 2.8, 1)}${tw(f(-hw * .4), 15, 2.2, 1.7)}`; }},
-    {id: "ermine", name: "Ermine Collar", rarity: "exotic", def: "#FFF8F0", art: hw => {
+    {id: "ermine", name: "Ermine Collar", reach: 3.3, rarity: "exotic", def: "#FFF8F0", art: hw => {
       const spots = along(hw, 0, 3.6, Math.max(4, Math.round(hw / 5)), .78);
       return `${line2(`M${f(-hw * .62)} ${ny(hw, 2.6, 3.6, -hw * .62)}Q0 ${f(17 + hw * .05)} ${f(hw * .62)} ${ny(hw, 2.6, 3.6, hw * .62)}`, 2, GOLD).replace(`stroke="${GOLD}" stroke-width="2"`, `stroke="${GOLD}" stroke-width="2" stroke-dasharray="2.6 1.2"`)}${along(hw + 1, 4.4, 3.8, Math.max(7, Math.round(hw / 2.6)), .96).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" ${WF} ${OUT(1.8)}/>`).join("")}${band(hw + 1, -5, 3.3, 4.4, 3.8, WF, 2.2)}${along(hw + 1, 4.4, 3.8, Math.max(7, Math.round(hw / 2.6)), .96).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" ${WF}/>`).join("")}<path d="M${f(-hw + 2)} -1.6Q0 4 ${f(hw - 2)} -1.6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6" stroke-linecap="round"/>
         ${spots.map(([x, y]) => `<path d="M${x} ${f(y - 1.8)}Q${f(x + 1.3)} ${f(y + .6)} ${x} ${f(y + 2.6)}Q${f(x - 1.3)} ${f(y + .6)} ${x} ${f(y - 1.8)}Z" fill="${INK}"/><circle cx="${f(x - 1.6)}" cy="${f(y - 1.4)}" r=".55" fill="${INK}"/><circle cx="${f(x + 1.6)}" cy="${f(y - 1.4)}" r=".55" fill="${INK}"/>`).join("")}
@@ -70770,7 +70771,7 @@ function COMP_SET_ITEMS(K){
         <path d="M-2.4 3L0 20L2.4 3Q0 5 -2.4 3Z" fill="#9AD8FF" ${OUT(1.2)}/><path d="M${f(-c * .55)} 10L-5 11" stroke="#D6DCE6" stroke-width="1"/><path d="M${f(c * .55)} 10L5 11" stroke="#D6DCE6" stroke-width="1"/>
         <path d="M${f(c * .52)} 13.4V7.6" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/><path d="M${f(c * .52)} 13.4V7.6" stroke="#5A95FF" stroke-width="1.2" stroke-linecap="round"/><path d="M${f(c * .52 + 2)} 13.4V8.6" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/><path d="M${f(c * .52 + 2)} 13.4V8.6" stroke="#FFC93C" stroke-width="1.2" stroke-linecap="round"/>`; }},
     // Detective: an Inverness capelet in plaid over the shoulders
-    {id: "set-inverness", name: "Inverness Capelet", def: "#9A7B55", icon: [-6, .8], art: hw => {
+    {id: "set-inverness", name: "Inverness Capelet", reach: 4.9, def: "#9A7B55", icon: [-6, .8], art: hw => {
       // it reaches a little past the shoulders and drops about half the body's width, so it never swallows a short body
       const b = f(hw + 3.4), L = f(Math.max(9, Math.min(13, hw * .5))), d = `M${f(-hw)} -4Q0 3 ${f(hw)} -4Q${f(b + 1.4)} 1 ${b} ${f(L - 3)}Q${f(b - .4)} ${L} ${f(b - 3.4)} ${f(L + .4)}Q${f(b * .5)} ${f(L + 3.4)} 0 ${f(L + 3)}Q${f(-b * .5)} ${f(L + 3.4)} ${f(-b + 3.4)} ${f(L + .4)}Q${f(-b + .4)} ${L} ${-b} ${f(L - 3)}Q${f(-b - 1.4)} 1 ${f(-hw)} -4Z`;
       return `${tartan("cpsInv", d, "var(--cp-wear,#9A7B55)", "#5A3B22", "#EADBB9", 7, [-b - 2, -5, +b + 2, +L + 4])}<path d="${d}" fill="none" ${OUT(2.4)}/><path d="M${f(-hw * .55)} 3Q${f(-hw * .7)} ${f(L * .6)} ${f(-b * .62)} ${f(L + 1.6)}M${f(hw * .55)} 3Q${f(hw * .7)} ${f(L * .6)} ${f(b * .62)} ${f(L + 1.6)}" fill="none" stroke="${INK}" stroke-opacity=".22" stroke-width="1.2" stroke-linecap="round"/>
@@ -70781,17 +70782,17 @@ function COMP_SET_ITEMS(K){
     // Astronaut: the suit's metal neck ring, blue anodised, with latches
     {id: "set-suitring", name: "Suit Neck Ring", def: "#5A95FF", icon: [-8, .85], art: hw => `${band(hw, -4.6, 3.2, 3.4, 3.4, `fill="${SILVER}"`, 2.4)}<path d="${arcP(hw, -.6, 3.3, .96)}" fill="none" ${WS("#5A95FF")} stroke-width="2.6"/>${along(hw, 2.4, 3.4, 5, .8).map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".8" fill="${SILVER_D}"/>`).join("")}${[-1, 1].map(s => `<rect x="${f(s * hw * .62 - 2)}" y="${f(ny(hw, -3, 3.3, s * hw * .62) - 1)}" width="4" height="5.4" rx="1" fill="#E5484D" ${OUT(1)}/>`).join("")}<path d="M${f(-hw + 3)} -2.6Q0 3 ${f(hw - 3)} -2.6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1" stroke-linecap="round"/>`},
     // Vampire: a towering cape collar, black outside and crimson inside, a ruby clasp
-    {id: "set-vampcollar", name: "Count's Collar", def: "#C21837", icon: [-2, .7], art: hw => {
+    {id: "set-vampcollar", name: "Count's Collar", reach: 8.4, def: "#C21837", icon: [-2, .7], art: hw => {
       const t = f(hw + 7), side = s => `<path d="M${f(s * hw * .4)} 1Q${f(s * (hw + 2))} -2 ${f(s * t)} -20Q${f(s * (hw + 9))} -10 ${f(s * (hw + 6))} 2Q${f(s * hw * .8)} 4 ${f(s * hw * .4)} 1Z" fill="#1E1B26" ${OUT(2)}/><path d="M${f(s * hw * .5)} 0Q${f(s * (hw + 1))} -2 ${f(s * (t - 1.4))} -17Q${f(s * (hw + 5.6))} -8 ${f(s * (hw + 4))} 1Z" ${WF}/>`;
       return `${side(-1)}${side(1)}<path d="M${f(-hw)} -4Q0 3 ${f(hw)} -4V0Q0 7 ${f(-hw)} 0Z" fill="#1E1B26" ${OUT(2)}/>${line2("M-6 3Q0 6 6 3", 1, GOLD)}<path d="M0 1.6L2.8 4.6L0 7.8L-2.8 4.6Z" fill="${GOLD}" ${OUT(1.1)}/>${gem(0, 4.6, 1.9, "#C21837", .7)}`; }},
     // Elf: a green ranger's cloak collar, hood folds behind, a gold leaf clasp
-    {id: "set-rangercloak", name: "Ranger's Cloak", def: "#2F7A44", icon: [-6, .8], lift: {"japan-musu": 8, "france-coco": 4, "cafe-latte": 1}, art: hw => {
+    {id: "set-rangercloak", name: "Ranger's Cloak", reach: 3.9, def: "#2F7A44", icon: [-6, .8], lift: {"japan-musu": 8, "france-coco": 4, "cafe-latte": 1}, art: hw => {
       const b = f(hw + 4);
       return `<path d="M${f(-hw - 2)} -3Q${-b} -12 ${f(-hw * .4)} -9Q0 -7 ${f(hw * .4)} -9Q${b} -12 ${f(hw + 2)} -3Z" ${WF} ${OUT(2)}/><path d="M${f(-hw - 2)} -3Q${-b} -12 ${f(-hw * .4)} -9Q0 -7 ${f(hw * .4)} -9Q${b} -12 ${f(hw + 2)} -3Z" fill="${INK}" opacity=".22"/>
         <path d="M${f(-hw)} -4Q0 3 ${f(hw)} -4L${b} 10Q0 15 ${-b} 10Z" ${WF} ${OUT(2.2)}/><path d="M${f(-hw * .5)} 2Q${f(-hw * .6)} 6 ${f(-hw * .7)} 11M${f(hw * .5)} 2Q${f(hw * .6)} 6 ${f(hw * .7)} 11" fill="none" stroke="${INK}" stroke-opacity=".2" stroke-width="1.2"/>
         <path d="M0 0Q4.6 3.6 0 9Q-4.6 3.6 0 0Z" fill="${GOLD}" ${OUT(1.2)}/><path d="M0 1.6V8M0 4L1.8 2.8M0 6L-1.8 4.8" stroke="${GOLD_D}" stroke-width=".7" stroke-linecap="round"/>`; }},
     // Frost: a fluffy snow-white stole with an icy clasp
-    {id: "set-snowstole", name: "Snow Fox Stole", def: "#FFFFFF", icon: [-8, .85], lift: {"japan-musu": 1.5}, art: hw => {
+    {id: "set-snowstole", name: "Snow Fox Stole", reach: 5.5, def: "#FFFFFF", icon: [-8, .85], lift: {"japan-musu": 1.5}, art: hw => {
       const pts = along(hw, -1, 3.6, Math.max(7, Math.round(hw / 2.8)), .98);
       return `${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.6" fill="${INK}" stroke="${INK}" stroke-width="3.2"/>`).join("")}${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.6" ${WF}/>`).join("")}${pts.map(([x, y], i) => `<path d="M${f(x - 2)} ${f(y - 1)}q1 -1.4 2.6 -1" fill="none" stroke="#D6EAF7" stroke-width=".9" stroke-linecap="round"/>${i % 3 === 1 ? `<path d="M${x} ${f(y + 1.6)}v1.6" stroke="#9AB8D0" stroke-width=".9" stroke-linecap="round"/>` : ""}`).join("")}
         <path d="M0 2.4L3.4 6.6L0 10.8L-3.4 6.6Z" fill="#9BE3FF" ${OUT(1.3)}/><path d="M0 4V9.4M-1.8 6.6H1.8" stroke="#fff" stroke-width=".7" stroke-linecap="round"/>`; }},
@@ -70812,7 +70813,7 @@ function COMP_SET_ITEMS(K){
       return `<clipPath id="cpsShawl"><path d="${d}"/></clipPath><path d="${d}" ${WF} ${OUT(2.2)}/><g clip-path="url(#cpsShawl)"><path d="${S.map(([x, y], i) => (i ? "L" : "M") + f(x * hw) + " " + y).join("")}" fill="none" stroke="${GOLD}" stroke-width=".6" stroke-opacity=".8"/>${S.map(([x, y], i) => i % 2 ? `<circle cx="${f(x * hw)}" cy="${y}" r=".9" fill="#FFF3B0"/>` : A("glow", spark(x * hw, y, 1.8, "#FFF3B0"), `animation-delay:${-i * .5}s`)).join("")}</g>
         <path d="M${f(-hw * .7)} 9Q0 15 ${f(hw * .7)} 9" fill="none" stroke="${GOLD}" stroke-width="1" stroke-dasharray=".4 2.2" stroke-linecap="round"/>`; }},
     // Pharaoh: the broad usekh collar in rings of lapis, gold, carnelian and turquoise, teardrops round the edge
-    {id: "set-usekh", name: "Usekh Collar", def: "#2E5AAC", icon: [-6, .8], art: hw => {
+    {id: "set-usekh", name: "Usekh Collar", reach: 3.5, def: "#2E5AAC", icon: [-6, .8], art: hw => {
       const w = f(hw + 1.6), rings = [[-4, "#F5C542"], [-.6, "var(--cp-wear,#2E5AAC)"], [2.8, "#F5C542"], [6.2, "#C8452E"], [9.4, "#2FB5C9"]];
       const outer = `M${-w} -4Q0 4 ${w} -4Q${f(w + 4)} 6 ${f(w * .72)} 13Q0 22 ${f(-w * .72)} 13Q${f(-w - 4)} 6 ${-w} -4Z`;
       const drops = along(hw * .78, 14, 6, Math.max(7, Math.round(hw / 3)), .95).map(([x, y]) => `<path d="M${f(x - 1.3)} ${f(y - .6)}Q${x} ${f(y - 1.6)} ${f(x + 1.3)} ${f(y - .6)}Q${f(x + 1.3)} ${f(y + 2.2)} ${x} ${f(y + 3)}Q${f(x - 1.3)} ${f(y + 2.2)} ${f(x - 1.3)} ${f(y - .6)}Z" fill="${GOLD}" ${OUT(.8)}/>`).join("");
@@ -71067,7 +71068,7 @@ function COMP_SET_ITEMS(K){
         <path d="M${f(-hw)} -4Q0 3 ${f(hw)} -4Q${f(hw + .6)} -.4 ${f(hw - 1.4)} 1.4Q${f(hw * .4)} 4.2 0 4.8Q${f(-hw * .4)} 4.2 ${f(-hw + 1.4)} 1.4Q${f(-hw - .6)} -.4 ${f(-hw)} -4Z" fill="#8E9BB3" ${OUT(1.8)}/><path d="M${f(-hw + 3)} -1.6Q0 3.2 ${f(hw - 3)} -1.6" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1" stroke-linecap="round"/>
         ${bolt(0, 5.4, .8, "#FFD35A")}`; }},
     // Seraph: a stole of white feathers fanned round the neck
-    {id: "set-featherstole", name: "Feather Stole", def: "#FFFFFF", icon: [-8, .85], art: hw => {
+    {id: "set-featherstole", name: "Feather Stole", reach: 4.4, def: "#FFFFFF", icon: [-8, .85], art: hw => {
       // soft rounded feathers hanging in two overlapping rows round the neck, a gold clasp in the middle
       const plume = (x, y, a, l, w, fill) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 0Q${-w} ${f(l * .35)} ${f(-w * .5)} ${f(l * .8)}Q0 ${f(l * 1.05)} ${f(w * .5)} ${f(l * .8)}Q${w} ${f(l * .35)} 0 0Z" ${fill} ${OUT(1.2)}/><path d="M0 1V${f(l * .7)}" stroke="#D6CCE6" stroke-width=".7" stroke-linecap="round"/></g>`;
       const back = along(hw, -2.4, 3.6, Math.max(6, Math.round(hw / 3.6)), .98), front = along(hw, -.6, 4.2, Math.max(5, Math.round(hw / 3.6)), .82);
@@ -71278,7 +71279,7 @@ COMP_SET_PARTS.push((K, T) => {
       const wing = `<path d="M1 -.6Q5 -7.4 12.2 -5.8Q14.8 -.8 8.6 2.2Q4.4 2.8 1 1Z" ${WF} ${OUT(1.6)}/><path d="M1 1.4Q7.2 2.4 9.4 6.6Q8.4 10.2 4.4 9.4Q1.4 7.2 1 2.4Z" ${WF} ${OUT(1.5)}/><path d="M3.4 -1.4Q6.6 -5 10.8 -4.6" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1" stroke-linecap="round"/><circle cx="9.2" cy="-1.8" r="1.7" fill="#FFE07A" ${OUT(.7)}/><circle cx="5.4" cy="6.2" r="1.1" fill="#fff" opacity=".85"/><path d="M2.4 .6Q6 .4 9.4 -1" fill="none" stroke="${INK}" stroke-opacity=".2" stroke-width=".8"/>`;
       return `${line2(arcP(hw, -2.6, 3.4, .88), 1.3, "#6DBE5A")}<g transform="translate(0 2)">${wing}<g transform="scale(-1 1)">${wing}</g><ellipse cx="0" cy="1.4" rx="1.7" ry="4.6" fill="#3A3450" ${OUT(1.1)}/><path d="M-.6 -2.8Q-1.2 -4.4 -2.6 -5M.6 -2.8Q1.2 -4.4 2.6 -5" fill="none" stroke="${INK}" stroke-width=".8" stroke-linecap="round"/><circle cx="-.5" cy="-.6" r=".5" fill="#fff" opacity=".7"/></g>`; }},
     // Summer: an inflatable swim ring in stripes, worn round the neck
-    {id: "set-swimring", name: "Swim Ring", def: "#FF5A5F", icon: [-8, .85], art: hw => {
+    {id: "set-swimring", name: "Swim Ring", reach: 4.4, def: "#FF5A5F", icon: [-8, .85], art: hw => {
       const w = hw + 2, d = bandD(f(w), -5.4, 3.2, 4.8, 3.6);
       let st = ""; for (let i = 0; i < 8; i += 2) { const a = Math.sin(-Math.PI / 2 + i * Math.PI / 8) * (w + 3), b = Math.sin(-Math.PI / 2 + (i + 1) * Math.PI / 8) * (w + 3); st += `<path d="M${f(a)} -10H${f(b)}V12H${f(a)}Z" ${WF}/>`; }
       return `<clipPath id="cpsSeaRing"><path d="${d}"/></clipPath><path d="${d}" fill="#FFFDF8"/><g clip-path="url(#cpsSeaRing)">${st}<path d="${arcP(w, 3.6, 3.6, 1.1)}" fill="none" stroke="${INK}" stroke-opacity=".14" stroke-width="3"/></g><path d="${d}" fill="none" ${OUT(2.4)}/>
@@ -71293,7 +71294,7 @@ COMP_SET_PARTS.push((K, T) => {
       return `${fringe(k + 4.4, 16.6, k + 10.6, 14.6)}${fill("cpsSeaKn2", T2)}${fringe(k - 6.2, 17.4, k + 1, 18.4)}${fill("cpsSeaKn1", T1)}${fill("cpsSeaKnB", B)}<path d="M${f(-hw + 3)} -1.6Q0 3.4 ${f(hw - 3)} -1.6" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.2" stroke-linecap="round"/>
         <ellipse cx="${f(k + 1.4)}" cy="5" rx="3.4" ry="3" ${WF} ${OUT(1.8)}/><path d="M${f(k - .4)} 3.6Q${f(k + 1.4)} 5.4 ${f(k + 3.2)} 3.8" fill="none" stroke="#7A4A12" stroke-opacity=".35" stroke-width=".8"/>`; }},
     // Arctic: the quilted collar of an expedition parka, a fur ruff along the top and a zip
-    {id: "set-parkacollar", name: "Parka Collar", def: "#E5583A", icon: [-8, .85],
+    {id: "set-parkacollar", name: "Parka Collar", reach: 3.5, def: "#E5583A", icon: [-8, .85],
       // on the rice ball the mouth sits right at the neck, so the fur ruff drops a little to keep clear of it
       lift: {"japan-musu": 2}, art: hw => {
       const w = hw + .8, d = bandD(f(w), -4.2, 3.2, 4.8, 3.6), fur = "#F3F5FA";
@@ -71785,7 +71786,7 @@ COMP_SET_PARTS.push((K, T) => {
           let coil = `M${f(+a + 1)} 7.4`; for (let i = 1; i <= 7; i++) coil += `q${i % 2 ? 1.6 : -1.6} .8 0 1.6`;
           return `${line2(`M${f(-a + 2.4)} -3.4Q${f(-hw * .9)} -3.8 ${f(-hw - .4)} -3.6`, 1.9, SILVER)}${line2(`M${f(+a - 2.4)} -3.4Q${f(hw * .9)} -3.8 ${f(+hw + .4)} -3.6`, 1.9, SILVER)}${cup(-1)}${cup(1)}${line2(coil, .6, "#2B2233")}<rect x="${f(+a)}" y="18.6" width="2" height="2.8" rx=".5" fill="${SILVER}" ${OUT(.7)}/>`; }},
       // Music: a ruff of folded sheet music, the staves running round it, a wine-red bow at the throat
-      {id: "set-sheetruff", name: "Sheet Music Ruff", def: "#FFF8E7", icon: [-8, .85], art: hw => {
+      {id: "set-sheetruff", name: "Sheet Music Ruff", reach: 4.9, def: "#FFF8E7", icon: [-8, .85], art: hw => {
         const n = Math.max(8, Math.round(hw / 2.4)) * 2, top = along(hw, -2.8, 3.4, n + 1, 1), bot = top.map(([x, y]) => [f(x * 1.14), f(+y + 7.6)]);
         const lerp = (a, b, t) => [a[0] * (1 - t) + b[0] * t, a[1] * (1 - t) + b[1] * t];
         let s = ""; for (let k = 0; k < n; k++) { const tl = top[k].map(Number), tr = top[k + 1].map(Number), bl = bot[k].map(Number), br = bot[k + 1].map(Number);
@@ -72074,7 +72075,7 @@ COMP_SET_PARTS.push((K, T) => {
       const ribs = [...Array(Math.round(hw / 1.6))].map((_, i, a) => { const x = -hw + 1 + (2 * hw - 2) * i / (a.length - 1); return `<path d="M${f(x)} ${f(+ny(hw, y0, dp, x) + .4)}v1.2M${f(x)} ${f(+ny(hw, y1, 3.4, x) - 1.4)}v1.2" stroke="${INK}" stroke-opacity=".25" stroke-width=".8" stroke-linecap="round"/>`; }).join("");
       return `${band(hw, y0, dp, y1, 3.4, WF, 2.4)}${ribs}${cx.map(x => `<path d="M${f(x - 2.6)} ${f(+ny(hw, y0, dp, x) + 1.6)}V${f(+ny(hw, y1, 3.4, x) - 1.6)}M${f(x + 2.6)} ${f(+ny(hw, y0, dp, x) + 1.6)}V${f(+ny(hw, y1, 3.4, x) - 1.6)}" stroke="${INK}" stroke-opacity=".25" stroke-width=".9"/>${cable(x)}`).join("")}`; }},
     // Christmas: a garland of holly leaves and berries, a red bow and a jingle bell in front
-    {id: "set-hollycollar", name: "Holly Garland", def: "#2F8F4E", anim: true, icon: [-8, .85], art: hw => {
+    {id: "set-hollycollar", name: "Holly Garland", reach: 3.3, def: "#2F8F4E", anim: true, icon: [-8, .85], art: hw => {
       const L = "M-5 0L-4 -1.4L-2.8 -.9L-1.7 -2.2L-.4 -1.4L.9 -2.3L2 -1.2L3.4 -1.8L5 0L3.4 1.8L2 1.2L.9 2.3L-.4 1.4L-1.7 2.2L-2.8 .9L-4 1.4Z";
       const n = Math.max(6, Math.round(hw / 2.8)), pts = along(hw, -2.8, 3.4, n, .95);
       return `${pts.map(([x, y], i) => `<g transform="translate(${x} ${y}) rotate(${f(+tilt(hw, 3.4, +x) + (i % 2 ? 28 : -28))}) scale(.9)"><path d="${L}" ${WF} ${OUT(1.2)}/><path d="M-4 0H4" stroke="#fff" stroke-opacity=".4" stroke-width=".6"/></g>`).join("")}
@@ -72592,7 +72593,7 @@ COMP_SET_PARTS.push((K, T) => {
         <path d="${rr(-6.6, 8.8, 13.2, 5.4, 1.4)}" ${WF} ${OUT(1.5)}/><path d="${rr(-6.6, 8.8, 13.2, 5.4, 1.4)}" fill="#fff" opacity=".15"/><path d="M-5.2 10.2H5.2" stroke="#fff" stroke-opacity=".5" stroke-width=".6" stroke-dasharray="1 1"/><path d="M0 8.8V14.2" stroke="${INK}" stroke-opacity=".3" stroke-width=".8"/>
         ${[-6.4, 6.4].map(x => `<circle cx="${x}" cy="5" r="1.1" fill="${SILVER}" ${OUT(.7)}/>`).join("")}`; }},
     // Aquarium: a sea anemone worn as a ruff, plump tentacles with pale tips, and a clownfish nestled in it
-    {id: "set-anemoneruff", name: "Anemone Ruff", def: "#C77DFF", anim: true, icon: [-8, .85], art: hw => {
+    {id: "set-anemoneruff", name: "Anemone Ruff", reach: 3.5, def: "#C77DFF", anim: true, icon: [-8, .85], art: hw => {
       const n = Math.max(9, Math.round(hw / 2)), pts = along(hw, -.8, 3.6, n, .97), dy = (x, k) => { const sl = -2 * 3.6 * x / (hw * hw), m = Math.hypot(1, sl); return [f(-sl / m * k), f(1 / m * k)]; };
       const ten = ([x, y], i, L) => { const [nx, ny2] = dy(+x, L), tx = f(+x + +nx * 1 + (i % 2 ? .8 : -.8)), ty = f(+y + +ny2); return `<path d="M${x} ${y}Q${f(+x + +nx * .5 + (i % 2 ? -1 : 1))} ${f(+y + +ny2 * .5)} ${tx} ${ty}" fill="none" stroke="${INK}" stroke-width="4.4" stroke-linecap="round"/><path d="M${x} ${y}Q${f(+x + +nx * .5 + (i % 2 ? -1 : 1))} ${f(+y + +ny2 * .5)} ${tx} ${ty}" fill="none" ${WS("#C77DFF")} stroke-width="2.4" stroke-linecap="round"/><circle cx="${tx}" cy="${ty}" r="1.4" fill="#FFD6F0" stroke="${INK}" stroke-width=".5"/>`; };
       const fx = f(-Math.min(hw * .36, 8)), fy = f(ny(hw, -.8, 3.6, fx) + 4.4);
@@ -72918,6 +72919,77 @@ COMP_SET_PARTS.push((K, T) => {
   ];
   return {head, face, neck, chest};
 });
+/* ===== module: 98-companion-neckfit.js ===== */
+/* Made by tools/companion-neck-fit.js --write (don't edit by hand): each companion's width where neckwear wraps, measured from its
+   drawing (the body's outline, without arms, wings or tail, where a scarf's rounded ends stand out most). 98-companion.js wraps the
+   scarf, the cape's collar and every other neck item to it, so they end at the outline instead of standing out past it.
+   A companion not listed wraps to anchors.neck's 5th number (it's measured no narrower than that) */
+var COMP_NECK_FIT = {
+  "alpine-edelweiss":45,"alpine-goat":33,"alpine-peak":79,"aquarium-curly":20.5,"aquarium-glide":38.5,"aquarium-puff":49.5,
+  "arcade-skate":56.5,"arcade-sun":49.5,"arcade-tape":80.5,"arctic-bear":42.5,"arctic-narwhal":55.5,"arctic-seal":63,
+  "atlantis-hippocampus":51.5,"atlantis-kraken":51.5,"atlantis-turtle":51.5,"autumn-acorn":33.5,"autumn-fawn":29.5,"autumn-leaf":64,
+  "baking-cupcake":43.5,"baking-macaron":62.5,"baking-piglet":33.5,"balloons-balloon":60,"balloons-hamster":38.5,
+  "bamboo-firefly":29.5,"bamboo-panda":39.5,"bamboo-stalk":40.5,"biology-amoeba":67.5,"biology-dna":49.5,"biology-tardigrade":66,
+  "birthday-cake":68.5,"birthday-popper":34.5,"bokeh-jar":50.5,"bokeh-orb":37.5,"brazil-cocada":66,"brazil-mico":40,
+  "brazil-tuca":40.5,"business-bull":31,"business-case":78.5,"business-piggy":26,"cafe-bean":44.5,"campfire-lumen":48.5,
+  "campfire-moosey":35,"campfire-smory":66.5,"canada-bucky":51,"canada-mapleton":44.5,"canada-mooska":58.5,"candy-gummy":33.5,
+  "candy-mallow":65,"candy-wrap":42.5,"cats-box":59,"cats-kitten":43.5,"cats-toebean":56,"chem-beaker":58.5,"chem-flask":72,
+  "chem-molecule":39,"cityofgold-frog":51.5,"cityofgold-jaguar":51.5,"cityofgold-macaw":51.5,"civics-ballot":68.5,"civics-gavel":81,
+  "civics-scales":38.5,"comms-megaphone":62.5,"comms-mic":36.5,"comms-radio":82.5,"compsci-duck":39.5,"compsci-floppy":63.5,
+  "compsci-robot":27,"concert-metronome":70.5,"concert-piano":83.5,"concert-violin":52.5,"culinary-basil":51,"culinary-toque":35.5,
+  "culinary-twirly":42.5,"diadelosmuertos-cempa":60,"diadelosmuertos-dulce":37.5,"diadelosmuertos-xolo":42,"diwali-diya":42.5,
+  "diwali-kandil":44.5,"diwali-peacock":56.5,"dragonpeak-hatchling":51.5,"dragonpeak-redpanda":51.5,"dragonpeak-snowleopard":51.5,
+  "dunes-camel":23,"dunes-fennec":30,"dunes-wisp":36,"easter-carrot":46,"easter-chick":63.5,"easter-egg":61,"education-apple":65.5,
+  "education-bus":76.5,"egypt-kheper":66,"egypt-miu":43,"engineering-arm":14.5,"engineering-beaver":39.5,"film-clappy":30.5,
+  "film-poppy":57,"film-spotty":19.5,"forest-hedgehog":46.5,"forest-pinecone":57,"forest-squirrel":28.5,"france-bijou":40.5,
+  "france-mac":64,"galaxy-alien":33,"galaxy-moonrock":73.5,"gaming-potion":35,"gaming-slime":72.5,"gardening-ladybug":22.5,
+  "gardening-pot":50.5,"geology-geode":76.5,"geology-sprite":42.5,"graduation-diploma":46.5,"graduation-laurel":33,
+  "greece-elia":50.5,"greece-glafka":48,"greece-kiki":42,"greenhouse-misty":54.5,"greenhouse-prickles":48.5,"halloween-ghost":64.5,
+  "halloween-pumpkin":68,"hanukkah-candle":40.5,"hanukkah-donut":31,"hanukkah-dreidel":50.5,"holi-puffy":57.5,"holi-rang":48.5,
+  "holi-spritz":54.5,"italy-brio":62.5,"italy-gela":39,"italy-limo":57,"japan-daru":77.5,"japan-kuri":51.5,"jelly-jellyfish":42.5,
+  "jelly-seaslug":81,"july4-eaglet":49.5,"july4-rocket":40.5,"july4-star":52,"justice-beagle":34,"justice-lens":48.5,
+  "justice-print":56.5,"knitting-alpaca":31,"knitting-mitten":34,"knitting-yarn":48.5,"koi-frog":50.5,"koi-koi":34.5,
+  "koi-lotus":31.5,"lavenderfields-moth":30,"lavenderfields-sachet":57.5,"lemonade-bird":30.5,"lemonade-glass":55.5,
+  "lemonade-lemon":56.5,"lunarnewyear-dragon":23.5,"lunarnewyear-lantern":53,"marinebio-kelpie":46,"marinebio-subby":72,
+  "math-cube":78.5,"math-nautilus":28,"math-pi":48.5,"mexico-concha":36.5,"mexico-pico":36.5,"mexico-tito":43.5,
+  "midautumn-bing":62.5,"midautumn-osma":63,"midautumn-tuzi":45,"mint-axolotl":39,"mint-nib":52,"mint-scoop":55,"morocco-fenn":43.5,
+  "morocco-limoun":57.5,"mushrooms-fiddle":20.5,"mushrooms-toadie":47.5,"music-bird":62.5,"music-drum":63.5,"music-note":29.5,
+  "neon-boba":47,"neon-glider":31,"neon-vendi":56.5,"newyear-clock":49.5,"newyear-disco":44,"newyear-hat":65.5,
+  "nighttrain-choo":74.5,"nighttrain-satchel":82.5,"nighttrain-stub":46.5,"nursing-bandage":58.5,"nursing-heart":52.5,
+  "nursing-teddy":32,"observatory-atom":31.5,"observatory-comet":33.5,"observatory-scope":40.5,"ocean-lighthouse":52,
+  "ocean-octopus":36,"ocean-otter":39.5,"onsen-kapi":58.5,"onsen-momo":37,"onsen-yuzu":47.5,"painting-chameleon":34.5,
+  "painting-palette":43.5,"painting-tube":46,"photography-camera":82.5,"photography-film":48.5,"photography-raccoon":41,
+  "plain-owl":66.5,"plain-packy":66.5,"plain-sum":56.5,"pottery-glaze":58.5,"pottery-lumpy":76,"pottery-steepy":53.5,
+  "pride-flamingo":12.5,"pride-prism":66,"pride-ribbon":35,"psych-brain":50.5,"psych-bubble":53,"psych-sheep":22,"rain-cloud":65.5,
+  "rain-duck":43,"rain-snail":78,"rainforest-dart":68.5,"rainforest-tiko":26.5,"ramadan-hilal":28.5,"ramadan-kahki":59,
+  "ramadan-nuri":44.5,"ramen-naru":71.5,"ramen-nori":51.5,"ramen-yolky":66.5,"reading-book":68.5,"reading-quill":39,
+  "reading-worm":23.5,"rooftops-moon":30,"rooftops-tower":61,"ruins-knight":32,"ruins-scroll":50.5,"sakura-dango":34.5,
+  "sakura-shiba":41,"savanna-sentry":28,"savanna-stretch":16,"sketchcity-compass":23.5,"sketchcity-crane":50.5,
+  "sketchcity-house":50.5,"spring-butterfly":33.5,"spring-mole":51,"spring-tulip":38,"stpatricks-leprechaun":32.5,
+  "stpatricks-pot":52.5,"stpatricks-shamrock":29,"summer-ball":53,"summer-melon":69.5,"summer-scoop":48.5,"sunflowers-bale":78.5,
+  "sunflowers-chirpy":35,"sunflowers-sole":30,"sunset-crab":49.5,"sunset-gull":41,"sunset-starfish":39,"thailand-chang":48.5,
+  "thailand-mamuang":77,"thailand-tukky":77,"thanksgiving-corn":45.5,"thanksgiving-pie":72.5,"thanksgiving-turkey":54,
+  "tidepool-annie":46.5,"tidepool-pippin":43,"tidepool-spike":48,"track-watch":57,"valentines-heart":48,"valentines-lovebird":62,
+  "valley-earth":39.5,"valley-moss":55.5,"valley-turbine":24,"venice-gondi":81.5,"venice-masca":32.5,"venice-pippo":33,
+  "volcano-ember":55,"volcano-iggy":41,"volcano-pumi":59,"winter-bunny":40.5,"winter-penguin":51,"winter-sprite":30,
+  "writing-pen":42.5,"writing-raven":65,"writing-typewriter":74,"xmas-bulb":50.5,"xmas-gift":60.5,"xmas-reindeer":34.5
+};
+/* The companions whose arms start level with their neckwear: they wear it over their arms (the rest, under) */
+var COMP_NECK_OVER = {
+  "alpine-goat":1,"arctic-bear":1,"atlantis-hippocampus":1,"atlantis-kraken":1,"atlantis-turtle":1,"baking-macaron":1,
+  "balloons-dog":1,"balloons-hamster":1,"bamboo-panda":1,"biology-tardigrade":1,"bokeh-dandelion":1,"brazil-mico":1,"brazil-tuca":1,
+  "business-bull":1,"cafe-croissant":1,"cafe-latte":1,"canada-bucky":1,"candy-gummy":1,"cityofgold-frog":1,"cityofgold-jaguar":1,
+  "cityofgold-macaw":1,"comms-megaphone":1,"comms-mic":1,"compsci-duck":1,"compsci-robot":1,"diadelosmuertos-dulce":1,"diner-buns":1,
+  "diwali-peacock":1,"dragonpeak-hatchling":1,"dragonpeak-redpanda":1,"dragonpeak-snowleopard":1,"dunes-fennec":1,"easter-carrot":1,
+  "easter-chick":1,"egypt-miu":1,"engineering-beaver":1,"forest-hedgehog":1,"france-coco":1,"france-mac":1,"galaxy-alien":1,
+  "graduation-cap":1,"greece-glafka":1,"greece-kiki":1,"hanukkah-candle":1,"italy-limo":1,"japan-kuri":1,"japan-musu":1,
+  "jelly-clam":1,"jelly-jellyfish":1,"july4-eaglet":1,"justice-beagle":1,"koi-frog":1,"koi-lotus":1,"mexico-tito":1,
+  "midautumn-tuzi":1,"morocco-fenn":1,"neon-vendi":1,"nighttrain-stub":1,"ocean-otter":1,"onsen-kapi":1,"onsen-momo":1,
+  "painting-palette":1,"photography-camera":1,"photography-raccoon":1,"plain-rubi":1,"plain-sum":1,"pottery-lumpy":1,"rain-duck":1,
+  "rainforest-dart":1,"rainforest-mosey":1,"reading-worm":1,"rooftops-pigeon":1,"ruins-hourglass":1,"ruins-knight":1,
+  "savanna-sentry":1,"sketchcity-compass":1,"spring-mole":1,"stpatricks-leprechaun":1,"summer-scoop":1,"venice-masca":1,
+  "winter-penguin":1
+};
 /* ===== module: 98-companion.js ===== */
 /* Studyboard 1.11.0 */
 (() => {
@@ -73047,6 +73119,11 @@ COMP_SET_PARTS.push((K, T) => {
   // like the Galaxy Scarf's band): hidden by an attribute, so stills drawn as pictures leave it out too
   const PAT_ONLY = ' data-patonly="1" display="none"';
   // The scarf, the cape and its collar are drawn to a half-width hw, so they wrap the whole body (anchors.neck's 5th number: the body's width there)
+  // how far a neck item's sides reach past its half-width hw: the scarf's rounded ends, outline and all (an item that reaches
+  // further sets reach: a fluffy boa, a stole)
+  const NECK_REACH = 3;
+  // and how far past the body's outline those sides go, so a piece reads as going round the body, not stopping at its edges
+  const NECK_WRAP = 1.5;
   const scarfArt = hw => { const k = f1(hw * 0.45 - 9.5), e = f1(hw + 4), h = f1(hw - 2);
     return `<path d="M${-hw} -5Q0 2 ${hw} -5Q${e} 0 ${hw} 5.5Q0 12 ${-hw} 5.5Q${-e} 0 ${-hw} -5Z" ${WEAR} ${OUT(2.4)}/><path d="M${-h} -1.5Q0 5 ${h} -1.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/><g${k ? ` transform="translate(${k} 0)"` : ""}><path d="M6 4L9 21L18 19.5L13 3Z" ${WEAR} ${OUT(2.4)}/><path d="M10.5 14.5L16 13.6" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/><path d="M10 21.4l-.4 2.6M13.4 20.8l-.2 2.6M16.6 20.2l.2 2.6" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/><circle cx="9.5" cy="4" r="4.4" ${WEAR} ${OUT(2.4)}/></g>`; };
   // the cape flares to at least bw (half-width), so it shows past a wide body (anchors.neck's 6th number: the body's widest point under the neck; a 7th sets the collar's width)
@@ -73161,8 +73238,18 @@ COMP_SET_PARTS.push((K, T) => {
     };
     const worn = wornList(o.wear), tints = o.tint || tintsNow();
     const na = pt(A.neck) ? A.neck : [60, c.neck[1], 1], ns = num(na[2]) ? na[2] : 1, capeA = [na[0], na[1], f1(ns * 0.95)];
-    // the body's width at the neck: the scarf's rounded ends and the collar reach just past its outline (under a separate head the collar hugs the narrower neck); the bow tie stays well inside it
-    const wrapW = num(na[4]) ? na[4] : 0, drapeW = num(na[5]) ? na[5] : 0, hwAt = s => wrapW ? f1(Math.max(12, (wrapW / 2 + 1) / s - 2)) : 0, collarAt = s => num(na[6]) ? f1(na[6] / 2 / s) : wrapW ? f1(Math.max(12, (wrapW / 2 + (partSvg(P.head) ? -3.5 : 0.4)) / s)) : 0;
+    // the body's width at the neck (anchors.neck's 5th number): the bow tie stays well inside it
+    const wrapW = num(na[4]) ? na[4] : 0;
+    // fitW: the width neckwear wraps to, the body's own outline there as measured from the drawing (98-companion-neckfit.js), else
+    // that 5th number. A neck item's sides reach NECK_REACH past its half-width hw (a scarf's rounded ends and their outline), so hw
+    // is set for them to end at the body's outline and not stand out past it; an item that reaches further says so (reach)
+    // over the arms: a companion whose arms start level with its neckwear (their upper part where it sits) wears it over them, one
+    // whose arms only meet it lower down, under (scarfOverArms says so by hand; 98-companion-neckfit.js from the drawing)
+    const overArms = !!(c.scarfOverArms || typeof COMP_NECK_OVER === "object" && COMP_NECK_OVER && COMP_NECK_OVER[c.id]);
+    const fitW = typeof COMP_NECK_FIT === "object" && COMP_NECK_FIT && num(COMP_NECK_FIT[c.id]) && wrapW ? Math.min(wrapW, COMP_NECK_FIT[c.id]) : wrapW;
+    const drapeW = num(na[5]) ? na[5] : 0, hwAt = (s, reach) => fitW ? f1(Math.max(12, fitW / 2 / s - (num(reach) ? reach : NECK_REACH) + NECK_WRAP)) : 0;
+    // the cape's collar (its edge reaches 1 past hw): to the outline too (a 7th number sets it outright)
+    const collarAt = s => num(na[6]) ? f1(na[6] / 2 / s) : fitW ? f1(Math.max(12, fitW / 2 / s - 1)) : 0;
     // anchors.bow (optional): where the bow tie goes when something hangs over the neck (a toucan's beak)
     const bowA = pt(A.bow) ? A.bow : wrapW ? [na[0], na[1], f1(Math.max(0.5, Math.min(ns, wrapW * 0.6 / 41))), na[3] || 0] : na;
     const chestA = pt(A.chest) ? [A.chest[0], A.chest[1], f1((num(A.chest[2]) ? A.chest[2] : 1) * 1.3)] : A.chest;
@@ -73206,7 +73293,7 @@ COMP_SET_PARTS.push((K, T) => {
     const pinItem = MORE.find(a => a.slot === "chest" && a.at !== "mid" && worn.includes(a.id));
     const clearFor = a => { if (!pinItem || !pt(pinA)) return null; const b = Array.isArray(pinItem.box) ? pinItem.box : [-8, -8, 8, 8], k = (num(pinA[2]) ? pinA[2] : 1) / ns, dy = a.lift && num(a.lift[c.id]) ? a.lift[c.id] : 0;
       const X = (pinA[0] - na[0]) / ns, Y = (pinA[1] - na[1]) / ns - dy; return {x1: X + b[0] * k, y1: Y + b[1] * k, x2: X + b[2] * k, y2: Y + b[3] * k}; };
-    const neckArt = (a, part) => lifted(a, a[part](wrapW ? hwAt(ns) : 21, clearFor(a)));
+    const neckArt = (a, part) => lifted(a, a[part](wrapW ? hwAt(ns, a.reach) : 21, clearFor(a)));
     const neckBack = MORE.filter(a => a.slot === "neck" && a.back && worn.includes(a.id)).map(a => acc(a.id, A.neck, neckArt(a, "back"))).join("");
     // a neck item's front (over(hw)): drawn after the chest items, so a pinned badge never covers it (the stethoscope's chest piece)
     const neckOver = MORE.filter(a => a.slot === "neck" && a.over && worn.includes(a.id)).map(a => acc(a.id, A.neck, neckArt(a, "over"))).join("");
@@ -73225,7 +73312,7 @@ COMP_SET_PARTS.push((K, T) => {
     const face = `${g("face")}${cheeks}${eyesSvg(c.eyes)}${mouthSvg(c)}${worn.includes("glasses") ? glassesSvg(c.eyes, tintOf("glasses")) : ""}${MORE.filter(a => a.slot === "face" && worn.includes(a.id)).map(a => `<g class="cp-acc cp-acc-${a.id}${a.anim ? " cp-legend" : ""}" style="--cp-wear:${tintOf(a.id) || ACC_DEF[a.id] || colOf(a.id)}">${a.art(faceFit(c.eyes, c))}</g>`).join("")}${vipOn.filter(a => a.face).map(a => acc(a.id, [0, 0, 1], a.face(vipG))).join("")}`;
     const svg = `<svg class="cp-svg" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="${o.eyes || "open"}" data-m="${o.mouth || "neutral"}" data-prop="${o.prop || ""}">
       <g class="cp-rig">${capeBack}${vipBack}${neckBack}${g("back")}${g("tail")}${g("wingL")}${g("wingR")}${hasHead ? "" : g("earL") + g("earR")}${g("feet")}
-        <g class="cp-bodyg">${g("body")}${c.wearOnHead || c.scarfOverArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${c.scarfOverArms && !c.wearOnHead ? bodyWear : ""}</g>
+        <g class="cp-bodyg">${g("body")}${c.wearOnHead || overArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${overArms && !c.wearOnHead ? bodyWear : ""}</g>
         <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => { if (a.fit) return acc(a.id, [0, 0, 1], a.fit(vipG)); const T = a.lift && num(a.lift[c.id]) && pt(A.top) ? [A.top[0], A.top[1] + a.lift[c.id]].concat(A.top.slice(2)) : A.top; return acc(a.id, T, a.aroundEyes ? a.art(hatEyes(T)) : ""); }).join("")}
           <g class="cp-zs"><text x="${f1((c.eyes.rx || 72) + 14)}" y="${f1((c.eyes.y || 60) - 12)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="11" fill="#8C87A8" stroke="#fff" stroke-width="3" paint-order="stroke">z</text><text x="${f1((c.eyes.rx || 72) + 22)}" y="${f1((c.eyes.y || 60) - 22)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="8" fill="#8C87A8" stroke="#fff" stroke-width="2.5" paint-order="stroke">z</text></g>
         </g>

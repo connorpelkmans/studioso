@@ -170,7 +170,7 @@ COMP_SET_PARTS.push((K, T) => {
           let coil = `M${f(+a + 1)} 7.4`; for (let i = 1; i <= 7; i++) coil += `q${i % 2 ? 1.6 : -1.6} .8 0 1.6`;
           return `${line2(`M${f(-a + 2.4)} -3.4Q${f(-hw * .9)} -3.8 ${f(-hw - .4)} -3.6`, 1.9, SILVER)}${line2(`M${f(+a - 2.4)} -3.4Q${f(hw * .9)} -3.8 ${f(+hw + .4)} -3.6`, 1.9, SILVER)}${cup(-1)}${cup(1)}${line2(coil, .6, "#2B2233")}<rect x="${f(+a)}" y="18.6" width="2" height="2.8" rx=".5" fill="${SILVER}" ${OUT(.7)}/>`; }},
       // Music: a ruff of folded sheet music, the staves running round it, a wine-red bow at the throat
-      {id: "set-sheetruff", name: "Sheet Music Ruff", def: "#FFF8E7", icon: [-8, .85], art: hw => {
+      {id: "set-sheetruff", name: "Sheet Music Ruff", reach: 4.9, def: "#FFF8E7", icon: [-8, .85], art: hw => {
         const n = Math.max(8, Math.round(hw / 2.4)) * 2, top = along(hw, -2.8, 3.4, n + 1, 1), bot = top.map(([x, y]) => [f(x * 1.14), f(+y + 7.6)]);
         const lerp = (a, b, t) => [a[0] * (1 - t) + b[0] * t, a[1] * (1 - t) + b[1] * t];
         let s = ""; for (let k = 0; k < n; k++) { const tl = top[k].map(Number), tr = top[k + 1].map(Number), bl = bot[k].map(Number), br = bot[k + 1].map(Number);
