@@ -940,6 +940,8 @@ SCENES.sakura = function (W, H, dk, rnd) {
   var lowerEdge = []; for (i = 0; i <= 10; i++) { var xx = lerp(top[top.length - 1][0], top[0][0], i / 10); lowerEdge.push([xx, sl + (i % 2 ? 10 : -4) * (ph ? 0.7 : 1)]); }
   add(refl, 'c', poly(top.concat(lowerEdge)), dk ? '#A695B8' : '#FCFAFD');
   add(refl, 'd', poly(mt.map(function (p) { return [p[0], hz + (hz - p[1]) * 0.55]; }).concat([[W + 60, hz], [-60, hz]])), dk ? 'rgba(80,50,90,0.35)' : 'rgba(190,175,210,0.35)');
+  // the snowcap shows in the reflection too, as a pale tip at the bottom of the mirrored mountain
+  add(refl, 'e', poly(top.concat(lowerEdge).map(function (p) { return [p[0], hz + (hz - p[1]) * 0.55]; })), dk ? 'rgba(170,150,190,0.28)' : 'rgba(255,255,255,0.45)');
   add(far, 'c', ell(W / 2, hz - 6, W * 0.8, 30), dk ? 'rgba(200,120,160,0.25)' : 'rgba(255,255,255,0.8)');
   var sw = [[4, 140, 0.5], [2, 50, 1.4]], shore = b2_ridge(W, hz, sw, 12), bl1 = '', bl2 = '', tk = '', rf = '';
   add(mid, 'a', poly(shore.concat([[W + 60, hz + 6], [-60, hz + 6]])), dk ? '#3A2436' : '#B7A6B6');
@@ -951,6 +953,12 @@ SCENES.sakura = function (W, H, dk, rnd) {
   for (i = 0; i < 4; i++) { var ry = gy - 14 * gs - i * 17 * gs, rw = (30 - i * 5) * gs; pg += poly([[gx - rw, ry], [gx - rw * 0.6, ry - 6 * gs], [gx + rw * 0.6, ry - 6 * gs], [gx + rw, ry], [gx + rw * 0.8, ry + 3 * gs], [gx - rw * 0.8, ry + 3 * gs]]) + rect(gx - rw * 0.5, ry + 2, rw, 13 * gs); }
   pg += rect(gx - 1.5 * gs, gy - 96 * gs, 3 * gs, 28 * gs);
   add(mid, 'f', pg, dk ? '#2A1424' : '#8A4A56');
+  // the pagoda's reflection: every cherry tree along the shore has one, the pagoda had none
+  var pgr = '';
+  function pgm(pts) { return poly(pts.map(function (q) { return [q[0], gy + (gy - q[1]) * 0.55 + 3]; })); }
+  for (i = 0; i < 4; i++) { var ry2 = gy - 14 * gs - i * 17 * gs, rw2 = (30 - i * 5) * gs; pgr += pgm([[gx - rw2, ry2], [gx - rw2 * 0.6, ry2 - 6 * gs], [gx + rw2 * 0.6, ry2 - 6 * gs], [gx + rw2, ry2], [gx + rw2 * 0.8, ry2 + 3 * gs], [gx - rw2 * 0.8, ry2 + 3 * gs]]) + pgm([[gx - rw2 * 0.5, ry2 + 2], [gx + rw2 * 0.5, ry2 + 2], [gx + rw2 * 0.5, ry2 + 2 + 13 * gs], [gx - rw2 * 0.5, ry2 + 2 + 13 * gs]]); }
+  pgr += pgm([[gx - 1.5 * gs, gy - 96 * gs], [gx + 1.5 * gs, gy - 96 * gs], [gx + 1.5 * gs, gy - 68 * gs], [gx - 1.5 * gs, gy - 68 * gs]]);
+  add(mid, 'g', pgr, dk ? 'rgba(42,20,36,0.45)' : 'rgba(138,74,86,0.22)');
   if (dk) add(far, 'd', circ(gx, gy - 40, 40), 'rgba(255,160,120,0.35)');
   var rip = [], gl = [];
   spread(0, hz + 12, W, H - hz - 20, 110, 26, rnd, 1).forEach(function (c) { if (c.q < 0.5) rip.push([c.x, c.x + 14 + c.r * 50, c.y]); });
@@ -958,11 +966,21 @@ SCENES.sakura = function (W, H, dk, rnd) {
   var fp = ''; spread(0, hz + 14, W, H - hz, 70, 40, rnd, 1).forEach(function (c) { if (c.q < 0.35) fp += ell(c.x, c.y, 3 + c.r * 2, 1.4 + c.r); });
   add(near, 'a', fp, dk ? 'rgba(240,150,190,0.6)' : '#F6B8CC');
   var lxp = W * (ph ? 0.12 : 0.9), lb = ph ? H - 70 : H - 18, ls = ph ? 0.85 : 1.1;
-  var bank = ell(lxp, lb + 30 * ls, ph ? 120 : 190, 44 * ls);
+  // the grassy bank reaches down past the bottom edge (on a phone it used to stop short, a green island floating on the water)
+  var bkTop = lb - 14 * ls, bkBot = Math.max(lb + 74 * ls, H + 10), bkCy = (bkTop + bkBot) / 2, bkRy = (bkBot - bkTop) / 2, bkRx = ph ? 120 : 190;
+  var bank = ell(lxp, bkCy, bkRx, bkRy);
   var toro = rect(lxp - 7 * ls, lb - 40 * ls, 14 * ls, 40 * ls) + rect(lxp - 16 * ls, lb - 6 * ls, 32 * ls, 8 * ls) + rect(lxp - 14 * ls, lb - 46 * ls, 28 * ls, 7 * ls) + rect(lxp - 12 * ls, lb - 66 * ls, 3.5 * ls, 20 * ls) + rect(lxp + 8.5 * ls, lb - 66 * ls, 3.5 * ls, 20 * ls) + poly([[lxp - 24 * ls, lb - 66 * ls], [lxp, lb - 80 * ls], [lxp + 24 * ls, lb - 66 * ls], [lxp + 18 * ls, lb - 62 * ls], [lxp - 18 * ls, lb - 62 * ls]]) + b2_circA(lxp, lb - 83 * ls, 4 * ls);
   add(near, 'b', bank, dk ? '#2A1A26' : '#A5B08E');
   add(near, 'c', toro, dk ? '#4A3A48' : '#9A949A');
   add(near, 'g', rect(lxp - 8.5 * ls, lb - 62 * ls, 17 * ls, 16 * ls), dk ? '#FFD08A' : '#6E686E');
+  // the stone lantern was flat grey: shade its right-hand faces, and give the bank grass tufts and a few fallen petals
+  var tsh = rect(lxp + 2 * ls, lb - 40 * ls, 5 * ls, 40 * ls) + rect(lxp + 6 * ls, lb - 6 * ls, 10 * ls, 8 * ls) + rect(lxp + 5 * ls, lb - 46 * ls, 9 * ls, 7 * ls) + rect(lxp + 8.5 * ls, lb - 66 * ls, 3.5 * ls, 20 * ls) + poly([[lxp, lb - 80 * ls], [lxp + 24 * ls, lb - 66 * ls], [lxp + 18 * ls, lb - 62 * ls], [lxp, lb - 62 * ls]]);
+  add(near, 'i', tsh, dk ? 'rgba(10,0,10,0.3)' : 'rgba(60,50,70,0.22)');
+  var tufts = '', bpet = '', trn = SR(811);
+  for (var tq = 0; tq < 16; tq++) { var tax = lxp + (trn() * 2 - 1) * bkRx * 0.85, ty0 = bkCy - bkRy * Math.sqrt(Math.max(0, 1 - Math.pow((tax - lxp) / bkRx, 2))); if (ty0 > H - 4 || Math.abs(tax - lxp) < 20 * ls) continue; var tyy = ty0 + 6 + trn() * 14, th3 = 7 + trn() * 6;
+    tufts += leaf(tax, tyy, th3, 1.6, -100 - trn() * 15) + leaf(tax + 2, tyy, th3 * 0.85, 1.5, -75 + trn() * 10) + leaf(tax - 2, tyy, th3 * 0.75, 1.4, -125); }
+  for (tq = 0; tq < 9; tq++) { var pxq = lxp + (trn() * 2 - 1) * bkRx * 0.8, pyq = bkCy - bkRy * Math.sqrt(Math.max(0, 1 - Math.pow((pxq - lxp) / bkRx, 2))) + 8 + trn() * 22; if (pyq < H) bpet += b2_petal(pxq, pyq, 5 + trn() * 3, 3.5, trn() * 360); }
+  add(near, 'j', tufts, dk ? '#3A2A36' : '#8C9A74'); add(near, 'k', bpet, dk ? 'rgba(240,150,190,0.55)' : '#F4B4C8');
   if (dk) { add(far, 'e', circ(lxp, lb - 54 * ls, 50), 'rgba(255,190,120,0.55)'); add(far, 'f', ell(lxp, lb + 20, 60, 90), 'rgba(255,180,120,0.2)'); }
   var br = '', twigs = [], flowers1 = '', flowers2 = '', cent = '', buds = '';
   var P = ph ? [[W + 30, H * 0.7], [W * 0.62, H * 0.62], [W * 0.14, H * 0.66]] : [[W + 30, H * 0.06], [W * 0.82, H * 0.3], [W * 0.5, H * 0.36]];
@@ -972,7 +990,7 @@ SCENES.sakura = function (W, H, dk, rnd) {
   var budL = [], flw = [];
   twigs.forEach(function (tw) { [0.3, 0.55, 0.8, 1].forEach(function (t) { var p = b2_qpt(tw[0], tw[1], tw[2], t); for (var q = 0; q < 2; q++) { var r = (ph ? 6 : 8) + rnd() * 4, fx = p[0] + (rnd() - 0.5) * 14, fy = p[1] + (rnd() - 0.5) * 14; if (rnd() < 0.5) flowers1 += b2_blossom(fx, fy, r); else flowers2 += b2_blossom(fx, fy, r); cent += circ(fx, fy, r * 0.22); flw.push([fx, fy]); } }); });
   for (var t = 0.1; t < 0.98; t += 0.09) { var p = b2_qpt(P[0], P[1], P[2], t), r = (ph ? 8 : 11) + rnd() * 4, ox2 = (rnd() - 0.5) * 16, oy2 = (rnd() - 0.5) * 16; if (rnd() < 0.5) flowers1 += b2_blossom(p[0] + ox2, p[1] + oy2, r); else flowers2 += b2_blossom(p[0] + ox2, p[1] + oy2, r); cent += circ(p[0] + ox2, p[1] + oy2, r * 0.22); flw.push([p[0] + ox2, p[1] + oy2]); if (rnd() < 0.6) { buds += circ(p[0] - ox2, p[1] - oy2 + 8, 3.5); budL.push({x: p[0] - ox2, y: p[1] - oy2 + 8, t: t}); } }
-  var blk = [function (x, y) { return Math.pow((x - lxp) / (ph ? 124 : 194), 2) + Math.pow((y - lb - 30 * ls) / (44 * ls + 4), 2) < 1; }, function (x, y) { return Math.abs(x - lxp) < 28 * ls && y > lb - 90 * ls && y < lb + 4; }];
+  var blk = [function (x, y) { return Math.pow((x - lxp) / (bkRx + 4), 2) + Math.pow((y - bkCy) / (bkRy + 4), 2) < 1; }, function (x, y) { return Math.abs(x - lxp) < 28 * ls && y > lb - 90 * ls && y < lb + 4; }];
   if (!ANIM) { var hit = flw.map(function (f) { return [f[0], f[1], ph ? 16 : 20]; }); for (var q = 0; q <= 24; q++) { var bp = b2_qpt(P[0], P[1], P[2], q / 24); hit.push([bp[0], bp[1], lerp(ph ? 10 : 13, 4, q / 24)]); } twigs.forEach(function (tw) { for (var q = 0; q <= 6; q++) { var tp = b2_qpt(tw[0], tw[1], tw[2], q / 6); hit.push([tp[0], tp[1], 6]); } }); blk.push(function (x, y) { for (var i = 0; i < hit.length; i++) if (Math.abs(x - hit[i][0]) < hit[i][2] && Math.abs(y - hit[i][1]) < hit[i][2]) return true; return false; }); }
   function b2_lines(list, pad) { var d = ''; list.forEach(function (l) { var on = false, st = 0; for (var x = l[0]; x <= l[1] + 0.01; x += 2) { var free = !blk.some(function (f) { return f(x, l[2]); }); if (free && !on) { on = true; st = x > l[0] ? x + pad : x; } else if (!free && on) { on = false; if (x - 2 - pad - st > 3) d += seg(st, l[2], x - 2 - pad, l[2]); } } if (on && l[1] - st > 3) d += seg(st, l[2], l[1], l[2]); }); return d; }
   stk(near, 's', b2_lines(rip, 2), dk ? 'rgba(255,200,230,0.18)' : 'rgba(255,255,255,0.7)', 1.4);
