@@ -6224,13 +6224,13 @@ SCENES.justice = function (W, H, dk, rnd) {
   var lx = W * (ph ? 0.56 : 0.86), ly = deskY, ls = ph ? 0.8 : 1;
   var brass = rrect(lx - 30 * ls, ly - 10 * ls, 60 * ls, 11 * ls, 4) + rect(lx - 3 * ls, ly - 68 * ls, 6 * ls, 60 * ls) + rect(lx + 18 * ls, ly - 60 * ls, 1.6 * ls, 22 * ls) + circ(lx + 18.8 * ls, ly - 37 * ls, 2.8 * ls) + handles;
   var shadeP = 'M' + PT(lx - 46 * ls, ly - 58 * ls) + ' Q' + PT(lx - 44 * ls, ly - 84 * ls) + ' ' + PT(lx, ly - 86 * ls) + ' Q' + PT(lx + 44 * ls, ly - 84 * ls) + ' ' + PT(lx + 46 * ls, ly - 58 * ls) + ' Z ';
-  add(near, 'c', brass, dk ? '#C9A35E' : '#C8A060'); add(near, 'd', shadeP, dk ? '#2E7A5A' : '#3E8E68');
+  add(near, 'j', brass, dk ? '#C9A35E' : '#C8A060'); add(near, 'k', shadeP, dk ? '#2E7A5A' : '#3E8E68');
   var fx2 = W * (ph ? 0.2 : 0.62), fw = ph ? 96 : 130, folders = '', papers = '';
   for (i = 0; i < 4; i++) { var oy = deskY - 9 - i * 9, ox = fx2 + [0, 7, -5, 3][i], fa = [-1, 1.5, -0.5, 1][i]; folders += m3_box(ox, oy, fw, 9, fa) + m3_box(ox - fw * 0.3, oy - 5, fw * 0.24, 4, fa); papers += m3_box(ox + 4, oy - 2, fw * 0.92, 5, fa); }
-  add(near, 'e', folders, dk ? '#C9A86E' : '#E6C68A');
+  add(near, 'l', folders, dk ? '#C9A86E' : '#E6C68A');
   var mgx = fx2 + fw * 0.1, mgy = deskY - 52, mgr = ph ? 11 : 14;
   var mux = W * (ph ? 0.4 : 0.745), muh = ph ? 26 : 32, muw = ph ? 22 : 26;
-  add(near, 'f', papers + rrect(mux - muw / 2, deskY - muh, muw, muh, 5) + b2_limb([mux + muw / 2 - 2, deskY - muh * 0.8], [mux + muw / 2 + muh * 0.6, deskY - muh * 0.52], [mux + muw / 2 - 2, deskY - muh * 0.24], muh * 0.13, muh * 0.13) /* a C handle joined to the side */ + circ(mgx, mgy, mgr), dk ? '#E4D8C4' : '#F7F2EA');
+  add(near, 'm', papers + rrect(mux - muw / 2, deskY - muh, muw, muh, 5) + b2_limb([mux + muw / 2 - 2, deskY - muh * 0.8], [mux + muw / 2 + muh * 0.6, deskY - muh * 0.52], [mux + muw / 2 - 2, deskY - muh * 0.24], muh * 0.13, muh * 0.13) /* a C handle joined to the side */ + circ(mgx, mgy, mgr), dk ? '#E4D8C4' : '#F7F2EA');
   add(near, 'b', dkTop + drawers, dk ? '#6E4632' : '#C28452');
   var sx = W * (ph ? 0.86 : 0.06), sTop = H * (ph ? 0.5 : 0.2), sBot = H * (ph ? 0.975 : 0.96), hy2 = sTop + 16;
   // one winding for every piece, so where the post, legs and hook bar overlap they stay solid
@@ -6246,10 +6246,12 @@ SCENES.justice = function (W, H, dk, rnd) {
   var hs = ph ? 0.85 : 1.1, hx = sx, hyy = sTop + 1;
   var hat = ell(hx, hyy, 31 * hs, 6.5 * hs) + 'M' + PT(hx - 17 * hs, hyy) + ' C' + PT(hx - 19 * hs, hyy - 20 * hs) + ' ' + PT(hx - 12 * hs, hyy - 25 * hs) + ' ' + PT(hx, hyy - 21 * hs) + ' C' + PT(hx + 12 * hs, hyy - 25 * hs) + ' ' + PT(hx + 19 * hs, hyy - 20 * hs) + ' ' + PT(hx + 17 * hs, hyy) + ' Z ';
   add(near, 'b', stand, null);
-  add(near, 'g', coat, dk ? '#8A7458' : '#D2B88E');
+  add(near, 'n', coat, dk ? '#8A7458' : '#D2B88E');
   if (J) { J.hat = {x: hx, y: hyy, s: hs}; hat = ''; }
-  add(near, 'h', hat + subj + coatD + m3_ring(mgx, mgy, mgr + 3.4, mgr) + m3_box(mgx + mgr * 1.75, mgy + mgr * 1.0, mgr * 1.6, 5.5, 32), dk ? '#4A3A3A' : '#6A4A3A');
-  if (!ph) { var plx = W * 0.43, ply = floorY + 6, pot = poly([[plx - 22, ply - 40], [plx + 22, ply - 40], [plx + 17, ply], [plx - 17, ply]]), lvs = ''; [[-140, 60], [-110, 74], [-80, 80], [-55, 70], [-30, 56], [-160, 46], [-95, 52]].forEach(function (q) { lvs += leaf(plx, ply - 40, q[1], 15, q[0]); }); add(near, 'd', lvs, null); add(near, 'e', pot, null); }
+  add(near, 'o', hat + subj + coatD + m3_ring(mgx, mgy, mgr + 3.4, mgr) + m3_box(mgx + mgr * 1.75, mgy + mgr * 1.0, mgr * 1.6, 5.5, 32), dk ? '#4A3A3A' : '#6A4A3A');
+  // contact shadows (drawn under the desk things, the coat and the plant pot): the mug, lamp, folder stack and pot sat on nothing
+  add(near, 'c', ell(mux + 3, deskY + 1.5, muw * 0.75, 3.5) + ell(lx + 4, ly + 1.5, 36 * ls, 4) + ell(fx2 + 4, deskY + 1.5, fw * 0.56, 4) + (ph ? '' : ell(W * 0.43 + 4, floorY + 6, 28, 4.5)), dk ? 'rgba(10,4,6,0.35)' : 'rgba(90,40,20,0.22)');
+  if (!ph) { var plx = W * 0.43, ply = floorY + 6, pot = poly([[plx - 22, ply - 40], [plx + 22, ply - 40], [plx + 17, ply], [plx - 17, ply]]), lvs = ''; [[-140, 60], [-110, 74], [-80, 80], [-55, 70], [-30, 56], [-160, 46], [-95, 52]].forEach(function (q) { lvs += leaf(plx, ply - 40, q[1], 15, q[0]); }); add(near, 'k', lvs, null); add(near, 'l', pot, null); }
   if (J) { J.cat = ph ? {x: W * 0.085, y: deskY, s: 1.15} : {x: W * 0.52, y: deskY, s: 1.8}; J.bowl = {x: ph ? W * 0.44 : W * 0.32, y: wy1, r: ph ? 24 : 34}; J.sign = (function () { var my = wy0 + (wy1 - wy0) * 0.5, ss = Math.min(ph ? 1.1 : 1.6, (wy1 - my - 16) / 44, ((wx1 - wx0) / 2 - 16) / 40); return {x: wx0 + (wx1 - wx0) * 0.75, y: my + 3 + 6 + 26 * ss, s: ss}; })(); /* fully inside the lower right pane, so the frame stays in front */ J.floorY = floorY; J.deskY = deskY; J.deskX0 = deskX0; J.bx = [bx0, by0, bx1, by1]; }
   stk(near, 's', J ? '' : strs + qmark, dk ? '#E05A4E' : '#D8463C', 1.8);
   if (!J) stk(near, 't', pins, '#D8463C', 7);
