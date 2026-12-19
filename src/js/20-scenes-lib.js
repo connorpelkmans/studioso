@@ -10015,6 +10015,12 @@ SCENES.aquarium = function (W, H, dk, rnd) {
       bLeg += n3_P([P(ma, xl, y + st), P(mb, xl, y + st), P(mb, xl, fB), P(ma, xl, fB)]) + n3_P([P(mb, xl, y + st), P(mb, xr, y + st), P(mb, xr, fB), P(mb, xl, fB)]); bPolys.push([P(ma, xl, y + st), P(mb, xl, y + st), P(mb, xl, fB), P(ma, xl, fB)], [P(mb, xl, y + st), P(mb, xr, y + st), P(mb, xr, fB), P(mb, xl, fB)]); });
     bPolys.push([P(m2, xo, y), P(m2, xi, y), P(m2, xi, y + st), P(m2, xo, y + st)]); });
   add(near, 'e', bLeg + bFace, dk ? '#0E1E34' : '#2A4660'); add(near, 'h', bTop, dk ? '#2C5478' : '#8FB4CC'); add(near, 'i', bSlat, dk ? '#0E1E34' : '#2A4660');
+  // each bench casts a soft shadow on the walkway like the corals do on the sand (they used to stand on the floor without one).
+  // It paints late (after the corals), so only the floor in front of the seat is shaded, with a notch where the front leg stands
+  var bSh = ''; [[-1, ph ? 1.7 : 1.9, ph ? 2.5 : 2.8], [1, 1.25, 1.6]].forEach(function (b) { var sd = b[0], m1 = b[1], m2 = b[2], mA = Math.max(m1, m2 * 0.835), mB = m2 * 1.07, mb = m1 + (m2 - m1) * 0.88, X = function (k) { return sd * af * k; };
+    bSh += n3_P([P(mb, X(0.58), fB), P(mb, X(0.9), fB), P(mB, X(0.86), fB), P(mB, X(0.62), fB)]);
+    if (mb > mA) bSh += n3_P([P(mA, X(0.58), fB), P(mA, X(0.655 * mb / mA), fB), P(mb, X(0.655), fB), P(mb, X(0.58), fB)]) + n3_P([P(mA, X(0.805 * mb / mA), fB), P(mA, X(0.9), fB), P(mb, X(0.9), fB), P(mb, X(0.805), fB)]); });
+  if (!near.I) near.I = E(); add(near, 'I', bSh, dk ? 'rgba(0,8,22,0.45)' : 'rgba(20,40,64,0.34)');
   var inB = function (x, y) { return bPolys.some(function (P2) { var c = false; for (var i2 = 0, j2 = P2.length - 1; i2 < P2.length; j2 = i2++) { var a2 = P2[i2], b2 = P2[j2]; if ((a2[1] > y) !== (b2[1] > y) && x < (b2[0] - a2[0]) * (y - a2[1]) / (b2[1] - a2[1]) + a2[0]) c = !c; } return c; }); };
   var seams = '', seamsFar = '';
   seamL.forEach(function (R) { var pl = R.pts, out = '', run = []; for (var s2 = 1; s2 < pl.length; s2++) { var a = pl[s2 - 1], b = pl[s2], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)); for (var q = s2 === 1 ? 0 : 1; q <= n; q++) { var px2 = a[0] + (b[0] - a[0]) * q / n, py2 = a[1] + (b[1] - a[1]) * q / n;
