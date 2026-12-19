@@ -1204,7 +1204,7 @@ SCENES.lemonade = function (W, H, dk, rnd) {
     for (var x = -s + (ri % 2) * s * 1.3; x < W + s * 2; x += s * (2.7 + rnd() * 0.5)) b3_tree(L, keys, x, y0 + (rnd() - 0.5) * s * 0.3, s, rnd, tc); });
   if (dk) spread(0, hz, W, H - hz, 120, 90, rnd, 1).forEach(function (c) { if (c.q < 0.4) { if (c.y > gy - 10) { if (c.y > gy + 70 || (!ph && (c.x < W * 0.74 - 315 || c.x > W * 0.74 + 275))) stk(near, 's', circ(c.x, c.y, 0.7)); } else add(mid, 'g', circ(c.x, c.y, 1.6), '#FFF0A0'); add(far, 'c', circ(c.x, c.y, 9), 'rgba(255,230,120,0.55)'); } });
   var gr = ridge(W, gy, [[5, 210, 1], [3, 70, 0]], 10);
-  add(near, 'a', below(gr, H + 10), dk ? '#1E2513' : '#9CC478');
+  add(mid, 'h', below(gr, H + 10), dk ? '#1E2513' : '#9CC478');
   var tuft = ''; spread(0, gy + 6, W, H - gy, 80, 40, rnd, 1).forEach(function (c) { if (c.q < 0.6) tuft += leaf(c.x, c.y + 6, 10 + c.r * 6, 1.6, -95 - c.k * 20) + leaf(c.x + 2, c.y + 6, 9 + c.r * 5, 1.5, -70 + c.k * 10); });
   gr.forEach(function (p, i) { if (i % 2 === 0) tuft += leaf(p[0], p[1] + 3, 8 + rnd() * 6, 1.6, -90 + (rnd() - 0.5) * 50); });
   var sx = W * (ph ? 0.55 : 0.74), sw = ph ? 270 : 370, ch = (ph ? 100 : 124) * u, ct = gy - ch + 14 * u, postH = (ph ? 150 : 175) * u, ay = ct - postH;
@@ -1276,6 +1276,8 @@ SCENES.lemonade = function (W, H, dk, rnd) {
   add(near, 'g', crL); add(near, 'c', rect(cx0, cy0 - chh, cw, chh)); add(near, 'd', rect(cx0 + 4, cy0 - chh + 4, cw - 8, chh * 0.38) + rect(cx0 + 4, cy0 - chh * 0.5, cw - 8, chh * 0.38));
   var sgx = sx + sw / 2 + (ph ? -8 : 46) * u, sgy = gy + (ph ? 50 : 30) * u, sgw = (ph ? 46 : 64) * u, sgh = sgw * 1.25;
   if (ph) sgx = W * 0.93;
+  // ground shadows: the stand, the crate and the sign used to float on the grass with nothing under them
+  add(mid, 'i', ell(sx + 16 * u, gy + 20, sw * 0.62, 11 * u) + ell(cx0 + cw / 2 + 7 * u, cy0, cw * 0.66, 6 * u) + ell(sgx + 6 * u, sgy, sgw * 0.66, 5 * u), dk ? 'rgba(0,0,0,0.38)' : 'rgba(64,96,36,0.26)');
   add(near, 'c', poly([[sgx - sgw / 2, sgy], [sgx - sgw * 0.32, sgy - sgh], [sgx + sgw * 0.32, sgy - sgh], [sgx + sgw / 2, sgy], [sgx + sgw / 2 - 6, sgy], [sgx, sgy - sgh + 8], [sgx - sgw / 2 + 6, sgy]]));
   add(near, 'e', rrect(sgx - sgw * 0.36, sgy - sgh + 6, sgw * 0.72, sgh * 0.62, 4));
   b3_slice(near, sgx, sgy - sgh * 0.66, sgw * 0.22, 0.5, rind, segc, pith);
