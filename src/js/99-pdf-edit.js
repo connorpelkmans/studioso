@@ -3092,7 +3092,10 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const f = fileOf(), r = R(); if (!f || !r || !r.doc) return [];
     const out = [], vps = new Map();
     const vpOf = async n => { if (!vps.has(n)) vps.set(n, (await r.doc.getPage(n)).getViewport({scale: 1})); return vps.get(n); };
-    for (const h of (f.hl || []).filter(h => h && h.a === E.rev && Array.isArray(h.r))) {
+    // (not what Write on Slides keeps beside the PDF rather than on its pages: flags, slide notes, and anything on a page the
+    // student added after a slide)
+    const last = r.doc.numPages;
+    for (const h of (f.hl || []).filter(h => h && h.a === E.rev && Array.isArray(h.r) && h.p <= last && !/^(f|sn|b|p|g)$/.test(h.m || ""))) {
       const vp = await vpOf(h.p), pt = (x, y) => vp.convertToPdfPoint(x * vp.width, y * vp.height);
       // a highlight, underline, strike-through or sticky note; its comment (or the words it marks) is what PDF apps show for it
       if (h.m === "n") { out.push({p: h.p, k: "note", id: h.id, at: pt(h.r[0][0], h.r[0][1]), t: h.cm || ""}); continue; }
@@ -3100,6 +3103,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     }
     const strokes = window.SBINK && SBINK.exportStrokes ? SBINK.exportStrokes(f, E.rev) : [];
     for (const s of strokes) {
+      if (s.p > last) continue;
       const vp = await vpOf(s.p), pt = ([x, y]) => vp.convertToPdfPoint(x * vp.width, y * vp.height);
       out.push({p: s.p, k: "ink", id: s.id, c: s.c, w: Math.max(0.4, s.wf * vp.width), op: s.hl ? 0.45 : 1, paths: [s.pts.map(pt)]});
     }
