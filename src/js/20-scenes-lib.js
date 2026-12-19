@@ -1353,6 +1353,8 @@ SCENES.cafe = function (W, H, dk, rnd) {
   var fw = 14 * u, nm = ph ? 1 : 2, fr = rect(wx0 - fw, wy0 - fw, ww + 2 * fw, fw) + rect(wx0 - fw, wy0 - fw, fw, wh + fw) + rect(wx1, wy0 - fw, fw, wh + fw), tb = ph ? wy0 : wy0 + wh * 0.26;
   for (var m = 1; m <= nm; m++) fr += rect(wx0 + ww * m / (nm + 1) - fw * 0.4, wy0, fw * 0.8, wh);
   if (!ph) fr += rect(wx0, tb, ww, fw * 0.7);
+  // a bottom rail, so the mullions end on a sill instead of running straight into the counter
+  fr += rect(wx0 - fw, wy1 - fw * 0.9, ww + 2 * fw, fw * 0.9);
   add(mid, 'b', fr, dk ? '#3A271A' : '#6E4B32');
   // glare streaks; on a phone they run right up to the top of the window (each edge carried up along its own slant)
   var sh = '', gy = function (x1, y1, x2, y2, y0) { return [x1 + (x2 - x1) * (y0 - y1) / (y2 - y1), y0]; };
@@ -1443,6 +1445,10 @@ SCENES.cafe = function (W, H, dk, rnd) {
     legs += b3_annulus(ro, ri);
     sside += b2_ellA(x, y + 14, 61, 15) + b2_polyA([[x - 61, y], [x + 61, y], [x + 61, y + 14], [x - 61, y + 14]]);
     stop += b2_ellA(x, y, 61, 15); var sh2 = []; for (var q2 = 0; q2 <= 12; q2++) { var a2 = Math.PI * (1.08 + q2 / 12 * 0.5); sh2.push([x + Math.cos(a2) * 50, y - 1 + Math.sin(a2) * 10.5]); } for (q2 = 12; q2 >= 0; q2--) { a2 = Math.PI * (1.08 + q2 / 12 * 0.5); sh2.push([x + Math.cos(a2) * 46, y + 0.5 + Math.sin(a2) * 8.2]); } shine += b2_polyA(sh2); });
+  // the counter top overhangs its front: a soft shadow just under the edge, so the two stop reading as one flat colour step
+  near.A = E(); near.B = E();
+  add(near, 'A', rect(-10, ct + cs, W + 20, 9 * u), dk ? 'rgba(0,0,0,0.22)' : 'rgba(60,30,10,0.16)');
+  add(near, 'B', rect(-10, ct + cs, W + 20, 3 * u), dk ? 'rgba(0,0,0,0.3)' : 'rgba(60,30,10,0.22)');
   add(near, 'c', gr + legs); add(near, 'e', sside, dk ? '#1F3026' : '#2E4636'); add(near, 'g', stop); add(near, 'h', shine);
   stk(near, 't', cords, dk ? '#24170F' : '#5E3E26', 2.2);
   return b3_out({sky: sky, far: far, refl: refl, mid: mid, near: near});
