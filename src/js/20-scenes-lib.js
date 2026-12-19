@@ -1862,7 +1862,7 @@ SCENES.neon = function (W, H, dk, rnd) {
     else { col.push([[cx - 34, cy - 12], [cx + 30, cy - 12], [cx + 30, cy + 12], [cx - 34, cy + 12], [cx - 34, cy - 12]]); var wv = []; for (var q3 = 0; q3 <= 14; q3++) wv.push([cx - 26 + q3 * 3.8, cy + Math.sin(q3 / 14 * Math.PI * 3) * 6]); other.push(wv); }
     [[tubesB, nB0], [tubesM, nM0]].forEach(function (tt) { for (var z = tt[1]; z < tt[0].length; z++) tt[0][z] = tt[0][z].map(function (p) { return [cx + (p[0] - cx) * SC, cy + (p[1] - cy) * SC]; }); });
     if (ANIM) (ANIM.signs = ANIM.signs || []).push({cx: cx, cy: cy, kind: kind, B: tubesB.slice(nB0), M: tubesM.slice(nM0), tick: kind === 3 ? other[other.length - 1] : null, tickM: other === tubesM});
-    shopGlow += ell(sx0 + sw / 2, sy0 + shopH * 0.5, sw * 0.32, shopH * 0.26); for (var pl = 0; pl < 3; pl++) { var plx = sx0 + sw * (0.2 + pl * 0.3); pend += rect(plx - 0.6, sy0 + 8, 1.2, 14) + poly(b4_arc(plx, sy0 + 28, 7, Math.PI, Math.PI * 2, 8)); pglow += circ(plx, sy0 + 28, 13); }
+    shopGlow += ell(sx0 + sw / 2, sy0 + shopH * 0.5, sw * 0.32, shopH * 0.26); var ply = sy0 + (shopH - 24) * 0.22 + 12; for (var pl = 0; pl < 3; pl++) { var plx = sx0 + sw * (0.2 + pl * 0.3); pend += rect(plx - 0.6, sy0 + 8, 1.2, ply - sy0 - 14) + poly(b4_arc(plx, ply, 7, Math.PI, Math.PI * 2, 8)); pglow += circ(plx, ply, 13); } // the pendants hang below the window's transom bar (their shades used to sit right on it)
     var shY = [sy0 + shopH * 0.42, sy0 + shopH * 0.64]; shY.forEach(function (yy) { shelf += rect(sx0 + 8, yy, sw - 16, 3); }); shelf += rect(sx0 + 8, gy - 28, sw - 16, 16);
     shY.concat([gy - 28]).forEach(function (yy, si) { for (var ix = sx0 + 12 + rnd() * 6, ii = 0; ix < sx0 + sw - 18; ii++) { var iw = 5 + rnd() * 6, ih = (si === 2 ? 6 : 7) + rnd() * (si === 2 ? 6 : 10), kd = rnd(); if (kd < 0.12) { ix += iw + 4; continue; } var it = kd < 0.4 ? rrect(ix, yy - ih, iw, ih, 1.5) : kd < 0.7 ? poly([[ix, yy], [ix, yy - ih * 0.7], [ix + iw * 0.25, yy - ih], [ix + iw * 0.75, yy - ih], [ix + iw, yy - ih * 0.7], [ix + iw, yy]]) : b2_ellA(ix + iw / 2, yy - iw * 0.45, iw / 2, iw * 0.45); if ((ii + si) % 2) itemA += it; else itemB += it; ix += iw + 2 + rnd() * 3; } });
     var ww = shopH - 24; mull += rect(sx0, sy0, sw, 3) + rect(sx0, sy0, 3, ww) + rect(sx0 + sw - 3, sy0, 3, ww) + rect(sx0 + sw / 2 - 1.5, sy0 + ww * 0.22, 3, ww * 0.78) + rect(sx0, sy0 + ww * 0.22, sw, 2.4);
@@ -1936,8 +1936,8 @@ SCENES.neon = function (W, H, dk, rnd) {
   add(refl, 'b', lampGlow, dk ? 'rgba(255,214,150,0.45)' : 'rgba(255,236,200,0.8)'); add(refl, 'i', lampRefl, dk ? 'rgba(255,214,150,0.22)' : 'rgba(255,240,210,0.4)');
   add(near, 'B', lampLit, dk ? '#FFE6B0' : '#FFF4DA');
   var sh = '', pud = ''; spread(0, gy + swH + 14, W, H - gy - swH - 18, 110, 24, rnd, 1).forEach(function (c) { if (c.q < 0.55) sh += seg(c.x, c.y, c.x + 14 + c.r * 50, c.y); else if (c.q > 0.93) pud += b2_ellA(c.x, c.y, 30 + c.r * 50, 4 + c.r * 4); });
-  add(mid, 'c', pud, dk ? 'rgba(150,130,255,0.14)' : 'rgba(255,255,255,0.2)');
-  add(mid, 'b', sh.replace(/M(\S+) (\S+) L(\S+) (\S+) /g, function (m, a, b, c2, d) { return rect(+a, +b, +c2 - +a, 1.6); }), dk ? 'rgba(170,160,255,0.22)' : 'rgba(255,255,255,0.45)');
+  add(mid, 'g', pud, dk ? 'rgba(150,130,255,0.14)' : 'rgba(255,255,255,0.2)'); // own slots: sharing 'b'/'c' recoloured the still picture's tube reflections
+  add(mid, 'h', sh.replace(/M(\S+) (\S+) L(\S+) (\S+) /g, function (m, a, b, c2, d) { return rect(+a, +b, +c2 - +a, 1.6); }), dk ? 'rgba(170,160,255,0.22)' : 'rgba(255,255,255,0.45)');
   return {sky: sky, far: far, refl: refl, mid: mid, near: near, band: {top: gy, bg: street}};
 };
 
@@ -15714,7 +15714,7 @@ ENGINES.neon = function (A, v, dk) {
   function buildRefl(d) { if (!R) return; var Wd = Math.ceil(W * d), Hd = Math.ceil(H * d), src = document.createElement('canvas'); src.width = Wd; src.height = Hd;
     var g = src.getContext('2d'); g.setTransform(d, 0, 0, -R.k * d, 0, (R.A + R.gy * R.k) * d); g.lineCap = 'round'; g.lineJoin = 'round';
     R.shops.forEach(function (q) { var gr = g.createLinearGradient(0, q[1], 0, q[1] + q[3]); gr.addColorStop(0, dk ? 'rgba(255,200,140,0.05)' : 'rgba(255,236,214,0.12)'); gr.addColorStop(0.6, dk ? 'rgba(255,180,120,0.2)' : 'rgba(255,230,204,0.3)'); gr.addColorStop(1, dk ? 'rgba(255,170,110,0.34)' : 'rgba(255,226,196,0.45)'); g.fillStyle = gr; g.fillRect(q[0] + 3, q[1], q[2] - 6, q[3]);
-      var pd = [0.2, 0.5, 0.8]; pd.forEach(function (f) { var px = q[0] + q[2] * f, gg = g.createRadialGradient(px, q[1] + 28, 0, px, q[1] + 28, 16); gg.addColorStop(0, dk ? 'rgba(255,220,160,0.55)' : 'rgba(255,230,190,0.5)'); gg.addColorStop(1, 'rgba(255,220,160,0)'); g.fillStyle = gg; g.fillRect(px - 16, q[1] + 12, 32, 32); });
+      var pd = [0.2, 0.5, 0.8], pyy = q[1] + q[3] * 0.22 + 12; pd.forEach(function (f) { var px = q[0] + q[2] * f, gg = g.createRadialGradient(px, pyy, 0, px, pyy, 16); gg.addColorStop(0, dk ? 'rgba(255,220,160,0.55)' : 'rgba(255,230,190,0.5)'); gg.addColorStop(1, 'rgba(255,220,160,0)'); g.fillStyle = gg; g.fillRect(px - 16, pyy - 16, 32, 32); });
       g.fillStyle = dk ? 'rgba(20,14,40,0.55)' : 'rgba(150,140,190,0.4)'; g.fillRect(q[0] + q[2] / 2 - 1.5, q[1] + q[3] * 0.22, 3, q[3] * 0.78); g.fillRect(q[0], q[1] + q[3] * 0.22, q[2], 2.4); });
     R.lamps.forEach(function (lx) { g.fillStyle = dk ? 'rgba(255,220,160,0.95)' : 'rgba(255,236,200,0.9)'; g.beginPath(); g.moveTo(lx - 9, R.lampT - 12); g.lineTo(lx + 9, R.lampT - 12); g.lineTo(lx + 6.5, R.lampT + 2); g.lineTo(lx - 6.5, R.lampT + 2); g.fill();
       g.fillStyle = dk ? 'rgba(12,10,34,0.9)' : 'rgba(74,70,128,0.6)'; g.fillRect(lx - 2.6, R.lampT + 4, 5.2, R.gy - R.lampT - 4); });
@@ -15728,8 +15728,10 @@ ENGINES.neon = function (A, v, dk) {
     h.globalCompositeOperation = 'destination-in'; var fd = h.createLinearGradient(0, R.A * d, 0, Hd); fd.addColorStop(0, 'rgba(0,0,0,1)'); fd.addColorStop(0.55, 'rgba(0,0,0,0.6)'); fd.addColorStop(1, 'rgba(0,0,0,0.18)'); h.fillStyle = fd; h.fillRect(0, 0, Wd, Hd); }
   function drawRefl(c, t, f) { if (!rcv) return; var d = dpr, st = 3, A0 = Math.ceil(R.A);
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = dk ? 'lighter' : 'source-over'; c.globalAlpha = dk ? 0.8 : 0.55;
-    for (var y = A0; y < H; y += st) { var u = (y - A0) / Math.max(1, H - A0), dx = (Math.sin(y * 0.21 - t * 1.7 * f.s) * 1.4 + Math.sin(y * 0.057 + t * 0.6 * f.s) * 1.2) * (0.5 + u * 1.6) * f.a;
-      c.drawImage(rcv, 0, Math.round(y * d), rcv.width, Math.round(st * d), Math.round(dx * d), Math.round(y * d), rcv.width, Math.round(st * d)); }
+    // each slice runs exactly to where the next one starts (in device pixels): rounding start and height separately left
+    // 1px gaps and double-drawn rows at a fractional pixel ratio, which striped the reflections with thin lines
+    for (var y = A0; y < H; y += st) { var u = (y - A0) / Math.max(1, H - A0), dx = (Math.sin(y * 0.21 - t * 1.7 * f.s) * 1.4 + Math.sin(y * 0.057 + t * 0.6 * f.s) * 1.2) * (0.5 + u * 1.6) * f.a, y0 = Math.round(y * d), sh = Math.round((y + st) * d) - y0;
+      if (sh > 0) c.drawImage(rcv, 0, y0, rcv.width, sh, Math.round(dx * d), y0, rcv.width, sh); }
     c.restore(); }
   function blit(c, o, a) { if (a <= 0.004) return; c.globalAlpha = Math.min(1, a); c.drawImage(o.c, o.x, o.y, o.w, o.h); }
   function ty(x, t, off, ph, f) { return T.ty + off + Math.sin(x / 140 + ph - t * 0.42 * f.s) * 8 * f.a + Math.sin(x / 53 + ph * 2 + t * 0.7 * f.s) * 1.6 * f.a; }
