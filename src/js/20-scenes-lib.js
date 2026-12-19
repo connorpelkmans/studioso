@@ -11665,11 +11665,11 @@ function italy_occ(W, y0, q) {
 // Amalfi Coast
 var italy_C = {
   L: {coast: '#BCCBE4', head: '#93B5C2', headSh: 'rgba(40,70,110,0.18)', sea: '#2C8EC2', haze: 'rgba(236,246,250,0.55)', deep: 'rgba(16,60,130,0.16)', tower: '#E8E2D4',
-    back: '#A4C0BC', cove: '#3EC2D0', shallow: '#86E0DA', rock: '#DEC3A0', veg: '#6FA25C', shade: 'rgba(76,52,96,0.26)', sand: '#F3E7D2', light: '#FFFDF0', shine: 'rgba(255,255,255,0.7)', strata: 'rgba(130,96,70,0.3)',
+    back: '#A4C0BC', backSh: 'rgba(40,74,96,0.17)', cove: '#3EC2D0', shallow: '#86E0DA', rock: '#DEC3A0', veg: '#6FA25C', shade: 'rgba(76,52,96,0.26)', sand: '#F3E7D2', light: '#FFFDF0', shine: 'rgba(255,255,255,0.7)', strata: 'rgba(130,96,70,0.3)',
     white: '#FFF9EE', pink: '#F9B3C0', lemonW: '#FCDC6C', peach: '#FCC495', coral: '#F08A6C', mint: '#B4E4D2', roof: '#D96A48', mshade: 'rgba(86,44,92,0.25)', haze2: 'rgba(226,238,246,0.45)', rail: '#43333E', line: 'rgba(255,255,255,0.85)',
     win: '#4C4262', pure: '#FFFFFF', green: '#2A9A70', leaf: '#4E9450', red: '#E4553C', bougain: '#E2378C', lemon: '#F9CF2E', blue: '#2F70C2', wood: '#7A5A44', foam: 'rgba(255,255,255,0.9)'},
   D: {coast: '#2E3866', head: '#2A3660', headSh: 'rgba(5,8,30,0.32)', sea: '#14295A', haze: 'rgba(120,110,170,0.22)', deep: 'rgba(0,0,20,0.22)', tower: '#4A4E78',
-    back: '#28325C', cove: '#1A4670', shallow: '#296488', rock: '#5E5A7C', veg: '#2A4454', shade: 'rgba(8,6,30,0.38)', sand: '#504E68', light: 'rgba(255,246,220,0.95)', shine: 'rgba(200,215,255,0.28)', strata: 'rgba(0,0,15,0.3)',
+    back: '#28325C', backSh: 'rgba(6,8,32,0.34)', cove: '#1A4670', shallow: '#296488', rock: '#5E5A7C', veg: '#2A4454', shade: 'rgba(8,6,30,0.38)', sand: '#504E68', light: 'rgba(255,246,220,0.95)', shine: 'rgba(200,215,255,0.28)', strata: 'rgba(0,0,15,0.3)',
     white: '#AEB0C8', pink: '#9C7090', lemonW: '#A89374', peach: '#A47E82', coral: '#905A64', mint: '#6E8E98', roof: '#7C4650', mshade: 'rgba(10,8,34,0.42)', haze2: 'rgba(36,40,86,0.42)', rail: '#1B1626', line: 'rgba(255,255,255,0.16)',
     win: '#2C2842', pure: '#C8CCE0', green: '#1E6A58', leaf: '#22423E', red: '#A8423E', bougain: '#A02A6A', lemon: '#FFD27A', blue: '#2C4E8A', wood: '#3A2A2A', foam: 'rgba(200,220,255,0.45)'}
 };
@@ -11718,7 +11718,28 @@ SCENES.italy = function (W, H, dk, rnd) {
   // the back mountain, the sun or moon, stars
   var BM = ph ? [[0.3 * W, hz + 2], [0.38 * W, hz - 0.08 * H], [0.46 * W, 0.15 * H], [0.56 * W, 0.05 * H], [0.7 * W, 0.04 * H], [W + 30, 0.03 * H], [W + 30, hz + 2]]
     : [[0.27 * W, hz + 2], [0.33 * W, hz - 0.1 * H], [0.39 * W, 0.17 * H], [0.46 * W, 0.06 * H], [0.52 * W, 0.01 * H], [0.62 * W, 0.035 * H], [0.72 * W, -0.005 * H], [W + 30, -0.01 * H], [W + 30, hz + 2]];
-  G.a += italy_pg(BM);
+  // the back mountain was one flat, ruler-straight polygon in a single tone; give it a slightly broken ridge, shade each facet below the ridge
+  // and cut a few gullies down it (deterministic, so the scene's random sequence is unchanged). It moves to the softly blurred far layer,
+  // which suits a distant mountain, and its shading goes in the background layer's first slot, still under everything else there.
+  (function () { var top = BM.slice(0, -2), rid = [], k2, m, bx, by, q;
+    for (k2 = 0; k2 < top.length - 1; k2++) { var a = top[k2], b = top[k2 + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (9 * S)));
+      for (m = 0; m < n; m++) { q = m / n; bx = a[0] + (b[0] - a[0]) * q; by = a[1] + (b[1] - a[1]) * q;
+        rid.push([bx, by + Math.max(0, Math.min(1, (hz - by) / (24 * S))) * (2.4 * Math.sin(bx / (13 * S)) + 1.4 * Math.sin(bx / (5.3 * S) + 1)) * S]); } }
+    rid.push(top[top.length - 1]);
+    F.h += italy_pg(rid.concat(BM.slice(-2)));
+    var ry = function (xx) { return italy_lin(rid, xx, 0); }, wob = function (p0, p1, amp, ph0) { var o = [], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), nn = Math.max(2, Math.round(L / (10 * S))), nx = -(p1[1] - p0[1]) / (L || 1), ny = (p1[0] - p0[0]) / (L || 1);
+      for (var j2 = 0; j2 <= nn; j2++) { var t = j2 / nn, w = Math.sin(t * Math.PI) * amp * Math.sin(t * 7 + ph0); o.push([p0[0] + (p1[0] - p0[0]) * t + nx * w, p0[1] + (p1[1] - p0[1]) * t + ny * w]); } return o; };
+    // facets: under each stretch of ridge, a shaded wedge whose lower edges run down the slope like the headland's
+    for (k2 = 1; k2 < top.length - 1; k2++) { var p = top[k2], r = top[k2 + 1], x0 = p[0] + (r[0] - p[0]) * 0.18, x1 = r[0] - 2 * S, xb = p[0] + (r[0] - p[0]) * 0.55;
+      var e1 = wob([x0, ry(x0) + 3 * S], [xb, hz + 2], 4 * S, k2), e2 = wob([x1 - 4 * S, hz + 2], [x1, ry(x1) + 3 * S], 3 * S, k2 * 2.3), rr = [];
+      for (bx = x1; bx > x0; bx -= 8 * S) rr.push([bx, ry(bx) + 3 * S]);
+      G.a += italy_pg(e1.concat(e2.slice(1), rr.slice(1))); }
+    // gullies: narrow dark runnels from just under the ridge, fanning down the slope
+    var gN = ph ? 6 : 10, gx0 = top[1][0], gx1 = Math.min(W - 10, top[top.length - 1][0] + W * 0.2);
+    for (k2 = 0; k2 < gN; k2++) { bx = gx0 + (gx1 - gx0) * (k2 + 0.5) / gN + Math.sin(k2 * 2.1) * 12 * S; by = ry(bx) + (6 + 4 * Math.abs(Math.sin(k2 * 1.7))) * S;
+      var len = (hz - by) * (0.45 + 0.25 * Math.abs(Math.sin(k2 * 3.1))), dx = (k2 % 2 ? 0.18 : -0.1) * len, gw = (2.2 + Math.abs(Math.sin(k2 * 1.3)) * 1.6) * S;
+      var g1 = wob([bx, by], [bx + dx, by + len], 3 * S, k2), g2 = wob([bx + dx + gw * 2.2, by + len], [bx + gw * 0.6, by], 2.5 * S, k2 + 1);
+      if (by < hz - 20 * S) G.a += italy_pg(g1.concat(g2)); } })();
   G.h += dk ? italy_cres(sun[0], sun[1], sun[2] * 0.8) : italy_c(sun[0], sun[1], sun[2]);
   if (dk) spread(0, 0, W, hz - 10, 34, 30, rnd, 1).forEach(function (c) { if (c.q < 0.32 && Math.hypot(c.x - sun[0], c.y - sun[1]) > sun[2] * 2 && (c.x < Sx(Math.max(c.y, y0)) - 8 || c.y < ridgeY(c.x) - 8) && c.y < italy_lin(BM.slice(0, -1), c.x, 0) - 6) G.h += italy_c(c.x, c.y, 0.5 + c.r * 0.9); });
   for (i = 0; i < (ph ? 16 : 24); i++) { y = hz + 6 + Math.pow(i / (ph ? 16 : 24), 1.3) * (H * 0.5); x = sun[0] + (rnd() - 0.5) * (20 + i * 4) * S; var gl = (6 + rnd() * 12) * S * (0.6 + (y - hz) / H); if (isSea(x + gl, y) && isSea(x - gl, y)) gS += seg(x - gl, y, x + gl, y); }
@@ -11960,8 +11981,8 @@ SCENES.italy = function (W, H, dk, rnd) {
     N.b += fpart(0, 1); N.c += fpart(0, 1 / 3); N.e += fpart(2 / 3, 1); G.f += italy_pg([[fpX + 3 * S, fpT + fH + 4 * S], [fpX + fW + 3 * S, fpT + fH * 1.08 + 4 * S], [fpX + fW + 3 * S, fpT + fH * 1.08 + 6 * S], [fpX + 3 * S, fpT + fH + 6 * S]]); }
   if (!ANIM) { lemons.forEach(function (l) { N.g += italy_e(l[0], l[1], l[2] * 1.15, l[2] * 0.85); }); shutA.forEach(function (s) { N.c += rect(s[0] - s[2] * 0.58, s[1], s[2] * 0.5, s[3]) + rect(s[0] + s[2] * 1.08, s[1], s[2] * 0.5, s[3]); }); }
 
-  add(far, 'a', F.a, C.coast); add(far, 'b', F.b, C.head); add(far, 'c', F.c, C.headSh); add(far, 'd', F.d, C.sea); add(far, 'e', F.e, C.haze); add(far, 'f', F.f, C.deep); add(far, 'g', F.g, C.tower);
-  add(bg, 'a', G.a, C.back); add(bg, 'b', G.b, C.cove); add(bg, 'c', G.c, C.shallow); add(bg, 'd', G.d, C.rock); add(bg, 'e', G.e, C.veg); add(bg, 'f', G.f, C.shade); add(bg, 'g', G.g, C.sand); add(bg, 'h', G.h, C.light);
+  add(far, 'a', F.a, C.coast); add(far, 'b', F.b, C.head); add(far, 'c', F.c, C.headSh); add(far, 'd', F.d, C.sea); add(far, 'e', F.e, C.haze); add(far, 'f', F.f, C.deep); add(far, 'g', F.g, C.tower); add(far, 'h', F.h, C.back);
+  add(bg, 'a', G.a, C.backSh); add(bg, 'b', G.b, C.cove); add(bg, 'c', G.c, C.shallow); add(bg, 'd', G.d, C.rock); add(bg, 'e', G.e, C.veg); add(bg, 'f', G.f, C.shade); add(bg, 'g', G.g, C.sand); add(bg, 'h', G.h, C.light);
   stk(bg, 's', gS, C.shine, 1.3); stk(bg, 't', gT, C.strata, 1.2);
   add(mid, 'a', M.a, C.white); add(mid, 'b', M.b, C.pink); add(mid, 'c', M.c, C.lemonW); add(mid, 'd', M.d, C.peach); add(mid, 'e', M.e, C.coral); add(mid, 'f', M.f, C.roof); add(mid, 'g', M.g, C.mshade); add(mid, 'h', M.h, C.haze2);
   stk(mid, 's', mRail, C.rail, 0.8); stk(mid, 't', mLine, C.line, 0.9);
