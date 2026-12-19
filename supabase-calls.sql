@@ -734,7 +734,8 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- Saving a recap again (during a call the task list is made again as people talk) keeps what people did with the last one, by each
--- item's key: the task it became and its answer, a "Not a Task", and items already added that the new list leaves out. In one step,
+-- item's key: the task it became and its answer, a "Not a Task", and every item the new list leaves out (a task heard once stays,
+-- until someone adds it or says Not a Task; the AI doesn't always list it again). In one step,
 -- with the row locked, so an Add Tasks at the same moment isn't lost.
 create or replace function public.call_recap_save(p_call uuid, p_recap jsonb, p_by uuid) returns boolean
 language plpgsql volatile security definer set search_path = public as $$
@@ -758,7 +759,7 @@ begin
   end loop;
   if old is not null then
     items := items || coalesce((select jsonb_agg(x) from jsonb_array_elements(coalesce(old -> 'actionItems', '[]'::jsonb)) x
-      where (x ? 'taskId' or coalesce((x ->> 'dismissed')::boolean, false)) and not (coalesce(x ->> 'key', '') = any(keys))), '[]'::jsonb);
+      where coalesce(x ->> 'key', '') <> '' and not (coalesce(x ->> 'key', '') = any(keys))), '[]'::jsonb);
   end if;
   p_recap := jsonb_set(p_recap, '{actionItems}', items);
   insert into public.call_recaps (call_id, group_id, started_at, ended_at, people, recap, made_by, stale)
