@@ -1,5 +1,5 @@
 // UNTESTED on a device (compiled against the Android 16 and WebRTC classes only, see README-ANDROID.md section 13)
-// Call notes: the student's OWN mic, in parts of about 20 to 30 seconds (cut at a pause where there is one), each a complete .m4a
+// Call notes: the student's OWN mic, in parts of about 4 to 15 seconds (cut at a pause where there is one), each a complete .m4a
 // (AAC-LC, mono, 32 kbit/s) handed to the page to transcribe.
 //
 // Why from WebRTC's samples and not a MediaRecorder: WebRTC's AudioRecord already holds the microphone, and Android (10+) gives a
@@ -23,8 +23,8 @@ import java.nio.ByteOrder
 
 class CallNotes(private val dir: File, private val onPart: (b64: String, at: Long, ms: Long) -> Unit) {
     companion object {
-        const val MIN_MS = 20_000L
-        const val MAX_MS = 30_000L
+        const val MIN_MS = 4_000L
+        const val MAX_MS = 15_000L
         const val QUIET_MS = 400L
         const val QUIET_RMS = 0.012      // about -38 dBFS
         const val MIN_PART_MS = 700L     // shorter is a tap of the mute button, not speech

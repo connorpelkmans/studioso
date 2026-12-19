@@ -167,6 +167,12 @@ select public.sbc_ok(public.call_recap_save((select v from public.sbc_ids where 
 reset role;
 select public.sbc_ok((select count(*) = 3 and bool_or(x ->> 'key' = 'k-intro') from public.call_recaps, jsonb_array_elements(recap -> 'actionItems') x), '... still keeps the added task and the one set aside');
 select public.sbc_ok((select recap ->> 'summary' = 'Shorter.' from public.call_recaps), '... with the new summary');
+reset role; set local role service_role;
+select public.sbc_ok(public.call_recap_save((select v from public.sbc_ids where k = 'call'),
+  '{"summary": "Again.", "actionItems": [{"key": "k-poster", "title": "Print the poster", "assignee": null}]}'::jsonb, 'aaaaaaaa-0000-4000-8000-0000000000c1'), 'the next list leaves out "Book the printer", which nobody has added or set aside yet');
+reset role;
+select public.sbc_ok((select count(*) = 4 and bool_or(x ->> 'key' = 'k-new' and x ->> 'title' = 'Book the printer' and not x ? 'dismissed') from public.call_recaps, jsonb_array_elements(recap -> 'actionItems') x),
+  '... and it stays in the list, still waiting for someone to add it (a task heard once never disappears by itself)');
 set local role authenticated;
 select public.sbc_ok(public.sbc_try('select public.call_task_answer(''' || (select v from public.sbc_ids where k = 'call') || ''', ''66666666-0000-4000-8000-0000000000c6'', false)') like '%SB_CALL_TASK%', 'Ann can''t answer for Bob');
 select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
@@ -365,7 +371,7 @@ select public.sbc_ok(public.sbc_try('select public.call_ask_input(''99999999-000
 -- Ask Our Calls (the Worker)
 reset role; set local role service_role;
 select public.sbc_ok(public.call_ask_input('99999999-0000-4000-8000-0000000000c9', 'cccccccc-0000-4000-8000-0000000000c3') is null, 'Ask Our Calls: nothing for someone outside the group');
-select public.sbc_ok((select x -> 'group' ->> 'name' = 'Bio Calls' and jsonb_array_length(x -> 'calls') >= 1 and x -> 'calls' -> -1 -> 'recap' ->> 'summary' = 'Shorter.' and not (x -> 'calls' -> -1 -> 'recap' ? 'model')
+select public.sbc_ok((select x -> 'group' ->> 'name' = 'Bio Calls' and jsonb_array_length(x -> 'calls') >= 1 and x -> 'calls' -> -1 -> 'recap' ->> 'summary' = 'Again.' and not (x -> 'calls' -> -1 -> 'recap' ? 'model')
   from (select public.call_ask_input('99999999-0000-4000-8000-0000000000c9', 'bbbbbbbb-0000-4000-8000-0000000000c2') x) y), 'a member gets the group''s calls with their recaps');
 reset role;
 update public.call_asks set n = 40 where user_id = 'bbbbbbbb-0000-4000-8000-0000000000c2';

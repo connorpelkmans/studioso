@@ -59,8 +59,8 @@ const users = {["tok-" + ANN]: {id: ANN}, ["tok-" + BOB]: {id: BOB}, ["tok-" + C
 (async () => {
   const C = await import(pathToFileURL(path.join(__dirname, "..", "cloudflare", "ai-pro", "src", "calls.js")).href);
   let W = world(), whisperOut = {text: "I'll do the intro slides by Thursday.", transcription_info: {duration: 3.2}, segments: [{start: 0, text: "I'll do the intro slides by Thursday."}]};
-  let claudeText = "", claudeReqs = [];
-  const deps = () => ({user: async t => users[t] || null, fetch: W.fetch, whisper: async () => whisperOut,
+  let claudeText = "", claudeReqs = [], whisperOpts = [];
+  const deps = () => ({user: async t => users[t] || null, fetch: W.fetch, whisper: async (b, o) => { whisperOpts.push(o || {}); return whisperOut; },
     claude: {create: async r => { claudeReqs.push(r); return {content: [{type: "text", text: claudeText}], usage: {input_tokens: 1000, output_tokens: 200}}; }},
     record: () => {}, now: () => Date.parse("2026-12-15T18:00:00Z")});
   const go = async (p, o, env = ENV) => { const r = await C.callRoute(req(p, o), env, deps()); return r ? {status: r.status, j: await r.json()} : null; };
@@ -139,8 +139,19 @@ const users = {["tok-" + ANN]: {id: ANN}, ["tok-" + BOB]: {id: BOB}, ["tok-" + C
   whisperOut = {text: " [BLANK_AUDIO] ", transcription_info: {duration: 2}};
   eq((await go(`/v1/call/transcribe?call=${CALL}&at=5000&ms=4000`, aud)).j.text, "", "silence saves nothing");
   eq(W.segments.length, 1, "... no line for it");
-  whisperOut = {text: "Can you do the methods, Bob?", transcription_info: {duration: 2}};
-  await go(`/v1/call/transcribe?call=${CALL}&at=130000&ms=2000`, aud);
+  // a breath or a cough: Whisper makes up a word, in some other language, and says it's likely not speech
+  whisperOut = {text: " Время.", transcription_info: {duration: 2}, segments: [{start: 0, end: 1, text: " Время.", no_speech_prob: 0.82, avg_logprob: -0.95, compression_ratio: 0.6}]};
+  eq((await go(`/v1/call/transcribe?call=${CALL}&at=8000&ms=4000&lang=en`, aud)).j.text, "", "a word Whisper made up out of a breath (likely no speech, unsure) saves nothing");
+  eq(W.segments.length, 1, "... no line for it");
+  eq(whisperOpts.pop(), {language: "en"}, "the part's language (the device's) goes to Whisper, so it doesn't guess another one");
+  // a part with real words and a made-up tail (unsure, words repeated): only the real words are kept
+  whisperOut = {text: "Can you do the methods, Bob? Thank you. Thank you. Thank you. Thank you.", transcription_info: {duration: 2},
+    segments: [{start: 0, end: 1.6, text: " Can you do the methods, Bob?", no_speech_prob: 0.02, avg_logprob: -0.21, compression_ratio: 1.1},
+               {start: 1.6, end: 2, text: " Thank you. Thank you. Thank you. Thank you.", no_speech_prob: 0.3, avg_logprob: -0.6, compression_ratio: 3.1}]};
+  eq((await go(`/v1/call/transcribe?call=${CALL}&at=130000&ms=2000&lang=xx1`, aud)).j.text, "Can you do the methods, Bob?", "a made-up tail (the same words over and over) is left out, the real words kept");
+  eq(whisperOpts.pop(), {}, "a language that isn't two letters isn't passed on (Whisper picks)");
+  eq(C.heardSegments([{no_speech_prob: 0.9, avg_logprob: -0.3, text: "a quiet but sure word"}, {avg_logprob: -1.5, text: "?"}]).map(x => x.text), ["a quiet but sure word"], "a word Whisper is sure of is kept even when the part was mostly quiet; a very unsure one isn't");
+  eq(C.heardSegments([]), null, "no segments: Whisper's text is used as it is");
   // Bob says Include Me now, then speaks
   W.people[BOB].included = true;
   whisperOut = {text: "Yes, I'll take the methods section by Friday.", transcription_info: {duration: 3}};
@@ -169,6 +180,18 @@ const users = {["tok-" + ANN]: {id: ANN}, ["tok-" + BOB]: {id: BOB}, ["tok-" + C
   eq(C.itemKey("I'll do the intro slides by Thursday", "Other title"), ai[0].key, "the key comes from the words, so it stays the same when the list is made again");
   const used = new Set(); const k1 = C.itemKey("I'll do slides and the poster", "Do slides", used), k2 = C.itemKey("I'll do slides and the poster", "Do the poster", used);
   ok(k1 !== k2, "two tasks from the same words get different keys");
+  {
+    // "I'll do it" is the speaker's: when the AI leaves the person out, the one who said it is used
+    const inp = {members: [{id: ANN, name: "Ann Lee"}, {id: BOB, name: "Bob"}], segments: [
+      {user: ANN, start: 5000, text: "I'll do our homework for us."}, {user: BOB, start: 9000, text: "Okay, I can make the poster tonight."},
+      {user: BOB, start: 12000, text: "Someone needs to book the room."}, {user: ANN, start: 15000, text: "We should ask the teacher. Maybe Bob will."}]};
+    const rc = C.cleanRecap({actionItems: [
+      {title: "Do the homework", assignee: null, evidence: "I'll do our homework for us."},
+      {title: "Make the poster", assignee: "Bob", evidence: "Okay, I can make the poster tonight."},
+      {title: "Book the room", assignee: null, evidence: "Someone needs to book the room."},
+      {title: "Ask the teacher", assignee: null, evidence: "We should ask the teacher."}]}, inp, "2026-12-15");
+    eq(rc.actionItems.map(i => i.assignee), [ANN, BOB, null, null], "a task someone took on themselves (\"I'll...\", \"Okay, I can...\") is theirs even when the AI didn't say who; work nobody took stays open");
+  }
   ok(/This is a project group: also list work/.test(claudeReqs[claudeReqs.length - 1].system), "a project group's tasks nobody took yet are asked for too");
   ok(/asked by name/.test(claudeReqs[claudeReqs.length - 1].system), "... and who was asked by name");
   /* While the call goes on */

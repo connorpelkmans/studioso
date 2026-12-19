@@ -92,7 +92,7 @@ export default {
       const client = on ? new Anthropic({ apiKey: "unified-billing", baseURL: `${gatewayBase(env)}/anthropic`, maxRetries: 0, timeout: 170000,
         defaultHeaders: { "cf-aig-authorization": `Bearer ${env.CF_AIG_TOKEN}`, "x-api-key": null, Authorization: null } }) : null;
       // Speech to text (Whisper on Workers AI): lecture recordings and Call Notes
-      const whisper = env.AI ? bytes => env.AI.run(WHISPER_MODEL, { audio: b64(bytes), task: "transcribe", vad_filter: true }) : null;
+      const whisper = env.AI ? (bytes, o) => env.AI.run(WHISPER_MODEL, { audio: b64(bytes), task: "transcribe", vad_filter: true, ...(o && o.language ? { language: o.language } : {}) }) : null;
       // Group voice calls (calls.js): the SFU's requests, Call Notes and the recap; null for everything else
       const call = await callRoute(request, env, {
         user: token => verifyUser(token, env),

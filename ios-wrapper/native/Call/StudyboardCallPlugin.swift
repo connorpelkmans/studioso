@@ -444,7 +444,7 @@ final class SBCallPeer: NSObject, RTCPeerConnectionDelegate {
 }
 #endif
 
-// Call notes: the student's own mic, recorded in parts of about 20 to 30 seconds (cut at a pause where there is one), each a
+// Call notes: the student's own mic, recorded in parts of about 4 to 15 seconds (cut at a pause where there is one), each a
 // complete .m4a (AAC) file handed to the page to transcribe. An AVAudioRecorder on the same playAndRecord session WebRTC uses: it
 // hears the mic before WebRTC's processing, so only the student's own voice is in it, never the others' (they come out of the
 // speaker, and voice chat mode's echo cancelling isn't applied here, so with the loudspeaker on some of the others may be faintly
@@ -452,7 +452,7 @@ final class SBCallPeer: NSObject, RTCPeerConnectionDelegate {
 // checked on a device (README-IOS.md 3i); if it records silence, take the parts from WebRTC's audio processing instead.
 final class SBCallNotes: NSObject, AVAudioRecorderDelegate {
     struct Part { let data: Data; let at: Double; let ms: Int }
-    private static let minSecs = 20.0, maxSecs = 30.0, quietDb: Float = -42, quietSecs = 0.4
+    private static let minSecs = 4.0, maxSecs = 15.0, quietDb: Float = -42, quietSecs = 0.4
     private let onPart: (Part) -> Void
     private var rec: AVAudioRecorder?
     private var url: URL?
@@ -486,7 +486,7 @@ final class SBCallNotes: NSObject, AVAudioRecorderDelegate {
         }
     }
 
-    // every tenth of a second: cut after 20 s at the first pause, or at 30 s whatever
+    // every tenth of a second: cut after 4 s at the first pause, or at 15 s whatever
     private func tick() {
         guard let r = rec else { return }
         r.updateMeters()

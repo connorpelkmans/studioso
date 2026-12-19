@@ -18,7 +18,6 @@ eq([CALLS.consent(null, [], "a"), CALLS.consent({notes_on: false}, [{user_id: "a
   ["off", "off", "ask", "in", "out", "ask"], "consent: off with notes off, ask until you answer, then in or out (only your own answer counts)");
 
 /* cutting a voice into parts */
-ok(!CALLS.cutNow(5000, 2000) && !CALLS.cutNow(12000, 300) && CALLS.cutNow(12000, 700) && CALLS.cutNow(30000, 0), "a part ends at a pause after 12 s, or at 30 s whatever");
 ok(!CALLS.voiced(300, 20000) && !CALLS.voiced(1000, 400) && CALLS.voiced(400, 3000), "a part is sent only when someone spoke in it");
 
 /* Focus Together */
@@ -59,6 +58,9 @@ eq(CALLS.driver({notes_by: "u2"}, [{user_id: "u3", here: true}, {user_id: "u2", 
 eq(CALLS.driver({}, []), "", "... and nobody in an empty call");
 ok(CALLS.liveDue(2, 60000) && !CALLS.liveDue(1, 90000) && !CALLS.liveDue(5, 30000) && CALLS.liveDue(2, 3000, 2000), "the list is made again after 2 new lines and a minute");
 ok(CALLS.liveDue(1, 120000) && !CALLS.liveDue(0, 600000), "... or after a last line on its own, two minutes on (and never with nothing new)");
+ok(CALLS.liveDue(1, 20000, undefined, true) && !CALLS.liveDue(1, 15000, undefined, true) && !CALLS.liveDue(0, 60000, undefined, true), "... or 20 s after a line that sounds like a task (never with nothing new)");
+eq(["I'll do our homework for us.", "Can you print it?", "We need to finish the slides", "it's due Friday", "That's great.", "Yeah I like the blue one"].map(CALLS.taskCue), [true, true, true, true, false, false], "lines that sound like a task are noticed; chatter isn't");
+ok(!CALLS.cutNow(3000, 2000) && CALLS.cutNow(4000, 600) && !CALLS.cutNow(10000, 300) && CALLS.cutNow(15000, 0), "a part of your voice ends at a pause after 4 s, or at 15 s whatever (so words reach the notes soon)");
 eq(CALLS.pickList([{id: "a", archived: true}, {id: "b"}, {id: "c"}], "c"), "c", "a project's tasks go in the list picked last time");
 eq(CALLS.pickList([{id: "a", archived: true}, {id: "b"}, {id: "c"}], "gone"), "b", "... else its first open list");
 eq(CALLS.pickList([], ""), "", "... and none when it has no list yet");
@@ -115,5 +117,35 @@ eq(CALLS.quizMissed({phase: "reveal", questions: [{stem: "a"}], mine: []}), [], 
   const lastHeard = t; for (; t < lastHeard + Q.stale; ) tick(t += 20);
   sent.length = 0; for (let k = 0; k < 100; k++) tick(t += 20);
   eq(sent.length, 100 + Q.pre, "gate: if the voice detector goes quiet (stopped, stalled), within a second every frame goes out again: it fails open, never shut");
+}
+eq(["en-US", "pt_BR", "fr", "", null, "zh-Hant-TW", "x"].map(CALLS.langOf), ["en", "pt", "fr", "en", "en", "zh", "en"], "a part's language for the speech-to-text: the device's, in two letters, else English");
+
+/* feedback: the howl detector */
+{
+  // a spectrum the way an AnalyserNode makes one (fftSize 1024, Blackman window, magnitude over N, in dB)
+  const SR = 48000, N = 1024, H = N / 2, cos = Math.cos, PI = Math.PI;
+  const win = Array.from({length: N}, (_, i) => 0.42 - 0.5 * cos(2 * PI * i / N) + 0.08 * cos(4 * PI * i / N));
+  const spec = x => { const out = new Float32Array(H); for (let k = 0; k < H; k++) { let re = 0, im = 0; for (let i = 0; i < N; i++) { const v = x[i] * win[i], a = 2 * PI * k * i / N; re += v * cos(a); im -= v * Math.sin(a); } out[k] = 20 * Math.log10(Math.hypot(re, im) / N + 1e-12); } return out; };
+  let seed = 3; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 * 2 - 1; };
+  // N samples starting at time t (s) of a signal
+  const take = (f, t) => Array.from({length: N}, (_, i) => f(t + i / SR));
+  const tone = (hz, amp, noise = 0.003) => t => amp * Math.sin(2 * PI * hz * t) + noise * rnd();
+  const vowel = (f0, amp) => t => { const f = f0 * (1 + 0.06 * Math.sin(2 * PI * 5 * t)) * (1 + 0.15 * Math.sin(2 * PI * 0.7 * t)); let v = 0; for (let h = 1; h <= 14; h++) v += Math.sin(2 * PI * f * h * t) * (h === 3 || h === 4 ? 1.6 : 1) / h; return amp * v + 0.002 * rnd(); };
+  const reads = (f, n, every = 0.25, t0 = 0) => { const h = CALLS.howl(); const out = []; for (let j = 0; j < n; j++) out.push(h(spec(take(f, t0 + j * every)), SR)); return out; };
+  const firstAt = xs => xs.indexOf(true);
+  // a howl that grows, as feedback does
+  const grow = t => tone(2350, Math.min(0.5, 0.02 * Math.exp(t * 2)))(t);
+  const g = reads(grow, 12);
+  ok(firstAt(g) >= 0 && firstAt(g) <= CALLS.HOWL.reads - 1 + 2, `howl: feedback (one note getting louder) is caught within about a second (read ${firstAt(g) + 1} of every 250 ms)`);
+  ok(reads(tone(900, 0.2), 8).some(Boolean) && reads(tone(5200, 0.2), 8).some(Boolean), "howl: low and high howls are caught too");
+  // speech-like sounds: never
+  ok(!reads(vowel(120, 0.15), 40).some(Boolean) && !reads(vowel(210, 0.2), 40).some(Boolean), "howl: a voice (harmonics, moving pitch) is never taken for a howl, over 10 s");
+  ok(!reads(t => 0.2 * rnd(), 20).some(Boolean), "howl: a rustle or a fan (noise) is never a howl");
+  ok(!reads(tone(1500, 0.0005), 20).some(Boolean), "howl: a faint steady tone (a hum far off) is left alone");
+  // a whistled note shorter than a second, or one that moves: not a howl
+  const short = CALLS.howl(); const sh = [0, 1, 2].map(j => short(spec(take(tone(1800, 0.2), j * 0.25)), SR)).concat([3, 4, 5].map(j => short(spec(take(vowel(150, 0.15), j * 0.25)), SR)));
+  ok(!sh.some(Boolean), "howl: a note held for under a second is not a howl");
+  const slide = CALLS.howl(); const sl = Array.from({length: 12}, (_, j) => slide(spec(take(tone(800 + j * 300, 0.2), j * 0.25)), SR));
+  ok(!sl.some(Boolean), "howl: a note that keeps changing pitch (a whistled tune) is not a howl");
 }
 console.log(`calls: ${n} checks passed`);
