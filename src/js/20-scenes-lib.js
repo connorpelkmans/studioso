@@ -3607,13 +3607,16 @@ SCENES.valentines = function (W, H, dk, rnd) {
   add(near, 'a', below(h2, H + 10), dk ? '#34162A' : '#E6AFBD');
   add(near, 'b', below(h3, H + 10), dk ? '#281020' : '#DC9CAD');
   add(mid, 'g', '', 'none');
-  add(near, 'b', below(h4, H + 10), dk ? '#200C1A' : '#D48FA2');
+  // the front band has its own slot: adding it to 'b' recoloured the middle band with the front band's colour
+  add(near, 'c', below(h4, H + 10), dk ? '#200C1A' : '#D48FA2');
+  var hedgeSh = '';
   var roseSp = [], bigH = [], strs = [], bigP = [];
   [[h2, 30, 0.75], [h3, 38, 1], [h4, 46, 1]].forEach(function (row) { row[0].forEach(function (p, i) { if (i % 3) return; var s = row[1] * (0.7 + rnd() * 0.5), x = p[0], y = p[1] + 4;
-    add(near, 'c', circ(x, y, s * 0.55) + circ(x - s * 0.45, y + s * 0.2, s * 0.42) + circ(x + s * 0.45, y + s * 0.2, s * 0.42), dk ? '#233524' : '#7FA58A');
-    add(near, 'd', ell(x - s * 0.62, y + s * 0.02, s * 0.3, s * 0.13) + ell(x + s * 0.62, y + s * 0.02, s * 0.3, s * 0.13), dk ? '#2E4630' : '#96BB9E');
+    hedgeSh += ell(x + s * 0.12, y + s * 0.58, s * 1.0, s * 0.17);
+    add(near, 'e', circ(x, y, s * 0.55) + circ(x - s * 0.45, y + s * 0.2, s * 0.42) + circ(x + s * 0.45, y + s * 0.2, s * 0.42), dk ? '#233524' : '#7FA58A');
+    add(near, 'f', ell(x - s * 0.62, y + s * 0.02, s * 0.3, s * 0.13) + ell(x + s * 0.62, y + s * 0.02, s * 0.3, s * 0.13), dk ? '#2E4630' : '#96BB9E');
     if (rnd() < 0.8) { var rx = x + (rnd() - 0.5) * s * 0.6, ry = y - s * 0.15 + (rnd() - 0.5) * s * 0.3, rr = s * (0.22 + rnd() * 0.12), pk = rnd() < 0.55;
-      add(near, pk ? 'e' : 'f', circ(rx, ry, rr), pk ? (dk ? '#D9577C' : '#D8506F') : (dk ? '#F08FAA' : '#F59AB2'));
+      add(near, pk ? 'g' : 'h', circ(rx, ry, rr), pk ? (dk ? '#D9577C' : '#D8506F') : (dk ? '#F08FAA' : '#F59AB2'));
       var sp = []; for (var t = 0; t <= 9; t++) { var a = t * 0.75, q = rr * 0.72 * t / 9; sp.push([rx + Math.cos(a) * q, ry + Math.sin(a) * q]); } roseSp.push({x: rx, y: ry, r: rr, d: pline(sp)});
       if (dk && rnd() < 0.3) add(far, 'd', circ(rx, ry, rr * 3), 'rgba(255,120,160,0.3)'); } }); });
   spread(0, y2 + 20, W, H - y2 - 20, 70, 60, rnd, 1).forEach(function (c) { if (c.q < 0.35) add(mid, 'e', ell(c.x, c.y, 2.5 + c.r * 2, 1.5 + c.r), dk ? 'rgba(255,140,170,0.5)' : 'rgba(255,255,255,0.75)'); });
@@ -3621,13 +3624,15 @@ SCENES.valentines = function (W, H, dk, rnd) {
   var hearts = spread(0, 0, W, y3 - 30, ph ? 110 : 150, ph ? 110 : 130, rnd, 0.9).filter(function (c) { var cornerish = (c.x / W) + (1 - c.y / hy); return c.q < 0.4 + cornerish * 0.25; });
   spread(W * 0.55, 0, W * 0.45, H * 0.3, 80, 70, rnd, 0.9).forEach(function (c) { if (c.q < 0.6) { c.small = 1; hearts.push(c); } });
   if (ANIM) { ANIM.hy = hy; ANIM.y2 = y2; ANIM.y3 = y3; ANIM.hearts = []; ANIM.tiny = []; ANIM.strCol = dk ? 'rgba(255,200,215,0.45)' : 'rgba(160,70,95,0.4)'; ANIM.cols = cols; }
-  hearts.forEach(function (c) { var s = c.small ? 7 + c.r * 9 : 9 + c.r * 15 + (ph ? 0 : 3), deg = (c.k - 0.5) * 36, k = Math.floor(c.k * 2.99), L = s > 17 ? near : mid, sl = L === near ? ['g', 'h', 'h'][k] : slots[k];
+  hearts.forEach(function (c) { var s = c.small ? 7 + c.r * 9 : 9 + c.r * 15 + (ph ? 0 : 3), deg = (c.k - 0.5) * 36, k = Math.floor(c.k * 2.99), L = s > 17 ? near : mid, sl = L === near ? ['i', 'j', 'j'][k] : slots[k];
     if (dk && Math.hypot(c.x - mx, c.y - my) < s * 1.1 + 30) return;
     if (ANIM) { ANIM.hearts.push({x: c.x, y: c.y, s: s, deg: deg, big: L === near, col: L === near ? (k === 0 ? cols[0] : cols[2]) : cols[k]}); return; }
-    if (L === near) { bigH.push([c.x, c.y, s]); var kn = rotp([[0, s * 0.95]], c.x, c.y, deg)[0]; add(near, k === 0 ? 'g' : 'h', b7_heart(c.x, c.y, s, deg) + b7_knot(c.x, c.y, s, deg), k === 0 ? cols[0] : cols[2]); strs.push([kn[0], kn[1], s]); bigP.push(rotp(b7_heartPts(s + 3), c.x, c.y, deg));
+    if (L === near) { bigH.push([c.x, c.y, s]); var kn = rotp([[0, s * 0.95]], c.x, c.y, deg)[0]; add(near, k === 0 ? 'i' : 'j', b7_heart(c.x, c.y, s, deg) + b7_knot(c.x, c.y, s, deg), k === 0 ? cols[0] : cols[2]); strs.push([kn[0], kn[1], s]); bigP.push(rotp(b7_heartPts(s + 3), c.x, c.y, deg));
       }
     else add(mid, sl, b7_heart(c.x, c.y, s, deg), cols[k]);
     if (dk) add(far, 'c', circ(c.x, c.y, s * 1.8), 'rgba(255,110,150,0.35)'); });
+  // each rose hedge casts a soft shadow onto the band below it (they sat flat on the pink with nothing under them)
+  add(near, 'd', hedgeSh, dk ? 'rgba(10,0,6,0.35)' : 'rgba(150,60,90,0.2)');
   var strD = ''; strs.forEach(function (q, qi) { var x = q[0], y = q[1], sz = q[2], P = [];
     for (var i = 0; i <= 24; i++) { var u = i === 24 ? 1 : (i % 12) / 12, A0 = i < 12 ? [x, y] : [x + 2, y + sz * 2.2], C = i < 12 ? [x - 8, y + sz * 1.2] : [x + 12, y + sz * 3.2], B = i < 12 ? [x + 2, y + sz * 2.2] : [x - 2, y + sz * 4];
       var px = (1 - u) * (1 - u) * A0[0] + 2 * u * (1 - u) * C[0] + u * u * B[0], py = (1 - u) * (1 - u) * A0[1] + 2 * u * (1 - u) * C[1] + u * u * B[1];
