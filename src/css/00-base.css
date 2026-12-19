@@ -876,7 +876,7 @@ nav.tabs .in{grid-template-columns:none!important;grid-auto-flow:column;grid-aut
 nav.tabs .in button{color:var(--spine-ink);font:500 .66rem/1.1 var(--display)!important;padding:7px 1px 6px;border-radius:14px;gap:3px;width:100%}
 nav.tabs .in button svg{width:22px;height:22px;flex:none}
 nav.tabs .in button[aria-current="page"]{color:#fff;background:var(--spine-hi);font-weight:700}
-nav.tabs .in button[aria-current="page"] svg{color:var(--accent-2)}
+nav.tabs .in button[aria-current="page"] svg{color:var(--nav-hi,var(--accent-2))}
 .nav-brand,.nav-pomo{display:none}
 /* a light sidebar (City of Gold) shows the navy wordmark instead of the white one */
 .nav-brand img.nb-dk{display:none!important}
@@ -912,7 +912,7 @@ nav.tabs .in button[aria-current="page"] svg{color:var(--accent-2)}
   nav.tabs .in{display:flex!important;flex-direction:column;gap:3px;max-width:none}
   nav.tabs .in button{flex-direction:row;justify-content:flex-start;gap:12px;padding:11px 12px;font:500 .98rem var(--display)!important;border-radius:12px;text-align:start}
   nav.tabs .in button:hover{background:rgba(255,255,255,.05);color:#fff}
-  nav.tabs .in button[aria-current="page"]{box-shadow:inset 3px 0 0 var(--accent-2)}
+  nav.tabs .in button[aria-current="page"]{box-shadow:inset 3px 0 0 var(--nav-hi,var(--accent-2))}
   .nav-pomo{display:flex;align-items:center;gap:8px;margin-top:auto;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:10px 10px 10px 12px}
   nav.tabs .nav-pomo button{font:inherit;border-radius:0;gap:0}
   nav.tabs .nav-pomo .np-open{flex:1;min-width:0;border:0;background:none;color:#fff;text-align:start;display:grid;gap:1px;padding:0}
@@ -1276,7 +1276,7 @@ dialog.alarm{width:min(420px,calc(100% - 32px));margin:auto;border-radius:22px}
   nav.tabs .in button{flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:10px 4px 9px;font:500 .74rem/1.1 var(--display)!important;text-align:center;border-radius:12px}
   nav.tabs .in button svg{width:23px;height:23px}
   nav.tabs .in button[aria-current="page"]{box-shadow:none}
-  nav.tabs .in button[aria-current="page"]::before{content:"";position:absolute;inset-inline-start:-10px;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--accent-2)}
+  nav.tabs .in button[aria-current="page"]::before{content:"";position:absolute;inset-inline-start:-10px;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--nav-hi,var(--accent-2))}
   nav.tabs .in button{position:relative}
   nav.tabs .in .nav-focus{display:flex;margin-top:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#fff}
   nav.tabs .in .nav-focus svg{color:var(--tomato)}

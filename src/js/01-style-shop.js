@@ -39,7 +39,8 @@ const svgUrl = svg => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 const SVGH = (vb, body, ar = "none") => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${vb}' preserveAspectRatio='${ar}'>${body}</svg>`;
 // Founder themes: when you pick a Founder's suggestion (studyboard_founder_theme_pick), add it here like any Pro theme,
 // with the same id, group: "founders" and tier: "pro". It shows under Founder Themes, and its Founder keeps it without Pro.
-// Theme colors: [paper, grid, surface, ink, muted, line, soft, field, accent, accent-2
+// Theme colors: [paper, grid, surface, ink, muted, line, soft, field, accent, accent-2, accent-ink, sel, spine, spine-ink, mark]
+// (SKIN_KEYS order; in light mode all but Plain Paper get paper/surface/line/soft/field toned down a touch by dimLight)
 const SKINS = [
   {id: "classic", name: "Classic", tier: "free", group: "plain", desc: "The original notebook blue on graph paper."},
   {id: "paper", name: "Plain Paper", tier: "free", group: "plain", desc: "Clean white, nothing extra.", plain: true,
@@ -274,6 +275,11 @@ function skinVars(s, dark){
     o["spine-bg"] = String(o["spine-bg"]).replace(/#[0-9a-f]{6}/gi, h => ensureContrast(h, [ink0], 5.5));
     o["spine-ink"] = ensureContrast(ink0, [o.spine].concat(String(o["spine-bg"]).match(/#[0-9a-f]{6}/gi) || []), 7);
     o["btn-bg"] = String(o["btn-bg"]).replace(/#[0-9a-f]{6}/gi, h => ensureContrast(h, [o["accent-ink"]], 4.5));
+    // Plain colors: the selected sidebar icon and its marker sit on the spine, not the page. The theme's accent-2 is a
+    // mid-tone of the spine's own hue (and was just darkened for the page), so in light mode it all but vanished there;
+    // lift it until it reads on every stop of the spine's gradient, as Classic's bright blue does on its navy
+    // (checked against the selected item's lighter pill too: the spine under --spine-hi's white wash)
+    if (s.plain) { const sp = [o.spine].concat(String(o["spine-bg"]).match(/#[0-9a-f]{6}/gi) || []); o["nav-hi"] = ensureContrast(v[9], sp.concat(sp.map(h => mixHex(h, "#FFFFFF", dark ? 0.08 : 0.14))), 3); }
   } catch (e) {}
   const kv = kitVars(s.id);
   return Object.entries(o).map(([k, x]) => `--${k}:${x}`).join(";") + (kv ? ";" + kv : "");
