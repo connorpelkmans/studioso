@@ -1794,14 +1794,17 @@ SCENES.bokeh = function (W, H, dk, rnd) {
   var gb = '', gf = '', gh = H * (ph ? 0.2 : 0.26);
   for (x = -10; x < W + 10; x += ph ? 3.5 : 4.5) { var hh = gh * (0.3 + 0.7 * rnd()) * (0.7 + 0.3 * Math.sin(x / 70 + 1)); var bl = b4_blade(x + rnd() * 4, H + 4, hh, 5 + rnd() * 5, (rnd() - 0.4) * hh * 0.35); if (rnd() < 0.5) gb += bl; else gf += bl; }
   add(near, 'a', gb, dk ? '#2C2854' : '#9A96C8'); add(near, 'b', gf, dk ? '#1E1B3E' : '#7B77AE');
-  var stems = '', heads = '', fl = '', fc = '';
+  var stems = '', heads = '', fl = '', fc = '', stLv = '';
   var sx = ph ? [0.14, 0.78, 0.92] : [0.56, 0.7, 0.86, 0.95, 0.08];
   sx.forEach(function (f, i) { var x0 = W * f, top = H - gh * (1.5 + (i % 2) * 0.7), lean = (i % 2 ? 1 : -1) * 14; stems += b4_stem(x0, H + 4, x0 + lean * 0.2, (H + top) / 2, x0 + lean, top, 2.4, 1.6);
+    // a pair of narrow leaves where the stalk clears the grass, so the long stalks read as plants rather than bare wires
+    [[0.34, 1], [0.46, -1]].forEach(function (lf2, j) { var ty = H - (H - top) * lf2[0], tt = (H + 4 - ty) / (H + 4 - top), sxp = x0 + lean * tt * tt * 0.9, sd = lf2[1] * (i % 2 ? -1 : 1), L = (ph ? 32 : 48) * (1 - j * 0.2);
+      stLv += b4_curveLeaf(sxp, ty, L, (ph ? 5 : 7) * (1 - j * 0.15), sd > 0 ? -34 : -146, sd > 0 ? 0.25 : -0.25); });
     if (i % 2 === 0) { for (var k = 0; k < 22; k++) { var a = k / 22 * Math.PI * 2, e = [x0 + lean + Math.cos(a) * 15, top + Math.sin(a) * 15]; heads += seg(x0 + lean, top, x0 + lean + Math.cos(a) * 13.4, top + Math.sin(a) * 13.4); fc += circ(e[0], e[1], 1.5); } fl += circ(x0 + lean, top, 3); }
     else { for (var p = 0; p < 5; p++) { var aa = p / 5 * 360 + 18; fl += leaf(x0 + lean, top, 11, 5, aa); } fc += circ(x0 + lean, top, 3); } });
-  add(near, 'c', stems, dk ? '#121026' : '#7B77AE');
+  add(near, 'c', stems, dk ? '#3A3672' : '#7B77AE'); // dark mode: the stalks were near-black on the night ground, so the flower heads floated
   stk(near, 't', heads, dk ? 'rgba(220,220,255,0.55)' : 'rgba(255,255,255,0.95)', 0.9);
-  add(near, 'd', fl, dk ? '#B8B4FF' : '#FFFFFF'); add(near, 'e', fc, dk ? '#E8E6FF' : '#F2C46A');
+  add(near, 'd', fl, dk ? '#B8B4FF' : '#FFFFFF'); add(near, 'e', fc, dk ? '#E8E6FF' : '#F2C46A'); add(near, 'g', stLv, dk ? '#3A3672' : '#7B77AE');
   if (dk) spread(0, 0, W, hz * 0.7, 60, 60, rnd, 1).forEach(function (c) { if (c.q >= 0.35) return; var r = 0.6 + c.r * 0.7; if (c.y > hz - 12 || trees.some(function (o) { return Math.hypot(o[0] - c.x, o[1] - c.y) < o[2] + 4; })) return; if (ANIM) { (ANIM.stars = ANIM.stars || []).push({x: c.x, y: c.y, r: r}); return; } if (ob.some(function (o) { return Math.hypot(o[0] - c.x, o[1] - c.y) < o[2] + 2; })) return; add(near, 'f', circ(c.x, c.y, r), 'rgba(255,250,235,0.7)'); });
   return {sky: sky, far: far, mid: mid, near: near};
 };
