@@ -1523,11 +1523,14 @@ SCENES.candy = function (W, H, dk, rnd) {
   spread(0, hz + H * 0.24, W, H * 0.8 - hz, ph ? 90 : 120, 80, rnd, 1).forEach(function (c) { if (c.q > 0.5) return; var tt = 0, best = 1e9; for (var q = 0; q <= 1; q += 0.02) { var d = Math.abs(py(q) - c.y); if (d < best) { best = d; tt = q; } } if (Math.abs(c.x - px(tt)) < pw(tt) * 1.3) return; var r = (9 + c.r * 7) * u * (0.6 + (c.y - hz) / (H - hz)); gum[Math.floor(c.k * 3)] += 'M' + PT(c.x - r, c.y) + ' a' + n1(r) + ' ' + n1(r * 1.15) + ' 0 0 1 ' + n1(2 * r) + ' 0 Z '; sug += circ(c.x - r * 0.3, c.y - r * 0.7, r * 0.12) + circ(c.x + r * 0.25, c.y - r * 0.45, r * 0.1); });
   add(near, 'a', gum[0], dk ? '#9A4A8A' : '#F5A3C7'); add(near, 'b', gum[1], dk ? '#6A58B0' : '#C6B2F7'); add(near, 'c', gum[2], dk ? '#3F8C88' : '#9EDFD2');
   var cs = ['', '', ''], stp = '', hi = '', csh = '', pl = '', nsw = '', nst = '', bowNR = '', bowNK = '', spots = spotsC;
-  spots.forEach(function (sp, i) { var cd = b3_candy(W * sp[0], H * sp[1], 28 * u * sp[2], (rnd() - 0.5) * 50); if (ANIM) (ANIM.spots = ANIM.spots || []).push({x: W * sp[0], y: H * sp[1], s: 28 * u * sp[2]}); cs[i % 3] += cd.body + cd.ends; stp += cd.stripe; hi += cd.hi; csh += cd.shade + cd.knot; pl += cd.pleat; if (dk) add(far, 'e', circ(W * sp[0], H * sp[1], 50 * sp[2] * u), 'rgba(200,140,255,0.3)'); });
+  var cShadow = '';
+  spots.forEach(function (sp, i) { var cd = b3_candy(W * sp[0], H * sp[1], 28 * u * sp[2], (rnd() - 0.5) * 50), s0 = 28 * u * sp[2]; cShadow += ell(W * sp[0] + s0 * 0.12, H * sp[1] + s0 * 0.7, s0 * 1.45, s0 * 0.24); if (ANIM) (ANIM.spots = ANIM.spots || []).push({x: W * sp[0], y: H * sp[1], s: 28 * u * sp[2]}); cs[i % 3] += cd.body + cd.ends; stp += cd.stripe; hi += cd.hi; csh += cd.shade + cd.knot; pl += cd.pleat; if (dk) add(far, 'e', circ(W * sp[0], H * sp[1], 50 * sp[2] * u), 'rgba(200,140,255,0.3)'); });
   var big = ph ? [[W + 20, H * 0.6, 58], [-24, H * 0.74, 50]] : [[W - 40, H * 0.5, 80], [W * 0.43, H * 0.66, 50]], bst = '', bsw = '';
   big.forEach(function (b, i) { var r = b[2] * u; bst += rrect(b[0] - r * 0.08, b[1] + r * 0.97, r * 0.16, H, r * 0.08); nst += b2_polyA([[b[0] + r * 0.01, b[1] + r * 0.97], [b[0] + r * 0.08, b[1] + r * 0.97], [b[0] + r * 0.08, H + 10], [b[0] + r * 0.01, H + 10]]); cs[(i + 1) % 3] += circ(b[0], b[1], r);
     var bw = b3_bow(b[0], b[1] + r * 1.1, r * 0.62); bowNR += bw.ribbon; bowNK += bw.knot;
     if (ANIM) (ANIM.pops = ANIM.pops || []).push({x: b[0], y: b[1], r: r, i: i, sh: b3_popShade(0, 0, r), gl: b3_popGloss(0, 0, r)}); else { nsw += b3_swirl(b[0], b[1], r * 0.96, 4, i * 0.7); csh += b3_popShade(b[0], b[1], r); hi += b3_popGloss(b[0], b[1], r); } if (dk) add(far, 'f', circ(b[0], b[1], r * 2), 'rgba(255,140,210,0.3)'); });
+  // the wrapped candies rest on the meadow: a soft contact shadow under each (they used to hover with nothing under them)
+  add(mid, 'o', cShadow, dk ? 'rgba(10,0,20,0.32)' : 'rgba(120,70,130,0.16)');
   add(near, 'd', cs[0], dk ? '#A070E0' : '#B58CF5'); add(near, 'e', cs[1], dk ? '#E0609E' : '#F37DB5'); add(near, 'f', cs[2], dk ? '#E6B84E' : '#F9C74F');
   if (ANIM) ANIM.popC = PC;
   add(near, 'g', bst, dk ? '#F2E4F4' : '#FFFFFF');
