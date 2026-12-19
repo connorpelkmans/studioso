@@ -9248,7 +9248,8 @@ function n3_mr(x, y, len, w, ang, bend) { bend = bend || 0; var t = Math.min(w *
 // a fern frond: a curving rachis with paired pinnae that shrink toward the tip
 function n3_fernFrond(x, y, len, ang, w, droop, o, kA, kB) { var pts = [], i, a0 = ang * Math.PI / 180, n = 9;
   for (i = 0; i <= n; i++) { var t = i / n; pts.push([x + Math.cos(a0) * len * t, y + Math.sin(a0) * len * t + droop * len * t * t]); }
-  o.stem += n3_R(n3_cw([[pts[0][0] - w * 0.12, pts[0][1]], pts[n], [pts[0][0] + w * 0.12, pts[0][1]]]));
+  // the midrib follows the frond's droop (it used to be a straight spike from base to tip, crossing its own leaflets)
+  o.stem += n3_tube(pts, w * 0.24, w * 0.05);
   for (i = 1; i < n; i++) { var p = pts[i], q = pts[i + 1], dir = Math.atan2(q[1] - p[1], q[0] - p[0]), l2 = w * 2.6 * (1 - i / (n + 1)), ww = l2 * 0.22;
     [-1, 1].forEach(function (sg) { var a = dir + sg * 1.0, c = Math.cos(a), sn = Math.sin(a), dx = Math.cos(dir), dy = Math.sin(dir);
       o[sg < 0 ? kA : kB] += n3_R(n3_cw([[p[0], p[1]], [p[0] + c * l2 * 0.45 + dx * ww, p[1] + sn * l2 * 0.45 + dy * ww], [p[0] + c * l2, p[1] + sn * l2], [p[0] + c * l2 * 0.5 - dx * ww * 0.5, p[1] + sn * l2 * 0.5 - dy * ww * 0.5]])); }); } }
@@ -9374,8 +9375,8 @@ SCENES.greenhouse = function (W, H, dk, rnd) {
     if (lr() < 0.55) fallen += n3_P(flat(n3_leafPts(fp[0], fp[1], 9 * sz, 3 * sz, lr() * 360, 0.1), fp[1], 0.45));
     else for (var pq = 0; pq < 3; pq++) petals += n3_E(fp[0] + (lr() - 0.5) * 8 * sz, fp[1] + (lr() - 0.5) * 2 * sz, 2.2 * sz, 1 * sz); }
   add(mid, 'e', Mo.acc1 + petals, G.acc1); add(mid, 'f', Mo.acc2, G.acc2); add(refl, 'k', trunks, dk ? '#4A3A2C' : '#A47A55'); /* behind the bed's plants, so the ones in front hide its base */ add(mid, 'c', fallen);
-  // hanging baskets, grow lamps and misting nozzles hang from the ribs
-  var baskets = []; (ph ? [[1.72, -0.6], [1.3, 0.62], [1.72, 0.12]] : [[1.3, -0.46], [1.3, 0.56], [1.72, -0.74], [1.72, 0.28], [2.38, -0.16]]).forEach(function (q, j) { var m = q[0], a = arch(m, q[1]), s = m * (ph ? 0.6 : 0.8);
+  // hanging baskets, grow lamps and misting nozzles hang from the ribs (the left baskets hang clear of the palm trunks)
+  var baskets = []; (ph ? [[1.72, -0.44], [1.3, 0.62], [1.72, 0.12]] : [[1.3, -0.46], [1.3, 0.56], [1.72, -0.58], [1.72, 0.28], [2.38, -0.16]]).forEach(function (q, j) { var m = q[0], a = arch(m, q[1]), s = m * (ph ? 0.6 : 0.8);
     baskets.push({x: a[0], y: Math.max(-12, a[1]), len: (30 + (j % 3) * 20) * s, s: s, k: j, m: m}); });
   var lamps = (ph ? [[-0.3, 1.3]] : [[-0.12, 1.3], [0.5, 1.72]]).map(function (q) { var a = arch(q[1], q[0]); return {x: a[0], top: Math.max(-20, a[1]), y: Math.max(-20, a[1]) + (ph ? 40 : 64) * q[1] * 0.7, s: q[1] * (ph ? 0.6 : 0.8), m: q[1]}; });
   var noz = []; (ph ? [-0.7, 0.08, 0.7] : [-0.84, -0.52, 0.12, 0.44, 0.84]).forEach(function (c) { var a = arch(1.3, c); if (a[1] > 4) noz.push({x: a[0], y: a[1] + 3, s: ph ? 0.8 : 1}); });
