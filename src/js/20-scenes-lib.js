@@ -2641,9 +2641,13 @@ SCENES.music = function (W, H, dk, rnd) {
   var staff = '', notes = '', ng = '', bars = '';
   for (var k = -2; k <= 2; k++) { var pts = []; for (var x = -40; x <= W + 40; x += 8) pts.push([x, by0(x) + k * gap]); staff += pline(pts); }
   var x0 = ph ? 34 : 60, cy = by0(x0), cl = [];
-  for (var a = 0; a <= Math.PI * 2.1; a += 0.3) { var r = gap * (0.35 + a * 0.16); cl.push([x0 + r * Math.cos(a + Math.PI * 0.5) * 0.9, cy + gap * 0.9 - r * Math.sin(a + Math.PI * 0.5)]); }
-  cl = cl.reverse(); cl.push([x0 + gap * 0.9, cy - gap * 2.6], [x0 + gap * 0.4, cy - gap * 3.6], [x0 - gap * 0.2, cy - gap * 3.1], [x0 + gap * 0.3, cy + gap * 3.2], [x0 - gap * 0.2, cy + gap * 3.7], [x0 - gap * 0.6, cy + gap * 3.2]);
-  var clef = pline(cl);
+  // a proper treble clef (the old one was a loose spiral with a zigzag, hardly recognisable): it curls around the G line,
+  // sweeps up into the top loop, and its stem runs down through the curl to a hooked tail; Catmull-Rom smoothed
+  var CK = [[0.15, 0.95], [-0.25, 0.75], [-0.2, 0.25], [0.35, 0.05], [0.95, 0.5], [0.9, 1.35], [0.2, 1.75], [-0.6, 1.5], [-1.0, 0.7], [-0.75, -0.3], [-0.05, -1.25], [0.45, -2.1], [0.45, -2.9], [0.15, -3.35], [-0.15, -2.9], [-0.15, -2.0], [0.0, -0.5], [0.15, 1.2], [0.25, 2.6], [0.1, 3.3], [-0.35, 3.45], [-0.6, 3.15], [-0.4, 2.85]];
+  for (var ci = 0; ci < CK.length - 1; ci++) { var c0 = CK[Math.max(0, ci - 1)], c1 = CK[ci], c2 = CK[ci + 1], c3 = CK[Math.min(CK.length - 1, ci + 2)];
+    for (var cs2 = 0; cs2 < 6; cs2++) { var tq = cs2 / 6, t2 = tq * tq, t3 = t2 * tq; cl.push([0, 1].map(function (d) { return 0.5 * (2 * c1[d] + (c2[d] - c0[d]) * tq + (2 * c0[d] - 5 * c1[d] + 4 * c2[d] - c3[d]) * t2 + (3 * c1[d] - c0[d] - 3 * c2[d] + c3[d]) * t3); })); } }
+  cl.push(CK[CK.length - 1]); cl = cl.map(function (p) { return [x0 + p[0] * gap * 1.05, cy + p[1] * gap]; });
+  var clef = pline(cl) + circ(cl[cl.length - 1][0], cl[cl.length - 1][1] - gap * 0.08, gap * 0.22);
   var xs = [], step = ph ? 44 : 64; for (x = x0 + (ph ? 40 : 70); x < W - 10; x += step * (0.8 + rnd() * 0.5)) xs.push(x);
   if (ANIM) { ANIM.notes = []; ANIM.staff = {y0: y0, A: A, p: ph ? 90 : 190, gap: gap, x0: x0}; ANIM.sheet = [sx + sw2 / 2, sy]; }
   xs.forEach(function (x, i) { var pos = Math.round((rnd() - 0.5) * 8), y = by0(x) + pos * gap / 2, hx = gap * 0.68, hy = gap * 0.5, sl = gap * 3.4; if (i % 5 === 4) { bars += seg(x + step * 0.3, by0(x + step * 0.3) - gap * 2, x + step * 0.3, by0(x + step * 0.3) + gap * 2); return; }
