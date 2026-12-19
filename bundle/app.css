@@ -15305,3 +15305,8 @@ html[dir="rtl"] .sbh-slot .sbh-slot-h > .pro-badge{right:auto!important;left:9px
 
 /* On a phone the check-in card's shortened title ran into its hint ("take?Planned 45m"), so add a small gap. */
 @media (max-width:719px){.acc-chip .acc-q > .mini{margin-inline-start:6px}}
+/* Second UI polish pass (December 2026): Board, Today's Plan, Calendar, Schedule, Exam Mode. Loaded last so these win cascade ties. */
+/* Second UI polish pass (December 2026): Courses, Grades, Writing Studio, Files, lecture capture, Write on Slides. Loaded last so these win cascade ties. */
+/* Second UI polish pass (December 2026): Review: flashcards, quizzes, Smart Review, Mock Exam, Exam Prep. Loaded last so these win cascade ties. */
+/* Second UI polish pass (December 2026): Groups and calls, Notes, Companion, Focus, Search. Loaded last so these win cascade ties. */
+/* Second UI polish pass (December 2026): Settings, Style Shop, Pro, first run, navigation, themes. Loaded last so these win cascade ties. */

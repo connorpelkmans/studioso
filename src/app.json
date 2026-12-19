@@ -75,7 +75,12 @@
   "104-polish-calendar-courses.css",
   "104-polish-review.css",
   "104-polish-notes-companion.css",
-  "104-polish-settings-global.css"
+  "104-polish-settings-global.css",
+  "105-polish-planning.css",
+  "105-polish-courses.css",
+  "105-polish-review.css",
+  "105-polish-social.css",
+  "105-polish-settings.css"
  ],
  "js": [
   "00-core.js",
