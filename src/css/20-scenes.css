@@ -1,6 +1,9 @@
 /* ===== module: 20-scenes.css ===== */
 /* Full-scene themes */
 #sceneArt{position:fixed;z-index:-1;pointer-events:none;overflow:hidden;contain:strict}
+/* a scene runs to the window's right edge: no empty gutter kept for a scroll bar there (Windows, Linux), which showed as a flat strip
+   down the scene's side; a page that does scroll still gets its scroll bar, a thin one */
+html.sc-on{scrollbar-gutter:auto;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ink) 38%,transparent) transparent}
 #sceneArt .sc-l,#sceneArt .sc-cv,#sceneArt .sc-band{position:absolute;overflow:visible}
 #sceneArt .sc-band{left:0;width:100%}
 #sceneArt .sc-cv{left:0;top:0}
