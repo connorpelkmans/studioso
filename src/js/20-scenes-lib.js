@@ -129,9 +129,12 @@ SCENES.summer = function (W, H, dk, rnd) {
   var shade = '', uA = '', uB = '', uC = '', towA = '', towB = '', stripes = '', det = '', ring = '', fr = '', mr = '', hulls = '', deck = '', wake = '', glow = '', fire = '';
   var ang = a * 180 / Math.PI - 90, sp = ph ? spread(0, H * 0.5, W, H * 0.46, 150, 120, rnd, 0.7) : spread(0, 0, W, H, 170, 135, rnd, 0.75);
   var cnt = 0, U = [];
-  function onSandSpot(c) { var o = offAt(c.x, c.y); return !(o > -80 || o < (ph ? -400 : -640) || c.q > 0.78 || (!ph && c.x < 540 && c.y < 400) || (!ph && c.x < 260 && c.y > 560)); }
+  // the palms' crowns: no umbrella (or its towel) is planted half under one
+  var PALMS = (ph ? [[0.1, 0.93], [0.92, 0.76]] : [[0.05, 0.7], [0.22, 0.95], [0.08, 0.98]]).map(function (p) { return [W * p[0], H * p[1], ph ? 64 : 80]; });
+  function underPalm(x, y, r) { return PALMS.some(function (q) { return Math.hypot(x - q[0], y - q[1]) < q[2] + r; }); }
+  function onSandSpot(c) { var o = offAt(c.x, c.y); return !(o > -80 || o < (ph ? -400 : -640) || c.q > 0.78 || (!ph && c.x < 540 && c.y < 400) || (!ph && c.x < 260 && c.y > 560) || underPalm(c.x, c.y, (ph ? 26 : 32) + c.r * 10 + 6)); }
   sp.forEach(function (c) { if (!onSandSpot(c)) return; var r = (ph ? 26 : 32) + c.r * 10; for (var j = 0; j < U.length; j++) if (Math.hypot(c.x - U[j][0], c.y - U[j][1]) < r + U[j][2] + 4) { c.b1_skip = 1; return; } U.push([c.x, c.y, r]); });
-  function towelFree(x, y, me) { for (var j = 0; j < U.length; j++) if (U[j][0] !== me && Math.hypot(x - U[j][0], y - U[j][1]) < U[j][2] + 24) return false; return true; }
+  function towelFree(x, y, me) { for (var j = 0; j < U.length; j++) if (U[j][0] !== me && Math.hypot(x - U[j][0], y - U[j][1]) < U[j][2] + 24) return false; return !underPalm(x, y, 26); }
   sp.forEach(function (c) { if (!onSandSpot(c) || c.b1_skip) return;
     var r = (ph ? 26 : 32) + c.r * 10, uu = b1_umb(c.x, c.y, r, c.k * 3); shade += circ(c.x + r * 0.3, c.y + r * 0.35, r);
     if (cnt % 2) { uA += uu[0]; uB += uu[1]; } else { uC += uu[0]; uB += uu[1]; } det += circ(c.x, c.y, 3);
@@ -155,14 +158,23 @@ SCENES.summer = function (W, H, dk, rnd) {
       var dm = 1e9; U.forEach(function (u) { dm = Math.min(dm, Math.hypot(gx - u[0], gy - u[1]) - u[2], Math.hypot(gx - (u[0] + T[0] * (u[2] + 18)), gy - (u[1] + T[1] * (u[2] + 18))) - 30); });
       pal.forEach(function (q) { dm = Math.min(dm, Math.hypot(gx - W * q[0], gy - H * q[1]) - (ph ? 64 : 80)); });
       if (dm > best) { best = dm; fp = [gx, gy]; } }
-    if (fp && best > 18) { if (ANIM) (ANIM.umb = ANIM.umb || []).push({x: fp[0], y: fp[1], r: 30}); fire += circ(fp[0], fp[1], 8); for (k = 0; k < 8; k++) det += circ(fp[0] + Math.cos(k * 0.785) * 13, fp[1] + Math.sin(k * 0.785) * 13, 3.4); glow += circ(fp[0], fp[1], 60); } }
+    if (fp && best > 18) { if (ANIM) (ANIM.umb = ANIM.umb || []).push({x: fp[0], y: fp[1], r: 30});
+      // a beach bonfire seen from above: a ring of grey stones, crossed driftwood logs, and a flame with a bright heart
+      // (it used to be a yellow dot ringed by yellow dots, which read as a flower or a sun icon)
+      var fx = fp[0], fy = fp[1], stn = '', lgs = '', fl = '', hot = '';
+      for (k = 0; k < 11; k++) { var sa = k / 11 * Math.PI * 2 + 0.2, sr = 2.6 + (k % 3) * 0.55; stn += rotEll(fx + Math.cos(sa) * 19, fy + Math.sin(sa) * 19, sr * 1.3, sr, sa * 57.3); }
+      [[25, 31], [-35, 29], [95, 27]].forEach(function (lg) { lgs += b1_rr(fx, fy, 4.4, lg[1], lg[0]); });
+      for (k = 0; k < 8; k++) { var fa = k / 8 * Math.PI * 2 + 0.3, fr2 = k % 2 ? 13 : 9.5; fl += leaf(fx, fy, fr2, 4.8, fa * 57.3); }
+      fl += circ(fx, fy, 7); hot = circ(fx, fy, 4.4) + leaf(fx, fy, 8.5, 3, -60) + leaf(fx, fy, 8, 3, 150) + leaf(fx, fy, 7, 2.6, 40);
+      add(near, 'i', stn, '#8A7266'); add(near, 'j', lgs, '#5A3A26'); add(near, 'k', fl, '#F08A3C'); add(near, 'l', hot, '#FFE08A');
+      glow += circ(fp[0], fp[1], 60); } }
   add(near, 'a', shade, dk ? 'rgba(10,10,24,0.35)' : 'rgba(150,104,60,0.25)');
   add(near, 'b', towA, dk ? '#8E7640' : '#FFCB5C'); add(near, 'c', towB, dk ? '#2E6484' : '#56B8E8');
   add(near, 'd', uA, dk ? '#B25C4C' : '#F2775C'); add(near, 'e', uC, dk ? '#2C7E86' : '#2DB3B0'); add(near, 'f', uB + stripes + hulls, dk ? '#CFC8BA' : '#FFFBF2');
   add(near, 'g', fr, dk ? '#2F5A46' : '#5FA05A'); add(near, 'h', det + deck, dk ? '#FFD58A' : '#E9A45A');
   stk(near, 's', mr, dk ? '#23463A' : '#4A8448', 1.4); stk(near, 't', ring, dk ? '#D86A5A' : '#FF6F61', 5);
   add(mid, 'f', wake, dk ? 'rgba(120,230,245,0.25)' : 'rgba(255,255,255,0.5)');
-  if (dk) { add(far, 'g', glow, 'rgba(255,190,110,0.55)'); add(far, 'h', fire, 'rgba(255,150,70,0.9)'); add(near, 'h', fire); }
+  if (dk) { add(far, 'g', glow, 'rgba(255,190,110,0.55)'); }
   return {sky: sky, far: far, mid: mid, near: near};
 };
 
