@@ -7253,6 +7253,7 @@ function m5_bld(B, o, rnd, fh) {
   else if (B.roof === 'step') { var sw = w * 0.22; roof = rect(x + sw, top - fh * 1.6, w - 2 * sw, fh * 1.6) + rect(x + w * 0.42, top - fh * 3.6, w * 0.16, fh * 2); o.ln += pline([[x + sw, top], [x + sw, top - fh * 1.6], [x + w - sw, top - fh * 1.6], [x + w - sw, top]]) + pline([[x + w * 0.42, top - fh * 1.6], [x + w * 0.42, top - fh * 3.6], [x + w * 0.58, top - fh * 3.6], [x + w * 0.58, top - fh * 1.6]]) + m5_ov(x + w / 2, top - fh * 3.6, x + w / 2, top - fh * 5.2, 0); }
   else if (B.roof === 'dome') { var r = w * 0.32, pts = []; for (i = 0; i <= 14; i++) { var a = Math.PI + i / 14 * Math.PI; pts.push([x + w / 2 + r * Math.cos(a), top - fh * 0.8 + r * Math.sin(a)]); } roof = poly(pts.concat([[x + w / 2 + r, top], [x + w / 2 - r, top]])) + rect(x + w / 2 - r - 3, top - fh * 0.8, 2 * r + 6, fh * 0.8); o.ln += pline(pts) + m5_ov(x + w / 2 - r - 3, top - fh * 0.8, x + w / 2 + r + 3, top - fh * 0.8, 3) + m5_ov(x + w / 2, top - fh * 0.8 - r, x + w / 2, top - fh * 0.8 - r - 14, 0); o.th += circ(x + w / 2, top - fh * 0.8, 2) + m5_ov(x + w / 2 - r * 1.2, top - fh * 0.8, x + w / 2 + r * 1.2, top - fh * 0.8, 0); }
   else if (B.roof === 'spire') { roof = poly([[x + w * 0.3, top], [x + w / 2, top - w * 1.1], [x + w * 0.7, top]]); o.ln += m5_ov(x + w * 0.3, top, x + w / 2, top - w * 1.1, ov) + m5_ov(x + w / 2, top - w * 1.1, x + w * 0.7, top, ov); }
+  if (B.kind === 'sketch' && o.paper !== undefined) o.paper += rect(x, top, w, yg - top) + roof; // blank paper inside, so the rainbow passes behind
   if (done) { var wash = m5_wob(x + 2.5, dTop + 2, w - 1, yg - dTop - 2, rnd, 3); if (B.kind === 'done') wash += roof; o.fill[B.c] += wash; }
   var cols = Math.max(2, Math.round(w / 26)), ww = w / cols * 0.46;
   for (i = 0; i < n; i++) { var fy = yg - (i + 1) * fh; if (i > 0) o.th += m5_ov(x, fy + fh, x + w, fy + fh, B.kind === 'done' ? 0 : 4);
@@ -7279,7 +7280,7 @@ SCENES.sketchcity = function (W, H, dk, rnd) {
   stk(mid, 't', g2, dk ? 'rgba(190,220,255,0.16)' : 'rgba(70,120,190,0.15)', 1);
   var sx = W * (ph ? 0.76 : 0.92), sy = H * (ph ? 0.13 : 0.14), sr = ph ? 26 : 36;
   add(mid, 'a', circ(sx + 3, sy + 2, sr * 0.96), dk ? 'rgba(220,235,255,0.16)' : 'rgba(246,200,96,0.45)');
-  var o = {ln: '', th: '', win: '', fill: {a: '', b: '', c: ''}, lit: []};
+  var o = {ln: '', th: '', win: '', fill: {a: '', b: '', c: ''}, lit: [], paper: ''};
   o.th += circ(sx, sy, sr) + (ANIM ? '' : m5_ov(sx - 5, sy, sx + 5, sy, 0) + m5_ov(sx, sy - 5, sx, sy + 5, 0) + seg(sx, sy, sx + sr * 0.7, sy - sr * 0.7));
   var clouds = ''; spread(0, H * 0.06, W, H * (ph ? 0.18 : 0.25), ph ? 170 : 300, ph ? 90 : 140, rnd, 0.8).forEach(function (c) { if (c.q < 0.7 && Math.hypot(c.x - sx, c.y - sy) > 110) { var s = 0.7 + c.r * 0.5, d = 'M' + PT(c.x - 50 * s, c.y) + ' Q' + PT(c.x - 50 * s, c.y - 18 * s) + ' ' + PT(c.x - 28 * s, c.y - 16 * s) + ' Q' + PT(c.x - 16 * s, c.y - 36 * s) + ' ' + PT(c.x + 6 * s, c.y - 26 * s) + ' Q' + PT(c.x + 26 * s, c.y - 34 * s) + ' ' + PT(c.x + 32 * s, c.y - 14 * s) + ' Q' + PT(c.x + 54 * s, c.y - 12 * s) + ' ' + PT(c.x + 50 * s, c.y) + ' Z '; clouds += d; } });
   add(mid, 'b', clouds, dk ? 'rgba(200,225,255,0.06)' : 'rgba(255,255,255,0.7)'); o.th += clouds;
@@ -7303,6 +7304,8 @@ SCENES.sketchcity = function (W, H, dk, rnd) {
   add(mid, 'c', shadow + poly([[ssx + 4, ssy + 3], [ssx + ss + 4, ssy + 3], [ssx + 4, ssy - ss * 0.62 + 3]]), dk ? 'rgba(0,10,30,0.25)' : 'rgba(80,70,50,0.1)');
   var rcx = W * (ph ? 0.34 : 0.33), rcy = yg - H * (ph ? 0.22 : 0.18), rr0 = W * (ph ? 0.36 : 0.2), rbw = ph ? 7 : 10;
   (dk ? ['rgba(255,160,200,0.35)', 'rgba(255,230,140,0.35)', 'rgba(150,240,210,0.35)', 'rgba(180,170,255,0.35)'] : ['#F7A6B8', '#F8D57A', '#9EDCC2', '#B9A6EC']).forEach(function (col, k) { var ro = rr0 - k * rbw, ri = ro - rbw + 1, pts = [], j; for (j = 0; j <= 36; j++) { var a = Math.PI + j / 36 * Math.PI; pts.push([rcx + ro * Math.cos(a) + (rnd() - 0.5) * 1.6, rcy + ro * Math.sin(a) + (rnd() - 0.5) * 1.6]); } for (j = 36; j >= 0; j--) { a = Math.PI + j / 36 * Math.PI; pts.push([rcx + ri * Math.cos(a) + (rnd() - 0.5) * 1.6, rcy + ri * Math.sin(a) + (rnd() - 0.5) * 1.6]); } add(mid, 'defg'[k], poly(pts) + rect(rcx - ro, rcy - 1, rbw, yg - rcy + 1) + rect(rcx + ri, rcy - 1, rbw, yg - rcy + 1), col); });
+  // the outline-only (still being sketched) buildings get a fill of paper: the rainbow used to show straight through their walls
+  add(mid, 'h', o.paper, dk ? 'rgba(17,52,104,0.93)' : 'rgba(246,242,232,0.95)');
   var notes = ph ? [[0.05, 0.05, 'c', -0.06], [0.8, 0.27, 'a', 0.08]] : [[0.02, 0.05, 'c', -0.06], [0.11, 0.16, 'b', 0.05], [0.68, 0.05, 'a', 0.07]], ns = ph ? 46 : 62;
   notes.forEach(function (q, k) { var x = W * q[0], y = H * q[1], c = Math.cos(q[3]), sn = Math.sin(q[3]), Rt = function (u, v) { return [x + u * c - v * sn, y + u * sn + v * c]; };
     o.fill[q[2]] += poly([Rt(0, 0), Rt(ns, 0), Rt(ns, ns), Rt(0, ns)]); add(near, 'h', poly([Rt(ns * 0.3, -6), Rt(ns * 0.7, -6), Rt(ns * 0.7, 7), Rt(ns * 0.3, 7)]));
