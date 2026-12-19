@@ -4917,7 +4917,9 @@ SCENES.lavender = function (W, H, dk, rnd) {
           var sp = b2_rel(px2, py2, [[-a, 0], [lean - a * 0.6, -sh * 0.6], [lean, -sh], [lean + a * 0.6, -sh * 0.6], [a, 0]]); if ((j + Math.round(sc * 10)) % 3) spk += sp; else tip += sp; } } } }
   var LC = dk ? ['#1F2A1E', '#2E2058', '#43307A', '#56429A'] : ['#6E8458', '#6C52A6', '#8667C2', '#A086D6'], hzC = dk ? '#4A3A6E' : '#C9BEE4';
   add(near, 'a', gaps, LC[0]); add(near, 'b', base, LC[1]); add(near, 'c', midB, LC[2]); add(near, 'd', hiB, LC[3]);
-  add(near, 'k', fGap, mix(LC[0], hzC, 0.3)); add(near, 'l', fBase, mix(LC[1], hzC, 0.3)); add(near, 'm', fMid, mix(LC[2], hzC, 0.3)); add(near, 'n', fHi, mix(LC[3], hzC, 0.3));
+  // the far rows are only a few pixels wide: dark soil lines between them shimmer into moire bands, so the far soil
+  // sinks into the haze and the row shading is softened
+  add(near, 'k', fGap, mix(LC[0], mix(LC[1], hzC, 0.3), 0.7)); add(near, 'l', fBase, mix(LC[1], hzC, 0.3)); add(near, 'm', fMid, mix(LC[2], hzC, 0.32)); add(near, 'n', fHi, mix(LC[3], hzC, 0.36));
   add(near, 'e', dome, LC[2]); add(near, 'f', domeH, LC[3]);
   add(near, 'i', spk, dk ? '#6E56B4' : '#B79DE8'); add(near, 'j', tip, dk ? '#8E78CE' : '#D3C0F4');
   add(near, 'o', rect(-10, hz + 1, W + 20, H * 0.01), dk ? 'rgba(150,110,160,0.25)' : 'rgba(240,232,246,0.45)');
@@ -17476,6 +17478,9 @@ ENGINES.lavender = function (A, v, dk) {
   A.bugs.forEach(function (b, i) { bugs.push({x0: b.x, y0: b.y, ph: hash(i + 2) * 6.28, x: b.x, y: b.y}); });
   var extra = dk ? Math.round(W * H / 110000) : 0; for (var e = 0; e < extra; e++) bugs.push({x0: hash(e + 11) * W, y0: hz + 30 + hash(e + 21) * (H - hz - 40), ph: hash(e + 31) * 6.28, x: 0, y: 0});
   var fly = dk ? bn_glow('rgba(255,230,140,0.6)', 12) : null;
+  // aerial haze over the far field: the distant rows fade into the sky instead of ending in a hard, shimmering edge
+  var hazeH = (H - hz) * (ph ? 0.2 : 0.26), haze = (function () { var g = document.createElement('canvas').getContext('2d').createLinearGradient(0, hz, 0, hz + hazeH), col = dk ? '168,104,140' : '226,218,242';
+    g.addColorStop(0, 'rgba(' + col + ',' + (dk ? 0.5 : 0.62) + ')'); g.addColorStop(0.45, 'rgba(' + col + ',' + (dk ? 0.18 : 0.24) + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); return g; })();
   var straw = dk ? '#C9A978' : '#EDCB8A', strawD = dk ? '#A88A5E' : '#D2A865', ribbon = dk ? '#D07A9A' : '#8A6FBC', budC = dk ? ['#7C5FB6', '#9F84D6'] : ['#A98ADB', '#BCA0E8'];
   function hatAt(H0, u) { var x = H0.a[0] + (H0.b[0] - H0.a[0]) * u, y = H0.a[1] + (H0.b[1] - H0.a[1]) * u - Math.abs(Math.sin(Math.PI * H0.nb * u)) * H0.amp * (1 - 0.35 * u); return [x, y]; }
   return {
@@ -17488,13 +17493,17 @@ ENGINES.lavender = function (A, v, dk) {
     draw: function (ca, cb, t, f) {
       var per = 12, u = ((t * f.s) % per) / per, bx = -bandW + u * (W + 2 * bandW), gust = 0, gx = 0;
       hats.forEach(function (h) { var uu = (t - h.t0) / h.dur; gust = Math.max(gust, Math.sin(Math.PI * Math.min(1, Math.max(0, uu)))); gx = hatAt(h, Math.max(0, uu))[0]; });
+      cb.fillStyle = haze; cb.fillRect(0, hz - 1, W, hazeH + 1);
       cb.save(); cb.beginPath(); cb.rect(0, hz + 8, W, H - hz); cb.clip(); cb.fillStyle = band;
       cb.globalAlpha = (dk ? 0.08 : 0.13) * f.a * (0.5 + 0.5 * hash(Math.floor(t * f.s / per) * 2.3 + 1)); cb.save(); cb.translate(bx, 0); cb.transform(1, 0, -0.35, 1, 0, 0); cb.fillRect(-bandW, hz, 2 * bandW, H - hz); cb.restore();
       if (gust > 0) { cb.globalAlpha = (dk ? 0.1 : 0.14) * gust; cb.save(); cb.translate(gx - 60, 0); cb.transform(1, 0, -0.35, 1, 0, 0); cb.fillRect(-bandW, hz, 2 * bandW, H - hz); cb.restore(); }
       cb.restore(); cb.globalAlpha = 1;
       bugs.forEach(function (b, i) {
         if (dk) { var k = Math.pow(Math.max(0, Math.sin(t * 1.2 * f.s + b.ph * 1.7)), 2) * 0.8 + 0.2; cb.save(); cb.translate(b.x, b.y); cb.globalAlpha = k; cb.fillStyle = fly; cb.beginPath(); cb.arc(0, 0, 12, 0, 7); cb.fill(); cb.fillStyle = '#FFF2B0'; cb.beginPath(); cb.arc(0, 0, 1.8, 0, 7); cb.fill(); cb.restore(); }
-        else { var fl = 0.25 + 0.75 * Math.abs(Math.sin(t * (6.5 + 3.5 * b.ph / 6.28) * f.s + b.ph)); cb.fillStyle = '#F5D36B'; cb.beginPath(); cb.ellipse(b.x - 4 * fl, b.y, 4 * fl, 5.5, 0, 0, 7); cb.ellipse(b.x + 4 * fl, b.y, 4 * fl, 5.5, 0, 0, 7); cb.fill(); cb.fillStyle = '#6A5236'; cb.fillRect(b.x - 0.6, b.y - 3.5, 1.2, 7); }
+        else { // a little brimstone butterfly: fore and hind wings that flap, dark wing tips, a body and antennae
+          var fl = 0.25 + 0.75 * Math.abs(Math.sin(t * (6.5 + 3.5 * b.ph / 6.28) * f.s + b.ph)); cb.save(); cb.translate(b.x, b.y);
+          [-1, 1].forEach(function (sd) { cb.fillStyle = '#F5D36B'; cb.beginPath(); cb.ellipse(sd * 4.2 * fl, -1.6, 4.4 * fl, 4, sd * 0.5, 0, 7); cb.fill(); cb.fillStyle = '#EDB948'; cb.beginPath(); cb.ellipse(sd * 3 * fl, 2.8, 2.9 * fl, 2.8, -sd * 0.4, 0, 7); cb.fill(); cb.fillStyle = '#B9803A'; cb.beginPath(); cb.arc(sd * 6.6 * fl, -3.2, 1 * fl + 0.2, 0, 7); cb.fill(); });
+          cb.fillStyle = '#5A4430'; cb.beginPath(); cb.ellipse(0, 0.5, 0.9, 4, 0, 0, 7); cb.fill(); cb.strokeStyle = '#5A4430'; cb.lineWidth = 0.6; cb.beginPath(); cb.moveTo(-0.3, -3.2); cb.quadraticCurveTo(-1.4, -6, -2.6, -6.6); cb.moveTo(0.3, -3.2); cb.quadraticCurveTo(1.4, -6, 2.6, -6.6); cb.stroke(); cb.restore(); }
       });
       cb.globalAlpha = 1;
       buds.forEach(function (b) { cb.globalAlpha = 1 - b.age / 1.1; cb.fillStyle = b.c; cb.beginPath(); cb.arc(b.x, b.y, b.r, 0, 7); cb.fill(); }); cb.globalAlpha = 1;
