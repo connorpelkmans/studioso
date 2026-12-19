@@ -81,7 +81,7 @@ const SKINS = [
     dark: ["#161015", "rgba(224,138,212,.08)", "#20171F", "#F3E8F1", "#B69CB0", "#372835", "#2A1C28", "#1B141A", "#E08AD4", "#E6A1DD", "#2A0B25", "#85537E", "#301F2D", "#E7D1E3", "#8C7713"]},
   {id: "indigo", name: "Indigo", tier: "free", group: "plain", desc: "Deep blue.", plain: true,
     light: ["#F3F4FB", "rgba(63,75,184,.10)", "#FFFFFF", "#1A1D3A", "#5F6384", "#DCDFF1", "#E6E8F6", "#F9FAFD", "#3F4BB8", "#6F78CA", "#FFFFFF", "#272D66", "#343C94", "#C6C8E1", "#FFF3A3"],
-    dark: ["#0F1018", "rgba(142,152,255,.08)", "#171926", "#E8E9F6", "#9EA1C2", "#282B40", "#1C1E2F", "#13141F", "#8E98FF", "#A5ADFF", "#0F1440", "#555B97", "#212438", "#C1C2C7", "#5C5214"]},
+    dark: ["#0F1018", "rgba(142,152,255,.08)", "#171926", "#E8E9F6", "#9EA1C2", "#282B40", "#1C1E2F", "#13141F", "#8E98FF", "#A5ADFF", "#0F1440", "#555B97", "#212438", "#D4D7F2", "#8C7713"]},
   {id: "winter", name: "Winter", tier: "pro", group: "season", desc: "Snowflakes by day, gentle snowfall by night.",
     light: ["#F2F6FA", "transparent", "#FFFFFF", "#14233A", "#5B6B80", "#D9E3EE", "#E5EDF7", "#F8FAFC", "#3B6FD1", "#6C93DC", "#FFFFFF", "#223E6F", "#3E5F8A", "#C9D2DE", "#FFF3A3"],
     dark: ["#0B1220", "transparent", "#131C2E", "#E6EEF8", "#93A3B8", "#243149", "#182336", "#0F1727", "#8DB8FF", "#A4C6FF", "#0B1630", "#536D9B", "#1E2E4A", "#C0C4CC", "#5C5214"],
