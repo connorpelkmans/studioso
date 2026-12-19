@@ -141,7 +141,7 @@ COMP_SET_PARTS.push((K, T) => {
       const wing = `<path d="M1 -.6Q5 -7.4 12.2 -5.8Q14.8 -.8 8.6 2.2Q4.4 2.8 1 1Z" ${WF} ${OUT(1.6)}/><path d="M1 1.4Q7.2 2.4 9.4 6.6Q8.4 10.2 4.4 9.4Q1.4 7.2 1 2.4Z" ${WF} ${OUT(1.5)}/><path d="M3.4 -1.4Q6.6 -5 10.8 -4.6" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1" stroke-linecap="round"/><circle cx="9.2" cy="-1.8" r="1.7" fill="#FFE07A" ${OUT(.7)}/><circle cx="5.4" cy="6.2" r="1.1" fill="#fff" opacity=".85"/><path d="M2.4 .6Q6 .4 9.4 -1" fill="none" stroke="${INK}" stroke-opacity=".2" stroke-width=".8"/>`;
       return `${line2(arcP(hw, -2.6, 3.4, .88), 1.3, "#6DBE5A")}<g transform="translate(0 2)">${wing}<g transform="scale(-1 1)">${wing}</g><ellipse cx="0" cy="1.4" rx="1.7" ry="4.6" fill="#3A3450" ${OUT(1.1)}/><path d="M-.6 -2.8Q-1.2 -4.4 -2.6 -5M.6 -2.8Q1.2 -4.4 2.6 -5" fill="none" stroke="${INK}" stroke-width=".8" stroke-linecap="round"/><circle cx="-.5" cy="-.6" r=".5" fill="#fff" opacity=".7"/></g>`; }},
     // Summer: an inflatable swim ring in stripes, worn round the neck
-    {id: "set-swimring", name: "Swim Ring", def: "#FF5A5F", icon: [-8, .85], art: hw => {
+    {id: "set-swimring", name: "Swim Ring", reach: 4.4, def: "#FF5A5F", icon: [-8, .85], art: hw => {
       const w = hw + 2, d = bandD(f(w), -5.4, 3.2, 4.8, 3.6);
       let st = ""; for (let i = 0; i < 8; i += 2) { const a = Math.sin(-Math.PI / 2 + i * Math.PI / 8) * (w + 3), b = Math.sin(-Math.PI / 2 + (i + 1) * Math.PI / 8) * (w + 3); st += `<path d="M${f(a)} -10H${f(b)}V12H${f(a)}Z" ${WF}/>`; }
       return `<clipPath id="cpsSeaRing"><path d="${d}"/></clipPath><path d="${d}" fill="#FFFDF8"/><g clip-path="url(#cpsSeaRing)">${st}<path d="${arcP(w, 3.6, 3.6, 1.1)}" fill="none" stroke="${INK}" stroke-opacity=".14" stroke-width="3"/></g><path d="${d}" fill="none" ${OUT(2.4)}/>
@@ -156,7 +156,7 @@ COMP_SET_PARTS.push((K, T) => {
       return `${fringe(k + 4.4, 16.6, k + 10.6, 14.6)}${fill("cpsSeaKn2", T2)}${fringe(k - 6.2, 17.4, k + 1, 18.4)}${fill("cpsSeaKn1", T1)}${fill("cpsSeaKnB", B)}<path d="M${f(-hw + 3)} -1.6Q0 3.4 ${f(hw - 3)} -1.6" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.2" stroke-linecap="round"/>
         <ellipse cx="${f(k + 1.4)}" cy="5" rx="3.4" ry="3" ${WF} ${OUT(1.8)}/><path d="M${f(k - .4)} 3.6Q${f(k + 1.4)} 5.4 ${f(k + 3.2)} 3.8" fill="none" stroke="#7A4A12" stroke-opacity=".35" stroke-width=".8"/>`; }},
     // Arctic: the quilted collar of an expedition parka, a fur ruff along the top and a zip
-    {id: "set-parkacollar", name: "Parka Collar", def: "#E5583A", icon: [-8, .85],
+    {id: "set-parkacollar", name: "Parka Collar", reach: 3.5, def: "#E5583A", icon: [-8, .85],
       // on the rice ball the mouth sits right at the neck, so the fur ruff drops a little to keep clear of it
       lift: {"japan-musu": 2}, art: hw => {
       const w = hw + .8, d = bandD(f(w), -4.2, 3.2, 4.8, 3.6), fur = "#F3F5FA";

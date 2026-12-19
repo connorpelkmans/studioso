@@ -396,7 +396,7 @@ function COMP_SET_ITEMS(K){
         <path d="M-2.4 3L0 20L2.4 3Q0 5 -2.4 3Z" fill="#9AD8FF" ${OUT(1.2)}/><path d="M${f(-c * .55)} 10L-5 11" stroke="#D6DCE6" stroke-width="1"/><path d="M${f(c * .55)} 10L5 11" stroke="#D6DCE6" stroke-width="1"/>
         <path d="M${f(c * .52)} 13.4V7.6" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/><path d="M${f(c * .52)} 13.4V7.6" stroke="#5A95FF" stroke-width="1.2" stroke-linecap="round"/><path d="M${f(c * .52 + 2)} 13.4V8.6" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/><path d="M${f(c * .52 + 2)} 13.4V8.6" stroke="#FFC93C" stroke-width="1.2" stroke-linecap="round"/>`; }},
     // Detective: an Inverness capelet in plaid over the shoulders
-    {id: "set-inverness", name: "Inverness Capelet", def: "#9A7B55", icon: [-6, .8], art: hw => {
+    {id: "set-inverness", name: "Inverness Capelet", reach: 4.9, def: "#9A7B55", icon: [-6, .8], art: hw => {
       // it reaches a little past the shoulders and drops about half the body's width, so it never swallows a short body
       const b = f(hw + 3.4), L = f(Math.max(9, Math.min(13, hw * .5))), d = `M${f(-hw)} -4Q0 3 ${f(hw)} -4Q${f(b + 1.4)} 1 ${b} ${f(L - 3)}Q${f(b - .4)} ${L} ${f(b - 3.4)} ${f(L + .4)}Q${f(b * .5)} ${f(L + 3.4)} 0 ${f(L + 3)}Q${f(-b * .5)} ${f(L + 3.4)} ${f(-b + 3.4)} ${f(L + .4)}Q${f(-b + .4)} ${L} ${-b} ${f(L - 3)}Q${f(-b - 1.4)} 1 ${f(-hw)} -4Z`;
       return `${tartan("cpsInv", d, "var(--cp-wear,#9A7B55)", "#5A3B22", "#EADBB9", 7, [-b - 2, -5, +b + 2, +L + 4])}<path d="${d}" fill="none" ${OUT(2.4)}/><path d="M${f(-hw * .55)} 3Q${f(-hw * .7)} ${f(L * .6)} ${f(-b * .62)} ${f(L + 1.6)}M${f(hw * .55)} 3Q${f(hw * .7)} ${f(L * .6)} ${f(b * .62)} ${f(L + 1.6)}" fill="none" stroke="${INK}" stroke-opacity=".22" stroke-width="1.2" stroke-linecap="round"/>
@@ -407,17 +407,17 @@ function COMP_SET_ITEMS(K){
     // Astronaut: the suit's metal neck ring, blue anodised, with latches
     {id: "set-suitring", name: "Suit Neck Ring", def: "#5A95FF", icon: [-8, .85], art: hw => `${band(hw, -4.6, 3.2, 3.4, 3.4, `fill="${SILVER}"`, 2.4)}<path d="${arcP(hw, -.6, 3.3, .96)}" fill="none" ${WS("#5A95FF")} stroke-width="2.6"/>${along(hw, 2.4, 3.4, 5, .8).map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".8" fill="${SILVER_D}"/>`).join("")}${[-1, 1].map(s => `<rect x="${f(s * hw * .62 - 2)}" y="${f(ny(hw, -3, 3.3, s * hw * .62) - 1)}" width="4" height="5.4" rx="1" fill="#E5484D" ${OUT(1)}/>`).join("")}<path d="M${f(-hw + 3)} -2.6Q0 3 ${f(hw - 3)} -2.6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1" stroke-linecap="round"/>`},
     // Vampire: a towering cape collar, black outside and crimson inside, a ruby clasp
-    {id: "set-vampcollar", name: "Count's Collar", def: "#C21837", icon: [-2, .7], art: hw => {
+    {id: "set-vampcollar", name: "Count's Collar", reach: 8.4, def: "#C21837", icon: [-2, .7], art: hw => {
       const t = f(hw + 7), side = s => `<path d="M${f(s * hw * .4)} 1Q${f(s * (hw + 2))} -2 ${f(s * t)} -20Q${f(s * (hw + 9))} -10 ${f(s * (hw + 6))} 2Q${f(s * hw * .8)} 4 ${f(s * hw * .4)} 1Z" fill="#1E1B26" ${OUT(2)}/><path d="M${f(s * hw * .5)} 0Q${f(s * (hw + 1))} -2 ${f(s * (t - 1.4))} -17Q${f(s * (hw + 5.6))} -8 ${f(s * (hw + 4))} 1Z" ${WF}/>`;
       return `${side(-1)}${side(1)}<path d="M${f(-hw)} -4Q0 3 ${f(hw)} -4V0Q0 7 ${f(-hw)} 0Z" fill="#1E1B26" ${OUT(2)}/>${line2("M-6 3Q0 6 6 3", 1, GOLD)}<path d="M0 1.6L2.8 4.6L0 7.8L-2.8 4.6Z" fill="${GOLD}" ${OUT(1.1)}/>${gem(0, 4.6, 1.9, "#C21837", .7)}`; }},
     // Elf: a green ranger's cloak collar, hood folds behind, a gold leaf clasp
-    {id: "set-rangercloak", name: "Ranger's Cloak", def: "#2F7A44", icon: [-6, .8], lift: {"japan-musu": 8, "france-coco": 4, "cafe-latte": 1}, art: hw => {
+    {id: "set-rangercloak", name: "Ranger's Cloak", reach: 3.9, def: "#2F7A44", icon: [-6, .8], lift: {"japan-musu": 8, "france-coco": 4, "cafe-latte": 1}, art: hw => {
       const b = f(hw + 4);
       return `<path d="M${f(-hw - 2)} -3Q${-b} -12 ${f(-hw * .4)} -9Q0 -7 ${f(hw * .4)} -9Q${b} -12 ${f(hw + 2)} -3Z" ${WF} ${OUT(2)}/><path d="M${f(-hw - 2)} -3Q${-b} -12 ${f(-hw * .4)} -9Q0 -7 ${f(hw * .4)} -9Q${b} -12 ${f(hw + 2)} -3Z" fill="${INK}" opacity=".22"/>
         <path d="M${f(-hw)} -4Q0 3 ${f(hw)} -4L${b} 10Q0 15 ${-b} 10Z" ${WF} ${OUT(2.2)}/><path d="M${f(-hw * .5)} 2Q${f(-hw * .6)} 6 ${f(-hw * .7)} 11M${f(hw * .5)} 2Q${f(hw * .6)} 6 ${f(hw * .7)} 11" fill="none" stroke="${INK}" stroke-opacity=".2" stroke-width="1.2"/>
         <path d="M0 0Q4.6 3.6 0 9Q-4.6 3.6 0 0Z" fill="${GOLD}" ${OUT(1.2)}/><path d="M0 1.6V8M0 4L1.8 2.8M0 6L-1.8 4.8" stroke="${GOLD_D}" stroke-width=".7" stroke-linecap="round"/>`; }},
     // Frost: a fluffy snow-white stole with an icy clasp
-    {id: "set-snowstole", name: "Snow Fox Stole", def: "#FFFFFF", icon: [-8, .85], lift: {"japan-musu": 1.5}, art: hw => {
+    {id: "set-snowstole", name: "Snow Fox Stole", reach: 5.5, def: "#FFFFFF", icon: [-8, .85], lift: {"japan-musu": 1.5}, art: hw => {
       const pts = along(hw, -1, 3.6, Math.max(7, Math.round(hw / 2.8)), .98);
       return `${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.6" fill="${INK}" stroke="${INK}" stroke-width="3.2"/>`).join("")}${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.6" ${WF}/>`).join("")}${pts.map(([x, y], i) => `<path d="M${f(x - 2)} ${f(y - 1)}q1 -1.4 2.6 -1" fill="none" stroke="#D6EAF7" stroke-width=".9" stroke-linecap="round"/>${i % 3 === 1 ? `<path d="M${x} ${f(y + 1.6)}v1.6" stroke="#9AB8D0" stroke-width=".9" stroke-linecap="round"/>` : ""}`).join("")}
         <path d="M0 2.4L3.4 6.6L0 10.8L-3.4 6.6Z" fill="#9BE3FF" ${OUT(1.3)}/><path d="M0 4V9.4M-1.8 6.6H1.8" stroke="#fff" stroke-width=".7" stroke-linecap="round"/>`; }},
@@ -438,7 +438,7 @@ function COMP_SET_ITEMS(K){
       return `<clipPath id="cpsShawl"><path d="${d}"/></clipPath><path d="${d}" ${WF} ${OUT(2.2)}/><g clip-path="url(#cpsShawl)"><path d="${S.map(([x, y], i) => (i ? "L" : "M") + f(x * hw) + " " + y).join("")}" fill="none" stroke="${GOLD}" stroke-width=".6" stroke-opacity=".8"/>${S.map(([x, y], i) => i % 2 ? `<circle cx="${f(x * hw)}" cy="${y}" r=".9" fill="#FFF3B0"/>` : A("glow", spark(x * hw, y, 1.8, "#FFF3B0"), `animation-delay:${-i * .5}s`)).join("")}</g>
         <path d="M${f(-hw * .7)} 9Q0 15 ${f(hw * .7)} 9" fill="none" stroke="${GOLD}" stroke-width="1" stroke-dasharray=".4 2.2" stroke-linecap="round"/>`; }},
     // Pharaoh: the broad usekh collar in rings of lapis, gold, carnelian and turquoise, teardrops round the edge
-    {id: "set-usekh", name: "Usekh Collar", def: "#2E5AAC", icon: [-6, .8], art: hw => {
+    {id: "set-usekh", name: "Usekh Collar", reach: 3.5, def: "#2E5AAC", icon: [-6, .8], art: hw => {
       const w = f(hw + 1.6), rings = [[-4, "#F5C542"], [-.6, "var(--cp-wear,#2E5AAC)"], [2.8, "#F5C542"], [6.2, "#C8452E"], [9.4, "#2FB5C9"]];
       const outer = `M${-w} -4Q0 4 ${w} -4Q${f(w + 4)} 6 ${f(w * .72)} 13Q0 22 ${f(-w * .72)} 13Q${f(-w - 4)} 6 ${-w} -4Z`;
       const drops = along(hw * .78, 14, 6, Math.max(7, Math.round(hw / 3)), .95).map(([x, y]) => `<path d="M${f(x - 1.3)} ${f(y - .6)}Q${x} ${f(y - 1.6)} ${f(x + 1.3)} ${f(y - .6)}Q${f(x + 1.3)} ${f(y + 2.2)} ${x} ${f(y + 3)}Q${f(x - 1.3)} ${f(y + 2.2)} ${f(x - 1.3)} ${f(y - .6)}Z" fill="${GOLD}" ${OUT(.8)}/>`).join("");
@@ -693,7 +693,7 @@ function COMP_SET_ITEMS(K){
         <path d="M${f(-hw)} -4Q0 3 ${f(hw)} -4Q${f(hw + .6)} -.4 ${f(hw - 1.4)} 1.4Q${f(hw * .4)} 4.2 0 4.8Q${f(-hw * .4)} 4.2 ${f(-hw + 1.4)} 1.4Q${f(-hw - .6)} -.4 ${f(-hw)} -4Z" fill="#8E9BB3" ${OUT(1.8)}/><path d="M${f(-hw + 3)} -1.6Q0 3.2 ${f(hw - 3)} -1.6" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1" stroke-linecap="round"/>
         ${bolt(0, 5.4, .8, "#FFD35A")}`; }},
     // Seraph: a stole of white feathers fanned round the neck
-    {id: "set-featherstole", name: "Feather Stole", def: "#FFFFFF", icon: [-8, .85], art: hw => {
+    {id: "set-featherstole", name: "Feather Stole", reach: 4.4, def: "#FFFFFF", icon: [-8, .85], art: hw => {
       // soft rounded feathers hanging in two overlapping rows round the neck, a gold clasp in the middle
       const plume = (x, y, a, l, w, fill) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 0Q${-w} ${f(l * .35)} ${f(-w * .5)} ${f(l * .8)}Q0 ${f(l * 1.05)} ${f(w * .5)} ${f(l * .8)}Q${w} ${f(l * .35)} 0 0Z" ${fill} ${OUT(1.2)}/><path d="M0 1V${f(l * .7)}" stroke="#D6CCE6" stroke-width=".7" stroke-linecap="round"/></g>`;
       const back = along(hw, -2.4, 3.6, Math.max(6, Math.round(hw / 3.6)), .98), front = along(hw, -.6, 4.2, Math.max(5, Math.round(hw / 3.6)), .82);

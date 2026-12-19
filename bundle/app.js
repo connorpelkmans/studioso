@@ -1568,7 +1568,7 @@ function trashFlush(){
 window.addEventListener("pagehide", () => { try { trashFlush(); } catch(e) {} });
 // Stored files only go away when the bin lets go of them
 function trashAssets(entries){
-  const ids = (entries || []).flatMap(e => (e.items || []).filter(i => i.kind === "file").flatMap(i => (i.data.revs || []).map(r => r.assetId))).filter(Boolean);
+  const ids = (entries || []).flatMap(e => (e.items || []).filter(i => i.kind === "file").flatMap(i => (i.data.revs || []).map(r => r.assetId).concat((i.data.hl || []).map(h => h && h.as)))).filter(Boolean);
   if (ids.length) cleanupAssets([...new Set(ids)], 0);
 }
 // A note with nothing in it (no text, drawing, photo or sticker) isn't worth keeping in Recently Deleted
@@ -23910,7 +23910,9 @@ function cleanupAssets(ids, delay = 0){
     if (typeof sbUser !== "undefined" && sbUser && !cloud.on) { cleanupAssets(ids, 30000); return; }
     const a = await getAssets(); if (!a) return;
     const used = new Set(Object.values(state.files).flatMap(f => f.revs.map(r => r.assetId)));
-    trashList().forEach(e => e.items.forEach(i => { if (i.kind === "file") (i.data.revs || []).forEach(r => used.add(r.assetId)); }));
+    // (a photo put on a slide is stored too: the mark on the file names it, see 99-pro.js picUp)
+    Object.values(state.files).forEach(f => (f.hl || []).forEach(h => { if (h && h.as) used.add(h.as); }));
+    trashList().forEach(e => e.items.forEach(i => { if (i.kind === "file") { (i.data.revs || []).forEach(r => used.add(r.assetId)); (i.data.hl || []).forEach(h => { if (h && h.as) used.add(h.as); }); } }));
     for (const id of ids) if (id && !used.has(id)) { try { await a.delete(id); } catch(e) {} }
   }, delay);
 }
@@ -29245,34 +29247,69 @@ const OFFICE = (() => {
   function newCtx(textOnly){ return {textOnly: !!textOnly, warnings: [], imgs: [], urls: [], byPath: new Map(), warned: new Set()}; }
   const warn = (ctx, m) => { if (!ctx.warned.has(m)) { ctx.warned.add(m); ctx.warnings.push(m); } };
   // A stand-in for a picture; filled in by fillImgs() once the bytes are read. path null → a "Picture" box.
-  function imgTok(ctx, p, style, alt, label){
+  // o.duo: [dark, light] six-digit colours the picture is recoloured between (PowerPoint's duotone);
+  // o.tile: {w, h, sx, sy, ox, oy, flip} the picture repeated across a w×h box at sx×sy of its own size
+  function imgTok(ctx, p, style, alt, label, o){
     if (ctx.textOnly) return "";
     if (ctx.imgs.length >= MAX_IMGS) { warn(ctx, "Only the first " + MAX_IMGS + " pictures are shown."); p = null; }
-    ctx.imgs.push({p, style, alt: String(alt || "").slice(0, 300), label: label || "Picture"});
+    const duo = o && o.duo && hex6(o.duo[0]) && hex6(o.duo[1]) ? [hex6(o.duo[0]), hex6(o.duo[1])] : null;
+    ctx.imgs.push({p, k: p && duo ? p + "|" + duo.join("-") : p, duo, tile: (o && o.tile) || null, style, alt: String(alt || "").slice(0, 300), label: label || "Picture"});
     return "\u0001" + (ctx.imgs.length - 1) + "\u0001";
   }
   function b64(u8){ let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
   async function loadImgs(z, ctx){
+    if (!ctx.dims) ctx.dims = new Map();
     for (const im of ctx.imgs) {
-      if (!im.p || ctx.byPath.has(im.p)) continue;
+      if (!im.p || ctx.byPath.has(im.k)) continue;
       let url = null;
       try {
         const b = await z.bytes(im.p), mime = sniff(b);
         if (mime) {
-          if (typeof URL !== "undefined" && URL.createObjectURL) url = URL.createObjectURL(new Blob([b], {type: mime}));
+          let blob = typeof Blob !== "undefined" ? new Blob([b], {type: mime}) : null;
+          // recoloured or repeated pictures are opened here: the first for its new colours, the second for its size
+          if (blob && (im.duo || im.tile) && typeof createImageBitmap === "function") {
+            try {
+              const bm = await createImageBitmap(blob);
+              ctx.dims.set(im.k, [bm.width, bm.height]);
+              if (im.duo && bm.width * bm.height <= 16e6) {
+                const k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), cw = Math.max(1, Math.round(bm.width * k)), ch = Math.max(1, Math.round(bm.height * k));
+                const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+                const c2 = cv.getContext("2d"); c2.drawImage(bm, 0, 0, cw, ch);
+                const id = c2.getImageData(0, 0, cw, ch), d = id.data, A = rgbOf(im.duo[0]), B = rgbOf(im.duo[1]);
+                for (let i = 0; i < d.length; i += 4) { const t = (d[i] * .299 + d[i + 1] * .587 + d[i + 2] * .114) / 255; d[i] = A[0] + (B[0] - A[0]) * t; d[i + 1] = A[1] + (B[1] - A[1]) * t; d[i + 2] = A[2] + (B[2] - A[2]) * t; }
+                c2.putImageData(id, 0, 0);
+                const nb = await new Promise(res => cv.toBlob(res, "image/png"));
+                if (nb) blob = nb;
+              }
+              if (bm.close) bm.close();
+            } catch (e) {}
+          }
+          if (blob && typeof URL !== "undefined" && URL.createObjectURL) url = URL.createObjectURL(blob);
           else if (b.length < 4e6) url = "data:" + mime + ";base64," + b64(b);
           if (url && url.startsWith("blob:")) ctx.urls.push(url);
         } else if (b) warn(ctx, "Some pictures are in a format Studyboard can't show (like EMF or TIFF).");
       } catch (e) { if (e && e.code === "big") warn(ctx, "Some pictures were too big to show."); }
-      ctx.byPath.set(im.p, url);
+      ctx.byPath.set(im.k, url);
     }
   }
   function fillImgs(html, ctx){
     if (html.indexOf("\u0001") < 0) return html;
     return html.replace(/\u0001(\d+)\u0001/g, (m, i) => {
       const im = ctx.imgs[Number(i)]; if (!im) return "";
-      const url = im.p ? ctx.byPath.get(im.p) : null;
-      if (url && /^(blob:|data:image\/(png|jpeg|gif|webp|bmp);base64,)/.test(url)) return `<img class="ofc-img" src="${esc(url)}" alt="${esc(im.alt)}" draggable="false" style="${qa(im.style)}">`;
+      const url = im.p ? ctx.byPath.get(im.k) : null, okUrl = url && /^(blob:|data:image\/(png|jpeg|gif|webp|bmp);base64,)/.test(url);
+      const dim = im.tile && ctx.dims ? ctx.dims.get(im.k) : null;
+      if (okUrl && dim) {
+        const T = im.tile, tw = dim[0] * T.sx, th = dim[1] * T.sy;
+        if (tw >= 4 && th >= 4 && Math.ceil(T.w / tw + 1) * Math.ceil(T.h / th + 1) <= 600) {
+          const x0 = ((T.ox % tw) + tw) % tw - tw, y0 = ((T.oy % th) + th) % th - th; let out = "";
+          for (let y = y0, r = 0; y < T.h; y += th, r++) for (let x = x0, c = 0; x < T.w; x += tw, c++) {
+            const fx = /x/.test(T.flip) && c % 2 ? -1 : 1, fy = /y/.test(T.flip) && r % 2 ? -1 : 1;
+            out += `<img class="ofc-img" src="${esc(url)}" alt="" draggable="false" style="position:absolute;left:${R(x)}px;top:${R(y)}px;width:${R(tw + .5)}px;height:${R(th + .5)}px${fx < 0 || fy < 0 ? `;transform:scale(${fx},${fy})` : ""}">`;
+          }
+          return out;
+        }
+      }
+      if (okUrl) return `<img class="ofc-img" src="${esc(url)}" alt="${esc(im.alt)}" draggable="false" style="${qa(im.style)}">`;
       return `<span class="ofc-pic" role="img" aria-label="${esc(im.alt || im.label)}" style="${qa(im.style)}"><span>${esc(im.label)}</span></span>`;
     });
   }
@@ -29294,6 +29331,14 @@ const OFFICE = (() => {
     "palatino linotype": "'Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif", palatino: "Palatino,'Palatino Linotype',Georgia,serif", constantia: "Constantia,Georgia,serif",
     "courier new": "'Courier New','Liberation Mono',Cousine,Courier,monospace", courier: "Courier,'Courier New',monospace", consolas: "Consolas,Menlo,Monaco,'Courier New',monospace",
     "lucida console": "'Lucida Console',Menlo,Consolas,monospace",
+    // Office's own theme fonts: the real one where it's installed, then the closest face each system has, then Arial drawn
+    // smaller (the ofc-* faces in 97-office.css) so lines break about where they do in PowerPoint
+    "tw cen mt": "'Tw Cen MT',Futura,'Century Gothic','Avenir Next',Avenir,'ofc-twcen',Arial,sans-serif",
+    "tw cen mt condensed": "'Tw Cen MT Condensed','Avenir Next Condensed','Bahnschrift Condensed','Roboto Condensed','Arial Narrow','Liberation Sans Narrow','ofc-twcen-cd',Arial,sans-serif",
+    "tw cen mt condensed extra bold": "'Tw Cen MT Condensed Extra Bold','Tw Cen MT Condensed','Avenir Next Condensed','Bahnschrift Condensed','Roboto Condensed','Arial Narrow','ofc-twcen-cd',Arial,sans-serif",
+    "gill sans nova": "'Gill Sans Nova','Gill Sans','Gill Sans MT',Calibri," + SANS, "century schoolbook": "'Century Schoolbook','New Century Schoolbook',Georgia,serif",
+    rockwell: "Rockwell,'Roboto Slab',Georgia,serif", corbel: "Corbel,Calibri,Carlito," + SANS, candara: "Candara,Calibri,Carlito," + SANS,
+    "avenir next lt pro": "'Avenir Next LT Pro','Avenir Next',Avenir,'Century Gothic'," + SANS, "bahnschrift": "Bahnschrift,'DIN Alternate'," + SANS,
   };
   function fontCss(name){
     const n = String(name || "").trim(), k = n.toLowerCase();
@@ -29917,6 +29962,7 @@ const OFFICE = (() => {
     if (v("strike") != null) o.s = v("strike") !== "noStrike";
     if (v("baseline") != null) o.base = num(v("baseline"));
     if (v("cap") != null) o.cap = v("cap");
+    if (v("spc") != null) o.spc = clamp(num(v("spc")), -2000, 8000);
     const f = kid(e, "a:solidFill") || (kid(e, "a:gradFill") && path(e, "a:gradFill", "a:gsLst", "a:gs"));
     if (f) { const c = dmlColor(f, th); if (c) o.color = css(c); }
     if (kid(e, "a:noFill")) o.color = "transparent";
@@ -29961,9 +30007,10 @@ const OFFICE = (() => {
       if (!b) continue;
       for (const k of ["anchor", "lIns", "tIns", "rIns", "bIns", "wrap", "vert"]) if (at(b, k) != null) bp[k] = at(b, k);
       const na = kid(b, "a:normAutofit");
-      if (na) { bp.scale = clamp(num(at(na, "fontScale"), 100000) / 100000, .1, 1); bp.lnRed = clamp(num(at(na, "lnSpcReduction")) / 100000, 0, .9); }
-      else if (kid(b, "a:noAutofit") || kid(b, "a:spAutoFit")) { bp.scale = 1; bp.lnRed = 0; }
+      if (na) { bp.scale = clamp(num(at(na, "fontScale"), 100000) / 100000, .1, 1); bp.lnRed = clamp(num(at(na, "lnSpcReduction")) / 100000, 0, .9); bp.fit = true; }
+      else if (kid(b, "a:noAutofit") || kid(b, "a:spAutoFit")) { bp.scale = 1; bp.lnRed = 0; bp.fit = false; }
     }
+    T.scale = bp.scale;
     const lists = [...T.lists, kid(tx, "a:lstStyle")], th = T.th;
     const cnt = [];
     let html = "", pi = -1;
@@ -30021,7 +30068,9 @@ const OFFICE = (() => {
     const ins = (k, d) => R(clamp(emu(bp[k] != null ? bp[k] : d), 0, 2000));
     const just = bp.anchor === "ctr" ? "center" : bp.anchor === "b" ? "flex-end" : "flex-start";
     const extra = (bp.wrap === "none" ? ";white-space:pre" : "") + (/^(vert|eaVert|wordArtVert|mongolianVert)$/.test(bp.vert || "") ? ";writing-mode:vertical-rl" : bp.vert === "vert270" ? ";writing-mode:vertical-rl;transform:rotate(180deg)" : "");
-    return `<div class="ofc-tx" style="padding:${ins("tIns", 45720)}px ${ins("rIns", 91440)}px ${ins("bIns", 45720)}px ${ins("lIns", 91440)}px;justify-content:${just}${extra}">${html}</div>`;
+    // data-fit: PowerPoint keeps this text in its box (1: shrunk to fit inside the margins; 2: a title or SmartArt label, sized
+    // by PowerPoint to fit the shape); fitText() does the same for the fonts this device has
+    return `<div class="ofc-tx"${(bp.fit || T.fit) && bp.wrap !== "none" && !extra ? ` data-fit="${bp.fit ? 1 : 2}"` : ""} style="padding:${ins("tIns", 45720)}px ${ins("rIns", 91440)}px ${ins("bIns", 45720)}px ${ins("lIns", 91440)}px;justify-content:${just}${extra}">${html}</div>`;
   }
   function pRun(t, rp, sz, T){
     const s = [`font-size:${R(clamp(sz, 1, 4000) * 4 / 3 * (rp.base ? .7 : 1))}px`];
@@ -30032,6 +30081,7 @@ const OFFICE = (() => {
     if (rp.base) s.push("vertical-align:" + (rp.base > 0 ? "super" : "sub"));
     if (rp.cap === "all") s.push("text-transform:uppercase"); else if (rp.cap === "small") s.push("font-variant:small-caps");
     if (rp.hl) s.push("background-color:" + rp.hl);
+    if (rp.spc) s.push(`letter-spacing:${R(rp.spc / 100 * 4 / 3 * (T.scale || 1))}px`);
     const rel = rp.link ? T.rels[rp.link] : null, url = rel && rel.ext ? safeUrl(rel.target) : null;
     if (url) s.push("color:" + (rp.color && rp.color !== T.color ? rp.color : "#" + (scheme(T.th, "hlink") || "0563C1")));
     else if (rp.color) s.push("color:" + rp.color);
@@ -30053,12 +30103,24 @@ const OFFICE = (() => {
         const stops = gs.slice(0, 10).map(g => `${css(g.c)} ${R(g.pos)}%`).join(",");
         return {bg: kid(c, "a:path") ? `radial-gradient(circle,${stops})` : `linear-gradient(${R(ang + 90)}deg,${stops})`, solid: gs[0].c};
       }
-      if (c.n === "a:blipFill") { const b = kid(c, "a:blip"), rel = env && b ? env.rels[at(b, "r:embed")] : null; return {img: rel && !rel.ext ? rel.target : null}; }
+      if (c.n === "a:blipFill") {
+        const b = kid(c, "a:blip"), rel = env && b ? env.rels[at(b, "r:embed")] : null, tl = kid(c, "a:tile"), o = {img: rel && !rel.ext ? rel.target : null};
+        const duo = duoOf(b, th, ph); if (duo) o.duo = duo;
+        if (tl) o.tile = {sx: clamp(num(at(tl, "sx"), 100000) / 100000, .01, 20), sy: clamp(num(at(tl, "sy"), 100000) / 100000, .01, 20), ox: clamp(emu(at(tl, "tx")), -4000, 4000), oy: clamp(emu(at(tl, "ty")), -4000, 4000), flip: at(tl, "flip") || ""};
+        return o;
+      }
       if (c.n === "a:pattFill") { const k = dmlColor(kid(c, "a:fgClr"), th, ph); return k ? {bg: css(k), solid: k} : null; }
       if (c.n === "a:grpFill") return env && env.grpFill ? env.grpFill : null;
     }
     return null;
   }
+  // a picture recoloured between two colours (a:duotone) → [dark, light]
+  function duoOf(blip, th, ph){
+    const d = kid(blip, "a:duotone"); if (!d) return null;
+    const cs = d.c.filter(isEl).map(x => dmlColor({c: [x]}, th, ph)).filter(Boolean);
+    return cs.length === 2 ? [cs[0].hex, cs[1].hex] : null;
+  }
+  const imgOpt = (f, w, h) => f && (f.duo || f.tile) ? {duo: f.duo, tile: f.tile ? Object.assign({w, h}, f.tile) : null} : undefined;
   function pLine(spPr, th, ph){
     const l = kid(spPr, "a:ln");
     if (!l) return null;
@@ -30075,13 +30137,61 @@ const OFFICE = (() => {
     pentagon: (w, h) => `M${w / 2} 0L${w} ${h * .38}L${w * .81} ${h}L${w * .19} ${h}L0 ${h * .38}Z`, hexagon: (w, h) => `M${w * .25} 0L${w * .75} 0L${w} ${h / 2}L${w * .75} ${h}L${w * .25} ${h}L0 ${h / 2}Z`,
     octagon: (w, h) => `M${w * .29} 0L${w * .71} 0L${w} ${h * .29}L${w} ${h * .71}L${w * .71} ${h}L${w * .29} ${h}L0 ${h * .71}L0 ${h * .29}Z`,
     homePlate: (w, h) => `M0 0L${w - Math.min(w, h) / 2} 0L${w} ${h / 2}L${w - Math.min(w, h) / 2} ${h}L0 ${h}Z`, chevron: (w, h) => { const k = Math.min(w, h) / 2; return `M0 0L${w - k} 0L${w} ${h / 2}L${w - k} ${h}L0 ${h}L${k} ${h / 2}Z`; },
-    rightArrow: (w, h) => { const k = Math.min(w, h) / 2; return `M0 ${h * .25}L${w - k} ${h * .25}L${w - k} 0L${w} ${h / 2}L${w - k} ${h}L${w - k} ${h * .75}L0 ${h * .75}Z`; },
-    leftArrow: (w, h) => { const k = Math.min(w, h) / 2; return `M${w} ${h * .25}L${k} ${h * .25}L${k} 0L0 ${h / 2}L${k} ${h}L${k} ${h * .75}L${w} ${h * .75}Z`; },
-    upArrow: (w, h) => { const k = Math.min(w, h) / 2; return `M${w * .25} ${h}L${w * .25} ${k}L0 ${k}L${w / 2} 0L${w} ${k}L${w * .75} ${k}L${w * .75} ${h}Z`; },
-    downArrow: (w, h) => { const k = Math.min(w, h) / 2; return `M${w * .25} 0L${w * .25} ${h - k}L0 ${h - k}L${w / 2} ${h}L${w} ${h - k}L${w * .75} ${h - k}L${w * .75} 0Z`; },
     star5: (w, h) => { let d = ""; for (let i = 0; i < 10; i++) { const r = i % 2 ? .38 : .5, a = -Math.PI / 2 + i * Math.PI / 5; d += (i ? "L" : "M") + R(w / 2 + Math.cos(a) * w * r) + " " + R(h / 2 + Math.sin(a) * h * r * 1.05 + h * .03); } return d + "Z"; },
     plus: (w, h) => { const a = w * .25, b = h * .25; return `M${a} 0L${w - a} 0L${w - a} ${b}L${w} ${b}L${w} ${h - b}L${w - a} ${h - b}L${w - a} ${h}L${a} ${h}L${a} ${h - b}L0 ${h - b}L0 ${b}L${a} ${b}Z`; },
   };
+  // Block arrows and arrow callouts (a box with an arrow out of one side), from the shape's own adjust values (a: {adj1..adj4}).
+  // Worked out for an arrow pointing up in a w×h box, then turned for the other three
+  function arrowUp(w, h, a, call){
+    const ss = Math.max(1, Math.min(w, h)), hc = w / 2, g = (k, d) => a[k] == null ? d : a[k], pin = (lo, x, hi) => Math.min(Math.max(hi, lo), Math.max(lo, x));
+    if (!call) {
+      const a2 = pin(0, g("adj2", 50000), 100000 * h / ss), a1 = pin(0, g("adj1", 50000), 100000), y1 = ss * a2 / 100000, dx = w * a1 / 200000;
+      return [[hc - dx, h], [hc - dx, y1], [0, y1], [hc, 0], [w, y1], [hc + dx, y1], [hc + dx, h]];
+    }
+    const a2 = pin(0, g("adj2", 25000), 50000 * w / ss), a1 = pin(0, g("adj1", 25000), a2 * 2), a3 = pin(0, g("adj3", 25000), 100000 * h / ss), a4 = pin(0, g("adj4", 64977), 100000 - a3 * ss / h);
+    const dx1 = ss * a2 / 100000, dx2 = ss * a1 / 200000, y1 = ss * a3 / 100000, y2 = h - h * a4 / 100000;
+    return [[0, y2], [hc - dx2, y2], [hc - dx2, y1], [hc - dx1, y1], [hc, 0], [hc + dx1, y1], [hc + dx2, y1], [hc + dx2, y2], [w, y2], [w, h], [0, h]];
+  }
+  const TXIN = {};   // where a callout's words go: [left, top, right, bottom] kept clear, in px
+  for (const [dir, name] of [["u", "up"], ["d", "down"], ["l", "left"], ["r", "right"]]) for (const call of [false, true]) {
+    const v = dir === "u" || dir === "d", key = name + "Arrow" + (call ? "Callout" : "");
+    PATHS[key] = (w, h, a) => arrowUp(v ? w : h, v ? h : w, a || {}, call).map(([x, y], i) => { const q = dir === "u" ? [x, y] : dir === "d" ? [x, h - y] : dir === "l" ? [y, x] : [w - y, x]; return (i ? "L" : "M") + R(q[0]) + " " + R(q[1]); }).join("") + "Z";
+    if (call) TXIN[key] = (w, h, a) => { const k = arrowUp(v ? w : h, v ? h : w, a || {}, true)[0][1]; return dir === "u" ? [0, k, 0, 0] : dir === "d" ? [0, 0, 0, k] : dir === "l" ? [k, 0, 0, 0] : [0, 0, k, 0]; };
+  }
+  // A shape drawn point by point (a:custGeom) → [{d, fill, stroke}] in the shape's own px, or null (then it's drawn as a box)
+  function custPath(cg, bw, bh, cx, cy){
+    const out = []; let n = 0;
+    const r1 = v => String(Math.round(v * 10) / 10);
+    for (const p of kids(kid(cg, "a:pathLst"), "a:path")) {
+      const pw = num(at(p, "w")) || cx, phh = num(at(p, "h")) || cy; if (!(pw > 0) || !(phh > 0)) return null;
+      const sx = bw / pw, sy = bh / phh; let d = "", cur = [0, 0], bad = false;
+      const pt = e => { const x = Number(at(e, "x")), y = Number(at(e, "y")); if (at(e, "x") == null || !Number.isFinite(x) || !Number.isFinite(y)) { bad = true; return [0, 0]; } return [x * sx, y * sy]; };
+      const P = q => r1(q[0]) + " " + r1(q[1]);
+      for (const c of p.c) {
+        if (!isEl(c)) continue;
+        const ps = kids(c, "a:pt").map(pt), k = ln(c.n);
+        if ((n += ps.length + 1) > 30000) return null;
+        if (k === "moveTo" && ps.length === 1) { d += "M" + P(ps[0]); cur = ps[0]; }
+        else if (k === "lnTo" && ps.length === 1) { d += "L" + P(ps[0]); cur = ps[0]; }
+        else if (k === "cubicBezTo" && ps.length === 3) { d += "C" + ps.map(P).join(" "); cur = ps[2]; }
+        else if (k === "quadBezTo" && ps.length === 2) { d += "Q" + ps.map(P).join(" "); cur = ps[1]; }
+        else if (k === "close") d += "Z";
+        else if (k === "arcTo") {
+          const wR = Number(at(c, "wR")) * sx, hR = Number(at(c, "hR")) * sy, st = Number(at(c, "stAng")) / 60000 * Math.PI / 180, sw = Number(at(c, "swAng")) / 60000 * Math.PI / 180;
+          if (![wR, hR, st, sw].every(Number.isFinite) || !(wR > 0) || !(hR > 0) || !sw) { bad = true; continue; }
+          // the file's angles are the ones seen on the page; the ellipse wants its own
+          const tt = a => Math.atan2(wR * Math.sin(a), hR * Math.cos(a)) + Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
+          const t1 = tt(st), t2 = Math.abs(sw) >= 2 * Math.PI - 1e-6 ? t1 + Math.sign(sw) * 2 * Math.PI : tt(st + sw), c0 = [cur[0] - wR * Math.cos(t1), cur[1] - hR * Math.sin(t1)];
+          const steps = Math.abs(t2 - t1) > Math.PI * 1.5 ? 3 : Math.abs(t2 - t1) > Math.PI * .9 ? 2 : 1;
+          for (let i = 1; i <= steps; i++) { const t = t1 + (t2 - t1) * i / steps; cur = [c0[0] + wR * Math.cos(t), c0[1] + hR * Math.sin(t)]; d += `A${r1(wR)} ${r1(hR)} 0 0 ${sw > 0 ? 1 : 0} ${P(cur)}`; }
+        }
+        else bad = true;
+      }
+      if (bad) return null;
+      if (d) out.push({d, fill: at(p, "fill") !== "none", stroke: at(p, "stroke") !== "0"});
+    }
+    return out.length ? out : null;
+  }
   PATHS.flowChartDecision = PATHS.diamond; PATHS.flowChartInputOutput = PATHS.parallelogram; PATHS.mathPlus = PATHS.plus; PATHS.flowChartExtract = PATHS.triangle;
   const LINES = /^(line|straightConnector1|bentConnector[2-5]|curvedConnector[2-5])$/;
   // One shape → HTML
@@ -30125,7 +30235,7 @@ const OFFICE = (() => {
       const rad = geom === "ellipse" ? ";border-radius:50%" : geom === "roundRect" ? ";border-radius:8%" : "";
       const flip = fh || fv ? `;transform:scale(${fh ? -1 : 1},${fv ? -1 : 1})` : "";
       env.out.picture = true;
-      return `<div class="ofc-sp ofc-clip" style="${qa(pos + rad)}">${imgTok(env.ctx, rel && !rel.ext ? rel.target : null, ist + flip, alt)}</div>`;
+      return `<div class="ofc-sp ofc-clip" style="${qa(pos + rad)}">${imgTok(env.ctx, rel && !rel.ext ? rel.target : null, ist + flip, alt, undefined, imgOpt({duo: duoOf(b, th)}))}</div>`;
     }
     if (nm === "graphicFrame") {
       const gd = path(e, "a:graphic", "a:graphicData"), uri = at(gd, "uri") || "";
@@ -30137,7 +30247,8 @@ const OFFICE = (() => {
     // sp / cxnSp
     const style = kid(e, "p:style");
     const refColor = n => { const r = kid(style, "a:" + n); return r && num(at(r, "idx")) > 0 ? dmlColor(r, th) : null; };
-    let fill = pFill(spPr, th, env);
+    // useBgFill: the shape is filled with the slide's own background (a white panel on a white slide), whatever its style says
+    let fill = at(e, "useBgFill") === "1" && env.bg ? env.bg : pFill(spPr, th, env);
     for (const i of inh) if (!fill) fill = pFill(i.spPr, th, env);
     if (!fill) { const c = refColor("fillRef"); if (c) fill = {bg: css(c), solid: c}; }
     let line = pLine(spPr, th);
@@ -30149,13 +30260,19 @@ const OFFICE = (() => {
     const prst = at(kid(spPr, "a:prstGeom"), "prst") || (inh.map(i => at(kid(i.spPr, "a:prstGeom"), "prst")).find(Boolean)) || "rect";
     let geo = "";
     const hasFill = fill && !fill.none, hasLine = line && !line.none;
-    if (LINES.test(prst) || nm === "cxnSp") {
+    const av = {}; for (const g of kids(path(spPr, "a:prstGeom", "a:avLst"), "a:gd")) { const m = /^val (-?\d{1,9})$/.exec(at(g, "fmla") || ""); if (m && /^adj\d?$/.test(at(g, "name") || "")) av[at(g, "name")] = Number(m[1]); }
+    const cust = kid(spPr, "a:custGeom") && (hasFill || hasLine) ? custPath(kid(spPr, "a:custGeom"), Math.max(bw, 1), Math.max(bh, 1), num(at(ext, "cx")), num(at(ext, "cy"))) : null;
+    const svgBox = `class="ofc-geo" style="width:${R(Math.max(bw, 1))}px;height:${R(Math.max(bh, 1))}px;overflow:visible${fh || fv ? `;transform:scale(${fh ? -1 : 1},${fv ? -1 : 1})` : ""}" viewBox="0 0 ${R(Math.max(bw, 1))} ${R(Math.max(bh, 1))}"`;
+    if (cust) {
+      const fc = hasFill ? (fill.solid ? css(fill.solid) : "#ccc") : "none";
+      geo = `<svg ${svgBox}>${cust.map(c => `<path d="${c.d}" style="fill:${c.fill ? qa(fc) : "none"};fill-rule:evenodd;stroke:${hasLine && c.stroke ? qa(line.c) : "none"};stroke-width:${hasLine && c.stroke ? R(line.w) : 0}px"/>`).join("")}</svg>`;
+    } else if (LINES.test(prst) || nm === "cxnSp") {
       if (hasLine) {
         const x1 = fh ? bw : 0, x2 = fh ? 0 : bw, y1 = fv ? bh : 0, y2 = fv ? 0 : bh;
         geo = `<svg class="ofc-geo" style="width:${R(Math.max(bw, 1))}px;height:${R(Math.max(bh, 1))}px;overflow:visible" viewBox="0 0 ${R(Math.max(bw, 1))} ${R(Math.max(bh, 1))}"><line x1="${R(x1)}" y1="${R(y1)}" x2="${R(x2)}" y2="${R(y2)}" style="stroke:${qa(line.c)};stroke-width:${R(line.w)}px${line.dash ? `;stroke-dasharray:${line.dash === "dotted" ? R(line.w) + " " + R(line.w * 2) : R(line.w * 4) + " " + R(line.w * 3)}` : ""}"/></svg>`;
       }
     } else if (PATHS[prst] && (hasFill || hasLine)) {
-      const d = PATHS[prst](Math.max(bw, 1), Math.max(bh, 1)).replace(/-?\d+\.\d{3,}/g, m => String(R(Number(m))));
+      const d = PATHS[prst](Math.max(bw, 1), Math.max(bh, 1), av).replace(/-?\d+\.\d{3,}/g, m => String(R(Number(m))));
       const fc = hasFill ? (fill.solid ? css(fill.solid) : "#ccc") : "none";
       geo = `<svg class="ofc-geo" style="width:${R(Math.max(bw, 1))}px;height:${R(Math.max(bh, 1))}px;overflow:visible${fh || fv ? `;transform:scale(${fh ? -1 : 1},${fv ? -1 : 1})` : ""}" viewBox="0 0 ${R(Math.max(bw, 1))} ${R(Math.max(bh, 1))}"><path d="${d}" style="fill:${qa(fc)};stroke:${hasLine ? qa(line.c) : "none"};stroke-width:${hasLine ? R(line.w) : 0}px"/></svg>`;
     } else if (hasFill || hasLine) {
@@ -30164,9 +30281,9 @@ const OFFICE = (() => {
       if (hasLine) s.push(`border:${R(line.w)}px ${line.dash || "solid"} ${line.c}`);
       if (prst === "ellipse" || prst === "flowChartConnector") s.push("border-radius:50%");
       else if (prst === "roundRect" || prst === "flowChartAlternateProcess") s.push(`border-radius:${R(Math.min(bw, bh) * .1667)}px`);
-      geo = `<div class="ofc-geo" style="${qa(s.join(";"))}">${hasFill && fill.img !== undefined ? imgTok(env.ctx, fill.img, "position:absolute;inset:0;width:100%;height:100%", "") : ""}</div>`;
+      geo = `<div class="ofc-geo" style="${qa(s.join(";"))}">${hasFill && fill.img !== undefined ? imgTok(env.ctx, fill.img, "position:absolute;inset:0;width:100%;height:100%", "", undefined, imgOpt(fill, bw, bh)) : ""}</div>`;
     }
-    if (hasFill && fill.img !== undefined && !geo) geo = `<div class="ofc-geo">${imgTok(env.ctx, fill.img, "position:absolute;inset:0;width:100%;height:100%", "")}</div>`;
+    if (hasFill && fill.img !== undefined && !geo) geo = `<div class="ofc-geo">${imgTok(env.ctx, fill.img, "position:absolute;inset:0;width:100%;height:100%", "", undefined, imgOpt(fill, bw, bh))}</div>`;
     let txt = "";
     const tx = kid(e, "p:txBody");
     if (tx) {
@@ -30177,9 +30294,17 @@ const OFFICE = (() => {
       else lists.push(env.defText);
       for (let k = inh.length - 1; k >= 0; k--) lists.push(kid(inh[k].txBody, "a:lstStyle"));
       const fref = kid(style, "a:fontRef"), fc = fref ? dmlColor(fref, th) : null;
-      txt = pText(tx, {lists, bodyPrs: inh.slice().reverse().map(i => kid(i.txBody, "a:bodyPr")), th, rels: env.rels, ctx: env.ctx, color: fc ? css(fc) : null, out: env.text, defSz: 1800});
+      txt = pText(tx, {lists, bodyPrs: inh.slice().reverse().map(i => kid(i.txBody, "a:bodyPr")), th, rels: env.rels, ctx: env.ctx, color: fc ? css(fc) : null, out: env.text, defSz: 1800, fit: env.layer === "diagram" || isTitle});
     }
     if (!geo && !txt) return "";
+    // SmartArt keeps each shape's words in a box of their own (txXfrm): an arrow turned upside down still reads the right way up
+    const tf = txt ? kid(e, "p:txXfrm") : null, to = kid(tf, "a:off"), te = kid(tf, "a:ext");
+    if (to && te) {
+      const trot = (rot + num(at(tf, "rot")) / 60000) % 360;   // its own turn is on top of the shape's
+      const tpos = `left:${R(useXf.ax * num(at(to, "x")) + useXf.bx)}px;top:${R(useXf.ay * num(at(to, "y")) + useXf.by)}px;width:${R(clamp(useXf.ax * num(at(te, "cx")), 0, 40000))}px;height:${R(clamp(useXf.ay * num(at(te, "cy")), 0, 40000))}px` + (trot ? `;transform:rotate(${R(trot)}deg)` : "");
+      return (geo ? `<div class="ofc-sp" style="${qa(pos)}">${geo}</div>` : "") + `<div class="ofc-sp" style="${qa(tpos)}">${txt}</div>`;
+    }
+    if (txt && TXIN[prst] && !cust) { const q = TXIN[prst](Math.max(bw, 1), Math.max(bh, 1), av).map(v => R(clamp(v, 0, 40000))); txt = `<div class="ofc-sp" style="left:${q[0]}px;top:${q[1]}px;right:${q[2]}px;bottom:${q[3]}px">${txt}</div>`; }
     return `<div class="ofc-sp" style="${qa(pos)}">${geo}${txt}</div>`;
   }
   function pTable(tbl, env, bw){
@@ -30266,7 +30391,13 @@ const OFFICE = (() => {
       const x = await z.xml(sp); if (!x) continue;
       const rels = await relsOf(z, sp), lr = relType(rels, "slideLayout");
       const layout = lr ? await loadPart(lr.target, "layout") : null, master = layout && layout.master ? layout.master : {th: readTheme(null), tx: {}, ph: [], x: null, rels: {}};
-      const th = master.th;
+      // a slide (or its layout) may swap the theme's light and dark colours (a dark slide in a light deck)
+      let th = master.th;
+      for (const part of [layout && layout.x, x]) {
+        const o = path(part, "p:clrMapOvr", "a:overrideClrMapping"); if (!o) continue;
+        th = Object.assign({}, th, {map: Object.assign({}, th.map)});
+        for (const k in o.a) if (/^[a-z]+\d?$/i.test(k) && DEF_THEME[o.a[k]] !== undefined) th.map[k] = o.a[k];
+      }
       const findPh = ph => {
         const type = at(ph, "type") || "body", idx = at(ph, "idx"), out = [];
         const L = layout ? layout.ph : [];
@@ -30278,7 +30409,7 @@ const OFFICE = (() => {
       };
       const text = [], cells = [];
       const baseXf = {ax: 1 / EMU, bx: 0, ay: 1 / EMU, by: 0};
-      const mkEnv = (part, layer) => ({th, rels: part.rels, ctx, findPh, master, defText, layer, count: {n: 0}, text: layer === "slide" ? text : null, cells, baseXf, out: {}, diagram: null});
+      const mkEnv = (part, layer) => ({th, rels: part.rels, ctx, findPh, master, defText, layer, count: {n: 0}, text: layer === "slide" ? text : null, cells, baseXf, out: {}, diagram: null, bg});
       const draw = (part, layer) => {
         const env = mkEnv(part, layer), tree = kid(kid(part.x, "p:cSld"), "p:spTree");
         if (layer === "slide") {
@@ -30310,14 +30441,14 @@ const OFFICE = (() => {
         });
       }
       const showM = p => !p || !p.x || at(p.x, "showMasterSp") !== "0";
+      const bgEnv = p => ({rels: p.rels});
+      const bg = bgOf(x, th, bgEnv({rels})) || (layout && bgOf(layout.x, th, bgEnv(layout))) || (master.x && bgOf(master.x, th, bgEnv(master))) || {bg: "#" + (scheme(th, "bg1") || "FFFFFF")};
       let body = "";
       if (master.x && showM(layout) && at(x, "showMasterSp") !== "0") body += draw(master, "master");
       if (layout && layout.x && at(x, "showMasterSp") !== "0") body += draw(layout, "layout");
       body += draw({x, rels}, "slide");
-      const bgEnv = p => ({rels: p.rels});
-      const bg = bgOf(x, th, bgEnv({rels})) || (layout && bgOf(layout.x, th, bgEnv(layout))) || (master.x && bgOf(master.x, th, bgEnv(master))) || {bg: "#" + (scheme(th, "bg1") || "FFFFFF")};
       let bgHtml = "", bgCss = "background:#fff";
-      if (bg.img !== undefined) bgHtml = imgTok(ctx, bg.img, "position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill", "");
+      if (bg.img !== undefined) bgHtml = imgTok(ctx, bg.img, "position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill", "", undefined, imgOpt(bg, W, H));
       else if (bg.bg) bgCss = "background:" + bg.bg;
       // speaker notes
       let notes = "";
@@ -30689,6 +30820,51 @@ const OFFICE = (() => {
     return pages;
   }
 
+  // Text PowerPoint keeps inside its box (data-fit): on a device without the deck's fonts the same words can run longer, so
+  // they're made a step smaller until they fit again (never bigger, never below half size). Measured off-screen, once
+  async function fitText(pages){
+    if (typeof document === "undefined" || !document.body) return pages;
+    const todo = pages.filter(p => p.html.indexOf(' data-fit="') >= 0); if (!todo.length) return pages;
+    // the stand-in fonts (97-office.css) are only read when first used: measured before that, every line would be too long
+    try {
+      if (document.fonts && document.fonts.load && todo.some(p => p.html.indexOf("ofc-twcen") >= 0))
+        await Promise.race([Promise.all(["ofc-twcen", "ofc-twcen-cd"].flatMap(f => [document.fonts.load(`400 16px '${f}'`), document.fonts.load(`700 16px '${f}'`)])), new Promise(res => setTimeout(res, 1500))]);
+    } catch (e) {}
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;left:-40000px;top:0;visibility:hidden;pointer-events:none";
+    document.body.appendChild(host);
+    const PROPS = ["fontSize", "paddingTop", "paddingBottom", "letterSpacing", "lineHeight"];
+    try {
+      for (const p of todo) {
+        host.innerHTML = p.html;
+        const pg = host.firstElementChild; if (!pg) continue;
+        let changed = false;
+        for (const tx of pg.querySelectorAll(".ofc-tx[data-fit]")) {
+          const boxH = tx.clientHeight, boxW = tx.clientWidth; if (boxH < 4 || boxW < 4) continue;
+          const cs = getComputedStyle(tx), padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+          const ps = [...tx.children];
+          for (const el of ps) el.style.overflowWrap = "normal";   // a word too long for the box counts as not fitting (rather than being cut in two)
+          // the space after the last line and before the first isn't text; a label may use its shape's margins
+          const loose = tx.getAttribute("data-fit") === "2", px = v => parseFloat(v) || 0, jc = tx.style.justifyContent;
+          const fits = () => {
+            let h = !loose ? padV : jc === "center" ? 0 : jc === "flex-end" ? px(cs.paddingBottom) : px(cs.paddingTop); for (const el of ps) { h += el.offsetHeight; if (el.scrollWidth > el.clientWidth) return false; }
+            if (ps.length) h -= px(ps[0].style.paddingTop) + px(ps[ps.length - 1].style.paddingBottom);
+            return h <= boxH + 1.5;
+          };
+          if (!fits()) {
+            const els = [...tx.querySelectorAll("[style]")].map(el => ({el, v: PROPS.map(k => /px$/.test(el.style[k]) ? parseFloat(el.style[k]) : null)}));
+            let k = 1;
+            do { k -= .05; for (const o of els) o.v.forEach((v, i) => { if (v != null) o.el.style[PROPS[i]] = R(v * k) + "px"; }); } while (!fits() && k > .5);
+            changed = true;
+          }
+          for (const el of ps) el.style.overflowWrap = "";
+        }
+        if (changed) p.html = host.innerHTML;
+      }
+    } catch (e) {} finally { host.remove(); }
+    return pages;
+  }
+
   /* ================= the API ================= */
   const toU8 = b => b instanceof Uint8Array ? b : b instanceof ArrayBuffer ? new Uint8Array(b) : ArrayBuffer.isView(b) ? new Uint8Array(b.buffer, b.byteOffset, b.byteLength) : new Uint8Array(0);
   const LEGACY_MSG = {doc: "an older Word file (.doc)", xls: "an older Excel file (.xls)", ppt: "an older PowerPoint file (.ppt)", xlsb: "an Excel binary workbook (.xlsb)", odt: "an OpenDocument file", odp: "an OpenDocument file", ods: "an OpenDocument file", pages: "a Pages file", key: "a Keynote file", numbers: "a Numbers file", rtf: "a Rich Text file"};
@@ -30735,6 +30911,7 @@ const OFFICE = (() => {
       else {
         pages = M.pages.map(p => Object.assign(p, {html: fillImgs(p.html, ctx)}));
         if (M.kind === "xlsx" || M.kind === "csv") pages = gridLayout(pages);
+        else if (M.kind === "pptx") pages = await fitText(pages);
       }
       const text = M.text.length > MAX_TEXT ? M.text.slice(0, MAX_TEXT) : M.text;
       const res = {kind: M.kind, pages, text, warnings: ctx.warnings.slice()};
@@ -69257,7 +69434,8 @@ var COMP_EXTRA = [{"id":"extra-cosmo","name":"Cosmo","kind":"Fluffy Tabby","pose
    Each one fits the companion the way the Tiny Hat, Round Glasses and Cozy Scarf do:
    - head: drawn around (0,0) at anchors.top in the hat's space (its band sits at y 0 to 4, about 34 wide)
    - face: art(g) from the eyes, g = {lx, rx, y, R, mx, gap}: R is the lens radius, kept apart on narrow faces
-   - neck: art(hw) for a body hw wide (half) at anchors.neck, like the scarf
+   - neck: art(hw) for a body hw wide (half) at anchors.neck, like the scarf. Its sides may reach 3 past hw (the scarf's rounded ends):
+     hw is set so that much ends at the body's outline. A piece that reaches further (a fluffy boa, a stole) says how far, reach: n
    Read by 98-companion.js (COMP_ACC_MORE(kit)), which has the drawing helpers. */
 var COMP_ACC_MORE = K => {
   const {OUT, WEAR, INK} = K, f = n => Math.round(n * 100) / 100;
@@ -69485,7 +69663,7 @@ var COMP_ACC_MORE = K => {
     {id: "lei", name: "Flower Lei", rarity: "rare", def: "#FF7A9C", art: hw => {
       const n = Math.max(5, Math.round(hw / 5.2)), pts = along(hw, -1.5, 6, n, .86), lv = along(hw, -.5, 6.4, n - 1, .66);
       return `${lv.map(([x, y], i) => `<ellipse cx="${x}" cy="${f(y + 2.2)}" rx="3.2" ry="1.6" transform="rotate(${i % 2 ? 25 : -25} ${x} ${f(y + 2.2)})" fill="#7ED19B" ${OUT(1.1)}/>`).join("")}${pts.map(([x, y], i) => flower(x, y, 4, WF, i % 3 === 1 ? "#FF9A3C" : "#FFD35A")).join("")}`; }},
-    {id: "sailor", name: "Sailor Collar", rarity: "rare", pat: true, def: "#2F4A8A", art: hw => {
+    {id: "sailor", name: "Sailor Collar", reach: 3.5, rarity: "rare", pat: true, def: "#2F4A8A", art: hw => {
       const e = f(hw + 1.5);
       return `<path d="M${-e} -4Q0 3 ${e} -4L${f(e + 1)} 4.6Q${f(hw * .45)} 6.8 0 14.5Q${f(-hw * .45)} 6.8 ${f(-e - 1)} 4.6Z" ${WF} ${OUT(2.2)}/><path d="M${f(e - 1.6)} 2.6Q${f(hw * .45)} 4.4 0 10.6Q${f(-hw * .45)} 4.4 ${f(-e + 1.6)} 2.6" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>
         <path d="M0 13L-5.4 10.4L-5 16.4Z" fill="#E5484D" ${OUT(1.4)}/><path d="M0 13L5.4 10.4L5 16.4Z" fill="#E5484D" ${OUT(1.4)}/><path d="M-1 13.6L-3 20.4M1 13.6L3 20.4" stroke="#E5484D" stroke-width="2.4" stroke-linecap="round"/><circle cx="0" cy="13" r="2" fill="#E5484D" ${OUT(1.3)}/>`; }},
@@ -69493,7 +69671,7 @@ var COMP_ACC_MORE = K => {
       const n = Math.max(7, Math.round(hw * 2 / 5.2) + 1), pts = along(hw, -1, 4, n, .92);
       return `${pts.map(([x, y]) => `<ellipse cx="${x}" cy="${f(y + .6)}" rx="3.8" ry="5.2" ${WF} ${OUT(1.5)}/><path d="M${x} ${f(y - 2.6)}V${f(y + 3.4)}" stroke="#C9C3D6" stroke-width=".9" stroke-linecap="round"/>`).join("")}`; }},
     // Epic
-    {id: "boa", name: "Feather Boa", rarity: "rare", pat: true, def: "#FF7AC8", icon: [-8, .9], art: hw => {
+    {id: "boa", name: "Feather Boa", reach: 6, rarity: "rare", pat: true, def: "#FF7AC8", icon: [-8, .9], art: hw => {
       const pts = along(hw, -1.5, 5, Math.max(8, Math.round(hw / 2.6)), 1).concat([[f(hw * .55 + 1), 12], [f(hw * .55 + 2), 17], [f(hw * .55 + 2.4), 22]]);
       return `${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.3" fill="${INK}" stroke="${INK}" stroke-width="3.4"/>`).join("")}${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.3" ${WF}/>`).join("")}${pts.map(([x, y], i) => `<path d="M${f(x - 2)} ${f(y - 1.2)}q1.2 -1.8 3 -1.4M${f(x + .4)} ${f(y + 2)}q1.4 -.6 2 -2" fill="none" stroke="#fff" stroke-opacity="${i % 2 ? .55 : .35}" stroke-width="1.1" stroke-linecap="round"/>`).join("")}`; }},
     {id: "crystal", name: "Crystal Pendant", rarity: "exotic", def: "#8E6BE0", art: hw =>
@@ -69510,7 +69688,7 @@ var COMP_ACC_MORE = K => {
       const pts = along(hw, -2, 6, Math.max(6, Math.round(hw / 4.2)), .9), cols = [null, null, null, null];
       return `<path d="${arcP(hw, -2, 6, 1)}" fill="none" stroke="#3E7A4A" stroke-width="1.5"/>${pts.map(([x, y], i) => { const c = cols[i % 4], fl = c ? `fill="${c}"` : WF, a = f(-x / hw * 25); return `<g transform="translate(${x} ${f(y + 1)}) rotate(${a})"><circle cy="3" r="4.4" ${fl} opacity=".3"/><rect x="-1.1" y="-.6" width="2.2" height="1.8" rx=".4" fill="#3E7A4A"/><ellipse cy="3.2" rx="1.9" ry="2.6" ${fl} ${OUT(1)}/><circle cx="-.6" cy="2.4" r=".6" fill="#fff"/></g>`; }).join("")}`; }},
     // Legendary
-    {id: "pharaoh", name: "Pharaoh's Collar", rarity: "exotic", def: "#2F6FD6", icon: [-8, .9], art: hw => {
+    {id: "pharaoh", name: "Pharaoh's Collar", reach: 3.3, rarity: "exotic", def: "#2F6FD6", icon: [-8, .9], art: hw => {
       const e = f(hw + 1), drops = along(hw, 8.4, 6, Math.max(7, Math.round(hw / 3)), .78);
       return `<path d="M${-e} -4.5Q0 2 ${e} -4.5L${f(e + 1.4)} 2Q${f(hw * .6)} 14.5 0 14.8Q${f(-hw * .6)} 14.5 ${f(-e - 1.4)} 2Z" fill="${GOLD}" ${OUT(2.2)}/>
         <path d="M${f(-hw)} -1.6Q0 7.4 ${f(hw)} -1.6" fill="none" ${WS("#2F6FD6")} stroke-width="2.8"/><path d="M${f(-hw)} 1.8Q0 13 ${f(hw)} 1.8" fill="none" stroke="#2FC9B5" stroke-width="2.4"/><path d="M${f(-hw)} -3.4Q0 4.6 ${f(hw)} -3.4M${f(-hw)} .1Q0 10.2 ${f(hw)} .1M${f(-hw)} 3.6Q0 15.6 ${f(hw)} 3.6" fill="none" stroke="${GOLD_D}" stroke-width=".8"/>
@@ -69521,13 +69699,13 @@ var COMP_ACC_MORE = K => {
       return `${line2(arcP(hw, -2.5, 9.5, .9), 1.6, WS("#F5C542")).replace(`stroke-width="1.6"`, `stroke-width="1.6" stroke-dasharray="1.6 1"`)}<circle cx="0" cy="13" r="11" fill="#FFE58A" opacity=".35"/><path d="${rays}" ${WF} ${OUT(1)}/>
         <circle cx="0" cy="13" r="6.4" ${WF} ${OUT(1.8)}/><circle cx="0" cy="13" r="4.2" fill="#E5484D" ${OUT(1.2)}/><path d="M-2.4 12.8a2.4 2.4 0 0 1 2.4 -2.4" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/><circle cx="1.4" cy="14.6" r=".7" fill="#fff" opacity=".7"/>
         ${tw(-10, 6, 2.8, 0)}${tw(10.5, 19, 2.6, 1)}${tw(f(hw * .7), -6, 2.2, 1.7)}`; }},
-    {id: "phoenixstole", name: "Phoenix Stole", rarity: "exotic", def: "#FF5A2B", icon: [-7, .85], art: hw => {
+    {id: "phoenixstole", name: "Phoenix Stole", reach: 7.4, rarity: "exotic", def: "#FF5A2B", icon: [-7, .85], art: hw => {
       // plumes fanned along the neck from the sides in, each a fire-red feather with a gold heart, then two long tail plumes
       const n = Math.max(6, Math.round(hw / 3.4)), pts = along(hw, -.5, 4.5, n, .9).map((p, i) => [p, i]).sort((a, b) => Math.abs(b[0][0]) - Math.abs(a[0][0]));
       const plume = ([x, y], len, wd) => `<g transform="translate(${x} ${y}) rotate(${f(180 - 62 * x / hw)})">${feather(len, wd, WF, 1.6)}${feather(len * .62, wd * .5, `fill="#FFD35A"`)}<path d="M0 -1V${f(-len * .78)}" stroke="#fff" stroke-opacity=".55" stroke-width=".9" stroke-linecap="round"/></g>`;
       const tail = (x, l, a) => `<g transform="translate(${f(x)} ${ny(hw, -.5, 4.5, x)}) rotate(${a})">${feather(l, 4.6, WF, 1.6)}${feather(l * .68, 2.2, `fill="#FFD35A"`)}<path d="M0 -1V${f(-l * .82)}" stroke="#fff" stroke-opacity=".55" stroke-width=".9"/><circle cy="${f(-l * .86)}" r="1.5" fill="#FFF3B0"/></g>`;
       return `${tail(hw * .42, 24, 170)}${tail(hw * .42 + 3.4, 19, 152)}${band(hw, -4.5, 3.2, 1.5, 3.2, WF, 2)}${pts.map(([p]) => plume(p, 12, 5.4)).join("")}<path d="M${f(-hw + 2)} -2.2Q0 3.4 ${f(hw - 2)} -2.2" fill="none" stroke="#FFD35A" stroke-width="1.4" stroke-linecap="round"/>${tw(f(-hw - 2), -6, 2.8, 0)}${tw(f(hw * .42 + 11), 22, 2.8, 1)}${tw(f(-hw * .4), 15, 2.2, 1.7)}`; }},
-    {id: "ermine", name: "Ermine Collar", rarity: "exotic", def: "#FFF8F0", art: hw => {
+    {id: "ermine", name: "Ermine Collar", reach: 3.3, rarity: "exotic", def: "#FFF8F0", art: hw => {
       const spots = along(hw, 0, 3.6, Math.max(4, Math.round(hw / 5)), .78);
       return `${line2(`M${f(-hw * .62)} ${ny(hw, 2.6, 3.6, -hw * .62)}Q0 ${f(17 + hw * .05)} ${f(hw * .62)} ${ny(hw, 2.6, 3.6, hw * .62)}`, 2, GOLD).replace(`stroke="${GOLD}" stroke-width="2"`, `stroke="${GOLD}" stroke-width="2" stroke-dasharray="2.6 1.2"`)}${along(hw + 1, 4.4, 3.8, Math.max(7, Math.round(hw / 2.6)), .96).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" ${WF} ${OUT(1.8)}/>`).join("")}${band(hw + 1, -5, 3.3, 4.4, 3.8, WF, 2.2)}${along(hw + 1, 4.4, 3.8, Math.max(7, Math.round(hw / 2.6)), .96).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" ${WF}/>`).join("")}<path d="M${f(-hw + 2)} -1.6Q0 4 ${f(hw - 2)} -1.6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6" stroke-linecap="round"/>
         ${spots.map(([x, y]) => `<path d="M${x} ${f(y - 1.8)}Q${f(x + 1.3)} ${f(y + .6)} ${x} ${f(y + 2.6)}Q${f(x - 1.3)} ${f(y + .6)} ${x} ${f(y - 1.8)}Z" fill="${INK}"/><circle cx="${f(x - 1.6)}" cy="${f(y - 1.4)}" r=".55" fill="${INK}"/><circle cx="${f(x + 1.6)}" cy="${f(y - 1.4)}" r=".55" fill="${INK}"/>`).join("")}
@@ -70593,7 +70771,7 @@ function COMP_SET_ITEMS(K){
         <path d="M-2.4 3L0 20L2.4 3Q0 5 -2.4 3Z" fill="#9AD8FF" ${OUT(1.2)}/><path d="M${f(-c * .55)} 10L-5 11" stroke="#D6DCE6" stroke-width="1"/><path d="M${f(c * .55)} 10L5 11" stroke="#D6DCE6" stroke-width="1"/>
         <path d="M${f(c * .52)} 13.4V7.6" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/><path d="M${f(c * .52)} 13.4V7.6" stroke="#5A95FF" stroke-width="1.2" stroke-linecap="round"/><path d="M${f(c * .52 + 2)} 13.4V8.6" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/><path d="M${f(c * .52 + 2)} 13.4V8.6" stroke="#FFC93C" stroke-width="1.2" stroke-linecap="round"/>`; }},
     // Detective: an Inverness capelet in plaid over the shoulders
-    {id: "set-inverness", name: "Inverness Capelet", def: "#9A7B55", icon: [-6, .8], art: hw => {
+    {id: "set-inverness", name: "Inverness Capelet", reach: 4.9, def: "#9A7B55", icon: [-6, .8], art: hw => {
       // it reaches a little past the shoulders and drops about half the body's width, so it never swallows a short body
       const b = f(hw + 3.4), L = f(Math.max(9, Math.min(13, hw * .5))), d = `M${f(-hw)} -4Q0 3 ${f(hw)} -4Q${f(b + 1.4)} 1 ${b} ${f(L - 3)}Q${f(b - .4)} ${L} ${f(b - 3.4)} ${f(L + .4)}Q${f(b * .5)} ${f(L + 3.4)} 0 ${f(L + 3)}Q${f(-b * .5)} ${f(L + 3.4)} ${f(-b + 3.4)} ${f(L + .4)}Q${f(-b + .4)} ${L} ${-b} ${f(L - 3)}Q${f(-b - 1.4)} 1 ${f(-hw)} -4Z`;
       return `${tartan("cpsInv", d, "var(--cp-wear,#9A7B55)", "#5A3B22", "#EADBB9", 7, [-b - 2, -5, +b + 2, +L + 4])}<path d="${d}" fill="none" ${OUT(2.4)}/><path d="M${f(-hw * .55)} 3Q${f(-hw * .7)} ${f(L * .6)} ${f(-b * .62)} ${f(L + 1.6)}M${f(hw * .55)} 3Q${f(hw * .7)} ${f(L * .6)} ${f(b * .62)} ${f(L + 1.6)}" fill="none" stroke="${INK}" stroke-opacity=".22" stroke-width="1.2" stroke-linecap="round"/>
@@ -70604,17 +70782,17 @@ function COMP_SET_ITEMS(K){
     // Astronaut: the suit's metal neck ring, blue anodised, with latches
     {id: "set-suitring", name: "Suit Neck Ring", def: "#5A95FF", icon: [-8, .85], art: hw => `${band(hw, -4.6, 3.2, 3.4, 3.4, `fill="${SILVER}"`, 2.4)}<path d="${arcP(hw, -.6, 3.3, .96)}" fill="none" ${WS("#5A95FF")} stroke-width="2.6"/>${along(hw, 2.4, 3.4, 5, .8).map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".8" fill="${SILVER_D}"/>`).join("")}${[-1, 1].map(s => `<rect x="${f(s * hw * .62 - 2)}" y="${f(ny(hw, -3, 3.3, s * hw * .62) - 1)}" width="4" height="5.4" rx="1" fill="#E5484D" ${OUT(1)}/>`).join("")}<path d="M${f(-hw + 3)} -2.6Q0 3 ${f(hw - 3)} -2.6" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1" stroke-linecap="round"/>`},
     // Vampire: a towering cape collar, black outside and crimson inside, a ruby clasp
-    {id: "set-vampcollar", name: "Count's Collar", def: "#C21837", icon: [-2, .7], art: hw => {
+    {id: "set-vampcollar", name: "Count's Collar", reach: 8.4, def: "#C21837", icon: [-2, .7], art: hw => {
       const t = f(hw + 7), side = s => `<path d="M${f(s * hw * .4)} 1Q${f(s * (hw + 2))} -2 ${f(s * t)} -20Q${f(s * (hw + 9))} -10 ${f(s * (hw + 6))} 2Q${f(s * hw * .8)} 4 ${f(s * hw * .4)} 1Z" fill="#1E1B26" ${OUT(2)}/><path d="M${f(s * hw * .5)} 0Q${f(s * (hw + 1))} -2 ${f(s * (t - 1.4))} -17Q${f(s * (hw + 5.6))} -8 ${f(s * (hw + 4))} 1Z" ${WF}/>`;
       return `${side(-1)}${side(1)}<path d="M${f(-hw)} -4Q0 3 ${f(hw)} -4V0Q0 7 ${f(-hw)} 0Z" fill="#1E1B26" ${OUT(2)}/>${line2("M-6 3Q0 6 6 3", 1, GOLD)}<path d="M0 1.6L2.8 4.6L0 7.8L-2.8 4.6Z" fill="${GOLD}" ${OUT(1.1)}/>${gem(0, 4.6, 1.9, "#C21837", .7)}`; }},
     // Elf: a green ranger's cloak collar, hood folds behind, a gold leaf clasp
-    {id: "set-rangercloak", name: "Ranger's Cloak", def: "#2F7A44", icon: [-6, .8], lift: {"japan-musu": 8, "france-coco": 4, "cafe-latte": 1}, art: hw => {
+    {id: "set-rangercloak", name: "Ranger's Cloak", reach: 3.9, def: "#2F7A44", icon: [-6, .8], lift: {"japan-musu": 8, "france-coco": 4, "cafe-latte": 1}, art: hw => {
       const b = f(hw + 4);
       return `<path d="M${f(-hw - 2)} -3Q${-b} -12 ${f(-hw * .4)} -9Q0 -7 ${f(hw * .4)} -9Q${b} -12 ${f(hw + 2)} -3Z" ${WF} ${OUT(2)}/><path d="M${f(-hw - 2)} -3Q${-b} -12 ${f(-hw * .4)} -9Q0 -7 ${f(hw * .4)} -9Q${b} -12 ${f(hw + 2)} -3Z" fill="${INK}" opacity=".22"/>
         <path d="M${f(-hw)} -4Q0 3 ${f(hw)} -4L${b} 10Q0 15 ${-b} 10Z" ${WF} ${OUT(2.2)}/><path d="M${f(-hw * .5)} 2Q${f(-hw * .6)} 6 ${f(-hw * .7)} 11M${f(hw * .5)} 2Q${f(hw * .6)} 6 ${f(hw * .7)} 11" fill="none" stroke="${INK}" stroke-opacity=".2" stroke-width="1.2"/>
         <path d="M0 0Q4.6 3.6 0 9Q-4.6 3.6 0 0Z" fill="${GOLD}" ${OUT(1.2)}/><path d="M0 1.6V8M0 4L1.8 2.8M0 6L-1.8 4.8" stroke="${GOLD_D}" stroke-width=".7" stroke-linecap="round"/>`; }},
     // Frost: a fluffy snow-white stole with an icy clasp
-    {id: "set-snowstole", name: "Snow Fox Stole", def: "#FFFFFF", icon: [-8, .85], lift: {"japan-musu": 1.5}, art: hw => {
+    {id: "set-snowstole", name: "Snow Fox Stole", reach: 5.5, def: "#FFFFFF", icon: [-8, .85], lift: {"japan-musu": 1.5}, art: hw => {
       const pts = along(hw, -1, 3.6, Math.max(7, Math.round(hw / 2.8)), .98);
       return `${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.6" fill="${INK}" stroke="${INK}" stroke-width="3.2"/>`).join("")}${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.6" ${WF}/>`).join("")}${pts.map(([x, y], i) => `<path d="M${f(x - 2)} ${f(y - 1)}q1 -1.4 2.6 -1" fill="none" stroke="#D6EAF7" stroke-width=".9" stroke-linecap="round"/>${i % 3 === 1 ? `<path d="M${x} ${f(y + 1.6)}v1.6" stroke="#9AB8D0" stroke-width=".9" stroke-linecap="round"/>` : ""}`).join("")}
         <path d="M0 2.4L3.4 6.6L0 10.8L-3.4 6.6Z" fill="#9BE3FF" ${OUT(1.3)}/><path d="M0 4V9.4M-1.8 6.6H1.8" stroke="#fff" stroke-width=".7" stroke-linecap="round"/>`; }},
@@ -70635,7 +70813,7 @@ function COMP_SET_ITEMS(K){
       return `<clipPath id="cpsShawl"><path d="${d}"/></clipPath><path d="${d}" ${WF} ${OUT(2.2)}/><g clip-path="url(#cpsShawl)"><path d="${S.map(([x, y], i) => (i ? "L" : "M") + f(x * hw) + " " + y).join("")}" fill="none" stroke="${GOLD}" stroke-width=".6" stroke-opacity=".8"/>${S.map(([x, y], i) => i % 2 ? `<circle cx="${f(x * hw)}" cy="${y}" r=".9" fill="#FFF3B0"/>` : A("glow", spark(x * hw, y, 1.8, "#FFF3B0"), `animation-delay:${-i * .5}s`)).join("")}</g>
         <path d="M${f(-hw * .7)} 9Q0 15 ${f(hw * .7)} 9" fill="none" stroke="${GOLD}" stroke-width="1" stroke-dasharray=".4 2.2" stroke-linecap="round"/>`; }},
     // Pharaoh: the broad usekh collar in rings of lapis, gold, carnelian and turquoise, teardrops round the edge
-    {id: "set-usekh", name: "Usekh Collar", def: "#2E5AAC", icon: [-6, .8], art: hw => {
+    {id: "set-usekh", name: "Usekh Collar", reach: 3.5, def: "#2E5AAC", icon: [-6, .8], art: hw => {
       const w = f(hw + 1.6), rings = [[-4, "#F5C542"], [-.6, "var(--cp-wear,#2E5AAC)"], [2.8, "#F5C542"], [6.2, "#C8452E"], [9.4, "#2FB5C9"]];
       const outer = `M${-w} -4Q0 4 ${w} -4Q${f(w + 4)} 6 ${f(w * .72)} 13Q0 22 ${f(-w * .72)} 13Q${f(-w - 4)} 6 ${-w} -4Z`;
       const drops = along(hw * .78, 14, 6, Math.max(7, Math.round(hw / 3)), .95).map(([x, y]) => `<path d="M${f(x - 1.3)} ${f(y - .6)}Q${x} ${f(y - 1.6)} ${f(x + 1.3)} ${f(y - .6)}Q${f(x + 1.3)} ${f(y + 2.2)} ${x} ${f(y + 3)}Q${f(x - 1.3)} ${f(y + 2.2)} ${f(x - 1.3)} ${f(y - .6)}Z" fill="${GOLD}" ${OUT(.8)}/>`).join("");
@@ -70890,7 +71068,7 @@ function COMP_SET_ITEMS(K){
         <path d="M${f(-hw)} -4Q0 3 ${f(hw)} -4Q${f(hw + .6)} -.4 ${f(hw - 1.4)} 1.4Q${f(hw * .4)} 4.2 0 4.8Q${f(-hw * .4)} 4.2 ${f(-hw + 1.4)} 1.4Q${f(-hw - .6)} -.4 ${f(-hw)} -4Z" fill="#8E9BB3" ${OUT(1.8)}/><path d="M${f(-hw + 3)} -1.6Q0 3.2 ${f(hw - 3)} -1.6" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1" stroke-linecap="round"/>
         ${bolt(0, 5.4, .8, "#FFD35A")}`; }},
     // Seraph: a stole of white feathers fanned round the neck
-    {id: "set-featherstole", name: "Feather Stole", def: "#FFFFFF", icon: [-8, .85], art: hw => {
+    {id: "set-featherstole", name: "Feather Stole", reach: 4.4, def: "#FFFFFF", icon: [-8, .85], art: hw => {
       // soft rounded feathers hanging in two overlapping rows round the neck, a gold clasp in the middle
       const plume = (x, y, a, l, w, fill) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 0Q${-w} ${f(l * .35)} ${f(-w * .5)} ${f(l * .8)}Q0 ${f(l * 1.05)} ${f(w * .5)} ${f(l * .8)}Q${w} ${f(l * .35)} 0 0Z" ${fill} ${OUT(1.2)}/><path d="M0 1V${f(l * .7)}" stroke="#D6CCE6" stroke-width=".7" stroke-linecap="round"/></g>`;
       const back = along(hw, -2.4, 3.6, Math.max(6, Math.round(hw / 3.6)), .98), front = along(hw, -.6, 4.2, Math.max(5, Math.round(hw / 3.6)), .82);
@@ -71101,7 +71279,7 @@ COMP_SET_PARTS.push((K, T) => {
       const wing = `<path d="M1 -.6Q5 -7.4 12.2 -5.8Q14.8 -.8 8.6 2.2Q4.4 2.8 1 1Z" ${WF} ${OUT(1.6)}/><path d="M1 1.4Q7.2 2.4 9.4 6.6Q8.4 10.2 4.4 9.4Q1.4 7.2 1 2.4Z" ${WF} ${OUT(1.5)}/><path d="M3.4 -1.4Q6.6 -5 10.8 -4.6" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1" stroke-linecap="round"/><circle cx="9.2" cy="-1.8" r="1.7" fill="#FFE07A" ${OUT(.7)}/><circle cx="5.4" cy="6.2" r="1.1" fill="#fff" opacity=".85"/><path d="M2.4 .6Q6 .4 9.4 -1" fill="none" stroke="${INK}" stroke-opacity=".2" stroke-width=".8"/>`;
       return `${line2(arcP(hw, -2.6, 3.4, .88), 1.3, "#6DBE5A")}<g transform="translate(0 2)">${wing}<g transform="scale(-1 1)">${wing}</g><ellipse cx="0" cy="1.4" rx="1.7" ry="4.6" fill="#3A3450" ${OUT(1.1)}/><path d="M-.6 -2.8Q-1.2 -4.4 -2.6 -5M.6 -2.8Q1.2 -4.4 2.6 -5" fill="none" stroke="${INK}" stroke-width=".8" stroke-linecap="round"/><circle cx="-.5" cy="-.6" r=".5" fill="#fff" opacity=".7"/></g>`; }},
     // Summer: an inflatable swim ring in stripes, worn round the neck
-    {id: "set-swimring", name: "Swim Ring", def: "#FF5A5F", icon: [-8, .85], art: hw => {
+    {id: "set-swimring", name: "Swim Ring", reach: 4.4, def: "#FF5A5F", icon: [-8, .85], art: hw => {
       const w = hw + 2, d = bandD(f(w), -5.4, 3.2, 4.8, 3.6);
       let st = ""; for (let i = 0; i < 8; i += 2) { const a = Math.sin(-Math.PI / 2 + i * Math.PI / 8) * (w + 3), b = Math.sin(-Math.PI / 2 + (i + 1) * Math.PI / 8) * (w + 3); st += `<path d="M${f(a)} -10H${f(b)}V12H${f(a)}Z" ${WF}/>`; }
       return `<clipPath id="cpsSeaRing"><path d="${d}"/></clipPath><path d="${d}" fill="#FFFDF8"/><g clip-path="url(#cpsSeaRing)">${st}<path d="${arcP(w, 3.6, 3.6, 1.1)}" fill="none" stroke="${INK}" stroke-opacity=".14" stroke-width="3"/></g><path d="${d}" fill="none" ${OUT(2.4)}/>
@@ -71116,7 +71294,7 @@ COMP_SET_PARTS.push((K, T) => {
       return `${fringe(k + 4.4, 16.6, k + 10.6, 14.6)}${fill("cpsSeaKn2", T2)}${fringe(k - 6.2, 17.4, k + 1, 18.4)}${fill("cpsSeaKn1", T1)}${fill("cpsSeaKnB", B)}<path d="M${f(-hw + 3)} -1.6Q0 3.4 ${f(hw - 3)} -1.6" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.2" stroke-linecap="round"/>
         <ellipse cx="${f(k + 1.4)}" cy="5" rx="3.4" ry="3" ${WF} ${OUT(1.8)}/><path d="M${f(k - .4)} 3.6Q${f(k + 1.4)} 5.4 ${f(k + 3.2)} 3.8" fill="none" stroke="#7A4A12" stroke-opacity=".35" stroke-width=".8"/>`; }},
     // Arctic: the quilted collar of an expedition parka, a fur ruff along the top and a zip
-    {id: "set-parkacollar", name: "Parka Collar", def: "#E5583A", icon: [-8, .85],
+    {id: "set-parkacollar", name: "Parka Collar", reach: 3.5, def: "#E5583A", icon: [-8, .85],
       // on the rice ball the mouth sits right at the neck, so the fur ruff drops a little to keep clear of it
       lift: {"japan-musu": 2}, art: hw => {
       const w = hw + .8, d = bandD(f(w), -4.2, 3.2, 4.8, 3.6), fur = "#F3F5FA";
@@ -71608,7 +71786,7 @@ COMP_SET_PARTS.push((K, T) => {
           let coil = `M${f(+a + 1)} 7.4`; for (let i = 1; i <= 7; i++) coil += `q${i % 2 ? 1.6 : -1.6} .8 0 1.6`;
           return `${line2(`M${f(-a + 2.4)} -3.4Q${f(-hw * .9)} -3.8 ${f(-hw - .4)} -3.6`, 1.9, SILVER)}${line2(`M${f(+a - 2.4)} -3.4Q${f(hw * .9)} -3.8 ${f(+hw + .4)} -3.6`, 1.9, SILVER)}${cup(-1)}${cup(1)}${line2(coil, .6, "#2B2233")}<rect x="${f(+a)}" y="18.6" width="2" height="2.8" rx=".5" fill="${SILVER}" ${OUT(.7)}/>`; }},
       // Music: a ruff of folded sheet music, the staves running round it, a wine-red bow at the throat
-      {id: "set-sheetruff", name: "Sheet Music Ruff", def: "#FFF8E7", icon: [-8, .85], art: hw => {
+      {id: "set-sheetruff", name: "Sheet Music Ruff", reach: 4.9, def: "#FFF8E7", icon: [-8, .85], art: hw => {
         const n = Math.max(8, Math.round(hw / 2.4)) * 2, top = along(hw, -2.8, 3.4, n + 1, 1), bot = top.map(([x, y]) => [f(x * 1.14), f(+y + 7.6)]);
         const lerp = (a, b, t) => [a[0] * (1 - t) + b[0] * t, a[1] * (1 - t) + b[1] * t];
         let s = ""; for (let k = 0; k < n; k++) { const tl = top[k].map(Number), tr = top[k + 1].map(Number), bl = bot[k].map(Number), br = bot[k + 1].map(Number);
@@ -71897,7 +72075,7 @@ COMP_SET_PARTS.push((K, T) => {
       const ribs = [...Array(Math.round(hw / 1.6))].map((_, i, a) => { const x = -hw + 1 + (2 * hw - 2) * i / (a.length - 1); return `<path d="M${f(x)} ${f(+ny(hw, y0, dp, x) + .4)}v1.2M${f(x)} ${f(+ny(hw, y1, 3.4, x) - 1.4)}v1.2" stroke="${INK}" stroke-opacity=".25" stroke-width=".8" stroke-linecap="round"/>`; }).join("");
       return `${band(hw, y0, dp, y1, 3.4, WF, 2.4)}${ribs}${cx.map(x => `<path d="M${f(x - 2.6)} ${f(+ny(hw, y0, dp, x) + 1.6)}V${f(+ny(hw, y1, 3.4, x) - 1.6)}M${f(x + 2.6)} ${f(+ny(hw, y0, dp, x) + 1.6)}V${f(+ny(hw, y1, 3.4, x) - 1.6)}" stroke="${INK}" stroke-opacity=".25" stroke-width=".9"/>${cable(x)}`).join("")}`; }},
     // Christmas: a garland of holly leaves and berries, a red bow and a jingle bell in front
-    {id: "set-hollycollar", name: "Holly Garland", def: "#2F8F4E", anim: true, icon: [-8, .85], art: hw => {
+    {id: "set-hollycollar", name: "Holly Garland", reach: 3.3, def: "#2F8F4E", anim: true, icon: [-8, .85], art: hw => {
       const L = "M-5 0L-4 -1.4L-2.8 -.9L-1.7 -2.2L-.4 -1.4L.9 -2.3L2 -1.2L3.4 -1.8L5 0L3.4 1.8L2 1.2L.9 2.3L-.4 1.4L-1.7 2.2L-2.8 .9L-4 1.4Z";
       const n = Math.max(6, Math.round(hw / 2.8)), pts = along(hw, -2.8, 3.4, n, .95);
       return `${pts.map(([x, y], i) => `<g transform="translate(${x} ${y}) rotate(${f(+tilt(hw, 3.4, +x) + (i % 2 ? 28 : -28))}) scale(.9)"><path d="${L}" ${WF} ${OUT(1.2)}/><path d="M-4 0H4" stroke="#fff" stroke-opacity=".4" stroke-width=".6"/></g>`).join("")}
@@ -72415,7 +72593,7 @@ COMP_SET_PARTS.push((K, T) => {
         <path d="${rr(-6.6, 8.8, 13.2, 5.4, 1.4)}" ${WF} ${OUT(1.5)}/><path d="${rr(-6.6, 8.8, 13.2, 5.4, 1.4)}" fill="#fff" opacity=".15"/><path d="M-5.2 10.2H5.2" stroke="#fff" stroke-opacity=".5" stroke-width=".6" stroke-dasharray="1 1"/><path d="M0 8.8V14.2" stroke="${INK}" stroke-opacity=".3" stroke-width=".8"/>
         ${[-6.4, 6.4].map(x => `<circle cx="${x}" cy="5" r="1.1" fill="${SILVER}" ${OUT(.7)}/>`).join("")}`; }},
     // Aquarium: a sea anemone worn as a ruff, plump tentacles with pale tips, and a clownfish nestled in it
-    {id: "set-anemoneruff", name: "Anemone Ruff", def: "#C77DFF", anim: true, icon: [-8, .85], art: hw => {
+    {id: "set-anemoneruff", name: "Anemone Ruff", reach: 3.5, def: "#C77DFF", anim: true, icon: [-8, .85], art: hw => {
       const n = Math.max(9, Math.round(hw / 2)), pts = along(hw, -.8, 3.6, n, .97), dy = (x, k) => { const sl = -2 * 3.6 * x / (hw * hw), m = Math.hypot(1, sl); return [f(-sl / m * k), f(1 / m * k)]; };
       const ten = ([x, y], i, L) => { const [nx, ny2] = dy(+x, L), tx = f(+x + +nx * 1 + (i % 2 ? .8 : -.8)), ty = f(+y + +ny2); return `<path d="M${x} ${y}Q${f(+x + +nx * .5 + (i % 2 ? -1 : 1))} ${f(+y + +ny2 * .5)} ${tx} ${ty}" fill="none" stroke="${INK}" stroke-width="4.4" stroke-linecap="round"/><path d="M${x} ${y}Q${f(+x + +nx * .5 + (i % 2 ? -1 : 1))} ${f(+y + +ny2 * .5)} ${tx} ${ty}" fill="none" ${WS("#C77DFF")} stroke-width="2.4" stroke-linecap="round"/><circle cx="${tx}" cy="${ty}" r="1.4" fill="#FFD6F0" stroke="${INK}" stroke-width=".5"/>`; };
       const fx = f(-Math.min(hw * .36, 8)), fy = f(ny(hw, -.8, 3.6, fx) + 4.4);
@@ -72741,6 +72919,77 @@ COMP_SET_PARTS.push((K, T) => {
   ];
   return {head, face, neck, chest};
 });
+/* ===== module: 98-companion-neckfit.js ===== */
+/* Made by tools/companion-neck-fit.js --write (don't edit by hand): each companion's width where neckwear wraps, measured from its
+   drawing (the body's outline, without arms, wings or tail, where a scarf's rounded ends stand out most). 98-companion.js wraps the
+   scarf, the cape's collar and every other neck item to it, so they end at the outline instead of standing out past it.
+   A companion not listed wraps to anchors.neck's 5th number (it's measured no narrower than that) */
+var COMP_NECK_FIT = {
+  "alpine-edelweiss":45,"alpine-goat":33,"alpine-peak":79,"aquarium-curly":20.5,"aquarium-glide":38.5,"aquarium-puff":49.5,
+  "arcade-skate":56.5,"arcade-sun":49.5,"arcade-tape":80.5,"arctic-bear":42.5,"arctic-narwhal":55.5,"arctic-seal":63,
+  "atlantis-hippocampus":51.5,"atlantis-kraken":51.5,"atlantis-turtle":51.5,"autumn-acorn":33.5,"autumn-fawn":29.5,"autumn-leaf":64,
+  "baking-cupcake":43.5,"baking-macaron":62.5,"baking-piglet":33.5,"balloons-balloon":60,"balloons-hamster":38.5,
+  "bamboo-firefly":29.5,"bamboo-panda":39.5,"bamboo-stalk":40.5,"biology-amoeba":67.5,"biology-dna":49.5,"biology-tardigrade":66,
+  "birthday-cake":68.5,"birthday-popper":34.5,"bokeh-jar":50.5,"bokeh-orb":37.5,"brazil-cocada":66,"brazil-mico":40,
+  "brazil-tuca":40.5,"business-bull":31,"business-case":78.5,"business-piggy":26,"cafe-bean":44.5,"campfire-lumen":48.5,
+  "campfire-moosey":35,"campfire-smory":66.5,"canada-bucky":51,"canada-mapleton":44.5,"canada-mooska":58.5,"candy-gummy":33.5,
+  "candy-mallow":65,"candy-wrap":42.5,"cats-box":59,"cats-kitten":43.5,"cats-toebean":56,"chem-beaker":58.5,"chem-flask":72,
+  "chem-molecule":39,"cityofgold-frog":51.5,"cityofgold-jaguar":51.5,"cityofgold-macaw":51.5,"civics-ballot":68.5,"civics-gavel":81,
+  "civics-scales":38.5,"comms-megaphone":62.5,"comms-mic":36.5,"comms-radio":82.5,"compsci-duck":39.5,"compsci-floppy":63.5,
+  "compsci-robot":27,"concert-metronome":70.5,"concert-piano":83.5,"concert-violin":52.5,"culinary-basil":51,"culinary-toque":35.5,
+  "culinary-twirly":42.5,"diadelosmuertos-cempa":60,"diadelosmuertos-dulce":37.5,"diadelosmuertos-xolo":42,"diwali-diya":42.5,
+  "diwali-kandil":44.5,"diwali-peacock":56.5,"dragonpeak-hatchling":51.5,"dragonpeak-redpanda":51.5,"dragonpeak-snowleopard":51.5,
+  "dunes-camel":23,"dunes-fennec":30,"dunes-wisp":36,"easter-carrot":46,"easter-chick":63.5,"easter-egg":61,"education-apple":65.5,
+  "education-bus":76.5,"egypt-kheper":66,"egypt-miu":43,"engineering-arm":14.5,"engineering-beaver":39.5,"film-clappy":30.5,
+  "film-poppy":57,"film-spotty":19.5,"forest-hedgehog":46.5,"forest-pinecone":57,"forest-squirrel":28.5,"france-bijou":40.5,
+  "france-mac":64,"galaxy-alien":33,"galaxy-moonrock":73.5,"gaming-potion":35,"gaming-slime":72.5,"gardening-ladybug":22.5,
+  "gardening-pot":50.5,"geology-geode":76.5,"geology-sprite":42.5,"graduation-diploma":46.5,"graduation-laurel":33,
+  "greece-elia":50.5,"greece-glafka":48,"greece-kiki":42,"greenhouse-misty":54.5,"greenhouse-prickles":48.5,"halloween-ghost":64.5,
+  "halloween-pumpkin":68,"hanukkah-candle":40.5,"hanukkah-donut":31,"hanukkah-dreidel":50.5,"holi-puffy":57.5,"holi-rang":48.5,
+  "holi-spritz":54.5,"italy-brio":62.5,"italy-gela":39,"italy-limo":57,"japan-daru":77.5,"japan-kuri":51.5,"jelly-jellyfish":42.5,
+  "jelly-seaslug":81,"july4-eaglet":49.5,"july4-rocket":40.5,"july4-star":52,"justice-beagle":34,"justice-lens":48.5,
+  "justice-print":56.5,"knitting-alpaca":31,"knitting-mitten":34,"knitting-yarn":48.5,"koi-frog":50.5,"koi-koi":34.5,
+  "koi-lotus":31.5,"lavenderfields-moth":30,"lavenderfields-sachet":57.5,"lemonade-bird":30.5,"lemonade-glass":55.5,
+  "lemonade-lemon":56.5,"lunarnewyear-dragon":23.5,"lunarnewyear-lantern":53,"marinebio-kelpie":46,"marinebio-subby":72,
+  "math-cube":78.5,"math-nautilus":28,"math-pi":48.5,"mexico-concha":36.5,"mexico-pico":36.5,"mexico-tito":43.5,
+  "midautumn-bing":62.5,"midautumn-osma":63,"midautumn-tuzi":45,"mint-axolotl":39,"mint-nib":52,"mint-scoop":55,"morocco-fenn":43.5,
+  "morocco-limoun":57.5,"mushrooms-fiddle":20.5,"mushrooms-toadie":47.5,"music-bird":62.5,"music-drum":63.5,"music-note":29.5,
+  "neon-boba":47,"neon-glider":31,"neon-vendi":56.5,"newyear-clock":49.5,"newyear-disco":44,"newyear-hat":65.5,
+  "nighttrain-choo":74.5,"nighttrain-satchel":82.5,"nighttrain-stub":46.5,"nursing-bandage":58.5,"nursing-heart":52.5,
+  "nursing-teddy":32,"observatory-atom":31.5,"observatory-comet":33.5,"observatory-scope":40.5,"ocean-lighthouse":52,
+  "ocean-octopus":36,"ocean-otter":39.5,"onsen-kapi":58.5,"onsen-momo":37,"onsen-yuzu":47.5,"painting-chameleon":34.5,
+  "painting-palette":43.5,"painting-tube":46,"photography-camera":82.5,"photography-film":48.5,"photography-raccoon":41,
+  "plain-owl":66.5,"plain-packy":66.5,"plain-sum":56.5,"pottery-glaze":58.5,"pottery-lumpy":76,"pottery-steepy":53.5,
+  "pride-flamingo":12.5,"pride-prism":66,"pride-ribbon":35,"psych-brain":50.5,"psych-bubble":53,"psych-sheep":22,"rain-cloud":65.5,
+  "rain-duck":43,"rain-snail":78,"rainforest-dart":68.5,"rainforest-tiko":26.5,"ramadan-hilal":28.5,"ramadan-kahki":59,
+  "ramadan-nuri":44.5,"ramen-naru":71.5,"ramen-nori":51.5,"ramen-yolky":66.5,"reading-book":68.5,"reading-quill":39,
+  "reading-worm":23.5,"rooftops-moon":30,"rooftops-tower":61,"ruins-knight":32,"ruins-scroll":50.5,"sakura-dango":34.5,
+  "sakura-shiba":41,"savanna-sentry":28,"savanna-stretch":16,"sketchcity-compass":23.5,"sketchcity-crane":50.5,
+  "sketchcity-house":50.5,"spring-butterfly":33.5,"spring-mole":51,"spring-tulip":38,"stpatricks-leprechaun":32.5,
+  "stpatricks-pot":52.5,"stpatricks-shamrock":29,"summer-ball":53,"summer-melon":69.5,"summer-scoop":48.5,"sunflowers-bale":78.5,
+  "sunflowers-chirpy":35,"sunflowers-sole":30,"sunset-crab":49.5,"sunset-gull":41,"sunset-starfish":39,"thailand-chang":48.5,
+  "thailand-mamuang":77,"thailand-tukky":77,"thanksgiving-corn":45.5,"thanksgiving-pie":72.5,"thanksgiving-turkey":54,
+  "tidepool-annie":46.5,"tidepool-pippin":43,"tidepool-spike":48,"track-watch":57,"valentines-heart":48,"valentines-lovebird":62,
+  "valley-earth":39.5,"valley-moss":55.5,"valley-turbine":24,"venice-gondi":81.5,"venice-masca":32.5,"venice-pippo":33,
+  "volcano-ember":55,"volcano-iggy":41,"volcano-pumi":59,"winter-bunny":40.5,"winter-penguin":51,"winter-sprite":30,
+  "writing-pen":42.5,"writing-raven":65,"writing-typewriter":74,"xmas-bulb":50.5,"xmas-gift":60.5,"xmas-reindeer":34.5
+};
+/* The companions whose arms start level with their neckwear: they wear it over their arms (the rest, under) */
+var COMP_NECK_OVER = {
+  "alpine-goat":1,"arctic-bear":1,"atlantis-hippocampus":1,"atlantis-kraken":1,"atlantis-turtle":1,"baking-macaron":1,
+  "balloons-dog":1,"balloons-hamster":1,"bamboo-panda":1,"biology-tardigrade":1,"bokeh-dandelion":1,"brazil-mico":1,"brazil-tuca":1,
+  "business-bull":1,"cafe-croissant":1,"cafe-latte":1,"canada-bucky":1,"candy-gummy":1,"cityofgold-frog":1,"cityofgold-jaguar":1,
+  "cityofgold-macaw":1,"comms-megaphone":1,"comms-mic":1,"compsci-duck":1,"compsci-robot":1,"diadelosmuertos-dulce":1,"diner-buns":1,
+  "diwali-peacock":1,"dragonpeak-hatchling":1,"dragonpeak-redpanda":1,"dragonpeak-snowleopard":1,"dunes-fennec":1,"easter-carrot":1,
+  "easter-chick":1,"egypt-miu":1,"engineering-beaver":1,"forest-hedgehog":1,"france-coco":1,"france-mac":1,"galaxy-alien":1,
+  "graduation-cap":1,"greece-glafka":1,"greece-kiki":1,"hanukkah-candle":1,"italy-limo":1,"japan-kuri":1,"japan-musu":1,
+  "jelly-clam":1,"jelly-jellyfish":1,"july4-eaglet":1,"justice-beagle":1,"koi-frog":1,"koi-lotus":1,"mexico-tito":1,
+  "midautumn-tuzi":1,"morocco-fenn":1,"neon-vendi":1,"nighttrain-stub":1,"ocean-otter":1,"onsen-kapi":1,"onsen-momo":1,
+  "painting-palette":1,"photography-camera":1,"photography-raccoon":1,"plain-rubi":1,"plain-sum":1,"pottery-lumpy":1,"rain-duck":1,
+  "rainforest-dart":1,"rainforest-mosey":1,"reading-worm":1,"rooftops-pigeon":1,"ruins-hourglass":1,"ruins-knight":1,
+  "savanna-sentry":1,"sketchcity-compass":1,"spring-mole":1,"stpatricks-leprechaun":1,"summer-scoop":1,"venice-masca":1,
+  "winter-penguin":1
+};
 /* ===== module: 98-companion.js ===== */
 /* Studyboard 1.11.0 */
 (() => {
@@ -72870,6 +73119,11 @@ COMP_SET_PARTS.push((K, T) => {
   // like the Galaxy Scarf's band): hidden by an attribute, so stills drawn as pictures leave it out too
   const PAT_ONLY = ' data-patonly="1" display="none"';
   // The scarf, the cape and its collar are drawn to a half-width hw, so they wrap the whole body (anchors.neck's 5th number: the body's width there)
+  // how far a neck item's sides reach past its half-width hw: the scarf's rounded ends, outline and all (an item that reaches
+  // further sets reach: a fluffy boa, a stole)
+  const NECK_REACH = 3;
+  // and how far past the body's outline those sides go, so a piece reads as going round the body, not stopping at its edges
+  const NECK_WRAP = 1.5;
   const scarfArt = hw => { const k = f1(hw * 0.45 - 9.5), e = f1(hw + 4), h = f1(hw - 2);
     return `<path d="M${-hw} -5Q0 2 ${hw} -5Q${e} 0 ${hw} 5.5Q0 12 ${-hw} 5.5Q${-e} 0 ${-hw} -5Z" ${WEAR} ${OUT(2.4)}/><path d="M${-h} -1.5Q0 5 ${h} -1.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/><g${k ? ` transform="translate(${k} 0)"` : ""}><path d="M6 4L9 21L18 19.5L13 3Z" ${WEAR} ${OUT(2.4)}/><path d="M10.5 14.5L16 13.6" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/><path d="M10 21.4l-.4 2.6M13.4 20.8l-.2 2.6M16.6 20.2l.2 2.6" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/><circle cx="9.5" cy="4" r="4.4" ${WEAR} ${OUT(2.4)}/></g>`; };
   // the cape flares to at least bw (half-width), so it shows past a wide body (anchors.neck's 6th number: the body's widest point under the neck; a 7th sets the collar's width)
@@ -72984,8 +73238,18 @@ COMP_SET_PARTS.push((K, T) => {
     };
     const worn = wornList(o.wear), tints = o.tint || tintsNow();
     const na = pt(A.neck) ? A.neck : [60, c.neck[1], 1], ns = num(na[2]) ? na[2] : 1, capeA = [na[0], na[1], f1(ns * 0.95)];
-    // the body's width at the neck: the scarf's rounded ends and the collar reach just past its outline (under a separate head the collar hugs the narrower neck); the bow tie stays well inside it
-    const wrapW = num(na[4]) ? na[4] : 0, drapeW = num(na[5]) ? na[5] : 0, hwAt = s => wrapW ? f1(Math.max(12, (wrapW / 2 + 1) / s - 2)) : 0, collarAt = s => num(na[6]) ? f1(na[6] / 2 / s) : wrapW ? f1(Math.max(12, (wrapW / 2 + (partSvg(P.head) ? -3.5 : 0.4)) / s)) : 0;
+    // the body's width at the neck (anchors.neck's 5th number): the bow tie stays well inside it
+    const wrapW = num(na[4]) ? na[4] : 0;
+    // fitW: the width neckwear wraps to, the body's own outline there as measured from the drawing (98-companion-neckfit.js), else
+    // that 5th number. A neck item's sides reach NECK_REACH past its half-width hw (a scarf's rounded ends and their outline), so hw
+    // is set for them to end at the body's outline and not stand out past it; an item that reaches further says so (reach)
+    // over the arms: a companion whose arms start level with its neckwear (their upper part where it sits) wears it over them, one
+    // whose arms only meet it lower down, under (scarfOverArms says so by hand; 98-companion-neckfit.js from the drawing)
+    const overArms = !!(c.scarfOverArms || typeof COMP_NECK_OVER === "object" && COMP_NECK_OVER && COMP_NECK_OVER[c.id]);
+    const fitW = typeof COMP_NECK_FIT === "object" && COMP_NECK_FIT && num(COMP_NECK_FIT[c.id]) && wrapW ? Math.min(wrapW, COMP_NECK_FIT[c.id]) : wrapW;
+    const drapeW = num(na[5]) ? na[5] : 0, hwAt = (s, reach) => fitW ? f1(Math.max(12, fitW / 2 / s - (num(reach) ? reach : NECK_REACH) + NECK_WRAP)) : 0;
+    // the cape's collar (its edge reaches 1 past hw): to the outline too (a 7th number sets it outright)
+    const collarAt = s => num(na[6]) ? f1(na[6] / 2 / s) : fitW ? f1(Math.max(12, fitW / 2 / s - 1)) : 0;
     // anchors.bow (optional): where the bow tie goes when something hangs over the neck (a toucan's beak)
     const bowA = pt(A.bow) ? A.bow : wrapW ? [na[0], na[1], f1(Math.max(0.5, Math.min(ns, wrapW * 0.6 / 41))), na[3] || 0] : na;
     const chestA = pt(A.chest) ? [A.chest[0], A.chest[1], f1((num(A.chest[2]) ? A.chest[2] : 1) * 1.3)] : A.chest;
@@ -73029,7 +73293,7 @@ COMP_SET_PARTS.push((K, T) => {
     const pinItem = MORE.find(a => a.slot === "chest" && a.at !== "mid" && worn.includes(a.id));
     const clearFor = a => { if (!pinItem || !pt(pinA)) return null; const b = Array.isArray(pinItem.box) ? pinItem.box : [-8, -8, 8, 8], k = (num(pinA[2]) ? pinA[2] : 1) / ns, dy = a.lift && num(a.lift[c.id]) ? a.lift[c.id] : 0;
       const X = (pinA[0] - na[0]) / ns, Y = (pinA[1] - na[1]) / ns - dy; return {x1: X + b[0] * k, y1: Y + b[1] * k, x2: X + b[2] * k, y2: Y + b[3] * k}; };
-    const neckArt = (a, part) => lifted(a, a[part](wrapW ? hwAt(ns) : 21, clearFor(a)));
+    const neckArt = (a, part) => lifted(a, a[part](wrapW ? hwAt(ns, a.reach) : 21, clearFor(a)));
     const neckBack = MORE.filter(a => a.slot === "neck" && a.back && worn.includes(a.id)).map(a => acc(a.id, A.neck, neckArt(a, "back"))).join("");
     // a neck item's front (over(hw)): drawn after the chest items, so a pinned badge never covers it (the stethoscope's chest piece)
     const neckOver = MORE.filter(a => a.slot === "neck" && a.over && worn.includes(a.id)).map(a => acc(a.id, A.neck, neckArt(a, "over"))).join("");
@@ -73048,7 +73312,7 @@ COMP_SET_PARTS.push((K, T) => {
     const face = `${g("face")}${cheeks}${eyesSvg(c.eyes)}${mouthSvg(c)}${worn.includes("glasses") ? glassesSvg(c.eyes, tintOf("glasses")) : ""}${MORE.filter(a => a.slot === "face" && worn.includes(a.id)).map(a => `<g class="cp-acc cp-acc-${a.id}${a.anim ? " cp-legend" : ""}" style="--cp-wear:${tintOf(a.id) || ACC_DEF[a.id] || colOf(a.id)}">${a.art(faceFit(c.eyes, c))}</g>`).join("")}${vipOn.filter(a => a.face).map(a => acc(a.id, [0, 0, 1], a.face(vipG))).join("")}`;
     const svg = `<svg class="cp-svg" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="${o.eyes || "open"}" data-m="${o.mouth || "neutral"}" data-prop="${o.prop || ""}">
       <g class="cp-rig">${capeBack}${vipBack}${neckBack}${g("back")}${g("tail")}${g("wingL")}${g("wingR")}${hasHead ? "" : g("earL") + g("earR")}${g("feet")}
-        <g class="cp-bodyg">${g("body")}${c.wearOnHead || c.scarfOverArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${c.scarfOverArms && !c.wearOnHead ? bodyWear : ""}</g>
+        <g class="cp-bodyg">${g("body")}${c.wearOnHead || overArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${overArms && !c.wearOnHead ? bodyWear : ""}</g>
         <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => { if (a.fit) return acc(a.id, [0, 0, 1], a.fit(vipG)); const T = a.lift && num(a.lift[c.id]) && pt(A.top) ? [A.top[0], A.top[1] + a.lift[c.id]].concat(A.top.slice(2)) : A.top; return acc(a.id, T, a.aroundEyes ? a.art(hatEyes(T)) : ""); }).join("")}
           <g class="cp-zs"><text x="${f1((c.eyes.rx || 72) + 14)}" y="${f1((c.eyes.y || 60) - 12)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="11" fill="#8C87A8" stroke="#fff" stroke-width="3" paint-order="stroke">z</text><text x="${f1((c.eyes.rx || 72) + 22)}" y="${f1((c.eyes.y || 60) - 22)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="8" fill="#8C87A8" stroke="#fff" stroke-width="2.5" paint-order="stroke">z</text></g>
         </g>
@@ -106934,7 +107198,10 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const COLORS = [["yellow", "Yellow", "#FFD84D"], ["green", "Green", "#7DDB8A"], ["blue", "Blue", "#7CC4FF"], ["pink", "Pink", "#FF9EC4"]];
   const colorHex = c => (COLORS.find(x => x[0] === c) || COLORS[0])[2];
   // underlines and strike-throughs have their own colours; sticky notes are yellow
-  const MARKS = {u: ["Underline", "#2457C5"], s: ["Strike-Through", "#C0262D"], n: ["Comment", "#E8B92E"]};
+  const MARKS = {u: ["Underline", "#2457C5"], s: ["Strike-Through", "#C0262D"], n: ["Comment", "#E8B92E"], b: ["Text", "#5B6472"], p: ["Picture", "#5B6472"]};
+  // Text typed on a page (m "b"): where its top left corner is and how wide it is, as parts of the page; its words are in cm
+  const BOX_COLS = [["k", "Black", "#111111"], ["b", "Blue", "#1F3A93"], ["r", "Red", "#C0262D"], ["g", "Green", "#1D7A3A"]];
+  const boxHex = h => /^#[0-9a-f]{6}$/i.test(h.c || "") ? h.c : (BOX_COLS.find(x => x[0] === h.c) || BOX_COLS[0])[2];
   const markHex = h => h.m && MARKS[h.m] ? MARKS[h.m][1] : colorHex(h.c);
   const NOTE_ICO = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4" fill="#FFD84D" stroke="#9A7A10" stroke-width="1.4"/><path d="M7 9h10M7 13h10M7 17h6" stroke="#7A5F00" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const MAX_HL = 400;
@@ -107030,7 +107297,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
         <span class="pdr-nav"><button type="button" class="icon-btn" data-act="pdr-go" data-id="-1" aria-label="Previous page">${ico('<path d="M15 6l-6 6 6 6"/>')}</button>
           <label class="pdr-pg"><span class="sr">Page</span><input type="text" inputmode="numeric" id="pdrPg" value="${R.cur}" aria-label="Page"></label><span class="mini" id="pdrOf">of …</span>
           <button type="button" class="icon-btn" data-act="pdr-go" data-id="1" aria-label="Next page">${ico('<path d="M9 6l6 6-6 6"/>')}</button></span>
-        <span class="pdr-zoom" role="group" aria-label="Zoom"><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="-1" aria-label="Zoom out" title="Zoom Out (-)">${ico('<path d="M5 12h14"/>')}</button><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="1" aria-label="Zoom in" title="Zoom In (+)">${ico('<path d="M12 5v14M5 12h14"/>')}</button><button type="button" class="btn small pdr-fit" data-act="pdr-fit" id="pdrFit" aria-pressed="${R.fitMode === "page"}" title="Fit the whole page on screen">Fit<span class="pdr-fit-p"> Page</span></button></span>
+        <span class="pdr-zoom" role="group" aria-label="Zoom"><button type="button" class="icon-btn" data-act="pdr-zoom" data-id="-1" aria-label="Zoom out" title="Zoom Out (-)">${ico(deck ? '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6"/>' : '<path d="M5 12h14"/>')}</button>${deck ? `<button type="button" class="btn small pdr-zpct" data-act="pdr-zoom" data-id="0" id="pdrZp" aria-label="Zoom: 100%. Show the whole slide" title="Show the whole slide">100%</button>` : ""}<button type="button" class="icon-btn" data-act="pdr-zoom" data-id="1" aria-label="Zoom in" title="Zoom In (+)">${ico(deck ? '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M7.5 10.5h6M10.5 7.5v6"/>' : '<path d="M12 5v14M5 12h14"/>')}</button><button type="button" class="btn small pdr-fit" data-act="pdr-fit" id="pdrFit" aria-pressed="${R.fitMode === "page"}" title="Fit the whole page on screen">Fit<span class="pdr-fit-p"> Page</span></button></span>
         <span class="spacer"></span>
         ${deck ? `<span class="pdr-bar-deckv">${deckViewBtns()}</span>` : ""}${PDE ? `<span class="pdr-modes" role="group" aria-label="Mode"><button type="button" class="pdr-mode" data-act="pdr-mode" data-id="read" aria-pressed="true">${ico('<path d="M3 5.5C5 4.5 8 4.5 12 6.5c4-2 7-2 9-1v13c-2-1-5-1-9 1-4-2-7-2-9-1z"/><path d="M12 6.5v13"/>')}Read</button>${!free || edit ? PDE.readerBtn(lite, freeNote) : ""}</span>` : ""}
         <span class="spacer"></span>
@@ -107179,21 +107446,28 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   // Edit Text and the rest). Each tool turns the others off: the pen (SBINK), text selection (highlight), comments, or Edit PDF's
   // Add Text, Shapes, Equation and Picture (SBPDE, kept on the file and drawn again on reopen). Their options show in the row under it
   const ANNO = [
-    ["sel", "Highlight Text|Highlight", '<path d="M4 20h16"/><path d="M14.5 4.5l5 5L10 19H5v-5z"/>', "Select words on the slide to highlight them"],
+    ["sel", "Highlight", '<path d="M4 20h16"/><path d="M14.5 4.5l5 5L10 19H5v-5z"/>', "Highlight words, or draw a highlight anywhere"],
     ["pen", "Pen", '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>', "Write or draw on the slide"],
     ["hl", "Highlighter|Marker", '<path d="M9 15l-4 4h6l2-2"/><path d="M9 15l8-8 3 3-8 8z"/>', "Draw a highlight anywhere"],
     ["erase", "Eraser", '<path d="M8 20h12"/><path d="M4 15l9-9 6 6-7 7H8z"/>', "Rub out pen and highlighter strokes"],
-    ["cm", "Comment", '<path d="M5 5h14v10H10l-5 4z"/>', "Put a comment anywhere on the slide"],
+    ["tx", "Text", '<path d="M5 6h14M12 6v13"/>', "Type anywhere on the slide"],
+    ["ph", "Picture|Photo", '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>', "Add a photo, like the whiteboard. It sits on top of the slide: nothing under it is removed"],
     ["add", "Text", '<path d="M5 6h14M12 6v13"/>', "Type anywhere on the slide"],
     ["mark", "Shapes", '<path d="M4 12l4 4 8-9"/><rect x="14" y="13" width="7" height="7" rx="1"/>', "Ticks, crosses, boxes and arrows"],
     ["eq", "Equation|Math", '<path d="M18 5H7l5 7-5 7h11"/>', "Write maths: fractions, powers, roots, symbols"],
     ["pic", "Picture|Photo", '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>', "Add a photo, like the whiteboard"]
   ];
   const ANNO_INK = ["pen", "hl", "erase"], ANNO_PDE = ["add", "mark", "eq", "pic"];
+  const inkOk = () => !!window.SBINK && SBINK.available() && (!R.free || R.slides);
+  // Highlight is one tool with two ways to do it (the row above it): Select Text (sel) and Draw (hl, the pen's highlighter).
+  // Text: on a PDF it's Edit PDF's Add Text (add, written into the file on Download); on PowerPoint slides it's a text box kept
+  // with the highlights (tx)
   function annoList(){
     const f = R && state.files[R.fid], pdf = !!(f && !isOffice(f));
-    return ANNO.filter(([k]) => ANNO_INK.includes(k) ? !!window.SBINK && SBINK.available() && (!R.free || R.slides) : ANNO_PDE.includes(k) ? pdf && !!window.SBPDE && (!R.free || !!(SBPDE.freeEdit && SBPDE.freeEdit(R.fid))) : k === "cm" ? !R.free : true);
+    const pde = pdf && !!window.SBPDE && (!R.free || !!(SBPDE.freeEdit && SBPDE.freeEdit(R.fid)));
+    return ANNO.filter(([k]) => k === "hl" ? false : ANNO_INK.includes(k) ? inkOk() : ANNO_PDE.includes(k) ? pde : (k === "tx" || k === "ph") ? !pde : true);
   }
+  const hiModes = cur => inkOk() ? `<span class="pdr-seg" role="group" aria-label="How to highlight">${[["sel", "Select Text", "Select words on the slide to highlight them"], ["hl", "Draw", "Draw a highlight anywhere"]].map(([k, name, tip]) => `<button type="button" data-act="pdr-anno" data-id="${k}" aria-pressed="${cur === k}" title="${tip}">${name}</button>`).join("")}</span>` : "";
   // Previews and Full Screen: in the top bar, or at the end of the tool row on a phone held upright
   const deckViewBtns = () => { const noPrev = deckPref("noprev"); return `<span class="pdr-at-sp"></span><span class="pdr-deckv"><button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="prev" aria-pressed="${!noPrev}" aria-label="Slide previews" title="Show or hide the slide previews">${ico('<rect x="3" y="4" width="18" height="10" rx="1.5"/><path d="M4 19h3M10.5 19h3M17 19h3"/>')}<span>Previews</span></button>
       <button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="full" aria-pressed="false" aria-label="Full screen" title="Make the slide as big as the screen">${ico('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>')}<span>Full Screen</span></button></span>`; };
@@ -107205,21 +107479,27 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function annoCur(){
     if (window.SBPDE && SBPDE.active()) return R.annoT && ANNO_PDE.includes(R.annoT) ? R.annoT : "add";
     const ink = $("#inkModeBtn"); if (ink && ink.getAttribute("aria-pressed") === "true") return ANNO_INK.includes(R.annoT) ? R.annoT : "pen";
-    return R.noting ? "cm" : "sel";
+    return R.boxing ? "tx" : R.noting ? "cm" : "sel";
   }
   function annoSync(){
     if (!R || !R.deck) return;
     const cur = annoCur();
-    dlg.querySelectorAll('#pdrAnno [data-act="pdr-anno"]').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === cur)));
+    dlg.querySelectorAll('#pdrAnno [data-act="pdr-anno"]').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === cur || (b.dataset.id === "sel" && cur === "hl"))));
     const sub = $("#pdrAnnoSub"); if (!sub) return;
-    sub.innerHTML = cur === "sel" ? `<span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span><span class="mini">Select words on the slide to highlight, underline or comment on them.</span>`
+    sub.innerHTML = cur === "sel" ? `${hiModes(cur)}<span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span><span class="mini">Select words on the slide to highlight them. Tap a highlight to change it or comment on it.</span>`
+      : cur === "tx" ? `<span class="pdr-cols" role="group" aria-label="Text color">${BOX_COLS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-box-col" data-id="${k}" style="--h:${hex}" aria-label="${name}" title="${name}" aria-pressed="${(R.boxCol || "k") === k}"></button>`).join("")}<label class="pdr-anycol${/^#/.test(R.boxCol || "") ? " on" : ""}" title="Any color"><span class="sr">Any color</span><input type="color" id="pdrBoxAny" value="${esc(boxHex({c: R.boxCol || "k"}))}"></label></span><span class="mini">Tap the slide and type. Drag a text box to move it; clear its words to remove it.</span>`
       : cur === "cm" ? `<span class="mini">Tap the slide where the comment goes.</span>` : "";
     sub.hidden = !sub.innerHTML;
   }
   function annoGo(id, el){
     const ink = on => { const b = $("#inkModeBtn"), is = b && b.getAttribute("aria-pressed") === "true"; if (window.SBINK && is !== on) SBINK.mode(on); };
     const pdeOff = () => { if (window.SBPDE && SBPDE.active()) SBPDE.setOn(false); R.mode = "read"; const sh = dlg.querySelector(".pdr-sheet"); if (sh) sh.dataset.mode = "read"; };
-    hidePop();
+    hidePop(); boxDone();
+    if (id === "ph") { picPick(); return; }   // not a tool that stays on: it asks for the photo and puts it on this slide
+    // Highlight opens the way it was last used
+    if (id === "sel" && el && el.closest("#pdrAnno") && deckPref("hidraw") && inkOk()) id = "hl";
+    if (id === "sel" || id === "hl") deckPref("hidraw", id === "hl");
+    setBoxing(id === "tx");
     if (ANNO_INK.includes(id)) { pdeOff(); setNoting(false); R.annoT = id; ink(true); fire("act", "ink-tool", el, id); }
     else if (ANNO_PDE.includes(id)) {
       setNoting(false); ink(false);
@@ -107253,6 +107533,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function annoInit(){
     if (!R || !R.deck) return;
     annoPlace();
+    if (window.SBINK) SBINK.barLead = () => R && R.deck && annoCur() === "hl" ? hiModes("hl") : "";
     const my = R, mo = new MutationObserver(() => { if (R === my) annoSync(); else mo.disconnect(); });
     ["#inkModeBtn", "#pdeBtn"].forEach(q => { const b = $(q); if (b) mo.observe(b, {attributes: true, attributeFilter: ["aria-pressed"]}); });
     R.annoMo = mo; annoSync();
@@ -107400,7 +107681,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       pg.el.querySelectorAll(".pdr-tv-body span[data-i]").forEach(sp => {
         // (a line-break hyphen is kept in the words, so every letter still lines up with the page, but isn't shown)
         const it = items[Number(sp.dataset.i)], L = it.s.length, V = L - (it.hy ? 1 : 0), mark = new Array(L).fill(null);
-        hs.forEach(h => { if (h.m === "n") return; (h.r || []).forEach(r => {
+        hs.forEach(h => { if (h.m === "n" || h.m === "b" || h.m === "p") return; (h.r || []).forEach(r => {
           const ov = Math.min(r[1] + r[3], it.y + it.h) - Math.max(r[1], it.y); if (ov < it.h * 0.4) return;
           for (let c = 0; c < L; c++) { const mid = it.x + it.w * (c + 0.5) / L; if (mid >= r[0] && mid <= r[0] + r[2]) mark[c] = h; }
         }); });
@@ -107498,10 +107779,147 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (R.tv) { tvPaint(n); return; }
     const list = mine(), pages = n ? [R.pages[n - 1]] : R.pages;
     pages.forEach(pg => { if (!pg) return; const L = pg.el.querySelector(".pdr-hl"); if (!L) return;
-      L.innerHTML = list.filter(h => h.p === pg.n).map(h => h.m === "n"
+      const fs = Math.max(6, (pg.el.clientHeight || parseFloat(pg.el.style.height) || 540) * BOX_FS);
+      L.innerHTML = list.filter(h => h.p === pg.n && (h.m !== "b" || R.boxing || String(h.cm || "").trim())).map(h => h.m === "p" ? picHtml(h) : h.m === "b"
+        ? `<div class="pdr-box" data-h="${esc(h.id)}" style="left:${(h.r[0][0] * 100).toFixed(3)}%;top:${(h.r[0][1] * 100).toFixed(3)}%;max-width:${(Math.max(0.05, Math.min(1 - h.r[0][0], h.r[0][2] || 1)) * 100).toFixed(3)}%;font-size:${fs.toFixed(2)}px;color:${boxHex(h)}">${esc(h.cm || "")}</div>`
+        : h.m === "n"
         ? `<b class="pdr-note" data-h="${esc(h.id)}" style="left:${(h.r[0][0] * 100).toFixed(3)}%;top:${(h.r[0][1] * 100).toFixed(3)}%" title="${esc(h.cm || "Comment")}">${NOTE_ICO}</b>`
         : h.r.map((r, k) => `<i data-h="${esc(h.id)}" class="${h.m ? "m-" + h.m : ""}" style="left:${(r[0] * 100).toFixed(3)}%;top:${(r[1] * 100).toFixed(3)}%;width:${(r[2] * 100).toFixed(3)}%;height:${(r[3] * 100).toFixed(3)}%;--h:${markHex(h)}">${h.cm && k === h.r.length - 1 ? `<b class="pdr-cm" aria-hidden="true"></b>` : ""}</i>`).join("")).join(""); });
   }
+  /* Text boxes: typed on the page with the Text tool (Write on Slides), kept with the highlights. Tap one to type in it again,
+     drag it to move it, clear its words to remove it. The letters are a set part of the page's height, so they grow with the zoom */
+  const BOX_FS = 0.03;
+  function setBoxing(on){ if (!R) return; if (R.boxing && !on) boxTidy(); R.boxing = !!on; const box = $("#pdrPages"); if (box) box.classList.toggle("pdr-boxing", !!on); }
+  function boxEdit(id){
+    const el = dlg.querySelector(`.pdr-box[data-h="${CSS.escape(id)}"]`); if (!el || el.isContentEditable) return;
+    hidePop();
+    try { el.contentEditable = "plaintext-only"; } catch (e) { el.contentEditable = "true"; }
+    if (el.contentEditable !== "plaintext-only") el.contentEditable = "true";
+    el.classList.add("editing"); el.spellcheck = true;
+    el.focus({preventScroll: true});
+    try { const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } catch (e) {}
+  }
+  // what was typed is kept when the box is left (a box with no words goes)
+  function boxSave(el, keepEmpty){
+    if (!R || !el || !el.classList.contains("editing")) return;
+    R.boxLeft = Date.now(); R.boxLast = el.dataset.h;
+    el.classList.remove("editing"); el.removeAttribute("contenteditable");
+    const id = el.dataset.h, h = mine().find(x => x.id === id); if (!h) return;
+    const text = String(el.innerText || "").replace(/\u00a0/g, " ").replace(/\r/g, "").replace(/\n+$/, "").slice(0, 2000);
+    if (keepEmpty && !text.trim()) return;   // picking its colour before typing: the box waits
+    if (text === (h.cm || "")) { if (!text.trim()) { saveHl(mine().filter(x => x.id !== id)); paint(h.p); counts(); if (R.side) side(); } return; }
+    const before = mine();
+    if (!text.trim()) { saveHl(before.filter(x => x.id !== id)); if (h.cm) hlDone(before, "Text removed"); }
+    else { saveHl(before.map(x => x.id === id ? Object.assign({}, x, {cm: text}) : x)); if (!h.cm) hlDone(before.filter(x => x.id !== id), "Text added"); }
+    paint(h.p); counts(); if (R.side) side();
+  }
+  // the colour for new text, and for the box being typed in (or the one typed in last, while the colours are being picked)
+  function boxColor(c, live){
+    if (!R) return;
+    R.boxCol = c;
+    const ed = dlg.querySelector(".pdr-box.editing"), id = ed ? ed.dataset.h : Date.now() - (R.boxLeft || 0) < 60000 ? R.boxLast : "", h = id && mine().find(x => x.id === id);
+    if (h) { saveHl(mine().map(x => x.id === h.id ? Object.assign({}, x, {c}) : x)); if (ed) ed.style.color = boxHex({c}); else paint(h.p); }
+    if (!live) { annoSync(); if (h && R.boxing) boxEdit(h.id); }
+  }
+  document.addEventListener("input", e => { if (R && e.target && e.target.id === "pdrBoxAny") { boxColor(e.target.value, true); const l = e.target.closest(".pdr-anycol"); if (l) l.classList.add("on"); dlg.querySelectorAll('[data-act="pdr-box-col"]').forEach(b => b.setAttribute("aria-pressed", "false")); } });
+  function boxDone(){ const el = dlg.querySelector(".pdr-box.editing"); if (el) el.blur(); }
+  function boxNew(pgEl, x, y){
+    if (mine().length >= MAX_HL) { toast(`A file can hold ${MAX_HL} highlights and text boxes.`); return; }
+    x = Math.max(0, Math.min(0.94, x)); y = Math.max(0, Math.min(0.95, y - BOX_FS * 0.7));
+    const h = {id: uid(), a: R.rev, p: Number(pgEl.dataset.p), m: "b", r: [[x, y, Math.min(0.6, 1 - x), BOX_FS * 1.4]], t: "", cm: "", c: R.boxCol || "k", at: Date.now()};
+    saveHl(mine().filter(z => z.m !== "b" || String(z.cm || "").trim()).concat([h])); paint();
+    setTimeout(() => boxEdit(h.id), 0);
+  }
+  document.addEventListener("focusout", e => { const el = e.target && e.target.closest && e.target.closest(".pdr-box.editing"); if (el) boxSave(el, !!(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("#pdrAnnoSub"))); });
+  /* Pictures: a photo put on a slide with the Picture tool (Write on Slides, PowerPoint slides; a PDF uses Edit PDF's Picture).
+     Like a text box it is a mark drawn over the slide, never part of it: whatever is under the photo is still there, and shows
+     again when the photo is moved, resized or removed. The mark keeps where it is; the photo itself is kept on this device */
+  const PICS = new Map(), PICUP = new Map();
+  // The photo is kept on this device (shown at once, and offline) and in the account's file storage (h.as), so the student's
+  // other devices get it: a device without it downloads it once and keeps its own copy. "" while loading, null when it can't be had
+  function picUrl(h){
+    const id = h.img, fid = R.fid;
+    if (PICS.has(id)) return PICS.get(id);
+    PICS.set(id, "");
+    (async () => {
+      let v = null; try { v = await idbGet("hlimg:" + id); } catch (e) {}
+      if (v && v.bytes) { if (!h.as) picUp(fid, h.id, id); }
+      else if (h.as) {
+        try {
+          const bytes = await assetBytes(h.as), type = bytes[0] === 0x89 && bytes[1] === 0x50 ? "image/png" : "image/jpeg";
+          v = {bytes, type}; idbSet("hlimg:" + id, v).catch(() => {});
+        } catch (e) { v = null; }
+      }
+      PICS.set(id, v && v.bytes ? URL.createObjectURL(new Blob([v.bytes], {type: v.type || "image/jpeg"})) : null);
+      if (!PICS.get(id)) setTimeout(() => { if (PICS.get(id) === null) PICS.delete(id); }, 20000);   // it's asked for again later (back online)
+      if (R) paint();
+    })();
+    return "";
+  }
+  // puts a photo in the account's file storage and writes where on its mark (once; tried again the next time the slides open)
+  async function picUp(fid, markId, imgId, blob){
+    if (Date.now() - (PICUP.get(imgId) || 0) < 30000) return; PICUP.set(imgId, Date.now());   // one try at a time, and not over and over
+    try {
+      const assets = await getAssets(); if (!assets) return;
+      if (!blob) { const v = await idbGet("hlimg:" + imgId); if (!v || !v.bytes) return; blob = new Blob([v.bytes], {type: v.type || "image/jpeg"}); }
+      const f0 = state.files[fid]; if (!f0 || !(f0.hl || []).some(x => x.id === markId && !x.as)) return;
+      const type = blob.type === "image/png" ? "image/png" : "image/jpeg";
+      const up = await assets.upload(new File([blob], "slide-photo." + (type === "image/png" ? "png" : "jpg"), {type}), {type, courseId: f0.courseId || "", folderId: "other"});
+      const f = state.files[fid];
+      if (!up || !up.id || !f || !(f.hl || []).some(x => x.id === markId)) { if (up && up.id) cleanupAssets([up.id], 1000); return; }
+      const put = list => list.map(x => x && x.id === markId ? Object.assign({}, x, {as: up.id}) : x);
+      applyChanges([{kind: "file", id: f.id, after: Object.assign(clone(f), {hl: put(f.hl || []), updated: Date.now()})}], null);
+      if (R && R.fid === fid && R.hlHist) R.hlHist.forEach(x => { x.before = put(x.before); });   // Undo keeps it
+    } catch (e) {}
+  }
+  function picHtml(h){
+    const r = h.r[0], url = picUrl(h), on = R.pic === h.id;
+    if (url && !h.as) picUp(R.fid, h.id, h.img);   // not stored for the other devices yet (it was added offline): try again
+    return `<div class="pdr-pic${on ? " sel" : ""}" data-h="${esc(h.id)}" style="left:${(r[0] * 100).toFixed(3)}%;top:${(r[1] * 100).toFixed(3)}%;width:${(r[2] * 100).toFixed(3)}%;height:${(r[3] * 100).toFixed(3)}%">${url ? `<img src="${esc(url)}" alt="Photo you added" draggable="false">` : `<span class="pdr-pic-none">${url === null ? (h.as ? "This photo couldn't be loaded. Check your connection." : "This photo hasn't synced from the device it was added on yet. Open these slides there, online.") : "Loading photo…"}</span>`}${on ? `<button type="button" class="pdr-pic-x" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove photo" title="Remove photo">${CLOSE}</button><span class="pdr-pic-rs" title="Drag to resize"></span>` : ""}</div>`;
+  }
+  function picPick(){
+    if (!R) return;
+    if (mine().length >= MAX_HL) { toast(`A file can hold ${MAX_HL} highlights, text boxes and photos.`); return; }
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.id = "pdrPicIn"; inp.hidden = true;
+    inp.addEventListener("change", () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) picAdd(f); });
+    const old = document.getElementById("pdrPicIn"); if (old) old.remove();
+    dlg.appendChild(inp); inp.click();
+  }
+  async function picAdd(file){
+    if (!R || !file) return;
+    const fid = R.fid, n = R.cur, pg = R.pages[n - 1]; if (!pg) return;
+    let bmp; try { bmp = await createImageBitmap(file); } catch (e) { toast("That picture couldn't be opened. Try a JPEG or PNG."); return; }
+    try {
+      const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), w = Math.max(1, Math.round(bmp.width * k)), hgt = Math.max(1, Math.round(bmp.height * k));
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = hgt; cv.getContext("2d").drawImage(bmp, 0, 0, w, hgt);
+      const type = /png|gif|webp|svg/i.test(file.type || "") ? "image/png" : "image/jpeg";   // a see-through picture stays see-through
+      const blob = await new Promise(res => cv.toBlob(res, type, 0.88)); if (!blob) throw new Error("image");
+      const id = uid(), bytes = new Uint8Array(await blob.arrayBuffer());
+      if (!(await idbSet("hlimg:" + id, {bytes, type, w, h: hgt}))) throw new Error("store");
+      PICS.set(id, URL.createObjectURL(blob));
+      if (!R || R.fid !== fid) return;
+      // half the slide wide at most, in the middle, its own shape
+      const pw = pg.el.clientWidth || 4, ph = pg.el.clientHeight || 3;
+      let fw = Math.min(0.5, Math.max(0.3, w / 1600)), fh = fw * (hgt / w) * (pw / ph);
+      if (fh > 0.6) { fw *= 0.6 / fh; fh = 0.6; }
+      const before = mine(), h = {id: uid(), a: R.rev, p: n, m: "p", r: [[(1 - fw) / 2, (1 - fh) / 2, fw, fh]], t: "", cm: "", c: "k", img: id, at: Date.now()};
+      saveHl(before.concat([h])); R.pic = h.id; paint(n); counts(); if (R.side) side();
+      hlDone(before, "Picture added");
+      picUp(fid, h.id, id, blob);
+    } catch (e) { toast("That picture couldn't be added. This device may be out of storage."); }
+    finally { try { bmp.close(); } catch (e) {} }
+  }
+  // boxes left with no words (a colour picked, then nothing typed) go
+  function boxTidy(){ if (!R) return; const all = mine(), keep = all.filter(h => h.m !== "b" || String(h.cm || "").trim()); if (keep.length !== all.length) { saveHl(keep); paint(); counts(); } }
+  document.addEventListener("keydown", e => {
+    const el = e.target && e.target.closest && e.target.closest(".pdr-box.editing"); if (!el) return;
+    e.stopPropagation();   // typing in a text box isn't the reader's keys (arrows, + and -, Escape closing the sheet)
+    if (e.key === "Escape") { e.preventDefault(); el.blur(); }
+  }, true);
+  document.addEventListener("paste", e => {
+    const el = e.target && e.target.closest && e.target.closest(".pdr-box.editing"); if (!el) return;
+    e.preventDefault(); const t = (e.clipboardData && e.clipboardData.getData("text/plain")) || ""; try { document.execCommand("insertText", false, t.slice(0, 2000)); } catch (err) {}
+  });
   function counts(){
     const f = fileOf(), all = hlOf(f), n = all.filter(h => h.a === R.rev).length, old = all.length - n;
     const el = $("#pdrN"); if (el) el.textContent = String(n);
@@ -107545,6 +107963,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function selection(){
     const sel = window.getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
     const range = sel.getRangeAt(0), pgEl = pageOfNode(range.startContainer); if (!pgEl || !$("#pdrPages") || !$("#pdrPages").contains(pgEl)) return null;
+    const inBox = nd => { const el = nd && (nd.nodeType === 1 ? nd : nd.parentElement); return !!(el && el.closest(".pdr-box")); };
+    if (R.boxing || inBox(range.startContainer) || inBox(range.endContainer)) return null;
     const text = cleanSel(sel.toString()); if (!text) return null;
     if (R.tv) { const r = tvRects(pgEl, range); return r.length ? {p: Number(pgEl.dataset.p), r, t: text, end: range.getBoundingClientRect()} : null; }
     const box = pgEl.getBoundingClientRect(), r = rectsOn(range.getClientRects(), box); if (!r.length) return null;
@@ -107568,6 +107988,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const s = selection();
     if (!s) return;
     PEND = s;
+    // Write on Slides with Highlight Text picked: the words are highlighted as soon as they're selected, in the colour picked in the
+    // row above (tap the highlight to change its colour, comment on it or remove it)
+    if (R.deck && annoCur() === "sel") { addFromSel(R.color); return; }
     showPop(`${colorBtns("pdr-hl-add", R.color)}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button>`}<button type="button" class="btn small" data-act="pdr-sel-note">Note</button><button type="button" class="btn small" data-act="pdr-sel-card">Card${R.free ? " " + PRO_BADGE : ""}</button>${!R.free && window.SBASK ? `<button type="button" class="btn small" data-act="pdr-sel-explain">Explain</button>` : ""}${R.free ? "" : window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`, s.end);
   }
   // a change to your highlights can be undone: Undo on its message, or Ctrl+Z (the app's own undo is off while the reader is open)
@@ -107600,6 +108023,13 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const sel = window.getSelection(); if (sel && !sel.isCollapsed) return;
     const pgEl = e.target.closest && e.target.closest(".pdr-page"); if (!pgEl) { hidePop(); return; }
     const b = pgEl.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+    const pc = e.target.closest(".pdr-pic");
+    if (pc) { if (R.pic !== pc.dataset.h) { R.pic = pc.dataset.h; paint(Number(pgEl.dataset.p)); } return; }
+    if (R.pic) { R.pic = ""; paint(); }
+    const bx = e.target.closest(".pdr-box");
+    if (bx) { if (!bx.classList.contains("editing")) boxEdit(bx.dataset.h); return; }
+    if (dlg.querySelector(".pdr-box.editing")) { boxDone(); return; }   // a tap outside the box being typed in only finishes it
+    if (R.boxing) { if (Date.now() - (R.boxLeft || 0) > 250) boxNew(pgEl, x, y); return; }
     if (R.noting) {
       // a sticky note where you tap, its comment typed straight away
       if (mine().length >= MAX_HL) { toast(`A file can hold ${MAX_HL} highlights and comments.`); return; }
@@ -107610,7 +108040,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const tapped = e.target.closest(".pdr-note"); if (tapped && tapped.dataset.h) { cmEdit(tapped.dataset.h); return; }
     const mk = R.tv && e.target.closest("mark[data-h]");
     if (R.tv) { const hh = mk && mine().find(z => z.id === mk.dataset.h); if (!hh) { hidePop(); return; } tvPop(hh, mk.getBoundingClientRect()); return; }
-    const h = hitAt(mine(), Number(pgEl.dataset.p), x, y);
+    const h = hitAt(mine().filter(z => z.m !== "b" && z.m !== "p"), Number(pgEl.dataset.p), x, y);
     if (!h) { hidePop(); return; }
     if (h.m === "n") { cmEdit(h.id); return; }
     const r = h.r[h.r.length - 1]; tvPop(h, {left: b.left + r[0] * b.width, width: r[2] * b.width, top: b.top + r[1] * b.height, bottom: b.top + (r[1] + r[3]) * b.height});
@@ -107810,10 +108240,10 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   // Dragging a sticky note moves it (a tap without moving still opens its comment)
   let noteDrag = null, noteMoved = false;
   document.addEventListener("pointerdown", e => {
-    const el = e.target.closest && e.target.closest(".pdr-note"); if (!el || !R || e.button > 0 || (window.SBPDE && SBPDE.active())) return;
+    const el = e.target.closest && e.target.closest(".pdr-note, .pdr-box, .pdr-pic"); if (!el || !R || e.button > 0 || e.target.closest(".pdr-pic-x") || (window.SBPDE && SBPDE.active()) || el.classList.contains("editing")) return;
     const h = mine().find(x => x.id === el.dataset.h), pgEl = el.closest(".pdr-page"); if (!h || !pgEl) return;
     e.preventDefault();
-    noteDrag = {h, el, pgEl, b: pgEl.getBoundingClientRect(), sx: e.clientX, sy: e.clientY, ox: h.r[0][0], oy: h.r[0][1], x: h.r[0][0], y: h.r[0][1], moved: false};
+    noteDrag = {h, el, pgEl, b: pgEl.getBoundingClientRect(), sx: e.clientX, sy: e.clientY, ox: h.r[0][0], oy: h.r[0][1], x: h.r[0][0], y: h.r[0][1], w: h.r[0][2], hh: h.r[0][3], rs: !!e.target.closest(".pdr-pic-rs"), moved: false};
     try { el.setPointerCapture(e.pointerId); } catch (err) {}
   });
   document.addEventListener("pointermove", e => {
@@ -107821,14 +108251,18 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
     if (!d.moved && Math.hypot(dx, dy) < 5) return;
     d.moved = true; d.el.classList.add("dragging");
+    if (d.rs) {   // the corner handle: bigger or smaller, the photo keeping its shape
+      const r = d.h.r[0], k = Math.max(0.04 / r[2], Math.min((1.2 - d.ox) / r[2], (r[2] + dx / d.b.width) / r[2]));
+      d.w = r[2] * k; d.hh = r[3] * k; d.el.style.width = (d.w * 100).toFixed(3) + "%"; d.el.style.height = (d.hh * 100).toFixed(3) + "%"; return;
+    }
     d.x = Math.max(0, Math.min(0.97, d.ox + dx / d.b.width)); d.y = Math.max(0, Math.min(0.97, d.oy + dy / d.b.height));
     d.el.style.left = (d.x * 100).toFixed(3) + "%"; d.el.style.top = (d.y * 100).toFixed(3) + "%";
   });
   const noteDrop = () => {
     const d = noteDrag; noteDrag = null; if (!d || !d.moved) return;
     d.el.classList.remove("dragging"); noteMoved = true; setTimeout(() => { noteMoved = false; }, 60);
-    const r = d.h.r[0];
-    saveHl(mine().map(x => x.id === d.h.id ? Object.assign({}, x, {r: [[d.x, d.y, r[2], r[3]]]}) : x)); paint(d.h.p); if (R.side) side();
+    if (d.h.m === "p") R.pic = d.h.id;
+    saveHl(mine().map(x => x.id === d.h.id ? Object.assign({}, x, {r: [[d.x, d.y, d.w, d.hh]]}) : x)); paint(d.h.p); if (R.side) side();
   };
   document.addEventListener("pointerup", noteDrop); document.addEventListener("pointercancel", noteDrop);
   document.addEventListener("click", e => { if (noteMoved) { noteMoved = false; return; } if (R && e.target.closest && e.target.closest(".pdr-pages") && !e.target.closest(".pdr-pop")) onTap(e); });
@@ -107839,6 +108273,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   document.addEventListener("keydown", e => {
     if (!R || !R.doc || !dlg.open || !dlg.querySelector(".pdr-sheet") || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) || dlg.querySelector(".pdr-side .pdr-card textarea:focus")) return;
+    if (R.pic && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); fire("act", "pdr-hl-del", null, R.pic); R.pic = ""; return; }
     const go = {ArrowLeft: -1, PageUp: -1, ArrowRight: 1, PageDown: 1}[e.key];
     if (go) { e.preventDefault(); hidePop(); goTo(R.cur + go); return; }
     if (e.key === "Home" || e.key === "End") { e.preventDefault(); hidePop(); goTo(e.key === "Home" ? 1 : R.doc.numPages); return; }
@@ -107854,13 +108289,25 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   P.fitBar = fitBar;
   let fbT = 0; window.addEventListener("resize", () => { clearTimeout(fbT); fbT = setTimeout(() => { if (R) fitBar(); }, 100); });
   const ZOOMS = [0.5, 0.6, 0.75, 0.9, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+  const zoomSay = () => { const b = $("#pdrZp"); if (b && R) { const t = Math.round(R.zoom * 100) + "%"; b.textContent = t; b.setAttribute("aria-label", `Zoom: ${t}. Show the whole slide`); } };
   function zoomBy(step){
-    const i = ZOOMS.findIndex(z => Math.abs(z - R.zoom) < 0.001), next = ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (i < 0 ? ZOOMS.indexOf(1) : i) + step))];
+    // from a pinched size, the next step up or down from there; 0 is back to the whole page
+    const up = ZOOMS.find(z => z > R.zoom + 0.001), down = ZOOMS.slice().reverse().find(z => z < R.zoom - 0.001);
+    const next = !step ? 1 : step > 0 ? up || R.zoom : down || R.zoom;
     if (next === R.zoom) return;
-    R.zoom = next;
+    R.zoom = next; zoomSay();
     if (R.tv) { const box = $("#pdrPages"); if (box) box.style.setProperty("--pdr-tvz", String(next)); return; }
     layout(R.cur);
   }
+  // Ctrl and the wheel (a pinch on a laptop's trackpad arrives this way too) zoom the page, a step at a time
+  let wheelAcc = 0, wheelAt = 0;
+  document.addEventListener("wheel", e => {
+    if (!R || !R.doc || R.tv || !(e.ctrlKey || e.metaKey) || !e.target.closest || !e.target.closest("#pdrPages")) return;
+    e.preventDefault();
+    if (Date.now() - wheelAt > 400) wheelAcc = 0;
+    wheelAt = Date.now(); wheelAcc += e.deltaY;
+    if (Math.abs(wheelAcc) >= 40) { zoomBy(wheelAcc < 0 ? 1 : -1); wheelAcc = 0; }
+  }, {passive: false});
   // Pinch to zoom on a touch screen: the pages scale as you pinch and are drawn sharp when you let go
   let pinch = null;
   document.addEventListener("touchstart", e => {
@@ -107877,7 +108324,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const pinchEnd = () => {
     if (!pinch) return;
     const p = pinch; pinch = null; p.box.classList.remove("pinching"); p.box.style.removeProperty("--pdr-pinch");
-    if (R && Math.abs(p.s - 1) > 0.04) { R.zoom = Math.round(Math.max(0.5, Math.min(3, p.z * p.s)) * 100) / 100; layout(R.cur); }
+    if (R && Math.abs(p.s - 1) > 0.04) { R.zoom = Math.round(Math.max(0.5, Math.min(3, p.z * p.s)) * 100) / 100; zoomSay(); layout(R.cur); }
   };
   document.addEventListener("touchend", e => { if (pinch && e.touches.length < 2) pinchEnd(); });
   document.addEventListener("touchcancel", pinchEnd);
@@ -107923,6 +108370,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       case "pdr-sel-cm": { const h = addFromSel(R.color); if (h) cmEdit(h.id); break; }
       case "pdr-cm": cmEdit(id); break;
       case "pdr-cm-mode": hidePop(); setNoting(!R.noting); break;
+      case "pdr-box-col": boxColor(id); break;
       case "pdr-mode": {
         // Read (highlight, comment, note, card and pen all live here): the way back from Edit PDF
         R.mode = "read";
@@ -107944,7 +108392,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       case "pdr-paper": toPaper(byId(id), el.getBoundingClientRect()); break;
       case "pdr-paper-to": { const h = byId(id); hidePop(); if (h && window.SBWRITE) SBWRITE.addQuote(el.dataset.t, R.fid, h, {text: firstText}); break; }
       case "pdr-ws-back": if (dlg.open) dlg.close(); if (window.SBWRITE) SBWRITE.fromReader(id); break;
-      case "pdr-hl-del": { const h = byId(id); if (!h) break; const before = mine(); saveHl(before.filter(x => x.id !== id)); hidePop(); paint(h.p); counts(); if (R.side) side(); hlDone(before, "Highlight removed"); break; }
+      case "pdr-hl-del": { const h = byId(id); if (!h) break; const before = mine(); saveHl(before.filter(x => x.id !== id)); hidePop(); paint(h.p); counts(); if (R.side) side(); if (h.as) cleanupAssets([h.as], 90000);   /* its stored photo goes too, unless Undo brings the mark back first */ hlDone(before, h.m === "p" ? "Picture removed" : h.m === "b" ? "Text removed" : "Highlight removed"); break; }
       case "pdr-side": R.side = !R.side; R.card = null; if (R.side && window.SBPDE && SBPDE.closePanel) SBPDE.closePanel(); side(); break;   // Highlights takes the side column from a docked panel
       case "pdr-go-h": { const h = byId(id); if (h) goTo(h.p); break; }
       case "pdr-all-note": allToNote(); break;
@@ -108224,6 +108672,31 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-note{position:absolute;display:block;width:22px;height:22px;pointer-events:auto;touch-action:none;cursor:grab;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
 .pdr-note.dragging{cursor:grabbing;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
 .pdr-cmbtn[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--surface));border-color:var(--accent)}
+.pdr-box{position:absolute;z-index:3;box-sizing:border-box;min-width:1.2em;min-height:1.3em;padding:.08em .3em;border-radius:.2em;background:rgba(255,255,255,.88);font-family:Arial,"Helvetica Neue",Helvetica,"Liberation Sans",sans-serif;font-weight:400;font-style:normal;line-height:1.25;letter-spacing:normal;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;outline:1px dashed transparent}
+.pdr-box:hover,.pdr-boxing .pdr-box{outline-color:rgba(60,70,90,.45)}
+.pdr-box.dragging{cursor:grabbing;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.pdr-box.editing{cursor:text;touch-action:auto;-webkit-user-select:text;user-select:text;outline:2px solid var(--accent);background:#fff}
+.pdr-hl > .pdr-pic{z-index:2}
+.pdr-pic{position:absolute;box-sizing:border-box;pointer-events:auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;outline:1px dashed transparent}
+.pdr-pic img{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
+.pdr-pic:hover{outline-color:rgba(60,70,90,.45)}
+.pdr-pic.sel{outline:2px solid var(--accent)}
+.pdr-pic.dragging{cursor:grabbing;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.pdr-pic-none{display:grid;place-items:center;width:100%;height:100%;padding:6px;box-sizing:border-box;background:rgba(240,242,246,.92);color:#444;font:500 12px/1.3 system-ui,sans-serif;text-align:center;border:1px dashed #9aa3b2}
+.pdr-pic-x{position:absolute;right:-12px;top:-12px;width:28px;height:28px;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.pdr-pic-x svg{width:14px;height:14px}
+.pdr-pic-rs{position:absolute;right:-9px;bottom:-9px;width:18px;height:18px;border-radius:50%;background:var(--accent);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);cursor:nwse-resize;touch-action:none}
+.pdr-boxing .pdr-page{cursor:text}
+.pdr-boxing .pdr-page :is(.textLayer,.pdr-office){pointer-events:none}
+.pdr-seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+.pdr-seg button{appearance:none;border:0;background:var(--surface);color:var(--ink);font:inherit;font-size:.85rem;font-weight:600;padding:6px 12px;min-height:32px;cursor:pointer}
+.pdr-seg button + button{border-left:1px solid var(--line)}
+.pdr-seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent)}
+.pdr-seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.pdr-anycol{position:relative;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;flex:none;cursor:pointer;background:conic-gradient(#e53935,#fdd835,#43a047,#00acc1,#1e88e5,#8e24aa,#e53935);border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line)}
+.pdr-anycol.on{box-shadow:0 0 0 2px var(--ink)}
+.pdr-anycol input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.pdr-zpct{min-width:58px;justify-content:center;font-variant-numeric:tabular-nums}
 .pdr-noting .pdr-page{cursor:copy}
 .pdr-noting .pdr-page .textLayer{pointer-events:none}
 .pdr-mk{font:700 1rem var(--body);width:32px;height:32px}
@@ -114612,7 +115085,7 @@ var SBINK = null;
     try { S.host.setPointerCapture(e.pointerId); } catch (err) {}
     if (pen) penAt = Date.now();
     const r = S.host.getBoundingClientRect();
-    DRAW = {S, id: e.pointerId, pen, pts: [], r, tool: T.tool, gone: [], k: r.width ? S.W / r.width : 1};
+    DRAW = {S, id: e.pointerId, pen, pts: [], r, tool: T.tool, gone: [], made: [], k: r.width ? S.W / r.width : 1};
     const live = S.cv[2]; live.classList.toggle("hl", T.tool === "hl");
     addPt(e);
   }
@@ -114653,7 +115126,7 @@ var SBINK = null;
   function finish(){
     const D = DRAW; if (!D || !CUR) return;
     const S = D.S;
-    if (D.tool === "erase") { if (D.gone.length) record({del: D.gone}); return; }
+    if (D.tool === "erase") { if (D.gone.length) record({del: D.gone, add: D.made}); return; }
     clearLive(S);
     if (!D.pts.length) return;
     const pts = simplify(D.pts, 0.45).map(([x, y, p]) => [x / S.W, y / S.H, p]);
@@ -114671,23 +115144,39 @@ var SBINK = null;
     if (usedAll() - saved + here + s.d.length > LIM.all) { toast("Your drawings are using all the room this device keeps for them. Erase some to keep writing."); return false; }
     return true;
   }
+  // The eraser rubs out only what it passes over: a stroke it crosses is cut there, and the pieces either side stay
   function eraseAt(x, y){
     const D = DRAW, S = D.S, r = 10 * D.k;
-    const hits = CUR.on(S).filter(s => {
+    const cut = [];
+    CUR.on(S).forEach(s => {
       const b = bbOf(s), half = s.w / 10000 * S.W, pad = r + half;
-      if (x < b[0] * S.W - pad || x > b[2] * S.W + pad || y < b[1] * S.H - pad || y > b[3] * S.H + pad) return false;
-      const pts = ptsOf(s), lim = (r + half / 2) ** 2;
-      if (pts.length === 1) return (pts[0][0] * S.W - x) ** 2 + (pts[0][1] * S.H - y) ** 2 <= lim;
+      if (x < b[0] * S.W - pad || x > b[2] * S.W + pad || y < b[1] * S.H - pad || y > b[3] * S.H + pad) return;
+      const pts = ptsOf(s).map(q => [q[0] * S.W, q[1] * S.H, q[2]]), lim = (r + half / 2) ** 2;
+      const inside = q => (q[0] - x) ** 2 + (q[1] - y) ** 2 <= lim;
+      if (!pts.length) return;
+      if (pts.length === 1) { if (inside(pts[0])) cut.push([s, []]); return; }
+      // the stroke as close-set points, so the cut lands where the eraser's edge is
+      const fine = [pts[0]];
       for (let i = 1; i < pts.length; i++) {
-        const ax = pts[i - 1][0] * S.W, ay = pts[i - 1][1] * S.H, bx = pts[i][0] * S.W, by = pts[i][1] * S.H, dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
-        const t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)) : 0;
-        if ((ax + t * dx - x) ** 2 + (ay + t * dy - y) ** 2 <= lim) return true;
+        const A = pts[i - 1], B = pts[i], n = Math.max(1, Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1]) / 1.5));
+        for (let k = 1; k <= n; k++) fine.push([A[0] + (B[0] - A[0]) * k / n, A[1] + (B[1] - A[1]) * k / n, A[2] + (B[2] - A[2]) * k / n]);
       }
-      return false;
+      if (!fine.some(inside)) return;
+      const runs = []; let run = [];
+      fine.forEach(q => { if (inside(q)) { if (run.length) runs.push(run); run = []; } else run.push(q); });
+      if (run.length) runs.push(run);
+      const parts = runs.filter(g => { let L = 0; for (let i = 1; i < g.length; i++) L += Math.hypot(g[i][0] - g[i - 1][0], g[i][1] - g[i - 1][1]); return L >= 2; })
+        .map(g => Object.assign({}, s, {id: uid(), d: encode(simplify(g, 0.45).map(([px, py, pr]) => [px / S.W, py / S.H, pr]))}));
+      cut.push([s, parts]);
     });
-    if (!hits.length) return;
-    D.gone.push(...hits);
-    CUR.store.remove(hits.map(s => s.id));
+    if (!cut.length) return;
+    cut.forEach(([s, parts]) => {
+      // a piece this same rub left behind was never there before it: only what was there goes into Undo
+      const i = D.made.indexOf(s); if (i >= 0) D.made.splice(i, 1); else D.gone.push(s);
+      D.made.push(...parts);
+    });
+    CUR.store.remove(cut.map(c => c[0].id));
+    const parts = cut.flatMap(c => c[1]); if (parts.length) CUR.store.add(parts);
     redraw(S);
   }
 
@@ -114741,11 +115230,11 @@ var SBINK = null;
     const near = (a, b) => { const m = x => /^#[0-9a-f]{6}$/i.test(x) ? [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)) : null, p = m(a), q = m(b); return !!p && !!q && Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 60; };
     const tool = T.tool, hl = tool === "hl", cur = hl ? T.hl : T.pen, cols = hl ? HLC : PEN.filter(([k]) => k !== "accent" || cur === "accent" || !PEN.some(x => near(x[2], accent()))), wi = hl ? T.hw : T.pw;
     const tb = (k, name) => `<button type="button" class="icon-btn ink-t" data-act="ink-tool" data-id="${k}" aria-pressed="${tool === k}" aria-label="${name}" title="${name}">${IC[k]}</button>`;
-    return `<span class="ink-g" role="group" aria-label="Tool">${tb("pen", "Pen")}${tb("hl", "Highlighter")}${tb("erase", "Eraser")}</span>
-      ${tool === "erase" ? `<span class="mini ink-tip">Touch a stroke to erase it.</span>` : `<span class="ink-g" role="group" aria-label="Color">${cols.map(([k, name, hex]) => `<button type="button" class="ink-col" data-act="ink-color" data-id="${k}" style="--h:${esc(hex || accent())}" aria-pressed="${cur === k}" aria-label="${name}" title="${name}"></button>`).join("")}</span>
+    return `<span class="ink-g" role="group" aria-label="Tool">${tb("pen", "Pen")}${tb("hl", "Highlighter")}${tb("erase", "Eraser")}</span>${SBINK && typeof SBINK.barLead === "function" ? SBINK.barLead() : ""}
+      ${tool === "erase" ? `<span class="mini ink-tip">Rub over ink to erase it.</span>` : `<span class="ink-g" role="group" aria-label="Color">${cols.map(([k, name, hex]) => `<button type="button" class="ink-col" data-act="ink-color" data-id="${k}" style="--h:${esc(hex || accent())}" aria-pressed="${cur === k}" aria-label="${name}" title="${name}"></button>`).join("")}</span>
       <span class="ink-g" role="group" aria-label="Thickness">${[0, 1, 2].map(i => `<button type="button" class="icon-btn ink-w" data-act="ink-width" data-id="${i}" aria-pressed="${wi === i}" aria-label="${WNAME[i]}" title="${WNAME[i]}"><i style="--d:${hl ? 6 + i * 4 : 3 + i * 3}px"></i></button>`).join("")}</span>`}
       <span class="ink-g"><button type="button" class="icon-btn" data-act="ink-undo" aria-label="Undo" title="Undo"${CUR && CUR.undo.length ? "" : " disabled"}>${IC.undo}</button><button type="button" class="icon-btn" data-act="ink-redo" aria-label="Redo" title="Redo"${CUR && CUR.redo.length ? "" : " disabled"}>${IC.redo}</button><button type="button" class="icon-btn" data-act="ink-clear" aria-label="${CUR && CUR.kind === "note" ? "Clear Drawing" : "Clear Page"}" title="${CUR && CUR.kind === "note" ? "Clear Drawing" : "Clear Page"}">${IC.clear}</button></span>
-      <button type="button" class="btn small ink-finger" data-act="ink-finger" aria-pressed="${!!T.finger}" title="Off: your Apple Pencil writes and fingers scroll. On: fingers write too.">${IC.hand}Draw with Finger</button>`;
+      ${isIPad() ? `<button type="button" class="btn small ink-finger" data-act="ink-finger" aria-pressed="${!!T.finger}" title="Off: your Apple Pencil writes and fingers scroll. On: fingers write too.">${IC.hand}Draw with Finger</button>` : ""}`;
   }
   function bar(){ const el = document.getElementById("inkBar"); if (el) el.innerHTML = barHtml(); syncTouch(); }
   // Draw with Finger off

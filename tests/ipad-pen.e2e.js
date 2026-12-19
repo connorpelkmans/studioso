@@ -113,7 +113,7 @@ const IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleW
     await iphone.context().close();
 
     /* On a PDF */
-    const ctx = await mkCtx({pen: true});
+    const ctx = await mkCtx({pen: true, ua: IPAD_UA});
     let page = await open(ctx);
     const rt = await page.evaluate(() => { const I = window.__sbInk, pts = [[0.1, 0.2, 0.5], [0.1003, 0.2004, 0.6], [0.9, 0.95, 1], [0, 1, 0]], d = I.encode(pts), back = I.decode(d);
       return {d, ok: back.length === 4 && back.every((p, i) => Math.abs(p[0] - pts[i][0]) < 1e-4 && Math.abs(p[1] - pts[i][1]) < 1e-4 && Math.abs(p[2] - pts[i][2]) < 0.02)}; });
@@ -144,11 +144,12 @@ const IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleW
     await page.click('[data-act="ink-tool"][data-id="erase"]'); await page.waitForTimeout(80);
     await stroke(page, P1, line(0.4, 0.25, 0.4, 0.36, 6)); await page.waitForTimeout(100);
     ink = await pageInk(page);
-    ok(ink.length === 1 && ink[0].t === "hl", "the eraser removes the stroke it touches, and only that one");
+    ok(ink.filter(s => s.t === "pen").length === 2 && ink.filter(s => s.t === "hl").length === 1 && await alphaAt(page, P1 + " .ink-pen", 0.4, 0.31) === 0 && await alphaAt(page, P1 + " .ink-pen", 0.2, 0.305) > 0 && await alphaAt(page, P1 + " .ink-pen", 0.6, 0.317) > 0,
+      "the eraser rubs out only the part of the stroke it passes over: the rest stays, in two pieces: " + JSON.stringify(ink.map(s => s.t)));
     await page.click('[data-act="ink-undo"]'); await page.waitForTimeout(80);
-    ok((await pageInk(page)).length === 2 && await alphaAt(page, P1 + " .ink-pen", 0.4, 0.31) > 0, "Undo brings the erased stroke back");
+    ok((await pageInk(page)).length === 2 && await alphaAt(page, P1 + " .ink-pen", 0.4, 0.31) > 0, "Undo brings the erased part back, as one stroke");
     await page.click('[data-act="ink-redo"]'); await page.waitForTimeout(80);
-    ok((await pageInk(page)).length === 1, "Redo erases it again");
+    ok((await pageInk(page)).length === 3 && await alphaAt(page, P1 + " .ink-pen", 0.4, 0.31) === 0, "Redo erases it again");
     await page.click('[data-act="ink-undo"]'); await page.waitForTimeout(80);
     await page.click('[data-act="ink-clear"]'); await page.waitForTimeout(80);
     ok(await page.locator(".ink-ask").count() === 1 && /Clear all ink on page 1/.test(await page.locator(".ink-ask").textContent()) && await page.evaluate(() => dlg.open && !!dlg.querySelector(".pdr-sheet")), "Clear Page asks first, inside the reader");
@@ -182,6 +183,7 @@ const IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleW
     await stroke(page, "#inkPad", line(0.1, 0.1, 0.8, 0.2)); await stroke(page, "#inkPad", line(0.1, 0.3, 0.5, 0.5)); await page.waitForTimeout(100);
     await stroke(page, "#inkPad", line(0.1, 0.7, 0.9, 0.7), "touch"); await page.waitForTimeout(100);
     ok(await page.evaluate(() => window.__sbInk.session().store.list().length === 2), "two Pencil strokes on the note (the finger did nothing)");
+    ok(await page.locator('[data-act="ink-finger"]').count() === 1, "an iPad has Draw with Finger");
     await page.click('[data-act="ink-finger"]'); await page.waitForTimeout(80);
     await stroke(page, "#inkPad", line(0.1, 0.8, 0.9, 0.8), "touch"); await page.waitForTimeout(100);
     ok(await page.evaluate(() => window.__sbInk.session().store.list().length === 3) && await page.evaluate(() => getComputedStyle(document.querySelector("#inkPad")).touchAction) === "none", "Draw with Finger: a finger draws (and the page doesn't scroll under it)");
@@ -208,6 +210,7 @@ const IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleW
     ok(await dk.evaluate(() => document.documentElement.getAttribute("data-theme") === "dark"), "dark mode is on");
     await dk.locator('.note[data-note="n1"] .note-body').click(); await dk.waitForTimeout(250);
     await dk.click('.note.editing [data-act="ink-note"]'); await dk.waitForTimeout(300);
+    ok(await dk.locator("#inkBar").count() === 1 && await dk.locator('[data-act="ink-finger"]').count() === 0, "Draw with Finger is only on an iPad (this isn't one)");
     await dk.click('[data-act="ink-tool"][data-id="pen"]'); await dk.click('[data-act="ink-color"][data-id="ink"]');
     await stroke(dk, "#inkPad", line(0.2, 0.2, 0.8, 0.3)); await dk.waitForTimeout(100);
     const contrast = await dk.evaluate(() => {
