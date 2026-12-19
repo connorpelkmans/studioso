@@ -5719,7 +5719,9 @@ SCENES.engineering = function (W, H, dk, rnd) {
     nSteel += rect(cyl.x1, fy - 2 * s, xc - cyl.x1, 4 * s) + poly(m2_xf([[0, -2.5 * s], [eng.rod, -2.5 * s], [eng.rod, 2.5 * s], [0, 2.5 * s]], xc, fy, Math.atan2(cp[1] - fy, cp[0] - xc))); nBrass += rect(xc - 5 * s, fy - 6 * s, 10 * s, 12 * s); }
   s = S; var dir = ph ? -1 : 1, lx = W * (ph ? 0.93 : 0.335), e1 = [lx + dir * 16 * s, by - 132 * s], e2 = [lx + dir * 84 * s, by - 168 * s], la = (ph ? 122 : 58) * Math.PI / 180, ldx = Math.cos(la), ldy = Math.sin(la);
   function bar(a, b, w) { var dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return poly(m2_xf([[0, -w / 2], [l, -w / 2], [l, w / 2], [0, w / 2]], a[0], a[1], Math.atan2(dy, dx))); }
-  nSteel += rrect(lx - 16 * s, by - 14 * s, 32 * s, 14 * s, 3 * s) + rect(lx - 4 * s, by - 6 * s, 8 * s, 22 * s) + bar([lx, by - 12 * s], e1, 5 * s) + bar(e1, e2, 5 * s);
+  // the lamp clamps onto the bench edge: stem down past the top, a jaw under the lip and a screw (was a bare stub poking through the top)
+  nSteel += rrect(lx - 16 * s, by - 14 * s, 32 * s, 14 * s, 3 * s) + rect(lx - 4 * s, by - 6 * s, 8 * s, 29 * s) + rrect(lx - 13 * s, by + 19 * s, 26 * s, 5 * s, 2 * s) + bar([lx, by - 12 * s], e1, 5 * s) + bar(e1, e2, 5 * s);
+  nBrass += rect(lx - 1.6 * s, by + 24 * s, 3.2 * s, 4 * s) + rrect(lx - 7 * s, by + 27 * s, 14 * s, 3 * s, 1.5 * s);
   nBrass += circ(e1[0], e1[1], 5 * s) + circ(e2[0], e2[1], 5 * s) + circ(lx, by - 12 * s, 5 * s);
   var sl = 46 * s, ow = 34 * s, iw = 9 * s, nx = -ldy, ny = ldx, sb = [e2[0] + ldx * 6 * s, e2[1] + ldy * 6 * s], se = [sb[0] + ldx * sl, sb[1] + ldy * sl];
   nAcc += poly([[sb[0] + nx * iw, sb[1] + ny * iw], [se[0] + nx * ow, se[1] + ny * ow], [se[0] - nx * ow, se[1] - ny * ow], [sb[0] - nx * iw, sb[1] - ny * iw]]) + circ(sb[0], sb[1], iw + 2 * s);
@@ -5735,7 +5737,7 @@ SCENES.engineering = function (W, H, dk, rnd) {
   var rbY = ph ? win.y1 - 3 : by, rbX0 = ph ? W * 0.14 : W * 0.04, rbX1 = ph ? W * 0.44 : W * 0.29, rbS = (ph ? 30 : 54) * S;
   if (!ANIM) { var rx = (rbX0 + rbX1) / 2; nAcc += rrect(rx - rbS * 0.4, rbY - rbS * 1.0, rbS * 0.8, rbS * 0.6, 4); nSteel += rrect(rx - rbS * 0.32, rbY - rbS * 1.5, rbS * 0.64, rbS * 0.46, 5) + rect(rx - rbS * 0.3, rbY - rbS * 0.42, rbS * 0.2, rbS * 0.42) + rect(rx + rbS * 0.1, rbY - rbS * 0.42, rbS * 0.2, rbS * 0.42); nDet += circ(rx - rbS * 0.12, rbY - rbS * 1.28, 2) + circ(rx + rbS * 0.12, rbY - rbS * 1.28, 2); }
   add(near, 'a', rect(-40, by, W + 80, 16 * s), C.top); add(near, 'b', rect(-40, by + 16 * s, W + 80, H), C.front);
-  nShade += rect(-40, by + 16 * s, W + 80, 5 * s) + ell(ex - 10 * s, by + 2, 130 * s * (ph ? 0.7 : 1), 5 * s) + ell(lx, by + 2, 26 * s, 4 * s) + ell(mugX, by + 2, 22 * s, 4 * s); nLight += rect(-40, by, W + 80, 2.5 * s);
+  nShade += rect(-40, by + 16 * s, W + 80, 5 * s) + ell(ex - 10 * s, by + 2, 130 * s * (ph ? 0.7 : 1), 5 * s) + ell(lx, by + 2, 26 * s, 4 * s) + ell(mugX, by + 2, (cv.x1 - cv.x0) * 0.5, 4 * s); nLight += rect(-40, by, W + 80, 2.5 * s);
   var dw = ph ? 120 : 200 * Z, dh = ph ? 44 : 54 * Z, dY = by + 30 * s; for (var dx0 = ph ? 28 : 110; dx0 + dw < W - 10; dx0 += dw + (ph ? 24 : 60 * Z)) { nDet += rrect(dx0, dY, dw, dh, 4); nShade += rect(dx0, dY + dh - 6, dw, 6); nBrass += rrect(dx0 + dw / 2 - 14 * s, dY + dh * 0.4, 28 * s, 6 * s, 3 * s); }
   add(near, 'c', nSteel, C.steel); add(near, 'd', nCopper, C.copper); add(near, 'e', nBrass, C.brass); add(near, 'f', nAcc, C.accent); add(near, 'g', nShade + (dk ? '' : opening), C.shade); add(near, 'h', nLight, C.light);
   stk(near, 's', nDet, C.det, 1.4);
@@ -5756,7 +5758,10 @@ SCENES.engineering = function (W, H, dk, rnd) {
   var run = null, rails = '';
   if (!ph) { var rx0 = W * 0.41, rx1 = W * 0.615, ry0 = H * 0.335, rdy = H * 0.042; run = {pts: [[rx1 + 18, ry0 - 10], [rx1, ry0 - 2], [rx0, ry0 + rdy * 0.6], [rx0 - 6, ry0 + rdy * 0.6 + 6], [rx0 + 8, ry0 + rdy * 1.1], [rx1, ry0 + rdy * 1.8], [rx1 + 6, ry0 + rdy * 1.8 + 6], [rx1 - 8, ry0 + rdy * 2.3], [rx0, ry0 + rdy * 3.0], [rx0 - 18, ry0 + rdy * 3.2], [rx0 - 18, ry0 + rdy * 3.6]], pipe: [[rx0 - 18, ry0 + rdy * 3.6], [rx0 - 18, ry0 + rdy * 3.9], [rx1 + 18, ry0 + rdy * 3.9], [rx1 + 18, ry0 - 10]], bell: [rx0 - 26, ry0 + rdy * 2.55], wheel: [rx0 + 30, ry0 + rdy * 0.6 - 18]};
     rails += pline([[rx1 + 6, ry0 + 4], [rx0, ry0 + rdy * 0.6 + 6]]) + pline([[rx0 + 6, ry0 + rdy * 1.1 + 6], [rx1, ry0 + rdy * 1.8 + 6]]) + pline([[rx1 - 6, ry0 + rdy * 2.3 + 6], [rx0, ry0 + rdy * 3.0 + 6]]);
-    [[rx0 + 20, ry0 + rdy * 0.6 + 4, ry0 + rdy * 1.1], [rx1 - 30, ry0 + rdy * 1.8 + 4, ry0 + rdy * 2.3], [rx1 - 30, ry0 + 6, ry0 + rdy * 0.6]].forEach(function (q) { det += seg(q[0], q[1], q[0], q[2]); });
+    // support struts run from one rail to the next (they used to stop short and dangle in mid-air)
+    var RL = [[rx1 + 6, ry0 + 4, rx0, ry0 + rdy * 0.6 + 6], [rx0 + 6, ry0 + rdy * 1.1 + 6, rx1, ry0 + rdy * 1.8 + 6], [rx1 - 6, ry0 + rdy * 2.3 + 6, rx0, ry0 + rdy * 3.0 + 6], [rx0 - 18, ry0 + rdy * 3.9 - 6, rx1 + 18, ry0 + rdy * 3.9 - 6]];
+    function railY(r, x) { return r[1] + (r[3] - r[1]) * (x - r[0]) / (r[2] - r[0]); }
+    [[rx0 + 20, 0, 1], [rx1 - 30, 0, 1], [rx1 - 30, 1, 2], [rx0 + 30, 2, 3]].forEach(function (q) { det += seg(q[0], railY(RL[q[1]], q[0]) + 2, q[0], railY(RL[q[2]], q[0]) - 2); });
     steel += m2_tube(run.pipe, 12); lit += m2_tube([[rx0 - 18, ry0 + rdy * 3.9 - 3], [rx1 + 15, ry0 + rdy * 3.9 - 3]], 2.5);
     yel += 'M' + PT(run.bell[0] - 13, run.bell[1] + 12) + ' Q' + PT(run.bell[0] - 12, run.bell[1] - 10) + ' ' + PT(run.bell[0], run.bell[1] - 12) + ' Q' + PT(run.bell[0] + 12, run.bell[1] - 10) + ' ' + PT(run.bell[0] + 13, run.bell[1] + 12) + ' Z ' + circ(run.bell[0], run.bell[1] + 14, 3.5); det += seg(run.bell[0], run.bell[1] - 12, run.bell[0], run.bell[1] - 26);
     if (!ANIM) red += circ(rx1 - 40, ry0 + 2 - 6, 6); }
