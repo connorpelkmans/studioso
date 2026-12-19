@@ -250,11 +250,12 @@
     const wrapW = num(na[4]) ? na[4] : 0;
     // fitW: the width neckwear wraps to, the body's own outline there as measured from the drawing (98-companion-neckfit.js), else
     // that 5th number. A neck item's sides reach NECK_REACH past its half-width hw (a scarf's rounded ends and their outline), so hw
-    // is set for them to end at the body's outline and not stand out past it; an item that reaches further says so (reach)
+    // is set for them to go NECK_WRAP past the body's outline, round it, and not stand out like a ring; an item that reaches further
+    // says so (reach)
     // over the arms: a companion whose arms start level with its neckwear (their upper part where it sits) wears it over them, one
     // whose arms only meet it lower down, under (scarfOverArms says so by hand; 98-companion-neckfit.js from the drawing)
     const overArms = !!(c.scarfOverArms || typeof COMP_NECK_OVER === "object" && COMP_NECK_OVER && COMP_NECK_OVER[c.id]);
-    const fitW = typeof COMP_NECK_FIT === "object" && COMP_NECK_FIT && num(COMP_NECK_FIT[c.id]) && wrapW ? Math.min(wrapW, COMP_NECK_FIT[c.id]) : wrapW;
+    const fitW = typeof COMP_NECK_FIT === "object" && COMP_NECK_FIT && num(COMP_NECK_FIT[c.id]) && wrapW ? COMP_NECK_FIT[c.id] : wrapW;
     const drapeW = num(na[5]) ? na[5] : 0, hwAt = (s, reach) => fitW ? f1(Math.max(12, fitW / 2 / s - (num(reach) ? reach : NECK_REACH) + NECK_WRAP)) : 0;
     // the cape's collar (its edge reaches 1 past hw): to the outline too (a 7th number sets it outright)
     const collarAt = s => num(na[6]) ? f1(na[6] / 2 / s) : fitW ? f1(Math.max(12, fitW / 2 / s - 1)) : 0;
@@ -292,20 +293,33 @@
     const hatEyes = T => { const e = c.eyes; if (!pt(T) || !e || !num(e.lx) || !num(e.rx) || !num(e.y)) return null; const s = num(T[2]) ? T[2] : 1, a = (num(T[3]) ? T[3] : 0) * Math.PI / 180;
       const inv = x => { const dx = x - T[0], dy = e.y - T[1]; return [f1((dx * Math.cos(a) + dy * Math.sin(a)) / s), f1((-dx * Math.sin(a) + dy * Math.cos(a)) / s)]; };
       const L = inv(e.lx), R = inv(e.rx); return {lx: L[0], ly: L[1], rx: R[0], ry: R[1], r: f1((num(e.r) ? e.r : 4) / s)}; };
-    const lifted = (a, art) => a.lift && num(a.lift[c.id]) ? `<g transform="translate(0 ${a.lift[c.id]})">${art}</g>` : art;
+    // and lower still, up to 6, where it would reach up behind the mouth (98-companion-neckfit.js: how low the mouth goes at rest or
+    // smiling, how high each neck item reaches in its middle): it sits under the mouth instead of hiding it
+    // (only as far as the body goes on below, so it doesn't hang off it: on a companion whose mouth is near its bottom it stays put,
+    // and the mouth, drawn after it, shows on it)
+    const ML = typeof COMP_MOUTH_LOW === "object" && COMP_MOUTH_LOW && Array.isArray(COMP_MOUTH_LOW[c.id]) ? COMP_MOUTH_LOW[c.id] : null;
+    // (and where the body has no room left, it's drawn shorter instead, its bottom edge where it was: to 60% of its height at most)
+    const TB = id => { const v = typeof COMP_NECK_TOP === "object" && COMP_NECK_TOP ? COMP_NECK_TOP[id] : null; return Array.isArray(v) && num(v[0]) && num(v[1]) ? v : null; };
+    const needOf = (id, dy) => { const v = TB(id); return !ML || !v ? 0 : Math.max(0, (ML[0] + 1 - na[1]) / ns - v[0] - dy); };
+    const underMouth = (id, dy) => f1(Math.min(6, ML ? ML[1] : 0, needOf(id, dy)));
+    const liftOf = a => { const dy = a.lift && num(a.lift[c.id]) ? a.lift[c.id] : 0; return dy + underMouth(a.id, dy); };
+    const lifted = (a, art) => { const dy0 = a.lift && num(a.lift[c.id]) ? a.lift[c.id] : 0, dy = liftOf(a), v = TB(a.id), rem = needOf(a.id, dy0) - (dy - dy0);
+      const k = v && rem > 0.2 && v[1] - v[0] > 0 ? f1(Math.max(0.6, (v[1] - v[0] - rem) / (v[1] - v[0])) * 100) / 100 : 1;
+      const sq = k < 1 ? `translate(0 ${f1(v[1])}) scale(1 ${k}) translate(0 ${f1(-v[1])})` : "";
+      return dy || sq ? `<g transform="${dy ? `translate(0 ${f1(dy)})` : ""}${sq}">${art}</g>` : art; };
     // pinScale: a side-pinned chest item worn with it is that much smaller, so the two sit side by side
     const pinK = MORE.filter(a => a.slot === "neck" && num(a.pinScale) && worn.includes(a.id)).reduce((k, a) => Math.min(k, a.pinScale), 1);
     const pinA = pt(chestA) && pinK < 1 ? [chestA[0], chestA[1], f1(chestA[2] * pinK)].concat(chestA.slice(3)) : chestA;
     // where that pinned item sits, as a box in a neck item's own drawing (box: [x1, y1, x2, y2] on the chest item, else about 16 square),
     // so a neck item can keep clear of it (the stethoscope's chest piece moves aside rather than cover the badge or hide under it)
     const pinItem = MORE.find(a => a.slot === "chest" && a.at !== "mid" && worn.includes(a.id));
-    const clearFor = a => { if (!pinItem || !pt(pinA)) return null; const b = Array.isArray(pinItem.box) ? pinItem.box : [-8, -8, 8, 8], k = (num(pinA[2]) ? pinA[2] : 1) / ns, dy = a.lift && num(a.lift[c.id]) ? a.lift[c.id] : 0;
+    const clearFor = a => { if (!pinItem || !pt(pinA)) return null; const b = Array.isArray(pinItem.box) ? pinItem.box : [-8, -8, 8, 8], k = (num(pinA[2]) ? pinA[2] : 1) / ns, dy = liftOf(a);
       const X = (pinA[0] - na[0]) / ns, Y = (pinA[1] - na[1]) / ns - dy; return {x1: X + b[0] * k, y1: Y + b[1] * k, x2: X + b[2] * k, y2: Y + b[3] * k}; };
     const neckArt = (a, part) => lifted(a, a[part](wrapW ? hwAt(ns, a.reach) : 21, clearFor(a)));
     const neckBack = MORE.filter(a => a.slot === "neck" && a.back && worn.includes(a.id)).map(a => acc(a.id, A.neck, neckArt(a, "back"))).join("");
     // a neck item's front (over(hw)): drawn after the chest items, so a pinned badge never covers it (the stethoscope's chest piece)
     const neckOver = MORE.filter(a => a.slot === "neck" && a.over && worn.includes(a.id)).map(a => acc(a.id, A.neck, neckArt(a, "over"))).join("");
-    const bodyWear = `${capePart(wrapW ? collarArt(collarAt(capeA[2])) : ACC_ART.capeCollar)}${acc("scarf", A.neck, wrapW ? scarfArt(hwAt(ns)) : "")}${MORE.filter(a => a.slot === "neck" && worn.includes(a.id)).map(a => acc(a.id, A.neck, neckArt(a, "art"))).join("")}${acc("star", chestA)}${acc("medal", medalA)}${MORE.filter(a => a.slot === "chest" && worn.includes(a.id)).map(a => acc(a.id, a.at === "mid" ? medalA : pinA)).join("")}${neckOver}${acc("bowtie", bowA)}`;
+    const bodyWear = `${capePart(wrapW ? collarArt(collarAt(capeA[2])) : ACC_ART.capeCollar)}${acc("scarf", A.neck, wrapW ? lifted({id: "scarf"}, scarfArt(hwAt(ns))) : "")}${MORE.filter(a => a.slot === "neck" && worn.includes(a.id)).map(a => acc(a.id, A.neck, neckArt(a, "art"))).join("")}${acc("star", chestA)}${acc("medal", medalA)}${MORE.filter(a => a.slot === "chest" && worn.includes(a.id)).map(a => acc(a.id, a.at === "mid" ? medalA : pinA)).join("")}${neckOver}${acc("bowtie", bowA)}`;
     // the blush's mask only needs the face's shape (its filter paints it white), so the copy drops the colour gradients:
     // otherwise every gradient id appeared twice in the drawing, once in the mask
     // (clip paths stay, so the shape is exact, under ids of their own)

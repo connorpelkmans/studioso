@@ -137,6 +137,10 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [S1], se
     await page.keyboard.press("Home"); await page.waitForTimeout(200); await page.click('#pdrStrip [data-id="1"]'); await page.waitForTimeout(400);
     ok(await page.inputValue("#pdrSn") === "Osmosis demo: red blood cells", "back on slide 1, its note is there");
     await shot("tn-3-slides");
+    // a flag made while recording keeps the moment it was made, so it can play the lecture from there afterwards
+    await page.click('#pdrAnno [data-id="fl"]'); await page.click('.pdr-pop [data-act="pdr-flag"][data-id="e"]'); await page.waitForTimeout(200); await page.keyboard.press("Escape");
+    const fm = await page.evaluate(() => { const R = window.__sbProStudy.rec(), h = (window.__sbProStudy.state().files.S1.hl || []).find(x => x.m === "f"); return h && {fk: h.fk, p: h.p, rs: h.rs === R.t0, rt: h.rt}; });
+    ok(fm && fm.fk === "e" && fm.p === 1 && fm.rs && fm.rt > 0, "a slide flagged On the Exam while recording keeps when in the lecture it was flagged: " + JSON.stringify(fm));
     await page.click('[data-act="lec-tn-back"]'); await page.waitForSelector(".lec-body .lec-tncards", {timeout: 4000});
     r = await rec();
     ok(r.turns.S1 && r.turns.S1.map(x => x[1]).join(",") === "0,1,2,0", "the pages turned are kept: " + JSON.stringify(r.turns.S1));
@@ -156,6 +160,7 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [S1], se
       return {lec: f.lec, note: note && {id: note.id, text: note.text, doc: note.doc, k: note.rp.k}}; });
     ok(sv.lec.follow && sv.lec.follow.S1 && sv.lec.follow.S1.length === 1 && sv.lec.turns.S1.length === 4 && sv.lec.att.some(a => a.k === "file" && a.id === "S1"), "the saved class keeps the turns and when the slides were followed");
     ok(sv.note && /^BIO101[^\n]*: Notes\n## Membranes/.test(sv.note.text) && /Slide 1: Osmosis demo/.test(sv.note.text) && /Slide 2: carrier proteins/.test(sv.note.text), "one note: the page's paragraphs, then the notes on the slides: " + JSON.stringify(sv.note && sv.note.text.slice(0, 160)));
+    ok(await page.evaluate(() => { const st = window.__sbProStudy.state(), L = Object.values(st.files).find(x => x.folderId === "lectures"), h = st.files.S1.hl.find(x => x.m === "f"); return !!L.lec.t0 && L.lec.t0 === h.rs; }), "the saved class keeps when it began, which ties the flag to it");
     ok(sv.note && /<h1[^>]*>Membranes/.test(sv.note.doc || "") && Object.keys(sv.note.k).length >= 6, "the note keeps the page, and the times of its lines: " + Object.keys(sv.note.k || {}).length);
 
     // opened again from the note: the page, to edit, with no recording bar
@@ -194,7 +199,7 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [S1], se
         modes: vis(".pdr-bar .pdr-modes"), bar2: vis(".pdr-bar2"), ink: vis("#inkBar"), inkTools: vis('#inkBar [data-act="ink-tool"]'), pde: !!(window.SBPDE && SBPDE.active()), pdeBar: vis(".pde-bar"), pdeTools: vis(".pde-bar .pde-tools"),
         save: vis(".pdr-save"), marks: vis(".pde-marks"), noting: !!window.SBPRO.reader().noting, cols: vis("#pdrAnnoSub .pdr-col")}; });
     let A = await anno();
-    ok(A.tools.join() === "sel,pen,erase,add,mark,eq,pic" && !A.modes && !A.bar2, "one row of tools, with Equation and no Sign or Read / Edit switch: " + JSON.stringify(A));
+    ok(A.tools.join() === "pick,sel,pen,erase,add,mark,eq,pic,fl,pg" && !A.modes && !A.bar2, "one row of tools, with Equation and no Sign or Read / Edit switch: " + JSON.stringify(A));
     ok(A.on === "sel" && A.cols && await page.locator("#pdrAnnoSub .pdr-seg button").count() === 2, "Highlight is on to start, with its colours and its two ways (Select Text, Draw): " + JSON.stringify(A));
     await page.click('#pdrAnno [data-id="pen"]'); await page.waitForTimeout(200); A = await anno();
     ok(A.on === "pen" && A.ink && !A.inkTools && !A.pde, "Pen: its colours and sizes show under the row: " + JSON.stringify(A));
@@ -216,6 +221,50 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [S1], se
     ok((await big()).strip && (await big()).head, "and both come back");
     await page.click('#inkBar .pdr-seg [data-id="sel"]'); await page.waitForTimeout(200); A = await anno();
     ok(A.on === "sel" && !A.ink && !A.pde && !A.noting, "Select Text turns the rest off: " + JSON.stringify(A));
+    /* The lecture tools: Select, flags, a page added after a slide, shapes on it, a note for each slide, All Slides, Export */
+    const tool = id => page.click(`#pdrAnno [data-id="${id}"]`), rd = () => page.evaluate(() => { const R = window.SBPRO.reader(), f = window.__sbProStudy.state().files.S1;
+      return {cur: R.cur, label: document.querySelector("#pdrPg").value, thumbs: [...document.querySelectorAll("#pdrStrip .pdr-th-n")].map(x => x.textContent).join(), tools: [...document.querySelectorAll('#pdrAnno [data-act="pdr-anno"]')].map(b => b.dataset.id).join(),
+        blank: !!document.querySelector(".pdr-page.on .pdr-blank"), xp: (f.xp || []).length, hl: (f.hl || []).map(h => (h.m || "hl") + (h.fk || h.g || "") + "@" + h.p)}; });
+    await tool("pick"); A = await anno();
+    ok(A.on === "pick" && !A.cols && !A.ink && !A.pde, "Select is its own tool, above Highlight: " + JSON.stringify(A));
+    await tool("sel");
+    await tool("fl"); await page.waitForSelector('.pdr-pop [data-act="pdr-flag"]');
+    const canPlay = await page.evaluate(() => { const L = Object.values(window.__sbProStudy.state().files).find(x => x.folderId === "lectures"); return !!(window.SBREPLAY && SBREPLAY.hasAudio(L)); });
+    await page.keyboard.press("Home"); await page.waitForTimeout(300); await tool("fl");
+    ok(await page.getAttribute('.pdr-pop [data-act="pdr-flag"][data-id="e"]', "aria-pressed") === "true" && await page.locator('.pdr-pop [data-act="pdr-play"]').count() === (canPlay ? 1 : 0) && await page.locator(".pdr-page.on .pdr-flag").count() === 1,
+      "the flag from class shows on its slide" + (canPlay ? ", with Play From Here" : ""));
+    await page.click('.pdr-pop [data-act="pdr-flag"][data-id="c"]'); await page.waitForTimeout(200); await page.keyboard.press("Escape");
+    ok(await page.locator(".pdr-page.on .pdr-flag").count() === 2 && await page.locator('#pdrStrip .pdr-th[data-id="1"] .pdr-th-fl i').count() === 2, "Confused Here is added beside it, and the preview shows both");
+    await page.keyboard.press("ArrowRight"); await page.waitForTimeout(300);
+    await tool("pg"); await page.waitForTimeout(800); let X = await rd();
+    ok(X.cur === 4 && X.label === "2a" && X.thumbs === "1,2,2a,3" && X.blank && X.xp === 1, "Add Page puts a blank page after the slide on screen, only when asked: " + JSON.stringify(X));
+    ok(X.tools === "pick,sel,pen,erase,tx,sh,ph,fl,pg", "on the added page a PDF's tools are the ones kept beside it (Text, Shapes, Picture): " + X.tools);
+    await tool("sh"); const pb = await page.locator(".pdr-page.on").boundingBox();
+    await page.mouse.move(pb.x + pb.width * 0.3, pb.y + pb.height * 0.6); await page.mouse.down(); await page.mouse.move(pb.x + pb.width * 0.5, pb.y + pb.height * 0.4, {steps: 4}); await page.mouse.up(); await page.waitForTimeout(200);
+    X = await rd();
+    ok(X.hl.includes("garrow@4") && await page.locator(".pdr-page.on .pdr-shape.sel svg path").count() >= 2, "an arrow drawn on it is kept, and selected to move or resize: " + X.hl.join());
+    await page.keyboard.press("ArrowLeft"); await page.waitForTimeout(300); X = await rd();
+    ok(X.cur === 2 && X.tools === "pick,sel,pen,erase,add,mark,eq,pic,fl,pg", "the arrow keys step through the pages in order, and the PDF's own tools come back on its slides: " + JSON.stringify([X.cur, X.tools]));
+    await page.click('[data-act="pdr-notes"]:visible'); await page.waitForSelector("#pdrNt"); await page.fill("#pdrNt", "Working: flux = P x dC");
+    await page.click(".pdr-arr-r"); await page.waitForTimeout(500); X = await rd();
+    ok(X.cur === 4 && X.hl.includes("sn@2") && await page.inputValue("#pdrNt") === "", "Notes keeps a note for each slide: " + X.hl.join());
+    await page.click('[data-act="pdr-grid"]:visible'); await page.waitForSelector("#pdrGridList .pdr-gt");
+    ok(await page.locator("#pdrGridList .pdr-gt").count() === 4, "All Slides shows every slide and the added page");
+    await page.click('[data-act="pdr-grid-f"][data-id="flag"]'); await page.waitForTimeout(200);
+    const flagged = await page.$$eval("#pdrGridList .pdr-gt:not([hidden])", a => a.map(b => b.dataset.id).join());
+    await page.click('[data-act="pdr-grid-f"][data-id="all"]'); await page.fill("#pdrGridQ", "flux"); await page.waitForTimeout(900);
+    const found = await page.$$eval("#pdrGridList .pdr-gt:not([hidden])", a => a.map(b => b.dataset.id).join());
+    ok(flagged === "1" && found === "2", "it filters to the flagged slides, and searches the slides and your notes: " + flagged + " / " + found);
+    await page.keyboard.press("Enter"); await page.waitForTimeout(300); X = await rd();
+    ok(X.cur === 2 && await page.locator("#pdrGrid").count() === 0, "Enter opens the slide found");
+    await page.evaluate(() => { window.__print = window.print; window.print = () => { window.__pdx = [...document.querySelectorAll("#sbPrint .pdx-pg .pdx-cap")].map(x => x.textContent.trim().replace(/\s+/g, " ")); }; });
+    await page.click('[data-act="pdr-export"]:visible'); await page.click('.pdr-pop [data-act="pdr-export-go"][data-id="mine"]'); await page.waitForFunction(() => window.__pdx, null, {timeout: 15000});
+    const pdx = await page.evaluate(() => { window.print = window.__print; return {caps: window.__pdx, note: /flux = P x dC/.test(document.querySelector("#sbPrint").textContent), arrow: document.querySelectorAll("#sbPrint .pdr-shape").length, open: !!window.SBPRO.reader()}; });
+    ok(/^Slide 1 .*On the Exam/.test(pdx.caps[0]) && pdx.caps[1] === "Slide 2" && pdx.caps[2] === "Page 2a" && pdx.note && pdx.arrow === 1 && pdx.open, "Export makes a PDF of the slides that were marked, with the flags, the note and the added page: " + JSON.stringify(pdx));
+    await page.waitForTimeout(1700);
+    await page.click(".pdr-arr-r"); await page.waitForTimeout(400); await page.click(".pdr-page.on .pdr-blank-x"); await page.click('.pdr-pop [data-act="pdr-xp-del2"]'); await page.waitForTimeout(700); X = await rd();
+    ok(X.cur === 2 && X.thumbs === "1,2,3" && X.xp === 0 && !X.hl.some(h => /@4$/.test(h)), "Remove Page takes the page and what was on it, after asking: " + JSON.stringify(X));
+    await page.click('[data-act="pdr-notes"]:visible'); await page.waitForTimeout(400);
     await page.evaluate(() => window.__sbProStudy.dlg().close()); await page.waitForTimeout(300);
     /* Record and Take Notes: the recorder asks how, and opens that as it starts */
     await capture(); await page.waitForSelector('[data-act="lcap-both"]'); await page.click('[data-act="lcap-both"]');
