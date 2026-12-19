@@ -1166,14 +1166,15 @@
     const gs = S.groups ? S.groups.slice().sort((a, b) => { const ia = gOrd.indexOf(a.id), ib = gOrd.indexOf(b.id); return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib); }) : S.groups;
     const cards = (gs || []).map(g => {
       const ms = S.members[g.id] || [], ch = S.changed[g.id] || 0;
-      const meta = [isProj(g) ? "Group Project" : isHub(g) ? "Course Hub" : "Study Group", plural(ms.length, "Member"), isOwner(g) ? "You Own It" : ""].filter(Boolean).join(" · ");
+      // each part keeps its words together, so a wrapped line breaks between parts ("You Own / It" left "It" alone on a line)
+      const meta = [isProj(g) ? "Group Project" : isHub(g) ? "Course Hub" : "Study Group", plural(ms.length, "Member"), isOwner(g) ? "You Own It" : ""].filter(Boolean).map(x => `<span class="g2-mseg">${esc(x)}</span>`).join(" · ");
       const pill = isProj(g) && g.project_due ? `<span class="g2-pill due">Due ${esc(fmtShort(g.project_due))}</span>` : ch ? `<span class="g2-pill grp-upd">${plural(ch, "Update")} for Your Copies</span>` : "";
       return `<article class="grp-card g2-card k-${isProj(g) ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}" data-sort-id="${esc(g.id)}" style="--c:${esc(grpColor(g))}">
         <button class="grp-main" data-act="grp-open" data-id="${esc(g.id)}">
           <span class="g2-band"><span class="g2-kick">${esc(g.course || (isProj(g) ? "Group Project" : isHub(g) ? "Course Hub" : "Study Group"))}</span></span>
           <span class="g2-ring" aria-hidden="true">${ringIcon(g)}</span>
           <span class="grp-name">${esc(g.name)}</span>
-          <span class="g2-meta">${esc(meta)}</span>
+          <span class="g2-meta">${meta}</span>
           <span class="gc-foot"><span class="grp-avs">${ms.slice(0, 6).map(m => av(m.display_name, m.user_id, g.id)).join("")}${ms.length > 6 ? `<span class="grp-av more">+${ms.length - 6}</span>` : ""}</span>${pill}</span>
         </button></article>`;
     }).join("");
@@ -1304,6 +1305,11 @@
     $$("#grpDetail .grp-pane").forEach(p => { p.hidden = p.dataset.pane !== t; });
     newsSeen(g.id, t);
     $$("#grpDetail .grp-tabs [role=tab]").forEach(b => { const on = b.dataset.t === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+    // phones: the row scrolls sideways, so a tab tapped while half cut off at the edge (Meetings, Members) is brought into view
+    // instead of staying selected but cut in half
+    const row = $("#grpDetail .grp-tabs"), ob = row && $(".on", row);
+    if (ob && row.scrollWidth > row.clientWidth) { const tr = row.getBoundingClientRect(), r = ob.getBoundingClientRect();
+      if (r.left < tr.left || r.right > tr.right) row.scrollTo({left: row.scrollLeft + r.left - tr.left - (tr.width - r.width) / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); }
     // the header stays the same on every tab (it used to fold to a slim title row past the first one, which read as the page jumping)
     if (hd) setTimeout(stickTabs, 0);
     if (was) hd._html = drawKey(headHtml(g));   // the tab row now matches a fresh draw, so a live update needn't redraw the header for it
@@ -1503,7 +1509,7 @@
       <div class="grp-card2">
         ${goal ? `<div class="grp-goal"><div class="grp-goal-top"><b>Group goal</b><span class="mini">${gMins(total)} of ${gMins(need)} (${gMins(goal)} each)</span></div><div class="score-bar"><i style="width:${Math.min(100, gPct(total, need))}%"></i></div>${total >= need ? `<span class="grp-chg">Goal reached. Nice teamwork.</span>` : mine && mine.f >= goal ? `<span class="grp-chg">You've hit your ${gMins(goal)}. Help the others get there.</span>` : mine ? `<span class="mini">You need ${gMins(Math.max(0, goal - mine.f))} more for your share.</span>` : ""}</div>` : ""}
         <div class="grp-seg" role="group" aria-label="Rank by"><button type="button" class="${mode === "focus" ? "on" : ""}" data-act="grp-lb" data-m="focus" aria-pressed="${mode === "focus"}">Focus Time</button><button type="button" class="${mode === "quiz" ? "on" : ""}" data-act="grp-lb" data-m="quiz" aria-pressed="${mode === "quiz"}">Quizzes Taken</button></div>
-        <ol class="grp-lb">${rows.map((r, i) => `<li class="${r.m.user_id === myId() ? "me" : ""}"><span class="rk${i === 0 && r.v > 0 ? " top" : ""}">${i + 1}</span>${av(r.m.display_name, r.m.user_id)}<span class="nm">${esc(r.m.display_name || "Member")}${r.m.user_id === myId() ? ` <span class="mini">(You)</span>` : ""}</span><span class="bar" aria-hidden="true"><i style="width:${Math.round(r.v / max * 100)}%"></i></span><b>${mode === "quiz" ? r.v : gMins(r.v)}</b></li>`).join("")}</ol>
+        <ol class="grp-lb">${rows.map((r, i) => `<li class="${r.m.user_id === myId() ? "me" : ""}"><span class="rk${i === 0 && r.v > 0 ? " top" : ""}">${i + 1}</span>${av(r.m.display_name, r.m.user_id)}<span class="nm"><span>${esc(r.m.display_name || "Member")}${r.m.user_id === myId() ? ` <span class="mini">(You)</span>` : ""}</span></span><span class="bar" aria-hidden="true"><i style="width:${Math.round(r.v / max * 100)}%"></i></span><b>${mode === "quiz" ? r.v : gMins(r.v)}</b></li>`).join("")}</ol>
         ${champ ? `<p class="mini grp-champ">Last week's champion: <b>${esc(mName(g.id, champ.user_id))}</b> with ${gMins(champ.focus_min)} of focus time.</p>` : `<p class="mini grp-champ">Focus sessions and quizzes you finish count automatically. Resets every Monday.</p>`}
       </div></section>`;
   }
@@ -2233,7 +2239,7 @@
     const ids = new Set(quizzes.map(q => q.id)), rows = GK.battle(ext.scores.filter(s => ids.has(s.item_id)), players), max = Math.max(1, ...rows.map(r => r.pct));
     return `<section class="grp-sec" id="grpBattle">${secHead(I_QUIZ, "Quiz Battle", plural(quizzes.length, "quiz", "quizzes"), join)}
       <div class="grp-card2"><p class="mini" style="margin:0 0 8px">Ranked by the average of each person's best score on the group's quizzes. Only members who joined are shown${inIt ? "" : ": join to add yours"}.</p>
-      <ol class="grp-lb">${rows.map((r, i) => `<li class="${r.id === myId() ? "me" : ""}${r.taken ? "" : " none"}"><span class="rk${i === 0 && r.taken ? " top" : ""}">${r.taken ? i + 1 : "–"}</span>${av(r.name, r.id)}<span class="nm">${esc(r.name)}${r.id === myId() ? ` <span class="mini">(You)</span>` : ""}<span class="mini">${r.taken ? plural(r.taken, "quiz", "quizzes") + " taken" : "Hasn't played yet"}</span></span><span class="bar" aria-hidden="true"><i style="width:${Math.round(r.pct / max * 100)}%"></i></span><b>${r.taken ? r.pct + "%" : ""}</b></li>`).join("")}</ol></div></section>`;
+      <ol class="grp-lb">${rows.map((r, i) => `<li class="${r.id === myId() ? "me" : ""}${r.taken ? "" : " none"}"><span class="rk${i === 0 && r.taken ? " top" : ""}">${r.taken ? i + 1 : "–"}</span>${av(r.name, r.id)}<span class="nm"><span>${esc(r.name)}${r.id === myId() ? ` <span class="mini">(You)</span>` : ""}</span><span class="mini">${r.taken ? plural(r.taken, "quiz", "quizzes") + " taken" : "Hasn't played yet"}</span></span><span class="bar" aria-hidden="true"><i style="width:${Math.round(r.pct / max * 100)}%"></i></span><b>${r.taken ? r.pct + "%" : ""}</b></li>`).join("")}</ol></div></section>`;
   }
 
   /* Actions for the pieces above */

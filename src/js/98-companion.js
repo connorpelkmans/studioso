@@ -204,6 +204,8 @@
   const ACC_GROUPS = [["Hats", ["head"]], ["Eyewear", ["face"]], ["Neckwear", ["neck"]], ["Chest", ["chest", "back"]], ["Hair", ["hair", "facial"]]];
   const slotOf = id => ACC_SLOT[id] || id;
   const TINTS = ["#E5484D", "#F2994A", "#FFD35A", "#4CB782", "#2FB5C9", "#5A95FF", "#8E6BE0", "#FF7A9C", "#8B6A4F", "#3A3450", "#FFFFFF"];
+  // what each swatch is called (read out and shown on hover; a hex code like "#3A3450" meant nothing)
+  const TINT_NAMES = {"#E5484D": "Red", "#F2994A": "Orange", "#FFD35A": "Yellow", "#4CB782": "Green", "#2FB5C9": "Teal", "#5A95FF": "Blue", "#8E6BE0": "Purple", "#FF7A9C": "Pink", "#8B6A4F": "Brown", "#3A3450": "Charcoal", "#FFFFFF": "White"};
   const hexOk = v => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
   // "hat_scarf" (presence), an array or a single id, to a clean list with one item per region
   const wornList = w => {
@@ -3216,6 +3218,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const on = wear.map(id => ACC.find(x => x.id === id)).filter(Boolean);
     // (with nothing on, a line saying where to start: "Nothing on" alone, small and grey, left the big preview card looking empty)
     if (!on.length) return `<span class="cp-acc-prev-t cp-acc-none"><b>Nothing On Yet</b><span class="mini">Pick a hat, glasses or more below to wear it.</span></span>`;
+    // listed from the top of the head down (hat, glasses, neck, chest), the way it's worn, not in the order they were put on
+    const ORDER = ["head", "hair", "face", "facial", "neck", "chest"], rank = a => { const i = ORDER.indexOf(slotOf(a.id)); return i < 0 ? ORDER.length : i; };
+    on.sort((a, b) => rank(a) - rank(b));
     return `<ul class="cp-acc-worn">${on.map(a => { const r = rarityOf(a), rn = RARITY_NAME[r] || r; return `<li title="${esc(rn)}"><i class="cp-rdot cp-rd-${r}" aria-hidden="true"></i><span>${esc(a.name)}</span><span class="sr">, ${esc(rn)}</span></li>`; }).join("")}</ul>`;
   }
   /* Build Your Look's companion (the Style Shop): drawn big and alive, so it shows what it's like. Its own drawing (sharp at any size)
@@ -3314,7 +3319,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         return `<button type="button" class="cp-pat${sel ? " on" : ""}" data-act="comp-pat" data-acc="${id}" data-pat="${k}" aria-pressed="${sel}" aria-label="${esc(label)}" title="${esc(label)}"><svg viewBox="0 0 20 20" aria-hidden="true">${k ? `<defs>${patDef(pid, k, col)}</defs><circle cx="10" cy="10" r="9" fill="url(#${pid})"/>` : `<circle cx="10" cy="10" r="9" fill="${col}"/>`}</svg></button>`; };
       return `<div class="cp-tint cp-pats" role="group" aria-label="${esc(a.name)} pattern"><span class="cp-tint-n">${esc(a.name)}</span><span class="cp-tint-sw">${sw("", "No Pattern")}${PATS.map(([k, n]) => sw(k, n)).join("")}</span></div>`; };
     const tintRow = id => { const a = ACC.find(x => x.id === id), cur = colOf(id);
-      return `<div class="cp-tint" role="group" aria-label="${esc(a.name)} color"><span class="cp-tint-n">${esc(a.name)}</span><span class="cp-tint-sw">${TINTS.map(h => `<button type="button" class="cp-sw${cur.toLowerCase() === h.toLowerCase() ? " on" : ""}" style="background:${h}" data-act="comp-tint" data-acc="${id}" data-color="${h}" aria-label="${h}" aria-pressed="${cur.toLowerCase() === h.toLowerCase()}"></button>`).join("")}${pro() ? `<input type="color" class="cp-tint-in" data-acc="${id}" value="${cur}" aria-label="Pick any color for ${esc(a.name)}">` : `<button type="button" class="cp-tint-any" data-act="comp-tint-pro" aria-label="Any color for ${esc(a.name)}, with Studyboard Pro" title="Any color, with Pro">${PRO_BADGE}</button>`}<button type="button" class="btn small" data-act="comp-tint" data-acc="${id}" data-color="" ${hexOk(tints[id]) ? "" : "disabled"}>Reset</button></span></div>`; };
+      return `<div class="cp-tint" role="group" aria-label="${esc(a.name)} color"><span class="cp-tint-n">${esc(a.name)}</span><span class="cp-tint-sw">${TINTS.map(h => `<button type="button" class="cp-sw${cur.toLowerCase() === h.toLowerCase() ? " on" : ""}" style="background:${h}" data-act="comp-tint" data-acc="${id}" data-color="${h}" aria-label="${TINT_NAMES[h] || h}" title="${TINT_NAMES[h] || h}" aria-pressed="${cur.toLowerCase() === h.toLowerCase()}"></button>`).join("")}${pro() ? `<input type="color" class="cp-tint-in" data-acc="${id}" value="${cur}" aria-label="Pick any color for ${esc(a.name)}">` : `<button type="button" class="cp-tint-any" data-act="comp-tint-pro" aria-label="Any color for ${esc(a.name)}, with Studyboard Pro" title="Any color, with Pro">${PRO_BADGE}</button>`}<button type="button" class="btn small" data-act="comp-tint" data-acc="${id}" data-color="" ${hexOk(tints[id]) ? "" : "disabled"}>Reset</button></span></div>`; };
     return `<div class="cp-tiles">${tiles}</div>
       ${c ? `<label class="cp-name"><span>Name</span><span class="cp-name-row"><input type="text" id="cpName" maxlength="${NAME_MAX}" value="${esc(nameOf(c))}" aria-label="Companion name" data-noenter><button type="button" class="btn small" data-act="comp-rename">Save</button></span></label>` : ""}
       <h3 class="fsec cp-acc-h">Accessories ${SC() ? SC().pill() : ""}</h3>

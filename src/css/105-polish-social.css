@@ -1,1 +1,63 @@
-/* Second UI polish pass (December 2026): Groups and calls, Notes, Companion, Focus, Search. Loaded last so these win cascade ties. */
+/* Second polish pass: Groups, Calls, Notes, Companion, Focus, Calculator, Whiteboard, Search. Loaded last. */
+
+/* Group cards: each part of the line under the name ("Group Project · 3 Members · You Own It") keeps its words together, so a
+   wrapped line no longer leaves "It" alone on the last line */
+.g2-card .g2-meta{text-wrap:balance}
+.g2-mseg{white-space:nowrap}
+
+/* Archived Notes: Put Back and Delete were run together with no space between them, and on a phone Delete wrapped onto a line of
+   its own. They stay together at the right of the row now */
+.ar-acts{display:inline-flex;align-items:center;gap:18px;margin-left:auto;white-space:nowrap}
+
+/* Project Overview, What's Behind: the two links in "No tasks yet. Start From a Plan or add your own in Tasks." made each line twice
+   as tall as the text */
+#grpDetail .grp-none .link-btn{padding:0;min-height:0;line-height:inherit;vertical-align:baseline}
+
+/* Team Deadline on a phone: the hint was squeezed into a narrow column (four lines) beside its button. The button goes under it */
+@media (max-width:639px){
+  #gxTeam.gx-card{flex-wrap:wrap}
+  #gxTeam .gx-ct{flex:1 1 100%}
+}
+
+/* Wardrobe colours in dark mode: the Charcoal swatch's border matched the dark card, so it was nearly invisible */
+:root[data-theme="dark"] .cp-sw{border-color:rgba(255,255,255,.4)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cp-sw{border-color:rgba(255,255,255,.4)}}
+
+/* Notes From Calls: the Ask box drew a second bordered box (the app's input style) inside its own border */
+.vcall-ask input.vcall-ask-in{border:0;background:none;box-shadow:none;border-radius:0;padding:0;min-height:36px}
+
+/* Notes From the Call: who and when for each task stopped short of the task's name box above them. They fill the row now */
+.vcall-tmeta select,.vcall-tmeta input{max-width:none}
+
+/* Show a Board and Quiz Together pickers: the chosen card's outline was cut off at the list's edge */
+.vcall-bpick,.vcall-qpick{padding:2px}
+
+/* Live captions in dark mode: the box is mixed from the text colour, which is near-white in dark mode, so it turned light grey
+   under white words and mint names, and could hardly be read. It stays a dark panel in both themes */
+:root[data-theme="dark"] .vcall-caps{background:#0A1020;border:1px solid var(--line)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .vcall-caps{background:#0A1020;border:1px solid var(--line)}}
+/* ...and the green "Notes On" badge kept its light-mode dark green text on the dark card */
+:root[data-theme="dark"] .vcall-badge.on{color:#5FD3A8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .vcall-badge.on{color:#5FD3A8}}
+/* Group > Shared: an empty Whiteboards / Concept Maps box kept its 12px bottom margin on top of the card's own 16px, so the card had
+   twice the room under the box as above its heading */
+.grp-wbs-body > .empty:last-child,.grp-cms-body > .empty:last-child{margin-bottom:0}
+/* Phones, Shared Decks: a deck's Study Now, Add Copy and Match plus its More and Remove don't fit on one line, so More and Remove
+   dropped to a line of their own under them. They sit at the top right, level with the deck's name, instead (a quiz's two buttons
+   still fit on one line with them, so quizzes are left as they are) */
+@media (max-width:639px){
+  #grpDecks .grp-item{position:relative}
+  #grpDecks .grp-item:has(.grp-item-btns > :is(.grp-more,.x-btn)) > .grp-item-main{padding-inline-end:72px}
+  #grpDecks .grp-item-btns > .x-btn{position:absolute;top:8px;inset-inline-end:8px}
+  #grpDecks .grp-item-btns > .grp-more{position:absolute;top:9px;inset-inline-end:46px}
+  #grpDecks .grp-item-btns > .grp-more:last-child{inset-inline-end:8px}
+  #grpDecks .grp-item-btns{justify-content:flex-start}
+}
+/* Search Everywhere: the Search / Ask switch and the course picker beside it are one row of controls but were different heights
+   (44 and 40 on a computer, 40 and 44 on a phone), so their tops and bottoms didn't line up. Both are 44 now */
+#sxDlg .sx-bar select{min-height:44px}
+@media (max-width:600px){#sxDlg .sx-mode > button{min-height:44px}}
+/* Focus Timer > Timer Settings on a phone: "Short Break min" and "Long Break min" wrap to two lines and "Focus min" doesn't, and
+   the row's equal-height labels stretched the Focus box to fill the gap, so it stood taller than the other two. The label text
+   takes the spare room now and the three boxes are the same height, side by side */
+#pomoSetD .three > label.f{grid-template-rows:1fr auto}
