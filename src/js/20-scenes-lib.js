@@ -228,7 +228,12 @@ SCENES.sunset = function (W, H, dk, rnd) {
   if (sd) add(mid, 'f', sd, 'rgba(255,240,235,0.85)');
   var hx = ph ? W * 0.02 : W * 0.02, hw = ph ? W * 0.45 : W * 0.3, hd = [];
   for (i = 0; i <= 20; i++) { var u = i / 20; hd.push([hx - hw * 0.4 + u * hw * 1.4, hz + 1 - (ph ? 26 : 38) * Math.pow(Math.max(0, 1 - u), 0.6) * (1 + 0.1 * Math.sin(u * 14))]); }
-  add(mid, 'c', poly(hd), dk ? '#3E1E44' : '#C98A92');
+  // the headland sits on the horizon: close its outline along the waterline (a bare poly() left a thin sliver floating in the sky)
+  var hdTop = hd.filter(function (p) { return p[0] > -40; }), hdT = '';
+  add(mid, 'c', poly(hd.concat([[hd[hd.length - 1][0], hz + 2], [hd[0][0], hz + 2]])), dk ? '#3E1E44' : '#C98A92');
+  hdTop.forEach(function (p, j) { var hh = hz + 1 - p[1]; if (j % 2 || hh < 9) return; var r = Math.min(9, 3 + hh * 0.2) * (ph ? 0.8 : 1); hdT += circ(p[0] + (j % 4 ? 4 : -3), p[1] - r * 0.15, r) + circ(p[0] + 4 + r, p[1] + r * 0.2, r * 0.75); });
+  add(mid, 'i', hdT, dk ? '#3E1E44' : '#C98A92');
+  add(mid, 'k', poly(hd.map(function (p) { return [p[0], p[1] + Math.max(0, hz + 1 - p[1]) * 0.55]; }).concat([[hd[hd.length - 1][0], hz + 2], [hd[0][0], hz + 2]])), dk ? '#331838' : '#B77882');
   var gl = '', wl = ''; for (var yy = hz + 3; yy < shore; yy += 4 + rnd() * 6) { var q = (yy - hz) / (shore - hz), w2 = 3 + (8 + q * (ph ? 50 : 90)) * rnd(), ox = (rnd() - 0.5) * (sr * 1.2 + q * 60); if (rnd() < 0.85) gl += seg(sx + ox - w2, yy, sx + ox + w2, yy); }
   stk(refl, 's', gl, dk ? 'rgba(255,190,150,0.6)' : 'rgba(255,245,200,0.95)', 2);
   add(refl, 'a', ell(sx, hz + 18, sr * 1.1, 22), dk ? 'rgba(255,150,120,0.35)' : 'rgba(255,230,170,0.6)');
@@ -250,14 +255,16 @@ SCENES.sunset = function (W, H, dk, rnd) {
   if (ANIM) { ANIM.crown = pc; ANIM.palmX = pb[0]; add(near, 'd', rings, dk ? '#1E0E1E' : '#6E4436'); }
   else { add(near, 'c', fronds, dk ? '#2A1A30' : '#6A7A48');
   add(near, 'd', rings + circ(pc[0] + 6, pc[1] + 8, 6) + circ(pc[0] - 5, pc[1] + 9, 6) + circ(pc[0], pc[1] + 15, 6), dk ? '#1E0E1E' : '#6E4436'); }
-  var peb = '', sa = '', sb = '', rib = '', star = '', crabB = '', crabL = '', eyes = '', gl2 = '';
+  var peb = '', sa = '', sb = '', rib = '', sRib = '', shellSh = '', star = '', crabB = '', crabL = '', eyes = '', gl2 = '';
   var top = shore + (ph ? 44 : 56), cells = spread(0, top, W, H - top - (ph ? 30 : 10), ph ? 105 : 150, ph ? 90 : 85, rnd, 0.85);
   var crabs = ph ? [[0.34, 0.79, 1.25, 0], [0.76, 0.86, 1.4, 1]] : [[0.52, 0.8, 1.45, 0], [0.76, 0.91, 1.65, 1], [0.3, 0.93, 1.35, 1]];
   cells.forEach(function (c, idx) { if (c.q > 0.8) { if (c.q > 0.9) peb += ell(c.x, c.y, 3 + c.r * 3, 2 + c.r * 2); return; } if (!ph && Math.abs(c.x - pb[0]) < 50) return; if (crabs.some(function (cb) { return Math.abs(c.x - W * cb[0]) < 60 && Math.abs(c.y - H * cb[1]) < 50; })) return;
     var r = (ph ? 14 : 19) + c.r * 10 + (c.y - top) / H * 30, deg = (c.k - 0.5) * 70, kind = idx % 4;
-    if (kind === 0 || kind === 2) { var sc = b1_scallop(c.x, c.y, r, deg); if (kind === 0) sa += sc.body; else sb += sc.body; rib += sc.rib; }
+    if (kind === 0 || kind === 2) { var sc = b1_scallop(c.x, c.y, r, deg); if (kind === 0) sa += sc.body; else sb += sc.body; sRib += sc.rib; }
     else if (kind === 1) { var cn = b1_conch(c.x, c.y, r * 1.1, deg - 20); sb += cn.body; rib += cn.band; }
     else star += b1_starfish(c.x, c.y, r * 0.95, c.k * 70);
+    // a soft contact shadow under every shell and starfish (they used to float on the sand; the crabs already had one)
+    shellSh += ell(c.x + r * 0.12, c.y + r * (kind === 3 ? 0.5 : 0.32), r * (kind === 3 ? 0.85 : 0.95), r * 0.24);
     if (dk) gl2 += circ(c.x, c.y, r * 1.6); });
   crabs.forEach(function (cb) { if (ANIM) { (ANIM.crabs = ANIM.crabs || []).push({x: W * cb[0], y: H * cb[1], s: cb[2]}); ANIM.sandTop = top; return; } var cr = b1_crab(W * cb[0], H * cb[1], cb[2], cb[3]); crabB += cr.body; crabL += cr.legs; eyes += cr.eyes; });
   add(near, 'a', eyes, '#2A1420'); add(mid, 'h', peb, null);
@@ -265,6 +272,9 @@ SCENES.sunset = function (W, H, dk, rnd) {
   add(near, 'g', star, dk ? '#E08A5A' : '#F08A4E'); add(near, 'h', crabB, dk ? '#C8505A' : '#E0584E');
   stk(near, 's', crabL, dk ? '#C8505A' : '#E0584E', 2.2);
   stk(near, 't', rib, dk ? 'rgba(120,50,80,0.55)' : 'rgba(200,110,95,0.55)', 1.3);
+  // scallop ribs are thin wedges: fill them (stroking their outlines drew hollow double lines)
+  add(near, 'i', sRib, dk ? 'rgba(120,50,80,0.5)' : 'rgba(200,110,95,0.5)');
+  add(mid, 'j', shellSh, dk ? 'rgba(30,8,30,0.3)' : 'rgba(190,130,90,0.28)');
   if (dk) add(far, 'c', gl2, 'rgba(255,190,200,0.12)');
   if (ANIM) ANIM.gulls = (ph ? [[0.62, 0.44], [0.7, 0.42], [0.55, 0.45]] : [[0.56, 0.12], [0.61, 0.09], [0.66, 0.13], [0.78, 0.26]]).map(function (b) { return {x: W * b[0], y: H * b[1]}; });
   else if (!dk) { var bd = ''; (ph ? [[0.62, 0.44], [0.7, 0.42], [0.55, 0.45]] : [[0.56, 0.12], [0.61, 0.09], [0.66, 0.13], [0.78, 0.26]]).forEach(function (b) { bd += b1_bird(W * b[0], H * b[1], 1.1); }); stk(mid, 's', bd, '#8A4A5A', 1.5); }
@@ -1530,16 +1540,24 @@ SCENES.mint = function (W, H, dk, rnd) {
   var bs = spread(0, H, W, 1, ph ? 70 : 110, 10, rnd, 0.8);
   bs.forEach(function (c) { b3_sprig(near, c.x, H + 10, H * (ph ? 0.14 : 0.18) * (0.7 + c.r * 0.6), (c.k - 0.5) * 50 * u, (ph ? 34 : 42) * (0.85 + c.q * 0.3), rnd, ['a', 'a', 'a', ANIM ? 't' : null], 3); });
   var hero = ph ? [[0.14, 0.4, 30, 50], [0.56, 0.47, -40, 58], [0.94, 0.36, -30, 50]] : [[0.08, 0.3, 30, 70], [0.5, 0.5, 50, 86], [0.7, 0.4, -40, 76], [0.9, 0.56, -60, 90], [0.3, 0.3, 20, 66]];
-  if (ANIM) { ANIM.sprigs = []; ANIM.rows = [R[0].sc, R[1].sc]; ANIM.ph = ph; ANIM.u = u; ANIM.hz = hz; ANIM.col = {stem: dk ? '#2A6A4A' : '#4A9660', lo: dk ? '#1C6E4A' : '#2A8C5C', hi: dk ? '#2A9064' : '#48B07A', vein: dk ? 'rgba(160,240,200,0.3)' : 'rgba(215,250,230,0.55)', ice: cols, chip: chip}; }
+  if (ANIM) { ANIM.sprigs = []; ANIM.rows = [R[0].sc, R[1].sc]; ANIM.ph = ph; ANIM.u = u; ANIM.hz = hz; ANIM.col = {stem: dk ? '#3E8E64' : '#4A9660', lo: dk ? '#1C6E4A' : '#2A8C5C', hi: dk ? '#2A9064' : '#48B07A', vein: dk ? 'rgba(160,240,200,0.3)' : 'rgba(215,250,230,0.55)', ice: cols, chip: chip}; }
   hero.forEach(function (p) { if (ANIM) { ANIM.sprigs.push(b3_mintParts(W * p[0], H + 10, H * p[1], p[2] * u, p[3], rnd)); if (dk) add(far, 'c', circ(W * p[0] + p[2] * u * 0.6, H * (1 - p[1] * 0.75), 90), 'rgba(70,230,160,0.14)'); return; } b3_mintSprig(near, W * p[0], H + 10, H * p[1], p[2] * u, p[3], rnd); if (dk) add(far, 'c', circ(W * p[0] + p[2] * u * 0.6, H * (1 - p[1] * 0.75), 90), 'rgba(70,230,160,0.14)'); });
   add(near, 'a', '', dk ? '#164834' : '#3C9A6C');
   if (dk) spread(0, H * 0.5, W, H * 0.5, 130, 110, rnd, 1).forEach(function (c) { if (c.q < 0.4) { if (ANIM) ANIM.flies = (ANIM.flies || '') + circ(c.x, c.y, 1.7); else add(near, 'h', circ(c.x, c.y, 1.7), '#D8FFB0'); add(far, 'd', circ(c.x, c.y, 10), 'rgba(200,255,150,0.5)'); } });
-  add(near, 'b', '', dk ? '#2A6A4A' : '#4A9660');
+  add(near, 'b', '', dk ? '#3E8E64' : '#4A9660'); // dark mode: the stems were the same green as the ice cream behind them, so the leaves seemed to float
   add(near, 'c', '', dk ? '#1C6E4A' : '#2A8C5C'); add(near, 'd', '', dk ? '#2A9064' : '#48B07A'); stk(near, 't', '', dk ? 'rgba(160,240,200,0.3)' : 'rgba(215,250,230,0.55)', 1.1);
-  var cu = '', cuh = ''; (ph ? [[0.32, 0.86], [0.76, 0.84]] : [[0.4, 0.9], [0.8, 0.86], [0.6, 0.96], [0.2, 0.94]]).forEach(function (p) { var x = W * p[0], y = H * p[1], r = 16 * u + rnd() * 8; var a1 = (rnd() - 0.5) * 50, a2 = a1 + 40 + rnd() * 50; cu += rotEll(x, y, r * 1.1, r * 0.42, a1) + rotEll(x + r * 2, y + 6, r * 0.85, r * 0.36, a2); cuh += rotEll(x - r * 0.1, y - r * 0.14, r * 0.8, r * 0.1, a1) + rotEll(x + r * 1.9, y + 6 - r * 0.12, r * 0.6, r * 0.08, a2) + circ(x + r * 0.95, y, r * 0.22) + circ(x + r * 2.7, y + 6, r * 0.18); });
-  if (ANIM) ANIM.curls = {d: cu, h: cuh, c: dk ? '#3A2418' : '#5A3A28', ch: dk ? '#5A3A28' : '#8A6048'};
+  // chocolate curls: rolled shavings (a tube with a rounded end, its open end showing the spiral, a sheen along the top)
+  // resting on the ice cream with a soft shadow; they used to be two loose ovals with a dot floating off one end
+  var cu = '', cuh = '', cur = '', cus = '';
+  function m3_curl(x, y, L, T, a) { var pts = [[-L / 2, -T / 2], [L / 2, -T / 2]], i; for (i = 1; i < 12; i++) { var q = -Math.PI / 2 + i / 12 * Math.PI; pts.push([L / 2 + Math.cos(q) * T / 2, Math.sin(q) * T / 2]); } pts.push([L / 2, T / 2], [-L / 2, T / 2]);
+    var e = rotp([[-L / 2, 0], [-L / 2 + T * 0.04, T * 0.04]], x, y, a);
+    cu += b2_polyA(rotp(pts, x, y, a)); cuh += rotEll(e[0][0], e[0][1], T * 0.3, T * 0.5, a) + b2_polyA(rotp([[-L / 2 + T * 0.35, -T * 0.34], [L / 2 - T * 0.15, -T * 0.34], [L / 2 - T * 0.05, -T * 0.22], [-L / 2 + T * 0.35, -T * 0.22]], x, y, a));
+    cur += rotEll(e[1][0], e[1][1], T * 0.16, T * 0.3, a); cus += ell(x + T * 0.2, y + T * 0.62, L * 0.62, T * 0.22); }
+  (ph ? [[0.32, 0.86], [0.76, 0.84]] : [[0.4, 0.9], [0.8, 0.86], [0.6, 0.96], [0.2, 0.94]]).forEach(function (p) { var x = W * p[0], y = H * p[1], r = 16 * u + rnd() * 8; var a1 = (rnd() - 0.5) * 30, a2 = a1 + 25 + rnd() * 30;
+    m3_curl(x, y, r * 2.3, r * 0.78, a1); m3_curl(x + r * 2.3, y + 8, r * 1.7, r * 0.62, a2); });
+  if (ANIM) ANIM.curls = {d: cu, h: cuh, r: cur, s: cus, c: dk ? '#3A2418' : '#5A3A28', ch: dk ? '#6A4632' : '#9A6E52', sc: dk ? 'rgba(0,16,10,0.3)' : 'rgba(30,100,70,0.2)'};
   // chocolate curls sit behind the mint plants: on the layer under them (or the canvas under them when animated)
-  else { add(mid, 'i', cu, dk ? '#3A2418' : '#5A3A28'); add(mid, 'j', cuh, dk ? '#5A3A28' : '#8A6048'); }
+  else { add(mid, 'i', cus, dk ? 'rgba(0,16,10,0.3)' : 'rgba(30,100,70,0.2)'); add(mid, 'j', cu, dk ? '#3A2418' : '#5A3A28'); add(mid, 'k', cuh, dk ? '#6A4632' : '#9A6E52'); add(mid, 'l', cur, dk ? '#3A2418' : '#5A3A28'); }
   return b3_out({sky: sky, far: far, refl: refl, mid: mid, near: near});
 };
 
@@ -1585,11 +1603,14 @@ SCENES.candy = function (W, H, dk, rnd) {
   spread(0, hz + H * 0.24, W, H * 0.8 - hz, ph ? 90 : 120, 80, rnd, 1).forEach(function (c) { if (c.q > 0.5) return; var tt = 0, best = 1e9; for (var q = 0; q <= 1; q += 0.02) { var d = Math.abs(py(q) - c.y); if (d < best) { best = d; tt = q; } } if (Math.abs(c.x - px(tt)) < pw(tt) * 1.3) return; var r = (9 + c.r * 7) * u * (0.6 + (c.y - hz) / (H - hz)); gum[Math.floor(c.k * 3)] += 'M' + PT(c.x - r, c.y) + ' a' + n1(r) + ' ' + n1(r * 1.15) + ' 0 0 1 ' + n1(2 * r) + ' 0 Z '; sug += circ(c.x - r * 0.3, c.y - r * 0.7, r * 0.12) + circ(c.x + r * 0.25, c.y - r * 0.45, r * 0.1); });
   add(near, 'a', gum[0], dk ? '#9A4A8A' : '#F5A3C7'); add(near, 'b', gum[1], dk ? '#6A58B0' : '#C6B2F7'); add(near, 'c', gum[2], dk ? '#3F8C88' : '#9EDFD2');
   var cs = ['', '', ''], stp = '', hi = '', csh = '', pl = '', nsw = '', nst = '', bowNR = '', bowNK = '', spots = spotsC;
-  spots.forEach(function (sp, i) { var cd = b3_candy(W * sp[0], H * sp[1], 28 * u * sp[2], (rnd() - 0.5) * 50); if (ANIM) (ANIM.spots = ANIM.spots || []).push({x: W * sp[0], y: H * sp[1], s: 28 * u * sp[2]}); cs[i % 3] += cd.body + cd.ends; stp += cd.stripe; hi += cd.hi; csh += cd.shade + cd.knot; pl += cd.pleat; if (dk) add(far, 'e', circ(W * sp[0], H * sp[1], 50 * sp[2] * u), 'rgba(200,140,255,0.3)'); });
+  var cShadow = '';
+  spots.forEach(function (sp, i) { var cd = b3_candy(W * sp[0], H * sp[1], 28 * u * sp[2], (rnd() - 0.5) * 50), s0 = 28 * u * sp[2]; cShadow += ell(W * sp[0] + s0 * 0.12, H * sp[1] + s0 * 0.7, s0 * 1.45, s0 * 0.24); if (ANIM) (ANIM.spots = ANIM.spots || []).push({x: W * sp[0], y: H * sp[1], s: 28 * u * sp[2]}); cs[i % 3] += cd.body + cd.ends; stp += cd.stripe; hi += cd.hi; csh += cd.shade + cd.knot; pl += cd.pleat; if (dk) add(far, 'e', circ(W * sp[0], H * sp[1], 50 * sp[2] * u), 'rgba(200,140,255,0.3)'); });
   var big = ph ? [[W + 20, H * 0.6, 58], [-24, H * 0.74, 50]] : [[W - 40, H * 0.5, 80], [W * 0.43, H * 0.66, 50]], bst = '', bsw = '';
   big.forEach(function (b, i) { var r = b[2] * u; bst += rrect(b[0] - r * 0.08, b[1] + r * 0.97, r * 0.16, H, r * 0.08); nst += b2_polyA([[b[0] + r * 0.01, b[1] + r * 0.97], [b[0] + r * 0.08, b[1] + r * 0.97], [b[0] + r * 0.08, H + 10], [b[0] + r * 0.01, H + 10]]); cs[(i + 1) % 3] += circ(b[0], b[1], r);
     var bw = b3_bow(b[0], b[1] + r * 1.1, r * 0.62); bowNR += bw.ribbon; bowNK += bw.knot;
     if (ANIM) (ANIM.pops = ANIM.pops || []).push({x: b[0], y: b[1], r: r, i: i, sh: b3_popShade(0, 0, r), gl: b3_popGloss(0, 0, r)}); else { nsw += b3_swirl(b[0], b[1], r * 0.96, 4, i * 0.7); csh += b3_popShade(b[0], b[1], r); hi += b3_popGloss(b[0], b[1], r); } if (dk) add(far, 'f', circ(b[0], b[1], r * 2), 'rgba(255,140,210,0.3)'); });
+  // the wrapped candies rest on the meadow: a soft contact shadow under each (they used to hover with nothing under them)
+  add(mid, 'o', cShadow, dk ? 'rgba(10,0,20,0.32)' : 'rgba(120,70,130,0.16)');
   add(near, 'd', cs[0], dk ? '#A070E0' : '#B58CF5'); add(near, 'e', cs[1], dk ? '#E0609E' : '#F37DB5'); add(near, 'f', cs[2], dk ? '#E6B84E' : '#F9C74F');
   if (ANIM) ANIM.popC = PC;
   add(near, 'g', bst, dk ? '#F2E4F4' : '#FFFFFF');
@@ -1780,7 +1801,8 @@ SCENES.baking = function (W, H, dk, rnd) {
       else if (k === 1) { doi(xx + s * 0.05, y, s * 0.78); macStack(xx - s * 0.3, y, s * 0.6, 3, i % 3); macStack(xx + s * 0.4, y, s * 0.6, 2, (i + 1) % 3); }
       else if (k === 2) cupcake(xx, y, s * 0.9, si * 31 + i * 9);
       else tart(xx, y, s * 0.9);
-      if (si === shelfY.length - 1 && i % 2 === 1) { var tx2 = xx + s * 0.62; tags += RR(tx2 - 12 * u, y - 13 * u, 24 * u, 12 * u, 2 * u); tagT += seg(tx2 - 7 * u, y - 8 * u, tx2 + 7 * u, y - 8 * u) + seg(tx2 - 4 * u, y - 4.5 * u, tx2 + 4 * u, y - 4.5 * u); } } });
+      // price cards clip to the case's front rail under their treat (they used to stand on the shelf poking into the macarons)
+      if (si === shelfY.length - 1 && i % 2 === 1) { var tx2 = xx, ty2 = y + 7 * u; tags += RR(tx2 - 12 * u, ty2, 24 * u, 12 * u, 2 * u) + RR(tx2 - 2 * u, ty2 - 4 * u, 4 * u, 5 * u, 1 * u); tagT += seg(tx2 - 7 * u, ty2 + 5 * u, tx2 + 7 * u, ty2 + 5 * u) + seg(tx2 - 4 * u, ty2 + 8.5 * u, tx2 + 4 * u, ty2 + 8.5 * u); } } });
   // the cake on its stand
   var kx = ph ? W * 0.52 : W * 0.72, kw = (ph ? 130 : 170) * u, kh = (ph ? 96 : 112) * u, ky = cty - 66 * u, PRd = kw * 0.66, pry = PRd * 0.12, Rk = kw / 2, cry = Rk * 0.12, cb = ky + 4 * u, topY = cb - kh;
   stand += EL(kx, ky + 4 * u, PRd, pry) + P(AP(kx, ky + 4 * u, PRd, pry, 0, PI, 24).concat(AP(kx, ky + 9 * u, PRd * 0.97, pry, PI, 0, 24)));
@@ -1856,14 +1878,17 @@ SCENES.bokeh = function (W, H, dk, rnd) {
   var gb = '', gf = '', gh = H * (ph ? 0.2 : 0.26);
   for (x = -10; x < W + 10; x += ph ? 3.5 : 4.5) { var hh = gh * (0.3 + 0.7 * rnd()) * (0.7 + 0.3 * Math.sin(x / 70 + 1)); var bl = b4_blade(x + rnd() * 4, H + 4, hh, 5 + rnd() * 5, (rnd() - 0.4) * hh * 0.35); if (rnd() < 0.5) gb += bl; else gf += bl; }
   add(near, 'a', gb, dk ? '#2C2854' : '#9A96C8'); add(near, 'b', gf, dk ? '#1E1B3E' : '#7B77AE');
-  var stems = '', heads = '', fl = '', fc = '';
+  var stems = '', heads = '', fl = '', fc = '', stLv = '';
   var sx = ph ? [0.14, 0.78, 0.92] : [0.56, 0.7, 0.86, 0.95, 0.08];
   sx.forEach(function (f, i) { var x0 = W * f, top = H - gh * (1.5 + (i % 2) * 0.7), lean = (i % 2 ? 1 : -1) * 14; stems += b4_stem(x0, H + 4, x0 + lean * 0.2, (H + top) / 2, x0 + lean, top, 2.4, 1.6);
+    // a pair of narrow leaves where the stalk clears the grass, so the long stalks read as plants rather than bare wires
+    [[0.34, 1], [0.46, -1]].forEach(function (lf2, j) { var ty = H - (H - top) * lf2[0], tt = (H + 4 - ty) / (H + 4 - top), sxp = x0 + lean * tt * tt * 0.9, sd = lf2[1] * (i % 2 ? -1 : 1), L = (ph ? 32 : 48) * (1 - j * 0.2);
+      stLv += b4_curveLeaf(sxp, ty, L, (ph ? 5 : 7) * (1 - j * 0.15), sd > 0 ? -34 : -146, sd > 0 ? 0.25 : -0.25); });
     if (i % 2 === 0) { for (var k = 0; k < 22; k++) { var a = k / 22 * Math.PI * 2, e = [x0 + lean + Math.cos(a) * 15, top + Math.sin(a) * 15]; heads += seg(x0 + lean, top, x0 + lean + Math.cos(a) * 13.4, top + Math.sin(a) * 13.4); fc += circ(e[0], e[1], 1.5); } fl += circ(x0 + lean, top, 3); }
     else { for (var p = 0; p < 5; p++) { var aa = p / 5 * 360 + 18; fl += leaf(x0 + lean, top, 11, 5, aa); } fc += circ(x0 + lean, top, 3); } });
-  add(near, 'c', stems, dk ? '#121026' : '#7B77AE');
+  add(near, 'c', stems, dk ? '#3A3672' : '#7B77AE'); // dark mode: the stalks were near-black on the night ground, so the flower heads floated
   stk(near, 't', heads, dk ? 'rgba(220,220,255,0.55)' : 'rgba(255,255,255,0.95)', 0.9);
-  add(near, 'd', fl, dk ? '#B8B4FF' : '#FFFFFF'); add(near, 'e', fc, dk ? '#E8E6FF' : '#F2C46A');
+  add(near, 'd', fl, dk ? '#B8B4FF' : '#FFFFFF'); add(near, 'e', fc, dk ? '#E8E6FF' : '#F2C46A'); add(near, 'g', stLv, dk ? '#3A3672' : '#7B77AE');
   if (dk) spread(0, 0, W, hz * 0.7, 60, 60, rnd, 1).forEach(function (c) { if (c.q >= 0.35) return; var r = 0.6 + c.r * 0.7; if (c.y > hz - 12 || trees.some(function (o) { return Math.hypot(o[0] - c.x, o[1] - c.y) < o[2] + 4; })) return; if (ANIM) { (ANIM.stars = ANIM.stars || []).push({x: c.x, y: c.y, r: r}); return; } if (ob.some(function (o) { return Math.hypot(o[0] - c.x, o[1] - c.y) < o[2] + 2; })) return; add(near, 'f', circ(c.x, c.y, r), 'rgba(255,250,235,0.7)'); });
   return {sky: sky, far: far, mid: mid, near: near};
 };
@@ -1921,7 +1946,7 @@ SCENES.neon = function (W, H, dk, rnd) {
     else { col.push([[cx - 34, cy - 12], [cx + 30, cy - 12], [cx + 30, cy + 12], [cx - 34, cy + 12], [cx - 34, cy - 12]]); var wv = []; for (var q3 = 0; q3 <= 14; q3++) wv.push([cx - 26 + q3 * 3.8, cy + Math.sin(q3 / 14 * Math.PI * 3) * 6]); other.push(wv); }
     [[tubesB, nB0], [tubesM, nM0]].forEach(function (tt) { for (var z = tt[1]; z < tt[0].length; z++) tt[0][z] = tt[0][z].map(function (p) { return [cx + (p[0] - cx) * SC, cy + (p[1] - cy) * SC]; }); });
     if (ANIM) (ANIM.signs = ANIM.signs || []).push({cx: cx, cy: cy, kind: kind, B: tubesB.slice(nB0), M: tubesM.slice(nM0), tick: kind === 3 ? other[other.length - 1] : null, tickM: other === tubesM});
-    shopGlow += ell(sx0 + sw / 2, sy0 + shopH * 0.5, sw * 0.32, shopH * 0.26); for (var pl = 0; pl < 3; pl++) { var plx = sx0 + sw * (0.2 + pl * 0.3); pend += rect(plx - 0.6, sy0 + 8, 1.2, 14) + poly(b4_arc(plx, sy0 + 28, 7, Math.PI, Math.PI * 2, 8)); pglow += circ(plx, sy0 + 28, 13); }
+    shopGlow += ell(sx0 + sw / 2, sy0 + shopH * 0.5, sw * 0.32, shopH * 0.26); var ply = sy0 + (shopH - 24) * 0.22 + 12; for (var pl = 0; pl < 3; pl++) { var plx = sx0 + sw * (0.2 + pl * 0.3); pend += rect(plx - 0.6, sy0 + 8, 1.2, ply - sy0 - 14) + poly(b4_arc(plx, ply, 7, Math.PI, Math.PI * 2, 8)); pglow += circ(plx, ply, 13); } // the pendants hang below the window's transom bar (their shades used to sit right on it)
     var shY = [sy0 + shopH * 0.42, sy0 + shopH * 0.64]; shY.forEach(function (yy) { shelf += rect(sx0 + 8, yy, sw - 16, 3); }); shelf += rect(sx0 + 8, gy - 28, sw - 16, 16);
     shY.concat([gy - 28]).forEach(function (yy, si) { for (var ix = sx0 + 12 + rnd() * 6, ii = 0; ix < sx0 + sw - 18; ii++) { var iw = 5 + rnd() * 6, ih = (si === 2 ? 6 : 7) + rnd() * (si === 2 ? 6 : 10), kd = rnd(); if (kd < 0.12) { ix += iw + 4; continue; } var it = kd < 0.4 ? rrect(ix, yy - ih, iw, ih, 1.5) : kd < 0.7 ? poly([[ix, yy], [ix, yy - ih * 0.7], [ix + iw * 0.25, yy - ih], [ix + iw * 0.75, yy - ih], [ix + iw, yy - ih * 0.7], [ix + iw, yy]]) : b2_ellA(ix + iw / 2, yy - iw * 0.45, iw / 2, iw * 0.45); if ((ii + si) % 2) itemA += it; else itemB += it; ix += iw + 2 + rnd() * 3; } });
     var ww = shopH - 24; mull += rect(sx0, sy0, sw, 3) + rect(sx0, sy0, 3, ww) + rect(sx0 + sw - 3, sy0, 3, ww) + rect(sx0 + sw / 2 - 1.5, sy0 + ww * 0.22, 3, ww * 0.78) + rect(sx0, sy0 + ww * 0.22, sw, 2.4);
@@ -1995,8 +2020,8 @@ SCENES.neon = function (W, H, dk, rnd) {
   add(refl, 'b', lampGlow, dk ? 'rgba(255,214,150,0.45)' : 'rgba(255,236,200,0.8)'); add(refl, 'i', lampRefl, dk ? 'rgba(255,214,150,0.22)' : 'rgba(255,240,210,0.4)');
   add(near, 'B', lampLit, dk ? '#FFE6B0' : '#FFF4DA');
   var sh = '', pud = ''; spread(0, gy + swH + 14, W, H - gy - swH - 18, 110, 24, rnd, 1).forEach(function (c) { if (c.q < 0.55) sh += seg(c.x, c.y, c.x + 14 + c.r * 50, c.y); else if (c.q > 0.93) pud += b2_ellA(c.x, c.y, 30 + c.r * 50, 4 + c.r * 4); });
-  add(mid, 'c', pud, dk ? 'rgba(150,130,255,0.14)' : 'rgba(255,255,255,0.2)');
-  add(mid, 'b', sh.replace(/M(\S+) (\S+) L(\S+) (\S+) /g, function (m, a, b, c2, d) { return rect(+a, +b, +c2 - +a, 1.6); }), dk ? 'rgba(170,160,255,0.22)' : 'rgba(255,255,255,0.45)');
+  add(mid, 'g', pud, dk ? 'rgba(150,130,255,0.14)' : 'rgba(255,255,255,0.2)'); // own slots: sharing 'b'/'c' recoloured the still picture's tube reflections
+  add(mid, 'h', sh.replace(/M(\S+) (\S+) L(\S+) (\S+) /g, function (m, a, b, c2, d) { return rect(+a, +b, +c2 - +a, 1.6); }), dk ? 'rgba(170,160,255,0.22)' : 'rgba(255,255,255,0.45)');
   return {sky: sky, far: far, refl: refl, mid: mid, near: near, band: {top: gy, bg: street}};
 };
 
@@ -2009,7 +2034,11 @@ SCENES.arcade = function (W, H, dk, rnd) {
   var floor = dk ? 'linear-gradient(180deg,#2C0C44 0%,#1A0830 40%,#0A0616 100%)' : 'linear-gradient(180deg,#EACBEF 0%,#DCC6F2 45%,#D2C4F4 100%)';
   var cx = W * (ph ? 0.5 : 0.64), R = ph ? 112 : 158, cy = hz - R * 0.28;
   var ast = []; if (dk) spread(0, 0, W, hz * 0.75, 42, 42, rnd, 1).forEach(function (c) { if (c.q < 0.45 && Math.hypot(c.x - cx, c.y - cy) > R + 3) ast.push([c.x, c.y, 0.6 + c.r * 0.9]); });
-  add(far, 'a', circ(cx, cy, R * 1.6), dk ? 'rgba(255,60,160,0.35)' : 'rgba(255,170,160,0.45)');
+  // the sun's halo stays in the sky (its lower half used to sit on the grid floor as a round blob); the floor gets a
+  // tall, narrow reflection of the sun instead
+  var halo = []; for (var hi0 = 0; hi0 <= 48; hi0++) { var ha = hi0 / 48 * Math.PI * 2; halo.push([cx + Math.cos(ha) * R * 1.6, Math.min(hz, cy + Math.sin(ha) * R * 1.6)]); }
+  add(far, 'a', poly(halo), dk ? 'rgba(255,60,160,0.35)' : 'rgba(255,170,160,0.45)');
+  add(far, 'c', ell(cx, hz + (H - hz) * 0.26, R * 0.5, (H - hz) * 0.27), dk ? 'rgba(255,110,170,0.22)' : 'rgba(255,190,170,0.4)');
   add(far, 'b', ell(W / 2, hz, W * 0.75, 40), dk ? 'rgba(255,80,180,0.5)' : 'rgba(255,190,200,0.8)');
   var tones = dk ? ['#FFE680', '#FFC070', '#FF9070', '#FF5F92', '#FF2FB3'] : ['#FFE08E', '#FFC78E', '#FFA894', '#FF8CAE', '#F06CB8'], sk = ['a', 'b', 'c', 'd', 'e'];
   var y = cy - R, band = 0;
@@ -2036,11 +2065,19 @@ SCENES.arcade = function (W, H, dk, rnd) {
   stk(mid, 't', gl, dk ? 'rgba(255,47,179,0.55)' : 'rgba(208,16,127,0.3)', 1.2);
   stk(far, 's', gl, dk ? 'rgba(255,47,179,0.6)' : 'rgba(255,120,190,0.35)', 5);
   add(near, 'c', rect(-10, hz - 0.8, W + 20, 1.6), dk ? '#FF9ADF' : 'rgba(208,16,127,0.55)');
-  var trunk = '', fr = '';
-  function palm(x, base, h, lean, sc) { var pts = b4_qpts(x, base, x + lean * 0.2, base - h * 0.55, x + lean, base - h, 12), L = [], Rr = []; pts.forEach(function (p, k) { var w = (7 - k * 0.35) * sc; L.push([p[0] - w, p[1]]); Rr.unshift([p[0] + w, p[1]]); }); trunk += poly(L.concat(Rr)); var tx = x + lean, ty = base - h; [-170, -140, -110, -70, -40, -10, 20, 200].forEach(function (a, j) { fr += b4_curveLeaf(tx, ty, (70 + (j % 3) * 18) * sc, 9 * sc, a, a < -90 || a > 90 ? -0.35 : 0.35); }); fr += circ(tx, ty, 8 * sc); }
-  if (ph) { palm(W * 0.9, H + 10, H * 0.42, -30, 0.9); palm(W * 0.06, H + 10, H * 0.3, 20, 0.7); }
-  else { palm(W * 0.93, H + 10, H * 0.62, -40, 1.25); palm(W * 0.84, H + 10, H * 0.42, 24, 0.95); palm(W * 0.04, H + 10, H * 0.36, 26, 0.9); }
-  add(near, 'f', trunk, dk ? '#150626' : '#7E5AA8'); add(near, 'g', fr, dk ? '#1C0833' : '#8C63B8');
+  // palms: the big front palm gets its own slots, drawn after the smaller ones behind it (they shared one trunk slot and one
+  // frond slot, so the back palm's fronds were painted over the front palm's trunk); the crown knot has its own slot (in
+  // the frond path its opposite winding cut a pie of holes); the trunks get ring scars
+  var PG = [{t: '', r: '', f: '', k: ''}, {t: '', r: '', f: '', k: ''}];
+  function palm(x, base, h, lean, sc, g) { var G = PG[g], pts = b4_qpts(x, base, x + lean * 0.2, base - h * 0.55, x + lean, base - h, 12), L = [], Rr = []; pts.forEach(function (p, k) { var w = (7 - k * 0.35) * sc; L.push([p[0] - w, p[1]]); Rr.unshift([p[0] + w, p[1]]); }); G.t += poly(L.concat(Rr));
+    var dense = b4_qpts(x, base, x + lean * 0.2, base - h * 0.55, x + lean, base - h, 48); for (var k = 3; k < 46; k += 2) { var p = dense[k], w = (7 - k / 4 * 0.35) * sc * 0.96; G.r += ell(p[0], p[1], w, 1.1 * sc); }
+    var tx = x + lean, ty = base - h; [-170, -140, -110, -70, -40, -10, 20, 200].forEach(function (a, j) { G.f += b4_curveLeaf(tx, ty, (70 + (j % 3) * 18) * sc, 9 * sc, a, a < -90 || a > 90 ? -0.35 : 0.35); }); G.k += circ(tx, ty, 8 * sc) + circ(tx - 3 * sc, ty + 6 * sc, 4 * sc) + circ(tx + 4 * sc, ty + 5 * sc, 4 * sc); }
+  if (ph) { palm(W * 0.9, H + 10, H * 0.42, -30, 0.9, 1); palm(W * 0.06, H + 10, H * 0.3, 20, 0.7, 0); }
+  else { palm(W * 0.93, H + 10, H * 0.62, -40, 1.25, 1); palm(W * 0.84, H + 10, H * 0.42, 24, 0.95, 0); palm(W * 0.04, H + 10, H * 0.36, 26, 0.9, 0); }
+  var pcT = dk ? '#150626' : '#7E5AA8', pcR = dk ? '#2A0E44' : '#6A4894', pcF = dk ? '#1C0833' : '#8C63B8', pcK = dk ? '#3A1458' : '#6A4894';
+  /* back palms are a touch hazier than the front one so the overlap reads as depth */
+  var pcB = dk ? ['#251040', '#371856', '#2C1248', '#45205F'] : ['#8A68B2', '#76569E', '#9470C0', '#76569E'];
+  [['f', 'g', 'h', 'i'], ['j', 'k', 'l', 'm']].forEach(function (sl, g) { var c = g ? [pcT, pcR, pcF, pcK] : pcB; add(near, sl[0], PG[g].t, c[0]); add(near, sl[1], PG[g].r, c[1]); add(near, sl[2], PG[g].f, c[2]); add(near, sl[3], PG[g].k, c[3]); });
   return {sky: sky, far: far, mid: mid, near: near, band: {top: hz, bg: floor}};
 };
 
@@ -2685,9 +2722,13 @@ SCENES.music = function (W, H, dk, rnd) {
   var staff = '', notes = '', ng = '', bars = '';
   for (var k = -2; k <= 2; k++) { var pts = []; for (var x = -40; x <= W + 40; x += 8) pts.push([x, by0(x) + k * gap]); staff += pline(pts); }
   var x0 = ph ? 34 : 60, cy = by0(x0), cl = [];
-  for (var a = 0; a <= Math.PI * 2.1; a += 0.3) { var r = gap * (0.35 + a * 0.16); cl.push([x0 + r * Math.cos(a + Math.PI * 0.5) * 0.9, cy + gap * 0.9 - r * Math.sin(a + Math.PI * 0.5)]); }
-  cl = cl.reverse(); cl.push([x0 + gap * 0.9, cy - gap * 2.6], [x0 + gap * 0.4, cy - gap * 3.6], [x0 - gap * 0.2, cy - gap * 3.1], [x0 + gap * 0.3, cy + gap * 3.2], [x0 - gap * 0.2, cy + gap * 3.7], [x0 - gap * 0.6, cy + gap * 3.2]);
-  var clef = pline(cl);
+  // a proper treble clef (the old one was a loose spiral with a zigzag, hardly recognisable): it curls around the G line,
+  // sweeps up into the top loop, and its stem runs down through the curl to a hooked tail; Catmull-Rom smoothed
+  var CK = [[0.15, 0.95], [-0.25, 0.75], [-0.2, 0.25], [0.35, 0.05], [0.95, 0.5], [0.9, 1.35], [0.2, 1.75], [-0.6, 1.5], [-1.0, 0.7], [-0.75, -0.3], [-0.05, -1.25], [0.45, -2.1], [0.45, -2.9], [0.15, -3.35], [-0.15, -2.9], [-0.15, -2.0], [0.0, -0.5], [0.15, 1.2], [0.25, 2.6], [0.1, 3.3], [-0.35, 3.45], [-0.6, 3.15], [-0.4, 2.85]];
+  for (var ci = 0; ci < CK.length - 1; ci++) { var c0 = CK[Math.max(0, ci - 1)], c1 = CK[ci], c2 = CK[ci + 1], c3 = CK[Math.min(CK.length - 1, ci + 2)];
+    for (var cs2 = 0; cs2 < 6; cs2++) { var tq = cs2 / 6, t2 = tq * tq, t3 = t2 * tq; cl.push([0, 1].map(function (d) { return 0.5 * (2 * c1[d] + (c2[d] - c0[d]) * tq + (2 * c0[d] - 5 * c1[d] + 4 * c2[d] - c3[d]) * t2 + (3 * c1[d] - c0[d] - 3 * c2[d] + c3[d]) * t3); })); } }
+  cl.push(CK[CK.length - 1]); cl = cl.map(function (p) { return [x0 + p[0] * gap * 1.05, cy + p[1] * gap]; });
+  var clef = pline(cl) + circ(cl[cl.length - 1][0], cl[cl.length - 1][1] - gap * 0.08, gap * 0.22);
   var xs = [], step = ph ? 44 : 64; for (x = x0 + (ph ? 40 : 70); x < W - 10; x += step * (0.8 + rnd() * 0.5)) xs.push(x);
   if (ANIM) { ANIM.notes = []; ANIM.staff = {y0: y0, A: A, p: ph ? 90 : 190, gap: gap, x0: x0}; ANIM.sheet = [sx + sw2 / 2, sy]; }
   xs.forEach(function (x, i) { var pos = Math.round((rnd() - 0.5) * 8), y = by0(x) + pos * gap / 2, hx = gap * 0.68, hy = gap * 0.5, sl = gap * 3.4; if (i % 5 === 4) { bars += seg(x + step * 0.3, by0(x + step * 0.3) - gap * 2, x + step * 0.3, by0(x + step * 0.3) + gap * 2); return; }
@@ -2761,8 +2802,9 @@ SCENES.reading = function (W, H, dk, rnd) {
   // the window: depth along the inner frame, glass glints, a few houses on the far hill
   var X = w.x, Y = w.y, ww = w.w, wh = w.h, hz = Y + wh * 0.66;
   add(refl, 'i', rect(X, Y, ww, fr0 * 0.7) + rect(X, Y, fr0 * 0.55, wh), dk ? 'rgba(0,0,0,0.28)' : 'rgba(90,60,40,0.14)');
-  if (!ph) { var hs = '', hw2 = ''; [[0.16, 1], [0.34, 0.8], [0.7, 0.9], [0.86, 1.1]].forEach(function (q, i) { var hx = X + ww * q[0], hy = hz + wh * 0.05 + (i % 2) * 4, s2 = ww * 0.045 * q[1]; hs += rect(hx - s2, hy - s2 * 1.1, s2 * 2, s2 * 1.1) + poly([[hx - s2 * 1.25, hy - s2 * 1.05], [hx, hy - s2 * 2.1], [hx + s2 * 1.25, hy - s2 * 1.05]]); hw2 += rect(hx - s2 * 0.55, hy - s2 * 0.75, s2 * 0.4, s2 * 0.38) + rect(hx + s2 * 0.15, hy - s2 * 0.75, s2 * 0.4, s2 * 0.38); });
-    add(refl, 'j', hs, dk ? '#2A2C48' : '#D8C6AE'); add(refl, 'k', hw2, dk ? '#F6C870' : '#8A7468'); }
+  // the houses get roofs of their own colour and a chimney (at night they were flat blobs with two lit windows, like eyes)
+  if (!ph) { var hs = '', hr = '', hw2 = ''; [[0.16, 1], [0.34, 0.8], [0.7, 0.9], [0.86, 1.1]].forEach(function (q, i) { var hx = X + ww * q[0], hy = hz + wh * 0.05 + (i % 2) * 4, s2 = ww * 0.045 * q[1]; hs += rect(hx - s2, hy - s2 * 1.1, s2 * 2, s2 * 1.1); hr += poly([[hx - s2 * 1.25, hy - s2 * 1.05], [hx, hy - s2 * 2.1], [hx + s2 * 1.25, hy - s2 * 1.05]]) + rect(hx + s2 * 0.45, hy - s2 * 1.95, s2 * 0.3, s2 * 0.6); hw2 += rect(hx - s2 * 0.55, hy - s2 * 0.75, s2 * 0.4, s2 * 0.38) + rect(hx + s2 * 0.15, hy - s2 * 0.75, s2 * 0.4, s2 * 0.38); });
+    add(refl, 'j', hs, dk ? '#3A3858' : '#E2D2BC'); add(refl, 'n', hr, dk ? '#22223A' : '#B98A7A'); add(refl, 'k', hw2, dk ? '#F6C870' : '#8A7468'); }
   add(refl, 'l', b2_polyA([[X + ww * 0.08, Y + wh * 0.42], [X + ww * 0.2, Y + wh * 0.04], [X + ww * 0.27, Y + wh * 0.04], [X + ww * 0.15, Y + wh * 0.42]]) + b2_polyA([[X + ww * 0.62, Y + wh * 0.42], [X + ww * 0.72, Y + wh * 0.06], [X + ww * 0.75, Y + wh * 0.06], [X + ww * 0.65, Y + wh * 0.42]]), dk ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.28)');
   // floor grain
   var grain = ''; spread(0, fy + 10, W, H - fy - 10, 70, 26, rnd, 1).forEach(function (p) { if (p.q < 0.6) grain += rrect(p.x, p.y, 18 + p.r * 40, 1.3, 0.6); });
@@ -2787,13 +2829,14 @@ SCENES.reading = function (W, H, dk, rnd) {
   // window seat: panelled base with drawers, an upholstered cushion with piping, two pillows and a folded throw
   var sl = R.sill, seatTop = sl.y + (ph ? 26 : 44), sx0 = sl.x, sw0 = sl.w, ch = ph ? 13 : 18, det = '';
   var base = rect(sx0, seatTop, sw0, fy + 6 - seatTop) + rect(sx0 - 3, fy - 2, sw0 + 6, 8);
-  var drw = '', knob = ''; for (var d = 0; d < 3; d++) { var dx = sx0 + sw0 * (0.05 + d * 0.32), dw = sw0 * 0.26, dy = seatTop + (ph ? 9 : 14), dh = fy - seatTop - (ph ? 18 : 28); drw += rrect(dx, dy, dw, dh, 3); knob += circ(dx + dw / 2, dy + dh * 0.3, ph ? 2.2 : 3.2); det += 'M' + PT(dx + 4, dy + dh - 3) + ' L' + PT(dx + dw - 4, dy + dh - 3) + ' '; }
+  var bl0 = sx0 + sw0 * 0.68, bl1 = sx0 + sw0 * 0.9; // the folded throw's span (no knob or piping is drawn over it)
+  var drw = '', knob = ''; for (var d = 0; d < 3; d++) { var dx = sx0 + sw0 * (0.05 + d * 0.32), dw = sw0 * 0.26, dy = seatTop + (ph ? 9 : 14), dh = fy - seatTop - (ph ? 18 : 28); drw += rrect(dx, dy, dw, dh, 3); if (dx + dw / 2 < bl0 - 6 || dx + dw / 2 > bl1 + 8) knob += circ(dx + dw / 2, dy + dh * 0.3, ph ? 2.2 : 3.2); det += 'M' + PT(dx + 4, dy + dh - 3) + ' L' + PT(dx + dw - 4, dy + dh - 3) + ' '; }
   var cTop = b2_polyA([[sx0 - 6, seatTop - ch * 0.45], [sx0 - 2, seatTop - ch], [sx0 + sw0 + 2, seatTop - ch], [sx0 + sw0 + 6, seatTop - ch * 0.45]]);
   var cFront = rrect(sx0 - 6, seatTop - ch * 0.5, sw0 + 12, ch * 0.9, ch * 0.4);
-  det += 'M' + PT(sx0 - 4, seatTop - ch * 0.48) + ' L' + PT(sx0 + sw0 + 4, seatTop - ch * 0.48) + ' ';
+  det += 'M' + PT(sx0 - 4, seatTop - ch * 0.48) + ' L' + PT(bl0 - 4, seatTop - ch * 0.48) + ' M' + PT(bl1 + 6, seatTop - ch * 0.48) + ' L' + PT(sx0 + sw0 + 4, seatTop - ch * 0.48) + ' ';
   var pr = ph ? 18 : 30, P1 = rd_pillow(sx0 + sw0 * 0.15, seatTop - ch - pr * 0.62, pr, -10), P2 = rd_pillow(sx0 + sw0 * 0.33, seatTop - ch - pr * 0.5, pr * 0.8, 8);
   det += P1.seam + P2.seam;
-  var bl0 = sx0 + sw0 * 0.68, bl1 = sx0 + sw0 * 0.9, blTop = seatTop - ch * 1.1, blBot = fy - (ph ? 16 : 26);
+  var blTop = seatTop - ch * 1.1, blBot = fy - (ph ? 16 : 26);
   var throwD = b2_polyA([[bl0 - 4, blTop + 2], [bl1 + 6, blTop], [bl1 + 4, seatTop + ch * 0.2], [bl1, blBot], [bl0 + 2, blBot + 4], [bl0 - 2, seatTop + ch * 0.2]]), stripes = '';
   for (var sq = 0; sq < 3; sq++) { var sxs = lerp(bl0 + 6, bl1 - 6, (sq + 0.5) / 3); stripes += rect(sxs - 1.6, seatTop + ch * 0.25, 3.2, blBot - seatTop - ch * 0.25 - 2); }
   for (sq = 0; sq < 4; sq++) { var sys = lerp(seatTop + ch * 0.5, blBot - 6, sq / 3); stripes += rect(bl0 + 1, sys - 1.4, bl1 - bl0 - 2, 2.8); }
@@ -3356,9 +3399,9 @@ SCENES.photography = function (W, H, dk, rnd) {
   var kx = ph ? W * 0.76 : W * 0.84, ky = ph ? H * 0.77 : H * 0.825, ks = ph ? 0.62 : 0.95, gY = H - 12, body = '', metal = '', lens = '', shine = '';
   if (ANIM) ANIM.cam = {x: kx, y: ky, s: ks};
   function K(u, v) { return [kx + u * ks, ky + v * ks]; }
-  var hub = K(0, 66);
-  [[-1, 0], [1, 0], [0.2, -12]].forEach(function (q) { var foot = [kx + q[0] * 64 * ks, gY + q[1] * ks]; body += b2_limb(hub, [(hub[0] + foot[0]) / 2, (hub[1] + foot[1]) / 2], foot, 4.4 * ks, 3 * ks, 6); metal += b2_ellA(foot[0], foot[1], 4.6 * ks, 2 * ks); var mid2 = [lerp(hub[0], foot[0], 0.5), lerp(hub[1], foot[1], 0.5)]; metal += b2_ellA(mid2[0], mid2[1], 3.6 * ks, 2.4 * ks); });
-  body += b2_polyA([K(-4, 44), K(4, 44), K(4, 70), K(-4, 70)]) + b2_polyA([K(-18, 40), K(18, 40), K(14, 48), K(-14, 48)]);
+  var hub = K(0, 66), legs = '', legM = '';
+  [[-1, 0], [1, 0], [0.2, -12]].forEach(function (q) { var foot = [kx + q[0] * 64 * ks, gY + q[1] * ks]; legs += b2_limb(hub, [(hub[0] + foot[0]) / 2, (hub[1] + foot[1]) / 2], foot, 4.4 * ks, 3 * ks, 6); legM += b2_ellA(foot[0], foot[1], 4.6 * ks, 2 * ks); var mid2 = [lerp(hub[0], foot[0], 0.5), lerp(hub[1], foot[1], 0.5)]; legM += b2_ellA(mid2[0], mid2[1], 3.6 * ks, 2.4 * ks); });
+  legs += b2_polyA([K(-4, 44), K(4, 44), K(4, 70), K(-4, 70)]) + b2_polyA([K(-18, 40), K(18, 40), K(14, 48), K(-14, 48)]);
   body += b2_polyA([K(-84, -30), K(84, -30), K(84, 34), K(-84, 34)]);
   metal += b2_polyA([K(-85, -26), K(-85, -40), K(-78, -48), K(78, -48), K(85, -40), K(85, -26)]) + b2_polyA([K(-85, 32), K(85, 32), K(82, 40), K(-82, 40)]) + b2_polyA([K(-28, -48), K(28, -48), K(20, -66), K(-20, -66)]);
   metal += b2_polyA([K(-52, -48), K(-38, -48), K(-38, -56), K(-52, -56)]) + b2_ellA(kx - 45 * ks, ky - 57 * ks, 8 * ks, 2.4 * ks) + b2_polyA([K(32, -48), K(58, -48), K(58, -54), K(32, -54)]);
@@ -3370,6 +3413,8 @@ SCENES.photography = function (W, H, dk, rnd) {
   var cres = []; for (k = 0; k <= 12; k++) { var ca2 = Math.PI * (1.05 + k / 12 * 0.6); cres.push([kx + Math.cos(ca2) * 21 * ks, ky + 4 * ks + Math.sin(ca2) * 21 * ks]); } for (k = 12; k >= 0; k--) { var cb2 = Math.PI * (1.05 + k / 12 * 0.6); cres.push([kx - 3 * ks + Math.cos(cb2) * 16 * ks, ky + 7 * ks + Math.sin(cb2) * 16 * ks]); }
   shine += b2_polyA(cres) + b2_ellA(kx + 9 * ks, ky + 14 * ks, 3.4 * ks, 3.4 * ks) + b2_polyA([K(-80, -47), K(80, -47), K(80, -45), K(-80, -45)]) + b2_polyA([K(-70, -42), K(-64, -42), K(-68, -34), K(-71, -34)]) + b2_polyA([K(56, -34), K(62, -34), K(58, -24), K(55, -24)]);
   add(near, 'E', body, dk ? '#1C1C20' : '#2E2C30'); add(near, 'F', metal, dk ? '#9A9AA2' : '#D6D6DA'); add(near, 'G', lens, dk ? '#141C2E' : '#1E2A44'); add(near, 'H', shine, dk ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.75)');
+  // tripod legs in their own slot: in dark mode they were the camera body's near-black on the night lawn, so the camera hovered
+  near.I = E(); near.J = E(); add(near, 'I', legs, dk ? '#5C5C68' : '#2E2C30'); add(near, 'J', legM, dk ? '#A8A8B2' : '#D6D6DA');
   add(far, 'f', ell(kx + 6 * ks, gY + 2, 80 * ks, 9 * ks));
   return {sky: sky, far: far, refl: refl, mid: mid, near: near, band: {top: hz, bg: lawn}};
 };
@@ -3479,8 +3524,10 @@ SCENES.gaming = function (W, H, dk, rnd) {
   function onPad(x, y, m) { return x > pKx - pKw * 0.33 - pKh * 0.44 - m && x < pKx + pKw * 0.33 + pKh * 0.44 + m && y > pKy - pKh * 0.56 - m && y < pKy + pKh * 0.66 + m; }
   add(mid, 'a', below(gA, H + 20), dk ? '#244256' : '#B4E5CA'); add(mid, 'b', below(gB, H + 20), dk ? '#1F3950' : '#A2DBBE');
   // stepping stones: a lighter top over a darker side, each with a soft shadow
-  var stS = '', stT = '', stones = [];
-  for (var st = 0; st < 9; st++) { var tt = st / 8, sxp = (ph ? W * 0.02 : W * 0.04) + tt * (ph ? W * 0.55 : W * 0.5) + Math.sin(tt * 5) * (ph ? 20 : 40), syp = H - 20 - tt * (H - gy - 50), srr = (1 - tt * 0.55) * (ph ? 20 : 26); stones.push([sxp, syp, srr]); stS += gn_ell(sxp, syp + srr * 0.18, srr, srr * 0.42); stT += gn_ell(sxp, syp, srr * 0.97, srr * 0.36); add(far, 'f', ell(sxp + srr * 0.1, syp + srr * 0.4, srr * 1.05, srr * 0.3), dk ? 'rgba(0,0,0,0.35)' : 'rgba(90,70,170,0.22)'); }
+  // contact shadows of the things standing on the grass (stones, pipe, mushrooms, controller): they were in the far layer,
+  // under the ground, so none of them showed; they now sit on the ground, under the things themselves
+  var stS = '', stT = '', stones = [], gSh = '';
+  for (var st = 0; st < 9; st++) { var tt = st / 8, sxp = (ph ? W * 0.02 : W * 0.04) + tt * (ph ? W * 0.55 : W * 0.5) + Math.sin(tt * 5) * (ph ? 20 : 40), syp = H - 20 - tt * (H - gy - 50), srr = (1 - tt * 0.55) * (ph ? 20 : 26); stones.push([sxp, syp, srr]); stS += gn_ell(sxp, syp + srr * 0.18, srr, srr * 0.42); stT += gn_ell(sxp, syp, srr * 0.97, srr * 0.36); gSh += gn_ell(sxp + srr * 0.1, syp + srr * 0.4, srr * 1.05, srr * 0.3); }
   function onStone(x, y, m) { return stones.some(function (s) { return Math.pow((x - s[0]) / (s[2] + m), 2) + Math.pow((y - s[1]) / (s[2] * 0.42 + m), 2) < 1; }); }
   add(mid, 'd', stS, C.stoneD); add(mid, 'e', stT, C.stone);
   // a green pipe on the grass (desktop)
@@ -3490,7 +3537,7 @@ SCENES.gaming = function (W, H, dk, rnd) {
     pd += b2_polyA([[pX + pw * 0.22, pB], [pX + pw * 0.22, pB - pH + 20], [pX + pw / 2, pB - pH + 20], [pX + pw / 2, pB]]) + b2_polyA([[pX + pw * 0.3, pB - pH + 20], [pX + pw / 2 + 7, pB - pH + 20], [pX + pw / 2 + 7, pB - pH + 2], [pX + pw * 0.3, pB - pH + 2]]) + b2_polyA([[pX - pw / 2, pB - pH + 20], [pX + pw / 2, pB - pH + 20], [pX + pw / 2, pB - pH + 24], [pX - pw / 2, pB - pH + 24]]);
     pl += gn_rr(pX - pw / 2 + 5, pB - pH + 26, 6, pH - 30, 3) + gn_rr(pX - pw / 2 - 2, pB - pH + 3, 7, 14, 3);
     gn_slot(mid, 'f', body, C.pipe); gn_slot(mid, 'g', pd, C.pipeD); gn_slot(mid, 'h', pl, C.pipeL); gn_slot(mid, 'i', gn_ell(pX, pB - pH + 1, pw / 2 + 4, 4.5), C.hole);
-    add(far, 'f', ell(pX + 8, pB + 4, pw * 0.85, 8), dk ? 'rgba(0,0,0,0.4)' : 'rgba(90,70,170,0.25)'); pipeBox = [pX - pw / 2 - 10, pB - pH - 6, pX + pw / 2 + 10, pB + 8]; occ.push(pipeBox); }
+    gSh += gn_ell(pX + 6, pB + 1, pw * 0.8, 6.5); pipeBox = [pX - pw / 2 - 10, pB - pH - 6, pX + pw / 2 + 10, pB + 8]; occ.push(pipeBox); }
   function onPipe(x, y, m) { return pipeBox && x > pipeBox[0] - m && x < pipeBox[2] + m && y > pipeBox[1] - m && y < pipeBox[3] + m; }
   // floating islands
   var plats = ph ? [[W * 0.24, H * 0.57, 110], [W * 0.76, H * 0.52, 96]] : [[W * 0.53, H * 0.5, 170], [W * 0.78, H * 0.36, 130], [W * 0.95, H * 0.56, 150]];
@@ -3535,7 +3582,7 @@ SCENES.gaming = function (W, H, dk, rnd) {
     for (var k = 0; k < 5; k++) { var a = k * 72 - 90; pet += gn_ell(c.x + Math.cos(a * Math.PI / 180) * r * 0.75, c.y + Math.sin(a * Math.PI / 180) * r * 0.75, r * 0.7, r * 0.5, a); }
     fcen += gn_ell(c.x, c.y, r * 0.42, r * 0.42); fsh += gn_ell(c.x - r * 0.12, c.y - r * 0.14, r * 0.16, r * 0.1); } });
   function leafPts(x, y, len, w, ang) { var pts = [], k; for (k = 0; k <= 12; k++) { var t = k / 12; pts.push([t * len, w * Math.sin(Math.PI * t) * (1 - 0.35 * t)]); } for (k = 11; k > 0; k--) { var v = k / 12; pts.push([v * len, -w * 0.7 * Math.sin(Math.PI * v) * (1 - 0.35 * v)]); } return rotp(pts, x, y, ang); }
-  gn_slot(mid, 'c', tuft, C.tuft);
+  gn_slot(mid, 'n', tuft, C.tuft);
   // the heart HUD
   var hs = ph ? 12 : 16, hx = ph ? 30 : W * 0.86, hy = ph ? H * 0.448 : 50, hd = hs * 2.6, hO = '', hB = '', hSh = '';
   if (ANIM) ANIM.hud = {x: hx, y: hy, s: hs, d: hd, pink: C.pink, ol: C.pinkD, hl: shine};
@@ -3549,7 +3596,7 @@ SCENES.gaming = function (W, H, dk, rnd) {
     stemSh += b2_polyA([[x + ms * 0.1, y0 + ms * 0.12], [x + ms * 0.3, y0 + ms * 0.12], [x + ms * 0.4, y - ms * 0.3], [x + ms * 0.36, y], [x + ms * 0.14, y]]);
     spots += gn_ell(x - ms * 0.5, y0 - ms * 0.55, ms * 0.2, ms * 0.17) + gn_ell(x + ms * 0.32, y0 - ms * 0.78, ms * 0.17, ms * 0.14) + gn_ell(x + ms * 0.05, y0 - ms * 0.3, ms * 0.12, ms * 0.1) + gn_ell(x + ms * 0.74, y0 - ms * 0.3, ms * 0.1, ms * 0.09);
     capSh += gn_ell(x - ms * 0.42, y0 - ms * 0.92, ms * 0.22, ms * 0.08, -28);
-    add(far, 'g', ell(x + ms * 0.15, y + 2, ms * 1.1, ms * 0.25), dk ? 'rgba(0,0,0,0.4)' : 'rgba(90,70,170,0.25)'); });
+    gSh += gn_ell(x + ms * 0.15, y + 1, ms * 0.95, ms * 0.22); });
   // the controller sits bottom left (the Add button floats at the bottom right): a rounded body with depth, D-pad, sticks and face buttons
   var kx = pKx, ky = pKy, kw = pKw, kh = pKh, u = kh * 0.1;
   if (ANIM) ANIM.pad = {x: kx, y: ky, w: kw, h: kh};
@@ -3562,7 +3609,7 @@ SCENES.gaming = function (W, H, dk, rnd) {
     + gn_ell(s1[0], s1[1] - kh * 0.005, kh * 0.095, kh * 0.09) + gn_ell(s2[0], s2[1] - kh * 0.005, kh * 0.095, kh * 0.09) + gn_ell(kx, ky, kh * 0.055, kh * 0.055);
   var btnHi = '';
   [[bx, by - bo], [bx - bo, by], [bx + bo, by], [bx, by + bo], [s1[0], s1[1] - kh * 0.03], [s2[0], s2[1] - kh * 0.03]].forEach(function (q, k) { var r = k < 4 ? br : kh * 0.06; btnHi += 'M' + PT(q[0] - r * 0.62, q[1] - r * 0.1) + ' Q' + PT(q[0] - r * 0.55, q[1] - r * 0.62) + ' ' + PT(q[0] - r * 0.05, q[1] - r * 0.66) + ' '; });
-  add(far, 'g', ell(kx, ky + kh * 0.64, kw * 0.58, kh * 0.14), dk ? 'rgba(0,0,0,0.45)' : 'rgba(90,70,170,0.3)');
+  gSh += gn_ell(kx, ky + kh * 0.6, kw * 0.56, kh * 0.13); add(mid, 'c', gSh, dk ? 'rgba(0,0,0,0.32)' : 'rgba(90,70,170,0.2)');
   // near slots, back to front: sparkles, coins, star, hearts and mushrooms and flowers, then the controller in front
   add(near, 'a', sp, C.spark);
   if (!ANIM) { add(near, 'b', cEdge, C.slit); add(near, 'c', cFace, C.coin); add(near, 'd', cRing, C.ring);
@@ -3640,13 +3687,16 @@ SCENES.valentines = function (W, H, dk, rnd) {
   add(near, 'a', below(h2, H + 10), dk ? '#34162A' : '#E6AFBD');
   add(near, 'b', below(h3, H + 10), dk ? '#281020' : '#DC9CAD');
   add(mid, 'g', '', 'none');
-  add(near, 'b', below(h4, H + 10), dk ? '#200C1A' : '#D48FA2');
+  // the front band has its own slot: adding it to 'b' recoloured the middle band with the front band's colour
+  add(near, 'c', below(h4, H + 10), dk ? '#200C1A' : '#D48FA2');
+  var hedgeSh = '';
   var roseSp = [], bigH = [], strs = [], bigP = [];
   [[h2, 30, 0.75], [h3, 38, 1], [h4, 46, 1]].forEach(function (row) { row[0].forEach(function (p, i) { if (i % 3) return; var s = row[1] * (0.7 + rnd() * 0.5), x = p[0], y = p[1] + 4;
-    add(near, 'c', circ(x, y, s * 0.55) + circ(x - s * 0.45, y + s * 0.2, s * 0.42) + circ(x + s * 0.45, y + s * 0.2, s * 0.42), dk ? '#233524' : '#7FA58A');
-    add(near, 'd', ell(x - s * 0.62, y + s * 0.02, s * 0.3, s * 0.13) + ell(x + s * 0.62, y + s * 0.02, s * 0.3, s * 0.13), dk ? '#2E4630' : '#96BB9E');
+    hedgeSh += ell(x + s * 0.12, y + s * 0.58, s * 1.0, s * 0.17);
+    add(near, 'e', circ(x, y, s * 0.55) + circ(x - s * 0.45, y + s * 0.2, s * 0.42) + circ(x + s * 0.45, y + s * 0.2, s * 0.42), dk ? '#233524' : '#7FA58A');
+    add(near, 'f', ell(x - s * 0.62, y + s * 0.02, s * 0.3, s * 0.13) + ell(x + s * 0.62, y + s * 0.02, s * 0.3, s * 0.13), dk ? '#2E4630' : '#96BB9E');
     if (rnd() < 0.8) { var rx = x + (rnd() - 0.5) * s * 0.6, ry = y - s * 0.15 + (rnd() - 0.5) * s * 0.3, rr = s * (0.22 + rnd() * 0.12), pk = rnd() < 0.55;
-      add(near, pk ? 'e' : 'f', circ(rx, ry, rr), pk ? (dk ? '#D9577C' : '#D8506F') : (dk ? '#F08FAA' : '#F59AB2'));
+      add(near, pk ? 'g' : 'h', circ(rx, ry, rr), pk ? (dk ? '#D9577C' : '#D8506F') : (dk ? '#F08FAA' : '#F59AB2'));
       var sp = []; for (var t = 0; t <= 9; t++) { var a = t * 0.75, q = rr * 0.72 * t / 9; sp.push([rx + Math.cos(a) * q, ry + Math.sin(a) * q]); } roseSp.push({x: rx, y: ry, r: rr, d: pline(sp)});
       if (dk && rnd() < 0.3) add(far, 'd', circ(rx, ry, rr * 3), 'rgba(255,120,160,0.3)'); } }); });
   spread(0, y2 + 20, W, H - y2 - 20, 70, 60, rnd, 1).forEach(function (c) { if (c.q < 0.35) add(mid, 'e', ell(c.x, c.y, 2.5 + c.r * 2, 1.5 + c.r), dk ? 'rgba(255,140,170,0.5)' : 'rgba(255,255,255,0.75)'); });
@@ -3654,13 +3704,15 @@ SCENES.valentines = function (W, H, dk, rnd) {
   var hearts = spread(0, 0, W, y3 - 30, ph ? 110 : 150, ph ? 110 : 130, rnd, 0.9).filter(function (c) { var cornerish = (c.x / W) + (1 - c.y / hy); return c.q < 0.4 + cornerish * 0.25; });
   spread(W * 0.55, 0, W * 0.45, H * 0.3, 80, 70, rnd, 0.9).forEach(function (c) { if (c.q < 0.6) { c.small = 1; hearts.push(c); } });
   if (ANIM) { ANIM.hy = hy; ANIM.y2 = y2; ANIM.y3 = y3; ANIM.hearts = []; ANIM.tiny = []; ANIM.strCol = dk ? 'rgba(255,200,215,0.45)' : 'rgba(160,70,95,0.4)'; ANIM.cols = cols; }
-  hearts.forEach(function (c) { var s = c.small ? 7 + c.r * 9 : 9 + c.r * 15 + (ph ? 0 : 3), deg = (c.k - 0.5) * 36, k = Math.floor(c.k * 2.99), L = s > 17 ? near : mid, sl = L === near ? ['g', 'h', 'h'][k] : slots[k];
+  hearts.forEach(function (c) { var s = c.small ? 7 + c.r * 9 : 9 + c.r * 15 + (ph ? 0 : 3), deg = (c.k - 0.5) * 36, k = Math.floor(c.k * 2.99), L = s > 17 ? near : mid, sl = L === near ? ['i', 'j', 'j'][k] : slots[k];
     if (dk && Math.hypot(c.x - mx, c.y - my) < s * 1.1 + 30) return;
     if (ANIM) { ANIM.hearts.push({x: c.x, y: c.y, s: s, deg: deg, big: L === near, col: L === near ? (k === 0 ? cols[0] : cols[2]) : cols[k]}); return; }
-    if (L === near) { bigH.push([c.x, c.y, s]); var kn = rotp([[0, s * 0.95]], c.x, c.y, deg)[0]; add(near, k === 0 ? 'g' : 'h', b7_heart(c.x, c.y, s, deg) + b7_knot(c.x, c.y, s, deg), k === 0 ? cols[0] : cols[2]); strs.push([kn[0], kn[1], s]); bigP.push(rotp(b7_heartPts(s + 3), c.x, c.y, deg));
+    if (L === near) { bigH.push([c.x, c.y, s]); var kn = rotp([[0, s * 0.95]], c.x, c.y, deg)[0]; add(near, k === 0 ? 'i' : 'j', b7_heart(c.x, c.y, s, deg) + b7_knot(c.x, c.y, s, deg), k === 0 ? cols[0] : cols[2]); strs.push([kn[0], kn[1], s]); bigP.push(rotp(b7_heartPts(s + 3), c.x, c.y, deg));
       }
     else add(mid, sl, b7_heart(c.x, c.y, s, deg), cols[k]);
     if (dk) add(far, 'c', circ(c.x, c.y, s * 1.8), 'rgba(255,110,150,0.35)'); });
+  // each rose hedge casts a soft shadow onto the band below it (they sat flat on the pink with nothing under them)
+  add(near, 'd', hedgeSh, dk ? 'rgba(10,0,6,0.35)' : 'rgba(150,60,90,0.2)');
   var strD = ''; strs.forEach(function (q, qi) { var x = q[0], y = q[1], sz = q[2], P = [];
     for (var i = 0; i <= 24; i++) { var u = i === 24 ? 1 : (i % 12) / 12, A0 = i < 12 ? [x, y] : [x + 2, y + sz * 2.2], C = i < 12 ? [x - 8, y + sz * 1.2] : [x + 12, y + sz * 3.2], B = i < 12 ? [x + 2, y + sz * 2.2] : [x - 2, y + sz * 4];
       var px = (1 - u) * (1 - u) * A0[0] + 2 * u * (1 - u) * C[0] + u * u * B[0], py = (1 - u) * (1 - u) * A0[1] + 2 * u * (1 - u) * C[1] + u * u * B[1];
@@ -15508,7 +15560,7 @@ ENGINES.mint = function (A, v, dk) {
   var ballC = dk ? '#3E8C70' : '#9FDCC0', ball = new Path2D(circ(0, 0, bowlR * 0.62)), chipP = new Path2D(ell(-bowlR * 0.2, -bowlR * 0.2, 4 * u, 2.6 * u) + ell(bowlR * 0.25, bowlR * 0.05, 3.5 * u, 2.4 * u) + ell(-bowlR * 0.05, bowlR * 0.3, 3.2 * u, 2.2 * u));
   var sScale = 0, PH = 3;
   function buildSprites(S) { sScale = S; sprigs.forEach(function (Sp) { Sp.L.forEach(function (l) { l.sp = []; for (var k = 0; k < PH; k++) l.sp.push(b3_leafSprite(l.list, C, S, k / PH)); }); }); }
-  var curlD = A.curls ? new Path2D(A.curls.d) : null, curlH = A.curls ? new Path2D(A.curls.h) : null, flies = A.flies ? new Path2D(A.flies) : null;
+  var curlD = A.curls ? new Path2D(A.curls.d) : null, curlH = A.curls ? new Path2D(A.curls.h) : null, curlR = A.curls && A.curls.r ? new Path2D(A.curls.r) : null, curlS = A.curls && A.curls.s ? new Path2D(A.curls.s) : null, flies = A.flies ? new Path2D(A.flies) : null;
   function sprigBend(S, t, f) { return (Math.sin(t * 0.55 * f.s + S.ph) * 0.035 + Math.sin(t * 1.1 * f.s + S.ph * 2) * 0.012) * f.a; }
   return {
     step: function (dt, t, f) {
@@ -15534,7 +15586,7 @@ ENGINES.mint = function (A, v, dk) {
         cb.globalAlpha = low; cb.save(); cb.transform(c * p.s, sn * p.s, -sn * sy, c * sy, p.x, p.y); cb.drawImage(sp.c, sp.x, sp.y, sp.w, sp.h); cb.restore(); });
       cb.globalAlpha = 1;
       var T = cb.getTransform(), sc = Math.abs(T.a) || 1; if (Math.abs(sc - sScale) > 0.01) buildSprites(sc);
-      if (curlD) { ca.fillStyle = A.curls.c; ca.fill(curlD); ca.fillStyle = A.curls.ch; ca.fill(curlH); }
+      if (curlD) { if (curlS) { ca.fillStyle = A.curls.sc; ca.fill(curlS); } ca.fillStyle = A.curls.c; ca.fill(curlD); ca.fillStyle = A.curls.ch; ca.fill(curlH); if (curlR) { ca.fillStyle = A.curls.c; ca.fill(curlR); } }
       sprigs.forEach(function (S) {
         var B = sprigBend(S, t, f), h = S.h;
         function off(tt) { return S.lean * tt * tt + B * h * tt * tt; }
@@ -15784,7 +15836,7 @@ ENGINES.neon = function (A, v, dk) {
   function buildRefl(d) { if (!R) return; var Wd = Math.ceil(W * d), Hd = Math.ceil(H * d), src = document.createElement('canvas'); src.width = Wd; src.height = Hd;
     var g = src.getContext('2d'); g.setTransform(d, 0, 0, -R.k * d, 0, (R.A + R.gy * R.k) * d); g.lineCap = 'round'; g.lineJoin = 'round';
     R.shops.forEach(function (q) { var gr = g.createLinearGradient(0, q[1], 0, q[1] + q[3]); gr.addColorStop(0, dk ? 'rgba(255,200,140,0.05)' : 'rgba(255,236,214,0.12)'); gr.addColorStop(0.6, dk ? 'rgba(255,180,120,0.2)' : 'rgba(255,230,204,0.3)'); gr.addColorStop(1, dk ? 'rgba(255,170,110,0.34)' : 'rgba(255,226,196,0.45)'); g.fillStyle = gr; g.fillRect(q[0] + 3, q[1], q[2] - 6, q[3]);
-      var pd = [0.2, 0.5, 0.8]; pd.forEach(function (f) { var px = q[0] + q[2] * f, gg = g.createRadialGradient(px, q[1] + 28, 0, px, q[1] + 28, 16); gg.addColorStop(0, dk ? 'rgba(255,220,160,0.55)' : 'rgba(255,230,190,0.5)'); gg.addColorStop(1, 'rgba(255,220,160,0)'); g.fillStyle = gg; g.fillRect(px - 16, q[1] + 12, 32, 32); });
+      var pd = [0.2, 0.5, 0.8], pyy = q[1] + q[3] * 0.22 + 12; pd.forEach(function (f) { var px = q[0] + q[2] * f, gg = g.createRadialGradient(px, pyy, 0, px, pyy, 16); gg.addColorStop(0, dk ? 'rgba(255,220,160,0.55)' : 'rgba(255,230,190,0.5)'); gg.addColorStop(1, 'rgba(255,220,160,0)'); g.fillStyle = gg; g.fillRect(px - 16, pyy - 16, 32, 32); });
       g.fillStyle = dk ? 'rgba(20,14,40,0.55)' : 'rgba(150,140,190,0.4)'; g.fillRect(q[0] + q[2] / 2 - 1.5, q[1] + q[3] * 0.22, 3, q[3] * 0.78); g.fillRect(q[0], q[1] + q[3] * 0.22, q[2], 2.4); });
     R.lamps.forEach(function (lx) { g.fillStyle = dk ? 'rgba(255,220,160,0.95)' : 'rgba(255,236,200,0.9)'; g.beginPath(); g.moveTo(lx - 9, R.lampT - 12); g.lineTo(lx + 9, R.lampT - 12); g.lineTo(lx + 6.5, R.lampT + 2); g.lineTo(lx - 6.5, R.lampT + 2); g.fill();
       g.fillStyle = dk ? 'rgba(12,10,34,0.9)' : 'rgba(74,70,128,0.6)'; g.fillRect(lx - 2.6, R.lampT + 4, 5.2, R.gy - R.lampT - 4); });
@@ -15798,8 +15850,10 @@ ENGINES.neon = function (A, v, dk) {
     h.globalCompositeOperation = 'destination-in'; var fd = h.createLinearGradient(0, R.A * d, 0, Hd); fd.addColorStop(0, 'rgba(0,0,0,1)'); fd.addColorStop(0.55, 'rgba(0,0,0,0.6)'); fd.addColorStop(1, 'rgba(0,0,0,0.18)'); h.fillStyle = fd; h.fillRect(0, 0, Wd, Hd); }
   function drawRefl(c, t, f) { if (!rcv) return; var d = dpr, st = 3, A0 = Math.ceil(R.A);
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = dk ? 'lighter' : 'source-over'; c.globalAlpha = dk ? 0.8 : 0.55;
-    for (var y = A0; y < H; y += st) { var u = (y - A0) / Math.max(1, H - A0), dx = (Math.sin(y * 0.21 - t * 1.7 * f.s) * 1.4 + Math.sin(y * 0.057 + t * 0.6 * f.s) * 1.2) * (0.5 + u * 1.6) * f.a;
-      c.drawImage(rcv, 0, Math.round(y * d), rcv.width, Math.round(st * d), Math.round(dx * d), Math.round(y * d), rcv.width, Math.round(st * d)); }
+    // each slice runs exactly to where the next one starts (in device pixels): rounding start and height separately left
+    // 1px gaps and double-drawn rows at a fractional pixel ratio, which striped the reflections with thin lines
+    for (var y = A0; y < H; y += st) { var u = (y - A0) / Math.max(1, H - A0), dx = (Math.sin(y * 0.21 - t * 1.7 * f.s) * 1.4 + Math.sin(y * 0.057 + t * 0.6 * f.s) * 1.2) * (0.5 + u * 1.6) * f.a, y0 = Math.round(y * d), sh = Math.round((y + st) * d) - y0;
+      if (sh > 0) c.drawImage(rcv, 0, y0, rcv.width, sh, Math.round(dx * d), y0, rcv.width, sh); }
     c.restore(); }
   function blit(c, o, a) { if (a <= 0.004) return; c.globalAlpha = Math.min(1, a); c.drawImage(o.c, o.x, o.y, o.w, o.h); }
   function ty(x, t, off, ph, f) { return T.ty + off + Math.sin(x / 140 + ph - t * 0.42 * f.s) * 8 * f.a + Math.sin(x / 53 + ph * 2 + t * 0.7 * f.s) * 1.6 * f.a; }
