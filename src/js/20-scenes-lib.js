@@ -10971,7 +10971,10 @@ SCENES.japan = function (W, H, dk, rnd) {
   for (x = -60; x <= hx1; x += ph ? 7 : 10) { var tt = Math.max(0, Math.min(1, x / hx1)), base = H * ((ph ? 0.42 : 0.36) + (ph ? 0.2 : 0.25) * tt * tt * (3 - 2 * tt)), bb = (ph ? 7 : 11) * (0.5 + 0.7 * Math.abs(Math.sin(x * 0.11 + 0.4))) * (1 - tt * 0.5); HL.push([x, base - bb]); }
   HL.push([hx1 + 30, H * (ph ? 0.64 : 0.62)]);
   forest += japan_pg(HL.concat([[hx1 + 30, H * (ph ? 0.7 : 0.68)], [-60, H * (ph ? 0.8 : 0.78)]]));
-  [0.03, 0.09, 0.29, 0.36].forEach(function (q, n) { var cx = W * q * (ph ? 1.3 : 1), cy = japan_yAt(HL, cx) + 6, ch = (ph ? 34 : 54) * (0.8 + hash(n + 4) * 0.4); forest += japan_pg([[cx - ch * 0.22, cy], [cx - ch * 0.12, cy - ch * 0.55], [cx, cy - ch], [cx + ch * 0.12, cy - ch * 0.55], [cx + ch * 0.22, cy]]); });
+  [0.03, 0.09, 0.29, 0.36].forEach(function (q, n) { var cx = W * q * (ph ? 1.3 : 1), cy = japan_yAt(HL, cx) + 6, ch = (ph ? 34 : 54) * (0.8 + hash(n + 4) * 0.4); // tall cedars on the hill: they were single flat triangles; now each has stacked, drooping tiers of boughs like a sugi
+    var tl = [], tr = [], nt = 6; for (var t = 0; t < nt; t++) { var y0 = cy - ch * 0.08 - t * ch * 0.86 / nt, y1 = y0 - ch * 0.86 / nt, w0 = ch * (0.27 - t * 0.036), w1 = w0 * 0.42;
+      tl.push([cx - w0, y0 + ch * 0.03], [cx - w1, y1 + ch * 0.05]); tr.unshift([cx + w1, y1 + ch * 0.05], [cx + w0, y0 + ch * 0.03]); }
+    forest += japan_pg([[cx - ch * 0.05, cy]].concat(tl, [[cx, cy - ch]], tr, [[cx + ch * 0.05, cy]])); });
   horizon = horizon.map(function (p) { var hy = p[0] <= hx1 ? japan_yAt(HL, p[0]) - (ph ? 36 : 56) * 0.2 : p[1]; return [p[0], Math.min(p[1], hy)]; });
   var hillT = [];
   var japan_tree3d = function (b, cx, cy, rx, ry) { var gy = cy + ry * 1.25;
