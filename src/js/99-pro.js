@@ -2477,7 +2477,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     box.innerHTML = html;
     let st = document.getElementById("sbPrintPage"); if (!st) { st = document.createElement("style"); st.id = "sbPrintPage"; document.head.appendChild(st); }
     st.textContent = `@page{size:${paper === "a4" ? "A4" : "letter"};margin:12mm}`;
-    if (dlg.open) dlg.close();
+    if (dlg.open && !o.keep) dlg.close();   // (keep: the sheet stays open under the print, when what's printed is drawn from it)
     document.body.classList.add("sb-printing");
     const D = window.studiosoDesktop;
     if (D && typeof D.printPdf === "function") {
@@ -3491,11 +3491,17 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const COLORS = [["yellow", "Yellow", "#FFD84D"], ["green", "Green", "#7DDB8A"], ["blue", "Blue", "#7CC4FF"], ["pink", "Pink", "#FF9EC4"]];
   const colorHex = c => (COLORS.find(x => x[0] === c) || COLORS[0])[2];
   // underlines and strike-throughs have their own colours; sticky notes are yellow
-  const MARKS = {u: ["Underline", "#2457C5"], s: ["Strike-Through", "#C0262D"], n: ["Comment", "#E8B92E"], b: ["Text", "#5B6472"], p: ["Picture", "#5B6472"]};
+  const MARKS = {u: ["Underline", "#2457C5"], s: ["Strike-Through", "#C0262D"], n: ["Comment", "#E8B92E"], b: ["Text", "#5B6472"], p: ["Picture", "#5B6472"], g: ["Shape", "#5B6472"], f: ["Flag", "#C0262D"], sn: ["Slide Note", "#5B6472"]};
   // Text typed on a page (m "b"): where its top left corner is and how wide it is, as parts of the page; its words are in cm
   const BOX_COLS = [["k", "Black", "#111111"], ["b", "Blue", "#1F3A93"], ["r", "Red", "#C0262D"], ["g", "Green", "#1D7A3A"]];
   const boxHex = h => /^#[0-9a-f]{6}$/i.test(h.c || "") ? h.c : (BOX_COLS.find(x => x[0] === h.c) || BOX_COLS[0])[2];
-  const markHex = h => h.m && MARKS[h.m] ? MARKS[h.m][1] : colorHex(h.c);
+  const markHex = h => h.m === "f" ? flagOf(h)[3] : h.m && MARKS[h.m] ? MARKS[h.m][1] : colorHex(h.c);
+  // Flags: one tap says what a slide is to you. Kept as a mark on the slide (m "f", which one in fk)
+  const FLAGS = [["c", "Confused Here", "?", "#C0262D"], ["e", "On the Exam", "\u2605", "#B26A00"], ["i", "Important", "!", "#1F3A93"]];
+  const flagOf = h => FLAGS.find(x => x[0] === h.fk) || FLAGS[0];
+  const markName = h => h.m === "f" ? flagOf(h)[1] : MARKS[h.m] ? MARKS[h.m][0] : "";
+  // marks that aren't drawn where they sit: a slide's flags and its note
+  const QUIET = h => h.m === "f" || h.m === "sn";
   const NOTE_ICO = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="4" fill="#FFD84D" stroke="#9A7A10" stroke-width="1.4"/><path d="M7 9h10M7 13h10M7 17h6" stroke="#7A5F00" stroke-width="1.6" stroke-linecap="round"/></svg>';
   const MAX_HL = 400;
   const isPdf = f => !!f && f.kind === "file" && f.revs.length && /\.pdf$/i.test(curRev(f).name || f.name);
@@ -3539,7 +3545,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   // Free plan: reading, highlighting (colours, underline, strike-through), notes from highlights, the Highlights list and Copy are free.
   // These stay Pro: comments, cards from highlights, Add to Paper (Writing Studio), and Ask, Study, Read Aloud, Edit PDF and PDF Tools
   // (those show on the free plan with the Pro tag, and open the Pro sheet). Editing a comment made on Pro stays open (pdr-cm).
-  const PDR_PRO = new Set(["pdr-pro", "pdr-sel-paper", "pdr-paper", "pdr-paper-to", "pdr-sel-cm", "pdr-cm-mode", "pdr-sel-card", "pdr-hl-card", "pdr-card-ai", "pdr-card-save"]);
+  const PDR_PRO = new Set(["pdr-pro", "pdr-sel-paper", "pdr-paper", "pdr-paper-to", "pdr-sel-cm", "pdr-cm-mode", "pdr-sel-card", "pdr-hl-card", "pdr-card-ai", "pdr-card-save", "pdr-explain", "pdr-hl-explain", "pdr-cards", "pdr-export", "pdr-export-go"]);
   const mine = () => { const f = fileOf(); return hlOf(f).filter(h => h.a === R.rev); };
   function saveHl(list, label){
     const f = fileOf(); if (!f) return;
@@ -3579,7 +3585,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     // the free plan can edit one PDF a term (SBPDE.freeEdit): "open" when this one used one (Edit and Download are drawn), "left" when it can
     const edit = free && PDE && PDE.freeEdit ? PDE.freeEdit(fid) : "", lite = free && edit !== "open";
     const freeNote = edit === "left" && typeof PLAN !== "undefined" && PLAN ? PLAN.freeLabel("pdfedit") : "";
-    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: 1, side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free, task: taskFor(f, o && o.task), tv: deck || (o && o.pageView) ? false : null, slides, deck, penOk};
+    R = {fid, rev: rev.assetId, doc: null, pages: [], zoom: 1, fit: 1, fitMode: fitPref(), io: null, cur: 1, side: false, pop: null, card: null, color: (state.settings && state.settings.hlColor) || "yellow", view, free, task: taskFor(f, o && o.task), tv: deck || (o && o.pageView) ? false : null, slides, deck, penOk, picking: deck && deckPref("pick"), xp: deck ? xpOf(f, rev.assetId) : [], notes: deck && !slides && deckPref("notes")};
     if (deck) R.fitMode = "page";
     { const t = R.task && state.tasks[R.task], tr = readOn(t, fid); R.cur = Math.max(1, page || lastPage(rev.assetId) || (tr ? Math.round(Number(tr.last) || Number(tr.p)) : 0) || 1); }
     const hlBtn = `<button type="button" class="btn small" data-act="pdr-side" aria-expanded="false" id="pdrSideBtn">Highlights <b id="pdrN">0</b></button>`;
@@ -3607,6 +3613,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       ${free || !window.SBWRITE || !SBWRITE.readerBar ? "" : SBWRITE.readerBar(fid)}
       ${!window.SBREPLAY || !SBREPLAY.readerBar ? "" : SBREPLAY.readerBar(fid)}
       <div class="pdr-main${deck ? " pdr-deckmain" : ""}">${deck ? annoHtml() : ""}<div class="pdr-pages" id="pdrPages" tabindex="0" aria-label="Pages"><p class="pdr-wait"><span class="ai-spin" aria-hidden="true"></span> Opening ${esc(f.name)}…</p></div><aside class="pdr-side" id="pdrSide" hidden></aside>${deck ? `<button type="button" class="pdr-arr pdr-arr-l" data-act="pdr-go" data-id="-1" aria-label="Previous slide" disabled>${ico('<path d="M15 6l-6 6 6 6"/>')}</button><button type="button" class="pdr-arr pdr-arr-r" data-act="pdr-go" data-id="1" aria-label="Next slide">${ico('<path d="M9 6l6 6-6 6"/>')}</button>` : ""}</div>
+      ${deck && !slides ? `<div class="pdr-notes" id="pdrNotes" hidden></div>` : ""}
       ${deck ? `<nav class="pdr-strip" id="pdrStrip" aria-label="Slides"></nav>` : ""}
       ${slides ? SBLEC.slidesBar(fid) : ""}
     </div>`);
@@ -3656,6 +3663,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   }
   function close(){
     if (!R) return;
+    try { noteKeep(); } catch (e) {}
     try { taskSave(); } catch (e) {}
     if (window.SBINK) SBINK.readerClose();
     if (R.slides && window.SBLEC) SBLEC.slidesOff(R.fid);
@@ -3673,6 +3681,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const box = $("#pdrPages"); if (!box || !R || !R.doc) return;
     const target = keepPage || R.cur;
     if (R.io) R.io.disconnect();
+    R.xp = (R.xp || []).filter(x => x.after <= R.doc.numPages && x.p > R.doc.numPages); R.ord = null;
     const first = await R.doc.getPage(1), base = first.getViewport({scale: 1}), O = R.doc.office;
     R.fit = Math.min(2.5, Math.max(0.3, (box.clientWidth - 28) / base.width));
     // Spreadsheets keep a readable size and scroll sideways rather than shrinking to fit
@@ -3690,12 +3699,14 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     box.classList.remove("pdr-tvbox"); box.classList.toggle("pdr-deckbox", !!R.deck);
     if (R.tv) { tvLayout(box, target); return; }
     const s = R.fit * R.zoom, w = Math.round(base.width * s), h = Math.round(base.height * s);
-    const size = i => O ? `width:${Math.round(O.pages[i].w * s)}px;height:${Math.round(O.pages[i].h * s)}px` : `width:${w}px;height:${h}px`;
-    const label = i => O && O.pages[i].label ? O.pages[i].label : `Page ${i + 1}`;
+    // (a page the student added is the size of the slide it follows)
+    const opAt = i => O.pages[i] || O.pages[slideOf(i + 1) - 1] || O.pages[0];
+    const size = i => O ? `width:${Math.round(opAt(i).w * s)}px;height:${Math.round(opAt(i).h * s)}px` : `width:${w}px;height:${h}px`;
+    const label = i => blankOf(i + 1) ? pageName(i + 1) : O && O.pages[i].label ? O.pages[i].label : `Page ${i + 1}`;
     // what the Office reader left out (a long document or a big sheet cut short), said above the pages
     // a spreadsheet's sheets are named above each one, like tabs
-    const tab = i => O && /^(xlsx|csv)$/.test(O.kind) && O.pages[i].label ? `<p class="pdr-tab" style="width:${Math.round(O.pages[i].w * s)}px">${esc(O.pages[i].label.replace(/^Sheet: /, ""))}</p>` : "";
-    box.innerHTML = (O && O.warnings || []).map(w => `<p class="mini ofv-warn pdr-warn">${esc(w)}</p>`).join("") + Array.from({length: R.doc.numPages}, (_, i) => `${tab(i)}<div class="pdr-page${O ? " pdr-ofc" : ""}" data-p="${i + 1}" style="${size(i)}" aria-label="${esc(label(i))}"><div class="pdr-hl"></div></div>`).join("");
+    const tab = i => O && /^(xlsx|csv)$/.test(O.kind) && O.pages[i] && O.pages[i].label ? `<p class="pdr-tab" style="width:${Math.round(O.pages[i].w * s)}px">${esc(O.pages[i].label.replace(/^Sheet: /, ""))}</p>` : "";
+    box.innerHTML = (O && O.warnings || []).map(w => `<p class="mini ofv-warn pdr-warn">${esc(w)}</p>`).join("") + Array.from({length: totalN()}, (_, i) => `${tab(i)}<div class="pdr-page${O ? " pdr-ofc" : ""}${blankOf(i + 1) ? " pdr-added" : ""}" data-p="${i + 1}" style="${size(i)}" aria-label="${esc(label(i))}"><div class="pdr-hl"></div></div>`).join("");
     R.pages = Array.from(box.querySelectorAll(".pdr-page")).map((el, i) => ({n: i + 1, el, done: 0}));
     const of = $("#pdrOf"); if (of) of.textContent = `of ${R.doc.numPages}`; fitBar();
     R.io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) draw(Number(e.target.dataset.p)); }), {root: box, rootMargin: "900px 0px"});
@@ -3708,19 +3719,24 @@ button.oc-n{border:0;padding:0;cursor:pointer}
      marked; tapping one goes to it */
   function strip(){
     const el = $("#pdrStrip"); if (!el || !R || !R.doc) return;
-    const my = R, n = R.doc.numPages;
-    if (el.dataset.n !== String(n)) {
-      el.dataset.n = String(n);
-      el.innerHTML = Array.from({length: n}, (_, i) => `<button type="button" class="pdr-th" data-act="pdr-th" data-id="${i + 1}" aria-label="Slide ${i + 1}"><span class="pdr-th-im"></span><span class="pdr-th-n">${i + 1}</span></button>`).join("");
+    const my = R, key = ord().join(",");
+    if (el.dataset.n !== key) {
+      el.dataset.n = key;
+      el.innerHTML = ord().map(n => `<button type="button" class="pdr-th" data-act="pdr-th" data-id="${n}" aria-label="${esc(pageName(n))}"><span class="pdr-th-im"></span><span class="pdr-th-n">${pageLabel(n)}</span><span class="pdr-th-fl" aria-hidden="true"></span></button>`).join("");
       if (R.thio) R.thio.disconnect();
       R.thio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { R.thio.unobserve(e.target); thumb(my, e.target); } }), {root: el, rootMargin: "0px 400px"});
       el.querySelectorAll(".pdr-th").forEach(b => R.thio.observe(b));
+      stripMarks();
     }
   }
-  async function thumb(my, b){
+  async function thumb(my, b, h0){
     if (R !== my || !R.doc) return;
-    const n = Number(b.dataset.id), im = b.querySelector(".pdr-th-im"), H = matchMedia("(max-width:760px)").matches ? 40 : 52;
+    const n = Number(b.dataset.id), im = b.querySelector(".pdr-th-im"), H = h0 || (matchMedia("(max-width:760px)").matches ? 40 : 52);
     try {
+      if (blankOf(n)) {   // a page the student added: white, the shape of the slide before it
+        const k = R.doc.office ? (o => o.w / o.h)(R.doc.office.pages[slideOf(n) - 1]) : (v => v.width / v.height)((await R.doc.getPage(slideOf(n))).getViewport({scale: 1}));
+        im.style.width = Math.round(H * k) + "px"; im.classList.add("pdr-th-blank"); return;
+      }
       if (R.doc.office) {
         const op = R.doc.office.pages[n - 1], k = H / op.h;
         im.style.width = Math.round(op.w * k) + "px";
@@ -3739,16 +3755,20 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   // Edit Text and the rest). Each tool turns the others off: the pen (SBINK), text selection (highlight), comments, or Edit PDF's
   // Add Text, Shapes, Equation and Picture (SBPDE, kept on the file and drawn again on reopen). Their options show in the row under it
   const ANNO = [
+    ["pick", "Select", '<path d="M6 3l12 9-5.5 1.2L15.5 20l-2.6 1.2-3-6.7L6 18z"/>', "Select words, then choose what to do with them: highlight, underline, strike through, comment, note, card, explain or copy"],
     ["sel", "Highlight", '<path d="M4 20h16"/><path d="M14.5 4.5l5 5L10 19H5v-5z"/>', "Highlight words, or draw a highlight anywhere"],
     ["pen", "Pen", '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>', "Write or draw on the slide"],
     ["hl", "Highlighter|Marker", '<path d="M9 15l-4 4h6l2-2"/><path d="M9 15l8-8 3 3-8 8z"/>', "Draw a highlight anywhere"],
     ["erase", "Eraser", '<path d="M8 20h12"/><path d="M4 15l9-9 6 6-7 7H8z"/>', "Rub out pen and highlighter strokes"],
     ["tx", "Text", '<path d="M5 6h14M12 6v13"/>', "Type anywhere on the slide"],
+    ["sh", "Shapes", '<path d="M4 20L14 10M14 10h-5M14 10v5"/><rect x="14" y="14" width="7" height="6" rx="1"/><circle cx="17" cy="6.5" r="3"/>', "Draw arrows, lines, boxes, circles, ticks and crosses"],
     ["ph", "Picture|Photo", '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>', "Add a photo, like the whiteboard. It sits on top of the slide: nothing under it is removed"],
     ["add", "Text", '<path d="M5 6h14M12 6v13"/>', "Type anywhere on the slide"],
     ["mark", "Shapes", '<path d="M4 12l4 4 8-9"/><rect x="14" y="13" width="7" height="7" rx="1"/>', "Ticks, crosses, boxes and arrows"],
     ["eq", "Equation|Math", '<path d="M18 5H7l5 7-5 7h11"/>', "Write maths: fractions, powers, roots, symbols"],
-    ["pic", "Picture|Photo", '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>', "Add a photo, like the whiteboard"]
+    ["pic", "Picture|Photo", '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>', "Add a photo, like the whiteboard"],
+    ["fl", "Flag", '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', "Mark this slide: confused here, on the exam, or important"],
+    ["pg", "Add Page|Page", '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 9v6M9 12h6"/>', "Add a blank page after this slide, for working or a diagram"]
   ];
   const ANNO_INK = ["pen", "hl", "erase"], ANNO_PDE = ["add", "mark", "eq", "pic"];
   const inkOk = () => !!window.SBINK && SBINK.available() && (!R.free || R.slides);
@@ -3757,22 +3777,30 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   // with the highlights (tx)
   function annoList(){
     const f = R && state.files[R.fid], pdf = !!(f && !isOffice(f));
-    const pde = pdf && !!window.SBPDE && (!R.free || !!(SBPDE.freeEdit && SBPDE.freeEdit(R.fid)));
-    return ANNO.filter(([k]) => k === "hl" ? false : ANNO_INK.includes(k) ? inkOk() : ANNO_PDE.includes(k) ? pde : (k === "tx" || k === "ph") ? !pde : true);
+    // (a page the student added to a PDF isn't in the PDF, so Edit PDF's tools give way to the ones kept with the highlights)
+    const pde = pdf && !!window.SBPDE && (!R.free || !!(SBPDE.freeEdit && SBPDE.freeEdit(R.fid))) && !blankOf(R.cur);
+    return ANNO.filter(([k]) => k === "hl" ? false : ANNO_INK.includes(k) ? inkOk() : ANNO_PDE.includes(k) ? pde : (k === "tx" || k === "ph" || k === "sh") ? !pde : true);
   }
   const hiModes = cur => inkOk() ? `<span class="pdr-seg" role="group" aria-label="How to highlight">${[["sel", "Select Text", "Select words on the slide to highlight them"], ["hl", "Draw", "Draw a highlight anywhere"]].map(([k, name, tip]) => `<button type="button" data-act="pdr-anno" data-id="${k}" aria-pressed="${cur === k}" title="${tip}">${name}</button>`).join("")}</span>` : "";
   // Previews and Full Screen: in the top bar, or at the end of the tool row on a phone held upright
-  const deckViewBtns = () => { const noPrev = deckPref("noprev"); return `<span class="pdr-at-sp"></span><span class="pdr-deckv"><button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="prev" aria-pressed="${!noPrev}" aria-label="Slide previews" title="Show or hide the slide previews">${ico('<rect x="3" y="4" width="18" height="10" rx="1.5"/><path d="M4 19h3M10.5 19h3M17 19h3"/>')}<span>Previews</span></button>
+  const DECK_MORE = [
+    ["pdr-notes", "Notes", '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4M8 9h8M8 13h5"/>', "Type notes for each slide, under the slide"],
+    ["pdr-grid", "All Slides", '<rect x="3" y="4" width="7" height="6" rx="1"/><rect x="14" y="4" width="7" height="6" rx="1"/><rect x="3" y="14" width="7" height="6" rx="1"/><rect x="14" y="14" width="7" height="6" rx="1"/>', "See every slide at once, search them, and find the ones you flagged"],
+    ["pdr-study", "Study", '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5"/>', "Explain this slide, or make cards from what you marked"],
+    ["pdr-export", "Export", '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>', "Save the slides as a PDF with everything you wrote on them"]
+  ];
+  const deckMoreBtns = () => DECK_MORE.filter(x => x[0] !== "pdr-notes" || !R.slides).map(([act, name, path, tip]) => `<button type="button" class="pdr-at pdr-at-v pdr-at-w" data-act="${act}"${act === "pdr-notes" ? ` aria-pressed="${!!R.notes}"` : act === "pdr-grid" ? ` aria-pressed="false"` : ""} aria-label="${name}" title="${esc(tip)}">${ico(path)}<span>${name}</span></button>`).join("");
+  const deckViewBtns = () => { const noPrev = deckPref("noprev"); return `<span class="pdr-at-sp"></span><span class="pdr-deckv">${deckMoreBtns()}<button type="button" class="pdr-at pdr-at-v pdr-at-m" data-act="pdr-more" aria-label="More tools" title="Notes, All Slides, Study and Export">${ico('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>')}<span>More</span></button><button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="prev" aria-pressed="${!noPrev}" aria-label="Slide previews" title="Show or hide the slide previews">${ico('<rect x="3" y="4" width="18" height="10" rx="1.5"/><path d="M4 19h3M10.5 19h3M17 19h3"/>')}<span>Previews</span></button>
       <button type="button" class="pdr-at pdr-at-v" data-act="pdr-deckv" data-id="full" aria-pressed="false" aria-label="Full screen" title="Make the slide as big as the screen">${ico('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>')}<span>Full Screen</span></button></span>`; };
   function annoHtml(){
-    return `<div class="pdr-anno" id="pdrAnno" role="toolbar" aria-label="Annotate slides">${annoList().map(([k, nm, path, tip]) => { const [name, short] = nm.split("|"); return `<button type="button" class="pdr-at" data-act="pdr-anno" data-id="${k}" aria-pressed="${k === "sel"}" aria-label="${name}" title="${esc(tip)}">${ico(path)}<span class="pdr-at-l">${name}</span><span class="pdr-at-s" aria-hidden="true">${short || name}</span></button>`; }).join("")}
+    return `<div class="pdr-anno" id="pdrAnno" role="toolbar" aria-label="Annotate slides">${annoList().map(([k, nm, path, tip]) => { const [name, short] = nm.split("|"); return `<button type="button" class="pdr-at" data-act="pdr-anno" data-id="${k}" aria-pressed="${k === (R.picking ? "pick" : "sel")}" aria-label="${name}" title="${esc(tip)}">${ico(path)}<span class="pdr-at-l">${name}</span><span class="pdr-at-s" aria-hidden="true">${short || name}</span></button>`; }).join("")}
 </div>`;
   }
   // which tool is on, read from the modules themselves (a comment placed, or Edit PDF closing a panel, changes it)
   function annoCur(){
     if (window.SBPDE && SBPDE.active()) return R.annoT && ANNO_PDE.includes(R.annoT) ? R.annoT : "add";
     const ink = $("#inkModeBtn"); if (ink && ink.getAttribute("aria-pressed") === "true") return ANNO_INK.includes(R.annoT) ? R.annoT : "pen";
-    return R.boxing ? "tx" : R.noting ? "cm" : "sel";
+    return R.boxing ? "tx" : R.shaping ? "sh" : R.noting ? "cm" : R.picking ? "pick" : "sel";
   }
   function annoSync(){
     if (!R || !R.deck) return;
@@ -3781,6 +3809,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const sub = $("#pdrAnnoSub"); if (!sub) return;
     sub.innerHTML = cur === "sel" ? `${hiModes(cur)}<span class="pdr-cols" role="group" aria-label="Highlight color">${COLORS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-color" data-id="${k}" style="--h:${hex}" aria-label="${name}" aria-pressed="${R.color === k}"></button>`).join("")}</span><span class="mini">Select words on the slide to highlight them. Tap a highlight to change it or comment on it.</span>`
       : cur === "tx" ? `<span class="pdr-cols" role="group" aria-label="Text color">${BOX_COLS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-box-col" data-id="${k}" style="--h:${hex}" aria-label="${name}" title="${name}" aria-pressed="${(R.boxCol || "k") === k}"></button>`).join("")}<label class="pdr-anycol${/^#/.test(R.boxCol || "") ? " on" : ""}" title="Any color"><span class="sr">Any color</span><input type="color" id="pdrBoxAny" value="${esc(boxHex({c: R.boxCol || "k"}))}"></label></span><span class="mini">Tap the slide and type. Drag a text box to move it; clear its words to remove it.</span>`
+      : cur === "sh" ? `<span class="pdr-seg" role="group" aria-label="Shape">${SHAPES.map(([k, name]) => `<button type="button" data-act="pdr-shape" data-id="${k}" aria-pressed="${(R.shKind || "arrow") === k}">${name}</button>`).join("")}</span><span class="pdr-cols" role="group" aria-label="Shape color">${BOX_COLS.map(([k, name, hex]) => `<button type="button" class="pdr-col" data-act="pdr-shape-col" data-id="${k}" style="--h:${hex}" aria-label="${name}" title="${name}" aria-pressed="${(R.shCol || "r") === k}"></button>`).join("")}</span><span class="mini">Drag on the slide to draw it. Tap a shape to move, resize or remove it.</span>`
+      : cur === "pick" ? `<span class="mini">Select words on the slide, then choose: a highlight color, underline, strike through, comment, note, card, explain or copy. Tap anything you've added to change it.</span>`
       : cur === "cm" ? `<span class="mini">Tap the slide where the comment goes.</span>` : "";
     sub.hidden = !sub.innerHTML;
   }
@@ -3788,11 +3818,16 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const ink = on => { const b = $("#inkModeBtn"), is = b && b.getAttribute("aria-pressed") === "true"; if (window.SBINK && is !== on) SBINK.mode(on); };
     const pdeOff = () => { if (window.SBPDE && SBPDE.active()) SBPDE.setOn(false); R.mode = "read"; const sh = dlg.querySelector(".pdr-sheet"); if (sh) sh.dataset.mode = "read"; };
     hidePop(); boxDone();
-    if (id === "ph") { picPick(); return; }   // not a tool that stays on: it asks for the photo and puts it on this slide
+    // not tools that stay on: Picture asks for the photo and puts it on this slide, Flag marks the slide, Add Page adds one after it
+    if (id === "ph") { let touch = false; try { touch = matchMedia("(pointer:coarse)").matches; } catch (e) {} if (touch && el) picMenu(el.getBoundingClientRect()); else picPick(); return; }
+    if (id === "fl") { flagPop((el || $("#pdrPages")).getBoundingClientRect()); return; }
+    if (id === "pg") { xpAdd(); return; }
     // Highlight opens the way it was last used
     if (id === "sel" && el && el.closest("#pdrAnno") && deckPref("hidraw") && inkOk()) id = "hl";
     if (id === "sel" || id === "hl") deckPref("hidraw", id === "hl");
-    setBoxing(id === "tx");
+    setBoxing(id === "tx"); setShaping(id === "sh");
+    // Select and Highlight both work on the slide's words: Select asks what to do with them, Highlight just highlights
+    if (id === "pick" || id === "sel" || id === "hl") R.picking = deckPref("pick", id === "pick");
     if (ANNO_INK.includes(id)) { pdeOff(); setNoting(false); R.annoT = id; ink(true); fire("act", "ink-tool", el, id); }
     else if (ANNO_PDE.includes(id)) {
       setNoting(false); ink(false);
@@ -3834,7 +3869,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function deckOn(n){
     R.pages.forEach(p => p.el.classList.toggle("on", p.n === n));
     const a = dlg.querySelector(".pdr-arr-l"), b = dlg.querySelector(".pdr-arr-r");
-    if (a) a.disabled = n <= 1; if (b) b.disabled = n >= R.doc.numPages;
+    if (a) a.disabled = stepPage(n, -1) === n; if (b) b.disabled = stepPage(n, 1) === n;
     const st = $("#pdrStrip"); if (!st) return;
     st.querySelectorAll(".pdr-th").forEach(t => { const on = Number(t.dataset.id) === n; t.classList.toggle("on", on); if (on) t.setAttribute("aria-current", "true"); else t.removeAttribute("aria-current"); });
     const cur = st.querySelector(".pdr-th.on");
@@ -3974,7 +4009,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       pg.el.querySelectorAll(".pdr-tv-body span[data-i]").forEach(sp => {
         // (a line-break hyphen is kept in the words, so every letter still lines up with the page, but isn't shown)
         const it = items[Number(sp.dataset.i)], L = it.s.length, V = L - (it.hy ? 1 : 0), mark = new Array(L).fill(null);
-        hs.forEach(h => { if (h.m === "n" || h.m === "b" || h.m === "p") return; (h.r || []).forEach(r => {
+        hs.forEach(h => { if (h.m === "n" || h.m === "b" || h.m === "p" || h.m === "g" || QUIET(h)) return; (h.r || []).forEach(r => {
           const ov = Math.min(r[1] + r[3], it.y + it.h) - Math.max(r[1], it.y); if (ov < it.h * 0.4) return;
           for (let c = 0; c < L; c++) { const mid = it.x + it.w * (c + 0.5) / L; if (mid >= r[0] && mid <= r[0] + r[2]) mark[c] = h; }
         }); });
@@ -4010,6 +4045,13 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const pg = R.pages[n - 1], scale = R.fit * R.zoom; if (!pg || pg.done === scale) return;
     pg.done = scale;
     const my = R;
+    if (blankOf(n)) {   // a page the student added: white paper, with what they put on it
+      const el = pg.el;
+      if (!el.querySelector(".pdr-blank")) el.insertAdjacentHTML("afterbegin", `<div class="pdr-blank"></div>`);
+      paint(n);
+      if (window.SBINK) SBINK.readerPage(n, el);
+      return;
+    }
     if (R.doc.office) {
       const op = R.doc.office.pages[n - 1], el = pg.el;
       el.querySelectorAll(".pdr-office").forEach(x => x.remove());
@@ -4072,8 +4114,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (R.tv) { tvPaint(n); return; }
     const list = mine(), pages = n ? [R.pages[n - 1]] : R.pages;
     pages.forEach(pg => { if (!pg) return; const L = pg.el.querySelector(".pdr-hl"); if (!L) return;
-      const fs = Math.max(6, (pg.el.clientHeight || parseFloat(pg.el.style.height) || 540) * BOX_FS);
-      L.innerHTML = list.filter(h => h.p === pg.n && (h.m !== "b" || R.boxing || String(h.cm || "").trim())).map(h => h.m === "p" ? picHtml(h) : h.m === "b"
+      const PH = pg.el.clientHeight || parseFloat(pg.el.style.height) || 540, PW = pg.el.clientWidth || parseFloat(pg.el.style.width) || 960;
+      const fs = Math.max(6, PH * BOX_FS), fl = list.filter(h => h.p === pg.n && h.m === "f"), xp = R.deck && blankOf(pg.n);
+      L.innerHTML = (fl.length ? `<span class="pdr-flags">${FLAGS.filter(([k]) => fl.some(h => h.fk === k)).map(([k, name, sym, hex]) => `<button type="button" class="pdr-flag" style="--h:${hex}" aria-label="${name}. Change this slide's flags" title="${name}">${sym}</button>`).join("")}</span>` : "")
+        + (xp ? `<button type="button" class="pdr-blank-x" data-act="pdr-xp-del" data-id="${esc(xp.id)}" title="Remove this page">${ico('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}<span>Remove Page</span></button>` : "")
+        + list.filter(h => h.p === pg.n && !QUIET(h) && (h.m !== "b" || R.boxing || String(h.cm || "").trim())).map(h => h.m === "p" ? picHtml(h) : h.m === "g" ? shapeHtml(h, PW, PH, R.pic === h.id) : h.m === "b"
         ? `<div class="pdr-box" data-h="${esc(h.id)}" style="left:${(h.r[0][0] * 100).toFixed(3)}%;top:${(h.r[0][1] * 100).toFixed(3)}%;max-width:${(Math.max(0.05, Math.min(1 - h.r[0][0], h.r[0][2] || 1)) * 100).toFixed(3)}%;font-size:${fs.toFixed(2)}px;color:${boxHex(h)}">${esc(h.cm || "")}</div>`
         : h.m === "n"
         ? `<b class="pdr-note" data-h="${esc(h.id)}" style="left:${(h.r[0][0] * 100).toFixed(3)}%;top:${(h.r[0][1] * 100).toFixed(3)}%" title="${esc(h.cm || "Comment")}">${NOTE_ICO}</b>`
@@ -4119,7 +4164,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function boxNew(pgEl, x, y){
     if (mine().length >= MAX_HL) { toast(`A file can hold ${MAX_HL} highlights and text boxes.`); return; }
     x = Math.max(0, Math.min(0.94, x)); y = Math.max(0, Math.min(0.95, y - BOX_FS * 0.7));
-    const h = {id: uid(), a: R.rev, p: Number(pgEl.dataset.p), m: "b", r: [[x, y, Math.min(0.6, 1 - x), BOX_FS * 1.4]], t: "", cm: "", c: R.boxCol || "k", at: Date.now()};
+    const h = stamp({id: uid(), a: R.rev, p: Number(pgEl.dataset.p), m: "b", r: [[x, y, Math.min(0.6, 1 - x), BOX_FS * 1.4]], t: "", cm: "", c: R.boxCol || "k", at: Date.now()});
     saveHl(mine().filter(z => z.m !== "b" || String(z.cm || "").trim()).concat([h])); paint();
     setTimeout(() => boxEdit(h.id), 0);
   }
@@ -4168,12 +4213,13 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function picHtml(h){
     const r = h.r[0], url = picUrl(h), on = R.pic === h.id;
     if (url && !h.as) picUp(R.fid, h.id, h.img);   // not stored for the other devices yet (it was added offline): try again
-    return `<div class="pdr-pic${on ? " sel" : ""}" data-h="${esc(h.id)}" style="left:${(r[0] * 100).toFixed(3)}%;top:${(r[1] * 100).toFixed(3)}%;width:${(r[2] * 100).toFixed(3)}%;height:${(r[3] * 100).toFixed(3)}%">${url ? `<img src="${esc(url)}" alt="Photo you added" draggable="false">` : `<span class="pdr-pic-none">${url === null ? (h.as ? "This photo couldn't be loaded. Check your connection." : "This photo hasn't synced from the device it was added on yet. Open these slides there, online.") : "Loading photo…"}</span>`}${on ? `<button type="button" class="pdr-pic-x" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove photo" title="Remove photo">${CLOSE}</button><span class="pdr-pic-rs" title="Drag to resize"></span>` : ""}</div>`;
+    return `<div class="pdr-pic${on ? " sel" : ""}" data-h="${esc(h.id)}" style="left:${(r[0] * 100).toFixed(3)}%;top:${(r[1] * 100).toFixed(3)}%;width:${(r[2] * 100).toFixed(3)}%;height:${(r[3] * 100).toFixed(3)}%">${url ? `<img src="${esc(url)}" alt="Photo you added" draggable="false">` : `<span class="pdr-pic-none">${url === null ? (h.as ? "This photo couldn't be loaded. Check your connection." : "This photo hasn't synced from the device it was added on yet. Open these slides there, online.") : "Loading photo…"}</span>`}${on ? `<button type="button" class="pdr-pic-x" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove photo" title="Remove photo">${CLOSE}</button>${playDot(h)}<span class="pdr-pic-rs" title="Drag to resize"></span>` : ""}</div>`;
   }
-  function picPick(){
+  function picPick(cam){
     if (!R) return;
     if (mine().length >= MAX_HL) { toast(`A file can hold ${MAX_HL} highlights, text boxes and photos.`); return; }
     const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.id = "pdrPicIn"; inp.hidden = true;
+    if (cam) inp.setAttribute("capture", "environment");   // straight to the camera, for the whiteboard
     inp.addEventListener("change", () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) picAdd(f); });
     const old = document.getElementById("pdrPicIn"); if (old) old.remove();
     dlg.appendChild(inp); inp.click();
@@ -4195,7 +4241,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       const pw = pg.el.clientWidth || 4, ph = pg.el.clientHeight || 3;
       let fw = Math.min(0.5, Math.max(0.3, w / 1600)), fh = fw * (hgt / w) * (pw / ph);
       if (fh > 0.6) { fw *= 0.6 / fh; fh = 0.6; }
-      const before = mine(), h = {id: uid(), a: R.rev, p: n, m: "p", r: [[(1 - fw) / 2, (1 - fh) / 2, fw, fh]], t: "", cm: "", c: "k", img: id, at: Date.now()};
+      const before = mine(), h = stamp({id: uid(), a: R.rev, p: n, m: "p", r: [[(1 - fw) / 2, (1 - fh) / 2, fw, fh]], t: "", cm: "", c: "k", img: id, at: Date.now()});
       saveHl(before.concat([h])); R.pic = h.id; paint(n); counts(); if (R.side) side();
       hlDone(before, "Picture added");
       picUp(fid, h.id, id, blob);
@@ -4213,20 +4259,346 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const el = e.target && e.target.closest && e.target.closest(".pdr-box.editing"); if (!el) return;
     e.preventDefault(); const t = (e.clipboardData && e.clipboardData.getData("text/plain")) || ""; try { document.execCommand("insertText", false, t.slice(0, 2000)); } catch (err) {}
   });
+  /* ---- Lecture tools on Write on Slides ----
+     Pages the student adds after a slide, flags, shapes, a note for each slide, All Slides, Explain, cards from what was marked,
+     Play From Here, and a PDF of the slides with everything on them. All of it is kept with the file's highlights (f.hl) or
+     beside them (f.xp, the added pages), so it follows the student to their other devices the way a highlight does. */
+  // Added pages: {id, a: the file's version, after: the slide it follows, p: its own page number, past the last slide}. A page
+  // keeps its number for good and the slides keep theirs, so what is written anywhere stays where it was put
+  const xpOf = (f, rev) => (Array.isArray(f && f.xp) ? f.xp : []).filter(x => x && x.id && x.a === rev && x.p > 0 && x.after > 0);
+  const blankOf = n => ((R && R.xp) || []).find(x => x.p === n) || null;
+  const slideOf = n => { const x = blankOf(n); return x ? x.after : n; };
+  const totalN = () => Math.max(R.doc.numPages, ...(R.xp || []).map(x => x.p));
+  // the pages in the order they're shown: each slide, then the pages added after it
+  function ord(){
+    if (R.ord) return R.ord;
+    const out = [], xs = (R.xp || []).slice().sort((a, b) => a.p - b.p);
+    for (let i = 1; i <= R.doc.numPages; i++) { out.push(i); xs.forEach(x => { if (x.after === i) out.push(x.p); }); }
+    return (R.ord = out);
+  }
+  function stepPage(n, d){ const o = ord(), i = o.indexOf(n); return i < 0 ? Math.max(1, Math.min(R.doc.numPages, n + d)) : o[Math.max(0, Math.min(o.length - 1, i + d))]; }
+  // an added page is named for its slide: 5a and 5b come after slide 5
+  function pageLabel(n){ const x = blankOf(n); if (!x) return String(n); const sib = R.xp.filter(y => y.after === x.after).sort((a, b) => a.p - b.p); return x.after + String.fromCharCode(97 + Math.min(25, sib.indexOf(x))); }
+  const pageName = n => blankOf(n) ? `Page ${pageLabel(n)}, added after slide ${slideOf(n)}` : `${R.deck ? "Slide" : "Page"} ${n}`;
+  function pageFrom(v){
+    const m = /^\s*(\d+)\s*([a-z])?\s*$/i.exec(String(v)); if (!m) return R.cur;
+    const x = m[2] && (R.xp || []).find(y => pageLabel(y.p) === m[1] + m[2].toLowerCase());
+    return x ? x.p : Number(m[1]);
+  }
+  function xpAdd(){
+    const f = fileOf(); if (!f || !R.deck || !R.doc) return;
+    if (R.xp.length >= 80) { toast("These slides have as many added pages as they can hold."); return; }
+    noteKeep(); boxDone(); hidePop();
+    // a number nothing has used: past every slide, added page, mark and pen stroke of this version
+    const used = hlOf(f).filter(h => h.a === R.rev).map(h => h.p).concat((Array.isArray(f.ink) ? f.ink : []).filter(s => s && s.a === R.rev).map(s => Number(s.p) || 0));
+    const after = slideOf(R.cur), x = {id: uid(), a: R.rev, after, p: Math.max(totalN(), ...used) + 1, at: Date.now()};
+    applyChanges([{kind: "file", id: f.id, after: Object.assign(clone(f), {xp: (Array.isArray(f.xp) ? f.xp : []).concat([x]), updated: Date.now()})}], null);
+    R.xp = xpOf(state.files[R.fid], R.rev); R.ord = null;
+    layout(x.p);
+    toast(`Blank page added after slide ${after}`, () => { if (R && R.fid === f.id) xpDel(x.id); });
+  }
+  function xpAsk(id, el){
+    const x = R.xp.find(y => y.id === id), f = fileOf(); if (!x || !f) return;
+    const has = mine().some(h => h.p === x.p) || (window.SBINK ? SBINK.exportStrokes(f, R.rev) : []).some(s => s.p === x.p);
+    if (!has) { xpDel(id); return; }
+    showPop(`<span class="pdr-pop-lbl">Remove this page and what's on it?</span><button type="button" class="btn small danger" data-act="pdr-xp-del2" data-id="${esc(id)}">Remove Page</button><button type="button" class="btn small" data-act="pdr-pop-x">Cancel</button>`, el.getBoundingClientRect());
+  }
+  function xpDel(id){
+    const f = fileOf(), x = f && R.xp.find(y => y.id === id); if (!x) return;
+    noteKeep(); boxDone();
+    const gone = hlOf(f).filter(h => h.a === R.rev && h.p === x.p), back = R.cur === x.p ? x.after : R.cur;
+    applyChanges([{kind: "file", id: f.id, after: Object.assign(clone(f), {xp: (f.xp || []).filter(y => !y || y.id !== id), hl: (f.hl || []).filter(h => !(h && h.a === R.rev && h.p === x.p)), updated: Date.now()})}], null);
+    const as = gone.map(h => h.as).filter(Boolean); if (as.length) cleanupAssets(as, 90000);
+    R.xp = xpOf(state.files[R.fid], R.rev); R.ord = null; R.hlHist = [];
+    layout(back); counts(); if (R.side) side();
+    toast("Page removed");
+  }
+  // On a PDF, a page the student added takes the tools kept with the highlights (Text, Shapes, Picture) in place of Edit PDF's
+  function annoFor(){
+    const b = !!blankOf(R.cur); if (b === !!R.annoBlank) return; R.annoBlank = b;
+    const f = state.files[R.fid]; if (!f || isOffice(f)) return;
+    if ((window.SBPDE && SBPDE.active()) || R.boxing || R.shaping) annoGo("sel");
+    const a = $("#pdrAnno"); if (a) { a.outerHTML = annoHtml(); annoPlace(); annoSync(); }
+  }
+  // the previews say which slides are flagged and which have a note
+  function stripMarks(){
+    const st = $("#pdrStrip"); if (!st || !R) return;
+    const all = mine();
+    st.querySelectorAll(".pdr-th").forEach(t => { const n = Number(t.dataset.id), el = t.querySelector(".pdr-th-fl"); if (!el) return;
+      const hs = all.filter(h => h.p === n), html = FLAGS.filter(([k]) => hs.some(h => h.m === "f" && h.fk === k)).map(x => `<i style="--h:${x[3]}"></i>`).join("") + (hs.some(h => h.m === "sn" && h.cm) ? `<i class="nt"></i>` : "");
+      if (el.innerHTML !== html) el.innerHTML = html; });
+  }
+
+  /* Play From Here: what's made while a class is being recorded keeps the moment it was made (rs: when the recording began,
+     which names the class; rt: how far in), so afterwards it can play the lecture from just before then */
+  function stamp(h){
+    try { const L = R && R.slides && window.SBLEC && SBLEC.live(); if (L && !L.paused && L.ms >= 0) { h.rs = L.t0; h.rt = Math.round(L.ms); } } catch (e) {}
+    return h;
+  }
+  const lecOfMark = h => h && h.rs && window.SBREPLAY && SBREPLAY.hasAudio ? Object.values(state.files).find(f => f && f.lec && f.lec.t0 === h.rs && !f.archived && SBREPLAY.hasAudio(f)) || null : null;
+  const PLAY_ICO = '<path d="M8 5l11 7-11 7z"/>';
+  const playBtn = h => lecOfMark(h) ? `<button type="button" class="btn small pdr-play" data-act="pdr-play" data-id="${esc(h.id)}" title="Hear what was being said when you made this">${ico(PLAY_ICO)}Play From Here</button>` : "";
+  const playDot = h => lecOfMark(h) ? `<button type="button" class="pdr-pic-play" data-act="pdr-play" data-id="${esc(h.id)}" aria-label="Play the lecture from when you added this" title="Hear what was being said when you added this">${ico(PLAY_ICO)}</button>` : "";
+
+  /* Flags */
+  function flagPop(at){
+    const on = mine().filter(h => h.m === "f" && h.p === R.cur);
+    showPop(`<span class="mini pdr-pop-lbl">This slide:</span>${FLAGS.map(([k, name, sym, hex]) => { const h = on.find(x => x.fk === k); return `<button type="button" class="btn small pdr-flagb" data-act="pdr-flag" data-id="${k}" aria-pressed="${!!h}" style="--h:${hex}"><b aria-hidden="true">${sym}</b>${name}</button>${h ? playBtn(h) : ""}`; }).join("")}`, at);
+  }
+  function flagSet(k){
+    const n = R.cur, cur = mine(), h = cur.find(x => x.m === "f" && x.p === n && x.fk === k), at = R.popAt;
+    if (!h && cur.length >= MAX_HL) { toast(`A file can hold ${MAX_HL} highlights and flags.`); return; }
+    saveHl(h ? cur.filter(x => x !== h) : cur.concat([stamp({id: uid(), a: R.rev, p: n, m: "f", fk: k, r: [[0, 0, 0, 0]], t: "", cm: "", c: "k", at: Date.now()})]));
+    paint(n); counts(); if (R.side) side(); if (at) flagPop(at);
+  }
+
+  /* Shapes (PowerPoint slides and added pages; a PDF's own pages use Edit PDF's Shapes): drawn by dragging, kept as a mark over
+     the slide like a photo (m "g", which one in g), so it can be moved, resized and removed and nothing under it changes.
+     An arrow or line runs corner to corner of its box: fx and fy say which corner it starts from */
+  const SHAPES = [["arrow", "Arrow"], ["line", "Line"], ["rect", "Box"], ["oval", "Circle"], ["tick", "Tick"], ["cross", "Cross"]];
+  function shapeSvg(h, W, H, PH){
+    const sw = Math.max(1.5, PH * 0.006), f = v => v.toFixed(1), x0 = h.fx ? W : 0, y0 = h.fy ? H : 0, x1 = W - x0, y1 = H - y0;
+    const g = h.g, two = d => `<path class="pdr-sh-hit" d="${d}"/><path d="${d}"/>`;
+    if (g === "rect") return two(`M0 0H${f(W)}V${f(H)}H0Z`);
+    if (g === "oval") { const rx = W / 2, ry = H / 2; return two(`M0 ${f(ry)}A${f(rx)} ${f(ry)} 0 1 0 ${f(W)} ${f(ry)}A${f(rx)} ${f(ry)} 0 1 0 0 ${f(ry)}Z`); }
+    if (g === "tick") return two(`M${f(W * 0.06)} ${f(H * 0.55)}L${f(W * 0.36)} ${f(H * 0.9)}L${f(W * 0.94)} ${f(H * 0.1)}`);
+    if (g === "cross") return two(`M0 0L${f(W)} ${f(H)}M${f(W)} 0L0 ${f(H)}`);
+    if (g === "arrow") {
+      const a = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0), hs = Math.min(L * 0.6, Math.max(sw * 4.5, 9)), bx = x1 - Math.cos(a) * hs * 0.8, by = y1 - Math.sin(a) * hs * 0.8;
+      const p = t => `${f(x1 - Math.cos(a + t) * hs)} ${f(y1 - Math.sin(a + t) * hs)}`;
+      return `<path class="pdr-sh-hit" d="M${f(x0)} ${f(y0)}L${f(x1)} ${f(y1)}"/><path d="M${f(x0)} ${f(y0)}L${f(bx)} ${f(by)}"/><path class="pdr-sh-fill" d="M${f(x1)} ${f(y1)}L${p(0.42)}L${p(-0.42)}Z"/>`;
+    }
+    return two(`M${f(x0)} ${f(y0)}L${f(x1)} ${f(y1)}`);
+  }
+  function shapeHtml(h, PW, PH, on){
+    const r = h.r[0], W = Math.max(1, r[2] * PW), H = Math.max(1, r[3] * PH), sw = Math.max(1.5, PH * 0.006);
+    return `<div class="pdr-pic pdr-shape${on ? " sel" : ""}" data-h="${esc(h.id)}" style="left:${(r[0] * 100).toFixed(3)}%;top:${(r[1] * 100).toFixed(3)}%;width:${(r[2] * 100).toFixed(3)}%;height:${(r[3] * 100).toFixed(3)}%;color:${boxHex(h)}"><svg viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}" preserveAspectRatio="none" stroke-width="${sw.toFixed(2)}" aria-label="${esc((SHAPES.find(x => x[0] === h.g) || SHAPES[0])[1])}" role="img">${shapeSvg(h, W, H, PH)}</svg>${on ? `<button type="button" class="pdr-pic-x" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove shape" title="Remove shape">${CLOSE}</button>${playDot(h)}<span class="pdr-pic-rs" title="Drag to resize"></span>` : ""}</div>`;
+  }
+  function setShaping(on){ if (!R) return; R.shaping = !!on; const box = $("#pdrPages"); if (box) box.classList.toggle("pdr-shaping", !!on); }
+  let shDrag = null;
+  const shBox = d => ({x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0), fx: d.x1 < d.x0, fy: d.y1 < d.y0});
+  document.addEventListener("pointerdown", e => {
+    if (!R || !R.shaping || e.button > 0 || !e.target.closest || annoCur() !== "sh") return;
+    const pgEl = e.target.closest("#pdrPages .pdr-page"); if (!pgEl || e.target.closest(".pdr-pic, .pdr-box, .pdr-note, .pdr-flag, .pdr-blank-x")) return;
+    e.preventDefault(); hidePop();
+    const b = pgEl.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+    shDrag = {pgEl, b, x0: x, y0: y, x1: x, y1: y, g: R.shKind || "arrow", c: R.shCol || "r", el: null};
+    try { pgEl.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  document.addEventListener("pointermove", e => {
+    const d = shDrag; if (!d) return;
+    const q = v => Math.max(0, Math.min(1, v));
+    d.x1 = q((e.clientX - d.b.left) / d.b.width); d.y1 = q((e.clientY - d.b.top) / d.b.height);
+    const o = shBox(d); if (Math.hypot(o.w * d.b.width, o.h * d.b.height) < 5 && !d.el) return;
+    const L = d.pgEl.querySelector(".pdr-hl"); if (!L) return;
+    if (d.el) d.el.remove();
+    L.insertAdjacentHTML("beforeend", shapeHtml({id: "new", g: d.g, c: d.c, fx: o.fx, fy: o.fy, r: [[o.x, o.y, o.w, o.h]]}, d.b.width, d.b.height, false));
+    d.el = L.lastElementChild; d.el.classList.add("drawing");
+  });
+  const shDrop = () => {
+    const d = shDrag; shDrag = null; if (!d || !R) return;
+    if (d.el) d.el.remove();
+    let o = shBox(d); const line = d.g === "arrow" || d.g === "line", px = Math.hypot(o.w * d.b.width, o.h * d.b.height);
+    if (px < 8) {   // a tap: a tick, cross, box or circle goes there at its usual size; an arrow or line needs its direction
+      if (line) { if (!d.el) toast(`Drag on the slide to draw the ${d.g === "arrow" ? "arrow" : "line"}.`); return; }
+      const hh = d.g === "tick" || d.g === "cross" ? 0.07 : 0.14, ww = hh * d.b.height / d.b.width * (d.g === "rect" || d.g === "oval" ? 1.5 : 1);
+      o = {x: Math.max(0, Math.min(1 - ww, d.x0 - ww / 2)), y: Math.max(0, Math.min(1 - hh, d.y0 - hh / 2)), w: ww, h: hh, fx: false, fy: false};
+    }
+    if (mine().length >= MAX_HL) { toast(`A file can hold ${MAX_HL} highlights and shapes.`); return; }
+    const q = v => Math.round(v * 10000) / 10000, p = Number(d.pgEl.dataset.p), before = mine();
+    const h = stamp(Object.assign({id: uid(), a: R.rev, p, m: "g", g: d.g, r: [[q(o.x), q(o.y), q(o.w), q(o.h)]], t: "", cm: "", c: d.c, at: Date.now()}, line && o.fx ? {fx: 1} : {}, line && o.fy ? {fy: 1} : {}));
+    saveHl(before.concat([h])); R.pic = h.id; paint(p); counts(); if (R.side) side();
+    hlDone(before, "Shape added");
+    noteMoved = true; setTimeout(() => { noteMoved = false; }, 60);   // the click that ends the drag isn't a tap on the slide
+  };
+  document.addEventListener("pointerup", shDrop); document.addEventListener("pointercancel", shDrop);
+
+  // Picture on a touch screen: the camera (the whiteboard, a diagram on the projector) or a photo already taken
+  function picMenu(at){
+    showPop(`<button type="button" class="btn small" data-act="pdr-pic-cam">${ico('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')}Take Photo</button><button type="button" class="btn small" data-act="pdr-pic-lib">${ico('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>')}Choose Photo</button>`, at);
+  }
+
+  /* Notes: a note for each slide, typed in the row under it and kept as a mark on that slide (m "sn"). While a class is being
+     recorded the recording's own bar has the slide's note, so this row is for before and after class */
+  function noteShow(){
+    const el = $("#pdrNotes"); if (!el || !R) return;
+    el.hidden = !R.notes; if (!R.notes) { R.ntP = 0; return; }
+    const n = R.cur, all = mine(), h = all.find(x => x.m === "sn" && x.p === n), cls = all.filter(x => x.m === "n" && x.lec && x.p === n && x.cm);
+    R.ntP = n;
+    el.innerHTML = `<label for="pdrNt" class="pdr-nt-l">Notes for ${blankOf(n) ? "page " + pageLabel(n) : "slide " + n}</label><div class="pdr-nt-b">${cls.map(x => `<p class="mini pdr-nt-cls"><b>From class:</b> ${esc(x.cm)}</p>`).join("")}<textarea id="pdrNt" rows="3" maxlength="4000" placeholder="Type your notes for this slide. They stay with it, and print with it.">${esc(h ? h.cm || "" : "")}</textarea></div>`;
+  }
+  function noteKeep(){
+    const t = $("#pdrNt"); if (!t || !R || !R.ntP) return;
+    clearTimeout(R.ntT);
+    const n = R.ntP, text = String(t.value || "").replace(/\s+$/, "").slice(0, 4000), cur = mine(), h = cur.find(x => x.m === "sn" && x.p === n);
+    if ((h ? h.cm || "" : "") === text) return;
+    if (!h && cur.length >= MAX_HL) { toast(`A file can hold ${MAX_HL} highlights and notes.`); return; }
+    saveHl(!text.trim() ? cur.filter(x => x !== h) : h ? cur.map(x => x === h ? Object.assign({}, x, {cm: text}) : x) : cur.concat([{id: uid(), a: R.rev, p: n, m: "sn", r: [[0, 0, 0, 0]], t: "", cm: text, c: "k", at: Date.now()}]));
+    counts(); if (R.side) side();
+  }
+  document.addEventListener("input", e => { if (R && e.target && e.target.id === "pdrNt") { clearTimeout(R.ntT); R.ntT = setTimeout(noteKeep, 700); } });
+  document.addEventListener("focusout", e => { if (R && e.target && e.target.id === "pdrNt") noteKeep(); });
+  function notesToggle(){
+    if (!R || !R.deck) return;
+    noteKeep(); hidePop();
+    R.notes = deckPref("notes", !R.notes); noteShow();
+    dlg.querySelectorAll('[data-act="pdr-notes"]').forEach(b => b.setAttribute("aria-pressed", String(!!R.notes)));
+    requestAnimationFrame(() => { if (R && R.doc) layout(R.cur).then(() => { if (R && R.notes) { const t = $("#pdrNt"); if (t) t.focus({preventScroll: true}); } }); });
+  }
+
+  /* All Slides: every slide at once, with what each has on it; search the slides' words and your own, or show only the ones
+     you flagged, wrote a note for, or marked */
+  async function pageText(n){
+    const my = R; R.txt = R.txt || {};
+    if (R.txt[n] != null) return R.txt[n];
+    let t = "";
+    try {
+      if (blankOf(n)) t = "";
+      else if (R.doc.office) { const d = new DOMParser().parseFromString(String(R.doc.office.pages[n - 1].html).replace(/<\/(p|div|td|th|li|h\d)>/gi, "$& "), "text/html"); d.querySelectorAll("style,script,svg").forEach(x => x.remove()); t = d.body.textContent || ""; }
+      else { const tc = await (await R.doc.getPage(n)).getTextContent(); t = tc.items.map(i => (i.str || "") + (i.hasEOL ? "\n" : "")).join(" "); }
+    } catch (e) {}
+    t = t.replace(/\s+/g, " ").trim();
+    if (R === my) R.txt[n] = t;
+    return t;
+  }
+  const inkPages = () => { const o = {}; try { (window.SBINK ? SBINK.exportStrokes(fileOf(), R.rev) : []).forEach(s => { o[s.p] = (o[s.p] || 0) + 1; }); } catch (e) {} return o; };
+  function gridOpen(){
+    if (!R || !R.deck || !R.doc) return;
+    noteKeep(); boxDone(); hidePop(); gridClose();
+    const main = dlg.querySelector(".pdr-main"); if (!main) return;
+    const el = document.createElement("div"); el.className = "pdr-grid"; el.id = "pdrGrid"; el.setAttribute("role", "region"); el.setAttribute("aria-label", "All slides");
+    R.gridF = "all";
+    el.innerHTML = `<div class="pdr-grid-bar"><input type="search" id="pdrGridQ" placeholder="Search the slides and your notes" aria-label="Search the slides and your notes" autocomplete="off" enterkeyhint="search">
+      <span class="pdr-seg" role="group" aria-label="Show">${[["all", "All"], ["flag", "Flagged"], ["note", "Notes"], ["mark", "Marked"]].map(([k, name]) => `<button type="button" data-act="pdr-grid-f" data-id="${k}" aria-pressed="${k === "all"}">${name}</button>`).join("")}</span>
+      <span class="spacer"></span><button type="button" class="btn small" data-act="pdr-grid">Done</button></div>
+      <p class="mini pdr-grid-none" id="pdrGridNone" hidden></p><div class="pdr-grid-list" id="pdrGridList"></div>`;
+    main.appendChild(el);
+    const all = mine(), ink = inkPages(), my = R, list = $("#pdrGridList");
+    list.innerHTML = ord().map(n => {
+      const hs = all.filter(h => h.p === n), fl = FLAGS.filter(([k]) => hs.some(h => h.m === "f" && h.fk === k)), nt = hs.some(h => (h.m === "sn" || (h.m === "n" && h.lec)) && h.cm);
+      const mk = hs.filter(h => !QUIET(h) && !(h.m === "n" && h.lec)).length + (ink[n] || 0);
+      return `<button type="button" class="pdr-gt${n === R.cur ? " on" : ""}" data-act="pdr-grid-go" data-id="${n}" data-fl="${fl.length ? 1 : 0}" data-nt="${nt ? 1 : 0}" data-mk="${mk ? 1 : 0}" aria-label="${esc(pageName(n))}${fl.length ? ". " + fl.map(x => x[1]).join(", ") : ""}${nt ? ". Has a note" : ""}"${n === R.cur ? ` aria-current="true"` : ""}><span class="pdr-th-im pdr-gt-im"></span><span class="pdr-gt-cap"><b>${pageLabel(n)}</b>${fl.map(x => `<i class="pdr-gt-fl" style="--h:${x[3]}" title="${x[1]}">${x[2]}</i>`).join("")}${nt ? `<i class="pdr-gt-nt" title="Has a note">${ico('<path d="M5 4h14v12l-4 4H5z"/><path d="M8 9h8M8 13h5"/>')}</i>` : ""}${mk ? `<span class="mini">${mk} mark${mk === 1 ? "" : "s"}</span>` : ""}</span></button>`;
+    }).join("");
+    const TH = matchMedia("(max-width:760px)").matches ? 80 : 104;
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); thumb(my, e.target, TH); } }), {root: list, rootMargin: "300px 0px"});
+    list.querySelectorAll(".pdr-gt").forEach(b => io.observe(b)); R.gridIo = io;
+    dlg.querySelectorAll('[data-act="pdr-grid"].pdr-at').forEach(b => b.setAttribute("aria-pressed", "true"));
+    const cur = list.querySelector(".pdr-gt.on"); if (cur) cur.scrollIntoView({block: "center"});
+    let fine = false; try { fine = matchMedia("(pointer:fine)").matches; } catch (e) {}
+    if (fine) $("#pdrGridQ").focus({preventScroll: true});
+  }
+  function gridClose(){
+    const el = $("#pdrGrid"); if (!el) return false;
+    try { if (R && R.gridIo) R.gridIo.disconnect(); } catch (e) {}
+    el.remove(); dlg.querySelectorAll('[data-act="pdr-grid"].pdr-at').forEach(b => b.setAttribute("aria-pressed", "false"));
+    return true;
+  }
+  async function gridFilter(){
+    const list = $("#pdrGridList"), qEl = $("#pdrGridQ"), none = $("#pdrGridNone"); if (!list || !qEl || !R) return;
+    const q = String(qEl.value || "").trim().toLowerCase(), F = R.gridF || "all", my = R, k = (R.gridK = (R.gridK || 0) + 1), all = mine(), key = {flag: "fl", note: "nt", mark: "mk"}[F];
+    const show = [];
+    for (const b of list.querySelectorAll(".pdr-gt")) {
+      const n = Number(b.dataset.id); let ok = !key || b.dataset[key] === "1";
+      if (ok && q) { const own = all.filter(h => h.p === n).map(h => (h.t || "") + " " + (h.cm || "")).join(" "); ok = (own + " " + await pageText(n)).toLowerCase().includes(q); if (R !== my || R.gridK !== k) return; }
+      show.push([b, ok]);
+    }
+    show.forEach(([b, ok]) => { b.hidden = !ok; });
+    const n = show.filter(x => x[1]).length;
+    if (none) { none.hidden = n > 0; none.textContent = n ? "" : q ? `No slides have “${qEl.value.trim()}”${key ? " among these" : ""}.` : F === "flag" ? "No slides are flagged yet. Flag in the tools marks a slide as confusing, on the exam, or important." : F === "note" ? "No slides have a note yet. Notes in the top bar opens a note for each slide." : "Nothing is marked on these slides yet."; }
+  }
+  let gridT = 0;
+  document.addEventListener("input", e => { if (R && e.target && e.target.id === "pdrGridQ") { clearTimeout(gridT); gridT = setTimeout(gridFilter, 160); } });
+  document.addEventListener("keydown", e => { if (R && e.target && e.target.id === "pdrGridQ" && e.key === "Enter") { e.preventDefault(); const b = dlg.querySelector("#pdrGridList .pdr-gt:not([hidden])"); if (b) b.click(); } });
+
+  /* Study: explain the slide on screen, or make cards from everything marked (highlights, text typed on the slides, notes) */
+  const proTag = () => R.free ? PRO_BADGE : "";
+  const menuBtn = (act, id, path, name) => `<button type="button" class="pdr-menu-b" data-act="${act}"${id ? ` data-id="${id}"` : ""}>${ico(path)}<span>${name}</span></button>`;
+  function studyPop(at){
+    showPop(`<div class="pdr-menu">${menuBtn("pdr-explain", "", '<path d="M21 12a8.5 8.5 0 0 1-12.4 7.5L3.5 21l1.5-5A8.5 8.5 0 1 1 21 12z"/><path d="M9.8 9.6a2.3 2.3 0 1 1 3.2 2.1c-.6.3-1 .8-1 1.4M12 16h.01"/>', "Explain This Slide" + proTag())}${menuBtn("pdr-cards", "", '<rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/>', "Make Cards From My Marks" + proTag())}</div>`, at);
+  }
+  function exportPop(at){
+    showPop(`<div class="pdr-menu"><span class="mini pdr-pop-lbl">Save as a PDF, with your pen, highlights, text, shapes, photos and notes</span>${menuBtn("pdr-export-go", "all", '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>', "All the Slides")}${menuBtn("pdr-export-go", "mine", '<path d="M4 20l4-1L19 8l-3-3L5 16z"/>', "Only the Slides I Marked")}</div>`, at);
+  }
+  // on a phone the top bar has no room for them, so they sit under More
+  function morePop(at){
+    showPop(`<div class="pdr-menu">${DECK_MORE.filter(x => x[0] !== "pdr-notes" || !R.slides).map(([act, name, path]) => menuBtn(act === "pdr-study" ? "pdr-explain" : act === "pdr-export" ? "pdr-export-go" : act, act === "pdr-export" ? "all" : "", path, act === "pdr-notes" ? (R.notes ? "Hide Notes" : "Notes") : act === "pdr-study" ? "Explain This Slide" + proTag() : act === "pdr-export" ? "Export as PDF" + proTag() : name)).join("")}${menuBtn("pdr-cards", "", '<rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/>', "Make Cards From My Marks" + proTag())}</div>`, at);
+  }
+  async function explainSlide(){
+    const f = state.files[R.fid], my = R, n = R.cur; if (!window.SBASK) return;
+    const t = await pageText(n); if (R !== my) return;
+    if (t.length < 12) { toast(blankOf(n) ? "This is a page you added, so there's nothing on it to explain." : "This slide has no words to explain. It may be a picture."); return; }
+    SBASK.explain({question: ("Explain this lecture slide in plain words, and say what on it is most worth remembering: " + t).slice(0, 600), text: t, courseId: (f && f.courseId) || "", source: "reader"});
+  }
+  async function marksCards(){
+    const f = fileOf(), my = R; if (!f) return;
+    noteKeep();
+    const all = mine().slice().sort((a, b) => a.p - b.p || a.at - b.at), lines = all.filter(h => h.m !== "f").map(h => [h.t, h.cm].filter(Boolean).join(": ")).filter(Boolean);
+    // a slide flagged On the Exam counts whole
+    for (const n of [...new Set(all.filter(h => h.m === "f" && h.fk === "e").map(h => h.p))].slice(0, 30)) { const t = await pageText(n); if (R !== my) return; if (t) lines.push(t); }
+    const text = lines.join("\n").slice(0, 20000);
+    if (!text.trim()) { toast("Highlight some words, type a note, or flag a slide On the Exam first. The cards are made from those."); return; }
+    if (!(window.SBCARDS && SBCARDS.make)) { toast("Cards aren't available here."); return; }
+    const a = anchorOf(f, ""), o = {courseId: f.courseId || "", fileId: f.id, title: f.name, text}; if (a.ex) o.examId = a.ex.id; if (a.topic) o.topicId = a.topic.id;
+    if (dlg.open) dlg.close(); SBCARDS.make(o);
+  }
+
+  /* Export: the slides as a PDF with everything on them. Each slide is drawn as it is on screen (a PowerPoint slide from its own
+     drawing, a PDF page as a picture), with the marks and pen over it and its notes under it */
+  async function exportPdf(which){
+    const f = fileOf(), my = R; if (!f || !R.doc) return;
+    noteKeep(); boxDone(); hidePop(); gridClose();
+    const all = mine(), ink = window.SBINK ? SBINK.exportStrokes(f, R.rev) : [];
+    let pages = ord(); if (which === "mine") pages = pages.filter(n => all.some(h => h.p === n) || ink.some(s => s.p === n));
+    if (!pages.length) { toast("You haven't marked any slides yet."); return; }
+    if (pages.length > 150) toast("Getting your slides ready. A long deck takes a moment…");
+    const W = 660, out = [], O = R.doc.office, keepPic = R.pic; R.pic = "";
+    try {
+      for (const n of pages) {
+        let w, h, base;
+        if (O) { const op = O.pages[slideOf(n) - 1]; w = op.w; h = op.h; base = blankOf(n) ? "" : `<div class="pdr-office" style="width:${op.w}px;height:${op.h}px;transform:scale(${(W / op.w).toFixed(5)})">${op.html}</div>`; }
+        else {
+          const page = await R.doc.getPage(slideOf(n)); if (R !== my) return;
+          const v1 = page.getViewport({scale: 1}); w = v1.width; h = v1.height; base = "";
+          if (!blankOf(n)) {
+            const vp = page.getViewport({scale: Math.min(3, W / w * 2)}), cv = document.createElement("canvas"); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+            const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
+            await page.render({canvasContext: cx, viewport: vp}).promise; if (R !== my) return;
+            base = `<img class="pdx-im" src="${cv.toDataURL("image/jpeg", 0.9)}" alt="">`; cv.width = cv.height = 0;
+          }
+        }
+        const H = W * h / w, hs = all.filter(x => x.p === n), fl = FLAGS.filter(([k]) => hs.some(x => x.m === "f" && x.fk === k));
+        const marks = hs.filter(x => !QUIET(x) && !(x.m === "n") && (x.m !== "b" || String(x.cm || "").trim())).map(x => x.m === "p" ? picHtml(x) : x.m === "g" ? shapeHtml(x, W, H, false)
+          : x.m === "b" ? `<div class="pdr-box" style="left:${(x.r[0][0] * 100).toFixed(3)}%;top:${(x.r[0][1] * 100).toFixed(3)}%;max-width:${(Math.max(0.05, Math.min(1 - x.r[0][0], x.r[0][2] || 1)) * 100).toFixed(3)}%;font-size:${(H * BOX_FS).toFixed(2)}px;color:${boxHex(x)}">${esc(x.cm || "")}</div>`
+          : x.r.map(r => `<i class="${x.m ? "m-" + x.m : ""}" style="left:${(r[0] * 100).toFixed(3)}%;top:${(r[1] * 100).toFixed(3)}%;width:${(r[2] * 100).toFixed(3)}%;height:${(r[3] * 100).toFixed(3)}%;--h:${markHex(x)}"></i>`).join("")).join("");
+        const pen = ink.filter(s => s.p === n), draw = s => `<polyline points="${s.pts.map(p => (p[0] * W).toFixed(1) + "," + (p[1] * H).toFixed(1)).join(" ")}" stroke="${esc(s.c)}" stroke-width="${Math.max(0.6, s.wf * W).toFixed(2)}"${s.hl ? ` stroke-opacity=".45"` : ""}/>`;
+        const inkSvg = pen.length ? `<svg class="pdx-ink" viewBox="0 0 ${W} ${H.toFixed(1)}" fill="none" stroke-linecap="round" stroke-linejoin="round">${pen.filter(s => s.hl).map(draw).join("")}${pen.filter(s => !s.hl).map(draw).join("")}</svg>` : "";
+        const notes = hs.filter(x => (x.m === "sn" || x.m === "n") && x.cm).map(x => `<p class="pdx-note">${x.m === "n" ? `<b>${x.lec ? "From class" : "Comment"}:</b> ` : ""}${esc(x.cm)}</p>`).join("");
+        out.push(`<section class="pdx-pg"><div class="pdx-slide${O ? " pdr-ofc" : ""}" style="width:${W}px;height:${H.toFixed(1)}px">${base}<div class="pdr-hl">${marks}</div>${inkSvg}</div><p class="pdx-cap">${esc(blankOf(n) ? "Page " + pageLabel(n) : "Slide " + n)}${fl.map(x => ` <span style="color:${x[3]}">${x[2]} ${x[1]}</span>`).join("")}</p>${notes}</section>`);
+      }
+    } catch (e) { R.pic = keepPic; toast("Couldn't get the slides ready to export. Try again."); return; }
+    R.pic = keepPic;
+    P.printRaw(`<div class="pdx"><p class="pdx-title">${esc(f.name)}</p>${out.join("")}</div>`, null, true, {mode: "save", keep: true, name: String(f.name || "Slides").replace(/\.[a-z0-9]{2,5}$/i, "") + " (my notes)"});
+  }
+
   function counts(){
     const f = fileOf(), all = hlOf(f), n = all.filter(h => h.a === R.rev).length, old = all.length - n;
     const el = $("#pdrN"); if (el) el.textContent = String(n);
     R.old = old;
+    if (R.deck) stripMarks();
   }
   function goTo(n, instant){
     if (!R || !R.doc) return;
-    n = Math.max(1, Math.min(R.doc.numPages, Math.round(Number(n) || 1)));
+    if (typeof n === "string") n = pageFrom(n);
+    n = Math.round(Number(n) || 1);
+    if (!blankOf(n)) n = Math.max(1, Math.min(R.doc.numPages, n));
     const pg = R.pages[n - 1], box = $("#pdrPages"); if (!pg || !box) return;
     if (R.deck) {
+      noteKeep();
       deckOn(n); box.scrollTo({top: 0, left: 0});
-      R.cur = n; const inp = $("#pdrPg"); if (inp) inp.value = String(n);
+      R.cur = n; const inp = $("#pdrPg"); if (inp) inp.value = pageLabel(n);
       keepPage(R.rev, n); taskSeen(); pageOn();
-      draw(n); if (n < R.doc.numPages) draw(n + 1);
+      draw(n); { const nx = stepPage(n, 1); if (nx !== n) draw(nx); }
+      annoFor(); noteShow();
       return;
     }
     // a sheet's name above it (.pdr-tab) stays in view
@@ -4239,8 +4611,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   // the page on screen: the lecture playing with the slides follows it, and a lecture being recorded keeps it
   function pageOn(){
     if (!R || !R.doc) return;
-    try { if (window.SBREPLAY && SBREPLAY.readerPage) SBREPLAY.readerPage(R.fid, R.cur); } catch (e) {}
-    try { if (window.SBLEC && SBLEC.turn) SBLEC.turn(R.fid, R.cur); } catch (e) {}
+    // (on a page the student added, the lecture is still on the slide before it)
+    try { if (window.SBREPLAY && SBREPLAY.readerPage) SBREPLAY.readerPage(R.fid, slideOf(R.cur)); } catch (e) {}
+    try { if (window.SBLEC && SBLEC.turn) SBLEC.turn(R.fid, slideOf(R.cur)); } catch (e) {}
   }
   function trackPage(){
     const box = $("#pdrPages"); if (!box || !R || !R.pages.length || R.deck) return;
@@ -4257,7 +4630,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const sel = window.getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
     const range = sel.getRangeAt(0), pgEl = pageOfNode(range.startContainer); if (!pgEl || !$("#pdrPages") || !$("#pdrPages").contains(pgEl)) return null;
     const inBox = nd => { const el = nd && (nd.nodeType === 1 ? nd : nd.parentElement); return !!(el && el.closest(".pdr-box")); };
-    if (R.boxing || inBox(range.startContainer) || inBox(range.endContainer)) return null;
+    if (R.boxing || R.shaping || inBox(range.startContainer) || inBox(range.endContainer)) return null;
     const text = cleanSel(sel.toString()); if (!text) return null;
     if (R.tv) { const r = tvRects(pgEl, range); return r.length ? {p: Number(pgEl.dataset.p), r, t: text, end: range.getBoundingClientRect()} : null; }
     const box = pgEl.getBoundingClientRect(), r = rectsOn(range.getClientRects(), box); if (!r.length) return null;
@@ -4284,7 +4657,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     // Write on Slides with Highlight Text picked: the words are highlighted as soon as they're selected, in the colour picked in the
     // row above (tap the highlight to change its colour, comment on it or remove it)
     if (R.deck && annoCur() === "sel") { addFromSel(R.color); return; }
-    showPop(`${colorBtns("pdr-hl-add", R.color)}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button>`}<button type="button" class="btn small" data-act="pdr-sel-note">Note</button><button type="button" class="btn small" data-act="pdr-sel-card">Card${R.free ? " " + PRO_BADGE : ""}</button>${!R.free && window.SBASK ? `<button type="button" class="btn small" data-act="pdr-sel-explain">Explain</button>` : ""}${R.free ? "" : window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}`, s.end);
+    showPop(`${colorBtns("pdr-hl-add", R.color)}<button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="u" aria-label="Underline" title="Underline"><span style="text-decoration:underline;text-decoration-color:${MARKS.u[1]};text-decoration-thickness:2px">U</span></button><button type="button" class="icon-btn pdr-mk" data-act="pdr-mk-add" data-id="s" aria-label="Strike-through" title="Strike-Through"><span style="text-decoration:line-through;text-decoration-color:${MARKS.s[1]};text-decoration-thickness:2px">S</span></button><span class="pdr-sep"></span>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-sel-cm">Comment</button>`}<button type="button" class="btn small" data-act="pdr-sel-note">Note</button><button type="button" class="btn small" data-act="pdr-sel-card">Card${R.free ? " " + PRO_BADGE : ""}</button>${!R.free && window.SBASK ? `<button type="button" class="btn small" data-act="pdr-sel-explain">Explain</button>` : ""}${R.free ? "" : window.SBWRITE ? SBWRITE.readerBtn(R.fid, null) : ""}${R.deck ? `<button type="button" class="btn small" data-act="pdr-sel-copy">Copy</button>` : ""}`, s.end);
   }
   // a change to your highlights can be undone: Undo on its message, or Ctrl+Z (the app's own undo is off while the reader is open)
   function hlDone(before, label){
@@ -4304,7 +4677,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function addFromSel(color, extra){
     const s = PEND; if (!s || !R) return null;
     if (mine().length >= MAX_HL) { toast(`A file can hold ${MAX_HL} highlights.`); return null; }
-    const h = Object.assign({id: uid(), a: R.rev, p: s.p, r: s.r, t: s.t, c: color || R.color, at: Date.now()}, extra || {}), before = mine();
+    const h = stamp(Object.assign({id: uid(), a: R.rev, p: s.p, r: s.r, t: s.t, c: color || R.color, at: Date.now()}, extra || {})), before = mine();
     saveHl(before.concat([h]));
     PEND = null; hidePop(); try { window.getSelection().removeAllRanges(); } catch (e) {}
     paint(s.p); counts(); if (R.side) side();
@@ -4316,6 +4689,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const sel = window.getSelection(); if (sel && !sel.isCollapsed) return;
     const pgEl = e.target.closest && e.target.closest(".pdr-page"); if (!pgEl) { hidePop(); return; }
     const b = pgEl.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+    if (e.target.closest(".pdr-blank-x")) return;   // Remove Page has its own question
+    if (e.target.closest(".pdr-flag")) { flagPop(e.target.closest(".pdr-flag").getBoundingClientRect()); return; }
     const pc = e.target.closest(".pdr-pic");
     if (pc) { if (R.pic !== pc.dataset.h) { R.pic = pc.dataset.h; paint(Number(pgEl.dataset.p)); } return; }
     if (R.pic) { R.pic = ""; paint(); }
@@ -4323,24 +4698,25 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (bx) { if (!bx.classList.contains("editing")) boxEdit(bx.dataset.h); return; }
     if (dlg.querySelector(".pdr-box.editing")) { boxDone(); return; }   // a tap outside the box being typed in only finishes it
     if (R.boxing) { if (Date.now() - (R.boxLeft || 0) > 250) boxNew(pgEl, x, y); return; }
+    if (R.shaping && annoCur() === "sh") { hidePop(); return; }
     if (R.noting) {
       // a sticky note where you tap, its comment typed straight away
       if (mine().length >= MAX_HL) { toast(`A file can hold ${MAX_HL} highlights and comments.`); return; }
-      const h = {id: uid(), a: R.rev, p: Number(pgEl.dataset.p), m: "n", r: [[Math.max(0, Math.min(0.97, x - 0.011)), Math.max(0, Math.min(0.97, y - 0.011)), 0.022, 0.022]], t: "", cm: "", c: "yellow", at: Date.now()};
+      const h = stamp({id: uid(), a: R.rev, p: Number(pgEl.dataset.p), m: "n", r: [[Math.max(0, Math.min(0.97, x - 0.011)), Math.max(0, Math.min(0.97, y - 0.011)), 0.022, 0.022]], t: "", cm: "", c: "yellow", at: Date.now()});
       saveHl(mine().concat([h])); paint(h.p); counts(); setNoting(false);
       setTimeout(() => cmEdit(h.id), 0); return;
     }
     const tapped = e.target.closest(".pdr-note"); if (tapped && tapped.dataset.h) { cmEdit(tapped.dataset.h); return; }
     const mk = R.tv && e.target.closest("mark[data-h]");
     if (R.tv) { const hh = mk && mine().find(z => z.id === mk.dataset.h); if (!hh) { hidePop(); return; } tvPop(hh, mk.getBoundingClientRect()); return; }
-    const h = hitAt(mine().filter(z => z.m !== "b" && z.m !== "p"), Number(pgEl.dataset.p), x, y);
+    const h = hitAt(mine().filter(z => z.m !== "b" && z.m !== "p" && z.m !== "g" && !QUIET(z)), Number(pgEl.dataset.p), x, y);
     if (!h) { hidePop(); return; }
     if (h.m === "n") { cmEdit(h.id); return; }
     const r = h.r[h.r.length - 1]; tvPop(h, {left: b.left + r[0] * b.width, width: r[2] * b.width, top: b.top + r[1] * b.height, bottom: b.top + (r[1] + r[3]) * b.height});
   }
   // a highlight's popup: its colours, comment, note, card and remove
   function tvPop(h, at){
-    showPop(`${h.m ? `<span class="mini">${MARKS[h.m][0]}</span>` : colorBtns("pdr-hl-color", h.c).replace(/data-id=/g, `data-h="${esc(h.id)}" data-id=`)}<span class="pdr-sep"></span>${R.free && !h.cm ? "" : `<button type="button" class="btn small" data-act="pdr-cm" data-id="${esc(h.id)}">${h.cm ? "Edit Comment" : "Comment"}</button>`}<button type="button" class="btn small" data-act="pdr-hl-note" data-id="${esc(h.id)}">${h.n && state.notes[h.n] ? "Open Note" : "Note"}</button>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-hl-card" data-id="${esc(h.id)}">Card</button>${!h.m && window.SBWRITE ? SBWRITE.readerBtn(R.fid, h) : ""}`}<button type="button" class="icon-btn pdr-del" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove highlight">${ico('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`, at);
+    showPop(`${h.m ? `<span class="mini">${MARKS[h.m][0]}</span>` : colorBtns("pdr-hl-color", h.c).replace(/data-id=/g, `data-h="${esc(h.id)}" data-id=`)}<span class="pdr-sep"></span>${R.free && !h.cm ? "" : `<button type="button" class="btn small" data-act="pdr-cm" data-id="${esc(h.id)}">${h.cm ? "Edit Comment" : "Comment"}</button>`}<button type="button" class="btn small" data-act="pdr-hl-note" data-id="${esc(h.id)}">${h.n && state.notes[h.n] ? "Open Note" : "Note"}</button>${R.free ? "" : `<button type="button" class="btn small" data-act="pdr-hl-card" data-id="${esc(h.id)}">Card</button>${h.t && window.SBASK ? `<button type="button" class="btn small" data-act="pdr-hl-explain" data-id="${esc(h.id)}">Explain</button>` : ""}${!h.m && window.SBWRITE ? SBWRITE.readerBtn(R.fid, h) : ""}`}${playBtn(h)}<button type="button" class="icon-btn pdr-del" data-act="pdr-hl-del" data-id="${esc(h.id)}" aria-label="Remove highlight">${ico('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`, at);
   }
 
   /* Comments: on a highlight, underline or strike-through, or a sticky note on its own */
@@ -4413,7 +4789,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   }
   function allToNote(to){
     if (to === undefined && noteBoards().length) { const b = dlg.querySelector('[data-act="pdr-all-note"]'); askBoard(b && b.getBoundingClientRect(), x => allToNote(x)); return; }
-    const f = fileOf(), list = mine().slice().sort((a, b) => a.p - b.p || a.at - b.at); if (!f || !list.length) return;
+    const f = fileOf(), list = mine().filter(h => h.t || h.cm).sort((a, b) => a.p - b.p || a.at - b.at); if (!f || !list.length) return;
     let text = `Highlights: ${f.name}\n`;
     for (const h of list) { const add = `\n“${h.t}” ${cmLinkTo(f, h.p)}\n`; if (text.length + add.length > 7900) { text += "\n…"; break; } text += add; }
     noteFrom(text, f, `Note made from ${list.length} highlight${list.length === 1 ? "" : "s"}`, to);
@@ -4486,8 +4862,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const list = mine().slice().sort((a, b) => a.p - b.p || a.at - b.at);
     el.innerHTML = `<div class="pdr-sh"><h3>Highlights and Comments</h3><button type="button" class="icon-btn" data-act="pdr-side" aria-label="Close highlights">${CLOSE}</button></div>
       ${list.length ? `<div class="row-actions"><button type="button" class="btn small" data-act="pdr-all-note">All to One Note</button><button type="button" class="btn small" data-act="pdr-copy">Copy</button></div>
-        <ol class="pdr-list">${list.map(h => `<li style="--h:${markHex(h)}"><button type="button" class="pdr-li" data-act="pdr-go-h" data-id="${esc(h.id)}"><span class="mini">Page ${h.p}${h.m ? " · " + MARKS[h.m][0] : ""}</span>${h.t ? `<span class="pdr-lt${h.m === "s" ? " struck" : ""}">${esc(h.t)}</span>` : ""}${h.cm ? `<span class="pdr-lc">${esc(h.cm)}</span>` : ""}</button>
-          <span class="pdr-la">${h.n && state.notes[h.n] ? `<span class="mini">Note made</span>` : `<button type="button" class="link-btn" data-act="pdr-hl-note" data-id="${esc(h.id)}">Note</button>`}${h.k ? `<span class="mini">Card made</span>` : `<button type="button" class="link-btn" data-act="pdr-hl-card" data-id="${esc(h.id)}">Card</button>`}<button type="button" class="link-btn" data-act="pdr-hl-del" data-id="${esc(h.id)}">Remove</button></span></li>`).join("")}</ol>`
+        <ol class="pdr-list">${list.map(h => `<li style="--h:${markHex(h)}"><button type="button" class="pdr-li" data-act="pdr-go-h" data-id="${esc(h.id)}"><span class="mini">${esc(R.deck ? pageName(h.p) : "Page " + h.p)}${h.m ? " · " + markName(h) : ""}</span>${h.t ? `<span class="pdr-lt${h.m === "s" ? " struck" : ""}">${esc(h.t)}</span>` : ""}${h.cm ? `<span class="pdr-lc">${esc(h.cm)}</span>` : ""}</button>
+          <span class="pdr-la">${lecOfMark(h) ? `<button type="button" class="link-btn" data-act="pdr-play" data-id="${esc(h.id)}">Play</button>` : ""}${!h.t && (QUIET(h) || h.m === "g" || h.m === "p") ? "" : (h.n && state.notes[h.n] ? `<span class="mini">Note made</span>` : `<button type="button" class="link-btn" data-act="pdr-hl-note" data-id="${esc(h.id)}">Note</button>`) + (h.k ? `<span class="mini">Card made</span>` : `<button type="button" class="link-btn" data-act="pdr-hl-card" data-id="${esc(h.id)}">Card</button>`)}<button type="button" class="link-btn" data-act="pdr-hl-del" data-id="${esc(h.id)}">Remove</button></span></li>`).join("")}</ol>`
         : `<p class="mini">Select text on a page to highlight, underline or strike it through, or to comment on it, make a note or a flashcard from it. Comment in the toolbar puts a sticky note anywhere.</p>`}
       ${R.old ? `<p class="mini">${R.old} highlight${R.old === 1 ? " is" : "s are"} on an earlier version of this file.</p>` : ""}`;
   }
@@ -4533,7 +4909,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   // Dragging a sticky note moves it (a tap without moving still opens its comment)
   let noteDrag = null, noteMoved = false;
   document.addEventListener("pointerdown", e => {
-    const el = e.target.closest && e.target.closest(".pdr-note, .pdr-box, .pdr-pic"); if (!el || !R || e.button > 0 || e.target.closest(".pdr-pic-x") || (window.SBPDE && SBPDE.active()) || el.classList.contains("editing")) return;
+    const el = e.target.closest && e.target.closest(".pdr-note, .pdr-box, .pdr-pic"); if (!el || !R || e.button > 0 || e.target.closest(".pdr-pic-x, .pdr-pic-play") || (window.SBPDE && SBPDE.active()) || el.classList.contains("editing")) return;
     const h = mine().find(x => x.id === el.dataset.h), pgEl = el.closest(".pdr-page"); if (!h || !pgEl) return;
     e.preventDefault();
     noteDrag = {h, el, pgEl, b: pgEl.getBoundingClientRect(), sx: e.clientX, sy: e.clientY, ox: h.r[0][0], oy: h.r[0][1], x: h.r[0][0], y: h.r[0][1], w: h.r[0][2], hh: h.r[0][3], rs: !!e.target.closest(".pdr-pic-rs"), moved: false};
@@ -4544,6 +4920,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
     if (!d.moved && Math.hypot(dx, dy) < 5) return;
     d.moved = true; d.el.classList.add("dragging");
+    if (d.rs && d.h.m === "g") {   // a shape: any size (an arrow or a line can lie flat)
+      const r = d.h.r[0], lo = d.h.g === "arrow" || d.h.g === "line" ? 0 : 0.012;
+      d.w = Math.max(lo, Math.min(1.2 - d.ox, r[2] + dx / d.b.width)); d.hh = Math.max(lo, Math.min(1.2 - d.oy, r[3] + dy / d.b.height));
+      d.el.style.width = (d.w * 100).toFixed(3) + "%"; d.el.style.height = (d.hh * 100).toFixed(3) + "%"; return;
+    }
     if (d.rs) {   // the corner handle: bigger or smaller, the photo keeping its shape
       const r = d.h.r[0], k = Math.max(0.04 / r[2], Math.min((1.2 - d.ox) / r[2], (r[2] + dx / d.b.width) / r[2]));
       d.w = r[2] * k; d.hh = r[3] * k; d.el.style.width = (d.w * 100).toFixed(3) + "%"; d.el.style.height = (d.hh * 100).toFixed(3) + "%"; return;
@@ -4554,22 +4935,23 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const noteDrop = () => {
     const d = noteDrag; noteDrag = null; if (!d || !d.moved) return;
     d.el.classList.remove("dragging"); noteMoved = true; setTimeout(() => { noteMoved = false; }, 60);
-    if (d.h.m === "p") R.pic = d.h.id;
+    if (d.h.m === "p" || d.h.m === "g") R.pic = d.h.id;
     saveHl(mine().map(x => x.id === d.h.id ? Object.assign({}, x, {r: [[d.x, d.y, d.w, d.hh]]}) : x)); paint(d.h.p); if (R.side) side();
   };
   document.addEventListener("pointerup", noteDrop); document.addEventListener("pointercancel", noteDrop);
   document.addEventListener("click", e => { if (noteMoved) { noteMoved = false; return; } if (R && e.target.closest && e.target.closest(".pdr-pages") && !e.target.closest(".pdr-pop")) onTap(e); });
   document.addEventListener("scroll", e => { if (R && e.target && e.target.id === "pdrPages") { trackPage(); hidePop(); } }, true);
-  document.addEventListener("change", e => { if (R && e.target && e.target.id === "pdrPg") goTo(e.target.value); });
-  document.addEventListener("keydown", e => { if (R && e.target && e.target.id === "pdrPg" && e.key === "Enter") { e.preventDefault(); goTo(e.target.value); } });
+  document.addEventListener("change", e => { if (R && e.target && e.target.id === "pdrPg") goTo(String(e.target.value)); });
+  document.addEventListener("keydown", e => { if (R && e.target && e.target.id === "pdrPg" && e.key === "Enter") { e.preventDefault(); goTo(String(e.target.value)); } });
   // Page keys: arrows, Page Up and Page Down, Home and End; + and - zoom
   document.addEventListener("keydown", e => {
     if (!R || !R.doc || !dlg.open || !dlg.querySelector(".pdr-sheet") || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) || dlg.querySelector(".pdr-side .pdr-card textarea:focus")) return;
     if (R.pic && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); fire("act", "pdr-hl-del", null, R.pic); R.pic = ""; return; }
     const go = {ArrowLeft: -1, PageUp: -1, ArrowRight: 1, PageDown: 1}[e.key];
-    if (go) { e.preventDefault(); hidePop(); goTo(R.cur + go); return; }
-    if (e.key === "Home" || e.key === "End") { e.preventDefault(); hidePop(); goTo(e.key === "Home" ? 1 : R.doc.numPages); return; }
+    if ($("#pdrGrid")) return;
+    if (go) { e.preventDefault(); hidePop(); goTo(stepPage(R.cur, go)); return; }
+    if (e.key === "Home" || e.key === "End") { e.preventDefault(); hidePop(); goTo(e.key === "Home" ? 1 : ord()[ord().length - 1]); return; }
     if (e.key === "+" || e.key === "=" || e.key === "-") { e.preventDefault(); zoomBy(e.key === "-" ? -1 : 1); }
   });
   // the top row on one line: drop labels a step at a time until it fits
@@ -4633,13 +5015,18 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (e.key !== "Escape" || e.defaultPrevented || !R || !dlg.open || !dlg.querySelector(".pdr-sheet") || (window.SBPDE && SBPDE.active())) return;
     let done = true;
     if (R.pop) hidePop();
+    else if ($("#pdrGrid")) gridClose();
+    else if (document.activeElement && document.activeElement.id === "pdrNt") document.activeElement.blur();
     else if (window.SBPDE && SBPDE.closeFind && SBPDE.closeFind()) {}
     else if (window.SBPDE && SBPDE.closePanel && SBPDE.closePanel()) {}
     else if (R.side) { R.side = false; R.card = null; side(); const b = $("#pdrSideBtn"); if (b) b.focus({preventScroll: true}); }
     else done = false;
     if (done) { e.preventDefault(); e.stopPropagation(); }
   }, true);
-  hook("changed", changes => { if (R && changes.some(c => c.kind === "file" && c.id === R.fid)) { counts(); paint(); if (R.side && !R.card) side(); } });
+  hook("changed", changes => { if (R && changes.some(c => c.kind === "file" && c.id === R.fid)) { counts(); paint(); if (R.side && !R.card) side();
+    if (R.notes && !(document.activeElement && document.activeElement.id === "pdrNt")) noteShow();
+    // a page added or removed on another device
+    if (R.deck && R.doc) { const xp = xpOf(state.files[R.fid], R.rev); if (xp.map(x => x.id).join() !== R.xp.map(x => x.id).join()) { R.xp = xp; layout(R.cur); } } } });
 
   hook("act", (act, el, id) => {
     if (!act.startsWith("pdr-")) return false;
@@ -4651,7 +5038,28 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (R.free && PDR_PRO.has(act)) { hidePop(); proWhy(READ_WHY); return true; }
     const byId = x => mine().find(h => h.id === x);
     switch (act) {
-      case "pdr-go": goTo(R.cur + (Number(id) || 1)); break;
+      case "pdr-go": goTo(stepPage(R.cur, Number(id) || 1)); break;
+      case "pdr-flag": flagSet(id); break;
+      case "pdr-sel-copy": { const s = PEND; hidePop(); if (s && s.t) { try { navigator.clipboard.writeText(s.t).then(() => toast("Copied"), () => toast("Couldn't copy. Try Ctrl+C.")); } catch (e) { toast("Couldn't copy. Try Ctrl+C."); } } break; }
+      case "pdr-shape": R.shKind = id; annoSync(); break;
+      case "pdr-shape-col": R.shCol = id; { const h = R.pic && byId(R.pic); if (h && h.m === "g") { saveHl(mine().map(x => x.id === h.id ? Object.assign({}, x, {c: id}) : x)); paint(h.p); } } annoSync(); break;
+      case "pdr-pic-cam": hidePop(); picPick(true); break;
+      case "pdr-pic-lib": hidePop(); picPick(); break;
+      case "pdr-xp-del": xpAsk(id, el); break;
+      case "pdr-xp-del2": hidePop(); xpDel(id); break;
+      case "pdr-pop-x": hidePop(); break;
+      case "pdr-notes": notesToggle(); break;
+      case "pdr-grid": if ($("#pdrGrid")) gridClose(); else gridOpen(); break;
+      case "pdr-grid-go": gridClose(); goTo(Number(id)); break;
+      case "pdr-grid-f": R.gridF = id; dlg.querySelectorAll('[data-act="pdr-grid-f"]').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === id))); gridFilter(); break;
+      case "pdr-more": morePop(el.getBoundingClientRect()); break;
+      case "pdr-study": studyPop(el.getBoundingClientRect()); break;
+      case "pdr-explain": hidePop(); explainSlide(); break;
+      case "pdr-hl-explain": { const h = byId(id), f = state.files[R.fid]; hidePop(); if (h && h.t && window.SBASK) SBASK.explain({text: h.t, courseId: (f && f.courseId) || "", source: "reader"}); break; }
+      case "pdr-cards": hidePop(); marksCards(); break;
+      case "pdr-export": exportPop(el.getBoundingClientRect()); break;
+      case "pdr-export-go": hidePop(); exportPdf(id); break;
+      case "pdr-play": { const h = byId(id), L = lecOfMark(h); hidePop(); if (h && L) { SBREPLAY.seek(L.id, h.rt, {lead: 5000}); toast(`Playing “${L.name}” from just before you made this`); } break; }
       case "pdr-th": goTo(Number(id)); break;
       case "pdr-anno": annoGo(id, el); break;
       case "pdr-deckv": deckView(id); break;
@@ -4685,11 +5093,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       case "pdr-paper": toPaper(byId(id), el.getBoundingClientRect()); break;
       case "pdr-paper-to": { const h = byId(id); hidePop(); if (h && window.SBWRITE) SBWRITE.addQuote(el.dataset.t, R.fid, h, {text: firstText}); break; }
       case "pdr-ws-back": if (dlg.open) dlg.close(); if (window.SBWRITE) SBWRITE.fromReader(id); break;
-      case "pdr-hl-del": { const h = byId(id); if (!h) break; const before = mine(); saveHl(before.filter(x => x.id !== id)); hidePop(); paint(h.p); counts(); if (R.side) side(); if (h.as) cleanupAssets([h.as], 90000);   /* its stored photo goes too, unless Undo brings the mark back first */ hlDone(before, h.m === "p" ? "Picture removed" : h.m === "b" ? "Text removed" : "Highlight removed"); break; }
+      case "pdr-hl-del": { const h = byId(id); if (!h) break; const before = mine(); saveHl(before.filter(x => x.id !== id)); hidePop(); paint(h.p); counts(); if (R.side) side(); if (h.as) cleanupAssets([h.as], 90000);   /* its stored photo goes too, unless Undo brings the mark back first */ hlDone(before, h.m === "p" ? "Picture removed" : h.m === "b" ? "Text removed" : h.m === "g" ? "Shape removed" : h.m === "f" ? "Flag removed" : h.m === "sn" ? "Slide note removed" : "Highlight removed"); if (h.m === "sn") noteShow(); break; }
       case "pdr-side": R.side = !R.side; R.card = null; if (R.side && window.SBPDE && SBPDE.closePanel) SBPDE.closePanel(); side(); break;   // Highlights takes the side column from a docked panel
       case "pdr-go-h": { const h = byId(id); if (h) goTo(h.p); break; }
       case "pdr-all-note": allToNote(); break;
-      case "pdr-copy": { const f = fileOf(), t = mine().slice().sort((a, b) => a.p - b.p || a.at - b.at).map(h => (h.t ? `“${h.t}” (p. ${h.p})` : `Comment (p. ${h.p})`) + (h.cm ? `\n${h.cm}` : "")).join("\n\n"); navigator.clipboard.writeText(`${f.name}\n\n${t}`).then(() => toast("Copied"), () => toast("Couldn't copy")); break; }
+      case "pdr-copy": { const f = fileOf(), t = mine().filter(h => h.t || h.cm).sort((a, b) => a.p - b.p || a.at - b.at).map(h => (h.t ? `“${h.t}” (p. ${h.p})` : `Comment (p. ${h.p})`) + (h.cm ? `\n${h.cm}` : "")).join("\n\n"); navigator.clipboard.writeText(`${f.name}\n\n${t}`).then(() => toast("Copied"), () => toast("Couldn't copy")); break; }
       case "pdr-card-back": R.card = null; side(); break;
       case "pdr-card-ai": { const h = byId(id); if (h) cardAi(h); break; }
       case "pdr-card-save": { const h = byId(id); if (h) cardSave(h, el.dataset.new || "Readings"); break; }
@@ -6362,7 +6770,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const typedNote = RP ? RP.typedNote(Object.assign({}, R, {typed: typedAll(R)}), fid, R.cid, R.ln) : null, turns = turnsKept(R), follow = followKept(R);
     const f = normFile({id: fid, name: R.title, courseId: R.cid, folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), desc: `Recorded ${fmtShort(todayISO())}, ${clock(R.dur)} long.`,
       revs: rev ? [rev] : [], dur: Math.round(R.dur / 1000), ...(R.localCopy && !rev && !cloudRec ? {desc: `Recorded ${fmtShort(todayISO())}, ${clock(R.dur)} long. The recording was saved to the device it was made on.`} : {}), ...(cloudRec ? {cloud: cloudRec, url: cloudRec.url} : {}), tr: raw ? Object.assign({text: raw.slice(0, 200000), by: R.by || "typed", at: Date.now()}, tAt.length ? {tAt} : {}) : null,
-      lec: Object.assign({org: org.slice(0, 200000), sum: sum.slice(0, 20000), at: Date.now()}, R.marks && R.marks.length ? {marks: R.marks.slice(0, 200).map(Math.round)} : {}, mkKept(R), dueKept(R), keptAtt(typedNote, turns), Object.keys(turns).length ? {turns} : {}, Object.keys(follow).length ? {follow} : {}, R.free && R.counted ? {taste: true} : {})});
+      lec: Object.assign({org: org.slice(0, 200000), sum: sum.slice(0, 20000), at: Date.now()}, R.t0 ? {t0: R.t0} : {} /* when it began: what was written on the slides then is tied to it (Play From Here) */, R.marks && R.marks.length ? {marks: R.marks.slice(0, 200).map(Math.round)} : {}, mkKept(R), dueKept(R), keptAtt(typedNote, turns), Object.keys(turns).length ? {turns} : {}, Object.keys(follow).length ? {follow} : {}, R.free && R.counted ? {taste: true} : {})});
     ui.courseTab = "lectures"; ui.courseTabFor = R.cid;
     applyChanges([{kind: "file", id: f.id, after: f}].concat(typedNote ? [{kind: "note", id: typedNote.id, after: typedNote}] : []), `Saved “${R.title}” to Classes`);
     if (R.url) URL.revokeObjectURL(R.url);
@@ -6875,7 +7283,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     applyChanges(made.map(m => ({kind: "file", id: m.f.id, after: m.f})).concat([{kind: "file", id: f.id, after: f}]), "");
     return f;
   }
-  window.SBLEC = {turn: (fid, page) => { lecTurn(fid, page); snShow(fid, page); }, follow: lecFollow, slidesBar, slidesOn, slidesOff, friendPayload, friendAdd, live: () => REC && (REC.view === "rec" || REC.view === "busy") && !REC.uploaded ? {cid: REC.cid || "", t0: REC.t0 || Date.now(), paused: !!REC.pauseAt} : null, upload: cid => pickUpload(cid), btn: courseBtn, listHtml, isLecture, canAdd: () => !inPreview() && (canRecord() || typeof window.AudioContext === "function"),
+  window.SBLEC = {turn: (fid, page) => { lecTurn(fid, page); snShow(fid, page); }, follow: lecFollow, slidesBar, slidesOn, slidesOff, friendPayload, friendAdd, live: () => REC && (REC.view === "rec" || REC.view === "busy") && !REC.uploaded ? {cid: REC.cid || "", t0: REC.t0 || Date.now(), paused: !!REC.pauseAt, ms: elapsed()} : null, upload: cid => pickUpload(cid), btn: courseBtn, listHtml, isLecture, canAdd: () => !inPreview() && (canRecord() || typeof window.AudioContext === "function"),
     ctx: lecContext, noteText: studyNoteText, clock, capture, addPhotos, addSlides, busy: fid => CAPBUSY.has(fid), open: (fid, then) => { if (dlg.open) dlg.close(); setTimeout(() => lectureSheet(fid, then), 0); }, redraw: fid => { if (dlg.open && dlg.querySelector(".lec-view")) drawLecture(fid, ""); }};
 
   /* Add Lecture > Upload a Recording An audio file made elsewhere */
@@ -7319,6 +7727,79 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
 .pdr-th-n{font-size:.72rem;font-weight:600;line-height:1}
 .pdr-th.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .pdr-th.on .pdr-th-n{color:var(--accent);font-weight:800}
+/* Lecture tools on Write on Slides: added pages, flags, shapes, notes, All Slides, the menus, and the PDF of it all */
+.pdr-blank{position:absolute;inset:0;background:#fff}
+.pdr-hl > .pdr-blank-x{position:absolute;right:8px;top:8px;z-index:6;pointer-events:auto;display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:1px solid #C6CEDB;border-radius:10px;background:#fff;color:#4A576E;font:inherit;font-size:.78rem;font-weight:600;cursor:pointer}
+.pdr-blank-x:hover{color:#C0262D;border-color:#C0262D}
+.pdr-blank-x svg{width:15px;height:15px}
+.pdr-th{position:relative}
+.pdr-th-blank{background:#fff repeating-linear-gradient(0deg,transparent 0 9px,rgba(60,70,90,.16) 9px 10px)}
+.pdr-th-fl{position:absolute;right:7px;top:7px;display:flex;gap:2px;pointer-events:none}
+.pdr-th-fl i{width:9px;height:9px;border-radius:50%;background:var(--h);box-shadow:0 0 0 1.5px #fff}
+.pdr-th-fl i.nt{border-radius:2px;background:#5B6472}
+.pdr-hl > .pdr-flags{position:absolute;left:6px;top:6px;z-index:4;display:flex;gap:4px;pointer-events:auto}
+.pdr-flag{width:24px;height:24px;display:grid;place-items:center;padding:0;border:2px solid #fff;border-radius:50%;background:var(--h);color:#fff;font:800 13px/1 system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.pdr-flag:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pdr-flagb{display:inline-flex;align-items:center;gap:6px}
+.pdr-flagb b{width:18px;height:18px;display:grid;place-items:center;border-radius:50%;background:var(--h);color:#fff;font-size:11px;line-height:1}
+.pdr-flagb[aria-pressed="true"]{background:color-mix(in srgb,var(--h) 14%,var(--surface));border-color:var(--h)}
+.pdr-pop{flex-wrap:wrap;max-width:calc(100% - 12px);box-sizing:border-box}
+.pdr-play{display:inline-flex;align-items:center;gap:5px}
+.pdr-play svg{width:14px;height:14px}
+.pdr-pic-play{position:absolute;left:-12px;top:-12px;width:28px;height:28px;display:grid;place-items:center;padding:0;border-radius:50%;border:2px solid #fff;background:var(--accent);color:#fff;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25);pointer-events:auto}
+.pdr-pic-play svg{width:13px;height:13px}
+.pdr-shape{pointer-events:none;outline:0 !important;min-width:1px;min-height:1px}
+.pdr-shape svg{display:block;width:100%;height:100%;overflow:visible;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+.pdr-shape .pdr-sh-hit{stroke:transparent;stroke-width:18px;pointer-events:stroke;cursor:grab}
+.pdr-shape .pdr-sh-fill{fill:currentColor;stroke-width:1px}
+.pdr-shape.sel{outline:1.5px dashed var(--accent) !important;outline-offset:6px}
+.pdr-shape :is(.pdr-pic-x,.pdr-pic-rs,.pdr-pic-play){pointer-events:auto}
+.pdr-shape.drawing .pdr-sh-hit{pointer-events:none}
+.pdr-shaping .pdr-page{cursor:crosshair;touch-action:none}
+.pdr-shaping .pdr-page :is(.textLayer,.pdr-office){pointer-events:none;-webkit-user-select:none;user-select:none}
+.pdr-notes{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start;padding:8px 12px;border-top:1px solid var(--line);background:var(--surface)}
+.pdr-notes[hidden]{display:none}
+.pdr-nt-l{font-size:.78rem;font-weight:700;color:var(--muted);padding-top:9px;white-space:nowrap}
+.pdr-nt-b{display:grid;gap:4px;min-width:0}
+.pdr-nt-cls{margin:0}
+.pdr-notes textarea{display:block;width:100%;box-sizing:border-box;min-height:64px;max-height:22vh;resize:vertical;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:.92rem;line-height:1.4}
+.pdr-notes textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pdr-grid{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;background:var(--bg,var(--surface))}
+.pdr-grid-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface)}
+.pdr-grid-bar input{flex:1 1 200px;min-width:0;max-width:420px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit}
+.pdr-grid-none{margin:18px 14px 0}
+.pdr-grid-list{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;padding:14px;align-content:start}
+.pdr-gt{display:grid;justify-items:center;align-content:start;gap:6px;padding:8px;border:2px solid transparent;border-radius:12px;background:none;color:var(--ink);font:inherit;cursor:pointer;min-width:0}
+.pdr-gt[hidden]{display:none}
+.pdr-gt:hover{background:var(--soft)}
+.pdr-gt.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.pdr-gt:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pdr-gt-im{height:104px;max-width:100%}
+.pdr-gt-cap{display:flex;align-items:center;gap:6px;font-size:.8rem;min-height:20px}
+.pdr-gt-fl{width:18px;height:18px;display:grid;place-items:center;border-radius:50%;background:var(--h);color:#fff;font:800 11px/1 system-ui,sans-serif}
+.pdr-gt-nt{display:grid;color:var(--muted)}
+.pdr-gt-nt svg{width:15px;height:15px}
+.pdr-menu{display:grid;gap:2px;min-width:220px}
+.pdr-menu-b{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;font-weight:600;font-size:.88rem;text-align:left;cursor:pointer}
+.pdr-menu-b:hover{background:var(--soft)}
+.pdr-menu-b:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.pdr-menu-b svg{flex:none}
+.pdr-menu-b span{display:inline-flex;align-items:center;gap:8px}
+.pdr-pop .pdr-menu .pdr-pop-lbl{max-width:250px;white-space:normal;padding:4px 10px}
+.pdr-at-m{display:none}
+.pdr-sheet.pdr-deck .pdr-bar .pdr-bar-deckv{position:static;transform:none}
+@media (max-width:1280px){.pdr-bar-deckv .pdr-at-w span{display:none}}
+@media (max-width:900px),(max-height:500px){.pdr-bar-deckv .pdr-at-w{display:none}.pdr-bar-deckv .pdr-at-m{display:inline-flex}}
+@media (max-width:760px){.pdr-notes{grid-template-columns:minmax(0,1fr)}.pdr-nt-l{padding-top:0}.pdr-notes textarea{min-height:48px}.pdr-grid-list{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;padding:10px}.pdr-gt-im{height:80px}.pdr-sheet.pdr-deck > .pdr-notes{order:1}}
+.pdx{font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#111}
+.pdx-title{font-weight:700;font-size:15px;margin:0 0 10px}
+.pdx-pg{break-inside:avoid;margin:0 0 18px}
+.pdx-slide{position:relative;overflow:hidden;background:#fff;border:1px solid #C6CEDB}
+.pdx-slide,.pdx-slide *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pdx-im{position:absolute;left:0;top:0;width:100%;height:100%}
+.pdx-ink{position:absolute;left:0;top:0;width:100%;height:100%;z-index:4}
+.pdx-cap{margin:4px 0 0;font-size:11px;font-weight:700;color:#4A576E}
+.pdx-note{margin:4px 0 0;white-space:pre-wrap}
 @media (max-width:760px){.pdr-sheet > :is(.pdr-strip,.pdr-recbar){order:1}.pdr-arr{width:38px;height:38px}.pdr-arr-l{left:6px}.pdr-arr-r{right:6px}.pdr-th-im{height:40px;min-width:54px}}
 .pdr-rec-st{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
 .pdr-recbar.paused .lec-dot{background:#9AA0A6;animation:none}
