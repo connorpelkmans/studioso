@@ -2827,14 +2827,21 @@ SCENES.reading = function (W, H, dk, rnd) {
   else add(far, 'a', poly([[w.x, w.y + w.h], [w.x + w.w, w.y + w.h], [w.x + w.w * 0.85, H], [w.x - w.w * 0.45, H]]), 'rgba(255,242,215,0.55)');
   // the window: depth along the inner frame, glass glints, a few houses on the far hill
   var X = w.x, Y = w.y, ww = w.w, wh = w.h, hz = Y + wh * 0.66;
-  add(refl, 'i', rect(X, Y, ww, fr0 * 0.7) + rect(X, Y, fr0 * 0.55, wh), dk ? 'rgba(0,0,0,0.28)' : 'rgba(90,60,40,0.14)');
-  // the houses get roofs of their own colour and a chimney (at night they were flat blobs with two lit windows, like eyes)
-  if (!ph) { var hs = '', hr = '', hw2 = ''; [[0.16, 1], [0.34, 0.8], [0.7, 0.9], [0.86, 1.1]].forEach(function (q, i) { var hx = X + ww * q[0], hy = hz + wh * 0.05 + (i % 2) * 4, s2 = ww * 0.045 * q[1]; hs += rect(hx - s2, hy - s2 * 1.1, s2 * 2, s2 * 1.1); hr += poly([[hx - s2 * 1.25, hy - s2 * 1.05], [hx, hy - s2 * 2.1], [hx + s2 * 1.25, hy - s2 * 1.05]]) + rect(hx + s2 * 0.45, hy - s2 * 1.95, s2 * 0.3, s2 * 0.6); hw2 += rect(hx - s2 * 0.55, hy - s2 * 0.75, s2 * 0.4, s2 * 0.38) + rect(hx + s2 * 0.15, hy - s2 * 0.75, s2 * 0.4, s2 * 0.38); });
-    add(refl, 'j', hs, dk ? '#3A3858' : '#E2D2BC'); add(refl, 'n', hr, dk ? '#22223A' : '#B98A7A'); add(refl, 'k', hw2, dk ? '#F6C870' : '#8A7468'); }
-  add(refl, 'l', b2_polyA([[X + ww * 0.08, Y + wh * 0.42], [X + ww * 0.2, Y + wh * 0.04], [X + ww * 0.27, Y + wh * 0.04], [X + ww * 0.15, Y + wh * 0.42]]) + b2_polyA([[X + ww * 0.62, Y + wh * 0.42], [X + ww * 0.72, Y + wh * 0.06], [X + ww * 0.75, Y + wh * 0.06], [X + ww * 0.65, Y + wh * 0.42]]), dk ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.28)');
+  // the view is restacked so the houses stand on the far hill BEHIND the trees: hills (f), then the houses' walls, roofs and
+  // windows (g, h, i), then the trees (j), the window's frame and mullions (k), the frame's inner shadow (l) and glints (m)
+  var trees = refl.g, frame = refl.h; refl.g = E(); refl.h = E(); refl.j = trees; refl.k = frame;
+  add(refl, 'l', rect(X, Y, ww, fr0 * 0.7) + rect(X, Y, fr0 * 0.55, wh), dk ? 'rgba(0,0,0,0.28)' : 'rgba(90,60,40,0.14)');
+  // the houses sit on the hill's higher stretches, just below its crest (where the trees in front leave them in view), roofs
+  // and chimneys in their own colour; at night the walls are a moonlit tone lighter than the hill, the roofs darker, so they read
+  var hillY = function (x) { return hz + wh * 0.05 * Math.sin(x / (ww * 0.25) + 1) + wh * 0.03 * Math.sin(x / (ww * 0.09) + 2); }, hxs = [], cx2;
+  for (cx2 = X + ww * 0.1; cx2 <= X + ww * 0.9; cx2 += ww * 0.01) if (Math.abs(cx2 - X - ww / 2) > ww * 0.08) hxs.push(cx2);
+  hxs.sort(function (a, b) { return hillY(a) - hillY(b); }); var hPick = []; hxs.forEach(function (x) { if (hPick.length < 4 && hPick.every(function (o) { return Math.abs(o - x) > ww * 0.17; })) hPick.push(x); }); hPick.sort(function (a, b) { return a - b; });
+  if (!ph) { var hs = '', hr = '', hw2 = ''; hPick.map(function (x, i) { return [(x - X) / ww, [1, 0.8, 0.9, 1.1][i]]; }).forEach(function (q, i) { var hx = X + ww * q[0], s2 = ww * 0.045 * q[1], hy = hillY(hx) + s2 * 1.6 + wh * 0.01; hs += rect(hx - s2, hy - s2 * 1.1, s2 * 2, s2 * 1.1); hr += poly([[hx - s2 * 1.25, hy - s2 * 1.05], [hx, hy - s2 * 2.1], [hx + s2 * 1.25, hy - s2 * 1.05]]) + rect(hx + s2 * 0.45, hy - s2 * 1.95, s2 * 0.3, s2 * 0.6); hw2 += rect(hx - s2 * 0.55, hy - s2 * 0.75, s2 * 0.4, s2 * 0.38) + rect(hx + s2 * 0.15, hy - s2 * 0.75, s2 * 0.4, s2 * 0.38); });
+    add(refl, 'g', hs, dk ? '#57557F' : '#EBDDC8'); add(refl, 'h', hr, dk ? '#1C1B30' : '#B4806E'); add(refl, 'i', hw2, dk ? '#F6C870' : '#8A7468'); }
+  add(refl, 'm', b2_polyA([[X + ww * 0.08, Y + wh * 0.42], [X + ww * 0.2, Y + wh * 0.04], [X + ww * 0.27, Y + wh * 0.04], [X + ww * 0.15, Y + wh * 0.42]]) + b2_polyA([[X + ww * 0.62, Y + wh * 0.42], [X + ww * 0.72, Y + wh * 0.06], [X + ww * 0.75, Y + wh * 0.06], [X + ww * 0.65, Y + wh * 0.42]]), dk ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.28)');
   // floor grain
   var grain = ''; spread(0, fy + 10, W, H - fy - 10, 70, 26, rnd, 1).forEach(function (p) { if (p.q < 0.6) grain += rrect(p.x, p.y, 18 + p.r * 40, 1.3, 0.6); });
-  add(refl, 'm', grain, dk ? 'rgba(0,0,0,0.22)' : 'rgba(110,70,40,0.16)');
+  add(refl, 'n', grain, dk ? 'rgba(0,0,0,0.22)' : 'rgba(110,70,40,0.16)');
   // curtain folds, tie-backs and the rod's finials
   var cw = ww * (ph ? 0.2 : 0.22), fold = '', tieB = '', Yt = Y - fr0 * 2.5, bot = R.sill.y + (ph ? 20 : 36), tie = Y + wh * 0.55;
   [X - fr0 - cw * 0.6, X + ww + fr0 - cw * 0.4].forEach(function (cx, i) {
@@ -3770,12 +3777,13 @@ SCENES.easter = function (W, H, dk, rnd) {
   add(mid, 'g', below(h3, H + 10), dk ? '#232B30' : '#9CC77F');
   add(mid, 'h', below(ridge(W, y3 + (H - y3) * 0.45, [[10, 160, 0.7]], 12), H + 10), dk ? 'rgba(10,20,12,0.35)' : 'rgba(120,175,95,0.45)');
   var cP = dk ? '#D77FA8' : '#F2A2C2', cV = dk ? '#9C82E0' : '#B69BEA', cY = dk ? '#E8CF76' : '#F9DD7C', cM = dk ? '#7FC7B0' : '#9EDCC6';
-  var stems = '', grass = '', bx = W - (ph ? 72 : 120), byy = H - (ph ? 150 : 90), bs0 = ph ? 0.85 : 1.15;
-  spread(0, y3 + 4, W, H - y3, ph ? 32 : 40, 26, rnd, 1).forEach(function (c) { if (c.x > bx - 50 * bs0 && c.y > byy - 110 * bs0 && c.y < byy + 40 * bs0) return; var sc = 0.6 + (c.y - y3) / (H - y3) * 0.9, h = (7 + c.r * 7) * sc; grass += 'M' + PT(c.x - 3 * sc, c.y) + ' q' + n1(1) + ' ' + n1(-h * 0.6) + ' ' + n1(-3 * sc) + ' ' + n1(-h) + 'M' + PT(c.x, c.y) + ' l' + n1(1) + ' ' + n1(-h * 1.2) + 'M' + PT(c.x + 3 * sc, c.y) + ' q' + n1(0) + ' ' + n1(-h * 0.6) + ' ' + n1(3 * sc) + ' ' + n1(-h) + ' '; });
+  var stems = '', grass = '', bx = W - (ph ? 72 : 120), byy = H - (ph ? 150 : 172), bs0 = ph ? 0.85 : 1.15;
+  // (the bunny sits fully on the visible grass on a wide screen too, so its front paws can rest on the ground in front of it)
+  spread(0, y3 + 4, W, H - y3, ph ? 32 : 40, 26, rnd, 1).forEach(function (c) { if (c.x > bx - 50 * bs0 && c.y > byy - 110 * bs0 && c.y < byy + 140 * bs0) return; var sc = 0.6 + (c.y - y3) / (H - y3) * 0.9, h = (7 + c.r * 7) * sc; grass += 'M' + PT(c.x - 3 * sc, c.y) + ' q' + n1(1) + ' ' + n1(-h * 0.6) + ' ' + n1(-3 * sc) + ' ' + n1(-h) + 'M' + PT(c.x, c.y) + ' l' + n1(1) + ' ' + n1(-h * 1.2) + 'M' + PT(c.x + 3 * sc, c.y) + ' q' + n1(0) + ' ' + n1(-h * 0.6) + ' ' + n1(3 * sc) + ' ' + n1(-h) + ' '; });
   var tul = spread(0, y3 + 14, W, H - y3 - 10, ph ? 72 : 92, ph ? 66 : 76, rnd, 0.9).filter(function (c) { return c.q < 0.6; });
   tul = tul.filter(function (c) { if (Math.abs(c.x - bx) <= 80 && Math.abs(c.y - byy) <= 90) return false; var sc = 0.75 + (c.y - y3) / (H - y3) * 0.85, hh = (46 + c.r * 26) * sc, x0 = Math.min(c.x, c.x + (c.k - 0.5) * 5.6) - 10 * sc, x1 = Math.max(c.x, c.x + (c.k - 0.5) * 5.6) + 10 * sc, yt = c.y - hh - 22 * sc;
     function hit(ax, ay, bx2, by2) { return x1 > ax && x0 < bx2 && c.y > ay && yt < by2; }
-    return !(hit(bx - 48 * bs0, byy - 102 * bs0, bx + 48 * bs0, byy + 40 * bs0) || hit(bx - 14 * bs0, byy + 8 * bs0, W + 50, H + 50)); });
+    return !(hit(bx - 48 * bs0, byy - 102 * bs0, bx + 48 * bs0, byy + 140 * bs0) || hit(bx - 14 * bs0, byy + 8 * bs0, W + 50, H + 50)); });
   tul.forEach(function (c) { var sc = 0.75 + (c.y - y3) / (H - y3) * 0.85, hh = (46 + c.r * 26) * sc, lean = (c.k - 0.5) * 14, tx = c.x + lean * 0.4, ty = c.y - hh;
     var stD = 'M' + PT(c.x, c.y) + ' Q' + PT(c.x + lean * 0.1, c.y - hh * 0.5) + ' ' + PT(tx, ty) + ' ', lfD = leafA(c.x, c.y - 1, hh * 0.62, 6.5 * sc, -110 + lean) + (c.r < 0.6 ? leafA(c.x, c.y - 1, hh * 0.5, 6 * sc, -70 + lean) : '');
     if (!ANIM) { stems += stD; add(near, 'a', lfD, dk ? '#3E6A45' : '#6FAE63'); }
@@ -3788,7 +3796,7 @@ SCENES.easter = function (W, H, dk, rnd) {
       [[-110, 0.62, 6.5], [-70, 0.5, 6]].forEach(function (l) { var a = (l[0] + t.lean) * Math.PI / 180; for (j = 1; j <= 5; j++) pts.push([t.x + Math.cos(a) * t.hh * l[1] * j / 5, t.y + Math.sin(a) * t.hh * l[1] * j / 5]); });
       for (j = 0; j < 8; j++) pts.push([t.tx + Math.cos(j * 0.785) * 9 * t.sc, t.ty + 11 * t.sc + Math.sin(j * 0.785) * 10 * t.sc]);
       return pts.some(function (p) { var dx = (p[0] - ex) / (rx + 3), dy = (p[1] - ey) / (ry + 3); return dx * dx + dy * dy < 1; }); }); }
-  spread(0, y3 + 26, W, H - y3 - 30, ph ? 120 : 150, ph ? 110 : 100, rnd, 0.8).forEach(function (c) { if (c.q > 0.62 || (Math.abs(c.x - bx) < 90 && Math.abs(c.y - byy) < 100)) return; var sc = 0.75 + (c.y - y3) / (H - y3) * 0.8, rx = 13 * sc, ry = 17.5 * sc, deg = (c.k - 0.5) * 30, k = Math.floor(c.r * 3.99);
+  spread(0, y3 + 26, W, H - y3 - 30, ph ? 120 : 150, ph ? 110 : 100, rnd, 0.8).forEach(function (c) { if (c.q > 0.62 || (Math.abs(c.x - bx) < 90 && c.y > byy - 100 && c.y < byy + 175 * bs0) || (c.x > bx && c.y > byy - 100)) return; var sc = 0.75 + (c.y - y3) / (H - y3) * 0.8, rx = 13 * sc, ry = 17.5 * sc, deg = (c.k - 0.5) * 30, k = Math.floor(c.r * 3.99);
     if (tulipHits(c.x, c.y - ry, rx, ry)) { var moved = false; [10, -10, 20, -20, 30, -30, 40, -40, 52, -52].some(function (dx) { return [0, 8, -8].some(function (dy) { var nx = c.x + dx, ny = c.y + dy; if (nx < rx + 6 || nx > W - rx - 6 || ny > H - 8 || (Math.abs(nx - bx) < 90 && Math.abs(ny - byy) < 100) || tulipHits(nx, ny - ry, rx, ry)) return false; c.x = nx; c.y = ny; moved = true; return true; }); });
       if (!moved) { if (ANIM) ANIM.skip = (ANIM.skip || 0) + 1; return; } }
     if (ANIM) ANIM.kept = (ANIM.kept || 0) + 1;
@@ -3803,16 +3811,19 @@ SCENES.easter = function (W, H, dk, rnd) {
   add(near, 'e', '', cM); add(near, 'g', bands + dots, dk ? 'rgba(255,250,240,0.8)' : '#FFFFFF');
   add(mid, 'i', eggSh, dk ? 'rgba(0,6,2,0.35)' : 'rgba(40,90,30,0.22)');
   var bs = ph ? 0.85 : 1.15, hx = bx, hyy = byy, bd = dk ? '#CFC4DE' : '#F3EEF0', inner = dk ? '#E3A7C4' : '#F5B8CE';
-  var bunBody = ell(hx + 60 * bs, hyy + 70 * bs, 70 * bs, 60 * bs) + leaf(hx - 14 * bs, hyy - 26 * bs, 70 * bs, 15 * bs, -100) + leaf(hx + 12 * bs, hyy - 28 * bs, 66 * bs, 14 * bs, -72);
-  var bunHead = ell(hx, hyy, 36 * bs, 31 * bs) + ell(hx - 18 * bs, hyy + 12 * bs, 18 * bs, 14 * bs) + ell(hx + 16 * bs, hyy + 13 * bs, 18 * bs, 14 * bs) + ell(hx + 4 * bs, hyy + 46 * bs, 10 * bs, 7 * bs) + ell(hx + 26 * bs, hyy + 48 * bs, 10 * bs, 7 * bs);
-  var bunSh = ell(hx + 22 * bs, hyy + 31 * bs, 32 * bs, 12 * bs) + ell(hx + 15 * bs, hyy + 53 * bs, 22 * bs, 3.5 * bs), bunShC = dk ? 'rgba(40,28,80,0.16)' : 'rgba(110,90,130,0.11)';
+  // a sitting bunny: the round haunch behind, a chest under the head, and the two front paws side by side at the foot of
+  // the chest, resting on the grass (the body's bottom, hyy + 130) with a soft shadow under the whole bunny
+  var bunBody = ell(hx + 60 * bs, hyy + 70 * bs, 70 * bs, 60 * bs) + ell(hx + 14 * bs, hyy + 82 * bs, 32 * bs, 46 * bs) + leaf(hx - 14 * bs, hyy - 26 * bs, 70 * bs, 15 * bs, -100) + leaf(hx + 12 * bs, hyy - 28 * bs, 66 * bs, 14 * bs, -72);
+  var bunHead = ell(hx, hyy, 36 * bs, 31 * bs) + ell(hx - 18 * bs, hyy + 12 * bs, 18 * bs, 14 * bs) + ell(hx + 16 * bs, hyy + 13 * bs, 18 * bs, 14 * bs) + ell(hx + 4 * bs, hyy + 124 * bs, 11 * bs, 7 * bs) + ell(hx + 28 * bs, hyy + 124.5 * bs, 11 * bs, 7 * bs);
+  var bunSh = ell(hx + 22 * bs, hyy + 31 * bs, 32 * bs, 12 * bs) + ell(hx + 16 * bs, hyy + 117 * bs, 25 * bs, 5 * bs), bunShC = dk ? 'rgba(40,28,80,0.16)' : 'rgba(110,90,130,0.11)';
+  add(mid, 'i', ell(hx + 48 * bs, hyy + 131 * bs, 76 * bs, 6.5 * bs), dk ? 'rgba(0,6,2,0.35)' : 'rgba(40,90,30,0.22)');
   var bunIn = leaf(hx - 14 * bs, hyy - 32 * bs, 56 * bs, 7 * bs, -100) + leaf(hx + 12 * bs, hyy - 34 * bs, 52 * bs, 6.5 * bs, -72) + ell(hx, hyy + 7 * bs, 4.5 * bs, 3.4 * bs) + ell(hx - 22 * bs, hyy + 8 * bs, 6 * bs, 3.5 * bs) + ell(hx + 22 * bs, hyy + 8 * bs, 6 * bs, 3.5 * bs);
   var ink = dk ? '#241C36' : '#3A2F48', bodyL = '';
   var bunInk = circ(hx - 12 * bs, hyy - 3 * bs, 1.4 * bs) + circ(hx + 12 * bs, hyy - 3 * bs, 1.4 * bs) + 'M' + PT(hx, hyy + 10 * bs) + ' l0 ' + n1(4 * bs) + ' m0 0 q' + n1(-4 * bs) + ' ' + n1(4 * bs) + ' ' + n1(-7 * bs) + ' 0 m' + n1(7 * bs) + ' 0 q' + n1(4 * bs) + ' ' + n1(4 * bs) + ' ' + n1(7 * bs) + ' 0 '
-    + 'M' + PT(hx + 1 * bs, hyy + 49 * bs) + ' l0 ' + n1(-3 * bs) + ' M' + PT(hx + 6 * bs, hyy + 49 * bs) + ' l0 ' + n1(-3 * bs) + ' M' + PT(hx + 23 * bs, hyy + 51 * bs) + ' l0 ' + n1(-3 * bs) + ' M' + PT(hx + 28 * bs, hyy + 51 * bs) + ' l0 ' + n1(-3 * bs) + ' '
+    + 'M' + PT(hx + 1 * bs, hyy + 130 * bs) + ' l0 ' + n1(-3.4 * bs) + ' M' + PT(hx + 6.5 * bs, hyy + 130 * bs) + ' l0 ' + n1(-3.4 * bs) + ' M' + PT(hx + 25 * bs, hyy + 130.5 * bs) + ' l0 ' + n1(-3.4 * bs) + ' M' + PT(hx + 30.5 * bs, hyy + 130.5 * bs) + ' l0 ' + n1(-3.4 * bs) + ' '
     + 'M' + PT(hx - 22 * bs, hyy + 4 * bs) + ' l' + n1(-16 * bs) + ' ' + n1(-3 * bs) + ' M' + PT(hx - 22 * bs, hyy + 9 * bs) + ' l' + n1(-15 * bs) + ' ' + n1(3 * bs) + ' M' + PT(hx + 22 * bs, hyy + 4 * bs) + ' l' + n1(16 * bs) + ' ' + n1(-3 * bs) + ' M' + PT(hx + 22 * bs, hyy + 9 * bs) + ' l' + n1(15 * bs) + ' ' + n1(3 * bs) + ' ';
   if (ANIM) ANIM.bun = {body: bunBody, head: bunHead, sh: bunSh, shC: bunShC, inner: bunIn, ink: bunInk, bd: bd, innerCol: inner}; else { 'BCD'.split('').forEach(function (k) { if (!near[k]) near[k] = E(); }); add(near, 'f', bunBody, bd); add(near, 'h', '', inner); add(near, 'B', bunSh, bunShC); add(near, 'C', bunHead, bd); add(near, 'D', bunIn, inner); bodyL += bunInk; }
-  grass += 'M' + PT(hx - 40 * bs, hyy + 44 * bs) + ' q2 -14 -6 -24 M' + PT(hx - 30 * bs, hyy + 46 * bs) + ' l1 -26 M' + PT(hx - 18 * bs, hyy + 48 * bs) + ' q0 -12 5 -20 M' + PT(hx + 20 * bs, hyy + 50 * bs) + ' q-2 -14 4 -22 ';
+  grass += 'M' + PT(hx - 40 * bs, hyy + 128 * bs) + ' q2 -14 -6 -24 M' + PT(hx - 30 * bs, hyy + 131 * bs) + ' l1 -22 M' + PT(hx - 18 * bs, hyy + 133 * bs) + ' q0 -10 5 -16 ';
   if (dk) add(far, 'e', circ(hx, hyy, 70), 'rgba(200,185,240,0.2)');
   var wUp = '', wLo = '';
   var cand = tul.filter(function (c) { return c.tx > (ph ? 30 : 540) && c.tx < W - 30 && c.ty < H - 90 && (!ph || c.ty > 380); });
@@ -10674,17 +10685,26 @@ SCENES.midautumn = function (W, H, dk, rnd) {
   var shine = ''; spread(0, ry0 + 8, W, by - ry0 - 8, ph ? 90 : 140, 18, rnd, 1).forEach(function (c) { if (c.q < 0.55 && !(c.x + 44 > px - pw * 0.75 && c.x < px + pw * 0.75 && c.y > rb - 130 * rs)) shine += seg(c.x, c.y, c.x + 14 + c.r * 30, c.y); });
   add(mid, 'a', rect(-10, ry0, W + 20, H - ry0 + 10), C.river); stk(mid, 's', shine, C.shine, 1.2);
   var stone = rect(px - pw * 0.62, pb, pw * 1.24, H * 0.03) + rect(px - pw * 0.7, pb + H * 0.03, pw * 1.4, H * 0.02) + rect(px - pw * 0.56, pb - 8 * rs, pw * 1.12, 9 * rs);
-  for (i = 0; i < 4; i++) stone += rect(px + pw * 0.62 + i * 10 * rs, pb + i * 7 * rs, 30 * rs, 8 * rs);
+  // a flight of steps up the middle of the front, from the platform's foot (gY) to the deck, between two stone cheek walls;
+  // each lower step reaches a little further out, so the flight widens towards the ground
+  var gY = pb + H * 0.05, nSt = 4, stR = (gY - pb) / nSt, sw0 = pw * 0.29, spl = 2.6 * rs, cw = 6 * rs, swN = sw0 + nSt * 2 * spl, stairs = '', cheek = '', stairHi = '', stairSh = '';
+  for (i = 0; i < nSt; i++) { var sy0 = pb + i * stR, swi = sw0 + (i + 1) * 2 * spl; stairs += rect(px - swi / 2, sy0, swi, gY - sy0); stairHi += rect(px - swi / 2, sy0, swi, 1.8 * rs); stairSh += rect(px - swi / 2, sy0 + 1.8 * rs, swi, 1.4 * rs) + rect(px - swi / 2, sy0 + stR - 1.6 * rs, swi, 1.6 * rs); }
+  [-1, 1].forEach(function (sg) { var xi0 = px + sg * sw0 / 2, xiN = px + sg * swN / 2, xo0 = xi0 + sg * cw, xoN = xiN + sg * (cw + 2 * rs), ct = pb - 5 * rs;
+    cheek += n4_pg([[xi0, ct], [xo0, ct], [xoN, gY], [xiN, gY]]) + rect(Math.min(xi0, xo0) - rs, ct - 2.4 * rs, cw + 2 * rs, 2.6 * rs);
+    stairHi += rect(Math.min(xi0, xo0) - rs, ct - 2.4 * rs, cw + 2 * rs, 1.2 * rs);
+    // the cheek's right-hand face is in shade (as are the platform's right ends), and its foot sits in a soft shadow
+    var xr0 = Math.max(xi0, xo0), xrN = Math.max(xiN, xoN); stairSh += n4_pg([[xr0 - 1.6 * rs, ct], [xr0, ct], [xrN, gY], [xrN - 1.8 * rs, gY]]);
+    if (sg > 0) stairSh += n4_pg([[xr0, ct + 2 * rs], [xr0 + 3 * rs, ct + 4 * rs], [xrN + 3 * rs, gY], [xrN, gY]]); });
   var stHi = rect(px - pw * 0.56, pb - 8 * rs, pw * 1.12, 1.6 * rs) + rect(px - pw * 0.62, pb, pw * 0.06, 1.6 * rs) + rect(px + pw * 0.56, pb, pw * 0.06, 1.6 * rs) + rect(px - pw * 0.7, pb + H * 0.03, pw * 0.08, 1.6 * rs),
     stSh = rect(px - pw * 0.56, pb - 2.4 * rs, pw * 1.12, 2.4 * rs) + rect(px - pw * 0.62, pb + H * 0.03 - 3 * rs, pw * 1.24, 3 * rs) + rect(px - pw * 0.7, pb + H * 0.05 - 3 * rs, pw * 1.4, 3 * rs) + rect(px + pw * 0.5, pb - 8 * rs, pw * 0.06, 8 * rs) + rect(px + pw * 0.56, pb, pw * 0.06, H * 0.03);
-  for (i = 0; i < 4; i++) { stHi += rect(px + pw * 0.62 + i * 10 * rs, pb + i * 7 * rs, 30 * rs, 1.4 * rs); stSh += rect(px + pw * 0.62 + i * 10 * rs, pb + i * 7 * rs + 5.6 * rs, 10 * rs, 2.4 * rs); }
   var mgR = Math.min(colH * 0.3, pw * 0.16), mgY = rb + 10 * rs + (pb - 22 * rs - rb - 10 * rs) * 0.48, lat = '';
   var red = '', roof = '', gold = '', inner = rect(px - pw * 0.46, rb + 6, pw * 0.92, colH - 6) + n4_eh(px, mgY, mgR, mgR), lanS = '';
   for (x = px - pw * 0.46 + 8 * rs; x < px + pw * 0.46 - 4; x += 9 * rs) { var dxm = Math.abs(x - px); if (dxm < mgR + 2) { var hh2 = Math.sqrt(Math.max(0, (mgR + 2) * (mgR + 2) - dxm * dxm)); lat += seg(x, rb + 10 * rs, x, mgY - hh2) + seg(x, mgY + hh2, x, pb - 22 * rs); } else lat += seg(x, rb + 10 * rs, x, pb - 22 * rs); }
   for (var ly2 = rb + 10 * rs + 9 * rs; ly2 < pb - 24 * rs; ly2 += 9 * rs) { var dym = Math.abs(ly2 - mgY); if (dym < mgR + 2) { var ww2 = Math.sqrt(Math.max(0, (mgR + 2) * (mgR + 2) - dym * dym)); lat += seg(px - pw * 0.46, ly2, px - ww2, ly2) + seg(px + ww2, ly2, px + pw * 0.46, ly2); } else lat += seg(px - pw * 0.46, ly2, px + pw * 0.46, ly2); }
   lat += n4_c(px, mgY, mgR + 2);
   [-0.46, -0.16, 0.16, 0.46].forEach(function (q) { red += rect(px + q * pw - 5 * rs, rb, 10 * rs, colH); });
-  red += rect(px - pw * 0.52, pb - 22 * rs, pw * 1.04, 4 * rs); for (x = px - pw * 0.5; x <= px + pw * 0.5; x += 12 * rs) red += rect(x - 1.2 * rs, pb - 22 * rs, 2.4 * rs, 14 * rs);
+  // the railing runs between the columns but leaves the middle bay open, where the steps come up
+  red += rect(px - pw * 0.52, pb - 22 * rs, pw * 0.36, 4 * rs) + rect(px + pw * 0.16, pb - 22 * rs, pw * 0.36, 4 * rs); for (x = px - pw * 0.5; x <= px + pw * 0.5; x += 12 * rs) if (Math.abs(x - px) > pw * 0.16 + 4 * rs) red += rect(x - 1.2 * rs, pb - 22 * rs, 2.4 * rs, 14 * rs);
   red += rect(px - pw * 0.52, rb, pw * 1.04, 10 * rs);
   function eaveRoof(cx, y, w, h) { var p = [[cx - w * 0.62, y - h * 0.15]], k; for (k = 0; k <= 10; k++) { var u = k / 10; p.push([cx - w * 0.5 + u * w * 0.24, y - h * 0.08 - Math.pow(u, 1.6) * h * 0.6]); } p.push([cx - w * 0.2, y - h], [cx + w * 0.2, y - h]); for (k = 10; k >= 0; k--) { u = k / 10; p.push([cx + w * 0.5 - u * w * 0.24, y - h * 0.08 - Math.pow(u, 1.6) * h * 0.6]); } p.push([cx + w * 0.62, y - h * 0.15], [cx + w * 0.5, y + 4 * rs], [cx - w * 0.5, y + 4 * rs]); return n4_pg(p); }
   roof += eaveRoof(px, rb, pw * 1.2, 46 * rs) + rect(px - pw * 0.26, rb - 64 * rs, pw * 0.52, 20 * rs) + eaveRoof(px, rb - 60 * rs, pw * 0.72, 40 * rs);
@@ -10695,12 +10715,22 @@ SCENES.midautumn = function (W, H, dk, rnd) {
   var bells = [[px - pw * 0.6, rb - 4 * rs], [px + pw * 0.6, rb - 4 * rs], [px - pw * 0.35, rb - 64 * rs], [px + pw * 0.35, rb - 64 * rs]], plan = [[px - pw * 0.31, rb + 12 * rs], [px + pw * 0.31, rb + 12 * rs]];
   if (!ANIM) plan.forEach(function (p) { lanS += n4_e(p[0], p[1] + 14 * rs, 9 * rs, 11 * rs); });
   add(mid, 'c', stone, C.stone); add(mid, 'b', inner, C.inner); add(mid, 'd', stHi, dk ? 'rgba(170,170,230,0.35)' : 'rgba(255,252,240,0.8)'); add(mid, 'e', stSh, dk ? 'rgba(10,8,30,0.3)' : 'rgba(120,90,60,0.16)');
-  add(mid, 'f', red, C.red); add(mid, 'g', roof, C.roof); add(mid, 'h', gold, C.gold); add(mid, 'j', lanS, C.lan); stk(mid, 't', lat, dk ? 'rgba(217,160,64,0.55)' : 'rgba(150,90,40,0.45)', 1.1);
+  add(mid, 'f', red, C.red); add(mid, 'g', roof, C.roof); add(mid, 'h', gold, C.gold); add(mid, 'j', lanS, C.lan);
+  add(mid, 'k', stairs + cheek, C.stone); add(mid, 'l', stairHi, dk ? 'rgba(170,170,230,0.35)' : 'rgba(255,252,240,0.8)'); add(mid, 'm', stairSh, dk ? 'rgba(10,8,30,0.3)' : 'rgba(120,90,60,0.16)'); stk(mid, 't', lat, dk ? 'rgba(217,160,64,0.55)' : 'rgba(150,90,40,0.45)', 1.1);
   add(mid, 'i', n4_e(px, pb + H * 0.05 + 2, pw * 0.78, 3) + n4_e(px + pw * 0.2, pb + H * 0.05 + 9, pw * 0.5, 2), C.shine);
-  var bk = []; for (x = -20; x <= W + 20; x += 10) bk.push([x, by + Math.sin(x / 90 + 0.7) * H * 0.012 + Math.sin(x / 31) * 3 - Math.exp(-Math.pow((x - W * 0.9) / (W * 0.12), 2)) * H * 0.04 + Math.exp(-Math.pow((x - px) / (pw * 0.95), 4)) * H * (ph ? 0.1 : 0.13)]);
+  // on a phone the pavilion stands on the bank: the bank runs level under the platform, at its foot, so the platform and the
+  // bottom step sit on the grass (on a wide screen the bank dips away and the pavilion stands in the water)
+  var bk = []; for (x = -20; x <= W + 20; x += 10) { var bky = by + Math.sin(x / 90 + 0.7) * H * 0.012 + Math.sin(x / 31) * 3 - Math.exp(-Math.pow((x - W * 0.9) / (W * 0.12), 2)) * H * 0.04, bdx = Math.abs(x - px);
+    if (ph) { var bw = bdx < pw * 0.74 ? 1 : bdx > pw * 1.5 ? 0 : 0.5 + 0.5 * Math.cos((bdx - pw * 0.74) / (pw * 0.76) * Math.PI); bky = bky * (1 - bw) + (gY - 1) * bw; }
+    else bky += Math.exp(-Math.pow(bdx / (pw * 0.95), 4)) * H * 0.13;
+    bk.push([x, bky]); }
   var grass = below(bk, H + 10), rock = '', blade = '', rockHi = '', rockSh = '';
   var bOcc = [];
-  [[0.42, 1.2], [0.48, 0.8], [ph ? 0.5 : 0.29, 1], [0.66, 0.9]].forEach(function (q) { var rx = W * q[0], ryy = n4_yOn(bk, rx) + 6, s = (ph ? 10 : 16) * q[1]; bOcc.push([rx - s * 1.4, ryy - s * 0.8, rx + s * 1.5, ryy + s * 0.4]); rockHi += n4_pg([[rx - s * 1.1, ryy - s * 0.4], [rx - s * 0.2, ryy - s * 0.8], [rx + s * 0.05, ryy - s * 0.15], [rx - s * 0.7, ryy + s * 0.15]]); rockSh += n4_pg([[rx + s * 0.9, ryy - s * 0.5], [rx + s * 1.5, ryy + s * 0.4], [rx + s * 0.35, ryy + s * 0.4], [rx + s * 0.4, ryy - s * 0.1]]); rock += n4_pg([[rx - s * 1.4, ryy + s * 0.4], [rx - s * 1.1, ryy - s * 0.4], [rx - s * 0.2, ryy - s * 0.8], [rx + s * 0.9, ryy - s * 0.5], [rx + s * 1.5, ryy + s * 0.4]]); });
+  // each rock rests on the bank: its base sits a little into the grass at both ends, never hanging over the water where the
+  // bank slopes; the one left of the table sits back from the steep lip, and each has a soft contact shadow
+  var rkSh = '';
+  [[ph ? 0.49 : 0.42, 1.2], [ph ? 0.78 : 0.48, 0.8], [ph ? 0.5 : 0.31, 1], [0.66, 0.9]].forEach(function (q) { var s = (ph ? 10 : 16) * q[1], rx = W * q[0], ryy = Math.max(n4_yOn(bk, rx - s * 1.4), n4_yOn(bk, rx + s * 1.5)) - s * 0.4 + (ph ? 4 : 6);
+    rkSh += n4_e(rx + s * 0.15, ryy + s * 0.42, s * 1.65, s * 0.2); bOcc.push([rx - s * 1.4, ryy - s * 0.8, rx + s * 1.5, ryy + s * 0.4]); rockHi += n4_pg([[rx - s * 1.1, ryy - s * 0.4], [rx - s * 0.2, ryy - s * 0.8], [rx + s * 0.05, ryy - s * 0.15], [rx - s * 0.7, ryy + s * 0.15]]); rockSh += n4_pg([[rx + s * 0.9, ryy - s * 0.5], [rx + s * 1.5, ryy + s * 0.4], [rx + s * 0.35, ryy + s * 0.4], [rx + s * 0.4, ryy - s * 0.1]]); rock += n4_pg([[rx - s * 1.4, ryy + s * 0.4], [rx - s * 1.1, ryy - s * 0.4], [rx - s * 0.2, ryy - s * 0.8], [rx + s * 0.9, ryy - s * 0.5], [rx + s * 1.5, ryy + s * 0.4]]); });
   var bl = []; spread(0, by, W, H - by, ph ? 30 : 40, 20, rnd, 1).forEach(function (c) { if (c.q < 0.4 && c.y > n4_yOn(bk, c.x) + 6) bl.push(c); });
   var bladeAt = function (c) { blade += 'M' + PT(c.x - 3, c.y) + ' Q' + PT(c.x - 1, c.y - 6) + ' ' + PT(c.x - 4, c.y - 11) + ' M' + PT(c.x + 1, c.y) + ' Q' + PT(c.x + 2, c.y - 7) + ' ' + PT(c.x + 5, c.y - 10) + ' '; };
   var tX = W * (ph ? 0.92 : 0.9), tY = n4_yOn(bk, tX) + 10, ts = ph ? 0.7 : S, trunk = n4_pg([[tX - 14 * ts, tY], [tX - 10 * ts, tY - 70 * ts], [tX - 40 * ts, tY - 130 * ts], [tX - 34 * ts, tY - 134 * ts], [tX - 2 * ts, tY - 90 * ts], [tX + 20 * ts, tY - 150 * ts], [tX + 27 * ts, tY - 146 * ts], [tX + 10 * ts, tY - 70 * ts], [tX + 16 * ts, tY]]);
@@ -10710,16 +10740,27 @@ SCENES.midautumn = function (W, H, dk, rnd) {
   var brD = n4_pg(br.concat([[br[3][0] - 2, br[3][1] + 4], [br[2][0], br[2][1] + 8], [br[1][0], br[1][1] + 9], [-20, br[0][1] + 12]]));
   br.slice(1).forEach(function (p, k) { for (var q = 0; q < 6; q++) { var lx = p[0] - 20 + q * 9, ly = p[1] + 4 + (q % 2) * 4; leaf += n4_leaf(lx, ly, (ph ? 12 : 16), ph ? 3.6 : 4.6, 60 + (q % 3) * 30); treeC.push([lx, ly + 6, 8]); } });
   treeC.forEach(function (c, k) { for (var q = 0; q < 4; q++) { var a2 = hash(k * 4 + q + 70) * 6.28, rr = c[2] * (0.4 + hash(k + q * 9) * 0.6); bloom += n4_c(c[0] + Math.cos(a2) * rr, c[1] + Math.sin(a2) * rr * 0.8, ph ? 1.7 : 2.3); } });
-  var sx = W * (ph ? 0.6 : 0.36), sy = n4_yOn(bk, sx) + H * 0.06, ss = ph ? 0.75 : S, table = n4_e(sx, sy - 34 * ss, 52 * ss, 13 * ss) + rect(sx - 12 * ss, sy - 34 * ss, 24 * ss, 34 * ss) + n4_e(sx, sy, 22 * ss, 6 * ss);
-  var cake = '', stamp = '', nsh = n4_e(sx, sy + 6 * ss, 60 * ss, 8 * ss);
+  var sx = W * (ph ? 0.6 : 0.36), sy = n4_yOn(bk, sx) + H * 0.06, ss = ph ? 0.75 : S;
+  // a carved stone garden table: a round slab with a visible thickness and a lit lip, a waisted pedestal shaded on its
+  // right, a low round plinth, and a tight contact shadow on the grass
+  var tP = function (pts) { return n4_pg(pts.map(function (q) { return [sx + q[0] * ss, sy + q[1] * ss]; })); },
+    ped = [[-14, -4], [-11, -8], [-9, -12], [-9, -15], [-10.5, -18.5], [-14, -24], [14, -24], [10.5, -18.5], [9, -15], [9, -12], [11, -8], [14, -4]],
+    table = n4_e(sx, sy, 21 * ss, 4.6 * ss) + rect(sx - 21 * ss, sy - 5 * ss, 42 * ss, 5 * ss) + n4_e(sx, sy - 5 * ss, 21 * ss, 4.6 * ss) + tP(ped) + n4_e(sx, sy - 32 * ss, 54 * ss, 12 * ss) + rect(sx - 54 * ss, sy - 38 * ss, 108 * ss, 6 * ss),
+    tTop = n4_e(sx, sy - 38 * ss, 54 * ss, 12 * ss),
+    tHi = n4_e(sx, sy - 38 * ss, 54 * ss, 12 * ss) + n4_eh(sx, sy - 39.1 * ss, 52.6 * ss, 10.6 * ss) + n4_e(sx, sy - 5 * ss, 21 * ss, 4.6 * ss) + n4_eh(sx, sy - 5.6 * ss, 20.3 * ss, 3.8 * ss),
+    tSh = tP([[2.8, -4], [14, -4], [11, -8], [9, -12], [9, -15], [10.5, -18.5], [11.2, -19.6], [3, -19.6], [2.4, -15], [2.4, -12]]) + tP([[-10.6, -20.4], [0, -20.1], [10.6, -20.4], [9.6, -17], [0, -16.6], [-9.6, -17]]) +
+      tP([[22, -27], [36, -29], [48, -32.5], [54, -38], [54, -32], [48, -26.5], [36, -23.1], [22, -21]]) + tP([[6, -0.6], [14, -1.6], [19, -3.1], [21, -5], [21, 0], [19, 1.9], [14, 3.4], [6, 4.4]]);
+  var cake = '', stamp = '', nsh = n4_e(sx + 5 * ss, sy + 1.5 * ss, 36 * ss, 6 * ss) + n4_e(sx + 30 * ss, sy + 1 * ss, 40 * ss, 3.6 * ss) + rkSh;
   [[-26, 2], [-10, -2], [-18, -10]].forEach(function (q) { var cx3 = sx + q[0] * ss, cy3 = sy - 46 * ss + q[1] * ss; cake += n4_e(cx3, cy3 + 6 * ss, 11 * ss, 5 * ss) + rect(cx3 - 11 * ss, cy3, 22 * ss, 6 * ss) + n4_e(cx3, cy3, 11 * ss, 5 * ss); stamp += n4_e(cx3, cy3, 7 * ss, 3.1 * ss) + seg(cx3 - 3 * ss, cy3, cx3 + 3 * ss, cy3) + seg(cx3, cy3 - 1.4 * ss, cx3, cy3 + 1.4 * ss); });
   var pot = n4_e(sx + 24 * ss, sy - 46 * ss, 12 * ss, 10 * ss) + rect(sx + 20 * ss, sy - 59 * ss, 8 * ss, 4 * ss) + n4_c(sx + 24 * ss, sy - 60 * ss, 2.4 * ss) + n4_pg([[sx + 34 * ss, sy - 48 * ss], [sx + 46 * ss, sy - 56 * ss], [sx + 47 * ss, sy - 53 * ss], [sx + 35 * ss, sy - 43 * ss]]) + rect(sx + 39 * ss, sy - 44 * ss, 7 * ss, 6 * ss) + rect(sx + 6 * ss, sy - 43 * ss, 6 * ss, 5 * ss);
   stamp += 'M' + PT(sx + 13 * ss, sy - 50 * ss) + ' Q' + PT(sx + 8 * ss, sy - 46 * ss) + ' ' + PT(sx + 14 * ss, sy - 42 * ss) + ' ';
-  add(near, 'a', grass, C.grass); add(near, 'b', rock + table, C.rock); add(near, 'c', trunk + brD, C.trunk); add(near, 'd', leaf, C.leaf); add(near, 'e', bloom, C.bloom); add(near, 'f', pot, dk ? '#5E8E80' : '#8CC4AC'); add(near, 'g', cake, C.cake); add(near, 'h', nsh, C.nsh); add(near, 'i', rockHi, dk ? 'rgba(160,160,220,0.22)' : 'rgba(255,255,255,0.35)'); add(near, 'j', rockSh, dk ? 'rgba(5,5,25,0.3)' : 'rgba(80,60,40,0.18)');
-  bOcc.push([sx - 52 * ss, sy - 62 * ss, sx + 48 * ss, sy + 6 * ss], [tX - 40 * ts, tY - 150 * ts, tX + 27 * ts, tY]);
+  // (shadows go down first, then the stone, its lit and shaded faces, and only then what stands on the table)
+  add(near, 'a', grass, C.grass); add(near, 'b', nsh, C.nsh); add(near, 'c', rock + table, C.rock); add(near, 'd', tTop, C.table); add(near, 'e', rockHi + tHi, dk ? 'rgba(160,160,220,0.22)' : 'rgba(255,255,255,0.35)'); add(near, 'f', rockSh + tSh, dk ? 'rgba(5,5,25,0.3)' : 'rgba(80,60,40,0.18)');
+  add(near, 'g', trunk + brD, C.trunk); add(near, 'h', leaf, C.leaf); add(near, 'i', bloom, C.bloom); add(near, 'j', pot, dk ? '#5E8E80' : '#8CC4AC'); add(near, 'k', cake, C.cake);
+  bOcc.push([sx - 56 * ss, sy - 62 * ss, sx + 56 * ss, sy + 6 * ss], [tX - 40 * ts, tY - 150 * ts, tX + 27 * ts, tY]);
   bl.forEach(function (c) { if (!bOcc.some(function (b) { return c.x + 6 > b[0] && c.x - 5 < b[2] && c.y > b[1] && c.y < b[3] + 2; })) bladeAt(c); });
   stk(near, 's', blade, C.blade, 1.2); stk(near, 't', stamp, dk ? '#8A5420' : '#A8641E', 1.1);
-  if (ANIM) { ANIM.moon = moon; ANIM.ry0 = ry0; ANIM.by = by; ANIM.bells = bells; ANIM.plan = plan; ANIM.rs = rs; ANIM.trees = treeC; ANIM.C = C; ANIM.cakes = {x: sx, y: sy - 46 * ss, s: ss}; ANIM.pav = [px - pw * 0.75, rb - 130 * rs, px + pw * 0.75, pb + H * 0.06]; ANIM.pavSil = stone + inner + red + roof + gold; }
+  if (ANIM) { ANIM.moon = moon; ANIM.ry0 = ry0; ANIM.by = by; ANIM.bells = bells; ANIM.plan = plan; ANIM.rs = rs; ANIM.trees = treeC; ANIM.C = C; ANIM.cakes = {x: sx, y: sy - 46 * ss, s: ss}; ANIM.pav = [px - pw * 0.75, rb - 130 * rs, px + pw * 0.75, pb + H * 0.06]; ANIM.pavSil = stone + stairs + cheek + inner + red + roof + gold; }
   else { var mr2 = moon[2], crat = ''; [[-0.35, -0.2, 0.22], [0.3, 0.25, 0.18], [0.1, -0.45, 0.12], [-0.2, 0.45, 0.14], [0.5, -0.15, 0.09]].forEach(function (q) { crat += n4_c(moon[0] + q[0] * mr2, moon[1] + q[1] * mr2, q[2] * mr2); });
     add(bg, 'e', n4_c(moon[0], moon[1], mr2), dk ? '#FFEFC0' : '#FBE6C0'); add(bg, 'f', crat, dk ? 'rgba(210,180,120,0.3)' : 'rgba(214,180,136,0.35)'); }
   return {sky: sky, far: far, refl: bg, mid: mid, near: near};
