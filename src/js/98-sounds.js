@@ -61,7 +61,6 @@ var SOUNDS_HOOK = hook;
     diner: "cafe 1, city .25, pad .2 | cafe .8, city .45, rain .3",  // sounds-diner
     mexico: "city .55, birds .7, cafe .3 | city .3, crickets .8, pad .45",  // sounds-mexico
     brazil: "ocean 1, birds .6, city .25 | ocean .9, city .3, crickets .7",  // sounds-brazil
-    snowriver: "stream .8, snow .45, birds .15 | stream .7, snow .5, fire .3",  // sounds-snowriver
   };
   const parseMix = s => s.split(",").map(p => p.trim().split(/\s+/)).filter(p => NAME[p[0]]).map(([id, v]) => ({id, v: clamp(Number(v) || 1, 0, 1)}));
   function themeMix(skin, dark){

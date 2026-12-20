@@ -44,7 +44,7 @@ const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
     ok(SCENES_HIDDEN.every(id => !scenes.includes(id)), "Balloon Festival, Rainy Window, Alpine Lake, Desert Dunes and City Rooftops are hidden");
     ok((g.pro || []).length === 13, "every original Scenes theme still shows (Christmas is in Holidays)");
     ok(HOLIDAYS_ADDED.every(id => (g.holiday || []).includes(id)) && (g.holiday || []).length === 15, "all holidays show, plus Christmas and the four new ones");
-    ok(sameSet(g.ideas || [], ["diner", "snowriver"]), `New Theme Ideas shows only the new Diner and Snowy River themes (${(g.ideas || []).join(", ")})`);
+    ok(sameSet(g.ideas || [], ["diner"]), `New Theme Ideas shows only the new Diner theme (${(g.ideas || []).join(", ")})`);
     ok((g.plain || []).length === 14, "the free plain colors all show");
     const hidden = await page.evaluate(() => SBThemes.hidden());
     ok(hidden.every(id => !l.some(s => s.id === id)), "no hidden theme is in the theme list");
