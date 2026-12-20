@@ -1246,7 +1246,11 @@ function sbLinkErrorSheet(){
   dlg.querySelectorAll("[data-sbm]").forEach(b => b.addEventListener("click", () => sbSignInSheet(b.dataset.sbm)));
 }
 // Signing out removes this account's copy from the device
-const WIPE_KEYS = () => [LS2, LS2_IDB, LS1, LSB, OUTBOX, LS_TRASH, OUT_WORK, "studyboard:bugq", "studyboard:comp:uname", "studyboard:comp:helloDay"];
+const WIPE_KEYS = () => [LS2, LS2_IDB, LS1, LSB, OUTBOX, LS_TRASH, OUT_WORK, "studyboard:bugq", "studyboard:comp:uname", "studyboard:comp:helloDay",
+  // what else the person signing out typed, drew or was told here, kept outside the main data: the next person to sign in on
+  // this device must not find it (chats, drafts, saved signatures and their name, recent searches, a quiz under way)
+  "studyboard:comp:chats", "studyboard:comp:chat", "studyboard:comp:idea", "studyboard:comp:lastline", "studyboard:pdeSigs", "studyboard:pdeMe",
+  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:cmQueue"];
 async function wipeDeviceData(){
   deviceWiping = true;
   state = {courses:{}, tasks:{}, files:{}, notes:{}, decks:{}, events:{}, trash:{}, settings:{capacity:15}, updated:0};
@@ -1257,7 +1261,8 @@ async function wipeDeviceData(){
   try { if (lmsBridge()) await Promise.race([Promise.all(["brightspace", "canvas", "blackboard"].map(id => Promise.resolve(lmsBridge().signOut(id)).catch(() => {}))), new Promise(r => setTimeout(r, 1500))]); } catch(e) {}
   try { localStorage.removeItem("studyboard:cvmail"); await Promise.race([DEVSECRET.wipe(["canvas-mail"]), new Promise(r => setTimeout(r, 1500))]); window.dispatchEvent(new Event("sb:secrets-wiped")); } catch(e) {}
   try {
-    const names = ["studyboard-sync", "studyboard-search", "studyboard-photos", "studioso-fs", "studyboard-files", "studyboard-packs"];
+    const names = ["studyboard-sync", "studyboard-search", "studyboard-photos", "studioso-fs", "studyboard-files", "studyboard-packs",
+      "studyboard-lecture-drafts", "studyboard-present", "studyboard-capture", "studyboard-cpt-files"];   // unsaved recordings, slide decks and practice runs, photos waiting to be read, chat attachments
     try { if (FCACHE.db) { (await FCACHE.db).close(); FCACHE.db = null; } } catch (e) {}
     await Promise.race([Promise.all(names.map(n => new Promise(ok => { try { const r = indexedDB.deleteDatabase(n); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch(e) { ok(); } }))), new Promise(r => setTimeout(r, 1200))]);
   } catch(e) {}
