@@ -1538,18 +1538,40 @@ SCENES.mint = function (W, H, dk, rnd) {
   if (dk) spread(0, H * 0.5, W, H * 0.5, 130, 110, rnd, 1).forEach(function (c) { if (c.q < 0.4) { if (ANIM) ANIM.flies = (ANIM.flies || '') + circ(c.x, c.y, 1.7); else add(near, 'h', circ(c.x, c.y, 1.7), '#D8FFB0'); add(far, 'd', circ(c.x, c.y, 10), 'rgba(200,255,150,0.5)'); } });
   add(near, 'b', '', dk ? '#3E8E64' : '#4A9660'); // dark mode: the stems were the same green as the ice cream behind them, so the leaves seemed to float
   add(near, 'c', '', dk ? '#1C6E4A' : '#2A8C5C'); add(near, 'd', '', dk ? '#2A9064' : '#48B07A'); stk(near, 't', '', dk ? 'rgba(160,240,200,0.3)' : 'rgba(215,250,230,0.55)', 1.1);
-  // chocolate curls: rolled shavings (a tube with a rounded end, its open end showing the spiral, a sheen along the top)
-  // resting on the ice cream with a soft shadow; they used to be two loose ovals with a dot floating off one end
+  // chocolate curls: rolled chocolate scrolls, a ribbon of chocolate wound into a gently bowed roll. The open end shows the
+  // ribbon's spiral layers, the ribbon's edge winds round the outside (a dark seam with a lit lip), a sheen runs along the
+  // top, and a soft shadow sits under it on the ice cream
   var cu = '', cuh = '', cur = '', cus = '';
-  function m3_curl(x, y, L, T, a) { var pts = [[-L / 2, -T / 2], [L / 2, -T / 2]], i; for (i = 1; i < 12; i++) { var q = -Math.PI / 2 + i / 12 * Math.PI; pts.push([L / 2 + Math.cos(q) * T / 2, Math.sin(q) * T / 2]); } pts.push([L / 2, T / 2], [-L / 2, T / 2]);
-    var e = rotp([[-L / 2, 0], [-L / 2 + T * 0.04, T * 0.04]], x, y, a);
-    cu += b2_polyA(rotp(pts, x, y, a)); cuh += rotEll(e[0][0], e[0][1], T * 0.3, T * 0.5, a) + b2_polyA(rotp([[-L / 2 + T * 0.35, -T * 0.34], [L / 2 - T * 0.15, -T * 0.34], [L / 2 - T * 0.05, -T * 0.22], [-L / 2 + T * 0.35, -T * 0.22]], x, y, a));
-    cur += rotEll(e[1][0], e[1][1], T * 0.16, T * 0.3, a); cus += ell(x + T * 0.2, y + T * 0.62, L * 0.62, T * 0.22); }
-  (ph ? [[0.32, 0.86], [0.76, 0.84]] : [[0.4, 0.9], [0.8, 0.86], [0.6, 0.96], [0.2, 0.94]]).forEach(function (p) { var x = W * p[0], y = H * p[1], r = 16 * u + rnd() * 8; var a1 = (rnd() - 0.5) * 30, a2 = a1 + 25 + rnd() * 30;
-    m3_curl(x, y, r * 2.3, r * 0.78, a1); m3_curl(x + r * 2.3, y + 8, r * 1.7, r * 0.62, a2); });
-  if (ANIM) ANIM.curls = {d: cu, h: cuh, r: cur, s: cus, c: dk ? '#3A2418' : '#5A3A28', ch: dk ? '#6A4632' : '#9A6E52', sc: dk ? 'rgba(0,16,10,0.3)' : 'rgba(30,100,70,0.2)'};
+  function m3_strip(q, w) { var Lp = [], Rp = []; q.forEach(function (p, i) { var p0 = q[Math.max(0, i - 1)], p1 = q[Math.min(q.length - 1, i + 1)], dx = p1[0] - p0[0], dy = p1[1] - p0[1], m = Math.hypot(dx, dy) || 1; Lp.push([p[0] - dy / m * w / 2, p[1] + dx / m * w / 2]); Rp.unshift([p[0] + dy / m * w / 2, p[1] - dx / m * w / 2]); }); return b2_polyA(Lp.concat(Rp)); }
+  function m3_curl(x, y, L, T, a, flip) { var Lh = L / 2, r = T / 2, bend = T * 0.22, f = flip ? -1 : 1, i, k;
+    function cy(u) { var e = u / Lh; return -bend * (1 - e * e); }
+    function P(q) { return rotp(q.map(function (p) { return [p[0] * f, p[1]]; }), x, y, a); }
+    var body = [], top = [], bot = [];
+    for (i = 0; i <= 14; i++) { var uu = -Lh + i / 14 * L; top.push([uu, cy(uu) - r]); bot.unshift([uu, cy(uu) + r]); }
+    for (i = 1; i < 10; i++) { k = -Math.PI / 2 + i / 10 * Math.PI; top.push([Lh + Math.cos(k) * r * 0.5, cy(Lh) + Math.sin(k) * r]); }
+    for (i = 1; i < 10; i++) { k = Math.PI / 2 + i / 10 * Math.PI; bot.push([-Lh + Math.cos(k) * r * 0.42, cy(-Lh) + Math.sin(k) * r]); }
+    cu += b2_polyA(P(top.concat(bot)));
+    // the open end: the cut face (lit) with the ribbon's spiral layers (dark) wound into it
+    var ef = []; for (i = 0; i < 24; i++) { k = i / 24 * Math.PI * 2; ef.push([Lh + Math.cos(k) * r * 0.5, cy(Lh) + Math.sin(k) * r * 0.97]); }
+    cuh += b2_polyA(P(ef));
+    var sp = [], turns = 1.8; for (i = 0; i <= 40; i++) { var t = i / 40, th = t * turns * Math.PI * 2 + 0.6, rr = r * (0.16 + 0.78 * t); sp.push([Lh + Math.cos(th) * rr * 0.5, cy(Lh) + Math.sin(th) * rr]); }
+    cur += m3_strip(P(sp), Math.max(0.9, r * 0.17));
+    // shade along the underside and a sheen along the top give the roll its round; the ribbon's edge winds round it as a
+    // seam (a helix seen from the side: steep across the middle, easing off toward the top and bottom)
+    var sh = [], lo = []; for (i = 0; i <= 12; i++) { var us = -Lh * 0.8 + i / 12 * Lh * 1.62; sh.push([us, cy(us) - r * 0.5]); lo.push([us - r * 0.1, cy(us) + r * 0.8]); }
+    cuh += m3_strip(P(sh), r * 0.26); cur += m3_strip(P(lo), r * 0.4);
+    var n = Math.max(2, Math.round(L / (T * 1.15))); for (i = 0; i < n; i++) { var u0 = -Lh + (i + 0.85) / n * L * 0.92, sm = [];
+      for (k = 0; k <= 10; k++) { var th = k / 10 * Math.PI, ux = u0 - T * 0.55 * th / Math.PI; sm.push([ux, cy(ux) - Math.cos(th) * r * 0.95]); }
+      // the edge of the ribbon catches the light on the upper side
+      var lp = sm.slice(0, 5).map(function (q) { return [q[0] + r * 0.17, q[1]]; });
+      cur += m3_strip(P(sm), Math.max(0.8, r * 0.12)); cuh += m3_strip(P(lp), Math.max(0.7, r * 0.1)); }
+    cus += ell(x + T * 0.2, y + T * 0.7, L * 0.6, T * 0.24); }
+  (ph ? [[0.32, 0.86], [0.76, 0.84]] : [[0.4, 0.9], [0.8, 0.86], [0.6, 0.96], [0.2, 0.94]]).forEach(function (p, j) { var x = W * p[0], y = H * p[1], r = 16 * u + rnd() * 8; var a1 = (rnd() - 0.5) * 30, a2 = a1 + 25 + rnd() * 30;
+    m3_curl(x, y, r * 2.5, r * 0.95, a1, j % 2); m3_curl(x + r * 2.5, y + 9, r * 1.8, r * 0.78, a2, !(j % 2)); });
+  var cuC = dk ? '#3E2218' : '#58301E', cuL = dk ? '#7A4E36' : '#A46C48', cuR = dk ? '#1E0E08' : '#331A0F';
+  if (ANIM) ANIM.curls = {d: cu, h: cuh, r: cur, s: cus, c: cuC, ch: cuL, cr: cuR, sc: dk ? 'rgba(0,16,10,0.3)' : 'rgba(30,100,70,0.2)'};
   // chocolate curls sit behind the mint plants: on the layer under them (or the canvas under them when animated)
-  else { add(mid, 'i', cus, dk ? 'rgba(0,16,10,0.3)' : 'rgba(30,100,70,0.2)'); add(mid, 'j', cu, dk ? '#3A2418' : '#5A3A28'); add(mid, 'k', cuh, dk ? '#6A4632' : '#9A6E52'); add(mid, 'l', cur, dk ? '#3A2418' : '#5A3A28'); }
+  else { add(mid, 'i', cus, dk ? 'rgba(0,16,10,0.3)' : 'rgba(30,100,70,0.2)'); add(mid, 'j', cu, cuC); add(mid, 'k', cuh, cuL); add(mid, 'l', cur, cuR); }
   return b3_out({sky: sky, far: far, refl: refl, mid: mid, near: near});
 };
 
@@ -15748,7 +15770,7 @@ ENGINES.mint = function (A, v, dk) {
         cb.globalAlpha = low; cb.save(); cb.transform(c * p.s, sn * p.s, -sn * sy, c * sy, p.x, p.y); cb.drawImage(sp.c, sp.x, sp.y, sp.w, sp.h); cb.restore(); });
       cb.globalAlpha = 1;
       var T = cb.getTransform(), sc = Math.abs(T.a) || 1; if (Math.abs(sc - sScale) > 0.01) buildSprites(sc);
-      if (curlD) { if (curlS) { ca.fillStyle = A.curls.sc; ca.fill(curlS); } ca.fillStyle = A.curls.c; ca.fill(curlD); ca.fillStyle = A.curls.ch; ca.fill(curlH); if (curlR) { ca.fillStyle = A.curls.c; ca.fill(curlR); } }
+      if (curlD) { if (curlS) { ca.fillStyle = A.curls.sc; ca.fill(curlS); } ca.fillStyle = A.curls.c; ca.fill(curlD); ca.fillStyle = A.curls.ch; ca.fill(curlH); if (curlR) { ca.fillStyle = A.curls.cr || A.curls.c; ca.fill(curlR); } }
       sprigs.forEach(function (S) {
         var B = sprigBend(S, t, f), h = S.h;
         function off(tt) { return S.lean * tt * tt + B * h * tt * tt; }
