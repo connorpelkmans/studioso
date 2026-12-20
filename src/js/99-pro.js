@@ -7263,7 +7263,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         return Object.assign({assetId: up.id, size: up.sizeBytes || blob.size, type, at: Date.now(), name}, up.localRel ? {localRel: up.localRel} : {}); }
       catch (e) { throw new Error(e && e.code === "quota_or_state" ? "Your file storage is full. Make room, then add it again." : e && e.code === "too_large" ? "The recording is too big for your file storage." : `The ${kind} couldn't be saved. Try again.`); }
     };
-    const files = (Array.isArray(d.files) ? d.files : []).filter(x => x && pathOk(x.path) && typeof x.key === "string").slice(0, FR.files);
+    // (slides are documents: never a program, a script, a shortcut or a web page under another name, as with a group's files)
+    const riskyName = n => /\.(exe|msi|msix|appx|bat|cmd|com|scr|pif|cpl|lnk|url|reg|vbs|vbe|js|jse|wsf|wsh|hta|ps1|psm1|jar|jnlp|app|command|tool|pkg|dmg|sh|py|apk|ipa|desktop|scpt|workflow|iso|img|vhd|vhdx|html?|svg|xhtml|mht|xml|xsl)$/i.test(String(n || "").replace(/[.\s]+$/, ""));
+    const files = (Array.isArray(d.files) ? d.files : []).filter(x => x && pathOk(x.path) && typeof x.key === "string" && !riskyName(x.name)).slice(0, FR.files);
     // the slides first (smaller), then the recording
     const made = [];
     for (const x of files) { const rev = await copy(x, "", "slides"); made.push({key: x.key, f: normFile({id: uid(), name: str(x.name, 200) || "Slides", courseId: cid, folderId: "", kind: "file", created: Date.now(), updated: Date.now(), desc: `From ${by}.`, revs: [rev]})}); }

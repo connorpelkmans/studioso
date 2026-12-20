@@ -175,6 +175,13 @@ revoke update on public.group_messages from anon, authenticated;
 
 revoke all on public.study_profiles, public.shared_decks, public.study_groups, public.group_members, public.group_items, public.group_messages from anon;
 revoke truncate, references, trigger on public.study_profiles, public.shared_decks, public.study_groups, public.group_members, public.group_items, public.group_messages from authenticated;
+-- A profile's name is the only thing the app writes directly. The username, when it last changed, the birthday and the face
+-- go through their own functions (set_username, set_birthdate, set_my_face), which hold the rules: reserved and rude names,
+-- one change a month, a birthday that can't be changed, nobody under 13. (user_id is in the update list because saving the
+-- name is an upsert; the policies keep it to your own row.)
+revoke insert, update on public.study_profiles from authenticated;
+grant insert (user_id, display_name) on public.study_profiles to authenticated;
+grant update (user_id, display_name) on public.study_profiles to authenticated;
 
 -- Triggers: names and times are filled in by the database, not the app
 -- Decks and quizzes each person shares in a group: 5 of each on the free plan (studyboard_config limits -> free -> groupDecks,
@@ -228,7 +235,8 @@ begin
   else
     new.id := old.id; new.group_id := old.group_id; new.user_id := old.user_id;
     new.author_name := old.author_name; new.created_at := old.created_at;
-    if tg_table_name = 'group_items' then new.updated_at := now(); end if;
+    -- (what kind of item it is never changes: the limits on shared decks and quizzes are checked when it's added)
+    if tg_table_name = 'group_items' then new.updated_at := now(); new.kind := old.kind; end if;
   end if;
   return new;
 end $$;
@@ -1228,7 +1236,7 @@ notify pgrst, 'reload schema';
 -- Quiz Battle is opt-in
 alter table public.group_items drop constraint if exists group_items_kind_check;
 alter table public.group_items add constraint group_items_kind_check
-  check (kind in ('deck', 'task', 'quiz', 'event', 'qa', 'answer', 'link', 'minutes', 'role', 'avail', 'topics', 'topic', 'gfile', 'battle')) not valid;   -- not valid: when this file runs again, presentation rows (added below) are kept; the last list is checked in full
+  check (kind in ('deck', 'task', 'quiz', 'event', 'qa', 'answer', 'link', 'minutes', 'role', 'avail', 'topics', 'topic', 'gfile', 'battle')) not valid;   -- not valid: when this file runs again, later kinds (added below) are kept; the last list is checked in full
 create unique index if not exists group_items_one_battle on public.group_items (group_id, user_id) where kind = 'battle';
 notify pgrst, 'reload schema';
 
@@ -1503,7 +1511,8 @@ begin
   if p_bytes <= 0 or to_regproc('public.plans_add_usage') is null or to_regproc('public.plans_item_limits') is null then return; end if;
   if to_regproc('public.plans_group_is_pro') is not null then execute 'select public.plans_group_is_pro($1)' into pro using p_group; end if;
   if pro then return; end if;
-  select owner_id into own from public.study_groups where id = p_group; if own is null then return; end if;
+  -- (a Course Hub has no owner who answers for it: its "owner" is only whoever joined first, so nobody is charged)
+  select owner_id into own from public.study_groups where id = p_group and kind is distinct from 'course'; if own is null then return; end if;
   execute format('select charged_to, charged from public.%I where id = $1', p_tbl) into was, amt using p_item;
   -- the group changed hands: what this item already took moves to the new owner
   if was is not null and was <> own and coalesce(amt, 0) > 0 then
@@ -1537,6 +1546,22 @@ end $$;
 revoke all on function public.sbg_owner_refund() from public, anon, authenticated;
 drop trigger if exists sbg_board_refund on public.group_boards;
 create trigger sbg_board_refund after update of deleted or delete on public.group_boards for each row execute function public.sbg_owner_refund();
+-- Members write only a shared whiteboard's group, name and template when making it, and its name and "taken off the group"
+-- afterwards. Its size and whom it charged (bytes, charged_to, charged) are the database's own counts: written by a member
+-- they'd give back storage that was never used, or charge it to someone else. Taking one off the group is one-way, so the
+-- same space can't be given back twice.
+revoke insert, update on public.group_boards from authenticated;
+grant insert (group_id, name, tpl, created_by) on public.group_boards to authenticated;
+grant update (name, deleted) on public.group_boards to authenticated;
+create or replace function public.sbg_no_undelete() returns trigger
+language plpgsql set search_path = public, pg_temp as $$
+begin
+  if old.deleted and not new.deleted then new.deleted := true; end if;
+  return new;
+end $$;
+revoke all on function public.sbg_no_undelete() from public, anon, authenticated;
+drop trigger if exists sbg_board_no_undelete on public.group_boards;
+create trigger sbg_board_no_undelete before update of deleted on public.group_boards for each row execute function public.sbg_no_undelete();
 -- one more shared item in this group, or a clear no
 create or replace function public.sbg_shared_check(p_group uuid) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
@@ -1694,6 +1719,12 @@ create policy "group map change" on public.group_maps for update to authenticate
   with check (public.sbg_is_member(group_id) and (created_by = auth.uid() or public.sbg_is_owner(group_id)));
 revoke delete, truncate, references, trigger on public.group_maps from authenticated;
 revoke all on public.group_maps from anon;
+-- (as for shared whiteboards: members write the name and "taken off the group" only, never the size or the charge)
+revoke insert, update on public.group_maps from authenticated;
+grant insert (group_id, name, course, created_by) on public.group_maps to authenticated;
+grant update (name, deleted) on public.group_maps to authenticated;
+drop trigger if exists sbg_map_no_undelete on public.group_maps;
+create trigger sbg_map_no_undelete before update of deleted on public.group_maps for each row execute function public.sbg_no_undelete();
 
 create table if not exists public.group_map_ops (
   id bigint generated always as identity primary key,

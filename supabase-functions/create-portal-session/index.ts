@@ -60,8 +60,8 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     const rl = await (await rest("rpc/studyboard_plan_rate_hit", { method: "POST", body: JSON.stringify({ p_key: `portal:${uid}`, p_max: RATE_MAX, p_window: RATE_WINDOW }) })).json();
     if (rl !== true) return json({ error: "rate_limited", message: "Too many tries. Please wait a little and try again." }, 429, cors, { "Retry-After": "900" });
 
-    const text = await req.text();
-    const body = (() => { try { return JSON.parse(text.length <= 4096 ? text || "{}" : "{}"); } catch (_e) { return {}; } })() as { return_url?: unknown; flow?: unknown; check?: unknown };
+    const text = Number(req.headers.get("content-length") || 0) > 4096 ? "x".repeat(4097) : await req.text();
+    const body = (() => { try { return JSON.parse(text.length <= 4096 ? text || "{}" : "{}") || {}; } catch (_e) { return {}; } })() as { return_url?: unknown; flow?: unknown; check?: unknown };
     const cfg = await (await rest("studyboard_config?key=eq.site_url&select=value")).json() as { value: unknown }[];
     const allowed = origins(d.env, String(cfg[0]?.value || ""));
     if (!allowed.length) throw new Error("no allowed site origin is set");

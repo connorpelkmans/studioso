@@ -348,11 +348,13 @@ const SBICS = (() => {
     });
 
     if (o.classes) {
-      const until = o.classesUntil || addD(today, 112);
+      // (kept within a couple of years of today: the per-day loops below would otherwise run for as long as the dates say)
+      const farEnd = addD(today, 800), farStart = addD(today, -800);
+      const until0 = o.classesUntil || addD(today, 112), until = until0 > farEnd ? farEnd : until0;
       Object.values(courses).forEach(c => {
         if (!c || !c.id || c.archived || c.dropped || hide.has(String(c.id))) return;
         const created = typeof c.created === "number" && isFinite(c.created) ? todayIn(tz, c.created) : "";
-        const start = o.classesFrom || (created && created > addD(until, -240) ? created : addD(today, -28));
+        const start0 = o.classesFrom || (created && created > addD(until, -240) ? created : addD(today, -28)), start = start0 < farStart ? farStart : start0;
         meetingsOf(c).forEach(m => {
           // rotating class times (Day 1-6, A/B days) don't repeat by weekday: one event per day they meet
           if (m.cyc.length) {

@@ -890,6 +890,26 @@ async function sbOAuthFinish(addr, bind){
   if (at && rt) { const {error} = await sb.auth.setSession({access_token: at, refresh_token: rt}); if (error) throw error; return true; }
   throw new Error("The sign-in didn't come back complete. Try again.");
 }
+// Google and Apple in the apps (back through studyboard:// or the one-time page on this computer): the provider's answer is a
+// one-time code that only this page can turn into a session (PKCE), so a session put into a return address by another app or
+// a web page (someone else's account) is refused, and a code another app catches on the way back is useless to it
+let sbPk = null, sbPkFor = "";
+function sbPkAuth(){
+  const c = sbConfig() || SB_DEFAULT, k = c.url + "|" + c.key;
+  if (!sbPk || sbPkFor !== k) { sbPk = window.supabase.createClient(c.url, c.key, {auth: {flowType: "pkce", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "studioso-oauth-pkce"}, global: {fetch: sbFetch(c.key)}}); sbPkFor = k; }
+  return sbPk.auth;
+}
+async function sbOAuthFinishPkce(addr){
+  const u = new URL(addr), p = new URLSearchParams((u.hash || "").replace(/^#/, "")), q = u.searchParams;
+  const err = p.get("error_description") || q.get("error_description") || p.get("error") || q.get("error");
+  if (err) throw Object.assign(new Error(err.replace(/\+/g, " ")), {oauth: true});
+  const code = q.get("code") || p.get("code");
+  if (!code) throw new Error("The sign-in didn't come back complete. Try again.");
+  const {data, error} = await sbPkAuth().exchangeCodeForSession(code); if (error) throw error;
+  const ses = data && data.session; if (!ses) throw new Error("The sign-in didn't come back complete. Try again.");
+  const r = await sb.auth.setSession({access_token: ses.access_token, refresh_token: ses.refresh_token}); if (r.error) throw r.error;
+  return true;
+}
 // Microsoft: Studyboard's own sign-in step (the ms-signin function), once it's deployed, so school and work accounts whose
 // "email" Microsoft leaves empty can sign in too; until then, Supabase's own Microsoft (Azure) sign-in
 const SB_MS_BIND = "studioso:msBind";
@@ -966,25 +986,25 @@ async function sbOAuth(provider, say, back){
   }
   // the app (iPhone, Android): the provider's page outside the app, back through studyboard://auth-callback
   if (N && N.open) {
-    const {data, error} = await sb.auth.signInWithOAuth({provider, options: Object.assign({redirectTo: N.redirect, skipBrowserRedirect: true}, opts)});
+    const {data, error} = await sbPkAuth().signInWithOAuth({provider, options: Object.assign({redirectTo: N.redirect, skipBrowserRedirect: true}, opts)});
     if (error) throw error;
     say(`Finish signing in with ${name}…`);
     const addr = await N.open(data.url);
     if (!addr) { say(""); return false; }
     say("Signing in…");
-    return sbOAuthFinish(addr);
+    return sbOAuthFinishPkce(addr);
   }
   // the desktop app: the computer's browser, back through a one-time page on this computer
   if (DESK && typeof DESK.oauthPort === "function") {
     const port = await DESK.oauthPort();
     if (!port) throw new Error("Couldn't start sign-in on this computer. Restart Studyboard and try again.");
-    const {data, error} = await sb.auth.signInWithOAuth({provider, options: Object.assign({redirectTo: `http://127.0.0.1:${port}/auth`, skipBrowserRedirect: true}, opts)});
+    const {data, error} = await sbPkAuth().signInWithOAuth({provider, options: Object.assign({redirectTo: `http://127.0.0.1:${port}/auth`, skipBrowserRedirect: true}, opts)});
     if (error) throw error;
     say(`Finish signing in with ${name} in your browser…`);
     const addr = await DESK.oauthOpen(data.url);
     if (!addr) { say("Sign-in was closed before it finished."); return false; }
     say("Signing in…");
-    return sbOAuthFinish(addr);
+    return sbOAuthFinishPkce(addr);
   }
   // the web: off to the provider, and back here signed in
   if (!/^https?:$/.test(location.protocol)) throw new Error(`Sign in with ${name} isn't available here. Use your email instead.`);
@@ -1226,7 +1246,11 @@ function sbLinkErrorSheet(){
   dlg.querySelectorAll("[data-sbm]").forEach(b => b.addEventListener("click", () => sbSignInSheet(b.dataset.sbm)));
 }
 // Signing out removes this account's copy from the device
-const WIPE_KEYS = () => [LS2, LS2_IDB, LS1, LSB, OUTBOX, LS_TRASH, OUT_WORK, "studyboard:bugq", "studyboard:comp:uname", "studyboard:comp:helloDay"];
+const WIPE_KEYS = () => [LS2, LS2_IDB, LS1, LSB, OUTBOX, LS_TRASH, OUT_WORK, "studyboard:bugq", "studyboard:comp:uname", "studyboard:comp:helloDay",
+  // what else the person signing out typed, drew or was told here, kept outside the main data: the next person to sign in on
+  // this device must not find it (chats, drafts, saved signatures and their name, recent searches, a quiz under way)
+  "studyboard:comp:chats", "studyboard:comp:chat", "studyboard:comp:idea", "studyboard:comp:lastline", "studyboard:pdeSigs", "studyboard:pdeMe",
+  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:cmQueue"];
 async function wipeDeviceData(){
   deviceWiping = true;
   state = {courses:{}, tasks:{}, files:{}, notes:{}, decks:{}, events:{}, trash:{}, settings:{capacity:15}, updated:0};
@@ -1237,7 +1261,8 @@ async function wipeDeviceData(){
   try { if (lmsBridge()) await Promise.race([Promise.all(["brightspace", "canvas", "blackboard"].map(id => Promise.resolve(lmsBridge().signOut(id)).catch(() => {}))), new Promise(r => setTimeout(r, 1500))]); } catch(e) {}
   try { localStorage.removeItem("studyboard:cvmail"); await Promise.race([DEVSECRET.wipe(["canvas-mail"]), new Promise(r => setTimeout(r, 1500))]); window.dispatchEvent(new Event("sb:secrets-wiped")); } catch(e) {}
   try {
-    const names = ["studyboard-sync", "studyboard-search", "studyboard-photos", "studioso-fs", "studyboard-files", "studyboard-packs"];
+    const names = ["studyboard-sync", "studyboard-search", "studyboard-photos", "studioso-fs", "studyboard-files", "studyboard-packs",
+      "studyboard-lecture-drafts", "studyboard-present", "studyboard-capture", "studyboard-cpt-files"];   // unsaved recordings, slide decks and practice runs, photos waiting to be read, chat attachments
     try { if (FCACHE.db) { (await FCACHE.db).close(); FCACHE.db = null; } } catch (e) {}
     await Promise.race([Promise.all(names.map(n => new Promise(ok => { try { const r = indexedDB.deleteDatabase(n); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch(e) { ok(); } }))), new Promise(r => setTimeout(r, 1200))]);
   } catch(e) {}
