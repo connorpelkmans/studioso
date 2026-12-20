@@ -187,8 +187,9 @@
         e.preventDefault(); e.stopPropagation(); csClose();
         if (sel.value !== o.value) { sel.value = o.value; csDot(sel); sel.dispatchEvent(new Event("input", {bubbles: true})); sel.dispatchEvent(new Event("change", {bubbles: true})); }
         // back to the dropdown only for a pick made with the keyboard: on iPad and iPhone, focusing a dropdown during a tap opens the
-        // system's own picker on top, a second course selector
-        if (Date.now() - csKeyAt < 600) try { sel.focus({preventScroll: true}); } catch (err) {}
+        // system's own picker on top, a second course selector. A key pressed in the last moment isn't enough on its own (a tap
+        // right after a keyboard pick counted as one): the click must also come from a key, which gives it no click count
+        if (e.detail === 0 && Date.now() - csKeyAt < 600) try { sel.focus({preventScroll: true}); } catch (err) {}
       });
       menu.appendChild(b);
     });
