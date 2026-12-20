@@ -784,5 +784,44 @@
   });
 })();
 
-
-
+/* The scroll bar on scene themes (20-scenes.css): where the system's bar takes room, the page hides it so its width never changes
+   between tabs and the scene reaches the window's edge; this thin bar, drawn over the scene, takes its place (shown while scrolling or
+   with the pointer at the edge; drag the thumb, or click above or below it to move a page) */
+(() => {
+  const html = document.documentElement;
+  try {
+    const p = document.createElement("div"); p.style.cssText = "position:absolute;top:-999px;width:100px;height:60px;overflow:scroll;visibility:hidden";
+    document.documentElement.appendChild(p); const w = p.offsetWidth - p.clientWidth; p.remove();
+    if (!(w > 0)) return;   // overlay scroll bars (Mac, phones, tablets) take no room: nothing to do
+  } catch (e) { return; }
+  html.classList.add("sb-classic");
+  const bar = document.createElement("div"), th = document.createElement("i");
+  bar.id = "scBar"; bar.setAttribute("aria-hidden", "true"); bar.appendChild(th);
+  const mount = () => { if (document.body && !bar.isConnected) document.body.appendChild(bar); };
+  let hideT = 0, drag = null, geo = null;
+  const se = () => document.scrollingElement || html;
+  function measure(){
+    const on = html.classList.contains("sc-on"), H = innerHeight, SH = se().scrollHeight, track = bar.clientHeight || H;
+    if (!on || SH <= H + 1 || !track) { bar.classList.remove("can"); geo = null; return; }
+    mount(); bar.classList.add("can");
+    const tH = Math.max(36, Math.round(track * H / SH)), room = Math.max(1, track - tH), max = Math.max(1, SH - H);
+    geo = {tH, room, max}; th.style.height = tH + "px"; th.style.top = Math.round(Math.min(1, scrollY / max) * room) + "px";
+  }
+  const show = () => { bar.classList.add("show"); clearTimeout(hideT); hideT = setTimeout(() => bar.classList.remove("show"), 1000); };
+  let rq = 0; const later = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; measure(); }); };
+  addEventListener("scroll", () => { later(); if (geo) show(); }, {passive: true});
+  addEventListener("resize", later);
+  addEventListener("pointermove", e => { if (geo && e.pointerType === "mouse" && e.clientX >= innerWidth - 24) show(); }, {passive: true});
+  new MutationObserver(later).observe(html, {attributes: true, attributeFilter: ["class"]});
+  const watch = () => { if (!document.body) return setTimeout(watch, 50); mount(); try { new ResizeObserver(later).observe(document.body); } catch (e) {} later(); };
+  watch();
+  bar.addEventListener("pointerdown", e => {
+    if (!geo || e.button !== 0) return; e.preventDefault();
+    const r = bar.getBoundingClientRect(), y = e.clientY - r.top, top = parseFloat(th.style.top) || 0;
+    if (y < top || y > top + geo.tH) { scrollBy({top: (y < top ? -1 : 1) * innerHeight * 0.9, behavior: "smooth"}); return; }
+    drag = {y: e.clientY, s: scrollY}; bar.classList.add("drag"); try { bar.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  bar.addEventListener("pointermove", e => { if (drag && geo) scrollTo(0, drag.s + (e.clientY - drag.y) * geo.max / geo.room); });
+  const end = () => { drag = null; bar.classList.remove("drag"); };
+  bar.addEventListener("pointerup", end); bar.addEventListener("pointercancel", end); bar.addEventListener("lostpointercapture", end);
+})();
