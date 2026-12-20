@@ -5910,7 +5910,19 @@ SCENES.engineering = function (W, H, dk, rnd) {
   var rbY = ph ? win.y1 - 3 : by, rbX0 = ph ? W * 0.14 : W * 0.04, rbX1 = ph ? W * 0.44 : W * 0.29, rbS = (ph ? 30 : 54) * S;
   if (!ANIM) { var rx = (rbX0 + rbX1) / 2; nAcc += rrect(rx - rbS * 0.4, rbY - rbS * 1.0, rbS * 0.8, rbS * 0.6, 4); nSteel += rrect(rx - rbS * 0.32, rbY - rbS * 1.5, rbS * 0.64, rbS * 0.46, 5) + rect(rx - rbS * 0.3, rbY - rbS * 0.42, rbS * 0.2, rbS * 0.42) + rect(rx + rbS * 0.1, rbY - rbS * 0.42, rbS * 0.2, rbS * 0.42); nDet += circ(rx - rbS * 0.12, rbY - rbS * 1.28, 2) + circ(rx + rbS * 0.12, rbY - rbS * 1.28, 2); }
   add(near, 'a', rect(-40, by, W + 80, 16 * s), C.top); add(near, 'b', rect(-40, by + 16 * s, W + 80, H), C.front);
-  nShade += rect(-40, by + 16 * s, W + 80, 5 * s) + ell(ex - 10 * s, by + 2, 130 * s * (ph ? 0.7 : 1), 5 * s) + ell(lx, by + 2, 26 * s, 4 * s) + ell(mugX, by + 2, (cv.x1 - cv.x0) * 0.5, 4 * s); nLight += rect(-40, by, W + 80, 2.5 * s);
+  nShade += rect(-40, by + 16 * s, W + 80, 5 * s); nLight += rect(-40, by, W + 80, 2.5 * s);
+  // the bench things cast soft shadows on the wall behind them, down and to the right like the gears' and the pegboard's (the bench hides
+  // the part below its top); flat discs straddling the bench edge looked like dark smudges half on the wall and half on the bench's front
+  // (every part winds clockwise, so where the parts overlap they merge instead of cutting holes)
+  var ox = 6, oy = 8, es = ph ? 0.7 : Z, wsh = '', cwc = function (x, y, r) { return rrect(x - r, y - r, 2 * r, 2 * r, r); },
+    cwp = function (q) { var A2 = 0; for (var j = 0; j < q.length; j++) { var u = q[j], w2 = q[(j + 1) % q.length]; A2 += u[0] * w2[1] - w2[0] * u[1]; } return poly(A2 < 0 ? q.slice().reverse() : q); };
+  wsh += rrect(lx - 16 * s + ox, by - 14 * s + oy, 32 * s, 14 * s, 3 * s) + bar([lx + ox, by - 12 * s + oy], [e1[0] + ox, e1[1] + oy], 5 * s) + bar([e1[0] + ox, e1[1] + oy], [e2[0] + ox, e2[1] + oy], 5 * s) + cwc(e1[0] + ox, e1[1] + oy, 5 * s) + cwc(e2[0] + ox, e2[1] + oy, 5 * s) + cwc(lx + ox, by - 12 * s + oy, 5 * s);
+  wsh += cwp([[sb[0] + nx * iw + ox, sb[1] + ny * iw + oy], [se[0] + nx * ow + ox, se[1] + ny * ow + oy], [se[0] - nx * ow + ox, se[1] - ny * ow + oy], [sb[0] - nx * iw + ox, sb[1] - ny * iw + oy]]) + cwc(sb[0] + ox, sb[1] + oy, iw + 2 * s);
+  wsh += rect(cv.x0 + 8 * s + 10 + ox, cvy + 10 * s + oy, 5 * s, by - cvy) + rect(cv.x1 - 15 + ox, cvy + 10 * s + oy, 5 * s, by - cvy) + rrect(cv.x0 + 8 * s + ox, cvy + oy, cv.x1 - cv.x0 - 8 * s, 12 * s, 6 * s);
+  wsh += cwp([[cv.x0 - 22 * s + ox, cvy - 30 * s + oy], [cv.x0 + 12 * s + ox, cvy - 30 * s + oy], [cv.x0 + 8 * s + ox, cvy - 14 * s + oy], [cv.x0 + 8 * s + ox, by + oy], [cv.x0 - 18 * s + ox, by + oy], [cv.x0 - 18 * s + ox, cvy - 14 * s + oy]]) + cwp([[cv.x1 - 4 * s + ox, cvy - 4 * s + oy], [cv.x1 + 30 * s + ox, cvy - 4 * s + oy], [cv.x1 + 26 * s + ox, by + oy], [cv.x1 + ox, by + oy]]);
+  wsh += rect(ex - 132 * es + ox, by - 10 * es + oy, 238 * es, 10 * es) + rrect(ex - 128 * es + ox, by - 80 * es + oy, 78 * es, 66 * es, 22 * es) + rect(ex - 116 * es + ox, by - 120 * es + oy, 12 * es, 44 * es) + rrect(ex - 120 * es + ox, by - 126 * es + oy, 20 * es, 8 * es, 2 * es)
+    + rect(ex - 34 * es + ox, by - 46 * es + oy, 22 * es, 36 * es) + rrect(cyl.x0 + ox, fy - 12 * es + oy, cyl.x1 - cyl.x0, 24 * es, 4 * es) + rect(ex - 4 * es + ox, fy + 5 * es + oy, 42 * es, 4 * es)
+    + cwp([[fx - 22 * es + ox, by - 10 * es + oy], [fx - 4 * es + ox, fy + oy], [fx + 4 * es + ox, fy + oy], [fx + 22 * es + ox, by - 10 * es + oy], [fx + 14 * es + ox, by - 10 * es + oy], [fx + ox, fy + 12 * es + oy], [fx - 14 * es + ox, by - 10 * es + oy]]) + cwc(fx + ox, fy + oy, rfw) + circ(fx + ox, fy + oy, rfw - 6 * es) + cwc(fx + ox, fy + oy, 7 * es);
   var dw = ph ? 120 : 200 * Z, dh = ph ? 44 : 54 * Z, dY = by + 30 * s; for (var dx0 = ph ? 28 : 110; dx0 + dw < W - 10; dx0 += dw + (ph ? 24 : 60 * Z)) { nDet += rrect(dx0, dY, dw, dh, 4); nShade += rect(dx0, dY + dh - 6, dw, 6); nBrass += rrect(dx0 + dw / 2 - 14 * s, dY + dh * 0.4, 28 * s, 6 * s, 3 * s); }
   add(near, 'c', nSteel, C.steel); add(near, 'd', nCopper, C.copper); add(near, 'e', nBrass, C.brass); add(near, 'f', nAcc, C.accent); add(near, 'g', nShade + (dk ? '' : opening), C.shade); add(near, 'h', nLight, C.light);
   stk(near, 's', nDet, C.det, 1.4);
@@ -5938,7 +5950,7 @@ SCENES.engineering = function (W, H, dk, rnd) {
     steel += m2_tube(run.pipe, 12); lit += m2_tube([[rx0 - 18, ry0 + rdy * 3.9 - 3], [rx1 + 15, ry0 + rdy * 3.9 - 3]], 2.5);
     yel += 'M' + PT(run.bell[0] - 13, run.bell[1] + 12) + ' Q' + PT(run.bell[0] - 12, run.bell[1] - 10) + ' ' + PT(run.bell[0], run.bell[1] - 12) + ' Q' + PT(run.bell[0] + 12, run.bell[1] - 10) + ' ' + PT(run.bell[0] + 13, run.bell[1] + 12) + ' Z ' + circ(run.bell[0], run.bell[1] + 14, 3.5); det += seg(run.bell[0], run.bell[1] - 12, run.bell[0], run.bell[1] - 26);
     if (!ANIM) red += circ(rx1 - 40, ry0 + 2 - 6, 6); }
-  add(mid, 'a', shadow + tsh, C.shadow); add(mid, 'b', steel + gB.steel + flagC[0], C.steel); add(mid, 'c', red + pins + flagC[1], C.red); add(mid, 'd', yel + gB.brass + flagC[2], C.brass); add(mid, 'e', wood + gB.copper + flagC[3], C.copper); add(mid, 'f', dark + gBolt, C.dark); add(mid, 'g', gH, C.hole); add(mid, 'h', lit + pinH, C.light); stk(mid, 's', det + strings, C.det, 1.2);
+  add(mid, 'a', shadow + tsh, C.shadow); add(mid, 'b', steel + gB.steel + flagC[0], C.steel); add(mid, 'c', red + pins + flagC[1], C.red); add(mid, 'd', yel + gB.brass + flagC[2], C.brass); add(mid, 'e', wood + gB.copper + flagC[3], C.copper); add(mid, 'f', dark + gBolt, C.dark); add(mid, 'g', gH, C.hole); add(mid, 'h', lit + pinH, C.light); add(mid, 'i', wsh, C.shadow); /* the bench things' shadows fall over whatever hangs on the wall behind them */ stk(mid, 's', det + strings, C.det, 1.2);
   var beam = [[gx0, gy1], [gx1, gy1], [gx1 - W * 0.3, by], [gx0 - W * 0.3, by]]; if (ph) beam = [[gx0 + gw * 0.1, gy1], [gx1, gy1], [gx1 - W * 0.4, by], [gx0 - W * 0.1, by]];
   stk(mid, 't', rails, C.rail, 4.6);
   if (ANIM) {
@@ -18999,9 +19011,16 @@ function m2_L_compsci(A, v, dk) {
 ENGINES.compsci = function (A, v, dk) { return m2_calm(m2_both(m2_E_compsci(A, v, dk), m2_L_compsci(A, v, dk))); };
 
 // - Gear Works life
-function m2_tinbot(c, x, y, s, t, dir, hop, happy, col) {
+function m2_tinbot(c, x, y, s, t, dir, hop, happy, col, shc) {
   var st = Math.sin(t * 7), lift = Math.max(0, st) * s * 0.06, lift2 = Math.max(0, -st) * s * 0.06;
-  c.fillStyle = 'rgba(40,20,30,0.2)'; m2_oval(c, x, y + 1, s * 0.5, s * 0.08); y -= hop;
+  // its shadow falls on the wall behind, down and to the right like the gears' (the bench top hides the part below its feet);
+  // one path filled once, so the see-through shadow doesn't darken where the parts overlap
+  c.save(); c.beginPath(); c.rect(x - s * 2, y - s * 3, s * 4, s * 3); c.clip(); c.fillStyle = shc || 'rgba(30,90,80,0.2)'; c.translate(x + 6, y - hop + 8); c.scale(dir, 1); c.beginPath();
+  var sw0 = Math.sin(t * 7) * 0.5, box = function (x0, y0, w0, h0, r0) { if (c.roundRect) c.roundRect(x0, y0, w0, h0, r0); else c.rect(x0, y0, w0, h0); }, arm = function (x0, sgn) { var ex = x0 + sgn * Math.sin(sw0) * s * 0.25, ey = -s * 0.8 + Math.cos(sw0) * s * 0.25, ux = ex - x0, uy = ey + s * 0.8, l = Math.hypot(ux, uy) || 1, nx = -uy / l * s * 0.04, ny = ux / l * s * 0.04, q = [[x0 + nx, -s * 0.8 + ny], [ex + nx, ey + ny], [ex - nx, ey - ny], [x0 - nx, -s * 0.8 - ny]];
+      if ((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]) < 0) q.reverse(); c.moveTo(q[0][0], q[0][1]); for (var j = 1; j < 4; j++) c.lineTo(q[j][0], q[j][1]); c.closePath(); };
+  box(-s * 0.3, -s * 0.42 - lift, s * 0.2, s * 0.42, s * 0.05); box(s * 0.1, -s * 0.42 - lift2, s * 0.2, s * 0.42, s * 0.05); box(-s * 0.4, -s * 1.02, s * 0.8, s * 0.62, s * 0.1); box(-s * 0.34, -s * 1.5, s * 0.68, s * 0.5, s * 0.14); box(-s * 0.02, -s * 1.72, s * 0.04, s * 0.24, 0); arm(s * 0.36, 1); arm(-s * 0.36, -1);
+  c.fill('nonzero'); c.restore();
+  y -= hop;
   c.save(); c.translate(x, y); c.scale(dir, 1);
   c.fillStyle = '#5DB6C6'; m2_rr(c, -s * 0.3, -s * 0.42 - lift, s * 0.2, s * 0.42, s * 0.05); c.fill(); m2_rr(c, s * 0.1, -s * 0.42 - lift2, s * 0.2, s * 0.42, s * 0.05); c.fill();
   c.fillStyle = '#3A2E40'; m2_rr(c, -s * 0.34, -s * 0.06 - lift, s * 0.28, s * 0.08, s * 0.03); c.fill(); m2_rr(c, s * 0.06, -s * 0.06 - lift2, s * 0.28, s * 0.08, s * 0.03); c.fill();
@@ -19062,7 +19081,7 @@ function m2_L_engineering(A, v, dk) {
       items.forEach(function (it) { var xs = mX - 18 * cs2, xe = cv.x1 + 13 * cs2, x, y = cv.y, kk;
         if (it.u < 0.85) x = lerp(xs, cv.x1 + 2 * cs2, it.u / 0.85); else { kk = (it.u - 0.85) / 0.15; x = lerp(cv.x1 + 2 * cs2, xe, kk); y = cv.y + kk * kk * 46 * cs2; }
         if (it.k === 0) { m2_duckToy(cb, x, y, 19 * cs2); } else { var bs = (19 + it.k * 3) * cs2; cb.fillStyle = ['#F6B93C', '#EF8A5A', '#9886E6', '#5DB6C6'][it.k]; cb.fillRect(x - bs / 2, y - bs, bs, bs); cb.fillStyle = 'rgba(255,255,255,0.35)'; cb.fillRect(x - bs / 2, y - bs, bs, bs * 0.22); cb.fillStyle = 'rgba(0,0,0,0.15)'; cb.fillRect(x - 1.5, y - bs, 3, bs); } }); cb.restore();
-      var hop = happy ? Math.abs(Math.sin(M * 6)) * 12 * m2_env(M, 0, 0.3, 4.4, 5.4) : 0; m2_tinbot(cb, bot.x, Lf.rb.y, Lf.rb.s, bot.wait > 0 ? 0 : t, bot.dir, hop, happy, C.robot);
+      var hop = happy ? Math.abs(Math.sin(M * 6)) * 12 * m2_env(M, 0, 0.3, 4.4, 5.4) : 0; m2_tinbot(cb, bot.x, Lf.rb.y, Lf.rb.s, bot.wait > 0 ? 0 : t, bot.dir, hop, happy, C.robot, C.shadow);
     },
     finish: function (t) { mom = t; cuckoo = t; var cc = ['#F2625A', '#F6B93C', '#5DB6C6', '#9886E6', '#7FD8A8', '#FF9AC2']; m2_confBurst(conf, Lf.ck.x, Lf.ck.y + Lf.rfh, 40, cc, t + 0.3, 2.6, 300); m2_confBurst(conf, A.eng.chim[0], A.eng.chim[1], 30, cc, t + 1.0, 1.6, 340); }
   };
