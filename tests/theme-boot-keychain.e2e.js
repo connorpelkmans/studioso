@@ -22,12 +22,14 @@ const TOKEN = "e30." + Buffer.from(JSON.stringify({sub: UID, role: "authenticate
   await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/";
   const browser = await chromium.launch({executablePath});
   // keychain: the saved sign-in (or none), handed over after 1.5 s like the native keychain bridge
-  const open = async ({session, hintPro, fresh = true, ctx}) => {
+  // tok: the signed plan token a Pro account's device keeps from last time (studyboard:enttok, 10-plan.js); the "Pro last time"
+  // hint alone (studyboard:planHint) never makes Pro, it only names the account until the sign-in loads
+  const open = async ({session, hintPro, tok = null, fresh = true, ctx}) => {
     ctx = ctx || await browser.newContext({serviceWorkers: "block"});
     await ctx.routeWebSocket(/supabase\.co/, ws => ws.close());   // route() does not cover WebSockets: keep the fake token off the real Realtime server
     await ctx.route(/supabase\.co/, r => r.abort());
     await PS.route(ctx, () => ({kind: "full", ttl: 86400}));
-    await ctx.addInitScript(([session, hintPro, uid, fresh, tok]) => {
+    await ctx.addInitScript(([session, hintPro, uid, fresh, tok, entTok]) => {
       try {
         window.__SB_TEST = true;
         const sess = session ? JSON.stringify({access_token: tok, refresh_token: "r", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: {id: uid, email: "a@b.c", aud: "authenticated", role: "authenticated"}}) : null;
@@ -38,8 +40,9 @@ const TOKEN = "e30." + Buffer.from(JSON.stringify({sub: UID, role: "authenticate
         localStorage.setItem("studyboard:skin", "ocean"); localStorage.setItem("studyboard:skincss", ":root[data-skin=\"ocean\"]{}");
         localStorage.removeItem("studioso-auth");
         localStorage.setItem("studyboard:planHint", JSON.stringify({uid, pro: hintPro}));
+        if (entTok) localStorage.setItem("studyboard:enttok", JSON.stringify({tok: entTok, at: Date.now()})); else localStorage.removeItem("studyboard:enttok");
       } catch (e) {}
-    }, [session, hintPro, UID, fresh, TOKEN]);
+    }, [session, hintPro, UID, fresh, TOKEN, tok]);
     const page = await ctx.newPage(); const errs = []; page.on("pageerror", e => errs.push(e.message));
     // watch the theme on every frame from the first one
     await page.addInitScript(() => { window.__skins = []; const t = () => { const s = document.documentElement.dataset.skin || "classic"; if (window.__skins[window.__skins.length - 1] !== s) window.__skins.push(s); requestAnimationFrame(t); }; requestAnimationFrame(t); });
@@ -48,9 +51,9 @@ const TOKEN = "e30." + Buffer.from(JSON.stringify({sub: UID, role: "authenticate
     return {ctx, page, errs};
   };
   try {
-    // 1. Pro last time, signed in (the keychain answers after 1.5 s), with Ocean's pack kept on this device for the account (it
-    // comes from the server, THEME-PACKS.md): the first visit keeps it, then the app starts again
-    const a = await open({session: true, hintPro: true});
+    // 1. Pro last time, signed in (the keychain answers after 1.5 s), with the plan's signed token and Ocean's pack kept on this
+    // device for the account (both come from the server, THEME-PACKS.md): the first visit keeps the pack, then the app starts again
+    const a = await open({session: true, hintPro: true, tok: ENT.token(UID, "pro")});
     await a.page.waitForFunction(() => window.SBPACKS && SBPACKS.kept("ocean"), null, {timeout: 20000});
     await a.page.reload(); await a.page.waitForTimeout(3000);
     const seen = await a.page.evaluate(() => window.__skins);
