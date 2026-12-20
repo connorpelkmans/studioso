@@ -3739,12 +3739,13 @@ SCENES.easter = function (W, H, dk, rnd) {
   add(mid, 'g', below(h3, H + 10), dk ? '#232B30' : '#9CC77F');
   add(mid, 'h', below(ridge(W, y3 + (H - y3) * 0.45, [[10, 160, 0.7]], 12), H + 10), dk ? 'rgba(10,20,12,0.35)' : 'rgba(120,175,95,0.45)');
   var cP = dk ? '#D77FA8' : '#F2A2C2', cV = dk ? '#9C82E0' : '#B69BEA', cY = dk ? '#E8CF76' : '#F9DD7C', cM = dk ? '#7FC7B0' : '#9EDCC6';
-  var stems = '', grass = '', bx = W - (ph ? 72 : 120), byy = H - (ph ? 150 : 90), bs0 = ph ? 0.85 : 1.15;
-  spread(0, y3 + 4, W, H - y3, ph ? 32 : 40, 26, rnd, 1).forEach(function (c) { if (c.x > bx - 50 * bs0 && c.y > byy - 110 * bs0 && c.y < byy + 40 * bs0) return; var sc = 0.6 + (c.y - y3) / (H - y3) * 0.9, h = (7 + c.r * 7) * sc; grass += 'M' + PT(c.x - 3 * sc, c.y) + ' q' + n1(1) + ' ' + n1(-h * 0.6) + ' ' + n1(-3 * sc) + ' ' + n1(-h) + 'M' + PT(c.x, c.y) + ' l' + n1(1) + ' ' + n1(-h * 1.2) + 'M' + PT(c.x + 3 * sc, c.y) + ' q' + n1(0) + ' ' + n1(-h * 0.6) + ' ' + n1(3 * sc) + ' ' + n1(-h) + ' '; });
+  var stems = '', grass = '', bx = W - (ph ? 72 : 120), byy = H - (ph ? 150 : 172), bs0 = ph ? 0.85 : 1.15;
+  // (the bunny sits fully on the visible grass on a wide screen too, so its front paws can rest on the ground in front of it)
+  spread(0, y3 + 4, W, H - y3, ph ? 32 : 40, 26, rnd, 1).forEach(function (c) { if (c.x > bx - 50 * bs0 && c.y > byy - 110 * bs0 && c.y < byy + 140 * bs0) return; var sc = 0.6 + (c.y - y3) / (H - y3) * 0.9, h = (7 + c.r * 7) * sc; grass += 'M' + PT(c.x - 3 * sc, c.y) + ' q' + n1(1) + ' ' + n1(-h * 0.6) + ' ' + n1(-3 * sc) + ' ' + n1(-h) + 'M' + PT(c.x, c.y) + ' l' + n1(1) + ' ' + n1(-h * 1.2) + 'M' + PT(c.x + 3 * sc, c.y) + ' q' + n1(0) + ' ' + n1(-h * 0.6) + ' ' + n1(3 * sc) + ' ' + n1(-h) + ' '; });
   var tul = spread(0, y3 + 14, W, H - y3 - 10, ph ? 72 : 92, ph ? 66 : 76, rnd, 0.9).filter(function (c) { return c.q < 0.6; });
   tul = tul.filter(function (c) { if (Math.abs(c.x - bx) <= 80 && Math.abs(c.y - byy) <= 90) return false; var sc = 0.75 + (c.y - y3) / (H - y3) * 0.85, hh = (46 + c.r * 26) * sc, x0 = Math.min(c.x, c.x + (c.k - 0.5) * 5.6) - 10 * sc, x1 = Math.max(c.x, c.x + (c.k - 0.5) * 5.6) + 10 * sc, yt = c.y - hh - 22 * sc;
     function hit(ax, ay, bx2, by2) { return x1 > ax && x0 < bx2 && c.y > ay && yt < by2; }
-    return !(hit(bx - 48 * bs0, byy - 102 * bs0, bx + 48 * bs0, byy + 40 * bs0) || hit(bx - 14 * bs0, byy + 8 * bs0, W + 50, H + 50)); });
+    return !(hit(bx - 48 * bs0, byy - 102 * bs0, bx + 48 * bs0, byy + 140 * bs0) || hit(bx - 14 * bs0, byy + 8 * bs0, W + 50, H + 50)); });
   tul.forEach(function (c) { var sc = 0.75 + (c.y - y3) / (H - y3) * 0.85, hh = (46 + c.r * 26) * sc, lean = (c.k - 0.5) * 14, tx = c.x + lean * 0.4, ty = c.y - hh;
     var stD = 'M' + PT(c.x, c.y) + ' Q' + PT(c.x + lean * 0.1, c.y - hh * 0.5) + ' ' + PT(tx, ty) + ' ', lfD = leafA(c.x, c.y - 1, hh * 0.62, 6.5 * sc, -110 + lean) + (c.r < 0.6 ? leafA(c.x, c.y - 1, hh * 0.5, 6 * sc, -70 + lean) : '');
     if (!ANIM) { stems += stD; add(near, 'a', lfD, dk ? '#3E6A45' : '#6FAE63'); }
@@ -3757,7 +3758,7 @@ SCENES.easter = function (W, H, dk, rnd) {
       [[-110, 0.62, 6.5], [-70, 0.5, 6]].forEach(function (l) { var a = (l[0] + t.lean) * Math.PI / 180; for (j = 1; j <= 5; j++) pts.push([t.x + Math.cos(a) * t.hh * l[1] * j / 5, t.y + Math.sin(a) * t.hh * l[1] * j / 5]); });
       for (j = 0; j < 8; j++) pts.push([t.tx + Math.cos(j * 0.785) * 9 * t.sc, t.ty + 11 * t.sc + Math.sin(j * 0.785) * 10 * t.sc]);
       return pts.some(function (p) { var dx = (p[0] - ex) / (rx + 3), dy = (p[1] - ey) / (ry + 3); return dx * dx + dy * dy < 1; }); }); }
-  spread(0, y3 + 26, W, H - y3 - 30, ph ? 120 : 150, ph ? 110 : 100, rnd, 0.8).forEach(function (c) { if (c.q > 0.62 || (Math.abs(c.x - bx) < 90 && Math.abs(c.y - byy) < 100)) return; var sc = 0.75 + (c.y - y3) / (H - y3) * 0.8, rx = 13 * sc, ry = 17.5 * sc, deg = (c.k - 0.5) * 30, k = Math.floor(c.r * 3.99);
+  spread(0, y3 + 26, W, H - y3 - 30, ph ? 120 : 150, ph ? 110 : 100, rnd, 0.8).forEach(function (c) { if (c.q > 0.62 || (Math.abs(c.x - bx) < 90 && c.y > byy - 100 && c.y < byy + 175 * bs0) || (c.x > bx && c.y > byy - 100)) return; var sc = 0.75 + (c.y - y3) / (H - y3) * 0.8, rx = 13 * sc, ry = 17.5 * sc, deg = (c.k - 0.5) * 30, k = Math.floor(c.r * 3.99);
     if (tulipHits(c.x, c.y - ry, rx, ry)) { var moved = false; [10, -10, 20, -20, 30, -30, 40, -40, 52, -52].some(function (dx) { return [0, 8, -8].some(function (dy) { var nx = c.x + dx, ny = c.y + dy; if (nx < rx + 6 || nx > W - rx - 6 || ny > H - 8 || (Math.abs(nx - bx) < 90 && Math.abs(ny - byy) < 100) || tulipHits(nx, ny - ry, rx, ry)) return false; c.x = nx; c.y = ny; moved = true; return true; }); });
       if (!moved) { if (ANIM) ANIM.skip = (ANIM.skip || 0) + 1; return; } }
     if (ANIM) ANIM.kept = (ANIM.kept || 0) + 1;
@@ -3772,16 +3773,19 @@ SCENES.easter = function (W, H, dk, rnd) {
   add(near, 'e', '', cM); add(near, 'g', bands + dots, dk ? 'rgba(255,250,240,0.8)' : '#FFFFFF');
   add(mid, 'i', eggSh, dk ? 'rgba(0,6,2,0.35)' : 'rgba(40,90,30,0.22)');
   var bs = ph ? 0.85 : 1.15, hx = bx, hyy = byy, bd = dk ? '#CFC4DE' : '#F3EEF0', inner = dk ? '#E3A7C4' : '#F5B8CE';
-  var bunBody = ell(hx + 60 * bs, hyy + 70 * bs, 70 * bs, 60 * bs) + leaf(hx - 14 * bs, hyy - 26 * bs, 70 * bs, 15 * bs, -100) + leaf(hx + 12 * bs, hyy - 28 * bs, 66 * bs, 14 * bs, -72);
-  var bunHead = ell(hx, hyy, 36 * bs, 31 * bs) + ell(hx - 18 * bs, hyy + 12 * bs, 18 * bs, 14 * bs) + ell(hx + 16 * bs, hyy + 13 * bs, 18 * bs, 14 * bs) + ell(hx + 4 * bs, hyy + 46 * bs, 10 * bs, 7 * bs) + ell(hx + 26 * bs, hyy + 48 * bs, 10 * bs, 7 * bs);
-  var bunSh = ell(hx + 22 * bs, hyy + 31 * bs, 32 * bs, 12 * bs) + ell(hx + 15 * bs, hyy + 53 * bs, 22 * bs, 3.5 * bs), bunShC = dk ? 'rgba(40,28,80,0.16)' : 'rgba(110,90,130,0.11)';
+  // a sitting bunny: the round haunch behind, a chest under the head, and the two front paws side by side at the foot of
+  // the chest, resting on the grass (the body's bottom, hyy + 130) with a soft shadow under the whole bunny
+  var bunBody = ell(hx + 60 * bs, hyy + 70 * bs, 70 * bs, 60 * bs) + ell(hx + 14 * bs, hyy + 82 * bs, 32 * bs, 46 * bs) + leaf(hx - 14 * bs, hyy - 26 * bs, 70 * bs, 15 * bs, -100) + leaf(hx + 12 * bs, hyy - 28 * bs, 66 * bs, 14 * bs, -72);
+  var bunHead = ell(hx, hyy, 36 * bs, 31 * bs) + ell(hx - 18 * bs, hyy + 12 * bs, 18 * bs, 14 * bs) + ell(hx + 16 * bs, hyy + 13 * bs, 18 * bs, 14 * bs) + ell(hx + 4 * bs, hyy + 124 * bs, 11 * bs, 7 * bs) + ell(hx + 28 * bs, hyy + 124.5 * bs, 11 * bs, 7 * bs);
+  var bunSh = ell(hx + 22 * bs, hyy + 31 * bs, 32 * bs, 12 * bs) + ell(hx + 16 * bs, hyy + 117 * bs, 25 * bs, 5 * bs), bunShC = dk ? 'rgba(40,28,80,0.16)' : 'rgba(110,90,130,0.11)';
+  add(mid, 'i', ell(hx + 48 * bs, hyy + 131 * bs, 76 * bs, 6.5 * bs), dk ? 'rgba(0,6,2,0.35)' : 'rgba(40,90,30,0.22)');
   var bunIn = leaf(hx - 14 * bs, hyy - 32 * bs, 56 * bs, 7 * bs, -100) + leaf(hx + 12 * bs, hyy - 34 * bs, 52 * bs, 6.5 * bs, -72) + ell(hx, hyy + 7 * bs, 4.5 * bs, 3.4 * bs) + ell(hx - 22 * bs, hyy + 8 * bs, 6 * bs, 3.5 * bs) + ell(hx + 22 * bs, hyy + 8 * bs, 6 * bs, 3.5 * bs);
   var ink = dk ? '#241C36' : '#3A2F48', bodyL = '';
   var bunInk = circ(hx - 12 * bs, hyy - 3 * bs, 1.4 * bs) + circ(hx + 12 * bs, hyy - 3 * bs, 1.4 * bs) + 'M' + PT(hx, hyy + 10 * bs) + ' l0 ' + n1(4 * bs) + ' m0 0 q' + n1(-4 * bs) + ' ' + n1(4 * bs) + ' ' + n1(-7 * bs) + ' 0 m' + n1(7 * bs) + ' 0 q' + n1(4 * bs) + ' ' + n1(4 * bs) + ' ' + n1(7 * bs) + ' 0 '
-    + 'M' + PT(hx + 1 * bs, hyy + 49 * bs) + ' l0 ' + n1(-3 * bs) + ' M' + PT(hx + 6 * bs, hyy + 49 * bs) + ' l0 ' + n1(-3 * bs) + ' M' + PT(hx + 23 * bs, hyy + 51 * bs) + ' l0 ' + n1(-3 * bs) + ' M' + PT(hx + 28 * bs, hyy + 51 * bs) + ' l0 ' + n1(-3 * bs) + ' '
+    + 'M' + PT(hx + 1 * bs, hyy + 130 * bs) + ' l0 ' + n1(-3.4 * bs) + ' M' + PT(hx + 6.5 * bs, hyy + 130 * bs) + ' l0 ' + n1(-3.4 * bs) + ' M' + PT(hx + 25 * bs, hyy + 130.5 * bs) + ' l0 ' + n1(-3.4 * bs) + ' M' + PT(hx + 30.5 * bs, hyy + 130.5 * bs) + ' l0 ' + n1(-3.4 * bs) + ' '
     + 'M' + PT(hx - 22 * bs, hyy + 4 * bs) + ' l' + n1(-16 * bs) + ' ' + n1(-3 * bs) + ' M' + PT(hx - 22 * bs, hyy + 9 * bs) + ' l' + n1(-15 * bs) + ' ' + n1(3 * bs) + ' M' + PT(hx + 22 * bs, hyy + 4 * bs) + ' l' + n1(16 * bs) + ' ' + n1(-3 * bs) + ' M' + PT(hx + 22 * bs, hyy + 9 * bs) + ' l' + n1(15 * bs) + ' ' + n1(3 * bs) + ' ';
   if (ANIM) ANIM.bun = {body: bunBody, head: bunHead, sh: bunSh, shC: bunShC, inner: bunIn, ink: bunInk, bd: bd, innerCol: inner}; else { 'BCD'.split('').forEach(function (k) { if (!near[k]) near[k] = E(); }); add(near, 'f', bunBody, bd); add(near, 'h', '', inner); add(near, 'B', bunSh, bunShC); add(near, 'C', bunHead, bd); add(near, 'D', bunIn, inner); bodyL += bunInk; }
-  grass += 'M' + PT(hx - 40 * bs, hyy + 44 * bs) + ' q2 -14 -6 -24 M' + PT(hx - 30 * bs, hyy + 46 * bs) + ' l1 -26 M' + PT(hx - 18 * bs, hyy + 48 * bs) + ' q0 -12 5 -20 M' + PT(hx + 20 * bs, hyy + 50 * bs) + ' q-2 -14 4 -22 ';
+  grass += 'M' + PT(hx - 40 * bs, hyy + 128 * bs) + ' q2 -14 -6 -24 M' + PT(hx - 30 * bs, hyy + 131 * bs) + ' l1 -22 M' + PT(hx - 18 * bs, hyy + 133 * bs) + ' q0 -10 5 -16 ';
   if (dk) add(far, 'e', circ(hx, hyy, 70), 'rgba(200,185,240,0.2)');
   var wUp = '', wLo = '';
   var cand = tul.filter(function (c) { return c.tx > (ph ? 30 : 540) && c.tx < W - 30 && c.ty < H - 90 && (!ph || c.ty > 380); });
