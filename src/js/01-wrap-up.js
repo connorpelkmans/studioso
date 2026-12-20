@@ -135,7 +135,7 @@ const SBDAYWRAP = (() => {
       if (wrapOn()) remember(F, r.sd.date);
       if (r.st === "done") return `<p class="wu-row wu-done" role="status">${TICK}<span>Wrapped up. See you tomorrow.</span></p>`;
       if (r.st !== "open") return "";
-      return `<button type="button" class="wu-row wu-open" data-act="wrap-open">${MOON}<span class="wu-t">Wrap up today</span>${CHEV}</button>`;
+      return `<button type="button" class="wu-row wu-open" data-act="wrap-open">${MOON}<span class="wu-t">Wrap Up Today</span>${CHEV}</button>`;
     } catch (e) { console.warn("wrap up", e); return ""; }
   }
 
@@ -187,19 +187,19 @@ const SBDAYWRAP = (() => {
   function body(){
     const done = doneToday(W.date), mins = minutesToday(W.date);
     let h = `<p class="wu-date">${esc(longDay(W.date))}</p>`;
-    h += `<section class="wu-sec"><h3>What got done</h3>`;
+    h += `<section class="wu-sec"><h3>What Got Done</h3>`;
     if (done.length || mins) {
       h += `<p class="wu-big">${done.length ? `<b>${done.length}</b> task${done.length === 1 ? "" : "s"} finished` : "No tasks finished"}${mins ? `<span class="wu-plus"> · <b>${esc(fmtMins(mins))}</b> of focus</span>` : ""}</p>`;
       if (done.length) h += `<ul class="wu-list wu-donelist">${done.slice(0, 5).map(t => `<li>${dot(t.courseId)}<span class="wu-li"><span>${esc(t.title)}</span><span class="mini">${esc(courseTxt(t.courseId))}</span></span></li>`).join("")}${done.length > 5 ? `<li class="mini">and ${done.length - 5} more</li>` : ""}</ul>`;
     } else h += `<p>A quiet day. That happens, and tomorrow is a fresh start.</p>`;
-    if (W.blocks.length) h += `</section><section class="wu-sec wu-planned"><h3>Planned today</h3><p class="mini wu-lead">Did you get to these? Did Some adds the planned time as time worked. Leave one blank if you'd rather not say.</p><ul class="wu-list">${W.blocks.map(blockHtml).join("")}</ul>`;
-    h += `</section><section class="wu-sec"><h3>Still open from today</h3>`;
+    if (W.blocks.length) h += `</section><section class="wu-sec wu-planned"><h3>Planned Today</h3><p class="mini wu-lead">Did you get to these? Did Some adds the planned time as time worked. Leave one blank if you'd rather not say.</p><ul class="wu-list">${W.blocks.map(blockHtml).join("")}</ul>`;
+    h += `</section><section class="wu-sec"><h3>Still Open From Today</h3>`;
     if (W.items.length) h += `<p class="mini wu-lead">Choose for each one, or leave it and Studyboard plans it as usual. Let It Go only clears today's plan time.</p><ul class="wu-list wu-open">${W.items.map(itemHtml).join("")}</ul>`;
     else h += `<p>Everything planned for today is done. Nice work.</p>`;
-    h += `</section><section class="wu-sec"><h3 id="wuFirstH">First thing tomorrow</h3>`;
+    h += `</section><section class="wu-sec"><h3 id="wuFirstH">First Thing Tomorrow</h3>`;
     if (W.first.length) h += `<p class="mini wu-lead">It will be your Do This Next tomorrow.</p><div class="wu-first" role="radiogroup" aria-labelledby="wuFirstH">${[{host: "", title: "Let Studyboard choose"}].concat(W.first).map(o => `<label class="wu-radio"><input type="radio" name="wuFirst" value="${esc(o.host)}"${W.pick === o.host ? " checked" : ""}>${o.host ? dot(o.courseId) : ""}<span>${esc(o.title)}${o.host && courseTxt(o.courseId) ? `<span class="mini"> · ${esc(courseTxt(o.courseId))}</span>` : ""}</span></label>`).join("")}</div>`;
     else h += `<p>Nothing is waiting for tomorrow yet.</p>`;
-    h += `</section><section class="wu-sec"><h3><label for="wuNote">On my mind</label></h3><input id="wuNote" class="wu-note" type="text" maxlength="200" autocomplete="off" placeholder="Anything to remember? It's kept as a note." value="${esc(W.note || "")}" data-noenter></section>`;
+    h += `</section><section class="wu-sec"><h3><label for="wuNote">On My Mind</label></h3><input id="wuNote" class="wu-note" type="text" maxlength="200" autocomplete="off" placeholder="Anything to remember? It's kept as a note." value="${esc(W.note || "")}" data-noenter></section>`;
     return h;
   }
   function open(){

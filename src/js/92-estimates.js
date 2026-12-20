@@ -33,7 +33,7 @@ var SBEST = (() => {
   }
   function body(){
     const L = list(S.all), n = Object.keys(S.pick).filter(id => L.some(t => t.id === id)).length, more = list(true).length - list(false).length;
-    return `<p style="margin:0">How long will each take? Tap a time or the suggestion. Today's Plan uses these to spread your work before each due date.</p>
+    return `<p style="margin:0">How long will each take? ${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} a time or the suggestion. Today's Plan uses these to spread your work before each due date.</p>
       <div class="est-bar">
         <div class="segb" role="group" aria-label="Which tasks"><button type="button" data-act="est-scope" data-id="soon" aria-pressed="${!S.all}">Due in 2 Weeks</button><button type="button" data-act="est-scope" data-id="all" aria-pressed="${S.all}">All Without a Time${more > 0 ? ` (${more} more)` : ""}</button></div>
         <span class="spacer"></span>

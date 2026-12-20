@@ -484,8 +484,10 @@ css.textContent = `
 .lk-groups{display:flex;flex-direction:column;gap:14px}
 .lk-gh{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:700 .98rem/1.3 var(--display)}
 .lk-gh .mini{margin-left:auto}
-.lk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-#dlg .lk-list > li{display:block;border:1px solid var(--line);border-left:4px solid var(--line);padding:10px 12px}
+/* ol: Last Look's list is an <ol>; the task sheet's Linked row (99-linked.js) is a <ul> with the same class, which these rules
+   used to stack into a column and box in */
+ol.lk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+#dlg ol.lk-list > li{display:block;border:1px solid var(--line);border-left:4px solid var(--line);padding:10px 12px}
 .lk-it{border-radius:12px;background:var(--surface);overflow-wrap:anywhere}
 .lk-grp.l-weak .lk-it{border-left-color:var(--warn)!important}
 .lk-grp.l-ok .lk-it{border-left-color:color-mix(in srgb,var(--accent) 55%,var(--line))!important}
