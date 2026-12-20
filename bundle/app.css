@@ -15617,3 +15617,8 @@ dialog .sheet-body > .menu-list:not(.fm-list) > .cap-row{min-height:44px;padding
 /* Widgets and Desktop: the line "Here's what works on this device." kept its own bottom margin on top of the sheet's grid gap,
    so a 30px hole cut it off from the list it introduces */
 .sheet-body > p.status-msg:has(+ .sbw-set){margin-bottom:0}
+/* Third UI polish pass (December 2026). Loaded last so these win cascade ties. */
+/* Third UI polish pass (December 2026). Loaded last so these win cascade ties. */
+/* Third UI polish pass (December 2026). Loaded last so these win cascade ties. */
+/* Third UI polish pass (December 2026). Loaded last so these win cascade ties. */
+/* Third UI polish pass (December 2026). Loaded last so these win cascade ties. */

@@ -80,7 +80,12 @@
   "105-polish-courses.css",
   "105-polish-review.css",
   "105-polish-social.css",
-  "105-polish-settings.css"
+  "105-polish-settings.css",
+  "106-polish-planning.css",
+  "106-polish-courses.css",
+  "106-polish-review.css",
+  "106-polish-social.css",
+  "106-polish-settings.css"
  ],
  "js": [
   "00-core.js",
