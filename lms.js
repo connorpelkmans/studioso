@@ -1266,7 +1266,7 @@ function connect(id, host, parent) {
       try { here = new URL(w.webContents.getURL()).origin; } catch (e) { return; }
       if (here !== origin) return;
       const me = await w.webContents.executeJavaScript(WHO[id], true).catch(() => null);
-      if (me) finish({ ok: true, origin, name: me.name || "" });
+      if (me) finish({ ok: true, origin, name: typeof me.name === "string" ? me.name.slice(0, 200) : "" });
     };
     timer = setInterval(check, 2500);
     w.webContents.on("did-finish-load", check);

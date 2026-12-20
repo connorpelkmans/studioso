@@ -2483,7 +2483,7 @@ function cleanFile(r) {
     if (!got && !url) return "";
     return c2Box("notes", "Syllabus", "", `<div class="bs-course">
       ${got ? `<details class="lms-syl"><summary>Read the Syllabus</summary><div class="lms-syl-t">${esc(got.text.slice(0, 24000)).replace(/\n/g, "<br>")}</div></details>` : `<p class="mini" style="margin:0">Sync with ${esc(P.name)} on this device to read it here.</p>`}
-      <div class="bs-btns" style="margin-top:6px">${got ? `<button class="btn small" data-act="${A}-syl" data-id="${esc(course.id)}" data-k="${esc(k)}">Find Dates and Weights</button>` : ""}${url && safeUrl(url) ? `<a class="btn small" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open in ${esc(P.name)}</a>` : ""}</div></div>`);
+      <div class="bs-btns" style="margin-top:6px">${got ? `<button class="btn small" data-act="${A}-syl" data-id="${esc(course.id)}" data-k="${esc(k)}">Find Dates and Weights</button>` : ""}${url && safeUrl(url) ? `<a class="btn small" href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer">Open in ${esc(P.name)}</a>` : ""}</div></div>`);
   }
 
   /* Buttons */
