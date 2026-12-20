@@ -155,7 +155,8 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       await openTopic(page, "t1");
       ok(/Checking uses AI/.test(await dlgText(page)), "without AI it says checking needs AI");
       await say(page, EXPLAIN); await page.click('[data-tb="check"]'); await page.waitForTimeout(400);
-      ok(await page.locator('#dlg [data-key="gemini"]').count() === 1 && tbCalls(ctx).length === 0, "Check opens AI setup and calls nothing");
+      // (AI setup with no AI on is the Turn On AI sheet, its keys behind Advanced)
+      ok(await page.locator("dialog[open] .ai-on-sheet").count() === 1 && tbCalls(ctx).length === 0, "Check opens AI setup (Turn On AI) and calls nothing");
       await F.act(page, "close"); await page.waitForTimeout(200);
       await openTopic(page, "t1");
       ok((await said(page)) === EXPLAIN, "the explanation is still there afterwards");
