@@ -3002,11 +3002,11 @@ function aiTurnOnSheet(fromFeature, opts){
     : plan && plan.openSheetPick ? `<button type="button" class="btn${cls}" data-act="ai-level-pro">Get Studyboard AI Pro</button>`
     : `<button type="button" class="btn${cls}" data-act="plan-open" data-reason="Studyboard AI Pro: AI on any device, with nothing to set up">Get Studyboard AI Pro</button>`;
   const ways = [];
-  if (webFree) ways.push({id: "free", t: "Free AI on this computer", s: `It runs right here, so it's private: nothing you give it leaves this computer. A one-time download of about ${D.web ? D.web.gb : 3} GB (Wi-Fi is best), then it works offline too.`,
+  if (webFree) ways.push({id: "free", t: "Free AI on This Computer", s: `It runs right here, so it's private: nothing you give it leaves this computer. A one-time download of about ${D.web ? D.web.gb : 3} GB (Wi-Fi is best), then it works offline too.`,
     b: c => `<button type="button" class="btn${c}" data-act="web-ai-get">Download Free AI</button><span class="mini" id="webAiMsg" aria-live="polite"></span>`});
-  if (apple && typeof devAppleWhy === "function" && devAppleWhy()) ways.push({id: "free", t: "Free AI on this phone", s: devAppleWhy(), b: () => ""});
-  if (plan && !pending) ways.push({id: "pro", t: "Studyboard AI Pro, any device", s: "Comes with Pro. It works on phones, tablets and laptops with nothing to set up or download, and it's stronger with long files, photos and PDFs.", b: proBtn});
-  if (!signedIn || aiAdult()) ways.push({id: "key", t: signedIn ? "Your own free key from Google" : "Sign in for a free key",
+  if (apple && typeof devAppleWhy === "function" && devAppleWhy()) ways.push({id: "free", t: "Free AI on This Phone", s: devAppleWhy(), b: () => ""});
+  if (plan && !pending) ways.push({id: "pro", t: "Studyboard AI Pro, Any Device", s: "Comes with Pro. It works on phones, tablets and laptops with nothing to set up or download, and it's stronger with long files, photos and PDFs.", b: proBtn});
+  if (!signedIn || aiAdult()) ways.push({id: "key", t: signedIn ? "Your Own Free Key from Google" : "Sign In for a Free Key",
     s: signedIn ? "Paste a free Gemini key from Google AI Studio. It's for students 18 and older, and what you send goes to Google." : "Free keys are for students 18 and older, and your free Studyboard account is how Studyboard checks.",
     b: c => signedIn ? `<button type="button" class="btn${c}" data-ai-adv="1">Add a Key</button>` : `<button type="button" class="btn${c}" data-act="${SB_HOSTED ? "sb-signin" : "sb-connect"}">${SB_HOSTED ? "Sign In" : "Set Up Sync"}</button>`});
   // why the free AI isn't the first choice here, said plainly

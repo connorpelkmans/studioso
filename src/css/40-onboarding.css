@@ -117,6 +117,8 @@ dialog:has(.sheet.ob){width:min(640px,calc(100% - 24px))}
 .ob-week li{display:flex;gap:8px;align-items:baseline;border-left:3px solid var(--c);padding-left:9px;font-size:.92rem}
 .ob-week li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ob-week li em{font-style:normal;color:var(--muted);font-size:.84rem;flex:none}
+/* each title's course code, so three rows of "Final Exam" can be told apart (as in the Calendar's list) */
+.ob-week .ob-code{font:700 .72rem var(--display);color:var(--muted);letter-spacing:.02em;margin-inline-start:4px}
 .ob-tourlink{font-weight:700;min-height:44px;padding:0 10px}
 .ob-crow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .ob-crow .btn{margin-left:auto;min-height:44px}
@@ -180,6 +182,8 @@ a.ob-big{text-decoration:none!important;display:inline-flex;align-items:center;j
 .ob-gift-ic{font-size:2rem;line-height:1}
 .ob-hero.pro .ob-gift-ic{font-size:2.2rem}
 .ob-pro li > span:last-child .mini{color:var(--muted)}
+/* a two-line item keeps its check beside its first line, not halfway between the lines */
+.ob-sum.ob-pro li{align-items:flex-start}.ob-sum.ob-pro li .ob-ck{margin-top:-1px}
 .ob-h .ob-pro-tag{display:inline-block;vertical-align:middle;position:relative;top:0;margin-left:.3em;font-size:.45em;padding:.27em .7em}
 .ob-next{display:grid;gap:6px;padding:14px 16px;border-radius:16px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
 .ob-next b{font-family:var(--display)}

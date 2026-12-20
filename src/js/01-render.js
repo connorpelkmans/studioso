@@ -1309,7 +1309,14 @@ async function restoreSheet(){
   try { list = await listBackups(); } catch(e) {}
   if (!dlg.open) return;
   const body = dlg.querySelector(".sheet-body");
-  if (!list.length) { body.innerHTML = `<p class="status-msg">No backups yet. One is saved on this device each day you use Studyboard, or choose Save a Copy on This Device in Settings.</p>`; return; }
+  // (with nothing to restore yet, the sheet offers to save a copy right here instead of sending you back to Settings for it)
+  if (!list.length) {
+    body.innerHTML = `<p class="status-msg">No backups yet. One is saved on this device each day you use Studyboard, or you can save one now.</p>`;
+    body.insertAdjacentHTML("afterend", `<div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-rs-save>Save a Copy Now</button></div>`);
+    const b = dlg.querySelector("[data-rs-save]");
+    b.addEventListener("click", () => { b.disabled = true; makeBackup().then(() => { toast("Copy saved on this device"); if (dlg.open && dlg.contains(b)) restoreSheet(); }).catch(() => { toast("Couldn't make a backup right now"); b.disabled = false; }); });
+    return;
+  }
   body.innerHTML = `<p class="status-msg" style="margin:0">Restoring replaces everything with the backup. You can undo right after.</p><div class="backup-list">${list.map((b, i) => `<button data-i="${i}"><span>${esc(new Date(b.at).toLocaleString(undefined, {weekday:"short", month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}))}</span><small>${b.where === "cloud" ? "Online · " : b.where === "device" ? "This device · " : b.where === "drive" ? esc(b.label || "Cloud") + " · " : ""}${(b.courses || []).length} course${(b.courses || []).length === 1 ? "" : "s"}, ${(b.tasks || []).length} task${(b.tasks || []).length === 1 ? "" : "s"}</small></button>`).join("")}</div>`;
   body.querySelectorAll("[data-i]").forEach(btn => btn.addEventListener("click", () => {
     const b = list[Number(btn.dataset.i)];

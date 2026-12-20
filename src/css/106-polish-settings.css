@@ -1,1 +1,34 @@
 /* Third UI polish pass (December 2026). Loaded last so these win cascade ties. */
+
+/* A PRO (or "1 free") tag after a settings row's title is kept with the title's last word (97-ui.js wraps them), so a
+   narrow phone row breaks "Missed / Sessions PRO" rather than leaving the tag alone on its own line */
+.us-ttl .us-nw{white-space:nowrap}
+.us-ttl .us-nw > :is(.pro-badge,.free-badge){margin-inline-start:8px;vertical-align:2px}
+/* A title that wraps carries on under its first word, not under the emoji (a hanging indent the emoji's width) */
+.us-ttl{padding-inline-start:1.6em;text-indent:-1.6em}
+.us-ttl > *{text-indent:0}
+
+/* Import from Another App: the OneNote icon sits in its title's line, so every app's name and steps start at the same edge */
+.ia-apps .ia-ms{display:inline-block;vertical-align:-3px;margin-inline-end:7px}
+
+/* A section with no group headings (Autopilot) had its card 8px under the section's description, much tighter than the
+   heading-to-card gap every other section has: it gets the same room a group heading would leave */
+@media (min-width:720px){.us-pane > .us-title + .menu-list.us-group{margin-top:20px}}
+
+/* Side menu, roomy sizes: the sync status ("On this device") sat 4px under Search's label and read as part of Search. It now
+   leads the tools under the divider, dot and words on one line, as it already does in the tighter sizes (97-ui-nav.css) */
+@media (min-width:980px){
+  nav.tabs:is([data-fit="0"],:not([data-fit]),[data-fit="1"]) .nav-sync{order:-1;display:flex;align-items:center;justify-content:center;gap:5px;height:auto;padding:0 2px 6px!important;font-size:.64rem;line-height:1.2!important}
+  nav.tabs:is([data-fit="0"],:not([data-fit]),[data-fit="1"]) .nav-sync::before{margin:0;flex:none;width:7px;height:7px}
+}
+
+/* Set Up Your Semester on a computer: each step sized the sheet to itself, so between steps the sheet grew and shrank by up to
+   300px and, centred on the screen, its title, step bar and Next button jumped up and down. It keeps one height now (the
+   longest steps still scroll inside it) */
+@media (min-width:720px){dialog .sheet.sem-sheet{height:min(760px,calc(100vh - 64px));height:min(760px,calc(100dvh - 64px))}
+  dialog .sheet.sem-sheet .sem-body{flex:1 1 auto;align-content:start}}
+
+/* Welcome Setup on a computer, the same: the sheet was 611px on most steps but 828, 660, 765 or 734px on others, so every few
+   steps the centred sheet jumped and Back and Next moved under the pointer. One height for every step; a long step scrolls */
+@media (min-width:601px){dialog .sheet.ob{height:min(700px,calc(100vh - 64px));height:min(700px,calc(100dvh - 64px))}
+  dialog .sheet.ob .ob-body{flex:1 1 auto}}
