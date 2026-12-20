@@ -2,124 +2,123 @@
 (() => {
   const {INK, O, OW, LG, RG} = COMP_KIT;
   const O2 = OW(2.2);
-  const f1 = v => Math.round(v * 10) / 10;
-  // a six-armed snowflake centred on (x, y), arms r long, each with two pairs of little branches
-  const flakeD = (x, y, r) => Array.from({length: 6}, (_, i) => { const a = i * Math.PI / 3 - Math.PI / 2, c = Math.cos(a), s = Math.sin(a), P = (k, da, l) => { const bx = x + c * r * k, by = y + s * r * k; return `M${f1(bx)} ${f1(by)}L${f1(bx + Math.cos(a + da) * l)} ${f1(by + Math.sin(a + da) * l)}`; };
-    return `M${f1(x + c * r * 0.3)} ${f1(y + s * r * 0.3)}L${f1(x + c * r)} ${f1(y + s * r)}` + P(0.55, 0.75, r * 0.28) + P(0.55, -0.75, r * 0.28) + P(0.78, 0.75, r * 0.18) + P(0.78, -0.75, r * 0.18); }).join("");
-  // one round log lying across, from x0 to x1, its cut ends showing
-  const log = (x0, x1, y, h) => `<rect x="${x0}" y="${f1(y - h / 2)}" width="${x1 - x0}" height="${h}" rx="${h / 2}" fill="#9A5E3A" ${OW(1.6)}/><path d="M${x0 + 3} ${f1(y - h * 0.18)}H${x1 - 3}" stroke="#C8895A" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>`;
-  const logEnd = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#E0B07A" ${OW(1.4)}/><circle cx="${x}" cy="${y}" r="${f1(r * 0.45)}" fill="none" stroke="#A8703E" stroke-width="1"/>`;
+  // a row of soft snow scallops sitting on an edge from x0 to x1 at y, each bump w wide
+  const scallops = (x0, x1, y, w, h) => { let d = `M${x0} ${y}`; for (let x = x0; x < x1 - 0.1; x += w) d += `Q${x + w / 2} ${y - h} ${Math.min(x + w, x1)} ${y}`; return d; };
 
   COMP_DATA.push({
     theme: "snowriver",
     companions: [
       {
-        id: "snowriver-pip", name: "Pip", kind: "River Otter Pup", pose: "sit", wearColor: "#3C6E5C",
-        bio: "A river otter pup who slides through the to-do list belly first.",
-        idle: ["headTilt", "earTwitch", "tailSwish"], cheer: "hop",
+        id: "snowriver-rill", name: "Rill", kind: "Mallard Drake", pose: "stand", wearColor: "#C8463A",
+        bio: "A lone mallard who paddles the quiet river and keeps you company.",
+        idle: ["waddle", "headTilt", "tailSwish"], cheer: "wingFlutter",
         neck: [60, 72],
         parts: {
-          tail: {svg: `${LG("snowriver-pip-t", [[0, "#7A5640"], [1, "#4E3426"]], 0, 0, 1, 0)}<path d="M80 98C90 100 100 96 106 86C108 83 105 81 103 83C97 90 89 92 80 90Z" fill="url(#snowriver-pip-t)" ${O}/>`, pivot: [82, 94]},
-          feet: `<ellipse cx="48" cy="108" rx="8.4" ry="4" fill="#5A3E2E" ${O}/><ellipse cx="72" cy="108" rx="8.4" ry="4" fill="#5A3E2E" ${O}/><path d="M44.4 106.6v-2M48 107v-2.2M51.6 106.6v-2M68.4 106.6v-2M72 107v-2.2M75.6 106.6v-2" stroke="#9A7A62" stroke-width="1.1" stroke-linecap="round"/>`,
-          body: `${RG("snowriver-pip-b", [[0, "#9A6E50"], [0.65, "#7A5440"], [1, "#5E3E2E"]], 0.45, 0.35, 0.8)}
-            <path d="M60 68C76 68 84 82 84 94C84 104 76 110.5 60 110.5C44 110.5 36 104 36 94C36 82 44 68 60 68Z" fill="url(#snowriver-pip-b)" ${O}/>
-            <path d="M60 76C69 76 74 86 74 95C74 103 68 108 60 108C52 108 46 103 46 95C46 86 51 76 60 76Z" fill="#E4D0B2"/>
-            <path d="M44 80Q47 74 53 72" fill="none" stroke="#B88A6A" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>`,
-          armL: {svg: `<path d="M48 82Q41 88 44 96Q48 99 52 96Q52 90 54 85Z" fill="#7A5440" ${O}/>`, pivot: [50, 84]},
-          armR: {svg: `<path d="M72 82Q79 88 76 96Q72 99 68 96Q68 90 66 85Z" fill="#7A5440" ${O}/>`, pivot: [70, 84]},
-          earL: {svg: `<circle cx="39" cy="36" r="5.4" fill="#7A5440" ${O}/><circle cx="39.4" cy="36.6" r="2.4" fill="#4A3024"/>`, pivot: [43, 39]},
-          earR: {svg: `<circle cx="81" cy="36" r="5.4" fill="#7A5440" ${O}/><circle cx="80.6" cy="36.6" r="2.4" fill="#4A3024"/>`, pivot: [77, 39]},
-          head: `${RG("snowriver-pip-h", [[0, "#A27658"], [0.65, "#82593F"], [1, "#664430"]], 0.42, 0.3, 0.8)}
-            <path d="M60 30C77 30 86 40 86 52C86 64 75 73 60 73C45 73 34 64 34 52C34 40 43 30 60 30Z" fill="url(#snowriver-pip-h)" ${O}/>
-            <path d="M44 40Q50 34 58 33" fill="none" stroke="#C49A78" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>
-            <path d="M60 52C70 52 76 57 76 63C76 69 69 72 60 72C51 72 44 69 44 63C44 57 50 52 60 52Z" fill="#E8D6BA" ${OW(2)}/>
-            <path d="M46 60H37M46 63.6L38 65.6M74 60H83M74 63.6L82 65.6" stroke="#5A3E2E" stroke-width="1.1" stroke-linecap="round" opacity=".7"/>`,
-          face: `<path d="M55.4 56Q60 53.4 64.6 56Q63.6 59.6 60 60Q56.4 59.6 55.4 56Z" fill="#2E1E16" ${OW(1)}/><ellipse cx="58.4" cy="56" rx="1.2" ry=".6" fill="#fff" opacity=".6"/>`
+          tail: {svg: `<path d="M82 80Q93 77 99 70Q98 83 87 91Z" fill="#EEF0F2" ${O}/><path d="M89 78.4Q93.6 68 88 65.6Q84 65 85.4 69.4" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`, pivot: [85, 86]},
+          feet: `<path d="M48 100L40 109.4Q39.6 111.6 42 111.2L45 110L48 112L51 110L54 111.2Q56.4 111.6 56 109.4Z" fill="#F29A3A" ${OW(2)}/><path d="M72 100L64 109.4Q63.6 111.6 66 111.2L69 110L72 112L75 110L78 111.2Q80.4 111.6 80 109.4Z" fill="#F29A3A" ${OW(2)}/>`,
+          body: `${RG("snowriver-rill-b", [[0, "#F2F3F4"], [0.6, "#CFD4D8"], [1, "#A4ACB3"]], 0.45, 0.35, 0.75)}${LG("snowriver-rill-c", [[0, "#9A5638"], [1, "#6A3222"]])}
+            <path d="M60 66C78 66 88 78 88 89C88 99 77 104 60 104C43 104 32 99 32 89C32 78 42 66 60 66Z" fill="url(#snowriver-rill-b)" ${O}/>
+            <path d="M60 68C70 68 76.6 74 78 81.4C72.6 86.4 66.4 88.4 60 88.4C53.6 88.4 47.4 86.4 42 81.4C43.4 74 50 68 60 68Z" fill="url(#snowriver-rill-c)" ${OW(2)}/>
+            <path d="M48 75Q52 71 57 70.4" fill="none" stroke="#C88660" stroke-width="2" stroke-linecap="round" opacity=".8"/>
+            <path d="M44.6 71.6Q60 78.4 75.4 71.6" fill="none" stroke="${INK}" stroke-width="5.4" stroke-linecap="round"/><path d="M44.6 71.6Q60 78.4 75.4 71.6" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+            <path d="M46 95Q60 100 74 95" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity=".7"/>`,
+          armL: {svg: `<path d="M39 78C30.6 82 27.4 92 31 99C38.4 100 44.4 93 46 84Z" fill="#8E857B" ${O}/><path d="M33.6 88.6Q38.6 89 42.8 85.6L41.6 91.2Q37.6 94 33.4 93Z" fill="#3B62C4" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/><path d="M31.6 97.6Q36 98.6 40.4 95.6" fill="none" stroke="#5E564E" stroke-width="1.6" stroke-linecap="round"/>`, pivot: [42, 80]},
+          armR: {svg: `<path d="M81 78C89.4 82 92.6 92 89 99C81.6 100 75.6 93 74 84Z" fill="#8E857B" ${O}/><path d="M86.4 88.6Q81.4 89 77.2 85.6L78.4 91.2Q82.4 94 86.6 93Z" fill="#3B62C4" stroke="#FFFFFF" stroke-width="1.2" stroke-linejoin="round"/><path d="M88.4 97.6Q84 98.6 79.6 95.6" fill="none" stroke="#5E564E" stroke-width="1.6" stroke-linecap="round"/>`, pivot: [78, 80]},
+          head: `${RG("snowriver-rill-h", [[0, "#5DB07E"], [0.6, "#2F7E54"], [1, "#1C553A"]], 0.4, 0.32, 0.75)}
+            <circle cx="60" cy="48" r="24" fill="url(#snowriver-rill-h)" ${O}/>
+            <path d="M42 42Q45 32.6 54 29.4" fill="none" stroke="#A6E0BA" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+            <path d="M71 31Q79 36 81.6 45" fill="none" stroke="#6E86D8" stroke-width="2.6" stroke-linecap="round" opacity=".45"/>`
         },
-        eyes: {lx: 50, rx: 70, y: 46, r: 3.8, style: "sparkle", color: "#24140C"},
-        mouth: {x: 60, y: 64, w: 2.8, color: "#2E1E16"},
-        cheeks: {lx: 43.6, rx: 76.4, y: 54.4, w: 3.6, h: 2.3, color: "#FF9A88"},
-        anchors: {top: [60, 31, 0.9], neck: [60, 72, 1], chest: [68, 92, 0.6], back: [82, 84, 0.8], hands: [60, 94, 0.85]},
+        eyes: {lx: 50, rx: 70, y: 46, r: 4.4, style: "sparkle", color: "#0E1610"},
+        mouths: {
+          neutral: `<path d="M53.5 55.5Q60 52.5 66.5 55.5Q67.5 60 60 60.8Q52.5 60 53.5 55.5Z" fill="#E9C541" ${OW(2)}/><path d="M55.5 57.6Q60 58.8 64.5 57.6" fill="none" stroke="#B08A22" stroke-width="1.5" stroke-linecap="round"/><ellipse cx="60" cy="54.6" rx="1.8" ry=".8" fill="#3A3220"/>`,
+          smile: `<path d="M53.5 55.3Q60 52.3 66.5 55.3Q67.8 60.5 60 61.2Q52.2 60.5 53.5 55.3Z" fill="#F0CF4E" ${OW(2)}/><path d="M55 57.2Q60 60 65 57.2" fill="none" stroke="#B08A22" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="60" cy="54.4" rx="1.8" ry=".8" fill="#3A3220"/>`,
+          open: `<path d="M54.5 58.5Q60 57 65.5 58.5Q65.5 64 60 64.5Q54.5 64 54.5 58.5Z" fill="#E9C541" ${OW(2)}/><ellipse cx="60" cy="59.6" rx="4" ry="1.8" fill="#FF8FA8"/><path d="M53.5 55Q60 52 66.5 55Q66.8 58 60 58.4Q53.2 58 53.5 55Z" fill="#F0CF4E" ${OW(2)}/><ellipse cx="60" cy="54" rx="1.8" ry=".8" fill="#3A3220"/>`,
+          sleepy: `<path d="M54.5 56Q60 53.5 65.5 56Q66.3 59.5 60 60.2Q53.7 59.5 54.5 56Z" fill="#DDB93A" ${OW(2)}/>`
+        },
+        mouth: {x: 60, y: 57, w: 3.5},
+        cheeks: {lx: 42, rx: 78, y: 55, w: 4, h: 2.4, color: "#FF9F8F"},
+        anchors: {top: [60, 26, 0.95], neck: [60, 75, 1.05], chest: [70, 84, 0.7], back: [84, 82, 0.85], hands: [60, 92, 0.9]},
         lines: {
-          tap: ["Hi! I swam all the way upriver to say hello.", "Belly slide! Right through that task!", "Cold water, warm heart. Let's go!", "One stroke at a time gets you across.", "I float on my back when I think. Very helpful.", "You're doing so well. I did a little flip.", "Keep paddling! The other bank is close.", "Whiskers up, we've got this!"],
-          pet: ["Hehe! My fur's all fluffy and dry now!", "Ooh, right behind the ears!"],
-          hello: ["You're back! The river missed you.", "Hi! I saved you a smooth stone."],
-          morning: ["Good morning! Frost on the bank, ripples on the water.", "Morning! First swim of the day?"],
-          night: ["The cabin light's on. Time to rest soon?", "Goodnight! Float off to sleep."],
-          focus: ["Swimming quietly beside you.", "Steady strokes. You've got this."],
-          done: ["What a swim! All the way across!", "Session done! Splash of victory!"],
-          task: ["Done! Splash!", "Checked off! Belly slide!", "Another one downstream!", "Yes! Whiskers up!"],
-          break: ["Break! Have a stretch and a snack.", "Float for a minute. You've earned it."]
+          tap: ["Quack! Just you and me on the river today.", "I paddle slow, but I never stop.", "Calm on top, paddling hard underneath.", "Water off a duck's back. Shake it off!", "One ripple at a time, all the way across.", "You're doing great. I did a little splash.", "The river's quiet. Perfect for thinking.", "Feathers fluffed, ready to work!"],
+          pet: ["Quack! My feathers are all smooth now.", "Hehe, right on the green bit!"],
+          hello: ["You're back! I kept your spot on the river.", "Quack! There you are!"],
+          morning: ["Good morning! Mist on the water, let's go.", "Morning! First paddle of the day?"],
+          night: ["The cabin light's on. Time to tuck in?", "Goodnight. Head under wing for me."],
+          focus: ["Paddling quietly beside you.", "Steady and calm. You've got this."],
+          done: ["Session done! All the way across the river!", "You did it! Victory flap!"],
+          task: ["Done! Quack!", "Checked off! Splash!", "Another one downstream!", "Yes! Feathers fluffed!"],
+          break: ["Break! Shake out your feathers.", "Float for a minute. You've earned it."]
         }
       },
       {
-        id: "snowriver-hearth", name: "Hearth", kind: "Little Log Cabin", pose: "sit", sleepy: true, wearColor: "#C8463A",
-        bio: "A little log cabin who keeps one window lit until your last task is done.",
-        idle: ["topBob", "sway", "sparkle"], cheer: "bounce",
-        neck: [60, 76],
+        id: "snowriver-dusty", name: "Dusty", kind: "Snowy Fir Sapling", pose: "sit", wearColor: "#D9A23A",
+        bio: "A young fir from the misty hill, still small, still growing.",
+        idle: ["sway", "topBob", "sparkle"], cheer: "bounce",
         parts: {
-          top: {svg: `${LG("snowriver-hearth-r", [[0, "#4E8A72"], [1, "#2C5446"]])}
-            <path d="M74 30V16H83V34Z" fill="#9A9CA2" ${O2}/><path d="M74 21H83M74 26.4H83" stroke="#6E7076" stroke-width="1.2"/>
-            <rect x="72.4" y="12.4" width="12.2" height="5" rx="2.4" fill="#FFFFFF" ${OW(1.8)}/>
-            <circle cx="80" cy="6.6" r="3.2" fill="#DDE2E8" opacity=".9"/><circle cx="85.4" cy="2.6" r="2.2" fill="#DDE2E8" opacity=".7"/>
-            <path d="M24 50L60 18L96 50Z" fill="url(#snowriver-hearth-r)" ${O}/>
-            <path d="M21 50Q22 44 27 44L60 15L93 44Q98 44 99 50Q94 47 90 48Q86 45 82 47L60 26L38 47Q34 45 30 48Q26 47 21 50Z" fill="#FFFFFF" ${O2}/>
-            <path d="M36 49.6L35 55L34 49.6M48 49.6L47.2 54L46.4 49.6M72 49.6L71.2 54.6L70.4 49.6M84 49.6L83 55.6L82 49.6" fill="#DDEBF6" ${OW(1.2)}/>`, pivot: [60, 48]},
-          body: `<rect x="31" y="46" width="58" height="60" rx="3" fill="#5A3424" ${O}/>
-            ${[52, 60, 68, 76, 84, 92, 100].map(y => log(29, 91, y, 7.4)).join("")}
-            ${[52, 60, 68, 76, 84, 92, 100].map(y => logEnd(29, y, 3.6) + logEnd(91, y, 3.6)).join("")}
-            <path d="M52 108V88Q52 84 56 84H64Q68 84 68 88V108Z" fill="#6E3E26" ${O2}/><path d="M60 85V108" stroke="${INK}" stroke-width="1.2"/><circle cx="64.4" cy="97" r="1.2" fill="#F2C24A"/>
-            <rect x="73" y="84" width="12" height="11" rx="1.4" fill="#F7C46E" ${OW(2)}/><path d="M79 84V95M73 89.5H85" stroke="#7A4A2A" stroke-width="1.4"/>
-            <path d="M24 107Q42 103 60 106Q78 103 96 107Q96 111 92 111H28Q24 111 24 107Z" fill="#FFFFFF" ${O2}/>`
+          top: {svg: `${LG("snowriver-dusty-t", [[0, "#4F806A"], [1, "#2F5646"]])}
+            <path d="M60 10C64 15 70 25 73.4 36Q73.6 39.4 69.6 38.4Q64.8 36.4 60 38.6Q55.2 36.4 50.4 38.4Q46.4 39.4 46.6 36C50 25 56 15 60 10Z" fill="url(#snowriver-dusty-t)" ${O}/>
+            <path d="M60 10C62.6 13 64.6 16.4 66 20Q62.6 18.4 60 20.6Q57.4 18.4 54 20C55.4 16.4 57.4 13 60 10Z" fill="#FFFFFF" ${O2}/>
+            <path d="${scallops(48, 72, 37.6, 6, 3.6)}" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>`, pivot: [60, 37]},
+          body: `${LG("snowriver-dusty-g", [[0, "#56886F"], [1, "#2C5242"]])}
+            <path d="M20 105Q38 97 60 99Q82 97 100 105Q102 112 94 112H26Q18 112 20 105Z" fill="#FFFFFF" ${O}/>
+            <rect x="54.6" y="94" width="10.8" height="9" rx="2" fill="#6E4A32" ${O2}/>
+            <path d="M60 46C71 55 86 74 95 95Q96 99.6 91 99Q83.4 96 76 99Q68 96 60 99Q52 96 44 99Q36.6 96 29 99Q24 99.6 25 95C34 74 49 55 60 46Z" fill="url(#snowriver-dusty-g)" ${O}/>
+            <path d="${scallops(28, 92, 97, 8, 4.4)}" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round"/>
+            <path d="M60 26C68 33 77 45 82.6 60Q83 64.2 78.6 63.2Q73.6 61 68.8 63.4Q64.4 61 60 63.4Q55.6 61 51.2 63.4Q46.4 61 41.4 63.2Q37 64.2 37.4 60C43 45 52 33 60 26Z" fill="url(#snowriver-dusty-g)" ${O}/>
+            <path d="${scallops(40, 80, 61.6, 6.7, 3.8)}" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+            <path d="M46 72Q49 66 54 64M50 46Q53 40 57 37" fill="none" stroke="#8CC0A6" stroke-width="2.2" stroke-linecap="round" opacity=".7"/>
+            <circle cx="80" cy="84" r="2.2" fill="#FFFFFF"/><circle cx="36" cy="88" r="1.8" fill="#FFFFFF"/><circle cx="70" cy="50" r="1.8" fill="#FFFFFF"/>`
         },
-        eyes: {lx: 50, rx: 70, y: 64, r: 4, style: "sparkle", color: "#2A140C"},
-        mouth: {x: 60, y: 74, w: 2.8, color: "#2A140C"},
-        cheeks: {lx: 43, rx: 77, y: 72, w: 3.6, h: 2.2, color: "#FF9A88"},
-        anchors: {top: [60, 20, 0.85], neck: [60, 78, 0.95], chest: [79, 89, 0.5], back: [90, 62, 0.75], hands: [60, 86, 0.8]},
+        eyes: {lx: 51, rx: 69, y: 79, r: 4.2, style: "sparkle", color: "#14221A"},
+        mouth: {x: 60, y: 87.4, w: 2.8, color: "#14221A"},
+        cheeks: {lx: 45, rx: 75, y: 85, w: 3.4, h: 2.1, color: "#FF9A88"},
+        anchors: {top: [60, 14, 0.8], neck: [60, 66, 0.95], chest: [72, 84, 0.55], back: [86, 80, 0.8], hands: [60, 93, 0.85]},
         lines: {
-          tap: ["Hello! Come in out of the snow.", "I keep a light in the window, just for you.", "Quiet out here. Perfect for thinking.", "Stack your tasks like firewood. Neat and steady.", "The kettle's on. You've got this.", "Snow on the roof, warmth inside.", "One log at a time builds a whole cabin.", "Stay a while. There's no rush."],
-          pet: ["Oh! That's warmer than the stove.", "Mmm. My logs are all cosy now."],
-          hello: ["You're back! I kept the fire going.", "There you are. The window's lit."],
-          morning: ["Good morning. Fresh snow on the porch.", "Morning! Smoke's up, let's begin."],
-          night: ["The river's dark. Rest by the fire soon?", "Goodnight. I'll keep one light on."],
-          focus: ["Quiet as falling snow. I'm here.", "Settle in. Nothing out here but you and the work."],
-          done: ["Session done! Every window's glowing!", "You did it. Come warm up."],
-          task: ["Done! Another log on the fire!", "Checked off! Cosy!", "Yes! Stacked neatly!", "Another one! Puff puff!"],
-          break: ["Break! Make something warm to drink.", "Step out on the porch. Breathe the cold air."]
+          tap: ["Hi! I'm small now, but I'm growing.", "A little snow never stopped a fir.", "Roots down, branches up. Let's focus.", "Every ring counts, just like every page.", "Evergreen means I never give up.", "Shh. Hear that? Snow settling. So calm.", "Grow a little every day. That's the trick.", "Stand tall. You've got this!"],
+          pet: ["Hehe! You shook the snow off my branches!", "Ooh, that tickles my needles."],
+          hello: ["You're back! I grew a whole new needle.", "Hi! The snow's soft today. Let's begin."],
+          morning: ["Good morning! Fresh snow on every branch.", "Morning! Reaching up for the light."],
+          night: ["The hill's gone quiet. Rest soon?", "Goodnight. I'll stand watch."],
+          focus: ["Standing still beside you.", "Quiet as a snowy hill. Keep going."],
+          done: ["Session done! I feel taller already!", "All done! Shake off the snow!"],
+          task: ["Done! New growth!", "Checked off! Evergreen!", "Another branch grown!", "Yes! Tall and proud!"],
+          break: ["Break! Stretch up toward the sky.", "Breathe the cold air. Pine fresh!"]
         }
       },
       {
-        id: "snowriver-flurry", name: "Flurry", kind: "Snowflake Sprite", pose: "float", wearColor: "#3C6E5C",
-        bio: "A snowflake sprite who drifts down from the grey sky to sit on your to-do list.",
-        idle: ["sway", "sparkle", "topBob"], cheer: "spin",
-        neck: [60, 78],
+        id: "snowriver-cobble", name: "Cobble", kind: "Snow-Capped Stone", pose: "sit", sleepy: true, wearColor: "#3E6A9A",
+        bio: "A smooth river stone who has sat on this bank, patiently, for years.",
+        idle: ["topBob", "sparkle"], cheer: "hop",
         parts: {
-          top: {svg: `${LG("snowriver-flurry-k", [[0, "#5A8A74"], [1, "#2E5A48"]])}
-            <path d="M44 34Q44 20 60 20Q76 20 76 34Z" fill="url(#snowriver-flurry-k)" ${O2}/>
-            <path d="M50 22.6V33M56 20.6V33M62 20.4V33M68 21.4V33" stroke="#9AC4AE" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>
-            <rect x="41.4" y="31.6" width="37.2" height="6.4" rx="3.2" fill="#F2E8D6" ${O2}/>
-            <circle cx="60" cy="17" r="5" fill="#F2E8D6" ${O2}/>`, pivot: [60, 36]},
-          body: `${RG("snowriver-flurry-g", [[0, "#FFFFFF"], [0.6, "#E8F1F8"], [1, "#BCD2E4"]], 0.42, 0.35, 0.7)}
-            <path d="${flakeD(60, 60, 44)}" fill="none" stroke="${INK}" stroke-width="7.6" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="${flakeD(60, 60, 44)}" fill="none" stroke="#DDEBF6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="${flakeD(60, 60, 44)}" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" opacity=".9"/>
-            <circle cx="60" cy="60" r="21" fill="url(#snowriver-flurry-g)" ${O}/>
-            <path d="M46 50Q50 44 57 43" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>`
+          top: {svg: `<path d="M29 60Q31 44 60 42Q89 44 91 60Q86 56.6 80.6 58.6Q75 54.6 69 57.6Q63 53.6 57 57.4Q50.6 54 44.6 58Q38.6 55 33.4 59Q31 58.4 29 60Z" fill="#FFFFFF" ${O2}/>
+            <path d="M37 52Q42 47 50 46" fill="none" stroke="#DDEBF6" stroke-width="2.4" stroke-linecap="round"/>
+            <path d="M40.4 57.4L39.4 63L38.2 57.8M79 57.6L78.2 62L77.2 58" fill="#DDEBF6" ${OW(1.2)}/>
+            <path d="M66 43Q70 36 76 33" fill="none" stroke="#6E4A32" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="76.6" cy="32.4" r="2.6" fill="#D2403A" ${OW(1.4)}/><circle cx="72.6" cy="35.4" r="2.4" fill="#D2403A" ${OW(1.4)}/><circle cx="76" cy="37.4" r="2.2" fill="#D2403A" ${OW(1.4)}/>
+            <circle cx="76" cy="31.6" r=".7" fill="#fff" opacity=".8"/>`, pivot: [60, 52]},
+          body: `${RG("snowriver-cobble-g", [[0, "#C2C9D0"], [0.6, "#939CA5"], [1, "#6C757E"]], 0.4, 0.32, 0.8)}
+            <path d="M60 46C84 46 98 63 98 84C98 102 84 109 60 109C36 109 22 102 22 84C22 63 36 46 60 46Z" fill="url(#snowriver-cobble-g)" ${O}/>
+            <path d="M28 78Q29 68 35 62" fill="none" stroke="#DCE2E8" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+            <circle cx="84" cy="74" r="1.5" fill="#5E666E" opacity=".5"/><circle cx="88" cy="88" r="1.2" fill="#5E666E" opacity=".5"/><circle cx="34" cy="92" r="1.3" fill="#5E666E" opacity=".5"/><circle cx="80" cy="96" r="1.1" fill="#5E666E" opacity=".5"/>
+            <path d="M26 96Q30 90 37 92Q41 95 38 100Q32 102 26 96Z" fill="#6E8A5A" opacity=".85"/>
+            <path d="M14 106Q28 99 42 104Q60 100 78 104Q92 99 106 106Q108 112 100 112H20Q12 112 14 106Z" fill="#FFFFFF" ${O}/>
+            <path d="M30 106Q40 104 50 106M72 106Q82 104 92 106" fill="none" stroke="#DDEBF6" stroke-width="2" stroke-linecap="round"/>`
         },
-        eyes: {lx: 52, rx: 68, y: 59, r: 3.8, style: "sparkle", color: "#22303E"},
-        mouth: {x: 60, y: 68, w: 2.6, color: "#22303E"},
-        cheeks: {lx: 46, rx: 74, y: 66, w: 3.4, h: 2.2, color: "#FFB0BC"},
-        anchors: {top: [60, 38, 0.8], neck: [60, 80, 0.8], chest: [68, 74, 0.55], back: [82, 58, 0.7], hands: [60, 78, 0.75]},
+        eyes: {lx: 49, rx: 71, y: 75, r: 4.2, style: "sparkle", color: "#1E2630"},
+        mouth: {x: 60, y: 84, w: 3, color: "#1E2630"},
+        cheeks: {lx: 41, rx: 79, y: 82, w: 3.8, h: 2.3, color: "#FF9A88"},
+        anchors: {top: [60, 46, 0.9], neck: [60, 94, 1.1], chest: [78, 92, 0.6], back: [94, 76, 0.8], hands: [60, 98, 0.9]},
         lines: {
-          tap: ["Hi! I drifted down just to see you.", "No two snowflakes alike. No two study days either!", "Soft and quiet. That's how snow gets everywhere.", "Little by little, the whole bank turns white.", "Shh. Listen. That's the sound of focus.", "I spin when I'm proud. Look!", "Keep going! The snow keeps falling, and so do your tasks.", "Stay cool. You've totally got this."],
-          pet: ["Eep! Careful, I'm a little melty!", "Hehe, that tickles my arms!"],
-          hello: ["You're back! It snowed while you were gone.", "Hi! The river's quiet today. Perfect."],
-          morning: ["Good morning! Fresh snow everywhere!", "Morning! Let's settle in softly."],
-          night: ["The cabin's lit. Drift off soon?", "Goodnight! Fall asleep like snowfall."],
-          focus: ["Falling quietly beside you.", "Calm and still. You've got this."],
-          done: ["Session done! A whole blizzard of work!", "All done! Twirl of triumph!"],
-          task: ["Done! Swirl!", "Checked off! Sparkle!", "Another flake on the pile!", "Yes! Snow-tastic!"],
-          break: ["Break! Go look out of a window.", "Stretch out all six arms. Well, two!"]
+          tap: ["Oh, hello. I've been sitting here a while.", "The river's been smoothing me for years.", "Slow and steady. I'm very good at slow.", "Snow on my head. I don't mind a bit.", "Patience turns rough edges smooth.", "Let your worries flow around you, like water.", "I'm not going anywhere. Take your time.", "Solid as a rock. That's you today."],
+          pet: ["Mm. Warm hands on a cold stone. Lovely.", "Oh! You brushed my snow hat."],
+          hello: ["Ah, you're back. I stayed right here.", "Hello. The river and I waited for you."],
+          morning: ["Good morning. Frost on the bank again.", "Morning. Slowly now, one thing at a time."],
+          night: ["The water's dark and quiet. Rest soon?", "Goodnight. I'll keep very still for you."],
+          focus: ["Still as a stone. I'm here.", "Let the work flow around you."],
+          done: ["Session done. Smooth as a river stone.", "You did it. Even I'm impressed."],
+          task: ["Done. Very solid.", "Checked off. Smooth.", "Another one. Steady!", "Yes. Rock solid."],
+          break: ["Break. Sit still for a bit, like me.", "Look at the river for a minute."]
         }
       }
     ]

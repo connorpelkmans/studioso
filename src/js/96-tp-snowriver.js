@@ -34,13 +34,18 @@
         <circle cx="32" cy="32" r="8" fill="#FFFFFF" ${S2}/><circle cx="29" cy="31" r="1.6" fill="${O}"/><circle cx="35" cy="31" r="1.6" fill="${O}"/>${smile(32, 34.4, 1.6, 1.3)}
         ${spark(54, 10, 3.4, "#A9C4D8")}${spark(9, 55, 2.6, "#A9C4D8")}`,
       snowriver_fir: `<path d="M6 56Q32 50 58 56V59H6Z" fill="#FFFFFF" ${S2}/>${fir(22, 55, 30, "#46545D")}${fir(40, 56, 44, "#3E4B4D")}${spark(55, 12, 3.4, "#A9C4D8")}`,
-      snowriver_otter: `${rg("snowriver-tp-ot", "#A27658", "#664430", .42, .3)}
-        <path d="M4 50Q18 46 32 50T60 50V58H4Z" fill="#7D8893"/><path d="M8 50Q20 47 32 50T56 50" fill="none" stroke="#DDE6EE" stroke-width="1.6" stroke-linecap="round"/>
-        <circle cx="17" cy="16" r="5" fill="#7A5440" ${S2}/><circle cx="47" cy="16" r="5" fill="#7A5440" ${S2}/>
-        <path d="M32 9C45 9 52 18 52 30C52 42 44 50 32 50C20 50 12 42 12 30C12 18 19 9 32 9Z" fill="url(#snowriver-tp-ot)" ${SO}/>
-        <ellipse cx="32" cy="37" rx="11" ry="8" fill="#E8D6BA" ${S2}/><ellipse cx="32" cy="32.6" rx="3.6" ry="2.4" fill="#2E1E16"/>
-        ${EYES(24, 40, 25, 2.6)}${blush(19, 45, 33, 2.2, 1.4)}${smile(32, 39, 1.8, 1.4)}
-        <path d="M21 36H13M21 39L14 41M43 36H51M43 39L50 41" stroke="#5A3E2E" stroke-width="1" stroke-linecap="round"/>`,
+      snowriver_duck: `${rg("snowriver-tp-dk", "#5DB07E", "#1C553A", .4, .32)}
+        <path d="M45 40Q54 37 58 30Q58.6 41 50 46Z" fill="#EEF0F2" ${S2}/><path d="M50 35Q52 30 49.4 29.4" fill="none" stroke="${O}" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M32 33C46 33 53 40 53 47C53 52 44 54 32 54C20 54 11 52 11 47C11 40 18 33 32 33Z" fill="#CBD1D6" ${SO}/>
+        <path d="M32 34.4C39 34.4 43 38 44.4 42.4C40.4 45.4 36.4 46.4 32 46.4C27.6 46.4 23.6 45.4 19.6 42.4C21 38 25 34.4 32 34.4Z" fill="#8A4A30"/>
+        <path d="M38 41Q48 40 51 46Q45 49.4 38.6 46.6Z" fill="#8E857B" ${S2}/><path d="M41 45.6Q45.6 46.4 49.6 45" fill="none" stroke="#3B62C4" stroke-width="2" stroke-linecap="round"/>
+        <path d="M3 49Q17 45.6 32 49T61 49V58H3Z" fill="#7D8893"/><path d="M7 49.6Q19 46.6 32 49.6T57 49.6M16 54.6Q24 52.6 32 54.6" fill="none" stroke="#DDE6EE" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="32" cy="21.6" r="13" fill="url(#snowriver-tp-dk)" ${SO}/>
+        <path d="M22.6 34Q32 38.4 41.4 34" fill="none" stroke="${O}" stroke-width="3.8" stroke-linecap="round"/><path d="M22.6 34Q32 38.4 41.4 34" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+        <path d="M23 17Q25 12 30 10.4" fill="none" stroke="#A6E0BA" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
+        ${EYES(26.4, 37.6, 20.4, 2.4)}${blush(22, 42, 26.4, 2, 1.3)}
+        <path d="M27.6 25.4Q32 23.4 36.4 25.4Q37 28.8 32 29.4Q27 28.8 27.6 25.4Z" fill="#E9C541" ${S2}/><ellipse cx="32" cy="24.8" rx="1.2" ry=".6" fill="#3A3220"/>
+        ${spark(55, 12, 3.2, "#A9C4D8")}`,
       snowriver_mug: `${lg("snowriver-tp-mg", "#4E8A72", "#2C5446")}
         <path d="M24 6Q20 11 24 15T24 24M34 4Q30 9 34 13T34 22" fill="none" stroke="#C4CCD4" stroke-width="2.4" stroke-linecap="round"/>
         <path d="M46 32H50Q57 32 57 40Q57 48 48 48H45" fill="none" stroke="${O}" stroke-width="6" stroke-linecap="round"/><path d="M46 32H50Q57 32 57 40Q57 48 48 48H45" fill="none" stroke="#3C6E5C" stroke-width="3" stroke-linecap="round"/>

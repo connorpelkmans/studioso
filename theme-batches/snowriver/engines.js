@@ -19,20 +19,6 @@ function snowriver_duck(c, s, drake, dk, bob) {
   c.fillStyle = drake ? (dk ? '#A89030' : '#E8C440') : (dk ? '#A0602A' : '#E08A3A'); c.beginPath(); c.moveTo(13.6, -13.8); c.quadraticCurveTo(17.6, -13.4, 18, -12); c.quadraticCurveTo(16, -11.4, 13.8, -11.8); c.closePath(); c.fill();
   c.fillStyle = dk ? '#05060A' : '#141418'; c.beginPath(); c.arc(11.6, -14, 0.8, 0, 7); c.fill();
   c.restore(); }
-// a river otter's head and shoulders, waterline at y = 0
-function snowriver_otter(c, s, look, dk) {
-  var fur = dk ? '#3A2A22' : '#6E4E3A', pale = dk ? '#7A6A5A' : '#DCC6A8';
-  c.save(); c.scale(s, s);
-  c.fillStyle = fur; c.beginPath(); c.ellipse(0, 2, 12, 9, 0, Math.PI, 0); c.fill();
-  c.beginPath(); c.ellipse(0, -11, 9.4, 8.6, 0, 0, 7); c.fill();
-  c.beginPath(); c.arc(-7.4, -17, 2.6, 0, 7); c.arc(7.4, -17, 2.6, 0, 7); c.fill();
-  c.fillStyle = pale; c.beginPath(); c.ellipse(look * 1.2, -6.6, 6, 4, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(0, 0, 6, 4, 0, Math.PI, 0); c.fill();
-  c.fillStyle = dk ? '#0A0808' : '#1E140E'; c.beginPath(); c.ellipse(look * 1.6, -9, 2.2, 1.5, 0, 0, 7); c.fill();
-  c.beginPath(); c.arc(-3.8 + look * 1.4, -13, 1.4, 0, 7); c.arc(3.8 + look * 1.4, -13, 1.4, 0, 7); c.fill();
-  c.fillStyle = '#FFFFFF'; c.beginPath(); c.arc(-3.3 + look * 1.4, -13.5, 0.5, 0, 7); c.arc(4.3 + look * 1.4, -13.5, 0.5, 0, 7); c.fill();
-  c.strokeStyle = dk ? 'rgba(200,190,170,0.4)' : 'rgba(255,255,255,0.75)'; c.lineWidth = 0.5; c.beginPath();
-  [-1, 1].forEach(function (d) { c.moveTo(look * 1.2 + d * 4, -6.4); c.lineTo(look * 1.2 + d * 10, -7.6); c.moveTo(look * 1.2 + d * 4, -5.4); c.lineTo(look * 1.2 + d * 10, -4.6); }); c.stroke();
-  c.restore(); }
 // a four-pointed glint
 function snowriver_glint(c, x, y, r) { var k = r * 0.18; c.beginPath(); c.moveTo(x, y - r); c.quadraticCurveTo(x + k, y - k, x + r, y); c.quadraticCurveTo(x + k, y + k, x, y + r); c.quadraticCurveTo(x - k, y + k, x - r, y); c.quadraticCurveTo(x - k, y - k, x, y - r); c.fill(); }
 
@@ -56,7 +42,6 @@ ENGINES.snowriver = function (A, v, dk) {
   var glints = []; for (i = 0; i < (ph ? 26 : 50); i++) { var gy = hz + 8 + Math.pow(Math.random(), 0.85) * (H - hz - 8); glints.push({x: Math.random() * W, y: gy, d: (gy - hz) / (H - hz), ph: Math.random() * 6.28}); }
   var ducks = {x: W * 0.3, y: hz + (H - hz) * (ph ? 0.2 : 0.17), dir: 1, s: S * (ph ? 0.8 : 0.95)};
   var smoke = [], nextSmoke = 0, plops = [], nextPlop = 3, rings = [], gust = [], gustAt = 0, sparkT = [];
-  var otter = {x: W * (ph ? 0.5 : 0.44), y: hz + (H - hz) * (ph ? 0.5 : 0.46), s: S * (ph ? 1 : 1.2)};
   function ring(x, y, r0, big) { rings.push({x: x, y: y, r: r0 || 3, age: 0, big: big || 1}); }
   var ringC = dk ? 'rgba(150,170,205,' : 'rgba(240,244,248,';
   return {
@@ -75,9 +60,6 @@ ENGINES.snowriver = function (A, v, dk) {
       rings.forEach(function (r) { r.age += dt; }); rings = rings.filter(function (r) { return r.age < 2.6; });
       if (gustAt && t > gustAt) { gustAt = 0; for (i = 0; i < (ph ? 40 : 80); i++) gust.push({x: -30 - Math.random() * W * 0.5, y: Math.random() * H * 0.9, vx: (ph ? 110 : 180) + Math.random() * 120, ph: Math.random() * 6.28, w: 1.5 + Math.random() * 2, r: (2 + Math.random() * 2.4) * Math.max(0.8, S)}); }
       gust.forEach(function (g) { g.x += g.vx * dt; g.y += Math.sin(t * g.w + g.ph) * 70 * dt + 8 * dt; }); gust = gust.filter(function (g) { return g.x < W + 40; });
-      if (T > 2.2 && T < 2.3 && !otter.up) { otter.up = 1; ring(otter.x, otter.y, 5, 1.6); }
-      if (T > 8.2 && otter.up === 1) { otter.up = 2; ring(otter.x, otter.y, 5, 1.4); }
-      if (T > 12) otter.up = 0;
     },
     draw: function (ca, cb, t, f) {
       var tt = t * f.s, T = t - T0, j;
@@ -91,7 +73,7 @@ ENGINES.snowriver = function (A, v, dk) {
         ca.restore(); }
       farS.forEach(function (p) { var s = p.r * 2; ca.drawImage(FLAKE, p.x - s, p.y - s, s * 2, s * 2); });
       plops.forEach(function (p) { var a = 1 - p.age / 2.2, s = p.r * 2; ca.globalAlpha = a; ca.drawImage(FLAKE, p.x - s, p.y - s, s * 2, s * 2); }); ca.globalAlpha = 1;
-      // on the river: drifting glints, rings, the ducks, the otter, and the cabin's light by night
+      // on the river: drifting glints, rings, the lone duck, and the cabin's light by night
       ca.save(); ca.clip(riverClip);
       glints.forEach(function (g) { var a = Math.max(0, Math.sin(tt * 1.1 + g.ph)) * (0.25 + g.d * 0.35); if (a < 0.02) return; ca.strokeStyle = ringC + a + ')'; ca.lineWidth = (0.8 + g.d * 1.2) * S;
         var len = (6 + g.d * 24) * S; ca.beginPath(); ca.moveTo(g.x, g.y); ca.lineTo(g.x + len, g.y); ca.stroke(); });
@@ -100,9 +82,6 @@ ENGINES.snowriver = function (A, v, dk) {
       [0].forEach(function (k) { var dx = ducks.x - ducks.dir * k * 30 * ducks.s, dy = ducks.y + k * 4 * S, bob = Math.sin(tt * 2.2 + k * 1.3) * 0.8;
         ca.strokeStyle = ringC + '0.45)'; ca.lineWidth = 1; ca.beginPath(); ca.moveTo(dx - ducks.dir * 2 * ducks.s, dy); ca.lineTo(dx - ducks.dir * 26 * ducks.s, dy - 4 * ducks.s); ca.moveTo(dx - ducks.dir * 2 * ducks.s, dy + 1); ca.lineTo(dx - ducks.dir * 24 * ducks.s, dy + 5 * ducks.s); ca.stroke();
         ca.save(); ca.translate(dx, dy); ca.scale(ducks.dir, 1); snowriver_duck(ca, ducks.s * 0.9, !k, dk, bob); ca.restore(); });
-      if (otter.up) { var rise = otter.up === 1 ? snowriver_ease((T - 2.2) / 0.6) : 1 - snowriver_ease((T - 8.2) / 0.7), look = Math.sin(T * 1.3) * 0.8;
-        if (rise > 0) { ca.save(); ca.beginPath(); ca.rect(otter.x - 40 * S, otter.y - 60 * S, 80 * S, 60 * S + 1); ca.clip(); ca.translate(otter.x, otter.y + (1 - rise) * 24 * otter.s + Math.sin(tt * 2) * 0.8); snowriver_otter(ca, otter.s, look, dk); ca.restore();
-          ca.strokeStyle = ringC + (0.55 * rise) + ')'; ca.lineWidth = 1.1; ca.beginPath(); ca.ellipse(otter.x, otter.y + 1, 14 * otter.s, 3 * otter.s, 0, 0, 7); ca.stroke(); } }
       ca.restore();
       // in front of the bank: chimney smoke, lit windows by night, sparkles, the near snowfall
       smoke.forEach(function (p) { var u = (t - p.t0) / 8, cu = A.cab.u, r = (3 + u * 14) * cu; cb.globalAlpha = (1 - u) * Math.min(1, u * 8) * (dk ? 0.55 : 0.7);
@@ -114,7 +93,7 @@ ENGINES.snowriver = function (A, v, dk) {
       nearS.forEach(function (p) { var s = p.r * 2; cb.drawImage(FLAKE, p.x - s, p.y - s, s * 2, s * 2); });
       gust.forEach(function (g) { var s = g.r * 2; cb.drawImage(FLAKE, g.x - s, g.y - s, s * 2, s * 2); });
     },
-    finish: function (t) { T0 = t; gustAt = t + 1; otter.up = 0; }
+    finish: function (t) { T0 = t; gustAt = t + 1; }
   };
 };
 UIC.snowriver = {L: ['#55626E', '#36414C', 'rgba(255,255,255,0.86)', '#1C2630', '#56636E', '#3C6E5C', '#3C6E5C', '#5A8A74', '#FFFFFF'], D: ['#222C3E', '#0E1524', 'rgba(16,22,34,0.8)', '#EEF2F6', '#A8B4C2', '#F2C27A', '#F2C27A', '#F7D49E', '#1A1610']};

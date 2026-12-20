@@ -46,11 +46,11 @@ var snowriver_C = {
   L: {glow: 'rgba(246,248,250,0.55)', hill: '#98A3AD', hillSnow: '#E4E9EE', fir1: '#46545D', fir2: '#53616A', firSnow: '#F1F4F7',
     fog: 'rgba(222,228,234,0.88)', fogLow: 'rgba(226,231,236,0.74)', reflDark: 'rgba(58,54,70,0.5)', reflSky: 'rgba(222,229,236,0.42)', reflCab: 'rgba(200,140,80,0.22)', reflSnow: 'rgba(255,255,255,0.16)', moon: 'rgba(0,0,0,0)',
     haze: 'rgba(124,116,136,0.24)', limb: '#6E6672', frost: 'rgba(248,248,252,0.3)', twig: 'rgba(96,88,104,0.6)', pine: '#3E4B4D', pineSnow: '#EEF2F5', ripple: 'rgba(236,240,245,0.4)',
-    snow: '#F3F6F9', snowShade: '#C9D3DD', rock: '#5E636A', rockTop: '#E6EBF0', gap: '#3A2218', log: '#8A5234', logHi: 'rgba(214,150,98,0.55)', end: '#D9A86E', endC: '#9A6436', roof: '#3C6E5C', trim: '#5A3624', win: '#2E3644', lit: '#F7C46E', door: '#5E3422', stone: '#8C8E94', stone2: '#A9ABB0', ice: '#DDEBF6', mull: 'rgba(48,26,16,0.8)', shrub: '#3E3842', shrubTw: 'rgba(70,62,76,0.7)', grass: '#9A8466'},
+    snow: '#F3F6F9', snowShade: '#C9D3DD', rock: '#5E636A', rockTop: '#E6EBF0', gap: '#3A2218', log: '#8A5234', logHi: 'rgba(214,150,98,0.55)', end: '#D9A86E', endC: '#9A6436', roof: '#3C6E5C', trim: '#5A3624', win: '#2E3644', lit: '#F7C46E', door: '#6E3E26', doorB: '#542C1A', stone: '#8C8E94', stone2: '#A9ABB0', ice: '#DDEBF6', mull: 'rgba(48,26,16,0.8)', shrub: '#3E3842', shrubTw: 'rgba(70,62,76,0.7)', grass: '#9A8466'},
   D: {glow: 'rgba(120,140,180,0.14)', hill: '#2A3448', hillSnow: '#46536E', fir1: '#121A26', fir2: '#18212E', firSnow: '#7486A2',
     fog: 'rgba(96,110,140,0.32)', fogLow: 'rgba(90,104,134,0.3)', reflDark: 'rgba(4,6,14,0.5)', reflSky: 'rgba(120,140,180,0.14)', reflCab: 'rgba(255,184,96,0.3)', reflSnow: 'rgba(160,180,215,0.14)', moon: 'rgba(200,214,240,0.3)',
     haze: 'rgba(58,62,88,0.3)', limb: '#2C2E3E', frost: 'rgba(150,166,200,0.14)', twig: 'rgba(60,64,88,0.7)', pine: '#0E151E', pineSnow: '#6A7C98', ripple: 'rgba(150,170,205,0.2)',
-    snow: '#8A9AB4', snowShade: '#4A5874', rock: '#1C222C', rockTop: '#7A8AA6', gap: '#140C0A', log: '#3C2620', logHi: 'rgba(120,84,60,0.4)', end: '#6E5038', endC: '#3A2418', roof: '#1E3A32', trim: '#241612', win: '#1A1E28', lit: '#FFC66E', door: '#2A1810', stone: '#343842', stone2: '#444854', ice: '#8EA2C2', mull: 'rgba(16,8,6,0.85)', shrub: '#14121A', shrubTw: 'rgba(30,30,44,0.8)', grass: '#4A4038'}
+    snow: '#8A9AB4', snowShade: '#4A5874', rock: '#1C222C', rockTop: '#7A8AA6', gap: '#140C0A', log: '#3C2620', logHi: 'rgba(120,84,60,0.4)', end: '#6E5038', endC: '#3A2418', roof: '#1E3A32', trim: '#241612', win: '#1A1E28', lit: '#FFC66E', door: '#33201A', doorB: '#22140E', stone: '#343842', stone2: '#444854', ice: '#8EA2C2', mull: 'rgba(16,8,6,0.85)', shrub: '#14121A', shrubTw: 'rgba(30,30,44,0.8)', grass: '#4A4038'}
 };
 SCENES.snowriver = function (W, H, dk, rnd) {
   var ph = H > W, far = Lay(1.2), bg = Lay(ph ? 12 : 18), mid = Lay(0.7), near = Lay(0), C = snowriver_C[dk ? 'D' : 'L'], i, k, x, y;
@@ -121,7 +121,7 @@ SCENES.snowriver = function (W, H, dk, rnd) {
   var rocks = '', rockT = '';
   for (x = W * 0.04; x < W; x += (12 + rnd() * 30) * S) { if (rnd() < 0.35) continue; var rr = (3 + rnd() * 5) * S, yy = wl(x) - rr * 0.2;
     rocks += snowriver_e(x, yy, rr * 1.3, rr * 0.7); rockT += snowriver_e(x - rr * 0.15, yy - rr * 0.45, rr * 0.95, rr * 0.28); }
-  var u = cab.u, cx0 = cab.x, cy0 = cab.y, k2, logs = '', logHi = '', gaps = '', ends = '', endC = '', roof = '', rsnow = '', ice = '', trim = '', winD = '', winL = '', door = '', st1 = '', st2 = '', lamp = '', mull = '', wins = [];
+  var u = cab.u, cx0 = cab.x, cy0 = cab.y, k2, logs = '', logHi = '', gaps = '', ends = '', endC = '', roof = '', rsnow = '', ice = '', trim = '', winD = '', winL = '', door = '', st1 = '', st2 = '', lamp = '', doorB = '', mull = '', wins = [];
   // stacked round logs, their cut ends sticking out at the corners, carried on up into the front gable
   var LH = 4.4 * u, wallH = 30 * u, gabH = 28 * u;
   gaps += rect(cx0 - 40 * u, cy0 - wallH, 80 * u, wallH) + snowriver_pg([[cx0 - 40 * u, cy0 - wallH], [cx0, cy0 - wallH - gabH], [cx0 + 40 * u, cy0 - wallH]]);
@@ -145,12 +145,22 @@ SCENES.snowriver = function (W, H, dk, rnd) {
   var pr = cy0 - 18 * u;
   roof += rect(cx0 - 45 * u, pr - 1.4 * u, 90 * u, 3 * u);
   rsnow += rrect(cx0 - 46.5 * u, pr - 4.6 * u, 93 * u, 4 * u, 2 * u);
-  for (k2 = 0; k2 < 14; k2++) { var ix2 = cx0 - 42 * u + k2 * 6.4 * u + rnd() * 2 * u, il2 = (1.6 + rnd() * 4.4) * u; ice += snowriver_pg([[ix2 - 0.9 * u, pr + 1.4 * u], [ix2 + 0.9 * u, pr + 1.4 * u], [ix2, pr + 1.4 * u + il2]]); }
+  for (k2 = 0; k2 < 14; k2++) { var ix2 = cx0 - 42 * u + k2 * 6.4 * u + rnd() * 2 * u, il2 = (1.6 + rnd() * 4.4) * u; if (Math.abs(ix2 - cx0) < 10 * u) continue; ice += snowriver_pg([[ix2 - 0.9 * u, pr + 1.4 * u], [ix2 + 0.9 * u, pr + 1.4 * u], [ix2, pr + 1.4 * u + il2]]); }
   gaps += rect(cx0 - 43.6 * u, pr + 1.6 * u, 2.4 * u, 18 * u - 1.6 * u) + rect(cx0 + 41.2 * u, pr + 1.6 * u, 2.4 * u, 18 * u - 1.6 * u) + rect(cx0 - 45 * u, cy0 - 2.4 * u, 90 * u, 2.4 * u);
   // a plank door, a lit window beside it, a dark one on the other side, and a small window up in the loft
-  door += rrect(cx0 - 6 * u, cy0 - 16 * u, 12 * u, 13.6 * u, 1.6 * u); trim += rrect(cx0 - 7.4 * u, cy0 - 17.4 * u, 14.8 * u, 15 * u, 2 * u);
-  mull += seg(cx0 - 2 * u, cy0 - 15 * u, cx0 - 2 * u, cy0 - 3 * u) + seg(cx0 + 2 * u, cy0 - 15 * u, cx0 + 2 * u, cy0 - 3 * u);
-  lamp += snowriver_e(cx0 + 10 * u, cy0 - 12 * u, 1.3 * u, 1.6 * u); trim += rect(cx0 + 9.4 * u, cy0 - 15 * u, 1.2 * u, 1.8 * u);
+  // the door: vertical planks held by a Z-brace, in a pale wooden frame, on a log step
+  var dL = cx0 - 5.6 * u, dT = cy0 - 15 * u, dW = 11.2 * u, dB = cy0 - 2.2 * u;
+  ends += rect(dL - 1.5 * u, dT - 1.5 * u, dW + 3 * u, dB - dT + 1.5 * u);
+  door += rect(dL, dT, dW, dB - dT);
+  mull += seg(dL + dW / 3, dT, dL + dW / 3, dB) + seg(dL + dW * 2 / 3, dT, dL + dW * 2 / 3, dB);
+  doorB += rect(dL + 0.6 * u, dT + 2.2 * u, dW - 1.2 * u, 1.5 * u) + rect(dL + 0.6 * u, dB - 3.7 * u, dW - 1.2 * u, 1.5 * u)
+    + snowriver_pg([[dL + 1 * u, dB - 3.7 * u], [dL + 2.6 * u, dB - 3.7 * u], [dL + dW - 1 * u, dT + 3.7 * u], [dL + dW - 2.6 * u, dT + 3.7 * u]]);
+  lamp += snowriver_e(dL + dW - 1.8 * u, (dT + dB) / 2 + 0.4 * u, 0.6 * u, 0.6 * u);
+  ends += rrect(dL - 3 * u, dB - 0.2 * u, dW + 6 * u, 2.4 * u, 1.2 * u); rsnow += rrect(dL - 3.4 * u, dB + 1.2 * u, dW + 6.8 * u, 1.4 * u, 0.7 * u);
+  // a small lantern on a bracket beside the door
+  var lx = cx0 + 10.6 * u, ly = cy0 - 11.6 * u;
+  trim += rect(lx - 1.8 * u, ly - 4.6 * u, 2.8 * u, 0.7 * u) + rect(lx - 1.3 * u, ly - 4 * u, 2.6 * u, 0.9 * u) + rect(lx - 1.5 * u, ly + 1.6 * u, 3 * u, 0.9 * u);
+  lamp += rect(lx - 1 * u, ly - 3.1 * u, 2 * u, 4.7 * u);
   [[cx0 - 30 * u, cy0 - 15 * u, 14 * u, 10 * u, 1, 1], [cx0 + 16 * u, cy0 - 15 * u, 14 * u, 10 * u, 0, 0], [cx0 - 5 * u, cy0 - wallH - 15 * u, 10 * u, 9 * u, 0, 1]].forEach(function (w) {
     trim += rect(w[0] - 1.6 * u, w[1] - 1.6 * u, w[2] + 3.2 * u, w[3] + 3.2 * u); rsnow += rect(w[0] - 2.2 * u, w[1] - 2.8 * u, w[2] + 4.4 * u, 1.6 * u);
     if ((dk ? w[5] : w[4])) winL += rect(w[0], w[1], w[2], w[3]); else winD += rect(w[0], w[1], w[2], w[3]);
@@ -180,13 +190,13 @@ SCENES.snowriver = function (W, H, dk, rnd) {
 
   add(near, 'a', shade, C.snowShade); add(near, 'b', snowP, C.snow); add(near, 'c', rocks, C.rock); add(near, 'd', rockT, C.rockTop);
   add(near, 'e', gaps, C.gap); add(near, 'f', logs, C.log); add(near, 'g', logHi, C.logHi); add(near, 'h', ends, C.end); add(near, 'i', endC, C.endC);
-  add(near, 'j', roof, C.roof); add(near, 'k', st1, C.stone); add(near, 'l', st2, C.stone2); add(near, 'm', trim, C.trim); add(near, 'n', winD, C.win); add(near, 'o', winL, C.lit); add(near, 'p', door, C.door);
+  add(near, 'j', roof, C.roof); add(near, 'k', st1, C.stone); add(near, 'l', st2, C.stone2); add(near, 'm', trim, C.trim); add(near, 'n', winD, C.win); add(near, 'o', winL, C.lit); add(near, 'p', door, C.door); near.F = E(); add(near, 'F', doorB, C.doorB);
   near.A = E(); near.B = E(); near.C = E(); near.D = E(); near.E = E();
   add(near, 'A', rsnow + drift, C.snow); add(near, 'B', ice, C.ice); add(near, 'C', lamp, C.lit); add(near, 'D', poly(nbP), C.snow); add(near, 'E', nbShade, C.snowShade);
   stk(near, 's', mull + tw, C.mull, 0.9); stk(near, 't', shrub + grass, C.shrub, 1.6);
   if (ANIM) {
     ANIM.C = C; ANIM.hz = hz; ANIM.S = S; ANIM.wl = WL; ANIM.ridge = RG; ANIM.yTop = yTop; ANIM.plops = plops; ANIM.sparks = sparks.concat(bk.filter(function (p, j) { return j % 9 === 4; }).map(function (p) { return [p[0], p[1] + 3]; }));
-    ANIM.cab = {x: cx0, y: cy0, u: u, chim: chimTop, wins: wins, lamp: [cx0 + 10 * u, cy0 - 12 * u]};
+    ANIM.cab = {x: cx0, y: cy0, u: u, chim: chimTop, wins: wins, lamp: [lx, ly - 0.8 * u]};
   }
   return {sky: sky, far: far, refl: bg, mid: mid, near: near, band: {top: hz - H * 0.015, bg: river}};
 };
