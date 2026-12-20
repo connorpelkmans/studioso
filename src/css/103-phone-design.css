@@ -38,6 +38,8 @@
   /* phones: the task choices are a tidy list, one full-width row each */
   .acc-chip[data-kind="which"]{padding:12px 6px 12px 16px}
   .acc-chip[data-kind="which"] .acc-q{white-space:normal}
+  /* "How long do problem sets usually take you?" is a whole question: it wraps rather than running under the X */
+  .acc-chip[data-kind="usual"] .acc-q{white-space:normal}
   .acc-chip[data-kind="which"] .acc-opts{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:4px 10px 0 0;min-width:0;width:100%;box-sizing:border-box}
   .acc-chip[data-kind="which"] .acc-opt{width:100%;min-width:0;box-sizing:border-box;overflow:hidden;min-height:46px;padding:8px 14px;border-radius:14px;justify-content:flex-start;text-align:start;font-weight:600}
   .acc-chip[data-kind="which"] :is(.acc-other,[data-act="acc-other-back"]){min-height:44px;justify-content:center}
@@ -236,7 +238,8 @@
 /* Phones: the header reaches up behind the clock and battery, so that strip is always the header's colour and the logo sits just below the clock */
 @media (max-width:639px){
   :root{padding-top:0}
-  html{scroll-padding-top:0}
+  /* a field or button the page scrolls to (focus, Tab) stops above the bottom tab bar, not under it */
+  html{scroll-padding-top:0;scroll-padding-bottom:calc(var(--sb-snack-b) + 12px)}
   header.top{top:0!important}
   header.top,body.sb-scrolled header.top{padding-top:calc(max(0px, env(safe-area-inset-top,0px) - 10px) + 4px)!important}
   body.sb-scrolled header.top{padding-top:calc(max(0px, env(safe-area-inset-top,0px) - 10px) + 6px)!important}

@@ -182,14 +182,15 @@ const deckStats = d => {
   const last = d.quizzes[d.quizzes.length - 1], known = DR.deck(live, todayISO());
   return {total: cs.length, due, fresh, mastered, mastery, last, ready: known, known};
 };
-const allDueCount = () => decksArr().reduce((s, d) => s + d.cards.filter(cardDue).length, 0);
-// What a review session of these decks holds: every due card (up to 60) and up to 20 new ones
+const allDueCount = () => decksArr().reduce((s, d) => s + d.cards.filter(c => !c.draft && cardDue(c)).length, 0);
+// What a review session of these decks holds: every due card (up to 60) and up to 20 new ones.
+// due is every card due (as the Review tab's badge counts them); now is how many of them one session takes
 const STUDY_MAX = 60, STUDY_NEW = 20;
 function studyCounts(deckIds){
   const due = [], fresh = [];
   deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.draft) return; if (cardDue(c)) due.push({deckId: id, cardId: c.id, c}); else if (cardNew(c)) fresh.push({deckId: id, cardId: c.id, c}); }); });
   const p = sessionPlan(due, fresh);
-  return {due: p.owed.length + p.early.length, fresh: p.fresh.length};
+  return {due: due.length, now: p.owed.length + p.early.length, fresh: p.fresh.length};
 }
 // The Review tab shows how many cards are due
 // A deck's face is cut to its rounded shape in one piece (100-phone.css): its own corner radius, which differs by card style,
@@ -364,10 +365,12 @@ function reviewHeroHtml(){
   const exD = ex ? dayDiff(todayISO(), ex.due) : 0, exWords = ex ? `${ex.title} is ${exD === 0 ? "today" : exD === 1 ? "tomorrow" : `in ${exD} days`}` : "";
   let title, sub, mins = 0;
   if (ready) {
-    mins = Math.max(1, Math.round((n.due * 10 + n.fresh * 20) / 60));
+    mins = Math.max(1, Math.round((n.now * 10 + n.fresh * 20) / 60));
     // due and new cards are counted apart, so the number due matches the Review tab's badge (which counts due cards only)
     title = n.due && n.fresh ? `${n.due} card${n.due === 1 ? "" : "s"} due + ${n.fresh} new` : n.fresh ? `${n.fresh} new card${n.fresh === 1 ? "" : "s"} to learn` : `${ready} card${ready === 1 ? "" : "s"} ready to review`;
     sub = [`About ${mins} minute${mins === 1 ? "" : "s"}`, deckWords, exWords];
+    // more due than one session takes: the time is for this session, and the rest wait for the next
+    if (n.due > n.now) sub.splice(1, 0, `${n.now} this session, the rest next time`);
     // exam-aware: how many of today's cards count toward the nearest exam whose Prep Plan links their deck
     const forEx = {}; inC.forEach(d => { const e = fcTopicExam(d.id); if (e) { const k = d.cards.filter(c => !c.draft && cardDue(c)).length; if (k) forEx[e.id] = {e, n: ((forEx[e.id] || {}).n || 0) + k}; } });
     const fx = Object.values(forEx).sort((a, b) => a.e.due < b.e.due ? -1 : 1)[0];
@@ -703,13 +706,22 @@ const ROWS = {line: "\n", semicolon: ";", hashes: "####"};
 function parseCards(text, sep, rows){
   const out = [], bad = [];
   text = String(text || "").replace(/\r/g, "");
-  const by = rows && ROWS[rows] ? ROWS[rows] : text.includes("####") ? "####" : "\n";
+  const auto = !sep || sep === "auto";
+  // one line of "term,definition; term,definition" pairs: each pair is a card
+  const semiRows = auto && !(rows && ROWS[rows]) && !text.trim().includes("\n") && (() => { const p = text.split(";").filter(x => x.trim()); return p.length >= 2 && p.every(x => /\t| [-–—=] |:|,/.test(x)); })();
+  const by = rows && ROWS[rows] ? ROWS[rows] : text.includes("####") ? "####" : semiRows ? ";" : "\n";
   text.split(by).forEach(line => {
     line = by === "\n" ? line : line.replace(/^\n+|\n+$/g, "");
+    // a list's bullet or number ("- ", "• ", "1. ") isn't part of the term
+    if (auto) line = line.replace(/^\s*(?:[-*•–]\s+|\d{1,3}[.)]\s+)/, "");
     if (!line.trim()) return;
     let i = -1, s = "";
-    if (sep && sep !== "auto") { s = SEPS[sep]; i = line.indexOf(s); }
-    else for (const cand of ["\t", " - ", " – ", " — ", " : ", ": ", " = ", " ; ", ";", ","]) { const k = line.indexOf(cand); if (k > 0) { i = k; s = cand; break; } }
+    if (!auto) { s = SEPS[sep]; i = line.indexOf(s); }
+    else {
+      for (const cand of ["\t", " - ", " – ", " — ", " : ", ": ", " = ", " ; ", ";", ","]) { const k = line.indexOf(cand); if (k > 0) { i = k; s = cand; break; } }
+      // "H2O:water" (a colon with no space, not a time like 10:30)
+      if (i <= 0) { const m = /(?<!\d):|:(?!\d)/.exec(line); if (m && m.index > 0) { i = m.index; s = ":"; } }
+    }
     if (i <= 0) { bad.push(line); return; }
     const front = line.slice(0, i).trim(), back = line.slice(i + s.length).trim();
     if (front && back) out.push({front, back}); else bad.push(line);
@@ -942,7 +954,7 @@ function viewStudy(){
 }
 
 /* Quizzes made automatically from your cards */
-const normAns = s => String(s || "").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉]/g, c => String("⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c) >= 0 ? "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c) : "₀₁₂₃₄₅₆₇₈₉".indexOf(c))).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9%.\- ]+/g, " ").replace(/\b(the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
+const normAns = s => String(s || "").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉]/g, c => String("⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c) >= 0 ? "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c) : "₀₁₂₃₄₅₆₇₈₉".indexOf(c))).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\([^)]*\)/g, " ").replace(/[^\p{L}\p{M}\p{N}%.\- ]+/gu, " ").replace(/\b(the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
 function lev(a, b){
   if (a === b) return 0; if (!a.length) return b.length; if (!b.length) return a.length;
   let prev = Array.from({length: b.length + 1}, (_, i) => i);
@@ -1084,11 +1096,19 @@ function gradeNumeric(given, expected){
   const tol = k.whole && f === 1 ? 1e-9 * Math.max(1, Math.abs(kv)) : Math.max(0.006 * Math.abs(kv), k.step != null ? k.step / 2 : 0, 1e-12);
   return cands.some(v => isFinite(v) && Math.abs(v - kv) <= tol + 1e-12 * Math.abs(kv));
 }
+// The answers a key allows: "big / large", "big; large" and "big/large" are each word on its own. A slash with no spaces in
+// anything that reads as math ("1/x", "a/b", "sin/cos", "x/2") is a fraction, never two answers (typing "x" isn't "1/x")
+function gwAlts(expected){
+  const e = String(expected || ""), bare = e.split(/\s*;\s*/).every(p => p.split("/").length < 2 || (!/[\d^()+=*<>]|\b(sin|cos|tan|cot|sec|csc|log|ln|exp|sqrt|lim)\b/i.test(p) && p.split(/\s*\/\s*/).every(w => /^[\p{L}][\p{L}\p{M}' \-]*[\p{L}]$/u.test(w))));
+  return [e].concat(e.split(bare ? /\s*[\/;]\s*/ : /\s+\/\s+|\s*;\s*/));
+}
 function gradeWritten(given, expected){
-  const g = normAns(given); if (!g) return {correct: false};
+  const g = normAns(given);
+  // only symbols or emoji (nothing left once normalized): the same symbols count
+  if (!g) { const raw = String(given || "").trim(); return {correct: !!raw && !normAns(expected) && raw === String(expected || "").trim()}; }
   // a number marked as a number (and a key like "2/3" isn't split into "2" or "3" below)
   const nv = gradeNumeric(given, expected); if (nv != null) return {correct: nv};
-  const alts = [expected].concat(String(expected).split(/\s*[\/;]\s*/)).map(normAns).filter(Boolean);
+  const alts = gwAlts(expected).map(normAns).filter(Boolean);
   if (alts.includes(g)) return {correct: true};
   const gw = gwWords(g);
   for (const a of alts) {

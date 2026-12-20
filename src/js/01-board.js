@@ -886,6 +886,9 @@ function computeFocusNow(){
     x.need = n > 0 ? Math.max(0.25, Math.ceil(n * 4) / 4) : 0;
     x.needFlat = flat > 0 ? Math.max(0.25, Math.ceil(flat * 4) / 4) : 0;
   });
+  // A task moved to tomorrow (Move To… Tomorrow, or Wrap Up) gets no time today, so today's time goes to the next tasks instead of sitting empty
+  if (av) { try { const pd = av.sd ? av.sd.date : today, pn = av.sd ? av.sd.now : now.getHours() * 60 + now.getMinutes(), xsHosts = new Set(ranked.filter(x => x.t.xs).map(x => x.t.xs.id));
+    ranked.forEach(x => { const p = planPinsFor(x, pd, pn, xsHosts); if (p && p.off) x.capToday = 0; }); } catch (e) { } }
   const left = splitToday(ranked, th, th >= thSet - doneToday - 0.001);
   // A task you have done enough on today (or said was enough) has no time left today anywhere: not in the plan, the schedule or Do This Next
   ranked.forEach(x => { if (x.alloc > 0 && enoughToday(x.t, x)) { x.enough = true; x.alloc = 0; x.need = 0; } });
@@ -1081,7 +1084,7 @@ const eodLink = label => `<button type="button" class="link-btn dtl-eod" data-ac
   const nowM = sd.now;
   const anchor = rows.findIndex(x => x.e > nowM);
   const cards = rows.map((x, i) => {
-    const past = x.e <= nowM, on = x.s <= nowM && nowM < x.e, when = availRange(x.s, x.e), len = fmtHM((x.k === "tk" ? x.min : x.e - x.s) / 60) || "";
+    const past = x.e <= nowM, on = x.s <= nowM && nowM < x.e, when = availRange(x.s, x.e), len = fmtMins(x.k === "tk" ? x.min : x.e - x.s) || "";
     const cls = " dtl-c" + (past ? " past" : "") + (on ? " now" : ""), at = i === anchor ? " data-anchor" : "";
     // data-s/data-e: each card's times, so a block dragged along the strip (01-plan-move.js) knows the time under it
     // the day's last free block says when the day ends, as a link to change it (Schedule Settings > Study Time): 11 PM until it's set

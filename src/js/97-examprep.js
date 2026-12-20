@@ -259,7 +259,8 @@ const EXAMPREP = (() => {
     if (inp.rest && days.length >= 4 && days[days.length - 1].date === last) { days.pop(); restDay = true; }
     if (inp.light !== false && days.length >= 3) lightDay = days[days.length - 1];
     const reg = days.filter(d => d !== lightDay);
-    const maxT = intensity <= 60 ? 2 : MAX_TOPICS;
+    // (with one study day left, every topic has to fit on it: as many as hold a 20-minute session each)
+    const maxT = reg.length === 1 ? Math.max(MAX_TOPICS, Math.floor(reg[0].cap / (MIN_SESSION * 2))) : intensity <= 60 ? 2 : MAX_TOPICS;
     /* inp.need: the minutes of study this exam still needs (the planner's own estimate, less sessions already done). When the
        chosen intensity can't hold it, the days take more of their free time, up to what each has, so a 22% final needing
        10 hours doesn't get a 5-hour plan; and each topic's share grows to match (below). */
@@ -399,6 +400,19 @@ const EXAMPREP = (() => {
       const late = recapPool.filter(after).slice().reverse(), any = reg.filter(after).slice().reverse();
       const hit = firstFit([late.filter(d => !d.heavy), late, any], t, t.touches.recap, MIN_SESSION);
       if (hit) { putIn(hit.d, t, "recap", hit.m); lastTouch[t.id] = hit.d.date; }
+    });
+    /* What a topic's sessions couldn't place (its reviews need a later day, and an exam a day or two away has none) goes into
+       that topic's own sessions where their day still has room, latest first. Without it a close exam got a fraction of the
+       free time it has ("1h of study, needs 9h 45m" with hours free today). Card sessions keep their size (it's the cards due). */
+    order.filter(t => active.includes(t)).forEach(t => {
+      const mine = []; let placed = 0;
+      reg.forEach(d => d.items.forEach(it => { if ((it.topics || [])[0] === t.id) { placed += it.min; if (it.kind !== "cards") mine.push({d, it}); } }));
+      let miss = r5(t.min - placed);
+      for (const {d, it} of mine.reverse()) {
+        if (miss < 5) break;
+        const add = Math.min(miss, Math.floor((d.cap - d.used) / 5) * 5); if (add <= 0) continue;
+        it.min += add; d.used += add; miss -= add;
+      }
     });
     if (lightDay && lightMin) {
       const top = active.slice().sort((a, b) => b.score - a.score).slice(0, 3).map(t => t.name);

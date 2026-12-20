@@ -131,7 +131,8 @@ const FIXG = (() => {
 const M = () => window.SBGRADES && SBGRADES.math;
 const plan = () => (typeof PLAN !== "undefined" && PLAN ? PLAN : null);
 const locked = () => !!(window.SBPRO && SBPRO.locked());
-const left = cid => { try { return plan().runsLeft("fix", cid); } catch (e) { return 0; } };
+// (signed out it's the free allowance: opening it then asks them to sign in, rather than calling the free use spent)
+const left = cid => { try { return plan().shownLeft ? plan().shownLeft("fix", cid) : plan().runsLeft("fix", cid); } catch (e) { return 0; } };
 const r1 = v => Math.round(v * 10) / 10;
 const ptsTxt = v => `${r1(v)} ${r1(v) === 1 ? "pt" : "pts"}`;
 const WHY = "Fix This Grade shows where the points went and plans study sessions to close the gap.";
@@ -175,6 +176,8 @@ async function open(cid){
   const c = courseOf(cid), m = M(); if (!c || !m) return;
   let free = false;
   if (locked()) {
+    // signed out: their free use needs an account, so say that straight away (takeRun asks them to sign in)
+    if (plan().signedOut && plan().signedOut()) { await plan().takeRun("fix", cid); return; }
     const why = finalsSoon() ? FINALS_REASON : WHY, again = usedToday(cid);
     if (!(left(cid) > 0) && !again) { plan().runsGone("fix", why); return; }
     // asked first, so a curious tap doesn't spend the course's month (opened again the same day it's free, so no question then)

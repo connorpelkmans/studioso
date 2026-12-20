@@ -933,7 +933,9 @@ function taskForm(t, preset = {}){
   const planHint = () => {
     const f = new FormData(dlg.querySelector("form"));
     const probe = normTask(Object.assign(clone(t), {type: f.get("type"), hours: f.get("hours") === "" ? null : Number(f.get("hours")), pct: Number(f.get("pct") || 0),
-      status: f.get("status") || "todo", weight: f.get("weight") === "" ? null : Number(f.get("weight")), difficulty: f.get("difficulty") || "med", checklist: items}));
+      status: f.get("status") || "todo", weight: f.get("weight") === "" ? null : Number(f.get("weight")), difficulty: f.get("difficulty") || "med", checklist: items,
+      // the pages and course typed so far, so this estimate and the Pages line above agree
+      pages: Number(f.get("pages")) >= 1 ? Number(f.get("pages")) : undefined, courseId: f.get("courseId") || t.courseId || ""}));
     const w = dlg.querySelector("input[name=weight]"); w.placeholder = `typical ${typeDef(probe).w}`;
     const R = remainingOf(probe);
     const ms = MILESTONE(probe.type);

@@ -1020,7 +1020,8 @@ const AVAIL = (() => {
     (ext || []).forEach(x => {
       if (x.allDay || !x.start) { if (CLINICAL.test((x.label || "") + " " + (x.title || ""))) add(480, 960, "class", x.title || x.label || "Placement"); return; }
       if (!isT(x.start)) return;
-      const s = toMin(x.start), e = isT(x.end) ? toMin(x.end) : s;
+      // (the first night of an overnight event ends at "24:00": busy until midnight, its tail is the next day's piece)
+      const s = toMin(x.start), e = x.end === "24:00" ? 1440 : isT(x.end) ? toMin(x.end) : s;
       if (e > s) add(s, e, "class", x.title || x.label || "Class");
       // A calendar event (synced or your own) has no travel time of its own, so it gets your usual travel time, unless it's online
       if (e > s && x.travel && cfg.defBuf) { add(s - cfg.defBuf, s, "travel", "Travel to " + (x.title || "event")); add(e, e + cfg.defBuf, "travel", "Travel from " + (x.title || "event")); }

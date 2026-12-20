@@ -141,4 +141,8 @@ L.sync(R, fewer);
 ok(!R.items[q.id] && !R.order.includes(q.id) && !R.cur && R.items.z && R.order[R.order.length - 1] === "z" && !R.round.queue.includes(q.id), "the deck changed: a deleted card leaves the session, a new card joins as New");
 ok(L.counts(R).total === 11, "counts follow the deck");
 
+// a flipped sign or operator isn't a typo; hyphens in words still are forgiven; emoji answers compare as they are
+ok(!right("x+2y", "x-2y") && !right("2x-3", "2x+3") && !right("a*b", "a/b") && right("2x+3", "2x + 3"), "a different operator is a different answer");
+ok(right("self esteem", "self-esteem"), "a hyphen left out of a word is still right");
+ok(right("🙂", "🙂") && !right("🙁", "🙂") && !right("", "🙂"), "emoji answers compare as they are");
 console.log(`learn.test: ${n} checks passed`);

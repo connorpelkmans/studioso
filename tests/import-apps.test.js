@@ -172,6 +172,13 @@ ok(tasksDb.tasks[0].due === "2026-10-22" && tasksDb.tasks[0].priority === "high"
 const deckDb = IA.notionTable("Term,Definition,Tags\nOsmosis,Water moving across a membrane,bio\n,missing\nATP,Energy currency,", "Vocab abc.csv", T);
 ok(deckDb.kind === "deck" && deckDb.cards.length === 2 && deckDb.cards[0].back === "Water moving across a membrane", "a flashcard database");
 ok(IA.notionTable("Name,Tags,Created\nx,y,z", "Other.csv", T) === null, "another kind of table is left out");
+// two columns with no header: every row is a card (the first one too); with a header, the header isn't a card
+const bare = IA.notionTable("Osmosis,Water moving across a membrane\nATP,Energy currency", "vocab.csv", T);
+ok(bare && bare.cards.length === 2 && bare.cards[0].front === "Osmosis", "a headerless two-column list keeps its first row");
+const one = IA.notionTable("Osmosis,Water moving across a membrane", "vocab.csv", T);
+ok(one && one.cards.length === 1, "a one-row two-column list is one card");
+const named = IA.notionTable("Name,Notes\nOsmosis,Water moving", "Deck 0123456789abcdef0123456789abcdef.csv", T);
+ok(named && named.cards.length === 1 && named.cards[0].front === "Osmosis", "a header row of column names isn't a card");
 
 const files = [
   {name: "Export/Home 0123456789abcdef0123456789abcdef.md", text: "# Home\n\nWelcome page"},

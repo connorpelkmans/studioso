@@ -599,10 +599,19 @@ window.__sbPlanObj = () => PLAN;
      notes left. More on Tue, Dec 1."), "used" (the toast after one is used: the line, or with none left "That was your free Rubric
      Check. The next one comes Tue, Dec 1."). "" on Pro and the free weeks (nothing is counted). */
   const RUN_SHARED = {rubric: "shared by all papers"};
+  // Signed out on the free plan (no account, so no free uses yet: taking one asks them to sign in)
+  const signedOut = () => paywall() && !isPro() && !U() && !runsLocal() && !(RT && RT.guest);
+  // What to show as left: runsLeft, except that signed out it's the plan's allowance, not 0. A free use they haven't had isn't
+  // "used": the button keeps its free tag, and tapping it reaches takeRun, which asks them to sign in
+  function shownLeft(kind, id){
+    const n = runsLeft(kind, id);
+    if (n === 0 && signedOut()) { const rule = ruleOf(kind); return rule && Number(rule.n) > 0 ? Number(rule.n) : 0; }
+    return n;
+  }
   function freeLabel(kind, o){
     o = o || {};
     const rule = ruleOf(kind); if (!rule) return "";
-    const n = o.n != null ? Number(o.n) : runsLeft(kind, o.id); if (!Number.isFinite(n)) return "";
+    const n = o.n != null ? Number(o.n) : shownLeft(kind, o.id); if (!Number.isFinite(n)) return "";
     const per = rule.per, back = runsBack(kind), dated = (per === "month" || typeof per === "number") && !!back;
     const shared = RUN_SHARED[kind] || "", w = k => runWords(kind, k);
     if (o.as === "short") return `${n} free`;
@@ -735,6 +744,8 @@ window.__sbPlanObj = () => PLAN;
   function runsRule(kind){ const r = ruleOf(kind); return r ? `${r.n} free ${runWords(kind, r.n)} ${runPeriod(kind).how}`.trim() : ""; }
   // the Pro sheet when this period's free runs are used
   function runsGone(kind, why){
+    // signed out, nothing was used: they need an account for their free uses, not Pro
+    if (signedOut()) { signInFor(kind); return; }
     const rule = RUN_RULES[kind] || {};
     const used = rule.thing ? `You've used your free ${runWords(kind, 1)} for this ${rule.thing}.` : rule.per === "item" ? `You've used this paper's free ${runWords(kind, 1)} (the free plan has ${runsRule(kind)}).` : rule.each ? `You've used this month's free ${runWords(kind, 1)} for this course (the free plan has ${runsRule(kind)}).` : rule.n === 1 && rule.per === "term" ? `You've used this term's free ${runWords(kind, 1)}.` : rule.n === 1 && rule.per === "month" ? `You've used this month's free ${runWords(kind, 1)}.` : `You've used your ${runsRule(kind)}.`;
     const next = rule.per === "item" || rule.per === "ever" ? "Get" : rule.each ? `The next one for this course comes on ${runsBack(kind)}, or get` : rule.per === "term" ? "The next one comes next term, or get" : `The next one comes on ${runsBack(kind)}, or get`;
@@ -2001,7 +2012,7 @@ window.__sbPlanObj = () => PLAN;
     devicesSheet: () => devicesSheet(false),
     // the yearly price as a month ("$3.75"), in the price's own currency and style; "" when unknown
     yearlyPerMonth: () => { try { const y = prx().yearly, n = price(y); return n ? priceLike(y, n / 12) : ""; } catch (e) { return ""; } },
-    yearlyIntro, aiPending, freeWeeksWait, freeWeeksTry, freeWeeksAtSetup: () => paywall() && fwSetup(), turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, aiPending, freeWeeksWait, freeWeeksTry, freeWeeksAtSetup: () => paywall() && fwSetup(), turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, shownLeft, signedOut, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     // the free plan's "one of each" (an exam, a paper and FREE_PRESENTATIONS presentations a term)
     FREE_PRESENTATIONS, REHEARSE_FREE_BASICS, REHEARSE_GRACE_DAYS, REHEARSE_EXTEND_MAX_DAYS, REHEARSE_SAME_TALK_YES, REHEARSE_SAME_OVERLAP, REHEARSE_SAME_TITLES,
     runTerm: kind => runPeriod(kind).key, runsGuest: () => !U() && !runsLocal(),

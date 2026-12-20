@@ -45,8 +45,10 @@ var SBPRO = null;
   const focusLog = () => Array.isArray(S().focusLog) ? S().focusLog.filter(x => x && isDate(x.d) && Number(x.m) > 0) : [];
   hook("focus", e => {
     if (!e || (e.type !== "end" && e.type !== "early") || e.mode !== "focus" || !(Number(e.minutes) > 0)) return;
-    const t = e.taskId ? state.tasks[e.taskId] : null, start = new Date(Date.now() - Number(e.minutes) * 60000);
-    const row = {d: iso(start), h: start.getHours(), m: Math.round(Number(e.minutes)), c: t ? t.courseId || "" : String(e.courseId || ""), t: t ? t.id : "", r: String(e.routine || "").slice(0, 24)};
+    // the day the session ended (as the task's time and the day counts have it): one that ended overnight while Studyboard was
+    // closed, or ran past midnight, is one day, not the day it started and another
+    const t = e.taskId ? state.tasks[e.taskId] : null, end = Number(e.endAt) || Date.now(), start = new Date(end - Number(e.minutes) * 60000);
+    const row = {d: isDate(e.day) ? e.day : iso(new Date(end)), h: start.getHours(), m: Math.round(Number(e.minutes)), c: t ? t.courseId || "" : String(e.courseId || ""), t: t ? t.id : "", r: String(e.routine || "").slice(0, 24)};
     setS({focusLog: focusLog().concat([row]).slice(-600)});
   });
   hook("fc-rated", () => {
@@ -158,7 +160,7 @@ var SBPRO = null;
     if (dl.length >= 5) {
       const onDay = dl.filter(x => x === 0).length, early = dl.filter(x => x >= 1), avg = dl.filter(x => x >= 0).reduce((s, x) => s + x, 0) / Math.max(1, dl.filter(x => x >= 0).length);
       if (onDay / dl.length >= 0.4) { trait.dl = "clutch"; out.push({id: "deadline", emoji: "⏰", k: "Deadline Style", big: "Clutch", line: `${plural(onDay, "thing")} finished on the day ${onDay === 1 ? "it was" : "they were"} due. You like a little pressure, and it worked.`}); }
-      else if (avg >= 1 && early.length / dl.length >= 0.5) { trait.dl = "planner"; out.push({id: "deadline", emoji: "📅", k: "Deadline Style", big: "Ahead of Schedule", line: `On average you finished ${Math.round(avg * 10) / 10} days early. Future you says thanks.`}); }
+      else if (avg >= 1 && early.length / dl.length >= 0.5) { trait.dl = "planner"; out.push({id: "deadline", emoji: "📅", k: "Deadline Style", big: "Ahead of Schedule", line: `On average you finished ${Math.round(avg * 10) / 10} ${Math.round(avg * 10) / 10 === 1 ? "day" : "days"} early. Future you says thanks.`}); }
       else { trait.dl = "steady"; out.push({id: "deadline", emoji: "🎯", k: "Deadline Style", big: "Right on Time", line: `${plural(dl.filter(x => x >= 0).length, "thing")} in before the deadline, without the drama.`}); }
     }
     // the latest you finished something (after 9 PM, counting past midnight as later still)
@@ -168,7 +170,7 @@ var SBPRO = null;
     // the card on repeat, and the one that kept getting you
     const cards = Object.values(state.decks || {}).flatMap(d => (d.cards || []).filter(c => inR(c.last, R) && c.front).map(c => ({c, d})));
     const rep = cards.slice().sort((a, b) => (b.c.seen || 0) - (a.c.seen || 0))[0];
-    if (rep && (rep.c.seen || 0) >= 8) out.push({id: "repeat", count: `\u00D7${rep.c.seen}`, k: "On Repeat", big: clip(rep.c.front, 60), line: `You played this card ${rep.c.seen} times${rep.c.right ? ` and got it right ${rep.c.right}` : ""}. From ${rep.d.name}.`});
+    if (rep && (rep.c.seen || 0) >= 8) out.push({id: "repeat", count: `\u00D7${rep.c.seen}`, k: "On Repeat", big: clip(rep.c.front, 60), line: `You played this card ${rep.c.seen} times${rep.c.right ? ` and got it right ${rep.c.right === 1 ? "once" : `${rep.c.right} times`}` : ""}. From ${rep.d.name}.`});
     const foe = cards.filter(x => x !== rep).sort((a, b) => (b.c.wrong || 0) - (a.c.wrong || 0))[0];
     if (foe && (foe.c.wrong || 0) >= 3) out.push({id: "nemesis", count: `${foe.c.wrong} misses`, k: "Your Nemesis", big: clip(foe.c.front, 60), line: `This one got you ${foe.c.wrong} times.${(foe.c.box || 0) >= 4 ? " But you beat it in the end." : " Rematch next term?"}`});
     // long sessions or short bursts
@@ -2623,7 +2625,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const P = SBPRO;
   /*NOTELINK-START*/
   const LINK_RE = /\[\[([^[\]\n]{1,200})\]\]/g;
-  const keyOf = s => String(s || "").toLowerCase().replace(/[[\]]/g, "").replace(/\s+/g, " ").trim();
+  // (a leading Markdown heading mark is not part of a name, so "[[# Lecture 22]]" made before still finds "Lecture 22")
+  const keyOf = s => String(s || "").toLowerCase().replace(/[[\]]/g, "").replace(/^\s*#{1,6}[ \t]+/, "").replace(/\s+/g, " ").trim();
   const linkName = s => String(s || "").replace(/[[\]\n]/g, "").replace(/\s+/g, " ").trim().slice(0, 190);
   function splitTarget(raw){
     const m = /^(.*?)#p(?:age)?\s*(\d{1,4})\s*$/i.exec(String(raw || ""));
@@ -2635,7 +2638,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     while ((m = LINK_RE.exec(s))) { const t = splitTarget(m[1]); if (t.name) out.push({raw: m[0], name: t.name, page: t.page, at: m.index, len: m[0].length}); }
     return out;
   }
-  const noteTitle = text => (String(text || "").split("\n").map(l => l.replace(/\[\[|\]\]/g, "").trim()).find(l => /[\p{L}\p{N}]/u.test(l)) || "").slice(0, 120);
+  // a first line written as a heading ("# Lecture 22") is named without its #, as in Search and Recently Deleted
+  const noteTitle = text => (String(text || "").split("\n").map(l => l.replace(/\[\[|\]\]/g, "").replace(/^\s*#{1,6}[ \t]+/, "").trim()).find(l => /[\p{L}\p{N}]/u.test(l)) || "").slice(0, 120);
   const KINDS = ["note", "task", "deck", "file", "board"];
   function buildIndex(items){
     const idx = new Map();
@@ -4784,14 +4788,14 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const f = fileOf(); if (!f || !h) return;
     if (h.n && state.notes[h.n]) { const id = h.n; if (dlg.open) dlg.close(); if (P.openLink) P.openLink({kind: "note", id}); return; }
     if (to === undefined && noteBoards().length) { askBoard(R.popAt, b => hlNote(h, b)); return; }
-    const n = noteFrom(`“${h.t}”\n${cmLinkTo(f, h.p)}`, f, undefined, to);
+    const n = noteFrom(`“${h.t}”\n${linkTo(f, h.p)}`, f, undefined, to);
     saveHl(mine().map(x => x.id === h.id ? Object.assign({}, x, {n: n.id}) : x)); hidePop(); if (R && R.side) side();
   }
   function allToNote(to){
     if (to === undefined && noteBoards().length) { const b = dlg.querySelector('[data-act="pdr-all-note"]'); askBoard(b && b.getBoundingClientRect(), x => allToNote(x)); return; }
     const f = fileOf(), list = mine().filter(h => h.t || h.cm).sort((a, b) => a.p - b.p || a.at - b.at); if (!f || !list.length) return;
     let text = `Highlights: ${f.name}\n`;
-    for (const h of list) { const add = `\n“${h.t}” ${cmLinkTo(f, h.p)}\n`; if (text.length + add.length > 7900) { text += "\n…"; break; } text += add; }
+    for (const h of list) { const add = `\n“${h.t}” ${linkTo(f, h.p)}\n`; if (text.length + add.length > 7900) { text += "\n…"; break; } text += add; }
     noteFrom(text, f, `Note made from ${list.length} highlight${list.length === 1 ? "" : "s"}`, to);
   }
   function cardForm(h){
