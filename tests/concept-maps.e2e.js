@@ -383,7 +383,9 @@ function SEED(){
     await pl.evaluate(() => { const s = window.__sbProStudy.state(); s.settings.style = Object.assign({}, s.settings.style, {skin: "classic"}); });
     await pl.click(".cm-x"); await pl.waitForTimeout(250); await act(pl, "cm-open", "c2", {kind: "course", map: "m1"}); await pl.waitForSelector(".cm-node");
     await pl.click('.cm-tools [data-cm="looks"]'); await pl.waitForSelector(".cm-looks");
-    ok(await pl.locator(".cm-look").count() >= 104 && await pl.locator('.cm-look[data-v^="t-"]').count() === 0 && await pl.locator('.cm-look.on[data-v="theme"]').count() === 1, "Map Style: Plain, Match My Theme, 20 subjects and every app theme, each with its own style; a new map matches the theme");
+    // (a theme without a style of its own would show as "t-<id>": named, so a new theme that needs one says which)
+    const lkN = await pl.locator(".cm-look").count(), lkT = await pl.evaluate(() => [...document.querySelectorAll('.cm-look[data-v^="t-"]')].map(b => b.dataset.v.slice(2)).join(", "));
+    ok(lkN >= 104 && !lkT && await pl.locator('.cm-look.on[data-v="theme"]').count() === 1, "Map Style: Plain, Match My Theme, 20 subjects and every app theme, each with its own style; a new map matches the theme" + (lkT ? " (no style of its own: " + lkT + ")" : ""));
     // a trackpad or mouse wheel over the list scrolls the list (not the map's zoom)
     const k0 = await pl.evaluate(() => SBCMAP.state().view.k), lb = await pl.locator(".cm-panel").boundingBox();
     await pl.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2); await pl.mouse.wheel(0, 400); await pl.waitForTimeout(250);
