@@ -132,6 +132,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return reply({ error: "method not allowed" }, 405, nowS);
   try {
+    if (Number(req.headers.get("content-length") || 0) > 4096) return reply({ error: "bad request" }, 400, nowS);
     const body = await req.json().catch(() => null) as { id?: unknown; sha?: unknown; preview?: unknown; device?: unknown } | null;
     const id = String(body?.id ?? ""), sha = String(body?.sha ?? ""), wantPreview = body?.preview === true;
     if (!ID.test(id) || !SHA.test(sha)) return reply({ error: "bad request" }, 400, nowS);
@@ -159,7 +160,9 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     const uid = await who();
     // an expired sign-in: the app refreshes it and asks again (never treated as a guest)
     if (signedIn && !uid) return reply({ error: "sign in first", why: "signin" }, 401, nowS);
-    const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("cf-connecting-ip") || "";
+    // the address Supabase's edge saw (not the first X-Forwarded-For entry, which the caller writes)
+    const xff = (req.headers.get("x-forwarded-for") || "").split(",").map(x => x.trim()).filter(Boolean);
+    const ip = (req.headers.get("cf-connecting-ip") || "").trim() || xff[xff.length - 1] || "";
     const netKey = `n:${await sha256("studyboard-net|" + ip)}`;
     const device = typeof body?.device === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(body.device) ? body.device : "";
 

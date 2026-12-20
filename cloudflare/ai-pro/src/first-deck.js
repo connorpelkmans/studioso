@@ -67,7 +67,8 @@ export async function firstDeck(request, env, deps, json) {
   // one per device, ever; at most PER_IP per network a day
   const dev = deps.allowance("fd:" + await sha("dev:" + device));
   if (!(await dev.once())) return json({ error: "used" }, 409);
-  const ip = request.headers.get("cf-connecting-ip") || "";
+  // (an IPv6 address counts by its network, the first half: one connection hands out any number of full addresses)
+  const ip0 = request.headers.get("cf-connecting-ip") || "", ip = ip0.includes(":") ? ip0.toLowerCase().split(":").slice(0, 4).join(":") : ip0;
   if (!(await deps.allowance(`ip:${day}:` + await sha("ip:" + ip)).count(PER_IP))) { await dev.undoOnce(); return json({ error: "busy" }, 429); }
   // the worst this deck could use, held only if it fits under the cap, with everything else today
   const user = `${course ? "Course: " + course + "\n" : ""}Notes:\n${notes}\n\nMake exactly ${count} flashcards from these notes.`;

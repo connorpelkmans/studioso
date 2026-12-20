@@ -177,8 +177,19 @@ async function callback(url: URL, d: Deps, s: ReturnType<typeof settings>): Prom
     const made = await d.fetch(`${s.base}/auth/v1/admin/users`, { method: "POST", headers: H, body: JSON.stringify({ email: who.email, email_confirm: true,
       user_metadata: Object.assign({ provider_hint: "azure", ms_how: who.how }, name ? { full_name: name, name, first_name: name.split(" ")[0] } : {}) }) });
     if (!made.ok && made.status !== 422) { const t = await made.text().catch(() => ""); if (!/already|registered|exists/i.test(t)) { d.log("ms-signin: create user", made.status, t.slice(0, 160)); return fail("Couldn't make your Studyboard account. Try again."); } }
-    const link = await d.fetch(`${s.base}/auth/v1/admin/generate_link`, { method: "POST", headers: H, body: JSON.stringify({ type: "magiclink", email: who.email }) });
-    const j: any = await link.json().catch(() => null);
+    const makeLink = async () => { const r = await d.fetch(`${s.base}/auth/v1/admin/generate_link`, { method: "POST", headers: H, body: JSON.stringify({ type: "magiclink", email: who.email }) }); return { r, j: (await r.json().catch(() => null)) as any }; };
+    let { r: link, j } = await makeLink();
+    // An account that already had this address but never confirmed it was made by someone typing the address and a password,
+    // and nothing shows that was this person. Signing in here confirms the address, so that password is thrown away first
+    // (otherwise whoever typed it could sign in to this student's account afterwards); they can still choose "Forgot password".
+    if (!made.ok && link.ok && j) {
+      const uidX = j.id || (j.user && j.user.id), conf = j.email_confirmed_at || j.confirmed_at || (j.user && (j.user.email_confirmed_at || j.user.confirmed_at));
+      if (typeof uidX === "string" && /^[0-9a-f-]{36}$/i.test(uidX) && !conf) {
+        const put = await d.fetch(`${s.base}/auth/v1/admin/users/${uidX}`, { method: "PUT", headers: H, body: JSON.stringify({ password: b64u(d.random(36)) }) });
+        if (!put.ok) { d.log("ms-signin: reset unconfirmed password", put.status); return fail("Couldn't finish signing you in. Try again."); }
+        ({ r: link, j } = await makeLink());
+      }
+    }
     const hash = j && (j.hashed_token || (j.properties && j.properties.hashed_token));
     if (!link.ok || typeof hash !== "string" || !hash) { d.log("ms-signin: generate link", link.status, j && (j.msg || j.error_description || j.error)); return fail("Couldn't finish signing you in. Try again."); }
     d.log("ms-signin: ok", who.how, claims.tid === PERSONAL_TENANT ? "personal" : "organization");

@@ -7,12 +7,17 @@ function normDeck(d){
   // a blank name (from an import) would leave the deck's card with no title
   if (typeof d.name !== "string" || !d.name.trim()) d.name = "Untitled Deck";
   if (!Array.isArray(d.cards)) d.cards = [];
-  d.cards = d.cards.filter(c => c && c.id).map(c => Object.assign({front: "", back: "", box: 0, due: "", seen: 0, right: 0, wrong: 0}, c));
+  // the counts are numbers whatever a file brought in (they're drawn into the page as they are; a backup made elsewhere could
+  // hold text there): a real number stays exactly as it is
+  const num0 = v => typeof v === "number" && isFinite(v) ? v : (isFinite(Number(v)) && v !== null && typeof v !== "object" && typeof v !== "boolean" ? Number(v) : 0);
+  const scored = r => { if (r && typeof r === "object") { if ("score" in r) r.score = num0(r.score); if ("total" in r) r.total = num0(r.total); } return r; };
+  d.cards = d.cards.filter(c => c && c.id).map(c => { c = Object.assign({front: "", back: "", box: 0, due: "", seen: 0, right: 0, wrong: 0}, c); c.box = num0(c.box); c.seen = num0(c.seen); c.right = num0(c.right); c.wrong = num0(c.wrong); return c; });
   // copied: the card's text came straight from a course file (a PDF highlight); AI writing from the deck won't repeat it (kept when the card is edited)
   d.cards.forEach(c => { if ("copied" in c) { if (c.copied) c.copied = true; else delete c.copied; } });
   if (!Array.isArray(d.quizzes)) d.quizzes = [];
+  d.quizzes = d.quizzes.filter(q => q && typeof q === "object").map(scored);
   if (!Array.isArray(d.aiQuizzes)) d.aiQuizzes = [];
-  d.aiQuizzes = d.aiQuizzes.filter(q => q && q.id && Array.isArray(q.questions)).map(q => Object.assign({title: "Practice Quiz", style: "", results: [], sources: []}, q, {questions: q.questions.filter(x => x && x.id).map(x => Object.assign({type: "single", stem: "", options: [], correct: [], answer: "", rationale: "", notes: [], topic: "", source: ""}, x))}));
+  d.aiQuizzes = d.aiQuizzes.filter(q => q && q.id && Array.isArray(q.questions)).map(q => Object.assign({title: "Practice Quiz", style: "", results: [], sources: []}, q, {results: (Array.isArray(q.results) ? q.results : []).filter(r => r && typeof r === "object").map(scored), questions: q.questions.filter(x => x && x.id).map(x => Object.assign({type: "single", stem: "", options: [], correct: [], answer: "", rationale: "", notes: [], topic: "", source: ""}, x))}));
   return d;
 }
 // Your own order (set by dragging) comes first; decks never moved follow, oldest first
