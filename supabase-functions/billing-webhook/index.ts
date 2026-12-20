@@ -340,6 +340,18 @@ async function bucksEvent(d: Deps, e: any, uid: string, pack: string, source: st
 }
 export const plusMonths = (ms: number, n: number): number => { const t = new Date(ms); t.setUTCMonth(t.getUTCMonth() + n); return t.getTime(); };
 
+// Anyone can log in to RevenueCat under any account's id (the id is not a secret), buy or restore there and move the purchase
+// away again, which makes RevenueCat send "ended" or "refunded" events for an account whose own subscription is untouched.
+// So before Pro is taken away on RevenueCat's word, RevenueCat is asked whether that account still holds an active
+// entitlement. Needs the optional REVENUECAT_API_KEY secret (a RevenueCat secret API key); without it nothing is checked.
+async function rcStillActive(d: Deps, uid: string): Promise<boolean> {
+  const k = d.env("REVENUECAT_API_KEY").trim(); if (!k) return false;
+  const r = await d.fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(uid)}`, { headers: { Authorization: `Bearer ${k}` } });
+  if (!r.ok) throw new Error(`revenuecat subscriber ${r.status}`);   // answered 500, so RevenueCat sends the event again
+  const ents = Object.values((((await r.json().catch(() => null)) as any)?.subscriber?.entitlements || {})) as any[];
+  return ents.some(x => x && (x.expires_date == null || Date.parse(String(x.expires_date)) > d.now()));
+}
+
 async function handleRevenueCat(req: Request, d: Deps, raw: string): Promise<Response> {
   // (spaces and line breaks around the password are dropped on both sides: a pasted secret often carries a trailing newline)
   const want = d.env("REVENUECAT_WEBHOOK_AUTH").trim();
@@ -362,6 +374,7 @@ async function handleRevenueCat(req: Request, d: Deps, raw: string): Promise<Res
     // Purchases moved to another account
     const out: string[] = [];
     for (const id of ((e.transferred_from || []) as string[]).map(validUid).filter(Boolean) as string[]) {
+      if (await rcStillActive(d, id)) { out.push("still entitled"); continue; }
       out.push(await apply(d, { ...base, event_id: `${e.id}:${id}`, state: "ended", uid_hint: id }));
     }
     return json({ ok: out.join(",") || "nothing to move" });
@@ -407,8 +420,10 @@ async function handleRevenueCat(req: Request, d: Deps, raw: string): Promise<Res
         : { ...base, event_id: e.id, state: "lifetime", uid_hint: uid, external_id: ext, fresh: true });
     }
     case "CANCELLATION":
+      if (e.cancel_reason === "CUSTOMER_SUPPORT" && await rcStillActive(d, uid)) return json({ ignored: "still entitled" });
       return done({ ...base, event_id: e.id, uid_hint: uid, state: e.cancel_reason === "CUSTOMER_SUPPORT" ? "revoke" : "renew_off" });
     case "EXPIRATION":
+      if (await rcStillActive(d, uid)) return json({ ignored: "still entitled" });
       return done({ ...base, event_id: e.id, state: "ended", uid_hint: uid });
     default:
       return json({ ignored: e.type });

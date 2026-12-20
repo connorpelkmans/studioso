@@ -51,7 +51,7 @@ export function candidates(lms: Lms, domains: string[]): string[] {
   const own = (subs: string[]) => doms.flatMap(dm => subs.map(s => `${s}.${dm}`));
   const out = lms === "brightspace" ? [...own(["learn", "d2l", "brightspace", "elearning", "mycourses", "courses", "lms", "online", "elearn", "mylearning", "onlinelearning", "mycourses2", "courselink", "avenue", "onq", "owl"]), ...slugs.flatMap(s => [`${s}.brightspace.com`, `${s}.desire2learn.com`, `${s}-sb.brightspace.com`])]
     : lms === "canvas" ? [...own(["canvas", "learn", "courses", "lms", "elearning", "online", "bcourses", "canvas-prod"]), ...slugs.map(s => `${s}.instructure.com`)]
-    : lms === "moodle" ? [...own(["moodle", "learn", "elearning", "lms", "courses", "online", "classes", "ilearn", "mycourses", "e-learning", "vle", "eclass", "moodle2", "learning", "elearn", "keats", "lms2", "ecampus"]), ...slugs.map(s => `${s}.moodlecloud.com`)]
+    : lms === "moodle" ? [...own(["moodle", "learn", "elearning", "lms", "courses", "online", "classes", "ilearn", "mycourses", "e-learning", "vle", "eclass", "moodle2", "learning", "elearn", "keats", "lms2", "ecampus"])]   // not <name>.moodlecloud.com: anyone can register that name, and students would be sent to sign in there
     : [...own(["blackboard", "bb", "learn", "mycourses", "courses", "elearning", "online", "bblearn", "lms", "elearn", "learning"]), ...slugs.map(s => `${s}.blackboard.com`)];
   return [...new Set(out)].filter(h => HOST.test(h));
 }
@@ -104,6 +104,8 @@ export async function probeX(d: Deps, lms: Lms, host: string, need: string[] = [
         seen += " " + next.href.toLowerCase();
         // off to the school's sign-in (Microsoft, Google, a school login page): the site is where it came from
         if (SSO.test(nh) && nh !== cur) { sso = true; const h2 = markHost || (seenMark ? cur : ""); return h2 && owns(seen) ? ans(h2) : none; }
+        // only on to public web addresses (not this server's own network, an IP address or another scheme)
+        if (!/^https?:$/.test(next.protocol) || next.port || !HOST.test(nh) || /^\d+(\.\d+){3}$/.test(nh) || /(^|\.)(internal|local|localhost|localdomain|home|lan|corp|intranet)$/.test(nh)) return after();
         url = next.href; cur = nh;
         continue;
       }
@@ -173,10 +175,17 @@ export async function canvasDirectoryX(d: Deps, name: string, doms: string[], to
 }
 
 const LMS_ALL: Lms[] = ["canvas", "brightspace", "blackboard", "moodle"];
+function clientIp(h: Headers): string {
+  const cf = (h.get("cf-connecting-ip") || "").trim();
+  if (cf) return cf.slice(0, 64);
+  const xff = (h.get("x-forwarded-for") || "").split(",").map(x => x.trim()).filter(Boolean);
+  return (xff[xff.length - 1] || "unknown").slice(0, 64);
+}
 export async function handle(req: Request, d: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
   try {
+    if (Number(req.headers.get("content-length") || 0) > 1000) return json({ error: "bad request" }, 400);
     const text = await req.text();
     if (text.length > 1000) return json({ error: "bad request" }, 400);
     const body = (() => { try { return JSON.parse(text || "{}"); } catch (_e) { return {}; } })() as { key?: unknown; lms?: unknown };
@@ -205,9 +214,10 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     want.forEach(l => { const r = kept.find(x => x && x.lms === l); if (fresh(r)) got[l] = r.host || ""; });
     if (want.every(l => l in got)) return answer(got);
     // a few lookups a minute from one visitor
-    const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
-    const rl = await (await rest("rpc/studyboard_plan_rate_hit", { method: "POST", body: JSON.stringify({ p_key: `lmsfind:${ip}`, p_max: 20, p_window: 600 }) })).json().catch(() => true);
-    if (rl === false) return json({ error: "rate_limited" }, 429);
+    // (the address Supabase's edge saw, not the first X-Forwarded-For entry, which the caller writes)
+    const ip = clientIp(req.headers);
+    const rl = await rest("rpc/studyboard_plan_rate_hit", { method: "POST", body: JSON.stringify({ p_key: `lmsfind:${ip}`, p_max: 20, p_window: 600 }) }).then(r => r.json()).catch(() => null);
+    if (rl !== true) return json({ error: "rate_limited" }, 429);
     const school = ((await (await rest(`schools?key=eq.${k}&select=name,domains,web,kind,city`)).json()) as any[])[0];
     if (!school) return answer(got);
     // a high school's district: in its key (US public schools' NCES id), or in school_districts
