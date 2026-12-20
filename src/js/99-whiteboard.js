@@ -1080,6 +1080,8 @@ var SBWB = null;
 
   /* The marker tray (tools under the board) */
   function setTool(t){ fontMenu(false); if (ED && t !== "text") endText(); if (t !== "select" && SEL) select(null); T.tool = t; saveT(); trayDraw(); dirty(true); }
+  // the open writing style or text size menu (fontMenu)
+  let FM = null;
   function trayDraw(){
     if (!tray) return;
     // Editing or selecting text shows the text options, so size and writing style apply to it
@@ -1107,6 +1109,8 @@ var SBWB = null;
       <div class="wb-hist" role="group" aria-label="Undo and redo">${b("undo", "", "Undo (Ctrl+Z)", IC.undo, false, ' class="wb-u"')}${b("redo", "", "Redo (Ctrl+Shift+Z)", IC.redo, false, ' class="wb-r"')}</div>
       <button type="button" class="wb-fold" data-wb="fold" aria-label="Hide tools" title="Hide Tools" aria-expanded="true">${IC.fold}</button>
       <div class="wb-opts">${opts}</div>`;
+    // a writing style or size menu that's open stays open across the redraw: its new button says so
+    if (FM) { const fb = tray.querySelector(`.wb-fontpick[data-id="${FM.dataset.kind}"]`); if (fb) fb.setAttribute("aria-expanded", "true"); }
     frame.dataset.tool = t0;
     miniDraw(t0);
     trayState();
@@ -1137,7 +1141,6 @@ var SBWB = null;
     if (had) (on ? m : fb) && (on ? m : fb).focus({preventScroll: true});
   }
   // A writing style
-  let FM = null;
   // kind: "font" (writing style) or "size" (text size)
   function fontMenu(open, kind){
     const wasKind = FM && FM.dataset.kind;
