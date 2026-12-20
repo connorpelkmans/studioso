@@ -1236,7 +1236,7 @@ notify pgrst, 'reload schema';
 -- Quiz Battle is opt-in
 alter table public.group_items drop constraint if exists group_items_kind_check;
 alter table public.group_items add constraint group_items_kind_check
-  check (kind in ('deck', 'task', 'quiz', 'event', 'qa', 'answer', 'link', 'minutes', 'role', 'avail', 'topics', 'topic', 'gfile', 'battle'));
+  check (kind in ('deck', 'task', 'quiz', 'event', 'qa', 'answer', 'link', 'minutes', 'role', 'avail', 'topics', 'topic', 'gfile', 'battle')) not valid;   -- not valid: when this file runs again, later kinds (added below) are kept; the last list is checked in full
 create unique index if not exists group_items_one_battle on public.group_items (group_id, user_id) where kind = 'battle';
 notify pgrst, 'reload schema';
 
