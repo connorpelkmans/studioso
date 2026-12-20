@@ -41,7 +41,8 @@ module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIN
   // ---------- the cliff with the golden mask and the falls ----------
   const cliffTop = [[900, 640], [918, 420], [950, 340], [1010, 300], [1080, 282], [1160, 290], [1230, 272], [1300, 282], [1300, 660]];
   b += P(poly(cliffTop), c.cliff) + P(poly([[1170, 300], [1230, 272], [1300, 282], [1300, 660], [1180, 660], [1200, 480]]), c.cliffSh) + P(poly([[918, 420], [950, 340], [1010, 300], [984, 380], [944, 470], [924, 560]]), c.jungleHi, `opacity=".25"`);
-  let ledges = ""; [[930, 440, 50], [946, 520, 44], [1206, 390, 70], [1214, 470, 60], [1230, 560, 60], [936, 600, 40]].forEach(([x, y, w]) => { ledges += seg(x, y, x + w, y + R(-5, 5)); }); b += Sk(ledges, c.cliffDk, 4, `opacity=".7"`);
+  // (the ledges are kept clear of the hanging vines below, so no ledge crosses a vine)
+  let ledges = ""; [[926, 476, 36], [946, 520, 44], [1206, 390, 70], [1214, 470, 60], [1230, 560, 60], [936, 600, 40]].forEach(([x, y, w]) => { ledges += seg(x, y, x + w, y + R(-5, 5)); }); b += Sk(ledges, c.cliffDk, 4, `opacity=".7"`);
   let ctop = "", chi = ""; for (let x = 930; x < 1300; x += 26) { const y = yAt(cliffTop.slice(1, 8), x) + 2, t = canopy(x, y - 8, R(20, 30), 6); ctop += t.d; chi += t.hi; } b += P(ctop, c.jungle) + P(chi, c.jungleHi);
   // vines with flowers hanging down the cliff
   let cv = "", cf = ""; [[960, 330, 120], [1000, 300, 90], [1210, 290, 150], [1250, 280, 110]].forEach(([x, y, L]) => { cv += `M${x} ${y}q${n1(R(-8, 8))} ${L / 2} ${n1(R(-4, 4))} ${L}`; for (let k = 20; k < L; k += 26) cf += circ(x + R(-3, 3), y + k, 3.2); });
