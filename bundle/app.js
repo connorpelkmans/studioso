@@ -8646,7 +8646,7 @@ function devNoneText(){
   const gpu = !!(navigator.gpu || (window.__SB_TEST && window.__SB_GPU_STUB));
   if (devPhone()) return "Free AI that runs on your own device isn't available in this phone's browser. On a computer, Chrome, Edge and Safari run it for free; on iPhone, the Studyboard app uses Apple Intelligence. A free key below works everywhere.";
   if (!gpu) return "This browser can't run AI on your computer (it doesn't support WebGPU). An up-to-date Chrome, Edge or Safari can, for free and without a key. Or add a free key below.";
-  return "This computer's graphics chip doesn't have enough memory to run free AI here. A free key below works instead.";
+  return "This computer can't run the free AI itself. A free key below works instead.";
 }
 function devUnreadable(r, what){
   const L = devLabel(), hand = r.engine === "tesseract" && r.text.length >= 15;
