@@ -2789,14 +2789,21 @@ SCENES.reading = function (W, H, dk, rnd) {
   else add(far, 'a', poly([[w.x, w.y + w.h], [w.x + w.w, w.y + w.h], [w.x + w.w * 0.85, H], [w.x - w.w * 0.45, H]]), 'rgba(255,242,215,0.55)');
   // the window: depth along the inner frame, glass glints, a few houses on the far hill
   var X = w.x, Y = w.y, ww = w.w, wh = w.h, hz = Y + wh * 0.66;
-  add(refl, 'i', rect(X, Y, ww, fr0 * 0.7) + rect(X, Y, fr0 * 0.55, wh), dk ? 'rgba(0,0,0,0.28)' : 'rgba(90,60,40,0.14)');
-  // the houses get roofs of their own colour and a chimney (at night they were flat blobs with two lit windows, like eyes)
-  if (!ph) { var hs = '', hr = '', hw2 = ''; [[0.16, 1], [0.34, 0.8], [0.7, 0.9], [0.86, 1.1]].forEach(function (q, i) { var hx = X + ww * q[0], hy = hz + wh * 0.05 + (i % 2) * 4, s2 = ww * 0.045 * q[1]; hs += rect(hx - s2, hy - s2 * 1.1, s2 * 2, s2 * 1.1); hr += poly([[hx - s2 * 1.25, hy - s2 * 1.05], [hx, hy - s2 * 2.1], [hx + s2 * 1.25, hy - s2 * 1.05]]) + rect(hx + s2 * 0.45, hy - s2 * 1.95, s2 * 0.3, s2 * 0.6); hw2 += rect(hx - s2 * 0.55, hy - s2 * 0.75, s2 * 0.4, s2 * 0.38) + rect(hx + s2 * 0.15, hy - s2 * 0.75, s2 * 0.4, s2 * 0.38); });
-    add(refl, 'j', hs, dk ? '#3A3858' : '#E2D2BC'); add(refl, 'n', hr, dk ? '#22223A' : '#B98A7A'); add(refl, 'k', hw2, dk ? '#F6C870' : '#8A7468'); }
-  add(refl, 'l', b2_polyA([[X + ww * 0.08, Y + wh * 0.42], [X + ww * 0.2, Y + wh * 0.04], [X + ww * 0.27, Y + wh * 0.04], [X + ww * 0.15, Y + wh * 0.42]]) + b2_polyA([[X + ww * 0.62, Y + wh * 0.42], [X + ww * 0.72, Y + wh * 0.06], [X + ww * 0.75, Y + wh * 0.06], [X + ww * 0.65, Y + wh * 0.42]]), dk ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.28)');
+  // the view is restacked so the houses stand on the far hill BEHIND the trees: hills (f), then the houses' walls, roofs and
+  // windows (g, h, i), then the trees (j), the window's frame and mullions (k), the frame's inner shadow (l) and glints (m)
+  var trees = refl.g, frame = refl.h; refl.g = E(); refl.h = E(); refl.j = trees; refl.k = frame;
+  add(refl, 'l', rect(X, Y, ww, fr0 * 0.7) + rect(X, Y, fr0 * 0.55, wh), dk ? 'rgba(0,0,0,0.28)' : 'rgba(90,60,40,0.14)');
+  // the houses sit on the hill's higher stretches, just below its crest (where the trees in front leave them in view), roofs
+  // and chimneys in their own colour; at night the walls are a moonlit tone lighter than the hill, the roofs darker, so they read
+  var hillY = function (x) { return hz + wh * 0.05 * Math.sin(x / (ww * 0.25) + 1) + wh * 0.03 * Math.sin(x / (ww * 0.09) + 2); }, hxs = [], cx2;
+  for (cx2 = X + ww * 0.1; cx2 <= X + ww * 0.9; cx2 += ww * 0.01) if (Math.abs(cx2 - X - ww / 2) > ww * 0.08) hxs.push(cx2);
+  hxs.sort(function (a, b) { return hillY(a) - hillY(b); }); var hPick = []; hxs.forEach(function (x) { if (hPick.length < 4 && hPick.every(function (o) { return Math.abs(o - x) > ww * 0.17; })) hPick.push(x); }); hPick.sort(function (a, b) { return a - b; });
+  if (!ph) { var hs = '', hr = '', hw2 = ''; hPick.map(function (x, i) { return [(x - X) / ww, [1, 0.8, 0.9, 1.1][i]]; }).forEach(function (q, i) { var hx = X + ww * q[0], s2 = ww * 0.045 * q[1], hy = hillY(hx) + s2 * 1.6 + wh * 0.01; hs += rect(hx - s2, hy - s2 * 1.1, s2 * 2, s2 * 1.1); hr += poly([[hx - s2 * 1.25, hy - s2 * 1.05], [hx, hy - s2 * 2.1], [hx + s2 * 1.25, hy - s2 * 1.05]]) + rect(hx + s2 * 0.45, hy - s2 * 1.95, s2 * 0.3, s2 * 0.6); hw2 += rect(hx - s2 * 0.55, hy - s2 * 0.75, s2 * 0.4, s2 * 0.38) + rect(hx + s2 * 0.15, hy - s2 * 0.75, s2 * 0.4, s2 * 0.38); });
+    add(refl, 'g', hs, dk ? '#57557F' : '#EBDDC8'); add(refl, 'h', hr, dk ? '#1C1B30' : '#B4806E'); add(refl, 'i', hw2, dk ? '#F6C870' : '#8A7468'); }
+  add(refl, 'm', b2_polyA([[X + ww * 0.08, Y + wh * 0.42], [X + ww * 0.2, Y + wh * 0.04], [X + ww * 0.27, Y + wh * 0.04], [X + ww * 0.15, Y + wh * 0.42]]) + b2_polyA([[X + ww * 0.62, Y + wh * 0.42], [X + ww * 0.72, Y + wh * 0.06], [X + ww * 0.75, Y + wh * 0.06], [X + ww * 0.65, Y + wh * 0.42]]), dk ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.28)');
   // floor grain
   var grain = ''; spread(0, fy + 10, W, H - fy - 10, 70, 26, rnd, 1).forEach(function (p) { if (p.q < 0.6) grain += rrect(p.x, p.y, 18 + p.r * 40, 1.3, 0.6); });
-  add(refl, 'm', grain, dk ? 'rgba(0,0,0,0.22)' : 'rgba(110,70,40,0.16)');
+  add(refl, 'n', grain, dk ? 'rgba(0,0,0,0.22)' : 'rgba(110,70,40,0.16)');
   // curtain folds, tie-backs and the rod's finials
   var cw = ww * (ph ? 0.2 : 0.22), fold = '', tieB = '', Yt = Y - fr0 * 2.5, bot = R.sill.y + (ph ? 20 : 36), tie = Y + wh * 0.55;
   [X - fr0 - cw * 0.6, X + ww + fr0 - cw * 0.4].forEach(function (cx, i) {
