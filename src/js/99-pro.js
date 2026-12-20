@@ -2373,7 +2373,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     };
     const days = Array.from({length: 7}, (_, i) => day(addDays(from, i))).join("");
     return `<div class="pp-page"><div class="pp-head"><div><h1>Week of ${esc(fmtShort(from))} to ${esc(fmtShort(to))}</h1><p>${esc([P.termName(P.termRange().from), who()].filter(Boolean).join(" · "))}</p></div>
-      ${exams.length ? `<div class="pp-box"><b>Exams and quizzes this week</b>${exams.map(t => `<div>${esc(t.title)}${cname(t) ? " (" + esc(cname(t)) + ")" : ""} · ${esc(parse(t.due).toLocaleDateString(undefined, {weekday: "short"}))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</div>`).join("")}</div>` : ""}</div>
+      ${exams.length ? `<div class="pp-box"><b>Exams and Quizzes This Week</b>${exams.map(t => `<div>${esc(t.title)}${cname(t) ? " (" + esc(cname(t)) + ")" : ""} · ${esc(parse(t.due).toLocaleDateString(undefined, {weekday: "short"}))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</div>`).join("")}</div>` : ""}</div>
       <div class="pp-week">${days}<div class="pp-day pp-notes"><div class="pp-dh"><b>Notes</b></div>${Array.from({length: 7}, () => `<div class="pp-ln"></div>`).join("")}</div></div>${foot()}</div>`;
   }
   function termHtml(o){
@@ -2384,7 +2384,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       const first = iso(m0), start = monday(first), y = m0.getFullYear(), mo = m0.getMonth();
       const cells = []; for (let d = start; cells.length < 42; d = addDays(d, 1)) cells.push(d);
       const weeks = Math.ceil((dayDiff(start, iso(new Date(y, mo + 1, 0))) + 1) / 7);
-      return `<div class="pp-page"><div class="pp-head"><div><h1>${esc(m0.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</h1><p>${esc(P.termName(r.from))} · Term calendar</p></div></div>
+      return `<div class="pp-page"><div class="pp-head"><div><h1>${esc(m0.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</h1><p>${esc(P.termName(r.from))} · Term Calendar</p></div></div>
         <div class="pp-cal"><div class="pp-ch">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(x => `<span>${x}</span>`).join("")}</div>
         <div class="pp-cg" style="grid-template-rows:repeat(${weeks},minmax(0,1fr))">${cells.slice(0, weeks * 7).map(d => { const dd = parse(d), out = dd.getMonth() !== mo, its = items.filter(t => t.due === d).sort((a, b) => MILESTONE(b.type) - MILESTONE(a.type));
           return `<div class="pp-cc${out ? " out" : ""}"><span class="pp-cn">${dd.getDate()}</span>${out ? "" : its.slice(0, 4).map(t => `<span class="pp-ci${MILESTONE(t.type) ? " ex" : ""}">${dot(t.courseId, o.color)}${esc(t.title.slice(0, 40))}</span>`).join("") + (its.length > 4 ? `<span class="pp-ci">+${its.length - 4} more</span>` : "")}</div>`; }).join("")}</div></div>${foot()}</div>`;
@@ -2416,7 +2416,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     return cells.length ? `<div class="pp-gsum">${cells.join("")}</div>` : "";
   }
   function prepHtml(o){
-    const ex = state.tasks[PR.exam]; if (!ex) return `<div class="pp-page"><p>Choose an exam with a prep plan.</p></div>`;
+    const ex = state.tasks[PR.exam]; if (!ex) return `<div class="pp-page"><p>Choose an exam with a Prep Plan.</p></div>`;
     const ss = allTasks().filter(t => t.prepFor === ex.id && !t.archivedTerm).sort((a, b) => String(a.due || "").localeCompare(String(b.due || "")));
     const days = [...new Set(ss.map(t => t.due).filter(Boolean))];
     const topics = ex.prep && Array.isArray(ex.prep.topics) ? ex.prep.topics : [];
@@ -2465,10 +2465,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       ${PR.kind === "prep" ? (ex.length ? `<label class="f">Exam<select data-pr-exam>${ex.map(t => `<option value="${esc(t.id)}"${PR.exam === t.id ? " selected" : ""}>${esc([t.title, cname(t), fmtShort(t.due)].filter(Boolean).join(" · "))}</option>`).join("")}</select></label>` : `<p class="mini" style="margin:0">No upcoming exam has a prep plan yet. Open an exam and choose Plan My Prep to make one.</p>`) : ""}
       ${PR.kind === "sheet" && window.SBEXAMSHEET ? SBEXAMSHEET.printControls(PR) : ""}
       <div class="pr-row"><span class="pr-lbl">Paper</span><div class="segb" role="group" aria-label="Paper size"><button type="button" data-act="pro-pr-paper" data-id="letter" aria-pressed="${PR.paper === "letter"}">Letter</button><button type="button" data-act="pro-pr-paper" data-id="a4" aria-pressed="${PR.paper === "a4"}">A4</button></div></div>
-      <div class="pr-opts">${PR.kind === "week" ? chk("classes", "Classes and Events") + chk("tasks", "Tasks With Checkboxes") + chk("lines", "Lines for Notes") : ""}${PR.kind === "sheet" ? "" : chk("color", "Course Colors (uses more ink)")}</div></div>
+      <div class="pr-opts">${PR.kind === "week" ? chk("classes", "Classes and Events") + chk("tasks", "Tasks With Checkboxes") + chk("lines", "Lines for Notes") : ""}${PR.kind === "sheet" ? "" : chk("color", "Course Colors (Uses More Ink)")}</div></div>
       <div class="pr-prev" aria-label="Preview"><div class="pr-scale ${PR.paper}">${build()}</div></div>`;
-    // Exam Prep Plan with no plan to show: the page is blank, so Print and Save as PDF wait (they'd spend a free print on it)
-    const blank = PR.kind === "prep" && !state.tasks[PR.exam];
+    // Exam Prep Plan with no plan to show, or a Last Look with nothing on it (locked, or nothing linked yet): the page only says why,
+    // so Print and Save as PDF wait (they'd spend a free print on it)
+    const blank = (PR.kind === "prep" && !state.tasks[PR.exam]) || (PR.kind === "sheet" && window.SBEXAMSHEET && SBEXAMSHEET.printable && !SBEXAMSHEET.printable(PR.exam));
     dlg.querySelectorAll('[data-act="pro-pr-save"],[data-act="pro-pr-go"]').forEach(x => { x.disabled = blank; });
     fitPrev();
     b.querySelectorAll("[data-pr-opt]").forEach(x => x.addEventListener("change", () => { PR.opts[x.dataset.prOpt] = x.checked; state.settings = Object.assign({}, state.settings, {printOpts: PR.opts}); saveSettings(); drawPrint(); }));
@@ -2553,7 +2554,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 @media (min-width:821px){
   dialog:has(.sheet.pr-sheet){width:min(900px,calc(100% - 32px))}
   .sheet.pr-sheet{width:100%}
-  .pr-sheet .pr-body{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start}
+  /* 280px: room for a whole exam choice ("Final Exam · BIOL 1200 · Dec 16") in the Exam box, which cut off its date at 250 */
+  .pr-sheet .pr-body{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}
   .pr-sheet .pr-kinds{grid-template-columns:1fr}
   .pr-sheet .pr-kind{min-height:0}
   .pr-sheet .pr-prev{min-height:0;max-height:calc(min(92vh,100vh - var(--tb,0px) - 24px) - 150px)}
@@ -2595,7 +2597,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pp-dot{display:none;width:8px;height:8px;border-radius:50%;flex:none;margin-top:4px}
 .pp-color .pp-dot,.pr-scale .pp-dot{display:inline-block}
 .pp-foot{display:flex;justify-content:space-between;font-size:11px;color:#4A576E;margin-top:auto}
-.pp-cal{display:grid;gap:4px;flex:1}
+/* The weekday names keep their own height; only the month grid takes the page's spare height (both rows used to share it, leaving a gap under the names) */
+.pp-cal{display:grid;gap:4px;flex:1;grid-template-rows:auto 1fr}
 .pp-ch{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font:600 12px Lexend,system-ui,sans-serif;text-align:center}
 .pp-cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1.5px solid #0F1F3D;border-left:1.5px solid #0F1F3D;min-height:760px}
 .pp-cc{border-right:1.5px solid #0F1F3D;border-bottom:1.5px solid #0F1F3D;padding:4px 5px;display:flex;flex-direction:column;gap:2px;overflow:hidden;font-size:10.5px;min-height:90px}
@@ -2607,7 +2610,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pp-gh{display:flex;align-items:center;gap:8px}
 .pp-gh h2{flex:1}
 .pp-gc p{margin:0;color:#4A576E}
-.pp-gc table{width:100%;border-collapse:collapse;font-size:12px}
+.pp-gc table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+/* Fixed widths for Due, Weight and Mark so the columns line up from one course to the next on the page */
+.pp-gc th:nth-child(n+2){width:13%}
 .pp-gc th{text-align:left;font-weight:600;border-bottom:1.5px solid #0F1F3D;padding:3px 4px}
 .pp-gc td{border-bottom:1px solid #C6CEDB;padding:3px 4px}
 .pp-plan{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -6092,7 +6097,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   }
   // under the slides while they're open to write on: the time, a note on this slide, Mark, and back to the recorder
   const slidesBar = fid => `<div class="pdr-recbar" role="group" aria-label="Recording"><span class="pdr-rec-st"><i class="lec-dot" aria-hidden="true"></i><b class="pdr-rec-t">${clock(elapsed())}</b></span>
-    <label class="pdr-sn"><span class="pdr-sn-l mini">Slide <b id="pdrSnN">1</b> note</span><textarea id="pdrSn" rows="1" maxlength="2000" placeholder="Type a note on this slide" spellcheck="true"></textarea></label>
+    <label class="pdr-sn"><span class="pdr-sn-l mini">Slide <b id="pdrSnN">1</b> Note</span><textarea id="pdrSn" rows="1" maxlength="2000" placeholder="Type a note on this slide" spellcheck="true"></textarea></label>
     <button type="button" class="btn small" data-act="lec-mark" aria-label="Mark this moment" title="Mark this moment of the lecture">★<span class="pdr-rec-x"> Mark</span></button><button type="button" class="btn small primary" data-act="lec-tn-back"><span class="pdr-rec-x">Back to </span>Recorder</button></div>`;
   function snShow(fid, page){
     const ta = document.getElementById("pdrSn"), n = document.getElementById("pdrSnN"), rr = P.reader && P.reader(); if (!ta || !rr || rr.fid !== fid || !rr.slides) return;
@@ -6826,7 +6831,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const how = (v, t, d) => `<label class="lec-how-o"><input type="radio" name="lecHow" value="${v}"${REC.both === v ? " checked" : ""}><span><b>${t}</b><span class="mini">${d}</span></span></label>`;
       b.innerHTML = `${err}${fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b>. You'll name the class when you stop.</p>` : courseSel()}
         ${REC.both ? `<fieldset class="lec-how"><legend>How will you take notes?</legend>${how("page", "Write New Notes", "A blank page opens as recording starts.")}${how("slides", "Write on Slides", "The slides open as recording starts, ready to write on.")}${REC.both === "slides" ? setupSlides() : ""}</fieldset>` : ""}
-        ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}${capsKind() === "browser" && clashed() ? `<span class="mini lec-capwarn">Off on this device: last time, live captions took the microphone from the recording. The recording is what counts; transcribe it after class.</span>` : capsKind() === "browser" && isAndroid() ? `<span class="mini lec-capwarn">Some Android phones can't caption and record at once. If yours can't, captions switch off and the recording goes on.</span>` : ""}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
+        ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live Captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}${capsKind() === "browser" && clashed() ? `<span class="mini lec-capwarn">Off on this device: last time, live captions took the microphone from the recording. The recording is what counts; transcribe it after class.</span>` : capsKind() === "browser" && isAndroid() ? `<span class="mini lec-capwarn">Some Android phones can't caption and record at once. If yours can't, captions switch off and the recording goes on.</span>` : ""}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
         ${REC.free ? `<p class="lec-free mini" role="note">${REC.counted ? `<b>This is your free class.</b> The next one comes ${esc(PLAN.runsBack("lecture"))}.` : `<b>Recording uses your free class.</b> ${esc(PLAN.freeLabel("lecture", {as: "line"}))}`} Pro captures every class. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
         ${REC.mics && REC.mics.length > 1 ? `<label class="f">Microphone<select id="lecMic"><option value="">Automatic${REC.mics.some(m => m.bt) ? " (not a Bluetooth headset)" : ""}</option>${REC.mics.map(m => `<option value="${esc(m.id)}"${m.id === micPicked() ? " selected" : ""}>${esc(m.label)}${m.bt ? " (Bluetooth: made for calls)" : ""}</option>`).join("")}</select></label>` : ""}
         <div class="lec-tips"><p class="mini lec-tip">${phone() ? "For the clearest lecturer: sit near the front and lay your phone face up on the desk, its bottom edge (the microphone) toward them, not in a bag or pocket." : "For the clearest lecturer: sit near the front, and keep typing light near the microphone (usually at the top of the screen). A USB or clip-on microphone helps most in a big room."}</p>
@@ -6863,15 +6868,15 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const full = REC.full ? `<div class="lec-full" role="alert"><b>${REC.full === "too_large" ? "This recording is too big for your Studyboard storage" : "Your Studyboard storage is full"}</b>
           <span class="mini">Keep the recording somewhere else. The transcript and summary still save to the course's Classes.</span>
           <div class="row-actions"><button type="button" class="btn small primary" data-act="lec-full-dl">Save to This Device</button>${clouds.map(p => `<button type="button" class="btn small" data-act="lec-full-cloud" data-where="${p}">Save to ${esc(CLOUD_NAMES[p])}</button>`).join("")}${!clouds.length && window.SBCLOUD && !P.locked() ? `<button type="button" class="btn small" data-act="lec-full-connect">Connect Google Drive or OneDrive</button>` : ""}${typeof PLAN !== "undefined" && PLAN && P.locked() ? `<button type="button" class="btn small" data-act="lec-full-more">Get More Storage</button>` : ""}<button type="button" class="btn small" data-act="lec-full-skip">Save Without It</button></div></div>` : "";
-      b.innerHTML = `${err}${full}<label class="f">Class name<input type="text" id="lecName" maxlength="120" value="${esc(REC.title)}"></label>
+      b.innerHTML = `${err}${full}<label class="f">Class Name<input type="text" id="lecName" maxlength="120" value="${esc(REC.title)}"></label>
         ${REC.fixed && courseOf(REC.cid) ? "" : courseSel()}
         <div class="lec-sum"><span class="mini">${clock(REC.dur)} · ${mb.toFixed(1)} MB${REC.marks.length ? ` · ${REC.marks.length} mark${REC.marks.length === 1 ? "" : "s"}` : ""}</span></div>
         <audio controls preload="metadata" src="${esc(REC.url)}" class="lec-audio"></audio>
-        ${String(REC.text || "").trim() || REC.typing ? `<label class="f"><span class="lh">Transcript${REC.by === "ai" ? " (by AI)" : REC.by === "live" ? " (live captions)" : ""}</span><textarea id="lecText" rows="8" maxlength="200000" placeholder="Type what was covered.">${esc(REC.text || "")}</textarea></label>`
+        ${String(REC.text || "").trim() || REC.typing ? `<label class="f"><span class="lh">Transcript${REC.by === "ai" ? " (By AI)" : REC.by === "live" ? " (Live Captions)" : ""}</span><textarea id="lecText" rows="8" maxlength="200000" placeholder="Type what was covered.">${esc(REC.text || "")}</textarea></label>`
           : `<p class="lec-notr mini" id="lecNoTr">No transcript yet.${REC.segs.length && canHear() ? "" : ` <button type="button" class="link-btn" data-act="lec-type">Type Notes Instead</button>`}</p>`}
         ${tnCards(REC)}${REC.ln || !window.SBREPLAY ? "" : SBREPLAY.recNotesHtml(REC, true)}
         ${REC.segs.length ? (canHear() ? `<div class="row-actions"><button type="button" class="btn small ai-btn" data-act="lec-ai">${AI_ICON} ${REC.by === "ai" ? "Transcribe Again" : "Transcribe with AI"}</button><span class="mini">The audio goes to ${esc(hearWho())}${REC.segs.length > 1 ? ` in ${REC.segs.length} parts` : ""}.</span>${String(REC.text || "").trim() || REC.typing ? "" : `<button type="button" class="link-btn" data-act="lec-type">Type Notes Instead</button>`}</div>` : `<p class="mini">With a Gemini or OpenAI key (Settings, AI Features), the recording can be transcribed by AI.</p>`) : ""}
-        <label class="lec-tg"><input type="checkbox" id="lecKeep"${REC.keep && store ? " checked" : ""}${store ? "" : " disabled"}><span><b>Keep the recording</b><span class="mini">${!store ? "Sign in to keep recordings in your file storage." : where !== "studyboard" ? `With the lecture, to listen back. ${mb.toFixed(1)} MB in your ${esc(CLOUD_NAMES[where])}, not your Studyboard storage.` : `With the lecture, to listen back. Uses ${mb.toFixed(1)} MB of your file storage.`}</span></span></label>
+        <label class="lec-tg"><input type="checkbox" id="lecKeep"${REC.keep && store ? " checked" : ""}${store ? "" : " disabled"}><span><b>Keep the Recording</b><span class="mini">${!store ? "Sign in to keep recordings in your file storage." : where !== "studyboard" ? `With the lecture, to listen back. ${mb.toFixed(1)} MB in your ${esc(CLOUD_NAMES[where])}, not your Studyboard storage.` : `With the lecture, to listen back. Uses ${mb.toFixed(1)} MB of your file storage.`}</span></span></label>
         ${clouds.length ? `<label class="f lec-where"><span class="lh">Keep It In</span><select id="lecWhere">${[["studyboard", "Studyboard"]].concat(clouds.map(p => [p, CLOUD_NAMES[p]])).map(([v, n]) => `<option value="${v}"${v === where ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}
         <p class="mini">${aiReady() ? "Save puts it in the course's Classes with a tidy transcript, a summary, study notes and draft cards." : "Save puts it in the course's Classes. Set up AI (Settings, AI Features) for a summary, study notes and cards too."}</p>`;
       f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span>${contOk(REC) ? `<button type="button" class="btn" data-act="lec-cont">Continue Recording</button>` : ""}<button type="button" class="btn primary" data-act="lec-save">Save Class</button>`;
@@ -7483,7 +7488,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       case "lec-retr": retranscribe(id); return true;
       case "lec-bk": if (dlg.open) dlg.close(); setTimeout(() => bkSheet(id), 0); return true;
       case "lec-bk-go": bkGo(id, el.dataset.where || ""); return true;
-      case "lec-ren": { const f = state.files[id]; if (!f) return true; askBox({title: "Rename Class", input: {label: "Class name", value: f.name, max: 120}, yes: "Rename"}).then(n => { if (n && n.trim() && n.trim() !== f.name) { applyChanges([{kind: "file", id, after: Object.assign(clone(f), {name: n.trim().slice(0, 120), updated: Date.now()})}], "Class renamed"); const h = dlg.querySelector(".sheet-head h2"); if (h) h.textContent = n.trim().slice(0, 120); drawLecture(id, ""); } }); return true; }
+      case "lec-ren": { const f = state.files[id]; if (!f) return true; askBox({title: "Rename Class", input: {label: "Class Name", value: f.name, max: 120}, yes: "Rename"}).then(n => { if (n && n.trim() && n.trim() !== f.name) { applyChanges([{kind: "file", id, after: Object.assign(clone(f), {name: n.trim().slice(0, 120), updated: Date.now()})}], "Class renamed"); const h = dlg.querySelector(".sheet-head h2"); if (h) h.textContent = n.trim().slice(0, 120); drawLecture(id, ""); } }); return true; }
       case "lec-del": { const f = state.files[id]; if (!f) return true; askBox({title: "Delete This Class?", text: `“${f.name}” is deleted, with its recording and notes. You can bring it back from Recently Deleted for 30 days.`, yes: "Delete", danger: true}).then(yes => { if (!yes || !state.files[id]) return; if (dlg.open) dlg.close(); applyChanges([{kind: "file", id, after: null}], "Class deleted"); }); return true; }
       case "lec-start": start(); return true;
       case "lec-att-up": attUpload(id); return true;

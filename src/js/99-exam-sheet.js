@@ -472,7 +472,9 @@ hook("act", (act, el, id) => {
 });
 if (window.SBPRO) SBPRO.addFeature({id: "lastlook", name: "Last Look", free: "On your free forecast exam", pro: "Every exam", where: "In an exam's Prep Plan from 2 days before, on its final recap sessions, and in Today's Plan on exam day: the things most likely to cost you marks", icon: '<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'});
 window.SBLOOK = {open, planHtml, btn, todayHtml, model: id => state.tasks[id] ? modelOf(state.tasks[id]) : null, LASTLOOK};
-window.SBEXAMSHEET = {html, printControls, open, btn, exams, model: id => state.tasks[id] ? modelOf(state.tasks[id]) : null, EXAMSHEET};
+// a page worth printing: an exam picked, open on this plan, with something on it (else the page only says why it's empty)
+const printable = exId => { const ex = state.tasks[exId]; if (!ex || !openFor(exId)) return false; try { return !!modelOf(ex).n; } catch (e) { return false; } };
+window.SBEXAMSHEET = {html, printControls, printable, open, btn, exams, model: id => state.tasks[id] ? modelOf(state.tasks[id]) : null, EXAMSHEET};
 
 const css = document.createElement("style");
 css.textContent = `

@@ -18391,7 +18391,7 @@ function newTermSheet(){
       <label class="f"><span class="lh">Name of the Term That's Ending ${REQ}</span><input type="text" name="term" required maxlength="40" value="${esc(seasonGuess())}"></label>
       <fieldset><legend>Courses to Archive</legend><div class="nt-list">
         ${cs.map(c => `<label class="mi-check nt-row" style="--c:${esc(c.color)}"><input type="checkbox" name="c" value="${esc(c.id)}" checked><span class="sd"></span><span><b>${esc(c.name)}</b> <span class="mini">${esc(c.code || "")} · ${cnt(c)} task${cnt(c) === 1 ? "" : "s"}${c.dropped ? " · dropped (W)" : ""}</span></span></label>`).join("")}
-        ${loose ? `<label class="mi-check nt-row"><input type="checkbox" name="loose" checked><span class="sd" style="--c:#8A94A6"></span><span><b>Tasks with no course</b> <span class="mini">${loose} task${loose === 1 ? "" : "s"}</span></span></label>` : ""}
+        ${loose ? `<label class="mi-check nt-row"><input type="checkbox" name="loose" checked><span class="sd" style="--c:#8A94A6"></span><span><b>Tasks With No Course</b> <span class="mini">${loose} task${loose === 1 ? "" : "s"}</span></span></label>` : ""}
       </div></fieldset>
       <fieldset><legend>Also Archive</legend>
         <label class="mi-check"><input type="checkbox" name="decks" checked> Flashcard Decks for These Courses</label>
@@ -21064,6 +21064,8 @@ let renderGo = false;
 function render(){
   if (!renderGo) focusStale();
   if (ui.courseFrom && (ui.tab !== "courses" || !ui.courseId)) ui.courseFrom = "";   // only while the course page opened from Grades is up
+  // Grades needs a course: with none (all removed, or opened from elsewhere) the Courses page shows, so its tab is the one marked
+  if (ui.tab === "courses" && !ui.courseId && ui.courseTab === "grades" && typeof coursesArr === "function" && !coursesArr().length) ui.courseTab = "";
   if (!tourDemo || demoDrawing) return renderNow();
   const real = state; demoDrawing = true; state = Object.assign({}, tourDemo, {settings: real.settings, trash: {}});
   try { return renderNow(); } finally { state = real; demoDrawing = false; FOCUS = null; }
@@ -54018,7 +54020,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     return Object.assign(base, {url: saidHost && regDomain(src.host) === regDomain(saidHost) ? said : src.url, host: pageHost, official: own, web: true, recalled: false});
   }
   const gsave = () => (state.settings && state.settings.grades) || {};
-  const scaleRow = (l, v) => `<div class="gr-scale-row"><label><span class="sr">${esc(tr("gr.sc.letter", "Letter"))}</span><input type="text" name="sl" maxlength="4" value="${esc(l)}" placeholder="A" autocomplete="off" autocapitalize="characters" spellcheck="false" data-noenter></label><label><span class="sr">${esc(tr("gr.sc.pct", "Lowest percent"))}</span><input type="number" name="sp" min="0" max="100" step="0.5" inputmode="decimal" value="${v == null ? "" : esc(r1(v))}" placeholder="90" data-noenter></label><button type="button" class="icon-btn gr-scale-del" aria-label="${esc(tr("gr.sc.remove", "Remove this letter"))}" title="${esc(tr("gr.sc.remove", "Remove this letter"))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+  const scaleRow = (l, v) => `<div class="gr-scale-row"><label><span class="sr">${esc(tr("gr.sc.letter", "Letter"))}</span><input type="text" name="sl" maxlength="4" value="${esc(l)}" placeholder="A" autocomplete="off" autocapitalize="characters" spellcheck="false" data-noenter></label><label><span class="sr">${esc(tr("gr.sc.pct", "Lowest Percent"))}</span><input type="number" name="sp" min="0" max="100" step="0.5" inputmode="decimal" value="${v == null ? "" : esc(r1(v))}" placeholder="90" data-noenter></label><button type="button" class="icon-btn gr-scale-del" aria-label="${esc(tr("gr.sc.remove", "Remove this letter"))}" title="${esc(tr("gr.sc.remove", "Remove this letter"))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
   /* Weights over 100%: tick the work that's extra credit and give each one its extra-credit weight (what it can add on top of
      100%), or ("fix") just correct the weights. Only work with its own weight is listed (a category's share is set in Grade Settings). */
   function xcSheet(cid, fix){
@@ -54091,7 +54093,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
             <div id="gsPasteBox" hidden><label class="f"><span class="lh">${esc(tr("gr.sc.pasteLbl", "Paste the scale here"))}</span><textarea id="gsPaste" rows="5" data-noenter class="gr-scale-in" placeholder="A+ 90-100&#10;A 85-89&#10;A- 80-84"></textarea></label><button type="button" class="btn small primary${aiReady() ? " ai-btn" : ""}" id="gsPasteGo">${aiReady() ? AI_ICON + " " : ""}${esc(tr("gr.sc.read", "Read It"))}</button></div>
             <p class="status-msg" id="gsMsg" aria-live="polite" role="status"></p>
           </div>
-          <div class="gr-scale-head" aria-hidden="true"><span>${esc(tr("gr.sc.letter", "Letter"))}</span><span>${esc(tr("gr.sc.pct", "Lowest percent"))}</span><span></span></div>
+          <div class="gr-scale-head" aria-hidden="true"><span>${esc(tr("gr.sc.letter", "Letter"))}</span><span>${esc(tr("gr.sc.pct", "Lowest Percent"))}</span><span></span></div>
           <div id="gsRows" class="gr-scale-rows">${g.scale.map(x => scaleRow(x[0], Number(x[1]))).join("")}</div>
           <div class="gr-scale-acts"><button type="button" class="btn small" id="gsAdd">+ ${esc(tr("gr.sc.add", "Add a Letter"))}</button><label class="gr-preset"><span>${esc(tr("gr.sc.preset", "Standard Scale"))}</span><select id="gsPreset"><option value="">${esc(tr("gr.sc.presetPick", "Choose…"))}</option>${Object.entries(SCALES).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join("")}</select></label><label class="mi-check"><input type="checkbox" name="all"${g.ownScale ? "" : " checked"}> Use This Scale for All My Courses</label></div>
         </div>
@@ -106315,7 +106317,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     };
     const days = Array.from({length: 7}, (_, i) => day(addDays(from, i))).join("");
     return `<div class="pp-page"><div class="pp-head"><div><h1>Week of ${esc(fmtShort(from))} to ${esc(fmtShort(to))}</h1><p>${esc([P.termName(P.termRange().from), who()].filter(Boolean).join(" · "))}</p></div>
-      ${exams.length ? `<div class="pp-box"><b>Exams and quizzes this week</b>${exams.map(t => `<div>${esc(t.title)}${cname(t) ? " (" + esc(cname(t)) + ")" : ""} · ${esc(parse(t.due).toLocaleDateString(undefined, {weekday: "short"}))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</div>`).join("")}</div>` : ""}</div>
+      ${exams.length ? `<div class="pp-box"><b>Exams and Quizzes This Week</b>${exams.map(t => `<div>${esc(t.title)}${cname(t) ? " (" + esc(cname(t)) + ")" : ""} · ${esc(parse(t.due).toLocaleDateString(undefined, {weekday: "short"}))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</div>`).join("")}</div>` : ""}</div>
       <div class="pp-week">${days}<div class="pp-day pp-notes"><div class="pp-dh"><b>Notes</b></div>${Array.from({length: 7}, () => `<div class="pp-ln"></div>`).join("")}</div></div>${foot()}</div>`;
   }
   function termHtml(o){
@@ -106326,7 +106328,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       const first = iso(m0), start = monday(first), y = m0.getFullYear(), mo = m0.getMonth();
       const cells = []; for (let d = start; cells.length < 42; d = addDays(d, 1)) cells.push(d);
       const weeks = Math.ceil((dayDiff(start, iso(new Date(y, mo + 1, 0))) + 1) / 7);
-      return `<div class="pp-page"><div class="pp-head"><div><h1>${esc(m0.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</h1><p>${esc(P.termName(r.from))} · Term calendar</p></div></div>
+      return `<div class="pp-page"><div class="pp-head"><div><h1>${esc(m0.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</h1><p>${esc(P.termName(r.from))} · Term Calendar</p></div></div>
         <div class="pp-cal"><div class="pp-ch">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(x => `<span>${x}</span>`).join("")}</div>
         <div class="pp-cg" style="grid-template-rows:repeat(${weeks},minmax(0,1fr))">${cells.slice(0, weeks * 7).map(d => { const dd = parse(d), out = dd.getMonth() !== mo, its = items.filter(t => t.due === d).sort((a, b) => MILESTONE(b.type) - MILESTONE(a.type));
           return `<div class="pp-cc${out ? " out" : ""}"><span class="pp-cn">${dd.getDate()}</span>${out ? "" : its.slice(0, 4).map(t => `<span class="pp-ci${MILESTONE(t.type) ? " ex" : ""}">${dot(t.courseId, o.color)}${esc(t.title.slice(0, 40))}</span>`).join("") + (its.length > 4 ? `<span class="pp-ci">+${its.length - 4} more</span>` : "")}</div>`; }).join("")}</div></div>${foot()}</div>`;
@@ -106358,7 +106360,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     return cells.length ? `<div class="pp-gsum">${cells.join("")}</div>` : "";
   }
   function prepHtml(o){
-    const ex = state.tasks[PR.exam]; if (!ex) return `<div class="pp-page"><p>Choose an exam with a prep plan.</p></div>`;
+    const ex = state.tasks[PR.exam]; if (!ex) return `<div class="pp-page"><p>Choose an exam with a Prep Plan.</p></div>`;
     const ss = allTasks().filter(t => t.prepFor === ex.id && !t.archivedTerm).sort((a, b) => String(a.due || "").localeCompare(String(b.due || "")));
     const days = [...new Set(ss.map(t => t.due).filter(Boolean))];
     const topics = ex.prep && Array.isArray(ex.prep.topics) ? ex.prep.topics : [];
@@ -106407,10 +106409,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       ${PR.kind === "prep" ? (ex.length ? `<label class="f">Exam<select data-pr-exam>${ex.map(t => `<option value="${esc(t.id)}"${PR.exam === t.id ? " selected" : ""}>${esc([t.title, cname(t), fmtShort(t.due)].filter(Boolean).join(" · "))}</option>`).join("")}</select></label>` : `<p class="mini" style="margin:0">No upcoming exam has a prep plan yet. Open an exam and choose Plan My Prep to make one.</p>`) : ""}
       ${PR.kind === "sheet" && window.SBEXAMSHEET ? SBEXAMSHEET.printControls(PR) : ""}
       <div class="pr-row"><span class="pr-lbl">Paper</span><div class="segb" role="group" aria-label="Paper size"><button type="button" data-act="pro-pr-paper" data-id="letter" aria-pressed="${PR.paper === "letter"}">Letter</button><button type="button" data-act="pro-pr-paper" data-id="a4" aria-pressed="${PR.paper === "a4"}">A4</button></div></div>
-      <div class="pr-opts">${PR.kind === "week" ? chk("classes", "Classes and Events") + chk("tasks", "Tasks With Checkboxes") + chk("lines", "Lines for Notes") : ""}${PR.kind === "sheet" ? "" : chk("color", "Course Colors (uses more ink)")}</div></div>
+      <div class="pr-opts">${PR.kind === "week" ? chk("classes", "Classes and Events") + chk("tasks", "Tasks With Checkboxes") + chk("lines", "Lines for Notes") : ""}${PR.kind === "sheet" ? "" : chk("color", "Course Colors (Uses More Ink)")}</div></div>
       <div class="pr-prev" aria-label="Preview"><div class="pr-scale ${PR.paper}">${build()}</div></div>`;
-    // Exam Prep Plan with no plan to show: the page is blank, so Print and Save as PDF wait (they'd spend a free print on it)
-    const blank = PR.kind === "prep" && !state.tasks[PR.exam];
+    // Exam Prep Plan with no plan to show, or a Last Look with nothing on it (locked, or nothing linked yet): the page only says why,
+    // so Print and Save as PDF wait (they'd spend a free print on it)
+    const blank = (PR.kind === "prep" && !state.tasks[PR.exam]) || (PR.kind === "sheet" && window.SBEXAMSHEET && SBEXAMSHEET.printable && !SBEXAMSHEET.printable(PR.exam));
     dlg.querySelectorAll('[data-act="pro-pr-save"],[data-act="pro-pr-go"]').forEach(x => { x.disabled = blank; });
     fitPrev();
     b.querySelectorAll("[data-pr-opt]").forEach(x => x.addEventListener("change", () => { PR.opts[x.dataset.prOpt] = x.checked; state.settings = Object.assign({}, state.settings, {printOpts: PR.opts}); saveSettings(); drawPrint(); }));
@@ -106495,7 +106498,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 @media (min-width:821px){
   dialog:has(.sheet.pr-sheet){width:min(900px,calc(100% - 32px))}
   .sheet.pr-sheet{width:100%}
-  .pr-sheet .pr-body{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start}
+  /* 280px: room for a whole exam choice ("Final Exam · BIOL 1200 · Dec 16") in the Exam box, which cut off its date at 250 */
+  .pr-sheet .pr-body{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}
   .pr-sheet .pr-kinds{grid-template-columns:1fr}
   .pr-sheet .pr-kind{min-height:0}
   .pr-sheet .pr-prev{min-height:0;max-height:calc(min(92vh,100vh - var(--tb,0px) - 24px) - 150px)}
@@ -106537,7 +106541,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pp-dot{display:none;width:8px;height:8px;border-radius:50%;flex:none;margin-top:4px}
 .pp-color .pp-dot,.pr-scale .pp-dot{display:inline-block}
 .pp-foot{display:flex;justify-content:space-between;font-size:11px;color:#4A576E;margin-top:auto}
-.pp-cal{display:grid;gap:4px;flex:1}
+/* The weekday names keep their own height; only the month grid takes the page's spare height (both rows used to share it, leaving a gap under the names) */
+.pp-cal{display:grid;gap:4px;flex:1;grid-template-rows:auto 1fr}
 .pp-ch{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font:600 12px Lexend,system-ui,sans-serif;text-align:center}
 .pp-cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1.5px solid #0F1F3D;border-left:1.5px solid #0F1F3D;min-height:760px}
 .pp-cc{border-right:1.5px solid #0F1F3D;border-bottom:1.5px solid #0F1F3D;padding:4px 5px;display:flex;flex-direction:column;gap:2px;overflow:hidden;font-size:10.5px;min-height:90px}
@@ -106549,7 +106554,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pp-gh{display:flex;align-items:center;gap:8px}
 .pp-gh h2{flex:1}
 .pp-gc p{margin:0;color:#4A576E}
-.pp-gc table{width:100%;border-collapse:collapse;font-size:12px}
+.pp-gc table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+/* Fixed widths for Due, Weight and Mark so the columns line up from one course to the next on the page */
+.pp-gc th:nth-child(n+2){width:13%}
 .pp-gc th{text-align:left;font-weight:600;border-bottom:1.5px solid #0F1F3D;padding:3px 4px}
 .pp-gc td{border-bottom:1px solid #C6CEDB;padding:3px 4px}
 .pp-plan{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -110034,7 +110041,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   }
   // under the slides while they're open to write on: the time, a note on this slide, Mark, and back to the recorder
   const slidesBar = fid => `<div class="pdr-recbar" role="group" aria-label="Recording"><span class="pdr-rec-st"><i class="lec-dot" aria-hidden="true"></i><b class="pdr-rec-t">${clock(elapsed())}</b></span>
-    <label class="pdr-sn"><span class="pdr-sn-l mini">Slide <b id="pdrSnN">1</b> note</span><textarea id="pdrSn" rows="1" maxlength="2000" placeholder="Type a note on this slide" spellcheck="true"></textarea></label>
+    <label class="pdr-sn"><span class="pdr-sn-l mini">Slide <b id="pdrSnN">1</b> Note</span><textarea id="pdrSn" rows="1" maxlength="2000" placeholder="Type a note on this slide" spellcheck="true"></textarea></label>
     <button type="button" class="btn small" data-act="lec-mark" aria-label="Mark this moment" title="Mark this moment of the lecture">★<span class="pdr-rec-x"> Mark</span></button><button type="button" class="btn small primary" data-act="lec-tn-back"><span class="pdr-rec-x">Back to </span>Recorder</button></div>`;
   function snShow(fid, page){
     const ta = document.getElementById("pdrSn"), n = document.getElementById("pdrSnN"), rr = P.reader && P.reader(); if (!ta || !rr || rr.fid !== fid || !rr.slides) return;
@@ -110768,7 +110775,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const how = (v, t, d) => `<label class="lec-how-o"><input type="radio" name="lecHow" value="${v}"${REC.both === v ? " checked" : ""}><span><b>${t}</b><span class="mini">${d}</span></span></label>`;
       b.innerHTML = `${err}${fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b>. You'll name the class when you stop.</p>` : courseSel()}
         ${REC.both ? `<fieldset class="lec-how"><legend>How will you take notes?</legend>${how("page", "Write New Notes", "A blank page opens as recording starts.")}${how("slides", "Write on Slides", "The slides open as recording starts, ready to write on.")}${REC.both === "slides" ? setupSlides() : ""}</fieldset>` : ""}
-        ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}${capsKind() === "browser" && clashed() ? `<span class="mini lec-capwarn">Off on this device: last time, live captions took the microphone from the recording. The recording is what counts; transcribe it after class.</span>` : capsKind() === "browser" && isAndroid() ? `<span class="mini lec-capwarn">Some Android phones can't caption and record at once. If yours can't, captions switch off and the recording goes on.</span>` : ""}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
+        ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live Captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}${capsKind() === "browser" && clashed() ? `<span class="mini lec-capwarn">Off on this device: last time, live captions took the microphone from the recording. The recording is what counts; transcribe it after class.</span>` : capsKind() === "browser" && isAndroid() ? `<span class="mini lec-capwarn">Some Android phones can't caption and record at once. If yours can't, captions switch off and the recording goes on.</span>` : ""}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
         ${REC.free ? `<p class="lec-free mini" role="note">${REC.counted ? `<b>This is your free class.</b> The next one comes ${esc(PLAN.runsBack("lecture"))}.` : `<b>Recording uses your free class.</b> ${esc(PLAN.freeLabel("lecture", {as: "line"}))}`} Pro captures every class. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
         ${REC.mics && REC.mics.length > 1 ? `<label class="f">Microphone<select id="lecMic"><option value="">Automatic${REC.mics.some(m => m.bt) ? " (not a Bluetooth headset)" : ""}</option>${REC.mics.map(m => `<option value="${esc(m.id)}"${m.id === micPicked() ? " selected" : ""}>${esc(m.label)}${m.bt ? " (Bluetooth: made for calls)" : ""}</option>`).join("")}</select></label>` : ""}
         <div class="lec-tips"><p class="mini lec-tip">${phone() ? "For the clearest lecturer: sit near the front and lay your phone face up on the desk, its bottom edge (the microphone) toward them, not in a bag or pocket." : "For the clearest lecturer: sit near the front, and keep typing light near the microphone (usually at the top of the screen). A USB or clip-on microphone helps most in a big room."}</p>
@@ -110805,15 +110812,15 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const full = REC.full ? `<div class="lec-full" role="alert"><b>${REC.full === "too_large" ? "This recording is too big for your Studyboard storage" : "Your Studyboard storage is full"}</b>
           <span class="mini">Keep the recording somewhere else. The transcript and summary still save to the course's Classes.</span>
           <div class="row-actions"><button type="button" class="btn small primary" data-act="lec-full-dl">Save to This Device</button>${clouds.map(p => `<button type="button" class="btn small" data-act="lec-full-cloud" data-where="${p}">Save to ${esc(CLOUD_NAMES[p])}</button>`).join("")}${!clouds.length && window.SBCLOUD && !P.locked() ? `<button type="button" class="btn small" data-act="lec-full-connect">Connect Google Drive or OneDrive</button>` : ""}${typeof PLAN !== "undefined" && PLAN && P.locked() ? `<button type="button" class="btn small" data-act="lec-full-more">Get More Storage</button>` : ""}<button type="button" class="btn small" data-act="lec-full-skip">Save Without It</button></div></div>` : "";
-      b.innerHTML = `${err}${full}<label class="f">Class name<input type="text" id="lecName" maxlength="120" value="${esc(REC.title)}"></label>
+      b.innerHTML = `${err}${full}<label class="f">Class Name<input type="text" id="lecName" maxlength="120" value="${esc(REC.title)}"></label>
         ${REC.fixed && courseOf(REC.cid) ? "" : courseSel()}
         <div class="lec-sum"><span class="mini">${clock(REC.dur)} · ${mb.toFixed(1)} MB${REC.marks.length ? ` · ${REC.marks.length} mark${REC.marks.length === 1 ? "" : "s"}` : ""}</span></div>
         <audio controls preload="metadata" src="${esc(REC.url)}" class="lec-audio"></audio>
-        ${String(REC.text || "").trim() || REC.typing ? `<label class="f"><span class="lh">Transcript${REC.by === "ai" ? " (by AI)" : REC.by === "live" ? " (live captions)" : ""}</span><textarea id="lecText" rows="8" maxlength="200000" placeholder="Type what was covered.">${esc(REC.text || "")}</textarea></label>`
+        ${String(REC.text || "").trim() || REC.typing ? `<label class="f"><span class="lh">Transcript${REC.by === "ai" ? " (By AI)" : REC.by === "live" ? " (Live Captions)" : ""}</span><textarea id="lecText" rows="8" maxlength="200000" placeholder="Type what was covered.">${esc(REC.text || "")}</textarea></label>`
           : `<p class="lec-notr mini" id="lecNoTr">No transcript yet.${REC.segs.length && canHear() ? "" : ` <button type="button" class="link-btn" data-act="lec-type">Type Notes Instead</button>`}</p>`}
         ${tnCards(REC)}${REC.ln || !window.SBREPLAY ? "" : SBREPLAY.recNotesHtml(REC, true)}
         ${REC.segs.length ? (canHear() ? `<div class="row-actions"><button type="button" class="btn small ai-btn" data-act="lec-ai">${AI_ICON} ${REC.by === "ai" ? "Transcribe Again" : "Transcribe with AI"}</button><span class="mini">The audio goes to ${esc(hearWho())}${REC.segs.length > 1 ? ` in ${REC.segs.length} parts` : ""}.</span>${String(REC.text || "").trim() || REC.typing ? "" : `<button type="button" class="link-btn" data-act="lec-type">Type Notes Instead</button>`}</div>` : `<p class="mini">With a Gemini or OpenAI key (Settings, AI Features), the recording can be transcribed by AI.</p>`) : ""}
-        <label class="lec-tg"><input type="checkbox" id="lecKeep"${REC.keep && store ? " checked" : ""}${store ? "" : " disabled"}><span><b>Keep the recording</b><span class="mini">${!store ? "Sign in to keep recordings in your file storage." : where !== "studyboard" ? `With the lecture, to listen back. ${mb.toFixed(1)} MB in your ${esc(CLOUD_NAMES[where])}, not your Studyboard storage.` : `With the lecture, to listen back. Uses ${mb.toFixed(1)} MB of your file storage.`}</span></span></label>
+        <label class="lec-tg"><input type="checkbox" id="lecKeep"${REC.keep && store ? " checked" : ""}${store ? "" : " disabled"}><span><b>Keep the Recording</b><span class="mini">${!store ? "Sign in to keep recordings in your file storage." : where !== "studyboard" ? `With the lecture, to listen back. ${mb.toFixed(1)} MB in your ${esc(CLOUD_NAMES[where])}, not your Studyboard storage.` : `With the lecture, to listen back. Uses ${mb.toFixed(1)} MB of your file storage.`}</span></span></label>
         ${clouds.length ? `<label class="f lec-where"><span class="lh">Keep It In</span><select id="lecWhere">${[["studyboard", "Studyboard"]].concat(clouds.map(p => [p, CLOUD_NAMES[p]])).map(([v, n]) => `<option value="${v}"${v === where ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}
         <p class="mini">${aiReady() ? "Save puts it in the course's Classes with a tidy transcript, a summary, study notes and draft cards." : "Save puts it in the course's Classes. Set up AI (Settings, AI Features) for a summary, study notes and cards too."}</p>`;
       f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span>${contOk(REC) ? `<button type="button" class="btn" data-act="lec-cont">Continue Recording</button>` : ""}<button type="button" class="btn primary" data-act="lec-save">Save Class</button>`;
@@ -111425,7 +111432,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       case "lec-retr": retranscribe(id); return true;
       case "lec-bk": if (dlg.open) dlg.close(); setTimeout(() => bkSheet(id), 0); return true;
       case "lec-bk-go": bkGo(id, el.dataset.where || ""); return true;
-      case "lec-ren": { const f = state.files[id]; if (!f) return true; askBox({title: "Rename Class", input: {label: "Class name", value: f.name, max: 120}, yes: "Rename"}).then(n => { if (n && n.trim() && n.trim() !== f.name) { applyChanges([{kind: "file", id, after: Object.assign(clone(f), {name: n.trim().slice(0, 120), updated: Date.now()})}], "Class renamed"); const h = dlg.querySelector(".sheet-head h2"); if (h) h.textContent = n.trim().slice(0, 120); drawLecture(id, ""); } }); return true; }
+      case "lec-ren": { const f = state.files[id]; if (!f) return true; askBox({title: "Rename Class", input: {label: "Class Name", value: f.name, max: 120}, yes: "Rename"}).then(n => { if (n && n.trim() && n.trim() !== f.name) { applyChanges([{kind: "file", id, after: Object.assign(clone(f), {name: n.trim().slice(0, 120), updated: Date.now()})}], "Class renamed"); const h = dlg.querySelector(".sheet-head h2"); if (h) h.textContent = n.trim().slice(0, 120); drawLecture(id, ""); } }); return true; }
       case "lec-del": { const f = state.files[id]; if (!f) return true; askBox({title: "Delete This Class?", text: `“${f.name}” is deleted, with its recording and notes. You can bring it back from Recently Deleted for 30 days.`, yes: "Delete", danger: true}).then(yes => { if (!yes || !state.files[id]) return; if (dlg.open) dlg.close(); applyChanges([{kind: "file", id, after: null}], "Class deleted"); }); return true; }
       case "lec-start": start(); return true;
       case "lec-att-up": attUpload(id); return true;
@@ -121915,6 +121922,8 @@ function reviewMemoryStore(){
 .pdt-files{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .pdt-files li{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pdt-h{margin:4px 0 0;font:600 .95rem var(--display)}
+/* with no PDF yet the note sits under its heading like the tools do, not a paragraph margin further down */
+.pdt-h + p.mini{margin:0}
 .pdt-tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
 .pdt-tool{display:flex;align-items:flex-start;gap:10px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;min-height:56px}
 .pdt-tool:hover,.pdt-tool:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
@@ -131848,10 +131857,10 @@ function body(D){
     ? `Your goal of ${lt(w.goal, w.goalLetter)} is out of reach now: the most you can still finish with is ${lt(w.maxFinal, w.maxLetter)}. Every mark from here still counts, so aim high on what's left.`
     : T.lift > 0.5 ? `To finish with ${lt(w.goal, w.goalLetter)}, you need <b>${m.fmtN(w.need)}</b> on the <b>${m.fmtW(w.rem)}</b> of ${nm} still to come: about <b>${Math.round(T.lift)} points</b> above your usual marks on each.`
     : `To finish with ${lt(w.goal, w.goalLetter)}, you need <b>${m.fmtN(w.need)}</b> on the <b>${m.fmtW(w.rem)}</b> of ${nm} still to come. Your usual marks get you there: keep them up.`;
-  parts.push(`<div class="fx-deal"><div class="fx-chips"><span><small>Now</small>${lt(w.cur, w.letter)}</span><span class="fx-arrow" aria-hidden="true">→</span><span><small>Goal</small>${lt(w.goal, w.goalLetter)}</span><span><small>Still to come</small><b>${m.fmtW(w.rem)}</b></span></div><p>${deal}</p></div>`);
+  parts.push(`<div class="fx-deal"><div class="fx-chips"><span><small>Now</small>${lt(w.cur, w.letter)}</span><span class="fx-arrow" aria-hidden="true">→</span><span><small>Goal</small>${lt(w.goal, w.goalLetter)}</span><span><small>Still to Come</small><b>${m.fmtW(w.rem)}</b></span></div><p>${deal}</p></div>`);
   // 2. targets, each with its plan
   if (T.items.length) {
-    const kindPl = t => m.typePl(t || "Other").toLowerCase();
+    const kindPl = t => m.typePl(t || "Other").toLowerCase() + (/^(Other|Study)$/.test(t || "Other") ? " work" : "");   // "on other work", as on the Grades page (not "on other")
     const rows = T.items.map(x => {
       const mine = ss.filter(s => s.id === x.id), sh = D.short.find(s => s.id === x.id), pk = D.items.find(i => i.id === x.id), up = x.target - x.expect;
       const hab = !isTest(x.type) && D.hab ? `<p class="fx-tg-why">Start early: your work started 3 or more days before it was due averaged ${P(D.hab.early)}, against ${P(D.hab.late)} for work started the day before.</p>` : "";
@@ -131959,7 +131968,9 @@ css.textContent = `
 .fx-deal{display:grid;gap:8px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 7%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line))}
 .fx-deal p{margin:0}
 .fx-chips{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 14px}
-.fx-chips>span{display:grid}
+/* each figure's letter, "(B-)", sits beside it rather than on a line of its own, so the three figures and their labels line up */
+.fx-chips>span{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:baseline;column-gap:4px}
+.fx-chips>span>small{grid-column:1/-1}
 .fx-chips small{font-size:.72rem;color:var(--muted);font-weight:600}
 .fx-chips b{font-size:1.15rem}
 .fx-arrow{align-self:center;color:var(--muted)}
@@ -136935,7 +136946,7 @@ function sourcesHtml(t, w){
         ${s.rv ? `<p class="mini ws-rv">Read from your draft's list, so check its details. <button type="button" class="link-btn" data-ws-edit="${esc(s.id)}">Check Details</button></p>` : ""}
         <div class="ws-acts">${inList && !inList.has(s.id) ? `<button type="button" class="ws-act ws-act-add" data-ws-refadd1="${esc(s.id)}" ${W.busy ? "disabled" : ""}>Add to My Draft</button>` : ""}<button type="button" class="ws-act" data-ws-copy="${esc(s.id)}">Copy</button><button type="button" class="ws-act" data-ws-ccopy="${esc(s.id)}">Copy In-Text</button><button type="button" class="ws-act" data-ws-edit="${esc(s.id)}">Edit</button>${pdf ? `<button type="button" class="ws-act" data-ws-openf="${esc(s.fid)}">Highlight PDF</button>` : `<button type="button" class="ws-act" data-ws-attach="${esc(s.id)}">Attach PDF</button>`}${s.DOI || safeUrl(s.URL) ? `<a class="ws-act" href="${esc(s.DOI ? "https://doi.org/" + s.DOI : safeUrl(s.URL))}" target="_blank" rel="noopener noreferrer">Open Link</a>` : ""}<span class="spacer"></span><button type="button" class="ws-act ws-rm" data-ws-rm="${esc(s.id)}" aria-label="Remove ${esc(String(s.title || "this source").slice(0, 60))}" title="Remove">${TRASH}</button></div></li>`; }).join("")}</ol>
         ${w.src.some(s => s.zkey) && z ? `<p class="mini" style="margin:0"><button type="button" class="link-btn" data-ws-zsync>Update From Zotero</button> refreshes the ${w.src.filter(s => s.zkey).length} source${w.src.filter(s => s.zkey).length === 1 ? "" : "s"} that came from Zotero.</p>` : ""}`
-      : `<div class="ws-empty"><b>No sources yet.</b><p class="mini">Paste a DOI (10.1037/…), an ISBN or a link above, pull them from Zotero, or import a BibTeX or RIS file. ${w.draft ? "Or check your draft: the sources in its list can be added in one go." : `Your citations and ${esc(heading)} list build themselves.`}</p>${w.draft ? `<button type="button" class="btn small" data-ws-go="check">Check My Draft</button>` : ""}</div>`}
+      : `<div class="ws-empty"><b>No Sources Yet</b><p class="mini">Paste a DOI (10.1037/…), an ISBN or a link above, pull them from Zotero, or import a BibTeX or RIS file. ${w.draft ? "Or check your draft: the sources in its list can be added in one go." : `Your citations and ${esc(heading)} list build themselves.`}</p>${w.draft ? `<button type="button" class="btn small" data-ws-go="check">Check My Draft</button>` : ""}</div>`}
     <p class="mini ws-priv">DOIs are looked up at doi.org and ISBNs with Open Library; only the number is sent. Citations are made on this device with citeproc-js and CSL, the engine and styles Zotero uses.</p>`;
 }
 const TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
@@ -137001,7 +137012,7 @@ function impHtml(){
 function libHtml(t, w){
   const L = library(t.id);
   return `<p style="margin:0">Sources from your other papers. Tick the ones this paper uses.</p>
-    ${L.length ? `<ul class="ws-picks">${L.map((c, i) => { const dup = CITE.dupOf(c, w.src); return `<li><label class="ws-hl"><input type="checkbox" data-wl-pick="${i}" ${dup ? "disabled" : ""}><span><b>${esc(c.title || "Untitled")}</b> <span class="mini">${esc([CITE.familyOf((c.author || c.editor || [])[0]), CITE.yearOf(c), "in " + c.from].filter(Boolean).join(" · "))}${dup ? " · already added" : ""}</span></span></label></li>`; }).join("")}</ul>` : `<div class="ws-empty"><b>Your library is empty.</b><p class="mini">Sources you add to any paper show up here.</p></div>`}`;
+    ${L.length ? `<ul class="ws-picks">${L.map((c, i) => { const dup = CITE.dupOf(c, w.src); return `<li><label class="ws-hl"><input type="checkbox" data-wl-pick="${i}" ${dup ? "disabled" : ""}><span><b>${esc(c.title || "Untitled")}</b> <span class="mini">${esc([CITE.familyOf((c.author || c.editor || [])[0]), CITE.yearOf(c), "in " + c.from].filter(Boolean).join(" · "))}${dup ? " · already added" : ""}</span></span></label></li>`; }).join("")}</ul>` : `<div class="ws-empty"><b>Your Library Is Empty</b><p class="mini">Sources you add to any paper show up here.</p></div>`}`;
 }
 function findHtml(){
   const F = W.find || {};
@@ -137027,7 +137038,7 @@ function quotesHtml(t, w){
   if (pick) {
     return `<p style="margin:0">Pick the highlights to add as quotes. Each keeps its page, and its PDF becomes a source if it isn't one yet.</p>
       ${pick.length ? `<div class="ws-hls">${pick.map(g => `<fieldset class="ws-hlf"><legend><b>${esc(g.name)}</b></legend>${g.hl.map(h => `<label class="ws-hl"><input type="checkbox" data-ws-hl="${esc(g.fid)}:${esc(h.id)}" checked><span>“${esc(h.t.slice(0, 300))}${h.t.length > 300 ? "…" : ""}” <span class="mini">p. ${esc(String(h.p))}</span></span></label>`).join("")}</fieldset>`).join("")}</div>`
-        : `<div class="ws-empty"><b>No new highlights.</b><p class="mini">Open a PDF to highlight: each passage you highlight can go straight in as a quote.</p><button type="button" class="btn small primary" data-ws-hlpdf>Open a PDF to Highlight</button></div>`}`;
+        : `<div class="ws-empty"><b>No New Highlights</b><p class="mini">Open a PDF to highlight: each passage you highlight can go straight in as a quote.</p><button type="button" class="btn small primary" data-ws-hlpdf>Open a PDF to Highlight</button></div>`}`;
   }
   return `<div class="ws-row ws-qrow"><button type="button" class="btn small primary" data-ws-hlpdf>Open a PDF to Highlight</button><button type="button" class="btn small" data-ws-hlpick>Add From Highlights</button><button type="button" class="btn small" data-ws-qnew>Add a Quote</button></div>
     ${W.qform && !W.qedit ? qform(null) : ""}
@@ -137036,14 +137047,14 @@ function quotesHtml(t, w){
         <blockquote>“${esc(q.t)}”</blockquote>${q.n ? `<p class="ws-qn"><b>Your note:</b> ${esc(q.n)}</p>` : ""}
         <p class="mini ws-info">${s ? (note ? "Footnote: " : "") + citeHtml(citeOf(t, w, s.id, q.p)) : "No source"}${q.sec && secName(q.sec) ? ` · in ${esc(secName(q.sec))}` : ""}${U.used(q) ? ' · <span class="ws-yes">Used in draft ✓</span>' : ""}</p>
         <div class="ws-acts"><button type="button" class="ws-act" data-ws-qcopy="${esc(q.id)}">Copy With Citation</button><button type="button" class="ws-act" data-ws-qedit="${esc(q.id)}">Edit</button>${q.fid && state.files[q.fid] ? `<button type="button" class="ws-act" data-ws-qopen="${esc(q.id)}">Open Page ${esc(String(q.p || ""))}</button>` : ""}<span class="spacer"></span><button type="button" class="ws-act ws-rm" data-ws-qrm="${esc(q.id)}" aria-label="Remove this quote" title="Remove">${TRASH}</button></div></li>`; }).join("")}</ul>`
-      : `<div class="ws-empty"><b>No quotes yet.</b><p class="mini">Open a PDF to highlight: each passage you highlight can go in as a quote, with its source and page. Quotes already in your draft show up on Citations.</p></div>`}`;
+      : `<div class="ws-empty"><b>No Quotes Yet</b><p class="mini">Open a PDF to highlight: each passage you highlight can go in as a quote, with its source and page. Quotes already in your draft show up on Citations.</p></div>`}`;
 }
 function outlineHtml(t, w){
   const steps = allTasks().filter(x => x.breakdownOf === t.id).sort((a, b) => String(a.due).localeCompare(String(b.due)));
   const qHtml = q => `<li class="ws-oq" draggable="true" data-ws-dq="${esc(q.id)}"><span class="ws-grip" aria-hidden="true">⋮⋮</span><span class="ws-oqt">“${esc(q.t.length > 220 ? q.t.slice(0, 220) + "…" : q.t)}” <span class="mini">${q.sid ? citeHtml(citeOf(t, w, q.sid, q.p)) : ""}</span>${q.n ? `<span class="ws-qn">${esc(q.n)}</span>` : ""}</span>
     <select data-ws-mv="${esc(q.id)}" aria-label="Move this quote to a section"><option value="">Not placed</option>${w.out.map(s2 => `<option value="${esc(s2.id)}" ${q.sec === s2.id ? "selected" : ""}>${esc(s2.t)}</option>`).join("")}</select></li>`;
   const loose = w.q.filter(q => !q.sec || !w.out.some(s => s.id === q.sec)), empty = w.out.filter(s => !w.q.some(q => q.sec === s.id));
-  if (!w.out.length) return `<div class="ws-empty"><b>Start an outline.</b><p class="mini">Make sections, then drag your quotes into them. Export it to Word or Google Docs with the citations in place.</p>
+  if (!w.out.length) return `<div class="ws-empty"><b>Start an Outline</b><p class="mini">Make sections, then drag your quotes into them. Export it to Word or Google Docs with the citations in place.</p>
       <div class="ws-row" style="justify-content:center"><button type="button" class="btn small primary" data-ws-seed="basic">Introduction, Body, Conclusion</button>${steps.length ? `<button type="button" class="btn small" data-ws-seed="steps">Use the ${steps.length} Milestones</button>` : ""}<button type="button" class="btn small" data-ws-secadd>Add a Section</button></div></div>`;
   const gaps = [loose.length ? `${plural(loose.length, "quote")} never placed` : "", w.q.length && empty.length ? `${plural(empty.length, "section")} with no quotes` : ""].filter(Boolean);
   return `<p class="mini" style="margin:0">Drag quotes into a section (or use each quote's menu). Notes are your own words, for you.</p>
@@ -137085,11 +137096,11 @@ function foundHtml(t, w){
   return `<section class="ws-found" aria-label="Found in your draft"><h3 class="fsec">Found in Your Draft</h3>
     ${refs.length ? `<p class="mini" style="margin:0">${plural(refs.length, "entry").replace("entrys", "entries")} in your ${esc(listOf(head))} ${refs.length === 1 ? "isn't a source" : "aren't sources"} here yet${dupN ? ` (${dupN} already ${dupN === 1 ? "is" : "are"})` : ""}. Ones with a DOI or ISBN are looked up for their full details; the rest are read from your list, so check them after.</p>
       <ul class="ws-picks ws-fl">${refs.map(r => `<li><label class="ws-hl"><input type="checkbox" data-wf-ref="${esc(r.k)}" ${F.sel.has(r.k) ? "checked" : ""}><span><b>${esc(r.it.title || "Untitled")}</b> <span class="mini">${esc(meta(r.it))} · ${r.st === "look" ? "Looking up…" : r.st === "ok" ? `Found by ${r.it.ISBN && !r.it.DOI ? "ISBN" : "DOI"} ✓` : "Read from your list: check it"}</span></span></label></li>`).join("")}</ul>
-      <div class="ws-row"><button type="button" class="btn small primary" data-wf-addrefs ${nR ? "" : "disabled"}>Add ${nR} Source${nR === 1 ? "" : "s"}</button></div>` : ""}
+      <div class="ws-row"><button type="button" class="btn small primary" data-wf-addrefs ${nR ? "" : "disabled"}>${nR ? `Add ${nR} Source${nR === 1 ? "" : "s"}` : "Add Sources"}</button></div>` : ""}
     ${qs.length ? `<p class="mini" style="margin:0">${plural(qs.length, "quoted passage")} with a citation after ${qs.length === 1 ? "it" : "them"}. Add them as quotes, each with its source and page.</p>
       <ul class="ws-picks ws-fq">${qs.map(q => `<li><label class="ws-hl"><input type="checkbox" data-wf-q="${esc(q.k)}" ${F.sel.has(q.k) ? "checked" : ""}><span>“${esc(cut(q.t, 220))}” <span class="mini">${esc(q.cite)}${q.p ? ` · p. ${esc(q.p)}` : ""}</span></span></label>
         <select data-wf-qs="${esc(q.k)}" aria-label="Source for this quote"><option value="">Which source?</option>${w.src.map(s => `<option value="${esc(s.id)}" ${q.sid === s.id ? "selected" : ""}>${esc(srcLabel(s))}</option>`).join("")}</select></li>`).join("")}</ul>
-      <div class="ws-row"><button type="button" class="btn small primary" data-wf-addq ${nQ ? "" : "disabled"}>Add ${nQ} Quote${nQ === 1 ? "" : "s"}</button></div>` : ""}
+      <div class="ws-row"><button type="button" class="btn small primary" data-wf-addq ${nQ ? "" : "disabled"}>${nQ ? `Add ${nQ} Quote${nQ === 1 ? "" : "s"}` : "Add Quotes"}</button></div>` : ""}
   </section>`;
 }
 // My Doc: the paper itself. Added here (pasted, uploaded, chosen from Studyboard, or a linked Google Doc or Word file), then shown as a page:
@@ -137969,7 +137980,7 @@ function hubHtml(){
     ${W.okMsg ? `<p class="mini ws-ok" role="status">${esc(W.okMsg)}</p>` : ""}
     ${L.length ? `<ol class="ws-refs hang">${L.map((s, i) => `<li class="ws-ref"><p class="ws-cite">${citeHtml(runsFor(i))}</p><p class="mini ws-info">In ${esc(where(s).join(", "))}</p>
       <div class="ws-acts"><button type="button" class="ws-act" data-wh-copy="${i}">Copy</button><button type="button" class="ws-act" data-wh-add="${i}" ${to ? "" : "disabled"}>Add to Paper</button></div></li>`).join("")}</ol>`
-      : `<div class="ws-empty"><b>Your library is empty.</b><p class="mini">Sources you add to any paper show up here.</p></div>`}`;
+      : `<div class="ws-empty"><b>Your Library Is Empty</b><p class="mini">Sources you add to any paper show up here.</p></div>`}`;
 }
 function drawHub(fresh){
   const z = W.hub === "zotero", title = z ? "Zotero" : "My Library", n = W.z && W.z.sel ? W.z.sel.size : 0;
@@ -138372,7 +138383,7 @@ function wire(t){
   // where the draft is marked, scroll it into view inside its box
   const mk = q(".ws-dv .ws-mark"); if (mk) { const dv = mk.closest(".ws-dv"); dv.scrollTop = Math.max(0, mk.getBoundingClientRect().top - dv.getBoundingClientRect().top + dv.scrollTop - 40); }
   // Found in Your Draft
-  const F = W.found, fBtn = (sel, attr, word) => { const b = q(sel); if (!b || !F) return; const n = qa(`[${attr}]`).filter(c => c.checked).length; b.disabled = !n; b.textContent = `Add ${n} ${word}${n === 1 ? "" : "s"}`; };
+  const F = W.found, fBtn = (sel, attr, word) => { const b = q(sel); if (!b || !F) return; const n = qa(`[${attr}]`).filter(c => c.checked).length; b.disabled = !n; b.textContent = n ? `Add ${n} ${word}${n === 1 ? "" : "s"}` : `Add ${word}s`; };
   qa("[data-wf-ref]").forEach(c => c.addEventListener("change", () => { if (c.checked) F.sel.add(c.dataset.wfRef); else F.sel.delete(c.dataset.wfRef); fBtn("[data-wf-addrefs]", "data-wf-ref", "Source"); }));
   qa("[data-wf-q]").forEach(c => c.addEventListener("change", () => { F.touched.add(c.dataset.wfQ); if (c.checked) F.sel.add(c.dataset.wfQ); else F.sel.delete(c.dataset.wfQ); fBtn("[data-wf-addq]", "data-wf-q", "Quote"); }));
   qa("[data-wf-qs]").forEach(sl => sl.addEventListener("change", () => { const x = F && F.quotes.find(y => y.k === sl.dataset.wfQs); if (x) x.sid = sl.value; }));
@@ -138586,6 +138597,8 @@ svg.ws-zic{display:block;flex:none}
 .ws-note{margin:0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--accent,#2F6FE4) 9%,var(--surface))}
 .ws-empty{text-align:center;padding:22px 12px;border:1px dashed var(--line);border-radius:12px;display:grid;gap:6px}
 .ws-empty p{margin:0}
+/* a button under the empty message is its own size, in the middle (not stretched across the box) */
+.ws-empty > .btn{justify-self:center}
 .ws-bibh .mini{font-weight:400}
 .ws-refs,.ws-qs,.ws-secs,.ws-oqs,.ws-issues,.ws-picks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .ws-picks{gap:4px;max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
@@ -138676,6 +138689,8 @@ svg.ws-zic{display:block;flex:none}
 .ws-wt{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
 .ws-wt label{display:inline-flex;align-items:center;gap:6px;min-width:0}
 .ws-wt input{width:6.5em;padding:3px 6px}
+/* on a phone the box is a little narrower (still room for 30,000), so Not Sure stays on the row with Set instead of taking a line of its own */
+@media (max-width:560px){.ws-wt input{width:4.75em}}
 /* Ready to Submit */
 .ws-rdy-h{margin:0}
 .ws-ready{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -147016,7 +147031,9 @@ hook("act", (act, el, id) => {
 });
 if (window.SBPRO) SBPRO.addFeature({id: "lastlook", name: "Last Look", free: "On your free forecast exam", pro: "Every exam", where: "In an exam's Prep Plan from 2 days before, on its final recap sessions, and in Today's Plan on exam day: the things most likely to cost you marks", icon: '<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'});
 window.SBLOOK = {open, planHtml, btn, todayHtml, model: id => state.tasks[id] ? modelOf(state.tasks[id]) : null, LASTLOOK};
-window.SBEXAMSHEET = {html, printControls, open, btn, exams, model: id => state.tasks[id] ? modelOf(state.tasks[id]) : null, EXAMSHEET};
+// a page worth printing: an exam picked, open on this plan, with something on it (else the page only says why it's empty)
+const printable = exId => { const ex = state.tasks[exId]; if (!ex || !openFor(exId)) return false; try { return !!modelOf(ex).n; } catch (e) { return false; } };
+window.SBEXAMSHEET = {html, printControls, printable, open, btn, exams, model: id => state.tasks[id] ? modelOf(state.tasks[id]) : null, EXAMSHEET};
 
 const css = document.createElement("style");
 css.textContent = `

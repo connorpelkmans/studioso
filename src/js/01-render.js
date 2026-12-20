@@ -57,6 +57,8 @@ let renderGo = false;
 function render(){
   if (!renderGo) focusStale();
   if (ui.courseFrom && (ui.tab !== "courses" || !ui.courseId)) ui.courseFrom = "";   // only while the course page opened from Grades is up
+  // Grades needs a course: with none (all removed, or opened from elsewhere) the Courses page shows, so its tab is the one marked
+  if (ui.tab === "courses" && !ui.courseId && ui.courseTab === "grades" && typeof coursesArr === "function" && !coursesArr().length) ui.courseTab = "";
   if (!tourDemo || demoDrawing) return renderNow();
   const real = state; demoDrawing = true; state = Object.assign({}, tourDemo, {settings: real.settings, trash: {}});
   try { return renderNow(); } finally { state = real; demoDrawing = false; FOCUS = null; }
