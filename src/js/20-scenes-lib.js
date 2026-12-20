@@ -577,6 +577,11 @@ function b2_cup(x, y, s, tilt) { var o = [[-0.5, -0.55], [-0.47, -1.05], [-0.25,
 // Butterfly with wings raised (perched) or spread (flying)
 function b2_bfly(x, y, s, open, ang) { ang = ang || 0; var sp = open ? 1 : 0.45, w = '', b = ''; [-1, 1].forEach(function (sg) { var p1 = rotp([[sg * 0.5 * s * (0.4 + sp * 0.6), -0.55 * s]], x, y, ang)[0], p2 = rotp([[sg * 0.36 * s * (0.4 + sp * 0.6), -0.05 * s]], x, y, ang)[0]; w += rotEll(p1[0], p1[1], 0.55 * s * (0.5 + sp * 0.5), 0.36 * s, ang + sg * (open ? -30 : -70)) + rotEll(p2[0], p2[1], 0.36 * s * (0.5 + sp * 0.5), 0.26 * s, ang + sg * (open ? 30 : -40)); }); b = rotEll(x, y - 0.3 * s, 0.07 * s, 0.42 * s, ang); var t = rotp([[0, -0.7 * s], [-0.25 * s, -1.15 * s], [0.25 * s, -1.15 * s]], x, y, ang); return {w: w, b: b, ant: seg(t[0][0], t[0][1], t[1][0], t[1][1]) + seg(t[0][0], t[0][1], t[2][0], t[2][1])}; }
 
+// Winter's foreground pine: b2_pine's tiers and snow caps, lifted a little off the ground, with the trunk as its own
+// shape (b2_pine folds a tiny trunk stub into the tier outline, so it took the needles' blue-green)
+function wi_pine(x, y, h, w, n) { var tk = h * 0.045, p = b2_pine(x, y - tk, h - tk, w, n || 4), top = y - h, bot = y - tk - (h - tk) * 0.02, th = (bot - top) / (n || 4), Lp = [[x, top]], Rp = [], tw = Math.max(1.5, w * 0.075), i;
+  for (i = 1; i <= (n || 4); i++) { var b = top + th * i, hw = w / 2 * (0.3 + 0.7 * i / (n || 4)); Lp.push([x - hw, b]); Rp.unshift([x + hw, b]); if (i < (n || 4)) { Lp.push([x - hw * 0.4, b - th * 0.22]); Rp.unshift([x + hw * 0.4, b - th * 0.22]); } }
+  return {d: poly(Lp.concat(Rp).reverse()), snow: p.snow, trunk: poly([[x - tw * 1.15, y + 3], [x - tw, bot - th * 0.3], [x + tw, bot - th * 0.3], [x + tw * 1.15, y + 3]])}; }
 SCENES.winter = function (W, H, dk, rnd) {
   var ph = H > W, hz = H * (ph ? 0.55 : 0.5), far = Lay(10), refl = Lay(1.6), mid = Lay(0.9), near = Lay(0);
   var sky = dk ? 'linear-gradient(180deg,#0A1122 0%,#15234A ' + b2_pct(hz / H * 0.6) + '%,#34487A ' + b2_pct(hz / H) + '%,#34487A 100%)' : 'linear-gradient(180deg,#A6C3E6 0%,#D4E3F3 ' + b2_pct(hz / H * 0.65) + '%,#F5F0EE ' + b2_pct(hz / H) + '%,#F5F0EE 100%)';
@@ -626,12 +631,14 @@ SCENES.winter = function (W, H, dk, rnd) {
   var w3 = [[12, 180, 1.0], [6, 60, 2.5]], b3 = H - H * (ph ? 0.1 : 0.12);
   add(near, 'a', below(b2_ridge(W, b3, w3, 10), H + 10), dk ? '#566A9E' : '#FCFDFF');
   
-  var big = ph ? [[-8, H - 50, 250], [W + 6, H - 40, 210]] : [[18, H - 30, 330], [W - 26, H - 10, 420], [W - 110, H - 30, 250]], bp = '', bs = '', bp2 = '', bs2 = '';
-  // the smaller pine stands in front of the big one beside it: it gets its own fill and snow slots after the big one's,
-  // so the big pine's snow bands no longer run across the front pine's branches
-  big.forEach(function (b, i) { var p = b2_pine(b[0], b[1], b[2], b[2] * 0.48, 5); if (i === 2) { bp2 += p.d; bs2 += p.snow; } else { bp += p.d; bs += p.snow; } });
-  add(near, 'g', bp, dk ? '#14203C' : '#3E6275'); add(near, 'h', bs, dk ? '#7E90BC' : '#FBFDFF');
-  if (bp2) { near.A = E(); near.B = E(); add(near, 'A', bp2, dk ? '#14203C' : '#3E6275'); add(near, 'B', bs2, dk ? '#7E90BC' : '#FBFDFF'); }
+  var big = ph ? [[-8, H - 50, 250], [W + 6, H - 40, 210]] : [[18, H - 30, 330], [W - 26, H - 10, 420], [W - 110, H - 30, 250]], bp = '', bs = '', bt = '', bp2 = '', bs2 = '', bt2 = '';
+  // the big corner pine (desktop) stands in front of the smaller one beside it: the small one draws first (b, g, h) a shade
+  // hazier, so the big one's outline reads against it, and the front pines draw after it in their own slots (A-C), so
+  // neither tree's snow bands run across the other. Trunks are brown and sit under the tiers.
+  big.forEach(function (b, i) { var p = wi_pine(b[0], b[1], b[2], b[2] * 0.48, 5); if (!ph && i === 2) { bt += p.trunk; bp += p.d; bs += p.snow; } else { bt2 += p.trunk; bp2 += p.d; bs2 += p.snow; } });
+  near.A = E(); near.B = E(); near.C = E();
+  add(near, 'b', bt, dk ? '#3A2C30' : '#7A5644'); add(near, 'g', bp, dk ? '#1C2A4C' : '#4F7386'); add(near, 'h', bs, dk ? '#7A8CB8' : '#F2F6FA');
+  add(near, 'A', bt2, dk ? '#3E2C2C' : '#6E4A36'); add(near, 'B', bp2, dk ? '#14203C' : '#3E6275'); add(near, 'C', bs2, dk ? '#7E90BC' : '#FBFDFF');
   if (ANIM) { ANIM.flakes = []; ANIM.dots = []; ANIM.soft = []; ANIM.dk = dk; stk(near, 't', '', dk ? 'rgba(235,242,255,0.85)' : 'rgba(110,150,210,0.7)', dk ? 1.1 : 1.6); }
   if (dk) {
     spread(0, 0, W, H, 24, 24, rnd, 1).forEach(function (c) { if (c.q < 0.6) { if (ANIM) ANIM.dots.push({x: c.x, y: c.y, r: 0.8 + c.r * 1.5}); else add(mid, 'h', circ(c.x, c.y, 0.8 + c.r * 1.5), 'rgba(240,245,255,0.85)'); } });
