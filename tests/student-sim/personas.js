@@ -25,12 +25,12 @@ function weekly(c, o){
   const out = [];
   (o.weeks || []).forEach((w, i) => {
     const n = (o.start || 1) + i;
-    out.push({title: o.title(n), type: o.type, cat: o.cat, d: day(w, o.dow), time: o.time || "", effort: Array.isArray(o.effort) ? o.effort : [o.effort, o.effort], known: o.known == null ? "syl" : o.known, phrase: o.phrase ? o.phrase(n) : null, big: !!o.big, n});
+    out.push({title: o.title(n), type: o.type, cat: o.cat, d: day(w, o.dow), time: o.time || "", effort: Array.isArray(o.effort) ? o.effort : [o.effort, o.effort], known: o.known == null ? "syl" : o.known, phrase: o.phrase ? o.phrase(n) : null, big: !!o.big, n, pages: o.pages || null, ungradedItem: !!o.ungradedItem});
   });
   c.items.push(...out);
   return c;
 }
-function one(c, o){ c.items.push({title: o.title, type: o.type, cat: o.cat, d: o.d != null ? o.d : day(o.w, o.dow), time: o.time || "", effort: Array.isArray(o.effort) ? o.effort : [o.effort, o.effort], known: o.known == null ? "syl" : o.known, phrase: o.phrase || null, big: o.big != null ? o.big : (o.type === "Exam" || o.type === "Project"), drafts: o.drafts || null}); return c; }
+function one(c, o){ c.items.push({title: o.title, type: o.type, cat: o.cat, d: o.d != null ? o.d : day(o.w, o.dow), time: o.time || "", effort: Array.isArray(o.effort) ? o.effort : [o.effort, o.effort], known: o.known == null ? "syl" : o.known, phrase: o.phrase || null, big: o.big != null ? o.big : (o.type === "Exam" || o.type === "Project"), drafts: o.drafts || null, pages: o.pages || null, ungradedItem: !!o.ungradedItem}); return c; }
 const range = (a, b, step = 1) => { const r = []; for (let i = a; i <= b; i += step) r.push(i); return r; };
 // weeks with class (spring break in week 8 for spring terms, fall break in week 7 for fall ones)
 const noBreak = (ws, brk) => ws.filter(w => w !== brk);
@@ -607,4 +607,4 @@ function finalize(p){
 }
 
 function personas(){ return build().map(finalize); }
-module.exports = {personas, rng, SPRING, FALL, WEEKS, DOW, day};
+module.exports = {personas, rng, SPRING, FALL, WEEKS, DOW, day, course, weekly, one, range, noBreak, finalize};

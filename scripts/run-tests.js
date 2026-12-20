@@ -22,6 +22,7 @@ const SPECIAL = {
   "tests/calls-quiet.e2e.js": {timeout: 10 * MIN},
   "tests/calls-howl.e2e.js": {timeout: 5 * MIN},
   "tests/theme-packs.e2e.js": {slow: true, timeout: 15 * MIN},
+  "tests/workflow-sim.e2e.js": {slow: true, timeout: 150 * MIN},
 };
 
 const ls = (dir, re) => { const d = path.join(root, dir); return fs.existsSync(d) ? fs.readdirSync(d).filter(f => re.test(f)).sort().map(f => path.posix.join(dir, f)) : []; };
