@@ -577,6 +577,11 @@ function b2_cup(x, y, s, tilt) { var o = [[-0.5, -0.55], [-0.47, -1.05], [-0.25,
 // Butterfly with wings raised (perched) or spread (flying)
 function b2_bfly(x, y, s, open, ang) { ang = ang || 0; var sp = open ? 1 : 0.45, w = '', b = ''; [-1, 1].forEach(function (sg) { var p1 = rotp([[sg * 0.5 * s * (0.4 + sp * 0.6), -0.55 * s]], x, y, ang)[0], p2 = rotp([[sg * 0.36 * s * (0.4 + sp * 0.6), -0.05 * s]], x, y, ang)[0]; w += rotEll(p1[0], p1[1], 0.55 * s * (0.5 + sp * 0.5), 0.36 * s, ang + sg * (open ? -30 : -70)) + rotEll(p2[0], p2[1], 0.36 * s * (0.5 + sp * 0.5), 0.26 * s, ang + sg * (open ? 30 : -40)); }); b = rotEll(x, y - 0.3 * s, 0.07 * s, 0.42 * s, ang); var t = rotp([[0, -0.7 * s], [-0.25 * s, -1.15 * s], [0.25 * s, -1.15 * s]], x, y, ang); return {w: w, b: b, ant: seg(t[0][0], t[0][1], t[1][0], t[1][1]) + seg(t[0][0], t[0][1], t[2][0], t[2][1])}; }
 
+// Winter's foreground pine: b2_pine's tiers and snow caps, lifted a little off the ground, with the trunk as its own
+// shape (b2_pine folds a tiny trunk stub into the tier outline, so it took the needles' blue-green)
+function wi_pine(x, y, h, w, n) { var tk = h * 0.045, p = b2_pine(x, y - tk, h - tk, w, n || 4), top = y - h, bot = y - tk - (h - tk) * 0.02, th = (bot - top) / (n || 4), Lp = [[x, top]], Rp = [], tw = Math.max(1.5, w * 0.075), i;
+  for (i = 1; i <= (n || 4); i++) { var b = top + th * i, hw = w / 2 * (0.3 + 0.7 * i / (n || 4)); Lp.push([x - hw, b]); Rp.unshift([x + hw, b]); if (i < (n || 4)) { Lp.push([x - hw * 0.4, b - th * 0.22]); Rp.unshift([x + hw * 0.4, b - th * 0.22]); } }
+  return {d: poly(Lp.concat(Rp).reverse()), snow: p.snow, trunk: poly([[x - tw * 1.15, y + 3], [x - tw, bot - th * 0.3], [x + tw, bot - th * 0.3], [x + tw * 1.15, y + 3]])}; }
 SCENES.winter = function (W, H, dk, rnd) {
   var ph = H > W, hz = H * (ph ? 0.55 : 0.5), far = Lay(10), refl = Lay(1.6), mid = Lay(0.9), near = Lay(0);
   var sky = dk ? 'linear-gradient(180deg,#0A1122 0%,#15234A ' + b2_pct(hz / H * 0.6) + '%,#34487A ' + b2_pct(hz / H) + '%,#34487A 100%)' : 'linear-gradient(180deg,#A6C3E6 0%,#D4E3F3 ' + b2_pct(hz / H * 0.65) + '%,#F5F0EE ' + b2_pct(hz / H) + '%,#F5F0EE 100%)';
@@ -626,12 +631,14 @@ SCENES.winter = function (W, H, dk, rnd) {
   var w3 = [[12, 180, 1.0], [6, 60, 2.5]], b3 = H - H * (ph ? 0.1 : 0.12);
   add(near, 'a', below(b2_ridge(W, b3, w3, 10), H + 10), dk ? '#566A9E' : '#FCFDFF');
   
-  var big = ph ? [[-8, H - 50, 250], [W + 6, H - 40, 210]] : [[18, H - 30, 330], [W - 26, H - 10, 420], [W - 110, H - 30, 250]], bp = '', bs = '', bp2 = '', bs2 = '';
-  // the smaller pine stands in front of the big one beside it: it gets its own fill and snow slots after the big one's,
-  // so the big pine's snow bands no longer run across the front pine's branches
-  big.forEach(function (b, i) { var p = b2_pine(b[0], b[1], b[2], b[2] * 0.48, 5); if (i === 2) { bp2 += p.d; bs2 += p.snow; } else { bp += p.d; bs += p.snow; } });
-  add(near, 'g', bp, dk ? '#14203C' : '#3E6275'); add(near, 'h', bs, dk ? '#7E90BC' : '#FBFDFF');
-  if (bp2) { near.A = E(); near.B = E(); add(near, 'A', bp2, dk ? '#14203C' : '#3E6275'); add(near, 'B', bs2, dk ? '#7E90BC' : '#FBFDFF'); }
+  var big = ph ? [[-8, H - 50, 250], [W + 6, H - 40, 210]] : [[18, H - 30, 330], [W - 26, H - 10, 420], [W - 110, H - 30, 250]], bp = '', bs = '', bt = '', bp2 = '', bs2 = '', bt2 = '';
+  // the big corner pine (desktop) stands in front of the smaller one beside it: the small one draws first (b, g, h) a shade
+  // hazier, so the big one's outline reads against it, and the front pines draw after it in their own slots (A-C), so
+  // neither tree's snow bands run across the other. Trunks are brown and sit under the tiers.
+  big.forEach(function (b, i) { var p = wi_pine(b[0], b[1], b[2], b[2] * 0.48, 5); if (!ph && i === 2) { bt += p.trunk; bp += p.d; bs += p.snow; } else { bt2 += p.trunk; bp2 += p.d; bs2 += p.snow; } });
+  near.A = E(); near.B = E(); near.C = E();
+  add(near, 'b', bt, dk ? '#3A2C30' : '#7A5644'); add(near, 'g', bp, dk ? '#1C2A4C' : '#4F7386'); add(near, 'h', bs, dk ? '#7A8CB8' : '#F2F6FA');
+  add(near, 'A', bt2, dk ? '#3E2C2C' : '#6E4A36'); add(near, 'B', bp2, dk ? '#14203C' : '#3E6275'); add(near, 'C', bs2, dk ? '#7E90BC' : '#FBFDFF');
   if (ANIM) { ANIM.flakes = []; ANIM.dots = []; ANIM.soft = []; ANIM.dk = dk; stk(near, 't', '', dk ? 'rgba(235,242,255,0.85)' : 'rgba(110,150,210,0.7)', dk ? 1.1 : 1.6); }
   if (dk) {
     spread(0, 0, W, H, 24, 24, rnd, 1).forEach(function (c) { if (c.q < 0.6) { if (ANIM) ANIM.dots.push({x: c.x, y: c.y, r: 0.8 + c.r * 1.5}); else add(mid, 'h', circ(c.x, c.y, 0.8 + c.r * 1.5), 'rgba(240,245,255,0.85)'); } });
@@ -1531,18 +1538,40 @@ SCENES.mint = function (W, H, dk, rnd) {
   if (dk) spread(0, H * 0.5, W, H * 0.5, 130, 110, rnd, 1).forEach(function (c) { if (c.q < 0.4) { if (ANIM) ANIM.flies = (ANIM.flies || '') + circ(c.x, c.y, 1.7); else add(near, 'h', circ(c.x, c.y, 1.7), '#D8FFB0'); add(far, 'd', circ(c.x, c.y, 10), 'rgba(200,255,150,0.5)'); } });
   add(near, 'b', '', dk ? '#3E8E64' : '#4A9660'); // dark mode: the stems were the same green as the ice cream behind them, so the leaves seemed to float
   add(near, 'c', '', dk ? '#1C6E4A' : '#2A8C5C'); add(near, 'd', '', dk ? '#2A9064' : '#48B07A'); stk(near, 't', '', dk ? 'rgba(160,240,200,0.3)' : 'rgba(215,250,230,0.55)', 1.1);
-  // chocolate curls: rolled shavings (a tube with a rounded end, its open end showing the spiral, a sheen along the top)
-  // resting on the ice cream with a soft shadow; they used to be two loose ovals with a dot floating off one end
+  // chocolate curls: rolled chocolate scrolls, a ribbon of chocolate wound into a gently bowed roll. The open end shows the
+  // ribbon's spiral layers, the ribbon's edge winds round the outside (a dark seam with a lit lip), a sheen runs along the
+  // top, and a soft shadow sits under it on the ice cream
   var cu = '', cuh = '', cur = '', cus = '';
-  function m3_curl(x, y, L, T, a) { var pts = [[-L / 2, -T / 2], [L / 2, -T / 2]], i; for (i = 1; i < 12; i++) { var q = -Math.PI / 2 + i / 12 * Math.PI; pts.push([L / 2 + Math.cos(q) * T / 2, Math.sin(q) * T / 2]); } pts.push([L / 2, T / 2], [-L / 2, T / 2]);
-    var e = rotp([[-L / 2, 0], [-L / 2 + T * 0.04, T * 0.04]], x, y, a);
-    cu += b2_polyA(rotp(pts, x, y, a)); cuh += rotEll(e[0][0], e[0][1], T * 0.3, T * 0.5, a) + b2_polyA(rotp([[-L / 2 + T * 0.35, -T * 0.34], [L / 2 - T * 0.15, -T * 0.34], [L / 2 - T * 0.05, -T * 0.22], [-L / 2 + T * 0.35, -T * 0.22]], x, y, a));
-    cur += rotEll(e[1][0], e[1][1], T * 0.16, T * 0.3, a); cus += ell(x + T * 0.2, y + T * 0.62, L * 0.62, T * 0.22); }
-  (ph ? [[0.32, 0.86], [0.76, 0.84]] : [[0.4, 0.9], [0.8, 0.86], [0.6, 0.96], [0.2, 0.94]]).forEach(function (p) { var x = W * p[0], y = H * p[1], r = 16 * u + rnd() * 8; var a1 = (rnd() - 0.5) * 30, a2 = a1 + 25 + rnd() * 30;
-    m3_curl(x, y, r * 2.3, r * 0.78, a1); m3_curl(x + r * 2.3, y + 8, r * 1.7, r * 0.62, a2); });
-  if (ANIM) ANIM.curls = {d: cu, h: cuh, r: cur, s: cus, c: dk ? '#3A2418' : '#5A3A28', ch: dk ? '#6A4632' : '#9A6E52', sc: dk ? 'rgba(0,16,10,0.3)' : 'rgba(30,100,70,0.2)'};
+  function m3_strip(q, w) { var Lp = [], Rp = []; q.forEach(function (p, i) { var p0 = q[Math.max(0, i - 1)], p1 = q[Math.min(q.length - 1, i + 1)], dx = p1[0] - p0[0], dy = p1[1] - p0[1], m = Math.hypot(dx, dy) || 1; Lp.push([p[0] - dy / m * w / 2, p[1] + dx / m * w / 2]); Rp.unshift([p[0] + dy / m * w / 2, p[1] - dx / m * w / 2]); }); return b2_polyA(Lp.concat(Rp)); }
+  function m3_curl(x, y, L, T, a, flip) { var Lh = L / 2, r = T / 2, bend = T * 0.22, f = flip ? -1 : 1, i, k;
+    function cy(u) { var e = u / Lh; return -bend * (1 - e * e); }
+    function P(q) { return rotp(q.map(function (p) { return [p[0] * f, p[1]]; }), x, y, a); }
+    var body = [], top = [], bot = [];
+    for (i = 0; i <= 14; i++) { var uu = -Lh + i / 14 * L; top.push([uu, cy(uu) - r]); bot.unshift([uu, cy(uu) + r]); }
+    for (i = 1; i < 10; i++) { k = -Math.PI / 2 + i / 10 * Math.PI; top.push([Lh + Math.cos(k) * r * 0.5, cy(Lh) + Math.sin(k) * r]); }
+    for (i = 1; i < 10; i++) { k = Math.PI / 2 + i / 10 * Math.PI; bot.push([-Lh + Math.cos(k) * r * 0.42, cy(-Lh) + Math.sin(k) * r]); }
+    cu += b2_polyA(P(top.concat(bot)));
+    // the open end: the cut face (lit) with the ribbon's spiral layers (dark) wound into it
+    var ef = []; for (i = 0; i < 24; i++) { k = i / 24 * Math.PI * 2; ef.push([Lh + Math.cos(k) * r * 0.5, cy(Lh) + Math.sin(k) * r * 0.97]); }
+    cuh += b2_polyA(P(ef));
+    var sp = [], turns = 1.8; for (i = 0; i <= 40; i++) { var t = i / 40, th = t * turns * Math.PI * 2 + 0.6, rr = r * (0.16 + 0.78 * t); sp.push([Lh + Math.cos(th) * rr * 0.5, cy(Lh) + Math.sin(th) * rr]); }
+    cur += m3_strip(P(sp), Math.max(0.9, r * 0.17));
+    // shade along the underside and a sheen along the top give the roll its round; the ribbon's edge winds round it as a
+    // seam (a helix seen from the side: steep across the middle, easing off toward the top and bottom)
+    var sh = [], lo = []; for (i = 0; i <= 12; i++) { var us = -Lh * 0.8 + i / 12 * Lh * 1.62; sh.push([us, cy(us) - r * 0.5]); lo.push([us - r * 0.1, cy(us) + r * 0.8]); }
+    cuh += m3_strip(P(sh), r * 0.26); cur += m3_strip(P(lo), r * 0.4);
+    var n = Math.max(2, Math.round(L / (T * 1.15))); for (i = 0; i < n; i++) { var u0 = -Lh + (i + 0.85) / n * L * 0.92, sm = [];
+      for (k = 0; k <= 10; k++) { var th = k / 10 * Math.PI, ux = u0 - T * 0.55 * th / Math.PI; sm.push([ux, cy(ux) - Math.cos(th) * r * 0.95]); }
+      // the edge of the ribbon catches the light on the upper side
+      var lp = sm.slice(0, 5).map(function (q) { return [q[0] + r * 0.17, q[1]]; });
+      cur += m3_strip(P(sm), Math.max(0.8, r * 0.12)); cuh += m3_strip(P(lp), Math.max(0.7, r * 0.1)); }
+    cus += ell(x + T * 0.2, y + T * 0.7, L * 0.6, T * 0.24); }
+  (ph ? [[0.32, 0.86], [0.76, 0.84]] : [[0.4, 0.9], [0.8, 0.86], [0.6, 0.96], [0.2, 0.94]]).forEach(function (p, j) { var x = W * p[0], y = H * p[1], r = 16 * u + rnd() * 8; var a1 = (rnd() - 0.5) * 30, a2 = a1 + 25 + rnd() * 30;
+    m3_curl(x, y, r * 2.5, r * 0.95, a1, j % 2); m3_curl(x + r * 2.5, y + 9, r * 1.8, r * 0.78, a2, !(j % 2)); });
+  var cuC = dk ? '#3E2218' : '#58301E', cuL = dk ? '#7A4E36' : '#A46C48', cuR = dk ? '#1E0E08' : '#331A0F';
+  if (ANIM) ANIM.curls = {d: cu, h: cuh, r: cur, s: cus, c: cuC, ch: cuL, cr: cuR, sc: dk ? 'rgba(0,16,10,0.3)' : 'rgba(30,100,70,0.2)'};
   // chocolate curls sit behind the mint plants: on the layer under them (or the canvas under them when animated)
-  else { add(mid, 'i', cus, dk ? 'rgba(0,16,10,0.3)' : 'rgba(30,100,70,0.2)'); add(mid, 'j', cu, dk ? '#3A2418' : '#5A3A28'); add(mid, 'k', cuh, dk ? '#6A4632' : '#9A6E52'); add(mid, 'l', cur, dk ? '#3A2418' : '#5A3A28'); }
+  else { add(mid, 'i', cus, dk ? 'rgba(0,16,10,0.3)' : 'rgba(30,100,70,0.2)'); add(mid, 'j', cu, cuC); add(mid, 'k', cuh, cuL); add(mid, 'l', cur, cuR); }
   return b3_out({sky: sky, far: far, refl: refl, mid: mid, near: near});
 };
 
@@ -2023,7 +2052,16 @@ SCENES.arcade = function (W, H, dk, rnd) {
   // tall, narrow reflection of the sun instead
   var halo = []; for (var hi0 = 0; hi0 <= 48; hi0++) { var ha = hi0 / 48 * Math.PI * 2; halo.push([cx + Math.cos(ha) * R * 1.6, Math.min(hz, cy + Math.sin(ha) * R * 1.6)]); }
   add(far, 'a', poly(halo), dk ? 'rgba(255,60,160,0.35)' : 'rgba(255,170,160,0.45)');
-  add(far, 'c', ell(cx, hz + (H - hz) * 0.26, R * 0.5, (H - hz) * 0.27), dk ? 'rgba(255,110,170,0.22)' : 'rgba(255,190,170,0.4)');
+  // the sun's reflection on the floor: as wide as the sun where it meets the horizon, a soft glow running toward the viewer,
+  // and the sun's own banded disc mirrored and squashed onto the floor (the bottom, pink end nearest the horizon)
+  var rg = [[cx - R * 1.05, hz]]; for (var ri0 = 0; ri0 <= 24; ri0++) { var ra = ri0 / 24 * Math.PI; rg.push([cx + Math.cos(Math.PI - ra) * R * 1.05, hz + Math.sin(ra) * (H - hz) * 0.62]); }
+  add(far, 'c', poly(rg), dk ? 'rgba(255,90,170,0.3)' : 'rgba(255,175,160,0.5)');
+  var rq = 0.8, rcy = hz + R * 0.28 * rq, rb = ['', '', ''], ry0 = hz + 1.5, rgap = 2.2;
+  function rslice(y0, y1) { var L = [], Rr = []; for (var k = 0; k <= 6; k++) { var yy = y0 + (y1 - y0) * k / 6, e = (yy - rcy) / (R * rq), dx = R * Math.sqrt(Math.max(0, 1 - e * e)); L.push([cx - dx, yy]); Rr.unshift([cx + dx, yy]); } return poly(L.concat(Rr)); }
+  for (var rj = 0; ry0 < rcy + R * rq - 1; rj++) { var rh = 3 + rj * 1.6, ry1 = Math.min(ry0 + rh, rcy + R * rq), rt = (ry0 - hz) / (rcy + R * rq - hz); rb[Math.min(2, Math.floor(rt * 3))] += rslice(ry0, ry1); ry0 = ry1 + rgap; rgap += 1.3; }
+  add(mid, 'i', rb[0], dk ? 'rgba(255,60,170,0.5)' : 'rgba(240,108,184,0.5)');
+  add(mid, 'j', rb[1], dk ? 'rgba(255,128,112,0.34)' : 'rgba(255,148,140,0.42)');
+  add(mid, 'k', rb[2], dk ? 'rgba(255,200,112,0.2)' : 'rgba(255,184,132,0.32)');
   add(far, 'b', ell(W / 2, hz, W * 0.75, 40), dk ? 'rgba(255,80,180,0.5)' : 'rgba(255,190,200,0.8)');
   var tones = dk ? ['#FFE680', '#FFC070', '#FF9070', '#FF5F92', '#FF2FB3'] : ['#FFE08E', '#FFC78E', '#FFA894', '#FF8CAE', '#F06CB8'], sk = ['a', 'b', 'c', 'd', 'e'];
   var y = cy - R, band = 0;
@@ -9873,7 +9911,13 @@ function cf_mallow(A, C, B, s, ex, ey) { var ang = Math.atan2(B[1] - A[1], B[0] 
   function T(px, py) { return [x + (px * co - py * si) * k, y + (px * si + py * co) * k]; }
   [[mx + mw - rr, -mh / 2 + rr, -Math.PI / 2], [mx + mw - rr, mh / 2 - rr, 0], [mx + rr, mh / 2 - rr, Math.PI / 2], [mx + rr, -mh / 2 + rr, Math.PI]].forEach(function (c) { for (i = 0; i <= 4; i++) { var a = c[2] + i / 4 * Math.PI / 2; P.push(T(c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr)); } });
   var t0 = T(mx + 3.5 * s, mh * 0.34), t1 = T(mx + mw - 2.5 * s, mh * 0.34);
-  return {body: b2_polyA(P), toast: seg(t0[0], t0[1], t1[0], t1[1])}; }
+  // the toasted underside (the side over the fire): golden brown up to a wavy edge, and a sheen along the top
+  var tq = [T(mx + mw, mh * 0.12)], j;
+  for (j = 0; j <= 4; j++) { var a2 = j / 4 * Math.PI / 2; tq.push(T(mx + mw - rr + Math.cos(a2) * rr, mh / 2 - rr + Math.sin(a2) * rr)); }
+  for (j = 0; j <= 4; j++) { a2 = Math.PI / 2 + j / 4 * Math.PI / 2; tq.push(T(mx + rr + Math.cos(a2) * rr, mh / 2 - rr + Math.sin(a2) * rr)); }
+  for (j = 0; j <= 8; j++) tq.push(T(mx + j / 8 * mw, mh * (0.12 + 0.07 * Math.sin(j * 1.9 + 0.6))));
+  var h0 = T(mx + 3 * s, -mh * 0.3), h1 = T(mx + mw - 4 * s, -mh * 0.3);
+  return {body: b2_polyA(P), toast: seg(t0[0], t0[1], t1[0], t1[1]), crust: b2_polyA(tq), sheen: seg(h0[0], h0[1], h1[0], h1[1])}; }
 SCENES.campfire = function (W, H, dk, rnd) {
   var ph = H > W, far = Lay(2), refl = Lay(0.6), mid = Lay(0.3), near = Lay(0);
   var sky = dk ? 'linear-gradient(180deg,#0B1022 0%,#10162A 26%,#1E2742 56%,#3A3040 78%,#46352E 100%)' : 'linear-gradient(180deg,#9CC6E2 0%,#B5D3E6 30%,#E7EFE7 66%,#DDE6C8 100%)';
@@ -9899,7 +9943,7 @@ SCENES.campfire = function (W, H, dk, rnd) {
   add(far, 'e', n3_below(m2, hz + 2), dk ? '#222A46' : '#8BA6BE');
   // far shore: a band of pines along the water line
   var fshore = '', fp = '', fp2 = '';
-  for (var x = -20; x < W + 20; x += (ph ? 7 : 10) + rnd() * 8) { var h = (ph ? 18 : 26) * (0.6 + rnd() * 0.8); var pn = n3_pine(x, hz + 2, h, h * 0.32); if (rnd() < 0.5) fp += pn; else fp2 += pn; }
+  for (var x = -20; x < W + 20; x += (ph ? 7 : 10) + rnd() * 8) { var h = (ph ? 18 : 26) * (0.6 + rnd() * 0.8); var pn = cf_pine(x, hz + 2, h * 0.95, h * 0.32); if (rnd() < 0.5) fp += pn; else fp2 += pn; }
   fshore += rect(-40, hz - 3, W + 80, 5);
   add(mid, 'a', fp + fshore, dk ? '#141C30' : '#4E7A68'); add(mid, 'c', fp2, dk ? '#18223A' : '#5F8E74');
   var rm = '', rp = '';
@@ -10077,8 +10121,11 @@ SCENES.campfire = function (W, H, dk, rnd) {
     add(near, 'L', fOut + fLogCrack, dk ? '#E0602A' : '#F08A3E');
     add(near, 'M', fMid, near.n.c);
     add(near, 'N', fCore, dk ? '#FFF0D0' : '#FFF8EE');
-    add(near, 'n', SK.peel); add(near, 'p', SK.bark + SK.nub, dk ? '#5A3C28' : '#7A5434'); near.H.d += MM.body; if (!near.H.c || near.H.c === 'none') near.H.c = dk ? '#FFF0D0' : '#FFF8EE';
-    stk(near, 't', MM.toast, dk ? 'rgba(190,120,60,0.85)' : 'rgba(214,150,80,0.85)', 3.6 * fs);
+    // the whittled tip is bare wood (its own slot: it used to share the log ends' cream slot and read as a white stick tip),
+    // and the marshmallow is toasted golden brown on the side over the fire, cream on top with a sheen
+    add(near, 'm', SK.peel, dk ? '#A87850' : '#C8975E'); add(near, 'p', SK.bark + SK.nub, dk ? '#5A3C28' : '#7A5434'); near.H.d += MM.body; if (!near.H.c || near.H.c === 'none') near.H.c = dk ? '#FBE6C4' : '#FFF4E0';
+    add(near, 'P', MM.crust, dk ? '#C9803E' : '#D9984E');
+    stk(near, 't', MM.sheen, dk ? 'rgba(255,250,236,0.7)' : 'rgba(255,255,255,0.85)', 1.6 * fs);
     twk.forEach(function (s) { stars += n3_spark(s.x, s.y, s.r); }); add(refl, 'd', stars);
   }
   return {sky: sky, far: far, refl: refl, mid: mid, near: near, band: {top: hz, bg: lake}};
@@ -15736,7 +15783,7 @@ ENGINES.mint = function (A, v, dk) {
         cb.globalAlpha = low; cb.save(); cb.transform(c * p.s, sn * p.s, -sn * sy, c * sy, p.x, p.y); cb.drawImage(sp.c, sp.x, sp.y, sp.w, sp.h); cb.restore(); });
       cb.globalAlpha = 1;
       var T = cb.getTransform(), sc = Math.abs(T.a) || 1; if (Math.abs(sc - sScale) > 0.01) buildSprites(sc);
-      if (curlD) { if (curlS) { ca.fillStyle = A.curls.sc; ca.fill(curlS); } ca.fillStyle = A.curls.c; ca.fill(curlD); ca.fillStyle = A.curls.ch; ca.fill(curlH); if (curlR) { ca.fillStyle = A.curls.c; ca.fill(curlR); } }
+      if (curlD) { if (curlS) { ca.fillStyle = A.curls.sc; ca.fill(curlS); } ca.fillStyle = A.curls.c; ca.fill(curlD); ca.fillStyle = A.curls.ch; ca.fill(curlH); if (curlR) { ca.fillStyle = A.curls.cr || A.curls.c; ca.fill(curlR); } }
       sprigs.forEach(function (S) {
         var B = sprigBend(S, t, f), h = S.h;
         function off(tt) { return S.lean * tt * tt + B * h * tt * tt; }
@@ -22750,8 +22797,8 @@ ENGINES.campfire = function (A, v, dk) {
       cb.fillStyle = stoneG; cb.fill(pFrontSt); cb.fillStyle = dk ? 'rgba(255,170,110,0.26)' : 'rgba(255,255,255,0.38)'; cb.fill(pFrontLit); cb.fillStyle = dk ? 'rgba(0,0,0,0.3)' : 'rgba(40,40,50,0.2)'; cb.fill(pFrontSh); cb.fillStyle = warm; cb.fill(pFrontSt);
       // the stick: tapered bark with a peeled tip and a nub, bobbing gently over the fire
       var bobS = Math.sin(tt * 0.9) * 2, ex = stB[0], ey = stB[1] + bobS, SK = cf_stick(stA, [stC[0], stC[1] + bobS * 0.5], [ex, ey], fs);
-      cb.fillStyle = dk ? '#5A3C28' : '#7A5434'; cb.fill(new Path2D(SK.bark + SK.nub)); cb.fillStyle = dk ? '#E0A262' : '#F4E2B8'; cb.fill(new Path2D(SK.peel));
-      var smore = T > 1.6 && T < 10.75, toast = T > 0 && T < 10.75 ? Math.min(1, 0.25 + T / 1.6 * 0.75) : ((tt * 0.03) % 1) * 0.6, fade = T > 10 && T < 10.75 ? 1 - (T - 10) / 0.75 : T >= 10.75 && T < 11.5 ? (T - 10.75) / 0.75 : 1, mc = toast < 0.5 ? mix('#FFF8EE', '#F2C470', toast * 2) : mix('#F2C470', '#B87838', (toast - 0.5) * 2);
+      cb.fillStyle = dk ? '#5A3C28' : '#7A5434'; cb.fill(new Path2D(SK.bark + SK.nub)); cb.fillStyle = dk ? '#A87850' : '#C8975E'; cb.fill(new Path2D(SK.peel));
+      var smore = T > 1.6 && T < 10.75, toast = T > 0 && T < 10.75 ? Math.min(1, 0.5 + T / 1.6 * 0.5) : 0.5 + 0.12 * Math.sin(tt * 0.25), fade = T > 10 && T < 10.75 ? 1 - (T - 10) / 0.75 : T >= 10.75 && T < 11.5 ? (T - 10.75) / 0.75 : 1, mc = toast < 0.5 ? mix('#FFF8EE', '#F2C470', toast * 2) : mix('#F2C470', '#B87838', (toast - 0.5) * 2);
       cb.save(); cb.translate(ex, ey); cb.rotate(sAng); cb.scale(1.35, 1.35); cb.globalAlpha = fade;
       var squish = smore ? n3_ease((T - 1.6) / 0.9) : 0, mw = 15 * fs * (1 + squish * 0.3), mh = 12 * fs * (1 - squish * 0.36), gap = (1 - squish) * 16 * fs, mx = -3 * fs - squish * 2 * fs;
       cb.fillStyle = mc; cb.beginPath(); if (cb.roundRect) cb.roundRect(mx, -mh / 2, mw, mh, Math.min(4 * fs, mh / 2)); else cb.rect(mx, -mh / 2, mw, mh); cb.fill();
