@@ -25,6 +25,10 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(f).pipe(res);
 });
 
+const chatGaps = pg => pg.evaluate(() => { const p = document.getElementById("grpPane-chat"), vis = e => e.getBoundingClientRect().height > 0;
+      const boxes = [...p.children].flatMap(c => c.id === "callSec" ? [...c.children] : [c]).filter(vis).map(e => e.getBoundingClientRect());
+      return boxes.slice(1).map((b, i) => Math.round(b.top - boxes[i].bottom)); });
+
 /* ---------- The server: the group, its tasks and chat, and the calls (supabase-calls.sql's rules) ---------- */
 const NAMES = {"aaaaaaaa-0000-4000-8000-00000000c001": "Connor", "bbbbbbbb-0000-4000-8000-00000000c002": "Maya", "cccccccc-0000-4000-8000-00000000c003": "Jo"};
 const PAUSED_MSG = "SB_CALL_PAUSED: Calls are paused for now (this month's free call time is used up). They're back on January 3.";
@@ -445,10 +449,12 @@ function fake(o){
     ok(/Start a Call/.test(await A.locator("#callSec").innerText()), "a group with no call offers Start a Call");
     ok(await A.evaluate(() => { const s = document.getElementById("callSec"), p = document.getElementById("grpPane-chat"); return !!s && !!p && p.firstElementChild === s && !s.closest("[hidden]"); }), "the call card sits at the top of the group's Chat tab");
     await shot(A, "01-idle", "#callSec");
+    ok((await chatGaps(A)).every(g => Math.abs(g - 16) <= 1), "the Chat tab's modules (the call card, its notes and the chat) are spaced evenly");
 
     /* Connor starts a call; Maya sees it and joins */
     await A.click('#callSec [data-act="call-start"]');
     await until(A, () => !!window.SBCALLS.state().cur && !!document.querySelector('#callSec .vcall-card.is-in'));
+    ok((await chatGaps(A)).every(g => Math.abs(g - 16) <= 1), "and stay evenly spaced in a call");
     const callId = (await st(A)).cur.id;
     ok(DB.group_calls.length === 1 && DB.group_calls[0].status === "live" && DB.group_calls[0].started_by === "aaaaaaaa-0000-4000-8000-00000000c001", "starting makes one live call");
     ok(personOf(callId, "aaaaaaaa-0000-4000-8000-00000000c001").sfu_session && /^sfusess/.test(personOf(callId, "aaaaaaaa-0000-4000-8000-00000000c001").sfu_session), "the Worker made Connor's SFU session and saved it");
@@ -602,6 +608,8 @@ function fake(o){
     await untilNode(() => DB.group_messages.length === 1);
     ok(/Notes from the call/.test(DB.group_messages[0].body) && /3 tasks added/.test(DB.group_messages[0].body) && DB.group_messages[0].body.length <= 2000, "Post to Group Chat posts the recap as one message");
     await A.click('dialog[open] [data-act="close"]');
+    ok((await chatGaps(A)).every(g => Math.abs(g - 16) <= 1), "with the call's notes showing, the Chat tab's modules are still spaced evenly");
+    await shot(A, "11b-chat-tab", "#grpPane-chat");
 
     /* Maya accepts hers; Jo says Not Mine */
     await until(B, () => !!document.querySelector('#callSec .vcall-wait [data-act="call-accept"]'), null, 20000);
