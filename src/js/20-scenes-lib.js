@@ -10626,17 +10626,26 @@ SCENES.midautumn = function (W, H, dk, rnd) {
   var shine = ''; spread(0, ry0 + 8, W, by - ry0 - 8, ph ? 90 : 140, 18, rnd, 1).forEach(function (c) { if (c.q < 0.55 && !(c.x + 44 > px - pw * 0.75 && c.x < px + pw * 0.75 && c.y > rb - 130 * rs)) shine += seg(c.x, c.y, c.x + 14 + c.r * 30, c.y); });
   add(mid, 'a', rect(-10, ry0, W + 20, H - ry0 + 10), C.river); stk(mid, 's', shine, C.shine, 1.2);
   var stone = rect(px - pw * 0.62, pb, pw * 1.24, H * 0.03) + rect(px - pw * 0.7, pb + H * 0.03, pw * 1.4, H * 0.02) + rect(px - pw * 0.56, pb - 8 * rs, pw * 1.12, 9 * rs);
-  for (i = 0; i < 4; i++) stone += rect(px + pw * 0.62 + i * 10 * rs, pb + i * 7 * rs, 30 * rs, 8 * rs);
+  // a flight of steps up the middle of the front, from the platform's foot (gY) to the deck, between two stone cheek walls;
+  // each lower step reaches a little further out, so the flight widens towards the ground
+  var gY = pb + H * 0.05, nSt = 4, stR = (gY - pb) / nSt, sw0 = pw * 0.29, spl = 2.6 * rs, cw = 6 * rs, swN = sw0 + nSt * 2 * spl, stairs = '', cheek = '', stairHi = '', stairSh = '';
+  for (i = 0; i < nSt; i++) { var sy0 = pb + i * stR, swi = sw0 + (i + 1) * 2 * spl; stairs += rect(px - swi / 2, sy0, swi, gY - sy0); stairHi += rect(px - swi / 2, sy0, swi, 1.8 * rs); stairSh += rect(px - swi / 2, sy0 + 1.8 * rs, swi, 1.4 * rs) + rect(px - swi / 2, sy0 + stR - 1.6 * rs, swi, 1.6 * rs); }
+  [-1, 1].forEach(function (sg) { var xi0 = px + sg * sw0 / 2, xiN = px + sg * swN / 2, xo0 = xi0 + sg * cw, xoN = xiN + sg * (cw + 2 * rs), ct = pb - 5 * rs;
+    cheek += n4_pg([[xi0, ct], [xo0, ct], [xoN, gY], [xiN, gY]]) + rect(Math.min(xi0, xo0) - rs, ct - 2.4 * rs, cw + 2 * rs, 2.6 * rs);
+    stairHi += rect(Math.min(xi0, xo0) - rs, ct - 2.4 * rs, cw + 2 * rs, 1.2 * rs);
+    // the cheek's right-hand face is in shade (as are the platform's right ends), and its foot sits in a soft shadow
+    var xr0 = Math.max(xi0, xo0), xrN = Math.max(xiN, xoN); stairSh += n4_pg([[xr0 - 1.6 * rs, ct], [xr0, ct], [xrN, gY], [xrN - 1.8 * rs, gY]]);
+    if (sg > 0) stairSh += n4_pg([[xr0, ct + 2 * rs], [xr0 + 3 * rs, ct + 4 * rs], [xrN + 3 * rs, gY], [xrN, gY]]); });
   var stHi = rect(px - pw * 0.56, pb - 8 * rs, pw * 1.12, 1.6 * rs) + rect(px - pw * 0.62, pb, pw * 0.06, 1.6 * rs) + rect(px + pw * 0.56, pb, pw * 0.06, 1.6 * rs) + rect(px - pw * 0.7, pb + H * 0.03, pw * 0.08, 1.6 * rs),
     stSh = rect(px - pw * 0.56, pb - 2.4 * rs, pw * 1.12, 2.4 * rs) + rect(px - pw * 0.62, pb + H * 0.03 - 3 * rs, pw * 1.24, 3 * rs) + rect(px - pw * 0.7, pb + H * 0.05 - 3 * rs, pw * 1.4, 3 * rs) + rect(px + pw * 0.5, pb - 8 * rs, pw * 0.06, 8 * rs) + rect(px + pw * 0.56, pb, pw * 0.06, H * 0.03);
-  for (i = 0; i < 4; i++) { stHi += rect(px + pw * 0.62 + i * 10 * rs, pb + i * 7 * rs, 30 * rs, 1.4 * rs); stSh += rect(px + pw * 0.62 + i * 10 * rs, pb + i * 7 * rs + 5.6 * rs, 10 * rs, 2.4 * rs); }
   var mgR = Math.min(colH * 0.3, pw * 0.16), mgY = rb + 10 * rs + (pb - 22 * rs - rb - 10 * rs) * 0.48, lat = '';
   var red = '', roof = '', gold = '', inner = rect(px - pw * 0.46, rb + 6, pw * 0.92, colH - 6) + n4_eh(px, mgY, mgR, mgR), lanS = '';
   for (x = px - pw * 0.46 + 8 * rs; x < px + pw * 0.46 - 4; x += 9 * rs) { var dxm = Math.abs(x - px); if (dxm < mgR + 2) { var hh2 = Math.sqrt(Math.max(0, (mgR + 2) * (mgR + 2) - dxm * dxm)); lat += seg(x, rb + 10 * rs, x, mgY - hh2) + seg(x, mgY + hh2, x, pb - 22 * rs); } else lat += seg(x, rb + 10 * rs, x, pb - 22 * rs); }
   for (var ly2 = rb + 10 * rs + 9 * rs; ly2 < pb - 24 * rs; ly2 += 9 * rs) { var dym = Math.abs(ly2 - mgY); if (dym < mgR + 2) { var ww2 = Math.sqrt(Math.max(0, (mgR + 2) * (mgR + 2) - dym * dym)); lat += seg(px - pw * 0.46, ly2, px - ww2, ly2) + seg(px + ww2, ly2, px + pw * 0.46, ly2); } else lat += seg(px - pw * 0.46, ly2, px + pw * 0.46, ly2); }
   lat += n4_c(px, mgY, mgR + 2);
   [-0.46, -0.16, 0.16, 0.46].forEach(function (q) { red += rect(px + q * pw - 5 * rs, rb, 10 * rs, colH); });
-  red += rect(px - pw * 0.52, pb - 22 * rs, pw * 1.04, 4 * rs); for (x = px - pw * 0.5; x <= px + pw * 0.5; x += 12 * rs) red += rect(x - 1.2 * rs, pb - 22 * rs, 2.4 * rs, 14 * rs);
+  // the railing runs between the columns but leaves the middle bay open, where the steps come up
+  red += rect(px - pw * 0.52, pb - 22 * rs, pw * 0.36, 4 * rs) + rect(px + pw * 0.16, pb - 22 * rs, pw * 0.36, 4 * rs); for (x = px - pw * 0.5; x <= px + pw * 0.5; x += 12 * rs) if (Math.abs(x - px) > pw * 0.16 + 4 * rs) red += rect(x - 1.2 * rs, pb - 22 * rs, 2.4 * rs, 14 * rs);
   red += rect(px - pw * 0.52, rb, pw * 1.04, 10 * rs);
   function eaveRoof(cx, y, w, h) { var p = [[cx - w * 0.62, y - h * 0.15]], k; for (k = 0; k <= 10; k++) { var u = k / 10; p.push([cx - w * 0.5 + u * w * 0.24, y - h * 0.08 - Math.pow(u, 1.6) * h * 0.6]); } p.push([cx - w * 0.2, y - h], [cx + w * 0.2, y - h]); for (k = 10; k >= 0; k--) { u = k / 10; p.push([cx + w * 0.5 - u * w * 0.24, y - h * 0.08 - Math.pow(u, 1.6) * h * 0.6]); } p.push([cx + w * 0.62, y - h * 0.15], [cx + w * 0.5, y + 4 * rs], [cx - w * 0.5, y + 4 * rs]); return n4_pg(p); }
   roof += eaveRoof(px, rb, pw * 1.2, 46 * rs) + rect(px - pw * 0.26, rb - 64 * rs, pw * 0.52, 20 * rs) + eaveRoof(px, rb - 60 * rs, pw * 0.72, 40 * rs);
@@ -10647,12 +10656,22 @@ SCENES.midautumn = function (W, H, dk, rnd) {
   var bells = [[px - pw * 0.6, rb - 4 * rs], [px + pw * 0.6, rb - 4 * rs], [px - pw * 0.35, rb - 64 * rs], [px + pw * 0.35, rb - 64 * rs]], plan = [[px - pw * 0.31, rb + 12 * rs], [px + pw * 0.31, rb + 12 * rs]];
   if (!ANIM) plan.forEach(function (p) { lanS += n4_e(p[0], p[1] + 14 * rs, 9 * rs, 11 * rs); });
   add(mid, 'c', stone, C.stone); add(mid, 'b', inner, C.inner); add(mid, 'd', stHi, dk ? 'rgba(170,170,230,0.35)' : 'rgba(255,252,240,0.8)'); add(mid, 'e', stSh, dk ? 'rgba(10,8,30,0.3)' : 'rgba(120,90,60,0.16)');
-  add(mid, 'f', red, C.red); add(mid, 'g', roof, C.roof); add(mid, 'h', gold, C.gold); add(mid, 'j', lanS, C.lan); stk(mid, 't', lat, dk ? 'rgba(217,160,64,0.55)' : 'rgba(150,90,40,0.45)', 1.1);
+  add(mid, 'f', red, C.red); add(mid, 'g', roof, C.roof); add(mid, 'h', gold, C.gold); add(mid, 'j', lanS, C.lan);
+  add(mid, 'k', stairs + cheek, C.stone); add(mid, 'l', stairHi, dk ? 'rgba(170,170,230,0.35)' : 'rgba(255,252,240,0.8)'); add(mid, 'm', stairSh, dk ? 'rgba(10,8,30,0.3)' : 'rgba(120,90,60,0.16)'); stk(mid, 't', lat, dk ? 'rgba(217,160,64,0.55)' : 'rgba(150,90,40,0.45)', 1.1);
   add(mid, 'i', n4_e(px, pb + H * 0.05 + 2, pw * 0.78, 3) + n4_e(px + pw * 0.2, pb + H * 0.05 + 9, pw * 0.5, 2), C.shine);
-  var bk = []; for (x = -20; x <= W + 20; x += 10) bk.push([x, by + Math.sin(x / 90 + 0.7) * H * 0.012 + Math.sin(x / 31) * 3 - Math.exp(-Math.pow((x - W * 0.9) / (W * 0.12), 2)) * H * 0.04 + Math.exp(-Math.pow((x - px) / (pw * 0.95), 4)) * H * (ph ? 0.1 : 0.13)]);
+  // on a phone the pavilion stands on the bank: the bank runs level under the platform, at its foot, so the platform and the
+  // bottom step sit on the grass (on a wide screen the bank dips away and the pavilion stands in the water)
+  var bk = []; for (x = -20; x <= W + 20; x += 10) { var bky = by + Math.sin(x / 90 + 0.7) * H * 0.012 + Math.sin(x / 31) * 3 - Math.exp(-Math.pow((x - W * 0.9) / (W * 0.12), 2)) * H * 0.04, bdx = Math.abs(x - px);
+    if (ph) { var bw = bdx < pw * 0.74 ? 1 : bdx > pw * 1.5 ? 0 : 0.5 + 0.5 * Math.cos((bdx - pw * 0.74) / (pw * 0.76) * Math.PI); bky = bky * (1 - bw) + (gY - 1) * bw; }
+    else bky += Math.exp(-Math.pow(bdx / (pw * 0.95), 4)) * H * 0.13;
+    bk.push([x, bky]); }
   var grass = below(bk, H + 10), rock = '', blade = '', rockHi = '', rockSh = '';
   var bOcc = [];
-  [[0.42, 1.2], [0.48, 0.8], [ph ? 0.5 : 0.29, 1], [0.66, 0.9]].forEach(function (q) { var rx = W * q[0], ryy = n4_yOn(bk, rx) + 6, s = (ph ? 10 : 16) * q[1]; bOcc.push([rx - s * 1.4, ryy - s * 0.8, rx + s * 1.5, ryy + s * 0.4]); rockHi += n4_pg([[rx - s * 1.1, ryy - s * 0.4], [rx - s * 0.2, ryy - s * 0.8], [rx + s * 0.05, ryy - s * 0.15], [rx - s * 0.7, ryy + s * 0.15]]); rockSh += n4_pg([[rx + s * 0.9, ryy - s * 0.5], [rx + s * 1.5, ryy + s * 0.4], [rx + s * 0.35, ryy + s * 0.4], [rx + s * 0.4, ryy - s * 0.1]]); rock += n4_pg([[rx - s * 1.4, ryy + s * 0.4], [rx - s * 1.1, ryy - s * 0.4], [rx - s * 0.2, ryy - s * 0.8], [rx + s * 0.9, ryy - s * 0.5], [rx + s * 1.5, ryy + s * 0.4]]); });
+  // each rock rests on the bank: its base sits a little into the grass at both ends, never hanging over the water where the
+  // bank slopes; the one left of the table sits back from the steep lip, and each has a soft contact shadow
+  var rkSh = '';
+  [[ph ? 0.49 : 0.42, 1.2], [ph ? 0.78 : 0.48, 0.8], [ph ? 0.5 : 0.31, 1], [0.66, 0.9]].forEach(function (q) { var s = (ph ? 10 : 16) * q[1], rx = W * q[0], ryy = Math.max(n4_yOn(bk, rx - s * 1.4), n4_yOn(bk, rx + s * 1.5)) - s * 0.4 + (ph ? 4 : 6);
+    rkSh += n4_e(rx + s * 0.15, ryy + s * 0.42, s * 1.65, s * 0.2); bOcc.push([rx - s * 1.4, ryy - s * 0.8, rx + s * 1.5, ryy + s * 0.4]); rockHi += n4_pg([[rx - s * 1.1, ryy - s * 0.4], [rx - s * 0.2, ryy - s * 0.8], [rx + s * 0.05, ryy - s * 0.15], [rx - s * 0.7, ryy + s * 0.15]]); rockSh += n4_pg([[rx + s * 0.9, ryy - s * 0.5], [rx + s * 1.5, ryy + s * 0.4], [rx + s * 0.35, ryy + s * 0.4], [rx + s * 0.4, ryy - s * 0.1]]); rock += n4_pg([[rx - s * 1.4, ryy + s * 0.4], [rx - s * 1.1, ryy - s * 0.4], [rx - s * 0.2, ryy - s * 0.8], [rx + s * 0.9, ryy - s * 0.5], [rx + s * 1.5, ryy + s * 0.4]]); });
   var bl = []; spread(0, by, W, H - by, ph ? 30 : 40, 20, rnd, 1).forEach(function (c) { if (c.q < 0.4 && c.y > n4_yOn(bk, c.x) + 6) bl.push(c); });
   var bladeAt = function (c) { blade += 'M' + PT(c.x - 3, c.y) + ' Q' + PT(c.x - 1, c.y - 6) + ' ' + PT(c.x - 4, c.y - 11) + ' M' + PT(c.x + 1, c.y) + ' Q' + PT(c.x + 2, c.y - 7) + ' ' + PT(c.x + 5, c.y - 10) + ' '; };
   var tX = W * (ph ? 0.92 : 0.9), tY = n4_yOn(bk, tX) + 10, ts = ph ? 0.7 : S, trunk = n4_pg([[tX - 14 * ts, tY], [tX - 10 * ts, tY - 70 * ts], [tX - 40 * ts, tY - 130 * ts], [tX - 34 * ts, tY - 134 * ts], [tX - 2 * ts, tY - 90 * ts], [tX + 20 * ts, tY - 150 * ts], [tX + 27 * ts, tY - 146 * ts], [tX + 10 * ts, tY - 70 * ts], [tX + 16 * ts, tY]]);
@@ -10662,16 +10681,27 @@ SCENES.midautumn = function (W, H, dk, rnd) {
   var brD = n4_pg(br.concat([[br[3][0] - 2, br[3][1] + 4], [br[2][0], br[2][1] + 8], [br[1][0], br[1][1] + 9], [-20, br[0][1] + 12]]));
   br.slice(1).forEach(function (p, k) { for (var q = 0; q < 6; q++) { var lx = p[0] - 20 + q * 9, ly = p[1] + 4 + (q % 2) * 4; leaf += n4_leaf(lx, ly, (ph ? 12 : 16), ph ? 3.6 : 4.6, 60 + (q % 3) * 30); treeC.push([lx, ly + 6, 8]); } });
   treeC.forEach(function (c, k) { for (var q = 0; q < 4; q++) { var a2 = hash(k * 4 + q + 70) * 6.28, rr = c[2] * (0.4 + hash(k + q * 9) * 0.6); bloom += n4_c(c[0] + Math.cos(a2) * rr, c[1] + Math.sin(a2) * rr * 0.8, ph ? 1.7 : 2.3); } });
-  var sx = W * (ph ? 0.6 : 0.36), sy = n4_yOn(bk, sx) + H * 0.06, ss = ph ? 0.75 : S, table = n4_e(sx, sy - 34 * ss, 52 * ss, 13 * ss) + rect(sx - 12 * ss, sy - 34 * ss, 24 * ss, 34 * ss) + n4_e(sx, sy, 22 * ss, 6 * ss);
-  var cake = '', stamp = '', nsh = n4_e(sx, sy + 6 * ss, 60 * ss, 8 * ss);
+  var sx = W * (ph ? 0.6 : 0.36), sy = n4_yOn(bk, sx) + H * 0.06, ss = ph ? 0.75 : S;
+  // a carved stone garden table: a round slab with a visible thickness and a lit lip, a waisted pedestal shaded on its
+  // right, a low round plinth, and a tight contact shadow on the grass
+  var tP = function (pts) { return n4_pg(pts.map(function (q) { return [sx + q[0] * ss, sy + q[1] * ss]; })); },
+    ped = [[-14, -4], [-11, -8], [-9, -12], [-9, -15], [-10.5, -18.5], [-14, -24], [14, -24], [10.5, -18.5], [9, -15], [9, -12], [11, -8], [14, -4]],
+    table = n4_e(sx, sy, 21 * ss, 4.6 * ss) + rect(sx - 21 * ss, sy - 5 * ss, 42 * ss, 5 * ss) + n4_e(sx, sy - 5 * ss, 21 * ss, 4.6 * ss) + tP(ped) + n4_e(sx, sy - 32 * ss, 54 * ss, 12 * ss) + rect(sx - 54 * ss, sy - 38 * ss, 108 * ss, 6 * ss),
+    tTop = n4_e(sx, sy - 38 * ss, 54 * ss, 12 * ss),
+    tHi = n4_e(sx, sy - 38 * ss, 54 * ss, 12 * ss) + n4_eh(sx, sy - 39.1 * ss, 52.6 * ss, 10.6 * ss) + n4_e(sx, sy - 5 * ss, 21 * ss, 4.6 * ss) + n4_eh(sx, sy - 5.6 * ss, 20.3 * ss, 3.8 * ss),
+    tSh = tP([[2.8, -4], [14, -4], [11, -8], [9, -12], [9, -15], [10.5, -18.5], [11.2, -19.6], [3, -19.6], [2.4, -15], [2.4, -12]]) + tP([[-10.6, -20.4], [0, -20.1], [10.6, -20.4], [9.6, -17], [0, -16.6], [-9.6, -17]]) +
+      tP([[22, -27], [36, -29], [48, -32.5], [54, -38], [54, -32], [48, -26.5], [36, -23.1], [22, -21]]) + tP([[6, -0.6], [14, -1.6], [19, -3.1], [21, -5], [21, 0], [19, 1.9], [14, 3.4], [6, 4.4]]);
+  var cake = '', stamp = '', nsh = n4_e(sx + 5 * ss, sy + 1.5 * ss, 36 * ss, 6 * ss) + n4_e(sx + 30 * ss, sy + 1 * ss, 40 * ss, 3.6 * ss) + rkSh;
   [[-26, 2], [-10, -2], [-18, -10]].forEach(function (q) { var cx3 = sx + q[0] * ss, cy3 = sy - 46 * ss + q[1] * ss; cake += n4_e(cx3, cy3 + 6 * ss, 11 * ss, 5 * ss) + rect(cx3 - 11 * ss, cy3, 22 * ss, 6 * ss) + n4_e(cx3, cy3, 11 * ss, 5 * ss); stamp += n4_e(cx3, cy3, 7 * ss, 3.1 * ss) + seg(cx3 - 3 * ss, cy3, cx3 + 3 * ss, cy3) + seg(cx3, cy3 - 1.4 * ss, cx3, cy3 + 1.4 * ss); });
   var pot = n4_e(sx + 24 * ss, sy - 46 * ss, 12 * ss, 10 * ss) + rect(sx + 20 * ss, sy - 59 * ss, 8 * ss, 4 * ss) + n4_c(sx + 24 * ss, sy - 60 * ss, 2.4 * ss) + n4_pg([[sx + 34 * ss, sy - 48 * ss], [sx + 46 * ss, sy - 56 * ss], [sx + 47 * ss, sy - 53 * ss], [sx + 35 * ss, sy - 43 * ss]]) + rect(sx + 39 * ss, sy - 44 * ss, 7 * ss, 6 * ss) + rect(sx + 6 * ss, sy - 43 * ss, 6 * ss, 5 * ss);
   stamp += 'M' + PT(sx + 13 * ss, sy - 50 * ss) + ' Q' + PT(sx + 8 * ss, sy - 46 * ss) + ' ' + PT(sx + 14 * ss, sy - 42 * ss) + ' ';
-  add(near, 'a', grass, C.grass); add(near, 'b', rock + table, C.rock); add(near, 'c', trunk + brD, C.trunk); add(near, 'd', leaf, C.leaf); add(near, 'e', bloom, C.bloom); add(near, 'f', pot, dk ? '#5E8E80' : '#8CC4AC'); add(near, 'g', cake, C.cake); add(near, 'h', nsh, C.nsh); add(near, 'i', rockHi, dk ? 'rgba(160,160,220,0.22)' : 'rgba(255,255,255,0.35)'); add(near, 'j', rockSh, dk ? 'rgba(5,5,25,0.3)' : 'rgba(80,60,40,0.18)');
-  bOcc.push([sx - 52 * ss, sy - 62 * ss, sx + 48 * ss, sy + 6 * ss], [tX - 40 * ts, tY - 150 * ts, tX + 27 * ts, tY]);
+  // (shadows go down first, then the stone, its lit and shaded faces, and only then what stands on the table)
+  add(near, 'a', grass, C.grass); add(near, 'b', nsh, C.nsh); add(near, 'c', rock + table, C.rock); add(near, 'd', tTop, C.table); add(near, 'e', rockHi + tHi, dk ? 'rgba(160,160,220,0.22)' : 'rgba(255,255,255,0.35)'); add(near, 'f', rockSh + tSh, dk ? 'rgba(5,5,25,0.3)' : 'rgba(80,60,40,0.18)');
+  add(near, 'g', trunk + brD, C.trunk); add(near, 'h', leaf, C.leaf); add(near, 'i', bloom, C.bloom); add(near, 'j', pot, dk ? '#5E8E80' : '#8CC4AC'); add(near, 'k', cake, C.cake);
+  bOcc.push([sx - 56 * ss, sy - 62 * ss, sx + 56 * ss, sy + 6 * ss], [tX - 40 * ts, tY - 150 * ts, tX + 27 * ts, tY]);
   bl.forEach(function (c) { if (!bOcc.some(function (b) { return c.x + 6 > b[0] && c.x - 5 < b[2] && c.y > b[1] && c.y < b[3] + 2; })) bladeAt(c); });
   stk(near, 's', blade, C.blade, 1.2); stk(near, 't', stamp, dk ? '#8A5420' : '#A8641E', 1.1);
-  if (ANIM) { ANIM.moon = moon; ANIM.ry0 = ry0; ANIM.by = by; ANIM.bells = bells; ANIM.plan = plan; ANIM.rs = rs; ANIM.trees = treeC; ANIM.C = C; ANIM.cakes = {x: sx, y: sy - 46 * ss, s: ss}; ANIM.pav = [px - pw * 0.75, rb - 130 * rs, px + pw * 0.75, pb + H * 0.06]; ANIM.pavSil = stone + inner + red + roof + gold; }
+  if (ANIM) { ANIM.moon = moon; ANIM.ry0 = ry0; ANIM.by = by; ANIM.bells = bells; ANIM.plan = plan; ANIM.rs = rs; ANIM.trees = treeC; ANIM.C = C; ANIM.cakes = {x: sx, y: sy - 46 * ss, s: ss}; ANIM.pav = [px - pw * 0.75, rb - 130 * rs, px + pw * 0.75, pb + H * 0.06]; ANIM.pavSil = stone + stairs + cheek + inner + red + roof + gold; }
   else { var mr2 = moon[2], crat = ''; [[-0.35, -0.2, 0.22], [0.3, 0.25, 0.18], [0.1, -0.45, 0.12], [-0.2, 0.45, 0.14], [0.5, -0.15, 0.09]].forEach(function (q) { crat += n4_c(moon[0] + q[0] * mr2, moon[1] + q[1] * mr2, q[2] * mr2); });
     add(bg, 'e', n4_c(moon[0], moon[1], mr2), dk ? '#FFEFC0' : '#FBE6C0'); add(bg, 'f', crat, dk ? 'rgba(210,180,120,0.3)' : 'rgba(214,180,136,0.35)'); }
   return {sky: sky, far: far, refl: bg, mid: mid, near: near};
