@@ -389,6 +389,8 @@
   const ringIcon = g => { const k = iconKey(g); return k ? stickerSvg(k) : `<span class="g2-sym">${isProj(g) ? I_CUBE : ICON_GROUP}</span>`; };
   // Each member's colour in a group (picked when they join; Members tab to change)
   const MEMBER_COLORS = ["#E5484D", "#F76B15", "#E2A50B", "#30A46C", "#12A594", "#0090FF", "#3E63DD", "#8E4EC6", "#D6409F", "#6E5240"];
+  // Spoken and hover names, so the swatches aren't ten buttons all called "Pick this color"
+  const MC_NAMES = {"#E5484D": "Red", "#F76B15": "Orange", "#E2A50B": "Yellow", "#30A46C": "Green", "#12A594": "Teal", "#0090FF": "Sky Blue", "#3E63DD": "Blue", "#8E4EC6": "Purple", "#D6409F": "Pink", "#6E5240": "Brown"};
   // A member's colour
   const okColor = c => /^#[0-9A-F]{6}$/i.test(c || "");
   const memberHue = (gid, id, name) => {
@@ -1369,7 +1371,7 @@
           ${upd ? `<span class="grp-chg">Updated ${esc(ago(it.updated_at, 1))}. Get the new cards and keep your progress.</span>` : stale ? `<span class="grp-chg">You changed this deck. Update the group's copy?</span>` : ""}</button>
         <div class="grp-item-btns">${btns}${mtBtn}${mine ? "" : repBtn(it)}${mine || owner ? `<button class="x-btn" data-act="grp-item-del" data-id="${esc(it.id)}" aria-label="Remove ${esc(it.title)} from the group">${CLOSE}</button>` : ""}</div></li>`;
     }).join("");
-    return `<section class="grp-sec" id="grpDecks"><h3 class="fsec">${FC_ICON}Shared Decks<span class="n">${its.length}</span><span class="spacer"></span><button class="btn small" data-act="grp-share-deck" data-id="${esc(g.id)}">Share a Deck</button></h3>
+    return `<section class="grp-sec" id="grpDecks"><h3 class="fsec">${FC_ICON}<span class="fsec-t">Shared Decks <span class="n">${its.length}</span></span><span class="spacer"></span><button class="btn small" data-act="grp-share-deck" data-id="${esc(g.id)}">Share a Deck</button></h3>
       ${loadingLine(g.id) || (its.length ? `<ul class="grp-list">${rows}</ul>` : `<p class="grp-none">No decks yet. Share one of yours so everyone can study it.</p>`)}</section>`;
   }
   function tasksHtml(g){
@@ -1389,7 +1391,7 @@
         <div class="grp-item-btns">${mine ? "" : copy ? (upd ? `<button class="btn small primary" data-act="grp-task-update" data-id="${esc(it.id)}">Update My Copy</button>` : `<button class="btn small" data-act="grp-task-open" data-id="${esc(it.id)}">Open</button>`) : `<button class="btn small primary" data-act="grp-task-add" data-id="${esc(it.id)}">Add to My Board</button>`}${mine ? "" : repBtn(it)}${mine || owner ? `<button class="x-btn" data-act="grp-item-del" data-id="${esc(it.id)}" aria-label="Remove ${esc(f.title)} from the group">${CLOSE}</button>` : ""}</div></li>`;
     }).join("");
     const nPast = its.filter(x => x.f.due && x.f.due < today).length;
-    return `<section class="grp-sec" id="grpTasks"><h3 class="fsec"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/></svg>Shared Deadlines<span class="n">${its.length - nPast}${nPast ? ` upcoming, ${nPast} past` : ""}</span><span class="spacer"></span><button class="btn small" data-act="grp-share-tasks" data-id="${esc(g.id)}">Share Deadlines</button></h3>
+    return `<section class="grp-sec" id="grpTasks"><h3 class="fsec"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/></svg><span class="fsec-t">Shared Deadlines <span class="n">${its.length - nPast}${nPast ? ` upcoming, ${nPast} past` : ""}</span></span><span class="spacer"></span><button class="btn small" data-act="grp-share-tasks" data-id="${esc(g.id)}">Share Deadlines</button></h3>
       ${loadingLine(g.id) || (its.length ? `<ul class="grp-list">${rows}</ul>` : `<p class="grp-none">No deadlines yet. Share a course's upcoming tasks so nobody misses one.</p>`)}</section>`;
   }
   /* 1.12: message reactions, pins, check-ins, challenge, quizzes and study sessions */
@@ -1520,7 +1522,7 @@
     const today = todayISO(), ms = S.members[g.id] || [], mine = ext.checkins.find(c => c.user_id === myId() && c.day === today);
     const todays = ext.checkins.filter(c => c.day === today).sort((a, b) => ts(a.updated_at) - ts(b.updated_at));
     const st = streakOf(ext, myId());
-    return `<section class="grp-sec" id="grpCheckin"><h3 class="fsec">${I_CHECK}Daily Check-in<span class="n">${todays.length} of ${ms.length} today</span></h3>
+    return `<section class="grp-sec" id="grpCheckin"><h3 class="fsec">${I_CHECK}Daily Check-In<span class="n">${todays.length} of ${ms.length} today</span></h3>
       <form class="grp-check" id="grpCheck" data-gid="${esc(g.id)}"><input type="text" name="plan" maxlength="140" value="${esc(mine ? mine.plan : "")}" placeholder="What are you studying today?" aria-label="What are you studying today?" autocomplete="off"><button type="submit" class="btn primary small">${mine ? "Update" : "Check In"}</button>${mine ? `<button type="button" class="btn small" data-act="grp-check-done">${mine.done ? "Undo Done" : "Mark Done"}</button>` : ""}</form>
       ${STREAK_HIDDEN ? "" : st ? `<p class="mini grp-streak">Your streak: <b>${st} day${st === 1 ? "" : "s"}</b> in a row${mine ? "" : ". Check in today to keep it going"}.</p>` : `<p class="mini grp-streak">Check in on 3 days in a row for a streak badge.</p>`}
       ${todays.length ? `<ul class="grp-checks">${todays.map(c => `<li class="${c.done ? "done" : ""}">${av(mName(g.id, c.user_id), c.user_id)}<span class="nm"><b>${esc(c.user_id === myId() ? "You" : mName(g.id, c.user_id))}</b><span class="mini">${esc(c.plan || "Checked in")}</span></span>${c.done ? `<span class="pill ok">Done</span>` : ""}</li>`).join("")}</ul>` : `<p class="grp-none">Nobody has checked in yet today. Be the first and set the pace.</p>`}</section>`;
@@ -1552,7 +1554,7 @@
           ${upd ? `<span class="grp-chg">Updated ${esc(ago(it.updated_at, 1))}. Taking it uses the new questions.</span>` : stale ? `<span class="grp-chg">You changed this quiz. Update the group's copy?</span>` : top && sc.length > 1 ? `<span class="grp-chg">Top score: ${esc(top.user_id ? mName(g.id, top.user_id) : "Anonymous")}, ${gPct(top.best_correct, top.best_total)}%</span>` : ""}</button>
         <div class="grp-item-btns">${stale ? `<button class="btn small primary" data-act="grp-quiz-push" data-id="${esc(it.id)}">Update</button>` : ""}<button class="btn small${stale ? "" : " primary"}" data-act="grp-quiz-take" data-id="${esc(it.id)}">${my ? "Retake" : "Take Quiz"}</button>${ext ? `<button class="btn small" data-act="grp-quiz-scores" data-id="${esc(it.id)}">Scores</button>` : ""}${mine ? "" : repBtn(it)}${mine || owner ? `<button class="x-btn" data-act="grp-item-del" data-id="${esc(it.id)}" aria-label="Remove ${esc(it.title)} from the group">${CLOSE}</button>` : ""}</div></li>`;
     }).join("");
-    return `<section class="grp-sec" id="grpQuizzes"><h3 class="fsec">${I_QUIZ}Shared Quizzes<span class="n">${its.length}</span><span class="spacer"></span><button class="btn small" data-act="grp-share-quiz" data-id="${esc(g.id)}">Share a Quiz</button></h3>
+    return `<section class="grp-sec" id="grpQuizzes"><h3 class="fsec">${I_QUIZ}<span class="fsec-t">Shared Quizzes <span class="n">${its.length}</span></span><span class="spacer"></span><button class="btn small" data-act="grp-share-quiz" data-id="${esc(g.id)}">Share a Quiz</button></h3>
       ${loadingLine(g.id) || (its.length ? `<ul class="grp-list">${rows}</ul>` : `<p class="grp-none">No quizzes yet. Share a practice quiz so everyone can test themselves and compare scores.</p>`)}</section>`;
   }
   function shareQuizSheet(g, pre){
@@ -1642,7 +1644,7 @@
     const li = (r, i) => {
       if (!r.m) return `<li class="anon"><span class="rk${i === 0 ? " top" : ""}">${i + 1}</span><span class="grp-av" aria-hidden="true">?</span><span class="nm">Anonymous</span><b>${r.s.best_correct}/${r.s.best_total}<span class="mini"> ${gPct(r.s.best_correct, r.s.best_total)}%</span></b></li>`;
       const me = r.m.user_id === myId();
-      return `<li class="${me ? "me" : ""}${r.s ? "" : " none"}"><span class="rk${i === 0 && r.s ? " top" : ""}">${r.s ? i + 1 : "–"}</span>${av(r.m.display_name, r.m.user_id)}<span class="nm">${esc(r.m.display_name || "Member")}${me ? ` <span class="mini">(You${r.s && r.s.shown === "anon" ? ", anonymous to others" : ""})</span>` : ""}${r.s ? `<span class="mini">${r.s.attempts ? plural(r.s.attempts, "attempt") : ""}${r.s.attempts > 1 ? `, latest ${gPct(r.s.last_correct, r.s.last_total)}%` : ""}</span>` : `<span class="mini">${me && kept ? `Kept private: ${kept.c}/${kept.t}` : "No score shared"}</span>`}</span>${r.s ? `<b>${r.s.best_correct}/${r.s.best_total}<span class="mini"> ${gPct(r.s.best_correct, r.s.best_total)}%</span></b>` : ""}</li>`;
+      return `<li class="${me ? "me" : ""}${r.s ? "" : " none"}"><span class="rk${i === 0 && r.s ? " top" : ""}">${r.s ? i + 1 : "–"}</span>${av(r.m.display_name, r.m.user_id)}<span class="nm"><span>${esc(r.m.display_name || "Member")}${me ? ` <span class="mini">(You${r.s && r.s.shown === "anon" ? ", anonymous to others" : ""})</span>` : ""}</span>${r.s ? `<span class="mini">${r.s.attempts ? plural(r.s.attempts, "attempt") : ""}${r.s.attempts > 1 ? `, latest ${gPct(r.s.last_correct, r.s.last_total)}%` : ""}</span>` : `<span class="mini">${me && kept ? `Kept private: ${kept.c}/${kept.t}` : "No score shared"}</span>`}</span>${r.s ? `<b>${r.s.best_correct}/${r.s.best_total}<span class="mini"> ${gPct(r.s.best_correct, r.s.best_total)}%</span></b>` : ""}</li>`;
     };
     const btn = (v, label) => `<button type="button" class="btn small" data-act="grp-score-shown" data-id="${esc(it.id)}" data-v="${v}">${label}</button>`;
     const mine = !ext ? "" : my
@@ -1691,7 +1693,7 @@
           <span class="mini grp-rsvp-sum"><b>${yes.length}</b> going${maybe.length ? `, ${maybe.length} maybe` : ""}${yes.length ? ` · ${esc(yes.slice(0, 6).join(", "))}${yes.length > 6 ? ` +${yes.length - 6}` : ""}` : ""}</span></div>
         <div class="grp-item-btns">${isPast ? "" : btn("yes", "I'm In") + btn("maybe", "Maybe") + btn("no", "Can't") + (calCopy(it.id) ? "" : `<button class="btn small" data-act="grp-cal-add" data-id="${esc(it.id)}">Add to My Calendar</button>`)}${mine ? `<button class="btn small" data-act="grp-event-edit" data-id="${esc(it.id)}">Edit</button>` : repBtn(it)}${mine || owner ? `<button class="x-btn" data-act="grp-item-del" data-id="${esc(it.id)}" aria-label="Remove ${esc(it.title)} from the group">${CLOSE}</button>` : ""}</div></li>`;
     };
-    return `<section class="grp-sec" id="grpSessions"><h3 class="fsec">${I_CAL}${isProj(g) ? "Meetings" : "Study Sessions"}<span class="n">${up.length} upcoming</span><span class="spacer"></span>${!isProj(g) && typeof gxOn === "function" && gxOn(g) && !featOn(g, "findtime") ? `<button class="btn small" data-act="gx-ft" data-id="${esc(g.id)}">Find a Time</button>` : `<button class="btn small" data-act="grp-event-new" data-id="${esc(g.id)}">Propose a Time</button>`}</h3>
+    return `<section class="grp-sec" id="grpSessions"><h3 class="fsec">${I_CAL}<span class="fsec-t">${isProj(g) ? "Meetings" : "Study Sessions"} <span class="n">${up.length} upcoming</span></span><span class="spacer"></span>${!isProj(g) && typeof gxOn === "function" && gxOn(g) && !featOn(g, "findtime") ? `<button class="btn small" data-act="gx-ft" data-id="${esc(g.id)}">Find a Time</button>` : `<button class="btn small" data-act="grp-event-new" data-id="${esc(g.id)}">Propose a Time</button>`}</h3>
       ${loadingLine(g.id) || (all.length ? `<ul class="grp-list">${up.map(it => row(it, false)).join("")}${past.map(it => row(it, true)).join("")}</ul>` : `<p class="grp-none">Nothing planned. Propose a time, like Thursday at 6 pm, and see who can make it.</p>`)}</section>`;
   }
   /* Sessions you're in, on your own calendar */
@@ -1797,7 +1799,8 @@
   const canRemove = (g, it) => it.user_id === myId() || isOwner(g);
   const rmBtn = (it, what) => `<button class="x-btn" data-act="grp-item-del" data-id="${esc(it.id)}" aria-label="Remove ${esc(str(what || it.title, 60))} from the group">${CLOSE}</button>`;
   const by = (g, it) => it.user_id === myId() ? "you" : esc(it.author_name || "a member");
-  const secHead = (icon, title, n, btn) => `<h3 class="fsec">${icon}${title}${n == null ? "" : `<span class="n">${n}</span>`}<span class="spacer"></span>${btn || ""}</h3>`;
+  // The title and its count share one span, so on a narrow card the title wraps beside the button instead of the button dropping to a line of its own
+  const secHead = (icon, title, n, btn) => `<h3 class="fsec">${icon}<span class="fsec-t">${title}${n == null ? "" : ` <span class="n">${n}</span>`}</span><span class="spacer"></span>${btn || ""}</h3>`;
   const I_LINK = gi('<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>');
   const I_NOTE = gi('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>');
   const I_ASK = gi('<path d="M4 5h16v11H9l-5 4z"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.8.5-1.5 1-1.5 1.8M12 15v.1"/>');
@@ -2389,7 +2392,7 @@
     const curId = GTL.nextListId(lists, x.list, x.arch), cur = lists.find(l => l.id === curId) || null, nArch = lists.filter(l => l.archived).length;
     const activeIds = new Set(lists.filter(l => !l.archived).map(l => l.id)), openAll = x.tasks.filter(t => activeIds.has(t.list_id) && t.status !== "done" && !t.deleted).length;
     const err = x.err ? `<div class="grp-err" role="alert"><span>${esc(x.err)}</span><button type="button" class="btn small" data-act="grp-pt-retry">Try Again</button></div>` : "";
-    const top = `${head2}<span class="n">${openAll} open</span><span class="spacer"></span></h3>`;
+    const top = `<h3 class="fsec">${PT_ICON}<span class="fsec-t">${proj ? "Tasks" : "Project Tasks"} <span class="n">${openAll} open</span></span><span class="spacer"></span></h3>`;
     if (proj) return ptProjHtml(g, x, top, err, activeIds);
     if (!lists.length) return `<section class="grp-sec grp-pt" id="grpPT">${top}${err}<p class="grp-none">Split up the work: make a list for a project, like “BIOL 201 Poster”, then add the first task.</p>${proj && GTL.isDay(g.project_due) ? `<div class="row-actions"><button type="button" class="btn small" data-act="grp-pt-plan">Start From a Plan</button></div>` : ""}</section>`;
     const chips = lists.filter(l => !l.archived || x.arch).map(l => {
@@ -2430,8 +2433,8 @@
     const empty = `<p class="grp-none">Split up the work: tap Add Task at the bottom right to add the first one, or describe the project and let ${esc(aiWho("AI"))} suggest tasks.</p>`;
     const bf = PT_BFILTERS.some(f => f[0] === x.bf) ? x.bf : "all", pick = f => f === "mine" ? tasks.filter(t => t.assignee_id === me) : f === "unassigned" ? tasks.filter(t => !t.assignee_id && t.status !== "done") : tasks;
     const filters = tasks.length ? `<div class="pt-filters" role="group" aria-label="Show tasks">${PT_BFILTERS.map(([k, l]) => `<button type="button" class="pt-f${bf === k ? " on" : ""}" data-act="grp-pt-bfilter" data-f="${k}" aria-pressed="${bf === k}">${l}${k === "all" ? "" : ` <small>${pick(k).filter(t => t.status !== "done").length}</small>`}</button>`).join("")}</div>` : "";
-    return `<section class="grp-sec grp-pt" id="grpPT">${top}${err}
-      <div class="pt-listbar"><button type="button" class="btn small" data-act="grp-pt-plan">Start From a Plan</button></div>
+    // Start From a Plan sits in the header, at the right like every other section's button, not on a row of its own under it
+    return `<section class="grp-sec grp-pt" id="grpPT">${top.replace(/<\/h3>$/, `<button type="button" class="btn small" data-act="grp-pt-plan">Start From a Plan</button></h3>`)}${err}
       <div class="pt-prog"><div class="score-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pr.pct}" aria-label="Project progress"><i style="width:${pr.pct}%"></i></div><span class="mini">${pr.done} of ${pr.total} done</span></div>
       ${wlHtml}${tasks.length ? "" : empty}${filters}
       ${ptBoard(g, pick(bf), today)}</section>`;
@@ -3076,7 +3079,7 @@
     openSheet(`<div class="sheet">${head(first ? "Pick Your Color" : "Your Color")}<div class="sheet-body">
       <p style="margin:0">Everywhere in ${esc(g.name)}, your picture, messages, scores and topics${isProj(g) ? ", and your tasks on the board," : ""} show in this color, so everyone can tell who's who at a glance. Each color belongs to one person.</p>
       <div class="mc-grid" role="group" aria-label="Colors">${MEMBER_COLORS.map(c => { const who = taken.get(c), on = mine === c;
-        return `<button type="button" class="mc-sw${on ? " on" : ""}" data-mc="${c}" style="--mc:${c}"${who ? ` disabled title="${esc(who)} has this color"` : ""} aria-pressed="${on}" aria-label="${who ? esc(who) + "'s color" : on ? "Your color" : "Pick this color"}">${who ? esc(initials(who)) : on ? "✓" : ""}</button>`; }).join("")}</div>
+        return `<button type="button" class="mc-sw${on ? " on" : ""}" data-mc="${c}" style="--mc:${c}"${who ? ` disabled title="${esc(who)} has this color"` : ""} aria-pressed="${on}" aria-label="${MC_NAMES[c]}${who ? `, ${esc(who)}'s color` : on ? ", your color" : ""}"${who ? "" : ` title="${MC_NAMES[c]}"`}>${who ? esc(initials(who)) : on ? "✓" : ""}</button>`; }).join("")}</div>
       ${pro ? `<div class="mc-any"><span class="mc-any-h"><b>Any Color</b><span class="pro-badge">PRO</span></span>
           <div class="mc-any-row"><input type="color" id="mcAny" value="${esc((mine || "#3E63DD").toLowerCase())}" aria-label="Pick any color"><input type="text" id="mcHex" value="${esc(mine || "#3E63DD")}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Color code, like #3E63DD"><span class="grp-av mc-prev" id="mcPrev" style="--c:${esc(mine || "#3E63DD")}" aria-hidden="true">${esc(initials(me.display_name || "Me"))}</span><button type="button" class="btn small primary" id="mcUse">Use This Color</button></div>
           <p class="mini mc-msg" id="mcMsg" role="status">${custom ? "You're using your own color." : "Pick any shade. Colors very close to someone else's can't be used."}</p></div>`
@@ -3419,7 +3422,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
       <label class="f"><span class="lh">Course <span class="hint">optional</span></span><input type="text" name="course" maxlength="80" list="grpCourses" value="${esc(edit ? g.course : (ui.filter !== "all" && courseOf(ui.filter) ? courseLabel(courseOf(ui.filter)) : ""))}" placeholder="e.g. PSYC 101"><datalist id="grpCourses">${opts}</datalist></label>
       <div class="f grp-color-pick"><span class="lh">Group Color</span>
         <p class="gc-auto mini" hidden><span class="gc-dot" aria-hidden="true"></span><span class="gc-auto-t"></span></p>
-        <div class="gc-free"><div class="mc-grid gc-grid" role="group" aria-label="Group color">${MEMBER_COLORS.map(c => `<button type="button" class="mc-sw" data-gc="${c}" style="--mc:${c}" aria-pressed="false" aria-label="Use this color"></button>`).join("")}<label class="gc-any" title="Any color"><input type="color" class="gc-any-in" aria-label="Pick any color"><span aria-hidden="true">+</span></label></div></div>
+        <div class="gc-free"><div class="mc-grid gc-grid" role="group" aria-label="Group color">${MEMBER_COLORS.map(c => `<button type="button" class="mc-sw" data-gc="${c}" style="--mc:${c}" aria-pressed="false" aria-label="${MC_NAMES[c]}" title="${MC_NAMES[c]}"></button>`).join("")}<label class="gc-any" title="Any color"><input type="color" class="gc-any-in" aria-label="Pick any color"><span aria-hidden="true">+</span></label></div></div>
         <input type="hidden" name="gcolor" value="">
         <span class="mini">Members with this course in their own planner see the group in their course's color.</span></div>
       <div class="f grp-icon-pick"><span class="lh">Icon <span class="hint">optional, one sticker</span></span>
@@ -4287,8 +4290,8 @@ ${kindPreview("study")}${kindPreview("project")}`;
     const cell = (d, h) => { const a = d.start + h * 3600000; let f = 0; avs.forEach(av => { if (GXP.freeAt(av, a, a + 3600000)) f++; }); return f; };
     const grid = avs.length ? `<div class="ft-grid" role="img" aria-label="How many people are free, by day and time"><span></span>${days.map(d => ftDay(d.start)).join("")}${hours.map(h => `<span class="ft-h">${esc(new Date(2001, 0, 1, h).toLocaleTimeString(undefined, {hour: "numeric"}))}</span>${days.map(d => { const f = cell(d, h); return `<span class="ft-c" style="--a:${Math.round(f / Math.max(1, avs.length) * 100)}%" title="${f} of ${avs.length} free"></span>`; }).join("")}`).join("")}</div>` : "";
     openSheet(`<div class="sheet pro-sheet">${head("Find a Time")}<div class="sheet-body">
-      ${iShare ? `<div class="pr-row"><span class="mini" style="flex:1">${shareMode(g.id) === "auto" ? "Your free times come from your planner." : "You picked your free times."}</span><button type="button" class="btn small" data-act="gx-ft-mine" data-id="${esc(g.id)}">Edit My Free Times</button></div>` : `<div class="gx-box"><span class="gx-bt"><b>Share your free times</b><span class="mini">Tap the hours you're free this week. Only free or busy is shared, never what's in your plan.</span></span><button type="button" class="btn small primary" data-act="gx-ft-mine" data-id="${esc(g.id)}">Pick My Free Times</button></div>`}
-      <div class="pr-row"><span class="pr-lbl">How long</span><div class="segb" role="group" aria-label="How long">${[[30, "30 min"], [60, "1 hour"], [120, "2 hours"]].map(([m, l]) => `<button type="button" data-act="gx-ft-len" data-id="${m}" aria-pressed="${FT.mins === m}">${l}</button>`).join("")}</div></div>
+      ${iShare ? `<div class="pr-row"><span class="mini" style="flex:1">${shareMode(g.id) === "auto" ? "Your free times come from your planner." : "You picked your free times."}</span><button type="button" class="btn small" data-act="gx-ft-mine" data-id="${esc(g.id)}">Edit My Free Times</button></div>` : `<div class="gx-box"><span class="gx-bt"><b>Share Your Free Times</b><span class="mini">Tap the hours you're free this week. Only free or busy is shared, never what's in your plan.</span></span><button type="button" class="btn small primary" data-act="gx-ft-mine" data-id="${esc(g.id)}">Pick My Free Times</button></div>`}
+      <div class="pr-row"><span class="pr-lbl">How Long</span><div class="segb" role="group" aria-label="How long">${[[30, "30 min"], [60, "1 hour"], [120, "2 hours"]].map(([m, l]) => `<button type="button" data-act="gx-ft-len" data-id="${m}" aria-pressed="${FT.mins === m}">${l}</button>`).join("")}</div></div>
       <p class="mini" style="margin:0">${have} of ${ms.length} members shared their free times.${have < ms.length ? " The rest show up once they open Find a Time and share." : ""}${enough ? "" : ` You can add a ${isProj(g) ? "meeting" : "study session"} once at least 2 members have shared.`}</p>
       ${grid}
       ${best.length ? `<h3 class="fsec">Best Times</h3><div class="ft-best" role="radiogroup" aria-label="Best times">${best.map((b, i) => `<button type="button" role="radio" aria-checked="${(FT.pick || 0) === i}" class="pr-kind${(FT.pick || 0) === i ? " on" : ""}" data-act="gx-ft-pick" data-id="${i}"><b>${esc(new Date(b.start).toLocaleString(undefined, {weekday: "short", hour: "numeric", minute: "2-digit"}))}</b><span>${b.free === b.total ? `All ${b.total} free` : `${b.free} of ${b.total} free`}</span></button>`).join("")}</div>` : avs.length ? `<p class="grp-none">No time in the next week works for everyone who shared.</p>` : ""}</div>
@@ -4385,7 +4388,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     RB = {gid: g.id, lines: []};
     openSheet(`<div class="sheet pro-sheet">${head("Rubric Checklist")}<div class="sheet-body gx-rb">
       <p style="margin:0">Paste the rubric or assignment instructions, or pick the PDF. Each requirement becomes a task, so nothing is missed at submission.</p>
-      <label class="f"><span class="lh">Rubric or instructions</span><textarea data-rb-text rows="6" placeholder="- Introduction states the problem (10 points)&#10;- At least 5 peer-reviewed sources&#10;- Slides are 10 minutes or less"></textarea></label>
+      <label class="f"><span class="lh">Rubric or Instructions</span><textarea data-rb-text rows="6" placeholder="- Introduction states the problem (10 points)&#10;- At least 5 peer-reviewed sources&#10;- Slides are 10 minutes or less"></textarea></label>
       <label class="btn" style="position:relative;overflow:hidden;justify-self:start">Pick a PDF<input type="file" accept="application/pdf,.pdf" data-rb-pdf style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
       <div data-rb-list></div></div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-act="gx-rb-go" id="gxRbGo" disabled>Add Tasks</button></div></div>`);
@@ -4431,7 +4434,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     const list = tpls().filter(t => (t.tasks || []).length);
     openSheet(`<div class="sheet pro-sheet">${head("Start From a Template")}<div class="sheet-body">
       ${list.length ? `<ul class="pro-feats">${list.map(t => `<li><span class="pf-t"><b>${esc(t.name)}</b><span class="mini">${t.tasks.length} tasks · saved ${esc(new Date(t.at).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}))}</span></span><button type="button" class="btn small primary" data-act="gx-tpl-use" data-id="${esc(t.id)}">Use</button><button type="button" class="x-btn" data-act="gx-tpl-del" data-id="${esc(t.id)}" aria-label="Delete the ${esc(t.name)} template">${CLOSE}</button></li>`).join("")}</ul><p class="mini" style="margin:0">Due dates are set the same number of days before this project's due date.</p>`
-        : `<p style="margin:0">No templates yet. In a project, open Overview and choose Save as Template.</p>`}</div>
+        : `<p style="margin:0">No templates yet. In a project, open Overview and choose Save Template.</p>`}</div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`);
   }
   // A new project made from a template
@@ -4594,7 +4597,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
   function lqStartSheet(g){
     const quizzes = kindItems(g.id, "quiz").filter(it => quizQs(it).length);
     openSheet(`<div class="sheet pro-sheet">${head("Host a Live Quiz")}<div class="sheet-body"><p style="margin:0">Everyone with the group open answers on their own device. Only multiple-choice questions are used.</p>
-      <ul class="pro-feats">${quizzes.map(it => `<li><span class="pf-t"><b>${esc(it.title)}</b><span class="mini">${quizQs(it).length} questions</span></span><button type="button" class="btn small primary" data-act="gx-lq-go" data-id="${esc(it.id)}">Start</button></li>`).join("")}</ul></div>
+      <ul class="pro-feats">${quizzes.map(it => `<li><span class="pf-t"><b>${esc(it.title)}</b><span class="mini">${plural(quizQs(it).length, "question")}</span></span><button type="button" class="btn small primary" data-act="gx-lq-go" data-id="${esc(it.id)}">Start</button></li>`).join("")}</ul></div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button></div></div>`);
   }
 
