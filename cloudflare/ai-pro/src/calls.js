@@ -400,8 +400,9 @@ export async function callRoute(request, env, deps) {
     if (!me) return json({ error: "not_member" }, 403);
     if (me.shut_out) return json({ error: "blocked" }, 403);
     const inCall = me.live && me.here && !me.removed;
-    // At most n of this person's requests of a kind an hour (studyboard_rate_hit, supabase-lean.sql). Without the function: no limit.
-    const underLimit = async (kind, n) => { try { return (await rpc("studyboard_rate_hit", { p_key: `call-${kind}:${user.id}`, p_max: n, p_window: 3600 })) !== false; } catch (e) { return true; } };
+    // At most n of this person's requests of a kind an hour (studyboard_rate_hit, supabase-lean.sql). If the count can't be
+    // kept (the database didn't answer), the request waits: these cost money each, so they never run uncounted.
+    const underLimit = async (kind, n) => { try { return (await rpc("studyboard_rate_hit", { p_key: `call-${kind}:${user.id}`, p_max: n, p_window: 3600 })) !== false; } catch (e) { return false; } };
 
     // A new SFU session for this person in this call, and the servers to reach it
     if (path === "/v1/call/session") {
@@ -462,6 +463,7 @@ export async function callRoute(request, env, deps) {
       if (!Number.isFinite(at) || at < 0 || at > 86400000 || !Number.isFinite(ms) || ms < PART_MIN_MS || ms > PART_MAX_MS) return json({ error: "bad" }, 400);
       const type = String(request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
       if (!/^audio\/[a-z0-9.+-]{1,40}$/.test(type)) return json({ error: "bad" }, 400);
+      if (Number(request.headers.get("Content-Length") || 0) > MAX_AUDIO_BYTES) return json({ error: "too_long" }, 413);
       const bytes = new Uint8Array(await request.arrayBuffer());
       if (!bytes.length) return json({ error: "bad" }, 400);
       if (bytes.length > MAX_AUDIO_BYTES) return json({ error: "too_long" }, 413);

@@ -3256,6 +3256,26 @@ async function sbOAuthFinish(addr, bind){
   if (at && rt) { const {error} = await sb.auth.setSession({access_token: at, refresh_token: rt}); if (error) throw error; return true; }
   throw new Error("The sign-in didn't come back complete. Try again.");
 }
+// Google and Apple in the apps (back through studyboard:// or the one-time page on this computer): the provider's answer is a
+// one-time code that only this page can turn into a session (PKCE), so a session put into a return address by another app or
+// a web page (someone else's account) is refused, and a code another app catches on the way back is useless to it
+let sbPk = null, sbPkFor = "";
+function sbPkAuth(){
+  const c = sbConfig() || SB_DEFAULT, k = c.url + "|" + c.key;
+  if (!sbPk || sbPkFor !== k) { sbPk = window.supabase.createClient(c.url, c.key, {auth: {flowType: "pkce", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "studioso-oauth-pkce"}, global: {fetch: sbFetch(c.key)}}); sbPkFor = k; }
+  return sbPk.auth;
+}
+async function sbOAuthFinishPkce(addr){
+  const u = new URL(addr), p = new URLSearchParams((u.hash || "").replace(/^#/, "")), q = u.searchParams;
+  const err = p.get("error_description") || q.get("error_description") || p.get("error") || q.get("error");
+  if (err) throw Object.assign(new Error(err.replace(/\+/g, " ")), {oauth: true});
+  const code = q.get("code") || p.get("code");
+  if (!code) throw new Error("The sign-in didn't come back complete. Try again.");
+  const {data, error} = await sbPkAuth().exchangeCodeForSession(code); if (error) throw error;
+  const ses = data && data.session; if (!ses) throw new Error("The sign-in didn't come back complete. Try again.");
+  const r = await sb.auth.setSession({access_token: ses.access_token, refresh_token: ses.refresh_token}); if (r.error) throw r.error;
+  return true;
+}
 // Microsoft: Studyboard's own sign-in step (the ms-signin function), once it's deployed, so school and work accounts whose
 // "email" Microsoft leaves empty can sign in too; until then, Supabase's own Microsoft (Azure) sign-in
 const SB_MS_BIND = "studioso:msBind";
@@ -3332,25 +3352,25 @@ async function sbOAuth(provider, say, back){
   }
   // the app (iPhone, Android): the provider's page outside the app, back through studyboard://auth-callback
   if (N && N.open) {
-    const {data, error} = await sb.auth.signInWithOAuth({provider, options: Object.assign({redirectTo: N.redirect, skipBrowserRedirect: true}, opts)});
+    const {data, error} = await sbPkAuth().signInWithOAuth({provider, options: Object.assign({redirectTo: N.redirect, skipBrowserRedirect: true}, opts)});
     if (error) throw error;
     say(`Finish signing in with ${name}…`);
     const addr = await N.open(data.url);
     if (!addr) { say(""); return false; }
     say("Signing in…");
-    return sbOAuthFinish(addr);
+    return sbOAuthFinishPkce(addr);
   }
   // the desktop app: the computer's browser, back through a one-time page on this computer
   if (DESK && typeof DESK.oauthPort === "function") {
     const port = await DESK.oauthPort();
     if (!port) throw new Error("Couldn't start sign-in on this computer. Restart Studyboard and try again.");
-    const {data, error} = await sb.auth.signInWithOAuth({provider, options: Object.assign({redirectTo: `http://127.0.0.1:${port}/auth`, skipBrowserRedirect: true}, opts)});
+    const {data, error} = await sbPkAuth().signInWithOAuth({provider, options: Object.assign({redirectTo: `http://127.0.0.1:${port}/auth`, skipBrowserRedirect: true}, opts)});
     if (error) throw error;
     say(`Finish signing in with ${name} in your browser…`);
     const addr = await DESK.oauthOpen(data.url);
     if (!addr) { say("Sign-in was closed before it finished."); return false; }
     say("Signing in…");
-    return sbOAuthFinish(addr);
+    return sbOAuthFinishPkce(addr);
   }
   // the web: off to the provider, and back here signed in
   if (!/^https?:$/.test(location.protocol)) throw new Error(`Sign in with ${name} isn't available here. Use your email instead.`);
@@ -3592,7 +3612,11 @@ function sbLinkErrorSheet(){
   dlg.querySelectorAll("[data-sbm]").forEach(b => b.addEventListener("click", () => sbSignInSheet(b.dataset.sbm)));
 }
 // Signing out removes this account's copy from the device
-const WIPE_KEYS = () => [LS2, LS2_IDB, LS1, LSB, OUTBOX, LS_TRASH, OUT_WORK, "studyboard:bugq", "studyboard:comp:uname", "studyboard:comp:helloDay"];
+const WIPE_KEYS = () => [LS2, LS2_IDB, LS1, LSB, OUTBOX, LS_TRASH, OUT_WORK, "studyboard:bugq", "studyboard:comp:uname", "studyboard:comp:helloDay",
+  // what else the person signing out typed, drew or was told here, kept outside the main data: the next person to sign in on
+  // this device must not find it (chats, drafts, saved signatures and their name, recent searches, a quiz under way)
+  "studyboard:comp:chats", "studyboard:comp:chat", "studyboard:comp:idea", "studyboard:comp:lastline", "studyboard:pdeSigs", "studyboard:pdeMe",
+  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:cmQueue"];
 async function wipeDeviceData(){
   deviceWiping = true;
   state = {courses:{}, tasks:{}, files:{}, notes:{}, decks:{}, events:{}, trash:{}, settings:{capacity:15}, updated:0};
@@ -3603,7 +3627,8 @@ async function wipeDeviceData(){
   try { if (lmsBridge()) await Promise.race([Promise.all(["brightspace", "canvas", "blackboard"].map(id => Promise.resolve(lmsBridge().signOut(id)).catch(() => {}))), new Promise(r => setTimeout(r, 1500))]); } catch(e) {}
   try { localStorage.removeItem("studyboard:cvmail"); await Promise.race([DEVSECRET.wipe(["canvas-mail"]), new Promise(r => setTimeout(r, 1500))]); window.dispatchEvent(new Event("sb:secrets-wiped")); } catch(e) {}
   try {
-    const names = ["studyboard-sync", "studyboard-search", "studyboard-photos", "studioso-fs", "studyboard-files", "studyboard-packs"];
+    const names = ["studyboard-sync", "studyboard-search", "studyboard-photos", "studioso-fs", "studyboard-files", "studyboard-packs",
+      "studyboard-lecture-drafts", "studyboard-present", "studyboard-capture", "studyboard-cpt-files"];   // unsaved recordings, slide decks and practice runs, photos waiting to be read, chat attachments
     try { if (FCACHE.db) { (await FCACHE.db).close(); FCACHE.db = null; } } catch (e) {}
     await Promise.race([Promise.all(names.map(n => new Promise(ok => { try { const r = indexedDB.deleteDatabase(n); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch(e) { ok(); } }))), new Promise(r => setTimeout(r, 1200))]);
   } catch(e) {}
@@ -25565,12 +25590,17 @@ function normDeck(d){
   // a blank name (from an import) would leave the deck's card with no title
   if (typeof d.name !== "string" || !d.name.trim()) d.name = "Untitled Deck";
   if (!Array.isArray(d.cards)) d.cards = [];
-  d.cards = d.cards.filter(c => c && c.id).map(c => Object.assign({front: "", back: "", box: 0, due: "", seen: 0, right: 0, wrong: 0}, c));
+  // the counts are numbers whatever a file brought in (they're drawn into the page as they are; a backup made elsewhere could
+  // hold text there): a real number stays exactly as it is
+  const num0 = v => typeof v === "number" && isFinite(v) ? v : (isFinite(Number(v)) && v !== null && typeof v !== "object" && typeof v !== "boolean" ? Number(v) : 0);
+  const scored = r => { if (r && typeof r === "object") { if ("score" in r) r.score = num0(r.score); if ("total" in r) r.total = num0(r.total); } return r; };
+  d.cards = d.cards.filter(c => c && c.id).map(c => { c = Object.assign({front: "", back: "", box: 0, due: "", seen: 0, right: 0, wrong: 0}, c); c.box = num0(c.box); c.seen = num0(c.seen); c.right = num0(c.right); c.wrong = num0(c.wrong); return c; });
   // copied: the card's text came straight from a course file (a PDF highlight); AI writing from the deck won't repeat it (kept when the card is edited)
   d.cards.forEach(c => { if ("copied" in c) { if (c.copied) c.copied = true; else delete c.copied; } });
   if (!Array.isArray(d.quizzes)) d.quizzes = [];
+  d.quizzes = d.quizzes.filter(q => q && typeof q === "object").map(scored);
   if (!Array.isArray(d.aiQuizzes)) d.aiQuizzes = [];
-  d.aiQuizzes = d.aiQuizzes.filter(q => q && q.id && Array.isArray(q.questions)).map(q => Object.assign({title: "Practice Quiz", style: "", results: [], sources: []}, q, {questions: q.questions.filter(x => x && x.id).map(x => Object.assign({type: "single", stem: "", options: [], correct: [], answer: "", rationale: "", notes: [], topic: "", source: ""}, x))}));
+  d.aiQuizzes = d.aiQuizzes.filter(q => q && q.id && Array.isArray(q.questions)).map(q => Object.assign({title: "Practice Quiz", style: "", results: [], sources: []}, q, {results: (Array.isArray(q.results) ? q.results : []).filter(r => r && typeof r === "object").map(scored), questions: q.questions.filter(x => x && x.id).map(x => Object.assign({type: "single", stem: "", options: [], correct: [], answer: "", rationale: "", notes: [], topic: "", source: ""}, x))}));
   return d;
 }
 // Your own order (set by dragging) comes first; decks never moved follow, oldest first
@@ -42522,11 +42552,13 @@ const SBICS = (() => {
     });
 
     if (o.classes) {
-      const until = o.classesUntil || addD(today, 112);
+      // (kept within a couple of years of today: the per-day loops below would otherwise run for as long as the dates say)
+      const farEnd = addD(today, 800), farStart = addD(today, -800);
+      const until0 = o.classesUntil || addD(today, 112), until = until0 > farEnd ? farEnd : until0;
       Object.values(courses).forEach(c => {
         if (!c || !c.id || c.archived || c.dropped || hide.has(String(c.id))) return;
         const created = typeof c.created === "number" && isFinite(c.created) ? todayIn(tz, c.created) : "";
-        const start = o.classesFrom || (created && created > addD(until, -240) ? created : addD(today, -28));
+        const start0 = o.classesFrom || (created && created > addD(until, -240) ? created : addD(today, -28)), start = start0 < farStart ? farStart : start0;
         meetingsOf(c).forEach(m => {
           // rotating class times (Day 1-6, A/B days) don't repeat by weekday: one event per day they meet
           if (m.cyc.length) {
@@ -58738,7 +58770,7 @@ function cleanFile(r) {
     if (!got && !url) return "";
     return c2Box("notes", "Syllabus", "", `<div class="bs-course">
       ${got ? `<details class="lms-syl"><summary>Read the Syllabus</summary><div class="lms-syl-t">${esc(got.text.slice(0, 24000)).replace(/\n/g, "<br>")}</div></details>` : `<p class="mini" style="margin:0">Sync with ${esc(P.name)} on this device to read it here.</p>`}
-      <div class="bs-btns" style="margin-top:6px">${got ? `<button class="btn small" data-act="${A}-syl" data-id="${esc(course.id)}" data-k="${esc(k)}">Find Dates and Weights</button>` : ""}${url && safeUrl(url) ? `<a class="btn small" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open in ${esc(P.name)}</a>` : ""}</div></div>`);
+      <div class="bs-btns" style="margin-top:6px">${got ? `<button class="btn small" data-act="${A}-syl" data-id="${esc(course.id)}" data-k="${esc(k)}">Find Dates and Weights</button>` : ""}${url && safeUrl(url) ? `<a class="btn small" href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer">Open in ${esc(P.name)}</a>` : ""}</div></div>`);
   }
 
   /* Buttons */
@@ -111135,7 +111167,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         return Object.assign({assetId: up.id, size: up.sizeBytes || blob.size, type, at: Date.now(), name}, up.localRel ? {localRel: up.localRel} : {}); }
       catch (e) { throw new Error(e && e.code === "quota_or_state" ? "Your file storage is full. Make room, then add it again." : e && e.code === "too_large" ? "The recording is too big for your file storage." : `The ${kind} couldn't be saved. Try again.`); }
     };
-    const files = (Array.isArray(d.files) ? d.files : []).filter(x => x && pathOk(x.path) && typeof x.key === "string").slice(0, FR.files);
+    // (slides are documents: never a program, a script, a shortcut or a web page under another name, as with a group's files)
+    const riskyName = n => /\.(exe|msi|msix|appx|bat|cmd|com|scr|pif|cpl|lnk|url|reg|vbs|vbe|js|jse|wsf|wsh|hta|ps1|psm1|jar|jnlp|app|command|tool|pkg|dmg|sh|py|apk|ipa|desktop|scpt|workflow|iso|img|vhd|vhdx|html?|svg|xhtml|mht|xml|xsl)$/i.test(String(n || "").replace(/[.\s]+$/, ""));
+    const files = (Array.isArray(d.files) ? d.files : []).filter(x => x && pathOk(x.path) && typeof x.key === "string" && !riskyName(x.name)).slice(0, FR.files);
     // the slides first (smaller), then the recording
     const made = [];
     for (const x of files) { const rev = await copy(x, "", "slides"); made.push({key: x.key, f: normFile({id: uid(), name: str(x.name, 200) || "Slides", courseId: cid, folderId: "", kind: "file", created: Date.now(), updated: Date.now(), desc: `From ${by}.`, revs: [rev]})}); }
@@ -136846,7 +136880,7 @@ function sourcesHtml(t, w){
         <p class="mini ws-use">${useTxt(s)}</p>
         ${s.ann ? `<p class="ws-ann"><b>Your notes:</b> ${esc(s.ann)}</p>` : ""}
         ${s.rv ? `<p class="mini ws-rv">Read from your draft's list, so check its details. <button type="button" class="link-btn" data-ws-edit="${esc(s.id)}">Check Details</button></p>` : ""}
-        <div class="ws-acts">${inList && !inList.has(s.id) ? `<button type="button" class="ws-act ws-act-add" data-ws-refadd1="${esc(s.id)}" ${W.busy ? "disabled" : ""}>Add to My Draft</button>` : ""}<button type="button" class="ws-act" data-ws-copy="${esc(s.id)}">Copy</button><button type="button" class="ws-act" data-ws-ccopy="${esc(s.id)}">Copy In-Text</button><button type="button" class="ws-act" data-ws-edit="${esc(s.id)}">Edit</button>${pdf ? `<button type="button" class="ws-act" data-ws-openf="${esc(s.fid)}">Highlight PDF</button>` : `<button type="button" class="ws-act" data-ws-attach="${esc(s.id)}">Attach PDF</button>`}${s.URL || s.DOI ? `<a class="ws-act" href="${esc(s.DOI ? "https://doi.org/" + s.DOI : s.URL)}" target="_blank" rel="noopener noreferrer">Open Link</a>` : ""}<span class="spacer"></span><button type="button" class="ws-act ws-rm" data-ws-rm="${esc(s.id)}" aria-label="Remove ${esc(String(s.title || "this source").slice(0, 60))}" title="Remove">${TRASH}</button></div></li>`; }).join("")}</ol>
+        <div class="ws-acts">${inList && !inList.has(s.id) ? `<button type="button" class="ws-act ws-act-add" data-ws-refadd1="${esc(s.id)}" ${W.busy ? "disabled" : ""}>Add to My Draft</button>` : ""}<button type="button" class="ws-act" data-ws-copy="${esc(s.id)}">Copy</button><button type="button" class="ws-act" data-ws-ccopy="${esc(s.id)}">Copy In-Text</button><button type="button" class="ws-act" data-ws-edit="${esc(s.id)}">Edit</button>${pdf ? `<button type="button" class="ws-act" data-ws-openf="${esc(s.fid)}">Highlight PDF</button>` : `<button type="button" class="ws-act" data-ws-attach="${esc(s.id)}">Attach PDF</button>`}${s.DOI || safeUrl(s.URL) ? `<a class="ws-act" href="${esc(s.DOI ? "https://doi.org/" + s.DOI : safeUrl(s.URL))}" target="_blank" rel="noopener noreferrer">Open Link</a>` : ""}<span class="spacer"></span><button type="button" class="ws-act ws-rm" data-ws-rm="${esc(s.id)}" aria-label="Remove ${esc(String(s.title || "this source").slice(0, 60))}" title="Remove">${TRASH}</button></div></li>`; }).join("")}</ol>
         ${w.src.some(s => s.zkey) && z ? `<p class="mini" style="margin:0"><button type="button" class="link-btn" data-ws-zsync>Update From Zotero</button> refreshes the ${w.src.filter(s => s.zkey).length} source${w.src.filter(s => s.zkey).length === 1 ? "" : "s"} that came from Zotero.</p>` : ""}`
       : `<div class="ws-empty"><b>No sources yet.</b><p class="mini">Paste a DOI (10.1037/…), an ISBN or a link above, pull them from Zotero, or import a BibTeX or RIS file. ${w.draft ? "Or check your draft: the sources in its list can be added in one go." : `Your citations and ${esc(heading)} list build themselves.`}</p>${w.draft ? `<button type="button" class="btn small" data-ws-go="check">Check My Draft</button>` : ""}</div>`}
     <p class="mini ws-priv">DOIs are looked up at doi.org and ISBNs with Open Library; only the number is sent. Citations are made on this device with citeproc-js and CSL, the engine and styles Zotero uses.</p>`;
@@ -139511,7 +139545,7 @@ const CMAP = (() => {
     if (auto) (src.files || []).forEach(f => (f.att || []).forEach(([k, id]) => { if (k === "note") { link("file:" + f.id, "note:" + id, "att"); link("file:" + f.id, "board:" + id, "att"); } else if (k === "file" || k === "lecture") link("file:" + f.id, "file:" + id, "att"); }));
     if (auto && src.mode !== "exam") Object.keys(src.classes || {}).forEach(k => link("root", "class:" + k, "class"));
     // the student's own ideas and connections
-    (user.add || []).forEach(i => add("idea:" + i.id, "idea", i.label, Object.assign({ref: i.id}, i.img && i.img.k ? {img: {k: String(i.img.k), w: Number(i.img.w) || 4, h: Number(i.img.h) || 3}} : {}, atOf(i.at) ? {at: atOf(i.at)} : {}, Array.isArray(i.ev) && i.ev.length ? {ev: i.ev.filter(r => typeof r === "string" && /^[cq]:[^:]+:[^:]+(:[^:]+)?$/.test(r) && r.length < 200).slice(0, 80)} : {}, i.emb && i.emb.e && embedOk(i.emb.e) ? {emb: {p: String(i.emb.p || ""), u: String(i.emb.u || "").slice(0, 600), e: String(i.emb.e).slice(0, 600), th: thumbOk(i.emb.th) ? String(i.emb.th) : "", tt: String(i.emb.tt || "").replace(/\s+/g, " ").trim().slice(0, 120)}} : {})));
+    (user.add || []).forEach(i => add("idea:" + i.id, "idea", i.label, Object.assign({ref: i.id}, i.img && i.img.k ? {img: {k: String(i.img.k), w: Number(i.img.w) || 4, h: Number(i.img.h) || 3}} : {}, atOf(i.at) ? {at: atOf(i.at)} : {}, Array.isArray(i.ev) && i.ev.length ? {ev: i.ev.filter(r => typeof r === "string" && /^[cq]:[^:]+:[^:]+(:[^:]+)?$/.test(r) && r.length < 200).slice(0, 80)} : {}, i.emb && i.emb.e && embedOk(i.emb.e) ? {emb: {p: String(i.emb.p || ""), u: (/^https:\/\//i.test(String(i.emb.u || "")) ? String(i.emb.u) : String(i.emb.e)).slice(0, 600), e: String(i.emb.e).slice(0, 600), th: thumbOk(i.emb.th) ? String(i.emb.th) : "", tt: String(i.emb.tt || "").replace(/\s+/g, " ").trim().slice(0, 120)}} : {})));
     // (an idea linked to a PDF page or lecture moment plays or opens it from its own box: no line to the file, so the file isn't pulled onto the map)
     cut.forEach(k => E.delete(k));
     (user.links || []).forEach(l => { if (N.has(l.a) && N.has(l.b)) { const k = ek(l.a, l.b), old = E.get(k); E.set(k, {a: l.a, b: l.b, why: old ? old.why : "user", label: String(l.label || "").slice(0, 60), key: k, user: true, cv: Array.isArray(l.cv) && l.cv.length === 2 && l.cv.every(v => Number.isFinite(Number(v))) ? [Math.max(-1, Math.min(1, Number(l.cv[0]))), Math.max(-3, Math.min(3, Number(l.cv[1])))] : null, w: [1, 2, 3, 4].includes(Number(l.w)) ? Number(l.w) : l.line === "thick" ? 3 : 0, col: /^#[0-9a-f]{6}$/i.test(String(l.col || "")) ? String(l.col) : "", line: LINES.includes(l.line) && l.line !== "thick" ? l.line : "solid", arrow: ARROWS.includes(l.arrow) ? l.arrow : "none"}); } });
@@ -145720,7 +145754,7 @@ const CMGOF = CMAP => {
   const hex = v => /^#[0-9a-f]{6}$/i.test(String(v || "")) ? String(v) : "";
   const PIC = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
   const dim = v => Math.max(1, Math.min(6000, Math.round(Number(v) || 0))) || 4;
-  const embV = e => e && typeof e === "object" && typeof e.e === "string" && e.e ? {p: str(e.p, 20), u: str(e.u, 600), e: str(e.e, 600), th: str(e.th, 600), tt: str(e.tt, 120)} : null;
+  const embV = e => e && typeof e === "object" && typeof e.e === "string" && e.e ? {p: str(e.p, 20), u: /^https:\/\//i.test(str(e.u, 600)) ? str(e.u, 600) : str(e.e, 600), e: str(e.e, 600), th: str(e.th, 600), tt: str(e.tt, 120)} : null;
   // an idea as the group sees it: its name, picture and embed (never a link to a PDF page, a lecture moment or cards: those are private)
   function ideaV(i){
     const o = {label: str(i.label, 120)}, em = embV(i.emb);
