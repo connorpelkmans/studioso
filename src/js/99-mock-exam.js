@@ -392,7 +392,7 @@ async function review(qs, o){
   const found = chk.flags.map(f => `- Question ${f.n}: ${WHY_SAY[f.why] || f.why}${f.with ? ` (question ${f.with})` : ""}.`).concat(chk.missing.length ? [`- No question on: ${chk.missing.join("; ")}.`] : []);
   const parts = [{text: `COURSE MATERIAL\n\n${o.mat.text}`},
     {text: `Exam: ${o.ex.title}. Topics: ${(o.topics.length ? o.topics.map(t => t.name) : [o.ex.title]).join("; ")}.\n\nTHE PAPER'S PLAN\n${String(o.blueprint || "").slice(0, 12000) || "(none)"}\n\nTHE PAPER (${qs.length} questions; * marks a correct option)\n\n${paperText(qs)}\n\nTHE APP'S CHECKS FOUND\n${found.length ? found.join("\n") : "Nothing."}`}];
-  const r = await aiCall({task: "quiz", tool: "exam", item: o.ex.id, itemDue: o.ex.due, maxTokens: 24000, temperature: 0.2, schema: FIX_SCHEMA(), system: REVIEW, signal: o.signal, parts});
+  const r = await aiCall({task: "quiz", tool: "exam", item: o.ex.id, itemDue: o.ex.due, check: true, maxTokens: 24000, temperature: 0.2, schema: FIX_SCHEMA(), system: REVIEW, signal: o.signal, parts});
   const out = qs.slice(), done = new Set(), cap = Math.ceil(qs.length / 2);
   ((r.data && r.data.fixes) || []).forEach(f => {
     const i = Number(f && f.n) - 1; if (!(i >= 0 && i < qs.length) || done.has(i) || done.size >= cap) return;
