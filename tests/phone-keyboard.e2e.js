@@ -56,9 +56,15 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     ok(after.off !== null && after.off <= 8 && after.sprite === "1" && after.mini === "0", "with the companion back in its circle (" + after.off + "px off)");
     // a page redraw right as the keyboard closes still opens the card smoothly, with the circle growing back down into place
     await page.focus("#cptIn"); await page.evaluate(() => window.__kb(true)); await page.waitForTimeout(700);
-    const mid = await page.evaluate(() => new Promise(res => { document.getElementById("cptIn").blur(); window.__kb(false); window.__sbSync.render();
-      setTimeout(() => { const h = document.querySelector(".cpt-head.cpt3"), ring = document.querySelector(".cpt3-ring"); res({h: Math.round(h.getBoundingClientRect().height), ringMoving: ring.getAnimations().length > 0, fly: !!document.querySelector(".cpt3-fly")}); }, 150); }));
-    ok(mid.h > 70 && mid.h < before.h - 20, "after a redraw the card is still opening, not popped open (" + mid.h + "px of " + before.h + ")");
+    // The unfold is a soft ease-in-out over 520ms (UNFOLD in 101-phone-v2.js), so 150ms in, after a heavy redraw, the card has
+    // only just started to move. Watch it frame by frame instead: it must not be open yet at 150ms, and it must pass through
+    // the middle on its way (a jump straight to full height never would)
+    const mid = await page.evaluate(full => new Promise(res => { const out = {frames: []}, t0 = performance.now(); let left = 2; const fin = () => { if (!--left) res(out); };
+      document.getElementById("cptIn").blur(); window.__kb(false); window.__sbSync.render();
+      const look = () => { const h = Math.round(document.querySelector(".cpt-head.cpt3").getBoundingClientRect().height); out.frames.push(h); if (h < full - 2 && performance.now() - t0 < 3000) requestAnimationFrame(look); else fin(); }; requestAnimationFrame(look);
+      setTimeout(() => { const h = document.querySelector(".cpt-head.cpt3"), ring = document.querySelector(".cpt3-ring"); Object.assign(out, {h: Math.round(h.getBoundingClientRect().height), heightMoving: h.getAnimations().some(a => a.transitionProperty === "height"), ringMoving: ring.getAnimations().length > 0, fly: !!document.querySelector(".cpt3-fly")}); fin(); }, 150); }), before.h);
+    const between = mid.frames.filter(h => h > 70 && h < before.h - 20);
+    ok(mid.h < before.h - 20 && mid.heightMoving && between.length > 0, "after a redraw the card is still opening, not popped open (" + mid.h + "px of " + before.h + " at 150ms; frames " + mid.frames.join(",") + ")");
     ok(mid.ringMoving && mid.fly, "and the circle, carrying the face, is on its way back down from the title bar");
     await page.waitForTimeout(700);
     ok(await page.evaluate(() => !document.querySelector(".cpt3-fly")), "the face copy is gone once it lands");
@@ -68,7 +74,10 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       const c = document.querySelector(".cpt3-fly"), f = document.querySelector(".cp-front"), sp = document.querySelector(".cp-front .cp");
       const co = c ? +getComputedStyle(c).opacity : 0, fo = f ? +getComputedStyle(f).opacity : 0;
       if (co > 0.6 && fo > 0.6) out.both++;
-      if (c && sp && performance.now() - t0 > 380) { const a = c.getBoundingClientRect(), b = sp.getBoundingClientRect(); out.sizes.push(Math.round(a.width - b.width) + "/" + Math.round((a.top + a.height / 2) - (b.top + b.height / 2))); }
+      // "just before": the last 140ms of the circle's 520ms trip, counted on its own clock (it starts on the first frame after
+      // the keyboard closes, which on a slow machine is well after t0), or after it has landed while the copy is still up
+      const rg = document.querySelector(".cpt3-ring"), ra = rg && rg.getAnimations().find(x => !("transitionProperty" in x) && !("animationName" in x));
+      if (c && sp && (ra ? ra.currentTime > 380 : performance.now() - t0 > 380)) { const a = c.getBoundingClientRect(), b = sp.getBoundingClientRect(); out.sizes.push(Math.round(a.width - b.width) + "/" + Math.round((a.top + a.height / 2) - (b.top + b.height / 2))); }
       if (performance.now() - t0 < 1100) requestAnimationFrame(look); else res(out); }; requestAnimationFrame(look); }));
     // the copy is the live companion as it is (same eyes and pose), hovering in step with it
     await page.focus("#cptIn"); await page.evaluate(() => window.__kb(true)); await page.waitForTimeout(700);
