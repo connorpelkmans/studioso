@@ -2030,7 +2030,16 @@ SCENES.arcade = function (W, H, dk, rnd) {
   // tall, narrow reflection of the sun instead
   var halo = []; for (var hi0 = 0; hi0 <= 48; hi0++) { var ha = hi0 / 48 * Math.PI * 2; halo.push([cx + Math.cos(ha) * R * 1.6, Math.min(hz, cy + Math.sin(ha) * R * 1.6)]); }
   add(far, 'a', poly(halo), dk ? 'rgba(255,60,160,0.35)' : 'rgba(255,170,160,0.45)');
-  add(far, 'c', ell(cx, hz + (H - hz) * 0.26, R * 0.5, (H - hz) * 0.27), dk ? 'rgba(255,110,170,0.22)' : 'rgba(255,190,170,0.4)');
+  // the sun's reflection on the floor: as wide as the sun where it meets the horizon, a soft glow running toward the viewer,
+  // and the sun's own banded disc mirrored and squashed onto the floor (the bottom, pink end nearest the horizon)
+  var rg = [[cx - R * 1.05, hz]]; for (var ri0 = 0; ri0 <= 24; ri0++) { var ra = ri0 / 24 * Math.PI; rg.push([cx + Math.cos(Math.PI - ra) * R * 1.05, hz + Math.sin(ra) * (H - hz) * 0.62]); }
+  add(far, 'c', poly(rg), dk ? 'rgba(255,90,170,0.3)' : 'rgba(255,175,160,0.5)');
+  var rq = 0.8, rcy = hz + R * 0.28 * rq, rb = ['', '', ''], ry0 = hz + 1.5, rgap = 2.2;
+  function rslice(y0, y1) { var L = [], Rr = []; for (var k = 0; k <= 6; k++) { var yy = y0 + (y1 - y0) * k / 6, e = (yy - rcy) / (R * rq), dx = R * Math.sqrt(Math.max(0, 1 - e * e)); L.push([cx - dx, yy]); Rr.unshift([cx + dx, yy]); } return poly(L.concat(Rr)); }
+  for (var rj = 0; ry0 < rcy + R * rq - 1; rj++) { var rh = 3 + rj * 1.6, ry1 = Math.min(ry0 + rh, rcy + R * rq), rt = (ry0 - hz) / (rcy + R * rq - hz); rb[Math.min(2, Math.floor(rt * 3))] += rslice(ry0, ry1); ry0 = ry1 + rgap; rgap += 1.3; }
+  add(mid, 'i', rb[0], dk ? 'rgba(255,60,170,0.5)' : 'rgba(240,108,184,0.5)');
+  add(mid, 'j', rb[1], dk ? 'rgba(255,128,112,0.34)' : 'rgba(255,148,140,0.42)');
+  add(mid, 'k', rb[2], dk ? 'rgba(255,200,112,0.2)' : 'rgba(255,184,132,0.32)');
   add(far, 'b', ell(W / 2, hz, W * 0.75, 40), dk ? 'rgba(255,80,180,0.5)' : 'rgba(255,190,200,0.8)');
   var tones = dk ? ['#FFE680', '#FFC070', '#FF9070', '#FF5F92', '#FF2FB3'] : ['#FFE08E', '#FFC78E', '#FFA894', '#FF8CAE', '#F06CB8'], sk = ['a', 'b', 'c', 'd', 'e'];
   var y = cy - R, band = 0;
