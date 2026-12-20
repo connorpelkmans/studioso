@@ -8,11 +8,13 @@ const args = process.argv.slice(2);
 const flag = n => args.includes(n);
 const opt = n => { const a = args.find(x => x.startsWith(n + "=")); return a ? a.slice(n.length + 1) : null; };
 const known = new Set(["--e2e", "--no-unit", "--no-slow", "--only-slow", "--verbose", "-v", "--list"]);
-for (const a of args) if (!known.has(a) && !/^--(only|timeout-scale)=/.test(a)) { console.error("unknown option " + a); process.exit(2); }
+for (const a of args) if (!known.has(a) && !/^--(only|timeout-scale|shard)=/.test(a)) { console.error("unknown option " + a); process.exit(2); }
 
 const E2E = flag("--e2e"), UNIT = !flag("--no-unit"), VERBOSE = flag("--verbose") || flag("-v");
 const ONLY = (opt("--only") || "").split(",").filter(Boolean), SCALE = Number(opt("--timeout-scale") || 1);
 const MIN = 60 * 1000;
+// --shard=2/6 runs the 2nd of 6 equal slices of the selected files (CI runs the slices side by side)
+const SHARD = (() => { const s = opt("--shard"); if (!s) return null; const m = /^(\d+)\/(\d+)$/.exec(s); if (!m || +m[1] < 1 || +m[1] > +m[2]) { console.error("--shard wants i/n, like 2/6"); process.exit(2); } return {i: +m[1], n: +m[2]}; })();
 
 // Per-file settings for browser tests
 const SPECIAL = {
@@ -39,6 +41,8 @@ if (E2E) {
 let run = plan.filter(t => !ONLY.length || ONLY.some(s => t.file.includes(s)));
 if (flag("--no-slow")) run = run.filter(t => !t.slow);
 if (flag("--only-slow")) run = run.filter(t => t.slow);
+// dealt round-robin over the sorted list, so every slice gets a similar mix of quick and long files
+if (SHARD) run = run.filter((t, k) => k % SHARD.n === SHARD.i - 1);
 
 if (flag("--list")) { for (const t of run) console.log(`${t.kind.padEnd(4)} ${String(Math.round(t.timeout * SCALE / 1000)).padStart(5)}s ${t.slow ? "slow " : "     "}${t.file}`); process.exit(0); }
 if (!run.length) { console.error("no test files selected"); process.exit(2); }
@@ -64,7 +68,7 @@ const fmt = ms => ms < 1000 ? ms + "ms" : ms < 60000 ? (ms / 1000).toFixed(1) + 
 
 (async () => {
   const results = [];
-  console.log(`Running ${run.length} test file(s)${E2E ? " (including browser tests)" : ""}\n`);
+  console.log(`Running ${run.length} test file(s)${E2E ? " (including browser tests)" : ""}${SHARD ? `, slice ${SHARD.i} of ${SHARD.n}` : ""}\n`);
   for (const t of run) {
     process.stdout.write(`> ${t.file}${VERBOSE ? "\n" : " ... "}`);
     const r = await runOne(t);
