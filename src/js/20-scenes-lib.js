@@ -9868,7 +9868,13 @@ function cf_mallow(A, C, B, s, ex, ey) { var ang = Math.atan2(B[1] - A[1], B[0] 
   function T(px, py) { return [x + (px * co - py * si) * k, y + (px * si + py * co) * k]; }
   [[mx + mw - rr, -mh / 2 + rr, -Math.PI / 2], [mx + mw - rr, mh / 2 - rr, 0], [mx + rr, mh / 2 - rr, Math.PI / 2], [mx + rr, -mh / 2 + rr, Math.PI]].forEach(function (c) { for (i = 0; i <= 4; i++) { var a = c[2] + i / 4 * Math.PI / 2; P.push(T(c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr)); } });
   var t0 = T(mx + 3.5 * s, mh * 0.34), t1 = T(mx + mw - 2.5 * s, mh * 0.34);
-  return {body: b2_polyA(P), toast: seg(t0[0], t0[1], t1[0], t1[1])}; }
+  // the toasted underside (the side over the fire): golden brown up to a wavy edge, and a sheen along the top
+  var tq = [T(mx + mw, mh * 0.12)], j;
+  for (j = 0; j <= 4; j++) { var a2 = j / 4 * Math.PI / 2; tq.push(T(mx + mw - rr + Math.cos(a2) * rr, mh / 2 - rr + Math.sin(a2) * rr)); }
+  for (j = 0; j <= 4; j++) { a2 = Math.PI / 2 + j / 4 * Math.PI / 2; tq.push(T(mx + rr + Math.cos(a2) * rr, mh / 2 - rr + Math.sin(a2) * rr)); }
+  for (j = 0; j <= 8; j++) tq.push(T(mx + j / 8 * mw, mh * (0.12 + 0.07 * Math.sin(j * 1.9 + 0.6))));
+  var h0 = T(mx + 3 * s, -mh * 0.3), h1 = T(mx + mw - 4 * s, -mh * 0.3);
+  return {body: b2_polyA(P), toast: seg(t0[0], t0[1], t1[0], t1[1]), crust: b2_polyA(tq), sheen: seg(h0[0], h0[1], h1[0], h1[1])}; }
 SCENES.campfire = function (W, H, dk, rnd) {
   var ph = H > W, far = Lay(2), refl = Lay(0.6), mid = Lay(0.3), near = Lay(0);
   var sky = dk ? 'linear-gradient(180deg,#0B1022 0%,#10162A 26%,#1E2742 56%,#3A3040 78%,#46352E 100%)' : 'linear-gradient(180deg,#9CC6E2 0%,#B5D3E6 30%,#E7EFE7 66%,#DDE6C8 100%)';
@@ -9894,7 +9900,7 @@ SCENES.campfire = function (W, H, dk, rnd) {
   add(far, 'e', n3_below(m2, hz + 2), dk ? '#222A46' : '#8BA6BE');
   // far shore: a band of pines along the water line
   var fshore = '', fp = '', fp2 = '';
-  for (var x = -20; x < W + 20; x += (ph ? 7 : 10) + rnd() * 8) { var h = (ph ? 18 : 26) * (0.6 + rnd() * 0.8); var pn = n3_pine(x, hz + 2, h, h * 0.32); if (rnd() < 0.5) fp += pn; else fp2 += pn; }
+  for (var x = -20; x < W + 20; x += (ph ? 7 : 10) + rnd() * 8) { var h = (ph ? 18 : 26) * (0.6 + rnd() * 0.8); var pn = cf_pine(x, hz + 2, h * 0.95, h * 0.32); if (rnd() < 0.5) fp += pn; else fp2 += pn; }
   fshore += rect(-40, hz - 3, W + 80, 5);
   add(mid, 'a', fp + fshore, dk ? '#141C30' : '#4E7A68'); add(mid, 'c', fp2, dk ? '#18223A' : '#5F8E74');
   var rm = '', rp = '';
@@ -10072,8 +10078,11 @@ SCENES.campfire = function (W, H, dk, rnd) {
     add(near, 'L', fOut + fLogCrack, dk ? '#E0602A' : '#F08A3E');
     add(near, 'M', fMid, near.n.c);
     add(near, 'N', fCore, dk ? '#FFF0D0' : '#FFF8EE');
-    add(near, 'n', SK.peel); add(near, 'p', SK.bark + SK.nub, dk ? '#5A3C28' : '#7A5434'); near.H.d += MM.body; if (!near.H.c || near.H.c === 'none') near.H.c = dk ? '#FFF0D0' : '#FFF8EE';
-    stk(near, 't', MM.toast, dk ? 'rgba(190,120,60,0.85)' : 'rgba(214,150,80,0.85)', 3.6 * fs);
+    // the whittled tip is bare wood (its own slot: it used to share the log ends' cream slot and read as a white stick tip),
+    // and the marshmallow is toasted golden brown on the side over the fire, cream on top with a sheen
+    add(near, 'm', SK.peel, dk ? '#A87850' : '#C8975E'); add(near, 'p', SK.bark + SK.nub, dk ? '#5A3C28' : '#7A5434'); near.H.d += MM.body; if (!near.H.c || near.H.c === 'none') near.H.c = dk ? '#FBE6C4' : '#FFF4E0';
+    add(near, 'P', MM.crust, dk ? '#C9803E' : '#D9984E');
+    stk(near, 't', MM.sheen, dk ? 'rgba(255,250,236,0.7)' : 'rgba(255,255,255,0.85)', 1.6 * fs);
     twk.forEach(function (s) { stars += n3_spark(s.x, s.y, s.r); }); add(refl, 'd', stars);
   }
   return {sky: sky, far: far, refl: refl, mid: mid, near: near, band: {top: hz, bg: lake}};
@@ -22734,8 +22743,8 @@ ENGINES.campfire = function (A, v, dk) {
       cb.fillStyle = stoneG; cb.fill(pFrontSt); cb.fillStyle = dk ? 'rgba(255,170,110,0.26)' : 'rgba(255,255,255,0.38)'; cb.fill(pFrontLit); cb.fillStyle = dk ? 'rgba(0,0,0,0.3)' : 'rgba(40,40,50,0.2)'; cb.fill(pFrontSh); cb.fillStyle = warm; cb.fill(pFrontSt);
       // the stick: tapered bark with a peeled tip and a nub, bobbing gently over the fire
       var bobS = Math.sin(tt * 0.9) * 2, ex = stB[0], ey = stB[1] + bobS, SK = cf_stick(stA, [stC[0], stC[1] + bobS * 0.5], [ex, ey], fs);
-      cb.fillStyle = dk ? '#5A3C28' : '#7A5434'; cb.fill(new Path2D(SK.bark + SK.nub)); cb.fillStyle = dk ? '#E0A262' : '#F4E2B8'; cb.fill(new Path2D(SK.peel));
-      var smore = T > 1.6 && T < 10.75, toast = T > 0 && T < 10.75 ? Math.min(1, 0.25 + T / 1.6 * 0.75) : ((tt * 0.03) % 1) * 0.6, fade = T > 10 && T < 10.75 ? 1 - (T - 10) / 0.75 : T >= 10.75 && T < 11.5 ? (T - 10.75) / 0.75 : 1, mc = toast < 0.5 ? mix('#FFF8EE', '#F2C470', toast * 2) : mix('#F2C470', '#B87838', (toast - 0.5) * 2);
+      cb.fillStyle = dk ? '#5A3C28' : '#7A5434'; cb.fill(new Path2D(SK.bark + SK.nub)); cb.fillStyle = dk ? '#A87850' : '#C8975E'; cb.fill(new Path2D(SK.peel));
+      var smore = T > 1.6 && T < 10.75, toast = T > 0 && T < 10.75 ? Math.min(1, 0.5 + T / 1.6 * 0.5) : 0.5 + 0.12 * Math.sin(tt * 0.25), fade = T > 10 && T < 10.75 ? 1 - (T - 10) / 0.75 : T >= 10.75 && T < 11.5 ? (T - 10.75) / 0.75 : 1, mc = toast < 0.5 ? mix('#FFF8EE', '#F2C470', toast * 2) : mix('#F2C470', '#B87838', (toast - 0.5) * 2);
       cb.save(); cb.translate(ex, ey); cb.rotate(sAng); cb.scale(1.35, 1.35); cb.globalAlpha = fade;
       var squish = smore ? n3_ease((T - 1.6) / 0.9) : 0, mw = 15 * fs * (1 + squish * 0.3), mh = 12 * fs * (1 - squish * 0.36), gap = (1 - squish) * 16 * fs, mx = -3 * fs - squish * 2 * fs;
       cb.fillStyle = mc; cb.beginPath(); if (cb.roundRect) cb.roundRect(mx, -mh / 2, mw, mh, Math.min(4 * fs, mh / 2)); else cb.rect(mx, -mh / 2, mw, mh); cb.fill();
