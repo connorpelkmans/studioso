@@ -84,7 +84,7 @@ This repository is a flat copy of an intended layout. Nothing was moved or renam
 | Page `<head>`: description, theme color, application name, Apple web-app meta tags, `apple-touch-icon`, favicon | Done |
 | Service worker: installs even when `icons/` does not exist, new cache name `studyboard-v6`, precaches the vendored supabase-js and fonts | Done (tested over HTTP) |
 | Static `<link rel="manifest" href="manifest.webmanifest">` in `<head>` (the script only adds one if it is missing, never two; the manifest lists icons for both layouts) | Done |
-| Third-party code: supabase-js and fonts are served from `vendor/` (deploy that folder next to `index.html`, in the `site/` folder if you move files); supabase-js is loaded with SRI, jsDelivr is only a fallback. Google Fonts is no longer used | Done |
+| Third-party code: supabase-js and fonts are served from `vendor/` (deploy that folder next to `index.html`, in the `site/` folder if you move files); supabase-js is loaded with SRI from `vendor/` only (no CDN fallback; the page's policy allows no CDN scripts). Google Fonts is no longer used | Done |
 | Confirm the SRI hash against the CDN once: `curl -s https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js \| openssl dgst -sha384 -binary \| openssl base64 -A` must print `Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok` (it was computed from the npm file; only the fallback depends on it) | Owner |
 | pdf.js is self-hosted (`vendor/pdfjs/`, 6.4.299); cdnjs is no longer used or allowed in the CSP | Done |
 | Widgets entry in the manifest needs `widgets/today-*.json` and screenshot | Owner (follows the layout decision above) |
