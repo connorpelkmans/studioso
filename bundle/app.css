@@ -876,7 +876,7 @@ nav.tabs .in{grid-template-columns:none!important;grid-auto-flow:column;grid-aut
 nav.tabs .in button{color:var(--spine-ink);font:500 .66rem/1.1 var(--display)!important;padding:7px 1px 6px;border-radius:14px;gap:3px;width:100%}
 nav.tabs .in button svg{width:22px;height:22px;flex:none}
 nav.tabs .in button[aria-current="page"]{color:#fff;background:var(--spine-hi);font-weight:700}
-nav.tabs .in button[aria-current="page"] svg{color:var(--accent-2)}
+nav.tabs .in button[aria-current="page"] svg{color:var(--nav-hi,var(--accent-2))}
 .nav-brand,.nav-pomo{display:none}
 /* a light sidebar (City of Gold) shows the navy wordmark instead of the white one */
 .nav-brand img.nb-dk{display:none!important}
@@ -912,7 +912,7 @@ nav.tabs .in button[aria-current="page"] svg{color:var(--accent-2)}
   nav.tabs .in{display:flex!important;flex-direction:column;gap:3px;max-width:none}
   nav.tabs .in button{flex-direction:row;justify-content:flex-start;gap:12px;padding:11px 12px;font:500 .98rem var(--display)!important;border-radius:12px;text-align:start}
   nav.tabs .in button:hover{background:rgba(255,255,255,.05);color:#fff}
-  nav.tabs .in button[aria-current="page"]{box-shadow:inset 3px 0 0 var(--accent-2)}
+  nav.tabs .in button[aria-current="page"]{box-shadow:inset 3px 0 0 var(--nav-hi,var(--accent-2))}
   .nav-pomo{display:flex;align-items:center;gap:8px;margin-top:auto;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:10px 10px 10px 12px}
   nav.tabs .nav-pomo button{font:inherit;border-radius:0;gap:0}
   nav.tabs .nav-pomo .np-open{flex:1;min-width:0;border:0;background:none;color:#fff;text-align:start;display:grid;gap:1px;padding:0}
@@ -1276,7 +1276,7 @@ dialog.alarm{width:min(420px,calc(100% - 32px));margin:auto;border-radius:22px}
   nav.tabs .in button{flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:10px 4px 9px;font:500 .74rem/1.1 var(--display)!important;text-align:center;border-radius:12px}
   nav.tabs .in button svg{width:23px;height:23px}
   nav.tabs .in button[aria-current="page"]{box-shadow:none}
-  nav.tabs .in button[aria-current="page"]::before{content:"";position:absolute;inset-inline-start:-10px;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--accent-2)}
+  nav.tabs .in button[aria-current="page"]::before{content:"";position:absolute;inset-inline-start:-10px;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--nav-hi,var(--accent-2))}
   nav.tabs .in button{position:relative}
   nav.tabs .in .nav-focus{display:flex;margin-top:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#fff}
   nav.tabs .in .nav-focus svg{color:var(--tomato)}
@@ -3460,6 +3460,19 @@ html.tips-off .tip-everyday{display:none!important}
 /* ===== module: 20-scenes.css ===== */
 /* Full-scene themes */
 #sceneArt{position:fixed;z-index:-1;pointer-events:none;overflow:hidden;contain:strict}
+/* Scene themes where the system's scroll bar takes room (Windows, Linux: html.sb-classic, 20-scenes.js): the native bar is hidden, so
+   no gutter is kept for it (it showed as a flat strip down the scene's side) and the page is the same width on every tab, scrolling
+   or not, so nothing moves when you switch. A thin bar drawn over the scene (#scBar) shows where you are and can be dragged. */
+html.sc-on.sb-classic{scrollbar-width:none}
+html.sc-on.sb-classic::-webkit-scrollbar{display:none}
+#scBar{position:fixed;top:calc(var(--tb,0px) + 3px);bottom:3px;right:1px;width:14px;z-index:390;display:none;touch-action:none}
+html.sc-on.sb-classic #scBar.can{display:block}
+#scBar::before{content:"";position:absolute;inset:0 2px;border-radius:7px;background:color-mix(in srgb,var(--paper) 55%,transparent);opacity:0;transition:opacity .2s}
+#scBar i{position:absolute;right:3px;width:6px;border-radius:6px;background:color-mix(in srgb,var(--ink) 46%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--paper) 55%,transparent);opacity:0;transition:opacity .35s,width .15s,right .15s}
+#scBar.show i,#scBar:hover i,#scBar.drag i{opacity:1}
+#scBar:hover::before,#scBar.drag::before{opacity:1}
+#scBar:hover i,#scBar.drag i{width:9px;right:2.5px;background:color-mix(in srgb,var(--ink) 62%,transparent)}
+@media (prefers-reduced-motion:reduce){#scBar::before,#scBar i{transition:none}}
 #sceneArt .sc-l,#sceneArt .sc-cv,#sceneArt .sc-band{position:absolute;overflow:visible}
 #sceneArt .sc-band{left:0;width:100%}
 #sceneArt .sc-cv{left:0;top:0}
