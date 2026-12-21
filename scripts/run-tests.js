@@ -27,6 +27,10 @@ const SPECIAL = {
   "tests/calls-quiet.e2e.js": {timeout: 10 * MIN},
   "tests/calls-howl.e2e.js": {timeout: 5 * MIN},
   "tests/theme-packs.e2e.js": {slow: true, timeout: 15 * MIN},
+  // The two term-long simulations take 20-60 min in full (20 students x 105 days; 10 students x 15 weeks), far over any job's
+  // limit, so the suite runs a short term. Set the variables yourself for a full run: SIM_DAYS=105 SIM_STUDENTS=20 node tests/student-sim.e2e.js
+  "tests/student-sim.e2e.js": {timeout: 12 * MIN, env: {SIM_STUDENTS: "5", SIM_DAYS: "28"}},
+  "tests/dtn-sim.e2e.js": {timeout: 12 * MIN, env: {DTN_STUDENTS: "jake,sofia", DTN_DAYS: "60"}},
 };
 
 const ls = (dir, re) => { const d = path.join(root, dir); return fs.existsSync(d) ? fs.readdirSync(d).filter(f => re.test(f)).sort().map(f => path.posix.join(dir, f)) : []; };
@@ -53,7 +57,7 @@ if (!run.length) { console.error("no test files selected"); process.exit(2); }
 function runOne(t) {
   return new Promise(resolve => {
     const start = Date.now(), timeout = t.timeout * SCALE;
-    const child = cp.spawn(process.execPath, [...(t.node || []), t.file], {cwd: root, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32"});
+    const child = cp.spawn(process.execPath, [...(t.node || []), t.file], {cwd: root, env: Object.assign({}, t.env, process.env), stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32"});
     let out = "", timedOut = false;
     const take = d => { out += d; if (out.length > 4e6) out = out.slice(-2e6); if (VERBOSE) process.stdout.write(d); };
     child.stdout.on("data", take); child.stderr.on("data", take);
