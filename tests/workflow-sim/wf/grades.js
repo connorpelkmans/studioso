@@ -67,25 +67,20 @@ module.exports = {
         await S.clear("target");
       }
     }
-    // 3. A curved course: the professor curves the final grade (letters 4 points lower). The app has no curve; the closest is a
-    // letter scale of the course's own in Grade Settings (unticking "Use This Scale for All My Courses")
+    // 3. A curved course: the professor curves the final grade (letters 4 points lower), set as the course's curve in Grade Settings
     if (P.curve) {
       const c = S.p.courses.find(x => x.code === P.curve);
       if (c) {
         st.curve = {cid: c.id, by: 4};
         try {
           await S.act("g-course-set", c.id); await S.sleep(350);
-          const rows = await S.page.locator("dialog[open] #gsRows input").evaluateAll(els => els.map(e => ({name: e.name, v: e.value})));
-          const pcts = S.page.locator('dialog[open] #gsRows input[name="sp"]');
-          const n = await pcts.count();
-          for (let i = 0; i < n; i++) { const v = Number(await pcts.nth(i).inputValue()); if (v > 0) await pcts.nth(i).fill(String(Math.max(0, v - 4))); }
-          const all = S.page.locator('dialog[open] input[name="all"]'); if (await all.isChecked().catch(() => false)) await all.uncheck();
+          await S.page.selectOption("dialog[open] #gsCvK", "cut");
+          await S.page.fill('dialog[open] input[name="cvn"]', "4");
           await S.page.click("dialog[open] [data-submit]"); await S.sleep(300);
-          const sc = await S.app((A, cid) => (A.state.courses[cid].grading || {}).scale, c.id);
-          st.curve.scale = sc; st.curve.before = rows.length;
-          S.journal(WF, `${c.code} is curved: the professor moves every letter down 4 points. Studyboard has no curve setting, so I lowered that course's letter scale by hand.`);
-          S.finding(WF, "missing", 1, "No way to say a course is curved",
-            "A curved course (the professor lowers the letter cut-offs, or adds points to everyone at the end) can only be approximated: lower the course's own Letter Scale by hand in Grade Settings, or type the curve as Bonus Earned. Neither is named as a curve, the Target Grade and What Do I Need? stay in raw percent, and the GPA tiles use the hand-made scale without saying so.");
+          const cv = await S.app((A, cid) => (A.state.courses[cid].grading || {}).curve, c.id);
+          st.curve.set = cv;
+          if (!cv || cv.k !== "cut" || cv.n !== 4) S.finding(WF, "bug", 2, "Course curve didn't save", "Grade Settings → Curve → letter cutoffs 4 lower didn't save on the course: " + JSON.stringify(cv));
+          else S.journal(WF, `${c.code} is curved: the professor moves every letter down 4 points. I set that as the course's curve in Grade Settings.`);
         } catch (e) { S.fail(WF, "curve", e); }
         await S.clear("curve");
       }

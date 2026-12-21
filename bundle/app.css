@@ -5067,6 +5067,10 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 .gr-mz-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .gr-mk-chips{margin-top:-4px}
 .gr-pen summary{cursor:pointer;font-weight:600;font-size:.9rem;color:var(--muted)}
+.gr-curve-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.gr-curve-row select{min-width:0;flex:1 1 200px}.gr-curve-row input{width:7em}
+.gr-curve-mk .mini#gmCvHint{display:block;margin-top:4px}
+.gr-curve-pill{font-weight:600}
+.gr-curve-est{margin:6px 0 0}
 .gr-pen[open] summary{margin-bottom:6px}
 /* What If: group rows, Solve, pretend marks on work you have back */
 .gr-wi-grp label .gr-row-t{font-weight:700}

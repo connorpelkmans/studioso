@@ -793,4 +793,4 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) setT
 ui._day = todayISO();
 
 // Test handle for the workflow-simulation fixes (only when a test page sets window.__SB_TEST)
-if (window.__SB_TEST) window.__sbWfx = {fire, markReviewDay, fcDayMap, classicDue, parseCards, ruleCopies, newTask, TASK_RX, DOCLINK};
+if (window.__SB_TEST) window.__sbWfx = {fire, markReviewDay, fcDayMap, classicDue, parseCards, ruleCopies, newTask, TASK_RX, DOCLINK, TB};

@@ -979,6 +979,11 @@ const TB = (() => {
   // meeting and repeat days are stored as getDay() numbers (0 = Sunday); people reading the CSV want "Mon/Wed"
   const dayNames = days => (days || []).map(d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d] || d).join("/");
   const pctOf = t => t && t.mark && Number(t.mark.outOf) > 0 && t.mark.got !== "" && t.mark.got != null && !isNaN(Number(t.mark.got)) ? Math.round(Number(t.mark.got) / Number(t.mark.outOf) * 1000) / 10 : "";
+  // a mark's curved score (as the Grades page counts it, 90-grades.js GCURVE): "" when it has no curve
+  const curvedOf = t => { const m = t && t.mark, cv = m && m.curve; if (!cv || pctOf(t) === "" || m.pf || m.ex || !(Number(cv.v) >= 0)) return "";
+    const g = Number(m.got), out = Number(m.outOf), v = Number(cv.v), x = cv.k === "to" ? v : cv.k === "add" ? g + v : cv.k === "top" && v > 0 && v >= g ? g / v * out : g;
+    return Math.round(Math.min(out * 1.5, Math.max(g, x)) * 1e4) / 1e4; };
+  const curveWords = cv => !cv ? "" : cv.k === "add" ? `${cv.n} points added to the final grade` : cv.k === "cut" ? `letter cutoffs ${cv.n} points lower` : cv.k === "mean" ? `class average curved to ${cv.to}% (estimate, not counted)` : "";
   const cname = (courses, id) => { const c = courses[id]; return c ? (c.code ? c.code + " " : "") + (c.name || "") : ""; };
   function toCsvFiles(data, want){
     const courses = {}; (data.courses || []).forEach(c => { courses[c.id] = c; });
@@ -992,13 +997,17 @@ const TB = (() => {
       const gt = (data.tasks || []).filter(t => t.mark && pctOf(t) !== "");
       // the Grades page's view of the live data: a weight given by a category or shared out, and the current grade it shows
       let V = null; try { V = window.SBGRADES && SBGRADES.exportView && want && want.live ? SBGRADES.exportView() : null; } catch (e) { V = null; }
-      f["grades.csv"] = csv(["course", "assessment", "type", "weight_percent", "score", "out_of", "percent", "date"], gt.map(t => [cname(courses, t.courseId), t.title, t.type, nz(t.weight) !== "" ? t.weight : V && V.w[t.id] != null ? V.w[t.id] : "", t.mark.got, t.mark.outOf, pctOf(t), t.due]));
+      // score and percent are the mark as entered; a curved mark also has its curved score and percent (the one the grade counts)
+      f["grades.csv"] = csv(["course", "assessment", "type", "weight_percent", "score", "out_of", "percent", "curved_score", "curved_percent", "date"], gt.map(t => { const cg = curvedOf(t);
+        return [cname(courses, t.courseId), t.title, t.type, nz(t.weight) !== "" ? t.weight : V && V.w[t.id] != null ? V.w[t.id] : "", t.mark.got, t.mark.outOf, pctOf(t), cg, cg === "" ? "" : Math.round(cg / Number(t.mark.outOf) * 1000) / 10, t.due]; }));
       const by = {}; gt.forEach(t => { (by[t.courseId || ""] = by[t.courseId || ""] || []).push(t); });
-      f["grades-summary.csv"] = csv(["course", "graded_items", "graded_weight_percent", "current_percent", "goal_percent"], Object.keys(by).map(cid => {
+      // current_percent is the grade the Grades page shows (with any curve); raw_current_percent leaves the curves out
+      f["grades-summary.csv"] = csv(["course", "graded_items", "graded_weight_percent", "current_percent", "raw_current_percent", "curve", "goal_percent"], Object.keys(by).map(cid => {
         const l = by[cid], wt = l.filter(t => Number(t.weight) > 0 && t.xc !== true), tw = wt.reduce((s, t) => s + Number(t.weight), 0);
         const cur = wt.length ? wt.reduce((s, t) => s + pctOf(t) * Number(t.weight), 0) / tw : l.reduce((s, t) => s + pctOf(t), 0) / l.length;
         const g = courses[cid] && courses[cid].grading;
-        return [cname(courses, cid), l.length, tw ? Math.round(tw * 10) / 10 : "", V && V.cur[cid] != null ? V.cur[cid] : Math.round(cur * 10) / 10, g ? nz(g.goal) : ""];
+        const live = V && V.cur[cid] != null ? V.cur[cid] : null, raw = V && V.raw && V.raw[cid] != null ? V.raw[cid] : Math.round(cur * 10) / 10;
+        return [cname(courses, cid), l.length, tw ? Math.round(tw * 10) / 10 : "", live != null ? live : Math.round(cur * 10) / 10, raw, curveWords(g && g.curve), g ? nz(g.goal) : ""];
       }));
     }
     if (w("decks")) {
@@ -23219,6 +23228,13 @@ const SY = (() => {
     return drops.length || bonus ? {drops, bonus: bonus ? {pts: bonus, got: 0, src: "syllabus"} : null} : null;
   }
   /*SYRULES-END*/
+  // A sentence saying the course is curved ("Final grades may be curved", "the exam average will be curved to a B"), kept as a hint
+  // for Grade Settings: a syllabus rarely says how much, so it's never applied on its own. -> the sentence, or ""
+  function curveHint(text){
+    const sents = String(text || "").replace(/\r/g, "").split(/[.!?;](?=\s|$)|\n(?=[ \t]*(?:[-•*·]|\d|[A-Z]))/).map(x => x.replace(/\s+/g, " ").trim()).filter(x => x && x.length < 320);
+    const hit = sents.find(sn => /\bcurv(?:e|ed|es|ing)\b/i.test(sn) && !/\blearning\s+curve|\bcurved?\s+(?:line|surface|mirror|arrow|space|path)|\bcurve\s+(?:fitting|sketching)|\b(?:demand|supply|cost|indifference|bell|titration|growth|dose|response|standard|calibration|power|light)\s+curves?/i.test(sn) && /\b(?:grades?|graded|grading|scores?|exams?|marks?|average|final|midterm|class|course)\b/i.test(sn));
+    return hit ? hit.slice(0, 240) : "";
+  }
 
   // Main entry: text -> {course, items, term}
   function parse(text, today){
@@ -23380,7 +23396,7 @@ const SY = (() => {
       if (!(w.count === 1 || (!w.count && !/s$/i.test(label)))) return;
       final.push({title: label, type: kind, due: "", start: "", time: "", source: "breakdown", note: label + " " + w.pct + "%", weight: w.pct, ph: true});
     });
-    return {course, items: final, term, lineCount: lines.length, weightsFound: final.some(x => x.weight != null), byType: weights, rules: gradeRules(text), splits: Object.values(splits)};
+    return {course, items: final, term, lineCount: lines.length, weightsFound: final.some(x => x.weight != null), byType: weights, rules: gradeRules(text), curveHint: curveHint(text), splits: Object.values(splits)};
   }
   // Every "Name  NN%" line of a grading breakdown, by its name: [{t, w}] ("Lab Report 15%", "Term Essay: 20%"). Category lines
   // ("Quizzes 20%") are left out: they're shared over several items, which gradeWeights does.
@@ -23407,7 +23423,7 @@ const SY = (() => {
       .map(i => Object.assign({}, i, {source: "cut"}));
     return {last, added};
   }
-  return {parse, findDates, termInfo, findTime, meetingDays, gradeRules, normTitle, fillCut, breakdown};
+  return {parse, findDates, termInfo, findTime, meetingDays, gradeRules, curveHint, normTitle, fillCut, breakdown};
 })();
 
 /* Syllabus import (PDF or text, parsed on this device) */
@@ -23607,6 +23623,7 @@ function importSheet(courseId, file){
   function show(text, from, pre, lead){
     const r = pre || SY.parse(text, todayISO());
     if (!r.rules && text) r.rules = SY.gradeRules(text);
+    if (!r.curveHint && text) r.curveHint = SY.curveHint(text);
     // what the syllabus says about time: credits, hours a week, hours per assignment (estimates for the course use it)
     if (!r.workload && text && typeof parseWorkload === "function") r.workload = parseWorkload(text);
     result = r;
@@ -23762,6 +23779,13 @@ function importSheet(courseId, file){
       const drops = od.filter(d => mine(d) || !rules.drops.some(x => x.cat === d.cat)).concat(rules.drops.filter(x => !od.some(d => mine(d) && d.cat === x.cat)));
       const bonus = ob && mine(ob) && Number(ob.pts) > 0 ? ob : rules.bonus ? Object.assign({}, rules.bonus, {got: ob ? Number(ob.got) || 0 : 0}) : ob || null;
       g.rules = {drops, bonus};
+    }
+    // a syllabus that says the course is curved: Grade Settings shows the sentence, and the student sets the curve
+    if (result.curveHint && (state.courses[cid] || changes.some(x => x.kind === "course" && x.id === cid))) {
+      let ch = changes.find(x => x.kind === "course" && x.id === cid);
+      if (!ch) { ch = {kind: "course", id: cid, after: clone(state.courses[cid])}; changes.push(ch); }
+      const g = ch.after.grading = Object.assign({}, ch.after.grading || {});
+      if (!g.curve) g.curveHint = result.curveHint;
     }
     // The breakdown by type ("Quizzes 20%"), kept on the course for Grade Settings to offer as category weights
     const sylCats = window.SBGRADES && SBGRADES.catsFrom ? SBGRADES.catsFrom(result.byType) : null;
@@ -52147,6 +52171,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const g = (c && c.grading) || {}, s = gset();
     const out = {goal: isNum(g.goal) && Number(g.goal) > 0 ? clampP(g.goal) : null, pass: isNum(g.pass) ? clampP(g.pass) : clampP(s.pass),
       scale: (okScale(g.scale) ? g.scale : okScale(s.scale) ? s.scale : G_SCALE).slice().sort((a, b) => b[1] - a[1]), ownScale: okScale(g.scale), pf: g.pf === true};
+    // a course curve: "cut" lowers every letter cutoff and the pass mark (not in the raw scale, which reads letter marks)
+    out.curve = GCURVE.norm(g.curve);
+    if (out.curve && out.curve.k === "cut" && !raw) Object.assign(out, {scale: GCURVE.scaleWith(out.scale, out.curve), pass: GCURVE.passWith(out.pass, out.curve)});
     if (out.pf && !raw) Object.assign(out, {goal: null, scale: [["Pass", out.pass], ["Fail", 0]]});
     return out;
   }
@@ -52162,7 +52189,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     Object.values(SCALES).forEach(S => S.scale.forEach(x => add(x[1])));
     const s = (state.settings && state.settings.grades) || {};
     if (okScale(s.scale)) s.scale.forEach(x => add(x[1])); add(s.pass);
-    Object.values(state.courses || {}).forEach(c => { const g = (c && c.grading) || {}; if (okScale(g.scale)) g.scale.forEach(x => add(x[1])); add(g.pass); add(g.goal); });
+    Object.values(state.courses || {}).forEach(c => { const g = (c && c.grading) || {}; if (okScale(g.scale)) g.scale.forEach(x => add(x[1])); add(g.pass); add(g.goal);
+      // a curve's lowered cutoffs are cutoffs too
+      if (c && g.curve && g.curve.k === "cut") { const go = gradingOf(c); go.scale.forEach(x => add(x[1])); add(go.pass); } });
     CUTS = {st: state, at: state.updated, v: [...v]};
     return CUTS.v;
   }
@@ -52185,6 +52214,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     s = String(s == null ? "" : s).trim().replace(/,/g, ".").replace(/−/g, "-");
     if (!s) return null;
     if (/^(ex|exc|excused|exempt|does ?n[o']?t count|not counted|0\s*\/\s*0)$/i.test(s)) return {ex: true};
+    // a curve said after the mark ("62/100 curved to 71"): kept with it, the mark itself stays as entered
+    const cs = GCURVE.split(s);
+    if (cs) { const m = parseMark(cs.rest, scale), cv = GCURVE.normMark(cs.curve); if (!m || m.ex || m.pf || !cv) return undefined; return Object.assign({}, m, {curve: cv}); }
     const b = markBase(s, scale); if (b !== undefined) return b;
     const pm = s.match(/^(.*?\S)\s*(?:-|minus)\s*(\d+(?:\.\d+)?)\s*(%|pts?|points?)?\s*(?:late(?:\s+penalty)?)?$/i);
     if (!pm) return undefined;
@@ -52206,13 +52238,20 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     if (/^(fail(ed)?|incomplete|no credit|nc)$/i.test(s)) return {got: 0, outOf: 100, pf: "fail"};
     return undefined;
   }
-  const markPct = t => t && t.mark && Number(t.mark.outOf) > 0 && isNum(t.mark.got) ? Number(t.mark.got) / Number(t.mark.outOf) * 100 : null;
+  // a mark as a percent: after its curve when it has one (the grade counts the curved mark). rawPct: as it was entered.
+  const rawPct = t => t && t.mark && Number(t.mark.outOf) > 0 && isNum(t.mark.got) ? Number(t.mark.got) / Number(t.mark.outOf) * 100 : null;
+  const markPct = t => { const p = rawPct(t); if (p == null) return null; const cg = GCURVE.got(t.mark); return cg == null ? p : cg / Number(t.mark.outOf) * 100; };
   const overHundred = v => !!v && Number(v.outOf) > 0 && Number(v.got) > Number(v.outOf) + 1e-9;
   // a mark as typed (44.98/50, not 45/50), a letter with what it counts as, and the mark before a late penalty
   const penTxt = p => p ? (p.pct ? r2(p.v) + "%" : String(r2(p.v))) : "";
-  const fmtMark = m => !m ? "" : m.ex ? "Excused" : m.pf ? (m.pf === "pass" ? "Pass" : "Fail") : m.letter ? `${m.letter} (${r1(m.got)}%)`
+  const curveTxt = m => { const g = GCURVE.got(m); if (g == null) return ""; return Number(m.outOf) === 100 ? `curved to ${r2(g)}%` : `curved to ${r2(g)}/${r2(m.outOf)}`; };
+  const fmtMark = m => !m ? "" : m.curve && GCURVE.got(m) != null ? fmtMark0(Object.assign({}, m, {curve: null})) + ` (${curveTxt(m)})` : fmtMark0(m);
+  const fmtMark0 = m => !m ? "" : m.ex ? "Excused" : m.pf ? (m.pf === "pass" ? "Pass" : "Fail") : m.letter ? `${m.letter} (${r1(m.got)}%)`
     : (Number(m.outOf) === 100 ? r2(m.got) + "%" : `${r2(m.got)}/${r2(m.outOf)}`) + (isNum(m.before) ? ` (${Number(m.outOf) === 100 ? r2(m.before) + "%" : r2(m.before) + "/" + r2(m.outOf)} before late penalty)` : "");
-  const markInput = m => !m ? "" : m.ex ? "Excused" : m.pf ? (m.pf === "pass" ? "Pass" : "Fail") : m.letter ? m.letter
+  // the curve said back the way it can be typed, so a mark round-trips through the box
+  const curveIn = cv => !cv ? "" : cv.k === "to" ? `, curved to ${r2(cv.v)}` : cv.k === "add" ? `, curve +${r2(cv.v)}` : `, top score ${r2(cv.v)}`;
+  const markInput = m => m && m.curve && GCURVE.normMark(m.curve) && !m.ex && !m.pf ? markInput0(Object.assign({}, m, {curve: null})) + curveIn(GCURVE.normMark(m.curve)) : markInput0(m);
+  const markInput0 = m => !m ? "" : m.ex ? "Excused" : m.pf ? (m.pf === "pass" ? "Pass" : "Fail") : m.letter ? m.letter
     : isNum(m.before) && m.pen ? `${Number(m.outOf) === 100 ? m.before + "%" : m.before + "/" + m.outOf} - ${penTxt(m.pen)} late`
     : Number(m.outOf) === 100 ? String(r1(m.got)) + "%" : `${m.got}/${m.outOf}`;
   const lmsSt = t => { const L = lmsOf(t); return (L && L.st) || null; };
@@ -52315,6 +52354,73 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     return {norm, active, finalWith, current, need, points, typical, avg, CATS};
   })();
   /*GRULES-END*/
+
+  /*GCURVE-START*/
+  // Curves. Uses no app state, so tests can load it alone. Raw marks stay as they were entered: a curve is a layer on top of them.
+  //  - a mark's curve (on t.mark.curve): {k: "to", v} the curved score the instructor posted, in the mark's own units ("62/100,
+  //    curved to 71"); {k: "add", v} points added to everyone; {k: "top", v} the top score in the class, which becomes full marks
+  //  - a course's curve (on c.grading.curve): {k: "add", n} points added to the final grade; {k: "cut", n} every letter cutoff and
+  //    the pass mark n points lower; {k: "mean", to, avg} curved so the class average lands on `to` (avg: the class average so far,
+  //    typed in when the school site doesn't share one). A "mean" curve is only an estimate: it's shown in the projection, and
+  //    counts in the grade only once the student turns it into points ("add").
+  const GCURVE = (() => {
+    const num = v => v != null && v !== "" && isFinite(Number(v));
+    const rd = v => Math.round(v * 1e4) / 1e4;
+    function normMark(cv){
+      if (!cv || typeof cv !== "object" || !num(cv.v)) return null;
+      const k = cv.k, v = Number(cv.v);
+      if (k === "to" && v >= 0) return {k, v: rd(v)};
+      if (k === "add" && v > 0 && v <= 100) return {k, v: rd(v)};
+      if (k === "top" && v > 0) return {k, v: rd(v)};
+      return null;
+    }
+    // the mark's score after its curve (in its own units), or null when it has none that applies
+    function got(m){
+      const cv = m && normMark(m.curve); if (!cv || !(Number(m.outOf) > 0) || !num(m.got) || m.pf || m.ex) return null;
+      const g = Number(m.got), out = Number(m.outOf);
+      const v = cv.k === "to" ? cv.v : cv.k === "add" ? g + cv.v : cv.v >= g ? g / cv.v * out : g;
+      // a curve never lowers a mark, and stops at 150% (as a typed mark does)
+      return rd(Math.min(out * 1.5, Math.max(g, v)));
+    }
+    // "62/100 curved to 71", "62/100, curve +8", "62/100 +8 curve", "31/50 top score 44" -> {rest: "62/100", curve} or null
+    function split(s){
+      s = String(s == null ? "" : s).trim();
+      let m = s.match(/^(.*?\S)\s*[,;]?\s*(?:curved?\s*(?:to|=|:)|curved?\s*(?:->|→)|->|→)\s*(\d+(?:\.\d+)?)\s*%?$/i);
+      if (m) return {rest: m[1], curve: {k: "to", v: Number(m[2])}};
+      m = s.match(/^(.*?\S)\s*[,;]?\s*(?:curved?\s*(?:by\s*)?\+?\s*(\d+(?:\.\d+)?)|\+\s*(\d+(?:\.\d+)?)\s*(?:pts?|points?)?\s*curve(?:d)?)\s*(?:pts?|points?)?$/i);
+      if (m) return {rest: m[1], curve: {k: "add", v: Number(m[2] || m[3])}};
+      m = s.match(/^(.*?\S)\s*[,;]?\s*(?:curved?\s*(?:to\s*)?(?:the\s*)?)?(?:top|high(?:est)?|max(?:imum)?)\s*(?:score|mark)?\s*(?:in\s*(?:the\s*)?class)?\s*(?:of|=|:|was)?\s*(\d+(?:\.\d+)?)$/i);
+      if (m && /\d/.test(m[1])) return {rest: m[1], curve: {k: "top", v: Number(m[2])}};
+      return null;
+    }
+    function norm(cv){
+      if (!cv || typeof cv !== "object") return null;
+      const src = cv.src === "syllabus" ? "syllabus" : "user";
+      if ((cv.k === "add" || cv.k === "cut") && num(cv.n) && Number(cv.n) > 0 && Number(cv.n) <= 50) return {k: cv.k, n: rd(Number(cv.n)), src};
+      if (cv.k === "mean" && num(cv.to) && Number(cv.to) > 0 && Number(cv.to) <= 100) return {k: "mean", to: rd(Number(cv.to)), avg: num(cv.avg) && Number(cv.avg) > 0 && Number(cv.avg) <= 100 ? rd(Number(cv.avg)) : null, src};
+      return null;
+    }
+    // a letter scale with a "cut" curve: every cutoff above 0 lowered by n (never below 0)
+    const scaleWith = (scale, cv) => cv && cv.k === "cut" ? scale.map(x => [x[0], Number(x[1]) > 0 ? Math.max(0, rd(Number(x[1]) - cv.n)) : Number(x[1])]) : scale;
+    const passWith = (pass, cv) => cv && cv.k === "cut" && pass > 0 ? Math.max(0, rd(pass - cv.n)) : pass;
+    // points the curve adds to the final grade for sure
+    const sure = cv => cv && cv.k === "add" ? cv.n : 0;
+    // The class average so far: from the school site's class means on marked work (weighted like the grade), else the one typed in
+    // means: [{w, mean (percent)}]. -> {avg, from: "school"|"typed"} or null
+    function classAvg(cv, means){
+      const ok = (means || []).filter(x => num(x.w) && x.w > 0 && num(x.mean));
+      if (ok.length) { const W = ok.reduce((a, x) => a + x.w, 0); return {avg: rd(ok.reduce((a, x) => a + x.w * x.mean, 0) / W), from: "school", n: ok.length}; }
+      return cv && cv.avg != null ? {avg: cv.avg, from: "typed", n: 0} : null;
+    }
+    // A "mean" curve's estimated points: what lifts the class average to its target (none when the class is already there)
+    function estimate(cv, means){
+      if (!cv || cv.k !== "mean") return null;
+      const a = classAvg(cv, means); if (!a) return null;
+      return Object.assign({pts: rd(Math.max(0, cv.to - a.avg))}, a);
+    }
+    return {normMark, got, split, norm, scaleWith, passWith, sure, classAvg, estimate};
+  })();
+  /*GCURVE-END*/
 
   /* Grade math */
   const rulesOf = c => GRULES.norm(c && c.grading && c.grading.rules);
@@ -52526,11 +52632,29 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       finish: fill => GRULES.finalWith(items, RU, D, fill)};
     // an unweighted average says where you are, not what's left: there's no total to finish
     if (gr.unw) Object.assign(gr, {done: false, need: () => null, projected: null, remaining: 0, minFinal: 0, maxFinal: 100});
+    curveOn(gr);
     // every listed item marked isn't a final grade: more can still be added until classes are over
     gr.final = gr.done && classesOver(c);
     gr.must = mustOf(gr);
     gr.risk = riskOf(gr);
     return gr;
+  }
+  // A course curve on the grade: points added to the final grade move every number the same way (the current grade, the range,
+  // the projection), and "what you need" for a target is what you need for the target less those points. A "mean" curve is an
+  // estimate from the class average: it's kept apart (gr.curveEst) and only shown with the projection.
+  function curveOn(gr){
+    const cv = gr.g.curve, A = GCURVE.sure(cv);
+    gr.curve = cv; gr.curveAdd = A; gr.rawCurrent = gr.current;
+    if (A > 0) {
+      const sh = v => v == null ? v : v + A, need0 = gr.need, fin0 = gr.finish;
+      Object.assign(gr, {current: sh(gr.current), projected: sh(gr.projected), withZeros: sh(gr.withZeros), need: t => need0(t - A), finish: f => fin0(f) + A});
+      if (!gr.unw) Object.assign(gr, {minFinal: gr.minFinal + A, maxFinal: gr.maxFinal + A});
+    }
+    gr.curveEst = null;
+    if (cv && cv.k === "mean") {
+      const means = gr.marked.map(t => { const v = vsClass(t); return v ? {w: wOf(t), mean: v.cls} : null; }).filter(Boolean);
+      gr.curveEst = GCURVE.estimate(cv, means);
+    }
   }
   /* How much of its course a task counts for: its share of a category weight (Grade Settings, "Quizzes 20%") when its course
      has one for its type, otherwise its own weight. 0 when it has neither. Used outside the grade itself (the mark sheet, Today's
@@ -52611,7 +52735,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
 
   /* Mark entry: quick sheet */
   // The mark box without its late penalty, and the penalty on its own (for the sheet's two boxes)
-  const baseInput = m => m && isNum(m.before) && m.pen ? markInput(Object.assign({}, m, {got: m.before, before: null, pen: null})) : markInput(m);
+  const baseInput = m => m && isNum(m.before) && m.pen ? markInput0(Object.assign({}, m, {got: m.before, before: null, pen: null, curve: null})) : markInput0(m && Object.assign({}, m, {curve: null}));
   // "10%", "10% late", "2", "2 points": a late penalty as typed, or "" when there's none (undefined when it can't be read)
   const penIn = s => { s = String(s || "").trim().replace(/,/g, "."); if (!s) return ""; const m = s.match(/^-?\s*(\d+(?:\.\d+)?)\s*(%|pts?|points?)?\s*(?:late)?$/i); return m && Number(m[1]) > 0 ? m[1] + (m[2] === "%" ? "%" : "") : m ? "" : undefined; };
   // The penalty per day (%) a percent late penalty works out to: the days late from the due time to when it was handed in (at least 1)
@@ -52635,7 +52759,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   function markSheet(id, back){
     const t = state.tasks[id]; if (!t) return;
     const c = courseOf(t.courseId), g = gradingOf(c), sc = gradingOf(c, true).scale;
-    const pen0 = t.mark && t.mark.pen ? penTxt(t.mark.pen) : "";
+    const pen0 = t.mark && t.mark.pen ? penTxt(t.mark.pen) : "", cv0 = t.mark ? GCURVE.normMark(t.mark.curve) : null;
     // Work with no weight, in a course that doesn't give it one by its type: what it's worth is asked right here (optional)
     const askW = !!c && !hasWeight(t) && !shareCat(t) && !isXc(t) && !t.prepFor && !bonusItem(t);
     openSheet(`<form class="sheet">${head(t.mark ? "Edit Your Mark" : "Add Your Mark")}
@@ -52645,11 +52769,16 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
         ${askW ? `<label class="f gr-w-ask"><span class="lh">What's It Worth? <span class="hint">optional: its share of your course grade, from your course outline</span></span><span class="gr-w-row"><input type="text" id="gmW" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="e.g. 5" aria-describedby="gmWHint"><span aria-hidden="true">%</span></span><span class="mini" id="gmWHint">Skip it if you don't know yet.</span></label>` : ""}
         <div class="chips gr-mk-chips" role="group" aria-label="Other kinds of mark"><button type="button" class="chip" data-gm="Pass">Pass</button><button type="button" class="chip" data-gm="Fail">Fail</button><button type="button" class="chip" data-gm="Excused" title="It won't count toward your grade">Excused / Doesn't Count</button></div>
         <details class="gr-pen"${pen0 ? " open" : ""}><summary>Late Penalty</summary><label class="f"><span class="lh">Taken Off for Being Late <span class="hint">a percent of the mark like 10%, or points like 2</span></span><input type="text" id="gmPen" autocomplete="off" maxlength="12" value="${esc(pen0)}" placeholder="e.g. 10%"></label></details>
+        <details class="gr-pen gr-curve-mk"${cv0 ? " open" : ""}><summary>Curve</summary>
+          <p class="mini" style="margin:0 0 6px">If your instructor curved this, add it here. Your mark stays as you got it; your grade counts the curved one.</p>
+          <span class="gr-curve-row"><label><span class="sr">How it was curved</span><select id="gmCvK"><option value="">Not curved</option><option value="to"${cv0 && cv0.k === "to" ? " selected" : ""}>Curved score posted</option><option value="add"${cv0 && cv0.k === "add" ? " selected" : ""}>Points added to everyone</option><option value="top"${cv0 && cv0.k === "top" ? " selected" : ""}>Top score becomes full marks</option></select></label>
+          <label><span class="sr">Curve amount</span><input type="text" id="gmCvV" inputmode="decimal" autocomplete="off" maxlength="8" value="${cv0 ? esc(r2(cv0.v)) : ""}" placeholder="e.g. 71"></label></span>
+          <span class="mini" id="gmCvHint"></span></details>
         <p class="gr-preview" id="gmOut" aria-live="polite"></p>
       </div>
       <div class="sheet-foot">${t.mark ? `<button type="button" class="btn danger" id="gmDel">Remove Mark</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Mark</button></div></form>`, () => {
       const v = read();
-      if (v === undefined) { toast(penIn($("#gmPen").value) === undefined ? "Enter the late penalty like 10% or 2" : "Enter the mark like 43/50, 86% or B+"); $(penIn($("#gmPen").value) === undefined ? "#gmPen" : "#gmIn").focus(); return false; }
+      if (v === undefined) { const cvBad = readCv() === undefined; toast(penIn($("#gmPen").value) === undefined ? "Enter the late penalty like 10% or 2" : cvBad ? "Enter the curve as a number, like 71 or 8" : "Enter the mark like 43/50, 86% or B+"); $(penIn($("#gmPen").value) === undefined ? "#gmPen" : cvBad ? "#gmCvV" : "#gmIn").focus(); return false; }
       if (readW() === undefined) { toast("Enter what it's worth as a percent, like 5, or leave it blank"); $("#gmW").focus(); return false; }
       // over 100% is allowed (bonus marks), but asked about once, so a typo like 70/50 isn't saved without a second look
       if (overHundred(v) && okOver !== $("#gmIn").value.trim()) { okOver = $("#gmIn").value.trim(); out(); toast("That's over 100%. Tap Save again if it includes bonus marks."); return false; }
@@ -52658,7 +52787,16 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     let okOver = "";
     // the weight typed in What's It Worth?: a number from 0 to 100 (0 or blank: none), undefined when it can't be read
     const readW = () => { const el = $("#gmW"); if (!el) return 0; const x = el.value.trim().replace(/,/g, ".").replace(/%$/, "").trim(); if (!x) return 0; const n = Number(x); return isFinite(n) && n >= 0 && n <= 100 ? n : undefined; };
-    const read = () => { const p = penIn($("#gmPen").value), s = $("#gmIn").value.trim(); if (p === undefined) return undefined; const v = parseMark(p && s ? `${s} - ${p}` : s, sc); return v && v.ex ? {ex: true} : v; };
+    // the Curve fields: undefined when the amount can't be read, null when there's no curve
+    const readCv = () => { const k = $("#gmCvK").value, x = $("#gmCvV").value.trim().replace(/,/g, ".").replace(/%$/, ""); if (!k) return null; if (!x) return null; const cv = GCURVE.normMark({k, v: Number(x)}); return cv || undefined; };
+    const read = () => {
+      const p = penIn($("#gmPen").value), s = $("#gmIn").value.trim(); if (p === undefined) return undefined;
+      const cs = GCURVE.split(s), base = cs ? cs.rest : s;
+      let v = parseMark(p && base ? `${base} - ${p}` : base, sc); if (v && v.ex) return {ex: true};
+      const cv = readCv(); if (cv === undefined) return undefined;
+      if (v && !v.pf && (cv || (cs && GCURVE.normMark(cs.curve)))) v = Object.assign({}, v, {curve: cv || GCURVE.normMark(cs.curve)});
+      return v;
+    };
     const save = (v, w) => {
       const cur = state.tasks[id]; if (!cur) return;
       if (!v && !cur.mark && !(w > 0)) { dlg.close(); if (back) setTimeout(back, 40); return; }
@@ -52677,6 +52815,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       else if (back) setTimeout(back, 40);
     };
     const out = () => { const v = read(); $("#gmOut").innerHTML = penIn($("#gmPen").value) === undefined ? `<span class="late">Type the late penalty like 10% or 2.</span>` : markPreview(v, t, g, okOver && okOver === $("#gmIn").value.trim(), readW()); };
+    const cvHint = () => { const k = $("#gmCvK").value, h = $("#gmCvHint"); $("#gmCvV").placeholder = k === "add" ? "e.g. 8" : k === "top" ? "e.g. 88" : "e.g. 71"; h.textContent = k === "to" ? "The curved score, out of the same total as your mark." : k === "add" ? "Points added to everyone's score, in the same units as your mark." : k === "top" ? "The highest score in the class: it counts as full marks, and everyone's is scaled up by the same amount." : ""; };
+    $("#gmCvK").addEventListener("change", () => { cvHint(); out(); }); $("#gmCvV").addEventListener("input", out); cvHint();
     $("#gmIn").addEventListener("input", out); $("#gmPen").addEventListener("input", out); if ($("#gmW")) $("#gmW").addEventListener("input", out); out();
     dlg.querySelectorAll("[data-gm]").forEach(b => b.addEventListener("click", () => { $("#gmIn").value = b.dataset.gm; out(); $("#gmIn").focus(); }));
     const del = $("#gmDel"); if (del) del.addEventListener("click", () => save(null));
@@ -52772,7 +52912,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     if (v === null) return "";
     if (v === undefined) return `<span class="late">Type it like 43/50, 86% or B+.</span>`;
     if (v.ex) return `<b>Excused.</b> It won't count toward your grade: the rest of the course makes up its share, the way your school works it out.`;
-    const p = v.got / v.outOf * 100, L = letterOf(p, g.scale);
+    const cg = GCURVE.got(v), p = (cg != null ? cg : v.got) / v.outOf * 100, L = letterOf(p, g.scale);
+    if (cg != null) { const raw = v.got / v.outOf * 100, w0 = wTyped > 0 ? wTyped : wOf(t); return `<b>${fmtP(p)}</b>${L ? ` (${esc(L)})` : ""} after the curve, from ${fmtP(raw)} as marked${isNum(v.before) ? " (after the late penalty)" : ""}${w0 != null ? `. It adds ${r1(w0 * p / 100)} of the ${r1(w0)} points this is worth` : ""}.`; }
     const what = v.letter ? `<b>${esc(v.letter)}</b> (counted as ${fmtP(p)}, the middle of ${esc(v.letter)})` : v.pf ? `<b>${v.pf === "pass" ? "Pass" : "Fail"}</b> (counted as ${fmtP(p)})` : `<b>${fmtP(p)}</b>${L ? ` (${esc(L)})` : ""}`;
     const late = isNum(v.before) ? ` That's after the late penalty: ${esc(Number(v.outOf) === 100 ? r2(v.before) + "%" : r2(v.before) + "/" + r2(v.outOf))} before it.` : "";
     // over 100% doesn't "add 28 of the 20 points": it's said, and Save asks once
@@ -53071,7 +53212,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   // everything else at your average so far. Uses the same math as the grade, rules included.
   function wiSolve(gr, row, vals){
     const tg = wiTarget(gr), fill = gr.base != null ? gr.base : tg.v, ids = new Set(row.ids);
-    const fin = x => GRULES.finalWith(gr.items.map(it => ids.has(it.id) ? Object.assign({}, it, {pct: x, z: false}) : isNum(vals[it.id]) && !it.z ? Object.assign({}, it, {pct: Number(vals[it.id])}) : it), gr.R, gr.D, fill);
+    const fin = x => GRULES.finalWith(gr.items.map(it => ids.has(it.id) ? Object.assign({}, it, {pct: x, z: false}) : isNum(vals[it.id]) && !it.z ? Object.assign({}, it, {pct: Number(vals[it.id])}) : it), gr.R, gr.D, fill) + (gr.curveAdd || 0);
     const others = gr.open.some(t => !ids.has(t.id) && !isNum(vals[t.id])) || gr.unlisted > 0.5;
     // the other What If marks it uses, named the way the rows are ("the remaining quizzes")
     const named = t => { const r = wiRows(gr).find(x => x.ids.includes(t.id)); return r && r.group ? r.title.replace(/^All Remaining (.*) \(\d+\)$/, (m, k) => "the remaining " + k.toLowerCase()) : t.title; };
@@ -53151,7 +53292,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       const open = !!(fbk && ui.grOpen && ui.grOpen[t.id]), L = fbk ? FIELDS_OF(t) : null, what = L && (L.feedback || L.rubric) ? "Feedback" : "Class Results";
       const nw = p != null && wOf(t) == null && !bonusItem(t) && !ex, bon = p != null && wOf(t) == null && bonusItem(t);
       return `<li class="${fbk ? "gr-has-drop" : ""}${nw ? " gr-nw" : ""}"><button class="gr-row-main" data-act="${fbk ? "lms-fb" : "edit-task"}" data-id="${esc(t.id)}"${fbk ? ` aria-expanded="${open}"` : ""}><span class="gr-row-t">${t.markNew && t.mark ? `<span class="gr-newmark" title="New mark from your last sync" aria-label="New mark"></span>` : ""}${esc(t.title)}${isXc(t) ? ` <span class="pill gr-xc-pill" title="Extra credit: what you earn on it is added on top of your course grade">Extra Credit</span>` : nw ? ` <span class="pill gr-nw-pill" title="Shown, but not counted in the course grade until it has a weight">No weight yet</span>` : bon ? ` <span class="pill gr-nw-pill" title="Bonus on top of 100%: it counts toward the course's bonus, not as a weighted item">Bonus</span>` : ""}${fbk ? ` <span class="pill lms-fbpill">${what}<span class="gr-chev" aria-hidden="true">▾</span></span>` : ""}</span><span class="mini">${esc(t.type)}, ${ex ? "not counted" : bon ? "counts toward the course's bonus" : wText(t)}${t.due ? `, due ${esc(fmtShort(t.due))}` : ""}${p != null ? vsPill(t) : ""}${swingId === t.id ? ` <span class="pill gr-swing">Biggest Swing</span>` : ""}${dropped && dropped.has(t.id) ? ` <span class="pill gr-dropped">Dropped</span>` : ""}${ex ? ` <span class="pill gr-exc" title="Left out of your grade. The rest of the course makes up its share.">Excused</span>` : ""}${mz ? ` <span class="pill gr-missed" title="It can't be handed in any more, so it counts as 0 until it has a mark">Missed, counted as 0</span>` : ""}</span></button>
-        ${p != null ? `<button class="gr-mk" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Edit mark for ${esc(t.title)}"><b>${fmtP(p)}</b>${Number(t.mark.outOf) !== 100 || t.mark.letter || t.mark.pf || isNum(t.mark.before) ? `<span class="mini">${esc(fmtMark(t.mark))}</span>` : ""}</button>`
+        ${p != null ? `<button class="gr-mk" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Edit mark for ${esc(t.title)}"><b>${fmtP(p)}</b>${Number(t.mark.outOf) !== 100 || t.mark.letter || t.mark.pf || isNum(t.mark.before) || GCURVE.got(t.mark) != null ? `<span class="mini">${esc(fmtMark(t.mark))}</span>` : ""}</button>`
           : ex ? `<button class="btn small" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Change excused for ${esc(t.title)}">Excused</button>`
           : mz ? `<span class="gr-mz-acts"><button class="btn small" data-act="g-handed" data-id="${esc(t.id)}">I Still Handed It In</button><button class="btn small" data-act="g-mark" data-id="${esc(t.id)}">Mark</button></span>`
           : `<button class="btn small" data-act="g-mark" data-id="${esc(t.id)}">${t.status === "done" ? "Add Mark" : "Mark"}</button>`}${fbk ? `<div class="gr-drop" data-drop="${esc(t.id)}"${open ? "" : " hidden"}>${open && window.SBLMS_FBBODY ? SBLMS_FBBODY(t) : ""}</div>` : ""}</li>`;
@@ -53217,7 +53358,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
      do it: the lines() text, then what's needed on the rest of the course for each letter (or that it's locked in or out of reach) */
   // The Grades page's own numbers, for the CSV export (01-data.js): each course's current grade and each task's share of the
   // grade as counted there (a category's share, an even share of what's unlisted), so the files agree with the page
-  window.SBGRADES.exportView = () => { const cur = {}, w = {}; grades().forEach(gr => { if (gr.current != null) cur[gr.c.id] = Math.round(gr.current * 10) / 10; }); EFFW.forEach((v, id) => { if (v && v.w > 0) w[id] = Math.round(v.w * 100) / 100; }); return {cur, w}; };
+  window.SBGRADES.exportView = () => { const cur = {}, raw = {}, w = {}; grades().forEach(gr => { if (gr.current != null) cur[gr.c.id] = Math.round(gr.current * 10) / 10; const rc = rawCurrentOf(gr); if (rc != null) raw[gr.c.id] = Math.round(rc * 10) / 10; }); EFFW.forEach((v, id) => { if (v && v.w > 0) w[id] = Math.round(v.w * 100) / 100; }); return {cur, raw, w}; };
+  // the current grade with no curve at all (not the course's, not any mark's)
+  const rawCurrentOf = gr => { if (gr.current == null) return null; if (!gr.curveAdd && !gr.marked.some(t => GCURVE.got(t.mark) != null)) return gr.current; const raw = {}; gr.marked.forEach(t => { const p = rawPct(t); if (p != null) raw[t.id] = p; }); const c = Object.assign({}, gr.c, {grading: Object.assign({}, gr.c.grading || {}, {curve: null})}); const g2 = courseGrade(c, null, raw); return g2.current; };
   window.SBGRADES.siri = () => grades().filter(gr => gr.ts.length).map(gr => {
     let need = [];
     try {
@@ -53269,9 +53412,10 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     // Projected Final is shown only when it says something the current grade doesn't (they're usually the same)
     const projSame = gr.projected == null || gr.current == null || fmtP(gr.projected) === fmtP(gr.current);
     if (sw) need.push(`<b>Biggest Swing:</b> ${esc(sw.t.title)} is worth ${fmtW(sw.share)} of the course. Every 10 points on it moves your final grade by ${r1(sw.per10)}.`);
+    if (gr.curve) need.push(curveLine(gr));
     if (gr.R.drops.length || gr.R.bonus.pts > 0) need.push(`<b>Grading rules:</b> ${esc(rulesText(gr.R))}. ${gr.ruled ? "These numbers already count them." : "They start counting once there are more items than the rule drops."} <button type="button" class="link-btn" data-act="g-course-set" data-id="${esc(c.id)}">Change</button>`);
     return `<section class="gr-card${gr.risk ? " gr-" + gr.risk : ""}" aria-label="Grades">
-      <div class="gr-headrow"><h3>Where You Stand</h3>${riskPill(gr.risk)}<span class="spacer"></span>${settingsBtn}</div>
+      <div class="gr-headrow"><h3>Where You Stand</h3>${riskPill(gr.risk)}${gr.curve ? ` <span class="pill gr-curve-pill" title="${esc(gr.curve.k === "mean" ? "Curved to a class average: an estimate, not counted yet" : "This course is curved, and the numbers here count it")}">${gr.curve.k === "mean" ? "Curve Expected" : "Curved"}</span>` : ""}<span class="spacer"></span>${settingsBtn}</div>
       <div class="gr-top">
         <div class="gr-stat"><span class="gr-k">Current Grade</span>${gr.current != null ? `<span class="gr-v">${fmtP(gr.current)}${L(gr.current) ? ` <span class="gr-l">${esc(L(gr.current))}</span>` : ""}</span><span class="mini">on ${fmtW(gr.wMarked)} of the course marked so far${gr.ruled && gr.R.bonus.got > 0 && gr.base != null ? `, with your ${fmtW(gr.R.bonus.got)} bonus (${fmtP(gr.base)} + ${fmtW(gr.R.bonus.got)})` : ""}${projSame && !gr.done && gr.current != null ? `. You could finish between ${fmtP(gr.minFinal)} and ${fmtP(gr.maxFinal)}` : ""}</span>${zeroNote(gr) ? `<span class="mini gr-zero-note">${esc(zeroNote(gr))}</span>` : ""}` : `<span class="gr-v gr-none">No Marks Yet</span><span class="mini">Add a mark below</span>`}</div>
         ${projSame ? "" : `<div class="gr-stat"><span class="gr-k">Projected Final</span>${gr.projected != null ? `<span class="gr-v">${fmtP(gr.projected)}${L(gr.projected) ? ` <span class="gr-l">${esc(L(gr.projected))}</span>` : ""}</span><span class="mini">${gr.done ? "all work marked" : `if you keep this up. Possible range ${fmtP(gr.minFinal)} to ${fmtP(gr.maxFinal)}`}</span>` : `<span class="gr-v gr-none">Not Yet</span><span class="mini">Needs a first mark</span>`}</div>`}
@@ -53722,7 +53866,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       // dropdown, so each row on the list stays to its name, the share marked and one plain sentence
       const gg = goalGap(gr);
       const stand = `<div class="gp-stand"${gg ? "" : " hidden"}><h4 class="gp-d-h">Where You Stand</h4><div class="gp-stand-chips">${gg ? `<span class="gp-sc ${gg.gap >= 0 ? "gp-sc-ok" : "gp-sc-to"}">${esc(gg.text)}</span>` : ""}</div></div>`;
-      return `<div class="gp-drop" id="gpd-${esc(c.id)}"${ui.gpOpen && ui.gpOpen[c.id] ? "" : " hidden"}>${stand}${marks}${calc}</div>`;
+      const cvl = gr.curve ? `<p class="mini gr-curve-est">${curveLine(gr)}</p>` : "";
+      return `<div class="gp-drop" id="gpd-${esc(c.id)}"${ui.gpOpen && ui.gpOpen[c.id] ? "" : " hidden"}>${stand}${marks}${calc}${cvl}</div>`;
     };
     const low = tn ? `<button type="button" class="gp-need" data-act="gp-toggle" data-id="${esc(tn.gr.c.id)}"><span class="gr-k">What Do I Need?</span><span class="gp-need-t">${tn.msg}</span></button>` : "";
     const rows = all.map(gr => {
@@ -53733,7 +53878,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
           <span class="gp-who"><b class="gp-name">${esc(typeof cardName === "function" ? cardName(c.name) : c.name)}</b><span class="mini">${esc(courseLabel(c))} · ${gr.unw ? `unweighted average of ${gr.unw} ${gr.unw === 1 ? "mark" : "marks"}` : gr.ts.length ? `${fmtW(gr.wMarked)} marked` : "no graded work yet"}</span></span>
           <span class="gp-bar" role="img" aria-label="${cur != null ? `Current grade ${fmtP(gr.current)}` : "No marks yet"}. Pass mark ${fmtP(g.pass)}${g.goal != null ? `, goal ${fmtP(g.goal)}` : ""}."><i class="gp-fill" style="width:${cur != null ? cur : 0}%"></i><i class="gp-pass" style="left:${clampP(g.pass)}%"></i>${g.goal != null ? `<i class="gp-goal" style="left:${clampP(g.goal)}%"></i>` : ""}</span>
           <span class="gp-grade">${gr.current != null ? `<b>${fmtP(gr.current)}</b>${L(gr.current) ? `<span class="c2-letter">${esc(L(gr.current))}</span>` : ""}` : `<span class="mini">Pass ${fmtP(g.pass)}</span>`}</span>
-          <span class="gp-line mini">${esc(gradeLine(gr))}</span>${zeroed(gr) ? `<span class="gp-zero mini" role="note">${esc(ZERO_TXT)}</span>` : gr.risk ? riskPill(gr.risk) : ""}
+          <span class="gp-line mini">${esc(gradeLine(gr))}${gr.curve ? ` <span class="gr-curve-pill">${gr.curve.k === "mean" ? "Curve expected." : "Curved."}</span>` : ""}</span>${zeroed(gr) ? `<span class="gp-zero mini" role="note">${esc(ZERO_TXT)}</span>` : gr.risk ? riskPill(gr.risk) : ""}
         </button>
         <button class="icon-btn gp-tog" data-act="gp-toggle" data-id="${esc(c.id)}" aria-expanded="${!!(ui.gpOpen && ui.gpOpen[c.id])}" aria-controls="gpd-${esc(c.id)}" aria-label="Marks and What Do I Need for ${esc(c.name)}" title="Marks and What Do I Need?"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <button class="icon-btn" data-act="g-course-set" data-id="${esc(c.id)}" aria-label="Grade settings for ${esc(c.name)}" title="Grade Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>${detailOf(gr)}</li>`;
@@ -54144,6 +54289,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
         <label class="f"><span class="lh">Credits <span class="hint">optional, for your GPA and a weighted average. 0 leaves this course out</span></span><input type="number" name="credits" min="0" max="30" step="0.25" inputmode="decimal" value="${isNum(c.credits) ? esc(c.credits) : ""}" placeholder="e.g. 3"></label>
         ${catsFields(c)}
         ${rulesFields(c)}
+        ${curveFields(c)}
         <div class="gr-scale">
           <span class="lh">${esc(tr("gr.sc.title", "Letter Scale"))} <span class="hint">${esc(tr("gr.sc.hint", "each letter and the lowest percent that earns it"))}</span></span>
           <p class="mini gr-scale-look" style="margin:0">${esc(tr("gr.sc.lookOpt", "To look up your school's or your program's scale, use Grade Options at the top of the Grades page."))} <button type="button" class="link-btn" data-act="gp-opts">${esc(tr("gr.sc.lookBtn", "Open Grade Options"))}</button></p>
@@ -54168,8 +54314,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       if (crS && (!isNum(crS) || Number(crS) < 0 || Number(crS) > 30)) { toast("Enter credits between 0 and 30, or leave it blank"); return false; }
       const rules = readRules(fd, c); if (rules === false) return false;
       const cats = readCats(fd); if (cats === false) return false;
+      const curve = readCurve(fd, c); if (curve === false) return false;
       // what this form doesn't show (the syllabus's categories) stays; what it does show is replaced
-      const keep = {pf: !!fd.get("pf"), cats: cats.length ? cats : null, sylCats: (state.courses[id].grading || {}).sylCats || null};
+      const keep = {pf: !!fd.get("pf"), cats: cats.length ? cats : null, sylCats: (state.courses[id].grading || {}).sylCats || null, curve, curveHint: (state.courses[id].grading || {}).curveHint || null};
       const ls = fd.getAll("sl").map(x => String(x).trim().toUpperCase().replace(/\s+/g, "")), ps = fd.getAll("sp").map(x => String(x).trim());
       const scale = [], seenL = new Set();
       for (let i = 0; i < ls.length; i++) {
@@ -54201,7 +54348,52 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     });
     wireScale();
     wireRules();
+    wireCurve();
     wireCats(c);
+  }
+  /* The course's curve in Grade Settings */
+  const CURVE_OPT = {"": "Not curved", add: "Points added to the final grade", cut: "Letter cutoffs lowered", mean: "Curved to a class average"};
+  const CV_N_LBL = {cut: `Points Lower <span class="hint">every letter cutoff and the pass mark move down this much</span>`, add: `Points Added <span class="hint">to your final grade, in percent</span>`};
+  function curveFields(c){
+    const cv = GCURVE.norm((c.grading || {}).curve), hint = (c.grading || {}).curveHint, k = cv ? cv.k : "";
+    const est = k === "mean" ? (() => { try { return courseGrade(c).curveEst; } catch (e) { return null; } })() : null;
+    return `<fieldset class="gr-rules gr-curve"><legend>Curve <span class="hint">optional, if your instructor curves this course</span></legend>
+      ${hint ? `<p class="mini gr-curve-hint" style="margin:0">Your syllabus mentions a curve: “${esc(hint)}”. Set it here once you know how it works.</p>` : `<p class="mini" style="margin:0">Your marks stay as they are. The curve is added on top, and the Grades page says where it's counted. A curve on one exam goes on that exam's mark instead.</p>`}
+      <label class="f"><span class="lh">How It's Curved</span><select name="cvk" id="gsCvK">${Object.entries(CURVE_OPT).map(([v, l]) => `<option value="${v}"${v === k ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+      <div class="gr-cv-f" data-cv="add cut"${k === "add" || k === "cut" ? "" : " hidden"}><label class="f"><span class="lh" id="gsCvNL">${CV_N_LBL[k === "cut" ? "cut" : "add"]}</span><input type="number" name="cvn" min="0" max="50" step="0.5" inputmode="decimal" value="${cv && cv.n ? esc(r1(cv.n)) : ""}" placeholder="e.g. 4"></label></div>
+      <div class="gr-cv-f gr-bonus" data-cv="mean"${k === "mean" ? "" : " hidden"}><label class="f"><span class="lh">Class Average Becomes <span class="hint">the percent the class average is curved to</span></span><input type="number" name="cvto" min="1" max="100" step="0.5" inputmode="decimal" value="${cv && cv.to ? esc(r1(cv.to)) : ""}" placeholder="e.g. 80"></label>
+        <label class="f"><span class="lh">Class Average So Far <span class="hint">${est && est.from === "school" ? `from your school site: ${esc(fmtP(est.avg))}` : "optional, if your school site doesn't show it"}</span></span><input type="number" name="cvavg" min="1" max="100" step="0.5" inputmode="decimal" value="${cv && cv.avg != null ? esc(r1(cv.avg)) : ""}" placeholder="e.g. 71"></label>
+        <p class="mini" style="margin:0;grid-column:1/-1">This one's an estimate, so it's shown with your projected grade but not counted in your grade until you choose Count It.</p></div></fieldset>`;
+  }
+  function wireCurve(){
+    const k = $("#gsCvK"); if (!k) return;
+    k.addEventListener("change", () => { $$(".gr-cv-f", dlg).forEach(el => { el.hidden = !el.dataset.cv.split(" ").includes(k.value); }); const l = $("#gsCvNL"); if (l) l.innerHTML = CV_N_LBL[k.value === "cut" ? "cut" : "add"]; });
+  }
+  // the curve from the Grade Settings form: null for none, false after saying what's wrong
+  function readCurve(fd, c){
+    const k = String(fd.get("cvk") || ""), old = GCURVE.norm((c.grading || {}).curve); if (!k) return null;
+    const src = old && old.k === k && old.src === "syllabus" ? "syllabus" : "user";
+    if (k === "add" || k === "cut") {
+      const n = Number(fd.get("cvn"));
+      if (!isNum(fd.get("cvn")) || n <= 0 || n > 50) { toast(k === "cut" ? "Enter how many points lower the cutoffs are, from 0.5 to 50" : "Enter the points the curve adds, from 0.5 to 50"); return false; }
+      return {k, n: r2(n), src};
+    }
+    const to = Number(fd.get("cvto")), avS = String(fd.get("cvavg") || "").trim(), av = Number(avS);
+    if (!isNum(fd.get("cvto")) || to <= 0 || to > 100) { toast("Enter the class average the course is curved to, as a percent"); return false; }
+    if (avS && (!isNum(avS) || av <= 0 || av > 100)) { toast("Enter the class average so far as a percent, or leave it blank"); return false; }
+    return {k: "mean", to: r2(to), avg: avS ? r2(av) : null, src};
+  }
+  // What the course's curve does, said on the Grades page
+  function curveLine(gr){
+    const cv = gr.curve; if (!cv) return "";
+    const cid = esc(gr.c.id), ch = `<button type="button" class="link-btn" data-act="g-course-set" data-id="${cid}">Change</button>`;
+    if (cv.k === "add") return `<b>Curve:</b> ${fmtW(cv.n)} added to your final grade. Every number here counts it${gr.rawCurrent != null ? `; without it you're at ${fmtP(gr.rawCurrent)}` : ""}. ${ch}`;
+    if (cv.k === "cut") return `<b>Curve:</b> every letter cutoff and the pass mark are ${fmtW(cv.n)} lower, so the letters here are the curved ones. ${ch}`;
+    const e = gr.curveEst, base = finalOf(gr);
+    if (!e) return `<b>Curve:</b> curved so the class average becomes ${fmtP(cv.to)}. Add the class average so far in Grade Settings to see what it's worth. ${ch}`;
+    if (e.pts <= 0.05) return `<b>Curve:</b> the class average so far (${fmtP(e.avg)}${e.from === "school" ? ", from your school site" : ""}) is already at the ${fmtP(cv.to)} it's curved to, so the curve may not add anything. ${ch}`;
+    const L = base != null ? letterOf(base + e.pts, gr.g.scale) : "";
+    return `<b>Expected curve:</b> about +${r1(e.pts)} points, from a class average of ${fmtP(e.avg)}${e.from === "school" ? " (from your school site)" : ""} curved to ${fmtP(cv.to)}.${base != null ? ` With it, you'd finish around ${fmtP(base + e.pts)}${L ? " " + esc(L) : ""}.` : ""} It's an estimate, so it isn't in your grade yet. <button type="button" class="link-btn" data-act="g-curve-count" data-id="${cid}" data-n="${esc(r1(e.pts))}">Count It</button> ${ch}`;
   }
   /* Grading rules in Grade Settings */
   const CAT_OPT = {Quiz: "Quizzes", Assignment: "Assignments", Exam: "Midterms or Tests (Never the Final)", Lab: "Labs", Project: "Projects", Reading: "Readings", Other: "Other Items"};
@@ -54631,6 +54823,9 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
     switch (act) {
       case "g-mark": { const back = el.dataset.back === "grades" ? gradesSheet : null; markSheet(id, back); return true; }
       case "g-course-set": courseGradeSheet(id); return true;
+      case "g-curve-count": { const c = courseOf(id), n = Number(el.dataset.n); if (!c || !(n > 0)) return true;
+        const o = clone(c); o.grading = Object.assign({}, o.grading || {}, {curve: {k: "add", n: r2(n), src: "user"}});
+        applyChanges([{kind: "course", id, after: o}], `Curve counted: ${fmtW(n)} added to your ${courseLabel(c)} grade`); return true; }
       case "g-xc": xcSheet(id, false); return true;
       case "g-xc-fix": xcSheet(id, true); return true;
       case "g-paste": pasteGradesSheet(id); return true;
@@ -55404,7 +55599,7 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
     opts = opts || {};
     if (!opts.fix && FC.st === state && FC.at === state.updated && FC.by.has(gr.c.id)) return FC.by.get(gr.c.id);
     if (FC.st !== state || FC.at !== state.updated) FC = {st: state, at: state.updated, by: new Map()};
-    const f = G().forecast(m.GRULES, gr.items, gr.R, gr.D, {seed: G().seedOf(gr.c.id), runs: opts.runs || 2000, scale: gr.g.scale, add: gr.xcGot || 0, fix: opts.fix});
+    const f = G().forecast(m.GRULES, gr.items, gr.R, gr.D, {seed: G().seedOf(gr.c.id), runs: opts.runs || 2000, scale: gr.g.scale, add: (gr.xcGot || 0) + (gr.curveAdd || 0), fix: opts.fix});
     if (!opts.fix) FC.by.set(gr.c.id, f);
     return f;
   }
@@ -151229,7 +151424,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) setT
 ui._day = todayISO();
 
 // Test handle for the workflow-simulation fixes (only when a test page sets window.__SB_TEST)
-if (window.__SB_TEST) window.__sbWfx = {fire, markReviewDay, fcDayMap, classicDue, parseCards, ruleCopies, newTask, TASK_RX, DOCLINK};
+if (window.__SB_TEST) window.__sbWfx = {fire, markReviewDay, fcDayMap, classicDue, parseCards, ruleCopies, newTask, TASK_RX, DOCLINK, TB};
 /* ===== module: 99-smooth.js ===== */
 /* Smooth reveals: tabs, sheets, menus and opened sections ease in (opacity and movement only, so they stay fast) */
 (function(){

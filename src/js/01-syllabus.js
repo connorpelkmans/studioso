@@ -368,6 +368,13 @@ const SY = (() => {
     return drops.length || bonus ? {drops, bonus: bonus ? {pts: bonus, got: 0, src: "syllabus"} : null} : null;
   }
   /*SYRULES-END*/
+  // A sentence saying the course is curved ("Final grades may be curved", "the exam average will be curved to a B"), kept as a hint
+  // for Grade Settings: a syllabus rarely says how much, so it's never applied on its own. -> the sentence, or ""
+  function curveHint(text){
+    const sents = String(text || "").replace(/\r/g, "").split(/[.!?;](?=\s|$)|\n(?=[ \t]*(?:[-•*·]|\d|[A-Z]))/).map(x => x.replace(/\s+/g, " ").trim()).filter(x => x && x.length < 320);
+    const hit = sents.find(sn => /\bcurv(?:e|ed|es|ing)\b/i.test(sn) && !/\blearning\s+curve|\bcurved?\s+(?:line|surface|mirror|arrow|space|path)|\bcurve\s+(?:fitting|sketching)|\b(?:demand|supply|cost|indifference|bell|titration|growth|dose|response|standard|calibration|power|light)\s+curves?/i.test(sn) && /\b(?:grades?|graded|grading|scores?|exams?|marks?|average|final|midterm|class|course)\b/i.test(sn));
+    return hit ? hit.slice(0, 240) : "";
+  }
 
   // Main entry: text -> {course, items, term}
   function parse(text, today){
@@ -529,7 +536,7 @@ const SY = (() => {
       if (!(w.count === 1 || (!w.count && !/s$/i.test(label)))) return;
       final.push({title: label, type: kind, due: "", start: "", time: "", source: "breakdown", note: label + " " + w.pct + "%", weight: w.pct, ph: true});
     });
-    return {course, items: final, term, lineCount: lines.length, weightsFound: final.some(x => x.weight != null), byType: weights, rules: gradeRules(text), splits: Object.values(splits)};
+    return {course, items: final, term, lineCount: lines.length, weightsFound: final.some(x => x.weight != null), byType: weights, rules: gradeRules(text), curveHint: curveHint(text), splits: Object.values(splits)};
   }
   // Every "Name  NN%" line of a grading breakdown, by its name: [{t, w}] ("Lab Report 15%", "Term Essay: 20%"). Category lines
   // ("Quizzes 20%") are left out: they're shared over several items, which gradeWeights does.
@@ -556,7 +563,7 @@ const SY = (() => {
       .map(i => Object.assign({}, i, {source: "cut"}));
     return {last, added};
   }
-  return {parse, findDates, termInfo, findTime, meetingDays, gradeRules, normTitle, fillCut, breakdown};
+  return {parse, findDates, termInfo, findTime, meetingDays, gradeRules, curveHint, normTitle, fillCut, breakdown};
 })();
 
 /* Syllabus import (PDF or text, parsed on this device) */
@@ -756,6 +763,7 @@ function importSheet(courseId, file){
   function show(text, from, pre, lead){
     const r = pre || SY.parse(text, todayISO());
     if (!r.rules && text) r.rules = SY.gradeRules(text);
+    if (!r.curveHint && text) r.curveHint = SY.curveHint(text);
     // what the syllabus says about time: credits, hours a week, hours per assignment (estimates for the course use it)
     if (!r.workload && text && typeof parseWorkload === "function") r.workload = parseWorkload(text);
     result = r;
@@ -911,6 +919,13 @@ function importSheet(courseId, file){
       const drops = od.filter(d => mine(d) || !rules.drops.some(x => x.cat === d.cat)).concat(rules.drops.filter(x => !od.some(d => mine(d) && d.cat === x.cat)));
       const bonus = ob && mine(ob) && Number(ob.pts) > 0 ? ob : rules.bonus ? Object.assign({}, rules.bonus, {got: ob ? Number(ob.got) || 0 : 0}) : ob || null;
       g.rules = {drops, bonus};
+    }
+    // a syllabus that says the course is curved: Grade Settings shows the sentence, and the student sets the curve
+    if (result.curveHint && (state.courses[cid] || changes.some(x => x.kind === "course" && x.id === cid))) {
+      let ch = changes.find(x => x.kind === "course" && x.id === cid);
+      if (!ch) { ch = {kind: "course", id: cid, after: clone(state.courses[cid])}; changes.push(ch); }
+      const g = ch.after.grading = Object.assign({}, ch.after.grading || {});
+      if (!g.curve) g.curveHint = result.curveHint;
     }
     // The breakdown by type ("Quizzes 20%"), kept on the course for Grade Settings to offer as category weights
     const sylCats = window.SBGRADES && SBGRADES.catsFrom ? SBGRADES.catsFrom(result.byType) : null;
