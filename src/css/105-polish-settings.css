@@ -49,3 +49,7 @@ dialog .sheet-body > .menu-list:not(.fm-list) > .cap-row{min-height:44px;padding
 /* Widgets and Desktop: the line "Here's what works on this device." kept its own bottom margin on top of the sheet's grid gap,
    so a 30px hole cut it off from the list it introduces */
 .sheet-body > p.status-msg:has(+ .sbw-set){margin-bottom:0}
+
+/* Start a New Term: the two "Also Archive" boxes sat 6px apart, but Save Final Grades and Keep Unfinished Work below them took
+   the sheet's 14px gap, so the four checkboxes were unevenly spaced. Every checkbox row after the group now sits 6px under the one before */
+.sheet-body:has(> fieldset .mi-check > input[name=decks]) > :is(fieldset,.mi-check) + .mi-check{margin-top:-8px}

@@ -100,12 +100,6 @@
     t.insertBefore(box, t.firstChild); box.appendChild(box.nextSibling);
     // a PRO (or similar) badge right after the title stays on the title's line
     while (box.nextSibling && (box.nextSibling.nodeType === 3 ? !box.nextSibling.data.trim() : box.nextSibling.nodeType === 1 && !box.nextSibling.classList.contains("sub") && /badge|pro|tag|pill/i.test(box.nextSibling.className))) box.appendChild(box.nextSibling);
-    // ...and goes with the title's last word, so a narrow phone row wraps "Sessions PRO" together instead of leaving the badge alone on a line
-    const words = box.childNodes[1], badge = words && words.nextSibling;
-    if (words && words.nodeType === 3 && badge && badge.nodeType === 1 && !badge.classList.contains("sub")) {
-      const m = /(\S+)\s*$/.exec(words.data);
-      if (m) { const nw = document.createElement("span"); nw.className = "us-nw"; nw.textContent = m[1] + " "; words.data = words.data.slice(0, m.index); box.insertBefore(nw, badge); nw.appendChild(badge); }
-    }
   }
   const KEY_CAT = {};
   Object.entries(ORDER).forEach(([c, ks]) => ks.forEach(k => { KEY_CAT[k] = c; }));

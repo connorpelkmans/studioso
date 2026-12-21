@@ -4,7 +4,7 @@ A third pass over the newest version of the app, after the round-2 fixes. It has
 
 Most fixes that aren't part of one feature live in `src/css/106-polish-*.css` (one file per area, loaded last). The rest are in the feature's own file.
 
-**Review status (Dec 21):** fixes 1–30 approved; the rest are still to be reviewed.
+**Review status (Dec 21):** all 110 fixes reviewed. 105 approved; 50, 56, 80, 89 and 93 rejected and undone (listed at the end). Approved fix 64 was changed to follow a review note, and 89 was replaced with the change asked for in review.
 
 ## Board, Plan, Schedule, Due Dates, Crunch and Weekly Review (22)
 1. **Linked row no longer boxed in.** The task sheet's Linked row picked up Last Look's list style (both used the class lk-list), so its chips sat in a stray box with a thick left edge, and several links would stack in a column. Last Look's rules now apply only to its own list, so the chips sit in the row beside "Linked".
@@ -60,13 +60,13 @@ Most fixes that aren't part of one feature live in `src/css/106-polish-*.css` (o
 47. **No dangling dot before the exam link on tablets.** When the link wrapped to its own line, the "·" separator was left hanging at the end of the line above. The dot is now dropped when the link starts a new line.
 48. **Weak-spot rows get room for the focus ring.** When you Tab onto a weak card, the focus ring ran right up against the text. The row now has 8px of padding inside the ring. Shown with the new button label from fix 1.
 49. **Deck cover focus ring follows the card's rounded corners.** The focus ring on a deck cover was a square box around a rounded card. It now has the same radius as the card.
-50. **Empty-state text is a readable width on wide screens.** On a wide window the empty-state paragraph ran almost the full width of the page in one long line. It's now capped at a comfortable reading width, centred under the heading.
+50. **Empty-state text is a readable width on wide screens.** *Rejected in review and undone.*
 51. **Prep Plan map footer: buttons right-aligned at their own width.** In Map view Re-Plan stretched across the whole footer next to a small Edit Plan. Both are now normal-sized buttons on the right, as in every other sheet.
 52. **Map topic labels no longer run into the status badges.** Topic names such as "Kinematics" ran into the round status badge beside each node. The labels now sit clear of the badges, and the map has room for them.
 53. **Concept map toolbar gets its own row on tablets.** At tablet width the title and the toolbar buttons were squeezed onto one row and the buttons overlapped. The toolbar now wraps onto its own row.
 54. **Rehearse bar fits a phone, End is back on screen.** On a phone the bar along the top of the stage was wider than the screen, so the End button was cut off. Its gaps and padding are smaller on narrow phones, so everything fits.
 55. **Prep Plan buttons are on the right from the first look.** When a saved plan opened, its footer drew Edit Plan and Re-Plan on the left. It only moved them right after you changed views. It now opens in the right layout.
-56. **Card "Front" label and "Tap to flip" are easier to read.** The small label and the "Tap to flip" hint on the index card were a faint grey (3.1–3.6:1 contrast). They're darker now (4.9:1) and still read as secondary.
+56. **Card "Front" label and "Tap to flip" are easier to read.** *Rejected in review and undone.*
 57. **Hard and Easy interval text is easier to read.** The interval under Hard (orange) and Easy (green) was below 4.5:1 contrast on light backgrounds. Both are now mixed toward the ink colour, about 5:1, keeping their hue.
 58. **Review header buttons are one height.** On these tabs the text button beside the trash button (e.g. "Share With a Group") was 2px shorter than it. The red guide lines show they now share the same top and bottom, as on Flashcards.
 59. **"4 more" is kept together.** The deck list could break between "4" and "more", leaving "more" alone on the next line. It now uses a non-breaking space.
@@ -74,7 +74,7 @@ Most fixes that aren't part of one feature live in `src/css/106-polish-*.css` (o
 61. **Mock exam results say clearly that time ran out.** "The time ran out of 10 minutes" was hard to parse. It now reads "Handed in when the 10 minutes ran out", the same form as "Handed in after 8m of 10 minutes".
 62. **Practice Quiz deck list: long names wrap neatly.** A long deck name squashed its checkbox, centred it on three lines, and pushed "14 cards" into its own column. The checkbox now stays full-size on the first line, and the count follows the name.
 63. **Quiz-saved toast is one line.** The toast repeated the whole quiz name ("Saved Introduction to … Quiz to Quizzes"). With a long name it took three lines and covered the answers. It now says "Saved your quiz to Quizzes", the same wording used when a quiz is saved elsewhere. The name is already the page title.
-64. **Session title stops at two lines on phones.** A long deck or quiz name filled four or five lines at heading size and pushed the card below the fold. On phones it now stops at two lines with an ellipsis, and screen readers still read the whole name.
+64. **Session title stops at two lines on phones.** A long deck or quiz name filled four or five lines at heading size and pushed the card below the fold. On phones it now stops at two lines with an ellipsis, and screen readers still read the whole name. *After review:* it stops at three lines instead of two, so a longer title still shows.
 65. **Learn shows the whole deck name before you start.** The deck name was cut off ("French Vocab (just for f…") next to "4 cards · about 1 min" even though there was room for a second line. On the intro screen the name now wraps. The round screens keep their one-line bar.
 66. **Quiz page shows last score as a percent, like best.** The strip showed "4/10 last score" next to "40% best", two different scales side by side. The last score is now a percent too, as on the quiz's card in the list ("Best 40% · last 40%").
 
@@ -92,7 +92,7 @@ Most fixes that aren't part of one feature live in `src/css/106-polish-*.css` (o
 77. **Rubric field label in Title Case.** The Rubric Checklist field label read "Rubric or instructions", unlike the Title Case labels around it. It now reads Rubric or Instructions.
 78. **Find a Time labels in Title Case.** "How long" and "Share your free times" were the only labels in sentence case in Find a Time. They're now How Long and Share Your Free Times. The screen-reader label is unchanged.
 79. **(You) stays on your own line in quiz scores.** The scores list put "(You)" on a line of its own under your name. It now follows your name on the same line.
-80. **Focus Timer settings fields keep their size.** On a computer, the Long Break After field and the Play Test Sound button stretched across the whole settings panel. The field is now the width of the Focus, Short Break and Long Break fields above it, and the button is only as wide as its label.
+80. **Focus Timer settings fields keep their size.** *Rejected in review and undone.*
 81. **Volume slider lines up with Alarm Sound.** The Volume slider sat 7px lower than the Alarm Sound menu beside it. It now has the same height as the menu, so their middles line up.
 82. **Whiteboards and Concept Maps headings have icons.** Every group section heading has a round icon except Whiteboards and Concept Maps, which started with bare text. They now have a board icon and a linked-nodes icon in the same round style.
 83. **Long names in [[ link suggestions end in ….** When you type [[ in a note, a long task name ran past the edge of the suggestion list. Long names now end with … (the full name shows on hover), and the Task / New note labels keep their width.
@@ -103,11 +103,11 @@ Most fixes that aren't part of one feature live in `src/css/106-polish-*.css` (o
 88. **Companion Ask box hint no longer cut off.** On a 1024-wide laptop, the chats list beside the chat leaves a narrow Ask box, so its hint was cut off at "Ask Mochi anything, or attach". When the long hint doesn't fit, the box now shows the short one ("Ask Mochi anything…"), the same one phones use. Wider screens still show the long hint.
 
 ## Settings, Setup, Sign-In and App-Wide (22)
-89. **PRO badge no longer wraps onto a line by itself.** On a phone, long row titles like Move Missed Sessions left the PRO badge alone on the next line. The last word now stays with the badge, and wrapped titles line up under the text, not under the emoji.
+89. **PRO badge no longer wraps onto a line by itself.** *Rejected in review and undone. In its place, on a phone a settings row with a switch now runs its title the full width of the row, with the PRO tag right after it; the description and switch sit side by side below.*
 90. **Volume sliders sit under their text on tablets.** The sliders squeezed the labels into narrow columns between 520 and 900px wide. They now go under the label there too.
 91. **Restore a Device Copy: empty state has a way forward.** It only said there were no copies. It now says when one is made and offers Save a Copy Now, which saves one and shows it in the list.
 92. **OneNote icon lines up with the other apps.** The OneNote logo sat on its own above the name, so its row was taller and out of line. It now sits beside the name like the others.
-93. **Area of Study card titles line up.** Cards were centred vertically, so titles in one row started at different heights when one description was longer. They now line up at the top.
+93. **Area of Study card titles line up.** *Rejected in review and undone.*
 94. **High school sites heading matches the platform cards.** The High School Sites heading was smaller and lighter than the platform names above it. Same size and weight now.
 95. **Sign In password gets a Show button.** Create Account had a Show button on the password but Sign In didn't. Sign In now has the same one.
 96. **AI keys: Type It Again.** The second password field's label was sentence case next to Title Case labels. Now Type It Again.
@@ -125,3 +125,11 @@ Most fixes that aren't part of one feature live in `src/css/106-polish-*.css` (o
 108. **Set Up Your Semester keeps one height.** The sheet grew and shrank between steps (828px to 447px), so the buttons jumped. It now stays one height with the buttons at the bottom.
 109. **Welcome Setup keeps one height.** The sheet changed height on each step (828px to 611px), so Next moved about. It now stays one height.
 110. **Turn On AI: way names in Title Case.** The card titles were sentence case (Studyboard AI Pro, any device; Sign in for a free key) beside Title Case buttons. Now Studyboard AI Pro, Any Device; Sign In for a Free Key; Free AI on This Computer, matching the Want Free AI on This Computer? popup.
+
+## Rejected in review (undone)
+These were rejected in review, and their changes were taken back out. They should not come back in later passes.
+- 50. **Empty-state text is a readable width on wide screens.** On a wide window the empty-state paragraph ran almost the full width of the page in one long line. It's now capped at a comfortable reading width, centred under the heading.
+- 56. **Card "Front" label and "Tap to flip" are easier to read.** The small label and the "Tap to flip" hint on the index card were a faint grey (3.1–3.6:1 contrast). They're darker now (4.9:1) and still read as secondary.
+- 80. **Focus Timer settings fields keep their size.** On a computer, the Long Break After field and the Play Test Sound button stretched across the whole settings panel. The field is now the width of the Focus, Short Break and Long Break fields above it, and the button is only as wide as its label.
+- 89. **PRO badge no longer wraps onto a line by itself.** On a phone, long row titles like Move Missed Sessions left the PRO badge alone on the next line. The last word now stays with the badge, and wrapped titles line up under the text, not under the emoji.
+- 93. **Area of Study card titles line up.** Cards were centred vertically, so titles in one row started at different heights when one description was longer. They now line up at the top.

@@ -8,10 +8,6 @@
    The cover takes the card's inner radius while focused, so the ring follows the corners */
 .rv-card > .rv-peek:focus-visible{border-radius:17px 17px 0 0}
 
-/* Empty Quizzes, Concept Maps and Presentations on a wide screen: the help text ran up to 1,060px wide (two 130-character lines).
-   It keeps a readable width, centred like its heading */
-@media (min-width:900px){body[data-view="flashcards"] #view .empty.sb-es{max-width:660px;margin-inline:auto;box-sizing:border-box;text-wrap:balance}}
-
 /* Prep Plan footer on a computer: buttons keep their own width (00-base.css), but the primary's phone rule (flex-grow 1.4) is more
    specific, so in the Map view Re-Plan stretched across the whole footer. It now matches the List view */
 @media (min-width:601px){.sheet-foot.pp-foot .btn.primary{flex-grow:0}}
@@ -24,10 +20,6 @@
   .pr-top .pr-pace{padding-inline:8px}
   .pr-top .pr-end{padding:0 10px}
 }
-
-/* Index card face: the Front/Back label and the "Click or press Space to flip" hint were 3.1-3.6:1 on the card, too faint to
-   read for many; they're now 4.9:1, still quieter than the card's own words (the card styles keep their own colours) */
-.face-label,.face-hint{color:rgba(21,33,58,.65)}
 
 /* Rating buttons: in light mode the Hard (amber, 3.9:1) and Easy (green, 3.2:1) words were below text contrast. Their own
    colours, mixed a little toward the ink, now read at 5.2:1 and 4.7:1; in dark mode the same mix makes them a touch lighter */
@@ -45,9 +37,9 @@ body[data-view="flashcards"] #view .pg-right > .btn.small{height:2.3rem;min-heig
 .qz-dk > input{flex:none;margin-top:1px}
 
 /* Study and quiz sessions on a phone: a long deck or quiz name filled four or five lines at heading size and pushed the card and
-   its answers down past the fold; it stops at two lines (the whole name is still read out) */
+   its answers down past the fold; it stops at three lines (the whole name is still read out) */
 @media (max-width:600px){
-  #view .sess-head .sess-t > h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+  #view .sess-head .sess-t > h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
 }
 
 /* Learn's first screen: the deck name was cut to one line ("French Vocab (just for f…") beside "4 cards · about 1 min" on a phone;

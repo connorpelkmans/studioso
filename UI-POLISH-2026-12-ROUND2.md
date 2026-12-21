@@ -4,7 +4,7 @@ A second pass over the newest version of the app (after group calls, Write on Sl
 
 Most fixes that aren't part of one feature live in `src/css/105-polish-*.css` (one file per area, loaded last). The rest are in the feature's own file.
 
-**Review status (Dec 21):** fixes 1–103 reviewed. 101 approved; 18 and 35 rejected and undone (listed at the end). Four approved fixes were changed to follow review notes (49, 62, 67, 70). Fixes 104–110 are still to be reviewed.
+**Review status (Dec 21):** all 110 fixes reviewed. 108 approved; 18 and 35 rejected and undone (listed at the end). Five approved fixes were changed to follow review notes (49, 62, 67, 70, 104).
 
 ## Board, Today's Plan, Calendar, Schedule, Crunch, Exam Mode (21)
 1. **Now/Next tag no longer cut off in the day strip.** Late in the day the Next tag on a short task block was clipped to "NEX" beside its length. The tag now drops under the length when there isn't room.
@@ -118,7 +118,7 @@ Most fixes that aren't part of one feature live in `src/css/105-polish-*.css` (o
 101. **Export My Data points to the real backup option.** The note sent you to "Export Backup with Files in Settings", which doesn't exist. It now names the actual row, Export a Backup File. (99-motion-a11y-tz.js)
 102. **No empty band in Invite Friends.** Paragraph margins stacked on the sheet's own spacing and left a big empty gap between the offer and the note under it. (105-polish-settings.css)
 103. **About heading in Title Case.** "Credits and licenses" sat right under "Learn More" in the same sheet. Now "Credits and Licenses". (99-release.js)
-104. **Start a New Term options match each other.** In one group of checkboxes, two were in sentence case ("Flashcard decks for these courses") and the next two in Title Case. All four are now Title Case. (01-courses.js)
+104. **Start a New Term options match each other.** In one group of checkboxes, two were in sentence case ("Flashcard decks for these courses") and the next two in Title Case. All four are now Title Case. (01-courses.js) *After review:* the four checkboxes in that sheet are also evenly spaced (Save Final Grades and Keep Unfinished Work sat 14px apart instead of 6px).
 105. **"5 times" stays on the reminder's line.** A shared minimum width pushed the "5 times" box alone onto its own line under "Keep reminding me until it's done". It now fits on the same row. (105-polish-settings.css)
 106. **Rows with a switch match the rows around them.** In Search Settings, the two switch rows sat bare with a rule under them while the rows above and below were boxed cards. Switch rows in sheet lists now get the same card (also tidies Widgets and Desktop, see 22). (105-polish-settings.css)
 107. **Calendar Sync choices in Title Case.** "School, work or another calendar" and "Import or download a calendar file" were in sentence case next to Google Calendar, Outlook and Apple Calendar, and the file page's own headings are Title Case. (50-calfeed.js; two e2e checks updated for the new text)

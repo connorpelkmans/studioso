@@ -135,10 +135,9 @@ var SBAREA = (() => {
   return {AREAS, get, def, label, set, types, example, aiLine, aiSystem, chips, sheet, applyDefaults};
 })();
 window.SBAREA = SBAREA;
-// (each card's icon and name sit at its top, so the names in a row line up even when one card's examples take two lines)
 const AREA_CSS = document.createElement("style");
 AREA_CSS.textContent = `.area-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
-.area-chip{display:flex;align-items:flex-start;gap:11px;text-align:left;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;min-height:56px}
+.area-chip{display:flex;align-items:center;gap:11px;text-align:left;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;min-height:56px}
 .area-t{display:grid;gap:2px;min-width:0;flex:1}
 .area-chip b{font:700 .92rem var(--display)}.area-t > span{font-size:.78rem;color:var(--muted)}
 .area-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;color:var(--ac);background:color-mix(in srgb,var(--ac) 14%,var(--surface))}

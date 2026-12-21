@@ -14,11 +14,7 @@
 /* The note under the group colors was an inline line inside 24px-high text lines, so its two lines read double-spaced */
 .grp-color-pick > span.mini{display:block;line-height:1.45;margin-top:6px}
 
-/* Focus Timer settings: "Long Break After" holds a one-digit number, so its box is one column wide like Focus, Short Break and Long Break above it
-   (it stretched the full width), and Play Test Sound is a button sized to its words, not a full-width bar */
-#pomoSetD #psEvery{width:calc((100% - 20px) / 3);justify-self:start;box-sizing:border-box}
-#pomoSetD [data-act=pomo-test]{justify-self:start}
-/* The Volume slider is as tall as the Alarm Sound box beside it, so the two line up through their middles (the slider sat 7px low, along the box's bottom) */
+/* Focus Timer settings: the Volume slider is as tall as the Alarm Sound box beside it, so the two line up through their middles (the slider sat 7px low, along the box's bottom) */
 #pomoSetD #psVol{height:46px;margin-block:0;box-sizing:border-box}
 
 /* Shared tab: Whiteboards and Concept Maps get a round icon in the group's color, like every other section heading in a group */
