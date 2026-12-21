@@ -160,7 +160,7 @@
     if (!STICKERS[k]) return "";
     if (isText(k)) {
       if (!LIVE.has(k)) LIVE.set(k, `<span class="stk-cell ui-stk ui-stk-live">${stkSvg(k, "uiso-" + String(k).replace(/[^a-z0-9_-]/gi, ""))}</span>`);
-      return LIVE.get(k);
+      return ownIds(LIVE.get(k));   // (each copy with its own ids: 01-style-shop.js)
     }
     const b = BMP.get(k);
     if (!sharp(b)) want([k]);

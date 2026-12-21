@@ -14183,10 +14183,21 @@ const PINS = [
 ];
 // How each pin attaches, so it can sit right on round, heart and cloud notes
 const PIN_KIND = {tape: "tape", washi: "tape", washi2: "tape", corners: "corners", clip: "clip", binder: "top", staple: "flat", none: "none"};
-const pinHtml = k => `<span class="pin pk-${k} pkk-${PIN_KIND[k] || "badge"}" aria-hidden="true">${PIN_SVG[k] || ""}</span>`;
+// Each copy of a sticker or pin gets its own ids for its gradients, clips and filters. With shared ids every copy used the first one on
+// the page, and when that one was in a hidden tab the rest lost their colours (a sticker's outline then swallowed its words)
+let artN = 0;
+function ownIds(svg){
+  svg = String(svg || ""); const ids = new Set(); svg.replace(/\sid="([^"]+)"/g, (m, id) => { ids.add(id); return m; });
+  if (!ids.size) return svg;
+  const suf = "-k" + (++artN).toString(36);
+  return svg.replace(/(\sid=")([^"]+)"/g, (m, a, id) => `${a}${id}${suf}"`)
+    .replace(/url\(\s*['"]?#([^)'"\s]+)['"]?\s*\)/g, (m, id) => ids.has(id) ? `url(#${id}${suf})` : m)
+    .replace(/((?:xlink:)?href=")#([^"]+)"/g, (m, a, id) => ids.has(id) ? `${a}#${id}${suf}"` : m);
+}
+const pinHtml = k => `<span class="pin pk-${k} pkk-${PIN_KIND[k] || "badge"}" aria-hidden="true">${ownIds(PIN_SVG[k])}</span>`;
 
 const STICKERS = {}; STICKER_PACKS.forEach(p => Object.entries(p.items).forEach(([k, svg]) => { STICKERS[k] = {svg, pack: p.id}; }));
-const stickerSvg = k => STICKERS[k] ? `<svg viewBox="0 0 64 64" aria-hidden="true">${STICKERS[k].svg}</svg>` : "";
+const stickerSvg = k => STICKERS[k] ? `<svg viewBox="0 0 64 64" aria-hidden="true">${ownIds(STICKERS[k].svg)}</svg>` : "";
 
 /* Ownership: free items always; PRO items once Pro enforcement is on need Pro */
 const STYLE_LISTS = {skin: SKINS, card: CARD_STYLES, note: NOTE_SHAPES, pin: PINS, sticker: STICKER_PACKS, comp: [], prop: []};
@@ -61147,7 +61158,7 @@ var TP_DATA = [];
         ${SH(27, 45, 2.6, 1.4)}`,
       valentines_candy: `<defs>${LG("vl-cd-g1", "#FFD6E2", "#FFAEC6", 1, 1)}</defs>
         <path d="M32 58S4 42 4 22A13.5 13.5 0 0 1 32 16a13.5 13.5 0 0 1 28 6c0 20-28 36-28 36z" fill="url(#vl-cd-g1)" ${SO}/>
-        ${TX("BE", 32, 31, 12, "#B8264E")}${TX("MINE", 32, 44, 12, "#B8264E")}
+        ${TX("BE", 32, 29.5, 11.5, "#B8264E")}${TX("MINE", 32, 40.5, 10.5, "#B8264E")}
         ${SH(15, 17, 4.5, 2.4, -40, .8)}`,
       valentines_rose: `<defs>${LG("vl-rs-g1", "#FF6F92", "#C8264E", 1, 1)}</defs>
         <path d="M32 36v25" stroke="#3E8E4A" stroke-width="4.5" stroke-linecap="round"/>
@@ -67659,7 +67670,7 @@ var TP_DATA = [];
     if (!STICKERS[k]) return "";
     if (isText(k)) {
       if (!LIVE.has(k)) LIVE.set(k, `<span class="stk-cell ui-stk ui-stk-live">${stkSvg(k, "uiso-" + String(k).replace(/[^a-z0-9_-]/gi, ""))}</span>`);
-      return LIVE.get(k);
+      return ownIds(LIVE.get(k));   // (each copy with its own ids: 01-style-shop.js)
     }
     const b = BMP.get(k);
     if (!sharp(b)) want([k]);
@@ -73914,7 +73925,7 @@ var COMP_NECK_OVER = {
   let userSpot = null, userHold = null;
   function fitHit(){
     try {
-      if (!box || box.hidden || sheetOver()) return;
+      if (!box || box.hidden || (press && press.drag) || sheetOver()) return;   // (carried: checked where it lands)
       const hit = box.querySelector(".cp-hit"); if (!hit) return;
       hit.style.left = hit.style.right = hit.style.top = hit.style.bottom = ""; hit.classList.remove("cp-hit-off");
       const z = zf(), px = (+box.dataset.px || box.offsetWidth) * z;
@@ -75729,6 +75740,18 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   }
   // Drag and drop (and throwing: let go while it's moving fast and it flies on, bouncing off the screen's edges and the side menu)
   const canDrag = () => !!(box && cur && act && box.dataset.x && spotKind !== "dock" && spotKind !== "slot" && !dockFrozen());
+  // On whole screen pixels: between two of them its picture would be blurred
+  const dragSnap = (v, z) => { const q = z * (window.devicePixelRatio || 1); return Math.round(v * q) / q; };
+  // How far it may be carried: measured once as it's picked up, not every frame (each time laid out the whole page again)
+  function dragBounds(){
+    const px = +box.dataset.px || sizePx(cur), rg = dropRange(px, true), g = geometry(), e = vext || measureArt() || DEF_ART;
+    // lifted and leaning, it's kept a little clear of the side menu (let go there, it settles into its own spot: dragDrop)
+    if (g.side && !g.rtl) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, g.side + 6 - px * e.l));
+    if (g.rtl && g.sideR !== Infinity) rg.R = Math.max(rg.L, Math.min(rg.R, g.sideR - 6 - px * e.r));
+    return rg;
+  }
+  // (the window changed size mid-drag: measured again on the next frame)
+  addEventListener("resize", () => { if (press && press.drag) press.drag.b = null; });
   function dragStart(e){
     if (!canDrag()) return;
     const z = zf(), px = +box.dataset.px || sizePx(cur);
@@ -75739,11 +75762,12 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (glideAnim) { const g = glideAnim; glideAnim = null; glideEnd = 0; try { g.cancel(); } catch (err) {} }
     if (throwAnim) { const t = throwAnim; throwAnim = null; try { t.cancel(); } catch (err) {} }
     box.getAnimations().forEach(a => { try { a.cancel(); } catch (err) {} });
-    box.style.left = f1(x) + "px"; box.style.top = f1(y) + "px";
+    x = dragSnap(x, z); y = dragSnap(y, z);
+    box.style.left = x + "px"; box.style.top = y + "px";
     try { act.stopAll(); } catch (err) {}
     hideBubble(); hold(1e6);
     // held by the point first pressed (the pointer has moved a little by the time it counts as a drag)
-    press.drag = {ox: press.x / z - x, oy: press.y / z - y, vx: 0, lx: e.clientX, raf: 0, ev: null, trail: [{t: performance.now(), x, y}]};
+    press.drag = {ox: press.x / z - x, oy: press.y / z - y, vx: 0, lx: e.clientX, raf: 0, ev: null, trail: [{t: performance.now(), x, y}], box, x, y, x0: x, y0: y, z, b: dragBounds(), tilt: 0};
     try { const hit = box.querySelector(".cp-hit"); if (hit && hit.setPointerCapture) hit.setPointerCapture(e.pointerId); } catch (err) {}
     box.classList.remove("cp-duck", "cp-plop"); box.classList.add("cp-drag");
     document.documentElement.classList.add("cp-grabbing"); document.documentElement.classList.remove("cp-hover");
@@ -75755,17 +75779,21 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (d.raf) return;
     d.raf = requestAnimationFrame(() => {
       d.raf = 0; if (!press || press.drag !== d || !d.ev) return;
-      const z = zf(), px = +box.dataset.px || sizePx(cur), rg = dropRange(px, true), g = geometry(), e = vext || measureArt() || DEF_ART;
-      // lifted and leaning, it's kept a little clear of the side menu (let go there, it settles into its own spot: dragDrop)
-      if (g.side && !g.rtl) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, g.side + 6 - px * e.l));
-      if (g.rtl && g.sideR !== Infinity) rg.R = Math.max(rg.L, Math.min(rg.R, g.sideR - 6 - px * e.r));
+      if (!d.b) { d.z = zf(); d.b = dragBounds(); }
+      // drawn anew while it's held (its art arrived, or its name changed): the new one is carried on from here
+      if (d.box !== box) { d.box = box; box.style.left = d.x0 + "px"; box.style.top = d.y0 + "px"; box.classList.add("cp-drag"); }
+      const z = d.z, rg = d.b;
       const x = Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, d.ev.x / z - d.ox)), y = Math.min(Math.max(rg.T, rg.B), Math.max(rg.T, d.ev.y / z - d.oy));
-      box.style.left = f1(x) + "px"; box.style.top = f1(y) + "px";
+      d.x = x; d.y = y;
+      // it slides by translate, which needs no new layout; left/top are set where it's let go (dragDrop)
+      box.style.translate = (dragSnap(x, z) - d.x0) + "px " + (dragSnap(y, z) - d.y0) + "px";
       // where it's been lately, for the speed it's let go at
       const now = performance.now(); d.trail.push({t: now, x, y}); while (d.trail.length > 2 && now - d.trail[0].t > 110) d.trail.shift();
       // it sways with the way it's carried
       d.vx = d.vx * 0.7 + (d.ev.x - d.lx) * 0.3; d.lx = d.ev.x;
-      if (!still()) box.style.setProperty("--cp-tilt", f1(Math.max(-14, Math.min(14, d.vx * 1.2))) + "deg");
+      // (set on the drawing itself, and only when it shows: every change draws the companion again)
+      const tilt = still() ? 0 : Math.max(-14, Math.min(14, d.vx * 1.2));
+      if (Math.abs(tilt - d.tilt) >= 0.75) { d.tilt = tilt; const rig = box.querySelector(".cp-breathe>.cp-svg>.cp-rig"); if (rig) rig.style.rotate = f1(tilt) + "deg"; }
     });
   }
   // Its flight from (x, y) at (vx, vy) pixels a frame: gravity, a little air, bounces off the walls, the top and the floor, then a slide
@@ -75790,7 +75818,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     suppressUntil = performance.now() + 400;
     document.documentElement.classList.remove("cp-grabbing");
     const px = +box.dataset.px || sizePx(cur), f = fabRect(), rg = range(px, true), dr = dropRange(px, true);
-    const x0 = parseFloat(box.style.left) || 0, y0 = parseFloat(box.style.top) || 0;
+    const x0 = d.x, y0 = d.y;
     const B = {L: dr.L, R: Math.max(dr.L, dr.R), T: rg.T, F: Math.round(Math.min(f.bottom - px * (112 / 120), Math.max(rg.T, rg.B)))};
     // the speed it was let go at (pixels a millisecond, over its last tenth of a second)
     const tr = d.trail || [], a0 = tr[0], a1 = tr[tr.length - 1], dt = a0 && a1 ? Math.max(16, a1.t - a0.t) : 1e9;
@@ -75801,9 +75829,10 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const thrown = sp > 0.9 && !still() && !document.hidden && !!box.animate;
     // how it's drawn at the moment it's let go (lifted 14px, leaning, a touch bigger: the cp-drag class), so its fall or flight starts
     // from exactly there instead of jumping
-    const tilt = still() ? 0 : parseFloat(box.style.getPropertyValue("--cp-tilt")) || 0, held = `rotate(${f1(tilt)}deg) scale(1.06)`;
+    const tilt = d.tilt, held = `rotate(${f1(tilt)}deg) scale(1.06)`;
     // (cp-plop has no transition for the lift, so the lift goes in the same frame the fall or flight takes over: not eased out on top of it)
-    box.classList.add("cp-plop"); box.classList.remove("cp-drag"); box.style.removeProperty("--cp-tilt");
+    box.classList.add("cp-plop"); box.classList.remove("cp-drag"); box.style.translate = "";
+    { const rig = box.querySelector(".cp-breathe>.cp-svg>.cp-rig"); if (rig) rig.style.rotate = ""; }
     let x, y, ms, frames = null, path = null;
     if (thrown) {
       // in flight it spins, so its walls stand a little further in (the drawing leans past its box as it turns); it lands back on the floor's own range
@@ -76867,17 +76896,18 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
 
   /* 1.11.1: your companion does the AI work With a companion out */
   const aiName = () => { try { return isOn() && cur ? nameOf(cur) : ""; } catch (e) { return ""; } };
-  let faceSig = "", faceHtml = "", faceRetry = 0, faceTries = 0;
+  let faceSig = "", faceHtml = "", faceRetry = 0, faceTries = 0, faceBox = {id: "", vb: ""};
   function faceFor(){
     if (!aiName()) return "";
-    const sig = cur.id + "|" + wearOf(cur) + "|" + JSON.stringify(tintsNow()) + "|" + JSON.stringify(patsNow()) + "|" + nameOf(cur);
+    const sig = cur.id + "|" + wearOf(cur) + "|" + JSON.stringify(tintsNow()) + "|" + JSON.stringify(patsNow()) + "|" + nameOf(cur) + (cur.stub ? "|still" : "");
     if (sig !== faceSig) {
-      const f = faceSvg(cur, wearOf(cur));
-      // Measured while the page wasn't laid out (starting up, or the app in the background): the drawing is
-      // uncropped, so it looks tiny. It's used for now but not kept, so the next look measures again and every
-      // face already on the page is redrawn cropped.
-      faceSig = f.cropped ? sig : sig + "|uncropped"; faceHtml = f.html;
-      if (f.cropped) faceTries = 0;
+      const f = faceSvg(cur, wearOf(cur)), id = cur.id + (cur.stub ? "|still" : "");
+      // Not measured yet (the page wasn't laid out, starting up or in the background, or a Pro companion's picture is still
+      // loading): uncropped, the drawing looks tiny in its button. So it's shown with its last crop, or not at all (the plain
+      // AI icon stays), and the next look measures again. Only when it can't be measured at all is it shown uncropped.
+      faceSig = f.cropped ? sig : sig + "|uncropped";
+      faceHtml = f.cropped || faceTries >= 20 ? f.html : faceBox.id === id ? f.html.replace(`viewBox="0 0 ${VB} ${VB}"`, faceBox.vb) : "";
+      if (f.cropped) { faceTries = 0; faceBox = {id, vb: (/viewBox="[^"]*"/.exec(f.html) || [""])[0]}; }
       else if (!faceRetry && faceTries++ < 20) faceRetry = setTimeout(() => { faceRetry = 0; faceSoon(); }, 1000);
     }
     return faceHtml;
@@ -76887,16 +76917,39 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   // some faces ride high and some low next to the button's text.
   function faceSvg(c, wear){
     const html = rigSvg(c, {eyes: "happy", mouth: "smile", wear: wear || []}).replace(/<g class="cp-zs">[\s\S]*?<\/g>/, "");
+    const crop = b => { const s = Math.max(b.width, b.height) + 6, x = b.x + b.width / 2 - s / 2, y = b.y + b.height / 2 - s / 2;   // (a little room for the outlines: getBBox leaves out strokes)
+      return {html: html.replace(`viewBox="0 0 ${VB} ${VB}"`, `viewBox="${f1(x)} ${f1(y)} ${f1(s)} ${f1(s)}"`), cropped: true}; };
+    // a Pro companion's stand-in picture: getBBox gives the whole picture with its empty margins, so its drawn part is looked up instead
+    if (c.stub) { const b = stubBox(c); return b ? crop(b) : {html, cropped: b === null}; }
     try {
       const m = document.createElement("div");
       m.style.cssText = "position:fixed;left:-1000px;top:0;width:120px;height:120px;visibility:hidden;pointer-events:none;contain:strict";
       m.innerHTML = html; document.body.appendChild(m);
       const b = m.querySelector(".cp-rig").getBBox(); m.remove();
       if (!(b.width > 1 && b.height > 1)) return {html, cropped: false};
-      // a little room for the outlines (getBBox leaves out strokes)
-      const s = Math.max(b.width, b.height) + 6, x = b.x + b.width / 2 - s / 2, y = b.y + b.height / 2 - s / 2;
-      return {html: html.replace(`viewBox="0 0 ${VB} ${VB}"`, `viewBox="${f1(x)} ${f1(y)} ${f1(s)} ${f1(s)}"`), cropped: true};
+      return crop(b);
     } catch (e) { return {html, cropped: false}; }
+  }
+  // Where the drawing sits in a stand-in picture, in the companion's own units (the picture has a 15% margin all round: rigSvg).
+  // undefined: still loading (the faces are drawn again when it's known); null: it can't be read
+  const stubBoxes = {};
+  function stubBox(c){
+    const id = c.id; if (id in stubBoxes) return stubBoxes[id];
+    stubBoxes[id] = undefined;
+    const im = new Image(), done = b => { stubBoxes[id] = b; faceSoon(); };
+    im.onerror = () => { delete stubBoxes[id]; };   // (offline: asked for again at the next look)
+    im.onload = () => {
+      try {
+        const n = 104, cv = document.createElement("canvas"); cv.width = cv.height = n;
+        const g = cv.getContext("2d", {willReadFrequently: true}); g.drawImage(im, 0, 0, n, n);
+        const a = g.getImageData(0, 0, n, n).data; let l = n, t = n, r = -1, b = -1;
+        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (a[(y * n + x) * 4 + 3] > 40) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
+        const k = VB * 1.3 / n, o = -VB * 0.15;
+        done(r < l ? null : {x: o + l * k, y: o + t * k, width: (r - l + 1) * k, height: (b - t + 1) * k});
+      } catch (e) { done(null); }
+    };
+    im.src = stubImg(c);
+    return undefined;
   }
   // Each copy of the face gets its own gradient and clip ids
   let faceN = 0;
