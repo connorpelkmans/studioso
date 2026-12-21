@@ -127,7 +127,7 @@ Status is filled in below as the work lands; see "Outcome" at the end.
 - Start a New Term also archives notes with no course that were written during the old term.
 
 ### Product decisions (not changed here)
-- Smart Review (FSRS) for imported decks on the free plan. Recommendation: keep it Pro; the Classic fix above stops the damage.
+- Smart Review (FSRS) for imported decks on the free plan. Decided: it stays Pro; the Classic fix above stops the damage.
 - A real "suspended" state for cards. Recommendation: later; skipping on import covers the migration case.
 - Curved courses in Grades. Recommendation: a per-course "curve" offset, later.
 - Persisting the undo list across reloads. Recommendation: no; deleted tasks are already recoverable from Recently Deleted.
