@@ -669,7 +669,7 @@ function results(){
     <div class="sheet-body">
       <section class="mock-score"><p class="big-num">${sc.pct}%<span> ${sc.right} of ${sc.total} correct</span></p><div class="score-bar"><i style="width:${sc.pct}%"></i></div>
         ${move ? `<p class="mock-move">${move}</p>` : ""}
-        <p class="mini" style="margin:0">${timeUp ? "The time ran out" : `Handed in after ${esc(MOCK.spent(secs))}`} of ${R.minutes} minutes${ex ? ` · ${esc(ex.title)}` : ""}</p><p style="margin:6px 0 0">${msg}</p></section>
+        <p class="mini" style="margin:0">${/* "The time ran out of 10 minutes" misread; both lines now say what happened, then the time */ timeUp ? `Handed in when the ${R.minutes} minutes ran out` : `Handed in after ${esc(MOCK.spent(secs))} of ${R.minutes} minutes`}${ex ? ` · ${esc(ex.title)}` : ""}</p><p style="margin:6px 0 0">${msg}</p></section>
       ${nextH}
       ${sc.byTopic.length > 1 || (sc.byTopic[0] && sc.byTopic[0].id !== "other") ? `<h3 class="fsec">By Topic <span class="mini">weakest first</span></h3><ul class="mock-topics">${sc.byTopic.map(b => `<li><div class="mock-tp"><b>${esc(b.name)}</b>${lvMove(b.id)}<span class="mini">${b.right} of ${b.total}</span></div><div class="pp-bar" role="img" aria-label="${esc(b.name)}: ${b.pct} percent"><i style="width:${b.pct}%"></i></div></li>`).join("")}</ul>` : ""}
       <p class="mini" style="margin:0">This result now counts in ${ex ? esc(ex.title) + "'s" : "the exam's"} readiness and Exam Day Forecast.${missed.length && ex ? ` The ${missed.length === 1 ? "question you missed is" : missed.length + " questions you missed are"} saved for Quick Check and Last Look.` : ""}</p>

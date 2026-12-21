@@ -1344,7 +1344,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
         ${st.due ? `<div class="dk-go"><button type="button" class="btn primary" data-act="fc-study" data-id="${esc(d.id)}">Study ${st.due} Due</button>${lis}</div>` : lis ? `<div class="dk-go">${lis}</div>` : ""}
         <div class="dk-wk"><h4>Next 7 Days</h4><div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map((x, i) => `${dayLbl(x, i)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em style="--h:${(x.n / mx * 100).toFixed(1)}%">${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? dayLbl(x, i).slice(0, 3) : "Today")}</span></span>`).join("")}</div></div>
       </div>
-      <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(x.c.front)}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">Study These ${wk.length}</button>`
+      <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(x.c.front)}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">${/* "Study These 1" read like a typo: the count goes in the words */ wk.length === 1 ? "Study This Card" : `Study These ${wk.length} Cards`}</button>`
         : `<p class="mini">${live.some(c => c.seen > 0) ? "Nothing you keep missing. Cards you get wrong often show up here." : "Study the deck, and cards you keep missing show up here."}</p>`}
         <button type="button" class="link-btn dk-more" data-act="pro-dk-stats" data-id="${esc(d.id)}">More Stats</button></div>
     </section>`;
@@ -2201,6 +2201,9 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 .dk-wc{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 0;color:inherit;font:inherit;cursor:pointer}
 .dk-wc span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .dk-wc .mini{flex:none;color:var(--muted)}
+/* a weak card's row had no hover and its focus ring sat right on the text: it gets 8px of room on each side (text stays in line) */
+.dk-wc{box-sizing:border-box;width:calc(100% + 16px);margin-inline:-8px;padding-inline:8px;border-radius:8px}
+.dk-wc:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .dk-ws>.btn{justify-self:start}
 .dk-ws>p{margin:0}
 .dk-more{justify-self:start}
@@ -2596,7 +2599,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pp-ln{height:17px;border-bottom:1px dotted #9AA6BA}
 .pp-dot{display:none;width:8px;height:8px;border-radius:50%;flex:none;margin-top:4px}
 .pp-color .pp-dot,.pr-scale .pp-dot{display:inline-block}
-.pp-foot{display:flex;justify-content:space-between;font-size:11px;color:#4A576E;margin-top:auto}
+/* scoped to the printed page: the Prep Plan sheet's footer is also .pp-foot, and once this sheet was loaded (the Map view) its
+   Edit Plan and Re-Plan buttons shrank to 11px text and spread apart */
+.pp-page .pp-foot{display:flex;justify-content:space-between;font-size:11px;color:#4A576E;margin-top:auto}
 /* The weekday names keep their own height; only the month grid takes the page's spare height (both rows used to share it, leaving a gap under the names) */
 .pp-cal{display:grid;gap:4px;flex:1;grid-template-rows:auto 1fr}
 .pp-ch{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font:600 12px Lexend,system-ui,sans-serif;text-align:center}

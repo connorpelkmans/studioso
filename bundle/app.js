@@ -25874,7 +25874,7 @@ function qzDelete(ref){
 function archivedQuizzesSheet(){
   const list = quizzesAll(true);
   openSheet(`<div class="sheet fc-arch-sheet">${head("Archived Quizzes")}<div class="sheet-body">
-    <p class="mini" style="margin:0 0 10px">${list.length ? "Quizzes you archived stay here, out of your quiz list, until you restore them." : "No archived quizzes. Use a quiz's Archive button to put it away here without deleting it."}</p>
+    ${/* empty: the same empty-state box as Archived Decks, not a lone small sentence */ list.length ? `<p class="mini" style="margin:0 0 10px">Quizzes you archived stay here, out of your quiz list, until you restore them.</p>` : `<div class="empty fc-arch-empty"><span class="fc-arch-ic" aria-hidden="true">${ARCHIVE}</span><strong>No Archived Quizzes</strong>Use a quiz's Archive button to put it away here without deleting it.</div>`}
     ${list.length ? `<div class="deck-archived"><ul>${list.map(({d, qz}) => { const c = courseOf(d.courseId);
       return `<li><span class="da-name"><b>${esc(qz.title || "Practice Quiz")}</b><span class="mini">${esc(c ? courseLabel(c) : "General")} · ${qz.questions.length} question${qz.questions.length === 1 ? "" : "s"}</span></span><span class="da-btns"><button class="btn small" data-act="qz-unarchive" data-id="${esc(d.id + ":" + qz.id)}">Restore</button><button class="btn small danger" data-act="qz-arch-del" data-id="${esc(d.id + ":" + qz.id)}" aria-label="Delete ${esc(qz.title || "Practice Quiz")}">Delete</button></span></li>`; }).join("")}</ul></div>` : ""}</div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button></div></div>`);
@@ -25904,7 +25904,7 @@ function viewQuizDetail(d, qz){
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>
         <div class="g2-txt"><h2>${esc(qz.title || "Practice Quiz")}</h2>
           <p class="deck-src">From <b>${esc(quizFrom(d, qz))}</b></p>
-          <div class="deck-stats ds-strip">${dStat(qz.questions.length, qz.questions.length === 1 ? "question" : "questions")}${last ? dStat(`${last.score}/${last.total}`, "last score") + dStat(`${Math.round(best * 100)}%`, "best", best >= 0.7 ? "ok" : "") : ""}</div></div></div>
+          <div class="deck-stats ds-strip">${dStat(qz.questions.length, qz.questions.length === 1 ? "question" : "questions")}${last ? dStat(/* a percent like best beside it and the quiz's card ("3/10" next to "30%" read as two scales) */ `${last.total ? Math.round(last.score / last.total * 100) : 0}%`, "last score") + dStat(`${Math.round(best * 100)}%`, "best", best >= 0.7 ? "ok" : "") : ""}</div></div></div>
     </div>
     ${typeof aiLiveBar === "function" ? aiLiveBar(d.id) : ""}${qz.kind === "case" && qz.scenario ? `<p class="qzd-scen">${esc(qz.scenario)}</p>` : ""}
     <section class="c2-card2 c2-box qzd-card${hide ? " qzd-hidden" : ""}" style="--c:${esc(colorOf(d.courseId))}"><div class="qzd-head">${c2Head("goals", "Questions", qz.questions.length)}<button type="button" class="btn small" data-act="qz-hide" aria-pressed="${hide}">${hide ? "Show Answers" : "Hide Answers"}</button></div>
@@ -25972,7 +25972,7 @@ function reviewHeroHtml(){
   const course = ui.filter || "all", inC = decksArr().filter(d => course === "all" || d.courseId === course), cards = inC.reduce((s, d) => s + d.cards.filter(c => !c.draft).length, 0);
   if (!cards) return "";
   const ids = readyDecks(course), n = studyCounts(ids), ready = n.due + n.fresh, w = weakSpots(inC.map(d => d.id));
-  const names = ids.map(id => state.decks[id].name), deckWords = names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+  const names = ids.map(id => state.decks[id].name), deckWords = names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2}\u00a0more`; // "4 more" stays on one line
   const cids = new Set(inC.map(d => d.courseId).filter(Boolean)), isEx = t => window.SBEXAM ? SBEXAM.EXAMMODE.isExam(t) : /^(Exam|Quiz)$/.test(t.type);
   const ex = tasksArr().filter(t => t.status !== "done" && t.due && t.due >= todayISO() && cids.has(t.courseId) && isEx(t) && dayDiff(todayISO(), t.due) <= 21).sort((a, b) => a.due.localeCompare(b.due))[0];
   const exD = ex ? dayDiff(todayISO(), ex.due) : 0, exWords = ex ? `${ex.title} is ${exD === 0 ? "today" : exD === 1 ? "tomorrow" : `in ${exD} days`}` : "";
@@ -25998,7 +25998,9 @@ function reviewHeroHtml(){
   const listen = ready && window.SBLISTEN && SBLISTEN.can() ? `<button class="btn rv-listen" data-act="ls-review" data-course="${esc(course)}" aria-label="Listen to these cards">${SBLISTEN.icon}<span>Listen</span>${window.SBPRO && SBPRO.locked && SBPRO.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button>` : "";
   // the time reads "About 7 minutes", or "~7 min" where a phone keeps it to one line
   // the exam opens itself (its date, a jump to the Calendar), so the countdown connects to the planner
-  const subHtml = sub.filter(Boolean).map((x, i) => i === 0 && mins ? `<span class="rv-min-l">${esc(x)}</span><span class="rv-min-s">~${mins} min</span>` : ex && x === exWords ? `<button type="button" class="link-btn rv-exam" data-act="edit-task" data-id="${esc(ex.id)}" title="Open ${esc(ex.title)}">${esc(x)}</button>` : esc(x)).join(" · ");
+  const subHtml = sub.filter(Boolean).map((x, i) => i === 0 && mins ? `<span class="rv-min-l">${esc(x)}</span><span class="rv-min-s">~${mins} min</span>` : ex && x === exWords ? `<button type="button" class="link-btn rv-exam" data-act="edit-task" data-id="${esc(ex.id)}" title="Open ${esc(ex.title)}">${esc(x)}</button>` : esc(x))
+    // the "·" before the exam link is its own span: rvExamDot hides it when the line wraps there, so no line ends on a lone dot
+    .map((h, i) => i === 0 ? h : / rv-exam"/.test(h) ? ` <span class="rv-dot" aria-hidden="true">·</span> ${h}` : ` · ${h}`).join("");
   return `<section class="rv-hero${ready ? "" : " done"}" aria-label="Review">
     <span class="rv-stack" aria-hidden="true"><i></i><i></i><i></i></span>
     <div class="rv-t"><h3>${esc(title)}</h3><p>${subHtml}</p></div>
@@ -26768,7 +26770,7 @@ function quizSheet(deckIds){
   const have = [...sel].reduce((t, id) => t + (state.decks[id] ? state.decks[id].cards.length : 0), 0), qn = last.qn !== "all" && have < Number(last.qn) ? "all" : last.qn;
   openSheet(`<form class="sheet">${head(ai ? `Practice Quiz with ${aiWho("AI")}` : "Practice Quiz")}
     <div class="sheet-body">
-      <fieldset><legend>Decks</legend><div class="check-list">${ds.map(d => `<label class="mi-check"><input type="checkbox" name="deck" value="${esc(d.id)}" ${sel.has(d.id) ? "checked" : ""}> ${esc(d.name)} <span class="mini">${d.cards.length} cards</span></label>`).join("")}</div></fieldset>
+      <fieldset><legend>Decks</legend><div class="check-list">${ds.map(d => `<label class="mi-check qz-dk"><input type="checkbox" name="deck" value="${esc(d.id)}" ${sel.has(d.id) ? "checked" : ""}><span>${/* one text block, so a long name wraps with its count after it */ esc(d.name)} <span class="mini">${d.cards.length}\u00a0cards</span></span></label>`).join("")}</div></fieldset>
       <label class="f"><span class="lh">Quiz Name</span><input type="text" name="qname" maxlength="120" value="${esc(uniqueQuizTitle((state.decks[[...sel][0]] || ds[0]).name + " Quiz"))}"></label>
       <fieldset><legend>Questions</legend>${seg("qn", [["5", "5"], ["10", "10"], ["20", "20"], ["all", "All"]], qn)}</fieldset>
       <fieldset><legend>Question Types</legend><div class="check-list row">
@@ -26826,7 +26828,7 @@ function quizFromCardsLocal(decks, n, types, dir, title){
   const qid = uid(), name = uniqueQuizTitle(title);
   d.aiQuizzes = (d.aiQuizzes || []).concat({id: qid, title: name, style: "", created: Date.now(), sources: decks.map(id => (state.decks[id] || {}).name || ""), fromCards: true, questions: qs, results: []}); d.updated = Date.now();
   ui.deckId = null;
-  saveDeck(d, `Saved ${name} to Quizzes`);
+  saveDeck(d, "Saved your quiz to Quizzes"); // its name is the page title just behind; a long one made this toast three lines over the answers
   startAiQuiz(d.id, qid);
 }
 function startQuiz(questions, deckIds, opts){
@@ -27211,9 +27213,18 @@ function rvTitlesFit(scope){
     let lines = lines0 + 3; while (lines > 1 && !at(min, lines).placed) lines--;
   }
 }
-hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(() => rvTitlesFit()); });
-addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(() => rvTitlesFit()); });
-try { document.fonts && document.fonts.ready.then(() => { if (typeof ui !== "undefined" && ui.tab === "flashcards") rvTitlesFit(); }); } catch (e) {}
+// The review hero's exam link: when the line wraps at the "·" before it, the dot would hang at a line's end (or start one), so it hides
+function rvExamDot(){
+  document.querySelectorAll("#view .rv-t .rv-dot").forEach(dot => {
+    dot.style.visibility = ""; const ex = dot.parentElement.querySelector(".rv-exam"), a = dot.getBoundingClientRect(), b = ex && ex.getClientRects()[0];
+    if (!b || !a.width) return;
+    const left = dot.parentElement.getBoundingClientRect().left + parseFloat(getComputedStyle(dot.parentElement).paddingLeft || 0);
+    if (b.top > a.bottom - 4 || a.left - left < 3) dot.style.visibility = "hidden";
+  });
+}
+hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(() => { rvTitlesFit(); rvExamDot(); }); });
+addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(() => { rvTitlesFit(); rvExamDot(); }); });
+try { document.fonts && document.fonts.ready.then(() => { if (typeof ui !== "undefined" && ui.tab === "flashcards") { rvTitlesFit(); rvExamDot(); } }); } catch (e) {}
 /* ===== module: 01-study-rewards.js: studying that feels rewarding, without the annoying parts ===== */
 /* What the Gizmo study (reports/, LAUNCH-STATS.md's neighbour) found worth copying, done Studyboard's way:
    1. Mochi's Hint: a nudge about the idea before you answer or rate, never the answer itself, in two steps (Hint, Another Hint).
@@ -96788,14 +96799,16 @@ function mapSvgHtml(ex, M){
     const satH = shown.map((s, k) => { const sp = 0.62, a = p.a + (k - (shown.length - 1) / 2) * sp, d = r + 13, x = p.x + d * Math.cos(a), y = p.y + d * Math.sin(a) * 0.9;
       return `<g class="tm-sat k-${s.k}"><title>${esc(SAT_N[s.k] + ": " + s.title)}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7.5"/><text x="${x.toFixed(1)}" y="${(y + 3.2).toFixed(1)}">${SAT_L[s.k]}</text></g>`; }).join("")
       + (more > 0 ? `<text class="tm-more" x="${(p.x + (r + 26) * out.x).toFixed(1)}" y="${(p.y + (r + 26) * out.y * 0.9 + 3).toFixed(1)}">+${more}</text>` : "");
-    // the label sits under the node, or above it for the topics in the top half
-    const lab = wrap2(v.t.name, n > 8 ? 12 : 15), below = p.y >= cy - 4 || n === 1, ly = below ? p.y + r + 13 + (sats.length && out.y > 0.5 ? 12 : 0) : p.y - r - 8 - (lab.length - 1) * 12 - (sats.length && out.y < -0.5 ? 12 : 0);
+    // the label sits under the node, or above it for the topics in the top half; it moves past the satellites when they fan out on its
+    // side (a topic at 4 or 8 o'clock had its "N" badge drawn over its name), with a little more room above where the badge sat on the name
+    const lab = wrap2(v.t.name, n > 8 ? 12 : 15), below = p.y >= cy - 4 || n === 1, ly = below ? p.y + r + 13 + (sats.length && out.y > 0.25 ? 12 : 0) : p.y - r - 8 - (lab.length - 1) * 12 - (sats.length && out.y < -0.25 ? 16 : 0);
     const label = `<text class="tm-lab" x="${p.x.toFixed(1)}" y="${ly.toFixed(1)}">${lab.map((t, k) => `<tspan x="${p.x.toFixed(1)}" dy="${k ? 12 : 0}">${esc(t)}</tspan>`).join("")}</text>`;
     return `<g class="tm-node l-${v.lvl}${on ? " is-on" : ""}${M.next && v === M.next ? " is-next" : ""}" role="button" tabindex="0" data-pp="tm-pick" data-topic="${esc(v.t.id)}" aria-pressed="${on}" aria-label="${esc(`${v.t.name}: ${LV[v.lvl]}${M.next && v === M.next ? ", do next" : ""}. ${sats.length} linked`)}">
       ${satH}<circle class="tm-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}"/>${M.next && v === M.next ? `<circle class="tm-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 4}"/>` : ""}<text class="tm-in" x="${p.x.toFixed(1)}" y="${(p.y + 4).toFixed(1)}">${v.lvl === "none" ? "?" : ""}</text>${label}</g>`;
   }).join("");
-  // fit the height to what is drawn (three topics leave the bottom of the ellipse empty)
-  const ys = pos.map(p => p.y).concat([cy]), y0 = Math.max(0, Math.floor(Math.min(...ys) - r - 46)), y1 = Math.min(H, Math.ceil(Math.max(...ys) + r + 46));
+  // fit the height to what is drawn (three topics leave the bottom of the ellipse empty); the top topic's name gets room above it,
+  // so it doesn't press against the line of text over the map (it was clipped to the top of the drawing, y 0)
+  const ys = pos.map(p => p.y).concat([cy]), y0 = Math.floor(Math.min(...ys) - r - 50), y1 = Math.min(H, Math.ceil(Math.max(...ys) + r + 46));
   const svg = `<svg class="tm-svg" viewBox="0 ${y0} ${W} ${y1 - y0}" role="group" aria-label="${esc(`Map of the ${n} topics on ${ex.title}. ${mapLine(M)}`)}">${lines}
     <g class="tm-exam"><circle cx="${cx}" cy="${cy}" r="34"/><text x="${cx}" y="${cy - 2}">${esc(name)}</text><text class="tm-exam-d" x="${cx}" y="${cy + 12}">${esc(fmtShort(ex.due))}</text></g>${nodes}</svg>`;
   const key = `<p class="tm-key mini" aria-hidden="true">${["weak", "ok", "strong", "none"].map(k => `<span><i class="l-${k}"></i>${LV[k]}</span>`).join("")}<span class="tm-key-s">D Deck · N Note · C Class · F File</span></p>`;
@@ -97388,7 +97401,8 @@ function open(id, o){
 
   if (ex.due <= todayISO() && !have) { toast("That exam is today or has passed, so there's nothing left to plan before it."); S = null; return; }
   sheet();
-  if (have && !o.edit) { S.step = "view"; drawView(); }
+  // through draw(), so the footer gets its plan-view layout (buttons at the right, filling the width on a phone) from the first look
+  if (have && !o.edit) { S.step = "view"; draw(); }
   else if (!have && !o.edit) { S.step = "choose"; drawChoose(); }
   else { if (have) S.replan = true; autoSeed(ex); drawPlan(); }
 }
@@ -105288,7 +105302,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
         ${st.due ? `<div class="dk-go"><button type="button" class="btn primary" data-act="fc-study" data-id="${esc(d.id)}">Study ${st.due} Due</button>${lis}</div>` : lis ? `<div class="dk-go">${lis}</div>` : ""}
         <div class="dk-wk"><h4>Next 7 Days</h4><div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map((x, i) => `${dayLbl(x, i)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em style="--h:${(x.n / mx * 100).toFixed(1)}%">${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? dayLbl(x, i).slice(0, 3) : "Today")}</span></span>`).join("")}</div></div>
       </div>
-      <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(x.c.front)}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">Study These ${wk.length}</button>`
+      <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(x.c.front)}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">${/* "Study These 1" read like a typo: the count goes in the words */ wk.length === 1 ? "Study This Card" : `Study These ${wk.length} Cards`}</button>`
         : `<p class="mini">${live.some(c => c.seen > 0) ? "Nothing you keep missing. Cards you get wrong often show up here." : "Study the deck, and cards you keep missing show up here."}</p>`}
         <button type="button" class="link-btn dk-more" data-act="pro-dk-stats" data-id="${esc(d.id)}">More Stats</button></div>
     </section>`;
@@ -106145,6 +106159,9 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 .dk-wc{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 0;color:inherit;font:inherit;cursor:pointer}
 .dk-wc span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .dk-wc .mini{flex:none;color:var(--muted)}
+/* a weak card's row had no hover and its focus ring sat right on the text: it gets 8px of room on each side (text stays in line) */
+.dk-wc{box-sizing:border-box;width:calc(100% + 16px);margin-inline:-8px;padding-inline:8px;border-radius:8px}
+.dk-wc:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .dk-ws>.btn{justify-self:start}
 .dk-ws>p{margin:0}
 .dk-more{justify-self:start}
@@ -106540,7 +106557,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pp-ln{height:17px;border-bottom:1px dotted #9AA6BA}
 .pp-dot{display:none;width:8px;height:8px;border-radius:50%;flex:none;margin-top:4px}
 .pp-color .pp-dot,.pr-scale .pp-dot{display:inline-block}
-.pp-foot{display:flex;justify-content:space-between;font-size:11px;color:#4A576E;margin-top:auto}
+/* scoped to the printed page: the Prep Plan sheet's footer is also .pp-foot, and once this sheet was loaded (the Map view) its
+   Edit Plan and Re-Plan buttons shrank to 11px text and spread apart */
+.pp-page .pp-foot{display:flex;justify-content:space-between;font-size:11px;color:#4A576E;margin-top:auto}
 /* The weekday names keep their own height; only the month grid takes the page's spare height (both rows used to share it, leaving a gap under the names) */
 .pp-cal{display:grid;gap:4px;flex:1;grid-template-rows:auto 1fr}
 .pp-ch{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font:600 12px Lexend,system-ui,sans-serif;text-align:center}
@@ -134340,7 +134359,7 @@ function results(){
     <div class="sheet-body">
       <section class="mock-score"><p class="big-num">${sc.pct}%<span> ${sc.right} of ${sc.total} correct</span></p><div class="score-bar"><i style="width:${sc.pct}%"></i></div>
         ${move ? `<p class="mock-move">${move}</p>` : ""}
-        <p class="mini" style="margin:0">${timeUp ? "The time ran out" : `Handed in after ${esc(MOCK.spent(secs))}`} of ${R.minutes} minutes${ex ? ` · ${esc(ex.title)}` : ""}</p><p style="margin:6px 0 0">${msg}</p></section>
+        <p class="mini" style="margin:0">${/* "The time ran out of 10 minutes" misread; both lines now say what happened, then the time */ timeUp ? `Handed in when the ${R.minutes} minutes ran out` : `Handed in after ${esc(MOCK.spent(secs))} of ${R.minutes} minutes`}${ex ? ` · ${esc(ex.title)}` : ""}</p><p style="margin:6px 0 0">${msg}</p></section>
       ${nextH}
       ${sc.byTopic.length > 1 || (sc.byTopic[0] && sc.byTopic[0].id !== "other") ? `<h3 class="fsec">By Topic <span class="mini">weakest first</span></h3><ul class="mock-topics">${sc.byTopic.map(b => `<li><div class="mock-tp"><b>${esc(b.name)}</b>${lvMove(b.id)}<span class="mini">${b.right} of ${b.total}</span></div><div class="pp-bar" role="img" aria-label="${esc(b.name)}: ${b.pct} percent"><i style="width:${b.pct}%"></i></div></li>`).join("")}</ul>` : ""}
       <p class="mini" style="margin:0">This result now counts in ${ex ? esc(ex.title) + "'s" : "the exam's"} readiness and Exam Day Forecast.${missed.length && ex ? ` The ${missed.length === 1 ? "question you missed is" : missed.length + " questions you missed are"} saved for Quick Check and Last Look.` : ""}</p>
@@ -142271,6 +142290,8 @@ path.cm-line,path.cm-hit{fill:none}
 .rv-tabs .rv-short{display:none}
 @media (max-width:480px){.rv-tabs .rv-long{display:none}.rv-tabs .rv-short{display:inline}}
 @media (max-width:860px){.cm-chiptog .cm-ml{display:none}.cm-chiptog .cm-ms{display:inline}}
+/* tablet width: the tools squeezed the map's name to "Final Ex…" and broke Map Style over two lines; they get their own row under the name */
+@media (min-width:641px) and (max-width:860px){.cm-top{flex-wrap:wrap;row-gap:8px}.cm-tt{flex:1 1 0;max-width:none}.cm-tools{order:3;flex:1 1 100%;padding:0}.cm-tools .cm-mb{white-space:nowrap}}
 @media (max-width:640px){dialog:has(.cm-sheet){width:100%;max-width:100%;height:100%;max-height:100%;margin:0;border-radius:0}
   .cm-top{flex-wrap:wrap;padding:6px 8px 6px 10px;gap:6px 8px;padding-top:max(6px,env(safe-area-inset-top))}
   .cm-hic{width:30px;height:30px;border-radius:10px}
