@@ -128,11 +128,11 @@ Status is filled in below as the work lands; see "Outcome" at the end.
 
 ### Product decisions (not changed here)
 - Smart Review (FSRS) for imported decks on the free plan. Decided: it stays Pro; the Classic fix above stops the damage.
-- A real "suspended" state for cards. Recommendation: later; skipping on import covers the migration case.
-- Curved courses in Grades. Recommendation: a per-course "curve" offset, later.
+- A real "suspended" state for cards. Done (see Follow-ups): Suspend and Unsuspend on a card, with no automatic suspending after misses.
+- Curved courses in Grades. Done (see Follow-ups): a curve on one mark, a course curve, and an estimated curve to a class average.
 - Persisting the undo list across reloads. Recommendation: no; deleted tasks are already recoverable from Recently Deleted.
 - Re-enabling Quick Capture (C). It was turned off on purpose (`CAPTURE_OFF`). Recommendation: let `/` focus the quick-add bar instead.
-- Crunch Forecast tuning (false heavy weeks). Needs real usage data first.
+- Crunch Forecast tuning (false heavy weeks). Done (see Follow-ups), tuned against the sim.
 
 ## Harness artifacts (not app bugs)
 
@@ -147,7 +147,7 @@ These findings came from the simulation itself and were checked against the app:
 Each fix below is in `src/`, built into `bundle/`, and covered by a test: `tests/workflow-fixes.e2e.js` (21 checks in a real browser), or a unit test where the logic is pure (`import-apps`, `learn`, `breakdown`, `reminders-more`, `quickadd-repeat`). The full unit suite, `npm run lint` and 28 related browser suites (import, exam prep, capture and quick add, reminders, focus, wrap-up, Break It Down, document links, notes, grades, export, accessibility, settings) pass.
 
 ### Fixed
-- **G1 Flashcards and Anki.** `fcDays` keeps one shape (`{day: count}`; old arrays are read through `fcDayMap`), so Insights and the heatmap keep each day's count. Classic schedule: Good or Easy on a due card last seen more than 30 days ago keeps a gap of 1.8× (Easy 2.5×) the one it completed, up to a year. Anki: every field after the front goes on the back, suspended cards are skipped and counted in the result, furigana (`<ruby>` and `漢字[かんじ]`) becomes `漢字(かんじ)`, a language deck goes to the one course in that script. Learn folds katakana and full width before comparing. Review time counts toward Today's Plan. Paste Cards doesn't split inside `$…$`, `$$…$$`, `\(…\)` or `\[…\]`.
+- **G1 Flashcards and Anki.** `fcDays` keeps one shape (`{day: count}`; old arrays are read through `fcDayMap`), so Insights and the heatmap keep each day's count. Classic schedule: Good or Easy on a due card last seen more than 30 days ago keeps a gap of 1.8× (Easy 2.5×) the one it completed, up to a year. Anki: every field after the front goes on the back, suspended cards come in suspended (first they were skipped; see Follow-ups), furigana (`<ruby>` and `漢字[かんじ]`) becomes `漢字(かんじ)`, a language deck goes to the one course in that script. Learn folds katakana and full width before comparing. Review time counts toward Today's Plan. Paste Cards doesn't split inside `$…$`, `$$…$$`, `\(…\)` or `\[…\]`.
 - **G2 Exam prep.** A linked deck's Practice Quiz results count toward a topic's readiness; topic matching is Unicode-aware.
 - **G3 Focus.** Start Focus on a task during a break ends the break and starts that task's session.
 - **G4 Wrap-up.** Tomorrow's blocks start at the time the student usually starts (median first focus session, or the time the app is first opened), not the first free minute.
@@ -192,3 +192,17 @@ Amara and Noor, run again on the updated checks, are down to 4 findings between 
 - Noor's Quick Capture shortcut (product decision above).
 
 The other re-run findings are already in the backlog (day strip shifts, wrap-up first task on exam days) or were harness artifacts (quick-add bar on the phone layout).
+
+### Follow-ups
+Three of the product decisions above, built after the first round:
+
+- **Suspended cards.** A card can be suspended and unsuspended from its window, and a deck lists its suspended cards on their own. A suspended card stays in the deck but is out of reviews, Learn, Match, quizzes, exam prep and card counts. Anki cards suspended there come in suspended, history kept, rather than being skipped. Nothing suspends a card automatically.
+- **Curved courses.** A curve on one mark (the curved score posted, points added to everyone, or the top score as full marks), and a course curve in Grade Settings (points on the final grade, or letter cutoffs and the pass mark lower). The current grade, target, What Do I Need?, range, forecast and GPA all count it, and the raw marks stay as entered. A curve to a class average is shown as an estimate until the student taps Count It. The syllabus reader shows a sentence that mentions a curve but never sets one. Exports carry raw and curved numbers. Oliver's curved course now uses the real setting, and its letter matches the truth.
+- **Crunch Forecast tuning.** First the sim's yardstick: "real work" now lands on the days it's done before the due date (exam study included), not all on the due week. Then the model:
+  - A week's level comes from its total hours. A week whose hours fit tops out at Busy and names its "one hard day".
+  - Several big deadlines (exams, papers, projects, or anything worth 15% or more) raise a week only when its hours are high too. A week with one is never Calm.
+  - Study time blends the hours you set with the hours you've actually been studying, after two weeks. Your availability's free time caps it, without the busy-day discount on top.
+  - When most weeks are over your study time, the forecast says so once ("raise your daily study hours or drop something") and ranks weeks against your usual one, instead of calling every week a crunch.
+  - Pulling work forward says whether the week got lighter, or that it's still heavy because the rest can't move.
+
+  On the same five students (Ben, Oliver, Gabriel, Tomás, Lucía), a full term each, light weeks flagged Heavy or Crunch went from 23 of 82 (28%) to 8 of 82 (10%), and both real crunch weeks were still flagged. Most of the remaining false alarms are students with no time estimates, where typical hours overstate the work (the forecast already calls itself a rough guide then). New tests: `crunch-tuning.e2e.js`, plus hard day, big deadline, overload and learned-time checks in `crunch.test.js`.
