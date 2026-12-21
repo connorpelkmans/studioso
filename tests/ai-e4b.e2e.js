@@ -37,6 +37,10 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
     const ctx = keep || await b.newContext({viewport: {width: 1100, height: 850}, serviceWorkers: "block"});
     await ctx.addInitScript(([s, base, size, part, sums]) => {
       window.__SB_TEST = true; window.__SB_DEVICE_AI_TEST = true; window.__asked = [];
+      // the browser's storage estimate stood in too: a test browser's quota depends on the machine it runs on (CI's Chromium
+      // reported less than the 1 GB to spare that the download asks for, so it stopped at "Not enough free space"). A computer
+      // with room unless the test says how much is free (s.free, in bytes)
+      { const free = s.free == null ? 64 * 1073741824 : s.free; StorageManager.prototype.estimate = async () => ({quota: free, usage: 0}); }
       // a stand-in worker: answers every request with the shape it was asked for
       const worker = () => { const w = {onmessage: null, postMessage(m){ setTimeout(() => {
         if (m.t === "load") { window.__loaded = {size: m.model && m.model.size, wasm: m.wasm}; w.onmessage({data: {t: "loaded", id: m.id}}); }
@@ -69,6 +73,13 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
   ok(!(await R.p.$("dialog[open]")) && !/stronger free AI/.test(await R.p.evaluate(() => (document.querySelector("#toast.show") || {}).innerText || "")), "nothing pops up by itself: it's offered when an AI button is tapped, or in AI Features");
   const row = await aiRow(R.p);
   ok(/This computer can run a stronger free AI/.test(row) && /Download in the Background/.test(row), "AI Features offers it too");
+  // 2b. Not enough free space: it says so, and downloads nothing
+  { const F = await open({fits: true, returning: true, free: 512 * 1048576}), r0 = ranges;
+    await aiRow(F.p); await F.p.click('[data-e4b="get"]');
+    await F.p.waitForFunction(() => window.__sbDevAI.state.e4b === "full", null, {timeout: 10000}).catch(() => {});
+    const t = await F.p.evaluate(() => (document.getElementById("e4bLive") || {}).innerText || "");
+    ok(/Not enough free space for the stronger free AI/.test(t) && ranges === r0, "without enough free space it says so and downloads nothing: " + t.slice(0, 60));
+    await F.ctx.close(); }
   // 3. Download: in parts; stopped part-way, it picks up where it stopped (no part fetched twice)
   await R.p.click('[data-e4b="get"]');
   await R.p.waitForFunction(() => window.__sbDevAI.state.e4bPct > 0.3, null, {timeout: 20000}).catch(() => {});
@@ -199,7 +210,8 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
       for (let i = 0; i * part < size; i++) { const n = Math.min(size, (i + 1) * part) - i * part; await c.put(new Request(`${url}?studyboard-part=${i}`), new Response(new Uint8Array(n).fill(i === 3 ? 9 : 7))); }
       localStorage.setItem("studyboard:e4bOn", "1"); localStorage.removeItem("studyboard:e4bChecked"); }, [base + "/model.litertlm", SIZE, PART]);
     const r9 = ranges; await P.p.reload(); await P.p.waitForFunction(() => window.__sbDevAI, null, {timeout: 30000});
-    await P.p.waitForFunction(() => window.__sbDevAI.state.e4b === "ready", null, {timeout: 30000}).catch(() => {});
+    // (ready first, then it switches over: waited for together, as in 3.)
+    await P.p.waitForFunction(() => { const st = window.__sbDevAI.state; return st.e4b === "ready" && st.kind === "litert"; }, null, {timeout: 30000}).catch(() => {});
     const st = await state(P.p), got = await P.p.evaluate(async () => { const c = await caches.open("studyboard-ai-e4b"); const ks = await c.keys(); let all7 = true; for (const k of ks) { const u = new Uint8Array(await (await c.match(k)).arrayBuffer()); if (!u.every(x => x === 7)) all7 = false; } return {n: ks.length, all7, mark: localStorage.getItem("studyboard:e4bChecked")}; });
     ok(st.e4b === "ready" && st.kind === "litert" && got.all7 && ranges - r9 === 1 && /^1:/.test(got.mark || ""), `the wrong part was found, removed and downloaded again (${ranges - r9} part), then it was used: ` + JSON.stringify({st, got}));
     ok(!P.p.errs.length, "no page errors: " + P.p.errs.join(" | "));

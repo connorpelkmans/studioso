@@ -4784,14 +4784,14 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const f = fileOf(); if (!f || !h) return;
     if (h.n && state.notes[h.n]) { const id = h.n; if (dlg.open) dlg.close(); if (P.openLink) P.openLink({kind: "note", id}); return; }
     if (to === undefined && noteBoards().length) { askBoard(R.popAt, b => hlNote(h, b)); return; }
-    const n = noteFrom(`“${h.t}”\n${cmLinkTo(f, h.p)}`, f, undefined, to);
+    const n = noteFrom(`“${h.t}”\n${linkTo(f, h.p)}`, f, undefined, to);
     saveHl(mine().map(x => x.id === h.id ? Object.assign({}, x, {n: n.id}) : x)); hidePop(); if (R && R.side) side();
   }
   function allToNote(to){
     if (to === undefined && noteBoards().length) { const b = dlg.querySelector('[data-act="pdr-all-note"]'); askBoard(b && b.getBoundingClientRect(), x => allToNote(x)); return; }
     const f = fileOf(), list = mine().filter(h => h.t || h.cm).sort((a, b) => a.p - b.p || a.at - b.at); if (!f || !list.length) return;
     let text = `Highlights: ${f.name}\n`;
-    for (const h of list) { const add = `\n“${h.t}” ${cmLinkTo(f, h.p)}\n`; if (text.length + add.length > 7900) { text += "\n…"; break; } text += add; }
+    for (const h of list) { const add = `\n“${h.t}” ${linkTo(f, h.p)}\n`; if (text.length + add.length > 7900) { text += "\n…"; break; } text += add; }
     noteFrom(text, f, `Note made from ${list.length} highlight${list.length === 1 ? "" : "s"}`, to);
   }
   function cardForm(h){
