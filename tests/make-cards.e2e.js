@@ -28,7 +28,8 @@ const NOTES = "Waves carry energy, not matter. Wavelength is the distance betwee
     ok(!(await page.$eval("#mkCust", d => d.open)) && (await page.locator("dialog[open] .sheet-foot .btn.primary").count()) === 1, "Customise is folded away, and there's one primary button");
     await page.click("#mkCust summary");
     await page.click('#aiQuiz');
-    ok(await page.$eval(".ai-fmts-f", e => e.hidden) && await page.$eval('[data-mkc="quiz"]', e => e.hidden), "with no quiz, Question Formats and the quiz count are hidden");
+    // (the sheet redraws a moment after the tap: wait for it rather than reading straight away)
+    ok(await page.waitForFunction(() => { const f = document.querySelector(".ai-fmts-f"), q = document.querySelector('[data-mkc="quiz"]'); return !!(f && q && f.hidden && q.hidden); }, null, {timeout: 3000}).then(() => true, () => false), "with no quiz, Question Formats and the quiz count are hidden");
     await page.click('[data-mk-tab="paste"]');
     ok(!(await page.$eval("#mkPane-paste", e => e.hidden)) && await page.$eval("#mkPane-files", e => e.hidden), "the Paste tab shows the paste box");
     await page.fill("#aiPaste", NOTES);
