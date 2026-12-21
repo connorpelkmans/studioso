@@ -223,7 +223,8 @@ async function check(){
     if (me.dropped) return;
     const got = parse(r && r.data, items, M);
     // material about another topic: no score, nothing recorded, and the sheet says how to fix it (and no free check is used)
-    if (!me.general && got.fit === "no") { me.mis = {about: got.about}; done(); return; }
+    // (not over and over, though: PLAN.freeFail counts the third in a row as the free check)
+    if (!me.general && got.fit === "no") { if (locked(me.exId) && !me.paid && PLAN.freeFail) { await PLAN.freeFail("teach", me.exId, {tool: "teach"}); if (me.dropped) return; } me.mis = {about: String(got.about || "").slice(0, 200)}; done(); return; }
     // the check worked: the free plan's free check is taken now (if it can't be, takeRun says why and the result isn't shown)
     if (!(await takeFree())) { done(); return; }
     if (me.dropped) return;

@@ -173,6 +173,8 @@ async function begin(me){
     if (locked(me.exId) && !me.took && left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("quiz", WHY); return; }
     const qs = await write(me);
     if (me.dropped) return;
+    // no questions costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+    if (!qs.length && locked(me.exId) && !me.took && PLAN.freeFail) { if (await PLAN.freeFail("quiz", null, {why: WHY})) me.took = true; if (me.dropped) return; }
     if (!qs.length) throw new Error("Couldn't write questions from this material. Link a deck or note with more on this topic, then try again.");
     if (locked(me.exId) && !me.took) {
       if (!(await PLAN.takeRun("quiz", null, {quiet: true, why: WHY}))) { if (dlg.open && Q === me) dlg.close(); return; }

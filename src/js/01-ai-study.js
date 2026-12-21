@@ -404,7 +404,9 @@ function photoNoteSheet(file, o){
         system: "You turn photos of whiteboards, lecture slides and handwritten notes into clean, organized typed study notes. The student's own handwriting and whiteboard writing may be transcribed as written; anything printed (slides, handouts, textbook pages) becomes concise notes in its own wording: keep its terms, definitions and key sentences as written. Cover everything that matters, fix obvious typos, expand cryptic abbreviations only when you're sure, keep formulas and numbers exactly, and organize with short headings and bullets. If something is unreadable, write [unclear]. Describe diagrams briefly in words. List any due dates or exam dates you see, resolving them relative to today. Return JSON only."});
       const d = r.data, cSel = $("#pnCourse").value, guess = coursesArr().find(c => (c.code || c.name).toLowerCase() === String(d.course || "").toLowerCase());
       S.result = {title: String(d.title || "").trim(), notes: String(d.notes || "").trim(), courseId: cSel || (guess ? guess.id : ""), dates: (d.dates || []).filter(x => x && x.title && isDate(x.due)).map(x => ({title: String(x.title), type: TYPES.includes(x.type) ? x.type : "Assignment", due: x.due, time: /^\d\d:\d\d$/.test(x.time || "") ? x.time : "", on: true}))};
-      if (!S.result.notes) { S.result = null; throw aiErr("empty", "Couldn't read anything in those photos. Try a clearer, closer photo."); }
+      // unreadable photos cost nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free note)
+      if (!S.result.notes && takeHere && PLAN.freeFail) { S.result = null; await PLAN.freeFail("photo", null, {tool: "photo", why: PN_WHY}); if (S.dropped) { S.busy = false; return; } }
+      if (!S.result || !S.result.notes) { S.result = null; throw aiErr("empty", "Couldn't read anything in those photos. Try a clearer, closer photo."); }
       if (takeHere) {
         const ok = await PLAN.takeRun("photo", null, {why: PN_WHY});
         if (!ok) { S.result = null; S.busy = false; if (S.dropped) return; plain(); status.textContent = ""; go.disabled = false; go.classList.remove("busy"); return; }

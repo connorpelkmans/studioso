@@ -650,7 +650,40 @@ window.__sbPlanObj = () => PLAN;
   // due: the exam's or paper's due date ("forecast" and "writing": the task's own, else it's asked for first); rev: the PDF's
   // revision ("pdfedit"); prev: the revision the editor saved it from
   const ENDED = kind => `The free plan's Pro tools on this ${SLOT_WORD[kind] || "item"} ended the day after it was due. It's still here to read and export.`;
+  /* A free AI use counts only once its answer can be used, so an answer that can't be (a photo it can't read, no questions back,
+     an answer that isn't the right shape) costs nothing. So that can't be repeated on purpose for free (the AI's own words back,
+     again and again), the app keeps how many came back unusable this period, as the Starter AI server does (FAIL_PAUSE): the first
+     FREE_FAILS cost nothing, and the next counts as the free use. Any use that counts starts it again. Only what the AI sent back
+     is counted, never a connection or AI error, a cancel, or Starter AI (whose server already counts these) */
+  const FREE_FAILS = 2, FAILS_KEY = "studyboard:freeFails";
+  const failsAll = () => { try { const o = JSON.parse(localStorage.getItem(FAILS_KEY) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+  const failsPut = o => { try { localStorage.setItem(FAILS_KEY, JSON.stringify(o)); } catch (e) {} };
+  const failWho = () => { try { const u = U(); return (u && u.id) || "local"; } catch (e) { return "local"; } };
+  const failKey = (kind, id) => { const rule = ruleOf(kind); return [failWho(), kind, runPeriod(kind).key, perThing(rule) && id ? String(id).slice(0, 200) : ""].join("|"); };
+  function failsClear(kind){
+    const all = failsAll(), pre = failWho() + "|" + kind + "|"; let ch = false;
+    Object.keys(all).forEach(k => { if (k.startsWith(pre)) { delete all[k]; ch = true; } });
+    if (ch) failsPut(all);
+  }
+  async function freeFail(kind, id, o){
+    o = o || {};
+    if (!paywall() || paid() || !ruleOf(kind)) return false;
+    try { if (o.tool && typeof aiStarterTakes === "function" && aiStarterTakes(o.tool)) return false; } catch (e) {}
+    const all = failsAll(), k = failKey(kind, id), n = (Number(all[k]) || 0) + 1;
+    // this period's only: an older period's are dropped as it goes
+    const cur = runPeriod(kind).key; Object.keys(all).forEach(x => { const p = x.split("|"); if (p[1] === kind && p[2] !== cur) delete all[x]; });
+    if (n <= FREE_FAILS) { all[k] = n; failsPut(all); return false; }
+    failsPut(all);
+    const ok = await takeRun(kind, id, {quiet: true, why: o.why});
+    if (ok) toast(`That's ${n === FREE_FAILS + 1 ? "the third answer in a row" : "another answer"} that couldn't be used, so this one counted as your free ${runWords(kind, 1)}. Try a clearer photo or question next time.`, null, null, {error: true});
+    return ok;
+  }
   async function takeRun(kind, id, o){
+    const ok = await takeRun0(kind, id, o);
+    if (ok) failsClear(kind);
+    return ok;
+  }
+  async function takeRun0(kind, id, o){
     o = o || {};
     // only a verified plan (the signed token or the server's row) skips the server; the quick "was Pro last time" hint doesn't
     if (!paywall() || paid()) return true;
@@ -2019,7 +2052,7 @@ window.__sbPlanObj = () => PLAN;
     devicesSheet: () => devicesSheet(false),
     // the yearly price as a month ("$3.75"), in the price's own currency and style; "" when unknown
     yearlyPerMonth: () => { try { const y = prx().yearly, n = price(y); return n ? priceLike(y, n / 12) : ""; } catch (e) { return ""; } },
-    yearlyIntro, aiPending, freeWeeksWait, freeWeeksTry, freeWeeksAtSetup: () => paywall() && fwSetup(), turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, aiPending, freeWeeksWait, freeWeeksTry, freeWeeksAtSetup: () => paywall() && fwSetup(), turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, freeFail, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     // the free plan's "one of each" (an exam, a paper and FREE_PRESENTATIONS presentations a term)
     FREE_PRESENTATIONS, REHEARSE_FREE_BASICS, REHEARSE_GRACE_DAYS, REHEARSE_EXTEND_MAX_DAYS, REHEARSE_SAME_TALK_YES, REHEARSE_SAME_OVERLAP, REHEARSE_SAME_TITLES,
     runTerm: kind => runPeriod(kind).key, runsGuest: () => !U() && !runsLocal(),

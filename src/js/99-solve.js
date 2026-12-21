@@ -51,6 +51,8 @@ const SOLVE = (() => {
 
 const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
 const left = () => { try { return PLAN.runsLeft("solve"); } catch (e) { return 0; } };
+// why the AI couldn't solve it, in a sentence or two at most (the full note shows only with a worked solution)
+const shortNote = t => { t = String(t || "").replace(/\s+/g, " ").trim(); if (t.length <= 160) return t; const cut = t.slice(0, 160), at = cut.lastIndexOf(" "); return (at > 80 ? cut.slice(0, at) : cut) + "…"; };
 const WHY = "Stuck? Photograph or type any homework question and get it worked step by step, with the reason for each step and a similar one to try.";
 const SCHEMA = {type: "OBJECT", properties: {
   readable: {type: "BOOLEAN", description: "false when the question can't be read or isn't a question"},
@@ -177,7 +179,10 @@ function open(o){
       const r = await aiCall({task: "tutor", tool: "solve", maxTokens: 12000, temperature: 0.2, schema: SCHEMA, system: SYSTEM, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts: S.srcs.map(s => s.part).concat({text: ask})});
       const R = SOLVE.clean(r.data, fill);
       S.busy = false; if (S.dropped) return;
-      if (!SOLVE.ok(R)) throw aiErr("empty", R.note || (S.srcs.length ? "Couldn't read a question in that photo. Try a closer, sharper photo of just the one question, or type it." : "Couldn't work that one out. Try wording the question in full."));
+      // an answer that can't be used costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free
+      // problem); the AI's own note is cut short, so the reason can't carry the answer
+      if (!SOLVE.ok(R) && locked()) { S.busy = true; await PLAN.freeFail("solve", null, {tool: "solve"}); S.busy = false; if (S.dropped) return; }
+      if (!SOLVE.ok(R)) throw aiErr("empty", shortNote(R.note) || (S.srcs.length ? "Couldn't read a question in that photo. Try a closer, sharper photo of just the one question, or type it." : "Couldn't work that one out. Try wording the question in full."));
       if (locked()) {
         S.busy = true; const ok = await PLAN.takeRun("solve", null, {quiet: true}); S.busy = false;
         if (S.dropped) return;

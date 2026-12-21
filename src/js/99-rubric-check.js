@@ -421,6 +421,8 @@ async function run(id){
       parts: [{text: RBC.prompt({title: t.title, course: c ? courseLabel(c) : "", crits: cr, rubric: R.rubric, draft, brief: briefOf(t)})}]});
     if (ac && ac.signal.aborted) return;
     const out = RBC.parse(res && res.data, cr, draft.text);
+    // an answer that makes no sense costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+    if (!out && lockedFor(id) && PLAN.freeFail) { await PLAN.freeFail("rubric", id, {tool: "paper"}); if (ac && ac.signal.aborted) return; }
     if (!out) throw Object.assign(new Error("The AI's answer didn't make sense. Try again."), {code: "bad"});
     // the check worked: this month's free one is taken now, on the server (if it can't be, takeRun says why and nothing is kept)
     if (lockedFor(id) && !(await PLAN.takeRun("rubric", id))) { if (R.ac === ac) { R.busy = false; R.ac = null; } if (R.tid === id && shown()) draw(); return; }

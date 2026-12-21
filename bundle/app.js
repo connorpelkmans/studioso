@@ -11247,7 +11247,9 @@ function photoNoteSheet(file, o){
         system: "You turn photos of whiteboards, lecture slides and handwritten notes into clean, organized typed study notes. The student's own handwriting and whiteboard writing may be transcribed as written; anything printed (slides, handouts, textbook pages) becomes concise notes in its own wording: keep its terms, definitions and key sentences as written. Cover everything that matters, fix obvious typos, expand cryptic abbreviations only when you're sure, keep formulas and numbers exactly, and organize with short headings and bullets. If something is unreadable, write [unclear]. Describe diagrams briefly in words. List any due dates or exam dates you see, resolving them relative to today. Return JSON only."});
       const d = r.data, cSel = $("#pnCourse").value, guess = coursesArr().find(c => (c.code || c.name).toLowerCase() === String(d.course || "").toLowerCase());
       S.result = {title: String(d.title || "").trim(), notes: String(d.notes || "").trim(), courseId: cSel || (guess ? guess.id : ""), dates: (d.dates || []).filter(x => x && x.title && isDate(x.due)).map(x => ({title: String(x.title), type: TYPES.includes(x.type) ? x.type : "Assignment", due: x.due, time: /^\d\d:\d\d$/.test(x.time || "") ? x.time : "", on: true}))};
-      if (!S.result.notes) { S.result = null; throw aiErr("empty", "Couldn't read anything in those photos. Try a clearer, closer photo."); }
+      // unreadable photos cost nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free note)
+      if (!S.result.notes && takeHere && PLAN.freeFail) { S.result = null; await PLAN.freeFail("photo", null, {tool: "photo", why: PN_WHY}); if (S.dropped) { S.busy = false; return; } }
+      if (!S.result || !S.result.notes) { S.result = null; throw aiErr("empty", "Couldn't read anything in those photos. Try a clearer, closer photo."); }
       if (takeHere) {
         const ok = await PLAN.takeRun("photo", null, {why: PN_WHY});
         if (!ok) { S.result = null; S.busy = false; if (S.dropped) return; plain(); status.textContent = ""; go.disabled = false; go.classList.remove("busy"); return; }
@@ -32640,7 +32642,40 @@ window.__sbPlanObj = () => PLAN;
   // due: the exam's or paper's due date ("forecast" and "writing": the task's own, else it's asked for first); rev: the PDF's
   // revision ("pdfedit"); prev: the revision the editor saved it from
   const ENDED = kind => `The free plan's Pro tools on this ${SLOT_WORD[kind] || "item"} ended the day after it was due. It's still here to read and export.`;
+  /* A free AI use counts only once its answer can be used, so an answer that can't be (a photo it can't read, no questions back,
+     an answer that isn't the right shape) costs nothing. So that can't be repeated on purpose for free (the AI's own words back,
+     again and again), the app keeps how many came back unusable this period, as the Starter AI server does (FAIL_PAUSE): the first
+     FREE_FAILS cost nothing, and the next counts as the free use. Any use that counts starts it again. Only what the AI sent back
+     is counted, never a connection or AI error, a cancel, or Starter AI (whose server already counts these) */
+  const FREE_FAILS = 2, FAILS_KEY = "studyboard:freeFails";
+  const failsAll = () => { try { const o = JSON.parse(localStorage.getItem(FAILS_KEY) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+  const failsPut = o => { try { localStorage.setItem(FAILS_KEY, JSON.stringify(o)); } catch (e) {} };
+  const failWho = () => { try { const u = U(); return (u && u.id) || "local"; } catch (e) { return "local"; } };
+  const failKey = (kind, id) => { const rule = ruleOf(kind); return [failWho(), kind, runPeriod(kind).key, perThing(rule) && id ? String(id).slice(0, 200) : ""].join("|"); };
+  function failsClear(kind){
+    const all = failsAll(), pre = failWho() + "|" + kind + "|"; let ch = false;
+    Object.keys(all).forEach(k => { if (k.startsWith(pre)) { delete all[k]; ch = true; } });
+    if (ch) failsPut(all);
+  }
+  async function freeFail(kind, id, o){
+    o = o || {};
+    if (!paywall() || paid() || !ruleOf(kind)) return false;
+    try { if (o.tool && typeof aiStarterTakes === "function" && aiStarterTakes(o.tool)) return false; } catch (e) {}
+    const all = failsAll(), k = failKey(kind, id), n = (Number(all[k]) || 0) + 1;
+    // this period's only: an older period's are dropped as it goes
+    const cur = runPeriod(kind).key; Object.keys(all).forEach(x => { const p = x.split("|"); if (p[1] === kind && p[2] !== cur) delete all[x]; });
+    if (n <= FREE_FAILS) { all[k] = n; failsPut(all); return false; }
+    failsPut(all);
+    const ok = await takeRun(kind, id, {quiet: true, why: o.why});
+    if (ok) toast(`That's ${n === FREE_FAILS + 1 ? "the third answer in a row" : "another answer"} that couldn't be used, so this one counted as your free ${runWords(kind, 1)}. Try a clearer photo or question next time.`, null, null, {error: true});
+    return ok;
+  }
   async function takeRun(kind, id, o){
+    const ok = await takeRun0(kind, id, o);
+    if (ok) failsClear(kind);
+    return ok;
+  }
+  async function takeRun0(kind, id, o){
     o = o || {};
     // only a verified plan (the signed token or the server's row) skips the server; the quick "was Pro last time" hint doesn't
     if (!paywall() || paid()) return true;
@@ -34009,7 +34044,7 @@ window.__sbPlanObj = () => PLAN;
     devicesSheet: () => devicesSheet(false),
     // the yearly price as a month ("$3.75"), in the price's own currency and style; "" when unknown
     yearlyPerMonth: () => { try { const y = prx().yearly, n = price(y); return n ? priceLike(y, n / 12) : ""; } catch (e) { return ""; } },
-    yearlyIntro, aiPending, freeWeeksWait, freeWeeksTry, freeWeeksAtSetup: () => paywall() && fwSetup(), turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, aiPending, freeWeeksWait, freeWeeksTry, freeWeeksAtSetup: () => paywall() && fwSetup(), turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, takeRun, freeFail, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     // the free plan's "one of each" (an exam, a paper and FREE_PRESENTATIONS presentations a term)
     FREE_PRESENTATIONS, REHEARSE_FREE_BASICS, REHEARSE_GRACE_DAYS, REHEARSE_EXTEND_MAX_DAYS, REHEARSE_SAME_TALK_YES, REHEARSE_SAME_OVERLAP, REHEARSE_SAME_TITLES,
     runTerm: kind => runPeriod(kind).key, runsGuest: () => !U() && !runsLocal(),
@@ -39599,6 +39634,8 @@ Return JSON only.`;
       const r = await aiMakeStudySet({sources: [textSource(T, text)], style: TUTOR_STYLE, difficulty: "mixed", cards: false, quiz: true, quizCount: "5", courseName: c ? c.name : ""});
       if (S.tutor !== tu) return;
       const qs = r.questions.filter(q => ["single", "truefalse", "short"].includes(q.type)).slice(0, 5);
+      // no questions costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+      if (!qs.length && proLocked() && typeof PLAN !== "undefined" && PLAN && PLAN.freeFail) { await PLAN.freeFail("quiz", null, {why: WHYQ}); if (S.tutor !== tu) return; }
       if (!qs.length) throw aiErr("empty", "Couldn't write questions from this material. Try asking about something your notes cover in more detail.");
       if (proLocked()) { if (typeof PLAN === "undefined" || !PLAN || !(await PLAN.takeRun("quiz", null, {quiet: true, why: WHYQ}))) { if (S.tutor === tu) close(); return; } if (S.tutor !== tu) return; took = tu.free = true; }
       Object.assign(tu, {state: "ready", qs});
@@ -131485,6 +131522,8 @@ async function run(id){
       parts: [{text: RBC.prompt({title: t.title, course: c ? courseLabel(c) : "", crits: cr, rubric: R.rubric, draft, brief: briefOf(t)})}]});
     if (ac && ac.signal.aborted) return;
     const out = RBC.parse(res && res.data, cr, draft.text);
+    // an answer that makes no sense costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+    if (!out && lockedFor(id) && PLAN.freeFail) { await PLAN.freeFail("rubric", id, {tool: "paper"}); if (ac && ac.signal.aborted) return; }
     if (!out) throw Object.assign(new Error("The AI's answer didn't make sense. Try again."), {code: "bad"});
     // the check worked: this month's free one is taken now, on the server (if it can't be, takeRun says why and nothing is kept)
     if (lockedFor(id) && !(await PLAN.takeRun("rubric", id))) { if (R.ac === ac) { R.busy = false; R.ac = null; } if (R.tid === id && shown()) draw(); return; }
@@ -132297,7 +132336,8 @@ async function check(){
     if (me.dropped) return;
     const got = parse(r && r.data, items, M);
     // material about another topic: no score, nothing recorded, and the sheet says how to fix it (and no free check is used)
-    if (!me.general && got.fit === "no") { me.mis = {about: got.about}; done(); return; }
+    // (not over and over, though: PLAN.freeFail counts the third in a row as the free check)
+    if (!me.general && got.fit === "no") { if (locked(me.exId) && !me.paid && PLAN.freeFail) { await PLAN.freeFail("teach", me.exId, {tool: "teach"}); if (me.dropped) return; } me.mis = {about: String(got.about || "").slice(0, 200)}; done(); return; }
     // the check worked: the free plan's free check is taken now (if it can't be, takeRun says why and the result isn't shown)
     if (!(await takeFree())) { done(); return; }
     if (me.dropped) return;
@@ -133226,6 +133266,8 @@ async function begin(me){
     if (locked(me.exId) && !me.took && left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("quiz", WHY); return; }
     const qs = await write(me);
     if (me.dropped) return;
+    // no questions costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+    if (!qs.length && locked(me.exId) && !me.took && PLAN.freeFail) { if (await PLAN.freeFail("quiz", null, {why: WHY})) me.took = true; if (me.dropped) return; }
     if (!qs.length) throw new Error("Couldn't write questions from this material. Link a deck or note with more on this topic, then try again.");
     if (locked(me.exId) && !me.took) {
       if (!(await PLAN.takeRun("quiz", null, {quiet: true, why: WHY}))) { if (dlg.open && Q === me) dlg.close(); return; }
@@ -133408,6 +133450,8 @@ const SOLVE = (() => {
 
 const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
 const left = () => { try { return PLAN.runsLeft("solve"); } catch (e) { return 0; } };
+// why the AI couldn't solve it, in a sentence or two at most (the full note shows only with a worked solution)
+const shortNote = t => { t = String(t || "").replace(/\s+/g, " ").trim(); if (t.length <= 160) return t; const cut = t.slice(0, 160), at = cut.lastIndexOf(" "); return (at > 80 ? cut.slice(0, at) : cut) + "…"; };
 const WHY = "Stuck? Photograph or type any homework question and get it worked step by step, with the reason for each step and a similar one to try.";
 const SCHEMA = {type: "OBJECT", properties: {
   readable: {type: "BOOLEAN", description: "false when the question can't be read or isn't a question"},
@@ -133534,7 +133578,10 @@ function open(o){
       const r = await aiCall({task: "tutor", tool: "solve", maxTokens: 12000, temperature: 0.2, schema: SCHEMA, system: SYSTEM, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts: S.srcs.map(s => s.part).concat({text: ask})});
       const R = SOLVE.clean(r.data, fill);
       S.busy = false; if (S.dropped) return;
-      if (!SOLVE.ok(R)) throw aiErr("empty", R.note || (S.srcs.length ? "Couldn't read a question in that photo. Try a closer, sharper photo of just the one question, or type it." : "Couldn't work that one out. Try wording the question in full."));
+      // an answer that can't be used costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free
+      // problem); the AI's own note is cut short, so the reason can't carry the answer
+      if (!SOLVE.ok(R) && locked()) { S.busy = true; await PLAN.freeFail("solve", null, {tool: "solve"}); S.busy = false; if (S.dropped) return; }
+      if (!SOLVE.ok(R)) throw aiErr("empty", shortNote(R.note) || (S.srcs.length ? "Couldn't read a question in that photo. Try a closer, sharper photo of just the one question, or type it." : "Couldn't work that one out. Try wording the question in full."));
       if (locked()) {
         S.busy = true; const ok = await PLAN.takeRun("solve", null, {quiet: true}); S.busy = false;
         if (S.dropped) return;
@@ -134186,6 +134233,8 @@ function open(exId){
       const reuse = pastText ? MOCK.reuseIndex(pastText, mat.text) : null;
       const gapOk = !!(S.past || S.style);
       let qs = paperOf(r.data || {}, {reuse, copy, max: S.n, gapOk, plan: P});
+      // a paper that can't be used costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+      if (qs.length < Math.min(5, S.n) && lockedHere(exId) && PLAN.freeFail) { S.busy = true; await PLAN.freeFail("mock", exId, {tool: "exam", why: WHY}); S.busy = false; if (S.dropped) return; }
       if (qs.length < Math.min(5, S.n)) throw aiErr("empty", "Couldn't write a full paper from that material. Try again, or link more notes to the exam's topics.");
       // checked before the student sees it: the app's own checks, then the AI as the examiner, who rewrites what's wrong
       let fixed = 0;
@@ -147790,6 +147839,8 @@ const LINKCARDS = (() => {
         .concat((o.files || []).filter(s => s && s.part));
       const r = await aiMakeStudySet({light: true, sources, style: o.style, difficulty: o.difficulty, cards: o.cards, quiz: o.quiz, cases: o.cases, caseCount: o.caseCount, caseStyle: o.caseStyle, cardCount: o.cardCount, quizCount: o.quizCount, courseName: courseOf(o.courseId) ? courseOf(o.courseId).name : "", signal: ac && ac.signal}, m => spin(esc(m)));
       if (ac && ac.signal.aborted) return;
+      // nothing made costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the term's free one)
+      if (!r.cards.length && !r.questions.length && !r.cases.length && locked() && typeof PLAN !== "undefined" && PLAN && PLAN.freeFail) await PLAN.freeFail("link", null, {tool: "cards", why: WHY});
       if (!r.cards.length && !r.questions.length && !r.cases.length) throw aiErr("empty", "The AI couldn't make anything from that source. Try another link, or paste the text instead.");
       if (!r.title) r.title = title;
       if (d.archived) (r.notes = r.notes || []).unshift(`Made from the Internet Archive's copy of this page from ${aiArchDate(d.archived.date)}, because the site doesn't let apps read it. It may be a little out of date.`);

@@ -329,6 +329,8 @@ const LINKCARDS = (() => {
         .concat((o.files || []).filter(s => s && s.part));
       const r = await aiMakeStudySet({light: true, sources, style: o.style, difficulty: o.difficulty, cards: o.cards, quiz: o.quiz, cases: o.cases, caseCount: o.caseCount, caseStyle: o.caseStyle, cardCount: o.cardCount, quizCount: o.quizCount, courseName: courseOf(o.courseId) ? courseOf(o.courseId).name : "", signal: ac && ac.signal}, m => spin(esc(m)));
       if (ac && ac.signal.aborted) return;
+      // nothing made costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the term's free one)
+      if (!r.cards.length && !r.questions.length && !r.cases.length && locked() && typeof PLAN !== "undefined" && PLAN && PLAN.freeFail) await PLAN.freeFail("link", null, {tool: "cards", why: WHY});
       if (!r.cards.length && !r.questions.length && !r.cases.length) throw aiErr("empty", "The AI couldn't make anything from that source. Try another link, or paste the text instead.");
       if (!r.title) r.title = title;
       if (d.archived) (r.notes = r.notes || []).unshift(`Made from the Internet Archive's copy of this page from ${aiArchDate(d.archived.date)}, because the site doesn't let apps read it. It may be a little out of date.`);

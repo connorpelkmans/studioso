@@ -1368,6 +1368,8 @@ Return JSON only.`;
       const r = await aiMakeStudySet({sources: [textSource(T, text)], style: TUTOR_STYLE, difficulty: "mixed", cards: false, quiz: true, quizCount: "5", courseName: c ? c.name : ""});
       if (S.tutor !== tu) return;
       const qs = r.questions.filter(q => ["single", "truefalse", "short"].includes(q.type)).slice(0, 5);
+      // no questions costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+      if (!qs.length && proLocked() && typeof PLAN !== "undefined" && PLAN && PLAN.freeFail) { await PLAN.freeFail("quiz", null, {why: WHYQ}); if (S.tutor !== tu) return; }
       if (!qs.length) throw aiErr("empty", "Couldn't write questions from this material. Try asking about something your notes cover in more detail.");
       if (proLocked()) { if (typeof PLAN === "undefined" || !PLAN || !(await PLAN.takeRun("quiz", null, {quiet: true, why: WHYQ}))) { if (S.tutor === tu) close(); return; } if (S.tutor !== tu) return; took = tu.free = true; }
       Object.assign(tu, {state: "ready", qs});

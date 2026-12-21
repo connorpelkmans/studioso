@@ -511,6 +511,8 @@ function open(exId){
       const reuse = pastText ? MOCK.reuseIndex(pastText, mat.text) : null;
       const gapOk = !!(S.past || S.style);
       let qs = paperOf(r.data || {}, {reuse, copy, max: S.n, gapOk, plan: P});
+      // a paper that can't be used costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+      if (qs.length < Math.min(5, S.n) && lockedHere(exId) && PLAN.freeFail) { S.busy = true; await PLAN.freeFail("mock", exId, {tool: "exam", why: WHY}); S.busy = false; if (S.dropped) return; }
       if (qs.length < Math.min(5, S.n)) throw aiErr("empty", "Couldn't write a full paper from that material. Try again, or link more notes to the exam's topics.");
       // checked before the student sees it: the app's own checks, then the AI as the examiner, who rewrites what's wrong
       let fixed = 0;

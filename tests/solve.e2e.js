@@ -81,13 +81,22 @@ const txt = (page, q) => page.evaluate(q => { const e = document.querySelector(q
       ctx.aiReply = {readable: false, question: "", steps: [], answer: "", note: "The photo is too blurry to read. Retake it closer, with just the one question."};
       await page.fill("#slvText", "what about this one then"); await page.click("#slvGo"); await page.waitForFunction(() => /too blurry/.test((document.querySelector("#slvStatus") || {}).textContent || ""));
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === before && await page.evaluate(() => !document.querySelector("#slvGo").disabled), "a question that can't be read says why, costs nothing, and can be tried again");
+      // but not over and over: the second unusable answer in a row costs nothing too, and the third counts as the free problem
+      const tryAgain = async () => { const n0 = ctx.aiCalls.length; await page.click("#slvGo"); for (let i = 0; i < 100 && ctx.aiCalls.length === n0; i++) await page.waitForTimeout(50); await page.waitForFunction(() => !document.querySelector("#slvGo").disabled); await page.waitForTimeout(200); };
+      await tryAgain();
+      ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === before, "a second unusable answer in a row costs nothing too");
+      ctx.aiReply = {readable: false, question: "", steps: [], answer: "", note: "Sorry, I can't solve that. " + "Here is everything I know about it instead. ".repeat(12)};
+      await tryAgain();
+      ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === before - 1 && /counted as your free solved problem/.test(await txt(page, "#toast")), "the third in a row counts as the free problem, and says so");
+      ok((await txt(page, "#slvStatus")).length < 200, "and the AI's own reason is cut short, so it can't carry an answer");
+      await page.evaluate(() => { const fr = window.__sbProStudy.state().settings.freeRuns; fr.solve.n = 0; fr.solve.ids = []; });
       // after Show All Steps was chosen once, the next solution opens whole
       ctx.aiReply = BIO; await page.fill("#slvText", "Explain why enzymes stop working at high temperatures."); await page.click("#slvGo"); await page.waitForSelector(".slv-ans");
       ok(await page.locator(".slv-step").count() === 3, "having chosen Show All Steps once, the next one opens with every step");
       // the free ones run out: the shared locked look, saying when the next comes (E1: in place of the Pro sheet)
       await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); });
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === before - 1, "a worked answer uses one");
-      await page.click("#slvNew"); await page.waitForSelector("#slvText");
+      await F.act(page, "solve-open"); await page.waitForSelector("#slvText");
       await page.fill("#slvText", "Explain why enzymes stop working when it gets cold."); await page.click("#slvGo"); await page.waitForSelector(".slv-ans");
       await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); });
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === 0, "both used");
