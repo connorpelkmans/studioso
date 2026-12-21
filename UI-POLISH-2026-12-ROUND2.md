@@ -4,6 +4,8 @@ A second pass over the newest version of the app (after group calls, Write on Sl
 
 Most fixes that aren't part of one feature live in `src/css/105-polish-*.css` (one file per area, loaded last). The rest are in the feature's own file.
 
+**Review status (Dec 21):** fixes 1–11 approved; the rest are still to be reviewed.
+
 ## Board, Today's Plan, Calendar, Schedule, Crunch, Exam Mode (21)
 1. **Now/Next tag no longer cut off in the day strip.** Late in the day the Next tag on a short task block was clipped to "NEX" beside its length. The tag now drops under the length when there isn't room.
 2. **"Day ends" stays on one line.** In the evening the last tile broke into "Day / ends / 11:00 PM". "Day ends" now stays together, so the tile reads "Day ends" over the time.

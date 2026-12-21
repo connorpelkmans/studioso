@@ -4,6 +4,8 @@ A third pass over the newest version of the app, after the round-2 fixes. It has
 
 Most fixes that aren't part of one feature live in `src/css/106-polish-*.css` (one file per area, loaded last). The rest are in the feature's own file.
 
+**Review status (Dec 21):** fixes 1–30 approved; the rest are still to be reviewed.
+
 ## Board, Plan, Schedule, Due Dates, Crunch and Weekly Review (22)
 1. **Linked row no longer boxed in.** The task sheet's Linked row picked up Last Look's list style (both used the class lk-list), so its chips sat in a stray box with a thick left edge, and several links would stack in a column. Last Look's rules now apply only to its own list, so the chips sit in the row beside "Linked".
 2. **Weekly Review headings in Title Case.** Section headings were in sentence case ("What got done", "Time studied", "Dates that passed", "Next week", "Exams and quizzes coming up") while "2 Moves for Next Week" in the same sheet, and every other sheet, uses Title Case. They are Title Case now.
