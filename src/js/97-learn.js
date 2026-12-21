@@ -26,8 +26,8 @@
     const mix = (a, rnd) => { rnd = rnd || Math.random; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
     /* Comparing answers */
-    // case, accents, formatting marks, punctuation (and in plain, "the/a/an") don't count
-    const marks = s => norm(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\*\*|~~|==|`/g, "")
+    // case, accents, formatting marks, punctuation (and in plain, "the/a/an") don't count; nor do full-width letters, or katakana typed as hiragana (シュウ = しゅう)
+    const marks = s => norm(s).normalize("NFKC").replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60)).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\*\*|~~|==|`/g, "")
       .replace(/[^\p{L}\p{N}%.\- ]+/gu, " ").replace(/\.+(?=\s|$)/g, " ").replace(/(^|\s)[.\-]+(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
     const plain = s => marks(s).replace(/\b(the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
     function lev(a, b){

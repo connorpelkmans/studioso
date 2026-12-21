@@ -173,13 +173,15 @@ const TB = (() => {
       (data.notes || []).map(n => [labelFor("note", n), cname(courses, n.courseId), n.text, isoDay(n.updated), isoDay(n.created), !!n.archived]));
     if (w("grades")) {
       const gt = (data.tasks || []).filter(t => t.mark && pctOf(t) !== "");
-      f["grades.csv"] = csv(["course", "assessment", "type", "weight_percent", "score", "out_of", "percent", "date"], gt.map(t => [cname(courses, t.courseId), t.title, t.type, nz(t.weight), t.mark.got, t.mark.outOf, pctOf(t), t.due]));
+      // the Grades page's view of the live data: a weight given by a category or shared out, and the current grade it shows
+      let V = null; try { V = window.SBGRADES && SBGRADES.exportView && want && want.live ? SBGRADES.exportView() : null; } catch (e) { V = null; }
+      f["grades.csv"] = csv(["course", "assessment", "type", "weight_percent", "score", "out_of", "percent", "date"], gt.map(t => [cname(courses, t.courseId), t.title, t.type, nz(t.weight) !== "" ? t.weight : V && V.w[t.id] != null ? V.w[t.id] : "", t.mark.got, t.mark.outOf, pctOf(t), t.due]));
       const by = {}; gt.forEach(t => { (by[t.courseId || ""] = by[t.courseId || ""] || []).push(t); });
       f["grades-summary.csv"] = csv(["course", "graded_items", "graded_weight_percent", "current_percent", "goal_percent"], Object.keys(by).map(cid => {
         const l = by[cid], wt = l.filter(t => Number(t.weight) > 0 && t.xc !== true), tw = wt.reduce((s, t) => s + Number(t.weight), 0);
         const cur = wt.length ? wt.reduce((s, t) => s + pctOf(t) * Number(t.weight), 0) / tw : l.reduce((s, t) => s + pctOf(t), 0) / l.length;
         const g = courses[cid] && courses[cid].grading;
-        return [cname(courses, cid), l.length, tw ? Math.round(tw * 10) / 10 : "", Math.round(cur * 10) / 10, g ? nz(g.goal) : ""];
+        return [cname(courses, cid), l.length, tw ? Math.round(tw * 10) / 10 : "", V && V.cur[cid] != null ? V.cur[cid] : Math.round(cur * 10) / 10, g ? nz(g.goal) : ""];
       }));
     }
     if (w("decks")) {
@@ -288,6 +290,9 @@ function normTask(t){
   }
   // a reading's page count (its time comes from the pages and the course's reading pace when it has no hours of its own)
   if (t.pages !== undefined) { const n = Math.round(Number(t.pages)); if (n >= 1 && n <= 5000) t.pages = n; else delete t.pages; }
+  // a reading whose title names its pages ("Read Casebook pp. 135-165", from a syllabus) keeps them as its page count, so the
+  // course's reading pace learns from it like a reading typed with its pages
+  if (t.pages === undefined && t.type === "Reading" && !(Number(t.hours) > 0)) { const m = /\bp{1,2}\.?\s*(\d{1,4})\s*[-–—]\s*(\d{1,4})\b/i.exec(String(t.title || "")); if (m) { const a = +m[1], b = +m[2]; if (b >= a && b - a < 2000) t.pages = b - a + 1; } }
   if (t.latePen != null) { const v = Number(t.latePen); if (t.late === "penalty" && isFinite(v) && v > 0) t.latePen = Math.min(100, v); else delete t.latePen; }
   if (t.pins != null) t.pins = normPins(t.pins);
   if (t.pins && !t.pins.length) delete t.pins;

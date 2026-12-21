@@ -100,6 +100,19 @@ document.addEventListener("keydown", e => {
   const t = e.target; if (t !== document.body && !(t.closest && t.closest(".qa-wrap"))) return;
   e.preventDefault(); ui.qa = null; render(); setTimeout(() => { const i = $("#qaIn"); if (i) i.focus(); }, 30);
 });
+// New repeat copies that land on a day where the same course already has open work sharing a word of the title
+// ("japanese workbook every wednesday" and the syllabus's "Workbook Lesson 13"): [{id, like}]
+function qaRepeatClash(made){
+  const words = s => (String(s || "").toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) || []).filter(w => !/^(every|week|weekly|daily|each|homework|assignment|read|reading|study|class)$/.test(w));
+  const mine = new Set(made.map(t => t.id)), out = [];
+  made.forEach(t => {
+    if (!t || !t.seriesId || !t.courseId || !t.due) return;
+    const w = words(t.title); if (!w.length) return;
+    const hit = tasksArr().find(x => !mine.has(x.id) && x.status !== "done" && x.courseId === t.courseId && x.due === t.due && words(x.title).some(y => w.includes(y)));
+    if (hit) out.push({id: t.id, like: `“${hit.title}”`});
+  });
+  return out.length >= 2 ? out : [];
+}
 function qaAdd(){
   const q = ui.qa; if (!q) return;
   let rule = null;
@@ -122,9 +135,15 @@ function qaAdd(){
   const changes = [].concat(...groups);
   ui.qa = null; ui.qaText = "";
   const one = groups.length === 1 ? changes[0].after : null, ex1 = one && !rule && MILESTONE(one.type) && one.due > todayISO() ? one : null;
-  const label = one && rule ? SBCAPTURE.seriesLabel(one, rule, changes.length) : one ? `Added ${one.title}` : `Added ${changes.length} tasks`;
+  // A repeat for work that's already in the app (the syllabus put "Workbook Lesson 13" on each Wednesday): say so, and offer to
+  // keep only the days that had nothing like it
+  const dup = rule ? qaRepeatClash(changes.map(c => c.after)) : [];
+  let label = one && rule ? SBCAPTURE.seriesLabel(one, rule, changes.length) : one ? `Added ${one.title}` : `Added ${changes.length} tasks`;
+  if (dup.length) label += `. ${dup.length} of them fall on days that already have ${dup[0].like}`;
   if (changes.length) sbHaptic("tap");
-  if (changes.length) applyChanges(changes, label, one ? [ex1 && window.SBPREP ? {label: "Plan My Prep", fn: () => SBPREP.open(ex1.id)} : null, {label: "Edit", fn: () => { if (state.tasks[one.id]) taskForm(state.tasks[one.id]); }}] : undefined); else render();
+  const acts = one ? [ex1 && window.SBPREP ? {label: "Plan My Prep", fn: () => SBPREP.open(ex1.id)} : null, dup.length ? null : {label: "Edit", fn: () => { if (state.tasks[one.id]) taskForm(state.tasks[one.id]); }}] : [];
+  if (dup.length) acts.push({label: `Remove ${dup.length} Repeat${dup.length === 1 ? "" : "s"}`, fn: () => { const ids = dup.map(x => x.id).filter(id => state.tasks[id]); if (ids.length) applyChanges(ids.map(id => ({kind: "task", id, after: null})), `Removed ${ids.length} repeat${ids.length === 1 ? "" : "s"} already covered`); }});
+  if (changes.length) applyChanges(changes, label, acts.length ? acts : undefined); else render();
   const ask = rule ? null : changes.map(c => c.after).find(t => MILESTONE(t.type) && t.due && t.due >= todayISO() && state.tasks[t.id] && !remoteOf(state.tasks[t.id]).v);
   if (ask) { remoteAsk(ask.id); return; }
   setTimeout(() => { const i = $("#qaIn"); if (i) i.focus(); }, 30);

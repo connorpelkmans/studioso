@@ -132,7 +132,7 @@ function examDueCap(due, d, c, rating){
 // pre-exam day, Easy on the last day of the pre-exam window), every one still before the exam. spread: the rating's day was moved this way.
 function rateDues(d, c){
   const today = todayISO(), out = {};
-  ["again", "hard", "good", "easy"].forEach(r => { const due0 = (window.SBPRO && SBPRO.cardPreview ? SBPRO.cardPreview(d, c, r) : "") || nextDue(boxAfter(c, r), r); out[r] = {due0, due: examDueCap(due0, d, c, r)}; });
+  ["again", "hard", "good", "easy"].forEach(r => { const due0 = (window.SBPRO && SBPRO.cardPreview ? SBPRO.cardPreview(d, c, r) : "") || classicDue(boxAfter(c, r), r, c.last, c.seen > 0 && cardDue(c)); out[r] = {due0, due: examDueCap(due0, d, c, r)}; });
   // the spread stays inside the pre-exam window the cap uses (the last slot is EXAM_LAST days before the exam)
   const ex = deckExam(d), n = ex ? dayDiff(today, addDays(ex.due, -EXAM_LAST)) : 0;
   const off = r => dayDiff(today, out[r].due), cap = r => out[r].due < out[r].due0, H = off("hard"), G = off("good"), E = off("easy");
@@ -333,15 +333,20 @@ function viewQuizzes(){
 /* Review hero: what's ready, about how long, and one Start button */
 // Decks with cards to review or learn, in the chosen course
 const readyDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && (cardDue(c) || cardNew(c)))).map(d => d.id);
-// Days you rated at least one card: kept for two weeks, plus the last day each card was seen
+// Days you rated at least one card, as {day: count}. An older version kept a plain list of days: read either shape, write the count.
+function fcDayMap(v){
+  if (Array.isArray(v)) { const o = {}; v.forEach(d => { if (typeof d === "string") o[d] = Math.max(1, o[d] || 0); }); return o; }
+  return v && typeof v === "object" ? Object.assign({}, v) : {};
+}
 function markReviewDay(){
-  const today = todayISO(), had = Array.isArray(state.settings && state.settings.fcDays) ? state.settings.fcDays : [];
-  if (had.includes(today)) return;
-  state.settings = Object.assign({}, state.settings, {fcDays: had.concat(today).filter(d => d > addDays(today, -15)).slice(-15)});
+  const today = todayISO(), raw = state.settings && state.settings.fcDays, cur = fcDayMap(raw);
+  if (!Array.isArray(raw) && Number(cur[today]) > 0) return;
+  cur[today] = Math.max(1, Number(cur[today]) || 0);
+  state.settings = Object.assign({}, state.settings, {fcDays: cur});
   saveSettings();
 }
 function reviewDays(){
-  const out = new Set(Array.isArray(state.settings && state.settings.fcDays) ? state.settings.fcDays : []);
+  const out = new Set(Object.keys(fcDayMap(state.settings && state.settings.fcDays)));
   decksArr().forEach(d => d.cards.forEach(c => { if (c.last) out.add(c.last); }));
   return out;
 }
@@ -708,8 +713,10 @@ function parseCards(text, sep, rows){
     line = by === "\n" ? line : line.replace(/^\n+|\n+$/g, "");
     if (!line.trim()) return;
     let i = -1, s = "";
-    if (sep && sep !== "auto") { s = SEPS[sep]; i = line.indexOf(s); }
-    else for (const cand of ["\t", " - ", " – ", " — ", " : ", ": ", " = ", " ; ", ";", ","]) { const k = line.indexOf(cand); if (k > 0) { i = k; s = cand; break; } }
+    // a separator inside math ($...$, \(...\), \[...\]) is part of the formula: look for it with the math blanked out
+    const flat = line.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+?\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g, m => "\u0001".repeat(m.length));
+    if (sep && sep !== "auto") { s = SEPS[sep]; i = flat.indexOf(s); }
+    else for (const cand of ["\t", " - ", " – ", " — ", " : ", ": ", " = ", " ; ", ";", ","]) { const k = flat.indexOf(cand); if (k > 0) { i = k; s = cand; break; } }
     if (i <= 0) { bad.push(line); return; }
     const front = line.slice(0, i).trim(), back = line.slice(i + s.length).trim();
     if (front && back) out.push({front, back}); else bad.push(line);
@@ -845,6 +852,15 @@ function startStudy(deckIds, onlyIds){
   fcDropToast(); render(); window.scrollTo(0, 0);
 }
 const nextDue = (box, rating) => rating === "again" ? todayISO() : addDays(todayISO(), rating === "hard" ? 1 : BOX_DAYS[Math.min(5, box)]);
+// Classic steps top out at 30 days. A card that was last seen longer ago than that (a long-lived card, or one imported from Anki
+// with a 200-day interval) and is remembered on time keeps growing its gap instead of being cut back to 30 days.
+function classicDue(box, rating, prevLast, wasDue){
+  const due = nextDue(box, rating);
+  if (!wasDue || !prevLast || (rating !== "good" && rating !== "easy")) return due;
+  const gap = dayDiff(prevLast, todayISO());
+  if (!(gap > BOX_DAYS[5])) return due;
+  return addDays(todayISO(), Math.min(365, Math.round(gap * (rating === "easy" ? 2.5 : 1.8))));
+}
 // A classic deck's level after a rating. A card reviewed before it's due (cramming) doesn't go up a level.
 const boxAfter = (c, rating) => rating === "again" ? 0 : rating === "hard" || (c.seen > 0 && !cardDue(c)) ? Math.max(1, c.box) : Math.min(5, c.box + (rating === "easy" ? 2 : 1));
 // A Study or Quiz session starts: an action toast left from the deck page (such as a card's Undo) doesn't follow it in
@@ -863,10 +879,11 @@ function rateCard(rating){
     // the day the button showed, when it was spread out before an exam (rateDues)
     const shown = (() => { try { return rateDues(d, c)[rating]; } catch (e) { return null; } })();
     const sm = window.SBPRO && SBPRO.cardRated ? SBPRO.cardRated(d, c, rating) : null;
+    const prevLast = c.last, wasDue = c.seen > 0 && cardDue(c);
     c.box = boxAfter(c, rating);
     c.seen++; c.last = todayISO(); c.rate = rating;
     if (rating === "again") c.wrong++; else c.right++;
-    c.due = nextDue(c.box, rating);
+    c.due = classicDue(c.box, rating, prevLast, wasDue);
     if (sm) { c.box = sm.box; c.due = sm.due; }
     if (shown && shown.spread) c.due = shown.due;
     d.updated = Date.now();

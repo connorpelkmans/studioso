@@ -2092,7 +2092,7 @@ li.task .pp-row-btn:last-child{margin-right:12px}
 .plan .fh-txt{flex:1 1 220px;min-width:0}
 .plan .fh-ctl{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;margin-left:auto}
 .plan .hours-ctl{display:flex;align-items:center;gap:0;background:transparent;border:1px solid var(--line);border-radius:999px;padding:2px 3px 2px 12px;min-height:36px}
-.plan .hours-ctl .mini{margin-right:4px;font-size:.78rem;color:var(--muted);white-space:nowrap}
+.plan .hours-ctl .mini{margin-right:4px;font-size:.78rem;color:color-mix(in srgb,var(--muted) 55%,var(--ink));white-space:nowrap}
 .plan .hours-ctl b{min-width:36px;font-size:.92rem}
 .plan .hours-ctl .icon-btn.sm{width:30px;height:30px;border-radius:50%;border:0;background:transparent;color:var(--ink);box-shadow:none}
 /* shaded under a mouse only: on a phone a tap left it shaded until the next tap somewhere else; a press shows instead */
@@ -8540,6 +8540,9 @@ html.kb-open .top-add{display:none!important}
 .sfx-vol input[type=range]:disabled{opacity:.45}
 .sfx-vol output{min-width:3.2em;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:var(--muted)}
 @media (max-width:520px){.sfx-vol-row{flex-wrap:wrap}.sfx-vol{width:100%}.sfx-vol input[type=range]{flex:1;width:auto}}
+/* Readable Font (Settings > Accessibility) */
+html[data-readable] body,html[data-readable] input,html[data-readable] textarea,html[data-readable] select,html[data-readable] button{font-family:Verdana,"Atkinson Hyperlegible",Tahoma,"Segoe UI",sans-serif;letter-spacing:.03em;word-spacing:.12em}
+html[data-readable] body{line-height:1.6}
 /* ===== module: 99-smooth.css ===== */
 /* Smooth reveals: only opacity and transform, 160 to 260 ms, so they feel instant and still ease */
 :root{--sm-ease:cubic-bezier(.2,.8,.2,1)}
@@ -10668,7 +10671,7 @@ html[data-plan-top="week"] .plan .fh-ctl.has-stats .hours-ctl{display:none}
 /* Time Today sits in the row with Today's Plan / Task Board */
 .bview-row > .bv-hours{flex:none;margin-inline-start:auto;display:flex;align-items:center}
 .bv-hours .hours-ctl{display:flex;align-items:center;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px 3px;padding-inline-start:12px;min-height:40px;box-sizing:border-box}
-.bv-hours .hours-ctl .mini{margin-inline-end:4px;font-size:.78rem;color:var(--muted);white-space:nowrap}
+.bv-hours .hours-ctl .mini{margin-inline-end:4px;font-size:.78rem;color:color-mix(in srgb,var(--muted) 55%,var(--ink));white-space:nowrap}
 .bv-hours .hours-ctl b{min-width:34px;text-align:center;font-size:.92rem}
 .bv-hours .hours-ctl .icon-btn.sm{width:30px;height:30px;border-radius:50%;border:0;background:transparent;color:var(--ink);box-shadow:none}
 /* shaded under a mouse only: on a phone a tap left it shaded until the next tap somewhere else; a press shows instead */

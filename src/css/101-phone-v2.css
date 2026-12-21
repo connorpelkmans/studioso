@@ -662,7 +662,7 @@ html[data-plan-top="week"] .plan .fh-ctl.has-stats .hours-ctl{display:none}
 /* Time Today sits in the row with Today's Plan / Task Board */
 .bview-row > .bv-hours{flex:none;margin-inline-start:auto;display:flex;align-items:center}
 .bv-hours .hours-ctl{display:flex;align-items:center;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px 3px;padding-inline-start:12px;min-height:40px;box-sizing:border-box}
-.bv-hours .hours-ctl .mini{margin-inline-end:4px;font-size:.78rem;color:var(--muted);white-space:nowrap}
+.bv-hours .hours-ctl .mini{margin-inline-end:4px;font-size:.78rem;color:color-mix(in srgb,var(--muted) 55%,var(--ink));white-space:nowrap}
 .bv-hours .hours-ctl b{min-width:34px;text-align:center;font-size:.92rem}
 .bv-hours .hours-ctl .icon-btn.sm{width:30px;height:30px;border-radius:50%;border:0;background:transparent;color:var(--ink);box-shadow:none}
 /* shaded under a mouse only: on a phone a tap left it shaded until the next tap somewhere else; a press shows instead */

@@ -141,7 +141,10 @@ const IA = (() => {
     const tex = []; s = mathOut(s, tex);
     s = s.replace(/<img\b[^>]*>/gi, () => { if (count) count.pics++; return ""; }).replace(/\[sound:[^\]]*\]/gi, () => { if (count) count.sounds++; return ""; });
     s = s.replace(/<br\s*\/?>/gi, "\n").replace(/<li\b[^>]*>/gi, "\u0001• ").replace(/<\/?(div|p|li|ul|ol|h[1-6]|tr|table|blockquote|pre|section)\b[^>]*>/gi, "\u0001");
+    // furigana: <ruby>漢字<rt>かんじ</rt></ruby> and Anki's " 漢字[かんじ]" both read as 漢字(かんじ)
+    s = s.replace(/<rp\b[^>]*>[\s\S]*?<\/rp\s*>/gi, "").replace(/<rt\b[^>]*>([\s\S]*?)<\/rt\s*>/gi, (m, r) => "(" + r.replace(/<[^>]*>/g, "").trim() + ")");
     s = s.replace(/<[^>]*>/g, "");
+    s = s.replace(/ ?([\u3005\u3006\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u30f5\u30f6]+)\[([\u3040-\u30ff]+)\]/g, "$1($2)");
     s = decodeEnt(s).replace(/ /g, " ").replace(/\n?\u0001+\n?/g, "\n").replace(/\r\n?/g, "\n");
     s = s.split("\n").map(l => l.replace(/[ \t]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
     return tex.length ? s.replace(/\u0002(\d+)\u0003/g, (m, i) => tex[+i] || "") : s;
@@ -317,7 +320,7 @@ const IA = (() => {
     db.each("cards", r => raw.push(r), ["id", "nid", "did", "ord", "type", "queue", "due", "ivl", "factor", "reps", "lapses", "odue", "odid", "data"]);
     const dayDate = due => isoLocal((crt + due * 86400) * 1000);
     const count = {pics: 0, sounds: 0}, groups = new Map();
-    let skipped = 0;
+    let skipped = 0, suspended = 0;
     // the schedule Anki kept for a card
     const sched = (c, card, dueRaw) => {
       const reps = Math.max(0, c.reps | 0), lapses = Math.max(0, c.lapses | 0);
@@ -341,6 +344,8 @@ const IA = (() => {
     raw.sort((a, b) => a.nid - b.nid || a.ord - b.ord);
     for (const c of raw) {
       const n = notes.get(c.nid); if (!n) { skipped++; continue; }
+      // a card suspended in Anki (usually a leech) stays out of daily reviews: left out, and counted in the preview
+      if (Number(c.queue) === -1) { suspended++; continue; }
       const did = c.odid ? c.odid : c.did, dueRaw = c.odid && c.odue ? c.odue : c.due;
       const io = ioKind(n);
       if (io) {
@@ -372,7 +377,8 @@ const IA = (() => {
         const z = zi >= 0 ? zi : 0, card = clozeCard(f[z], (c.ord | 0) + 1);
         if (card) { const extra = f.filter((x, i) => i !== z && x).join("\n"); fb = {front: card.front, back: card.back + (extra ? "\n\n" + extra : "")}; }
       } else if ((c.ord | 0) >= 1 && f.length >= 2) fb = {front: f[Math.min(c.ord | 0, f.length - 1)], back: f[0]};
-      else fb = {front: f[0] || "", back: f[1] || f.slice(2).find(Boolean) || ""};
+      // every field after the front goes on the back, one per line (a Kanji note's readings and its meaning; a vocab note's meaning and reading)
+      else fb = {front: f[0] || "", back: f.slice(1).filter(x => x && x.trim()).join("\n")};
       if (!fb || !fb.front.trim() || !fb.back.trim()) { skipped++; if (!n.used) { count.pics += pc.pics; count.sounds += pc.sounds; n.used = true; } continue; }
       if (!n.used) { count.pics += pc.pics; count.sounds += pc.sounds; n.used = true; }
       const card = {front: clip(fb.front, TEXT_CAP), back: clip(fb.back, TEXT_CAP), box: 0, due: "", seen: 0, right: 0, wrong: 0};
@@ -391,7 +397,7 @@ const IA = (() => {
       decks.push({name: clip(name, 120), path: x.path, cards, learned: cards.filter(c => c.seen > 0).length});
     }
     const total = decks.reduce((a, d) => a + d.cards.length, 0);
-    return {decks, total, found, capped: found > total, learned: decks.reduce((a, d) => a + d.learned, 0), pics: count.pics, sounds: count.sounds, skipped, pictures: decks.reduce((a, d) => a + d.cards.filter(c => c.pic).length, 0)};
+    return {decks, total, found, capped: found > total, learned: decks.reduce((a, d) => a + d.learned, 0), pics: count.pics, sounds: count.sounds, skipped, suspended, pictures: decks.reduce((a, d) => a + d.cards.filter(c => c.pic).length, 0)};
   }
   // A picture card read from Anki, once its files are at hand: media maps a file name to {w, h} for a picture or the text of an SVG mask
   function picCard(pic, media){
@@ -472,13 +478,18 @@ const IA = (() => {
       if (type === "note") { if (last && content) last.notes = (last.notes ? last.notes + "\n\n" : "") + content; continue; }
       if (type !== "task") continue;
       const indent = Math.max(1, Number(get(r, "INDENT")) || 1);
-      if (indent > 1 && parent) { parent.checklist.push(clip(content, 400)); steps++; last = parent; continue; }
-      const date = looseDate(get(r, "DATE"), today), dl = looseDate(get(r, "DEADLINE"), today);
-      const t = {title: clip(content, 200), notes: [get(r, "DESCRIPTION"), section ? "Section: " + section : ""].filter(Boolean).join("\n\n"),
-        priority: TD_PRIO[Number(get(r, "PRIORITY"))] || "med", due: "", start: "", time: "", checklist: []};
+      // @labels: kept out of the title, and used to find the course ("Problem Set @macro")
+      const labels = [], text = content.replace(/(^|\s)@([\p{L}\p{N}_-]+)/gu, (m, sp, l) => { labels.push(l); return sp; }).replace(/\s+/g, " ").trim() || content;
+      const rawDate = get(r, "DATE"), date = looseDate(rawDate, today), dl = looseDate(get(r, "DEADLINE"), today);
+      // a sub-task with a date of its own is its own task (an outline's due dates matter); without one it's a step
+      if (indent > 1 && parent && !date && !dl) { parent.checklist.push(clip(text, 400)); steps++; last = parent; continue; }
+      const t = {title: clip(text, 200), notes: [get(r, "DESCRIPTION"), section ? "Section: " + section : "", indent > 1 && parent ? `Part of “${parent.title}”` : ""].filter(Boolean).join("\n\n"),
+        priority: TD_PRIO[Number(get(r, "PRIORITY"))] || "med", due: "", start: "", time: "", checklist: [], labels};
+      // "every friday at 11:59pm": a repeating task (made into a series on import)
+      if (!dl && /^\s*(every|each)\b/i.test(rawDate)) t.repeat = rawDate.trim().slice(0, 80);
       if (dl) { t.due = dl.date; if (date && date.date <= dl.date) t.start = date.date; t.time = dl.time || ""; }
       else if (date) { t.due = date.date; t.time = date.time; }
-      tasks.push(t); parent = t; last = t;
+      tasks.push(t); if (indent <= 1 || !parent) parent = t; last = t;
     }
     return {name: tdName(fileName), tasks, steps};
   }
@@ -498,6 +509,8 @@ const IA = (() => {
       if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) { out.push(""); continue; }
       l = l.replace(/!\[[^\]]*\]\([^)]*\)/g, () => { if (count) count.pics++; return ""; }).replace(/<img\b[^>]*>/gi, () => { if (count) count.pics++; return ""; });
       l = l.replace(/<\/?(aside|details|summary|div|span|u|mark)\b[^>]*>/gi, "").replace(/<br\s*\/?>/gi, " ");
+      // a link to another page of the export becomes a [[link]] to that note
+      l = l.replace(/\[([^\]\n]+)\]\((?!https?:|mailto:)[^)\n]*?\.md\)/gi, (m, t) => "[[" + t.replace(/\s+[0-9a-f]{32}$/i, "").replace(/[[\]]/g, "").trim() + "]]");
       let m;
       if ((m = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(l))) { if (out.length && out[out.length - 1] !== "") out.push(""); out.push(mdInline(m[1])); continue; }
       l = l.replace(/^(\s*)[-*+]\s+\[[xX]\]\s+/, "$1☑ ").replace(/^(\s*)[-*+]\s+\[ \]\s+/, "$1☐ ").replace(/^(\s*)[-*+]\s+/, "$1• ").replace(/^\s*>\s?/, "");
@@ -522,6 +535,8 @@ const IA = (() => {
     if (dateCol >= 0 && nameCol >= 0) {
       const st = H.findIndex(h => /^(status|done|complete|completed|checkbox|finished)$/.test(h)), pr = H.indexOf("priority");
       const notesCol = H.findIndex(h => /^(notes|description|details)$/.test(h));
+      const courseCol = H.findIndex(h => /^(course|class|subject|module|courses|classes)$/.test(h)), typeCol = H.findIndex(h => /^(type|kind|category|assignment type)$/.test(h));
+      const weightCol = H.findIndex(h => /^(weight|worth|grade weight|% of grade|percent|points)$/.test(h));
       let done = 0; const tasks = [];
       body.forEach(r => {
         const title = String(r[nameCol] || "").trim(); if (!title) return;
@@ -529,7 +544,10 @@ const IA = (() => {
         const parts = String(r[dateCol] || "").split("→").map(x => looseDate(x, today)).filter(Boolean), d = parts[parts.length - 1];
         const p = String(pr >= 0 ? r[pr] || "" : "").toLowerCase();
         tasks.push({title: clip(title, 200), notes: notesCol >= 0 ? String(r[notesCol] || "").trim() : "", priority: /urgent|highest|p1/.test(p) ? "urgent" : /high|p2/.test(p) ? "high" : /low|p4/.test(p) ? "low" : "med",
-          due: d ? d.date : "", start: parts.length > 1 && parts[0].date <= d.date ? parts[0].date : "", time: d ? d.time : "", checklist: []});
+          due: d ? d.date : "", start: parts.length > 1 && parts[0].date <= d.date ? parts[0].date : "", time: d ? d.time : "", checklist: [],
+          course: courseCol >= 0 ? String(r[courseCol] || "").replace(/\s*\((?:https?:[^)]*|[^)]*\.md)\)/gi, "").trim().slice(0, 120) : "",
+          kind: typeCol >= 0 ? String(r[typeCol] || "").trim().slice(0, 40) : "",
+          weight: weightCol >= 0 ? (w => w > 0 && w <= 100 ? w : null)(parseFloat(String(r[weightCol] || "").replace(",", "."))) : null});
       });
       return tasks.length ? {kind: "tasks", name, tasks, done} : null;
     }
@@ -785,13 +803,14 @@ const IA = (() => {
     let head1 = "", app = r.app;
     if (r.app === "anki") {
       const a = r.anki;
-      a.decks.forEach(d => groups.push({kind: "deck", name: d.name, items: d.cards, on: true, courseId: matchCourseFor(d.path, courses)}));
+      a.decks.forEach(d => groups.push({kind: "deck", name: d.name, items: d.cards, on: true, courseId: matchCourseFor(d.path, courses) || scriptCourse(d.cards, courses)}));
       head1 = a.total ? tr("ia.sum.anki", "Found {decks}, {cards}", {decks: decksW(a.decks.length), cards: cardsW(a.total)}) + (a.pictures ? tr("ia.sum.pics", ", including {pics}", {pics: picsW(a.pictures)}) : "") + (a.learned ? " " + tr("ia.sum.learned", "({n} already learned, history kept)", {n: n0(a.learned)}) : "") + "." : tr("ia.sum.none", "That file has no cards to bring in.");
       if (a.capped) warn.push(tr("ia.w.cap", "This file has {found} cards. Studyboard brings in the first {cap} at once.", {found: n0(a.found), cap: n0(a.total)}));
       if (a.pics) warn.push(trn("ia.w.pics", a.pics, "{n} picture wasn't brought in.|{n} pictures weren't brought in."));
       if (a.sounds) warn.push(trn("ia.w.sounds", a.sounds, "{n} sound wasn't brought in.|{n} sounds weren't brought in."));
       if (a.picsLost) warn.push(trn("ia.w.picLost", a.picsLost, "{n} image occlusion card's picture wasn't in the file, so it was left out.|{n} image occlusion cards' pictures weren't in the file, so they were left out."));
       if (a.pictures) warn.push(window.SBPRO && SBPRO.locked && SBPRO.locked() ? tr("ia.w.picsFree", "Image occlusion notes come in as Picture Cards, with their masks and history. You can study them and edit their boxes now; Diagram Practice is part of Studyboard Pro.") : tr("ia.w.picsIn", "Image occlusion notes come in as Picture Cards, with their masks and history."));
+      if (a.suspended) warn.push(trn("ia.w.susp", a.suspended, "{n} card you suspended in Anki was left out.|{n} cards you suspended in Anki were left out."));
       if (a.skipped) warn.push(trn("ia.w.skip", a.skipped, "{n} card had nothing but pictures or sound on one side and was left out.|{n} cards had nothing but pictures or sound on one side and were left out."));
     } else {
       const p = r.plan;
@@ -838,6 +857,27 @@ const IA = (() => {
     dlg.querySelectorAll("[data-ia-course]").forEach(s => s.addEventListener("change", () => { PV.groups[+s.dataset.iaCourse].courseId = s.value; }));
   }
   const matchCourseFor = (name, courses) => IA.matchCourse(name, courses);
+  // An imported task's type: its Type column (Notion), else what its title says ("Midterm", "Problem Set", "Read ch. 4"), else Other.
+  // An exam then gets Exam Mode and Exam Prep, a reading its pace
+  const TYPE_SYN = [[/^(assignment|homework|hw|problem set|pset|worksheet|paper|essay|discussion|response|writing)s?$/i, "Assignment"], [/^(exam|test|midterm|final|final exam)s?$/i, "Exam"], [/^quiz(zes)?$/i, "Quiz"],
+    [/^(reading|readings|read)$/i, "Reading"], [/^(project|presentation|group project)s?$/i, "Project"], [/^(lab|lab report)s?$/i, "Lab"], [/^(study|review)$/i, "Study"]];
+  function typeFor(x){
+    const k = String(x.kind || "").trim(), hit = k && TYPE_SYN.find(([re]) => re.test(k));
+    if (hit) return hit[1];
+    const g = window.SBCAPTURE && SBCAPTURE.core.guessType ? SBCAPTURE.core.guessType((k ? k + " " : "") + String(x.title || "")) : "";
+    return g && g !== "Study" ? g : "Other";
+  }
+  // A language deck named after its textbook ("Genki II Vocab"): its cards' script points to the one language course that teaches it
+  const SCRIPTS = [[/[\u3040-\u30ff]/, /japan/i], [/[\uac00-\ud7af]/, /korea/i], [/[\u0400-\u04ff]/, /russia/i], [/[\u0600-\u06ff]/, /arabic/i], [/[\u0370-\u03ff]/, /greek/i], [/[\u0590-\u05ff]/, /hebrew/i], [/[\u4e00-\u9fff]/, /chinese|mandarin|cantonese/i]];
+  function scriptCourse(cards, courses){
+    const sample = (cards || []).slice(0, 40).map(c => (c.front || "") + " " + (c.back || "")).join(" ");
+    for (const [re, name] of SCRIPTS) {
+      if (!re.test(sample)) continue;
+      const hit = (courses || []).filter(c => name.test((c.name || "") + " " + (c.code || "")));
+      return hit.length === 1 ? hit[0].id : "";
+    }
+    return "";
+  }
 
   // Pictures of image occlusion cards go where picture cards keep theirs (your account's storage, or this device)
   async function storePictures(pv){
@@ -859,7 +899,9 @@ const IA = (() => {
       try { await storePictures(pv); } finally { pv.saving = false; if (go) go.disabled = false; }
       if (PV !== pv) return;
     }
-    const now = Date.now(), changes = [], made = {deck: 0, card: 0, task: 0, note: 0}, ids = new Set();
+    const now = Date.now(), changes = [], made = {deck: 0, card: 0, task: 0, note: 0, dup: 0}, ids = new Set();
+    const courses = coursesArr(), taskKey = (title, due) => String(title || "").toLowerCase().replace(/\s+/g, " ").trim() + "|" + (due || "");
+    const haveTask = new Set(tasksArr().map(t => taskKey(t.title, t.due)));
     const fresh = () => { let id; do id = uid(); while (ids.has(id)); ids.add(id); return id; };
     let firstDeck = "";
     PV.groups.filter(g => g.on).forEach((g, gi) => {
@@ -871,17 +913,26 @@ const IA = (() => {
         changes.push({kind: "deck", id: d.id, after: d}); made.deck++; made.card += d.cards.length; if (!firstDeck) firstDeck = d.id;
       } else if (g.kind === "tasks") {
         g.items.forEach((x, i) => {
-          const t = newTask({title: x.title, courseId: g.courseId || "", type: "Other", due: x.due || "", start: x.start || "", time: x.due ? x.time || "" : "", priority: x.priority || "med", notes: clipNotes(x.notes),
-            checklist: (x.checklist || []).map(s => ({id: fresh(), text: s, done: false}))});
+          // the same task (title and due date) already here, from an earlier import of a fresher backup: left as it is
+          if (haveTask.has(taskKey(x.title, x.due))) { made.dup++; return; }
+          haveTask.add(taskKey(x.title, x.due));
+          const courseId = (x.course && matchCourseFor(x.course, courses)) || (x.labels && x.labels.length && matchCourseFor(x.labels.join(" "), courses)) || g.courseId || "";
+          const t = newTask({title: x.title, courseId, type: typeFor(x), due: x.due || "", start: x.start || "", time: x.due ? x.time || "" : "", priority: x.priority || "med", notes: clipNotes(x.notes),
+            checklist: (x.checklist || []).map(s => ({id: fresh(), text: s, done: false})), weight: x.weight || null});
           t.order += i; t.id = fresh();
           changes.push({kind: "task", id: t.id, after: t}); made.task++;
+          // a repeating Todoist task comes in as a series, the way "every friday" typed in quick add does
+          const rule = x.repeat && t.due && window.SBCAPTURE ? (SBCAPTURE.core.readRepeat(x.repeat, todayISO()) || {}).rule : null;
+          if (rule && typeof ruleCopies === "function") { t.seriesId = uid(); const r = ruleCopies(t, rule); r.copies.forEach(c => { changes.push(c); made.task++; }); }
         });
       } else if (g.kind === "notes") {
         const live = notesArr().filter(n => !n.archived && !noteBoardOf(n));
         const top = live.reduce((m, n) => Math.max(m, (n.y || 0) + 280), 40);
         let z = notesArr().reduce((m, n) => Math.max(m, n.z || 0), 0);
         g.items.forEach((p, i) => {
-          const n = normNote({id: fresh(), text: p.text, color: "yellow", x: 40 + (i % 4) * (NOTE_W() + 24), y: top + Math.floor(i / 4) * 300, z: ++z, rot: 0, courseId: g.courseId || "", board: "", created: now + i});
+          // a page nested under a course's page ("PSYC 301 Research Methods/Lecture 2") belongs to that course
+          const courseId = g.courseId || (p.dir && matchCourseFor(p.dir, courses)) || "";
+          const n = normNote({id: fresh(), text: p.text, color: "yellow", x: 40 + (i % 4) * (NOTE_W() + 24), y: top + Math.floor(i / 4) * 300, z: ++z, rot: 0, courseId, board: "", created: now + i});
           changes.push({kind: "note", id: n.id, after: n}); made.note++;
         });
       }
@@ -891,7 +942,8 @@ const IA = (() => {
       const have = (localStorage.getItem(LS2) || "").length, adding = JSON.stringify(changes.map(c => c.after)).length;
       if (!spillOk() && have + adding > 4.6e6) { const m = $("#iaMsg"); if (m) m.textContent = tr("ia.err.space", "That's more than Studyboard can keep on this device at once. Untick a few decks and import the rest afterwards."); return; }
     } catch (e) { }
-    const what = [made.deck ? decksW(made.deck) + " (" + cardsW(made.card) + ")" : "", made.task ? tasksW(made.task) : "", made.note ? notesW(made.note) : ""].filter(Boolean).join(", ");
+    const what = [made.deck ? decksW(made.deck) + " (" + cardsW(made.card) + ")" : "", made.task ? tasksW(made.task) : "", made.note ? notesW(made.note) : ""].filter(Boolean).join(", ")
+      + (made.dup ? trn("ia.dupTasks", made.dup, " ({n} task was already here and was left as it is)| ({n} tasks were already here and were left as they are)") : "");
     dlg.close();
     const tab = made.deck ? "flashcards" : made.task ? "board" : "notes";
     ui.tab = tab; if (tab === "flashcards") { ui.fc = null; ui.deckId = made.deck === 1 ? firstDeck : null; }

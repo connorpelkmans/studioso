@@ -667,7 +667,9 @@ function noteTaskOpts(n){
   const grp = (label, arr) => arr.length ? `<optgroup label="${esc(label)}">${arr.map(t => `<option value="${esc(t.id)}">${esc(t.title)}${t.due ? " (" + esc(fmtShort(t.due)) + ")" : ""}</option>`).join("")}</optgroup>` : "";
   return `<option value="">No task attached</option>${cur ? `<option value="${esc(cur.id)}" selected>Attached: ${esc(cur.title)}</option>` : ""}`
     + grp(n.courseId && courseOf(n.courseId) ? courseLabel(courseOf(n.courseId)) : "Open tasks", cands.filter(t => !n.courseId || t.courseId === n.courseId))
-    + (n.courseId ? grp("Other courses", cands.filter(t => t.courseId !== n.courseId)) : "");
+    + (n.courseId ? grp("Other courses", cands.filter(t => t.courseId !== n.courseId)) : "")
+    // a brief written right after finishing a reading: the last two weeks' finished work, newest first
+    + grp("Recently finished", tasksArr().filter(t => t.status === "done" && t.id !== n.taskId && Number(t.doneAt) > Date.now() - 14 * 864e5 && (!n.courseId || t.courseId === n.courseId)).sort((a, b) => b.doneAt - a.doneAt).slice(0, 15));
 }
 // A note as one line of plain text, for lists that can only show text (a dropdown): math as characters ("d/(dx)xⁿ"),
 // no [[link]] brackets or ** marks, its lines joined with " · ", cut with "…"

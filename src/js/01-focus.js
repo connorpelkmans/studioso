@@ -549,6 +549,8 @@ function pomoAction(act, el){
       return true;
     }
     case "pomo-task": { const tk = state.tasks[el.dataset.id]; if (tk && !canDoNow(tk) && !el.dataset.study) { toast(`“${tk.title}” is taken in person, so it can't be started as a focus session. Start one of its study sessions instead.`); return true; } } if (ui.nextShown && ui.nextShown === el.dataset.id) { nufbAdd("accept", state.tasks[el.dataset.id]); ui.nextShown = null; } if (dlg.open) dlg.close(); const prevTask = pomo.taskId;
+      // Start Focus during a break (the one that starts by itself after a session) ends the break: the student is ready now
+      if (pomo.mode !== "focus" && (pomo.running || pomo.left > 0)) pomoSetMode("focus");
       // Start on another task while a focus session runs: the time so far goes to the first task (pomoRetask), and a new session starts
       if (prevTask !== el.dataset.id && pomo.mode === "focus" && (pomo.running || pomo.left > 0)) { pomoRetask(el.dataset.id); pomo.running = false; pomo.left = 0; pomo.len = 0; pomo.done = 0; clearTimeout(pomoTimer); pomoSave(); }
       openPomo(el.dataset.id);

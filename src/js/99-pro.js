@@ -50,13 +50,13 @@ var SBPRO = null;
     setS({focusLog: focusLog().concat([row]).slice(-600)});
   });
   hook("fc-rated", () => {
-    const d = todayISO(), cur = Object.assign({}, S().fcDays || {});
+    const d = todayISO(), cur = fcDayMap(S().fcDays);
     cur[d] = (Number(cur[d]) || 0) + 1;
     const keys = Object.keys(cur).sort(); if (keys.length > 800) keys.slice(0, keys.length - 800).forEach(k => delete cur[k]);
     setS({fcDays: cur});
   });
   hook("fc-unrated", () => {
-    const d = todayISO(), cur = Object.assign({}, S().fcDays || {});
+    const d = todayISO(), cur = fcDayMap(S().fcDays);
     if (!(Number(cur[d]) > 0)) return;
     if (cur[d] > 1) cur[d]--; else delete cur[d];
     setS({fcDays: cur});
@@ -149,7 +149,7 @@ var SBPRO = null;
     const top = wd.indexOf(Math.max(...wd)), studyDays = new Set(log.map(x => x.d)).size;
     if (studyDays >= 8 && wd[top] >= 120) out.push({id: "weekday", week: wd, top, k: "Favourite Day", big: DAYS[top], line: `${Math.round(wd[top] / 60)} hours of focus on ${DAYS[top]} alone.${top === 0 || top === 6 ? " Weekend warrior." : top === 5 ? " Friday? Respect." : ""}`});
     // the longest run of days in a row with some study: focus, flashcards or something done
-    const days = new Set(log.map(x => x.d)); Object.keys(S().fcDays || {}).forEach(d => { if (inR(d, R)) days.add(d); }); done.forEach(t => days.add(doneDay(t)));
+    const days = new Set(log.map(x => x.d)); Object.keys(fcDayMap(S().fcDays)).forEach(d => { if (inR(d, R)) days.add(d); }); done.forEach(t => days.add(doneDay(t)));
     const sorted = [...days].filter(Boolean).sort(); let best = {n: 0}, run = null;
     sorted.forEach(d => { run = run && addDays(run.to, 1) === d ? {from: run.from, to: d, n: run.n + 1} : {from: d, to: d, n: 1}; if (run.n > best.n) best = run; });
     if (best.n >= 4) out.push({id: "streak", n: best.n, k: "Longest Streak", big: `${best.n} days in a row`, line: `From ${fmtShort(best.from)} to ${fmtShort(best.to)}, you showed up every single day.${best.n >= 14 ? " That's discipline." : ""}`});
@@ -173,7 +173,7 @@ var SBPRO = null;
     if (foe && (foe.c.wrong || 0) >= 3) out.push({id: "nemesis", count: `${foe.c.wrong} misses`, k: "Your Nemesis", big: clip(foe.c.front, 60), line: `This one got you ${foe.c.wrong} times.${(foe.c.box || 0) >= 4 ? " But you beat it in the end." : " Rematch next term?"}`});
     // long sessions or short bursts
     if (log.length >= 8) { const avg = log.reduce((s, x) => s + Number(x.m), 0) / log.length; trait.len = avg >= 50 ? "long" : avg <= 25 ? "short" : ""; }
-    const reviews = Object.entries(S().fcDays || {}).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
+    const reviews = Object.entries(fcDayMap(S().fcDays)).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
     if (reviews >= 300) trait.cards = true;
     return {out, trait};
   }
@@ -207,7 +207,7 @@ var SBPRO = null;
       const best = Object.entries(wk).sort((a, b) => b[1] - a[1])[0];
       out.push({id: "done", k: "Work Done", big: plural(done.length, "task"), line: `${SBI18N.fmtN(onTime)} of them on time.${best && best[1] >= 3 ? ` Your best week started ${fmtShort(best[0])}, with ${best[1]} things done.` : ""}`});
     }
-    let reviews = Object.entries(S().fcDays || {}).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
+    let reviews = Object.entries(fcDayMap(S().fcDays)).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
     const decks = Object.values(state.decks || {}).map(d => ({d, n: (d.cards || []).filter(c => inR(c.last, R)).length})).filter(x => x.n).sort((a, b) => b.n - a.n);
     if (!reviews) reviews = decks.reduce((s, x) => s + x.n, 0);
     if (reviews >= 10) {
@@ -2635,7 +2635,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     while ((m = LINK_RE.exec(s))) { const t = splitTarget(m[1]); if (t.name) out.push({raw: m[0], name: t.name, page: t.page, at: m.index, len: m[0].length}); }
     return out;
   }
-  const noteTitle = text => (String(text || "").split("\n").map(l => l.replace(/\[\[|\]\]/g, "").trim()).find(l => /[\p{L}\p{N}]/u.test(l)) || "").slice(0, 120);
+  // a note's title is its first line with words, without Markdown's heading marks ("# Garratt v. Dailey" is "Garratt v. Dailey"),
+  // so [[Garratt v. Dailey]] finds it and its chips don't show the #
+  const noteTitle = text => (String(text || "").split("\n").map(l => l.replace(/\[\[|\]\]/g, "").replace(/^\s{0,3}#{1,6}\s+/, "").trim()).find(l => /[\p{L}\p{N}]/u.test(l)) || "").slice(0, 120);
   const KINDS = ["note", "task", "deck", "file", "board"];
   function buildIndex(items){
     const idx = new Map();

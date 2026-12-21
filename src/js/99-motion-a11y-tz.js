@@ -124,7 +124,10 @@
   const applyTextSize = () => { const v = tsNow(); if (v === "d") root.removeAttribute("data-ts"); else root.setAttribute("data-ts", v); };
   const hcPref = () => ls("studyboard:contrast") === "1";
   function applyContrast(){ const on = hcPref() || !!(mqContrast && mqContrast.matches); if (on) root.setAttribute("data-hc", "1"); else root.removeAttribute("data-hc"); }
-  applyTextSize(); applyContrast();
+  // Readable Font: a plainer typeface with more space between letters, words and lines (easier with dyslexia), on this device
+  const rfPref = () => ls("studyboard:readable") === "1";
+  function applyReadable(){ if (rfPref()) root.setAttribute("data-readable", "1"); else root.removeAttribute("data-readable"); }
+  applyTextSize(); applyContrast(); applyReadable();
 
   /* ================= Time zones ================= */
   /* TZ-CORE-START */
@@ -192,6 +195,8 @@
     const tzr = homeZone(), cur = deviceZone(), differs = SBTZ_CORE.zoneChanged(tzr, cur);
     return `<div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Animations<span class="sub" data-anim-status>${esc(statusText())}</span></span>${seg("anim-mode", [["full", "On"], ["off", "Off"]], effPref(), "Animations")}</div>
     <div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Text Size</span>${seg("text-size", TS, tsNow(), "Text size")}</div>
+    <div class="cap-row" data-group="access"><span style="flex:1;font-weight:600">Readable Font<span class="sub">A plainer typeface with more space between letters, words and lines. Many people with dyslexia find it easier to read.</span></span><label class="anim-tog"><input type="checkbox" data-act="a11y-font" ${rfPref() ? "checked" : ""}> On</label></div>
+    <div class="cap-row" data-group="access"><span style="flex:1;font-weight:600">Reduce Motion<span class="sub">Turns off animations, the same as Animations in Appearance.</span></span><label class="anim-tog"><input type="checkbox" data-act="a11y-motion" ${effPref() === "off" ? "checked" : ""}> On</label></div>
     <div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">High Contrast and Calm Backgrounds<span class="sub">Dims and blurs theme scenery and makes cards and text stronger. Turns on by itself if your device asks for more contrast.</span></span><label class="anim-tog"><input type="checkbox" data-act="a11y-contrast" ${hcPref() ? "checked" : ""}> On</label></div>
     <div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">Sound Effects<span class="sub">Short, happy sounds when you earn credits, open a chest, spin the prize wheel, unlock an accessory, pass a quiz and a few other big moments. Never while you type or scroll. <button type="button" class="link-btn" data-act="sfx-try">Try It</button></span></span><label class="anim-tog"><input type="checkbox" data-act="sfx" ${window.SBSFX && SBSFX.on() ? "checked" : ""}> On</label></div>${(() => { const v = window.SBSFX && SBSFX.volume ? Math.round(SBSFX.volume() * 100) : 50, off = !(window.SBSFX && SBSFX.on()); return `
     <div class="cap-row sfx-vol-row" data-group="appearance"><label for="sfxVol" style="flex:1;font-weight:600">Sound Effects Volume<span class="sub">How loud the sound effects are.</span></label><span class="sfx-vol"><input type="range" id="sfxVol" data-sfx-vol min="0" max="100" step="5" value="${v}" aria-valuetext="${v}%"${off ? " disabled" : ""}><output for="sfxVol" data-sfx-vol-out>${v}%</output></span></div>`; })()}
@@ -228,6 +233,8 @@
     if (act === "sfx-try") { if (window.SBSFX) { if (!SBSFX.on()) toast("Turn Sound Effects on to hear them."); else { SBSFX.play("chest", {rarity: "rare"}); setTimeout(() => SBSFX.play("coinLand"), 1300); } } return true; }
     if (act === "sfx") { if (window.SBSFX) { SBSFX.set(el.checked); if (el.checked) SBSFX.play("coinLand"); } const r = document.getElementById("sfxVol"); if (r) r.disabled = !el.checked; return true; }
     if (act === "haptics") { ls(HAPTIC_KEY, el.checked ? null : "off"); if (el.checked) sbHaptic("tap", {force: true}); return true; }
+    if (act === "a11y-font") { ls("studyboard:readable", el.checked ? "1" : null); applyReadable(); return true; }
+    if (act === "a11y-motion") { setPref(el.checked ? "off" : "full"); dlg.querySelectorAll('[data-act="anim-mode"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.id === effPref())); return true; }
     if (act === "a11y-contrast") { ls("studyboard:contrast", el.checked ? "1" : null); applyContrast(); try { artSig = ""; renderSkinArt(); } catch (e) {} return true; }
     if (act === "tz-keep") { ls(ACK_KEY, deviceZone()); closeNote(); refreshAfterZone(); return true; }
     if (act === "tz-shift") { ls(HOME_KEY, deviceZone()); ls(ACK_KEY, deviceZone()); closeNote(); refreshAfterZone(); try { toast("School sites will use " + city(deviceZone()) + " time from the next sync."); } catch (e) {} return true; }
@@ -445,7 +452,7 @@
     }
     if (wantCsv) {
       say("Writing the spreadsheet files…", 0.4); await tick();
-      const csvs = TB.toCsvFiles(data, {tasks: inc.has("tasks"), notes: inc.has("notes"), grades: inc.has("grades"), decks: inc.has("decks"), courses: inc.has("courses"), events: inc.has("events"), sessions: inc.has("sessions")});
+      const csvs = TB.toCsvFiles(data, {tasks: inc.has("tasks"), notes: inc.has("notes"), grades: inc.has("grades"), decks: inc.has("decks"), courses: inc.has("courses"), events: inc.has("events"), sessions: inc.has("sessions"), live: true});
       Object.keys(csvs).forEach(n => entries.push({name: n, data: csvs[n]}));
     }
     return entries;
@@ -496,8 +503,9 @@
 /* Board notices */
 (() => {
   let more = false;
-  // kept out of the fold: the free plan's one offer card (99-offers.js) shows without opening Notices
-  const KEEP = ["bn-more", "fgs-strip", "sem-card-b", "gs-card", "offer-card"];
+  // kept out of the fold: the free plan's one offer card (99-offers.js) shows without opening Notices, and so does the Rough Week
+  // banner: a student opening the app in a bad week sees the way out at once, not a "Notices" button
+  const KEEP = ["bn-more", "fgs-strip", "sem-card-b", "gs-card", "offer-card", "rw-banner"];
   const PRI = ["wkr-card", "rw-banner", "crunch-card", "sem-card-b", "nudge", "fgs-intro"];
   const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   function mergeWeek(v){
@@ -783,3 +791,6 @@ setInterval(() => { try { trashEnforce(); } catch(e) {} }, 36e5);
 setInterval(() => { const d = todayISO(); if (d !== ui._day) { ui._day = d; scheduleRender(); setTimeout(() => dailyQuote(false), 1000); } }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => dailyQuote(false), 800); });
 ui._day = todayISO();
+
+// Test handle for the workflow-simulation fixes (only when a test page sets window.__SB_TEST)
+if (window.__SB_TEST) window.__sbWfx = {fire, markReviewDay, fcDayMap, classicDue, parseCards, ruleCopies, newTask, TASK_RX, DOCLINK};

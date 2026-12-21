@@ -49,7 +49,7 @@ const EXAMPREP = (() => {
     const ck = extra ? null : String(s == null ? "" : s);
     if (ck !== null && TOK.has(ck)) return TOK.get(ck).slice();
     const out = [], seen = new Set();
-    strip(s).replace(/[^a-z0-9]+/g, " ").split(" ").forEach(w => {
+    strip(s).replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").forEach(w => {
       if (!w || STOP.has(w) || (w.length < 2 && !/\d/.test(w))) return;
       let t = stem(w); if (extra && extra[t]) t = extra[t];
       if (!seen.has(t)) { seen.add(t); out.push(t); }
@@ -631,7 +631,14 @@ function readyFor(ex, doneOf, opts){
   const P = prepOf(ex), ss = sessionsOf(ex.id), decks = {}, quiz = {};
   // a Mock Exam's score on a topic counts as a quiz on it (99-mock-exam.js); the topic's own links are left as they are
   const mock = window.SBMOCK ? SBMOCK.topicScores(ex) : null;
-  const topics = readyTopics(ex, P).map(t => { if (!mock || mock[t.id] == null) return t; quiz["mock:" + t.id] = Number(mock[t.id]) || 0; return Object.assign({}, t, {links: (t.links || []).concat({k: "quiz", id: "mock:" + t.id})}); });
+  const topics = readyTopics(ex, P).map(t => {
+    // a Practice Quiz taken on a deck the topic links counts for the topic, though the quiz was made after the plan (its latest two)
+    const links = t.links || [];
+    if (links.some(l => l.k === "quiz")) return t;
+    const add = [];
+    links.forEach(l => { const d = l.k === "deck" && state.decks[l.id]; if (d) (d.aiQuizzes || []).forEach(q => { if (q && (q.results || []).length) add.push({k: "quiz", id: q.id, deckId: d.id}); }); });
+    return add.length ? Object.assign({}, t, {links: links.concat(add.slice(-2))}) : t;
+  }).map(t => { if (!mock || mock[t.id] == null) return t; quiz["mock:" + t.id] = Number(mock[t.id]) || 0; return Object.assign({}, t, {links: (t.links || []).concat({k: "quiz", id: "mock:" + t.id})}); });
   topics.forEach(t => (t.links || []).forEach(l => {
     // a linked deck: how well its cards are known now, with forgetting (DR, the same score as everywhere else), not just its boxes
     if (l.k === "deck" && state.decks[l.id] && !decks[l.id]) decks[l.id] = {mastery: deckStats(state.decks[l.id]).ready / 100};

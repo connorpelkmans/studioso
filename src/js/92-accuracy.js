@@ -517,6 +517,8 @@ function maybeAskTook(t, batch){
   if (a.askedLast && !few) { a.askedLast = false; lsSet(LS_ASK, a); return; }
   if (a.skip > 0) { a.skip--; lsSet(LS_ASK, a); return; }
   if (chip && chip.kind === "which") return;
+  // the task row's own "How long did it take?" bar (01-next-up.js askTimeTaken) is already asking: one question at a time
+  { const ta = document.getElementById("timeAsk"); if (ta && !ta.hidden && ta.dataset.id === t.id) return; }
   a.askedLast = true; lsSet(LS_ASK, a);
   chipShow({kind: "took", id: t.id, estH: Math.round(E * 100) / 100}, 30000);
 }

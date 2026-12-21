@@ -141,3 +141,39 @@ These findings came from the simulation itself and were checked against the app:
 - "the quick-add bar isn't on the page" and "a quick-add sentence made no task": the student was on another tab (Notes, Cards) where the bar isn't shown.
 - "page.reload: Timeout 8000ms": the machine was running 12 browsers at once.
 - "notes-links: new note -> no #noteText": the editor opens in a sheet that the harness looked for before it rendered.
+
+## Outcome
+
+Each fix below is in `src/`, built into `bundle/`, and covered by a test: `tests/workflow-fixes.e2e.js` (19 checks in a real browser), or a unit test where the logic is pure (`import-apps`, `learn`, `breakdown`, `reminders-more`, `quickadd-repeat`). The full unit suite, `npm run lint` and 28 related browser suites (import, exam prep, capture and quick add, reminders, focus, wrap-up, Break It Down, document links, notes, grades, export, accessibility, settings) pass.
+
+### Fixed
+- **G1 Flashcards and Anki.** `fcDays` keeps one shape (`{day: count}`; old arrays are read through `fcDayMap`), so Insights and the heatmap keep each day's count. Classic schedule: Good or Easy on a due card last seen more than 30 days ago keeps a gap of 1.8× (Easy 2.5×) the one it completed, up to a year. Anki: every field after the front goes on the back, suspended cards are skipped and counted in the result, furigana (`<ruby>` and `漢字[かんじ]`) becomes `漢字(かんじ)`, a language deck goes to the one course in that script. Learn folds katakana and full width before comparing. Review time counts toward Today's Plan. Paste Cards doesn't split inside `$…$`, `$$…$$`, `\(…\)` or `\[…\]`.
+- **G2 Exam prep.** A linked deck's Practice Quiz results count toward a topic's readiness; topic matching is Unicode-aware.
+- **G3 Focus.** Start Focus on a task during a break ends the break and starts that task's session.
+- **G4 Wrap-up.** Tomorrow's blocks start at the time the student usually starts (median first focus session, or the time the app is first opened), not the first free minute.
+- **G5 Reminders.** Reminders move out of work shifts (to the shift's end when that's before the deadline, else just before the shift); check-ins and smart reminders after the task is due are dropped.
+- **G6 Quick add and repeats.** Repeats skip School Days off. A repeat that lands on days that already have similar work (the syllabus's "Workbook Lesson 13") says so in the toast, with a button to remove those copies; this works from the quick-add bar and the add sheet. "read pp. 112-160" keeps the pages in the title, and a reading's title page range is stored as its page count.
+- **G7 Break It Down and links.** Notes typed in the task form are saved before Break It Down reads them; milestones inherit the project's documents; a Project with no estimate is offered Break It Down; GitHub and Figma links are named and badged; the documents button shows on phones in the plan view.
+- **G8 Notes.** Note titles drop a leading `#` heading mark, so links and chips resolve; a note can be attached to a task finished in the last 14 days.
+- **G9 Importers.** Notion reads Course, Type and Weight columns, nested pages take their course from their folder, and relative `.md` links become `[[links]]`. Todoist moves `@labels` out of titles (and uses them to find the course), keeps `every …` repeats as a series, turns dated sub-tasks into their own tasks, and infers type. Import from Apps skips a task that already exists with the same title and due date. Calendar import recognises more homework titles (reading guide, worksheet, discussion post, lab 3, chapter 4 problems…).
+- **G10 Grades and export.** `grades-summary.csv` uses the Grades page's current grade, and `grades.csv` fills in category weights.
+- **G11 Rescue.** The Rough Week banner is never folded under Notices; the shortcuts sheet describes Ctrl+Z as "Undo the last change".
+- **G12 Accessibility.** A Readable Font switch (wider spacing, a plainer typeface) and Reduce Motion are both under Settings › Accessibility; "Time Today" text meets AA contrast; only one "how long did it take?" prompt shows at a time.
+- **G13 New term.** Start a New Term can also archive sticky notes with no course.
+
+### Checked and not app bugs
+- Exam Mode "missing" on exam day: the exam had already ended. Prep on away days: the student never marked them away; the planner respects days that are marked. Break weeks in a class's list: the simulated school had no School Days set.
+- "Pick a Day" past the due date: the picker stops at the due date by design. Moved blocks shifting 5 minutes after reload: rounding to the 5-minute grid.
+- "47/50 not saved" in Grades: a one-off while a popup was open; 31 other marks saved and grades matched to within 2%.
+- "Make Cards added no cards": the simulated AI returned a quiz instead of cards.
+- The Rough Week plan "didn't open" in weeks that weren't overloaded: the banner only appears when the week is.
+- The harness artifacts listed above.
+
+### Not done (backlog)
+- Wrap-up's chosen first task isn't always Do This Next the next morning when an exam or quiz is due that day (about 1 in 5 cases): exam prep takes the top spot. Needs a decision on which should win.
+- Switching task part way through a focus session credits all minutes to the last task.
+- The day strip doesn't draw a shift that starts before the study day.
+- Renaming a note doesn't update `[[links]]` to it; search ranking of exact title matches; whiteboard `[[links]]`.
+- Calendar re-import can add an event copy of a task it made earlier.
+- Work more than a week overdue still counts toward this week's load.
+- The product decisions listed under Strategy, plus: Focus Sprout stays off (it was turned off on purpose), default Break It Down hours by kind of work, typed notes on class pages, a source note on Ask cards, instructions for Notion row pages.

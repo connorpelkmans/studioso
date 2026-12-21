@@ -552,6 +552,8 @@ function computeFocusNow(){
   const dh = dh0 * (accOf() ? accOf().capScale() : 1);
   try { const pk = accOf() && accOf().peak ? accOf().peak(now.getTime()) : null; EVE_WORKER = !!(pk && pk.start >= 15); } catch (e) { EVE_WORKER = false; }
   let doneToday = 0; try { if (typeof SBSTATS !== "undefined") doneToday = SBSTATS.focusMinutes(today, today) / 60; } catch(e) {}
+  // flashcard reviews are study time too: half a minute a card, as on the Study Heatmap
+  try { doneToday += (Number(fcDayMap(state.settings && state.settings.fcDays)[today]) || 0) * 0.5 / 60; } catch(e) {}
   // the time left in your study day (it may end after midnight); before the day starts, the whole coming day
   const sd = studyDay(now), leftH = (sd.night ? sd.end - sd.start : sd.left) / 60;
   const th0 = Math.max(0, Math.min(thSet - doneToday, leftH));

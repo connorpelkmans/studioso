@@ -1097,6 +1097,9 @@
   window.SBGRADES = {lines: () => grades().filter(gr => gr.ts.length).map(gr => `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${zeroNote(gr) ? " " + zeroNote(gr) : ""}${aiEstNote(gr)}${zeroed(gr) ? " LOOKS WRONG: every mark in this course is 0%, which usually means the marks weren't entered or came from the school site as 0; check them before treating it as failing." : ""}`)};
   /* For Siri (src/js/96-siri.js): each course's grade worked out here, where the maths is exact, so Ask Studyboard never has to
      do it: the lines() text, then what's needed on the rest of the course for each letter (or that it's locked in or out of reach) */
+  // The Grades page's own numbers, for the CSV export (01-data.js): each course's current grade and each task's share of the
+  // grade as counted there (a category's share, an even share of what's unlisted), so the files agree with the page
+  window.SBGRADES.exportView = () => { const cur = {}, w = {}; grades().forEach(gr => { if (gr.current != null) cur[gr.c.id] = Math.round(gr.current * 10) / 10; }); EFFW.forEach((v, id) => { if (v && v.w > 0) w[id] = Math.round(v.w * 100) / 100; }); return {cur, w}; };
   window.SBGRADES.siri = () => grades().filter(gr => gr.ts.length).map(gr => {
     let need = [];
     try {

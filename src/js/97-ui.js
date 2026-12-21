@@ -27,7 +27,7 @@
       lead: "Your theme, your companion and how Studyboard moves.",
       sum: () => safe(() => { const s = SKINS.find(x => x.id === styleCfg().skin) || SKINS[0], p = themePref(); return `${s.name}, ${p === "system" ? "matches your device" : p === "dark" ? "dark" : "light"}`; }, "Theme, dark mode and animations")},
     {k: "access", t: "Accessibility",
-      lead: "Text size, contrast, language and spelling.",
+      lead: "Text size, a readable font, contrast, motion, language and spelling.",
       sum: () => "Text size, contrast and language"},
     {k: "study", t: "Study Plan",
       lead: "How Today's Plan fits your work into your week.",
@@ -57,7 +57,7 @@
   const SUBS = {
     account: [["Your Account", ["sb-signin", "sb-connect", "sb-signout", "un-edit", "acct-email", "acct-pass", "pk-manage", "sb-issues"]], ["Plan and Purchases", ["plan-open", "sbc-packs", "plan-restore"]], ["Delete Account", ["acct-delete"]]],
     appearance: [["Style Shop", ["shop"]], ["What You See", ["ess-toggle"]], ["Theme", ["theme-set", "scene-moment"]], ["Companion", ["comp-open", "comp-set"]], ["Motion and Extras", ["anim-toggle", "anim-mode", "haptics", "haptic-try", "sfx", "sfxVol", "alarmVol", "fx-sounds", "daily-quote"]]],
-    access: [["Reading", ["text-size", "a11y-contrast"]], ["Language", ["lang-set", "spell-set"]]],
+    access: [["Reading", ["text-size", "a11y-font", "a11y-contrast"]], ["Motion", ["a11y-motion"]], ["Language", ["lang-set", "spell-set"]]],
     study: [["Your Time", ["area-open", "dailyIn", "capIn", "avail-open"]], ["Smart Planning", ["acc-toggle", "exm-toggle", "wrap-toggle"]], ["Flashcards", ["fc-timing"]], ["Progress", ["g-grades", "wkr-open", "fgs-open", "sbk-open", "snd-settings"]]],
     autopilot: [["Autopilot", ["ap-move", "ap-tight", "ap-cal"]]],
     ai: [["AI", ["ai-setup", "aivault-open"]], ["Tools", ["sx-settings", "bd-new-course", "calc-open"]]],

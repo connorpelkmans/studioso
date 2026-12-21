@@ -344,6 +344,8 @@ const TIME_OPTS = [15, 30, 60, 120, 240];
 function askTimeTaken(id){
   const t = state.tasks[id];
   if (!t || t.status !== "done" || MILESTONE(t.type) || t.prepFor || t.xs || t.gt || workEntries(t).length || (Number(t.focusMin) || 0) > 0) return;
+  // the accuracy chip (92-accuracy.js) is already asking how long it took: one question at a time
+  { const ac = document.getElementById("accChip"); if (ac && !ac.hidden && ac.innerHTML) return; }
   let bar = document.getElementById("timeAsk");
   if (!bar) { bar = document.createElement("div"); bar.id = "timeAsk"; bar.setAttribute("role", "group"); document.body.appendChild(bar); }
   clearTimeout(bar._t);

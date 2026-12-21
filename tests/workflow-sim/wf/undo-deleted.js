@@ -110,7 +110,9 @@ module.exports = {
       await S.page.keyboard.press("Control+z"); await S.sleep(300);
       const z = await S.toast(), d = diff(before, await snapshot(S, [t.id]));
       const otherNow = other ? (await S.tasks()).find(x => x.id === other.id) : null;
-      if (d.length && other) S.finding(WF, "ux", 2, "Ctrl+Z undoes the last change, not the last delete as Keyboard Shortcuts says",
+      // only a finding while Keyboard Shortcuts describes Ctrl+Z as undoing the last delete (the app's own script says which)
+      const saysDelete = await S.page.evaluate(() => fetch("bundle/app.js").then(r => r.text()).then(t => t.includes('"Undo the last delete"')).catch(() => false));
+      if (d.length && other && saysDelete) S.finding(WF, "ux", 2, "Ctrl+Z undoes the last change, not the last delete as Keyboard Shortcuts says",
         `Deleted "${t.title}", then ticked "${other.title}" done, then pressed Ctrl+Z: "${z}". The tick was undone (now ${otherNow && otherNow.status}) and the delete wasn't. 102-qol.js helpSheet() lists Ctrl+Z as "Undo the last delete" but undoLast() in 01-undo.js pops whatever step is newest.`);
       if (d.length) { const r = await restoreFromBin(S, t.title); const d2 = diff(before, await snapshot(S, [t.id])); st.done.push({kind, how: "recently deleted", d: S.d, ok: !d2.length && !!r, lost: d2}); }
       else st.done.push({kind, how: "ctrl+z", d: S.d, ok: true, lost: []});

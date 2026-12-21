@@ -637,7 +637,7 @@ const DOCLINK = (() => {
     gform: ["Google Form", "F", "google"], gdrive: ["Google Drive File", "G", "google"],
     word: ["Word Document", "W", "microsoft"], excel: ["Excel Workbook", "X", "microsoft"], ppt: ["PowerPoint", "P", "microsoft"],
     onenote: ["OneNote Page", "N", "microsoft"], m365: ["Microsoft 365 File", "M", "microsoft"],
-    canva: ["Canva Design", "C", "canva"], web: ["Web Page", "", "web"]
+    canva: ["Canva Design", "C", "canva"], github: ["GitHub Repository", "GH", "github"], figma: ["Figma File", "F", "figma"], web: ["Web Page", "", "web"]
   };
   const EXT = {doc: "word", docx: "word", dotx: "word", rtf: "word", xls: "excel", xlsx: "excel", xlsm: "excel", csv: "excel", ppt: "ppt", pptx: "ppt", potx: "ppt", one: "onenote", onetoc2: "onenote"};
   const MS_LETTER = {w: "word", x: "excel", p: "ppt", o: "onenote"};
@@ -674,6 +674,8 @@ const DOCLINK = (() => {
     if (h === "forms.gle") return "gform";
     if (h === "drive.google.com") return "gdrive";
     if (h === "canva.com" || h.endsWith(".canva.com") || h === "canva.link") return "canva";
+    if (h === "github.com" || h === "www.github.com" || h === "gist.github.com") return "github";
+    if (h === "figma.com" || h.endsWith(".figma.com")) return "figma";
     if (MS_HOST.test(h)) {
       if (/onenote/i.test(h) || /\/onenote\b|onenote\.aspx/i.test(p)) return "onenote";
       const letter = /^\/:([wxpo]):\//i.exec(p) || (h === "1drv.ms" ? /^\/([wxpo])\//i.exec(p) : null);
@@ -794,7 +796,7 @@ const SBDOCS = (() => {
 .dl-badge{flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:5px;font-size:.72rem;font-weight:800;line-height:1;color:#fff;background:#5f6368}
 .dl-gdoc{background:#1a65d6}.dl-gsheet{background:#137333}.dl-gslides{background:#a35200}.dl-gform{background:#6a3fb0}.dl-gdrive{background:#5f6368}
 .dl-word{background:#185abd}.dl-excel{background:#107c41}.dl-ppt{background:#b7361a}.dl-onenote{background:#7719aa}.dl-m365{background:#3b4a5c}
-.dl-canva{background:#087983}.dl-web{background:#5f6368}
+.dl-canva{background:#087983}.dl-github{background:#24292f}.dl-figma{background:#7b3fe4}.dl-web{background:#5f6368}
 .dl-badge.dl-ms{background:none;border-radius:0}
 .dl-ms img{display:block;width:100%;height:100%}
 .dl-gd svg{display:block;width:100%;height:auto}
@@ -807,7 +809,7 @@ const SBDOCS = (() => {
 .card-foot .dl-go{margin-left:auto;min-width:24px;min-height:24px}
 .card-foot .dl-go+.lms-go{margin-left:0}
 @media (pointer:coarse){.dl-go{min-width:44px;min-height:44px}}
-@media (max-width:639px){.card-foot .dl-go,.plan-side .dl-go{display:none}}
+@media (max-width:639px){.card-foot .dl-go{display:none}}
 `;
   document.head.appendChild(css);
   return {formHtml, wire, rowBtn, chips, pick, badge};
@@ -988,13 +990,15 @@ const TB = (() => {
       (data.notes || []).map(n => [labelFor("note", n), cname(courses, n.courseId), n.text, isoDay(n.updated), isoDay(n.created), !!n.archived]));
     if (w("grades")) {
       const gt = (data.tasks || []).filter(t => t.mark && pctOf(t) !== "");
-      f["grades.csv"] = csv(["course", "assessment", "type", "weight_percent", "score", "out_of", "percent", "date"], gt.map(t => [cname(courses, t.courseId), t.title, t.type, nz(t.weight), t.mark.got, t.mark.outOf, pctOf(t), t.due]));
+      // the Grades page's view of the live data: a weight given by a category or shared out, and the current grade it shows
+      let V = null; try { V = window.SBGRADES && SBGRADES.exportView && want && want.live ? SBGRADES.exportView() : null; } catch (e) { V = null; }
+      f["grades.csv"] = csv(["course", "assessment", "type", "weight_percent", "score", "out_of", "percent", "date"], gt.map(t => [cname(courses, t.courseId), t.title, t.type, nz(t.weight) !== "" ? t.weight : V && V.w[t.id] != null ? V.w[t.id] : "", t.mark.got, t.mark.outOf, pctOf(t), t.due]));
       const by = {}; gt.forEach(t => { (by[t.courseId || ""] = by[t.courseId || ""] || []).push(t); });
       f["grades-summary.csv"] = csv(["course", "graded_items", "graded_weight_percent", "current_percent", "goal_percent"], Object.keys(by).map(cid => {
         const l = by[cid], wt = l.filter(t => Number(t.weight) > 0 && t.xc !== true), tw = wt.reduce((s, t) => s + Number(t.weight), 0);
         const cur = wt.length ? wt.reduce((s, t) => s + pctOf(t) * Number(t.weight), 0) / tw : l.reduce((s, t) => s + pctOf(t), 0) / l.length;
         const g = courses[cid] && courses[cid].grading;
-        return [cname(courses, cid), l.length, tw ? Math.round(tw * 10) / 10 : "", Math.round(cur * 10) / 10, g ? nz(g.goal) : ""];
+        return [cname(courses, cid), l.length, tw ? Math.round(tw * 10) / 10 : "", V && V.cur[cid] != null ? V.cur[cid] : Math.round(cur * 10) / 10, g ? nz(g.goal) : ""];
       }));
     }
     if (w("decks")) {
@@ -1103,6 +1107,9 @@ function normTask(t){
   }
   // a reading's page count (its time comes from the pages and the course's reading pace when it has no hours of its own)
   if (t.pages !== undefined) { const n = Math.round(Number(t.pages)); if (n >= 1 && n <= 5000) t.pages = n; else delete t.pages; }
+  // a reading whose title names its pages ("Read Casebook pp. 135-165", from a syllabus) keeps them as its page count, so the
+  // course's reading pace learns from it like a reading typed with its pages
+  if (t.pages === undefined && t.type === "Reading" && !(Number(t.hours) > 0)) { const m = /\bp{1,2}\.?\s*(\d{1,4})\s*[-–—]\s*(\d{1,4})\b/i.exec(String(t.title || "")); if (m) { const a = +m[1], b = +m[2]; if (b >= a && b - a < 2000) t.pages = b - a + 1; } }
   if (t.latePen != null) { const v = Number(t.latePen); if (t.late === "penalty" && isFinite(v) && v > 0) t.latePen = Math.min(100, v); else delete t.latePen; }
   if (t.pins != null) t.pins = normPins(t.pins);
   if (t.pins && !t.pins.length) delete t.pins;
@@ -10144,6 +10151,19 @@ document.addEventListener("keydown", e => {
   const t = e.target; if (t !== document.body && !(t.closest && t.closest(".qa-wrap"))) return;
   e.preventDefault(); ui.qa = null; render(); setTimeout(() => { const i = $("#qaIn"); if (i) i.focus(); }, 30);
 });
+// New repeat copies that land on a day where the same course already has open work sharing a word of the title
+// ("japanese workbook every wednesday" and the syllabus's "Workbook Lesson 13"): [{id, like}]
+function qaRepeatClash(made){
+  const words = s => (String(s || "").toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) || []).filter(w => !/^(every|week|weekly|daily|each|homework|assignment|read|reading|study|class)$/.test(w));
+  const mine = new Set(made.map(t => t.id)), out = [];
+  made.forEach(t => {
+    if (!t || !t.seriesId || !t.courseId || !t.due) return;
+    const w = words(t.title); if (!w.length) return;
+    const hit = tasksArr().find(x => !mine.has(x.id) && x.status !== "done" && x.courseId === t.courseId && x.due === t.due && words(x.title).some(y => w.includes(y)));
+    if (hit) out.push({id: t.id, like: `“${hit.title}”`});
+  });
+  return out.length >= 2 ? out : [];
+}
 function qaAdd(){
   const q = ui.qa; if (!q) return;
   let rule = null;
@@ -10166,9 +10186,15 @@ function qaAdd(){
   const changes = [].concat(...groups);
   ui.qa = null; ui.qaText = "";
   const one = groups.length === 1 ? changes[0].after : null, ex1 = one && !rule && MILESTONE(one.type) && one.due > todayISO() ? one : null;
-  const label = one && rule ? SBCAPTURE.seriesLabel(one, rule, changes.length) : one ? `Added ${one.title}` : `Added ${changes.length} tasks`;
+  // A repeat for work that's already in the app (the syllabus put "Workbook Lesson 13" on each Wednesday): say so, and offer to
+  // keep only the days that had nothing like it
+  const dup = rule ? qaRepeatClash(changes.map(c => c.after)) : [];
+  let label = one && rule ? SBCAPTURE.seriesLabel(one, rule, changes.length) : one ? `Added ${one.title}` : `Added ${changes.length} tasks`;
+  if (dup.length) label += `. ${dup.length} of them fall on days that already have ${dup[0].like}`;
   if (changes.length) sbHaptic("tap");
-  if (changes.length) applyChanges(changes, label, one ? [ex1 && window.SBPREP ? {label: "Plan My Prep", fn: () => SBPREP.open(ex1.id)} : null, {label: "Edit", fn: () => { if (state.tasks[one.id]) taskForm(state.tasks[one.id]); }}] : undefined); else render();
+  const acts = one ? [ex1 && window.SBPREP ? {label: "Plan My Prep", fn: () => SBPREP.open(ex1.id)} : null, dup.length ? null : {label: "Edit", fn: () => { if (state.tasks[one.id]) taskForm(state.tasks[one.id]); }}] : [];
+  if (dup.length) acts.push({label: `Remove ${dup.length} Repeat${dup.length === 1 ? "" : "s"}`, fn: () => { const ids = dup.map(x => x.id).filter(id => state.tasks[id]); if (ids.length) applyChanges(ids.map(id => ({kind: "task", id, after: null})), `Removed ${ids.length} repeat${ids.length === 1 ? "" : "s"} already covered`); }});
+  if (changes.length) applyChanges(changes, label, acts.length ? acts : undefined); else render();
   const ask = rule ? null : changes.map(c => c.after).find(t => MILESTONE(t.type) && t.due && t.due >= todayISO() && state.tasks[t.id] && !remoteOf(state.tasks[t.id]).v);
   if (ask) { remoteAsk(ask.id); return; }
   setTimeout(() => { const i = $("#qaIn"); if (i) i.focus(); }, 30);
@@ -10543,6 +10569,8 @@ const TIME_OPTS = [15, 30, 60, 120, 240];
 function askTimeTaken(id){
   const t = state.tasks[id];
   if (!t || t.status !== "done" || MILESTONE(t.type) || t.prepFor || t.xs || t.gt || workEntries(t).length || (Number(t.focusMin) || 0) > 0) return;
+  // the accuracy chip (92-accuracy.js) is already asking how long it took: one question at a time
+  { const ac = document.getElementById("accChip"); if (ac && !ac.hidden && ac.innerHTML) return; }
   let bar = document.getElementById("timeAsk");
   if (!bar) { bar = document.createElement("div"); bar.id = "timeAsk"; bar.setAttribute("role", "group"); document.body.appendChild(bar); }
   clearTimeout(bar._t);
@@ -16712,6 +16740,8 @@ function computeFocusNow(){
   const dh = dh0 * (accOf() ? accOf().capScale() : 1);
   try { const pk = accOf() && accOf().peak ? accOf().peak(now.getTime()) : null; EVE_WORKER = !!(pk && pk.start >= 15); } catch (e) { EVE_WORKER = false; }
   let doneToday = 0; try { if (typeof SBSTATS !== "undefined") doneToday = SBSTATS.focusMinutes(today, today) / 60; } catch(e) {}
+  // flashcard reviews are study time too: half a minute a card, as on the Study Heatmap
+  try { doneToday += (Number(fcDayMap(state.settings && state.settings.fcDays)[today]) || 0) * 0.5 / 60; } catch(e) {}
   // the time left in your study day (it may end after midnight); before the day starts, the whole coming day
   const sd = studyDay(now), leftH = (sd.night ? sd.end - sd.start : sd.left) / 60;
   const th0 = Math.max(0, Math.min(thSet - doneToday, leftH));
@@ -18360,6 +18390,7 @@ function newTermSheet(){
       <fieldset><legend>Also Archive</legend>
         <label class="mi-check"><input type="checkbox" name="decks" checked> Flashcard decks for these courses</label>
         <label class="mi-check"><input type="checkbox" name="notes" checked> Sticky notes for these courses</label>
+        ${(n => n ? `<label class="mi-check"><input type="checkbox" name="looseNotes"> Sticky notes with no course <span class="mini">${n} note${n === 1 ? "" : "s"}</span></label>` : "")(notesArr().filter(n => !n.archived && !n.wb && !n.courseId && !n.board).length)}
       </fieldset>
       ${window.SBGRADES && SBGRADES.snapCount && SBGRADES.snapCount(cs.map(c => c.id)) ? `<label class="mi-check nt-hist"><input type="checkbox" name="hist" checked><span>Save Final Grades to Past Terms<span class="mini">Keeps them for your cumulative GPA on the Grades page</span></span></label>` : ""}
       <label class="mi-check"><input type="checkbox" name="keep" checked> Keep Unfinished Work Due After Today${nAhead ? ` <span class="mini">${nAhead} task${nAhead === 1 ? "" : "s"}</span>` : ""}</label>
@@ -18377,6 +18408,8 @@ function newTermSheet(){
     allTasks().filter(t => !t.archivedTerm && !(keep && ahead(t)) && (ids.has(t.courseId) || (fd.get("loose") && !courseOf(t.courseId) && !(state.courses[t.courseId] || {}).archived))).forEach(t => { nT++; ch.push({kind: "task", id: t.id, after: Object.assign(clone(t), {archivedTerm: label, archivedAt: now})}); });
     if (fd.get("decks")) decksArr().filter(d => ids.has(d.courseId)).forEach(d => ch.push({kind: "deck", id: d.id, after: Object.assign(clone(d), {archived: label})}));
     if (fd.get("notes")) notesArr().filter(n => !n.archived && ids.has(n.courseId)).forEach(n => ch.push({kind: "note", id: n.id, after: Object.assign(clone(n), {archived: true, archivedAt: now})}));
+    // the term's loose notes (lecture jottings, an exam's cheat sheet), when asked: a whiteboard and another board's notes stay
+    if (fd.get("looseNotes")) notesArr().filter(n => !n.archived && !n.wb && !n.courseId && !n.board).forEach(n => ch.push({kind: "note", id: n.id, after: Object.assign(clone(n), {archived: true, archivedAt: now})}));
     ui.filter = "all"; ui.courseId = null; ui.deckId = null;
     applyChanges(ch, `Archived ${label}: ${ids.size} course${ids.size === 1 ? "" : "s"}, ${nT} task${nT === 1 ? "" : "s"}`, {label: "Add New Courses", fn: () => { ui.tab = "courses"; render(); courseForm(null); }});
   });
@@ -19905,7 +19938,8 @@ function icsWhen(x){
 }
 const icsDur = s => { const m = String(s || "").match(/P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/); return m ? ((+m[1] || 0) * 7 * 1440 + (+m[2] || 0) * 1440 + (+m[3] || 0) * 60 + (+m[4] || 0)) : 0; };
 const ICS_DAY = {SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6};
-const TASK_RX = /\b(exam|midterm|final exam|finals?|quiz(?:zes)?|test|due|deadline|assignment|homework|hw\s?\d*|problem set|p-?set|project|paper|essay|lab report|presentation|submission|submit)\b/i;
+// (a school calendar's homework: "Unit Reading Guide 4", "Chapter 7 Questions", "Lab 3", "Worksheet 2.1")
+const TASK_RX = /\b(exam|midterm|final exam|finals?|quiz(?:zes)?|test|due|deadline|assignment|homework|hw\s?\d*|problem set|p-?set|project|paper|essay|lab report|presentation|submission|submit|reading guide|reading response|study guide|worksheets?|discussion post|reflection|rough draft|final draft|lab\s*#?\d+|(?:chapter|ch\.?|unit|section|lesson)\s*\d+(?:\.\d+)?\s+(?:questions|problems|exercises|review|homework))\b/i;
 // Something about an exam that isn't the exam itself, told by where the words sit
 const notSitting = s => { const t = String(s || "").replace(/\s+/g, " ");
   return /\b(exams?|examination|midterms?|mid-term|finals?|tests?|quiz(zes)?)(\s+exam)?\s*[-:]?\s*(review|prep|preparation|tutorial|workshop|study\s+session|info(rmation)?\s+session|walk-?through|debrief|q\s*&\s*a|results|feedback|solutions?|answer\s+key|registration|sign[- ]?up|booking|accommodations?|reflection|grades|marks|scores|viewing|overview)\b/i.test(t)
@@ -22052,7 +22086,10 @@ function ruleCopies(base, rule){
   const dates = rule.days && rule.days.length ? SBCAPTURE.core.ruleDates(rule, base.due, until).filter(d => d > base.due) : repeatDates(base.due, rule.every, until);
   return {copies: repeatCopiesAt(base, dates.slice(0, 120)), until};
 }
+// A day off from school (School Days: a holiday, reading week, spring break): coursework that repeats skips it
+function schoolOffOn(d){ try { return !!(window.SBSCHOOL && state.settings && state.settings.school && SBSCHOOL.off(state.settings.school, d)); } catch (e) { return false; } }
 function repeatCopiesAt(base, dates){
+  if (base.courseId) dates = dates.filter(d => !schoolOffOn(d));
   const off = dayDiff(base.start || base.due, base.due);
   return dates.map((d, i) => {
     const keep = {}; ["title", "courseId", "type", "time", "priority", "notes", "hours", "weight", "difficulty", "late", "latePen", "location", "team", "reading", "link", "seriesId", "pages"].forEach(k => { if (base[k] !== undefined) keep[k] = clone(base[k]); });
@@ -24426,7 +24463,9 @@ function noteTaskOpts(n){
   const grp = (label, arr) => arr.length ? `<optgroup label="${esc(label)}">${arr.map(t => `<option value="${esc(t.id)}">${esc(t.title)}${t.due ? " (" + esc(fmtShort(t.due)) + ")" : ""}</option>`).join("")}</optgroup>` : "";
   return `<option value="">No task attached</option>${cur ? `<option value="${esc(cur.id)}" selected>Attached: ${esc(cur.title)}</option>` : ""}`
     + grp(n.courseId && courseOf(n.courseId) ? courseLabel(courseOf(n.courseId)) : "Open tasks", cands.filter(t => !n.courseId || t.courseId === n.courseId))
-    + (n.courseId ? grp("Other courses", cands.filter(t => t.courseId !== n.courseId)) : "");
+    + (n.courseId ? grp("Other courses", cands.filter(t => t.courseId !== n.courseId)) : "")
+    // a brief written right after finishing a reading: the last two weeks' finished work, newest first
+    + grp("Recently finished", tasksArr().filter(t => t.status === "done" && t.id !== n.taskId && Number(t.doneAt) > Date.now() - 14 * 864e5 && (!n.courseId || t.courseId === n.courseId)).sort((a, b) => b.doneAt - a.doneAt).slice(0, 15));
 }
 // A note as one line of plain text, for lists that can only show text (a dropdown): math as characters ("d/(dx)xⁿ"),
 // no [[link]] brackets or ** marks, its lines joined with " · ", cut with "…"
@@ -25302,6 +25341,26 @@ function wrapSetCfg(patch){
 }
 const wrapOn = () => !wrapCfg().off;
 const wrapDayStart = date => parse(date).getTime();
+// When this student usually gets to work, in minutes after midnight: the median of each recent day's first focus session, else of
+// the first time the app was opened that day (kept on this device for three weeks). null until there are 3 days to go by.
+const WRAP_OPENS = "studyboard:openAt";
+function wrapNoteOpen(){
+  try {
+    const d = todayISO(), m = JSON.parse(localStorage.getItem(WRAP_OPENS) || "{}") || {};
+    if (m[d] != null) return;
+    const n = new Date(); m[d] = n.getHours() * 60 + n.getMinutes();
+    Object.keys(m).sort().slice(0, -21).forEach(k => delete m[k]);
+    localStorage.setItem(WRAP_OPENS, JSON.stringify(m));
+  } catch (e) {}
+}
+wrapNoteOpen();
+function wrapUsualStart(){
+  const med = a => { const s = a.slice().sort((x, y) => x - y); return s.length >= 3 ? s[Math.floor(s.length / 2)] : null; };
+  const from = addDays(todayISO(), -21), first = {};
+  try { (Array.isArray(state.settings.focusLog) ? state.settings.focusLog : []).forEach(x => { if (x && x.d >= from && Number.isFinite(Number(x.h))) first[x.d] = Math.min(first[x.d] != null ? first[x.d] : 1440, Number(x.h) * 60); }); } catch (e) {}
+  const f = med(Object.values(first)); if (f != null) return f;
+  try { const m = JSON.parse(localStorage.getItem(WRAP_OPENS) || "{}") || {}; return med(Object.keys(m).filter(k => k >= from).map(k => Number(m[k])).filter(Number.isFinite)); } catch (e) { return null; }
+}
 // Do This Next: the task chosen as tomorrow's first goes first on that day (01-next-up.js asks)
 function wrapFirst(t){
   try {
@@ -25446,7 +25505,12 @@ const SBDAYWRAP = (() => {
       const busy = (r.busy || []).filter(m => m.kind !== "done").map(m => ({s: m.s, e: m.e}));
       tasksArr().forEach(t => (t.pins || []).forEach(p => { if (p.date === W.nd && p.e > p.s && !lens.some(o => o.id === t.id)) busy.push({s: p.s, e: p.e}); }));
       const brk = (availState().cfg || {}).breakMin || 10;
-      return WRAPUP.layDay(lens, busy, r.ws, r.we, brk, AVAIL.snap);
+      // from the time the student usually starts, not the first free minute: a block at 7:30 for someone who studies at 8 pm
+      // has passed (and shows as missed) before they open the app
+      const need = lens.reduce((a, o) => a + o.len + brk, 0), usual = wrapUsualStart();
+      const lo = usual != null && usual > r.ws && usual + need <= r.we ? usual : r.ws;
+      const out = WRAPUP.layDay(lens, busy, lo, r.we, brk, AVAIL.snap);
+      return Object.keys(out).length || lo === r.ws ? out : WRAPUP.layDay(lens, busy, r.ws, r.we, brk, AVAIL.snap);
     } catch (e) { console.warn("wrap up tomorrow", e); return {}; }
   }
   function daySlot(day, len){
@@ -25684,7 +25748,7 @@ function examDueCap(due, d, c, rating){
 // pre-exam day, Easy on the last day of the pre-exam window), every one still before the exam. spread: the rating's day was moved this way.
 function rateDues(d, c){
   const today = todayISO(), out = {};
-  ["again", "hard", "good", "easy"].forEach(r => { const due0 = (window.SBPRO && SBPRO.cardPreview ? SBPRO.cardPreview(d, c, r) : "") || nextDue(boxAfter(c, r), r); out[r] = {due0, due: examDueCap(due0, d, c, r)}; });
+  ["again", "hard", "good", "easy"].forEach(r => { const due0 = (window.SBPRO && SBPRO.cardPreview ? SBPRO.cardPreview(d, c, r) : "") || classicDue(boxAfter(c, r), r, c.last, c.seen > 0 && cardDue(c)); out[r] = {due0, due: examDueCap(due0, d, c, r)}; });
   // the spread stays inside the pre-exam window the cap uses (the last slot is EXAM_LAST days before the exam)
   const ex = deckExam(d), n = ex ? dayDiff(today, addDays(ex.due, -EXAM_LAST)) : 0;
   const off = r => dayDiff(today, out[r].due), cap = r => out[r].due < out[r].due0, H = off("hard"), G = off("good"), E = off("easy");
@@ -25885,15 +25949,20 @@ function viewQuizzes(){
 /* Review hero: what's ready, about how long, and one Start button */
 // Decks with cards to review or learn, in the chosen course
 const readyDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && (cardDue(c) || cardNew(c)))).map(d => d.id);
-// Days you rated at least one card: kept for two weeks, plus the last day each card was seen
+// Days you rated at least one card, as {day: count}. An older version kept a plain list of days: read either shape, write the count.
+function fcDayMap(v){
+  if (Array.isArray(v)) { const o = {}; v.forEach(d => { if (typeof d === "string") o[d] = Math.max(1, o[d] || 0); }); return o; }
+  return v && typeof v === "object" ? Object.assign({}, v) : {};
+}
 function markReviewDay(){
-  const today = todayISO(), had = Array.isArray(state.settings && state.settings.fcDays) ? state.settings.fcDays : [];
-  if (had.includes(today)) return;
-  state.settings = Object.assign({}, state.settings, {fcDays: had.concat(today).filter(d => d > addDays(today, -15)).slice(-15)});
+  const today = todayISO(), raw = state.settings && state.settings.fcDays, cur = fcDayMap(raw);
+  if (!Array.isArray(raw) && Number(cur[today]) > 0) return;
+  cur[today] = Math.max(1, Number(cur[today]) || 0);
+  state.settings = Object.assign({}, state.settings, {fcDays: cur});
   saveSettings();
 }
 function reviewDays(){
-  const out = new Set(Array.isArray(state.settings && state.settings.fcDays) ? state.settings.fcDays : []);
+  const out = new Set(Object.keys(fcDayMap(state.settings && state.settings.fcDays)));
   decksArr().forEach(d => d.cards.forEach(c => { if (c.last) out.add(c.last); }));
   return out;
 }
@@ -26260,8 +26329,10 @@ function parseCards(text, sep, rows){
     line = by === "\n" ? line : line.replace(/^\n+|\n+$/g, "");
     if (!line.trim()) return;
     let i = -1, s = "";
-    if (sep && sep !== "auto") { s = SEPS[sep]; i = line.indexOf(s); }
-    else for (const cand of ["\t", " - ", " – ", " — ", " : ", ": ", " = ", " ; ", ";", ","]) { const k = line.indexOf(cand); if (k > 0) { i = k; s = cand; break; } }
+    // a separator inside math ($...$, \(...\), \[...\]) is part of the formula: look for it with the math blanked out
+    const flat = line.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+?\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g, m => "\u0001".repeat(m.length));
+    if (sep && sep !== "auto") { s = SEPS[sep]; i = flat.indexOf(s); }
+    else for (const cand of ["\t", " - ", " – ", " — ", " : ", ": ", " = ", " ; ", ";", ","]) { const k = flat.indexOf(cand); if (k > 0) { i = k; s = cand; break; } }
     if (i <= 0) { bad.push(line); return; }
     const front = line.slice(0, i).trim(), back = line.slice(i + s.length).trim();
     if (front && back) out.push({front, back}); else bad.push(line);
@@ -26397,6 +26468,15 @@ function startStudy(deckIds, onlyIds){
   fcDropToast(); render(); window.scrollTo(0, 0);
 }
 const nextDue = (box, rating) => rating === "again" ? todayISO() : addDays(todayISO(), rating === "hard" ? 1 : BOX_DAYS[Math.min(5, box)]);
+// Classic steps top out at 30 days. A card that was last seen longer ago than that (a long-lived card, or one imported from Anki
+// with a 200-day interval) and is remembered on time keeps growing its gap instead of being cut back to 30 days.
+function classicDue(box, rating, prevLast, wasDue){
+  const due = nextDue(box, rating);
+  if (!wasDue || !prevLast || (rating !== "good" && rating !== "easy")) return due;
+  const gap = dayDiff(prevLast, todayISO());
+  if (!(gap > BOX_DAYS[5])) return due;
+  return addDays(todayISO(), Math.min(365, Math.round(gap * (rating === "easy" ? 2.5 : 1.8))));
+}
 // A classic deck's level after a rating. A card reviewed before it's due (cramming) doesn't go up a level.
 const boxAfter = (c, rating) => rating === "again" ? 0 : rating === "hard" || (c.seen > 0 && !cardDue(c)) ? Math.max(1, c.box) : Math.min(5, c.box + (rating === "easy" ? 2 : 1));
 // A Study or Quiz session starts: an action toast left from the deck page (such as a card's Undo) doesn't follow it in
@@ -26415,10 +26495,11 @@ function rateCard(rating){
     // the day the button showed, when it was spread out before an exam (rateDues)
     const shown = (() => { try { return rateDues(d, c)[rating]; } catch (e) { return null; } })();
     const sm = window.SBPRO && SBPRO.cardRated ? SBPRO.cardRated(d, c, rating) : null;
+    const prevLast = c.last, wasDue = c.seen > 0 && cardDue(c);
     c.box = boxAfter(c, rating);
     c.seen++; c.last = todayISO(); c.rate = rating;
     if (rating === "again") c.wrong++; else c.right++;
-    c.due = nextDue(c.box, rating);
+    c.due = classicDue(c.box, rating, prevLast, wasDue);
     if (sm) { c.box = sm.box; c.due = sm.due; }
     if (shown && shown.spread) c.due = shown.due;
     d.updated = Date.now();
@@ -28251,6 +28332,8 @@ function pomoAction(act, el){
       return true;
     }
     case "pomo-task": { const tk = state.tasks[el.dataset.id]; if (tk && !canDoNow(tk) && !el.dataset.study) { toast(`“${tk.title}” is taken in person, so it can't be started as a focus session. Start one of its study sessions instead.`); return true; } } if (ui.nextShown && ui.nextShown === el.dataset.id) { nufbAdd("accept", state.tasks[el.dataset.id]); ui.nextShown = null; } if (dlg.open) dlg.close(); const prevTask = pomo.taskId;
+      // Start Focus during a break (the one that starts by itself after a session) ends the break: the student is ready now
+      if (pomo.mode !== "focus" && (pomo.running || pomo.left > 0)) pomoSetMode("focus");
       // Start on another task while a focus session runs: the time so far goes to the first task (pomoRetask), and a new session starts
       if (prevTask !== el.dataset.id && pomo.mode === "focus" && (pomo.running || pomo.left > 0)) { pomoRetask(el.dataset.id); pomo.running = false; pomo.left = 0; pomo.len = 0; pomo.done = 0; clearTimeout(pomoTimer); pomoSave(); }
       openPomo(el.dataset.id);
@@ -43110,7 +43193,21 @@ const RM_CORE = (() => {
     const c = cfgOf(inp.cfg), now = inp.now, today = ymd(new Date(now)), end = now + WINDOW;
     const fT = inp.fmtTime || (t => t), fD = inp.fmtDay || (s => s);
     const out = [], ok = ms => ms != null && ms >= now - GRACE && ms <= end;
-    const add = (r, deadline) => { const ms = place(r.at, c, deadline, now); if (!ok(ms)) return; r.at = ms; if (deadline && ms > deadline) return; out.push(r); };
+    // Shifts, work and placements the student entered in Availability ([{s, e}] in ms): a reminder that would go off during one
+    // waits until it ends, or comes 5 minutes before it starts when the end is too late for the deadline
+    const busy = (inp.busy || []).filter(b => b && b.e > b.s);
+    const offBusy = (ms, deadline) => {
+      for (let k = 0; k < 4; k++) {
+        const b = busy.find(x => ms >= x.s && ms < x.e); if (!b) return ms;
+        if (!deadline || b.e <= deadline - 5 * 60000) { ms = b.e; continue; }
+        return b.s - 5 * 60000 > now ? b.s - 5 * 60000 : ms;
+      }
+      return ms;
+    };
+    const add = (r, deadline) => { let ms = place(r.at, c, deadline, now); if (ms != null && busy.length) ms = place(offBusy(ms, deadline), c, deadline, now); if (!ok(ms)) return; r.at = ms; if (deadline && ms > deadline) return; out.push(r); };
+    // a check-in or Tight on Time reminder about a task is pointless once the task is due
+    const dueOf = {}; (inp.tasks || []).forEach(t => { if (t && t.id && isD(t.due)) dueOf[t.id] = t.time && isT(t.time) ? at(t.due, t.time) : at(t.due, "23:59"); });
+    const beforeDue = s => !s.taskId || dueOf[s.taskId] == null || s.at <= dueOf[s.taskId];
     const dueMs = t => t.time && isT(t.time) ? at(t.due, t.time) : at(t.due, "23:59");
     const phrase = (t, ms) => {
       const timed = !!(t.time && isT(t.time)), dd = Math.round((pd(t.due) - pd(ymd(new Date(ms)))) / DAY);
@@ -43190,8 +43287,8 @@ const RM_CORE = (() => {
       [[60, "1h", "Registration in 1 Hour", `Opens at ${fT(c.regTime)}.`], [10, "10m", "Registration Opens in 10 Minutes", "Sign in to your school's registration page now."], [0, "now", "Registration Is Open", "Register now."]]
         .forEach(([m, code, title, body]) => { const ms = open - m * 60000; if (ok(ms)) out.push({id: `${key}:${code}`, at: ms, title, body: body + note, taskId: "", kind: "reg"}); });
     }
-    if (c.smart) (inp.smart || []).forEach(s => { if (s && s.id && s.taskId && ok(s.at) && !inQuiet(s.at, c)) out.push({id: s.id, at: s.at, title: s.title || "Task", body: s.body || "", taskId: s.taskId, kind: "smart", key: s.key || ""}); });
-    if (c.checkin) (inp.checkins || []).forEach(s => { if (s && s.id && s.taskId && ok(s.at) && !inQuiet(s.at, c)) out.push({id: s.id, at: s.at, title: s.title || "Task", body: s.body || "", taskId: s.taskId, kind: "checkin"}); });
+    if (c.smart) (inp.smart || []).forEach(s => { if (s && s.id && s.taskId && ok(s.at) && !inQuiet(s.at, c) && beforeDue(s)) out.push({id: s.id, at: s.at, title: s.title || "Task", body: s.body || "", taskId: s.taskId, kind: "smart", key: s.key || ""}); });
+    if (c.checkin) (inp.checkins || []).forEach(s => { if (s && s.id && s.taskId && ok(s.at) && !inQuiet(s.at, c) && beforeDue(s)) out.push({id: s.id, at: s.at, title: s.title || "Task", body: s.body || "", taskId: s.taskId, kind: "checkin"}); });
     (inp.snoozes || []).forEach(s => { if (s && s.id && ok(s.at)) out.push({id: s.id, at: s.at, title: s.title || "Reminder", body: s.body || "", taskId: s.taskId || "", kind: "snooze"}); });
     out.forEach(r => { if (r._t) { const p = phrase(r._t, r.at); r.body = r.kind === "nag" ? (r.at > dueMs(r._t) ? `Still not done. Was due ${p.replace(/^(Due|Read by|Exam|Quiz) /, "")}` : `Still to do. ${p}`) : p; delete r._t; } });
     out.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
@@ -43270,7 +43367,18 @@ const RM_CORE = (() => {
     if (c.smart && SBSMART) { try { smart = SBSMART.list(c, now); } catch (e) { console.warn("reminders: smart", e); } }
     let checkins = [];
     if (c.checkin && window.SBLEDGER) { try { checkins = SBLEDGER.checkins(now); } catch (e) { console.warn("reminders: check-ins", e); } }
-    return {now, tasks, occ, cards, cfg: c, top, snoozes, smart, checkins, fmtTime, fmtDay: s => fmtDate(s)};
+    // shifts, work and placements: no reminder goes off in the middle of one
+    let busy = [];
+    try {
+      if (typeof availOccs === "function") busy = availOccs(today, addDays(today, 14)).filter(o => !o.skipped && o.avail && /^(work|shift)$/.test(o.avail.kind)).map(o => {
+        const s0 = new Date(parse(o.date)), e0 = new Date(parse(o.date));
+        if (o.allDay) { e0.setHours(23, 59, 0, 0); return {s: s0.getTime(), e: e0.getTime()}; }
+        const [sh, sm] = o.start.split(":").map(Number), [eh, em] = o.end.split(":").map(Number);
+        s0.setHours(sh, sm, 0, 0); e0.setHours(eh, em, 0, 0);
+        return {s: s0.getTime(), e: e0.getTime() + (o.end === "23:59" ? 60000 : 0)};
+      });
+    } catch (e) { console.warn("reminders: availability", e); }
+    return {now, tasks, occ, cards, cfg: c, top, snoozes, smart, checkins, busy, fmtTime, fmtDay: s => fmtDate(s)};
   }
   function refresh(){
     let list = [];
@@ -44252,6 +44360,8 @@ const CAP = (() => {
     // typed all in lowercase: a title's capitals ("lab report" is Lab Report; "Intro to Psych" stays as typed)
     if (title && title === title.toLowerCase() && title.split(/\s+/).length <= 6) title = title.replace(/\b([a-z])([a-z']*)/g, (m, c, r, i) => i > 0 && /^(a|an|the|of|on|in|to|for|and|or|at|by|vs|with)$/.test(m) ? m : c.toUpperCase() + r);
     d.title = title ? cap1(title) : "";
+    // the course name was the only other word ("read pp. 112-160 torts"): the pages say which reading it is
+    if (d.reading && /^(read|reading|study|review|skim|readings?)$/i.test(d.title)) d.title = `${d.title} ${d.reading}`;
     if (LEFTOVER.test(d.title)) d.flags.push("words");
     if (/[;\n]|\balso\b|\bthen\b|\band\b.*\b(due|by|on)\b/i.test(raw)) d.flags.push("multi");
     if (raw.length > 140) d.flags.push("long");
@@ -44559,10 +44669,15 @@ function commit(drafts, o){
   const parts = drafts.filter(d => d && String(d.title || "").trim()).map(series), made = [].concat(...parts.map(p => p.tasks));
   if (!made.length) return [];
   const t0 = made[0], single = parts.length === 1, rule = single ? parts[0].rule : null;
-  const label = rule ? seriesLabel(t0, rule, made.length) : single ? `Added: ${t0.title}${dueLabel(t0.due, t0.time)}` : `Added ${made.length} tasks`;
-  const inv = applyChanges(made.map(t => ({kind: "task", id: t.id, after: t})), o.inline ? "" : label,
-    single && !o.inline ? [MILESTONE(t0.type) && t0.due > todayISO() && window.SBPREP && !rule ? {label: "Plan My Prep", fn: () => SBPREP.open(t0.id)} : null,
-      {label: "Edit", fn: () => { if (state.tasks[t0.id]) taskForm(state.tasks[t0.id]); }}] : undefined);
+  // a repeat over work that's already in the app (the syllabus put "Workbook Lesson 13" on each Wednesday) says so, and offers
+  // to keep only the days that had nothing like it
+  const dup = rule ? qaRepeatClash(made) : [];
+  let label = rule ? seriesLabel(t0, rule, made.length) : single ? `Added: ${t0.title}${dueLabel(t0.due, t0.time)}` : `Added ${made.length} tasks`;
+  if (dup.length) label += `. ${dup.length} of them fall on days that already have ${dup[0].like}`;
+  const acts = single && !o.inline ? [MILESTONE(t0.type) && t0.due > todayISO() && window.SBPREP && !rule ? {label: "Plan My Prep", fn: () => SBPREP.open(t0.id)} : null,
+    dup.length ? {label: `Remove ${dup.length} Repeat${dup.length === 1 ? "" : "s"}`, fn: () => { const ids = dup.map(x => x.id).filter(id => state.tasks[id]); if (ids.length) applyChanges(ids.map(id => ({kind: "task", id, after: null})), `Removed ${ids.length} repeat${ids.length === 1 ? "" : "s"} already covered`); }}
+      : {label: "Edit", fn: () => { if (state.tasks[t0.id]) taskForm(state.tasks[t0.id]); }}] : undefined;
+  const inv = applyChanges(made.map(t => ({kind: "task", id: t.id, after: t})), o.inline ? "" : label, acts);
   last = {inv, ids: made.map(t => t.id), label};
   if (single && !rule && !o.inline && MILESTONE(t0.type) && t0.due >= todayISO()) setTimeout(() => { if (!dlg.open && !(el && el.open)) remoteAsk(t0.id); }, 120);
   return made;
@@ -53082,6 +53197,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   window.SBGRADES = {lines: () => grades().filter(gr => gr.ts.length).map(gr => `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${zeroNote(gr) ? " " + zeroNote(gr) : ""}${aiEstNote(gr)}${zeroed(gr) ? " LOOKS WRONG: every mark in this course is 0%, which usually means the marks weren't entered or came from the school site as 0; check them before treating it as failing." : ""}`)};
   /* For Siri (src/js/96-siri.js): each course's grade worked out here, where the maths is exact, so Ask Studyboard never has to
      do it: the lines() text, then what's needed on the rest of the course for each letter (or that it's locked in or out of reach) */
+  // The Grades page's own numbers, for the CSV export (01-data.js): each course's current grade and each task's share of the
+  // grade as counted there (a category's share, an even share of what's unlisted), so the files agree with the page
+  window.SBGRADES.exportView = () => { const cur = {}, w = {}; grades().forEach(gr => { if (gr.current != null) cur[gr.c.id] = Math.round(gr.current * 10) / 10; }); EFFW.forEach((v, id) => { if (v && v.w > 0) w[id] = Math.round(v.w * 100) / 100; }); return {cur, w}; };
   window.SBGRADES.siri = () => grades().filter(gr => gr.ts.length).map(gr => {
     let need = [];
     try {
@@ -68120,7 +68238,7 @@ var TP_DATA = [];
       lead: "Your theme, your companion and how Studyboard moves.",
       sum: () => safe(() => { const s = SKINS.find(x => x.id === styleCfg().skin) || SKINS[0], p = themePref(); return `${s.name}, ${p === "system" ? "matches your device" : p === "dark" ? "dark" : "light"}`; }, "Theme, dark mode and animations")},
     {k: "access", t: "Accessibility",
-      lead: "Text size, contrast, language and spelling.",
+      lead: "Text size, a readable font, contrast, motion, language and spelling.",
       sum: () => "Text size, contrast and language"},
     {k: "study", t: "Study Plan",
       lead: "How Today's Plan fits your work into your week.",
@@ -68150,7 +68268,7 @@ var TP_DATA = [];
   const SUBS = {
     account: [["Your Account", ["sb-signin", "sb-connect", "sb-signout", "un-edit", "acct-email", "acct-pass", "pk-manage", "sb-issues"]], ["Plan and Purchases", ["plan-open", "sbc-packs", "plan-restore"]], ["Delete Account", ["acct-delete"]]],
     appearance: [["Style Shop", ["shop"]], ["What You See", ["ess-toggle"]], ["Theme", ["theme-set", "scene-moment"]], ["Companion", ["comp-open", "comp-set"]], ["Motion and Extras", ["anim-toggle", "anim-mode", "haptics", "haptic-try", "sfx", "sfxVol", "alarmVol", "fx-sounds", "daily-quote"]]],
-    access: [["Reading", ["text-size", "a11y-contrast"]], ["Language", ["lang-set", "spell-set"]]],
+    access: [["Reading", ["text-size", "a11y-font", "a11y-contrast"]], ["Motion", ["a11y-motion"]], ["Language", ["lang-set", "spell-set"]]],
     study: [["Your Time", ["area-open", "dailyIn", "capIn", "avail-open"]], ["Smart Planning", ["acc-toggle", "exm-toggle", "wrap-toggle"]], ["Flashcards", ["fc-timing"]], ["Progress", ["g-grades", "wkr-open", "fgs-open", "sbk-open", "snd-settings"]]],
     autopilot: [["Autopilot", ["ap-move", "ap-tight", "ap-cal"]]],
     ai: [["AI", ["ai-setup", "aivault-open"]], ["Tools", ["sx-settings", "bd-new-course", "calc-open"]]],
@@ -91722,7 +91840,10 @@ const IA = (() => {
     const tex = []; s = mathOut(s, tex);
     s = s.replace(/<img\b[^>]*>/gi, () => { if (count) count.pics++; return ""; }).replace(/\[sound:[^\]]*\]/gi, () => { if (count) count.sounds++; return ""; });
     s = s.replace(/<br\s*\/?>/gi, "\n").replace(/<li\b[^>]*>/gi, "\u0001• ").replace(/<\/?(div|p|li|ul|ol|h[1-6]|tr|table|blockquote|pre|section)\b[^>]*>/gi, "\u0001");
+    // furigana: <ruby>漢字<rt>かんじ</rt></ruby> and Anki's " 漢字[かんじ]" both read as 漢字(かんじ)
+    s = s.replace(/<rp\b[^>]*>[\s\S]*?<\/rp\s*>/gi, "").replace(/<rt\b[^>]*>([\s\S]*?)<\/rt\s*>/gi, (m, r) => "(" + r.replace(/<[^>]*>/g, "").trim() + ")");
     s = s.replace(/<[^>]*>/g, "");
+    s = s.replace(/ ?([\u3005\u3006\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u30f5\u30f6]+)\[([\u3040-\u30ff]+)\]/g, "$1($2)");
     s = decodeEnt(s).replace(/ /g, " ").replace(/\n?\u0001+\n?/g, "\n").replace(/\r\n?/g, "\n");
     s = s.split("\n").map(l => l.replace(/[ \t]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
     return tex.length ? s.replace(/\u0002(\d+)\u0003/g, (m, i) => tex[+i] || "") : s;
@@ -91898,7 +92019,7 @@ const IA = (() => {
     db.each("cards", r => raw.push(r), ["id", "nid", "did", "ord", "type", "queue", "due", "ivl", "factor", "reps", "lapses", "odue", "odid", "data"]);
     const dayDate = due => isoLocal((crt + due * 86400) * 1000);
     const count = {pics: 0, sounds: 0}, groups = new Map();
-    let skipped = 0;
+    let skipped = 0, suspended = 0;
     // the schedule Anki kept for a card
     const sched = (c, card, dueRaw) => {
       const reps = Math.max(0, c.reps | 0), lapses = Math.max(0, c.lapses | 0);
@@ -91922,6 +92043,8 @@ const IA = (() => {
     raw.sort((a, b) => a.nid - b.nid || a.ord - b.ord);
     for (const c of raw) {
       const n = notes.get(c.nid); if (!n) { skipped++; continue; }
+      // a card suspended in Anki (usually a leech) stays out of daily reviews: left out, and counted in the preview
+      if (Number(c.queue) === -1) { suspended++; continue; }
       const did = c.odid ? c.odid : c.did, dueRaw = c.odid && c.odue ? c.odue : c.due;
       const io = ioKind(n);
       if (io) {
@@ -91953,7 +92076,8 @@ const IA = (() => {
         const z = zi >= 0 ? zi : 0, card = clozeCard(f[z], (c.ord | 0) + 1);
         if (card) { const extra = f.filter((x, i) => i !== z && x).join("\n"); fb = {front: card.front, back: card.back + (extra ? "\n\n" + extra : "")}; }
       } else if ((c.ord | 0) >= 1 && f.length >= 2) fb = {front: f[Math.min(c.ord | 0, f.length - 1)], back: f[0]};
-      else fb = {front: f[0] || "", back: f[1] || f.slice(2).find(Boolean) || ""};
+      // every field after the front goes on the back, one per line (a Kanji note's readings and its meaning; a vocab note's meaning and reading)
+      else fb = {front: f[0] || "", back: f.slice(1).filter(x => x && x.trim()).join("\n")};
       if (!fb || !fb.front.trim() || !fb.back.trim()) { skipped++; if (!n.used) { count.pics += pc.pics; count.sounds += pc.sounds; n.used = true; } continue; }
       if (!n.used) { count.pics += pc.pics; count.sounds += pc.sounds; n.used = true; }
       const card = {front: clip(fb.front, TEXT_CAP), back: clip(fb.back, TEXT_CAP), box: 0, due: "", seen: 0, right: 0, wrong: 0};
@@ -91972,7 +92096,7 @@ const IA = (() => {
       decks.push({name: clip(name, 120), path: x.path, cards, learned: cards.filter(c => c.seen > 0).length});
     }
     const total = decks.reduce((a, d) => a + d.cards.length, 0);
-    return {decks, total, found, capped: found > total, learned: decks.reduce((a, d) => a + d.learned, 0), pics: count.pics, sounds: count.sounds, skipped, pictures: decks.reduce((a, d) => a + d.cards.filter(c => c.pic).length, 0)};
+    return {decks, total, found, capped: found > total, learned: decks.reduce((a, d) => a + d.learned, 0), pics: count.pics, sounds: count.sounds, skipped, suspended, pictures: decks.reduce((a, d) => a + d.cards.filter(c => c.pic).length, 0)};
   }
   // A picture card read from Anki, once its files are at hand: media maps a file name to {w, h} for a picture or the text of an SVG mask
   function picCard(pic, media){
@@ -92053,13 +92177,18 @@ const IA = (() => {
       if (type === "note") { if (last && content) last.notes = (last.notes ? last.notes + "\n\n" : "") + content; continue; }
       if (type !== "task") continue;
       const indent = Math.max(1, Number(get(r, "INDENT")) || 1);
-      if (indent > 1 && parent) { parent.checklist.push(clip(content, 400)); steps++; last = parent; continue; }
-      const date = looseDate(get(r, "DATE"), today), dl = looseDate(get(r, "DEADLINE"), today);
-      const t = {title: clip(content, 200), notes: [get(r, "DESCRIPTION"), section ? "Section: " + section : ""].filter(Boolean).join("\n\n"),
-        priority: TD_PRIO[Number(get(r, "PRIORITY"))] || "med", due: "", start: "", time: "", checklist: []};
+      // @labels: kept out of the title, and used to find the course ("Problem Set @macro")
+      const labels = [], text = content.replace(/(^|\s)@([\p{L}\p{N}_-]+)/gu, (m, sp, l) => { labels.push(l); return sp; }).replace(/\s+/g, " ").trim() || content;
+      const rawDate = get(r, "DATE"), date = looseDate(rawDate, today), dl = looseDate(get(r, "DEADLINE"), today);
+      // a sub-task with a date of its own is its own task (an outline's due dates matter); without one it's a step
+      if (indent > 1 && parent && !date && !dl) { parent.checklist.push(clip(text, 400)); steps++; last = parent; continue; }
+      const t = {title: clip(text, 200), notes: [get(r, "DESCRIPTION"), section ? "Section: " + section : "", indent > 1 && parent ? `Part of “${parent.title}”` : ""].filter(Boolean).join("\n\n"),
+        priority: TD_PRIO[Number(get(r, "PRIORITY"))] || "med", due: "", start: "", time: "", checklist: [], labels};
+      // "every friday at 11:59pm": a repeating task (made into a series on import)
+      if (!dl && /^\s*(every|each)\b/i.test(rawDate)) t.repeat = rawDate.trim().slice(0, 80);
       if (dl) { t.due = dl.date; if (date && date.date <= dl.date) t.start = date.date; t.time = dl.time || ""; }
       else if (date) { t.due = date.date; t.time = date.time; }
-      tasks.push(t); parent = t; last = t;
+      tasks.push(t); if (indent <= 1 || !parent) parent = t; last = t;
     }
     return {name: tdName(fileName), tasks, steps};
   }
@@ -92079,6 +92208,8 @@ const IA = (() => {
       if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) { out.push(""); continue; }
       l = l.replace(/!\[[^\]]*\]\([^)]*\)/g, () => { if (count) count.pics++; return ""; }).replace(/<img\b[^>]*>/gi, () => { if (count) count.pics++; return ""; });
       l = l.replace(/<\/?(aside|details|summary|div|span|u|mark)\b[^>]*>/gi, "").replace(/<br\s*\/?>/gi, " ");
+      // a link to another page of the export becomes a [[link]] to that note
+      l = l.replace(/\[([^\]\n]+)\]\((?!https?:|mailto:)[^)\n]*?\.md\)/gi, (m, t) => "[[" + t.replace(/\s+[0-9a-f]{32}$/i, "").replace(/[[\]]/g, "").trim() + "]]");
       let m;
       if ((m = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(l))) { if (out.length && out[out.length - 1] !== "") out.push(""); out.push(mdInline(m[1])); continue; }
       l = l.replace(/^(\s*)[-*+]\s+\[[xX]\]\s+/, "$1☑ ").replace(/^(\s*)[-*+]\s+\[ \]\s+/, "$1☐ ").replace(/^(\s*)[-*+]\s+/, "$1• ").replace(/^\s*>\s?/, "");
@@ -92103,6 +92234,8 @@ const IA = (() => {
     if (dateCol >= 0 && nameCol >= 0) {
       const st = H.findIndex(h => /^(status|done|complete|completed|checkbox|finished)$/.test(h)), pr = H.indexOf("priority");
       const notesCol = H.findIndex(h => /^(notes|description|details)$/.test(h));
+      const courseCol = H.findIndex(h => /^(course|class|subject|module|courses|classes)$/.test(h)), typeCol = H.findIndex(h => /^(type|kind|category|assignment type)$/.test(h));
+      const weightCol = H.findIndex(h => /^(weight|worth|grade weight|% of grade|percent|points)$/.test(h));
       let done = 0; const tasks = [];
       body.forEach(r => {
         const title = String(r[nameCol] || "").trim(); if (!title) return;
@@ -92110,7 +92243,10 @@ const IA = (() => {
         const parts = String(r[dateCol] || "").split("→").map(x => looseDate(x, today)).filter(Boolean), d = parts[parts.length - 1];
         const p = String(pr >= 0 ? r[pr] || "" : "").toLowerCase();
         tasks.push({title: clip(title, 200), notes: notesCol >= 0 ? String(r[notesCol] || "").trim() : "", priority: /urgent|highest|p1/.test(p) ? "urgent" : /high|p2/.test(p) ? "high" : /low|p4/.test(p) ? "low" : "med",
-          due: d ? d.date : "", start: parts.length > 1 && parts[0].date <= d.date ? parts[0].date : "", time: d ? d.time : "", checklist: []});
+          due: d ? d.date : "", start: parts.length > 1 && parts[0].date <= d.date ? parts[0].date : "", time: d ? d.time : "", checklist: [],
+          course: courseCol >= 0 ? String(r[courseCol] || "").replace(/\s*\((?:https?:[^)]*|[^)]*\.md)\)/gi, "").trim().slice(0, 120) : "",
+          kind: typeCol >= 0 ? String(r[typeCol] || "").trim().slice(0, 40) : "",
+          weight: weightCol >= 0 ? (w => w > 0 && w <= 100 ? w : null)(parseFloat(String(r[weightCol] || "").replace(",", "."))) : null});
       });
       return tasks.length ? {kind: "tasks", name, tasks, done} : null;
     }
@@ -92366,13 +92502,14 @@ const IA = (() => {
     let head1 = "", app = r.app;
     if (r.app === "anki") {
       const a = r.anki;
-      a.decks.forEach(d => groups.push({kind: "deck", name: d.name, items: d.cards, on: true, courseId: matchCourseFor(d.path, courses)}));
+      a.decks.forEach(d => groups.push({kind: "deck", name: d.name, items: d.cards, on: true, courseId: matchCourseFor(d.path, courses) || scriptCourse(d.cards, courses)}));
       head1 = a.total ? tr("ia.sum.anki", "Found {decks}, {cards}", {decks: decksW(a.decks.length), cards: cardsW(a.total)}) + (a.pictures ? tr("ia.sum.pics", ", including {pics}", {pics: picsW(a.pictures)}) : "") + (a.learned ? " " + tr("ia.sum.learned", "({n} already learned, history kept)", {n: n0(a.learned)}) : "") + "." : tr("ia.sum.none", "That file has no cards to bring in.");
       if (a.capped) warn.push(tr("ia.w.cap", "This file has {found} cards. Studyboard brings in the first {cap} at once.", {found: n0(a.found), cap: n0(a.total)}));
       if (a.pics) warn.push(trn("ia.w.pics", a.pics, "{n} picture wasn't brought in.|{n} pictures weren't brought in."));
       if (a.sounds) warn.push(trn("ia.w.sounds", a.sounds, "{n} sound wasn't brought in.|{n} sounds weren't brought in."));
       if (a.picsLost) warn.push(trn("ia.w.picLost", a.picsLost, "{n} image occlusion card's picture wasn't in the file, so it was left out.|{n} image occlusion cards' pictures weren't in the file, so they were left out."));
       if (a.pictures) warn.push(window.SBPRO && SBPRO.locked && SBPRO.locked() ? tr("ia.w.picsFree", "Image occlusion notes come in as Picture Cards, with their masks and history. You can study them and edit their boxes now; Diagram Practice is part of Studyboard Pro.") : tr("ia.w.picsIn", "Image occlusion notes come in as Picture Cards, with their masks and history."));
+      if (a.suspended) warn.push(trn("ia.w.susp", a.suspended, "{n} card you suspended in Anki was left out.|{n} cards you suspended in Anki were left out."));
       if (a.skipped) warn.push(trn("ia.w.skip", a.skipped, "{n} card had nothing but pictures or sound on one side and was left out.|{n} cards had nothing but pictures or sound on one side and were left out."));
     } else {
       const p = r.plan;
@@ -92419,6 +92556,27 @@ const IA = (() => {
     dlg.querySelectorAll("[data-ia-course]").forEach(s => s.addEventListener("change", () => { PV.groups[+s.dataset.iaCourse].courseId = s.value; }));
   }
   const matchCourseFor = (name, courses) => IA.matchCourse(name, courses);
+  // An imported task's type: its Type column (Notion), else what its title says ("Midterm", "Problem Set", "Read ch. 4"), else Other.
+  // An exam then gets Exam Mode and Exam Prep, a reading its pace
+  const TYPE_SYN = [[/^(assignment|homework|hw|problem set|pset|worksheet|paper|essay|discussion|response|writing)s?$/i, "Assignment"], [/^(exam|test|midterm|final|final exam)s?$/i, "Exam"], [/^quiz(zes)?$/i, "Quiz"],
+    [/^(reading|readings|read)$/i, "Reading"], [/^(project|presentation|group project)s?$/i, "Project"], [/^(lab|lab report)s?$/i, "Lab"], [/^(study|review)$/i, "Study"]];
+  function typeFor(x){
+    const k = String(x.kind || "").trim(), hit = k && TYPE_SYN.find(([re]) => re.test(k));
+    if (hit) return hit[1];
+    const g = window.SBCAPTURE && SBCAPTURE.core.guessType ? SBCAPTURE.core.guessType((k ? k + " " : "") + String(x.title || "")) : "";
+    return g && g !== "Study" ? g : "Other";
+  }
+  // A language deck named after its textbook ("Genki II Vocab"): its cards' script points to the one language course that teaches it
+  const SCRIPTS = [[/[\u3040-\u30ff]/, /japan/i], [/[\uac00-\ud7af]/, /korea/i], [/[\u0400-\u04ff]/, /russia/i], [/[\u0600-\u06ff]/, /arabic/i], [/[\u0370-\u03ff]/, /greek/i], [/[\u0590-\u05ff]/, /hebrew/i], [/[\u4e00-\u9fff]/, /chinese|mandarin|cantonese/i]];
+  function scriptCourse(cards, courses){
+    const sample = (cards || []).slice(0, 40).map(c => (c.front || "") + " " + (c.back || "")).join(" ");
+    for (const [re, name] of SCRIPTS) {
+      if (!re.test(sample)) continue;
+      const hit = (courses || []).filter(c => name.test((c.name || "") + " " + (c.code || "")));
+      return hit.length === 1 ? hit[0].id : "";
+    }
+    return "";
+  }
 
   // Pictures of image occlusion cards go where picture cards keep theirs (your account's storage, or this device)
   async function storePictures(pv){
@@ -92440,7 +92598,9 @@ const IA = (() => {
       try { await storePictures(pv); } finally { pv.saving = false; if (go) go.disabled = false; }
       if (PV !== pv) return;
     }
-    const now = Date.now(), changes = [], made = {deck: 0, card: 0, task: 0, note: 0}, ids = new Set();
+    const now = Date.now(), changes = [], made = {deck: 0, card: 0, task: 0, note: 0, dup: 0}, ids = new Set();
+    const courses = coursesArr(), taskKey = (title, due) => String(title || "").toLowerCase().replace(/\s+/g, " ").trim() + "|" + (due || "");
+    const haveTask = new Set(tasksArr().map(t => taskKey(t.title, t.due)));
     const fresh = () => { let id; do id = uid(); while (ids.has(id)); ids.add(id); return id; };
     let firstDeck = "";
     PV.groups.filter(g => g.on).forEach((g, gi) => {
@@ -92452,17 +92612,26 @@ const IA = (() => {
         changes.push({kind: "deck", id: d.id, after: d}); made.deck++; made.card += d.cards.length; if (!firstDeck) firstDeck = d.id;
       } else if (g.kind === "tasks") {
         g.items.forEach((x, i) => {
-          const t = newTask({title: x.title, courseId: g.courseId || "", type: "Other", due: x.due || "", start: x.start || "", time: x.due ? x.time || "" : "", priority: x.priority || "med", notes: clipNotes(x.notes),
-            checklist: (x.checklist || []).map(s => ({id: fresh(), text: s, done: false}))});
+          // the same task (title and due date) already here, from an earlier import of a fresher backup: left as it is
+          if (haveTask.has(taskKey(x.title, x.due))) { made.dup++; return; }
+          haveTask.add(taskKey(x.title, x.due));
+          const courseId = (x.course && matchCourseFor(x.course, courses)) || (x.labels && x.labels.length && matchCourseFor(x.labels.join(" "), courses)) || g.courseId || "";
+          const t = newTask({title: x.title, courseId, type: typeFor(x), due: x.due || "", start: x.start || "", time: x.due ? x.time || "" : "", priority: x.priority || "med", notes: clipNotes(x.notes),
+            checklist: (x.checklist || []).map(s => ({id: fresh(), text: s, done: false})), weight: x.weight || null});
           t.order += i; t.id = fresh();
           changes.push({kind: "task", id: t.id, after: t}); made.task++;
+          // a repeating Todoist task comes in as a series, the way "every friday" typed in quick add does
+          const rule = x.repeat && t.due && window.SBCAPTURE ? (SBCAPTURE.core.readRepeat(x.repeat, todayISO()) || {}).rule : null;
+          if (rule && typeof ruleCopies === "function") { t.seriesId = uid(); const r = ruleCopies(t, rule); r.copies.forEach(c => { changes.push(c); made.task++; }); }
         });
       } else if (g.kind === "notes") {
         const live = notesArr().filter(n => !n.archived && !noteBoardOf(n));
         const top = live.reduce((m, n) => Math.max(m, (n.y || 0) + 280), 40);
         let z = notesArr().reduce((m, n) => Math.max(m, n.z || 0), 0);
         g.items.forEach((p, i) => {
-          const n = normNote({id: fresh(), text: p.text, color: "yellow", x: 40 + (i % 4) * (NOTE_W() + 24), y: top + Math.floor(i / 4) * 300, z: ++z, rot: 0, courseId: g.courseId || "", board: "", created: now + i});
+          // a page nested under a course's page ("PSYC 301 Research Methods/Lecture 2") belongs to that course
+          const courseId = g.courseId || (p.dir && matchCourseFor(p.dir, courses)) || "";
+          const n = normNote({id: fresh(), text: p.text, color: "yellow", x: 40 + (i % 4) * (NOTE_W() + 24), y: top + Math.floor(i / 4) * 300, z: ++z, rot: 0, courseId, board: "", created: now + i});
           changes.push({kind: "note", id: n.id, after: n}); made.note++;
         });
       }
@@ -92472,7 +92641,8 @@ const IA = (() => {
       const have = (localStorage.getItem(LS2) || "").length, adding = JSON.stringify(changes.map(c => c.after)).length;
       if (!spillOk() && have + adding > 4.6e6) { const m = $("#iaMsg"); if (m) m.textContent = tr("ia.err.space", "That's more than Studyboard can keep on this device at once. Untick a few decks and import the rest afterwards."); return; }
     } catch (e) { }
-    const what = [made.deck ? decksW(made.deck) + " (" + cardsW(made.card) + ")" : "", made.task ? tasksW(made.task) : "", made.note ? notesW(made.note) : ""].filter(Boolean).join(", ");
+    const what = [made.deck ? decksW(made.deck) + " (" + cardsW(made.card) + ")" : "", made.task ? tasksW(made.task) : "", made.note ? notesW(made.note) : ""].filter(Boolean).join(", ")
+      + (made.dup ? trn("ia.dupTasks", made.dup, " ({n} task was already here and was left as it is)| ({n} tasks were already here and were left as they are)") : "");
     dlg.close();
     const tab = made.deck ? "flashcards" : made.task ? "board" : "notes";
     ui.tab = tab; if (tab === "flashcards") { ui.fc = null; ui.deckId = made.deck === 1 ? firstDeck : null; }
@@ -94567,6 +94737,8 @@ function maybeAskTook(t, batch){
   if (a.askedLast && !few) { a.askedLast = false; lsSet(LS_ASK, a); return; }
   if (a.skip > 0) { a.skip--; lsSet(LS_ASK, a); return; }
   if (chip && chip.kind === "which") return;
+  // the task row's own "How long did it take?" bar (01-next-up.js askTimeTaken) is already asking: one question at a time
+  { const ta = document.getElementById("timeAsk"); if (ta && !ta.hidden && ta.dataset.id === t.id) return; }
   a.askedLast = true; lsSet(LS_ASK, a);
   chipShow({kind: "took", id: t.id, estH: Math.round(E * 100) / 100}, 30000);
 }
@@ -95492,7 +95664,7 @@ const EXAMPREP = (() => {
     const ck = extra ? null : String(s == null ? "" : s);
     if (ck !== null && TOK.has(ck)) return TOK.get(ck).slice();
     const out = [], seen = new Set();
-    strip(s).replace(/[^a-z0-9]+/g, " ").split(" ").forEach(w => {
+    strip(s).replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").forEach(w => {
       if (!w || STOP.has(w) || (w.length < 2 && !/\d/.test(w))) return;
       let t = stem(w); if (extra && extra[t]) t = extra[t];
       if (!seen.has(t)) { seen.add(t); out.push(t); }
@@ -96074,7 +96246,14 @@ function readyFor(ex, doneOf, opts){
   const P = prepOf(ex), ss = sessionsOf(ex.id), decks = {}, quiz = {};
   // a Mock Exam's score on a topic counts as a quiz on it (99-mock-exam.js); the topic's own links are left as they are
   const mock = window.SBMOCK ? SBMOCK.topicScores(ex) : null;
-  const topics = readyTopics(ex, P).map(t => { if (!mock || mock[t.id] == null) return t; quiz["mock:" + t.id] = Number(mock[t.id]) || 0; return Object.assign({}, t, {links: (t.links || []).concat({k: "quiz", id: "mock:" + t.id})}); });
+  const topics = readyTopics(ex, P).map(t => {
+    // a Practice Quiz taken on a deck the topic links counts for the topic, though the quiz was made after the plan (its latest two)
+    const links = t.links || [];
+    if (links.some(l => l.k === "quiz")) return t;
+    const add = [];
+    links.forEach(l => { const d = l.k === "deck" && state.decks[l.id]; if (d) (d.aiQuizzes || []).forEach(q => { if (q && (q.results || []).length) add.push({k: "quiz", id: q.id, deckId: d.id}); }); });
+    return add.length ? Object.assign({}, t, {links: links.concat(add.slice(-2))}) : t;
+  }).map(t => { if (!mock || mock[t.id] == null) return t; quiz["mock:" + t.id] = Number(mock[t.id]) || 0; return Object.assign({}, t, {links: (t.links || []).concat({k: "quiz", id: "mock:" + t.id})}); });
   topics.forEach(t => (t.links || []).forEach(l => {
     // a linked deck: how well its cards are known now, with forgetting (DR, the same score as everywhere else), not just its boxes
     if (l.k === "deck" && state.decks[l.id] && !decks[l.id]) decks[l.id] = {mastery: deckStats(state.decks[l.id]).ready / 100};
@@ -98853,6 +99032,8 @@ const BREAKDOWN = (() => {
     if (!t || t.prepFor || t.breakdownOf || t.status === "done" || t.breakdownParent) return false;
     if (!BIG_TYPES[t.type]) return false;
     const h = t.hours == null || t.hours === "" ? NaN : Number(t.hours), cue = BIG_RX.test(String(t.title || ""));
+    // no estimate yet: a Project (from a syllabus, usually weeks of work) is worth offering; other work needs its hours
+    if (isNaN(h)) return t.type === "Project";
     if (!(h >= 3)) return false;
     return t.type === "Lab" ? cue : true;
   }
@@ -99197,8 +99378,11 @@ function milestoneTask(parent, m, i, n, order, id){
   const notes = (m.done ? `Done when: ${m.done}\n` : "") + `Part of “${parent.title}”.`;
   return newTask({id: id || uid(), title: String(m.title).slice(0, 120), type: m.kind === "reading" ? "Reading" : "Project", courseId: parent.courseId || "", start: m.due, due: m.due, hours: m.hours,
     priority: parent.priority || "med", difficulty: parent.difficulty || "med", link: parent.link || "", order, breakdownOf: parent.id, step: `${i + 1}/${n}`,
-    checklist: (m.steps || []).slice(0, 3).map(x => ({id: uid(), text: String(x).slice(0, 120), done: false})), notes});
+    checklist: (m.steps || []).slice(0, 3).map(x => ({id: uid(), text: String(x).slice(0, 120), done: false})), notes, docs: docsOfParent(parent)});
 }
+// the project's linked documents (the repo, the design doc, the shared draft) go with each milestone, so Today's Plan rows, which
+// list milestones rather than the project, still open them
+const docsOfParent = p => Array.isArray(p && p.docs) ? clone(p.docs) : undefined;
 const markParent = (parent, total, kind) => Object.assign(clone(parent), {breakdownParent: true, bdDue: parent.due, bdKind: kind || "", bdHours: Math.round(total * 4) / 4});
 // Used by the syllabus review
 function expandNew(task){
@@ -99744,7 +99928,12 @@ hook("changed", changes => {
 });
 hook("act", (act, el, id) => {
   switch (act) {
-    case "bd-open": openFor(id); return true;
+    case "bd-open": {
+      // pressed in the task's edit form: assignment text pasted into Notes there is saved first, so the plan reads it and it isn't lost
+      const ta = el.closest && el.closest("form") && el.closest("form").querySelector('textarea[name="notes"]'), t = state.tasks[id];
+      if (ta && t && ta.value.trim() !== String(t.notes || "").trim()) applyChanges([{kind: "task", id, after: Object.assign(clone(t), {notes: ta.value.slice(0, 5000)})}], null);
+      openFor(id); return true;
+    }
     case "bd-no": { bdNoSet(id); const p = el.closest(".bd-panel"); if (p) p.outerHTML = bdLink(id); toast("Got it. You can still break it down from the task."); scheduleRender(); return true; }
     case "bd-catchup": if (dlg.open) dlg.close(); openFor(id, {catchup: true}); return true;
     case "bd-new": { const f = dlg.querySelector("form.sheet"), g = n => f && f.elements[n] ? f.elements[n].value : ""; const pre = {title: g("title"), courseId: g("courseId"), due: g("due")}; if (dlg.open) dlg.close(); openNew(pre); return true; }
@@ -100032,8 +100221,8 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     const mix = (a, rnd) => { rnd = rnd || Math.random; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
     /* Comparing answers */
-    // case, accents, formatting marks, punctuation (and in plain, "the/a/an") don't count
-    const marks = s => norm(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\*\*|~~|==|`/g, "")
+    // case, accents, formatting marks, punctuation (and in plain, "the/a/an") don't count; nor do full-width letters, or katakana typed as hiragana (シュウ = しゅう)
+    const marks = s => norm(s).normalize("NFKC").replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60)).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\*\*|~~|==|`/g, "")
       .replace(/[^\p{L}\p{N}%.\- ]+/gu, " ").replace(/\.+(?=\s|$)/g, " ").replace(/(^|\s)[.\-]+(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
     const plain = s => marks(s).replace(/\b(the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
     function lev(a, b){
@@ -103877,13 +104066,13 @@ var SBPRO = null;
     setS({focusLog: focusLog().concat([row]).slice(-600)});
   });
   hook("fc-rated", () => {
-    const d = todayISO(), cur = Object.assign({}, S().fcDays || {});
+    const d = todayISO(), cur = fcDayMap(S().fcDays);
     cur[d] = (Number(cur[d]) || 0) + 1;
     const keys = Object.keys(cur).sort(); if (keys.length > 800) keys.slice(0, keys.length - 800).forEach(k => delete cur[k]);
     setS({fcDays: cur});
   });
   hook("fc-unrated", () => {
-    const d = todayISO(), cur = Object.assign({}, S().fcDays || {});
+    const d = todayISO(), cur = fcDayMap(S().fcDays);
     if (!(Number(cur[d]) > 0)) return;
     if (cur[d] > 1) cur[d]--; else delete cur[d];
     setS({fcDays: cur});
@@ -103976,7 +104165,7 @@ var SBPRO = null;
     const top = wd.indexOf(Math.max(...wd)), studyDays = new Set(log.map(x => x.d)).size;
     if (studyDays >= 8 && wd[top] >= 120) out.push({id: "weekday", week: wd, top, k: "Favourite Day", big: DAYS[top], line: `${Math.round(wd[top] / 60)} hours of focus on ${DAYS[top]} alone.${top === 0 || top === 6 ? " Weekend warrior." : top === 5 ? " Friday? Respect." : ""}`});
     // the longest run of days in a row with some study: focus, flashcards or something done
-    const days = new Set(log.map(x => x.d)); Object.keys(S().fcDays || {}).forEach(d => { if (inR(d, R)) days.add(d); }); done.forEach(t => days.add(doneDay(t)));
+    const days = new Set(log.map(x => x.d)); Object.keys(fcDayMap(S().fcDays)).forEach(d => { if (inR(d, R)) days.add(d); }); done.forEach(t => days.add(doneDay(t)));
     const sorted = [...days].filter(Boolean).sort(); let best = {n: 0}, run = null;
     sorted.forEach(d => { run = run && addDays(run.to, 1) === d ? {from: run.from, to: d, n: run.n + 1} : {from: d, to: d, n: 1}; if (run.n > best.n) best = run; });
     if (best.n >= 4) out.push({id: "streak", n: best.n, k: "Longest Streak", big: `${best.n} days in a row`, line: `From ${fmtShort(best.from)} to ${fmtShort(best.to)}, you showed up every single day.${best.n >= 14 ? " That's discipline." : ""}`});
@@ -104000,7 +104189,7 @@ var SBPRO = null;
     if (foe && (foe.c.wrong || 0) >= 3) out.push({id: "nemesis", count: `${foe.c.wrong} misses`, k: "Your Nemesis", big: clip(foe.c.front, 60), line: `This one got you ${foe.c.wrong} times.${(foe.c.box || 0) >= 4 ? " But you beat it in the end." : " Rematch next term?"}`});
     // long sessions or short bursts
     if (log.length >= 8) { const avg = log.reduce((s, x) => s + Number(x.m), 0) / log.length; trait.len = avg >= 50 ? "long" : avg <= 25 ? "short" : ""; }
-    const reviews = Object.entries(S().fcDays || {}).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
+    const reviews = Object.entries(fcDayMap(S().fcDays)).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
     if (reviews >= 300) trait.cards = true;
     return {out, trait};
   }
@@ -104034,7 +104223,7 @@ var SBPRO = null;
       const best = Object.entries(wk).sort((a, b) => b[1] - a[1])[0];
       out.push({id: "done", k: "Work Done", big: plural(done.length, "task"), line: `${SBI18N.fmtN(onTime)} of them on time.${best && best[1] >= 3 ? ` Your best week started ${fmtShort(best[0])}, with ${best[1]} things done.` : ""}`});
     }
-    let reviews = Object.entries(S().fcDays || {}).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
+    let reviews = Object.entries(fcDayMap(S().fcDays)).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
     const decks = Object.values(state.decks || {}).map(d => ({d, n: (d.cards || []).filter(c => inR(c.last, R)).length})).filter(x => x.n).sort((a, b) => b.n - a.n);
     if (!reviews) reviews = decks.reduce((s, x) => s + x.n, 0);
     if (reviews >= 10) {
@@ -106462,7 +106651,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     while ((m = LINK_RE.exec(s))) { const t = splitTarget(m[1]); if (t.name) out.push({raw: m[0], name: t.name, page: t.page, at: m.index, len: m[0].length}); }
     return out;
   }
-  const noteTitle = text => (String(text || "").split("\n").map(l => l.replace(/\[\[|\]\]/g, "").trim()).find(l => /[\p{L}\p{N}]/u.test(l)) || "").slice(0, 120);
+  // a note's title is its first line with words, without Markdown's heading marks ("# Garratt v. Dailey" is "Garratt v. Dailey"),
+  // so [[Garratt v. Dailey]] finds it and its chips don't show the #
+  const noteTitle = text => (String(text || "").split("\n").map(l => l.replace(/\[\[|\]\]/g, "").replace(/^\s{0,3}#{1,6}\s+/, "").trim()).find(l => /[\p{L}\p{N}]/u.test(l)) || "").slice(0, 120);
   const KINDS = ["note", "task", "deck", "file", "board"];
   function buildIndex(items){
     const idx = new Map();
@@ -149827,7 +150018,7 @@ const AUTOPILOT = (() => {
     const sec = (h, rows) => `<h3 class="kb-h">${esc(h)}</h3><table class="kb-t"><tbody>${rows.join("")}</tbody></table>`;
     openSheet(`<div class="sheet kb-sheet">${head("Keyboard Shortcuts")}<div class="sheet-body">
       <p class="mini" style="margin:0">These work when you're not typing in a box.</p>
-      ${sec("Anywhere", [row(["N"], "New task"), ...(typeof CAPTURE_OFF !== "undefined" && CAPTURE_OFF ? [] : [row(["C"], "Quick Capture")]), row([MOD + "+K"], "Search everything"), row([MOD + "+,"], "Settings"), row([MOD + "+Z"], "Undo the last delete"), row(["?"], "Show this list"), row(["Esc"], "Close a sheet")])}
+      ${sec("Anywhere", [row(["N"], "New task"), ...(typeof CAPTURE_OFF !== "undefined" && CAPTURE_OFF ? [] : [row(["C"], "Quick Capture")]), row([MOD + "+K"], "Search everything"), row([MOD + "+,"], "Settings"), row([MOD + "+Z"], "Undo the last change"), row(["?"], "Show this list"), row(["Esc"], "Close a sheet")])}
       ${sec("Go To", VIEWS_KEYS.map(([t], i) => row(appWin() ? [String(i + 1), MOD + "+" + (i + 1)] : [String(i + 1)], viewName(t))))}
       ${sec("Flashcards", [row(["Space"], "Flip the card"), `<tr><th scope="row">${kbd("1")} to ${kbd("4")}</th><td>Again, Hard, Good or Easy (after flipping)</td></tr>`, row(["Enter"], "Next question in a quiz"), row(["Esc"], "End the study session or quiz")])}
       ${sec("Notes", [row(["Enter"], "Open the selected note's options, then again to type in it"), row(["Esc"], "Close the open note"), row(["Arrow keys"], "Move the selected note"), row(["[", "]"], "Turn the selected note"), row([MOD + "+Enter"], "Finish editing a note")])}
@@ -150351,7 +150542,10 @@ const AUTOPILOT = (() => {
   const applyTextSize = () => { const v = tsNow(); if (v === "d") root.removeAttribute("data-ts"); else root.setAttribute("data-ts", v); };
   const hcPref = () => ls("studyboard:contrast") === "1";
   function applyContrast(){ const on = hcPref() || !!(mqContrast && mqContrast.matches); if (on) root.setAttribute("data-hc", "1"); else root.removeAttribute("data-hc"); }
-  applyTextSize(); applyContrast();
+  // Readable Font: a plainer typeface with more space between letters, words and lines (easier with dyslexia), on this device
+  const rfPref = () => ls("studyboard:readable") === "1";
+  function applyReadable(){ if (rfPref()) root.setAttribute("data-readable", "1"); else root.removeAttribute("data-readable"); }
+  applyTextSize(); applyContrast(); applyReadable();
 
   /* ================= Time zones ================= */
   /* TZ-CORE-START */
@@ -150419,6 +150613,8 @@ const AUTOPILOT = (() => {
     const tzr = homeZone(), cur = deviceZone(), differs = SBTZ_CORE.zoneChanged(tzr, cur);
     return `<div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Animations<span class="sub" data-anim-status>${esc(statusText())}</span></span>${seg("anim-mode", [["full", "On"], ["off", "Off"]], effPref(), "Animations")}</div>
     <div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Text Size</span>${seg("text-size", TS, tsNow(), "Text size")}</div>
+    <div class="cap-row" data-group="access"><span style="flex:1;font-weight:600">Readable Font<span class="sub">A plainer typeface with more space between letters, words and lines. Many people with dyslexia find it easier to read.</span></span><label class="anim-tog"><input type="checkbox" data-act="a11y-font" ${rfPref() ? "checked" : ""}> On</label></div>
+    <div class="cap-row" data-group="access"><span style="flex:1;font-weight:600">Reduce Motion<span class="sub">Turns off animations, the same as Animations in Appearance.</span></span><label class="anim-tog"><input type="checkbox" data-act="a11y-motion" ${effPref() === "off" ? "checked" : ""}> On</label></div>
     <div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">High Contrast and Calm Backgrounds<span class="sub">Dims and blurs theme scenery and makes cards and text stronger. Turns on by itself if your device asks for more contrast.</span></span><label class="anim-tog"><input type="checkbox" data-act="a11y-contrast" ${hcPref() ? "checked" : ""}> On</label></div>
     <div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">Sound Effects<span class="sub">Short, happy sounds when you earn credits, open a chest, spin the prize wheel, unlock an accessory, pass a quiz and a few other big moments. Never while you type or scroll. <button type="button" class="link-btn" data-act="sfx-try">Try It</button></span></span><label class="anim-tog"><input type="checkbox" data-act="sfx" ${window.SBSFX && SBSFX.on() ? "checked" : ""}> On</label></div>${(() => { const v = window.SBSFX && SBSFX.volume ? Math.round(SBSFX.volume() * 100) : 50, off = !(window.SBSFX && SBSFX.on()); return `
     <div class="cap-row sfx-vol-row" data-group="appearance"><label for="sfxVol" style="flex:1;font-weight:600">Sound Effects Volume<span class="sub">How loud the sound effects are.</span></label><span class="sfx-vol"><input type="range" id="sfxVol" data-sfx-vol min="0" max="100" step="5" value="${v}" aria-valuetext="${v}%"${off ? " disabled" : ""}><output for="sfxVol" data-sfx-vol-out>${v}%</output></span></div>`; })()}
@@ -150455,6 +150651,8 @@ const AUTOPILOT = (() => {
     if (act === "sfx-try") { if (window.SBSFX) { if (!SBSFX.on()) toast("Turn Sound Effects on to hear them."); else { SBSFX.play("chest", {rarity: "rare"}); setTimeout(() => SBSFX.play("coinLand"), 1300); } } return true; }
     if (act === "sfx") { if (window.SBSFX) { SBSFX.set(el.checked); if (el.checked) SBSFX.play("coinLand"); } const r = document.getElementById("sfxVol"); if (r) r.disabled = !el.checked; return true; }
     if (act === "haptics") { ls(HAPTIC_KEY, el.checked ? null : "off"); if (el.checked) sbHaptic("tap", {force: true}); return true; }
+    if (act === "a11y-font") { ls("studyboard:readable", el.checked ? "1" : null); applyReadable(); return true; }
+    if (act === "a11y-motion") { setPref(el.checked ? "off" : "full"); dlg.querySelectorAll('[data-act="anim-mode"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.id === effPref())); return true; }
     if (act === "a11y-contrast") { ls("studyboard:contrast", el.checked ? "1" : null); applyContrast(); try { artSig = ""; renderSkinArt(); } catch (e) {} return true; }
     if (act === "tz-keep") { ls(ACK_KEY, deviceZone()); closeNote(); refreshAfterZone(); return true; }
     if (act === "tz-shift") { ls(HOME_KEY, deviceZone()); ls(ACK_KEY, deviceZone()); closeNote(); refreshAfterZone(); try { toast("School sites will use " + city(deviceZone()) + " time from the next sync."); } catch (e) {} return true; }
@@ -150672,7 +150870,7 @@ const AUTOPILOT = (() => {
     }
     if (wantCsv) {
       say("Writing the spreadsheet files…", 0.4); await tick();
-      const csvs = TB.toCsvFiles(data, {tasks: inc.has("tasks"), notes: inc.has("notes"), grades: inc.has("grades"), decks: inc.has("decks"), courses: inc.has("courses"), events: inc.has("events"), sessions: inc.has("sessions")});
+      const csvs = TB.toCsvFiles(data, {tasks: inc.has("tasks"), notes: inc.has("notes"), grades: inc.has("grades"), decks: inc.has("decks"), courses: inc.has("courses"), events: inc.has("events"), sessions: inc.has("sessions"), live: true});
       Object.keys(csvs).forEach(n => entries.push({name: n, data: csvs[n]}));
     }
     return entries;
@@ -150723,8 +150921,9 @@ const AUTOPILOT = (() => {
 /* Board notices */
 (() => {
   let more = false;
-  // kept out of the fold: the free plan's one offer card (99-offers.js) shows without opening Notices
-  const KEEP = ["bn-more", "fgs-strip", "sem-card-b", "gs-card", "offer-card"];
+  // kept out of the fold: the free plan's one offer card (99-offers.js) shows without opening Notices, and so does the Rough Week
+  // banner: a student opening the app in a bad week sees the way out at once, not a "Notices" button
+  const KEEP = ["bn-more", "fgs-strip", "sem-card-b", "gs-card", "offer-card", "rw-banner"];
   const PRI = ["wkr-card", "rw-banner", "crunch-card", "sem-card-b", "nudge", "fgs-intro"];
   const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   function mergeWeek(v){
@@ -151010,6 +151209,9 @@ setInterval(() => { try { trashEnforce(); } catch(e) {} }, 36e5);
 setInterval(() => { const d = todayISO(); if (d !== ui._day) { ui._day = d; scheduleRender(); setTimeout(() => dailyQuote(false), 1000); } }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => dailyQuote(false), 800); });
 ui._day = todayISO();
+
+// Test handle for the workflow-simulation fixes (only when a test page sets window.__SB_TEST)
+if (window.__SB_TEST) window.__sbWfx = {fire, markReviewDay, fcDayMap, classicDue, parseCards, ruleCopies, newTask, TASK_RX, DOCLINK};
 /* ===== module: 99-smooth.js ===== */
 /* Smooth reveals: tabs, sheets, menus and opened sections ease in (opacity and movement only, so they stay fast) */
 (function(){
