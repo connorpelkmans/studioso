@@ -223,8 +223,7 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
     const mid = await page.evaluate(([x, y]) => SBWB.toWorld(x, y), [F.x + 500, F.y + 450]);
     const ends = await Promise.all(cut.map(s => decode(s.d)));
     ok(cut.every(s => Array.isArray(s.x) && s.x.some(e => Math.hypot(e[0] - mid[0], e[1] - mid[1]) < 3 && e[3] === 1)) && ends.every(e => e.every(p => Math.abs(p[0] - mid[0]) > 4)), "each piece is cut along the eraser's edge (it keeps the rubbed circle)");
-    // (read once the board has painted: it repaints on the next animation frame, which a slow machine can take more than the
-    // stroke's 60 ms to reach)
+    // (read once the board has painted its next frame)
     const inkAt = ([x, y]) => page.evaluate(async ([x, y]) => { await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const c = document.querySelector(".wb-ink"), r = c.getBoundingClientRect(), k = c.width / r.width; return c.getContext("2d").getImageData(Math.round((x - r.left) * k), Math.round((y - r.top) * k), 1, 1).data[3]; }, [x, y]);
     const rubbed = await inkAt([F.x + 500, F.y + 450]), beside = await inkAt([F.x + 560, F.y + 450]);
     ok(rubbed === 0 && beside > 200, `nothing shows where it was rubbed, and the line is still there beside it (${rubbed}, ${beside})`);
