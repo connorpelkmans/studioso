@@ -4,7 +4,7 @@ A second pass over the newest version of the app (after group calls, Write on Sl
 
 Most fixes that aren't part of one feature live in `src/css/105-polish-*.css` (one file per area, loaded last). The rest are in the feature's own file.
 
-**Review status (Dec 21):** fixes 1–11 approved; the rest are still to be reviewed.
+**Review status (Dec 21):** fixes 1–103 reviewed. 101 approved; 18 and 35 rejected and undone (listed at the end). Four approved fixes were changed to follow review notes (49, 62, 67, 70). Fixes 104–110 are still to be reviewed.
 
 ## Board, Today's Plan, Calendar, Schedule, Crunch, Exam Mode (21)
 1. **Now/Next tag no longer cut off in the day strip.** Late in the day the Next tag on a short task block was clipped to "NEX" beside its length. The tag now drops under the length when there isn't room.
@@ -24,7 +24,7 @@ Most fixes that aren't part of one feature live in `src/css/105-polish-*.css` (o
 15. **Archive dates kept whole.** Rows split dates across lines, like "Finished Nov / 24, 2026". Due and Finished dates now always stay on one line.
 16. **Date and time boxes match the menus' height.** Due Date, Due Time and Start Date were 48px tall next to 46px menus, so their edges didn't line up. They're now the same height (measured 46px each).
 17. **"How long did it take?" no longer covers Undo.** After marking a task done, the time question opened as a tall narrow box on top of the "Completed …" toast, hiding most of it. It now uses the full width and sits just above the toast, centred on it (also on desktop).
-18. **Empty Schedule tiles line up.** "Import Calendar" wraps onto two lines, which lifted its icon above the other two tiles' icons. All three icons and titles now start on the same line.
+18. **Empty Schedule tiles line up.** *Rejected in review and undone.*
 19. **Exam times stay together.** "Also coming up" split a time across lines ("6:30 / PM"). Times now always stay on one line.
 20. **Card titles wrap evenly.** In narrow columns a title could leave one word alone on its last line, like "Discussion Post / 4". Titles now wrap into even lines, as headings already do.
 21. **Course code set apart in the check-in.** The course code was in plain text right after the title, so "Chapter 6 Quiz PSYC 1010" read as one name. It now shows as a small grey course code, like the one beside the Do This Next title.
@@ -43,7 +43,7 @@ Most fixes that aren't part of one feature live in `src/css/105-polish-*.css` (o
 32. **Upload Draft label centred.** Upload Draft's words sat 3px higher than Choose From Studyboard's next to it. Both are now centred the same way.
 33. **Class sheet capture buttons laid out evenly.** On a phone Add Photos sat alone across the top with the other two squeezed under it; on a computer Upload a Recording sat alone in half a row. Now Add Photos and Add Slides or Notes share a row and Upload a Recording takes the full row under them on both (image shows the phone).
 34. **Cut-off note titles show in full on hover.** Long note titles were cut off with no way to read the rest. Hovering now shows the whole first line, as cut-off names do elsewhere in the app.
-35. **Term chart lined up with its title.** The chart floated in the middle of the card, about 300px right of its title and legend. It now starts at the left edge, in line with them, like the Grade Trend chart.
+35. **Term chart lined up with its title.** *Rejected in review and undone.*
 36. **Writing Studio status line keeps one height.** The status line under the tabs was 33px on some tabs and 41px once "Start Research →" showed, so the page jumped 8px when switching tabs. It is 33px on every tab now.
 37. **Edit Course day buttons big enough to tap.** The M–Su day buttons were 30×32px and bunched at the left, smaller than everything else in the sheet. They are now 40px tall and spread across the row.
 38. **Course badge clear of the band buttons.** The round course badge rose 4px into the Lecture Capture button. The colour band is 10px taller, so the badge sits 6px under the buttons and still overlaps the band edge.
@@ -59,7 +59,7 @@ Most fixes that aren't part of one feature live in `src/css/105-polish-*.css` (o
 46. **Match footer lines up.** The help text in the Match game's footer sat higher than the buttons beside it. Footer items are now centred on one line.
 47. **Card-quiz results don't promise rationales.** After a quiz made from flashcards, the advice said to read "the rationales below", but card quizzes have no rationales. It now says "the answers below" when there are none, and still says rationales for quizzes that have them.
 48. **Quiz card cover title fits.** Long quiz names were cut off on the card cover on a computer. The name is a little smaller on wide screens, so two lines show the whole name.
-49. **Quiz card score line keeps its numbers together.** A narrow card wrapped "Best 0% · last" above a lone "0%". Each score now keeps its word and number together.
+49. **Quiz card score line keeps its numbers together.** A narrow card wrapped "Best 0% · last" above a lone "0%". Each score now keeps its word and number together. *After review:* "Last" is capitalized too ("Best 10% · Last 10%").
 50. **More Stats chart has day labels and counts.** The Next 7 Days chart's day names ran together and the card counts floated at the top of the chart. Days now use three letters, and each count sits just above its own bar.
 51. **Session goal tile on one line.** The goal tile wrapped "12 / 20" onto two lines on a phone. The number stays on one line and the label under it is centred.
 52. **Mock Exam review rows line up.** In the marked paper, answers, reasons and the Explain button sat right against the coloured bar and didn't line up with the question text. The row has a gap after the bar, and everything below the question starts where the question text starts.
@@ -72,17 +72,17 @@ Most fixes that aren't part of one feature live in `src/css/105-polish-*.css` (o
 59. **Mock Exam setup label in Title Case.** "Time allowed" was the only label in sentence case, next to "Questions" and "A Past Exam to Follow". It now reads "Time Allowed".
 60. **Mock Exam answer box stays inside the paper.** The box for a written answer ran past the right edge of the paper, on phones and computers. It now ends where the answer options end.
 61. **Concept map card line breaks cleanly.** The card's info line broke as "from the Prep" with "Plan" alone on the next line. Each part now stays together, so the line breaks between parts.
-62. **Rehearse stage bar fits a phone.** On a phone the clock, pace and "+3 credits" chip were too wide for the screen, so the End button went past the right edge and the pause button was squeezed. The chip now shows the coin and number only, so everything fits and the round buttons keep their size.
+62. **Rehearse stage bar fits a phone.** On a phone the clock, pace and "+3 credits" chip were too wide for the screen, so the End button went past the right edge and the pause button was squeezed. The chip now shows the coin and number only, so everything fits and the round buttons keep their size. *After review:* on a phone the recording time sits right beside the red dot; the spare room goes before the dot instead of between them.
 63. **Rehearse start hint fits a phone.** Under the play button the hint said "Space or → for the next slide", which doesn't help on a phone. On a phone it now says "Tap the slide for the next one."
 64. **Rehearse slide strip label not cut off.** The current slide's label in the bottom strip was cut off as "0:01 · targe…". On a phone it now reads "0:01 of 1:00", like the clock's "of 6:00".
 65. **Rehearse result date stays on one line.** The line over the result split "Dec 15," from "8:00 AM". The date and time now stay together.
 66. **Rehearse result chip centred.** The "Too short" (and On Target, Over…) chip had an invisible dot that pushed its word off-centre. The dot is gone on these chips, so the word is centred.
 
 ## Groups, Calls, Notes, Companion, Focus, Search (22)
-67. **Group card details don't break mid-phrase.** The line under a group's name (Group Project · 3 Members · You Own It) wrapped wherever it ran out of room, leaving a lone "It" on the second line. Each part now stays whole, so a long line breaks between parts and the lines are balanced.
+67. **Group card details don't break mid-phrase.** The line under a group's name (Group Project · 3 Members · You Own It) wrapped wherever it ran out of room, leaving a lone "It" on the second line. Each part now stays whole, so a long line breaks between parts and the lines are balanced. *After review:* the line also has a little more room (8px side margins instead of 14px), so "Group Project · 3 Members · You Own It" fits on one line like a study group's.
 68. **"(You)" stays on your name's line.** Your row's "(You)" dropped onto a second line under your name, making your row taller than everyone else's. It now sits beside your name.
 69. **Archived note actions kept together.** On a phone the archive row's Delete fell onto its own line at the far left, far from Put Back. Put Back, Save to Files and Delete are now one group at the right.
-70. **Archive's empty message names the right icon.** The empty archive said to drag a note onto "the folder", but the Archive button is a box icon. It now says "the archive box".
+70. **Archive's empty message names the right icon.** The empty archive said to drag a note onto "the folder", but the Archive button is a box icon. It now says "the archive box". *After review:* reworded to "Drag a note to the archive box, or open it and click Archive." so it fits on one line on a computer.
 71. **Color swatches have names.** The accessory color swatches were announced by screen readers and shown on hover as hex codes (#3A3450). They now have color names (Red, Teal, Charcoal…).
 72. **Dark swatches visible in dark mode.** In dark mode the Charcoal swatch had almost no edge and disappeared into the panel. Swatches get a lighter ring in dark mode.
 73. **Worn pieces listed head to toe.** What you're wearing was listed in the order you put it on (Medal, Glasses, Scarf, Crown). It's now listed head to toe: Crown, Glasses, Scarf, Medal.
@@ -125,3 +125,9 @@ Most fixes that aren't part of one feature live in `src/css/105-polish-*.css` (o
 108. **Export choices read as one line each on a phone.** Each part's name and its "(34) · grades.csv" note split into two ragged columns on a phone ("Grades and / marks" beside "(34) · grades.csv, grades- / summary.csv"). They now flow as one line. (99-motion-a11y-tz.js)
 109. **Last piece in Your Look Now uses the whole row.** Concept Map Style sat alone in half a row with its name broken over four lines beside an empty half. An odd last tile now spans the row. (105-polish-settings.css)
 110. **Widgets and Desktop intro sits with its list.** A 30px hole separated "Here's what works on this device." from the list it introduces. The gap is now the sheet's normal spacing; the rows also pick up the card style from 18. (105-polish-settings.css)
+
+
+## Rejected in review (undone)
+These were rejected in review, and their changes were taken back out. They should not come back in later passes.
+- 18. **Empty Schedule tiles line up.** "Import Calendar" wraps onto two lines, which lifted its icon above the other two tiles' icons. All three icons and titles now start on the same line.
+- 35. **Term chart lined up with its title.** The chart floated in the middle of the card, about 300px right of its title and legend. It now starts at the left edge, in line with them, like the Grade Trend chart.

@@ -15396,10 +15396,6 @@ html[dir="rtl"] .sbh-slot .sbh-slot-h > .pro-badge{right:auto!important;left:9px
    tall narrow column; max-content lets it take its real width (still capped by its max-width) */
 #timeAsk{width:max-content}
 
-/* Empty Schedule "Add Your Class Times": each tile centred its own content, so on a phone "Import Calendar" (two lines) lifted its icon
-   above the other two; starting from the top keeps the three icons and titles on one line */
-.sch-setup .ss-tile{justify-content:flex-start}
-
 /* Board cards: a narrow column left one word alone on a title's last line ("Discussion Post / 4"); balanced wrapping evens the lines out, as headings already do */
 .card .card-title > span:not([class]){text-wrap:balance}
 
@@ -15522,6 +15518,9 @@ label.btn.ws-pick{display:inline-flex;align-items:center;justify-content:center}
 @media (max-width:700px){
   .pr-top .pr-cr .scr-live-t{display:none}
   .pr-top .pr-pp,.pr-top .pr-end,.pr-top .pr-ib{flex:none}
+  /* the clock sits right beside the red recording dot: the spare room goes before the dot, not between the dot and the time */
+  .pr-top .pr-rec:not([hidden]){margin-inline-start:auto}
+  .pr-top .pr-rec:not([hidden]) + .pr-clock{margin-inline-start:0}
 }
 
 /* Rehearse result chip ("On target", "Too short"...): the course pill's colour dot came with the .pr-chip class but has no
@@ -15533,6 +15532,8 @@ label.btn.ws-pick{display:inline-flex;align-items:center;justify-content:center}
    wrapped line no longer leaves "It" alone on the last line */
 .g2-card .g2-meta{text-wrap:balance}
 .g2-mseg{white-space:nowrap}
+/* ...and the line has the card's width less 8px a side (was 14px), so "Group Project · 3 Members · You Own It" fits on one line, as a study group's does */
+.g2-card .g2-meta{margin:0 8px}
 
 /* Archived Notes: Put Back and Delete were run together with no space between them, and on a phone Delete wrapped onto a line of
    its own. They stay together at the right of the row now */

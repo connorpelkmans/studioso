@@ -25195,7 +25195,7 @@ function archiveSheet(){
         <span class="ar-acts"><button type="button" class="link-btn" data-ar="restore" data-id="${esc(n.id)}">Put Back</button>
         ${caps.assets ? `<button type="button" class="link-btn" data-ar="file" data-id="${esc(n.id)}">Save to Files</button>` : ""}
         <button type="button" class="link-btn danger-link" data-ar="delete" data-id="${esc(n.id)}">Delete</button></span></div></div>`; }).join("")
-      || `<p class="status-msg">${q ? "No archived notes match." : (phoneLike() ? "Nothing archived yet. Open a note and tap its Archive button (the box)." : "Nothing archived yet. Drag a note onto the archive box, or open it and choose Archive.")}</p>`;
+      || `<p class="status-msg">${q ? "No archived notes match." : (phoneLike() ? "Nothing archived yet. Open a note and tap its Archive button (the box)." : "Nothing archived yet. Drag a note to the archive box, or open it and click Archive.")}</p>`;
   };
   draw();
   $("#arQ").addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); draw(); });
@@ -25927,7 +25927,7 @@ function viewQuizzes(){
     const best = res.length ? Math.round(res.reduce((m, r) => Math.max(m, r.total ? r.score / r.total : 0), 0) * 100) : null, lastPct = last && last.total ? Math.round(last.score / last.total * 100) : null;
     // the question count is already on the cover's corner, so the footer names where the quiz came from (it was cut off after "from")
     // each score keeps its word: a narrow card wrapped "Best 0% · last" above a lone "0%"
-    const meta = best != null ? `Best\u00a0${best}% · last\u00a0${lastPct}%` : `From ${esc(quizFrom(d, qz))}`;
+    const meta = best != null ? `Best\u00a0${best}% · Last\u00a0${lastPct}%` : `From ${esc(quizFrom(d, qz))}`;
     return `<article class="rv-card rv-quiz" data-rv="${key}" style="--c:${esc(colorOf(d.courseId))}">
       <button class="rv-peek rv-clip" data-act="qz-open" data-id="${key}" aria-label="Open ${nm}">
         <span class="rv-chip"><span class="fc-ic" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(c ? courseLabel(c) : "General")}</span>
@@ -55743,7 +55743,7 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
     const first = T.avg.find(p => p.v != null);
     const desc = tr("tl.desc", "Your average across courses at the end of each week, from {a} to {b}.", {a: first ? P(first.v) : "", b: last.v != null ? P(last.v) : ""});
     // held to its max height on a wide card, the drawing sits at the left (under the title and legend), not floating mid-card
-    const svg = `<svg class="gi-tl-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMinYMid meet" role="img" aria-label="${esc(desc + " " + bigTxt)}">
+    const svg = `<svg class="gi-tl-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(desc + " " + bigTxt)}">
       ${ticks.map(v => `<line class="gi-tl-grid" x1="${box.l}" x2="${box.l + box.w}" y1="${xy(0, v).y.toFixed(1)}" y2="${xy(0, v).y.toFixed(1)}"/><text class="gi-tl-ax" x="${box.l - 6}" y="${(xy(0, v).y + 4).toFixed(1)}" text-anchor="end">${v}%</text>`).join("")}
       ${T.series.map(s => `<path class="gi-tl-c" d="${path(s.pts)}" style="stroke:${esc(s.gr.c.color)}"/>`).join("")}
       <path class="gi-tl-avg" d="${path(T.avg)}"/>

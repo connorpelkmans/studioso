@@ -4,6 +4,8 @@
    wrapped line no longer leaves "It" alone on the last line */
 .g2-card .g2-meta{text-wrap:balance}
 .g2-mseg{white-space:nowrap}
+/* ...and the line has the card's width less 8px a side (was 14px), so "Group Project · 3 Members · You Own It" fits on one line, as a study group's does */
+.g2-card .g2-meta{margin:0 8px}
 
 /* Archived Notes: Put Back and Delete were run together with no space between them, and on a phone Delete wrapped onto a line of
    its own. They stay together at the right of the row now */

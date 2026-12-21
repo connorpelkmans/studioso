@@ -84,7 +84,7 @@ function SEED(){
     await page.keyboard.press("Escape"); await page.waitForTimeout(200);
     ok(await page.locator('.tl-controls [data-act="note-photo"], .pg-head [data-act="note-photo"], .pg-rwrap [data-act="note-photo"]').count() === 1, "Photo to Note is a button beside the board");
     await act(page, "note-archive-open"); await page.waitForTimeout(250);
-    ok(/Drag a note onto the archive box, or open it and choose Archive/.test(await page.locator("dialog[open]").textContent()), "an empty Archive explains both ways to archive");
+    ok(/Drag a note to the archive box, or open it and click Archive/.test(await page.locator("dialog[open]").textContent()), "an empty Archive explains both ways to archive");
     await page.evaluate(() => document.querySelector("dialog[open]").close());
     await page.click('.nb-tab[data-id="b1"]'); await page.waitForTimeout(250);
     await act(page, "nb-edit", "b1"); await page.waitForTimeout(250);

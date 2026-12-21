@@ -50,10 +50,6 @@
    tall narrow column; max-content lets it take its real width (still capped by its max-width) */
 #timeAsk{width:max-content}
 
-/* Empty Schedule "Add Your Class Times": each tile centred its own content, so on a phone "Import Calendar" (two lines) lifted its icon
-   above the other two; starting from the top keeps the three icons and titles on one line */
-.sch-setup .ss-tile{justify-content:flex-start}
-
 /* Board cards: a narrow column left one word alone on a title's last line ("Discussion Post / 4"); balanced wrapping evens the lines out, as headings already do */
 .card .card-title > span:not([class]){text-wrap:balance}
 

@@ -17,6 +17,9 @@
 @media (max-width:700px){
   .pr-top .pr-cr .scr-live-t{display:none}
   .pr-top .pr-pp,.pr-top .pr-end,.pr-top .pr-ib{flex:none}
+  /* the clock sits right beside the red recording dot: the spare room goes before the dot, not between the dot and the time */
+  .pr-top .pr-rec:not([hidden]){margin-inline-start:auto}
+  .pr-top .pr-rec:not([hidden]) + .pr-clock{margin-inline-start:0}
 }
 
 /* Rehearse result chip ("On target", "Too short"...): the course pill's colour dot came with the .pr-chip class but has no
