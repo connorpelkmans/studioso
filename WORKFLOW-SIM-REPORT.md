@@ -179,7 +179,7 @@ Each fix below is in `src/`, built into `bundle/`, and covered by a test: `tests
 - The product decisions listed under Strategy, plus: Focus Sprout stays off (it was turned off on purpose), default Break It Down hours by kind of work, typed notes on class pages, a source note on Ask cards, instructions for Notion row pages.
 
 ### Re-run
-Six of the students whose workflows changed most (Kenji, Lucía, Noor, Amara, Sophie, Ryan) were run again for three weeks on the fixed build: 0 page errors and 0 failed actions. Between them the six reported 41 findings in the discovery run (full term) and 23 here. Most of the 23 were checks still testing for the old behaviour, which are now updated:
+Six of the students whose workflows changed most (Kenji, Lucía, Noor, Amara, Sophie, Ryan) were run again for three weeks on the fixed build: 0 page errors and 0 failed actions. Their per-student findings went from 76 in the discovery run (a full term) to 26 here (three weeks, so not a like-for-like count), 23 of them distinct. Most of those were checks still testing for the old behaviour, which are now updated:
 - A repeat "through the break" now counts only when the app was told about the break (School Days off). The simulated schools never set one, so it can't be skipped.
 - A repeat over existing work now counts as handled when the toast warns about it, and the student is offered Remove.
 - "Read pp. 112–160" is the intended title for a bare "read" with pages.
