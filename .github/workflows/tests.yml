@@ -50,13 +50,15 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium
-      # the tests run in the runner's own Google Chrome (tests/pw.js, PW_CHANNEL), the browser students use, rather than
-      # Playwright 1.56's Chromium 141, many versions behind it
-      - run: google-chrome --version
+      # the tests run in Chrome for Testing 158, the build local runs use (tests/pw.js reads PW_CHROMIUM), not Playwright 1.56's
+      # Chromium 141 or the runner's Google Chrome (which has Chrome's own AI and a "Google Chrome" brand the tests don't expect)
+      - name: Chrome for Testing
+        run: |
+          out=$(npx -y @puppeteer/browsers@2.13.2 install chrome@158.0.8127.88 --path "$RUNNER_TEMP/cft" | tail -1)
+          echo "PW_CHROMIUM=${out#* }" >> "$GITHUB_ENV"
+          "${out#* }" --version
       # a file that fails is run once more; one that then passes is flagged as flaky on the run (scripts/run-tests.js)
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/12 --retries=1
-        env:
-          PW_CHANNEL: chrome
 
   e2e-slow:
     name: Browser tests (slow)
@@ -72,7 +74,11 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium
-      - run: google-chrome --version
+      # the tests run in Chrome for Testing 158, the build local runs use (tests/pw.js reads PW_CHROMIUM), not Playwright 1.56's
+      # Chromium 141 or the runner's Google Chrome (which has Chrome's own AI and a "Google Chrome" brand the tests don't expect)
+      - name: Chrome for Testing
+        run: |
+          out=$(npx -y @puppeteer/browsers@2.13.2 install chrome@158.0.8127.88 --path "$RUNNER_TEMP/cft" | tail -1)
+          echo "PW_CHROMIUM=${out#* }" >> "$GITHUB_ENV"
+          "${out#* }" --version
       - run: npm run test:slow
-        env:
-          PW_CHANNEL: chrome
