@@ -27,7 +27,7 @@ Studyboard has a **Free** plan and a **Pro** plan built in. The paywall is **on*
   | Teach It Back | 1 check for each exam, ever (`teach`, per `"ever"`, `each`), counted once the check is written; a check that fails costs nothing |
   | Solve a Problem | 2 problems every two weeks, counted once the worked answer is back; a problem that fails costs nothing |
   | Mock Exam | 1 a term, counted once the paper is written; a paper that fails to come back costs nothing |
-  | Record a Lecture (or Upload a Recording) | 2 lectures a month, counted when recording starts (once the microphone is on: a refused microphone costs nothing); a recording thrown away in its first two minutes gives it back |
+  | Record a Lecture (or Upload a Recording) | 2 lectures a month, counted when recording starts (once the microphone is on: a refused microphone costs nothing); a recording thrown away in its first two minutes gives it back. Capture This Class without recording shares the same 2: a slides file (Add Slides or Notes) or photos (Add Photos) each use one, taken before it's read. Pasted or typed notes alone are free and unlimited: they're saved as the class's notes, without the AI summary or its chain |
   | Exam Day Forecast | 1 exam a term, picked by the student (Use My Free Forecast Here); that exam's forecast stays open all term |
   | Cards From a Link | 1 a term (`link`), counted when the cards are made; a link that fails costs nothing |
   | Edit PDF | 1 PDF a term (`pdfedit`, per `"term"`, `keep`). Edit asks first ("Edit This PDF for Free?"), then counts the PDF; that PDF stays editable (with Download and Turn In) as much as the student likes, for good, in later terms too. Any other PDF that term needs Pro. The reader's Edit button says "1 free this term" |

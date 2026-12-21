@@ -33851,7 +33851,7 @@ window.__sbPlanObj = () => PLAN;
        Pro: Your Pro This Term (what it did, from their own work, with a shortcut into each product), with Cancel inside Manage Plan. */
     const SP = window.SBPRO || null, free = paywall() && !pro;
     let lead = ""; try { lead = free && SP && SP.leadLine ? SP.leadLine() : ""; } catch (e) { lead = ""; }
-    const taste = `<p class="plan-taste mini">${IC.check}<span><b>Free each term: one exam, one paper and ${FREE_PRESENTATIONS === 1 ? "one presentation" : FREE_PRESENTATIONS + " presentations"}</b> get every Pro tool, free until they're due (steps that use AI work as they do on the free plan). Capture This Class: 2 classes a month.</span></p>`;
+    const taste = `<p class="plan-taste mini">${IC.check}<span><b>Free each term: one exam, one paper and ${FREE_PRESENTATIONS === 1 ? "one presentation" : FREE_PRESENTATIONS + " presentations"}</b> get every Pro tool, free until they're due (steps that use AI work as they do on the free plan). Capture This Class: 2 classes a month (recordings, slides or photos; pasted notes are free).</span></p>`;
     const manage = `<div class="plan-manage"><button type="button" class="btn" data-act="plan-manage-open" aria-expanded="false" aria-controls="planManage">Manage Plan</button>
         <div class="plan-actions" id="planManage" hidden><button type="button" class="btn" data-act="plan-manage">Change Plan or Billing</button>${pausedPlan() ? `<button type="button" class="btn" data-act="plan-resume">Start Again Now</button>` : ""}${cancelable() ? `<button type="button" class="btn" data-act="plan-cancel">Cancel Subscription</button>` : ""}<button type="button" class="btn" data-act="plan-devices">Your Devices</button></div></div>`;
     openSheet(`<div class="sheet plan-sheet${free ? " plan-free-sheet" : ""}">${head("Studyboard Pro")}
@@ -111051,7 +111051,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const f = normFile(Object.assign({id: fid, name: String(o.title || titleFor(cid)).trim().slice(0, 120), courseId: cid, folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), revs: [],
       desc: `Captured ${fmtShort(todayISO())} from ${how}.`, tr: text ? {text, by: o.src === "paste" ? "typed" : "ai", at: Date.now()} : null,
       lec: Object.assign({org: "", sum: "", at: Date.now(), src: o.src || "paste"}, o.att && o.att.length ? {att: o.att.slice(0, 20)} : {}, o.taste ? {taste: true} : {})}, o.cls ? {cls: o.cls} : {}));
-    const ai = text.length > 80 && aiReady();
+    // free pasted notes (no free class taken) are kept as notes: the summary and its chain are what a free class (or Pro) adds
+    const ai = text.length > 80 && aiReady() && !(P.locked() && !o.taste);
     if (ai) CAPBUSY.add(fid);
     ui.courseTab = "lectures"; ui.courseTabFor = cid;
     applyChanges([{kind: "file", id: fid, after: f}], `Saved “${f.name}” to Classes`, {label: "Open", fn: () => lectureSheet(fid)});
@@ -111088,7 +111089,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   function addSlides(cid, key, title){
     const c = courseOf(cid); if (!c) return;
     openSheet(`<form class="sheet lec-sheet lec-add">${head("Add Slides or Notes")}<div class="sheet-body">
-      <p class="mini" style="margin:0">For ${esc(title || titleFor(cid))}, ${esc(courseLabel(c))}. A file (PDF, PowerPoint, Word or text) or pasted notes become this class's summary, study notes and cards.</p>
+      <p class="mini" style="margin:0">For ${esc(title || titleFor(cid))}, ${esc(courseLabel(c))}. A file (PDF, PowerPoint, Word or text) or pasted notes become this class's summary, study notes and cards.${P.locked() ? ` On the free plan, pasted notes are saved free, as many as you like. A slides file is read into the summary and uses one of this month's free classes, as a recording does.` : ""}</p>
       <div class="row-actions"><button type="button" class="btn" id="lecAddFile">${PAPER_SVG}Choose a File</button><span class="mini" id="lecAddName" aria-live="polite"></span></div>
       <label class="f"><span class="lh">Or paste your notes</span><textarea id="lecAddText" rows="8" maxlength="200000" placeholder="Paste the slides' text or your notes from class"></textarea></label>
       <p class="status-msg" id="lecAddMsg" style="margin:0" aria-live="polite"></p>
@@ -111103,7 +111104,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       if (!file && typed.length < 20) { msg.textContent = "Choose a file or paste your notes first."; return; }
       // one save at a time: a second tap while the free class is being taken would take another and save the class twice
       if (go.disabled) return; go.disabled = true;
-      const g = await captureGate(); if (!g.ok) { go.disabled = false; return; }
+      // pasted notes alone are free and unlimited (they're saved as notes); a slides file, like a recording, uses a free class
+      const g = file ? await captureGate() : {ok: true, taste: false}; if (!g.ok) { go.disabled = false; return; }
       msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${file ? "Reading the file…" : "Saving…"}`;
       let text = typed, att = [];
       if (file) {
