@@ -338,6 +338,8 @@ const store = {
 .cr-d.lv3{background:var(--cr3);color:var(--cr-t3)}
 .cr-d.lv4{background:var(--cr4);color:var(--cr-t4);border:2px solid var(--cr-ring);padding:2px 2px 1px}
 .cr-d.is-past{opacity:.45;background:transparent;border-style:dashed;cursor:default}
+/* a past day is a plain span, not a button, so its date sat at the top while every button centres its date; centred the same way */
+.cr-d.is-past{display:flex;flex-direction:column;justify-content:center}
 .cr-d.is-today{z-index:2;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
 button.cr-d:hover{filter:brightness(.95)}
 .cr-d .dn{font-weight:700;font-size:.8rem}
@@ -512,7 +514,7 @@ function viewCrunch(){
       ${ds.map(D => cellHtml(D, {tab: D.date === focusDate})).join("")}
       <div class="cr-sum" role="gridcell">${W.past ? "" : typeCounts(W)}</div></div>`;
   }).join("");
-  const help = `<details class="cr-help"><summary>How to Read This</summary><div class="cr-help-b"><p class="mini" id="crHint" style="margin:0">Each square is a day. Darker, hatched squares are heavier. Tap a day or a week for details. Arrow keys move around.</p>${legend}${est}</div></details>`;
+  const help = `<details class="cr-help"><summary>How to Read This</summary><div class="cr-help-b"><p class="mini" id="crHint" style="margin:0">Each square is a day. Darker, hatched squares are heavier. ${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} a day or a week for details. Arrow keys move around.</p>${legend}${est}</div></details>`;
   const more = hiddenWeeks > 0 ? `<button type="button" class="btn small cr-more" data-act="cr-all">Show ${hiddenWeeks} Later Week${hiddenWeeks === 1 ? "" : "s"}</button>` : ui.crAll && upcoming.length > SHOW ? `<button type="button" class="btn small cr-more" data-act="cr-all">Show Fewer Weeks</button>` : "";
   const grid = `<div class="cr-scroll"><div class="cr-grid" role="grid" aria-label="Workload by day, one row per week" aria-describedby="crHint">
       <div class="cr-dow" role="row"><span role="columnheader" aria-label="Week"></span>${dow.map(d => `<span role="columnheader">${d}</span>`).join("")}<span class="cr-sum" role="columnheader" style="text-align:center">Week</span></div>
@@ -567,7 +569,7 @@ function crunchR2(m, today, call, est, grid, help){
   const toggle = `<div class="segb cr2-range" role="group" aria-label="Weeks shown"><button type="button" data-act="cr-all" aria-pressed="${!ui.crAll}"${ui.crAll ? "" : " disabled"}>Next 6 Weeks</button><button type="button" data-act="cr-all" aria-pressed="${!!ui.crAll}"${ui.crAll ? " disabled" : ""}>Whole Term</button></div>`;
   return `<section class="cr cr2" aria-label="Crunch Forecast"><div class="view-head cr-head">${toggle}</div>
     <div class="cr2-top">${thisWeek}${chart}</div>
-    ${coming ? `<section class="c2-card2 cr2-coming"><h3 class="fsec">Coming Weeks<span class="spacer"></span><span class="mini">tap a week for details</span></h3><ul>${coming}</ul></section>` : ""}
+    ${coming ? `<section class="c2-card2 cr2-coming"><h3 class="fsec">Coming Weeks<span class="spacer"></span><span class="mini">${/* a mouse clicks the week; "tap" read wrong on a computer */ matchMedia("(pointer:coarse)").matches ? "tap" : "click"} a week for details</span></h3><ul>${coming}</ul></section>` : ""}
     ${est}
     <details class="cr2-days"${ui.crDays ? " open" : ""}><summary>Day by Day</summary>${grid}</details>${help}</section>`;
 }
@@ -669,7 +671,8 @@ function showSheet(){
   } else if (!W.past && W.levelIdx >= 2) box = `<div class="cr-box"><h3>Pulling Work Forward</h3><p class="mini" style="margin:0">Nothing here can usefully move earlier. Starting the biggest item now still spreads the load.</p></div>`;
   const days7 = W.days.map(d => m.days.find(y => y.date === d)).filter(Boolean), dMax = Math.max(1, ...days7.map(x => Math.max(x.demand, x.capacity)));
   const strip = isDay ? "" : `<div class="cr3-days" role="group" aria-label="Days of this week">${days7.map(x => `<button type="button" class="cr3-day lv${x.levelIdx}${x.past ? " is-past" : ""}" data-act="cr-day" data-id="${x.date}" ${x.past ? "disabled" : ""} aria-label="${esc(`${dayWord(x.date)}: ${fmtHM(x.demand) || "nothing"} of work, ${LV_WORD[x.levelIdx]}`)}"><span class="cr3-bar"><i style="height:${Math.round(Math.min(1, x.demand / dMax) * 100)}%"></i><em style="bottom:${Math.round(Math.min(1, x.capacity / dMax) * 100)}%"></em></span><b>${esc(parse(x.date).toLocaleDateString(undefined, {weekday: "short"}))}</b><span>${x.demand >= 0.25 ? esc(fmtHM(x.demand)) : "–"}</span>${x.due.length ? `<span class="cr3-due">${x.due.length} due</span>` : ""}</button>`).join("")}</div>`;
-  const dayEx = offDay ? `<p class="mini" style="margin:0">${D.due.length ? "No study time is planned on this day off. What's due still is, so it's listed below." : "No study time is planned on this day off. Work for what's coming up goes to the days around it."} <button type="button" class="link-btn" data-act="cr-week" data-id="${ws}">See the Whole Week</button></p>` : isDay ? `<p class="mini" style="margin:0">${dayIsOff(D.date) ? "" : D.capacity < (D.cap0 != null ? D.cap0 : dailyHours()) - 0.05 ? `Classes or events leave about ${fmtHM(D.capacity)} of study time. ` : ""}Load ${fmtHM(D.demand)} against ${fmtHM(D.capacity)} of study time. <button type="button" class="link-btn" data-act="cr-week" data-id="${ws}">See the Whole Week</button></p>` : `<p class="mini" style="margin:0">About ${fmtHM(W.demand)} of work and deadline pressure against ${fmtHM(W.capacity)} of study time. The busiest day is ${W.peakDay ? esc(dayWord(W.peakDay)) : "none"} at ${ratioText(W.peak)}.</p>`;
+  // A week with nothing in it has no busiest day: skip that sentence rather than print "About 0m ... The busiest day is none at 0.0×"
+  const dayEx = offDay ? `<p class="mini" style="margin:0">${D.due.length ? "No study time is planned on this day off. What's due still is, so it's listed below." : "No study time is planned on this day off. Work for what's coming up goes to the days around it."} <button type="button" class="link-btn" data-act="cr-week" data-id="${ws}">See the Whole Week</button></p>` : isDay ? `<p class="mini" style="margin:0">${dayIsOff(D.date) ? "" : D.capacity < (D.cap0 != null ? D.cap0 : dailyHours()) - 0.05 ? `Classes or events leave about ${fmtHM(D.capacity)} of study time. ` : ""}Load ${fmtHM(D.demand)} against ${fmtHM(D.capacity)} of study time. <button type="button" class="link-btn" data-act="cr-week" data-id="${ws}">See the Whole Week</button></p>` : `<p class="mini" style="margin:0">${W.demand > 0 ? `About ${fmtHM(W.demand)} of work and deadline pressure against` : "No work or deadline pressure, with"} ${fmtHM(W.capacity)} of study time.${W.peakDay ? ` The busiest day is ${esc(dayWord(W.peakDay))} at ${ratioText(W.peak)}.` : ""}</p>`;
   // the level can come from big deadlines rather than hours (W.major in build): say so, so "Heavy" next to "fits" makes sense
   const whyHtml = (() => {
     if (isDay || W.past || !(W.levelIdx > W.hoursLevel)) return "";

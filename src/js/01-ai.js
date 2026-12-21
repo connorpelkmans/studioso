@@ -2633,7 +2633,9 @@ function viewAiQuiz(){
     if (!f.done) aiFinish();
     const right = f.ans.filter(x => x && x.correct).length, total = f.qs.length, pct = total ? Math.round(right / total * 100) : 0;
     const missed = f.qs.map((x, i) => ({x, a: f.ans[i]})).filter(y => !(y.a && y.a.correct));
-    const msg = pct >= 90 ? "Excellent. You know this material." : pct >= 75 ? "Solid. Read the rationales for the ones you missed." : pct >= 50 ? "Getting there. Review the rationales, then retry the missed questions." : "Keep going. Study the material and the rationales below, then try again.";
+    // a quiz made from flashcards has no rationales, so the advice points at the answers the list below does show
+    const why = missed.some(y => y.x.rationale) ? "rationales" : "answers";
+    const msg = pct >= 90 ? "Excellent. You know this material." : pct >= 75 ? `Solid. Read the ${why} for the ones you missed.` : pct >= 50 ? `Getting there. Review the ${why}, then retry the missed questions.` : `Keep going. Study the material and the ${why} below, then try again.`;
     const ansText = x => x.type === "short" ? x.answer : x.type === "order" ? x.correct.map((ix, k) => `${k + 1}. ${x.options[ix]}`).join("  ") : x.correct.map(i => x.options[i]).join("; ");
     return `<div class="qz-res${missed.length ? "" : " solo"}"><div class="view-head"><h2>${esc(qz ? qz.title : "Quiz")} Results</h2></div>
       <section class="done-card">
@@ -3000,11 +3002,11 @@ function aiTurnOnSheet(fromFeature, opts){
     : plan && plan.openSheetPick ? `<button type="button" class="btn${cls}" data-act="ai-level-pro">Get Studyboard AI Pro</button>`
     : `<button type="button" class="btn${cls}" data-act="plan-open" data-reason="Studyboard AI Pro: AI on any device, with nothing to set up">Get Studyboard AI Pro</button>`;
   const ways = [];
-  if (webFree) ways.push({id: "free", t: "Free AI on this computer", s: `It runs right here, so it's private: nothing you give it leaves this computer. A one-time download of about ${D.web ? D.web.gb : 3} GB (Wi-Fi is best), then it works offline too.`,
+  if (webFree) ways.push({id: "free", t: "Free AI on This Computer", s: `It runs right here, so it's private: nothing you give it leaves this computer. A one-time download of about ${D.web ? D.web.gb : 3} GB (Wi-Fi is best), then it works offline too.`,
     b: c => `<button type="button" class="btn${c}" data-act="web-ai-get">Download Free AI</button><span class="mini" id="webAiMsg" aria-live="polite"></span>`});
-  if (apple && typeof devAppleWhy === "function" && devAppleWhy()) ways.push({id: "free", t: "Free AI on this phone", s: devAppleWhy(), b: () => ""});
-  if (plan && !pending) ways.push({id: "pro", t: "Studyboard AI Pro, any device", s: "Comes with Pro. It works on phones, tablets and laptops with nothing to set up or download, and it's stronger with long files, photos and PDFs.", b: proBtn});
-  if (!signedIn || aiAdult()) ways.push({id: "key", t: signedIn ? "Your own free key from Google" : "Sign in for a free key",
+  if (apple && typeof devAppleWhy === "function" && devAppleWhy()) ways.push({id: "free", t: "Free AI on This Phone", s: devAppleWhy(), b: () => ""});
+  if (plan && !pending) ways.push({id: "pro", t: "Studyboard AI Pro, Any Device", s: "Comes with Pro. It works on phones, tablets and laptops with nothing to set up or download, and it's stronger with long files, photos and PDFs.", b: proBtn});
+  if (!signedIn || aiAdult()) ways.push({id: "key", t: signedIn ? "Your Own Free Key from Google" : "Sign In for a Free Key",
     s: signedIn ? "Paste a free Gemini key from Google AI Studio. It's for students 18 and older, and what you send goes to Google." : "Free keys are for students 18 and older, and your free Studyboard account is how Studyboard checks.",
     b: c => signedIn ? `<button type="button" class="btn${c}" data-ai-adv="1">Add a Key</button>` : `<button type="button" class="btn${c}" data-act="${SB_HOSTED ? "sb-signin" : "sb-connect"}">${SB_HOSTED ? "Sign In" : "Set Up Sync"}</button>`});
   // why the free AI isn't the first choice here, said plainly

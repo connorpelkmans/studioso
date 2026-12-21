@@ -199,7 +199,7 @@
   try { if (typeof aiCall === "function") { const orig = aiCall; aiCall = async function(o){ const r = await orig.apply(this, arguments); try { if (!(o && o.auto)) mark("ai"); } catch (e) {} return r; }; } } catch (e) {}
   hook("menu", () => {
     const on = useOn();
-    return `<button data-act="usage-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Share Anonymous Usage Totals<span class="sub">${on ? "On. Once a day, adds one to the totals for the parts of Studyboard you used (like Flashcards or Focus), with no account, device or content. Tap to turn off." : "Off. Nothing about how you use Studyboard is sent. Tap to turn on and help us see what to improve."}</span></span></button>`;
+    return `<button data-act="usage-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Share Anonymous Usage Totals<span class="sub">${on ? "Once a day, adds one to the totals for the parts of Studyboard you used (like Flashcards or Focus), with no account, device or content." : "Nothing about how you use Studyboard is sent. Turning it on helps us see what to improve."}</span></span></button>`;
   });
 
   /* ---------- invite rewards ---------- */

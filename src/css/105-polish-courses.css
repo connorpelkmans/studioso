@@ -1,0 +1,97 @@
+/* Second polish pass: Courses, Grades, Writing Studio, Files, classes. Loaded last so these win cascade ties. */
+
+/* ---- Archive ---- */
+/* Every status pill is one width ("Complete" was wider than "Taken"), so the task names start in one column */
+.arch-st{min-width:78px;box-sizing:border-box}
+
+/* ---- A course's Grades tab, phone ---- */
+/* Current Grade and Pass Mark alone: Current Grade gets the full width (its long sentence wrapped to eight lines in half a
+   phone), and Pass Mark is the one-line row under it, as when Projected Final shows too */
+@media (max-width:600px){
+  .gr-top:not(:has(> :nth-child(3))){grid-template-columns:1fr}
+  .gr-top:not(:has(> :nth-child(3))) .gr-pass{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+}
+
+/* ---- Upcoming Exams ---- */
+/* the date and "tomorrow" each stay whole; on a phone, where they don't fit beside Plan My Prep, they're two clean lines
+   ("Tomorrow" under the date) instead of a line that ended in "·" */
+.pp-nw{white-space:nowrap}
+@media (max-width:639px){
+  .pp-ex-main .pp-rel{display:block}
+  .pp-ex-main .pp-rel::first-letter{text-transform:uppercase}
+  .pp-ex-main .pp-sep{display:none}
+}
+
+/* ---- Files ---- */
+/* Newest / Name is the height of the PDF Tools and Cloud buttons beside it (it stood 5px taller, its top out of line) */
+@media (min-width:640px){
+  .pg-right > .segb{height:35px;box-sizing:border-box;padding:2px}
+  .pg-right > .segb button{padding:0 12px}
+}
+
+/* ---- Classes tab ---- */
+/* All / Lectures / Labs: filter chips the size of the small buttons above them (they were 46px tall, in a bigger font than
+   Lecture Capture and Add Photos). Phones keep their bigger tap size. */
+@media (min-width:640px){
+  .cls-kinds.ep-days button{min-height:32px;padding:4px 14px;font-size:.88rem;line-height:1.3}
+}
+
+/* ---- Writing Studio ---- */
+/* Upload Draft (and Import File) are labels around a file input, laid out as blocks: their words sat 3px higher than the real
+   buttons beside them (Choose From Studyboard). Centred like a button. */
+label.btn.ws-pick{display:inline-flex;align-items:center;justify-content:center}
+
+/* ---- A class's sheet ---- */
+/* Capture This Class with no main action (a past class): three plain buttons. Phones put Add Photos alone on the first row (the
+   spot kept for a main action) and computers left Upload a Recording alone in half a row; now both show Add Photos and Add
+   Slides or Notes side by side, with Upload a Recording across the row under them */
+@media (max-width:480px){
+  #dlg .cls-acts > .btn:first-child:not(.primary):nth-last-child(odd){grid-column:auto}
+}
+#dlg .cls-acts:not(:has(> .btn.primary:first-child)) > .btn:last-child:nth-child(odd):not(:first-child){grid-column:1/-1}
+/* the "Start Research →" link in the line under the tabs: its padding made the line 8px taller on every tab but Sources and
+   Quotes, so the page under it jumped when switching tabs. Same tap area, no extra height. */
+.ws-stages .ws-stg-next{margin-block:-4px}
+
+/* Edit Course on a phone: the class-time day buttons were 30x32px and huddled at the
+   left, smaller than every other control in the sheet and than the same day buttons in
+   the Add Shift or Work sheet. Spread them across the row at the 40px tap height. Cycle-day rows
+   (which can have more than 7 days) keep their wrapping layout. */
+@media (max-width:640px){
+  .meet-row .meet-days:not(.meet-cyc){display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+  .meet-row .meet-days:not(.meet-cyc) button{width:auto;height:40px;font-size:.8rem}
+}
+
+/* Course page on a phone: with the band's buttons folded into one row, the band was cut to
+   12px under them and the course badge rose 4px into the Lecture Capture button. 22px keeps
+   the badge 6px clear of the buttons while it still straddles the band edge. */
+@media (max-width:719px){
+  .c2-head .g2-band:has(> .row-actions[data-ra]){padding-bottom:22px}
+}
+
+/* Print or Save as PDF on a wide screen: the preview box took the height of whatever page it
+   showed, so switching between Week Agenda, Exam Prep Plan and Last Look made the whole sheet
+   shrink and jump 4px. The preview now always fills the room it's allowed (the same cap the
+   longer printouts already reached), so the sheet holds still. */
+@media (min-width:821px){
+  .pr-sheet .pr-prev{height:calc(min(92vh,100vh - var(--tb,0px) - 24px) - 150px);box-sizing:border-box}
+}
+
+/* Course Grades tabs on a phone: four equal 79px tabs left "Breakdown" with no room inside its
+   pill (the white pill touched the B and the n) while "What If" had space to spare. Each tab now
+   starts from its own width and shares out the rest, so every pill has room around its word. */
+@media (max-width:520px){
+  .gi-tab{flex:1 1 auto}
+}
+
+/* Grades › Target GPA: the sentence, the course list and "Use These as My Course Goals" were
+   stacked with no space at all, so the button sat against the last course's box. Same 10px
+   between the parts as between the card's other blocks. */
+.gi-plan-body > * + *{margin-top:10px}
+
+/* Writing Studio on a computer: Rubric and Submit have no Style picker, so their tab row was 8px
+   shorter and the tabs hopped 4px up (and the page under them 8px) when you reached them. The row
+   keeps the Style picker's height on every tab. */
+@media (min-width:561px){
+  .ws-bar.no-style{min-height:59px;box-sizing:border-box}
+}

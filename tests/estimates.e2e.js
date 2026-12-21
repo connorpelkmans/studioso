@@ -105,7 +105,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await act(page, "toggle", "f");
       await page.waitForSelector('#accChip[data-kind="learned"]:not([hidden])', {timeout: 5000});
       const s = (await page.locator("#accChip").innerText()).replace(/\s+/g, " ");
-      ok(/took 3h 20m, against your 2h estimate/.test(s) && /labs/.test(s) && /\d\.\dx your estimate/.test(s), "a short note: " + s);
+      ok(/took 3h 20m, against your 2h estimate/.test(s) && /labs/.test(s) && /\d\.\d[x×] your estimate/.test(s), "a short note: " + s);
       await shot(page, "e6-learned");
       await done(ctx, page);
     }
@@ -118,7 +118,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await page.waitForSelector("#accHint", {state: "attached", timeout: 5000});
       await page.waitForTimeout(200);
       const h = (await page.locator("#accHint").textContent()).replace(/\s+/g, " ");
-      ok(/You usually take about 1\.\dx your estimate on (BIO 101 )?labs\. Today's Plan counts this as about \d+h( \d+m)? \(\d+h( \d+m)? to \d+h( \d+m)?\)\./.test(h), "the hint: " + h);
+      ok(/You usually take about 1\.\d[x×] your estimate on (BIO 101 )?labs\. Today's Plan counts this as about \d+h( \d+m)? \(\d+h( \d+m)? to \d+h( \d+m)?\)\./.test(h), "the hint: " + h);
       const ph = (await page.locator("#planHint").textContent()).replace(/\s+/g, " ");
       ok(/Estimated \d+h( \d+m)? to \d+h( \d+m)? of work left/.test(ph), "and the plan line under it gives the range: " + ph.slice(0, 90));
       await done(ctx, page);
