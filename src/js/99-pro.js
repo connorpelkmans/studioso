@@ -1255,7 +1255,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 
   /* Deck stats */
   function statsBody(d){
-    const today = todayISO(), cards = d.cards.filter(c => !c.draft), seen = cards.filter(c => c.seen > 0);
+    const today = todayISO(), cards = d.cards.filter(c => !c.draft && !c.suspended), seen = cards.filter(c => c.seen > 0);
     const sumSeen = seen.reduce((s, c) => s + (c.seen || 0), 0), sumRight = seen.reduce((s, c) => s + (c.right || 0), 0);
     const due = cards.filter(cardDue).length, fresh = cards.filter(cardNew).length, drafts = d.cards.filter(c => c.draft && c.img).length;
     const ahead = Array.from({length: 7}, (_, i) => { const day = addDays(today, i); return {day, n: cards.filter(c => c.seen > 0 && (i === 0 ? (!c.due || c.due <= day) : c.due === day)).length}; });
@@ -1291,14 +1291,14 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
      deck's Weak Spots. Free: the exam line is a blurred peek of the same figures. */
   function rememberOn(d, day, force){
     if (!force && !smart(d)) return null;
-    const today = todayISO(), seen = d.cards.filter(c => !c.draft && c.seen > 0);
+    const today = todayISO(), seen = d.cards.filter(c => !c.draft && !c.suspended && c.seen > 0);
     if (!seen.length || !day || day <= today) return null;
     let sum = 0;
     seen.forEach(c => {
       const fs = c.fs && Number(c.fs.s) > 0 ? c.fs : FSRS.seed(c), last = c.last && isDate(c.last) ? c.last : today;
       sum += keepUp(fs, last < today ? last : today, day, target(d), 0);
     });
-    return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft).length};
+    return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft && !c.suspended).length};
   }
   /* The recall a card is expected to have on an exam day if you keep up: each review on its due day (the first one today when it's
      overdue), remembered or not as likely as the model says at that point (a miss is relearned the same day), and the exam's pull-in
@@ -1321,7 +1321,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   }
   const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   function deckPanel(d){
-    const live = d.cards.filter(c => !c.draft); if (!live.length) return "";
+    const live = d.cards.filter(c => !c.draft && !c.suspended); if (!live.length) return "";
     const st = deckStats(d), today = todayISO(), ex = typeof fcTopicExam === "function" ? fcTopicExam(d.id) : null, lk = P.locked();
     let line = "";
     if (ex) {
@@ -3014,7 +3014,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   // Picture cards can't be read aloud: left out (withImg: kept, to count how many were skipped)
   function pickCards(cards, set, today, withImg){
     if (set === "tricky") set = "weak";
-    const ok = (cards || []).filter(c => c && !c.draft && (withImg && c.img || !c.img && String(c.front || "").trim() && String(c.back || "").trim()));
+    const ok = (cards || []).filter(c => c && !c.draft && !c.suspended && (withImg && c.img || !c.img && String(c.front || "").trim() && String(c.back || "").trim()));
     const dueOf = c => typeof cardDue === "function" ? cardDue(c) : c.seen > 0 && (!c.due || c.due <= today);
     const due = c => !c.seen || dueOf(c);
     // the same rule as the Review tab's Weak Spots (01-ai-study.js weakSpots)

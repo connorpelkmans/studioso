@@ -834,7 +834,7 @@ const WEAK_N = 12;
 // the cards a session is about: its topic's linked cards (a link can name some of a deck's cards), else the session's decks
 function sessCards(s){
   const ex = state.tasks[s.prepFor], P = ex ? prepOf(ex) : null, t = P && s.topicId ? P.topics.find(x => x.id === s.topicId) : null, out = [];
-  const add = (d, ids) => { if (!d || !d.cards) return; d.cards.forEach(c => { if (!c.draft && (!ids || ids.includes(c.id))) out.push({deckId: d.id, c}); }); };
+  const add = (d, ids) => { if (!d || !d.cards) return; d.cards.forEach(c => { if (!c.draft && !c.suspended && (!ids || ids.includes(c.id))) out.push({deckId: d.id, c}); }); };
   if (t) liveLinks(t.links).filter(l => l.k === "deck").forEach(l => add(state.decks[l.id], l.cardIds && l.cardIds.length ? l.cardIds : null));
   else if (s.kind === "light" || s.kind === "recap") (P ? P.topics : []).forEach(x => liveLinks(x.links).filter(l => l.k === "deck").forEach(l => add(state.decks[l.id], l.cardIds && l.cardIds.length ? l.cardIds : null)));
   if (!out.length) (s.studyDecks || []).forEach(id => add(state.decks[id], null));
@@ -1334,7 +1334,7 @@ function topicWords(ex, t){
   if (TF_CACHE.m[t.id]) return TF_CACHE.m[t.id];
   let text = "";
   (t.links || []).forEach(l => {
-    if (l.k === "deck" && state.decks[l.id]) { const ids = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; state.decks[l.id].cards.filter(c => !c.draft && (!ids || ids.has(c.id))).slice(0, 200).forEach(c => { text += ` ${c.front || ""} ${c.back || ""}`; }); }
+    if (l.k === "deck" && state.decks[l.id]) { const ids = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; state.decks[l.id].cards.filter(c => !c.draft && !c.suspended && (!ids || ids.has(c.id))).slice(0, 200).forEach(c => { text += ` ${c.front || ""} ${c.back || ""}`; }); }
     else if (l.k === "note" && state.notes[l.id] && !state.notes[l.id].archived) text += " " + String(state.notes[l.id].text || "").slice(0, 4000);
   });
   return (TF_CACHE.m[t.id] = new Set(EXAMPREP.core(EXAMPREP.tokens(text.slice(0, 30000)))));
@@ -1371,7 +1371,7 @@ async function sortVecs(texts){
 // the exam's material that can be sorted: its course's cards (up to 120 a deck, 400 in all), notes and files, without what isn't on it
 function sortItems(ex){
   const cid = ex.courseId || "", off = new Set(ex.scope && Array.isArray(ex.scope.off) ? ex.scope.off : []), out = [];
-  decksArr().filter(d => (d.courseId || "") === cid && !d.archived && !off.has("deck:" + d.id)).forEach(d => (d.cards || []).filter(c => !c.draft && String(c.front || "").trim()).slice(0, 120).forEach(c => {
+  decksArr().filter(d => (d.courseId || "") === cid && !d.archived && !off.has("deck:" + d.id)).forEach(d => (d.cards || []).filter(c => !c.draft && !c.suspended && String(c.front || "").trim()).slice(0, 120).forEach(c => {
     if (out.length < 400) out.push({k: "card", deck: d.id, id: c.id, text: `${String(c.front || "").slice(0, 200)} - ${String(c.back || "").slice(0, 300)}`});
   }));
   notesArr().filter(n => (n.courseId || "") === cid && !n.archived && String(n.text || "").trim().length > 40 && !off.has("note:" + n.id)).slice(0, 60).forEach(n => {
@@ -1419,7 +1419,7 @@ async function sortMaterial(exId, o){
       [...byDeck.entries()].sort((a, b) => b[1].length - a[1].length).forEach(([did, ids]) => {
         const d = state.decks[did]; if (!d || off.has("deck:" + did)) return;
         const n = items.filter(x => x.k === "card" && x.deck === did).length;
-        if (ids.length / Math.max(1, n) >= 0.7) found.push({k: "deck", id: did, title: d.name, deckId: "", cardIds: null, total: (d.cards || []).filter(c => !c.draft).length});
+        if (ids.length / Math.max(1, n) >= 0.7) found.push({k: "deck", id: did, title: d.name, deckId: "", cardIds: null, total: (d.cards || []).filter(c => !c.draft && !c.suspended).length});
         else if (ids.length >= 2 || n <= 3) found.push({k: "deck", id: did, title: d.name, deckId: "", cardIds: ids.slice(0, 300), total: ids.length});
       });
       mine.filter(x => x.it.k !== "card" && !off.has(x.it.k + ":" + x.it.id)).forEach(x => found.push({k: x.it.k, id: x.it.id, title: x.it.title, deckId: "", cardIds: null, total: 0}));

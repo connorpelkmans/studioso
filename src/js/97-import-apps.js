@@ -344,8 +344,8 @@ const IA = (() => {
     raw.sort((a, b) => a.nid - b.nid || a.ord - b.ord);
     for (const c of raw) {
       const n = notes.get(c.nid); if (!n) { skipped++; continue; }
-      // a card suspended in Anki (usually a leech) stays out of daily reviews: left out, and counted in the preview
-      if (Number(c.queue) === -1) { suspended++; continue; }
+      // a card suspended in Anki (usually a leech) comes in suspended: kept, with its history, but out of reviews until unsuspended
+      const sus = Number(c.queue) === -1;
       const did = c.odid ? c.odid : c.did, dueRaw = c.odid && c.odue ? c.odue : c.due;
       const io = ioKind(n);
       if (io) {
@@ -367,7 +367,7 @@ const IA = (() => {
         if (!pic || !pic.media) { skipped++; continue; }
         pic.x = clip(pic.x.filter(Boolean).join("\n\n"), 2000);
         const card = {front: clip(front || "Name the hidden label", TEXT_CAP), back: "", box: 0, due: "", seen: 0, right: 0, wrong: 0, pic};
-        sched(c, card, dueRaw); put(did, card); pictures++;
+        sched(c, card, dueRaw); if (sus) { card.suspended = true; suspended++; } put(did, card); pictures++;
         continue;
       }
       const pc = {pics: 0, sounds: 0}, f = n.flds.map(x => htmlText(x, pc));
@@ -382,7 +382,7 @@ const IA = (() => {
       if (!fb || !fb.front.trim() || !fb.back.trim()) { skipped++; if (!n.used) { count.pics += pc.pics; count.sounds += pc.sounds; n.used = true; } continue; }
       if (!n.used) { count.pics += pc.pics; count.sounds += pc.sounds; n.used = true; }
       const card = {front: clip(fb.front, TEXT_CAP), back: clip(fb.back, TEXT_CAP), box: 0, due: "", seen: 0, right: 0, wrong: 0};
-      sched(c, card, dueRaw); put(did, card);
+      sched(c, card, dueRaw); if (sus) { card.suspended = true; suspended++; } put(did, card);
     }
     const paths = [...groups.keys()].map(did => ({did, path: deckName[did] || "Anki Deck"})).sort((a, b) => a.path.localeCompare(b.path));
     const short = p => p.split("::").pop().trim() || p;
@@ -810,7 +810,7 @@ const IA = (() => {
       if (a.sounds) warn.push(trn("ia.w.sounds", a.sounds, "{n} sound wasn't brought in.|{n} sounds weren't brought in."));
       if (a.picsLost) warn.push(trn("ia.w.picLost", a.picsLost, "{n} image occlusion card's picture wasn't in the file, so it was left out.|{n} image occlusion cards' pictures weren't in the file, so they were left out."));
       if (a.pictures) warn.push(window.SBPRO && SBPRO.locked && SBPRO.locked() ? tr("ia.w.picsFree", "Image occlusion notes come in as Picture Cards, with their masks and history. You can study them and edit their boxes now; Diagram Practice is part of Studyboard Pro.") : tr("ia.w.picsIn", "Image occlusion notes come in as Picture Cards, with their masks and history."));
-      if (a.suspended) warn.push(trn("ia.w.susp", a.suspended, "{n} card you suspended in Anki was left out.|{n} cards you suspended in Anki were left out."));
+      if (a.suspended) warn.push(trn("ia.w.susp", a.suspended, "{n} card you suspended in Anki comes in suspended: kept, but out of reviews until you unsuspend it.|{n} cards you suspended in Anki come in suspended: kept, but out of reviews until you unsuspend them."));
       if (a.skipped) warn.push(trn("ia.w.skip", a.skipped, "{n} card had nothing but pictures or sound on one side and was left out.|{n} cards had nothing but pictures or sound on one side and were left out."));
     } else {
       const p = r.plan;

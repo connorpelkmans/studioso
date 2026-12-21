@@ -63,15 +63,16 @@ else {
   const z1 = card("Biology › Cells", "The capital of _____ is Paris."), z2 = card("Biology › Cells", "The capital of France is _____ (city).");
   ok(z1 && z1.back === "France\n\nExtra info" && z2 && z2.back === "Paris\n\nExtra info", "cloze cards, with the extra field on the back");
   ok(z1.seen === 1 && z1.due === local(2026, 10, 21) && z1.box === 0, "a learning card: due from its time in seconds: " + JSON.stringify(z1));
-  ok(a.suspended === 1 && !a.decks.some(d => d.cards.some(c => c.front === "Suspended Q")), "a card suspended in Anki (a leech) is left out, and counted: " + a.suspended);
+  const sus = a.decks.flatMap(d => d.cards).find(c => c.front === "Suspended Q");
+  ok(a.suspended === 1 && sus && sus.suspended === true && sus.seen > 0, "a card suspended in Anki (a leech) comes in suspended, with its history, and is counted: " + JSON.stringify(sus));
   const bur = card("Chem › Cells", "Buried Q");
   ok(bur && bur.due === local(2026, 11, 2) && bur.seen === 3, "a buried card comes in as a normal card: " + JSON.stringify(bur));
   const fl = card("Spanish", "Filtered");
   ok(fl && fl.due === local(2026, 10, 30), "a card in a filtered deck goes back to its home deck with its real due date");
   ok(a.pics === 2 && a.sounds === 1 && a.skipped === 1, "pictures and sounds counted, a picture-only card left out: " + JSON.stringify({p: a.pics, s: a.sounds, k: a.skipped}));
-  ok(a.total === 408 && a.learned === 5 && !a.capped, "totals: " + a.total + " " + a.learned);
+  ok(a.total === 409 && a.learned === 6 && !a.capped, "totals: " + a.total + " " + a.learned);
   const capped = IA.readAnki(db, {cap: 100});
-  ok(capped.total === 100 && capped.capped && capped.found === 408, "a card cap");
+  ok(capped.total === 100 && capped.capped && capped.found === 409, "a card cap");
   ok(D("Big").cards[0].front === "Filler 0" && D("Big").cards[7].front.length <= 4000, "cards in the order they were written, long sides clipped");
 
   // the new schema (collection.anki21b)

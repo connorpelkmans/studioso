@@ -22,7 +22,7 @@
     // How a card can be asked: "pic" (a picture card, picked), "pick" (math answer, picked), "type" (picked, then typed)
     const kindOf = c => c && c.img ? "pic" : mathy(c && c.back) ? "pick" : "type";
     // Cards Learn can ask: not drafts, with a prompt and an answer. A picture card needs a typed label (not "nl": the picture is the answer)
-    const usable = cards => (Array.isArray(cards) ? cards : []).filter(c => c && c.id && !c.draft && norm(c.back) && (c.img ? !c.img.nl : norm(c.front)));
+    const usable = cards => (Array.isArray(cards) ? cards : []).filter(c => c && c.id && !c.draft && !c.suspended && norm(c.back) && (c.img ? !c.img.nl : norm(c.front)));
     const mix = (a, rnd) => { rnd = rnd || Math.random; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
     /* Comparing answers */
@@ -219,7 +219,7 @@
   const usableN = d => LEARN.usable(cardsOf(d)).length;
   // what's left out, said once on the first screen
   function leftOut(d){
-    const all = (d.cards || []).filter(c => !c.draft), pics = all.filter(c => c.img && (c.img.nl || !canPic())).length;
+    const all = (d.cards || []).filter(c => !c.draft && !c.suspended), pics = all.filter(c => c.img && (c.img.nl || !canPic())).length;
     const empty = all.filter(c => !c.img && !(LEARN.norm(c.front) && LEARN.norm(c.back))).length;
     const out = [];
     if (pics) out.push(`${pl(pics, "picture card")} with no typed label`);

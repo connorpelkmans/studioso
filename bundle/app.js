@@ -10812,7 +10812,7 @@ function nextUpHtml(F, pre){
         <span class="nu-why">${n.why.map(r => r.length <= 28 ? `<span class="nu-chip${/tomorrow/.test(r) ? " soon" : ""}">${esc(r)}</span>` : `<span class="nu-note">${esc(r)}</span>`).join('<span class="nu-sep" aria-hidden="true"> · </span>')}</span>
         <span class="nu-step">${n.x.cramEve ? "The day before, and you're behind: test yourself on what's most likely to come up (practice questions or flashcards), not rereading. Then stop in time to sleep." : n.x.dl === 1 || n.x.lightEve ? "The day before: light review only. Skim your summary or a few flashcards, then stop early and sleep." : n.hasPlan || examDay ? "Test yourself on your weakest topics: flashcards or practice questions, not rereading." : "Test yourself (flashcards or practice questions), or let Plan My Prep spread short sessions over the days before it."}</span>
       </div>
-      <div class="nu-acts">${nuFocusBtn(t, n.mins, `Study for ${n.mins}m`, true)}${t.courseId && deckListArr().some(x => x.courseId === t.courseId && x.cards.some(c => !c.draft)) ? `<button class="btn small" data-act="fc-study-course" data-course="${esc(t.courseId)}">${FC_ICON}Test Yourself</button>` : ""}${n.hasPlan || examDay ? "" : `<button class="btn small" data-act="exam-plan" data-id="${esc(t.id)}">Plan My Prep</button>`}${nuBackBtn()}</div>
+      <div class="nu-acts">${nuFocusBtn(t, n.mins, `Study for ${n.mins}m`, true)}${t.courseId && deckListArr().some(x => x.courseId === t.courseId && x.cards.some(c => !c.draft && !c.suspended)) ? `<button class="btn small" data-act="fc-study-course" data-course="${esc(t.courseId)}">${FC_ICON}Test Yourself</button>` : ""}${n.hasPlan || examDay ? "" : `<button class="btn small" data-act="exam-plan" data-id="${esc(t.id)}">Plan My Prep</button>`}${nuBackBtn()}</div>
     </div>
   </div>`;
   return `<div class="next-up${nuOpenCls()}" style="--c:${esc(colorOf(t.courseId))}">
@@ -11491,7 +11491,7 @@ async function autoPlan(){
   // Each deck and quiz set gets a ref (d1...) and a peek at its contents, so the AI can say which ones an exam covers
   const dref = {}, dback = {};
   decksArr().forEach((d, i) => { dref[d.id] = "d" + (i + 1); dback["d" + (i + 1)] = d.id; });
-  const peek = d => (isQuizHolder(d) ? (d.aiQuizzes || []).flatMap(qz => [qz.title, ...(qz.sources || [])]) : d.cards.filter(c => !c.draft).slice(0, 4).map(c => c.front)).map(x => String(x || "").replace(/\s+/g, " ").slice(0, 50)).filter(Boolean).slice(0, 4).join(" / ");
+  const peek = d => (isQuizHolder(d) ? (d.aiQuizzes || []).flatMap(qz => [qz.title, ...(qz.sources || [])]) : d.cards.filter(c => !c.draft && !c.suspended).slice(0, 4).map(c => c.front)).map(x => String(x || "").replace(/\s+/g, " ").slice(0, 50)).filter(Boolean).slice(0, 4).join(" / ");
   const deckInfo = cid => decksArr().filter(d => d.courseId && d.courseId === cid).map(d => { const s = deckStats(d), pk = peek(d); return isQuizHolder(d) ? (s.last ? `${dref[d.id]} quiz "${d.name}" (made from slides, notes or own questions${pk ? ": " + pk : ""}): last score ${s.last.score}/${s.last.total}` : "") : `${dref[d.id]} ${d.name}${pk ? ` (${pk})` : ""}: ${Math.round(s.mastery * 100)}% mastered${s.last ? `, last quiz ${s.last.score}/${s.last.total}` : ""}`; }).filter(Boolean).join("; ");
   const rankOf = {}; (F.ranked || []).forEach((x, i) => { rankOf[x.t.id] = i + 1; });
   const lines = open.map(t => {
@@ -15095,7 +15095,7 @@ function examEvidence(ex){
   if (XE_CACHE.k !== k) XE_CACHE = {k, m: {}};
   const aiIds = xrAiDecks(ex), ck = ex.id + "|" + (ex.readyDecks || []).join(",") + "|" + JSON.stringify(ex.readyCards || "") + "|" + (ex.notes || "").length + "|" + ex.title + "|" + ex.courseId + "|" + (aiIds || []).join(",");
   if (ex.id && XE_CACHE.m[ck]) return XE_CACHE.m[ck];
-  const live = c => !c.draft, alive = Object.values(state.decks || {}).filter(d => d && !d.archived);
+  const live = c => !c.draft && !c.suspended, alive = Object.values(state.decks || {}).filter(d => d && !d.archived);
   const all = alive.filter(d => !isQuizHolder(d)), course = all.filter(d => ex.courseId && d.courseId === ex.courseId);
   // Quizzes not made from flashcards (from slides, notes, a file or your own questions) live on their own, by course
   const holders = alive.filter(d => isQuizHolder(d)), courseQz = holders.filter(d => ex.courseId && d.courseId === ex.courseId).flatMap(d => (d.aiQuizzes || []).map(qz => Object.assign({deck: d}, qz)));
@@ -17409,7 +17409,7 @@ function planNotes(F, inView, crunchMain){
   const gap = Object.values(F.info).filter(x => MILESTONE(x.t.type) && !x.t.prepFor && x.t.status !== "done" && inView(x) && x.dl >= 0 && x.dl <= 14 && gh[x.t.id] !== today)
     .map(x => ({x, r: examReadiness(x.t)})).filter(o => o.r && o.r.gap).sort((a, z) => a.x.dl - z.x.dl)[0];
   if (gap) {
-    const t = gap.x.t, r = gap.r, hasCards = t.courseId && deckListArr().some(d => d.courseId === t.courseId && d.cards.some(c => !c.draft));
+    const t = gap.x.t, r = gap.r, hasCards = t.courseId && deckListArr().some(d => d.courseId === t.courseId && d.cards.some(c => !c.draft && !c.suspended));
     rows.push({k: "ready", main: `<b>${esc(t.title)}</b> (${gap.x.dl === 0 ? "today" : gap.x.dl === 1 ? "tomorrow" : "in " + gap.x.dl + " days"}): ${r.gap > 0 ? `you feel ${r.self}% ready, but your results say about ${r.measured}%. Testing yourself on what you miss closes the gap fastest.` : `your results say about ${r.measured}%, more than the ${r.self}% you feel. You may be further along than you think.`}`,
       acts: `${hasCards && r.gap > 0 ? `<button class="btn small primary" data-act="fc-study-course" data-course="${esc(t.courseId)}">Test Yourself</button>` : ""}<button class="btn small" data-act="edit-task" data-id="${esc(t.id)}">Open</button><button class="btn small" data-act="gap-hide" data-id="${esc(t.id)}">Got It</button>`});
   }
@@ -25677,7 +25677,7 @@ const cardCourse = c => {
 const cardHash = id => { let h = 2166136261; for (const ch of String(id)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 // Whether a card still needs a review before an exam: seen before, not reviewed in its last week, next review after the day before,
 // and (Smart Review) not already expected to be remembered on the day as well as its deck's target (SBPRO.examSafe)
-const needsPull = (c, ex, d) => c.seen > 0 && !c.draft && !(c.last && c.last >= addDays(ex.due, -EXAM_WIN)) && !(c.due && c.due <= addDays(ex.due, -1))
+const needsPull = (c, ex, d) => c.seen > 0 && !c.draft && !c.suspended && !(c.last && c.last >= addDays(ex.due, -EXAM_WIN)) && !(c.due && c.due <= addDays(ex.due, -1))
   && !(d && window.SBPRO && SBPRO.examSafe && SBPRO.examSafe(d, c, ex.due));
 // The exam a deck's cards are reviewed for: its course's nearest exam that matters, or a nearer one whose Prep Plan links the deck
 function deckExam(d){
@@ -25758,8 +25758,8 @@ function rateDues(d, c){
   }
   return out;
 }
-const cardDue = c => c.seen > 0 && (!c.due || cardDueOn(c) <= todayISO());
-const cardNew = c => !c.seen;
+const cardDue = c => !c.suspended && c.seen > 0 && (!c.due || cardDueOn(c) <= todayISO());
+const cardNew = c => !c.suspended && !c.seen;
 /* % known: how much of a deck you know now (0 to 100), from every card that isn't a draft, with forgetting. The one mastery figure,
    used on the deck tile, the deck page, its stats and a Prep Plan topic's basis line (97-examprep.js readyFor) */
 /*DR-START*/
@@ -25793,17 +25793,18 @@ const DR = (() => {
 /*DR-END*/
 const deckStats = d => {
   // draft cards (not checked yet) are left out of a review, so the tile's due and new counts leave them out too, matching Study
-  const cs = d.cards, live = cs.filter(c => !c.draft), due = live.filter(cardDue).length, fresh = live.filter(cardNew).length, mastered = cs.filter(c => c.box >= 4).length;
+  // suspended cards (kept, with their history, but out of every review) are left out of the counts and mastery too
+  const cs = d.cards.filter(c => !c.suspended), susp = d.cards.length - cs.length, live = cs.filter(c => !c.draft), due = live.filter(cardDue).length, fresh = live.filter(cardNew).length, mastered = cs.filter(c => c.box >= 4).length;
   const mastery = cs.length ? cs.reduce((s, c) => s + Math.min(5, c.box), 0) / (cs.length * 5) : 0;
   const last = d.quizzes[d.quizzes.length - 1], known = DR.deck(live, todayISO());
-  return {total: cs.length, due, fresh, mastered, mastery, last, ready: known, known};
+  return {total: cs.length, due, fresh, mastered, mastery, last, ready: known, known, susp};
 };
 const allDueCount = () => decksArr().reduce((s, d) => s + d.cards.filter(cardDue).length, 0);
 // What a review session of these decks holds: every due card (up to 60) and up to 20 new ones
 const STUDY_MAX = 60, STUDY_NEW = 20;
 function studyCounts(deckIds){
   const due = [], fresh = [];
-  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.draft) return; if (cardDue(c)) due.push({deckId: id, cardId: c.id, c}); else if (cardNew(c)) fresh.push({deckId: id, cardId: c.id, c}); }); });
+  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.draft || c.suspended) return; if (cardDue(c)) due.push({deckId: id, cardId: c.id, c}); else if (cardNew(c)) fresh.push({deckId: id, cardId: c.id, c}); }); });
   const p = sessionPlan(due, fresh);
   return {due: p.owed.length + p.early.length, fresh: p.fresh.length};
 }
@@ -25827,7 +25828,7 @@ hook("render", () => {
 });
 const RV_SHARE = '<svg viewBox="1.5 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
 const dueWords = n => `${n.due} due${n.fresh ? ` + ${n.fresh} new` : ""}`;
-const reviewDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && cardDue(c))).map(d => d.id);
+const reviewDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && !c.suspended && cardDue(c))).map(d => d.id);
 // Flashcard styles grouped for choosing
 function cardStyleGroups(){
   const ok = c => c.id !== "theme" || themeKit(), basic = CARD_STYLES.filter(c => !c.theme && ok(c)), groups = [["Flashcard Styles", basic]], by = {};
@@ -25948,7 +25949,7 @@ function viewQuizzes(){
 }
 /* Review hero: what's ready, about how long, and one Start button */
 // Decks with cards to review or learn, in the chosen course
-const readyDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && (cardDue(c) || cardNew(c)))).map(d => d.id);
+const readyDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && !c.suspended && (cardDue(c) || cardNew(c)))).map(d => d.id);
 // Days you rated at least one card, as {day: count}. An older version kept a plain list of days: read either shape, write the count.
 function fcDayMap(v){
   if (Array.isArray(v)) { const o = {}; v.forEach(d => { if (typeof d === "string") o[d] = Math.max(1, o[d] || 0); }); return o; }
@@ -25976,7 +25977,7 @@ function reviewWeekHtml(){
   return `<div class="rv-week" role="img" aria-label="Reviewed on ${n} day${n === 1 ? "" : "s"} this week">${cells}</div>`;
 }
 function reviewHeroHtml(){
-  const course = ui.filter || "all", inC = decksArr().filter(d => course === "all" || d.courseId === course), cards = inC.reduce((s, d) => s + d.cards.filter(c => !c.draft).length, 0);
+  const course = ui.filter || "all", inC = decksArr().filter(d => course === "all" || d.courseId === course), cards = inC.reduce((s, d) => s + d.cards.filter(c => !c.draft && !c.suspended).length, 0);
   if (!cards) return "";
   const ids = readyDecks(course), n = studyCounts(ids), ready = n.due + n.fresh, w = weakSpots(inC.map(d => d.id));
   const names = ids.map(id => state.decks[id].name), deckWords = names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
@@ -25990,11 +25991,11 @@ function reviewHeroHtml(){
     title = n.due && n.fresh ? `${n.due} card${n.due === 1 ? "" : "s"} due + ${n.fresh} new` : n.fresh ? `${n.fresh} new card${n.fresh === 1 ? "" : "s"} to learn` : `${ready} card${ready === 1 ? "" : "s"} ready to review`;
     sub = [`About ${mins} minute${mins === 1 ? "" : "s"}`, deckWords, exWords];
     // exam-aware: how many of today's cards count toward the nearest exam whose Prep Plan links their deck
-    const forEx = {}; inC.forEach(d => { const e = fcTopicExam(d.id); if (e) { const k = d.cards.filter(c => !c.draft && cardDue(c)).length; if (k) forEx[e.id] = {e, n: ((forEx[e.id] || {}).n || 0) + k}; } });
+    const forEx = {}; inC.forEach(d => { const e = fcTopicExam(d.id); if (e) { const k = d.cards.filter(c => !c.draft && !c.suspended && cardDue(c)).length; if (k) forEx[e.id] = {e, n: ((forEx[e.id] || {}).n || 0) + k}; } });
     const fx = Object.values(forEx).sort((a, b) => a.e.due < b.e.due ? -1 : 1)[0];
     if (fx && n.due) { title = `${n.due} due today, ${Math.min(fx.n, n.due)} for ${fx.e.title}`; if (n.fresh) sub.splice(1, 0, `plus ${n.fresh} new`); }
   } else {
-    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && c.seen > 0 && dueHeld(c) && dueHeld(c) > todayISO() && (!mm || dueHeld(c) < mm) ? dueHeld(c) : mm, m), "");
+    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && !c.suspended && c.seen > 0 && dueHeld(c) && dueHeld(c) > todayISO() && (!mm || dueHeld(c) < mm) ? dueHeld(c) : mm, m), "");
     const nd = next ? dayDiff(todayISO(), next) : 0;
     title = "All caught up";
     sub = [next ? `Next review ${nd === 1 ? "tomorrow" : nd < 7 ? parse(next).toLocaleDateString(undefined, {weekday: "long"}) : fmtShort(next)}` : "Nothing is due", exWords];
@@ -26251,9 +26252,12 @@ function viewDeck(d){
   // the progress panel's Study N Due is the page's one primary when cards are due; otherwise the header's Study is
   const panelGo = !!(window.SBPRO && SBPRO.deckPanel) && st.due > 0;
   const q = ui.q.trim().toLowerCase();
-  const cards = d.cards.filter(x => !q || (x.front + " " + x.back).toLowerCase().includes(q));
-  const rows = cards.map(x => `<li class="fc-row${typeof aiFresh === "function" && aiFresh(x.id) ? " ai-new" : ""}">
-      <button class="fc-cell face fc-face${x.img ? " fc-pic" : ""}" data-act="fc-card" data-id="${esc(x.id)}">${x.img && window.SBPRO && SBPRO.cardThumb ? SBPRO.cardThumb(x) : ""}<span class="fc-front">${esc(x.front)}</span><span class="fc-back">${esc(x.back)}</span>${x.check ? `<span class="pill ar-chk fc-chk" title="${esc(x.check)}">Check: ${esc(x.check)}</span>` : ""}</button>
+  // Suspended (N): the cards set aside, shown on their own until Show All
+  const onlySusp = !!(ui.fcSusp === d.id && st.susp);
+  const cards = d.cards.filter(x => (!q || (x.front + " " + x.back).toLowerCase().includes(q)) && (!onlySusp || x.suspended));
+  const suspBar = st.susp ? `<p class="fc-susp-bar mini"><button type="button" class="link-btn" data-act="fc-susp-view" data-id="${esc(d.id)}" aria-pressed="${onlySusp}">${onlySusp ? "Show All Cards" : `Suspended (${st.susp})`}</button>${onlySusp ? " Suspended cards stay out of reviews, Learn and quizzes until you unsuspend them." : ""}</p>` : "";
+  const rows = cards.map(x => `<li class="fc-row${typeof aiFresh === "function" && aiFresh(x.id) ? " ai-new" : ""}${x.suspended ? " is-susp" : ""}">
+      <button class="fc-cell face fc-face${x.img ? " fc-pic" : ""}" data-act="fc-card" data-id="${esc(x.id)}">${x.img && window.SBPRO && SBPRO.cardThumb ? SBPRO.cardThumb(x) : ""}<span class="fc-front">${esc(x.front)}</span><span class="fc-back">${esc(x.back)}</span>${x.suspended ? `<span class="pill fc-susp">Suspended</span>` : ""}${x.check ? `<span class="pill ar-chk fc-chk" title="${esc(x.check)}">Check: ${esc(x.check)}</span>` : ""}</button>
       ${masteryPips(x.box)}
     </li>`).join("");
   return `<button class="back" data-act="fc-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>All Decks</button>
@@ -26266,7 +26270,7 @@ function viewDeck(d){
     </div>
     ${window.SBPRO && SBPRO.deckPanel ? SBPRO.deckPanel(d) : ""}
     ${typeof aiLiveBar === "function" ? aiLiveBar(d.id) : ""}${window.SBLINKED ? SBLINKED.deckHtml(d) : ""}${typeof aiLiveOn === "function" && aiLiveOn(d.id) ? "" : deckAiBar(d)}
-    ${cards.length ? `<ul class="fc-list fc-styled cs-${esc(cardStyleOf(d))}" style="--c:${esc(colorOf(d.courseId))}">${rows}</ul>` : `<div class="empty" style="margin-top:12px"><strong>${d.cards.length ? "No Cards Match" : "No Cards Yet"}</strong>${d.cards.length ? "" : `${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} Add Card at the bottom right, or choose More, then Paste Cards to add a whole list at once.`}</div>`}`;
+    ${suspBar}${cards.length ? `<ul class="fc-list fc-styled cs-${esc(cardStyleOf(d))}" style="--c:${esc(colorOf(d.courseId))}">${rows}</ul>` : `<div class="empty" style="margin-top:12px"><strong>${d.cards.length ? "No Cards Match" : "No Cards Yet"}</strong>${d.cards.length ? "" : `${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} Add Card at the bottom right, or choose More, then Paste Cards to add a whole list at once.`}</div>`}`;
 }
 function deckSheet(d){
   const isNew = !d;
@@ -26301,10 +26305,10 @@ function cardSheet(d, cardId){
     <div class="sheet-body">${REQ_NOTE}
       <label class="f"><span class="lh">Front ${REQ}</span><textarea name="front" required data-noenter>${esc(c.front)}</textarea></label>
       <label class="f"><span class="lh">Back ${REQ}</span><textarea name="back" required data-noenter>${esc(c.back)}</textarea></label>
-      <div class="cd-prog"><p class="mini" style="margin:0">Level ${c.box} of 5${c.seen ? `, next review ${cardDueOn(c) && cardDueOn(c) > todayISO() ? esc(fmtDate(cardDueOn(c))) : "today"}` : ", not studied yet"}. Right ${c.right}, wrong ${c.wrong}.</p>${c.seen || c.box ? `<button type="button" class="link-btn" id="cdReset">Reset Progress</button>` : ""}</div>
+      ${c.suspended ? `<p class="mini fc-susp-note">Suspended: this card is out of reviews, Learn and quizzes. Its progress is kept.</p>` : ""}<div class="cd-prog"><p class="mini" style="margin:0">Level ${c.box} of 5${c.seen ? `, next review ${cardDueOn(c) && cardDueOn(c) > todayISO() ? esc(fmtDate(cardDueOn(c))) : "today"}` : ", not studied yet"}. Right ${c.right}, wrong ${c.wrong}.</p>${c.seen || c.box ? `<button type="button" class="link-btn" id="cdReset">Reset Progress</button>` : ""}</div>
       ${window.SBXR ? SBXR.countsHtml(d, c.id) : ""}
     </div>
-    <div class="sheet-foot"><button type="button" class="btn danger" id="cdDel">Delete</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Card</button></div>
+    <div class="sheet-foot"><button type="button" class="btn danger" id="cdDel">Delete</button><button type="button" class="btn" id="cdSusp">${c.suspended ? "Unsuspend" : "Suspend"}</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Card</button></div>
   </form>`, fd => {
     const front = String(fd.get("front") || "").trim(), back = String(fd.get("back") || "").trim();
     if (!front || !back) { toast("A card needs both a front and a back"); return false; }
@@ -26314,7 +26318,18 @@ function cardSheet(d, cardId){
     if (links.length) applyChanges(links, null);
   });
   $("#cdDel").addEventListener("click", () => { dlg.close(); const nd = clone(state.decks[d.id]); nd.cards = nd.cards.filter(y => y.id !== cardId); saveDeck(nd, "Card deleted"); });
+  // Suspend: out of every review until unsuspended, keeping its progress (a card you've outgrown, or one that keeps tripping you up)
+  $("#cdSusp").addEventListener("click", () => { dlg.close(); setSuspended(d.id, [cardId], !c.suspended); });
   const rs = $("#cdReset"); if (rs) rs.addEventListener("click", () => { dlg.close(); const nd = clone(state.decks[d.id]); const x = nd.cards.find(y => y.id === cardId); Object.assign(x, {box: 0, due: "", seen: 0, right: 0, wrong: 0}); saveDeck(nd, "Card progress reset"); });
+}
+function setSuspended(deckId, ids, on){
+  const nd = clone(state.decks[deckId]); if (!nd) return 0;
+  const want = new Set(ids); let n = 0;
+  nd.cards.forEach(x => { if (want.has(x.id) && !!x.suspended !== !!on) { if (on) x.suspended = true; else delete x.suspended; n++; } });
+  if (!n) return 0;
+  if (!on && ui.fcSusp === deckId && !nd.cards.some(x => x.suspended)) ui.fcSusp = null;
+  nd.updated = Date.now(); saveDeck(nd, on ? (n === 1 ? "Card suspended" : `Suspended ${n} cards`) : (n === 1 ? "Card unsuspended" : `Unsuspended ${n} cards`));
+  return n;
 }
 // Paste a list of cards
 const SEPS = {auto: null, tab: "\t", dash: " - ", colon: ":", equals: "=", semicolon: ";", comma: ","};
@@ -26453,7 +26468,7 @@ function startStudy(deckIds, onlyIds){
   // (the session's sounds ready now, so its end screen and chest aren't held up starting them: 01-sfx.js)
   try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["reward", "coin", "coinLand", "chest"]); } catch (e) {}
   let q = [];
-  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (!c.draft && (!onlyIds || onlyIds.includes(c.id))) q.push({deckId: id, cardId: c.id, c}); }); });
+  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (!c.draft && !c.suspended && (!onlyIds || onlyIds.includes(c.id))) q.push({deckId: id, cardId: c.id, c}); }); });
   if (!q.length) { toast("Add some cards first"); return; }
   let note = "";
   if (!onlyIds) {
@@ -26735,7 +26750,7 @@ function gradeWritten(given, expected){
 }
 function buildQuiz(deckIds, n, types, dir){
   const pool = [];
-  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.front.trim() && c.back.trim() && !c.img && !c.draft) pool.push({deckId: id, c}); }); });
+  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.front.trim() && c.back.trim() && !c.img && !c.draft && !c.suspended) pool.push({deckId: id, c}); }); });
   const picks = shuffle(pool.slice()).sort((a, b) => a.c.box - b.c.box).slice(0, n === "all" ? pool.length : Number(n));
   shuffle(picks);
   const related = deckId => {
@@ -26813,7 +26828,7 @@ function quizSheet(deckIds){
 const QZ_TYPES = {mc: "multiple choice (one best answer, or select all that apply)", tf: "true or false", written: "short written answer"};
 async function quizFromCardsAi(decks, n, types, dir, title){
   const st = $("#mqStatus"), go = $("#mqGo"); if (go && go.disabled) return;
-  const cards = []; decks.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.front.trim() && c.back.trim() && !c.draft) cards.push({d, c}); }); });
+  const cards = []; decks.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.front.trim() && c.back.trim() && !c.draft && !c.suspended) cards.push({d, c}); }); });
   const count = n === "all" ? Math.min(40, cards.length) : Number(n) || 10, first = state.decks[decks[0]], course = courseOf(first.courseId);
   // the cards' content only: with the deck's name and "Front:/Back:" around it, the AI quizzed on the deck and the cards themselves
   const text = decks.map(id => { const d = state.decks[id]; return d ? d.cards.filter(c => c.front.trim() && c.back.trim()).map(c => `${c.front.trim()}: ${c.back.trim()}`).join("\n") : ""; }).join("\n");
@@ -26976,11 +26991,12 @@ function fcAction(act, el){
     // deleting from the archive: gone for good, with Undo in the message
     case "fc-arch-del": { const d = state.decks[id]; if (d) { applyChanges([{kind: "deck", id, after: null}], `Deleted ${d.name}`); if (dlg.open) archivedDecksSheet(); } return true; }
     case "fc-card": if (ui.deckId && state.decks[ui.deckId]) cardSheet(state.decks[ui.deckId], id); return true;
+    case "fc-susp-view": ui.fcSusp = ui.fcSusp === id ? null : id; render(); return true;
     case "fc-study": startStudy([id]); return true;
     case "fc-review-menu": reviewSheet(); return true;
     case "fc-review-all": if (el.closest("dialog")) dlg.close(); startStudy((el.dataset.ready ? readyDecks : reviewDecks)(el.dataset.course)); return true;
     // Test yourself for one course: its due and new cards, or every card when none are due
-    case "fc-study-course": { if (el.closest("dialog")) dlg.close(); const ids = deckListArr().filter(x => x.courseId === el.dataset.course && x.cards.some(c => !c.draft)).map(x => x.id); if (ids.length) startStudy(ids); else toast("This course has no flashcards yet"); return true; }
+    case "fc-study-course": { if (el.closest("dialog")) dlg.close(); const ids = deckListArr().filter(x => x.courseId === el.dataset.course && x.cards.some(c => !c.draft && !c.suspended)).map(x => x.id); if (ids.length) startStudy(ids); else toast("This course has no flashcards yet"); return true; }
     case "fc-review-start": startStudy(readyDecks(el.dataset.course)); return true;
     case "fc-quiz": quizSheet([id]); return true;
     case "fc-flip": fcFlip(); return true;
@@ -27437,7 +27453,7 @@ function fcChipsHtml(c, f){
 }
 
 /* ---------- 4. The end of a study session ---------- */
-const masteredIn = ids => ids.reduce((s, id) => { const d = state.decks[id]; return s + (d ? d.cards.filter(c => !c.draft && c.box >= 4).length : 0); }, 0);
+const masteredIn = ids => ids.reduce((s, id) => { const d = state.decks[id]; return s + (d ? d.cards.filter(c => !c.draft && !c.suspended && c.box >= 4).length : 0); }, 0);
 function studyDoneHtml(f, cards, total, again){
   const missed = Object.keys(f.missed || {}).length, known = Math.max(0, cards - missed), pct = cards ? known / cards : 0;
   const R = 84, C = 2 * Math.PI * R, gain = Math.max(0, masteredIn(f.deckIds || []) - (f.m0 || 0));
@@ -92045,8 +92061,8 @@ const IA = (() => {
     raw.sort((a, b) => a.nid - b.nid || a.ord - b.ord);
     for (const c of raw) {
       const n = notes.get(c.nid); if (!n) { skipped++; continue; }
-      // a card suspended in Anki (usually a leech) stays out of daily reviews: left out, and counted in the preview
-      if (Number(c.queue) === -1) { suspended++; continue; }
+      // a card suspended in Anki (usually a leech) comes in suspended: kept, with its history, but out of reviews until unsuspended
+      const sus = Number(c.queue) === -1;
       const did = c.odid ? c.odid : c.did, dueRaw = c.odid && c.odue ? c.odue : c.due;
       const io = ioKind(n);
       if (io) {
@@ -92068,7 +92084,7 @@ const IA = (() => {
         if (!pic || !pic.media) { skipped++; continue; }
         pic.x = clip(pic.x.filter(Boolean).join("\n\n"), 2000);
         const card = {front: clip(front || "Name the hidden label", TEXT_CAP), back: "", box: 0, due: "", seen: 0, right: 0, wrong: 0, pic};
-        sched(c, card, dueRaw); put(did, card); pictures++;
+        sched(c, card, dueRaw); if (sus) { card.suspended = true; suspended++; } put(did, card); pictures++;
         continue;
       }
       const pc = {pics: 0, sounds: 0}, f = n.flds.map(x => htmlText(x, pc));
@@ -92083,7 +92099,7 @@ const IA = (() => {
       if (!fb || !fb.front.trim() || !fb.back.trim()) { skipped++; if (!n.used) { count.pics += pc.pics; count.sounds += pc.sounds; n.used = true; } continue; }
       if (!n.used) { count.pics += pc.pics; count.sounds += pc.sounds; n.used = true; }
       const card = {front: clip(fb.front, TEXT_CAP), back: clip(fb.back, TEXT_CAP), box: 0, due: "", seen: 0, right: 0, wrong: 0};
-      sched(c, card, dueRaw); put(did, card);
+      sched(c, card, dueRaw); if (sus) { card.suspended = true; suspended++; } put(did, card);
     }
     const paths = [...groups.keys()].map(did => ({did, path: deckName[did] || "Anki Deck"})).sort((a, b) => a.path.localeCompare(b.path));
     const short = p => p.split("::").pop().trim() || p;
@@ -92511,7 +92527,7 @@ const IA = (() => {
       if (a.sounds) warn.push(trn("ia.w.sounds", a.sounds, "{n} sound wasn't brought in.|{n} sounds weren't brought in."));
       if (a.picsLost) warn.push(trn("ia.w.picLost", a.picsLost, "{n} image occlusion card's picture wasn't in the file, so it was left out.|{n} image occlusion cards' pictures weren't in the file, so they were left out."));
       if (a.pictures) warn.push(window.SBPRO && SBPRO.locked && SBPRO.locked() ? tr("ia.w.picsFree", "Image occlusion notes come in as Picture Cards, with their masks and history. You can study them and edit their boxes now; Diagram Practice is part of Studyboard Pro.") : tr("ia.w.picsIn", "Image occlusion notes come in as Picture Cards, with their masks and history."));
-      if (a.suspended) warn.push(trn("ia.w.susp", a.suspended, "{n} card you suspended in Anki was left out.|{n} cards you suspended in Anki were left out."));
+      if (a.suspended) warn.push(trn("ia.w.susp", a.suspended, "{n} card you suspended in Anki comes in suspended: kept, but out of reviews until you unsuspend it.|{n} cards you suspended in Anki come in suspended: kept, but out of reviews until you unsuspend them."));
       if (a.skipped) warn.push(trn("ia.w.skip", a.skipped, "{n} card had nothing but pictures or sound on one side and was left out.|{n} cards had nothing but pictures or sound on one side and were left out."));
     } else {
       const p = r.plan;
@@ -96451,7 +96467,7 @@ const WEAK_N = 12;
 // the cards a session is about: its topic's linked cards (a link can name some of a deck's cards), else the session's decks
 function sessCards(s){
   const ex = state.tasks[s.prepFor], P = ex ? prepOf(ex) : null, t = P && s.topicId ? P.topics.find(x => x.id === s.topicId) : null, out = [];
-  const add = (d, ids) => { if (!d || !d.cards) return; d.cards.forEach(c => { if (!c.draft && (!ids || ids.includes(c.id))) out.push({deckId: d.id, c}); }); };
+  const add = (d, ids) => { if (!d || !d.cards) return; d.cards.forEach(c => { if (!c.draft && !c.suspended && (!ids || ids.includes(c.id))) out.push({deckId: d.id, c}); }); };
   if (t) liveLinks(t.links).filter(l => l.k === "deck").forEach(l => add(state.decks[l.id], l.cardIds && l.cardIds.length ? l.cardIds : null));
   else if (s.kind === "light" || s.kind === "recap") (P ? P.topics : []).forEach(x => liveLinks(x.links).filter(l => l.k === "deck").forEach(l => add(state.decks[l.id], l.cardIds && l.cardIds.length ? l.cardIds : null)));
   if (!out.length) (s.studyDecks || []).forEach(id => add(state.decks[id], null));
@@ -96951,7 +96967,7 @@ function topicWords(ex, t){
   if (TF_CACHE.m[t.id]) return TF_CACHE.m[t.id];
   let text = "";
   (t.links || []).forEach(l => {
-    if (l.k === "deck" && state.decks[l.id]) { const ids = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; state.decks[l.id].cards.filter(c => !c.draft && (!ids || ids.has(c.id))).slice(0, 200).forEach(c => { text += ` ${c.front || ""} ${c.back || ""}`; }); }
+    if (l.k === "deck" && state.decks[l.id]) { const ids = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; state.decks[l.id].cards.filter(c => !c.draft && !c.suspended && (!ids || ids.has(c.id))).slice(0, 200).forEach(c => { text += ` ${c.front || ""} ${c.back || ""}`; }); }
     else if (l.k === "note" && state.notes[l.id] && !state.notes[l.id].archived) text += " " + String(state.notes[l.id].text || "").slice(0, 4000);
   });
   return (TF_CACHE.m[t.id] = new Set(EXAMPREP.core(EXAMPREP.tokens(text.slice(0, 30000)))));
@@ -96988,7 +97004,7 @@ async function sortVecs(texts){
 // the exam's material that can be sorted: its course's cards (up to 120 a deck, 400 in all), notes and files, without what isn't on it
 function sortItems(ex){
   const cid = ex.courseId || "", off = new Set(ex.scope && Array.isArray(ex.scope.off) ? ex.scope.off : []), out = [];
-  decksArr().filter(d => (d.courseId || "") === cid && !d.archived && !off.has("deck:" + d.id)).forEach(d => (d.cards || []).filter(c => !c.draft && String(c.front || "").trim()).slice(0, 120).forEach(c => {
+  decksArr().filter(d => (d.courseId || "") === cid && !d.archived && !off.has("deck:" + d.id)).forEach(d => (d.cards || []).filter(c => !c.draft && !c.suspended && String(c.front || "").trim()).slice(0, 120).forEach(c => {
     if (out.length < 400) out.push({k: "card", deck: d.id, id: c.id, text: `${String(c.front || "").slice(0, 200)} - ${String(c.back || "").slice(0, 300)}`});
   }));
   notesArr().filter(n => (n.courseId || "") === cid && !n.archived && String(n.text || "").trim().length > 40 && !off.has("note:" + n.id)).slice(0, 60).forEach(n => {
@@ -97036,7 +97052,7 @@ async function sortMaterial(exId, o){
       [...byDeck.entries()].sort((a, b) => b[1].length - a[1].length).forEach(([did, ids]) => {
         const d = state.decks[did]; if (!d || off.has("deck:" + did)) return;
         const n = items.filter(x => x.k === "card" && x.deck === did).length;
-        if (ids.length / Math.max(1, n) >= 0.7) found.push({k: "deck", id: did, title: d.name, deckId: "", cardIds: null, total: (d.cards || []).filter(c => !c.draft).length});
+        if (ids.length / Math.max(1, n) >= 0.7) found.push({k: "deck", id: did, title: d.name, deckId: "", cardIds: null, total: (d.cards || []).filter(c => !c.draft && !c.suspended).length});
         else if (ids.length >= 2 || n <= 3) found.push({k: "deck", id: did, title: d.name, deckId: "", cardIds: ids.slice(0, 300), total: ids.length});
       });
       mine.filter(x => x.it.k !== "card" && !off.has(x.it.k + ":" + x.it.id)).forEach(x => found.push({k: x.it.k, id: x.it.id, title: x.it.title, deckId: "", cardIds: null, total: 0}));
@@ -98014,7 +98030,7 @@ function viewHtml(t){
 }
 // A picked deck's cards, to narrow it to some of them (after its row, shown with CSS beside it)
 function xrCardsPick(t, d){
-  const rc = t.readyCards && Array.isArray(t.readyCards[d.id]) ? new Set(t.readyCards[d.id]) : null, live = d.cards.filter(x => !x.draft);
+  const rc = t.readyCards && Array.isArray(t.readyCards[d.id]) ? new Set(t.readyCards[d.id]) : null, live = d.cards.filter(x => !x.draft && !x.suspended);
   const on = rc ? live.filter(x => rc.has(x.id)).length : live.length;
   return `<details class="xr-cards" data-xrc="${esc(d.id)}"><summary>Choose Cards <span class="mini">${on === live.length ? "all cards" : `${on} of ${live.length} cards`}</span></summary><div class="xr-cards-in">${live.map(x =>
     `<label class="mi-check"><input type="checkbox" name="c:${esc(d.id)}" value="${esc(x.id)}"${!rc || rc.has(x.id) ? " checked" : ""}> <span>${esc(String(x.front || "").slice(0, 90))}</span></label>`).join("")}</div></details>`;
@@ -98028,7 +98044,7 @@ function manualOf(t){
   const ev = examEvidence(Object.assign({}, t, {readyDecks: [], readyCards: null})), by = {};
   const owner = {}; Object.values(state.decks || {}).forEach(d => (d.cards || []).forEach(c => { owner[c.id] = d.id; }));
   (ev.cards || []).forEach(c => { const did = owner[c.id]; if (did) (by[did] = by[did] || []).push(c.id); });
-  const cards = {}; Object.keys(by).forEach(did => { const d = state.decks[did], live = d ? d.cards.filter(x => !x.draft).length : 0; if (by[did].length < live) cards[did] = by[did]; });
+  const cards = {}; Object.keys(by).forEach(did => { const d = state.decks[did], live = d ? d.cards.filter(x => !x.draft && !x.suspended).length : 0; if (by[did].length < live) cards[did] = by[did]; });
   return {decks: Object.keys(by), cards};
 }
 const autoHas = (t, deckId, cardId) => { if ((t.readyDecks || []).length) return false; const ev = examEvidence(t); return cardId ? (ev.cards || []).some(c => c.id === cardId) : (ev.decks || []).some(d => d.id === deckId) || (ev.cards || []).some(c => (state.decks[deckId] || {cards: []}).cards.includes(c)); };
@@ -98045,7 +98061,7 @@ function countsFor(t, deckId, cardId){
 // the change to an exam that makes a card (or, with no cardId, a whole deck) count toward it or not
 function linkChange(examId, deckId, cardId, on){
   const t = state.tasks[examId], d = state.decks[deckId]; if (!t || !d) return null;
-  const m = manualOf(t), has = m.decks.includes(deckId), live = d.cards.filter(x => !x.draft).map(x => x.id);
+  const m = manualOf(t), has = m.decks.includes(deckId), live = d.cards.filter(x => !x.draft && !x.suspended).map(x => x.id);
   if (!cardId) { if (on) { if (!has) m.decks.push(deckId); delete m.cards[deckId]; } else { m.decks = m.decks.filter(x => x !== deckId); delete m.cards[deckId]; } }
   else if (on) { if (!has) { m.decks.push(deckId); m.cards[deckId] = [cardId]; } else if (m.cards[deckId] && !m.cards[deckId].includes(cardId)) { m.cards[deckId] = m.cards[deckId].concat(cardId); if (m.cards[deckId].length >= live.length) delete m.cards[deckId]; } }
   else if (has) { const cur = m.cards[deckId] || live; m.cards[deckId] = cur.filter(x => x !== cardId); if (!m.cards[deckId].length) { delete m.cards[deckId]; m.decks = m.decks.filter(x => x !== deckId); } }
@@ -98058,7 +98074,7 @@ function countsHtml(d, cardId){
   const xs = upcomingExams(d.courseId); if (!xs.length) return "";
   const row = t => { const s = countsFor(t, d.id, cardId), c = courseOf(t.courseId), on = !!s && s !== "some", own = t.courseId === d.courseId;
     // a deck with only some of its cards picked: unticked, with how many (ticking it makes the whole deck count)
-    const some = s === "some" ? (n => ` · ${n} of ${d.cards.filter(x => !x.draft).length} cards count`)((t.readyCards[d.id] || []).length) : "";
+    const some = s === "some" ? (n => ` · ${n} of ${d.cards.filter(x => !x.draft && !x.suspended).length} cards count`)((t.readyCards[d.id] || []).length) : "";
     // the date and the rest go on their own quiet line under the exam's name; this deck's own course goes unsaid
     return {on, html: `<label class="mi-check"><input type="checkbox" name="xrFor" value="${esc(t.id)}" data-was="${on ? 1 : 0}"${on ? " checked" : ""}><span>${esc(t.title)}<span class="sub">${esc(fmtDate(t.due))}${c && !own ? " · " + esc(courseLabel(c)) : ""}${s === "auto" ? " · picked automatically" : ""}${some}</span></span></label>`}; };
   // this deck's course first; every other course's exams fold away (open if one of them is already ticked)
@@ -98088,14 +98104,14 @@ function decksSheet(id){
       <p style="margin:0">For <b>${esc(t.title)}</b>, readiness is measured from the flashcards and practice quizzes that cover it.</p>
       <label class="mi-check"><input type="radio" name="xrm" value="auto"${mine ? "" : " checked"}> <span><b>Automatic.</b> Right now Studyboard ${esc(how)}.</span></label>
       <label class="mi-check"><input type="radio" name="xrm" value="pick"${mine ? " checked" : ""}> <span><b>Only the decks I pick:</b></span></label>
-      <div class="xr-decks" id="xrDecks">${decks.length ? decks.map(d => { const c = courseOf(d.courseId); return `<label class="mi-check"><input type="checkbox" name="d" value="${esc(d.id)}"${picked.has(d.id) ? " checked" : ""}> <span>${esc(d.name)} <span class="mini">${isQuizHolder(d) ? (n => `${n} quiz${n === 1 ? "" : "zes"}`)((d.aiQuizzes || []).length) : `${d.cards.length} card${d.cards.length === 1 ? "" : "s"}`}${c ? " · " + esc(courseLabel(c)) : ""}</span></span></label>${!isQuizHolder(d) && d.cards.some(x => !x.draft) ? xrCardsPick(t, d) : ""}`; }).join("") : `<p class="mini">You don't have any flashcards or quizzes yet.</p>`}</div>
+      <div class="xr-decks" id="xrDecks">${decks.length ? decks.map(d => { const c = courseOf(d.courseId); return `<label class="mi-check"><input type="checkbox" name="d" value="${esc(d.id)}"${picked.has(d.id) ? " checked" : ""}> <span>${esc(d.name)} <span class="mini">${isQuizHolder(d) ? (n => `${n} quiz${n === 1 ? "" : "zes"}`)((d.aiQuizzes || []).length) : `${d.cards.length} card${d.cards.length === 1 ? "" : "s"}`}${c ? " · " + esc(courseLabel(c)) : ""}</span></span></label>${!isQuizHolder(d) && d.cards.some(x => !x.draft && !x.suspended) ? xrCardsPick(t, d) : ""}`; }).join("") : `<p class="mini">You don't have any flashcards or quizzes yet.</p>`}</div>
     </div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, fd => {
     const cur = state.tasks[id]; if (!cur) return;
     const ids = fd.get("xrm") === "pick" ? fd.getAll("d").map(String) : [];
     if (fd.get("xrm") === "pick" && !ids.length) { toast("Pick at least one deck, or choose Automatic"); return false; }
     // the cards picked in each deck (all of them: the deck counts in full)
-    const rc = {}; ids.forEach(did => { const d = state.decks[did]; if (!d || isQuizHolder(d)) return; const live = d.cards.filter(x => !x.draft).map(x => x.id), on = fd.getAll("c:" + did).map(String).filter(x => live.includes(x));
+    const rc = {}; ids.forEach(did => { const d = state.decks[did]; if (!d || isQuizHolder(d)) return; const live = d.cards.filter(x => !x.draft && !x.suspended).map(x => x.id), on = fd.getAll("c:" + did).map(String).filter(x => live.includes(x));
       if (dlg.querySelector(`[data-xrc="${CSS.escape(did)}"]`) && on.length < live.length) rc[did] = on; });
     const n = clone(cur); if (ids.length) n.readyDecks = ids; else delete n.readyDecks;
     if (ids.length && Object.keys(rc).length) n.readyCards = rc; else delete n.readyCards;
@@ -100019,7 +100035,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     const N = 6, PENALTY = 1000, KEEP = 5, MIN = 2;
     const norm = s => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
     // Cards that can be tiles
-    const usable = cards => (Array.isArray(cards) ? cards : []).filter(c => c && !c.draft && !c.img && norm(c.front) && norm(c.back));
+    const usable = cards => (Array.isArray(cards) ? cards : []).filter(c => c && !c.draft && !c.suspended && !c.img && norm(c.front) && norm(c.back));
     const mix = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     // Up to six cards, none repeating another's text on either side
     function pick(cards, n, rnd){
@@ -100219,7 +100235,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     // How a card can be asked: "pic" (a picture card, picked), "pick" (math answer, picked), "type" (picked, then typed)
     const kindOf = c => c && c.img ? "pic" : mathy(c && c.back) ? "pick" : "type";
     // Cards Learn can ask: not drafts, with a prompt and an answer. A picture card needs a typed label (not "nl": the picture is the answer)
-    const usable = cards => (Array.isArray(cards) ? cards : []).filter(c => c && c.id && !c.draft && norm(c.back) && (c.img ? !c.img.nl : norm(c.front)));
+    const usable = cards => (Array.isArray(cards) ? cards : []).filter(c => c && c.id && !c.draft && !c.suspended && norm(c.back) && (c.img ? !c.img.nl : norm(c.front)));
     const mix = (a, rnd) => { rnd = rnd || Math.random; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
     /* Comparing answers */
@@ -100416,7 +100432,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
   const usableN = d => LEARN.usable(cardsOf(d)).length;
   // what's left out, said once on the first screen
   function leftOut(d){
-    const all = (d.cards || []).filter(c => !c.draft), pics = all.filter(c => c.img && (c.img.nl || !canPic())).length;
+    const all = (d.cards || []).filter(c => !c.draft && !c.suspended), pics = all.filter(c => c.img && (c.img.nl || !canPic())).length;
     const empty = all.filter(c => !c.img && !(LEARN.norm(c.front) && LEARN.norm(c.back))).length;
     const out = [];
     if (pics) out.push(`${pl(pics, "picture card")} with no typed label`);
@@ -105273,7 +105289,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 
   /* Deck stats */
   function statsBody(d){
-    const today = todayISO(), cards = d.cards.filter(c => !c.draft), seen = cards.filter(c => c.seen > 0);
+    const today = todayISO(), cards = d.cards.filter(c => !c.draft && !c.suspended), seen = cards.filter(c => c.seen > 0);
     const sumSeen = seen.reduce((s, c) => s + (c.seen || 0), 0), sumRight = seen.reduce((s, c) => s + (c.right || 0), 0);
     const due = cards.filter(cardDue).length, fresh = cards.filter(cardNew).length, drafts = d.cards.filter(c => c.draft && c.img).length;
     const ahead = Array.from({length: 7}, (_, i) => { const day = addDays(today, i); return {day, n: cards.filter(c => c.seen > 0 && (i === 0 ? (!c.due || c.due <= day) : c.due === day)).length}; });
@@ -105309,14 +105325,14 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
      deck's Weak Spots. Free: the exam line is a blurred peek of the same figures. */
   function rememberOn(d, day, force){
     if (!force && !smart(d)) return null;
-    const today = todayISO(), seen = d.cards.filter(c => !c.draft && c.seen > 0);
+    const today = todayISO(), seen = d.cards.filter(c => !c.draft && !c.suspended && c.seen > 0);
     if (!seen.length || !day || day <= today) return null;
     let sum = 0;
     seen.forEach(c => {
       const fs = c.fs && Number(c.fs.s) > 0 ? c.fs : FSRS.seed(c), last = c.last && isDate(c.last) ? c.last : today;
       sum += keepUp(fs, last < today ? last : today, day, target(d), 0);
     });
-    return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft).length};
+    return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft && !c.suspended).length};
   }
   /* The recall a card is expected to have on an exam day if you keep up: each review on its due day (the first one today when it's
      overdue), remembered or not as likely as the model says at that point (a miss is relearned the same day), and the exam's pull-in
@@ -105339,7 +105355,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   }
   const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   function deckPanel(d){
-    const live = d.cards.filter(c => !c.draft); if (!live.length) return "";
+    const live = d.cards.filter(c => !c.draft && !c.suspended); if (!live.length) return "";
     const st = deckStats(d), today = todayISO(), ex = typeof fcTopicExam === "function" ? fcTopicExam(d.id) : null, lk = P.locked();
     let line = "";
     if (ex) {
@@ -107032,7 +107048,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   // Picture cards can't be read aloud: left out (withImg: kept, to count how many were skipped)
   function pickCards(cards, set, today, withImg){
     if (set === "tricky") set = "weak";
-    const ok = (cards || []).filter(c => c && !c.draft && (withImg && c.img || !c.img && String(c.front || "").trim() && String(c.back || "").trim()));
+    const ok = (cards || []).filter(c => c && !c.draft && !c.suspended && (withImg && c.img || !c.img && String(c.front || "").trim() && String(c.back || "").trim()));
     const dueOf = c => typeof cardDue === "function" ? cardDue(c) : c.seen > 0 && (!c.due || c.due <= today);
     const due = c => !c.seen || dueOf(c);
     // the same rule as the Review tab's Weak Spots (01-ai-study.js weakSpots)
@@ -132175,7 +132191,7 @@ const noteName = n => { try { return SBPREP.EXAMPREP.headingsOf(n.text)[0] || St
 function liveLinks(t){
   const out = [];
   (t.links || []).forEach(l => {
-    if (l.k === "deck" && state.decks[l.id]) { const d = state.decks[l.id], ids = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; out.push({k: "deck", id: d.id, title: d.name, cards: d.cards.filter(c => !c.draft && (!ids || ids.has(c.id)))}); }
+    if (l.k === "deck" && state.decks[l.id]) { const d = state.decks[l.id], ids = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; out.push({k: "deck", id: d.id, title: d.name, cards: d.cards.filter(c => !c.draft && !c.suspended && (!ids || ids.has(c.id)))}); }
     else if (l.k === "note" && state.notes[l.id] && !state.notes[l.id].archived) out.push({k: "note", id: l.id, title: noteName(state.notes[l.id])});
     else if (l.k === "file" && state.files[l.id]) out.push({k: "file", id: l.id, title: state.files[l.id].name});
   });
@@ -132190,7 +132206,7 @@ function studiedDecks(ex){
   const to = ex.due < todayISO() ? ex.due : todayISO(), from = addDays(ex.due, -STUDY_DAYS), cid = ex.courseId || "";
   const off = new Set(ex.scope && Array.isArray(ex.scope.off) ? ex.scope.off : []);
   return Object.values(state.decks || {}).filter(d => (d.courseId || "") === cid && !d.archived && !off.has("deck:" + d.id)).map(d => {
-    const cards = (d.cards || []).filter(c => !c.draft && c.last && c.last >= from && c.last <= to);
+    const cards = (d.cards || []).filter(c => !c.draft && !c.suspended && c.last && c.last >= from && c.last <= to);
     // Studyboard quizzes taken in those two weeks: their questions, the most-missed first
     const quizzes = (d.aiQuizzes || []).filter(q => (q.results || []).some(r => { const day = dayOf(r && r.at); return day && day >= from && day <= to; }) && (q.questions || []).length)
       .map(q => ({q, questions: q.questions.filter(x => x && x.stem).slice().sort((a, b) => (b.miss || 0) - (a.miss || 0))}));
@@ -132237,7 +132253,7 @@ function examLinks(t, ex){
   let on = []; try { on = evidence(ex).on; } catch (e) { on = []; }
   on.forEach(i => {
     if (have.has(i.k + ":" + i.id) || off.has(i.k + ":" + i.id) || taken.has(i.k + ":" + i.id)) return;
-    if (i.k === "deck") { const d = state.decks[i.id]; if (!d) return; const all = (d.cards || []).filter(c => !c.draft), cs = free(d.id, about({front: d.name}) ? all : all.filter(about)); if (cs.length) { extra.push({k: "deck", id: d.id, title: d.name, cards: cs.slice(0, 60), onExam: true}); have.add("deck:" + d.id); } }
+    if (i.k === "deck") { const d = state.decks[i.id]; if (!d) return; const all = (d.cards || []).filter(c => !c.draft && !c.suspended), cs = free(d.id, about({front: d.name}) ? all : all.filter(about)); if (cs.length) { extra.push({k: "deck", id: d.id, title: d.name, cards: cs.slice(0, 60), onExam: true}); have.add("deck:" + d.id); } }
     else if ((i.k === "note" || i.k === "file") && about({front: i.title})) { extra.push({k: i.k, id: i.id, title: i.title, onExam: true}); have.add(i.k + ":" + i.id); }
   });
   return own.concat(extra);
@@ -132415,7 +132431,7 @@ function scopeItems(ex){
   const recent = new Set(studiedDecks(Object.assign({}, ex, {scope: null})).map(x => x.d.id));
   const why = d => d && W.prev && d < W.prev.due ? `from before ${W.prev.title}` : d ? `from before ${fmtDay(W.from)}` : "";
   Object.values(state.decks || {}).filter(d => (d.courseId || "") === cid && !d.archived).forEach(d => {
-    const cards = (d.cards || []).filter(c => !c.draft); if (!cards.length) return;
+    const cards = (d.cards || []).filter(c => !c.draft && !c.suspended); if (!cards.length) return;
     const made = dayOf(d.created), lasts = cards.map(c => c.last).filter(Boolean), dated = !!made || lasts.length > 0, inside = inW(made) || lasts.some(inW);
     const lately = recent.has(d.id);
     out.push({k: "deck", id: d.id, title: d.name, meta: plural(cards.length, "card") + (lately ? " · studied in the last 2 weeks" : ""), on: lately || inside || !dated, why: lately || inside || !dated ? "" : why(lasts.sort().pop() || made), lately});
@@ -133927,7 +133943,7 @@ const lastOf = ex => { const m = ex && ex.mock; if (!m || !m.quizId) return null
 /* the material: what's linked to the exam's topics, under each topic's name; the whole course when nothing is linked */
 async function material(ex, cap){
   const CAP = cap || 70000, READ = 40000, unread = [], seen = new Set(), pieces = [];
-  const deckText = (d, ids) => d.cards.filter(c => !c.draft && (!ids || ids.has(c.id))).slice(0, 120).map(c => `${clip(c.img ? "(a labelled part of a picture)" : c.front, 300)} => ${clip(c.back, 500)}`).join("\n");
+  const deckText = (d, ids) => d.cards.filter(c => !c.draft && !c.suspended && (!ids || ids.has(c.id))).slice(0, 120).map(c => `${clip(c.img ? "(a labelled part of a picture)" : c.front, 300)} => ${clip(c.back, 500)}`).join("\n");
   const noteText = n => String(n.text || "").replace(/\[\[|\]\]/g, "");
   // each linked deck, note and file once (one linked to two topics goes under the first), read in full up to READ
   for (const t of topicsOf(ex)) {
@@ -146724,7 +146740,7 @@ const EXAMSHEET = (() => {
   const idxOf = c => { const im = c.img || {}, n = masksOf(im).length, g = Array.isArray(im.g) ? im.g.map(Number).filter(j => Number.isInteger(j) && j >= 0 && j < n) : []; return g.length ? [...new Set(g)] : [Math.max(0, Number(im.i) || 0)]; };
   function pictures(cards){
     const by = new Map();
-    (cards || []).forEach(c => { if (!c || !c.img || !c.img.k || c.draft) return; const k = setOf(c); if (!by.has(k)) by.set(k, []); by.get(k).push(c); });
+    (cards || []).forEach(c => { if (!c || !c.img || !c.img.k || c.draft || c.suspended) return; const k = setOf(c); if (!by.has(k)) by.set(k, []); by.get(k).push(c); });
     return [...by.entries()].map(([key, cs]) => {
       const im = cs[0].img, m = masksOf(im), lab = [];
       cs.forEach(c => idxOf(c).forEach(j => { if (lab[j] == null && flat(c.back)) lab[j] = flat(c.back).slice(0, 80); }));
@@ -146743,7 +146759,7 @@ const EXAMSHEET = (() => {
       const addF = (f, src) => { if (!f) return; const k = exprKey(f.expr); if (!k || fKeys.has(k)) return; fKeys.add(k); S.formulas.push({expr: f.expr, label: f.label, src}); };
       const addD = (d, src) => { if (!d) return; const k = termKey(d.term); if (!k || dKeys.has(k)) return; dKeys.add(k); S.defs.push({term: d.term, def: d.def, src}); };
       (sec.cards || []).forEach(c => {
-        if (!c || c.draft || c.img) return;
+        if (!c || c.draft || c.suspended || c.img) return;
         const src = {k: "card", id: c.id, deckId: c.deckId || ""};
         const fb = formulaIn(c.back), ff = fb ? null : formulaIn(c.front);
         if (fb) addF({expr: fb.expr, label: fb.label || (formulaIn(c.front) ? "" : tidyLabel(c.front))}, src);
@@ -146796,7 +146812,7 @@ const LASTLOOK = (() => {
     (inp.pool || []).filter(p => p && p.missed && p.q).slice().sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0))
       .forEach(p => put(groupOf(meta.has(p.topicId) ? p.topicId : "", ""), {kind: "missed", id: "p:" + p.id, q: p.q, a: p.a, src: p.src || ""}));
     // 2. Weak Spots: the cards they keep missing (a card linked to two topics goes under the first one listed for it)
-    (inp.cards || []).filter(c => c && !c.draft && !c.img && (Number(c.wrong) || 0) > 0 && meta.has(c.topicId))
+    (inp.cards || []).filter(c => c && !c.draft && !c.suspended && !c.img && (Number(c.wrong) || 0) > 0 && meta.has(c.topicId))
       .slice().sort((a, b) => (Number(b.wrong) || 0) - (Number(a.wrong) || 0) || (Number(a.right) || 0) - (Number(b.right) || 0))
       .forEach(c => { const ck = c.deckId + "|" + c.id; if (cardSeen.has(ck)) return; cardSeen.add(ck); put(c.topicId, {kind: "card", id: "c:" + ck, q: c.front, a: c.back, wrong: Number(c.wrong) || 0, deckId: c.deckId, cardId: c.id}); });
     // 3. formulas and definitions from the linked material
@@ -146860,7 +146876,7 @@ function sectionsFor(ex){
   topicsOf(ex).forEach(t => {
     const sec = {id: t.id || "", name: t.name, cards: [], notes: []};
     (t.links || []).forEach(l => {
-      if (l.k === "deck") { const d = state.decks[l.id]; if (!d) return; const only = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; d.cards.forEach(c => { if (!c.draft && (!only || only.has(c.id))) { sec.cards.push(Object.assign({}, c, {deckId: d.id})); used.add(d.id + "|" + c.id); } }); }
+      if (l.k === "deck") { const d = state.decks[l.id]; if (!d) return; const only = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; d.cards.forEach(c => { if (!c.draft && !c.suspended && (!only || only.has(c.id))) { sec.cards.push(Object.assign({}, c, {deckId: d.id})); used.add(d.id + "|" + c.id); } }); }
       else if (l.k === "note") { const n = state.notes[l.id]; if (n && !n.archived) sec.notes.push({id: n.id, title: noteName(n), text: n.text}); }
     });
     out.push(sec);
@@ -146868,7 +146884,7 @@ function sectionsFor(ex){
   try {
     if (window.SBLC && ex.courseId && ex.due) SBLC.gather(ex).groups.forEach(g => {
       const sec = {name: g.name || "From your classes", cards: [], notes: []};
-      Object.keys(g.decks).forEach(did => { const d = state.decks[did]; if (!d) return; const ids = new Set(g.decks[did]); d.cards.forEach(c => { if (ids.has(c.id) && !c.draft && !used.has(did + "|" + c.id)) sec.cards.push(Object.assign({}, c, {deckId: did})); }); });
+      Object.keys(g.decks).forEach(did => { const d = state.decks[did]; if (!d) return; const ids = new Set(g.decks[did]); d.cards.forEach(c => { if (ids.has(c.id) && !c.draft && !c.suspended && !used.has(did + "|" + c.id)) sec.cards.push(Object.assign({}, c, {deckId: did})); }); });
       if (g.noteId && state.notes[g.noteId] && !topicsOf(ex).some(t => (t.links || []).some(l => l.k === "note" && l.id === g.noteId))) { const n = state.notes[g.noteId]; sec.notes.push({id: n.id, title: noteName(n), text: n.text}); }
       if (sec.cards.length || sec.notes.length) out.push(sec);
     });
