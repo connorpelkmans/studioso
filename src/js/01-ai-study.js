@@ -389,10 +389,13 @@ function photoNoteSheet(file, o){
     const go = $("#pnGo");
     if (!S.srcs.length) { fail("Add a photo first."); return; }
     if (S.srcs.reduce((s, x) => s + aiSourceBytes(x), 0) > AI_LIMIT_BYTES) { fail("Those photos are too big to send at once. Try fewer."); return; }
-    // the free plan's free one is taken on the server before the photos are sent; a failed one is given back only by the AI Worker
-    let took = false;
-    if (o && o.gate && !aiStarterTakes("capture")) { if (S.busy) return; S.busy = true; const ok = await o.gate(); S.busy = false; if (!ok) return; S.gated = true; }
-    else if (!(o && o.gate) && pnLocked() && !aiStarterTakes(o ? "capture" : "photo")) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("photo", null, {why: PN_WHY}); S.busy = false; if (!ok) return; took = true; }
+    // the free plan's free photo notes (with the student's own AI or this device's: Studyboard's AI server counts its own): none left
+    // stops it before the photos are sent; one is taken once the note is written, so unreadable photos, an AI error or a cancel
+    // cost nothing
+    if (S.busy) return;
+    const takeHere = !(o && o.gate) && pnLocked() && !aiStarterTakes(o ? "capture" : "photo");
+    if (takeHere && !(PLAN.runsLeft("photo") > 0)) { PLAN.runsGone("photo", PN_WHY); return; }
+    if (o && o.gate && !aiStarterTakes("capture")) { S.busy = true; const ok = await o.gate(); S.busy = false; if (!ok) return; S.gated = true; }
     phoneStop(); go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading your photos…`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -402,10 +405,14 @@ function photoNoteSheet(file, o){
       const d = r.data, cSel = $("#pnCourse").value, guess = coursesArr().find(c => (c.code || c.name).toLowerCase() === String(d.course || "").toLowerCase());
       S.result = {title: String(d.title || "").trim(), notes: String(d.notes || "").trim(), courseId: cSel || (guess ? guess.id : ""), dates: (d.dates || []).filter(x => x && x.title && isDate(x.due)).map(x => ({title: String(x.title), type: TYPES.includes(x.type) ? x.type : "Assignment", due: x.due, time: /^\d\d:\d\d$/.test(x.time || "") ? x.time : "", on: true}))};
       if (!S.result.notes) { S.result = null; throw aiErr("empty", "Couldn't read anything in those photos. Try a clearer, closer photo."); }
+      if (takeHere) {
+        const ok = await PLAN.takeRun("photo", null, {why: PN_WHY});
+        if (!ok) { S.result = null; S.busy = false; if (S.dropped) return; plain(); status.textContent = ""; go.disabled = false; go.classList.remove("busy"); return; }
+      }
       S.busy = false; if (S.dropped) return;
       review(); sheetReady(KK, null, "Your note from the photos is ready to check");
     } catch(e) {
-      // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+      // (a free use taken here is taken only once the note is written; one Studyboard's AI server took it gives back itself)
       if (S.gated) { S.gated = false; if (o.refund) o.refund(); }
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");

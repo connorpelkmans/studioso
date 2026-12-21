@@ -11232,10 +11232,13 @@ function photoNoteSheet(file, o){
     const go = $("#pnGo");
     if (!S.srcs.length) { fail("Add a photo first."); return; }
     if (S.srcs.reduce((s, x) => s + aiSourceBytes(x), 0) > AI_LIMIT_BYTES) { fail("Those photos are too big to send at once. Try fewer."); return; }
-    // the free plan's free one is taken on the server before the photos are sent; a failed one is given back only by the AI Worker
-    let took = false;
-    if (o && o.gate && !aiStarterTakes("capture")) { if (S.busy) return; S.busy = true; const ok = await o.gate(); S.busy = false; if (!ok) return; S.gated = true; }
-    else if (!(o && o.gate) && pnLocked() && !aiStarterTakes(o ? "capture" : "photo")) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("photo", null, {why: PN_WHY}); S.busy = false; if (!ok) return; took = true; }
+    // the free plan's free photo notes (with the student's own AI or this device's: Studyboard's AI server counts its own): none left
+    // stops it before the photos are sent; one is taken once the note is written, so unreadable photos, an AI error or a cancel
+    // cost nothing
+    if (S.busy) return;
+    const takeHere = !(o && o.gate) && pnLocked() && !aiStarterTakes(o ? "capture" : "photo");
+    if (takeHere && !(PLAN.runsLeft("photo") > 0)) { PLAN.runsGone("photo", PN_WHY); return; }
+    if (o && o.gate && !aiStarterTakes("capture")) { S.busy = true; const ok = await o.gate(); S.busy = false; if (!ok) return; S.gated = true; }
     phoneStop(); go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading your photos…`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -11245,10 +11248,14 @@ function photoNoteSheet(file, o){
       const d = r.data, cSel = $("#pnCourse").value, guess = coursesArr().find(c => (c.code || c.name).toLowerCase() === String(d.course || "").toLowerCase());
       S.result = {title: String(d.title || "").trim(), notes: String(d.notes || "").trim(), courseId: cSel || (guess ? guess.id : ""), dates: (d.dates || []).filter(x => x && x.title && isDate(x.due)).map(x => ({title: String(x.title), type: TYPES.includes(x.type) ? x.type : "Assignment", due: x.due, time: /^\d\d:\d\d$/.test(x.time || "") ? x.time : "", on: true}))};
       if (!S.result.notes) { S.result = null; throw aiErr("empty", "Couldn't read anything in those photos. Try a clearer, closer photo."); }
+      if (takeHere) {
+        const ok = await PLAN.takeRun("photo", null, {why: PN_WHY});
+        if (!ok) { S.result = null; S.busy = false; if (S.dropped) return; plain(); status.textContent = ""; go.disabled = false; go.classList.remove("busy"); return; }
+      }
       S.busy = false; if (S.dropped) return;
       review(); sheetReady(KK, null, "Your note from the photos is ready to check");
     } catch(e) {
-      // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+      // (a free use taken here is taken only once the note is written; one Studyboard's AI server took it gives back itself)
       if (S.gated) { S.gated = false; if (o.refund) o.refund(); }
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
@@ -26286,7 +26293,7 @@ function addCardSheet(d){
       <label class="f"><span class="lh">Front ${REQ}<span class="hint">term or question</span></span><textarea id="fcFront" rows="3" required data-noenter autofocus placeholder="e.g. Logistic growth"></textarea></label>
       <label class="f"><span class="lh">Back ${REQ}<span class="hint">definition or answer</span></span><textarea id="fcBack" rows="3" required data-noenter placeholder="e.g. Growth that slows as a population nears carrying capacity"></textarea></label>
       <span class="mini kbd-only">Ctrl + Enter adds the card and keeps this open for the next one</span>
-      ${window.SBPRO && SBPRO.openImageCards ? `<p class="fc-pic-add mini">Or cover the labels on a diagram: <button type="button" class="btn small" data-act="pro-cf-open" data-id="${esc(d.id)}">From Slides or a Photo${SBPRO.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button></p>` : ""}
+      ${window.SBPRO && SBPRO.openImageCards ? `<p class="fc-pic-add mini">Or cover the labels on a diagram: <button type="button" class="btn small" data-act="pro-cf-open" data-id="${esc(d.id)}">From Slides or a Photo${SBPRO.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button>${SBPRO.locked() && SBPRO.imageSets && SBPRO.imageSets(d).length ? ` <button type="button" class="btn small" data-act="pro-cf-sets" data-id="${esc(d.id)}">Your Picture Cards</button>` : ""}</p>` : ""}
     </div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button><button type="submit" class="btn primary">Add Card</button></div>
   </form>`);
@@ -32096,6 +32103,9 @@ window.__sbPlanObj = () => PLAN;
   const srvNow = () => srvSkew == null ? now() : Date.now() + srvSkew;
   // today's date (this device's time zone) by the server's clock
   const srvToday = () => iso(new Date(srvNow()));
+  // the server's own day (UTC), which its free-use periods and claims go by (studyboard_run_period, studyboard_take_run): a term,
+  // month or two weeks starts at the same moment here as there, wherever the device is
+  const srvUtcToday = () => new Date(srvNow()).toISOString().slice(0, 10);
 
   const curUid = () => sbUser ? sbUser.id : P.stored;
   const ent = () => (P.row && P.row.ent && P.row.uid === curUid()) ? P.row.ent : null;
@@ -32218,6 +32228,9 @@ window.__sbPlanObj = () => PLAN;
     return {dataMB: dataB / MB, fileMB: fileB / MB, dataBytes: dataB, fileBytes: fileB};
   }
   const lim = () => cfg.limits[!paywall() || limitsPro() ? "pro" : "free"];
+  // the device limit applies as the server applies it (studyboard_limit): to the free plan and the free weeks of Pro, not to paid
+  // Pro, a grant or a code (lite: unlimited devices)
+  const devLimited = () => paywall() && !limitsPro() && !liteNow();
   function styleGrace(){
     if (P.sessionPro !== true || P.graceOff || !paywall()) return false;
     return !isPro();
@@ -32402,16 +32415,18 @@ window.__sbPlanObj = () => PLAN;
     const rule = RUN_RULES[kind] || {per: 14};
     if (rule.per === "item") return {key: "i", ends: "", how: rule.how || "for each one"};
     if (rule.per === "ever") return {key: "e", ends: "", how: rule.how || ""};
-    if (rule.per === "term") { const t = termOf(srvToday()); return {key: "t:" + t.from, ends: t.ends, how: rule.how || "a term"}; }
+    // every period by the server's day (UTC), so the app and the server agree on which one it is
+    const today = srvUtcToday();
+    if (rule.per === "term") { const t = termOf(today); return {key: "t:" + t.from, ends: t.ends, how: rule.how || "a term"}; }
     if (rule.per === "month") {
-      const d = new Date(), y = d.getFullYear(), m = d.getMonth(), p2 = n => String(n).padStart(2, "0");
+      const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1, p2 = n => String(n).padStart(2, "0");
       return {key: "m:" + y + "-" + p2(m + 1), ends: (m === 11 ? y + 1 : y) + "-" + p2(m === 11 ? 1 : m + 2) + "-01", how: rule.how || "a month"};
     }
     // blocks of rule.per days from RUN_EPOCH, as the server counts them (studyboard_run_period)
-    const d = new Date(); d.setHours(0, 0, 0, 0);
-    const e = new Date(RUN_EPOCH + "T00:00:00"), per = Math.max(1, rule.per), k = Math.floor(Math.round((d - e) / 864e5) / per), start = new Date(e); start.setDate(start.getDate() + k * per);
-    const end = new Date(start); end.setDate(end.getDate() + per);
-    return {key: "f:" + iso(start), ends: iso(end), how: perWords(per)};
+    const utc = x => Date.UTC(Number(x.slice(0, 4)), Number(x.slice(5, 7)) - 1, Number(x.slice(8, 10)));
+    const per = Math.max(1, rule.per), k = Math.floor(Math.round((utc(today) - utc(RUN_EPOCH)) / 864e5) / per);
+    const day = n => new Date(utc(RUN_EPOCH) + n * 864e5).toISOString().slice(0, 10);
+    return {key: "f:" + day(k * per), ends: day((k + 1) * per), how: perWords(per)};
   }
   /* The counts live on the server (supabase-free-runs.sql): a signed-in free account's free runs are taken there with takeRun,
      before the work starts, under the server's clock, and can't be changed from the app. SRV holds what the server last said, to
@@ -32430,7 +32445,15 @@ window.__sbPlanObj = () => PLAN;
   // tests only: a test build (PRO_ENFORCED false, the paywall forced on with "studyboard:paywall-test") or window.__SB_TEST, signed out.
   // A real build has PRO_ENFORCED true, so this is never on there
   const runsLocal = () => !U() && !(RT && RT.guest) && (!!window.__SB_TEST || !STORE.enforcedByApp);
-  const srvLive = () => !!(U() && SRV.kinds && SRV.uid === U().id);
+  // The server's last answer is kept on the device for this account, so a claimed exam, paper or PDF still shows as claimed when the
+  // app starts offline or before the server answers. Only for showing: takeRun always asks the server
+  const K_RUNS = "studyboard:runsSeen";
+  function keepRuns(){ try { if (SRV.uid && SRV.kinds) localStorage.setItem(K_RUNS, JSON.stringify({uid: SRV.uid, kinds: SRV.kinds})); } catch (e) {} }
+  function seenRuns(){
+    if (SRV.kinds || !U() || RT) return;
+    try { const c = JSON.parse(localStorage.getItem(K_RUNS) || "null"); if (c && c.uid === U().id && c.kinds && typeof c.kinds === "object") { SRV.uid = c.uid; SRV.kinds = c.kinds; SRV.at = 0; } } catch (e) {}
+  }
+  const srvLive = () => { seenRuns(); return !!(U() && SRV.kinds && SRV.uid === U().id); };
   function loadRuns(force){
     if (!U() || !C() || !paywall() || isPro() || inPreview()) return Promise.resolve();
     if (!force && SRV.uid === U().id && Date.now() - SRV.at < 5 * 60000) return Promise.resolve();
@@ -32445,7 +32468,7 @@ window.__sbPlanObj = () => PLAN;
         // plan is checked again
         if (!error && data && data.pro === true) { proMismatch(); return; }
         if (!error && data && typeof data === "object" && data.kinds && typeof data.kinds === "object" && U() && U().id === uid) {
-          const was = JSON.stringify(SRV.kinds); SRV.uid = uid; SRV.kinds = data.kinds; SRV.at = Date.now();
+          const was = JSON.stringify(SRV.kinds); SRV.uid = uid; SRV.kinds = data.kinds; SRV.at = Date.now(); keepRuns();
           if (was !== JSON.stringify(data.kinds)) setTimeout(() => { try { render(); } catch (e) {} }, 0);
         }
       } catch (e) {} finally { SRV.busy = null; }
@@ -32519,12 +32542,12 @@ window.__sbPlanObj = () => PLAN;
   // the unlock on this claimed exam or paper is still open
   function claimOpen(kind, id){
     const c = claimOf(kind, id); if (!c) return false;
-    if (isDay(c.due)) return srvToday() <= plusDays(c.due, UNLOCK_GRACE_DAYS);
+    if (isDay(c.due)) return srvUtcToday() <= plusDays(c.due, UNLOCK_GRACE_DAYS);
     // a claim with no date kept (a server from before the hardening): the task's own date, as before
     const t = state.tasks[id]; return !(t && t.due && t.due < srvToday());
   }
   // the date a new claim is kept with, as the server clamps it (tests count in settings the same way)
-  const clampDue = d => { const today = srvToday(), last = plusDays(termOf(today).ends, -1), y = plusDays(today, -1); return d < y ? y : d > last ? last : d; };
+  const clampDue = d => { const today = srvUtcToday(), last = plusDays(termOf(today).ends, -1), y = plusDays(today, -1); return d < y ? y : d > last ? last : d; };
   /* Edit PDF's free PDF, for this file at this revision (rev: the asset id of the version open): "open" when it's the revision it
      was claimed on (or the editor's own save of it); "other" when the file was claimed on another revision (a new version uploaded
      since needs Pro, or next term's free PDF); "" when the file isn't the free one. A claim from before revisions were kept is
@@ -32674,13 +32697,13 @@ window.__sbPlanObj = () => PLAN;
     }
     if (Number.isInteger(r.take)) SRV.takes[kind] = r.take;
     const k = srvKind(kind);
-    if (k && !r.reused) { k.used = (Number(k.used) || 0) + 1; if (item) k.items = srvItems(k).concat([item]); }
+    if (k && !r.reused) { k.used = (Number(k.used) || 0) + 1; if (item) k.items = srvItems(k).concat([item]); if (!k.since) k.since = new Date(srvNow()).toISOString(); }
     if (k && item && (isDay(r.due) || r.rev)) {
       const cs = Array.isArray(k.claims) ? k.claims.filter(c => !(c && String(c.item) === item)) : [];
       const was = Array.isArray(k.claims) ? k.claims.filter(c => c && String(c.item) === item).pop() : null;
       k.claims = cs.concat([Object.assign({}, was || {}, {item}, isDay(r.due) ? {due: r.due} : {}, r.rev ? {rev: r.rev} : {})]);
     }
-    loadRuns(true);
+    keepRuns(); loadRuns(true);
     if (!o.quiet && !r.reused) sayLeft(kind, Number.isInteger(r.left) ? r.left : runsLeft(kind, perThing(rule) ? item : undefined));
     return true;
   }
@@ -32710,7 +32733,7 @@ window.__sbPlanObj = () => PLAN;
     if (!r.n) return "—";
     if (kind === "smart") return "A 2-Week Trial";
     const cap = t => String(t).replace(/(^|[\s-])([a-z])/g, (m, a, b) => a + b.toUpperCase()), w = cap(RUN_NAMES[kind] ? RUN_NAMES[kind][r.n === 1 ? 1 : 2] : runWords(kind, r.n));
-    const per = typeof r.per === "number" && r.per % 7 === 0 ? (r.per === 7 ? "a Week" : `Every ${r.per / 7} Weeks`) : r.per === "month" ? (r.each ? "a Month for Each Course" : "a Month") : r.per === "term" ? "a Term" : r.per === "ever" ? "in All" : r.per === "item" ? "per Paper" : `Every ${r.per} Days`;
+    const per = typeof r.per === "number" && r.per % 7 === 0 ? (r.per === 7 ? "a Week" : `Every ${r.per / 7} Weeks`) : r.per === "month" ? (r.each ? "a Month for Each Course" : "a Month") : r.per === "term" ? "a Term" : r.per === "ever" ? (r.each ? "for Each Exam" : "in All") : r.per === "item" ? "per Paper" : `Every ${r.per} Days`;
     return `${r.n} ${w} ${per}`;
   }
   // a kind's name, for a table row ("Quiz Me", "Photo to Note")
@@ -32719,6 +32742,8 @@ window.__sbPlanObj = () => PLAN;
   // the Pro sheet when this period's free runs are used
   function runsGone(kind, why){
     const rule = RUN_RULES[kind] || {};
+    // signed out: there's nothing used, there are none yet (free uses go with an account), so say how to get them
+    if (!U() && !runsLocal() && (ruleOf(kind) || {}).n > 0) { signInFor(kind); return; }
     const used = rule.thing ? `You've used your free ${runWords(kind, 1)} for this ${rule.thing}.` : rule.per === "item" ? `You've used this paper's free ${runWords(kind, 1)} (the free plan has ${runsRule(kind)}).` : rule.each ? `You've used this month's free ${runWords(kind, 1)} for this course (the free plan has ${runsRule(kind)}).` : rule.n === 1 && rule.per === "term" ? `You've used this term's free ${runWords(kind, 1)}.` : rule.n === 1 && rule.per === "month" ? `You've used this month's free ${runWords(kind, 1)}.` : `You've used your ${runsRule(kind)}.`;
     const next = rule.per === "item" || rule.per === "ever" ? "Get" : rule.each ? `The next one for this course comes on ${runsBack(kind)}, or get` : rule.per === "term" ? "The next one comes next term, or get" : `The next one comes on ${runsBack(kind)}, or get`;
     reviewQuiet(3);
@@ -33149,10 +33174,10 @@ window.__sbPlanObj = () => PLAN;
       await loadDevices();
     } catch (e) { return; }
     for (let i = 0; i < 40 && !settled(); i++) await new Promise(r => setTimeout(r, 500));
-    if (!settled() || !paywall() || isPro()) return;
+    if (!settled() || !devLimited()) return;
     const over = (P.devices || []).length > lim().devices;
     if (P.devBlocked || over) {
-      setTimeout(() => { if (paywall() && !isPro()) limitNote("devices", `This is one device more than the free plan syncs on (${lim().devices}). Remove one you don't use in Your Devices, or Pro syncs on all of them.`, {label: "Your Devices", fn: () => devicesSheet(true)}); }, 900);
+      setTimeout(() => { if (devLimited()) limitNote("devices", `This is one device more than the free plan syncs on (${lim().devices}). Remove one you don't use in Your Devices, or Pro syncs on all of them.`, {label: "Your Devices", fn: () => devicesSheet(true)}); }, 900);
     }
   }
   async function removeDevice(id){
@@ -33855,7 +33880,7 @@ window.__sbPlanObj = () => PLAN;
       <div class="sheet-foot">${paywall() && !nativeBuyOff() ? `<button type="button" class="btn" data-act="plan-restore">Restore Purchases</button>` : ""}${paywall() && sbUser && !inPreview() ? `<button type="button" class="btn" data-act="plan-code">Redeem a Code</button>` : ""}${paywall() && !pro && P.awaiting ? `<button type="button" class="btn" data-act="plan-refresh">I've Purchased: Refresh</button>` : ""}${!paywall() && sbUser ? `<button type="button" class="btn" data-act="plan-devices">Your Devices</button>` : ""}<span class="spacer"></span><button type="button" class="btn ${pro || !paywall() ? "primary" : ""}" data-act="close">${pro || !paywall() ? "Done" : "Maybe Later"}</button></div></div>`);
   }
   async function devicesSheet(limitHit){
-    const L = lim(), limited = paywall() && !isPro();
+    const L = lim(), limited = devLimited();
     limitHit = !!limitHit && limited;
     if (limitHit) reviewQuiet(3);
     const draw = (list, err) => {
@@ -33990,7 +34015,7 @@ window.__sbPlanObj = () => PLAN;
     runTerm: kind => runPeriod(kind).key, runsGuest: () => !U() && !runsLocal(),
     // the signed-in account and a call to the server through the app's Supabase client (Rehearse's free talk claim, 99-present.js)
     runsUser: () => U() || null, runsRpc: (fn, args) => U() && C() ? C().rpc(fn, args) : Promise.reject(new Error("signed out")), unlocked, canUnlock, unlock, unlockLine, unlockLabel, slotOf, slotWord, freeOn,
-    freeEnded, claimEnd, askDue, pdfFree, pdfMoved, pdfNewVersionNote, srvToday, termOf,
+    freeEnded, claimEnd, clampDue, askDue, pdfFree, pdfMoved, pdfNewVersionNote, srvToday, termOf,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,
@@ -39564,9 +39589,10 @@ Return JSON only.`;
     if (window.SBQUICK && T.answer && T.answer.state === "done") { const cid = studyCid(T), text = studyText(T); close(); SBQUICK.open("", "", {text, title: T.q, courseId: cid}); return; }
     if (proLocked() && quizLeft() <= 0) { close(); if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("quiz", "Quick Check asks one question at a time from your material, checked and explained."); return; }
     if (!aiReady()) { close(); aiSetupSheet(true); return; }
-    // the free plan's free session is taken on the server before the AI starts (said once the questions are ready, and on the Finished screen); a failed one is given back only by the AI Worker
+    // the free plan's free session is taken once the questions are written (said then, and on the Finished screen): an AI error
+    // or no questions costs nothing
+    const WHYQ = "Quick Check asks one question at a time from your material, checked and explained.";
     let took = false;
-    if (proLocked()) { if (typeof PLAN === "undefined" || !PLAN || !(await PLAN.takeRun("quiz", null, {quiet: true, why: "Quick Check asks one question at a time from your material, checked and explained."}))) { close(); return; } took = true; }
     const tu = S.tutor = {ti: turnIx(T), state: "loading", qs: [], i: 0, ans: [], free: took}; draw();
     const c = courseOf(studyCid(T)), text = studyText(T);
     try {
@@ -39574,6 +39600,7 @@ Return JSON only.`;
       if (S.tutor !== tu) return;
       const qs = r.questions.filter(q => ["single", "truefalse", "short"].includes(q.type)).slice(0, 5);
       if (!qs.length) throw aiErr("empty", "Couldn't write questions from this material. Try asking about something your notes cover in more detail.");
+      if (proLocked()) { if (typeof PLAN === "undefined" || !PLAN || !(await PLAN.takeRun("quiz", null, {quiet: true, why: WHYQ}))) { if (S.tutor === tu) close(); return; } if (S.tutor !== tu) return; took = tu.free = true; }
       Object.assign(tu, {state: "ready", qs});
       if (took) PLAN.freeUsed("quiz");
       try { if (window.SBGS) SBGS.mark("p_quiz"); } catch(e) {}
@@ -102794,9 +102821,11 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
     setTimeout(() => { toast(`You joined from a friend's invite, so you both get ${span(days)} of Pro free. Enjoy!`, null, {label: "Invite a Friend", fn: inviteSheet}); try { celebrate("check"); } catch (e) {} }, 1500);
   }
   function gotRewards(n, days){
-    const had = Number(ls.get(REW_KEY));
+    // only a reward that came since this device last checked: the first check on a device (or after its storage was cleared) just
+    // learns the count, so rewards from long ago aren't announced again
+    const prev = ls.get(REW_KEY), had = Number(prev);
     ls.set(REW_KEY, String(n));
-    if (ls.get(REW_KEY) !== null && Number.isFinite(had) && n > had) {
+    if (prev !== null && Number.isFinite(had) && n > had) {
       try { if (window.StudyboardPlan && StudyboardPlan.refresh) StudyboardPlan.refresh(); } catch (e) {}
       setTimeout(() => { toast(`A friend joined Studyboard from your invite, so you've earned ${span(days)} of Pro free. Thanks for sharing!`, null, {label: "See Invites", fn: inviteSheet}); try { celebrate("check"); } catch (e) {} }, 1500);
     }
@@ -104974,7 +105003,9 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const interval = (s, r) => Math.min(MAX, Math.max(1, Math.round(s / FACTOR * (Math.pow(r, 1 / DECAY) - 1))));
     const BOXS = [0.6, 1.2, 3, 7, 14, 30];
     function seed(c){
-      if (c.fs && c.fs.s > 0 && c.fs.d >= 1) return {s: Number(c.fs.s), d: Number(c.fs.d)};
+      // c.fs is the card's memory as of the day it was set (l); a review on Classic timing since then (Review Timing switched, or Pro
+      // ended and came back) moved the card on without it, so it's stale and the card's box and record say more
+      if (c.fs && c.fs.s > 0 && c.fs.d >= 1 && !(c.fs.l && c.last && c.fs.l !== c.last)) return {s: Number(c.fs.s), d: Number(c.fs.d)};
       if (!(c.seen > 0)) return null;
       const acc = ((c.right || 0) + 1) / ((c.seen || 0) + 2);
       return {s: BOXS[Math.max(0, Math.min(5, c.box | 0))], d: clampD(9 - acc * 6)};
@@ -105122,7 +105153,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     if (!seen.length || !day || day <= today) return null;
     let sum = 0;
     seen.forEach(c => {
-      const fs = c.fs && Number(c.fs.s) > 0 ? c.fs : FSRS.seed(c), last = c.last && isDate(c.last) ? c.last : today;
+      const fs = FSRS.seed(c), last = c.last && isDate(c.last) ? c.last : today;
       sum += keepUp(fs, last < today ? last : today, day, target(d), 0);
     });
     return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft).length};
@@ -105304,7 +105335,9 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 
   /* Studying an image card */
   const typeOn = () => !P.locked() && !!(state.settings && state.settings.icType);
-  const peekOf = (f, c) => f && f.icPeek && f.icPeek.id === c.id ? f.icPeek.on : [];
+  // a card's typed answer, peeks and focus belong to this showing of it: a missed card that comes back later starts fresh
+  const icAt = (f, c) => c.id + "@" + (f && f.i);
+  const peekOf = (f, c) => f && f.icPeek && f.icPeek.id === icAt(f, c) ? f.icPeek.on : [];
   const zoomOf = (f, c) => { if (!f.icZoom || f.icZoom.id !== c.id) f.icZoom = {id: c.id, s: 1, x: 0, y: 0}; return f.icZoom; };
   function studyCard(d, c, f){
     const im = c.img || {}, m = masksOf(im), idx = maskIdx(c), mine = new Set(idx), mode = modeOf(im), back = !!f.flipped, pk = peekOf(f, c), L = labelsOf(d, c), z = zoomOf(f, c);
@@ -105321,7 +105354,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       const seen = pk.includes(j), open = back || seen, t = L.lab[j] || "", first = !L.grp[j] || L.grp[j][0] === j;
       return `<button type="button" class="ci-box other${open ? " peek" : ""}" style="${st}" data-act="pro-ic-peek" data-id="${j}" aria-pressed="${open}" aria-label="${open ? `${t ? esc(t) : "Label shown"}. Cover it again` : "Another label, covered. Peek at it"}">${sh}${seen && first ? tag(b, t) : ""}</button>`;
     }).join("");
-    const typed = f.icTyped && f.icTyped.id === c.id ? f.icTyped : null;
+    const typed = f.icTyped && f.icTyped.id === icAt(f, c) ? f.icTyped : null;
     const verdict = back && typed ? `<p class="ic-verdict ${typed.res}" role="status">${typed.res === "right" ? "Right!" : typed.res === "close" ? `Close enough. You typed “${esc(typed.given)}”.` : typed.given ? `Not quite. You typed “${esc(typed.given)}”.` : "You didn't type an answer."}</p>` : "";
     return `<div class="ic-study${back ? " is-back" : ""}" style="--c:${esc(colorOf(d.courseId))}" data-ic-card="${esc(c.id)}">
       <div class="ic-top"><span class="ic-side">${back ? "Back" : "Front"}</span><span class="mini">${esc(modeName(mode))}</span><span class="spacer"></span>${P.locked() || noLab(c) ? "" : `<button type="button" class="btn small" data-act="pro-ic-type" aria-pressed="${typeOn()}">Type Answers</button>`}</div>
@@ -105342,11 +105375,11 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
         e.preventDefault();
         const s = curStudy(); if (!s || s.f.flipped) return;
         const given = String((fm.querySelector("input") || {}).value || "").trim(), g = given ? gradeWritten(given, s.c.back) : {correct: false};
-        s.f.icTyped = {id: s.c.id, given, res: g.correct ? (g.close ? "close" : "right") : "wrong"};
+        s.f.icTyped = {id: icAt(s.f, s.c), given, res: g.correct ? (g.close ? "close" : "right") : "wrong"};
         s.f.flipped = true; render();
         const r = $(`.rate-btn.${g.correct ? "good" : "again"}`); if (r) r.focus();
       });
-      if (cur.f.icFocus !== cur.c.id) { cur.f.icFocus = cur.c.id; const inp = fm.querySelector("input"); if (inp) inp.focus({preventScroll: true}); }
+      if (cur.f.icFocus !== icAt(cur.f, cur.c)) { cur.f.icFocus = icAt(cur.f, cur.c); const inp = fm.querySelector("input"); if (inp) inp.focus({preventScroll: true}); }
     }
   });
   window.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && e.target && e.target.closest && e.target.closest('.ic-study [data-act="pro-ic-peek"], .ic-study .ic-zbar button, .ic-study [data-act="pro-ic-type"]')) e.stopImmediatePropagation(); }, true);
@@ -105354,7 +105387,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const s = curStudy(); if (!s) return;
     if (act === "pro-ic-peek") {
       const j = Number(id), L = labelsOf(s.d, s.c), grp = L.grp[j] || [j], on = peekOf(s.f, s.c).slice(), open = on.includes(j);
-      s.f.icPeek = {id: s.c.id, on: open ? on.filter(k => !grp.includes(k)) : on.concat(grp)};
+      s.f.icPeek = {id: icAt(s.f, s.c), on: open ? on.filter(k => !grp.includes(k)) : on.concat(grp)};
       render(); const b = $(`.ic-study [data-act="pro-ic-peek"][data-id="${j}"]`); if (b) b.focus();
     } else if (act === "pro-ic-type") {
       if (P.locked()) { proWhy("Typing your answers is part of Studyboard Pro."); return; }
@@ -105592,7 +105625,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   const TOOLS = [["rect", "Box"], ["oval", "Oval"], ["free", "Freehand"], ["pan", "Pan"]];
   function openEditor(deckId, queue){
     // free plan: picture cards someone already made can still be edited; making cards from new pictures is Pro
-    if (P.locked() && !(queue.length && queue.every(it => it.edit))) { proWhy("Picture cards are part of Studyboard Pro."); return; }
+    if (P.locked() && !(queue.length && queue.every(it => it.edit || (it.draft && it.cardIds && it.cardIds.length)))) { proWhy("Picture cards are part of Studyboard Pro."); return; }
     if (!queue.length) { toast("No pictures to make cards from."); return; }
     OC = {deckId, queue, i: 0, sel: [], mode: queue[0].mode || "one", tool: "rect", multi: false, zoom: {s: 1, x: 0, y: 0}, made: 0, saved: 0};
     openSheet(`<div class="sheet pro-sheet oc-sheet">${head(queue[0].edit ? "Edit Picture Cards" : "Picture Cards")}<div class="sheet-body oc-body"></div><div class="sheet-foot"><button type="button" class="btn" data-act="pro-oc-skip" id="ocSkip">Skip Picture</button><span class="spacer"></span><button type="button" class="btn primary" data-act="pro-oc-keep" id="ocKeep">Keep Cards</button></div></div>`);
@@ -105756,10 +105789,16 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     }
   });
   async function keepCurrent(){
-    const it = OC.queue[OC.i], boxes = it.boxes.filter(x => String(x.t || "").trim()), deckId = OC.deckId;
+    // one save at a time: a second tap while the picture is being stored would save it twice and skip the next picture
+    if (!OC || OC.busy) return;
+    const oc = OC, step = OC.i, it = OC.queue[OC.i], boxes = it.boxes.filter(x => String(x.t || "").trim()), deckId = OC.deckId;
     if (!state.decks[deckId]) return;
-    const key = boxes.length ? it.key || await storeImage(it.blob, (it.src || "image") + ".jpg") : "";
-    if (!OC || !state.decks[deckId]) return;
+    const btns = () => ["#ocKeep", "#ocSkip"].map(s => dlg.querySelector(s)).filter(Boolean);
+    oc.busy = true; btns().forEach(b => { b.disabled = true; });
+    let key;
+    try { key = boxes.length ? it.key || await storeImage(it.blob, (it.src || "image") + ".jpg") : ""; }
+    finally { oc.busy = false; btns().forEach(b => { b.disabled = false; }); }
+    if (OC !== oc || OC.i !== step || !state.decks[deckId]) return;
     const d = clone(state.decks[deckId]), ids = it.cardIds || [], prev = d.cards.filter(c => ids.includes(c.id)), at = d.cards.findIndex(c => ids.includes(c.id));
     d.cards = d.cards.filter(c => !ids.includes(c.id));
     const made = boxes.length ? cardsFor(key, it, boxes, OC.mode, false, prev) : [];
@@ -105769,6 +105808,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     stepEditor();
   }
   function skipCurrent(){
+    if (OC.busy) return;
     const it = OC.queue[OC.i];
     if (it.draftIds || (it.draft && it.cardIds)) { const ids = it.draftIds || it.cardIds, d = clone(state.decks[OC.deckId]); if (d) { d.cards = d.cards.filter(c => !ids.includes(c.id)); d.updated = Date.now(); saveDeck(d, null); } }
     stepEditor();
@@ -105783,8 +105823,10 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   /* Reviews outside a study session (Diagram Practice with Count as a Review on) */
   function reviewCard(d, c, rating){
     const sm = cardRated(d, c, rating);
+    // as in a study session (boxAfter): a card looked at again before it's due keeps its level, so Try Again doesn't push it out
+    c.box = typeof boxAfter === "function" ? boxAfter(Object.assign({}, c, {seen: c.seen || 0, box: c.box || 0}), rating) : rating === "again" ? 0 : Math.min(5, (c.box || 0) + 1);
     c.seen = (c.seen || 0) + 1; c.last = todayISO(); c.rate = rating;
-    if (rating === "again") { c.box = 0; c.wrong = (c.wrong || 0) + 1; } else { c.box = Math.min(5, (c.box || 0) + 1); c.right = (c.right || 0) + 1; }
+    if (rating === "again") c.wrong = (c.wrong || 0) + 1; else c.right = (c.right || 0) + 1;
     c.due = nextDue(c.box, rating);
     if (sm) { c.box = sm.box; c.due = sm.due; }
   }
@@ -105963,7 +106005,8 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   /* Deck page */
   function deckBtns(d){
     const drafts = d.cards.filter(c => c.draft && c.img).length;
-    if (P.locked()) return "";
+    // free plan: picture-card drafts made on Pro can still be checked (kept or thrown away); Diagram Practice is Pro
+    if (P.locked()) return drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : "";
     return `${practiceSets(d).length ? `<button class="btn" data-act="pro-dp-open" data-id="${esc(d.id)}">Practice Diagram</button>` : ""}${drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : ""}`;
   }
   hook("act", (act, el, id) => {
@@ -105973,6 +106016,8 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       case "pro-dk-timing": { if (dlg.open) dlg.close(); try { localStorage.setItem("studyboard:setCat", "study"); } catch (e) {} if (typeof menuSheet === "function") menuSheet(); try { if (window.SBUI && SBUI.reveal) SBUI.reveal('[data-us-key="fc-timing"]'); } catch (e) {} return true; }
       case "pro-dk-weak": { const w = typeof weakSpots === "function" ? weakSpots([id]).cards.slice(0, 5) : []; if (w.length) startStudy([id], w.map(x => x.c.id)); return true; }
       // From Slides or a Photo (beside Add Card): picture cards, Pro; the free plan sees what it does
+      // Your Picture Cards (free plan, a deck with picture cards made on Pro): the list, to fix their covers (filesSheet's free branch)
+      case "pro-cf-sets": if (dlg.open) dlg.close(); filesSheet(id); return true;
       case "pro-cf-open": if (dlg.open) dlg.close(); if (P.locked()) { proWhy("Picture cards are part of Studyboard Pro: cards made from your slides, diagrams and photos, with the labels covered."); return true; } filesSheet(id); return true;
       case "pro-cf-scan": scanPicked(); return true;
       case "pro-ic-drafts": { const d = state.decks[id]; if (!d) return true; const q = draftQueue(d); if (dlg.open) dlg.close(); openEditor(id, q); return true; }
@@ -106323,9 +106368,16 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     setTimeout(() => { try { window.print(); } catch (err) { toast("Printing isn't available here."); } setTimeout(done, 1500); }, 60);
   }
   const fileName = () => { const k = (KINDS.find(x => x[0] === PR.kind) || [])[1] || "Studyboard", ex = state.tasks[PR.exam]; return (PR.kind === "prep" || PR.kind === "sheet") && ex ? `${ex.title} ${k}` : PR.kind === "week" ? `${k} ${PR.week}` : k; };
+  let printing = false;
   async function doPrint(mode){
-    if (!PR) return;
-    if (P.locked()) { if (!(printLeft() > 0)) { printGone(); return; } if (!(typeof PLAN !== "undefined" && PLAN && PLAN.takeRun && await PLAN.takeRun("print")) || !PR) return; }
+    // one at a time: a double click would take the term's free print twice (the second opening the Pro sheet over the print)
+    if (!PR || printing) return;
+    if (P.locked()) {
+      if (!(printLeft() > 0)) { printGone(); return; }
+      printing = true; let ok = false;
+      try { ok = !!(typeof PLAN !== "undefined" && PLAN && PLAN.takeRun && await PLAN.takeRun("print")); } finally { setTimeout(() => { printing = false; }, 600); }
+      if (!ok || !PR) return;
+    }
     const keep = Object.assign({}, PR, {keep: true});
     printRaw(build(), PR.paper, PR.opts.color, {mode: mode === "save" ? "save" : "print", name: fileName()});
     PR = keep;
@@ -108862,7 +108914,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (act === "pdr-task") { const t = state.tasks[id], f = readingOf(t); if (!f) return true; if (dlg.open) dlg.close(); setTimeout(() => open(f.id, 0, {task: t.id}), 0); return true; }
     if (!R) return true;
     // free plan: reading and highlighting are free; comments, cards, Add to Paper and the other tools are Pro (PDR_PRO)
-    if (R.free && PDR_PRO.has(act)) { hidePop(); proWhy(READ_WHY); return true; }
+    // (the term's free Writing Studio paper is open on the free plan: Add as Quote to it works, as in the Studio)
+    const paperOk = act === "pdr-paper-to" && window.SBWRITE && SBWRITE.paperOpen && SBWRITE.paperOpen(el.dataset.t);
+    if (R.free && PDR_PRO.has(act) && !paperOk) { hidePop(); proWhy(READ_WHY); return true; }
     const byId = x => mine().find(h => h.id === x);
     switch (act) {
       case "pdr-go": goTo(stepPage(R.cur, Number(id) || 1)); break;
@@ -109233,6 +109287,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-lc{font-size:.85rem;color:var(--ink);background:color-mix(in srgb,#FFD84D 22%,var(--surface));border-radius:6px;padding:3px 6px;white-space:pre-wrap}
 .pdr-lt.struck{text-decoration:line-through}
 .pdr-page .textLayer{position:absolute;text-align:initial;inset:0;overflow:clip;opacity:1;line-height:1;-webkit-text-size-adjust:none;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;caret-color:CanvasText;z-index:2;--min-font-size:1;--text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size));--min-font-size-inv:calc(1 / var(--min-font-size))}
+.pdr-page .textLayer:is([data-main-rotation="90"],[data-main-rotation="180"],[data-main-rotation="270"]){inset:0 auto auto 0}
+.pdr-page .textLayer[data-main-rotation="90"]{transform:rotate(90deg) translateY(-100%)}
+.pdr-page .textLayer[data-main-rotation="180"]{transform:rotate(180deg) translate(-100%,-100%)}
+.pdr-page .textLayer[data-main-rotation="270"]{transform:rotate(270deg) translateX(-100%)}
 .pdr-page .textLayer :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0% 0%}
 .pdr-page .textLayer > :not(.markedContent),.pdr-page .textLayer .markedContent span:not(.markedContent){z-index:1;--font-height:0;font-size:calc(var(--text-scale-factor) * var(--font-height));--scale-x:1;--rotate:0deg;transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv))}
 .pdr-page .textLayer .markedContent{display:contents}
@@ -109595,7 +109653,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     one: (id, blob) => dTx(["parts"], "readwrite", t => { const os = t.objectStore("parts"); os.delete(range(id)); os.put(blob, id + ":c" + pad(0)); }).catch(() => {}),
     del: id => dTx(["meta", "parts"], "readwrite", t => { t.objectStore("meta").delete(id); t.objectStore("parts").delete(range(id)); }).catch(() => {})
   };
-  const draftMeta = R => ({id: R.draftId, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], mkind: R.mkind || {}, typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, turns: turnsKept(R), follow: followKept(R), ln: R.ln ? {doc: String(R.ln.doc || "").slice(0, 300000), title: String(R.ln.title || "").slice(0, 120)} : null, sn: R.sn || {}, tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
+  // (free/counted: a free class keeps being the free class it was taken for, so a draft saved after a reload keeps its tools)
+  const draftMeta = R => ({id: R.draftId, free: !!R.free, counted: !!R.counted, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], mkind: R.mkind || {}, typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, turns: turnsKept(R), follow: followKept(R), ln: R.ln ? {doc: String(R.ln.doc || "").slice(0, 300000), title: String(R.ln.title || "").slice(0, 120)} : null, sn: R.sn || {}, tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
   let draftT = 0;
   const draftSoon = () => { clearTimeout(draftT); draftT = setTimeout(() => { if (REC && REC.draftId) D.meta(draftMeta(REC)).then(loadDrafts); }, 600); };
   const loadDrafts = () => D.list().then(l => { DRAFTS = l.filter(d => !(REC && REC.draftId === d.id)).sort((a, b) => b.at - a.at); if (ui.tab === "courses" && ui.courseId) render(); });
@@ -109611,7 +109670,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     let cut = null;
     if (!segs.length || m.cutEnd != null) { cut = cutter(blob.type); try { for (const ch of chunks) { cut.feed(new Uint8Array(await ch.arrayBuffer())); if (cut.state === "bad") break; } } catch (e) {} }
     if (REC && REC.view !== "setup" && REC.view !== "done") { sheet(); return; }
-    REC = {view: "review", draftId: id, cid: m.cid, fixed: !!courseOf(m.cid), title: m.title || titleFor(m.cid), blob, url: URL.createObjectURL(blob), dur: m.dur || 0, mime: m.mime, t0: m.at,
+    REC = {view: "review", draftId: id, free: !!m.free, counted: !!m.counted, cid: m.cid, fixed: !!courseOf(m.cid), title: m.title || titleFor(m.cid), blob, url: URL.createObjectURL(blob), dur: m.dur || 0, mime: m.mime, t0: m.at,
       segs, cut, cutEnd: m.cutEnd != null ? m.cutEnd : null, text: m.text || "", by: m.by || "", marks: m.marks || [], mkind: m.mkind && typeof m.mkind === "object" ? m.mkind : {}, typed: Array.isArray(m.typed) ? m.typed : [], segAt: Array.isArray(m.segAt) ? m.segAt : [], turns: m.turns && typeof m.turns === "object" ? m.turns : {}, follow: m.follow && typeof m.follow === "object" ? m.follow : {}, ln: m.ln && typeof m.ln === "object" && m.ln.doc ? m.ln : null, sn: m.sn && typeof m.sn === "object" ? m.sn : {}, tp: Array.isArray(m.tp) ? m.tp : [], tpLive: !!m.tpLive, pieces: [], chunks: [], keep: !!caps.assets || sbActive() || !!DESK};
     lecParts(REC);
     DRAFTS = DRAFTS.filter(d => d.id !== id);
@@ -109741,7 +109800,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     draw();
   }
 
+  // one start at a time: a second tap while the first is still opening the microphone (or asking the server) would take a second
+  // free class and open a second microphone that's never closed
   async function start(){
+    const R0 = REC; if (!R0 || R0.starting) return;
+    R0.starting = true;
+    try { await startNow(); } finally { R0.starting = false; }
+  }
+  async function startNow(){
     // felt as it starts: iOS turns haptics off while the microphone is recording, so this comes before it opens
     sbHaptic("lift");
     const c = $("#lecCourse"), cap = $("#lecCap");
@@ -109751,8 +109817,6 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (REC.captions && !aiCapsHere()) capLocal(true);
     try { if (window.SBGS) SBGS.mark("p_lec"); } catch (e) {}
     try { if (window.SBMOMENT) SBMOMENT.used("lecture"); } catch (e) {}
-    // the free plan's free lecture is taken on the server before recording starts
-    if (REC.free && !REC.counted) { const R0 = REC, ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("lecture", null, {quiet: true, why: LEC_WHY}); if (!ok || REC !== R0) return; REC.counted = true; }
     let stream;
     REC.err = ""; REC.errBtn = "";
     REC.aiCaps = REC.captions && capsKind() === "ai";
@@ -109769,6 +109833,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       } else REC.err = e && e.name === "NotFoundError" ? "No microphone was found. Plug one in or turn it on, then try again." : e && e.name === "NotReadableError" ? "Another app is using the microphone. Close it, then try again." : "Couldn't start the microphone.";
       draw(); return;
     }
+    // the free plan's free class is taken on the server as recording starts, once the microphone is open (a microphone that's
+    // blocked or missing costs nothing); if it can't be taken the microphone is closed again
+    if (REC.free && !REC.counted) {
+      const R0 = REC, ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("lecture", null, {quiet: true, why: LEC_WHY});
+      if (!ok || REC !== R0) { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} if (REC === R0) draw(); return; }
+      REC.counted = true;
+    }
+    if (REC.stream && REC.stream !== stream) { try { REC.stream.getTracks().forEach(t => t.stop()); } catch (e) {} }
     try { if (window.SBMIC) SBMIC.hold(stream); } catch (e) {}
     // the microphone taken away mid-class (another app, a call, the system): what was recorded is saved, and it says so,
     // instead of the clock running on over nothing (stopping it ourselves, in release(), doesn't fire "ended")
@@ -111029,8 +111101,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     $("#lecAddGo").addEventListener("click", async () => {
       const go = $("#lecAddGo"), msg = $("#lecAddMsg"), typed = $("#lecAddText").value.trim();
       if (!file && typed.length < 20) { msg.textContent = "Choose a file or paste your notes first."; return; }
-      const g = await captureGate(); if (!g.ok) return;
-      go.disabled = true; msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${file ? "Reading the file…" : "Saving…"}`;
+      // one save at a time: a second tap while the free class is being taken would take another and save the class twice
+      if (go.disabled) return; go.disabled = true;
+      const g = await captureGate(); if (!g.ok) { go.disabled = false; return; }
+      msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${file ? "Reading the file…" : "Saving…"}`;
       let text = typed, att = [];
       if (file) {
         try {
@@ -117717,6 +117791,19 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       if (a.multiLine) return `<textarea class="pde-field" data-f="${nm}" data-p="${n}" data-s="${da || 0}" style="${st}" aria-label="${lab}"${a.maxLen ? ` maxlength="${a.maxLen}"` : ""}>${esc(v)}</textarea>`;
       return `<input type="text" class="pde-field" data-f="${nm}" data-p="${n}" data-s="${da || 0}" style="${st}" aria-label="${lab}" value="${esc(v)}"${a.maxLen ? ` maxlength="${a.maxLen}"` : ""}>`;
     }).join("");
+    // free plan, on a PDF that isn't the term's free one: filling in a form is part of editing (its answers could only be kept in
+    // Studyboard, never downloaded), so the boxes show what's there and a tap offers the free PDF or Pro, as Edit does
+    if (P.locked() && freeEdit((R() || {}).fid) !== "open") {
+      F.querySelectorAll("input[type=text], textarea").forEach(i => { i.readOnly = true; });
+      if (!F.__sbRo) {
+        F.__sbRo = true;
+        const stillRo = () => P.locked() && freeEdit((R() || {}).fid) !== "open";
+        const offer = () => { const b = document.createElement("button"); b.type = "button"; b.dataset.act = "pde-mode"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); };
+        F.addEventListener("mousedown", ev => { if (stillRo() && ev.target.closest(".pde-field")) ev.preventDefault(); }, true);
+        F.addEventListener("click", ev => { if (!stillRo() || !ev.target.closest(".pde-field")) return; ev.preventDefault(); ev.stopPropagation(); offer(); }, true);
+        F.addEventListener("keydown", ev => { if (!stillRo() || ev.key === "Tab" || !ev.target.closest(".pde-field")) return; ev.preventDefault(); if (ev.key === " " || ev.key === "Enter") offer(); }, true);
+      }
+    }
   }
   async function setField(name, v, p, fsz){
     const pg = E && E.pages.get(p), anns = pg ? await annsOf(pg.page) : [], a = anns.find(x => x.fieldName === name);
@@ -117954,6 +118041,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   // Whether a piece of text actually shows on the drawn page: some of its box differs from the colour around it
   function inked(pg, it){
     const key = pg.n + ":" + Math.round(pg.vp.scale * 100) + ":" + it.o.map(v => Math.round(v)).join(",") + ":" + Math.round(it.w);
+    if (!E) return true;
     E.inkC = E.inkC || new Map(); if (E.inkC.has(key)) return E.inkC.get(key);
     let out = true;
     try {
@@ -118307,12 +118395,14 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   async function findAll(){
     const re = findRe(), r = R(); if (!re || !r || !r.doc) return [];
     const out = [], list = mine();
-    const my = findT;
+    const my = findT, S = E;
     for (let n = 1; n <= r.doc.numPages; n++) {
-      if (my !== findT) return out;
+      // stopped by a newer search, or the editor closed or saved while it searched
+      if (my !== findT || !E || E !== S) return out;
       if (n % 15 === 0) { const el = $("#pdeFindN"); if (el) el.textContent = `Searching page ${n} of ${r.doc.numPages}…`; }
       // only text you can see (on pages drawn so far; pages not drawn yet are searched as they are)
-      const pgv = E.pages.get(n), items = (await pageInfo(n)).filter(it => !pgv || inked(pgv, it));
+      const pgv = E.pages.get(n), info = await pageInfo(n); if (!E || E !== S) return out;
+      const items = info.filter(it => !pgv || inked(pgv, it));
       for (const it of items) {
         const t = list.find(e => e.k === "t" && e.p === n && Math.abs(e.o[0] - it.o[0]) < 0.5 && Math.abs(e.o[1] - it.o[1]) < 0.5);
         const p = list.find(e => e.k === "p" && e.p === n && e.lines.some(l => Math.abs(l.o[1] - it.o[1]) < it.fs * 0.3 && it.o[0] >= l.o[0] - 1 && it.o[0] <= l.o[0] + l.w + 1));
@@ -119221,6 +119311,15 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   // "pro": no limit; "open": this PDF (this version) used one; "left": it hasn't, and some are left; "": none left
   const PL = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
   // the version a free claim is bound to: the one open in the reader, else the file's latest
+  // a PDF with a password (opened with one in the reader, or encrypted in its bytes): the editor can't change it
+  async function pdfLocked(fid){
+    try {
+      const r = R(); if (r && r.fid === fid && r.pw) return true;
+      const id = revOf(fid); if (!id) return false;
+      const Lb = await loadLib(), b = await pdfBytesOf(id); if (!b) return false;
+      return !!(await Lb.PDFDocument.load(b, {ignoreEncryption: true, updateMetadata: false})).isEncrypted;
+    } catch (e) { return false; }
+  }
   const revOf = fid => { const r = R(), f = state.files[fid]; return (r && r.fid === fid && r.rev) || (f && f.revs && f.revs.length ? curRev(f).assetId : "") || ""; };
   function freeEdit(fid){
     if (!P.locked()) return "pro";
@@ -119258,16 +119357,19 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       const r = R(), fid = act === "pde-edit" ? id : r && r.fid, fe = freeEdit(fid), L = PL();
       if (!fe) { if (L) { if (L.runsGone) L.runsGone("pdfedit", EDIT_WHY); else L.openSheet(EDIT_WHY); } return true; }
       if (fe === "left") {
-        // taken on the server; this PDF stays editable from then on
+        // taken on the server; this PDF stays editable from then on. A PDF locked with a password can't be edited here, so it isn't
+        // offered (the term's free PDF would go on a file that can't be changed)
         const pg = r && r.fid === fid ? r.cur : 0, f = state.files[fid];
+        pdfLocked(fid).then(lk => { if (lk) { toast("This PDF is locked with a password, so it can't be edited here. Your free PDF for this term is still there for another one."); return; }
         askBox({title: "Edit This PDF for Free?", text: `The free plan edits one PDF a term. Use it on ${f && f.name ? f.name : "this PDF"}? You can edit this one as much as you like, for good. Your next free PDF comes next term.`, yes: "Edit This PDF", alt: "See Pro", no: "Not Now"})
           .then(a => a === "alt" ? (L.openSheet(EDIT_WHY), false) : a === true && L.takeRun("pdfedit", fid, {quiet: true, why: EDIT_WHY, rev: revOf(fid)}))
-          .then(ok => { if (!ok) return; if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); });
+          .then(ok => { if (!ok) return; if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); }) });
         return true;
       }
     }
     // free plan: these show in the Reader with the Pro tag, and say what they do (the one PDF a free plan edits keeps its PDF Tools)
-    if (P.locked() && PRO_ACTS[act] && !(/^pde-(ptool|ti$|cmp$)/.test(act) && freeEdit((R() || {}).fid) === "open")) { const L = PL(); if (L) L.openSheet(PRO_ACTS[act]); return true; }
+    // (PDF Tools opened from Files name their PDF in id: no reader is open there)
+    if (P.locked() && PRO_ACTS[act] && !(/^pde-(ptool|ti$|cmp$)/.test(act) && freeEdit(act === "pde-ptools-open" ? id : (R() || {}).fid) === "open")) { const L = PL(); if (L) L.openSheet(PRO_ACTS[act]); return true; }
     if (act === "pde-ptools-open") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id, 0, el.dataset.tool || "ptools"), 0); return true; }
     if (act === "pde-edit") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id), 0); return true; }
     if (act === "pde-scan") { if (P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Scan to PDF is part of Studyboard Pro: photos of your pages, straightened into one PDF."); } else scanOpen(null); return true; }
@@ -119278,7 +119380,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
         const wrap = el.closest(".pdr-split"), open = wrap.querySelector(".pdr-dlmenu");
         if (open) { open.remove(); el.setAttribute("aria-expanded", "false"); break; }
         const free = P.locked() && freeEdit((R() || {}).fid) !== "open", tag = free ? " " + PRO_BADGE : "", f0 = fileOf(), toc = $("#pdeTocBtn");
-        wrap.insertAdjacentHTML("beforeend", `<div class="pde-menu pdr-dlmenu" role="menu">${free ? `<a role="menuitem" class="pde-mi pdr-mi-phone" href="${esc(fileHref(f0))}" ${fileAttr(f0)} target="_blank" rel="noopener noreferrer">${ico(IC.down)}<span><b>Download</b><span class="mini">This file as it is</span></span></a>` : `<button type="button" role="menuitem" class="pde-mi" data-act="pde-dl">${ico(IC.down)}<span><b>Download PDF</b><span class="mini">This PDF with your edits</span></span></button>`}<button type="button" role="menuitem" class="pde-mi" data-act="pde-ti">${ico('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4"/>')}<span><b>Turn In…${tag}</b><span class="mini">A copy to hand in: your name and the date at the top, page numbers, locked, under a size</span></span></button>${S.on ? "" : `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-rfind">${ico(IC.find)}<span><b>Find</b><span class="mini">A word or phrase in this reading</span></span></button>`}${!S.on && toc && !toc.hidden ? `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-toc">${ico(IC.toc)}<span><b>Contents</b><span class="mini">Jump to a chapter or section</span></span></button>` : ""}<button type="button" role="menuitem" class="pde-mi" data-act="pde-pf">${ico('<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14 4h6M17 1v6"/>')}<span><b>Teacher Feedback…${tag}</b><span class="mini">AI proofreads your paper and comments on it like a teacher</span></span></button><button type="button" role="menuitem" class="pde-mi" data-act="pde-ptools">${ico(IC.header)}<span><b>PDF Tools…${tag}</b><span class="mini">Page numbers, stamps, a watermark, fields, links, bookmarks, a password</span></span></button></div>`);
+        wrap.insertAdjacentHTML("beforeend", `<div class="pde-menu pdr-dlmenu" role="menu">${free ? `<a role="menuitem" class="pde-mi pdr-mi-phone" href="${esc(fileHref(f0))}" ${fileAttr(f0)} target="_blank" rel="noopener noreferrer">${ico(IC.down)}<span><b>Download</b><span class="mini">This file as it is</span></span></a>` : `<button type="button" role="menuitem" class="pde-mi" data-act="pde-dl">${ico(IC.down)}<span><b>Download PDF</b><span class="mini">This PDF with your edits</span></span></button>`}<button type="button" role="menuitem" class="pde-mi" data-act="pde-ti">${ico('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4"/>')}<span><b>Turn In…${tag}</b><span class="mini">A copy to hand in: your name and the date at the top, page numbers, locked, under a size</span></span></button>${S.on ? "" : `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-rfind">${ico(IC.find)}<span><b>Find</b><span class="mini">A word or phrase in this reading</span></span></button>`}${!S.on && toc && !toc.hidden ? `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-toc">${ico(IC.toc)}<span><b>Contents</b><span class="mini">Jump to a chapter or section</span></span></button>` : ""}<button type="button" role="menuitem" class="pde-mi" data-act="pde-pf">${ico('<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14 4h6M17 1v6"/>')}<span><b>Teacher Feedback…${P.locked() ? " " + PRO_BADGE : ""}</b><span class="mini">AI proofreads your paper and comments on it like a teacher</span></span></button><button type="button" role="menuitem" class="pde-mi" data-act="pde-ptools">${ico(IC.header)}<span><b>PDF Tools…${tag}</b><span class="mini">Page numbers, stamps, a watermark, fields, links, bookmarks, a password</span></span></button></div>`);
         placeMenu(wrap.querySelector(".pdr-dlmenu"), wrap);
         el.setAttribute("aria-expanded", "true"); setTimeout(() => { const m = wrap.querySelector(".pdr-dlmenu .pde-mi"); if (m) m.focus({preventScroll: true}); }, 20); break;
       }
@@ -120728,7 +120830,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     closeFind(){ if (!E || !E.rfind) return false; readFind(false); return true; },
     scanBtn: () => P.locked() || inPreview() ? "" : `<button type="button" class="btn small pde-scan-btn" data-act="pde-scan">${ico('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')}Scan to PDF</button>`,
     scan: () => scanOpen(null),
-    lib: {loadLib, loadFontkit, recode, protect, deliver, editedName, pdfBytesOf, ocrRead, ocrApply, aiWhoGets, me, todayText, imgData, keepImage, panelHead, ico, IC},
+    lib: {loadLib, loadFontkit, bakeOpts: list => bakeOpts(list), recode, protect, deliver, editedName, pdfBytesOf, ocrRead, ocrApply, aiWhoGets, me, todayText, imgData, keepImage, panelHead, ico, IC},
     active: () => !!(E && E.on),
     count: () => mine().length
   };
@@ -121668,7 +121770,7 @@ function reviewMemoryStore(){
           for (let n = 1; n <= pd.numPages; n++) { const tc = await (await pd.getPage(n)).getTextContent(); if (tc.items.filter(i => String(i.str || "").trim()).length < 3) need.push(n); }
           if (!need.length) { set("Already has text"); try { pd.destroy(); } catch (e) {} continue; }
           const read = await lib().ocrRead(pd, need, (d, t) => set(`Reading pages (${d} of ${t} done)…`)); try { pd.destroy(); } catch (e) {}
-          const base = pending.length ? (await pdeBake(L, bytes, pending.map(e => Object.assign({}, e)), {})).bytes : bytes;
+          const base = pending.length ? (await bakeAll(bytes, pending.map(e => Object.assign({}, e)), {})).bytes : bytes;
           out = (await lib().ocrApply(base, read)).bytes; label = `text recognized on ${need.length} page${need.length === 1 ? "" : "s"}`;
         } else {
           const edits = pending.map(e => Object.assign({}, e)).filter(e => !(act === "header" && e.k === "h") && !(act === "wm" && e.k === "m")), opts = {};
@@ -121676,7 +121778,7 @@ function reviewMemoryStore(){
           if (act === "wm") edits.push({id: uid(), a: rev.assetId, p: 1, k: "m", text: val("wm") || "DRAFT", fs: 60, c: "#c0262d", op: 0.18});
           if (act === "lock") opts.flatten = true;
           if (act === "small") { opts.compress = Number(val("dpi")) || 150; opts.recode = lib().recode; }
-          const r = await pdeBake(L, bytes, edits, opts); out = r.bytes;
+          const r = await bakeAll(bytes, edits, opts); out = r.bytes;
           label = {small: "made smaller", header: "header and page numbers added", wm: "watermark added", lock: "locked", pw: ""}[act];
           if (act === "small" && out.length >= bytes.length * 0.97) { set("Already small"); continue; }
         }
@@ -121686,6 +121788,17 @@ function reviewMemoryStore(){
     }
     if (zip.length) await deliverAny(zipMany(zip), "Protected PDFs.zip", "application/zip");
     msg.textContent = `${ok} changed${fail ? `, ${fail} couldn't be` : ""}.`; run.disabled = false; delete d.dataset.busy;
+  }
+  // the editor's waiting edits baked in with what they need (their pictures and signatures, and fonts added on this device), the
+  // same as the editor's own Save. If any of it isn't on this device the file is left as it is: the new version would lose them,
+  // and the waiting edits are taken off the file with it
+  async function bakeAll(bytes, edits, opts){
+    const need = edits.some(e => e && (e.ff || ((e.k === "i" || e.k === "x") && e.img)));
+    const extra = need && lib().bakeOpts ? await lib().bakeOpts(edits) : {};
+    const r = await pdeBake(await lib().loadLib(), bytes, edits, Object.assign({}, extra, opts));
+    const rp = r && r.report || {};
+    if (rp.missingImages || rp.missingFonts) throw new Error("This PDF has edits waiting whose pictures or fonts aren't on this device. Open it in Edit and save it first.");
+    return r;
   }
   // a new version of a file, made outside the reader (highlights and handwriting come along; its edits are now in the file)
   async function newVersion(fid, bytes, label){
@@ -121763,7 +121876,9 @@ function reviewMemoryStore(){
   }
   function toolGo(id){
     const d = document.getElementById("pdtTools"), fid = d && d.querySelector("#pdtToolFile") ? d.querySelector("#pdtToolFile").value : "";
-    if (P.locked()) { if (d && d.open) d.close(); if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(TOOLS_WHY); return; }
+    // free plan: the term's free PDF keeps its own PDF Tools (as in its reader); every other PDF, Convert and Batch are Pro
+    const ownFree = id !== "convert" && id !== "batch" && fid && window.SBPDE && SBPDE.freeEdit && SBPDE.freeEdit(fid) === "open";
+    if (P.locked() && !ownFree) { if (d && d.open) d.close(); if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(TOOLS_WHY); return; }
     if (id === "convert" || id === "batch") { if (d && d.open) d.close(); if (!lib()) return; if (id === "convert") convertOpen(); else batchOpen(); return; }
     if (!fid || !state.files[fid] || !(window.SBPDE && SBPDE.openTool)) return;
     if (d && d.open) d.close();
@@ -130591,7 +130706,11 @@ const VH = (() => {
   function bigLoss(before, after){
     if (!after) return false;
     const ch = deckChange(before, after), n = ((before && before.cards) || []).length;
-    return ch.gone >= 3 || (n > 0 && ch.gone === n) || ch.changed >= 3;
+    // reworded: the words on a card changed. Approving drafts or moving a picture card's boxes isn't a loss
+    const words = c => JSON.stringify([String((c && c.front) || ""), String((c && c.back) || ""), String((c && c.extra) || "")]);
+    const bm = new Map(((before && before.cards) || []).map(c => [c.id, c]));
+    const reworded = ((after && after.cards) || []).filter(c => bm.has(c.id) && words(bm.get(c.id)) !== words(c)).length;
+    return ch.gone >= 3 || (n > 0 && ch.gone === n) || reworded >= 3;
   }
   const norm = s => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   function lev(a, b){
@@ -131354,9 +131473,8 @@ async function run(id){
   if (lockedFor(id) && left(id) <= 0) { R.view = "locked"; draw(); return; }
   if (!R.rubric.trim()) { R.err = "Add the rubric first: paste it, or choose the file."; draw(); return; }
   if (R.draft.trim().split(/\s+/).length < 30) { R.err = R.draft.trim() ? "Your draft is too short to check. Paste at least a paragraph, upload it or pick a file." : "Add your draft first: paste it, upload it or pick a file."; draw(); return; }
-  // the free plan's free check is taken on the server before the AI starts; a failed one is given back only by the AI Worker
-  let took = false;
-  if (lockedFor(id)) { R.busy = true; const ok = await PLAN.takeRun("rubric", id); R.busy = false; if (!ok) { draw(); return; } took = true; }
+  // the free plan's free check is taken once the AI has checked the draft (below): an AI error, an answer that makes no sense or a
+  // cancel costs nothing. The check above already stops a month whose free one is spent before the AI starts
   const cr = crits(), draft = RBC.clip(R.draft, 60000), c = courseOf(t.courseId);
   const ac = typeof AbortController === "function" ? new AbortController() : null;
   R.ac = ac; R.busy = true; R.err = ""; draw();
@@ -131366,6 +131484,9 @@ async function run(id){
     if (ac && ac.signal.aborted) return;
     const out = RBC.parse(res && res.data, cr, draft.text);
     if (!out) throw Object.assign(new Error("The AI's answer didn't make sense. Try again."), {code: "bad"});
+    // the check worked: this month's free one is taken now, on the server (if it can't be, takeRun says why and nothing is kept)
+    if (lockedFor(id) && !(await PLAN.takeRun("rubric", id))) { if (R.ac === ac) { R.busy = false; R.ac = null; } if (R.tid === id && shown()) draw(); return; }
+    if (ac && ac.signal.aborted) return;
     // kept on the task (the last 5), so it is there after the app is closed and the next check can say what changed; a rubric the
     // student pasted or picked is kept with it, so it is asked for once
     const now = state.tasks[id];
@@ -131377,7 +131498,7 @@ async function run(id){
     }
     Object.assign(R, {res: out, run: runRec, cut: draft, view: "result", saved: 0});
   } catch (e) {
-    // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+    // (nothing to give back: the free check is taken only once the AI has checked the draft)
     if ((ac && ac.signal.aborted) || (e && e.code === "cancelled")) return;
     R.err = (e && e.message) || "Couldn't check your draft right now. Try again.";
     if (e && e.code === "nokey") R.view = "nokey";
@@ -132140,13 +132261,15 @@ async function check(){
   // going back to change answers before marking them doesn't take the free check twice
   const paid = selfMode() && me.paid;
   if (spent(me.exId) && !paid) { DRAFT.set(key(), me.text); upsell(me.exId); return; }
-  // the free plan's free check is taken on the server before the AI starts; a failed one is given back only by the AI Worker
-  let took = false;
-  if (locked(me.exId) && !paid) { if (me.busy) return; DRAFT.set(key(), me.text); me.busy = true; const ok = await PLAN.takeRun("teach", me.exId); me.busy = false; if (!ok) { draw(); return; } took = true; me.paid = true; dlg.addEventListener("close", () => { try { render(); } catch (e) {} }, {once: true}); }
+  // the free plan's free check: on this device's AI (the student marks their own answers) it's taken before they start marking;
+  // with any other AI it's taken once the AI has checked it (below), so a failed or cancelled check costs nothing
+  const takeFree = async () => { if (!locked(me.exId) || paid) return true; me.busy = true; const ok = await PLAN.takeRun("teach", me.exId); me.busy = false; if (!ok) return false; me.paid = true; dlg.addEventListener("close", () => { try { render(); } catch (e) {} }, {once: true}); return true; };
+  if (me.busy) return; DRAFT.set(key(), me.text);
   micStop();
   // the AI on this device: the student checks themselves against their material (selfMode)
   if (selfMode()) {
     if (!me.qs) { me.msg = `Add cards or notes to ${t.name} to check yourself against them.`; draw(); return; }
+    if (!(await takeFree())) { draw(); return; }
     me.self = {marks: me.qs.map((q, i) => (me.self && me.self.marks[i]) || "")}; me.msg = ""; draw();
     const f = me.el && me.el.querySelector(".tb-self .tb-mk"); if (f && f.focus) f.focus(); return;
   }
@@ -132171,14 +132294,17 @@ async function check(){
       parts: [{text: `Course: ${c ? c.name : "not given"}\nExam: ${ex.title}\nTopic: ${t.name}\n\n${items.length ? `<sources>\n${items.map(i => `[${i.ref}] ${i.text}`).join("\n\n").replace(/<\/?(sources|explanation)>/gi, " ")}\n</sources>\n\n` : ""}<explanation>\n${me.text.trim().slice(0, long).replace(/<\/?(sources|explanation)>/gi, " ")}\n</explanation>`}]});
     if (me.dropped) return;
     const got = parse(r && r.data, items, M);
-    // material about another topic: no score, nothing recorded, and the sheet says how to fix it
+    // material about another topic: no score, nothing recorded, and the sheet says how to fix it (and no free check is used)
     if (!me.general && got.fit === "no") { me.mis = {about: got.about}; done(); return; }
+    // the check worked: the free plan's free check is taken now (if it can't be, takeRun says why and the result isn't shown)
+    if (!(await takeFree())) { done(); return; }
+    if (me.dropped) return;
     me.res = Object.assign(got, {general: me.general, at: Date.now(), text: me.text, ans: me.ans.slice(), unread, pro: aiCfg("teach").provider === "studyboard"});
     LAST.set(kk, me.res); DRAFT.set(kk, me.text);
     try { record(me); } catch (e) {}
     try { finishSession(me); } catch (e) {}
   } catch (e) {
-    // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+    // (nothing to give back: the free check is taken only once the AI has checked it)
     if (me.dropped) return;
     me.msg = e && e.code === "cancelled" ? "" : (e && e.message) || "The AI couldn't check that right now. Try again.";
   }
@@ -133093,20 +133219,22 @@ async function begin(me){
     if (me.dropped) return;
     if (!me.general && !me.items.length && !me.again.length) { me.state = "empty"; draw(); return; }
     if (!aiReady()) { const a = [me.exId, me.topicId, me.opts]; if (dlg.open) dlg.close(); aiSetupSheet(true, {back: () => open(a[0], a[1], a[2])}); return; }
-    // the free plan's Quick Check is taken on the server before the AI starts (given back only by the AI Worker if its job fails)
-    if (locked(me.exId) && !me.took) {
-      if (left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("quiz", WHY); return; }
-      if (!(await PLAN.takeRun("quiz", null, {quiet: true, why: WHY}))) { if (dlg.open && Q === me) dlg.close(); return; }
-      me.took = true;
-    }
+    // the free plan's Quick Check: none left stops it before the AI starts; one is taken once the questions are written, so an AI
+    // error, a cancel or no questions costs nothing (and Try Again after one doesn't take another)
+    if (locked(me.exId) && !me.took && left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("quiz", WHY); return; }
     const qs = await write(me);
     if (me.dropped) return;
     if (!qs.length) throw new Error("Couldn't write questions from this material. Link a deck or note with more on this topic, then try again.");
+    if (locked(me.exId) && !me.took) {
+      if (!(await PLAN.takeRun("quiz", null, {quiet: true, why: WHY}))) { if (dlg.open && Q === me) dlg.close(); return; }
+      if (me.dropped) return;
+      me.took = true;
+    }
     Object.assign(me, {qs, i: 0, ans: [], state: "ready"});
     if (me.took) { try { PLAN.freeUsed("quiz"); } catch (e) {} }
     try { if (window.SBGS) SBGS.mark("p_quiz"); } catch (e) {}
   } catch (e) {
-    me.took = false;   // (its free use is given back by the AI Worker when its job failed, not from here)
+    // (nothing to give back: the free use is taken only once the questions are written)
     if (me.dropped) return;
     Object.assign(me, {state: "error", msg: (e && e.message) || "Couldn't write questions right now. Try again."});
   }
@@ -133392,9 +133520,11 @@ function open(o){
     const go = $("#slvGo"), typed = ($("#slvText").value || "").trim();
     if (!S.srcs.length && typed.length < 8) { fail("Add a photo of the question, or type it."); return; }
     if (S.srcs.reduce((s, x) => s + aiSourceBytes(x), 0) > AI_LIMIT_BYTES) { fail("That photo is too big to send. Try a smaller one."); return; }
-    // the free plan's free problem is taken on the server before the AI starts (a failed job's is given back by the AI Worker only)
+    // the free plan's free problems: none left stops it before the AI starts; one is taken once the solution is worked out, so a
+    // photo it can't read, an AI error or a cancel costs nothing
+    if (S.busy) return;
+    if (locked() && !(PLAN.runsLeft("solve") > 0)) { PLAN.runsGone("solve"); return; }
     let took = false;
-    if (locked()) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("solve", null, {quiet: true}); S.busy = false; if (!ok) return; took = true; }
     phoneStop(); go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${S.srcs.length ? "Reading the question…" : "Working it through…"}`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -133403,6 +133533,12 @@ function open(o){
       const R = SOLVE.clean(r.data, fill);
       S.busy = false; if (S.dropped) return;
       if (!SOLVE.ok(R)) throw aiErr("empty", R.note || (S.srcs.length ? "Couldn't read a question in that photo. Try a closer, sharper photo of just the one question, or type it." : "Couldn't work that one out. Try wording the question in full."));
+      if (locked()) {
+        S.busy = true; const ok = await PLAN.takeRun("solve", null, {quiet: true}); S.busy = false;
+        if (S.dropped) return;
+        if (!ok) { plain(); status.textContent = ""; go.disabled = false; go.classList.remove("busy"); return; }
+        took = true;
+      }
       S.result = R; S.typed = typed; S.shown = oneAtATime() ? 1 : R.steps.length; S.simGot = "";
       S.pool = toPool(S.course, R.question, R.answer, false);
       try { if (window.SBGS) SBGS.mark("p_solve"); } catch (e) {}
@@ -133410,7 +133546,7 @@ function open(o){
       if (took) PLAN.freeUsed("solve");
       draw(); sheetReady(KK, null, "Your worked solution is ready");
     } catch (e) {
-      // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+      // (nothing to give back: the free problem is taken only once it's worked out)
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
       if (sheetKept(KK)) toast("Couldn't solve that one. Open Stuck? again to see why.", null, {label: "Open", fn: () => sheetResume(KK)}, {error: true});
@@ -134018,9 +134154,10 @@ function open(exId){
     if (lockedHere(exId) && left() <= 0) { sheetDrop("mock"); lockedSheet(ex); return; }
     const go = $("#mkGo"), minutes = Math.round(Number($("#mkMin").value));
     if (!(minutes >= 5 && minutes <= 300)) { fail("Set the time allowed, from 5 to 300 minutes."); return; }
-    // the free plan's free mock is taken on the server before the AI starts; a failed one is given back only by the AI Worker
+    // the free plan's free mock is taken once the paper is written (below): too little material, an AI error or a cancel costs
+    // nothing. The check above already stops a term whose free one is spent before the AI starts
+    if (S.busy) return;
     let took = false;
-    if (lockedHere(exId)) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("mock", exId, {quiet: true, why: WHY}); S.busy = false; if (!ok) return; took = true; }
     go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading your material…`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -134056,6 +134193,14 @@ function open(exId){
       S.busy = false; if (S.dropped) return;
       const fmtNotes = ((P && P.format) || String((r.data || {}).format || "")).trim().slice(0, 1500);
       if (S.past && fmtNotes) saveStyle(ex.courseId, Object.assign({name: S.past.name, notes: fmtNotes, at: Date.now()}, S.shape && S.shape.asked ? {asked: S.shape.asked} : {}, S.shape && S.shape.minutes ? {minutes: S.shape.minutes} : {}));
+      // the term's free mock is taken now, on the server under its lock; if it can't be (spent on another device meanwhile, signed
+      // out, offline) takeRun says why and the paper isn't kept
+      if (lockedHere(exId)) {
+        S.busy = true; const ok = await PLAN.takeRun("mock", exId, {quiet: true, why: WHY}); S.busy = false;
+        if (S.dropped) return;
+        if (!ok) { plain(); status.textContent = ""; go.disabled = false; go.classList.remove("busy"); return; }
+        took = true;
+      }
       // saved as a quiz in the course's deck (a quiz-only deck is made when the course has none)
       const cur = decksArr().find(d => d.courseId === (ex.courseId || "") && !isQuizHolder(d)) || decksArr().find(d => d.courseId === (ex.courseId || ""));
       const d = cur ? clone(cur) : normDeck({id: uid(), created: Date.now(), quizOnly: true, name: `${c ? courseLabel(c) + " " : ""}Mock Exams`.slice(0, 120), courseId: ex.courseId || ""});
@@ -134067,7 +134212,7 @@ function open(exId){
       sheetDrop("mock");
       ready({exId, deckId: d.id, quizId: qz.id, qs, minutes, short: qs.length < S.n ? S.n : 0, unread: mat.unread, whole: mat.whole, fixed, gaps: qs.filter(q => q.source === GAP).length});
     } catch (e) {
-      // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+      // (nothing to give back: the free mock is taken only once the paper is written)
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
       if (sheetKept("mock")) toast("Couldn't write your mock exam. Open it again to see why.", null, {label: "Open", fn: () => sheetResume("mock")}, {error: true});
@@ -135013,7 +135158,7 @@ const CITE = (() => {
   const NAMES = ["author", "editor", "translator", "container-author", "director", "interviewer", "recipient"];
   const STR = ["title", "title-short", "container-title", "container-title-short", "collection-title", "collection-number", "publisher", "publisher-place", "event-title", "event-place", "genre", "medium", "dimensions", "number", "number-of-pages", "number-of-volumes", "volume", "issue", "page", "section", "edition", "version", "DOI", "ISBN", "ISSN", "PMID", "URL", "language", "note", "archive", "archive_location", "references", "authority", "chapter-number", "status", "source"];
   // an organisation, not a person: no comma, and a word like University or Association (or wrapped in {braces}, as BibTeX does)
-  const ORG = /\b(organi[sz]ation|association|institute|institution|department|university|college|society|council|agency|cent(er|re)|ministry|office|bureau|foundation|committee|commission|board|inc|ltd|llc|corp(oration)?|company|group|news|press|times|post|journal|government|nations|bank|fund|network|project|team|staff|editors|service|services|museum|library|school|hospital|clinic|authority|trust|union|federation|alliance|coalition|party|court|congress|parliament|senate|state|city|county|bbc|cnn|npr|nasa|who|unesco|unicef)\b/i;
+  const ORG = /\b(organi[sz]ation|association|institute|institution|department|university|college|society|council|agency|cent(er|re)s?|ministry|office|bureau|foundation|committee|commission|board|inc|ltd|llc|corp(oration)?|company|group|news|press|times|post|journal|government|nations|bank|fund|network|project|team|staff|editors|service|services|museum|library|school|hospital|clinic|authority|trust|union|federation|alliance|coalition|party|court|congress|parliament|senate|state|city|county|bbc|cnn|npr|nasa|who|unesco|unicef)\b/i;
   function person(p){
     p = sq(p).replace(/^(and|&)\s+/i, ""); if (!p) return null;
     const lit = /^\{(.+)\}$/.exec(p); if (lit) return {literal: sq(lit[1])};
@@ -135023,10 +135168,36 @@ const CITE = (() => {
     let i = w.length - 1; while (i > 1 && /^(van|von|de|del|della|da|di|la|le|du|der|den|ter|bin|al|dos|das)$/i.test(w[i - 1])) i--;
     return {family: w.slice(i).join(" "), given: w.slice(0, i).join(" ")};
   }
+  // RIS names are "Family, Given"; with no comma it's an organisation, or "Smith JA" from some exporters
+  function risPerson(p){
+    p = sq(p); if (!p || p.includes(",")) return person(p);
+    const m = /^(\S+)\s+([A-Z]{1,3})$/.exec(p); if (m) return {family: m[1], given: m[2].split("").join(". ") + "."};
+    return /\s/.test(p) ? {literal: p} : person(p);
+  }
+  // PY is often just the year; Y1/DA may carry the month and day too ("2020/05/14/")
+  function risDate(...ds){
+    const ps = ds.map(d => parseDate(sq(d).replace(/\/+$/, "").replace(/\//g, "-"))).filter(Boolean);
+    const n = d => (d["date-parts"] || [[]])[0].length;
+    return ps.reduce((a, b) => !a ? b : (n(b) > n(a) && (b["date-parts"] || [[]])[0][0] === (a["date-parts"] || [[]])[0][0]) ? b : a, null);
+  }
+  // " and " between names, outside {braces} ("{Centers for Disease Control and Prevention}" is one name)
+  function splitAnd(s){
+    const out = []; let depth = 0, cur = "";
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === "{") depth++; else if (ch === "}") depth = Math.max(0, depth - 1);
+      if (!depth) { const m = /^\s+and\s+/i.exec(s.slice(i)); if (m) { out.push(cur); cur = ""; i += m[0].length - 1; continue; } }
+      cur += ch;
+    }
+    out.push(cur); return out;
+  }
+  // one line naming an organisation, whatever words are in it: no comma, and a word like University, or a small joining word a
+  // person's name doesn't have ("Centers for Disease Control and Prevention", "Bill and Melinda Gates Foundation")
+  const orgLine = l => !l.includes(",") && (ORG.test(l) || /\s(of|for|the|on|in|at)\s/i.test(l));
   // Names typed one per line (or split by ;), "Family, Given" or "Given Family"; BibTeX's "and" lists too
   function names(text){
     const s = String(text || "").replace(/\r/g, "");
-    const parts = /[\n;]/.test(s) ? s.split(/[\n;]+/) : s.split(/\s+and\s+/i);
+    const parts = /[\n;]/.test(s) ? s.split(/[\n;]+/) : orgLine(s.trim()) ? [s] : splitAnd(s);
     return parts.map(person).filter(Boolean).slice(0, 60);
   }
   const nameText = a => a.literal ? (/,|\s/.test(a.literal) && !ORG.test(a.literal) ? `{${a.literal}}` : a.literal) : a.given ? `${a.family}, ${a.given}` : a.family ? a.family + "," : "";
@@ -135149,7 +135320,8 @@ const CITE = (() => {
   const BIB_TYPE = {article: "article-journal", book: "book", mvbook: "book", inbook: "chapter", incollection: "chapter", bookinbook: "chapter", inproceedings: "paper-conference", conference: "paper-conference", proceedings: "book",
     phdthesis: "thesis", mastersthesis: "thesis", thesis: "thesis", techreport: "report", report: "report", online: "webpage", electronic: "webpage", www: "webpage", unpublished: "document", manual: "report", booklet: "book", inreference: "entry-encyclopedia", dataset: "dataset", software: "software", video: "motion_picture", movie: "motion_picture"};
   const BIB_MON = {jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12};
-  function bibNames(v){ return String(v || "").split(/\s+and\s+/i).map(x => { x = x.trim(); if (/^\{[^{}]*\}$/.test(x)) return {literal: detex(x)}; return person(detex(x)); }).filter(Boolean); }
+  // ("and others" is BibTeX's "et al.": not a person called others)
+  function bibNames(v){ return splitAnd(String(v || "")).map(x => x.trim()).filter(x => x && !/^others$/i.test(x)).map(x => { if (/^\{[\s\S]*\}$/.test(x) && !/\}\s*\S[\s\S]*\{/.test(x)) return {literal: detex(x)}; return person(detex(x)); }).filter(Boolean); }
   function parseBibTeX(text){
     const s = String(text || ""), out = [], macros = {};
     let i = 0;
@@ -135179,11 +135351,11 @@ const CITE = (() => {
         fields[name] = val;
       }
       if (kind === "string") { Object.assign(macros, Object.fromEntries(Object.entries(fields).map(([a, b]) => [a, b]))); continue; }
-      const f = n => detex(fields[n] || ""), type = BIB_TYPE[kind] || (fields.url ? "webpage" : "document");
+      const f = n => detex(fields[n] || ""), raw = n => sq(String(fields[n] || "").replace(/\\url\s*\{([^}]*)\}/g, "$1").replace(/[{}]/g, "").replace(/\\([_%&#$~])/g, "$1")), type = BIB_TYPE[kind] || (fields.url ? "webpage" : "document");
       const it = {type, title: f("title"), author: bibNames(fields.author), editor: bibNames(fields.editor), translator: bibNames(fields.translator),
         "container-title": f("journaltitle") || f("journal") || f("booktitle") || (type === "webpage" ? f("organization") || f("howpublished") : ""),
         volume: f("volume"), page: f("pages").replace(/\s*-+\s*/g, "–"), publisher: f("publisher") || f("school") || f("institution") || (type !== "webpage" ? f("organization") : ""),
-        "publisher-place": f("address") || f("location"), DOI: f("doi"), ISBN: f("isbn"), ISSN: f("issn"), URL: f("url") || (/^https?:/.test(f("howpublished")) ? f("howpublished") : ""), edition: f("edition"), "collection-title": f("series"),
+        "publisher-place": f("address") || f("location"), DOI: raw("doi"), ISBN: f("isbn"), ISSN: f("issn"), URL: raw("url") || (/^https?:/.test(raw("howpublished")) ? raw("howpublished") : ""), edition: f("edition"), "collection-title": f("series"),
         note: f("note"), ann: f("annote") || f("annotation"), genre: kind === "phdthesis" ? "PhD thesis" : kind === "mastersthesis" ? "Master's thesis" : f("type"), "event-title": f("eventtitle"), src: key};
       if (type === "article-journal") it.issue = f("number") || f("issue"); else if (f("number")) it.number = f("number");
       const mon = f("month").toLowerCase(), mo = BIB_MON[mon.slice(0, 3)] || Number(mon) || 0;
@@ -135211,10 +135383,10 @@ const CITE = (() => {
     return out.map(({ty, f}) => {
       const g = (...ks) => { for (const k of ks) if (f[k] && f[k][0]) return f[k][0]; return ""; }, all = (...ks) => ks.flatMap(k => f[k] || []);
       const type = RIS_TYPE[ty] || "document", sn = g("SN"), isbn = sn && /^[\dX-]{10,17}$/i.test(sn.replace(/\s/g, "")) && sn.replace(/[^\dX]/gi, "").length >= 10;
-      const it = {type, title: g("TI", "T1", "CT"), author: all("AU", "A1").map(person).filter(Boolean), editor: (type === "chapter" ? all("A2", "ED") : all("ED")).map(person).filter(Boolean),
+      const it = {type, title: g("TI", "T1", "CT"), author: all("AU", "A1").map(risPerson).filter(Boolean), editor: (type === "chapter" ? all("A2", "ED") : all("ED")).map(person).filter(Boolean),
         "container-title": type === "chapter" ? g("BT", "T2") : g("T2", "JO", "JF", "JA", "BT"), volume: g("VL"), issue: g("IS"), page: [g("SP"), g("EP")].filter(Boolean).join("–"),
         publisher: g("PB"), "publisher-place": g("CY", "PP"), DOI: g("DO"), URL: g("UR", "L2"), edition: g("ET"), "collection-title": type === "chapter" ? "" : g("T3"), ann: all("N1", "RN").join("\n"), genre: g("M3"),
-        issued: parseDate(g("PY", "Y1", "DA").replace(/\/+$/, "").replace(/\//g, "-")), accessed: parseDate(g("Y2").replace(/\//g, "-"))};
+        issued: risDate(g("PY"), g("Y1"), g("DA")), accessed: parseDate(g("Y2").replace(/\//g, "-"))};
       if (isbn) it.ISBN = sn; else if (sn) it.ISSN = sn;
       return clean(it);
     }).filter(x => x.title || x.author);
@@ -135243,7 +135415,7 @@ const CITE = (() => {
       const f = [], add = (k, v) => { if (v) f.push(`  ${k} = {${bibEsc(v)}}`); }, dp = dateParts(it.issued);
       if (it.author) f.push(`  author = {${it.author.map(bibName).join(" and ")}}`); if (it.editor) f.push(`  editor = {${it.editor.map(bibName).join(" and ")}}`);
       add("title", it.title); add(it.type === "article-journal" ? "journal" : it.type === "webpage" ? "organization" : "booktitle", it["container-title"]);
-      add("year", dp[0]); if (dp[1]) add("month", ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"][dp[1] - 1]);
+      add("year", dp[0]); if (dp[1]) add("month", ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"][dp[1] - 1]); if (dp[2]) add("day", dp[2]);
       add("volume", it.volume); add("number", it.issue || it.number); add("pages", it.page && it.page.replace(/–/g, "--")); add("publisher", it.publisher); add("address", it["publisher-place"]); add("edition", it.edition); add("series", it["collection-title"]);
       add("doi", it.DOI); add("isbn", it.ISBN); add("issn", it.ISSN); add("url", it.URL); add("urldate", isoOf(it.accessed)); add("annote", it.ann && sq(it.ann));
       return `@${BIB_OUT[it.type] || "misc"}{${key},\n${f.join(",\n")}\n}`;
@@ -135334,7 +135506,11 @@ const CITE = (() => {
   /* The draft check (no AI). kind: author-date | author (MLA) | numeric | note; style: the CSL id */
   const YEAR = /\b(1[5-9]\d\d|20\d\d)[a-z]?\b|\bn\.\s?d\./;
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const famRe = f => new RegExp("(^|[^\\p{L}])" + reEsc(f) + "($|[^\\p{L}])", "iu");
+  // a name as the draft may type it: ’ or ', and with or without its accents (Müller, Muller; García, Garcia), so the match keeps
+  // the draft's own offsets (nothing is folded in the draft itself)
+  const ACC = (() => { const m = {}; for (let c = 0xC0; c <= 0x24F; c++) { const ch = String.fromCodePoint(c), b = ch.normalize("NFD")[0]; if (/[a-z]/.test(b) && ch !== b && ch.toLowerCase() === ch) m[b] = (m[b] || "") + ch; } return m; })();
+  const famPat = f => [...String(f).normalize("NFD").replace(/\p{M}/gu, "")].map(ch => /['’‘ʼ`]/.test(ch) ? "['’‘ʼ`]" : ACC[ch.toLowerCase()] ? `[${ch.toLowerCase()}${ACC[ch.toLowerCase()]}]\\p{M}*` : reEsc(ch)).join("");
+  const famRe = f => new RegExp("(^|[^\\p{L}])" + famPat(f) + "($|[^\\p{L}])", "iu");
   const keyName = s => familyOf((s.author || s.editor || [])[0]) || sq(s.title).split(" ").slice(0, 2).join(" ");
   const HEADS = {"apa": "References", "modern-language-association": "Works Cited", "chicago-author-date": "References", "chicago-notes-bibliography": "Bibliography", "ieee": "References", "harvard-cite-them-right": "Reference list", "american-medical-association": "References", "american-sociological-association": "References"};
   const headingOf = (style, kind) => HEADS[style] || (kind === "note" ? "Bibliography" : "References");
@@ -135433,7 +135609,8 @@ const CITE = (() => {
     const out = [], n = src ? (src.author || []).length : 0, famOk = !!(n && c.auth[0] && famRe(familyOf(src.author[0])).test(c.auth[0]));
     if (P.yr) {
       if (!c.yrs.length) { if (!narr) out.push("year"); }
-      else if (!narr && P.ay === ", " && !/,/.test(c.ay)) out.push("ay-comma");
+      // ("How Much Sleep Do Teens Need," 2022): APA puts the comma inside the quotation marks
+      else if (!narr && P.ay === ", " && !/,/.test(c.ay) && !(c.title && /,["']$/.test(c.names))) out.push("ay-comma");
       else if (!narr && P.ay === " " && /,/.test(c.ay)) out.push("ay-nocomma");
     } else if (P.yr === 0 && c.yrs.length) out.push("noyear");
     if (c.page) {
@@ -135633,7 +135810,18 @@ const CITE = (() => {
     const cite = (id, at, len) => { cited.add(id); if (!(id in firstAt)) firstAt[id] = [at, len]; };
     const slip = (t, at, len) => { if (!slips.has(t)) slips.set(t, [at, len]); };
     // a source with no author or title has no name to look for: famRe("") would match every citation, so leave it out
-    const named = sources.filter(s => keyName(s)), match = seg => named.filter(s => famRe(keyName(s)).test(seg));
+    const named = sources.filter(s => keyName(s));
+    // a group's abbreviation, given once in the draft: "(World Health Organization [WHO], 2021)", then "(WHO, 2021)"
+    const abbr = new Map(); { const AB = /\[(\p{Lu}[\p{Lu}&]{1,9})\]/gu; let a; while ((a = AB.exec(body))) { const pre = body.slice(Math.max(0, a.index - 160), a.index), s = named.find(x => new RegExp("(^|[^\\p{L}])" + famPat(keyName(x)) + "\\s*$", "iu").test(pre)); if (s && !abbr.has(a[1])) abbr.set(a[1], s); } }
+    const match = seg => { const h = named.filter(s => famRe(keyName(s)).test(seg)); if (!h.length) abbr.forEach((s, k) => { if (new RegExp(`(^|[^\\p{L}])${reEsc(k)}($|[^\\p{L}])`, "u").test(seg) && !h.includes(s)) h.push(s); }); return h; };
+    // two sources by people with the same family name: "(Smith, 2018)" is the one from 2018, and the one Smith wrote alone, not Smith & Jones
+    const narrow = (list, seg, names) => {
+      if (list.length < 2) return list;
+      const ys = (seg.match(/(?:1[5-9]\d\d|20\d\d)/g) || []), nm = names || seg;
+      let l = ys.length ? list.filter(s => ys.includes(String(yearOf(s)))) : list; if (!l.length) l = list;
+      if (l.length > 1) { const co = l.filter(s => (s.author || []).slice(1).some(a => familyOf(a) && famRe(familyOf(a)).test(nm))), solo = l.filter(s => (s.author || []).length <= 1); l = co.length ? co : /\s(&|and)\s|\bet\.?\s*al\b/i.test(nm) ? l : solo.length ? solo : l; }
+      return l;
+    };
     const inRef = nm => !!(ref && nm && nm.length > 1 && famRe(nm).test(ref.body));
     // another work by the same author: the draft's own list has an entry for that name and the year cited, and no source by that name is from
     // that year (so "Flegr et al. (2019)" isn't Flegr's 2013 source with a wrong year: it's a different paper)
@@ -135644,23 +135832,27 @@ const CITE = (() => {
       const nm = foldL(((String(name || "").match(/[\p{Lu}][\p{L}'’-]+/u) || [])[0]) || keyName(list[0])); return !!nm && refEnts.some(e => e.startsWith(nm) && ys.some(y => e.slice(0, 400).includes(y)));
     };
     const fmts = [], mism = [], parsed = [];
-    let m; const PAR = /\(([^()\n]{2,200})\)/g;
+    let m; const PAR = /\(([^()\n]{1,200})\)/g;
     while ((m = PAR.exec(body))) {
       const at = m.index, len = m[0].length, segsP = m[1].split(/;\s*/).map(sq).filter(Boolean), multi = segsP.length > 1, inOne = [];
       segsP.forEach(seg => {
-        const hasYear = YEAR.test(seg), hits0 = match(seg), other = hasYear && otherWork(hits0, seg, (/^[“"]?([\p{Lu}][\p{L}'’-]+)/u.exec(seg) || [])[1]), hits = other ? [] : hits0, mlaLike = /^[“"]?[\p{Lu}][\p{L}'’-]+.*?\s\d{1,4}(?:[–-]\d+)?$/u.test(seg) && !hasYear;
+        const hasYear = YEAR.test(seg), hits0 = narrow(match(seg), seg), other = hasYear && otherWork(hits0, seg, (/^[“"]?([\p{Lu}][\p{L}'’-]+)/u.exec(seg) || [])[1]), hits = other ? [] : hits0, mlaLike = /^[“"]?[\p{Lu}][\p{L}'’-]+.*?\s\d{1,4}(?:[–-]\d+)?$/u.test(seg) && !hasYear;
         let nb = [], nbOther = other;
         if (hits.length) hits.forEach(s => cite(s.id, at, len));
         else if (hasYear) {
           // "Walker (2017)": the brackets hold only the year, so the name is just before them, in the same sentence.
           // A citation that starts with a name, "(Carskadon 2011)", is matched by that name alone (never by a name further back)
           const lead = /^[“"]?[\p{Lu}]/u.test(seg), before = lead ? "" : body.slice(Math.max(0, at - 60), at).split(/(?<!\b(?:al|e\.g|i\.e|cf|vs|ed|eds|Dr|Mr|Mrs|Ms|Prof|St))[.?!;)]\s/).pop().split(/\s+/).slice(-6).join(" ");
-          nb = before ? named.filter(s => famRe(keyName(s)).test(before)) : [];
           const nn0 = lead ? null : narrName(body, at);
+          nb = before ? narrow(named.filter(s => famRe(keyName(s)).test(before)), seg, nn0 ? nn0.names : before) : [];
           if (nb.length && otherWork(nb, seg, nn0 && nn0.names)) { nb = []; nbOther = true; }
           if (nb.length) nb.forEach(s => cite(s.id, at, len));
           // "Flegr (2013)": the name goes with it, so it can be found in the draft's list
           else if (/^[“"]?[\p{Lu}]/u.test(seg) || /(\p{Lu}[\p{L}'’-]+)\s*$/u.test(before) || nn0) unknown.push([nn0 ? `${nn0.names} (${seg})` : seg, at, len]);
+        } else if (kind === "author" && /^(?:(?:pp?|paras?)\.\s*)?\d{1,4}(?:\s*[–-]\s*\d{1,4})?$/.test(seg)) {
+          // MLA: the author named in the sentence, the page alone in brackets
+          const sent = body.slice(Math.max(0, at - 240), at).split(/(?<!\b(?:al|e\.g|i\.e|cf|vs|ed|eds|Dr|Mr|Mrs|Ms|Prof|St))[.?!]\s/).pop();
+          narrow(named.filter(s => famRe(keyName(s)).test(sent)), seg, sent).forEach(s => cite(s.id, at, len));
         } else if (mlaLike && kind === "author" && !/^(p|pp|para|ch|fig|figure|table|see|chapter|section)\b/i.test(seg)) unknown.push([seg, at, len]);
         // the citation's format in this style
         if (P.num || P.note) {
@@ -136285,8 +136477,13 @@ const freeLeft = () => { const L = wsPlan(); try { return L && L.runsLeft ? L.ru
 // (the free paper is the free plan's paper slot, "one of each": PLAN.unlocked opens every Pro tool on it until the day after it's due)
 const lockedFor = id => !!(window.SBPRO && SBPRO.locked()) && !(id && wsPlan() && wsPlan().unlocked && wsPlan().unlocked(id));
 // this term's free paper, its window over: it opens to read and export only
-const readOnly = id => { const L = wsPlan(); try { return !!(id && lockedFor(id) && L && L.freeEnded && L.freeEnded(id)); } catch (e) { return false; } };
-const RO_WHY = "The free plan's Writing Studio on this paper ended the day after it was due. You can still read it and export it; more work on it comes with Studyboard Pro.";
+const freeOver = id => { const L = wsPlan(); try { return !!(id && L && L.freeEnded && L.freeEnded(id)); } catch (e) { return false; } };
+// read and export only: the free paper after its window, or a paper worked on with Pro (or the free weeks) that's locked now. Pro
+// locks making new things, never opening what was made: its sources, quotes, outline and draft stay readable and exportable
+const readOnly = id => !!(id && lockedFor(id) && (freeOver(id) || hasData(state.tasks[id])));
+const RO_WHY_ENDED = "The free plan's Writing Studio on this paper ended the day after it was due. You can still read it and export it; more work on it comes with Studyboard Pro.";
+const RO_WHY_MADE = "This paper's Writing Studio work was made with Studyboard Pro. You can still read it and export it; more work on it comes with Pro.";
+const roWhy = id => freeOver(id) ? RO_WHY_ENDED : RO_WHY_MADE;
 // what a free account sees on the paper's button: nothing once it's this paper's, "1 free this term" while there's one, else PRO
 const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="mini rb-free free-tag">${esc(wsPlan().freeLabel("writing"))}</span>` : ' <span class="pro-badge">PRO</span>';
 // A paper still to come this term worth clearly more than this one (5 points of the course grade more, and at least half as much
@@ -136294,25 +136491,33 @@ const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="min
 function biggerPaper(t){
   try {
     const w0 = weightOf(t), today = todayISO();
-    // the free paper comes back each term the server counts (January to April, May to August, September to December)
-    const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)), end = m <= 4 ? `${y}-04-30` : m <= 8 ? `${y}-08-31` : `${y}-12-31`;
+    // the free paper comes back each term the server counts (January to May, June to July, August to December)
+    const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)), end = m <= 5 ? `${y}-05-31` : m <= 7 ? `${y}-07-31` : `${y}-12-31`;
     const c = allTasks().filter(x => x !== t && x.id !== t.id && eligible(x) && x.status !== "done" && x.due && x.due >= today && x.due <= end && shownWeight(x))
       .map(x => ({x, w: weightOf(x)})).filter(o => o.w >= w0 + 5 && o.w >= w0 * 1.5).sort((a, b) => b.w - a.w || a.x.due.localeCompare(b.x.due));
     return c.length ? c[0].x : null;
   } catch (e) { return null; }
 }
 // offer this term's free paper (asked first: it's one a term); resolves true once it's this paper's
+// true: the free paper is on it now; null: the Pro sheet was opened instead; false: not now
 async function useFree(id){
   const t = state.tasks[id], L = wsPlan(); if (!t || !L) return false;
-  if (!(freeLeft() > 0)) { if (L.runsGone) L.runsGone("writing", PRO_WHY); else L.openSheet(PRO_WHY); return false; }
+  if (!(freeLeft() > 0)) { if (L.runsGone) L.runsGone("writing", PRO_WHY); else L.openSheet(PRO_WHY); return null; }
+  // a paper already past its due date (or one whose free window has been and gone) can't take the free paper: the server keeps
+  // the claim to yesterday at the earliest, so it would be spent on a day or less
+  if (freeOver(id)) { toast("The free plan's Pro tools on this paper ended the day after it was due. It's still here to read and export."); return false; }
+  if (t.due && t.due < todayISO()) { toast("This paper's due date has passed. Keep the free paper for one still to come, or change the due date if it's moved.", null, {label: "See Pro", fn: () => L.openSheet(PRO_WHY)}); return false; }
   // the free paper lasts until the day after it's due, so it needs a due date first
   if (L.askDue && !(await L.askDue(id))) return false;
   // one a term: when a paper still to come this term is worth clearly more, say so, so the free paper isn't spent on a 6% reflection
   // with the 20% project still ahead
   const big = biggerPaper(t), bw = big ? shownWeight(big) : null;
   const ahead = big ? ` ${big.title}${bw ? ` (${Math.round(bw.w * 10) / 10}% of your grade${big.due ? ", due " + fmtShort(big.due) : ""})` : big.due ? ` (due ${fmtShort(big.due)})` : ""} is worth more. You could save it for that.` : "";
-  const a = await askBox({title: "Use Your Free Paper?", text: `You get one free paper a term. Use it on ${t.title}? Sources, quotes, an outline and a citation check, until the day after it's due.${ahead}`, yes: "Use It Here", alt: "See Pro", no: big ? "Save It" : "Not Now"});
-  if (a === "alt") { L.openSheet(PRO_WHY); return false; }
+  // the server keeps the claim to this term's last day at the latest: say so when the paper is due after it
+  const due = (state.tasks[id] || t).due, end = due && L.clampDue ? L.clampDue(due) : due;
+  const until = end && due && end < due ? `until ${fmtShort(end)}, the end of this term` : "until the day after it's due";
+  const a = await askBox({title: "Use Your Free Paper?", text: `You get one free paper a term. Use it on ${t.title}? Sources, quotes, an outline and a citation check, ${until}.${ahead}`, yes: "Use It Here", alt: "See Pro", no: big ? "Save It" : "Not Now"});
+  if (a === "alt") { L.openSheet(PRO_WHY); return null; }
   if (a !== true) return false;
   return !!(await L.takeRun("writing", id, {quiet: true, why: PRO_WHY}));
 }
@@ -136600,7 +136805,7 @@ function readerBar(fid){
 // What the reader shows by a highlight just made, when it can go straight to a paper
 function hlPop(fid, h){
   if (!h || h.m || !window.SBPRO || quotedIn(fid, h.id)) return "";
-  const x = readerTarget(fid); if (!x || lockedFor(x.t.id)) return "";
+  const x = readerTarget(fid); if (!x || lockedFor(x.t.id) || readOnly(x.t.id)) return "";
   return `<span class="mini pdr-pop-lbl">Highlighted.</span><button type="button" class="btn small primary" data-act="pdr-paper-to" data-id="${esc(h.id)}" data-t="${esc(x.t.id)}" title="Add it to ${esc(x.t.title)}">Add as Quote</button>`;
 }
 function openReader(tid, fid, page){
@@ -136619,14 +136824,22 @@ dlg.addEventListener("close", () => {
   fromReader(RD.tid);
 });
 
+const roAsked = new Set();
 function open(id, tab){
   const t = state.tasks[id]; if (!t) return;
   const ro = readOnly(id);
+  // a paper's free Rubric Check (the free plan's allowance) opens in its own sheet
+  if (lockedFor(id) && tab === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) { SBRUBRIC.open(id); return; }
   if (lockedFor(id) && !ro) {
-    // a paper's free Rubric Check (the free plan's allowance) opens in its own sheet
-    if (tab === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) { SBRUBRIC.open(id); return; }
     // this term's free paper, offered for this one; else the Pro sheet
     useFree(id).then(ok => { if (ok) open(id, tab); });
+    return;
+  }
+  // a paper with work on it from Pro (or the free weeks): this term's free paper is offered first, as on any other paper, once a
+  // visit; Not Now opens the work to read and export
+  if (ro && !freeOver(id) && freeLeft() > 0 && !(t.due && t.due < todayISO()) && !roAsked.has(id)) {
+    roAsked.add(id);
+    useFree(id).then(ok => { if (ok !== null) open(id, tab); });
     return;
   }
   // the free paper after its window: open to read and export only
@@ -136675,9 +136888,10 @@ function addItems(t, items, label){
   return {added: ids.length, dup, ids};
 }
 // Other open papers in the same course, for "Also Add to Another Paper?"
-const otherPapers = t => !t || !t.courseId ? [] : allTasks().filter(x => x.id !== t.id && x.courseId === t.courseId && x.status !== "done" && eligible(x) && (!x.due || x.due >= todayISO())).sort((a, b) => String(a.due || "9").localeCompare(String(b.due || "9"))).slice(0, 3);
+const otherPapers = t => !t || !t.courseId ? [] : allTasks().filter(x => x.id !== t.id && x.courseId === t.courseId && x.status !== "done" && eligible(x) && !lockedFor(x.id) && (!x.due || x.due >= todayISO())).sort((a, b) => String(a.due || "9").localeCompare(String(b.due || "9"))).slice(0, 3);
 function alsoAdd(from, to, ids){
   const a = state.tasks[from], b = state.tasks[to]; if (!a || !b) return;
+  if (lockedFor(to)) { try { PLAN.openSheet(PRO_WHY); } catch (e) {} return; }
   const items = wsOf(a).src.filter(s => ids.includes(s.id)).map(s => { const c = Object.assign({}, s); delete c.id; return c; });
   const r = addItems(b, items, `Added ${items.length === 1 ? "it" : items.length + " sources"} to ${b.title}`);
   if (!r.added) toast(`Already in ${b.title}`);
@@ -137272,11 +137486,15 @@ function draw(fresh){
    to read still work, and every other control says why it doesn't (save() keeps nothing new either) */
 const RO_OK = "[data-ws-tab], [data-ws-go], [data-ws-export], [data-ws-x], [data-ws-xsrc], [data-ws-bibcopy], [data-ws-copy], [data-ws-ccopy], [data-ws-openf], [data-ws-vback], [data-act=\"close\"], [data-act=\"ws-pro\"], .ws-ro-note *";
 let roAt = 0;
-function roSay(){ if (Date.now() - roAt < 1500) return; roAt = Date.now(); toast(RO_WHY, null, {label: "See Pro", fn: () => { try { PLAN.openSheet(PRO_WHY); } catch (e) {} }}); }
+function roSay(){ if (Date.now() - roAt < 1500) return; roAt = Date.now(); toast(roWhy(W.ro), null, {label: "See Pro", fn: () => { try { PLAN.openSheet(PRO_WHY); } catch (e) {} }}); }
 function roGuard(){
   const el = W.el; if (!el) return;
   const body = el.querySelector(".ws-body");
-  if (body && !body.querySelector(".ws-ro-note")) body.insertAdjacentHTML("afterbegin", `<p class="mini ws-ro-note free-unlocked" role="note">Read and export only: this paper's free Writing Studio ended the day after it was due. <button type="button" class="btn small" data-act="ws-pro">See Pro</button></p>`);
+  // a paper worked on with Pro: this term's free paper can go on it (when there's one), and everything works on it again
+  const ended = freeOver(W.ro), canUse = !ended && freeLeft() > 0;
+  if (body && !body.querySelector(".ws-ro-note")) body.insertAdjacentHTML("afterbegin", `<p class="mini ws-ro-note free-unlocked" role="note">${ended ? "Read and export only: this paper's free Writing Studio ended the day after it was due." : "Read and export only: this paper's Writing Studio work was made with Studyboard Pro."} ${canUse ? `<button type="button" class="btn small" data-ws-usefree>Use This Term's Free Paper Here</button> ` : ""}<button type="button" class="btn small" data-act="ws-pro">See Pro</button></p>`);
+  const uf = body && body.querySelector("[data-ws-usefree]");
+  if (uf && !uf.__sb) { uf.__sb = true; uf.addEventListener("click", () => { const id = W.ro, tab = W.tab; useFree(id).then(ok => { if (ok) { W.ro = ""; open(id, tab); } }); }); }
   el.querySelectorAll("textarea, input:not([type=checkbox]):not([type=radio])").forEach(i => { i.readOnly = true; });
   if (el.__sbRo) return; el.__sbRo = true;
   const stop = e => {
@@ -138659,7 +138877,7 @@ svg.ws-zic{display:block;flex:none}
 `;
 document.head.appendChild(css);
 
-window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, planLine, draftOf, isEssay, freeNote, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, milestoneOf, reviewHtml, planNote};
+window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, planLine, draftOf, isEssay, freeNote, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, paperOpen: id => !!(id && state.tasks[id] && !lockedFor(id) && !readOnly(id)), milestoneOf, reviewHtml, planNote};
 })();
 /* ===== module: 99-rail-toggle.js ===== */
 /* In a flashcard or quiz session on a wide screen, a small round handle on the side menu's edge (the app's own back chevron,
@@ -147542,10 +147760,9 @@ const LINKCARDS = (() => {
       if (tr.length < 40) { say("Paste the video's transcript first."); const t = document.getElementById("aiYtTr"); if (t) t.focus(); return; }
       pasted = LINKCARDS.cleanTranscript(tr).text || tr;
     }
-    // the free plan's one a term is taken on the server before anything is sent; a link that fails gives it back
-    let took = false;
-    if (locked()) { if (o.job.busy) return; o.job.busy = true; const ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("link", null, {why: WHY}); o.job.busy = false; if (!ok) return; took = true; }
-    const job = o.job; job.busy = true; go.disabled = true; go.classList.add("busy");
+    // the free plan's one a term is counted when the cards are made (below, once the AI has made them): a link that fails, an AI
+    // error or a cancel costs nothing. blocked() above already stops a spent term before anything is sent
+    const job = o.job; if (job.busy) return; job.busy = true; go.disabled = true; go.classList.add("busy");
     const ac = typeof AbortController === "function" ? new AbortController() : null;
     job.ac = ac;
     const who = esc(aiBrandName());
@@ -147575,6 +147792,9 @@ const LINKCARDS = (() => {
       if (!r.title) r.title = title;
       if (d.archived) (r.notes = r.notes || []).unshift(`Made from the Internet Archive's copy of this page from ${aiArchDate(d.archived.date)}, because the site doesn't let apps read it. It may be a little out of date.`);
       try { aiRememberStyle(o.custom); } catch (e) {}
+      // the term's free one is taken now, on the server, under its lock (two devices can't both use the last one); if it can't be
+      // taken (spent elsewhere meanwhile, signed out, offline) takeRun says why and the cards aren't shown
+      if (locked()) { const ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("link", null, {why: WHY}); if (!ok) { done(); st.textContent = ""; return; } }
       job.busy = false;
       const show = ctx => o.keepKey ? sheetReady(o.keepKey, () => aiReviewSheet(r, ctx), aiReadyMsg(r)) : aiReviewSheet(r, ctx);
       show({deck: o.deck, courseId: o.courseId, style: o.style, styleName: o.styleName, sources: [title], mode: o.mode, keepKey: o.keepKey, withSave: deck => {
@@ -147586,7 +147806,7 @@ const LINKCARDS = (() => {
         return [{kind: "note", id: n.id, after: n}];
       }});
     } catch (e) {
-      // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+      // (nothing to give back: the free use is taken only once the cards are made)
       if (e && e.code === "cancelled") return;
       if (!(e && e.link)) console.warn(e);
       done();

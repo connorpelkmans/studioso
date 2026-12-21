@@ -1147,7 +1147,9 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const interval = (s, r) => Math.min(MAX, Math.max(1, Math.round(s / FACTOR * (Math.pow(r, 1 / DECAY) - 1))));
     const BOXS = [0.6, 1.2, 3, 7, 14, 30];
     function seed(c){
-      if (c.fs && c.fs.s > 0 && c.fs.d >= 1) return {s: Number(c.fs.s), d: Number(c.fs.d)};
+      // c.fs is the card's memory as of the day it was set (l); a review on Classic timing since then (Review Timing switched, or Pro
+      // ended and came back) moved the card on without it, so it's stale and the card's box and record say more
+      if (c.fs && c.fs.s > 0 && c.fs.d >= 1 && !(c.fs.l && c.last && c.fs.l !== c.last)) return {s: Number(c.fs.s), d: Number(c.fs.d)};
       if (!(c.seen > 0)) return null;
       const acc = ((c.right || 0) + 1) / ((c.seen || 0) + 2);
       return {s: BOXS[Math.max(0, Math.min(5, c.box | 0))], d: clampD(9 - acc * 6)};
@@ -1295,7 +1297,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     if (!seen.length || !day || day <= today) return null;
     let sum = 0;
     seen.forEach(c => {
-      const fs = c.fs && Number(c.fs.s) > 0 ? c.fs : FSRS.seed(c), last = c.last && isDate(c.last) ? c.last : today;
+      const fs = FSRS.seed(c), last = c.last && isDate(c.last) ? c.last : today;
       sum += keepUp(fs, last < today ? last : today, day, target(d), 0);
     });
     return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft).length};
@@ -1477,7 +1479,9 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 
   /* Studying an image card */
   const typeOn = () => !P.locked() && !!(state.settings && state.settings.icType);
-  const peekOf = (f, c) => f && f.icPeek && f.icPeek.id === c.id ? f.icPeek.on : [];
+  // a card's typed answer, peeks and focus belong to this showing of it: a missed card that comes back later starts fresh
+  const icAt = (f, c) => c.id + "@" + (f && f.i);
+  const peekOf = (f, c) => f && f.icPeek && f.icPeek.id === icAt(f, c) ? f.icPeek.on : [];
   const zoomOf = (f, c) => { if (!f.icZoom || f.icZoom.id !== c.id) f.icZoom = {id: c.id, s: 1, x: 0, y: 0}; return f.icZoom; };
   function studyCard(d, c, f){
     const im = c.img || {}, m = masksOf(im), idx = maskIdx(c), mine = new Set(idx), mode = modeOf(im), back = !!f.flipped, pk = peekOf(f, c), L = labelsOf(d, c), z = zoomOf(f, c);
@@ -1494,7 +1498,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       const seen = pk.includes(j), open = back || seen, t = L.lab[j] || "", first = !L.grp[j] || L.grp[j][0] === j;
       return `<button type="button" class="ci-box other${open ? " peek" : ""}" style="${st}" data-act="pro-ic-peek" data-id="${j}" aria-pressed="${open}" aria-label="${open ? `${t ? esc(t) : "Label shown"}. Cover it again` : "Another label, covered. Peek at it"}">${sh}${seen && first ? tag(b, t) : ""}</button>`;
     }).join("");
-    const typed = f.icTyped && f.icTyped.id === c.id ? f.icTyped : null;
+    const typed = f.icTyped && f.icTyped.id === icAt(f, c) ? f.icTyped : null;
     const verdict = back && typed ? `<p class="ic-verdict ${typed.res}" role="status">${typed.res === "right" ? "Right!" : typed.res === "close" ? `Close enough. You typed “${esc(typed.given)}”.` : typed.given ? `Not quite. You typed “${esc(typed.given)}”.` : "You didn't type an answer."}</p>` : "";
     return `<div class="ic-study${back ? " is-back" : ""}" style="--c:${esc(colorOf(d.courseId))}" data-ic-card="${esc(c.id)}">
       <div class="ic-top"><span class="ic-side">${back ? "Back" : "Front"}</span><span class="mini">${esc(modeName(mode))}</span><span class="spacer"></span>${P.locked() || noLab(c) ? "" : `<button type="button" class="btn small" data-act="pro-ic-type" aria-pressed="${typeOn()}">Type Answers</button>`}</div>
@@ -1515,11 +1519,11 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
         e.preventDefault();
         const s = curStudy(); if (!s || s.f.flipped) return;
         const given = String((fm.querySelector("input") || {}).value || "").trim(), g = given ? gradeWritten(given, s.c.back) : {correct: false};
-        s.f.icTyped = {id: s.c.id, given, res: g.correct ? (g.close ? "close" : "right") : "wrong"};
+        s.f.icTyped = {id: icAt(s.f, s.c), given, res: g.correct ? (g.close ? "close" : "right") : "wrong"};
         s.f.flipped = true; render();
         const r = $(`.rate-btn.${g.correct ? "good" : "again"}`); if (r) r.focus();
       });
-      if (cur.f.icFocus !== cur.c.id) { cur.f.icFocus = cur.c.id; const inp = fm.querySelector("input"); if (inp) inp.focus({preventScroll: true}); }
+      if (cur.f.icFocus !== icAt(cur.f, cur.c)) { cur.f.icFocus = icAt(cur.f, cur.c); const inp = fm.querySelector("input"); if (inp) inp.focus({preventScroll: true}); }
     }
   });
   window.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && e.target && e.target.closest && e.target.closest('.ic-study [data-act="pro-ic-peek"], .ic-study .ic-zbar button, .ic-study [data-act="pro-ic-type"]')) e.stopImmediatePropagation(); }, true);
@@ -1527,7 +1531,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const s = curStudy(); if (!s) return;
     if (act === "pro-ic-peek") {
       const j = Number(id), L = labelsOf(s.d, s.c), grp = L.grp[j] || [j], on = peekOf(s.f, s.c).slice(), open = on.includes(j);
-      s.f.icPeek = {id: s.c.id, on: open ? on.filter(k => !grp.includes(k)) : on.concat(grp)};
+      s.f.icPeek = {id: icAt(s.f, s.c), on: open ? on.filter(k => !grp.includes(k)) : on.concat(grp)};
       render(); const b = $(`.ic-study [data-act="pro-ic-peek"][data-id="${j}"]`); if (b) b.focus();
     } else if (act === "pro-ic-type") {
       if (P.locked()) { proWhy("Typing your answers is part of Studyboard Pro."); return; }
@@ -1765,7 +1769,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   const TOOLS = [["rect", "Box"], ["oval", "Oval"], ["free", "Freehand"], ["pan", "Pan"]];
   function openEditor(deckId, queue){
     // free plan: picture cards someone already made can still be edited; making cards from new pictures is Pro
-    if (P.locked() && !(queue.length && queue.every(it => it.edit))) { proWhy("Picture cards are part of Studyboard Pro."); return; }
+    if (P.locked() && !(queue.length && queue.every(it => it.edit || (it.draft && it.cardIds && it.cardIds.length)))) { proWhy("Picture cards are part of Studyboard Pro."); return; }
     if (!queue.length) { toast("No pictures to make cards from."); return; }
     OC = {deckId, queue, i: 0, sel: [], mode: queue[0].mode || "one", tool: "rect", multi: false, zoom: {s: 1, x: 0, y: 0}, made: 0, saved: 0};
     openSheet(`<div class="sheet pro-sheet oc-sheet">${head(queue[0].edit ? "Edit Picture Cards" : "Picture Cards")}<div class="sheet-body oc-body"></div><div class="sheet-foot"><button type="button" class="btn" data-act="pro-oc-skip" id="ocSkip">Skip Picture</button><span class="spacer"></span><button type="button" class="btn primary" data-act="pro-oc-keep" id="ocKeep">Keep Cards</button></div></div>`);
@@ -1929,10 +1933,16 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     }
   });
   async function keepCurrent(){
-    const it = OC.queue[OC.i], boxes = it.boxes.filter(x => String(x.t || "").trim()), deckId = OC.deckId;
+    // one save at a time: a second tap while the picture is being stored would save it twice and skip the next picture
+    if (!OC || OC.busy) return;
+    const oc = OC, step = OC.i, it = OC.queue[OC.i], boxes = it.boxes.filter(x => String(x.t || "").trim()), deckId = OC.deckId;
     if (!state.decks[deckId]) return;
-    const key = boxes.length ? it.key || await storeImage(it.blob, (it.src || "image") + ".jpg") : "";
-    if (!OC || !state.decks[deckId]) return;
+    const btns = () => ["#ocKeep", "#ocSkip"].map(s => dlg.querySelector(s)).filter(Boolean);
+    oc.busy = true; btns().forEach(b => { b.disabled = true; });
+    let key;
+    try { key = boxes.length ? it.key || await storeImage(it.blob, (it.src || "image") + ".jpg") : ""; }
+    finally { oc.busy = false; btns().forEach(b => { b.disabled = false; }); }
+    if (OC !== oc || OC.i !== step || !state.decks[deckId]) return;
     const d = clone(state.decks[deckId]), ids = it.cardIds || [], prev = d.cards.filter(c => ids.includes(c.id)), at = d.cards.findIndex(c => ids.includes(c.id));
     d.cards = d.cards.filter(c => !ids.includes(c.id));
     const made = boxes.length ? cardsFor(key, it, boxes, OC.mode, false, prev) : [];
@@ -1942,6 +1952,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     stepEditor();
   }
   function skipCurrent(){
+    if (OC.busy) return;
     const it = OC.queue[OC.i];
     if (it.draftIds || (it.draft && it.cardIds)) { const ids = it.draftIds || it.cardIds, d = clone(state.decks[OC.deckId]); if (d) { d.cards = d.cards.filter(c => !ids.includes(c.id)); d.updated = Date.now(); saveDeck(d, null); } }
     stepEditor();
@@ -1956,8 +1967,10 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   /* Reviews outside a study session (Diagram Practice with Count as a Review on) */
   function reviewCard(d, c, rating){
     const sm = cardRated(d, c, rating);
+    // as in a study session (boxAfter): a card looked at again before it's due keeps its level, so Try Again doesn't push it out
+    c.box = typeof boxAfter === "function" ? boxAfter(Object.assign({}, c, {seen: c.seen || 0, box: c.box || 0}), rating) : rating === "again" ? 0 : Math.min(5, (c.box || 0) + 1);
     c.seen = (c.seen || 0) + 1; c.last = todayISO(); c.rate = rating;
-    if (rating === "again") { c.box = 0; c.wrong = (c.wrong || 0) + 1; } else { c.box = Math.min(5, (c.box || 0) + 1); c.right = (c.right || 0) + 1; }
+    if (rating === "again") c.wrong = (c.wrong || 0) + 1; else c.right = (c.right || 0) + 1;
     c.due = nextDue(c.box, rating);
     if (sm) { c.box = sm.box; c.due = sm.due; }
   }
@@ -2136,7 +2149,8 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   /* Deck page */
   function deckBtns(d){
     const drafts = d.cards.filter(c => c.draft && c.img).length;
-    if (P.locked()) return "";
+    // free plan: picture-card drafts made on Pro can still be checked (kept or thrown away); Diagram Practice is Pro
+    if (P.locked()) return drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : "";
     return `${practiceSets(d).length ? `<button class="btn" data-act="pro-dp-open" data-id="${esc(d.id)}">Practice Diagram</button>` : ""}${drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : ""}`;
   }
   hook("act", (act, el, id) => {
@@ -2146,6 +2160,8 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       case "pro-dk-timing": { if (dlg.open) dlg.close(); try { localStorage.setItem("studyboard:setCat", "study"); } catch (e) {} if (typeof menuSheet === "function") menuSheet(); try { if (window.SBUI && SBUI.reveal) SBUI.reveal('[data-us-key="fc-timing"]'); } catch (e) {} return true; }
       case "pro-dk-weak": { const w = typeof weakSpots === "function" ? weakSpots([id]).cards.slice(0, 5) : []; if (w.length) startStudy([id], w.map(x => x.c.id)); return true; }
       // From Slides or a Photo (beside Add Card): picture cards, Pro; the free plan sees what it does
+      // Your Picture Cards (free plan, a deck with picture cards made on Pro): the list, to fix their covers (filesSheet's free branch)
+      case "pro-cf-sets": if (dlg.open) dlg.close(); filesSheet(id); return true;
       case "pro-cf-open": if (dlg.open) dlg.close(); if (P.locked()) { proWhy("Picture cards are part of Studyboard Pro: cards made from your slides, diagrams and photos, with the labels covered."); return true; } filesSheet(id); return true;
       case "pro-cf-scan": scanPicked(); return true;
       case "pro-ic-drafts": { const d = state.decks[id]; if (!d) return true; const q = draftQueue(d); if (dlg.open) dlg.close(); openEditor(id, q); return true; }
@@ -2496,9 +2512,16 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     setTimeout(() => { try { window.print(); } catch (err) { toast("Printing isn't available here."); } setTimeout(done, 1500); }, 60);
   }
   const fileName = () => { const k = (KINDS.find(x => x[0] === PR.kind) || [])[1] || "Studyboard", ex = state.tasks[PR.exam]; return (PR.kind === "prep" || PR.kind === "sheet") && ex ? `${ex.title} ${k}` : PR.kind === "week" ? `${k} ${PR.week}` : k; };
+  let printing = false;
   async function doPrint(mode){
-    if (!PR) return;
-    if (P.locked()) { if (!(printLeft() > 0)) { printGone(); return; } if (!(typeof PLAN !== "undefined" && PLAN && PLAN.takeRun && await PLAN.takeRun("print")) || !PR) return; }
+    // one at a time: a double click would take the term's free print twice (the second opening the Pro sheet over the print)
+    if (!PR || printing) return;
+    if (P.locked()) {
+      if (!(printLeft() > 0)) { printGone(); return; }
+      printing = true; let ok = false;
+      try { ok = !!(typeof PLAN !== "undefined" && PLAN && PLAN.takeRun && await PLAN.takeRun("print")); } finally { setTimeout(() => { printing = false; }, 600); }
+      if (!ok || !PR) return;
+    }
     const keep = Object.assign({}, PR, {keep: true});
     printRaw(build(), PR.paper, PR.opts.color, {mode: mode === "save" ? "save" : "print", name: fileName()});
     PR = keep;
@@ -5035,7 +5058,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (act === "pdr-task") { const t = state.tasks[id], f = readingOf(t); if (!f) return true; if (dlg.open) dlg.close(); setTimeout(() => open(f.id, 0, {task: t.id}), 0); return true; }
     if (!R) return true;
     // free plan: reading and highlighting are free; comments, cards, Add to Paper and the other tools are Pro (PDR_PRO)
-    if (R.free && PDR_PRO.has(act)) { hidePop(); proWhy(READ_WHY); return true; }
+    // (the term's free Writing Studio paper is open on the free plan: Add as Quote to it works, as in the Studio)
+    const paperOk = act === "pdr-paper-to" && window.SBWRITE && SBWRITE.paperOpen && SBWRITE.paperOpen(el.dataset.t);
+    if (R.free && PDR_PRO.has(act) && !paperOk) { hidePop(); proWhy(READ_WHY); return true; }
     const byId = x => mine().find(h => h.id === x);
     switch (act) {
       case "pdr-go": goTo(stepPage(R.cur, Number(id) || 1)); break;
@@ -5406,6 +5431,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-lc{font-size:.85rem;color:var(--ink);background:color-mix(in srgb,#FFD84D 22%,var(--surface));border-radius:6px;padding:3px 6px;white-space:pre-wrap}
 .pdr-lt.struck{text-decoration:line-through}
 .pdr-page .textLayer{position:absolute;text-align:initial;inset:0;overflow:clip;opacity:1;line-height:1;-webkit-text-size-adjust:none;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;caret-color:CanvasText;z-index:2;--min-font-size:1;--text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size));--min-font-size-inv:calc(1 / var(--min-font-size))}
+.pdr-page .textLayer:is([data-main-rotation="90"],[data-main-rotation="180"],[data-main-rotation="270"]){inset:0 auto auto 0}
+.pdr-page .textLayer[data-main-rotation="90"]{transform:rotate(90deg) translateY(-100%)}
+.pdr-page .textLayer[data-main-rotation="180"]{transform:rotate(180deg) translate(-100%,-100%)}
+.pdr-page .textLayer[data-main-rotation="270"]{transform:rotate(270deg) translateX(-100%)}
 .pdr-page .textLayer :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0% 0%}
 .pdr-page .textLayer > :not(.markedContent),.pdr-page .textLayer .markedContent span:not(.markedContent){z-index:1;--font-height:0;font-size:calc(var(--text-scale-factor) * var(--font-height));--scale-x:1;--rotate:0deg;transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv))}
 .pdr-page .textLayer .markedContent{display:contents}
@@ -5768,7 +5797,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     one: (id, blob) => dTx(["parts"], "readwrite", t => { const os = t.objectStore("parts"); os.delete(range(id)); os.put(blob, id + ":c" + pad(0)); }).catch(() => {}),
     del: id => dTx(["meta", "parts"], "readwrite", t => { t.objectStore("meta").delete(id); t.objectStore("parts").delete(range(id)); }).catch(() => {})
   };
-  const draftMeta = R => ({id: R.draftId, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], mkind: R.mkind || {}, typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, turns: turnsKept(R), follow: followKept(R), ln: R.ln ? {doc: String(R.ln.doc || "").slice(0, 300000), title: String(R.ln.title || "").slice(0, 120)} : null, sn: R.sn || {}, tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
+  // (free/counted: a free class keeps being the free class it was taken for, so a draft saved after a reload keeps its tools)
+  const draftMeta = R => ({id: R.draftId, free: !!R.free, counted: !!R.counted, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], mkind: R.mkind || {}, typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, turns: turnsKept(R), follow: followKept(R), ln: R.ln ? {doc: String(R.ln.doc || "").slice(0, 300000), title: String(R.ln.title || "").slice(0, 120)} : null, sn: R.sn || {}, tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
   let draftT = 0;
   const draftSoon = () => { clearTimeout(draftT); draftT = setTimeout(() => { if (REC && REC.draftId) D.meta(draftMeta(REC)).then(loadDrafts); }, 600); };
   const loadDrafts = () => D.list().then(l => { DRAFTS = l.filter(d => !(REC && REC.draftId === d.id)).sort((a, b) => b.at - a.at); if (ui.tab === "courses" && ui.courseId) render(); });
@@ -5784,7 +5814,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     let cut = null;
     if (!segs.length || m.cutEnd != null) { cut = cutter(blob.type); try { for (const ch of chunks) { cut.feed(new Uint8Array(await ch.arrayBuffer())); if (cut.state === "bad") break; } } catch (e) {} }
     if (REC && REC.view !== "setup" && REC.view !== "done") { sheet(); return; }
-    REC = {view: "review", draftId: id, cid: m.cid, fixed: !!courseOf(m.cid), title: m.title || titleFor(m.cid), blob, url: URL.createObjectURL(blob), dur: m.dur || 0, mime: m.mime, t0: m.at,
+    REC = {view: "review", draftId: id, free: !!m.free, counted: !!m.counted, cid: m.cid, fixed: !!courseOf(m.cid), title: m.title || titleFor(m.cid), blob, url: URL.createObjectURL(blob), dur: m.dur || 0, mime: m.mime, t0: m.at,
       segs, cut, cutEnd: m.cutEnd != null ? m.cutEnd : null, text: m.text || "", by: m.by || "", marks: m.marks || [], mkind: m.mkind && typeof m.mkind === "object" ? m.mkind : {}, typed: Array.isArray(m.typed) ? m.typed : [], segAt: Array.isArray(m.segAt) ? m.segAt : [], turns: m.turns && typeof m.turns === "object" ? m.turns : {}, follow: m.follow && typeof m.follow === "object" ? m.follow : {}, ln: m.ln && typeof m.ln === "object" && m.ln.doc ? m.ln : null, sn: m.sn && typeof m.sn === "object" ? m.sn : {}, tp: Array.isArray(m.tp) ? m.tp : [], tpLive: !!m.tpLive, pieces: [], chunks: [], keep: !!caps.assets || sbActive() || !!DESK};
     lecParts(REC);
     DRAFTS = DRAFTS.filter(d => d.id !== id);
@@ -5914,7 +5944,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     draw();
   }
 
+  // one start at a time: a second tap while the first is still opening the microphone (or asking the server) would take a second
+  // free class and open a second microphone that's never closed
   async function start(){
+    const R0 = REC; if (!R0 || R0.starting) return;
+    R0.starting = true;
+    try { await startNow(); } finally { R0.starting = false; }
+  }
+  async function startNow(){
     // felt as it starts: iOS turns haptics off while the microphone is recording, so this comes before it opens
     sbHaptic("lift");
     const c = $("#lecCourse"), cap = $("#lecCap");
@@ -5924,8 +5961,6 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (REC.captions && !aiCapsHere()) capLocal(true);
     try { if (window.SBGS) SBGS.mark("p_lec"); } catch (e) {}
     try { if (window.SBMOMENT) SBMOMENT.used("lecture"); } catch (e) {}
-    // the free plan's free lecture is taken on the server before recording starts
-    if (REC.free && !REC.counted) { const R0 = REC, ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("lecture", null, {quiet: true, why: LEC_WHY}); if (!ok || REC !== R0) return; REC.counted = true; }
     let stream;
     REC.err = ""; REC.errBtn = "";
     REC.aiCaps = REC.captions && capsKind() === "ai";
@@ -5942,6 +5977,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       } else REC.err = e && e.name === "NotFoundError" ? "No microphone was found. Plug one in or turn it on, then try again." : e && e.name === "NotReadableError" ? "Another app is using the microphone. Close it, then try again." : "Couldn't start the microphone.";
       draw(); return;
     }
+    // the free plan's free class is taken on the server as recording starts, once the microphone is open (a microphone that's
+    // blocked or missing costs nothing); if it can't be taken the microphone is closed again
+    if (REC.free && !REC.counted) {
+      const R0 = REC, ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("lecture", null, {quiet: true, why: LEC_WHY});
+      if (!ok || REC !== R0) { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} if (REC === R0) draw(); return; }
+      REC.counted = true;
+    }
+    if (REC.stream && REC.stream !== stream) { try { REC.stream.getTracks().forEach(t => t.stop()); } catch (e) {} }
     try { if (window.SBMIC) SBMIC.hold(stream); } catch (e) {}
     // the microphone taken away mid-class (another app, a call, the system): what was recorded is saved, and it says so,
     // instead of the clock running on over nothing (stopping it ourselves, in release(), doesn't fire "ended")
@@ -7202,8 +7245,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     $("#lecAddGo").addEventListener("click", async () => {
       const go = $("#lecAddGo"), msg = $("#lecAddMsg"), typed = $("#lecAddText").value.trim();
       if (!file && typed.length < 20) { msg.textContent = "Choose a file or paste your notes first."; return; }
-      const g = await captureGate(); if (!g.ok) return;
-      go.disabled = true; msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${file ? "Reading the file…" : "Saving…"}`;
+      // one save at a time: a second tap while the free class is being taken would take another and save the class twice
+      if (go.disabled) return; go.disabled = true;
+      const g = await captureGate(); if (!g.ok) { go.disabled = false; return; }
+      msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${file ? "Reading the file…" : "Saving…"}`;
       let text = typed, att = [];
       if (file) {
         try {

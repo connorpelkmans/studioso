@@ -168,20 +168,22 @@ async function begin(me){
     if (me.dropped) return;
     if (!me.general && !me.items.length && !me.again.length) { me.state = "empty"; draw(); return; }
     if (!aiReady()) { const a = [me.exId, me.topicId, me.opts]; if (dlg.open) dlg.close(); aiSetupSheet(true, {back: () => open(a[0], a[1], a[2])}); return; }
-    // the free plan's Quick Check is taken on the server before the AI starts (given back only by the AI Worker if its job fails)
-    if (locked(me.exId) && !me.took) {
-      if (left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("quiz", WHY); return; }
-      if (!(await PLAN.takeRun("quiz", null, {quiet: true, why: WHY}))) { if (dlg.open && Q === me) dlg.close(); return; }
-      me.took = true;
-    }
+    // the free plan's Quick Check: none left stops it before the AI starts; one is taken once the questions are written, so an AI
+    // error, a cancel or no questions costs nothing (and Try Again after one doesn't take another)
+    if (locked(me.exId) && !me.took && left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("quiz", WHY); return; }
     const qs = await write(me);
     if (me.dropped) return;
     if (!qs.length) throw new Error("Couldn't write questions from this material. Link a deck or note with more on this topic, then try again.");
+    if (locked(me.exId) && !me.took) {
+      if (!(await PLAN.takeRun("quiz", null, {quiet: true, why: WHY}))) { if (dlg.open && Q === me) dlg.close(); return; }
+      if (me.dropped) return;
+      me.took = true;
+    }
     Object.assign(me, {qs, i: 0, ans: [], state: "ready"});
     if (me.took) { try { PLAN.freeUsed("quiz"); } catch (e) {} }
     try { if (window.SBGS) SBGS.mark("p_quiz"); } catch (e) {}
   } catch (e) {
-    me.took = false;   // (its free use is given back by the AI Worker when its job failed, not from here)
+    // (nothing to give back: the free use is taken only once the questions are written)
     if (me.dropped) return;
     Object.assign(me, {state: "error", msg: (e && e.message) || "Couldn't write questions right now. Try again."});
   }

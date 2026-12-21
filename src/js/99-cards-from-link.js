@@ -301,10 +301,9 @@ const LINKCARDS = (() => {
       if (tr.length < 40) { say("Paste the video's transcript first."); const t = document.getElementById("aiYtTr"); if (t) t.focus(); return; }
       pasted = LINKCARDS.cleanTranscript(tr).text || tr;
     }
-    // the free plan's one a term is taken on the server before anything is sent; a link that fails gives it back
-    let took = false;
-    if (locked()) { if (o.job.busy) return; o.job.busy = true; const ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("link", null, {why: WHY}); o.job.busy = false; if (!ok) return; took = true; }
-    const job = o.job; job.busy = true; go.disabled = true; go.classList.add("busy");
+    // the free plan's one a term is counted when the cards are made (below, once the AI has made them): a link that fails, an AI
+    // error or a cancel costs nothing. blocked() above already stops a spent term before anything is sent
+    const job = o.job; if (job.busy) return; job.busy = true; go.disabled = true; go.classList.add("busy");
     const ac = typeof AbortController === "function" ? new AbortController() : null;
     job.ac = ac;
     const who = esc(aiBrandName());
@@ -334,6 +333,9 @@ const LINKCARDS = (() => {
       if (!r.title) r.title = title;
       if (d.archived) (r.notes = r.notes || []).unshift(`Made from the Internet Archive's copy of this page from ${aiArchDate(d.archived.date)}, because the site doesn't let apps read it. It may be a little out of date.`);
       try { aiRememberStyle(o.custom); } catch (e) {}
+      // the term's free one is taken now, on the server, under its lock (two devices can't both use the last one); if it can't be
+      // taken (spent elsewhere meanwhile, signed out, offline) takeRun says why and the cards aren't shown
+      if (locked()) { const ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("link", null, {why: WHY}); if (!ok) { done(); st.textContent = ""; return; } }
       job.busy = false;
       const show = ctx => o.keepKey ? sheetReady(o.keepKey, () => aiReviewSheet(r, ctx), aiReadyMsg(r)) : aiReviewSheet(r, ctx);
       show({deck: o.deck, courseId: o.courseId, style: o.style, styleName: o.styleName, sources: [title], mode: o.mode, keepKey: o.keepKey, withSave: deck => {
@@ -345,7 +347,7 @@ const LINKCARDS = (() => {
         return [{kind: "note", id: n.id, after: n}];
       }});
     } catch (e) {
-      // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+      // (nothing to give back: the free use is taken only once the cards are made)
       if (e && e.code === "cancelled") return;
       if (!(e && e.link)) console.warn(e);
       done();
