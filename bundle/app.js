@@ -1107,9 +1107,9 @@ function normTask(t){
   }
   // a reading's page count (its time comes from the pages and the course's reading pace when it has no hours of its own)
   if (t.pages !== undefined) { const n = Math.round(Number(t.pages)); if (n >= 1 && n <= 5000) t.pages = n; else delete t.pages; }
-  // a reading whose title names its pages ("Read Casebook pp. 135-165", from a syllabus) keeps them as its page count, so the
+  // a reading whose title names its pages ("Read Casebook pp. 135-165" or "Reading 1 (40 pages)", from a syllabus) keeps them as its page count, so the
   // course's reading pace learns from it like a reading typed with its pages
-  if (t.pages === undefined && t.type === "Reading" && !(Number(t.hours) > 0)) { const m = /\bp{1,2}\.?\s*(\d{1,4})\s*[-–—]\s*(\d{1,4})\b/i.exec(String(t.title || "")); if (m) { const a = +m[1], b = +m[2]; if (b >= a && b - a < 2000) t.pages = b - a + 1; } }
+  if (t.pages === undefined && t.type === "Reading" && !(Number(t.hours) > 0)) { const m = /\bp{1,2}\.?\s*(\d{1,4})\s*[-–—]\s*(\d{1,4})\b/i.exec(String(t.title || "")); if (m) { const a = +m[1], b = +m[2]; if (b >= a && b - a < 2000) t.pages = b - a + 1; } else { const n = /\b(\d{1,4})\s*(?:pages|pgs?|pp)\b/i.exec(String(t.title || "")); if (n && +n[1] >= 1) t.pages = +n[1]; } }
   if (t.latePen != null) { const v = Number(t.latePen); if (t.late === "penalty" && isFinite(v) && v > 0) t.latePen = Math.min(100, v); else delete t.latePen; }
   if (t.pins != null) t.pins = normPins(t.pins);
   if (t.pins && !t.pins.length) delete t.pins;
@@ -44362,6 +44362,8 @@ const CAP = (() => {
     d.title = title ? cap1(title) : "";
     // the course name was the only other word ("read pp. 112-160 torts"): the pages say which reading it is
     if (d.reading && /^(read|reading|study|review|skim|readings?)$/i.test(d.title)) d.title = `${d.title} ${d.reading}`;
+    // ...or only the course was said with them ("pages 12 to 40 torts"): it's a reading of those pages
+    else if (d.reading && d.courseId) { const c = (ctx.courses || []).find(x => x.id === d.courseId), k = String(d.title).toLowerCase(); if (!d.title || (c && [c.nick, c.name, c.code].some(w => w && String(w).toLowerCase() === k))) d.title = `Read ${d.reading}`; }
     if (LEFTOVER.test(d.title)) d.flags.push("words");
     if (/[;\n]|\balso\b|\bthen\b|\band\b.*\b(due|by|on)\b/i.test(raw)) d.flags.push("multi");
     if (raw.length > 140) d.flags.push("long");

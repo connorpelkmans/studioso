@@ -20,6 +20,7 @@ const SEED = {v: 2, updated: 1, files: [], events: [],
   courses: [{id: "law", name: "Torts", code: "LAW 610", color: "#3B6FE0"}, {id: "jp", name: "Intermediate Japanese II", code: "JAPN 202", color: "#E0563B"}],
   tasks: [
     {id: "rd", title: "Read Casebook pp. 135-165", courseId: "law", type: "Reading", due: plus(2), status: "todo"},
+    {id: "rd2", title: "Evidence Reading Assignment 1 (40 pages)", courseId: "law", type: "Reading", due: plus(3), status: "todo"},
     {id: "wb", title: "Workbook Lesson 13", courseId: "jp", type: "Assignment", due: plus(2), status: "todo"},
     {id: "wb2", title: "Workbook Lesson 14", courseId: "jp", type: "Assignment", due: plus(9), status: "todo"},
     {id: "hw", title: "Connect HW 9", courseId: "law", type: "Assignment", due: plus(0), time: "23:59", status: "todo"},
@@ -97,8 +98,11 @@ const SEED = {v: 2, updated: 1, files: [], events: [],
     // 7. pages
     const st = await S();
     ok(st.tasks.rd.pages === 31, "a reading's title pages (pp. 135-165) are its page count");
+    ok(st.tasks.rd2.pages === 40, "so is a reading's \"(40 pages)\"");
     const qa = await page.evaluate(() => SBCAPTURE.core.parseLine("read pp. 112-160 torts this sun", {courses: [{id: "law", code: "LAW 610", name: "Torts", nick: "torts"}], today: "2027-02-15"}));
-    ok(/^Read pp\. 112.160/.test(qa.title) || /Torts/.test(qa.title), "a bare 'Read' keeps its pages in the title: " + qa.title);
+    ok(/^Read pp\. 112.160$/.test(qa.title) && qa.pages === 49, "a bare 'Read' keeps its pages in the title: " + qa.title);
+    const qa2 = await page.evaluate(() => SBCAPTURE.core.parseLine("pages 12 to 40 torts tuesday", {courses: [{id: "law", code: "LAW 610", name: "Torts", nick: "torts"}], today: "2027-02-15"}));
+    ok(/^Read pp\. 12.40$/.test(qa2.title) && qa2.courseId === "law" && qa2.pages === 29, "so does a reading said with only its course: " + qa2.title);
 
     // 8. Break It Down and document links
     const bd = await page.evaluate(() => { const t = window.__sbSync.state.tasks.pj; const r = SBBREAK.expandNew(t); return {big: SBBREAK.big(t), kids: r ? r.kids.length : 0, docs: r ? r.kids.every(k => Array.isArray(k.docs) && k.docs.length === 1) : false}; });

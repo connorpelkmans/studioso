@@ -73,9 +73,10 @@ module.exports = {
         // a brief written while reading is attached to the reading; one written after finishing it can only link it
         const done = t.status === "done";
         const text = briefs ? briefText(name, t.title) : `${name}\n- key idea from ${t.title}\n- question for class\nSee [[${t.title}]]`;
-        const r = await newNote(S, text, t.courseId, done ? null : t.id);
+        const r = await newNote(S, text, t.courseId, t.id);
         if (!r) continue;
-        if (done) {
+        if (done && r.attached) S.metric(ID, "notesAttachedToFinished", 1);
+        else if (done) {
           S.finding(ID, "ux", 2, "a note can't be attached to a task that's already finished",
             `The note's "Attach to a task" list (01-notes.js noteTaskOpts) only offers open tasks, so a brief written right after finishing "${t.title}" can only [[link]] it. Most notes are written after the reading.`, t.title);
           S.metric(ID, "notesLinkedNotAttached", 1);

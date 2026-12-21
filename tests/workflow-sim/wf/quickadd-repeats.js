@@ -42,6 +42,7 @@ module.exports = {
       const before = await S.tasks();
       if (!(await S.page.locator("#qaIn").count())) await U.goTab(S, "board");
       const made = await S.quickAdd(ph, WF);
+      const said = await S.page.evaluate(() => { try { return window.__sbSync.toastText(); } catch (e) { return ""; } });
       if (!made.length) { S.finding(WF, "bug", 3, "a repeating quick-add made nothing", ph); continue; }
       const dates = made.map(t => t.due).sort(), first = made[0];
       const trueDays = real.map(it => S.iso(it.d)).sort();
@@ -51,12 +52,17 @@ module.exports = {
       const after = trueDays.length ? dates.filter(d => d > trueDays[trueDays.length - 1]) : [];
       S.metric(WF, "seriesMade", 1); S.metric(WF, "tasksMade", made.length);
       S.journal(WF, `Typed "${ph}": ${made.length} tasks "${first.title}" ${dates[0]}..${dates[dates.length - 1]}${first.time ? " at " + first.time : ", no time"}. Real: ${trueDays.length} (${trueDays[0] || "-"}..${trueDays[trueDays.length - 1] || "-"}). Extra ${extra.length}, missing ${missing.length}.`);
-      if (inBreak.length) S.finding(WF, "integration", 2, "a repeat typed in quick-add keeps going through the break", `"${ph}" made ${inBreak.join(", ")} in the break week; repeats don't skip School Days off or a course's break (75-capture.js ruleDates / 01-render.js ruleCopies).`, {inBreak});
+      // the app can only skip a break it was told about (School Days off)
+      const known = inBreak.length ? await S.page.evaluate(ds => { const o = ((window.__sbSync.state.settings || {}).school || {}).off || []; return ds.some(d => o.some(r => d >= r.from && d <= (r.to || r.from))); }, inBreak) : false;
+      if (!known) S.metric(WF, "breakNotTold", inBreak.length ? 1 : 0);
+      if (inBreak.length && known) S.finding(WF, "integration", 2, "a repeat typed in quick-add keeps going through the break", `"${ph}" made ${inBreak.join(", ")} in the break week; repeats don't skip School Days off or a course's break (75-capture.js ruleDates / 01-render.js ruleCopies).`, {inBreak});
       if (after.length >= 2) S.finding(WF, "usefulness", 1, "a repeat runs past the course's real last week", `"${ph}": ${after.length} copies after the last real one (${trueDays[trueDays.length - 1]}): ${after.slice(0, 4).join(", ")}...`);
       if (real.some(it => it.time) && !first.time) S.metric(WF, "missingTime", 1);
       // already in the app (the syllabus)? then this is a silent duplicate
       const dup = made.filter(t => before.some(b => b.courseId && b.courseId === t.courseId && b.due === t.due && !b.prepFor));
-      if (dup.length >= 3) S.finding(WF, "missing", 2, "typing a repeat for work already in the app duplicates it without a word", `"${ph}" made ${made.length} tasks; ${dup.length} land on the same course and day as tasks already there (e.g. ${(before.find(b => b.due === dup[0].due && b.courseId === dup[0].courseId) || {}).title} and "${dup[0].title}" on ${dup[0].due}).`);
+      const warned = /fall on days that already have/.test(said || "");
+      if (warned) S.metric(WF, "dupWarned", 1);
+      if (dup.length >= 3 && !warned) S.finding(WF, "missing", 2, "typing a repeat for work already in the app duplicates it without a word", `"${ph}" made ${made.length} tasks; ${dup.length} land on the same course and day as tasks already there (e.g. ${(before.find(b => b.due === dup[0].due && b.courseId === dup[0].courseId) || {}).title} and "${dup[0].title}" on ${dup[0].due}).`);
       // the real items now point at the series (so the core can tick them), the rest are just the student's own
       let mapped = 0;
       real.forEach(it => { const s = S.sts.find(x => x.key === it.key); const t = made.find(m => m.due === S.iso(it.d)); if (s && t && !s.appId) { s.appId = t.id; s.inApp = "repeat"; mapped++; } });

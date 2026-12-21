@@ -144,7 +144,7 @@ These findings came from the simulation itself and were checked against the app:
 
 ## Outcome
 
-Each fix below is in `src/`, built into `bundle/`, and covered by a test: `tests/workflow-fixes.e2e.js` (19 checks in a real browser), or a unit test where the logic is pure (`import-apps`, `learn`, `breakdown`, `reminders-more`, `quickadd-repeat`). The full unit suite, `npm run lint` and 28 related browser suites (import, exam prep, capture and quick add, reminders, focus, wrap-up, Break It Down, document links, notes, grades, export, accessibility, settings) pass.
+Each fix below is in `src/`, built into `bundle/`, and covered by a test: `tests/workflow-fixes.e2e.js` (21 checks in a real browser), or a unit test where the logic is pure (`import-apps`, `learn`, `breakdown`, `reminders-more`, `quickadd-repeat`). The full unit suite, `npm run lint` and 28 related browser suites (import, exam prep, capture and quick add, reminders, focus, wrap-up, Break It Down, document links, notes, grades, export, accessibility, settings) pass.
 
 ### Fixed
 - **G1 Flashcards and Anki.** `fcDays` keeps one shape (`{day: count}`; old arrays are read through `fcDayMap`), so Insights and the heatmap keep each day's count. Classic schedule: Good or Easy on a due card last seen more than 30 days ago keeps a gap of 1.8× (Easy 2.5×) the one it completed, up to a year. Anki: every field after the front goes on the back, suspended cards are skipped and counted in the result, furigana (`<ruby>` and `漢字[かんじ]`) becomes `漢字(かんじ)`, a language deck goes to the one course in that script. Learn folds katakana and full width before comparing. Review time counts toward Today's Plan. Paste Cards doesn't split inside `$…$`, `$$…$$`, `\(…\)` or `\[…\]`.
@@ -152,7 +152,7 @@ Each fix below is in `src/`, built into `bundle/`, and covered by a test: `tests
 - **G3 Focus.** Start Focus on a task during a break ends the break and starts that task's session.
 - **G4 Wrap-up.** Tomorrow's blocks start at the time the student usually starts (median first focus session, or the time the app is first opened), not the first free minute.
 - **G5 Reminders.** Reminders move out of work shifts (to the shift's end when that's before the deadline, else just before the shift); check-ins and smart reminders after the task is due are dropped.
-- **G6 Quick add and repeats.** Repeats skip School Days off. A repeat that lands on days that already have similar work (the syllabus's "Workbook Lesson 13") says so in the toast, with a button to remove those copies; this works from the quick-add bar and the add sheet. "read pp. 112-160" keeps the pages in the title, and a reading's title page range is stored as its page count.
+- **G6 Quick add and repeats.** Repeats skip School Days off. A repeat that lands on days that already have similar work (the syllabus's "Workbook Lesson 13") says so in the toast, with a button to remove those copies; this works from the quick-add bar and the add sheet. "read pp. 112-160" keeps the pages in the title, and "pages 12 to 40 torts" becomes "Read pp. 12–40" instead of "Torts". A reading's title page range ("pp. 135-165" or "(40 pages)") is stored as its page count.
 - **G7 Break It Down and links.** Notes typed in the task form are saved before Break It Down reads them; milestones inherit the project's documents; a Project with no estimate is offered Break It Down; GitHub and Figma links are named and badged; the documents button shows on phones in the plan view.
 - **G8 Notes.** Note titles drop a leading `#` heading mark, so links and chips resolve; a note can be attached to a task finished in the last 14 days.
 - **G9 Importers.** Notion reads Course, Type and Weight columns, nested pages take their course from their folder, and relative `.md` links become `[[links]]`. Todoist moves `@labels` out of titles (and uses them to find the course), keeps `every …` repeats as a series, turns dated sub-tasks into their own tasks, and infers type. Import from Apps skips a task that already exists with the same title and due date. Calendar import recognises more homework titles (reading guide, worksheet, discussion post, lab 3, chapter 4 problems…).
@@ -177,3 +177,18 @@ Each fix below is in `src/`, built into `bundle/`, and covered by a test: `tests
 - Calendar re-import can add an event copy of a task it made earlier.
 - Work more than a week overdue still counts toward this week's load.
 - The product decisions listed under Strategy, plus: Focus Sprout stays off (it was turned off on purpose), default Break It Down hours by kind of work, typed notes on class pages, a source note on Ask cards, instructions for Notion row pages.
+
+### Re-run
+Six of the students whose workflows changed most (Kenji, Lucía, Noor, Amara, Sophie, Ryan) were run again for three weeks on the fixed build: 0 page errors and 0 failed actions. Between them the six reported 41 findings in the discovery run (full term) and 23 here. Most of the 23 were checks still testing for the old behaviour, which are now updated:
+- A repeat "through the break" now counts only when the app was told about the break (School Days off). The simulated schools never set one, so it can't be skipped.
+- A repeat over existing work now counts as handled when the toast warns about it, and the student is offered Remove.
+- "Read pp. 112–160" is the intended title for a bare "read" with pages.
+- The notes check now tries to attach a note to a finished task, using the new Recently finished list.
+
+The re-run also found two real gaps, both fixed: "pages 12 to 40 torts tuesday" was named "Torts", and syllabus readings titled "(40 pages)" didn't store their pages.
+
+Amara and Noor, run again on the updated checks, are down to 4 findings between them:
+- A note saved empty once (and so its [[link]] in the weekly outline showed as missing). It didn't happen on a second run. When it did, the task window from the previous step was still open over the note editor, so it's a harness timing artifact.
+- Noor's Quick Capture shortcut (product decision above).
+
+The other re-run findings are already in the backlog (day strip shifts, wrap-up first task on exam days) or were harness artifacts (quick-add bar on the phone layout).

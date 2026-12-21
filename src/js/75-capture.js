@@ -443,6 +443,8 @@ const CAP = (() => {
     d.title = title ? cap1(title) : "";
     // the course name was the only other word ("read pp. 112-160 torts"): the pages say which reading it is
     if (d.reading && /^(read|reading|study|review|skim|readings?)$/i.test(d.title)) d.title = `${d.title} ${d.reading}`;
+    // ...or only the course was said with them ("pages 12 to 40 torts"): it's a reading of those pages
+    else if (d.reading && d.courseId) { const c = (ctx.courses || []).find(x => x.id === d.courseId), k = String(d.title).toLowerCase(); if (!d.title || (c && [c.nick, c.name, c.code].some(w => w && String(w).toLowerCase() === k))) d.title = `Read ${d.reading}`; }
     if (LEFTOVER.test(d.title)) d.flags.push("words");
     if (/[;\n]|\balso\b|\bthen\b|\band\b.*\b(due|by|on)\b/i.test(raw)) d.flags.push("multi");
     if (raw.length > 140) d.flags.push("long");

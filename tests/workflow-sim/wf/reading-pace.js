@@ -99,7 +99,8 @@ module.exports = {
         if (t.courseId !== cid) bad.push(`course ${t.courseId || "none"} (want ${cid})`);
         if (t.due !== S.iso(due)) bad.push(`due ${t.due} (want ${S.iso(due)})`);
         if (/^read$/i.test(t.title.trim()) || t.title.trim().toLowerCase() === String(nick).toLowerCase()) bad.push(`title is just "${t.title}"`);
-        if (/\b(pp?|pgs?|pages?)\b|\d+\s*pg/i.test(t.title)) bad.push(`title kept the page words: "${t.title}"`);
+        // "Read pp. 112–160" is the app naming a bare "read" by its pages, on purpose
+        if (!/^(read|reading|study|review|skim) pp\. \d+\D\d+$/i.test(t.title.trim()) && /\b(pp?|pgs?|pages?)\b|\d+\s*pg/i.test(t.title)) bad.push(`title kept the page words: "${t.title}"`);
         if (bad.length) { st.phraseFail++; S.finding(ID, "bug", bad.some(b => /pages|course/.test(b)) ? 2 : 1, "quick add misread a reading typed with pages", `"${phrase}" -> "${t.title}": ${bad.join("; ")}`, phrase); }
         else st.phraseOk++;
         const est = await S.page.evaluate(id => { try { return window.__sbPlan().est(id); } catch (e) { return null; } }, t.id);
