@@ -109,6 +109,8 @@ async function paper(){
     /* Read Aloud: what to read */
     await act("pde-say");
     ok(await page.isVisible('[data-act="pde-say-go"][data-id="page"]') && await page.isDisabled('[data-act="pde-say-go"][data-id="sel"]'), "Read Aloud asks what to read (What I Selected waits for a selection)");
+    // the page's text layer is drawn after the page itself: wait for the sentence before selecting it
+    await page.waitForFunction(() => [...document.querySelectorAll(".pdr-page .textLayer span")].some(x => /Cells are the basic/.test(x.textContent)), null, {timeout: 15000});
     await page.evaluate(() => { const s = [...document.querySelectorAll(".pdr-page .textLayer span")].find(x => /Cells are the basic/.test(x.textContent)), r = document.createRange(); r.selectNodeContents(s); getSelection().removeAllRanges(); getSelection().addRange(r); });
     await act("pde-panel-close"); await act("pde-say"); await page.waitForTimeout(200);
     ok(!(await page.isDisabled('[data-act="pde-say-go"][data-id="sel"]')), "with words selected, What I Selected can be picked");
