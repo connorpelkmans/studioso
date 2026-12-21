@@ -670,7 +670,7 @@ function e4bDownload(){
       }
       if (!e4bNetOk()) { DEVAI.e4b = "waiting"; return; }
       try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
-      try { const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; if (est && est.quota && est.quota - est.usage < E4B.size * (1 - await e4bHave()) + 1073741824) { DEVAI.e4b = "full"; try { scheduleRender(); } catch (e) {} return; } } catch (e) {}
+      try { const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; if (est && est.quota && est.quota - est.usage < E4B.size * (1 - await e4bHave()) + 1073741824) { DEVAI.e4b = "full"; try { e4bPaint(); scheduleRender(); } catch (e) {} return; } } catch (e) {}
       // (parts from before they were checked on arrival: checked now, and any that don't match are downloaded again below)
       if (!e4bChecked()) await e4bCheckParts();
       const cache = await caches.open(E4B.cache), have = new Set((await cache.keys()).map(r => r.url)), missing = [];
