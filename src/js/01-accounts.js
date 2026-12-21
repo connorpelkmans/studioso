@@ -3,9 +3,8 @@ const SB_DEFAULT = {"url": "https://pivcmrqcjseycjkbocmc.supabase.co", "key": "s
 const SB_HOSTED = !!(SB_DEFAULT.url && SB_DEFAULT.key);
 // When a server feature isn't switched on yet
 function srvSetup(what, file){ return SB_HOSTED && !sbCustom() ? `${what} isn't available yet. Please check back soon.` : `${what} needs one more setup step on your server: run ${file} from the setup guide, then try again.`; }
-// supabase-js 2.117.2 (UMD)
+// supabase-js 2.117.2 (UMD), served from vendor/ only: the page's policy allows no CDN scripts (scripts/csp.js, tests/csp.test.js)
 const SBJS_LOCAL = "vendor/supabase-js-2.117.2.umd.js";
-const SBJS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js";
 const SBJS_SRI = "sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok";
 const SB_BUCKET = "studioso-files";
 const SB_CFG = "studioso:sb";
