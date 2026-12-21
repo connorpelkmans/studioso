@@ -37,7 +37,8 @@ function SEED(){
     done("8", "Reading 1", "c2", day(-9), -9), done("9", "Reading 2", "c1", day(-10), -11), done("10", "Reading 3", "c1", day(-12), -14)
   ];
   const focusLog = [];
-  [[-1, 15, 50, "c1"], [-2, 14, 60, "c1"], [-3, 16, 45, "c1"], [-4, 9, 15, "c2"], [-5, 10, 20, "c2"], [-2, 20, 30, "c1"], [-6, 13, 55, "c1"]].forEach(([o, h, m, c]) => focusLog.push({d: day(o), h, m, c, t: ""}));
+  // one session today, so the week (Monday to Sunday) has focus time even when the test runs on a Monday
+  [[-1, 15, 50, "c1"], [-2, 14, 60, "c1"], [-3, 16, 45, "c1"], [-4, 9, 15, "c2"], [-5, 10, 20, "c2"], [-2, 20, 30, "c1"], [-6, 13, 55, "c1"], [0, 8, 20, "c1"]].forEach(([o, h, m, c]) => focusLog.push({d: day(o), h, m, c, t: ""}));
   const card = (id, f, bk, box, due) => ({id, front: f, back: bk, box, due, seen: box ? 3 : 0, right: box ? 2 : 0, wrong: box ? 1 : 0, last: box ? day(-2) : ""});
   const decks = [{id: "d1", name: "Cell Biology", courseId: "c1", created: 1, cards: [card("k1", "ATP", "Energy currency", 2, day(0)), card("k2", "Osmosis", "Water moves", 3, day(2)), card("k3", "Lipid", "Fat", 0, "")], quizzes: []}];
   return {v: 2, updated: 1, decks, settings: {focusLog, fcDays: {[day(-2)]: 30, [day(-30)]: 40}}, courses: [
@@ -66,7 +67,7 @@ function SEED(){
     // Coach (was Insights) lives in the Weekly Review: moves from the student's own week, each with one Apply
     ok(await page.locator(".wkr-sheet #wkrCoach").count() === 1, "Weekly Review has Coach");
     const line = (await page.locator("#wkrCoach").textContent()).replace(/\s+/g, " ");
-    ok(/PSYC110 got .*study time this week.*its grade has gone from/.test(line) && await page.locator('#wkrCoach [data-act="coach-apply"]').count() >= 1, "Coach's first move says something real, with Apply: " + line);
+    ok(/PSYC110 got .*study time (this|last) week.*its grade has gone from/.test(line) && await page.locator('#wkrCoach [data-act="coach-apply"]').count() >= 1, "Coach's first move says something real, with Apply: " + line);
     await page.keyboard.press("Escape"); await page.waitForTimeout(200);
     await act(page, "pro-ins-open"); await page.waitForTimeout(400);
     ok(await page.locator(".pro-ins-body").count() === 0 && await page.locator("#dlg #wkrCoach").count() === 1, "the old Insights button opens Coach in the Weekly Review");

@@ -23,11 +23,11 @@ const playwright = loadPlaywright();
 const executablePath = chromiumExecutable();
 // With no browser path set (CI), Playwright's headless launch uses chromium-headless-shell, a separate build students never run.
 // Some things behave differently there (SpeechRecognition.available() froze the page; a focused element could scroll the whiteboard),
-// so launches without a path or channel of their own use Playwright's full Chromium in its new headless mode instead, like a
-// local run with /opt/pw-browsers/chromium. PW_HEADLESS_SHELL=1 keeps the old behaviour.
+// so launches without a path or channel of their own use a full browser in its new headless mode instead: PW_CHANNEL (CI sets
+// "chrome", the runner's Google Chrome, the browser students use), else Playwright's own Chromium. PW_HEADLESS_SHELL=1 keeps the old behaviour.
 if (!executablePath && process.env.PW_HEADLESS_SHELL !== "1") {
   const launch = playwright.chromium.launch.bind(playwright.chromium);
-  const full = (o = {}) => o.executablePath || o.channel ? o : Object.assign({}, o, {channel: "chromium"});
+  const full = (o = {}) => o.executablePath || o.channel ? o : Object.assign({}, o, {channel: process.env.PW_CHANNEL || "chromium"});
   const persistent = playwright.chromium.launchPersistentContext.bind(playwright.chromium);
   playwright.chromium.launch = o => launch(full(o));
   playwright.chromium.launchPersistentContext = (dir, o) => persistent(dir, full(o));
