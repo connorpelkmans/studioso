@@ -209,6 +209,8 @@ const rpc = (me, fn, a) => { if (!/^(group_stats|my_|sbg_)/.test(fn)) DB.rpcLog 
 
 // The Worker's own database calls (service role)
 const SERVICE = {
+  // the Worker's hourly limits (supabase-lean.sql): counted per key and hour. The Worker refuses what it can't count (5c3309e)
+  studyboard_rate_hit: a => { const b = Math.floor(Date.now() / 1000 / Math.max(a.p_window, 1)), k = a.p_key + "|" + b; DB.rates = DB.rates || {}; DB.rates[k] = (DB.rates[k] || 0) + 1; return DB.rates[k] <= a.p_max; },
   call_ask_input: a => { if (!member(a.p_group, a.p_user)) return null; const g = DB.study_groups.find(x => x.id === a.p_group);
     return {group: {id: g.id, name: g.name, course: g.course, kind: g.kind},
       calls: DB.group_calls.filter(c => c.group_id === g.id && (DB.call_recaps.some(r => r.call_id === c.id) || DB.call_segments.some(s => s.call_id === c.id))).sort((x, y) => (y.started_at > x.started_at ? 1 : -1))

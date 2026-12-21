@@ -205,7 +205,7 @@ function restricted(ttf){
     const out = await download(true), info = await textOf(out);
     const t = info[0].text.replace(/\s+/g, " ");
     ok(/December 22 in Hall C/.test(t) && /Office hours are on Tuesdays/.test(t) && !/October 20/.test(t), "the new paragraph is in the file, the old one gone");
-    ok(/Room 210/.test(t) && !/Hall B/.test(t), "both replacements are in the file");
+    ok(/Room 210/.test(t) && !/Hall B/.test(t), "both replacements are in the file" + (/Room 210/.test(t) && !/Hall B/.test(t) ? "" : ": " + t));
     ok(!fs.existsSync(dejavu) || /Подпись родителя/.test(t), "text in an added font is in the file");
     ok(info[0].annots.includes("Highlight"), "the highlight came along as a standard PDF highlight");
     const doc = await L.PDFDocument.load(out, {updateMetadata: false});
