@@ -186,7 +186,8 @@ function SEED(){
     ok(nSlides >= 2 && await p3.locator(".pro-recap .prc-slide").count() === 1 && await p3.locator(".pro-recap .pro-peek").count() === 0 && await p3.locator('.pro-recap .sheet-foot [data-act="pro-recap-share"]').count() === 1, "free: every recap card is clear, to the last, and can be shared");
     ok(await p3.locator('.pro-recap .prc-ins[data-act="pro-ins-open"] .pro-badge').count() === 1 && /See your moves for next week in Coach/.test(await p3.textContent(".pro-recap .prc-ins")), "free: the recap links to Coach, tagged PRO");
     // no picture sharing in this browser: Share opens the menu (save, copy a caption, send or post it)
-    await p3.click('.pro-recap [data-act="pro-recap-share"]'); await p3.waitForTimeout(500);
+    // (Share draws the card as a picture first, which takes a moment longer on a slow runner: wait for the menu, not a fixed time)
+    await p3.click('.pro-recap [data-act="pro-recap-share"]'); await p3.waitForSelector(".pro-recap .prc-share", {timeout: 10000}).catch(() => {}); await p3.waitForTimeout(200);
     const sh = await p3.evaluate(() => { const m = document.querySelector(".pro-recap .prc-share"); return m ? {t: m.innerText, hrefs: [...m.querySelectorAll("a")].map(a => a.href), img: !!m.querySelector("img.prc-sh-prev")} : null; });
     ok(sh && /Save Image/.test(sh.t) && /Copy Caption/.test(sh.t) && /Messages/.test(sh.t) && /WhatsApp/.test(sh.t) && sh.img && sh.hrefs.some(h => /wa\.me/.test(h) && /studyboardapp\.com/.test(decodeURIComponent(h))), "free: Share offers save, copy, messages and social links, with a preview of the card: " + (sh ? sh.t.replace(/\s+/g, " ").slice(0, 160) : "no menu"));
     const drawn = await p3.evaluate(() => new Promise(res => { const P = CanvasRenderingContext2D.prototype, of = P.fillText, od = P.drawImage, seen = {t: [], img: []};
