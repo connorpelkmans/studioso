@@ -17,11 +17,15 @@ public struct StudyboardFocusAttributes: ActivityAttributes {
         public var total: Int
         // what Skip moves to next, in order (the app works these out from your timer settings)
         public var plan: [Step]?
+        // which focus session this is before the long break ("Focus 2 of 4"); nil on a break, or when it isn't known
+        public var session: Int?
+        public var sessions: Int?
     }
     public struct Step: Codable, Hashable {
         public var mode: String
         public var label: String
         public var total: Int
+        public var session: Int?
     }
     public var accent: String
 }
@@ -103,6 +107,8 @@ public enum SBFocusLive {
         var s = act.content.state
         // the card keeps showing the time as it was until this lands, so it freezes or starts from now
         let now = Date()
+        // the time had already run out: Skip is then "Start Break" (or "Start Focus"), and the session that ended counts in full
+        let ranOut = s.pausedLeft == 0 && s.endsAt <= now
         switch action {
         case "pause":
             guard s.pausedLeft == 0, s.endsAt > now else { return false }
@@ -119,7 +125,10 @@ public enum SBFocusLive {
             let next = plan.removeFirst()
             s.mode = next.mode; s.label = next.label; s.total = max(60, next.total)
             s.startedAt = now; s.endsAt = now.addingTimeInterval(Double(s.total)); s.pausedLeft = 0
-            s.plan = plan
+            s.session = next.session
+            // the plan was made as if this session were skipped, which doesn't count; it did, so the numbers after it are one out.
+            // Left off until the app sends the right ones
+            s.plan = ranOut && !plan.isEmpty ? plan.map { var x = $0; x.session = nil; return x } : plan
         case "reset":
             await act.end(nil, dismissalPolicy: .immediate)
         default:
@@ -130,7 +139,8 @@ public enum SBFocusLive {
         SBFocusMirror.save(action == "reset" ? nil : SBFocusMirror(mode: s.mode, running: s.pausedLeft == 0, endsAt: s.endsAt.timeIntervalSince1970 * 1000,
                                                                     left: s.pausedLeft, total: s.total, task: s.task))
         // with the exact result, so the app's own timer matches the card to the millisecond
-        await queue(["a": action, "t": now.timeIntervalSince1970 * 1000, "left": s.pausedLeft, "end": s.endsAt.timeIntervalSince1970 * 1000])
+        await queue(["a": action, "t": now.timeIntervalSince1970 * 1000, "left": s.pausedLeft, "end": s.endsAt.timeIntervalSince1970 * 1000,
+                     "done": ranOut])
         return true
     }
 

@@ -256,6 +256,10 @@ let homeWidgets = {ok: false};
 try { if (fs.existsSync(path.join(wrap, "ios", "App", "App.xcodeproj"))) homeWidgets = require("./ios-widgets").setupHomeWidgets(wrap, m => console.log("ios-stage: widgets: " + m)); }
 catch (e) { console.log("ios-stage: widgets: couldn't add them to the Xcode project (" + e.message + "). They stay off; the rest of the app is unaffected."); }
 
+// The Focus timer card's fonts (Lexend) in the widget extension (scripts/ios-focus-fonts.js)
+try { if (fs.existsSync(path.join(wrap, "ios", "App", "App.xcodeproj"))) require("./ios-focus-fonts").setupFocusFonts(wrap, m => console.log("ios-stage: focus card fonts: " + m)); }
+catch (e) { console.log("ios-stage: focus card fonts: couldn't add them to the Xcode project (" + e.message + "). The card uses the system's fonts."); }
+
 // Group voice calls (ios-wrapper/native/Call): the plugin and the Live Activity's model into the App, the card into the widget
 // extension (with STUDYBOARD_CALL on it), and the WebRTC Swift package (scripts/ios-call.js)
 try { if (fs.existsSync(path.join(wrap, "ios", "App", "App.xcodeproj"))) require("./ios-call").setupCall(wrap, m => console.log("ios-stage: calls: " + m)); }
