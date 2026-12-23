@@ -11,7 +11,8 @@ const worker = lean.slice(lean.indexOf("function public.studyboard_delete_user_d
 const tables = {};
 for (const f of sqlFiles) {
   const s = read(f);
-  for (const m of s.matchAll(/create table if not exists public\.(\w+)\s*\(([\s\S]*?)\n\);/g)) {
+  // a table's body never runs into the next table (a one-line table such as studyboard_trial_blocked_domains has no "\n);" of its own)
+  for (const m of s.matchAll(/create table if not exists public\.(\w+)\s*\(((?:(?!create table)[\s\S])*?)\n\);/g)) {
     const t = tables[m[1]] = tables[m[1]] || {cascade: new Set(), setnull: new Set(), plain: new Set()};
     for (const line of m[2].split("\n")) {
       const c = line.match(/^\s*(\w+)\s+uuid\b/);
