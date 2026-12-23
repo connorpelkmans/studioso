@@ -153,7 +153,7 @@ const SBDAYWRAP = (() => {
       // already moved off today (Move To… Tomorrow, or an earlier wrap-up)
       if ((h.pins || []).some(p => p.date === date && p.s === 0 && p.e === 0)) return;
       hosts.add(h.id);
-      out.push({id, host: h.id, title: x.t.title, courseId: x.t.courseId || h.courseId || "", due: h.due || "", len: WRAPUP.blockLen(m[id] || Math.round((x.alloc || 0) * 60), x.R), rank: F.ranked.indexOf(x)});
+      out.push({id, host: h.id, title: x.t.title, courseId: x.t.courseId || h.courseId || "", due: h.due || "", time: h.time || "", len: WRAPUP.blockLen(m[id] || Math.round((x.alloc || 0) * 60), x.R), rank: F.ranked.indexOf(x)});
     });
     return out.sort((a, b) => (a.rank < 0 ? 1e9 : a.rank) - (b.rank < 0 ? 1e9 : b.rank));
   }
@@ -180,7 +180,7 @@ const SBDAYWRAP = (() => {
   }
   function itemHtml(o, i){
     const r = WRAPUP.dayRange(W.nd, o.due), c = courseTxt(o.courseId);
-    return `<li class="wu-it" data-i="${i}">${dot(o.courseId)}<span class="wu-li"><b>${esc(o.title)}</b><span class="mini">${esc([c, o.due ? "due " + fmtDate(o.due) : ""].filter(Boolean).join(" · "))}</span></span>
+    return `<li class="wu-it" data-i="${i}">${dot(o.courseId)}<span class="wu-li"><b>${esc(o.title)}</b><span class="mini">${esc([c, o.due ? (o.due === todayISO() ? "due today" + (o.time ? " at " + fmtTime(o.time) : "") : o.due < todayISO() ? "overdue since " + fmtDate(o.due) : "due " + fmtDate(o.due)) : ""].filter(Boolean).join(" · "))}</span></span>
       <span class="wu-seg" role="group" aria-label="${esc("What happens to " + o.title)}">${MOVES.map(([k, l]) => `<button type="button" class="wu-mv" data-act="wrap-move" data-i="${i}" data-k="${k}" aria-pressed="${o.move === k}">${l}</button>`).join("")}</span>
       <label class="wu-day"${o.move === "day" ? "" : " hidden"}><span class="mini">Day</span><input type="date" data-wu-day="${i}" min="${r.min}"${r.max ? ` max="${r.max}"` : ""} value="${esc(o.day || "")}"></label></li>`;
   }

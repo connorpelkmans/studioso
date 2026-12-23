@@ -405,7 +405,7 @@ function inputNow(){
   const tasks = Object.values(info).filter(x => x.t && !x.t.xs && x.t.status !== "done" && x.t.due).map(x => {
     const t = x.t, study = info[XS_ID + t.id];
     const due = x.past && !x.dead && x.late === "free" && x.eff ? iso(new Date(x.eff)) : t.due;
-    return {id: t.id, title: t.title, type: t.type, due, time: t.time || "", start: t.start || "", status: t.status, rem: x.fixed ? (study ? study.R : 0) : x.R, weight: weightOf(t), pct: t.pct,
+    return {id: t.id, title: t.title, type: t.type, due, time: t.time || "", start: t.start || t.workFrom || "", status: t.status, rem: x.fixed ? (study ? study.R : 0) : x.R, weight: weightOf(t), pct: t.pct,
       est: (isNum(t.hours) && Number(t.hours) > 0) || !!(autoPlanOn() && t.aiHours && t.aiHours.h > 0) || !!t.prepFor || !!t.gt || x.fixed, synced: !!lmsOf(t), blocked: blockers(t).length > 0, prep: !!t.prepFor, bd: !!t.breakdownOf, courseId: t.courseId || "", dead: !!x.dead,
       eveCap: x.fixed && study ? LIGHT_EVE : undefined};
   });
@@ -433,7 +433,7 @@ function inputLegacy(){
   const tasks = tasksArr().filter(t => t.status !== "done" && t.due && !(overF && overF(t))).map(t => {
     const lp = lateOf(t), lu = lateUntilOf(t);
     const dead = dayDiff(today, t.due) < 0 && (lp === "none" || (lu && lu < stamp));
-    return {id: t.id, title: t.title, type: t.type, due: t.due, time: t.time || "", start: t.start || "", status: t.status, rem: remainingOf(t), weight: weightOf(t), pct: t.pct,
+    return {id: t.id, title: t.title, type: t.type, due: t.due, time: t.time || "", start: t.start || t.workFrom || "", status: t.status, rem: remainingOf(t), weight: weightOf(t), pct: t.pct,
       est: (isNum(t.hours) && Number(t.hours) > 0) || !!(autoPlanOn() && t.aiHours && t.aiHours.h > 0) || !!t.prepFor, synced: !!lmsOf(t), blocked: blockers(t).length > 0, prep: !!t.prepFor, bd: !!t.breakdownOf, courseId: t.courseId || "", dead};
   });
   let busy = {}; const keep = BUSY_CACHE;
@@ -608,8 +608,10 @@ function previewHtml(ws, moves){
   const bw = before.weeks.find(w => w.start === ws), aw = after.weeks.find(w => w.start === ws);
   const i0 = Math.max(0, before.weeks.findIndex(w => w.start === ws) - 2), near = before.weeks.slice(i0, i0 + 6).filter(w => !w.past);
   const ws2 = (model) => near.map(w => model.weeks.find(x => x.start === w.start)).filter(Boolean).map(w => weekBlock(w)).join("");
-  return `<div class="cr-pv" aria-live="polite"><div><span class="lab">Week of ${esc(fmtShort(ws))}, now: ${LV_WORD[bw.levelIdx]} (${ratioText(bw.score)}), busiest day ${ratioText(bw.peak)}</span><div class="cr-strip" style="margin-top:4px">${stripOf(before, bw.days)}</div></div>
-    <div><span class="lab">After pulling ${moves.length === 1 ? "it" : "these"} forward: ${LV_WORD[aw.levelIdx]} (${ratioText(aw.score)}), busiest day ${ratioText(aw.peak)}</span><div class="cr-strip" style="margin-top:4px">${stripOf(after, aw.days)}</div></div>
+  // the week's load as the rest of the sheet shows it (work over the time there is), not the model's raw score
+  const loadOf = w => w && w.capacity > 0 ? w.demand / w.capacity : (w ? w.score : 0);
+  return `<div class="cr-pv" aria-live="polite"><div><span class="lab">Week of ${esc(fmtShort(ws))}, now: ${LV_WORD[bw.levelIdx]} (${ratioText(loadOf(bw))}), busiest day ${ratioText(bw.peak)}</span><div class="cr-strip" style="margin-top:4px">${stripOf(before, bw.days)}</div></div>
+    <div><span class="lab">After pulling ${moves.length === 1 ? "it" : "these"} forward: ${LV_WORD[aw.levelIdx]} (${ratioText(loadOf(aw))}), busiest day ${ratioText(aw.peak)}</span><div class="cr-strip" style="margin-top:4px">${stripOf(after, aw.days)}</div></div>
     <div><span class="lab">Nearby weeks, now</span><div class="cr-strip wks" style="--n:${near.length};margin-top:4px">${ws2(before)}</div></div>
     <div><span class="lab">Nearby weeks, after</span><div class="cr-strip wks" style="--n:${near.length};margin-top:4px">${ws2(after)}</div></div></div>`;
 }
@@ -710,7 +712,9 @@ dlg.addEventListener("close", () => { SH = null; });
 function changeFor(mv){
   const t = state.tasks[mv.id]; if (!t) return null;
   const n = clone(t);
-  if (mv.mode === "start") n.start = mv.to; else { n.due = mv.to; if (n.start && n.start > n.due) n.start = n.due; }
+  // Pulling work forward on a task with no start date of its own: it's open in Today's Plan already, and a start date would hide
+  // it until then (later, not sooner). The forecast keeps the new date as workFrom instead; a start date the student set moves
+  if (mv.mode === "start") { if (/^\d{4}-\d{2}-\d{2}$/.test(t.start || "") && t.start > todayISO()) n.start = mv.to; else n.workFrom = mv.to; } else { n.due = mv.to; if (n.start && n.start > n.due) n.start = n.due; }
   return {kind: "task", id: t.id, after: n};
 }
 function applyMoves(moves){

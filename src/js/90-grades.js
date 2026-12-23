@@ -403,7 +403,7 @@
     const wL3 = late3.reduce((s, t) => s + wOf(t), 0);
     const withZeros = !ruled && wMarked > 0 && (wZ + wL3) > 0.01 ? earned / (wMarked + wZ + wL3) * 100 : null;
     const loose = mine.filter(t => wOf(t) == null && !excused(t) && markPct(t) != null);
-    const gr = {c, g, R, xc: xcs, xcGot, xcOpen, ruled, dropped: cu.out, ew: cu.ew, pm, items, ts, loose, marked, open, missed, exc: mine.filter(excused), wExc, cats, pts: !!share, unw: unw.length, rest: rest.its.length, restW: rest.w,
+    const gr = {c, g, R, RU, xc: xcs, xcGot, xcOpen, ruled, dropped: cu.out, ew: cu.ew, pm, items, ts, loose, marked, open, missed, exc: mine.filter(excused), wExc, cats, pts: !!share, unw: unw.length, rest: rest.its.length, restW: rest.w,
       wMarked: wMarked / D * 100, earned, wAll, D, remaining: remaining / D * 100, wMissed: wZ / D * 100, late3, wLate3: wL3 / D * 100, withZeros, unlisted, current, base: cu.pct, minFinal, maxFinal, projected, need, done: remaining <= 0.01,
       finish: fill => GRULES.finalWith(items, RU, D, fill)};
     // an unweighted average says where you are, not what's left: there's no total to finish
@@ -696,7 +696,9 @@
     // An untouched Mark box saves nothing: the box shows a rounded copy, and rewriting the mark from it
     // would drop where it came from (a school-site mark would stop getting regrades) and its "new" dot
     if (inp.value.trim() === (wrap.dataset.orig || "").trim()) { pendingMark = null; return; }
-    const v = parseMark(inp.value);
+    // a letter is read on the course's own scale, as the preview above showed it (a Canadian B+ is 78%, not 88.5%)
+    const fm = wrap.closest("form") || dlg.querySelector("form"), cid = (fm && new FormData(fm).get("courseId")) || (state.tasks[wrap.dataset.tid] || {}).courseId;
+    const v = parseMark(inp.value, gradingOf(courseOf(cid), true).scale);
     if (!wrap.hidden && v === undefined) { e.preventDefault(); e.stopPropagation(); toast("Enter the mark like 43/50 or 86%, or leave it blank"); inp.focus(); return; }
     pendingMark = {id: wrap.dataset.tid, mark: wrap.hidden ? undefined : v};
     setTimeout(() => { pendingMark = null; }, 0);
@@ -846,7 +848,7 @@
   function markImpact(gr){
     if (gr.base == null || gr.marked.length < 3) return null;
     const all = gr.marked.map(t => {
-      const cu = GRULES.current(gr.items.map(it => it.id === t.id ? Object.assign({}, it, {pct: null}) : it), gr.R);
+      const cu = GRULES.current(gr.items.map(it => it.id === t.id ? Object.assign({}, it, {pct: null}) : it), gr.RU || gr.R);
       return cu.pct == null ? null : {t, d: gr.base - cu.pct};
     }).filter(Boolean).sort((a, b) => b.d - a.d);
     const boost = all[0] && all[0].d >= 0.5 ? all[0] : null, drag = all.length && all[all.length - 1].d <= -0.5 ? all[all.length - 1] : null;
@@ -950,10 +952,10 @@
       : {v: g.pass, to: `to pass (${fmtP(g.pass)})`, it: `The ${fmtP(g.pass)} pass mark`};
   }
   // "Solve for this one": the mark one item (or one group) needs for the target, with your other What If marks as typed and
-  // everything else at your average so far. Uses the same math as the grade, rules included.
+  // everything else at your average so far. Uses the same math as the grade, rules and extra credit included.
   function wiSolve(gr, row, vals){
     const tg = wiTarget(gr), fill = gr.base != null ? gr.base : tg.v, ids = new Set(row.ids);
-    const fin = x => GRULES.finalWith(gr.items.map(it => ids.has(it.id) ? Object.assign({}, it, {pct: x, z: false}) : isNum(vals[it.id]) && !it.z ? Object.assign({}, it, {pct: Number(vals[it.id])}) : it), gr.R, gr.D, fill);
+    const fin = x => GRULES.finalWith(gr.items.map(it => ids.has(it.id) ? Object.assign({}, it, {pct: x, z: false}) : isNum(vals[it.id]) && !it.z ? Object.assign({}, it, {pct: Number(vals[it.id])}) : it), gr.RU || gr.R, gr.D, fill);
     const others = gr.open.some(t => !ids.has(t.id) && !isNum(vals[t.id])) || gr.unlisted > 0.5;
     // the other What If marks it uses, named the way the rows are ("the remaining quizzes")
     const named = t => { const r = wiRows(gr).find(x => x.ids.includes(t.id)); return r && r.group ? r.title.replace(/^All Remaining (.*) \(\d+\)$/, (m, k) => "the remaining " + k.toLowerCase()) : t.title; };
@@ -2273,8 +2275,11 @@
       const t = x.t;
       if (x.dl > 21 || (x.dl < 0 && x.dead)) return;
       const gr = risk[t.courseId];
+      // a study session counts for the graded exam it prepares for (as under a goal, below)
+      const ex = t.prepFor ? allTasks().find(y => y.id === t.prepFor) : null;
+      const graded = ex ? gradeShare(ex) > 0 && markPct(ex) == null : (gradeShare(t) > 0 || PTS_W[t.id]) && markPct(t) == null;
       if (gr) {
-        if (!(gradeShare(t) > 0 || PTS_W[t.id]) || markPct(t) != null) return;
+        if (!graded) return;
         // Work due now keeps its own order (what saves the most marks today), so only its reason changes
         if (!x.tier) x.score *= BOOST[gr.risk];
         x.passBoost = gr.risk; any = true;
@@ -2284,8 +2289,7 @@
       }
       // Under a goal: graded work, and study sessions for a graded exam, get a smaller lift than a pass-mark risk
       const s = short[t.courseId]; if (!s) return;
-      const ex = t.prepFor ? allTasks().find(y => y.id === t.prepFor) : null;
-      if (!(ex ? gradeShare(ex) > 0 && markPct(ex) == null : (gradeShare(t) > 0 || PTS_W[t.id]) && markPct(t) == null)) return;
+      if (!graded) return;
       if (!x.tier) x.score *= 1.06 + Math.min(0.12, s.gs.gap / 100);
       x.goalBoost = true; any = true;
       const nm = courseLabel(s.gr.c), goal = s.gr.g.goal;
@@ -2481,8 +2485,8 @@
     const ch = rwChanges(p); if (!ch.length) return;
     dlg.close();
     const moved = p.sugg.filter(s => s.on).length;
-    const inv = applyChanges(ch, "");
-    toast(moved ? `Plan applied. ${moved} task${moved === 1 ? "" : "s"} rescheduled.` : "Plan applied", () => { applyChanges(inv, null); toast("Undone"); });
+    // a labelled step, so its toast's Undo and Ctrl+Z both take it back
+    applyChanges(ch, moved ? `Plan applied: ${moved} task${moved === 1 ? "" : "s"} rescheduled` : "Plan applied");
     try { localStorage.setItem(RW_KEY, mondayOf(todayISO())); } catch(e) {}
     RW = null;
   }

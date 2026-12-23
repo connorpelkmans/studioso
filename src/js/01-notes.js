@@ -681,7 +681,7 @@ function notePlain(text, max){
   return max && t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t;
 }
 // A note's name for screen readers: its words as read, not its formatting or math code
-const noteLabelText = n => { const t = String(n.text || "").trim(); if (!t) return "Empty note"; const s = typeof mathSpeech === "function" ? mathSpeech(t) : t; return s.replace(/\[\[([^\]]*)\]\]/g, "$1").replace(/\s+/g, " ").slice(0, 80); };
+const noteLabelText = n => { const t = String(n.text || "").trim().replace(/(^|\n)\s*#{1,6}[ \t]+/g, "$1"); if (!t) return "Empty note"; const s = typeof mathSpeech === "function" ? mathSpeech(t) : t; return s.replace(/\[\[([^\]]*)\]\]/g, "$1").replace(/\s+/g, " ").slice(0, 80); };
 // "# Title" and "## Heading" lines (typed, or from lecture study notes and imports) show as headings, without the #s.
 // The text keeps them, so it exports and syncs as typed. html: the note's text, already escaped
 const noteHeads = html => html.indexOf("#") < 0 ? html : html.replace(/(^|\n)(#{1,6})[ \t]+(?=\S)([^\n]*)/g, (m, a, h, t) => `${a}<span class="nh nh${Math.min(h.length, 3)}">${t}</span>`);

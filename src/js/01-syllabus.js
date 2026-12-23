@@ -517,7 +517,8 @@ const SY = (() => {
       const w = weights[key];
       if (!w) return;
       const v = w.each != null ? w.each : w.pct / Math.max(1, w.count || (key === "Final" ? 1 : countOf(x.type)));
-      if (v > 0 && v <= 100) x.weight = Math.round(v * 10) / 10;
+      // (to the hundredth: 25% over 4 labs is 6.25% each, so the weights still add up to 100)
+      if (v > 0 && v <= 100) x.weight = Math.round(v * 100) / 100;
       if (w.each == null && !w.count && key !== "Final" && x.weight != null) splits[key] = {label: w.label || x.type, pct: w.pct, n: countOf(x.type), each: x.weight};
     });
     // A breakdown line for one item with nothing dated to carry it ("Midterm Exam 20%"): an undated item, so its weight isn't lost

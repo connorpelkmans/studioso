@@ -349,7 +349,11 @@ window.SBTRUTH = (() => {
       // ("what deck is this", "which course is that": the answer names the one, not the kind, "You're looking at Cells")
       const kind = (/^\s*(?:what|which)\s+([a-z]+)\s+(?:is|are|am i on|am i in)\s+(?:this|that|these|those|it|here|open|on screen)\b/i.exec(q) || [])[1];
       const keys = (low(q).match(/[a-z0-9]+/g) || []).filter(w => !QSTOP.has(w) && w !== low(kind || "") && (w.length > 2 || /^(id|ego|dna|rna|atp|gdp|cpu|ai)$/.test(w)));
-      if (keys.length && !keys.some(k => low(A).includes(k.length > 5 ? k.slice(0, k.length - 2) : k))) return true;
+      // the course asked about, named another way ("my grade in calculus", answered "71.96% in MATH 1500"), is named;
+      // and a grade or mark asked for, answered with a percentage, is answered
+      let named = false; try { const c = courseIn(q); named = !!c && [c.code, c.name].some(x => x && low(A).includes(low(x))); } catch (e) {}
+      if (!named && /\b(grade|mark|score|average|percent|gpa)/i.test(q) && /\d\s*%/.test(A)) named = true;
+      if (!named && keys.length && !keys.some(k => low(A).includes(k.length > 5 ? k.slice(0, k.length - 2) : k))) return true;
     }
     return false;
   }
