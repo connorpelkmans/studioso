@@ -165,6 +165,11 @@ const TB = (() => {
   // meeting and repeat days are stored as getDay() numbers (0 = Sunday); people reading the CSV want "Mon/Wed"
   const dayNames = days => (days || []).map(d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d] || d).join("/");
   const pctOf = t => t && t.mark && Number(t.mark.outOf) > 0 && t.mark.got !== "" && t.mark.got != null && !isNaN(Number(t.mark.got)) ? Math.round(Number(t.mark.got) / Number(t.mark.outOf) * 1000) / 10 : "";
+  // a mark's curved score (as the Grades page counts it, 90-grades.js GCURVE): "" when it has no curve
+  const curvedOf = t => { const m = t && t.mark, cv = m && m.curve; if (!cv || pctOf(t) === "" || m.pf || m.ex || !(Number(cv.v) >= 0)) return "";
+    const g = Number(m.got), out = Number(m.outOf), v = Number(cv.v), x = cv.k === "to" ? v : cv.k === "add" ? g + v : cv.k === "top" && v > 0 && v >= g ? g / v * out : g;
+    return Math.round(Math.min(out * 1.5, Math.max(g, x)) * 1e4) / 1e4; };
+  const curveWords = cv => !cv ? "" : cv.k === "add" ? `${cv.n} points added to the final grade` : cv.k === "cut" ? `letter cutoffs ${cv.n} points lower` : cv.k === "mean" ? `class average curved to ${cv.to}% (estimate, not counted)` : "";
   const cname = (courses, id) => { const c = courses[id]; return c ? (c.code ? c.code + " " : "") + (c.name || "") : ""; };
   function toCsvFiles(data, want){
     const courses = {}; (data.courses || []).forEach(c => { courses[c.id] = c; });
@@ -176,13 +181,19 @@ const TB = (() => {
       (data.notes || []).map(n => [labelFor("note", n), cname(courses, n.courseId), n.text, isoDay(n.updated), isoDay(n.created), !!n.archived]));
     if (w("grades")) {
       const gt = (data.tasks || []).filter(t => t.mark && pctOf(t) !== "");
-      f["grades.csv"] = csv(["course", "assessment", "type", "weight_percent", "score", "out_of", "percent", "date"], gt.map(t => [cname(courses, t.courseId), t.title, t.type, nz(t.weight), t.mark.got, t.mark.outOf, pctOf(t), t.due]));
+      // the Grades page's view of the live data: a weight given by a category or shared out, and the current grade it shows
+      let V = null; try { V = window.SBGRADES && SBGRADES.exportView && want && want.live ? SBGRADES.exportView() : null; } catch (e) { V = null; }
+      // score and percent are the mark as entered; a curved mark also has its curved score and percent (the one the grade counts)
+      f["grades.csv"] = csv(["course", "assessment", "type", "weight_percent", "score", "out_of", "percent", "curved_score", "curved_percent", "date"], gt.map(t => { const cg = curvedOf(t);
+        return [cname(courses, t.courseId), t.title, t.type, nz(t.weight) !== "" ? t.weight : V && V.w[t.id] != null ? V.w[t.id] : "", t.mark.got, t.mark.outOf, pctOf(t), cg, cg === "" ? "" : Math.round(cg / Number(t.mark.outOf) * 1000) / 10, t.due]; }));
       const by = {}; gt.forEach(t => { (by[t.courseId || ""] = by[t.courseId || ""] || []).push(t); });
-      f["grades-summary.csv"] = csv(["course", "graded_items", "graded_weight_percent", "current_percent", "goal_percent"], Object.keys(by).map(cid => {
+      // current_percent is the grade the Grades page shows (with any curve); raw_current_percent leaves the curves out
+      f["grades-summary.csv"] = csv(["course", "graded_items", "graded_weight_percent", "current_percent", "raw_current_percent", "curve", "goal_percent"], Object.keys(by).map(cid => {
         const l = by[cid], wt = l.filter(t => Number(t.weight) > 0 && t.xc !== true), tw = wt.reduce((s, t) => s + Number(t.weight), 0);
         const cur = wt.length ? wt.reduce((s, t) => s + pctOf(t) * Number(t.weight), 0) / tw : l.reduce((s, t) => s + pctOf(t), 0) / l.length;
         const g = courses[cid] && courses[cid].grading;
-        return [cname(courses, cid), l.length, tw ? Math.round(tw * 10) / 10 : "", Math.round(cur * 10) / 10, g ? nz(g.goal) : ""];
+        const live = V && V.cur[cid] != null ? V.cur[cid] : null, raw = V && V.raw && V.raw[cid] != null ? V.raw[cid] : Math.round(cur * 10) / 10;
+        return [cname(courses, cid), l.length, tw ? Math.round(tw * 10) / 10 : "", live != null ? live : Math.round(cur * 10) / 10, raw, curveWords(g && g.curve), g ? nz(g.goal) : ""];
       }));
     }
     if (w("decks")) {
@@ -291,6 +302,9 @@ function normTask(t){
   }
   // a reading's page count (its time comes from the pages and the course's reading pace when it has no hours of its own)
   if (t.pages !== undefined) { const n = Math.round(Number(t.pages)); if (n >= 1 && n <= 5000) t.pages = n; else delete t.pages; }
+  // a reading whose title names its pages ("Read Casebook pp. 135-165" or "Reading 1 (40 pages)", from a syllabus) keeps them as its page count, so the
+  // course's reading pace learns from it like a reading typed with its pages
+  if (t.pages === undefined && t.type === "Reading" && !(Number(t.hours) > 0)) { const m = /\bp{1,2}\.?\s*(\d{1,4})\s*[-–—]\s*(\d{1,4})\b/i.exec(String(t.title || "")); if (m) { const a = +m[1], b = +m[2]; if (b >= a && b - a < 2000) t.pages = b - a + 1; } else { const n = /\b(\d{1,4})\s*(?:pages|pgs?|pp)\b/i.exec(String(t.title || "")); if (n && +n[1] >= 1) t.pages = +n[1]; } }
   if (t.latePen != null) { const v = Number(t.latePen); if (t.late === "penalty" && isFinite(v) && v > 0) t.latePen = Math.min(100, v); else delete t.latePen; }
   if (t.pins != null) t.pins = normPins(t.pins);
   if (t.pins && !t.pins.length) delete t.pins;

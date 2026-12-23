@@ -2092,7 +2092,7 @@ li.task .pp-row-btn:last-child{margin-right:12px}
 .plan .fh-txt{flex:1 1 220px;min-width:0}
 .plan .fh-ctl{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;margin-left:auto}
 .plan .hours-ctl{display:flex;align-items:center;gap:0;background:transparent;border:1px solid var(--line);border-radius:999px;padding:2px 3px 2px 12px;min-height:36px}
-.plan .hours-ctl .mini{margin-right:4px;font-size:.78rem;color:var(--muted);white-space:nowrap}
+.plan .hours-ctl .mini{margin-right:4px;font-size:.78rem;color:color-mix(in srgb,var(--muted) 55%,var(--ink));white-space:nowrap}
 .plan .hours-ctl b{min-width:36px;font-size:.92rem}
 .plan .hours-ctl .icon-btn.sm{width:30px;height:30px;border-radius:50%;border:0;background:transparent;color:var(--ink);box-shadow:none}
 /* shaded under a mouse only: on a phone a tap left it shaded until the next tap somewhere else; a press shows instead */
@@ -3026,6 +3026,10 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .ai-live-bar .ai-callout > :last-child{flex:none}
 .ai-live-bar .ai-live-msg{font-variant-numeric:tabular-nums}
 .fc-chk{display:block;width:fit-content;margin:6px auto 0;font-size:.72rem;font-weight:600}
+.fc-susp{display:block;width:fit-content;margin:6px auto 0;font-size:.72rem;font-weight:600;color:var(--muted)}
+.fc-row.is-susp .fc-face{opacity:.62}
+.fc-susp-bar{margin:10px 0 0}
+.fc-susp-note{margin:0 0 8px;color:var(--muted)}
 .fc-row.ai-new,.qzd-q.ai-new{animation:aiPopIn .45s ease-out both}
 @keyframes aiPopIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.fc-row.ai-new,.qzd-q.ai-new{animation:none}}

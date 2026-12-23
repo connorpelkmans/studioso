@@ -95,6 +95,26 @@ function wrapSetCfg(patch){
 }
 const wrapOn = () => !wrapCfg().off;
 const wrapDayStart = date => parse(date).getTime();
+// When this student usually gets to work, in minutes after midnight: the median of each recent day's first focus session, else of
+// the first time the app was opened that day (kept on this device for three weeks). null until there are 3 days to go by.
+const WRAP_OPENS = "studyboard:openAt";
+function wrapNoteOpen(){
+  try {
+    const d = todayISO(), m = JSON.parse(localStorage.getItem(WRAP_OPENS) || "{}") || {};
+    if (m[d] != null) return;
+    const n = new Date(); m[d] = n.getHours() * 60 + n.getMinutes();
+    Object.keys(m).sort().slice(0, -21).forEach(k => delete m[k]);
+    localStorage.setItem(WRAP_OPENS, JSON.stringify(m));
+  } catch (e) {}
+}
+wrapNoteOpen();
+function wrapUsualStart(){
+  const med = a => { const s = a.slice().sort((x, y) => x - y); return s.length >= 3 ? s[Math.floor(s.length / 2)] : null; };
+  const from = addDays(todayISO(), -21), first = {};
+  try { (Array.isArray(state.settings.focusLog) ? state.settings.focusLog : []).forEach(x => { if (x && x.d >= from && Number.isFinite(Number(x.h))) first[x.d] = Math.min(first[x.d] != null ? first[x.d] : 1440, Number(x.h) * 60); }); } catch (e) {}
+  const f = med(Object.values(first)); if (f != null) return f;
+  try { const m = JSON.parse(localStorage.getItem(WRAP_OPENS) || "{}") || {}; return med(Object.keys(m).filter(k => k >= from).map(k => Number(m[k])).filter(Number.isFinite)); } catch (e) { return null; }
+}
 // Do This Next: the task chosen as tomorrow's first goes first on that day (01-next-up.js asks)
 function wrapFirst(t){
   try {
@@ -239,7 +259,12 @@ const SBDAYWRAP = (() => {
       const busy = (r.busy || []).filter(m => m.kind !== "done").map(m => ({s: m.s, e: m.e}));
       tasksArr().forEach(t => (t.pins || []).forEach(p => { if (p.date === W.nd && p.e > p.s && !lens.some(o => o.id === t.id)) busy.push({s: p.s, e: p.e}); }));
       const brk = (availState().cfg || {}).breakMin || 10;
-      return WRAPUP.layDay(lens, busy, r.ws, r.we, brk, AVAIL.snap);
+      // from the time the student usually starts, not the first free minute: a block at 7:30 for someone who studies at 8 pm
+      // has passed (and shows as missed) before they open the app
+      const need = lens.reduce((a, o) => a + o.len + brk, 0), usual = wrapUsualStart();
+      const lo = usual != null && usual > r.ws && usual + need <= r.we ? usual : r.ws;
+      const out = WRAPUP.layDay(lens, busy, lo, r.we, brk, AVAIL.snap);
+      return Object.keys(out).length || lo === r.ws ? out : WRAPUP.layDay(lens, busy, r.ws, r.we, brk, AVAIL.snap);
     } catch (e) { console.warn("wrap up tomorrow", e); return {}; }
   }
   function daySlot(day, len){

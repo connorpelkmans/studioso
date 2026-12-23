@@ -52,13 +52,13 @@ var SBPRO = null;
     setS({focusLog: focusLog().concat([row]).slice(-600)});
   });
   hook("fc-rated", () => {
-    const d = todayISO(), cur = Object.assign({}, S().fcDays || {});
+    const d = todayISO(), cur = fcDayMap(S().fcDays);
     cur[d] = (Number(cur[d]) || 0) + 1;
     const keys = Object.keys(cur).sort(); if (keys.length > 800) keys.slice(0, keys.length - 800).forEach(k => delete cur[k]);
     setS({fcDays: cur});
   });
   hook("fc-unrated", () => {
-    const d = todayISO(), cur = Object.assign({}, S().fcDays || {});
+    const d = todayISO(), cur = fcDayMap(S().fcDays);
     if (!(Number(cur[d]) > 0)) return;
     if (cur[d] > 1) cur[d]--; else delete cur[d];
     setS({fcDays: cur});
@@ -151,7 +151,7 @@ var SBPRO = null;
     const top = wd.indexOf(Math.max(...wd)), studyDays = new Set(log.map(x => x.d)).size;
     if (studyDays >= 8 && wd[top] >= 120) out.push({id: "weekday", week: wd, top, k: "Favourite Day", big: DAYS[top], line: `${Math.round(wd[top] / 60)} hours of focus on ${DAYS[top]} alone.${top === 0 || top === 6 ? " Weekend warrior." : top === 5 ? " Friday? Respect." : ""}`});
     // the longest run of days in a row with some study: focus, flashcards or something done
-    const days = new Set(log.map(x => x.d)); Object.keys(S().fcDays || {}).forEach(d => { if (inR(d, R)) days.add(d); }); done.forEach(t => days.add(doneDay(t)));
+    const days = new Set(log.map(x => x.d)); Object.keys(fcDayMap(S().fcDays)).forEach(d => { if (inR(d, R)) days.add(d); }); done.forEach(t => days.add(doneDay(t)));
     const sorted = [...days].filter(Boolean).sort(); let best = {n: 0}, run = null;
     sorted.forEach(d => { run = run && addDays(run.to, 1) === d ? {from: run.from, to: d, n: run.n + 1} : {from: d, to: d, n: 1}; if (run.n > best.n) best = run; });
     if (best.n >= 4) out.push({id: "streak", n: best.n, k: "Longest Streak", big: `${best.n} days in a row`, line: `From ${fmtShort(best.from)} to ${fmtShort(best.to)}, you showed up every single day.${best.n >= 14 ? " That's discipline." : ""}`});
@@ -175,7 +175,7 @@ var SBPRO = null;
     if (foe && (foe.c.wrong || 0) >= 3) out.push({id: "nemesis", count: `${foe.c.wrong} misses`, k: "Your Nemesis", big: clip(foe.c.front, 60), line: `This one got you ${foe.c.wrong} times.${(foe.c.box || 0) >= 4 ? " But you beat it in the end." : " Rematch next term?"}`});
     // long sessions or short bursts
     if (log.length >= 8) { const avg = log.reduce((s, x) => s + Number(x.m), 0) / log.length; trait.len = avg >= 50 ? "long" : avg <= 25 ? "short" : ""; }
-    const reviews = Object.entries(S().fcDays || {}).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
+    const reviews = Object.entries(fcDayMap(S().fcDays)).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
     if (reviews >= 300) trait.cards = true;
     return {out, trait};
   }
@@ -209,7 +209,7 @@ var SBPRO = null;
       const best = Object.entries(wk).sort((a, b) => b[1] - a[1])[0];
       out.push({id: "done", k: "Work Done", big: plural(done.length, "task"), line: `${SBI18N.fmtN(onTime)} of them on time.${best && best[1] >= 3 ? ` Your best week started ${fmtShort(best[0])}, with ${best[1]} things done.` : ""}`});
     }
-    let reviews = Object.entries(S().fcDays || {}).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
+    let reviews = Object.entries(fcDayMap(S().fcDays)).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
     const decks = Object.values(state.decks || {}).map(d => ({d, n: (d.cards || []).filter(c => inR(c.last, R)).length})).filter(x => x.n).sort((a, b) => b.n - a.n);
     if (!reviews) reviews = decks.reduce((s, x) => s + x.n, 0);
     if (reviews >= 10) {
@@ -1259,7 +1259,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 
   /* Deck stats */
   function statsBody(d){
-    const today = todayISO(), cards = d.cards.filter(c => !c.draft), seen = cards.filter(c => c.seen > 0);
+    const today = todayISO(), cards = d.cards.filter(c => !c.draft && !c.suspended), seen = cards.filter(c => c.seen > 0);
     const sumSeen = seen.reduce((s, c) => s + (c.seen || 0), 0), sumRight = seen.reduce((s, c) => s + (c.right || 0), 0);
     const due = cards.filter(cardDue).length, fresh = cards.filter(cardNew).length, drafts = d.cards.filter(c => c.draft && c.img).length;
     const ahead = Array.from({length: 7}, (_, i) => { const day = addDays(today, i); return {day, n: cards.filter(c => c.seen > 0 && (i === 0 ? (!c.due || c.due <= day) : c.due === day)).length}; });
@@ -1295,14 +1295,14 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
      deck's Weak Spots. Free: the exam line is a blurred peek of the same figures. */
   function rememberOn(d, day, force){
     if (!force && !smart(d)) return null;
-    const today = todayISO(), seen = d.cards.filter(c => !c.draft && c.seen > 0);
+    const today = todayISO(), seen = d.cards.filter(c => !c.draft && !c.suspended && c.seen > 0);
     if (!seen.length || !day || day <= today) return null;
     let sum = 0;
     seen.forEach(c => {
       const fs = FSRS.seed(c), last = c.last && isDate(c.last) ? c.last : today;
       sum += keepUp(fs, last < today ? last : today, day, target(d), 0);
     });
-    return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft).length};
+    return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft && !c.suspended).length};
   }
   /* The recall a card is expected to have on an exam day if you keep up: each review on its due day (the first one today when it's
      overdue), remembered or not as likely as the model says at that point (a miss is relearned the same day), and the exam's pull-in
@@ -1325,7 +1325,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   }
   const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   function deckPanel(d){
-    const live = d.cards.filter(c => !c.draft); if (!live.length) return "";
+    const live = d.cards.filter(c => !c.draft && !c.suspended); if (!live.length) return "";
     const st = deckStats(d), today = todayISO(), ex = typeof fcTopicExam === "function" ? fcTopicExam(d.id) : null, lk = P.locked();
     let line = "";
     if (ex) {
@@ -2677,7 +2677,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     while ((m = LINK_RE.exec(s))) { const t = splitTarget(m[1]); if (t.name) out.push({raw: m[0], name: t.name, page: t.page, at: m.index, len: m[0].length}); }
     return out;
   }
-  // a first line written as a heading ("# Lecture 22") is named without its #, as in Search and Recently Deleted
+  // a note's title is its first line with words, without Markdown's heading marks ("# Garratt v. Dailey" is "Garratt v. Dailey"),
+  // so [[Garratt v. Dailey]] finds it and its chips don't show the #
   const noteTitle = text => (String(text || "").split("\n").map(l => l.replace(/\[\[|\]\]/g, "").replace(/^\s*#{1,6}[ \t]+/, "").trim()).find(l => /[\p{L}\p{N}]/u.test(l)) || "").slice(0, 120);
   const KINDS = ["note", "task", "deck", "file", "board"];
   function buildIndex(items){
@@ -3055,7 +3056,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   // Picture cards can't be read aloud: left out (withImg: kept, to count how many were skipped)
   function pickCards(cards, set, today, withImg){
     if (set === "tricky") set = "weak";
-    const ok = (cards || []).filter(c => c && !c.draft && (withImg && c.img || !c.img && String(c.front || "").trim() && String(c.back || "").trim()));
+    const ok = (cards || []).filter(c => c && !c.draft && !c.suspended && (withImg && c.img || !c.img && String(c.front || "").trim() && String(c.back || "").trim()));
     const dueOf = c => typeof cardDue === "function" ? cardDue(c) : c.seen > 0 && (!c.due || c.due <= today);
     const due = c => !c.seen || dueOf(c);
     // the same rule as the Review tab's Weak Spots (01-ai-study.js weakSpots)

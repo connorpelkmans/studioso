@@ -344,6 +344,8 @@ const TIME_OPTS = [15, 30, 60, 120, 240];
 function askTimeTaken(id){
   const t = state.tasks[id];
   if (!t || t.status !== "done" || MILESTONE(t.type) || t.prepFor || t.xs || t.gt || workEntries(t).length || (Number(t.focusMin) || 0) > 0) return;
+  // the accuracy chip (92-accuracy.js) is already asking how long it took: one question at a time
+  { const ac = document.getElementById("accChip"); if (ac && !ac.hidden && ac.innerHTML) return; }
   let bar = document.getElementById("timeAsk");
   if (!bar) { bar = document.createElement("div"); bar.id = "timeAsk"; bar.setAttribute("role", "group"); document.body.appendChild(bar); }
   clearTimeout(bar._t);
@@ -596,7 +598,7 @@ function nextUpHtml(F, pre){
         <span class="nu-why">${n.why.map(r => r.length <= 28 ? `<span class="nu-chip${/tomorrow/.test(r) ? " soon" : ""}">${esc(r)}</span>` : `<span class="nu-note">${esc(r)}</span>`).join('<span class="nu-sep" aria-hidden="true"> · </span>')}</span>
         <span class="nu-step">${n.x.cramEve ? "The day before, and you're behind: test yourself on what's most likely to come up (practice questions or flashcards), not rereading. Then stop in time to sleep." : n.x.dl === 1 || n.x.lightEve ? "The day before: light review only. Skim your summary or a few flashcards, then stop early and sleep." : n.hasPlan || examDay ? "Test yourself on your weakest topics: flashcards or practice questions, not rereading." : "Test yourself (flashcards or practice questions), or let Plan My Prep spread short sessions over the days before it."}</span>
       </div>
-      <div class="nu-acts">${nuFocusBtn(t, n.mins, `Study for ${n.mins}m`, true)}${t.courseId && deckListArr().some(x => x.courseId === t.courseId && x.cards.some(c => !c.draft)) ? `<button class="btn small" data-act="fc-study-course" data-course="${esc(t.courseId)}">${FC_ICON}Test Yourself</button>` : ""}${n.hasPlan || examDay ? "" : `<button class="btn small" data-act="exam-plan" data-id="${esc(t.id)}">Plan My Prep</button>`}${nuBackBtn()}</div>
+      <div class="nu-acts">${nuFocusBtn(t, n.mins, `Study for ${n.mins}m`, true)}${t.courseId && deckListArr().some(x => x.courseId === t.courseId && x.cards.some(c => !c.draft && !c.suspended)) ? `<button class="btn small" data-act="fc-study-course" data-course="${esc(t.courseId)}">${FC_ICON}Test Yourself</button>` : ""}${n.hasPlan || examDay ? "" : `<button class="btn small" data-act="exam-plan" data-id="${esc(t.id)}">Plan My Prep</button>`}${nuBackBtn()}</div>
     </div>
   </div>`;
   return `<div class="next-up${nuOpenCls()}" style="--c:${esc(colorOf(t.courseId))}">

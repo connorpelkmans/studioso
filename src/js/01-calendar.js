@@ -385,7 +385,8 @@ function icsWhen(x){
 }
 const icsDur = s => { const m = String(s || "").match(/P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/); return m ? ((+m[1] || 0) * 7 * 1440 + (+m[2] || 0) * 1440 + (+m[3] || 0) * 60 + (+m[4] || 0)) : 0; };
 const ICS_DAY = {SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6};
-const TASK_RX = /\b(exam|midterm|final exam|finals?|quiz(?:zes)?|test|due|deadline|assignment|homework|hw\s?\d*|problem set|p-?set|project|paper|essay|lab report|presentation|submission|submit)\b/i;
+// (a school calendar's homework: "Unit Reading Guide 4", "Chapter 7 Questions", "Lab 3", "Worksheet 2.1")
+const TASK_RX = /\b(exam|midterm|final exam|finals?|quiz(?:zes)?|test|due|deadline|assignment|homework|hw\s?\d*|problem set|p-?set|project|paper|essay|lab report|presentation|submission|submit|reading guide|reading response|study guide|worksheets?|discussion post|reflection|rough draft|final draft|lab\s*#?\d+|(?:chapter|ch\.?|unit|section|lesson)\s*\d+(?:\.\d+)?\s+(?:questions|problems|exercises|review|homework))\b/i;
 // Something about an exam that isn't the exam itself, told by where the words sit
 const notSitting = s => { const t = String(s || "").replace(/\s+/g, " ");
   return /\b(exams?|examination|midterms?|mid-term|finals?|tests?|quiz(zes)?)(\s+exam)?\s*[-:]?\s*(review|prep|preparation|tutorial|workshop|study\s+session|info(rmation)?\s+session|walk-?through|debrief|q\s*&\s*a|results|feedback|solutions?|answer\s+key|registration|sign[- ]?up|booking|accommodations?|reflection|grades|marks|scores|viewing|overview)\b/i.test(t)

@@ -197,7 +197,7 @@ const lastOf = ex => { const m = ex && ex.mock; if (!m || !m.quizId) return null
 /* the material: what's linked to the exam's topics, under each topic's name; the whole course when nothing is linked */
 async function material(ex, cap){
   const CAP = cap || 70000, READ = 40000, unread = [], seen = new Set(), pieces = [];
-  const deckText = (d, ids) => d.cards.filter(c => !c.draft && (!ids || ids.has(c.id))).slice(0, 120).map(c => `${clip(c.img ? "(a labelled part of a picture)" : c.front, 300)} => ${clip(c.back, 500)}`).join("\n");
+  const deckText = (d, ids) => d.cards.filter(c => !c.draft && !c.suspended && (!ids || ids.has(c.id))).slice(0, 120).map(c => `${clip(c.img ? "(a labelled part of a picture)" : c.front, 300)} => ${clip(c.back, 500)}`).join("\n");
   const noteText = n => String(n.text || "").replace(/\[\[|\]\]/g, "");
   // each linked deck, note and file once (one linked to two topics goes under the first), read in full up to READ
   for (const t of topicsOf(ex)) {

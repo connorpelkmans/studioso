@@ -27,6 +27,7 @@ const right = (g, e) => L.check(g, e).ok;
 ok(right("Mitochondria", "mitochondria") && right("  MITOCHONDRIA ", "Mitochondria"), "case and spaces don't count");
 ok(right("cafe", "Café") && right("Eriksson", "Erikssön"), "accents don't count");
 ok(L.check("mitocondria", "Mitochondria").ok && L.check("mitocondria", "Mitochondria").close, "one letter off on a long word is right, marked close");
+ok(right("しゅう", "シュウ") && right("ダイ", "だい") && right("ｼｭｳ", "しゅう") && !right("だい", "シュウ"), "kana typed in the other script, or half width, is right");
 ok(right("holds th dna", "Holds the DNA") && right("HOLDS TH DNA", "Holds the DNA"), "a typo in a little word is still a small typo");
 ok(!right("mitoxxxxdria", "Mitochondria"), "more than a small typo is a miss");
 ok(!right("cat", "car") && !right("ab", "ac"), "short answers must be exact");

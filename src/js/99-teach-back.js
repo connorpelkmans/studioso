@@ -31,7 +31,7 @@ const noteName = n => { try { return SBPREP.EXAMPREP.headingsOf(n.text)[0] || St
 function liveLinks(t){
   const out = [];
   (t.links || []).forEach(l => {
-    if (l.k === "deck" && state.decks[l.id]) { const d = state.decks[l.id], ids = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; out.push({k: "deck", id: d.id, title: d.name, cards: d.cards.filter(c => !c.draft && (!ids || ids.has(c.id)))}); }
+    if (l.k === "deck" && state.decks[l.id]) { const d = state.decks[l.id], ids = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; out.push({k: "deck", id: d.id, title: d.name, cards: d.cards.filter(c => !c.draft && !c.suspended && (!ids || ids.has(c.id)))}); }
     else if (l.k === "note" && state.notes[l.id] && !state.notes[l.id].archived) out.push({k: "note", id: l.id, title: noteName(state.notes[l.id])});
     else if (l.k === "file" && state.files[l.id]) out.push({k: "file", id: l.id, title: state.files[l.id].name});
   });
@@ -46,7 +46,7 @@ function studiedDecks(ex){
   const to = ex.due < todayISO() ? ex.due : todayISO(), from = addDays(ex.due, -STUDY_DAYS), cid = ex.courseId || "";
   const off = new Set(ex.scope && Array.isArray(ex.scope.off) ? ex.scope.off : []);
   return Object.values(state.decks || {}).filter(d => (d.courseId || "") === cid && !d.archived && !off.has("deck:" + d.id)).map(d => {
-    const cards = (d.cards || []).filter(c => !c.draft && c.last && c.last >= from && c.last <= to);
+    const cards = (d.cards || []).filter(c => !c.draft && !c.suspended && c.last && c.last >= from && c.last <= to);
     // Studyboard quizzes taken in those two weeks: their questions, the most-missed first
     const quizzes = (d.aiQuizzes || []).filter(q => (q.results || []).some(r => { const day = dayOf(r && r.at); return day && day >= from && day <= to; }) && (q.questions || []).length)
       .map(q => ({q, questions: q.questions.filter(x => x && x.stem).slice().sort((a, b) => (b.miss || 0) - (a.miss || 0))}));
@@ -93,7 +93,7 @@ function examLinks(t, ex){
   let on = []; try { on = evidence(ex).on; } catch (e) { on = []; }
   on.forEach(i => {
     if (have.has(i.k + ":" + i.id) || off.has(i.k + ":" + i.id) || taken.has(i.k + ":" + i.id)) return;
-    if (i.k === "deck") { const d = state.decks[i.id]; if (!d) return; const all = (d.cards || []).filter(c => !c.draft), cs = free(d.id, about({front: d.name}) ? all : all.filter(about)); if (cs.length) { extra.push({k: "deck", id: d.id, title: d.name, cards: cs.slice(0, 60), onExam: true}); have.add("deck:" + d.id); } }
+    if (i.k === "deck") { const d = state.decks[i.id]; if (!d) return; const all = (d.cards || []).filter(c => !c.draft && !c.suspended), cs = free(d.id, about({front: d.name}) ? all : all.filter(about)); if (cs.length) { extra.push({k: "deck", id: d.id, title: d.name, cards: cs.slice(0, 60), onExam: true}); have.add("deck:" + d.id); } }
     else if ((i.k === "note" || i.k === "file") && about({front: i.title})) { extra.push({k: i.k, id: i.id, title: i.title, onExam: true}); have.add(i.k + ":" + i.id); }
   });
   return own.concat(extra);
@@ -277,7 +277,7 @@ function scopeItems(ex){
   const recent = new Set(studiedDecks(Object.assign({}, ex, {scope: null})).map(x => x.d.id));
   const why = d => d && W.prev && d < W.prev.due ? `from before ${W.prev.title}` : d ? `from before ${fmtDay(W.from)}` : "";
   Object.values(state.decks || {}).filter(d => (d.courseId || "") === cid && !d.archived).forEach(d => {
-    const cards = (d.cards || []).filter(c => !c.draft); if (!cards.length) return;
+    const cards = (d.cards || []).filter(c => !c.draft && !c.suspended); if (!cards.length) return;
     const made = dayOf(d.created), lasts = cards.map(c => c.last).filter(Boolean), dated = !!made || lasts.length > 0, inside = inW(made) || lasts.some(inW);
     const lately = recent.has(d.id);
     out.push({k: "deck", id: d.id, title: d.name, meta: plural(cards.length, "card") + (lately ? " · studied in the last 2 weeks" : ""), on: lately || inside || !dated, why: lately || inside || !dated ? "" : why(lasts.sort().pop() || made), lately});

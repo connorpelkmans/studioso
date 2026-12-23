@@ -122,7 +122,7 @@ const EXAMSHEET = (() => {
   const idxOf = c => { const im = c.img || {}, n = masksOf(im).length, g = Array.isArray(im.g) ? im.g.map(Number).filter(j => Number.isInteger(j) && j >= 0 && j < n) : []; return g.length ? [...new Set(g)] : [Math.max(0, Number(im.i) || 0)]; };
   function pictures(cards){
     const by = new Map();
-    (cards || []).forEach(c => { if (!c || !c.img || !c.img.k || c.draft) return; const k = setOf(c); if (!by.has(k)) by.set(k, []); by.get(k).push(c); });
+    (cards || []).forEach(c => { if (!c || !c.img || !c.img.k || c.draft || c.suspended) return; const k = setOf(c); if (!by.has(k)) by.set(k, []); by.get(k).push(c); });
     return [...by.entries()].map(([key, cs]) => {
       const im = cs[0].img, m = masksOf(im), lab = [];
       cs.forEach(c => idxOf(c).forEach(j => { if (lab[j] == null && flat(c.back)) lab[j] = flat(c.back).slice(0, 80); }));
@@ -141,7 +141,7 @@ const EXAMSHEET = (() => {
       const addF = (f, src) => { if (!f) return; const k = exprKey(f.expr); if (!k || fKeys.has(k)) return; fKeys.add(k); S.formulas.push({expr: f.expr, label: f.label, src}); };
       const addD = (d, src) => { if (!d) return; const k = termKey(d.term); if (!k || dKeys.has(k)) return; dKeys.add(k); S.defs.push({term: d.term, def: d.def, src}); };
       (sec.cards || []).forEach(c => {
-        if (!c || c.draft || c.img) return;
+        if (!c || c.draft || c.suspended || c.img) return;
         const src = {k: "card", id: c.id, deckId: c.deckId || ""};
         const fb = formulaIn(c.back), ff = fb ? null : formulaIn(c.front);
         if (fb) addF({expr: fb.expr, label: fb.label || (formulaIn(c.front) ? "" : tidyLabel(c.front))}, src);
@@ -194,7 +194,7 @@ const LASTLOOK = (() => {
     (inp.pool || []).filter(p => p && p.missed && p.q).slice().sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0))
       .forEach(p => put(groupOf(meta.has(p.topicId) ? p.topicId : "", ""), {kind: "missed", id: "p:" + p.id, q: p.q, a: p.a, src: p.src || ""}));
     // 2. Weak Spots: the cards they keep missing (a card linked to two topics goes under the first one listed for it)
-    (inp.cards || []).filter(c => c && !c.draft && !c.img && (Number(c.wrong) || 0) > 0 && meta.has(c.topicId))
+    (inp.cards || []).filter(c => c && !c.draft && !c.suspended && !c.img && (Number(c.wrong) || 0) > 0 && meta.has(c.topicId))
       .slice().sort((a, b) => (Number(b.wrong) || 0) - (Number(a.wrong) || 0) || (Number(a.right) || 0) - (Number(b.right) || 0))
       .forEach(c => { const ck = c.deckId + "|" + c.id; if (cardSeen.has(ck)) return; cardSeen.add(ck); put(c.topicId, {kind: "card", id: "c:" + ck, q: c.front, a: c.back, wrong: Number(c.wrong) || 0, deckId: c.deckId, cardId: c.id}); });
     // 3. formulas and definitions from the linked material
@@ -258,7 +258,7 @@ function sectionsFor(ex){
   topicsOf(ex).forEach(t => {
     const sec = {id: t.id || "", name: t.name, cards: [], notes: []};
     (t.links || []).forEach(l => {
-      if (l.k === "deck") { const d = state.decks[l.id]; if (!d) return; const only = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; d.cards.forEach(c => { if (!c.draft && (!only || only.has(c.id))) { sec.cards.push(Object.assign({}, c, {deckId: d.id})); used.add(d.id + "|" + c.id); } }); }
+      if (l.k === "deck") { const d = state.decks[l.id]; if (!d) return; const only = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; d.cards.forEach(c => { if (!c.draft && !c.suspended && (!only || only.has(c.id))) { sec.cards.push(Object.assign({}, c, {deckId: d.id})); used.add(d.id + "|" + c.id); } }); }
       else if (l.k === "note") { const n = state.notes[l.id]; if (n && !n.archived) sec.notes.push({id: n.id, title: noteName(n), text: n.text}); }
     });
     out.push(sec);
@@ -266,7 +266,7 @@ function sectionsFor(ex){
   try {
     if (window.SBLC && ex.courseId && ex.due) SBLC.gather(ex).groups.forEach(g => {
       const sec = {name: g.name || "From your classes", cards: [], notes: []};
-      Object.keys(g.decks).forEach(did => { const d = state.decks[did]; if (!d) return; const ids = new Set(g.decks[did]); d.cards.forEach(c => { if (ids.has(c.id) && !c.draft && !used.has(did + "|" + c.id)) sec.cards.push(Object.assign({}, c, {deckId: did})); }); });
+      Object.keys(g.decks).forEach(did => { const d = state.decks[did]; if (!d) return; const ids = new Set(g.decks[did]); d.cards.forEach(c => { if (ids.has(c.id) && !c.draft && !c.suspended && !used.has(did + "|" + c.id)) sec.cards.push(Object.assign({}, c, {deckId: did})); }); });
       if (g.noteId && state.notes[g.noteId] && !topicsOf(ex).some(t => (t.links || []).some(l => l.k === "note" && l.id === g.noteId))) { const n = state.notes[g.noteId]; sec.notes.push({id: n.id, title: noteName(n), text: n.text}); }
       if (sec.cards.length || sec.notes.length) out.push(sec);
     });

@@ -67,7 +67,21 @@ const RM_CORE = (() => {
     const c = cfgOf(inp.cfg), now = inp.now, today = ymd(new Date(now)), end = now + WINDOW;
     const fT = inp.fmtTime || (t => t), fD = inp.fmtDay || (s => s);
     const out = [], ok = ms => ms != null && ms >= now - GRACE && ms <= end;
-    const add = (r, deadline) => { const ms = place(r.at, c, deadline, now); if (!ok(ms)) return; r.at = ms; if (deadline && ms > deadline) return; out.push(r); };
+    // Shifts, work and placements the student entered in Availability ([{s, e}] in ms): a reminder that would go off during one
+    // waits until it ends, or comes 5 minutes before it starts when the end is too late for the deadline
+    const busy = (inp.busy || []).filter(b => b && b.e > b.s);
+    const offBusy = (ms, deadline) => {
+      for (let k = 0; k < 4; k++) {
+        const b = busy.find(x => ms >= x.s && ms < x.e); if (!b) return ms;
+        if (!deadline || b.e <= deadline - 5 * 60000) { ms = b.e; continue; }
+        return b.s - 5 * 60000 > now ? b.s - 5 * 60000 : ms;
+      }
+      return ms;
+    };
+    const add = (r, deadline) => { let ms = place(r.at, c, deadline, now); if (ms != null && busy.length) ms = place(offBusy(ms, deadline), c, deadline, now); if (!ok(ms)) return; r.at = ms; if (deadline && ms > deadline) return; out.push(r); };
+    // a check-in or Tight on Time reminder about a task is pointless once the task is due
+    const dueOf = {}; (inp.tasks || []).forEach(t => { if (t && t.id && isD(t.due)) dueOf[t.id] = t.time && isT(t.time) ? at(t.due, t.time) : at(t.due, "23:59"); });
+    const beforeDue = s => !s.taskId || dueOf[s.taskId] == null || s.at <= dueOf[s.taskId];
     const dueMs = t => t.time && isT(t.time) ? at(t.due, t.time) : at(t.due, "23:59");
     const phrase = (t, ms) => {
       const timed = !!(t.time && isT(t.time)), dd = Math.round((pd(t.due) - pd(ymd(new Date(ms)))) / DAY);
@@ -147,8 +161,8 @@ const RM_CORE = (() => {
       [[60, "1h", "Registration in 1 Hour", `Opens at ${fT(c.regTime)}.`], [10, "10m", "Registration Opens in 10 Minutes", "Sign in to your school's registration page now."], [0, "now", "Registration Is Open", "Register now."]]
         .forEach(([m, code, title, body]) => { const ms = open - m * 60000; if (ok(ms)) out.push({id: `${key}:${code}`, at: ms, title, body: body + note, taskId: "", kind: "reg"}); });
     }
-    if (c.smart) (inp.smart || []).forEach(s => { if (s && s.id && s.taskId && ok(s.at) && !inQuiet(s.at, c)) out.push({id: s.id, at: s.at, title: s.title || "Task", body: s.body || "", taskId: s.taskId, kind: "smart", key: s.key || ""}); });
-    if (c.checkin) (inp.checkins || []).forEach(s => { if (s && s.id && s.taskId && ok(s.at) && !inQuiet(s.at, c)) out.push({id: s.id, at: s.at, title: s.title || "Task", body: s.body || "", taskId: s.taskId, kind: "checkin"}); });
+    if (c.smart) (inp.smart || []).forEach(s => { if (s && s.id && s.taskId && ok(s.at) && !inQuiet(s.at, c) && beforeDue(s)) out.push({id: s.id, at: s.at, title: s.title || "Task", body: s.body || "", taskId: s.taskId, kind: "smart", key: s.key || ""}); });
+    if (c.checkin) (inp.checkins || []).forEach(s => { if (s && s.id && s.taskId && ok(s.at) && !inQuiet(s.at, c) && beforeDue(s)) out.push({id: s.id, at: s.at, title: s.title || "Task", body: s.body || "", taskId: s.taskId, kind: "checkin"}); });
     (inp.snoozes || []).forEach(s => { if (s && s.id && ok(s.at)) out.push({id: s.id, at: s.at, title: s.title || "Reminder", body: s.body || "", taskId: s.taskId || "", kind: "snooze"}); });
     out.forEach(r => { if (r._t) { const p = phrase(r._t, r.at); r.body = r.kind === "nag" ? (r.at > dueMs(r._t) ? `Still not done. Was due ${p.replace(/^(Due|Read by|Exam|Quiz) /, "")}` : `Still to do. ${p}`) : p; delete r._t; } });
     out.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
@@ -227,7 +241,18 @@ const RM_CORE = (() => {
     if (c.smart && SBSMART) { try { smart = SBSMART.list(c, now); } catch (e) { console.warn("reminders: smart", e); } }
     let checkins = [];
     if (c.checkin && window.SBLEDGER) { try { checkins = SBLEDGER.checkins(now); } catch (e) { console.warn("reminders: check-ins", e); } }
-    return {now, tasks, occ, cards, cfg: c, top, snoozes, smart, checkins, fmtTime, fmtDay: s => fmtDate(s)};
+    // shifts, work and placements: no reminder goes off in the middle of one
+    let busy = [];
+    try {
+      if (typeof availOccs === "function") busy = availOccs(today, addDays(today, 14)).filter(o => !o.skipped && o.avail && /^(work|shift)$/.test(o.avail.kind)).map(o => {
+        const s0 = new Date(parse(o.date)), e0 = new Date(parse(o.date));
+        if (o.allDay) { e0.setHours(23, 59, 0, 0); return {s: s0.getTime(), e: e0.getTime()}; }
+        const [sh, sm] = o.start.split(":").map(Number), [eh, em] = o.end.split(":").map(Number);
+        s0.setHours(sh, sm, 0, 0); e0.setHours(eh, em, 0, 0);
+        return {s: s0.getTime(), e: e0.getTime() + (o.end === "23:59" ? 60000 : 0)};
+      });
+    } catch (e) { console.warn("reminders: availability", e); }
+    return {now, tasks, occ, cards, cfg: c, top, snoozes, smart, checkins, busy, fmtTime, fmtDay: s => fmtDate(s)};
   }
   function refresh(){
     let list = [];

@@ -66,7 +66,7 @@ const cardCourse = c => {
 const cardHash = id => { let h = 2166136261; for (const ch of String(id)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 // Whether a card still needs a review before an exam: seen before, not reviewed in its last week, next review after the day before,
 // and (Smart Review) not already expected to be remembered on the day as well as its deck's target (SBPRO.examSafe)
-const needsPull = (c, ex, d) => c.seen > 0 && !c.draft && !(c.last && c.last >= addDays(ex.due, -EXAM_WIN)) && !(c.due && c.due <= addDays(ex.due, -1))
+const needsPull = (c, ex, d) => c.seen > 0 && !c.draft && !c.suspended && !(c.last && c.last >= addDays(ex.due, -EXAM_WIN)) && !(c.due && c.due <= addDays(ex.due, -1))
   && !(d && window.SBPRO && SBPRO.examSafe && SBPRO.examSafe(d, c, ex.due));
 // The exam a deck's cards are reviewed for: its course's nearest exam that matters, or a nearer one whose Prep Plan links the deck
 function deckExam(d){
@@ -137,7 +137,7 @@ function examDueCap(due, d, c, rating){
 // pre-exam day, Easy on the last day of the pre-exam window), every one still before the exam. spread: the rating's day was moved this way.
 function rateDues(d, c){
   const today = todayISO(), out = {};
-  ["again", "hard", "good", "easy"].forEach(r => { const due0 = (window.SBPRO && SBPRO.cardPreview ? SBPRO.cardPreview(d, c, r) : "") || nextDue(boxAfter(c, r), r); out[r] = {due0, due: examDueCap(due0, d, c, r)}; });
+  ["again", "hard", "good", "easy"].forEach(r => { const due0 = (window.SBPRO && SBPRO.cardPreview ? SBPRO.cardPreview(d, c, r) : "") || classicDue(boxAfter(c, r), r, c.last, c.seen > 0 && cardDue(c)); out[r] = {due0, due: examDueCap(due0, d, c, r)}; });
   // the spread stays inside the pre-exam window the cap uses (the last slot is EXAM_LAST days before the exam)
   const ex = deckExam(d), n = ex ? dayDiff(today, addDays(ex.due, -EXAM_LAST)) : 0;
   const off = r => dayDiff(today, out[r].due), cap = r => out[r].due < out[r].due0, H = off("hard"), G = off("good"), E = off("easy");
@@ -147,8 +147,8 @@ function rateDues(d, c){
   }
   return out;
 }
-const cardDue = c => c.seen > 0 && (!c.due || cardDueOn(c) <= todayISO());
-const cardNew = c => !c.seen;
+const cardDue = c => !c.suspended && c.seen > 0 && (!c.due || cardDueOn(c) <= todayISO());
+const cardNew = c => !c.suspended && !c.seen;
 /* % known: how much of a deck you know now (0 to 100), from every card that isn't a draft, with forgetting. The one mastery figure,
    used on the deck tile, the deck page, its stats and a Prep Plan topic's basis line (97-examprep.js readyFor) */
 /*DR-START*/
@@ -182,10 +182,11 @@ const DR = (() => {
 /*DR-END*/
 const deckStats = d => {
   // draft cards (not checked yet) are left out of a review, so the tile's due and new counts leave them out too, matching Study
-  const cs = d.cards, live = cs.filter(c => !c.draft), due = live.filter(cardDue).length, fresh = live.filter(cardNew).length, mastered = cs.filter(c => c.box >= 4).length;
+  // suspended cards (kept, with their history, but out of every review) are left out of the counts and mastery too
+  const cs = d.cards.filter(c => !c.suspended), susp = d.cards.length - cs.length, live = cs.filter(c => !c.draft), due = live.filter(cardDue).length, fresh = live.filter(cardNew).length, mastered = cs.filter(c => c.box >= 4).length;
   const mastery = cs.length ? cs.reduce((s, c) => s + Math.min(5, c.box), 0) / (cs.length * 5) : 0;
   const last = d.quizzes[d.quizzes.length - 1], known = DR.deck(live, todayISO());
-  return {total: cs.length, due, fresh, mastered, mastery, last, ready: known, known};
+  return {total: cs.length, due, fresh, mastered, mastery, last, ready: known, known, susp};
 };
 const allDueCount = () => decksArr().reduce((s, d) => s + d.cards.filter(c => !c.draft && cardDue(c)).length, 0);
 // What a review session of these decks holds: every due card (up to 60) and up to 20 new ones.
@@ -193,7 +194,7 @@ const allDueCount = () => decksArr().reduce((s, d) => s + d.cards.filter(c => !c
 const STUDY_MAX = 60, STUDY_NEW = 20;
 function studyCounts(deckIds){
   const due = [], fresh = [];
-  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.draft) return; if (cardDue(c)) due.push({deckId: id, cardId: c.id, c}); else if (cardNew(c)) fresh.push({deckId: id, cardId: c.id, c}); }); });
+  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.draft || c.suspended) return; if (cardDue(c)) due.push({deckId: id, cardId: c.id, c}); else if (cardNew(c)) fresh.push({deckId: id, cardId: c.id, c}); }); });
   const p = sessionPlan(due, fresh);
   return {due: due.length, now: p.owed.length + p.early.length, fresh: p.fresh.length};
 }
@@ -217,7 +218,7 @@ hook("render", () => {
 });
 const RV_SHARE = '<svg viewBox="1.5 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
 const dueWords = n => `${n.due} due${n.fresh ? ` + ${n.fresh} new` : ""}`;
-const reviewDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && cardDue(c))).map(d => d.id);
+const reviewDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && !c.suspended && cardDue(c))).map(d => d.id);
 // Flashcard styles grouped for choosing
 function cardStyleGroups(){
   const ok = c => c.id !== "theme" || themeKit(), basic = CARD_STYLES.filter(c => !c.theme && ok(c)), groups = [["Flashcard Styles", basic]], by = {};
@@ -340,16 +341,21 @@ function viewQuizzes(){
 }
 /* Review hero: what's ready, about how long, and one Start button */
 // Decks with cards to review or learn, in the chosen course
-const readyDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && (cardDue(c) || cardNew(c)))).map(d => d.id);
-// Days you rated at least one card: kept for two weeks, plus the last day each card was seen
+const readyDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && !c.suspended && (cardDue(c) || cardNew(c)))).map(d => d.id);
+// Days you rated at least one card, as {day: count}. An older version kept a plain list of days: read either shape, write the count.
+function fcDayMap(v){
+  if (Array.isArray(v)) { const o = {}; v.forEach(d => { if (typeof d === "string") o[d] = Math.max(1, o[d] || 0); }); return o; }
+  return v && typeof v === "object" ? Object.assign({}, v) : {};
+}
 function markReviewDay(){
-  const today = todayISO(), had = Array.isArray(state.settings && state.settings.fcDays) ? state.settings.fcDays : [];
-  if (had.includes(today)) return;
-  state.settings = Object.assign({}, state.settings, {fcDays: had.concat(today).filter(d => d > addDays(today, -15)).slice(-15)});
+  const today = todayISO(), raw = state.settings && state.settings.fcDays, cur = fcDayMap(raw);
+  if (!Array.isArray(raw) && Number(cur[today]) > 0) return;
+  cur[today] = Math.max(1, Number(cur[today]) || 0);
+  state.settings = Object.assign({}, state.settings, {fcDays: cur});
   saveSettings();
 }
 function reviewDays(){
-  const out = new Set(Array.isArray(state.settings && state.settings.fcDays) ? state.settings.fcDays : []);
+  const out = new Set(Object.keys(fcDayMap(state.settings && state.settings.fcDays)));
   decksArr().forEach(d => d.cards.forEach(c => { if (c.last) out.add(c.last); }));
   return out;
 }
@@ -363,7 +369,7 @@ function reviewWeekHtml(){
   return `<div class="rv-week" role="img" aria-label="Reviewed on ${n} day${n === 1 ? "" : "s"} this week">${cells}</div>`;
 }
 function reviewHeroHtml(){
-  const course = ui.filter || "all", inC = decksArr().filter(d => course === "all" || d.courseId === course), cards = inC.reduce((s, d) => s + d.cards.filter(c => !c.draft).length, 0);
+  const course = ui.filter || "all", inC = decksArr().filter(d => course === "all" || d.courseId === course), cards = inC.reduce((s, d) => s + d.cards.filter(c => !c.draft && !c.suspended).length, 0);
   if (!cards) return "";
   const ids = readyDecks(course), n = studyCounts(ids), ready = n.due + n.fresh, w = weakSpots(inC.map(d => d.id));
   const names = ids.map(id => state.decks[id].name), deckWords = names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2}\u00a0more`; // "4 more" stays on one line
@@ -379,11 +385,11 @@ function reviewHeroHtml(){
     // more due than one session takes: the time is for this session, and the rest wait for the next
     if (n.due > n.now) sub.splice(1, 0, `${n.now} this session, the rest next time`);
     // exam-aware: how many of today's cards count toward the nearest exam whose Prep Plan links their deck
-    const forEx = {}; inC.forEach(d => { const e = fcTopicExam(d.id); if (e) { const k = d.cards.filter(c => !c.draft && cardDue(c)).length; if (k) forEx[e.id] = {e, n: ((forEx[e.id] || {}).n || 0) + k}; } });
+    const forEx = {}; inC.forEach(d => { const e = fcTopicExam(d.id); if (e) { const k = d.cards.filter(c => !c.draft && !c.suspended && cardDue(c)).length; if (k) forEx[e.id] = {e, n: ((forEx[e.id] || {}).n || 0) + k}; } });
     const fx = Object.values(forEx).sort((a, b) => a.e.due < b.e.due ? -1 : 1)[0];
     if (fx && n.due) { title = `${n.due} due today, ${Math.min(fx.n, n.due)} for ${fx.e.title}`; if (n.fresh) sub.splice(1, 0, `plus ${n.fresh} new`); }
   } else {
-    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && c.seen > 0 && dueHeld(c) && dueHeld(c) > todayISO() && (!mm || dueHeld(c) < mm) ? dueHeld(c) : mm, m), "");
+    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && !c.suspended && c.seen > 0 && dueHeld(c) && dueHeld(c) > todayISO() && (!mm || dueHeld(c) < mm) ? dueHeld(c) : mm, m), "");
     const nd = next ? dayDiff(todayISO(), next) : 0;
     title = "All caught up";
     sub = [next ? `Next review ${nd === 1 ? "tomorrow" : nd < 7 ? parse(next).toLocaleDateString(undefined, {weekday: "long"}) : fmtShort(next)}` : "Nothing is due", exWords];
@@ -642,9 +648,12 @@ function viewDeck(d){
   // the progress panel's Study N Due is the page's one primary when cards are due; otherwise the header's Study is
   const panelGo = !!(window.SBPRO && SBPRO.deckPanel) && st.due > 0;
   const q = ui.q.trim().toLowerCase();
-  const cards = d.cards.filter(x => !q || (x.front + " " + x.back).toLowerCase().includes(q));
-  const rows = cards.map(x => `<li class="fc-row${typeof aiFresh === "function" && aiFresh(x.id) ? " ai-new" : ""}">
-      <button class="fc-cell face fc-face${x.img ? " fc-pic" : ""}" data-act="fc-card" data-id="${esc(x.id)}">${x.img && window.SBPRO && SBPRO.cardThumb ? SBPRO.cardThumb(x) : ""}<span class="fc-front">${esc(x.front)}</span><span class="fc-back">${esc(x.back)}</span>${x.check ? `<span class="pill ar-chk fc-chk" title="${esc(x.check)}">Check: ${esc(x.check)}</span>` : ""}</button>
+  // Suspended (N): the cards set aside, shown on their own until Show All
+  const onlySusp = !!(ui.fcSusp === d.id && st.susp);
+  const cards = d.cards.filter(x => (!q || (x.front + " " + x.back).toLowerCase().includes(q)) && (!onlySusp || x.suspended));
+  const suspBar = st.susp ? `<p class="fc-susp-bar mini"><button type="button" class="link-btn" data-act="fc-susp-view" data-id="${esc(d.id)}" aria-pressed="${onlySusp}">${onlySusp ? "Show All Cards" : `Suspended (${st.susp})`}</button>${onlySusp ? " Suspended cards stay out of reviews, Learn and quizzes until you unsuspend them." : ""}</p>` : "";
+  const rows = cards.map(x => `<li class="fc-row${typeof aiFresh === "function" && aiFresh(x.id) ? " ai-new" : ""}${x.suspended ? " is-susp" : ""}">
+      <button class="fc-cell face fc-face${x.img ? " fc-pic" : ""}" data-act="fc-card" data-id="${esc(x.id)}">${x.img && window.SBPRO && SBPRO.cardThumb ? SBPRO.cardThumb(x) : ""}<span class="fc-front">${esc(x.front)}</span><span class="fc-back">${esc(x.back)}</span>${x.suspended ? `<span class="pill fc-susp">Suspended</span>` : ""}${x.check ? `<span class="pill ar-chk fc-chk" title="${esc(x.check)}">Check: ${esc(x.check)}</span>` : ""}</button>
       ${masteryPips(x.box)}
     </li>`).join("");
   return `<button class="back" data-act="fc-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>All Decks</button>
@@ -657,7 +666,7 @@ function viewDeck(d){
     </div>
     ${window.SBPRO && SBPRO.deckPanel ? SBPRO.deckPanel(d) : ""}
     ${typeof aiLiveBar === "function" ? aiLiveBar(d.id) : ""}${window.SBLINKED ? SBLINKED.deckHtml(d) : ""}${typeof aiLiveOn === "function" && aiLiveOn(d.id) ? "" : deckAiBar(d)}
-    ${cards.length ? `<ul class="fc-list fc-styled cs-${esc(cardStyleOf(d))}" style="--c:${esc(colorOf(d.courseId))}">${rows}</ul>` : `<div class="empty" style="margin-top:12px"><strong>${d.cards.length ? "No Cards Match" : "No Cards Yet"}</strong>${d.cards.length ? "" : `${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} Add Card at the bottom right, or choose More, then Paste Cards to add a whole list at once.`}</div>`}`;
+    ${suspBar}${cards.length ? `<ul class="fc-list fc-styled cs-${esc(cardStyleOf(d))}" style="--c:${esc(colorOf(d.courseId))}">${rows}</ul>` : `<div class="empty" style="margin-top:12px"><strong>${d.cards.length ? "No Cards Match" : "No Cards Yet"}</strong>${d.cards.length ? "" : `${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} Add Card at the bottom right, or choose More, then Paste Cards to add a whole list at once.`}</div>`}`;
 }
 function deckSheet(d){
   const isNew = !d;
@@ -692,10 +701,10 @@ function cardSheet(d, cardId){
     <div class="sheet-body">${REQ_NOTE}
       <label class="f"><span class="lh">Front ${REQ}</span><textarea name="front" required data-noenter>${esc(c.front)}</textarea></label>
       <label class="f"><span class="lh">Back ${REQ}</span><textarea name="back" required data-noenter>${esc(c.back)}</textarea></label>
-      <div class="cd-prog"><p class="mini" style="margin:0">Level ${c.box} of 5${c.seen ? `, next review ${cardDueOn(c) && cardDueOn(c) > todayISO() ? esc(fmtDate(cardDueOn(c))) : "today"}` : ", not studied yet"}. Right ${c.right}, wrong ${c.wrong}.</p>${c.seen || c.box ? `<button type="button" class="link-btn" id="cdReset">Reset Progress</button>` : ""}</div>
+      ${c.suspended ? `<p class="mini fc-susp-note">Suspended: this card is out of reviews, Learn and quizzes. Its progress is kept.</p>` : ""}<div class="cd-prog"><p class="mini" style="margin:0">Level ${c.box} of 5${c.seen ? `, next review ${cardDueOn(c) && cardDueOn(c) > todayISO() ? esc(fmtDate(cardDueOn(c))) : "today"}` : ", not studied yet"}. Right ${c.right}, wrong ${c.wrong}.</p>${c.seen || c.box ? `<button type="button" class="link-btn" id="cdReset">Reset Progress</button>` : ""}</div>
       ${window.SBXR ? SBXR.countsHtml(d, c.id) : ""}
     </div>
-    <div class="sheet-foot"><button type="button" class="btn danger" id="cdDel">Delete</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Card</button></div>
+    <div class="sheet-foot"><button type="button" class="btn danger" id="cdDel">Delete</button><button type="button" class="btn" id="cdSusp">${c.suspended ? "Unsuspend" : "Suspend"}</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Card</button></div>
   </form>`, fd => {
     const front = String(fd.get("front") || "").trim(), back = String(fd.get("back") || "").trim();
     if (!front || !back) { toast("A card needs both a front and a back"); return false; }
@@ -705,7 +714,18 @@ function cardSheet(d, cardId){
     if (links.length) applyChanges(links, null);
   });
   $("#cdDel").addEventListener("click", () => { dlg.close(); const nd = clone(state.decks[d.id]); nd.cards = nd.cards.filter(y => y.id !== cardId); saveDeck(nd, "Card deleted"); });
+  // Suspend: out of every review until unsuspended, keeping its progress (a card you've outgrown, or one that keeps tripping you up)
+  $("#cdSusp").addEventListener("click", () => { dlg.close(); setSuspended(d.id, [cardId], !c.suspended); });
   const rs = $("#cdReset"); if (rs) rs.addEventListener("click", () => { dlg.close(); const nd = clone(state.decks[d.id]); const x = nd.cards.find(y => y.id === cardId); Object.assign(x, {box: 0, due: "", seen: 0, right: 0, wrong: 0}); saveDeck(nd, "Card progress reset"); });
+}
+function setSuspended(deckId, ids, on){
+  const nd = clone(state.decks[deckId]); if (!nd) return 0;
+  const want = new Set(ids); let n = 0;
+  nd.cards.forEach(x => { if (want.has(x.id) && !!x.suspended !== !!on) { if (on) x.suspended = true; else delete x.suspended; n++; } });
+  if (!n) return 0;
+  if (!on && ui.fcSusp === deckId && !nd.cards.some(x => x.suspended)) ui.fcSusp = null;
+  nd.updated = Date.now(); saveDeck(nd, on ? (n === 1 ? "Card suspended" : `Suspended ${n} cards`) : (n === 1 ? "Card unsuspended" : `Unsuspended ${n} cards`));
+  return n;
 }
 // Paste a list of cards
 const SEPS = {auto: null, tab: "\t", dash: " - ", colon: ":", equals: "=", semicolon: ";", comma: ","};
@@ -725,11 +745,13 @@ function parseCards(text, sep, rows){
     if (auto) line = line.replace(/^\s*(?:[-*•–]\s+|\d{1,3}[.)]\s+)/, "");
     if (!line.trim()) return;
     let i = -1, s = "";
-    if (!auto) { s = SEPS[sep]; i = line.indexOf(s); }
+    // a separator inside math ($...$, \(...\), \[...\]) is part of the formula: look for it with the math blanked out
+    const flat = line.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+?\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g, m => "\u0001".repeat(m.length));
+    if (!auto) { s = SEPS[sep]; i = flat.indexOf(s); }
     else {
-      for (const cand of ["\t", " - ", " – ", " — ", " : ", ": ", " = ", " ; ", ";", ","]) { const k = line.indexOf(cand); if (k > 0) { i = k; s = cand; break; } }
+      for (const cand of ["\t", " - ", " – ", " — ", " : ", ": ", " = ", " ; ", ";", ","]) { const k = flat.indexOf(cand); if (k > 0) { i = k; s = cand; break; } }
       // "H2O:water" (a colon with no space, not a time like 10:30)
-      if (i <= 0) { const m = /(?<!\d):|:(?!\d)/.exec(line); if (m && m.index > 0) { i = m.index; s = ":"; } }
+      if (i <= 0) { const m = /(?<!\d):|:(?!\d)/.exec(flat); if (m && m.index > 0) { i = m.index; s = ":"; } }
     }
     if (i <= 0) { bad.push(line); return; }
     const front = line.slice(0, i).trim(), back = line.slice(i + s.length).trim();
@@ -851,7 +873,7 @@ function startStudy(deckIds, onlyIds){
   // (the session's sounds ready now, so its end screen and chest aren't held up starting them: 01-sfx.js)
   try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["reward", "coin", "coinLand", "chest"]); } catch (e) {}
   let q = [];
-  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (!c.draft && (!onlyIds || onlyIds.includes(c.id))) q.push({deckId: id, cardId: c.id, c}); }); });
+  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (!c.draft && !c.suspended && (!onlyIds || onlyIds.includes(c.id))) q.push({deckId: id, cardId: c.id, c}); }); });
   if (!q.length) { toast("Add some cards first"); return; }
   let note = "";
   if (!onlyIds) {
@@ -866,6 +888,15 @@ function startStudy(deckIds, onlyIds){
   fcDropToast(); render(); window.scrollTo(0, 0);
 }
 const nextDue = (box, rating) => rating === "again" ? todayISO() : addDays(todayISO(), rating === "hard" ? 1 : BOX_DAYS[Math.min(5, box)]);
+// Classic steps top out at 30 days. A card that was last seen longer ago than that (a long-lived card, or one imported from Anki
+// with a 200-day interval) and is remembered on time keeps growing its gap instead of being cut back to 30 days.
+function classicDue(box, rating, prevLast, wasDue){
+  const due = nextDue(box, rating);
+  if (!wasDue || !prevLast || (rating !== "good" && rating !== "easy")) return due;
+  const gap = dayDiff(prevLast, todayISO());
+  if (!(gap > BOX_DAYS[5])) return due;
+  return addDays(todayISO(), Math.min(365, Math.round(gap * (rating === "easy" ? 2.5 : 1.8))));
+}
 // A classic deck's level after a rating. A card reviewed before it's due (cramming) doesn't go up a level.
 const boxAfter = (c, rating) => rating === "again" ? 0 : rating === "hard" || (c.seen > 0 && !cardDue(c)) ? Math.max(1, c.box) : Math.min(5, c.box + (rating === "easy" ? 2 : 1));
 // A Study or Quiz session starts: an action toast left from the deck page (such as a card's Undo) doesn't follow it in
@@ -884,10 +915,11 @@ function rateCard(rating){
     // the day the button showed, when it was spread out before an exam (rateDues)
     const shown = (() => { try { return rateDues(d, c)[rating]; } catch (e) { return null; } })();
     const sm = window.SBPRO && SBPRO.cardRated ? SBPRO.cardRated(d, c, rating) : null;
+    const prevLast = c.last, wasDue = c.seen > 0 && cardDue(c);
     c.box = boxAfter(c, rating);
     c.seen++; c.last = todayISO(); c.rate = rating;
     if (rating === "again") c.wrong++; else c.right++;
-    c.due = nextDue(c.box, rating);
+    c.due = classicDue(c.box, rating, prevLast, wasDue);
     if (sm) { c.box = sm.box; c.due = sm.due; }
     if (shown && shown.spread) c.due = shown.due;
     d.updated = Date.now();
@@ -1131,7 +1163,7 @@ function gradeWritten(given, expected){
 }
 function buildQuiz(deckIds, n, types, dir){
   const pool = [];
-  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.front.trim() && c.back.trim() && !c.img && !c.draft) pool.push({deckId: id, c}); }); });
+  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.front.trim() && c.back.trim() && !c.img && !c.draft && !c.suspended) pool.push({deckId: id, c}); }); });
   const picks = shuffle(pool.slice()).sort((a, b) => a.c.box - b.c.box).slice(0, n === "all" ? pool.length : Number(n));
   shuffle(picks);
   const related = deckId => {
@@ -1209,7 +1241,7 @@ function quizSheet(deckIds){
 const QZ_TYPES = {mc: "multiple choice (one best answer, or select all that apply)", tf: "true or false", written: "short written answer"};
 async function quizFromCardsAi(decks, n, types, dir, title){
   const st = $("#mqStatus"), go = $("#mqGo"); if (go && go.disabled) return;
-  const cards = []; decks.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.front.trim() && c.back.trim() && !c.draft) cards.push({d, c}); }); });
+  const cards = []; decks.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.front.trim() && c.back.trim() && !c.draft && !c.suspended) cards.push({d, c}); }); });
   const count = n === "all" ? Math.min(40, cards.length) : Number(n) || 10, first = state.decks[decks[0]], course = courseOf(first.courseId);
   // the cards' content only: with the deck's name and "Front:/Back:" around it, the AI quizzed on the deck and the cards themselves
   const text = decks.map(id => { const d = state.decks[id]; return d ? d.cards.filter(c => c.front.trim() && c.back.trim()).map(c => `${c.front.trim()}: ${c.back.trim()}`).join("\n") : ""; }).join("\n");
@@ -1372,11 +1404,12 @@ function fcAction(act, el){
     // deleting from the archive: gone for good, with Undo in the message
     case "fc-arch-del": { const d = state.decks[id]; if (d) { applyChanges([{kind: "deck", id, after: null}], `Deleted ${d.name}`); if (dlg.open) archivedDecksSheet(); } return true; }
     case "fc-card": if (ui.deckId && state.decks[ui.deckId]) cardSheet(state.decks[ui.deckId], id); return true;
+    case "fc-susp-view": ui.fcSusp = ui.fcSusp === id ? null : id; render(); return true;
     case "fc-study": startStudy([id]); return true;
     case "fc-review-menu": reviewSheet(); return true;
     case "fc-review-all": if (el.closest("dialog")) dlg.close(); startStudy((el.dataset.ready ? readyDecks : reviewDecks)(el.dataset.course)); return true;
     // Test yourself for one course: its due and new cards, or every card when none are due
-    case "fc-study-course": { if (el.closest("dialog")) dlg.close(); const ids = deckListArr().filter(x => x.courseId === el.dataset.course && x.cards.some(c => !c.draft)).map(x => x.id); if (ids.length) startStudy(ids); else toast("This course has no flashcards yet"); return true; }
+    case "fc-study-course": { if (el.closest("dialog")) dlg.close(); const ids = deckListArr().filter(x => x.courseId === el.dataset.course && x.cards.some(c => !c.draft && !c.suspended)).map(x => x.id); if (ids.length) startStudy(ids); else toast("This course has no flashcards yet"); return true; }
     case "fc-review-start": startStudy(readyDecks(el.dataset.course)); return true;
     case "fc-quiz": quizSheet([id]); return true;
     case "fc-flip": fcFlip(); return true;

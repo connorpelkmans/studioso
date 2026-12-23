@@ -449,6 +449,10 @@ const CAP = (() => {
     // typed all in lowercase: a title's capitals ("lab report" is Lab Report; "Intro to Psych" stays as typed)
     if (title && title === title.toLowerCase() && title.split(/\s+/).length <= 6) title = title.replace(/\b([a-z])([a-z']*)/g, (m, c, r, i) => i > 0 && /^(a|an|the|of|on|in|to|for|and|or|at|by|vs|with)$/.test(m) ? m : c.toUpperCase() + r);
     d.title = title ? cap1(title) : "";
+    // the course name was the only other word ("read pp. 112-160 torts"): the pages say which reading it is
+    if (d.reading && /^(read|reading|study|review|skim|readings?)$/i.test(d.title)) d.title = `${d.title} ${d.reading}`;
+    // ...or only the course was said with them ("pages 12 to 40 torts"): it's a reading of those pages
+    else if (d.reading && d.courseId) { const c = (ctx.courses || []).find(x => x.id === d.courseId), k = String(d.title).toLowerCase(); if (!d.title || (c && [c.nick, c.name, c.code].some(w => w && String(w).toLowerCase() === k))) d.title = `Read ${d.reading}`; }
     if (LEFTOVER.test(d.title)) d.flags.push("words");
     if (/[;\n]|\balso\b|\bthen\b|\band\b.*\b(due|by|on)\b/i.test(raw)) d.flags.push("multi");
     if (raw.length > 140) d.flags.push("long");
@@ -756,10 +760,15 @@ function commit(drafts, o){
   const parts = drafts.filter(d => d && String(d.title || "").trim()).map(series), made = [].concat(...parts.map(p => p.tasks));
   if (!made.length) return [];
   const t0 = made[0], single = parts.length === 1, rule = single ? parts[0].rule : null;
-  const label = rule ? seriesLabel(t0, rule, made.length) : single ? `Added: ${t0.title}${dueLabel(t0.due, t0.time)}` : `Added ${made.length} tasks`;
-  const inv = applyChanges(made.map(t => ({kind: "task", id: t.id, after: t})), o.inline ? "" : label,
-    single && !o.inline ? [MILESTONE(t0.type) && t0.due > todayISO() && window.SBPREP && !rule ? {label: "Plan My Prep", fn: () => SBPREP.open(t0.id)} : null,
-      {label: "Edit", fn: () => { if (state.tasks[t0.id]) taskForm(state.tasks[t0.id]); }}] : undefined);
+  // a repeat over work that's already in the app (the syllabus put "Workbook Lesson 13" on each Wednesday) says so, and offers
+  // to keep only the days that had nothing like it
+  const dup = rule ? qaRepeatClash(made) : [];
+  let label = rule ? seriesLabel(t0, rule, made.length) : single ? `Added: ${t0.title}${dueLabel(t0.due, t0.time)}` : `Added ${made.length} tasks`;
+  if (dup.length) label += `. ${dup.length} of them fall on days that already have ${dup[0].like}`;
+  const acts = single && !o.inline ? [MILESTONE(t0.type) && t0.due > todayISO() && window.SBPREP && !rule ? {label: "Plan My Prep", fn: () => SBPREP.open(t0.id)} : null,
+    dup.length ? {label: `Remove ${dup.length} Repeat${dup.length === 1 ? "" : "s"}`, fn: () => { const ids = dup.map(x => x.id).filter(id => state.tasks[id]); if (ids.length) applyChanges(ids.map(id => ({kind: "task", id, after: null})), `Removed ${ids.length} repeat${ids.length === 1 ? "" : "s"} already covered`); }}
+      : {label: "Edit", fn: () => { if (state.tasks[t0.id]) taskForm(state.tasks[t0.id]); }}] : undefined;
+  const inv = applyChanges(made.map(t => ({kind: "task", id: t.id, after: t})), o.inline ? "" : label, acts);
   last = {inv, ids: made.map(t => t.id), label};
   if (single && !rule && !o.inline && MILESTONE(t0.type) && t0.due >= todayISO()) setTimeout(() => { if (!dlg.open && !(el && el.open)) remoteAsk(t0.id); }, 120);
   return made;

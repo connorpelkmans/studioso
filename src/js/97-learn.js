@@ -22,12 +22,12 @@
     // How a card can be asked: "pic" (a picture card, picked), "pick" (math answer, picked), "type" (picked, then typed)
     const kindOf = c => c && c.img ? "pic" : mathy(c && c.back) ? "pick" : "type";
     // Cards Learn can ask: not drafts, with a prompt and an answer. A picture card needs a typed label (not "nl": the picture is the answer)
-    const usable = cards => (Array.isArray(cards) ? cards : []).filter(c => c && c.id && !c.draft && norm(c.back) && (c.img ? !c.img.nl : norm(c.front)));
+    const usable = cards => (Array.isArray(cards) ? cards : []).filter(c => c && c.id && !c.draft && !c.suspended && norm(c.back) && (c.img ? !c.img.nl : norm(c.front)));
     const mix = (a, rnd) => { rnd = rnd || Math.random; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
     /* Comparing answers */
-    // case, accents, formatting marks, punctuation (and in plain, "the/a/an") don't count
-    const marks = s => norm(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\*\*|~~|==|`/g, "")
+    // case, accents, formatting marks, punctuation (and in plain, "the/a/an") don't count; nor do full-width letters, or katakana typed as hiragana (シュウ = しゅう)
+    const marks = s => norm(s).normalize("NFKC").replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60)).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\*\*|~~|==|`/g, "")
       .replace(/[^\p{L}\p{N}%.\-+*\/^=<>×÷ ]+/gu, " ").replace(/\.+(?=\s|$)/g, " ").replace(/(^|\s)[.\-]+(?=\s|$)/g, m => /^\s-$/.test(m) ? m : " ")
       .replace(/\s*([+*\/^=<>×÷])\s*/g, "$1").replace(/(?<=\S)\s+-\s+(?=\S)/g, "-").replace(/\s+/g, " ").trim();
     const plain = s => marks(s).replace(/\b(the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
@@ -224,7 +224,7 @@
   const usableN = d => LEARN.usable(cardsOf(d)).length;
   // what's left out, said once on the first screen
   function leftOut(d){
-    const all = (d.cards || []).filter(c => !c.draft), pics = all.filter(c => c.img && (c.img.nl || !canPic())).length;
+    const all = (d.cards || []).filter(c => !c.draft && !c.suspended), pics = all.filter(c => c.img && (c.img.nl || !canPic())).length;
     const empty = all.filter(c => !c.img && !(LEARN.norm(c.front) && LEARN.norm(c.back))).length;
     const out = [];
     if (pics) out.push(`${pl(pics, "picture card")} with no typed label`);

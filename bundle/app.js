@@ -637,7 +637,7 @@ const DOCLINK = (() => {
     gform: ["Google Form", "F", "google"], gdrive: ["Google Drive File", "G", "google"],
     word: ["Word Document", "W", "microsoft"], excel: ["Excel Workbook", "X", "microsoft"], ppt: ["PowerPoint", "P", "microsoft"],
     onenote: ["OneNote Page", "N", "microsoft"], m365: ["Microsoft 365 File", "M", "microsoft"],
-    canva: ["Canva Design", "C", "canva"], web: ["Web Page", "", "web"]
+    canva: ["Canva Design", "C", "canva"], github: ["GitHub Repository", "GH", "github"], figma: ["Figma File", "F", "figma"], web: ["Web Page", "", "web"]
   };
   const EXT = {doc: "word", docx: "word", dotx: "word", rtf: "word", xls: "excel", xlsx: "excel", xlsm: "excel", csv: "excel", ppt: "ppt", pptx: "ppt", potx: "ppt", one: "onenote", onetoc2: "onenote"};
   const MS_LETTER = {w: "word", x: "excel", p: "ppt", o: "onenote"};
@@ -674,6 +674,8 @@ const DOCLINK = (() => {
     if (h === "forms.gle") return "gform";
     if (h === "drive.google.com") return "gdrive";
     if (h === "canva.com" || h.endsWith(".canva.com") || h === "canva.link") return "canva";
+    if (h === "github.com" || h === "www.github.com" || h === "gist.github.com") return "github";
+    if (h === "figma.com" || h.endsWith(".figma.com")) return "figma";
     if (MS_HOST.test(h)) {
       if (/onenote/i.test(h) || /\/onenote\b|onenote\.aspx/i.test(p)) return "onenote";
       const letter = /^\/:([wxpo]):\//i.exec(p) || (h === "1drv.ms" ? /^\/([wxpo])\//i.exec(p) : null);
@@ -796,7 +798,7 @@ const SBDOCS = (() => {
 .dl-badge{flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:5px;font-size:.72rem;font-weight:800;line-height:1;color:#fff;background:#5f6368}
 .dl-gdoc{background:#1a65d6}.dl-gsheet{background:#137333}.dl-gslides{background:#a35200}.dl-gform{background:#6a3fb0}.dl-gdrive{background:#5f6368}
 .dl-word{background:#185abd}.dl-excel{background:#107c41}.dl-ppt{background:#b7361a}.dl-onenote{background:#7719aa}.dl-m365{background:#3b4a5c}
-.dl-canva{background:#087983}.dl-web{background:#5f6368}
+.dl-canva{background:#087983}.dl-github{background:#24292f}.dl-figma{background:#7b3fe4}.dl-web{background:#5f6368}
 .dl-badge.dl-ms{background:none;border-radius:0}
 .dl-ms img{display:block;width:100%;height:100%}
 .dl-gd svg{display:block;width:100%;height:auto}
@@ -809,7 +811,7 @@ const SBDOCS = (() => {
 .card-foot .dl-go{margin-left:auto;min-width:24px;min-height:24px}
 .card-foot .dl-go+.lms-go{margin-left:0}
 @media (pointer:coarse){.dl-go{min-width:44px;min-height:44px}}
-@media (max-width:639px){.card-foot .dl-go,.plan-side .dl-go{display:none}}
+@media (max-width:639px){.card-foot .dl-go{display:none}}
 `;
   document.head.appendChild(css);
   return {formHtml, wire, rowBtn, chips, pick, badge};
@@ -982,6 +984,11 @@ const TB = (() => {
   // meeting and repeat days are stored as getDay() numbers (0 = Sunday); people reading the CSV want "Mon/Wed"
   const dayNames = days => (days || []).map(d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d] || d).join("/");
   const pctOf = t => t && t.mark && Number(t.mark.outOf) > 0 && t.mark.got !== "" && t.mark.got != null && !isNaN(Number(t.mark.got)) ? Math.round(Number(t.mark.got) / Number(t.mark.outOf) * 1000) / 10 : "";
+  // a mark's curved score (as the Grades page counts it, 90-grades.js GCURVE): "" when it has no curve
+  const curvedOf = t => { const m = t && t.mark, cv = m && m.curve; if (!cv || pctOf(t) === "" || m.pf || m.ex || !(Number(cv.v) >= 0)) return "";
+    const g = Number(m.got), out = Number(m.outOf), v = Number(cv.v), x = cv.k === "to" ? v : cv.k === "add" ? g + v : cv.k === "top" && v > 0 && v >= g ? g / v * out : g;
+    return Math.round(Math.min(out * 1.5, Math.max(g, x)) * 1e4) / 1e4; };
+  const curveWords = cv => !cv ? "" : cv.k === "add" ? `${cv.n} points added to the final grade` : cv.k === "cut" ? `letter cutoffs ${cv.n} points lower` : cv.k === "mean" ? `class average curved to ${cv.to}% (estimate, not counted)` : "";
   const cname = (courses, id) => { const c = courses[id]; return c ? (c.code ? c.code + " " : "") + (c.name || "") : ""; };
   function toCsvFiles(data, want){
     const courses = {}; (data.courses || []).forEach(c => { courses[c.id] = c; });
@@ -993,13 +1000,19 @@ const TB = (() => {
       (data.notes || []).map(n => [labelFor("note", n), cname(courses, n.courseId), n.text, isoDay(n.updated), isoDay(n.created), !!n.archived]));
     if (w("grades")) {
       const gt = (data.tasks || []).filter(t => t.mark && pctOf(t) !== "");
-      f["grades.csv"] = csv(["course", "assessment", "type", "weight_percent", "score", "out_of", "percent", "date"], gt.map(t => [cname(courses, t.courseId), t.title, t.type, nz(t.weight), t.mark.got, t.mark.outOf, pctOf(t), t.due]));
+      // the Grades page's view of the live data: a weight given by a category or shared out, and the current grade it shows
+      let V = null; try { V = window.SBGRADES && SBGRADES.exportView && want && want.live ? SBGRADES.exportView() : null; } catch (e) { V = null; }
+      // score and percent are the mark as entered; a curved mark also has its curved score and percent (the one the grade counts)
+      f["grades.csv"] = csv(["course", "assessment", "type", "weight_percent", "score", "out_of", "percent", "curved_score", "curved_percent", "date"], gt.map(t => { const cg = curvedOf(t);
+        return [cname(courses, t.courseId), t.title, t.type, nz(t.weight) !== "" ? t.weight : V && V.w[t.id] != null ? V.w[t.id] : "", t.mark.got, t.mark.outOf, pctOf(t), cg, cg === "" ? "" : Math.round(cg / Number(t.mark.outOf) * 1000) / 10, t.due]; }));
       const by = {}; gt.forEach(t => { (by[t.courseId || ""] = by[t.courseId || ""] || []).push(t); });
-      f["grades-summary.csv"] = csv(["course", "graded_items", "graded_weight_percent", "current_percent", "goal_percent"], Object.keys(by).map(cid => {
+      // current_percent is the grade the Grades page shows (with any curve); raw_current_percent leaves the curves out
+      f["grades-summary.csv"] = csv(["course", "graded_items", "graded_weight_percent", "current_percent", "raw_current_percent", "curve", "goal_percent"], Object.keys(by).map(cid => {
         const l = by[cid], wt = l.filter(t => Number(t.weight) > 0 && t.xc !== true), tw = wt.reduce((s, t) => s + Number(t.weight), 0);
         const cur = wt.length ? wt.reduce((s, t) => s + pctOf(t) * Number(t.weight), 0) / tw : l.reduce((s, t) => s + pctOf(t), 0) / l.length;
         const g = courses[cid] && courses[cid].grading;
-        return [cname(courses, cid), l.length, tw ? Math.round(tw * 10) / 10 : "", Math.round(cur * 10) / 10, g ? nz(g.goal) : ""];
+        const live = V && V.cur[cid] != null ? V.cur[cid] : null, raw = V && V.raw && V.raw[cid] != null ? V.raw[cid] : Math.round(cur * 10) / 10;
+        return [cname(courses, cid), l.length, tw ? Math.round(tw * 10) / 10 : "", live != null ? live : Math.round(cur * 10) / 10, raw, curveWords(g && g.curve), g ? nz(g.goal) : ""];
       }));
     }
     if (w("decks")) {
@@ -1108,6 +1121,9 @@ function normTask(t){
   }
   // a reading's page count (its time comes from the pages and the course's reading pace when it has no hours of its own)
   if (t.pages !== undefined) { const n = Math.round(Number(t.pages)); if (n >= 1 && n <= 5000) t.pages = n; else delete t.pages; }
+  // a reading whose title names its pages ("Read Casebook pp. 135-165" or "Reading 1 (40 pages)", from a syllabus) keeps them as its page count, so the
+  // course's reading pace learns from it like a reading typed with its pages
+  if (t.pages === undefined && t.type === "Reading" && !(Number(t.hours) > 0)) { const m = /\bp{1,2}\.?\s*(\d{1,4})\s*[-–—]\s*(\d{1,4})\b/i.exec(String(t.title || "")); if (m) { const a = +m[1], b = +m[2]; if (b >= a && b - a < 2000) t.pages = b - a + 1; } else { const n = /\b(\d{1,4})\s*(?:pages|pgs?|pp)\b/i.exec(String(t.title || "")); if (n && +n[1] >= 1) t.pages = +n[1]; } }
   if (t.latePen != null) { const v = Number(t.latePen); if (t.late === "penalty" && isFinite(v) && v > 0) t.latePen = Math.min(100, v); else delete t.latePen; }
   if (t.pins != null) t.pins = normPins(t.pins);
   if (t.pins && !t.pins.length) delete t.pins;
@@ -10181,6 +10197,19 @@ document.addEventListener("keydown", e => {
   const t = e.target; if (t !== document.body && !(t.closest && t.closest(".qa-wrap"))) return;
   e.preventDefault(); ui.qa = null; render(); setTimeout(() => { const i = $("#qaIn"); if (i) i.focus(); }, 30);
 });
+// New repeat copies that land on a day where the same course already has open work sharing a word of the title
+// ("japanese workbook every wednesday" and the syllabus's "Workbook Lesson 13"): [{id, like}]
+function qaRepeatClash(made){
+  const words = s => (String(s || "").toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) || []).filter(w => !/^(every|week|weekly|daily|each|homework|assignment|read|reading|study|class)$/.test(w));
+  const mine = new Set(made.map(t => t.id)), out = [];
+  made.forEach(t => {
+    if (!t || !t.seriesId || !t.courseId || !t.due) return;
+    const w = words(t.title); if (!w.length) return;
+    const hit = tasksArr().find(x => !mine.has(x.id) && x.status !== "done" && x.courseId === t.courseId && x.due === t.due && words(x.title).some(y => w.includes(y)));
+    if (hit) out.push({id: t.id, like: `“${hit.title}”`});
+  });
+  return out.length >= 2 ? out : [];
+}
 function qaAdd(){
   const q = ui.qa; if (!q) return;
   let rule = null;
@@ -10203,9 +10232,15 @@ function qaAdd(){
   const changes = [].concat(...groups);
   ui.qa = null; ui.qaText = "";
   const one = groups.length === 1 ? changes[0].after : null, ex1 = one && !rule && MILESTONE(one.type) && one.due > todayISO() ? one : null;
-  const label = one && rule ? SBCAPTURE.seriesLabel(one, rule, changes.length) : one ? `Added ${one.title}` : `Added ${changes.length} tasks`;
+  // A repeat for work that's already in the app (the syllabus put "Workbook Lesson 13" on each Wednesday): say so, and offer to
+  // keep only the days that had nothing like it
+  const dup = rule ? qaRepeatClash(changes.map(c => c.after)) : [];
+  let label = one && rule ? SBCAPTURE.seriesLabel(one, rule, changes.length) : one ? `Added ${one.title}` : `Added ${changes.length} tasks`;
+  if (dup.length) label += `. ${dup.length} of them fall on days that already have ${dup[0].like}`;
   if (changes.length) sbHaptic("tap");
-  if (changes.length) applyChanges(changes, label, one ? [ex1 && window.SBPREP ? {label: "Plan My Prep", fn: () => SBPREP.open(ex1.id)} : null, {label: "Edit", fn: () => { if (state.tasks[one.id]) taskForm(state.tasks[one.id]); }}] : undefined); else render();
+  const acts = one ? [ex1 && window.SBPREP ? {label: "Plan My Prep", fn: () => SBPREP.open(ex1.id)} : null, dup.length ? null : {label: "Edit", fn: () => { if (state.tasks[one.id]) taskForm(state.tasks[one.id]); }}] : [];
+  if (dup.length) acts.push({label: `Remove ${dup.length} Repeat${dup.length === 1 ? "" : "s"}`, fn: () => { const ids = dup.map(x => x.id).filter(id => state.tasks[id]); if (ids.length) applyChanges(ids.map(id => ({kind: "task", id, after: null})), `Removed ${ids.length} repeat${ids.length === 1 ? "" : "s"} already covered`); }});
+  if (changes.length) applyChanges(changes, label, acts.length ? acts : undefined); else render();
   const ask = rule ? null : changes.map(c => c.after).find(t => MILESTONE(t.type) && t.due && t.due >= todayISO() && state.tasks[t.id] && !remoteOf(state.tasks[t.id]).v);
   if (ask) { remoteAsk(ask.id); return; }
   setTimeout(() => { const i = $("#qaIn"); if (i) i.focus(); }, 30);
@@ -10580,6 +10615,8 @@ const TIME_OPTS = [15, 30, 60, 120, 240];
 function askTimeTaken(id){
   const t = state.tasks[id];
   if (!t || t.status !== "done" || MILESTONE(t.type) || t.prepFor || t.xs || t.gt || workEntries(t).length || (Number(t.focusMin) || 0) > 0) return;
+  // the accuracy chip (92-accuracy.js) is already asking how long it took: one question at a time
+  { const ac = document.getElementById("accChip"); if (ac && !ac.hidden && ac.innerHTML) return; }
   let bar = document.getElementById("timeAsk");
   if (!bar) { bar = document.createElement("div"); bar.id = "timeAsk"; bar.setAttribute("role", "group"); document.body.appendChild(bar); }
   clearTimeout(bar._t);
@@ -10832,7 +10869,7 @@ function nextUpHtml(F, pre){
         <span class="nu-why">${n.why.map(r => r.length <= 28 ? `<span class="nu-chip${/tomorrow/.test(r) ? " soon" : ""}">${esc(r)}</span>` : `<span class="nu-note">${esc(r)}</span>`).join('<span class="nu-sep" aria-hidden="true"> · </span>')}</span>
         <span class="nu-step">${n.x.cramEve ? "The day before, and you're behind: test yourself on what's most likely to come up (practice questions or flashcards), not rereading. Then stop in time to sleep." : n.x.dl === 1 || n.x.lightEve ? "The day before: light review only. Skim your summary or a few flashcards, then stop early and sleep." : n.hasPlan || examDay ? "Test yourself on your weakest topics: flashcards or practice questions, not rereading." : "Test yourself (flashcards or practice questions), or let Plan My Prep spread short sessions over the days before it."}</span>
       </div>
-      <div class="nu-acts">${nuFocusBtn(t, n.mins, `Study for ${n.mins}m`, true)}${t.courseId && deckListArr().some(x => x.courseId === t.courseId && x.cards.some(c => !c.draft)) ? `<button class="btn small" data-act="fc-study-course" data-course="${esc(t.courseId)}">${FC_ICON}Test Yourself</button>` : ""}${n.hasPlan || examDay ? "" : `<button class="btn small" data-act="exam-plan" data-id="${esc(t.id)}">Plan My Prep</button>`}${nuBackBtn()}</div>
+      <div class="nu-acts">${nuFocusBtn(t, n.mins, `Study for ${n.mins}m`, true)}${t.courseId && deckListArr().some(x => x.courseId === t.courseId && x.cards.some(c => !c.draft && !c.suspended)) ? `<button class="btn small" data-act="fc-study-course" data-course="${esc(t.courseId)}">${FC_ICON}Test Yourself</button>` : ""}${n.hasPlan || examDay ? "" : `<button class="btn small" data-act="exam-plan" data-id="${esc(t.id)}">Plan My Prep</button>`}${nuBackBtn()}</div>
     </div>
   </div>`;
   return `<div class="next-up${nuOpenCls()}" style="--c:${esc(colorOf(t.courseId))}">
@@ -11520,7 +11557,7 @@ async function autoPlan(){
   // Each deck and quiz set gets a ref (d1...) and a peek at its contents, so the AI can say which ones an exam covers
   const dref = {}, dback = {};
   decksArr().forEach((d, i) => { dref[d.id] = "d" + (i + 1); dback["d" + (i + 1)] = d.id; });
-  const peek = d => (isQuizHolder(d) ? (d.aiQuizzes || []).flatMap(qz => [qz.title, ...(qz.sources || [])]) : d.cards.filter(c => !c.draft).slice(0, 4).map(c => c.front)).map(x => String(x || "").replace(/\s+/g, " ").slice(0, 50)).filter(Boolean).slice(0, 4).join(" / ");
+  const peek = d => (isQuizHolder(d) ? (d.aiQuizzes || []).flatMap(qz => [qz.title, ...(qz.sources || [])]) : d.cards.filter(c => !c.draft && !c.suspended).slice(0, 4).map(c => c.front)).map(x => String(x || "").replace(/\s+/g, " ").slice(0, 50)).filter(Boolean).slice(0, 4).join(" / ");
   const deckInfo = cid => decksArr().filter(d => d.courseId && d.courseId === cid).map(d => { const s = deckStats(d), pk = peek(d); return isQuizHolder(d) ? (s.last ? `${dref[d.id]} quiz "${d.name}" (made from slides, notes or own questions${pk ? ": " + pk : ""}): last score ${s.last.score}/${s.last.total}` : "") : `${dref[d.id]} ${d.name}${pk ? ` (${pk})` : ""}: ${Math.round(s.mastery * 100)}% mastered${s.last ? `, last quiz ${s.last.score}/${s.last.total}` : ""}`; }).filter(Boolean).join("; ");
   const rankOf = {}; (F.ranked || []).forEach((x, i) => { rankOf[x.t.id] = i + 1; });
   const lines = open.map(t => {
@@ -15144,7 +15181,7 @@ function examEvidence(ex){
   if (XE_CACHE.k !== k) XE_CACHE = {k, m: {}};
   const aiIds = xrAiDecks(ex), ck = ex.id + "|" + (ex.readyDecks || []).join(",") + "|" + JSON.stringify(ex.readyCards || "") + "|" + (ex.notes || "").length + "|" + ex.title + "|" + ex.courseId + "|" + (aiIds || []).join(",");
   if (ex.id && XE_CACHE.m[ck]) return XE_CACHE.m[ck];
-  const live = c => !c.draft, alive = Object.values(state.decks || {}).filter(d => d && !d.archived);
+  const live = c => !c.draft && !c.suspended, alive = Object.values(state.decks || {}).filter(d => d && !d.archived);
   const all = alive.filter(d => !isQuizHolder(d)), course = all.filter(d => ex.courseId && d.courseId === ex.courseId);
   // Quizzes not made from flashcards (from slides, notes, a file or your own questions) live on their own, by course
   const holders = alive.filter(d => isQuizHolder(d)), courseQz = holders.filter(d => ex.courseId && d.courseId === ex.courseId).flatMap(d => (d.aiQuizzes || []).map(qz => Object.assign({deck: d}, qz)));
@@ -16790,6 +16827,8 @@ function computeFocusNow(){
   const dh = dh0 * (accOf() ? accOf().capScale() : 1);
   try { const pk = accOf() && accOf().peak ? accOf().peak(now.getTime()) : null; EVE_WORKER = !!(pk && pk.start >= 15); } catch (e) { EVE_WORKER = false; }
   let doneToday = 0; try { if (typeof SBSTATS !== "undefined") doneToday = SBSTATS.focusMinutes(today, today) / 60; } catch(e) {}
+  // flashcard reviews are study time too: half a minute a card, as on the Study Heatmap
+  try { doneToday += (Number(fcDayMap(state.settings && state.settings.fcDays)[today]) || 0) * 0.5 / 60; } catch(e) {}
   // the time left in your study day (it may end after midnight); before the day starts, the whole coming day
   const sd = studyDay(now), leftH = (sd.night ? sd.end - sd.start : sd.left) / 60;
   const th0 = Math.max(0, Math.min(thSet - doneToday, leftH));
@@ -17460,7 +17499,7 @@ function planNotes(F, inView, crunchMain){
   const gap = Object.values(F.info).filter(x => MILESTONE(x.t.type) && !x.t.prepFor && x.t.status !== "done" && inView(x) && x.dl >= 0 && x.dl <= 14 && gh[x.t.id] !== today)
     .map(x => ({x, r: examReadiness(x.t)})).filter(o => o.r && o.r.gap).sort((a, z) => a.x.dl - z.x.dl)[0];
   if (gap) {
-    const t = gap.x.t, r = gap.r, hasCards = t.courseId && deckListArr().some(d => d.courseId === t.courseId && d.cards.some(c => !c.draft));
+    const t = gap.x.t, r = gap.r, hasCards = t.courseId && deckListArr().some(d => d.courseId === t.courseId && d.cards.some(c => !c.draft && !c.suspended));
     rows.push({k: "ready", main: `<b>${esc(t.title)}</b> (${gap.x.dl === 0 ? "today" : gap.x.dl === 1 ? "tomorrow" : "in " + gap.x.dl + " days"}): ${r.gap > 0 ? `you feel ${r.self}% ready, but your results say about ${r.measured}%. Testing yourself on what you miss closes the gap fastest.` : `your results say about ${r.measured}%, more than the ${r.self}% you feel. You may be further along than you think.`}`,
       acts: `${hasCards && r.gap > 0 ? `<button class="btn small primary" data-act="fc-study-course" data-course="${esc(t.courseId)}">Test Yourself</button>` : ""}<button class="btn small" data-act="edit-task" data-id="${esc(t.id)}">Open</button><button class="btn small" data-act="gap-hide" data-id="${esc(t.id)}">Got It</button>`});
   }
@@ -18443,6 +18482,7 @@ function newTermSheet(){
       <fieldset><legend>Also Archive</legend>
         <label class="mi-check"><input type="checkbox" name="decks" checked> Flashcard Decks for These Courses</label>
         <label class="mi-check"><input type="checkbox" name="notes" checked> Sticky Notes for These Courses</label>
+        ${(n => n ? `<label class="mi-check"><input type="checkbox" name="looseNotes"> Sticky Notes With No Course <span class="mini">${n} note${n === 1 ? "" : "s"}</span></label>` : "")(notesArr().filter(n => !n.archived && !n.wb && !n.courseId && !n.board).length)}
       </fieldset>
       ${window.SBGRADES && SBGRADES.snapCount && SBGRADES.snapCount(cs.map(c => c.id)) ? `<label class="mi-check nt-hist"><input type="checkbox" name="hist" checked><span>Save Final Grades to Past Terms<span class="mini">Keeps them for your cumulative GPA on the Grades page</span></span></label>` : ""}
       <label class="mi-check"><input type="checkbox" name="keep" checked> Keep Unfinished Work Due After Today${nAhead ? ` <span class="mini">${nAhead} task${nAhead === 1 ? "" : "s"}</span>` : ""}</label>
@@ -18460,6 +18500,8 @@ function newTermSheet(){
     allTasks().filter(t => !t.archivedTerm && !(keep && ahead(t)) && (ids.has(t.courseId) || (fd.get("loose") && !courseOf(t.courseId) && !(state.courses[t.courseId] || {}).archived))).forEach(t => { nT++; ch.push({kind: "task", id: t.id, after: Object.assign(clone(t), {archivedTerm: label, archivedAt: now})}); });
     if (fd.get("decks")) decksArr().filter(d => ids.has(d.courseId)).forEach(d => ch.push({kind: "deck", id: d.id, after: Object.assign(clone(d), {archived: label})}));
     if (fd.get("notes")) notesArr().filter(n => !n.archived && ids.has(n.courseId)).forEach(n => ch.push({kind: "note", id: n.id, after: Object.assign(clone(n), {archived: true, archivedAt: now})}));
+    // the term's loose notes (lecture jottings, an exam's cheat sheet), when asked: a whiteboard and another board's notes stay
+    if (fd.get("looseNotes")) notesArr().filter(n => !n.archived && !n.wb && !n.courseId && !n.board).forEach(n => ch.push({kind: "note", id: n.id, after: Object.assign(clone(n), {archived: true, archivedAt: now})}));
     ui.filter = "all"; ui.courseId = null; ui.deckId = null;
     applyChanges(ch, `Archived ${label}: ${ids.size} course${ids.size === 1 ? "" : "s"}, ${nT} task${nT === 1 ? "" : "s"}`, {label: "Add New Courses", fn: () => { ui.tab = "courses"; render(); courseForm(null); }});
   });
@@ -19992,7 +20034,8 @@ function icsWhen(x){
 }
 const icsDur = s => { const m = String(s || "").match(/P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/); return m ? ((+m[1] || 0) * 7 * 1440 + (+m[2] || 0) * 1440 + (+m[3] || 0) * 60 + (+m[4] || 0)) : 0; };
 const ICS_DAY = {SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6};
-const TASK_RX = /\b(exam|midterm|final exam|finals?|quiz(?:zes)?|test|due|deadline|assignment|homework|hw\s?\d*|problem set|p-?set|project|paper|essay|lab report|presentation|submission|submit)\b/i;
+// (a school calendar's homework: "Unit Reading Guide 4", "Chapter 7 Questions", "Lab 3", "Worksheet 2.1")
+const TASK_RX = /\b(exam|midterm|final exam|finals?|quiz(?:zes)?|test|due|deadline|assignment|homework|hw\s?\d*|problem set|p-?set|project|paper|essay|lab report|presentation|submission|submit|reading guide|reading response|study guide|worksheets?|discussion post|reflection|rough draft|final draft|lab\s*#?\d+|(?:chapter|ch\.?|unit|section|lesson)\s*\d+(?:\.\d+)?\s+(?:questions|problems|exercises|review|homework))\b/i;
 // Something about an exam that isn't the exam itself, told by where the words sit
 const notSitting = s => { const t = String(s || "").replace(/\s+/g, " ");
   return /\b(exams?|examination|midterms?|mid-term|finals?|tests?|quiz(zes)?)(\s+exam)?\s*[-:]?\s*(review|prep|preparation|tutorial|workshop|study\s+session|info(rmation)?\s+session|walk-?through|debrief|q\s*&\s*a|results|feedback|solutions?|answer\s+key|registration|sign[- ]?up|booking|accommodations?|reflection|grades|marks|scores|viewing|overview)\b/i.test(t)
@@ -22157,7 +22200,10 @@ function ruleCopies(base, rule){
   const dates = rule.days && rule.days.length ? SBCAPTURE.core.ruleDates(rule, base.due, until).filter(d => d > base.due) : repeatDates(base.due, rule.every, until);
   return {copies: repeatCopiesAt(base, dates.slice(0, 120)), until};
 }
+// A day off from school (School Days: a holiday, reading week, spring break): coursework that repeats skips it
+function schoolOffOn(d){ try { return !!(window.SBSCHOOL && state.settings && state.settings.school && SBSCHOOL.off(state.settings.school, d)); } catch (e) { return false; } }
 function repeatCopiesAt(base, dates){
+  if (base.courseId) dates = dates.filter(d => !schoolOffOn(d));
   const off = dayDiff(base.start || base.due, base.due);
   return dates.map((d, i) => {
     const keep = {}; ["title", "courseId", "type", "time", "priority", "notes", "hours", "weight", "difficulty", "late", "latePen", "location", "team", "reading", "link", "seriesId", "pages"].forEach(k => { if (base[k] !== undefined) keep[k] = clone(base[k]); });
@@ -23298,6 +23344,13 @@ const SY = (() => {
     return drops.length || bonus ? {drops, bonus: bonus ? {pts: bonus, got: 0, src: "syllabus"} : null} : null;
   }
   /*SYRULES-END*/
+  // A sentence saying the course is curved ("Final grades may be curved", "the exam average will be curved to a B"), kept as a hint
+  // for Grade Settings: a syllabus rarely says how much, so it's never applied on its own. -> the sentence, or ""
+  function curveHint(text){
+    const sents = String(text || "").replace(/\r/g, "").split(/[.!?;](?=\s|$)|\n(?=[ \t]*(?:[-•*·]|\d|[A-Z]))/).map(x => x.replace(/\s+/g, " ").trim()).filter(x => x && x.length < 320);
+    const hit = sents.find(sn => /\bcurv(?:e|ed|es|ing)\b/i.test(sn) && !/\blearning\s+curve|\bcurved?\s+(?:line|surface|mirror|arrow|space|path)|\bcurve\s+(?:fitting|sketching)|\b(?:demand|supply|cost|indifference|bell|titration|growth|dose|response|standard|calibration|power|light)\s+curves?/i.test(sn) && /\b(?:grades?|graded|grading|scores?|exams?|marks?|average|final|midterm|class|course)\b/i.test(sn));
+    return hit ? hit.slice(0, 240) : "";
+  }
 
   // Main entry: text -> {course, items, term}
   function parse(text, today){
@@ -23460,7 +23513,7 @@ const SY = (() => {
       if (!(w.count === 1 || (!w.count && !/s$/i.test(label)))) return;
       final.push({title: label, type: kind, due: "", start: "", time: "", source: "breakdown", note: label + " " + w.pct + "%", weight: w.pct, ph: true});
     });
-    return {course, items: final, term, lineCount: lines.length, weightsFound: final.some(x => x.weight != null), byType: weights, rules: gradeRules(text), splits: Object.values(splits)};
+    return {course, items: final, term, lineCount: lines.length, weightsFound: final.some(x => x.weight != null), byType: weights, rules: gradeRules(text), curveHint: curveHint(text), splits: Object.values(splits)};
   }
   // Every "Name  NN%" line of a grading breakdown, by its name: [{t, w}] ("Lab Report 15%", "Term Essay: 20%"). Category lines
   // ("Quizzes 20%") are left out: they're shared over several items, which gradeWeights does.
@@ -23487,7 +23540,7 @@ const SY = (() => {
       .map(i => Object.assign({}, i, {source: "cut"}));
     return {last, added};
   }
-  return {parse, findDates, termInfo, findTime, meetingDays, gradeRules, normTitle, fillCut, breakdown};
+  return {parse, findDates, termInfo, findTime, meetingDays, gradeRules, curveHint, normTitle, fillCut, breakdown};
 })();
 
 /* Syllabus import (PDF or text, parsed on this device) */
@@ -23685,6 +23738,7 @@ function importSheet(courseId, file){
   function show(text, from, pre, lead){
     const r = pre || SY.parse(text, todayISO());
     if (!r.rules && text) r.rules = SY.gradeRules(text);
+    if (!r.curveHint && text) r.curveHint = SY.curveHint(text);
     // what the syllabus says about time: credits, hours a week, hours per assignment (estimates for the course use it)
     if (!r.workload && text && typeof parseWorkload === "function") r.workload = parseWorkload(text);
     result = r;
@@ -23840,6 +23894,13 @@ function importSheet(courseId, file){
       const drops = od.filter(d => mine(d) || !rules.drops.some(x => x.cat === d.cat)).concat(rules.drops.filter(x => !od.some(d => mine(d) && d.cat === x.cat)));
       const bonus = ob && mine(ob) && Number(ob.pts) > 0 ? ob : rules.bonus ? Object.assign({}, rules.bonus, {got: ob ? Number(ob.got) || 0 : 0}) : ob || null;
       g.rules = {drops, bonus};
+    }
+    // a syllabus that says the course is curved: Grade Settings shows the sentence, and the student sets the curve
+    if (result.curveHint && (state.courses[cid] || changes.some(x => x.kind === "course" && x.id === cid))) {
+      let ch = changes.find(x => x.kind === "course" && x.id === cid);
+      if (!ch) { ch = {kind: "course", id: cid, after: clone(state.courses[cid])}; changes.push(ch); }
+      const g = ch.after.grading = Object.assign({}, ch.after.grading || {});
+      if (!g.curve) g.curveHint = result.curveHint;
     }
     // The breakdown by type ("Quizzes 20%"), kept on the course for Grade Settings to offer as category weights
     const sylCats = window.SBGRADES && SBGRADES.catsFrom ? SBGRADES.catsFrom(result.byType) : null;
@@ -24544,7 +24605,9 @@ function noteTaskOpts(n){
   const grp = (label, arr) => arr.length ? `<optgroup label="${esc(label)}">${arr.map(t => `<option value="${esc(t.id)}">${esc(t.title)}${t.due ? " (" + esc(fmtShort(t.due)) + ")" : ""}</option>`).join("")}</optgroup>` : "";
   return `<option value="">No task attached</option>${cur ? `<option value="${esc(cur.id)}" selected>Attached: ${esc(cur.title)}</option>` : ""}`
     + grp(n.courseId && courseOf(n.courseId) ? courseLabel(courseOf(n.courseId)) : "Open tasks", cands.filter(t => !n.courseId || t.courseId === n.courseId))
-    + (n.courseId ? grp("Other courses", cands.filter(t => t.courseId !== n.courseId)) : "");
+    + (n.courseId ? grp("Other courses", cands.filter(t => t.courseId !== n.courseId)) : "")
+    // a brief written right after finishing a reading: the last two weeks' finished work, newest first
+    + grp("Recently finished", tasksArr().filter(t => t.status === "done" && t.id !== n.taskId && Number(t.doneAt) > Date.now() - 14 * 864e5 && (!n.courseId || t.courseId === n.courseId)).sort((a, b) => b.doneAt - a.doneAt).slice(0, 15));
 }
 // A note as one line of plain text, for lists that can only show text (a dropdown): math as characters ("d/(dx)xⁿ"),
 // no [[link]] brackets or ** marks, its lines joined with " · ", cut with "…"
@@ -25423,6 +25486,26 @@ function wrapSetCfg(patch){
 }
 const wrapOn = () => !wrapCfg().off;
 const wrapDayStart = date => parse(date).getTime();
+// When this student usually gets to work, in minutes after midnight: the median of each recent day's first focus session, else of
+// the first time the app was opened that day (kept on this device for three weeks). null until there are 3 days to go by.
+const WRAP_OPENS = "studyboard:openAt";
+function wrapNoteOpen(){
+  try {
+    const d = todayISO(), m = JSON.parse(localStorage.getItem(WRAP_OPENS) || "{}") || {};
+    if (m[d] != null) return;
+    const n = new Date(); m[d] = n.getHours() * 60 + n.getMinutes();
+    Object.keys(m).sort().slice(0, -21).forEach(k => delete m[k]);
+    localStorage.setItem(WRAP_OPENS, JSON.stringify(m));
+  } catch (e) {}
+}
+wrapNoteOpen();
+function wrapUsualStart(){
+  const med = a => { const s = a.slice().sort((x, y) => x - y); return s.length >= 3 ? s[Math.floor(s.length / 2)] : null; };
+  const from = addDays(todayISO(), -21), first = {};
+  try { (Array.isArray(state.settings.focusLog) ? state.settings.focusLog : []).forEach(x => { if (x && x.d >= from && Number.isFinite(Number(x.h))) first[x.d] = Math.min(first[x.d] != null ? first[x.d] : 1440, Number(x.h) * 60); }); } catch (e) {}
+  const f = med(Object.values(first)); if (f != null) return f;
+  try { const m = JSON.parse(localStorage.getItem(WRAP_OPENS) || "{}") || {}; return med(Object.keys(m).filter(k => k >= from).map(k => Number(m[k])).filter(Number.isFinite)); } catch (e) { return null; }
+}
 // Do This Next: the task chosen as tomorrow's first goes first on that day (01-next-up.js asks)
 function wrapFirst(t){
   try {
@@ -25567,7 +25650,12 @@ const SBDAYWRAP = (() => {
       const busy = (r.busy || []).filter(m => m.kind !== "done").map(m => ({s: m.s, e: m.e}));
       tasksArr().forEach(t => (t.pins || []).forEach(p => { if (p.date === W.nd && p.e > p.s && !lens.some(o => o.id === t.id)) busy.push({s: p.s, e: p.e}); }));
       const brk = (availState().cfg || {}).breakMin || 10;
-      return WRAPUP.layDay(lens, busy, r.ws, r.we, brk, AVAIL.snap);
+      // from the time the student usually starts, not the first free minute: a block at 7:30 for someone who studies at 8 pm
+      // has passed (and shows as missed) before they open the app
+      const need = lens.reduce((a, o) => a + o.len + brk, 0), usual = wrapUsualStart();
+      const lo = usual != null && usual > r.ws && usual + need <= r.we ? usual : r.ws;
+      const out = WRAPUP.layDay(lens, busy, lo, r.we, brk, AVAIL.snap);
+      return Object.keys(out).length || lo === r.ws ? out : WRAPUP.layDay(lens, busy, r.ws, r.we, brk, AVAIL.snap);
     } catch (e) { console.warn("wrap up tomorrow", e); return {}; }
   }
   function daySlot(day, len){
@@ -25739,7 +25827,7 @@ const cardCourse = c => {
 const cardHash = id => { let h = 2166136261; for (const ch of String(id)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 // Whether a card still needs a review before an exam: seen before, not reviewed in its last week, next review after the day before,
 // and (Smart Review) not already expected to be remembered on the day as well as its deck's target (SBPRO.examSafe)
-const needsPull = (c, ex, d) => c.seen > 0 && !c.draft && !(c.last && c.last >= addDays(ex.due, -EXAM_WIN)) && !(c.due && c.due <= addDays(ex.due, -1))
+const needsPull = (c, ex, d) => c.seen > 0 && !c.draft && !c.suspended && !(c.last && c.last >= addDays(ex.due, -EXAM_WIN)) && !(c.due && c.due <= addDays(ex.due, -1))
   && !(d && window.SBPRO && SBPRO.examSafe && SBPRO.examSafe(d, c, ex.due));
 // The exam a deck's cards are reviewed for: its course's nearest exam that matters, or a nearer one whose Prep Plan links the deck
 function deckExam(d){
@@ -25810,7 +25898,7 @@ function examDueCap(due, d, c, rating){
 // pre-exam day, Easy on the last day of the pre-exam window), every one still before the exam. spread: the rating's day was moved this way.
 function rateDues(d, c){
   const today = todayISO(), out = {};
-  ["again", "hard", "good", "easy"].forEach(r => { const due0 = (window.SBPRO && SBPRO.cardPreview ? SBPRO.cardPreview(d, c, r) : "") || nextDue(boxAfter(c, r), r); out[r] = {due0, due: examDueCap(due0, d, c, r)}; });
+  ["again", "hard", "good", "easy"].forEach(r => { const due0 = (window.SBPRO && SBPRO.cardPreview ? SBPRO.cardPreview(d, c, r) : "") || classicDue(boxAfter(c, r), r, c.last, c.seen > 0 && cardDue(c)); out[r] = {due0, due: examDueCap(due0, d, c, r)}; });
   // the spread stays inside the pre-exam window the cap uses (the last slot is EXAM_LAST days before the exam)
   const ex = deckExam(d), n = ex ? dayDiff(today, addDays(ex.due, -EXAM_LAST)) : 0;
   const off = r => dayDiff(today, out[r].due), cap = r => out[r].due < out[r].due0, H = off("hard"), G = off("good"), E = off("easy");
@@ -25820,8 +25908,8 @@ function rateDues(d, c){
   }
   return out;
 }
-const cardDue = c => c.seen > 0 && (!c.due || cardDueOn(c) <= todayISO());
-const cardNew = c => !c.seen;
+const cardDue = c => !c.suspended && c.seen > 0 && (!c.due || cardDueOn(c) <= todayISO());
+const cardNew = c => !c.suspended && !c.seen;
 /* % known: how much of a deck you know now (0 to 100), from every card that isn't a draft, with forgetting. The one mastery figure,
    used on the deck tile, the deck page, its stats and a Prep Plan topic's basis line (97-examprep.js readyFor) */
 /*DR-START*/
@@ -25855,10 +25943,11 @@ const DR = (() => {
 /*DR-END*/
 const deckStats = d => {
   // draft cards (not checked yet) are left out of a review, so the tile's due and new counts leave them out too, matching Study
-  const cs = d.cards, live = cs.filter(c => !c.draft), due = live.filter(cardDue).length, fresh = live.filter(cardNew).length, mastered = cs.filter(c => c.box >= 4).length;
+  // suspended cards (kept, with their history, but out of every review) are left out of the counts and mastery too
+  const cs = d.cards.filter(c => !c.suspended), susp = d.cards.length - cs.length, live = cs.filter(c => !c.draft), due = live.filter(cardDue).length, fresh = live.filter(cardNew).length, mastered = cs.filter(c => c.box >= 4).length;
   const mastery = cs.length ? cs.reduce((s, c) => s + Math.min(5, c.box), 0) / (cs.length * 5) : 0;
   const last = d.quizzes[d.quizzes.length - 1], known = DR.deck(live, todayISO());
-  return {total: cs.length, due, fresh, mastered, mastery, last, ready: known, known};
+  return {total: cs.length, due, fresh, mastered, mastery, last, ready: known, known, susp};
 };
 const allDueCount = () => decksArr().reduce((s, d) => s + d.cards.filter(c => !c.draft && cardDue(c)).length, 0);
 // What a review session of these decks holds: every due card (up to 60) and up to 20 new ones.
@@ -25866,7 +25955,7 @@ const allDueCount = () => decksArr().reduce((s, d) => s + d.cards.filter(c => !c
 const STUDY_MAX = 60, STUDY_NEW = 20;
 function studyCounts(deckIds){
   const due = [], fresh = [];
-  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.draft) return; if (cardDue(c)) due.push({deckId: id, cardId: c.id, c}); else if (cardNew(c)) fresh.push({deckId: id, cardId: c.id, c}); }); });
+  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.draft || c.suspended) return; if (cardDue(c)) due.push({deckId: id, cardId: c.id, c}); else if (cardNew(c)) fresh.push({deckId: id, cardId: c.id, c}); }); });
   const p = sessionPlan(due, fresh);
   return {due: due.length, now: p.owed.length + p.early.length, fresh: p.fresh.length};
 }
@@ -25890,7 +25979,7 @@ hook("render", () => {
 });
 const RV_SHARE = '<svg viewBox="1.5 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
 const dueWords = n => `${n.due} due${n.fresh ? ` + ${n.fresh} new` : ""}`;
-const reviewDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && cardDue(c))).map(d => d.id);
+const reviewDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && !c.suspended && cardDue(c))).map(d => d.id);
 // Flashcard styles grouped for choosing
 function cardStyleGroups(){
   const ok = c => c.id !== "theme" || themeKit(), basic = CARD_STYLES.filter(c => !c.theme && ok(c)), groups = [["Flashcard Styles", basic]], by = {};
@@ -26013,16 +26102,21 @@ function viewQuizzes(){
 }
 /* Review hero: what's ready, about how long, and one Start button */
 // Decks with cards to review or learn, in the chosen course
-const readyDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && (cardDue(c) || cardNew(c)))).map(d => d.id);
-// Days you rated at least one card: kept for two weeks, plus the last day each card was seen
+const readyDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && !c.suspended && (cardDue(c) || cardNew(c)))).map(d => d.id);
+// Days you rated at least one card, as {day: count}. An older version kept a plain list of days: read either shape, write the count.
+function fcDayMap(v){
+  if (Array.isArray(v)) { const o = {}; v.forEach(d => { if (typeof d === "string") o[d] = Math.max(1, o[d] || 0); }); return o; }
+  return v && typeof v === "object" ? Object.assign({}, v) : {};
+}
 function markReviewDay(){
-  const today = todayISO(), had = Array.isArray(state.settings && state.settings.fcDays) ? state.settings.fcDays : [];
-  if (had.includes(today)) return;
-  state.settings = Object.assign({}, state.settings, {fcDays: had.concat(today).filter(d => d > addDays(today, -15)).slice(-15)});
+  const today = todayISO(), raw = state.settings && state.settings.fcDays, cur = fcDayMap(raw);
+  if (!Array.isArray(raw) && Number(cur[today]) > 0) return;
+  cur[today] = Math.max(1, Number(cur[today]) || 0);
+  state.settings = Object.assign({}, state.settings, {fcDays: cur});
   saveSettings();
 }
 function reviewDays(){
-  const out = new Set(Array.isArray(state.settings && state.settings.fcDays) ? state.settings.fcDays : []);
+  const out = new Set(Object.keys(fcDayMap(state.settings && state.settings.fcDays)));
   decksArr().forEach(d => d.cards.forEach(c => { if (c.last) out.add(c.last); }));
   return out;
 }
@@ -26036,7 +26130,7 @@ function reviewWeekHtml(){
   return `<div class="rv-week" role="img" aria-label="Reviewed on ${n} day${n === 1 ? "" : "s"} this week">${cells}</div>`;
 }
 function reviewHeroHtml(){
-  const course = ui.filter || "all", inC = decksArr().filter(d => course === "all" || d.courseId === course), cards = inC.reduce((s, d) => s + d.cards.filter(c => !c.draft).length, 0);
+  const course = ui.filter || "all", inC = decksArr().filter(d => course === "all" || d.courseId === course), cards = inC.reduce((s, d) => s + d.cards.filter(c => !c.draft && !c.suspended).length, 0);
   if (!cards) return "";
   const ids = readyDecks(course), n = studyCounts(ids), ready = n.due + n.fresh, w = weakSpots(inC.map(d => d.id));
   const names = ids.map(id => state.decks[id].name), deckWords = names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2}\u00a0more`; // "4 more" stays on one line
@@ -26052,11 +26146,11 @@ function reviewHeroHtml(){
     // more due than one session takes: the time is for this session, and the rest wait for the next
     if (n.due > n.now) sub.splice(1, 0, `${n.now} this session, the rest next time`);
     // exam-aware: how many of today's cards count toward the nearest exam whose Prep Plan links their deck
-    const forEx = {}; inC.forEach(d => { const e = fcTopicExam(d.id); if (e) { const k = d.cards.filter(c => !c.draft && cardDue(c)).length; if (k) forEx[e.id] = {e, n: ((forEx[e.id] || {}).n || 0) + k}; } });
+    const forEx = {}; inC.forEach(d => { const e = fcTopicExam(d.id); if (e) { const k = d.cards.filter(c => !c.draft && !c.suspended && cardDue(c)).length; if (k) forEx[e.id] = {e, n: ((forEx[e.id] || {}).n || 0) + k}; } });
     const fx = Object.values(forEx).sort((a, b) => a.e.due < b.e.due ? -1 : 1)[0];
     if (fx && n.due) { title = `${n.due} due today, ${Math.min(fx.n, n.due)} for ${fx.e.title}`; if (n.fresh) sub.splice(1, 0, `plus ${n.fresh} new`); }
   } else {
-    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && c.seen > 0 && dueHeld(c) && dueHeld(c) > todayISO() && (!mm || dueHeld(c) < mm) ? dueHeld(c) : mm, m), "");
+    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && !c.suspended && c.seen > 0 && dueHeld(c) && dueHeld(c) > todayISO() && (!mm || dueHeld(c) < mm) ? dueHeld(c) : mm, m), "");
     const nd = next ? dayDiff(todayISO(), next) : 0;
     title = "All caught up";
     sub = [next ? `Next review ${nd === 1 ? "tomorrow" : nd < 7 ? parse(next).toLocaleDateString(undefined, {weekday: "long"}) : fmtShort(next)}` : "Nothing is due", exWords];
@@ -26315,9 +26409,12 @@ function viewDeck(d){
   // the progress panel's Study N Due is the page's one primary when cards are due; otherwise the header's Study is
   const panelGo = !!(window.SBPRO && SBPRO.deckPanel) && st.due > 0;
   const q = ui.q.trim().toLowerCase();
-  const cards = d.cards.filter(x => !q || (x.front + " " + x.back).toLowerCase().includes(q));
-  const rows = cards.map(x => `<li class="fc-row${typeof aiFresh === "function" && aiFresh(x.id) ? " ai-new" : ""}">
-      <button class="fc-cell face fc-face${x.img ? " fc-pic" : ""}" data-act="fc-card" data-id="${esc(x.id)}">${x.img && window.SBPRO && SBPRO.cardThumb ? SBPRO.cardThumb(x) : ""}<span class="fc-front">${esc(x.front)}</span><span class="fc-back">${esc(x.back)}</span>${x.check ? `<span class="pill ar-chk fc-chk" title="${esc(x.check)}">Check: ${esc(x.check)}</span>` : ""}</button>
+  // Suspended (N): the cards set aside, shown on their own until Show All
+  const onlySusp = !!(ui.fcSusp === d.id && st.susp);
+  const cards = d.cards.filter(x => (!q || (x.front + " " + x.back).toLowerCase().includes(q)) && (!onlySusp || x.suspended));
+  const suspBar = st.susp ? `<p class="fc-susp-bar mini"><button type="button" class="link-btn" data-act="fc-susp-view" data-id="${esc(d.id)}" aria-pressed="${onlySusp}">${onlySusp ? "Show All Cards" : `Suspended (${st.susp})`}</button>${onlySusp ? " Suspended cards stay out of reviews, Learn and quizzes until you unsuspend them." : ""}</p>` : "";
+  const rows = cards.map(x => `<li class="fc-row${typeof aiFresh === "function" && aiFresh(x.id) ? " ai-new" : ""}${x.suspended ? " is-susp" : ""}">
+      <button class="fc-cell face fc-face${x.img ? " fc-pic" : ""}" data-act="fc-card" data-id="${esc(x.id)}">${x.img && window.SBPRO && SBPRO.cardThumb ? SBPRO.cardThumb(x) : ""}<span class="fc-front">${esc(x.front)}</span><span class="fc-back">${esc(x.back)}</span>${x.suspended ? `<span class="pill fc-susp">Suspended</span>` : ""}${x.check ? `<span class="pill ar-chk fc-chk" title="${esc(x.check)}">Check: ${esc(x.check)}</span>` : ""}</button>
       ${masteryPips(x.box)}
     </li>`).join("");
   return `<button class="back" data-act="fc-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>All Decks</button>
@@ -26330,7 +26427,7 @@ function viewDeck(d){
     </div>
     ${window.SBPRO && SBPRO.deckPanel ? SBPRO.deckPanel(d) : ""}
     ${typeof aiLiveBar === "function" ? aiLiveBar(d.id) : ""}${window.SBLINKED ? SBLINKED.deckHtml(d) : ""}${typeof aiLiveOn === "function" && aiLiveOn(d.id) ? "" : deckAiBar(d)}
-    ${cards.length ? `<ul class="fc-list fc-styled cs-${esc(cardStyleOf(d))}" style="--c:${esc(colorOf(d.courseId))}">${rows}</ul>` : `<div class="empty" style="margin-top:12px"><strong>${d.cards.length ? "No Cards Match" : "No Cards Yet"}</strong>${d.cards.length ? "" : `${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} Add Card at the bottom right, or choose More, then Paste Cards to add a whole list at once.`}</div>`}`;
+    ${suspBar}${cards.length ? `<ul class="fc-list fc-styled cs-${esc(cardStyleOf(d))}" style="--c:${esc(colorOf(d.courseId))}">${rows}</ul>` : `<div class="empty" style="margin-top:12px"><strong>${d.cards.length ? "No Cards Match" : "No Cards Yet"}</strong>${d.cards.length ? "" : `${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} Add Card at the bottom right, or choose More, then Paste Cards to add a whole list at once.`}</div>`}`;
 }
 function deckSheet(d){
   const isNew = !d;
@@ -26365,10 +26462,10 @@ function cardSheet(d, cardId){
     <div class="sheet-body">${REQ_NOTE}
       <label class="f"><span class="lh">Front ${REQ}</span><textarea name="front" required data-noenter>${esc(c.front)}</textarea></label>
       <label class="f"><span class="lh">Back ${REQ}</span><textarea name="back" required data-noenter>${esc(c.back)}</textarea></label>
-      <div class="cd-prog"><p class="mini" style="margin:0">Level ${c.box} of 5${c.seen ? `, next review ${cardDueOn(c) && cardDueOn(c) > todayISO() ? esc(fmtDate(cardDueOn(c))) : "today"}` : ", not studied yet"}. Right ${c.right}, wrong ${c.wrong}.</p>${c.seen || c.box ? `<button type="button" class="link-btn" id="cdReset">Reset Progress</button>` : ""}</div>
+      ${c.suspended ? `<p class="mini fc-susp-note">Suspended: this card is out of reviews, Learn and quizzes. Its progress is kept.</p>` : ""}<div class="cd-prog"><p class="mini" style="margin:0">Level ${c.box} of 5${c.seen ? `, next review ${cardDueOn(c) && cardDueOn(c) > todayISO() ? esc(fmtDate(cardDueOn(c))) : "today"}` : ", not studied yet"}. Right ${c.right}, wrong ${c.wrong}.</p>${c.seen || c.box ? `<button type="button" class="link-btn" id="cdReset">Reset Progress</button>` : ""}</div>
       ${window.SBXR ? SBXR.countsHtml(d, c.id) : ""}
     </div>
-    <div class="sheet-foot"><button type="button" class="btn danger" id="cdDel">Delete</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Card</button></div>
+    <div class="sheet-foot"><button type="button" class="btn danger" id="cdDel">Delete</button><button type="button" class="btn" id="cdSusp">${c.suspended ? "Unsuspend" : "Suspend"}</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Card</button></div>
   </form>`, fd => {
     const front = String(fd.get("front") || "").trim(), back = String(fd.get("back") || "").trim();
     if (!front || !back) { toast("A card needs both a front and a back"); return false; }
@@ -26378,7 +26475,18 @@ function cardSheet(d, cardId){
     if (links.length) applyChanges(links, null);
   });
   $("#cdDel").addEventListener("click", () => { dlg.close(); const nd = clone(state.decks[d.id]); nd.cards = nd.cards.filter(y => y.id !== cardId); saveDeck(nd, "Card deleted"); });
+  // Suspend: out of every review until unsuspended, keeping its progress (a card you've outgrown, or one that keeps tripping you up)
+  $("#cdSusp").addEventListener("click", () => { dlg.close(); setSuspended(d.id, [cardId], !c.suspended); });
   const rs = $("#cdReset"); if (rs) rs.addEventListener("click", () => { dlg.close(); const nd = clone(state.decks[d.id]); const x = nd.cards.find(y => y.id === cardId); Object.assign(x, {box: 0, due: "", seen: 0, right: 0, wrong: 0}); saveDeck(nd, "Card progress reset"); });
+}
+function setSuspended(deckId, ids, on){
+  const nd = clone(state.decks[deckId]); if (!nd) return 0;
+  const want = new Set(ids); let n = 0;
+  nd.cards.forEach(x => { if (want.has(x.id) && !!x.suspended !== !!on) { if (on) x.suspended = true; else delete x.suspended; n++; } });
+  if (!n) return 0;
+  if (!on && ui.fcSusp === deckId && !nd.cards.some(x => x.suspended)) ui.fcSusp = null;
+  nd.updated = Date.now(); saveDeck(nd, on ? (n === 1 ? "Card suspended" : `Suspended ${n} cards`) : (n === 1 ? "Card unsuspended" : `Unsuspended ${n} cards`));
+  return n;
 }
 // Paste a list of cards
 const SEPS = {auto: null, tab: "\t", dash: " - ", colon: ":", equals: "=", semicolon: ";", comma: ","};
@@ -26398,11 +26506,13 @@ function parseCards(text, sep, rows){
     if (auto) line = line.replace(/^\s*(?:[-*•–]\s+|\d{1,3}[.)]\s+)/, "");
     if (!line.trim()) return;
     let i = -1, s = "";
-    if (!auto) { s = SEPS[sep]; i = line.indexOf(s); }
+    // a separator inside math ($...$, \(...\), \[...\]) is part of the formula: look for it with the math blanked out
+    const flat = line.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+?\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g, m => "\u0001".repeat(m.length));
+    if (!auto) { s = SEPS[sep]; i = flat.indexOf(s); }
     else {
-      for (const cand of ["\t", " - ", " – ", " — ", " : ", ": ", " = ", " ; ", ";", ","]) { const k = line.indexOf(cand); if (k > 0) { i = k; s = cand; break; } }
+      for (const cand of ["\t", " - ", " – ", " — ", " : ", ": ", " = ", " ; ", ";", ","]) { const k = flat.indexOf(cand); if (k > 0) { i = k; s = cand; break; } }
       // "H2O:water" (a colon with no space, not a time like 10:30)
-      if (i <= 0) { const m = /(?<!\d):|:(?!\d)/.exec(line); if (m && m.index > 0) { i = m.index; s = ":"; } }
+      if (i <= 0) { const m = /(?<!\d):|:(?!\d)/.exec(flat); if (m && m.index > 0) { i = m.index; s = ":"; } }
     }
     if (i <= 0) { bad.push(line); return; }
     const front = line.slice(0, i).trim(), back = line.slice(i + s.length).trim();
@@ -26524,7 +26634,7 @@ function startStudy(deckIds, onlyIds){
   // (the session's sounds ready now, so its end screen and chest aren't held up starting them: 01-sfx.js)
   try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["reward", "coin", "coinLand", "chest"]); } catch (e) {}
   let q = [];
-  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (!c.draft && (!onlyIds || onlyIds.includes(c.id))) q.push({deckId: id, cardId: c.id, c}); }); });
+  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (!c.draft && !c.suspended && (!onlyIds || onlyIds.includes(c.id))) q.push({deckId: id, cardId: c.id, c}); }); });
   if (!q.length) { toast("Add some cards first"); return; }
   let note = "";
   if (!onlyIds) {
@@ -26539,6 +26649,15 @@ function startStudy(deckIds, onlyIds){
   fcDropToast(); render(); window.scrollTo(0, 0);
 }
 const nextDue = (box, rating) => rating === "again" ? todayISO() : addDays(todayISO(), rating === "hard" ? 1 : BOX_DAYS[Math.min(5, box)]);
+// Classic steps top out at 30 days. A card that was last seen longer ago than that (a long-lived card, or one imported from Anki
+// with a 200-day interval) and is remembered on time keeps growing its gap instead of being cut back to 30 days.
+function classicDue(box, rating, prevLast, wasDue){
+  const due = nextDue(box, rating);
+  if (!wasDue || !prevLast || (rating !== "good" && rating !== "easy")) return due;
+  const gap = dayDiff(prevLast, todayISO());
+  if (!(gap > BOX_DAYS[5])) return due;
+  return addDays(todayISO(), Math.min(365, Math.round(gap * (rating === "easy" ? 2.5 : 1.8))));
+}
 // A classic deck's level after a rating. A card reviewed before it's due (cramming) doesn't go up a level.
 const boxAfter = (c, rating) => rating === "again" ? 0 : rating === "hard" || (c.seen > 0 && !cardDue(c)) ? Math.max(1, c.box) : Math.min(5, c.box + (rating === "easy" ? 2 : 1));
 // A Study or Quiz session starts: an action toast left from the deck page (such as a card's Undo) doesn't follow it in
@@ -26557,10 +26676,11 @@ function rateCard(rating){
     // the day the button showed, when it was spread out before an exam (rateDues)
     const shown = (() => { try { return rateDues(d, c)[rating]; } catch (e) { return null; } })();
     const sm = window.SBPRO && SBPRO.cardRated ? SBPRO.cardRated(d, c, rating) : null;
+    const prevLast = c.last, wasDue = c.seen > 0 && cardDue(c);
     c.box = boxAfter(c, rating);
     c.seen++; c.last = todayISO(); c.rate = rating;
     if (rating === "again") c.wrong++; else c.right++;
-    c.due = nextDue(c.box, rating);
+    c.due = classicDue(c.box, rating, prevLast, wasDue);
     if (sm) { c.box = sm.box; c.due = sm.due; }
     if (shown && shown.spread) c.due = shown.due;
     d.updated = Date.now();
@@ -26804,7 +26924,7 @@ function gradeWritten(given, expected){
 }
 function buildQuiz(deckIds, n, types, dir){
   const pool = [];
-  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.front.trim() && c.back.trim() && !c.img && !c.draft) pool.push({deckId: id, c}); }); });
+  deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.front.trim() && c.back.trim() && !c.img && !c.draft && !c.suspended) pool.push({deckId: id, c}); }); });
   const picks = shuffle(pool.slice()).sort((a, b) => a.c.box - b.c.box).slice(0, n === "all" ? pool.length : Number(n));
   shuffle(picks);
   const related = deckId => {
@@ -26882,7 +27002,7 @@ function quizSheet(deckIds){
 const QZ_TYPES = {mc: "multiple choice (one best answer, or select all that apply)", tf: "true or false", written: "short written answer"};
 async function quizFromCardsAi(decks, n, types, dir, title){
   const st = $("#mqStatus"), go = $("#mqGo"); if (go && go.disabled) return;
-  const cards = []; decks.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.front.trim() && c.back.trim() && !c.draft) cards.push({d, c}); }); });
+  const cards = []; decks.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.front.trim() && c.back.trim() && !c.draft && !c.suspended) cards.push({d, c}); }); });
   const count = n === "all" ? Math.min(40, cards.length) : Number(n) || 10, first = state.decks[decks[0]], course = courseOf(first.courseId);
   // the cards' content only: with the deck's name and "Front:/Back:" around it, the AI quizzed on the deck and the cards themselves
   const text = decks.map(id => { const d = state.decks[id]; return d ? d.cards.filter(c => c.front.trim() && c.back.trim()).map(c => `${c.front.trim()}: ${c.back.trim()}`).join("\n") : ""; }).join("\n");
@@ -27045,11 +27165,12 @@ function fcAction(act, el){
     // deleting from the archive: gone for good, with Undo in the message
     case "fc-arch-del": { const d = state.decks[id]; if (d) { applyChanges([{kind: "deck", id, after: null}], `Deleted ${d.name}`); if (dlg.open) archivedDecksSheet(); } return true; }
     case "fc-card": if (ui.deckId && state.decks[ui.deckId]) cardSheet(state.decks[ui.deckId], id); return true;
+    case "fc-susp-view": ui.fcSusp = ui.fcSusp === id ? null : id; render(); return true;
     case "fc-study": startStudy([id]); return true;
     case "fc-review-menu": reviewSheet(); return true;
     case "fc-review-all": if (el.closest("dialog")) dlg.close(); startStudy((el.dataset.ready ? readyDecks : reviewDecks)(el.dataset.course)); return true;
     // Test yourself for one course: its due and new cards, or every card when none are due
-    case "fc-study-course": { if (el.closest("dialog")) dlg.close(); const ids = deckListArr().filter(x => x.courseId === el.dataset.course && x.cards.some(c => !c.draft)).map(x => x.id); if (ids.length) startStudy(ids); else toast("This course has no flashcards yet"); return true; }
+    case "fc-study-course": { if (el.closest("dialog")) dlg.close(); const ids = deckListArr().filter(x => x.courseId === el.dataset.course && x.cards.some(c => !c.draft && !c.suspended)).map(x => x.id); if (ids.length) startStudy(ids); else toast("This course has no flashcards yet"); return true; }
     case "fc-review-start": startStudy(readyDecks(el.dataset.course)); return true;
     case "fc-quiz": quizSheet([id]); return true;
     case "fc-flip": fcFlip(); return true;
@@ -27515,7 +27636,7 @@ function fcChipsHtml(c, f){
 }
 
 /* ---------- 4. The end of a study session ---------- */
-const masteredIn = ids => ids.reduce((s, id) => { const d = state.decks[id]; return s + (d ? d.cards.filter(c => !c.draft && c.box >= 4).length : 0); }, 0);
+const masteredIn = ids => ids.reduce((s, id) => { const d = state.decks[id]; return s + (d ? d.cards.filter(c => !c.draft && !c.suspended && c.box >= 4).length : 0); }, 0);
 function studyDoneHtml(f, cards, total, again){
   const missed = Object.keys(f.missed || {}).length, known = Math.max(0, cards - missed), pct = cards ? known / cards : 0;
   const R = 84, C = 2 * Math.PI * R, gain = Math.max(0, masteredIn(f.deckIds || []) - (f.m0 || 0));
@@ -28433,6 +28554,8 @@ function pomoAction(act, el){
       return true;
     }
     case "pomo-task": { const tk = state.tasks[el.dataset.id]; if (tk && !canDoNow(tk) && !el.dataset.study) { toast(`“${tk.title}” is taken in person, so it can't be started as a focus session. Start one of its study sessions instead.`); return true; } } if (ui.nextShown && ui.nextShown === el.dataset.id) { nufbAdd("accept", state.tasks[el.dataset.id]); ui.nextShown = null; } if (dlg.open) dlg.close(); const prevTask = pomo.taskId;
+      // Start Focus during a break (the one that starts by itself after a session) ends the break: the student is ready now
+      if (pomo.mode !== "focus" && (pomo.running || pomo.left > 0)) pomoSetMode("focus");
       // Start on another task while a focus session runs: the time so far goes to the first task (pomoRetask), and a new session starts
       if (prevTask !== el.dataset.id && pomo.mode === "focus" && (pomo.running || pomo.left > 0)) { pomoRetask(el.dataset.id); pomo.running = false; pomo.left = 0; pomo.len = 0; pomo.done = 0; clearTimeout(pomoTimer); pomoSave(); }
       openPomo(el.dataset.id);
@@ -43455,7 +43578,21 @@ const RM_CORE = (() => {
     const c = cfgOf(inp.cfg), now = inp.now, today = ymd(new Date(now)), end = now + WINDOW;
     const fT = inp.fmtTime || (t => t), fD = inp.fmtDay || (s => s);
     const out = [], ok = ms => ms != null && ms >= now - GRACE && ms <= end;
-    const add = (r, deadline) => { const ms = place(r.at, c, deadline, now); if (!ok(ms)) return; r.at = ms; if (deadline && ms > deadline) return; out.push(r); };
+    // Shifts, work and placements the student entered in Availability ([{s, e}] in ms): a reminder that would go off during one
+    // waits until it ends, or comes 5 minutes before it starts when the end is too late for the deadline
+    const busy = (inp.busy || []).filter(b => b && b.e > b.s);
+    const offBusy = (ms, deadline) => {
+      for (let k = 0; k < 4; k++) {
+        const b = busy.find(x => ms >= x.s && ms < x.e); if (!b) return ms;
+        if (!deadline || b.e <= deadline - 5 * 60000) { ms = b.e; continue; }
+        return b.s - 5 * 60000 > now ? b.s - 5 * 60000 : ms;
+      }
+      return ms;
+    };
+    const add = (r, deadline) => { let ms = place(r.at, c, deadline, now); if (ms != null && busy.length) ms = place(offBusy(ms, deadline), c, deadline, now); if (!ok(ms)) return; r.at = ms; if (deadline && ms > deadline) return; out.push(r); };
+    // a check-in or Tight on Time reminder about a task is pointless once the task is due
+    const dueOf = {}; (inp.tasks || []).forEach(t => { if (t && t.id && isD(t.due)) dueOf[t.id] = t.time && isT(t.time) ? at(t.due, t.time) : at(t.due, "23:59"); });
+    const beforeDue = s => !s.taskId || dueOf[s.taskId] == null || s.at <= dueOf[s.taskId];
     const dueMs = t => t.time && isT(t.time) ? at(t.due, t.time) : at(t.due, "23:59");
     const phrase = (t, ms) => {
       const timed = !!(t.time && isT(t.time)), dd = Math.round((pd(t.due) - pd(ymd(new Date(ms)))) / DAY);
@@ -43535,8 +43672,8 @@ const RM_CORE = (() => {
       [[60, "1h", "Registration in 1 Hour", `Opens at ${fT(c.regTime)}.`], [10, "10m", "Registration Opens in 10 Minutes", "Sign in to your school's registration page now."], [0, "now", "Registration Is Open", "Register now."]]
         .forEach(([m, code, title, body]) => { const ms = open - m * 60000; if (ok(ms)) out.push({id: `${key}:${code}`, at: ms, title, body: body + note, taskId: "", kind: "reg"}); });
     }
-    if (c.smart) (inp.smart || []).forEach(s => { if (s && s.id && s.taskId && ok(s.at) && !inQuiet(s.at, c)) out.push({id: s.id, at: s.at, title: s.title || "Task", body: s.body || "", taskId: s.taskId, kind: "smart", key: s.key || ""}); });
-    if (c.checkin) (inp.checkins || []).forEach(s => { if (s && s.id && s.taskId && ok(s.at) && !inQuiet(s.at, c)) out.push({id: s.id, at: s.at, title: s.title || "Task", body: s.body || "", taskId: s.taskId, kind: "checkin"}); });
+    if (c.smart) (inp.smart || []).forEach(s => { if (s && s.id && s.taskId && ok(s.at) && !inQuiet(s.at, c) && beforeDue(s)) out.push({id: s.id, at: s.at, title: s.title || "Task", body: s.body || "", taskId: s.taskId, kind: "smart", key: s.key || ""}); });
+    if (c.checkin) (inp.checkins || []).forEach(s => { if (s && s.id && s.taskId && ok(s.at) && !inQuiet(s.at, c) && beforeDue(s)) out.push({id: s.id, at: s.at, title: s.title || "Task", body: s.body || "", taskId: s.taskId, kind: "checkin"}); });
     (inp.snoozes || []).forEach(s => { if (s && s.id && ok(s.at)) out.push({id: s.id, at: s.at, title: s.title || "Reminder", body: s.body || "", taskId: s.taskId || "", kind: "snooze"}); });
     out.forEach(r => { if (r._t) { const p = phrase(r._t, r.at); r.body = r.kind === "nag" ? (r.at > dueMs(r._t) ? `Still not done. Was due ${p.replace(/^(Due|Read by|Exam|Quiz) /, "")}` : `Still to do. ${p}`) : p; delete r._t; } });
     out.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
@@ -43615,7 +43752,18 @@ const RM_CORE = (() => {
     if (c.smart && SBSMART) { try { smart = SBSMART.list(c, now); } catch (e) { console.warn("reminders: smart", e); } }
     let checkins = [];
     if (c.checkin && window.SBLEDGER) { try { checkins = SBLEDGER.checkins(now); } catch (e) { console.warn("reminders: check-ins", e); } }
-    return {now, tasks, occ, cards, cfg: c, top, snoozes, smart, checkins, fmtTime, fmtDay: s => fmtDate(s)};
+    // shifts, work and placements: no reminder goes off in the middle of one
+    let busy = [];
+    try {
+      if (typeof availOccs === "function") busy = availOccs(today, addDays(today, 14)).filter(o => !o.skipped && o.avail && /^(work|shift)$/.test(o.avail.kind)).map(o => {
+        const s0 = new Date(parse(o.date)), e0 = new Date(parse(o.date));
+        if (o.allDay) { e0.setHours(23, 59, 0, 0); return {s: s0.getTime(), e: e0.getTime()}; }
+        const [sh, sm] = o.start.split(":").map(Number), [eh, em] = o.end.split(":").map(Number);
+        s0.setHours(sh, sm, 0, 0); e0.setHours(eh, em, 0, 0);
+        return {s: s0.getTime(), e: e0.getTime() + (o.end === "23:59" ? 60000 : 0)};
+      });
+    } catch (e) { console.warn("reminders: availability", e); }
+    return {now, tasks, occ, cards, cfg: c, top, snoozes, smart, checkins, busy, fmtTime, fmtDay: s => fmtDate(s)};
   }
   function refresh(){
     let list = [];
@@ -44605,6 +44753,10 @@ const CAP = (() => {
     // typed all in lowercase: a title's capitals ("lab report" is Lab Report; "Intro to Psych" stays as typed)
     if (title && title === title.toLowerCase() && title.split(/\s+/).length <= 6) title = title.replace(/\b([a-z])([a-z']*)/g, (m, c, r, i) => i > 0 && /^(a|an|the|of|on|in|to|for|and|or|at|by|vs|with)$/.test(m) ? m : c.toUpperCase() + r);
     d.title = title ? cap1(title) : "";
+    // the course name was the only other word ("read pp. 112-160 torts"): the pages say which reading it is
+    if (d.reading && /^(read|reading|study|review|skim|readings?)$/i.test(d.title)) d.title = `${d.title} ${d.reading}`;
+    // ...or only the course was said with them ("pages 12 to 40 torts"): it's a reading of those pages
+    else if (d.reading && d.courseId) { const c = (ctx.courses || []).find(x => x.id === d.courseId), k = String(d.title).toLowerCase(); if (!d.title || (c && [c.nick, c.name, c.code].some(w => w && String(w).toLowerCase() === k))) d.title = `Read ${d.reading}`; }
     if (LEFTOVER.test(d.title)) d.flags.push("words");
     if (/[;\n]|\balso\b|\bthen\b|\band\b.*\b(due|by|on)\b/i.test(raw)) d.flags.push("multi");
     if (raw.length > 140) d.flags.push("long");
@@ -44912,10 +45064,15 @@ function commit(drafts, o){
   const parts = drafts.filter(d => d && String(d.title || "").trim()).map(series), made = [].concat(...parts.map(p => p.tasks));
   if (!made.length) return [];
   const t0 = made[0], single = parts.length === 1, rule = single ? parts[0].rule : null;
-  const label = rule ? seriesLabel(t0, rule, made.length) : single ? `Added: ${t0.title}${dueLabel(t0.due, t0.time)}` : `Added ${made.length} tasks`;
-  const inv = applyChanges(made.map(t => ({kind: "task", id: t.id, after: t})), o.inline ? "" : label,
-    single && !o.inline ? [MILESTONE(t0.type) && t0.due > todayISO() && window.SBPREP && !rule ? {label: "Plan My Prep", fn: () => SBPREP.open(t0.id)} : null,
-      {label: "Edit", fn: () => { if (state.tasks[t0.id]) taskForm(state.tasks[t0.id]); }}] : undefined);
+  // a repeat over work that's already in the app (the syllabus put "Workbook Lesson 13" on each Wednesday) says so, and offers
+  // to keep only the days that had nothing like it
+  const dup = rule ? qaRepeatClash(made) : [];
+  let label = rule ? seriesLabel(t0, rule, made.length) : single ? `Added: ${t0.title}${dueLabel(t0.due, t0.time)}` : `Added ${made.length} tasks`;
+  if (dup.length) label += `. ${dup.length} of them fall on days that already have ${dup[0].like}`;
+  const acts = single && !o.inline ? [MILESTONE(t0.type) && t0.due > todayISO() && window.SBPREP && !rule ? {label: "Plan My Prep", fn: () => SBPREP.open(t0.id)} : null,
+    dup.length ? {label: `Remove ${dup.length} Repeat${dup.length === 1 ? "" : "s"}`, fn: () => { const ids = dup.map(x => x.id).filter(id => state.tasks[id]); if (ids.length) applyChanges(ids.map(id => ({kind: "task", id, after: null})), `Removed ${ids.length} repeat${ids.length === 1 ? "" : "s"} already covered`); }}
+      : {label: "Edit", fn: () => { if (state.tasks[t0.id]) taskForm(state.tasks[t0.id]); }}] : undefined;
+  const inv = applyChanges(made.map(t => ({kind: "task", id: t.id, after: t})), o.inline ? "" : label, acts);
   last = {inv, ids: made.map(t => t.id), label};
   if (single && !rule && !o.inline && MILESTONE(t0.type) && t0.due >= todayISO()) setTimeout(() => { if (!dlg.open && !(el && el.open)) remoteAsk(t0.id); }, 120);
   return made;
@@ -52376,6 +52533,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const g = (c && c.grading) || {}, s = gset();
     const out = {goal: isNum(g.goal) && Number(g.goal) > 0 ? clampP(g.goal) : null, pass: isNum(g.pass) ? clampP(g.pass) : clampP(s.pass),
       scale: (okScale(g.scale) ? g.scale : okScale(s.scale) ? s.scale : G_SCALE).slice().sort((a, b) => b[1] - a[1]), ownScale: okScale(g.scale), pf: g.pf === true};
+    // a course curve: "cut" lowers every letter cutoff and the pass mark (not in the raw scale, which reads letter marks)
+    out.curve = GCURVE.norm(g.curve);
+    if (out.curve && out.curve.k === "cut" && !raw) Object.assign(out, {scale: GCURVE.scaleWith(out.scale, out.curve), pass: GCURVE.passWith(out.pass, out.curve)});
     if (out.pf && !raw) Object.assign(out, {goal: null, scale: [["Pass", out.pass], ["Fail", 0]]});
     return out;
   }
@@ -52391,7 +52551,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     Object.values(SCALES).forEach(S => S.scale.forEach(x => add(x[1])));
     const s = (state.settings && state.settings.grades) || {};
     if (okScale(s.scale)) s.scale.forEach(x => add(x[1])); add(s.pass);
-    Object.values(state.courses || {}).forEach(c => { const g = (c && c.grading) || {}; if (okScale(g.scale)) g.scale.forEach(x => add(x[1])); add(g.pass); add(g.goal); });
+    Object.values(state.courses || {}).forEach(c => { const g = (c && c.grading) || {}; if (okScale(g.scale)) g.scale.forEach(x => add(x[1])); add(g.pass); add(g.goal);
+      // a curve's lowered cutoffs are cutoffs too
+      if (c && g.curve && g.curve.k === "cut") { const go = gradingOf(c); go.scale.forEach(x => add(x[1])); add(go.pass); } });
     CUTS = {st: state, at: state.updated, v: [...v]};
     return CUTS.v;
   }
@@ -52414,6 +52576,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     s = String(s == null ? "" : s).trim().replace(/,/g, ".").replace(/−/g, "-");
     if (!s) return null;
     if (/^(ex|exc|excused|exempt|does ?n[o']?t count|not counted|0\s*\/\s*0)$/i.test(s)) return {ex: true};
+    // a curve said after the mark ("62/100 curved to 71"): kept with it, the mark itself stays as entered
+    const cs = GCURVE.split(s);
+    if (cs) { const m = parseMark(cs.rest, scale), cv = GCURVE.normMark(cs.curve); if (!m || m.ex || m.pf || !cv) return undefined; return Object.assign({}, m, {curve: cv}); }
     const b = markBase(s, scale); if (b !== undefined) return b;
     const pm = s.match(/^(.*?\S)\s*(?:-|minus)\s*(\d+(?:\.\d+)?)\s*(%|pts?|points?)?\s*(?:late(?:\s+penalty)?)?$/i);
     if (!pm) return undefined;
@@ -52435,13 +52600,20 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     if (/^(fail(ed)?|incomplete|no credit|nc)$/i.test(s)) return {got: 0, outOf: 100, pf: "fail"};
     return undefined;
   }
-  const markPct = t => t && t.mark && Number(t.mark.outOf) > 0 && isNum(t.mark.got) ? Number(t.mark.got) / Number(t.mark.outOf) * 100 : null;
+  // a mark as a percent: after its curve when it has one (the grade counts the curved mark). rawPct: as it was entered.
+  const rawPct = t => t && t.mark && Number(t.mark.outOf) > 0 && isNum(t.mark.got) ? Number(t.mark.got) / Number(t.mark.outOf) * 100 : null;
+  const markPct = t => { const p = rawPct(t); if (p == null) return null; const cg = GCURVE.got(t.mark); return cg == null ? p : cg / Number(t.mark.outOf) * 100; };
   const overHundred = v => !!v && Number(v.outOf) > 0 && Number(v.got) > Number(v.outOf) + 1e-9;
   // a mark as typed (44.98/50, not 45/50), a letter with what it counts as, and the mark before a late penalty
   const penTxt = p => p ? (p.pct ? r2(p.v) + "%" : String(r2(p.v))) : "";
-  const fmtMark = m => !m ? "" : m.ex ? "Excused" : m.pf ? (m.pf === "pass" ? "Pass" : "Fail") : m.letter ? `${m.letter} (${r1(m.got)}%)`
+  const curveTxt = m => { const g = GCURVE.got(m); if (g == null) return ""; return Number(m.outOf) === 100 ? `curved to ${r2(g)}%` : `curved to ${r2(g)}/${r2(m.outOf)}`; };
+  const fmtMark = m => !m ? "" : m.curve && GCURVE.got(m) != null ? fmtMark0(Object.assign({}, m, {curve: null})) + ` (${curveTxt(m)})` : fmtMark0(m);
+  const fmtMark0 = m => !m ? "" : m.ex ? "Excused" : m.pf ? (m.pf === "pass" ? "Pass" : "Fail") : m.letter ? `${m.letter} (${r1(m.got)}%)`
     : (Number(m.outOf) === 100 ? r2(m.got) + "%" : `${r2(m.got)}/${r2(m.outOf)}`) + (isNum(m.before) ? ` (${Number(m.outOf) === 100 ? r2(m.before) + "%" : r2(m.before) + "/" + r2(m.outOf)} before late penalty)` : "");
-  const markInput = m => !m ? "" : m.ex ? "Excused" : m.pf ? (m.pf === "pass" ? "Pass" : "Fail") : m.letter ? m.letter
+  // the curve said back the way it can be typed, so a mark round-trips through the box
+  const curveIn = cv => !cv ? "" : cv.k === "to" ? `, curved to ${r2(cv.v)}` : cv.k === "add" ? `, curve +${r2(cv.v)}` : `, top score ${r2(cv.v)}`;
+  const markInput = m => m && m.curve && GCURVE.normMark(m.curve) && !m.ex && !m.pf ? markInput0(Object.assign({}, m, {curve: null})) + curveIn(GCURVE.normMark(m.curve)) : markInput0(m);
+  const markInput0 = m => !m ? "" : m.ex ? "Excused" : m.pf ? (m.pf === "pass" ? "Pass" : "Fail") : m.letter ? m.letter
     : isNum(m.before) && m.pen ? `${Number(m.outOf) === 100 ? m.before + "%" : m.before + "/" + m.outOf} - ${penTxt(m.pen)} late`
     : Number(m.outOf) === 100 ? String(r1(m.got)) + "%" : `${m.got}/${m.outOf}`;
   const lmsSt = t => { const L = lmsOf(t); return (L && L.st) || null; };
@@ -52544,6 +52716,73 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     return {norm, active, finalWith, current, need, points, typical, avg, CATS};
   })();
   /*GRULES-END*/
+
+  /*GCURVE-START*/
+  // Curves. Uses no app state, so tests can load it alone. Raw marks stay as they were entered: a curve is a layer on top of them.
+  //  - a mark's curve (on t.mark.curve): {k: "to", v} the curved score the instructor posted, in the mark's own units ("62/100,
+  //    curved to 71"); {k: "add", v} points added to everyone; {k: "top", v} the top score in the class, which becomes full marks
+  //  - a course's curve (on c.grading.curve): {k: "add", n} points added to the final grade; {k: "cut", n} every letter cutoff and
+  //    the pass mark n points lower; {k: "mean", to, avg} curved so the class average lands on `to` (avg: the class average so far,
+  //    typed in when the school site doesn't share one). A "mean" curve is only an estimate: it's shown in the projection, and
+  //    counts in the grade only once the student turns it into points ("add").
+  const GCURVE = (() => {
+    const num = v => v != null && v !== "" && isFinite(Number(v));
+    const rd = v => Math.round(v * 1e4) / 1e4;
+    function normMark(cv){
+      if (!cv || typeof cv !== "object" || !num(cv.v)) return null;
+      const k = cv.k, v = Number(cv.v);
+      if (k === "to" && v >= 0) return {k, v: rd(v)};
+      if (k === "add" && v > 0 && v <= 100) return {k, v: rd(v)};
+      if (k === "top" && v > 0) return {k, v: rd(v)};
+      return null;
+    }
+    // the mark's score after its curve (in its own units), or null when it has none that applies
+    function got(m){
+      const cv = m && normMark(m.curve); if (!cv || !(Number(m.outOf) > 0) || !num(m.got) || m.pf || m.ex) return null;
+      const g = Number(m.got), out = Number(m.outOf);
+      const v = cv.k === "to" ? cv.v : cv.k === "add" ? g + cv.v : cv.v >= g ? g / cv.v * out : g;
+      // a curve never lowers a mark, and stops at 150% (as a typed mark does)
+      return rd(Math.min(out * 1.5, Math.max(g, v)));
+    }
+    // "62/100 curved to 71", "62/100, curve +8", "62/100 +8 curve", "31/50 top score 44" -> {rest: "62/100", curve} or null
+    function split(s){
+      s = String(s == null ? "" : s).trim();
+      let m = s.match(/^(.*?\S)\s*[,;]?\s*(?:curved?\s*(?:to|=|:)|curved?\s*(?:->|→)|->|→)\s*(\d+(?:\.\d+)?)\s*%?$/i);
+      if (m) return {rest: m[1], curve: {k: "to", v: Number(m[2])}};
+      m = s.match(/^(.*?\S)\s*[,;]?\s*(?:curved?\s*(?:by\s*)?\+?\s*(\d+(?:\.\d+)?)|\+\s*(\d+(?:\.\d+)?)\s*(?:pts?|points?)?\s*curve(?:d)?)\s*(?:pts?|points?)?$/i);
+      if (m) return {rest: m[1], curve: {k: "add", v: Number(m[2] || m[3])}};
+      m = s.match(/^(.*?\S)\s*[,;]?\s*(?:curved?\s*(?:to\s*)?(?:the\s*)?)?(?:top|high(?:est)?|max(?:imum)?)\s*(?:score|mark)?\s*(?:in\s*(?:the\s*)?class)?\s*(?:of|=|:|was)?\s*(\d+(?:\.\d+)?)$/i);
+      if (m && /\d/.test(m[1])) return {rest: m[1], curve: {k: "top", v: Number(m[2])}};
+      return null;
+    }
+    function norm(cv){
+      if (!cv || typeof cv !== "object") return null;
+      const src = cv.src === "syllabus" ? "syllabus" : "user";
+      if ((cv.k === "add" || cv.k === "cut") && num(cv.n) && Number(cv.n) > 0 && Number(cv.n) <= 50) return {k: cv.k, n: rd(Number(cv.n)), src};
+      if (cv.k === "mean" && num(cv.to) && Number(cv.to) > 0 && Number(cv.to) <= 100) return {k: "mean", to: rd(Number(cv.to)), avg: num(cv.avg) && Number(cv.avg) > 0 && Number(cv.avg) <= 100 ? rd(Number(cv.avg)) : null, src};
+      return null;
+    }
+    // a letter scale with a "cut" curve: every cutoff above 0 lowered by n (never below 0)
+    const scaleWith = (scale, cv) => cv && cv.k === "cut" ? scale.map(x => [x[0], Number(x[1]) > 0 ? Math.max(0, rd(Number(x[1]) - cv.n)) : Number(x[1])]) : scale;
+    const passWith = (pass, cv) => cv && cv.k === "cut" && pass > 0 ? Math.max(0, rd(pass - cv.n)) : pass;
+    // points the curve adds to the final grade for sure
+    const sure = cv => cv && cv.k === "add" ? cv.n : 0;
+    // The class average so far: from the school site's class means on marked work (weighted like the grade), else the one typed in
+    // means: [{w, mean (percent)}]. -> {avg, from: "school"|"typed"} or null
+    function classAvg(cv, means){
+      const ok = (means || []).filter(x => num(x.w) && x.w > 0 && num(x.mean));
+      if (ok.length) { const W = ok.reduce((a, x) => a + x.w, 0); return {avg: rd(ok.reduce((a, x) => a + x.w * x.mean, 0) / W), from: "school", n: ok.length}; }
+      return cv && cv.avg != null ? {avg: cv.avg, from: "typed", n: 0} : null;
+    }
+    // A "mean" curve's estimated points: what lifts the class average to its target (none when the class is already there)
+    function estimate(cv, means){
+      if (!cv || cv.k !== "mean") return null;
+      const a = classAvg(cv, means); if (!a) return null;
+      return Object.assign({pts: rd(Math.max(0, cv.to - a.avg))}, a);
+    }
+    return {normMark, got, split, norm, scaleWith, passWith, sure, classAvg, estimate};
+  })();
+  /*GCURVE-END*/
 
   /* Grade math */
   const rulesOf = c => GRULES.norm(c && c.grading && c.grading.rules);
@@ -52755,11 +52994,29 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       finish: fill => GRULES.finalWith(items, RU, D, fill)};
     // an unweighted average says where you are, not what's left: there's no total to finish
     if (gr.unw) Object.assign(gr, {done: false, need: () => null, projected: null, remaining: 0, minFinal: 0, maxFinal: 100});
+    curveOn(gr);
     // every listed item marked isn't a final grade: more can still be added until classes are over
     gr.final = gr.done && classesOver(c);
     gr.must = mustOf(gr);
     gr.risk = riskOf(gr);
     return gr;
+  }
+  // A course curve on the grade: points added to the final grade move every number the same way (the current grade, the range,
+  // the projection), and "what you need" for a target is what you need for the target less those points. A "mean" curve is an
+  // estimate from the class average: it's kept apart (gr.curveEst) and only shown with the projection.
+  function curveOn(gr){
+    const cv = gr.g.curve, A = GCURVE.sure(cv);
+    gr.curve = cv; gr.curveAdd = A; gr.rawCurrent = gr.current;
+    if (A > 0) {
+      const sh = v => v == null ? v : v + A, need0 = gr.need, fin0 = gr.finish;
+      Object.assign(gr, {current: sh(gr.current), projected: sh(gr.projected), withZeros: sh(gr.withZeros), need: t => need0(t - A), finish: f => fin0(f) + A});
+      if (!gr.unw) Object.assign(gr, {minFinal: gr.minFinal + A, maxFinal: gr.maxFinal + A});
+    }
+    gr.curveEst = null;
+    if (cv && cv.k === "mean") {
+      const means = gr.marked.map(t => { const v = vsClass(t); return v ? {w: wOf(t), mean: v.cls} : null; }).filter(Boolean);
+      gr.curveEst = GCURVE.estimate(cv, means);
+    }
   }
   /* How much of its course a task counts for: its share of a category weight (Grade Settings, "Quizzes 20%") when its course
      has one for its type, otherwise its own weight. 0 when it has neither. Used outside the grade itself (the mark sheet, Today's
@@ -52840,7 +53097,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
 
   /* Mark entry: quick sheet */
   // The mark box without its late penalty, and the penalty on its own (for the sheet's two boxes)
-  const baseInput = m => m && isNum(m.before) && m.pen ? markInput(Object.assign({}, m, {got: m.before, before: null, pen: null})) : markInput(m);
+  const baseInput = m => m && isNum(m.before) && m.pen ? markInput0(Object.assign({}, m, {got: m.before, before: null, pen: null, curve: null})) : markInput0(m && Object.assign({}, m, {curve: null}));
   // "10%", "10% late", "2", "2 points": a late penalty as typed, or "" when there's none (undefined when it can't be read)
   const penIn = s => { s = String(s || "").trim().replace(/,/g, "."); if (!s) return ""; const m = s.match(/^-?\s*(\d+(?:\.\d+)?)\s*(%|pts?|points?)?\s*(?:late)?$/i); return m && Number(m[1]) > 0 ? m[1] + (m[2] === "%" ? "%" : "") : m ? "" : undefined; };
   // The penalty per day (%) a percent late penalty works out to: the days late from the due time to when it was handed in (at least 1)
@@ -52864,7 +53121,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   function markSheet(id, back){
     const t = state.tasks[id]; if (!t) return;
     const c = courseOf(t.courseId), g = gradingOf(c), sc = gradingOf(c, true).scale;
-    const pen0 = t.mark && t.mark.pen ? penTxt(t.mark.pen) : "";
+    const pen0 = t.mark && t.mark.pen ? penTxt(t.mark.pen) : "", cv0 = t.mark ? GCURVE.normMark(t.mark.curve) : null;
     // Work with no weight, in a course that doesn't give it one by its type: what it's worth is asked right here (optional)
     const askW = !!c && !hasWeight(t) && !shareCat(t) && !isXc(t) && !t.prepFor && !bonusItem(t);
     openSheet(`<form class="sheet">${head(t.mark ? "Edit Your Mark" : "Add Your Mark")}
@@ -52874,11 +53131,16 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
         ${askW ? `<label class="f gr-w-ask"><span class="lh">What's It Worth? <span class="hint">optional: its share of your course grade, from your course outline</span></span><span class="gr-w-row"><input type="text" id="gmW" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="e.g. 5" aria-describedby="gmWHint"><span aria-hidden="true">%</span></span><span class="mini" id="gmWHint">Skip it if you don't know yet.</span></label>` : ""}
         <div class="chips gr-mk-chips" role="group" aria-label="Other kinds of mark"><button type="button" class="chip" data-gm="Pass">Pass</button><button type="button" class="chip" data-gm="Fail">Fail</button><button type="button" class="chip" data-gm="Excused" title="It won't count toward your grade">Excused / Doesn't Count</button></div>
         <details class="gr-pen"${pen0 ? " open" : ""}><summary>Late Penalty</summary><label class="f"><span class="lh">Taken Off for Being Late <span class="hint">a percent of the mark like 10%, or points like 2</span></span><input type="text" id="gmPen" autocomplete="off" maxlength="12" value="${esc(pen0)}" placeholder="e.g. 10%"></label></details>
+        <details class="gr-pen gr-curve-mk"${cv0 ? " open" : ""}><summary>Curve</summary>
+          <p class="mini" style="margin:0 0 6px">If your instructor curved this, add it here. Your mark stays as you got it; your grade counts the curved one.</p>
+          <span class="gr-curve-row"><label><span class="sr">How it was curved</span><select id="gmCvK"><option value="">Not curved</option><option value="to"${cv0 && cv0.k === "to" ? " selected" : ""}>Curved score posted</option><option value="add"${cv0 && cv0.k === "add" ? " selected" : ""}>Points added to everyone</option><option value="top"${cv0 && cv0.k === "top" ? " selected" : ""}>Top score becomes full marks</option></select></label>
+          <label><span class="sr">Curve amount</span><input type="text" id="gmCvV" inputmode="decimal" autocomplete="off" maxlength="8" value="${cv0 ? esc(r2(cv0.v)) : ""}" placeholder="e.g. 71"></label></span>
+          <span class="mini" id="gmCvHint"></span></details>
         <p class="gr-preview" id="gmOut" aria-live="polite"></p>
       </div>
       <div class="sheet-foot">${t.mark ? `<button type="button" class="btn danger" id="gmDel">Remove Mark</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Mark</button></div></form>`, () => {
       const v = read();
-      if (v === undefined) { toast(penIn($("#gmPen").value) === undefined ? "Enter the late penalty like 10% or 2" : "Enter the mark like 43/50, 86% or B+"); $(penIn($("#gmPen").value) === undefined ? "#gmPen" : "#gmIn").focus(); return false; }
+      if (v === undefined) { const cvBad = readCv() === undefined; toast(penIn($("#gmPen").value) === undefined ? "Enter the late penalty like 10% or 2" : cvBad ? "Enter the curve as a number, like 71 or 8" : "Enter the mark like 43/50, 86% or B+"); $(penIn($("#gmPen").value) === undefined ? "#gmPen" : cvBad ? "#gmCvV" : "#gmIn").focus(); return false; }
       if (readW() === undefined) { toast("Enter what it's worth as a percent, like 5, or leave it blank"); $("#gmW").focus(); return false; }
       // over 100% is allowed (bonus marks), but asked about once, so a typo like 70/50 isn't saved without a second look
       if (overHundred(v) && okOver !== $("#gmIn").value.trim()) { okOver = $("#gmIn").value.trim(); out(); toast("That's over 100%. Tap Save again if it includes bonus marks."); return false; }
@@ -52887,7 +53149,16 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     let okOver = "";
     // the weight typed in What's It Worth?: a number from 0 to 100 (0 or blank: none), undefined when it can't be read
     const readW = () => { const el = $("#gmW"); if (!el) return 0; const x = el.value.trim().replace(/,/g, ".").replace(/%$/, "").trim(); if (!x) return 0; const n = Number(x); return isFinite(n) && n >= 0 && n <= 100 ? n : undefined; };
-    const read = () => { const p = penIn($("#gmPen").value), s = $("#gmIn").value.trim(); if (p === undefined) return undefined; const v = parseMark(p && s ? `${s} - ${p}` : s, sc); return v && v.ex ? {ex: true} : v; };
+    // the Curve fields: undefined when the amount can't be read, null when there's no curve
+    const readCv = () => { const k = $("#gmCvK").value, x = $("#gmCvV").value.trim().replace(/,/g, ".").replace(/%$/, ""); if (!k) return null; if (!x) return null; const cv = GCURVE.normMark({k, v: Number(x)}); return cv || undefined; };
+    const read = () => {
+      const p = penIn($("#gmPen").value), s = $("#gmIn").value.trim(); if (p === undefined) return undefined;
+      const cs = GCURVE.split(s), base = cs ? cs.rest : s;
+      let v = parseMark(p && base ? `${base} - ${p}` : base, sc); if (v && v.ex) return {ex: true};
+      const cv = readCv(); if (cv === undefined) return undefined;
+      if (v && !v.pf && (cv || (cs && GCURVE.normMark(cs.curve)))) v = Object.assign({}, v, {curve: cv || GCURVE.normMark(cs.curve)});
+      return v;
+    };
     const save = (v, w) => {
       const cur = state.tasks[id]; if (!cur) return;
       if (!v && !cur.mark && !(w > 0)) { dlg.close(); if (back) setTimeout(back, 40); return; }
@@ -52906,6 +53177,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       else if (back) setTimeout(back, 40);
     };
     const out = () => { const v = read(); $("#gmOut").innerHTML = penIn($("#gmPen").value) === undefined ? `<span class="late">Type the late penalty like 10% or 2.</span>` : markPreview(v, t, g, okOver && okOver === $("#gmIn").value.trim(), readW()); };
+    const cvHint = () => { const k = $("#gmCvK").value, h = $("#gmCvHint"); $("#gmCvV").placeholder = k === "add" ? "e.g. 8" : k === "top" ? "e.g. 88" : "e.g. 71"; h.textContent = k === "to" ? "The curved score, out of the same total as your mark." : k === "add" ? "Points added to everyone's score, in the same units as your mark." : k === "top" ? "The highest score in the class: it counts as full marks, and everyone's is scaled up by the same amount." : ""; };
+    $("#gmCvK").addEventListener("change", () => { cvHint(); out(); }); $("#gmCvV").addEventListener("input", out); cvHint();
     $("#gmIn").addEventListener("input", out); $("#gmPen").addEventListener("input", out); if ($("#gmW")) $("#gmW").addEventListener("input", out); out();
     dlg.querySelectorAll("[data-gm]").forEach(b => b.addEventListener("click", () => { $("#gmIn").value = b.dataset.gm; out(); $("#gmIn").focus(); }));
     const del = $("#gmDel"); if (del) del.addEventListener("click", () => save(null));
@@ -53001,7 +53274,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     if (v === null) return "";
     if (v === undefined) return `<span class="late">Type it like 43/50, 86% or B+.</span>`;
     if (v.ex) return `<b>Excused.</b> It won't count toward your grade: the rest of the course makes up its share, the way your school works it out.`;
-    const p = v.got / v.outOf * 100, L = letterOf(p, g.scale);
+    const cg = GCURVE.got(v), p = (cg != null ? cg : v.got) / v.outOf * 100, L = letterOf(p, g.scale);
+    if (cg != null) { const raw = v.got / v.outOf * 100, w0 = wTyped > 0 ? wTyped : wOf(t); return `<b>${fmtP(p)}</b>${L ? ` (${esc(L)})` : ""} after the curve, from ${fmtP(raw)} as marked${isNum(v.before) ? " (after the late penalty)" : ""}${w0 != null ? `. It adds ${r1(w0 * p / 100)} of the ${r1(w0)} points this is worth` : ""}.`; }
     const what = v.letter ? `<b>${esc(v.letter)}</b> (counted as ${fmtP(p)}, the middle of ${esc(v.letter)})` : v.pf ? `<b>${v.pf === "pass" ? "Pass" : "Fail"}</b> (counted as ${fmtP(p)})` : `<b>${fmtP(p)}</b>${L ? ` (${esc(L)})` : ""}`;
     const late = isNum(v.before) ? ` That's after the late penalty: ${esc(Number(v.outOf) === 100 ? r2(v.before) + "%" : r2(v.before) + "/" + r2(v.outOf))} before it.` : "";
     // over 100% doesn't "add 28 of the 20 points": it's said, and Save asks once
@@ -53302,7 +53576,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   // everything else at your average so far. Uses the same math as the grade, rules and extra credit included.
   function wiSolve(gr, row, vals){
     const tg = wiTarget(gr), fill = gr.base != null ? gr.base : tg.v, ids = new Set(row.ids);
-    const fin = x => GRULES.finalWith(gr.items.map(it => ids.has(it.id) ? Object.assign({}, it, {pct: x, z: false}) : isNum(vals[it.id]) && !it.z ? Object.assign({}, it, {pct: Number(vals[it.id])}) : it), gr.RU || gr.R, gr.D, fill);
+    const fin = x => GRULES.finalWith(gr.items.map(it => ids.has(it.id) ? Object.assign({}, it, {pct: x, z: false}) : isNum(vals[it.id]) && !it.z ? Object.assign({}, it, {pct: Number(vals[it.id])}) : it), gr.RU || gr.R, gr.D, fill) + (gr.curveAdd || 0);
     const others = gr.open.some(t => !ids.has(t.id) && !isNum(vals[t.id])) || gr.unlisted > 0.5;
     // the other What If marks it uses, named the way the rows are ("the remaining quizzes")
     const named = t => { const r = wiRows(gr).find(x => x.ids.includes(t.id)); return r && r.group ? r.title.replace(/^All Remaining (.*) \(\d+\)$/, (m, k) => "the remaining " + k.toLowerCase()) : t.title; };
@@ -53383,7 +53657,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       const open = !!(fbk && ui.grOpen && ui.grOpen[t.id]), L = fbk ? FIELDS_OF(t) : null, what = L && (L.feedback || L.rubric) ? "Feedback" : "Class Results";
       const nw = p != null && wOf(t) == null && !bonusItem(t) && !ex, bon = p != null && wOf(t) == null && bonusItem(t);
       return `<li class="${fbk ? "gr-has-drop" : ""}${nw ? " gr-nw" : ""}"><button class="gr-row-main" data-act="${fbk ? "lms-fb" : "edit-task"}" data-id="${esc(t.id)}"${fbk ? ` aria-expanded="${open}"` : ""}><span class="gr-row-t">${t.markNew && t.mark ? `<span class="gr-newmark" title="New mark from your last sync" aria-label="New mark"></span>` : ""}${esc(t.title)}${isXc(t) ? ` <span class="pill gr-xc-pill" title="Extra credit: what you earn on it is added on top of your course grade">Extra Credit</span>` : nw ? ` <span class="pill gr-nw-pill" title="Shown, but not counted in the course grade until it has a weight">No weight yet</span>` : bon ? ` <span class="pill gr-nw-pill" title="Bonus on top of 100%: it counts toward the course's bonus, not as a weighted item">Bonus</span>` : ""}${fbk ? ` <span class="pill lms-fbpill">${what}<span class="gr-chev" aria-hidden="true">▾</span></span>` : ""}</span><span class="mini">${esc(t.type)}, ${ex ? "not counted" : bon ? "counts toward the course's bonus" : wText(t)}${t.due ? `, due ${esc(fmtShort(t.due))}` : ""}${p != null ? vsPill(t) : ""}${swingId === t.id ? ` <span class="pill gr-swing">Biggest Swing</span>` : ""}${dropped && dropped.has(t.id) ? ` <span class="pill gr-dropped">Dropped</span>` : ""}${ex ? ` <span class="pill gr-exc" title="Left out of your grade. The rest of the course makes up its share.">Excused</span>` : ""}${mz ? ` <span class="pill gr-missed" title="It can't be handed in any more, so it counts as 0 until it has a mark">Missed, counted as 0</span>` : ""}</span></button>
-        ${p != null ? `<button class="gr-mk" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Edit mark for ${esc(t.title)}"><b>${fmtP(p)}</b>${Number(t.mark.outOf) !== 100 || t.mark.letter || t.mark.pf || isNum(t.mark.before) ? `<span class="mini">${esc(fmtMark(t.mark))}</span>` : ""}</button>`
+        ${p != null ? `<button class="gr-mk" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Edit mark for ${esc(t.title)}"><b>${fmtP(p)}</b>${Number(t.mark.outOf) !== 100 || t.mark.letter || t.mark.pf || isNum(t.mark.before) || GCURVE.got(t.mark) != null ? `<span class="mini">${esc(fmtMark(t.mark))}</span>` : ""}</button>`
           : ex ? `<button class="btn small" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Change excused for ${esc(t.title)}">Excused</button>`
           : mz ? `<span class="gr-mz-acts"><button class="btn small" data-act="g-handed" data-id="${esc(t.id)}">I Still Handed It In</button><button class="btn small" data-act="g-mark" data-id="${esc(t.id)}">Add Mark</button></span>`
           : `<button class="btn small" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Add Mark for ${esc(t.title)}">Add Mark</button>`}${fbk ? `<div class="gr-drop" data-drop="${esc(t.id)}"${open ? "" : " hidden"}>${open && window.SBLMS_FBBODY ? SBLMS_FBBODY(t) : ""}</div>` : ""}</li>`;
@@ -53447,6 +53721,11 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   window.SBGRADES = {lines: () => grades().filter(gr => gr.ts.length).map(gr => `${courseLabel(gr.c)}: ${gr.current != null ? "current " + fmtP(gr.current) + (letterOf(gr.current, gr.g.scale) ? " (" + letterOf(gr.current, gr.g.scale) + ")" : "") + " on " + fmtW(gr.wMarked) + " marked" : "no marks yet"}; pass mark ${fmtP(gr.g.pass)}${gr.g.goal != null ? ", goal " + fmtP(gr.g.goal) : ""}. ${gradeLine(gr)}${zeroNote(gr) ? " " + zeroNote(gr) : ""}${aiEstNote(gr)}${zeroed(gr) ? " LOOKS WRONG: every mark in this course is 0%, which usually means the marks weren't entered or came from the school site as 0; check them before treating it as failing." : ""}`)};
   /* For Siri (src/js/96-siri.js): each course's grade worked out here, where the maths is exact, so Ask Studyboard never has to
      do it: the lines() text, then what's needed on the rest of the course for each letter (or that it's locked in or out of reach) */
+  // The Grades page's own numbers, for the CSV export (01-data.js): each course's current grade and each task's share of the
+  // grade as counted there (a category's share, an even share of what's unlisted), so the files agree with the page
+  window.SBGRADES.exportView = () => { const cur = {}, raw = {}, w = {}; grades().forEach(gr => { if (gr.current != null) cur[gr.c.id] = Math.round(gr.current * 10) / 10; const rc = rawCurrentOf(gr); if (rc != null) raw[gr.c.id] = Math.round(rc * 10) / 10; }); EFFW.forEach((v, id) => { if (v && v.w > 0) w[id] = Math.round(v.w * 100) / 100; }); return {cur, raw, w}; };
+  // the current grade with no curve at all (not the course's, not any mark's)
+  const rawCurrentOf = gr => { if (gr.current == null) return null; if (!gr.curveAdd && !gr.marked.some(t => GCURVE.got(t.mark) != null)) return gr.current; const raw = {}; gr.marked.forEach(t => { const p = rawPct(t); if (p != null) raw[t.id] = p; }); const c = Object.assign({}, gr.c, {grading: Object.assign({}, gr.c.grading || {}, {curve: null})}); const g2 = courseGrade(c, null, raw); return g2.current; };
   window.SBGRADES.siri = () => grades().filter(gr => gr.ts.length).map(gr => {
     let need = [];
     try {
@@ -53498,9 +53777,10 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     // Projected Final is shown only when it says something the current grade doesn't (they're usually the same)
     const projSame = gr.projected == null || gr.current == null || fmtP(gr.projected) === fmtP(gr.current);
     if (sw) need.push(`<b>Biggest Swing:</b> ${esc(sw.t.title)} is worth ${fmtW(sw.share)} of the course. Every 10 points on it moves your final grade by ${r1(sw.per10)}.`);
+    if (gr.curve) need.push(curveLine(gr));
     if (gr.R.drops.length || gr.R.bonus.pts > 0) need.push(`<b>Grading rules:</b> ${esc(rulesText(gr.R))}. ${gr.ruled ? "These numbers already count them." : "They start counting once there are more items than the rule drops."} <button type="button" class="link-btn" data-act="g-course-set" data-id="${esc(c.id)}">Change</button>`);
     return `<section class="gr-card${gr.risk ? " gr-" + gr.risk : ""}" aria-label="Grades">
-      <div class="gr-headrow"><h3>Where You Stand</h3>${riskPill(gr.risk)}<span class="spacer"></span>${settingsBtn}</div>
+      <div class="gr-headrow"><h3>Where You Stand</h3>${riskPill(gr.risk)}${gr.curve ? ` <span class="pill gr-curve-pill" title="${esc(gr.curve.k === "mean" ? "Curved to a class average: an estimate, not counted yet" : "This course is curved, and the numbers here count it")}">${gr.curve.k === "mean" ? "Curve Expected" : "Curved"}</span>` : ""}<span class="spacer"></span>${settingsBtn}</div>
       <div class="gr-top">
         <div class="gr-stat"><span class="gr-k">Current Grade</span>${gr.current != null ? `<span class="gr-v">${fmtP(gr.current)}${L(gr.current) ? ` <span class="gr-l">${esc(L(gr.current))}</span>` : ""}</span><span class="mini">on ${fmtW(gr.wMarked)} of the course marked so far${gr.ruled && gr.R.bonus.got > 0 && gr.base != null ? `, with your ${fmtW(gr.R.bonus.got)} bonus (${fmtP(gr.base)} + ${fmtW(gr.R.bonus.got)})` : ""}${projSame && !gr.done && gr.current != null ? `. You could finish between ${fmtP(gr.minFinal)} and ${fmtP(gr.maxFinal)}` : ""}</span>${zeroNote(gr) ? `<span class="mini gr-zero-note">${esc(zeroNote(gr))}</span>` : ""}` : `<span class="gr-v gr-none">No Marks Yet</span><span class="mini">Add a mark below</span>`}</div>
         ${projSame ? "" : `<div class="gr-stat"><span class="gr-k">Projected Final</span>${gr.projected != null ? `<span class="gr-v">${fmtP(gr.projected)}${L(gr.projected) ? ` <span class="gr-l">${esc(L(gr.projected))}</span>` : ""}</span><span class="mini">${gr.done ? "all work marked" : `if you keep this up. Possible range ${fmtP(gr.minFinal)} to ${fmtP(gr.maxFinal)}`}</span>` : `<span class="gr-v gr-none">Not Yet</span><span class="mini">Needs a first mark</span>`}</div>`}
@@ -53951,7 +54231,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       // dropdown, so each row on the list stays to its name, the share marked and one plain sentence
       const gg = goalGap(gr);
       const stand = `<div class="gp-stand"${gg ? "" : " hidden"}><h4 class="gp-d-h">Where You Stand</h4><div class="gp-stand-chips">${gg ? `<span class="gp-sc ${gg.gap >= 0 ? "gp-sc-ok" : "gp-sc-to"}">${esc(gg.text)}</span>` : ""}</div></div>`;
-      return `<div class="gp-drop" id="gpd-${esc(c.id)}"${ui.gpOpen && ui.gpOpen[c.id] ? "" : " hidden"}>${stand}${marks}${calc}</div>`;
+      const cvl = gr.curve ? `<p class="mini gr-curve-est">${curveLine(gr)}</p>` : "";
+      return `<div class="gp-drop" id="gpd-${esc(c.id)}"${ui.gpOpen && ui.gpOpen[c.id] ? "" : " hidden"}>${stand}${marks}${calc}${cvl}</div>`;
     };
     const low = tn ? `<button type="button" class="gp-need" data-act="gp-toggle" data-id="${esc(tn.gr.c.id)}"><span class="gr-k">What Do I Need?</span><span class="gp-need-t">${tn.msg}</span></button>` : "";
     const rows = all.map(gr => {
@@ -53962,7 +54243,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
           <span class="gp-who"><b class="gp-name">${esc(typeof cardName === "function" ? cardName(c.name) : c.name)}</b><span class="mini">${esc(courseLabel(c))} · ${gr.unw ? `unweighted average of ${gr.unw} ${gr.unw === 1 ? "mark" : "marks"}` : gr.ts.length ? `${fmtW(gr.wMarked)} marked` : "no graded work yet"}</span></span>
           <span class="gp-bar" role="img" aria-label="${cur != null ? `Current grade ${fmtP(gr.current)}` : "No marks yet"}. Pass mark ${fmtP(g.pass)}${g.goal != null ? `, goal ${fmtP(g.goal)}` : ""}."><i class="gp-fill" style="width:${cur != null ? cur : 0}%"></i><i class="gp-pass" style="left:${clampP(g.pass)}%"></i>${g.goal != null ? `<i class="gp-goal" style="left:${clampP(g.goal)}%"></i>` : ""}</span>
           <span class="gp-grade">${gr.current != null ? `<b>${fmtP(gr.current)}</b>${L(gr.current) ? `<span class="c2-letter">${esc(L(gr.current))}</span>` : ""}` : `<span class="mini">Pass ${fmtP(g.pass)}</span>`}</span>
-          <span class="gp-line mini">${esc(gradeLine(gr))}</span>${zeroed(gr) ? `<span class="gp-zero mini" role="note">${esc(ZERO_TXT)}</span>` : gr.risk ? riskPill(gr.risk) : ""}
+          <span class="gp-line mini">${esc(gradeLine(gr))}${gr.curve ? ` <span class="gr-curve-pill">${gr.curve.k === "mean" ? "Curve expected." : "Curved."}</span>` : ""}</span>${zeroed(gr) ? `<span class="gp-zero mini" role="note">${esc(ZERO_TXT)}</span>` : gr.risk ? riskPill(gr.risk) : ""}
         </button>
         <button class="icon-btn gp-tog" data-act="gp-toggle" data-id="${esc(c.id)}" aria-expanded="${!!(ui.gpOpen && ui.gpOpen[c.id])}" aria-controls="gpd-${esc(c.id)}" aria-label="Marks and What Do I Need for ${esc(c.name)}" title="Marks and What Do I Need?"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <button class="icon-btn" data-act="g-course-set" data-id="${esc(c.id)}" aria-label="Grade settings for ${esc(c.name)}" title="Grade Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>${detailOf(gr)}</li>`;
@@ -54373,6 +54654,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
         <label class="f"><span class="lh">Credits <span class="hint">optional, for your GPA and a weighted average. 0 leaves this course out</span></span><input type="number" name="credits" min="0" max="30" step="0.25" inputmode="decimal" value="${isNum(c.credits) ? esc(c.credits) : ""}" placeholder="e.g. 3"></label>
         ${catsFields(c)}
         ${rulesFields(c)}
+        ${curveFields(c)}
         <div class="gr-scale">
           <span class="lh">${esc(tr("gr.sc.title", "Letter Scale"))} <span class="hint">${esc(tr("gr.sc.hint", "each letter and the lowest percent that earns it"))}</span></span>
           <p class="mini gr-scale-look" style="margin:0">${esc(tr("gr.sc.lookOpt", "To look up your school's or your program's scale, use Grade Options at the top of the Grades page."))} <button type="button" class="link-btn" data-act="gp-opts">${esc(tr("gr.sc.lookBtn", "Open Grade Options"))}</button></p>
@@ -54397,8 +54679,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       if (crS && (!isNum(crS) || Number(crS) < 0 || Number(crS) > 30)) { toast("Enter credits between 0 and 30, or leave it blank"); return false; }
       const rules = readRules(fd, c); if (rules === false) return false;
       const cats = readCats(fd); if (cats === false) return false;
+      const curve = readCurve(fd, c); if (curve === false) return false;
       // what this form doesn't show (the syllabus's categories) stays; what it does show is replaced
-      const keep = {pf: !!fd.get("pf"), cats: cats.length ? cats : null, sylCats: (state.courses[id].grading || {}).sylCats || null};
+      const keep = {pf: !!fd.get("pf"), cats: cats.length ? cats : null, sylCats: (state.courses[id].grading || {}).sylCats || null, curve, curveHint: (state.courses[id].grading || {}).curveHint || null};
       const ls = fd.getAll("sl").map(x => String(x).trim().toUpperCase().replace(/\s+/g, "")), ps = fd.getAll("sp").map(x => String(x).trim());
       const scale = [], seenL = new Set();
       for (let i = 0; i < ls.length; i++) {
@@ -54430,7 +54713,52 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     });
     wireScale();
     wireRules();
+    wireCurve();
     wireCats(c);
+  }
+  /* The course's curve in Grade Settings */
+  const CURVE_OPT = {"": "Not curved", add: "Points added to the final grade", cut: "Letter cutoffs lowered", mean: "Curved to a class average"};
+  const CV_N_LBL = {cut: `Points Lower <span class="hint">every letter cutoff and the pass mark move down this much</span>`, add: `Points Added <span class="hint">to your final grade, in percent</span>`};
+  function curveFields(c){
+    const cv = GCURVE.norm((c.grading || {}).curve), hint = (c.grading || {}).curveHint, k = cv ? cv.k : "";
+    const est = k === "mean" ? (() => { try { return courseGrade(c).curveEst; } catch (e) { return null; } })() : null;
+    return `<fieldset class="gr-rules gr-curve"><legend>Curve <span class="hint">optional, if your instructor curves this course</span></legend>
+      ${hint ? `<p class="mini gr-curve-hint" style="margin:0">Your syllabus mentions a curve: “${esc(hint)}”. Set it here once you know how it works.</p>` : `<p class="mini" style="margin:0">Your marks stay as they are. The curve is added on top, and the Grades page says where it's counted. A curve on one exam goes on that exam's mark instead.</p>`}
+      <label class="f"><span class="lh">How It's Curved</span><select name="cvk" id="gsCvK">${Object.entries(CURVE_OPT).map(([v, l]) => `<option value="${v}"${v === k ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+      <div class="gr-cv-f" data-cv="add cut"${k === "add" || k === "cut" ? "" : " hidden"}><label class="f"><span class="lh" id="gsCvNL">${CV_N_LBL[k === "cut" ? "cut" : "add"]}</span><input type="number" name="cvn" min="0" max="50" step="0.5" inputmode="decimal" value="${cv && cv.n ? esc(r1(cv.n)) : ""}" placeholder="e.g. 4"></label></div>
+      <div class="gr-cv-f gr-bonus" data-cv="mean"${k === "mean" ? "" : " hidden"}><label class="f"><span class="lh">Class Average Becomes <span class="hint">the percent the class average is curved to</span></span><input type="number" name="cvto" min="1" max="100" step="0.5" inputmode="decimal" value="${cv && cv.to ? esc(r1(cv.to)) : ""}" placeholder="e.g. 80"></label>
+        <label class="f"><span class="lh">Class Average So Far <span class="hint">${est && est.from === "school" ? `from your school site: ${esc(fmtP(est.avg))}` : "optional, if your school site doesn't show it"}</span></span><input type="number" name="cvavg" min="1" max="100" step="0.5" inputmode="decimal" value="${cv && cv.avg != null ? esc(r1(cv.avg)) : ""}" placeholder="e.g. 71"></label>
+        <p class="mini" style="margin:0;grid-column:1/-1">This one's an estimate, so it's shown with your projected grade but not counted in your grade until you choose Count It.</p></div></fieldset>`;
+  }
+  function wireCurve(){
+    const k = $("#gsCvK"); if (!k) return;
+    k.addEventListener("change", () => { $$(".gr-cv-f", dlg).forEach(el => { el.hidden = !el.dataset.cv.split(" ").includes(k.value); }); const l = $("#gsCvNL"); if (l) l.innerHTML = CV_N_LBL[k.value === "cut" ? "cut" : "add"]; });
+  }
+  // the curve from the Grade Settings form: null for none, false after saying what's wrong
+  function readCurve(fd, c){
+    const k = String(fd.get("cvk") || ""), old = GCURVE.norm((c.grading || {}).curve); if (!k) return null;
+    const src = old && old.k === k && old.src === "syllabus" ? "syllabus" : "user";
+    if (k === "add" || k === "cut") {
+      const n = Number(fd.get("cvn"));
+      if (!isNum(fd.get("cvn")) || n <= 0 || n > 50) { toast(k === "cut" ? "Enter how many points lower the cutoffs are, from 0.5 to 50" : "Enter the points the curve adds, from 0.5 to 50"); return false; }
+      return {k, n: r2(n), src};
+    }
+    const to = Number(fd.get("cvto")), avS = String(fd.get("cvavg") || "").trim(), av = Number(avS);
+    if (!isNum(fd.get("cvto")) || to <= 0 || to > 100) { toast("Enter the class average the course is curved to, as a percent"); return false; }
+    if (avS && (!isNum(avS) || av <= 0 || av > 100)) { toast("Enter the class average so far as a percent, or leave it blank"); return false; }
+    return {k: "mean", to: r2(to), avg: avS ? r2(av) : null, src};
+  }
+  // What the course's curve does, said on the Grades page
+  function curveLine(gr){
+    const cv = gr.curve; if (!cv) return "";
+    const cid = esc(gr.c.id), ch = `<button type="button" class="link-btn" data-act="g-course-set" data-id="${cid}">Change</button>`;
+    if (cv.k === "add") return `<b>Curve:</b> ${fmtW(cv.n)} added to your final grade. Every number here counts it${gr.rawCurrent != null ? `; without it you're at ${fmtP(gr.rawCurrent)}` : ""}. ${ch}`;
+    if (cv.k === "cut") return `<b>Curve:</b> every letter cutoff and the pass mark are ${fmtW(cv.n)} lower, so the letters here are the curved ones. ${ch}`;
+    const e = gr.curveEst, base = finalOf(gr);
+    if (!e) return `<b>Curve:</b> curved so the class average becomes ${fmtP(cv.to)}. Add the class average so far in Grade Settings to see what it's worth. ${ch}`;
+    if (e.pts <= 0.05) return `<b>Curve:</b> the class average so far (${fmtP(e.avg)}${e.from === "school" ? ", from your school site" : ""}) is already at the ${fmtP(cv.to)} it's curved to, so the curve may not add anything. ${ch}`;
+    const L = base != null ? letterOf(base + e.pts, gr.g.scale) : "";
+    return `<b>Expected curve:</b> about +${r1(e.pts)} points, from a class average of ${fmtP(e.avg)}${e.from === "school" ? " (from your school site)" : ""} curved to ${fmtP(cv.to)}.${base != null ? ` With it, you'd finish around ${fmtP(base + e.pts)}${L ? " " + esc(L) : ""}.` : ""} It's an estimate, so it isn't in your grade yet. <button type="button" class="link-btn" data-act="g-curve-count" data-id="${cid}" data-n="${esc(r1(e.pts))}">Count It</button> ${ch}`;
   }
   /* Grading rules in Grade Settings */
   const CAT_OPT = {Quiz: "Quizzes", Assignment: "Assignments", Exam: "Midterms or Tests (Never the Final)", Lab: "Labs", Project: "Projects", Reading: "Readings", Other: "Other Items"};
@@ -54862,6 +55190,9 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
     switch (act) {
       case "g-mark": { const back = el.dataset.back === "grades" ? gradesSheet : null; markSheet(id, back); return true; }
       case "g-course-set": courseGradeSheet(id); return true;
+      case "g-curve-count": { const c = courseOf(id), n = Number(el.dataset.n); if (!c || !(n > 0)) return true;
+        const o = clone(c); o.grading = Object.assign({}, o.grading || {}, {curve: {k: "add", n: r2(n), src: "user"}});
+        applyChanges([{kind: "course", id, after: o}], `Curve counted: ${fmtW(n)} added to your ${courseLabel(c)} grade`); return true; }
       case "g-xc": xcSheet(id, false); return true;
       case "g-xc-fix": xcSheet(id, true); return true;
       case "g-paste": pasteGradesSheet(id); return true;
@@ -55641,7 +55972,7 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
     opts = opts || {};
     if (!opts.fix && FC.st === state && FC.at === state.updated && FC.by.has(gr.c.id)) return FC.by.get(gr.c.id);
     if (FC.st !== state || FC.at !== state.updated) FC = {st: state, at: state.updated, by: new Map()};
-    const f = G().forecast(m.GRULES, gr.items, gr.R, gr.D, {seed: G().seedOf(gr.c.id), runs: opts.runs || 2000, scale: gr.g.scale, add: gr.xcGot || 0, fix: opts.fix});
+    const f = G().forecast(m.GRULES, gr.items, gr.R, gr.D, {seed: G().seedOf(gr.c.id), runs: opts.runs || 2000, scale: gr.g.scale, add: (gr.xcGot || 0) + (gr.curveAdd || 0), fix: opts.fix});
     if (!opts.fix) FC.by.set(gr.c.id, f);
     return f;
   }
@@ -68512,7 +68843,7 @@ var TP_DATA = [];
       lead: "Your theme, your companion and how Studyboard moves.",
       sum: () => safe(() => { const s = SKINS.find(x => x.id === styleCfg().skin) || SKINS[0], p = themePref(); return `${s.name}, ${p === "system" ? "matches your device" : p === "dark" ? "dark" : "light"}`; }, "Theme, dark mode and animations")},
     {k: "access", t: "Accessibility",
-      lead: "Text size, contrast, language and spelling.",
+      lead: "Text size, a readable font, contrast, motion, language and spelling.",
       sum: () => "Text size, contrast and language"},
     {k: "study", t: "Study Plan",
       lead: "How Today's Plan fits your work into your week.",
@@ -68543,7 +68874,7 @@ var TP_DATA = [];
   const SUBS = {
     account: [["Your Account", ["sb-signin", "sb-connect", "sb-signout", "un-edit", "acct-email", "acct-pass", "pk-manage", "sb-issues"]], ["Plan and Purchases", ["plan-open", "sbc-packs", "plan-restore"]], ["Delete Account", ["acct-delete"]]],
     appearance: [["Style Shop", ["shop"]], ["What You See", ["ess-toggle"]], ["Theme", ["theme-set", "scene-moment"]], ["Companion", ["comp-open", "comp-set"]], ["Motion and Extras", ["anim-toggle", "anim-mode", "haptics", "haptic-try", "sfx", "sfxVol", "alarmVol", "fx-sounds", "daily-quote"]]],
-    access: [["Reading", ["text-size", "a11y-contrast"]], ["Language", ["lang-set", "spell-set"]]],
+    access: [["Reading", ["text-size", "a11y-font", "a11y-contrast"]], ["Motion", ["a11y-motion"]], ["Language", ["lang-set", "spell-set"]]],
     study: [["Your Time", ["area-open", "dailyIn", "capIn", "avail-open"]], ["Smart Planning", ["acc-toggle", "exm-toggle", "wrap-toggle"]], ["Flashcards", ["fc-timing"]], ["Progress", ["g-grades", "wkr-open", "fgs-open", "sbk-open", "snd-settings"]]],
     autopilot: [["Autopilot", ["ap-move", "ap-tight", "ap-cal"]]],
     ai: [["AI", ["ai-setup", "aivault-open"]], ["Tools", ["sx-settings", "bd-new-course", "calc-open"]]],
@@ -92177,7 +92508,10 @@ const IA = (() => {
     const tex = []; s = mathOut(s, tex);
     s = s.replace(/<img\b[^>]*>/gi, () => { if (count) count.pics++; return ""; }).replace(/\[sound:[^\]]*\]/gi, () => { if (count) count.sounds++; return ""; });
     s = s.replace(/<br\s*\/?>/gi, "\n").replace(/<li\b[^>]*>/gi, "\u0001• ").replace(/<\/?(div|p|li|ul|ol|h[1-6]|tr|table|blockquote|pre|section)\b[^>]*>/gi, "\u0001");
+    // furigana: <ruby>漢字<rt>かんじ</rt></ruby> and Anki's " 漢字[かんじ]" both read as 漢字(かんじ)
+    s = s.replace(/<rp\b[^>]*>[\s\S]*?<\/rp\s*>/gi, "").replace(/<rt\b[^>]*>([\s\S]*?)<\/rt\s*>/gi, (m, r) => "(" + r.replace(/<[^>]*>/g, "").trim() + ")");
     s = s.replace(/<[^>]*>/g, "");
+    s = s.replace(/ ?([\u3005\u3006\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u30f5\u30f6]+)\[([\u3040-\u30ff]+)\]/g, "$1($2)");
     s = decodeEnt(s).replace(/ /g, " ").replace(/\n?\u0001+\n?/g, "\n").replace(/\r\n?/g, "\n");
     s = s.split("\n").map(l => l.replace(/[ \t]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
     return tex.length ? s.replace(/\u0002(\d+)\u0003/g, (m, i) => tex[+i] || "") : s;
@@ -92353,7 +92687,7 @@ const IA = (() => {
     db.each("cards", r => raw.push(r), ["id", "nid", "did", "ord", "type", "queue", "due", "ivl", "factor", "reps", "lapses", "odue", "odid", "data"]);
     const dayDate = due => isoLocal((crt + due * 86400) * 1000);
     const count = {pics: 0, sounds: 0}, groups = new Map();
-    let skipped = 0;
+    let skipped = 0, suspended = 0;
     // the schedule Anki kept for a card
     const sched = (c, card, dueRaw) => {
       const reps = Math.max(0, c.reps | 0), lapses = Math.max(0, c.lapses | 0);
@@ -92377,6 +92711,8 @@ const IA = (() => {
     raw.sort((a, b) => a.nid - b.nid || a.ord - b.ord);
     for (const c of raw) {
       const n = notes.get(c.nid); if (!n) { skipped++; continue; }
+      // a card suspended in Anki (usually a leech) comes in suspended: kept, with its history, but out of reviews until unsuspended
+      const sus = Number(c.queue) === -1;
       const did = c.odid ? c.odid : c.did, dueRaw = c.odid && c.odue ? c.odue : c.due;
       const io = ioKind(n);
       if (io) {
@@ -92398,7 +92734,7 @@ const IA = (() => {
         if (!pic || !pic.media) { skipped++; continue; }
         pic.x = clip(pic.x.filter(Boolean).join("\n\n"), 2000);
         const card = {front: clip(front || "Name the hidden label", TEXT_CAP), back: "", box: 0, due: "", seen: 0, right: 0, wrong: 0, pic};
-        sched(c, card, dueRaw); put(did, card); pictures++;
+        sched(c, card, dueRaw); if (sus) { card.suspended = true; suspended++; } put(did, card); pictures++;
         continue;
       }
       const pc = {pics: 0, sounds: 0}, f = n.flds.map(x => htmlText(x, pc));
@@ -92408,11 +92744,12 @@ const IA = (() => {
         const z = zi >= 0 ? zi : 0, card = clozeCard(f[z], (c.ord | 0) + 1);
         if (card) { const extra = f.filter((x, i) => i !== z && x).join("\n"); fb = {front: card.front, back: card.back + (extra ? "\n\n" + extra : "")}; }
       } else if ((c.ord | 0) >= 1 && f.length >= 2) fb = {front: f[Math.min(c.ord | 0, f.length - 1)], back: f[0]};
-      else fb = {front: f[0] || "", back: f[1] || f.slice(2).find(Boolean) || ""};
+      // every field after the front goes on the back, one per line (a Kanji note's readings and its meaning; a vocab note's meaning and reading)
+      else fb = {front: f[0] || "", back: f.slice(1).filter(x => x && x.trim()).join("\n")};
       if (!fb || !fb.front.trim() || !fb.back.trim()) { skipped++; if (!n.used) { count.pics += pc.pics; count.sounds += pc.sounds; n.used = true; } continue; }
       if (!n.used) { count.pics += pc.pics; count.sounds += pc.sounds; n.used = true; }
       const card = {front: clip(fb.front, TEXT_CAP), back: clip(fb.back, TEXT_CAP), box: 0, due: "", seen: 0, right: 0, wrong: 0};
-      sched(c, card, dueRaw); put(did, card);
+      sched(c, card, dueRaw); if (sus) { card.suspended = true; suspended++; } put(did, card);
     }
     const paths = [...groups.keys()].map(did => ({did, path: deckName[did] || "Anki Deck"})).sort((a, b) => a.path.localeCompare(b.path));
     const short = p => p.split("::").pop().trim() || p;
@@ -92427,7 +92764,7 @@ const IA = (() => {
       decks.push({name: clip(name, 120), path: x.path, cards, learned: cards.filter(c => c.seen > 0).length});
     }
     const total = decks.reduce((a, d) => a + d.cards.length, 0);
-    return {decks, total, found, capped: found > total, learned: decks.reduce((a, d) => a + d.learned, 0), pics: count.pics, sounds: count.sounds, skipped, pictures: decks.reduce((a, d) => a + d.cards.filter(c => c.pic).length, 0)};
+    return {decks, total, found, capped: found > total, learned: decks.reduce((a, d) => a + d.learned, 0), pics: count.pics, sounds: count.sounds, skipped, suspended, pictures: decks.reduce((a, d) => a + d.cards.filter(c => c.pic).length, 0)};
   }
   // A picture card read from Anki, once its files are at hand: media maps a file name to {w, h} for a picture or the text of an SVG mask
   function picCard(pic, media){
@@ -92508,13 +92845,18 @@ const IA = (() => {
       if (type === "note") { if (last && content) last.notes = (last.notes ? last.notes + "\n\n" : "") + content; continue; }
       if (type !== "task") continue;
       const indent = Math.max(1, Number(get(r, "INDENT")) || 1);
-      if (indent > 1 && parent) { parent.checklist.push(clip(content, 400)); steps++; last = parent; continue; }
-      const date = looseDate(get(r, "DATE"), today), dl = looseDate(get(r, "DEADLINE"), today);
-      const t = {title: clip(content, 200), notes: [get(r, "DESCRIPTION"), section ? "Section: " + section : ""].filter(Boolean).join("\n\n"),
-        priority: TD_PRIO[Number(get(r, "PRIORITY"))] || "med", due: "", start: "", time: "", checklist: []};
+      // @labels: kept out of the title, and used to find the course ("Problem Set @macro")
+      const labels = [], text = content.replace(/(^|\s)@([\p{L}\p{N}_-]+)/gu, (m, sp, l) => { labels.push(l); return sp; }).replace(/\s+/g, " ").trim() || content;
+      const rawDate = get(r, "DATE"), date = looseDate(rawDate, today), dl = looseDate(get(r, "DEADLINE"), today);
+      // a sub-task with a date of its own is its own task (an outline's due dates matter); without one it's a step
+      if (indent > 1 && parent && !date && !dl) { parent.checklist.push(clip(text, 400)); steps++; last = parent; continue; }
+      const t = {title: clip(text, 200), notes: [get(r, "DESCRIPTION"), section ? "Section: " + section : "", indent > 1 && parent ? `Part of “${parent.title}”` : ""].filter(Boolean).join("\n\n"),
+        priority: TD_PRIO[Number(get(r, "PRIORITY"))] || "med", due: "", start: "", time: "", checklist: [], labels};
+      // "every friday at 11:59pm": a repeating task (made into a series on import)
+      if (!dl && /^\s*(every|each)\b/i.test(rawDate)) t.repeat = rawDate.trim().slice(0, 80);
       if (dl) { t.due = dl.date; if (date && date.date <= dl.date) t.start = date.date; t.time = dl.time || ""; }
       else if (date) { t.due = date.date; t.time = date.time; }
-      tasks.push(t); parent = t; last = t;
+      tasks.push(t); if (indent <= 1 || !parent) parent = t; last = t;
     }
     return {name: tdName(fileName), tasks, steps};
   }
@@ -92534,6 +92876,8 @@ const IA = (() => {
       if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l)) { out.push(""); continue; }
       l = l.replace(/!\[[^\]]*\]\([^)]*\)/g, () => { if (count) count.pics++; return ""; }).replace(/<img\b[^>]*>/gi, () => { if (count) count.pics++; return ""; });
       l = l.replace(/<\/?(aside|details|summary|div|span|u|mark)\b[^>]*>/gi, "").replace(/<br\s*\/?>/gi, " ");
+      // a link to another page of the export becomes a [[link]] to that note
+      l = l.replace(/\[([^\]\n]+)\]\((?!https?:|mailto:)[^)\n]*?\.md\)/gi, (m, t) => "[[" + t.replace(/\s+[0-9a-f]{32}$/i, "").replace(/[[\]]/g, "").trim() + "]]");
       let m;
       if ((m = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(l))) { if (out.length && out[out.length - 1] !== "") out.push(""); out.push(mdInline(m[1])); continue; }
       l = l.replace(/^(\s*)[-*+]\s+\[[xX]\]\s+/, "$1☑ ").replace(/^(\s*)[-*+]\s+\[ \]\s+/, "$1☐ ").replace(/^(\s*)[-*+]\s+/, "$1• ").replace(/^\s*>\s?/, "");
@@ -92559,6 +92903,8 @@ const IA = (() => {
     if (dateCol >= 0 && nameCol >= 0) {
       const st = H.findIndex(h => /^(status|done|complete|completed|checkbox|finished)$/.test(h)), pr = H.indexOf("priority");
       const notesCol = H.findIndex(h => /^(notes|description|details)$/.test(h));
+      const courseCol = H.findIndex(h => /^(course|class|subject|module|courses|classes)$/.test(h)), typeCol = H.findIndex(h => /^(type|kind|category|assignment type)$/.test(h));
+      const weightCol = H.findIndex(h => /^(weight|worth|grade weight|% of grade|percent|points)$/.test(h));
       let done = 0; const tasks = [];
       body.forEach(r => {
         const title = String(r[nameCol] || "").trim(); if (!title) return;
@@ -92566,7 +92912,10 @@ const IA = (() => {
         const parts = String(r[dateCol] || "").split("→").map(x => looseDate(x, today)).filter(Boolean), d = parts[parts.length - 1];
         const p = String(pr >= 0 ? r[pr] || "" : "").toLowerCase();
         tasks.push({title: clip(title, 200), notes: notesCol >= 0 ? String(r[notesCol] || "").trim() : "", priority: /urgent|highest|p1/.test(p) ? "urgent" : /high|p2/.test(p) ? "high" : /low|p4/.test(p) ? "low" : "med",
-          due: d ? d.date : "", start: parts.length > 1 && parts[0].date <= d.date ? parts[0].date : "", time: d ? d.time : "", checklist: []});
+          due: d ? d.date : "", start: parts.length > 1 && parts[0].date <= d.date ? parts[0].date : "", time: d ? d.time : "", checklist: [],
+          course: courseCol >= 0 ? String(r[courseCol] || "").replace(/\s*\((?:https?:[^)]*|[^)]*\.md)\)/gi, "").trim().slice(0, 120) : "",
+          kind: typeCol >= 0 ? String(r[typeCol] || "").trim().slice(0, 40) : "",
+          weight: weightCol >= 0 ? (w => w > 0 && w <= 100 ? w : null)(parseFloat(String(r[weightCol] || "").replace(",", "."))) : null});
       });
       return tasks.length ? {kind: "tasks", name, tasks, done} : null;
     }
@@ -92827,13 +93176,14 @@ const IA = (() => {
     let head1 = "", app = r.app;
     if (r.app === "anki") {
       const a = r.anki;
-      a.decks.forEach(d => groups.push({kind: "deck", name: d.name, items: d.cards, on: true, courseId: matchCourseFor(d.path, courses)}));
+      a.decks.forEach(d => groups.push({kind: "deck", name: d.name, items: d.cards, on: true, courseId: matchCourseFor(d.path, courses) || scriptCourse(d.cards, courses)}));
       head1 = a.total ? tr("ia.sum.anki", "Found {decks}, {cards}", {decks: decksW(a.decks.length), cards: cardsW(a.total)}) + (a.pictures ? tr("ia.sum.pics", ", including {pics}", {pics: picsW(a.pictures)}) : "") + (a.learned ? " " + tr("ia.sum.learned", "({n} already learned, history kept)", {n: n0(a.learned)}) : "") + "." : tr("ia.sum.none", "That file has no cards to bring in.");
       if (a.capped) warn.push(tr("ia.w.cap", "This file has {found} cards. Studyboard brings in the first {cap} at once.", {found: n0(a.found), cap: n0(a.total)}));
       if (a.pics) warn.push(trn("ia.w.pics", a.pics, "{n} picture wasn't brought in.|{n} pictures weren't brought in."));
       if (a.sounds) warn.push(trn("ia.w.sounds", a.sounds, "{n} sound wasn't brought in.|{n} sounds weren't brought in."));
       if (a.picsLost) warn.push(trn("ia.w.picLost", a.picsLost, "{n} image occlusion card's picture wasn't in the file, so it was left out.|{n} image occlusion cards' pictures weren't in the file, so they were left out."));
       if (a.pictures) warn.push(window.SBPRO && SBPRO.locked && SBPRO.locked() ? tr("ia.w.picsFree", "Image occlusion notes come in as Picture Cards, with their masks and history. You can study them and edit their boxes now; Diagram Practice is part of Studyboard Pro.") : tr("ia.w.picsIn", "Image occlusion notes come in as Picture Cards, with their masks and history."));
+      if (a.suspended) warn.push(trn("ia.w.susp", a.suspended, "{n} card you suspended in Anki comes in suspended: kept, but out of reviews until you unsuspend it.|{n} cards you suspended in Anki come in suspended: kept, but out of reviews until you unsuspend them."));
       if (a.skipped) warn.push(trn("ia.w.skip", a.skipped, "{n} card had nothing but pictures or sound on one side and was left out.|{n} cards had nothing but pictures or sound on one side and were left out."));
     } else {
       const p = r.plan;
@@ -92880,6 +93230,27 @@ const IA = (() => {
     dlg.querySelectorAll("[data-ia-course]").forEach(s => s.addEventListener("change", () => { PV.groups[+s.dataset.iaCourse].courseId = s.value; }));
   }
   const matchCourseFor = (name, courses) => IA.matchCourse(name, courses);
+  // An imported task's type: its Type column (Notion), else what its title says ("Midterm", "Problem Set", "Read ch. 4"), else Other.
+  // An exam then gets Exam Mode and Exam Prep, a reading its pace
+  const TYPE_SYN = [[/^(assignment|homework|hw|problem set|pset|worksheet|paper|essay|discussion|response|writing)s?$/i, "Assignment"], [/^(exam|test|midterm|final|final exam)s?$/i, "Exam"], [/^quiz(zes)?$/i, "Quiz"],
+    [/^(reading|readings|read)$/i, "Reading"], [/^(project|presentation|group project)s?$/i, "Project"], [/^(lab|lab report)s?$/i, "Lab"], [/^(study|review)$/i, "Study"]];
+  function typeFor(x){
+    const k = String(x.kind || "").trim(), hit = k && TYPE_SYN.find(([re]) => re.test(k));
+    if (hit) return hit[1];
+    const g = window.SBCAPTURE && SBCAPTURE.core.guessType ? SBCAPTURE.core.guessType((k ? k + " " : "") + String(x.title || "")) : "";
+    return g && g !== "Study" ? g : "Other";
+  }
+  // A language deck named after its textbook ("Genki II Vocab"): its cards' script points to the one language course that teaches it
+  const SCRIPTS = [[/[\u3040-\u30ff]/, /japan/i], [/[\uac00-\ud7af]/, /korea/i], [/[\u0400-\u04ff]/, /russia/i], [/[\u0600-\u06ff]/, /arabic/i], [/[\u0370-\u03ff]/, /greek/i], [/[\u0590-\u05ff]/, /hebrew/i], [/[\u4e00-\u9fff]/, /chinese|mandarin|cantonese/i]];
+  function scriptCourse(cards, courses){
+    const sample = (cards || []).slice(0, 40).map(c => (c.front || "") + " " + (c.back || "")).join(" ");
+    for (const [re, name] of SCRIPTS) {
+      if (!re.test(sample)) continue;
+      const hit = (courses || []).filter(c => name.test((c.name || "") + " " + (c.code || "")));
+      return hit.length === 1 ? hit[0].id : "";
+    }
+    return "";
+  }
 
   // Pictures of image occlusion cards go where picture cards keep theirs (your account's storage, or this device)
   async function storePictures(pv){
@@ -92901,7 +93272,9 @@ const IA = (() => {
       try { await storePictures(pv); } finally { pv.saving = false; if (go) go.disabled = false; }
       if (PV !== pv) return;
     }
-    const now = Date.now(), changes = [], made = {deck: 0, card: 0, task: 0, note: 0}, ids = new Set();
+    const now = Date.now(), changes = [], made = {deck: 0, card: 0, task: 0, note: 0, dup: 0}, ids = new Set();
+    const courses = coursesArr(), taskKey = (title, due) => String(title || "").toLowerCase().replace(/\s+/g, " ").trim() + "|" + (due || "");
+    const haveTask = new Set(tasksArr().map(t => taskKey(t.title, t.due)));
     const fresh = () => { let id; do id = uid(); while (ids.has(id)); ids.add(id); return id; };
     let firstDeck = "";
     PV.groups.filter(g => g.on).forEach((g, gi) => {
@@ -92913,17 +93286,26 @@ const IA = (() => {
         changes.push({kind: "deck", id: d.id, after: d}); made.deck++; made.card += d.cards.length; if (!firstDeck) firstDeck = d.id;
       } else if (g.kind === "tasks") {
         g.items.forEach((x, i) => {
-          const t = newTask({title: x.title, courseId: g.courseId || "", type: "Other", due: x.due || "", start: x.start || "", time: x.due ? x.time || "" : "", priority: x.priority || "med", notes: clipNotes(x.notes),
-            checklist: (x.checklist || []).map(s => ({id: fresh(), text: s, done: false}))});
+          // the same task (title and due date) already here, from an earlier import of a fresher backup: left as it is
+          if (haveTask.has(taskKey(x.title, x.due))) { made.dup++; return; }
+          haveTask.add(taskKey(x.title, x.due));
+          const courseId = (x.course && matchCourseFor(x.course, courses)) || (x.labels && x.labels.length && matchCourseFor(x.labels.join(" "), courses)) || g.courseId || "";
+          const t = newTask({title: x.title, courseId, type: typeFor(x), due: x.due || "", start: x.start || "", time: x.due ? x.time || "" : "", priority: x.priority || "med", notes: clipNotes(x.notes),
+            checklist: (x.checklist || []).map(s => ({id: fresh(), text: s, done: false})), weight: x.weight || null});
           t.order += i; t.id = fresh();
           changes.push({kind: "task", id: t.id, after: t}); made.task++;
+          // a repeating Todoist task comes in as a series, the way "every friday" typed in quick add does
+          const rule = x.repeat && t.due && window.SBCAPTURE ? (SBCAPTURE.core.readRepeat(x.repeat, todayISO()) || {}).rule : null;
+          if (rule && typeof ruleCopies === "function") { t.seriesId = uid(); const r = ruleCopies(t, rule); r.copies.forEach(c => { changes.push(c); made.task++; }); }
         });
       } else if (g.kind === "notes") {
         const live = notesArr().filter(n => !n.archived && !noteBoardOf(n));
         const top = live.reduce((m, n) => Math.max(m, (n.y || 0) + 280), 40);
         let z = notesArr().reduce((m, n) => Math.max(m, n.z || 0), 0);
         g.items.forEach((p, i) => {
-          const n = normNote({id: fresh(), text: p.text, color: "yellow", x: 40 + (i % 4) * (NOTE_W() + 24), y: top + Math.floor(i / 4) * 300, z: ++z, rot: 0, courseId: g.courseId || "", board: "", created: now + i});
+          // a page nested under a course's page ("PSYC 301 Research Methods/Lecture 2") belongs to that course
+          const courseId = g.courseId || (p.dir && matchCourseFor(p.dir, courses)) || "";
+          const n = normNote({id: fresh(), text: p.text, color: "yellow", x: 40 + (i % 4) * (NOTE_W() + 24), y: top + Math.floor(i / 4) * 300, z: ++z, rot: 0, courseId, board: "", created: now + i});
           changes.push({kind: "note", id: n.id, after: n}); made.note++;
         });
       }
@@ -92933,7 +93315,8 @@ const IA = (() => {
       const have = (localStorage.getItem(LS2) || "").length, adding = JSON.stringify(changes.map(c => c.after)).length;
       if (!spillOk() && have + adding > 4.6e6) { const m = $("#iaMsg"); if (m) m.textContent = tr("ia.err.space", "That's more than Studyboard can keep on this device at once. Untick a few decks and import the rest afterwards."); return; }
     } catch (e) { }
-    const what = [made.deck ? decksW(made.deck) + " (" + cardsW(made.card) + ")" : "", made.task ? tasksW(made.task) : "", made.note ? notesW(made.note) : ""].filter(Boolean).join(", ");
+    const what = [made.deck ? decksW(made.deck) + " (" + cardsW(made.card) + ")" : "", made.task ? tasksW(made.task) : "", made.note ? notesW(made.note) : ""].filter(Boolean).join(", ")
+      + (made.dup ? trn("ia.dupTasks", made.dup, " ({n} task was already here and was left as it is)| ({n} tasks were already here and were left as they are)") : "");
     dlg.close();
     const tab = made.deck ? "flashcards" : made.task ? "board" : "notes";
     ui.tab = tab; if (tab === "flashcards") { ui.fc = null; ui.deckId = made.deck === 1 ? firstDeck : null; }
@@ -93031,6 +93414,8 @@ const CRUNCH = (() => {
     return "other";
   }
   const isMajor = c => (PROF[c] || PROF.other).major;
+  // A big deadline: an exam, paper or project, or anything worth 15% or more of its course
+  const isBig = (t, c) => (PROF[c] || PROF.other).major >= 1 || (num(t.weight) && Number(t.weight) >= 15);
   const plural = (c, n) => `${n} ${n === 1 ? (PROF[c] || PROF.other).one : (PROF[c] || PROF.other).many}`;
   const ORDER = ["exam", "quiz", "paper", "project", "lab", "assignment", "reading", "other", "study"];
   // "3 exams + 1 paper"
@@ -93091,13 +93476,17 @@ const CRUNCH = (() => {
   function build(input){
     const today = input.today, maxWeeks = input.maxWeeks || 20, minWeeks = input.minWeeks || 6;
     const dh = num(input.dailyHours) ? Math.max(0.5, Number(input.dailyHours)) : 3, busy = input.busy || {};
-    const cs = num(input.capScale) ? Math.max(0.75, Math.min(1.25, Number(input.capScale))) : 1;
+    // learned: the hours a day you've actually been studying (after two weeks of finished work). It's blended half and half with the
+    // hours you said, within 75% to 150% of them, and then it replaces the smaller capScale nudge, which comes from the same data
+    const learned = num(input.learned) && Number(input.learned) > 0 ? Number(input.learned) : null;
+    const dhEff = learned ? Math.max(dh * 0.75, Math.min(dh * 1.5, 0.5 * dh + 0.5 * learned)) : dh;
+    const cs = learned ? 1 : num(input.capScale) ? Math.max(0.75, Math.min(1.25, Number(input.capScale))) : 1;
     const wks = Array.isArray(input.wkScale) && input.wkScale.length === 7 ? input.wkScale.map(v => num(v) ? Math.max(0.8, Math.min(1.2, Number(v))) : 1) : null;
     const open = (input.tasks || []).filter(t => t && t.status !== "done" && isDay(t.due) && !t.dead);
     const g0 = monday(today), limit = add(g0, maxWeeks * 7 - 1);
     const counted = open.filter(t => diff(limit, t.due) <= 14);
     let lastDue = today; counted.forEach(t => { if (t.due > lastDue) lastDue = t.due; });
-    const res = {today, start: g0, end: g0, days: [], weeks: [], empty: !open.length, tasks: open.length, noEstimate: 0, dailyHours: dh, capScale: cs, levels: LEVELS};
+    const res = {today, start: g0, end: g0, days: [], weeks: [], empty: !open.length, tasks: open.length, noEstimate: 0, dailyHours: dh, dailyEff: r2(dhEff), learned: learned ? r2(learned) : null, capScale: cs, levels: LEVELS, overload: null};
     open.forEach(t => { if (t.est === false && !(classOf(t) === "study")) res.noEstimate++; });
     if (!counted.length) { res.empty = !open.length; return res; }
     let gridEnd = add(monday(lastDue > limit ? limit : lastDue), 6);
@@ -93119,14 +93508,15 @@ const CRUNCH = (() => {
         D.demand += tot;
         const it = D.items[t.id] || (D.items[t.id] = {id: t.id, title: t.title || "Untitled", cls: c, kind: o.kind, hours: 0, stress: 0, total: 0, due: t.due, synced: !!t.synced, est: t.est !== false, status: t.status});
         it.hours += o.hours; it.stress += o.stress; it.total += tot;
-        if (o.kind === "due" || o.kind === "overdue") { it.kind = o.kind; D.due.push({id: t.id, title: t.title || "Untitled", cls: c, overdue: o.kind === "overdue"}); D.counts[c] = (D.counts[c] || 0) + 1; }
+        if (o.kind === "due" || o.kind === "overdue") { it.kind = o.kind; D.due.push({id: t.id, title: t.title || "Untitled", cls: c, overdue: o.kind === "overdue", big: isBig(t, c)}); D.counts[c] = (D.counts[c] || 0) + 1; }
       });
     });
     res.days.forEach(D => {
-      D.cap0 = r2(dh * cs * (wks ? wks[pd(D.date).getDay()] : 1));
-      D.capacity = Math.max(0.5, D.cap0 * busyFactor(D.busy));
-      // free time from your availability (work, shifts, protected time) can only lower it, like Today's Plan
-      if (input.cap && num(input.cap[D.date])) D.capacity = Math.max(0.25, Math.min(D.capacity, Number(input.cap[D.date])));
+      D.cap0 = r2(dhEff * cs * (wks ? wks[pd(D.date).getDay()] : 1));
+      // free time from your availability (work, shifts, classes, protected time) caps it. It already leaves out the busy hours, so
+      // the rough busy-day discount only applies on days it doesn't cover
+      if (input.cap && num(input.cap[D.date])) D.capacity = Math.max(0.25, Math.min(D.cap0, Number(input.cap[D.date])));
+      else D.capacity = Math.max(0.5, D.cap0 * busyFactor(D.busy));
       D.demand = r2(D.demand);
       D.ratio = D.past ? 0 : r2(D.demand / D.capacity);
       D.levelIdx = D.past ? 0 : levelOf(D.ratio);
@@ -93137,20 +93527,31 @@ const CRUNCH = (() => {
     for (let w = g0; w <= gridEnd; w = add(w, 7)) {
       const days = res.days.filter(D => D.date >= w && D.date <= add(w, 6)), live = days.filter(D => !D.past);
       const W = {start: w, end: add(w, 6), days: days.map(D => D.date), counts: {}, items: {}, past: !live.length};
-      let dem = 0, cap = 0, peak = 0, peakDay = "";
+      let dem = 0, cap = 0, peak = 0, peakDay = "", nBig = 0;
       live.forEach(D => {
         dem += D.demand; cap += D.capacity;
         if (D.ratio > peak) { peak = D.ratio; peakDay = D.date; }
         Object.keys(D.counts).forEach(c => { W.counts[c] = (W.counts[c] || 0) + D.counts[c]; });
+        D.due.forEach(x => { if (x.big) nBig++; });
         Object.values(D.items).forEach(x => { const it = W.items[x.id] || (W.items[x.id] = Object.assign({}, x, {total: 0, hours: 0, stress: 0})); it.total += x.total; it.hours += x.hours; it.stress += x.stress; if (x.kind !== "prep") it.kind = x.kind; });
       });
       const mean = cap ? dem / cap : 0;
       W.demand = r2(dem); W.capacity = r2(cap); W.peak = r2(peak); W.peakDay = peakDay;
-      W.score = r2(live.length ? 0.5 * peak + 0.5 * mean : 0);
+      // The week's level comes from its total hours against its study time. The hardest day adds a little (a week with one
+      // packed day is harder than the same hours spread out), but a week whose hours fit tops out at Busy: that's one hard day,
+      // not a hard week, and the week says which day it is.
+      W.mean = r2(mean);
+      W.score = r2(live.length ? mean + 0.1 * Math.max(0, Math.min(peak, 4) - 1.5) : 0);
       let lv = levelOf(W.score);
+      W.hardDay = "";
+      if (!W.past && mean <= 1 && lv > 2) lv = 2;
+      if (!W.past && peak >= CUTS[3] && mean <= 1) { W.hardDay = peakDay; if (lv < 2) lv = 2; }
+      if (!W.past && nBig && lv < 1) lv = 1;   // a week with an exam or other big deadline is never Calm
       W.hoursLevel = W.past ? 0 : lv;   // the level from the hours alone, before big deadlines raise it (the week sheet says why)
-      W.major = Object.keys(W.counts).reduce((s, c) => s + isMajor(c) * W.counts[c], 0);
-      if (W.major >= 4) lv = Math.max(lv, 4); else if (W.major >= 3) lv = Math.max(lv, 3);
+      // Several big deadlines in one week raise it only when its hours are already high: 3 or more make a Busy week Heavy,
+      // 4 or more make a Heavy week a Crunch
+      W.major = nBig;
+      if (lv >= 3 && nBig >= 4) lv = 4; else if (lv >= 2 && nBig >= 3) lv = Math.max(lv, 3);
       W.levelIdx = W.past ? 0 : lv; W.level = LEVELS[W.levelIdx];
       W.top = Object.values(W.items).sort((a, b) => b.total - a.total).slice(0, 6).map(x => ({id: x.id, title: x.title, cls: x.cls, kind: x.kind, hours: r2(x.hours), stress: r2(x.stress), total: r2(x.total), due: x.due, synced: x.synced, est: x.est}));
       W.prepCounts = {};
@@ -93162,6 +93563,20 @@ const CRUNCH = (() => {
       const prepP = phrase(W.prepCounts), dueP = Object.keys(big).length ? phrase(big) : prepP ? "" : phrase(W.counts);
       W.headline = dueP && prepP ? `${dueP} due, plus prep for ${prepP}` : dueP || (prepP ? `prep for ${prepP}` : "");
       res.weeks.push(W);
+    }
+    // Over your study time most weeks: say that once, and rank the weeks against your usual week instead of calling them all a
+    // crunch. "Most": at least 4 of the next 8 weeks with work in them, and 60% or more of those at Heavy or worse on hours alone.
+    const ahead = res.weeks.filter(W => !W.past && W.demand >= 0.25).slice(0, 8), over = ahead.filter(W => W.hoursLevel >= 3);
+    if (ahead.length >= 4 && over.length / ahead.length >= 0.6) {
+      const ms = ahead.map(W => W.mean).sort((a, b) => a - b), usual = ms[Math.floor(ms.length / 2)];
+      res.overload = {weeks: over.length, of: ahead.length, usual: r2(usual)};
+      res.weeks.forEach(W => {
+        if (W.past) return;
+        W.ownLevel = W.levelIdx;
+        let lv = levelOf(W.score / usual * CUTS[1]);   // your usual week reads as Busy
+        if (lv >= 3 && W.major >= 4) lv = 4; else if (lv >= 2 && W.major >= 3) lv = Math.max(lv, 3);
+        W.levelIdx = Math.min(W.levelIdx, lv); W.level = LEVELS[W.levelIdx];
+      });
     }
     return res;
   }
@@ -93297,6 +93712,8 @@ const store = {
 .cr-call .cr-ct{flex:1 1 220px;min-width:0}
 .cr-call b{font-family:var(--display)}
 .cr-note{margin:0;padding:8px 12px;border-radius:10px;background:var(--soft);color:var(--muted);font-size:.88rem}
+.cr-over{color:var(--ink);border-left:4px solid var(--cr3);margin:10px 0}
+.cr-learn{margin-top:10px}
 .cr-pill{display:inline-block;padding:2px 9px;border-radius:999px;font:700 .78rem var(--display);color:var(--ink);border:1px solid var(--line);vertical-align:middle;white-space:nowrap}
 .cr-pill.lv0{background:var(--cr0)}.cr-pill.lv1{background:var(--cr1)}.cr-pill.lv2{background:var(--cr2)}
 .cr-pill.lv3{background:var(--cr3);color:var(--cr-t3)}.cr-pill.lv4{background:var(--cr4);color:var(--cr-t4)}
@@ -93401,7 +93818,11 @@ function inputNow(){
   const A = typeof SBACC !== "undefined" ? SBACC : null;
   const cs = A ? A.capScale() : 1, wk = [0, 1, 2, 3, 4, 5, 6].map(i => A ? A.wkScale(addDays(today, i)) : 1).map((v, i) => ({d: parse(addDays(today, i)).getDay(), v})).sort((p, q) => p.d - q.d).map(x => x.v);
   cap = offCaps(today, cap);
-  return {today, tasks, busy, cap, off: offSet(today), dailyHours: dailyHours() || 3, capScale: cs, wkScale: wk.some(v => v !== 1) ? wk : null, maxWeeks: 20, minWeeks: 6};
+  return {today, tasks, busy, cap, off: offSet(today), dailyHours: dailyHours() || 3, learned: learnedDaily(), capScale: cs, wkScale: wk.some(v => v !== 1) ? wk : null, maxWeeks: 20, minWeeks: 6};
+}
+// The hours a day you've actually been studying, once there's two weeks of finished work with times to go on (Smart Planning)
+function learnedDaily(){
+  try { const A = typeof SBACC !== "undefined" ? SBACC : null; if (!A || !A.on || !A.on()) return null; const v = A.memo().vel; return v && v.ok && v.perDay > 0 ? v.perDay : null; } catch (e) { return null; }
 }
 // Days off have no study time, and no work is planned on them
 function offSet(today){ const o = {}; Object.keys((state.settings && state.settings.daysOff) || {}).forEach(d => { if (d >= today && state.settings.daysOff[d]) o[d] = 1; }); return o; }
@@ -93426,7 +93847,7 @@ function inputLegacy(){
   BUSY_CACHE = keep;
   const A = typeof SBACC !== "undefined" ? SBACC : null;
   const cs = A ? A.capScale() : 1, wk = [0, 1, 2, 3, 4, 5, 6].map(i => A ? A.wkScale(addDays(today, i)) : 1).map((v, i) => ({d: parse(addDays(today, i)).getDay(), v})).sort((p, q) => p.d - q.d).map(x => x.v);
-  return {today, tasks, busy, cap: offCaps(today, null), off: offSet(today), dailyHours: dailyHours() || 3, capScale: cs, wkScale: wk.some(v => v !== 1) ? wk : null, maxWeeks: 20, minWeeks: 6};
+  return {today, tasks, busy, cap: offCaps(today, null), off: offSet(today), dailyHours: dailyHours() || 3, learned: learnedDaily(), capScale: cs, wkScale: wk.some(v => v !== 1) ? wk : null, maxWeeks: 20, minWeeks: 6};
 }
 function modelNow(){
   const k = [state.updated || 0, todayISO(), new Date().getHours(), dailyHours(), tasksArr().length, AUTO_ON ? 1 : 0, typeof SBACC !== "undefined" && SBACC ? SBACC.sig() : ""].join("|");
@@ -93442,6 +93863,11 @@ const rangeLabel = (a, b) => { const x = parse(a), y = parse(b); return x.getMon
 const awayText = (today, ws) => { const n = C.weeksAway(today, ws); return n === 0 ? "this week" : n === 1 ? "next week" : `in ${n} weeks`; };
 const dayWord = d => parse(d).toLocaleDateString(undefined, {weekday: "long", month: "short", day: "numeric"}).replace(",", "");
 const ratioText = r => `${(Math.round(r * 10) / 10).toFixed(1)}×`;
+// Over your study time most weeks: said once, above the weeks, with the two ways out
+const overNote = m => m.overload ? `<p class="cr-note cr-over" role="note"><b>You're over your study time most weeks:</b> ${m.overload.weeks} of the next ${m.overload.of}, at about ${ratioText(m.overload.usual)} your study time in a usual week. Raise your daily study hours or drop something. Until then, weeks are ranked against your usual week, so only the ones well above it show as Heavy or Crunch. <button type="button" class="link-btn" data-act="cr-hours">Change Study Hours</button></p>` : "";
+// The study time it uses, when it learned it from what you've really been doing
+const learnNote = m => m.learned && Math.abs(m.dailyEff - m.dailyHours) >= 0.25 ? `<p class="cr-note cr-learn">Study time here is about ${fmtHM(m.dailyEff)} a day: halfway between the ${fmtHM(m.dailyHours)} you set and the ${fmtHM(m.learned)} a day you've actually been studying lately.</p>` : "";
+const hardDayTxt = W => W.hardDay ? ` · one hard day: ${parse(W.hardDay).toLocaleDateString(undefined, {weekday: "short"})}` : "";
 function dayLabel(D){
   // (the date is already in the page's language; the words after it go through the text catalog)
   if (D.past) return `${dayWord(D.date)}: ${SBI18N.text("past")}`;
@@ -93549,13 +93975,13 @@ function crunchR2(m, today, call, est, grid, help){
   const maxD = Math.max(1, ...live.slice(1, 7).map(W => W.demand));
   const coming = live.slice(1, 6).map(W => { const by = byCourse(W); return `<li><button type="button" class="cr2-wk" data-act="cr-week" data-id="${W.start}"><b>${esc(rangeLabel(W.start, W.end))}</b>
       <span class="cr2-mini" aria-hidden="true"><span style="width:${(W.demand / maxD * 100).toFixed(0)}%">${used.map(k => (by[k] || 0) > 0.05 ? `<i style="flex:${by[k].toFixed(2)};background:${esc(col(k))}"></i>` : "").join("")}</span></span>
-      <span class="cr2-wt"><b class="lv${W.levelIdx}">${LV_WORD[W.levelIdx]}</b> · ${W.demand >= 0.25 ? fmtHM(W.demand) : "nothing planned yet"}${W.headline ? " · " + esc(W.headline) : ""}</span></button>
+      <span class="cr2-wt"><b class="lv${W.levelIdx}">${LV_WORD[W.levelIdx]}</b> · ${W.demand >= 0.25 ? fmtHM(W.demand) : "nothing planned yet"}${W.headline ? " · " + esc(W.headline) : ""}${esc(hardDayTxt(W))}</span></button>
       ${W.levelIdx >= 3 ? `<button type="button" class="btn small" data-act="cr-week" data-id="${W.start}">See This Week</button>` : ""}</li>`; }).join("");
   const toggle = `<div class="segb cr2-range" role="group" aria-label="Weeks shown"><button type="button" data-act="cr-all" aria-pressed="${!ui.crAll}"${ui.crAll ? "" : " disabled"}>Next 6 Weeks</button><button type="button" data-act="cr-all" aria-pressed="${!!ui.crAll}"${ui.crAll ? " disabled" : ""}>Whole Term</button></div>`;
-  return `<section class="cr cr2" aria-label="Crunch Forecast"><div class="view-head cr-head">${toggle}</div>
+  return `<section class="cr cr2" aria-label="Crunch Forecast"><div class="view-head cr-head">${toggle}</div>${overNote(m)}
     <div class="cr2-top">${thisWeek}${chart}</div>
     ${coming ? `<section class="c2-card2 cr2-coming"><h3 class="fsec">Coming Weeks<span class="spacer"></span><span class="mini">${/* a mouse clicks the week; "tap" read wrong on a computer */ matchMedia("(pointer:coarse)").matches ? "tap" : "click"} a week for details</span></h3><ul>${coming}</ul></section>` : ""}
-    ${est}
+    ${est}${learnNote(m)}
     <details class="cr2-days"${ui.crDays ? " open" : ""}><summary>Day by Day</summary>${grid}</details>${help}</section>`;
 }
 document.addEventListener("toggle", e => { const d = e.target; if (d && d.classList && d.classList.contains("cr2-days")) ui.crDays = d.open; }, true);
@@ -93662,10 +94088,16 @@ function showSheet(){
   const dayEx = offDay ? `<p class="mini" style="margin:0">${D.due.length ? "No study time is planned on this day off. What's due still is, so it's listed below." : "No study time is planned on this day off. Work for what's coming up goes to the days around it."} <button type="button" class="link-btn" data-act="cr-week" data-id="${ws}">See the Whole Week</button></p>` : isDay ? `<p class="mini" style="margin:0">${dayIsOff(D.date) ? "" : D.capacity < (D.cap0 != null ? D.cap0 : dailyHours()) - 0.05 ? `Classes or events leave about ${fmtHM(D.capacity)} of study time. ` : ""}Load ${fmtHM(D.demand)} against ${fmtHM(D.capacity)} of study time. <button type="button" class="link-btn" data-act="cr-week" data-id="${ws}">See the Whole Week</button></p>` : `<p class="mini" style="margin:0">${W.demand > 0 ? `About ${fmtHM(W.demand)} of work and deadline pressure against` : "No work or deadline pressure, with"} ${fmtHM(W.capacity)} of study time.${W.peakDay ? ` The busiest day is ${esc(dayWord(W.peakDay))} at ${ratioText(W.peak)}.` : ""}</p>`;
   // the level can come from big deadlines rather than hours (W.major in build): say so, so "Heavy" next to "fits" makes sense
   const whyHtml = (() => {
-    if (isDay || W.past || !(W.levelIdx > W.hoursLevel)) return "";
-    const big = {}; Object.keys(W.counts).forEach(c => { if ((C.PROF[c] || {}).major) big[c] = W.counts[c]; });
-    const what = C.phrase(big), n = Object.keys(big).reduce((s, c) => s + big[c], 0);
-    return `<p class="cr3-why">${LV_WORD[W.levelIdx]} because ${esc(what)} ${n === 1 ? "lands" : "land"} this week${W.demand <= W.capacity + 0.25 ? ", even though the hours fit" : `, more than the hours alone (${LV_WORD[W.hoursLevel]}) suggest`}.</p>`;
+    if (isDay || W.past) return "";
+    const out = [];
+    if (W.levelIdx > W.hoursLevel) {
+      const big = {}; Object.keys(W.counts).forEach(c => { if ((C.PROF[c] || {}).major) big[c] = W.counts[c]; });
+      const k = Object.keys(big).reduce((s, c) => s + big[c], 0), n = W.major || k, what = k === n ? C.phrase(big) : `${n} big deadlines`;
+      out.push(`${LV_WORD[W.levelIdx]} because ${what} ${n === 1 ? "lands" : "land"} this week, on top of the hours (${LV_WORD[W.hoursLevel]} on their own).`);
+    }
+    if (W.hardDay) out.push(`The hours fit this week, but ${dayWord(W.hardDay)} is one hard day, at ${ratioText(W.peak)} your study time. Moving a little of it to a lighter day helps most.`);
+    if (W.ownLevel != null && W.ownLevel > W.levelIdx) out.push(`${LV_WORD[W.ownLevel]} on its hours alone, but you're over your study time most weeks, so it's ranked against your usual week.`);
+    return out.map(x => `<p class="cr3-why">${esc(x)}</p>`).join("");
   })();
   const LV_COL = ["#4C9BE8", "#3FA866", "#D9A21B", "#E8833A", "#D3352A"], dem = isDay ? D.demand : W.demand, cap = isDay ? D.capacity : W.capacity;
   // the line under the title stays short (it ran to "…" on a busy week): how many things are due; the full list is under
@@ -93702,10 +94134,15 @@ function changeFor(mv){
   if (mv.mode === "start") { if (/^\d{4}-\d{2}-\d{2}$/.test(t.start || "") && t.start > todayISO()) n.start = mv.to; else n.workFrom = mv.to; } else { n.due = mv.to; if (n.start && n.start > n.due) n.start = n.due; }
   return {kind: "task", id: t.id, after: n};
 }
-function applyMoves(moves){
+function applyMoves(moves, ws){
   const ch = moves.map(changeFor).filter(Boolean); if (!ch.length) return;
   const one = moves.length === 1 ? moves[0] : null, t = one && state.tasks[one.id];
-  const label = one ? (one.mode === "start" ? `“${t.title}” now starts ${fmtShort(one.to)}` : `Moved “${t.title}” to ${fmtShort(one.to)}`) : `Pulled ${ch.length} tasks forward`;
+  let label = one ? (one.mode === "start" ? `“${t.title}” now starts ${fmtShort(one.to)}` : `Moved “${t.title}” to ${fmtShort(one.to)}`) : `Pulled ${ch.length} tasks forward`;
+  // what it did to the week: lighter, or still as heavy (then say so, so it isn't pulled forward again and again)
+  try {
+    const inp = inputCur(), a = ws && C.build(inp).weeks.find(w => w.start === ws), b = ws && C.build(Object.assign({}, inp, {tasks: C.applyMoves(inp.tasks, moves)})).weeks.find(w => w.start === ws);
+    if (a && b) label += b.levelIdx < a.levelIdx ? `. That week is now ${LV_WORD[b.levelIdx]}, down from ${LV_WORD[a.levelIdx]}` : b.levelIdx >= 3 ? `. That week is still ${LV_WORD[b.levelIdx]}: most of it can't move earlier` : "";
+  } catch (e) {}
   if (dlg.open) dlg.close();
   applyChanges(ch, label);
   crunchHush(3);
@@ -93726,8 +94163,13 @@ hook("act", (act, el) => {
       return true;
     }
     case "cr-cancel": if (SH) { SH.pv = null; showSheet(); } return true;
-    case "cr-move": { const mv = C.moveFor(inputCur(), el.dataset.ws, id); if (!mv) { toast("No earlier date helps here"); return true; } applyMoves([mv]); return true; }
-    case "cr-apply": { const moves = SH && SH.pv && SH.pv.length ? SH.pv : C.suggest(inputCur(), {weekStart: el.dataset.ws, max: 3}).moves; applyMoves(moves); return true; }
+    case "cr-move": { const mv = C.moveFor(inputCur(), el.dataset.ws, id); if (!mv) { toast("No earlier date helps here"); return true; } applyMoves([mv], el.dataset.ws); return true; }
+    case "cr-apply": { const moves = SH && SH.pv && SH.pv.length ? SH.pv : C.suggest(inputCur(), {weekStart: el.dataset.ws, max: 3}).moves; applyMoves(moves, el.dataset.ws); return true; }
+    case "cr-hours": {   // Settings, on its Study section, with Study Hours per Day focused
+      if (dlg.open) dlg.close(); menuSheet();
+      setTimeout(() => { const c = document.querySelector('dialog[open] .us-cat[data-us="study"]'); if (c) c.click(); const i = document.querySelector("#dailyIn"); if (i) { try { i.scrollIntoView({block: "center"}); } catch (e) {} i.focus(); } }, 80);
+      return true;
+    }
     case "cr-open": {
       const ws = id || ""; if (dlg.open) dlg.close();
       ui.tab = "crunch"; render(); window.scrollTo(0, 0);
@@ -95037,6 +95479,8 @@ function maybeAskTook(t, batch){
   if (a.askedLast && !few) { a.askedLast = false; lsSet(LS_ASK, a); return; }
   if (a.skip > 0) { a.skip--; lsSet(LS_ASK, a); return; }
   if (chip && chip.kind === "which") return;
+  // the task row's own "How long did it take?" bar (01-next-up.js askTimeTaken) is already asking: one question at a time
+  { const ta = document.getElementById("timeAsk"); if (ta && !ta.hidden && ta.dataset.id === t.id) return; }
   a.askedLast = true; lsSet(LS_ASK, a);
   chipShow({kind: "took", id: t.id, estH: Math.round(E * 100) / 100}, 30000);
 }
@@ -95962,7 +96406,7 @@ const EXAMPREP = (() => {
     const ck = extra ? null : String(s == null ? "" : s);
     if (ck !== null && TOK.has(ck)) return TOK.get(ck).slice();
     const out = [], seen = new Set();
-    strip(s).replace(/[^a-z0-9]+/g, " ").split(" ").forEach(w => {
+    strip(s).replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").forEach(w => {
       if (!w || STOP.has(w) || (w.length < 2 && !/\d/.test(w))) return;
       let t = stem(w); if (extra && extra[t]) t = extra[t];
       if (!seen.has(t)) { seen.add(t); out.push(t); }
@@ -96558,7 +97002,14 @@ function readyFor(ex, doneOf, opts){
   const P = prepOf(ex), ss = sessionsOf(ex.id), decks = {}, quiz = {};
   // a Mock Exam's score on a topic counts as a quiz on it (99-mock-exam.js); the topic's own links are left as they are
   const mock = window.SBMOCK ? SBMOCK.topicScores(ex) : null;
-  const topics = readyTopics(ex, P).map(t => { if (!mock || mock[t.id] == null) return t; quiz["mock:" + t.id] = Number(mock[t.id]) || 0; return Object.assign({}, t, {links: (t.links || []).concat({k: "quiz", id: "mock:" + t.id})}); });
+  const topics = readyTopics(ex, P).map(t => {
+    // a Practice Quiz taken on a deck the topic links counts for the topic, though the quiz was made after the plan (its latest two)
+    const links = t.links || [];
+    if (links.some(l => l.k === "quiz")) return t;
+    const add = [];
+    links.forEach(l => { const d = l.k === "deck" && state.decks[l.id]; if (d) (d.aiQuizzes || []).forEach(q => { if (q && (q.results || []).length) add.push({k: "quiz", id: q.id, deckId: d.id}); }); });
+    return add.length ? Object.assign({}, t, {links: links.concat(add.slice(-2))}) : t;
+  }).map(t => { if (!mock || mock[t.id] == null) return t; quiz["mock:" + t.id] = Number(mock[t.id]) || 0; return Object.assign({}, t, {links: (t.links || []).concat({k: "quiz", id: "mock:" + t.id})}); });
   topics.forEach(t => (t.links || []).forEach(l => {
     // a linked deck: how well its cards are known now, with forgetting (DR, the same score as everywhere else), not just its boxes
     if (l.k === "deck" && state.decks[l.id] && !decks[l.id]) decks[l.id] = {mastery: deckStats(state.decks[l.id]).ready / 100};
@@ -96754,7 +97205,7 @@ const WEAK_N = 12;
 // the cards a session is about: its topic's linked cards (a link can name some of a deck's cards), else the session's decks
 function sessCards(s){
   const ex = state.tasks[s.prepFor], P = ex ? prepOf(ex) : null, t = P && s.topicId ? P.topics.find(x => x.id === s.topicId) : null, out = [];
-  const add = (d, ids) => { if (!d || !d.cards) return; d.cards.forEach(c => { if (!c.draft && (!ids || ids.includes(c.id))) out.push({deckId: d.id, c}); }); };
+  const add = (d, ids) => { if (!d || !d.cards) return; d.cards.forEach(c => { if (!c.draft && !c.suspended && (!ids || ids.includes(c.id))) out.push({deckId: d.id, c}); }); };
   if (t) liveLinks(t.links).filter(l => l.k === "deck").forEach(l => add(state.decks[l.id], l.cardIds && l.cardIds.length ? l.cardIds : null));
   else if (s.kind === "light" || s.kind === "recap") (P ? P.topics : []).forEach(x => liveLinks(x.links).filter(l => l.k === "deck").forEach(l => add(state.decks[l.id], l.cardIds && l.cardIds.length ? l.cardIds : null)));
   if (!out.length) (s.studyDecks || []).forEach(id => add(state.decks[id], null));
@@ -97256,7 +97707,7 @@ function topicWords(ex, t){
   if (TF_CACHE.m[t.id]) return TF_CACHE.m[t.id];
   let text = "";
   (t.links || []).forEach(l => {
-    if (l.k === "deck" && state.decks[l.id]) { const ids = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; state.decks[l.id].cards.filter(c => !c.draft && (!ids || ids.has(c.id))).slice(0, 200).forEach(c => { text += ` ${c.front || ""} ${c.back || ""}`; }); }
+    if (l.k === "deck" && state.decks[l.id]) { const ids = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; state.decks[l.id].cards.filter(c => !c.draft && !c.suspended && (!ids || ids.has(c.id))).slice(0, 200).forEach(c => { text += ` ${c.front || ""} ${c.back || ""}`; }); }
     else if (l.k === "note" && state.notes[l.id] && !state.notes[l.id].archived) text += " " + String(state.notes[l.id].text || "").slice(0, 4000);
   });
   return (TF_CACHE.m[t.id] = new Set(EXAMPREP.core(EXAMPREP.tokens(text.slice(0, 30000)))));
@@ -97293,7 +97744,7 @@ async function sortVecs(texts){
 // the exam's material that can be sorted: its course's cards (up to 120 a deck, 400 in all), notes and files, without what isn't on it
 function sortItems(ex){
   const cid = ex.courseId || "", off = new Set(ex.scope && Array.isArray(ex.scope.off) ? ex.scope.off : []), out = [];
-  decksArr().filter(d => (d.courseId || "") === cid && !d.archived && !off.has("deck:" + d.id)).forEach(d => (d.cards || []).filter(c => !c.draft && String(c.front || "").trim()).slice(0, 120).forEach(c => {
+  decksArr().filter(d => (d.courseId || "") === cid && !d.archived && !off.has("deck:" + d.id)).forEach(d => (d.cards || []).filter(c => !c.draft && !c.suspended && String(c.front || "").trim()).slice(0, 120).forEach(c => {
     if (out.length < 400) out.push({k: "card", deck: d.id, id: c.id, text: `${String(c.front || "").slice(0, 200)} - ${String(c.back || "").slice(0, 300)}`});
   }));
   notesArr().filter(n => (n.courseId || "") === cid && !n.archived && String(n.text || "").trim().length > 40 && !off.has("note:" + n.id)).slice(0, 60).forEach(n => {
@@ -97341,7 +97792,7 @@ async function sortMaterial(exId, o){
       [...byDeck.entries()].sort((a, b) => b[1].length - a[1].length).forEach(([did, ids]) => {
         const d = state.decks[did]; if (!d || off.has("deck:" + did)) return;
         const n = items.filter(x => x.k === "card" && x.deck === did).length;
-        if (ids.length / Math.max(1, n) >= 0.7) found.push({k: "deck", id: did, title: d.name, deckId: "", cardIds: null, total: (d.cards || []).filter(c => !c.draft).length});
+        if (ids.length / Math.max(1, n) >= 0.7) found.push({k: "deck", id: did, title: d.name, deckId: "", cardIds: null, total: (d.cards || []).filter(c => !c.draft && !c.suspended).length});
         else if (ids.length >= 2 || n <= 3) found.push({k: "deck", id: did, title: d.name, deckId: "", cardIds: ids.slice(0, 300), total: ids.length});
       });
       mine.filter(x => x.it.k !== "card" && !off.has(x.it.k + ":" + x.it.id)).forEach(x => found.push({k: x.it.k, id: x.it.id, title: x.it.title, deckId: "", cardIds: null, total: 0}));
@@ -98321,7 +98772,7 @@ function viewHtml(t){
 }
 // A picked deck's cards, to narrow it to some of them (after its row, shown with CSS beside it)
 function xrCardsPick(t, d){
-  const rc = t.readyCards && Array.isArray(t.readyCards[d.id]) ? new Set(t.readyCards[d.id]) : null, live = d.cards.filter(x => !x.draft);
+  const rc = t.readyCards && Array.isArray(t.readyCards[d.id]) ? new Set(t.readyCards[d.id]) : null, live = d.cards.filter(x => !x.draft && !x.suspended);
   const on = rc ? live.filter(x => rc.has(x.id)).length : live.length;
   return `<details class="xr-cards" data-xrc="${esc(d.id)}"><summary>Choose Cards <span class="mini">${on === live.length ? "all cards" : `${on} of ${live.length} cards`}</span></summary><div class="xr-cards-in">${live.map(x =>
     `<label class="mi-check"><input type="checkbox" name="c:${esc(d.id)}" value="${esc(x.id)}"${!rc || rc.has(x.id) ? " checked" : ""}> <span>${esc(String(x.front || "").slice(0, 90))}</span></label>`).join("")}</div></details>`;
@@ -98335,7 +98786,7 @@ function manualOf(t){
   const ev = examEvidence(Object.assign({}, t, {readyDecks: [], readyCards: null})), by = {};
   const owner = {}; Object.values(state.decks || {}).forEach(d => (d.cards || []).forEach(c => { owner[c.id] = d.id; }));
   (ev.cards || []).forEach(c => { const did = owner[c.id]; if (did) (by[did] = by[did] || []).push(c.id); });
-  const cards = {}; Object.keys(by).forEach(did => { const d = state.decks[did], live = d ? d.cards.filter(x => !x.draft).length : 0; if (by[did].length < live) cards[did] = by[did]; });
+  const cards = {}; Object.keys(by).forEach(did => { const d = state.decks[did], live = d ? d.cards.filter(x => !x.draft && !x.suspended).length : 0; if (by[did].length < live) cards[did] = by[did]; });
   return {decks: Object.keys(by), cards};
 }
 const autoHas = (t, deckId, cardId) => { if ((t.readyDecks || []).length) return false; const ev = examEvidence(t); return cardId ? (ev.cards || []).some(c => c.id === cardId) : (ev.decks || []).some(d => d.id === deckId) || (ev.cards || []).some(c => (state.decks[deckId] || {cards: []}).cards.includes(c)); };
@@ -98352,7 +98803,7 @@ function countsFor(t, deckId, cardId){
 // the change to an exam that makes a card (or, with no cardId, a whole deck) count toward it or not
 function linkChange(examId, deckId, cardId, on){
   const t = state.tasks[examId], d = state.decks[deckId]; if (!t || !d) return null;
-  const m = manualOf(t), has = m.decks.includes(deckId), live = d.cards.filter(x => !x.draft).map(x => x.id);
+  const m = manualOf(t), has = m.decks.includes(deckId), live = d.cards.filter(x => !x.draft && !x.suspended).map(x => x.id);
   if (!cardId) { if (on) { if (!has) m.decks.push(deckId); delete m.cards[deckId]; } else { m.decks = m.decks.filter(x => x !== deckId); delete m.cards[deckId]; } }
   else if (on) { if (!has) { m.decks.push(deckId); m.cards[deckId] = [cardId]; } else if (m.cards[deckId] && !m.cards[deckId].includes(cardId)) { m.cards[deckId] = m.cards[deckId].concat(cardId); if (m.cards[deckId].length >= live.length) delete m.cards[deckId]; } }
   else if (has) { const cur = m.cards[deckId] || live; m.cards[deckId] = cur.filter(x => x !== cardId); if (!m.cards[deckId].length) { delete m.cards[deckId]; m.decks = m.decks.filter(x => x !== deckId); } }
@@ -98365,7 +98816,7 @@ function countsHtml(d, cardId){
   const xs = upcomingExams(d.courseId); if (!xs.length) return "";
   const row = t => { const s = countsFor(t, d.id, cardId), c = courseOf(t.courseId), on = !!s && s !== "some", own = t.courseId === d.courseId;
     // a deck with only some of its cards picked: unticked, with how many (ticking it makes the whole deck count)
-    const some = s === "some" ? (n => ` · ${n} of ${d.cards.filter(x => !x.draft).length} cards count`)((t.readyCards[d.id] || []).length) : "";
+    const some = s === "some" ? (n => ` · ${n} of ${d.cards.filter(x => !x.draft && !x.suspended).length} cards count`)((t.readyCards[d.id] || []).length) : "";
     // the date and the rest go on their own quiet line under the exam's name; this deck's own course goes unsaid
     return {on, html: `<label class="mi-check"><input type="checkbox" name="xrFor" value="${esc(t.id)}" data-was="${on ? 1 : 0}"${on ? " checked" : ""}><span>${esc(t.title)}<span class="sub">${esc(fmtDate(t.due))}${c && !own ? " · " + esc(courseLabel(c)) : ""}${s === "auto" ? " · picked automatically" : ""}${some}</span></span></label>`}; };
   // this deck's course first; every other course's exams fold away (open if one of them is already ticked)
@@ -98395,14 +98846,14 @@ function decksSheet(id){
       <p style="margin:0">For <b>${esc(t.title)}</b>, readiness is measured from the flashcards and practice quizzes that cover it.</p>
       <label class="mi-check"><input type="radio" name="xrm" value="auto"${mine ? "" : " checked"}> <span><b>Automatic.</b> Right now Studyboard ${esc(how)}.</span></label>
       <label class="mi-check"><input type="radio" name="xrm" value="pick"${mine ? " checked" : ""}> <span><b>Only the decks I pick:</b></span></label>
-      <div class="xr-decks" id="xrDecks">${decks.length ? decks.map(d => { const c = courseOf(d.courseId); return `<label class="mi-check"><input type="checkbox" name="d" value="${esc(d.id)}"${picked.has(d.id) ? " checked" : ""}> <span>${esc(d.name)} <span class="mini">${isQuizHolder(d) ? (n => `${n} quiz${n === 1 ? "" : "zes"}`)((d.aiQuizzes || []).length) : `${d.cards.length} card${d.cards.length === 1 ? "" : "s"}`}${c ? " · " + esc(courseLabel(c)) : ""}</span></span></label>${!isQuizHolder(d) && d.cards.some(x => !x.draft) ? xrCardsPick(t, d) : ""}`; }).join("") : `<p class="mini">You don't have any flashcards or quizzes yet.</p>`}</div>
+      <div class="xr-decks" id="xrDecks">${decks.length ? decks.map(d => { const c = courseOf(d.courseId); return `<label class="mi-check"><input type="checkbox" name="d" value="${esc(d.id)}"${picked.has(d.id) ? " checked" : ""}> <span>${esc(d.name)} <span class="mini">${isQuizHolder(d) ? (n => `${n} quiz${n === 1 ? "" : "zes"}`)((d.aiQuizzes || []).length) : `${d.cards.length} card${d.cards.length === 1 ? "" : "s"}`}${c ? " · " + esc(courseLabel(c)) : ""}</span></span></label>${!isQuizHolder(d) && d.cards.some(x => !x.draft && !x.suspended) ? xrCardsPick(t, d) : ""}`; }).join("") : `<p class="mini">You don't have any flashcards or quizzes yet.</p>`}</div>
     </div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, fd => {
     const cur = state.tasks[id]; if (!cur) return;
     const ids = fd.get("xrm") === "pick" ? fd.getAll("d").map(String) : [];
     if (fd.get("xrm") === "pick" && !ids.length) { toast("Pick at least one deck, or choose Automatic"); return false; }
     // the cards picked in each deck (all of them: the deck counts in full)
-    const rc = {}; ids.forEach(did => { const d = state.decks[did]; if (!d || isQuizHolder(d)) return; const live = d.cards.filter(x => !x.draft).map(x => x.id), on = fd.getAll("c:" + did).map(String).filter(x => live.includes(x));
+    const rc = {}; ids.forEach(did => { const d = state.decks[did]; if (!d || isQuizHolder(d)) return; const live = d.cards.filter(x => !x.draft && !x.suspended).map(x => x.id), on = fd.getAll("c:" + did).map(String).filter(x => live.includes(x));
       if (dlg.querySelector(`[data-xrc="${CSS.escape(did)}"]`) && on.length < live.length) rc[did] = on; });
     const n = clone(cur); if (ids.length) n.readyDecks = ids; else delete n.readyDecks;
     if (ids.length && Object.keys(rc).length) n.readyCards = rc; else delete n.readyCards;
@@ -99341,6 +99792,8 @@ const BREAKDOWN = (() => {
     if (!t || t.prepFor || t.breakdownOf || t.status === "done" || t.breakdownParent) return false;
     if (!BIG_TYPES[t.type]) return false;
     const h = t.hours == null || t.hours === "" ? NaN : Number(t.hours), cue = BIG_RX.test(String(t.title || ""));
+    // no estimate yet: a Project (from a syllabus, usually weeks of work) is worth offering; other work needs its hours
+    if (isNaN(h)) return t.type === "Project";
     if (!(h >= 3)) return false;
     return t.type === "Lab" ? cue : true;
   }
@@ -99685,8 +100138,11 @@ function milestoneTask(parent, m, i, n, order, id){
   const notes = (m.done ? `Done when: ${m.done}\n` : "") + `Part of “${parent.title}”.`;
   return newTask({id: id || uid(), title: String(m.title).slice(0, 120), type: m.kind === "reading" ? "Reading" : "Project", courseId: parent.courseId || "", start: m.due, due: m.due, hours: m.hours,
     priority: parent.priority || "med", difficulty: parent.difficulty || "med", link: parent.link || "", order, breakdownOf: parent.id, step: `${i + 1}/${n}`,
-    checklist: (m.steps || []).slice(0, 3).map(x => ({id: uid(), text: String(x).slice(0, 120), done: false})), notes});
+    checklist: (m.steps || []).slice(0, 3).map(x => ({id: uid(), text: String(x).slice(0, 120), done: false})), notes, docs: docsOfParent(parent)});
 }
+// the project's linked documents (the repo, the design doc, the shared draft) go with each milestone, so Today's Plan rows, which
+// list milestones rather than the project, still open them
+const docsOfParent = p => Array.isArray(p && p.docs) ? clone(p.docs) : undefined;
 const markParent = (parent, total, kind) => Object.assign(clone(parent), {breakdownParent: true, bdDue: parent.due, bdKind: kind || "", bdHours: Math.round(total * 4) / 4});
 // Used by the syllabus review
 function expandNew(task){
@@ -100232,7 +100688,12 @@ hook("changed", changes => {
 });
 hook("act", (act, el, id) => {
   switch (act) {
-    case "bd-open": openFor(id); return true;
+    case "bd-open": {
+      // pressed in the task's edit form: assignment text pasted into Notes there is saved first, so the plan reads it and it isn't lost
+      const ta = el.closest && el.closest("form") && el.closest("form").querySelector('textarea[name="notes"]'), t = state.tasks[id];
+      if (ta && t && ta.value.trim() !== String(t.notes || "").trim()) applyChanges([{kind: "task", id, after: Object.assign(clone(t), {notes: ta.value.slice(0, 5000)})}], null);
+      openFor(id); return true;
+    }
     case "bd-no": { bdNoSet(id); const p = el.closest(".bd-panel"); if (p) p.outerHTML = bdLink(id); toast("Got it. You can still break it down from the task."); scheduleRender(); return true; }
     case "bd-catchup": if (dlg.open) dlg.close(); openFor(id, {catchup: true}); return true;
     case "bd-new": { const f = dlg.querySelector("form.sheet"), g = n => f && f.elements[n] ? f.elements[n].value : ""; const pre = {title: g("title"), courseId: g("courseId"), due: g("due")}; if (dlg.open) dlg.close(); openNew(pre); return true; }
@@ -100316,7 +100777,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     const N = 6, PENALTY = 1000, KEEP = 5, MIN = 2;
     const norm = s => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
     // Cards that can be tiles
-    const usable = cards => (Array.isArray(cards) ? cards : []).filter(c => c && !c.draft && !c.img && norm(c.front) && norm(c.back));
+    const usable = cards => (Array.isArray(cards) ? cards : []).filter(c => c && !c.draft && !c.suspended && !c.img && norm(c.front) && norm(c.back));
     const mix = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     // Up to six cards, none repeating another's text on either side
     function pick(cards, n, rnd){
@@ -100516,12 +100977,12 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     // How a card can be asked: "pic" (a picture card, picked), "pick" (math answer, picked), "type" (picked, then typed)
     const kindOf = c => c && c.img ? "pic" : mathy(c && c.back) ? "pick" : "type";
     // Cards Learn can ask: not drafts, with a prompt and an answer. A picture card needs a typed label (not "nl": the picture is the answer)
-    const usable = cards => (Array.isArray(cards) ? cards : []).filter(c => c && c.id && !c.draft && norm(c.back) && (c.img ? !c.img.nl : norm(c.front)));
+    const usable = cards => (Array.isArray(cards) ? cards : []).filter(c => c && c.id && !c.draft && !c.suspended && norm(c.back) && (c.img ? !c.img.nl : norm(c.front)));
     const mix = (a, rnd) => { rnd = rnd || Math.random; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
     /* Comparing answers */
-    // case, accents, formatting marks, punctuation (and in plain, "the/a/an") don't count
-    const marks = s => norm(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\*\*|~~|==|`/g, "")
+    // case, accents, formatting marks, punctuation (and in plain, "the/a/an") don't count; nor do full-width letters, or katakana typed as hiragana (シュウ = しゅう)
+    const marks = s => norm(s).normalize("NFKC").replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60)).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\*\*|~~|==|`/g, "")
       .replace(/[^\p{L}\p{N}%.\-+*\/^=<>×÷ ]+/gu, " ").replace(/\.+(?=\s|$)/g, " ").replace(/(^|\s)[.\-]+(?=\s|$)/g, m => /^\s-$/.test(m) ? m : " ")
       .replace(/\s*([+*\/^=<>×÷])\s*/g, "$1").replace(/(?<=\S)\s+-\s+(?=\S)/g, "-").replace(/\s+/g, " ").trim();
     const plain = s => marks(s).replace(/\b(the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
@@ -100718,7 +101179,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
   const usableN = d => LEARN.usable(cardsOf(d)).length;
   // what's left out, said once on the first screen
   function leftOut(d){
-    const all = (d.cards || []).filter(c => !c.draft), pics = all.filter(c => c.img && (c.img.nl || !canPic())).length;
+    const all = (d.cards || []).filter(c => !c.draft && !c.suspended), pics = all.filter(c => c.img && (c.img.nl || !canPic())).length;
     const empty = all.filter(c => !c.img && !(LEARN.norm(c.front) && LEARN.norm(c.back))).length;
     const out = [];
     if (pics) out.push(`${pl(pics, "picture card")} with no typed label`);
@@ -104385,13 +104846,13 @@ var SBPRO = null;
     setS({focusLog: focusLog().concat([row]).slice(-600)});
   });
   hook("fc-rated", () => {
-    const d = todayISO(), cur = Object.assign({}, S().fcDays || {});
+    const d = todayISO(), cur = fcDayMap(S().fcDays);
     cur[d] = (Number(cur[d]) || 0) + 1;
     const keys = Object.keys(cur).sort(); if (keys.length > 800) keys.slice(0, keys.length - 800).forEach(k => delete cur[k]);
     setS({fcDays: cur});
   });
   hook("fc-unrated", () => {
-    const d = todayISO(), cur = Object.assign({}, S().fcDays || {});
+    const d = todayISO(), cur = fcDayMap(S().fcDays);
     if (!(Number(cur[d]) > 0)) return;
     if (cur[d] > 1) cur[d]--; else delete cur[d];
     setS({fcDays: cur});
@@ -104484,7 +104945,7 @@ var SBPRO = null;
     const top = wd.indexOf(Math.max(...wd)), studyDays = new Set(log.map(x => x.d)).size;
     if (studyDays >= 8 && wd[top] >= 120) out.push({id: "weekday", week: wd, top, k: "Favourite Day", big: DAYS[top], line: `${Math.round(wd[top] / 60)} hours of focus on ${DAYS[top]} alone.${top === 0 || top === 6 ? " Weekend warrior." : top === 5 ? " Friday? Respect." : ""}`});
     // the longest run of days in a row with some study: focus, flashcards or something done
-    const days = new Set(log.map(x => x.d)); Object.keys(S().fcDays || {}).forEach(d => { if (inR(d, R)) days.add(d); }); done.forEach(t => days.add(doneDay(t)));
+    const days = new Set(log.map(x => x.d)); Object.keys(fcDayMap(S().fcDays)).forEach(d => { if (inR(d, R)) days.add(d); }); done.forEach(t => days.add(doneDay(t)));
     const sorted = [...days].filter(Boolean).sort(); let best = {n: 0}, run = null;
     sorted.forEach(d => { run = run && addDays(run.to, 1) === d ? {from: run.from, to: d, n: run.n + 1} : {from: d, to: d, n: 1}; if (run.n > best.n) best = run; });
     if (best.n >= 4) out.push({id: "streak", n: best.n, k: "Longest Streak", big: `${best.n} days in a row`, line: `From ${fmtShort(best.from)} to ${fmtShort(best.to)}, you showed up every single day.${best.n >= 14 ? " That's discipline." : ""}`});
@@ -104508,7 +104969,7 @@ var SBPRO = null;
     if (foe && (foe.c.wrong || 0) >= 3) out.push({id: "nemesis", count: `${foe.c.wrong} misses`, k: "Your Nemesis", big: clip(foe.c.front, 60), line: `This one got you ${foe.c.wrong} times.${(foe.c.box || 0) >= 4 ? " But you beat it in the end." : " Rematch next term?"}`});
     // long sessions or short bursts
     if (log.length >= 8) { const avg = log.reduce((s, x) => s + Number(x.m), 0) / log.length; trait.len = avg >= 50 ? "long" : avg <= 25 ? "short" : ""; }
-    const reviews = Object.entries(S().fcDays || {}).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
+    const reviews = Object.entries(fcDayMap(S().fcDays)).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
     if (reviews >= 300) trait.cards = true;
     return {out, trait};
   }
@@ -104542,7 +105003,7 @@ var SBPRO = null;
       const best = Object.entries(wk).sort((a, b) => b[1] - a[1])[0];
       out.push({id: "done", k: "Work Done", big: plural(done.length, "task"), line: `${SBI18N.fmtN(onTime)} of them on time.${best && best[1] >= 3 ? ` Your best week started ${fmtShort(best[0])}, with ${best[1]} things done.` : ""}`});
     }
-    let reviews = Object.entries(S().fcDays || {}).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
+    let reviews = Object.entries(fcDayMap(S().fcDays)).filter(([d]) => inR(d, R)).reduce((s, [, n]) => s + Number(n), 0);
     const decks = Object.values(state.decks || {}).map(d => ({d, n: (d.cards || []).filter(c => inR(c.last, R)).length})).filter(x => x.n).sort((a, b) => b.n - a.n);
     if (!reviews) reviews = decks.reduce((s, x) => s + x.n, 0);
     if (reviews >= 10) {
@@ -105592,7 +106053,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 
   /* Deck stats */
   function statsBody(d){
-    const today = todayISO(), cards = d.cards.filter(c => !c.draft), seen = cards.filter(c => c.seen > 0);
+    const today = todayISO(), cards = d.cards.filter(c => !c.draft && !c.suspended), seen = cards.filter(c => c.seen > 0);
     const sumSeen = seen.reduce((s, c) => s + (c.seen || 0), 0), sumRight = seen.reduce((s, c) => s + (c.right || 0), 0);
     const due = cards.filter(cardDue).length, fresh = cards.filter(cardNew).length, drafts = d.cards.filter(c => c.draft && c.img).length;
     const ahead = Array.from({length: 7}, (_, i) => { const day = addDays(today, i); return {day, n: cards.filter(c => c.seen > 0 && (i === 0 ? (!c.due || c.due <= day) : c.due === day)).length}; });
@@ -105628,14 +106089,14 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
      deck's Weak Spots. Free: the exam line is a blurred peek of the same figures. */
   function rememberOn(d, day, force){
     if (!force && !smart(d)) return null;
-    const today = todayISO(), seen = d.cards.filter(c => !c.draft && c.seen > 0);
+    const today = todayISO(), seen = d.cards.filter(c => !c.draft && !c.suspended && c.seen > 0);
     if (!seen.length || !day || day <= today) return null;
     let sum = 0;
     seen.forEach(c => {
       const fs = FSRS.seed(c), last = c.last && isDate(c.last) ? c.last : today;
       sum += keepUp(fs, last < today ? last : today, day, target(d), 0);
     });
-    return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft).length};
+    return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft && !c.suspended).length};
   }
   /* The recall a card is expected to have on an exam day if you keep up: each review on its due day (the first one today when it's
      overdue), remembered or not as likely as the model says at that point (a miss is relearned the same day), and the exam's pull-in
@@ -105658,7 +106119,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   }
   const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   function deckPanel(d){
-    const live = d.cards.filter(c => !c.draft); if (!live.length) return "";
+    const live = d.cards.filter(c => !c.draft && !c.suspended); if (!live.length) return "";
     const st = deckStats(d), today = todayISO(), ex = typeof fcTopicExam === "function" ? fcTopicExam(d.id) : null, lk = P.locked();
     let line = "";
     if (ex) {
@@ -107010,7 +107471,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     while ((m = LINK_RE.exec(s))) { const t = splitTarget(m[1]); if (t.name) out.push({raw: m[0], name: t.name, page: t.page, at: m.index, len: m[0].length}); }
     return out;
   }
-  // a first line written as a heading ("# Lecture 22") is named without its #, as in Search and Recently Deleted
+  // a note's title is its first line with words, without Markdown's heading marks ("# Garratt v. Dailey" is "Garratt v. Dailey"),
+  // so [[Garratt v. Dailey]] finds it and its chips don't show the #
   const noteTitle = text => (String(text || "").split("\n").map(l => l.replace(/\[\[|\]\]/g, "").replace(/^\s*#{1,6}[ \t]+/, "").trim()).find(l => /[\p{L}\p{N}]/u.test(l)) || "").slice(0, 120);
   const KINDS = ["note", "task", "deck", "file", "board"];
   function buildIndex(items){
@@ -107388,7 +107850,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   // Picture cards can't be read aloud: left out (withImg: kept, to count how many were skipped)
   function pickCards(cards, set, today, withImg){
     if (set === "tricky") set = "weak";
-    const ok = (cards || []).filter(c => c && !c.draft && (withImg && c.img || !c.img && String(c.front || "").trim() && String(c.back || "").trim()));
+    const ok = (cards || []).filter(c => c && !c.draft && !c.suspended && (withImg && c.img || !c.img && String(c.front || "").trim() && String(c.back || "").trim()));
     const dueOf = c => typeof cardDue === "function" ? cardDue(c) : c.seen > 0 && (!c.due || c.due <= today);
     const due = c => !c.seen || dueOf(c);
     // the same rule as the Review tab's Weak Spots (01-ai-study.js weakSpots)
@@ -132624,7 +133086,7 @@ const noteName = n => { try { return SBPREP.EXAMPREP.headingsOf(n.text)[0] || St
 function liveLinks(t){
   const out = [];
   (t.links || []).forEach(l => {
-    if (l.k === "deck" && state.decks[l.id]) { const d = state.decks[l.id], ids = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; out.push({k: "deck", id: d.id, title: d.name, cards: d.cards.filter(c => !c.draft && (!ids || ids.has(c.id)))}); }
+    if (l.k === "deck" && state.decks[l.id]) { const d = state.decks[l.id], ids = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; out.push({k: "deck", id: d.id, title: d.name, cards: d.cards.filter(c => !c.draft && !c.suspended && (!ids || ids.has(c.id)))}); }
     else if (l.k === "note" && state.notes[l.id] && !state.notes[l.id].archived) out.push({k: "note", id: l.id, title: noteName(state.notes[l.id])});
     else if (l.k === "file" && state.files[l.id]) out.push({k: "file", id: l.id, title: state.files[l.id].name});
   });
@@ -132639,7 +133101,7 @@ function studiedDecks(ex){
   const to = ex.due < todayISO() ? ex.due : todayISO(), from = addDays(ex.due, -STUDY_DAYS), cid = ex.courseId || "";
   const off = new Set(ex.scope && Array.isArray(ex.scope.off) ? ex.scope.off : []);
   return Object.values(state.decks || {}).filter(d => (d.courseId || "") === cid && !d.archived && !off.has("deck:" + d.id)).map(d => {
-    const cards = (d.cards || []).filter(c => !c.draft && c.last && c.last >= from && c.last <= to);
+    const cards = (d.cards || []).filter(c => !c.draft && !c.suspended && c.last && c.last >= from && c.last <= to);
     // Studyboard quizzes taken in those two weeks: their questions, the most-missed first
     const quizzes = (d.aiQuizzes || []).filter(q => (q.results || []).some(r => { const day = dayOf(r && r.at); return day && day >= from && day <= to; }) && (q.questions || []).length)
       .map(q => ({q, questions: q.questions.filter(x => x && x.stem).slice().sort((a, b) => (b.miss || 0) - (a.miss || 0))}));
@@ -132686,7 +133148,7 @@ function examLinks(t, ex){
   let on = []; try { on = evidence(ex).on; } catch (e) { on = []; }
   on.forEach(i => {
     if (have.has(i.k + ":" + i.id) || off.has(i.k + ":" + i.id) || taken.has(i.k + ":" + i.id)) return;
-    if (i.k === "deck") { const d = state.decks[i.id]; if (!d) return; const all = (d.cards || []).filter(c => !c.draft), cs = free(d.id, about({front: d.name}) ? all : all.filter(about)); if (cs.length) { extra.push({k: "deck", id: d.id, title: d.name, cards: cs.slice(0, 60), onExam: true}); have.add("deck:" + d.id); } }
+    if (i.k === "deck") { const d = state.decks[i.id]; if (!d) return; const all = (d.cards || []).filter(c => !c.draft && !c.suspended), cs = free(d.id, about({front: d.name}) ? all : all.filter(about)); if (cs.length) { extra.push({k: "deck", id: d.id, title: d.name, cards: cs.slice(0, 60), onExam: true}); have.add("deck:" + d.id); } }
     else if ((i.k === "note" || i.k === "file") && about({front: i.title})) { extra.push({k: i.k, id: i.id, title: i.title, onExam: true}); have.add(i.k + ":" + i.id); }
   });
   return own.concat(extra);
@@ -132870,7 +133332,7 @@ function scopeItems(ex){
   const recent = new Set(studiedDecks(Object.assign({}, ex, {scope: null})).map(x => x.d.id));
   const why = d => d && W.prev && d < W.prev.due ? `from before ${W.prev.title}` : d ? `from before ${fmtDay(W.from)}` : "";
   Object.values(state.decks || {}).filter(d => (d.courseId || "") === cid && !d.archived).forEach(d => {
-    const cards = (d.cards || []).filter(c => !c.draft); if (!cards.length) return;
+    const cards = (d.cards || []).filter(c => !c.draft && !c.suspended); if (!cards.length) return;
     const made = dayOf(d.created), lasts = cards.map(c => c.last).filter(Boolean), dated = !!made || lasts.length > 0, inside = inW(made) || lasts.some(inW);
     const lately = recent.has(d.id);
     out.push({k: "deck", id: d.id, title: d.name, meta: plural(cards.length, "card") + (lately ? " · studied in the last 2 weeks" : ""), on: lately || inside || !dated, why: lately || inside || !dated ? "" : why(lasts.sort().pop() || made), lately});
@@ -134399,7 +134861,7 @@ const lastOf = ex => { const m = ex && ex.mock; if (!m || !m.quizId) return null
 /* the material: what's linked to the exam's topics, under each topic's name; the whole course when nothing is linked */
 async function material(ex, cap){
   const CAP = cap || 70000, READ = 40000, unread = [], seen = new Set(), pieces = [];
-  const deckText = (d, ids) => d.cards.filter(c => !c.draft && (!ids || ids.has(c.id))).slice(0, 120).map(c => `${clip(c.img ? "(a labelled part of a picture)" : c.front, 300)} => ${clip(c.back, 500)}`).join("\n");
+  const deckText = (d, ids) => d.cards.filter(c => !c.draft && !c.suspended && (!ids || ids.has(c.id))).slice(0, 120).map(c => `${clip(c.img ? "(a labelled part of a picture)" : c.front, 300)} => ${clip(c.back, 500)}`).join("\n");
   const noteText = n => String(n.text || "").replace(/\[\[|\]\]/g, "");
   // each linked deck, note and file once (one linked to two topics goes under the first), read in full up to READ
   for (const t of topicsOf(ex)) {
@@ -147374,7 +147836,7 @@ const EXAMSHEET = (() => {
   const idxOf = c => { const im = c.img || {}, n = masksOf(im).length, g = Array.isArray(im.g) ? im.g.map(Number).filter(j => Number.isInteger(j) && j >= 0 && j < n) : []; return g.length ? [...new Set(g)] : [Math.max(0, Number(im.i) || 0)]; };
   function pictures(cards){
     const by = new Map();
-    (cards || []).forEach(c => { if (!c || !c.img || !c.img.k || c.draft) return; const k = setOf(c); if (!by.has(k)) by.set(k, []); by.get(k).push(c); });
+    (cards || []).forEach(c => { if (!c || !c.img || !c.img.k || c.draft || c.suspended) return; const k = setOf(c); if (!by.has(k)) by.set(k, []); by.get(k).push(c); });
     return [...by.entries()].map(([key, cs]) => {
       const im = cs[0].img, m = masksOf(im), lab = [];
       cs.forEach(c => idxOf(c).forEach(j => { if (lab[j] == null && flat(c.back)) lab[j] = flat(c.back).slice(0, 80); }));
@@ -147393,7 +147855,7 @@ const EXAMSHEET = (() => {
       const addF = (f, src) => { if (!f) return; const k = exprKey(f.expr); if (!k || fKeys.has(k)) return; fKeys.add(k); S.formulas.push({expr: f.expr, label: f.label, src}); };
       const addD = (d, src) => { if (!d) return; const k = termKey(d.term); if (!k || dKeys.has(k)) return; dKeys.add(k); S.defs.push({term: d.term, def: d.def, src}); };
       (sec.cards || []).forEach(c => {
-        if (!c || c.draft || c.img) return;
+        if (!c || c.draft || c.suspended || c.img) return;
         const src = {k: "card", id: c.id, deckId: c.deckId || ""};
         const fb = formulaIn(c.back), ff = fb ? null : formulaIn(c.front);
         if (fb) addF({expr: fb.expr, label: fb.label || (formulaIn(c.front) ? "" : tidyLabel(c.front))}, src);
@@ -147446,7 +147908,7 @@ const LASTLOOK = (() => {
     (inp.pool || []).filter(p => p && p.missed && p.q).slice().sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0))
       .forEach(p => put(groupOf(meta.has(p.topicId) ? p.topicId : "", ""), {kind: "missed", id: "p:" + p.id, q: p.q, a: p.a, src: p.src || ""}));
     // 2. Weak Spots: the cards they keep missing (a card linked to two topics goes under the first one listed for it)
-    (inp.cards || []).filter(c => c && !c.draft && !c.img && (Number(c.wrong) || 0) > 0 && meta.has(c.topicId))
+    (inp.cards || []).filter(c => c && !c.draft && !c.suspended && !c.img && (Number(c.wrong) || 0) > 0 && meta.has(c.topicId))
       .slice().sort((a, b) => (Number(b.wrong) || 0) - (Number(a.wrong) || 0) || (Number(a.right) || 0) - (Number(b.right) || 0))
       .forEach(c => { const ck = c.deckId + "|" + c.id; if (cardSeen.has(ck)) return; cardSeen.add(ck); put(c.topicId, {kind: "card", id: "c:" + ck, q: c.front, a: c.back, wrong: Number(c.wrong) || 0, deckId: c.deckId, cardId: c.id}); });
     // 3. formulas and definitions from the linked material
@@ -147510,7 +147972,7 @@ function sectionsFor(ex){
   topicsOf(ex).forEach(t => {
     const sec = {id: t.id || "", name: t.name, cards: [], notes: []};
     (t.links || []).forEach(l => {
-      if (l.k === "deck") { const d = state.decks[l.id]; if (!d) return; const only = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; d.cards.forEach(c => { if (!c.draft && (!only || only.has(c.id))) { sec.cards.push(Object.assign({}, c, {deckId: d.id})); used.add(d.id + "|" + c.id); } }); }
+      if (l.k === "deck") { const d = state.decks[l.id]; if (!d) return; const only = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; d.cards.forEach(c => { if (!c.draft && !c.suspended && (!only || only.has(c.id))) { sec.cards.push(Object.assign({}, c, {deckId: d.id})); used.add(d.id + "|" + c.id); } }); }
       else if (l.k === "note") { const n = state.notes[l.id]; if (n && !n.archived) sec.notes.push({id: n.id, title: noteName(n), text: n.text}); }
     });
     out.push(sec);
@@ -147518,7 +147980,7 @@ function sectionsFor(ex){
   try {
     if (window.SBLC && ex.courseId && ex.due) SBLC.gather(ex).groups.forEach(g => {
       const sec = {name: g.name || "From your classes", cards: [], notes: []};
-      Object.keys(g.decks).forEach(did => { const d = state.decks[did]; if (!d) return; const ids = new Set(g.decks[did]); d.cards.forEach(c => { if (ids.has(c.id) && !c.draft && !used.has(did + "|" + c.id)) sec.cards.push(Object.assign({}, c, {deckId: did})); }); });
+      Object.keys(g.decks).forEach(did => { const d = state.decks[did]; if (!d) return; const ids = new Set(g.decks[did]); d.cards.forEach(c => { if (ids.has(c.id) && !c.draft && !c.suspended && !used.has(did + "|" + c.id)) sec.cards.push(Object.assign({}, c, {deckId: did})); }); });
       if (g.noteId && state.notes[g.noteId] && !topicsOf(ex).some(t => (t.links || []).some(l => l.k === "note" && l.id === g.noteId))) { const n = state.notes[g.noteId]; sec.notes.push({id: n.id, title: noteName(n), text: n.text}); }
       if (sec.cards.length || sec.notes.length) out.push(sec);
     });
@@ -150684,7 +151146,7 @@ const AUTOPILOT = (() => {
     const sec = (h, rows) => `<h3 class="kb-h">${esc(h)}</h3><table class="kb-t"><tbody>${rows.join("")}</tbody></table>`;
     openSheet(`<div class="sheet kb-sheet">${head("Keyboard Shortcuts")}<div class="sheet-body">
       <p class="mini" style="margin:0">These work when you're not typing in a box.</p>
-      ${sec("Anywhere", [row(["N"], "New task"), ...(typeof CAPTURE_OFF !== "undefined" && CAPTURE_OFF ? [] : [row(["C"], "Quick Capture")]), row([MOD + "+K"], "Search everything"), row([MOD + "+,"], "Settings"), row([MOD + "+Z"], "Undo the last delete"), row(["?"], "Show this list"), row(["Esc"], "Close a sheet")])}
+      ${sec("Anywhere", [row(["N"], "New task"), ...(typeof CAPTURE_OFF !== "undefined" && CAPTURE_OFF ? [] : [row(["C"], "Quick Capture")]), row([MOD + "+K"], "Search everything"), row([MOD + "+,"], "Settings"), row([MOD + "+Z"], "Undo the last change"), row(["?"], "Show this list"), row(["Esc"], "Close a sheet")])}
       ${sec("Go To", VIEWS_KEYS.map(([t], i) => row(appWin() ? [String(i + 1), MOD + "+" + (i + 1)] : [String(i + 1)], viewName(t))))}
       ${sec("Flashcards", [row(["Space"], "Flip the card"), `<tr><th scope="row">${kbd("1")} to ${kbd("4")}</th><td>Again, Hard, Good or Easy (after flipping)</td></tr>`, row(["Enter"], "Next question in a quiz"), row(["Esc"], "End the study session or quiz")])}
       ${sec("Notes", [row(["Enter"], "Open the selected note's options, then again to type in it"), row(["Esc"], "Close the open note"), row(["Arrow keys"], "Move the selected note"), row(["[", "]"], "Turn the selected note"), row([MOD + "+Enter"], "Finish editing a note")])}
@@ -151217,7 +151679,10 @@ const AUTOPILOT = (() => {
   const applyTextSize = () => { const v = tsNow(); if (v === "d") root.removeAttribute("data-ts"); else root.setAttribute("data-ts", v); };
   const hcPref = () => ls("studyboard:contrast") === "1";
   function applyContrast(){ const on = hcPref() || !!(mqContrast && mqContrast.matches); if (on) root.setAttribute("data-hc", "1"); else root.removeAttribute("data-hc"); }
-  applyTextSize(); applyContrast();
+  // Readable Font: a plainer typeface with more space between letters, words and lines (easier with dyslexia), on this device
+  const rfPref = () => ls("studyboard:readable") === "1";
+  function applyReadable(){ if (rfPref()) root.setAttribute("data-readable", "1"); else root.removeAttribute("data-readable"); }
+  applyTextSize(); applyContrast(); applyReadable();
 
   /* ================= Time zones ================= */
   /* TZ-CORE-START */
@@ -151285,6 +151750,8 @@ const AUTOPILOT = (() => {
     const tzr = homeZone(), cur = deviceZone(), differs = SBTZ_CORE.zoneChanged(tzr, cur);
     return `<div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Animations<span class="sub" data-anim-status>${esc(statusText())}</span></span>${seg("anim-mode", [["full", "On"], ["off", "Off"]], effPref(), "Animations")}</div>
     <div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Text Size</span>${seg("text-size", TS, tsNow(), "Text size")}</div>
+    <div class="cap-row" data-group="access"><span style="flex:1;font-weight:600">Readable Font<span class="sub">A plainer typeface with more space between letters, words and lines. Many people with dyslexia find it easier to read.</span></span><label class="anim-tog"><input type="checkbox" data-act="a11y-font" ${rfPref() ? "checked" : ""}> On</label></div>
+    <div class="cap-row" data-group="access"><span style="flex:1;font-weight:600">Reduce Motion<span class="sub">Turns off animations, the same as Animations in Appearance.</span></span><label class="anim-tog"><input type="checkbox" data-act="a11y-motion" ${effPref() === "off" ? "checked" : ""}> On</label></div>
     <div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">High Contrast and Calm Backgrounds<span class="sub">Dims and blurs theme scenery and makes cards and text stronger. Turns on by itself if your device asks for more contrast.</span></span><label class="anim-tog"><input type="checkbox" data-act="a11y-contrast" ${hcPref() ? "checked" : ""}> On</label></div>
     <div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">Sound Effects<span class="sub">Short, happy sounds when you earn credits, open a chest, spin the prize wheel, unlock an accessory, pass a quiz and a few other big moments. Never while you type or scroll. <button type="button" class="link-btn" data-act="sfx-try">Try It</button></span></span><label class="anim-tog"><input type="checkbox" data-act="sfx" ${window.SBSFX && SBSFX.on() ? "checked" : ""}> On</label></div>${(() => { const v = window.SBSFX && SBSFX.volume ? Math.round(SBSFX.volume() * 100) : 50, off = !(window.SBSFX && SBSFX.on()); return `
     <div class="cap-row sfx-vol-row" data-group="appearance"><label for="sfxVol" style="flex:1;font-weight:600">Sound Effects Volume<span class="sub">How loud the sound effects are.</span></label><span class="sfx-vol"><input type="range" id="sfxVol" data-sfx-vol min="0" max="100" step="5" value="${v}" aria-valuetext="${v}%"${off ? " disabled" : ""}><output for="sfxVol" data-sfx-vol-out>${v}%</output></span></div>`; })()}
@@ -151321,6 +151788,8 @@ const AUTOPILOT = (() => {
     if (act === "sfx-try") { if (window.SBSFX) { if (!SBSFX.on()) toast("Turn Sound Effects on to hear them."); else { SBSFX.play("chest", {rarity: "rare"}); setTimeout(() => SBSFX.play("coinLand"), 1300); } } return true; }
     if (act === "sfx") { if (window.SBSFX) { SBSFX.set(el.checked); if (el.checked) SBSFX.play("coinLand"); } const r = document.getElementById("sfxVol"); if (r) r.disabled = !el.checked; return true; }
     if (act === "haptics") { ls(HAPTIC_KEY, el.checked ? null : "off"); if (el.checked) sbHaptic("tap", {force: true}); return true; }
+    if (act === "a11y-font") { ls("studyboard:readable", el.checked ? "1" : null); applyReadable(); return true; }
+    if (act === "a11y-motion") { setPref(el.checked ? "off" : "full"); dlg.querySelectorAll('[data-act="anim-mode"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.id === effPref())); return true; }
     if (act === "a11y-contrast") { ls("studyboard:contrast", el.checked ? "1" : null); applyContrast(); try { artSig = ""; renderSkinArt(); } catch (e) {} return true; }
     if (act === "tz-keep") { ls(ACK_KEY, deviceZone()); closeNote(); refreshAfterZone(); return true; }
     if (act === "tz-shift") { ls(HOME_KEY, deviceZone()); ls(ACK_KEY, deviceZone()); closeNote(); refreshAfterZone(); try { toast("School sites will use " + city(deviceZone()) + " time from the next sync."); } catch (e) {} return true; }
@@ -151538,7 +152007,7 @@ const AUTOPILOT = (() => {
     }
     if (wantCsv) {
       say("Writing the spreadsheet files…", 0.4); await tick();
-      const csvs = TB.toCsvFiles(data, {tasks: inc.has("tasks"), notes: inc.has("notes"), grades: inc.has("grades"), decks: inc.has("decks"), courses: inc.has("courses"), events: inc.has("events"), sessions: inc.has("sessions")});
+      const csvs = TB.toCsvFiles(data, {tasks: inc.has("tasks"), notes: inc.has("notes"), grades: inc.has("grades"), decks: inc.has("decks"), courses: inc.has("courses"), events: inc.has("events"), sessions: inc.has("sessions"), live: true});
       Object.keys(csvs).forEach(n => entries.push({name: n, data: csvs[n]}));
     }
     return entries;
@@ -151590,8 +152059,9 @@ const AUTOPILOT = (() => {
 /* Board notices */
 (() => {
   let more = false;
-  // kept out of the fold: the free plan's one offer card (99-offers.js) shows without opening Notices
-  const KEEP = ["bn-more", "fgs-strip", "sem-card-b", "gs-card", "offer-card"];
+  // kept out of the fold: the free plan's one offer card (99-offers.js) shows without opening Notices, and so does the Rough Week
+  // banner: a student opening the app in a bad week sees the way out at once, not a "Notices" button
+  const KEEP = ["bn-more", "fgs-strip", "sem-card-b", "gs-card", "offer-card", "rw-banner"];
   const PRI = ["wkr-card", "rw-banner", "crunch-card", "sem-card-b", "nudge", "fgs-intro"];
   const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   function mergeWeek(v){
@@ -151877,6 +152347,9 @@ setInterval(() => { try { trashEnforce(); } catch(e) {} }, 36e5);
 setInterval(() => { const d = todayISO(); if (d !== ui._day) { ui._day = d; scheduleRender(); setTimeout(() => dailyQuote(false), 1000); } }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => dailyQuote(false), 800); });
 ui._day = todayISO();
+
+// Test handle for the workflow-simulation fixes (only when a test page sets window.__SB_TEST)
+if (window.__SB_TEST) window.__sbWfx = {fire, markReviewDay, fcDayMap, classicDue, parseCards, ruleCopies, newTask, TASK_RX, DOCLINK, TB};
 /* ===== module: 99-smooth.js ===== */
 /* Smooth reveals: tabs, sheets, menus and opened sections ease in (opacity and movement only, so they stay fast) */
 (function(){

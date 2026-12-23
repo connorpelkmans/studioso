@@ -14,7 +14,7 @@
     opts = opts || {};
     if (!opts.fix && FC.st === state && FC.at === state.updated && FC.by.has(gr.c.id)) return FC.by.get(gr.c.id);
     if (FC.st !== state || FC.at !== state.updated) FC = {st: state, at: state.updated, by: new Map()};
-    const f = G().forecast(m.GRULES, gr.items, gr.R, gr.D, {seed: G().seedOf(gr.c.id), runs: opts.runs || 2000, scale: gr.g.scale, add: gr.xcGot || 0, fix: opts.fix});
+    const f = G().forecast(m.GRULES, gr.items, gr.R, gr.D, {seed: G().seedOf(gr.c.id), runs: opts.runs || 2000, scale: gr.g.scale, add: (gr.xcGot || 0) + (gr.curveAdd || 0), fix: opts.fix});
     if (!opts.fix) FC.by.set(gr.c.id, f);
     return f;
   }

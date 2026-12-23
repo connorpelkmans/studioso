@@ -103,3 +103,6 @@ html.kb-open .top-add{display:none!important}
 .sfx-vol output{min-width:3.2em;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:var(--muted)}
 /* (also on tablets, where Settings' side list leaves the row too narrow: the title broke into "Sound Effects / Volume" beside the slider) */
 @media (max-width:900px){.sfx-vol-row{flex-wrap:wrap}.sfx-vol{width:100%}.sfx-vol input[type=range]{flex:1;width:auto}}
+/* Readable Font (Settings > Accessibility) */
+html[data-readable] body,html[data-readable] input,html[data-readable] textarea,html[data-readable] select,html[data-readable] button{font-family:Verdana,"Atkinson Hyperlegible",Tahoma,"Segoe UI",sans-serif;letter-spacing:.03em;word-spacing:.12em}
+html[data-readable] body{line-height:1.6}

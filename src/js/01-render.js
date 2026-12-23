@@ -1089,7 +1089,10 @@ function ruleCopies(base, rule){
   const dates = rule.days && rule.days.length ? SBCAPTURE.core.ruleDates(rule, base.due, until).filter(d => d > base.due) : repeatDates(base.due, rule.every, until);
   return {copies: repeatCopiesAt(base, dates.slice(0, 120)), until};
 }
+// A day off from school (School Days: a holiday, reading week, spring break): coursework that repeats skips it
+function schoolOffOn(d){ try { return !!(window.SBSCHOOL && state.settings && state.settings.school && SBSCHOOL.off(state.settings.school, d)); } catch (e) { return false; } }
 function repeatCopiesAt(base, dates){
+  if (base.courseId) dates = dates.filter(d => !schoolOffOn(d));
   const off = dayDiff(base.start || base.due, base.due);
   return dates.map((d, i) => {
     const keep = {}; ["title", "courseId", "type", "time", "priority", "notes", "hours", "weight", "difficulty", "late", "latePen", "location", "team", "reading", "link", "seriesId", "pages"].forEach(k => { if (base[k] !== undefined) keep[k] = clone(base[k]); });
