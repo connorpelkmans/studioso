@@ -411,9 +411,8 @@ async function run(id){
   if (lockedFor(id) && left(id) <= 0) { R.view = "locked"; draw(); return; }
   if (!R.rubric.trim()) { R.err = "Add the rubric first: paste it, or choose the file."; draw(); return; }
   if (R.draft.trim().split(/\s+/).length < 30) { R.err = R.draft.trim() ? "Your draft is too short to check. Paste at least a paragraph, upload it or pick a file." : "Add your draft first: paste it, upload it or pick a file."; draw(); return; }
-  // the free plan's free check is taken on the server before the AI starts; a failed one is given back only by the AI Worker
-  let took = false;
-  if (lockedFor(id)) { R.busy = true; const ok = await PLAN.takeRun("rubric", id); R.busy = false; if (!ok) { draw(); return; } took = true; }
+  // the free plan's free check is taken once the AI has checked the draft (below): an AI error, an answer that makes no sense or a
+  // cancel costs nothing. The check above already stops a month whose free one is spent before the AI starts
   const cr = crits(), draft = RBC.clip(R.draft, 60000), c = courseOf(t.courseId);
   const ac = typeof AbortController === "function" ? new AbortController() : null;
   R.ac = ac; R.busy = true; R.err = ""; draw();
@@ -422,7 +421,12 @@ async function run(id){
       parts: [{text: RBC.prompt({title: t.title, course: c ? courseLabel(c) : "", crits: cr, rubric: R.rubric, draft, brief: briefOf(t)})}]});
     if (ac && ac.signal.aborted) return;
     const out = RBC.parse(res && res.data, cr, draft.text);
+    // an answer that makes no sense costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+    if (!out && lockedFor(id) && PLAN.freeFail) { await PLAN.freeFail("rubric", id, {tool: "paper"}); if (ac && ac.signal.aborted) return; }
     if (!out) throw Object.assign(new Error("The AI's answer didn't make sense. Try again."), {code: "bad"});
+    // the check worked: this month's free one is taken now, on the server (if it can't be, takeRun says why and nothing is kept)
+    if (lockedFor(id) && !(await PLAN.takeRun("rubric", id))) { if (R.ac === ac) { R.busy = false; R.ac = null; } if (R.tid === id && shown()) draw(); return; }
+    if (ac && ac.signal.aborted) return;
     // kept on the task (the last 5), so it is there after the app is closed and the next check can say what changed; a rubric the
     // student pasted or picked is kept with it, so it is asked for once
     const now = state.tasks[id];
@@ -434,7 +438,7 @@ async function run(id){
     }
     Object.assign(R, {res: out, run: runRec, cut: draft, view: "result", saved: 0});
   } catch (e) {
-    // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+    // (nothing to give back: the free check is taken only once the AI has checked the draft)
     if ((ac && ac.signal.aborted) || (e && e.code === "cancelled")) return;
     R.err = (e && e.message) || "Couldn't check your draft right now. Try again.";
     if (e && e.code === "nokey") R.view = "nokey";

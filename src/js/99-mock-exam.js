@@ -481,9 +481,10 @@ function open(exId){
     if (lockedHere(exId) && left() <= 0) { sheetDrop("mock"); lockedSheet(ex); return; }
     const go = $("#mkGo"), minutes = Math.round(Number($("#mkMin").value));
     if (!(minutes >= 5 && minutes <= 300)) { fail("Set the time allowed, from 5 to 300 minutes."); return; }
-    // the free plan's free mock is taken on the server before the AI starts; a failed one is given back only by the AI Worker
+    // the free plan's free mock is taken once the paper is written (below): too little material, an AI error or a cancel costs
+    // nothing. The check above already stops a term whose free one is spent before the AI starts
+    if (S.busy) return;
     let took = false;
-    if (lockedHere(exId)) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("mock", exId, {quiet: true, why: WHY}); S.busy = false; if (!ok) return; took = true; }
     go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading your material…`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -510,6 +511,8 @@ function open(exId){
       const reuse = pastText ? MOCK.reuseIndex(pastText, mat.text) : null;
       const gapOk = !!(S.past || S.style);
       let qs = paperOf(r.data || {}, {reuse, copy, max: S.n, gapOk, plan: P});
+      // a paper that can't be used costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+      if (qs.length < Math.min(5, S.n) && lockedHere(exId) && PLAN.freeFail) { S.busy = true; await PLAN.freeFail("mock", exId, {tool: "exam", why: WHY}); S.busy = false; if (S.dropped) return; }
       if (qs.length < Math.min(5, S.n)) throw aiErr("empty", "Couldn't write a full paper from that material. Try again, or link more notes to the exam's topics.");
       // checked before the student sees it: the app's own checks, then the AI as the examiner, who rewrites what's wrong
       let fixed = 0;
@@ -519,6 +522,14 @@ function open(exId){
       S.busy = false; if (S.dropped) return;
       const fmtNotes = ((P && P.format) || String((r.data || {}).format || "")).trim().slice(0, 1500);
       if (S.past && fmtNotes) saveStyle(ex.courseId, Object.assign({name: S.past.name, notes: fmtNotes, at: Date.now()}, S.shape && S.shape.asked ? {asked: S.shape.asked} : {}, S.shape && S.shape.minutes ? {minutes: S.shape.minutes} : {}));
+      // the term's free mock is taken now, on the server under its lock; if it can't be (spent on another device meanwhile, signed
+      // out, offline) takeRun says why and the paper isn't kept
+      if (lockedHere(exId)) {
+        S.busy = true; const ok = await PLAN.takeRun("mock", exId, {quiet: true, why: WHY}); S.busy = false;
+        if (S.dropped) return;
+        if (!ok) { plain(); status.textContent = ""; go.disabled = false; go.classList.remove("busy"); return; }
+        took = true;
+      }
       // saved as a quiz in the course's deck (a quiz-only deck is made when the course has none)
       const cur = decksArr().find(d => d.courseId === (ex.courseId || "") && !isQuizHolder(d)) || decksArr().find(d => d.courseId === (ex.courseId || ""));
       const d = cur ? clone(cur) : normDeck({id: uid(), created: Date.now(), quizOnly: true, name: `${c ? courseLabel(c) + " " : ""}Mock Exams`.slice(0, 120), courseId: ex.courseId || ""});
@@ -530,7 +541,7 @@ function open(exId){
       sheetDrop("mock");
       ready({exId, deckId: d.id, quizId: qz.id, qs, minutes, short: qs.length < S.n ? S.n : 0, unread: mat.unread, whole: mat.whole, fixed, gaps: qs.filter(q => q.source === GAP).length});
     } catch (e) {
-      // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+      // (nothing to give back: the free mock is taken only once the paper is written)
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
       if (sheetKept("mock")) toast("Couldn't write your mock exam. Open it again to see why.", null, {label: "Open", fn: () => sheetResume("mock")}, {error: true});
