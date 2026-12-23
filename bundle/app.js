@@ -2374,9 +2374,8 @@ const SB_DEFAULT = {"url": "https://pivcmrqcjseycjkbocmc.supabase.co", "key": "s
 const SB_HOSTED = !!(SB_DEFAULT.url && SB_DEFAULT.key);
 // When a server feature isn't switched on yet
 function srvSetup(what, file){ return SB_HOSTED && !sbCustom() ? `${what} isn't available yet. Please check back soon.` : `${what} needs one more setup step on your server: run ${file} from the setup guide, then try again.`; }
-// supabase-js 2.117.2 (UMD)
+// supabase-js 2.117.2 (UMD), served from vendor/ only: the page's policy allows no CDN scripts (scripts/csp.js, tests/csp.test.js)
 const SBJS_LOCAL = "vendor/supabase-js-2.117.2.umd.js";
-const SBJS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js";
 const SBJS_SRI = "sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok";
 const SB_BUCKET = "studioso-files";
 const SB_CFG = "studioso:sb";
@@ -5294,9 +5293,10 @@ function aiWaiting(d){ AI_WAITING = Math.max(0, AI_WAITING + d); try { document.
 // intent) is written at a low temperature unless the caller sets one: a small model at 0.4 rewords and drifts more than a big one
 // does, and these answers are checked against the material's own wording. Talk and explanations keep 0.4.
 const DEV_EXACT_TASK = /^(cards|cards-light|quiz|cases|topics|summary|classify|ocr|transcribe|transcript|photo|capture|syllabus|title|linknotes|outline|check|grade|rubric|ask-pdf|quickadd|task|triage|mathread|estimate)$/;
-async function aiCall({system, parts, schema, maxTokens = 24000, temperature, onStatus, onPartial, fast = false, timeout, auto = false, task = "", signal, search = false, urlContext = false, tool = "", item = "", itemDue = "", quiet = false}){
+async function aiCall({system, parts, schema, maxTokens = 24000, temperature, onStatus, onPartial, fast = false, timeout, auto = false, task = "", signal, search = false, urlContext = false, tool = "", item = "", itemDue = "", quiet = false, check = false}){
   const arguments0 = arguments[0];
   // tool: the Pro tool this AI step belongs to ("exam", "paper", ...), for Starter AI; item and itemDue: the exam or paper it's for
+  // check: a second look at something just made (the Mock Exam's review), so Starter AI doesn't count it as one more thing made
   let cfg = aiCfg(auto ? "" : tool);
   try { if (window.SBAREA) system = SBAREA.aiSystem(system); } catch (e) {}
   const devTemp = temperature == null ? (DEV_EXACT_TASK.test(task) ? 0.2 : 0.4) : temperature; if (temperature == null) temperature = 0.4;
@@ -5321,7 +5321,7 @@ async function aiCall({system, parts, schema, maxTokens = 24000, temperature, on
   try {
     if (cfg.provider === "studyboard") {
       const backup = aiProBackup(cfg.keys || {}) || (aiDevReady() ? "device" : "");
-      const st = cfg.starter ? {tool: cfg.starter, item, itemDue} : null, before = st ? Object.assign({}, aiStarter() || {}) : null;
+      const st = cfg.starter ? {tool: cfg.starter, item, itemDue, check} : null, before = st ? Object.assign({}, aiStarter() || {}) : null;
       // Apple's own models first, for the jobs they do well, where they're available (01-ai-apple.js); otherwise, or if their answer
       // isn't good enough, Claude as always
       if (typeof appleTry === "function") {
@@ -8142,7 +8142,7 @@ const aiStarterLineHtml = tool => { const l = aiStarterLine(tool); return l ? `<
    that it just went to 25% or less */
 function aiStarterDone(o, task, before){
   const s = aiStarter(); if (!s || o.tool === "everyday") return;
-  stMemSet(m => { const k = o.tool + ":" + task; m.made[k] = (m.made[k] || 0) + 1; });
+  if (!o.check) stMemSet(m => { const k = o.tool + ":" + task; m.made[k] = (m.made[k] || 0) + 1; });
   const mem = stMem();
   if (!mem.seen.first) { stMemSet(m => { m.seen.first = Date.now(); }); setTimeout(() => { try { toast(`You have AI for Pro tools for your first ${STARTER_MONTHS} months. See how much is left in AI Features.`, null, {label: "See", fn: aiStarterSeeAi}); } catch (e) {} }, 700); return; }
   const b = aiStarterBucket(o.tool), key = b === "shared" ? "weekLeft" : b + "Left", was = Number((before || {})[key]), now = Number(s[key]);
@@ -8658,7 +8658,7 @@ function devNoneText(){
   const gpu = !!(navigator.gpu || (window.__SB_TEST && window.__SB_GPU_STUB));
   if (devPhone()) return "Free AI that runs on your own device isn't available in this phone's browser. On a computer, Chrome, Edge and Safari run it for free; on iPhone, the Studyboard app uses Apple Intelligence. A free key below works everywhere.";
   if (!gpu) return "This browser can't run AI on your computer (it doesn't support WebGPU). An up-to-date Chrome, Edge or Safari can, for free and without a key. Or add a free key below.";
-  return "This computer's graphics chip doesn't have enough memory to run free AI here. A free key below works instead.";
+  return "This computer can't run the free AI itself. A free key below works instead.";
 }
 function devUnreadable(r, what){
   const L = devLabel(), hand = r.engine === "tesseract" && r.text.length >= 15;
@@ -9034,7 +9034,7 @@ function e4bDownload(){
       }
       if (!e4bNetOk()) { DEVAI.e4b = "waiting"; return; }
       try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
-      try { const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; if (est && est.quota && est.quota - est.usage < E4B.size * (1 - await e4bHave()) + 1073741824) { DEVAI.e4b = "full"; try { scheduleRender(); } catch (e) {} return; } } catch (e) {}
+      try { const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; if (est && est.quota && est.quota - est.usage < E4B.size * (1 - await e4bHave()) + 1073741824) { DEVAI.e4b = "full"; try { e4bPaint(); scheduleRender(); } catch (e) {} return; } } catch (e) {}
       // (parts from before they were checked on arrival: checked now, and any that don't match are downloaded again below)
       if (!e4bChecked()) await e4bCheckParts();
       const cache = await caches.open(E4B.cache), have = new Set((await cache.keys()).map(r => r.url)), missing = [];
@@ -23496,14 +23496,12 @@ const PDFW_URL = "vendor/pdfjs/pdf.worker.min.mjs";
 function loadScript(src, integrity){
   return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; if (integrity) { s.integrity = integrity; s.crossOrigin = "anonymous"; } s.onload = res; s.onerror = () => rej(new Error("Couldn't load " + src)); document.head.appendChild(s); });
 }
-// Same-origin vendored copy first, then the CDN; both must match the pinned hash
+// The same-origin vendored copy, checked against the pinned hash. There's no CDN fallback: the page's policy blocks scripts from
+// any CDN, so trying one only raised a policy violation
 async function loadSupabaseLib(){
-  const tried = [];
-  for (const src of [SBJS_LOCAL, SBJS]) {
-    try { await loadScript(src, SBJS_SRI); if (window.supabase) return; tried.push(src + " (loaded but no client)"); }
-    catch(e) { tried.push(src); }
-  }
-  throw new Error("Couldn't load the sign-in library from any source (" + tried.join(", ") + "). Offline, blocked by a network filter, or the file failed its integrity check.");
+  const src = SBJS_LOCAL;
+  try { await loadScript(src, SBJS_SRI); } catch(e) { throw new Error("Couldn't load the sign-in library (" + src + "). Offline, blocked by a network filter, or the file failed its integrity check."); }
+  if (!window.supabase) throw new Error("Couldn't load the sign-in library (" + src + " loaded but no client).");
 }
 // One set of options for every PDF opened
 const PDF_OPTS = {isEvalSupported: false, disableFontFace: true, enableXfa: false, useWasm: false, useSystemFonts: false, stopAtErrors: false, maxImageSize: 16777216, verbosity: 0};
@@ -123706,6 +123704,9 @@ var SBWB = null;
     trayDraw(); bindPointer(); bindKeys();
     STAGE.addEventListener("click", onStageClick);
     if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(frame);
+    // the board never scrolls inside its frame: focusing something near its edge (a text box, the selection menu) scrolled it,
+    // which slid the ink off the pointer until the next redraw. (overflow:clip stops it; this is for browsers without clip)
+    frame.addEventListener("scroll", () => { if (frame.scrollLeft || frame.scrollTop) { frame.scrollLeft = 0; frame.scrollTop = 0; } });
     if (document.fonts && document.fonts.load) Promise.all(FONTS.map(f => document.fonts.load(`40px ${f[2]}`))).then(() => { MEAS.clear(); itemsDraw(true); dirty(); }).catch(() => {});
   }
   // The drawing surfaces only ever grow: a smaller board draws into the top-left of them (the frame clips the rest), so a
@@ -124282,6 +124283,8 @@ var SBWB = null;
 
   /* The marker tray (tools under the board) */
   function setTool(t){ fontMenu(false); if (ED && t !== "text") endText(); if (t !== "select" && SEL) select(null); T.tool = t; saveT(); trayDraw(); dirty(true); }
+  // the open writing style or text size menu (fontMenu)
+  let FM = null;
   function trayDraw(){
     if (!tray) return;
     // Editing or selecting text shows the text options, so size and writing style apply to it
@@ -124309,6 +124312,8 @@ var SBWB = null;
       <div class="wb-hist" role="group" aria-label="Undo and redo">${b("undo", "", "Undo (Ctrl+Z)", IC.undo, false, ' class="wb-u"')}${b("redo", "", "Redo (Ctrl+Shift+Z)", IC.redo, false, ' class="wb-r"')}</div>
       <button type="button" class="wb-fold" data-wb="fold" aria-label="Hide tools" title="Hide Tools" aria-expanded="true">${IC.fold}</button>
       <div class="wb-opts">${opts}</div>`;
+    // a writing style or size menu that's open stays open across the redraw: its new button says so
+    if (FM) { const fb = tray.querySelector(`.wb-fontpick[data-id="${FM.dataset.kind}"]`); if (fb) fb.setAttribute("aria-expanded", "true"); }
     frame.dataset.tool = t0;
     miniDraw(t0);
     trayState();
@@ -124339,7 +124344,6 @@ var SBWB = null;
     if (had) (on ? m : fb) && (on ? m : fb).focus({preventScroll: true});
   }
   // A writing style
-  let FM = null;
   // kind: "font" (writing style) or "size" (text size)
   function fontMenu(open, kind){
     const wasKind = FM && FM.dataset.kind;
@@ -124732,7 +124736,7 @@ html:has(#wbHost) body,html:has(#wbHost) body *{-webkit-user-select:none;user-se
 html:has(#wbHost) body :is(input,textarea,[contenteditable="true"]){-webkit-user-select:text;user-select:text}
 .wb-stage{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:10px 10px 8px;border-radius:18px;background:linear-gradient(180deg,#EEF1F4,#D4DAE1 60%,#C5CCD4);box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(0,0,0,.08),0 8px 24px rgba(20,30,45,.16)}
 .wb-stage.wb-dk{background:linear-gradient(180deg,#5B636E,#3E454E 60%,#353B43);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 24px rgba(0,0,0,.4)}
-.wb-frame{position:relative;flex:1;min-height:0;overflow:hidden;border-radius:10px;background:#FDFEFE;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;outline:none;cursor:crosshair}
+.wb-frame{position:relative;flex:1;min-height:0;overflow:hidden;overflow:clip;border-radius:10px;background:#FDFEFE;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;outline:none;cursor:crosshair}
 .wb-frame::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12),inset 0 2px 8px rgba(0,0,0,.12);pointer-events:none;z-index:2}
 .wb-frame:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent)}
 .wb-frame[data-tool=select]{cursor:default}.wb-frame[data-tool=text]{cursor:text}.wb-frame[data-tool=hand],.wb-frame.pan-ready{cursor:grab}.wb-frame.panning{cursor:grabbing}.wb-frame[data-tool=eraser]{cursor:none}
@@ -134570,7 +134574,7 @@ async function review(qs, o){
   const found = chk.flags.map(f => `- Question ${f.n}: ${WHY_SAY[f.why] || f.why}${f.with ? ` (question ${f.with})` : ""}.`).concat(chk.missing.length ? [`- No question on: ${chk.missing.join("; ")}.`] : []);
   const parts = [{text: `COURSE MATERIAL\n\n${o.mat.text}`},
     {text: `Exam: ${o.ex.title}. Topics: ${(o.topics.length ? o.topics.map(t => t.name) : [o.ex.title]).join("; ")}.\n\nTHE PAPER'S PLAN\n${String(o.blueprint || "").slice(0, 12000) || "(none)"}\n\nTHE PAPER (${qs.length} questions; * marks a correct option)\n\n${paperText(qs)}\n\nTHE APP'S CHECKS FOUND\n${found.length ? found.join("\n") : "Nothing."}`}];
-  const r = await aiCall({task: "quiz", tool: "exam", item: o.ex.id, itemDue: o.ex.due, maxTokens: 24000, temperature: 0.2, schema: FIX_SCHEMA(), system: REVIEW, signal: o.signal, parts});
+  const r = await aiCall({task: "quiz", tool: "exam", item: o.ex.id, itemDue: o.ex.due, check: true, maxTokens: 24000, temperature: 0.2, schema: FIX_SCHEMA(), system: REVIEW, signal: o.signal, parts});
   const out = qs.slice(), done = new Set(), cap = Math.ceil(qs.length / 2);
   ((r.data && r.data.fixes) || []).forEach(f => {
     const i = Number(f && f.n) - 1; if (!(i >= 0 && i < qs.length) || done.has(i) || done.size >= cap) return;
@@ -150253,8 +150257,9 @@ const AUTOPILOT = (() => {
         e.preventDefault(); e.stopPropagation(); csClose();
         if (sel.value !== o.value) { sel.value = o.value; csDot(sel); sel.dispatchEvent(new Event("input", {bubbles: true})); sel.dispatchEvent(new Event("change", {bubbles: true})); }
         // back to the dropdown only for a pick made with the keyboard: on iPad and iPhone, focusing a dropdown during a tap opens the
-        // system's own picker on top, a second course selector
-        if (Date.now() - csKeyAt < 600) try { sel.focus({preventScroll: true}); } catch (err) {}
+        // system's own picker on top, a second course selector. A key pressed in the last moment isn't enough on its own (a tap
+        // right after a keyboard pick counted as one): the click must also come from a key, which gives it no click count
+        if (e.detail === 0 && Date.now() - csKeyAt < 600) try { sel.focus({preventScroll: true}); } catch (err) {}
       });
       menu.appendChild(b);
     });
@@ -150438,7 +150443,9 @@ const AUTOPILOT = (() => {
             copy.appendChild(c); slot.appendChild(copy);
             const lb = live.querySelector(".cp-breathe .cp-rig"), cb = c.querySelector(".cp-breathe .cp-rig");
             const la = lb && lb.getAnimations()[0], ca = cb && cb.getAnimations()[0];
-            if (la && ca) try { ca.currentTime = la.currentTime; } catch (e) {}
+            // share the live hover's start time rather than copying its current time: the copy's animation is still waiting for
+            // its first frame here (after a redraw that can be several frames), and a copied time would stand still until then
+            if (la && ca) try { if (la.startTime != null) ca.startTime = la.startTime; else ca.currentTime = la.currentTime; } catch (e) {}
             head._sync = () => { const a1 = lb && lb.getAnimations()[0], a2 = cb && cb.getAnimations()[0]; if (a1 && a2) try { a1.currentTime = a2.currentTime; } catch (e) {} };
           } else { copy.innerHTML = face.innerHTML; slot.appendChild(copy); }
         }
@@ -150449,11 +150456,14 @@ const AUTOPILOT = (() => {
         // the copy and the live companion (the same size, in the same spot) swap in a single frame once it has landed: never two
         const done = () => { ring.style.opacity = ""; ring.style.transition = ""; };
         a.finished.then(done, done);
-        head._copy = copy;
+        head._copy = copy; head._ringA = a;
       }
     }
-    const ms = on ? MORPH : UNFOLD;
-    head._t = setTimeout(() => { head.style.height = ""; if (head._sync) { head._sync(); head._sync = null; } r.classList.remove("cpt-morph", "cpt-unfold"); if (head._copy) { head._copy.remove(); head._copy = null; } follow(false); }, ms + 20);
+    const ms = on ? MORPH : UNFOLD, ringA = on ? null : head._ringA, gen = head._gen = (head._gen || 0) + 1; head._ringA = null;
+    const settle = () => { if (head._gen !== gen) return; head.style.height = ""; if (head._sync) { head._sync(); head._sync = null; } r.classList.remove("cpt-morph", "cpt-unfold"); if (head._copy) { head._copy.remove(); head._copy = null; } follow(false); };
+    // the swap back to the live companion waits for the circle to land: its animation only starts on the next frame, which
+    // after a redraw (or on a slow phone) can be a good while after this, and swapping early shows a smaller copy pop to full size
+    head._t = setTimeout(() => { if (ringA && ringA.playState === "running") ringA.finished.then(settle, settle); else settle(); }, ms + 20);
     follow(pin);
   }
   document.addEventListener("focusin", e => { if (e.target && e.target.id === "cptIn" && isPhone()) { clearTimeout(typeT); typing(true); } });
@@ -151080,7 +151090,11 @@ const AUTOPILOT = (() => {
   let gov = 0;
   const IDLE_MS = 5 * 60000;
 
-  const reduceSys = () => !!(mqReduce && mqReduce.matches);
+  // Chromium only fires a media query's change event if nothing read its .matches since the setting changed, and the scenes and the
+  // companion ask for the level all the time (a 1s timer among them), so the switch to or from Reduce Motion could go unannounced and
+  // a scene kept playing. Whoever reads it first after a change announces it.
+  let reduceWas = !!(mqReduce && mqReduce.matches);
+  const reduceSys = () => { const m = !!(mqReduce && mqReduce.matches); if (m !== reduceWas) { reduceWas = m; try { queueMicrotask(() => emit(true)); } catch (e) { setTimeout(() => emit(true), 0); } } return m; };
   const batLow = () => !!(battery && battery.charging === false && battery.level < 0.2);
   const batCritical = () => !!(battery && battery.charging === false && battery.level < 0.08);
   // Reduced motion in Auto: only for a low battery (under 20% and not charging, or the phone's Low Power Mode)
@@ -151133,7 +151147,7 @@ const AUTOPILOT = (() => {
     if (DESK.getPower) DESK.getPower().then(set).catch(() => {});
     if (DESK.onPower) DESK.onPower(set);
   } } catch (e) {}
-  onMq(mqReduce, () => emit(true)); onMq(mqData, () => emit(true)); onMq(mqTouch, () => emit(true)); onMq(mqContrast, () => applyContrast());
+  onMq(mqReduce, () => { reduceSys(); emit(true); }); onMq(mqData, () => emit(true)); onMq(mqTouch, () => emit(true)); onMq(mqContrast, () => applyContrast());
   window.addEventListener("blur", () => { blurred = true; emit(); });
   window.addEventListener("focus", () => { blurred = false; lastInput = Date.now(); idle = false; emit(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { lastInput = Date.now(); idle = false; } emit(); });

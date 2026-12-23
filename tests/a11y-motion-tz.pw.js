@@ -1,22 +1,44 @@
 // Browser checks for Animations (reduced motion / low power), text size
-const path = require("path"), assert = require("assert");
+const path = require("path"), assert = require("assert"), http = require("http"), fs = require("fs");
 const {chromium, executablePath} = require("./pw");
-const F = "file://" + path.resolve(process.argv[2] || path.join(__dirname, "..", "index.html"));
+// Ocean's scene comes as a server pack (THEME-PACKS.md): the page is served over http with the tests' signing key in the app, and
+// the pack from the test pack server, as in scene-keyboard.e2e.js (from a file:// page with no pack the scene never showed, and the
+// frame counts below were the companion's)
+const PS = require("./pack-server"), ENT = require("./ent-token-fixture");
+const root = path.join(__dirname, ".."), INDEX = path.resolve(process.argv[2] || path.join(root, "index.html"));
+const MIME = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png"};
+const server = http.createServer((req, res) => { let p = decodeURIComponent(new URL(req.url, "http://x").pathname); const f = p === "/" ? INDEX : path.join(root, p);
+  if (!f.startsWith(root) && f !== INDEX || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end("no"); return; }
+  res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"});
+  if (f === path.join(root, "bundle", "app.js")) { res.end(ENT.patchApp(fs.readFileSync(f, "utf8"))); return; }
+  fs.createReadStream(f).pipe(res); });
+let F = "";
 let n = 0; const ok = (c, m) => { assert(c, m); n++; console.log("ok -", m); };
 const seed = skin => ({courses: [{id: "c1", name: "Biology 101", code: "BIO 101", color: "#2C55D6"}], tasks: [
   {id: "t1", title: "Lab report", courseId: "c1", due: "2026-11-01", time: "23:59", status: "todo", type: "Assignment", created: 1},
   {id: "t2", title: "Essay draft", courseId: "c1", due: "2026-11-02", time: "23:59", status: "todo", type: "Assignment", created: 1}], settings: {capacity: 15, style: {skin},
   collPreview: {used: [skin], active: {id: skin, until: Date.now() + 5 * 60000, prev: {}}}}, updated: 1});
 async function mk(b, opts, skin, init) {
-  const ctx = await b.newContext(Object.assign({viewport: {width: 1280, height: 800}}, opts));
-  await ctx.addInitScript(([s, i]) => { try { localStorage.setItem("coursework:v2", JSON.stringify(s)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); } catch (e) {}
-    window.__raf = 0; const o = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => o(t => { window.__raf++; cb(t); });
+  const ctx = await b.newContext(Object.assign({viewport: {width: 1280, height: 800}, serviceWorkers: "block"}, opts));
+  // a free account with a 5-minute preview of the scene running (settings.collPreview): the server hands the pack out as a preview
+  await PS.route(ctx, c => c.preview ? {kind: "preview", ttl: 300, left: 2} : {status: 403, why: "pro"});
+  await ctx.addInitScript(([s, i]) => { window.__SB_TEST = true; try { localStorage.setItem("coursework:v2", JSON.stringify(s)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); } catch (e) {}
+    // Count the scene loop's own frames (its tick), wherever it runs. Scenes draw in a worker (20-scenes.js, WK) when the browser has
+    // OffscreenCanvas, else on the page; counting every requestAnimationFrame on the page measured the companion's motion watch instead
+    window.__raf = 0; const o = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => o(t => { if (cb && cb.name === "tick") window.__raf++; cb(t); });
+    const B = window.Blob, Wk = window.Worker, wks = [];
+    const TAP = "{const r=self.requestAnimationFrame.bind(self);let n=0;self.requestAnimationFrame=cb=>r(t=>{if(cb&&cb.name===\"tick\")n++;cb(t);});self.addEventListener(\"message\",e=>{if(e.data&&e.data.t===\"__frames\")postMessage({t:\"__frames\",id:e.data.id,n});});}\n";
+    if (B) { window.Blob = function (parts, o2) { if (Array.isArray(parts) && typeof parts[0] === "string" && parts[0].startsWith("self.SBPACK_REG")) parts = [TAP].concat(parts); return new B(parts, o2); }; window.Blob.prototype = B.prototype; }
+    if (Wk) { window.Worker = function (u, o2) { const w = new Wk(u, o2); const me = {w, n: 0}; wks.push(me); w.addEventListener("message", e => { if (e.data && e.data.t === "__frames") { me.n = e.data.n; const f = me.wait && me.wait[e.data.id]; if (f) f(); } }); return w; }; window.Worker.prototype = Wk.prototype; }
+    // frames so far: the page's, plus each scene worker's (asked for now; a worker that has gone keeps its last count)
+    let q = 0; window.__frames = () => Promise.all(wks.map(me => new Promise(res => { const id = ++q; (me.wait = me.wait || {})[id] = res; try { me.w.postMessage({t: "__frames", id}); } catch (e) { res(); } setTimeout(res, 300); }))).then(() => wks.reduce((a, me) => a + me.n, window.__raf));
     if (i) try { eval(i); } catch (e) {} }, [seed(skin), init || ""]);
   const p = await ctx.newPage(); p.errs = []; p.on("pageerror", e => p.errs.push(e.message)); return {ctx, p};
 }
 (async () => {
+  await new Promise(r => server.listen(0, r)); F = "http://localhost:" + server.address().port + "/";
   const b = await chromium.launch({executablePath});
-  const count = async p => { const a = await p.evaluate(() => window.__raf); await p.waitForTimeout(2500); return (await p.evaluate(() => window.__raf)) - a; };
+  const count = async p => { const a = await p.evaluate(() => window.__frames()); await p.waitForTimeout(2500); return (await p.evaluate(() => window.__frames())) - a; };
   const batt = l => `navigator.getBattery=()=>Promise.resolve(Object.assign(new EventTarget(),{level:${l},charging:false}));`;
   const res = {};
   for (const [name, opts, init] of [["auto", {}, ""], ["reduced-media", {reducedMotion: "reduce"}, ""], ["off", {}, "localStorage.setItem('studyboard:anim','off')"], ["calm", {}, "localStorage.setItem('studyboard:anim','calm')"], ["battery15", {}, batt(0.15)], ["battery5", {}, batt(0.05)]]) {
@@ -54,5 +76,5 @@ async function mk(b, opts, skin, init) {
     const cr = (a, c) => (Math.max(lum(a), lum(c)) + 0.05) / (Math.min(lum(a), lum(c)) + 0.05);
     ok(cr(worst.muted, worst.paper) >= 4.5 && cr(worst.muted, worst.surface) >= 4.5, `${skin} ${scheme}: muted text >= 4.5:1`); await ctx.close();
   }
-  await b.close(); console.log(`${n} browser checks passed`);
+  await b.close(); server.close(); console.log(`${n} browser checks passed`);
 })().catch(e => { console.error(e); process.exit(1); });

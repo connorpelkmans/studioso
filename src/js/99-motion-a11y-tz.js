@@ -21,7 +21,11 @@
   let gov = 0;
   const IDLE_MS = 5 * 60000;
 
-  const reduceSys = () => !!(mqReduce && mqReduce.matches);
+  // Chromium only fires a media query's change event if nothing read its .matches since the setting changed, and the scenes and the
+  // companion ask for the level all the time (a 1s timer among them), so the switch to or from Reduce Motion could go unannounced and
+  // a scene kept playing. Whoever reads it first after a change announces it.
+  let reduceWas = !!(mqReduce && mqReduce.matches);
+  const reduceSys = () => { const m = !!(mqReduce && mqReduce.matches); if (m !== reduceWas) { reduceWas = m; try { queueMicrotask(() => emit(true)); } catch (e) { setTimeout(() => emit(true), 0); } } return m; };
   const batLow = () => !!(battery && battery.charging === false && battery.level < 0.2);
   const batCritical = () => !!(battery && battery.charging === false && battery.level < 0.08);
   // Reduced motion in Auto: only for a low battery (under 20% and not charging, or the phone's Low Power Mode)
@@ -74,7 +78,7 @@
     if (DESK.getPower) DESK.getPower().then(set).catch(() => {});
     if (DESK.onPower) DESK.onPower(set);
   } } catch (e) {}
-  onMq(mqReduce, () => emit(true)); onMq(mqData, () => emit(true)); onMq(mqTouch, () => emit(true)); onMq(mqContrast, () => applyContrast());
+  onMq(mqReduce, () => { reduceSys(); emit(true); }); onMq(mqData, () => emit(true)); onMq(mqTouch, () => emit(true)); onMq(mqContrast, () => applyContrast());
   window.addEventListener("blur", () => { blurred = true; emit(); });
   window.addEventListener("focus", () => { blurred = false; lastInput = Date.now(); idle = false; emit(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { lastInput = Date.now(); idle = false; } emit(); });

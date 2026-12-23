@@ -67,8 +67,10 @@ function fake(){
   ok(w.prompts.length === 2 && /WEB SOURCES/.test(w.prompts[1]) && /Osmosis is the spontaneous/.test(w.prompts[1]), "a web request on the device: a query first, then the answer from what Wikipedia found");
   // 6. the Companion tab's chat: the same rules
   await p.evaluate(() => SBCOMPTAB.open()); await p.waitForSelector("#cptIn");
-  const chat = async (q, replies) => { await p.evaluate(r => { window.__replies = r; window.__asked = []; }, replies); await p.fill("#cptIn", q); await p.click("#cptGo");
-    await p.waitForFunction(n => document.querySelectorAll(".cpt-msg .cpt-a, .cpt-a").length >= n, (await p.evaluate(() => document.querySelectorAll(".cpt-msg .cpt-a, .cpt-a").length)) + 1, {timeout: 20000}).catch(() => {});
+  // (the answers are counted before sending: an answer from the app comes at once, and counted after the click it was already there,
+  //  so the wait was for one more answer than would come and ran out every time, 20 seconds a message)
+  const chat = async (q, replies) => { const had = await p.evaluate(r => { window.__replies = r; window.__asked = []; return document.querySelectorAll(".cpt-a:not(.cpt-wait)").length; }, replies); await p.fill("#cptIn", q); await p.click("#cptGo");
+    await p.waitForFunction(n => document.querySelectorAll(".cpt-a:not(.cpt-wait)").length > n && !document.querySelector(".cpt-a.cpt-wait"), had, {timeout: 20000}).catch(() => {});
     await p.waitForTimeout(300); return p.evaluate(() => ({last: [...document.querySelectorAll(".cpt-a")].pop() ? [...document.querySelectorAll(".cpt-a")].pop().innerText : "", asked: window.__asked.map(a => ({sys: a.sys.slice(0, 80), text: a.text}))})); };
   let c = await chat("what's due tomorrow?", NONE);
   ok(/Bio Lab Report/.test(c.last) && c.asked.length === 0, "Companion tab: what's due, from the app, no model: " + c.last.replace(/\n/g, " ").slice(0, 120));

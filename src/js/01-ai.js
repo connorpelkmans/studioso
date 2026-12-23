@@ -890,9 +890,10 @@ function aiWaiting(d){ AI_WAITING = Math.max(0, AI_WAITING + d); try { document.
 // intent) is written at a low temperature unless the caller sets one: a small model at 0.4 rewords and drifts more than a big one
 // does, and these answers are checked against the material's own wording. Talk and explanations keep 0.4.
 const DEV_EXACT_TASK = /^(cards|cards-light|quiz|cases|topics|summary|classify|ocr|transcribe|transcript|photo|capture|syllabus|title|linknotes|outline|check|grade|rubric|ask-pdf|quickadd|task|triage|mathread|estimate)$/;
-async function aiCall({system, parts, schema, maxTokens = 24000, temperature, onStatus, onPartial, fast = false, timeout, auto = false, task = "", signal, search = false, urlContext = false, tool = "", item = "", itemDue = "", quiet = false}){
+async function aiCall({system, parts, schema, maxTokens = 24000, temperature, onStatus, onPartial, fast = false, timeout, auto = false, task = "", signal, search = false, urlContext = false, tool = "", item = "", itemDue = "", quiet = false, check = false}){
   const arguments0 = arguments[0];
   // tool: the Pro tool this AI step belongs to ("exam", "paper", ...), for Starter AI; item and itemDue: the exam or paper it's for
+  // check: a second look at something just made (the Mock Exam's review), so Starter AI doesn't count it as one more thing made
   let cfg = aiCfg(auto ? "" : tool);
   try { if (window.SBAREA) system = SBAREA.aiSystem(system); } catch (e) {}
   const devTemp = temperature == null ? (DEV_EXACT_TASK.test(task) ? 0.2 : 0.4) : temperature; if (temperature == null) temperature = 0.4;
@@ -917,7 +918,7 @@ async function aiCall({system, parts, schema, maxTokens = 24000, temperature, on
   try {
     if (cfg.provider === "studyboard") {
       const backup = aiProBackup(cfg.keys || {}) || (aiDevReady() ? "device" : "");
-      const st = cfg.starter ? {tool: cfg.starter, item, itemDue} : null, before = st ? Object.assign({}, aiStarter() || {}) : null;
+      const st = cfg.starter ? {tool: cfg.starter, item, itemDue, check} : null, before = st ? Object.assign({}, aiStarter() || {}) : null;
       // Apple's own models first, for the jobs they do well, where they're available (01-ai-apple.js); otherwise, or if their answer
       // isn't good enough, Claude as always
       if (typeof appleTry === "function") {

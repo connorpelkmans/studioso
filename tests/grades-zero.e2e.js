@@ -32,11 +32,13 @@ const SEED = {v: 2, updated: 1, settings: {}, courses: [{id: "c1", name: "Contex
     ok(/Every mark here is 0%\. That usually means the marks aren't in yet/.test(await rowTxt("BSNC 1020")), "the all-zero course says to check its marks");
     ok(!/Every mark here is 0%/.test(await rowTxt("BSNC 1000")), "a normal course doesn't");
     // the note sits under the course name, as wide as the row's text (it used to fall into the narrow ring column)
-    const noteBox = () => page.evaluate(() => { const z = document.querySelector(".gp-zero"), w = z.closest(".gp-main").querySelector(".gp-who"); const a = z.getBoundingClientRect(), b = w.getBoundingClientRect(); return {w: a.width, h: a.height, dx: Math.abs(a.left - b.left), below: a.top >= b.bottom - 1}; });
+    // Measured in its own lines and against the text column (the course name's left edge to the row's right edge), so a wider fallback font (CI has no Figtree and falls back to DejaVu Sans) doesn't change the verdict
+    const noteBox = () => page.evaluate(() => { const z = document.querySelector(".gp-zero"), m = z.closest(".gp-main"), w = m.querySelector(".gp-who"); const a = z.getBoundingClientRect(), b = w.getBoundingClientRect(), c = m.getBoundingClientRect(), cs = getComputedStyle(z);
+      return {w: a.width, h: a.height, lines: Math.round(a.height / parseFloat(cs.lineHeight)), col: Math.min(c.right - b.left, parseFloat(cs.maxWidth) || 1e9), dx: Math.abs(a.left - b.left), below: a.top >= b.bottom - 1}; });
     for (const [W, H] of [[1280, 900], [390, 844]]) {
       await page.setViewportSize({width: W, height: H}); await page.waitForTimeout(300);
       const z = await noteBox();
-      ok(z.w > (W > 600 ? 400 : 240) && z.h < 70 && z.dx < 2 && z.below, `the 0% note is a short wide line under the course name at ${W}px (${Math.round(z.w)}x${Math.round(z.h)}, off by ${Math.round(z.dx)})`);
+      ok(z.w > (W > 600 ? 400 : 240) && z.w >= z.col - 24 && z.lines <= (W > 600 ? 2 : 4) && z.dx < 2 && z.below, `the 0% note is a short wide line under the course name at ${W}px (${Math.round(z.w)}x${Math.round(z.h)}, ${z.lines} lines, ${Math.round(z.col)}px column, off by ${Math.round(z.dx)})`);
       if (process.env.SHOT) await page.locator(".gp-course", {hasText: "BSNC 1020"}).screenshot({path: process.env.SHOT + "/zero-" + W + ".png"});
     }
     await page.setViewportSize({width: 1280, height: 900});

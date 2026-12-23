@@ -84,6 +84,8 @@ end $$;
 drop trigger if exists bug_reports_guard on public.bug_reports;
 create trigger bug_reports_guard before insert on public.bug_reports
   for each row execute function public.bug_reports_guard();
+-- a trigger function: only ever run by its trigger, never called through the API
+revoke execute on function public.bug_reports_guard() from public, anon, authenticated;
 
 -- A tidy view for you in the SQL Editor (screenshot left out so it is quick to scan)
 create or replace view public.bug_reports_inbox with (security_invoker = true) as

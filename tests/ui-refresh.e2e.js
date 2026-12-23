@@ -27,7 +27,9 @@ const stored = p => p.evaluate(() => JSON.parse(localStorage.getItem("coursework
       console.log("== " + W);
       const ctx = await browser.newContext({viewport: {width: W, height: 900}});
       await ctx.clock.install({time: NOW});
-      await ctx.addInitScript(seed => { try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("coursework:v2", JSON.stringify(seed)); } } catch (e) {} }, SEED);
+      // the companion's chat uses the Gemini key below, which the app only honours for an allowed adult account; on a signed-out test
+      // page that is these two flags (aiGemAllowed in 01-ai.js), as in the other AI-key tests (d979138)
+      await ctx.addInitScript(seed => { window.__SB_TEST = true; window.__SB_ADULT = true; try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("coursework:v2", JSON.stringify(seed)); } } catch (e) {} }, SEED);
       await ctx.route("**/generativelanguage.googleapis.com/**", r => r.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify({answer: "Start with the **lab report**.", sources: ["Task: Lab report"], followUps: ["Plan it"]})}]}, finishReason: "STOP"}]})}));
       const p = await ctx.newPage(), errs = []; p.on("pageerror", e => errs.push(e.message));
       await p.goto(FILE); await p.waitForTimeout(1400);

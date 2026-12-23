@@ -22,7 +22,7 @@ concurrency:
 jobs:
   upload:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
@@ -44,9 +44,24 @@ jobs:
             echo "Add the SUPABASE_ACCESS_TOKEN and SUPABASE_PROJECT_REF secrets in Settings > Secrets and variables > Actions."
             exit 1
           fi
-          key=$(curl -sf "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/api-keys?reveal=true" \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const k=JSON.parse(s).find(x=>x.name==="service_role");process.stdout.write(k&&k.api_key||"")})')
-          if [ -z "$key" ]; then echo "Couldn't read the service role key with the access token"; exit 1; fi
+          # the key: tried again on a network error or a 5xx (api.supabase.com has bad minutes too)
+          key=""
+          for i in 1 2 3 4 5; do
+            key=$(curl -sf --retry 4 --retry-all-errors --retry-delay 5 --max-time 30 \
+              "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/api-keys?reveal=true" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const k=JSON.parse(s).find(x=>x.name==="service_role");process.stdout.write(k&&k.api_key||"")}catch(e){}})') || true
+            [ -n "$key" ] && break
+            echo "Couldn't read the service role key (try $i of 5), waiting before the next try"; sleep $((i * 15))
+          done
+          if [ -z "$key" ]; then echo "::error::Couldn't read the service role key with the access token: check SUPABASE_ACCESS_TOKEN"; exit 1; fi
           echo "::add-mask::$key"
-          SUPABASE_URL="https://$SUPABASE_PROJECT_REF.supabase.co" SUPABASE_SERVICE_ROLE_KEY="$key" node scripts/upload-theme-packs.mjs
+          # The script retries each request itself; this outer loop covers a longer outage (several minutes) without
+          # leaving the new app's packs missing until the next scheduled run, 3 hours away.
+          for i in 1 2 3; do
+            if SUPABASE_URL="https://$SUPABASE_PROJECT_REF.supabase.co" SUPABASE_SERVICE_ROLE_KEY="$key" node scripts/upload-theme-packs.mjs; then exit 0; fi
+            [ "$i" = 3 ] && break
+            echo "The upload didn't finish (run $i of 3); trying the whole upload again in $((i * 120)) seconds"; sleep $((i * 120))
+          done
+          echo "::error::The theme packs couldn't be uploaded after 3 runs. New or changed Pro themes show the plain theme until a run succeeds; re-run this workflow from the Actions tab."
+          exit 1
