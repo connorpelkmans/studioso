@@ -105,13 +105,19 @@
   TP_DATA.push({
     theme: "rainforest",
     pack: {name: "Canopy Crew", items: {
-      rainforest_toucan: `${lg("n1-rt-b", "#FFE07A", "#FF8A2A", 1, 0)}
-        <path d="M14 58C10 46 12 30 22 24C30 20 38 26 38 38C38 48 32 56 26 60Z" fill="#2E2A36" ${SO}/>
-        <path d="M24 32C30 30 34 36 32 46C30 52 24 54 22 50C20 44 20 34 24 32Z" fill="#FFF1C8" ${S2}/>
-        <path d="M30 18C40 12 54 14 60 24C54 28 42 28 32 26Z" fill="url(#n1-rt-b)" ${SO}/><path d="M31 22C42 19 52 20 58 23" fill="none" stroke="#E8501E" stroke-width="2" stroke-linecap="round"/><path d="M55 21Q60 23 59.5 25L56 24.5Z" fill="${O}"/>
-        <circle cx="24" cy="20" r="10" fill="#2E2A36" ${SO}/><circle cx="26" cy="19" r="4.4" fill="#5EC8F2" ${S15}/><circle cx="26.6" cy="19" r="2" fill="${O}"/><circle cx="27.4" cy="18.2" r=".8" fill="#fff"/>
-        <ellipse cx="19" cy="25" rx="2.4" ry="1.4" fill="#FF8FA8" opacity=".8"/>
-        <path d="M36 62C36 58 40 56 44 58" fill="none" stroke="#7A5A3A" stroke-width="3" stroke-linecap="round"/>${spark(8, 12, 3.4, "#7CC860")}`,
+      rainforest_toucan: `${lg("n1-rt-b", "#FFE07A", "#FF7A2A", 1, 0)}
+        <path d="M8 57H58" stroke="${O}" stroke-width="6" stroke-linecap="round"/><path d="M8 57H58" stroke="#8A6A4A" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M19 47L15 60H25Z" fill="#2E2A36" ${S2}/>
+        <ellipse cx="23" cy="40" rx="12" ry="15" fill="#2E2A36" ${SO}/>
+        <ellipse cx="25" cy="37" rx="7.5" ry="9" fill="#FFF1C8"/><path d="M19 46Q25 50 31 45" fill="none" stroke="#E8503C" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M14 40Q12 30 18 28" fill="none" stroke="#4A4458" stroke-width="2" stroke-linecap="round"/>
+        <path d="M22 55.5v2.5M27 55.5v2.5" stroke="#5EC8F2" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="23" cy="20" r="11" fill="#2E2A36" ${SO}/>
+        <path d="M31 14C42 9 56 12 61 22C56 27 44 28 32 25Z" fill="url(#n1-rt-b)" ${SO}/><path d="M33 19.5C43 17 53 18 59.5 21.5" fill="none" stroke="#E8501E" stroke-width="2" stroke-linecap="round"/><path d="M56.5 17Q61 19 61 22L57.5 22.5Z" fill="${O}"/>
+        <ellipse cx="24" cy="24" rx="5.5" ry="4" fill="#FFF1C8"/>
+        <circle cx="24" cy="17.5" r="4.6" fill="#7AD86A" ${S15}/><circle cx="24.5" cy="17.5" r="2.2" fill="${O}"/><circle cx="25.3" cy="16.7" r=".8" fill="#fff"/>
+        <ellipse cx="18" cy="23" rx="2.4" ry="1.4" fill="#FF8FA8" opacity=".85"/>
+        ${spark(8, 12, 3.4, "#7CC860")}`,
       rainforest_frog: `${rg("n1-rf-b", "#8FD8FF", "#2F7CE0", .4, .3)}
         ${leafP(4, 52, 56, 9, -6)} fill="#5DB45A" ${SO}/><path d="M6 52L56 46" stroke="#3E8A40" stroke-width="1.4"/>
         <ellipse cx="32" cy="38" rx="17" ry="12" fill="url(#n1-rf-b)" ${SO}/>
@@ -155,7 +161,7 @@
         <circle cx="40" cy="24" r="2.6" fill="${O}"/><circle cx="40.8" cy="23.2" r=".9" fill="#fff"/><path d="M37.5 27.5q2 1.6 4 1" fill="none" stroke="#C8B8C8" stroke-width="1" stroke-linecap="round"/>
         <ellipse cx="30" cy="34" rx="3" ry="1.8" fill="#FFB0C0" opacity=".85"/>${spark(10, 14, 4, "#FFC93A")}`,
       rainforest_wild: `${lg("n1-rw-b", "#4FAA60", "#2B7A4E")}
-        ${leafP(6, 30, 20, 7, -150)} fill="#6FBE58" ${S2}/>${leafP(58, 30, 20, 7, -30)} fill="#6FBE58" ${S2}/>
+        ${leafP(10, 21, 12, 5.5, -120)} fill="#6FBE58" ${S2}/>${leafP(54, 21, 12, 5.5, -60)} fill="#6FBE58" ${S2}/>
         <rect x="4" y="18" width="56" height="28" rx="9" fill="url(#n1-rw-b)" ${SO}/>
         <rect x="8" y="22" width="48" height="20" rx="6" fill="none" stroke="#C8F0A8" stroke-width="1.3" stroke-dasharray="1.4 3" stroke-linecap="round"/>
         ${T("STAY WILD", 32, 36.6, 10.5, "#FFF6D0", 42)}
@@ -269,13 +275,19 @@
         <g fill="#A89C92">${[[20, 28, 2], [44, 26, 1.6], [42, 40, 2.2], [24, 41, 1.4], [33, 23, 1.2], [48, 34, 1.3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join("")}</g>
         ${EYES(27, 37, 33, 2.2)}${blush(23, 41, 37.5, 2.2, 1.4)}${smile(32, 37, 2, 1.7)}
         <path d="M8 56Q16 52 24 56T40 56T56 56" fill="none" stroke="#8ED8D2" stroke-width="2.4" stroke-linecap="round"/>${spark(55, 10, 3.6, "#8ED8D2")}`,
-      volcano_iguana: `${lg("n1-vi-b", "#7A8A8E", "#3E4A52")}
-        <path d="M20 22L24 14L28 21L32 12L36 21L40 14L42 22" fill="#E8A040" ${S2}/>
-        <path d="M8 40C8 26 20 20 34 21C48 22 58 30 58 40C58 48 48 52 34 52C20 52 8 50 8 40Z" fill="url(#n1-vi-b)" ${SO}/>
-        <g fill="#5E6C72"><circle cx="20" cy="30" r="2"/><circle cx="28" cy="27" r="1.6"/><circle cx="44" cy="28" r="1.8"/><circle cx="50" cy="34" r="1.4"/></g>
-        <circle cx="22" cy="36" r="5" fill="#fff" ${S15}/><circle cx="22.6" cy="36.4" r="2.6" fill="${O}"/><circle cx="23.4" cy="35.4" r=".9" fill="#fff"/>
-        <ellipse cx="18" cy="44" rx="3" ry="1.8" fill="#FF8FA8" opacity=".8"/><path d="M10 45q4 3 10 1" fill="none" stroke="${O}" stroke-width="1.8" stroke-linecap="round"/>
-        <circle cx="7" cy="20" r="2.4" fill="#DDF4FA" ${S15}/><circle cx="3.6" cy="14" r="1.6" fill="#DDF4FA" ${S15}/><circle cx="9" cy="11" r="1.2" fill="#DDF4FA" ${S15}/>`,
+      volcano_iguana: `${lg("n1-vi-b", "#A6DE78", "#4E9A48")}
+        <path d="M8 58Q9 50 18 50H48Q57 50 58 58Z" fill="#6A5E72" ${SO}/><path d="M14 54h6M40 55h8" stroke="#8A7E92" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M44 46C56 47 62 40 59 33C57 28 51 29 52 33" fill="none" stroke="${O}" stroke-width="8.5" stroke-linecap="round"/><path d="M44 46C56 47 62 40 59 33C57 28 51 29 52 33" fill="none" stroke="#6CB85A" stroke-width="4" stroke-linecap="round"/>
+        <path d="M13 25L15.5 19.5L19 23.5L22 17.5L25 23L28.5 19L30.5 25.5L34 22L35.5 29L39.5 27L40 33Z" fill="#F2A845" ${S15}/>
+        <path d="M20 50L19 45M44 50L45 45" stroke="${O}" stroke-width="6.5" stroke-linecap="round"/><path d="M20 50L19 45M44 50L45 45" stroke="#5EA850" stroke-width="2.6" stroke-linecap="round"/>
+        <ellipse cx="34" cy="40" rx="17" ry="8.5" fill="url(#n1-vi-b)" ${SO}/>
+        <path d="M10 37Q14 47 22 44Q19 40 17 37Z" fill="#F2A845" ${S15}/>
+        <path d="M5 32C5 25 11 22 18 22C25 22 29 27 28 33C27 38 22 40 15 40C9 40 5 37 5 32Z" fill="url(#n1-vi-b)" ${SO}/>
+        <g fill="#3F8A3E" opacity=".55"><circle cx="30" cy="37" r="1.5"/><circle cx="37" cy="36" r="1.3"/><circle cx="43" cy="39" r="1.5"/><circle cx="34" cy="43" r="1.2"/></g>
+        <circle cx="18" cy="29" r="4.4" fill="#fff" ${S15}/><circle cx="17.4" cy="29.4" r="2.5" fill="${O}"/><circle cx="18.3" cy="28.5" r=".9" fill="#fff"/>
+        <circle cx="8" cy="30" r=".9" fill="${O}"/><ellipse cx="13" cy="35.5" rx="2.6" ry="1.6" fill="#FF8FA8" opacity=".85"/><path d="M6.5 35q3 2 6 .8" fill="none" stroke="${O}" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M18 52.5h4M42 52.5h5" stroke="${O}" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="9" cy="14" r="2.2" fill="#DDF4FA" ${S15}/><circle cx="5" cy="9" r="1.5" fill="#DDF4FA" ${S15}/>`,
       volcano_hibiscus: `${hib(32, 32, 26, "#F2486A", "n1-vh-p")}
         <path d="M32 32L44 18" stroke="#FFD45A" stroke-width="2.4" stroke-linecap="round"/><circle cx="44" cy="17" r="2.6" fill="#FFD45A" ${S15}/>
         ${EYES(27.5, 36.5, 34.5, 1.8)}${smile(32, 37.6, 1.8, 1.5)}`,
