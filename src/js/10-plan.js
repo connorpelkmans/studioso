@@ -964,16 +964,67 @@ window.__sbPlanObj = () => PLAN;
     const px = prx(), y = price(yi.price), m = price(px.monthly), perMo = y ? priceLike(yi.price, y / 12) : "";
     return `<div class="wl-deal"><span class="wl-deal-tag">Welcome Price</span><span><b>Your first year of Pro for <s>${esc(yi.regular)}</s> ${esc(yi.price)}</b>${perMo && m && y / 12 < m ? `, about ${esc(perMo)} a month against ${esc(px.monthly)} paid monthly` : ""}. It's yours if you lock it in before your free weeks end on ${esc(yi.until)}.${yi.chargeOn ? ` <b>Nothing to pay until ${esc(yi.chargeOn)}</b>, and nothing at all if you cancel before then.` : ""}</span></div>`;
   }
+  /* The free weeks, stretched once through an exam (supabase-plans.sql studyboard_extend_free_weeks_for_exam). In the last 2 days
+     of the free weeks, or up to 3 days after them, an account with an Exam due within prices.examStretchDays (10 unless set; 0 is
+     off) of their end asks the server, which finds the exam in what has synced and decides. Asked only when this device knows of
+     such an exam, and at most every 10 minutes, so it costs nothing for everyone else. The exam is remembered with the welcome
+     notes (K_WELCOME), so the notes after it name it. */
+  const STRETCH_GAP = 10 * 60e3, xt = {busy: false, at: 0, uid: ""};
+  const stretchDays = () => { const n = cfg.prices.examStretchDays; return n == null ? 10 : Math.max(0, Math.min(14, Math.round(+n) || 0)); };
+  const examName = t => { const c = t && typeof courseOf === "function" ? courseOf(t.courseId) : null; return t ? [c ? c.code || c.name || "" : "", t.title || "Exam"].filter(Boolean).join(" ") : ""; };
+  // the soonest open exam this device knows of that the stretch could cover (the server has the last word)
+  function stretchExam(endAt){
+    const days = stretchDays(); if (!days || typeof todayISO !== "function" || typeof addDays !== "function") return null;
+    const end = new Date(endAt), endDay = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(end.getDate()).padStart(2, "0")}`;
+    const from = [todayISO(), addDays(endDay, -1)].sort()[1], to = addDays(endDay, days);
+    let best = null;
+    try { for (const k in state.tasks || {}) { const t = state.tasks[k]; if (!t || t.type !== "Exam" || t.status === "done" || t.prepFor || !/^\d{4}-\d\d-\d\d$/.test(t.due || "") || t.due < from || t.due > to) continue; if (!best || t.due < best.due) best = t; } } catch (e) {}
+    return best;
+  }
+  function stretchDue(e, mine){
+    if (!e || e.source !== "welcome" || !e.trial_until || paid() || mine.exam || inPreview() || !fwClient() || navigator.onLine === false) return false;
+    const uid = curUid(); if (xt.uid !== uid) { xt.uid = uid; xt.at = 0; }
+    const left = ts(e.trial_until) - now();
+    if (left > 2 * 864e5 || left < -3 * 864e5 || xt.busy || Date.now() - xt.at < STRETCH_GAP) return false;
+    return !!stretchExam(ts(e.trial_until));
+  }
+  // true when the server stretched them (the notes then run again, for the new end)
+  async function stretchTry(uid){
+    xt.busy = true; xt.at = Date.now();
+    try {
+      const {data, error} = await fwClient().rpc("studyboard_extend_free_weeks_for_exam");
+      if (error) { if (missing(error)) xt.at = Infinity; return false; }
+      if (!data || !data.until || curUid() !== uid) return false;
+      const t = (state.tasks || {})[data.exam], seen = read(K_WELCOME) || {}, mine = seen[uid] || {};
+      mine.exam = {id: data.exam || "", day: String(data.day || ""), name: examName(t)};
+      // the last-day note and the end popup belong to the new end now
+      delete mine.lastDay; delete mine.lock3; delete mine.end; mine.start = mine.start || Date.now();
+      // an exam on the free weeks' own last day stretches them by hours: this note says it all, so no last-day note as well
+      if (ts(data.until) - now() <= 864e5) mine.lastDay = Date.now();
+      seen[uid] = mine; write(K_WELCOME, seen);
+      track("shown", "exam-stretch");
+      xt.busy = false; await refresh();
+      const day = mine.exam.day ? new Date(mine.exam.day + "T12:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : "";
+      setTimeout(() => toast(`${mine.exam.name || "Your exam"}${day ? ` is on ${day}` : " is coming up"}, so your free Pro now lasts through it. Exam Prep, Mock Exams and the Exam Day Forecast are yours until then. Good luck!`), 1200);
+      return true;
+    } catch (e) { return false; } finally { xt.busy = false; }
+  }
+  // the exam this account's free weeks were stretched for, as this device saw it ("" otherwise)
+  const stretchedFor = () => { const uid = curUid(), m = uid && (read(K_WELCOME) || {})[uid]; return m && m.exam ? m.exam.name || "your exam" : ""; };
+  if (window.__SB_TEST) window.__sbStretch = {exam: endAt => stretchExam(endAt), stretchedFor: () => stretchedFor(), reset: () => { xt.at = 0; xt.busy = false; }};
   function welcomeNotes(){
     const e = ent(), uid = curUid();
     if (!e || !uid || e.source !== "welcome" || !e.trial_until || !paywall()) return;
     const seen = read(K_WELCOME) || {}, mine = seen[uid] || {};
+    // an exam just after the free weeks end: ask for the stretch first, then say whatever is right for the end that results
+    if (stretchDue(e, mine)) { stretchTry(uid).then(got => { if (!got) welcomeNotes(); }); return; }
     const save = k => { mine[k] = Date.now(); seen[uid] = mine; write(K_WELCOME, seen); };
     const endAt = ts(e.trial_until);
     if (endAt > now() && endAt - now() <= 864e5 && !mine.lastDay) {
       save("lastDay"); if (!mine.start) save("start"); reviewQuiet(3);
       const deal = welcomeDeal();
-      setTimeout(() => toast(deal ? `Your two free weeks of Pro end tomorrow, and so does your welcome price: ${deal.price} for your first year of Pro. Everything you made stays, and the planner stays free.` : `Your two free weeks of Pro end tomorrow. Everything you made stays, and the planner stays free. Pro themes go back to a plain theme.`, null, deal ? {label: "See the Welcome Price", fn: () => { P.pick = "yearly"; proSheet(welcomeWhy()); }} : {label: "See Plans", fn: () => proSheet("Your two free weeks of Pro end tomorrow. Keep Pro with any plan below, or carry on with Free.")}), 1500);
+      if (mine.exam) setTimeout(() => toast(`Your free Pro ends tomorrow, after ${mine.exam.name || "your exam"}. Everything you made stays, and the planner stays free. Good luck!`, null, {label: "See Plans", fn: () => proSheet("Your free Pro ends tomorrow. Keep Pro with any plan below, or carry on with Free.")}), 1500);
+      else setTimeout(() => toast(deal ? `Your two free weeks of Pro end tomorrow, and so does your welcome price: ${deal.price} for your first year of Pro. Everything you made stays, and the planner stays free.` : `Your two free weeks of Pro end tomorrow. Everything you made stays, and the planner stays free. Pro themes go back to a plain theme.`, null, deal ? {label: "See the Welcome Price", fn: () => { P.pick = "yearly"; proSheet(welcomeWhy()); }} : {label: "See Plans", fn: () => proSheet("Your two free weeks of Pro end tomorrow. Keep Pro with any plan below, or carry on with Free.")}), 1500);
     } else if (endAt > now() && mine.start && !mine.lock3 && endAt - now() <= 4 * 864e5 && endAt - now() > 49 * 3600e3 && welcomeDeal() && welcomeDeal().chargeOn && now() - (Number(localStorage.getItem("studyboard:proShownAt")) || 0) > 864e5 && (!window.SBPACE || SBPACE.take("offer:welcome"))) {
       // the welcome price, once more while it can still be locked in with nothing to pay yet (the checkout needs 48 hours)
       save("lock3"); const deal = welcomeDeal(), days = Math.floor((endAt - now()) / 864e5);
@@ -1685,7 +1736,7 @@ window.__sbPlanObj = () => PLAN;
     const THANKS = "You're on Pro. Thank you for supporting Studyboard!";
     if (!e) return {title: THANKS, sub: ""};
     if (e.plan === "lifetime") return {title: THANKS, sub: e.source === "lifetime" ? "Pro was granted to your account for good." : "Pro is yours for good."};
-    if (trialing(e) && e.source === "welcome") return {title: "Your Two Free Weeks of Pro", sub: `Every Pro theme and feature until ${dateStr(e.trial_until)}. Storage, devices and group size stay at the free amounts. No card needed: after that you're on Free unless you choose a plan.`};
+    if (trialing(e) && e.source === "welcome") return {title: stretchedFor() ? "Your Free Pro, Through Your Exam" : "Your Two Free Weeks of Pro", sub: `Every Pro theme and feature until ${dateStr(e.trial_until)}${stretchedFor() ? `, stretched to cover ${stretchedFor()}` : ""}. Storage, devices and group size stay at the free amounts. No card needed: after that you're on Free unless you choose a plan.`};
     if (trialing(e) && e.source === "code") return {title: "Pro From a Code", sub: e.codeForever ? "Every Pro theme and feature, for good. Storage, devices and group size stay at the free amounts." : `Every Pro theme and feature until ${dateStr(e.trial_until)}. ${e.lite ? "You also get unlimited devices and Pro groups. Storage stays at the free amount." : "Storage, devices and group size stay at the free amounts."} After that you're on Free unless you choose a plan.`};
     if (trialing(e)) return {title: "Your Pro Trial Is On", sub: `Your free trial ends ${dateStr(e.trial_until)}.`};
     if (!e.pro_until) return {title: THANKS, sub: ""};

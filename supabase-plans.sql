@@ -1871,6 +1871,66 @@ end $$;
 revoke all on function public.studyboard_begin_free_weeks() from public, anon;
 grant execute on function public.studyboard_begin_free_weeks() to authenticated;
 
+-- The free weeks, stretched once through an exam (December 2026). Pro's best reasons to pay (Exam Prep, Mock Exam, the Exam Day
+-- Forecast, Fix This Grade) need an exam close by, and a student who signs up at the start of term often has none in their two
+-- weeks. So when the free weeks are about to end and the student has an Exam due within prices.examStretchDays (10 unless set)
+-- of their end, they're stretched once, through that exam day. Asked by the app in the last 2 days of the free weeks or up to
+-- 3 days after them (so someone who didn't open the app in time still gets it); the server finds the exam in the account's
+-- saved items itself. Once per account (studyboard_exam_stretch), and the free weeks are already once per email address. It
+-- costs next to nothing: the amounts stay at the free plan's, and the AI's budget is the account's own, whatever the dates.
+-- Only the welcome weeks (not a code, a gift or a plan), and not when Pro carries on after them anyway (a friend's invite).
+-- Switch it off:  update public.studyboard_config set value = value || '{"examStretchDays": 0}'::jsonb where key = 'prices';
+create table if not exists public.studyboard_exam_stretch (
+  user_id   uuid primary key references auth.users (id) on delete cascade,
+  item_id   text not null,               -- the exam's task id, as the app has it
+  exam_day  date not null,
+  was_until timestamptz not null,        -- when the free weeks would have ended
+  new_until timestamptz not null,
+  made_at   timestamptz not null default now()
+);
+alter table public.studyboard_exam_stretch enable row level security;   -- no policies: closed to the API
+
+-- Answers {until, exam, day} when it stretched them, or null (nothing to stretch, too early, already stretched, switched off)
+create or replace function public.studyboard_extend_free_weeks_for_exam() returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare me uuid := auth.uid(); e jsonb; was timestamptz; days int; ex text; due text; d date; cover timestamptz;
+begin
+  if me is null then return null; end if;
+  days := least(14, greatest(0, coalesce((select (value ->> 'examStretchDays')::int from public.studyboard_config where key = 'prices'), 10)));
+  if days = 0 then return null; end if;
+  select to_jsonb(x) into e from public.studyboard_entitlements x where x.user_id = me for update;
+  if e is null or e ->> 'source' is distinct from 'welcome' or coalesce(e ->> 'plan', 'free') <> 'free'
+     or nullif(e ->> 'external_id', '') is not null or nullif(e ->> 'trial_until', '') is null then return null; end if;
+  was := (e ->> 'trial_until')::timestamptz;
+  if now() < was - interval '2 days' or now() > was + interval '3 days' then return null; end if;
+  -- Pro carries on after the free weeks anyway (time from a friend's invite or a code, stacked after them)
+  if coalesce((e ->> 'promo_until')::timestamptz, '-infinity') > was or coalesce((e ->> 'grant_until')::timestamptz, '-infinity') > was
+     or coalesce((e ->> 'grant_lifetime')::boolean, false) or coalesce((e ->> 'promo_lifetime')::boolean, false) then return null; end if;
+  if exists (select 1 from public.studyboard_exam_stretch s where s.user_id = me) then return null; end if;
+  -- The soonest open exam that's still ahead somewhere on Earth (its date is the student's own, local), ends after the free weeks,
+  -- and falls within `days` of their end. Dates are "YYYY-MM-DD", so text compares in date order.
+  select t.id, t.data ->> 'due' into ex, due from public.items t
+   where t.user_id = me and t.kind = 'task' and t.data ->> 'type' = 'Exam'
+     and coalesce(t.data ->> 'status', '') <> 'done' and nullif(t.data ->> 'prepFor', '') is null
+     and t.data ->> 'due' ~ '^\d{4}-\d{2}-\d{2}$' and pg_input_is_valid(t.data ->> 'due', 'date')   -- Postgres 16+
+     and t.data ->> 'due' >= to_char((now() at time zone 'UTC') - interval '12 hours', 'YYYY-MM-DD')
+     and t.data ->> 'due' > to_char((was at time zone 'UTC') - interval '36 hours', 'YYYY-MM-DD')   -- cover (below) is after was
+     and t.data ->> 'due' <= to_char((was at time zone 'UTC') + make_interval(days => days), 'YYYY-MM-DD')
+   order by t.data ->> 'due', t.id limit 1;
+  if ex is null then return null; end if;
+  begin d := due::date; exception when others then return null; end;
+  -- Through the end of the exam day wherever the student is: noon UTC the day after it is past midnight in every time zone
+  cover := ((d + 1)::timestamp + interval '12 hours') at time zone 'UTC';
+  if cover <= was then return null; end if;
+  insert into public.studyboard_exam_stretch (user_id, item_id, exam_day, was_until, new_until) values (me, ex, d, was, cover)
+  on conflict (user_id) do nothing;
+  if not found then return null; end if;
+  update public.studyboard_entitlements set trial_until = cover, updated_at = now() where user_id = me;
+  return jsonb_build_object('until', cover, 'exam', ex, 'day', d);
+end $$;
+revoke all on function public.studyboard_extend_free_weeks_for_exam() from public, anon;
+grant execute on function public.studyboard_extend_free_weeks_for_exam() to authenticated;
+
 -- Fires when an account is made already confirmed
 create or replace function public.plans_welcome_trigger() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
