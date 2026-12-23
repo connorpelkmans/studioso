@@ -76,8 +76,8 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     if (!user?.id || !/^[0-9a-f-]{36}$/i.test(user.id)) return json({ error: "sign_in_first", message: "Sign in first." }, 401, cors);
     const uid = user.id.toLowerCase();
 
-    const text = await req.text();
-    const body = (() => { try { return JSON.parse(text.length <= 4096 ? text || "{}" : "{}"); } catch (_e) { return {}; } })() as { confirm?: unknown; password?: unknown; ack_store_subscription?: unknown; apple_code?: unknown; code?: unknown; underage?: unknown };
+    const text = Number(req.headers.get("content-length") || 0) > 4096 ? "x".repeat(4097) : await req.text();
+    const body = (() => { try { return JSON.parse(text.length <= 4096 ? text || "{}" : "{}") || {}; } catch (_e) { return {}; } })() as { confirm?: unknown; password?: unknown; ack_store_subscription?: unknown; apple_code?: unknown; code?: unknown; underage?: unknown };
 
     // After Sign in with Apple in the iPhone app: keep Apple's refresh token, for revoking it if the account is deleted
     if (new URL(req.url).pathname.replace(/\/+$/, "").endsWith("/apple-token")) {

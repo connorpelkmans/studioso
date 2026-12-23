@@ -8,7 +8,9 @@ create table if not exists public.studyboard_config (
 );
 alter table public.studyboard_config enable row level security;
 drop policy if exists "config readable" on public.studyboard_config;
-create policy "config readable" on public.studyboard_config for select to anon, authenticated using (true);
+-- (everything the app reads, but not who may see the owner's statistics: that list of email addresses is only read by the
+-- statistics functions themselves)
+create policy "config readable" on public.studyboard_config for select to anon, authenticated using (key <> 'stats_viewers');
 revoke all on public.studyboard_config from anon, authenticated;
 grant select on public.studyboard_config to anon, authenticated;
 -- This table is readable by everyone (the app needs the prices)

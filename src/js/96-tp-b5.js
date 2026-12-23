@@ -474,7 +474,7 @@
         ${SH(27, 45, 2.6, 1.4)}`,
       valentines_candy: `<defs>${LG("vl-cd-g1", "#FFD6E2", "#FFAEC6", 1, 1)}</defs>
         <path d="M32 58S4 42 4 22A13.5 13.5 0 0 1 32 16a13.5 13.5 0 0 1 28 6c0 20-28 36-28 36z" fill="url(#vl-cd-g1)" ${SO}/>
-        ${TX("BE", 32, 31, 12, "#B8264E")}${TX("MINE", 32, 44, 12, "#B8264E")}
+        ${TX("BE", 32, 29.5, 11.5, "#B8264E")}${TX("MINE", 32, 40.5, 10.5, "#B8264E")}
         ${SH(15, 17, 4.5, 2.4, -40, .8)}`,
       valentines_rose: `<defs>${LG("vl-rs-g1", "#FF6F92", "#C8264E", 1, 1)}</defs>
         <path d="M32 36v25" stroke="#3E8E4A" stroke-width="4.5" stroke-linecap="round"/>

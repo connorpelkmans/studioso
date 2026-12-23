@@ -19,6 +19,8 @@
 .sem-st.skip .sem-n{border-style:dashed}
 .sem-l{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:520px){.sem-st:not(.cur) .sem-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+/* (on a phone only the current step's name shows, and its narrow column cut it to "Your wo…"; it may spill past the column) */
+@media (max-width:520px){.sem-st.cur .sem-l{max-width:none;overflow:visible}}
 .sem-body{align-content:start}
 .sem-h{margin:0;font:700 1.15rem var(--display)}
 .sem-h:focus{outline:none}
@@ -56,7 +58,8 @@
 .sem-flag{font-size:.82rem;color:var(--late);font-weight:600}
 .sem-r1{display:flex;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-left:4px solid var(--c,var(--accent));border-radius:12px;background:var(--surface)}
 .sem-r1t{flex:1;min-width:0;display:grid}
-.sem-r1t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* a title takes up to two lines before it's cut: beside a due-date pill on a phone, one line cut "Portfolio Reflection" to "Portfolio Reflec…" */
+.sem-r1t b{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
 .sem-r1 .btn{min-height:44px;flex:none}
 .sem-est{flex:none;padding:3px 10px;border-radius:999px;background:var(--soft);font:700 .82rem var(--display);white-space:nowrap}
 .sem-weeks{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}

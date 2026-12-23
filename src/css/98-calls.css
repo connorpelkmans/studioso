@@ -197,6 +197,8 @@ body:has(#callBar) .toast{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
   /* the call controls in an even grid (Leave sits in the last cell instead of alone on its own row) */
   .vcall-ctrls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
   .vcall-ctrls .vcall-btn{min-width:0;padding:6px 4px;text-align:center}
+  /* a two-word-plus label (Notes So Far) breaks evenly, "Notes / So Far", not "Notes So / Far" with one word left on the second line */
+  .vcall-ctrls .vcall-btn > span{text-wrap:balance;line-height:1.2}
   .vcall-ctrls .vcall-btn.vcall-leave{margin-left:0}
   .vcall-bar{bottom:var(--sb-snack-b,calc(84px + env(safe-area-inset-bottom,0px)))}
   body:has(#callBar) #toast.toast{bottom:calc(var(--sb-snack-b,84px) + 62px)}

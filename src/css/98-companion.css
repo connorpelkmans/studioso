@@ -21,10 +21,13 @@
 .cp-front.cp-still .cp-breathe>.cp-svg>.cp-rig,.cp-front.cp-still .cp-shadow{animation:none!important}
 .cp-front.cp-paused *{animation-play-state:paused!important}
 html.cp-hover{cursor:pointer}
-/* Drag and drop: lifted while carried (swaying with the way it's carried), then it plops down where it's let go */
-.cp-front .cp.cp-drag{translate:0 -14px;scale:1.06;rotate:var(--cp-tilt,0deg);transition:translate var(--mo-2) ease-out,scale var(--mo-2) ease-out,rotate var(--mo-1) linear;z-index:2}
-.cp-front .cp.cp-drag .cp-shadow{translate:0 10px;scale:.7;opacity:.55;transition:translate var(--mo-2) var(--mo-ease),scale var(--mo-2) var(--mo-ease),opacity var(--mo-2) var(--mo-ease)}
-.cp-front .cp.cp-drag .cp-breathe>.cp-svg>.cp-rig{animation-play-state:paused}
+/* Drag and drop: lifted while carried (swaying with the way it's carried), then it plops down where it's let go.
+   The box only slides (translate, set each frame in dragTo: no new layout), and the lean and the slightly bigger size are drawn inside
+   the SVG, like the breathing below: on the box they turned and enlarged a picture of it already taken, so it went blurry and jagged */
+.cp-front .cp.cp-drag{transition:opacity var(--mo-3) ease;will-change:transform;z-index:2}
+.cp-front .cp.cp-drag .cp-move{translate:0 -14px;transition:translate var(--mo-2) ease-out}
+.cp-front .cp.cp-drag .cp-shadow{translate:0 -2px;scale:.74;opacity:.55;transition:translate var(--mo-2) var(--mo-ease),scale var(--mo-2) var(--mo-ease),opacity var(--mo-2) var(--mo-ease)}
+.cp-front .cp.cp-drag .cp-breathe>.cp-svg>.cp-rig{animation-play-state:paused;transform-origin:50% 50%;scale:1.06;transition:scale var(--mo-2) ease-out}
 .cp-front .cp.cp-plop{transition:opacity var(--mo-3) ease}
 html.cp-grabbing,html.cp-grabbing *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
 .cp-move,.cp-breathe{position:absolute;inset:0;display:block;transform-origin:50% 93%}
