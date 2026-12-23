@@ -2,6 +2,7 @@
 import ActivityKit
 import AppIntents
 import SwiftUI
+import UIKit
 import WidgetKit
 
 // The Focus timer's Live Activity, and the Home Screen and Lock Screen widgets (native/HomeWidgets: add StudyboardHomeWidgets.swift and
@@ -59,8 +60,25 @@ private extension Color {
     }
 }
 
-private let tomatoRed = Color(red: 0.90, green: 0.33, blue: 0.24)
-private let leafGreen = Color(red: 0.24, green: 0.66, blue: 0.40)
+// The app's dark-mode colours (--tomato, --leaf, --ink), used on the Lock Screen, in the Dynamic Island and on the watch alike
+private let tomatoRed = Color(hex: "#FF6B55")
+private let leafGreen = Color(hex: "#3CC794")
+private let navy = Color(hex: "#071433")
+private let ink = Color(hex: "#F2F6FD")
+private let muted = Color(hex: "#C6D2EA")
+
+// The app's typeface. The two files (FocusActivity/Fonts) are put in the widget extension by npm run ios:stage
+// (scripts/ios-focus-fonts.js); without them the system's fonts are used. The digits are Lexend Bold with every digit the same
+// width, so the time doesn't shift as it counts.
+private enum Lexend {
+    static func digits(_ size: CGFloat) -> Font {
+        UIFont(name: "StudyboardDigits-Bold", size: size) != nil ? .custom("StudyboardDigits-Bold", fixedSize: size)
+            : .system(size: size * 0.92, weight: .bold, design: .rounded)
+    }
+    static func label(_ size: CGFloat) -> Font {
+        UIFont(name: "Lexend-SemiBold", size: size) != nil ? .custom("Lexend-SemiBold", fixedSize: size) : .system(size: size, weight: .semibold)
+    }
+}
 
 // the mode's colour (not called tint: inside a view that name is SwiftUI's own .tint modifier)
 private func modeColor(_ s: StudyboardFocusAttributes.ContentState) -> Color { s.mode == "focus" ? tomatoRed : leafGreen }
@@ -164,22 +182,15 @@ private struct Tomato: View {
 }
 
 
-// What to show for the time: worked out from whether it's running as far as the Play/Pause switch knows. iOS flips the switch
-// the instant it's tapped and draws the card again, so the time and the bar stop (or start) at that moment; the app makes it
-// real a moment later in the background, with the same result.
+// What to show for the time, from the card's own state
 private struct Clock {
     let running: Bool, left: Int, start: Date, end: Date, total: Int
-    init(_ s: StudyboardFocusAttributes.ContentState, running: Bool, at now: Date = Date()) {
+    init(_ s: StudyboardFocusAttributes.ContentState, at now: Date = Date()) {
         total = max(1, s.total)
-        left = s.pausedLeft > 0 ? s.pausedLeft : max(0, Int(s.endsAt.timeIntervalSince(now).rounded(.up)))
-        self.running = running
-        if running && s.pausedLeft > 0 {          // just resumed here: counting on from now
-            end = now.addingTimeInterval(Double(s.pausedLeft)); start = end.addingTimeInterval(-Double(total))
-        } else if running {
-            end = s.endsAt; start = s.startedAt
-        } else {                                   // paused (or just paused here): still
-            end = now; start = now
-        }
+        running = s.pausedLeft == 0
+        left = min(total, s.pausedLeft > 0 ? s.pausedLeft : max(0, Int(s.endsAt.timeIntervalSince(now).rounded(.up))))
+        start = min(s.startedAt, s.endsAt)
+        end = s.endsAt
     }
 }
 private struct ClockTime: View {
@@ -190,127 +201,141 @@ private struct ClockTime: View {
     }
 }
 
-// A thicker progress bar with round ends (the system bar, so it still moves on its own)
-private struct Pill: ViewModifier {
-    func body(content: Content) -> some View {
-        content.progressViewStyle(.linear).scaleEffect(x: 1, y: 2.2, anchor: .center).frame(height: 9).clipShape(Capsule())
-    }
-}
-private struct Bar: View {
-    let c: Clock
-    let color: Color
+// The ring from the app's Focus screen: full at the start, empty at the end. It's the system's own ring, so it moves with the app
+// closed. The system has no setting for how thick it is, so it's drawn small, scaled up (which thickens it) and cut to `width`.
+private struct Ring: View {
+    let c: Clock, color: Color, size: CGFloat, width: CGFloat
+    private let scale: CGFloat = 3
     var body: some View {
-        if c.running {
-            ProgressView(timerInterval: c.start...c.end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }.tint(color).modifier(Pill())
-        } else {
-            ProgressView(value: Double(c.total - c.left), total: Double(c.total)).tint(color).modifier(Pill())
+        ZStack {
+            Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: width)
+            Group {
+                if c.running {
+                    ProgressView(timerInterval: c.start...c.end, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
+                } else {
+                    ProgressView(value: Double(c.left), total: Double(c.total))
+                }
+            }
+            .progressViewStyle(.circular).tint(color)
+            .frame(width: size / scale, height: size / scale).scaleEffect(scale)
+            .frame(width: size, height: size)
+            .mask(Circle().strokeBorder(Color.black, lineWidth: width))
         }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
 
+// Play/Pause as a switch: iOS flips a switch the instant it's tapped, before the app has done anything, so the button changes at
+// once. Only the button is drawn from the switch: the time and the ring follow the card's own state, and stop (or start) from
+// exactly where they were when the app has acted.
+private struct PlayStyle: ToggleStyle {
+    let color: Color, size: CGFloat
+    func makeBody(configuration: Configuration) -> some View {
+        // swapped at once, not cross-faded (iOS fades changes on a Live Activity unless told otherwise)
+        Image(systemName: configuration.isOn ? "pause.fill" : "play.fill").font(.system(size: size * 0.42, weight: .bold)).foregroundStyle(navy)
+            .contentTransition(.identity).transition(.identity).animation(nil, value: configuration.isOn)
+            .frame(width: size, height: size).background(Circle().fill(color))
+            .contentShape(Circle())
+            .accessibilityLabel(configuration.isOn ? "Pause" : "Resume")
+    }
+}
 private struct Round: View {
-    let action: String, icon: String, size: CGFloat, bg: Color, label: String
+    let action: String, icon: String, size: CGFloat, label: String
     var body: some View {
         Button(intent: StudyboardFocusControl(action: action)) {
-            Image(systemName: icon).font(.system(size: size * 0.4, weight: .bold)).foregroundStyle(.white)
-                .frame(width: size, height: size).background(Circle().fill(bg))
+            Image(systemName: icon).font(.system(size: size * 0.38, weight: .bold)).foregroundStyle(.white)
+                .frame(width: size, height: size).background(Circle().fill(Color.white.opacity(0.18)))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
     }
 }
+private struct Pill: View {
+    let action: String, text: String, size: CGFloat, bg: Color, fg: Color
+    var body: some View {
+        Button(intent: StudyboardFocusControl(action: action)) {
+            Text(text).font(Lexend.label(15)).foregroundStyle(fg).lineLimit(1).minimumScaleFactor(0.8)
+                .padding(.horizontal, 16).frame(height: size).background(Capsule().fill(bg))
+        }
+        .buttonStyle(.plain)
+    }
+}
 
-// The look of the card and the expanded island
-private struct Look {
-    let ink: Color, muted: Color, time: Color, second: Color
+// The Lock Screen card and the expanded Dynamic Island: the ring with the tomato in it, the time, and Play/Pause with Skip under it
+// (Reset instead of Skip while paused, so a running session isn't wiped by a stray tap). When the time runs out: what was done,
+// and one button that starts what comes next. iOS cuts a card off at 160 points tall, and the island's top 40 or so are the camera's.
+private struct Dial: View {
+    let s: StudyboardFocusAttributes.ContentState
+    let done: Bool
     let island: Bool
-}
-
-// The whole card, drawn from one running/paused state, with the round Play/Pause button in the middle of the bottom row
-private struct Face: View {
-    let s: StudyboardFocusAttributes.ContentState
-    let c: Clock
-    let look: Look
-    let done: Bool
-    let showPlay: Bool
-    var playing: Bool? = nil     // the button's state (the switch's), when it differs from the time's
     var body: some View {
-        let on = playing ?? c.running
-        VStack(spacing: look.island ? 10 : 12) {
-            HStack(spacing: look.island ? 10 : 14) {
-                Tomato(s: s, size: look.island ? 22 : 34)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline).foregroundStyle(look.ink).lineLimit(1).minimumScaleFactor(0.6)
-                    if !look.island && !s.task.isEmpty { Text(s.task).font(.subheadline).foregroundStyle(look.muted).lineLimit(1) }
-                }
-                .layoutPriority(1)
-                Spacer(minLength: 8)
-                ClockTime(c: c)
-                    .font(look.island ? Font.system(.title2, design: .rounded).weight(.bold) : Font.system(size: 34, weight: .bold, design: .rounded))
-                    .foregroundStyle(look.time)
-                    .multilineTextAlignment(.trailing).frame(minWidth: look.island ? 70 : 96, alignment: .trailing)
-            }
-            if look.island { Bar(c: c, color: look.time) }
-            HStack(spacing: 18) {
-                Color.clear.frame(width: 36, height: 36)
-                if showPlay {
-                    // swapped at once, not cross-faded (iOS fades changes on a Live Activity unless told otherwise)
-                    Image(systemName: on ? "pause.fill" : "play.fill").font(.system(size: 18, weight: .bold)).foregroundStyle(.white)
-                        .contentTransition(.identity).transition(.identity).animation(nil, value: on)
-                        .frame(width: 44, height: 44).background(Circle().fill(look.time))
-                } else {
-                    Color.clear.frame(width: 44, height: 44)
-                }
-                Color.clear.frame(width: 36, height: 36)
-            }
-            .frame(maxWidth: .infinity)
+        let c = Clock(s), color = modeColor(s), size: CGFloat = island ? 90 : 98
+        HStack(spacing: island ? 14 : 16) {
+            if done { finished(size) } else { going(c, color, size) }
         }
     }
-    private var title: String {
-        if done { return "\(s.label) Complete" }
-        return look.island && s.mode != "focus" ? "Break" : s.label
-    }
-}
 
-// Only the round button in the middle of the bottom row takes the tap (the rest of the card opens the app as usual)
-private struct PlayHit: Shape {
-    func path(in r: CGRect) -> Path { Path(ellipseIn: CGRect(x: r.midX - 22, y: r.maxY - 44, width: 44, height: 44)) }
-}
-private struct FaceStyle: ToggleStyle {
-    let s: StudyboardFocusAttributes.ContentState
-    let look: Look
-    // The time always follows the card's state, never the switch: iOS draws the switch's flipped state ahead of time (when the
-    // card last changed, not at the tap), so a time worked out for it would be from back then. The button flips at the tap;
-    // the time stops or starts when the app has acted, from exactly where it was.
-    private func clock(_ on: Bool) -> Clock { Clock(s, running: s.pausedLeft == 0) }
-    func makeBody(configuration: Configuration) -> some View {
-        Face(s: s, c: clock(configuration.isOn), look: look, done: false, showPlay: true, playing: configuration.isOn)
-            .contentShape(PlayHit())
-            .accessibilityLabel(configuration.isOn ? "Pause" : "Resume")
-    }
-}
-
-// The card with its buttons: Play/Pause is the switch (the whole face, so it all changes at once), Reset and Skip sit over it
-private struct Panel: View {
-    let s: StudyboardFocusAttributes.ContentState
-    let look: Look
-    let done: Bool
-    var body: some View {
-        ZStack(alignment: .bottom) {
-            if done {
-                Face(s: s, c: Clock(s, running: false), look: look, done: true, showPlay: false)
+    @ViewBuilder private func going(_ c: Clock, _ color: Color, _ size: CGFloat) -> some View {
+        let button: CGFloat = island ? 42 : 44
+        ZStack {
+            Ring(c: c, color: c.running ? color : color.opacity(0.6), size: size, width: 10)
+            Tomato(s: s, size: island ? 42 : 46)
+        }
+        VStack(alignment: .leading, spacing: island ? 5 : 7) {
+            Text(label).font(Lexend.label(14)).foregroundStyle(c.running ? color : muted).lineLimit(1).minimumScaleFactor(0.8)
+            // an hour or more has two more characters to fit
+            ClockTime(c: c).font(Lexend.digits(c.total >= 3600 ? (island ? 34 : 36) : (island ? 42 : 46)))
+                .foregroundStyle(c.running ? Color.white : muted).lineLimit(1).minimumScaleFactor(0.6)
+            Text(line).font(.subheadline).foregroundStyle(muted).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(spacing: island ? 6 : 10) {
+            Toggle(isOn: c.running, intent: StudyboardFocusPlayPause()) { Text("Pause") }.toggleStyle(PlayStyle(color: color, size: button))
+            if c.running {
+                Round(action: "skip", icon: "forward.end.fill", size: button, label: "Skip").opacity(next == nil ? 0.4 : 1).disabled(next == nil)
             } else {
-                Toggle(isOn: s.pausedLeft == 0, intent: StudyboardFocusPlayPause()) { Text("Pause") }
-                    .toggleStyle(FaceStyle(s: s, look: look))
+                Round(action: "reset", icon: "arrow.counterclockwise", size: button, label: "Reset")
             }
-            HStack(spacing: 18) {
-                Round(action: "reset", icon: "arrow.counterclockwise", size: 36, bg: look.second, label: "Reset")
-                Color.clear.frame(width: 44, height: 44).allowsHitTesting(false)
-                Round(action: "skip", icon: "forward.end.fill", size: 36, bg: look.second, label: "Skip").opacity((s.plan ?? []).isEmpty ? 0.4 : 1)
-                    .disabled((s.plan ?? []).isEmpty)
-            }
-            .frame(maxWidth: .infinity)
         }
+    }
+
+    @ViewBuilder private func finished(_ size: CGFloat) -> some View {
+        let focus = s.mode == "focus", color = focus ? leafGreen : tomatoRed
+        ZStack {
+            Circle().strokeBorder(color, lineWidth: 10)
+            if focus { Image(systemName: "checkmark").font(.system(size: size * 0.32, weight: .bold)).foregroundStyle(color) }
+            else { Tomato(s: s, size: island ? 42 : 46) }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(focus ? "Focus Complete" : "Break\u{2019}s Over").font(Lexend.label(19)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.8)
+            Text(focus ? (s.task.isEmpty ? "\(s.total / 60) min focused" : "\(s.total / 60) min on \(s.task)") : "Ready for the next session?")
+                .font(.subheadline).foregroundStyle(muted).lineLimit(1).minimumScaleFactor(0.85)
+            Group {
+                if let n = next {
+                    Pill(action: "skip", text: n.mode == "focus" ? "Start Focus" : "Start \(n.total / 60) Min Break", size: island ? 38 : 42, bg: color, fg: navy)
+                } else {
+                    Pill(action: "reset", text: "Done", size: island ? 38 : 42, bg: Color.white.opacity(0.18), fg: .white)
+                }
+            }
+            .padding(.top, island ? 7 : 9)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var next: StudyboardFocusAttributes.Step? { s.plan?.first }
+    private var label: String {
+        if s.pausedLeft > 0 { return "Paused" }
+        if s.mode == "focus", let n = s.session, let of = s.sessions { return "\(s.label) \(n) of \(of)" }
+        return s.label
+    }
+    // under the time: the task, or when this ends
+    private var line: String {
+        let paused = s.pausedLeft > 0, at = s.endsAt.formatted(date: .omitted, time: .shortened)
+        if s.mode != "focus" { return paused ? s.label : "Back to it at \(at)" }
+        return !s.task.isEmpty ? s.task : paused ? s.label : "Ends at \(at)"
     }
 }
 
@@ -318,15 +343,11 @@ private struct Panel: View {
 // glass (the wallpaper shows through, blurred)
 private struct LockCard: View {
     let s: StudyboardFocusAttributes.ContentState
-    let accent: String
     let done: Bool
     var body: some View {
-        let navy = Color(hex: "#071433")
-        let ink = Color(hex: "#E7EEFA")
-        Panel(s: s, look: Look(ink: ink, muted: Color(hex: "#A9BADC"), time: s.mode == "focus" ? Color(hex: "#FF6B55") : Color(hex: "#3CC794"),
-                               second: Color.white.opacity(0.16), island: false), done: done)
+        Dial(s: s, done: done, island: false)
             .padding(16)
-            .activityBackgroundTint(navy.opacity(0.62))
+            .activityBackgroundTint(navy.opacity(0.68))
             .activitySystemActionForegroundColor(ink)
     }
 }
@@ -334,7 +355,7 @@ private struct LockCard: View {
 struct StudyboardFocusLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: StudyboardFocusAttributes.self) { context in
-            LockCard(s: context.state, accent: context.attributes.accent, done: context.isStale)
+            LockCard(s: context.state, done: context.isStale)
         } dynamicIsland: { context in
             focusIsland(context)
         }
@@ -366,7 +387,7 @@ private struct FocusActivityContent: View {
                 .activityBackgroundTint(Color(hex: "#071433"))
                 .activitySystemActionForegroundColor(Color(hex: "#E7EEFA"))
         default:
-            LockCard(s: context.state, accent: context.attributes.accent, done: context.isStale)
+            LockCard(s: context.state, done: context.isStale)
         }
     }
 }
@@ -378,8 +399,7 @@ private struct WatchFocus: View {
     let s: StudyboardFocusAttributes.ContentState
     let done: Bool
     var body: some View {
-        let c = Clock(s, running: s.pausedLeft == 0)
-        let color = s.mode == "focus" ? Color(hex: "#FF6B55") : Color(hex: "#3CC794")
+        let c = Clock(s), color = modeColor(s)
         HStack(spacing: 10) {
             ZStack {
                 if c.running && !done {
@@ -412,10 +432,8 @@ private struct WatchFocus: View {
 private func focusIsland(_ context: ActivityViewContext<StudyboardFocusAttributes>) -> DynamicIsland {
     let s = context.state
     return DynamicIsland {
-        // all in one region, so the time can change together with the Play/Pause switch (see Clock)
         DynamicIslandExpandedRegion(.bottom) {
-            Panel(s: s, look: Look(ink: .white, muted: .white.opacity(0.7), time: modeColor(s), second: Color.white.opacity(0.2), island: true),
-                  done: context.isStale)
+            Dial(s: s, done: context.isStale, island: true)
                 .padding(.horizontal, 8).padding(.bottom, 4)
         }
     } compactLeading: {

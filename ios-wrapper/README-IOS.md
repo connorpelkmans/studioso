@@ -102,10 +102,18 @@ sent to any server. Files: `native/FocusActivity/`.
    Without the plugin (an older build, Android) the page keeps the timer in its header as before.
 6. **Signing:** select the StudyboardWidgets target > Signing & Capabilities > same Team, "Automatically manage signing" on.
 
-Test on a device: start a Focus session, swipe home, and the island shows the tomato and the time; long-press it for the expanded view (mode,
-time, what you're working on, progress). Pause in the app and the island says Paused with the time frozen; Reset removes it. Lock the phone and the
+Test on a device: start a Focus session, swipe home, and the island shows the tomato and the time; long-press it for the expanded view (the ring,
+which session it is, the time, what you're working on). Pause in the app and the island says Paused with the time frozen; Reset removes it. Lock the phone and the
 Lock Screen shows the same. If you switch Live Activities off for Studyboard in Settings, the page notices (`show()` resolves false) and keeps
 the time in its header. `tests/focus-island.e2e.js` checks the page side with a stand-in for the plugin.
+
+**The card.** The Lock Screen card and the expanded island are one view (`Dial`): the app's ring with the tomato in it, "Focus 2 of 4",
+the time, the task (or when the session ends), and Play/Pause over Skip. Paused, Reset takes Skip's place. When the time runs out with
+the app asleep, the card says what was done and has one button, Start 5 Min Break (or Start Focus): it's the Skip action, sent with
+`done: true`, and the app counts the finished session in full (`pomoNextFrom()` in `src/js/01-focus.js`). iOS cuts a card off at 160
+points tall. The type is Lexend: `npm run ios:stage` puts the two files in `native/FocusActivity/Fonts/` in the widget extension and
+lists them in its Info.plist (`scripts/ios-focus-fonts.js`; `scripts/make-focus-fonts.py` makes them). Without them the card uses the
+system's fonts.
 
 **Apple Watch (watchOS 11+, UNTESTED).** On iOS 18 and later the bundle uses `StudyboardFocusLiveActivityWatch` instead of
 `StudyboardFocusLiveActivity`: the same Live Activity plus `.supplementalActivityFamilies([.small])`, the size a paired Apple Watch

@@ -93,4 +93,30 @@ const quiet = () => {};
   const r = setupHomeWidgets(wrap, m => said.push(m));
   ok(!r.ok && /WIDGET EXTENSION ISN'T IN THE XCODE PROJECT/.test(said.join(" ")) && fs.readFileSync(pbx, "utf8") === before, "with no widget extension it says how to add one and leaves the project alone");
 }
+// 4. the Focus timer card's fonts (scripts/ios-focus-fonts.js): in the widget's own bundle and listed in its own Info.plist
+{
+  const {setupFocusFonts, FONTS} = require("../scripts/ios-focus-fonts");
+  const swift = fs.readFileSync(path.join(ROOT, "ios-wrapper", "native", "FocusActivity", "StudyboardWidgets.swift"), "utf8");
+  ok(FONTS.every(f => swift.includes(`"${f.replace(".ttf", "")}"`)), "the card asks for the fonts by the names of the files");
+  for (const kind of ["classic", "sync"]) {
+    const wrap = makeWrap(kind), app = path.join(wrap, "ios", "App"), pbx = path.join(app, "App.xcodeproj", "project.pbxproj");
+    ok(!setupFocusFonts(wrap, quiet).ok, kind + ": with no Info.plist for the widget it leaves the project alone");
+    const p0 = xcode.project(pbx); p0.parseSync();
+    const cfg = Object.values(p0.hash.project.objects.XCBuildConfiguration).filter(c => c && c.buildSettings && /StudyboardWidgets/.test(JSON.stringify(c.buildSettings)));
+    ok(cfg.length >= 2, "(the test's widget configurations were found)");
+    cfg.forEach(c => { c.buildSettings.INFOPLIST_FILE = '"StudyboardWidgets/Info.plist"'; });
+    fs.writeFileSync(pbx, p0.writeSync());
+    const plist = path.join(app, "StudyboardWidgets", "Info.plist");
+    fs.writeFileSync(plist, '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n\t<key>NSExtension</key>\n\t<dict>\n\t\t<key>NSExtensionPointIdentifier</key>\n\t\t<string>com.apple.widgetkit-extension</string>\n\t</dict>\n</dict>\n</plist>\n');
+    const r = setupFocusFonts(wrap, quiet), text = fs.readFileSync(plist, "utf8");
+    ok(r.ok && FONTS.every(f => fs.existsSync(path.join(app, "StudyboardWidgets", f))), kind + ": the fonts are in the widget's folder");
+    ok(/<key>UIAppFonts<\/key>\s*<array>/.test(text) && FONTS.every(f => text.includes(`<string>${f}</string>`)) && text.includes("com.apple.widgetkit-extension"), kind + ": and listed in its Info.plist, with what was there kept");
+    const p = xcode.project(pbx); p.parseSync(); const o = p.hash.project.objects, built = {};
+    Object.values(o.PBXNativeTarget).filter(t => t && t.name).forEach(t => (t.buildPhases || []).forEach(b => { const ph = (o.PBXResourcesBuildPhase || {})[b.value]; ((ph && ph.files) || []).forEach(f => { const ref = o.PBXFileReference[(o.PBXBuildFile[f.value] || {}).fileRef], n = ref && path.basename(unq(ref.path)); if (/\.ttf$/.test(n)) (built[n] = built[n] || []).push(unq(t.name)); }); }));
+    ok(FONTS.every(f => JSON.stringify(built[f]) === (kind === "classic" ? '["StudyboardWidgetsExtension"]' : undefined)), kind + (kind === "classic" ? ": copied into the extension only" : ": nothing listed a second time (the folder is the list)") + ": " + JSON.stringify(built));
+    const before = fs.readFileSync(pbx, "utf8");
+    ok(setupFocusFonts(wrap, quiet).changed.length === 0 && fs.readFileSync(pbx, "utf8") === before, kind + ": a second run changes nothing");
+    ok(setupHomeWidgets(wrap, quiet).ok, kind + ": and the Home Screen widgets still set up after it");
+  }
+}
 console.log("ios-widgets.test: " + n + " checks passed");
