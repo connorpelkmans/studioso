@@ -26,14 +26,14 @@ var SBEST = (() => {
       <div class="est-t"><b>${esc(t.title)}</b><span class="mini">${c ? esc(courseLabel(c)) + " · " : ""}${esc(t.type || "Task")} · ${esc(relDue(t))}</span></div>
       <div class="est-picks" role="group" aria-label="Time for ${esc(t.title)}">
         ${PICKS.map(([h, l]) => `<button type="button" class="est-pick" data-act="est-pick" data-id="${esc(t.id)}" data-h="${h}" aria-pressed="${on(h)}">${l}</button>`).join("")}
-        <label class="est-own"><input type="number" min="0.25" max="200" step="0.25" inputmode="decimal" data-est-own="${esc(t.id)}" value="${custom ? esc(cur) : ""}" placeholder="h" aria-label="Hours for ${esc(t.title)}"><span>h</span></label>
+        <label class="est-own"><input type="number" min="0.25" max="200" step="0.25" inputmode="decimal" data-est-own="${esc(t.id)}" value="${custom ? esc(cur) : ""}" placeholder="Other" aria-label="Hours for ${esc(t.title)}"><span>h</span></label>
       </div>
       <button type="button" class="est-sug${cur != null && Math.abs(cur - sg.h) < 0.01 ? " used" : ""}" data-act="est-pick" data-id="${esc(t.id)}" data-h="${sg.h}" title="${sg.ai ? "Suggested by " + esc(aiWho("AI")) : "Based on your past tasks, or what's typical"}">${sg.ai ? AI_ICON + " " : ""}Suggested ${esc(fmt(sg.h))}</button>
     </li>`;
   }
   function body(){
     const L = list(S.all), n = Object.keys(S.pick).filter(id => L.some(t => t.id === id)).length, more = list(true).length - list(false).length;
-    return `<p style="margin:0">How long will each take? Tap a time or the suggestion. Today's Plan uses these to spread your work before each due date.</p>
+    return `<p style="margin:0">How long will each take? ${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} a time or the suggestion. Today's Plan uses these to spread your work before each due date.</p>
       <div class="est-bar">
         <div class="segb" role="group" aria-label="Which tasks"><button type="button" data-act="est-scope" data-id="soon" aria-pressed="${!S.all}">Due in 2 Weeks</button><button type="button" data-act="est-scope" data-id="all" aria-pressed="${S.all}">All Without a Time${more > 0 ? ` (${more} more)` : ""}</button></div>
         <span class="spacer"></span>

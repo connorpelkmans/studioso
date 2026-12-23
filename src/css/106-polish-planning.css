@@ -1,0 +1,12 @@
+/* Third UI polish pass (December 2026). Loaded last so these win cascade ties. */
+
+/* Weekly Review lists (Dates That Passed, Exams and Quizzes Coming Up): the course dot was centred on the title and course line
+   together, so it sat beside the gap between them, or beside the second line of a wrapped title on a phone. It now sits beside the
+   title's first line. The title keeps its 44px tap height but starts 10px down instead of being centred, so its first line
+   is 22px down whether it wraps or not */
+.wkr-sheet .wkr-list li > .wkr-dot{align-self:flex-start;margin-top:17px}
+.wkr-sheet .wkr-li > .link-btn{padding:10px 0 0;align-items:flex-start}
+
+/* New Event: the weekday buttons sat flush against the Repeat Until label below them; give the repeat block the
+   same spacing as the other fields in the sheet */
+#dlg .ev-rep:not([hidden]){display:grid;gap:12px}

@@ -8,7 +8,7 @@
     "hostname": "localhost",
     "cleartext": false,
     "allowNavigation": [
-      "*.supabase.co",
+      "pivcmrqcjseycjkbocmc.supabase.co",
       "generativelanguage.googleapis.com",
       "api.anthropic.com",
       "api.openai.com"

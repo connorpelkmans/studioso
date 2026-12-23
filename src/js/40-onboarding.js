@@ -380,6 +380,7 @@
         ${inPreview() ? "" : row(aiReady(), aiReady() ? "AI is on" : "AI can be turned on in Settings")}
         ${backupsHere() ? row(!!bkOnText(), bkOnText() ? `Backing up to ${esc(bkOnText())}` : "Automatic backups can be turned on in Settings") : ""}
       </ul>`;
+    // (what's left for later is named like the step it comes from, in Title Case: Your Area of Study, Automatic Backups)
     const later = t => `<li class="later"><span class="ob-ck ob-lt" aria-hidden="true">${IC.clock}</span><span class="ob-st">${t}</span><span class="ob-later">Later</span></li>`;
     let mochi = ""; try { mochi = window.SBCOMP ? SBCOMP.rigSvg("plain-mochi", {eyes: "happy", mouth: "smile"}) : ""; } catch (e) {}
     const top = mochi ? `<div class="ob-mochi" aria-hidden="true">${mochi}</div>` : hero(IC.party, "done");
@@ -387,19 +388,19 @@
     const nT = foundHere().filter(t => t.due).length, soon = window.SBSEM && SBSEM.soon ? SBSEM.soon().slice(0, 5) : [];
     const fmtH = h % 1 ? h.toFixed(1) : h;
     const rows = [
-      nC ? row(true, `${nC} course${nC === 1 ? "" : "s"}${nT ? ` and ${nT} date${nT === 1 ? "" : "s"}` : ""} added`) : later("Courses and deadlines"),
-      SBAREA.label() ? row(true, `Studying ${esc(SBAREA.label())}`) : later("Your area of study"),
+      nC ? row(true, `${nC} course${nC === 1 ? "" : "s"}${nT ? ` and ${nT} date${nT === 1 ? "" : "s"}` : ""} added`) : later("Courses and Deadlines"),
+      SBAREA.label() ? row(true, `Studying ${esc(SBAREA.label())}`) : later("Your Area of Study"),
       has("theme") ? row(true, `Theme: ${esc(skin.name)}`) : "",
-      skipped ? later(`Study hours (${fmtH} a day for now)`) : row(true, `${fmtH} ${h === 1 ? "hour" : "hours"} of study a day`),
+      skipped ? later(`Study Hours (${fmtH} a day for now)`) : row(true, `${fmtH} ${h === 1 ? "hour" : "hours"} of study a day`),
       !has("ai") || inPreview() ? "" : aiReady() ? row(true, "AI is on") : later("AI"),
-      has("backups") && backupsHere() ? (bkOnText() ? row(true, `Backing up to ${esc(bkOnText())}`) : later("Automatic backups")) : ""
+      has("backups") && backupsHere() ? (bkOnText() ? row(true, `Backing up to ${esc(bkOnText())}`) : later("Automatic Backups")) : ""
     ].join("");
     return `${top}
       <h2 class="ob-h" id="obH" tabindex="-1">${skipped ? "No Problem" : gift ? "Welcome to Studyboard!" : "You're All Set!"}</h2>
       <p class="ob-lead">${skipped ? "Studyboard is ready. You can do the rest whenever you like, from Settings or the Courses page." : gift ? "We're so glad you're here. Studyboard is ready for your term." : "Nice work. Studyboard is ready for your term."}</p>
       ${gift && !STEPS.some(x => x.id === "pro") ? `<div class="ob-gift"><span class="ob-gift-ic" aria-hidden="true">🎁</span><span><b>A welcome gift: your first two weeks of Pro are on us</b><span class="mini">Every Pro theme and feature is yours until ${esc(gift.date)}. No card needed, and everything you make stays when the two weeks end.</span></span></div>` : ""}
       <ul class="ob-sum">${rows}</ul>
-      ${soon.length ? `<div class="ob-week"><h3 class="ob-h4">Due in the Next 7 Days</h3><ul>${soon.map(t => `<li style="--c:${esc(colorOf(t.courseId))}"><span>${esc(t.title)}</span><em>${esc(relDue(t))}</em></li>`).join("")}</ul></div>`
+      ${soon.length ? `<div class="ob-week"><h3 class="ob-h4">Due in the Next 7 Days</h3><ul>${soon.map(t => `<li style="--c:${esc(colorOf(t.courseId))}"><span>${esc(t.title)}${(c => c && c.code ? ` <small class="ob-code">${esc(c.code)}</small>` : "")(courseOf(t.courseId))}</span><em>${esc(relDue(t))}</em></li>`).join("")}</ul></div>`
         : allTasks().length ? "" : `<div class="ob-next">
         <b>Next: Add Your First Task</b>
         <span class="mini">Type it the way you'd say it in the quick-add bar at the top of the Board, and Studyboard fills in the details.</span>
@@ -414,7 +415,7 @@
   function planEnd(nC, later, gift){
     const open = openDl(), nD = open.length, t0 = todayISO(), lim = addDays(t0, 6);
     const giftLine = gift ? `<p class="ob-note mini">Your first two weeks of Pro are on us, until ${esc(gift.date)}.</p>` : "";
-    const rows = skipped ? `<ul class="ob-sum">${nD ? "" : later("Courses and deadlines")}${SBAREA.label() ? "" : later("Your area of study")}</ul>` : "";
+    const rows = skipped ? `<ul class="ob-sum">${nD ? "" : later("Courses and Deadlines")}${SBAREA.label() ? "" : later("Your Area of Study")}</ul>` : "";
     if (!nD) return `
       <h2 class="ob-h" id="obH" tabindex="-1">${skipped ? "No Problem" : "Add Your First Deadline"}</h2>
       <p class="ob-lead">${nC ? `${plural(nC, "course")} added. ` : ""}Today's Plan is made from your deadlines, so it starts with the first one.</p>
@@ -439,7 +440,7 @@
       <p class="ob-lead">${nC ? `${plural(nC, "course")} and ` : ""}${plural(nD, "deadline")} added. ${week.length ? "Here's what's coming up." : "Nothing is due this week."}</p>
       ${rows}
       ${week.length ? `<ol class="ob-days" aria-label="Due in the next 7 days">${days}</ol>${week.length > SHOWN ? `<p class="ob-note mini">And ${week.length - SHOWN} more this week.</p>` : ""}`
-        : next ? `<div class="ob-week"><h3 class="ob-h4">Next Up</h3><ul><li style="--c:${esc(colorOf(next.courseId))}"><span>${esc(next.title)}</span><em>${esc(relDue(next))}</em></li></ul></div>` : ""}
+        : next ? `<div class="ob-week"><h3 class="ob-h4">Next Up</h3><ul><li style="--c:${esc(colorOf(next.courseId))}"><span>${esc(next.title)}${(c => c && c.code ? ` <small class="ob-code">${esc(c.code)}</small>` : "")(courseOf(next.courseId))}</span><em>${esc(relDue(next))}</em></li></ul></div>` : ""}
       ${first ? `<p class="ob-start">Today's Plan starts you on <b>${esc(first.t.title)}</b>, about ${esc(fmtHM(first.alloc))} today.</p>` : ""}
       ${giftLine}`;
   }

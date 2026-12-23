@@ -348,11 +348,13 @@ const SBICS = (() => {
     });
 
     if (o.classes) {
-      const until = o.classesUntil || addD(today, 112);
+      // (kept within a couple of years of today: the per-day loops below would otherwise run for as long as the dates say)
+      const farEnd = addD(today, 800), farStart = addD(today, -800);
+      const until0 = o.classesUntil || addD(today, 112), until = until0 > farEnd ? farEnd : until0;
       Object.values(courses).forEach(c => {
         if (!c || !c.id || c.archived || c.dropped || hide.has(String(c.id))) return;
         const created = typeof c.created === "number" && isFinite(c.created) ? todayIn(tz, c.created) : "";
-        const start = o.classesFrom || (created && created > addD(until, -240) ? created : addD(today, -28));
+        const start0 = o.classesFrom || (created && created > addD(until, -240) ? created : addD(today, -28)), start = start0 < farStart ? farStart : start0;
         meetingsOf(c).forEach(m => {
           // rotating class times (Day 1-6, A/B days) don't repeat by weekday: one event per day they meet
           if (m.cyc.length) {
@@ -785,9 +787,9 @@ function csChoosePane(){
       ${pick('data-cs-tab="two" data-cs-prov="google"', "Google Calendar", why, st("google") + pro)}
       ${pick('data-cs-tab="two" data-cs-prov="microsoft"', "Outlook", why, st("microsoft") + pro)}
       ${apple ? "" : pick('data-cs-tab="link" data-cs-app="icloud"', "Apple Calendar", "Linked both ways. Your classes and shifts come in, so study is never booked over them, and your deadlines go out to Apple Calendar." + (locked ? " One calendar free." : ""), lk("icloud"))}
-      ${pick('data-cs-tab="link" data-cs-app="other"', "School, work or another calendar", "Linked by its link. Its events come in, and your deadlines, exams and classes go out to your calendar app." + (locked ? " One calendar free." : ""), lk("other"))}
+      ${pick('data-cs-tab="link" data-cs-app="other"', "School, Work or Another Calendar", "Linked by its link. Its events come in, and your deadlines, exams and classes go out to your calendar app." + (locked ? " One calendar free." : ""), lk("other"))}
     </div>
-    <p class="cs-filelink"><button type="button" class="link-btn" data-cs-tab="files">Import or download a calendar file</button></p>`;
+    <p class="cs-filelink"><button type="button" class="link-btn" data-cs-tab="files">Import or Download a Calendar File</button></p>`;
 }
 const csBack = () => `<button type="button" class="link-btn cs-backlink" data-cs-tab="choose">&larr; Where's your calendar?</button>`;
 function csFilesPane(){
