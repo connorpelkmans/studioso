@@ -3261,6 +3261,26 @@ async function sbOAuthFinish(addr, bind){
   if (at && rt) { const {error} = await sb.auth.setSession({access_token: at, refresh_token: rt}); if (error) throw error; return true; }
   throw new Error("The sign-in didn't come back complete. Try again.");
 }
+// Google and Apple in the apps (back through studyboard:// or the one-time page on this computer): the provider's answer is a
+// one-time code that only this page can turn into a session (PKCE), so a session put into a return address by another app or
+// a web page (someone else's account) is refused, and a code another app catches on the way back is useless to it
+let sbPk = null, sbPkFor = "";
+function sbPkAuth(){
+  const c = sbConfig() || SB_DEFAULT, k = c.url + "|" + c.key;
+  if (!sbPk || sbPkFor !== k) { sbPk = window.supabase.createClient(c.url, c.key, {auth: {flowType: "pkce", persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "studioso-oauth-pkce"}, global: {fetch: sbFetch(c.key)}}); sbPkFor = k; }
+  return sbPk.auth;
+}
+async function sbOAuthFinishPkce(addr){
+  const u = new URL(addr), p = new URLSearchParams((u.hash || "").replace(/^#/, "")), q = u.searchParams;
+  const err = p.get("error_description") || q.get("error_description") || p.get("error") || q.get("error");
+  if (err) throw Object.assign(new Error(err.replace(/\+/g, " ")), {oauth: true});
+  const code = q.get("code") || p.get("code");
+  if (!code) throw new Error("The sign-in didn't come back complete. Try again.");
+  const {data, error} = await sbPkAuth().exchangeCodeForSession(code); if (error) throw error;
+  const ses = data && data.session; if (!ses) throw new Error("The sign-in didn't come back complete. Try again.");
+  const r = await sb.auth.setSession({access_token: ses.access_token, refresh_token: ses.refresh_token}); if (r.error) throw r.error;
+  return true;
+}
 // Microsoft: Studyboard's own sign-in step (the ms-signin function), once it's deployed, so school and work accounts whose
 // "email" Microsoft leaves empty can sign in too; until then, Supabase's own Microsoft (Azure) sign-in
 const SB_MS_BIND = "studioso:msBind";
@@ -3337,25 +3357,25 @@ async function sbOAuth(provider, say, back){
   }
   // the app (iPhone, Android): the provider's page outside the app, back through studyboard://auth-callback
   if (N && N.open) {
-    const {data, error} = await sb.auth.signInWithOAuth({provider, options: Object.assign({redirectTo: N.redirect, skipBrowserRedirect: true}, opts)});
+    const {data, error} = await sbPkAuth().signInWithOAuth({provider, options: Object.assign({redirectTo: N.redirect, skipBrowserRedirect: true}, opts)});
     if (error) throw error;
     say(`Finish signing in with ${name}…`);
     const addr = await N.open(data.url);
     if (!addr) { say(""); return false; }
     say("Signing in…");
-    return sbOAuthFinish(addr);
+    return sbOAuthFinishPkce(addr);
   }
   // the desktop app: the computer's browser, back through a one-time page on this computer
   if (DESK && typeof DESK.oauthPort === "function") {
     const port = await DESK.oauthPort();
     if (!port) throw new Error("Couldn't start sign-in on this computer. Restart Studyboard and try again.");
-    const {data, error} = await sb.auth.signInWithOAuth({provider, options: Object.assign({redirectTo: `http://127.0.0.1:${port}/auth`, skipBrowserRedirect: true}, opts)});
+    const {data, error} = await sbPkAuth().signInWithOAuth({provider, options: Object.assign({redirectTo: `http://127.0.0.1:${port}/auth`, skipBrowserRedirect: true}, opts)});
     if (error) throw error;
     say(`Finish signing in with ${name} in your browser…`);
     const addr = await DESK.oauthOpen(data.url);
     if (!addr) { say("Sign-in was closed before it finished."); return false; }
     say("Signing in…");
-    return sbOAuthFinish(addr);
+    return sbOAuthFinishPkce(addr);
   }
   // the web: off to the provider, and back here signed in
   if (!/^https?:$/.test(location.protocol)) throw new Error(`Sign in with ${name} isn't available here. Use your email instead.`);
@@ -3380,7 +3400,8 @@ function sbSignInSheet(mode, email, note){
   const pk = mode === "signin" && !!(window.SBPK && SBPK.can());
   const emailIn = (ro) => `<label class="f"><span class="lh">Email ${REQ}</span><input type="email" name="email" required autocomplete="${pk ? "username webauthn" : "email"}" value="${esc(email)}" ${ro ? "readonly" : ""} ${email && !ro ? "" : "autofocus"}></label>`;
   const codeIn = `<label class="f"><span class="lh">Code ${REQ} <span class="hint">From the email</span></span><input type="text" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" class="sb-code" autofocus></label>`;
-  const pwIn = (lbl, ac) => `<label class="f"><span class="lh">${lbl} ${REQ}</span><input type="password" name="password" required minlength="8" autocomplete="${ac}" ${email && mode !== "reset" ? "autofocus" : ""}></label>`;
+  // (with the same Show button as Create Account's password box, so a mistyped password can be checked before signing in)
+  const pwIn = (lbl, ac) => `<label class="f"><span class="lh">${lbl} ${REQ}</span><span class="pw-wrap"><input type="password" name="password" required minlength="8" autocomplete="${ac}" ${email && mode !== "reset" ? "autofocus" : ""}><button type="button" class="pw-eye" aria-pressed="false" aria-label="Show password">Show</button></span></label>`;
   const body = {
     hello: sbWelcomeHtml(),
     signin: `${first ? `<p style="margin:0">Sign in to keep your tasks, notes and files safe online and in sync on all your devices.</p>` : ""}${sbOAuthHtml()}${emailIn()}${pwIn("Password", "current-password")}`,
@@ -3597,7 +3618,11 @@ function sbLinkErrorSheet(){
   dlg.querySelectorAll("[data-sbm]").forEach(b => b.addEventListener("click", () => sbSignInSheet(b.dataset.sbm)));
 }
 // Signing out removes this account's copy from the device
-const WIPE_KEYS = () => [LS2, LS2_IDB, LS1, LSB, OUTBOX, LS_TRASH, OUT_WORK, "studyboard:bugq", "studyboard:comp:uname", "studyboard:comp:helloDay"];
+const WIPE_KEYS = () => [LS2, LS2_IDB, LS1, LSB, OUTBOX, LS_TRASH, OUT_WORK, "studyboard:bugq", "studyboard:comp:uname", "studyboard:comp:helloDay",
+  // what else the person signing out typed, drew or was told here, kept outside the main data: the next person to sign in on
+  // this device must not find it (chats, drafts, saved signatures and their name, recent searches, a quiz under way)
+  "studyboard:comp:chats", "studyboard:comp:chat", "studyboard:comp:idea", "studyboard:comp:lastline", "studyboard:pdeSigs", "studyboard:pdeMe",
+  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:cmQueue"];
 async function wipeDeviceData(){
   deviceWiping = true;
   state = {courses:{}, tasks:{}, files:{}, notes:{}, decks:{}, events:{}, trash:{}, settings:{capacity:15}, updated:0};
@@ -3608,7 +3633,8 @@ async function wipeDeviceData(){
   try { if (lmsBridge()) await Promise.race([Promise.all(["brightspace", "canvas", "blackboard"].map(id => Promise.resolve(lmsBridge().signOut(id)).catch(() => {}))), new Promise(r => setTimeout(r, 1500))]); } catch(e) {}
   try { localStorage.removeItem("studyboard:cvmail"); await Promise.race([DEVSECRET.wipe(["canvas-mail"]), new Promise(r => setTimeout(r, 1500))]); window.dispatchEvent(new Event("sb:secrets-wiped")); } catch(e) {}
   try {
-    const names = ["studyboard-sync", "studyboard-search", "studyboard-photos", "studioso-fs", "studyboard-files", "studyboard-packs"];
+    const names = ["studyboard-sync", "studyboard-search", "studyboard-photos", "studioso-fs", "studyboard-files", "studyboard-packs",
+      "studyboard-lecture-drafts", "studyboard-present", "studyboard-capture", "studyboard-cpt-files"];   // unsaved recordings, slide decks and practice runs, photos waiting to be read, chat attachments
     try { if (FCACHE.db) { (await FCACHE.db).close(); FCACHE.db = null; } } catch (e) {}
     await Promise.race([Promise.all(names.map(n => new Promise(ok => { try { const r = indexedDB.deleteDatabase(n); r.onsuccess = r.onerror = r.onblocked = () => ok(); } catch(e) { ok(); } }))), new Promise(r => setTimeout(r, 1200))]);
   } catch(e) {}
@@ -7011,7 +7037,9 @@ function viewAiQuiz(){
     if (!f.done) aiFinish();
     const right = f.ans.filter(x => x && x.correct).length, total = f.qs.length, pct = total ? Math.round(right / total * 100) : 0;
     const missed = f.qs.map((x, i) => ({x, a: f.ans[i]})).filter(y => !(y.a && y.a.correct));
-    const msg = pct >= 90 ? "Excellent. You know this material." : pct >= 75 ? "Solid. Read the rationales for the ones you missed." : pct >= 50 ? "Getting there. Review the rationales, then retry the missed questions." : "Keep going. Study the material and the rationales below, then try again.";
+    // a quiz made from flashcards has no rationales, so the advice points at the answers the list below does show
+    const why = missed.some(y => y.x.rationale) ? "rationales" : "answers";
+    const msg = pct >= 90 ? "Excellent. You know this material." : pct >= 75 ? `Solid. Read the ${why} for the ones you missed.` : pct >= 50 ? `Getting there. Review the ${why}, then retry the missed questions.` : `Keep going. Study the material and the ${why} below, then try again.`;
     const ansText = x => x.type === "short" ? x.answer : x.type === "order" ? x.correct.map((ix, k) => `${k + 1}. ${x.options[ix]}`).join("  ") : x.correct.map(i => x.options[i]).join("; ");
     return `<div class="qz-res${missed.length ? "" : " solo"}"><div class="view-head"><h2>${esc(qz ? qz.title : "Quiz")} Results</h2></div>
       <section class="done-card">
@@ -7378,11 +7406,11 @@ function aiTurnOnSheet(fromFeature, opts){
     : plan && plan.openSheetPick ? `<button type="button" class="btn${cls}" data-act="ai-level-pro">Get Studyboard AI Pro</button>`
     : `<button type="button" class="btn${cls}" data-act="plan-open" data-reason="Studyboard AI Pro: AI on any device, with nothing to set up">Get Studyboard AI Pro</button>`;
   const ways = [];
-  if (webFree) ways.push({id: "free", t: "Free AI on this computer", s: `It runs right here, so it's private: nothing you give it leaves this computer. A one-time download of about ${D.web ? D.web.gb : 3} GB (Wi-Fi is best), then it works offline too.`,
+  if (webFree) ways.push({id: "free", t: "Free AI on This Computer", s: `It runs right here, so it's private: nothing you give it leaves this computer. A one-time download of about ${D.web ? D.web.gb : 3} GB (Wi-Fi is best), then it works offline too.`,
     b: c => `<button type="button" class="btn${c}" data-act="web-ai-get">Download Free AI</button><span class="mini" id="webAiMsg" aria-live="polite"></span>`});
-  if (apple && typeof devAppleWhy === "function" && devAppleWhy()) ways.push({id: "free", t: "Free AI on this phone", s: devAppleWhy(), b: () => ""});
-  if (plan && !pending) ways.push({id: "pro", t: "Studyboard AI Pro, any device", s: "Comes with Pro. It works on phones, tablets and laptops with nothing to set up or download, and it's stronger with long files, photos and PDFs.", b: proBtn});
-  if (!signedIn || aiAdult()) ways.push({id: "key", t: signedIn ? "Your own free key from Google" : "Sign in for a free key",
+  if (apple && typeof devAppleWhy === "function" && devAppleWhy()) ways.push({id: "free", t: "Free AI on This Phone", s: devAppleWhy(), b: () => ""});
+  if (plan && !pending) ways.push({id: "pro", t: "Studyboard AI Pro, Any Device", s: "Comes with Pro. It works on phones, tablets and laptops with nothing to set up or download, and it's stronger with long files, photos and PDFs.", b: proBtn});
+  if (!signedIn || aiAdult()) ways.push({id: "key", t: signedIn ? "Your Own Free Key from Google" : "Sign In for a Free Key",
     s: signedIn ? "Paste a free Gemini key from Google AI Studio. It's for students 18 and older, and what you send goes to Google." : "Free keys are for students 18 and older, and your free Studyboard account is how Studyboard checks.",
     b: c => signedIn ? `<button type="button" class="btn${c}" data-ai-adv="1">Add a Key</button>` : `<button type="button" class="btn${c}" data-act="${SB_HOSTED ? "sb-signin" : "sb-connect"}">${SB_HOSTED ? "Sign In" : "Set Up Sync"}</button>`});
   // why the free AI isn't the first choice here, said plainly
@@ -10559,6 +10587,10 @@ function askTimeTaken(id){
   bar.setAttribute("aria-label", "How long it took");
   bar.innerHTML = `<span class="ta-q">About how long did <b>${esc(t.title)}</b> take?</span><span class="ta-opts">${TIME_OPTS.map(m => `<button type="button" class="btn small" data-ta="${m}">${lbl(m)}</button>`).join("")}</span><button type="button" class="ta-x" data-ta="x" aria-label="Not Now">\u00D7</button>`;
   bar.dataset.id = id; bar.hidden = false;
+  // the "Completed …" toast with Undo is usually still up: stand just above it and centred on it, rather than sitting on top of it
+  const tr = document.querySelector("#toast.show")?.getBoundingClientRect();
+  bar.style.bottom = tr && tr.height ? Math.round(innerHeight - tr.top + 8) + "px" : "";
+  bar.style.left = tr && tr.width ? Math.round(tr.left + tr.width / 2) + "px" : "";
   bar.onclick = e => {
     const b = e.target.closest("[data-ta]"); if (!b) return;
     bar.hidden = true; clearTimeout(bar._t);
@@ -10808,7 +10840,7 @@ function nextUpHtml(F, pre){
     <div class="nu-row">
       ${t.gt ? `<span class="check gt-dot" aria-hidden="true"></span>` : `<button class="check" data-act="toggle" data-id="${esc(t.id)}" aria-label="Mark complete: ${esc(t.title)}">${CHECK}</button>`}
       <div class="nu-body">
-        <button class="nu-title" ${gtOpenAttrs(t)}><span class="nu-tt">${esc(t.title)}</span>${t.gt ? ` <span class="tag gt-chip">${esc(t.gt.name)}</span>` : ""}${c ? ` <span class="tag nu-ctag">${esc(courseLabel(c))}</span>` : ""}${MILESTONE(t.type) ? ` <span class="tag rx-tag nu-rx-in" title="${esc(remoteOf(t).why || "Can be taken from home")}">${NU_HOME}Take-home</span>` : ""}</button>${nuMeta(c, MILESTONE(t.type) ? `<span class="tag rx-tag nu-rx-out" title="${esc(remoteOf(t).why || "Can be taken from home")}">${NU_HOME}Take-home</span>` : "")}
+        <button class="nu-title" ${gtOpenAttrs(t)}><span class="nu-tt">${esc(t.title)}</span>${t.gt ? ` <span class="tag gt-chip">${esc(t.gt.name)}</span>` : ""}${c ? ` <span class="tag nu-ctag">${esc(courseLabel(c))}</span>` : ""}${MILESTONE(t.type) ? ` <span class="tag rx-tag nu-rx-in" title="${esc(remoteOf(t).why || "Can be taken from home")}">${NU_HOME}Take-Home</span>` : ""}</button>${nuMeta(c, MILESTONE(t.type) ? `<span class="tag rx-tag nu-rx-out" title="${esc(remoteOf(t).why || "Can be taken from home")}">${NU_HOME}Take-Home</span>` : "")}
         <span class="nu-why">${n.why.map(r => r.length <= 28 ? `<span class="nu-chip${/^Overdue/.test(r) ? " late" : /^Due (today|at)/.test(r) ? " soon" : ""}">${esc(r)}</span>` : `<span class="nu-note">${esc(r)}</span>`).join('<span class="nu-sep" aria-hidden="true"> · </span>')}${(sl => sl && sl.length ? `<span class="nu-chip nu-slot" title="${esc(availSlotText(sl))} in your free time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${nuSlotRanges(sl).map(g => esc(availRange(g.s, g.e))).join(" · ")}<span class="pt-sr"> in your free time</span></span>` : "")(F.slotsBy ? F.slotsBy[t.id] : null)}</span>
         ${n.step ? `<span class="nu-step">Next step: ${esc(n.step.text)}</span>` : ""}${(w => w ? `<span class="nu-ws">${w}</span>` : "")(window.SBWRITE ? SBWRITE.chip(t, {stage: true}) : "")}${window.SBSMART && SBSMART.chipHtml ? SBSMART.chipHtml(t) : ""}${window.SBLEDGER ? SBLEDGER.stuckHtml(t0) : ""}
       </div>
@@ -11248,10 +11280,13 @@ function photoNoteSheet(file, o){
     const go = $("#pnGo");
     if (!S.srcs.length) { fail("Add a photo first."); return; }
     if (S.srcs.reduce((s, x) => s + aiSourceBytes(x), 0) > AI_LIMIT_BYTES) { fail("Those photos are too big to send at once. Try fewer."); return; }
-    // the free plan's free one is taken on the server before the photos are sent; a failed one is given back only by the AI Worker
-    let took = false;
-    if (o && o.gate && !aiStarterTakes("capture")) { if (S.busy) return; S.busy = true; const ok = await o.gate(); S.busy = false; if (!ok) return; S.gated = true; }
-    else if (!(o && o.gate) && pnLocked() && !aiStarterTakes(o ? "capture" : "photo")) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("photo", null, {why: PN_WHY}); S.busy = false; if (!ok) return; took = true; }
+    // the free plan's free photo notes (with the student's own AI or this device's: Studyboard's AI server counts its own): none left
+    // stops it before the photos are sent; one is taken once the note is written, so unreadable photos, an AI error or a cancel
+    // cost nothing
+    if (S.busy) return;
+    const takeHere = !(o && o.gate) && pnLocked() && !aiStarterTakes(o ? "capture" : "photo");
+    if (takeHere && !(PLAN.runsLeft("photo") > 0)) { PLAN.runsGone("photo", PN_WHY); return; }
+    if (o && o.gate && !aiStarterTakes("capture")) { S.busy = true; const ok = await o.gate(); S.busy = false; if (!ok) return; S.gated = true; }
     phoneStop(); go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading your photos…`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -11260,11 +11295,17 @@ function photoNoteSheet(file, o){
         system: "You turn photos of whiteboards, lecture slides and handwritten notes into clean, organized typed study notes. The student's own handwriting and whiteboard writing may be transcribed as written; anything printed (slides, handouts, textbook pages) becomes concise notes in its own wording: keep its terms, definitions and key sentences as written. Cover everything that matters, fix obvious typos, expand cryptic abbreviations only when you're sure, keep formulas and numbers exactly, and organize with short headings and bullets. If something is unreadable, write [unclear]. Describe diagrams briefly in words. List any due dates or exam dates you see, resolving them relative to today. Return JSON only."});
       const d = r.data, cSel = $("#pnCourse").value, guess = coursesArr().find(c => (c.code || c.name).toLowerCase() === String(d.course || "").toLowerCase());
       S.result = {title: String(d.title || "").trim(), notes: String(d.notes || "").trim(), courseId: cSel || (guess ? guess.id : ""), dates: (d.dates || []).filter(x => x && x.title && isDate(x.due)).map(x => ({title: String(x.title), type: TYPES.includes(x.type) ? x.type : "Assignment", due: x.due, time: /^\d\d:\d\d$/.test(x.time || "") ? x.time : "", on: true}))};
-      if (!S.result.notes) { S.result = null; throw aiErr("empty", "Couldn't read anything in those photos. Try a clearer, closer photo."); }
+      // unreadable photos cost nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free note)
+      if (!S.result.notes && takeHere && PLAN.freeFail) { S.result = null; await PLAN.freeFail("photo", null, {tool: "photo", why: PN_WHY}); if (S.dropped) { S.busy = false; return; } }
+      if (!S.result || !S.result.notes) { S.result = null; throw aiErr("empty", "Couldn't read anything in those photos. Try a clearer, closer photo."); }
+      if (takeHere) {
+        const ok = await PLAN.takeRun("photo", null, {why: PN_WHY});
+        if (!ok) { S.result = null; S.busy = false; if (S.dropped) return; plain(); status.textContent = ""; go.disabled = false; go.classList.remove("busy"); return; }
+      }
       S.busy = false; if (S.dropped) return;
       review(); sheetReady(KK, null, "Your note from the photos is ready to check");
     } catch(e) {
-      // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+      // (a free use taken here is taken only once the note is written; one Studyboard's AI server took it gives back itself)
       if (S.gated) { S.gated = false; if (o.refund) o.refund(); }
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
@@ -12149,7 +12190,8 @@ function remoteOf(t){
 const canDoNow = t => REMOTEX.canDoNow(t, remoteOf(t));
 // The day a take-home exam or quiz opens on the school site
 function remoteOpens(t){ const L = lmsOf(t), ul = L && L.rx && L.rx.ul; if (!ul) return ""; const d = new Date(ul); return isNaN(d) ? "" : iso(d); }
-const remoteChip = e => !e || e.na ? "" : e.v === "yes" ? "Take-home" : e.v === "no" ? "In person" : "Not sure";
+// Title Case like the From Home / In Person / Not Sure buttons the chip sits under in the task sheet
+const remoteChip = e => !e || e.na ? "" : e.v === "yes" ? "Take-Home" : e.v === "no" ? "In Person" : "Not Sure";
 const REMOTE_BY = {user: "You", lms: "School site", ai: "Automatic AI", rule: "Auto"};
 function remoteNoteHtml(e){
   if (!e || !e.v) return `<span class="rx-chip unk">Not sure</span> It isn't suggested as Do This Next until it's known to be taken from home.${e && e.why ? " " + esc(e.why) + "." : ""}`;
@@ -12514,6 +12556,8 @@ const TXT = (t, y, sz, c = "#fff") => `<text x="32" y="${y}" text-anchor="middle
 const GR = (id, a, b, x2 = 0, y2 = 1) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`;
 const SHINE = (x, y, rx = 5, ry = 3, rot = -30) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff" opacity=".55" transform="rotate(${rot} ${x} ${y})"/>`;
 const TAG = (t, c, sz = 15) => `<rect x="3" y="18" width="58" height="28" rx="8" fill="${c}"/>${TXT(t, 37, sz)}`;
+// the Easter egg's outline (its stripes are clipped to it)
+const STK_EGG = "M32 4c12 0 22 18 22 34s-10 22-22 22-22-6-22-22S20 4 32 4z";
 const STICKER_PACKS = [
   {id: "basics", name: "Basics", tier: "free", items: {
     dot: `<circle cx="32" cy="32" r="22" fill="#3B82F6"/>`,
@@ -12562,8 +12606,8 @@ const STICKER_PACKS = [
     sleepy: `${GR("gf4", "#E0D8FF", "#A99BF0")}<circle cx="30" cy="34" r="24" fill="url(#gf4)" ${SO}/><path d="M18 34q4 3 8 0M34 34q4 3 8 0" fill="none" stroke="#2B2233" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="30" cy="44" rx="3" ry="2" fill="#2B2233"/>${TXT("Z", 18, 14, "#6B5AE0").replace('x="32"', 'x="52"')}${TXT("z", 8, 10, "#6B5AE0").replace('x="32"', 'x="58"')}`,
     cool: `${GR("gf5", "#FFE56B", "#FFBE1A")}<circle cx="32" cy="32" r="26" fill="url(#gf5)" ${SO}/><path d="M10 24h44l-2 8c-2 6-12 6-14 0l-2-4h-8l-2 4c-2 6-12 6-14 0z" fill="#2B2233"/><path d="M16 26l6 4M40 26l6 4" stroke="#fff" stroke-width="2" opacity=".6"/><path d="M24 42q8 6 16 0" fill="none" stroke="#2B2233" stroke-width="2.6" stroke-linecap="round"/>`,
     grumpy: `${GR("gf6", "#FF8A7A", "#E84A3A")}<circle cx="32" cy="32" r="26" fill="url(#gf6)" ${SO}/><path d="M16 20l10 5M48 20l-10 5" stroke="#2B2233" stroke-width="3" stroke-linecap="round"/>${EYES(23, 41, 30, 2.6)}<path d="M22 46q10-8 20 0" fill="none" stroke="#2B2233" stroke-width="2.6" stroke-linecap="round"/><path d="M52 12l4-4M56 16l6-2M48 8l2-6" stroke="#FF5C5C" stroke-width="2.4" stroke-linecap="round"/>`,
-    party: `<path d="M20 4l14 18H10z" fill="#8B6CFF" ${SO} transform="rotate(-18 22 14)"/><circle cx="16" cy="4" r="3" fill="#FFE066" ${SOw(1.6)}/>${GR("gf7", "#FFE56B", "#FFBE1A")}<circle cx="34" cy="36" r="24" fill="url(#gf7)" ${SO}/><path d="M24 32q3-3 6 0M38 32q3-3 6 0" fill="none" stroke="#2B2233" stroke-width="2.4" stroke-linecap="round"/><path d="M26 42q8 8 16 0z" fill="#fff" ${SOw(2.2)}/><path d="M50 10l2 4M58 16l-4 2M56 6l-2 4" stroke="#FF5C8A" stroke-width="2.6" stroke-linecap="round"/>`,
-    think: `${GR("gf8", "#FFE56B", "#FFBE1A")}<circle cx="32" cy="30" r="25" fill="url(#gf8)" ${SO}/><circle cx="23" cy="26" r="2.8" fill="#2B2233"/><circle cx="41" cy="24" r="2.8" fill="#2B2233"/><path d="M36 17l8-2" stroke="#2B2233" stroke-width="2.4" stroke-linecap="round"/><path d="M26 40h12" stroke="#2B2233" stroke-width="2.6" stroke-linecap="round"/><path d="M18 58c0-6 4-8 8-8h8a4 4 0 0 1 0 8z" fill="#FFD23F" ${SOw(2.2)}/>`
+    party: `${GR("gf7", "#FFE56B", "#FFBE1A")}<circle cx="33" cy="37" r="23" fill="url(#gf7)" ${SO}/><path d="M15.4 22L16.3 5.7L30.4 14Q23.9 20 15.4 22Z" fill="#8B6CFF" ${SO}/><path d="M15.7 16.6L24.9 10.6" stroke="#FFE066" stroke-width="2.2" stroke-linecap="round"/><path d="M16 11.3L20.6 8.1" stroke="#FF8FC8" stroke-width="2.2" stroke-linecap="round"/><circle cx="15.8" cy="4.6" r="3" fill="#FFE066" ${SOw(1.6)}/><path d="M23 34q3-3 6 0M37 34q3-3 6 0" fill="none" stroke="#2B2233" stroke-width="2.4" stroke-linecap="round"/><path d="M25 43q8 8 16 0z" fill="#fff" ${SOw(2.2)}/>${BLUSH(21, 45, 41)}<path d="M50 10l2 4M58 16l-4 2M56 6l-2 4" stroke="#FF5C8A" stroke-width="2.6" stroke-linecap="round"/><rect x="45" y="20" width="3" height="3" rx=".6" fill="#3FC3F7" transform="rotate(20 46.5 21.5)"/><circle cx="58" cy="27" r="1.6" fill="#8B6CFF"/>`,
+    think: `${GR("gf8", "#FFE56B", "#FFBE1A")}<circle cx="32" cy="29" r="25" fill="url(#gf8)" ${SO}/><circle cx="23" cy="26" r="2.8" fill="#2B2233"/><circle cx="41" cy="24" r="2.8" fill="#2B2233"/><path d="M36 17l8-2M18.5 19.5h7" stroke="#2B2233" stroke-width="2.4" stroke-linecap="round"/><path d="M28 39.5l10-1" stroke="#2B2233" stroke-width="2.6" stroke-linecap="round"/><g fill="#FFD23F" ${SOw(2.2)}><rect x="12" y="47" width="15" height="14" rx="6"/><rect x="20" y="46.5" width="20" height="6.4" rx="3.2"/><rect x="12.4" y="38" width="6.4" height="13" rx="3.2" transform="rotate(-12 15.6 44.5)"/></g><path d="M16 53.5h7M16.5 57.5h6" stroke="#C99A12" stroke-width="1.6" stroke-linecap="round"/>`
   }},
   {id: "shapes", name: "Cute Shapes", tier: "pro", items: {
     star: `${GR("gstar", "#FFE56B", "#FFB800")}<path d="M32 5l7.6 16.4 17.9 2.1-13.2 12.2 3.5 17.7L32 44.6 16.2 53.4l3.5-17.7L6.5 23.5l17.9-2.1z" fill="url(#gstar)" ${SO}/>${EYES(27, 37, 30, 2.3)}${SMILE(32, 36, 3)}${SHINE(22, 22, 4, 2)}`,
@@ -12602,7 +12646,7 @@ const STICKER_PACKS = [
     crab: `<path d="M12 30l-6-12 8 2M52 30l6-12-8 2" fill="none" ${SO}/><circle cx="8" cy="15" r="6" fill="#FF6B4A" ${SO}/><circle cx="56" cy="15" r="6" fill="#FF6B4A" ${SO}/><path d="M14 46l-8 6M16 50l-6 8M50 46l8 6M48 50l6 8" ${SO}/><path d="M24 22v-8M40 22v-8" ${SO}/><circle cx="24" cy="12" r="4" fill="#fff" ${SO}/><circle cx="40" cy="12" r="4" fill="#fff" ${SO}/><circle cx="24" cy="12" r="1.8" fill="#2B2233"/><circle cx="40" cy="12" r="1.8" fill="#2B2233"/>${GR("gcr", "#FF8A6A", "#E84A2A")}<ellipse cx="32" cy="36" rx="21" ry="15" fill="url(#gcr)" ${SO}/>${SMILE(32, 38, 5)}${BLUSH(20, 44, 38)}`,
     shell: `${GR("gsh", "#FFD1E3", "#FF8FB8")}<path d="M32 8C14 8 4 26 8 44l8 8h32l8-8C60 26 50 8 32 8z" fill="url(#gsh)" ${SO}/><path d="M32 10v42M20 14l-6 36M44 14l6 36M26 10l-4 42M38 10l4 42" stroke="#E0629A" stroke-width="2" fill="none"/><rect x="24" y="50" width="16" height="8" rx="3" fill="#FFB3CE" ${SO}/>`,
     jelly: `${GR("gje", "#D9B8FF", "#9B6BFF")}<path d="M18 40c0 6-4 10-2 16M26 42c0 6 3 10 0 16M38 42c0 6-3 10 0 16M46 40c0 6 4 10 2 16" fill="none" stroke="#B58CFF" stroke-width="3" stroke-linecap="round"/><path d="M8 38C8 20 18 8 32 8s24 12 24 30c-4 4-8 0-12 4-4-4-8 0-12 0s-8-4-12 0c-4-4-8 0-12-4z" fill="url(#gje)" ${SO}/>${EYES(25, 39, 28)}${SMILE(32, 34, 3)}${SHINE(20, 18, 6, 3)}`,
-    turtle: `<ellipse cx="12" cy="42" rx="6" ry="5" fill="#8FD6A0" ${SO}/><ellipse cx="52" cy="42" rx="6" ry="5" fill="#8FD6A0" ${SO}/><circle cx="54" cy="26" r="9" fill="#8FD6A0" ${SO}/><circle cx="56" cy="24" r="2" fill="#2B2233"/>${GR("gtu", "#6CCB7E", "#2F8F4A")}<path d="M6 38a24 22 0 0 1 44 0z" fill="url(#gtu)" ${SO}/><path d="M28 17l8 8-8 8-8-8zM14 30l6-5M42 30l-6-5" fill="none" stroke="#1E6B33" stroke-width="2.2"/><path d="M4 38h48" ${SO}/>`,
+    turtle: `${GR("gtu", "#6CCB7E", "#2F8F4A")}<path d="M7 41l-5 2" stroke="#2B2233" stroke-width="5" stroke-linecap="round"/><path d="M7 41l-5 2" stroke="#8FD6A0" stroke-width="2" stroke-linecap="round"/><path d="M48 36c2-6 6-10 11-9 4 1 4 7 1 11-2 3-6 4-10 3z" fill="#8FD6A0" ${SO}/><ellipse cx="17" cy="48" rx="5.5" ry="5" fill="#8FD6A0" ${SO}/><ellipse cx="42" cy="48" rx="5.5" ry="5" fill="#8FD6A0" ${SO}/><path d="M6 41C6 24 17 15 29.5 15S53 24 53 41Z" fill="url(#gtu)" ${SO}/><path d="M29.5 21.5l7 4v8l-7 4-7-4v-8zM29.5 21.5V15.5M36.5 25.5l6-4M36.5 33.5l7 3M22.5 25.5l-6-4M22.5 33.5l-7 3M29.5 37.5V41" fill="none" stroke="#1E6B33" stroke-width="2" stroke-linejoin="round"/><rect x="4" y="39" width="51" height="6" rx="3" fill="#C8EBB0" ${SO}/>${SHINE(17, 24, 4, 2.4)}<circle cx="56" cy="32" r="2" fill="#2B2233"/><circle cx="56.7" cy="31.3" r=".6" fill="#fff"/><path d="M55 37q2.5 1.6 5 0" fill="none" stroke="#2B2233" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="52" cy="35.5" rx="2" ry="1.3" fill="#FF8FA8" opacity=".8"/>`,
     starfish: `${GR("gsf", "#FFB36B", "#FF7A2E")}<path d="M32 4c3 0 5 12 8 17 5 2 19 2 20 6s-10 10-14 14c0 6 5 18 2 20s-12-7-16-9c-4 2-13 11-16 9s2-14 2-20C14 37 4 31 4 27s15-4 20-6c3-5 5-17 8-17z" fill="url(#gsf)" ${SO}/>${EYES(27, 37, 30, 2.3)}${SMILE(32, 36, 3)}<g fill="#FFE0C0"><circle cx="32" cy="14" r="1.5"/><circle cx="50" cy="27" r="1.5"/><circle cx="14" cy="27" r="1.5"/><circle cx="22" cy="48" r="1.5"/><circle cx="42" cy="48" r="1.5"/></g>`
   }},
   {id: "garden", name: "Garden", tier: "pro", items: {
@@ -12620,14 +12664,14 @@ const STICKER_PACKS = [
     stego: `<g fill="#FF9F6B" ${SOw(2)}><path d="M16 30l4-10 5 10zM24 26l5-12 6 12zM34 26l6-12 5 12zM44 30l5-10 4 10z"/></g>${GR("gst", "#7FC8FF", "#3E86E0")}<path d="M4 44c0-10 12-18 26-18s24 6 28 14c2 4-2 6-6 6h-4v10h-7V46H23v10h-7V46h-2c-4 0-10 2-10-2z" fill="url(#gst)" ${SO}/><circle cx="52" cy="38" r="2.4" fill="#2B2233"/>${BLUSH(48, 48, 43).split("/>")[0]}/>`,
     longneck: `${GR("gln", "#C9A0FF", "#8A5AE0")}<path d="M44 6c6 0 10 4 10 8s-4 5-8 4l-4 22c6 2 12 8 12 14v4h-7v-6h-4v6h-7v-5H22v5h-7v-6h-4v6H4v-4c0-8 10-14 22-14h8l4-26c0-6 2-8 6-8z" fill="url(#gln)" ${SO}/><circle cx="48" cy="11" r="2.2" fill="#2B2233"/><g fill="#E6D2FF"><circle cx="22" cy="46" r="2.5"/><circle cx="30" cy="44" r="2"/><circle cx="16" cy="50" r="1.8"/></g>`,
     egg: `<path d="M32 4c12 0 22 18 22 34s-10 22-22 22-22-6-22-22S20 4 32 4z" fill="#F3F0E4" ${SO}/><path d="M10 36l8-6 6 6 8-8 8 8 6-6 8 6" fill="none" ${SO}/><g fill="#8ED6B0"><circle cx="24" cy="16" r="3"/><circle cx="40" cy="20" r="4"/><circle cx="30" cy="48" r="3.5"/><circle cx="44" cy="46" r="2.5"/></g>${EYES(26, 38, 40, 2)}${SMILE(32, 45, 2.5)}`,
-    ptero: `${GR("gpt", "#FFB87A", "#F07A2A")}<path d="M32 26L4 16c4 10 10 18 20 20zM32 26l28-10c-4 10-10 18-20 20z" fill="url(#gpt)" ${SO}/><path d="M24 36c0-8 4-14 8-14s8 6 8 14-4 12-8 12-8-4-8-12z" fill="#FF9F55" ${SO}/><path d="M32 22l-4-12 10 8z" fill="#FF9F55" ${SO}/><circle cx="30" cy="28" r="1.8" fill="#2B2233"/><circle cx="35" cy="28" r="1.8" fill="#2B2233"/>`,
+    ptero: `${GR("gpt", "#FFB87A", "#F07A2A")}<path d="M27 33L3 28Q5 35 10 35.5Q11 40 16.5 39.5Q18 44 23.5 42.5Q25.5 45 28 44ZM37 33L61 28Q59 35 54 35.5Q53 40 47.5 39.5Q46 44 40.5 42.5Q38.5 45 36 44Z" fill="url(#gpt)" ${SO}/><path d="M28.5 47l-2 6M35.5 47l2 6M24.5 53h4M35.5 53h4" stroke="#2B2233" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="32" cy="39" rx="7.5" ry="10" fill="#FF9F55" ${SO}/><ellipse cx="32" cy="41" rx="4" ry="6" fill="#FFD2A8"/><path d="M28 18L12 7L26 25Z" fill="#E8603A" ${SO}/><path d="M38 18.5L60 18Q60.5 21.5 56.5 22.5L38 24.5Z" fill="#FFCF6B" ${SO}/><circle cx="32" cy="23" r="8.5" fill="#FF9F55" ${SO}/><circle cx="34.5" cy="21.5" r="2.5" fill="#2B2233"/><circle cx="35.3" cy="20.7" r=".8" fill="#fff"/><ellipse cx="29" cy="26.5" rx="2.2" ry="1.4" fill="#FF6F8F" opacity=".7"/>`,
     volcano: `<path d="M24 10q-4-6 2-8M32 8q0-6 6-6M40 10q4-6 8-2" fill="none" stroke="#B9A9A0" stroke-width="2.6" stroke-linecap="round"/>${GR("gvo", "#A87A5A", "#6B4632")}<path d="M4 58L22 20h20l18 38z" fill="url(#gvo)" ${SO}/><path d="M22 20h20l-4 8-4-4-4 8-4-6-4 4z" fill="#FF6B3A" ${SOw(2)}/><path d="M24 20q8-8 16 0" fill="#FFB443" ${SOw(2)}/>`,
     bone: `<g transform="rotate(-35 32 32)"><g fill="#2B2233" stroke="#2B2233" stroke-width="5" stroke-linejoin="round"><rect x="15" y="26.5" width="34" height="11" rx="4"/><circle cx="13" cy="25.5" r="7"/><circle cx="13" cy="38.5" r="7"/><circle cx="51" cy="25.5" r="7"/><circle cx="51" cy="38.5" r="7"/></g><g fill="#FFF7E6"><rect x="15" y="26.5" width="34" height="11" rx="4"/><circle cx="13" cy="25.5" r="7"/><circle cx="13" cy="38.5" r="7"/><circle cx="51" cy="25.5" r="7"/><circle cx="51" cy="38.5" r="7"/></g><path d="M18 35.5h28" stroke="#E8D8B8" stroke-width="2.4" stroke-linecap="round"/><path d="M10 22.5a4 4 0 0 1 4-2M48 22.5a4 4 0 0 1 4-2" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/></g>`,
     footprint: `${GR("gfp", "#8EE08A", "#3FA84E")}<path d="M32 60c-12 0-18-8-16-18 2-8 8-12 16-12s14 4 16 12c2 10-4 18-16 18z" fill="url(#gfp)" ${SO}/><path d="M14 26c-4-6-2-14 4-14 4 4 4 10 0 16zM32 22c-4-6-3-16 2-18 5 4 4 12-2 18zM50 26c4-6 2-14-4-14-4 4-4 10 0 16z" fill="#6CCB7E" ${SO}/>`
   }},
   {id: "fantasy", name: "Fantasy", tier: "pro", items: {
-    unicorn: `<path d="M34 16l6-14 2 16z" fill="#FFE066" ${SO}/><path d="M36 8l4 2M35 12l5 2" stroke="#FFB800" stroke-width="1.6"/>${GR("gun", "#FF9ED0", "#9B7BFF", 1, 0)}<path d="M14 20c-8 6-8 18-2 26 4-8 2-16 6-22zM18 16c-10 0-12 12-10 18 6-6 8-12 14-14z" fill="url(#gun)" ${SOw(2)}/><path d="M20 18c6-6 18-6 24 2 6 8 10 18 8 26-2 6-8 8-14 6-4 6-12 6-16 2-6-6-8-18-2-36z" fill="#fff" ${SO}/><circle cx="40" cy="32" r="2.6" fill="#2B2233"/><ellipse cx="46" cy="46" rx="2" ry="1.4" fill="#2B2233"/>${BLUSH(38, 38, 40).split("/>")[0]}/>`,
-    dragon: `${GR("gdr", "#7FE0A0", "#2F9E6A")}<path d="M16 10l6 10M48 10l-6 10" ${SO}/><path d="M12 14l4 8 6-4zM52 14l-4 8-6-4z" fill="#FFB443" ${SOw(2)}/><path d="M10 34c0-12 10-18 22-18s22 6 22 18c0 10-8 20-22 20S10 44 10 34z" fill="url(#gdr)" ${SO}/><ellipse cx="32" cy="44" rx="12" ry="7" fill="#C8F2D6"/><circle cx="29" cy="42" r="1.6" fill="#2B2233"/><circle cx="35" cy="42" r="1.6" fill="#2B2233"/>${EYES(22, 42, 30, 3)}<path d="M44 54q8 2 10-4" fill="none" stroke="#FF6B3A" stroke-width="3" stroke-linecap="round"/>`,
+    unicorn: `${GR("gun", "#FF9ED0", "#9B7BFF", 1, 0)}<path d="M23 18C29 12 39 13 44 19L55 34C59 41 56 49 48 49C44 49 41 48 38 49.5L39 61H15C13 50 14 40 17 32C18 26 20 21 23 18Z" fill="#fff" ${SO}/><path d="M29 19L27.5 8L35.5 15.5Z" fill="#fff" ${SOw(2)}/><path d="M29.5 16.5L29 11.5L32.6 15Z" fill="#FFB8D8"/><path d="M37.5 17L46 2.5L42.5 19.5Z" fill="#FFE066" ${SOw(2)}/><path d="M39.2 13.4l4.2 1.6M41.4 9.4l3.2 1.2M40 17.2l3.4 1.2" stroke="#F2A900" stroke-width="1.4" stroke-linecap="round"/><path d="M27 15C18 13 11 21 13 29C9 35 11 43 9 51C12 55 14 59 15 61C16 52 18 44 21 38C21 31 22 25 28 20C30 22 34 22 36 18C33 14 30 14 27 15Z" fill="url(#gun)" ${SOw(2.2)}/><path d="M15 31q3-6 8-9M14 45q2-6 6-10" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".6"/><path d="M35 29q2.6-2.6 5.2 0" fill="none" stroke="#2B2233" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="50.5" cy="42" rx="1.4" ry="2" fill="#2B2233" transform="rotate(-20 50.5 42)"/><ellipse cx="40" cy="38" rx="3.6" ry="2.4" fill="#FF8FA8" opacity=".75"/><path d="M45 46q3 1.2 5.6-.4" fill="none" stroke="#2B2233" stroke-width="1.8" stroke-linecap="round"/>`,
+    dragon: `${GR("gdr", "#7FE0A0", "#2F9E6A")}<path d="M42 52C52 54 58 48 56 41" fill="none" stroke="#2B2233" stroke-width="8" stroke-linecap="round"/><path d="M42 52C52 54 58 48 56 41" fill="none" stroke="#4FBF80" stroke-width="3.6" stroke-linecap="round"/><path d="M56 41l-4.5-4.5 8.5-1.5z" fill="#FFB443" ${SOw(1.8)}/><path d="M19 38L5 30Q7 40 12 41Q12 46 19 45ZM45 38L59 30Q57 40 52 41Q52 46 45 45Z" fill="#B8A2F4" ${SOw(2)}/><ellipse cx="32" cy="46" rx="14" ry="13" fill="url(#gdr)" ${SO}/><ellipse cx="32" cy="48" rx="8" ry="9" fill="#FFF1C4"/><path d="M25.5 44h13M24.8 49h14.4M26 54h12" stroke="#E8C97A" stroke-width="1.4" stroke-linecap="round"/><ellipse cx="23.5" cy="59" rx="5" ry="3" fill="#4FBF80" ${SOw(2)}/><ellipse cx="40.5" cy="59" rx="5" ry="3" fill="#4FBF80" ${SOw(2)}/><path d="M22 14Q18 6 22 2Q22 8 27 11ZM42 14Q46 6 42 2Q42 8 37 11Z" fill="#FFF1C4" ${SOw(2)}/><path d="M27 10.5L29.5 5.5L32 10L34.5 5.5L37 10.5Z" fill="#FFB443" ${SOw(1.6)}/><ellipse cx="32" cy="23" rx="16" ry="13" fill="url(#gdr)" ${SO}/>${EYES(24.5, 39.5, 21, 3)}<path d="M28.5 28q3.5 3 7 0" fill="none" stroke="#2B2233" stroke-width="2" stroke-linecap="round"/><path d="M33 29.2l1 2.4 1-2.8" fill="#fff" stroke="#2B2233" stroke-width="1" stroke-linejoin="round"/>${BLUSH(19.5, 44.5, 27)}`,
     crystal: `${GR("gcy", "#B8F3FF", "#7B8CFF", 1, 1)}<path d="M20 22l12-18 12 18-12 38z" fill="url(#gcy)" ${SO}/><path d="M20 22h24M32 4v56M26 22l6 38 6-38" fill="none" stroke="#fff" stroke-width="1.6" opacity=".8"/><path d="M8 34l6-10 6 10-6 20zM44 34l6-10 6 10-6 20z" fill="#D8C8FF" ${SOw(2)}/>`,
     castle: `${GR("gcs", "#E6E0FF", "#B9A8F0")}<path d="M8 60V26h10v6h6v-6h16v6h6v-6h10v34z" fill="url(#gcs)" ${SO}/><path d="M8 26V16h4v4h2v-4h4v10M46 26V16h4v4h2v-4h4v10" fill="#CFC4FF" ${SOw(2)}/><path d="M26 60V46a6 6 0 0 1 12 0v14z" fill="#8A5A2B" ${SO}/><path d="M13 16V6l8 4-8 3M51 16V6l8 4-8 3" fill="#FF7FB0" ${SOw(2)}/><circle cx="32" cy="34" r="4" fill="#FFE066" ${SOw(2)}/>`,
     wand: `<path d="M10 56L40 26" stroke="#2B2233" stroke-width="7" stroke-linecap="round"/><path d="M10 56L40 26" stroke="#8A5AE0" stroke-width="4" stroke-linecap="round"/>${GR("gwa", "#FFF08A", "#FFB800")}<path d="M44 6l4 9 10 1-7.5 6.8 2 9.7L44 27.6l-8.5 4.9 2-9.7L30 16l10-1z" fill="url(#gwa)" ${SO}/><path d="M22 18l2-4 2 4-2 4zM56 40l2-4 2 4-2 4zM48 50l1.5-3 1.5 3-1.5 3z" fill="#FF9ED0"/>`,
@@ -12646,13 +12690,13 @@ const STICKER_PACKS = [
   {id: "holidays", name: "Holidays", tier: "pro", items: {
     pumpkin: `<path d="M32 14q0-8 6-10" stroke="#3E9E55" stroke-width="4" fill="none" stroke-linecap="round"/>${GR("gpk", "#FFA24A", "#E0661A")}<path d="M32 16c-6-4-18-4-24 6-6 12 0 30 14 32 4 1 7-1 10-1s6 2 10 1c14-2 20-20 14-32-6-10-18-10-24-6z" fill="url(#gpk)" ${SO}/><path d="M32 16v36M22 18q-6 14 0 34M42 18q6 14 0 34" fill="none" stroke="#C8501A" stroke-width="2"/><path d="M20 30l5 4-5 2zM44 30l-5 4 5 2zM22 42q10 8 20 0l-4 3-3-3-3 3-3-3-3 3z" fill="#2B2233"/>`,
     ghost: `<path d="M12 58V28a20 20 0 0 1 40 0v30l-7-6-6 6-7-6-6 6-7-6z" fill="#fff" ${SO}/>${EYES(25, 39, 30, 3)}<ellipse cx="32" cy="40" rx="3" ry="4" fill="#2B2233"/>${BLUSH(20, 44, 38)}`,
-    snowman: `<circle cx="32" cy="44" r="16" fill="#fff" ${SO}/><circle cx="32" cy="20" r="12" fill="#fff" ${SO}/><path d="M20 30q12 6 24 0l-2 6q-10 4-20 0z" fill="#FF5C5C" ${SOw(2)}/><circle cx="28" cy="18" r="1.8" fill="#2B2233"/><circle cx="36" cy="18" r="1.8" fill="#2B2233"/><path d="M32 21l8 2-8 1z" fill="#FF9F1C"/><circle cx="32" cy="42" r="2" fill="#2B2233"/><circle cx="32" cy="50" r="2" fill="#2B2233"/><path d="M22 8h20l-2-6H24z" fill="#2B2233"/>`,
+    snowman: `<path d="M19 40l-11-8M12 35l-4 1M45 40l11-8M52 35l4 1" stroke="#8A5A34" stroke-width="2.4" stroke-linecap="round"/><circle cx="32" cy="46" r="15" fill="#fff" ${SO}/><circle cx="32" cy="24" r="11.5" fill="#fff" ${SO}/><path d="M20 33q12 6 24 0l-1 5q-11 4-22 0z" fill="#FF5C5C" ${SOw(2)}/><path d="M38 36l3 9-5 1z" fill="#FF5C5C" ${SOw(2)}/><circle cx="28" cy="22" r="1.9" fill="#2B2233"/><circle cx="36" cy="22" r="1.9" fill="#2B2233"/><path d="M32 25l8 2.2-8 1.6z" fill="#FF9F1C" ${SOw(1.2)}/><path d="M28.5 30q3.5 1.6 7 0" fill="none" stroke="#2B2233" stroke-width="1.6" stroke-linecap="round"/><circle cx="32" cy="45" r="2" fill="#2B2233"/><circle cx="32" cy="52" r="2" fill="#2B2233"/><rect x="24.5" y="3" width="15" height="11" rx="1.5" fill="#2B2233"/><rect x="24.5" y="9.5" width="15" height="2.6" fill="#FF5C5C"/><rect x="19.5" y="12.6" width="25" height="3.4" rx="1.7" fill="#2B2233"/>`,
     gift: `${GR("ggf", "#7FB2FF", "#3E6FE0")}<rect x="8" y="26" width="48" height="32" rx="4" fill="url(#ggf)" ${SO}/><rect x="4" y="18" width="56" height="10" rx="3" fill="#5A8CF0" ${SO}/><path d="M28 18h8v40h-8z" fill="#FF5C8A" ${SOw(2)}/><path d="M32 18c-4-10-16-12-14-4 1 4 8 4 14 4zM32 18c4-10 16-12 14-4-1 4-8 4-14 4z" fill="#FF5C8A" ${SOw(2)}/>`,
     cane: `<path d="M24 60V22a10 10 0 0 1 20 0v4" fill="none" stroke="#2B2233" stroke-width="11" stroke-linecap="round"/><path d="M24 60V22a10 10 0 0 1 20 0v4" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M24 60V22a10 10 0 0 1 20 0v4" fill="none" stroke="#FF3D4E" stroke-width="7" stroke-linecap="butt" stroke-dasharray="5 6"/>`,
     balloon: `<path d="M32 46q-4 8 2 16" fill="none" stroke="#2B2233" stroke-width="2" stroke-linecap="round"/>${GR("gbl", "#FF8FB0", "#E8285A")}<path d="M32 46S8 32 8 18A12 12 0 0 1 32 12a12 12 0 0 1 24 6c0 14-24 28-24 28z" fill="url(#gbl)" ${SO}/><path d="M28 46h8l-4 4z" fill="#E8285A" ${SOw(2)}/>${SHINE(17, 16, 5, 3)}`,
     clover: `<path d="M34 34q10 12 6 26" fill="none" stroke="#2F8F4A" stroke-width="4" stroke-linecap="round"/><g fill="#4CC38A" ${SOw(2)}>${[0, 90, 180, 270].map(a => `<path d="M32 31C21 25 18 16 22 11a6 6 0 0 1 10 2 6 6 0 0 1 10-2c4 5 1 14-10 20z" transform="rotate(${a} 32 32)"/>`).join("")}</g><circle cx="32" cy="32" r="3" fill="#2F8F4A"/>`,
 
-    egg2: `${GR("geg", "#B8E6FF", "#FFB8D8")}<path d="M32 4c12 0 22 18 22 34s-10 22-22 22-22-6-22-22S20 4 32 4z" fill="url(#geg)" ${SO}/><path d="M11 32q5-5 10 0t10 0 10 0 10 0 3 0M10 44q5 5 11 0t10 0 10 0 10 0 4 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><g fill="#FFE066"><circle cx="24" cy="18" r="2.5"/><circle cx="38" cy="16" r="2"/><circle cx="32" cy="52" r="2.5"/></g>`
+    egg2: `${GR("geg", "#B8E6FF", "#FFB8D8")}<defs><clipPath id="geg-c"><path d="${STK_EGG}"/></clipPath></defs><path d="${STK_EGG}" fill="url(#geg)"/><path d="M6 32q5-5 10 0t10 0 10 0 10 0 10 0M6 44q5 5 10 0t10 0 10 0 10 0 10 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" clip-path="url(#geg-c)"/><path d="${STK_EGG}" fill="none" ${SO}/><g fill="#FFE066"><circle cx="24" cy="18" r="2.5"/><circle cx="38" cy="16" r="2"/><circle cx="32" cy="52" r="2.5"/></g>`
   }},
   {id: "weather", name: "Weather", tier: "pro", items: {
     umbrella: `<path d="M32 30v22a5 5 0 0 1-10 0" fill="none" ${SOw(3)}/>${GR("gum", "#FF8FB0", "#E03A7A")}<path d="M4 32C4 16 17 6 32 6s28 10 28 26c-4-4-10-4-14 0-4-4-10-4-14 0-4-4-10-4-14 0-4-4-10-4-14 0z" fill="url(#gum)" ${SO}/><path d="M32 6c-8 8-8 18-4 26M32 6c8 8 8 18 4 26" fill="none" stroke="#fff" stroke-width="1.8" opacity=".6"/>`,
@@ -12705,48 +12749,49 @@ const svgUrl = svg => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 const SVGH = (vb, body, ar = "none") => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${vb}' preserveAspectRatio='${ar}'>${body}</svg>`;
 // Founder themes: when you pick a Founder's suggestion (studyboard_founder_theme_pick), add it here like any Pro theme,
 // with the same id, group: "founders" and tier: "pro". It shows under Founder Themes, and its Founder keeps it without Pro.
-// Theme colors: [paper, grid, surface, ink, muted, line, soft, field, accent, accent-2
+// Theme colors: [paper, grid, surface, ink, muted, line, soft, field, accent, accent-2, accent-ink, sel, spine, spine-ink, mark]
+// (SKIN_KEYS order; in light mode all but Plain Paper get paper/surface/line/soft/field toned down a touch by dimLight)
 const SKINS = [
   {id: "classic", name: "Classic", tier: "free", group: "plain", desc: "The original notebook blue on graph paper."},
   {id: "paper", name: "Plain Paper", tier: "free", group: "plain", desc: "Clean white, nothing extra.", plain: true,
-    light: ["#FAFAF7", "rgba(47,111,219,.10)", "#FFFFFF", "#1F2328", "#656D76", "#E3E3DF", "#F0F0EC", "#F7F7F4", "#2F6FDB", "#4D86E5", "#FFFFFF", "#24292F", "#24292F", "#D0D7DE", "#FFF3A3"],
-    dark: ["#111315", "rgba(108,160,255,.08)", "#1A1D21", "#E6E8EA", "#9AA1A9", "#2B3036", "#22262B", "#16191C", "#6CA0FF", "#8BB4FF", "#0B1530", "#3A4250", "#0B0C0E", "#AEB6BF", "#5C5214"]},
+    light: ["#F4F4F0", "rgba(36,41,47,.065)", "#FFFFFF", "#1F2328", "#656D76", "#E3E3DF", "#F0F0EC", "#F7F7F4", "#2F6FDB", "#4D86E5", "#FFFFFF", "#24292F", "#24292F", "#D0D7DE", "#FFF3A3"],
+    dark: ["#111315", "rgba(220,224,230,.045)", "#1A1D21", "#E6E8EA", "#9AA1A9", "#2B3036", "#22262B", "#16191C", "#6CA0FF", "#8BB4FF", "#0B1530", "#3A4250", "#0B0C0E", "#AEB6BF", "#8C7713"]},
   {id: "slate", name: "Slate", tier: "free", group: "plain", desc: "Calm cool gray.", plain: true,
     light: ["#F1F3F6", "rgba(74,111,165,.10)", "#FFFFFF", "#1E2733", "#5F6B7A", "#D8DEE6", "#E7EBF0", "#F7F9FB", "#4A6FA5", "#6386BA", "#FFFFFF", "#2E3A4A", "#2E3A4A", "#CDD6E2", "#FFE9A8"],
-    dark: ["#13171C", "rgba(134,168,218,.08)", "#1B2129", "#E4E9EF", "#97A3B3", "#2C3440", "#222932", "#171C23", "#86A8DA", "#A2BDE5", "#0E1826", "#4A5E7A", "#0B0E12", "#AAB6C6", "#5A4E1C"]},
+    dark: ["#13171C", "rgba(134,168,218,.08)", "#1B2129", "#E4E9EF", "#97A3B3", "#2C3440", "#222932", "#171C23", "#86A8DA", "#A2BDE5", "#0E1826", "#4A5E7A", "#0B0E12", "#AAB6C6", "#8C7713"]},
   {id: "sand", name: "Sand", tier: "free", group: "plain", desc: "Soft warm neutrals.", plain: true,
     light: ["#F8F0E2", "rgba(176,122,59,.11)", "#FFFCF6", "#2E271E", "#7A6B57", "#EADCC5", "#F3E8D6", "#FFFAF1", "#B07A3B", "#CFA066", "#FFFFFF", "#7A5226", "#7E5A30", "#F7EAD3", "#FFE3A0"],
-    dark: ["#1A1610", "rgba(214,170,110,.08)", "#241E16", "#F2E8D8", "#B9A88E", "#3D3326", "#2E271D", "#1F1A13", "#E0B47A", "#EAC796", "#2A1C08", "#8A6A40", "#2E2418", "#EAD7B8", "#5E4A1A"]},
+    dark: ["#1A1610", "rgba(214,170,110,.08)", "#241E16", "#F2E8D8", "#B9A88E", "#3D3326", "#2E271D", "#1F1A13", "#E0B47A", "#EAC796", "#2A1C08", "#8A6A40", "#2E2418", "#EAD7B8", "#8F6F17"]},
   {id: "blush", name: "Blush", tier: "free", group: "plain", desc: "Soft pink.", plain: true,
     light: ["#FBF3F5", "rgba(194,77,120,.10)", "#FFFFFF", "#2E1F25", "#7A6069", "#EFDDE3", "#F7E7EC", "#FDF9FA", "#C24D78", "#D17A9A", "#FFFFFF", "#622F42", "#9C4A6B", "#E3CCD6", "#FFF3A3"],
-    dark: ["#181114", "rgba(240,139,176,.08)", "#22181C", "#F4E8EC", "#B89AA5", "#3A2A30", "#2E1D24", "#1D1418", "#F08BB0", "#F3A2C0", "#2A0F1A", "#8F546A", "#3A1E2A", "#C8C0C3", "#5C5214"]},
+    dark: ["#181114", "rgba(240,139,176,.08)", "#22181C", "#F4E8EC", "#B89AA5", "#3A2A30", "#2E1D24", "#1D1418", "#F08BB0", "#F3A2C0", "#2A0F1A", "#8F546A", "#3A1E2A", "#E9D3DC", "#8C7713"]},
   {id: "lavender", name: "Lavender", tier: "free", group: "plain", desc: "Gentle purple.", plain: true,
     light: ["#F6F4FB", "rgba(116,87,201,.10)", "#FFFFFF", "#251F36", "#6B6485", "#E3DEF0", "#EDE9F7", "#FAFAFD", "#7457C9", "#9781D6", "#FFFFFF", "#413369", "#5B479E", "#D1CBE4", "#FFF3A3"],
-    dark: ["#13111A", "rgba(179,157,255,.08)", "#1C1926", "#EDEAF7", "#A9A2C2", "#2E2A3E", "#231F31", "#181520", "#B39DFF", "#C2B1FF", "#1A1033", "#6B5E98", "#2A2342", "#C3C1CA", "#5C5214"]},
+    dark: ["#13111A", "rgba(179,157,255,.08)", "#1C1926", "#EDEAF7", "#A9A2C2", "#2E2A3E", "#231F31", "#181520", "#B39DFF", "#C2B1FF", "#1A1033", "#6B5E98", "#2A2342", "#DAD4F0", "#8C7713"]},
   {id: "sky", name: "Sky", tier: "free", group: "plain", desc: "Clear light blue.", plain: true,
     light: ["#F2F7FB", "rgba(47,125,196,.10)", "#FFFFFF", "#152433", "#5B6E80", "#DAE6F0", "#E4EEF7", "#F8FBFD", "#2F7DC4", "#639ED3", "#FFFFFF", "#1E4366", "#2F6596", "#C5D4E2", "#FFF3A3"],
-    dark: ["#0F141A", "rgba(125,187,242,.08)", "#161E27", "#E6EEF5", "#97A8B8", "#26323F", "#1A2530", "#121920", "#7DBBF2", "#97C9F5", "#0A1F33", "#4C7091", "#1C2A38", "#BFC3C7", "#5C5214"]},
+    dark: ["#0F141A", "rgba(125,187,242,.08)", "#161E27", "#E6EEF5", "#97A8B8", "#26323F", "#1A2530", "#121920", "#7DBBF2", "#97C9F5", "#0A1F33", "#4C7091", "#1C2A38", "#CFE0EF", "#8C7713"]},
   {id: "sage", name: "Sage", tier: "free", group: "plain", desc: "Muted green.", plain: true,
     light: ["#EEF4EC", "rgba(78,138,91,.11)", "#FCFEFB", "#1D2A20", "#5E7062", "#D6E3D6", "#E4EEE3", "#F7FBF6", "#4E8A5B", "#7FB08A", "#FFFFFF", "#2F5E3A", "#3B6A47", "#E3F1E5", "#FFF3A3"],
-    dark: ["#111712", "rgba(140,205,155,.08)", "#18211A", "#E6F0E7", "#9FB3A3", "#2A3A2D", "#1E2A21", "#141C16", "#8CCB9B", "#A8DBB4", "#0E2414", "#4F7A5A", "#1D2E22", "#D3E8D7", "#4E5A1C"]},
+    dark: ["#111712", "rgba(140,205,155,.08)", "#18211A", "#E6F0E7", "#9FB3A3", "#2A3A2D", "#1E2A21", "#141C16", "#8CCB9B", "#A8DBB4", "#0E2414", "#4F7A5A", "#1D2E22", "#D3E8D7", "#8C7713"]},
   {id: "peach", name: "Peach", tier: "free", group: "plain", desc: "Warm peach.", plain: true,
     light: ["#FFF2EA", "rgba(224,115,74,.10)", "#FFFCFA", "#33221A", "#86685A", "#F6DCCD", "#FDE8DC", "#FFF9F5", "#E0734A", "#F29A76", "#FFFFFF", "#A84A28", "#A2482A", "#FFE6DA", "#FFF3A3"],
-    dark: ["#1A1310", "rgba(255,160,120,.08)", "#251A15", "#F8EDE6", "#C4A596", "#43302A", "#311F18", "#1F1612", "#FF9E73", "#FFB896", "#2E1206", "#A85A38", "#3A2018", "#F8D8C8", "#5C4A14"]},
+    dark: ["#1A1310", "rgba(255,160,120,.08)", "#251A15", "#F8EDE6", "#C4A596", "#43302A", "#311F18", "#1F1612", "#FF9E73", "#FFB896", "#2E1206", "#A85A38", "#3A2018", "#F8D8C8", "#8F6F17"]},
   {id: "butter", name: "Cherry", tier: "free", group: "plain", desc: "Bold cherry red.", plain: true,
     light: ["#FFF1F2", "rgba(176,48,70,.09)", "#FFFCFC", "#2E1519", "#855A62", "#F3D6DB", "#FCE6EA", "#FFF8F9", "#B02F46", "#C95A6E", "#FFFFFF", "#8C2335", "#91293B", "#FFE3E8", "#FFF3A3"],
-    dark: ["#1A0F11", "rgba(255,111,134,.08)", "#251517", "#F9E9EC", "#C79CA4", "#45252B", "#33191E", "#1F1214", "#FF6F86", "#FF91A2", "#2E0610", "#A83347", "#3A1720", "#F9D3DA", "#5C4A14"]},
+    dark: ["#1A0F11", "rgba(255,111,134,.08)", "#251517", "#F9E9EC", "#C79CA4", "#45252B", "#33191E", "#1F1214", "#FF6F86", "#FF91A2", "#2E0610", "#A83347", "#3A1720", "#F9D3DA", "#8F6F17"]},
   {id: "teal", name: "Teal", tier: "free", group: "plain", desc: "Deep blue-green.", plain: true,
     light: ["#F0F8F7", "rgba(31,138,128,.10)", "#FFFFFF", "#132826", "#56716E", "#D3E7E4", "#E1F0EF", "#F8FCFB", "#1F8A80", "#57A7A0", "#FFFFFF", "#174A46", "#1F6E67", "#C0D6D4", "#FFF3A3"],
-    dark: ["#0E1615", "rgba(111,209,197,.08)", "#152120", "#E3F2F0", "#93B2AE", "#243533", "#182927", "#121C1A", "#6FD1C5", "#8CDAD1", "#06231F", "#437D76", "#1A2B29", "#BFC4C3", "#5C5214"]},
+    dark: ["#0E1615", "rgba(111,209,197,.08)", "#152120", "#E3F2F0", "#93B2AE", "#243533", "#182927", "#121C1A", "#6FD1C5", "#8CDAD1", "#06231F", "#437D76", "#1A2B29", "#CBE6E2", "#8C7713"]},
   {id: "mocha", name: "Mocha", tier: "free", group: "plain", desc: "Coffee brown.", plain: true,
     light: ["#F6EFE8", "rgba(154,99,64,.10)", "#FFFCFA", "#2B211B", "#78665A", "#E6D9CD", "#EFE4DA", "#FCF8F4", "#9A6340", "#C08A63", "#FFFFFF", "#6B4329", "#5A3B28", "#F3E2D3", "#FFE3A0"],
-    dark: ["#16110D", "rgba(220,170,128,.08)", "#211913", "#F3EAE2", "#B8A493", "#3A2D24", "#2B2019", "#1B1511", "#DCAA80", "#E6BE9C", "#2A1608", "#87654A", "#2E2018", "#EBD6C4", "#5C4A1A"]},
+    dark: ["#16110D", "rgba(220,170,128,.08)", "#211913", "#F3EAE2", "#B8A493", "#3A2D24", "#2B2019", "#1B1511", "#DCAA80", "#E6BE9C", "#2A1608", "#87654A", "#2E2018", "#EBD6C4", "#8F6F17"]},
   {id: "plum", name: "Plum", tier: "free", group: "plain", desc: "Rich purple.", plain: true,
     light: ["#F8F2F7", "rgba(142,59,132,.10)", "#FFFFFF", "#2C1A2A", "#74606F", "#EBDCE8", "#F1E5EF", "#FCF8FB", "#8E3B84", "#AA6CA3", "#FFFFFF", "#4E264A", "#6E2E66", "#D6C4D4", "#FFF3A3"],
-    dark: ["#161015", "rgba(224,138,212,.08)", "#20171F", "#F3E8F1", "#B69CB0", "#372835", "#2A1C28", "#1B141A", "#E08AD4", "#E6A1DD", "#2A0B25", "#85537E", "#301F2D", "#C5C0C4", "#5C5214"]},
+    dark: ["#161015", "rgba(224,138,212,.08)", "#20171F", "#F3E8F1", "#B69CB0", "#372835", "#2A1C28", "#1B141A", "#E08AD4", "#E6A1DD", "#2A0B25", "#85537E", "#301F2D", "#E7D1E3", "#8C7713"]},
   {id: "indigo", name: "Indigo", tier: "free", group: "plain", desc: "Deep blue.", plain: true,
     light: ["#F3F4FB", "rgba(63,75,184,.10)", "#FFFFFF", "#1A1D3A", "#5F6384", "#DCDFF1", "#E6E8F6", "#F9FAFD", "#3F4BB8", "#6F78CA", "#FFFFFF", "#272D66", "#343C94", "#C6C8E1", "#FFF3A3"],
-    dark: ["#0F1018", "rgba(142,152,255,.08)", "#171926", "#E8E9F6", "#9EA1C2", "#282B40", "#1C1E2F", "#13141F", "#8E98FF", "#A5ADFF", "#0F1440", "#555B97", "#212438", "#C1C2C7", "#5C5214"]},
+    dark: ["#0F1018", "rgba(142,152,255,.08)", "#171926", "#E8E9F6", "#9EA1C2", "#282B40", "#1C1E2F", "#13141F", "#8E98FF", "#A5ADFF", "#0F1440", "#555B97", "#212438", "#D4D7F2", "#8C7713"]},
   {id: "winter", name: "Winter", tier: "pro", group: "season", desc: "Snowflakes by day, gentle snowfall by night.",
     light: ["#F2F6FA", "transparent", "#FFFFFF", "#14233A", "#5B6B80", "#D9E3EE", "#E5EDF7", "#F8FAFC", "#3B6FD1", "#6C93DC", "#FFFFFF", "#223E6F", "#3E5F8A", "#C9D2DE", "#FFF3A3"],
     dark: ["#0B1220", "transparent", "#131C2E", "#E6EEF8", "#93A3B8", "#243149", "#182336", "#0F1727", "#8DB8FF", "#A4C6FF", "#0B1630", "#536D9B", "#1E2E4A", "#C0C4CC", "#5C5214"],
@@ -12940,6 +12985,11 @@ function skinVars(s, dark){
     o["spine-bg"] = String(o["spine-bg"]).replace(/#[0-9a-f]{6}/gi, h => ensureContrast(h, [ink0], 5.5));
     o["spine-ink"] = ensureContrast(ink0, [o.spine].concat(String(o["spine-bg"]).match(/#[0-9a-f]{6}/gi) || []), 7);
     o["btn-bg"] = String(o["btn-bg"]).replace(/#[0-9a-f]{6}/gi, h => ensureContrast(h, [o["accent-ink"]], 4.5));
+    // Plain colors: the selected sidebar icon and its marker sit on the spine, not the page. The theme's accent-2 is a
+    // mid-tone of the spine's own hue (and was just darkened for the page), so in light mode it all but vanished there;
+    // lift it until it reads on every stop of the spine's gradient, as Classic's bright blue does on its navy
+    // (checked against the selected item's lighter pill too: the spine under --spine-hi's white wash)
+    if (s.plain) { const sp = [o.spine].concat(String(o["spine-bg"]).match(/#[0-9a-f]{6}/gi) || []); o["nav-hi"] = ensureContrast(v[9], sp.concat(sp.map(h => mixHex(h, "#FFFFFF", dark ? 0.08 : 0.14))), 3); }
   } catch (e) {}
   const kv = kitVars(s.id);
   return Object.entries(o).map(([k, x]) => `--${k}:${x}`).join(";") + (kv ? ";" + kv : "");
@@ -14199,10 +14249,21 @@ const PINS = [
 ];
 // How each pin attaches, so it can sit right on round, heart and cloud notes
 const PIN_KIND = {tape: "tape", washi: "tape", washi2: "tape", corners: "corners", clip: "clip", binder: "top", staple: "flat", none: "none"};
-const pinHtml = k => `<span class="pin pk-${k} pkk-${PIN_KIND[k] || "badge"}" aria-hidden="true">${PIN_SVG[k] || ""}</span>`;
+// Each copy of a sticker or pin gets its own ids for its gradients, clips and filters. With shared ids every copy used the first one on
+// the page, and when that one was in a hidden tab the rest lost their colours (a sticker's outline then swallowed its words)
+let artN = 0;
+function ownIds(svg){
+  svg = String(svg || ""); const ids = new Set(); svg.replace(/\sid="([^"]+)"/g, (m, id) => { ids.add(id); return m; });
+  if (!ids.size) return svg;
+  const suf = "-k" + (++artN).toString(36);
+  return svg.replace(/(\sid=")([^"]+)"/g, (m, a, id) => `${a}${id}${suf}"`)
+    .replace(/url\(\s*['"]?#([^)'"\s]+)['"]?\s*\)/g, (m, id) => ids.has(id) ? `url(#${id}${suf})` : m)
+    .replace(/((?:xlink:)?href=")#([^"]+)"/g, (m, a, id) => ids.has(id) ? `${a}#${id}${suf}"` : m);
+}
+const pinHtml = k => `<span class="pin pk-${k} pkk-${PIN_KIND[k] || "badge"}" aria-hidden="true">${ownIds(PIN_SVG[k])}</span>`;
 
 const STICKERS = {}; STICKER_PACKS.forEach(p => Object.entries(p.items).forEach(([k, svg]) => { STICKERS[k] = {svg, pack: p.id}; }));
-const stickerSvg = k => STICKERS[k] ? `<svg viewBox="0 0 64 64" aria-hidden="true">${STICKERS[k].svg}</svg>` : "";
+const stickerSvg = k => STICKERS[k] ? `<svg viewBox="0 0 64 64" aria-hidden="true">${ownIds(STICKERS[k].svg)}</svg>` : "";
 
 /* Ownership: free items always; PRO items once Pro enforcement is on need Pro */
 const STYLE_LISTS = {skin: SKINS, card: CARD_STYLES, note: NOTE_SHAPES, pin: PINS, sticker: STICKER_PACKS, comp: [], prop: []};
@@ -16279,7 +16340,8 @@ function viewBoard(){
       ${nArch ? `<button class="arch-link" data-act="archive-open">${ARCHIVE_SM}${nArch} finished more than 2 weeks ago ${nArch === 1 ? "is" : "are"} in the Archive</button>` : ""}
     </section>`;
   }).join("");
-  const groupCtl = `<div class="board-ctl"><span class="mini">Group By</span><div class="segb" role="group" aria-label="Group board"><button data-act="group" data-id="none" aria-pressed="${ui.groupBy !== "course"}">None</button><button data-act="group" data-id="course" aria-pressed="${ui.groupBy === "course"}">Course</button></div></div>`;   // (no Recently Deleted button here: it's in Settings and the other pages)
+  // With no tasks and no courses there is nothing to group, so the empty Task Board leaves out Group By (as the course filter already is)
+  const groupCtl = !hasAny && ui.groupBy !== "course" ? "" : `<div class="board-ctl"><span class="mini">Group By</span><div class="segb" role="group" aria-label="Group board"><button data-act="group" data-id="none" aria-pressed="${ui.groupBy !== "course"}">None</button><button data-act="group" data-id="course" aria-pressed="${ui.groupBy === "course"}">Course</button></div></div>`;   // (no Recently Deleted button here: it's in Settings and the other pages)
   let boardHtml;
   if (ui.groupBy === "course") {
     const lanes = [...coursesArr().filter(c => inFilterCourse(c.id)).map(c => ({id: c.id, name: c.name, code: c.code, color: c.color})), {id: "", name: "No Course", color: "#8A94A6"}];
@@ -17264,7 +17326,7 @@ const eodLink = label => `<button type="button" class="link-btn dtl-eod" data-ac
     const cls = " dtl-c" + (past ? " past" : "") + (on ? " now" : ""), at = i === anchor ? " data-anchor" : "";
     // data-s/data-e: each card's times, so a block dragged along the strip (01-plan-move.js) knows the time under it
     // the day's last free block says when the day ends, as a link to change it (Schedule Settings > Study Time): 11 PM until it's set
-    if (x.k === "fr") return `<div class="dtl-c fr${past ? " past" : ""}" data-s="${x.s}" data-e="${x.e}" style="--m:${x.e - x.s}"${at}><span>Free</span><b>${esc(when)}</b>${x.e === dayE && !past ? eodLink(`Day ends ${atT(dayE)}`) : ""}</div>`;
+    if (x.k === "fr") return `<div class="dtl-c fr${past ? " past" : ""}" data-s="${x.s}" data-e="${x.e}" style="--m:${x.e - x.s}"${at}><span>Free</span><b>${esc(when)}</b>${x.e === dayE && !past ? eodLink(`Day\u00a0ends ${atT(dayE)}`) : ""}</div>`;
     if (x.k === "pb") return SBLEDGER.pastCard(x, {when, at, date: sd.date});
     if (x.k === "ev") return `<div class="${cls.trim()} ev" data-s="${x.s}" data-e="${x.e}" style="--c:${esc(x.color)};--m:${x.e - x.s}"${at}><span class="dtl-t">${dtlWhen(when)}</span><b class="dtl-n">${esc(x.title)}</b><span class="dtl-s">${esc(x.label)}${x.where ? " · " + esc(x.where) : ""}</span>${x.cid && window.SBMOMENT ? SBMOMENT.classBtn(x.cid, x.st, x.s, x.e, nowM) : ""}</div>`;
     const hero = x.t.id === heroId;
@@ -17491,7 +17553,7 @@ function focusHtml(){
   const overN = (F.over || []).filter(t => inFilter(t) && matchesQ(t)).length, endC = F.overEnded || [];
   const termHtml = overN && !pick ? `<div class="plan-term" role="region" aria-label="Term over"><span class="pt-q"><b>${F.overAll ? "Looks like your term ended." : esc(endC.length === 1 ? `${courseLabel(endC[0])} has ended.` : `${endC.length} of your courses have ended.`)}</b><span class="mini">${overN} past-due item${overN === 1 ? "" : "s"} from ${F.overAll ? "it" : endC.length === 1 ? "it" : "them"} ${overN === 1 ? "is" : "are"} left out of your plan. ${F.overAll ? "Wrap it up to archive the old work and save the term's grades." : "They're still on the Task Board."}</span></span><span class="pp-acts">${F.overAll ? `<button class="btn small primary" data-act="new-term">Wrap Up This Term</button>` : ""}${endC[0] ? `<button class="btn small" data-act="cls-dates" data-cid="${esc(endC[0].id)}">Change Term Dates</button>` : ""}</span></div>` : "";
   const fixedEv = Object.values(F.info).filter(x => x.fixed && inView(x) && x.t.status !== "done" && x.dl >= 0 && x.dl <= 7).sort((a, b) => dueDate(a.t) - dueDate(b.t)).slice(0, 3);
-  const fixedHtml = fixedEv.length ? `<div class="plan-fixed" role="region" aria-label="Exams and quizzes on the calendar"><h3 class="plan-sub">On the Calendar</h3><ul>${fixedEv.map(x => { const t = x.t, e = remoteOf(t); return `<li style="--c:${esc(colorOf(t.courseId))}"><button class="plan-main" data-act="edit-task" data-id="${esc(t.id)}"><span class="task-title">${esc(t.title)}</span></button><span class="pf-when">${x.dl === 0 ? "Today" : x.dl === 1 ? "Tomorrow" : esc(fmtShort(t.due))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</span><span class="rx-chip${e.v ? "" : " unk"}" title="${esc(e.v === "no" ? "Taken in person, so it is not suggested as something to do now." : "Not confirmed as take-home, so it is not suggested as something to do now. Open it to say where it is taken.")}">${e.v === "no" ? "In person" : "Not sure"}</span></li>`; }).join("")}</ul></div>` : "";
+  const fixedHtml = fixedEv.length ? `<div class="plan-fixed" role="region" aria-label="Exams and quizzes on the calendar"><h3 class="plan-sub">On the Calendar</h3><ul>${fixedEv.map(x => { const t = x.t, e = remoteOf(t), c = courseOf(t.courseId); return `<li style="--c:${esc(colorOf(t.courseId))}"><button class="plan-main" data-act="edit-task" data-id="${esc(t.id)}"><span class="task-title">${esc(t.title)}</span>${c ? `<span class="pf-course">${esc(courseLabel(c))}</span>` : ""}</button><span class="pf-when">${x.dl === 0 ? "Today" : x.dl === 1 ? "Tomorrow" : esc(fmtShort(t.due))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</span><span class="rx-chip${e.v ? "" : " unk"}" title="${esc(e.v === "no" ? "Taken in person, so it is not suggested as something to do now." : "Not confirmed as take-home, so it is not suggested as something to do now. Open it to say where it is taken.")}">${e.v === "no" ? "In Person" : "Not Sure"}</span></li>`; }).join("")}</ul></div>` : "";
   if (queued) sum.push(`${queued} more lined up for the coming days`);
   const dropT = dropTxt(F);
   // a day off plans no study time on purpose: no "short of time" warning and no Time Today control that day
@@ -17889,7 +17951,7 @@ const CI_CRAFT = `How to make it look good:
 // Icons from Lucide (ISC licence, lucide.dev): ~1,800 professionally drawn 24x24 icons in the same rounded-stroke style as these.
 // The library loads from the jsDelivr CDN only when you make an icon
 const LU_BASE = "https://cdn.jsdelivr.net/npm/lucide-static@1.49.0/";
-// Lucide's licence (and Feather's, for the icons Lucide took from it), shown in full under Settings, About, Credits and licenses
+// Lucide's licence (and Feather's, for the icons Lucide took from it), shown in full under Settings, About, Credits and Licenses
 const LU_LICENSE = "ISC License\n\nCopyright (c) 2026 Lucide Icons and Contributors\n\nPermission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES\nWITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF\nMERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR\nANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN\nACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF\nOR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.\n\nSome Lucide icons are derived from the Feather project:\nairplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out\n\nThe MIT License (MIT) (for the Lucide icons derived from Feather)\n\nCopyright (c) 2013-present Cole Bemis\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.";
 // Tabler Icons (MIT licence, tabler.io): ~5,500 more icons drawn the same way (24x24, 2-unit round strokes), searched together with
 // Lucide. An icon both have under the same name comes from Lucide. Also loaded from jsDelivr only when you make an icon
@@ -18299,9 +18361,10 @@ function courseDecksHtml(c){
 }
 function courseNotesHtml(c){
   const ns = notesArr().filter(n => !n.archived && n.courseId === c.id).sort((a, b) => (b.updated || b.created || 0) - (a.updated || a.created || 0));
-  const title = n => (String(n.text || "").split("\n").map(x => x.trim()).find(Boolean) || "Empty note").slice(0, 80);
+  // a long first line is cut with "…" in the narrow side column; its tooltip has the whole line
+  const title = n => (String(n.text || "").split("\n").map(x => x.trim()).find(Boolean) || "Empty note").slice(0, 160);
   const shown = ns.slice(0, 5);
-  return c2Box("pen", "Notes", ns.length || "", ns.length ? `<ul class="c2-list">${shown.map(n => `<li><button class="c2-li-main" data-act="course-note" data-id="${esc(n.id)}" style="--nc:${noteColor(n.color)}"><b><span class="c2-nc" aria-hidden="true"></span><span class="c2-nt">${esc(title(n))}</span></b></button></li>`).join("")}</ul>${ns.length > shown.length ? `<button class="link-btn c2-more" data-act="course-notes" data-id="${esc(c.id)}">See All ${ns.length} Notes</button>` : ""}`
+  return c2Box("pen", "Notes", ns.length || "", ns.length ? `<ul class="c2-list">${shown.map(n => `<li><button class="c2-li-main" data-act="course-note" data-id="${esc(n.id)}" style="--nc:${noteColor(n.color)}"><b><span class="c2-nc" aria-hidden="true"></span><span class="c2-nt" title="${esc(title(n))}">${esc(title(n))}</span></b></button></li>`).join("")}</ul>${ns.length > shown.length ? `<button class="link-btn c2-more" data-act="course-notes" data-id="${esc(c.id)}">See All ${ns.length} Notes</button>` : ""}`
       : `<div class="facts c2-none"><span class="mini">No notes for this course yet.</span><button class="btn small" data-act="course-notes" data-id="${esc(c.id)}" data-new="1">Add a Note</button></div>`);
 }
 function courseFilesHtml(c){
@@ -18317,7 +18380,8 @@ function courseFilesHtml(c){
 const ARCHIVE_SM = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>';
 function archRow(t){
   const c = courseOf(t.courseId), lab = statusLabels(t.type)[t.status] || STATUS_LABEL[t.status];
-  const meta = [c ? courseLabel(c) : "", t.type, t.due ? "Due " + fmtShort(t.due) : "", t.status === "done" ? "Finished " + new Date(doneTime(t)).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}) : ""].filter(Boolean);
+  // the two dates keep their words together (non-breaking spaces) so a phone row never splits "Finished Nov / 24, 2026"
+  const meta = [c ? courseLabel(c) : "", t.type, t.due ? "Due " + fmtShort(t.due) : "", t.status === "done" ? "Finished " + new Date(doneTime(t)).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}) : ""].filter(Boolean).map(m => /^(Due|Finished) /.test(m) ? m.replace(/ /g, "\u00a0") : m);
   return `<li class="arch-row" style="--c:${esc(colorOf(t.courseId))}">
     <span class="arch-st st-${esc(t.status)}">${esc(lab)}</span>
     <button class="arch-main" data-act="edit-task" data-id="${esc(t.id)}"><span class="arch-t">${esc(t.title)}</span><span class="mini">${esc(meta.join(" · "))}</span></button>
@@ -18374,11 +18438,11 @@ function newTermSheet(){
       <label class="f"><span class="lh">Name of the Term That's Ending ${REQ}</span><input type="text" name="term" required maxlength="40" value="${esc(seasonGuess())}"></label>
       <fieldset><legend>Courses to Archive</legend><div class="nt-list">
         ${cs.map(c => `<label class="mi-check nt-row" style="--c:${esc(c.color)}"><input type="checkbox" name="c" value="${esc(c.id)}" checked><span class="sd"></span><span><b>${esc(c.name)}</b> <span class="mini">${esc(c.code || "")} · ${cnt(c)} task${cnt(c) === 1 ? "" : "s"}${c.dropped ? " · dropped (W)" : ""}</span></span></label>`).join("")}
-        ${loose ? `<label class="mi-check nt-row"><input type="checkbox" name="loose" checked><span class="sd" style="--c:#8A94A6"></span><span><b>Tasks with no course</b> <span class="mini">${loose} task${loose === 1 ? "" : "s"}</span></span></label>` : ""}
+        ${loose ? `<label class="mi-check nt-row"><input type="checkbox" name="loose" checked><span class="sd" style="--c:#8A94A6"></span><span><b>Tasks With No Course</b> <span class="mini">${loose} task${loose === 1 ? "" : "s"}</span></span></label>` : ""}
       </div></fieldset>
       <fieldset><legend>Also Archive</legend>
-        <label class="mi-check"><input type="checkbox" name="decks" checked> Flashcard decks for these courses</label>
-        <label class="mi-check"><input type="checkbox" name="notes" checked> Sticky notes for these courses</label>
+        <label class="mi-check"><input type="checkbox" name="decks" checked> Flashcard Decks for These Courses</label>
+        <label class="mi-check"><input type="checkbox" name="notes" checked> Sticky Notes for These Courses</label>
       </fieldset>
       ${window.SBGRADES && SBGRADES.snapCount && SBGRADES.snapCount(cs.map(c => c.id)) ? `<label class="mi-check nt-hist"><input type="checkbox" name="hist" checked><span>Save Final Grades to Past Terms<span class="mini">Keeps them for your cumulative GPA on the Grades page</span></span></label>` : ""}
       <label class="mi-check"><input type="checkbox" name="keep" checked> Keep Unfinished Work Due After Today${nAhead ? ` <span class="mini">${nAhead} task${nAhead === 1 ? "" : "s"}</span>` : ""}</label>
@@ -19096,17 +19160,17 @@ function availManager(){
   const a = availState(), c = a.cfg;
   const rows = a.blocks.length ? a.blocks.map(b => `<li class="av-row" style="--c:${esc(b.color)}"><span class="av-dot" aria-hidden="true"></span><span class="av-rt"><b>${esc(b.title)}</b> <span class="mini">${esc(AVAIL.TYPES[b.type].label)}</span><br><span class="mini">${esc(availSummary(b))}</span></span>
       <span class="av-ra"><button type="button" class="btn small" data-act="avail-edit" data-id="${esc(b.id)}" aria-label="Edit ${esc(b.title)}">Edit</button><button type="button" class="btn small" data-act="avail-dup" data-id="${esc(b.id)}" aria-label="Duplicate ${esc(b.title)}">Duplicate</button><button type="button" class="btn small danger" data-act="avail-del" data-id="${esc(b.id)}" aria-label="Delete ${esc(b.title)}">Delete</button></span></li>`).join("")
-    : `<li class="mini av-none">Nothing added yet. Your course classes and calendar events already count as busy time.</li>`;
+    : `<li class="mini av-none">Nothing added yet.</li>`;
   openSheet(`<form class="sheet av-form sst-sheet">${head("Schedule Settings")}${schSetTabs("avail")}
     <div class="sheet-body">
       <p class="mini" style="margin:0">Add work, shifts, placements, travel and time the planner must never use. Today's Plan only schedules into the free time left. Your classes and calendar events already count.</p>
       <ul class="av-list">${rows}</ul>
       <button type="button" class="btn small" data-act="avail-add">+ Add Shift or Work</button>
       <fieldset class="av-set"><legend>Study Time</legend>
-        <div class="two av-pair"><label class="f">Day starts<input type="time" name="dayStart" value="${esc(AVAIL.toT(c.dayStart))}" required></label><label class="f">Day ends<input type="time" name="dayEnd" value="${esc(AVAIL.toT(c.dayEnd % 1440))}" required></label></div>
+        <div class="two av-pair"><label class="f">Day Starts<input type="time" name="dayStart" value="${esc(AVAIL.toT(c.dayStart))}" required></label><label class="f">Day Ends<input type="time" name="dayEnd" value="${esc(AVAIL.toT(c.dayEnd % 1440))}" required></label></div>
         <p class="mini" style="margin:-2px 0 6px">Working late? An end after midnight (like 1:00 AM) is fine, as long as it's before your day starts again.</p>
-        <div class="two av-pair"><label class="f">Shortest useful gap<span class="av-num"><input type="number" name="minChunk" min="5" max="180" step="5" value="${c.minChunk}"><i aria-hidden="true">min</i></span></label><label class="f">Longest session<span class="av-num"><input type="number" name="maxSession" min="15" max="240" step="5" value="${c.maxSession}"><i aria-hidden="true">min</i></span></label></div>
-        <div class="two av-pair"><label class="f">Break between<span class="av-num"><input type="number" name="breakMin" min="0" max="60" step="5" value="${c.breakMin}"><i aria-hidden="true">min</i></span></label><label class="f">Usual travel time<span class="av-num"><input type="number" name="defBuf" min="0" max="120" step="5" value="${c.defBuf}"><i aria-hidden="true">min</i></span></label></div>
+        <div class="two av-pair"><label class="f">Shortest Useful Gap<span class="av-num"><input type="number" name="minChunk" min="5" max="180" step="5" value="${c.minChunk}"><i aria-hidden="true">min</i></span></label><label class="f">Longest Session<span class="av-num"><input type="number" name="maxSession" min="15" max="240" step="5" value="${c.maxSession}"><i aria-hidden="true">min</i></span></label></div>
+        <div class="two av-pair"><label class="f">Break Between<span class="av-num"><input type="number" name="breakMin" min="0" max="60" step="5" value="${c.breakMin}"><i aria-hidden="true">min</i></span></label><label class="f">Usual Travel Time<span class="av-num"><input type="number" name="defBuf" min="0" max="120" step="5" value="${c.defBuf}"><i aria-hidden="true">min</i></span></label></div>
         <p class="mini" style="margin:-2px 0 6px">Travel time is added around shifts and calendar events that don't set their own.</p>
         <label class="mi-check"><input type="checkbox" name="recover" ${c.recover ? "checked" : ""}> Recover the morning after a night shift (no study before noon)</label>
         <p class="mini" style="margin:6px 0 0">Gaps shorter than the shortest useful gap are ignored. Your Study Hours per Day in Settings still sets how much you want to do; free time only caps it.</p>
@@ -19145,7 +19209,7 @@ function availForm(block, preset){
         <div class="av-pane" data-pane="weekly">
           <div class="meet-days" role="group" aria-label="Days of the week" id="avDays">${WEEK_ORDER.map(d => `<button type="button" data-day="${d}" aria-pressed="${days.includes(d)}">${DAY_SHORT[d]}</button>`).join("")}</div>
           <div class="two">
-            <label class="f"><span class="lh">Repeats</span><select name="every">${[1, 2, 3, 4].map(n => `<option value="${n}" ${b.every === n ? "selected" : ""}>${n === 1 ? "Every week" : "Every " + n + " weeks"}</option>`).join("")}</select></label>
+            <label class="f"><span class="lh">Repeat</span><select name="every">${[1, 2, 3, 4].map(n => `<option value="${n}" ${b.every === n ? "selected" : ""}>${n === 1 ? "Every week" : "Every " + n + " weeks"}</option>`).join("")}</select></label>
             <label class="f av-pat"><span class="lh">Which Weeks</span><select name="pat"></select></label>
           </div>
           <div class="two">
@@ -19482,7 +19546,9 @@ function planMoveFocus(id, menu){
     if (!M) return;
     const {el, btn} = M, r = btn.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, vw = innerWidth, vh = innerHeight;
     if (!btn.isConnected || r.bottom < 0 || r.top > vh) { close(false); return; }
-    el.style.left = Math.max(8, Math.min(vw - w - 8, r.right - w)) + "px";
+    // (and kept off the side nav: right-aligned to the first block's ⋯ it used to open over the nav, so it starts at the page's edge)
+    const minL = Math.max(8, ((document.getElementById("view") || document.body).getBoundingClientRect().left || 0) + 8);
+    el.style.left = Math.max(minL, Math.min(vw - w - 8, r.right - w)) + "px";
     el.style.top = (r.bottom + 6 + h > vh - 8 ? Math.max(8, r.top - 6 - h) : r.bottom + 6) + "px";
   }
   const outside = e => { if (M && !M.el.contains(e.target) && e.target !== M.btn && !M.btn.contains(e.target)) close(false); };
@@ -19648,7 +19714,8 @@ function occView(type, id, key){
   const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
   const daysOf = ds => list([...ds].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => DAYS[d]));
   const mins = (a, b) => { if (!a || !b) return 0; const [h1, m1] = a.split(":").map(Number), [h2, m2] = b.split(":").map(Number); return h2 * 60 + m2 - (h1 * 60 + m1); };
-  const dur = n => n <= 0 ? "" : n < 60 ? `${n} min` : `${Math.floor(n / 60)} h${n % 60 ? " " + (n % 60) + " min" : ""}`;
+  // "1h 30m", as lengths read everywhere else in the app (the day strip, Today's Plan, the Schedule blocks)
+  const dur = n => n <= 0 ? "" : n < 60 ? `${n}m` : `${Math.floor(n / 60)}h${n % 60 ? " " + (n % 60) + "m" : ""}`;
   const title = type === "meet" ? (c ? c.name || courseLabel(c) : o.title) : o.title;
   const kind = type === "meet" ? (m && m.kind) || "" : (o.label || "");
   const when = parse(o.date).toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"});
@@ -19753,10 +19820,10 @@ function eventForm(ev, preset){
         <label class="f">Starts<input type="time" name="start" value="${esc(ev.start || "10:00")}"></label>
         <label class="f"><span class="lh">Ends <span class="hint" id="evNext" hidden>the next day</span></span><input type="time" name="end" value="${esc(ev.end || "11:00")}"></label>
       </div>
-      <label class="f">Repeats<select name="rep"><option value="">Doesn't repeat</option>${[1, 2, 3, 4].map(k => `<option value="${k}" ${rp && rp.every === k ? "selected" : ""}>${k === 1 ? "Every week" : `Every ${k} weeks`}</option>`).join("")}</select></label>
+      <label class="f">Repeat<select name="rep"><option value="">Doesn't repeat</option>${[1, 2, 3, 4].map(k => `<option value="${k}" ${rp && rp.every === k ? "selected" : ""}>${k === 1 ? "Every week" : `Every ${k} weeks`}</option>`).join("")}</select></label>
       <div class="ev-rep" ${rp ? "" : "hidden"}>
         <div class="meet-days" role="group" aria-label="Days" id="evDays">${WEEK_ORDER.map(d => `<button type="button" data-day="${d}" aria-pressed="${days.includes(d)}">${DAY_SHORT[d]}</button>`).join("")}</div>
-        <label class="f">Until <span class="hint">optional</span><input type="date" name="until" value="${esc(rp ? rp.until : "")}"></label>
+        <label class="f"><span class="lh">Repeat Until <span class="hint">optional</span></span><input type="date" name="until" value="${esc(rp ? rp.until : "")}"></label>
       </div>
       <label class="f">Notes<textarea name="notes" maxlength="4000">${esc(ev.notes)}</textarea></label>
     </div>
@@ -20742,7 +20809,7 @@ function viewScheduleMonth(){
 </div></div>`;
   // Notices, as on the week: the month's summary and any course still without class times
   const withEv = new Set(eventsArr().map(e => e.courseId).filter(Boolean)), missingM = coursesArr().filter(c => !courseMeetings(c).length && !withEv.has(c.id));
-  schNoticeHtml = `<p style="margin:0">${nMonth} event${nMonth === 1 ? "" : "s"} and classes in ${esc(m.toLocaleDateString(undefined, {month: "long"}))}. Tap a day to see it, or See Week to change a class.</p>${missingM.length ? `<div class="sch-ntc"><b>No class times yet</b><span class="mini">Add them so these courses show on your Schedule.</span><div class="sch-missing">${missingM.map(c => `<button class="chip" style="--c:${esc(c.color)}" data-act="edit-course" data-id="${esc(c.id)}"><span class="dot"></span>${esc(courseLabel(c))}: Add Class Times</button>`).join("")}</div></div>` : ""}`;
+  schNoticeHtml = `<p style="margin:0">${nMonth} event${nMonth === 1 ? "" : "s"} and classes in ${esc(m.toLocaleDateString(undefined, {month: "long"}))}. ${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} a day to see it, or See Week to change a class.</p>${missingM.length ? `<div class="sch-ntc"><b>No class times yet</b><span class="mini">Add them so these courses show on your Schedule.</span><div class="sch-missing">${missingM.map(c => `<button class="chip" style="--c:${esc(c.color)}" data-act="edit-course" data-id="${esc(c.id)}"><span class="dot"></span>${esc(courseLabel(c))}: Add Class Times</button>`).join("")}</div></div>` : ""}`;
   const ntcBtnM = `<button class="btn small sch-ntc-btn" data-act="sch-notices" title="This month's summary${missingM.length ? " and courses missing class times" : ""}">Notices${missingM.length ? `<span class="sch-ntc-n">${missingM.length}</span>` : ""}</button>`;
   return nav.replace(/<\/div><\/div>$/, ntcBtnM + "</div></div>") + `
     <div class="cal sch-month" role="group" aria-label="${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}, ${nMonth} event${nMonth === 1 ? "" : "s"}. Arrow keys move between days.">${desk ? mBar : ""}${dows.join("")}${cells}</div>
@@ -20829,7 +20896,7 @@ function viewSchedule(){
       if (o.type === "meet" && o.label !== "Office Hours" && !o.skipped) classMin += it.e - it.s;
       if (o.type === "avail" && !o.skipped) availMinSum += Math.max(0, it.e - it.s) * (o.avail.kind === "work" || o.avail.kind === "shift" ? 1 : 0);
       const sub = o.skipped ? (o.type === "avail" ? "Skipped this day" : "Skipped this week") : o.type === "avail" ? `${esc(o.label)} · ${esc(o.rangeText)}` : `${o.type === "meet" ? esc(o.label) + " · " : o.label ? esc(o.label) + " · " : o.course ? esc(courseLabel(o.course)) + " · " : ""}${esc(fmtTime(o.ds || o.start))}–${esc(fmtTime(o.de || o.end))}`;
-      const tip = o.type === "avail" ? `${o.title}, ${o.label}, ${o.rangeText}${o.moved ? " (changed this day only)" : ""}. Tap to change or skip this day.` : `${o.title}${o.label ? ", " + o.label : ""}, ${fmtTime(o.start)}–${fmtTime(o.end)}${o.where ? ", " + o.where : ""}${o.moved ? " (moved this week only)" : ""}. Drag to move${o.type === "meet" || (o.ev && o.ev.repeat) ? " just this week" : ""}.`;
+      const tip = o.type === "avail" ? `${o.title}, ${o.label}, ${o.rangeText}${o.moved ? " (changed this day only)" : ""}. ${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} to change or skip this day.` : `${o.title}${o.label ? ", " + o.label : ""}, ${fmtTime(o.start)}–${fmtTime(o.end)}${o.where ? ", " + o.where : ""}${o.moved ? " (moved this week only)" : ""}. Drag to move${o.type === "meet" || (o.ev && o.ev.repeat) ? " just this week" : ""}.`;
       return `<button class="sch-b ${esc(o.cls)}${o.skipped ? " skipped" : ""}${o.moved ? " moved" : ""}${slim}" style="${pos};--c:${esc(o.color)}" data-act="sch-occ" data-type="${o.type}" data-id="${esc(o.id)}" data-key="${esc(o.key)}" data-dur="${o.ovn ? (tToMin(o.de) - tToMin(o.ds) + 1440) % 1440 : tToMin(o.end) - tToMin(o.start)}" ${o.skipped || o.type === "avail" || o.ovn === "tail" ? "" : `data-drag="1"`} title="${esc(tip)}">${o.type === "meet" && o.c && !o.skipped && o.label !== "Office Hours" ? `<span class="sch-band"><span class="cc-ic" aria-hidden="true">${courseRingHtml(o.c)}</span><b>${esc(o.title)}</b></span><span class="sch-bd"><b class="sch-tc">${esc(o.title)}</b><span>${sub}</span>${o.where ? `<span>${esc(o.where)}</span>` : ""}</span>`
         : o.type === "event" && o.course && !o.skipped ? `<span class="sch-band"><span class="cc-ic" aria-hidden="true">${courseRingHtml(o.course)}</span><b>${esc(courseLabel(o.course))}</b></span><span class="sch-bd"><span class="sch-t">${esc(o.title)}</span><span>${o.label ? esc(o.label) + " · " : ""}${esc(fmtTime(o.ds || o.start))}–${esc(fmtTime(o.de || o.end))}</span>${o.where ? `<span>${esc(o.where)}</span>` : ""}</span>` : `<b>${esc(o.title)}</b><span>${sub}</span>${o.where && !o.skipped ? `<span>${esc(o.where)}</span>` : ""}`}${o.moved ? `<i class="sch-mv">${o.type === "avail" ? "This day only" : "This week only"}</i>` : ""}</button>`;
     }).join("");
@@ -20854,7 +20921,7 @@ function viewSchedule(){
   const avKinds = AV_ORDER.filter(k => occ.some(o => o.type === "avail" && o.avail.kind === k));
   // the week at a glance: one tile per kind of thing, then the tip
   const tile = (n, label) => `<div class="sch-tile"><b>${n}</b><span>${label}</span></div>`;
-  schNoticeHtml = `<div class="sch-tiles">${tile(esc(fmtHM(classMin / 60) || "0m"), "of class")}${availMinSum >= 15 ? tile(esc(fmtHM(availMinSum / 60)), "of work and shifts") : ""}${tile(nEv, nEv === 1 ? "event" : "events")}${tile(weekTasks.length, weekTasks.length === 1 ? "deadline" : "deadlines")}</div><p class="mini sch-tip">Tap a class to change just this week, or drag it to a new time.</p>${missing.length ? `<div class="sch-ntc"><b>No class times yet</b><span class="mini">Add them so these courses show on your Schedule.</span><div class="sch-missing">${missing.map(c => `<button class="chip" style="--c:${esc(c.color)}" data-act="edit-course" data-id="${esc(c.id)}"><span class="dot"></span>${esc(courseLabel(c))}: Add Class Times</button>`).join("")}</div></div>` : ""}`;
+  schNoticeHtml = `<div class="sch-tiles">${tile(esc(fmtHM(classMin / 60) || "0m"), "of class")}${availMinSum >= 15 ? tile(esc(fmtHM(availMinSum / 60)), "of work and shifts") : ""}${tile(nEv, nEv === 1 ? "event" : "events")}${tile(weekTasks.length, weekTasks.length === 1 ? "deadline" : "deadlines")}</div><p class="mini sch-tip">${/* "Tap" read wrong with a mouse */ matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} a class to change just this week, or drag it to a new time.</p>${missing.length ? `<div class="sch-ntc"><b>No class times yet</b><span class="mini">Add them so these courses show on your Schedule.</span><div class="sch-missing">${missing.map(c => `<button class="chip" style="--c:${esc(c.color)}" data-act="edit-course" data-id="${esc(c.id)}"><span class="dot"></span>${esc(courseLabel(c))}: Add Class Times</button>`).join("")}</div></div>` : ""}`;
   const ntcBtn = `<button class="btn small sch-ntc-btn" data-act="sch-notices" title="This week's summary${missing.length ? " and courses missing class times" : ""}">Notices${missing.length ? `<span class="sch-ntc-n">${missing.length}</span>` : ""}</button>`;
   return nav.replace(/<\/div><\/div>$/, ntcBtn + "</div></div>") + setup + holAsk + `
     <div class="sch-pills" role="group" aria-label="Day">${pills}</div>
@@ -21058,6 +21125,8 @@ let renderGo = false;
 function render(){
   if (!renderGo) focusStale();
   if (ui.courseFrom && (ui.tab !== "courses" || !ui.courseId)) ui.courseFrom = "";   // only while the course page opened from Grades is up
+  // Grades needs a course: with none (all removed, or opened from elsewhere) the Courses page shows, so its tab is the one marked
+  if (ui.tab === "courses" && !ui.courseId && ui.courseTab === "grades" && typeof coursesArr === "function" && !coursesArr().length) ui.courseTab = "";
   if (!tourDemo || demoDrawing) return renderNow();
   const real = state; demoDrawing = true; state = Object.assign({}, tourDemo, {settings: real.settings, trash: {}});
   try { return renderNow(); } finally { state = real; demoDrawing = false; FOCUS = null; }
@@ -21696,12 +21765,12 @@ function taskForm(t, preset = {}){
         <label class="f" data-fld="start"><span class="lbl">Start Date</span><input type="date" name="start" value="${esc(isNew ? t.start : (t.start || startOf(t) || ""))}"></label>
         ${canRepeat ? `<label class="f" id="repeatWrap">Repeat<select name="repeat"><option value="">Doesn't repeat</option><option value="1">Every day</option><option value="7">Every week</option><option value="14">Every 2 weeks</option><option value="m">Every month</option></select></label>` : ""}
       </div>
+      ${canRepeat ? `<label class="f" id="untilWrap" hidden><span class="lh">Repeat Until <span class="hint" id="untilHint"></span></span><input type="date" name="until"></label>` : ""}
       <div class="two"><label class="f"><span class="lh"><span id="wLab">${t.xc ? "Extra Credit Weight" : "Grade Weight"}</span> ${weightGuessed(t) ? `<span class="w-est-pill" id="wEstPill">Estimated</span>` : `<span class="hint" id="wHint">${t.xc ? "% it can add on top" : "% of course grade"}</span>`}</span><input type="number" name="weight" min="0" max="100" step="0.5" inputmode="decimal" value="${hasWeight(t) ? esc(t.weight) : ""}"${weightGuessed(t) ? ` class="w-est-in" aria-describedby="wEstTip"` : ""}></label></div>
       <div class="w-est-note xc-ask" id="xcAsk"${t.xc ? "" : " hidden"} role="status" aria-live="polite"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg><span><span id="xcAskT"></span><label class="mi-check xc-chk"><input type="checkbox" name="xc" ${t.xc ? "checked" : ""}> It's Extra Credit</label></span></div>
       ${weightGuessed(t) ? `<p class="w-est-tip" id="wEstTip"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><span>${esc(WEIGHT_GUESS_TIP)}</span></p>` : ""}
-      ${canRepeat ? `<label class="f" id="untilWrap" hidden><span class="lh">Repeat Until <span class="hint" id="untilHint"></span></span><input type="date" name="until"></label>` : ""}
       <fieldset id="statusFs" ${isNew ? "hidden" : ""}><legend>Status</legend><div id="statusSeg">${seg("status", STATUSES.map(x => [x[0], statusLabels(t.type)[x[0]]]), t.status)}</div></fieldset>
-      <fieldset data-fld="remote" id="rxFs" ${MILESTONE(t.type) ? "" : "hidden"}><legend>Where is this taken?</legend>${seg("remote", [["yes", "From Home"], ["no", "In Person"], ["", "Not Sure"]], rxInit)}<p class="mini rx-note" id="rxNote" aria-live="polite"></p></fieldset>
+      <fieldset data-fld="remote" id="rxFs" ${MILESTONE(t.type) ? "" : "hidden"}><legend>Where Is This Taken?</legend>${seg("remote", [["yes", "From Home"], ["no", "In Person"], ["", "Not Sure"]], rxInit)}<p class="mini rx-note" id="rxNote" aria-live="polite"></p></fieldset>
       <fieldset><legend id="prioLbl">Priority</legend>${seg("priority", [["low","Low"],["med","Medium"],["high","High"],["urgent","Urgent"]], t.priority)}</fieldset>
       <label class="f" id="pctWrap" ${isNew ? "hidden" : ""}><span><span class="lbl" id="pctLbl">Progress</span> <span class="hint" id="pctOut">${t.pct}%</span></span><input type="range" name="pct" min="0" max="100" step="10" value="${t.pct}"><span class="mini" id="pctHint"></span></label>
       <p class="mini" id="pctFromCl" hidden style="margin:0"></p>
@@ -21972,8 +22041,9 @@ function taskForm(t, preset = {}){
     depList.innerHTML = deps.map(id => { const x = state.tasks[id]; return x ? `<span class="dep-chip" style="--c:${esc(colorOf(x.courseId))}">${x.status === "done" ? CHECK.replace('<svg', '<svg width="12" height="12"') : ""}${esc(x.title)}${x.due ? ` <span class="mini">${esc(fmtShort(x.due))}</span>` : ""}<button type="button" class="x-btn" data-dep-rm="${esc(id)}" aria-label="Remove dependency on ${esc(x.title)}">${CLOSE}</button></span>` : ""; }).join("") || `<span class="mini">None. Add tasks that must be finished before this one can start.</span>`;
     const cid = dlg.querySelector("select[name=courseId]").value;
     const cands = tasksArr().filter(x => x.id !== t.id && !deps.includes(x.id) && !dependsOnSelf(x.id)).sort(sortTasks);
-    const grp = (label, arr) => arr.length ? `<optgroup label="${esc(label)}">${arr.map(x => `<option value="${esc(x.id)}">${esc(x.title)}${x.due ? " (" + esc(fmtShort(x.due)) + ")" : ""}</option>`).join("")}</optgroup>` : "";
-    depAdd.innerHTML = `<option value="">Add a task this depends on…</option>` + grp("This course", cands.filter(x => (x.courseId || "") === cid)) + grp("Other courses", cands.filter(x => (x.courseId || "") !== cid));
+    // under Other courses each task names its course, so three "Final Exam (Dec 14)" lines can be told apart
+    const grp = (label, arr, named) => arr.length ? `<optgroup label="${esc(label)}">${arr.map(x => { const c = named && courseOf(x.courseId); return `<option value="${esc(x.id)}">${esc(x.title)}${c ? " · " + esc(courseLabel(c)) : ""}${x.due ? " (" + esc(fmtShort(x.due)) + ")" : ""}</option>`; }).join("")}</optgroup>` : "";
+    depAdd.innerHTML = `<option value="">Add a task this depends on…</option>` + grp("This course", cands.filter(x => (x.courseId || "") === cid)) + grp("Other courses", cands.filter(x => (x.courseId || "") !== cid), true);
   };
   depAdd.addEventListener("change", () => { if (depAdd.value) { deps.push(depAdd.value); drawDeps(); } });
   depList.addEventListener("click", e => { const b = e.target.closest("[data-dep-rm]"); if (b) { deps = deps.filter(x => x !== b.dataset.depRm); drawDeps(); } });
@@ -22311,7 +22381,14 @@ async function restoreSheet(){
   try { list = await listBackups(); } catch(e) {}
   if (!dlg.open) return;
   const body = dlg.querySelector(".sheet-body");
-  if (!list.length) { body.innerHTML = `<p class="status-msg">No backups yet. One is saved on this device each day you use Studyboard, or choose Save a Copy on This Device in Settings.</p>`; return; }
+  // (with nothing to restore yet, the sheet offers to save a copy right here instead of sending you back to Settings for it)
+  if (!list.length) {
+    body.innerHTML = `<p class="status-msg">No backups yet. One is saved on this device each day you use Studyboard, or you can save one now.</p>`;
+    body.insertAdjacentHTML("afterend", `<div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-rs-save>Save a Copy Now</button></div>`);
+    const b = dlg.querySelector("[data-rs-save]");
+    b.addEventListener("click", () => { b.disabled = true; makeBackup().then(() => { toast("Copy saved on this device"); if (dlg.open && dlg.contains(b)) restoreSheet(); }).catch(() => { toast("Couldn't make a backup right now"); b.disabled = false; }); });
+    return;
+  }
   body.innerHTML = `<p class="status-msg" style="margin:0">Restoring replaces everything with the backup. You can undo right after.</p><div class="backup-list">${list.map((b, i) => `<button data-i="${i}"><span>${esc(new Date(b.at).toLocaleString(undefined, {weekday:"short", month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}))}</span><small>${b.where === "cloud" ? "Online · " : b.where === "device" ? "This device · " : b.where === "drive" ? esc(b.label || "Cloud") + " · " : ""}${(b.courses || []).length} course${(b.courses || []).length === 1 ? "" : "s"}, ${(b.tasks || []).length} task${(b.tasks || []).length === 1 ? "" : "s"}</small></button>`).join("")}</div>`;
   body.querySelectorAll("[data-i]").forEach(btn => btn.addEventListener("click", () => {
     const b = list[Number(btn.dataset.i)];
@@ -24072,12 +24149,15 @@ function viewFiles(){
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : ui.fCourse === "all" ? FOLDER : GENERAL_ICON}</span>
         <div class="g2-txt"><h2 class="fcrumb">${crumbs}</h2><div class="g2-meta"><span>${nHere} ${nHere === 1 ? "item" : "items"}${ui.q.trim() ? " matching your search" : ""}</span></div></div>${bandActs ? `<div class="row-actions fh-acts">${bandActs}</div>` : ""}</div>
     </div>`;
-  const actions = `${window.SBPDE && SBPDE.scanBtn ? SBPDE.scanBtn() : ""}${window.SBPDFT ? SBPDFT.filesBtns() : ""}${window.SBPEER ? SBPEER.filesBtn() : ""}${window.SBCLOUD ? SBCLOUD.filesBtn() : ""}${trashBtn("file")}<div class="segb" role="group" aria-label="Sort"><button data-act="f-sort" data-id="date" aria-pressed="${ui.fSort !== "name"}">Newest</button><button data-act="f-sort" data-id="name" aria-pressed="${ui.fSort === "name"}">Name</button></div>`;
+  // nothing here yet: the empty card already says which files and where big ones go, so the hint under it doesn't say it again
+  const told = !lec && !fs.length && !ui.q.trim() && !sbActive() && !DESK;
+  // (no Newest / Name until there's a file to sort)
+  const actions = `${window.SBPDE && SBPDE.scanBtn ? SBPDE.scanBtn() : ""}${window.SBPDFT ? SBPDFT.filesBtns() : ""}${window.SBPEER ? SBPEER.filesBtn() : ""}${window.SBCLOUD ? SBCLOUD.filesBtn() : ""}${trashBtn("file")}${Object.keys(state.files).length ? `<div class="segb" role="group" aria-label="Sort"><button data-act="f-sort" data-id="date" aria-pressed="${ui.fSort !== "name"}">Newest</button><button data-act="f-sort" data-id="name" aria-pressed="${ui.fSort === "name"}">Name</button></div>` : ""}`;
   return `<div class="tl-controls f-title"><h2>Files</h2>${actions}</div>${searchNote()}
     <div class="fwrap">${tree}
       <section class="fpane" id="fpane" aria-label="Files in ${esc(ui.fCourse === "all" ? "all folders" : (c ? c.name : "General"))}">
         ${fhead}${list}
-        <p class="hint-line" id="fmeter">${canUpload ? `<span class="tip-everyday">Drop files here to upload. On a computer, drag a file onto a folder to move it, or open it and pick a new folder.</span>` : (!inPreview() && (sbConfig() || SBGUEST.is()) ? "Sign in or create a free account to upload files. You can still add links." : "File uploads aren't available in this view. You can still add links.")} ${sbActive() || DESK ? "Any file type can be uploaded, up to 50 MB each." : "PDFs, Word, PowerPoint and Excel files, images, videos and text files can be uploaded, up to 20 MB each."} Bigger files can go to your Google Drive or OneDrive.${!canUpload && !inPreview() && (sbConfig() || SBGUEST.is()) ? ` <button type="button" class="link-btn fm-signin" data-act="sb-signin">Sign In to Upload</button>` : ""}</p>
+        <p class="hint-line" id="fmeter">${canUpload ? `<span class="tip-everyday">Drop files here to upload. On a computer, drag a file onto a folder to move it, or open it and pick a new folder.</span>` : (!inPreview() && (sbConfig() || SBGUEST.is()) ? "Sign in or create a free account to upload files. You can still add links." : "File uploads aren't available in this view. You can still add links.")} ${told ? "Each file can be up to 20 MB." : `${sbActive() || DESK ? "Any file type can be uploaded, up to 50 MB each." : "PDFs, Word, PowerPoint and Excel files, images, videos and text files can be uploaded, up to 20 MB each."} Bigger files can go to your Google Drive or OneDrive.`}${!canUpload && !inPreview() && (sbConfig() || SBGUEST.is()) ? ` <button type="button" class="link-btn fm-signin" data-act="sb-signin">Sign In to Upload</button>` : ""}</p>
       </section></div>
     <input type="file" id="fUploadIn" multiple class="sr" tabindex="-1" aria-label="Choose files to upload">`;
 }
@@ -25114,6 +25194,9 @@ function noteExportSheet(preId){
   const board = noteBoardId();
   const sel = new Set(preId && state.notes[preId] ? [preId] : live.filter(n => noteBoardOf(n) === board).map(n => n.id));
   const first = n => (String(n.text || "").split("\n").find(l => l.trim()) || "Empty note").trim().slice(0, 70);
+  // a first line longer than 70 characters is cut at the last whole word and ends in "…", so it doesn't read as finished mid-word
+  // ("A Diplomatic Re"); the hover tip below still has the whole note
+  const firstShow = n => { const f = first(n), all = (String(n.text || "").split("\n").find(l => l.trim()) || "").trim(); return all.length > f.length ? f.replace(/\s+\S*$/, "").replace(/[\s,;:.-]+$/, "") + "…" : f; };
   // a row shows only the note's first line, cut at 70 characters in code (not by the box), so the tooltip that waits for a visibly
   // cut-off box (102-qol.js) would never show: rows that hide some of their note get the whole note as a hover tip instead
   const nxTip = n => { const full = String(n.text || "").trim().replace(/\s+/g, " "); return full && full !== first(n).replace(/\s+/g, " ") ? ` data-tip="${esc(full.slice(0, 300))}"` : ""; };
@@ -25123,7 +25206,7 @@ function noteExportSheet(preId){
   const cName = k => k ? courseLabel(courseOf(k)) : "No course";
   openSheet(`<div class="sheet">${head("Notes to Word or Google Docs")}<div class="sheet-body">
     ${live.length ? `<div class="nx-step"><h3 class="nx-sec">Choose Notes</h3><span class="nx-quick" role="group" aria-label="Select"><button type="button" class="btn small" data-nx="all">All (${live.length})</button>${board || noteBoards().length ? `<button type="button" class="btn small" data-nx="board">This Board</button>` : ""}<button type="button" class="btn small" data-nx="none">None</button></span></div>
-    <div class="nx-list" id="nxList">${keys.map(k => `<label class="nx-h"><input type="checkbox" data-nxg="${esc(k)}" aria-label="All notes in ${esc(cName(k))}"><span>${esc(cName(k))}</span><span class="mini">${byCourse.get(k).length}</span></label>${byCourse.get(k).map(n => `<label${nxTip(n)}><input type="checkbox" data-nxc="${esc(n.id)}" ${sel.has(n.id) ? "checked" : ""}><span><span>${esc(first(n))}</span></span></label>`).join("")}`).join("")}</div>
+    <div class="nx-list" id="nxList">${keys.map(k => `<label class="nx-h"><input type="checkbox" data-nxg="${esc(k)}" aria-label="All notes in ${esc(cName(k))}"><span>${esc(cName(k))}</span><span class="mini">${byCourse.get(k).length}</span></label>${byCourse.get(k).map(n => `<label${nxTip(n)}><input type="checkbox" data-nxc="${esc(n.id)}" ${sel.has(n.id) ? "checked" : ""}><span><span>${esc(firstShow(n))}</span></span></label>`).join("")}`).join("")}</div>
     <p class="mini" id="nxCount" style="margin:0"></p>
     <h3 class="nx-sec">Export As</h3>
     <div class="nx-out"><button type="button" class="nx-opt" data-nx="word"><span class="nx-ic" aria-hidden="true">${APP_LOGO.word(24)}</span><b>Word</b><span>Downloads a .docx file</span></button><button type="button" class="nx-opt" data-nx="gdoc"><span class="nx-ic" aria-hidden="true">${APP_LOGO.gdocs(24)}</span><b>Google Docs</b><span>Copies the notes and opens a new doc: paste with Ctrl+V (⌘V on a Mac)</span></button><button type="button" class="nx-opt" data-nx="gdrive"><span class="nx-ic" aria-hidden="true">${APP_LOGO.gdrive(24)}</span><b>Google Drive</b><span>Downloads a Word file to upload, then Open with Google Docs</span></button></div>` : `<p class="status-msg">You have no notes to export yet.</p>`}
@@ -25177,10 +25260,10 @@ function archiveSheet(){
     $("#arList").innerHTML = list.map(n => { const c = courseOf(n.courseId); return `<div class="ar-note" style="--nc:${noteColor(n.color)}">
       <div class="ar-text">${esc(n.text) || `<span class="note-empty">Empty note</span>`}</div>
       <div class="ar-meta">${c ? `<span class="note-tag" style="--c:${esc(c.color)}">${esc(courseLabel(c))}</span>` : ""}<span class="mini">Archived ${esc(new Date(n.archivedAt || n.updated || n.created || Date.now()).toLocaleDateString(undefined, {month:"short", day:"numeric", year:"numeric"}))}</span><span class="spacer"></span>
-        <button type="button" class="link-btn" data-ar="restore" data-id="${esc(n.id)}">Put Back</button>
+        <span class="ar-acts"><button type="button" class="link-btn" data-ar="restore" data-id="${esc(n.id)}">Put Back</button>
         ${caps.assets ? `<button type="button" class="link-btn" data-ar="file" data-id="${esc(n.id)}">Save to Files</button>` : ""}
-        <button type="button" class="link-btn danger-link" data-ar="delete" data-id="${esc(n.id)}">Delete</button></div></div>`; }).join("")
-      || `<p class="status-msg">${q ? "No archived notes match." : (phoneLike() ? "Nothing archived yet. Open a note and tap its Archive button (the folder)." : "Nothing archived yet. Drag a note onto the folder, or open it and choose Archive.")}</p>`;
+        <button type="button" class="link-btn danger-link" data-ar="delete" data-id="${esc(n.id)}">Delete</button></span></div></div>`; }).join("")
+      || `<p class="status-msg">${q ? "No archived notes match." : (phoneLike() ? "Nothing archived yet. Open a note and tap its Archive button (the box)." : "Nothing archived yet. Drag a note to the archive box, or open it and click Archive.")}</p>`;
   };
   draw();
   $("#arQ").addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); draw(); });
@@ -25382,7 +25465,7 @@ const SBDAYWRAP = (() => {
       if (wrapOn()) remember(F, r.sd.date);
       if (r.st === "done") return `<p class="wu-row wu-done" role="status">${TICK}<span>Wrapped up. See you tomorrow.</span></p>`;
       if (r.st !== "open") return "";
-      return `<button type="button" class="wu-row wu-open" data-act="wrap-open">${MOON}<span class="wu-t">Wrap up today</span>${CHEV}</button>`;
+      return `<button type="button" class="wu-row wu-open" data-act="wrap-open">${MOON}<span class="wu-t">Wrap Up Today</span>${CHEV}</button>`;
     } catch (e) { console.warn("wrap up", e); return ""; }
   }
 
@@ -25434,19 +25517,19 @@ const SBDAYWRAP = (() => {
   function body(){
     const done = doneToday(W.date), mins = minutesToday(W.date);
     let h = `<p class="wu-date">${esc(longDay(W.date))}</p>`;
-    h += `<section class="wu-sec"><h3>What got done</h3>`;
+    h += `<section class="wu-sec"><h3>What Got Done</h3>`;
     if (done.length || mins) {
       h += `<p class="wu-big">${done.length ? `<b>${done.length}</b> task${done.length === 1 ? "" : "s"} finished` : "No tasks finished"}${mins ? `<span class="wu-plus"> · <b>${esc(fmtMins(mins))}</b> of focus</span>` : ""}</p>`;
       if (done.length) h += `<ul class="wu-list wu-donelist">${done.slice(0, 5).map(t => `<li>${dot(t.courseId)}<span class="wu-li"><span>${esc(t.title)}</span><span class="mini">${esc(courseTxt(t.courseId))}</span></span></li>`).join("")}${done.length > 5 ? `<li class="mini">and ${done.length - 5} more</li>` : ""}</ul>`;
     } else h += `<p>A quiet day. That happens, and tomorrow is a fresh start.</p>`;
-    if (W.blocks.length) h += `</section><section class="wu-sec wu-planned"><h3>Planned today</h3><p class="mini wu-lead">Did you get to these? Did Some adds the planned time as time worked. Leave one blank if you'd rather not say.</p><ul class="wu-list">${W.blocks.map(blockHtml).join("")}</ul>`;
-    h += `</section><section class="wu-sec"><h3>Still open from today</h3>`;
+    if (W.blocks.length) h += `</section><section class="wu-sec wu-planned"><h3>Planned Today</h3><p class="mini wu-lead">Did you get to these? Did Some adds the planned time as time worked. Leave one blank if you'd rather not say.</p><ul class="wu-list">${W.blocks.map(blockHtml).join("")}</ul>`;
+    h += `</section><section class="wu-sec"><h3>Still Open From Today</h3>`;
     if (W.items.length) h += `<p class="mini wu-lead">Choose for each one, or leave it and Studyboard plans it as usual. Let It Go only clears today's plan time.</p><ul class="wu-list wu-open">${W.items.map(itemHtml).join("")}</ul>`;
     else h += `<p>Everything planned for today is done. Nice work.</p>`;
-    h += `</section><section class="wu-sec"><h3 id="wuFirstH">First thing tomorrow</h3>`;
+    h += `</section><section class="wu-sec"><h3 id="wuFirstH">First Thing Tomorrow</h3>`;
     if (W.first.length) h += `<p class="mini wu-lead">It will be your Do This Next tomorrow.</p><div class="wu-first" role="radiogroup" aria-labelledby="wuFirstH">${[{host: "", title: "Let Studyboard choose"}].concat(W.first).map(o => `<label class="wu-radio"><input type="radio" name="wuFirst" value="${esc(o.host)}"${W.pick === o.host ? " checked" : ""}>${o.host ? dot(o.courseId) : ""}<span>${esc(o.title)}${o.host && courseTxt(o.courseId) ? `<span class="mini"> · ${esc(courseTxt(o.courseId))}</span>` : ""}</span></label>`).join("")}</div>`;
     else h += `<p>Nothing is waiting for tomorrow yet.</p>`;
-    h += `</section><section class="wu-sec"><h3><label for="wuNote">On my mind</label></h3><input id="wuNote" class="wu-note" type="text" maxlength="200" autocomplete="off" placeholder="Anything to remember? It's kept as a note." value="${esc(W.note || "")}" data-noenter></section>`;
+    h += `</section><section class="wu-sec"><h3><label for="wuNote">On My Mind</label></h3><input id="wuNote" class="wu-note" type="text" maxlength="200" autocomplete="off" placeholder="Anything to remember? It's kept as a note." value="${esc(W.note || "")}" data-noenter></section>`;
     return h;
   }
   function open(){
@@ -25599,12 +25682,17 @@ function normDeck(d){
   // a blank name (from an import) would leave the deck's card with no title
   if (typeof d.name !== "string" || !d.name.trim()) d.name = "Untitled Deck";
   if (!Array.isArray(d.cards)) d.cards = [];
-  d.cards = d.cards.filter(c => c && c.id).map(c => Object.assign({front: "", back: "", box: 0, due: "", seen: 0, right: 0, wrong: 0}, c));
+  // the counts are numbers whatever a file brought in (they're drawn into the page as they are; a backup made elsewhere could
+  // hold text there): a real number stays exactly as it is
+  const num0 = v => typeof v === "number" && isFinite(v) ? v : (isFinite(Number(v)) && v !== null && typeof v !== "object" && typeof v !== "boolean" ? Number(v) : 0);
+  const scored = r => { if (r && typeof r === "object") { if ("score" in r) r.score = num0(r.score); if ("total" in r) r.total = num0(r.total); } return r; };
+  d.cards = d.cards.filter(c => c && c.id).map(c => { c = Object.assign({front: "", back: "", box: 0, due: "", seen: 0, right: 0, wrong: 0}, c); c.box = num0(c.box); c.seen = num0(c.seen); c.right = num0(c.right); c.wrong = num0(c.wrong); return c; });
   // copied: the card's text came straight from a course file (a PDF highlight); AI writing from the deck won't repeat it (kept when the card is edited)
   d.cards.forEach(c => { if ("copied" in c) { if (c.copied) c.copied = true; else delete c.copied; } });
   if (!Array.isArray(d.quizzes)) d.quizzes = [];
+  d.quizzes = d.quizzes.filter(q => q && typeof q === "object").map(scored);
   if (!Array.isArray(d.aiQuizzes)) d.aiQuizzes = [];
-  d.aiQuizzes = d.aiQuizzes.filter(q => q && q.id && Array.isArray(q.questions)).map(q => Object.assign({title: "Practice Quiz", style: "", results: [], sources: []}, q, {questions: q.questions.filter(x => x && x.id).map(x => Object.assign({type: "single", stem: "", options: [], correct: [], answer: "", rationale: "", notes: [], topic: "", source: ""}, x))}));
+  d.aiQuizzes = d.aiQuizzes.filter(q => q && q.id && Array.isArray(q.questions)).map(q => Object.assign({title: "Practice Quiz", style: "", results: [], sources: []}, q, {results: (Array.isArray(q.results) ? q.results : []).filter(r => r && typeof r === "object").map(scored), questions: q.questions.filter(x => x && x.id).map(x => Object.assign({type: "single", stem: "", options: [], correct: [], answer: "", rationale: "", notes: [], topic: "", source: ""}, x))}));
   return d;
 }
 // Your own order (set by dragging) comes first; decks never moved follow, oldest first
@@ -25855,7 +25943,7 @@ function qzDelete(ref){
 function archivedQuizzesSheet(){
   const list = quizzesAll(true);
   openSheet(`<div class="sheet fc-arch-sheet">${head("Archived Quizzes")}<div class="sheet-body">
-    <p class="mini" style="margin:0 0 10px">${list.length ? "Quizzes you archived stay here, out of your quiz list, until you restore them." : "No archived quizzes. Use a quiz's Archive button to put it away here without deleting it."}</p>
+    ${/* empty: the same empty-state box as Archived Decks, not a lone small sentence */ list.length ? `<p class="mini" style="margin:0 0 10px">Quizzes you archived stay here, out of your quiz list, until you restore them.</p>` : `<div class="empty fc-arch-empty"><span class="fc-arch-ic" aria-hidden="true">${ARCHIVE}</span><strong>No Archived Quizzes</strong>Use a quiz's Archive button to put it away here without deleting it.</div>`}
     ${list.length ? `<div class="deck-archived"><ul>${list.map(({d, qz}) => { const c = courseOf(d.courseId);
       return `<li><span class="da-name"><b>${esc(qz.title || "Practice Quiz")}</b><span class="mini">${esc(c ? courseLabel(c) : "General")} · ${qz.questions.length} question${qz.questions.length === 1 ? "" : "s"}</span></span><span class="da-btns"><button class="btn small" data-act="qz-unarchive" data-id="${esc(d.id + ":" + qz.id)}">Restore</button><button class="btn small danger" data-act="qz-arch-del" data-id="${esc(d.id + ":" + qz.id)}" aria-label="Delete ${esc(qz.title || "Practice Quiz")}">Delete</button></span></li>`; }).join("")}</ul></div>` : ""}</div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button></div></div>`);
@@ -25865,11 +25953,12 @@ function viewQuizDetail(d, qz){
   const c = courseOf(d.courseId), res = qz.results || [], last = res[res.length - 1], best = res.reduce((m, r) => Math.max(m, r.total ? r.score / r.total : 0), 0);
   const TL = {single: "One answer", multiple: "Select all that apply", order: "Put in order", truefalse: "True or false", short: "Short answer"};
   const CHK = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+  // True and False are lettered T and F, as on the question while it's taken (they were A and B here)
   const hide = !!ui.qzHide, L = k => String.fromCharCode(65 + k);
   const ans = (q, i) => {
     if (q.type === "short") return `<div class="qzd-ans qzd-hide" data-act="qz-reveal" data-i="${i}"><span class="qzd-ck">${CHK}</span><span>${esc(q.answer)}</span></div>`;
     if (q.type === "order") return `<ol class="qzd-opts qzd-hide" data-act="qz-reveal" data-i="${i}">${q.correct.map((ix, k) => `<li><span class="qzd-l">${k + 1}</span><span>${esc(q.options[ix])}</span></li>`).join("")}</ol>`;
-    return `<ul class="qzd-opts qzd-mc" data-act="qz-reveal" data-i="${i}">${q.options.map((o, k) => { const ok = q.correct.includes(k); return `<li class="${ok ? "ok" : ""}"><span class="qzd-l"><i class="lt">${L(k)}</i>${ok ? `<i class="ck">${CHK}</i>` : ""}</span><span>${esc(o)}</span></li>`; }).join("")}</ul>`;
+    return `<ul class="qzd-opts qzd-mc" data-act="qz-reveal" data-i="${i}">${q.options.map((o, k) => { const ok = q.correct.includes(k); return `<li class="${ok ? "ok" : ""}"><span class="qzd-l"><i class="lt">${q.type === "truefalse" && /^(true|false)$/i.test(String(o).trim()) ? String(o).trim()[0].toUpperCase() : L(k)}</i>${ok ? `<i class="ck">${CHK}</i>` : ""}</span><span>${esc(o)}</span></li>`; }).join("")}</ul>`;
   };
   const qs = qz.questions.map((q, i) => `<li class="qzd-q${typeof aiFresh === "function" && aiFresh(q.id) ? " ai-new" : ""}"><span class="qzd-n">${i + 1}</span><div class="qzd-body">
       <span class="qzd-type">${esc(TL[q.type] || "Question")}</span>
@@ -25880,15 +25969,15 @@ function viewQuizDetail(d, qz){
   return `<button class="back" data-act="qz-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>All Quizzes</button>
     <div class="deck-head g2-head dk2" style="--c:${esc(colorOf(d.courseId))}">
       <div class="g2-band"><span class="g2-kick g2-kick2"><span class="g2-k1">${esc(c ? courseLabel(c) : "General")}</span><span class="g2-k2">${qz.kind === "case" ? "Case Study" : "Quiz"}</span></span>
-        <div class="row-actions"><button class="btn primary" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-description="${RV_HOW}">Start</button><button class="btn" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">Share</button><button class="btn" data-act="qz-edit" data-id="${esc(ref)}">Edit</button><button class="btn" data-act="qz-archive" data-id="${esc(ref)}">Archive</button><button class="btn" data-act="ai-quiz-del" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">Delete</button></div></div>
+        <div class="row-actions"><button class="btn primary" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-description="${RV_HOW}">${/* the same word as its card's button */ res.length ? "Retake" : "Start"}</button><button class="btn" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">Share</button><button class="btn" data-act="qz-edit" data-id="${esc(ref)}">Edit</button><button class="btn" data-act="qz-archive" data-id="${esc(ref)}">Archive</button><button class="btn" data-act="ai-quiz-del" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">Delete</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>
         <div class="g2-txt"><h2>${esc(qz.title || "Practice Quiz")}</h2>
           <p class="deck-src">From <b>${esc(quizFrom(d, qz))}</b></p>
-          <div class="deck-stats ds-strip">${dStat(qz.questions.length, qz.questions.length === 1 ? "question" : "questions")}${last ? dStat(`${last.score}/${last.total}`, "last score") + dStat(`${Math.round(best * 100)}%`, "best", best >= 0.7 ? "ok" : "") : ""}</div></div></div>
+          <div class="deck-stats ds-strip">${dStat(qz.questions.length, qz.questions.length === 1 ? "question" : "questions")}${last ? dStat(/* a percent like best beside it and the quiz's card ("3/10" next to "30%" read as two scales) */ `${last.total ? Math.round(last.score / last.total * 100) : 0}%`, "last score") + dStat(`${Math.round(best * 100)}%`, "best", best >= 0.7 ? "ok" : "") : ""}</div></div></div>
     </div>
     ${typeof aiLiveBar === "function" ? aiLiveBar(d.id) : ""}${qz.kind === "case" && qz.scenario ? `<p class="qzd-scen">${esc(qz.scenario)}</p>` : ""}
     <section class="c2-card2 c2-box qzd-card${hide ? " qzd-hidden" : ""}" style="--c:${esc(colorOf(d.courseId))}"><div class="qzd-head">${c2Head("goals", "Questions", qz.questions.length)}<button type="button" class="btn small" data-act="qz-hide" aria-pressed="${hide}">${hide ? "Show Answers" : "Hide Answers"}</button></div>
-      ${hide ? `<p class="mini qzd-hint">Answers are hidden. Tap one to check it.</p>` : ""}<ol class="qzd-list">${qs}</ol></section>`;
+      ${hide ? `<p class="mini qzd-hint">Answers are hidden. ${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} one to check it.</p>` : ""}<ol class="qzd-list">${qs}</ol></section>`;
 }
 // A quiz's cover: its first question on the sheet, with empty answer bubbles. The right answer is never marked, and never listed first
 function qzSheet(qz){
@@ -25906,7 +25995,8 @@ function viewQuizzes(){
   const cards = list.map(({d, qz}) => { const c = courseOf(d.courseId), res = qz.results || [], last = res[res.length - 1], n = qz.questions.length, nm = esc(qz.title || "Practice Quiz"), key = esc(d.id + ":" + qz.id);
     const best = res.length ? Math.round(res.reduce((m, r) => Math.max(m, r.total ? r.score / r.total : 0), 0) * 100) : null, lastPct = last && last.total ? Math.round(last.score / last.total * 100) : null;
     // the question count is already on the cover's corner, so the footer names where the quiz came from (it was cut off after "from")
-    const meta = best != null ? `Best ${best}% · last ${lastPct}%` : `From ${esc(quizFrom(d, qz))}`;
+    // each score keeps its word: a narrow card wrapped "Best 0% · last" above a lone "0%"
+    const meta = best != null ? `Best\u00a0${best}% · Last\u00a0${lastPct}%` : `From ${esc(quizFrom(d, qz))}`;
     return `<article class="rv-card rv-quiz" data-rv="${key}" style="--c:${esc(colorOf(d.courseId))}">
       <button class="rv-peek rv-clip" data-act="qz-open" data-id="${key}" aria-label="Open ${nm}">
         <span class="rv-chip"><span class="fc-ic" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(c ? courseLabel(c) : "General")}</span>
@@ -25951,7 +26041,7 @@ function reviewHeroHtml(){
   const course = ui.filter || "all", inC = decksArr().filter(d => course === "all" || d.courseId === course), cards = inC.reduce((s, d) => s + d.cards.filter(c => !c.draft).length, 0);
   if (!cards) return "";
   const ids = readyDecks(course), n = studyCounts(ids), ready = n.due + n.fresh, w = weakSpots(inC.map(d => d.id));
-  const names = ids.map(id => state.decks[id].name), deckWords = names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+  const names = ids.map(id => state.decks[id].name), deckWords = names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2}\u00a0more`; // "4 more" stays on one line
   const cids = new Set(inC.map(d => d.courseId).filter(Boolean)), isEx = t => window.SBEXAM ? SBEXAM.EXAMMODE.isExam(t) : /^(Exam|Quiz)$/.test(t.type);
   const ex = tasksArr().filter(t => t.status !== "done" && t.due && t.due >= todayISO() && cids.has(t.courseId) && isEx(t) && dayDiff(todayISO(), t.due) <= 21).sort((a, b) => a.due.localeCompare(b.due))[0];
   const exD = ex ? dayDiff(todayISO(), ex.due) : 0, exWords = ex ? `${ex.title} is ${exD === 0 ? "today" : exD === 1 ? "tomorrow" : `in ${exD} days`}` : "";
@@ -25979,7 +26069,9 @@ function reviewHeroHtml(){
   const listen = ready && window.SBLISTEN && SBLISTEN.can() ? `<button class="btn rv-listen" data-act="ls-review" data-course="${esc(course)}" aria-label="Listen to these cards">${SBLISTEN.icon}<span>Listen</span>${window.SBPRO && SBPRO.locked && SBPRO.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button>` : "";
   // the time reads "About 7 minutes", or "~7 min" where a phone keeps it to one line
   // the exam opens itself (its date, a jump to the Calendar), so the countdown connects to the planner
-  const subHtml = sub.filter(Boolean).map((x, i) => i === 0 && mins ? `<span class="rv-min-l">${esc(x)}</span><span class="rv-min-s">~${mins} min</span>` : ex && x === exWords ? `<button type="button" class="link-btn rv-exam" data-act="edit-task" data-id="${esc(ex.id)}" title="Open ${esc(ex.title)}">${esc(x)}</button>` : esc(x)).join(" · ");
+  const subHtml = sub.filter(Boolean).map((x, i) => i === 0 && mins ? `<span class="rv-min-l">${esc(x)}</span><span class="rv-min-s">~${mins} min</span>` : ex && x === exWords ? `<button type="button" class="link-btn rv-exam" data-act="edit-task" data-id="${esc(ex.id)}" title="Open ${esc(ex.title)}">${esc(x)}</button>` : esc(x))
+    // the "·" before the exam link is its own span: rvExamDot hides it when the line wraps there, so no line ends on a lone dot
+    .map((h, i) => i === 0 ? h : / rv-exam"/.test(h) ? ` <span class="rv-dot" aria-hidden="true">·</span> ${h}` : ` · ${h}`).join("");
   return `<section class="rv-hero${ready ? "" : " done"}" aria-label="Review">
     <span class="rv-stack" aria-hidden="true"><i></i><i></i><i></i></span>
     <div class="rv-t"><h3>${esc(title)}</h3><p>${subHtml}</p></div>
@@ -26338,7 +26430,7 @@ function addCardSheet(d){
       <label class="f"><span class="lh">Front ${REQ}<span class="hint">term or question</span></span><textarea id="fcFront" rows="3" required data-noenter autofocus placeholder="e.g. Logistic growth"></textarea></label>
       <label class="f"><span class="lh">Back ${REQ}<span class="hint">definition or answer</span></span><textarea id="fcBack" rows="3" required data-noenter placeholder="e.g. Growth that slows as a population nears carrying capacity"></textarea></label>
       <span class="mini kbd-only">Ctrl + Enter adds the card and keeps this open for the next one</span>
-      ${window.SBPRO && SBPRO.openImageCards ? `<p class="fc-pic-add mini">Or cover the labels on a diagram: <button type="button" class="btn small" data-act="pro-cf-open" data-id="${esc(d.id)}">From Slides or a Photo${SBPRO.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button></p>` : ""}
+      ${window.SBPRO && SBPRO.openImageCards ? `<p class="fc-pic-add mini">Or cover the labels on a diagram: <button type="button" class="btn small" data-act="pro-cf-open" data-id="${esc(d.id)}">From Slides or a Photo${SBPRO.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button>${SBPRO.locked() && SBPRO.imageSets && SBPRO.imageSets(d).length ? ` <button type="button" class="btn small" data-act="pro-cf-sets" data-id="${esc(d.id)}">Your Picture Cards</button>` : ""}</p>` : ""}
     </div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button><button type="submit" class="btn primary">Add Card</button></div>
   </form>`);
@@ -26533,7 +26625,7 @@ function viewStudy(){
     ${fcChipsHtml(c, f)}
     ${c.img && window.SBPRO && SBPRO.studyCard ? SBPRO.studyCard(d, c, f) : `<button class="flip flip-cs cs-${cardStyleOf(d)} ${f.flipped ? "is-flipped" : ""}${c.img ? " has-img" : ""}" data-act="fc-flip" style="--c:${esc(colorOf(d.courseId))}" aria-label="${f.flipped ? "Flip card back to the front" : "Flip card"}" aria-describedby="fcFaceNow">
       <span class="flip-inner">
-        <span class="face front"${f.flipped ? ` aria-hidden="true"` : ` id="fcFaceNow"`}><span class="face-label">Front${(f.deckIds || []).length > 1 && d ? `<span class="face-deck"> · ${esc(d.name)}${(ex => ex && ex.days <= EXAM_SOON ? ` (${esc(ex.title)})` : "")(fcExams()[d.courseId])}</span>` : ""}</span>${c.img && window.SBPRO && SBPRO.cardFace ? SBPRO.cardFace(c, false) : `<span class="face-text">${esc(c.front)}</span>`}<span class="face-hint" aria-hidden="true">Tap<span class="kbd-only"> or press Space</span> to flip</span></span>
+        <span class="face front"${f.flipped ? ` aria-hidden="true"` : ` id="fcFaceNow"`}><span class="face-label">Front${(f.deckIds || []).length > 1 && d ? `<span class="face-deck"> · ${esc(d.name)}${(ex => ex && ex.days <= EXAM_SOON ? ` (${esc(ex.title)})` : "")(fcExams()[d.courseId])}</span>` : ""}</span>${c.img && window.SBPRO && SBPRO.cardFace ? SBPRO.cardFace(c, false) : `<span class="face-text">${esc(c.front)}</span>`}<span class="face-hint" aria-hidden="true">${/* a mouse clicks the card; "Tap" read wrong on a laptop */ matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"}<span class="kbd-only"> or press Space</span> to flip</span></span>
         <span class="face back"${f.flipped ? ` id="fcFaceNow"` : ` aria-hidden="true"`}><span class="face-label">${esc(tr("fc.side.back", "Back"))}</span>${c.img && window.SBPRO && SBPRO.cardFace ? SBPRO.cardFace(c, true) : `<span class="face-text">${esc(c.back)}</span><span class="face-hint" aria-hidden="true">${esc(c.front)}</span>`}</span>
       </span>
     </button>`}
@@ -26766,7 +26858,7 @@ function quizSheet(deckIds){
   const have = [...sel].reduce((t, id) => t + (state.decks[id] ? state.decks[id].cards.length : 0), 0), qn = last.qn !== "all" && have < Number(last.qn) ? "all" : last.qn;
   openSheet(`<form class="sheet">${head(ai ? `Practice Quiz with ${aiWho("AI")}` : "Practice Quiz")}
     <div class="sheet-body">
-      <fieldset><legend>Decks</legend><div class="check-list">${ds.map(d => `<label class="mi-check"><input type="checkbox" name="deck" value="${esc(d.id)}" ${sel.has(d.id) ? "checked" : ""}> ${esc(d.name)} <span class="mini">${d.cards.length} cards</span></label>`).join("")}</div></fieldset>
+      <fieldset><legend>Decks</legend><div class="check-list">${ds.map(d => `<label class="mi-check qz-dk"><input type="checkbox" name="deck" value="${esc(d.id)}" ${sel.has(d.id) ? "checked" : ""}><span>${/* one text block, so a long name wraps with its count after it */ esc(d.name)} <span class="mini">${d.cards.length}\u00a0cards</span></span></label>`).join("")}</div></fieldset>
       <label class="f"><span class="lh">Quiz Name</span><input type="text" name="qname" maxlength="120" value="${esc(uniqueQuizTitle((state.decks[[...sel][0]] || ds[0]).name + " Quiz"))}"></label>
       <fieldset><legend>Questions</legend>${seg("qn", [["5", "5"], ["10", "10"], ["20", "20"], ["all", "All"]], qn)}</fieldset>
       <fieldset><legend>Question Types</legend><div class="check-list row">
@@ -26824,7 +26916,7 @@ function quizFromCardsLocal(decks, n, types, dir, title){
   const qid = uid(), name = uniqueQuizTitle(title);
   d.aiQuizzes = (d.aiQuizzes || []).concat({id: qid, title: name, style: "", created: Date.now(), sources: decks.map(id => (state.decks[id] || {}).name || ""), fromCards: true, questions: qs, results: []}); d.updated = Date.now();
   ui.deckId = null;
-  saveDeck(d, `Saved ${name} to Quizzes`);
+  saveDeck(d, "Saved your quiz to Quizzes"); // its name is the page title just behind; a long one made this toast three lines over the answers
   startAiQuiz(d.id, qid);
 }
 function startQuiz(questions, deckIds, opts){
@@ -27209,9 +27301,18 @@ function rvTitlesFit(scope){
     let lines = lines0 + 3; while (lines > 1 && !at(min, lines).placed) lines--;
   }
 }
-hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(() => rvTitlesFit()); });
-addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(() => rvTitlesFit()); });
-try { document.fonts && document.fonts.ready.then(() => { if (typeof ui !== "undefined" && ui.tab === "flashcards") rvTitlesFit(); }); } catch (e) {}
+// The review hero's exam link: when the line wraps at the "·" before it, the dot would hang at a line's end (or start one), so it hides
+function rvExamDot(){
+  document.querySelectorAll("#view .rv-t .rv-dot").forEach(dot => {
+    dot.style.visibility = ""; const ex = dot.parentElement.querySelector(".rv-exam"), a = dot.getBoundingClientRect(), b = ex && ex.getClientRects()[0];
+    if (!b || !a.width) return;
+    const left = dot.parentElement.getBoundingClientRect().left + parseFloat(getComputedStyle(dot.parentElement).paddingLeft || 0);
+    if (b.top > a.bottom - 4 || a.left - left < 3) dot.style.visibility = "hidden";
+  });
+}
+hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(() => { rvTitlesFit(); rvExamDot(); }); });
+addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(() => { rvTitlesFit(); rvExamDot(); }); });
+try { document.fonts && document.fonts.ready.then(() => { if (typeof ui !== "undefined" && ui.tab === "flashcards") { rvTitlesFit(); rvExamDot(); } }); } catch (e) {}
 /* ===== module: 01-study-rewards.js: studying that feels rewarding, without the annoying parts ===== */
 /* What the Gizmo study (reports/, LAUNCH-STATS.md's neighbour) found worth copying, done Studyboard's way:
    1. Mochi's Hint: a nudge about the idea before you answer or rate, never the answer itself, in two steps (Hint, Another Hint).
@@ -32159,6 +32260,9 @@ window.__sbPlanObj = () => PLAN;
   const srvNow = () => srvSkew == null ? now() : Date.now() + srvSkew;
   // today's date (this device's time zone) by the server's clock
   const srvToday = () => iso(new Date(srvNow()));
+  // the server's own day (UTC), which its free-use periods and claims go by (studyboard_run_period, studyboard_take_run): a term,
+  // month or two weeks starts at the same moment here as there, wherever the device is
+  const srvUtcToday = () => new Date(srvNow()).toISOString().slice(0, 10);
 
   const curUid = () => sbUser ? sbUser.id : P.stored;
   const ent = () => (P.row && P.row.ent && P.row.uid === curUid()) ? P.row.ent : null;
@@ -32281,6 +32385,9 @@ window.__sbPlanObj = () => PLAN;
     return {dataMB: dataB / MB, fileMB: fileB / MB, dataBytes: dataB, fileBytes: fileB};
   }
   const lim = () => cfg.limits[!paywall() || limitsPro() ? "pro" : "free"];
+  // the device limit applies as the server applies it (studyboard_limit): to the free plan and the free weeks of Pro, not to paid
+  // Pro, a grant or a code (lite: unlimited devices)
+  const devLimited = () => paywall() && !limitsPro() && !liteNow();
   function styleGrace(){
     if (P.sessionPro !== true || P.graceOff || !paywall()) return false;
     return !isPro();
@@ -32465,16 +32572,18 @@ window.__sbPlanObj = () => PLAN;
     const rule = RUN_RULES[kind] || {per: 14};
     if (rule.per === "item") return {key: "i", ends: "", how: rule.how || "for each one"};
     if (rule.per === "ever") return {key: "e", ends: "", how: rule.how || ""};
-    if (rule.per === "term") { const t = termOf(srvToday()); return {key: "t:" + t.from, ends: t.ends, how: rule.how || "a term"}; }
+    // every period by the server's day (UTC), so the app and the server agree on which one it is
+    const today = srvUtcToday();
+    if (rule.per === "term") { const t = termOf(today); return {key: "t:" + t.from, ends: t.ends, how: rule.how || "a term"}; }
     if (rule.per === "month") {
-      const d = new Date(), y = d.getFullYear(), m = d.getMonth(), p2 = n => String(n).padStart(2, "0");
+      const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1, p2 = n => String(n).padStart(2, "0");
       return {key: "m:" + y + "-" + p2(m + 1), ends: (m === 11 ? y + 1 : y) + "-" + p2(m === 11 ? 1 : m + 2) + "-01", how: rule.how || "a month"};
     }
     // blocks of rule.per days from RUN_EPOCH, as the server counts them (studyboard_run_period)
-    const d = new Date(); d.setHours(0, 0, 0, 0);
-    const e = new Date(RUN_EPOCH + "T00:00:00"), per = Math.max(1, rule.per), k = Math.floor(Math.round((d - e) / 864e5) / per), start = new Date(e); start.setDate(start.getDate() + k * per);
-    const end = new Date(start); end.setDate(end.getDate() + per);
-    return {key: "f:" + iso(start), ends: iso(end), how: perWords(per)};
+    const utc = x => Date.UTC(Number(x.slice(0, 4)), Number(x.slice(5, 7)) - 1, Number(x.slice(8, 10)));
+    const per = Math.max(1, rule.per), k = Math.floor(Math.round((utc(today) - utc(RUN_EPOCH)) / 864e5) / per);
+    const day = n => new Date(utc(RUN_EPOCH) + n * 864e5).toISOString().slice(0, 10);
+    return {key: "f:" + day(k * per), ends: day((k + 1) * per), how: perWords(per)};
   }
   /* The counts live on the server (supabase-free-runs.sql): a signed-in free account's free runs are taken there with takeRun,
      before the work starts, under the server's clock, and can't be changed from the app. SRV holds what the server last said, to
@@ -32493,7 +32602,15 @@ window.__sbPlanObj = () => PLAN;
   // tests only: a test build (PRO_ENFORCED false, the paywall forced on with "studyboard:paywall-test") or window.__SB_TEST, signed out.
   // A real build has PRO_ENFORCED true, so this is never on there
   const runsLocal = () => !U() && !(RT && RT.guest) && (!!window.__SB_TEST || !STORE.enforcedByApp);
-  const srvLive = () => !!(U() && SRV.kinds && SRV.uid === U().id);
+  // The server's last answer is kept on the device for this account, so a claimed exam, paper or PDF still shows as claimed when the
+  // app starts offline or before the server answers. Only for showing: takeRun always asks the server
+  const K_RUNS = "studyboard:runsSeen";
+  function keepRuns(){ try { if (SRV.uid && SRV.kinds) localStorage.setItem(K_RUNS, JSON.stringify({uid: SRV.uid, kinds: SRV.kinds})); } catch (e) {} }
+  function seenRuns(){
+    if (SRV.kinds || !U() || RT) return;
+    try { const c = JSON.parse(localStorage.getItem(K_RUNS) || "null"); if (c && c.uid === U().id && c.kinds && typeof c.kinds === "object") { SRV.uid = c.uid; SRV.kinds = c.kinds; SRV.at = 0; } } catch (e) {}
+  }
+  const srvLive = () => { seenRuns(); return !!(U() && SRV.kinds && SRV.uid === U().id); };
   function loadRuns(force){
     if (!U() || !C() || !paywall() || isPro() || inPreview()) return Promise.resolve();
     if (!force && SRV.uid === U().id && Date.now() - SRV.at < 5 * 60000) return Promise.resolve();
@@ -32508,7 +32625,7 @@ window.__sbPlanObj = () => PLAN;
         // plan is checked again
         if (!error && data && data.pro === true) { proMismatch(); return; }
         if (!error && data && typeof data === "object" && data.kinds && typeof data.kinds === "object" && U() && U().id === uid) {
-          const was = JSON.stringify(SRV.kinds); SRV.uid = uid; SRV.kinds = data.kinds; SRV.at = Date.now();
+          const was = JSON.stringify(SRV.kinds); SRV.uid = uid; SRV.kinds = data.kinds; SRV.at = Date.now(); keepRuns();
           if (was !== JSON.stringify(data.kinds)) setTimeout(() => { try { render(); } catch (e) {} }, 0);
         }
       } catch (e) {} finally { SRV.busy = null; }
@@ -32582,12 +32699,12 @@ window.__sbPlanObj = () => PLAN;
   // the unlock on this claimed exam or paper is still open
   function claimOpen(kind, id){
     const c = claimOf(kind, id); if (!c) return false;
-    if (isDay(c.due)) return srvToday() <= plusDays(c.due, UNLOCK_GRACE_DAYS);
+    if (isDay(c.due)) return srvUtcToday() <= plusDays(c.due, UNLOCK_GRACE_DAYS);
     // a claim with no date kept (a server from before the hardening): the task's own date, as before
     const t = state.tasks[id]; return !(t && t.due && t.due < srvToday());
   }
   // the date a new claim is kept with, as the server clamps it (tests count in settings the same way)
-  const clampDue = d => { const today = srvToday(), last = plusDays(termOf(today).ends, -1), y = plusDays(today, -1); return d < y ? y : d > last ? last : d; };
+  const clampDue = d => { const today = srvUtcToday(), last = plusDays(termOf(today).ends, -1), y = plusDays(today, -1); return d < y ? y : d > last ? last : d; };
   /* Edit PDF's free PDF, for this file at this revision (rev: the asset id of the version open): "open" when it's the revision it
      was claimed on (or the editor's own save of it); "other" when the file was claimed on another revision (a new version uploaded
      since needs Pro, or next term's free PDF); "" when the file isn't the free one. A claim from before revisions were kept is
@@ -32689,7 +32806,40 @@ window.__sbPlanObj = () => PLAN;
   // due: the exam's or paper's due date ("forecast" and "writing": the task's own, else it's asked for first); rev: the PDF's
   // revision ("pdfedit"); prev: the revision the editor saved it from
   const ENDED = kind => `The free plan's Pro tools on this ${SLOT_WORD[kind] || "item"} ended the day after it was due. It's still here to read and export.`;
+  /* A free AI use counts only once its answer can be used, so an answer that can't be (a photo it can't read, no questions back,
+     an answer that isn't the right shape) costs nothing. So that can't be repeated on purpose for free (the AI's own words back,
+     again and again), the app keeps how many came back unusable this period, as the Starter AI server does (FAIL_PAUSE): the first
+     FREE_FAILS cost nothing, and the next counts as the free use. Any use that counts starts it again. Only what the AI sent back
+     is counted, never a connection or AI error, a cancel, or Starter AI (whose server already counts these) */
+  const FREE_FAILS = 2, FAILS_KEY = "studyboard:freeFails";
+  const failsAll = () => { try { const o = JSON.parse(localStorage.getItem(FAILS_KEY) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+  const failsPut = o => { try { localStorage.setItem(FAILS_KEY, JSON.stringify(o)); } catch (e) {} };
+  const failWho = () => { try { const u = U(); return (u && u.id) || "local"; } catch (e) { return "local"; } };
+  const failKey = (kind, id) => { const rule = ruleOf(kind); return [failWho(), kind, runPeriod(kind).key, perThing(rule) && id ? String(id).slice(0, 200) : ""].join("|"); };
+  function failsClear(kind){
+    const all = failsAll(), pre = failWho() + "|" + kind + "|"; let ch = false;
+    Object.keys(all).forEach(k => { if (k.startsWith(pre)) { delete all[k]; ch = true; } });
+    if (ch) failsPut(all);
+  }
+  async function freeFail(kind, id, o){
+    o = o || {};
+    if (!paywall() || paid() || !ruleOf(kind)) return false;
+    try { if (o.tool && typeof aiStarterTakes === "function" && aiStarterTakes(o.tool)) return false; } catch (e) {}
+    const all = failsAll(), k = failKey(kind, id), n = (Number(all[k]) || 0) + 1;
+    // this period's only: an older period's are dropped as it goes
+    const cur = runPeriod(kind).key; Object.keys(all).forEach(x => { const p = x.split("|"); if (p[1] === kind && p[2] !== cur) delete all[x]; });
+    if (n <= FREE_FAILS) { all[k] = n; failsPut(all); return false; }
+    failsPut(all);
+    const ok = await takeRun(kind, id, {quiet: true, why: o.why});
+    if (ok) toast(`That's ${n === FREE_FAILS + 1 ? "the third answer in a row" : "another answer"} that couldn't be used, so this one counted as your free ${runWords(kind, 1)}. Try a clearer photo or question next time.`, null, null, {error: true});
+    return ok;
+  }
   async function takeRun(kind, id, o){
+    const ok = await takeRun0(kind, id, o);
+    if (ok) failsClear(kind);
+    return ok;
+  }
+  async function takeRun0(kind, id, o){
     o = o || {};
     // only a verified plan (the signed token or the server's row) skips the server; the quick "was Pro last time" hint doesn't
     if (!paywall() || paid()) return true;
@@ -32746,13 +32896,13 @@ window.__sbPlanObj = () => PLAN;
     }
     if (Number.isInteger(r.take)) SRV.takes[kind] = r.take;
     const k = srvKind(kind);
-    if (k && !r.reused) { k.used = (Number(k.used) || 0) + 1; if (item) k.items = srvItems(k).concat([item]); }
+    if (k && !r.reused) { k.used = (Number(k.used) || 0) + 1; if (item) k.items = srvItems(k).concat([item]); if (!k.since) k.since = new Date(srvNow()).toISOString(); }
     if (k && item && (isDay(r.due) || r.rev)) {
       const cs = Array.isArray(k.claims) ? k.claims.filter(c => !(c && String(c.item) === item)) : [];
       const was = Array.isArray(k.claims) ? k.claims.filter(c => c && String(c.item) === item).pop() : null;
       k.claims = cs.concat([Object.assign({}, was || {}, {item}, isDay(r.due) ? {due: r.due} : {}, r.rev ? {rev: r.rev} : {})]);
     }
-    loadRuns(true);
+    keepRuns(); loadRuns(true);
     if (!o.quiet && !r.reused) sayLeft(kind, Number.isInteger(r.left) ? r.left : runsLeft(kind, perThing(rule) ? item : undefined));
     return true;
   }
@@ -32782,7 +32932,7 @@ window.__sbPlanObj = () => PLAN;
     if (!r.n) return "—";
     if (kind === "smart") return "A 2-Week Trial";
     const cap = t => String(t).replace(/(^|[\s-])([a-z])/g, (m, a, b) => a + b.toUpperCase()), w = cap(RUN_NAMES[kind] ? RUN_NAMES[kind][r.n === 1 ? 1 : 2] : runWords(kind, r.n));
-    const per = typeof r.per === "number" && r.per % 7 === 0 ? (r.per === 7 ? "a Week" : `Every ${r.per / 7} Weeks`) : r.per === "month" ? (r.each ? "a Month for Each Course" : "a Month") : r.per === "term" ? "a Term" : r.per === "ever" ? "in All" : r.per === "item" ? "per Paper" : `Every ${r.per} Days`;
+    const per = typeof r.per === "number" && r.per % 7 === 0 ? (r.per === 7 ? "a Week" : `Every ${r.per / 7} Weeks`) : r.per === "month" ? (r.each ? "a Month for Each Course" : "a Month") : r.per === "term" ? "a Term" : r.per === "ever" ? (r.each ? "for Each Exam" : "in All") : r.per === "item" ? "per Paper" : `Every ${r.per} Days`;
     return `${r.n} ${w} ${per}`;
   }
   // a kind's name, for a table row ("Quiz Me", "Photo to Note")
@@ -32793,6 +32943,8 @@ window.__sbPlanObj = () => PLAN;
     // signed out, nothing was used: they need an account for their free uses, not Pro
     if (signedOut()) { signInFor(kind); return; }
     const rule = RUN_RULES[kind] || {};
+    // signed out: there's nothing used, there are none yet (free uses go with an account), so say how to get them
+    if (!U() && !runsLocal() && (ruleOf(kind) || {}).n > 0) { signInFor(kind); return; }
     const used = rule.thing ? `You've used your free ${runWords(kind, 1)} for this ${rule.thing}.` : rule.per === "item" ? `You've used this paper's free ${runWords(kind, 1)} (the free plan has ${runsRule(kind)}).` : rule.each ? `You've used this month's free ${runWords(kind, 1)} for this course (the free plan has ${runsRule(kind)}).` : rule.n === 1 && rule.per === "term" ? `You've used this term's free ${runWords(kind, 1)}.` : rule.n === 1 && rule.per === "month" ? `You've used this month's free ${runWords(kind, 1)}.` : `You've used your ${runsRule(kind)}.`;
     const next = rule.per === "item" || rule.per === "ever" ? "Get" : rule.each ? `The next one for this course comes on ${runsBack(kind)}, or get` : rule.per === "term" ? "The next one comes next term, or get" : `The next one comes on ${runsBack(kind)}, or get`;
     reviewQuiet(3);
@@ -33021,16 +33173,67 @@ window.__sbPlanObj = () => PLAN;
     const px = prx(), y = price(yi.price), m = price(px.monthly), perMo = y ? priceLike(yi.price, y / 12) : "";
     return `<div class="wl-deal"><span class="wl-deal-tag">Welcome Price</span><span><b>Your first year of Pro for <s>${esc(yi.regular)}</s> ${esc(yi.price)}</b>${perMo && m && y / 12 < m ? `, about ${esc(perMo)} a month against ${esc(px.monthly)} paid monthly` : ""}. It's yours if you lock it in before your free weeks end on ${esc(yi.until)}.${yi.chargeOn ? ` <b>Nothing to pay until ${esc(yi.chargeOn)}</b>, and nothing at all if you cancel before then.` : ""}</span></div>`;
   }
+  /* The free weeks, stretched once through an exam (supabase-plans.sql studyboard_extend_free_weeks_for_exam). In the last 2 days
+     of the free weeks, or up to 3 days after them, an account with an Exam due within prices.examStretchDays (10 unless set; 0 is
+     off) of their end asks the server, which finds the exam in what has synced and decides. Asked only when this device knows of
+     such an exam, and at most every 10 minutes, so it costs nothing for everyone else. The exam is remembered with the welcome
+     notes (K_WELCOME), so the notes after it name it. */
+  const STRETCH_GAP = 10 * 60e3, xt = {busy: false, at: 0, uid: ""};
+  const stretchDays = () => { const n = cfg.prices.examStretchDays; return n == null ? 10 : Math.max(0, Math.min(14, Math.round(+n) || 0)); };
+  const examName = t => { const c = t && typeof courseOf === "function" ? courseOf(t.courseId) : null; return t ? [c ? c.code || c.name || "" : "", t.title || "Exam"].filter(Boolean).join(" ") : ""; };
+  // the soonest open exam this device knows of that the stretch could cover (the server has the last word)
+  function stretchExam(endAt){
+    const days = stretchDays(); if (!days || typeof todayISO !== "function" || typeof addDays !== "function") return null;
+    const end = new Date(endAt), endDay = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(end.getDate()).padStart(2, "0")}`;
+    const from = [todayISO(), addDays(endDay, -1)].sort()[1], to = addDays(endDay, days);
+    let best = null;
+    try { for (const k in state.tasks || {}) { const t = state.tasks[k]; if (!t || t.type !== "Exam" || t.status === "done" || t.prepFor || !/^\d{4}-\d\d-\d\d$/.test(t.due || "") || t.due < from || t.due > to) continue; if (!best || t.due < best.due) best = t; } } catch (e) {}
+    return best;
+  }
+  function stretchDue(e, mine){
+    if (!e || e.source !== "welcome" || !e.trial_until || paid() || mine.exam || inPreview() || !fwClient() || navigator.onLine === false) return false;
+    const uid = curUid(); if (xt.uid !== uid) { xt.uid = uid; xt.at = 0; }
+    const left = ts(e.trial_until) - now();
+    if (left > 2 * 864e5 || left < -3 * 864e5 || xt.busy || Date.now() - xt.at < STRETCH_GAP) return false;
+    return !!stretchExam(ts(e.trial_until));
+  }
+  // true when the server stretched them (the notes then run again, for the new end)
+  async function stretchTry(uid){
+    xt.busy = true; xt.at = Date.now();
+    try {
+      const {data, error} = await fwClient().rpc("studyboard_extend_free_weeks_for_exam");
+      if (error) { if (missing(error)) xt.at = Infinity; return false; }
+      if (!data || !data.until || curUid() !== uid) return false;
+      const t = (state.tasks || {})[data.exam], seen = read(K_WELCOME) || {}, mine = seen[uid] || {};
+      mine.exam = {id: data.exam || "", day: String(data.day || ""), name: examName(t)};
+      // the last-day note and the end popup belong to the new end now
+      delete mine.lastDay; delete mine.lock3; delete mine.end; mine.start = mine.start || Date.now();
+      // an exam on the free weeks' own last day stretches them by hours: this note says it all, so no last-day note as well
+      if (ts(data.until) - now() <= 864e5) mine.lastDay = Date.now();
+      seen[uid] = mine; write(K_WELCOME, seen);
+      track("shown", "exam-stretch");
+      xt.busy = false; await refresh();
+      const day = mine.exam.day ? new Date(mine.exam.day + "T12:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : "";
+      setTimeout(() => toast(`${mine.exam.name || "Your exam"}${day ? ` is on ${day}` : " is coming up"}, so your free Pro now lasts through it. Exam Prep, Mock Exams and the Exam Day Forecast are yours until then. Good luck!`), 1200);
+      return true;
+    } catch (e) { return false; } finally { xt.busy = false; }
+  }
+  // the exam this account's free weeks were stretched for, as this device saw it ("" otherwise)
+  const stretchedFor = () => { const uid = curUid(), m = uid && (read(K_WELCOME) || {})[uid]; return m && m.exam ? m.exam.name || "your exam" : ""; };
+  if (window.__SB_TEST) window.__sbStretch = {exam: endAt => stretchExam(endAt), stretchedFor: () => stretchedFor(), reset: () => { xt.at = 0; xt.busy = false; }};
   function welcomeNotes(){
     const e = ent(), uid = curUid();
     if (!e || !uid || e.source !== "welcome" || !e.trial_until || !paywall()) return;
     const seen = read(K_WELCOME) || {}, mine = seen[uid] || {};
+    // an exam just after the free weeks end: ask for the stretch first, then say whatever is right for the end that results
+    if (stretchDue(e, mine)) { stretchTry(uid).then(got => { if (!got) welcomeNotes(); }); return; }
     const save = k => { mine[k] = Date.now(); seen[uid] = mine; write(K_WELCOME, seen); };
     const endAt = ts(e.trial_until);
     if (endAt > now() && endAt - now() <= 864e5 && !mine.lastDay) {
       save("lastDay"); if (!mine.start) save("start"); reviewQuiet(3);
       const deal = welcomeDeal();
-      setTimeout(() => toast(deal ? `Your two free weeks of Pro end tomorrow, and so does your welcome price: ${deal.price} for your first year of Pro. Everything you made stays, and the planner stays free.` : `Your two free weeks of Pro end tomorrow. Everything you made stays, and the planner stays free. Pro themes go back to a plain theme.`, null, deal ? {label: "See the Welcome Price", fn: () => { P.pick = "yearly"; proSheet(welcomeWhy()); }} : {label: "See Plans", fn: () => proSheet("Your two free weeks of Pro end tomorrow. Keep Pro with any plan below, or carry on with Free.")}), 1500);
+      if (mine.exam) setTimeout(() => toast(`Your free Pro ends tomorrow, after ${mine.exam.name || "your exam"}. Everything you made stays, and the planner stays free. Good luck!`, null, {label: "See Plans", fn: () => proSheet("Your free Pro ends tomorrow. Keep Pro with any plan below, or carry on with Free.")}), 1500);
+      else setTimeout(() => toast(deal ? `Your two free weeks of Pro end tomorrow, and so does your welcome price: ${deal.price} for your first year of Pro. Everything you made stays, and the planner stays free.` : `Your two free weeks of Pro end tomorrow. Everything you made stays, and the planner stays free. Pro themes go back to a plain theme.`, null, deal ? {label: "See the Welcome Price", fn: () => { P.pick = "yearly"; proSheet(welcomeWhy()); }} : {label: "See Plans", fn: () => proSheet("Your two free weeks of Pro end tomorrow. Keep Pro with any plan below, or carry on with Free.")}), 1500);
     } else if (endAt > now() && mine.start && !mine.lock3 && endAt - now() <= 4 * 864e5 && endAt - now() > 49 * 3600e3 && welcomeDeal() && welcomeDeal().chargeOn && now() - (Number(localStorage.getItem("studyboard:proShownAt")) || 0) > 864e5 && (!window.SBPACE || SBPACE.take("offer:welcome"))) {
       // the welcome price, once more while it can still be locked in with nothing to pay yet (the checkout needs 48 hours)
       save("lock3"); const deal = welcomeDeal(), days = Math.floor((endAt - now()) / 864e5);
@@ -33223,10 +33426,10 @@ window.__sbPlanObj = () => PLAN;
       await loadDevices();
     } catch (e) { return; }
     for (let i = 0; i < 40 && !settled(); i++) await new Promise(r => setTimeout(r, 500));
-    if (!settled() || !paywall() || isPro()) return;
+    if (!settled() || !devLimited()) return;
     const over = (P.devices || []).length > lim().devices;
     if (P.devBlocked || over) {
-      setTimeout(() => { if (paywall() && !isPro()) limitNote("devices", `This is one device more than the free plan syncs on (${lim().devices}). Remove one you don't use in Your Devices, or Pro syncs on all of them.`, {label: "Your Devices", fn: () => devicesSheet(true)}); }, 900);
+      setTimeout(() => { if (devLimited()) limitNote("devices", `This is one device more than the free plan syncs on (${lim().devices}). Remove one you don't use in Your Devices, or Pro syncs on all of them.`, {label: "Your Devices", fn: () => devicesSheet(true)}); }, 900);
     }
   }
   async function removeDevice(id){
@@ -33742,7 +33945,7 @@ window.__sbPlanObj = () => PLAN;
     const THANKS = "You're on Pro. Thank you for supporting Studyboard!";
     if (!e) return {title: THANKS, sub: ""};
     if (e.plan === "lifetime") return {title: THANKS, sub: e.source === "lifetime" ? "Pro was granted to your account for good." : "Pro is yours for good."};
-    if (trialing(e) && e.source === "welcome") return {title: "Your Two Free Weeks of Pro", sub: `Every Pro theme and feature until ${dateStr(e.trial_until)}. Storage, devices and group size stay at the free amounts. No card needed: after that you're on Free unless you choose a plan.`};
+    if (trialing(e) && e.source === "welcome") return {title: stretchedFor() ? "Your Free Pro, Through Your Exam" : "Your Two Free Weeks of Pro", sub: `Every Pro theme and feature until ${dateStr(e.trial_until)}${stretchedFor() ? `, stretched to cover ${stretchedFor()}` : ""}. Storage, devices and group size stay at the free amounts. No card needed: after that you're on Free unless you choose a plan.`};
     if (trialing(e) && e.source === "code") return {title: "Pro From a Code", sub: e.codeForever ? "Every Pro theme and feature, for good. Storage, devices and group size stay at the free amounts." : `Every Pro theme and feature until ${dateStr(e.trial_until)}. ${e.lite ? "You also get unlimited devices and Pro groups. Storage stays at the free amount." : "Storage, devices and group size stay at the free amounts."} After that you're on Free unless you choose a plan.`};
     if (trialing(e)) return {title: "Your Pro Trial Is On", sub: `Your free trial ends ${dateStr(e.trial_until)}.`};
     if (!e.pro_until) return {title: THANKS, sub: ""};
@@ -33900,7 +34103,7 @@ window.__sbPlanObj = () => PLAN;
        Pro: Your Pro This Term (what it did, from their own work, with a shortcut into each product), with Cancel inside Manage Plan. */
     const SP = window.SBPRO || null, free = paywall() && !pro;
     let lead = ""; try { lead = free && SP && SP.leadLine ? SP.leadLine() : ""; } catch (e) { lead = ""; }
-    const taste = `<p class="plan-taste mini">${IC.check}<span><b>Free each term: one exam, one paper and ${FREE_PRESENTATIONS === 1 ? "one presentation" : FREE_PRESENTATIONS + " presentations"}</b> get every Pro tool, free until they're due (steps that use AI work as they do on the free plan). Capture This Class: 2 classes a month.</span></p>`;
+    const taste = `<p class="plan-taste mini">${IC.check}<span><b>Free each term: one exam, one paper and ${FREE_PRESENTATIONS === 1 ? "one presentation" : FREE_PRESENTATIONS + " presentations"}</b> get every Pro tool, free until they're due (steps that use AI work as they do on the free plan). Capture This Class: 2 classes a month (recordings, slides or photos; pasted notes are free).</span></p>`;
     const manage = `<div class="plan-manage"><button type="button" class="btn" data-act="plan-manage-open" aria-expanded="false" aria-controls="planManage">Manage Plan</button>
         <div class="plan-actions" id="planManage" hidden><button type="button" class="btn" data-act="plan-manage">Change Plan or Billing</button>${pausedPlan() ? `<button type="button" class="btn" data-act="plan-resume">Start Again Now</button>` : ""}${cancelable() ? `<button type="button" class="btn" data-act="plan-cancel">Cancel Subscription</button>` : ""}<button type="button" class="btn" data-act="plan-devices">Your Devices</button></div></div>`;
     openSheet(`<div class="sheet plan-sheet${free ? " plan-free-sheet" : ""}">${head("Studyboard Pro")}
@@ -33929,7 +34132,7 @@ window.__sbPlanObj = () => PLAN;
       <div class="sheet-foot">${paywall() && !nativeBuyOff() ? `<button type="button" class="btn" data-act="plan-restore">Restore Purchases</button>` : ""}${paywall() && sbUser && !inPreview() ? `<button type="button" class="btn" data-act="plan-code">Redeem a Code</button>` : ""}${paywall() && !pro && P.awaiting ? `<button type="button" class="btn" data-act="plan-refresh">I've Purchased: Refresh</button>` : ""}${!paywall() && sbUser ? `<button type="button" class="btn" data-act="plan-devices">Your Devices</button>` : ""}<span class="spacer"></span><button type="button" class="btn ${pro || !paywall() ? "primary" : ""}" data-act="close">${pro || !paywall() ? "Done" : "Maybe Later"}</button></div></div>`);
   }
   async function devicesSheet(limitHit){
-    const L = lim(), limited = paywall() && !isPro();
+    const L = lim(), limited = devLimited();
     limitHit = !!limitHit && limited;
     if (limitHit) reviewQuiet(3);
     const draw = (list, err) => {
@@ -34058,13 +34261,13 @@ window.__sbPlanObj = () => PLAN;
     devicesSheet: () => devicesSheet(false),
     // the yearly price as a month ("$3.75"), in the price's own currency and style; "" when unknown
     yearlyPerMonth: () => { try { const y = prx().yearly, n = price(y); return n ? priceLike(y, n / 12) : ""; } catch (e) { return ""; } },
-    yearlyIntro, aiPending, freeWeeksWait, freeWeeksTry, freeWeeksAtSetup: () => paywall() && fwSetup(), turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, shownLeft, signedOut, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, aiPending, freeWeeksWait, freeWeeksTry, freeWeeksAtSetup: () => paywall() && fwSetup(), turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, shownLeft, signedOut, takeRun, freeFail, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     // the free plan's "one of each" (an exam, a paper and FREE_PRESENTATIONS presentations a term)
     FREE_PRESENTATIONS, REHEARSE_FREE_BASICS, REHEARSE_GRACE_DAYS, REHEARSE_EXTEND_MAX_DAYS, REHEARSE_SAME_TALK_YES, REHEARSE_SAME_OVERLAP, REHEARSE_SAME_TITLES,
     runTerm: kind => runPeriod(kind).key, runsGuest: () => !U() && !runsLocal(),
     // the signed-in account and a call to the server through the app's Supabase client (Rehearse's free talk claim, 99-present.js)
     runsUser: () => U() || null, runsRpc: (fn, args) => U() && C() ? C().rpc(fn, args) : Promise.reject(new Error("signed out")), unlocked, canUnlock, unlock, unlockLine, unlockLabel, slotOf, slotWord, freeOn,
-    freeEnded, claimEnd, askDue, pdfFree, pdfMoved, pdfNewVersionNote, srvToday, termOf,
+    freeEnded, claimEnd, clampDue, askDue, pdfFree, pdfMoved, pdfNewVersionNote, srvToday, termOf,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,
@@ -35274,8 +35477,47 @@ const SCN20 = (() => {
   });
 })();
 
-
-
+/* The scroll bar on scene themes (20-scenes.css): where the system's bar takes room, the page hides it so its width never changes
+   between tabs and the scene reaches the window's edge; this thin bar, drawn over the scene, takes its place (shown while scrolling or
+   with the pointer at the edge; drag the thumb, or click above or below it to move a page) */
+(() => {
+  const html = document.documentElement;
+  try {
+    const p = document.createElement("div"); p.style.cssText = "position:absolute;top:-999px;width:100px;height:60px;overflow:scroll;visibility:hidden";
+    document.documentElement.appendChild(p); const w = p.offsetWidth - p.clientWidth; p.remove();
+    if (!(w > 0)) return;   // overlay scroll bars (Mac, phones, tablets) take no room: nothing to do
+  } catch (e) { return; }
+  html.classList.add("sb-classic");
+  const bar = document.createElement("div"), th = document.createElement("i");
+  bar.id = "scBar"; bar.setAttribute("aria-hidden", "true"); bar.appendChild(th);
+  const mount = () => { if (document.body && !bar.isConnected) document.body.appendChild(bar); };
+  let hideT = 0, drag = null, geo = null;
+  const se = () => document.scrollingElement || html;
+  function measure(){
+    const on = html.classList.contains("sc-on"), H = innerHeight, SH = se().scrollHeight, track = bar.clientHeight || H;
+    if (!on || SH <= H + 1 || !track) { bar.classList.remove("can"); geo = null; return; }
+    mount(); bar.classList.add("can");
+    const tH = Math.max(36, Math.round(track * H / SH)), room = Math.max(1, track - tH), max = Math.max(1, SH - H);
+    geo = {tH, room, max}; th.style.height = tH + "px"; th.style.top = Math.round(Math.min(1, scrollY / max) * room) + "px";
+  }
+  const show = () => { bar.classList.add("show"); clearTimeout(hideT); hideT = setTimeout(() => bar.classList.remove("show"), 1000); };
+  let rq = 0; const later = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; measure(); }); };
+  addEventListener("scroll", () => { later(); if (geo) show(); }, {passive: true});
+  addEventListener("resize", later);
+  addEventListener("pointermove", e => { if (geo && e.pointerType === "mouse" && e.clientX >= innerWidth - 24) show(); }, {passive: true});
+  new MutationObserver(later).observe(html, {attributes: true, attributeFilter: ["class"]});
+  const watch = () => { if (!document.body) return setTimeout(watch, 50); mount(); try { new ResizeObserver(later).observe(document.body); } catch (e) {} later(); };
+  watch();
+  bar.addEventListener("pointerdown", e => {
+    if (!geo || e.button !== 0) return; e.preventDefault();
+    const r = bar.getBoundingClientRect(), y = e.clientY - r.top, top = parseFloat(th.style.top) || 0;
+    if (y < top || y > top + geo.tH) { scrollBy({top: (y < top ? -1 : 1) * innerHeight * 0.9, behavior: "smooth"}); return; }
+    drag = {y: e.clientY, s: scrollY}; bar.classList.add("drag"); try { bar.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  bar.addEventListener("pointermove", e => { if (drag && geo) scrollTo(0, drag.s + (e.clientY - drag.y) * geo.max / geo.room); });
+  const end = () => { drag = null; bar.classList.remove("drag"); };
+  bar.addEventListener("pointerup", end); bar.addEventListener("pointercancel", end); bar.addEventListener("lostpointercapture", end);
+})();
 /* ===== module: 20-scenes-maj-0.js ===== */
 var MAJ_THEMES = [];
 
@@ -39639,16 +39881,20 @@ Return JSON only.`;
     if (window.SBQUICK && T.answer && T.answer.state === "done") { const cid = studyCid(T), text = studyText(T); close(); SBQUICK.open("", "", {text, title: T.q, courseId: cid}); return; }
     if (proLocked() && quizLeft() <= 0) { close(); if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("quiz", "Quick Check asks one question at a time from your material, checked and explained."); return; }
     if (!aiReady()) { close(); aiSetupSheet(true); return; }
-    // the free plan's free session is taken on the server before the AI starts (said once the questions are ready, and on the Finished screen); a failed one is given back only by the AI Worker
+    // the free plan's free session is taken once the questions are written (said then, and on the Finished screen): an AI error
+    // or no questions costs nothing
+    const WHYQ = "Quick Check asks one question at a time from your material, checked and explained.";
     let took = false;
-    if (proLocked()) { if (typeof PLAN === "undefined" || !PLAN || !(await PLAN.takeRun("quiz", null, {quiet: true, why: "Quick Check asks one question at a time from your material, checked and explained."}))) { close(); return; } took = true; }
     const tu = S.tutor = {ti: turnIx(T), state: "loading", qs: [], i: 0, ans: [], free: took}; draw();
     const c = courseOf(studyCid(T)), text = studyText(T);
     try {
       const r = await aiMakeStudySet({sources: [textSource(T, text)], style: TUTOR_STYLE, difficulty: "mixed", cards: false, quiz: true, quizCount: "5", courseName: c ? c.name : ""});
       if (S.tutor !== tu) return;
       const qs = r.questions.filter(q => ["single", "truefalse", "short"].includes(q.type)).slice(0, 5);
+      // no questions costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+      if (!qs.length && proLocked() && typeof PLAN !== "undefined" && PLAN && PLAN.freeFail) { await PLAN.freeFail("quiz", null, {why: WHYQ}); if (S.tutor !== tu) return; }
       if (!qs.length) throw aiErr("empty", "Couldn't write questions from this material. Try asking about something your notes cover in more detail.");
+      if (proLocked()) { if (typeof PLAN === "undefined" || !PLAN || !(await PLAN.takeRun("quiz", null, {quiet: true, why: WHYQ}))) { if (S.tutor === tu) close(); return; } if (S.tutor !== tu) return; took = tu.free = true; }
       Object.assign(tu, {state: "ready", qs});
       if (took) PLAN.freeUsed("quiz");
       try { if (window.SBGS) SBGS.mark("p_quiz"); } catch(e) {}
@@ -40947,6 +41193,7 @@ document.head.appendChild(AREA_CSS);
         ${inPreview() ? "" : row(aiReady(), aiReady() ? "AI is on" : "AI can be turned on in Settings")}
         ${backupsHere() ? row(!!bkOnText(), bkOnText() ? `Backing up to ${esc(bkOnText())}` : "Automatic backups can be turned on in Settings") : ""}
       </ul>`;
+    // (what's left for later is named like the step it comes from, in Title Case: Your Area of Study, Automatic Backups)
     const later = t => `<li class="later"><span class="ob-ck ob-lt" aria-hidden="true">${IC.clock}</span><span class="ob-st">${t}</span><span class="ob-later">Later</span></li>`;
     let mochi = ""; try { mochi = window.SBCOMP ? SBCOMP.rigSvg("plain-mochi", {eyes: "happy", mouth: "smile"}) : ""; } catch (e) {}
     const top = mochi ? `<div class="ob-mochi" aria-hidden="true">${mochi}</div>` : hero(IC.party, "done");
@@ -40954,19 +41201,19 @@ document.head.appendChild(AREA_CSS);
     const nT = foundHere().filter(t => t.due).length, soon = window.SBSEM && SBSEM.soon ? SBSEM.soon().slice(0, 5) : [];
     const fmtH = h % 1 ? h.toFixed(1) : h;
     const rows = [
-      nC ? row(true, `${nC} course${nC === 1 ? "" : "s"}${nT ? ` and ${nT} date${nT === 1 ? "" : "s"}` : ""} added`) : later("Courses and deadlines"),
-      SBAREA.label() ? row(true, `Studying ${esc(SBAREA.label())}`) : later("Your area of study"),
+      nC ? row(true, `${nC} course${nC === 1 ? "" : "s"}${nT ? ` and ${nT} date${nT === 1 ? "" : "s"}` : ""} added`) : later("Courses and Deadlines"),
+      SBAREA.label() ? row(true, `Studying ${esc(SBAREA.label())}`) : later("Your Area of Study"),
       has("theme") ? row(true, `Theme: ${esc(skin.name)}`) : "",
-      skipped ? later(`Study hours (${fmtH} a day for now)`) : row(true, `${fmtH} ${h === 1 ? "hour" : "hours"} of study a day`),
+      skipped ? later(`Study Hours (${fmtH} a day for now)`) : row(true, `${fmtH} ${h === 1 ? "hour" : "hours"} of study a day`),
       !has("ai") || inPreview() ? "" : aiReady() ? row(true, "AI is on") : later("AI"),
-      has("backups") && backupsHere() ? (bkOnText() ? row(true, `Backing up to ${esc(bkOnText())}`) : later("Automatic backups")) : ""
+      has("backups") && backupsHere() ? (bkOnText() ? row(true, `Backing up to ${esc(bkOnText())}`) : later("Automatic Backups")) : ""
     ].join("");
     return `${top}
       <h2 class="ob-h" id="obH" tabindex="-1">${skipped ? "No Problem" : gift ? "Welcome to Studyboard!" : "You're All Set!"}</h2>
       <p class="ob-lead">${skipped ? "Studyboard is ready. You can do the rest whenever you like, from Settings or the Courses page." : gift ? "We're so glad you're here. Studyboard is ready for your term." : "Nice work. Studyboard is ready for your term."}</p>
       ${gift && !STEPS.some(x => x.id === "pro") ? `<div class="ob-gift"><span class="ob-gift-ic" aria-hidden="true">🎁</span><span><b>A welcome gift: your first two weeks of Pro are on us</b><span class="mini">Every Pro theme and feature is yours until ${esc(gift.date)}. No card needed, and everything you make stays when the two weeks end.</span></span></div>` : ""}
       <ul class="ob-sum">${rows}</ul>
-      ${soon.length ? `<div class="ob-week"><h3 class="ob-h4">Due in the Next 7 Days</h3><ul>${soon.map(t => `<li style="--c:${esc(colorOf(t.courseId))}"><span>${esc(t.title)}</span><em>${esc(relDue(t))}</em></li>`).join("")}</ul></div>`
+      ${soon.length ? `<div class="ob-week"><h3 class="ob-h4">Due in the Next 7 Days</h3><ul>${soon.map(t => `<li style="--c:${esc(colorOf(t.courseId))}"><span>${esc(t.title)}${(c => c && c.code ? ` <small class="ob-code">${esc(c.code)}</small>` : "")(courseOf(t.courseId))}</span><em>${esc(relDue(t))}</em></li>`).join("")}</ul></div>`
         : allTasks().length ? "" : `<div class="ob-next">
         <b>Next: Add Your First Task</b>
         <span class="mini">Type it the way you'd say it in the quick-add bar at the top of the Board, and Studyboard fills in the details.</span>
@@ -40981,7 +41228,7 @@ document.head.appendChild(AREA_CSS);
   function planEnd(nC, later, gift){
     const open = openDl(), nD = open.length, t0 = todayISO(), lim = addDays(t0, 6);
     const giftLine = gift ? `<p class="ob-note mini">Your first two weeks of Pro are on us, until ${esc(gift.date)}.</p>` : "";
-    const rows = skipped ? `<ul class="ob-sum">${nD ? "" : later("Courses and deadlines")}${SBAREA.label() ? "" : later("Your area of study")}</ul>` : "";
+    const rows = skipped ? `<ul class="ob-sum">${nD ? "" : later("Courses and Deadlines")}${SBAREA.label() ? "" : later("Your Area of Study")}</ul>` : "";
     if (!nD) return `
       <h2 class="ob-h" id="obH" tabindex="-1">${skipped ? "No Problem" : "Add Your First Deadline"}</h2>
       <p class="ob-lead">${nC ? `${plural(nC, "course")} added. ` : ""}Today's Plan is made from your deadlines, so it starts with the first one.</p>
@@ -41006,7 +41253,7 @@ document.head.appendChild(AREA_CSS);
       <p class="ob-lead">${nC ? `${plural(nC, "course")} and ` : ""}${plural(nD, "deadline")} added. ${week.length ? "Here's what's coming up." : "Nothing is due this week."}</p>
       ${rows}
       ${week.length ? `<ol class="ob-days" aria-label="Due in the next 7 days">${days}</ol>${week.length > SHOWN ? `<p class="ob-note mini">And ${week.length - SHOWN} more this week.</p>` : ""}`
-        : next ? `<div class="ob-week"><h3 class="ob-h4">Next Up</h3><ul><li style="--c:${esc(colorOf(next.courseId))}"><span>${esc(next.title)}</span><em>${esc(relDue(next))}</em></li></ul></div>` : ""}
+        : next ? `<div class="ob-week"><h3 class="ob-h4">Next Up</h3><ul><li style="--c:${esc(colorOf(next.courseId))}"><span>${esc(next.title)}${(c => c && c.code ? ` <small class="ob-code">${esc(c.code)}</small>` : "")(courseOf(next.courseId))}</span><em>${esc(relDue(next))}</em></li></ul></div>` : ""}
       ${first ? `<p class="ob-start">Today's Plan starts you on <b>${esc(first.t.title)}</b>, about ${esc(fmtHM(first.alloc))} today.</p>` : ""}
       ${giftLine}`;
   }
@@ -41549,8 +41796,8 @@ document.head.appendChild(AREA_CSS);
         ${queued ? `<p class="mini" style="margin:0">${queued} earlier report${queued === 1 ? " is" : "s are"} waiting to send when you're online.</p>` : ""}
         <label class="f">What is it about?<select name="cat">${[["bug", "Something is broken"], ["ai", "An AI response was wrong or inappropriate"], ["idea", "An idea or feature request"], ["confusing", "Something is confusing"], ["other", "Something else"]].map(([v, l]) => `<option value="${v}" ${v === (opts.cat || "bug") ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="f"><span class="lh">What happened?<span class="req" aria-hidden="true">*</span></span><textarea name="msg" id="bugMsg" rows="4" maxlength="2000" placeholder="${ai ? "What was wrong with the response?" : "Describe the problem or your idea. What did you expect to happen?"}" data-noenter autofocus>${esc(String(opts.msg || "").slice(0, 2000))}</textarea></label>
-        ${ai ? `<label class="f"><span class="lh">The AI response <span class="hint">sent with your report; remove anything private</span></span><textarea name="steps" rows="5" maxlength="1500" data-noenter>${esc(ai.text)}</textarea></label>`
-          : `<label class="f"><span class="lh">Steps to make it happen <span class="hint">optional</span></span><textarea name="steps" rows="3" maxlength="1500" placeholder="1. Go to… 2. Tap… 3. See…" data-noenter></textarea></label>`}
+        ${ai ? `<label class="f"><span class="lh">The AI Response <span class="hint">sent with your report; remove anything private</span></span><textarea name="steps" rows="5" maxlength="1500" data-noenter>${esc(ai.text)}</textarea></label>`
+          : `<label class="f"><span class="lh">Steps to Make It Happen <span class="hint">optional</span></span><textarea name="steps" rows="3" maxlength="1500" placeholder="1. Go to… 2. ${/* a mouse clicks */ matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"}… 3. See…" data-noenter></textarea></label>`}
         ${signedIn ? `<div class="bug-shot">
           <label class="btn small" style="cursor:pointer">Attach a Screenshot<input type="file" id="bugFile" accept="image/*" class="sr"></label>
           <span class="mini" id="bugShotNote">Optional. It may show your tasks or notes, so only add one you're happy to share.</span>
@@ -41923,7 +42170,7 @@ const ERRCORE = (() => {
     scrub: m => { try { return ERRCORE.scrubText(m, 240, ERRCORE.redactor(secrets()), own()); } catch (e) { return "[hidden]"; } }};
   hook("menu", () => {
     const on = enabled();
-    return `<button data-act="errrep-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Send Anonymous Crash Reports<span class="sub">${on ? "On. When Studyboard hits an error it can send a short, anonymous report (no tasks, notes, courses or account details). Tap to turn off." : "Off. Nothing is sent when something breaks. Tap to turn on and help us fix bugs."}</span></span></button>`;
+    return `<button data-act="errrep-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Send Anonymous Crash Reports<span class="sub">${on ? "When Studyboard hits an error it can send a short, anonymous report (no tasks, notes, courses or account details)." : "Nothing is sent when something breaks. Turning it on helps us fix bugs."}</span></span></button>`;
   });
   hook("act", act => {
     if (act !== "errrep-toggle") return false;
@@ -42555,11 +42802,13 @@ const SBICS = (() => {
     });
 
     if (o.classes) {
-      const until = o.classesUntil || addD(today, 112);
+      // (kept within a couple of years of today: the per-day loops below would otherwise run for as long as the dates say)
+      const farEnd = addD(today, 800), farStart = addD(today, -800);
+      const until0 = o.classesUntil || addD(today, 112), until = until0 > farEnd ? farEnd : until0;
       Object.values(courses).forEach(c => {
         if (!c || !c.id || c.archived || c.dropped || hide.has(String(c.id))) return;
         const created = typeof c.created === "number" && isFinite(c.created) ? todayIn(tz, c.created) : "";
-        const start = o.classesFrom || (created && created > addD(until, -240) ? created : addD(today, -28));
+        const start0 = o.classesFrom || (created && created > addD(until, -240) ? created : addD(today, -28)), start = start0 < farStart ? farStart : start0;
         meetingsOf(c).forEach(m => {
           // rotating class times (Day 1-6, A/B days) don't repeat by weekday: one event per day they meet
           if (m.cyc.length) {
@@ -42992,9 +43241,9 @@ function csChoosePane(){
       ${pick('data-cs-tab="two" data-cs-prov="google"', "Google Calendar", why, st("google") + pro)}
       ${pick('data-cs-tab="two" data-cs-prov="microsoft"', "Outlook", why, st("microsoft") + pro)}
       ${apple ? "" : pick('data-cs-tab="link" data-cs-app="icloud"', "Apple Calendar", "Linked both ways. Your classes and shifts come in, so study is never booked over them, and your deadlines go out to Apple Calendar." + (locked ? " One calendar free." : ""), lk("icloud"))}
-      ${pick('data-cs-tab="link" data-cs-app="other"', "School, work or another calendar", "Linked by its link. Its events come in, and your deadlines, exams and classes go out to your calendar app." + (locked ? " One calendar free." : ""), lk("other"))}
+      ${pick('data-cs-tab="link" data-cs-app="other"', "School, Work or Another Calendar", "Linked by its link. Its events come in, and your deadlines, exams and classes go out to your calendar app." + (locked ? " One calendar free." : ""), lk("other"))}
     </div>
-    <p class="cs-filelink"><button type="button" class="link-btn" data-cs-tab="files">Import or download a calendar file</button></p>`;
+    <p class="cs-filelink"><button type="button" class="link-btn" data-cs-tab="files">Import or Download a Calendar File</button></p>`;
 }
 const csBack = () => `<button type="button" class="link-btn cs-backlink" data-cs-tab="choose">&larr; Where's your calendar?</button>`;
 function csFilesPane(){
@@ -46059,6 +46308,8 @@ hook("boot", boot);
   const ringIcon = g => { const k = iconKey(g); return k ? stickerSvg(k) : `<span class="g2-sym">${isProj(g) ? I_CUBE : ICON_GROUP}</span>`; };
   // Each member's colour in a group (picked when they join; Members tab to change)
   const MEMBER_COLORS = ["#E5484D", "#F76B15", "#E2A50B", "#30A46C", "#12A594", "#0090FF", "#3E63DD", "#8E4EC6", "#D6409F", "#6E5240"];
+  // Spoken and hover names, so the swatches aren't ten buttons all called "Pick this color"
+  const MC_NAMES = {"#E5484D": "Red", "#F76B15": "Orange", "#E2A50B": "Yellow", "#30A46C": "Green", "#12A594": "Teal", "#0090FF": "Sky Blue", "#3E63DD": "Blue", "#8E4EC6": "Purple", "#D6409F": "Pink", "#6E5240": "Brown"};
   // A member's colour
   const okColor = c => /^#[0-9A-F]{6}$/i.test(c || "");
   const memberHue = (gid, id, name) => {
@@ -46836,14 +47087,15 @@ hook("boot", boot);
     const gs = S.groups ? S.groups.slice().sort((a, b) => { const ia = gOrd.indexOf(a.id), ib = gOrd.indexOf(b.id); return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib); }) : S.groups;
     const cards = (gs || []).map(g => {
       const ms = S.members[g.id] || [], ch = S.changed[g.id] || 0;
-      const meta = [isProj(g) ? "Group Project" : isHub(g) ? "Course Hub" : "Study Group", plural(ms.length, "Member"), isOwner(g) ? "You Own It" : ""].filter(Boolean).join(" · ");
+      // each part keeps its words together, so a wrapped line breaks between parts ("You Own / It" left "It" alone on a line)
+      const meta = [isProj(g) ? "Group Project" : isHub(g) ? "Course Hub" : "Study Group", plural(ms.length, "Member"), isOwner(g) ? "You Own It" : ""].filter(Boolean).map(x => `<span class="g2-mseg">${esc(x)}</span>`).join(" · ");
       const pill = isProj(g) && g.project_due ? `<span class="g2-pill due">Due ${esc(fmtShort(g.project_due))}</span>` : ch ? `<span class="g2-pill grp-upd">${plural(ch, "Update")} for Your Copies</span>` : "";
       return `<article class="grp-card g2-card k-${isProj(g) ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}" data-sort-id="${esc(g.id)}" style="--c:${esc(grpColor(g))}">
         <button class="grp-main" data-act="grp-open" data-id="${esc(g.id)}">
           <span class="g2-band"><span class="g2-kick">${esc(g.course || (isProj(g) ? "Group Project" : isHub(g) ? "Course Hub" : "Study Group"))}</span></span>
           <span class="g2-ring" aria-hidden="true">${ringIcon(g)}</span>
           <span class="grp-name">${esc(g.name)}</span>
-          <span class="g2-meta">${esc(meta)}</span>
+          <span class="g2-meta">${meta}</span>
           <span class="gc-foot"><span class="grp-avs">${ms.slice(0, 6).map(m => av(m.display_name, m.user_id, g.id)).join("")}${ms.length > 6 ? `<span class="grp-av more">+${ms.length - 6}</span>` : ""}</span>${pill}</span>
         </button></article>`;
     }).join("");
@@ -46974,6 +47226,11 @@ hook("boot", boot);
     $$("#grpDetail .grp-pane").forEach(p => { p.hidden = p.dataset.pane !== t; });
     newsSeen(g.id, t);
     $$("#grpDetail .grp-tabs [role=tab]").forEach(b => { const on = b.dataset.t === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+    // phones: the row scrolls sideways, so a tab tapped while half cut off at the edge (Meetings, Members) is brought into view
+    // instead of staying selected but cut in half
+    const row = $("#grpDetail .grp-tabs"), ob = row && $(".on", row);
+    if (ob && row.scrollWidth > row.clientWidth) { const tr = row.getBoundingClientRect(), r = ob.getBoundingClientRect();
+      if (r.left < tr.left || r.right > tr.right) row.scrollTo({left: row.scrollLeft + r.left - tr.left - (tr.width - r.width) / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); }
     // the header stays the same on every tab (it used to fold to a slim title row past the first one, which read as the page jumping)
     if (hd) setTimeout(stickTabs, 0);
     if (was) hd._html = drawKey(headHtml(g));   // the tab row now matches a fresh draw, so a live update needn't redraw the header for it
@@ -47033,7 +47290,7 @@ hook("boot", boot);
           ${upd ? `<span class="grp-chg">Updated ${esc(ago(it.updated_at, 1))}. Get the new cards and keep your progress.</span>` : stale ? `<span class="grp-chg">You changed this deck. Update the group's copy?</span>` : ""}</button>
         <div class="grp-item-btns">${btns}${mtBtn}${mine ? "" : repBtn(it)}${mine || owner ? `<button class="x-btn" data-act="grp-item-del" data-id="${esc(it.id)}" aria-label="Remove ${esc(it.title)} from the group">${CLOSE}</button>` : ""}</div></li>`;
     }).join("");
-    return `<section class="grp-sec" id="grpDecks"><h3 class="fsec">${FC_ICON}Shared Decks<span class="n">${its.length}</span><span class="spacer"></span><button class="btn small" data-act="grp-share-deck" data-id="${esc(g.id)}">Share a Deck</button></h3>
+    return `<section class="grp-sec" id="grpDecks"><h3 class="fsec">${FC_ICON}<span class="fsec-t">Shared Decks <span class="n">${its.length}</span></span><span class="spacer"></span><button class="btn small" data-act="grp-share-deck" data-id="${esc(g.id)}">Share a Deck</button></h3>
       ${loadingLine(g.id) || (its.length ? `<ul class="grp-list">${rows}</ul>` : `<p class="grp-none">No decks yet. Share one of yours so everyone can study it.</p>`)}</section>`;
   }
   function tasksHtml(g){
@@ -47053,7 +47310,7 @@ hook("boot", boot);
         <div class="grp-item-btns">${mine ? "" : copy ? (upd ? `<button class="btn small primary" data-act="grp-task-update" data-id="${esc(it.id)}">Update My Copy</button>` : `<button class="btn small" data-act="grp-task-open" data-id="${esc(it.id)}">Open</button>`) : `<button class="btn small primary" data-act="grp-task-add" data-id="${esc(it.id)}">Add to My Board</button>`}${mine ? "" : repBtn(it)}${mine || owner ? `<button class="x-btn" data-act="grp-item-del" data-id="${esc(it.id)}" aria-label="Remove ${esc(f.title)} from the group">${CLOSE}</button>` : ""}</div></li>`;
     }).join("");
     const nPast = its.filter(x => x.f.due && x.f.due < today).length;
-    return `<section class="grp-sec" id="grpTasks"><h3 class="fsec"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/></svg>Shared Deadlines<span class="n">${its.length - nPast}${nPast ? ` upcoming, ${nPast} past` : ""}</span><span class="spacer"></span><button class="btn small" data-act="grp-share-tasks" data-id="${esc(g.id)}">Share Deadlines</button></h3>
+    return `<section class="grp-sec" id="grpTasks"><h3 class="fsec"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v3M16 3v3"/></svg><span class="fsec-t">Shared Deadlines <span class="n">${its.length - nPast}${nPast ? ` upcoming, ${nPast} past` : ""}</span></span><span class="spacer"></span><button class="btn small" data-act="grp-share-tasks" data-id="${esc(g.id)}">Share Deadlines</button></h3>
       ${loadingLine(g.id) || (its.length ? `<ul class="grp-list">${rows}</ul>` : `<p class="grp-none">No deadlines yet. Share a course's upcoming tasks so nobody misses one.</p>`)}</section>`;
   }
   /* 1.12: message reactions, pins, check-ins, challenge, quizzes and study sessions */
@@ -47173,7 +47430,7 @@ hook("boot", boot);
       <div class="grp-card2">
         ${goal ? `<div class="grp-goal"><div class="grp-goal-top"><b>Group goal</b><span class="mini">${gMins(total)} of ${gMins(need)} (${gMins(goal)} each)</span></div><div class="score-bar"><i style="width:${Math.min(100, gPct(total, need))}%"></i></div>${total >= need ? `<span class="grp-chg">Goal reached. Nice teamwork.</span>` : mine && mine.f >= goal ? `<span class="grp-chg">You've hit your ${gMins(goal)}. Help the others get there.</span>` : mine ? `<span class="mini">You need ${gMins(Math.max(0, goal - mine.f))} more for your share.</span>` : ""}</div>` : ""}
         <div class="grp-seg" role="group" aria-label="Rank by"><button type="button" class="${mode === "focus" ? "on" : ""}" data-act="grp-lb" data-m="focus" aria-pressed="${mode === "focus"}">Focus Time</button><button type="button" class="${mode === "quiz" ? "on" : ""}" data-act="grp-lb" data-m="quiz" aria-pressed="${mode === "quiz"}">Quizzes Taken</button></div>
-        <ol class="grp-lb">${rows.map((r, i) => `<li class="${r.m.user_id === myId() ? "me" : ""}"><span class="rk${i === 0 && r.v > 0 ? " top" : ""}">${i + 1}</span>${av(r.m.display_name, r.m.user_id)}<span class="nm">${esc(r.m.display_name || "Member")}${r.m.user_id === myId() ? ` <span class="mini">(You)</span>` : ""}</span><span class="bar" aria-hidden="true"><i style="width:${Math.round(r.v / max * 100)}%"></i></span><b>${mode === "quiz" ? r.v : gMins(r.v)}</b></li>`).join("")}</ol>
+        <ol class="grp-lb">${rows.map((r, i) => `<li class="${r.m.user_id === myId() ? "me" : ""}"><span class="rk${i === 0 && r.v > 0 ? " top" : ""}">${i + 1}</span>${av(r.m.display_name, r.m.user_id)}<span class="nm"><span>${esc(r.m.display_name || "Member")}${r.m.user_id === myId() ? ` <span class="mini">(You)</span>` : ""}</span></span><span class="bar" aria-hidden="true"><i style="width:${Math.round(r.v / max * 100)}%"></i></span><b>${mode === "quiz" ? r.v : gMins(r.v)}</b></li>`).join("")}</ol>
         ${champ ? `<p class="mini grp-champ">Last week's champion: <b>${esc(mName(g.id, champ.user_id))}</b> with ${gMins(champ.focus_min)} of focus time.</p>` : `<p class="mini grp-champ">Focus sessions and quizzes you finish count automatically. Resets every Monday.</p>`}
       </div></section>`;
   }
@@ -47184,7 +47441,7 @@ hook("boot", boot);
     const today = todayISO(), ms = S.members[g.id] || [], mine = ext.checkins.find(c => c.user_id === myId() && c.day === today);
     const todays = ext.checkins.filter(c => c.day === today).sort((a, b) => ts(a.updated_at) - ts(b.updated_at));
     const st = streakOf(ext, myId());
-    return `<section class="grp-sec" id="grpCheckin"><h3 class="fsec">${I_CHECK}Daily Check-in<span class="n">${todays.length} of ${ms.length} today</span></h3>
+    return `<section class="grp-sec" id="grpCheckin"><h3 class="fsec">${I_CHECK}Daily Check-In<span class="n">${todays.length} of ${ms.length} today</span></h3>
       <form class="grp-check" id="grpCheck" data-gid="${esc(g.id)}"><input type="text" name="plan" maxlength="140" value="${esc(mine ? mine.plan : "")}" placeholder="What are you studying today?" aria-label="What are you studying today?" autocomplete="off"><button type="submit" class="btn primary small">${mine ? "Update" : "Check In"}</button>${mine ? `<button type="button" class="btn small" data-act="grp-check-done">${mine.done ? "Undo Done" : "Mark Done"}</button>` : ""}</form>
       ${STREAK_HIDDEN ? "" : st ? `<p class="mini grp-streak">Your streak: <b>${st} day${st === 1 ? "" : "s"}</b> in a row${mine ? "" : ". Check in today to keep it going"}.</p>` : `<p class="mini grp-streak">Check in on 3 days in a row for a streak badge.</p>`}
       ${todays.length ? `<ul class="grp-checks">${todays.map(c => `<li class="${c.done ? "done" : ""}">${av(mName(g.id, c.user_id), c.user_id)}<span class="nm"><b>${esc(c.user_id === myId() ? "You" : mName(g.id, c.user_id))}</b><span class="mini">${esc(c.plan || "Checked in")}</span></span>${c.done ? `<span class="pill ok">Done</span>` : ""}</li>`).join("")}</ul>` : `<p class="grp-none">Nobody has checked in yet today. Be the first and set the pace.</p>`}</section>`;
@@ -47216,7 +47473,7 @@ hook("boot", boot);
           ${upd ? `<span class="grp-chg">Updated ${esc(ago(it.updated_at, 1))}. Taking it uses the new questions.</span>` : stale ? `<span class="grp-chg">You changed this quiz. Update the group's copy?</span>` : top && sc.length > 1 ? `<span class="grp-chg">Top score: ${esc(top.user_id ? mName(g.id, top.user_id) : "Anonymous")}, ${gPct(top.best_correct, top.best_total)}%</span>` : ""}</button>
         <div class="grp-item-btns">${stale ? `<button class="btn small primary" data-act="grp-quiz-push" data-id="${esc(it.id)}">Update</button>` : ""}<button class="btn small${stale ? "" : " primary"}" data-act="grp-quiz-take" data-id="${esc(it.id)}">${my ? "Retake" : "Take Quiz"}</button>${ext ? `<button class="btn small" data-act="grp-quiz-scores" data-id="${esc(it.id)}">Scores</button>` : ""}${mine ? "" : repBtn(it)}${mine || owner ? `<button class="x-btn" data-act="grp-item-del" data-id="${esc(it.id)}" aria-label="Remove ${esc(it.title)} from the group">${CLOSE}</button>` : ""}</div></li>`;
     }).join("");
-    return `<section class="grp-sec" id="grpQuizzes"><h3 class="fsec">${I_QUIZ}Shared Quizzes<span class="n">${its.length}</span><span class="spacer"></span><button class="btn small" data-act="grp-share-quiz" data-id="${esc(g.id)}">Share a Quiz</button></h3>
+    return `<section class="grp-sec" id="grpQuizzes"><h3 class="fsec">${I_QUIZ}<span class="fsec-t">Shared Quizzes <span class="n">${its.length}</span></span><span class="spacer"></span><button class="btn small" data-act="grp-share-quiz" data-id="${esc(g.id)}">Share a Quiz</button></h3>
       ${loadingLine(g.id) || (its.length ? `<ul class="grp-list">${rows}</ul>` : `<p class="grp-none">No quizzes yet. Share a practice quiz so everyone can test themselves and compare scores.</p>`)}</section>`;
   }
   function shareQuizSheet(g, pre){
@@ -47306,7 +47563,7 @@ hook("boot", boot);
     const li = (r, i) => {
       if (!r.m) return `<li class="anon"><span class="rk${i === 0 ? " top" : ""}">${i + 1}</span><span class="grp-av" aria-hidden="true">?</span><span class="nm">Anonymous</span><b>${r.s.best_correct}/${r.s.best_total}<span class="mini"> ${gPct(r.s.best_correct, r.s.best_total)}%</span></b></li>`;
       const me = r.m.user_id === myId();
-      return `<li class="${me ? "me" : ""}${r.s ? "" : " none"}"><span class="rk${i === 0 && r.s ? " top" : ""}">${r.s ? i + 1 : "–"}</span>${av(r.m.display_name, r.m.user_id)}<span class="nm">${esc(r.m.display_name || "Member")}${me ? ` <span class="mini">(You${r.s && r.s.shown === "anon" ? ", anonymous to others" : ""})</span>` : ""}${r.s ? `<span class="mini">${r.s.attempts ? plural(r.s.attempts, "attempt") : ""}${r.s.attempts > 1 ? `, latest ${gPct(r.s.last_correct, r.s.last_total)}%` : ""}</span>` : `<span class="mini">${me && kept ? `Kept private: ${kept.c}/${kept.t}` : "No score shared"}</span>`}</span>${r.s ? `<b>${r.s.best_correct}/${r.s.best_total}<span class="mini"> ${gPct(r.s.best_correct, r.s.best_total)}%</span></b>` : ""}</li>`;
+      return `<li class="${me ? "me" : ""}${r.s ? "" : " none"}"><span class="rk${i === 0 && r.s ? " top" : ""}">${r.s ? i + 1 : "–"}</span>${av(r.m.display_name, r.m.user_id)}<span class="nm"><span>${esc(r.m.display_name || "Member")}${me ? ` <span class="mini">(You${r.s && r.s.shown === "anon" ? ", anonymous to others" : ""})</span>` : ""}</span>${r.s ? `<span class="mini">${r.s.attempts ? plural(r.s.attempts, "attempt") : ""}${r.s.attempts > 1 ? `, latest ${gPct(r.s.last_correct, r.s.last_total)}%` : ""}</span>` : `<span class="mini">${me && kept ? `Kept private: ${kept.c}/${kept.t}` : "No score shared"}</span>`}</span>${r.s ? `<b>${r.s.best_correct}/${r.s.best_total}<span class="mini"> ${gPct(r.s.best_correct, r.s.best_total)}%</span></b>` : ""}</li>`;
     };
     const btn = (v, label) => `<button type="button" class="btn small" data-act="grp-score-shown" data-id="${esc(it.id)}" data-v="${v}">${label}</button>`;
     const mine = !ext ? "" : my
@@ -47355,7 +47612,7 @@ hook("boot", boot);
           <span class="mini grp-rsvp-sum"><b>${yes.length}</b> going${maybe.length ? `, ${maybe.length} maybe` : ""}${yes.length ? ` · ${esc(yes.slice(0, 6).join(", "))}${yes.length > 6 ? ` +${yes.length - 6}` : ""}` : ""}</span></div>
         <div class="grp-item-btns">${isPast ? "" : btn("yes", "I'm In") + btn("maybe", "Maybe") + btn("no", "Can't") + (calCopy(it.id) ? "" : `<button class="btn small" data-act="grp-cal-add" data-id="${esc(it.id)}">Add to My Calendar</button>`)}${mine ? `<button class="btn small" data-act="grp-event-edit" data-id="${esc(it.id)}">Edit</button>` : repBtn(it)}${mine || owner ? `<button class="x-btn" data-act="grp-item-del" data-id="${esc(it.id)}" aria-label="Remove ${esc(it.title)} from the group">${CLOSE}</button>` : ""}</div></li>`;
     };
-    return `<section class="grp-sec" id="grpSessions"><h3 class="fsec">${I_CAL}${isProj(g) ? "Meetings" : "Study Sessions"}<span class="n">${up.length} upcoming</span><span class="spacer"></span>${!isProj(g) && typeof gxOn === "function" && gxOn(g) && !featOn(g, "findtime") ? `<button class="btn small" data-act="gx-ft" data-id="${esc(g.id)}">Find a Time</button>` : `<button class="btn small" data-act="grp-event-new" data-id="${esc(g.id)}">Propose a Time</button>`}</h3>
+    return `<section class="grp-sec" id="grpSessions"><h3 class="fsec">${I_CAL}<span class="fsec-t">${isProj(g) ? "Meetings" : "Study Sessions"} <span class="n">${up.length} upcoming</span></span><span class="spacer"></span>${!isProj(g) && typeof gxOn === "function" && gxOn(g) && !featOn(g, "findtime") ? `<button class="btn small" data-act="gx-ft" data-id="${esc(g.id)}">Find a Time</button>` : `<button class="btn small" data-act="grp-event-new" data-id="${esc(g.id)}">Propose a Time</button>`}</h3>
       ${loadingLine(g.id) || (all.length ? `<ul class="grp-list">${up.map(it => row(it, false)).join("")}${past.map(it => row(it, true)).join("")}</ul>` : `<p class="grp-none">Nothing planned. Propose a time, like Thursday at 6 pm, and see who can make it.</p>`)}</section>`;
   }
   /* Sessions you're in, on your own calendar */
@@ -47461,7 +47718,8 @@ hook("boot", boot);
   const canRemove = (g, it) => it.user_id === myId() || isOwner(g);
   const rmBtn = (it, what) => `<button class="x-btn" data-act="grp-item-del" data-id="${esc(it.id)}" aria-label="Remove ${esc(str(what || it.title, 60))} from the group">${CLOSE}</button>`;
   const by = (g, it) => it.user_id === myId() ? "you" : esc(it.author_name || "a member");
-  const secHead = (icon, title, n, btn) => `<h3 class="fsec">${icon}${title}${n == null ? "" : `<span class="n">${n}</span>`}<span class="spacer"></span>${btn || ""}</h3>`;
+  // The title and its count share one span, so on a narrow card the title wraps beside the button instead of the button dropping to a line of its own
+  const secHead = (icon, title, n, btn) => `<h3 class="fsec">${icon}<span class="fsec-t">${title}${n == null ? "" : ` <span class="n">${n}</span>`}</span><span class="spacer"></span>${btn || ""}</h3>`;
   const I_LINK = gi('<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>');
   const I_NOTE = gi('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>');
   const I_ASK = gi('<path d="M4 5h16v11H9l-5 4z"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.8.5-1.5 1-1.5 1.8M12 15v.1"/>');
@@ -47903,7 +48161,7 @@ hook("boot", boot);
     const ids = new Set(quizzes.map(q => q.id)), rows = GK.battle(ext.scores.filter(s => ids.has(s.item_id)), players), max = Math.max(1, ...rows.map(r => r.pct));
     return `<section class="grp-sec" id="grpBattle">${secHead(I_QUIZ, "Quiz Battle", plural(quizzes.length, "quiz", "quizzes"), join)}
       <div class="grp-card2"><p class="mini" style="margin:0 0 8px">Ranked by the average of each person's best score on the group's quizzes. Only members who joined are shown${inIt ? "" : ": join to add yours"}.</p>
-      <ol class="grp-lb">${rows.map((r, i) => `<li class="${r.id === myId() ? "me" : ""}${r.taken ? "" : " none"}"><span class="rk${i === 0 && r.taken ? " top" : ""}">${r.taken ? i + 1 : "–"}</span>${av(r.name, r.id)}<span class="nm">${esc(r.name)}${r.id === myId() ? ` <span class="mini">(You)</span>` : ""}<span class="mini">${r.taken ? plural(r.taken, "quiz", "quizzes") + " taken" : "Hasn't played yet"}</span></span><span class="bar" aria-hidden="true"><i style="width:${Math.round(r.pct / max * 100)}%"></i></span><b>${r.taken ? r.pct + "%" : ""}</b></li>`).join("")}</ol></div></section>`;
+      <ol class="grp-lb">${rows.map((r, i) => `<li class="${r.id === myId() ? "me" : ""}${r.taken ? "" : " none"}"><span class="rk${i === 0 && r.taken ? " top" : ""}">${r.taken ? i + 1 : "–"}</span>${av(r.name, r.id)}<span class="nm"><span>${esc(r.name)}${r.id === myId() ? ` <span class="mini">(You)</span>` : ""}</span><span class="mini">${r.taken ? plural(r.taken, "quiz", "quizzes") + " taken" : "Hasn't played yet"}</span></span><span class="bar" aria-hidden="true"><i style="width:${Math.round(r.pct / max * 100)}%"></i></span><b>${r.taken ? r.pct + "%" : ""}</b></li>`).join("")}</ol></div></section>`;
   }
 
   /* Actions for the pieces above */
@@ -48053,7 +48311,7 @@ hook("boot", boot);
     const curId = GTL.nextListId(lists, x.list, x.arch), cur = lists.find(l => l.id === curId) || null, nArch = lists.filter(l => l.archived).length;
     const activeIds = new Set(lists.filter(l => !l.archived).map(l => l.id)), openAll = x.tasks.filter(t => activeIds.has(t.list_id) && t.status !== "done" && !t.deleted).length;
     const err = x.err ? `<div class="grp-err" role="alert"><span>${esc(x.err)}</span><button type="button" class="btn small" data-act="grp-pt-retry">Try Again</button></div>` : "";
-    const top = `${head2}<span class="n">${openAll} open</span><span class="spacer"></span></h3>`;
+    const top = `<h3 class="fsec">${PT_ICON}<span class="fsec-t">${proj ? "Tasks" : "Project Tasks"} <span class="n">${openAll} open</span></span><span class="spacer"></span></h3>`;
     if (proj) return ptProjHtml(g, x, top, err, activeIds);
     if (!lists.length) return `<section class="grp-sec grp-pt" id="grpPT">${top}${err}<p class="grp-none">Split up the work: make a list for a project, like “BIOL 201 Poster”, then add the first task.</p>${proj && GTL.isDay(g.project_due) ? `<div class="row-actions"><button type="button" class="btn small" data-act="grp-pt-plan">Start From a Plan</button></div>` : ""}</section>`;
     const chips = lists.filter(l => !l.archived || x.arch).map(l => {
@@ -48094,8 +48352,8 @@ hook("boot", boot);
     const empty = `<p class="grp-none">Split up the work: tap Add Task at the bottom right to add the first one, or describe the project and let ${esc(aiWho("AI"))} suggest tasks.</p>`;
     const bf = PT_BFILTERS.some(f => f[0] === x.bf) ? x.bf : "all", pick = f => f === "mine" ? tasks.filter(t => t.assignee_id === me) : f === "unassigned" ? tasks.filter(t => !t.assignee_id && t.status !== "done") : tasks;
     const filters = tasks.length ? `<div class="pt-filters" role="group" aria-label="Show tasks">${PT_BFILTERS.map(([k, l]) => `<button type="button" class="pt-f${bf === k ? " on" : ""}" data-act="grp-pt-bfilter" data-f="${k}" aria-pressed="${bf === k}">${l}${k === "all" ? "" : ` <small>${pick(k).filter(t => t.status !== "done").length}</small>`}</button>`).join("")}</div>` : "";
-    return `<section class="grp-sec grp-pt" id="grpPT">${top}${err}
-      <div class="pt-listbar"><button type="button" class="btn small" data-act="grp-pt-plan">Start From a Plan</button></div>
+    // Start From a Plan sits in the header, at the right like every other section's button, not on a row of its own under it
+    return `<section class="grp-sec grp-pt" id="grpPT">${top.replace(/<\/h3>$/, `<button type="button" class="btn small" data-act="grp-pt-plan">Start From a Plan</button></h3>`)}${err}
       <div class="pt-prog"><div class="score-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pr.pct}" aria-label="Project progress"><i style="width:${pr.pct}%"></i></div><span class="mini">${pr.done} of ${pr.total} done</span></div>
       ${wlHtml}${tasks.length ? "" : empty}${filters}
       ${ptBoard(g, pick(bf), today)}</section>`;
@@ -48740,7 +48998,7 @@ hook("boot", boot);
     openSheet(`<div class="sheet">${head(first ? "Pick Your Color" : "Your Color")}<div class="sheet-body">
       <p style="margin:0">Everywhere in ${esc(g.name)}, your picture, messages, scores and topics${isProj(g) ? ", and your tasks on the board," : ""} show in this color, so everyone can tell who's who at a glance. Each color belongs to one person.</p>
       <div class="mc-grid" role="group" aria-label="Colors">${MEMBER_COLORS.map(c => { const who = taken.get(c), on = mine === c;
-        return `<button type="button" class="mc-sw${on ? " on" : ""}" data-mc="${c}" style="--mc:${c}"${who ? ` disabled title="${esc(who)} has this color"` : ""} aria-pressed="${on}" aria-label="${who ? esc(who) + "'s color" : on ? "Your color" : "Pick this color"}">${who ? esc(initials(who)) : on ? "✓" : ""}</button>`; }).join("")}</div>
+        return `<button type="button" class="mc-sw${on ? " on" : ""}" data-mc="${c}" style="--mc:${c}"${who ? ` disabled title="${esc(who)} has this color"` : ""} aria-pressed="${on}" aria-label="${MC_NAMES[c]}${who ? `, ${esc(who)}'s color` : on ? ", your color" : ""}"${who ? "" : ` title="${MC_NAMES[c]}"`}>${who ? esc(initials(who)) : on ? "✓" : ""}</button>`; }).join("")}</div>
       ${pro ? `<div class="mc-any"><span class="mc-any-h"><b>Any Color</b><span class="pro-badge">PRO</span></span>
           <div class="mc-any-row"><input type="color" id="mcAny" value="${esc((mine || "#3E63DD").toLowerCase())}" aria-label="Pick any color"><input type="text" id="mcHex" value="${esc(mine || "#3E63DD")}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Color code, like #3E63DD"><span class="grp-av mc-prev" id="mcPrev" style="--c:${esc(mine || "#3E63DD")}" aria-hidden="true">${esc(initials(me.display_name || "Me"))}</span><button type="button" class="btn small primary" id="mcUse">Use This Color</button></div>
           <p class="mini mc-msg" id="mcMsg" role="status">${custom ? "You're using your own color." : "Pick any shade. Colors very close to someone else's can't be used."}</p></div>`
@@ -49083,7 +49341,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
       <label class="f"><span class="lh">Course <span class="hint">optional</span></span><input type="text" name="course" maxlength="80" list="grpCourses" value="${esc(edit ? g.course : (ui.filter !== "all" && courseOf(ui.filter) ? courseLabel(courseOf(ui.filter)) : ""))}" placeholder="e.g. PSYC 101"><datalist id="grpCourses">${opts}</datalist></label>
       <div class="f grp-color-pick"><span class="lh">Group Color</span>
         <p class="gc-auto mini" hidden><span class="gc-dot" aria-hidden="true"></span><span class="gc-auto-t"></span></p>
-        <div class="gc-free"><div class="mc-grid gc-grid" role="group" aria-label="Group color">${MEMBER_COLORS.map(c => `<button type="button" class="mc-sw" data-gc="${c}" style="--mc:${c}" aria-pressed="false" aria-label="Use this color"></button>`).join("")}<label class="gc-any" title="Any color"><input type="color" class="gc-any-in" aria-label="Pick any color"><span aria-hidden="true">+</span></label></div></div>
+        <div class="gc-free"><div class="mc-grid gc-grid" role="group" aria-label="Group color">${MEMBER_COLORS.map(c => `<button type="button" class="mc-sw" data-gc="${c}" style="--mc:${c}" aria-pressed="false" aria-label="${MC_NAMES[c]}" title="${MC_NAMES[c]}"></button>`).join("")}<label class="gc-any" title="Any color"><input type="color" class="gc-any-in" aria-label="Pick any color"><span aria-hidden="true">+</span></label></div></div>
         <input type="hidden" name="gcolor" value="">
         <span class="mini">Members with this course in their own planner see the group in their course's color.</span></div>
       <div class="f grp-icon-pick"><span class="lh">Icon <span class="hint">optional, one sticker</span></span>
@@ -49951,8 +50209,8 @@ ${kindPreview("study")}${kindPreview("project")}`;
     const cell = (d, h) => { const a = d.start + h * 3600000; let f = 0; avs.forEach(av => { if (GXP.freeAt(av, a, a + 3600000)) f++; }); return f; };
     const grid = avs.length ? `<div class="ft-grid" role="img" aria-label="How many people are free, by day and time"><span></span>${days.map(d => ftDay(d.start)).join("")}${hours.map(h => `<span class="ft-h">${esc(new Date(2001, 0, 1, h).toLocaleTimeString(undefined, {hour: "numeric"}))}</span>${days.map(d => { const f = cell(d, h); return `<span class="ft-c" style="--a:${Math.round(f / Math.max(1, avs.length) * 100)}%" title="${f} of ${avs.length} free"></span>`; }).join("")}`).join("")}</div>` : "";
     openSheet(`<div class="sheet pro-sheet">${head("Find a Time")}<div class="sheet-body">
-      ${iShare ? `<div class="pr-row"><span class="mini" style="flex:1">${shareMode(g.id) === "auto" ? "Your free times come from your planner." : "You picked your free times."}</span><button type="button" class="btn small" data-act="gx-ft-mine" data-id="${esc(g.id)}">Edit My Free Times</button></div>` : `<div class="gx-box"><span class="gx-bt"><b>Share your free times</b><span class="mini">Tap the hours you're free this week. Only free or busy is shared, never what's in your plan.</span></span><button type="button" class="btn small primary" data-act="gx-ft-mine" data-id="${esc(g.id)}">Pick My Free Times</button></div>`}
-      <div class="pr-row"><span class="pr-lbl">How long</span><div class="segb" role="group" aria-label="How long">${[[30, "30 min"], [60, "1 hour"], [120, "2 hours"]].map(([m, l]) => `<button type="button" data-act="gx-ft-len" data-id="${m}" aria-pressed="${FT.mins === m}">${l}</button>`).join("")}</div></div>
+      ${iShare ? `<div class="pr-row"><span class="mini" style="flex:1">${shareMode(g.id) === "auto" ? "Your free times come from your planner." : "You picked your free times."}</span><button type="button" class="btn small" data-act="gx-ft-mine" data-id="${esc(g.id)}">Edit My Free Times</button></div>` : `<div class="gx-box"><span class="gx-bt"><b>Share Your Free Times</b><span class="mini">Tap the hours you're free this week. Only free or busy is shared, never what's in your plan.</span></span><button type="button" class="btn small primary" data-act="gx-ft-mine" data-id="${esc(g.id)}">Pick My Free Times</button></div>`}
+      <div class="pr-row"><span class="pr-lbl">How Long</span><div class="segb" role="group" aria-label="How long">${[[30, "30 min"], [60, "1 hour"], [120, "2 hours"]].map(([m, l]) => `<button type="button" data-act="gx-ft-len" data-id="${m}" aria-pressed="${FT.mins === m}">${l}</button>`).join("")}</div></div>
       <p class="mini" style="margin:0">${have} of ${ms.length} members shared their free times.${have < ms.length ? " The rest show up once they open Find a Time and share." : ""}${enough ? "" : ` You can add a ${isProj(g) ? "meeting" : "study session"} once at least 2 members have shared.`}</p>
       ${grid}
       ${best.length ? `<h3 class="fsec">Best Times</h3><div class="ft-best" role="radiogroup" aria-label="Best times">${best.map((b, i) => `<button type="button" role="radio" aria-checked="${(FT.pick || 0) === i}" class="pr-kind${(FT.pick || 0) === i ? " on" : ""}" data-act="gx-ft-pick" data-id="${i}"><b>${esc(new Date(b.start).toLocaleString(undefined, {weekday: "short", hour: "numeric", minute: "2-digit"}))}</b><span>${b.free === b.total ? `All ${b.total} free` : `${b.free} of ${b.total} free`}</span></button>`).join("")}</div>` : avs.length ? `<p class="grp-none">No time in the next week works for everyone who shared.</p>` : ""}</div>
@@ -50049,7 +50307,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     RB = {gid: g.id, lines: []};
     openSheet(`<div class="sheet pro-sheet">${head("Rubric Checklist")}<div class="sheet-body gx-rb">
       <p style="margin:0">Paste the rubric or assignment instructions, or pick the PDF. Each requirement becomes a task, so nothing is missed at submission.</p>
-      <label class="f"><span class="lh">Rubric or instructions</span><textarea data-rb-text rows="6" placeholder="- Introduction states the problem (10 points)&#10;- At least 5 peer-reviewed sources&#10;- Slides are 10 minutes or less"></textarea></label>
+      <label class="f"><span class="lh">Rubric or Instructions</span><textarea data-rb-text rows="6" placeholder="- Introduction states the problem (10 points)&#10;- At least 5 peer-reviewed sources&#10;- Slides are 10 minutes or less"></textarea></label>
       <label class="btn" style="position:relative;overflow:hidden;justify-self:start">Pick a PDF<input type="file" accept="application/pdf,.pdf" data-rb-pdf style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
       <div data-rb-list></div></div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-act="gx-rb-go" id="gxRbGo" disabled>Add Tasks</button></div></div>`);
@@ -50095,7 +50353,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     const list = tpls().filter(t => (t.tasks || []).length);
     openSheet(`<div class="sheet pro-sheet">${head("Start From a Template")}<div class="sheet-body">
       ${list.length ? `<ul class="pro-feats">${list.map(t => `<li><span class="pf-t"><b>${esc(t.name)}</b><span class="mini">${t.tasks.length} tasks · saved ${esc(new Date(t.at).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}))}</span></span><button type="button" class="btn small primary" data-act="gx-tpl-use" data-id="${esc(t.id)}">Use</button><button type="button" class="x-btn" data-act="gx-tpl-del" data-id="${esc(t.id)}" aria-label="Delete the ${esc(t.name)} template">${CLOSE}</button></li>`).join("")}</ul><p class="mini" style="margin:0">Due dates are set the same number of days before this project's due date.</p>`
-        : `<p style="margin:0">No templates yet. In a project, open Overview and choose Save as Template.</p>`}</div>
+        : `<p style="margin:0">No templates yet. In a project, open Overview and choose Save Template.</p>`}</div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`);
   }
   // A new project made from a template
@@ -50258,7 +50516,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
   function lqStartSheet(g){
     const quizzes = kindItems(g.id, "quiz").filter(it => quizQs(it).length);
     openSheet(`<div class="sheet pro-sheet">${head("Host a Live Quiz")}<div class="sheet-body"><p style="margin:0">Everyone with the group open answers on their own device. Only multiple-choice questions are used.</p>
-      <ul class="pro-feats">${quizzes.map(it => `<li><span class="pf-t"><b>${esc(it.title)}</b><span class="mini">${quizQs(it).length} questions</span></span><button type="button" class="btn small primary" data-act="gx-lq-go" data-id="${esc(it.id)}">Start</button></li>`).join("")}</ul></div>
+      <ul class="pro-feats">${quizzes.map(it => `<li><span class="pf-t"><b>${esc(it.title)}</b><span class="mini">${plural(quizQs(it).length, "question")}</span></span><button type="button" class="btn small primary" data-act="gx-lq-go" data-id="${esc(it.id)}">Start</button></li>`).join("")}</ul></div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button></div></div>`);
   }
 
@@ -52593,7 +52851,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const askW = !!c && !hasWeight(t) && !shareCat(t) && !isXc(t) && !t.prepFor && !bonusItem(t);
     openSheet(`<form class="sheet">${head(t.mark ? "Edit Your Mark" : "Add Your Mark")}
       <div class="sheet-body">
-        <p style="margin:0"><b>${esc(t.title)}</b>${c ? ` <span class="tag">${esc(courseLabel(c))}</span>` : ""}<br><span class="mini">${shareCat(t) ? `Worth ${fmtW(gradeShare(t))} of your course grade (a share of ${esc(shareCat(t) === "Final" ? "the Final Exam" : typePl(shareCat(t)))}).` : hasWeight(t) ? (weightGuessed(t) ? `<span class="w-est">Worth about ${fmtW(Number(t.weight))} of your course grade (estimated).</span> ${esc(WEIGHT_GUESS_TIP)}` : `Worth ${fmtW(Number(t.weight))} of your course grade.`) : askW ? "No grade weight yet. Add what it's worth if you know it, or leave it blank." : "This task has no grade weight yet, so the mark is saved but won't count toward the course grade."}</span></p>
+        <p style="margin:0"><b>${esc(t.title)}</b>${c ? ` <span class="tag">${esc(courseLabel(c))}</span>` : ""}<br><span class="mini">${shareCat(t) ? `Worth ${fmtW(gradeShare(t))} of your course grade${shareCat(t) === "Final" ? "" : ` (a share of ${esc(typePl(shareCat(t)))})`}.` : hasWeight(t) ? (weightGuessed(t) ? `<span class="w-est">Worth about ${fmtW(Number(t.weight))} of your course grade (estimated).</span> ${esc(WEIGHT_GUESS_TIP)}` : `Worth ${fmtW(Number(t.weight))} of your course grade.`) : askW ? "No grade weight yet. Add what it's worth if you know it, or leave it blank." : "This task has no grade weight yet, so the mark is saved but won't count toward the course grade."}</span></p>
         <label class="f"><span class="lh">Your Mark <span class="hint">a score like 43/50, a percent like 86%, or a letter like B+</span></span><input type="text" id="gmIn" autocomplete="off" maxlength="24" value="${esc(baseInput(t.mark))}" placeholder="e.g. 43/50" autofocus></label>
         ${askW ? `<label class="f gr-w-ask"><span class="lh">What's It Worth? <span class="hint">optional: its share of your course grade, from your course outline</span></span><span class="gr-w-row"><input type="text" id="gmW" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="e.g. 5" aria-describedby="gmWHint"><span aria-hidden="true">%</span></span><span class="mini" id="gmWHint">Skip it if you don't know yet.</span></label>` : ""}
         <div class="chips gr-mk-chips" role="group" aria-label="Other kinds of mark"><button type="button" class="chip" data-gm="Pass">Pass</button><button type="button" class="chip" data-gm="Fail">Fail</button><button type="button" class="chip" data-gm="Excused" title="It won't count toward your grade">Excused / Doesn't Count</button></div>
@@ -53093,7 +53351,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     if (isXc(t)) return `extra credit, up to ${fmtW(Number(t.weight))} on top`;
     const e = EFFW.get(t.id) || {};
     if (e.how === "unw") return `<span class="w-est" title="Nothing in this course has a weight yet, so every mark counts the same.">counted equally</span>`;
-    if (e.how === "cat") return `worth ${fmtW(e.w)} <span class="mini">(a share of ${esc(e.cat === "Final" ? "the Final Exam" : typePl(e.cat))})</span>`;
+    // the Final category is the final exam alone, so "(a share of the Final Exam)" under the Final Exam said nothing
+    if (e.how === "cat") return `worth ${fmtW(e.w)}${e.cat === "Final" ? "" : ` <span class="mini">(a share of ${esc(typePl(e.cat))})</span>`}`;
     if (e.how === "rest") return `<span class="w-est" title="It has no weight of its own, so it shares the ${esc(fmtW(e.of))} your other weights leave with the other items like it.">worth ~${fmtW(e.w)} (a share of what's left)</span>`;
     if (inPts(t)) return `<span class="w-est" title="This course has no weights, so it's graded by points: each item counts by its share of all the points.">worth ~${fmtW(wOf(t))} (by points)</span>`;
     return hasWeight(t) ? (weightGuessed(t) ? `<span class="w-est" title="${esc(WEIGHT_GUESS_TIP)}">worth ~${fmtW(Number(t.weight))} (estimated)</span>` : `worth ${fmtW(Number(t.weight))}`) : "not counted yet";
@@ -53108,8 +53367,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       return `<li class="${fbk ? "gr-has-drop" : ""}${nw ? " gr-nw" : ""}"><button class="gr-row-main" data-act="${fbk ? "lms-fb" : "edit-task"}" data-id="${esc(t.id)}"${fbk ? ` aria-expanded="${open}"` : ""}><span class="gr-row-t">${t.markNew && t.mark ? `<span class="gr-newmark" title="New mark from your last sync" aria-label="New mark"></span>` : ""}${esc(t.title)}${isXc(t) ? ` <span class="pill gr-xc-pill" title="Extra credit: what you earn on it is added on top of your course grade">Extra Credit</span>` : nw ? ` <span class="pill gr-nw-pill" title="Shown, but not counted in the course grade until it has a weight">No weight yet</span>` : bon ? ` <span class="pill gr-nw-pill" title="Bonus on top of 100%: it counts toward the course's bonus, not as a weighted item">Bonus</span>` : ""}${fbk ? ` <span class="pill lms-fbpill">${what}<span class="gr-chev" aria-hidden="true">▾</span></span>` : ""}</span><span class="mini">${esc(t.type)}, ${ex ? "not counted" : bon ? "counts toward the course's bonus" : wText(t)}${t.due ? `, due ${esc(fmtShort(t.due))}` : ""}${p != null ? vsPill(t) : ""}${swingId === t.id ? ` <span class="pill gr-swing">Biggest Swing</span>` : ""}${dropped && dropped.has(t.id) ? ` <span class="pill gr-dropped">Dropped</span>` : ""}${ex ? ` <span class="pill gr-exc" title="Left out of your grade. The rest of the course makes up its share.">Excused</span>` : ""}${mz ? ` <span class="pill gr-missed" title="It can't be handed in any more, so it counts as 0 until it has a mark">Missed, counted as 0</span>` : ""}</span></button>
         ${p != null ? `<button class="gr-mk" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Edit mark for ${esc(t.title)}"><b>${fmtP(p)}</b>${Number(t.mark.outOf) !== 100 || t.mark.letter || t.mark.pf || isNum(t.mark.before) ? `<span class="mini">${esc(fmtMark(t.mark))}</span>` : ""}</button>`
           : ex ? `<button class="btn small" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Change excused for ${esc(t.title)}">Excused</button>`
-          : mz ? `<span class="gr-mz-acts"><button class="btn small" data-act="g-handed" data-id="${esc(t.id)}">I Still Handed It In</button><button class="btn small" data-act="g-mark" data-id="${esc(t.id)}">Mark</button></span>`
-          : `<button class="btn small" data-act="g-mark" data-id="${esc(t.id)}">${t.status === "done" ? "Add Mark" : "Mark"}</button>`}${fbk ? `<div class="gr-drop" data-drop="${esc(t.id)}"${open ? "" : " hidden"}>${open && window.SBLMS_FBBODY ? SBLMS_FBBODY(t) : ""}</div>` : ""}</li>`;
+          : mz ? `<span class="gr-mz-acts"><button class="btn small" data-act="g-handed" data-id="${esc(t.id)}">I Still Handed It In</button><button class="btn small" data-act="g-mark" data-id="${esc(t.id)}">Add Mark</button></span>`
+          : `<button class="btn small" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Add Mark for ${esc(t.title)}">Add Mark</button>`}${fbk ? `<div class="gr-drop" data-drop="${esc(t.id)}"${open ? "" : " hidden"}>${open && window.SBLMS_FBBODY ? SBLMS_FBBODY(t) : ""}</div>` : ""}</li>`;
     }).join("");
   }
   // One plain sentence about where a course stands
@@ -54032,7 +54291,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     return Object.assign(base, {url: saidHost && regDomain(src.host) === regDomain(saidHost) ? said : src.url, host: pageHost, official: own, web: true, recalled: false});
   }
   const gsave = () => (state.settings && state.settings.grades) || {};
-  const scaleRow = (l, v) => `<div class="gr-scale-row"><label><span class="sr">${esc(tr("gr.sc.letter", "Letter"))}</span><input type="text" name="sl" maxlength="4" value="${esc(l)}" placeholder="A" autocomplete="off" autocapitalize="characters" spellcheck="false" data-noenter></label><label><span class="sr">${esc(tr("gr.sc.pct", "Lowest percent"))}</span><input type="number" name="sp" min="0" max="100" step="0.5" inputmode="decimal" value="${v == null ? "" : esc(r1(v))}" placeholder="90" data-noenter></label><button type="button" class="icon-btn gr-scale-del" aria-label="${esc(tr("gr.sc.remove", "Remove this letter"))}" title="${esc(tr("gr.sc.remove", "Remove this letter"))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+  const scaleRow = (l, v) => `<div class="gr-scale-row"><label><span class="sr">${esc(tr("gr.sc.letter", "Letter"))}</span><input type="text" name="sl" maxlength="4" value="${esc(l)}" placeholder="A" autocomplete="off" autocapitalize="characters" spellcheck="false" data-noenter></label><label><span class="sr">${esc(tr("gr.sc.pct", "Lowest Percent"))}</span><input type="number" name="sp" min="0" max="100" step="0.5" inputmode="decimal" value="${v == null ? "" : esc(r1(v))}" placeholder="90" data-noenter></label><button type="button" class="icon-btn gr-scale-del" aria-label="${esc(tr("gr.sc.remove", "Remove this letter"))}" title="${esc(tr("gr.sc.remove", "Remove this letter"))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
   /* Weights over 100%: tick the work that's extra credit and give each one its extra-credit weight (what it can add on top of
      100%), or ("fix") just correct the weights. Only work with its own weight is listed (a category's share is set in Grade Settings). */
   function xcSheet(cid, fix){
@@ -54105,7 +54364,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
             <div id="gsPasteBox" hidden><label class="f"><span class="lh">${esc(tr("gr.sc.pasteLbl", "Paste the scale here"))}</span><textarea id="gsPaste" rows="5" data-noenter class="gr-scale-in" placeholder="A+ 90-100&#10;A 85-89&#10;A- 80-84"></textarea></label><button type="button" class="btn small primary${aiReady() ? " ai-btn" : ""}" id="gsPasteGo">${aiReady() ? AI_ICON + " " : ""}${esc(tr("gr.sc.read", "Read It"))}</button></div>
             <p class="status-msg" id="gsMsg" aria-live="polite" role="status"></p>
           </div>
-          <div class="gr-scale-head" aria-hidden="true"><span>${esc(tr("gr.sc.letter", "Letter"))}</span><span>${esc(tr("gr.sc.pct", "Lowest percent"))}</span><span></span></div>
+          <div class="gr-scale-head" aria-hidden="true"><span>${esc(tr("gr.sc.letter", "Letter"))}</span><span>${esc(tr("gr.sc.pct", "Lowest Percent"))}</span><span></span></div>
           <div id="gsRows" class="gr-scale-rows">${g.scale.map(x => scaleRow(x[0], Number(x[1]))).join("")}</div>
           <div class="gr-scale-acts"><button type="button" class="btn small" id="gsAdd">+ ${esc(tr("gr.sc.add", "Add a Letter"))}</button><label class="gr-preset"><span>${esc(tr("gr.sc.preset", "Standard Scale"))}</span><select id="gsPreset"><option value="">${esc(tr("gr.sc.presetPick", "Choose…"))}</option>${Object.entries(SCALES).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join("")}</select></label><label class="mi-check"><input type="checkbox" name="all"${g.ownScale ? "" : " checked"}> Use This Scale for All My Courses</label></div>
         </div>
@@ -54828,7 +55087,10 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
     const f = v => v.toFixed(1), mid = Math.round((dom.lo + dom.hi) / 2 / 5) * 5;
     const ticks = [dom.hi, mid, dom.lo].filter((v, i, a) => a.indexOf(v) === i);
     const yOf = v => GTREND.xy(0, 1, v, dom, box).y;
-    const last = P[n - 1], below = last.y < 30;
+    // the end label goes above the last point, or below it near the top; and away from the goal line, whose dashes showed
+    // through the gap between "72%" and "C-" (it read "72%.C-")
+    const last = P[n - 1], gy = d.goal != null ? yOf(d.goal) : null, hits = y => gy != null && gy > y - 13 && gy < y + 4;
+    let below = last.y < 30; if (hits(below ? last.y + 19 : last.y - 10) && !hits(below ? last.y - 10 : last.y + 19) && (below || last.y + 19 < H - 22)) below = !below;
     const sum = sumText(d.sum), name = courseLabel(d.c);
     const desc = tr("trend.desc", "Running grade for {course} after each of {n} graded items, from {first} to {last}.", {course: name, n: SBI18N.fmtN(n), first: pctTxt(d.pts[0].pct), last: lastTxt(d)})
       + (d.goal != null ? " " + tr("trend.descgoal", "Your goal is {goal}.", {goal: pctTxt(d.goal)}) : "");
@@ -55745,6 +56007,7 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
     const bigTxt = T.mv.big && Math.abs(T.mv.big.d) >= 0.3 ? tr("tl.big", "Biggest week: {d} in the week ending {w}{why}.", {d: (T.mv.big.d > 0 ? "+" : "−") + SBI18N.fmtN(r1(Math.abs(T.mv.big.d))), w: fmtShort(T.mv.big.key), why: T.why ? tr("tl.why", ", mostly {x}", {x: T.why}) : ""}) : "";
     const first = T.avg.find(p => p.v != null);
     const desc = tr("tl.desc", "Your average across courses at the end of each week, from {a} to {b}.", {a: first ? P(first.v) : "", b: last.v != null ? P(last.v) : ""});
+    // held to its max height on a wide card, the drawing sits at the left (under the title and legend), not floating mid-card
     const svg = `<svg class="gi-tl-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(desc + " " + bigTxt)}">
       ${ticks.map(v => `<line class="gi-tl-grid" x1="${box.l}" x2="${box.l + box.w}" y1="${xy(0, v).y.toFixed(1)}" y2="${xy(0, v).y.toFixed(1)}"/><text class="gi-tl-ax" x="${box.l - 6}" y="${(xy(0, v).y + 4).toFixed(1)}" text-anchor="end">${v}%</text>`).join("")}
       ${T.series.map(s => `<path class="gi-tl-c" d="${path(s.pts)}" style="stroke:${esc(s.gr.c.color)}"/>`).join("")}
@@ -55944,14 +56207,14 @@ var SBEST = (() => {
       <div class="est-t"><b>${esc(t.title)}</b><span class="mini">${c ? esc(courseLabel(c)) + " · " : ""}${esc(t.type || "Task")} · ${esc(relDue(t))}</span></div>
       <div class="est-picks" role="group" aria-label="Time for ${esc(t.title)}">
         ${PICKS.map(([h, l]) => `<button type="button" class="est-pick" data-act="est-pick" data-id="${esc(t.id)}" data-h="${h}" aria-pressed="${on(h)}">${l}</button>`).join("")}
-        <label class="est-own"><input type="number" min="0.25" max="200" step="0.25" inputmode="decimal" data-est-own="${esc(t.id)}" value="${custom ? esc(cur) : ""}" placeholder="h" aria-label="Hours for ${esc(t.title)}"><span>h</span></label>
+        <label class="est-own"><input type="number" min="0.25" max="200" step="0.25" inputmode="decimal" data-est-own="${esc(t.id)}" value="${custom ? esc(cur) : ""}" placeholder="Other" aria-label="Hours for ${esc(t.title)}"><span>h</span></label>
       </div>
       <button type="button" class="est-sug${cur != null && Math.abs(cur - sg.h) < 0.01 ? " used" : ""}" data-act="est-pick" data-id="${esc(t.id)}" data-h="${sg.h}" title="${sg.ai ? "Suggested by " + esc(aiWho("AI")) : "Based on your past tasks, or what's typical"}">${sg.ai ? AI_ICON + " " : ""}Suggested ${esc(fmt(sg.h))}</button>
     </li>`;
   }
   function body(){
     const L = list(S.all), n = Object.keys(S.pick).filter(id => L.some(t => t.id === id)).length, more = list(true).length - list(false).length;
-    return `<p style="margin:0">How long will each take? Tap a time or the suggestion. Today's Plan uses these to spread your work before each due date.</p>
+    return `<p style="margin:0">How long will each take? ${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} a time or the suggestion. Today's Plan uses these to spread your work before each due date.</p>
       <div class="est-bar">
         <div class="segb" role="group" aria-label="Which tasks"><button type="button" data-act="est-scope" data-id="soon" aria-pressed="${!S.all}">Due in 2 Weeks</button><button type="button" data-act="est-scope" data-id="all" aria-pressed="${S.all}">All Without a Time${more > 0 ? ` (${more} more)` : ""}</button></div>
         <span class="spacer"></span>
@@ -58786,7 +59049,7 @@ function cleanFile(r) {
     if (!got && !url) return "";
     return c2Box("notes", "Syllabus", "", `<div class="bs-course">
       ${got ? `<details class="lms-syl"><summary>Read the Syllabus</summary><div class="lms-syl-t">${esc(got.text.slice(0, 24000)).replace(/\n/g, "<br>")}</div></details>` : `<p class="mini" style="margin:0">Sync with ${esc(P.name)} on this device to read it here.</p>`}
-      <div class="bs-btns" style="margin-top:6px">${got ? `<button class="btn small" data-act="${A}-syl" data-id="${esc(course.id)}" data-k="${esc(k)}">Find Dates and Weights</button>` : ""}${url && safeUrl(url) ? `<a class="btn small" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open in ${esc(P.name)}</a>` : ""}</div></div>`);
+      <div class="bs-btns" style="margin-top:6px">${got ? `<button class="btn small" data-act="${A}-syl" data-id="${esc(course.id)}" data-k="${esc(k)}">Find Dates and Weights</button>` : ""}${url && safeUrl(url) ? `<a class="btn small" href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer">Open in ${esc(P.name)}</a>` : ""}</div></div>`);
   }
 
   /* Buttons */
@@ -60133,7 +60396,7 @@ var TP_DATA = [];
       cafe_bean: `${D(LG("ca-bn-g", [[0, "#A8703C"], [1, "#5A3A1E"]], 0, 0, .7, 1))}<path d="M30 3q-4 5 0 9M38 2q-4 5 0 9" fill="none" stroke="#C8AE94" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="32" cy="36" rx="20" ry="25" fill="url(#ca-bn-g)" transform="rotate(-18 32 36)" ${SO}/><path d="M44 16C38 24 46 38 38 48C35 52 32 56 28 59" fill="none" stroke="#3A2412" stroke-width="3.2" stroke-linecap="round"/><path d="M17 26Q19 18 26 15" fill="none" stroke="#D9A06A" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>${EYES(22, 34, 35, 2.6)}<path d="M24.5 40q3.5 3 7 0" fill="none" stroke="#FFE8CC" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="17.5" cy="40" rx="3" ry="2" fill="#FF8FA8" opacity=".75"/><ellipse cx="37.5" cy="39.5" rx="2.6" ry="1.8" fill="#FF8FA8" opacity=".75"/>`,
       cafe_croissant: `${D(LG("ca-cr-g", [[0, "#F6C47A"], [1, "#C77A2E"]]))}<path d="M4 44C3 36 9 31 16 33L19 46C13 50 5 50 4 44Z" fill="url(#ca-cr-g)" ${SO}/><path d="M60 44C61 36 55 31 48 33L45 46C51 50 59 50 60 44Z" fill="url(#ca-cr-g)" ${SO}/><ellipse cx="19" cy="37" rx="9.5" ry="12" transform="rotate(-30 19 37)" fill="url(#ca-cr-g)" ${SO}/><ellipse cx="45" cy="37" rx="9.5" ry="12" transform="rotate(30 45 37)" fill="url(#ca-cr-g)" ${SO}/><ellipse cx="32" cy="34" rx="12.5" ry="16" fill="url(#ca-cr-g)" ${SO}/><path d="M24 24Q27 20 32 19" fill="none" stroke="#FFE3B0" stroke-width="2.6" stroke-linecap="round"/><path d="M12 32Q15 29 19 29M52 32Q49 29 45 29" fill="none" stroke="#FFE3B0" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>${EYES(27, 37, 34, 2.4)}${BLUSH(23.5, 40.5, 39)}${SMILE(32, 39, 2.6)}`,
       cafe_moka: `${D(LG("ca-mk-g", [[0, "#F2EEE8"], [1, "#B8AEA4"]], 0, 0, 1, 0))}<path d="M47 14H55V29L49 35" fill="none" stroke="#2B2233" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M47 14H55V29L49 35" fill="none" stroke="#5A3A24" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 10L6 7L15 19Z" fill="#DCD5CC" ${SO}/><path d="M15 10H49L43 30H21Z" fill="url(#ca-mk-g)" ${SO}/><ellipse cx="32" cy="8" rx="5" ry="3" fill="#4A2F1C" ${SO}/><rect x="19" y="28" width="26" height="7" rx="1.5" fill="#CFC6BB" ${SO}/><path d="M21 35H43L51 59H13Z" fill="url(#ca-mk-g)" ${SO}/><path d="M25 14L27 26M24 39L20 56" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>${EYES(27, 39, 45, 2.5)}${BLUSH(22.5, 43.5, 50)}${SMILE(33, 50, 2.8)}`,
-      cafe_pulse: `${D(LG("ca-pl-g", [[0, "#FFFCF7"], [1, "#EFE3D2"]], 0, 0, 1, 0))}<path d="M15 12H49L45 60H19Z" fill="url(#ca-pl-g)" ${SO}/><rect x="11" y="7" width="42" height="8" rx="3" fill="#6B4226" ${SO}/><rect x="19" y="3" width="26" height="6" rx="3" fill="#8A5A2B" ${SO}/><path d="M16.2 25H47.8L46.3 45H17.7Z" fill="#B07A45" ${SO}/><path d="M18 35H25L28 29L32 42L35.5 32L37.5 35H46" fill="none" stroke="#FFF6E8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 18V22M22 49V55" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M39 52.5c-1.2-1.6-3.8-.9-3.2 1 .4 1.2 2 2.2 3.2 3 1.2-.8 2.8-1.8 3.2-3 .6-1.9-2-2.6-3.2-1z" fill="#E88A7A"/>`,
+      cafe_pulse: `${D(LG("ca-pl-g", [[0, "#FFFCF7"], [1, "#EFE3D2"]], 0, 0, 1, 0))}<path d="M15 12H49L45 60H19Z" fill="url(#ca-pl-g)" ${SO}/><rect x="11" y="7" width="42" height="8" rx="3" fill="#6B4226" ${SO}/><rect x="19" y="3" width="26" height="6" rx="3" fill="#8A5A2B" ${SO}/><path d="M16.2 25H47.8L46.3 45H17.7Z" fill="#B07A45" ${SO}/><g transform="rotate(30 32 35)"><ellipse cx="32" cy="35" rx="5" ry="7" fill="#6B4226" stroke="#FFF6E8" stroke-width="1.8"/><path d="M32.6 28.6q-3 6.4 0 12.8" fill="none" stroke="#FFF6E8" stroke-width="1.8" stroke-linecap="round"/></g><path d="M22 18V22M22 49V55" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M39 52.5c-1.2-1.6-3.8-.9-3.2 1 .4 1.2 2 2.2 3.2 3 1.2-.8 2.8-1.8 3.2-3 .6-1.9-2-2.6-3.2-1z" fill="#E88A7A"/>`,
       cafe_roll: `${D(RG("ca-rl-g", [[0, "#F2BE80"], [1, "#C98440"]]))}<circle cx="32" cy="32" r="27" fill="url(#ca-rl-g)" ${SO}/><path d="M32 31C34 29 36 32 34 35C31 38 26 35 27 30C28 24 36 23 39 28C43 34 39 42 32 43C24 44 18 37 19 30C20 21 29 16 37 18C46 21 50 30 47 39C44 48 34 52 26 49" fill="none" stroke="#8A5A2B" stroke-width="3.6" stroke-linecap="round"/><path d="M11 22Q16 26 20 20T30 18T40 16T52 22M9 38Q15 42 20 36M46 46Q50 50 55 42" fill="none" stroke="#FFF8EC" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`,
       cafe_muffin: `${D(LG("ca-mf-t", [[0, "#E8B070"], [1, "#B87838"]]), LG("ca-mf-w", [[0, "#F2C9A0"], [1, "#D99A68"]]))}<path d="M13 35H51L46 60H18Z" fill="url(#ca-mf-w)" ${SO}/><path d="M22 38L24 58M32 38V59M42 38L40 58" stroke="#B87838" stroke-width="2.2" stroke-linecap="round"/><path d="M9 36C6 28 12 21 19 22C21 13 30 9 37 12C44 10 51 16 50 23C57 25 59 33 55 37C40 41 24 41 9 36Z" fill="url(#ca-mf-t)" ${SO}/><path d="M16 27Q20 21 26 20" fill="none" stroke="#FFE3B0" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="25" cy="30" rx="2.4" ry="1.8" fill="#4A2E1A"/><ellipse cx="36" cy="22" rx="2.4" ry="1.8" fill="#4A2E1A"/><ellipse cx="44" cy="31" rx="2.4" ry="1.8" fill="#4A2E1A"/><ellipse cx="31" cy="15" rx="2" ry="1.5" fill="#4A2E1A"/>${EYES(26, 38, 46, 2.4)}${BLUSH(21.5, 42.5, 51)}${SMILE(32, 50, 2.6)}`,
       cafe_perk: `<path d="M16 50L9 61M48 50L55 61" stroke="#2B2233" stroke-width="7" stroke-linecap="round"/><path d="M16 50L9 61M48 50L55 61" stroke="#8A5A2B" stroke-width="3.5" stroke-linecap="round"/><rect x="6" y="5" width="52" height="47" rx="6" fill="#B07A45" ${SO}/><rect x="11" y="10" width="42" height="37" rx="3" fill="#3B3330"/>${TXTX("PERK", 32, 26.5, 13, "#FFF6E8")}${TXTX("UP!", 32, 42, 13.5, "#F4D08A")}`
@@ -60181,7 +60444,7 @@ var TP_DATA = [];
   TP_DATA.push({
     theme: "sunset",
     pack: {name: "Golden Hour Shore", items: {
-      sunset_starnurse: `${D(LG("ss-sn-g", ["#FFB29A", "#F0566C"]))}<path d="${star(32, 36, 28, 14, .3)}" fill="url(#ss-sn-g)" ${SO}/><g fill="#FFD9C2"><circle cx="32" cy="22" r="1.7"/><circle cx="47" cy="31" r="1.7"/><circle cx="17" cy="31" r="1.7"/><circle cx="23" cy="50" r="1.7"/><circle cx="41" cy="50" r="1.7"/></g><path d="M22.5 16L24.8 5.6Q32 2.2 39.2 5.6L41.5 16Q32 19 22.5 16Z" fill="#FFFDFB" ${SO}/><path d="${heart(32, 10.4, 3.4)}" fill="#F0566C"/>${EYES(26, 38, 35, 2.6)}${SMILE(32, 40, 3)}${BLUSH(21, 43, 40)}`,
+      sunset_starnurse: `${D(LG("ss-sn-g", ["#FFB29A", "#F0566C"]))}<path d="${star(32, 36, 28, 14, .3)}" fill="url(#ss-sn-g)" ${SO}/><g fill="#FFD9C2"><circle cx="32" cy="22" r="1.7"/><circle cx="47" cy="31" r="1.7"/><circle cx="17" cy="31" r="1.7"/><circle cx="23" cy="50" r="1.7"/><circle cx="41" cy="50" r="1.7"/></g>${EYES(26, 38, 35, 2.6)}${SMILE(32, 40, 3)}${BLUSH(21, 43, 40)}`,
       sunset_gull: `${D(LG("ss-gl-sun", ["#FFE08A", "#FF8A6A"]) + LG("ss-gl-b", ["#FFFFFF", "#EDE3F0"]))}<circle cx="20" cy="21" r="15" fill="url(#ss-gl-sun)"/><path d="M26 53v6M35 53v6M23 59h6M32 59h6" stroke="#FF9A4A" stroke-width="3" stroke-linecap="round"/><path d="M4 33L16 34C18 20 28 11 40 11C51 11 56 19 54 29C58 42 46 54 30 54C20 54 13 50 11 44L4 46Q8 39.5 4 33Z" fill="url(#ss-gl-b)" ${SO}/><path d="M42 36C40 29 29 28 21 32C15 35 12 41 13 46C21 47.5 36 46 42 36Z" fill="#CFC9DE" ${SOw(2.2)}/><path d="M20 42Q28 41 34 37M18 38Q24 35 30 34" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" opacity=".85"/><path d="M52 23.5L62 27.5L52 31.5Z" fill="#FFB443" ${SOw(2)}/><circle cx="44" cy="21.5" r="2.8" fill="#2B2233"/><circle cx="44.9" cy="20.5" r=".9" fill="#fff"/><ellipse cx="46" cy="29" rx="3.2" ry="2.1" fill="#FF8FA8" opacity=".75"/>`,
       sunset_hermit: `${D(LG("ss-hc-s", ["#FFE6D2", "#F59C86"]) + LG("ss-hc-b", ["#FF8A6A", "#E8483A"]))}<path d="M18 40C12 22 26 5 42 7C57 9 63 26 56 40C49 51 29 53 18 40Z" fill="url(#ss-hc-s)" ${SO}/><path d="M43 35C38 37 34 31 38 27C42 23 50 27 48 33C46 41 33 43 30 34C27 26 33 15 44 16" fill="none" stroke="#D96A6A" stroke-width="2.6" stroke-linecap="round"/>${SH(30, 14, 5, 2.6)}<path d="M13 52l-7 5M17 55l-4 6M28 55l3 6" ${SO}/><path d="M18 39L15 30M26 39L27 29" ${SO}/><ellipse cx="23" cy="47" rx="13" ry="9.5" fill="url(#ss-hc-b)" ${SO}/><path d="M11 34C3 34 1 45 7 48C11 50 15 47 14 44L9.5 43.5Z" fill="#FF7A5A" ${SO}/><circle cx="14.5" cy="27.5" r="4.4" fill="#fff" ${SOw(2.2)}/><circle cx="27.5" cy="26.5" r="4.4" fill="#fff" ${SOw(2.2)}/><circle cx="15.2" cy="28" r="2" fill="#2B2233"/><circle cx="28.2" cy="27" r="2" fill="#2B2233"/>${SMILE(23, 48, 2.6)}<ellipse cx="15.5" cy="48" rx="2.8" ry="1.8" fill="#FFB3B3" opacity=".9"/><ellipse cx="31" cy="48" rx="2.8" ry="1.8" fill="#FFB3B3" opacity=".9"/>`,
       sunset_sun: `${D(`<clipPath id="ss-su-c"><circle cx="32" cy="32" r="27"/></clipPath>` + LG("ss-su-sky", ["#FFD27A", "#FF9A6A", "#F07A8A"]) + LG("ss-su-sea", ["#9A4A7A", "#5B2A5E"]) + LG("ss-su-sun", ["#FFF1B8", "#FFB45A"]))}<g clip-path="url(#ss-su-c)"><rect x="0" y="0" width="64" height="40" fill="url(#ss-su-sky)"/><rect x="7" y="15" width="15" height="3.4" rx="1.7" fill="#FFE2C8" opacity=".8"/><rect x="43" y="21" width="13" height="3" rx="1.5" fill="#FFE2C8" opacity=".7"/><circle cx="32" cy="39" r="16" fill="url(#ss-su-sun)"/><rect x="0" y="39" width="64" height="26" fill="url(#ss-su-sea)"/><rect x="21" y="43" width="22" height="2.8" rx="1.4" fill="#FFC06B"/><rect x="25" y="48.5" width="14" height="2.6" rx="1.3" fill="#FFC06B" opacity=".85"/><rect x="28.5" y="53.5" width="7" height="2.4" rx="1.2" fill="#FFC06B" opacity=".7"/></g><circle cx="32" cy="32" r="27" fill="none" ${SO}/><path d="M24.5 31q2.5 2.2 5 0M34.5 31q2.5 2.2 5 0" fill="none" stroke="#2B2233" stroke-width="2.2" stroke-linecap="round"/>${SMILE(32, 35, 2.2)}${BLUSH(23, 41, 35)}`,
@@ -60845,7 +61108,7 @@ var TP_DATA = [];
         <rect x="51" y="14" width="10" height="7" rx="2" fill="#86D0E6" ${SO} transform="rotate(35 56 17.5)"/>
         <g fill="#8FD3F0" ${HW(1.6)}><path d="M58 27q-2 3 0 4.5 2-1.5 0-4.5z"/><path d="M53 31q-2 3 0 4.5 2-1.5 0-4.5z"/><path d="M61 34q-2 3 0 4.5 2-1.5 0-4.5z"/></g>
         <rect x="7" y="24" width="37" height="34" rx="8" fill="url(#gd-wc-g1)" ${SO}/>
-        <path d="M11 42h7l3-7 4 13 4-10 3 4h8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        ${BLOSSOM(25.5, 42, 12, "#FFFDF6", 1.6)}
         ${SH(14, 29, 4, 2, -20)}`,
       gardening_packet: `<defs>${LG("gd-pk-g1", "#D6F0C0", "#A9D88C")}</defs>
         <rect x="11" y="5" width="42" height="55" rx="4" fill="#FFF5DC"/>
@@ -61154,10 +61417,10 @@ var TP_DATA = [];
         ${BLOSSOM(32, 44, 13, "#F5C451", 0, "#FFE9A8")}
         ${SH(16, 11, 3, 1.5, -20)}`,
       lunarnewyear_dumpling: `<defs>${LG("ln-dp-g1", "#FFFFFF", "#F4E4CC")}</defs>
+        <path d="M25 13q-3-3 0-6t0-6M39 13q3-3 0-6t0-6" fill="none" stroke="#C9B49A" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>
+        <g fill="#FFFDF8" ${SO}><circle cx="19.5" cy="23.5" r="4.2"/><circle cx="25.7" cy="20" r="4.4"/><circle cx="32" cy="18.8" r="4.5"/><circle cx="38.3" cy="20" r="4.4"/><circle cx="44.5" cy="23.5" r="4.2"/></g>
         <path d="M5 45c0-16 12-27 27-27s27 11 27 27c0 8-6 12-13 12H18C11 57 5 53 5 45z" fill="url(#ln-dp-g1)" ${SO}/>
         <path d="M12 30q3 3 2 7M52 30q-3 3-2 7M18 24q3 4 2 8M46 24q-3 4-2 8" stroke="#D9C3A0" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-        <path d="M19 22L21 8q11-4 22 0l2 14q-13-5-26 0z" fill="#fff" ${SO}/>
-        <rect x="30.2" y="10" width="3.6" height="9" rx=".8" fill="#E0463C"/><rect x="27.5" y="12.7" width="9" height="3.6" rx=".8" fill="#E0463C"/>
         ${EY(23, 41, 40, 2.8)}${BL(17, 47, 46)}${SM(32, 45, 3)}`,
       lunarnewyear_mandarin: `<defs>${RG("ln-md-g1", "#FFC56B", "#EE7417", .35, .3)}</defs>
         <circle cx="32" cy="37" r="23" fill="url(#ln-md-g1)" ${SO}/>
@@ -61240,7 +61503,7 @@ var TP_DATA = [];
         ${SH(27, 45, 2.6, 1.4)}`,
       valentines_candy: `<defs>${LG("vl-cd-g1", "#FFD6E2", "#FFAEC6", 1, 1)}</defs>
         <path d="M32 58S4 42 4 22A13.5 13.5 0 0 1 32 16a13.5 13.5 0 0 1 28 6c0 20-28 36-28 36z" fill="url(#vl-cd-g1)" ${SO}/>
-        ${TX("BE", 32, 31, 12, "#B8264E")}${TX("MINE", 32, 44, 12, "#B8264E")}
+        ${TX("BE", 32, 29.5, 11.5, "#B8264E")}${TX("MINE", 32, 40.5, 10.5, "#B8264E")}
         ${SH(15, 17, 4.5, 2.4, -40, .8)}`,
       valentines_rose: `<defs>${LG("vl-rs-g1", "#FF6F92", "#C8264E", 1, 1)}</defs>
         <path d="M32 36v25" stroke="#3E8E4A" stroke-width="4.5" stroke-linecap="round"/>
@@ -61336,7 +61599,7 @@ var TP_DATA = [];
       stpatricks_rainbow: `<path d="M${32 - 16.8} 46A16.8 16.8 0 0 1 ${32 + 16.8} 46" fill="none" stroke="#2B2233" stroke-width="24.6"/>${rbR.map((r, i) => `<path d="M${f1(32 - r)} 46A${r} ${r} 0 0 1 ${f1(32 + r)} 46" fill="none" stroke="${rbC[i]}" stroke-width="4.5"/>`).join("")}<path d="M12 36A20 20 0 0 1 22 26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".6"/>${cloud(14, 49, "#fff", EYES(11, 18, 50, 1.7) + `<path d="M13 53q1.5 1.3 3 0" fill="none" stroke="#2B2233" stroke-width="1.6" stroke-linecap="round"/>`)}${cloud(50, 49, "#fff")}${SPARK(54, 12, 4.5, "#F7D65A")}${SPARK(9, 16, 3.2, "#62C77A")}`,
       stpatricks_hat: `${GR("sp-ht-g", "#48B86C", "#1F7A44", 1, 0)}<ellipse cx="32" cy="52" rx="28" ry="8" fill="#1A6A3A" ${SO}/><path d="M15 12Q32 7 49 12L46 51Q32 55 18 51Z" fill="url(#sp-ht-g)" ${SO}/><path d="M17.5 38Q32 42 46.5 38L46 48Q32 52 18 48Z" fill="#154E2C"/><rect x="26" y="37" width="12" height="12" rx="2.5" fill="none" stroke="#F2C24A" stroke-width="3.2"/><rect x="26" y="37" width="12" height="12" rx="2.5" fill="none" stroke="#2B2233" stroke-width=".8" opacity=".5"/><path d="M22 15L21 34" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".35"/><g transform="translate(44 38) scale(.32)">${[0, 120, 240].map(a => `<path d="${LEAF}" transform="rotate(${a})" fill="#7EE09C" stroke="#2B2233" stroke-width="5"/>`).join("")}</g>`,
       stpatricks_horseshoe: `${GR("sp-hs-g", "#FFE48A", "#E0A21A", 1, 1)}<path d="M17 11V31a15 15 0 0 0 30 0V11" fill="none" stroke="#2B2233" stroke-width="15" stroke-linecap="round"/><path d="M17 11V31a15 15 0 0 0 30 0V11" fill="none" stroke="url(#sp-hs-g)" stroke-width="10" stroke-linecap="round"/><path d="M14.5 13V30" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".6"/><g fill="#9A6A08"><circle cx="17" cy="17" r="1.6"/><circle cx="17" cy="27" r="1.6"/><circle cx="21" cy="40" r="1.6"/><circle cx="47" cy="17" r="1.6"/><circle cx="47" cy="27" r="1.6"/><circle cx="43" cy="40" r="1.6"/></g><g transform="translate(32 25) scale(.42)">${[0, 120, 240].map(a => `<path d="${LEAF}" transform="rotate(${a})" fill="#4CC07A" stroke="#2B2233" stroke-width="4.5"/>`).join("")}</g>${SPARK(55, 52, 4.5, "#F7D65A")}${SPARK(8, 52, 3.2, "#F7D65A")}`,
-      stpatricks_nursecoin: `${RG("sp-nc-g", "#FFE88F", "#EBA91C")}<circle cx="32" cy="38" r="21" fill="url(#sp-nc-g)" ${SO}/><circle cx="32" cy="38" r="16.5" fill="none" stroke="#D8961A" stroke-width="2"/><path d="M16 22Q32 8 48 22L45.5 29Q32 23 18.5 29Z" fill="#fff" ${SO}/><path d="M30.2 14.6h3.6v3h3v3.6h-3v3h-3.6v-3h-3v-3.6h3z" fill="#3DB36A"/>${EYES(25.5, 38.5, 39, 2.6)}${SMILE(32, 44.5, 3)}${BLUSH(20, 44, 45)}${SHINE(19, 34, 3.6, 2.2)}`,
+      stpatricks_nursecoin: `${RG("sp-nc-g", "#FFE88F", "#EBA91C")}<circle cx="32" cy="38" r="21" fill="url(#sp-nc-g)" ${SO}/><circle cx="32" cy="38" r="16.5" fill="none" stroke="#D8961A" stroke-width="2"/><g transform="rotate(-8 32 18)"><ellipse cx="32" cy="21" rx="15" ry="3.6" fill="#1F8446" ${SO}/><path d="M23 20.5L24.5 5H39.5L41 20.5Q32 23 23 20.5Z" fill="#2FA35E" ${SO}/><path d="M23.7 13.4H40.3L40.8 18.2H23.2Z" fill="#2B2233"/><rect x="29" y="12.6" width="6" height="6.4" rx="1" fill="none" stroke="#F7C948" stroke-width="1.8"/><path d="M27 7.5V11" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".45"/></g>${EYES(25.5, 38.5, 39, 2.6)}${SMILE(32, 44.5, 3)}${BLUSH(20, 44, 45)}${SHINE(19, 34, 3.6, 2.2)}`,
       stpatricks_lucky: `${GR("sp-lk-g", "#3FB568", "#1F8446")}<path d="M12 34H2L7 42L2 50H14Z" fill="#17643A" ${SO}/><path d="M52 34H62L57 42L62 50H50Z" fill="#17643A" ${SO}/><rect x="7" y="27" width="50" height="21" rx="5" fill="url(#sp-lk-g)" ${SO}/>${TXT("LUCKY", 43, 14)}<g transform="translate(32 16) scale(.5)">${[0, 120, 240].map(a => `<path d="${LEAF}" transform="rotate(${a})" fill="#7EE09C" stroke="#2B2233" stroke-width="5"/>`).join("")}</g>${SPARK(13, 16, 3.5, "#F7C948")}${SPARK(51, 16, 3.5, "#F7C948")}`,
       stpatricks_cocoa: `${GR("sp-cc-g", "#5FCB82", "#23884A")}<path d="M45 28Q58 27 57 38Q56 49 45 47" fill="none" stroke="#2B2233" stroke-width="9" stroke-linecap="round"/><path d="M45 28Q58 27 57 38Q56 49 45 47" fill="none" stroke="#2E9E5B" stroke-width="4.5" stroke-linecap="round"/><path d="M11 22H47V48Q47 58 37 58H21Q11 58 11 48Z" fill="url(#sp-cc-g)" ${SO}/><path d="M9 24Q7 16 15 16Q17 8 26 11Q31 4 38 10Q48 8 48 17Q52 21 49 24Z" fill="#FFF8EE" ${SO}/><g transform="translate(34 15) scale(.3)">${[0, 120, 240].map(a => `<path d="${LEAF}" transform="rotate(${a})" fill="#4CC07A"/>`).join("")}</g><ellipse cx="18" cy="13" rx="3" ry="1.8" fill="#fff" opacity=".9"/>${EYES(23, 35, 37, 2.5)}${SMILE(29, 42, 2.8)}${BLUSH(18, 40, 43)}`
     }},
@@ -61431,7 +61694,7 @@ var TP_DATA = [];
       thanksgiving_cranberry: `${GR("tg-cr-g", "#E8465E", "#A01C36", 1, 0)}<ellipse cx="32" cy="55" rx="28" ry="6.5" fill="#FFF4E0" ${SO}/><ellipse cx="32" cy="54" rx="19" ry="3.5" fill="#F3E0C4"/><path d="M14 16H50V50Q50 54 32 54Q14 54 14 50Z" fill="url(#tg-cr-g)" ${SO}/><path d="M14 26Q32 30 50 26M14 38Q32 42 50 38" fill="none" stroke="#7A1026" stroke-width="1.8" opacity=".55"/><ellipse cx="32" cy="16" rx="18" ry="5" fill="#F06A7E" ${SO}/><path d="M19 22V47" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".4"/>${EYES(26.5, 37.5, 32, 2.4)}${SMILE(32, 36.5, 2.5)}<ellipse cx="21" cy="36.5" rx="2.3" ry="1.5" fill="#FFB3C2" opacity=".85"/><ellipse cx="43" cy="36.5" rx="2.3" ry="1.5" fill="#FFB3C2" opacity=".85"/><circle cx="54" cy="52" r="4" fill="#C8243E" ${SOw(1.8)}/><circle cx="9" cy="53" r="3.5" fill="#D8344E" ${SOw(1.8)}/><path d="M34 12Q40 5 47 8Q42 13 34 12Z" fill="#7FB04A" ${SOw(1.6)}/><circle cx="31" cy="12" r="3" fill="#C8243E" ${SOw(1.6)}/>`,
       thanksgiving_corn: `<defs><pattern id="tg-co-p" width="5.4" height="5.4" patternUnits="userSpaceOnUse"><rect x=".5" y=".5" width="4.4" height="4.4" rx="1.8" fill="#FFD95E" stroke="#D99A1C" stroke-width=".8"/></pattern></defs><g transform="rotate(18 32 34)"><path d="M32 3Q45 5 45 29Q45 49 32 54Q19 49 19 29Q19 5 32 3Z" fill="#F2C24A" ${SO}/><path d="M32 3Q45 5 45 29Q45 49 32 54Q19 49 19 29Q19 5 32 3Z" fill="url(#tg-co-p)"/><g fill="#E0643C" opacity=".85"><rect x="26" y="15" width="4.4" height="4.4" rx="1.8"/><rect x="36.8" y="26" width="4.4" height="4.4" rx="1.8"/><rect x="26" y="36.5" width="4.4" height="4.4" rx="1.8"/></g><path d="M32 3Q45 5 45 29Q45 49 32 54Q19 49 19 29Q19 5 32 3Z" fill="none" ${SO}/><path d="M31 62Q11 48 14 22Q23 40 32 48Z" fill="#8FC05A" ${SO}/><path d="M33 62Q53 48 50 24Q41 42 32 48Z" fill="#6FA844" ${SO}/><path d="M19 32Q21 44 28 52" fill="none" stroke="#C8E89A" stroke-width="1.8" stroke-linecap="round"/></g>`,
       thanksgiving_thanks: `${GR("tg-th-g", "#C98A4B", "#9A5A26")}<path d="M14 24L32 7L50 24" fill="none" stroke="#2B2233" stroke-width="2.6" stroke-linejoin="round"/><circle cx="32" cy="7" r="2.6" fill="#C9CED9" ${SOw(1.6)}/><rect x="4" y="22" width="56" height="26" rx="6" fill="url(#tg-th-g)" ${SO}/><path d="M9 28Q20 26 30 28.5M38 43Q48 41 55 43" fill="none" stroke="#E8B77E" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>${TXT("THANKS", 39.5, 11, "#FFF4E0")}<g transform="translate(8 21) scale(.32) translate(-32 -30) rotate(-20 32 30)"><path d="${MAPLE}" fill="#E0643C" stroke="#2B2233" stroke-width="5.5" stroke-linejoin="round"/></g><g transform="translate(17 17) scale(.24) translate(-32 -30) rotate(25 32 30)"><path d="${MAPLE}" fill="#F2B23E" stroke="#2B2233" stroke-width="6.5" stroke-linejoin="round"/></g><g transform="translate(56 49) scale(.3) translate(-32 -30) rotate(15 32 30)"><path d="${MAPLE}" fill="#C8561C" stroke="#2B2233" stroke-width="5.8" stroke-linejoin="round"/></g>`,
-      thanksgiving_cider: `${GR("tg-ci-g", "#F29A5C", "#D0662C")}<path d="M22 13Q18 8 22 4M31 13Q27 8 31 4" fill="none" stroke="#C9A58A" stroke-width="2.4" stroke-linecap="round" opacity=".85"/><path d="M45 28Q58 27 57 38Q56 49 45 47" fill="none" stroke="#2B2233" stroke-width="9" stroke-linecap="round"/><path d="M45 28Q58 27 57 38Q56 49 45 47" fill="none" stroke="#E07A3E" stroke-width="4.5" stroke-linecap="round"/><path d="M9 18H47V48Q47 58 37 58H19Q9 58 9 48Z" fill="url(#tg-ci-g)" ${SO}/><ellipse cx="28" cy="18.5" rx="17" ry="3" fill="#A8501E"/><path d="M9 18H47" ${SO}/><rect x="36" y="4" width="4.5" height="19" rx="2" fill="#8A5A2B" ${SOw(2)} transform="rotate(20 38 13)"/><path d="M12 38H19L22 32L26 44L29.5 35L31.5 38H44" fill="none" stroke="#FFF4E0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M28 52.5c-3-2-5-3.6-5-5.4a2.4 2.4 0 0 1 5-.8a2.4 2.4 0 0 1 5 .8c0 1.8-2 3.4-5 5.4z" fill="#FFE2CF"/><path d="M13 23V31" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".4"/>`
+      thanksgiving_cider: `${GR("tg-ci-g", "#F29A5C", "#D0662C")}<path d="M22 13Q18 8 22 4M31 13Q27 8 31 4" fill="none" stroke="#C9A58A" stroke-width="2.4" stroke-linecap="round" opacity=".85"/><path d="M45 28Q58 27 57 38Q56 49 45 47" fill="none" stroke="#2B2233" stroke-width="9" stroke-linecap="round"/><path d="M45 28Q58 27 57 38Q56 49 45 47" fill="none" stroke="#E07A3E" stroke-width="4.5" stroke-linecap="round"/><path d="M9 18H47V48Q47 58 37 58H19Q9 58 9 48Z" fill="url(#tg-ci-g)" ${SO}/><ellipse cx="28" cy="18.5" rx="17" ry="3" fill="#A8501E"/><path d="M9 18H47" ${SO}/><rect x="36" y="4" width="4.5" height="19" rx="2" fill="#8A5A2B" ${SOw(2)} transform="rotate(20 38 13)"/><path d="M28 33.5c-3.2-2.6-9.5-1.2-9.5 5.2 0 6.2 4.6 11 9.5 9.2 4.9 1.8 9.5-3 9.5-9.2 0-6.4-6.3-7.8-9.5-5.2z" fill="#E8453C" ${SOw(2)}/><path d="M28 33.5q.4-3.4 2.4-5" fill="none" stroke="#5A3A22" stroke-width="2" stroke-linecap="round"/><path d="M29.8 30.6q4.2-3.6 7.2-.6-3.8 3.2-7.2.6z" fill="#6CBF4A" ${SOw(1.4)}/><ellipse cx="23" cy="37.5" rx="1.6" ry="2.6" fill="#fff" opacity=".6"/><path d="M13 23V31" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".4"/>`
     }},
     pins: [
       {id: "tp-thanksgiving-maple", name: "Maple Leaf Magnet", kind: "badge", desc: "A glossy maple leaf magnet in sunset orange.",
@@ -61617,7 +61880,8 @@ var TP_DATA = [];
         <path d="M27 43l-1 9M37 43l1 9" stroke="${O}" stroke-width="2" stroke-linecap="round"/>
         ${basket(23, 51, 18, 9)}
         <path d="M32 46S5 33 5 17A12 12 0 0 1 32 12A12 12 0 0 1 59 17C59 33 32 46 32 46z" fill="url(#bl-hb-g)" ${SO}/>
-        <path d="M9 24H20L24 16L29 32L34 12L38 26L41 22H55" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M32 12.5V45M19 6.5Q13 26 31 45M45 6.5Q51 26 33 45" fill="none" stroke="#B84A3C" stroke-width="1.8" stroke-linecap="round" opacity=".45"/>
+        <path d="M7.5 25Q32 31 56.5 25" fill="none" stroke="#FFE7A8" stroke-width="3.4" stroke-linecap="round"/>
         ${SHINE(15, 13, 4, 2.4)}`,
       balloons_flyhigh: `${lg("bl-fh-b", "#6CC4C4", "#2F8F90")}
         <path d="M6 9Q32 19 58 9" fill="none" stroke="${O}" stroke-width="1.8" stroke-linecap="round"/>
@@ -61662,7 +61926,7 @@ var TP_DATA = [];
         <circle cx="20" cy="26" r="7.5" fill="url(#ko-fr-b)" ${SO}/><circle cx="44" cy="26" r="7.5" fill="url(#ko-fr-b)" ${SO}/>
         <circle cx="20" cy="26" r="4.6" fill="#fff"/><circle cx="44" cy="26" r="4.6" fill="#fff"/>
         <circle cx="21" cy="26.5" r="2.6" fill="${O}"/><circle cx="43" cy="26.5" r="2.6" fill="${O}"/><circle cx="21.8" cy="25.5" r=".9" fill="#fff"/><circle cx="43.8" cy="25.5" r=".9" fill="#fff"/>
-        <path d="M24 11H40L38 21H26z" fill="#fff" ${S2}/><path d="M32 13.8c-1.2-1.8-3.8-.8-3 1.2l3 2.8 3-2.8c.8-2-1.8-3-3-1.2z" fill="#FF7A9A"/>
+        <g ${S2}><path d="M32 24.5q-10-.5-11.5-9 7.5-.5 11.5 9z" fill="#FF9DBF"/><path d="M32 24.5q10-.5 11.5-9-7.5-.5-11.5 9z" fill="#FF9DBF"/><path d="M32 9.5q-6 7 0 15 6-8 0-15z" fill="#FFC3D8"/></g>
         ${BLUSH(19, 45, 40)}<path d="M25 40q7 6 14 0" fill="none" stroke="${O}" stroke-width="2.2" stroke-linecap="round"/>
         <ellipse cx="22" cy="51" rx="5" ry="2.8" fill="#9BDB7E" ${S2}/><ellipse cx="42" cy="51" rx="5" ry="2.8" fill="#9BDB7E" ${S2}/>`,
       koi_lotus: `${lg("ko-lt-p", "#FBC6D8", "#E0708F")}${lg("ko-lt-c", "#FFE2EC", "#F4A6C0")}${lg("ko-lt-l", "#7CC47A", "#3F8F4E")}
@@ -61929,7 +62193,7 @@ var TP_DATA = [];
   TP_DATA.push({
     theme: "dunes",
     pack: {name: "Dune Wanderers", items: {
-      dunes_fennec: `${GR("du-fx-g", "#F6D7A6", "#DDA066")}<path d="M24 29L5 5q16 1 25 19z" fill="url(#du-fx-g)" ${SO}/><path d="M40 29L59 5q-16 1-25 19z" fill="url(#du-fx-g)" ${SO}/><path d="M22 24L11 10q9 2 14 11z" fill="#F4B3A0"/><path d="M42 24L53 10q-9 2-14 11z" fill="#F4B3A0"/><path d="M10 38c0-11 10-17 22-17s22 6 22 17c0 11-10 20-22 20S10 49 10 38z" fill="url(#du-fx-g)" ${SO}/><path d="M20 45q12-8 24 0q-3 10-12 10t-12-10z" fill="#FFF4E2"/><path d="M23 22q9-8 18 0l-1.6 5.4q-7.4-3-14.8 0z" fill="#fff" ${SOw(2)}/><path d="M32 18.6v5.4M29.3 21.3h5.4" stroke="#E4577E" stroke-width="2.2" stroke-linecap="round"/>${EYES(23, 41, 37, 3)}<ellipse cx="32" cy="45.5" rx="3" ry="2.2" fill="#2B2233"/><path d="M29 49q1.5 1.6 3 0q1.5 1.6 3 0" fill="none" stroke="#2B2233" stroke-width="1.8" stroke-linecap="round"/>${BLUSH(17, 47, 44)}`,
+      dunes_fennec: `${GR("du-fx-g", "#F6D7A6", "#DDA066")}<path d="M24 29L5 5q16 1 25 19z" fill="url(#du-fx-g)" ${SO}/><path d="M40 29L59 5q-16 1-25 19z" fill="url(#du-fx-g)" ${SO}/><path d="M22 24L11 10q9 2 14 11z" fill="#F4B3A0"/><path d="M42 24L53 10q-9 2-14 11z" fill="#F4B3A0"/><path d="M10 38c0-11 10-17 22-17s22 6 22 17c0 11-10 20-22 20S10 49 10 38z" fill="url(#du-fx-g)" ${SO}/><path d="M20 45q12-8 24 0q-3 10-12 10t-12-10z" fill="#FFF4E2"/>${EYES(23, 41, 37, 3)}<ellipse cx="32" cy="45.5" rx="3" ry="2.2" fill="#2B2233"/><path d="M29 49q1.5 1.6 3 0q1.5 1.6 3 0" fill="none" stroke="#2B2233" stroke-width="1.8" stroke-linecap="round"/>${BLUSH(17, 47, 44)}`,
       dunes_camel: `${GR("du-cm-g", "#EFC58C", "#CF8E50")}<g fill="#CF8E50" ${SO}><rect x="14" y="42" width="7" height="17" rx="3.5"/><rect x="34" y="42" width="7" height="17" rx="3.5"/></g><path d="M10 37q-5 3-4 10" fill="none" stroke="#2B2233" stroke-width="2.5" stroke-linecap="round"/><path d="M40 40L45 17h9l-5 25z" fill="url(#du-cm-g)" ${SO}/><path d="M8 42c-1-8 3-13 10-13 2-12 16-14 20-3 5 0 10 4 10 11v6q-20 7-40-1z" fill="url(#du-cm-g)" ${SO}/><path d="M18 30q3-9 11-8 6 1 9 5l-3 5q-8-5-15 1z" fill="#BE6A2E" ${SOw(2)}/><path d="M20 34l-1 4M26 31.5v4M32 31.5l1 4" stroke="#FFD66B" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="53" cy="16" rx="9" ry="7" fill="url(#du-cm-g)" ${SO}/><path d="M48 10l-2-5 5 3z" fill="#CF8E50" ${SOw(2)}/><circle cx="54" cy="14" r="2.4" fill="#2B2233"/><circle cx="54.8" cy="13.2" r=".8" fill="#fff"/><ellipse cx="57" cy="19" rx="2.6" ry="1.6" fill="#FF8FA8" opacity=".8"/><path d="M59.5 15.5q1 1.4 0 2.6" fill="none" stroke="#2B2233" stroke-width="1.6" stroke-linecap="round"/>`,
       dunes_tortoise: `${GR("du-tt-g", "#E59A5A", "#A8502A")}<g fill="#D6B07A" ${SO}><rect x="12" y="40" width="10" height="14" rx="5"/><rect x="34" y="40" width="10" height="14" rx="5"/></g><circle cx="52" cy="34" r="9" fill="#D6B07A" ${SO}/>${EYES(50, 56.5, 32.5, 2.1)}<path d="M51 37.5q2.2 1.8 4.4 0" fill="none" stroke="#2B2233" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="57.5" cy="36.5" rx="1.8" ry="1.3" fill="#FF8FA8" opacity=".8"/><path d="M5 44C5 26 15 14 29 14s24 12 24 30z" fill="url(#du-tt-g)" ${SO}/><path d="M23 25l6-4 6 4v7l-6 4-6-4z" fill="#F2B870" ${SOw(2)}/><path d="M12 38q2-8 8-11l3 5v7zM46 38q-2-8-8-11l-3 5v7z" fill="#F2B870" ${SOw(2)}/><rect x="3" y="41" width="52" height="7" rx="3.5" fill="#F6DCAE" ${SO}/>${SHINE(18, 22, 4, 2)}`,
       dunes_meerkat: `${GR("du-mk-g", "#E8C08A", "#C48A52")}<path d="M42 54q14 2 14-10t-6-14" fill="none" stroke="#2B2233" stroke-width="8" stroke-linecap="round"/><path d="M42 54q14 2 14-10t-6-14" fill="none" stroke="#C48A52" stroke-width="3.6" stroke-linecap="round"/><path d="M22 27c-5 12-5 22-3 31h26c2-9 2-19-3-31z" fill="url(#du-mk-g)" ${SO}/><ellipse cx="32" cy="44" rx="7" ry="11" fill="#FFF0D8"/><g fill="#C48A52" ${SOw(2)}><ellipse cx="26" cy="34" rx="3.4" ry="4.6"/><ellipse cx="38" cy="34" rx="3.4" ry="4.6"/><ellipse cx="24" cy="59" rx="5" ry="2.6"/><ellipse cx="40" cy="59" rx="5" ry="2.6"/></g><circle cx="20" cy="15" r="3.6" fill="#8A5A34" ${SOw(2)}/><circle cx="44" cy="15" r="3.6" fill="#8A5A34" ${SOw(2)}/><ellipse cx="32" cy="17" rx="12.5" ry="11" fill="url(#du-mk-g)" ${SO}/><ellipse cx="26.6" cy="16" rx="4" ry="4.6" fill="#7A4E2E" transform="rotate(-15 26.6 16)"/><ellipse cx="37.4" cy="16" rx="4" ry="4.6" fill="#7A4E2E" transform="rotate(15 37.4 16)"/><circle cx="27" cy="16" r="2.4" fill="#2B2233"/><circle cx="37" cy="16" r="2.4" fill="#2B2233"/><circle cx="27.8" cy="15.2" r=".8" fill="#fff"/><circle cx="37.8" cy="15.2" r=".8" fill="#fff"/><path d="M26 22q6 8 12 0q-2 6-6 6t-6-6z" fill="#FFF0D8"/><ellipse cx="32" cy="23" rx="2.2" ry="1.6" fill="#2B2233"/><path d="M30.4 26q1.6 1.2 3.2 0" fill="none" stroke="#2B2233" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="22.5" cy="23" rx="2.4" ry="1.5" fill="#FF8FA8" opacity=".8"/><ellipse cx="41.5" cy="23" rx="2.4" ry="1.5" fill="#FF8FA8" opacity=".8"/>${TW(9, 12, 4.5, "#FFD66B")}`,
@@ -61950,7 +62214,7 @@ var TP_DATA = [];
     theme: "jelly",
     pack: {name: "Glow Drifters", items: {
       jelly_moon: `<path d="M22 38q-5 8 0 13t-1 11M32 39q4 8 0 13t1 10M42 38q5 8 0 13t1 11" fill="none" stroke="#F4A6CB" stroke-width="5" stroke-linecap="round"/><path d="M22 38q-5 8 0 13t-1 11M32 39q4 8 0 13t1 10M42 38q5 8 0 13t1 11" fill="none" stroke="#FFD6EA" stroke-width="2" stroke-linecap="round"/>${RG("je-mn-g", "#FFFFFF", "#BFE3F0", .4, .25)}<path d="M5 37C5 18 17 7 32 7s27 11 27 30q-3.4 3.6-6.8 0-3.4 3.6-6.8 0-3.4 3.6-6.8 0-3.4 3.6-6.8 0-3.4 3.6-6.8 0-3.4 3.6-6.8 0-3.4 3.6-6.8 0-3.4 3.6-6.8 0z" fill="url(#je-mn-g)" ${SO}/><g fill="none" stroke="#E98BB8" stroke-width="2.6" opacity=".9"><circle cx="24" cy="18.5" r="3.6"/><circle cx="32" cy="15.5" r="3.6"/><circle cx="40" cy="18.5" r="3.6"/></g>${EYES(25, 39, 28, 2.6)}${SMILE(32, 32, 2.6)}${BLUSH(19, 45, 32)}`,
-      jelly_nurse: `<path d="M20 43q-5 6 1 10t-1 8M32 45q-3 6 1 9t-1 7M44 43q5 6-1 10t1 8" fill="none" stroke="#E07AB0" stroke-width="4" stroke-linecap="round"/>${GR("je-nr-g", "#FFC3DE", "#E07AB0")}<path d="M9 42C9 26 19 17 32 17s23 9 23 25q-3.8 3.4-7.6 0-3.8 3.4-7.6 0-3.8 3.4-7.6 0-3.8 3.4-7.6 0-3.8 3.4-7.6 0-3.8 3.4-7.6 0z" fill="url(#je-nr-g)" ${SO}/><path d="M19 20q13-14 26 0l-2 6q-11-5-22 0z" fill="#fff" ${SO}/><path d="M32 12.5v7M28.5 16h7" stroke="#E0457F" stroke-width="2.4" stroke-linecap="round"/>${EYES(25, 39, 32)}${SMILE(32, 37, 3)}${BLUSH(19, 45, 37)}<path d="M52 8a3 3 0 0 1 5 3c0 3-5 6-5 6s-5-3-5-6a3 3 0 0 1 5-3z" fill="#FF6FA5" ${SOw(1.8)}/>`,
+      jelly_nurse: `<path d="M20 43q-5 6 1 10t-1 8M32 45q-3 6 1 9t-1 7M44 43q5 6-1 10t1 8" fill="none" stroke="#E07AB0" stroke-width="4" stroke-linecap="round"/>${GR("je-nr-g", "#FFC3DE", "#E07AB0")}<path d="M9 42C9 26 19 17 32 17s23 9 23 25q-3.8 3.4-7.6 0-3.8 3.4-7.6 0-3.8 3.4-7.6 0-3.8 3.4-7.6 0-3.8 3.4-7.6 0-3.8 3.4-7.6 0z" fill="url(#je-nr-g)" ${SO}/>${EYES(25, 39, 32)}${SMILE(32, 37, 3)}${BLUSH(19, 45, 37)}<path d="M52 8a3 3 0 0 1 5 3c0 3-5 6-5 6s-5-3-5-6a3 3 0 0 1 5-3z" fill="#FF6FA5" ${SOw(1.8)}/>`,
       jelly_seaangel: `<circle cx="32" cy="32" r="27" fill="#9FF7FF" opacity=".2"/><path d="M26 24C16 16 6 18 6 25c1 7 11 8 20 4z" fill="#C9EEF7" ${SO}/><path d="M38 24c10-8 20-6 20 1-1 7-11 8-20 4z" fill="#C9EEF7" ${SO}/><path d="M12 24q6-1 11 2M52 24q-6-1-11 2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/>${RG("je-sa-g", "#FFFFFF", "#BFE6F2", .45, .3)}<path d="M32 5c9 0 12 7 10 13 4 9 3 22-10 41-13-19-14-32-10-41-2-6 1-13 10-13z" fill="url(#je-sa-g)" ${SO}/><ellipse cx="32" cy="36" rx="5.4" ry="9" fill="#FF9FB6"/><ellipse cx="32" cy="34" rx="2.6" ry="5" fill="#FFC98A"/>${EYES(28, 36, 13, 2.2)}${SMILE(32, 17, 2.2)}<ellipse cx="25.5" cy="17" rx="2.2" ry="1.4" fill="#FF8FA8" opacity=".8"/><ellipse cx="38.5" cy="17" rx="2.2" ry="1.4" fill="#FF8FA8" opacity=".8"/>${TW(53, 44, 4, "#FFC3DE")}${TW(11, 42, 3, "#9FF7FF")}`,
       jelly_nudibranch: `<path d="M12 28q-3-9-6-13M20 26q0-9 3-14" fill="none" stroke="#2B2233" stroke-width="2.5" stroke-linecap="round"/><circle cx="6" cy="15" r="3.4" fill="#FF9F5A" ${SOw(2)}/><circle cx="23" cy="12" r="3.4" fill="#FF9F5A" ${SOw(2)}/>${GR("je-nb-c", "#FFD08A", "#E8609A")}<g fill="url(#je-nb-c)" ${SOw(2.2)}>${[[26, 22, -8], [34, 19, 0], [42, 20, 10], [50, 24, 20], [56, 30, 32]].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="4.4" ry="7.5" transform="rotate(${r} ${x} ${y})"/>`).join("")}</g>${GR("je-nb-g", "#C9A2FF", "#8A4CC8")}<path d="M5 46c0-14 9-22 22-22 17 0 32 8 32 21 0 5-4 7-10 7H12c-5 0-7-3-7-6z" fill="url(#je-nb-g)" ${SO}/><path d="M13 50h43" fill="none" stroke="#FFB070" stroke-width="3" stroke-linecap="round"/><circle cx="37" cy="36" r="2.6" fill="#E9D8FF"/><circle cx="47" cy="40" r="2" fill="#E9D8FF"/><circle cx="44" cy="31" r="1.6" fill="#E9D8FF"/>${EYES(15, 25, 38, 2.6)}${SMILE(20, 43, 2.6)}${BLUSH(10, 30, 43)}`,
       jelly_manta: `${GR("je-mt-g", "#6AB8D8", "#1D5E86")}<path d="M32 44q2 10 12 16" fill="none" stroke="#2B2233" stroke-width="2.5" stroke-linecap="round"/><path d="M32 14c-6 0-9 5-12 9C14 22 8 26 3 34c6 2 13 4 18 10 4 3 7 4 11 4s7-1 11-4c5-6 12-8 18-10-5-8-11-12-17-11-3-4-6-9-12-9z" fill="url(#je-mt-g)" ${SO}/><path d="M24 17q-4 1-5 6M40 17q4 1 5 6" fill="none" stroke="#2B2233" stroke-width="2.5" stroke-linecap="round"/><path d="M22 36q10 8 20 0q-4 8-10 8t-10-8z" fill="#EAF7FB"/>${EYES(26, 38, 28, 2.6)}${SMILE(32, 33, 2.6)}${BLUSH(21, 43, 33)}${SHINE(14, 29, 4, 1.8, -20)}${TW(56, 14, 4, "#9FF7FF")}${TW(8, 50, 3, "#FFC3DE")}`,
@@ -61975,7 +62239,7 @@ var TP_DATA = [];
       bamboo_onigiri: `<path d="M2 60Q20 38 62 36Q46 62 2 60z" fill="#8CC152" ${SO}/><path d="M8 57q24-16 50-18" fill="none" stroke="#58902E" stroke-width="2" stroke-linecap="round"/><path d="M32 6c5 0 26 36 24 44-2 6-46 6-48 0C6 42 27 6 32 6z" fill="#FFFFFF" ${SO}/><path d="M24 40h16v14.6q-8 .8-16 0z" fill="#2E4A2A"/><path d="M26 43h12" stroke="#4E6E46" stroke-width="1.4" opacity=".7"/><path d="M32 6c5 0 26 36 24 44-2 6-46 6-48 0C6 42 27 6 32 6z" fill="none" ${SO}/>${EYES(26, 38, 29, 2.4)}${SMILE(32, 33.5, 2.4)}${BLUSH(21, 43, 34)}<g fill="#E8E0CC"><ellipse cx="22" cy="44" rx="1" ry="1.6" transform="rotate(30 22 44)"/><ellipse cx="44" cy="42" rx="1" ry="1.6" transform="rotate(-30 44 42)"/><ellipse cx="33" cy="19" rx="1" ry="1.6"/></g>`,
       bamboo_tanuki: `${GR("bb-tn-g", "#C69A6C", "#8E6644")}<path d="M48 50q12-2 10-14" fill="none" stroke="#2B2233" stroke-width="9" stroke-linecap="round"/><path d="M48 50q12-2 10-14" fill="none" stroke="#B08A62" stroke-width="4.5" stroke-linecap="round"/><path d="M55.5 44.5l3.5 1.4M57.4 39.6l3.2.6" stroke="#5A3F2E" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="32" cy="45" rx="18" ry="15" fill="url(#bb-tn-g)" ${SO}/><ellipse cx="32" cy="48" rx="11" ry="10" fill="#F4E4CC"/><g fill="#5A3F2E" ${SOw(2)}><ellipse cx="22" cy="59" rx="5" ry="2.8"/><ellipse cx="42" cy="59" rx="5" ry="2.8"/></g><circle cx="20" cy="12" r="5.4" fill="#5A3F2E" ${SO}/><circle cx="44" cy="12" r="5.4" fill="#5A3F2E" ${SO}/><circle cx="32" cy="24" r="15" fill="url(#bb-tn-g)" ${SO}/><path d="M18 24q2-6 8-5 3 1 6 4 3-3 6-4 6-1 8 5-2 6-8 5-3-1-6-3-3 2-6 3-6 1-8-5z" fill="#5A3F2E"/><circle cx="25" cy="23.6" r="2.8" fill="#fff"/><circle cx="39" cy="23.6" r="2.8" fill="#fff"/><circle cx="25.4" cy="24" r="1.6" fill="#2B2233"/><circle cx="39.4" cy="24" r="1.6" fill="#2B2233"/><path d="M25 31q7 6 14 0q-2 6-7 6t-7-6z" fill="#F4E4CC"/><ellipse cx="32" cy="31" rx="2.4" ry="1.8" fill="#2B2233"/><path d="M30.4 34q1.6 1.2 3.2 0" fill="none" stroke="#2B2233" stroke-width="1.6" stroke-linecap="round"/><path d="M29 10q6-10 16-8-3 9-16 8z" fill="#8CC152" ${SOw(2)}/><path d="M31 9q6-3 11-5" fill="none" stroke="#58902E" stroke-width="1.4" stroke-linecap="round"/>`,
       bamboo_matcha: `<path d="M44 4l7 2-7 26-7-2z" fill="#E3C27A" ${SO}/><path d="M34 26l12 3-2 8-12-3z" fill="#EFD592" ${SOw(2)}/>${GR("bb-mb-g", "#F7F1E2", "#DCD2BC")}<path d="M5 30h54c0 16-12 27-27 27S5 46 5 30z" fill="url(#bb-mb-g)" ${SO}/><path d="M9 46q23 8 46 0" fill="none" stroke="#6E9A5A" stroke-width="3" stroke-linecap="round" opacity=".6"/><ellipse cx="32" cy="30" rx="27" ry="7" fill="#8CC152" ${SO}/><path d="M32 34c-5-3-5-7-1.5-7 1.5 0 1.5 1.5 1.5 1.5s0-1.5 1.5-1.5c3.5 0 3.5 4-1.5 7z" fill="#E4F3C6"/>${EYES(24, 40, 41, 2.4)}${SMILE(32, 45, 2.8)}${BLUSH(18, 46, 45)}`,
-      bamboo_scroll: `<rect x="12" y="10" width="40" height="44" fill="#FFF8E6" ${SO}/><path d="M16 16h32M16 48h32" stroke="#E6D7B0" stroke-width="2"/>${TXT("A+", 40, 22, "#3F7A2E")}<rect x="38" y="42" width="8" height="8" rx="1.5" fill="#D64B3A"/><path d="M40 45h4M42 43.5v5" stroke="#FFE9E0" stroke-width="1.3" stroke-linecap="round"/>${GR("bb-sc-g", "#9CCB6A", "#4E8A3E", 1, 0)}<g ${SO}><rect x="5" y="4" width="9" height="56" rx="4.5" fill="url(#bb-sc-g)"/><rect x="50" y="4" width="9" height="56" rx="4.5" fill="url(#bb-sc-g)"/></g><path d="M5.5 22h8M5.5 42h8M50.5 22h8M50.5 42h8" stroke="#2F6A24" stroke-width="2"/><path d="M8 7v12M53 7v12" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".5"/>`,
+      bamboo_scroll: `<rect x="12" y="10" width="40" height="44" fill="#FFF8E6" ${SO}/><path d="M16 16h32M16 48h32" stroke="#E6D7B0" stroke-width="2"/>${TXT("A+", 40, 22, "#3F7A2E")}<rect x="38" y="42" width="8" height="8" rx="1.5" fill="#D64B3A"/><rect x="39.8" y="43.8" width="4.4" height="4.4" rx=".6" fill="none" stroke="#FFE9E0" stroke-width="1.1"/>${GR("bb-sc-g", "#9CCB6A", "#4E8A3E", 1, 0)}<g ${SO}><rect x="5" y="4" width="9" height="56" rx="4.5" fill="url(#bb-sc-g)"/><rect x="50" y="4" width="9" height="56" rx="4.5" fill="url(#bb-sc-g)"/></g><path d="M5.5 22h8M5.5 42h8M50.5 22h8M50.5 42h8" stroke="#2F6A24" stroke-width="2"/><path d="M8 7v12M53 7v12" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".5"/>`,
       bamboo_standtall: `${GR("bb-gw-g", "#9CCB6A", "#3F7A2E")}<path d="M4 44C8 18 38 6 61 8 60 32 40 54 9 52z" fill="url(#bb-gw-g)" ${SO}/><path d="M4 44q-1 8 2 14" fill="none" stroke="#2B2233" stroke-width="2.5" stroke-linecap="round"/><g font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" fill="#fff" text-anchor="middle" transform="rotate(-18 34 32)"><text x="34" y="30" font-size="11">STAND</text><text x="34" y="43" font-size="12.5">TALL</text></g><path d="M18 22q6-5 12-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".55"/>`
     }},
     pins: [
@@ -64137,13 +64401,19 @@ var TP_DATA = [];
   TP_DATA.push({
     theme: "rainforest",
     pack: {name: "Canopy Crew", items: {
-      rainforest_toucan: `${lg("n1-rt-b", "#FFE07A", "#FF8A2A", 1, 0)}
-        <path d="M14 58C10 46 12 30 22 24C30 20 38 26 38 38C38 48 32 56 26 60Z" fill="#2E2A36" ${SO}/>
-        <path d="M24 32C30 30 34 36 32 46C30 52 24 54 22 50C20 44 20 34 24 32Z" fill="#FFF1C8" ${S2}/>
-        <path d="M30 18C40 12 54 14 60 24C54 28 42 28 32 26Z" fill="url(#n1-rt-b)" ${SO}/><path d="M31 22C42 19 52 20 58 23" fill="none" stroke="#E8501E" stroke-width="2" stroke-linecap="round"/><path d="M55 21Q60 23 59.5 25L56 24.5Z" fill="${O}"/>
-        <circle cx="24" cy="20" r="10" fill="#2E2A36" ${SO}/><circle cx="26" cy="19" r="4.4" fill="#5EC8F2" ${S15}/><circle cx="26.6" cy="19" r="2" fill="${O}"/><circle cx="27.4" cy="18.2" r=".8" fill="#fff"/>
-        <ellipse cx="19" cy="25" rx="2.4" ry="1.4" fill="#FF8FA8" opacity=".8"/>
-        <path d="M36 62C36 58 40 56 44 58" fill="none" stroke="#7A5A3A" stroke-width="3" stroke-linecap="round"/>${spark(8, 12, 3.4, "#7CC860")}`,
+      rainforest_toucan: `${lg("n1-rt-b", "#FFE07A", "#FF7A2A", 1, 0)}
+        <path d="M8 57H58" stroke="${O}" stroke-width="6" stroke-linecap="round"/><path d="M8 57H58" stroke="#8A6A4A" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M19 47L15 60H25Z" fill="#2E2A36" ${S2}/>
+        <ellipse cx="23" cy="40" rx="12" ry="15" fill="#2E2A36" ${SO}/>
+        <ellipse cx="25" cy="37" rx="7.5" ry="9" fill="#FFF1C8"/><path d="M19 46Q25 50 31 45" fill="none" stroke="#E8503C" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M14 40Q12 30 18 28" fill="none" stroke="#4A4458" stroke-width="2" stroke-linecap="round"/>
+        <path d="M22 55.5v2.5M27 55.5v2.5" stroke="#5EC8F2" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="23" cy="20" r="11" fill="#2E2A36" ${SO}/>
+        <path d="M31 14C42 9 56 12 61 22C56 27 44 28 32 25Z" fill="url(#n1-rt-b)" ${SO}/><path d="M33 19.5C43 17 53 18 59.5 21.5" fill="none" stroke="#E8501E" stroke-width="2" stroke-linecap="round"/><path d="M56.5 17Q61 19 61 22L57.5 22.5Z" fill="${O}"/>
+        <ellipse cx="24" cy="24" rx="5.5" ry="4" fill="#FFF1C8"/>
+        <circle cx="24" cy="17.5" r="4.6" fill="#7AD86A" ${S15}/><circle cx="24.5" cy="17.5" r="2.2" fill="${O}"/><circle cx="25.3" cy="16.7" r=".8" fill="#fff"/>
+        <ellipse cx="18" cy="23" rx="2.4" ry="1.4" fill="#FF8FA8" opacity=".85"/>
+        ${spark(8, 12, 3.4, "#7CC860")}`,
       rainforest_frog: `${rg("n1-rf-b", "#8FD8FF", "#2F7CE0", .4, .3)}
         ${leafP(4, 52, 56, 9, -6)} fill="#5DB45A" ${SO}/><path d="M6 52L56 46" stroke="#3E8A40" stroke-width="1.4"/>
         <ellipse cx="32" cy="38" rx="17" ry="12" fill="url(#n1-rf-b)" ${SO}/>
@@ -64187,7 +64457,7 @@ var TP_DATA = [];
         <circle cx="40" cy="24" r="2.6" fill="${O}"/><circle cx="40.8" cy="23.2" r=".9" fill="#fff"/><path d="M37.5 27.5q2 1.6 4 1" fill="none" stroke="#C8B8C8" stroke-width="1" stroke-linecap="round"/>
         <ellipse cx="30" cy="34" rx="3" ry="1.8" fill="#FFB0C0" opacity=".85"/>${spark(10, 14, 4, "#FFC93A")}`,
       rainforest_wild: `${lg("n1-rw-b", "#4FAA60", "#2B7A4E")}
-        ${leafP(6, 30, 20, 7, -150)} fill="#6FBE58" ${S2}/>${leafP(58, 30, 20, 7, -30)} fill="#6FBE58" ${S2}/>
+        ${leafP(10, 21, 12, 5.5, -120)} fill="#6FBE58" ${S2}/>${leafP(54, 21, 12, 5.5, -60)} fill="#6FBE58" ${S2}/>
         <rect x="4" y="18" width="56" height="28" rx="9" fill="url(#n1-rw-b)" ${SO}/>
         <rect x="8" y="22" width="48" height="20" rx="6" fill="none" stroke="#C8F0A8" stroke-width="1.3" stroke-dasharray="1.4 3" stroke-linecap="round"/>
         ${T("STAY WILD", 32, 36.6, 10.5, "#FFF6D0", 42)}
@@ -64301,13 +64571,19 @@ var TP_DATA = [];
         <g fill="#A89C92">${[[20, 28, 2], [44, 26, 1.6], [42, 40, 2.2], [24, 41, 1.4], [33, 23, 1.2], [48, 34, 1.3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join("")}</g>
         ${EYES(27, 37, 33, 2.2)}${blush(23, 41, 37.5, 2.2, 1.4)}${smile(32, 37, 2, 1.7)}
         <path d="M8 56Q16 52 24 56T40 56T56 56" fill="none" stroke="#8ED8D2" stroke-width="2.4" stroke-linecap="round"/>${spark(55, 10, 3.6, "#8ED8D2")}`,
-      volcano_iguana: `${lg("n1-vi-b", "#7A8A8E", "#3E4A52")}
-        <path d="M20 22L24 14L28 21L32 12L36 21L40 14L42 22" fill="#E8A040" ${S2}/>
-        <path d="M8 40C8 26 20 20 34 21C48 22 58 30 58 40C58 48 48 52 34 52C20 52 8 50 8 40Z" fill="url(#n1-vi-b)" ${SO}/>
-        <g fill="#5E6C72"><circle cx="20" cy="30" r="2"/><circle cx="28" cy="27" r="1.6"/><circle cx="44" cy="28" r="1.8"/><circle cx="50" cy="34" r="1.4"/></g>
-        <circle cx="22" cy="36" r="5" fill="#fff" ${S15}/><circle cx="22.6" cy="36.4" r="2.6" fill="${O}"/><circle cx="23.4" cy="35.4" r=".9" fill="#fff"/>
-        <ellipse cx="18" cy="44" rx="3" ry="1.8" fill="#FF8FA8" opacity=".8"/><path d="M10 45q4 3 10 1" fill="none" stroke="${O}" stroke-width="1.8" stroke-linecap="round"/>
-        <circle cx="7" cy="20" r="2.4" fill="#DDF4FA" ${S15}/><circle cx="3.6" cy="14" r="1.6" fill="#DDF4FA" ${S15}/><circle cx="9" cy="11" r="1.2" fill="#DDF4FA" ${S15}/>`,
+      volcano_iguana: `${lg("n1-vi-b", "#A6DE78", "#4E9A48")}
+        <path d="M8 58Q9 50 18 50H48Q57 50 58 58Z" fill="#6A5E72" ${SO}/><path d="M14 54h6M40 55h8" stroke="#8A7E92" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M44 46C56 47 62 40 59 33C57 28 51 29 52 33" fill="none" stroke="${O}" stroke-width="8.5" stroke-linecap="round"/><path d="M44 46C56 47 62 40 59 33C57 28 51 29 52 33" fill="none" stroke="#6CB85A" stroke-width="4" stroke-linecap="round"/>
+        <path d="M13 25L15.5 19.5L19 23.5L22 17.5L25 23L28.5 19L30.5 25.5L34 22L35.5 29L39.5 27L40 33Z" fill="#F2A845" ${S15}/>
+        <path d="M20 50L19 45M44 50L45 45" stroke="${O}" stroke-width="6.5" stroke-linecap="round"/><path d="M20 50L19 45M44 50L45 45" stroke="#5EA850" stroke-width="2.6" stroke-linecap="round"/>
+        <ellipse cx="34" cy="40" rx="17" ry="8.5" fill="url(#n1-vi-b)" ${SO}/>
+        <path d="M10 37Q14 47 22 44Q19 40 17 37Z" fill="#F2A845" ${S15}/>
+        <path d="M5 32C5 25 11 22 18 22C25 22 29 27 28 33C27 38 22 40 15 40C9 40 5 37 5 32Z" fill="url(#n1-vi-b)" ${SO}/>
+        <g fill="#3F8A3E" opacity=".55"><circle cx="30" cy="37" r="1.5"/><circle cx="37" cy="36" r="1.3"/><circle cx="43" cy="39" r="1.5"/><circle cx="34" cy="43" r="1.2"/></g>
+        <circle cx="18" cy="29" r="4.4" fill="#fff" ${S15}/><circle cx="17.4" cy="29.4" r="2.5" fill="${O}"/><circle cx="18.3" cy="28.5" r=".9" fill="#fff"/>
+        <circle cx="8" cy="30" r=".9" fill="${O}"/><ellipse cx="13" cy="35.5" rx="2.6" ry="1.6" fill="#FF8FA8" opacity=".85"/><path d="M6.5 35q3 2 6 .8" fill="none" stroke="${O}" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M18 52.5h4M42 52.5h5" stroke="${O}" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="9" cy="14" r="2.2" fill="#DDF4FA" ${S15}/><circle cx="5" cy="9" r="1.5" fill="#DDF4FA" ${S15}/>`,
       volcano_hibiscus: `${hib(32, 32, 26, "#F2486A", "n1-vh-p")}
         <path d="M32 32L44 18" stroke="#FFD45A" stroke-width="2.4" stroke-linecap="round"/><circle cx="44" cy="17" r="2.6" fill="#FFD45A" ${S15}/>
         ${EYES(27.5, 36.5, 34.5, 1.8)}${smile(32, 37.6, 1.8, 1.5)}`,
@@ -64804,14 +65080,18 @@ var TP_DATA = [];
   TP_DATA.push({
     theme: "marinebio",
     pack: {name: "Tide Log", items: {
-      marinebio_otter: `${lg("n6-mb-ot", "#A87452", "#7A4E32")}
-        <path d="M4 44Q32 36 60 44" fill="none" stroke="#8FD0E0" stroke-width="3" stroke-linecap="round"/>
-        <ellipse cx="30" cy="40" rx="22" ry="11" fill="url(#n6-mb-ot)" ${SO}/><ellipse cx="32" cy="37" rx="14" ry="6" fill="#D8B08A"/>
-        <circle cx="50" cy="28" r="11" fill="#9A6A48" ${SO}/><ellipse cx="52" cy="31" rx="7" ry="5.6" fill="#EAD2B8"/>
-        <circle cx="44" cy="19" r="3" fill="#9A6A48" ${S15}/><circle cx="56" cy="18.6" r="3" fill="#9A6A48" ${S15}/>
-        <ellipse cx="52.6" cy="30" rx="2" ry="1.4" fill="${O}"/>${happy(47, 26, 1.8)}${happy(57, 26, 1.8)}
-        <path d="M27 30A6 6 0 0 1 39 30Z" fill="#FFE4D0" ${S15}/><path d="M33 25V30M30 26L31 30M36 26L35 30" stroke="#E8B49A" stroke-width=".9"/>
-        <ellipse cx="27" cy="31" rx="3.6" ry="2.6" fill="#7A4E32" ${S15}/><ellipse cx="39" cy="31" rx="3.6" ry="2.6" fill="#7A4E32" ${S15}/>${spark(10, 14, 4, "#FFFFFF")}`,
+      marinebio_otter: `${lg("n6-mb-ot", "#B07C58", "#7A4E32")}
+        <ellipse cx="11" cy="33" rx="4" ry="5" fill="#7A4E32" ${S15} transform="rotate(-30 11 33)"/><ellipse cx="16" cy="31" rx="3.6" ry="4.6" fill="#7A4E32" ${S15} transform="rotate(-15 16 31)"/>
+        <ellipse cx="29" cy="40" rx="20" ry="10" fill="url(#n6-mb-ot)" ${SO}/><ellipse cx="31" cy="37.5" rx="13" ry="5.6" fill="#E2C09C"/>
+        <circle cx="48" cy="31" r="11.5" fill="#9A6A48" ${SO}/><circle cx="40.5" cy="22.5" r="3" fill="#9A6A48" ${S15}/><circle cx="55.5" cy="22.5" r="3" fill="#9A6A48" ${S15}/>
+        <ellipse cx="48" cy="34" rx="8" ry="6.2" fill="#F2DEC6"/>
+        ${happy(43.5, 29, 1.9)}${happy(52.5, 29, 1.9)}<ellipse cx="48" cy="32.6" rx="2.2" ry="1.5" fill="${O}"/><path d="M46 35.5q2 1.6 4 0" fill="none" stroke="${O}" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M41 34.5l-4-.6M41 36.5l-4 .8M55 34.5l4-.6M55 36.5l4 .8" stroke="#7A4E32" stroke-width="1" stroke-linecap="round"/>
+        ${blush(42.5, 53.5, 35, 2, 1.3)}
+        <path d="M24 33A6.4 6.4 0 0 1 36.8 33Z" fill="#FFD9C4" ${S15}/><path d="M30.4 27.2V33M27.4 28.4L28.6 33M33.4 28.4L32.2 33" stroke="#E8A88E" stroke-width="1"/>
+        <ellipse cx="24.5" cy="34" rx="3.6" ry="2.6" fill="#7A4E32" ${S15}/><ellipse cx="36.5" cy="34" rx="3.6" ry="2.6" fill="#7A4E32" ${S15}/>
+        <path d="M3 47Q10 43 17 47T31 47T45 47T61 47Q61 56 50 57H14Q3 56 3 47Z" fill="#8FD0E0" ${SO}/><path d="M10 51Q16 49 22 51M38 52Q44 50 50 52" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
+        ${spark(8, 13, 4, "#FFFFFF")}`,
       marinebio_kelp: `${lg("n6-mb-kp", "#E0C454", "#9A7E2A")}
         <path d="M30 60Q26 40 32 20Q36 10 30 4" fill="none" stroke="${O}" stroke-width="5.4" stroke-linecap="round"/><path d="M30 60Q26 40 32 20Q36 10 30 4" fill="none" stroke="#9A7E2A" stroke-width="2.6" stroke-linecap="round"/>
         <path d="M30 50C18 50 10 42 10 34C20 34 28 40 30 50Z" fill="url(#n6-mb-kp)" ${S2}/><path d="M31 38C44 38 52 30 54 20C42 20 34 28 31 38Z" fill="url(#n6-mb-kp)" ${S2}/><path d="M32 22C24 20 18 14 18 8C26 8 32 14 32 22Z" fill="url(#n6-mb-kp)" ${S2}/>
@@ -65042,7 +65322,7 @@ var TP_DATA = [];
       nighttrain_case: `${lg("n2-nt-s", "#C8905A", "#8A5A34")}
         <path d="M24 16V10Q24 7 27 7H37Q40 7 40 10V16" fill="none" stroke="${O}" stroke-width="5.4"/><path d="M24 16V10Q24 7 27 7H37Q40 7 40 10V16" fill="none" stroke="#5A3A22" stroke-width="2.6"/>
         <rect x="6" y="16" width="52" height="40" rx="7" fill="url(#n2-nt-s)" ${SO}/><path d="M18 16V56M46 16V56" stroke="#5A3A22" stroke-width="3"/>
-        <circle cx="30" cy="28" r="6" fill="#8FD8FF" ${SOw(1.4)}/><path d="M27 28h6M30 25v6" stroke="#fff" stroke-width="1.4"/><rect x="34" y="38" width="12" height="9" rx="2" fill="#FFD86B" ${SOw(1.4)} transform="rotate(10 40 42)"/>
+        <circle cx="30" cy="28" r="6" fill="#8FD8FF" ${SOw(1.4)}/><path d="M24.6 28h10.8M30 22.4q-3.4 5.6 0 11.2q3.4-5.6 0-11.2" fill="none" stroke="#fff" stroke-width="1.4"/><rect x="34" y="38" width="12" height="9" rx="2" fill="#FFD86B" ${SOw(1.4)} transform="rotate(10 40 42)"/>
         <path d="M10 44l6-4l2 6z" fill="#FF8FA8" ${SOw(1.3)}/>${spark(25, 46, 3.4, "#fff")}${spark(56, 8, 3.6, "#FFC27A")}`,
       nighttrain_lamp: `${lg("n2-nt-l", "#F07A6A", "#B8484C")}${rg("n2-nt-gl", "#FFF6C8", "#FFD27A", .5, .4)}
         <path d="M32 58V30" stroke="${O}" stroke-width="5.4" stroke-linecap="round"/><path d="M32 58V30" stroke="#D9A848" stroke-width="2.6" stroke-linecap="round"/>
@@ -65640,10 +65920,10 @@ var TP_DATA = [];
         <path d="M18 28Q22 24 27 23" fill="none" stroke="#FFF6DE" stroke-width="2.4" stroke-linecap="round"/>
         ${[[20, 36], [42, 32], [30, 30], [46, 38]].map(([x, y], i) => `<rect x="${x}" y="${y}" width="3" height="1.4" rx=".7" fill="${["#FF4A9A", "#2EC07A", "#3A8AE8", "#FFC62A"][i]}" transform="rotate(${i * 40} ${x} ${y})"/>`).join("")}
         ${EYES(27, 37, 36, 2)}${blush(23, 41, 40, 2, 1.3)}${smile(32, 39.6, 2)}`,
-      holi_garland: `<path d="M4 10Q32 40 60 10" fill="none" stroke="${O}" stroke-width="1.6"/>
-        ${[[8, 14], [15, 21], [23, 26], [32, 28], [41, 26], [49, 21], [56, 14]].map(([x, y], i) => mari(x, y, 8.4, i % 2 ? "#F48A1C" : "#FFB01E", i % 2 ? "#FFC62A" : "#FFE07A")).join("")}
-        ${tube("M32 34V44", "#3E8E52", 1.6)}${mari(32, 46, 9)}${mari(32, 58, 7, "#FFB01E", "#FFE07A")}
-        <path d="M27 36Q20 38 18 44Q24 43 27 38ZM37 36Q44 38 46 44Q40 43 37 38Z" fill="#5EA850" ${SOw(1.4)}/>`,
+      holi_garland: `<path d="M5 8Q32 38 59 8" fill="none" stroke="${O}" stroke-width="1.6"/>
+        ${[[10.5, 12.5], [21, 21], [32, 24.5], [43, 21], [53.5, 12.5]].map(([x, y], i) => mari(x, y, 8.6, i % 2 ? "#F48A1C" : "#FFB01E", i % 2 ? "#FFC62A" : "#FFE07A")).join("")}
+        ${tube("M32 31V42", "#3E8E52", 1.6)}${mari(32, 44, 8.2)}${mari(32, 55.5, 6.6, "#FFB01E", "#FFE07A")}
+        <path d="M27 35Q20 37 18 43Q24 42 27 37ZM37 35Q44 37 46 43Q40 42 37 37Z" fill="#5EA850" ${SOw(1.4)}/>`,
       holi_dholak: `${lg("n4-ho-dh", "#E0844A", "#A04A22")}
         <path d="M10 22Q32 14 54 22V44Q32 52 10 44Z" fill="url(#n4-ho-dh)" ${SO}/>
         <ellipse cx="10" cy="33" rx="5" ry="11" fill="#FFF2DA" ${S2}/><ellipse cx="54" cy="33" rx="5" ry="11" fill="#FFF2DA" ${S2}/>
@@ -65853,12 +66133,10 @@ var TP_DATA = [];
         ${tower(32, 50, 44, "url(#fr-tw)", "#F2DCC2")}
         ${spark(14, 18, 4, "#FFE27A")}${spark(52, 14, 3, "#FFFFFF")}${spark(48, 30, 2.4, "#FFE27A")}${spark(16, 34, 2.2, "#FFFFFF")}`,
       france_croissant: `${lg("fr-cr", "#F8D088", "#C07A30")}
-        <path d="M6 44Q2 34 10 30Q16 28 20 32L22 42Q16 48 6 44Z" fill="url(#fr-cr)" ${S2}/><path d="M58 44Q62 34 54 30Q48 28 44 32L42 42Q48 48 58 44Z" fill="url(#fr-cr)" ${S2}/>
-        <path d="M14 36Q14 24 24 22Q30 22 32 28L30 48Q20 50 16 44Z" fill="url(#fr-cr)" ${S2}/><path d="M50 36Q50 24 40 22Q34 22 32 28L34 48Q44 50 48 44Z" fill="url(#fr-cr)" ${S2}/>
-        <path d="M32 14C44 14 48 24 48 34C48 46 42 52 32 52C22 52 16 46 16 34C16 24 20 14 32 14Z" fill="url(#fr-cr)" ${SO}/>
-        <path d="M19 26Q32 20 45 26M18 44Q32 50 46 44" fill="none" stroke="#A8641E" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>
-        ${EYES(26.5, 37.5, 34, 2.3)}${blush(22.5, 41.5, 38.6, 2.2, 1.4)}${smile(32, 38.2, 2.2)}
-        <path d="M22 19Q26 16 30 16" fill="none" stroke="#FFF0C8" stroke-width="2.2" stroke-linecap="round"/>${spark(56, 12, 3.4, "#FFE27A")}`,
+        <path d="M4 48C2 33 13 14 32 14S62 33 60 48C58 54 51 53 49 47C46 41 40 38 32 38S18 41 15 47C13 53 6 54 4 48Z" fill="url(#fr-cr)" ${SO}/>
+        <path d="M13 26Q19 33 20.5 40M23 18.5Q27 27 27 37.5M41 18.5Q37 27 37 37.5M51 26Q45 33 43.5 40" fill="none" stroke="#A8641E" stroke-width="1.8" stroke-linecap="round"/>
+        ${EYES(28, 36, 26.5, 2.2)}${blush(24.5, 39.5, 30.8, 2, 1.3)}${smile(32, 30, 2)}
+        <path d="M17 24Q23 18.5 30 17.5" fill="none" stroke="#FFF0C8" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>${spark(57, 11, 3.4, "#FFE27A")}`,
       france_macarons: `${lg("fr-m1", "#FFD8E4", "#E88AA6")}${lg("fr-m2", "#D8F2E2", "#7AC8A0")}${lg("fr-m3", "#E8DEFA", "#A890E0")}
         ${[["fr-m3", 32, 50, "#FFF6E8"], ["fr-m2", 32, 34, "#FFF6E8"], ["fr-m1", 32, 18, "#FFF6E8"]].map(([g, x, y, fl]) => `<path d="M${x - 17} ${y + 5}Q${x - 17} ${y + 11} ${x} ${y + 11}Q${x + 17} ${y + 11} ${x + 17} ${y + 5}Z" fill="url(#${g})" ${S2}/><rect x="${x - 17}" y="${y + 1}" width="34" height="4.6" rx="2" fill="${fl}" ${SOw(1.6)}/><path d="M${x - 17} ${y + 1}Q${x - 17} ${y - 9} ${x} ${y - 9}Q${x + 17} ${y - 9} ${x + 17} ${y + 1}Z" fill="url(#${g})" ${S2}/>`).join("")}
         ${EYES(27, 37, 15, 2)}${blush(23.4, 40.6, 18.6, 2, 1.3)}${smile(32, 18, 1.8, 1.6)}
@@ -66066,13 +66344,15 @@ var TP_DATA = [];
         <path d="M30 20C26 8 34 2 40 4C42 12 36 18 30 20Z" fill="#5EB86A" ${S2}/><path d="M38 18C40 10 48 8 52 12C49 18 43 20 38 18Z" fill="#7ACC7A" ${S2}/>
         <path d="M22 30Q23 40 24 50" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/>
         ${EYES(28, 37, 38, 1.9)}${smile(32.5, 42, 1.8, 1.5)}`,
-      morocco_babouche: `${lg("wm-mo-bb", "#FFE27A", "#E8A81E")}
-        <path d="M6 44C6 36 16 32 28 34L40 36Q46 37 42 44Q36 52 20 52Q6 52 6 44Z" fill="url(#wm-mo-bb)" ${SO}/>
-        <path d="M26 34Q34 30 42 34Q44 40 40 43" fill="#F6C845" ${S2}/>
-        <path d="M22 46Q30 47 36 43" fill="none" stroke="#C88A1A" stroke-width="1.6" stroke-dasharray="1.5 2.5"/>
-        <path d="M22 28C22 20 32 16 44 18L56 20Q62 21 58 28Q52 36 36 36Q22 36 22 28Z" fill="url(#wm-mo-bb)" ${SO}/>
-        <path d="M42 18Q50 14 58 18Q60 24 56 27" fill="#F6C845" ${S2}/><path d="${star(50, 22, 3.4, 1.8, 8)}" fill="#2C5FA8"/>
-        ${spark(10, 20, 3.2, "#F2C45A")}${spark(52, 50, 2.8, "#2C5FA8")}`,
+      morocco_babouche: `${lg("wm-mo-bb", "#FFE27A", "#E8A81E")}${lg("wm-mo-bb2", "#F27A6A", "#C0403C")}
+        <g transform="translate(-4 -14)"><path d="M8 46Q8 51 15 51H47Q57 50 61 40Q54 45 46 45H8Z" fill="#9A3430" ${S2}/><path d="M8 45Q10 39 23 39L23 45Z" fill="#7A2A2C" ${S2}/><path d="M23 45Q23 31 36 31Q49 32 61 40Q54 45 46 45Z" fill="url(#wm-mo-bb2)" ${S2}/></g>
+        <path d="M4 52Q4 58 12 58H48Q59 57 63 45Q55 51 46 51H4Z" fill="#C88A1A" ${SO}/>
+        <path d="M4 51Q6 44 21 44L21 51Z" fill="#B8781A" ${SO}/>
+        <path d="M21 51Q21 35 36 35Q50 36 63 45Q55 51 46 51Z" fill="url(#wm-mo-bb)" ${SO}/>
+        <path d="M25 48Q27 40 36 39.5Q46 40 56 46" fill="none" stroke="#C88A1A" stroke-width="1.5" stroke-dasharray="1.6 2.4" stroke-linecap="round"/>
+        <path d="${star(38, 44, 4, 2.1, 8)}" fill="#2C5FA8"/><circle cx="38" cy="44" r="1.1" fill="#FFE27A"/>
+        <path d="M28 39Q31 37 35 37" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".6"/>
+        ${spark(8, 14, 3.2, "#F2C45A")}${spark(55, 15, 2.8, "#2C5FA8")}`,
       morocco_badge: `${lg("wm-mo-bd", "#2C5FA8", "#1E3A6E")}
         <path d="M6 56V26Q6 8 32 5Q58 8 58 26V56Z" fill="url(#wm-mo-bd)" ${SO}/>
         <path d="M11 52V27Q11 13 32 10Q53 13 53 27V52" fill="none" stroke="#F2C45A" stroke-width="1.4" stroke-dasharray="1 3" stroke-linecap="round"/>
@@ -66323,12 +66603,12 @@ var TP_DATA = [];
         ${blush(21.5, 42.5, 49.6, 2.4, 1.5)}<circle cx="24" cy="46" r="2.2" fill="${O}"/><circle cx="40" cy="46" r="2.2" fill="${O}"/><circle cx="24.8" cy="45.2" r=".8" fill="#fff"/><circle cx="40.8" cy="45.2" r=".8" fill="#fff"/>
         ${spark(55, 12, 4, "#FFD86B")}${spark(8, 20, 3, "#8EC9F0")}`,
       greece_windmill: `${lg("gr-tp-wm", "#FFFFFF", "#DCE6F2")}
-        <path d="M22 61L24.6 30H39.4L42 61Z" fill="url(#gr-tp-wm)" ${SO}/>
-        <path d="M21 31Q32 16 43 31Z" fill="#C8963E" ${SO}/>
-        ${[0, 1, 2, 3, 4, 5].map(i => `<g transform="rotate(${i * 60 + 15} 32 26)"><path d="M32 26V4" stroke="${O}" stroke-width="1.6"/>${i % 2 ? "" : `<path d="M32.6 7L40 9L32.6 22Z" fill="#FFFBF0" ${SOw(1.4)}/>`}</g>`).join("")}
-        <circle cx="32" cy="26" r="3" fill="#8A6A3A" ${SOw(1.6)}/>
-        <path d="M29 61V54Q29 51 32 51Q35 51 35 54V61Z" fill="#2F6DB8" ${SOw(1.6)}/><rect x="30" y="38" width="4" height="5" rx="1" fill="#2F6DB8"/>
-        ${spark(52, 50, 3.4, "#FFD86B")}`,
+        <path d="M20 61L22.5 33H41.5L44 61Z" fill="url(#gr-tp-wm)" ${SO}/>
+        <path d="M28.6 61V54Q28.6 50.6 32 50.6Q35.4 50.6 35.4 54V61Z" fill="#2F6DB8" ${SOw(1.6)}/><rect x="24.5" y="40" width="4" height="5" rx="1" fill="#2F6DB8"/>
+        <path d="M20.5 34Q32 13 43.5 34Z" fill="#B9853A" ${SO}/><path d="M26 30Q30 22 33 20" fill="none" stroke="#E2B46A" stroke-width="1.8" stroke-linecap="round"/>
+        ${[0, 1, 2, 3, 4, 5].map(i => `<g transform="rotate(${i * 60 + 15} 38 24)"><path d="M38 24V5" stroke="#6A4A2A" stroke-width="2.2" stroke-linecap="round"/><path d="M39.2 6.5Q46 8 48 10L39.2 19Z" fill="#F7EEDC" ${SOw(1.5)}/></g>`).join("")}
+        <circle cx="38" cy="24" r="3.2" fill="#6A4A2A" ${SOw(1.6)}/>
+        ${spark(10, 52, 3.4, "#FFD86B")}`,
       greece_kiki: `${rg("gr-tp-ct", "#FFFFFF", "#F2E4D4", .4, .35)}
         <path d="M12 28L13 6L28 18Z" fill="#FFFDF8" ${SO}/><path d="M15.6 21.6L16 12L22.4 18Z" fill="#FFB6C6"/>
         <path d="M52 28L51 6L36 18Z" fill="#EFA460" ${SO}/><path d="M48.4 21.6L48 12L41.6 18Z" fill="#FFB6C6"/>
@@ -66463,8 +66743,8 @@ var TP_DATA = [];
       egypt_badge: `${lg("egypt-tp-bd", "#2F5E96", "#1D3D6A")}
         <rect x="3" y="14" width="58" height="36" rx="10" fill="url(#egypt-tp-bd)" ${SO}/>
         <path d="M6 18H58M6 46H58" stroke="#F2C24A" stroke-width="1.6" stroke-dasharray="3 2"/>
-        ${T("PYRA-", 30, 30, 10, "#FFE08A", 30)}${T("MAZING!", 32, 42.5, 10.5, "#FFFFFF", 44)}
-        <path d="M50 30L56 40H44Z" fill="#F2C24A" ${SOw(1.4)}/>
+        ${T("PYRA-", 27, 30, 10, "#FFE08A", 27)}${T("MAZING!", 32, 42.5, 10.5, "#FFFFFF", 44)}
+        <path d="M49 21.5L55 31H43Z" fill="#F2C24A" ${SOw(1.4)}/><path d="M49 21.5L51.5 31" stroke="#C8962A" stroke-width="1.1"/>
         ${spark(9, 10, 3.4, "#FFE27A")}${spark(56, 56, 3, "#F6B42A")}`
     }},
     pins: [
@@ -66670,8 +66950,8 @@ var TP_DATA = [];
         ${spark(54, 14, 3.4, "#FFE27A")}${spark(10, 44, 2.6, "#FFFFFF")}`,
       venice_badge: `${lg("ve-bd", "#357A74", "#22504C")}
         <rect x="3" y="14" width="58" height="36" rx="16" fill="url(#ve-bd)" ${SOw(2.5)}/>
-        ${gondola(46, 42, 22, "#F6DA9E")}
-        ${T("BRAVO!", 25, 37, 11, "#FFFFFF", 36)}
+        ${T("BRAVO!", 32, 33.5, 11, "#FFFFFF", 38)}
+        ${gondola(32, 41, 26, "#F6DA9E")}
         ${spark(9, 10, 3.4, "#FFE27A")}${spark(56, 56, 3, "#F2A8C0")}`
     }},
     pins: [
@@ -67527,7 +67807,8 @@ var TP_DATA = [];
 /* ===== module: 96-tp-zz-fit.js ===== */
 /* Sticker fit: a few stickers drew a little past the edge of their 64 x 64 box */
 (() => {
-  const FIT = {"rainbow": [0.9385, 1.03, 2.31], "owl": [1, 0.0, -2.5], "boba": [1, 0.0, 2.0], "sunflower": [0.9385, 1.95, 2.44], "guitar": [0.9919, 0.27, 2.0], "cane": [1, 0.0, -2.5], "spring_caterpillar": [0.9839, -0.96, 0.52], "summer_umbrella": [1, 0.0, -3.0], "autumn_hello": [0.9385, 1.97, 2.05], "lemonade_glass": [0.9839, 0.46, 3.47], "xmas_reindeer": [1, 0.0, 2.0], "xmas_wreath": [0.9839, 0.51, -1.45], "mint_shake": [0.976, 0.76, 1.99], "bokeh_lights": [0.9104, 2.87, 2.42], "bokeh_prism": [0.976, 1.99, 0.74], "candy_lolli": [0.9839, 0.52, -1.45], "arcade_palm": [0.9919, 0.51, -1.97], "arcade_shades": [0.9385, 1.97, 1.89], "cats_tabby": [1, 2.0, 0.0], "knitting_teacosy": [0.9839, 0.52, 2.98], "painting_jar": [1, 0.0, 2.5], "painting_beret": [0.9606, 1.31, -0.9], "painting_sketch": [1, -2.0, 0.0], "gardening_ivy": [0.976, 0.76, -0.45], "newyear_sparkler": [1, -2.5, 0.0], "lunarnewyear_plum": [0.9683, 1.0, 2.47], "lunarnewyear_lucky": [0.9839, 0.52, 2.48], "valentines_balloon": [0.9606, 1.25, 0.54], "stpatricks_rainbow": [0.8531, 4.49, 4.74], "easter_carrot": [0.9606, 1.43, 2.94], "thanksgiving_turkey": [0.9173, 2.88, 2.85], "thanksgiving_thanks": [0.9313, 2.43, 2.04], "hanukkah_jug": [0.9839, 0.56, 2.48], "balloons_heartbeat": [1, 0.0, 2.0]};
+  const FIT = {"rainbow": [0.9385, 1.03, 2.31], "owl": [1, 0.0, -2.5], "boba": [1, 0.0, 2.0], "sunflower": [0.9385, 1.95, 2.44], "guitar": [0.9919, 0.27, 2.0], "cane": [1, 0.0, -2.5], "spring_caterpillar": [0.9839, -0.96, 0.52], "summer_umbrella": [1, 0.0, -3.0], "autumn_hello": [0.9385, 1.97, 2.05], "lemonade_glass": [0.9839, 0.46, 3.47], "xmas_reindeer": [1, 0.0, 2.0], "xmas_wreath": [0.9839, 0.51, -1.45], "mint_shake": [0.976, 0.76, 1.99], "bokeh_lights": [0.9104, 2.87, 2.42], "bokeh_prism": [0.976, 1.99, 0.74], "candy_lolli": [0.9839, 0.52, -1.45], "arcade_palm": [0.9919, 0.51, -1.97], "arcade_shades": [0.9385, 1.97, 1.89], "cats_tabby": [1, 2.0, 0.0], "knitting_teacosy": [0.9839, 0.52, 2.98], "painting_jar": [1, 0.0, 2.5], "painting_beret": [0.9606, 1.31, -0.9], "painting_sketch": [1, -2.0, 0.0], "gardening_ivy": [0.976, 0.76, -0.45], "newyear_sparkler": [1, -2.5, 0.0], "lunarnewyear_plum": [0.9683, 1.0, 2.47], "lunarnewyear_lucky": [0.9839, 0.52, 2.48], "valentines_balloon": [0.9606, 1.25, 0.54], "stpatricks_rainbow": [0.8531, 4.49, 4.74], "easter_carrot": [0.9606, 1.43, 2.94], "thanksgiving_turkey": [0.9173, 2.88, 2.85], "thanksgiving_thanks": [0.9313, 2.43, 2.04], "hanukkah_jug": [0.9839, 0.56, 2.48], "balloons_heartbeat": [1, 0.0, 2.0],
+    "mexico_axolotl": [0.8455, 5.03, 4.94], "mexico_talavera": [0.894, 3.48, 3.48], "morocco_zellige": [0.9204, 2.64, 2.64], "greece_door": [0.975, 0.8, 3.73], "rainforest_sloth": [0.9136, 2.9, 2.76], "marinebio_divein": [1, -1.8, 0.0], "sunflowers_barn": [0.9204, 2.64, 2.55], "greenhouse_monstera": [1, 0.0, -3.6], "mexico_cactus": [0.9858, 0.45, 3.07], "thailand_longtail": [0.9369, 3.89, 2.02], "diadelosmuertos_badge": [0.9483, 1.75, 1.65], "ramadan_fanous": [0.9781, 0.7, 2.07], "campfire_fire": [1, 0.0, -1.3], "midautumn_tea": [1, 1.6, 0.0], "italy_scooter": [1, 2.8, 0.0], "venice_mask": [0.963, 1.28, 1.19], "italy_boat": [0.9674, 0.32, 1.04], "diner_shake": [1, 0.0, 1.6], "hanukkah_candle": [0.9984, 0.05, -1.0], "mushrooms_sign": [1, 0.0, -1.6], "holi_pichkari": [0.9556, 1.28, 1.42]};
   Object.entries(FIT).forEach(([k, f]) => {
     const st = STICKERS[k]; if (!st || st.fitted) return;
     const svg = `<g transform="translate(${f[1]} ${f[2]}) scale(${f[0]})">${st.svg}</g>`;
@@ -67752,7 +68033,7 @@ var TP_DATA = [];
     if (!STICKERS[k]) return "";
     if (isText(k)) {
       if (!LIVE.has(k)) LIVE.set(k, `<span class="stk-cell ui-stk ui-stk-live">${stkSvg(k, "uiso-" + String(k).replace(/[^a-z0-9_-]/gi, ""))}</span>`);
-      return LIVE.get(k);
+      return ownIds(LIVE.get(k));   // (each copy with its own ids: 01-style-shop.js)
     }
     const b = BMP.get(k);
     if (!sharp(b)) want([k]);
@@ -68220,7 +68501,8 @@ var TP_DATA = [];
       sum: () => safe(() => `${dailyHours()} h a day`, "Study hours and planning")},
     {k: "autopilot", t: "Autopilot",
       lead: "Missed sessions moved, a warning when time is tight, and study planned around your calendar.",
-      sum: () => safe(() => { const v = state.settings && state.settings.autopilot; return v && v.mode === "off" ? "Moving missed sessions is off" : "Moves missed sessions, warns when time is tight"; }, "Missed sessions, tight deadlines, calendar")},
+      // (without Pro its switches all read Off, so the summary says so instead of promising what it isn't doing)
+      sum: () => safe(() => { const v = state.settings && state.settings.autopilot; return window.SBPRO && SBPRO.locked() ? "Off. Comes with Studyboard Pro" : v && v.mode === "off" ? "Moving missed sessions is off" : "Moves missed sessions, warns when time is tight"; }, "Missed sessions, tight deadlines, calendar")},
     {k: "ai", t: "AI and Tools",
       lead: "AI helpers, search and the calculator.",
       sum: () => safe(() => `AI ${aiReady() ? "on" : "off"}`, "AI, search and tools")},
@@ -73395,6 +73677,8 @@ var COMP_NECK_OVER = {
   const ACC_GROUPS = [["Hats", ["head"]], ["Eyewear", ["face"]], ["Neckwear", ["neck"]], ["Chest", ["chest", "back"]], ["Hair", ["hair", "facial"]]];
   const slotOf = id => ACC_SLOT[id] || id;
   const TINTS = ["#E5484D", "#F2994A", "#FFD35A", "#4CB782", "#2FB5C9", "#5A95FF", "#8E6BE0", "#FF7A9C", "#8B6A4F", "#3A3450", "#FFFFFF"];
+  // what each swatch is called (read out and shown on hover; a hex code like "#3A3450" meant nothing)
+  const TINT_NAMES = {"#E5484D": "Red", "#F2994A": "Orange", "#FFD35A": "Yellow", "#4CB782": "Green", "#2FB5C9": "Teal", "#5A95FF": "Blue", "#8E6BE0": "Purple", "#FF7A9C": "Pink", "#8B6A4F": "Brown", "#3A3450": "Charcoal", "#FFFFFF": "White"};
   const hexOk = v => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
   // "hat_scarf" (presence), an array or a single id, to a clean list with one item per region
   const wornList = w => {
@@ -74007,7 +74291,7 @@ var COMP_NECK_OVER = {
   let userSpot = null, userHold = null;
   function fitHit(){
     try {
-      if (!box || box.hidden || sheetOver()) return;
+      if (!box || box.hidden || (press && press.drag) || sheetOver()) return;   // (carried: checked where it lands)
       const hit = box.querySelector(".cp-hit"); if (!hit) return;
       hit.style.left = hit.style.right = hit.style.top = hit.style.bottom = ""; hit.classList.remove("cp-hit-off");
       const z = zf(), px = (+box.dataset.px || box.offsetWidth) * z;
@@ -75822,6 +76106,18 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   }
   // Drag and drop (and throwing: let go while it's moving fast and it flies on, bouncing off the screen's edges and the side menu)
   const canDrag = () => !!(box && cur && act && box.dataset.x && spotKind !== "dock" && spotKind !== "slot" && !dockFrozen());
+  // On whole screen pixels: between two of them its picture would be blurred
+  const dragSnap = (v, z) => { const q = z * (window.devicePixelRatio || 1); return Math.round(v * q) / q; };
+  // How far it may be carried: measured once as it's picked up, not every frame (each time laid out the whole page again)
+  function dragBounds(){
+    const px = +box.dataset.px || sizePx(cur), rg = dropRange(px, true), g = geometry(), e = vext || measureArt() || DEF_ART;
+    // lifted and leaning, it's kept a little clear of the side menu (let go there, it settles into its own spot: dragDrop)
+    if (g.side && !g.rtl) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, g.side + 6 - px * e.l));
+    if (g.rtl && g.sideR !== Infinity) rg.R = Math.max(rg.L, Math.min(rg.R, g.sideR - 6 - px * e.r));
+    return rg;
+  }
+  // (the window changed size mid-drag: measured again on the next frame)
+  addEventListener("resize", () => { if (press && press.drag) press.drag.b = null; });
   function dragStart(e){
     if (!canDrag()) return;
     const z = zf(), px = +box.dataset.px || sizePx(cur);
@@ -75832,11 +76128,12 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (glideAnim) { const g = glideAnim; glideAnim = null; glideEnd = 0; try { g.cancel(); } catch (err) {} }
     if (throwAnim) { const t = throwAnim; throwAnim = null; try { t.cancel(); } catch (err) {} }
     box.getAnimations().forEach(a => { try { a.cancel(); } catch (err) {} });
-    box.style.left = f1(x) + "px"; box.style.top = f1(y) + "px";
+    x = dragSnap(x, z); y = dragSnap(y, z);
+    box.style.left = x + "px"; box.style.top = y + "px";
     try { act.stopAll(); } catch (err) {}
     hideBubble(); hold(1e6);
     // held by the point first pressed (the pointer has moved a little by the time it counts as a drag)
-    press.drag = {ox: press.x / z - x, oy: press.y / z - y, vx: 0, lx: e.clientX, raf: 0, ev: null, trail: [{t: performance.now(), x, y}]};
+    press.drag = {ox: press.x / z - x, oy: press.y / z - y, vx: 0, lx: e.clientX, raf: 0, ev: null, trail: [{t: performance.now(), x, y}], box, x, y, x0: x, y0: y, z, b: dragBounds(), tilt: 0};
     try { const hit = box.querySelector(".cp-hit"); if (hit && hit.setPointerCapture) hit.setPointerCapture(e.pointerId); } catch (err) {}
     box.classList.remove("cp-duck", "cp-plop"); box.classList.add("cp-drag");
     document.documentElement.classList.add("cp-grabbing"); document.documentElement.classList.remove("cp-hover");
@@ -75848,17 +76145,21 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     if (d.raf) return;
     d.raf = requestAnimationFrame(() => {
       d.raf = 0; if (!press || press.drag !== d || !d.ev) return;
-      const z = zf(), px = +box.dataset.px || sizePx(cur), rg = dropRange(px, true), g = geometry(), e = vext || measureArt() || DEF_ART;
-      // lifted and leaning, it's kept a little clear of the side menu (let go there, it settles into its own spot: dragDrop)
-      if (g.side && !g.rtl) rg.L = Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, g.side + 6 - px * e.l));
-      if (g.rtl && g.sideR !== Infinity) rg.R = Math.max(rg.L, Math.min(rg.R, g.sideR - 6 - px * e.r));
+      if (!d.b) { d.z = zf(); d.b = dragBounds(); }
+      // drawn anew while it's held (its art arrived, or its name changed): the new one is carried on from here
+      if (d.box !== box) { d.box = box; box.style.left = d.x0 + "px"; box.style.top = d.y0 + "px"; box.classList.add("cp-drag"); }
+      const z = d.z, rg = d.b;
       const x = Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, d.ev.x / z - d.ox)), y = Math.min(Math.max(rg.T, rg.B), Math.max(rg.T, d.ev.y / z - d.oy));
-      box.style.left = f1(x) + "px"; box.style.top = f1(y) + "px";
+      d.x = x; d.y = y;
+      // it slides by translate, which needs no new layout; left/top are set where it's let go (dragDrop)
+      box.style.translate = (dragSnap(x, z) - d.x0) + "px " + (dragSnap(y, z) - d.y0) + "px";
       // where it's been lately, for the speed it's let go at
       const now = performance.now(); d.trail.push({t: now, x, y}); while (d.trail.length > 2 && now - d.trail[0].t > 110) d.trail.shift();
       // it sways with the way it's carried
       d.vx = d.vx * 0.7 + (d.ev.x - d.lx) * 0.3; d.lx = d.ev.x;
-      if (!still()) box.style.setProperty("--cp-tilt", f1(Math.max(-14, Math.min(14, d.vx * 1.2))) + "deg");
+      // (set on the drawing itself, and only when it shows: every change draws the companion again)
+      const tilt = still() ? 0 : Math.max(-14, Math.min(14, d.vx * 1.2));
+      if (Math.abs(tilt - d.tilt) >= 0.75) { d.tilt = tilt; const rig = box.querySelector(".cp-breathe>.cp-svg>.cp-rig"); if (rig) rig.style.rotate = f1(tilt) + "deg"; }
     });
   }
   // Its flight from (x, y) at (vx, vy) pixels a frame: gravity, a little air, bounces off the walls, the top and the floor, then a slide
@@ -75883,7 +76184,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     suppressUntil = performance.now() + 400;
     document.documentElement.classList.remove("cp-grabbing");
     const px = +box.dataset.px || sizePx(cur), f = fabRect(), rg = range(px, true), dr = dropRange(px, true);
-    const x0 = parseFloat(box.style.left) || 0, y0 = parseFloat(box.style.top) || 0;
+    const x0 = d.x, y0 = d.y;
     const B = {L: dr.L, R: Math.max(dr.L, dr.R), T: rg.T, F: Math.round(Math.min(f.bottom - px * (112 / 120), Math.max(rg.T, rg.B)))};
     // the speed it was let go at (pixels a millisecond, over its last tenth of a second)
     const tr = d.trail || [], a0 = tr[0], a1 = tr[tr.length - 1], dt = a0 && a1 ? Math.max(16, a1.t - a0.t) : 1e9;
@@ -75894,9 +76195,10 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const thrown = sp > 0.9 && !still() && !document.hidden && !!box.animate;
     // how it's drawn at the moment it's let go (lifted 14px, leaning, a touch bigger: the cp-drag class), so its fall or flight starts
     // from exactly there instead of jumping
-    const tilt = still() ? 0 : parseFloat(box.style.getPropertyValue("--cp-tilt")) || 0, held = `rotate(${f1(tilt)}deg) scale(1.06)`;
+    const tilt = d.tilt, held = `rotate(${f1(tilt)}deg) scale(1.06)`;
     // (cp-plop has no transition for the lift, so the lift goes in the same frame the fall or flight takes over: not eased out on top of it)
-    box.classList.add("cp-plop"); box.classList.remove("cp-drag"); box.style.removeProperty("--cp-tilt");
+    box.classList.add("cp-plop"); box.classList.remove("cp-drag"); box.style.translate = "";
+    { const rig = box.querySelector(".cp-breathe>.cp-svg>.cp-rig"); if (rig) rig.style.rotate = ""; }
     let x, y, ms, frames = null, path = null;
     if (thrown) {
       // in flight it spins, so its walls stand a little further in (the drawing leans past its box as it turns); it lands back on the floor's own range
@@ -76407,6 +76709,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const on = wear.map(id => ACC.find(x => x.id === id)).filter(Boolean);
     // (with nothing on, a line saying where to start: "Nothing on" alone, small and grey, left the big preview card looking empty)
     if (!on.length) return `<span class="cp-acc-prev-t cp-acc-none"><b>Nothing On Yet</b><span class="mini">Pick a hat, glasses or more below to wear it.</span></span>`;
+    // listed from the top of the head down (hat, glasses, neck, chest), the way it's worn, not in the order they were put on
+    const ORDER = ["head", "hair", "face", "facial", "neck", "chest"], rank = a => { const i = ORDER.indexOf(slotOf(a.id)); return i < 0 ? ORDER.length : i; };
+    on.sort((a, b) => rank(a) - rank(b));
     return `<ul class="cp-acc-worn">${on.map(a => { const r = rarityOf(a), rn = RARITY_NAME[r] || r; return `<li title="${esc(rn)}"><i class="cp-rdot cp-rd-${r}" aria-hidden="true"></i><span>${esc(a.name)}</span><span class="sr">, ${esc(rn)}</span></li>`; }).join("")}</ul>`;
   }
   /* Build Your Look's companion (the Style Shop): drawn big and alive, so it shows what it's like. Its own drawing (sharp at any size)
@@ -76505,7 +76810,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         return `<button type="button" class="cp-pat${sel ? " on" : ""}" data-act="comp-pat" data-acc="${id}" data-pat="${k}" aria-pressed="${sel}" aria-label="${esc(label)}" title="${esc(label)}"><svg viewBox="0 0 20 20" aria-hidden="true">${k ? `<defs>${patDef(pid, k, col)}</defs><circle cx="10" cy="10" r="9" fill="url(#${pid})"/>` : `<circle cx="10" cy="10" r="9" fill="${col}"/>`}</svg></button>`; };
       return `<div class="cp-tint cp-pats" role="group" aria-label="${esc(a.name)} pattern"><span class="cp-tint-n">${esc(a.name)}</span><span class="cp-tint-sw">${sw("", "No Pattern")}${PATS.map(([k, n]) => sw(k, n)).join("")}</span></div>`; };
     const tintRow = id => { const a = ACC.find(x => x.id === id), cur = colOf(id);
-      return `<div class="cp-tint" role="group" aria-label="${esc(a.name)} color"><span class="cp-tint-n">${esc(a.name)}</span><span class="cp-tint-sw">${TINTS.map(h => `<button type="button" class="cp-sw${cur.toLowerCase() === h.toLowerCase() ? " on" : ""}" style="background:${h}" data-act="comp-tint" data-acc="${id}" data-color="${h}" aria-label="${h}" aria-pressed="${cur.toLowerCase() === h.toLowerCase()}"></button>`).join("")}${pro() ? `<input type="color" class="cp-tint-in" data-acc="${id}" value="${cur}" aria-label="Pick any color for ${esc(a.name)}">` : `<button type="button" class="cp-tint-any" data-act="comp-tint-pro" aria-label="Any color for ${esc(a.name)}, with Studyboard Pro" title="Any color, with Pro">${PRO_BADGE}</button>`}<button type="button" class="btn small" data-act="comp-tint" data-acc="${id}" data-color="" ${hexOk(tints[id]) ? "" : "disabled"}>Reset</button></span></div>`; };
+      return `<div class="cp-tint" role="group" aria-label="${esc(a.name)} color"><span class="cp-tint-n">${esc(a.name)}</span><span class="cp-tint-sw">${TINTS.map(h => `<button type="button" class="cp-sw${cur.toLowerCase() === h.toLowerCase() ? " on" : ""}" style="background:${h}" data-act="comp-tint" data-acc="${id}" data-color="${h}" aria-label="${TINT_NAMES[h] || h}" title="${TINT_NAMES[h] || h}" aria-pressed="${cur.toLowerCase() === h.toLowerCase()}"></button>`).join("")}${pro() ? `<input type="color" class="cp-tint-in" data-acc="${id}" value="${cur}" aria-label="Pick any color for ${esc(a.name)}">` : `<button type="button" class="cp-tint-any" data-act="comp-tint-pro" aria-label="Any color for ${esc(a.name)}, with Studyboard Pro" title="Any color, with Pro">${PRO_BADGE}</button>`}<button type="button" class="btn small" data-act="comp-tint" data-acc="${id}" data-color="" ${hexOk(tints[id]) ? "" : "disabled"}>Reset</button></span></div>`; };
     return `<div class="cp-tiles">${tiles}</div>
       ${c ? `<label class="cp-name"><span>Name</span><span class="cp-name-row"><input type="text" id="cpName" maxlength="${NAME_MAX}" value="${esc(nameOf(c))}" aria-label="Companion name" data-noenter><button type="button" class="btn small" data-act="comp-rename">Save</button></span></label>` : ""}
       <h3 class="fsec cp-acc-h">Accessories ${SC() ? SC().pill() : ""}</h3>
@@ -76960,17 +77265,18 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
 
   /* 1.11.1: your companion does the AI work With a companion out */
   const aiName = () => { try { return isOn() && cur ? nameOf(cur) : ""; } catch (e) { return ""; } };
-  let faceSig = "", faceHtml = "", faceRetry = 0, faceTries = 0;
+  let faceSig = "", faceHtml = "", faceRetry = 0, faceTries = 0, faceBox = {id: "", vb: ""};
   function faceFor(){
     if (!aiName()) return "";
-    const sig = cur.id + "|" + wearOf(cur) + "|" + JSON.stringify(tintsNow()) + "|" + JSON.stringify(patsNow()) + "|" + nameOf(cur);
+    const sig = cur.id + "|" + wearOf(cur) + "|" + JSON.stringify(tintsNow()) + "|" + JSON.stringify(patsNow()) + "|" + nameOf(cur) + (cur.stub ? "|still" : "");
     if (sig !== faceSig) {
-      const f = faceSvg(cur, wearOf(cur));
-      // Measured while the page wasn't laid out (starting up, or the app in the background): the drawing is
-      // uncropped, so it looks tiny. It's used for now but not kept, so the next look measures again and every
-      // face already on the page is redrawn cropped.
-      faceSig = f.cropped ? sig : sig + "|uncropped"; faceHtml = f.html;
-      if (f.cropped) faceTries = 0;
+      const f = faceSvg(cur, wearOf(cur)), id = cur.id + (cur.stub ? "|still" : "");
+      // Not measured yet (the page wasn't laid out, starting up or in the background, or a Pro companion's picture is still
+      // loading): uncropped, the drawing looks tiny in its button. So it's shown with its last crop, or not at all (the plain
+      // AI icon stays), and the next look measures again. Only when it can't be measured at all is it shown uncropped.
+      faceSig = f.cropped ? sig : sig + "|uncropped";
+      faceHtml = f.cropped || faceTries >= 20 ? f.html : faceBox.id === id ? f.html.replace(`viewBox="0 0 ${VB} ${VB}"`, faceBox.vb) : "";
+      if (f.cropped) { faceTries = 0; faceBox = {id, vb: (/viewBox="[^"]*"/.exec(f.html) || [""])[0]}; }
       else if (!faceRetry && faceTries++ < 20) faceRetry = setTimeout(() => { faceRetry = 0; faceSoon(); }, 1000);
     }
     return faceHtml;
@@ -76980,16 +77286,39 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   // some faces ride high and some low next to the button's text.
   function faceSvg(c, wear){
     const html = rigSvg(c, {eyes: "happy", mouth: "smile", wear: wear || []}).replace(/<g class="cp-zs">[\s\S]*?<\/g>/, "");
+    const crop = b => { const s = Math.max(b.width, b.height) + 6, x = b.x + b.width / 2 - s / 2, y = b.y + b.height / 2 - s / 2;   // (a little room for the outlines: getBBox leaves out strokes)
+      return {html: html.replace(`viewBox="0 0 ${VB} ${VB}"`, `viewBox="${f1(x)} ${f1(y)} ${f1(s)} ${f1(s)}"`), cropped: true}; };
+    // a Pro companion's stand-in picture: getBBox gives the whole picture with its empty margins, so its drawn part is looked up instead
+    if (c.stub) { const b = stubBox(c); return b ? crop(b) : {html, cropped: b === null}; }
     try {
       const m = document.createElement("div");
       m.style.cssText = "position:fixed;left:-1000px;top:0;width:120px;height:120px;visibility:hidden;pointer-events:none;contain:strict";
       m.innerHTML = html; document.body.appendChild(m);
       const b = m.querySelector(".cp-rig").getBBox(); m.remove();
       if (!(b.width > 1 && b.height > 1)) return {html, cropped: false};
-      // a little room for the outlines (getBBox leaves out strokes)
-      const s = Math.max(b.width, b.height) + 6, x = b.x + b.width / 2 - s / 2, y = b.y + b.height / 2 - s / 2;
-      return {html: html.replace(`viewBox="0 0 ${VB} ${VB}"`, `viewBox="${f1(x)} ${f1(y)} ${f1(s)} ${f1(s)}"`), cropped: true};
+      return crop(b);
     } catch (e) { return {html, cropped: false}; }
+  }
+  // Where the drawing sits in a stand-in picture, in the companion's own units (the picture has a 15% margin all round: rigSvg).
+  // undefined: still loading (the faces are drawn again when it's known); null: it can't be read
+  const stubBoxes = {};
+  function stubBox(c){
+    const id = c.id; if (id in stubBoxes) return stubBoxes[id];
+    stubBoxes[id] = undefined;
+    const im = new Image(), done = b => { stubBoxes[id] = b; faceSoon(); };
+    im.onerror = () => { delete stubBoxes[id]; };   // (offline: asked for again at the next look)
+    im.onload = () => {
+      try {
+        const n = 104, cv = document.createElement("canvas"); cv.width = cv.height = n;
+        const g = cv.getContext("2d", {willReadFrequently: true}); g.drawImage(im, 0, 0, n, n);
+        const a = g.getImageData(0, 0, n, n).data; let l = n, t = n, r = -1, b = -1;
+        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (a[(y * n + x) * 4 + 3] > 40) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
+        const k = VB * 1.3 / n, o = -VB * 0.15;
+        done(r < l ? null : {x: o + l * k, y: o + t * k, width: (r - l + 1) * k, height: (b - t + 1) * k});
+      } catch (e) { done(null); }
+    };
+    im.src = stubImg(c);
+    return undefined;
   }
   // Each copy of the face gets its own gradient and clip ids
   let faceN = 0;
@@ -84612,6 +84941,17 @@ You can also DO things in Studyboard, but only when the student asks or what the
       log.addEventListener("scroll", keep, {passive: true});
     }
     const cin = $("#cptIn"); if (cin && cin.value) cptGrow(cin);
+    // The long hint ("Ask Mochi anything, or attach slides or photos…") was cut off mid-sentence where the Ask box is narrow
+    // (a 1024-wide laptop, with the chats list beside the chat), so the box shows the short hint whenever the long one doesn't fit
+    if (cin && cin.dataset.phL && window.ResizeObserver) {
+      const pen = document.createElement("canvas").getContext("2d");
+      new ResizeObserver(() => {
+        if (!cin.isConnected || !pen) return;
+        const cs = getComputedStyle(cin), room = cin.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        pen.font = cs.font;
+        cin.placeholder = matchMedia("(max-width:639px)").matches || pen.measureText(cin.dataset.phL).width > room ? cin.dataset.phS : cin.dataset.phL;
+      }).observe(cin);
+    }
     // the chat history beside the chat: its search, and Escape closes it where it slides in (phones and tablets)
     const fd = $("#cptFind"); if (fd) fd.addEventListener("input", findChats);
     // on a computer the chats beside the chat end level with the bottom of the Ask box, not the line under it
@@ -87568,7 +87908,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     const def = (R.mine && R.mine.minutes && !locked(R.mine.minutes) && LENGTHS.includes(R.mine.minutes)) ? R.mine.minutes : 25;
     openSheet(`<form class="sheet room-sheet">${head("Study Together Now")}<div class="sheet-body">
       <p style="margin:0">Everyone in <b>${esc(g.name || "the group")}</b> who has Studyboard open gets a gentle note, and can join any time before it ends.</p>
-      <fieldset><legend>Length</legend><div class="seg room-lens">${LENGTHS.map(v => opt(v, v + " Min", v === def)).join("")}<label><input type="radio" name="len" value="custom"><span>Custom</span></label></div></fieldset>
+      <fieldset><legend>Length</legend><div class="seg room-lens">${LENGTHS.map(v => opt(v, v + " min", v === def)).join("")}<label><input type="radio" name="len" value="custom"><span>Custom</span></label></div></fieldset>
       <label class="f" id="roomCustomL" hidden><span class="lh">Minutes</span><input type="number" name="custom" min="5" max="${lim.minutes}" step="5" value="${Math.min(45, lim.minutes)}" inputmode="numeric"></label>
       <label class="f"><span class="lh">Your Goal <span class="hint">optional</span></span><input type="text" name="goal" maxlength="80" value="${esc(R.mine && R.mine.goal || "")}" placeholder="e.g. Biology chapter 5" autocomplete="off"></label>
       <p class="mini room-lim" style="margin:0">Rooms in this group hold up to ${plural(lim.people, "person", "people")} for up to ${esc(minLabel(lim.minutes))}.${proNote ? (ownerMe ? ` With Pro, your rooms hold ${LIMITS.pro.people} people${proLonger}. <button type="button" class="link-btn" data-act="room-pro">See Pro</button>` : ` Pro groups get rooms of ${LIMITS.pro.people}${proLonger}. It follows the group owner's plan.`) : ""}</p>
@@ -92420,6 +92760,8 @@ const IA = (() => {
     ["notion", "Notion", tr("ia.how.notion", "In Notion, open the page, choose the three dots, then Export. Pick Markdown & CSV, include subpages, then choose the ZIP file here.")],
   ];
   // A file being read, or read and waiting in the preview, is set aside when you tap away and comes back here; Cancel or Import clears it
+  // (OneNote is the only app with its icon, so it sits in the title's line like the emoji in Settings rows: as a column of
+  // its own it pushed OneNote's name and steps further right than every other app's)
   const IKEY = "import-apps";
   let IJ = null;
   function open(){
@@ -92428,7 +92770,7 @@ const IA = (() => {
     openSheet(`<div class="sheet ia-sheet">${head(tr("ia.title", "Import from Another App"))}
       <div class="sheet-body">
         <p class="mini" style="margin:0 0 6px">${esc(tr("ia.intro", "Bring in your flashcards, tasks and notes. Files are read on this device and nothing is uploaded."))}</p>
-        <div class="menu-list ia-apps">${APPS().map(([id, name, how]) => `<button type="button" data-act="${PASTE[id] ? "ia-paste" : id === "onenote" ? "on-open" : "ia-pick"}" data-id="${id}">${id === "onenote" && window.SBONENOTE ? SBONENOTE.icon(24, "ia-ms") : ""}<span>${esc(name)}<span class="sub">${esc(how)}</span></span></button>`).join("")}</div>
+        <div class="menu-list ia-apps">${APPS().map(([id, name, how]) => `<button type="button" data-act="${PASTE[id] ? "ia-paste" : id === "onenote" ? "on-open" : "ia-pick"}" data-id="${id}"><span>${id === "onenote" && window.SBONENOTE ? SBONENOTE.icon(18, "ia-ms") : ""}${esc(name)}<span class="sub">${esc(how)}</span></span></button>`).join("")}</div>
         <div class="ia-drop" id="iaDrop"><span>${esc(tr("ia.drop", "Drop an .apkg, .colpkg, .csv or .zip file here, or"))}</span> <button type="button" class="btn small" data-act="ia-pick">${esc(tr("ia.choose", "Choose a File"))}</button></div>
         <input type="file" id="iaFile" hidden>
         <p class="status-msg" id="iaMsg" aria-live="polite" style="margin:8px 0 0"></p>
@@ -92963,6 +93305,8 @@ const store = {
 .cr-d.lv3{background:var(--cr3);color:var(--cr-t3)}
 .cr-d.lv4{background:var(--cr4);color:var(--cr-t4);border:2px solid var(--cr-ring);padding:2px 2px 1px}
 .cr-d.is-past{opacity:.45;background:transparent;border-style:dashed;cursor:default}
+/* a past day is a plain span, not a button, so its date sat at the top while every button centres its date; centred the same way */
+.cr-d.is-past{display:flex;flex-direction:column;justify-content:center}
 .cr-d.is-today{z-index:2;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
 button.cr-d:hover{filter:brightness(.95)}
 .cr-d .dn{font-weight:700;font-size:.8rem}
@@ -93137,7 +93481,7 @@ function viewCrunch(){
       ${ds.map(D => cellHtml(D, {tab: D.date === focusDate})).join("")}
       <div class="cr-sum" role="gridcell">${W.past ? "" : typeCounts(W)}</div></div>`;
   }).join("");
-  const help = `<details class="cr-help"><summary>How to Read This</summary><div class="cr-help-b"><p class="mini" id="crHint" style="margin:0">Each square is a day. Darker, hatched squares are heavier. Tap a day or a week for details. Arrow keys move around.</p>${legend}${est}</div></details>`;
+  const help = `<details class="cr-help"><summary>How to Read This</summary><div class="cr-help-b"><p class="mini" id="crHint" style="margin:0">Each square is a day. Darker, hatched squares are heavier. ${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} a day or a week for details. Arrow keys move around.</p>${legend}${est}</div></details>`;
   const more = hiddenWeeks > 0 ? `<button type="button" class="btn small cr-more" data-act="cr-all">Show ${hiddenWeeks} Later Week${hiddenWeeks === 1 ? "" : "s"}</button>` : ui.crAll && upcoming.length > SHOW ? `<button type="button" class="btn small cr-more" data-act="cr-all">Show Fewer Weeks</button>` : "";
   const grid = `<div class="cr-scroll"><div class="cr-grid" role="grid" aria-label="Workload by day, one row per week" aria-describedby="crHint">
       <div class="cr-dow" role="row"><span role="columnheader" aria-label="Week"></span>${dow.map(d => `<span role="columnheader">${d}</span>`).join("")}<span class="cr-sum" role="columnheader" style="text-align:center">Week</span></div>
@@ -93192,7 +93536,7 @@ function crunchR2(m, today, call, est, grid, help){
   const toggle = `<div class="segb cr2-range" role="group" aria-label="Weeks shown"><button type="button" data-act="cr-all" aria-pressed="${!ui.crAll}"${ui.crAll ? "" : " disabled"}>Next 6 Weeks</button><button type="button" data-act="cr-all" aria-pressed="${!!ui.crAll}"${ui.crAll ? " disabled" : ""}>Whole Term</button></div>`;
   return `<section class="cr cr2" aria-label="Crunch Forecast"><div class="view-head cr-head">${toggle}</div>
     <div class="cr2-top">${thisWeek}${chart}</div>
-    ${coming ? `<section class="c2-card2 cr2-coming"><h3 class="fsec">Coming Weeks<span class="spacer"></span><span class="mini">tap a week for details</span></h3><ul>${coming}</ul></section>` : ""}
+    ${coming ? `<section class="c2-card2 cr2-coming"><h3 class="fsec">Coming Weeks<span class="spacer"></span><span class="mini">${/* a mouse clicks the week; "tap" read wrong on a computer */ matchMedia("(pointer:coarse)").matches ? "tap" : "click"} a week for details</span></h3><ul>${coming}</ul></section>` : ""}
     ${est}
     <details class="cr2-days"${ui.crDays ? " open" : ""}><summary>Day by Day</summary>${grid}</details>${help}</section>`;
 }
@@ -93296,7 +93640,8 @@ function showSheet(){
   } else if (!W.past && W.levelIdx >= 2) box = `<div class="cr-box"><h3>Pulling Work Forward</h3><p class="mini" style="margin:0">Nothing here can usefully move earlier. Starting the biggest item now still spreads the load.</p></div>`;
   const days7 = W.days.map(d => m.days.find(y => y.date === d)).filter(Boolean), dMax = Math.max(1, ...days7.map(x => Math.max(x.demand, x.capacity)));
   const strip = isDay ? "" : `<div class="cr3-days" role="group" aria-label="Days of this week">${days7.map(x => `<button type="button" class="cr3-day lv${x.levelIdx}${x.past ? " is-past" : ""}" data-act="cr-day" data-id="${x.date}" ${x.past ? "disabled" : ""} aria-label="${esc(`${dayWord(x.date)}: ${fmtHM(x.demand) || "nothing"} of work, ${LV_WORD[x.levelIdx]}`)}"><span class="cr3-bar"><i style="height:${Math.round(Math.min(1, x.demand / dMax) * 100)}%"></i><em style="bottom:${Math.round(Math.min(1, x.capacity / dMax) * 100)}%"></em></span><b>${esc(parse(x.date).toLocaleDateString(undefined, {weekday: "short"}))}</b><span>${x.demand >= 0.25 ? esc(fmtHM(x.demand)) : "–"}</span>${x.due.length ? `<span class="cr3-due">${x.due.length} due</span>` : ""}</button>`).join("")}</div>`;
-  const dayEx = offDay ? `<p class="mini" style="margin:0">${D.due.length ? "No study time is planned on this day off. What's due still is, so it's listed below." : "No study time is planned on this day off. Work for what's coming up goes to the days around it."} <button type="button" class="link-btn" data-act="cr-week" data-id="${ws}">See the Whole Week</button></p>` : isDay ? `<p class="mini" style="margin:0">${dayIsOff(D.date) ? "" : D.capacity < (D.cap0 != null ? D.cap0 : dailyHours()) - 0.05 ? `Classes or events leave about ${fmtHM(D.capacity)} of study time. ` : ""}Load ${fmtHM(D.demand)} against ${fmtHM(D.capacity)} of study time. <button type="button" class="link-btn" data-act="cr-week" data-id="${ws}">See the Whole Week</button></p>` : `<p class="mini" style="margin:0">About ${fmtHM(W.demand)} of work and deadline pressure against ${fmtHM(W.capacity)} of study time. The busiest day is ${W.peakDay ? esc(dayWord(W.peakDay)) : "none"} at ${ratioText(W.peak)}.</p>`;
+  // A week with nothing in it has no busiest day: skip that sentence rather than print "About 0m ... The busiest day is none at 0.0×"
+  const dayEx = offDay ? `<p class="mini" style="margin:0">${D.due.length ? "No study time is planned on this day off. What's due still is, so it's listed below." : "No study time is planned on this day off. Work for what's coming up goes to the days around it."} <button type="button" class="link-btn" data-act="cr-week" data-id="${ws}">See the Whole Week</button></p>` : isDay ? `<p class="mini" style="margin:0">${dayIsOff(D.date) ? "" : D.capacity < (D.cap0 != null ? D.cap0 : dailyHours()) - 0.05 ? `Classes or events leave about ${fmtHM(D.capacity)} of study time. ` : ""}Load ${fmtHM(D.demand)} against ${fmtHM(D.capacity)} of study time. <button type="button" class="link-btn" data-act="cr-week" data-id="${ws}">See the Whole Week</button></p>` : `<p class="mini" style="margin:0">${W.demand > 0 ? `About ${fmtHM(W.demand)} of work and deadline pressure against` : "No work or deadline pressure, with"} ${fmtHM(W.capacity)} of study time.${W.peakDay ? ` The busiest day is ${esc(dayWord(W.peakDay))} at ${ratioText(W.peak)}.` : ""}</p>`;
   // the level can come from big deadlines rather than hours (W.major in build): say so, so "Heavy" next to "fits" makes sense
   const whyHtml = (() => {
     if (isDay || W.past || !(W.levelIdx > W.hoursLevel)) return "";
@@ -94528,8 +94873,8 @@ function explain(t){
   const i = ratioInfo(t);
   if (!on() || i.n < 3 || Math.abs(i.r - 1) < 0.15) return "";
   return i.r > 1
-    ? tr("acc.over", "You usually take about {x}x your estimate on {what}.", {x: i.r.toFixed(1), what: whatOf(t, i)})
-    : tr("acc.under", "You usually finish {what} in about {x}x your estimate.", {x: i.r.toFixed(1), what: whatOf(t, i)});
+    ? tr("acc.over", "You usually take about {x}× your estimate on {what}.", {x: i.r.toFixed(1), what: whatOf(t, i)})
+    : tr("acc.under", "You usually finish {what} in about {x}× your estimate.", {x: i.r.toFixed(1), what: whatOf(t, i)});
 }
 
 // A course's reading pace: {mpp minutes a page, n readings it learned from, skipped outliers, set: the student's own number (0 if none)}
@@ -94822,7 +95167,7 @@ function maybeLearned(t){
   const before = ACC.ratio(memo().S.filter(x => x.at !== Number(t.doneAt)), t.type || "Other", t.courseId || "").r;
   const what = whatOf(t, i), moved = Math.abs(i.r - before) >= 0.05;
   const text = tr("acc.learned", "“{title}” took {t}, against your {e} estimate.", {title: short(t.title, 30), t: fmtMins(mins), e: fmtHM(Number(t.hours))}) + " " +
-    (Math.abs(i.r - 1) < 0.1 ? tr("acc.learnedOk", "Your {what} are usually close to your estimates.", {what}) : moved ? tr("acc.learnedNow", "Plans for {what} now allow about {x}x your estimate.", {what, x: i.r.toFixed(1)}) : tr("acc.learnedSame", "Plans for {what} already allow about {x}x your estimate.", {what, x: i.r.toFixed(1)}));
+    (Math.abs(i.r - 1) < 0.1 ? tr("acc.learnedOk", "Your {what} are usually close to your estimates.", {what}) : moved ? tr("acc.learnedNow", "Plans for {what} now allow about {x}× your estimate.", {what, x: i.r.toFixed(1)}) : tr("acc.learnedSame", "Plans for {what} already allow about {x}× your estimate.", {what, x: i.r.toFixed(1)}));
   chipShow({kind: "learned", id: t.id, text}, 9000);
 }
 const fmSeen = {};
@@ -96801,14 +97146,16 @@ function mapSvgHtml(ex, M){
     const satH = shown.map((s, k) => { const sp = 0.62, a = p.a + (k - (shown.length - 1) / 2) * sp, d = r + 13, x = p.x + d * Math.cos(a), y = p.y + d * Math.sin(a) * 0.9;
       return `<g class="tm-sat k-${s.k}"><title>${esc(SAT_N[s.k] + ": " + s.title)}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7.5"/><text x="${x.toFixed(1)}" y="${(y + 3.2).toFixed(1)}">${SAT_L[s.k]}</text></g>`; }).join("")
       + (more > 0 ? `<text class="tm-more" x="${(p.x + (r + 26) * out.x).toFixed(1)}" y="${(p.y + (r + 26) * out.y * 0.9 + 3).toFixed(1)}">+${more}</text>` : "");
-    // the label sits under the node, or above it for the topics in the top half
-    const lab = wrap2(v.t.name, n > 8 ? 12 : 15), below = p.y >= cy - 4 || n === 1, ly = below ? p.y + r + 13 + (sats.length && out.y > 0.5 ? 12 : 0) : p.y - r - 8 - (lab.length - 1) * 12 - (sats.length && out.y < -0.5 ? 12 : 0);
+    // the label sits under the node, or above it for the topics in the top half; it moves past the satellites when they fan out on its
+    // side (a topic at 4 or 8 o'clock had its "N" badge drawn over its name), with a little more room above where the badge sat on the name
+    const lab = wrap2(v.t.name, n > 8 ? 12 : 15), below = p.y >= cy - 4 || n === 1, ly = below ? p.y + r + 13 + (sats.length && out.y > 0.25 ? 12 : 0) : p.y - r - 8 - (lab.length - 1) * 12 - (sats.length && out.y < -0.25 ? 16 : 0);
     const label = `<text class="tm-lab" x="${p.x.toFixed(1)}" y="${ly.toFixed(1)}">${lab.map((t, k) => `<tspan x="${p.x.toFixed(1)}" dy="${k ? 12 : 0}">${esc(t)}</tspan>`).join("")}</text>`;
     return `<g class="tm-node l-${v.lvl}${on ? " is-on" : ""}${M.next && v === M.next ? " is-next" : ""}" role="button" tabindex="0" data-pp="tm-pick" data-topic="${esc(v.t.id)}" aria-pressed="${on}" aria-label="${esc(`${v.t.name}: ${LV[v.lvl]}${M.next && v === M.next ? ", do next" : ""}. ${sats.length} linked`)}">
       ${satH}<circle class="tm-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}"/>${M.next && v === M.next ? `<circle class="tm-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 4}"/>` : ""}<text class="tm-in" x="${p.x.toFixed(1)}" y="${(p.y + 4).toFixed(1)}">${v.lvl === "none" ? "?" : ""}</text>${label}</g>`;
   }).join("");
-  // fit the height to what is drawn (three topics leave the bottom of the ellipse empty)
-  const ys = pos.map(p => p.y).concat([cy]), y0 = Math.max(0, Math.floor(Math.min(...ys) - r - 46)), y1 = Math.min(H, Math.ceil(Math.max(...ys) + r + 46));
+  // fit the height to what is drawn (three topics leave the bottom of the ellipse empty); the top topic's name gets room above it,
+  // so it doesn't press against the line of text over the map (it was clipped to the top of the drawing, y 0)
+  const ys = pos.map(p => p.y).concat([cy]), y0 = Math.floor(Math.min(...ys) - r - 50), y1 = Math.min(H, Math.ceil(Math.max(...ys) + r + 46));
   const svg = `<svg class="tm-svg" viewBox="0 ${y0} ${W} ${y1 - y0}" role="group" aria-label="${esc(`Map of the ${n} topics on ${ex.title}. ${mapLine(M)}`)}">${lines}
     <g class="tm-exam"><circle cx="${cx}" cy="${cy}" r="34"/><text x="${cx}" y="${cy - 2}">${esc(name)}</text><text class="tm-exam-d" x="${cx}" y="${cy + 12}">${esc(fmtShort(ex.due))}</text></g>${nodes}</svg>`;
   const key = `<p class="tm-key mini" aria-hidden="true">${["weak", "ok", "strong", "none"].map(k => `<span><i class="l-${k}"></i>${LV[k]}</span>`).join("")}<span class="tm-key-s">D Deck · N Note · C Class · F File</span></p>`;
@@ -97401,7 +97748,8 @@ function open(id, o){
 
   if (ex.due <= todayISO() && !have) { toast("That exam is today or has passed, so there's nothing left to plan before it."); S = null; return; }
   sheet();
-  if (have && !o.edit) { S.step = "view"; drawView(); }
+  // through draw(), so the footer gets its plan-view layout (buttons at the right, filling the width on a phone) from the first look
+  if (have && !o.edit) { S.step = "view"; draw(); }
   else if (!have && !o.edit) { S.step = "choose"; drawChoose(); }
   else { if (have) S.replan = true; autoSeed(ex); drawPlan(); }
 }
@@ -97434,7 +97782,7 @@ function formHtml(t){
   if (!t || !MILESTONE(t.type)) return t && window.SBTEACH ? SBTEACH.taskHtml(t) : "";
   const sm = summaryOf(t), today = todayISO(), over = t.due && t.due < today;
   if (!sm) return t.status === "done" || over ? "" : `<div class="pp-form"><div><b>Exam Prep</b><span class="mini"> Spread review sessions across the days before, with your decks and notes.</span></div><button type="button" class="btn small primary" data-act="exam-plan" data-id="${esc(t.id)}">Plan My Prep</button></div>`;
-  return `<div class="pp-form"><div><b>Prep plan</b><span class="mini"> ${esc(sm.line)}${sm.missed ? ` · ${sm.missed} slipped` : ""}${sm.moved ? " · date changed" : ""}</span><div class="pp-bar" role="img" aria-label="${sm.pct == null ? sm.done + " of " + sm.total + " sessions done" : "Readiness " + sm.pct + " percent"}"><i style="width:${sm.pct == null ? Math.round(sm.done / sm.total * 100) : sm.pct}%"></i></div></div><button type="button" class="btn small primary" data-act="exam-plan" data-id="${esc(t.id)}">Open Prep Plan</button></div>`;
+  return `<div class="pp-form"><div><b>Prep Plan</b><span class="mini"> ${esc(sm.line)}${sm.missed ? ` · ${sm.missed} slipped` : ""}${sm.moved ? " · date changed" : ""}</span><div class="pp-bar" role="img" aria-label="${sm.pct == null ? sm.done + " of " + sm.total + " sessions done" : "Readiness " + sm.pct + " percent"}"><i style="width:${sm.pct == null ? Math.round(sm.done / sm.total * 100) : sm.pct}%"></i></div></div><button type="button" class="btn small primary" data-act="exam-plan" data-id="${esc(t.id)}">Open Prep Plan</button></div>`;
 }
 function rowBtn(t){
   if (!t || !MILESTONE(t.type) || t.status === "done" || !t.due || t.due < todayISO()) return "";
@@ -97445,7 +97793,7 @@ const rowLine = t => { if (!t || !MILESTONE(t.type) || t.status === "done") retu
 const courseExams = c => upcoming().filter(t => t.courseId === c.id).slice(0, 3);
 function courseHtml(c){
   const list = courseExams(c); if (!list.length) return "";
-  return c2Box("exams", "Upcoming Exams", list.length, `<ul class="pp-exams">${list.map((t, i) => { const sm = summaryOf(t), d = dayDiff(todayISO(), t.due); const ch = chipHtml(t), ln = sm ? (ch ? sm.line.replace(/ · readiness \d+%/, "") : sm.line) : ""; return `<li><button type="button" class="pp-ex-main" data-act="edit-task" data-id="${esc(t.id)}"><b>${esc(t.title)}</b><span class="mini">${esc(fmtDate(t.due))}${t.time ? " at " + esc(fmtTime(t.time)) : ""} · ${d === 0 ? "today" : d === 1 ? "tomorrow" : d + " days"}${ln ? " · " + esc(ln) : ""}</span>${ch}</button><button type="button" class="btn small ${sm || i ? "" : "primary"}" data-act="exam-plan" data-id="${esc(t.id)}">${sm ? "Prep Plan" : "Plan My Prep"}</button></li>`; }).join("")}</ul>`);
+  return c2Box("exams", "Upcoming Exams", list.length, `<ul class="pp-exams">${list.map((t, i) => { const sm = summaryOf(t), d = dayDiff(todayISO(), t.due); const ch = chipHtml(t), ln = sm ? (ch ? sm.line.replace(/ · readiness \d+%/, "") : sm.line) : ""; return `<li><button type="button" class="pp-ex-main" data-act="edit-task" data-id="${esc(t.id)}"><b>${esc(t.title)}</b><span class="mini"><span class="pp-nw">${esc(fmtDate(t.due))}${t.time ? " at " + esc(fmtTime(t.time)) : ""}</span> <span class="pp-nw pp-rel"><span class="pp-sep">· </span>${d === 0 ? "today" : d === 1 ? "tomorrow" : d + " days"}</span>${ln ? " · " + esc(ln) : ""}</span>${ch}</button><button type="button" class="btn small ${sm || i ? "" : "primary"}" data-act="exam-plan" data-id="${esc(t.id)}">${sm ? "Prep Plan" : "Plan My Prep"}</button></li>`; }).join("")}</ul>`);
 }
 /* the companion */
 function offer(){
@@ -97595,7 +97943,8 @@ function current(){
 const examTitle = t => t ? t.title : "";
 const whenText = (t, cap) => {
   const d = dayDiff(todayISO(), t.due), w = EXAMMODE.rel(d);
-  return (cap ? w.charAt(0).toUpperCase() + w.slice(1) : w) + (t.time ? ` at ${fmtTime(t.time)}` : "");
+  // a non-breaking space keeps "6:30 PM" on one line in the card's "Also coming up" sentence
+  return (cap ? w.charAt(0).toUpperCase() + w.slice(1) : w) + (t.time ? ` at ${fmtTime(t.time).replace(/\s(?=[AP]M)/i, "\u00a0")}` : "");
 };
 const dueText = t => { const d = dayDiff(todayISO(), t.due); return (d < 0 ? `overdue since ${fmtShort(t.due)}` : d <= 1 ? EXAMMODE.rel(d) : parse(t.due).toLocaleDateString(undefined, {weekday: "long"})) + (t.time ? ` ${fmtTime(t.time)}` : ""); };
 const courseTag = t => { const c = courseOf(t.courseId); return c ? courseLabel(c) : ""; };
@@ -100017,7 +100366,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
   function draw(){
     openSheet(`<div class="sheet mt-sheet${still() ? " mt-still" : ""}" data-mt-play>${head("Match")}<div class="sheet-body">
       <div class="mt-bar"><span class="mt-name">${esc(R.src.name || "Deck")}</span><span class="mt-clock"><span id="mtTime" role="timer" aria-label="Time in seconds">0.0</span><span class="mt-pen" id="mtPen" aria-hidden="true">+1s</span></span></div>
-      <p class="mini mt-help">Tap a term, then its definition. The clock starts on your first tap, and a wrong pair adds 1 second.</p>
+      <p class="mini mt-help">${(t => `${t} a term, then its definition. The clock starts on your first ${t.toLowerCase()}, and a wrong pair adds 1 second.`)(matchMedia("(pointer:coarse)").matches ? "Tap" : "Click")}</p>
       <div class="mt-grid" role="group" aria-label="Terms and definitions to match">${R.tiles.map(tileHtml).join("")}</div>
       <p class="sr" id="mtSay" aria-live="polite"></p></div>
       <div class="sheet-foot"><span class="mini" id="mtLeft">${pl(R.left, "pair")} to go</span><span class="spacer"></span><button type="button" class="btn" data-act="close">Quit</button><button type="button" class="btn" data-act="mt-again" title="Shuffle the cards and start the clock again">Restart</button></div></div>`);
@@ -101490,7 +101839,7 @@ function reviewCardHtml(){
   if (!RS.cardShown({period, review: reviewCfg(), snoozeDay: lsr(SNOOZE), today, worth: RS.worth(st)})) return "";
   const when = whenWord(period);
   return `<section class="wkr-card" role="region" aria-label="${esc(tr("review.card.aria", "Weekly review"))}">
-    <div class="wkr-t"><b>${esc(period.kind === "mon" ? tr("review.card.titleLast", "Last week in review") : tr("review.card.title", "Your week in review"))}</b><span class="wkr-s">${esc(cardSummary(st, period))}</span></div>
+    <div class="wkr-t"><b>${esc(period.kind === "mon" ? tr("review.card.titleLast", "Last Week in Review") : tr("review.card.title", "Your Week in Review"))}</b><span class="wkr-s">${esc(cardSummary(st, period))}</span></div>
     <div class="wkr-acts"><button type="button" class="btn small primary" data-act="wkr-open">${esc(tr("review.card.open", "See My Week"))}</button><button type="button" class="btn small" data-act="wkr-later" aria-label="${esc(tr("review.card.laterAria", "Not now, hide the review for today"))}">${esc(tr("review.card.later", "Not Now"))}</button><button type="button" class="btn small" data-act="wkr-skip" aria-label="${esc(tr("review.card.skipAria", "Skip the review for {when}", {when}))}">${esc(tr("review.card.skip", "Skip This Week"))}</button></div>
   </section>`;
 }
@@ -101514,7 +101863,7 @@ function suggestTo(list){
 }
 function sectionDone(st){
   const n = st.doneN, when = whenWord(RV.period);
-  let h = `<section class="wkr-sec"><h3>${esc(tr("review.done.h", "What got done"))}</h3>`;
+  let h = `<section class="wkr-sec"><h3>${esc(tr("review.done.h", "What Got Done"))}</h3>`;
   if (n) {
     h += `<p class="wkr-big"><b>${esc(SBI18N.fmtN(n))}</b> ${esc(trn("review.done.n", n, "task finished {when}|tasks finished {when}", {when}))}</p>`;
     const extra = [];
@@ -101529,7 +101878,7 @@ function sectionDone(st){
 }
 function sectionTime(st){
   const t = st.minutes;
-  let h = `<section class="wkr-sec"><h3>${esc(tr("review.time.h", "Time studied"))}</h3>`;
+  let h = `<section class="wkr-sec"><h3>${esc(tr("review.time.h", "Time Studied"))}</h3>`;
   if (t.tracked) {
     const rows = t.courses.map(x => ({id: x.id, label: x.id ? courseName(x.id) : tr("review.time.other", "Not tied to a course"), min: x.min, color: x.id ? colorOf(x.id) : "var(--muted)"}));
     if (t.other) rows.push({id: "", label: tr("review.time.other", "Not tied to a course"), min: t.other, color: "var(--muted)"});
@@ -101545,7 +101894,7 @@ function sectionTime(st){
 }
 function sectionSlipped(st){
   const L = st.slipped, to = suggestTo(L.slice(0, slipLimit()));
-  let h = `<section class="wkr-sec"><h3 id="wkrSlipH" tabindex="-1">${esc(tr("review.slip.h", "Dates that passed"))}</h3>`;
+  let h = `<section class="wkr-sec"><h3 id="wkrSlipH" tabindex="-1">${esc(tr("review.slip.h", "Dates That Passed"))}</h3>`;
   if (!L.length) return h + `<p>${esc(tr("review.slip.none", "Nothing is waiting on a new date. That is a tidy list."))}</p>${st.moved ? `<p class="mini">${esc(trn("review.slip.moved", st.moved, "{n} due date was moved this week.|{n} due dates were moved this week."))}</p>` : ""}</section>`;
   h += `<p class="mini" style="margin:0 0 6px">${esc(tr("review.slip.intro", "These are still open and their dates have passed. Give each a new day, or leave them be."))}</p><ul class="wkr-list">`;
   L.slice(0, RV && RV.moreSlip ? slipLimit() : 6).forEach(x => {
@@ -101562,7 +101911,7 @@ function sectionSlipped(st){
   return h + `</section>`;
 }
 function sectionPlan(period, plan){
-  const when = period.nextStart <= todayISO() ? tr("review.plan.hthis", "This week") : tr("review.plan.h", "Next week");
+  const when = period.nextStart <= todayISO() ? tr("review.plan.hthis", "This Week") : tr("review.plan.h", "Next Week");
   let h = `<section class="wkr-sec"><h3>${esc(when)}</h3>`;
   if (!plan || !plan.days.length) return h + `<p>${esc(tr("review.plan.none", "Nothing is scheduled yet. A quiet week is a fine week."))}</p></section>`;
   h += `<p style="margin:0">${esc(tr("review.plan.lv", "It looks like {level}.", {level: levelWord(plan.level)}))}${plan.headline ? " " + esc(tr("review.plan.head", "The main things: {what}.", {what: plan.headline})) : ""}</p>`;
@@ -101571,7 +101920,7 @@ function sectionPlan(period, plan){
   return h + `</section>`;
 }
 function sectionExams(rows){
-  let h = `<section class="wkr-sec"><h3>${esc(tr("review.exam.h", "Exams and quizzes coming up"))}</h3>`;
+  let h = `<section class="wkr-sec"><h3>${esc(tr("review.exam.h", "Exams and Quizzes Coming Up"))}</h3>`;
   if (!rows.length) return h + `<p>${esc(tr("review.exam.none", "No exams or quizzes in the next three weeks."))}</p><p class="mini">${esc(tr("review.exam.tip", "When one is added, Exam Prep can build a study plan for it."))}</p></section>`;
   h += `<ul class="wkr-list">${rows.map(x => `<li>${dot(x.courseId)}<span class="wkr-li"><button type="button" class="link-btn" data-act="edit-task" data-id="${esc(x.id)}">${esc(x.title)}</button><span class="mini">${esc(courseName(x.courseId))} · ${esc(dayShort(x.due))}${x.plan ? " · " + esc(tr("review.exam.plan", "study plan in place")) : ""}</span></span>${x.noPrep ? `<button type="button" class="btn small" data-act="wkr-prep" data-id="${esc(x.id)}" aria-label="${esc(tr("review.exam.prepAria", "Plan my prep for {title}", {title: x.title}))}">${esc(tr("review.exam.prep", "Plan My Prep"))}</button>` : ""}</li>`).join("")}</ul>`;
   return h + `</section>`;
@@ -101626,7 +101975,7 @@ function reviewBody(){
       <button type="button" class="btn small ai-btn" data-act="wkr-ai" ${RV.ai.busy ? "disabled" : ""}>${RV.ai.busy ? `<span class="ai-spin" aria-hidden="true"></span> ${esc(tr("review.ai.busy", "Writing…"))}` : AI_ICON + " " + esc(RV.ai.text ? tr("review.ai.again", "Write It Again") : tr("review.ai.btn", "Write a Recap"))}</button></section>` : "";
   return `<p class="wkr-range">${esc(range)}${period.kind === "sofar" ? ` <span class="mini">${esc(tr("review.sofar", "(so far this week)"))}</span>` : ""}</p>
     ${sectionDone(st)}${streakLine}${sectionTime(st)}${coachPro}${sectionSlipped(st)}${sectionPlan(period, plan)}${sectionExams(rows)}${coach}
-    ${coach ? "" : `<section class="wkr-sec wkr-idea"><h3>${esc(tr("review.idea.h", "One gentle idea"))}</h3><p style="margin:0">${esc(ideaText(idea, plan))}</p></section>`}${ai}
+    ${coach ? "" : `<section class="wkr-sec wkr-idea"><h3>${esc(tr("review.idea.h", "One Gentle Idea"))}</h3><p style="margin:0">${esc(ideaText(idea, plan))}</p></section>`}${ai}
     <p class="status-msg" id="wkrMsg" aria-live="polite">${esc(RV.ai.msg || "")}</p>`;
 }
 // A move can be taken back right in the sheet
@@ -102148,7 +102497,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
       <button type="button" data-act="legal-terms"><span>Terms of Service</span></button>
       <button type="button" data-act="bug-open"><span>Report a Bug or Send Feedback</span></button>
     </div>
-    <h3>Credits and licenses</h3>
+    <h3>Credits and Licenses</h3>
     <ul class="about-credits">
       <li><b>Atkinson Hyperlegible</b> and <b>Atkinson Hyperlegible Next</b> typefaces, by the Braille Institute. SIL Open Font License 1.1.</li>
       <li><b>Lexend</b> typeface, by the Lexend Project Authors. SIL Open Font License 1.1.</li>
@@ -102172,7 +102521,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
   function legalSheet(title, html, back){
     backFn = back || null;
     openSheet(`<div class="sheet legal-sheet">${head(title)}<div class="sheet-body legal" tabindex="0">${html}</div>
-      <div class="sheet-foot">${back ? `<button type="button" class="btn" data-act="legal-back">Back</button>` : ""}<span class="spacer"></span><button type="button" class="btn primary" data-act="close">Close</button></div></div>`);
+      <div class="sheet-foot">${back ? `<button type="button" class="btn${back.settings ? " lg-to-set" : ""}" data-act="legal-back">Back</button>` : ""}<span class="spacer"></span><button type="button" class="btn primary" data-act="close">Close</button></div></div>`);
     const b = dlg.querySelector(".legal"); if (b) b.scrollTop = 0;
   }
   const showPrivacy = back => legalSheet("Privacy Policy", PRIVACY(), back);
@@ -102187,7 +102536,8 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
     }
     if (el && el.closest(".plan-sheet") && window.PLAN && PLAN.openSheet) return () => PLAN.openSheet();
     if (el && el.closest(".about-links")) { const keep = backFn; return () => showAbout(keep); }
-    return () => menuSheet();
+    const toSettings = () => menuSheet(); toSettings.settings = true;
+    return toSettings;
   }
   // One line for the sign-in screen
   function line(){
@@ -102885,7 +103235,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
   try { if (typeof aiCall === "function") { const orig = aiCall; aiCall = async function(o){ const r = await orig.apply(this, arguments); try { if (!(o && o.auto)) mark("ai"); } catch (e) {} return r; }; } } catch (e) {}
   hook("menu", () => {
     const on = useOn();
-    return `<button data-act="usage-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Share Anonymous Usage Totals<span class="sub">${on ? "On. Once a day, adds one to the totals for the parts of Studyboard you used (like Flashcards or Focus), with no account, device or content. Tap to turn off." : "Off. Nothing about how you use Studyboard is sent. Tap to turn on and help us see what to improve."}</span></span></button>`;
+    return `<button data-act="usage-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Share Anonymous Usage Totals<span class="sub">${on ? "Once a day, adds one to the totals for the parts of Studyboard you used (like Flashcards or Focus), with no account, device or content." : "Nothing about how you use Studyboard is sent. Turning it on helps us see what to improve."}</span></span></button>`;
   });
 
   /* ---------- invite rewards ---------- */
@@ -102920,9 +103270,11 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
     setTimeout(() => { toast(`You joined from a friend's invite, so you both get ${span(days)} of Pro free. Enjoy!`, null, {label: "Invite a Friend", fn: inviteSheet}); try { celebrate("check"); } catch (e) {} }, 1500);
   }
   function gotRewards(n, days){
-    const had = Number(ls.get(REW_KEY));
+    // only a reward that came since this device last checked: the first check on a device (or after its storage was cleared) just
+    // learns the count, so rewards from long ago aren't announced again
+    const prev = ls.get(REW_KEY), had = Number(prev);
     ls.set(REW_KEY, String(n));
-    if (ls.get(REW_KEY) !== null && Number.isFinite(had) && n > had) {
+    if (prev !== null && Number.isFinite(had) && n > had) {
       try { if (window.StudyboardPlan && StudyboardPlan.refresh) StudyboardPlan.refresh(); } catch (e) {}
       setTimeout(() => { toast(`A friend joined Studyboard from your invite, so you've earned ${span(days)} of Pro free. Thanks for sharing!`, null, {label: "See Invites", fn: inviteSheet}); try { celebrate("check"); } catch (e) {} }, 1500);
     }
@@ -103131,8 +103483,8 @@ let M = read();
 const save = patch => { M = Object.assign({}, M, patch); try { localStorage.setItem(LS, JSON.stringify(M)); } catch (e) {} };
 const IDS = ["courses", "work", "review", "times", "prep", "week"];
 const stepName = id => ({
-  courses: tr("sem.step.courses", "Courses"), work: tr("sem.step.work", "Your work"), review: tr("sem.step.review", "Review"),
-  times: tr("sem.step.times", "Times"), prep: tr("sem.step.prep", "Prep"), week: tr("sem.step.week", "Your week")})[id] || id;
+  courses: tr("sem.step.courses", "Courses"), work: tr("sem.step.work", "Your Work"), review: tr("sem.step.review", "Review"),
+  times: tr("sem.step.times", "Times"), prep: tr("sem.step.prep", "Prep"), week: tr("sem.step.week", "Your Week")})[id] || id;
 const R = {away: false, before: null, queue: [], qTotal: 0, scope: "new", msg: "", removed: [], showAll: false, since: null, solo: false};
 const ico = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const CHECK = ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
@@ -103165,7 +103517,8 @@ const snap = () => ({t: allTasks().length, c: allCourses().length});
 /* The sheet */
 function announce(text){ const l = $("#semLive"); if (!l) return; l.textContent = ""; setTimeout(() => { l.textContent = text; }, 40); }
 function shell(){
-  return `<div class="sheet sem-sheet" role="group" aria-labelledby="semH"><p class="sr" id="semLive" role="status" aria-live="polite"></p><div class="sem-main"></div></div>`;
+  // (the title band is there from the start, so a sheet opened from Settings gets its Back to Settings arrow; paint keeps it)
+  return `<div class="sheet sem-sheet" role="group" aria-labelledby="semH"><p class="sr" id="semLive" role="status" aria-live="polite"></p><div class="sem-main">${head(tr("sem.title", "Set Up Your Semester"))}</div></div>`;
 }
 function stepper(){
   const cur = stepIdx();
@@ -103190,7 +103543,9 @@ function foot(){
 function paint(keep, focusHead, say){
   const main = dlg.querySelector(".sem-sheet .sem-main"); if (!main) return;
   const old = main.querySelector(".sem-body"), top = old ? old.scrollTop : 0, id = R.solo ? "review" : IDS[stepIdx()];
+  const ret = main.querySelector(".sheet-head > .us-ret");
   main.innerHTML = head(R.solo ? tr("sem.solo.title", "Check What We Found") : tr("sem.title", "Set Up Your Semester")) + (R.solo ? "" : stepper()) + `<div class="sheet-body sem-body">${VIEW[id]()}</div>` + foot();
+  if (ret) { const h = main.querySelector(".sheet-head"); if (h) h.insertAdjacentElement("afterbegin", ret); }
   const b = main.querySelector(".sem-body"); if (keep && b) b.scrollTop = top;
   if (focusHead) { const h = $("#semH"); if (h) try { h.focus({preventScroll: true}); } catch (e) { } }
   if (say) announce(say === true ? tr("sem.live.step", "Step {i} of {n}: {name}", {i: stepIdx() + 1, n: IDS.length, name: stepName(id)}) : say);
@@ -103248,7 +103603,7 @@ dlg.addEventListener("close", () => { if (R.solo) { R.solo = false; R.since = nu
 /* Step 1: courses */
 function vCourses(){
   const cs = coursesArr();
-  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.courses.h", "Which classes are you taking?"))}</h3>
+  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.courses.h", "Which Classes Are You Taking?"))}</h3>
     <p class="sem-lead">${esc(tr("sem.courses.lead", "Add each class so its work gets its own color. Skipping is fine: a syllabus adds its own course in the next step."))}</p>
     ${cs.length ? `<ul class="sem-chips" aria-label="${esc(tr("sem.courses.list", "Your courses"))}">${cs.map(c => `<li style="--c:${esc(c.color || "#8A94A6")}"><span class="sem-dot" aria-hidden="true"></span><b>${esc(courseLabel(c))}</b>${c.code && c.name && c.name !== c.code ? ` <span class="mini">${esc(c.name)}</span>` : ""}</li>`).join("")}</ul>` : ""}
     <div class="sem-add">
@@ -103281,22 +103636,22 @@ function qPanel(){
     <button type="button" class="btn small" data-sem="q-next">${esc(tr("sem.q.next", "Read Next One"))}</button><button type="button" class="link-btn" data-sem="q-clear">${esc(tr("sem.q.clear", "Clear"))}</button></div>`;
 }
 function typeBox(){
-  return `<label class="f"><span class="lbl">${esc(tr("sem.type.l", "Or type a few things, one per line"))}</span>
+  return `<label class="f"><span class="lbl">${esc(tr("sem.type.l", "Or Type a Few Things, One per Line"))}</span>
     <textarea id="semType" rows="3" data-noenter placeholder="${esc(tr("sem.type.ph", "Bio quiz Friday 2pm\nEssay 1 due Oct 20\nMidterm Nov 3"))}"></textarea></label>
     <div class="sem-row-btns"><button type="button" class="btn" data-sem="type-add">${esc(tr("sem.type.add", "Add These"))}</button></div>`;
 }
 function vWork(){
-  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.work.h", "Bring in your work"))}</h3>
+  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.work.h", "Bring In Your Work"))}</h3>
     <p class="sem-lead">${esc(tr("sem.work.lead", "Use whichever is easiest, or more than one. You'll check everything in the next step."))}</p>
     <div class="sem-card sem-drop" id="semDrop"><div><b>${esc(tr("sem.work.pdf", "Syllabus PDFs"))}</b><span class="mini">${esc(tr("sem.work.pdf.s", "Choose one per course, or all at once. They're read here on your device."))}</span></div>
       <div class="sem-row-btns"><button type="button" class="btn primary" data-sem="pdf">${esc(tr("sem.work.pdf.b", "Choose PDFs"))}</button><button type="button" class="btn" data-sem="paste">${esc(tr("sem.work.paste", "Paste Text"))}</button></div>
       <input type="file" id="semPdf" class="sr" tabindex="-1" multiple accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain${aiOn() ? ",image/*" : ""}" aria-label="${esc(tr("sem.work.pdf.b", "Choose PDFs"))}">
       ${qPanel()}</div>
-    <div class="sem-card"><div><b>${esc(tr("sem.work.lms", "Your school's site"))}</b><span class="mini">${esc((() => { try { return window.SBLMS && SBLMS.grabOk && SBLMS.grabOk(); } catch (e) { return false; } })()
+    <div class="sem-card"><div><b>${esc(tr("sem.work.lms", "Your School's Site"))}</b><span class="mini">${esc((() => { try { return window.SBLMS && SBLMS.grabOk && SBLMS.grabOk(); } catch (e) { return false; } })()
         ? tr("sem.work.lms.web", "Brightspace, Canvas or Blackboard: due dates, grades and announcements, through the School Sync extension in desktop Chrome or Edge, or your school's calendar link. Read only.")
         : tr("sem.work.lms.s", "Brightspace, Canvas or Blackboard. Studyboard only reads from it."))}</span></div>
       <div class="sem-row-btns"><button type="button" class="btn" data-sem="lms">${esc(tr("sem.work.lms.b", "Connect School Site"))}</button></div></div>
-    <div class="sem-card"><div><b>${esc(tr("sem.work.ics", "A calendar file"))}</b><span class="mini">${esc(tr("sem.work.ics.s", "A .ics file from Google, Apple or Outlook, or your school's calendar export."))}</span></div>
+    <div class="sem-card"><div><b>${esc(tr("sem.work.ics", "A Calendar File"))}</b><span class="mini">${esc(tr("sem.work.ics.s", "A .ics file from Google, Apple or Outlook, or your school's calendar export."))}</span></div>
       <div class="sem-row-btns"><button type="button" class="btn" data-sem="ics">${esc(tr("sem.work.ics.b", "Choose Calendar File"))}</button></div>
       <input type="file" id="semIcs" class="sr" tabindex="-1" accept=".ics,.ical,.icalendar,text/calendar" aria-label="${esc(tr("sem.work.ics.b", "Choose Calendar File"))}"></div>
     <div class="sem-card sem-type">${typeBox()}</div>
@@ -103341,7 +103696,7 @@ function vReview(){
   const L = found(), cs = coursesArr(), dupes = dupesOf(L);
   const LIM = 60, shown = R.showAll ? L : L.slice(0, LIM);
   const undo = R.removed.length ? `<button type="button" class="link-btn" data-sem="undo-rm">${esc(tr("sem.rv.undo", "Undo Remove"))}</button>` : "";
-  const scope = `<div class="segb" role="group" aria-label="${esc(tr("sem.rv.scope", "Which items"))}"><button type="button" data-sem="scope" data-id="new" aria-pressed="${R.scope === "new"}">${esc(tr("sem.rv.new", "Added in this setup"))}</button><button type="button" data-sem="scope" data-id="all" aria-pressed="${R.scope === "all"}">${esc(tr("sem.rv.all", "Everything coming up"))}</button></div>`;
+  const scope = `<div class="segb" role="group" aria-label="${esc(tr("sem.rv.scope", "Which items"))}"><button type="button" data-sem="scope" data-id="new" aria-pressed="${R.scope === "new"}">${esc(tr("sem.rv.new", "Added in This Setup"))}</button><button type="button" data-sem="scope" data-id="all" aria-pressed="${R.scope === "all"}">${esc(tr("sem.rv.all", "Everything Coming Up"))}</button></div>`;
   const rows = shown.map(t => {
     const fl = flagsOf(t, dupes), tt = t.title;
     return `<li class="sem-r${fl.length ? " chk" : ""}" data-id="${esc(t.id)}" style="--c:${esc(colorOf(t.courseId))}">
@@ -103356,7 +103711,7 @@ function vReview(){
   }).join("");
   const empty = `<div class="empty sem-empty"><strong>${esc(tr("sem.rv.none", "Nothing Found Yet"))}</strong>${esc(tr("sem.rv.none.s", "That is fine. Type a few things below and they will show up here, or go back and try another way."))}
     <div class="sem-type sem-card">${typeBox()}</div></div>`;
-  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.rv.h", "Check what we found"))}</h3>
+  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.rv.h", "Check What We Found"))}</h3>
     <p class="sem-lead">${esc(tr("sem.rv.lead", "Fix a title, a type or a date right here. Changes save as you go."))}</p>
     <div class="sem-bar">${scope}<span class="spacer"></span>${undo}</div>
     <p class="status-msg sem-msg" id="semMsg">${esc(R.msg)}</p>
@@ -103410,7 +103765,7 @@ function undoRemove(){
 function vTimes(){
   const L = needTimes(), have = found().filter(t => !MILESTONE(t.type) && isNum(t.hours) && Number(t.hours) > 0).length;
   const rows = L.slice(0, 40).map(t => { const c = courseOf(t.courseId); return `<li class="sem-r1" style="--c:${esc(colorOf(t.courseId))}"><span class="sem-r1t"><b>${esc(t.title)}</b><span class="mini">${c ? esc(courseLabel(c)) + " · " : ""}${esc(t.type || "")} · ${esc(relDue(t))}</span></span><span class="sem-est">${esc(hrs(suggestH(t)))}</span></li>`; }).join("");
-  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.t.h", "How long will each take?"))}</h3>
+  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.t.h", "How Long Will Each Take?"))}</h3>
     <p class="sem-lead">${esc(tr("sem.t.lead", "Today's Plan uses these to spread work out. Change any later."))}</p>
     <p class="status-msg sem-msg" id="semMsg">${esc(R.msg)}</p>
     ${L.length ? `<div class="sem-bar"><button type="button" class="btn primary" data-sem="est-all">${esc(trn("sem.t.all", L.length, "Use Suggested Time|Use Suggested Times ({n})"))}</button><button type="button" class="btn" data-sem="est-open">${esc(tr("sem.t.one", "Choose One by One"))}</button></div>
@@ -103433,12 +103788,12 @@ function vPrep(){
     <button type="button" class="btn small" data-sem="prep" data-id="${esc(t.id)}" aria-label="${esc(has ? tr("sem.p.view", "View prep plan for {t}", {t: t.title}) : tr("sem.p.plan", "Plan prep for {t}", {t: t.title}))}">${esc(has ? tr("sem.p.made", "Plan Made") : tr("sem.p.btn", "Plan My Prep"))}</button></li>`; }).join("");
   const bigRows = big.map(t => `<li class="sem-r1" style="--c:${esc(colorOf(t.courseId))}"><span class="sem-r1t"><b>${esc(t.title)}</b><span class="mini">${meta(t)}</span></span>
     <button type="button" class="btn small" data-sem="bd" data-id="${esc(t.id)}" aria-label="${esc(tr("sem.p.bd.l", "Break down {t}", {t: t.title}))}">${esc(tr("sem.p.bd", "Break It Down"))}</button></li>`).join("");
-  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.p.h", "Get ahead of the big ones"))}</h3>
+  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.p.h", "Get Ahead of the Big Ones"))}</h3>
     <p class="sem-lead">${esc(tr("sem.p.lead", "Exams get a study plan worked back from the date, and big assignments split into smaller steps. Both are optional and quick."))}</p>
     <p class="status-msg sem-msg" id="semMsg">${esc(R.msg)}</p>
     ${!ex.length && !big.length ? `<div class="empty sem-empty"><strong>${esc(tr("sem.p.none", "Nothing Needs This Right Now"))}</strong>${esc(tr("sem.p.none.s", "No upcoming exams or big assignments were found. You can plan prep any time from an exam."))}</div>` : ""}
-    ${ex.length ? `<h4 class="sem-h4">${esc(tr("sem.p.ex", "Exams and quizzes"))}</h4><ul class="sem-list">${exRows}</ul>` : ""}
-    ${big.length ? `<h4 class="sem-h4">${esc(tr("sem.p.big", "Big assignments"))}</h4>
+    ${ex.length ? `<h4 class="sem-h4">${esc(tr("sem.p.ex", "Exams and Quizzes"))}</h4><ul class="sem-list">${exRows}</ul>` : ""}
+    ${big.length ? `<h4 class="sem-h4">${esc(tr("sem.p.big", "Big Assignments"))}</h4>
       <div class="sem-bar"><button type="button" class="btn" data-sem="bd-all">${esc(trn("sem.p.bd.all", big.length, "Break It Down|Break Down All ({n})"))}</button><span class="mini">${esc(tr("sem.p.bd.s", "Quick version, on this device. Open one to tune the steps."))}</span></div><ul class="sem-list">${bigRows}</ul>` : ""}`;
 }
 function bdAll(){
@@ -103461,18 +103816,21 @@ function vWeek(){
   const soon = tasksArr().filter(t => mine(t) && t.status !== "done" && t.due && t.due >= t0 && t.due <= lim).sort(sortTasks);
   const wk = weeksAhead(), worst = wk.reduce((a, w) => Math.max(a, w.levelIdx || 0), 0);
   const total = Math.round(tasksArr().filter(t => mine(t) && t.status !== "done").reduce((s, t) => s + (Number(t.hours) || 0), 0) * 10) / 10;
-  const summary = !L.length ? tr("sem.w.empty", "Nothing is planned yet, and that's okay. Add things from the Board any time, or go back and bring some in.")
+  // (nothing found in this setup isn't the same as nothing planned: work already on the Board shows below, so say that instead)
+  const open0 = !L.length && tasksArr().some(t => mine(t) && t.status !== "done");
+  const summary = open0 ? tr("sem.w.none", "Nothing new was added in this setup. Here is what's already coming up.")
+    : !L.length ? tr("sem.w.empty", "Nothing is planned yet, and that's okay. Add things from the Board any time, or go back and bring some in.")
     : tr("sem.w.sum", "{items} across {courses}{exams}. {done} have a time or a set date.", {
       items: trn("sem.n.items", L.length, "{n} item|{n} items"), courses: trn("sem.n.courses", cs, "{n} course|{n} courses"),
       exams: ex ? tr("sem.w.incl", ", including {x}", {x: trn("sem.sum.ex", ex, "{n} exam or quiz|{n} exams and quizzes")}) : "", done: withT});
   const tone = worst >= 3 ? tr("sem.w.heavy", "One of the coming weeks looks heavy. The Crunch Forecast shows where, and how to spread it out.")
     : wk.length && L.length ? tr("sem.w.calm", "The weeks ahead look manageable. Today's Plan will fit your work into your study hours.") : "";
-  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.w.h", "Here is your week"))}</h3>
+  return `<h3 class="sem-h" id="semH" tabindex="-1">${esc(tr("sem.w.h", "Here Is Your Week"))}</h3>
     <p class="sem-lead sem-ok">${CHECK}<span>${esc(summary)}${total > 0 ? " " + esc(tr("sem.w.hours", "About {h} of work in all.", {h: hrs(total)})) : ""}</span></p>
-    <h4 class="sem-h4">${esc(tr("sem.w.next", "Due in the next 7 days"))}</h4>
+    <h4 class="sem-h4">${esc(tr("sem.w.next", "Due in the Next 7 Days"))}</h4>
     ${soon.length ? `<ul class="sem-list">${soon.slice(0, 8).map(t => { const c = courseOf(t.courseId); return `<li class="sem-r1" style="--c:${esc(colorOf(t.courseId))}"><span class="sem-r1t"><b>${esc(t.title)}</b><span class="mini">${c ? esc(courseLabel(c)) + " · " : ""}${esc(t.type || "")}</span></span><span class="sem-est">${esc(relDue(t))}</span></li>`; }).join("")}</ul>${soon.length > 8 ? `<p class="mini">${esc(tr("sem.w.more", "And {n} more.", {n: soon.length - 8}))}</p>` : ""}`
       : `<p class="empty-note mini">${esc(tr("sem.w.quiet", "Nothing is due in the next 7 days. A calm start."))}</p>`}
-    ${wk.length ? `<h4 class="sem-h4">${esc(tr("sem.w.fc", "The weeks ahead"))}</h4><ul class="sem-weeks">${wk.map(w => `<li class="lv${w.levelIdx || 0}"><b>${esc(tr("sem.w.of", "Week of {d}", {d: fmtShort(w.start)}))}</b> <span>${esc(LEVEL(w.level))}</span></li>`).join("")}</ul>` : ""}
+    ${wk.length ? `<h4 class="sem-h4">${esc(tr("sem.w.fc", "The Weeks Ahead"))}</h4><ul class="sem-weeks">${wk.map(w => `<li class="lv${w.levelIdx || 0}"><b>${esc(tr("sem.w.of", "Week of {d}", {d: fmtShort(w.start)}))}</b> <span>${esc(LEVEL(w.level))}</span></li>`).join("")}</ul>` : ""}
     ${tone ? `<p class="sem-lead">${esc(tone)}</p>` : ""}${typeof aiReadyLine === "function" ? aiReadyLine() : ""}`;
 }
 
@@ -103645,6 +104003,7 @@ window.SBSEM = {
           <p class="mini sd-why">Classes show on your Schedule between these days only, so finals week and the break stay clear.</p>
           <div class="two"><label class="f"><span class="lh">First Class</span><input type="date" name="sdTermFrom" value="${esc(t0.from)}"></label><label class="f"><span class="lh">Last Class</span><input type="date" name="sdTermUntil" value="${esc(t0.until)}"></label></div>
         </section>` : "";
+    // This is the School Schedule tab of Schedule Settings: its footer reads Close / Save Settings, like the Availability tab's
     openSheet(`<form class="sheet sd-sheet sst-sheet">${head("Schedule Settings")}${typeof schSetTabs === "function" ? schSetTabs("school") : ""}
       <div class="sheet-body">
         ${termHtml}
@@ -103669,12 +104028,12 @@ window.SBSEM = {
               <label class="f"><span class="lh">Called</span><select id="sdNames"><option value="num"${draft.names === "num" ? " selected" : ""}>Day 1, Day 2…</option><option value="abc"${draft.names === "abc" ? " selected" : ""}>A Day, B Day…</option></select></label>
             </div>
             <label class="f"><span class="lh" id="sdRefL">${esc(refText())}</span><select id="sdK"></select></label>
-            <div class="f"><span class="lh">School days</span><div class="meet-days" role="group" aria-label="School days" id="sdDays">${WD.map(d => `<button type="button" data-day="${d}" aria-pressed="${draft.days.includes(d)}">${DAY_SHORT[d]}</button>`).join("")}</div></div>
+            <div class="f"><span class="lh">School Days</span><div class="meet-days" role="group" aria-label="School days" id="sdDays">${WD.map(d => `<button type="button" data-day="${d}" aria-pressed="${draft.days.includes(d)}">${DAY_SHORT[d]}</button>`).join("")}</div></div>
             <p class="mini" style="margin:0">Then in each course, pick which cycle days a class meets under Class Times.</p>
           </div>
         </section>
       </div>
-      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save</button></div>
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button><button type="button" class="btn primary" data-submit>Save Settings</button></div>
     </form>`, fd => {
       const on = fd.get("sdMode") === "cycle";
       if (on && !draft.days.length) { toast("Pick at least one school day"); return false; }
@@ -105105,7 +105464,9 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const interval = (s, r) => Math.min(MAX, Math.max(1, Math.round(s / FACTOR * (Math.pow(r, 1 / DECAY) - 1))));
     const BOXS = [0.6, 1.2, 3, 7, 14, 30];
     function seed(c){
-      if (c.fs && c.fs.s > 0 && c.fs.d >= 1) return {s: Number(c.fs.s), d: Number(c.fs.d)};
+      // c.fs is the card's memory as of the day it was set (l); a review on Classic timing since then (Review Timing switched, or Pro
+      // ended and came back) moved the card on without it, so it's stale and the card's box and record say more
+      if (c.fs && c.fs.s > 0 && c.fs.d >= 1 && !(c.fs.l && c.last && c.fs.l !== c.last)) return {s: Number(c.fs.s), d: Number(c.fs.d)};
       if (!(c.seen > 0)) return null;
       const acc = ((c.right || 0) + 1) / ((c.seen || 0) + 2);
       return {s: BOXS[Math.max(0, Math.min(5, c.box | 0))], d: clampD(9 - acc * 6)};
@@ -105224,7 +105585,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const schedCard = `<p class="mini dk-timing">${sm ? "Smart Review spaces each card's reviews to how quickly you forget it." : "Reviews come back after 1, 3, 7, 14 and 30 days as you get them right."} <button type="button" class="link-btn" data-act="pro-dk-timing">Review Timing</button></p>`;
     const statsCard = `<section class="pro-card"><div class="fh-tot"><span><b>${seen.length ? known + "%" : "—"}</b><span class="mini">known</span></span><span><b>${due}</b><span class="mini">due today</span></span><span><b>${fresh}</b><span class="mini">still new</span></span></div>
         <h3>Reviews Coming Up</h3>
-        <div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map(x => `${fmtShort(x.day)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack"><i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}).slice(0, 2) : "Today")}</span></span>`).join("")}</div>
+        <div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map(x => `${fmtShort(x.day)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em style="--h:${(x.n / mx * 100).toFixed(1)}%">${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}).slice(0, 3) : "Today")}</span></span>`).join("")}</div>
         <h3>Last 12 Weeks</h3>
         <div class="dk-heat" role="img" aria-label="${esc(`${Object.values(rv).reduce((s, v) => s + Number(v), 0)} reviews in the last 12 weeks`)}">${cells.map(x => `<span title="${esc(fmtShort(x.day))}: ${x.v}" style="--a:${x.v ? Math.round(25 + x.v / cm * 75) : 0}%"></span>`).join("")}</div>
         ${drafts ? `<button type="button" class="pro-linkrow" data-act="pro-ic-drafts" data-id="${esc(d.id)}"><span>${drafts} draft card${drafts === 1 ? "" : "s"} to check</span><span class="spacer"></span></button>` : ""}</section>`;
@@ -105253,7 +105614,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     if (!seen.length || !day || day <= today) return null;
     let sum = 0;
     seen.forEach(c => {
-      const fs = c.fs && Number(c.fs.s) > 0 ? c.fs : FSRS.seed(c), last = c.last && isDate(c.last) ? c.last : today;
+      const fs = FSRS.seed(c), last = c.last && isDate(c.last) ? c.last : today;
       sum += keepUp(fs, last < today ? last : today, day, target(d), 0);
     });
     return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft).length};
@@ -105300,9 +105661,9 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       <div class="dk-pm">${line}
         <p class="dk-pk"><b>${st.known}%</b> known<span class="mini"> · ${st.due ? pl(st.due, "card") + " due today" : "nothing due today"}${st.fresh ? ` · ${st.fresh} new` : ""}</span></p>
         ${st.due ? `<div class="dk-go"><button type="button" class="btn primary" data-act="fc-study" data-id="${esc(d.id)}">Study ${st.due} Due</button>${lis}</div>` : lis ? `<div class="dk-go">${lis}</div>` : ""}
-        <div class="dk-wk"><h4>Next 7 Days</h4><div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map((x, i) => `${dayLbl(x, i)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em>${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? dayLbl(x, i).slice(0, 3) : "Today")}</span></span>`).join("")}</div></div>
+        <div class="dk-wk"><h4>Next 7 Days</h4><div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map((x, i) => `${dayLbl(x, i)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em style="--h:${(x.n / mx * 100).toFixed(1)}%">${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? dayLbl(x, i).slice(0, 3) : "Today")}</span></span>`).join("")}</div></div>
       </div>
-      <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(x.c.front)}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">Study These ${wk.length}</button>`
+      <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(x.c.front)}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">${/* "Study These 1" read like a typo: the count goes in the words */ wk.length === 1 ? "Study This Card" : `Study These ${wk.length} Cards`}</button>`
         : `<p class="mini">${live.some(c => c.seen > 0) ? "Nothing you keep missing. Cards you get wrong often show up here." : "Study the deck, and cards you keep missing show up here."}</p>`}
         <button type="button" class="link-btn dk-more" data-act="pro-dk-stats" data-id="${esc(d.id)}">More Stats</button></div>
     </section>`;
@@ -105435,7 +105796,9 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 
   /* Studying an image card */
   const typeOn = () => !P.locked() && !!(state.settings && state.settings.icType);
-  const peekOf = (f, c) => f && f.icPeek && f.icPeek.id === c.id ? f.icPeek.on : [];
+  // a card's typed answer, peeks and focus belong to this showing of it: a missed card that comes back later starts fresh
+  const icAt = (f, c) => c.id + "@" + (f && f.i);
+  const peekOf = (f, c) => f && f.icPeek && f.icPeek.id === icAt(f, c) ? f.icPeek.on : [];
   const zoomOf = (f, c) => { if (!f.icZoom || f.icZoom.id !== c.id) f.icZoom = {id: c.id, s: 1, x: 0, y: 0}; return f.icZoom; };
   function studyCard(d, c, f){
     const im = c.img || {}, m = masksOf(im), idx = maskIdx(c), mine = new Set(idx), mode = modeOf(im), back = !!f.flipped, pk = peekOf(f, c), L = labelsOf(d, c), z = zoomOf(f, c);
@@ -105452,7 +105815,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       const seen = pk.includes(j), open = back || seen, t = L.lab[j] || "", first = !L.grp[j] || L.grp[j][0] === j;
       return `<button type="button" class="ci-box other${open ? " peek" : ""}" style="${st}" data-act="pro-ic-peek" data-id="${j}" aria-pressed="${open}" aria-label="${open ? `${t ? esc(t) : "Label shown"}. Cover it again` : "Another label, covered. Peek at it"}">${sh}${seen && first ? tag(b, t) : ""}</button>`;
     }).join("");
-    const typed = f.icTyped && f.icTyped.id === c.id ? f.icTyped : null;
+    const typed = f.icTyped && f.icTyped.id === icAt(f, c) ? f.icTyped : null;
     const verdict = back && typed ? `<p class="ic-verdict ${typed.res}" role="status">${typed.res === "right" ? "Right!" : typed.res === "close" ? `Close enough. You typed “${esc(typed.given)}”.` : typed.given ? `Not quite. You typed “${esc(typed.given)}”.` : "You didn't type an answer."}</p>` : "";
     return `<div class="ic-study${back ? " is-back" : ""}" style="--c:${esc(colorOf(d.courseId))}" data-ic-card="${esc(c.id)}">
       <div class="ic-top"><span class="ic-side">${back ? "Back" : "Front"}</span><span class="mini">${esc(modeName(mode))}</span><span class="spacer"></span>${P.locked() || noLab(c) ? "" : `<button type="button" class="btn small" data-act="pro-ic-type" aria-pressed="${typeOn()}">Type Answers</button>`}</div>
@@ -105473,11 +105836,11 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
         e.preventDefault();
         const s = curStudy(); if (!s || s.f.flipped) return;
         const given = String((fm.querySelector("input") || {}).value || "").trim(), g = given ? gradeWritten(given, s.c.back) : {correct: false};
-        s.f.icTyped = {id: s.c.id, given, res: g.correct ? (g.close ? "close" : "right") : "wrong"};
+        s.f.icTyped = {id: icAt(s.f, s.c), given, res: g.correct ? (g.close ? "close" : "right") : "wrong"};
         s.f.flipped = true; render();
         const r = $(`.rate-btn.${g.correct ? "good" : "again"}`); if (r) r.focus();
       });
-      if (cur.f.icFocus !== cur.c.id) { cur.f.icFocus = cur.c.id; const inp = fm.querySelector("input"); if (inp) inp.focus({preventScroll: true}); }
+      if (cur.f.icFocus !== icAt(cur.f, cur.c)) { cur.f.icFocus = icAt(cur.f, cur.c); const inp = fm.querySelector("input"); if (inp) inp.focus({preventScroll: true}); }
     }
   });
   window.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && e.target && e.target.closest && e.target.closest('.ic-study [data-act="pro-ic-peek"], .ic-study .ic-zbar button, .ic-study [data-act="pro-ic-type"]')) e.stopImmediatePropagation(); }, true);
@@ -105485,7 +105848,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const s = curStudy(); if (!s) return;
     if (act === "pro-ic-peek") {
       const j = Number(id), L = labelsOf(s.d, s.c), grp = L.grp[j] || [j], on = peekOf(s.f, s.c).slice(), open = on.includes(j);
-      s.f.icPeek = {id: s.c.id, on: open ? on.filter(k => !grp.includes(k)) : on.concat(grp)};
+      s.f.icPeek = {id: icAt(s.f, s.c), on: open ? on.filter(k => !grp.includes(k)) : on.concat(grp)};
       render(); const b = $(`.ic-study [data-act="pro-ic-peek"][data-id="${j}"]`); if (b) b.focus();
     } else if (act === "pro-ic-type") {
       if (P.locked()) { proWhy("Typing your answers is part of Studyboard Pro."); return; }
@@ -105723,7 +106086,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   const TOOLS = [["rect", "Box"], ["oval", "Oval"], ["free", "Freehand"], ["pan", "Pan"]];
   function openEditor(deckId, queue){
     // free plan: picture cards someone already made can still be edited; making cards from new pictures is Pro
-    if (P.locked() && !(queue.length && queue.every(it => it.edit))) { proWhy("Picture cards are part of Studyboard Pro."); return; }
+    if (P.locked() && !(queue.length && queue.every(it => it.edit || (it.draft && it.cardIds && it.cardIds.length)))) { proWhy("Picture cards are part of Studyboard Pro."); return; }
     if (!queue.length) { toast("No pictures to make cards from."); return; }
     OC = {deckId, queue, i: 0, sel: [], mode: queue[0].mode || "one", tool: "rect", multi: false, zoom: {s: 1, x: 0, y: 0}, made: 0, saved: 0};
     openSheet(`<div class="sheet pro-sheet oc-sheet">${head(queue[0].edit ? "Edit Picture Cards" : "Picture Cards")}<div class="sheet-body oc-body"></div><div class="sheet-foot"><button type="button" class="btn" data-act="pro-oc-skip" id="ocSkip">Skip Picture</button><span class="spacer"></span><button type="button" class="btn primary" data-act="pro-oc-keep" id="ocKeep">Keep Cards</button></div></div>`);
@@ -105887,10 +106250,16 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     }
   });
   async function keepCurrent(){
-    const it = OC.queue[OC.i], boxes = it.boxes.filter(x => String(x.t || "").trim()), deckId = OC.deckId;
+    // one save at a time: a second tap while the picture is being stored would save it twice and skip the next picture
+    if (!OC || OC.busy) return;
+    const oc = OC, step = OC.i, it = OC.queue[OC.i], boxes = it.boxes.filter(x => String(x.t || "").trim()), deckId = OC.deckId;
     if (!state.decks[deckId]) return;
-    const key = boxes.length ? it.key || await storeImage(it.blob, (it.src || "image") + ".jpg") : "";
-    if (!OC || !state.decks[deckId]) return;
+    const btns = () => ["#ocKeep", "#ocSkip"].map(s => dlg.querySelector(s)).filter(Boolean);
+    oc.busy = true; btns().forEach(b => { b.disabled = true; });
+    let key;
+    try { key = boxes.length ? it.key || await storeImage(it.blob, (it.src || "image") + ".jpg") : ""; }
+    finally { oc.busy = false; btns().forEach(b => { b.disabled = false; }); }
+    if (OC !== oc || OC.i !== step || !state.decks[deckId]) return;
     const d = clone(state.decks[deckId]), ids = it.cardIds || [], prev = d.cards.filter(c => ids.includes(c.id)), at = d.cards.findIndex(c => ids.includes(c.id));
     d.cards = d.cards.filter(c => !ids.includes(c.id));
     const made = boxes.length ? cardsFor(key, it, boxes, OC.mode, false, prev) : [];
@@ -105900,6 +106269,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     stepEditor();
   }
   function skipCurrent(){
+    if (OC.busy) return;
     const it = OC.queue[OC.i];
     if (it.draftIds || (it.draft && it.cardIds)) { const ids = it.draftIds || it.cardIds, d = clone(state.decks[OC.deckId]); if (d) { d.cards = d.cards.filter(c => !ids.includes(c.id)); d.updated = Date.now(); saveDeck(d, null); } }
     stepEditor();
@@ -105914,8 +106284,10 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   /* Reviews outside a study session (Diagram Practice with Count as a Review on) */
   function reviewCard(d, c, rating){
     const sm = cardRated(d, c, rating);
+    // as in a study session (boxAfter): a card looked at again before it's due keeps its level, so Try Again doesn't push it out
+    c.box = typeof boxAfter === "function" ? boxAfter(Object.assign({}, c, {seen: c.seen || 0, box: c.box || 0}), rating) : rating === "again" ? 0 : Math.min(5, (c.box || 0) + 1);
     c.seen = (c.seen || 0) + 1; c.last = todayISO(); c.rate = rating;
-    if (rating === "again") { c.box = 0; c.wrong = (c.wrong || 0) + 1; } else { c.box = Math.min(5, (c.box || 0) + 1); c.right = (c.right || 0) + 1; }
+    if (rating === "again") c.wrong = (c.wrong || 0) + 1; else c.right = (c.right || 0) + 1;
     c.due = nextDue(c.box, rating);
     if (sm) { c.box = sm.box; c.due = sm.due; }
   }
@@ -106094,7 +106466,8 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   /* Deck page */
   function deckBtns(d){
     const drafts = d.cards.filter(c => c.draft && c.img).length;
-    if (P.locked()) return "";
+    // free plan: picture-card drafts made on Pro can still be checked (kept or thrown away); Diagram Practice is Pro
+    if (P.locked()) return drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : "";
     return `${practiceSets(d).length ? `<button class="btn" data-act="pro-dp-open" data-id="${esc(d.id)}">Practice Diagram</button>` : ""}${drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : ""}`;
   }
   hook("act", (act, el, id) => {
@@ -106104,6 +106477,8 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       case "pro-dk-timing": { if (dlg.open) dlg.close(); try { localStorage.setItem("studyboard:setCat", "study"); } catch (e) {} if (typeof menuSheet === "function") menuSheet(); try { if (window.SBUI && SBUI.reveal) SBUI.reveal('[data-us-key="fc-timing"]'); } catch (e) {} return true; }
       case "pro-dk-weak": { const w = typeof weakSpots === "function" ? weakSpots([id]).cards.slice(0, 5) : []; if (w.length) startStudy([id], w.map(x => x.c.id)); return true; }
       // From Slides or a Photo (beside Add Card): picture cards, Pro; the free plan sees what it does
+      // Your Picture Cards (free plan, a deck with picture cards made on Pro): the list, to fix their covers (filesSheet's free branch)
+      case "pro-cf-sets": if (dlg.open) dlg.close(); filesSheet(id); return true;
       case "pro-cf-open": if (dlg.open) dlg.close(); if (P.locked()) { proWhy("Picture cards are part of Studyboard Pro: cards made from your slides, diagrams and photos, with the labels covered."); return true; } filesSheet(id); return true;
       case "pro-cf-scan": scanPicked(); return true;
       case "pro-ic-drafts": { const d = state.decks[id]; if (!d) return true; const q = draftQueue(d); if (dlg.open) dlg.close(); openEditor(id, q); return true; }
@@ -106150,12 +106525,18 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 .dk-go .btn{display:inline-flex;align-items:center;gap:6px}
 .dk-wk{display:grid;gap:6px}
 .dk-prog .dk-ahead{height:84px;margin-top:14px}
-.dk-prog .fh-stack{position:relative}
-.dk-prog .fh-stack em{position:absolute;left:0;right:0;top:-1.2em;font:600 .7rem var(--display);font-style:normal;text-align:center;color:var(--muted)}
+/* More Stats' chart reads as the deck page's Next 7 Days: the same day names (it had "We", "Th") and each day's count just over
+   its own bar (a short bar's count floated at the top of the chart) */
+.pro-card .dk-ahead{margin-top:18px}
+.dk-ahead .fh-stack{position:relative}
+.dk-ahead .fh-stack em{position:absolute;left:0;right:0;bottom:calc(var(--h) + 2px);font:600 .7rem var(--display);font-style:normal;text-align:center;color:var(--muted)}
 .dk-wl{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .dk-wc{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 0;color:inherit;font:inherit;cursor:pointer}
 .dk-wc span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .dk-wc .mini{flex:none;color:var(--muted)}
+/* a weak card's row had no hover and its focus ring sat right on the text: it gets 8px of room on each side (text stays in line) */
+.dk-wc{box-sizing:border-box;width:calc(100% + 16px);margin-inline:-8px;padding-inline:8px;border-radius:8px}
+.dk-wc:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .dk-ws>.btn{justify-self:start}
 .dk-ws>p{margin:0}
 .dk-more{justify-self:start}
@@ -106328,7 +106709,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     };
     const days = Array.from({length: 7}, (_, i) => day(addDays(from, i))).join("");
     return `<div class="pp-page"><div class="pp-head"><div><h1>Week of ${esc(fmtShort(from))} to ${esc(fmtShort(to))}</h1><p>${esc([P.termName(P.termRange().from), who()].filter(Boolean).join(" · "))}</p></div>
-      ${exams.length ? `<div class="pp-box"><b>Exams and quizzes this week</b>${exams.map(t => `<div>${esc(t.title)}${cname(t) ? " (" + esc(cname(t)) + ")" : ""} · ${esc(parse(t.due).toLocaleDateString(undefined, {weekday: "short"}))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</div>`).join("")}</div>` : ""}</div>
+      ${exams.length ? `<div class="pp-box"><b>Exams and Quizzes This Week</b>${exams.map(t => `<div>${esc(t.title)}${cname(t) ? " (" + esc(cname(t)) + ")" : ""} · ${esc(parse(t.due).toLocaleDateString(undefined, {weekday: "short"}))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</div>`).join("")}</div>` : ""}</div>
       <div class="pp-week">${days}<div class="pp-day pp-notes"><div class="pp-dh"><b>Notes</b></div>${Array.from({length: 7}, () => `<div class="pp-ln"></div>`).join("")}</div></div>${foot()}</div>`;
   }
   function termHtml(o){
@@ -106339,7 +106720,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       const first = iso(m0), start = monday(first), y = m0.getFullYear(), mo = m0.getMonth();
       const cells = []; for (let d = start; cells.length < 42; d = addDays(d, 1)) cells.push(d);
       const weeks = Math.ceil((dayDiff(start, iso(new Date(y, mo + 1, 0))) + 1) / 7);
-      return `<div class="pp-page"><div class="pp-head"><div><h1>${esc(m0.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</h1><p>${esc(P.termName(r.from))} · Term calendar</p></div></div>
+      return `<div class="pp-page"><div class="pp-head"><div><h1>${esc(m0.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</h1><p>${esc(P.termName(r.from))} · Term Calendar</p></div></div>
         <div class="pp-cal"><div class="pp-ch">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(x => `<span>${x}</span>`).join("")}</div>
         <div class="pp-cg" style="grid-template-rows:repeat(${weeks},minmax(0,1fr))">${cells.slice(0, weeks * 7).map(d => { const dd = parse(d), out = dd.getMonth() !== mo, its = items.filter(t => t.due === d).sort((a, b) => MILESTONE(b.type) - MILESTONE(a.type));
           return `<div class="pp-cc${out ? " out" : ""}"><span class="pp-cn">${dd.getDate()}</span>${out ? "" : its.slice(0, 4).map(t => `<span class="pp-ci${MILESTONE(t.type) ? " ex" : ""}">${dot(t.courseId, o.color)}${esc(t.title.slice(0, 40))}</span>`).join("") + (its.length > 4 ? `<span class="pp-ci">+${its.length - 4} more</span>` : "")}</div>`; }).join("")}</div></div>${foot()}</div>`;
@@ -106371,7 +106752,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     return cells.length ? `<div class="pp-gsum">${cells.join("")}</div>` : "";
   }
   function prepHtml(o){
-    const ex = state.tasks[PR.exam]; if (!ex) return `<div class="pp-page"><p>Choose an exam with a prep plan.</p></div>`;
+    const ex = state.tasks[PR.exam]; if (!ex) return `<div class="pp-page"><p>Choose an exam with a Prep Plan.</p></div>`;
     const ss = allTasks().filter(t => t.prepFor === ex.id && !t.archivedTerm).sort((a, b) => String(a.due || "").localeCompare(String(b.due || "")));
     const days = [...new Set(ss.map(t => t.due).filter(Boolean))];
     const topics = ex.prep && Array.isArray(ex.prep.topics) ? ex.prep.topics : [];
@@ -106420,8 +106801,12 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       ${PR.kind === "prep" ? (ex.length ? `<label class="f">Exam<select data-pr-exam>${ex.map(t => `<option value="${esc(t.id)}"${PR.exam === t.id ? " selected" : ""}>${esc([t.title, cname(t), fmtShort(t.due)].filter(Boolean).join(" · "))}</option>`).join("")}</select></label>` : `<p class="mini" style="margin:0">No upcoming exam has a prep plan yet. Open an exam and choose Plan My Prep to make one.</p>`) : ""}
       ${PR.kind === "sheet" && window.SBEXAMSHEET ? SBEXAMSHEET.printControls(PR) : ""}
       <div class="pr-row"><span class="pr-lbl">Paper</span><div class="segb" role="group" aria-label="Paper size"><button type="button" data-act="pro-pr-paper" data-id="letter" aria-pressed="${PR.paper === "letter"}">Letter</button><button type="button" data-act="pro-pr-paper" data-id="a4" aria-pressed="${PR.paper === "a4"}">A4</button></div></div>
-      <div class="pr-opts">${PR.kind === "week" ? chk("classes", "Classes and events") + chk("tasks", "Tasks with checkboxes") + chk("lines", "Lines for notes") : ""}${PR.kind === "sheet" ? "" : chk("color", "Course colors (uses more ink)")}</div></div>
+      <div class="pr-opts">${PR.kind === "week" ? chk("classes", "Classes and Events") + chk("tasks", "Tasks With Checkboxes") + chk("lines", "Lines for Notes") : ""}${PR.kind === "sheet" ? "" : chk("color", "Course Colors (Uses More Ink)")}</div></div>
       <div class="pr-prev" aria-label="Preview"><div class="pr-scale ${PR.paper}">${build()}</div></div>`;
+    // Exam Prep Plan with no plan to show, or a Last Look with nothing on it (locked, or nothing linked yet): the page only says why,
+    // so Print and Save as PDF wait (they'd spend a free print on it)
+    const blank = (PR.kind === "prep" && !state.tasks[PR.exam]) || (PR.kind === "sheet" && window.SBEXAMSHEET && SBEXAMSHEET.printable && !SBEXAMSHEET.printable(PR.exam));
+    dlg.querySelectorAll('[data-act="pro-pr-save"],[data-act="pro-pr-go"]').forEach(x => { x.disabled = blank; });
     fitPrev();
     b.querySelectorAll("[data-pr-opt]").forEach(x => x.addEventListener("change", () => { PR.opts[x.dataset.prOpt] = x.checked; state.settings = Object.assign({}, state.settings, {printOpts: PR.opts}); saveSettings(); drawPrint(); }));
     const w = b.querySelector("[data-pr-week]"); if (w) w.addEventListener("change", () => { PR.week = w.value; drawPrint(); });
@@ -106454,9 +106839,16 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     setTimeout(() => { try { window.print(); } catch (err) { toast("Printing isn't available here."); } setTimeout(done, 1500); }, 60);
   }
   const fileName = () => { const k = (KINDS.find(x => x[0] === PR.kind) || [])[1] || "Studyboard", ex = state.tasks[PR.exam]; return (PR.kind === "prep" || PR.kind === "sheet") && ex ? `${ex.title} ${k}` : PR.kind === "week" ? `${k} ${PR.week}` : k; };
+  let printing = false;
   async function doPrint(mode){
-    if (!PR) return;
-    if (P.locked()) { if (!(printLeft() > 0)) { printGone(); return; } if (!(typeof PLAN !== "undefined" && PLAN && PLAN.takeRun && await PLAN.takeRun("print")) || !PR) return; }
+    // one at a time: a double click would take the term's free print twice (the second opening the Pro sheet over the print)
+    if (!PR || printing) return;
+    if (P.locked()) {
+      if (!(printLeft() > 0)) { printGone(); return; }
+      printing = true; let ok = false;
+      try { ok = !!(typeof PLAN !== "undefined" && PLAN && PLAN.takeRun && await PLAN.takeRun("print")); } finally { setTimeout(() => { printing = false; }, 600); }
+      if (!ok || !PR) return;
+    }
     const keep = Object.assign({}, PR, {keep: true});
     printRaw(build(), PR.paper, PR.opts.color, {mode: mode === "save" ? "save" : "print", name: fileName()});
     PR = keep;
@@ -106505,7 +106897,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 @media (min-width:821px){
   dialog:has(.sheet.pr-sheet){width:min(900px,calc(100% - 32px))}
   .sheet.pr-sheet{width:100%}
-  .pr-sheet .pr-body{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start}
+  /* 280px: room for a whole exam choice ("Final Exam · BIOL 1200 · Dec 16") in the Exam box, which cut off its date at 250 */
+  .pr-sheet .pr-body{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}
   .pr-sheet .pr-kinds{grid-template-columns:1fr}
   .pr-sheet .pr-kind{min-height:0}
   .pr-sheet .pr-prev{min-height:0;max-height:calc(min(92vh,100vh - var(--tb,0px) - 24px) - 150px)}
@@ -106546,8 +106939,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pp-ln{height:17px;border-bottom:1px dotted #9AA6BA}
 .pp-dot{display:none;width:8px;height:8px;border-radius:50%;flex:none;margin-top:4px}
 .pp-color .pp-dot,.pr-scale .pp-dot{display:inline-block}
-.pp-foot{display:flex;justify-content:space-between;font-size:11px;color:#4A576E;margin-top:auto}
-.pp-cal{display:grid;gap:4px;flex:1}
+/* scoped to the printed page: the Prep Plan sheet's footer is also .pp-foot, and once this sheet was loaded (the Map view) its
+   Edit Plan and Re-Plan buttons shrank to 11px text and spread apart */
+.pp-page .pp-foot{display:flex;justify-content:space-between;font-size:11px;color:#4A576E;margin-top:auto}
+/* The weekday names keep their own height; only the month grid takes the page's spare height (both rows used to share it, leaving a gap under the names) */
+.pp-cal{display:grid;gap:4px;flex:1;grid-template-rows:auto 1fr}
 .pp-ch{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font:600 12px Lexend,system-ui,sans-serif;text-align:center}
 .pp-cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1.5px solid #0F1F3D;border-left:1.5px solid #0F1F3D;min-height:760px}
 .pp-cc{border-right:1.5px solid #0F1F3D;border-bottom:1.5px solid #0F1F3D;padding:4px 5px;display:flex;flex-direction:column;gap:2px;overflow:hidden;font-size:10.5px;min-height:90px}
@@ -106559,7 +106955,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pp-gh{display:flex;align-items:center;gap:8px}
 .pp-gh h2{flex:1}
 .pp-gc p{margin:0;color:#4A576E}
-.pp-gc table{width:100%;border-collapse:collapse;font-size:12px}
+.pp-gc table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+/* Fixed widths for Due, Weight and Mark so the columns line up from one course to the next on the page */
+.pp-gc th:nth-child(n+2){width:13%}
 .pp-gc th{text-align:left;font-weight:600;border-bottom:1.5px solid #0F1F3D;padding:3px 4px}
 .pp-gc td{border-bottom:1px solid #C6CEDB;padding:3px 4px}
 .pp-plan{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -106711,7 +107109,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!POP || POP.ta !== ta) { closePop(); const el = document.createElement("div"); el.className = "nl-pop"; el.setAttribute("role", "listbox"); el.setAttribute("aria-label", "Link to"); wrap.appendChild(el); POP = {el, ta, i: 0}; }
     POP.list = list; POP.from = t.from; POP.i = Math.min(POP.i, list.length - 1);
     POP.el.style.top = (ta.offsetTop + ta.offsetHeight + 2) + "px";
-    POP.el.innerHTML = list.map((x, i) => `<button type="button" role="option" class="nl-opt${i === POP.i ? " on" : ""}" aria-selected="${i === POP.i}" data-nl-i="${i}"><span class="nl-k">${x.kind === "new" ? "New note" : x.kind === "board" ? "Whiteboard" : x.kind[0].toUpperCase() + x.kind.slice(1)}</span><span class="nl-n">${esc(x.name)}</span></button>`).join("");
+    POP.el.innerHTML = list.map((x, i) => `<button type="button" role="option" class="nl-opt${i === POP.i ? " on" : ""}" aria-selected="${i === POP.i}" data-nl-i="${i}"><span class="nl-k">${x.kind === "new" ? "New note" : x.kind === "board" ? "Whiteboard" : x.kind[0].toUpperCase() + x.kind.slice(1)}</span><span class="nl-n" title="${esc(x.name)}">${esc(x.name)}</span></button>`).join("");
   }
   function pick(i){
     if (!POP) return;
@@ -108995,7 +109393,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (act === "pdr-task") { const t = state.tasks[id], f = readingOf(t); if (!f) return true; if (dlg.open) dlg.close(); setTimeout(() => open(f.id, 0, {task: t.id}), 0); return true; }
     if (!R) return true;
     // free plan: reading and highlighting are free; comments, cards, Add to Paper and the other tools are Pro (PDR_PRO)
-    if (R.free && PDR_PRO.has(act)) { hidePop(); proWhy(READ_WHY); return true; }
+    // (the term's free Writing Studio paper is open on the free plan: Add as Quote to it works, as in the Studio)
+    const paperOk = act === "pdr-paper-to" && window.SBWRITE && SBWRITE.paperOpen && SBWRITE.paperOpen(el.dataset.t);
+    if (R.free && PDR_PRO.has(act) && !paperOk) { hidePop(); proWhy(READ_WHY); return true; }
     const byId = x => mine().find(h => h.id === x);
     switch (act) {
       case "pdr-go": goTo(stepPage(R.cur, Number(id) || 1)); break;
@@ -109366,6 +109766,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-lc{font-size:.85rem;color:var(--ink);background:color-mix(in srgb,#FFD84D 22%,var(--surface));border-radius:6px;padding:3px 6px;white-space:pre-wrap}
 .pdr-lt.struck{text-decoration:line-through}
 .pdr-page .textLayer{position:absolute;text-align:initial;inset:0;overflow:clip;opacity:1;line-height:1;-webkit-text-size-adjust:none;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;caret-color:CanvasText;z-index:2;--min-font-size:1;--text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size));--min-font-size-inv:calc(1 / var(--min-font-size))}
+.pdr-page .textLayer:is([data-main-rotation="90"],[data-main-rotation="180"],[data-main-rotation="270"]){inset:0 auto auto 0}
+.pdr-page .textLayer[data-main-rotation="90"]{transform:rotate(90deg) translateY(-100%)}
+.pdr-page .textLayer[data-main-rotation="180"]{transform:rotate(180deg) translate(-100%,-100%)}
+.pdr-page .textLayer[data-main-rotation="270"]{transform:rotate(270deg) translateX(-100%)}
 .pdr-page .textLayer :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0% 0%}
 .pdr-page .textLayer > :not(.markedContent),.pdr-page .textLayer .markedContent span:not(.markedContent){z-index:1;--font-height:0;font-size:calc(var(--text-scale-factor) * var(--font-height));--scale-x:1;--rotate:0deg;transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv))}
 .pdr-page .textLayer .markedContent{display:contents}
@@ -109728,7 +110132,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     one: (id, blob) => dTx(["parts"], "readwrite", t => { const os = t.objectStore("parts"); os.delete(range(id)); os.put(blob, id + ":c" + pad(0)); }).catch(() => {}),
     del: id => dTx(["meta", "parts"], "readwrite", t => { t.objectStore("meta").delete(id); t.objectStore("parts").delete(range(id)); }).catch(() => {})
   };
-  const draftMeta = R => ({id: R.draftId, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], mkind: R.mkind || {}, typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, turns: turnsKept(R), follow: followKept(R), ln: R.ln ? {doc: String(R.ln.doc || "").slice(0, 300000), title: String(R.ln.title || "").slice(0, 120)} : null, sn: R.sn || {}, tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
+  // (free/counted: a free class keeps being the free class it was taken for, so a draft saved after a reload keeps its tools)
+  const draftMeta = R => ({id: R.draftId, free: !!R.free, counted: !!R.counted, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], mkind: R.mkind || {}, typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, turns: turnsKept(R), follow: followKept(R), ln: R.ln ? {doc: String(R.ln.doc || "").slice(0, 300000), title: String(R.ln.title || "").slice(0, 120)} : null, sn: R.sn || {}, tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
   let draftT = 0;
   const draftSoon = () => { clearTimeout(draftT); draftT = setTimeout(() => { if (REC && REC.draftId) D.meta(draftMeta(REC)).then(loadDrafts); }, 600); };
   const loadDrafts = () => D.list().then(l => { DRAFTS = l.filter(d => !(REC && REC.draftId === d.id)).sort((a, b) => b.at - a.at); if (ui.tab === "courses" && ui.courseId) render(); });
@@ -109744,7 +110149,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     let cut = null;
     if (!segs.length || m.cutEnd != null) { cut = cutter(blob.type); try { for (const ch of chunks) { cut.feed(new Uint8Array(await ch.arrayBuffer())); if (cut.state === "bad") break; } } catch (e) {} }
     if (REC && REC.view !== "setup" && REC.view !== "done") { sheet(); return; }
-    REC = {view: "review", draftId: id, cid: m.cid, fixed: !!courseOf(m.cid), title: m.title || titleFor(m.cid), blob, url: URL.createObjectURL(blob), dur: m.dur || 0, mime: m.mime, t0: m.at,
+    REC = {view: "review", draftId: id, free: !!m.free, counted: !!m.counted, cid: m.cid, fixed: !!courseOf(m.cid), title: m.title || titleFor(m.cid), blob, url: URL.createObjectURL(blob), dur: m.dur || 0, mime: m.mime, t0: m.at,
       segs, cut, cutEnd: m.cutEnd != null ? m.cutEnd : null, text: m.text || "", by: m.by || "", marks: m.marks || [], mkind: m.mkind && typeof m.mkind === "object" ? m.mkind : {}, typed: Array.isArray(m.typed) ? m.typed : [], segAt: Array.isArray(m.segAt) ? m.segAt : [], turns: m.turns && typeof m.turns === "object" ? m.turns : {}, follow: m.follow && typeof m.follow === "object" ? m.follow : {}, ln: m.ln && typeof m.ln === "object" && m.ln.doc ? m.ln : null, sn: m.sn && typeof m.sn === "object" ? m.sn : {}, tp: Array.isArray(m.tp) ? m.tp : [], tpLive: !!m.tpLive, pieces: [], chunks: [], keep: !!caps.assets || sbActive() || !!DESK};
     lecParts(REC);
     DRAFTS = DRAFTS.filter(d => d.id !== id);
@@ -109874,7 +110279,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     draw();
   }
 
+  // one start at a time: a second tap while the first is still opening the microphone (or asking the server) would take a second
+  // free class and open a second microphone that's never closed
   async function start(){
+    const R0 = REC; if (!R0 || R0.starting) return;
+    R0.starting = true;
+    try { await startNow(); } finally { R0.starting = false; }
+  }
+  async function startNow(){
     // felt as it starts: iOS turns haptics off while the microphone is recording, so this comes before it opens
     sbHaptic("lift");
     const c = $("#lecCourse"), cap = $("#lecCap");
@@ -109884,8 +110296,6 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (REC.captions && !aiCapsHere()) capLocal(true);
     try { if (window.SBGS) SBGS.mark("p_lec"); } catch (e) {}
     try { if (window.SBMOMENT) SBMOMENT.used("lecture"); } catch (e) {}
-    // the free plan's free lecture is taken on the server before recording starts
-    if (REC.free && !REC.counted) { const R0 = REC, ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("lecture", null, {quiet: true, why: LEC_WHY}); if (!ok || REC !== R0) return; REC.counted = true; }
     let stream;
     REC.err = ""; REC.errBtn = "";
     REC.aiCaps = REC.captions && capsKind() === "ai";
@@ -109902,6 +110312,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       } else REC.err = e && e.name === "NotFoundError" ? "No microphone was found. Plug one in or turn it on, then try again." : e && e.name === "NotReadableError" ? "Another app is using the microphone. Close it, then try again." : "Couldn't start the microphone.";
       draw(); return;
     }
+    // the free plan's free class is taken on the server as recording starts, once the microphone is open (a microphone that's
+    // blocked or missing costs nothing); if it can't be taken the microphone is closed again
+    if (REC.free && !REC.counted) {
+      const R0 = REC, ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("lecture", null, {quiet: true, why: LEC_WHY});
+      if (!ok || REC !== R0) { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} if (REC === R0) draw(); return; }
+      REC.counted = true;
+    }
+    if (REC.stream && REC.stream !== stream) { try { REC.stream.getTracks().forEach(t => t.stop()); } catch (e) {} }
     try { if (window.SBMIC) SBMIC.hold(stream); } catch (e) {}
     // the microphone taken away mid-class (another app, a call, the system): what was recorded is saved, and it says so,
     // instead of the clock running on over nothing (stopping it ourselves, in release(), doesn't fire "ended")
@@ -110046,7 +110464,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   }
   // under the slides while they're open to write on: the time, a note on this slide, Mark, and back to the recorder
   const slidesBar = fid => `<div class="pdr-recbar" role="group" aria-label="Recording"><span class="pdr-rec-st"><i class="lec-dot" aria-hidden="true"></i><b class="pdr-rec-t">${clock(elapsed())}</b></span>
-    <label class="pdr-sn"><span class="pdr-sn-l mini">Slide <b id="pdrSnN">1</b> note</span><textarea id="pdrSn" rows="1" maxlength="2000" placeholder="Type a note on this slide" spellcheck="true"></textarea></label>
+    <label class="pdr-sn"><span class="pdr-sn-l mini">Slide <b id="pdrSnN">1</b> Note</span><textarea id="pdrSn" rows="1" maxlength="2000" placeholder="Type a note on this slide" spellcheck="true"></textarea></label>
     <button type="button" class="btn small" data-act="lec-mark" aria-label="Mark this moment" title="Mark this moment of the lecture">★<span class="pdr-rec-x"> Mark</span></button><button type="button" class="btn small primary" data-act="lec-tn-back"><span class="pdr-rec-x">Back to </span>Recorder</button></div>`;
   function snShow(fid, page){
     const ta = document.getElementById("pdrSn"), n = document.getElementById("pdrSnN"), rr = P.reader && P.reader(); if (!ta || !rr || rr.fid !== fid || !rr.slides) return;
@@ -110780,7 +111198,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const how = (v, t, d) => `<label class="lec-how-o"><input type="radio" name="lecHow" value="${v}"${REC.both === v ? " checked" : ""}><span><b>${t}</b><span class="mini">${d}</span></span></label>`;
       b.innerHTML = `${err}${fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b>. You'll name the class when you stop.</p>` : courseSel()}
         ${REC.both ? `<fieldset class="lec-how"><legend>How will you take notes?</legend>${how("page", "Write New Notes", "A blank page opens as recording starts.")}${how("slides", "Write on Slides", "The slides open as recording starts, ready to write on.")}${REC.both === "slides" ? setupSlides() : ""}</fieldset>` : ""}
-        ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}${capsKind() === "browser" && clashed() ? `<span class="mini lec-capwarn">Off on this device: last time, live captions took the microphone from the recording. The recording is what counts; transcribe it after class.</span>` : capsKind() === "browser" && isAndroid() ? `<span class="mini lec-capwarn">Some Android phones can't caption and record at once. If yours can't, captions switch off and the recording goes on.</span>` : ""}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
+        ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live Captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}${capsKind() === "browser" && clashed() ? `<span class="mini lec-capwarn">Off on this device: last time, live captions took the microphone from the recording. The recording is what counts; transcribe it after class.</span>` : capsKind() === "browser" && isAndroid() ? `<span class="mini lec-capwarn">Some Android phones can't caption and record at once. If yours can't, captions switch off and the recording goes on.</span>` : ""}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
         ${REC.free ? `<p class="lec-free mini" role="note">${REC.counted ? `<b>This is your free class.</b> The next one comes ${esc(PLAN.runsBack("lecture"))}.` : `<b>Recording uses your free class.</b> ${esc(PLAN.freeLabel("lecture", {as: "line"}))}`} Pro captures every class. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
         ${REC.mics && REC.mics.length > 1 ? `<label class="f">Microphone<select id="lecMic"><option value="">Automatic${REC.mics.some(m => m.bt) ? " (not a Bluetooth headset)" : ""}</option>${REC.mics.map(m => `<option value="${esc(m.id)}"${m.id === micPicked() ? " selected" : ""}>${esc(m.label)}${m.bt ? " (Bluetooth: made for calls)" : ""}</option>`).join("")}</select></label>` : ""}
         <div class="lec-tips"><p class="mini lec-tip">${phone() ? "For the clearest lecturer: sit near the front and lay your phone face up on the desk, its bottom edge (the microphone) toward them, not in a bag or pocket." : "For the clearest lecturer: sit near the front, and keep typing light near the microphone (usually at the top of the screen). A USB or clip-on microphone helps most in a big room."}</p>
@@ -110817,15 +111235,15 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const full = REC.full ? `<div class="lec-full" role="alert"><b>${REC.full === "too_large" ? "This recording is too big for your Studyboard storage" : "Your Studyboard storage is full"}</b>
           <span class="mini">Keep the recording somewhere else. The transcript and summary still save to the course's Classes.</span>
           <div class="row-actions"><button type="button" class="btn small primary" data-act="lec-full-dl">Save to This Device</button>${clouds.map(p => `<button type="button" class="btn small" data-act="lec-full-cloud" data-where="${p}">Save to ${esc(CLOUD_NAMES[p])}</button>`).join("")}${!clouds.length && window.SBCLOUD && !P.locked() ? `<button type="button" class="btn small" data-act="lec-full-connect">Connect Google Drive or OneDrive</button>` : ""}${typeof PLAN !== "undefined" && PLAN && P.locked() ? `<button type="button" class="btn small" data-act="lec-full-more">Get More Storage</button>` : ""}<button type="button" class="btn small" data-act="lec-full-skip">Save Without It</button></div></div>` : "";
-      b.innerHTML = `${err}${full}<label class="f">Class name<input type="text" id="lecName" maxlength="120" value="${esc(REC.title)}"></label>
+      b.innerHTML = `${err}${full}<label class="f">Class Name<input type="text" id="lecName" maxlength="120" value="${esc(REC.title)}"></label>
         ${REC.fixed && courseOf(REC.cid) ? "" : courseSel()}
         <div class="lec-sum"><span class="mini">${clock(REC.dur)} · ${mb.toFixed(1)} MB${REC.marks.length ? ` · ${REC.marks.length} mark${REC.marks.length === 1 ? "" : "s"}` : ""}</span></div>
         <audio controls preload="metadata" src="${esc(REC.url)}" class="lec-audio"></audio>
-        ${String(REC.text || "").trim() || REC.typing ? `<label class="f"><span class="lh">Transcript${REC.by === "ai" ? " (by AI)" : REC.by === "live" ? " (live captions)" : ""}</span><textarea id="lecText" rows="8" maxlength="200000" placeholder="Type what was covered.">${esc(REC.text || "")}</textarea></label>`
+        ${String(REC.text || "").trim() || REC.typing ? `<label class="f"><span class="lh">Transcript${REC.by === "ai" ? " (By AI)" : REC.by === "live" ? " (Live Captions)" : ""}</span><textarea id="lecText" rows="8" maxlength="200000" placeholder="Type what was covered.">${esc(REC.text || "")}</textarea></label>`
           : `<p class="lec-notr mini" id="lecNoTr">No transcript yet.${REC.segs.length && canHear() ? "" : ` <button type="button" class="link-btn" data-act="lec-type">Type Notes Instead</button>`}</p>`}
         ${tnCards(REC)}${REC.ln || !window.SBREPLAY ? "" : SBREPLAY.recNotesHtml(REC, true)}
         ${REC.segs.length ? (canHear() ? `<div class="row-actions"><button type="button" class="btn small ai-btn" data-act="lec-ai">${AI_ICON} ${REC.by === "ai" ? "Transcribe Again" : "Transcribe with AI"}</button><span class="mini">The audio goes to ${esc(hearWho())}${REC.segs.length > 1 ? ` in ${REC.segs.length} parts` : ""}.</span>${String(REC.text || "").trim() || REC.typing ? "" : `<button type="button" class="link-btn" data-act="lec-type">Type Notes Instead</button>`}</div>` : `<p class="mini">With a Gemini or OpenAI key (Settings, AI Features), the recording can be transcribed by AI.</p>`) : ""}
-        <label class="lec-tg"><input type="checkbox" id="lecKeep"${REC.keep && store ? " checked" : ""}${store ? "" : " disabled"}><span><b>Keep the recording</b><span class="mini">${!store ? "Sign in to keep recordings in your file storage." : where !== "studyboard" ? `With the lecture, to listen back. ${mb.toFixed(1)} MB in your ${esc(CLOUD_NAMES[where])}, not your Studyboard storage.` : `With the lecture, to listen back. Uses ${mb.toFixed(1)} MB of your file storage.`}</span></span></label>
+        <label class="lec-tg"><input type="checkbox" id="lecKeep"${REC.keep && store ? " checked" : ""}${store ? "" : " disabled"}><span><b>Keep the Recording</b><span class="mini">${!store ? "Sign in to keep recordings in your file storage." : where !== "studyboard" ? `With the lecture, to listen back. ${mb.toFixed(1)} MB in your ${esc(CLOUD_NAMES[where])}, not your Studyboard storage.` : `With the lecture, to listen back. Uses ${mb.toFixed(1)} MB of your file storage.`}</span></span></label>
         ${clouds.length ? `<label class="f lec-where"><span class="lh">Keep It In</span><select id="lecWhere">${[["studyboard", "Studyboard"]].concat(clouds.map(p => [p, CLOUD_NAMES[p]])).map(([v, n]) => `<option value="${v}"${v === where ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}
         <p class="mini">${aiReady() ? "Save puts it in the course's Classes with a tidy transcript, a summary, study notes and draft cards." : "Save puts it in the course's Classes. Set up AI (Settings, AI Features) for a summary, study notes and cards too."}</p>`;
       f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span>${contOk(REC) ? `<button type="button" class="btn" data-act="lec-cont">Continue Recording</button>` : ""}<button type="button" class="btn primary" data-act="lec-save">Save Class</button>`;
@@ -111112,7 +111530,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const f = normFile(Object.assign({id: fid, name: String(o.title || titleFor(cid)).trim().slice(0, 120), courseId: cid, folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), revs: [],
       desc: `Captured ${fmtShort(todayISO())} from ${how}.`, tr: text ? {text, by: o.src === "paste" ? "typed" : "ai", at: Date.now()} : null,
       lec: Object.assign({org: "", sum: "", at: Date.now(), src: o.src || "paste"}, o.att && o.att.length ? {att: o.att.slice(0, 20)} : {}, o.taste ? {taste: true} : {})}, o.cls ? {cls: o.cls} : {}));
-    const ai = text.length > 80 && aiReady();
+    // free pasted notes (no free class taken) are kept as notes: the summary and its chain are what a free class (or Pro) adds
+    const ai = text.length > 80 && aiReady() && !(P.locked() && !o.taste);
     if (ai) CAPBUSY.add(fid);
     ui.courseTab = "lectures"; ui.courseTabFor = cid;
     applyChanges([{kind: "file", id: fid, after: f}], `Saved “${f.name}” to Classes`, {label: "Open", fn: () => lectureSheet(fid)});
@@ -111149,7 +111568,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   function addSlides(cid, key, title){
     const c = courseOf(cid); if (!c) return;
     openSheet(`<form class="sheet lec-sheet lec-add">${head("Add Slides or Notes")}<div class="sheet-body">
-      <p class="mini" style="margin:0">For ${esc(title || titleFor(cid))}, ${esc(courseLabel(c))}. A file (PDF, PowerPoint, Word or text) or pasted notes become this class's summary, study notes and cards.</p>
+      <p class="mini" style="margin:0">For ${esc(title || titleFor(cid))}, ${esc(courseLabel(c))}. A file (PDF, PowerPoint, Word or text) or pasted notes become this class's summary, study notes and cards.${P.locked() ? ` On the free plan, pasted notes are saved free, as many as you like. A slides file is read into the summary and uses one of this month's free classes, as a recording does.` : ""}</p>
       <div class="row-actions"><button type="button" class="btn" id="lecAddFile">${PAPER_SVG}Choose a File</button><span class="mini" id="lecAddName" aria-live="polite"></span></div>
       <label class="f"><span class="lh">Or paste your notes</span><textarea id="lecAddText" rows="8" maxlength="200000" placeholder="Paste the slides' text or your notes from class"></textarea></label>
       <p class="status-msg" id="lecAddMsg" style="margin:0" aria-live="polite"></p>
@@ -111162,8 +111581,11 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     $("#lecAddGo").addEventListener("click", async () => {
       const go = $("#lecAddGo"), msg = $("#lecAddMsg"), typed = $("#lecAddText").value.trim();
       if (!file && typed.length < 20) { msg.textContent = "Choose a file or paste your notes first."; return; }
-      const g = await captureGate(); if (!g.ok) return;
-      go.disabled = true; msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${file ? "Reading the file…" : "Saving…"}`;
+      // one save at a time: a second tap while the free class is being taken would take another and save the class twice
+      if (go.disabled) return; go.disabled = true;
+      // pasted notes alone are free and unlimited (they're saved as notes); a slides file, like a recording, uses a free class
+      const g = file ? await captureGate() : {ok: true, taste: false}; if (!g.ok) { go.disabled = false; return; }
+      msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${file ? "Reading the file…" : "Saving…"}`;
       let text = typed, att = [];
       if (file) {
         try {
@@ -111223,7 +111645,9 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
         return Object.assign({assetId: up.id, size: up.sizeBytes || blob.size, type, at: Date.now(), name}, up.localRel ? {localRel: up.localRel} : {}); }
       catch (e) { throw new Error(e && e.code === "quota_or_state" ? "Your file storage is full. Make room, then add it again." : e && e.code === "too_large" ? "The recording is too big for your file storage." : `The ${kind} couldn't be saved. Try again.`); }
     };
-    const files = (Array.isArray(d.files) ? d.files : []).filter(x => x && pathOk(x.path) && typeof x.key === "string").slice(0, FR.files);
+    // (slides are documents: never a program, a script, a shortcut or a web page under another name, as with a group's files)
+    const riskyName = n => /\.(exe|msi|msix|appx|bat|cmd|com|scr|pif|cpl|lnk|url|reg|vbs|vbe|js|jse|wsf|wsh|hta|ps1|psm1|jar|jnlp|app|command|tool|pkg|dmg|sh|py|apk|ipa|desktop|scpt|workflow|iso|img|vhd|vhdx|html?|svg|xhtml|mht|xml|xsl)$/i.test(String(n || "").replace(/[.\s]+$/, ""));
+    const files = (Array.isArray(d.files) ? d.files : []).filter(x => x && pathOk(x.path) && typeof x.key === "string" && !riskyName(x.name)).slice(0, FR.files);
     // the slides first (smaller), then the recording
     const made = [];
     for (const x of files) { const rev = await copy(x, "", "slides"); made.push({key: x.key, f: normFile({id: uid(), name: str(x.name, 200) || "Slides", courseId: cid, folderId: "", kind: "file", created: Date.now(), updated: Date.now(), desc: `From ${by}.`, revs: [rev]})}); }
@@ -111435,7 +111859,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       case "lec-retr": retranscribe(id); return true;
       case "lec-bk": if (dlg.open) dlg.close(); setTimeout(() => bkSheet(id), 0); return true;
       case "lec-bk-go": bkGo(id, el.dataset.where || ""); return true;
-      case "lec-ren": { const f = state.files[id]; if (!f) return true; askBox({title: "Rename Class", input: {label: "Class name", value: f.name, max: 120}, yes: "Rename"}).then(n => { if (n && n.trim() && n.trim() !== f.name) { applyChanges([{kind: "file", id, after: Object.assign(clone(f), {name: n.trim().slice(0, 120), updated: Date.now()})}], "Class renamed"); const h = dlg.querySelector(".sheet-head h2"); if (h) h.textContent = n.trim().slice(0, 120); drawLecture(id, ""); } }); return true; }
+      case "lec-ren": { const f = state.files[id]; if (!f) return true; askBox({title: "Rename Class", input: {label: "Class Name", value: f.name, max: 120}, yes: "Rename"}).then(n => { if (n && n.trim() && n.trim() !== f.name) { applyChanges([{kind: "file", id, after: Object.assign(clone(f), {name: n.trim().slice(0, 120), updated: Date.now()})}], "Class renamed"); const h = dlg.querySelector(".sheet-head h2"); if (h) h.textContent = n.trim().slice(0, 120); drawLecture(id, ""); } }); return true; }
       case "lec-del": { const f = state.files[id]; if (!f) return true; askBox({title: "Delete This Class?", text: `“${f.name}” is deleted, with its recording and notes. You can bring it back from Recently Deleted for 30 days.`, yes: "Delete", danger: true}).then(yes => { if (!yes || !state.files[id]) return; if (dlg.open) dlg.close(); applyChanges([{kind: "file", id, after: null}], "Class deleted"); }); return true; }
       case "lec-start": start(); return true;
       case "lec-att-up": attUpload(id); return true;
@@ -117852,6 +118276,19 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       if (a.multiLine) return `<textarea class="pde-field" data-f="${nm}" data-p="${n}" data-s="${da || 0}" style="${st}" aria-label="${lab}"${a.maxLen ? ` maxlength="${a.maxLen}"` : ""}>${esc(v)}</textarea>`;
       return `<input type="text" class="pde-field" data-f="${nm}" data-p="${n}" data-s="${da || 0}" style="${st}" aria-label="${lab}" value="${esc(v)}"${a.maxLen ? ` maxlength="${a.maxLen}"` : ""}>`;
     }).join("");
+    // free plan, on a PDF that isn't the term's free one: filling in a form is part of editing (its answers could only be kept in
+    // Studyboard, never downloaded), so the boxes show what's there and a tap offers the free PDF or Pro, as Edit does
+    if (P.locked() && freeEdit((R() || {}).fid) !== "open") {
+      F.querySelectorAll("input[type=text], textarea").forEach(i => { i.readOnly = true; });
+      if (!F.__sbRo) {
+        F.__sbRo = true;
+        const stillRo = () => P.locked() && freeEdit((R() || {}).fid) !== "open";
+        const offer = () => { const b = document.createElement("button"); b.type = "button"; b.dataset.act = "pde-mode"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); };
+        F.addEventListener("mousedown", ev => { if (stillRo() && ev.target.closest(".pde-field")) ev.preventDefault(); }, true);
+        F.addEventListener("click", ev => { if (!stillRo() || !ev.target.closest(".pde-field")) return; ev.preventDefault(); ev.stopPropagation(); offer(); }, true);
+        F.addEventListener("keydown", ev => { if (!stillRo() || ev.key === "Tab" || !ev.target.closest(".pde-field")) return; ev.preventDefault(); if (ev.key === " " || ev.key === "Enter") offer(); }, true);
+      }
+    }
   }
   async function setField(name, v, p, fsz){
     const pg = E && E.pages.get(p), anns = pg ? await annsOf(pg.page) : [], a = anns.find(x => x.fieldName === name);
@@ -118089,6 +118526,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   // Whether a piece of text actually shows on the drawn page: some of its box differs from the colour around it
   function inked(pg, it){
     const key = pg.n + ":" + Math.round(pg.vp.scale * 100) + ":" + it.o.map(v => Math.round(v)).join(",") + ":" + Math.round(it.w);
+    if (!E) return true;
     E.inkC = E.inkC || new Map(); if (E.inkC.has(key)) return E.inkC.get(key);
     let out = true;
     try {
@@ -118442,12 +118880,14 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   async function findAll(){
     const re = findRe(), r = R(); if (!re || !r || !r.doc) return [];
     const out = [], list = mine();
-    const my = findT;
+    const my = findT, S = E;
     for (let n = 1; n <= r.doc.numPages; n++) {
-      if (my !== findT) return out;
+      // stopped by a newer search, or the editor closed or saved while it searched
+      if (my !== findT || !E || E !== S) return out;
       if (n % 15 === 0) { const el = $("#pdeFindN"); if (el) el.textContent = `Searching page ${n} of ${r.doc.numPages}…`; }
       // only text you can see (on pages drawn so far; pages not drawn yet are searched as they are)
-      const pgv = E.pages.get(n), items = (await pageInfo(n)).filter(it => !pgv || inked(pgv, it));
+      const pgv = E.pages.get(n), info = await pageInfo(n); if (!E || E !== S) return out;
+      const items = info.filter(it => !pgv || inked(pgv, it));
       for (const it of items) {
         const t = list.find(e => e.k === "t" && e.p === n && Math.abs(e.o[0] - it.o[0]) < 0.5 && Math.abs(e.o[1] - it.o[1]) < 0.5);
         const p = list.find(e => e.k === "p" && e.p === n && e.lines.some(l => Math.abs(l.o[1] - it.o[1]) < it.fs * 0.3 && it.o[0] >= l.o[0] - 1 && it.o[0] <= l.o[0] + l.w + 1));
@@ -119356,6 +119796,15 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   // "pro": no limit; "open": this PDF (this version) used one; "left": it hasn't, and some are left; "": none left
   const PL = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
   // the version a free claim is bound to: the one open in the reader, else the file's latest
+  // a PDF with a password (opened with one in the reader, or encrypted in its bytes): the editor can't change it
+  async function pdfLocked(fid){
+    try {
+      const r = R(); if (r && r.fid === fid && r.pw) return true;
+      const id = revOf(fid); if (!id) return false;
+      const Lb = await loadLib(), b = await pdfBytesOf(id); if (!b) return false;
+      return !!(await Lb.PDFDocument.load(b, {ignoreEncryption: true, updateMetadata: false})).isEncrypted;
+    } catch (e) { return false; }
+  }
   const revOf = fid => { const r = R(), f = state.files[fid]; return (r && r.fid === fid && r.rev) || (f && f.revs && f.revs.length ? curRev(f).assetId : "") || ""; };
   function freeEdit(fid){
     if (!P.locked()) return "pro";
@@ -119393,16 +119842,19 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       const r = R(), fid = act === "pde-edit" ? id : r && r.fid, fe = freeEdit(fid), L = PL();
       if (!fe) { if (L) { if (L.runsGone) L.runsGone("pdfedit", EDIT_WHY); else L.openSheet(EDIT_WHY); } return true; }
       if (fe === "left") {
-        // taken on the server; this PDF stays editable from then on
+        // taken on the server; this PDF stays editable from then on. A PDF locked with a password can't be edited here, so it isn't
+        // offered (the term's free PDF would go on a file that can't be changed)
         const pg = r && r.fid === fid ? r.cur : 0, f = state.files[fid];
+        pdfLocked(fid).then(lk => { if (lk) { toast("This PDF is locked with a password, so it can't be edited here. Your free PDF for this term is still there for another one."); return; }
         askBox({title: "Edit This PDF for Free?", text: `The free plan edits one PDF a term. Use it on ${f && f.name ? f.name : "this PDF"}? You can edit this one as much as you like, for good. Your next free PDF comes next term.`, yes: "Edit This PDF", alt: "See Pro", no: "Not Now"})
           .then(a => a === "alt" ? (L.openSheet(EDIT_WHY), false) : a === true && L.takeRun("pdfedit", fid, {quiet: true, why: EDIT_WHY, rev: revOf(fid)}))
-          .then(ok => { if (!ok) return; if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); });
+          .then(ok => { if (!ok) return; if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); }) });
         return true;
       }
     }
     // free plan: these show in the Reader with the Pro tag, and say what they do (the one PDF a free plan edits keeps its PDF Tools)
-    if (P.locked() && PRO_ACTS[act] && !(/^pde-(ptool|ti$|cmp$)/.test(act) && freeEdit((R() || {}).fid) === "open")) { const L = PL(); if (L) L.openSheet(PRO_ACTS[act]); return true; }
+    // (PDF Tools opened from Files name their PDF in id: no reader is open there)
+    if (P.locked() && PRO_ACTS[act] && !(/^pde-(ptool|ti$|cmp$)/.test(act) && freeEdit(act === "pde-ptools-open" ? id : (R() || {}).fid) === "open")) { const L = PL(); if (L) L.openSheet(PRO_ACTS[act]); return true; }
     if (act === "pde-ptools-open") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id, 0, el.dataset.tool || "ptools"), 0); return true; }
     if (act === "pde-edit") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id), 0); return true; }
     if (act === "pde-scan") { if (P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Scan to PDF is part of Studyboard Pro: photos of your pages, straightened into one PDF."); } else scanOpen(null); return true; }
@@ -119413,7 +119865,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
         const wrap = el.closest(".pdr-split"), open = wrap.querySelector(".pdr-dlmenu");
         if (open) { open.remove(); el.setAttribute("aria-expanded", "false"); break; }
         const free = P.locked() && freeEdit((R() || {}).fid) !== "open", tag = free ? " " + PRO_BADGE : "", f0 = fileOf(), toc = $("#pdeTocBtn");
-        wrap.insertAdjacentHTML("beforeend", `<div class="pde-menu pdr-dlmenu" role="menu">${free ? `<a role="menuitem" class="pde-mi pdr-mi-phone" href="${esc(fileHref(f0))}" ${fileAttr(f0)} target="_blank" rel="noopener noreferrer">${ico(IC.down)}<span><b>Download</b><span class="mini">This file as it is</span></span></a>` : `<button type="button" role="menuitem" class="pde-mi" data-act="pde-dl">${ico(IC.down)}<span><b>Download PDF</b><span class="mini">This PDF with your edits</span></span></button>`}<button type="button" role="menuitem" class="pde-mi" data-act="pde-ti">${ico('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4"/>')}<span><b>Turn In…${tag}</b><span class="mini">A copy to hand in: your name and the date at the top, page numbers, locked, under a size</span></span></button>${S.on ? "" : `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-rfind">${ico(IC.find)}<span><b>Find</b><span class="mini">A word or phrase in this reading</span></span></button>`}${!S.on && toc && !toc.hidden ? `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-toc">${ico(IC.toc)}<span><b>Contents</b><span class="mini">Jump to a chapter or section</span></span></button>` : ""}<button type="button" role="menuitem" class="pde-mi" data-act="pde-pf">${ico('<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14 4h6M17 1v6"/>')}<span><b>Teacher Feedback…${tag}</b><span class="mini">AI proofreads your paper and comments on it like a teacher</span></span></button><button type="button" role="menuitem" class="pde-mi" data-act="pde-ptools">${ico(IC.header)}<span><b>PDF Tools…${tag}</b><span class="mini">Page numbers, stamps, a watermark, fields, links, bookmarks, a password</span></span></button></div>`);
+        wrap.insertAdjacentHTML("beforeend", `<div class="pde-menu pdr-dlmenu" role="menu">${free ? `<a role="menuitem" class="pde-mi pdr-mi-phone" href="${esc(fileHref(f0))}" ${fileAttr(f0)} target="_blank" rel="noopener noreferrer">${ico(IC.down)}<span><b>Download</b><span class="mini">This file as it is</span></span></a>` : `<button type="button" role="menuitem" class="pde-mi" data-act="pde-dl">${ico(IC.down)}<span><b>Download PDF</b><span class="mini">This PDF with your edits</span></span></button>`}<button type="button" role="menuitem" class="pde-mi" data-act="pde-ti">${ico('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4"/>')}<span><b>Turn In…${tag}</b><span class="mini">A copy to hand in: your name and the date at the top, page numbers, locked, under a size</span></span></button>${S.on ? "" : `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-rfind">${ico(IC.find)}<span><b>Find</b><span class="mini">A word or phrase in this reading</span></span></button>`}${!S.on && toc && !toc.hidden ? `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-toc">${ico(IC.toc)}<span><b>Contents</b><span class="mini">Jump to a chapter or section</span></span></button>` : ""}<button type="button" role="menuitem" class="pde-mi" data-act="pde-pf">${ico('<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14 4h6M17 1v6"/>')}<span><b>Teacher Feedback…${P.locked() ? " " + PRO_BADGE : ""}</b><span class="mini">AI proofreads your paper and comments on it like a teacher</span></span></button><button type="button" role="menuitem" class="pde-mi" data-act="pde-ptools">${ico(IC.header)}<span><b>PDF Tools…${tag}</b><span class="mini">Page numbers, stamps, a watermark, fields, links, bookmarks, a password</span></span></button></div>`);
         placeMenu(wrap.querySelector(".pdr-dlmenu"), wrap);
         el.setAttribute("aria-expanded", "true"); setTimeout(() => { const m = wrap.querySelector(".pdr-dlmenu .pde-mi"); if (m) m.focus({preventScroll: true}); }, 20); break;
       }
@@ -120863,7 +121315,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     closeFind(){ if (!E || !E.rfind) return false; readFind(false); return true; },
     scanBtn: () => P.locked() || inPreview() ? "" : `<button type="button" class="btn small pde-scan-btn" data-act="pde-scan">${ico('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')}Scan to PDF</button>`,
     scan: () => scanOpen(null),
-    lib: {loadLib, loadFontkit, recode, protect, deliver, editedName, pdfBytesOf, ocrRead, ocrApply, aiWhoGets, me, todayText, imgData, keepImage, panelHead, ico, IC},
+    lib: {loadLib, loadFontkit, bakeOpts: list => bakeOpts(list), recode, protect, deliver, editedName, pdfBytesOf, ocrRead, ocrApply, aiWhoGets, me, todayText, imgData, keepImage, panelHead, ico, IC},
     active: () => !!(E && E.on),
     count: () => mine().length
   };
@@ -121803,7 +122255,7 @@ function reviewMemoryStore(){
           for (let n = 1; n <= pd.numPages; n++) { const tc = await (await pd.getPage(n)).getTextContent(); if (tc.items.filter(i => String(i.str || "").trim()).length < 3) need.push(n); }
           if (!need.length) { set("Already has text"); try { pd.destroy(); } catch (e) {} continue; }
           const read = await lib().ocrRead(pd, need, (d, t) => set(`Reading pages (${d} of ${t} done)…`)); try { pd.destroy(); } catch (e) {}
-          const base = pending.length ? (await pdeBake(L, bytes, pending.map(e => Object.assign({}, e)), {})).bytes : bytes;
+          const base = pending.length ? (await bakeAll(bytes, pending.map(e => Object.assign({}, e)), {})).bytes : bytes;
           out = (await lib().ocrApply(base, read)).bytes; label = `text recognized on ${need.length} page${need.length === 1 ? "" : "s"}`;
         } else {
           const edits = pending.map(e => Object.assign({}, e)).filter(e => !(act === "header" && e.k === "h") && !(act === "wm" && e.k === "m")), opts = {};
@@ -121811,7 +122263,7 @@ function reviewMemoryStore(){
           if (act === "wm") edits.push({id: uid(), a: rev.assetId, p: 1, k: "m", text: val("wm") || "DRAFT", fs: 60, c: "#c0262d", op: 0.18});
           if (act === "lock") opts.flatten = true;
           if (act === "small") { opts.compress = Number(val("dpi")) || 150; opts.recode = lib().recode; }
-          const r = await pdeBake(L, bytes, edits, opts); out = r.bytes;
+          const r = await bakeAll(bytes, edits, opts); out = r.bytes;
           label = {small: "made smaller", header: "header and page numbers added", wm: "watermark added", lock: "locked", pw: ""}[act];
           if (act === "small" && out.length >= bytes.length * 0.97) { set("Already small"); continue; }
         }
@@ -121821,6 +122273,17 @@ function reviewMemoryStore(){
     }
     if (zip.length) await deliverAny(zipMany(zip), "Protected PDFs.zip", "application/zip");
     msg.textContent = `${ok} changed${fail ? `, ${fail} couldn't be` : ""}.`; run.disabled = false; delete d.dataset.busy;
+  }
+  // the editor's waiting edits baked in with what they need (their pictures and signatures, and fonts added on this device), the
+  // same as the editor's own Save. If any of it isn't on this device the file is left as it is: the new version would lose them,
+  // and the waiting edits are taken off the file with it
+  async function bakeAll(bytes, edits, opts){
+    const need = edits.some(e => e && (e.ff || ((e.k === "i" || e.k === "x") && e.img)));
+    const extra = need && lib().bakeOpts ? await lib().bakeOpts(edits) : {};
+    const r = await pdeBake(await lib().loadLib(), bytes, edits, Object.assign({}, extra, opts));
+    const rp = r && r.report || {};
+    if (rp.missingImages || rp.missingFonts) throw new Error("This PDF has edits waiting whose pictures or fonts aren't on this device. Open it in Edit and save it first.");
+    return r;
   }
   // a new version of a file, made outside the reader (highlights and handwriting come along; its edits are now in the file)
   async function newVersion(fid, bytes, label){
@@ -121898,7 +122361,9 @@ function reviewMemoryStore(){
   }
   function toolGo(id){
     const d = document.getElementById("pdtTools"), fid = d && d.querySelector("#pdtToolFile") ? d.querySelector("#pdtToolFile").value : "";
-    if (P.locked()) { if (d && d.open) d.close(); if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(TOOLS_WHY); return; }
+    // free plan: the term's free PDF keeps its own PDF Tools (as in its reader); every other PDF, Convert and Batch are Pro
+    const ownFree = id !== "convert" && id !== "batch" && fid && window.SBPDE && SBPDE.freeEdit && SBPDE.freeEdit(fid) === "open";
+    if (P.locked() && !ownFree) { if (d && d.open) d.close(); if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(TOOLS_WHY); return; }
     if (id === "convert" || id === "batch") { if (d && d.open) d.close(); if (!lib()) return; if (id === "convert") convertOpen(); else batchOpen(); return; }
     if (!fid || !state.files[fid] || !(window.SBPDE && SBPDE.openTool)) return;
     if (d && d.open) d.close();
@@ -121927,6 +122392,8 @@ function reviewMemoryStore(){
 .pdt-files{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .pdt-files li{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pdt-h{margin:4px 0 0;font:600 .95rem var(--display)}
+/* with no PDF yet the note sits under its heading like the tools do, not a paragraph margin further down */
+.pdt-h + p.mini{margin:0}
 .pdt-tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
 .pdt-tool{display:flex;align-items:flex-start;gap:10px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;min-height:56px}
 .pdt-tool:hover,.pdt-tool:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
@@ -124059,7 +124526,7 @@ var SBWB = null;
     // (the options button follows the tab list rather than sitting inside it among the tabs)
     const opts = list.some(b => b.id === cur) ? `<button type="button" class="icon-btn sm" data-act="wb-opts" aria-label="Whiteboard options" title="Whiteboard options">${DOTS}</button>` : "";
     const strip = list.length ? `<div class="nb-boards wb-boards"><div class="nb-tlist" role="tablist" aria-label="Whiteboards" data-sortable="wb" title="Drag a whiteboard's tab to move it">${list.map(tab).join("")}</div>${opts}</div>` : "";
-    const headHtml = `<div class="tl-controls f-title wb-head"><h2>Whiteboard</h2>${list.length ? `${picker(list, cur)}<button class="btn small" data-act="wb-all" aria-label="All Whiteboards" title="All Whiteboards">All</button>${extra}<button class="btn small" data-act="wb-export">Export</button><button class="btn small wb-optbtn" data-act="wb-opts" aria-label="Whiteboard options" title="Whiteboard options"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg></button>` : ""}</div>${strip}`;
+    const headHtml = `<div class="tl-controls f-title wb-head"><h2>Whiteboard</h2>${list.length ? `${picker(list, cur)}<button class="btn small" data-act="wb-all" title="All Whiteboards">All Boards</button>${extra}<button class="btn small" data-act="wb-export">Export</button><button class="btn small wb-optbtn" data-act="wb-opts" aria-label="Whiteboard options" title="Whiteboard options"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg></button>` : ""}</div>${strip}`;
     if (!list.length) return headHtml + `<div class="wb-empty"><div class="wb-empty-in"><h3>Start a Whiteboard</h3><p>Sketch, write and plan with markers on a big board you can zoom around.</p>
       <button type="button" class="wb-blank-go" data-act="wb-quick" data-id="blank"><span class="wb-tpv"></span><span><b>Blank Whiteboard</b><span class="mini">Start from a clean white board</span></span></button>
       <h4 class="wb-or">Or Start From a Template</h4><div class="wb-tiles">${tiles("", "", true, true)}</div></div></div>`;
@@ -125660,7 +126127,7 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
       </div>`; }).join("")}</div>`;
   }
   function fillPanes(){ document.querySelectorAll(".grp-wbs[data-gid]").forEach(el => { const b = el.querySelector(".grp-wbs-body"); if (b) { const h = paneBody(el.dataset.gid); if (b.innerHTML !== h) b.innerHTML = h; } }); }
-  hook("grp-boards", g => g && g.id ? `<section class="card grp-sec grp-wbs" data-gid="${esc(g.id)}"><div class="grp-wbs-head"><h3 class="fsec">Whiteboards</h3><button type="button" class="btn small" data-act="grp-wb-share" data-id="${esc(g.id)}">Share a Whiteboard</button></div>
+  hook("grp-boards", g => g && g.id ? `<section class="card grp-sec grp-wbs" data-gid="${esc(g.id)}"><div class="grp-wbs-head"><h3 class="fsec"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8M7 12l3-3 2 2 4-4"/></svg>Whiteboards</h3><button type="button" class="btn small" data-act="grp-wb-share" data-id="${esc(g.id)}">Share a Whiteboard</button></div>
     <p class="mini" style="margin:0 0 10px">Boards shared here are live: add one to your Whiteboards to draw on it with everyone.</p><div class="grp-wbs-body">${paneBody(g.id)}</div></section>` : "");
   async function openFromGroup(bid, gid, add){
     const have = mineOf(bid); if (have) { W.open(have.id); window.scrollTo(0, 0); return; }
@@ -130729,7 +131196,11 @@ const VH = (() => {
   function bigLoss(before, after){
     if (!after) return false;
     const ch = deckChange(before, after), n = ((before && before.cards) || []).length;
-    return ch.gone >= 3 || (n > 0 && ch.gone === n) || ch.changed >= 3;
+    // reworded: the words on a card changed. Approving drafts or moving a picture card's boxes isn't a loss
+    const words = c => JSON.stringify([String((c && c.front) || ""), String((c && c.back) || ""), String((c && c.extra) || "")]);
+    const bm = new Map(((before && before.cards) || []).map(c => [c.id, c]));
+    const reworded = ((after && after.cards) || []).filter(c => bm.has(c.id) && words(bm.get(c.id)) !== words(c)).length;
+    return ch.gone >= 3 || (n > 0 && ch.gone === n) || reworded >= 3;
   }
   const norm = s => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   function lev(a, b){
@@ -131492,9 +131963,8 @@ async function run(id){
   if (lockedFor(id) && left(id) <= 0) { R.view = "locked"; draw(); return; }
   if (!R.rubric.trim()) { R.err = "Add the rubric first: paste it, or choose the file."; draw(); return; }
   if (R.draft.trim().split(/\s+/).length < 30) { R.err = R.draft.trim() ? "Your draft is too short to check. Paste at least a paragraph, upload it or pick a file." : "Add your draft first: paste it, upload it or pick a file."; draw(); return; }
-  // the free plan's free check is taken on the server before the AI starts; a failed one is given back only by the AI Worker
-  let took = false;
-  if (lockedFor(id)) { R.busy = true; const ok = await PLAN.takeRun("rubric", id); R.busy = false; if (!ok) { draw(); return; } took = true; }
+  // the free plan's free check is taken once the AI has checked the draft (below): an AI error, an answer that makes no sense or a
+  // cancel costs nothing. The check above already stops a month whose free one is spent before the AI starts
   const cr = crits(), draft = RBC.clip(R.draft, 60000), c = courseOf(t.courseId);
   const ac = typeof AbortController === "function" ? new AbortController() : null;
   R.ac = ac; R.busy = true; R.err = ""; draw();
@@ -131503,7 +131973,12 @@ async function run(id){
       parts: [{text: RBC.prompt({title: t.title, course: c ? courseLabel(c) : "", crits: cr, rubric: R.rubric, draft, brief: briefOf(t)})}]});
     if (ac && ac.signal.aborted) return;
     const out = RBC.parse(res && res.data, cr, draft.text);
+    // an answer that makes no sense costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+    if (!out && lockedFor(id) && PLAN.freeFail) { await PLAN.freeFail("rubric", id, {tool: "paper"}); if (ac && ac.signal.aborted) return; }
     if (!out) throw Object.assign(new Error("The AI's answer didn't make sense. Try again."), {code: "bad"});
+    // the check worked: this month's free one is taken now, on the server (if it can't be, takeRun says why and nothing is kept)
+    if (lockedFor(id) && !(await PLAN.takeRun("rubric", id))) { if (R.ac === ac) { R.busy = false; R.ac = null; } if (R.tid === id && shown()) draw(); return; }
+    if (ac && ac.signal.aborted) return;
     // kept on the task (the last 5), so it is there after the app is closed and the next check can say what changed; a rubric the
     // student pasted or picked is kept with it, so it is asked for once
     const now = state.tasks[id];
@@ -131515,7 +131990,7 @@ async function run(id){
     }
     Object.assign(R, {res: out, run: runRec, cut: draft, view: "result", saved: 0});
   } catch (e) {
-    // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+    // (nothing to give back: the free check is taken only once the AI has checked the draft)
     if ((ac && ac.signal.aborted) || (e && e.code === "cancelled")) return;
     R.err = (e && e.message) || "Couldn't check your draft right now. Try again.";
     if (e && e.code === "nokey") R.view = "nokey";
@@ -131866,10 +132341,10 @@ function body(D){
     ? `Your goal of ${lt(w.goal, w.goalLetter)} is out of reach now: the most you can still finish with is ${lt(w.maxFinal, w.maxLetter)}. Every mark from here still counts, so aim high on what's left.`
     : T.lift > 0.5 ? `To finish with ${lt(w.goal, w.goalLetter)}, you need <b>${m.fmtN(w.need)}</b> on the <b>${m.fmtW(w.rem)}</b> of ${nm} still to come: about <b>${Math.round(T.lift)} points</b> above your usual marks on each.`
     : `To finish with ${lt(w.goal, w.goalLetter)}, you need <b>${m.fmtN(w.need)}</b> on the <b>${m.fmtW(w.rem)}</b> of ${nm} still to come. Your usual marks get you there: keep them up.`;
-  parts.push(`<div class="fx-deal"><div class="fx-chips"><span><small>Now</small>${lt(w.cur, w.letter)}</span><span class="fx-arrow" aria-hidden="true">→</span><span><small>Goal</small>${lt(w.goal, w.goalLetter)}</span><span><small>Still to come</small><b>${m.fmtW(w.rem)}</b></span></div><p>${deal}</p></div>`);
+  parts.push(`<div class="fx-deal"><div class="fx-chips"><span><small>Now</small>${lt(w.cur, w.letter)}</span><span class="fx-arrow" aria-hidden="true">→</span><span><small>Goal</small>${lt(w.goal, w.goalLetter)}</span><span><small>Still to Come</small><b>${m.fmtW(w.rem)}</b></span></div><p>${deal}</p></div>`);
   // 2. targets, each with its plan
   if (T.items.length) {
-    const kindPl = t => m.typePl(t || "Other").toLowerCase();
+    const kindPl = t => m.typePl(t || "Other").toLowerCase() + (/^(Other|Study)$/.test(t || "Other") ? " work" : "");   // "on other work", as on the Grades page (not "on other")
     const rows = T.items.map(x => {
       const mine = ss.filter(s => s.id === x.id), sh = D.short.find(s => s.id === x.id), pk = D.items.find(i => i.id === x.id), up = x.target - x.expect;
       const hab = !isTest(x.type) && D.hab ? `<p class="fx-tg-why">Start early: your work started 3 or more days before it was due averaged ${P(D.hab.early)}, against ${P(D.hab.late)} for work started the day before.</p>` : "";
@@ -131977,7 +132452,9 @@ css.textContent = `
 .fx-deal{display:grid;gap:8px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 7%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line))}
 .fx-deal p{margin:0}
 .fx-chips{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 14px}
-.fx-chips>span{display:grid}
+/* each figure's letter, "(B-)", sits beside it rather than on a line of its own, so the three figures and their labels line up */
+.fx-chips>span{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:baseline;column-gap:4px}
+.fx-chips>span>small{grid-column:1/-1}
 .fx-chips small{font-size:.72rem;color:var(--muted);font-weight:600}
 .fx-chips b{font-size:1.15rem}
 .fx-arrow{align-self:center;color:var(--muted)}
@@ -132281,13 +132758,15 @@ async function check(){
   // going back to change answers before marking them doesn't take the free check twice
   const paid = selfMode() && me.paid;
   if (spent(me.exId) && !paid) { DRAFT.set(key(), me.text); upsell(me.exId); return; }
-  // the free plan's free check is taken on the server before the AI starts; a failed one is given back only by the AI Worker
-  let took = false;
-  if (locked(me.exId) && !paid) { if (me.busy) return; DRAFT.set(key(), me.text); me.busy = true; const ok = await PLAN.takeRun("teach", me.exId); me.busy = false; if (!ok) { draw(); return; } took = true; me.paid = true; dlg.addEventListener("close", () => { try { render(); } catch (e) {} }, {once: true}); }
+  // the free plan's free check: on this device's AI (the student marks their own answers) it's taken before they start marking;
+  // with any other AI it's taken once the AI has checked it (below), so a failed or cancelled check costs nothing
+  const takeFree = async () => { if (!locked(me.exId) || paid) return true; me.busy = true; const ok = await PLAN.takeRun("teach", me.exId); me.busy = false; if (!ok) return false; me.paid = true; dlg.addEventListener("close", () => { try { render(); } catch (e) {} }, {once: true}); return true; };
+  if (me.busy) return; DRAFT.set(key(), me.text);
   micStop();
   // the AI on this device: the student checks themselves against their material (selfMode)
   if (selfMode()) {
     if (!me.qs) { me.msg = `Add cards or notes to ${t.name} to check yourself against them.`; draw(); return; }
+    if (!(await takeFree())) { draw(); return; }
     me.self = {marks: me.qs.map((q, i) => (me.self && me.self.marks[i]) || "")}; me.msg = ""; draw();
     const f = me.el && me.el.querySelector(".tb-self .tb-mk"); if (f && f.focus) f.focus(); return;
   }
@@ -132312,14 +132791,18 @@ async function check(){
       parts: [{text: `Course: ${c ? c.name : "not given"}\nExam: ${ex.title}\nTopic: ${t.name}\n\n${items.length ? `<sources>\n${items.map(i => `[${i.ref}] ${i.text}`).join("\n\n").replace(/<\/?(sources|explanation)>/gi, " ")}\n</sources>\n\n` : ""}<explanation>\n${me.text.trim().slice(0, long).replace(/<\/?(sources|explanation)>/gi, " ")}\n</explanation>`}]});
     if (me.dropped) return;
     const got = parse(r && r.data, items, M);
-    // material about another topic: no score, nothing recorded, and the sheet says how to fix it
-    if (!me.general && got.fit === "no") { me.mis = {about: got.about}; done(); return; }
+    // material about another topic: no score, nothing recorded, and the sheet says how to fix it (and no free check is used)
+    // (not over and over, though: PLAN.freeFail counts the third in a row as the free check)
+    if (!me.general && got.fit === "no") { if (locked(me.exId) && !me.paid && PLAN.freeFail) { await PLAN.freeFail("teach", me.exId, {tool: "teach"}); if (me.dropped) return; } me.mis = {about: String(got.about || "").slice(0, 200)}; done(); return; }
+    // the check worked: the free plan's free check is taken now (if it can't be, takeRun says why and the result isn't shown)
+    if (!(await takeFree())) { done(); return; }
+    if (me.dropped) return;
     me.res = Object.assign(got, {general: me.general, at: Date.now(), text: me.text, ans: me.ans.slice(), unread, pro: aiCfg("teach").provider === "studyboard"});
     LAST.set(kk, me.res); DRAFT.set(kk, me.text);
     try { record(me); } catch (e) {}
     try { finishSession(me); } catch (e) {}
   } catch (e) {
-    // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+    // (nothing to give back: the free check is taken only once the AI has checked it)
     if (me.dropped) return;
     me.msg = e && e.code === "cancelled" ? "" : (e && e.message) || "The AI couldn't check that right now. Try again.";
   }
@@ -133234,20 +133717,24 @@ async function begin(me){
     if (me.dropped) return;
     if (!me.general && !me.items.length && !me.again.length) { me.state = "empty"; draw(); return; }
     if (!aiReady()) { const a = [me.exId, me.topicId, me.opts]; if (dlg.open) dlg.close(); aiSetupSheet(true, {back: () => open(a[0], a[1], a[2])}); return; }
-    // the free plan's Quick Check is taken on the server before the AI starts (given back only by the AI Worker if its job fails)
-    if (locked(me.exId) && !me.took) {
-      if (left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("quiz", WHY); return; }
-      if (!(await PLAN.takeRun("quiz", null, {quiet: true, why: WHY}))) { if (dlg.open && Q === me) dlg.close(); return; }
-      me.took = true;
-    }
+    // the free plan's Quick Check: none left stops it before the AI starts; one is taken once the questions are written, so an AI
+    // error, a cancel or no questions costs nothing (and Try Again after one doesn't take another)
+    if (locked(me.exId) && !me.took && left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("quiz", WHY); return; }
     const qs = await write(me);
     if (me.dropped) return;
+    // no questions costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+    if (!qs.length && locked(me.exId) && !me.took && PLAN.freeFail) { if (await PLAN.freeFail("quiz", null, {why: WHY})) me.took = true; if (me.dropped) return; }
     if (!qs.length) throw new Error("Couldn't write questions from this material. Link a deck or note with more on this topic, then try again.");
+    if (locked(me.exId) && !me.took) {
+      if (!(await PLAN.takeRun("quiz", null, {quiet: true, why: WHY}))) { if (dlg.open && Q === me) dlg.close(); return; }
+      if (me.dropped) return;
+      me.took = true;
+    }
     Object.assign(me, {qs, i: 0, ans: [], state: "ready"});
     if (me.took) { try { PLAN.freeUsed("quiz"); } catch (e) {} }
     try { if (window.SBGS) SBGS.mark("p_quiz"); } catch (e) {}
   } catch (e) {
-    me.took = false;   // (its free use is given back by the AI Worker when its job failed, not from here)
+    // (nothing to give back: the free use is taken only once the questions are written)
     if (me.dropped) return;
     Object.assign(me, {state: "error", msg: (e && e.message) || "Couldn't write questions right now. Try again."});
   }
@@ -133419,6 +133906,8 @@ const SOLVE = (() => {
 
 const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
 const left = () => { try { return PLAN.runsLeft("solve"); } catch (e) { return 0; } };
+// why the AI couldn't solve it, in a sentence or two at most (the full note shows only with a worked solution)
+const shortNote = t => { t = String(t || "").replace(/\s+/g, " ").trim(); if (t.length <= 160) return t; const cut = t.slice(0, 160), at = cut.lastIndexOf(" "); return (at > 80 ? cut.slice(0, at) : cut) + "…"; };
 const WHY = "Stuck? Photograph or type any homework question and get it worked step by step, with the reason for each step and a similar one to try.";
 const SCHEMA = {type: "OBJECT", properties: {
   readable: {type: "BOOLEAN", description: "false when the question can't be read or isn't a question"},
@@ -133533,9 +134022,11 @@ function open(o){
     const go = $("#slvGo"), typed = ($("#slvText").value || "").trim();
     if (!S.srcs.length && typed.length < 8) { fail("Add a photo of the question, or type it."); return; }
     if (S.srcs.reduce((s, x) => s + aiSourceBytes(x), 0) > AI_LIMIT_BYTES) { fail("That photo is too big to send. Try a smaller one."); return; }
-    // the free plan's free problem is taken on the server before the AI starts (a failed job's is given back by the AI Worker only)
+    // the free plan's free problems: none left stops it before the AI starts; one is taken once the solution is worked out, so a
+    // photo it can't read, an AI error or a cancel costs nothing
+    if (S.busy) return;
+    if (locked() && !(PLAN.runsLeft("solve") > 0)) { PLAN.runsGone("solve"); return; }
     let took = false;
-    if (locked()) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("solve", null, {quiet: true}); S.busy = false; if (!ok) return; took = true; }
     phoneStop(); go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${S.srcs.length ? "Reading the question…" : "Working it through…"}`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -133543,7 +134034,16 @@ function open(o){
       const r = await aiCall({task: "tutor", tool: "solve", maxTokens: 12000, temperature: 0.2, schema: SCHEMA, system: SYSTEM, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts: S.srcs.map(s => s.part).concat({text: ask})});
       const R = SOLVE.clean(r.data, fill);
       S.busy = false; if (S.dropped) return;
-      if (!SOLVE.ok(R)) throw aiErr("empty", R.note || (S.srcs.length ? "Couldn't read a question in that photo. Try a closer, sharper photo of just the one question, or type it." : "Couldn't work that one out. Try wording the question in full."));
+      // an answer that can't be used costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free
+      // problem); the AI's own note is cut short, so the reason can't carry the answer
+      if (!SOLVE.ok(R) && locked()) { S.busy = true; await PLAN.freeFail("solve", null, {tool: "solve"}); S.busy = false; if (S.dropped) return; }
+      if (!SOLVE.ok(R)) throw aiErr("empty", shortNote(R.note) || (S.srcs.length ? "Couldn't read a question in that photo. Try a closer, sharper photo of just the one question, or type it." : "Couldn't work that one out. Try wording the question in full."));
+      if (locked()) {
+        S.busy = true; const ok = await PLAN.takeRun("solve", null, {quiet: true}); S.busy = false;
+        if (S.dropped) return;
+        if (!ok) { plain(); status.textContent = ""; go.disabled = false; go.classList.remove("busy"); return; }
+        took = true;
+      }
       S.result = R; S.typed = typed; S.shown = oneAtATime() ? 1 : R.steps.length; S.simGot = "";
       S.pool = toPool(S.course, R.question, R.answer, false);
       try { if (window.SBGS) SBGS.mark("p_solve"); } catch (e) {}
@@ -133551,7 +134051,7 @@ function open(o){
       if (took) PLAN.freeUsed("solve");
       draw(); sheetReady(KK, null, "Your worked solution is ready");
     } catch (e) {
-      // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+      // (nothing to give back: the free problem is taken only once it's worked out)
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
       if (sheetKept(KK)) toast("Couldn't solve that one. Open Stuck? again to see why.", null, {label: "Open", fn: () => sheetResume(KK)}, {error: true});
@@ -134113,7 +134613,7 @@ function open(exId){
       ${last ? `<p class="mock-last">Last mock: <b>${last.m.pct}%</b> (${last.m.right} of ${last.m.total}) on ${esc(fmtDate(iso(new Date(last.m.at))))}. <button type="button" class="link-btn" id="mkAgain">Sit That Paper Again</button></p>` : ""}
       <fieldset><legend>Questions</legend>
         <div class="segb mock-n" role="group" aria-label="Number of questions">${MOCK.COUNTS.map(k => `<button type="button" data-mk-n="${k}" aria-pressed="${S.n === k}" aria-label="${k} questions">${k}</button>`).join("")}</div>
-        <label class="f" style="margin-top:8px"><span class="lh">Time allowed <span class="hint">minutes</span></span><input type="number" id="mkMin" min="5" max="300" step="5" inputmode="numeric" value="${S.minutes}"></label>
+        <label class="f" style="margin-top:8px"><span class="lh">${/* Title Case like the Questions and A Past Exam to Follow headings beside it */ "Time Allowed"} <span class="hint">minutes</span></span><input type="number" id="mkMin" min="5" max="300" step="5" inputmode="numeric" value="${S.minutes}"></label>
         ${fmtLine ? `<p class="mini" style="margin:6px 0 0">From your Prep Plan's exam format: ${esc(fmtLine)}.${fmt.asked && fmt.asked > 40 ? ` The real exam has ${fmt.asked} questions; a mock is at most 40, with its share of the time.` : ""}</p>` : ""}
       </fieldset>
       <fieldset><legend>A Past Exam to Follow <span class="hint">optional</span></legend>
@@ -134159,9 +134659,10 @@ function open(exId){
     if (lockedHere(exId) && left() <= 0) { sheetDrop("mock"); lockedSheet(ex); return; }
     const go = $("#mkGo"), minutes = Math.round(Number($("#mkMin").value));
     if (!(minutes >= 5 && minutes <= 300)) { fail("Set the time allowed, from 5 to 300 minutes."); return; }
-    // the free plan's free mock is taken on the server before the AI starts; a failed one is given back only by the AI Worker
+    // the free plan's free mock is taken once the paper is written (below): too little material, an AI error or a cancel costs
+    // nothing. The check above already stops a term whose free one is spent before the AI starts
+    if (S.busy) return;
     let took = false;
-    if (lockedHere(exId)) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("mock", exId, {quiet: true, why: WHY}); S.busy = false; if (!ok) return; took = true; }
     go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading your material…`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -134188,6 +134689,8 @@ function open(exId){
       const reuse = pastText ? MOCK.reuseIndex(pastText, mat.text) : null;
       const gapOk = !!(S.past || S.style);
       let qs = paperOf(r.data || {}, {reuse, copy, max: S.n, gapOk, plan: P});
+      // a paper that can't be used costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+      if (qs.length < Math.min(5, S.n) && lockedHere(exId) && PLAN.freeFail) { S.busy = true; await PLAN.freeFail("mock", exId, {tool: "exam", why: WHY}); S.busy = false; if (S.dropped) return; }
       if (qs.length < Math.min(5, S.n)) throw aiErr("empty", "Couldn't write a full paper from that material. Try again, or link more notes to the exam's topics.");
       // checked before the student sees it: the app's own checks, then the AI as the examiner, who rewrites what's wrong
       let fixed = 0;
@@ -134197,6 +134700,14 @@ function open(exId){
       S.busy = false; if (S.dropped) return;
       const fmtNotes = ((P && P.format) || String((r.data || {}).format || "")).trim().slice(0, 1500);
       if (S.past && fmtNotes) saveStyle(ex.courseId, Object.assign({name: S.past.name, notes: fmtNotes, at: Date.now()}, S.shape && S.shape.asked ? {asked: S.shape.asked} : {}, S.shape && S.shape.minutes ? {minutes: S.shape.minutes} : {}));
+      // the term's free mock is taken now, on the server under its lock; if it can't be (spent on another device meanwhile, signed
+      // out, offline) takeRun says why and the paper isn't kept
+      if (lockedHere(exId)) {
+        S.busy = true; const ok = await PLAN.takeRun("mock", exId, {quiet: true, why: WHY}); S.busy = false;
+        if (S.dropped) return;
+        if (!ok) { plain(); status.textContent = ""; go.disabled = false; go.classList.remove("busy"); return; }
+        took = true;
+      }
       // saved as a quiz in the course's deck (a quiz-only deck is made when the course has none)
       const cur = decksArr().find(d => d.courseId === (ex.courseId || "") && !isQuizHolder(d)) || decksArr().find(d => d.courseId === (ex.courseId || ""));
       const d = cur ? clone(cur) : normDeck({id: uid(), created: Date.now(), quizOnly: true, name: `${c ? courseLabel(c) + " " : ""}Mock Exams`.slice(0, 120), courseId: ex.courseId || ""});
@@ -134208,7 +134719,7 @@ function open(exId){
       sheetDrop("mock");
       ready({exId, deckId: d.id, quizId: qz.id, qs, minutes, short: qs.length < S.n ? S.n : 0, unread: mat.unread, whole: mat.whole, fixed, gaps: qs.filter(q => q.source === GAP).length});
     } catch (e) {
-      // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+      // (nothing to give back: the free mock is taken only once the paper is written)
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
       if (sheetKept("mock")) toast("Couldn't write your mock exam. Open it again to see why.", null, {label: "Open", fn: () => sheetResume("mock")}, {error: true});
@@ -134347,7 +134858,7 @@ function results(){
     <div class="sheet-body">
       <section class="mock-score"><p class="big-num">${sc.pct}%<span> ${sc.right} of ${sc.total} correct</span></p><div class="score-bar"><i style="width:${sc.pct}%"></i></div>
         ${move ? `<p class="mock-move">${move}</p>` : ""}
-        <p class="mini" style="margin:0">${timeUp ? "The time ran out" : `Handed in after ${esc(MOCK.spent(secs))}`} of ${R.minutes} minutes${ex ? ` · ${esc(ex.title)}` : ""}</p><p style="margin:6px 0 0">${msg}</p></section>
+        <p class="mini" style="margin:0">${/* "The time ran out of 10 minutes" misread; both lines now say what happened, then the time */ timeUp ? `Handed in when the ${R.minutes} minutes ran out` : `Handed in after ${esc(MOCK.spent(secs))} of ${R.minutes} minutes`}${ex ? ` · ${esc(ex.title)}` : ""}</p><p style="margin:6px 0 0">${msg}</p></section>
       ${nextH}
       ${sc.byTopic.length > 1 || (sc.byTopic[0] && sc.byTopic[0].id !== "other") ? `<h3 class="fsec">By Topic <span class="mini">weakest first</span></h3><ul class="mock-topics">${sc.byTopic.map(b => `<li><div class="mock-tp"><b>${esc(b.name)}</b>${lvMove(b.id)}<span class="mini">${b.right} of ${b.total}</span></div><div class="pp-bar" role="img" aria-label="${esc(b.name)}: ${b.pct} percent"><i style="width:${b.pct}%"></i></div></li>`).join("")}</ul>` : ""}
       <p class="mini" style="margin:0">This result now counts in ${ex ? esc(ex.title) + "'s" : "the exam's"} readiness and Exam Day Forecast.${missed.length && ex ? ` The ${missed.length === 1 ? "question you missed is" : missed.length + " questions you missed are"} saved for Quick Check and Last Look.` : ""}</p>
@@ -134454,7 +134965,9 @@ hook("act", (act, el) => { if (act !== "mock-open") return false; const id = el 
 const css = document.createElement("style");
 css.textContent = `
 .pp-mock{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 0;padding:10px 12px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
-.pp-mock-t{flex:1;min-width:12em;line-height:1.35}.pp-mock-t .mini{display:block}
+.pp-mock-t{flex:1;min-width:12em;line-height:1.35}.pp-mock-t .mini:not(.free-tag){display:block}
+/* the "1 free this term" tag is a .mini too, but it stays a small tag beside the title instead of a full-width green band */
+.pp-mock-t .free-tag{margin-left:4px;vertical-align:2px}
 .mock-setup fieldset{min-width:0}
 .mock-n{display:flex}.mock-n button{flex:1;min-width:0}
 .mock-last,.mock-past{margin:0;line-height:1.45}
@@ -134486,11 +134999,13 @@ details.mock-scen > div{margin-top:6px}
 .mock-opt:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
 .mock-opt:has(input:checked) .key{background:var(--accent);border-color:var(--accent);color:#fff}
 .mock-opt:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
-.mock-in{width:calc(100% - 1.6em);margin:8px 0 0 1.6em}
+/* #dlg: the dialog's own full-width input rule won, so the indented answer box ran 1.6em past the paper's right edge */
+.mock-in,#dlg .mock-in{width:calc(100% - 1.6em);margin:8px 0 0 1.6em}
 .mock-score{padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--field)}
 .mock-topics{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 #dlg .mock-topics li{border:0;padding:0}
-.mock-tp{display:flex;justify-content:space-between;gap:8px;margin-bottom:3px}
+/* the topic's score shares its name's baseline (stretched, the smaller "1 of 3" sat a few pixels above the name) */
+.mock-tp{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:3px}
 .mock-next{margin:0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .mock-next p{margin:0;line-height:1.45}
 .mock-next .btn{max-width:100%;white-space:normal;text-align:center}
@@ -134507,6 +135022,11 @@ details.mock-scen > div{margin-top:6px}
 .mock-rv{padding-left:10px;border-left:4px solid var(--line)!important}
 .mock-rv.ok{border-left-color:var(--leaf)!important}.mock-rv.no{border-left-color:#D9534F!important}
 .mock-rv-a{margin:6px 0 0 1.6em;line-height:1.45}.mock-rv-n{margin:4px 0 0 1.6em}
+/* the review list is also .mock-qs, whose #dlg rule zeroed the padding: the number touched the red or green bar. And the answer,
+   the reason (smaller text, so its 1.6em was less) and Explain each started at a different place; all start under the question's
+   words now, past its number */
+#dlg .mock-qs > li.mock-rv{padding-left:12px}
+.mock-rv > .mock-rv-a,.mock-rv > .mock-rv-n,.mock-rv > .mock-exp{margin-left:calc(1.6rem + 8px)}
 .mock-done .sheet-body{display:flex;flex-direction:column;gap:12px}
 `;
 document.head.appendChild(css);
@@ -135149,12 +135669,12 @@ const CITE = (() => {
     "speech": ["Lecture or Presentation", ["event-title", "event-place", "genre", "URL"]],
     "document": ["Other", ["container-title", "publisher", "publisher-place", "URL", "accessed"]]
   };
-  const LABEL = {"container-title": "Published in", "collection-title": "Series", "publisher-place": "Place", "number-of-pages": "# of pages", "page": "Pages", "event-title": "Conference or event", "event-place": "Event place", "genre": "Type", "number": "Report number", "section": "Section", "dimensions": "Running time", "medium": "Format", "edition": "Edition", "volume": "Volume", "issue": "Issue", "publisher": "Publisher", "version": "Version", "DOI": "DOI", "ISBN": "ISBN", "ISSN": "ISSN", "URL": "Link", "accessed": "Accessed", "editor": "Editors", "translator": "Translators"};
-  const CONT = {"article-journal": "Journal", "chapter": "Book title", "webpage": "Website", "article-newspaper": "Newspaper", "article-magazine": "Magazine", "paper-conference": "Proceedings", "entry-encyclopedia": "Encyclopedia", "entry-dictionary": "Dictionary", "post-weblog": "Blog", "post": "Site", "motion_picture": "Channel or series"};
+  const LABEL = {"container-title": "Published In", "collection-title": "Series", "publisher-place": "Place", "number-of-pages": "# of Pages", "page": "Pages", "event-title": "Conference or Event", "event-place": "Event Place", "genre": "Type", "number": "Report Number", "section": "Section", "dimensions": "Running Time", "medium": "Format", "edition": "Edition", "volume": "Volume", "issue": "Issue", "publisher": "Publisher", "version": "Version", "DOI": "DOI", "ISBN": "ISBN", "ISSN": "ISSN", "URL": "Link", "accessed": "Accessed", "editor": "Editors", "translator": "Translators"};
+  const CONT = {"article-journal": "Journal", "chapter": "Book Title", "webpage": "Website", "article-newspaper": "Newspaper", "article-magazine": "Magazine", "paper-conference": "Proceedings", "entry-encyclopedia": "Encyclopedia", "entry-dictionary": "Dictionary", "post-weblog": "Blog", "post": "Site", "motion_picture": "Channel or Series"};
   const NAMES = ["author", "editor", "translator", "container-author", "director", "interviewer", "recipient"];
   const STR = ["title", "title-short", "container-title", "container-title-short", "collection-title", "collection-number", "publisher", "publisher-place", "event-title", "event-place", "genre", "medium", "dimensions", "number", "number-of-pages", "number-of-volumes", "volume", "issue", "page", "section", "edition", "version", "DOI", "ISBN", "ISSN", "PMID", "URL", "language", "note", "archive", "archive_location", "references", "authority", "chapter-number", "status", "source"];
   // an organisation, not a person: no comma, and a word like University or Association (or wrapped in {braces}, as BibTeX does)
-  const ORG = /\b(organi[sz]ation|association|institute|institution|department|university|college|society|council|agency|cent(er|re)|ministry|office|bureau|foundation|committee|commission|board|inc|ltd|llc|corp(oration)?|company|group|news|press|times|post|journal|government|nations|bank|fund|network|project|team|staff|editors|service|services|museum|library|school|hospital|clinic|authority|trust|union|federation|alliance|coalition|party|court|congress|parliament|senate|state|city|county|bbc|cnn|npr|nasa|who|unesco|unicef)\b/i;
+  const ORG = /\b(organi[sz]ation|association|institute|institution|department|university|college|society|council|agency|cent(er|re)s?|ministry|office|bureau|foundation|committee|commission|board|inc|ltd|llc|corp(oration)?|company|group|news|press|times|post|journal|government|nations|bank|fund|network|project|team|staff|editors|service|services|museum|library|school|hospital|clinic|authority|trust|union|federation|alliance|coalition|party|court|congress|parliament|senate|state|city|county|bbc|cnn|npr|nasa|who|unesco|unicef)\b/i;
   function person(p){
     p = sq(p).replace(/^(and|&)\s+/i, ""); if (!p) return null;
     const lit = /^\{(.+)\}$/.exec(p); if (lit) return {literal: sq(lit[1])};
@@ -135164,10 +135684,36 @@ const CITE = (() => {
     let i = w.length - 1; while (i > 1 && /^(van|von|de|del|della|da|di|la|le|du|der|den|ter|bin|al|dos|das)$/i.test(w[i - 1])) i--;
     return {family: w.slice(i).join(" "), given: w.slice(0, i).join(" ")};
   }
+  // RIS names are "Family, Given"; with no comma it's an organisation, or "Smith JA" from some exporters
+  function risPerson(p){
+    p = sq(p); if (!p || p.includes(",")) return person(p);
+    const m = /^(\S+)\s+([A-Z]{1,3})$/.exec(p); if (m) return {family: m[1], given: m[2].split("").join(". ") + "."};
+    return /\s/.test(p) ? {literal: p} : person(p);
+  }
+  // PY is often just the year; Y1/DA may carry the month and day too ("2020/05/14/")
+  function risDate(...ds){
+    const ps = ds.map(d => parseDate(sq(d).replace(/\/+$/, "").replace(/\//g, "-"))).filter(Boolean);
+    const n = d => (d["date-parts"] || [[]])[0].length;
+    return ps.reduce((a, b) => !a ? b : (n(b) > n(a) && (b["date-parts"] || [[]])[0][0] === (a["date-parts"] || [[]])[0][0]) ? b : a, null);
+  }
+  // " and " between names, outside {braces} ("{Centers for Disease Control and Prevention}" is one name)
+  function splitAnd(s){
+    const out = []; let depth = 0, cur = "";
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === "{") depth++; else if (ch === "}") depth = Math.max(0, depth - 1);
+      if (!depth) { const m = /^\s+and\s+/i.exec(s.slice(i)); if (m) { out.push(cur); cur = ""; i += m[0].length - 1; continue; } }
+      cur += ch;
+    }
+    out.push(cur); return out;
+  }
+  // one line naming an organisation, whatever words are in it: no comma, and a word like University, or a small joining word a
+  // person's name doesn't have ("Centers for Disease Control and Prevention", "Bill and Melinda Gates Foundation")
+  const orgLine = l => !l.includes(",") && (ORG.test(l) || /\s(of|for|the|on|in|at)\s/i.test(l));
   // Names typed one per line (or split by ;), "Family, Given" or "Given Family"; BibTeX's "and" lists too
   function names(text){
     const s = String(text || "").replace(/\r/g, "");
-    const parts = /[\n;]/.test(s) ? s.split(/[\n;]+/) : s.split(/\s+and\s+/i);
+    const parts = /[\n;]/.test(s) ? s.split(/[\n;]+/) : orgLine(s.trim()) ? [s] : splitAnd(s);
     return parts.map(person).filter(Boolean).slice(0, 60);
   }
   const nameText = a => a.literal ? (/,|\s/.test(a.literal) && !ORG.test(a.literal) ? `{${a.literal}}` : a.literal) : a.given ? `${a.family}, ${a.given}` : a.family ? a.family + "," : "";
@@ -135290,7 +135836,8 @@ const CITE = (() => {
   const BIB_TYPE = {article: "article-journal", book: "book", mvbook: "book", inbook: "chapter", incollection: "chapter", bookinbook: "chapter", inproceedings: "paper-conference", conference: "paper-conference", proceedings: "book",
     phdthesis: "thesis", mastersthesis: "thesis", thesis: "thesis", techreport: "report", report: "report", online: "webpage", electronic: "webpage", www: "webpage", unpublished: "document", manual: "report", booklet: "book", inreference: "entry-encyclopedia", dataset: "dataset", software: "software", video: "motion_picture", movie: "motion_picture"};
   const BIB_MON = {jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12};
-  function bibNames(v){ return String(v || "").split(/\s+and\s+/i).map(x => { x = x.trim(); if (/^\{[^{}]*\}$/.test(x)) return {literal: detex(x)}; return person(detex(x)); }).filter(Boolean); }
+  // ("and others" is BibTeX's "et al.": not a person called others)
+  function bibNames(v){ return splitAnd(String(v || "")).map(x => x.trim()).filter(x => x && !/^others$/i.test(x)).map(x => { if (/^\{[\s\S]*\}$/.test(x) && !/\}\s*\S[\s\S]*\{/.test(x)) return {literal: detex(x)}; return person(detex(x)); }).filter(Boolean); }
   function parseBibTeX(text){
     const s = String(text || ""), out = [], macros = {};
     let i = 0;
@@ -135320,11 +135867,11 @@ const CITE = (() => {
         fields[name] = val;
       }
       if (kind === "string") { Object.assign(macros, Object.fromEntries(Object.entries(fields).map(([a, b]) => [a, b]))); continue; }
-      const f = n => detex(fields[n] || ""), type = BIB_TYPE[kind] || (fields.url ? "webpage" : "document");
+      const f = n => detex(fields[n] || ""), raw = n => sq(String(fields[n] || "").replace(/\\url\s*\{([^}]*)\}/g, "$1").replace(/[{}]/g, "").replace(/\\([_%&#$~])/g, "$1")), type = BIB_TYPE[kind] || (fields.url ? "webpage" : "document");
       const it = {type, title: f("title"), author: bibNames(fields.author), editor: bibNames(fields.editor), translator: bibNames(fields.translator),
         "container-title": f("journaltitle") || f("journal") || f("booktitle") || (type === "webpage" ? f("organization") || f("howpublished") : ""),
         volume: f("volume"), page: f("pages").replace(/\s*-+\s*/g, "–"), publisher: f("publisher") || f("school") || f("institution") || (type !== "webpage" ? f("organization") : ""),
-        "publisher-place": f("address") || f("location"), DOI: f("doi"), ISBN: f("isbn"), ISSN: f("issn"), URL: f("url") || (/^https?:/.test(f("howpublished")) ? f("howpublished") : ""), edition: f("edition"), "collection-title": f("series"),
+        "publisher-place": f("address") || f("location"), DOI: raw("doi"), ISBN: f("isbn"), ISSN: f("issn"), URL: raw("url") || (/^https?:/.test(raw("howpublished")) ? raw("howpublished") : ""), edition: f("edition"), "collection-title": f("series"),
         note: f("note"), ann: f("annote") || f("annotation"), genre: kind === "phdthesis" ? "PhD thesis" : kind === "mastersthesis" ? "Master's thesis" : f("type"), "event-title": f("eventtitle"), src: key};
       if (type === "article-journal") it.issue = f("number") || f("issue"); else if (f("number")) it.number = f("number");
       const mon = f("month").toLowerCase(), mo = BIB_MON[mon.slice(0, 3)] || Number(mon) || 0;
@@ -135352,10 +135899,10 @@ const CITE = (() => {
     return out.map(({ty, f}) => {
       const g = (...ks) => { for (const k of ks) if (f[k] && f[k][0]) return f[k][0]; return ""; }, all = (...ks) => ks.flatMap(k => f[k] || []);
       const type = RIS_TYPE[ty] || "document", sn = g("SN"), isbn = sn && /^[\dX-]{10,17}$/i.test(sn.replace(/\s/g, "")) && sn.replace(/[^\dX]/gi, "").length >= 10;
-      const it = {type, title: g("TI", "T1", "CT"), author: all("AU", "A1").map(person).filter(Boolean), editor: (type === "chapter" ? all("A2", "ED") : all("ED")).map(person).filter(Boolean),
+      const it = {type, title: g("TI", "T1", "CT"), author: all("AU", "A1").map(risPerson).filter(Boolean), editor: (type === "chapter" ? all("A2", "ED") : all("ED")).map(person).filter(Boolean),
         "container-title": type === "chapter" ? g("BT", "T2") : g("T2", "JO", "JF", "JA", "BT"), volume: g("VL"), issue: g("IS"), page: [g("SP"), g("EP")].filter(Boolean).join("–"),
         publisher: g("PB"), "publisher-place": g("CY", "PP"), DOI: g("DO"), URL: g("UR", "L2"), edition: g("ET"), "collection-title": type === "chapter" ? "" : g("T3"), ann: all("N1", "RN").join("\n"), genre: g("M3"),
-        issued: parseDate(g("PY", "Y1", "DA").replace(/\/+$/, "").replace(/\//g, "-")), accessed: parseDate(g("Y2").replace(/\//g, "-"))};
+        issued: risDate(g("PY"), g("Y1"), g("DA")), accessed: parseDate(g("Y2").replace(/\//g, "-"))};
       if (isbn) it.ISBN = sn; else if (sn) it.ISSN = sn;
       return clean(it);
     }).filter(x => x.title || x.author);
@@ -135384,7 +135931,7 @@ const CITE = (() => {
       const f = [], add = (k, v) => { if (v) f.push(`  ${k} = {${bibEsc(v)}}`); }, dp = dateParts(it.issued);
       if (it.author) f.push(`  author = {${it.author.map(bibName).join(" and ")}}`); if (it.editor) f.push(`  editor = {${it.editor.map(bibName).join(" and ")}}`);
       add("title", it.title); add(it.type === "article-journal" ? "journal" : it.type === "webpage" ? "organization" : "booktitle", it["container-title"]);
-      add("year", dp[0]); if (dp[1]) add("month", ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"][dp[1] - 1]);
+      add("year", dp[0]); if (dp[1]) add("month", ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"][dp[1] - 1]); if (dp[2]) add("day", dp[2]);
       add("volume", it.volume); add("number", it.issue || it.number); add("pages", it.page && it.page.replace(/–/g, "--")); add("publisher", it.publisher); add("address", it["publisher-place"]); add("edition", it.edition); add("series", it["collection-title"]);
       add("doi", it.DOI); add("isbn", it.ISBN); add("issn", it.ISSN); add("url", it.URL); add("urldate", isoOf(it.accessed)); add("annote", it.ann && sq(it.ann));
       return `@${BIB_OUT[it.type] || "misc"}{${key},\n${f.join(",\n")}\n}`;
@@ -135475,7 +136022,11 @@ const CITE = (() => {
   /* The draft check (no AI). kind: author-date | author (MLA) | numeric | note; style: the CSL id */
   const YEAR = /\b(1[5-9]\d\d|20\d\d)[a-z]?\b|\bn\.\s?d\./;
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const famRe = f => new RegExp("(^|[^\\p{L}])" + reEsc(f) + "($|[^\\p{L}])", "iu");
+  // a name as the draft may type it: ’ or ', and with or without its accents (Müller, Muller; García, Garcia), so the match keeps
+  // the draft's own offsets (nothing is folded in the draft itself)
+  const ACC = (() => { const m = {}; for (let c = 0xC0; c <= 0x24F; c++) { const ch = String.fromCodePoint(c), b = ch.normalize("NFD")[0]; if (/[a-z]/.test(b) && ch !== b && ch.toLowerCase() === ch) m[b] = (m[b] || "") + ch; } return m; })();
+  const famPat = f => [...String(f).normalize("NFD").replace(/\p{M}/gu, "")].map(ch => /['’‘ʼ`]/.test(ch) ? "['’‘ʼ`]" : ACC[ch.toLowerCase()] ? `[${ch.toLowerCase()}${ACC[ch.toLowerCase()]}]\\p{M}*` : reEsc(ch)).join("");
+  const famRe = f => new RegExp("(^|[^\\p{L}])" + famPat(f) + "($|[^\\p{L}])", "iu");
   const keyName = s => familyOf((s.author || s.editor || [])[0]) || sq(s.title).split(" ").slice(0, 2).join(" ");
   const HEADS = {"apa": "References", "modern-language-association": "Works Cited", "chicago-author-date": "References", "chicago-notes-bibliography": "Bibliography", "ieee": "References", "harvard-cite-them-right": "Reference list", "american-medical-association": "References", "american-sociological-association": "References"};
   const headingOf = (style, kind) => HEADS[style] || (kind === "note" ? "Bibliography" : "References");
@@ -135574,7 +136125,8 @@ const CITE = (() => {
     const out = [], n = src ? (src.author || []).length : 0, famOk = !!(n && c.auth[0] && famRe(familyOf(src.author[0])).test(c.auth[0]));
     if (P.yr) {
       if (!c.yrs.length) { if (!narr) out.push("year"); }
-      else if (!narr && P.ay === ", " && !/,/.test(c.ay)) out.push("ay-comma");
+      // ("How Much Sleep Do Teens Need," 2022): APA puts the comma inside the quotation marks
+      else if (!narr && P.ay === ", " && !/,/.test(c.ay) && !(c.title && /,["']$/.test(c.names))) out.push("ay-comma");
       else if (!narr && P.ay === " " && /,/.test(c.ay)) out.push("ay-nocomma");
     } else if (P.yr === 0 && c.yrs.length) out.push("noyear");
     if (c.page) {
@@ -135774,7 +136326,18 @@ const CITE = (() => {
     const cite = (id, at, len) => { cited.add(id); if (!(id in firstAt)) firstAt[id] = [at, len]; };
     const slip = (t, at, len) => { if (!slips.has(t)) slips.set(t, [at, len]); };
     // a source with no author or title has no name to look for: famRe("") would match every citation, so leave it out
-    const named = sources.filter(s => keyName(s)), match = seg => named.filter(s => famRe(keyName(s)).test(seg));
+    const named = sources.filter(s => keyName(s));
+    // a group's abbreviation, given once in the draft: "(World Health Organization [WHO], 2021)", then "(WHO, 2021)"
+    const abbr = new Map(); { const AB = /\[(\p{Lu}[\p{Lu}&]{1,9})\]/gu; let a; while ((a = AB.exec(body))) { const pre = body.slice(Math.max(0, a.index - 160), a.index), s = named.find(x => new RegExp("(^|[^\\p{L}])" + famPat(keyName(x)) + "\\s*$", "iu").test(pre)); if (s && !abbr.has(a[1])) abbr.set(a[1], s); } }
+    const match = seg => { const h = named.filter(s => famRe(keyName(s)).test(seg)); if (!h.length) abbr.forEach((s, k) => { if (new RegExp(`(^|[^\\p{L}])${reEsc(k)}($|[^\\p{L}])`, "u").test(seg) && !h.includes(s)) h.push(s); }); return h; };
+    // two sources by people with the same family name: "(Smith, 2018)" is the one from 2018, and the one Smith wrote alone, not Smith & Jones
+    const narrow = (list, seg, names) => {
+      if (list.length < 2) return list;
+      const ys = (seg.match(/(?:1[5-9]\d\d|20\d\d)/g) || []), nm = names || seg;
+      let l = ys.length ? list.filter(s => ys.includes(String(yearOf(s)))) : list; if (!l.length) l = list;
+      if (l.length > 1) { const co = l.filter(s => (s.author || []).slice(1).some(a => familyOf(a) && famRe(familyOf(a)).test(nm))), solo = l.filter(s => (s.author || []).length <= 1); l = co.length ? co : /\s(&|and)\s|\bet\.?\s*al\b/i.test(nm) ? l : solo.length ? solo : l; }
+      return l;
+    };
     const inRef = nm => !!(ref && nm && nm.length > 1 && famRe(nm).test(ref.body));
     // another work by the same author: the draft's own list has an entry for that name and the year cited, and no source by that name is from
     // that year (so "Flegr et al. (2019)" isn't Flegr's 2013 source with a wrong year: it's a different paper)
@@ -135785,23 +136348,27 @@ const CITE = (() => {
       const nm = foldL(((String(name || "").match(/[\p{Lu}][\p{L}'’-]+/u) || [])[0]) || keyName(list[0])); return !!nm && refEnts.some(e => e.startsWith(nm) && ys.some(y => e.slice(0, 400).includes(y)));
     };
     const fmts = [], mism = [], parsed = [];
-    let m; const PAR = /\(([^()\n]{2,200})\)/g;
+    let m; const PAR = /\(([^()\n]{1,200})\)/g;
     while ((m = PAR.exec(body))) {
       const at = m.index, len = m[0].length, segsP = m[1].split(/;\s*/).map(sq).filter(Boolean), multi = segsP.length > 1, inOne = [];
       segsP.forEach(seg => {
-        const hasYear = YEAR.test(seg), hits0 = match(seg), other = hasYear && otherWork(hits0, seg, (/^[“"]?([\p{Lu}][\p{L}'’-]+)/u.exec(seg) || [])[1]), hits = other ? [] : hits0, mlaLike = /^[“"]?[\p{Lu}][\p{L}'’-]+.*?\s\d{1,4}(?:[–-]\d+)?$/u.test(seg) && !hasYear;
+        const hasYear = YEAR.test(seg), hits0 = narrow(match(seg), seg), other = hasYear && otherWork(hits0, seg, (/^[“"]?([\p{Lu}][\p{L}'’-]+)/u.exec(seg) || [])[1]), hits = other ? [] : hits0, mlaLike = /^[“"]?[\p{Lu}][\p{L}'’-]+.*?\s\d{1,4}(?:[–-]\d+)?$/u.test(seg) && !hasYear;
         let nb = [], nbOther = other;
         if (hits.length) hits.forEach(s => cite(s.id, at, len));
         else if (hasYear) {
           // "Walker (2017)": the brackets hold only the year, so the name is just before them, in the same sentence.
           // A citation that starts with a name, "(Carskadon 2011)", is matched by that name alone (never by a name further back)
           const lead = /^[“"]?[\p{Lu}]/u.test(seg), before = lead ? "" : body.slice(Math.max(0, at - 60), at).split(/(?<!\b(?:al|e\.g|i\.e|cf|vs|ed|eds|Dr|Mr|Mrs|Ms|Prof|St))[.?!;)]\s/).pop().split(/\s+/).slice(-6).join(" ");
-          nb = before ? named.filter(s => famRe(keyName(s)).test(before)) : [];
           const nn0 = lead ? null : narrName(body, at);
+          nb = before ? narrow(named.filter(s => famRe(keyName(s)).test(before)), seg, nn0 ? nn0.names : before) : [];
           if (nb.length && otherWork(nb, seg, nn0 && nn0.names)) { nb = []; nbOther = true; }
           if (nb.length) nb.forEach(s => cite(s.id, at, len));
           // "Flegr (2013)": the name goes with it, so it can be found in the draft's list
           else if (/^[“"]?[\p{Lu}]/u.test(seg) || /(\p{Lu}[\p{L}'’-]+)\s*$/u.test(before) || nn0) unknown.push([nn0 ? `${nn0.names} (${seg})` : seg, at, len]);
+        } else if (kind === "author" && /^(?:(?:pp?|paras?)\.\s*)?\d{1,4}(?:\s*[–-]\s*\d{1,4})?$/.test(seg)) {
+          // MLA: the author named in the sentence, the page alone in brackets
+          const sent = body.slice(Math.max(0, at - 240), at).split(/(?<!\b(?:al|e\.g|i\.e|cf|vs|ed|eds|Dr|Mr|Mrs|Ms|Prof|St))[.?!]\s/).pop();
+          narrow(named.filter(s => famRe(keyName(s)).test(sent)), seg, sent).forEach(s => cite(s.id, at, len));
         } else if (mlaLike && kind === "author" && !/^(p|pp|para|ch|fig|figure|table|see|chapter|section)\b/i.test(seg)) unknown.push([seg, at, len]);
         // the citation's format in this style
         if (P.num || P.note) {
@@ -136426,8 +136993,13 @@ const freeLeft = () => { const L = wsPlan(); try { return L && L.runsLeft ? L.ru
 // (the free paper is the free plan's paper slot, "one of each": PLAN.unlocked opens every Pro tool on it until the day after it's due)
 const lockedFor = id => !!(window.SBPRO && SBPRO.locked()) && !(id && wsPlan() && wsPlan().unlocked && wsPlan().unlocked(id));
 // this term's free paper, its window over: it opens to read and export only
-const readOnly = id => { const L = wsPlan(); try { return !!(id && lockedFor(id) && L && L.freeEnded && L.freeEnded(id)); } catch (e) { return false; } };
-const RO_WHY = "The free plan's Writing Studio on this paper ended the day after it was due. You can still read it and export it; more work on it comes with Studyboard Pro.";
+const freeOver = id => { const L = wsPlan(); try { return !!(id && L && L.freeEnded && L.freeEnded(id)); } catch (e) { return false; } };
+// read and export only: the free paper after its window, or a paper worked on with Pro (or the free weeks) that's locked now. Pro
+// locks making new things, never opening what was made: its sources, quotes, outline and draft stay readable and exportable
+const readOnly = id => !!(id && lockedFor(id) && (freeOver(id) || hasData(state.tasks[id])));
+const RO_WHY_ENDED = "The free plan's Writing Studio on this paper ended the day after it was due. You can still read it and export it; more work on it comes with Studyboard Pro.";
+const RO_WHY_MADE = "This paper's Writing Studio work was made with Studyboard Pro. You can still read it and export it; more work on it comes with Pro.";
+const roWhy = id => freeOver(id) ? RO_WHY_ENDED : RO_WHY_MADE;
 // what a free account sees on the paper's button: nothing once it's this paper's, "1 free this term" while there's one, else PRO
 const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="mini rb-free free-tag">${esc(wsPlan().freeLabel("writing"))}</span>` : ' <span class="pro-badge">PRO</span>';
 // A paper still to come this term worth clearly more than this one (5 points of the course grade more, and at least half as much
@@ -136435,25 +137007,33 @@ const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="min
 function biggerPaper(t){
   try {
     const w0 = weightOf(t), today = todayISO();
-    // the free paper comes back each term the server counts (January to April, May to August, September to December)
-    const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)), end = m <= 4 ? `${y}-04-30` : m <= 8 ? `${y}-08-31` : `${y}-12-31`;
+    // the free paper comes back each term the server counts (January to May, June to July, August to December)
+    const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)), end = m <= 5 ? `${y}-05-31` : m <= 7 ? `${y}-07-31` : `${y}-12-31`;
     const c = allTasks().filter(x => x !== t && x.id !== t.id && eligible(x) && x.status !== "done" && x.due && x.due >= today && x.due <= end && shownWeight(x))
       .map(x => ({x, w: weightOf(x)})).filter(o => o.w >= w0 + 5 && o.w >= w0 * 1.5).sort((a, b) => b.w - a.w || a.x.due.localeCompare(b.x.due));
     return c.length ? c[0].x : null;
   } catch (e) { return null; }
 }
 // offer this term's free paper (asked first: it's one a term); resolves true once it's this paper's
+// true: the free paper is on it now; null: the Pro sheet was opened instead; false: not now
 async function useFree(id){
   const t = state.tasks[id], L = wsPlan(); if (!t || !L) return false;
-  if (!(freeLeft() > 0)) { if (L.runsGone) L.runsGone("writing", PRO_WHY); else L.openSheet(PRO_WHY); return false; }
+  if (!(freeLeft() > 0)) { if (L.runsGone) L.runsGone("writing", PRO_WHY); else L.openSheet(PRO_WHY); return null; }
+  // a paper already past its due date (or one whose free window has been and gone) can't take the free paper: the server keeps
+  // the claim to yesterday at the earliest, so it would be spent on a day or less
+  if (freeOver(id)) { toast("The free plan's Pro tools on this paper ended the day after it was due. It's still here to read and export."); return false; }
+  if (t.due && t.due < todayISO()) { toast("This paper's due date has passed. Keep the free paper for one still to come, or change the due date if it's moved.", null, {label: "See Pro", fn: () => L.openSheet(PRO_WHY)}); return false; }
   // the free paper lasts until the day after it's due, so it needs a due date first
   if (L.askDue && !(await L.askDue(id))) return false;
   // one a term: when a paper still to come this term is worth clearly more, say so, so the free paper isn't spent on a 6% reflection
   // with the 20% project still ahead
   const big = biggerPaper(t), bw = big ? shownWeight(big) : null;
   const ahead = big ? ` ${big.title}${bw ? ` (${Math.round(bw.w * 10) / 10}% of your grade${big.due ? ", due " + fmtShort(big.due) : ""})` : big.due ? ` (due ${fmtShort(big.due)})` : ""} is worth more. You could save it for that.` : "";
-  const a = await askBox({title: "Use Your Free Paper?", text: `You get one free paper a term. Use it on ${t.title}? Sources, quotes, an outline and a citation check, until the day after it's due.${ahead}`, yes: "Use It Here", alt: "See Pro", no: big ? "Save It" : "Not Now"});
-  if (a === "alt") { L.openSheet(PRO_WHY); return false; }
+  // the server keeps the claim to this term's last day at the latest: say so when the paper is due after it
+  const due = (state.tasks[id] || t).due, end = due && L.clampDue ? L.clampDue(due) : due;
+  const until = end && due && end < due ? `until ${fmtShort(end)}, the end of this term` : "until the day after it's due";
+  const a = await askBox({title: "Use Your Free Paper?", text: `You get one free paper a term. Use it on ${t.title}? Sources, quotes, an outline and a citation check, ${until}.${ahead}`, yes: "Use It Here", alt: "See Pro", no: big ? "Save It" : "Not Now"});
+  if (a === "alt") { L.openSheet(PRO_WHY); return null; }
   if (a !== true) return false;
   return !!(await L.takeRun("writing", id, {quiet: true, why: PRO_WHY}));
 }
@@ -136741,7 +137321,7 @@ function readerBar(fid){
 // What the reader shows by a highlight just made, when it can go straight to a paper
 function hlPop(fid, h){
   if (!h || h.m || !window.SBPRO || quotedIn(fid, h.id)) return "";
-  const x = readerTarget(fid); if (!x || lockedFor(x.t.id)) return "";
+  const x = readerTarget(fid); if (!x || lockedFor(x.t.id) || readOnly(x.t.id)) return "";
   return `<span class="mini pdr-pop-lbl">Highlighted.</span><button type="button" class="btn small primary" data-act="pdr-paper-to" data-id="${esc(h.id)}" data-t="${esc(x.t.id)}" title="Add it to ${esc(x.t.title)}">Add as Quote</button>`;
 }
 function openReader(tid, fid, page){
@@ -136760,14 +137340,22 @@ dlg.addEventListener("close", () => {
   fromReader(RD.tid);
 });
 
+const roAsked = new Set();
 function open(id, tab){
   const t = state.tasks[id]; if (!t) return;
   const ro = readOnly(id);
+  // a paper's free Rubric Check (the free plan's allowance) opens in its own sheet
+  if (lockedFor(id) && tab === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) { SBRUBRIC.open(id); return; }
   if (lockedFor(id) && !ro) {
-    // a paper's free Rubric Check (the free plan's allowance) opens in its own sheet
-    if (tab === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) { SBRUBRIC.open(id); return; }
     // this term's free paper, offered for this one; else the Pro sheet
     useFree(id).then(ok => { if (ok) open(id, tab); });
+    return;
+  }
+  // a paper with work on it from Pro (or the free weeks): this term's free paper is offered first, as on any other paper, once a
+  // visit; Not Now opens the work to read and export
+  if (ro && !freeOver(id) && freeLeft() > 0 && !(t.due && t.due < todayISO()) && !roAsked.has(id)) {
+    roAsked.add(id);
+    useFree(id).then(ok => { if (ok !== null) open(id, tab); });
     return;
   }
   // the free paper after its window: open to read and export only
@@ -136816,9 +137404,10 @@ function addItems(t, items, label){
   return {added: ids.length, dup, ids};
 }
 // Other open papers in the same course, for "Also Add to Another Paper?"
-const otherPapers = t => !t || !t.courseId ? [] : allTasks().filter(x => x.id !== t.id && x.courseId === t.courseId && x.status !== "done" && eligible(x) && (!x.due || x.due >= todayISO())).sort((a, b) => String(a.due || "9").localeCompare(String(b.due || "9"))).slice(0, 3);
+const otherPapers = t => !t || !t.courseId ? [] : allTasks().filter(x => x.id !== t.id && x.courseId === t.courseId && x.status !== "done" && eligible(x) && !lockedFor(x.id) && (!x.due || x.due >= todayISO())).sort((a, b) => String(a.due || "9").localeCompare(String(b.due || "9"))).slice(0, 3);
 function alsoAdd(from, to, ids){
   const a = state.tasks[from], b = state.tasks[to]; if (!a || !b) return;
+  if (lockedFor(to)) { try { PLAN.openSheet(PRO_WHY); } catch (e) {} return; }
   const items = wsOf(a).src.filter(s => ids.includes(s.id)).map(s => { const c = Object.assign({}, s); delete c.id; return c; });
   const r = addItems(b, items, `Added ${items.length === 1 ? "it" : items.length + " sources"} to ${b.title}`);
   if (!r.added) toast(`Already in ${b.title}`);
@@ -136931,7 +137520,7 @@ function sourcesHtml(t, w){
   // which sources the draft's list already has (so each other one can be added to it on its own)
   const inList = w.draft && B.ready ? (() => { try { return new Set(CITE.refAdd(w.draft.t, w.src, refsMap(t, w), {num: styleFmt(st) === "numeric"}).already); } catch (e) { return null; } })() : null;
   const useTxt = s => { const n = w.q.filter(q => q.sid === s.id).length; return [n ? `Quoted ${n === 1 ? "once" : n + " times"}` : "No quotes yet", w.draft ? (U.cited.has(s.id) ? '<span class="ws-yes">Cited in draft ✓</span>' : '<span class="ws-no">Not cited yet</span>') : "", inList ? (inList.has(s.id) ? '<span class="ws-yes">In your list ✓</span>' : '<span class="ws-no">Not in your list</span>') : ""].filter(Boolean).join(" · "); };
-  return `${wantHtml(w)}${goalHtml(t, w)}${refsRowHtml(t, w)}<div class="ws-add"><label class="f ws-grow"><span class="lh">Add a source</span><input type="text" data-ws-in placeholder="Paste a DOI, arXiv ID, ISBN or link" value="${esc(W.inp || "")}" autocomplete="off" spellcheck="false" data-noenter></label>
+  return `${wantHtml(w)}${goalHtml(t, w)}${refsRowHtml(t, w)}<div class="ws-add"><label class="f ws-grow"><span class="lh">Add a Source</span><input type="text" data-ws-in placeholder="Paste a DOI, arXiv ID, ISBN or link" value="${esc(W.inp || "")}" autocomplete="off" spellcheck="false" data-noenter></label>
       <button type="button" class="btn primary" data-ws-add ${W.busy ? "disabled" : ""}>${W.busy === "add" ? "Looking Up…" : "Add"}</button></div>
     <div class="ws-row ws-src-row"><button type="button" class="btn small ws-zbtn" data-ws-zot aria-label="${z ? "From Zotero" : "Connect Zotero"}">${ZICON} <span class="ws-l">${z ? "From Zotero" : "Connect Zotero"}</span><span class="ws-s">Zotero</span></button><button type="button" class="btn small" data-ws-imp aria-label="Import File"><span class="ws-l">Import File</span><span class="ws-s">Import</span></button><button type="button" class="btn small" data-ws-manual>Add by Hand</button>${lib ? `<button type="button" class="btn small" data-ws-lib>My Library <span class="ws-n">${lib}</span></button>` : ""}${files.length ? `<select data-ws-file aria-label="Add a PDF in Studyboard as a source"><option value="">Add a PDF from Studyboard…</option>${files.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select>` : ""}</div>
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.okMsg ? `<p class="mini ws-ok" role="status">${esc(W.okMsg)}</p>` : ""}${draftOfferHtml(w, inList)}${alsoHtml(t)}
@@ -136942,9 +137531,9 @@ function sourcesHtml(t, w){
         <p class="mini ws-use">${useTxt(s)}</p>
         ${s.ann ? `<p class="ws-ann"><b>Your notes:</b> ${esc(s.ann)}</p>` : ""}
         ${s.rv ? `<p class="mini ws-rv">Read from your draft's list, so check its details. <button type="button" class="link-btn" data-ws-edit="${esc(s.id)}">Check Details</button></p>` : ""}
-        <div class="ws-acts">${inList && !inList.has(s.id) ? `<button type="button" class="ws-act ws-act-add" data-ws-refadd1="${esc(s.id)}" ${W.busy ? "disabled" : ""}>Add to My Draft</button>` : ""}<button type="button" class="ws-act" data-ws-copy="${esc(s.id)}">Copy</button><button type="button" class="ws-act" data-ws-ccopy="${esc(s.id)}">Copy In-Text</button><button type="button" class="ws-act" data-ws-edit="${esc(s.id)}">Edit</button>${pdf ? `<button type="button" class="ws-act" data-ws-openf="${esc(s.fid)}">Highlight PDF</button>` : `<button type="button" class="ws-act" data-ws-attach="${esc(s.id)}">Attach PDF</button>`}${s.URL || s.DOI ? `<a class="ws-act" href="${esc(s.DOI ? "https://doi.org/" + s.DOI : s.URL)}" target="_blank" rel="noopener noreferrer">Open Link</a>` : ""}<span class="spacer"></span><button type="button" class="ws-act ws-rm" data-ws-rm="${esc(s.id)}" aria-label="Remove ${esc(String(s.title || "this source").slice(0, 60))}" title="Remove">${TRASH}</button></div></li>`; }).join("")}</ol>
+        <div class="ws-acts">${inList && !inList.has(s.id) ? `<button type="button" class="ws-act ws-act-add" data-ws-refadd1="${esc(s.id)}" ${W.busy ? "disabled" : ""}>Add to My Draft</button>` : ""}<button type="button" class="ws-act" data-ws-copy="${esc(s.id)}">Copy</button><button type="button" class="ws-act" data-ws-ccopy="${esc(s.id)}">Copy In-Text</button><button type="button" class="ws-act" data-ws-edit="${esc(s.id)}">Edit</button>${pdf ? `<button type="button" class="ws-act" data-ws-openf="${esc(s.fid)}">Highlight PDF</button>` : `<button type="button" class="ws-act" data-ws-attach="${esc(s.id)}">Attach PDF</button>`}${s.DOI || safeUrl(s.URL) ? `<a class="ws-act" href="${esc(s.DOI ? "https://doi.org/" + s.DOI : safeUrl(s.URL))}" target="_blank" rel="noopener noreferrer">Open Link</a>` : ""}<span class="spacer"></span><button type="button" class="ws-act ws-rm" data-ws-rm="${esc(s.id)}" aria-label="Remove ${esc(String(s.title || "this source").slice(0, 60))}" title="Remove">${TRASH}</button></div></li>`; }).join("")}</ol>
         ${w.src.some(s => s.zkey) && z ? `<p class="mini" style="margin:0"><button type="button" class="link-btn" data-ws-zsync>Update From Zotero</button> refreshes the ${w.src.filter(s => s.zkey).length} source${w.src.filter(s => s.zkey).length === 1 ? "" : "s"} that came from Zotero.</p>` : ""}`
-      : `<div class="ws-empty"><b>No sources yet.</b><p class="mini">Paste a DOI (10.1037/…), an ISBN or a link above, pull them from Zotero, or import a BibTeX or RIS file. ${w.draft ? "Or check your draft: the sources in its list can be added in one go." : `Your citations and ${esc(heading)} list build themselves.`}</p>${w.draft ? `<button type="button" class="btn small" data-ws-go="check">Check My Draft</button>` : ""}</div>`}
+      : `<div class="ws-empty"><b>No Sources Yet</b><p class="mini">Paste a DOI (10.1037/…), an ISBN or a link above, pull them from Zotero, or import a BibTeX or RIS file. ${w.draft ? "Or check your draft: the sources in its list can be added in one go." : `Your citations and ${esc(heading)} list build themselves.`}</p>${w.draft ? `<button type="button" class="btn small" data-ws-go="check">Check My Draft</button>` : ""}</div>`}
     <p class="mini ws-priv">DOIs are looked up at doi.org and ISBNs with Open Library; only the number is sent. Citations are made on this device with citeproc-js and CSL, the engine and styles Zotero uses.</p>`;
 }
 const TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
@@ -136958,14 +137547,14 @@ function editHtml(t, w){
   const wide = new Set(["container-title", "event-title", "URL", "collection-title", "publisher"]);
   return `${W.note ? `<p class="mini ws-note">${esc(W.note)}</p>` : ""}
     <div class="ws-form">
-      <label class="f ws-wide"><span class="lh">Item type</span><select data-wf="type">${Object.keys(CITE.TYPES).map(k => `<option value="${k}" ${k === s.type ? "selected" : ""}>${esc(CITE.TYPES[k][0])}</option>`).join("")}</select></label>
-      ${area("author", s.type === "motion_picture" ? "Directors or creators" : "Authors")}
+      <label class="f ws-wide"><span class="lh">Item Type</span><select data-wf="type">${Object.keys(CITE.TYPES).map(k => `<option value="${k}" ${k === s.type ? "selected" : ""}>${esc(CITE.TYPES[k][0])}</option>`).join("")}</select></label>
+      ${area("author", s.type === "motion_picture" ? "Directors or Creators" : "Authors")}
       ${fld("title", "Title", s.title, "", "ws-wide")}
       <label class="mi-check ws-wide ws-case"><input type="checkbox" data-wcase ${s.caseAsIs ? "checked" : ""}> Keep the title's capitals as typed <span class="hint">APA and similar styles put titles in sentence case; tick this when the title has names in it</span></label>
       <div class="ws-date ws-wide">${fld("y", "Year", dp[0] || (s.issued && s.issued.literal) || "", "2024")}${fld("m", "Month", dp[1] || "", "1–12")}${fld("d", "Day", dp[2] || "", "")}</div>
       ${fields.map(k => k === "editor" || k === "translator" ? area(k, CITE.LABEL[k]) : k === "accessed" ? `<label class="f"><span class="lh">Accessed</span><input type="date" data-wf="accessed" value="${esc(CITE.isoOf(s.accessed))}"></label>`
-        : fld(k, k === "container-title" ? (CITE.CONT[s.type] || "Published in") : CITE.LABEL[k] || k, s[k], k === "page" ? "112–130" : k === "DOI" ? "10.…" : k === "URL" ? "https://" : "", wide.has(k) ? "ws-wide" : "")).join("")}
-      <label class="f ws-wide"><span class="lh">Your notes on this source <span class="hint">optional: what it argues and how you'll use it. Exports under its entry, as an annotated bibliography</span></span><textarea data-wf-ann rows="3" maxlength="2000" data-noenter placeholder="In your own words">${esc(s.ann || "")}</textarea></label>
+        : fld(k, k === "container-title" ? (CITE.CONT[s.type] || "Published In") : CITE.LABEL[k] || k, s[k], k === "page" ? "112–130" : k === "DOI" ? "10.…" : k === "URL" ? "https://" : "", wide.has(k) ? "ws-wide" : "")).join("")}
+      <label class="f ws-wide"><span class="lh">Your Notes on This Source <span class="hint">optional: what it argues and how you'll use it. Exports under its entry, as an annotated bibliography</span></span><textarea data-wf-ann rows="3" maxlength="2000" data-noenter placeholder="In your own words">${esc(s.ann || "")}</textarea></label>
     </div>
     <p class="mini" style="margin:0">Preview (${esc(styleName(st))}):</p><p class="ws-cite ws-prev" data-ws-prev>${citeHtml(CITE.plain(s))}</p>`;
 }
@@ -136986,7 +137575,7 @@ function zotHtml(t, w){
   const z = zcred(), Z = W.z || {};
   if (!z) return `<p style="margin:0"><b>Connect your Zotero library</b> and pull in the sources you want, with Zotero's own details.</p>
     <ol class="ws-steps"><li>Open <a href="https://www.zotero.org/settings/keys/new" target="_blank" rel="noopener noreferrer">zotero.org/settings/keys/new</a> (sign in if asked).</li><li>Tick <b>Allow library access</b> (and read access to your groups if you use them), then Save Key.</li><li>Paste the key here.</li></ol>
-    <label class="f"><span class="lh">Zotero API key</span><input type="password" data-wz-key autocomplete="off" spellcheck="false" placeholder="24 letters and numbers" data-noenter></label>
+    <label class="f"><span class="lh">Zotero API Key</span><input type="password" data-wz-key autocomplete="off" spellcheck="false" placeholder="24 letters and numbers" data-noenter></label>
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : ""}
     <p class="mini" style="margin:0">The key stays on this device; Studyboard reads your library straight from api.zotero.org and never changes it. Disconnect any time.</p>`;
   const libs = [["user", "My Library"]].concat((z.groups || []).map(g => [g.id, g.name]));
@@ -137003,19 +137592,19 @@ function impHtml(){
   const I = W.imp || {};
   return `<p style="margin:0">Bring in sources from Zotero, Mendeley, EndNote, Google Scholar or another reference manager: export them as <b>BibTeX</b> (.bib), <b>RIS</b> (.ris) or <b>CSL-JSON</b> (.json), then choose the file or paste its text.</p>
     <div class="ws-row"><label class="btn small ws-pick">Choose a File<input type="file" accept=".bib,.ris,.json,.txt,application/json,text/plain" data-wi-file class="sr" tabindex="-1" aria-label="Choose a BibTeX, RIS or CSL-JSON file"></label><span class="mini ws-grow">${esc(I.src || "")}</span></div>
-    <label class="f"><span class="lh">Or paste</span><textarea data-wi-text rows="6" data-noenter placeholder="@article{smith2021,&#10;  author = {Smith, Jordan},&#10;  title = {…},">${esc(I.text || "")}</textarea></label>
+    <label class="f"><span class="lh">Or Paste</span><textarea data-wi-text rows="6" data-noenter placeholder="@article{smith2021,&#10;  author = {Smith, Jordan},&#10;  title = {…},">${esc(I.text || "")}</textarea></label>
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : ""}
     ${I.items ? `<p class="mini" style="margin:0">${I.fmt ? `Read as ${I.fmt}: ` : ""}${I.items.length} source${I.items.length === 1 ? "" : "s"} found.</p><ul class="ws-picks">${I.items.slice(0, 200).map((c, i) => `<li><label class="ws-hl"><input type="checkbox" data-wi-pick="${i}" ${I.dup[i] ? "disabled" : "checked"}><span><b>${esc(c.title || "Untitled")}</b> <span class="mini">${esc([CITE.familyOf((c.author || c.editor || [])[0]), CITE.yearOf(c), typeName(c.type)].filter(Boolean).join(" · "))}${I.dup[i] ? " · already added" : ""}</span></span></label></li>`).join("")}</ul>` : ""}`;
 }
 function libHtml(t, w){
   const L = library(t.id);
   return `<p style="margin:0">Sources from your other papers. Tick the ones this paper uses.</p>
-    ${L.length ? `<ul class="ws-picks">${L.map((c, i) => { const dup = CITE.dupOf(c, w.src); return `<li><label class="ws-hl"><input type="checkbox" data-wl-pick="${i}" ${dup ? "disabled" : ""}><span><b>${esc(c.title || "Untitled")}</b> <span class="mini">${esc([CITE.familyOf((c.author || c.editor || [])[0]), CITE.yearOf(c), "in " + c.from].filter(Boolean).join(" · "))}${dup ? " · already added" : ""}</span></span></label></li>`; }).join("")}</ul>` : `<div class="ws-empty"><b>Your library is empty.</b><p class="mini">Sources you add to any paper show up here.</p></div>`}`;
+    ${L.length ? `<ul class="ws-picks">${L.map((c, i) => { const dup = CITE.dupOf(c, w.src); return `<li><label class="ws-hl"><input type="checkbox" data-wl-pick="${i}" ${dup ? "disabled" : ""}><span><b>${esc(c.title || "Untitled")}</b> <span class="mini">${esc([CITE.familyOf((c.author || c.editor || [])[0]), CITE.yearOf(c), "in " + c.from].filter(Boolean).join(" · "))}${dup ? " · already added" : ""}</span></span></label></li>`; }).join("")}</ul>` : `<div class="ws-empty"><b>Your Library Is Empty</b><p class="mini">Sources you add to any paper show up here.</p></div>`}`;
 }
 function findHtml(){
   const F = W.find || {};
   return `<p style="margin:0">Search the more than 10,000 styles in the Zotero Style Repository: journals, universities, publishers and style guides. A style you add is kept on this device.</p>
-    <div class="ws-add"><label class="f ws-grow"><span class="lh">Style name</span><input type="search" data-wy-q value="${esc(F.q || "")}" placeholder="Nature, Vancouver, Turabian, OSCOLA…" data-noenter></label></div>
+    <div class="ws-add"><label class="f ws-grow"><span class="lh">Style Name</span><input type="search" data-wy-q value="${esc(F.q || "")}" placeholder="Nature, Vancouver, Turabian, OSCOLA…" data-noenter></label></div>
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : ""}
     ${F.busy ? `<p class="mini" role="status">${esc(F.busy)}</p>` : ""}
     ${F.hits ? (F.hits.length ? `<ul class="ws-picks">${F.hits.map(h => `<li class="ws-find"><span><b>${esc(h.title)}</b> <span class="mini">${esc([h.format, (h.fields || []).slice(0, 2).join(", ")].filter(Boolean).join(" · "))}</span></span><button type="button" class="btn small" data-wy-use="${esc(h.name)}">Use</button></li>`).join("")}</ul>` : `<div class="ws-empty"><b>No styles match.</b></div>`) : ""}`;
@@ -137030,13 +137619,13 @@ async function styleList(){
 function quotesHtml(t, w){
   // the form for a new quote, and for one being edited (its words, source, page and your note on it)
   const qform = x => `<div class="ws-qform"><label class="f"><span class="lh">Quote</span><textarea data-wq-t rows="3" data-noenter>${esc(x ? x.t : "")}</textarea></label>
-      <label class="f"><span class="lh">Your note <span class="hint">optional: what it shows, or where you'll use it. In your own words, for you</span></span><input type="text" data-wq-n maxlength="400" value="${esc(x ? x.n || "" : "")}" data-noenter></label>
+      <label class="f"><span class="lh">Your Note <span class="hint">optional: what it shows, or where you'll use it. In your own words, for you</span></span><input type="text" data-wq-n maxlength="400" value="${esc(x ? x.n || "" : "")}" data-noenter></label>
       <div class="ws-row"><select data-wq-s aria-label="Source">${w.src.length ? (x && !w.src.some(s => s.id === x.sid) ? `<option value="">Which source?</option>` : "") + w.src.map(s => `<option value="${esc(s.id)}" ${x && x.sid === s.id ? "selected" : ""}>${esc(srcLabel(s))}</option>`).join("") : `<option value="">Add a source first</option>`}</select><label class="ws-pg"><span class="mini">Page</span><input type="text" data-wq-p inputmode="numeric" size="5" value="${esc(x ? x.p || "" : "")}"></label>${x ? `<button type="button" class="btn small" data-wq-cancel>Cancel</button>` : ""}<button type="button" class="btn small primary" data-wq-save ${w.src.length || x ? "" : "disabled"}>${x ? "Save" : "Save Quote"}</button></div></div>`;
   const secName = id => (w.out.find(s => s.id === id) || {}).t || "", pick = W.hlPick, note = styleFmt(styleOf(t, w)) === "note", U = usage(t, w);
   if (pick) {
     return `<p style="margin:0">Pick the highlights to add as quotes. Each keeps its page, and its PDF becomes a source if it isn't one yet.</p>
       ${pick.length ? `<div class="ws-hls">${pick.map(g => `<fieldset class="ws-hlf"><legend><b>${esc(g.name)}</b></legend>${g.hl.map(h => `<label class="ws-hl"><input type="checkbox" data-ws-hl="${esc(g.fid)}:${esc(h.id)}" checked><span>“${esc(h.t.slice(0, 300))}${h.t.length > 300 ? "…" : ""}” <span class="mini">p. ${esc(String(h.p))}</span></span></label>`).join("")}</fieldset>`).join("")}</div>`
-        : `<div class="ws-empty"><b>No new highlights.</b><p class="mini">Open a PDF to highlight: each passage you highlight can go straight in as a quote.</p><button type="button" class="btn small primary" data-ws-hlpdf>Open a PDF to Highlight</button></div>`}`;
+        : `<div class="ws-empty"><b>No New Highlights</b><p class="mini">Open a PDF to highlight: each passage you highlight can go straight in as a quote.</p><button type="button" class="btn small primary" data-ws-hlpdf>Open a PDF to Highlight</button></div>`}`;
   }
   return `<div class="ws-row ws-qrow"><button type="button" class="btn small primary" data-ws-hlpdf>Open a PDF to Highlight</button><button type="button" class="btn small" data-ws-hlpick>Add From Highlights</button><button type="button" class="btn small" data-ws-qnew>Add a Quote</button></div>
     ${W.qform && !W.qedit ? qform(null) : ""}
@@ -137045,14 +137634,14 @@ function quotesHtml(t, w){
         <blockquote>“${esc(q.t)}”</blockquote>${q.n ? `<p class="ws-qn"><b>Your note:</b> ${esc(q.n)}</p>` : ""}
         <p class="mini ws-info">${s ? (note ? "Footnote: " : "") + citeHtml(citeOf(t, w, s.id, q.p)) : "No source"}${q.sec && secName(q.sec) ? ` · in ${esc(secName(q.sec))}` : ""}${U.used(q) ? ' · <span class="ws-yes">Used in draft ✓</span>' : ""}</p>
         <div class="ws-acts"><button type="button" class="ws-act" data-ws-qcopy="${esc(q.id)}">Copy With Citation</button><button type="button" class="ws-act" data-ws-qedit="${esc(q.id)}">Edit</button>${q.fid && state.files[q.fid] ? `<button type="button" class="ws-act" data-ws-qopen="${esc(q.id)}">Open Page ${esc(String(q.p || ""))}</button>` : ""}<span class="spacer"></span><button type="button" class="ws-act ws-rm" data-ws-qrm="${esc(q.id)}" aria-label="Remove this quote" title="Remove">${TRASH}</button></div></li>`; }).join("")}</ul>`
-      : `<div class="ws-empty"><b>No quotes yet.</b><p class="mini">Open a PDF to highlight: each passage you highlight can go in as a quote, with its source and page. Quotes already in your draft show up on Citations.</p></div>`}`;
+      : `<div class="ws-empty"><b>No Quotes Yet</b><p class="mini">Open a PDF to highlight: each passage you highlight can go in as a quote, with its source and page. Quotes already in your draft show up on Citations.</p></div>`}`;
 }
 function outlineHtml(t, w){
   const steps = allTasks().filter(x => x.breakdownOf === t.id).sort((a, b) => String(a.due).localeCompare(String(b.due)));
   const qHtml = q => `<li class="ws-oq" draggable="true" data-ws-dq="${esc(q.id)}"><span class="ws-grip" aria-hidden="true">⋮⋮</span><span class="ws-oqt">“${esc(q.t.length > 220 ? q.t.slice(0, 220) + "…" : q.t)}” <span class="mini">${q.sid ? citeHtml(citeOf(t, w, q.sid, q.p)) : ""}</span>${q.n ? `<span class="ws-qn">${esc(q.n)}</span>` : ""}</span>
     <select data-ws-mv="${esc(q.id)}" aria-label="Move this quote to a section"><option value="">Not placed</option>${w.out.map(s2 => `<option value="${esc(s2.id)}" ${q.sec === s2.id ? "selected" : ""}>${esc(s2.t)}</option>`).join("")}</select></li>`;
   const loose = w.q.filter(q => !q.sec || !w.out.some(s => s.id === q.sec)), empty = w.out.filter(s => !w.q.some(q => q.sec === s.id));
-  if (!w.out.length) return `<div class="ws-empty"><b>Start an outline.</b><p class="mini">Make sections, then drag your quotes into them. Export it to Word or Google Docs with the citations in place.</p>
+  if (!w.out.length) return `<div class="ws-empty"><b>Start an Outline</b><p class="mini">Make sections, then drag your quotes into them. Export it to Word or Google Docs with the citations in place.</p>
       <div class="ws-row" style="justify-content:center"><button type="button" class="btn small primary" data-ws-seed="basic">Introduction, Body, Conclusion</button>${steps.length ? `<button type="button" class="btn small" data-ws-seed="steps">Use the ${steps.length} Milestones</button>` : ""}<button type="button" class="btn small" data-ws-secadd>Add a Section</button></div></div>`;
   const gaps = [loose.length ? `${plural(loose.length, "quote")} never placed` : "", w.q.length && empty.length ? `${plural(empty.length, "section")} with no quotes` : ""].filter(Boolean);
   return `<p class="mini" style="margin:0">Drag quotes into a section (or use each quote's menu). Notes are your own words, for you.</p>
@@ -137094,11 +137683,11 @@ function foundHtml(t, w){
   return `<section class="ws-found" aria-label="Found in your draft"><h3 class="fsec">Found in Your Draft</h3>
     ${refs.length ? `<p class="mini" style="margin:0">${plural(refs.length, "entry").replace("entrys", "entries")} in your ${esc(listOf(head))} ${refs.length === 1 ? "isn't a source" : "aren't sources"} here yet${dupN ? ` (${dupN} already ${dupN === 1 ? "is" : "are"})` : ""}. Ones with a DOI or ISBN are looked up for their full details; the rest are read from your list, so check them after.</p>
       <ul class="ws-picks ws-fl">${refs.map(r => `<li><label class="ws-hl"><input type="checkbox" data-wf-ref="${esc(r.k)}" ${F.sel.has(r.k) ? "checked" : ""}><span><b>${esc(r.it.title || "Untitled")}</b> <span class="mini">${esc(meta(r.it))} · ${r.st === "look" ? "Looking up…" : r.st === "ok" ? `Found by ${r.it.ISBN && !r.it.DOI ? "ISBN" : "DOI"} ✓` : "Read from your list: check it"}</span></span></label></li>`).join("")}</ul>
-      <div class="ws-row"><button type="button" class="btn small primary" data-wf-addrefs ${nR ? "" : "disabled"}>Add ${nR} Source${nR === 1 ? "" : "s"}</button></div>` : ""}
+      <div class="ws-row"><button type="button" class="btn small primary" data-wf-addrefs ${nR ? "" : "disabled"}>${nR ? `Add ${nR} Source${nR === 1 ? "" : "s"}` : "Add Sources"}</button></div>` : ""}
     ${qs.length ? `<p class="mini" style="margin:0">${plural(qs.length, "quoted passage")} with a citation after ${qs.length === 1 ? "it" : "them"}. Add them as quotes, each with its source and page.</p>
       <ul class="ws-picks ws-fq">${qs.map(q => `<li><label class="ws-hl"><input type="checkbox" data-wf-q="${esc(q.k)}" ${F.sel.has(q.k) ? "checked" : ""}><span>“${esc(cut(q.t, 220))}” <span class="mini">${esc(q.cite)}${q.p ? ` · p. ${esc(q.p)}` : ""}</span></span></label>
         <select data-wf-qs="${esc(q.k)}" aria-label="Source for this quote"><option value="">Which source?</option>${w.src.map(s => `<option value="${esc(s.id)}" ${q.sid === s.id ? "selected" : ""}>${esc(srcLabel(s))}</option>`).join("")}</select></li>`).join("")}</ul>
-      <div class="ws-row"><button type="button" class="btn small primary" data-wf-addq ${nQ ? "" : "disabled"}>Add ${nQ} Quote${nQ === 1 ? "" : "s"}</button></div>` : ""}
+      <div class="ws-row"><button type="button" class="btn small primary" data-wf-addq ${nQ ? "" : "disabled"}>${nQ ? `Add ${nQ} Quote${nQ === 1 ? "" : "s"}` : "Add Quotes"}</button></div>` : ""}
   </section>`;
 }
 // My Doc: the paper itself. Added here (pasted, uploaded, chosen from Studyboard, or a linked Google Doc or Word file), then shown as a page:
@@ -137413,11 +138002,15 @@ function draw(fresh){
    to read still work, and every other control says why it doesn't (save() keeps nothing new either) */
 const RO_OK = "[data-ws-tab], [data-ws-go], [data-ws-export], [data-ws-x], [data-ws-xsrc], [data-ws-bibcopy], [data-ws-copy], [data-ws-ccopy], [data-ws-openf], [data-ws-vback], [data-act=\"close\"], [data-act=\"ws-pro\"], .ws-ro-note *";
 let roAt = 0;
-function roSay(){ if (Date.now() - roAt < 1500) return; roAt = Date.now(); toast(RO_WHY, null, {label: "See Pro", fn: () => { try { PLAN.openSheet(PRO_WHY); } catch (e) {} }}); }
+function roSay(){ if (Date.now() - roAt < 1500) return; roAt = Date.now(); toast(roWhy(W.ro), null, {label: "See Pro", fn: () => { try { PLAN.openSheet(PRO_WHY); } catch (e) {} }}); }
 function roGuard(){
   const el = W.el; if (!el) return;
   const body = el.querySelector(".ws-body");
-  if (body && !body.querySelector(".ws-ro-note")) body.insertAdjacentHTML("afterbegin", `<p class="mini ws-ro-note free-unlocked" role="note">Read and export only: this paper's free Writing Studio ended the day after it was due. <button type="button" class="btn small" data-act="ws-pro">See Pro</button></p>`);
+  // a paper worked on with Pro: this term's free paper can go on it (when there's one), and everything works on it again
+  const ended = freeOver(W.ro), canUse = !ended && freeLeft() > 0;
+  if (body && !body.querySelector(".ws-ro-note")) body.insertAdjacentHTML("afterbegin", `<p class="mini ws-ro-note free-unlocked" role="note">${ended ? "Read and export only: this paper's free Writing Studio ended the day after it was due." : "Read and export only: this paper's Writing Studio work was made with Studyboard Pro."} ${canUse ? `<button type="button" class="btn small" data-ws-usefree>Use This Term's Free Paper Here</button> ` : ""}<button type="button" class="btn small" data-act="ws-pro">See Pro</button></p>`);
+  const uf = body && body.querySelector("[data-ws-usefree]");
+  if (uf && !uf.__sb) { uf.__sb = true; uf.addEventListener("click", () => { const id = W.ro, tab = W.tab; useFree(id).then(ok => { if (ok) { W.ro = ""; open(id, tab); } }); }); }
   el.querySelectorAll("textarea, input:not([type=checkbox]):not([type=radio])").forEach(i => { i.readOnly = true; });
   if (el.__sbRo) return; el.__sbRo = true;
   const stop = e => {
@@ -137978,7 +138571,7 @@ function hubHtml(){
     ${W.okMsg ? `<p class="mini ws-ok" role="status">${esc(W.okMsg)}</p>` : ""}
     ${L.length ? `<ol class="ws-refs hang">${L.map((s, i) => `<li class="ws-ref"><p class="ws-cite">${citeHtml(runsFor(i))}</p><p class="mini ws-info">In ${esc(where(s).join(", "))}</p>
       <div class="ws-acts"><button type="button" class="ws-act" data-wh-copy="${i}">Copy</button><button type="button" class="ws-act" data-wh-add="${i}" ${to ? "" : "disabled"}>Add to Paper</button></div></li>`).join("")}</ol>`
-      : `<div class="ws-empty"><b>Your library is empty.</b><p class="mini">Sources you add to any paper show up here.</p></div>`}`;
+      : `<div class="ws-empty"><b>Your Library Is Empty</b><p class="mini">Sources you add to any paper show up here.</p></div>`}`;
 }
 function drawHub(fresh){
   const z = W.hub === "zotero", title = z ? "Zotero" : "My Library", n = W.z && W.z.sel ? W.z.sel.size : 0;
@@ -138381,7 +138974,7 @@ function wire(t){
   // where the draft is marked, scroll it into view inside its box
   const mk = q(".ws-dv .ws-mark"); if (mk) { const dv = mk.closest(".ws-dv"); dv.scrollTop = Math.max(0, mk.getBoundingClientRect().top - dv.getBoundingClientRect().top + dv.scrollTop - 40); }
   // Found in Your Draft
-  const F = W.found, fBtn = (sel, attr, word) => { const b = q(sel); if (!b || !F) return; const n = qa(`[${attr}]`).filter(c => c.checked).length; b.disabled = !n; b.textContent = `Add ${n} ${word}${n === 1 ? "" : "s"}`; };
+  const F = W.found, fBtn = (sel, attr, word) => { const b = q(sel); if (!b || !F) return; const n = qa(`[${attr}]`).filter(c => c.checked).length; b.disabled = !n; b.textContent = n ? `Add ${n} ${word}${n === 1 ? "" : "s"}` : `Add ${word}s`; };
   qa("[data-wf-ref]").forEach(c => c.addEventListener("change", () => { if (c.checked) F.sel.add(c.dataset.wfRef); else F.sel.delete(c.dataset.wfRef); fBtn("[data-wf-addrefs]", "data-wf-ref", "Source"); }));
   qa("[data-wf-q]").forEach(c => c.addEventListener("change", () => { F.touched.add(c.dataset.wfQ); if (c.checked) F.sel.add(c.dataset.wfQ); else F.sel.delete(c.dataset.wfQ); fBtn("[data-wf-addq]", "data-wf-q", "Quote"); }));
   qa("[data-wf-qs]").forEach(sl => sl.addEventListener("change", () => { const x = F && F.quotes.find(y => y.k === sl.dataset.wfQs); if (x) x.sid = sl.value; }));
@@ -138595,6 +139188,8 @@ svg.ws-zic{display:block;flex:none}
 .ws-note{margin:0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--accent,#2F6FE4) 9%,var(--surface))}
 .ws-empty{text-align:center;padding:22px 12px;border:1px dashed var(--line);border-radius:12px;display:grid;gap:6px}
 .ws-empty p{margin:0}
+/* a button under the empty message is its own size, in the middle (not stretched across the box) */
+.ws-empty > .btn{justify-self:center}
 .ws-bibh .mini{font-weight:400}
 .ws-refs,.ws-qs,.ws-secs,.ws-oqs,.ws-issues,.ws-picks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .ws-picks{gap:4px;max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
@@ -138685,6 +139280,8 @@ svg.ws-zic{display:block;flex:none}
 .ws-wt{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
 .ws-wt label{display:inline-flex;align-items:center;gap:6px;min-width:0}
 .ws-wt input{width:6.5em;padding:3px 6px}
+/* on a phone the box is a little narrower (still room for 30,000), so Not Sure stays on the row with Set instead of taking a line of its own */
+@media (max-width:560px){.ws-wt input{width:4.75em}}
 /* Ready to Submit */
 .ws-rdy-h{margin:0}
 .ws-ready{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -138800,7 +139397,7 @@ svg.ws-zic{display:block;flex:none}
 `;
 document.head.appendChild(css);
 
-window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, planLine, draftOf, isEssay, freeNote, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, milestoneOf, reviewHtml, planNote};
+window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, planLine, draftOf, isEssay, freeNote, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, paperOpen: id => !!(id && state.tasks[id] && !lockedFor(id) && !readOnly(id)), milestoneOf, reviewHtml, planNote};
 })();
 /* ===== module: 99-rail-toggle.js ===== */
 /* In a flashcard or quiz session on a wide screen, a small round handle on the side menu's edge (the app's own back chevron,
@@ -138937,16 +139534,22 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
      theme gets its colours and its motif sprinkled on the background (built at paint time from the theme's kit, see CMPACK.kit).
    - Subjects: 20 styles for course areas (Medicine's heartbeat lines on ECG paper, Architecture's blueprint, Teaching's chalkboard...).
    A style's background is a tile that repeats and moves and zooms with the map, kept quiet so the ideas stay the focus.
-   Boxes: box(n) with n = {w, h, root, i (0-2, a steady variant per idea)} in the box's own space (centred on 0,0) gives
+   Boxes: box(n) with n = {w, h, root, i (0-2, a steady variant per idea), fs (the words' size), fill (the box's own colour, if one was picked: a panel
+     under the words takes it too, so the words' colour always suits what's behind them)} in the box's own space (centred on 0,0) gives
      o: the outline (becomes the box's .cm-shape, so lines meet it exactly), pre/post: drawings under and over it,
      t: the words' look {ink, font (a concept-map font key), fw, up (capitals), sc (small caps), ls, dx, dy, pad (extra width), padH, fx}.
-   Lines: line(p, i) with p a cubic Bézier [[x,y] x4] gives st (the line's own style), pre/post: drawings under and over it.
+   Lines: line(p, i) with p a cubic Bézier [[x,y] x4] gives st (the line's own style), pre/post: drawings under and over it. drawLine()
+     sets how the connection is drawn (X: thickness, arrows, words on it), for the parts that depend on it (mid, cap, rail, every). tint: lines in several colours.
    Pure (no page access), between CMPACK-START and CMPACK-END, so it can be tested. */
 (() => {
 /*CMPACK-START*/
 const CMPACK = (() => {
   const f1 = v => (Math.round(v * 10) / 10).toString();
   let sd = 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  // a small seed's first numbers are all close to 0 (marks would line up at the left), so a seed is stirred before it's used
+  const seed = v => { sd = (v * 48271) % 2147483647 || 1; rnd(); rnd(); rnd(); };
+  // the connection being drawn (set by drawLine): its thickness (k), Dashed or Dotted for a string of beads, arrows at its ends, and half its label's width
+  const X0 = {k: 1, dash: "", start: false, end: false, lab: 0}; let X = X0;
   const bz = (p, t) => { const u = 1 - t; return [0, 1].map(i => u * u * u * p[0][i] + 3 * u * u * t * p[1][i] + 3 * u * t * t * p[2][i] + t * t * t * p[3][i]); };
   const ang = (p, t) => { const q = bz(p, Math.max(0, t - 0.01)), r = bz(p, Math.min(1, t + 0.01)); return Math.atan2(r[1] - q[1], r[0] - q[0]); };
   const deg = a => a * 180 / Math.PI;
@@ -138957,9 +139560,17 @@ const CMPACK = (() => {
   // points along the line: a fixed count, or one every `gap` px
   const along = (p, n, a = 0.12, b = 0.88) => Array.from({length: n}, (_, i) => { const t = n === 1 ? (a + b) / 2 : a + (b - a) * i / (n - 1); const q = bz(p, t); return {x: q[0], y: q[1], a: ang(p, t), t}; });
   // one every `gap` px; the ends stay close to the boxes on a long line too (at most about half a gap empty at each end)
-  const every = (p, gap, a = 0.08, b = 0.92) => { const L = len(p) || 1, m = gap * 0.55 / L; a = Math.min(a, m); b = Math.max(b, 1 - m); return along(p, Math.max(1, Math.round(L * (b - a) / gap) + 1), a, b); };
+  // a thicker line's bigger beads sit further apart, an arrowhead gets room, and a close-set string shows Dashed (groups) or Dotted (gaps between)
+  const every = (p, gap0, a = 0.08, b = 0.92) => { const L = len(p) || 1, gap = gap0 * Math.max(0.8, X.k), m = gap * 0.55 / L, r = (gap * 0.3 + 4) / L; a = Math.max(Math.min(a, m), X.start ? r : 0); b = Math.min(Math.max(b, 1 - m), X.end ? 1 - r : 1);
+    const q = along(p, Math.max(1, Math.round(L * (b - a) / gap) + 1), a, b); if (!X.dash || gap0 > 16) return q; X.strung = true; return q.filter((_, j) => X.dash === "dashed" ? j % 5 < 3 : j % 2 === 0); };
+  // a line running beside the line, further out on a thicker one
+  const rail = (p, o, n = 30) => offs(p, () => o * X.k, n);
   // a drawing placed on the line, turned to follow it; on a line running leftwards it's flipped, so fish, leaves and flags stay the right way up
   const at = (q, s, rot = true) => { const d = deg(q.a), left = Math.abs(((d + 540) % 360) - 180) > 90; return `<g transform="translate(${f1(q.x)} ${f1(q.y)})${rot ? ` rotate(${f1(d)})${left ? " scale(1 -1)" : ""}` : ""}">${s}</g>`; };
+  // the one drawing in the middle of a line: with words there, it moves to the open stretch before them (or is left out when there's none)
+  const mid = (p, s, rot = true, t = 0.5) => { if (X.lab) { const L = len(p), free = L / 2 - X.lab; if (free < 30) return ""; t = free / 2 / L; } return at(along(p, 1, t, t)[0], s, rot); };
+  // a drawing at the line's end (a seal, a coin): it gives way to an arrowhead there, and goes to the other end
+  const cap = (p, s) => X.end && X.start ? "" : at(X.end ? {x: p[0][0], y: p[0][1], a: 0} : {x: p[3][0], y: p[3][1], a: 0}, s, false);
   const S = (fill, stroke, sw, more) => `style="fill:${fill};stroke:${stroke};stroke-width:${sw}${more ? ";" + more : ""}"`;
   const B = n => ({x0: -n.w / 2, y0: -n.h / 2, x1: n.w / 2, y1: n.h / 2});
   const rr = (n, rx, st) => `<rect x="${f1(-n.w / 2)}" y="${f1(-n.h / 2)}" width="${f1(n.w)}" height="${f1(n.h)}" rx="${f1(Math.min(rx, n.h / 2))}" ${st}/>`;
@@ -138970,7 +139581,9 @@ const CMPACK = (() => {
   const BAT = "M-11 -1.4C-7.6 -5 -3.2 -4.4 0 -0.4C3.2 -4.4 7.6 -5 11 -1.4C7.4 -2.6 3.6 -1.6 0.9 1.8H-0.9C-3.6 -1.6 -7.4 -2.6 -11 -1.4Z";
   const LEAF = "M0 -8C3.6 -6 5.6 -2.4 5 1.2C4.4 4.2 2.4 6.4 .5 7.3L.5 9.7H-.5V7.3C-2.4 6.4 -4.4 4.2 -5 1.2C-5.6 -2.4 -3.6 -6 0 -8Z";
   // a background tile: scattered marks (seeded, so it's the same every time), kept off the tile's edges so it repeats cleanly
-  const scatter = (n, seed, w, h, f, m = 14) => { sd = seed; return Array.from({length: n}, (_, i) => f(m + rnd() * (w - 2 * m), m + rnd() * (h - 2 * m), rnd(), i)).join(""); };
+  // (each mark goes to the emptiest of a few random places, counting the tiles next door, so none overlap or line up)
+  const scatter = (n, from, w, h, f, m = 14) => { seed(from); const put = [], far = (x, y) => put.reduce((d, [a, b]) => { const dx = Math.abs(x - a), dy = Math.abs(y - b); return Math.min(d, Math.hypot(Math.min(dx, w - dx), Math.min(dy, h - dy))); }, 1e9);
+    return Array.from({length: n}, (_, i) => { let best = null, bd = -1; for (let k = 0; k < 14; k++) { const x = m + rnd() * (w - 2 * m), y = m + rnd() * (h - 2 * m), d = far(x, y); if (d > bd) { bd = d; best = [x, y]; } } put.push(best); return f(best[0], best[1], rnd(), i); }).join(""); };
   const tile = (w, h, body) => ({w, h, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`});
 
   const P = {};
@@ -138978,15 +139591,15 @@ const CMPACK = (() => {
   P.sakura = {name: "Sakura", group: "theme", base: "#FFF6F9", desc: "Cherry-branch lines with blossoms; petal-pink boxes.",
     tile: tile(220, 200, scatter(7, 3, 220, 200, (x, y, r) => `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="4.2" ry="2.6" fill="#F4A6C0" opacity="${f1(0.35 + r * 0.25)}" transform="rotate(${f1(r * 180)} ${f1(x)} ${f1(y)})"/>`)),
     line: p => ({st: "stroke:#5B3A33;stroke-width:3.4;stroke-linecap:round", post: every(p, 30, 0.2, 0.8).map((q, i) => i % 2 ? `<circle cx="${f1(q.x)}" cy="${f1(q.y - 4)}" r="2.6" fill="#E7799C"/>` : flower(q.x, q.y - 5, 7, "#F6A9C2")).join("")}),
-    box: n => { const {x0, y0} = B(n); return {o: rr(n, n.h / 2, S(n.root ? "#F7B3C8" : "#FFF2F6", "#E486A6", 2, SH)), post: flower(x0 + n.h / 2, 0, Math.min(7, n.h / 2 - 9), "#F48FB1"), t: {ink: n.root ? "#6B1F3A" : "#8A2C4F", fw: 800, dx: 8, pad: 18}}; }};
+    box: n => { const {x0, y0} = B(n); return {o: rr(n, n.h / 2, S(n.root ? "#F7B3C8" : "#FFF2F6", "#E486A6", 2, SH)), post: flower(x0 + Math.min(18, n.h / 2), 0, Math.min(7, n.h / 2 - 9), "#F48FB1"), t: {ink: n.root ? "#6B1F3A" : "#8A2C4F", fw: 800, dx: 8, pad: 18}}; }};
   P.forest = {name: "Forest", group: "theme", base: "#F3F8F1", desc: "Wooden trail signs joined by pine branches.",
     tile: tile(220, 220, scatter(5, 5, 220, 220, (x, y, r) => `<path transform="translate(${f1(x)} ${f1(y)}) scale(${f1(0.7 + r * 0.5)})" d="M0-10L6-2H3L8 5H-8L-3-2H-6Z" fill="#7FB07A" opacity=".24"/>`)),
     line: p => ({st: "stroke:#6B4A2B;stroke-width:3.2;stroke-linecap:round", post: every(p, 13).map(q => at(q, `<path d="M0 0l-6-7M0 0l-6 7" stroke="#2F6B3A" stroke-width="2" stroke-linecap="round" fill="none"/>`)).join("")}),
-    box: n => { const {x0, y0, x1, y1} = B(n); return {o: rr(n, 4, S(n.root ? "#8A5A2E" : "#B57C45", "#5A3A1C", 2.2, SH)),
+    box: n => { const {x0, y0, x1, y1} = B(n); return {o: rr(n, 4, S(n.root ? "#74471F" : "#96612F", "#5A3A1C", 2.2, SH)),
       post: `<path d="M${f1(x0 + 6)} ${f1(-6)}h${f1(n.w * 0.55)}M${f1(x0 + n.w * 0.3)} 9h${f1(n.w * 0.6)}" stroke="#00000022" stroke-width="1.4"/>` + [[x0 + 6, y0 + 6], [x1 - 6, y0 + 6], [x0 + 6, y1 - 6], [x1 - 6, y1 - 6]].map(([x, y]) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="1.8" fill="#3D2812"/>`).join("") + (n.root ? `<path d="M${f1(x0)} ${f1(y0 + 4)}q${f1(n.w / 4)} -8 ${f1(n.w / 2)} -2t${f1(n.w / 2)} 0v-2h${f1(-n.w)}z" fill="#5F9A46"/>` : ""), t: {ink: "#FFF6E6", fw: 800}}; }};
   P.ocean = {name: "Ocean", group: "theme", base: "#F0F9FC", desc: "Rope lines from the harbour; a lifebuoy main idea.",
     tile: tile(240, 160, [0, 1, 2, 3].map(j => `<path d="M${-12 + (j % 2) * 24} ${20 + j * 40}${"q12 -6 24 0t24 0".repeat(6)}" fill="none" stroke="#8FD0E6" stroke-width="1.4" opacity=".45" stroke-dasharray="${50 + j * 9} 70"/>`).join("")),
-    line: p => ({st: "stroke:#C9A46A;stroke-width:5.5;stroke-linecap:round", post: `<path d="${D(p)}" fill="none" stroke="#8F6A37" stroke-width="5.5" stroke-dasharray="2.5 3.5"/>`}),
+    arrow: "#8F6A37", line: p => ({st: "stroke:#C9A46A;stroke-width:5.5;stroke-linecap:round", post: `<path d="${D(p)}" fill="none" stroke="#8F6A37" stroke-width="5.5" stroke-dasharray="2.5 3.5"/>`}),
     box: n => n.root ? {o: rr(n, n.h / 2, S("#fff", "#fff", 7, SH)), post: rr(n, n.h / 2, `fill="none" stroke="#E8463C" stroke-width="7" pathLength="8" stroke-dasharray="1 1"`), t: {ink: "#0D4F70", fw: 800}}
       : {o: rr(n, 10, S("#E9F8FB", "#1E86AD", 2, SH)), post: `<path d="M${f1(-n.w / 2 + 8)} ${f1(n.h / 2 - 6)}q6-4 12 0t12 0" stroke="#7CC9E0" fill="none" stroke-width="1.6"/>`, t: {ink: "#0D4F70", fw: 800}}};
   P.galaxy = {name: "Galaxy", group: "theme", base: "#F6F3FF", desc: "Constellation lines; planet boxes with a ringed main idea.",
@@ -139002,7 +139615,7 @@ const CMPACK = (() => {
       : {o: rr(n, 8, S("#F3E5CF", "#8B5E3C", 1.8, SH)), post: `<rect x="${f1(-n.w / 2 + 4)}" y="${f1(-n.h / 2 + 4)}" width="${f1(n.w - 8)}" height="${f1(n.h - 8)}" rx="5" fill="none" stroke="#B08A63" stroke-dasharray="3 3"/>`, t: {ink: "#4A2E1A", fw: 800}}};
   P.halloween = {name: "Halloween", group: "theme", base: "#F4F0F8", desc: "A jack-o'-lantern, little tombstones and spider-silk lines.",
     tile: tile(240, 220, scatter(3, 11, 240, 220, (x, y, r) => `<path transform="translate(${f1(x)} ${f1(y)}) scale(${f1(0.6 + r * 0.4)})" d="${BAT}" fill="#6B5A8A" opacity=".2"/>`, 24) + scatter(6, 12, 240, 220, (x, y) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="1" fill="#F08A24" opacity=".45"/>`)),
-    line: (p, i) => ({st: "stroke:#5A4A78;stroke-width:1.6;stroke-dasharray:7 2 1 2", post: i === 1 ? at(Object.assign(along(p, 1, 0.5, 0.5)[0], {a: 0}), `<path transform="translate(0 -8)" d="${BAT}" fill="#3B2A52"/>`) : ""}),
+    line: (p, i) => ({st: "stroke:#5A4A78;stroke-width:1.6;stroke-dasharray:7 2 1 2", post: i === 1 ? mid(p, `<path transform="translate(0 -8)" d="${BAT}" fill="#3B2A52"/>`, false) : ""}),
     box: n => { const {x0, y0, x1, y1} = B(n); if (n.root) return {o: rr(n, 24, S("#F28A22", "#B85A0C", 2.2, SH)), post: [-0.3, 0, 0.3].map(f => `<path d="M${f1(f * n.w)} ${f1(y0 + 3)}q${f1(f * 14)} ${f1(n.h / 2 - 3)} 0 ${f1(n.h - 6)}" stroke="#C7650F" fill="none" stroke-width="1.6" opacity=".7"/>`).join("") + `<path d="M-2 ${f1(y0)}q2-9 9-10" stroke="#4F7A2A" stroke-width="4" fill="none" stroke-linecap="round"/>`, t: {ink: "#3D1700", fw: 800}};
       const r = Math.min(16, n.h / 2); return {o: `<path d="M${f1(x0)} ${f1(y1)}V${f1(y0 + r)}a${f1(r)} ${f1(r)} 0 0 1 ${f1(r)}-${f1(r)}H${f1(x1 - r)}a${f1(r)} ${f1(r)} 0 0 1 ${f1(r)} ${f1(r)}V${f1(y1)}z" ${S("#EEE8F6", "#6B5A8A", 2, SH)}/>`, t: {ink: "#3B2A52", fw: 800}}; }};
   P.reading = {name: "Reading Room", group: "theme", base: "#FBF6EE", desc: "Every box is a leather book spine; ribbon bookmark lines.",
@@ -139012,35 +139625,37 @@ const CMPACK = (() => {
   P.music = {name: "Music Room", group: "theme", base: "#FBF8FF", desc: "Music-staff lines with notes; a vinyl-record main idea.",
     tile: tile(260, 200, [30, 130].map(y => [0, 5, 10, 15, 20].map(o => `<path d="M0 ${y + o}H260" stroke="#B9ADE0" stroke-width=".7" opacity=".4"/>`).join("")).join("") + `<text x="50" y="44" font-size="15" fill="#9B8CD0" opacity=".45">♪</text><text x="180" y="146" font-size="15" fill="#9B8CD0" opacity=".45">♫</text>`),
     // the staff's five lines meet in a point at each end, so every one of them reaches the box
-    line: p => ({st: "stroke:#7B6AA8;stroke-width:.9", pre: [-6, -3, 3, 6].map(o => `<path d="${offs(p, t => o * Math.min(1, t * 7, (1 - t) * 7), 40)}" fill="none" stroke="#7B6AA8" stroke-width=".9"/>`).join(""), post: along(p, 2, 0.38, 0.62).map((q, i) => `<text x="${f1(q.x)}" y="${f1(q.y + 4)}" font-size="15" fill="#4C3A7A" text-anchor="middle">${i ? "♫" : "♪"}</text>`).join("")}),
+    line: p => ({st: "stroke:#7B6AA8;stroke-width:.9", pre: [-6, -3, 3, 6].map(o => `<path d="${offs(p, t => o * X.k * Math.min(1, t * 7, (1 - t) * 7), 40)}" fill="none" stroke="#7B6AA8" stroke-width=".9"/>`).join(""), post: along(p, 2, 0.38, 0.62).map((q, i) => `<text x="${f1(q.x)}" y="${f1(q.y + 4)}" font-size="15" fill="#4C3A7A" text-anchor="middle">${i ? "♫" : "♪"}</text>`).join("")}),
     box: n => n.root ? {o: rr(n, n.h / 2, S("#1D1A24", "#000", 1, SH)), post: [6, 11].map(o => `<rect x="${f1(-n.w / 2 + o)}" y="${f1(-n.h / 2 + o)}" width="${f1(n.w - 2 * o)}" height="${f1(n.h - 2 * o)}" rx="${f1(n.h / 2 - o)}" fill="none" stroke="#ffffff1c"/>`).join(""), t: {ink: "#E7DCFF", fw: 800}}
       : {o: rr(n, 4, S("#FFFBF3", "#5A4680", 1.8, SH)), post: `<path d="M${f1(-n.w / 2 + 6)} ${f1(n.h / 2 - 7)}h${f1(n.w - 12)}M${f1(-n.w / 2 + 6)} ${f1(n.h / 2 - 4)}h${f1(n.w - 12)}" stroke="#C9BFE0" stroke-width=".8"/>`, t: {ink: "#3A2A62", fw: 800}}};
   P.autumn = {name: "Autumn", group: "theme", base: "#FDF7EF", desc: "Dirt-path lines with a falling leaf; orchard-sign boxes.",
     tile: tile(220, 220, scatter(5, 17, 220, 220, (x, y, r) => `<path transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(r * 360)}) scale(.75)" d="${LEAF}" fill="${["#E0622A", "#E8A33A", "#B5532C"][Math.floor(r * 3)]}" opacity=".28"/>`)),
-    line: p => ({st: "stroke:#D9B98A;stroke-width:8;stroke-linecap:round", post: `<path d="${D(p)}" fill="none" stroke="#B08850" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round"/>` + at(Object.assign(along(p, 1, 0.55, 0.55)[0], {a: 0.5}), `<path transform="translate(0 -12)" d="${LEAF}" fill="#E0622A"/>`)}),
-    box: n => ({o: rr(n, 10, S(n.root ? "#C8542A" : ["#E8A33A", "#D9733A", "#A3552E"][n.i], "#7A3A18", 2, SH)), t: {ink: "#FFF7EA", fw: 800}})};
+    arrow: "#8A6234", line: p => ({st: "stroke:#D9B98A;stroke-width:8;stroke-linecap:round", post: `<path d="${D(p)}" fill="none" stroke="#B08850" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round"/>` + mid(p, `<path transform="rotate(28) translate(0 -12)" d="${LEAF}" fill="#D9531E"/>`, false, 0.55)}),
+    box: n => ({o: rr(n, 10, S(n.root ? "#A63D18" : ["#EBAA45", "#BB5019", "#7F4122"][n.i], "#6B3114", 2, SH)), t: {ink: !n.root && n.i === 0 ? "#4A2408" : "#FFF7EA", fw: 800}})};
   P.winter = {name: "Winter", group: "theme", base: "#F4F8FC", desc: "Snow-capped boxes and ski-track lines.",
     tile: tile(220, 220, scatter(7, 19, 220, 220, (x, y, r) => r > 0.5 ? `<g transform="translate(${f1(x)} ${f1(y)}) scale(${f1(0.6 + r * 0.4)})" stroke="#9FC3DD" stroke-width="1.4" opacity=".45" stroke-linecap="round"><path d="M0-6V6M-5.2-3L5.2 3M-5.2 3L5.2-3"/></g>` : `<circle cx="${f1(x)}" cy="${f1(y)}" r="1.6" fill="#B9D3E8" opacity=".7"/>`)),
-    arrow: "#8FB6D6", line: p => ({st: "stroke:transparent;stroke-width:6", pre: [-2.5, 2.5].map(o => `<path d="${offs(p, () => o, 30)}" fill="none" stroke="#8FB6D6" stroke-width="1.5"/>`).join("")}),
-    box: n => { const {x0, y0} = B(n), bumps = Math.max(2, Math.round(n.w / 22)); let d = `M${f1(x0)} ${f1(y0 + 6)}`; for (let j = 0; j < bumps; j++) d += `q${f1(n.w / bumps / 2)} -${j % 2 ? 9 : 12} ${f1(n.w / bumps)} 0`; return {o: rr(n, 9, S(n.root ? "#3C6C96" : "#F7FBFF", n.root ? "#244A6B" : "#86AED0", 2, SH)), post: `<path d="${d}v3h${f1(-n.w)}z" fill="#fff" stroke="#C8DCEF" stroke-width="1"/>`, t: {ink: n.root ? "#fff" : "#24496B", fw: 800, dy: 2}}; }};
+    arrow: "#5E8DB5", line: p => ({st: "stroke:transparent;stroke-width:6", pre: [-2.5, 2.5].map(o => `<path d="${rail(p, o)}" fill="none" stroke="#7FA9CC" stroke-width="1.5"/>`).join("")}),
+    box: n => { const {x0, y0, x1} = B(n), k = Math.max(3, Math.round(n.w / 17)), s = (n.w + 3) / k;
+      // a blanket of snow over the top edge, hanging down in soft drips
+      let d = `M${f1(x0 - 1.5)} ${f1(y0 + 5)}Q${f1(x0 - 1.5)} ${f1(y0 - 3)} ${f1(x0 + 8)} ${f1(y0 - 3)}Q0 ${f1(y0 - 5)} ${f1(x1 - 8)} ${f1(y0 - 3)}Q${f1(x1 + 1.5)} ${f1(y0 - 3)} ${f1(x1 + 1.5)} ${f1(y0 + 5)}`; for (let j = 0; j < k; j++) d += `q${f1(-s / 2)} ${j % 3 === 1 ? 11 : 6} ${f1(-s)} 0`; return {o: rr(n, 9, S(n.root ? "#3C6C96" : "#F7FBFF", n.root ? "#244A6B" : "#86AED0", 2, SH)), post: `<path d="${d}Z" fill="#fff" stroke="#A9C6DF" stroke-width="1" stroke-linejoin="round"/>`, t: {ink: n.root ? "#fff" : "#24496B", fw: 800, dy: 3, padH: 4}}; }};
   P.arctic = {name: "Arctic", group: "theme", base: "#F3F9FC", desc: "Aurora-ribbon lines and frosted ice-block boxes.",
     defs: `<linearGradient id="pk-aur2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4FC9A5"/><stop offset="1" stop-color="#7A6BE8"/></linearGradient>`,
     tile: tile(260, 180, `<path d="M0 30C80 6 160 54 260 28" fill="none" stroke="#6FB8F2" stroke-width="10" opacity=".08"/><path d="M0 40C80 16 160 64 260 38" fill="none" stroke="#5EE0B5" stroke-width="3" opacity=".14"/>` + scatter(4, 23, 260, 180, (x, y) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="1.4" fill="#9CC8E4" opacity=".6"/>`)),
-    line: (p, i) => { const c = ["#4FD1A5", "#6FB8F2", "#A68BF5"][i]; return {st: `stroke:${c};stroke-width:6;stroke-linecap:round;opacity:.85;filter:drop-shadow(0 0 3px ${c})`, post: `<path d="${D(p)}" fill="none" stroke="#fff" stroke-width="1.2" opacity=".8"/>`}; },
-    box: n => ({o: rr(n, 6, S(n.root ? "url(#pk-aur2)" : "#EEF8FD", n.root ? "#4D8FBF" : "#9CC8E4", 2, SH)), post: `<path d="M${f1(-n.w / 2 + 6)} ${f1(-n.h / 2 + 5)}l14 0l-10 8z" fill="#fff" opacity=".9"/>`, t: {ink: n.root ? "#fff" : "#1D4D70", fw: 800}})};
+    arrow: "#3C82B4", line: (p, i) => { const c = ["#4FD1A5", "#6FB8F2", "#A68BF5"][i]; return {st: `stroke:${c};stroke-width:6;stroke-linecap:round;opacity:.85;filter:drop-shadow(0 0 3px ${c})`, post: `<path d="${D(p)}" fill="none" stroke="#fff" stroke-width="1.2" opacity=".8"/>`}; },
+    box: n => ({o: rr(n, 6, S(n.root ? "url(#pk-aur2)" : "#EEF8FD", n.root ? "#4D8FBF" : "#9CC8E4", 2, SH)), post: `<path d="M${f1(-n.w / 2 + 5)} ${f1(-n.h / 2 + 4)}h13l-13 9z" fill="${n.root ? "#fff" : "#C9E6F5"}" opacity=".8"/>`, t: {ink: n.root ? "#fff" : "#1D4D70", fw: 800, halo: n.root ? "#235A86" : ""}})};
   P.candy = {name: "Candy Land", group: "theme", base: "#FFF7FB", desc: "Wrapped-sweet boxes and striped candy-cane lines.",
     tile: tile(200, 200, scatter(12, 29, 200, 200, (x, y, r) => `<rect x="${f1(x)}" y="${f1(y)}" width="8" height="2.6" rx="1.3" fill="${["#F56FA8", "#A98CF5", "#59C7C0", "#F8B84A"][Math.floor(r * 4)]}" opacity=".32" transform="rotate(${f1(r * 360)} ${f1(x)} ${f1(y)})"/>`)),
-    line: p => ({st: "stroke:#fff;stroke-width:6.5;stroke-linecap:round;filter:drop-shadow(0 0 1px #F0609A88)", post: `<path d="${D(p)}" fill="none" stroke="#F0609A" stroke-width="6.5" stroke-dasharray="5 5"/>`}),
-    box: n => { const c = n.root ? "#F56FA8" : ["#A98CF5", "#59C7C0", "#F8B84A"][n.i], {x0, x1} = B(n), k = Math.min(12, n.h / 2 - 4); return {pre: `<path d="M${f1(x0 + 2)} 0l-14 -${f1(k)}v${f1(2 * k)}zM${f1(x1 - 2)} 0l14 -${f1(k)}v${f1(2 * k)}z" fill="${c}" opacity=".85"/>`, o: rr(n, n.h / 2, S(c, "#fff", 2.5, SH)), t: {ink: "#fff", fw: 800}}; }};
+    arrow: "#D6336C", line: p => ({st: "stroke:#fff;stroke-width:6.5;stroke-linecap:round;filter:drop-shadow(0 0 1px #F0609A88)", post: `<path d="${D(p)}" fill="none" stroke="#F0609A" stroke-width="6.5" stroke-dasharray="5 5"/>`}),
+    box: n => { const c = n.root ? "#F56FA8" : ["#A98CF5", "#59C7C0", "#F8B84A"][n.i], {x0, x1} = B(n), k = Math.min(12, n.h / 2 - 4); return {pre: `<path d="M${f1(x0 + 2)} 0l-14 -${f1(k)}v${f1(2 * k)}zM${f1(x1 - 2)} 0l14 -${f1(k)}v${f1(2 * k)}z" fill="${c}" opacity=".85"/>`, o: rr(n, n.h / 2, S(c, "#fff", 2.5, SH)), t: {ink: "#fff", fw: 800, halo: n.root ? "#A3215C" : ["#5B3FB0", "#14706B", "#945000"][n.i]}}; }};
   P.baking = {name: "Bake Shop", group: "theme", base: "#FFFAFB", desc: "Pastry boxes with a striped awning; bunting lines.",
     defs: `<pattern id="pk-awn" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#fff"/><rect width="5" height="10" fill="#F48FB1"/></pattern>`,
     tile: tile(56, 56, `<rect width="28" height="56" fill="#F7C6D4" opacity=".2"/>`),
-    line: p => ({st: "stroke:#C48A97;stroke-width:1.3", post: every(p, 20, 0.12, 0.88).map((q, i) => at(q, `<path d="M-4.5 0h9l-4.5 8z" fill="${["#F48FB1", "#8FD3C8", "#FFD166"][i % 3]}"/>`)).join("")}),
+    arrow: "#A9536B", line: p => ({st: "stroke:#C48A97;stroke-width:1.3", post: every(p, 20, 0.12, 0.88).map((q, i) => at(q, `<path d="M-4.5 0h9l-4.5 8z" fill="${["#F48FB1", "#8FD3C8", "#FFD166"][i % 3]}"/>`)).join("")}),
     box: n => { const {x0, y0} = B(n), k = Math.max(2, Math.round(n.w / 10)); return {o: rr(n, 6, S(n.root ? "#FDE2EA" : "#FFF8FA", "#D97A96", 2, SH)), post: `<path d="M${f1(x0 + 1)} ${f1(y0 + 13)}V${f1(y0 + 6)}a5 5 0 0 1 5 -5H${f1(-x0 - 6)}a5 5 0 0 1 5 5V${f1(y0 + 13)}z" fill="url(#pk-awn)"/><path d="M${f1(x0)} ${f1(y0 + 13)}${("q" + f1(n.w / k / 4) + " 4 " + f1(n.w / k / 2) + " 0t" + f1(n.w / k / 2) + " 0").repeat(k)}" fill="none" stroke="#D97A96" stroke-width="1.4"/>`, t: {ink: "#8A2C4F", fw: 800, dy: 5, padH: 10}}; }};
   P.gaming = {name: "Gaming", group: "theme", base: "#F8F6FF", desc: "Pixel-block boxes and trails of spinning coins.",
     tile: tile(128, 128, `<path d="M128 0H0V128" fill="none" stroke="#D9D0FB" stroke-width="1.6" opacity=".7"/><path d="M64 0V128M0 64H128" stroke="#E6E0FC" stroke-width=".8"/><ellipse cx="96" cy="32" rx="3" ry="4.5" fill="#F7C234" opacity=".35"/>`),
-    arrow: "#C98A0E", line: p => ({st: "stroke:#F7C234;stroke-width:1;stroke-dasharray:1 13;opacity:.01", post: every(p, 15, 0.06, 0.94).map((q, j) => `<ellipse cx="${f1(q.x)}" cy="${f1(q.y)}" rx="${[4, 3, 1.4, 3][j % 4]}" ry="4.5" fill="#F7C234" stroke="#C98A0E" stroke-width="1"/>`).join("")}),
-    box: n => { const {x0, y0} = B(n), s = 4; return {o: `<path d="M${f1(x0 + s)} ${f1(y0)}h${f1(n.w - 2 * s)}v${s}h${s}v${f1(n.h - 2 * s)}h${-s}v${s}h${f1(-(n.w - 2 * s))}v${-s}h${-s}v${f1(-(n.h - 2 * s))}h${s}z" ${S(n.root ? "#F5B82E" : "#8A6CF2", "#2A1F4D", 2, SH)}/>`, post: `<rect x="${f1(x0 + 5)}" y="${f1(y0 + 4)}" width="${f1(n.w - 10)}" height="4" fill="#ffffff55"/>`, t: {ink: n.root ? "#4A2A00" : "#fff", font: "mono", fw: 800}}; }};
+    arrow: "#A86F00", line: p => ({st: "stroke:#D9A21B;stroke-width:1.2", post: every(p, 15, 0.06, 0.94).map((q, j) => `<ellipse cx="${f1(q.x)}" cy="${f1(q.y)}" rx="${[4, 3, 1.4, 3][j % 4]}" ry="4.5" fill="#F7C234" stroke="#C98A0E" stroke-width="1"/>`).join("")}),
+    box: n => { const {x0, y0} = B(n), s = 4; return {o: `<path d="M${f1(x0 + s)} ${f1(y0)}h${f1(n.w - 2 * s)}v${s}h${s}v${f1(n.h - 2 * s)}h${-s}v${s}h${f1(-(n.w - 2 * s))}v${-s}h${-s}v${f1(-(n.h - 2 * s))}h${s}z" ${S(n.root ? "#F5B82E" : "#6D4FDB", "#2A1F4D", 2, SH)}/>`, post: `<rect x="${f1(x0 + 5)}" y="${f1(y0 + 4)}" width="${f1(n.w - 10)}" height="4" fill="#ffffff55"/>`, t: {ink: n.root ? "#4A2A00" : "#fff", font: "mono", fw: 800}}; }};
   P.xmas = {name: "Christmas", group: "theme", base: "#FBF8F3", desc: "Wrapped-gift boxes joined by strings of fairy lights.",
     tile: tile(220, 220, scatter(6, 31, 220, 220, (x, y) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="1.6" fill="#C9D6E0" opacity=".8"/>`) + `<path d="M110 40l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6-4.5-4 6-1z" fill="#E8C35A" opacity=".25"/>`),
     line: p => ({st: "stroke:#2D4A2E;stroke-width:1.4", post: every(p, 22, 0.1, 0.9).map((q, j) => { const c = ["#FF5A5A", "#FFD84A", "#5AD1FF", "#7BE07B"][j % 4]; return `<circle cx="${f1(q.x)}" cy="${f1(q.y + 4)}" r="7" fill="${c}" opacity=".25"/><ellipse cx="${f1(q.x)}" cy="${f1(q.y + 4)}" rx="2.6" ry="3.6" fill="${c}"/>`; }).join("")}),
@@ -139052,46 +139667,46 @@ const CMPACK = (() => {
     line: p => { const L = len(p), c = L * 0.62, ecg = (t, d) => { const u = d - c; if (u < 0 || u > 34) return 0; return u < 4 ? -u * 0.8 : u < 7 ? -3.2 + (u - 4) : u < 10 ? -(u - 7) * 5 : u < 14 ? -15 + (u - 10) * 7 : u < 17 ? 13 - (u - 14) * 5 : u < 20 ? -2 + (u - 17) * 0.7 : u < 34 ? -Math.sin((u - 20) / 14 * Math.PI) * 4 : 0; };
       const d = L > 80 ? offs(p, ecg, Math.round(L / 1.5)) : D(p); return {st: "stroke:#E03150;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round", d, pre: `<path d="${d}" fill="none" stroke="#E03150" stroke-width="7" opacity=".12" stroke-linejoin="round"/>`}; },
     box: n => { const {x0, y0, y1} = B(n); if (n.root) return {o: rr(n, 12, S("#fff", "#E03150", 2.4, SH)), post: `<circle cx="${f1(x0 + 22)}" cy="0" r="13" fill="#E03150"/><path d="M${f1(x0 + 19)} -8h6v5h5v6h-5v5h-6v-5h-5v-6h5z" fill="#fff"/>`, t: {ink: "#7A1027", fw: 800, dx: 14, pad: 30}};
-      const c = ["#339AF0", "#20C997", "#FF8787"][n.i], cap = 30, r = n.h / 2; return {o: rr(n, r, S("#fff", c, 2, SH)), post: `<path d="M${f1(x0 + r)} ${f1(y0 + 1)}H${f1(x0 + cap)}V${f1(y1 - 1)}H${f1(x0 + r)}A${f1(r - 1)} ${f1(r - 1)} 0 0 1 ${f1(x0 + r)} ${f1(y0 + 1)}Z" fill="${c}"/><path d="M${f1(x0 + cap)} ${f1(y0 + 1)}V${f1(y1 - 1)}" stroke="${c}" stroke-width="2"/><ellipse cx="${f1(x0 + 15)}" cy="${f1(y0 + 10)}" rx="6" ry="2.6" fill="#fff" opacity=".55"/>`, t: {ink: "#0B3A5C", fw: 700, dx: 14, pad: 28}}; }};
+      const c = ["#339AF0", "#20C997", "#FF8787"][n.i], cap = 30, r = Math.min(cap, n.h / 2); return {o: rr(n, r, S("#fff", c, 2, SH)), post: `<path d="M${f1(x0 + r)} ${f1(y0 + 1)}H${f1(x0 + cap)}V${f1(y1 - 1)}H${f1(x0 + r)}a${f1(r - 1)} ${f1(r - 1)} 0 0 1 ${f1(1 - r)} ${f1(1 - r)}V${f1(y0 + r)}a${f1(r - 1)} ${f1(r - 1)} 0 0 1 ${f1(r - 1)} ${f1(1 - r)}Z" fill="${c}"/><path d="M${f1(x0 + cap)} ${f1(y0 + 1)}V${f1(y1 - 1)}" stroke="${c}" stroke-width="2"/><ellipse cx="${f1(x0 + 15)}" cy="${f1(y0 + 10)}" rx="6" ry="2.6" fill="#fff" opacity=".55"/>`, t: {ink: "#0B3A5C", fw: 700, dx: 14, pad: 28}}; }};
   P.law = {name: "Law", group: "subject", base: "#FFF7CF", desc: "A yellow legal pad, case-folder boxes and wax-sealed lines.",
     tile: tile(80, 19, `<path d="M0 18.5H80" stroke="#9CC3E6" stroke-width=".8"/>`),
-    line: p => ({st: "stroke:#5A3A22;stroke-width:2", post: `<circle cx="${f1(p[3][0])}" cy="${f1(p[3][1])}" r="5" fill="#B3261E"/><circle cx="${f1(p[3][0])}" cy="${f1(p[3][1])}" r="2.7" fill="none" stroke="#E5675E" stroke-width="1"/>`}),
+    line: p => ({st: "stroke:#5A3A22;stroke-width:2", post: cap(p, `<circle r="5" fill="#B3261E"/><circle r="2.7" fill="none" stroke="#E5675E" stroke-width="1"/>`)}),
     box: n => { const {x0, y0, x1, y1} = B(n); if (n.root) return {o: rr(n, 6, S("#2F4A3A", "#1B2E23", 2, SH)), post: `<rect x="${f1(x0 + 4)}" y="${f1(y0 + 4)}" width="${f1(n.w - 8)}" height="${f1(n.h - 8)}" rx="3" fill="none" stroke="#C9A54A" stroke-width="1.2"/><rect x="${f1(x0 + 7)}" y="${f1(y0 + 7)}" width="${f1(n.w - 14)}" height="${f1(n.h - 14)}" rx="2" fill="none" stroke="#C9A54A" stroke-width=".5"/>`, t: {ink: "#ECD48D", font: "serif", fw: 700, sc: true, ls: 1.2, pad: 10}};
-      return {o: `<path d="M${f1(x0)} ${f1(y0 - 8)}h40l7 8H${f1(x1)}V${f1(y1)}H${f1(x0)}Z" ${S("#ECC977", "#A9802F", 1.6, SH)}/>`, post: `<rect x="${f1(x0 + 8)}" y="${f1(-10)}" width="${f1(n.w - 16)}" height="21" rx="1.5" fill="#FFFEF6" stroke="#D6C08A"/>`, t: {ink: "#2F2216", font: "serif", fw: 700, pad: 22, dy: 1}}; }};
+      const lh = Math.max(21, (n.fs || 13) * 1.55); return {o: `<path d="M${f1(x0)} ${f1(y0 - 8)}h40l7 8H${f1(x1)}V${f1(y1)}H${f1(x0)}Z" ${S("#ECC977", "#A9802F", 1.6, SH)}/>`, post: `<rect x="${f1(x0 + 8)}" y="${f1(0.5 - lh / 2)}" width="${f1(n.w - 16)}" height="${f1(lh)}" rx="1.5" fill="${n.fill || "#FFFEF6"}" stroke="#D6C08A"/>`, t: {ink: "#2F2216", font: "serif", fw: 700, pad: 22, dy: 1}}; }};
   P.fin = {name: "Business & Finance", group: "subject", base: "#F7FAF8", desc: "Faint candlesticks, ticker cards and a trading-terminal main idea.",
     tile: tile(234, 200, (() => { sd = 11; let v = 100, s = ""; for (let i = 0; i < 12; i++) { const o = v, c = v + (rnd() - 0.5) * 26, hi = Math.min(o, c) - rnd() * 10, lo = Math.max(o, c) + rnd() * 10, x = 10 + i * 19.5, up = c < o; s += `<path d="M${f1(x)} ${f1(hi)}V${f1(lo)}" stroke="${up ? "#2F9E44" : "#E03131"}"/><rect x="${f1(x - 4)}" y="${f1(Math.min(o, c))}" width="8" height="${f1(Math.max(2, Math.abs(c - o)))}" fill="${up ? "#2F9E44" : "#E03131"}"/>`; v = c; } return `<path d="M0 40H234M0 160H234" stroke="#D7E3DB" stroke-dasharray="3 4"/><g opacity=".12">${s}</g>`; })()),
-    line: (p, i) => ({st: `stroke:${i === 2 ? "#E03131" : "#2F9E44"};stroke-width:2.4`}),
+    tint: true, line: (p, i) => ({st: `stroke:${i === 2 ? "#E03131" : "#2F9E44"};stroke-width:2.4`}),
     box: n => { const {x0, y0, x1, y1} = B(n); if (n.root) return {o: rr(n, 9, S("#0F2219", "#2F9E44", 1.6, SH)), post: `<polyline points="${[0, 6, 3, 9, 6, 4, 10, 2].map((v, j) => `${f1(x0 + 10 + j * (n.w - 20) / 7)},${f1(y1 - 6 - v)}`).join(" ")}" fill="none" stroke="#51CF66" stroke-width="1.4" opacity=".55"/>`, t: {ink: "#8CF5A4", font: "mono", fw: 800, dy: -3, padH: 6}};
       const c = n.i === 2 ? "#E03131" : "#2F9E44"; return {o: rr(n, 8, S("#fff", "#CFDCD3", 1.4, SH)), post: `<path d="M${f1(x0 + 1)} ${f1(y0 + 8)}a7 7 0 0 1 7-7h2V${f1(y1 - 1)}h-2a7 7 0 0 1-7-7z" fill="${c}"/><path d="M${f1(x1 - 14)} ${f1(y0 + 11)}l4 -5 4 5" fill="none" stroke="${c}" stroke-width="1.6" transform="${n.i === 2 ? `rotate(180 ${f1(x1 - 10)} ${f1(y0 + 8.5)})` : ""}"/>`, t: {ink: "#163A22", fw: 700, dx: 2, pad: 16}}; }};
   P.lang = {name: "Languages", group: "subject", base: "#FFFAF3", desc: "Speech-bubble boxes with flag stripes; faint letters from many alphabets.",
     tile: tile(240, 220, scatter(6, 5, 240, 220, (x, y, r, i) => `<text x="${f1(x)}" y="${f1(y)}" font-family="Georgia,serif" font-size="${f1(18 + r * 16)}" fill="#E8590C" opacity=".08" transform="rotate(${f1(r * 30 - 15)} ${f1(x)} ${f1(y)})">${"AéñßЖΩçλ"[i % 8]}</text>`, 26)),
-    line: p => ({st: "stroke:#F08C00;stroke-width:2;stroke-dasharray:6 5;stroke-linecap:round"}),
-    box: n => { const {x0, y0, x1, y1} = B(n); if (n.root) return {o: `<path d="M${f1(x0 + 12)} ${f1(y0)}H${f1(x1 - 12)}a12 12 0 0 1 12 12v${f1(n.h - 24)}a12 12 0 0 1-12 12H${f1(x0 + 40)}l-14 12 2-12H${f1(x0 + 12)}a12 12 0 0 1-12-12V${f1(y0 + 12)}a12 12 0 0 1 12-12z" ${S("#FF922B", "#E8590C", 2, SH)}/>`, t: {ink: "#fff", fw: 800}};
+    line: p => ({st: "stroke:#E07B00;stroke-width:2;stroke-dasharray:6 5;stroke-linecap:round"}), arrow: "#C76A00",
+    box: n => { const {x0, y0, x1, y1} = B(n); if (n.root) return {o: `<path d="M${f1(x0 + 12)} ${f1(y0)}H${f1(x1 - 12)}a12 12 0 0 1 12 12v${f1(n.h - 24)}a12 12 0 0 1-12 12H${f1(x0 + 40)}l-14 12 2-12H${f1(x0 + 12)}a12 12 0 0 1-12-12V${f1(y0 + 12)}a12 12 0 0 1 12-12z" ${S("#FF922B", "#E8590C", 2, SH)}/>`, t: {ink: "#4A1D00", fw: 800}};
       const fl = [["#C60B1E", "#FFC400", "#C60B1E", 0], ["#0055A4", "#fff", "#EF4135", 1], ["#009246", "#fff", "#CE2B37", 1]][n.i];
       const flag = fl[3] ? [0, 1, 2].map(j => `<rect x="${f1(x1 - 26 + j * 6)}" y="${f1(y0 + 4)}" width="6" height="11" fill="${fl[j]}"/>`).join("") : [0, 1, 2].map(j => `<rect x="${f1(x1 - 26)}" y="${f1(y0 + 4 + [0, 3, 8][j])}" width="18" height="${[3, 5, 3][j]}" fill="${fl[j]}"/>`).join("");
       return {o: `<path d="M${f1(x0 + 10)} ${f1(y0)}H${f1(x1 - 10)}a10 10 0 0 1 10 10v${f1(n.h - 20)}a10 10 0 0 1-10 10H${f1(x0 + 10)}a10 10 0 0 1-10-10V8l-9-2 9-8V${f1(y0 + 10)}a10 10 0 0 1 10-10z" ${S("#fff", "#F08C00", 2, SH)}/>`, post: flag + `<rect x="${f1(x1 - 26)}" y="${f1(y0 + 4)}" width="18" height="11" fill="none" stroke="#0003" stroke-width=".6"/>`, t: {ink: "#7A2C00", fw: 800, dx: -8, pad: 26}}; }};
   P.phil = {name: "Philosophy", group: "subject", base: "#F5F3EE", desc: "Marble with soft veins; a temple-front main idea and column-capital boxes.",
     tile: tile(300, 240, `<g fill="none" stroke-linecap="round"><path d="M-10 60C60 40 90 110 170 90S260 50 310 70" stroke="#CDC6BA" stroke-width="1.3" opacity=".6"/><path d="M-10 200C80 170 140 230 310 190" stroke="#D3CCC0" stroke-width="1" opacity=".7"/><path d="M170 90C190 120 180 150 210 170" stroke="#DDD2B6" stroke-width=".8"/></g>`),
-    line: p => ({st: "stroke:#8A8378;stroke-width:1.5", post: at(along(p, 1, 0.5, 0.5)[0], `<path d="M-12 0H12" stroke="#6F7F3A" stroke-width="1.2"/>${[-9, -3, 3, 9].map(x => `<ellipse cx="${x}" cy="-4" rx="3.6" ry="1.6" fill="#7A8F3A" transform="rotate(-35 ${x} -4)"/><ellipse cx="${x}" cy="4" rx="3.6" ry="1.6" fill="#7A8F3A" transform="rotate(35 ${x} 4)"/>`).join("")}`)}),
+    line: p => ({st: "stroke:#8A8378;stroke-width:1.5", post: mid(p, `<path d="M-12 0H12" stroke="#6F7F3A" stroke-width="1.2"/>${[-9, -3, 3, 9].map(x => `<ellipse cx="${x}" cy="-4" rx="3.6" ry="1.6" fill="#7A8F3A" transform="rotate(-35 ${x} -4)"/><ellipse cx="${x}" cy="4" rx="3.6" ry="1.6" fill="#7A8F3A" transform="rotate(35 ${x} 4)"/>`).join("")}`)}),
     box: n => { const {x0, y0, x1, y1} = B(n), st = "#6B6459"; if (n.root) return {pre: `<path d="M${f1(x0 - 6)} ${f1(y0)}L0 ${f1(y0 - 18)}L${f1(x1 + 6)} ${f1(y0)}Z" fill="#F4F1EA" stroke="${st}" stroke-width="1.6"/><circle cx="0" cy="${f1(y0 - 7)}" r="3" fill="none" stroke="${st}"/>`, o: rr(n, 0, S("#FBFAF6", st, 1.4, SH)), post: `<rect x="${f1(x0 - 6)}" y="${f1(y0 - 1)}" width="${f1(n.w + 12)}" height="6" fill="#ECE7DC" stroke="${st}" stroke-width="1.2"/><rect x="${f1(x0 - 8)}" y="${f1(y1 - 5)}" width="${f1(n.w + 16)}" height="6" fill="#ECE7DC" stroke="${st}" stroke-width="1.2"/>` + [6, 10, 14].map(o => `<path d="M${f1(x0 + o)} ${f1(y0 + 8)}V${f1(y1 - 8)}M${f1(x1 - o)} ${f1(y0 + 8)}V${f1(y1 - 8)}" stroke="#D6CFC3"/>`).join(""), t: {ink: "#3D3830", font: "serif", fw: 700, sc: true, ls: 1, pad: 30, padH: 6}};
       return {o: rr(n, 0, S("#FBFAF6", st, 1.4, SH)), post: `<rect x="${f1(x0 - 6)}" y="${f1(y0 - 3)}" width="${f1(n.w + 12)}" height="7" rx="1" fill="#EFEBE3" stroke="${st}" stroke-width="1.2"/><rect x="${f1(x0 - 3)}" y="${f1(y1 - 4)}" width="${f1(n.w + 6)}" height="5" fill="#EFEBE3" stroke="${st}" stroke-width="1"/><path d="M${f1(x0 - 6)} ${f1(y0 + 4)}a5 5 0 1 0 5-5M${f1(x1 + 6)} ${f1(y0 + 4)}a5 5 0 1 1-5-5" fill="none" stroke="${st}" stroke-width="1.2"/>`, t: {ink: "#3D3830", font: "serif", fw: 700, sc: true, dy: 1, padH: 6}}; }};
   P.arch = {name: "Architecture", group: "subject", base: "#1D4F91", dark: true, desc: "A blueprint, spec boxes with crop marks and dimension lines.",
     tile: tile(50, 50, `<path d="M10 0V50M20 0V50M30 0V50M40 0V50M0 10H50M0 20H50M0 30H50M0 40H50" stroke="#fff" stroke-opacity=".07"/><path d="M50 0H0V50" fill="none" stroke="#fff" stroke-opacity=".16"/>`),
     chip: ["#1D4F91", "#ffffff99", "#fff", "mono"],
-    line: p => { const tick = q => at(q, `<path d="M-4 4L4 -4" stroke="#fff" stroke-width="1.6" transform="rotate(${f1(-deg(q.a))})"/>`); return {st: "stroke:#fff;stroke-width:1.1", post: tick({x: p[0][0], y: p[0][1], a: 0}) + tick({x: p[3][0], y: p[3][1], a: 0})}; },
+    line: p => { const tick = (e, off) => off ? "" : at({x: e[0], y: e[1], a: 0}, `<path d="M-4 4L4 -4" stroke="#fff" stroke-width="1.6"/>`); return {st: "stroke:#fff;stroke-width:1.1", post: tick(p[0], X.start) + tick(p[3], X.end)}; },
     box: n => { const {x0, y0, x1, y1} = B(n), cm = (x, y, sx, sy) => `<path d="M${f1(x - sx * 3)} ${f1(y - sy * 6)}h${sx * 8}M${f1(x - sx * 6)} ${f1(y - sy * 3)}v${sy * 8}" stroke="#fff" stroke-width="1"/>`;
       if (n.root) return {pre: `<path d="M${f1(x0)} ${f1(y0)}L0 ${f1(y0 - 22)}L${f1(x1)} ${f1(y0)}" fill="#ffffff12" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M${f1(x1 - 28)} ${f1(y0 - 7)}V${f1(y0 - 19)}h9v4" fill="none" stroke="#fff" stroke-width="1.4"/>`, o: rr(n, 0, S("#ffffff12", "#fff", 1.8)), post: `<path d="M${f1(x0 + 8)} ${f1(y1)}v-14h10v14" fill="none" stroke="#fff" stroke-opacity=".6"/>`, t: {ink: "#fff", font: "mono", fw: 700, up: true, ls: 1.5, pad: 24}};
       return {o: rr(n, 0, S("#ffffff10", "#fff", 1.3)), post: cm(x0, y0, 1, 1) + cm(x1, y0, -1, 1) + cm(x0, y1, 1, -1) + cm(x1, y1, -1, -1), t: {ink: "#fff", font: "mono", fw: 700, up: true, ls: 1.2, pad: 8}}; }};
   P.gen = {name: "Genetics", group: "subject", base: "#FAF4FD", desc: "Double-helix lines with base pairs; chromosome boxes.",
-    defs: `<linearGradient id="pk-dna" x1="0" x2="1"><stop offset="0" stop-color="#9C36B5"/><stop offset="1" stop-color="#3B8FD9"/></linearGradient>`,
+    defs: `<linearGradient id="pk-dna" x1="0" x2="1"><stop offset="0" stop-color="#9C36B5"/><stop offset="1" stop-color="#2470B6"/></linearGradient>`,
     tile: tile(60, 104, `<path d="M30 0L60 17.3V52L30 69.3L0 52V17.3ZM30 69.3V104" fill="none" stroke="#E1CDF0" stroke-width=".9" opacity=".8"/>`),
     line: p => { const L = len(p), n = Math.round(L / 3); let r = ""; const k = Math.floor(L / 9);
       for (let j = 1; j < k; j++) { const t = j / k, q = bz(p, t), g = ang(p, t), o = 6 * Math.sin(t * L / 9); if (Math.abs(o) < 2) continue; r += `<path d="M${f1(q[0] - Math.sin(g) * o)} ${f1(q[1] + Math.cos(g) * o)}L${f1(q[0] + Math.sin(g) * o)} ${f1(q[1] - Math.cos(g) * o)}" stroke="${j % 2 ? "#F59F00" : "#40C057"}" stroke-width="1.8"/>`; }
       return {st: "stroke:#9C36B5;stroke-width:2.2;stroke-linecap:round", d: offs(p, (t, d) => 6 * Math.sin(d / 9), n), pre: r, post: `<path d="${offs(p, (t, d) => -6 * Math.sin(d / 9), n)}" fill="none" stroke="#3B8FD9" stroke-width="2.2" stroke-linecap="round"/>`}; },
-    box: n => { const {x0, y0, x1, y1} = B(n), r = n.h / 2; if (n.root) return {o: rr(n, r, S("url(#pk-dna)", "#fff", 2, SH)), post: `<g transform="translate(${f1(x0 + 22)} 0)" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M-6 -14C6 -9 6 -3 -6 2S6 12 -6 14" opacity=".95"/><path d="M6 -14C-6 -9 -6 -3 6 2S-6 12 6 14" opacity=".6"/></g>`, t: {ink: "#fff", fw: 800, ls: 1.5, dx: 10, pad: 22}};
-      const wx = x0 + n.w * 0.2, c = ["#EEBEFA", "#D0BFFF", "#A5D8FF"][n.i], s = ["#9C36B5", "#7048E8", "#1C7ED6"][n.i];
-      const d = `M${f1(x0 + r)} ${f1(y0)}H${f1(wx - 6)}Q${f1(wx)} ${f1(y0 + 7)} ${f1(wx + 6)} ${f1(y0)}H${f1(x1 - r)}A${f1(r)} ${f1(r)} 0 0 1 ${f1(x1 - r)} ${f1(y1)}H${f1(wx + 6)}Q${f1(wx)} ${f1(y1 - 7)} ${f1(wx - 6)} ${f1(y1)}H${f1(x0 + r)}A${f1(r)} ${f1(r)} 0 0 1 ${f1(x0 + r)} ${f1(y0)}Z`;
-      return {o: `<path d="${d}" ${S("#fff", s, 2, SH)}/>`, post: [[x0 + 5, 5], [x0 + 16, 4], [wx + 9, 5], [x1 - 15, 4], [x1 - 9, 5]].map(([x, w]) => `<rect x="${f1(x)}" y="${f1(y0 + 3)}" width="${w}" height="${f1(n.h - 6)}" fill="${c}" opacity=".85"/>`).join("") + `<path d="${d}" fill="none" stroke="${s}" stroke-width="2"/>`, t: {ink: "#3C1450", fw: 700, dx: 6, pad: 20}}; }};
+    box: n => { const {x0, y0, x1, y1} = B(n), r = n.root ? n.h / 2 : Math.min(n.h / 2, 20); if (n.root) return {o: rr(n, r, S("url(#pk-dna)", "#fff", 2, SH)), post: `<g transform="translate(${f1(x0 + 22)} 0)" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><path d="M-6 -14C6 -9 6 -3 -6 2S6 12 -6 14" opacity=".95"/><path d="M6 -14C-6 -9 -6 -3 6 2S-6 12 6 14" opacity=".6"/></g>`, t: {ink: "#fff", fw: 800, ls: 1.5, dx: 10, pad: 22}};
+      const wx = x0 + r + 7, c = ["#EEBEFA", "#D0BFFF", "#A5D8FF"][n.i], s = ["#9C36B5", "#7048E8", "#1C7ED6"][n.i];
+      const d = `M${f1(x0 + r)} ${f1(y0)}H${f1(wx - 6)}Q${f1(wx)} ${f1(y0 + 7)} ${f1(wx + 6)} ${f1(y0)}H${f1(x1 - r)}a${f1(r)} ${f1(r)} 0 0 1 ${f1(r)} ${f1(r)}V${f1(y1 - r)}a${f1(r)} ${f1(r)} 0 0 1 ${f1(-r)} ${f1(r)}H${f1(wx + 6)}Q${f1(wx)} ${f1(y1 - 7)} ${f1(wx - 6)} ${f1(y1)}H${f1(x0 + r)}a${f1(r)} ${f1(r)} 0 0 1 ${f1(-r)} ${f1(-r)}V${f1(y0 + r)}a${f1(r)} ${f1(r)} 0 0 1 ${f1(r)} ${f1(-r)}Z`;
+      return {o: `<path d="${d}" ${S("#fff", s, 2, SH)}/>`, post: [[x0 + 5, 5], [x0 + 13, 4], [x1 - 17, 4], [x1 - 10, 5]].map(([x, w]) => { const d = Math.min(x - x0, x1 - x - w), in0 = d < r ? r - Math.sqrt(r * r - (r - d) * (r - d)) : 0; return `<rect x="${f1(x)}" y="${f1(y0 + in0 + 1)}" width="${w}" height="${f1(n.h - 2 * in0 - 2)}" fill="${c}" opacity=".85"/>`; }).join("") + `<path d="${d}" fill="none" stroke="${s}" stroke-width="2"/>`, t: {ink: "#3C1450", fw: 700, dx: 6, pad: 20}}; }};
   P.opt = {name: "Waves & Optics", group: "subject", base: "#F8FAFF", desc: "Light-wave lines in spectrum colours; a glass-lens main idea.",
     defs: `<linearGradient id="pk-lens" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E7F5FF"/><stop offset="1" stop-color="#A5D8FF"/></linearGradient>`,
     tile: tile(240, 200, `<g opacity=".16" stroke="#364FC7" fill="none"><path d="M20 50H200" stroke-dasharray="6 4"/><path d="M110 22Q122 50 110 78Q98 50 110 22Z" fill="#A5D8FF"/><path d="M20 30L110 30L170 50M20 70L110 70L170 50"/></g>`),
@@ -139103,22 +139718,22 @@ const CMPACK = (() => {
       return {o: rr(n, 10, S("#fff", "#91A7FF", 1.8, SH)), post: `<circle cx="${f1(x0 + 18)}" cy="0" r="12" fill="#F1F3FF"/><g transform="translate(${f1(x0 + 18)} 0)">${ic}</g>`, t: {ink: "#1C2F8A", fw: 700, dx: 13, pad: 28}}; }};
   P.stat = {name: "Statistics", group: "subject", base: "#FFFFFF", desc: "Graph paper with a faint scatter; bell-curve and histogram boxes.",
     tile: tile(240, 240, `<path d="${Array.from({length: 20}, (_, j) => `M${j * 12} 0V240M0 ${j * 12}H240`).join("")}" stroke="#ECEFF7"/>` + (() => { sd = 3; let s = ""; for (let i = 0; i < 14; i++) { const x = 14 + rnd() * 212, y = 226 - (x - 14) * 0.8 + (rnd() - 0.5) * 70; if (y > 10 && y < 230) s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="2.4"/>`; } return `<g fill="#7048E8" opacity=".13">${s}</g>`; })()),
-    line: p => { const q = bz(p, 0.52); return {st: "stroke:#7048E8;stroke-width:2", post: `<g stroke="#7048E8" stroke-width="1.4"><path d="M${f1(q[0])} ${f1(q[1] - 8)}V${f1(q[1] + 8)}M${f1(q[0] - 3.5)} ${f1(q[1] - 8)}h7M${f1(q[0] - 3.5)} ${f1(q[1] + 8)}h7"/></g><circle cx="${f1(q[0])}" cy="${f1(q[1])}" r="3.4" fill="#fff" stroke="#7048E8" stroke-width="2"/>`}; },
+    line: p => { return {st: "stroke:#7048E8;stroke-width:2", post: mid(p, `<path d="M0-8V8M-3.5-8h7M-3.5 8h7" stroke="#7048E8" stroke-width="1.4"/><circle r="3.4" fill="#fff" stroke="#7048E8" stroke-width="2"/>`, false)}; },
     box: n => { const {x0, y0, x1, y1} = B(n); if (n.root) { const pts = Array.from({length: 33}, (_, j) => { const u = (j - 16) / 5.5; return `${f1(x0 + 8 + j * (n.w - 16) / 32)},${f1(y1 - 5 - Math.exp(-u * u / 2) * (n.h - 12))}`; }).join(" "); return {o: rr(n, 10, S("#fff", "#7048E8", 2.2, SH)), post: `<polygon points="${f1(x0 + 8)},${f1(y1 - 5)} ${pts} ${f1(x1 - 8)},${f1(y1 - 5)}" fill="#E5DBFF" opacity=".85"/><polyline points="${pts}" fill="none" stroke="#9775FA" stroke-width="1.4"/><path d="M0 ${f1(y0 + 6)}V${f1(y1 - 5)}" stroke="#7048E8" stroke-dasharray="2 2"/>`, t: {ink: "#2B1D6B", fw: 800, halo: "#fff", padH: 8}}; }
       const hs = [[3, 6, 10, 13, 10, 6, 3], [2, 4, 8, 13, 8, 4, 2], [1, 4, 9, 14, 12, 7, 3]][n.i]; return {o: rr(n, 8, S("#fff", "#B197FC", 1.6, SH)), post: hs.map((h, j) => `<rect x="${f1(-31 + j * 9)}" y="${f1(y1 - 3 - h * 0.8)}" width="8" height="${f1(h * 0.8)}" fill="#D0BFFF" opacity=".75"/>`).join(""), t: {ink: "#2B1D6B", fw: 700, dy: -4, halo: "#fff", padH: 8}}; }};
   P.nut = {name: "Nutrition & Food Science", group: "subject", base: "#FFFAF6", round: true, desc: "Plate boxes on a gingham cloth; dotted sauce lines with a herb leaf.",
     tile: tile(28, 28, `<rect width="14" height="28" fill="#FF6B6B" opacity=".08"/><rect width="28" height="14" fill="#FF6B6B" opacity=".08"/>`),
-    line: (p, i) => ({st: `stroke:${["#C2255C", "#E67700", "#2B8A3E"][i]};stroke-width:4;stroke-dasharray:.1 8;stroke-linecap:round`, post: at(along(p, 1, 0.5, 0.5)[0], `<path d="M0 0C-2-7 4-11 9-9 7-4 3-1 0 0Z" fill="#40C057"/><path d="M0 0L6-7" stroke="#2B8A3E" stroke-width=".8"/>`)}),
-    box: n => { const r = n.w / 2; if (n.root) return {o: `<circle r="${f1(r)}" ${S("#fff", "#CED4DA", 1.6, SH)}/>`, post: ["#40C057", "#FAB005", "#E64980", "#FA5252"].map((c, j) => `<circle r="${f1(r - 7)}" fill="none" stroke="${c}" stroke-width="6" pathLength="4" stroke-dasharray=".94 3.06" stroke-dashoffset="${-j}" transform="rotate(-88)"/>`).join("") + `<circle r="${f1(r - 12)}" fill="#fff" stroke="#F1F3F5"/>`, t: {ink: "#3B2F1E", fw: 800}};
-      const c = ["#FCC2D7", "#FFE8A3", "#C3FAE8"][n.i], s = ["#E64980", "#F08C00", "#20C997"][n.i]; return {o: `<circle r="${f1(r)}" ${S("#fff", "#CED4DA", 1.6, SH)}/>`, post: `<circle r="${f1(r - 7)}" fill="${c}" stroke="${s}" stroke-opacity=".4"/><path d="M${f1(-r + 12)} -12a${f1(r - 7)} ${f1(r - 7)} 0 0 1 12-12" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>`, t: {ink: "#3B2F1E", fw: 800}}; }};
+    tint: true, line: (p, i) => ({st: `stroke:${["#C2255C", "#C96500", "#2B8A3E"][i]};stroke-width:4;stroke-dasharray:.1 8;stroke-linecap:round`, post: mid(p, `<path d="M0 0C-2-7 4-11 9-9 7-4 3-1 0 0Z" fill="#40C057"/><path d="M0 0L6-7" stroke="#2B8A3E" stroke-width=".8"/>`)}),
+    box: n => { const r = n.w / 2; if (n.root) return {o: `<circle r="${f1(r)}" ${S("#fff", "#CED4DA", 1.6, SH)}/>`, post: ["#40C057", "#FAB005", "#E64980", "#FA5252"].map((c, j) => `<circle r="${f1(r - 7)}" fill="none" stroke="${c}" stroke-width="6" pathLength="4" stroke-dasharray=".94 3.06" stroke-dashoffset="${-j}" transform="rotate(-88)"/>`).join("") + `<circle r="${f1(r - 12)}" fill="${n.fill || "#fff"}" stroke="#F1F3F5"/>`, t: {ink: "#3B2F1E", fw: 800, pad: 14}};
+      const c = ["#FCC2D7", "#FFE8A3", "#C3FAE8"][n.i], s = ["#E64980", "#F08C00", "#20C997"][n.i]; return {o: `<circle r="${f1(r)}" ${S("#fff", "#CED4DA", 1.6, SH)}/>`, post: `<circle r="${f1(r - 7)}" fill="${n.fill || c}" stroke="${s}" stroke-opacity=".4"/><path d="M${f1(-(r - 11) * 0.91)} ${f1(-(r - 11) * 0.42)}A${f1(r - 11)} ${f1(r - 11)} 0 0 1 ${f1(-(r - 11) * 0.5)} ${f1(-(r - 11) * 0.866)}" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".8"/>`, t: {ink: "#3B2F1E", fw: 800, pad: 6}}; }};
   P.pe = {name: "PE & Sports Science", group: "subject", base: "#E9F5EA", desc: "Running-lane lines, a jersey main idea and stopwatch cards.",
     tile: tile(200, 120, `<path d="M0 30H200M0 90H200" stroke="#fff" stroke-width="2" opacity=".55"/><circle cx="100" cy="60" r="18" fill="none" stroke="#fff" stroke-width="2" opacity=".45"/>`),
-    line: p => ({st: "stroke:#D9654A;stroke-width:11;stroke-linecap:butt", post: `<path d="${offs(p, () => 3, 30)}" fill="none" stroke="#fff" stroke-width="1.2"/><path d="${offs(p, () => -3, 30)}" fill="none" stroke="#fff" stroke-width="1.2"/>`}),
-    box: n => { const {x0, y0, x1, y1} = B(n); if (n.root) return {o: `<path d="M${f1(x0 + n.w * 0.32)} ${f1(y0)}Q0 ${f1(y0 + 12)} ${f1(x1 - n.w * 0.32)} ${f1(y0)}L${f1(x1 - 12)} ${f1(y0 + 4)}L${f1(x1 + 4)} ${f1(y0 + 22)}L${f1(x1 - 16)} ${f1(y0 + 30)}V${f1(y1)}H${f1(x0 + 16)}V${f1(y0 + 30)}L${f1(x0 - 4)} ${f1(y0 + 22)}L${f1(x0 + 12)} ${f1(y0 + 4)}Z" ${S("#1C7ED6", "#0B4F8A", 2, SH + ";stroke-linejoin:round")}/>`, post: `<path d="M${f1(x0 + n.w * 0.32)} ${f1(y0)}Q0 ${f1(y0 + 12)} ${f1(x1 - n.w * 0.32)} ${f1(y0)}" fill="none" stroke="#fff" stroke-width="3"/><path d="M${f1(x0 + 3)} ${f1(y0 + 18)}l9 -10M${f1(x1 - 3)} ${f1(y0 + 18)}l-9 -10" stroke="#fff" stroke-width="2.6"/>`, t: {ink: "#fff", fw: 800, dy: 5, pad: 36, padH: 18}};
-      return {o: rr(n, n.h / 2, S("#fff", "#D9654A", 2, SH)), post: `<g transform="translate(${f1(x0 + 19)} 1)"><circle r="10" fill="#FFF4F0" stroke="#D9654A" stroke-width="1.8"/><rect x="-2.5" y="-15" width="5" height="4" rx="1" fill="#D9654A"/><path d="M0 0V-6M0 0l4 3" stroke="#3B1D14" stroke-width="1.6" stroke-linecap="round"/></g>`, t: {ink: "#5A1F12", fw: 700, dx: 12, pad: 26}}; }};
+    line: p => ({st: "stroke:#D9654A;stroke-width:11;stroke-linecap:butt", post: `<path d="${rail(p, 3)}" fill="none" stroke="#fff" stroke-width="1.2"/><path d="${rail(p, -3)}" fill="none" stroke="#fff" stroke-width="1.2"/>`}),
+    box: n => { const {x0, y0, x1, y1} = B(n); if (n.root) return {o: `<path d="M${f1(x0 + n.w * 0.32)} ${f1(y0)}Q0 ${f1(y0 + 12)} ${f1(x1 - n.w * 0.32)} ${f1(y0)}L${f1(x1 - 12)} ${f1(y0 + 4)}L${f1(x1 + 4)} ${f1(y0 + 22)}L${f1(x1 - 16)} ${f1(y0 + 30)}V${f1(y1)}H${f1(x0 + 16)}V${f1(y0 + 30)}L${f1(x0 - 4)} ${f1(y0 + 22)}L${f1(x0 + 12)} ${f1(y0 + 4)}Z" ${S("#1971C2", "#0B4F8A", 2, SH + ";stroke-linejoin:round")}/>`, post: `<path d="M${f1(x0 + n.w * 0.32)} ${f1(y0)}Q0 ${f1(y0 + 12)} ${f1(x1 - n.w * 0.32)} ${f1(y0)}" fill="none" stroke="#fff" stroke-width="3"/><path d="M${f1(x0 + 3)} ${f1(y0 + 18)}l9 -10M${f1(x1 - 3)} ${f1(y0 + 18)}l-9 -10" stroke="#fff" stroke-width="2.6"/>`, t: {ink: "#fff", fw: 800, dy: 5, pad: 36, padH: 18}};
+      return {o: rr(n, n.h / 2, S("#fff", "#D9654A", 2, SH)), post: `<g transform="translate(${f1(x0 + 19)} 1) scale(${f1(Math.min(1, n.h / 30) * 10) / 10})"><circle r="10" fill="#FFF4F0" stroke="#D9654A" stroke-width="1.8"/><rect x="-2.5" y="-15" width="5" height="4" rx="1" fill="#D9654A"/><path d="M0 0V-6M0 0l4 3" stroke="#3B1D14" stroke-width="1.6" stroke-linecap="round"/></g>`, t: {ink: "#5A1F12", fw: 700, dx: 12, pad: 26}}; }};
   P.gov = {name: "Government & Civics", group: "subject", base: "#FBF6E9", desc: "Parchment with stars; a scroll main idea and branch cards with their symbol.",
     tile: tile(200, 200, star5(40, 40, 5, "#1C2C8F", 'opacity=".12"') + star5(140, 130, 4, "#C92A2A", 'opacity=".12"')),
-    line: p => { const q = along(p, 1, 0.5, 0.5)[0]; return {st: "stroke:#2B3A8C;stroke-width:2.2", post: `<circle cx="${f1(q.x)}" cy="${f1(q.y)}" r="7" fill="#FBF6E9" stroke="#2B3A8C" stroke-width="1.2"/>` + star5(q.x, q.y + 0.4, 4.6, "#C92A2A")}; },
+    line: p => { return {st: "stroke:#2B3A8C;stroke-width:2.2", post: mid(p, `<circle r="7" fill="#FBF6E9" stroke="#2B3A8C" stroke-width="1.2"/>` + star5(0, 0.4, 4.6, "#C92A2A"), false)}; },
     box: n => { const {x0, y0, x1, y1} = B(n); if (n.root) return {o: `<rect x="${f1(x0 + 6)}" y="${f1(y0)}" width="${f1(n.w - 12)}" height="${f1(n.h)}" ${S("#F6E8C3", "#A07A3A", 1.4, SH)}/>`, post: `<rect x="${f1(x0 - 4)}" y="${f1(y0 - 4)}" width="12" height="${f1(n.h + 8)}" rx="6" fill="#E9D29B" stroke="#A07A3A" stroke-width="1.4"/><rect x="${f1(x1 - 8)}" y="${f1(y0 - 4)}" width="12" height="${f1(n.h + 8)}" rx="6" fill="#E9D29B" stroke="#A07A3A" stroke-width="1.4"/>`, t: {ink: "#3B2A10", font: "serif", fw: 700, it: true, pad: 26}};
       const ic = [`<path d="M-7 5h14M-6 5V0h12v5M-6 0a6 5 0 0 1 12 0M-.6-8h1.2v3h-1.2z" fill="none" stroke="#fff" stroke-width="1.3"/>`, `<path d="M-8 6h16M-7 -2h14l-7 -5zM-5 -1v6M-1.6 -1v6M1.6 -1v6M5 -1v6" fill="none" stroke="#fff" stroke-width="1.3"/>`, `<path d="M0 -7v13M-6 6h12M-7 -4h14M-7 -4l-3 6h6zM7 -4l-3 6h6z" fill="none" stroke="#fff" stroke-width="1.2"/>`][n.i];
       return {o: rr(n, 6, S("#fff", "#2B3A8C", 2, SH)), post: `<path d="M${f1(x0 + 6)} ${f1(y0)}h24v${f1(n.h)}h-24a6 6 0 0 1-6-6v${f1(-(n.h - 12))}a6 6 0 0 1 6-6z" fill="#2B3A8C"/><g transform="translate(${f1(x0 + 15)} 0)">${ic}</g>`, t: {ink: "#1C2560", fw: 700, dx: 15, pad: 32}}; }};
@@ -139129,23 +139744,23 @@ const CMPACK = (() => {
     line: p => ({st: "stroke:#6B5030;stroke-width:1.2", post: every(p, 15, 0.06, 0.94).map(q => `<circle cx="${f1(q.x)}" cy="${f1(q.y)}" r="5.5" fill="#FFE066" opacity=".16"/><circle cx="${f1(q.x)}" cy="${f1(q.y)}" r="2.6" fill="#FFE8A3"/>`).join("")}),
     arrow: "#E8B84A",
     box: n => { const {x0, y0, x1, y1} = B(n); if (n.root) { const b = []; for (let x = x0 + 7; x <= x1 - 6; x += 10.5) b.push([x, y0 + 5], [x, y1 - 5]); for (let y = y0 + 15.5; y < y1 - 8; y += 10.5) b.push([x0 + 5, y], [x1 - 5, y]); return {o: rr(n, 6, S("#2B1A10", "#E8B84A", 3, "filter:drop-shadow(0 0 6px #FFD43B66)")), post: b.map(([x, y]) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="1.9" fill="#FFF4C2"/>`).join(""), t: {ink: "#FFE8A3", font: "serif", fw: 700, up: true, ls: 2, pad: 22, padH: 10}}; }
-      const c = ["#F2C14E", "#F4E4C1", "#E8806B"][n.i], st = 22; return {o: `<path d="M${f1(x0)} ${f1(y0)}H${f1(x1)}V-6a6 6 0 0 0 0 12V${f1(y1)}H${f1(x0)}V6a6 6 0 0 0 0-12Z" ${S(c, "#00000030", 1, SH)}/>`, post: `<path d="M${f1(x0 + st)} ${f1(y0 + 3)}V${f1(y1 - 3)}" stroke="#5C3D00" stroke-opacity=".45" stroke-dasharray="2 2.5"/><text transform="translate(${f1(x0 + 12)} 0) rotate(-90)" text-anchor="middle" y="3" font-size="7" font-weight="800" letter-spacing="1" fill="#5C3D00" opacity=".7">ADMIT</text>`, t: {ink: "#3A2400", font: "serif", fw: 700, dx: st / 2, pad: st + 6}}; }};
+      const c = ["#F2C14E", "#F4E4C1", "#E8806B"][n.i], st = 22; return {o: `<path d="M${f1(x0)} ${f1(y0)}H${f1(x1)}V-6a6 6 0 0 0 0 12V${f1(y1)}H${f1(x0)}V6a6 6 0 0 0 0-12Z" ${S(c, "#00000030", 1, SH)}/>`, post: `<path d="M${f1(x0 + st)} ${f1(y0 + 3)}V${f1(y1 - 3)}" stroke="#5C3D00" stroke-opacity=".45" stroke-dasharray="2 2.5"/><text transform="translate(${f1(x0 + 12)} 0) rotate(-90)" text-anchor="middle" y="3" font-size="${f1(Math.min(7, (n.h - 6) / 4.2))}" font-weight="800" letter-spacing="${f1(Math.min(1, (n.h - 6) / 30))}" fill="#5C3D00" opacity=".7">ADMIT</text>`, t: {ink: "#3A2400", font: "serif", fw: 700, dx: st / 2, pad: st + 6}}; }};
   P.film = {name: "Film & Media", group: "subject", base: "#EEF0F3", desc: "Film-strip lines, clapperboard boxes and a film-reel main idea.",
     tile: tile(240, 160, `<path d="M80 0V160M0 80H240" stroke="#00000010" stroke-dasharray="4 4"/>`),
-    line: p => ({st: "stroke:#212529;stroke-width:13", post: `<path d="${offs(p, () => 4.2, 40)}" fill="none" stroke="#F8F9FA" stroke-width="2.4" stroke-dasharray="2.5 3.5"/><path d="${offs(p, () => -4.2, 40)}" fill="none" stroke="#F8F9FA" stroke-width="2.4" stroke-dasharray="2.5 3.5"/>`}),
+    line: p => ({st: "stroke:#212529;stroke-width:13", post: `<path d="${rail(p, 4.2, 40)}" fill="none" stroke="#F8F9FA" stroke-width="2.4" stroke-dasharray="2.5 3.5"/><path d="${rail(p, -4.2, 40)}" fill="none" stroke="#F8F9FA" stroke-width="2.4" stroke-dasharray="2.5 3.5"/>`}),
     box: n => { const {x0, y0} = B(n); if (n.root) return {o: rr(n, 8, S("#212529", "#000", 1, SH)), post: `<g transform="translate(${f1(x0 + 22)} 0)"><circle r="13" fill="#495057" stroke="#ADB5BD" stroke-width="1.4"/>${[0, 72, 144, 216, 288].map(a => `<circle cx="${f1(7 * Math.cos(a * Math.PI / 180))}" cy="${f1(7 * Math.sin(a * Math.PI / 180))}" r="3" fill="#212529"/>`).join("")}<circle r="1.8" fill="#ADB5BD"/></g>`, t: {ink: "#fff", fw: 800, up: true, ls: 2.5, dx: 14, pad: 34}};
-      const k = Math.ceil(n.w / 14) + 1; return {o: rr(n, 0, S("#343A40", "#212529", 1.6, SH)), post: `<g transform="rotate(-6 ${f1(x0)} ${f1(y0)})"><rect x="${f1(x0)}" y="${f1(y0 - 11)}" width="${f1(n.w)}" height="10" fill="#fff" stroke="#212529" stroke-width="1.4"/>${Array.from({length: k}, (_, j) => `<path d="M${f1(x0 + j * 14 + 2)} ${f1(y0 - 10.3)}h6l-6 8.6h-6z" fill="#212529" clip-path="none"/>`).join("").replace(/h-6z/g, "h-4z")}</g><circle cx="${f1(x0 + 3)}" cy="${f1(y0 - 1)}" r="2.2" fill="#ADB5BD"/>`, t: {ink: "#F8F9FA", font: "casual", fw: 400, sz: 1.2}}; }};
+      const k = Math.max(2, Math.floor((n.w - 14) / 14) + 1); return {o: rr(n, 0, S("#343A40", "#212529", 1.6, SH)), post: `<g transform="rotate(-6 ${f1(x0)} ${f1(y0)})"><rect x="${f1(x0)}" y="${f1(y0 - 11)}" width="${f1(n.w)}" height="10" fill="#fff" stroke="#212529" stroke-width="1.4"/>${Array.from({length: k}, (_, j) => `<path d="M${f1(x0 + j * 14 + 7)} ${f1(y0 - 10.3)}h6l-6 8.6h-6z" fill="#212529"/>`).join("")}</g><circle cx="${f1(x0 + 3)}" cy="${f1(y0 - 1)}" r="2.2" fill="#ADB5BD"/>`, t: {ink: "#F8F9FA", font: "casual", fw: 400, sz: 1.2}}; }};
   P.world = {name: "World Cultures & Travel", group: "subject", base: "#F4EAD2", desc: "An old map with a graticule; a luggage-tag main idea and passport stamps.",
-    tile: tile(240, 200, `<g fill="none" stroke="#B89D66" stroke-width=".7" opacity=".5"><path d="M0 50Q120 40 240 50M0 150Q120 140 240 150"/><path d="M60 0Q66 100 60 200M180 0Q186 100 180 200"/></g><path d="M100 70c30-12 70-4 80 12s-10 26-40 24-50 6-60-8 0-22 20-28z" fill="#D6BF8C" opacity=".4"/>`),
+    tile: tile(240, 200, `<g fill="none" stroke="#B89D66" stroke-width=".7" opacity=".5"><path d="M0 50Q120 40 240 50M0 150Q120 140 240 150"/><path d="M60 0Q66 100 60 200M180 0Q186 100 180 200"/></g><g opacity=".4" fill="none" stroke="#A8874A" stroke-width=".9"><g transform="translate(120 98)"><circle r="17"/><circle r="13" stroke-width=".5"/><path d="M0-25L4-4L25 0L4 4L0 25L-4 4L-25 0L-4-4Z" fill="#D6BF8C"/><path d="M0-25L4-4L0 0ZM25 0L4 4L0 0ZM0 25L-4 4L0 0ZM-25 0L-4-4L0 0Z" fill="#A8874A" stroke="none"/></g><path d="M14 176C40 160 34 132 24 116M196 22c14 4 26 14 24 34" stroke-dasharray="4 4" stroke-linecap="round" stroke-width="1.3"/><path d="M20 104l8 8M28 104l-8 8M216 62l8 8M224 62l-8 8" stroke-width="1.8" stroke-linecap="round"/></g>`),
     line: p => ({st: "stroke:#7A4F22;stroke-width:1.8;stroke-dasharray:5 4", post: along(p, 3, 0.25, 0.75).map(q => `<circle cx="${f1(q.x)}" cy="${f1(q.y)}" r="3" fill="#F4EAD2" stroke="#7A4F22" stroke-width="1.4"/>`).join("")}),
     box: n => { const {x0, y0, x1, y1} = B(n); if (n.root) return {o: `<path d="M${f1(x0 + 16)} ${f1(y0)}H${f1(x1 - 4)}a4 4 0 0 1 4 4V${f1(y1 - 4)}a4 4 0 0 1-4 4H${f1(x0 + 16)}L${f1(x0)} ${f1(y1 - 14)}V${f1(y0 + 14)}Z" ${S("#D9A35B", "#8A5A2B", 1.8, SH)}/>`, post: `<circle cx="${f1(x0 + 12)}" cy="0" r="4.5" fill="#F6ECD3" stroke="#8A5A2B" stroke-width="1.4"/><path d="M${f1(x0 + 9)} 2c3 5 9 4 11 9" fill="none" stroke="#C92A2A" stroke-width="1.4"/><rect x="${f1(x0 + 23)}" y="${f1(y0 + 5)}" width="${f1(n.w - 30)}" height="${f1(n.h - 10)}" fill="none" stroke="#8A5A2B" stroke-opacity=".4" stroke-dasharray="3 2"/>`, t: {ink: "#3B2410", font: "serif", fw: 700, dx: 10, pad: 32}};
-      const c = ["#B02A2A", "#1864AB", "#2B8A3E"][n.i]; return {o: rr(n, 7, S("#FFFAF0B3", c, 2.4)), post: `<rect x="${f1(x0 + 4)}" y="${f1(y0 + 4)}" width="${f1(n.w - 8)}" height="${f1(n.h - 8)}" rx="4" fill="none" stroke="${c}" stroke-width="1"/>` + star5(x0 + 12, 0, 4.2, c) + star5(x1 - 12, 0, 4.2, c), t: {ink: c, font: "marker", fw: 400, pad: 22}}; }};
+      const c = ["#B02A2A", "#1864AB", "#23732F"][n.i]; return {o: rr(n, 7, S("#FFFAF0B3", c, 2.4)), post: `<rect x="${f1(x0 + 4)}" y="${f1(y0 + 4)}" width="${f1(n.w - 8)}" height="${f1(n.h - 8)}" rx="4" fill="none" stroke="${c}" stroke-width="1"/>` + star5(x0 + 12, 0, 4.2, c) + star5(x1 - 12, 0, 4.2, c), t: {ink: c, font: "marker", fw: 400, pad: 22}}; }};
   P.agri = {name: "Agriculture & Environment", group: "subject", base: "#F7F8EC", desc: "Faint furrow rows; a red-barn main idea, seed packets and vine lines.",
     tile: tile(200, 60, `<path d="M0 20Q100 12 200 20M0 44Q100 36 200 44" fill="none" stroke="#C9B07A" stroke-width="1.2" opacity=".28"/><g fill="#8FB86A" opacity=".3"><circle cx="40" cy="15" r="2"/><circle cx="140" cy="39" r="2"/></g>`),
     line: p => ({st: "stroke:#5C940D;stroke-width:2.4;stroke-linecap:round", post: every(p, 24, 0.14, 0.86).map((q, j) => at(q, `<g transform="scale(1 ${j % 2 ? 1 : -1})"><path d="M0 0C1-8 8-11 13-9 11-3 6 0 0 0Z" fill="${j % 2 ? "#74B816" : "#94D82D"}"/><path d="M0 0L10-7" stroke="#5C940D" stroke-width=".7"/></g>`)).join("")}),
     box: n => { const {x0, y0, x1, y1} = B(n); if (n.root) return {o: `<path d="M${f1(x0)} ${f1(y0 + 4)}L${f1(x0 + 20)} ${f1(y0 - 12)}L0 ${f1(y0 - 20)}L${f1(x1 - 20)} ${f1(y0 - 12)}L${f1(x1)} ${f1(y0 + 4)}V${f1(y1)}H${f1(x0)}Z" ${S("#B8402F", "#7A2418", 2, SH + ";stroke-linejoin:round")}/>`, post: `<path d="M${f1(x0 - 3)} ${f1(y0 + 4)}L${f1(x0 + 20)} ${f1(y0 - 14)}L0 ${f1(y0 - 22)}L${f1(x1 - 20)} ${f1(y0 - 14)}L${f1(x1 + 3)} ${f1(y0 + 4)}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><rect x="-8" y="${f1(y0 - 12)}" width="16" height="8" fill="#fff" opacity=".9"/>`, t: {ink: "#fff", fw: 800, dy: 3, pad: 20}};
       const c = ["#A9734A", "#4DABF7", "#FAB005"][n.i], ic = [`<path d="M-7 4Q0 -5 7 4Z" fill="#7A4F2A"/><path d="M0 -2v-5M0 -5l3-2" stroke="#40C057" stroke-width="1.4"/>`, `<path d="M0 -7C4 -2 6 1 6 3a6 6 0 0 1-12 0c0-2 2-5 6-10Z" fill="#fff"/>`, `<circle r="4" fill="#fff"/>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M0 -6v-2" stroke="#fff" stroke-width="1.5" stroke-linecap="round" transform="rotate(${a})"/>`).join("")}`][n.i];
-      const z = Math.floor(n.w / 6); return {o: `<path d="M${f1(x0)} ${f1(y0 + 5)}${Array.from({length: z}, (_, j) => `L${f1(x0 + j * n.w / z + n.w / z / 2)} ${f1(y0)}L${f1(x0 + (j + 1) * n.w / z)} ${f1(y0 + 5)}`).join("")}V${f1(y1)}H${f1(x0)}Z" ${S("#FFFAF0", "#8A6A3A", 1.4, SH)}/>`, post: `<rect x="${f1(x0 + 5)}" y="${f1(y0 + 9)}" width="24" height="${f1(n.h - 14)}" rx="3" fill="${c}"/><g transform="translate(${f1(x0 + 17)} 2)">${ic}</g>`, t: {ink: "#3D2F14", font: "serif", fw: 700, dx: 15, dy: 2, pad: 30}}; }};
+      const z = Math.floor(n.w / 6); return {o: `<path d="M${f1(x0)} ${f1(y0 + 5)}${Array.from({length: z}, (_, j) => `L${f1(x0 + j * n.w / z + n.w / z / 2)} ${f1(y0)}L${f1(x0 + (j + 1) * n.w / z)} ${f1(y0 + 5)}`).join("")}V${f1(y1)}H${f1(x0)}Z" ${S("#FFFAF0", "#8A6A3A", 1.4, SH)}/>`, post: `<rect x="${f1(x0 + 5)}" y="${f1(y0 + 9)}" width="24" height="${f1(n.h - 14)}" rx="3" fill="${c}"/><g transform="translate(${f1(x0 + 17)} 2) scale(${f1(Math.min(1, (n.h - 12) / 17) * 10) / 10})">${ic}</g>`, t: {ink: "#3D2F14", font: "serif", fw: 700, dx: 15, dy: 2, pad: 30}}; }};
   P.code = {name: "Coding", group: "subject", base: "#1E1E2E", dark: true, desc: "A dark editor with faint code; function-block boxes and a window main idea.",
     chip: ["#1E1E2E", "#A6E3A1", "#A6E3A1", "mono"],
     tile: tile(240, 170, (() => { sd = 9; const pal = ["#CBA6F7", "#89B4FA", "#A6E3A1", "#F9E2AF", "#F38BA8", "#CDD6F4"]; let s = ""; for (let r = 0; r < 10; r++) { let x = 10 + (r % 4) * 12; const k = 1 + Math.floor(rnd() * 4); for (let j = 0; j < k; j++) { const w = 12 + rnd() * 40; if (x + w > 230) break; s += `<rect x="${f1(x)}" y="${10 + r * 17}" width="${f1(w)}" height="5" rx="2.5" fill="${pal[Math.floor(rnd() * 6)]}"/>`; x += w + 6; } } return `<g opacity=".12">${s}</g>`; })()),
@@ -139159,20 +139774,20 @@ const CMPACK = (() => {
     arrow: "#495057",
     box: n => { if (n.root) { const m = n, {x0, y0, x1, y1} = B(m); return {o: rr(m, 5, S("url(#pk-plate)", "#495057", 2, SH)), post: `<rect x="${f1(x0 + 3)}" y="${f1(y0 + 3)}" width="${f1(m.w - 6)}" height="${f1(m.h - 6)}" rx="3" fill="none" stroke="#fff" stroke-opacity=".8"/>` + [[x0 + 8, y0 + 8], [x1 - 8, y0 + 8], [x0 + 8, y1 - 8], [x1 - 8, y1 - 8]].map(([x, y]) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="2.6" fill="#868E96" stroke="#495057" stroke-width=".8"/>`).join(""), t: {ink: "#212529", fw: 800, up: true, ls: 2.5, pad: 20}, sq: true}; }
       const r = n.w / 2, tn = 12, c = ["#FFE8CC", "#E7F5FF", "#EBFBEE"][n.i], s = ["#D9480F", "#1971C2", "#2F9E44"][n.i]; let d = ""; for (let j = 0; j < tn * 4; j++) { const a = (j / (tn * 4)) * Math.PI * 2 - Math.PI / 2, q = j % 4 < 2 ? r : r - 7; d += (j ? "L" : "M") + f1(q * Math.cos(a)) + " " + f1(q * Math.sin(a)); }
-      return {o: `<path d="${d}Z" ${S(c, s, 2, SH + ";stroke-linejoin:round")}/>`, post: `<circle r="${f1(r - 13)}" fill="#fff" stroke="${s}" stroke-opacity=".5"/>`, t: {ink: "#212529", fw: 800, sz: 0.88}}; }};
+      return {o: `<path d="${d}Z" ${S(c, s, 2, SH + ";stroke-linejoin:round")}/>`, post: `<circle r="${f1(r - 13)}" fill="${n.fill || "#fff"}" stroke="${s}" stroke-opacity=".5"/>`, t: {ink: "#212529", fw: 800, sz: 0.92, pad: 14}}; }};
   P.arc = {name: "Archaeology & Anthropology", group: "subject", base: "#EEDBB2", desc: "A dig grid on sand; a cartouche main idea, stone tablets and pinned string lines.",
     tile: tile(80, 80, `<path d="M80 0H0V80" fill="none" stroke="#7A5A30" stroke-width=".7" opacity=".4"/><rect x="-2" y="-2" width="4" height="4" fill="#7A5A30" opacity=".5"/>` + scatter(12, 21, 80, 80, (x, y, r) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r * 1.1 + 0.3)}" fill="#A7834A" opacity=".3"/>`, 3)),
-    line: p => ({st: "stroke:#7A5A30;stroke-width:1.3", post: [p[0], p[3]].map(e => `<circle cx="${f1(e[0])}" cy="${f1(e[1])}" r="3.2" fill="#C92A2A" stroke="#7A1A1A"/>`).join("")}),
-    box: n => { const {x0, y0, x1, y1} = B(n); if (n.root) return {o: rr(n, n.h / 2, S("#F6E7BF", "#8A5A2B", 3, SH)), post: `<rect x="${f1(x0 + 5)}" y="${f1(y0 + 5)}" width="${f1(n.w - 10)}" height="${f1(n.h - 10)}" rx="${f1(n.h / 2 - 5)}" fill="none" stroke="#8A5A2B" stroke-width="1"/><path d="M${f1(x1 + 6)} ${f1(y0 + 4)}V${f1(y1 - 4)}" stroke="#8A5A2B" stroke-width="3.4" stroke-linecap="round"/>`, t: {ink: "#4A2C12", font: "serif", fw: 700, pad: 14}};
-      sd = 40 + n.i; const j = () => rnd() * 3 - 1.5, d = `M${f1(x0 + 6)} ${f1(y0 + j())}L0 ${f1(y0 - 2 + j())}L${f1(x1 - 4)} ${f1(y0 + 2)}L${f1(x1 + 2)} ${f1(y0 + 10)}L${f1(x1 + j())} ${f1(y1 - 6)}L${f1(x1 - 8)} ${f1(y1 + 1)}L10 ${f1(y1 + j())}L${f1(x0 + 2)} ${f1(y1 - 2)}L${f1(x0 - 2)} 0L${f1(x0 + 1)} ${f1(y0 + 8)}Z`;
-      return {o: `<path d="${d}" ${S("#D9C69C", "#7A5A30", 1.6, SH + ";stroke-linejoin:round")}/>`, post: `<rect x="${f1(x0 + 7)}" y="${f1(y0 + 5)}" width="${f1(n.w - 14)}" height="${f1(n.h - 10)}" rx="2" fill="#CDB98C" stroke="#9C7D4C" stroke-width="1"/>`, t: {ink: "#4A2C12", font: "serif", fw: 700, pad: 10}}; }};
+    line: p => ({st: "stroke:#7A5A30;stroke-width:1.3", post: [X.start ? null : p[0], X.end ? null : p[3]].filter(Boolean).map(e => `<circle cx="${f1(e[0])}" cy="${f1(e[1])}" r="3.2" fill="#C92A2A" stroke="#7A1A1A"/>`).join("")}),
+    box: n => { const {x0, y0, x1, y1} = B(n); if (n.root) return {o: rr(n, n.h / 2, S("#F6E7BF", "#8A5A2B", 3, SH)), post: `<rect x="${f1(x0 + 5)}" y="${f1(y0 + 5)}" width="${f1(n.w - 10)}" height="${f1(n.h - 10)}" rx="${f1(n.h / 2 - 5)}" fill="none" stroke="#8A5A2B" stroke-width="1"/><path d="M${f1(x1 + 3)} ${f1(y0 + 4)}V${f1(y1 - 4)}" stroke="#8A5A2B" stroke-width="3.4" stroke-linecap="round"/>`, t: {ink: "#4A2C12", font: "serif", fw: 700, pad: 14}};
+      seed(40 + n.i); const j = () => rnd() * 3 - 1.5, d = `M${f1(x0 + 6)} ${f1(y0 + j())}L0 ${f1(y0 - 2 + j())}L${f1(x1 - 4)} ${f1(y0 + 2)}L${f1(x1 + 2)} ${f1(y0 + 10)}L${f1(x1 + j())} ${f1(y1 - 6)}L${f1(x1 - 8)} ${f1(y1 + 1)}L10 ${f1(y1 + j())}L${f1(x0 + 2)} ${f1(y1 - 2)}L${f1(x0 - 2)} 0L${f1(x0 + 1)} ${f1(y0 + 8)}Z`;
+      return {o: `<path d="${d}" ${S("#D9C69C", "#7A5A30", 1.6, SH + ";stroke-linejoin:round")}/>`, post: `<rect x="${f1(x0 + 7)}" y="${f1(y0 + 5)}" width="${f1(n.w - 14)}" height="${f1(n.h - 10)}" rx="2" fill="${n.fill || "#CDB98C"}" stroke="#9C7D4C" stroke-width="1"/>`, t: {ink: "#4A2C12", font: "serif", fw: 700, pad: 10}}; }};
   P.edu = {name: "Education & Teaching", group: "subject", base: "#2F4B3C", dark: true, desc: "A chalkboard in a wooden frame; everything drawn in chalk.",
     frame: "inset 0 0 0 9px #8D6E4C, inset 0 0 0 11px #5E4630",
     chip: ["#2F4B3C", "#F1F3F599", "#F8F9FA", "hand"],
     defs: `<filter id="pk-chalk" x="-5%" y="-10%" width="110%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="2.4"/><feComponentTransfer><feFuncA type="table" tableValues="0 .92"/></feComponentTransfer></filter>`,
     tile: tile(300, 220, `<g fill="none" stroke="#fff" stroke-linecap="round" opacity=".045"><path d="M30 50c70-8 140 6 200-4" stroke-width="18"/><path d="M90 170c50 4 100-8 170 2" stroke-width="22"/></g>`),
     line: p => ({st: "stroke:#F1F3F5;stroke-width:2.4;stroke-linecap:round;filter:url(#pk-chalk)", d: offs(p, (t, d) => Math.sin(d / 13) * 0.9)}), arrow: "#F1F3F5",
-    box: n => { const {x0, y0, x1, y1} = B(n); sd = 60 + n.i + (n.root ? 9 : 0); const wob = (o = 0) => { const j = () => rnd() * 2.4 - 1.2; return `M${f1(x0 - o + j())} ${f1(y0 - o + j())}C${f1(-20)} ${f1(y0 - o + j())} 20 ${f1(y0 - o - 1)} ${f1(x1 + o + j())} ${f1(y0 - o + j())}C${f1(x1 + o + 1)} -8 ${f1(x1 + o - 1)} 8 ${f1(x1 + o + j())} ${f1(y1 + o + j())}C20 ${f1(y1 + o + 1)} -20 ${f1(y1 + o - 1)} ${f1(x0 - o + j())} ${f1(y1 + o + j())}C${f1(x0 - o - 1)} 8 ${f1(x0 - o + 1)} -8 ${f1(x0 - o + 3)} ${f1(y0 - o + 1)}`; };
+    box: n => { const {x0, y0, x1, y1} = B(n); seed(60 + n.i + (n.root ? 9 : 0)); const wob = (o = 0) => { const j = () => rnd() * 2.4 - 1.2; return `M${f1(x0 - o + j())} ${f1(y0 - o + j())}C${f1(-20)} ${f1(y0 - o + j())} 20 ${f1(y0 - o - 1)} ${f1(x1 + o + j())} ${f1(y0 - o + j())}C${f1(x1 + o + 1)} -8 ${f1(x1 + o - 1)} 8 ${f1(x1 + o + j())} ${f1(y1 + o + j())}C20 ${f1(y1 + o + 1)} -20 ${f1(y1 + o - 1)} ${f1(x0 - o + j())} ${f1(y1 + o + j())}C${f1(x0 - o - 1)} 8 ${f1(x0 - o + 1)} -8 ${f1(x0 - o + 3)} ${f1(y0 - o + 1)}`; };
       if (n.root) return {o: `<path d="${wob(0)}" ${S("transparent", "#FFE066", 2.6, "filter:url(#pk-chalk);stroke-linecap:round")}/>`, post: `<path d="${wob(-4)}" fill="none" stroke="#FFE066" stroke-width="1.4" opacity=".8" filter="url(#pk-chalk)"/>`, t: {ink: "#FFE066", font: "hand", fw: 400, sz: 1.5, fx: "url(#pk-chalk)"}};
       const c = ["#FAA2C1", "#74C0FC", "#8CE99A"][n.i]; return {o: `<path d="${wob(0)}" ${S("transparent", "#F8F9FA", 2.2, "filter:url(#pk-chalk);stroke-linecap:round")}/>`, post: `<path d="M${f1(-n.w * 0.3)} ${f1(n.h / 2 - 7)}q${f1(n.w * 0.3)} 3 ${f1(n.w * 0.6)} -1" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round" filter="url(#pk-chalk)"/>`, t: {ink: "#F8F9FA", font: "hand", fw: 400, sz: 1.4, dy: -2, fx: "url(#pk-chalk)"}}; }};
 
@@ -139184,6 +139799,8 @@ const CMPACK = (() => {
   const flame = (x, y, s, c, c2 = "#FFE066") => `<g transform="translate(${f1(x)} ${f1(y)}) scale(${f1(s)})"><path d="M0-9C4-4 5 0 3 3a3.4 3.4 0 0 1-6 0C-5 0-3-4 0-9Z" fill="${c}"/><path d="M0-3C2 0 2 1.5 1 2.6a1.4 1.4 0 0 1-2 0C-2 1.5-1.4 0 0-3Z" fill="${c2}"/></g>`;
   const beads = (p, gap, f, a = 0.08, b = 0.92) => every(p, gap, a, b).map(f).join("");
   const dotsTile = (w, h, n, seed, f, m) => tile(w, h, scatter(n, seed, w, h, f, m));
+  // three heart-shaped leaves, notched and wide (narrow ones look like a radiation sign)
+  const clover = c => [0, 120, 240].map(a => `<path d="M0 0C-1.6-2.4-5.2-2.6-5.3-5.8C-5.4-8.8-1.4-9.6 0-6.9C1.4-9.6 5.4-8.8 5.3-5.8C5.2-2.6 1.6-2.4 0 0Z" fill="${c}" transform="rotate(${a})"/>`).join("");
   const pick = (i, list) => list[i % list.length];
   const T2 = {};
   /* Plain colours */
@@ -139250,26 +139867,26 @@ const CMPACK = (() => {
   /* Seasons */
   T2.spring = {name: "Spring", base: "#F5FBEF", desc: "Daisy-crowned boxes; tulip-stem lines with a butterfly.",
     tile: dotsTile(180, 180, 6, 72, (x, y, r) => flower(x, y, 3 + r * 2, pick(Math.floor(r * 3), ["#FFC9DE", "#FFF0A6", "#CDE7FF"])).replace("<g ", '<g opacity=".4" ')),
-    line: (p, i) => ({st: "stroke:#6CB65A;stroke-width:2.2;stroke-linecap:round", post: beads(p, 26, (q, j) => at(q, leafP(0, j % 2 ? -4 : 4, 0.7, "#8FD07A", j % 2 ? -35 : 35)), 0.15, 0.85) + (i === 1 ? at(Object.assign(along(p, 1, 0.5, 0.5)[0], {a: 0}), `<g transform="translate(0 -10)"><path d="M0 0C-6-8-11-4-8 0C-11 4-6 7 0 0ZM0 0C6-8 11-4 8 0C11 4 6 7 0 0Z" fill="#B197FC"/><path d="M0-4V4" stroke="#5F3DC4" stroke-width="1.4"/></g>`) : "")}), arrow: "#6CB65A",
-    box: n => { const k = Math.max(3, Math.round(n.w / 26)); return {o: rr(n, n.h / 2, S(n.root ? "#8FD07A" : "#FFFFFF", "#6CB65A", 1.8, SH)), post: Array.from({length: k}, (_, j) => flower(-n.w / 2 + n.h / 2 + j * (n.w - n.h) / (k - 1), -n.h / 2 + 7, 3.6, pick(j, ["#FFFFFF", "#FFC9DE", "#FFF0A6"]), "#F4B400")).join(""), t: {ink: n.root ? "#1F4D16" : "#2F6B22", fw: 800, dy: 2}}; }};
+    line: (p, i) => ({st: "stroke:#6CB65A;stroke-width:2.2;stroke-linecap:round", post: beads(p, 26, (q, j) => at(q, leafP(0, j % 2 ? -4 : 4, 0.7, "#8FD07A", j % 2 ? -35 : 35)), 0.15, 0.85) + (i === 1 ? mid(p, `<g transform="translate(0 -10)"><path d="M0 0C-6-8-11-4-8 0C-11 4-6 7 0 0ZM0 0C6-8 11-4 8 0C11 4 6 7 0 0Z" fill="#B197FC"/><path d="M0-4V4" stroke="#5F3DC4" stroke-width="1.4"/></g>`, false) : "")}), arrow: "#4C8F3B",
+    box: n => { const run = Math.max(0, n.w - Math.min(n.h, 56)), k = run < 24 ? 1 : Math.max(2, Math.round(run / 24) + 1), y = x => { const r = n.h / 2, d = Math.min(n.w / 2 - Math.abs(x), r); return -Math.sqrt(Math.max(0, r * r - (r - d) * (r - d))); }; return {o: rr(n, n.h / 2, S(n.root ? "#8FD07A" : "#FFFFFF", "#6CB65A", 1.8, SH)), post: Array.from({length: k}, (_, j) => ((x, c) => flower(x, y(x) + 5.5, 4, c, "#F4B400"))(k === 1 ? 0 : -run / 2 + j * run / (k - 1), pick(j, n.root ? ["#FFFFFF", "#FFD3E4", "#FFF3B8"] : ["#FF9EC4", "#FFD24D", "#A9C8FF"]))).join(""), t: {ink: n.root ? "#1F4D16" : "#2F6B22", fw: 800, dy: 3, padH: 2}}; }};
   T2.summer = {name: "Summer", base: "#FFF9EC", desc: "Popsicle boxes on sticks; pool-lane float lines.",
     tile: dotsTile(200, 180, 3, 73, (x, y) => `<g opacity=".25" transform="translate(${f1(x)} ${f1(y)})"><circle r="7" fill="#FFD43B"/>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M0-9v-3" stroke="#FFB000" stroke-width="1.6" transform="rotate(${a})"/>`).join("")}</g>`, 18),
-    line: p => ({st: "stroke:#4DABF7;stroke-width:1.4", post: beads(p, 9, (q, j) => at(q, `<rect x="-4" y="-3.2" width="8" height="6.4" rx="3.2" fill="${pick(j, ["#FA5252", "#FFFFFF", "#FA5252", "#4DABF7"])}" stroke="#00000020" stroke-width=".6"/>`), 0.05, 0.95)}), arrow: "#4DABF7",
-    box: n => { const c = n.root ? "#FF8A3D" : pick(n.i, ["#FF6FAE", "#7AD36B", "#6EC6FF"]), {x0, y0, x1, y1} = B(n); return {pre: `<rect x="-5" y="${f1(y1 - 4)}" width="10" height="16" rx="4" fill="#E7C38A" stroke="#B8915A"/>`, o: `<path d="M${f1(x0)} ${f1(y1)}V${f1(y0 + n.h / 2)}a${f1(n.h / 2)} ${f1(n.h / 2)} 0 0 1 ${f1(n.h / 2)}-${f1(n.h / 2)}H${f1(x1 - n.h / 2)}a${f1(n.h / 2)} ${f1(n.h / 2)} 0 0 1 ${f1(n.h / 2)} ${f1(n.h / 2)}V${f1(y1)}z" ${S(c, "#0000002a", 1.2, SH)}/>`, post: `<path d="M${f1(x0 + 8)} ${f1(y0 + 10)}v${f1(n.h - 16)}" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".45"/>`, t: {ink: "#fff", fw: 800, halo: "#0000002a", dy: 1}}; }};
+    line: p => ({st: "stroke:#4DABF7;stroke-width:1.4", post: beads(p, 9, (q, j) => at(q, `<rect x="-4" y="-3.2" width="8" height="6.4" rx="3.2" fill="${pick(j, ["#FA5252", "#FFFFFF", "#FA5252", "#4DABF7"])}" stroke="#00000020" stroke-width=".6"/>`), 0.05, 0.95)}), arrow: "#2B84CC",
+    box: n => { const c = n.root ? "#FF8A3D" : pick(n.i, ["#FF6FAE", "#7AD36B", "#6EC6FF"]), {x0, y0, x1, y1} = B(n); return {pre: `<rect x="-5" y="${f1(y1 - 4)}" width="10" height="16" rx="4" fill="#E7C38A" stroke="#B8915A"/>`, o: `<path d="M${f1(x0)} ${f1(y1)}V${f1(y0 + n.h / 2)}a${f1(n.h / 2)} ${f1(n.h / 2)} 0 0 1 ${f1(n.h / 2)}-${f1(n.h / 2)}H${f1(x1 - n.h / 2)}a${f1(n.h / 2)} ${f1(n.h / 2)} 0 0 1 ${f1(n.h / 2)} ${f1(n.h / 2)}V${f1(y1)}z" ${S(c, "#0000002a", 1.2, SH)}/>`, post: `<path d="M${f1(x0 + 8)} ${f1(y0 + 10)}v${f1(n.h - 16)}" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".45"/>`, t: {ink: n.root ? "#4A1C00" : pick(n.i, ["#4F0B2C", "#123D0B", "#0B3350"]), fw: 800, dy: 1}}; }};
   /* Scenes */
   T2.lemonade = {name: "Lemonade", base: "#FFFBE6", desc: "Lemonade jars with a lemon label; striped-straw lines.",
     tile: dotsTile(180, 180, 3, 74, (x, y) => `<g opacity=".22" transform="translate(${f1(x)} ${f1(y)})"><circle r="8" fill="#FFE066" stroke="#F2B705" stroke-width="1.4"/>${[0, 60, 120].map(a => `<path d="M0-7V7" stroke="#F2B705" stroke-width=".8" transform="rotate(${a})"/>`).join("")}</g>`, 18),
-    line: p => ({st: "stroke:#fff;stroke-width:6;stroke-linecap:round;filter:drop-shadow(0 0 1px #F2B70588)", post: `<path d="${D(p)}" fill="none" stroke="#F2B705" stroke-width="6" stroke-dasharray="4 4"/>`}), arrow: "#E8A600",
-    box: n => { const {x0, y0, x1} = B(n); return {o: rr(n, 8, S(n.root ? "#FFE066" : "#FFF8CC", "#E8A600", 1.8, SH + ";fill-opacity:.95")), post: `<path d="M${f1(x0 + 0.9)} ${f1(y0 + 7)}V${f1(y0 + 8)}a7.1 7.1 0 0 1 7.1-7.1H${f1(x1 - 8)}a7.1 7.1 0 0 1 7.1 7.1V${f1(y0 + 7)}Z" fill="#E8A600"/><g transform="translate(${f1(x1 - 12)} ${f1(y0 + 13)})"><circle r="6" fill="#FFF3B0" stroke="#F2B705" stroke-width="1.2"/>${[0, 60, 120].map(a => `<path d="M0-5V5" stroke="#F2B705" stroke-width=".7" transform="rotate(${a})"/>`).join("")}</g>`, t: {ink: "#6B4E00", fw: 800, dx: -6, pad: 18, dy: 3, padH: 4}}; }};
+    line: p => ({st: "stroke:#fff;stroke-width:6;stroke-linecap:round;filter:drop-shadow(0 0 1px #F2B70588)", post: `<path d="${D(p)}" fill="none" stroke="#F2B705" stroke-width="6" stroke-dasharray="4 4"/>`}), arrow: "#A87600",
+    box: n => { const {x0, y0, x1} = B(n); return {o: rr(n, 8, S(n.root ? "#FFE066" : "#FFF8CC", "#E8A600", 1.8, SH)), post: `<path d="M${f1(x0 + 0.9)} ${f1(y0 + 7)}V${f1(y0 + 8)}a7.1 7.1 0 0 1 7.1-7.1H${f1(x1 - 8)}a7.1 7.1 0 0 1 7.1 7.1V${f1(y0 + 7)}Z" fill="#E8A600"/><g transform="translate(${f1(x1 - 12)} ${f1(y0 + 13)})"><circle r="6" fill="#FFF3B0" stroke="#F2B705" stroke-width="1.2"/>${[0, 60, 120].map(a => `<path d="M0-5V5" stroke="#F2B705" stroke-width=".7" transform="rotate(${a})"/>`).join("")}</g>`, t: {ink: "#6B4E00", fw: 800, dx: -6, pad: 18, dy: 3, padH: 4}}; }};
   T2.sunset = {name: "Sunset Beach", base: "#FFF4EA", desc: "Surfboard boxes with a stripe; footprints in the sand.",
     tile: dotsTile(180, 160, 5, 75, (x, y, r) => `<path transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(r * 360)})" d="M0-5C3-5 5-2 5 0L0 5L-5 0C-5-2-3-5 0-5Z" fill="#F4A261" opacity=".18"/>`),
-    line: p => ({st: "stroke:#E9C9A3;stroke-width:9;stroke-linecap:round;opacity:.6", post: beads(p, 13, (q, j) => at(q, `<ellipse cx="0" cy="${j % 2 ? -3 : 3}" rx="3.4" ry="1.9" fill="#B5835A"/>`))}), arrow: "#B5835A",
-    box: n => { const a = n.w / 2 + 10, c = n.root ? "#FF7B54" : pick(n.i, ["#FFD166", "#06B6D4", "#F78FB3"]); return {o: `<path d="M${f1(-a)} 0C${f1(-a + 10)} ${f1(-n.h / 2 - 2)} ${f1(a - 22)} ${f1(-n.h / 2)} ${f1(a)} 0C${f1(a - 22)} ${f1(n.h / 2)} ${f1(-a + 10)} ${f1(n.h / 2 + 2)} ${f1(-a)} 0Z" ${S(c, "#00000033", 1.2, SH)}/>`, post: `<path d="M${f1(-a + 8)} 0H${f1(a - 6)}" stroke="#fff" stroke-width="2" opacity=".55"/>`, t: {ink: "#fff", fw: 800, halo: "#00000030", pad: 20}}; }};
+    line: p => ({st: "stroke:#F2DABF;stroke-width:9;stroke-linecap:round", post: beads(p, 13, (q, j) => at(q, `<ellipse cx="0" cy="${j % 2 ? -3 : 3}" rx="3.4" ry="1.9" fill="#B5835A"/>`))}), arrow: "#96623C",
+    box: n => { const a = n.w / 2 + 10, c = n.root ? "#FF7B54" : pick(n.i, ["#FFD166", "#06B6D4", "#F78FB3"]); return {o: `<path d="M${f1(-a)} 0C${f1(-a + 10)} ${f1(-n.h / 2 - 2)} ${f1(a - 22)} ${f1(-n.h / 2)} ${f1(a)} 0C${f1(a - 22)} ${f1(n.h / 2)} ${f1(-a + 10)} ${f1(n.h / 2 + 2)} ${f1(-a)} 0Z" ${S(c, "#00000033", 1.2, SH)}/>`, post: `<path d="M${f1(-a + 8)} 0H${f1(-n.w / 2 + 23)}M${f1(n.w / 2 - 23)} 0H${f1(a - 8)}" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".75"/>`, t: {ink: n.root ? "#4A1400" : pick(n.i, ["#5A3A00", "#04303A", "#571032"]), fw: 800, pad: 20}}; }};
   T2.mint = {name: "Mint Chip", base: "#F0FBF6", desc: "Drippy mint scoops with chocolate chips; sprinkle trails.",
     tile: dotsTile(160, 160, 10, 76, (x, y, r) => `<rect x="${f1(x)}" y="${f1(y)}" width="3" height="3" fill="#5A3422" opacity=".14" transform="rotate(${f1(r * 90)} ${f1(x)} ${f1(y)})"/>`),
-    line: p => ({st: "stroke:#9FE2C5;stroke-width:1", post: beads(p, 10, (q, j) => at(q, `<rect x="-3" y="-1.1" width="6" height="2.2" rx="1.1" fill="${pick(j, ["#F783AC", "#FFD43B", "#74C0FC", "#5A3422"])}" transform="rotate(${j * 47})"/>`))}), arrow: "#3CB98A",
-    box: n => { const {x0, y0, x1, y1} = B(n), k = Math.max(3, Math.round(n.w / 22)); let d = `M${f1(x0)} ${f1(y1 - 6)}V${f1(y0 + 12)}a12 12 0 0 1 12-12H${f1(x1 - 12)}a12 12 0 0 1 12 12V${f1(y1 - 6)}`; for (let j = 0; j < k; j++) { const w = n.w / k; d += `q${f1(-w / 4)} ${j % 2 ? 9 : 4} ${f1(-w / 2)} 0t${f1(-w / 2)} 0`; } d += "Z";
-      sd = 80 + n.i; return {o: `<path d="${d}" ${S(n.root ? "#5FD3A3" : "#B6EED6", "#3CB98A", 1.6, SH)}/>`, post: Array.from({length: 5}, () => ((cx, cy, a) => `<rect x="${f1(cx - 1.6)}" y="${f1(cy - 1.6)}" width="3.2" height="3.2" fill="#5A3422" opacity=".8" transform="rotate(${f1(a)} ${f1(cx)} ${f1(cy)})"/>`)(x0 + 12 + rnd() * (n.w - 24), y0 + 6 + rnd() * (n.h - 16), rnd() * 90)).join(""), t: {ink: n.root ? "#0E4A33" : "#16583D", fw: 800, halo: n.root ? "#5FD3A3" : "#B6EED6"}}; }};
+    line: p => ({st: "stroke:#9FE2C5;stroke-width:1", post: beads(p, 10, (q, j) => at(q, `<rect x="-3" y="-1.1" width="6" height="2.2" rx="1.1" fill="${pick(j, ["#F783AC", "#FFD43B", "#74C0FC", "#5A3422"])}" transform="rotate(${j * 47})"/>`))}), arrow: "#23865F",
+    box: n => { const {x0, y0, x1, y1} = B(n), r = Math.min(12, n.h / 2 - 3), low = n.h < 28 ? 2.5 : 6, k = Math.max(3, Math.round(n.w / 22)); let d = `M${f1(x0)} ${f1(y1 - low)}V${f1(y0 + r)}a${f1(r)} ${f1(r)} 0 0 1 ${f1(r)} ${f1(-r)}H${f1(x1 - r)}a${f1(r)} ${f1(r)} 0 0 1 ${f1(r)} ${f1(r)}V${f1(y1 - low)}`; for (let j = 0; j < k; j++) { const w = n.w / k; d += `q${f1(-w / 4)} ${(j % 2 ? 9 : 4) * low / 6} ${f1(-w / 2)} 0t${f1(-w / 2)} 0`; } d += "Z";
+      seed(80 + n.i + (n.root ? 3 : 0)); return {o: `<path d="${d}" ${S(n.root ? "#5FD3A3" : "#B6EED6", "#3CB98A", 1.6, SH)}/>`, post: Array.from({length: Math.max(5, Math.round(n.w / 22))}, (_, j, m = Math.max(5, Math.round(n.w / 22))) => ((cx, cy, a) => n.h < 28 ? "" : `<rect x="${f1(cx - 1.6)}" y="${f1(cy - 1.6)}" width="3.2" height="3.2" fill="#5A3422" opacity=".8" transform="rotate(${f1(a)} ${f1(cx)} ${f1(cy)})"/>`)(x0 + 10 + (j + 0.15 + rnd() * 0.7) * (n.w - 20) / m, j % 2 ? y1 - 9 + rnd() * 2 : y0 + 4 + rnd() * 2.5, rnd() * 90)).join(""), t: {ink: n.root ? "#0E4A33" : "#16583D", fw: 800, dy: -1, padH: 4}}; }};
   T2.bokeh = {name: "Colorful Bokeh", base: "#161A33", dark: true, desc: "Glowing glass boxes; lines of soft out-of-focus lights.",
     tile: dotsTile(220, 200, 7, 77, (x, y, r) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(6 + r * 12)}" fill="${pick(Math.floor(r * 4), ["#FF6B9A", "#FFD166", "#5CE1E6", "#9B7BFF"])}" opacity=".12"/>`, 22),
     line: p => ({st: "stroke:#ffffff40;stroke-width:1", post: beads(p, 14, (q, j) => `<circle cx="${f1(q.x)}" cy="${f1(q.y)}" r="${j % 2 ? 4.5 : 3.2}" fill="${pick(j, ["#FF6B9A", "#FFD166", "#5CE1E6", "#9B7BFF"])}" opacity=".75"/>`)}), arrow: "#FFD166",
@@ -139277,43 +139894,43 @@ const CMPACK = (() => {
   T2.neon = {name: "Neon Dusk", base: "#1A1030", dark: true, desc: "Glowing neon-tube signs on a dusky night.",
     tile: dotsTile(200, 200, 8, 78, (x, y) => `<circle cx="${f1(x)}" cy="${f1(y)}" r=".9" fill="#FFB3F0" opacity=".45"/>`),
     chip: ["#1A1030", "#FF4FD8", "#FFD6F7", ""],
-    line: (p, i) => { const c = pick(i, ["#4FF0FF", "#FF4FD8", "#FFE14F"]); return {st: `stroke:${c};stroke-width:2.4;stroke-linecap:round;filter:drop-shadow(0 0 3px ${c}) drop-shadow(0 0 6px ${c})`}; }, arrow: "#4FF0FF",
-    box: n => { const c = n.root ? "#FF4FD8" : pick(n.i, ["#4FF0FF", "#FFE14F", "#7CFF6B"]); return {o: rr(n, 12, S("#1A1030", c, 2.6, `filter:drop-shadow(0 0 4px ${c}) drop-shadow(0 0 9px ${c})`)), post: rr({w: n.w - 8, h: n.h - 8}, 8, `fill="none" stroke="${c}" stroke-opacity=".35"`), t: {ink: "#fff", fw: 800, halo: c + "66"}}; }};
+    tint: true, line: (p, i) => { const c = pick(i, ["#4FF0FF", "#FF4FD8", "#FFE14F"]); return {st: `stroke:${c};stroke-width:2.4;stroke-linecap:round;filter:drop-shadow(0 0 3px ${c}) drop-shadow(0 0 6px ${c})`}; }, arrow: "#4FF0FF",
+    box: n => { const c = n.root ? "#FF4FD8" : pick(n.i, ["#4FF0FF", "#FFE14F", "#7CFF6B"]); return {o: rr(n, 12, S("#1A1030", c, 2.6, `filter:drop-shadow(0 0 4px ${c}) drop-shadow(0 0 9px ${c})`)), post: rr({w: n.w - 8, h: n.h - 8}, 8, `fill="none" stroke="${c}" stroke-opacity=".35"`), t: {ink: "#fff", fw: 800, halo: "#1A1030"}}; }};
   T2.arcade = {name: "Synthwave", base: "#1B0F2E", dark: true, desc: "Sunset-stripe boxes over a neon grid; laser lines.",
     defs: `<linearGradient id="pk-sw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD84A"/><stop offset=".5" stop-color="#FF6B6B"/><stop offset="1" stop-color="#C13584"/></linearGradient>`,
     tile: tile(60, 60, `<path d="M60 0H0V60" fill="none" stroke="#FF4FD8" stroke-opacity=".16"/>`),
     chip: ["#1B0F2E", "#FF4FD8", "#FFD6F7", "mono"],
-    line: p => ({st: "stroke:#4FF0FF;stroke-width:1.6;filter:drop-shadow(0 0 4px #4FF0FF)", pre: `<path d="${offs(p, () => 3.4, 30)}" fill="none" stroke="#FF4FD8" stroke-width="1.2" opacity=".9"/>`}), arrow: "#4FF0FF",
-    box: n => { const {x0, y0, x1, y1} = B(n); return {o: rr(n, 4, S(n.root ? "url(#pk-sw)" : "#2B1747", "#FF4FD8", 1.8, "filter:drop-shadow(0 0 6px #FF4FD8)")), post: n.root ? [0.62, 0.74, 0.86].map(f => `<rect x="${f1(x0 + 1)}" y="${f1(y0 + n.h * f)}" width="${f1(n.w - 2)}" height="${f1(n.h * 0.05)}" fill="#1B0F2E"/>`).join("") : `<path d="M${f1(x0 + 4)} ${f1(y1 - 4)}H${f1(x1 - 4)}" stroke="#4FF0FF" stroke-opacity=".6"/>`, t: {ink: "#fff", font: "mono", fw: 800, up: true, ls: 1.5, halo: n.root ? "#C1358499" : ""}}; }};
+    line: p => ({st: "stroke:#4FF0FF;stroke-width:1.6;filter:drop-shadow(0 0 4px #4FF0FF)", pre: `<path d="${rail(p, 3.4)}" fill="none" stroke="#FF4FD8" stroke-width="1.2" opacity=".9"/>`}), arrow: "#4FF0FF",
+    box: n => { const {x0, y0, x1, y1} = B(n); return {o: rr(n, 4, S(n.root ? "url(#pk-sw)" : "#2B1747", "#FF4FD8", 1.8, "filter:drop-shadow(0 0 6px #FF4FD8)")), post: n.root ? [0.62, 0.74, 0.86].map(f => `<rect x="${f1(x0 + 1)}" y="${f1(y0 + n.h * f)}" width="${f1(n.w - 2)}" height="${f1(n.h * 0.05)}" fill="#1B0F2E"/>`).join("") : `<path d="M${f1(x0 + 4)} ${f1(y1 - 4)}H${f1(x1 - 4)}" stroke="#4FF0FF" stroke-opacity=".6"/>`, t: {ink: "#fff", font: "mono", fw: 800, up: true, ls: 1.5, halo: n.root ? "#3A0E3F" : ""}}; }};
   T2.koi = {name: "Koi Pond", base: "#E9F6F4", desc: "Lily-pad boxes with a lotus; ripple lines with a koi.",
     tile: dotsTile(220, 200, 3, 79, (x, y, r) => `<g fill="none" stroke="#5FB7A8" opacity=".2"><circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(6 + r * 4)}"/><circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(12 + r * 4)}"/></g>`, 24),
-    line: (p, i) => ({st: "stroke:#7CC6B9;stroke-width:1.8;stroke-dasharray:1 5;stroke-linecap:round", post: i === 1 ? at(along(p, 1, 0.5, 0.5)[0], `<path d="M8 0C4-5-4-5-6 0C-4 5 4 5 8 0ZM-5 0L-11-4L-9 0L-11 4Z" fill="#FF8C42"/><circle cx="4" cy="-1.4" r="1.4" fill="#fff"/><path d="M0-4c1 2 1 4 0 8" stroke="#fff" stroke-width="1.2" fill="none" opacity=".8"/>`) : ""}), arrow: "#4FA394",
-    box: n => { const a = n.w / 2, b = n.h / 2; return {o: `<path d="M0 0L${f1(a * 0.18)} ${f1(-b)}A${f1(a)} ${f1(b)} 0 1 1 ${f1(-a * 0.18)} ${f1(-b)}Z" ${S(n.root ? "#4E9F5B" : "#7CC47F", "#3F7F48", 1.6, SH + ";stroke-linejoin:round")}/>`, post: (n.root ? flower(-a * 0.62, -b * 0.15, Math.min(7, b - 6), "#F7A8C8", "#FFE066") : "") + `<path d="M${f1(-a * 0.6)} ${f1(b * 0.5)}Q0 ${f1(b * 0.9)} ${f1(a * 0.6)} ${f1(b * 0.5)}" fill="none" stroke="#ffffff55"/>`, t: {ink: "#fff", fw: 800, halo: "#2F6B37", pad: n.root ? 34 : 20, padH: 10, dy: 3, dx: n.root ? 8 : 0}}; }};
+    line: (p, i) => ({st: "stroke:#4FA394;stroke-width:1.8;stroke-dasharray:1 5;stroke-linecap:round", post: i === 1 ? mid(p, `<path d="M8 0C4-5-4-5-6 0C-4 5 4 5 8 0ZM-5 0L-11-4L-9 0L-11 4Z" fill="#FF8C42"/><circle cx="4" cy="-1.4" r="1.4" fill="#fff"/><path d="M0-4c1 2 1 4 0 8" stroke="#fff" stroke-width="1.2" fill="none" opacity=".8"/>`) : ""}), arrow: "#37806F",
+    box: n => { const a = n.w / 2, b = n.h / 2; return {o: `<path d="M0 ${f1(-b * 0.5)}L${f1(a * 0.18)} ${f1(-b)}A${f1(a)} ${f1(b)} 0 1 1 ${f1(-a * 0.18)} ${f1(-b)}Z" ${S(n.root ? "#2F7A3F" : "#86CB88", "#3F7F48", 1.6, SH + ";stroke-linejoin:round")}/>`, post: (n.root ? flower(-a + 29, 1, Math.min(7, b - 6), "#F7A8C8", "#FFE066") : "") + `<path d="M${f1(-a * 0.6)} ${f1(b * 0.5)}Q0 ${f1(b * 0.9)} ${f1(a * 0.6)} ${f1(b * 0.5)}" fill="none" stroke="#ffffff55"/>`, t: {ink: n.root ? "#fff" : "#12351A", fw: 800, pad: n.root ? 34 : 20, padH: 10, dy: 3, dx: n.root ? 8 : 0}}; }};
   T2.jelly = {name: "Jellyfish Drift", base: "#0F1F3D", dark: true, desc: "Glowing jellyfish boxes trailing tentacles; bubble lines.",
     tile: dotsTile(200, 200, 8, 80, (x, y, r) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(1 + r * 2)}" fill="none" stroke="#9FD8FF" opacity=".3"/>`),
     line: p => ({st: "stroke:transparent;stroke-width:6", post: beads(p, 12, (q, j) => `<circle cx="${f1(q.x)}" cy="${f1(q.y + (j % 2 ? 2 : -2))}" r="${j % 3 ? 2.2 : 3.4}" fill="none" stroke="#B9E6FF" stroke-width="1.1"/>`)}), arrow: "#B9E6FF",
     box: n => { const {x0, y0, x1, y1} = B(n), c = n.root ? "#FF8FD0" : pick(n.i, ["#9FD8FF", "#C7A3FF", "#7FF0D8"]), k = Math.max(4, Math.round(n.w / 14)); let d = `M${f1(x0)} ${f1(y1 - 4)}V${f1(y0 + n.h * 0.45)}A${f1(n.w / 2)} ${f1(n.h * 0.45)} 0 0 1 ${f1(x1)} ${f1(y0 + n.h * 0.45)}V${f1(y1 - 4)}`; for (let j = 0; j < k; j++) d += `q${f1(-n.w / k / 2)} 6 ${f1(-n.w / k)} 0`; d += "Z";
-      return {pre: Array.from({length: k - 1}, (_, j) => `<path d="M${f1(x0 + (j + 1) * n.w / k)} ${f1(y1)}q4 7 0 12t0 10" fill="none" stroke="${c}" stroke-width="1.4" opacity=".7"/>`).join(""), o: `<path d="${d}" ${S(c + "55", c, 1.8, `filter:drop-shadow(0 0 6px ${c})`)}/>`, t: {ink: "#fff", fw: 800, dy: 1, padH: 6}}; }};
+      return {pre: Array.from({length: k - 1}, (_, j) => `<path d="M${f1(x0 + (j + 1) * n.w / k)} ${f1(y1)}q4 7 0 12t0 10" fill="none" stroke="${c}" stroke-width="1.4" opacity=".7"/>`).join(""), o: `<path d="${d}" ${S(c + "38", c, 1.8, `filter:drop-shadow(0 0 6px ${c})`)}/>`, t: {ink: "#fff", fw: 800, dy: 1, padH: 6}}; }};
   T2.bamboo = {name: "Bamboo Grove", base: "#F1F7EC", desc: "Bamboo-stalk boxes with growth rings; leafy cane lines.",
     tile: dotsTile(200, 200, 5, 81, (x, y, r) => leafP(x, y, 1.4, "#7FB069", r * 60 - 30).replace("/>", ' opacity=".18"/>')),
     line: p => ({st: "stroke:#8DB86B;stroke-width:3.2;stroke-linecap:round", post: beads(p, 26, (q, j) => at(q, `<path d="M0-2v4" stroke="#5E8C45" stroke-width="2"/>${j % 2 ? leafP(4, -5, 1.2, "#6FAE4E", -30) : ""}`), 0.1, 0.9)}), arrow: "#5E8C45",
-    box: n => { const {x0, y0} = B(n), segs = Math.max(2, Math.round(n.w / 50)); return {o: rr(n, 8, S(n.root ? "#5E8C45" : "#A9CF7E", "#4A7536", 1.8, SH)), post: Array.from({length: segs - 1}, (_, j) => `<path d="M${f1(x0 + (j + 1) * n.w / segs)} ${f1(y0 + 1)}v${f1(n.h - 2)}" stroke="#4A7536" stroke-width="2.4" opacity=".55"/>`).join("") + `<path d="M${f1(x0 + 6)} ${f1(y0 + 6)}h${f1(n.w - 12)}" stroke="#fff" stroke-width="2" opacity=".3" stroke-linecap="round"/>` + leafP(-x0 - 12, y0 + 9, 1.1, "#6FAE4E", -25), t: {ink: n.root ? "#fff" : "#20391A", fw: 800, halo: n.root ? "" : "#A9CF7E"}}; }};
+    box: n => { const {x0, y0, x1} = B(n); return {o: rr(n, 8, S(n.root ? "#4C7637" : "#A9CF7E", "#4A7536", 1.8, SH)), post: [x0 + 11, x1 - 11].map(x => `<path d="M${f1(x)} ${f1(y0 + 1)}v${f1(n.h - 2)}" stroke="${n.root ? "#2F5220" : "#5E8C45"}" stroke-width="2.4" opacity=".7"/><path d="M${f1(x + 2.4)} ${f1(y0 + 2)}v${f1(n.h - 4)}" stroke="#fff" stroke-width="1" opacity=".35"/>`).join("") + `<path d="M${f1(x0 + 6)} ${f1(y0 + 6)}h${f1(n.w - 12)}" stroke="#fff" stroke-width="2" opacity=".3" stroke-linecap="round"/>` + leafP(x1 - 7, y0 - 2, 1.2, "#6FAE4E", -35), t: {ink: n.root ? "#fff" : "#20391A", fw: 800, pad: 6}}; }};
   T2.lavenderfields = {name: "Lavender Fields", base: "#F6F2FB", desc: "Ribbon-tied lavender sachets; sprig lines in bloom.",
     tile: tile(200, 50, `<path d="M0 40Q100 30 200 40" fill="none" stroke="#B89BE0" stroke-opacity=".2" stroke-width="2"/>`),
-    line: p => ({st: "stroke:#7E9A5B;stroke-width:1.6", post: beads(p, 7, (q, j) => at(q, `<ellipse cx="0" cy="${j % 2 ? -2.6 : 2.6}" rx="2.6" ry="1.8" fill="${j % 3 ? "#9775FA" : "#B197FC"}"/>`), 0.3, 0.92)}), arrow: "#7E9A5B",
-    box: n => { const {x0, y0, x1, y1} = B(n); return {o: `<path d="M${f1(x0 + 8)} ${f1(y0 + 6)}Q0 ${f1(y0 + 2)} ${f1(x1 - 8)} ${f1(y0 + 6)}Q${f1(x1 + 2)} 0 ${f1(x1 - 4)} ${f1(y1 - 6)}Q0 ${f1(y1 + 3)} ${f1(x0 + 4)} ${f1(y1 - 6)}Q${f1(x0 - 2)} 0 ${f1(x0 + 8)} ${f1(y0 + 6)}Z" ${S(n.root ? "#9775FA" : "#E5DBFF", "#7B5FD6", 1.6, SH)}/>`, post: `<path d="M-3 ${f1(y0 + 10)}q-7-6-11-1q4 5 11 1zM3 ${f1(y0 + 10)}q7-6 11-1q-4 5-11 1z" fill="#F783AC"/><circle cx="0" cy="${f1(y0 + 10)}" r="2.4" fill="#E64980"/>`, t: {ink: n.root ? "#fff" : "#4A2E9C", fw: 800, dy: 5, padH: 10}}; }};
+    line: p => ({st: "stroke:#7E9A5B;stroke-width:1.6", post: beads(p, 7, (q, j) => at(q, `<ellipse cx="0" cy="${j % 2 ? -2.6 : 2.6}" rx="2.6" ry="1.8" fill="${j % 3 ? "#9775FA" : "#B197FC"}"/>`), 0.3, 0.92)}), arrow: "#66823F",
+    box: n => { const {x0, y0, x1, y1} = B(n); return {o: `<path d="M${f1(x0 + 8)} ${f1(y0 + 6)}Q0 ${f1(y0 + 2)} ${f1(x1 - 8)} ${f1(y0 + 6)}Q${f1(x1 + 2)} 0 ${f1(x1 - 4)} ${f1(y1 - 6)}Q0 ${f1(y1 + 3)} ${f1(x0 + 4)} ${f1(y1 - 6)}Q${f1(x0 - 2)} 0 ${f1(x0 + 8)} ${f1(y0 + 6)}Z" ${S(n.root ? "#7048E8" : "#E5DBFF", "#6B4FC8", 1.6, SH)}/>`, post: `<path d="M-3 ${f1(y0 + 10)}q-7-6-11-1q4 5 11 1zM3 ${f1(y0 + 10)}q7-6 11-1q-4 5-11 1z" fill="#F783AC"/><circle cx="0" cy="${f1(y0 + 10)}" r="2.4" fill="#E64980"/>`, t: {ink: n.root ? "#fff" : "#4A2E9C", fw: 800, dy: 5, padH: 10}}; }};
   T2.rainforest = {name: "Rainforest Canopy", base: "#EDF7EE", desc: "Monstera-leaf boxes; liana vines with curling tendrils.",
     tile: dotsTile(220, 220, 4, 82, (x, y, r) => leafP(x, y, 2.4, "#2F9E5A", r * 180).replace("/>", ' opacity=".1"/>')),
     line: p => ({st: "stroke:#6B5A2A;stroke-width:2.6;stroke-linecap:round", d: offs(p, (t, d) => Math.sin(d / 16) * 3), post: beads(p, 30, (q, j) => at(q, j % 2 ? leafP(0, -6, 1.1, "#2F9E5A", -35) : `<path d="M0 0c0 7 6 8 7 4s-4-4-3-1" fill="none" stroke="#3E8B4A" stroke-width="1"/>`), 0.15, 0.85)}), arrow: "#6B5A2A",
-    box: n => { const {x0, y0, x1, y1} = B(n); return {o: `<path d="M${f1(x0 + 4)} ${f1(y0 + 8)}Q0 ${f1(y0 - 6)} ${f1(x1 - 4)} ${f1(y0 + 8)}Q${f1(x1 + 6)} 0 ${f1(x1 - 4)} ${f1(y1 - 8)}Q0 ${f1(y1 + 6)} ${f1(x0 + 4)} ${f1(y1 - 8)}Q${f1(x0 - 6)} 0 ${f1(x0 + 4)} ${f1(y0 + 8)}Z" ${S(n.root ? "#1E7A45" : "#3FAE6A", "#16603A", 1.6, SH)}/>`, post: `<path d="M${f1(x0 + 2)} 0H${f1(x1 - 2)}" stroke="#A8E6B8" stroke-width="1.2" opacity=".5"/>` + [x0 + 10, x1 - 14].map(x => `<ellipse cx="${f1(x)}" cy="${f1(y1 - 7)}" rx="3" ry="2" fill="${n.root ? "#EDF7EE" : "#EDF7EE"}" opacity=".9"/>`).join(""), t: {ink: "#fff", fw: 800, halo: "#16603A", pad: 14, padH: 6}}; }};
+    box: n => { const {x0, y0, x1, y1} = B(n); return {o: `<path d="M${f1(x0 + 4)} ${f1(y0 + 8)}Q0 ${f1(y0 - 6)} ${f1(x1 - 4)} ${f1(y0 + 8)}Q${f1(x1 + 6)} 0 ${f1(x1 - 4)} ${f1(y1 - 8)}Q0 ${f1(y1 + 6)} ${f1(x0 + 4)} ${f1(y1 - 8)}Q${f1(x0 - 6)} 0 ${f1(x0 + 4)} ${f1(y0 + 8)}Z" ${S(n.root ? "#145C33" : "#25804A", "#0F4727", 1.6, SH)}/>`, post: `<path d="M${f1(x0 + 2)} 0h17M${f1(x1 - 2)} 0h-17M${f1(x0 + 8)} 0l6-6M${f1(x0 + 8)} 0l6 6M${f1(x1 - 8)} 0l-6-6M${f1(x1 - 8)} 0l-6 6" stroke="#A8E6B8" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>` + [x0 + 10, x1 - 14].map(x => `<ellipse cx="${f1(x)}" cy="${f1(y1 - 8.5)}" rx="3" ry="1.8" fill="#EDF7EE" opacity=".9"/>`).join(""), t: {ink: "#fff", fw: 800, pad: 14, padH: 6}}; }};
   T2.volcano = {name: "Volcano Island", base: "#2A1E1E", dark: true, desc: "Lava rocks with glowing cracks; molten lava-flow lines.",
     tile: dotsTile(200, 200, 8, 83, (x, y, r) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(0.8 + r)}" fill="#FF8A3D" opacity="${f1(0.2 + r * 0.3)}"/>`),
     chip: ["#2A1E1E", "#FF6A2A", "#FFD6B8", ""],
     line: p => ({st: "stroke:#FF6A2A;stroke-width:5;stroke-linecap:round;filter:drop-shadow(0 0 5px #FF4D00)", post: `<path d="${D(p)}" fill="none" stroke="#FFD25A" stroke-width="1.6" stroke-linecap="round"/>`}), arrow: "#FF8A3D",
-    box: n => { const {x0, y0, x1, y1} = B(n); sd = 90 + n.i + (n.root ? 7 : 0); const j = () => rnd() * 4 - 2; return {o: `<path d="M${f1(x0 + 6)} ${f1(y0 + j())}L${f1(-n.w * 0.2)} ${f1(y0 - 2 + j())}L${f1(x1 - 8)} ${f1(y0 + j())}L${f1(x1 + 2)} ${f1(-4 + j())}L${f1(x1 - 4)} ${f1(y1 + j())}L${f1(n.w * 0.1)} ${f1(y1 + 2 + j())}L${f1(x0 + 4)} ${f1(y1 + j())}L${f1(x0 - 2)} ${f1(2 + j())}Z" ${S(n.root ? "#3B2B2B" : "#4A3838", "#1C1212", 1.6, SH + ";stroke-linejoin:round")}/>`, post: `<path d="M${f1(x0 + 10)} ${f1(y1 - 6)}l8-6 4 3 7-7M${f1(x1 - 12)} ${f1(y0 + 5)}l-6 6 3 3" fill="none" stroke="#FF6A2A" stroke-width="1.6" stroke-linejoin="round" style="filter:drop-shadow(0 0 2px #FF4D00)"/>`, t: {ink: "#FFE3CF", fw: 800, pad: 8}}; }};
+    box: n => { const {x0, y0, x1, y1} = B(n); seed(90 + n.i + (n.root ? 7 : 0)); const j = () => rnd() * 4 - 2; return {o: `<path d="M${f1(x0 + 6)} ${f1(y0 + j())}L${f1(-n.w * 0.2)} ${f1(y0 - 2 + j())}L${f1(x1 - 8)} ${f1(y0 + j())}L${f1(x1 + 2)} ${f1(-4 + j())}L${f1(x1 - 4)} ${f1(y1 + j())}L${f1(n.w * 0.1)} ${f1(y1 + 2 + j())}L${f1(x0 + 4)} ${f1(y1 + j())}L${f1(x0 - 2)} ${f1(2 + j())}Z" ${S(n.root ? "#3B2B2B" : "#4A3838", "#1C1212", 1.6, SH + ";stroke-linejoin:round")}/>`, post: `<path d="M${f1(x0 + 10)} ${f1(y1 - 6)}l5-4 3 2 4-3M${f1(x1 - 9)} ${f1(y0 + 4)}l-4 4 2 2" fill="none" stroke="#FF6A2A" stroke-width="1.6" stroke-linejoin="round" style="filter:drop-shadow(0 0 2px #FF4D00)"/>`, t: {ink: "#FFE3CF", fw: 800, pad: 12}}; }};
   T2.geology = {name: "Crystal Cave", base: "#EFEAF7", desc: "Cut-gem boxes with facets; sparkle lines.",
     tile: dotsTile(200, 200, 5, 84, (x, y, r) => `<path transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(r * 40 - 20)})" d="M0-9L4-3L0 9L-4-3Z" fill="${pick(Math.floor(r * 3), ["#B197FC", "#63E6BE", "#74C0FC"])}" opacity=".2"/>`),
-    line: p => ({st: "stroke:#9C86D6;stroke-width:1.4", post: beads(p, 26, (q, j) => star4(q.x, q.y, j % 2 ? 4 : 6, pick(j, ["#B197FC", "#63E6BE", "#74C0FC"])), 0.12, 0.88)}), arrow: "#7B65BA",
+    line: p => ({st: "stroke:#9C86D6;stroke-width:1.4", post: beads(p, 26, (q, j) => at(q, star4(0, 0, j % 2 ? 5 : 7, pick(j, ["#9775FA", "#20B890", "#3E9BE0"])), false), 0.12, 0.88)}), arrow: "#7B65BA",
     box: n => { const {x0, y0, x1, y1} = B(n), k = 10, c = n.root ? "#7B4FD8" : pick(n.i, ["#9AE6C8", "#A5C8F5", "#D0B8FF"]); return {o: `<path d="M${f1(x0 + k)} ${f1(y0)}H${f1(x1 - k)}L${f1(x1)} ${f1(y0 + n.h * 0.4)}L${f1(x1 - k)} ${f1(y1)}H${f1(x0 + k)}L${f1(x0)} ${f1(y0 + n.h * 0.4)}Z" ${S(c, n.root ? "#5A35A8" : "#6E7FB8", 1.6, SH + ";stroke-linejoin:round")}/>`, post: `<path d="M${f1(x0)} ${f1(y0 + n.h * 0.4)}H${f1(x1)}M${f1(x0 + k)} ${f1(y0)}L${f1(x0 + k * 2.4)} ${f1(y0 + n.h * 0.4)}M${f1(x1 - k)} ${f1(y0)}L${f1(x1 - k * 2.4)} ${f1(y0 + n.h * 0.4)}" stroke="#fff" stroke-opacity=".45" fill="none"/>` + star4(x1 - 8, y0 + 5, 3.5, "#fff", 0.9), t: {ink: n.root ? "#fff" : "#2E2A5A", fw: 800, dy: 3, pad: 14}}; }};
   T2.marinebio = {name: "Kelp Forest", base: "#EAF5F2", desc: "Sea-stone boxes with a shell; swaying kelp lines.",
     tile: dotsTile(200, 200, 6, 85, (x, y, r) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(1.5 + r * 2)}" fill="none" stroke="#5FA8A0" opacity=".25"/>`),
@@ -139322,12 +139939,12 @@ const CMPACK = (() => {
   T2.nighttrain = {name: "Night Train", base: "#1B2340", dark: true, desc: "Train-car boxes with lit windows; railway-track lines.",
     tile: dotsTile(200, 200, 9, 86, (x, y, r) => r > 0.85 ? star4(x, y, 3, "#FFE8A3", 0.5) : `<circle cx="${f1(x)}" cy="${f1(y)}" r=".8" fill="#fff" opacity=".45"/>`),
     chip: ["#1B2340", "#FFD66B88", "#FFE8A3", ""],
-    line: p => ({st: "stroke:transparent;stroke-width:10", pre: every(p, 7, 0.02, 0.98).map(q => at(q, `<path d="M0-5V5" stroke="#6B5A47" stroke-width="2.2"/>`)).join("") + [-3.5, 3.5].map(o => `<path d="${offs(p, () => o, 40)}" fill="none" stroke="#B8C2D6" stroke-width="1.4"/>`).join("")}), arrow: "#B8C2D6",
-    box: n => { const {x0, y0, x1, y1} = B(n), w = Math.max(2, Math.round(n.w / 26)); return {pre: [x0 + 12, x1 - 12].map(x => `<circle cx="${f1(x)}" cy="${f1(y1 + 2)}" r="4" fill="#2B2B33" stroke="#9AA3B5" stroke-width="1.2"/>`).join(""), o: rr(n, 6, S(n.root ? "#B23A48" : pick(n.i, ["#2F6F9F", "#2E7D5B", "#6A4C93"]), "#0D1124", 1.6, SH)), post: (n.root ? `<rect x="${f1(x0 + 8)}" y="${f1(y0 - 9)}" width="8" height="10" fill="#2B2B33"/>` : "") + Array.from({length: w}, (_, j) => `<rect x="${f1(x0 + 5 + j * (n.w - 10) / w)}" y="${f1(y0 + 4)}" width="${f1((n.w - 10) / w - 4)}" height="5" rx="1" fill="#FFD66B" opacity=".85"/>`).join(""), t: {ink: "#fff", fw: 800, dy: 4, padH: 6}}; }};
+    line: p => ({st: "stroke:transparent;stroke-width:10", pre: every(p, 7, 0.02, 0.98).map(q => at(q, `<path d="M0-5V5" stroke="#6B5A47" stroke-width="2.2"/>`)).join("") + [-3.5, 3.5].map(o => `<path d="${rail(p, o, 40)}" fill="none" stroke="#B8C2D6" stroke-width="1.4"/>`).join("")}), arrow: "#B8C2D6",
+    box: n => { const {x0, y0, x1, y1} = B(n), w = Math.max(2, Math.round(n.w / 26)); return {pre: [x0 + 12, x1 - 12].map(x => `<circle cx="${f1(x)}" cy="${f1(y1 + 1.5)}" r="5" fill="#3A4260" stroke="#C9D2E4" stroke-width="1.6"/>`).join(""), o: rr(n, 6, S(n.root ? "#B23A48" : pick(n.i, ["#2F6F9F", "#2E7D5B", "#6A4C93"]), "#0D1124", 1.6, SH)), post: (n.root ? `<rect x="${f1(x0 + 8)}" y="${f1(y0 - 9)}" width="8" height="10" fill="#7C88A8"/>` : "") + Array.from({length: w}, (_, j) => `<rect x="${f1(x0 + 5 + j * (n.w - 10) / w)}" y="${f1(y0 + 4)}" width="${f1((n.w - 10) / w - 4)}" height="5" rx="1" fill="#FFD66B" opacity=".85"/>`).join(""), t: {ink: "#fff", fw: 800, dy: 4, padH: 6}}; }};
   T2.greenhouse = {name: "Greenhouse", base: "#F2F8EE", desc: "Terracotta pots with a sprout; watering-drop lines.",
     tile: tile(80, 80, `<path d="M80 0H0V80M40 0V80" fill="none" stroke="#8FB58A" stroke-opacity=".18"/>`),
-    line: p => ({st: "stroke:#8FC1E0;stroke-width:1.2;stroke-dasharray:2 6", post: beads(p, 18, q => `<path transform="translate(${f1(q.x)} ${f1(q.y)})" d="M0-4C2-1 3 0 3 1.6a3 3 0 0 1-6 0C-3 0-2-1 0-4Z" fill="#4DABF7"/>`, 0.12, 0.88)}), arrow: "#4DABF7",
-    box: n => { const {x0, y0, x1, y1} = B(n); return {o: `<path d="M${f1(x0)} ${f1(y0)}H${f1(x1)}V${f1(y0 + 9)}H${f1(x1 - 4)}L${f1(x1 - 10)} ${f1(y1)}H${f1(x0 + 10)}L${f1(x0 + 4)} ${f1(y0 + 9)}H${f1(x0)}Z" ${S(n.root ? "#C2603A" : "#D9814F", "#9A4527", 1.6, SH + ";stroke-linejoin:round")}/>`, post: `<path d="M${f1(x0 + 1)} ${f1(y0 + 9)}H${f1(x1 - 1)}" stroke="#9A4527"/><path d="M0 ${f1(y0)}v-8" stroke="#3F8F3A" stroke-width="2"/>` + leafP(-5, y0 - 8, 1, "#5DB356", -30) + leafP(5, y0 - 10, 1, "#5DB356", 30), t: {ink: "#FFF5EC", fw: 800, dy: 4, pad: 20, padH: 8}}; }};
+    line: p => ({st: "stroke:#8FC1E0;stroke-width:1.2;stroke-dasharray:2 6", post: beads(p, 18, q => `<path transform="translate(${f1(q.x)} ${f1(q.y)})" d="M0-4C2-1 3 0 3 1.6a3 3 0 0 1-6 0C-3 0-2-1 0-4Z" fill="#4DABF7"/>`, 0.12, 0.88)}), arrow: "#2B84CC",
+    box: n => { const {x0, y0, x1, y1} = B(n); return {o: `<path d="M${f1(x0)} ${f1(y0)}H${f1(x1)}V${f1(y0 + 9)}H${f1(x1 - 4)}L${f1(x1 - 10)} ${f1(y1)}H${f1(x0 + 10)}L${f1(x0 + 4)} ${f1(y0 + 9)}H${f1(x0)}Z" ${S(n.root ? "#8F3F20" : "#AC552A", "#7A3219", 1.6, SH + ";stroke-linejoin:round")}/>`, post: `<path d="M${f1(x0 + 1)} ${f1(y0 + 9)}H${f1(x1 - 1)}" stroke="#7A3219"/><path d="M0 ${f1(y0)}v-8" stroke="#3F8F3A" stroke-width="2"/>` + leafP(-5, y0 - 8, 1, "#5DB356", -30) + leafP(5, y0 - 10, 1, "#5DB356", 30), t: {ink: "#FFF5EC", fw: 800, dy: 4, pad: 20, padH: 8}}; }};
   T2.campfire = {name: "Campfire Night", base: "#1E1A28", dark: true, desc: "Log boxes with growth rings; drifting-spark lines.",
     tile: dotsTile(200, 200, 8, 87, (x, y, r) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(0.6 + r)}" fill="${r > 0.6 ? "#FFB347" : "#fff"}" opacity=".35"/>`),
     chip: ["#1E1A28", "#FFB34788", "#FFE3B8", ""],
@@ -139336,60 +139953,70 @@ const CMPACK = (() => {
   T2.aquarium = {name: "Aquarium Tunnel", base: "#E3F4FB", desc: "Porthole bubble boxes; little fish swimming the lines.",
     tile: dotsTile(200, 200, 8, 88, (x, y, r) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(1.5 + r * 3)}" fill="none" stroke="#5BB5D9" opacity=".3"/>`),
     line: p => ({st: "stroke:#5BB5D9;stroke-width:1.4;stroke-dasharray:3 4", post: beads(p, 34, (q, j) => at(q, `<path d="M6 0C3-4-3-4-5 0C-3 4 3 4 6 0ZM-4 0L-9-3L-8 0L-9 3Z" fill="${pick(j, ["#FF922B", "#FCC419", "#4DABF7"])}"/><circle cx="3" cy="-1" r="1" fill="#fff"/>`), 0.2, 0.8)}), arrow: "#2E8FB8",
-    box: n => ({o: rr(n, n.h / 2, S(n.root ? "#2E8FB8" : "#F2FBFF", "#2E8FB8", 2, SH)), post: rr({w: n.w - 8, h: n.h - 8}, n.h / 2 - 4, `fill="none" stroke="${n.root ? "#fff" : "#9FD3EA"}" stroke-opacity=".6"`) + `<path d="M${f1(-n.w / 2 + 10)} ${f1(-n.h / 2 + 9)}q6-5 14-5" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".7"/>${((sx, by, hh) => `<path d="M${f1(sx)} ${f1(by)}q-3 ${f1(-hh / 2)} 0 ${f1(-hh)}M${f1(sx + 5)} ${f1(by)}q3 ${f1(-hh * 0.35)} 0 ${f1(-hh * 0.7)}" fill="none" stroke="#3FAE6A" stroke-width="2" stroke-linecap="round"/>`)(n.w / 2 - n.h / 2 - 2, n.h / 2 - 7, Math.min(16, n.h - 18))}<circle cx="${f1(n.w / 2 - n.h / 2 - 10)}" cy="${f1(-n.h / 2 + 11)}" r="2" fill="none" stroke="${n.root ? "#fff" : "#5BB5D9"}"/><circle cx="${f1(n.w / 2 - n.h / 2 - 5)}" cy="${f1(-n.h / 2 + 8)}" r="1.3" fill="none" stroke="${n.root ? "#fff" : "#5BB5D9"}"/>`, t: {ink: n.root ? "#fff" : "#145A78", fw: 800, dx: -4, pad: 14}})};
+    box: n => ({o: rr(n, n.h / 2, S(n.root ? "#1F7396" : "#F2FBFF", "#2E8FB8", 2, SH)), post: rr({w: n.w - 8, h: n.h - 8}, n.h / 2 - 4, `fill="none" stroke="${n.root ? "#fff" : "#9FD3EA"}" stroke-opacity=".6"`) + `<path d="M${f1(-n.w / 2 + 10)} ${f1(-n.h / 2 + 9)}q6-5 14-5" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".7"/>${[[16, 6, 3.2], [12, -1.5, 2.2], [17, -7, 1.5]].map(([x, y, r]) => `<circle cx="${f1(n.w / 2 - x)}" cy="${y}" r="${r}" fill="#fff" fill-opacity=".35" stroke="${n.root ? "#CDEBF7" : "#5BB5D9"}" stroke-width="1.1"/>`).join("")}`, t: {ink: n.root ? "#fff" : "#145A78", fw: 800, dx: -4, pad: 14}})};
   /* Hobbies */
   T2.photography = {name: "Photo Walk", base: "#F4F4F2", desc: "Polaroid boxes with handwritten captions; strap lines with a camera.",
     tile: dotsTile(200, 200, 4, 89, (x, y, r) => `<rect x="${f1(x)}" y="${f1(y)}" width="14" height="16" fill="#fff" stroke="#D8D6CF" transform="rotate(${f1(r * 30 - 15)} ${f1(x)} ${f1(y)})" opacity=".7"/>`),
-    line: (p, i) => ({st: "stroke:#3A3A3A;stroke-width:2.2;stroke-dasharray:8 2", post: i === 0 ? at(Object.assign(along(p, 1, 0.5, 0.5)[0], {a: 0}), `<rect x="-9" y="-6" width="18" height="12" rx="2.5" fill="#3A3A3A"/><rect x="-4" y="-9" width="8" height="4" rx="1" fill="#3A3A3A"/><circle r="4" fill="#9FC7E8" stroke="#fff" stroke-width="1.4"/>`) : ""}), arrow: "#3A3A3A",
+    line: (p, i) => ({st: "stroke:#3A3A3A;stroke-width:2.2;stroke-dasharray:8 2", post: i === 0 ? mid(p, `<rect x="-9" y="-6" width="18" height="12" rx="2.5" fill="#3A3A3A"/><rect x="-4" y="-9" width="8" height="4" rx="1" fill="#3A3A3A"/><circle r="4" fill="#9FC7E8" stroke="#fff" stroke-width="1.4"/>`, false) : ""}), arrow: "#3A3A3A",
     box: n => { const {x0, y0, y1} = B(n), c = n.root ? "#FFB86B" : pick(n.i, ["#9FC7E8", "#A8D8A0", "#F5A9B8"]); return {o: rr(n, 2, S("#fff", "#E2E0D8", 1, "filter:drop-shadow(1px 3px 3px rgb(0 0 0/.2))")), post: `<rect x="${f1(x0 + 5)}" y="${f1(y0 + 5)}" width="${f1(n.w - 10)}" height="${f1(n.h * 0.42)}" fill="${c}"/><path d="M${f1(x0 + 5)} ${f1(y0 + 5 + n.h * 0.42)}l${f1(n.w * 0.25)}-${f1(n.h * 0.2)} ${f1(n.w * 0.2)} ${f1(n.h * 0.12)} ${f1(n.w * 0.15)}-${f1(n.h * 0.08)} ${f1(n.w * 0.3 - 10)} ${f1(n.h * 0.16)}z" fill="#00000022"/>`, t: {ink: "#2B2B2B", font: "hand", fw: 400, sz: 1.35, dy: n.h * 0.24, padH: 20}}; }};
   T2.film = {name: "Movie Palace", base: "#2A0F14", dark: true, desc: "Striped popcorn-box ideas; red velvet rope lines on brass posts.",
     tile: dotsTile(200, 200, 6, 90, (x, y) => star4(x, y, 3, "#F2C14E", 0.25)),
     chip: ["#2A0F14", "#F2C14E", "#FFE8A3", "serif"],
-    line: p => ({st: "stroke:#B3122E;stroke-width:5;stroke-linecap:round", d: offs(p, (t, d) => -Math.abs(Math.sin(t * Math.PI * 2)) * 8), post: along(p, 3, 0, 1).map(q => `<circle cx="${f1(q.x)}" cy="${f1(q.y)}" r="4.4" fill="#E0B44A" stroke="#8A6A1E" stroke-width="1.2"/>`).join("")}), arrow: "#E0B44A",
-    box: n => { const {x0, y0, x1, y1} = B(n), k = Math.max(4, Math.round(n.w / 14)); return {pre: Array.from({length: k + 1}, (_, j) => `<circle cx="${f1(x0 + 2 + j * (n.w - 4) / k)}" cy="${f1(y0 - 1 + (j % 2) * 2)}" r="6.5" fill="#FFF3D1" stroke="#E8CF8A" stroke-width=".8"/>`).join(""), o: `<path d="M${f1(x0)} ${f1(y0 + 2)}H${f1(x1)}L${f1(x1 - 8)} ${f1(y1)}H${f1(x0 + 8)}Z" ${S(n.root ? "#D7263D" : "#E63946", "#8A1020", 1.4, SH + ";stroke-linejoin:round")}/>`, post: Array.from({length: Math.floor(k / 2)}, (_, j) => { const xa = x0 + (2 * j + 0.5) * n.w / k, xb = xa + n.w / k; return `<path d="M${f1(xa)} ${f1(y0 + 2)}H${f1(xb)}L${f1(xb - (xb / n.w) * 14)} ${f1(y1)}H${f1(xa - (xa / n.w) * 14)}Z" fill="#fff" opacity=".9"/>`; }).join("") + rr({w: Math.min(n.w * 0.8, n.w - 24), h: n.h * 0.5}, 4, `fill="#fff" stroke="#8A1020" stroke-width="1"`), t: {ink: "#8A1020", font: "serif", fw: 800, dy: 1, pad: 26, padH: 8}}; }};
+    line: p => ({st: "stroke:#B3122E;stroke-width:5;stroke-linecap:round", d: offs(p, (t, d) => -Math.abs(Math.sin(t * Math.PI * 2)) * 8), post: along(p, 3, 0, 1).filter((_, j) => !(j === 0 && X.start || j === 1 && X.lab || j === 2 && X.end)).map(q => `<circle cx="${f1(q.x)}" cy="${f1(q.y)}" r="4.4" fill="#E0B44A" stroke="#8A6A1E" stroke-width="1.2"/>`).join("")}), arrow: "#E0B44A",
+    box: n => { const {x0, y0, x1, y1} = B(n), k = Math.max(4, Math.round(n.w / 14)); return {pre: Array.from({length: k + 1}, (_, j) => `<circle cx="${f1(x0 + 2 + j * (n.w - 4) / k)}" cy="${f1(y0 - 1 + (j % 2) * 2)}" r="6.5" fill="#FFF3D1" stroke="#E8CF8A" stroke-width=".8"/>`).join(""), o: `<path d="M${f1(x0)} ${f1(y0 + 2)}H${f1(x1)}L${f1(x1 - 8)} ${f1(y1)}H${f1(x0 + 8)}Z" ${S(n.root ? "#D7263D" : "#E63946", "#8A1020", 1.4, SH + ";stroke-linejoin:round")}/>`, post: Array.from({length: Math.floor(k / 2)}, (_, j) => { const xa = x0 + (2 * j + 0.5) * n.w / k, xb = xa + n.w / k; return `<path d="M${f1(xa)} ${f1(y0 + 2)}H${f1(xb)}L${f1(xb - (xb / n.w) * 14)} ${f1(y1)}H${f1(xa - (xa / n.w) * 14)}Z" fill="#fff" opacity=".9"/>`; }).join("") + rr({w: Math.min(n.w * 0.8, n.w - 24), h: n.h * 0.5}, 4, `fill="${n.fill || "#fff"}" stroke="#8A1020" stroke-width="1"`), t: {ink: "#8A1020", font: "serif", fw: 800, dy: 1, pad: 26, padH: 8}}; }};
   T2.culinary = {name: "Test Kitchen", base: "#FBF7F0", desc: "Recipe cards with a chef's hat on the main idea; wooden-spoon lines.",
     defs: `<pattern id="pk-ging" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#fff"/><rect width="4" height="8" fill="#E03131" opacity=".45"/><rect width="8" height="4" fill="#E03131" opacity=".45"/></pattern>`,
     tile: tile(40, 40, `<rect width="20" height="20" fill="#E9F2FF" opacity=".5"/><rect x="20" y="20" width="20" height="20" fill="#E9F2FF" opacity=".5"/>`),
-    line: (p, i) => ({st: "stroke:#B98552;stroke-width:2;stroke-dasharray:6 3", post: i === 1 ? at(along(p, 1, 0.5, 0.5)[0], `<path d="M-12-1.4H3v2.8H-12z" fill="#C9965E"/><ellipse cx="8" rx="6" ry="4" fill="#C9965E"/>`) : ""}), arrow: "#8A5A2B",
+    line: (p, i) => ({st: "stroke:#B98552;stroke-width:2;stroke-dasharray:6 3", post: i === 1 ? mid(p, `<path d="M-12-1.4H3v2.8H-12z" fill="#C9965E"/><ellipse cx="8" rx="6" ry="4" fill="#C9965E"/>`) : ""}), arrow: "#8A5A2B",
     box: n => { const {x0, y0, x1} = B(n); return {pre: n.root ? `<g transform="translate(0 ${f1(y0 - 2)})"><path d="M-15 0V-8a7 7 0 0 1 4-12a9 9 0 0 1 17 0a7 7 0 0 1 9 12V0Z" fill="#fff" stroke="#C9C2B4" stroke-width="1.2"/><path d="M-15-4H15" stroke="#E2DACB"/></g>` : "", o: rr(n, 4, S("#FFFEFA", n.root ? "#D9480F" : "#E0D6C4", 1.4, SH)), post: `<path d="M${f1(x0 + 0.7)} ${f1(y0 + 9)}V${f1(y0 + 4)}a3.3 3.3 0 0 1 3.3-3.3H${f1(x1 - 4)}a3.3 3.3 0 0 1 3.3 3.3V${f1(y0 + 9)}Z" fill="url(#pk-ging)"/><path d="M${f1(x0 + 6)} ${f1(n.h / 2 - 6)}H${f1(x1 - 6)}" stroke="#A5C8F0" stroke-width=".8"/><g transform="translate(${f1(x0 + 11)} 3) rotate(-30)" fill="none" stroke="#868E96" stroke-width="1.1"><path d="M0 7V2"/><path d="M0 2C-4-2-3-8 0-8S4-2 0 2M0 2C-1.6-2-1.4-8 0-8S1.6-2 0 2"/></g>`, t: {ink: n.root ? "#9C2F0A" : "#2B2B2B", font: "casual", fw: 400, sz: 1.25, dy: 3, dx: 6, pad: 16, padH: 4}}; }};
+  T2.diner = {name: "Rock 'n' Roll Diner", base: "#FFF0F3", desc: "A chrome-trimmed diner sign and order tickets; checkerboard-floor lines.",
+    tile: dotsTile(210, 200, 4, 131, (x, y, r, i) => i % 2 ? `<g opacity=".16" transform="translate(${f1(x)} ${f1(y)})"><circle r="10" fill="#2B2230"/><circle r="6.6" fill="none" stroke="#fff" stroke-width=".7"/><circle r="3.6" fill="#E64980"/><circle r=".9" fill="#fff"/></g>` : `<path opacity=".22" transform="translate(${f1(x)} ${f1(y)})" d="M0-11L1.8-2.6L8-8L3-1.6L11 0L3 1.6L8 8L1.8 2.6L0 11L-1.8 2.6L-8 8L-3 1.6L-11 0L-3-1.6L-8-8L-1.8-2.6Z" fill="#1A8F95"/>`, 16),
+    line: p => ({st: "stroke:#FFFFFF;stroke-width:7", pre: `<g><path d="${D(p)}" fill="none" stroke="#1F6E73" stroke-width="${f1(9 * X.k)}"/></g>`, post: [-1.75, 1.75].map((o, j) => `<path d="${rail(p, o)}" fill="none" stroke="#22303A" stroke-width="3.5" stroke-dasharray="3.5 3.5" stroke-dashoffset="${j ? 3.5 : 0}"/>`).join("")}), arrow: "#1F6E73",
+    box: n => { const {x0, y0, x1, y1} = B(n);
+      if (n.root) return {o: rr(n, 13, S("#12666B", "#AEBBC4", 3.4, SH)), post: rr({w: n.w - 9, h: n.h - 9}, 9, `fill="none" stroke="#FF9FC0" stroke-width="1.5"`) + `<path transform="translate(${f1(x0 + 21)} 0)" d="M0-10L1.8-2.6L7-7L2.8-1.6L10 0L2.8 1.6L7 7L1.8 2.6L0 10L-1.8 2.6L-7 7L-2.8 1.6L-10 0L-2.8-1.6L-7-7L-1.8-2.6Z" fill="#FFD43B"/>`, t: {ink: "#FFFFFF", font: "casual", fw: 700, sz: 1.1, dx: 11, pad: 38, padH: 8}};
+      const c = pick(n.i, ["#E64980", "#1A8F95", "#E8590C"]), k = Math.max(1, Math.floor((n.w - 8) / 4)) | 1;
+      return {o: rr(n, 4, S("#FFFFFF", c, 1.7, SH)), post: `<path d="M${f1(x0 + 0.9)} ${f1(y0 + 6.5)}V${f1(y0 + 4)}a3.1 3.1 0 0 1 3.1-3.1H${f1(x1 - 4)}a3.1 3.1 0 0 1 3.1 3.1V${f1(y0 + 6.5)}Z" fill="${c}"/><path d="${Array.from({length: k}, (_, j) => `M${f1((j - k / 2) * 4)} ${f1(y1 - (j % 2 ? 4 : 7))}h4v3h-4z`).join("")}" fill="${c}" opacity=".55"/>`, t: {ink: "#4A1528", font: "casual", fw: 700, sz: 1.05, dy: -0.5, padH: 10}}; }};
   T2.pottery = {name: "Pottery Studio", base: "#F7EFE7", desc: "Glazed vase-shaped boxes; coiled-clay lines.",
     tile: dotsTile(180, 180, 6, 91, (x, y, r) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(1 + r * 2)}" fill="#C08457" opacity=".15"/>`),
-    line: p => ({st: "stroke:#C97B4A;stroke-width:5;stroke-linecap:round", post: beads(p, 7, q => at(q, `<path d="M-1.5-2.4l3 4.8" stroke="#A35E33" stroke-width="1"/>`))}), arrow: "#A35E33",
-    box: n => { const {x0, y0, x1, y1} = B(n), c = n.root ? "#3E7C8C" : pick(n.i, ["#E9A07A", "#8FB9A8", "#D4B36A"]); return {o: `<path d="M${f1(x0 + 14)} ${f1(y0)}H${f1(x1 - 14)}Q${f1(x1 - 8)} ${f1(y0 + 6)} ${f1(x1 - 4)} ${f1(y0 + 10)}Q${f1(x1 + 6)} 0 ${f1(x1 - 6)} ${f1(y1 - 4)}Q0 ${f1(y1 + 3)} ${f1(x0 + 6)} ${f1(y1 - 4)}Q${f1(x0 - 6)} 0 ${f1(x0 + 4)} ${f1(y0 + 10)}Q${f1(x0 + 8)} ${f1(y0 + 6)} ${f1(x0 + 14)} ${f1(y0)}Z" ${S(c, "#5A3A28", 1.6, SH)}/>`, post: `<path d="M${f1(x0 + 6)} ${f1(y1 - 9)}Q0 ${f1(y1 - 4)} ${f1(x1 - 6)} ${f1(y1 - 9)}" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2"/>`, t: {ink: "#fff", fw: 800, halo: "#00000033", pad: 18, dy: -2}}; }};
+    line: p => ({st: "stroke:#C97B4A;stroke-width:5;stroke-linecap:round", post: beads(p, 7, q => at(q, `<path d="M-1.5-2.4l3 4.8" stroke="#8A4A24" stroke-width="1.2"/>`))}), arrow: "#A35E33",
+    box: n => { const {x0, y0, x1, y1} = B(n), c = n.root ? "#3E7C8C" : pick(n.i, ["#E9A07A", "#8FB9A8", "#D4B36A"]); return {o: `<path d="M${f1(x0 + 14)} ${f1(y0)}H${f1(x1 - 14)}Q${f1(x1 - 8)} ${f1(y0 + 6)} ${f1(x1 - 4)} ${f1(y0 + 10)}Q${f1(x1 + 6)} 0 ${f1(x1 - 6)} ${f1(y1 - 4)}Q0 ${f1(y1 + 3)} ${f1(x0 + 6)} ${f1(y1 - 4)}Q${f1(x0 - 6)} 0 ${f1(x0 + 4)} ${f1(y0 + 10)}Q${f1(x0 + 8)} ${f1(y0 + 6)} ${f1(x0 + 14)} ${f1(y0)}Z" ${S(c, "#5A3A28", 1.6, SH)}/>`, post: `<path d="M${f1(x0 + 6)} ${f1(y1 - 9)}Q0 ${f1(y1 - 4)} ${f1(x1 - 6)} ${f1(y1 - 9)}" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2"/>`, t: {ink: n.root ? "#fff" : pick(n.i, ["#4A1F0C", "#17382E", "#40300A"]), fw: 800, pad: 18, dy: -2}}; }};
   /* Holidays */
   const lantern = (n, c, cap) => { const {x0, y0, x1, y1} = B(n); return {pre: `<path d="M0 ${f1(y0 - 12)}v8" stroke="${cap}" stroke-width="1.4"/><path d="M0 ${f1(y1 + 3)}v10M-3 ${f1(y1 + 13)}h6" stroke="${cap}" stroke-width="2" stroke-linecap="round"/>`, o: `<path d="M${f1(x0 + 10)} ${f1(y0)}H${f1(x1 - 10)}Q${f1(x1 + 6)} 0 ${f1(x1 - 10)} ${f1(y1)}H${f1(x0 + 10)}Q${f1(x0 - 6)} 0 ${f1(x0 + 10)} ${f1(y0)}Z" ${S(c, "#00000040", 1.4, `filter:drop-shadow(0 0 7px ${c}99)`)}/>`, post: `<rect x="${f1(-n.w * 0.3)}" y="${f1(y0 - 4)}" width="${f1(n.w * 0.6)}" height="6" rx="2" fill="${cap}"/><rect x="${f1(-n.w * 0.3)}" y="${f1(y1 - 2)}" width="${f1(n.w * 0.6)}" height="6" rx="2" fill="${cap}"/>` + [-0.25, 0, 0.25].map(f => `<path d="M${f1(f * n.w)} ${f1(y0 + 2)}Q${f1(f * n.w * 1.3)} 0 ${f1(f * n.w)} ${f1(y1 - 2)}" fill="none" stroke="#00000022"/>`).join("")}; };
   T2.lunarnewyear = {name: "Lunar New Year", base: "#FFF4EC", desc: "Red paper lanterns with gold caps; firecracker-string lines.",
     tile: dotsTile(200, 200, 5, 92, (x, y) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="5" fill="none" stroke="#E0B44A" opacity=".3"/><circle cx="${f1(x)}" cy="${f1(y)}" r="2" fill="#D7263D" opacity=".2"/>`),
-    line: p => ({st: "stroke:#B8860B;stroke-width:1.2", post: beads(p, 12, q => at(q, `<rect x="-2.6" y="-6" width="5.2" height="12" rx="1.4" fill="#D7263D"/><rect x="-2.6" y="-1" width="5.2" height="2" fill="#F2C14E"/>`, false))}), arrow: "#B8860B",
-    box: n => Object.assign(lantern(n, n.root ? "#D7263D" : "#E8424F", "#E0B44A"), {t: {ink: "#FFE8A3", fw: 800, pad: 16}})};
+    line: p => ({st: "stroke:#B8860B;stroke-width:1.2", post: beads(p, 12, q => at(q, `<rect x="-2.6" y="-6" width="5.2" height="12" rx="1.4" fill="#D7263D"/><rect x="-2.6" y="-1" width="5.2" height="2" fill="#F2C14E"/>`, false))}), arrow: "#94690A",
+    box: n => Object.assign(lantern(n, n.root ? "#A81226" : "#C32237", "#E0B44A"), {t: {ink: "#FFE8A3", fw: 800, pad: 16}})};
   T2.valentines = {name: "Valentine's Day", base: "#FFF3F6", desc: "Love-letter envelopes with a heart seal; strings of hearts.",
     tile: dotsTile(180, 180, 6, 93, (x, y, r) => heart(x, y, 0.8 + r * 0.6, "#F06595", 'opacity=".16"')),
     line: p => ({st: "stroke:#F06595;stroke-width:1.2", post: beads(p, 16, (q, j) => heart(q.x, q.y, j % 2 ? 0.8 : 1.1, j % 2 ? "#F783AC" : "#E64980"), 0.1, 0.9)}), arrow: "#E64980",
-    box: n => { const {x0, y0, x1, y1} = B(n); return {o: rr(n, 3, S(n.root ? "#F06595" : "#FFF0F5", "#E64980", 1.6, SH)), post: `<path d="M${f1(x0 + 1)} ${f1(y0 + 1)}L0 ${f1(y0 + n.h * 0.5)}L${f1(x1 - 1)} ${f1(y0 + 1)}" fill="none" stroke="${n.root ? "#FFC2D6" : "#F5B5CB"}" stroke-width="1.4"/>` + heart(0, y0 + n.h * 0.5 + 1, 1.4, "#C2255C"), t: {ink: n.root ? "#fff" : "#A61E4D", fw: 800, dy: n.h * 0.22, padH: 14, halo: n.root ? "#F06595" : "#FFF0F5"}}; }};
+    box: n => { const {x0, y0, x1, y1} = B(n); return {o: rr(n, 3, S(n.root ? "#C2255C" : "#FFF0F5", n.root ? "#8F1743" : "#E64980", 1.6, SH)), post: `<path d="M${f1(x0 + 1)} ${f1(y0 + 1)}L0 ${f1(y0 + n.h * 0.36)}L${f1(x1 - 1)} ${f1(y0 + 1)}" fill="none" stroke="${n.root ? "#FFC2D6" : "#F5B5CB"}" stroke-width="1.4"/>` + heart(0, y0 + n.h * 0.36 + 1, Math.min(1.4, n.h / 36), n.root ? "#FFD6E3" : "#C2255C"), t: {ink: n.root ? "#fff" : "#A61E4D", fw: 800, dy: n.h * 0.22, padH: 14}}; }};
   T2.ramadan = {name: "Ramadan Nights", base: "#151B3B", dark: true, desc: "Glowing fanous lanterns; crescent-and-star lines.",
     tile: dotsTile(200, 200, 9, 94, (x, y, r) => r > 0.85 ? moon(x, y, 0.8, "#F2D27A") : `<circle cx="${f1(x)}" cy="${f1(y)}" r=".9" fill="#F2D27A" opacity=".5"/>`),
     chip: ["#151B3B", "#F2D27A88", "#FFF1C9", ""],
-    line: p => ({st: "stroke:#F2D27A;stroke-width:1;stroke-dasharray:2 4", post: beads(p, 28, (q, j) => j % 2 ? moon(q.x, q.y, 0.7, "#F2D27A") : star5(q.x, q.y, 3.4, "#FFE8A3"), 0.12, 0.88)}), arrow: "#F2D27A",
-    box: n => Object.assign(lantern(n, n.root ? "#E0A93C" : pick(n.i, ["#2E8B7A", "#4466C8", "#9B4FC1"]), "#F2D27A"), {t: {ink: "#FFF6DD", fw: 800, pad: 16, halo: "#00000033"}})};
+    line: p => ({st: "stroke:#F2D27A;stroke-width:1;stroke-dasharray:2 4", post: beads(p, 28, (q, j) => j % 2 ? moon(q.x, q.y, 0.7, "#F2D27A") : at(q, star5(0, 0, 3.4, "#FFE8A3"), false), 0.12, 0.88)}), arrow: "#F2D27A",
+    box: n => Object.assign(lantern(n, n.root ? "#E0A93C" : pick(n.i, ["#226B5E", "#3F5FBD", "#8A41AE"]), "#F2D27A"), {t: {ink: n.root ? "#3A2400" : "#FFF6DD", fw: 800, pad: 16}})};
   T2.holi = {name: "Holi", base: "#FFFBF5", desc: "Bright paint-splash boxes; lines of coloured powder.",
     tile: dotsTile(220, 220, 6, 95, (x, y, r) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(6 + r * 10)}" fill="${pick(Math.floor(r * 5), ["#FF4D8D", "#FFC93C", "#3EC1D3", "#7B5CFF", "#4CD964"])}" opacity=".1"/>`, 22),
-    line: (p, i) => ({st: `stroke:${pick(i, ["#FF4D8D", "#3EC1D3", "#7B5CFF"])};stroke-width:2.4;stroke-linecap:round`, post: beads(p, 6, (q, j) => { sd = 300 + j + i * 50; return `<circle cx="${f1(q.x + rnd() * 8 - 4)}" cy="${f1(q.y + rnd() * 8 - 4)}" r="${f1(0.8 + rnd() * 1.6)}" fill="${pick(j + i, ["#FF4D8D", "#FFC93C", "#3EC1D3", "#7B5CFF", "#4CD964"])}" opacity=".85"/>`; })}), arrow: "#7B5CFF",
-    box: n => { const c = n.root ? "#FF4D8D" : pick(n.i, ["#FFC93C", "#3EC1D3", "#4CD964"]); sd = 400 + n.i + (n.root ? 9 : 0); const pts = Array.from({length: 18}, (_, j) => { const a = j / 18 * Math.PI * 2, r = 1 + (j % 2 ? 0.1 : -0.04) + rnd() * 0.06; return [Math.cos(a) * (n.w / 2 + 4) * r, Math.sin(a) * (n.h / 2 + 4) * r]; });
-      return {o: `<path d="M${pts.map(q => f1(q[0]) + " " + f1(q[1])).join("L")}Z" ${S(c, "#0000", 0, SH + ";stroke-linejoin:round")}/>`, post: Array.from({length: 4}, () => `<circle cx="${f1((rnd() - 0.5) * (n.w - 30))}" cy="${f1((rnd() < 0.5 ? -1 : 1) * (n.h / 2 - 5))}" r="${f1(1.5 + rnd() * 2.5)}" fill="${c}"/>`).join(""), t: {ink: n.i === 0 && !n.root ? "#5C3A00" : "#fff", fw: 800, halo: "#00000026"}}; }};
+    tint: true, line: (p, i) => ({st: `stroke:${pick(i, ["#F0357A", "#1C9FB2", "#7B5CFF"])};stroke-width:2.4;stroke-linecap:round`, post: beads(p, 6, (q, j) => { seed(300 + j + i * 50); return `<circle cx="${f1(q.x + rnd() * 8 - 4)}" cy="${f1(q.y + rnd() * 8 - 4)}" r="${f1(0.8 + rnd() * 1.6)}" fill="${pick(j + i, ["#FF4D8D", "#FFC93C", "#3EC1D3", "#7B5CFF", "#4CD964"])}" opacity=".85"/>`; })}), arrow: "#7B5CFF",
+    box: n => { const c = n.root ? "#FF4D8D" : pick(n.i, ["#FFC93C", "#3EC1D3", "#4CD964"]); seed(400 + n.i + (n.root ? 9 : 0));
+      // a splat: soft lobes evenly spaced round a rounded box (not an ellipse, whose ends turned to thin spikes on a wide box), with drops flung off it
+      const N = Math.max(14, 2 * Math.round((n.w + n.h) / 22)), hw = n.w / 2, hh = n.h / 2, ring = (t, g) => { const L = 4 * (hw + hh); let d = ((t % 1) + 1) % 1 * L; const c = [[-hw, -hh, 1, 0, 2 * hw], [hw, -hh, 0, 1, 2 * hh], [hw, hh, -1, 0, 2 * hw], [-hw, hh, 0, -1, 2 * hh]]; for (const [x, y, ux, uy, l] of c) { if (d <= l) { const px = x + ux * d, py = y + uy * d, m = Math.hypot(px / hw, py / hh) > 1.2 ? 0.9 : 1; return [px * m + uy * g, py * m - ux * g]; } d -= l; } return [-hw, -hh]; };
+      const pts = Array.from({length: N}, (_, j) => ring(j / N, j % 2 ? 5 + rnd() * 3.5 : -1.5)), half = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], m0 = half(pts[N - 1], pts[0]);
+      return {o: `<path d="M${f1(m0[0])} ${f1(m0[1])}${pts.map((q, j) => { const e = half(q, pts[(j + 1) % N]); return `Q${f1(q[0])} ${f1(q[1])} ${f1(e[0])} ${f1(e[1])}`; }).join("")}Z" ${S(c, "#0000", 0, SH + ";stroke-linejoin:round")}/>`, post: [0.06, 0.3, 0.44, 0.8].map(t => { const [x, y] = ring(t + rnd() * 0.05, 10 + rnd() * 3); return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(1.4 + rnd() * 1.4)}" fill="${n.fill || c}"/>`; }).join(""), t: {ink: n.root ? "#4A0524" : pick(n.i, ["#5C3A00", "#06323A", "#0A3A14"]), fw: 800}}; }};
   T2.stpatricks = {name: "St. Patrick's Day", base: "#F1F9EF", desc: "Shamrock-badge boxes; rainbow lines that end in a gold coin.",
-    tile: dotsTile(180, 180, 5, 96, (x, y) => `<g opacity=".18" transform="translate(${f1(x)} ${f1(y)})">${[0, 120, 240].map(a => heart(0, -4, 0.9, "#2F9E44", `transform="rotate(${a})"`)).join("")}</g>`),
-    line: p => ({st: "stroke:#FA5252;stroke-width:1.8", pre: ["#FFA94D", "#FFD43B", "#51CF66", "#4DABF7"].map((c, j) => `<path d="${offs(p, () => (j + 1) * 1.8, 30)}" fill="none" stroke="${c}" stroke-width="1.8"/>`).join(""), post: `<circle cx="${f1(p[3][0])}" cy="${f1(p[3][1])}" r="4.5" fill="#F2C14E" stroke="#B8860B"/>`}), arrow: "#B8860B",
-    box: n => { const {x0} = B(n), sham = `<g transform="translate(${f1(x0 + 15)} 0)"><circle r="11" fill="#fff"/>${[0, 120, 240].map(a => `<path d="M0 3C-6-2-4-8 0-5C4-8 6-2 0 3Z" fill="#2F9E44" transform="rotate(${a}) translate(0 -4.5) scale(.95)"/>`).join("")}<path d="M0 2q1 5 3 7" stroke="#2F9E44" stroke-width="1.4" fill="none"/></g>`; return {o: rr(n, n.h / 2, S(n.root ? "#2F9E44" : "#E6F6E3", "#2B8A3E", 1.8, SH)), post: sham, t: {ink: n.root ? "#fff" : "#1E5E2A", fw: 800, dx: 12, pad: 26}}; }};
+    tile: dotsTile(180, 180, 5, 96, (x, y) => `<g opacity=".18" transform="translate(${f1(x)} ${f1(y)})">${clover("#2F9E44")}</g>`),
+    line: p => ({st: "stroke:#FFD43B;stroke-width:1.8", pre: ["#FA5252", "#FFA94D", "", "#51CF66", "#4DABF7"].map((c, j) => c && `<path d="${rail(p, (j - 2) * 1.8)}" fill="none" stroke="${c}" stroke-width="1.8"/>`).join(""), post: cap(p, `<circle r="5" fill="#F2C14E" stroke="#B8860B"/><circle r="2.8" fill="none" stroke="#B8860B" stroke-width=".8"/>`)}), arrow: "#94690A",
+    box: n => { const {x0} = B(n), sham = `<g transform="translate(${f1(x0 + 15)} 0)"><circle r="11" fill="#fff"/>${clover("#2F9E44")}<path d="M0 2q1 5 3 7" stroke="#2F9E44" stroke-width="1.4" fill="none"/></g>`; return {o: rr(n, n.h / 2, S(n.root ? "#237A35" : "#E6F6E3", "#2B8A3E", 1.8, SH)), post: sham, t: {ink: n.root ? "#fff" : "#1E5E2A", fw: 800, dx: 12, pad: 26}}; }};
   T2.easter = {name: "Easter", base: "#FBF8FF", desc: "Painted-egg boxes with zigzag bands; grass-and-flower lines.",
     tile: dotsTile(180, 180, 5, 97, (x, y, r) => `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="5" ry="6.6" fill="${pick(Math.floor(r * 3), ["#FFC9DE", "#C5F6FA", "#FFF3BF"])}" opacity=".5"/>`),
-    line: p => ({st: "stroke:#8CD17A;stroke-width:1.8", post: beads(p, 8, (q, j) => at(q, j % 5 === 2 ? flower(0, -4, 3.4, "#FFC9DE", "#FFD43B") : `<path d="M-2 0l1-6M1 0l2-5" stroke="#69B85A" stroke-width="1.2" stroke-linecap="round"/>`))}), arrow: "#69B85A",
+    line: p => ({st: "stroke:#8CD17A;stroke-width:1.8", post: beads(p, 8, (q, j) => at(q, j % 5 === 2 ? flower(0, -4, 3.4, "#FFC9DE", "#FFD43B") : `<path d="M-2 0l1-6M1 0l2-5" stroke="#69B85A" stroke-width="1.2" stroke-linecap="round"/>`))}), arrow: "#4A9139",
     box: n => { const c = n.root ? "#B197FC" : pick(n.i, ["#FFC9DE", "#C5F6FA", "#FFF3BF"]), b2 = n.root ? "#FFD43B" : pick(n.i, ["#F783AC", "#3BC9DB", "#FAB005"]), a = n.w / 2 + 6, b = n.h / 2 + 4;
       // each zigzag band sits inside the egg: at its height it runs only as wide as the egg is there
       const band = (y, up) => { const half = a * Math.sqrt(Math.max(0, 1 - (y * y) / (b * b))) - 5, k = Math.max(2, Math.round(half * 2 / 9)), st = half * 2 / k; return `<path d="M${f1(-half)} ${f1(y)}${Array.from({length: k}, () => `l${f1(st / 2)} ${up ? -4 : 4}l${f1(st / 2)} ${up ? 4 : -4}`).join("")}" fill="none" stroke="${b2}" stroke-width="2.2" stroke-linejoin="round"/>`; };
-      return {o: `<ellipse rx="${f1(a)}" ry="${f1(b)}" ${S(c, "#00000026", 1.2, SH)}/>`, post: band(-b * 0.62, false) + band(b * 0.62, true), t: {ink: n.root ? "#fff" : "#4A2E5C", fw: 800, halo: c, padH: 10}}; }};
+      return {o: `<ellipse rx="${f1(a)}" ry="${f1(b)}" ${S(c, "#00000026", 1.2, SH)}/>`, post: band(-b * 0.62, false) + band(b * 0.62, true), t: {ink: n.root ? "#2E1560" : "#4A2E5C", fw: 800, halo: c, padH: 10}}; }};
   T2.july4 = {name: "Fourth of July", base: "#F5F8FF", desc: "Star badges on striped boxes; firework-burst lines.",
     tile: dotsTile(200, 200, 4, 98, (x, y) => `<g opacity=".2" transform="translate(${f1(x)} ${f1(y)})">${Array.from({length: 8}, (_, j) => `<path d="M0-4v-6" stroke="${pick(j, ["#E03131", "#1C3D8F"])}" stroke-width="1.4" transform="rotate(${j * 45})"/>`).join("")}</g>`, 18),
-    line: (p, i) => ({st: `stroke:${pick(i, ["#E03131", "#1C3D8F", "#E03131"])};stroke-width:2;stroke-dasharray:8 3`, post: at(Object.assign(along(p, 1, 0.5, 0.5)[0], {a: 0}), Array.from({length: 8}, (_, j) => `<path d="M0-3v-5" stroke="${pick(j, ["#E03131", "#1C3D8F", "#F2C14E"])}" stroke-width="1.6" stroke-linecap="round" transform="rotate(${j * 45})"/>`).join("") + `<circle r="1.6" fill="#F2C14E"/>`)}), arrow: "#1C3D8F",
+    tint: true, line: (p, i) => ({st: `stroke:${pick(i, ["#E03131", "#1C3D8F", "#E03131"])};stroke-width:2;stroke-dasharray:8 3`, post: mid(p, Array.from({length: 8}, (_, j) => `<path d="M0-3v-5" stroke="${pick(j, ["#E03131", "#1C3D8F", "#F2C14E"])}" stroke-width="1.6" stroke-linecap="round" transform="rotate(${j * 45})"/>`).join("") + `<circle r="1.6" fill="#F2C14E"/>`, false)}), arrow: "#1C3D8F",
     box: n => { const {x0, y0, x1, y1} = B(n), cw = 26, stars = (x, y) => [[-5, -6], [5, -6], [0, 0], [-5, 6], [5, 6]].map(([a, b]) => star5(x + a, y + b, 2.6, "#fff")).join("");
       // the main idea: navy with a row of stars and a red-and-white striped hem; the others: white with a starry canton and red stripes
       if (n.root) return {o: rr(n, 8, S("#1C3D8F", "#0F2463", 1.8, SH)), post: ((c) => Array.from({length: c}, (_, j) => star5(x0 + 12 + j * (n.w - 24) / (c - 1), y0 + 7, 3, "#fff")).join(""))(Math.max(3, Math.round(n.w / 24))) + `<path d="M${f1(x0 + 1)} ${f1(y1 - 9)}H${f1(x1 - 1)}" stroke="#E03131" stroke-width="3"/><path d="M${f1(x0 + 1)} ${f1(y1 - 6)}H${f1(x1 - 1)}" stroke="#fff" stroke-width="2"/><path d="M${f1(x0 + 6)} ${f1(y1 - 3)}H${f1(x1 - 6)}" stroke="#E03131" stroke-width="2.4" stroke-linecap="round"/>`, t: {ink: "#fff", fw: 800, dy: 1, padH: 14}};
@@ -139398,17 +140025,17 @@ const CMPACK = (() => {
     tile: dotsTile(220, 200, 2, 99, (x, y) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="14" fill="#FFE8A3" opacity=".35"/>`, 24),
     line: p => ({st: "stroke:#8A5A2B;stroke-width:1.2", post: beads(p, 30, (q, j) => `<path d="M${f1(q.x)} ${f1(q.y)}v4" stroke="#8A5A2B"/><ellipse cx="${f1(q.x)}" cy="${f1(q.y + 10)}" rx="5" ry="6" fill="${pick(j, ["#FF6B3D", "#FFB000", "#E03131"])}" style="filter:drop-shadow(0 0 3px #FFB000)"/>`, 0.15, 0.85)}), arrow: "#8A5A2B",
     box: n => { const {x0, y0, x1, y1} = B(n), k = Math.max(6, Math.round((n.w + n.h) / 9)); let d = ""; const per = [[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]]; d = `M${f1(x0)} ${f1(y0)}`; per.forEach(([ax, ay, bx, by]) => { const L = Math.hypot(bx - ax, by - ay), m = Math.max(2, Math.round(L / 12)), ux = (bx - ax) / m, uy = (by - ay) / m, nx = uy / Math.hypot(ux, uy) * 4, ny = -ux / Math.hypot(ux, uy) * 4; for (let j = 0; j < m; j++) d += `q${f1(ux / 2 - nx)} ${f1(uy / 2 - ny)} ${f1(ux)} ${f1(uy)}`; }); void k;
-      return {o: `<path d="${d}Z" ${S(n.root ? "#C9822E" : "#E0A04A", "#8A5A1E", 1.4, SH)}/>`, post: rr({w: n.w - 10, h: n.h - 10}, 4, `fill="none" stroke="#FFE3B0" stroke-opacity=".6" stroke-width="1.2"`), t: {ink: "#4A2C08", fw: 800, halo: "#F2C27A"}}; }};
+      return {o: `<path d="${d}Z" ${S(n.root ? "#C9822E" : "#E0A04A", "#8A5A1E", 1.4, SH)}/>`, post: rr({w: n.w - 10, h: n.h - 10}, 4, `fill="none" stroke="#FFE3B0" stroke-opacity=".6" stroke-width="1.2"`), t: {ink: "#3A2004", fw: 800, halo: "#F2C27A"}}; }};
   T2.diadelosmuertos = {name: "Día de los Muertos", base: "#2B1A3D", dark: true, desc: "Papel-picado banner boxes; marigold-garland lines.",
     tile: dotsTile(200, 200, 6, 100, (x, y, r) => flower(x, y, 3 + r * 2, "#FF9F1C").replace("<g ", '<g opacity=".25" ')),
     chip: ["#2B1A3D", "#FF9F1C", "#FFE3B8", ""],
     line: p => ({st: "stroke:#4CAF50;stroke-width:1.2", post: beads(p, 10, (q, j) => flower(q.x, q.y, j % 2 ? 4 : 5, j % 2 ? "#FFB703" : "#FB8500", "#9A3B00"))}), arrow: "#FFB703",
-    box: n => { const {x0, y0, x1, y1} = B(n), c = n.root ? "#FF4FA3" : pick(n.i, ["#00B4D8", "#FFB703", "#8AC926"]), k = Math.max(4, Math.round(n.w / 12)); return {o: `<path d="M${f1(x0)} ${f1(y0)}H${f1(x1)}V${f1(y1 - 6)}${Array.from({length: k}, () => `l${f1(-n.w / k / 2)} 6l${f1(-n.w / k / 2)}-6`).join("")}Z" ${S(c, "#0000", 0, SH)}/>`, post: `<path d="M${f1(x0)} ${f1(y0)}H${f1(x1)}" stroke="#FFE3B8" stroke-width="1.4"/>` + Array.from({length: k}, (_, j) => `<circle cx="${f1(x0 + (j + 0.5) * n.w / k)}" cy="${f1(y1 - 9)}" r="1.6" fill="#2B1A3D" opacity=".55"/>`).join("") + `<path d="M${f1(x0 + 5)} ${f1(y0 + 5)}h4l2 3 2-3h4" fill="none" stroke="#2B1A3D" stroke-opacity=".4"/>`, t: {ink: "#fff", fw: 800, halo: "#00000040", dy: -2, padH: 8}}; }};
+    box: n => { const {x0, y0, x1, y1} = B(n), c = n.root ? "#FF4FA3" : pick(n.i, ["#00B4D8", "#FFB703", "#8AC926"]), k = Math.max(4, Math.round(n.w / 12)); return {o: `<path d="M${f1(x0)} ${f1(y0)}H${f1(x1)}V${f1(y1 - 6)}${Array.from({length: k}, () => `l${f1(-n.w / k / 2)} 6l${f1(-n.w / k / 2)}-6`).join("")}Z" ${S(c, "#0000", 0, SH)}/>`, post: `<path d="M${f1(x0)} ${f1(y0)}H${f1(x1)}" stroke="#FFE3B8" stroke-width="1.4"/>` + Array.from({length: k}, (_, j) => `<circle cx="${f1(x0 + (j + 0.5) * n.w / k)}" cy="${f1(y1 - 9)}" r="1.6" fill="#2B1A3D" opacity=".55"/>`).join("") + `<path d="M${f1(x0 + 5)} ${f1(y0 + 5)}h4l2 3 2-3h4" fill="none" stroke="#2B1A3D" stroke-opacity=".4"/>`, t: {ink: "#2B1A3D", fw: 800, dy: -2, padH: 8}}; }};
   T2.diwali = {name: "Diwali", base: "#2A1631", dark: true, desc: "Rangoli-bordered boxes; lines of little diya lamps.",
     tile: dotsTile(200, 200, 8, 101, (x, y, r) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(0.8 + r)}" fill="#FFC94D" opacity=".4"/>`),
     chip: ["#2A1631", "#FFC94D", "#FFF0C2", ""],
     line: p => ({st: "stroke:#FFC94D;stroke-width:1;stroke-dasharray:2 3", post: beads(p, 30, q => `<g transform="translate(${f1(q.x)} ${f1(q.y)})"><path d="M-7 0Q0 7 7 0Z" fill="#D9480F"/>${flame(0, -2, 0.55, "#FF9F1C")}</g>`, 0.15, 0.85)}), arrow: "#FFC94D",
-    box: n => { const c = n.root ? "#E8590C" : pick(n.i, ["#C2255C", "#7048E8", "#0CA678"]); return {o: rr(n, 10, S(c, "#FFC94D", 2, `filter:drop-shadow(0 0 6px ${c}aa)`)), post: rr({w: n.w - 8, h: n.h - 8}, 6, `fill="none" stroke="#FFC94D" stroke-width="1.6" stroke-dasharray="1 4" stroke-linecap="round"`) + [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => flower(a * (n.w / 2 - 9), b * (n.h / 2 - 8), 3.4, "#FFC94D", "#E8590C")).join(""), t: {ink: "#FFF5DC", fw: 800}}; }};
+    box: n => { const c = n.root ? "#BF3F0A" : pick(n.i, ["#C2255C", "#6741D9", "#087A57"]); return {o: rr(n, 10, S(c, "#FFC94D", 2, `filter:drop-shadow(0 0 6px ${c}aa)`)), post: rr({w: n.w - 8, h: n.h - 8}, 6, `fill="none" stroke="#FFC94D" stroke-width="1.6" stroke-dasharray="1 4" stroke-linecap="round"`) + [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => flower(a * (n.w / 2 - 9), b * (n.h / 2 - 8), 3.4, "#FFC94D", "#E8590C")).join(""), t: {ink: "#FFF5DC", fw: 800}}; }};
   T2.thanksgiving = {name: "Thanksgiving", base: "#FBF4EA", desc: "Pie-crust boxes; garlands of autumn leaves and acorns.",
     tile: dotsTile(180, 180, 5, 102, (x, y, r) => `<path transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(r * 360)}) scale(.7)" d="${LEAF}" fill="${pick(Math.floor(r * 3), ["#D9480F", "#F08C00", "#A0522D"])}" opacity=".2"/>`),
     line: p => ({st: "stroke:#8A5A2B;stroke-width:1.6", post: beads(p, 18, (q, j) => j % 3 === 2 ? `<g transform="translate(${f1(q.x)} ${f1(q.y + 3)})"><ellipse cy="2" rx="3.4" ry="4" fill="#B5793A"/><path d="M-4-1h8a4 3 0 0 0-8 0z" fill="#6B4423"/></g>` : at(q, `<path transform="translate(0 ${j % 2 ? -6 : 6}) scale(.7) rotate(${j % 2 ? 0 : 180})" d="${LEAF}" fill="${pick(j, ["#D9480F", "#F08C00"])}"/>`))}), arrow: "#8A5A2B",
@@ -139420,13 +140047,13 @@ const CMPACK = (() => {
   T2.newyear = {name: "New Year's Eve", base: "#14162B", dark: true, desc: "Gold party-ticket boxes with confetti; streamer lines.",
     tile: dotsTile(200, 200, 12, 104, (x, y, r) => `<rect x="${f1(x)}" y="${f1(y)}" width="5" height="2.4" fill="${pick(Math.floor(r * 4), ["#F2C14E", "#FF6B9A", "#5CE1E6", "#fff"])}" opacity=".4" transform="rotate(${f1(r * 180)} ${f1(x)} ${f1(y)})"/>`),
     chip: ["#14162B", "#F2C14E", "#FFF1C9", ""],
-    line: (p, i) => ({st: `stroke:${pick(i, ["#F2C14E", "#FF6B9A", "#5CE1E6"])};stroke-width:2.2;stroke-linecap:round`, d: offs(p, (t, d) => Math.sin(d / 6) * 3.2)}), arrow: "#F2C14E",
-    box: n => { const {x0, y0, x1, y1} = B(n); sd = 500 + n.i; return {o: `<path d="M${f1(x0)} ${f1(y0)}H${f1(x1)}V-5a5 5 0 0 0 0 10V${f1(y1)}H${f1(x0)}V5a5 5 0 0 0 0-10Z" ${S(n.root ? "#F2C14E" : "#22264A", "#F2C14E", 1.8, "filter:drop-shadow(0 0 6px #F2C14E66)")}/>`, post: Array.from({length: 5}, () => `<rect x="${f1(x0 + 8 + rnd() * (n.w - 16))}" y="${f1(rnd() < 0.5 ? y0 + 3 : y1 - 6)}" width="4" height="2" fill="${pick(Math.floor(rnd() * 3), ["#FF6B9A", "#5CE1E6", "#fff"])}" opacity=".9"/>`).join(""), t: {ink: n.root ? "#3A2A00" : "#FFF1C9", fw: 800, pad: 10}}; }};
+    tint: true, line: (p, i) => ({st: `stroke:${pick(i, ["#F2C14E", "#FF6B9A", "#5CE1E6"])};stroke-width:2.2;stroke-linecap:round`, d: offs(p, (t, d) => Math.sin(d / 6) * 3.2)}), arrow: "#F2C14E",
+    box: n => { const {x0, y0, x1, y1} = B(n); seed(500 + n.i); return {o: `<path d="M${f1(x0)} ${f1(y0)}H${f1(x1)}V-5a5 5 0 0 0 0 10V${f1(y1)}H${f1(x0)}V5a5 5 0 0 0 0-10Z" ${S(n.root ? "#F2C14E" : "#22264A", "#F2C14E", 1.8, "filter:drop-shadow(0 0 6px #F2C14E66)")}/>`, post: Array.from({length: 5}, () => `<rect x="${f1(x0 + 8 + rnd() * (n.w - 16))}" y="${f1(rnd() < 0.5 ? y0 + 3 : y1 - 6)}" width="4" height="2" fill="${pick(Math.floor(rnd() * 3), ["#FF6B9A", "#5CE1E6", "#fff"])}" opacity=".9"/>`).join(""), t: {ink: n.root ? "#3A2A00" : "#FFF1C9", fw: 800, pad: 10}}; }};
   /* Fields and places */
   T2.nursing = {name: "Night Shift", base: "#EEF4F8", desc: "Clipboard-chart boxes; IV-drip lines.",
     tile: dotsTile(180, 180, 4, 105, (x, y) => `<path transform="translate(${f1(x)} ${f1(y)})" d="M-1.6-5h3.2v3.4h3.4v3.2h-3.4v3.4h-3.2v-3.4h-3.4v-3.2h3.4z" fill="#4DA3D9" opacity=".18"/>`),
-    line: p => ({st: "stroke:#9CC9E6;stroke-width:2.6;stroke-linecap:round", post: beads(p, 26, q => `<path transform="translate(${f1(q.x)} ${f1(q.y)})" d="M0-3.4C1.6-1 2.4 0 2.4 1.2a2.4 2.4 0 0 1-4.8 0C-2.4 0-1.6-1 0-3.4Z" fill="#4DA3D9"/>`, 0.15, 0.85)}), arrow: "#4DA3D9",
-    box: n => { const {y0} = B(n); return {o: rr(n, 5, S(n.root ? "#B07B4E" : "#C79A6E", "#7A5230", 1.6, SH)), post: `<rect x="${f1(-n.w / 2 + 5)}" y="${f1(y0 + 7)}" width="${f1(n.w - 10)}" height="${f1(n.h - 12)}" rx="2" fill="#fff"/><rect x="-12" y="${f1(y0 - 4)}" width="24" height="9" rx="2.5" fill="#9AA3AF" stroke="#6B7280"/><path d="M${f1(-n.w / 2 + 10)} ${f1(n.h / 2 - 8)}h${f1(n.w * 0.4)}" stroke="#D0E6F5" stroke-width="1.2"/>`, t: {ink: "#1F3A55", fw: 800, dy: 3, padH: 10}}; }};
+    line: p => ({st: "stroke:#9CC9E6;stroke-width:2.6;stroke-linecap:round", post: beads(p, 26, q => `<path transform="translate(${f1(q.x)} ${f1(q.y)})" d="M0-3.4C1.6-1 2.4 0 2.4 1.2a2.4 2.4 0 0 1-4.8 0C-2.4 0-1.6-1 0-3.4Z" fill="#4DA3D9"/>`, 0.15, 0.85)}), arrow: "#2F7FB5",
+    box: n => { const {y0} = B(n); return {o: rr(n, 5, S(n.root ? "#B07B4E" : "#C79A6E", "#7A5230", 1.6, SH)), post: `<rect x="${f1(-n.w / 2 + 5)}" y="${f1(y0 + 7)}" width="${f1(n.w - 10)}" height="${f1(n.h - 12)}" rx="2" fill="${n.fill || "#fff"}"/><rect x="-12" y="${f1(y0 - 4)}" width="24" height="9" rx="2.5" fill="#9AA3AF" stroke="#6B7280"/><path d="M${f1(-n.w / 2 + 10)} ${f1(n.h / 2 - 8)}h${f1(n.w * 0.4)}" stroke="#D0E6F5" stroke-width="1.2"/>`, t: {ink: "#1F3A55", fw: 800, dy: 3, padH: 10}}; }};
   T2.biology = {name: "Cell Garden", base: "#F1FAF2", desc: "Cell boxes with a nucleus and organelles; vine lines.",
     tile: dotsTile(200, 200, 5, 106, (x, y, r) => `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(7 + r * 4)}" ry="${f1(5 + r * 3)}" fill="none" stroke="#51CF66" opacity=".2"/>`),
     line: p => ({st: "stroke:#37B24D;stroke-width:2;stroke-linecap:round", d: offs(p, (t, d) => Math.sin(d / 14) * 2.2), post: beads(p, 30, (q, j) => at(q, leafP(0, j % 2 ? -5 : 5, 0.9, "#69DB7C", j % 2 ? -30 : 30)), 0.15, 0.85)}), arrow: "#2B8A3E",
@@ -139434,16 +140061,16 @@ const CMPACK = (() => {
   T2.compsci = {name: "Code Night", base: "#20232E", dark: true, desc: "Keyboard-keycap boxes; cable lines with a plug.",
     tile: tile(160, 120, `<g opacity=".12" font-family="monospace" font-size="11" fill="#A6E3A1"><text x="10" y="30">01</text><text x="90" y="80">{ }</text></g>`),
     chip: ["#20232E", "#7AA2F7", "#C0CAF5", "mono"],
-    line: p => ({st: "stroke:#3B4261;stroke-width:4;stroke-linecap:round", post: `<path d="${D(p)}" fill="none" stroke="#7AA2F7" stroke-width="1" stroke-dasharray="2 6" opacity=".8"/>`}), arrow: "#7AA2F7",
-    box: n => { const c = n.root ? "#7AA2F7" : pick(n.i, ["#C0CAF5", "#E0AF68", "#9ECE6A"]); return {o: rr(n, 7, S("#2B2F42", "#151826", 1.4, "filter:drop-shadow(0 3px 0 #151826)")), post: rr({w: n.w - 8, h: n.h - 9}, 5, `fill="${c}" fill-opacity=".14" stroke="${c}" stroke-opacity=".45" transform="translate(0 -2)"`), t: {ink: c, font: "mono", fw: 700, dy: -1}}; }};
+    line: p => ({st: "stroke:#4F5B88;stroke-width:4;stroke-linecap:round", post: `<path d="${D(p)}" fill="none" stroke="#B4CBFF" stroke-width="1.2" stroke-dasharray="2 6"/>`}), arrow: "#7AA2F7",
+    box: n => { const c = n.root ? "#7AA2F7" : pick(n.i, ["#C0CAF5", "#E0AF68", "#9ECE6A"]); return {o: rr(n, 7, S("#2B2F42", "#151826", 1.4, "filter:drop-shadow(0 3px 0 #151826)")), post: rr({w: n.w - 8, h: n.h - 9}, 5, `fill="${c}" fill-opacity="${n.fill ? 0 : ".14"}" stroke="${c}" stroke-opacity=".45" transform="translate(0 -2)"`), t: {ink: n.root ? "#A9C4FF" : c, font: "mono", fw: 700, dy: -1}}; }};
   T2.engineering = {name: "Gear Works", base: "#EEF0F2", desc: "Bolted steel plates; coiled-spring lines.",
     tile: dotsTile(200, 200, 4, 107, (x, y) => `<g opacity=".12" transform="translate(${f1(x)} ${f1(y)})"><path d="M0-8l7 4v8l-7 4-7-4v-8z" fill="#5C6670"/><circle r="3" fill="#EEF0F2"/></g>`),
     line: p => ({st: "stroke:transparent;stroke-width:8", pre: `<path d="${offs(p, (t, d) => Math.sin(d / 3) * 4, 0)}" fill="none" stroke="#6C757D" stroke-width="1.6"/>`}), arrow: "#495057",
     box: n => { const {x0, y0, x1, y1} = B(n); return {o: rr(n, 3, S(n.root ? "#495057" : "#ADB5BD", "#343A40", 1.6, SH)), post: [[x0 + 7, y0 + 7], [x1 - 7, y0 + 7], [x0 + 7, y1 - 7], [x1 - 7, y1 - 7]].map(([x, y]) => `<g transform="translate(${f1(x)} ${f1(y)})"><path d="M0-3.6l3.1 1.8v3.6L0 3.6l-3.1-1.8v-3.6z" fill="#DEE2E6" stroke="#343A40" stroke-width=".7"/></g>`).join("") + `<path d="M${f1(x0 + 3)} ${f1(y0 + 3)}H${f1(x1 - 3)}" stroke="#fff" stroke-opacity=".5"/>`, t: {ink: n.root ? "#F8F9FA" : "#212529", fw: 800, pad: 16}}; }};
   T2.education = {name: "Sunny Classroom", base: "#FFFBEA", desc: "Spiral-notebook boxes; pencil lines with a sharpened tip.",
     tile: dotsTile(200, 200, 3, 108, (x, y) => `<g opacity=".18" transform="translate(${f1(x)} ${f1(y)})"><circle r="6" fill="#FFD43B"/></g>`),
-    line: p => ({st: "stroke:#495057;stroke-width:1.6;stroke-linecap:round", post: at({x: p[3][0], y: p[3][1], a: ang(p, 0.98)}, `<path d="M-22-3.2H-7L0 0L-7 3.2H-22Z" fill="#FFC53D" stroke="#B8860B" stroke-width=".6"/><path d="M-7-3.2L0 0L-7 3.2Z" fill="#F1D3A8"/><path d="M-2.2-1L0 0L-2.2 1Z" fill="#343A40"/><rect x="-26" y="-3.2" width="4" height="6.4" fill="#F783AC"/>`)}), arrow: "#495057",
-    box: n => { const {x0, y0, x1} = B(n), k = Math.max(3, Math.round(n.w / 14)); return {o: rr(n, 4, S(n.root ? "#4DABF7" : "#fff", n.root ? "#1C7ED6" : "#C9D6E8", 1.4, SH)), post: Array.from({length: k}, (_, j) => `<ellipse cx="${f1(x0 + 8 + j * (n.w - 16) / (k - 1))}" cy="${f1(y0 + 1)}" rx="2" ry="4.2" fill="none" stroke="#868E96" stroke-width="1.4"/>`).join("") + (n.root ? "" : `<path d="M${f1(x0 + 1)} ${f1(n.h / 2 - 8)}H${f1(x1 - 1)}" stroke="#A5D8FF" stroke-width=".8"/>`), t: {ink: n.root ? "#fff" : "#1E3A5F", font: "casual", fw: 400, sz: 1.25, dy: 2}}; }};
+    line: p => ({st: "stroke:#495057;stroke-width:1.6;stroke-linecap:round", post: (s => X.end ? mid(p, `<g transform="translate(13 0)">${s}</g>`) : at({x: p[3][0], y: p[3][1], a: ang(p, 0.98)}, s))(`<path d="M-22-3.2H-7L0 0L-7 3.2H-22Z" fill="#FFC53D" stroke="#B8860B" stroke-width=".6"/><path d="M-7-3.2L0 0L-7 3.2Z" fill="#F1D3A8"/><path d="M-2.2-1L0 0L-2.2 1Z" fill="#343A40"/><rect x="-26" y="-3.2" width="4" height="6.4" fill="#F783AC"/>`)}), arrow: "#495057",
+    box: n => { const {x0, y0, x1} = B(n), k = Math.max(3, Math.round(n.w / 14)); return {o: rr(n, 4, S(n.root ? "#1971C2" : "#fff", n.root ? "#0F4C86" : "#C9D6E8", 1.4, SH)), post: Array.from({length: k}, (_, j) => `<ellipse cx="${f1(x0 + 8 + j * (n.w - 16) / (k - 1))}" cy="${f1(y0 + 1)}" rx="2" ry="4.2" fill="none" stroke="#868E96" stroke-width="1.4"/>`).join("") + (n.root ? "" : `<path d="M${f1(x0 + 1)} ${f1(n.h / 2 - 8)}H${f1(x1 - 1)}" stroke="#A5D8FF" stroke-width=".8"/>`), t: {ink: n.root ? "#fff" : "#1E3A5F", font: "casual", fw: 400, sz: 1.25, dy: 2}}; }};
   T2.justice = {name: "Case Room", base: "#D9C4A3", desc: "A detective's corkboard: pinned index cards joined by red string.",
     tile: dotsTile(100, 100, 18, 109, (x, y, r) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(0.6 + r)}" fill="#8A6A44" opacity=".3"/>`, 3),
     line: p => ({st: "stroke:#C92A2A;stroke-width:1.6", d: offs(p, (t) => Math.sin(t * Math.PI) * 6, 30)}), arrow: "#C92A2A",
@@ -139451,7 +140078,7 @@ const CMPACK = (() => {
   T2.chem = {name: "Chem Lab", base: "#F2F7FA", desc: "Beaker boxes half-full of liquid; ball-and-stick bond lines.",
     tile: dotsTile(200, 200, 4, 110, (x, y) => `<g opacity=".14" fill="none" stroke="#1971C2"><path d="M${f1(x)} ${f1(y - 8)}l7 4v8l-7 4-7-4v-8z"/></g>`),
     line: (p, i) => ({st: "stroke:#868E96;stroke-width:2.4", post: along(p, 3, 0.25, 0.75).map((q, j) => `<circle cx="${f1(q.x)}" cy="${f1(q.y)}" r="${j === 1 ? 5 : 4}" fill="${pick(j + i, ["#E03131", "#1971C2", "#495057"])}" stroke="#fff" stroke-width="1.2"/>`).join("")}), arrow: "#495057",
-    box: n => { const {x0, y0, x1, y1} = B(n), c = n.root ? "#40C057" : pick(n.i, ["#4DABF7", "#F783AC", "#FFD43B"]), lv = y0 + n.h * 0.48; return {o: rr(n, 6, S("#FFFFFFE6", "#5C6B7A", 1.6, SH)), post: `<path d="M${f1(x0 + 1.5)} ${f1(lv)}q${f1(n.w / 4)}-3 ${f1(n.w / 2)} 0t${f1(n.w / 2 - 3)} 0V${f1(y1 - 6)}a5 5 0 0 1-5 5H${f1(x0 + 6.5)}a5 5 0 0 1-5-5Z" fill="${c}" opacity=".45"/><path d="M${f1(x0 + 1)} ${f1(y0 + 1)}H${f1(x0 + 9)}M${f1(x1 - 9)} ${f1(y0 + 1)}H${f1(x1 - 1)}" stroke="#5C6B7A" stroke-width="1.6"/><circle cx="${f1(x1 - 14)}" cy="${f1(lv + 6)}" r="2" fill="#fff" opacity=".8"/><circle cx="${f1(x1 - 20)}" cy="${f1(lv + 11)}" r="1.3" fill="#fff" opacity=".8"/>`, t: {ink: "#1F2933", fw: 800}}; }};
+    box: n => { const {x0, y0, x1, y1} = B(n), c = n.root ? "#40C057" : pick(n.i, ["#4DABF7", "#F783AC", "#FFD43B"]), lv = y0 + n.h * 0.48; return {o: rr(n, 6, S("#FFFFFFE6", "#5C6B7A", 1.6, SH)), post: `<path d="M${f1(x0 + 1.5)} ${f1(lv)}q${f1(n.w / 4)}-3 ${f1(n.w / 2)} 0t${f1(n.w / 2 - 3)} 0V${f1(y1 - 6)}a5 5 0 0 1-5 5H${f1(x0 + 6.5)}a5 5 0 0 1-5-5Z" fill="${n.fill ? "#000" : c}" opacity="${n.fill ? ".14" : ".45"}"/><path d="M${f1(x0 + 1)} ${f1(y0 + 1)}H${f1(x0 + 9)}M${f1(x1 - 9)} ${f1(y0 + 1)}H${f1(x1 - 1)}" stroke="#5C6B7A" stroke-width="1.6"/><circle cx="${f1(x1 - 14)}" cy="${f1(lv + 6)}" r="2" fill="#fff" opacity=".8"/><circle cx="${f1(x1 - 20)}" cy="${f1(lv + 11)}" r="1.3" fill="#fff" opacity=".8"/>`, t: {ink: "#1F2933", fw: 800}}; }};
   T2.sketchcity = {name: "Sketch City", base: "#FAF9F6", desc: "Hand-sketched building boxes with rooflines and hatching.",
     tile: dotsTile(220, 200, 3, 111, (x, y) => `<path transform="translate(${f1(x)} ${f1(y)})" d="M-12 8V-2h6v-6h8v10h6V0h4v8" fill="none" stroke="#A0A0A0" stroke-opacity=".3"/>`, 20),
     line: p => ({st: "stroke:#4A4A4A;stroke-width:1.4;stroke-linecap:round", d: offs(p, (t, d) => Math.sin(d / 7) * 0.8 + Math.sin(d / 19) * 0.8), pre: `<path d="${offs(p, (t, d) => 1.2 + Math.sin(d / 11) * 0.6)}" fill="none" stroke="#4A4A4A" stroke-width=".7" opacity=".5"/>`}), arrow: "#4A4A4A",
@@ -139464,34 +140091,34 @@ const CMPACK = (() => {
     box: n => { const {x0, y0, x1, y1} = B(n); return {o: rr(n, 4, S(n.root ? "#B22222" : "#1F2A44", "#0F1424", 1.6, SH)), post: `<rect x="${f1(x0 + 1)}" y="${f1(y1 - 9)}" width="${f1(n.w - 2)}" height="8" fill="url(#pk-sei)"/><circle cx="${f1(x1 - 10)}" cy="${f1(y0 + 9)}" r="5" fill="${n.root ? "#fff" : "#D7263D"}"/>`, t: {ink: "#FDF6E8", font: "serif", fw: 700, dy: -3, pad: 18, padH: 6}}; }};
   T2.morocco = {name: "Morocco", base: "#FBF3E8", desc: "Arched-doorway boxes with zellige tiles; lantern-bead lines.",
     tile: tile(40, 40, `<path d="M20 4l5 11 11 5-11 5-5 11-5-11L4 20l11-5z" fill="none" stroke="#1C7C7D" stroke-opacity=".1"/>`),
-    line: p => ({st: "stroke:#B8860B;stroke-width:1.4", post: beads(p, 18, (q, j) => `<path transform="translate(${f1(q.x)} ${f1(q.y)})" d="M0-5L3.4 0L0 5L-3.4 0Z" fill="${pick(j, ["#1C7C7D", "#C2410C", "#B8860B"])}"/>`)}), arrow: "#B8860B",
-    box: n => { const {x0, y0, x1, y1} = B(n), r = Math.min(n.w / 2, 16); return {o: `<path d="M${f1(x0)} ${f1(y1)}V${f1(y0 + r)}Q${f1(x0)} ${f1(y0)} ${f1(-n.w * 0.15)} ${f1(y0)}L0 ${f1(y0 - 8)}L${f1(n.w * 0.15)} ${f1(y0)}Q${f1(x1)} ${f1(y0)} ${f1(x1)} ${f1(y0 + r)}V${f1(y1)}Z" ${S(n.root ? "#1C7C7D" : "#F6E7D2", "#9A4A1C", 1.8, SH + ";stroke-linejoin:round")}/>`, post: Array.from({length: Math.max(1, Math.floor((n.w - 12) / 10))}, (_, j) => `<rect x="${f1(x0 + 7 + j * 10)}" y="${f1(y1 - 8)}" width="5" height="5" fill="${pick(j, ["#1C7C7D", "#C2410C", "#E0B44A", "#2B4C9A"])}" transform="rotate(45 ${f1(x0 + 9.5 + j * 10)} ${f1(y1 - 5.5)})" opacity=".85"/>`).join(""), t: {ink: n.root ? "#FFF3DE" : "#7A2E0E", fw: 800, dy: -1, padH: 10}}; }};
+    line: p => ({st: "stroke:#B8860B;stroke-width:1.4", post: beads(p, 18, (q, j) => `<path transform="translate(${f1(q.x)} ${f1(q.y)})" d="M0-5L3.4 0L0 5L-3.4 0Z" fill="${pick(j, ["#1C7C7D", "#C2410C", "#B8860B"])}"/>`)}), arrow: "#94690A",
+    box: n => { const {x0, y0, x1, y1} = B(n), r = Math.min(n.w / 2, 16); return {o: `<path d="M${f1(x0)} ${f1(y1)}V${f1(y0 + r)}Q${f1(x0)} ${f1(y0)} ${f1(-n.w * 0.15)} ${f1(y0)}L0 ${f1(y0 - 8)}L${f1(n.w * 0.15)} ${f1(y0)}Q${f1(x1)} ${f1(y0)} ${f1(x1)} ${f1(y0 + r)}V${f1(y1)}Z" ${S(n.root ? "#1C7C7D" : "#F6E7D2", "#9A4A1C", 1.8, SH + ";stroke-linejoin:round")}/>`, post: ((k, dark) => Array.from({length: k}, (_, j) => { const x = (j - (k - 1) / 2) * 10; return `<rect x="${f1(x - 2.5)}" y="${f1(y1 - 8)}" width="5" height="5" fill="${pick(j, dark ? ["#F2C14E", "#F6E7D2", "#F08A4B", "#8FD6CC"] : ["#1C7C7D", "#C2410C", "#E0B44A", "#2B4C9A"])}" transform="rotate(45 ${f1(x)} ${f1(y1 - 5.5)})" opacity=".9"/>`; }).join(""))(Math.max(1, Math.floor((n.w - 12) / 10)), n.root), t: {ink: n.root ? "#FFF3DE" : "#7A2E0E", fw: 800, dy: -1, padH: 10}}; }};
   T2.italy = {name: "Italy", base: "#FFFAF0", desc: "Café-awning boxes in green, white and red with a lemon; tricolour lines.",
     defs: `<pattern id="pk-itaw" width="27" height="10" patternUnits="userSpaceOnUse"><rect width="9" height="10" fill="#2F9E44"/><rect x="9" width="9" height="10" fill="#fff"/><rect x="18" width="9" height="10" fill="#E03131"/></pattern>`,
     tile: dotsTile(180, 180, 3, 112, (x, y) => `<g opacity=".2" transform="translate(${f1(x)} ${f1(y)})"><ellipse rx="6" ry="4.4" fill="#FFD43B"/>${leafP(6, -4, 0.8, "#2F9E44", -30)}</g>`),
-    line: p => ({st: "stroke:#fff;stroke-width:2", pre: `<path d="${offs(p, () => 2.4, 30)}" fill="none" stroke="#2F9E44" stroke-width="2"/><path d="${offs(p, () => -2.4, 30)}" fill="none" stroke="#E03131" stroke-width="2"/>`}), arrow: "#2F9E44",
+    line: p => ({st: "stroke:#fff;stroke-width:2", pre: `<path d="${rail(p, 2.4)}" fill="none" stroke="#2F9E44" stroke-width="2"/><path d="${rail(p, -2.4)}" fill="none" stroke="#E03131" stroke-width="2"/>`}), arrow: "#2F9E44",
     box: n => { const {x0, y0, x1} = B(n); return {o: rr(n, 6, S(n.root ? "#FFF3D6" : "#FFFFFF", "#C2410C", 1.6, SH)), post: `<path d="M${f1(x0 + 0.8)} ${f1(y0 + 10)}V${f1(y0 + 6)}a5.2 5.2 0 0 1 5.2-5.2H${f1(x1 - 6)}a5.2 5.2 0 0 1 5.2 5.2V${f1(y0 + 10)}Z" fill="url(#pk-itaw)"/><path d="M${f1(x0)} ${f1(y0 + 10)}H${f1(x1)}" stroke="#C2410C" stroke-width="1"/>` + (n.root ? `<g transform="translate(${f1(x1 - 14)} ${f1(y0 + 17)}) scale(.8)"><ellipse rx="6" ry="4.4" fill="#FFD43B" stroke="#E8A600"/>${leafP(6, -4, 0.8, "#2F9E44", -30)}</g>` : ""), t: {ink: "#7A2E0E", font: "serif", fw: 700, dy: 4, padH: 8}}; }};
   T2.greece = {name: "Greece", base: "#F4F8FD", desc: "Whitewashed boxes with a blue dome and Greek-key border; meander lines.",
     tile: tile(40, 20, `<path d="M0 15h10V5H5v5" fill="none" stroke="#1E5BB8" stroke-opacity=".1"/>`),
     line: p => ({st: "stroke:#1E5BB8;stroke-width:1.6", post: beads(p, 12, (q, j) => at(q, `<path d="M-4 3V-3H3V1H-1" fill="none" stroke="#1E5BB8" stroke-width="1.1" transform="translate(0 ${j % 2 ? -5 : 5}) scale(.8)"/>`), 0.1, 0.9)}), arrow: "#1E5BB8",
-    box: n => { const {x0, y0, x1, y1} = B(n), k = Math.floor((n.w - 6) / 10); return {pre: n.root ? `<path d="M${f1(-n.w * 0.22)} ${f1(y0 + 1)}a${f1(n.w * 0.22)} ${f1(n.w * 0.16)} 0 0 1 ${f1(n.w * 0.44)} 0Z" fill="#1E5BB8"/><path d="M0 ${f1(y0 - n.w * 0.16)}v-8M-3 ${f1(y0 - n.w * 0.16 - 5)}h6" stroke="#1E5BB8" stroke-width="1.6"/>` : "", o: rr(n, 3, S("#FFFFFF", "#1E5BB8", 1.6, SH)), post: `<path d="M${f1(x0 + 3)} ${f1(y1 - 3)}${Array.from({length: k}, () => "v-5h7v3h-4v-1").join("").replace(/v-1/g, "v-1m4 3")}" fill="none" stroke="#1E5BB8" stroke-width=".9" opacity=".8"/>`, t: {ink: "#14427F", font: "serif", fw: 700, dy: -2, padH: 8}}; }};
+    box: n => { const {x0, y0, x1, y1} = B(n), k = Math.floor((n.w - 8) / 7); return {pre: n.root ? `<path d="M${f1(-n.w * 0.22)} ${f1(y0 + 1)}a${f1(n.w * 0.22)} ${f1(n.w * 0.16)} 0 0 1 ${f1(n.w * 0.44)} 0Z" fill="#1E5BB8"/>${n.w > 80 ? `<path d="M0 ${f1(y0 - 3.5)}v${f1(-Math.min(9, n.w * 0.16 - 6))}M${n.w > 105 ? -3 : -2} ${f1(y0 - 0.5 - Math.min(9, n.w * 0.16 - 6))}h${n.w > 105 ? 6 : 4}" stroke="#fff" stroke-width="${n.w > 105 ? 1.6 : 1.2}" stroke-linecap="round"/>` : ""}` : "", o: rr(n, 3, S("#FFFFFF", "#1E5BB8", 1.6, SH)), post: `<path d="M${f1(-k * 3.5)} ${f1(y1 - 3)}${Array.from({length: k}, () => "v-5h7v3h-4v-1").join("").replace(/v-1/g, "v-1m4 3")}" fill="none" stroke="#1E5BB8" stroke-width=".9" opacity=".8"/>`, t: {ink: "#14427F", font: "serif", fw: 700, dy: -2, padH: 8}}; }};
   T2.egypt = {name: "Egypt", base: "#F7EBD0", desc: "Gold stone tablets with a lotus-and-eye border; Nile-wave lines.",
     tile: tile(60, 52, `<path d="M30 6L54 46H6Z" fill="none" stroke="#B8862B" stroke-opacity=".12"/>`),
     line: p => ({st: "stroke:#1C6FA8;stroke-width:2.2;stroke-linecap:round", d: offs(p, (t, d) => Math.sin(d / 5) * 2.4), post: beads(p, 40, q => at(q, `<path d="M0-6c3 2 3 4 0 6c-3-2-3-4 0-6zM0 0c4-1 6 1 6 3M0 0c-4-1-6 1-6 3" fill="#2F9E44" stroke="#2F9E44" stroke-width=".8"/>`, false), 0.25, 0.75)}), arrow: "#1C6FA8",
-    box: n => { const {x0, y0, x1, y1} = B(n); return {o: rr(n, 3, S(n.root ? "#D4A437" : "#EBD08F", "#8A6A1E", 1.8, SH)), post: `<rect x="${f1(x0 + 3)}" y="${f1(y0 + 3)}" width="${f1(n.w - 6)}" height="${f1(n.h - 6)}" fill="none" stroke="#1C6FA8" stroke-width="1.2"/>` + Array.from({length: Math.max(2, Math.round(n.w / 20))}, (_, j) => `<path transform="translate(${f1(x0 + 10 + j * (n.w - 20) / Math.max(1, Math.round(n.w / 20) - 1))} ${f1(y1 - 4.5)})" d="M-3 0Q0-3 3 0Q0 3-3 0Z" fill="none" stroke="#1C6FA8" stroke-width=".8"/>`).join(""), t: {ink: "#3D2A06", font: "serif", fw: 700, dy: -2, padH: 6}}; }};
+    box: n => { const {x0, y0, x1, y1} = B(n); return {o: rr(n, 3, S(n.root ? "#D4A437" : "#EBD08F", "#8A6A1E", 1.8, SH)), post: `<rect x="${f1(x0 + 3)}" y="${f1(y0 + 3)}" width="${f1(n.w - 6)}" height="${f1(n.h - 6)}" fill="none" stroke="#1C6FA8" stroke-width="1.2"/>` + Array.from({length: Math.max(2, Math.round(n.w / 20))}, (_, j) => `<path transform="translate(${f1(x0 + 10 + j * (n.w - 20) / Math.max(1, Math.round(n.w / 20) - 1))} ${f1(y1 - 4.5)})" d="M-3 0Q0-3 3 0Q0 3-3 0Z" fill="${n.fill || (n.root ? "#D4A437" : "#EBD08F")}" stroke="#1C6FA8" stroke-width="1"/>`).join(""), t: {ink: "#3D2A06", font: "serif", fw: 700, dy: -2, padH: 6}}; }};
   T2.canada = {name: "Canada", base: "#FBF5F3", desc: "Buffalo-plaid boxes with a maple leaf; canoe-paddle lines.",
     defs: `<pattern id="pk-plaid" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#C92A2A"/><rect width="8" height="8" fill="#7A1414"/><rect x="8" y="8" width="8" height="8" fill="#A61E1E"/></pattern>`,
     tile: dotsTile(200, 200, 4, 113, (x, y, r) => `<path transform="translate(${f1(x)} ${f1(y)}) scale(.7) rotate(${f1(r * 40 - 20)})" d="M0-10l2 5 4-2-1 6 4 1-5 4 1 3-5-1v4h-1v-4l-5 1 1-3-5-4 4-1-1-6 4 2z" fill="#E03131" opacity=".15"/>`),
-    line: (p, i) => ({st: "stroke:#8A5A2B;stroke-width:2.6;stroke-linecap:round", post: i === 1 ? at(along(p, 1, 0.5, 0.5)[0], `<path d="M-14-1.4H2v2.8H-14z" fill="#A0703F"/><ellipse cx="9" rx="8" ry="4" fill="#C9965E" stroke="#8A5A2B"/>`) : ""}), arrow: "#8A5A2B",
-    box: n => { const {x0} = B(n); return {o: rr(n, 6, S(n.root ? "url(#pk-plaid)" : "#FFFFFF", "#7A1414", 1.6, SH)), post: (n.root ? rr({w: n.w - 14, h: n.h - 14}, 4, `fill="#fff" fill-opacity=".9"`) : "") + `<path transform="translate(${f1(x0 + (n.root ? 19 : 13))} 1) scale(${n.root ? 0.75 : 0.85})" d="M0-10l2 5 4-2-1 6 4 1-5 4 1 3-5-1v4h-1v-4l-5 1 1-3-5-4 4-1-1-6 4 2z" fill="#E03131"/>`, t: {ink: "#7A1414", fw: 800, dx: 8, pad: n.root ? 30 : 22}}; }};
+    line: (p, i) => ({st: "stroke:#8A5A2B;stroke-width:2.6;stroke-linecap:round", post: i === 1 ? mid(p, `<path d="M-14-1.4H2v2.8H-14z" fill="#A0703F"/><ellipse cx="9" rx="8" ry="4" fill="#C9965E" stroke="#8A5A2B"/>`) : ""}), arrow: "#8A5A2B",
+    box: n => { const {x0} = B(n); return {o: rr(n, 6, S(n.root ? "url(#pk-plaid)" : "#FFFFFF", "#7A1414", 1.6, SH)), post: (n.root ? rr({w: n.w - 14, h: n.h - 14}, 4, `fill="${n.fill || "#fff"}" fill-opacity=".92"`) : "") + `<path transform="translate(${f1(x0 + (n.root ? 19 : 13))} 1) scale(${n.root ? 0.75 : 0.85})" d="M0-10l2 5 4-2-1 6 4 1-5 4 1 3-5-1v4h-1v-4l-5 1 1-3-5-4 4-1-1-6 4 2z" fill="#E03131"/>`, t: {ink: "#7A1414", fw: 800, dx: 8, pad: n.root ? 30 : 22}}; }};
   T2.mexico = {name: "Mexico", base: "#FFF8EE", desc: "Sarape-striped boxes; colourful stitched lines with a cactus.",
     tile: dotsTile(200, 200, 3, 114, (x, y) => `<path transform="translate(${f1(x)} ${f1(y)})" d="M-2 8V-6a2 2 0 0 1 4 0V8M-2 0h-3V-4M2 2h3V-2" fill="none" stroke="#2F9E44" stroke-width="2" stroke-linecap="round" opacity=".18"/>`, 18),
-    line: (p, i) => ({st: `stroke:${pick(i, ["#E64980", "#12B886", "#F59F00"])};stroke-width:2;stroke-dasharray:6 3`, post: i === 2 ? at(Object.assign(along(p, 1, 0.5, 0.5)[0], {a: 0}), `<path d="M-2 8V-6a2 2 0 0 1 4 0V8M-2 0h-3V-4M2 2h3V-2" fill="none" stroke="#2F9E44" stroke-width="2.4" stroke-linecap="round"/>`) : ""}), arrow: "#E64980",
+    tint: true, line: (p, i) => ({st: `stroke:${pick(i, ["#E64980", "#0C9469", "#CF7A00"])};stroke-width:2;stroke-dasharray:6 3`, post: i === 2 ? mid(p, `<path d="M-2 8V-6a2 2 0 0 1 4 0V8M-2 0h-3V-4M2 2h3V-2" fill="none" stroke="#2F9E44" stroke-width="2.4" stroke-linecap="round"/>`, false) : ""}), arrow: "#E64980",
     box: n => { const {x0, y0, x1} = B(n), st = ["#E64980", "#F59F00", "#12B886", "#7048E8", "#E03131"]; return {o: rr(n, 5, S(n.root ? "#2B2440" : "#FFF3E0", "#2B2440", 1.6, SH)), post: [0, 1].map(s => `<g>${st.map((c, j) => `<rect x="${f1(s ? x1 - 3 - (j + 1) * 3 : x0 + 3 + j * 3)}" y="${f1(y0 + 1)}" width="3" height="${f1(n.h - 2)}" fill="${c}"/>`).join("")}</g>`).join(""), t: {ink: n.root ? "#FFF3E0" : "#2B2440", fw: 800, pad: 36}}; }};
   T2.brazil = {name: "Brazil", base: "#F3FBF2", desc: "Carnival-feather boxes in green and gold; samba-bead lines.",
     tile: dotsTile(220, 200, 4, 115, (x, y, r) => leafP(x, y, 2.2, "#2F9E44", r * 180).replace("/>", ' opacity=".1"/>')),
     line: p => ({st: "stroke:#1E7B3A;stroke-width:1.2", post: beads(p, 10, (q, j) => `<circle cx="${f1(q.x)}" cy="${f1(q.y)}" r="${j % 2 ? 2.6 : 3.4}" fill="${pick(j, ["#FFD43B", "#2F9E44", "#1C5BBA"])}"/>`)}), arrow: "#1E7B3A",
-    box: n => { const {x0, y0, x1} = B(n), c = n.root ? "#1E7B3A" : pick(n.i, ["#FFD43B", "#2F9E44", "#1C5BBA"]); const fan = [-1, 0, 1].map(k => `<path transform="translate(${f1(x0 + n.h / 2 + 2)} ${f1(n.h / 2 - 7)}) rotate(${k * 30}) scale(${f1(Math.min(0.8, (n.h - 14) / 24))})" d="M0 0C-5-7-4-17 0-21C4-17 5-7 0 0Z" fill="${pick(k + 1, ["#FFD43B", "#E64980", "#3BC9DB"])}" stroke="#00000022"/>`).join(""); return {o: rr(n, n.h / 2, S(c, "#0F4D22", 1.6, SH)), post: `<path d="M${f1(x0 + 8)} ${f1(-n.h / 2 + 5)}H${f1(x1 - 8)}" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".35"/>` + fan, t: {ink: n.i === 0 && !n.root ? "#5C3D00" : "#fff", fw: 800, dx: 8, pad: 18}}; }};
+    box: n => { const {x0, y0, x1} = B(n), c = n.root ? "#145C2A" : pick(n.i, ["#FFD43B", "#237A35", "#1C5BBA"]); const fan = [-1, 0, 1].map(k => `<path transform="translate(${f1(x0 + 20)} ${f1(Math.min(9, n.h / 2 - 6))}) rotate(${k * 30}) scale(${f1(Math.min(0.8, (n.h - 14) / 24))})" d="M0 0C-5-7-4-17 0-21C4-17 5-7 0 0Z" fill="${pick(k + 1, ["#FFD43B", "#E64980", "#3BC9DB"])}" stroke="#fff" stroke-width=".9"/>`).join(""); return {o: rr(n, n.h / 2, S(c, "#0F4D22", 1.6, SH)), post: `<path d="M${f1(x0 + 8)} ${f1(-n.h / 2 + 5)}H${f1(x1 - 8)}" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".35"/>` + fan, t: {ink: n.i === 0 && !n.root ? "#5C3D00" : "#fff", fw: 800, dx: 8, pad: 18}}; }};
   /* The plain-colour themes: just colour. Rounded boxes and plain lines in the theme's colour, on the default map's even dot grid;
      no decoration (their names and descriptions stay). [paper background, main colour, light fill, words] */
   const PLAIN = {classic: ["#F4F7FB", "#2F6FE4", "#EAF1FD", "#1E293B"], paper: ["#FAFAF7", "#4B5563", "#F1F1EC", "#1F2328"], slate: ["#F1F3F6", "#4A6FA5", "#E6ECF4", "#1E2733"],
@@ -139499,12 +140126,13 @@ const CMPACK = (() => {
     sky: ["#F0F7FD", "#3E8AC8", "#E3F0FB", "#16324D"], sage: ["#F3F6F1", "#6F8F6B", "#E8EFE5", "#243322"], peach: ["#FFF5EF", "#E07A5F", "#FCE8DF", "#4A2418"],
     butter: ["#FFF5F5", "#C21E33", "#FBE3E6", "#4A0D16"], teal: ["#EFF8F7", "#2A9D8F", "#DDF1EE", "#123F3A"], mocha: ["#F7F1EC", "#7B4B33", "#EFE4DB", "#2E1A10"],
     plum: ["#F8F2F7", "#8E3E7E", "#F1E3EE", "#3A1433"], indigo: ["#F0F2FA", "#3F51A0", "#E3E7F6", "#18214A"]};
+  const tint = (c, k) => "#" + [1, 3, 5].map(i => Math.round(255 + (parseInt(c.slice(i, i + 2), 16) - 255) * k).toString(16).padStart(2, "0")).join("");
   const dotGrid = c => tile(22, 22, `<circle cx="11" cy="11" r="1.1" fill="${c}" opacity=".3"/>`);
   Object.entries(PLAIN).forEach(([k, [paper, c, fill, ink]]) => { const was = T2[k] || {};
     // native: the map draws its own boxes (your shapes) and background, in this colour; box() and line() are for the picker's picture
     T2[k] = {name: was.name, base: paper, native: true, col: c, desc: `Simple ${was.name} colour: your boxes and lines in it.`, tile: dotGrid(c), arrow: c,
       line: () => ({st: `stroke:${c};stroke-width:2;stroke-linecap:round;opacity:.8`}),
-      box: n => ({o: rr(n, n.root ? 14 : 12, S(n.root ? c : fill, c, n.root ? 2 : 1.6, SH)), t: {ink: n.root ? "#fff" : ink, fw: 800}})}; });
+      box: n => ({o: rr(n, n.root ? 12 : n.h / 2, S(n.root ? tint(c, 0.24) : fill, c, n.root ? 2.4 : 1.5)), t: {ink, fw: 800}})}; });
   Object.keys(T2).forEach(k => { P["t_" + k] = Object.assign({group: "theme"}, T2[k]); });
   Object.keys(P).forEach(k => { P[k].id = k; });
   // which theme has its own style (skin id → style)
@@ -139522,20 +140150,29 @@ const CMPACK = (() => {
       box: n => ({o: rr(n, n.root ? 16 : 12, S(n.root ? mc : c0, n.root ? mc : bd, 2, SH)), t: {ink: n.root ? "#fff" : ink, fw: 800}})};
   }
   const get = id => P[id] || null;
-  // a little picture of a style, for the style picker: its background, a main idea and two more, with lines
+  /* One connection in a style, drawn for how it's set: o = {k (thickness, 1 is the style's own), dash ("dashed", "dotted" or ""), start, end (arrowheads),
+     lab (half the width of the words on it, 0 for none)}. A string of beads on a thread, or on nothing, shows Dashed and Dotted by leaving beads out (strung). */
+  function drawLine(pk, p, i, o){
+    o = o || {}; const run = dash => { X = {k: o.k || 1, dash, start: !!o.start, end: !!o.end, lab: o.lab || 0}; try { const L = pk.line(p, i) || {}; if (X.strung) L.strung = true; return L; } finally { X = X0; } };
+    let L = run(""); const st = String(L.st || ""), w = /stroke-width:\s*([\d.]+)/.exec(st);
+    if (o.dash && (/stroke:\s*transparent/.test(st) || (w && +w[1] <= 1.8))) { const q = run(o.dash); if (q.strung) L = q; }
+    if (pk.tint) L.arrow = (/stroke:\s*(#[0-9a-f]{6})/i.exec(st) || [])[1] || "";
+    return L;
+  }
+  // a little picture of a style, for the style picker: its background, a main idea and two more, with lines, drawn at their real sizes and shrunk to fit
   function preview(pk, fonts){
     if (!pk) return "";
-    const W = 168, H = 96, defs = (pk.defs || "") + `<pattern id="pv-${pk.id}" width="${pk.tile.w}" height="${pk.tile.h}" patternUnits="userSpaceOnUse" patternTransform="scale(.6)">${pk.tile.svg.replace(/^<svg[^>]*>|<\/svg>$/g, "")}</pattern>`;
-    const R = {x: 46, y: 48, w: 62, h: 26, root: true, i: 0, t: "Main"}, K = [{x: 128, y: 24, w: 62, h: 24, i: 0, t: "Idea"}, {x: 128, y: 72, w: 62, h: 24, i: 1, t: "Idea"}];
-    if (pk.round) { if (pk.round === true) R.w = R.h = 40; K.forEach(k => { k.w = k.h = 34; }); K[0].y = 26; K[1].y = 70; }
-    const fit = n => { const b = pk.box(Object.assign({}, n)); return b; };
-    const lines = K.map((k, i) => { const x1 = R.x + R.w / 2, x2 = k.x - k.w / 2 - 2, p = [[x1, R.y], [x1 + (x2 - x1) * 0.5, R.y], [x2 - (x2 - x1) * 0.5, k.y], [x2, k.y]], L = pk.line(p, i); return `${L.pre || ""}<path d="${L.d || D(p)}" style="fill:none;${L.st}"/>${L.post || ""}`; }).join("");
-    const boxes = [R].concat(K).map(n => { const b = fit(n), t = b.t || {}, sz = (n.root ? 9 : 8) * (t.sz || 1), fam = fonts && t.font ? fonts[t.font] || "" : ""; const tx = n.x + (t.dx || 0);
-      return `<g transform="translate(${n.x} ${n.y})">${b.pre || ""}${b.o}${b.post || ""}</g><text x="${f1(tx)}" y="${f1(n.y + sz * 0.36 + (t.dy || 0))}" text-anchor="middle" font-size="${f1(sz)}" font-weight="${t.fw || 700}" fill="${t.ink || "#222"}"${fam ? ` font-family='${fam}'` : ""}${t.up ? "" : ""}${t.fx ? ` filter="${t.fx}"` : ""}>${t.up ? n.t.toUpperCase() : n.t}</text>`; }).join("");
-    return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><defs>${defs}</defs><rect width="${W}" height="${H}" fill="${pk.base}"/><rect width="${W}" height="${H}" fill="url(#pv-${pk.id})"/>${lines}${boxes}</svg>`;
+    const W = 168, H = 96, Z = 0.54, w = W / Z, h = H / Z, defs = (pk.defs || "") + `<pattern id="pv-${pk.id}" width="${pk.tile.w}" height="${pk.tile.h}" patternUnits="userSpaceOnUse">${pk.tile.svg.replace(/^<svg[^>]*>|<\/svg>$/g, "")}</pattern>`;
+    const node = (x, y, root, i, words) => { const t = pk.box({w: 100, h: 40, root, i}).t || {}, sz = (root ? 15 : 13) * (t.sz || 1), text = t.up ? words.toUpperCase() : words, tw = text.length * (sz * (t.font === "mono" ? 0.62 : t.font === "hand" || t.font === "casual" ? 0.44 : 0.58) + (t.ls || 0));
+      const round = pk.round === true || (pk.round === "ideas" && !root), n = {x, y, root, i, fs: sz, text, sz, w: tw + 40 + (t.pad || 0), h: (root ? 46 : 36) + (t.padH || 0)}; if (round) n.w = n.h = root ? 84 : 70; n.b = pk.box(n); n.t = n.b.t || {}; return n; };
+    const R = node(76, h / 2, true, 0, "Main"), K = [node(238, h / 2 - 44, false, 0, "Idea"), node(238, h / 2 + 44, false, 1, "Idea")];
+    const lines = K.map((k, i) => { const x1 = R.x + R.w / 2, x2 = k.x - k.w / 2 - 2, p = [[x1, R.y], [x1 + (x2 - x1) * 0.5, R.y], [x2 - (x2 - x1) * 0.5, k.y], [x2, k.y]], L = drawLine(pk, p, i); return `${L.pre || ""}<path d="${L.d || D(p)}" style="fill:none;${L.st}"/>${L.post || ""}`; }).join("");
+    const boxes = [R].concat(K).map(n => { const b = n.b, t = n.t, fam = fonts && t.font ? fonts[t.font] || "" : "";
+      return `<g transform="translate(${f1(n.x)} ${f1(n.y)})">${b.pre || ""}${b.o}${b.post || ""}</g><text x="${f1(n.x + (t.dx || 0))}" y="${f1(n.y + n.sz * 0.36 + (t.dy || 0))}" text-anchor="middle" font-size="${f1(n.sz)}" font-weight="${t.fw || 700}" fill="${t.ink || "#222"}"${fam ? ` font-family='${fam}'` : ""}${t.ls ? ` letter-spacing="${t.ls}"` : ""}${t.it ? ' font-style="italic"' : ""}${t.sc ? ' style="font-variant:small-caps"' : ""}${t.halo ? ` stroke="${t.halo}" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round"` : ""}${t.fx ? ` filter="${t.fx}"` : ""}>${n.text}</text>`; }).join("");
+    return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><defs>${defs}</defs><rect width="${W}" height="${H}" fill="${pk.base}"/><g transform="scale(${Z})"><rect width="${f1(w)}" height="${f1(h)}" fill="url(#pv-${pk.id})"/>${lines}${boxes}</g></svg>`;
   }
   const tileUrl = pk => `url("data:image/svg+xml,${encodeURIComponent(pk.tile.svg)}")`;
-  return {P, get, kit, preview, tileUrl, THEME_OF, SUBJECTS, THEMES: Object.keys(THEME_OF), bz, len, D};
+  return {P, get, kit, preview, drawLine, tileUrl, THEME_OF, SUBJECTS, THEMES: Object.keys(THEME_OF), bz, len, D};
 })();
 /*CMPACK-END*/
 window.CMPACK = CMPACK;
@@ -139607,7 +140244,7 @@ const CMAP = (() => {
     if (auto) (src.files || []).forEach(f => (f.att || []).forEach(([k, id]) => { if (k === "note") { link("file:" + f.id, "note:" + id, "att"); link("file:" + f.id, "board:" + id, "att"); } else if (k === "file" || k === "lecture") link("file:" + f.id, "file:" + id, "att"); }));
     if (auto && src.mode !== "exam") Object.keys(src.classes || {}).forEach(k => link("root", "class:" + k, "class"));
     // the student's own ideas and connections
-    (user.add || []).forEach(i => add("idea:" + i.id, "idea", i.label, Object.assign({ref: i.id}, i.img && i.img.k ? {img: {k: String(i.img.k), w: Number(i.img.w) || 4, h: Number(i.img.h) || 3}} : {}, atOf(i.at) ? {at: atOf(i.at)} : {}, Array.isArray(i.ev) && i.ev.length ? {ev: i.ev.filter(r => typeof r === "string" && /^[cq]:[^:]+:[^:]+(:[^:]+)?$/.test(r) && r.length < 200).slice(0, 80)} : {}, i.emb && i.emb.e && embedOk(i.emb.e) ? {emb: {p: String(i.emb.p || ""), u: String(i.emb.u || "").slice(0, 600), e: String(i.emb.e).slice(0, 600), th: thumbOk(i.emb.th) ? String(i.emb.th) : "", tt: String(i.emb.tt || "").replace(/\s+/g, " ").trim().slice(0, 120)}} : {})));
+    (user.add || []).forEach(i => add("idea:" + i.id, "idea", i.label, Object.assign({ref: i.id}, i.img && i.img.k ? {img: {k: String(i.img.k), w: Number(i.img.w) || 4, h: Number(i.img.h) || 3}} : {}, atOf(i.at) ? {at: atOf(i.at)} : {}, Array.isArray(i.ev) && i.ev.length ? {ev: i.ev.filter(r => typeof r === "string" && /^[cq]:[^:]+:[^:]+(:[^:]+)?$/.test(r) && r.length < 200).slice(0, 80)} : {}, i.emb && i.emb.e && embedOk(i.emb.e) ? {emb: {p: String(i.emb.p || ""), u: (/^https:\/\//i.test(String(i.emb.u || "")) ? String(i.emb.u) : String(i.emb.e)).slice(0, 600), e: String(i.emb.e).slice(0, 600), th: thumbOk(i.emb.th) ? String(i.emb.th) : "", tt: String(i.emb.tt || "").replace(/\s+/g, " ").trim().slice(0, 120)}} : {})));
     // (an idea linked to a PDF page or lecture moment plays or opens it from its own box: no line to the file, so the file isn't pulled onto the map)
     cut.forEach(k => E.delete(k));
     (user.links || []).forEach(l => { if (N.has(l.a) && N.has(l.b)) { const k = ek(l.a, l.b), old = E.get(k); E.set(k, {a: l.a, b: l.b, why: old ? old.why : "user", label: String(l.label || "").slice(0, 60), key: k, user: true, cv: Array.isArray(l.cv) && l.cv.length === 2 && l.cv.every(v => Number.isFinite(Number(v))) ? [Math.max(-1, Math.min(1, Number(l.cv[0]))), Math.max(-3, Math.min(3, Number(l.cv[1])))] : null, w: [1, 2, 3, 4].includes(Number(l.w)) ? Number(l.w) : l.line === "thick" ? 3 : 0, col: /^#[0-9a-f]{6}$/i.test(String(l.col || "")) ? String(l.col) : "", line: LINES.includes(l.line) && l.line !== "thick" ? l.line : "solid", arrow: ARROWS.includes(l.arrow) ? l.arrow : "none"}); } });
@@ -140551,13 +141188,14 @@ function pickPicture(ontoId){
   inp.addEventListener("change", () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) addPicture(f, ontoId); });
   document.body.appendChild(inp); inp.click();
 }
-// words on a filled box with no text colour of their own: dark on a light fill, white on a dark one (the theme's own colour could vanish)
-function autoInk(fill){
-  const m = /^#([0-9a-f]{6})$/i.exec(String(fill || "")); if (!m) return "";
+// how light a colour is, 0 to 1 (WCAG's relative luminance); -1 when it isn't a #rrggbb colour
+function lumOf(col){
+  const m = /^#([0-9a-f]{6})/i.exec(String(col || "")); if (!m) return -1;
   const v = parseInt(m[1], 16), lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-  const L = 0.2126 * lin(v >> 16 & 255) + 0.7152 * lin(v >> 8 & 255) + 0.0722 * lin(v & 255);
-  return L > 0.36 ? "#1E293B" : "#FFFFFF";
+  return 0.2126 * lin(v >> 16 & 255) + 0.7152 * lin(v >> 8 & 255) + 0.0722 * lin(v & 255);
 }
+// words on a filled box with no text colour of their own: dark or white, whichever stands out more on that fill (the theme's own colour could vanish)
+function autoInk(fill){ const L = lumOf(fill); return L < 0 ? "" : L > 0.225 ? "#1E293B" : "#FFFFFF"; }
 /* Map styles (Pro): a whole look for the map (background, boxes, lines) from CMPACK (99-concept-map-packs.js), kept on the map as meta.pack:
    "theme" (Match My Theme: the theme's own style, or its colours and motif), or a style's id. Colour by Knowledge and Fill In the Map keep plain boxes. */
 const pkVar = id => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h) % 3; };
@@ -140613,6 +141251,9 @@ function packOf(){
 }
 // the outline a style drew becomes the box's shape (lines meet it, and it shows selection); the box's own colours still win
 const pkOutline = (o, col, n) => o.replace(/^<(\w+)/, '<$1 class="cm-shape pk-o"').replace(/style="([^"]*)"/, (m, st) => `style="--c:${col};${st}${n.fill ? `;fill:${n.fill}` : ""}${n.stroke ? `;stroke:${n.stroke}` : ""}"`);
+// the soft edge round a style's words: it's the box's own colour, so a box you coloured gets it in your colour; one too close to the words' colour is left off
+const pkHalo = (halo, ink, n) => { if (!halo) return ""; const h = n.fill || halo, a = lumOf(h), b = lumOf(ink); return a >= 0 && b >= 0 && (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 2.5 ? "" : h; };
+const pkRound = (pk, n) => !!pk && (pk.round === true || (pk.round === "ideas" && !n.root));   // boxes that are always circles (plates, gears)
 const pkText = (pk, n) => { try { return pk.box({w: 120, h: 40, root: !!n.root, i: pkVar(n.id)}).t || {}; } catch (e) { return {}; } };
 function pkCanvas(pk){
   const cv = M.el && M.el.querySelector(".cm-canvas"); if (!cv) return;
@@ -140620,10 +141261,10 @@ function pkCanvas(pk){
   cv.dataset.pk = pk ? pk.id : ""; if (nat) pk = null; // a plain-colour style keeps the map's own background and lines
   cv.classList.toggle("cm-pk", !!pk);
   const set = (k, v) => v ? cv.style.setProperty(k, v) : cv.style.removeProperty(k);
-  let arrow = ""; if (pk) { try { arrow = pk.arrow || (/stroke:(#[0-9a-f]{3,8})/i.exec(pk.line([[0, 0], [20, 0], [40, 0], [60, 0]], 0).st || "") || [])[1]; } catch (e) {} }
+  let arrow = ""; if (pk) { try { arrow = pk.arrow || (/stroke:(#[0-9a-f]{3,8})/i.exec(CMPACK.drawLine(pk, [[0, 0], [20, 0], [40, 0], [60, 0]], 0).st || "") || [])[1]; } catch (e) {} }
   const ch = pk ? pk.chip || [pk.base, pk.dark ? "#ffffff55" : "#00000026", pk.dark ? "#FFFFFF" : "#2B2B2B", ""] : [];
   set("--pk-base", pk && pk.base); set("--pk-img", pk && CMPACK.tileUrl(pk)); set("--pk-frame", pk && pk.frame); set("--pk-arrow", pk && (arrow || (pk.dark ? "#fff" : "#555")));
-  set("--pk-cbg", ch[0]); set("--pk-cbd", ch[1]); set("--pk-cink", ch[2]); set("--pk-cf", ch[3] ? FONT_STACK[ch[3]] : "");
+  set("--pk-cs", ch[3] === "hand" ? "16px" : ""); set("--pk-cbg", ch[0]); set("--pk-cbd", ch[1]); set("--pk-cink", ch[2]); set("--pk-cf", ch[3] ? FONT_STACK[ch[3]] : "");
 }
 function shapeSvg(shape, w, h, col, root, n){
   const st = `style="--c:${col}${n && n.fill ? `;fill:${n.fill}` : ""}${n && n.stroke ? `;stroke:${n.stroke}` : ""}"`, a = w / 2, b = h / 2;
@@ -140688,7 +141329,8 @@ function arrowFor(e){
 }
 /* A connection's own thickness and Solid / Dashed / Dotted, on a map style's line (each style draws its line its own way).
    Thickness scales the line's strokes and its decorations (beads, flowers, coins, notes); Dashed and Dotted break up the line itself and
-   its other line strokes (a staff's five lines, a film strip's edges); a wide band with strokes of its own keeps the band whole. A style made only of decorations gets a line under them to dash. */
+   its other line strokes (a staff's five lines, a film strip's edges); a wide band with strokes of its own keeps the band whole. A string of
+   beads has some left out instead (CMPACK.drawLine), on a whole thread. Other styles made only of decorations get a line under them to dash. */
 const PK_K = {1: 0.6, 2: 1, 3: 1.45, 4: 1.9};
 function lineTune(L, e, pk){
   const k = PK_K[e.w] || 1, dash = e.line === "dashed" || e.line === "dotted" ? e.line : "";
@@ -140711,27 +141353,43 @@ function lineTune(L, e, pk){
   let st = String(L.st || ""); const wm = /stroke-width:\s*([\d.]+)/.exec(st), w0 = wm ? +wm[1] : 2;
   st = st.replace(/stroke-width:\s*([\d.]+)/, (q, v) => `stroke-width:${fx(+v * k)}`);
   const hidden = /stroke:\s*transparent/.test(st) || /opacity:\s*\.0\d/.test(st), lines = /<path [^>]*fill="none"/.test((L.pre || "") + (L.post || ""));
-  if (dash) {
+  // (";stroke-dasharray:none": whole, whatever the map's own rule for a dashed or dotted line says)
+  const whole = q => q + (/stroke-dasharray/.test(q) ? "" : ";stroke-dasharray:none") + (/stroke-linecap/.test(q) ? "" : ";stroke-linecap:butt");
+  if (dash && L.strung) st = whole(st);
+  else if (dash) {
     // a style drawn only with decorations: a line in its colour, under them, to show Dashed or Dotted
     if (hidden && !lines) st = st.replace(/stroke:\s*transparent/, `stroke:${pk.arrow || pk.col || "#888"}`).replace(/opacity:\s*\.0\d/, "opacity:.8") + (wm ? "" : `;stroke-width:${fx(2 * k)}`);
     // a wide band with line strokes of its own (a film strip's edges, a road's lane marks) stays whole: broken into pieces, a gap would
     // look like the line stopping short of its words; those strokes show Dashed or Dotted instead
     const band = !hidden && lines && w0 * k >= 6;
-    if (!band && (!hidden || !lines)) st = st.replace(/;?stroke-dasharray:[^;]*/g, "").replace(/;?stroke-linecap:[^;]*/g, "") + `;stroke-dasharray:${dashOf(wm ? w0 * k : 2 * k)}${dash === "dotted" ? ";stroke-linecap:round" : ""}`;
+    if (band) st = whole(st);
+    else if (!hidden || !lines) st = st.replace(/;?stroke-dasharray:[^;]*/g, "").replace(/;?stroke-linecap:[^;]*/g, "") + `;stroke-dasharray:${dashOf(wm ? w0 * k : 2 * k)}${dash === "dotted" ? ";stroke-linecap:round" : ""}`;
   }
   return Object.assign({}, L, {st, pre: tune(L.pre), post: tune(L.post)});
+}
+/* A connection's own colour on a map style's line: the line takes it, and so does every part of the drawing in the line's own colour (a staff's
+   other lines, a cord's knots). A style whose line is only its drawing (ski tracks, rails, a spring) has that coloured, not a bar under it. */
+function linePaint(L, col){
+  if (!col) return L;
+  const st = String(L.st || ""), own = (/stroke:\s*(#[0-9a-f]{6})/i.exec(st) || [])[1], bare = /stroke:\s*transparent/.test(st), strokes = /fill="none" stroke="#[0-9a-f]{6}"/i;
+  const re = own ? new RegExp(`(stroke|fill)="${own}"`, "gi") : null, dye = q => !q ? q : re ? q.replace(re, `$1="${col}"`) : bare ? q.replace(/fill="none" stroke="#[0-9a-f]{6}"/gi, `fill="none" stroke="${col}"`) : q;
+  return Object.assign({}, L, {pre: dye(L.pre), post: dye(L.post), st: bare && strokes.test((L.pre || "") + (L.post || "")) ? st : `${st};stroke:${col}`});
 }
 function edgeSvg(e){
   const G = edgeGeo(e), lab = e.label ? trunc(e.label, 30) : "";
   // a coloured or thicker line gets arrowheads of its own colour and size (made once per kind, in the map's defs)
-  const mid = e.col || e.w > 2 ? arrowFor(e) : "", mk = e.arrow === "end" || e.arrow === "both" ? ` marker-end="url(#${mid ? mid : "cmArr"})"` : "", ms = e.arrow === "both" ? ` marker-start="url(#${mid ? mid + "S" : "cmArrS"})"` : "";
+  const pkL = M.pk && !M.pk.native, ends = {start: e.arrow === "both", end: e.arrow === "end" || e.arrow === "both"};
+  // (a style with lines in several colours gives each its own arrowheads too)
+  let L = {}, p = null; if (pkL) {
+    const t = (a, b, f) => a + (b - a) * f; p = G.curved ? [[G.sx, G.sy], [t(G.sx, G.cx, 2 / 3), t(G.sy, G.cy, 2 / 3)], [t(G.ex, G.cx, 2 / 3), t(G.ey, G.cy, 2 / 3)], [G.ex, G.ey]] : [[G.sx, G.sy], [t(G.sx, G.ex, 1 / 3), t(G.sy, G.ey, 1 / 3)], [t(G.sx, G.ex, 2 / 3), t(G.sy, G.ey, 2 / 3)], [G.ex, G.ey]];
+    try { L = linePaint(lineTune(CMPACK.drawLine(M.pk, p, pkVar(e.key), Object.assign({k: PK_K[e.w] || 1, dash: e.line === "dashed" || e.line === "dotted" ? e.line : "", lab: lab ? lab.length * 3.3 + 10 : 0}, ends)) || {}, e, M.pk), e.col); } catch (er) {}
+  }
+  const acol = e.col || L.arrow || "", mid = acol || e.w > 2 ? arrowFor({col: acol, w: e.w}) : "", mk = e.arrow === "end" || e.arrow === "both" ? ` marker-end="url(#${mid ? mid : "cmArr"})"` : "", ms = e.arrow === "both" ? ` marker-start="url(#${mid ? mid + "S" : "cmArrS"})"` : "";
   const st = `${e.w ? `--lw:${LINE_W[e.w]}px;` : ""}${e.col ? `--lc:${e.col};` : ""}`;
-  if (M.pk && !M.pk.native) {
+  if (pkL) {
     // a map style's line: the line itself (its arrows, its colour if one was picked) with the style's drawing under and over it
-    const t = (a, b, f) => a + (b - a) * f, p = G.curved ? [[G.sx, G.sy], [t(G.sx, G.cx, 2 / 3), t(G.sy, G.cy, 2 / 3)], [t(G.ex, G.cx, 2 / 3), t(G.ey, G.cy, 2 / 3)], [G.ex, G.ey]] : [[G.sx, G.sy], [t(G.sx, G.ex, 1 / 3), t(G.sy, G.ey, 1 / 3)], [t(G.sx, G.ex, 2 / 3), t(G.sy, G.ey, 2 / 3)], [G.ex, G.ey]];
-    let L = {}; try { L = lineTune(M.pk.line(p, pkVar(e.key)) || {}, e, M.pk); } catch (er) {}
     const d = CMPACK.D(p);
-    return `<g class="cm-edge pk-e ln-${e.line || "solid"}${e.user ? " is-user" : ""}${e.col ? " has-lc" : ""}${M.selE === e.key ? " is-sel" : ""}" data-e="${esc(e.key)}"><path d="${d}" class="cm-hit"/>${L.pre || ""}<path d="${L.d || d}" class="cm-line" style="${L.st || ""}${e.col ? `;stroke:${e.col}` : ""}"${mk}${ms}/>${L.post || ""}${lab ? `<g class="cm-elg" transform="translate(${G.mx},${G.my})"><rect class="cm-elbg" x="0" y="-10" width="0" height="20" rx="10"/><text x="0" y="4" class="cm-elab">${esc(lab)}</text></g>` : ""}</g>`;
+    return `<g class="cm-edge pk-e ln-${e.line || "solid"}${e.user ? " is-user" : ""}${e.col ? " has-lc" : ""}${M.selE === e.key ? " is-sel" : ""}" data-e="${esc(e.key)}"><path d="${d}" class="cm-hit"/>${L.pre || ""}<path d="${L.d || d}" class="cm-line" style="${L.st || ""}"${mk}${ms}/>${L.post || ""}${lab ? `<g class="cm-elg" transform="translate(${G.mx},${G.my})"><rect class="cm-elbg" x="0" y="-10" width="0" height="20" rx="10"/><text x="0" y="4" class="cm-elab">${esc(lab)}</text></g>` : ""}</g>`;
   }
   return `<g class="cm-edge ln-${e.line || "solid"}${e.user ? " is-user" : ""}${e.w ? " has-w" : ""}${e.col ? " has-lc" : ""}${M.selE === e.key ? " is-sel" : ""}" data-e="${esc(e.key)}"${st ? ` style="${st}"` : ""}>${G.curved ? `<path d="M${G.sx} ${G.sy}Q${G.cx} ${G.cy} ${G.ex} ${G.ey}" class="cm-hit"/><path d="M${G.sx} ${G.sy}Q${G.cx} ${G.cy} ${G.ex} ${G.ey}" class="cm-line"${mk}${ms}/>` : `<line x1="${G.sx}" y1="${G.sy}" x2="${G.ex}" y2="${G.ey}" class="cm-hit"/><line x1="${G.sx}" y1="${G.sy}" x2="${G.ex}" y2="${G.ey}" class="cm-line"${mk}${ms}/>`}${lab ? `<g class="cm-elg" transform="translate(${G.mx},${G.my})"><rect class="cm-elbg" x="0" y="-10" width="0" height="20" rx="10"/><text x="0" y="4" class="cm-elab">${esc(lab)}</text></g>` : ""}</g>`;
 }
@@ -140752,7 +141410,7 @@ function paint(){
     const fs = n.size || Math.round((n.root ? 15 : 13) * (pt && pt.sz ? pt.sz : 1)), fam = n.font ? FONT_STACK[n.font] : pt && pt.font ? FONT_STACK[pt.font] : "", ink = n.text || autoInk(n.fill) || (pt ? pt.ink : "");
     const kind = (KIND[n.kind] || KIND.file)[0], conf = know && know[n.id] ? `, ${CONF[know[n.id]][0]}` : "";
     return `<g class="cm-node k-${n.kind} sh-${shape}${n.root ? " is-root" : ""}${n.color ? " has-col" : ""}${M.sel === n.id ? " is-sel" : ""}${M.connect === n.id ? " is-con" : ""}${hidden ? " is-blank" : ""}${qi >= 0 && Q.done.has(n.id) ? " is-got" : ""}${Q && Q.pick === n.id ? " is-pick" : ""}" data-n="${esc(n.id)}" data-col="${col}" data-dot="${dot ? 1 : ""}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="${esc(hidden ? `Blank ${qi + 1}` : `${n.label}, ${kind}${conf}`)}">
-      ${dot ? `<circle class="cm-kdot" r="4.5" style="fill:${col}"/>` : ""}<text class="cm-lab${n.font ? " f-" + n.font : ""}" y="${Math.round(fs * 0.36) + (pt && pt.dy || 0)}"${dot ? "" : ` text-anchor="middle" x="${pt && pt.dx || 0}"`} style="${n.size || (pt && pt.sz) ? `font-size:${fs}px;` : ""}${n.b === 1 ? "font-weight:800;" : n.b === -1 ? "font-weight:500;" : pt && pt.fw ? `font-weight:${pt.fw};` : ""}${n.i || (pt && pt.it) ? "font-style:italic;" : ""}${fam ? `font-family:${esc(fam)};` : ""}${ink ? `fill:${ink};` : ""}${pt && pt.ls ? `letter-spacing:${pt.ls}px;` : ""}${pt && pt.sc ? "font-variant:small-caps;" : ""}${pt && pt.halo ? `stroke:${pt.halo};stroke-width:3.5px;paint-order:stroke;stroke-linejoin:round;` : ""}${pt && pt.fx ? `filter:${pt.fx};` : ""}">${esc(label)}</text></g>`;
+      ${dot ? `<circle class="cm-kdot" r="4.5" style="fill:${col}"/>` : ""}<text class="cm-lab${n.font ? " f-" + n.font : ""}" y="${Math.round(fs * 0.36) + (pt && pt.dy || 0)}"${dot ? "" : ` text-anchor="middle" x="${pt && pt.dx || 0}"`} style="${n.size || (pt && pt.sz) ? `font-size:${fs}px;` : ""}${n.b === 1 ? "font-weight:800;" : n.b === -1 ? "font-weight:500;" : pt && pt.fw ? `font-weight:${pt.fw};` : ""}${n.i || (pt && pt.it) ? "font-style:italic;" : ""}${fam ? `font-family:${esc(fam)};` : ""}${ink ? `fill:${ink};` : ""}${pt && pt.ls ? `letter-spacing:${pt.ls}px;` : ""}${pt && pt.sc ? "font-variant:small-caps;" : ""}${pt && pkHalo(pt.halo, ink, n) ? `stroke:${pkHalo(pt.halo, ink, n)};stroke-width:3.5px;paint-order:stroke;stroke-linejoin:round;` : ""}${pt && pt.fx ? `filter:${pt.fx};` : ""}">${esc(label)}</text></g>`;
   }).join("");
   world.innerHTML = `<defs>${pk && pk.defs ? pk.defs : ""}<marker id="cmArr" viewBox="0 0 10 10" refX="2" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path class="cm-arrow" d="M0 0L10 5L0 10Z"/></marker><marker id="cmArrS" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path class="cm-arrow" d="M10 0L0 5L10 10Z"/></marker></defs><g class="cm-edges"></g><g class="cm-nodes">${nodes}</g>`;
   world.setAttribute("transform", viewT());
@@ -140795,10 +141453,17 @@ function paint(){
     if (pkb) {
       // a map style: its box for this idea, sized to the words (with room for its own decoration)
       const pt = pkText(pkb, n), pad = pt.pad || 0; let [w, h] = CMAP.boxSize("rounded", tw + pad, n.root, n.size, n.scale); h += pt.padH || 0;
-      const round = pkb.round === true || (pkb.round === "ideas" && !n.root); if (round) w = h = Math.round(Math.max(tw + 26, n.root ? 88 : 72) * (n.scale || 1));
-      if (n.bw) w = Math.max(tw + 26 + pad, n.bw); if (n.bh) h = Math.max((n.size || 13) * 1.9 + (pt.padH || 0), n.bh); if (round && (n.bw || n.bh)) w = h = Math.max(w, h);
+      const h0 = h, round = pkRound(pkb, n), fs = parseFloat(t.style.fontSize) || n.size || (n.root ? 15 : 13);
+      // a round box: its words in two lines when that's much narrower, so a long name doesn't make a plate bigger than the main idea's
+      const two = round && tw > fs * 7 ? wrapTwo(t, fs) : 0; if (two) tw = two;
+      if (round) w = h = Math.round(Math.max(Math.hypot(tw, fs * (two ? 2.1 : 0.9)) + 20 + pad, n.root ? 88 : 72) * (n.scale || 1));
+      const d0 = w; if (n.bw) w = Math.max(tw + 26 + pad, n.bw); if (n.bh) h = Math.max((n.size || 13) * 1.9 + (pt.padH || 0), n.bh);
+      // resized as a circle, both sizes are the same; one resized in another style (wide and short) becomes a circle about as big, not one as tall as it was wide
+      if (round && (n.bw || n.bh)) w = h = Math.max(d0, Math.round(Math.sqrt((n.bw || d0) * (n.bh || (n.bw ? h0 : d0)))));
       M.size[n.id] = [w, h];
-      let b = null; try { b = pkb.box({w, h, root: !!n.root, i: pkVar(n.id)}); } catch (e) {}
+      let b = null; try { b = pkb.box({w, h, root: !!n.root, i: pkVar(n.id), fs, fill: n.fill}); } catch (e) {}
+      // where the words sit can depend on the box's real size (under a photo, below an envelope's flap)
+      if (b && b.t && !two) { t.setAttribute("x", b.t.dx || 0); t.setAttribute("y", Math.round(fs * 0.36) + (b.t.dy || 0)); }
       if (b && b.o) { el.insertAdjacentHTML("afterbegin", (b.pre || "") + pkOutline(b.o, el.dataset.col, n) + (b.post || "")); el.classList.add("is-pk"); return; }
     }
     let [w, h] = CMAP.boxSize(shape, tw + (dot ? 20 : 0), n.root, n.size, n.scale);
@@ -140816,6 +141481,13 @@ function paint(){
   if (need.length && document.fonts && document.fonts.load) Promise.all(need.map(f => document.fonts.load(`16px "${f}"`).catch(() => null))).then(() => { need.forEach(f => { M.fontsOk[f] = true; }); if (shown()) paint(); });
   tools(); panel(); legend(know); embPreviews(world, embLater);
   fire("cm-painted", M.own, world);
+}
+// a label's words in two lines (split at the space nearest the middle, the text itself unchanged): its new width, or 0 when it has no space to split at
+function wrapTwo(t, fs){
+  const s = t.textContent, half = s.length / 2; let at = -1; for (let i = s.indexOf(" "); i > 0; i = s.indexOf(" ", i + 1)) if (at < 0 || Math.abs(i - half) < Math.abs(at - half)) at = i;
+  if (at < 0) return 0;
+  const x = t.getAttribute("x") || 0; t.innerHTML = `<tspan x="${x}" dy="${(-0.58 * fs).toFixed(1)}">${esc(s.slice(0, at + 1))}</tspan><tspan x="${x}" dy="${(1.16 * fs).toFixed(1)}">${esc(s.slice(at + 1))}</tspan>`;
+  try { return t.getBBox().width; } catch (e) { return 0; }
 }
 function legend(know){
   const L = M.el.querySelector(".cm-legend"); if (!L) return;
@@ -141095,6 +141767,7 @@ function resizeTo(id, nw, nh, d){
   const n = M.byId[id]; if (!n) return;
   const x = userOf(M.own), cur = CMAP.styleOf(x.styles[id]), next = Object.assign({}, cur);
   if (n.img || n.emb) next.scale = Math.max(0.6, Math.min(3, Math.round((n.scale || 1) * nw / d.w0 * 100) / 100));
+  else if (pkRound(M.pk, n)) next.bw = next.bh = d.rsz === "se" ? Math.max(nw, nh) : d.rsz === "s" || d.rsz === "n" ? nh : nw;
   else { if (d.rsz !== "s" && d.rsz !== "n") next.bw = nw; if (d.rsz !== "e" && d.rsz !== "w") next.bh = nh; }
   x.styles = Object.assign({}, x.styles, {[id]: CMAP.styleOf(next)});
   saveUser(x, `Resized ${n.label || "a box"}`); rebuild(true); paint();
@@ -141662,12 +142335,13 @@ function listHtml(){
   const cards = list.map(x => {
     const c = courseOf(x.cid), pk = mapPeek(x), n = pk, head = sort === "course" && cl(x) !== lastCourse ? (lastCourse = cl(x), `<h3 class="fsec cm-grp">${esc(cl(x))}</h3>`) : "";
     const open = `data-act="cm-open" data-kind="${x.exam ? "exam" : "course"}" data-id="${esc(x.exam ? x.id : x.cid)}" data-map="${esc(x.exam ? "" : x.id)}"`;
-    const meta = [n ? `${n.items} idea${n.items === 1 ? "" : "s"} · ${n.links} link${n.links === 1 ? "" : "s"}` : "", x.exam ? "from the Prep Plan" : "", ago(x.at)].filter(Boolean).join(" · ");
+    // each part keeps its words together, so a narrow card breaks between parts, not "from the Prep" over a lone "Plan"
+    const meta = [n ? `${n.items} idea${n.items === 1 ? "" : "s"}` : "", n ? `${n.links} link${n.links === 1 ? "" : "s"}` : "", x.exam ? "from the Prep Plan" : "", ago(x.at)].filter(Boolean).map(t => `<span class="cm-mpart">${esc(t)}</span>`).join(" · ");
     const ic = (d, w) => `<svg viewBox="0 0 24 24" width="${w || 17}" height="${w || 17}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
     return `${head}<article class="cm-mapcard" data-rv="${esc(rvKey(x))}" style="--c:${esc(colorOf(x.cid))}">
       <button class="cm-peekb" ${open} aria-label="Open ${esc(x.name)}">${peekSvg(pk, colorOf(x.cid), {label: x.name})}<span class="cm-cchip"><span class="fc-ic" aria-hidden="true">${c && !isGen(c) ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(cl(x))}</span>${x.exam ? `<span class="cm-exam">Exam</span>` : x.rec && x.rec.g ? `<span class="cm-exam cm-grpb">Group</span>` : ""}</button>
       <div class="cm-cfoot cm-cfoot-bar">
-      <div class="cm-crow"><span class="mini cm-csub">${esc(meta)}</span>
+      <div class="cm-crow"><span class="mini cm-csub">${meta}</span>
       <div class="cm-cacts">${x.exam ? "" : `<button class="icon-btn" data-act="cm-ren" data-course="${esc(x.cid)}" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.name)}" title="Edit">${ic('<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>')}</button><button class="icon-btn cm-del" data-act="cm-del" data-course="${esc(x.cid)}" data-id="${esc(x.id)}" aria-label="Delete ${esc(x.name)}" title="Delete">${ic('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`}<button class="btn small primary cm-openb" ${open}>Open${pro}</button></div></div></div>
     </article>`;
   }).join("");
@@ -141979,7 +142653,7 @@ dialog:has(.cm-sheet){width:min(1180px,calc(100% - 24px));height:min(92vh,1000px
 .cm-canvas.cm-pkn .cm-edge:not(.has-lc) .cm-line{stroke:color-mix(in srgb,var(--pk-line) 62%,transparent)}
 .cm-canvas.cm-pkn .cm-arrow{fill:color-mix(in srgb,var(--pk-line) 80%,var(--ink))}
 .cm-canvas.cm-pk .cm-elbg{fill:var(--pk-cbg);stroke:var(--pk-cbd)}
-.cm-canvas.cm-pk .cm-elab{fill:var(--pk-cink);font-family:var(--pk-cf,inherit)}
+.cm-canvas.cm-pk .cm-elab{fill:var(--pk-cink);font-family:var(--pk-cf,inherit);font-size:var(--pk-cs,11.5px)}
 .cm-canvas.cm-pk .cm-node.is-sel .pk-o{filter:drop-shadow(0 0 2px var(--accent,#2F6FE4)) drop-shadow(0 0 5px var(--accent,#2F6FE4))!important}
 .cm-canvas.cm-pk .cm-node.is-con .pk-o{stroke-dasharray:5 3}
 .cm-canvas.cm-pk .cm-edge.is-sel .cm-line{filter:drop-shadow(0 0 3px var(--accent,#2F6FE4)) drop-shadow(0 0 1px var(--accent,#2F6FE4))!important}
@@ -142264,6 +142938,8 @@ path.cm-line,path.cm-hit{fill:none}
 .rv-tabs .rv-short{display:none}
 @media (max-width:480px){.rv-tabs .rv-long{display:none}.rv-tabs .rv-short{display:inline}}
 @media (max-width:860px){.cm-chiptog .cm-ml{display:none}.cm-chiptog .cm-ms{display:inline}}
+/* tablet width: the tools squeezed the map's name to "Final Ex…" and broke Map Style over two lines; they get their own row under the name */
+@media (min-width:641px) and (max-width:860px){.cm-top{flex-wrap:wrap;row-gap:8px}.cm-tt{flex:1 1 0;max-width:none}.cm-tools{order:3;flex:1 1 100%;padding:0}.cm-tools .cm-mb{white-space:nowrap}}
 @media (max-width:640px){dialog:has(.cm-sheet){width:100%;max-width:100%;height:100%;max-height:100%;margin:0;border-radius:0}
   .cm-top{flex-wrap:wrap;padding:6px 8px 6px 10px;gap:6px 8px;padding-top:max(6px,env(safe-area-inset-top))}
   .cm-hic{width:30px;height:30px;border-radius:10px}
@@ -143090,7 +143766,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const inOrder = arr => { const s = arr.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0)); return window.SBRV ? SBRV.order("pres", s, p => p.id) : s; };
     const list = inOrder(LIST.filter(p => !f || p.courseId === f).filter(p => !q || [p.name, p.title, (courseOf(p.courseId) || {}).name].join(" ").toLowerCase().includes(q)));
     rvFull = inOrder(LIST).map(p => p.id);
-    const head = `<div class="view-head" data-pr-list><h2>Presentations</h2><button class="btn small sm-btn" data-act="pr-join-code" title="Join a friend's rehearsal with the code they sent">${IC.users}<span class="sm-lbl">Join With a Code</span></button></div>${typeof chipsHtml === "function" ? chipsHtml() : ""}`;
+    const head = `<div class="view-head" data-pr-list><h2>Presentations</h2><button class="btn small sm-btn" data-act="pr-join-code" title="Join a friend's rehearsal with the code they sent">${IC.users}<span class="sm-lbl">Join With a Code</span></button></div>${/* no course chips over an empty list, as on Quizzes */ LIST.length && typeof chipsHtml === "function" ? chipsHtml() : ""}`;
     if (!LOADED) return head;
     const extra = fire("pr-list-extra").filter(Boolean).join("");
     if (!list.length) return head + extra + `<div class="empty${LIST.length ? "" : " sb-es"}" style="margin-top:14px">${LIST.length ? "" : emptyArt("present")}<strong>${LIST.length ? "No Presentations Match" : "No Presentations Yet"}</strong>${LIST.length ? "Try another course or search." : "Add your slides and set a target time, or press Rehearse on a presentation task. Studyboard times each slide as you practice, and can record you so you can listen back and read what you said."}${LIST.length ? "" : `<div class="row-actions" style="justify-content:center;margin-top:12px"><button class="btn primary" data-act="pr-new">Rehearse a Presentation</button></div>`}</div>`;
@@ -143625,7 +144301,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
         ${p.source === "canva" && p.cid ? `<button type="button" class="btn small" data-act="pr-cfresh">Get Latest From Canva</button>` : ""}
         ${S.note ? `<p class="mini pr-card-note">${esc(S.note)}</p>` : ""}
         <div class="pr-card-go"><button type="button" class="pr-play" data-act="pr-play" aria-label="Start: the clock starts now">${IC.play}</button>
-        <span class="pr-card-sub">The clock starts when you press play. Space or → for the next slide.</span></div>
+        <span class="pr-card-sub">The clock starts when you press play. ${/* a phone has no Space key: there you tap the slide */ matchMedia("(pointer:coarse)").matches ? "Tap the slide for the next one." : "Space or → for the next slide."}</span></div>
       </div>
       <div class="pr-plan" id="prPlan" ${S.planOpen ? "" : "hidden"}></div></div>`;
     const bind = (sel, fn) => { const x = box.querySelector(sel); if (x) x.addEventListener("change", () => fn(x)); };
@@ -143709,12 +144385,14 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const S = STG; if (!S || !S.d || !S.el.isConnected) return;
     const t = slideTimes(S), el = clockMs(S), tgt = S.tgt;
     const ck = S.el.querySelector("#prClock"); if (ck) ck.textContent = fmt(S.qa ? S.qaStart : el);
+    const narrow = matchMedia("(max-width:700px)").matches;
     S.el.querySelectorAll(".pr-th").forEach(b => {
       const k = Number(b.dataset.i), done = t[k] > 0, bar = b.querySelector(".pr-th-bar i"), lbl = b.querySelector(".pr-th-t");
       const live = k === S.i && S.started && !S.qa;
       bar.style.width = Math.min(100, t[k] / (S.b[k] || 1) * 100) + "%"; bar.className = "t-" + (live ? liveTone : tone)(t[k], S.b[k]);
       lbl.className = "pr-th-t" + (live ? " t-" + liveTone(t[k], S.b[k]) : "");
-      lbl.textContent = k === S.i && S.started && !S.qa ? `${fmt(t[k])} · target ${fmt(S.b[k])}` : done ? fmt(t[k]) : fmt(S.b[k]);
+      // a phone's 76px thumbnail cut "0:01 · target 1:00" to "0:01 · targe…"; there it reads "0:01 of 1:00", like the clock's "of 6:00"
+      lbl.textContent = k === S.i && S.started && !S.qa ? (narrow ? `${fmt(t[k])} of ${fmt(S.b[k])}` : `${fmt(t[k])} · target ${fmt(S.b[k])}`) : done ? fmt(t[k]) : fmt(S.b[k]);
       b.classList.toggle("done", done && k !== S.i);
     });
     // Studyboard Credits this run has earned so far (98-0study-credits.js): each finished slide that stayed inside its time
@@ -144594,7 +145272,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     // a recorded talk against the task's rubric (Rubric Check reads the transcript as its draft)
     const rub = hasTr && !lk && !locked() && !run.short && task && window.SBRUBRIC && SBRUBRIC.open && ((SBRUBRIC.found && SBRUBRIC.found(task)) || (SBRUBRIC.lastRun && SBRUBRIC.lastRun(task)));
     R.el.innerHTML = `<div class="pr-rtop">
-        <div class="pr-rtitle"><span class="pr-eyebrow">${esc(p.name)} · ${run.short ? "Too short to count" : run.early ? "Ended early, not counted" : `Run ${num}`}${run.sec ? ` · slides ${run.sec[0] + 1} to ${run.sec[1] + 1}` : ""} · ${esc(when.toLocaleDateString(undefined, {month: "short", day: "numeric"}))}, ${esc(when.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"}))}</span><b>${fmt(run.total)} <span>${lim ? `limit ${esc(lim.txt)}` : `of ${fmt(run.target * 1000)} ${run.sec ? "section target" : "target"}`}</span></b></div>
+        <div class="pr-rtitle"><span class="pr-eyebrow">${esc(p.name)} · ${run.short ? "Too short to count" : run.early ? "Ended early, not counted" : `Run ${num}`}${run.sec ? ` · slides ${run.sec[0] + 1} to ${run.sec[1] + 1}` : ""} · <span style="white-space:nowrap">${/* the date and time stay on one line: a phone broke "Dec 15," from "8:00 AM" */ esc(when.toLocaleDateString(undefined, {month: "short", day: "numeric"}))}, ${esc(when.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"}))}</span></span><b>${fmt(run.total)} <span>${lim ? `limit ${esc(lim.txt)}` : `of ${fmt(run.target * 1000)} ${run.sec ? "section target" : "target"}`}</span></b></div>
         ${run.short ? `<span class="pr-chip c-early" title="Under a quarter of your target time, so it isn't in your history and earns nothing">Too short</span>` : run.early ? `<span class="pr-chip c-early" title="It ended before the last slide, so it isn't in your history or best time">Ended early</span>` : `<span class="pr-chip c-${chip[0]}"${lim ? ` title="Your target is ${fmt(run.target * 1000)}"` : ""}>${chip[1]}</span>`}
         ${(p.runs || []).length ? `<button type="button" class="btn" data-act="pr-hist" data-id="${esc(p.id)}">${IC.history} History</button>` : ""}
         <button type="button" class="btn" data-act="pr-close">Close</button>
@@ -145816,7 +146494,7 @@ const CMGOF = CMAP => {
   const hex = v => /^#[0-9a-f]{6}$/i.test(String(v || "")) ? String(v) : "";
   const PIC = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
   const dim = v => Math.max(1, Math.min(6000, Math.round(Number(v) || 0))) || 4;
-  const embV = e => e && typeof e === "object" && typeof e.e === "string" && e.e ? {p: str(e.p, 20), u: str(e.u, 600), e: str(e.e, 600), th: str(e.th, 600), tt: str(e.tt, 120)} : null;
+  const embV = e => e && typeof e === "object" && typeof e.e === "string" && e.e ? {p: str(e.p, 20), u: /^https:\/\//i.test(str(e.u, 600)) ? str(e.u, 600) : str(e.e, 600), e: str(e.e, 600), th: str(e.th, 600), tt: str(e.tt, 120)} : null;
   // an idea as the group sees it: its name, picture and embed (never a link to a PDF page, a lecture moment or cards: those are private)
   function ideaV(i){
     const o = {label: str(i.label, 120)}, em = embV(i.emb);
@@ -146431,7 +147109,7 @@ function paneBody(gid){
     </article>`; }).join("")}</div>`;
 }
 function fillPanes(){ document.querySelectorAll(".grp-cms[data-gid]").forEach(el => { const b = el.querySelector(".grp-cms-body"); if (b) { const h = paneBody(el.dataset.gid); if (b.innerHTML !== h) b.innerHTML = h; } }); }
-hook("grp-boards", g => g && g.id ? `<section class="card grp-sec grp-cms" data-gid="${esc(g.id)}"><div class="grp-wbs-head"><h3 class="fsec">Concept Maps</h3><button type="button" class="btn small" data-act="grp-cm-share" data-id="${esc(g.id)}">Share a Concept Map</button></div>
+hook("grp-boards", g => g && g.id ? `<section class="card grp-sec grp-cms" data-gid="${esc(g.id)}"><div class="grp-wbs-head"><h3 class="fsec"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.5 6h7M7.2 8.2l3.6 7.6M16.8 8.2l-3.6 7.6"/></svg>Concept Maps</h3><button type="button" class="btn small" data-act="grp-cm-share" data-id="${esc(g.id)}">Share a Concept Map</button></div>
   <p class="mini" style="margin:0 0 10px">Maps shared here are live: add one to your maps to build it with everyone.</p><div class="grp-cms-body">${paneBody(g.id)}</div></section>` : "");
 async function openFromGroup(bid, gid, add){
   let h = byBid(bid);
@@ -147022,7 +147700,9 @@ hook("act", (act, el, id) => {
 });
 if (window.SBPRO) SBPRO.addFeature({id: "lastlook", name: "Last Look", free: "On your free forecast exam", pro: "Every exam", where: "In an exam's Prep Plan from 2 days before, on its final recap sessions, and in Today's Plan on exam day: the things most likely to cost you marks", icon: '<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'});
 window.SBLOOK = {open, planHtml, btn, todayHtml, model: id => state.tasks[id] ? modelOf(state.tasks[id]) : null, LASTLOOK};
-window.SBEXAMSHEET = {html, printControls, open, btn, exams, model: id => state.tasks[id] ? modelOf(state.tasks[id]) : null, EXAMSHEET};
+// a page worth printing: an exam picked, open on this plan, with something on it (else the page only says why it's empty)
+const printable = exId => { const ex = state.tasks[exId]; if (!ex || !openFor(exId)) return false; try { return !!modelOf(ex).n; } catch (e) { return false; } };
+window.SBEXAMSHEET = {html, printControls, printable, open, btn, exams, model: id => state.tasks[id] ? modelOf(state.tasks[id]) : null, EXAMSHEET};
 
 const css = document.createElement("style");
 css.textContent = `
@@ -147034,8 +147714,10 @@ css.textContent = `
 .lk-groups{display:flex;flex-direction:column;gap:14px}
 .lk-gh{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:700 .98rem/1.3 var(--display)}
 .lk-gh .mini{margin-left:auto}
-.lk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-#dlg .lk-list > li{display:block;border:1px solid var(--line);border-left:4px solid var(--line);padding:10px 12px}
+/* ol: Last Look's list is an <ol>; the task sheet's Linked row (99-linked.js) is a <ul> with the same class, which these rules
+   used to stack into a column and box in */
+ol.lk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+#dlg ol.lk-list > li{display:block;border:1px solid var(--line);border-left:4px solid var(--line);padding:10px 12px}
 .lk-it{border-radius:12px;background:var(--surface);overflow-wrap:anywhere}
 .lk-grp.l-weak .lk-it{border-left-color:var(--warn)!important}
 .lk-grp.l-ok .lk-it{border-left-color:color-mix(in srgb,var(--accent) 55%,var(--line))!important}
@@ -147683,10 +148365,9 @@ const LINKCARDS = (() => {
       if (tr.length < 40) { say("Paste the video's transcript first."); const t = document.getElementById("aiYtTr"); if (t) t.focus(); return; }
       pasted = LINKCARDS.cleanTranscript(tr).text || tr;
     }
-    // the free plan's one a term is taken on the server before anything is sent; a link that fails gives it back
-    let took = false;
-    if (locked()) { if (o.job.busy) return; o.job.busy = true; const ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("link", null, {why: WHY}); o.job.busy = false; if (!ok) return; took = true; }
-    const job = o.job; job.busy = true; go.disabled = true; go.classList.add("busy");
+    // the free plan's one a term is counted when the cards are made (below, once the AI has made them): a link that fails, an AI
+    // error or a cancel costs nothing. blocked() above already stops a spent term before anything is sent
+    const job = o.job; if (job.busy) return; job.busy = true; go.disabled = true; go.classList.add("busy");
     const ac = typeof AbortController === "function" ? new AbortController() : null;
     job.ac = ac;
     const who = esc(aiBrandName());
@@ -147712,10 +148393,15 @@ const LINKCARDS = (() => {
         .concat((o.files || []).filter(s => s && s.part));
       const r = await aiMakeStudySet({light: true, sources, style: o.style, difficulty: o.difficulty, cards: o.cards, quiz: o.quiz, cases: o.cases, caseCount: o.caseCount, caseStyle: o.caseStyle, cardCount: o.cardCount, quizCount: o.quizCount, courseName: courseOf(o.courseId) ? courseOf(o.courseId).name : "", signal: ac && ac.signal}, m => spin(esc(m)));
       if (ac && ac.signal.aborted) return;
+      // nothing made costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the term's free one)
+      if (!r.cards.length && !r.questions.length && !r.cases.length && locked() && typeof PLAN !== "undefined" && PLAN && PLAN.freeFail) await PLAN.freeFail("link", null, {tool: "cards", why: WHY});
       if (!r.cards.length && !r.questions.length && !r.cases.length) throw aiErr("empty", "The AI couldn't make anything from that source. Try another link, or paste the text instead.");
       if (!r.title) r.title = title;
       if (d.archived) (r.notes = r.notes || []).unshift(`Made from the Internet Archive's copy of this page from ${aiArchDate(d.archived.date)}, because the site doesn't let apps read it. It may be a little out of date.`);
       try { aiRememberStyle(o.custom); } catch (e) {}
+      // the term's free one is taken now, on the server, under its lock (two devices can't both use the last one); if it can't be
+      // taken (spent elsewhere meanwhile, signed out, offline) takeRun says why and the cards aren't shown
+      if (locked()) { const ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("link", null, {why: WHY}); if (!ok) { done(); st.textContent = ""; return; } }
       job.busy = false;
       const show = ctx => o.keepKey ? sheetReady(o.keepKey, () => aiReviewSheet(r, ctx), aiReadyMsg(r)) : aiReviewSheet(r, ctx);
       show({deck: o.deck, courseId: o.courseId, style: o.style, styleName: o.styleName, sources: [title], mode: o.mode, keepKey: o.keepKey, withSave: deck => {
@@ -147727,7 +148413,7 @@ const LINKCARDS = (() => {
         return [{kind: "note", id: n.id, after: n}];
       }});
     } catch (e) {
-      // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+      // (nothing to give back: the free use is taken only once the cards are made)
       if (e && e.code === "cancelled") return;
       if (!(e && e.link)) console.warn(e);
       done();
@@ -149275,7 +149961,7 @@ const AUTOPILOT = (() => {
     const body = st === "off"
       ? `<p style="margin:0">Keep your AI keys on every device you sign in on. They are locked with a passphrase you choose, before they leave this device, so Studyboard's servers only ever hold scrambled text they can't read.</p>
          <label class="f"><span class="lh">Passphrase ${REQ}</span><input type="password" name="pass" required minlength="8" autocomplete="new-password" autofocus></label>
-         <label class="f"><span class="lh">Type it again ${REQ}</span><input type="password" name="pass2" required minlength="8" autocomplete="new-password"></label>
+         <label class="f"><span class="lh">Type It Again ${REQ}</span><input type="password" name="pass2" required minlength="8" autocomplete="new-password"></label>
          <p class="mini" style="margin:0">Write it down somewhere safe. If you forget it, turn this off and set it up again from a device that still has your keys.</p>`
       : c
       ? `<p style="margin:0">Your AI keys are waiting from another device. Enter the passphrase you chose there.</p>
@@ -150096,7 +150782,12 @@ const AUTOPILOT = (() => {
     want(el, 500);
   }, true);
   document.addEventListener("pointerout", e => { if (tipFor && !(e.relatedTarget && tipFor.contains(e.relatedTarget))) hideTip(); }, true);
-  document.addEventListener("focusin", e => { const el = e.target; let fv = false; try { fv = el.matches(":focus-visible"); } catch (x) {} if (fv) want(el, 300); else hideTip(); });
+  // a focus tip only follows the keyboard: focus an app moves itself (the Calculator putting it on = as it opens) can count as
+  // focus-visible, and its tip ("Equals") then sat over the key above it after a click
+  let keyed = false;
+  document.addEventListener("keydown", () => { keyed = true; }, true);
+  document.addEventListener("pointerdown", () => { keyed = false; }, true);
+  document.addEventListener("focusin", e => { const el = e.target; let fv = false; try { fv = el.matches(":focus-visible"); } catch (x) {} if (fv && keyed) want(el, 300); else hideTip(); });
   document.addEventListener("focusout", hideTip);
   ["pointerdown", "keydown", "wheel"].forEach(ev => document.addEventListener(ev, hideTip, true));
   addEventListener("scroll", hideTip, {capture: true, passive: true});
@@ -150786,8 +151477,8 @@ const AUTOPILOT = (() => {
   });
 
   /* Export My Data */
-  const PARTS = [["tasks", "Tasks", "tasks.csv"], ["notes", "Notes", "notes.csv"], ["grades", "Grades and marks", "grades.csv, grades-summary.csv"], ["decks", "Flashcard decks", "flashcards.csv, flashcards-anki.txt"],
-    ["courses", "Courses", "courses.csv"], ["events", "Schedule and events", "events.csv"], ["sessions", "Study sessions (focus time)", "study-sessions.csv"], ["files", "File list (names and links, not the files)", "JSON only"], ["trash", "Recently Deleted items", "JSON only"]];
+  const PARTS = [["tasks", "Tasks", "tasks.csv"], ["notes", "Notes", "notes.csv"], ["grades", "Grades and Marks", "grades.csv, grades-summary.csv"], ["decks", "Flashcard Decks", "flashcards.csv, flashcards-anki.txt"],
+    ["courses", "Courses", "courses.csv"], ["events", "Schedule and Events", "events.csv"], ["sessions", "Study Sessions (focus time)", "study-sessions.csv"], ["files", "File List (names and links, not the files)", "JSON only"], ["trash", "Recently Deleted Items", "JSON only"]];
   const countOf = k => k === "tasks" ? Object.keys(state.tasks).length : k === "notes" ? Object.keys(state.notes).length : k === "decks" ? Object.keys(state.decks || {}).length : k === "courses" ? Object.keys(state.courses).length
     : k === "events" ? Object.keys(state.events || {}).length : k === "files" ? Object.keys(state.files).length : k === "trash" ? trashVisible().length : k === "grades" ? Object.values(state.tasks).filter(t => t.mark).length : Object.values(state.tasks).filter(t => Number(t.focusMin) > 0).length;
   const scrub = (o, depth) => {
@@ -150826,15 +151517,16 @@ const AUTOPILOT = (() => {
     if (!inPreview()) { saveBlob(name, blob, type === "json" ? "application/json" : "application/zip"); return true; }
     toast("Downloads aren't available here"); return false;
   }
+  // each part's name and its "(34) · grades.csv" note share one span: as two flex items they split into two ragged columns on a phone
   function exportSheet(){
     openSheet(`<div class="sheet">${head("Export My Data")}<div class="sheet-body">
       <p style="margin:0">Take a copy of your term with you: open it in a spreadsheet, keep it as a safety copy, or move it somewhere else. It is made on this device and works offline. AI keys, sign-in details and other devices' ids are never included.</p>
-      <fieldset class="xp-set"><legend class="lh">What to include</legend>${PARTS.map(([k, l, f]) => `<label class="mi-check"><input type="checkbox" name="xp" value="${k}" ${k === "trash" ? "" : "checked"}> ${esc(l)} <span class="mini">(${countOf(k)})${f ? " · " + esc(f) : ""}</span></label>`).join("")}</fieldset>
+      <fieldset class="xp-set"><legend class="lh">What to Include</legend>${PARTS.map(([k, l, f]) => `<label class="mi-check"><input type="checkbox" name="xp" value="${k}" ${k === "trash" ? "" : "checked"}> <span>${esc(l)} <span class="mini">(${countOf(k)})${f ? " · " + esc(f) : ""}</span></span></label>`).join("")}</fieldset>
       <fieldset class="xp-set"><legend class="lh">Format</legend>
         <label class="mi-check"><input type="radio" name="xpf" value="zip" checked> ZIP: one JSON file with everything plus a spreadsheet file for each part</label>
         <label class="mi-check"><input type="radio" name="xpf" value="json"> JSON only (can be imported back into Studyboard)</label>
         <label class="mi-check"><input type="radio" name="xpf" value="csv"> Spreadsheet files only (in a ZIP)</label></fieldset>
-      <p class="mini" style="margin:0">Uploaded files aren't inside this export. Use Export Backup with Files in Settings for those. The JSON file can be restored with Settings, Import from a Backup File.</p>
+      <p class="mini" style="margin:0">Uploaded files aren't inside this export. Use Export a Backup File in Settings for those. The JSON file can be restored with Settings, Import from a Backup File.</p>
       <progress id="xpBar" max="1" value="0" hidden style="width:100%"></progress><p class="status-msg" id="xpMsg" role="status" style="margin:0"></p>
     </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="xpGo">Export</button></div></div>`);
     $("#xpGo").addEventListener("click", async ev => {

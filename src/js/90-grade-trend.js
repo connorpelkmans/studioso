@@ -73,7 +73,10 @@
     const f = v => v.toFixed(1), mid = Math.round((dom.lo + dom.hi) / 2 / 5) * 5;
     const ticks = [dom.hi, mid, dom.lo].filter((v, i, a) => a.indexOf(v) === i);
     const yOf = v => GTREND.xy(0, 1, v, dom, box).y;
-    const last = P[n - 1], below = last.y < 30;
+    // the end label goes above the last point, or below it near the top; and away from the goal line, whose dashes showed
+    // through the gap between "72%" and "C-" (it read "72%.C-")
+    const last = P[n - 1], gy = d.goal != null ? yOf(d.goal) : null, hits = y => gy != null && gy > y - 13 && gy < y + 4;
+    let below = last.y < 30; if (hits(below ? last.y + 19 : last.y - 10) && !hits(below ? last.y - 10 : last.y + 19) && (below || last.y + 19 < H - 22)) below = !below;
     const sum = sumText(d.sum), name = courseLabel(d.c);
     const desc = tr("trend.desc", "Running grade for {course} after each of {n} graded items, from {first} to {last}.", {course: name, n: SBI18N.fmtN(n), first: pctTxt(d.pts[0].pct), last: lastTxt(d)})
       + (d.goal != null ? " " + tr("trend.descgoal", "Your goal is {goal}.", {goal: pctTxt(d.goal)}) : "");

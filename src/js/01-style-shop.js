@@ -39,48 +39,49 @@ const svgUrl = svg => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 const SVGH = (vb, body, ar = "none") => `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${vb}' preserveAspectRatio='${ar}'>${body}</svg>`;
 // Founder themes: when you pick a Founder's suggestion (studyboard_founder_theme_pick), add it here like any Pro theme,
 // with the same id, group: "founders" and tier: "pro". It shows under Founder Themes, and its Founder keeps it without Pro.
-// Theme colors: [paper, grid, surface, ink, muted, line, soft, field, accent, accent-2
+// Theme colors: [paper, grid, surface, ink, muted, line, soft, field, accent, accent-2, accent-ink, sel, spine, spine-ink, mark]
+// (SKIN_KEYS order; in light mode all but Plain Paper get paper/surface/line/soft/field toned down a touch by dimLight)
 const SKINS = [
   {id: "classic", name: "Classic", tier: "free", group: "plain", desc: "The original notebook blue on graph paper."},
   {id: "paper", name: "Plain Paper", tier: "free", group: "plain", desc: "Clean white, nothing extra.", plain: true,
-    light: ["#FAFAF7", "rgba(47,111,219,.10)", "#FFFFFF", "#1F2328", "#656D76", "#E3E3DF", "#F0F0EC", "#F7F7F4", "#2F6FDB", "#4D86E5", "#FFFFFF", "#24292F", "#24292F", "#D0D7DE", "#FFF3A3"],
-    dark: ["#111315", "rgba(108,160,255,.08)", "#1A1D21", "#E6E8EA", "#9AA1A9", "#2B3036", "#22262B", "#16191C", "#6CA0FF", "#8BB4FF", "#0B1530", "#3A4250", "#0B0C0E", "#AEB6BF", "#5C5214"]},
+    light: ["#F4F4F0", "rgba(36,41,47,.065)", "#FFFFFF", "#1F2328", "#656D76", "#E3E3DF", "#F0F0EC", "#F7F7F4", "#2F6FDB", "#4D86E5", "#FFFFFF", "#24292F", "#24292F", "#D0D7DE", "#FFF3A3"],
+    dark: ["#111315", "rgba(220,224,230,.045)", "#1A1D21", "#E6E8EA", "#9AA1A9", "#2B3036", "#22262B", "#16191C", "#6CA0FF", "#8BB4FF", "#0B1530", "#3A4250", "#0B0C0E", "#AEB6BF", "#8C7713"]},
   {id: "slate", name: "Slate", tier: "free", group: "plain", desc: "Calm cool gray.", plain: true,
     light: ["#F1F3F6", "rgba(74,111,165,.10)", "#FFFFFF", "#1E2733", "#5F6B7A", "#D8DEE6", "#E7EBF0", "#F7F9FB", "#4A6FA5", "#6386BA", "#FFFFFF", "#2E3A4A", "#2E3A4A", "#CDD6E2", "#FFE9A8"],
-    dark: ["#13171C", "rgba(134,168,218,.08)", "#1B2129", "#E4E9EF", "#97A3B3", "#2C3440", "#222932", "#171C23", "#86A8DA", "#A2BDE5", "#0E1826", "#4A5E7A", "#0B0E12", "#AAB6C6", "#5A4E1C"]},
+    dark: ["#13171C", "rgba(134,168,218,.08)", "#1B2129", "#E4E9EF", "#97A3B3", "#2C3440", "#222932", "#171C23", "#86A8DA", "#A2BDE5", "#0E1826", "#4A5E7A", "#0B0E12", "#AAB6C6", "#8C7713"]},
   {id: "sand", name: "Sand", tier: "free", group: "plain", desc: "Soft warm neutrals.", plain: true,
     light: ["#F8F0E2", "rgba(176,122,59,.11)", "#FFFCF6", "#2E271E", "#7A6B57", "#EADCC5", "#F3E8D6", "#FFFAF1", "#B07A3B", "#CFA066", "#FFFFFF", "#7A5226", "#7E5A30", "#F7EAD3", "#FFE3A0"],
-    dark: ["#1A1610", "rgba(214,170,110,.08)", "#241E16", "#F2E8D8", "#B9A88E", "#3D3326", "#2E271D", "#1F1A13", "#E0B47A", "#EAC796", "#2A1C08", "#8A6A40", "#2E2418", "#EAD7B8", "#5E4A1A"]},
+    dark: ["#1A1610", "rgba(214,170,110,.08)", "#241E16", "#F2E8D8", "#B9A88E", "#3D3326", "#2E271D", "#1F1A13", "#E0B47A", "#EAC796", "#2A1C08", "#8A6A40", "#2E2418", "#EAD7B8", "#8F6F17"]},
   {id: "blush", name: "Blush", tier: "free", group: "plain", desc: "Soft pink.", plain: true,
     light: ["#FBF3F5", "rgba(194,77,120,.10)", "#FFFFFF", "#2E1F25", "#7A6069", "#EFDDE3", "#F7E7EC", "#FDF9FA", "#C24D78", "#D17A9A", "#FFFFFF", "#622F42", "#9C4A6B", "#E3CCD6", "#FFF3A3"],
-    dark: ["#181114", "rgba(240,139,176,.08)", "#22181C", "#F4E8EC", "#B89AA5", "#3A2A30", "#2E1D24", "#1D1418", "#F08BB0", "#F3A2C0", "#2A0F1A", "#8F546A", "#3A1E2A", "#C8C0C3", "#5C5214"]},
+    dark: ["#181114", "rgba(240,139,176,.08)", "#22181C", "#F4E8EC", "#B89AA5", "#3A2A30", "#2E1D24", "#1D1418", "#F08BB0", "#F3A2C0", "#2A0F1A", "#8F546A", "#3A1E2A", "#E9D3DC", "#8C7713"]},
   {id: "lavender", name: "Lavender", tier: "free", group: "plain", desc: "Gentle purple.", plain: true,
     light: ["#F6F4FB", "rgba(116,87,201,.10)", "#FFFFFF", "#251F36", "#6B6485", "#E3DEF0", "#EDE9F7", "#FAFAFD", "#7457C9", "#9781D6", "#FFFFFF", "#413369", "#5B479E", "#D1CBE4", "#FFF3A3"],
-    dark: ["#13111A", "rgba(179,157,255,.08)", "#1C1926", "#EDEAF7", "#A9A2C2", "#2E2A3E", "#231F31", "#181520", "#B39DFF", "#C2B1FF", "#1A1033", "#6B5E98", "#2A2342", "#C3C1CA", "#5C5214"]},
+    dark: ["#13111A", "rgba(179,157,255,.08)", "#1C1926", "#EDEAF7", "#A9A2C2", "#2E2A3E", "#231F31", "#181520", "#B39DFF", "#C2B1FF", "#1A1033", "#6B5E98", "#2A2342", "#DAD4F0", "#8C7713"]},
   {id: "sky", name: "Sky", tier: "free", group: "plain", desc: "Clear light blue.", plain: true,
     light: ["#F2F7FB", "rgba(47,125,196,.10)", "#FFFFFF", "#152433", "#5B6E80", "#DAE6F0", "#E4EEF7", "#F8FBFD", "#2F7DC4", "#639ED3", "#FFFFFF", "#1E4366", "#2F6596", "#C5D4E2", "#FFF3A3"],
-    dark: ["#0F141A", "rgba(125,187,242,.08)", "#161E27", "#E6EEF5", "#97A8B8", "#26323F", "#1A2530", "#121920", "#7DBBF2", "#97C9F5", "#0A1F33", "#4C7091", "#1C2A38", "#BFC3C7", "#5C5214"]},
+    dark: ["#0F141A", "rgba(125,187,242,.08)", "#161E27", "#E6EEF5", "#97A8B8", "#26323F", "#1A2530", "#121920", "#7DBBF2", "#97C9F5", "#0A1F33", "#4C7091", "#1C2A38", "#CFE0EF", "#8C7713"]},
   {id: "sage", name: "Sage", tier: "free", group: "plain", desc: "Muted green.", plain: true,
     light: ["#EEF4EC", "rgba(78,138,91,.11)", "#FCFEFB", "#1D2A20", "#5E7062", "#D6E3D6", "#E4EEE3", "#F7FBF6", "#4E8A5B", "#7FB08A", "#FFFFFF", "#2F5E3A", "#3B6A47", "#E3F1E5", "#FFF3A3"],
-    dark: ["#111712", "rgba(140,205,155,.08)", "#18211A", "#E6F0E7", "#9FB3A3", "#2A3A2D", "#1E2A21", "#141C16", "#8CCB9B", "#A8DBB4", "#0E2414", "#4F7A5A", "#1D2E22", "#D3E8D7", "#4E5A1C"]},
+    dark: ["#111712", "rgba(140,205,155,.08)", "#18211A", "#E6F0E7", "#9FB3A3", "#2A3A2D", "#1E2A21", "#141C16", "#8CCB9B", "#A8DBB4", "#0E2414", "#4F7A5A", "#1D2E22", "#D3E8D7", "#8C7713"]},
   {id: "peach", name: "Peach", tier: "free", group: "plain", desc: "Warm peach.", plain: true,
     light: ["#FFF2EA", "rgba(224,115,74,.10)", "#FFFCFA", "#33221A", "#86685A", "#F6DCCD", "#FDE8DC", "#FFF9F5", "#E0734A", "#F29A76", "#FFFFFF", "#A84A28", "#A2482A", "#FFE6DA", "#FFF3A3"],
-    dark: ["#1A1310", "rgba(255,160,120,.08)", "#251A15", "#F8EDE6", "#C4A596", "#43302A", "#311F18", "#1F1612", "#FF9E73", "#FFB896", "#2E1206", "#A85A38", "#3A2018", "#F8D8C8", "#5C4A14"]},
+    dark: ["#1A1310", "rgba(255,160,120,.08)", "#251A15", "#F8EDE6", "#C4A596", "#43302A", "#311F18", "#1F1612", "#FF9E73", "#FFB896", "#2E1206", "#A85A38", "#3A2018", "#F8D8C8", "#8F6F17"]},
   {id: "butter", name: "Cherry", tier: "free", group: "plain", desc: "Bold cherry red.", plain: true,
     light: ["#FFF1F2", "rgba(176,48,70,.09)", "#FFFCFC", "#2E1519", "#855A62", "#F3D6DB", "#FCE6EA", "#FFF8F9", "#B02F46", "#C95A6E", "#FFFFFF", "#8C2335", "#91293B", "#FFE3E8", "#FFF3A3"],
-    dark: ["#1A0F11", "rgba(255,111,134,.08)", "#251517", "#F9E9EC", "#C79CA4", "#45252B", "#33191E", "#1F1214", "#FF6F86", "#FF91A2", "#2E0610", "#A83347", "#3A1720", "#F9D3DA", "#5C4A14"]},
+    dark: ["#1A0F11", "rgba(255,111,134,.08)", "#251517", "#F9E9EC", "#C79CA4", "#45252B", "#33191E", "#1F1214", "#FF6F86", "#FF91A2", "#2E0610", "#A83347", "#3A1720", "#F9D3DA", "#8F6F17"]},
   {id: "teal", name: "Teal", tier: "free", group: "plain", desc: "Deep blue-green.", plain: true,
     light: ["#F0F8F7", "rgba(31,138,128,.10)", "#FFFFFF", "#132826", "#56716E", "#D3E7E4", "#E1F0EF", "#F8FCFB", "#1F8A80", "#57A7A0", "#FFFFFF", "#174A46", "#1F6E67", "#C0D6D4", "#FFF3A3"],
-    dark: ["#0E1615", "rgba(111,209,197,.08)", "#152120", "#E3F2F0", "#93B2AE", "#243533", "#182927", "#121C1A", "#6FD1C5", "#8CDAD1", "#06231F", "#437D76", "#1A2B29", "#BFC4C3", "#5C5214"]},
+    dark: ["#0E1615", "rgba(111,209,197,.08)", "#152120", "#E3F2F0", "#93B2AE", "#243533", "#182927", "#121C1A", "#6FD1C5", "#8CDAD1", "#06231F", "#437D76", "#1A2B29", "#CBE6E2", "#8C7713"]},
   {id: "mocha", name: "Mocha", tier: "free", group: "plain", desc: "Coffee brown.", plain: true,
     light: ["#F6EFE8", "rgba(154,99,64,.10)", "#FFFCFA", "#2B211B", "#78665A", "#E6D9CD", "#EFE4DA", "#FCF8F4", "#9A6340", "#C08A63", "#FFFFFF", "#6B4329", "#5A3B28", "#F3E2D3", "#FFE3A0"],
-    dark: ["#16110D", "rgba(220,170,128,.08)", "#211913", "#F3EAE2", "#B8A493", "#3A2D24", "#2B2019", "#1B1511", "#DCAA80", "#E6BE9C", "#2A1608", "#87654A", "#2E2018", "#EBD6C4", "#5C4A1A"]},
+    dark: ["#16110D", "rgba(220,170,128,.08)", "#211913", "#F3EAE2", "#B8A493", "#3A2D24", "#2B2019", "#1B1511", "#DCAA80", "#E6BE9C", "#2A1608", "#87654A", "#2E2018", "#EBD6C4", "#8F6F17"]},
   {id: "plum", name: "Plum", tier: "free", group: "plain", desc: "Rich purple.", plain: true,
     light: ["#F8F2F7", "rgba(142,59,132,.10)", "#FFFFFF", "#2C1A2A", "#74606F", "#EBDCE8", "#F1E5EF", "#FCF8FB", "#8E3B84", "#AA6CA3", "#FFFFFF", "#4E264A", "#6E2E66", "#D6C4D4", "#FFF3A3"],
-    dark: ["#161015", "rgba(224,138,212,.08)", "#20171F", "#F3E8F1", "#B69CB0", "#372835", "#2A1C28", "#1B141A", "#E08AD4", "#E6A1DD", "#2A0B25", "#85537E", "#301F2D", "#C5C0C4", "#5C5214"]},
+    dark: ["#161015", "rgba(224,138,212,.08)", "#20171F", "#F3E8F1", "#B69CB0", "#372835", "#2A1C28", "#1B141A", "#E08AD4", "#E6A1DD", "#2A0B25", "#85537E", "#301F2D", "#E7D1E3", "#8C7713"]},
   {id: "indigo", name: "Indigo", tier: "free", group: "plain", desc: "Deep blue.", plain: true,
     light: ["#F3F4FB", "rgba(63,75,184,.10)", "#FFFFFF", "#1A1D3A", "#5F6384", "#DCDFF1", "#E6E8F6", "#F9FAFD", "#3F4BB8", "#6F78CA", "#FFFFFF", "#272D66", "#343C94", "#C6C8E1", "#FFF3A3"],
-    dark: ["#0F1018", "rgba(142,152,255,.08)", "#171926", "#E8E9F6", "#9EA1C2", "#282B40", "#1C1E2F", "#13141F", "#8E98FF", "#A5ADFF", "#0F1440", "#555B97", "#212438", "#C1C2C7", "#5C5214"]},
+    dark: ["#0F1018", "rgba(142,152,255,.08)", "#171926", "#E8E9F6", "#9EA1C2", "#282B40", "#1C1E2F", "#13141F", "#8E98FF", "#A5ADFF", "#0F1440", "#555B97", "#212438", "#D4D7F2", "#8C7713"]},
   {id: "winter", name: "Winter", tier: "pro", group: "season", desc: "Snowflakes by day, gentle snowfall by night.",
     light: ["#F2F6FA", "transparent", "#FFFFFF", "#14233A", "#5B6B80", "#D9E3EE", "#E5EDF7", "#F8FAFC", "#3B6FD1", "#6C93DC", "#FFFFFF", "#223E6F", "#3E5F8A", "#C9D2DE", "#FFF3A3"],
     dark: ["#0B1220", "transparent", "#131C2E", "#E6EEF8", "#93A3B8", "#243149", "#182336", "#0F1727", "#8DB8FF", "#A4C6FF", "#0B1630", "#536D9B", "#1E2E4A", "#C0C4CC", "#5C5214"],
@@ -274,6 +275,11 @@ function skinVars(s, dark){
     o["spine-bg"] = String(o["spine-bg"]).replace(/#[0-9a-f]{6}/gi, h => ensureContrast(h, [ink0], 5.5));
     o["spine-ink"] = ensureContrast(ink0, [o.spine].concat(String(o["spine-bg"]).match(/#[0-9a-f]{6}/gi) || []), 7);
     o["btn-bg"] = String(o["btn-bg"]).replace(/#[0-9a-f]{6}/gi, h => ensureContrast(h, [o["accent-ink"]], 4.5));
+    // Plain colors: the selected sidebar icon and its marker sit on the spine, not the page. The theme's accent-2 is a
+    // mid-tone of the spine's own hue (and was just darkened for the page), so in light mode it all but vanished there;
+    // lift it until it reads on every stop of the spine's gradient, as Classic's bright blue does on its navy
+    // (checked against the selected item's lighter pill too: the spine under --spine-hi's white wash)
+    if (s.plain) { const sp = [o.spine].concat(String(o["spine-bg"]).match(/#[0-9a-f]{6}/gi) || []); o["nav-hi"] = ensureContrast(v[9], sp.concat(sp.map(h => mixHex(h, "#FFFFFF", dark ? 0.08 : 0.14))), 3); }
   } catch (e) {}
   const kv = kitVars(s.id);
   return Object.entries(o).map(([k, x]) => `--${k}:${x}`).join(";") + (kv ? ";" + kv : "");
@@ -1533,10 +1539,21 @@ const PINS = [
 ];
 // How each pin attaches, so it can sit right on round, heart and cloud notes
 const PIN_KIND = {tape: "tape", washi: "tape", washi2: "tape", corners: "corners", clip: "clip", binder: "top", staple: "flat", none: "none"};
-const pinHtml = k => `<span class="pin pk-${k} pkk-${PIN_KIND[k] || "badge"}" aria-hidden="true">${PIN_SVG[k] || ""}</span>`;
+// Each copy of a sticker or pin gets its own ids for its gradients, clips and filters. With shared ids every copy used the first one on
+// the page, and when that one was in a hidden tab the rest lost their colours (a sticker's outline then swallowed its words)
+let artN = 0;
+function ownIds(svg){
+  svg = String(svg || ""); const ids = new Set(); svg.replace(/\sid="([^"]+)"/g, (m, id) => { ids.add(id); return m; });
+  if (!ids.size) return svg;
+  const suf = "-k" + (++artN).toString(36);
+  return svg.replace(/(\sid=")([^"]+)"/g, (m, a, id) => `${a}${id}${suf}"`)
+    .replace(/url\(\s*['"]?#([^)'"\s]+)['"]?\s*\)/g, (m, id) => ids.has(id) ? `url(#${id}${suf})` : m)
+    .replace(/((?:xlink:)?href=")#([^"]+)"/g, (m, a, id) => ids.has(id) ? `${a}#${id}${suf}"` : m);
+}
+const pinHtml = k => `<span class="pin pk-${k} pkk-${PIN_KIND[k] || "badge"}" aria-hidden="true">${ownIds(PIN_SVG[k])}</span>`;
 
 const STICKERS = {}; STICKER_PACKS.forEach(p => Object.entries(p.items).forEach(([k, svg]) => { STICKERS[k] = {svg, pack: p.id}; }));
-const stickerSvg = k => STICKERS[k] ? `<svg viewBox="0 0 64 64" aria-hidden="true">${STICKERS[k].svg}</svg>` : "";
+const stickerSvg = k => STICKERS[k] ? `<svg viewBox="0 0 64 64" aria-hidden="true">${ownIds(STICKERS[k].svg)}</svg>` : "";
 
 /* Ownership: free items always; PRO items once Pro enforcement is on need Pro */
 const STYLE_LISTS = {skin: SKINS, card: CARD_STYLES, note: NOTE_SHAPES, pin: PINS, sticker: STICKER_PACKS, comp: [], prop: []};

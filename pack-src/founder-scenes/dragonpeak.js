@@ -139,8 +139,12 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
       return smooth(A, false) + "L" + smooth(B.slice().reverse(), false).slice(1) + "Z"; };
     let spines = "", sc = "", plates = "";
     ix.forEach((i, k) => { const p = sp[i], [dx, dy] = dn(i), [tx, ty] = tan(i), dir = sg;
-      if (i % 5 === 0 && i > 10 && i < N - 6) { const bx = p.x - dx * p.w * .48, by = p.y - dy * p.w * .48, h = p.w * .5, back = -dir * p.w * .3;
-        spines += `M${PT(bx - tx * p.w * .22 * dir, by - ty * p.w * .22 * dir)}Q${PT(bx - dx * h * .7, by - dy * h * .7)} ${PT(bx - dx * h + tx * back, by - dy * h + ty * back)}Q${PT(bx - dx * h * .3, by - dy * h * .3)} ${PT(bx + tx * p.w * .2 * dir, by + ty * p.w * .2 * dir)}Z`; }
+      // a dorsal fin: its foot sunk into the top of the body, a convex leading edge and a hollow trailing edge sweeping back
+      // toward the tail (the old fin's two edges crossed, pinching it into a triangle with a loose hook floating above it,
+      // and on the coils behind the peak it swept toward the head)
+      if (i % 5 === 0 && i > 10 && i < N - 6) { const w = p.w, bx = p.x - dx * w * .4, by = p.y - dy * w * .4, h = w * .56,
+          at = (f, u) => PT(bx + tx * w * f - dx * h * u, by + ty * w * f - dy * h * u);
+        spines += `M${at(.2, 0)}Q${at(.1, .8)} ${at(-.38, 1)}Q${at(-.2, .38)} ${at(-.24, 0)}Z`; }
       if (front && i % 3 === 0) { const qx = p.x + dx * p.w * .32, qy = p.y + dy * p.w * .32; plates += seg(qx - dx * p.w * .16, qy - dy * p.w * .16, qx + dx * p.w * .16, qy + dy * p.w * .16); }
       if (i % 3 === 1 && p.w > 14) [-.22, .0].forEach((o, r) => { const qx = p.x + dx * p.w * o + tx * (r ? 4 : 0), qy = p.y + dy * p.w * o + ty * (r ? 4 : 0), rr = p.w * .1; sc += `M${PT(qx - tx * rr, qy - ty * rr)}Q${PT(qx + dx * rr * 1.4, qy + dy * rr * 1.4)} ${PT(qx + tx * rr, qy + ty * rr)}`; }); });
     return P(spines, c.fin) + P(band(-.5, .5), c.jadeDk) + P(band(-.5, .3), c.jadeSh) + P(band(-.5, .12), c.jade) + P(band(-.42, -.26), c.jadeHi, `opacity=".8"`)
@@ -262,9 +266,10 @@ module.exports = (dk, o = {}) => { const c = C[dk ? "D" : "L"], id = "dp" + (dk 
   const t0 = sp[0], [ttx, tty] = tan(0);
   dF += AN("s-sway", `<g transform="translate(${n1(t0.x)} ${n1(t0.y)}) rotate(${n1(Math.atan2(tty, ttx) * 180 / Math.PI + 180)})">${P("M-2 0C10 -16 30 -20 44 -12C34 -10 30 -6 40 0C30 6 34 10 44 12C30 20 10 16 -2 0Z", c.fin)}${P("M2 0C12 -8 24 -10 32 -6C24 -2 24 2 32 6C24 10 12 8 2 0Z", c.horn, `opacity=".9"`)}</g>`, "--a:8deg;animation-duration:2.6s;transform-origin:0% 50%");
   b += dF;
-  // wisps of cloud wrap the two places where the coil passes behind the peak
+  // wisps of cloud wrap the two places where the coil passes behind the peak, big and low enough to hide the cut end of the
+  // front run (and the 8px the wisp drifts), so no stub of body pokes out beneath them
   const wisp = (x, y, w, h, d) => `<g class="sa s-cloudx" style="--x:8px;animation-duration:9s;animation-delay:${d}s">${cloudArt(puffs(x, y, w, h), h, T.front)}</g>`;
-  runs(true).forEach(r => [r[0], r[r.length - 1]].forEach(i => { if (i > 0 && i < N) { const p = sp[i]; b += wisp(n1(p.x + (p.x > cx ? 10 : -10)), n1(p.y + 10), 150, 62, n1(-i % 7)); } }));
+  runs(true).forEach(r => [r[0], r[r.length - 1]].forEach(i => { if (i > 0 && i < N) { const p = sp[i]; b += wisp(n1(p.x + (p.x > cx ? 14 : -14)), n1(p.y + 18), 186, 77, n1(-i % 7)); } }));
   // the head, resting on the ledge, eyes closed; front paws over the edge
   const hp = sp[N], hx = n1(hp.x - 8), hy = n1(hp.y + 2);
   // the belly runs on unbroken from the neck along the throat to the chin: its first stretch traces the body's own belly band

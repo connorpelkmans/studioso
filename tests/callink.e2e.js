@@ -108,7 +108,7 @@ function SEED(){
     // signed out on the web, with nothing to read the link with: it says to sign in
     await act(page, "cal-sync"); await page.waitForTimeout(300);
     const picks = await page.locator('#csPane .cs-pick').evaluateAll(b => b.map(x => x.dataset.csTab + ":" + (x.dataset.csProv || x.dataset.csApp) + ":" + x.querySelector("b").textContent));
-    ok(picks.join() === "two:google:Google Calendar,two:microsoft:Outlook,link:icloud:Apple Calendar,link:other:School, work or another calendar", "Where's your calendar? on the web: Google, Outlook, then Apple Calendar and others linked: " + picks.join(" | "));
+    ok(picks.join() === "two:google:Google Calendar,two:microsoft:Outlook,link:icloud:Apple Calendar,link:other:School, Work or Another Calendar", "Where's your calendar? on the web: Google, Outlook, then Apple Calendar and others linked: " + picks.join(" | "));
     await page.click('[data-cs-app="icloud"]'); await page.waitForTimeout(300);
     ok(await page.locator(".cs-sheet .sheet-head h2").textContent() === "Calendar Sync: Linked Calendar", "the Linked Calendar page");
     ok(/Sign In First/.test(await page.locator(".cl-step").first().textContent()), "signed out on the web, step 1 asks to sign in");

@@ -94,7 +94,7 @@ const SEED = o => ({v: 2, updated: 1, settings: Object.assign({grades: {prompt: 
       await goCourse(page, "c1", "grades");
       await btn.click(); await page.waitForSelector("dialog[open] .fx-sheet");
       const tx = (await sheetText(page)).replace(/\s+/g, " ");
-      ok(/Now 77\.6% \(C\+\) → Goal 80% \(B-\) Still to come 30%/.test(tx), "the deal at the top: now 77.6% (C+), goal 80% (B-), 30% still to come: " + tx.slice(0, 200));
+      ok(/Now 77\.6% \(C\+\) → Goal 80% \(B-\) Still to Come 30%/.test(tx), "the deal at the top: now 77.6% (C+), goal 80% (B-), 30% still to come: " + tx.slice(0, 200));
       ok(/To finish with 80% \(B-\), you need 85\.7% on the 30% of PHYS101 still to come: about 12 points above your usual marks on each\./.test(tx), "the average needed (85.7%), as a lift above the usual marks");
       const tg = await page.$$eval("dialog[open] .fx-tg-it", ls => ls.map(l => ({t: l.querySelector(".fx-tg-h b").textContent, aim: l.querySelector(".fx-tg-n").innerText.replace(/\s+/g, " ").trim(), tx: l.innerText.replace(/\s+/g, " ")})));
       ok(tg.map(x => x.t + "=" + x.aim).join("|") === "Problem Set 3=Aim for 83%|Exam 2=Aim for 87%", "a target for each item still to come, the same lift above the usual mark (71% on assignments, 75% on exams): " + tg.map(x => x.t + "=" + x.aim).join("|"));

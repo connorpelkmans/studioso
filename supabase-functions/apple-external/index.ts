@@ -25,7 +25,7 @@ const base = (d: Deps) => d.env("SUPABASE_URL").replace(/\/+$/, "");
 
 // Apple's token: Base64URL-encoded JSON {appAppleId, bundleId, tokenCreationDate, tokenExpirationDate?, externalPurchaseId, tokenType?}
 export type Decoded = { id: string; type: string; created: number; expires?: number };
-export function decodeToken(t: string, bundleId: string): Decoded | null {
+export function decodeToken(t: string, bundleId: string, now?: number): Decoded | null {
   if (typeof t !== "string" || t.length > 4000 || !/^[A-Za-z0-9_=-]+$/.test(t)) return null;
   try {
     const b64 = t.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
@@ -34,6 +34,8 @@ export function decodeToken(t: string, bundleId: string): Decoded | null {
     if (!/^[A-Za-z0-9_.:-]{6,200}$/.test(id) || o?.bundleId !== bundleId || !TYPES.has(type)) return null;
     const created = Number(o.tokenCreationDate), expires = o.tokenExpirationDate == null ? undefined : Number(o.tokenExpirationDate);
     if (!Number.isFinite(created) || created <= 0 || (expires !== undefined && !(expires > created))) return null;
+    // Apple's tokens are unsigned, so a made-up one can't be told from a real one here; at least its dates must be believable
+    if (now !== undefined && (created > now + 86400_000 || created < now - 400 * 86400_000)) return null;
     return { id, type, created, ...(expires !== undefined ? { expires } : {}) };
   } catch (_e) { return null; }
 }
@@ -61,11 +63,16 @@ async function tokens(req: Request, d: Deps): Promise<Response> {
   const ur = await d.fetch(`${base(d)}/auth/v1/user`, { headers: { apikey: anon, Authorization: `Bearer ${auth}` } });
   const user = ur.ok ? await ur.json().catch(() => null) as { id?: string; is_anonymous?: boolean } | null : null;
   if (!user?.id || !/^[0-9a-f-]{36}$/i.test(user.id) || user.is_anonymous) return json({ error: "sign in first" }, 401, CORS);
+  if (Number(req.headers.get("content-length") || 0) > 20000) return json({ error: "bad request" }, 400, CORS);
   const text = await req.text();
   if (text.length > 20000) return json({ error: "bad request" }, 400, CORS);
+  // the app sends these at launch and before a purchase; far more than that is someone filling the table with made-up tokens
+  { const k = serviceKey(d);
+    const rl = await d.fetch(`${base(d)}/rest/v1/rpc/studyboard_plan_rate_hit`, { method: "POST", headers: { apikey: k, Authorization: `Bearer ${k}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_key: `appletok:${user.id.toLowerCase()}`, p_max: 30, p_window: 3600 }) }).then(r => r.ok ? r.json() : null).catch(() => null);
+    if (rl === false) return json({ error: "slow down" }, 429, CORS); }
   let body: any = null; try { body = JSON.parse(text || "{}"); } catch (_e) { /* */ }
   const list = Array.isArray(body?.tokens) ? body.tokens.slice(0, 4) : [];
-  const good = list.map((t: string) => decodeToken(t, d.env("APPLE_BUNDLE_ID"))).filter(Boolean) as Decoded[];
+  const good = list.map((t: string) => decodeToken(t, d.env("APPLE_BUNDLE_ID"), d.now())).filter(Boolean) as Decoded[];
   if (!good.length) return json({ error: "no valid tokens" }, 400, CORS);
   const storefront = typeof body?.storefront === "string" && /^[A-Z]{3}$/.test(body.storefront) ? body.storefront : "";
   const key = serviceKey(d);
@@ -85,9 +92,16 @@ export async function sendReport(d: Deps, jwt: string, report: Record<string, un
   return { ok: false, status: r.status, error: t.slice(0, 500) };
 }
 
+// compared as digests, so the time taken says nothing about how much of a guess was right
+async function secretEqual(a: string, b: string): Promise<boolean> {
+  const e = new TextEncoder(), [x, y] = await Promise.all([crypto.subtle.digest("SHA-256", e.encode(a)), crypto.subtle.digest("SHA-256", e.encode(b))]);
+  const u = new Uint8Array(x), v = new Uint8Array(y); let diff = 0;
+  for (let i = 0; i < u.length; i++) diff |= u[i] ^ v[i];
+  return diff === 0;
+}
 async function report(req: Request, d: Deps): Promise<Response> {
   const want = d.env("APPLE_REPORT_SECRET"), got = req.headers.get("x-report-secret") || "";
-  if (!want || got.length !== want.length || got !== want) return json({ error: "forbidden" }, 403);
+  if (!want || !(await secretEqual(got, want))) return json({ error: "forbidden" }, 403);
   if (!d.env("APPLE_IAP_PRIVATE_KEY") || !d.env("APPLE_IAP_KEY_ID") || !d.env("APPLE_IAP_ISSUER_ID") || !d.env("APPLE_BUNDLE_ID")) return json({ error: "apple keys not set" }, 500);
   const key = serviceKey(d), h = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
   const rest = async (path: string, init: RequestInit = {}) => {
@@ -111,7 +125,7 @@ async function report(req: Request, d: Deps): Promise<Response> {
 
   // 2. Tokens that expired without a sale. A token refreshed for the same period (same type and dates) is a duplicate.
   const nowIso = new Date(d.now()).toISOString(), monthAgo = new Date(d.now() - 30 * 86400_000).toISOString();
-  const quiet = await (await rest(`studyboard_apple_tokens?report_status=is.null&or=(expires_at.lt.${nowIso},and(expires_at.is.null,received_at.lt.${monthAgo}))&select=external_purchase_id,user_id,token_type,created_at,expires_at,report_request_id&order=received_at.asc&limit=200`)).json() as any[];
+  const quiet = await (await rest(`studyboard_apple_tokens?report_status=is.null&or=(expires_at.lt.${nowIso},and(expires_at.is.null,received_at.lt.${monthAgo}))&select=external_purchase_id,user_id,token_type,created_at,expires_at,report_request_id&order=report_request_id.asc.nullsfirst,received_at.asc&limit=200`)).json() as any[];
   for (const t of quiet) {
     const twin = !t.user_id ? [] : await (await rest(`studyboard_apple_tokens?user_id=eq.${t.user_id}&token_type=eq.${t.token_type}&created_at=eq.${encodeURIComponent(t.created_at)}&external_purchase_id=neq.${encodeURIComponent(t.external_purchase_id)}&report_status=in.(LINE_ITEM,NO_LINE_ITEM)&select=external_purchase_id&limit=1`)).json() as any[];
     const status = twin.length && (t.token_type === "ACQUISITION" || t.token_type === "SERVICES") ? "DUPLICATE_TOKEN" : "NO_LINE_ITEM";

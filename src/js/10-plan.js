@@ -113,6 +113,9 @@ window.__sbPlanObj = () => PLAN;
   const srvNow = () => srvSkew == null ? now() : Date.now() + srvSkew;
   // today's date (this device's time zone) by the server's clock
   const srvToday = () => iso(new Date(srvNow()));
+  // the server's own day (UTC), which its free-use periods and claims go by (studyboard_run_period, studyboard_take_run): a term,
+  // month or two weeks starts at the same moment here as there, wherever the device is
+  const srvUtcToday = () => new Date(srvNow()).toISOString().slice(0, 10);
 
   const curUid = () => sbUser ? sbUser.id : P.stored;
   const ent = () => (P.row && P.row.ent && P.row.uid === curUid()) ? P.row.ent : null;
@@ -235,6 +238,9 @@ window.__sbPlanObj = () => PLAN;
     return {dataMB: dataB / MB, fileMB: fileB / MB, dataBytes: dataB, fileBytes: fileB};
   }
   const lim = () => cfg.limits[!paywall() || limitsPro() ? "pro" : "free"];
+  // the device limit applies as the server applies it (studyboard_limit): to the free plan and the free weeks of Pro, not to paid
+  // Pro, a grant or a code (lite: unlimited devices)
+  const devLimited = () => paywall() && !limitsPro() && !liteNow();
   function styleGrace(){
     if (P.sessionPro !== true || P.graceOff || !paywall()) return false;
     return !isPro();
@@ -419,16 +425,18 @@ window.__sbPlanObj = () => PLAN;
     const rule = RUN_RULES[kind] || {per: 14};
     if (rule.per === "item") return {key: "i", ends: "", how: rule.how || "for each one"};
     if (rule.per === "ever") return {key: "e", ends: "", how: rule.how || ""};
-    if (rule.per === "term") { const t = termOf(srvToday()); return {key: "t:" + t.from, ends: t.ends, how: rule.how || "a term"}; }
+    // every period by the server's day (UTC), so the app and the server agree on which one it is
+    const today = srvUtcToday();
+    if (rule.per === "term") { const t = termOf(today); return {key: "t:" + t.from, ends: t.ends, how: rule.how || "a term"}; }
     if (rule.per === "month") {
-      const d = new Date(), y = d.getFullYear(), m = d.getMonth(), p2 = n => String(n).padStart(2, "0");
+      const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1, p2 = n => String(n).padStart(2, "0");
       return {key: "m:" + y + "-" + p2(m + 1), ends: (m === 11 ? y + 1 : y) + "-" + p2(m === 11 ? 1 : m + 2) + "-01", how: rule.how || "a month"};
     }
     // blocks of rule.per days from RUN_EPOCH, as the server counts them (studyboard_run_period)
-    const d = new Date(); d.setHours(0, 0, 0, 0);
-    const e = new Date(RUN_EPOCH + "T00:00:00"), per = Math.max(1, rule.per), k = Math.floor(Math.round((d - e) / 864e5) / per), start = new Date(e); start.setDate(start.getDate() + k * per);
-    const end = new Date(start); end.setDate(end.getDate() + per);
-    return {key: "f:" + iso(start), ends: iso(end), how: perWords(per)};
+    const utc = x => Date.UTC(Number(x.slice(0, 4)), Number(x.slice(5, 7)) - 1, Number(x.slice(8, 10)));
+    const per = Math.max(1, rule.per), k = Math.floor(Math.round((utc(today) - utc(RUN_EPOCH)) / 864e5) / per);
+    const day = n => new Date(utc(RUN_EPOCH) + n * 864e5).toISOString().slice(0, 10);
+    return {key: "f:" + day(k * per), ends: day((k + 1) * per), how: perWords(per)};
   }
   /* The counts live on the server (supabase-free-runs.sql): a signed-in free account's free runs are taken there with takeRun,
      before the work starts, under the server's clock, and can't be changed from the app. SRV holds what the server last said, to
@@ -447,7 +455,15 @@ window.__sbPlanObj = () => PLAN;
   // tests only: a test build (PRO_ENFORCED false, the paywall forced on with "studyboard:paywall-test") or window.__SB_TEST, signed out.
   // A real build has PRO_ENFORCED true, so this is never on there
   const runsLocal = () => !U() && !(RT && RT.guest) && (!!window.__SB_TEST || !STORE.enforcedByApp);
-  const srvLive = () => !!(U() && SRV.kinds && SRV.uid === U().id);
+  // The server's last answer is kept on the device for this account, so a claimed exam, paper or PDF still shows as claimed when the
+  // app starts offline or before the server answers. Only for showing: takeRun always asks the server
+  const K_RUNS = "studyboard:runsSeen";
+  function keepRuns(){ try { if (SRV.uid && SRV.kinds) localStorage.setItem(K_RUNS, JSON.stringify({uid: SRV.uid, kinds: SRV.kinds})); } catch (e) {} }
+  function seenRuns(){
+    if (SRV.kinds || !U() || RT) return;
+    try { const c = JSON.parse(localStorage.getItem(K_RUNS) || "null"); if (c && c.uid === U().id && c.kinds && typeof c.kinds === "object") { SRV.uid = c.uid; SRV.kinds = c.kinds; SRV.at = 0; } } catch (e) {}
+  }
+  const srvLive = () => { seenRuns(); return !!(U() && SRV.kinds && SRV.uid === U().id); };
   function loadRuns(force){
     if (!U() || !C() || !paywall() || isPro() || inPreview()) return Promise.resolve();
     if (!force && SRV.uid === U().id && Date.now() - SRV.at < 5 * 60000) return Promise.resolve();
@@ -462,7 +478,7 @@ window.__sbPlanObj = () => PLAN;
         // plan is checked again
         if (!error && data && data.pro === true) { proMismatch(); return; }
         if (!error && data && typeof data === "object" && data.kinds && typeof data.kinds === "object" && U() && U().id === uid) {
-          const was = JSON.stringify(SRV.kinds); SRV.uid = uid; SRV.kinds = data.kinds; SRV.at = Date.now();
+          const was = JSON.stringify(SRV.kinds); SRV.uid = uid; SRV.kinds = data.kinds; SRV.at = Date.now(); keepRuns();
           if (was !== JSON.stringify(data.kinds)) setTimeout(() => { try { render(); } catch (e) {} }, 0);
         }
       } catch (e) {} finally { SRV.busy = null; }
@@ -536,12 +552,12 @@ window.__sbPlanObj = () => PLAN;
   // the unlock on this claimed exam or paper is still open
   function claimOpen(kind, id){
     const c = claimOf(kind, id); if (!c) return false;
-    if (isDay(c.due)) return srvToday() <= plusDays(c.due, UNLOCK_GRACE_DAYS);
+    if (isDay(c.due)) return srvUtcToday() <= plusDays(c.due, UNLOCK_GRACE_DAYS);
     // a claim with no date kept (a server from before the hardening): the task's own date, as before
     const t = state.tasks[id]; return !(t && t.due && t.due < srvToday());
   }
   // the date a new claim is kept with, as the server clamps it (tests count in settings the same way)
-  const clampDue = d => { const today = srvToday(), last = plusDays(termOf(today).ends, -1), y = plusDays(today, -1); return d < y ? y : d > last ? last : d; };
+  const clampDue = d => { const today = srvUtcToday(), last = plusDays(termOf(today).ends, -1), y = plusDays(today, -1); return d < y ? y : d > last ? last : d; };
   /* Edit PDF's free PDF, for this file at this revision (rev: the asset id of the version open): "open" when it's the revision it
      was claimed on (or the editor's own save of it); "other" when the file was claimed on another revision (a new version uploaded
      since needs Pro, or next term's free PDF); "" when the file isn't the free one. A claim from before revisions were kept is
@@ -643,7 +659,40 @@ window.__sbPlanObj = () => PLAN;
   // due: the exam's or paper's due date ("forecast" and "writing": the task's own, else it's asked for first); rev: the PDF's
   // revision ("pdfedit"); prev: the revision the editor saved it from
   const ENDED = kind => `The free plan's Pro tools on this ${SLOT_WORD[kind] || "item"} ended the day after it was due. It's still here to read and export.`;
+  /* A free AI use counts only once its answer can be used, so an answer that can't be (a photo it can't read, no questions back,
+     an answer that isn't the right shape) costs nothing. So that can't be repeated on purpose for free (the AI's own words back,
+     again and again), the app keeps how many came back unusable this period, as the Starter AI server does (FAIL_PAUSE): the first
+     FREE_FAILS cost nothing, and the next counts as the free use. Any use that counts starts it again. Only what the AI sent back
+     is counted, never a connection or AI error, a cancel, or Starter AI (whose server already counts these) */
+  const FREE_FAILS = 2, FAILS_KEY = "studyboard:freeFails";
+  const failsAll = () => { try { const o = JSON.parse(localStorage.getItem(FAILS_KEY) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+  const failsPut = o => { try { localStorage.setItem(FAILS_KEY, JSON.stringify(o)); } catch (e) {} };
+  const failWho = () => { try { const u = U(); return (u && u.id) || "local"; } catch (e) { return "local"; } };
+  const failKey = (kind, id) => { const rule = ruleOf(kind); return [failWho(), kind, runPeriod(kind).key, perThing(rule) && id ? String(id).slice(0, 200) : ""].join("|"); };
+  function failsClear(kind){
+    const all = failsAll(), pre = failWho() + "|" + kind + "|"; let ch = false;
+    Object.keys(all).forEach(k => { if (k.startsWith(pre)) { delete all[k]; ch = true; } });
+    if (ch) failsPut(all);
+  }
+  async function freeFail(kind, id, o){
+    o = o || {};
+    if (!paywall() || paid() || !ruleOf(kind)) return false;
+    try { if (o.tool && typeof aiStarterTakes === "function" && aiStarterTakes(o.tool)) return false; } catch (e) {}
+    const all = failsAll(), k = failKey(kind, id), n = (Number(all[k]) || 0) + 1;
+    // this period's only: an older period's are dropped as it goes
+    const cur = runPeriod(kind).key; Object.keys(all).forEach(x => { const p = x.split("|"); if (p[1] === kind && p[2] !== cur) delete all[x]; });
+    if (n <= FREE_FAILS) { all[k] = n; failsPut(all); return false; }
+    failsPut(all);
+    const ok = await takeRun(kind, id, {quiet: true, why: o.why});
+    if (ok) toast(`That's ${n === FREE_FAILS + 1 ? "the third answer in a row" : "another answer"} that couldn't be used, so this one counted as your free ${runWords(kind, 1)}. Try a clearer photo or question next time.`, null, null, {error: true});
+    return ok;
+  }
   async function takeRun(kind, id, o){
+    const ok = await takeRun0(kind, id, o);
+    if (ok) failsClear(kind);
+    return ok;
+  }
+  async function takeRun0(kind, id, o){
     o = o || {};
     // only a verified plan (the signed token or the server's row) skips the server; the quick "was Pro last time" hint doesn't
     if (!paywall() || paid()) return true;
@@ -700,13 +749,13 @@ window.__sbPlanObj = () => PLAN;
     }
     if (Number.isInteger(r.take)) SRV.takes[kind] = r.take;
     const k = srvKind(kind);
-    if (k && !r.reused) { k.used = (Number(k.used) || 0) + 1; if (item) k.items = srvItems(k).concat([item]); }
+    if (k && !r.reused) { k.used = (Number(k.used) || 0) + 1; if (item) k.items = srvItems(k).concat([item]); if (!k.since) k.since = new Date(srvNow()).toISOString(); }
     if (k && item && (isDay(r.due) || r.rev)) {
       const cs = Array.isArray(k.claims) ? k.claims.filter(c => !(c && String(c.item) === item)) : [];
       const was = Array.isArray(k.claims) ? k.claims.filter(c => c && String(c.item) === item).pop() : null;
       k.claims = cs.concat([Object.assign({}, was || {}, {item}, isDay(r.due) ? {due: r.due} : {}, r.rev ? {rev: r.rev} : {})]);
     }
-    loadRuns(true);
+    keepRuns(); loadRuns(true);
     if (!o.quiet && !r.reused) sayLeft(kind, Number.isInteger(r.left) ? r.left : runsLeft(kind, perThing(rule) ? item : undefined));
     return true;
   }
@@ -736,7 +785,7 @@ window.__sbPlanObj = () => PLAN;
     if (!r.n) return "—";
     if (kind === "smart") return "A 2-Week Trial";
     const cap = t => String(t).replace(/(^|[\s-])([a-z])/g, (m, a, b) => a + b.toUpperCase()), w = cap(RUN_NAMES[kind] ? RUN_NAMES[kind][r.n === 1 ? 1 : 2] : runWords(kind, r.n));
-    const per = typeof r.per === "number" && r.per % 7 === 0 ? (r.per === 7 ? "a Week" : `Every ${r.per / 7} Weeks`) : r.per === "month" ? (r.each ? "a Month for Each Course" : "a Month") : r.per === "term" ? "a Term" : r.per === "ever" ? "in All" : r.per === "item" ? "per Paper" : `Every ${r.per} Days`;
+    const per = typeof r.per === "number" && r.per % 7 === 0 ? (r.per === 7 ? "a Week" : `Every ${r.per / 7} Weeks`) : r.per === "month" ? (r.each ? "a Month for Each Course" : "a Month") : r.per === "term" ? "a Term" : r.per === "ever" ? (r.each ? "for Each Exam" : "in All") : r.per === "item" ? "per Paper" : `Every ${r.per} Days`;
     return `${r.n} ${w} ${per}`;
   }
   // a kind's name, for a table row ("Quiz Me", "Photo to Note")
@@ -747,6 +796,8 @@ window.__sbPlanObj = () => PLAN;
     // signed out, nothing was used: they need an account for their free uses, not Pro
     if (signedOut()) { signInFor(kind); return; }
     const rule = RUN_RULES[kind] || {};
+    // signed out: there's nothing used, there are none yet (free uses go with an account), so say how to get them
+    if (!U() && !runsLocal() && (ruleOf(kind) || {}).n > 0) { signInFor(kind); return; }
     const used = rule.thing ? `You've used your free ${runWords(kind, 1)} for this ${rule.thing}.` : rule.per === "item" ? `You've used this paper's free ${runWords(kind, 1)} (the free plan has ${runsRule(kind)}).` : rule.each ? `You've used this month's free ${runWords(kind, 1)} for this course (the free plan has ${runsRule(kind)}).` : rule.n === 1 && rule.per === "term" ? `You've used this term's free ${runWords(kind, 1)}.` : rule.n === 1 && rule.per === "month" ? `You've used this month's free ${runWords(kind, 1)}.` : `You've used your ${runsRule(kind)}.`;
     const next = rule.per === "item" || rule.per === "ever" ? "Get" : rule.each ? `The next one for this course comes on ${runsBack(kind)}, or get` : rule.per === "term" ? "The next one comes next term, or get" : `The next one comes on ${runsBack(kind)}, or get`;
     reviewQuiet(3);
@@ -975,16 +1026,67 @@ window.__sbPlanObj = () => PLAN;
     const px = prx(), y = price(yi.price), m = price(px.monthly), perMo = y ? priceLike(yi.price, y / 12) : "";
     return `<div class="wl-deal"><span class="wl-deal-tag">Welcome Price</span><span><b>Your first year of Pro for <s>${esc(yi.regular)}</s> ${esc(yi.price)}</b>${perMo && m && y / 12 < m ? `, about ${esc(perMo)} a month against ${esc(px.monthly)} paid monthly` : ""}. It's yours if you lock it in before your free weeks end on ${esc(yi.until)}.${yi.chargeOn ? ` <b>Nothing to pay until ${esc(yi.chargeOn)}</b>, and nothing at all if you cancel before then.` : ""}</span></div>`;
   }
+  /* The free weeks, stretched once through an exam (supabase-plans.sql studyboard_extend_free_weeks_for_exam). In the last 2 days
+     of the free weeks, or up to 3 days after them, an account with an Exam due within prices.examStretchDays (10 unless set; 0 is
+     off) of their end asks the server, which finds the exam in what has synced and decides. Asked only when this device knows of
+     such an exam, and at most every 10 minutes, so it costs nothing for everyone else. The exam is remembered with the welcome
+     notes (K_WELCOME), so the notes after it name it. */
+  const STRETCH_GAP = 10 * 60e3, xt = {busy: false, at: 0, uid: ""};
+  const stretchDays = () => { const n = cfg.prices.examStretchDays; return n == null ? 10 : Math.max(0, Math.min(14, Math.round(+n) || 0)); };
+  const examName = t => { const c = t && typeof courseOf === "function" ? courseOf(t.courseId) : null; return t ? [c ? c.code || c.name || "" : "", t.title || "Exam"].filter(Boolean).join(" ") : ""; };
+  // the soonest open exam this device knows of that the stretch could cover (the server has the last word)
+  function stretchExam(endAt){
+    const days = stretchDays(); if (!days || typeof todayISO !== "function" || typeof addDays !== "function") return null;
+    const end = new Date(endAt), endDay = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(end.getDate()).padStart(2, "0")}`;
+    const from = [todayISO(), addDays(endDay, -1)].sort()[1], to = addDays(endDay, days);
+    let best = null;
+    try { for (const k in state.tasks || {}) { const t = state.tasks[k]; if (!t || t.type !== "Exam" || t.status === "done" || t.prepFor || !/^\d{4}-\d\d-\d\d$/.test(t.due || "") || t.due < from || t.due > to) continue; if (!best || t.due < best.due) best = t; } } catch (e) {}
+    return best;
+  }
+  function stretchDue(e, mine){
+    if (!e || e.source !== "welcome" || !e.trial_until || paid() || mine.exam || inPreview() || !fwClient() || navigator.onLine === false) return false;
+    const uid = curUid(); if (xt.uid !== uid) { xt.uid = uid; xt.at = 0; }
+    const left = ts(e.trial_until) - now();
+    if (left > 2 * 864e5 || left < -3 * 864e5 || xt.busy || Date.now() - xt.at < STRETCH_GAP) return false;
+    return !!stretchExam(ts(e.trial_until));
+  }
+  // true when the server stretched them (the notes then run again, for the new end)
+  async function stretchTry(uid){
+    xt.busy = true; xt.at = Date.now();
+    try {
+      const {data, error} = await fwClient().rpc("studyboard_extend_free_weeks_for_exam");
+      if (error) { if (missing(error)) xt.at = Infinity; return false; }
+      if (!data || !data.until || curUid() !== uid) return false;
+      const t = (state.tasks || {})[data.exam], seen = read(K_WELCOME) || {}, mine = seen[uid] || {};
+      mine.exam = {id: data.exam || "", day: String(data.day || ""), name: examName(t)};
+      // the last-day note and the end popup belong to the new end now
+      delete mine.lastDay; delete mine.lock3; delete mine.end; mine.start = mine.start || Date.now();
+      // an exam on the free weeks' own last day stretches them by hours: this note says it all, so no last-day note as well
+      if (ts(data.until) - now() <= 864e5) mine.lastDay = Date.now();
+      seen[uid] = mine; write(K_WELCOME, seen);
+      track("shown", "exam-stretch");
+      xt.busy = false; await refresh();
+      const day = mine.exam.day ? new Date(mine.exam.day + "T12:00:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}) : "";
+      setTimeout(() => toast(`${mine.exam.name || "Your exam"}${day ? ` is on ${day}` : " is coming up"}, so your free Pro now lasts through it. Exam Prep, Mock Exams and the Exam Day Forecast are yours until then. Good luck!`), 1200);
+      return true;
+    } catch (e) { return false; } finally { xt.busy = false; }
+  }
+  // the exam this account's free weeks were stretched for, as this device saw it ("" otherwise)
+  const stretchedFor = () => { const uid = curUid(), m = uid && (read(K_WELCOME) || {})[uid]; return m && m.exam ? m.exam.name || "your exam" : ""; };
+  if (window.__SB_TEST) window.__sbStretch = {exam: endAt => stretchExam(endAt), stretchedFor: () => stretchedFor(), reset: () => { xt.at = 0; xt.busy = false; }};
   function welcomeNotes(){
     const e = ent(), uid = curUid();
     if (!e || !uid || e.source !== "welcome" || !e.trial_until || !paywall()) return;
     const seen = read(K_WELCOME) || {}, mine = seen[uid] || {};
+    // an exam just after the free weeks end: ask for the stretch first, then say whatever is right for the end that results
+    if (stretchDue(e, mine)) { stretchTry(uid).then(got => { if (!got) welcomeNotes(); }); return; }
     const save = k => { mine[k] = Date.now(); seen[uid] = mine; write(K_WELCOME, seen); };
     const endAt = ts(e.trial_until);
     if (endAt > now() && endAt - now() <= 864e5 && !mine.lastDay) {
       save("lastDay"); if (!mine.start) save("start"); reviewQuiet(3);
       const deal = welcomeDeal();
-      setTimeout(() => toast(deal ? `Your two free weeks of Pro end tomorrow, and so does your welcome price: ${deal.price} for your first year of Pro. Everything you made stays, and the planner stays free.` : `Your two free weeks of Pro end tomorrow. Everything you made stays, and the planner stays free. Pro themes go back to a plain theme.`, null, deal ? {label: "See the Welcome Price", fn: () => { P.pick = "yearly"; proSheet(welcomeWhy()); }} : {label: "See Plans", fn: () => proSheet("Your two free weeks of Pro end tomorrow. Keep Pro with any plan below, or carry on with Free.")}), 1500);
+      if (mine.exam) setTimeout(() => toast(`Your free Pro ends tomorrow, after ${mine.exam.name || "your exam"}. Everything you made stays, and the planner stays free. Good luck!`, null, {label: "See Plans", fn: () => proSheet("Your free Pro ends tomorrow. Keep Pro with any plan below, or carry on with Free.")}), 1500);
+      else setTimeout(() => toast(deal ? `Your two free weeks of Pro end tomorrow, and so does your welcome price: ${deal.price} for your first year of Pro. Everything you made stays, and the planner stays free.` : `Your two free weeks of Pro end tomorrow. Everything you made stays, and the planner stays free. Pro themes go back to a plain theme.`, null, deal ? {label: "See the Welcome Price", fn: () => { P.pick = "yearly"; proSheet(welcomeWhy()); }} : {label: "See Plans", fn: () => proSheet("Your two free weeks of Pro end tomorrow. Keep Pro with any plan below, or carry on with Free.")}), 1500);
     } else if (endAt > now() && mine.start && !mine.lock3 && endAt - now() <= 4 * 864e5 && endAt - now() > 49 * 3600e3 && welcomeDeal() && welcomeDeal().chargeOn && now() - (Number(localStorage.getItem("studyboard:proShownAt")) || 0) > 864e5 && (!window.SBPACE || SBPACE.take("offer:welcome"))) {
       // the welcome price, once more while it can still be locked in with nothing to pay yet (the checkout needs 48 hours)
       save("lock3"); const deal = welcomeDeal(), days = Math.floor((endAt - now()) / 864e5);
@@ -1177,10 +1279,10 @@ window.__sbPlanObj = () => PLAN;
       await loadDevices();
     } catch (e) { return; }
     for (let i = 0; i < 40 && !settled(); i++) await new Promise(r => setTimeout(r, 500));
-    if (!settled() || !paywall() || isPro()) return;
+    if (!settled() || !devLimited()) return;
     const over = (P.devices || []).length > lim().devices;
     if (P.devBlocked || over) {
-      setTimeout(() => { if (paywall() && !isPro()) limitNote("devices", `This is one device more than the free plan syncs on (${lim().devices}). Remove one you don't use in Your Devices, or Pro syncs on all of them.`, {label: "Your Devices", fn: () => devicesSheet(true)}); }, 900);
+      setTimeout(() => { if (devLimited()) limitNote("devices", `This is one device more than the free plan syncs on (${lim().devices}). Remove one you don't use in Your Devices, or Pro syncs on all of them.`, {label: "Your Devices", fn: () => devicesSheet(true)}); }, 900);
     }
   }
   async function removeDevice(id){
@@ -1696,7 +1798,7 @@ window.__sbPlanObj = () => PLAN;
     const THANKS = "You're on Pro. Thank you for supporting Studyboard!";
     if (!e) return {title: THANKS, sub: ""};
     if (e.plan === "lifetime") return {title: THANKS, sub: e.source === "lifetime" ? "Pro was granted to your account for good." : "Pro is yours for good."};
-    if (trialing(e) && e.source === "welcome") return {title: "Your Two Free Weeks of Pro", sub: `Every Pro theme and feature until ${dateStr(e.trial_until)}. Storage, devices and group size stay at the free amounts. No card needed: after that you're on Free unless you choose a plan.`};
+    if (trialing(e) && e.source === "welcome") return {title: stretchedFor() ? "Your Free Pro, Through Your Exam" : "Your Two Free Weeks of Pro", sub: `Every Pro theme and feature until ${dateStr(e.trial_until)}${stretchedFor() ? `, stretched to cover ${stretchedFor()}` : ""}. Storage, devices and group size stay at the free amounts. No card needed: after that you're on Free unless you choose a plan.`};
     if (trialing(e) && e.source === "code") return {title: "Pro From a Code", sub: e.codeForever ? "Every Pro theme and feature, for good. Storage, devices and group size stay at the free amounts." : `Every Pro theme and feature until ${dateStr(e.trial_until)}. ${e.lite ? "You also get unlimited devices and Pro groups. Storage stays at the free amount." : "Storage, devices and group size stay at the free amounts."} After that you're on Free unless you choose a plan.`};
     if (trialing(e)) return {title: "Your Pro Trial Is On", sub: `Your free trial ends ${dateStr(e.trial_until)}.`};
     if (!e.pro_until) return {title: THANKS, sub: ""};
@@ -1854,7 +1956,7 @@ window.__sbPlanObj = () => PLAN;
        Pro: Your Pro This Term (what it did, from their own work, with a shortcut into each product), with Cancel inside Manage Plan. */
     const SP = window.SBPRO || null, free = paywall() && !pro;
     let lead = ""; try { lead = free && SP && SP.leadLine ? SP.leadLine() : ""; } catch (e) { lead = ""; }
-    const taste = `<p class="plan-taste mini">${IC.check}<span><b>Free each term: one exam, one paper and ${FREE_PRESENTATIONS === 1 ? "one presentation" : FREE_PRESENTATIONS + " presentations"}</b> get every Pro tool, free until they're due (steps that use AI work as they do on the free plan). Capture This Class: 2 classes a month.</span></p>`;
+    const taste = `<p class="plan-taste mini">${IC.check}<span><b>Free each term: one exam, one paper and ${FREE_PRESENTATIONS === 1 ? "one presentation" : FREE_PRESENTATIONS + " presentations"}</b> get every Pro tool, free until they're due (steps that use AI work as they do on the free plan). Capture This Class: 2 classes a month (recordings, slides or photos; pasted notes are free).</span></p>`;
     const manage = `<div class="plan-manage"><button type="button" class="btn" data-act="plan-manage-open" aria-expanded="false" aria-controls="planManage">Manage Plan</button>
         <div class="plan-actions" id="planManage" hidden><button type="button" class="btn" data-act="plan-manage">Change Plan or Billing</button>${pausedPlan() ? `<button type="button" class="btn" data-act="plan-resume">Start Again Now</button>` : ""}${cancelable() ? `<button type="button" class="btn" data-act="plan-cancel">Cancel Subscription</button>` : ""}<button type="button" class="btn" data-act="plan-devices">Your Devices</button></div></div>`;
     openSheet(`<div class="sheet plan-sheet${free ? " plan-free-sheet" : ""}">${head("Studyboard Pro")}
@@ -1883,7 +1985,7 @@ window.__sbPlanObj = () => PLAN;
       <div class="sheet-foot">${paywall() && !nativeBuyOff() ? `<button type="button" class="btn" data-act="plan-restore">Restore Purchases</button>` : ""}${paywall() && sbUser && !inPreview() ? `<button type="button" class="btn" data-act="plan-code">Redeem a Code</button>` : ""}${paywall() && !pro && P.awaiting ? `<button type="button" class="btn" data-act="plan-refresh">I've Purchased: Refresh</button>` : ""}${!paywall() && sbUser ? `<button type="button" class="btn" data-act="plan-devices">Your Devices</button>` : ""}<span class="spacer"></span><button type="button" class="btn ${pro || !paywall() ? "primary" : ""}" data-act="close">${pro || !paywall() ? "Done" : "Maybe Later"}</button></div></div>`);
   }
   async function devicesSheet(limitHit){
-    const L = lim(), limited = paywall() && !isPro();
+    const L = lim(), limited = devLimited();
     limitHit = !!limitHit && limited;
     if (limitHit) reviewQuiet(3);
     const draw = (list, err) => {
@@ -2012,13 +2114,13 @@ window.__sbPlanObj = () => PLAN;
     devicesSheet: () => devicesSheet(false),
     // the yearly price as a month ("$3.75"), in the price's own currency and style; "" when unknown
     yearlyPerMonth: () => { try { const y = prx().yearly, n = price(y); return n ? priceLike(y, n / 12) : ""; } catch (e) { return ""; } },
-    yearlyIntro, aiPending, freeWeeksWait, freeWeeksTry, freeWeeksAtSetup: () => paywall() && fwSetup(), turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, shownLeft, signedOut, takeRun, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
+    yearlyIntro, aiPending, freeWeeksWait, freeWeeksTry, freeWeeksAtSetup: () => paywall() && fwSetup(), turnstileKey: () => cfg.turnstile || "", limitNote, runsLeft, shownLeft, signedOut, takeRun, freeFail, loadRuns, runSince, runsKnown: () => srvLive(), runsGone, refundRun, runsBack, runsRule, freeLabel, freeUsed, runUsedOn, RUN_RULES, runRule: ruleOf, runsCell, runName, limitsPro, liteNow, groupsPro, plusNow, plusOn, storeRoute: () => route() === "store", checkoutCall, openExternal, holdTab, dropTab, styleGrace, endStyleGrace, welcomeWeek, welcomeSaid, redeemSheet,
     // the free plan's "one of each" (an exam, a paper and FREE_PRESENTATIONS presentations a term)
     FREE_PRESENTATIONS, REHEARSE_FREE_BASICS, REHEARSE_GRACE_DAYS, REHEARSE_EXTEND_MAX_DAYS, REHEARSE_SAME_TALK_YES, REHEARSE_SAME_OVERLAP, REHEARSE_SAME_TITLES,
     runTerm: kind => runPeriod(kind).key, runsGuest: () => !U() && !runsLocal(),
     // the signed-in account and a call to the server through the app's Supabase client (Rehearse's free talk claim, 99-present.js)
     runsUser: () => U() || null, runsRpc: (fn, args) => U() && C() ? C().rpc(fn, args) : Promise.reject(new Error("signed out")), unlocked, canUnlock, unlock, unlockLine, unlockLabel, slotOf, slotWord, freeOn,
-    freeEnded, claimEnd, askDue, pdfFree, pdfMoved, pdfNewVersionNote, srvToday, termOf,
+    freeEnded, claimEnd, clampDue, askDue, pdfFree, pdfMoved, pdfNewVersionNote, srvToday, termOf,
     buy, checkout: buy, restore, refresh, manage, refreshNow, mode,
     label: planLabel, siteUrl: () => siteBase(),
     deviceId,

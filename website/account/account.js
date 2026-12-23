@@ -211,6 +211,8 @@
     var q = new URLSearchParams(); if (PLANS.indexOf(qPlan) >= 0) q.set("plan", qPlan); if (fromApp) q.set("src", "app");
     return location.origin + location.pathname + (q.toString() ? "?" + q.toString() : "");
   }
+  // (remembers that this browser asked for an email, so its link coming back may carry on to a checkout)
+  function mailBack() { try { localStorage.setItem("studyboard-site-mail", String(Date.now())); } catch (e) {} return redirectBack(); }
   function toCode(mode, email, intro) {
     state.codeMode = mode; state.codeEmail = email; resendAt = Date.now() + 30000; tickResend(); $("code-intro").textContent = intro; showForm("form-code"); $("form-code").elements.code.value = ""; $("form-code").elements.code.focus();
   }
@@ -237,7 +239,7 @@
       resendAt = Date.now() + 30000; tickResend();
       var p = state.codeMode === "recovery"
         ? state.sb.auth.resetPasswordForEmail(state.codeEmail, { redirectTo: location.origin + location.pathname })
-        : state.sb.auth.resend({ type: "signup", email: state.codeEmail, options: { emailRedirectTo: redirectBack() } });
+        : state.sb.auth.resend({ type: "signup", email: state.codeEmail, options: { emailRedirectTo: mailBack() } });
       p.then(function (r) {
         if (r && r.error) msg($("auth-msg"), words(r.error), "error");
         else msg($("auth-msg"), "Sent. Check your email (and your junk folder).", "ok");
@@ -325,7 +327,7 @@
         busy(f, false);
         if (r.error) {
           if (/email not confirmed/i.test(r.error.message || "")) {
-            state.sb.auth.resend({ type: "signup", email: email, options: { emailRedirectTo: redirectBack() } }).catch(function () {});
+            state.sb.auth.resend({ type: "signup", email: email, options: { emailRedirectTo: mailBack() } }).catch(function () {});
             return toCode("signup", email, "Please confirm your email first. We sent a 6-digit code to " + email + ".");
           }
           msg($("auth-msg"), words(r.error), "error");
@@ -341,7 +343,7 @@
       if (!emailOk(email)) return msg($("auth-msg"), "That email address doesn't look right.", "error");
       if (pw.length < 8) return msg($("auth-msg"), "Choose a password of at least 8 characters.", "error");
       busy(f, true);
-      state.sb.auth.signUp({ email: email, password: pw, options: { emailRedirectTo: redirectBack() } }).then(function (r) {
+      state.sb.auth.signUp({ email: email, password: pw, options: { emailRedirectTo: mailBack() } }).then(function (r) {
         busy(f, false);
         if (r.error) return msg($("auth-msg"), words(r.error), "error");
         f.reset();
@@ -416,6 +418,10 @@
     var hashErr = back.get("error_description") || (back.get("error") ? back.get("error") : "");
     // a sign-in with Google, Apple or Microsoft that came back with an error (not an email link)
     var tried = null; try { tried = JSON.parse(localStorage.getItem("studyboard-site-oauth") || "null"); localStorage.removeItem("studyboard-site-oauth"); } catch (e) {}
+    // A session carried by the link itself (someone else's account, if a stranger sent the link) never starts a checkout by
+    // itself: only when this browser asked for it (a sign-in with Google/Apple/Microsoft just now, or an email in the last day)
+    var mailed = 0; try { mailed = Number(localStorage.getItem("studyboard-site-mail") || 0); } catch (e) {}
+    if (/(^|[#&])access_token=/.test(location.hash) && !(tried && Date.now() - tried.at < 30 * 60000) && !(Date.now() - mailed < 24 * 3600000)) wantPlan = null;
     var oauthErr = hashErr && tried && Date.now() - tried.at < 30 * 60000 && !/otp_expired|email link|link is invalid/i.test((back.get("error_code") || "") + " " + hashErr) ? oauthWords(hashErr.replace(/\+/g, " "), tried.p) : "";
     state.sb = window.supabase.createClient(String(cfg.SUPABASE_URL).replace(/\/+$/, ""), cfg.SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "studyboard-site-auth" }

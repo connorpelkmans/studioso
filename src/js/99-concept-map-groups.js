@@ -28,7 +28,7 @@ const CMGOF = CMAP => {
   const hex = v => /^#[0-9a-f]{6}$/i.test(String(v || "")) ? String(v) : "";
   const PIC = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
   const dim = v => Math.max(1, Math.min(6000, Math.round(Number(v) || 0))) || 4;
-  const embV = e => e && typeof e === "object" && typeof e.e === "string" && e.e ? {p: str(e.p, 20), u: str(e.u, 600), e: str(e.e, 600), th: str(e.th, 600), tt: str(e.tt, 120)} : null;
+  const embV = e => e && typeof e === "object" && typeof e.e === "string" && e.e ? {p: str(e.p, 20), u: /^https:\/\//i.test(str(e.u, 600)) ? str(e.u, 600) : str(e.e, 600), e: str(e.e, 600), th: str(e.th, 600), tt: str(e.tt, 120)} : null;
   // an idea as the group sees it: its name, picture and embed (never a link to a PDF page, a lecture moment or cards: those are private)
   function ideaV(i){
     const o = {label: str(i.label, 120)}, em = embV(i.emb);
@@ -643,7 +643,7 @@ function paneBody(gid){
     </article>`; }).join("")}</div>`;
 }
 function fillPanes(){ document.querySelectorAll(".grp-cms[data-gid]").forEach(el => { const b = el.querySelector(".grp-cms-body"); if (b) { const h = paneBody(el.dataset.gid); if (b.innerHTML !== h) b.innerHTML = h; } }); }
-hook("grp-boards", g => g && g.id ? `<section class="card grp-sec grp-cms" data-gid="${esc(g.id)}"><div class="grp-wbs-head"><h3 class="fsec">Concept Maps</h3><button type="button" class="btn small" data-act="grp-cm-share" data-id="${esc(g.id)}">Share a Concept Map</button></div>
+hook("grp-boards", g => g && g.id ? `<section class="card grp-sec grp-cms" data-gid="${esc(g.id)}"><div class="grp-wbs-head"><h3 class="fsec"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.5 6h7M7.2 8.2l3.6 7.6M16.8 8.2l-3.6 7.6"/></svg>Concept Maps</h3><button type="button" class="btn small" data-act="grp-cm-share" data-id="${esc(g.id)}">Share a Concept Map</button></div>
   <p class="mini" style="margin:0 0 10px">Maps shared here are live: add one to your maps to build it with everyone.</p><div class="grp-cms-body">${paneBody(g.id)}</div></section>` : "");
 async function openFromGroup(bid, gid, add){
   let h = byBid(bid);

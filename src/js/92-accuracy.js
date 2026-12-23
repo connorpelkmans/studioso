@@ -373,8 +373,8 @@ function explain(t){
   const i = ratioInfo(t);
   if (!on() || i.n < 3 || Math.abs(i.r - 1) < 0.15) return "";
   return i.r > 1
-    ? tr("acc.over", "You usually take about {x}x your estimate on {what}.", {x: i.r.toFixed(1), what: whatOf(t, i)})
-    : tr("acc.under", "You usually finish {what} in about {x}x your estimate.", {x: i.r.toFixed(1), what: whatOf(t, i)});
+    ? tr("acc.over", "You usually take about {x}× your estimate on {what}.", {x: i.r.toFixed(1), what: whatOf(t, i)})
+    : tr("acc.under", "You usually finish {what} in about {x}× your estimate.", {x: i.r.toFixed(1), what: whatOf(t, i)});
 }
 
 // A course's reading pace: {mpp minutes a page, n readings it learned from, skipped outliers, set: the student's own number (0 if none)}
@@ -667,7 +667,7 @@ function maybeLearned(t){
   const before = ACC.ratio(memo().S.filter(x => x.at !== Number(t.doneAt)), t.type || "Other", t.courseId || "").r;
   const what = whatOf(t, i), moved = Math.abs(i.r - before) >= 0.05;
   const text = tr("acc.learned", "“{title}” took {t}, against your {e} estimate.", {title: short(t.title, 30), t: fmtMins(mins), e: fmtHM(Number(t.hours))}) + " " +
-    (Math.abs(i.r - 1) < 0.1 ? tr("acc.learnedOk", "Your {what} are usually close to your estimates.", {what}) : moved ? tr("acc.learnedNow", "Plans for {what} now allow about {x}x your estimate.", {what, x: i.r.toFixed(1)}) : tr("acc.learnedSame", "Plans for {what} already allow about {x}x your estimate.", {what, x: i.r.toFixed(1)}));
+    (Math.abs(i.r - 1) < 0.1 ? tr("acc.learnedOk", "Your {what} are usually close to your estimates.", {what}) : moved ? tr("acc.learnedNow", "Plans for {what} now allow about {x}× your estimate.", {what, x: i.r.toFixed(1)}) : tr("acc.learnedSame", "Plans for {what} already allow about {x}× your estimate.", {what, x: i.r.toFixed(1)}));
   chipShow({kind: "learned", id: t.id, text}, 9000);
 }
 const fmSeen = {};

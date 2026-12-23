@@ -54,7 +54,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       const plan = await page.evaluate(() => window.__sbPlan().ranked.reduce((o, x) => (o[x.id] = x.R, o), {}));
       ok(plan.t5 > 3.2 && plan.t5 <= 4.1, "a 2h lab counts as about " + plan.t5 + "h of work in the plan");
       const why = await page.evaluate(() => window.__sbPlan().ranked.find(x => x.id === "t5").reasons.join(" | "));
-      ok(/usually take about \d\.\dx your estimate on/.test(why), "the plan says why: " + why);
+      ok(/usually take about \d\.\d[x×] your estimate on/.test(why), "the plan says why: " + why);
       await board(page);
       await page.evaluate(() => { document.querySelector('[data-act="plan-how"],[aria-controls="plan-how"]'); });
       const how = await page.evaluate(() => (document.querySelector("#plan-how") || {textContent: ""}).textContent);
@@ -149,7 +149,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await page.waitForSelector("#dlg #accHint", {state: "attached"});
       await page.waitForFunction(() => !document.querySelector("#accHint").hidden);
       const hint = await page.textContent("#accHint");
-      ok(/usually take about (1\.[6-9]|2\.0)x your estimate on/.test(hint) && /Today's Plan counts this as about 4h/.test(hint), "the hours field says what the plan will use: " + hint);
+      ok(/usually take about (1\.[6-9]|2\.0)[x×] your estimate on/.test(hint) && /Today's Plan counts this as about 4h/.test(hint), "the hours field says what the plan will use: " + hint);
       await page.evaluate(() => { document.querySelector("#dlg .sheet-head [data-act=close]").click(); });
 
       // finishing a task with no tracked time

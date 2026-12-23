@@ -313,8 +313,10 @@ const textOf = body => { try { const out = []; const walk = v => { if (typeof v 
   await lp.click('#dlg[open] [data-act="ws-open"]'); await lp.waitForSelector("#askDlg[open]");
   ok(/one (free )?paper a term/.test(await lp.textContent("#askDlg")) && /Research paper: urban heat/.test(await lp.textContent("#askDlg")), "it asks before using this term's free paper");
   await lp.click("#askDlg #askNo"); await lp.waitForTimeout(250);
-  ok(await lp.evaluate(() => StudyboardPlan.runsLeft("writing")) === 1 && await lp.locator("#dlg[open] .ws-tabs").count() === 0, "Not Now uses nothing");
-  await lp.click('#dlg[open] [data-act="ws-open"]'); await lp.waitForSelector("#askDlg[open]"); await lp.click("#askDlg #askYes");
+  // (this paper already has work on it, so Not Now opens that to read and export, with the free paper offered again there)
+  await lp.waitForSelector("#dlg[open] .ws-tabs", {timeout: 8000});
+  ok(await lp.evaluate(() => StudyboardPlan.runsLeft("writing")) === 1 && await lp.locator("#dlg[open] [data-ws-usefree]").count() === 1, "Not Now uses nothing, and the paper's work opens to read, with the free paper offered there");
+  await lp.click("#dlg[open] [data-ws-usefree]"); await lp.waitForSelector("#askDlg[open]"); await lp.click("#askDlg #askYes");
   await lp.waitForSelector("#dlg[open] .ws-tabs", {timeout: 8000});
   ok(await lp.evaluate(() => StudyboardPlan.runsLeft("writing")) === 0, "Use It Here opens the whole Studio on this paper");
   ok(await lp.evaluate(() => SBWRITE.freeNote()) === null, "once it's used, Today's Plan stops offering it");

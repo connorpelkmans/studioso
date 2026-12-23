@@ -1714,6 +1714,19 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       if (a.multiLine) return `<textarea class="pde-field" data-f="${nm}" data-p="${n}" data-s="${da || 0}" style="${st}" aria-label="${lab}"${a.maxLen ? ` maxlength="${a.maxLen}"` : ""}>${esc(v)}</textarea>`;
       return `<input type="text" class="pde-field" data-f="${nm}" data-p="${n}" data-s="${da || 0}" style="${st}" aria-label="${lab}" value="${esc(v)}"${a.maxLen ? ` maxlength="${a.maxLen}"` : ""}>`;
     }).join("");
+    // free plan, on a PDF that isn't the term's free one: filling in a form is part of editing (its answers could only be kept in
+    // Studyboard, never downloaded), so the boxes show what's there and a tap offers the free PDF or Pro, as Edit does
+    if (P.locked() && freeEdit((R() || {}).fid) !== "open") {
+      F.querySelectorAll("input[type=text], textarea").forEach(i => { i.readOnly = true; });
+      if (!F.__sbRo) {
+        F.__sbRo = true;
+        const stillRo = () => P.locked() && freeEdit((R() || {}).fid) !== "open";
+        const offer = () => { const b = document.createElement("button"); b.type = "button"; b.dataset.act = "pde-mode"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); };
+        F.addEventListener("mousedown", ev => { if (stillRo() && ev.target.closest(".pde-field")) ev.preventDefault(); }, true);
+        F.addEventListener("click", ev => { if (!stillRo() || !ev.target.closest(".pde-field")) return; ev.preventDefault(); ev.stopPropagation(); offer(); }, true);
+        F.addEventListener("keydown", ev => { if (!stillRo() || ev.key === "Tab" || !ev.target.closest(".pde-field")) return; ev.preventDefault(); if (ev.key === " " || ev.key === "Enter") offer(); }, true);
+      }
+    }
   }
   async function setField(name, v, p, fsz){
     const pg = E && E.pages.get(p), anns = pg ? await annsOf(pg.page) : [], a = anns.find(x => x.fieldName === name);
@@ -1951,6 +1964,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   // Whether a piece of text actually shows on the drawn page: some of its box differs from the colour around it
   function inked(pg, it){
     const key = pg.n + ":" + Math.round(pg.vp.scale * 100) + ":" + it.o.map(v => Math.round(v)).join(",") + ":" + Math.round(it.w);
+    if (!E) return true;
     E.inkC = E.inkC || new Map(); if (E.inkC.has(key)) return E.inkC.get(key);
     let out = true;
     try {
@@ -2304,12 +2318,14 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   async function findAll(){
     const re = findRe(), r = R(); if (!re || !r || !r.doc) return [];
     const out = [], list = mine();
-    const my = findT;
+    const my = findT, S = E;
     for (let n = 1; n <= r.doc.numPages; n++) {
-      if (my !== findT) return out;
+      // stopped by a newer search, or the editor closed or saved while it searched
+      if (my !== findT || !E || E !== S) return out;
       if (n % 15 === 0) { const el = $("#pdeFindN"); if (el) el.textContent = `Searching page ${n} of ${r.doc.numPages}…`; }
       // only text you can see (on pages drawn so far; pages not drawn yet are searched as they are)
-      const pgv = E.pages.get(n), items = (await pageInfo(n)).filter(it => !pgv || inked(pgv, it));
+      const pgv = E.pages.get(n), info = await pageInfo(n); if (!E || E !== S) return out;
+      const items = info.filter(it => !pgv || inked(pgv, it));
       for (const it of items) {
         const t = list.find(e => e.k === "t" && e.p === n && Math.abs(e.o[0] - it.o[0]) < 0.5 && Math.abs(e.o[1] - it.o[1]) < 0.5);
         const p = list.find(e => e.k === "p" && e.p === n && e.lines.some(l => Math.abs(l.o[1] - it.o[1]) < it.fs * 0.3 && it.o[0] >= l.o[0] - 1 && it.o[0] <= l.o[0] + l.w + 1));
@@ -3218,6 +3234,15 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
   // "pro": no limit; "open": this PDF (this version) used one; "left": it hasn't, and some are left; "": none left
   const PL = () => typeof PLAN !== "undefined" && PLAN ? PLAN : null;
   // the version a free claim is bound to: the one open in the reader, else the file's latest
+  // a PDF with a password (opened with one in the reader, or encrypted in its bytes): the editor can't change it
+  async function pdfLocked(fid){
+    try {
+      const r = R(); if (r && r.fid === fid && r.pw) return true;
+      const id = revOf(fid); if (!id) return false;
+      const Lb = await loadLib(), b = await pdfBytesOf(id); if (!b) return false;
+      return !!(await Lb.PDFDocument.load(b, {ignoreEncryption: true, updateMetadata: false})).isEncrypted;
+    } catch (e) { return false; }
+  }
   const revOf = fid => { const r = R(), f = state.files[fid]; return (r && r.fid === fid && r.rev) || (f && f.revs && f.revs.length ? curRev(f).assetId : "") || ""; };
   function freeEdit(fid){
     if (!P.locked()) return "pro";
@@ -3255,16 +3280,19 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
       const r = R(), fid = act === "pde-edit" ? id : r && r.fid, fe = freeEdit(fid), L = PL();
       if (!fe) { if (L) { if (L.runsGone) L.runsGone("pdfedit", EDIT_WHY); else L.openSheet(EDIT_WHY); } return true; }
       if (fe === "left") {
-        // taken on the server; this PDF stays editable from then on
+        // taken on the server; this PDF stays editable from then on. A PDF locked with a password can't be edited here, so it isn't
+        // offered (the term's free PDF would go on a file that can't be changed)
         const pg = r && r.fid === fid ? r.cur : 0, f = state.files[fid];
+        pdfLocked(fid).then(lk => { if (lk) { toast("This PDF is locked with a password, so it can't be edited here. Your free PDF for this term is still there for another one."); return; }
         askBox({title: "Edit This PDF for Free?", text: `The free plan edits one PDF a term. Use it on ${f && f.name ? f.name : "this PDF"}? You can edit this one as much as you like, for good. Your next free PDF comes next term.`, yes: "Edit This PDF", alt: "See Pro", no: "Not Now"})
           .then(a => a === "alt" ? (L.openSheet(EDIT_WHY), false) : a === true && L.takeRun("pdfedit", fid, {quiet: true, why: EDIT_WHY, rev: revOf(fid)}))
-          .then(ok => { if (!ok) return; if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); });
+          .then(ok => { if (!ok) return; if (dlg.open) dlg.close(); setTimeout(() => openEdit(fid, pg), 0); }) });
         return true;
       }
     }
     // free plan: these show in the Reader with the Pro tag, and say what they do (the one PDF a free plan edits keeps its PDF Tools)
-    if (P.locked() && PRO_ACTS[act] && !(/^pde-(ptool|ti$|cmp$)/.test(act) && freeEdit((R() || {}).fid) === "open")) { const L = PL(); if (L) L.openSheet(PRO_ACTS[act]); return true; }
+    // (PDF Tools opened from Files name their PDF in id: no reader is open there)
+    if (P.locked() && PRO_ACTS[act] && !(/^pde-(ptool|ti$|cmp$)/.test(act) && freeEdit(act === "pde-ptools-open" ? id : (R() || {}).fid) === "open")) { const L = PL(); if (L) L.openSheet(PRO_ACTS[act]); return true; }
     if (act === "pde-ptools-open") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id, 0, el.dataset.tool || "ptools"), 0); return true; }
     if (act === "pde-edit") { if (dlg.open) dlg.close(); setTimeout(() => openEdit(id), 0); return true; }
     if (act === "pde-scan") { if (P.locked()) { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("Scan to PDF is part of Studyboard Pro: photos of your pages, straightened into one PDF."); } else scanOpen(null); return true; }
@@ -3275,7 +3303,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
         const wrap = el.closest(".pdr-split"), open = wrap.querySelector(".pdr-dlmenu");
         if (open) { open.remove(); el.setAttribute("aria-expanded", "false"); break; }
         const free = P.locked() && freeEdit((R() || {}).fid) !== "open", tag = free ? " " + PRO_BADGE : "", f0 = fileOf(), toc = $("#pdeTocBtn");
-        wrap.insertAdjacentHTML("beforeend", `<div class="pde-menu pdr-dlmenu" role="menu">${free ? `<a role="menuitem" class="pde-mi pdr-mi-phone" href="${esc(fileHref(f0))}" ${fileAttr(f0)} target="_blank" rel="noopener noreferrer">${ico(IC.down)}<span><b>Download</b><span class="mini">This file as it is</span></span></a>` : `<button type="button" role="menuitem" class="pde-mi" data-act="pde-dl">${ico(IC.down)}<span><b>Download PDF</b><span class="mini">This PDF with your edits</span></span></button>`}<button type="button" role="menuitem" class="pde-mi" data-act="pde-ti">${ico('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4"/>')}<span><b>Turn In…${tag}</b><span class="mini">A copy to hand in: your name and the date at the top, page numbers, locked, under a size</span></span></button>${S.on ? "" : `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-rfind">${ico(IC.find)}<span><b>Find</b><span class="mini">A word or phrase in this reading</span></span></button>`}${!S.on && toc && !toc.hidden ? `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-toc">${ico(IC.toc)}<span><b>Contents</b><span class="mini">Jump to a chapter or section</span></span></button>` : ""}<button type="button" role="menuitem" class="pde-mi" data-act="pde-pf">${ico('<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14 4h6M17 1v6"/>')}<span><b>Teacher Feedback…${tag}</b><span class="mini">AI proofreads your paper and comments on it like a teacher</span></span></button><button type="button" role="menuitem" class="pde-mi" data-act="pde-ptools">${ico(IC.header)}<span><b>PDF Tools…${tag}</b><span class="mini">Page numbers, stamps, a watermark, fields, links, bookmarks, a password</span></span></button></div>`);
+        wrap.insertAdjacentHTML("beforeend", `<div class="pde-menu pdr-dlmenu" role="menu">${free ? `<a role="menuitem" class="pde-mi pdr-mi-phone" href="${esc(fileHref(f0))}" ${fileAttr(f0)} target="_blank" rel="noopener noreferrer">${ico(IC.down)}<span><b>Download</b><span class="mini">This file as it is</span></span></a>` : `<button type="button" role="menuitem" class="pde-mi" data-act="pde-dl">${ico(IC.down)}<span><b>Download PDF</b><span class="mini">This PDF with your edits</span></span></button>`}<button type="button" role="menuitem" class="pde-mi" data-act="pde-ti">${ico('<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4"/>')}<span><b>Turn In…${tag}</b><span class="mini">A copy to hand in: your name and the date at the top, page numbers, locked, under a size</span></span></button>${S.on ? "" : `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-rfind">${ico(IC.find)}<span><b>Find</b><span class="mini">A word or phrase in this reading</span></span></button>`}${!S.on && toc && !toc.hidden ? `<button type="button" role="menuitem" class="pde-mi pdr-mi-phone" data-act="pde-toc">${ico(IC.toc)}<span><b>Contents</b><span class="mini">Jump to a chapter or section</span></span></button>` : ""}<button type="button" role="menuitem" class="pde-mi" data-act="pde-pf">${ico('<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14 4h6M17 1v6"/>')}<span><b>Teacher Feedback…${P.locked() ? " " + PRO_BADGE : ""}</b><span class="mini">AI proofreads your paper and comments on it like a teacher</span></span></button><button type="button" role="menuitem" class="pde-mi" data-act="pde-ptools">${ico(IC.header)}<span><b>PDF Tools…${tag}</b><span class="mini">Page numbers, stamps, a watermark, fields, links, bookmarks, a password</span></span></button></div>`);
         placeMenu(wrap.querySelector(".pdr-dlmenu"), wrap);
         el.setAttribute("aria-expanded", "true"); setTimeout(() => { const m = wrap.querySelector(".pdr-dlmenu .pde-mi"); if (m) m.focus({preventScroll: true}); }, 20); break;
       }
@@ -4725,7 +4753,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     closeFind(){ if (!E || !E.rfind) return false; readFind(false); return true; },
     scanBtn: () => P.locked() || inPreview() ? "" : `<button type="button" class="btn small pde-scan-btn" data-act="pde-scan">${ico('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')}Scan to PDF</button>`,
     scan: () => scanOpen(null),
-    lib: {loadLib, loadFontkit, recode, protect, deliver, editedName, pdfBytesOf, ocrRead, ocrApply, aiWhoGets, me, todayText, imgData, keepImage, panelHead, ico, IC},
+    lib: {loadLib, loadFontkit, bakeOpts: list => bakeOpts(list), recode, protect, deliver, editedName, pdfBytesOf, ocrRead, ocrApply, aiWhoGets, me, todayText, imgData, keepImage, panelHead, ico, IC},
     active: () => !!(E && E.on),
     count: () => mine().length
   };

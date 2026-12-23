@@ -106,7 +106,11 @@ const VH = (() => {
   function bigLoss(before, after){
     if (!after) return false;
     const ch = deckChange(before, after), n = ((before && before.cards) || []).length;
-    return ch.gone >= 3 || (n > 0 && ch.gone === n) || ch.changed >= 3;
+    // reworded: the words on a card changed. Approving drafts or moving a picture card's boxes isn't a loss
+    const words = c => JSON.stringify([String((c && c.front) || ""), String((c && c.back) || ""), String((c && c.extra) || "")]);
+    const bm = new Map(((before && before.cards) || []).map(c => [c.id, c]));
+    const reworded = ((after && after.cards) || []).filter(c => bm.has(c.id) && words(bm.get(c.id)) !== words(c)).length;
+    return ch.gone >= 3 || (n > 0 && ch.gone === n) || reworded >= 3;
   }
   const norm = s => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   function lev(a, b){
