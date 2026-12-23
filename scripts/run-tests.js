@@ -31,7 +31,9 @@ const SPECIAL = {
   // limit, so the suite runs a short term. Set the variables yourself for a full run: SIM_DAYS=105 SIM_STUDENTS=20 node tests/student-sim.e2e.js
   "tests/student-sim.e2e.js": {timeout: 12 * MIN, env: {SIM_STUDENTS: "5", SIM_DAYS: "28"}},
   "tests/dtn-sim.e2e.js": {timeout: 12 * MIN, env: {DTN_STUDENTS: "jake,sofia", DTN_DAYS: "60"}},
-  "tests/workflow-sim.e2e.js": {slow: true, timeout: 150 * MIN},
+  // the whole term with all 20 students takes hours, over the job's limit too: one student of each kind, for two weeks.
+  // Full run: WSIM_DAYS=105 WSIM_STUDENTS= node tests/workflow-sim.e2e.js
+  "tests/workflow-sim.e2e.js": {slow: true, timeout: 15 * MIN, env: {WSIM_STUDENTS: "amara,kenji,ryan,dev,ben", WSIM_DAYS: "14"}},
 };
 
 const ls = (dir, re) => { const d = path.join(root, dir); return fs.existsSync(d) ? fs.readdirSync(d).filter(f => re.test(f)).sort().map(f => path.posix.join(dir, f)) : []; };
